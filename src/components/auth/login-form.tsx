@@ -13,9 +13,14 @@ import { createClient } from "@/lib/supabase/client";
 interface LoginFormProps {
   nextPath: string;
   initialError?: string;
+  workspaceName?: string;
 }
 
-export function LoginForm({ nextPath, initialError = "" }: LoginFormProps) {
+export function LoginForm({
+  nextPath,
+  initialError = "",
+  workspaceName,
+}: LoginFormProps) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -36,7 +41,7 @@ export function LoginForm({ nextPath, initialError = "" }: LoginFormProps) {
       });
 
       if (error) {
-        setErrorMessage("Incorrect email or password. Please try again.");
+        setErrorMessage("Incorrect email or password.");
         setIsSubmitting(false);
         return;
       }
@@ -51,18 +56,20 @@ export function LoginForm({ nextPath, initialError = "" }: LoginFormProps) {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-1.5">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          Sign in to workspace
+      <div className="space-y-1">
+        {workspaceName ? (
+          <p className="truncate text-xs font-medium text-muted-foreground">
+            {workspaceName}
+          </p>
+        ) : null}
+        <h1 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
+          Sign in
         </h1>
-        <p className="text-sm text-muted-foreground">
-          Access your daily OJT logs and team documentation timeline.
-        </p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
-          <Label htmlFor="login-email">Email address</Label>
+          <Label htmlFor="login-email">Email</Label>
           <Input
             id="login-email"
             name="email"
@@ -73,7 +80,7 @@ export function LoginForm({ nextPath, initialError = "" }: LoginFormProps) {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="intern@example.com"
+            placeholder="name@example.com"
           />
         </div>
 
@@ -89,14 +96,14 @@ export function LoginForm({ nextPath, initialError = "" }: LoginFormProps) {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="pr-12"
+              className="pr-11"
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? "Hide password" : "Show password"}
               aria-pressed={showPassword}
-              className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="absolute inset-y-0 right-0 flex w-11 cursor-pointer items-center justify-center rounded-r-lg text-muted-foreground transition-[transform,color] duration-150 ease-[var(--ease-out)] hover:text-foreground active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {showPassword ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -143,12 +150,12 @@ export function LoginForm({ nextPath, initialError = "" }: LoginFormProps) {
       />
 
       <p className="text-center text-sm text-muted-foreground">
-        New to the OJT team?{" "}
+        No account?{" "}
         <Link
           href="/signup"
           className="font-medium text-primary underline-offset-4 hover:underline"
         >
-          Create an account
+          Create one
         </Link>
       </p>
     </div>

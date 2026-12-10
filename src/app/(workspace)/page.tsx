@@ -98,28 +98,23 @@ export default async function WorkspaceHomePage({
     data.monthModel?.weeks.some((week) => week.days.length > 0) ?? false;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            Documentation Timeline
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Browse daily logs, rendered hours, and timestamped shift photos.
-          </p>
-        </div>
+    <div className="space-y-5">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+          Timeline
+        </h1>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button asChild variant="outline">
+        <div className="flex items-center gap-2">
+          <Button asChild variant="outline" size="sm" className="min-h-11 sm:min-h-9">
             <Link href={`/day/${todayManila}`}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               Log today
             </Link>
           </Button>
-          <Button asChild>
+          <Button asChild size="sm" className="min-h-11 sm:min-h-9">
             <Link href="/upload">
               <Upload className="h-4 w-4" aria-hidden="true" />
-              Upload photos
+              Upload
             </Link>
           </Button>
         </div>
@@ -145,17 +140,20 @@ export default async function WorkspaceHomePage({
       />
 
       {view === "month" && data.monthModel ? (
-        <div className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 py-3 text-xs text-muted-foreground">
+        <div className="space-y-5">
+          <div className="flex items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
             <span className="font-medium text-foreground">
-              {formatMonthHeading(data.monthModel.yearMonth)} totals
+              {formatMonthHeading(data.monthModel.yearMonth)}
             </span>
-            <div className="flex items-center gap-4 font-mono tabular-nums">
+            <div className="flex items-center gap-2 font-mono tabular-nums">
               <span>
                 <strong className="font-semibold text-foreground">
-                  {data.monthModel.monthRenderedHours.toFixed(2)}
+                  {data.monthModel.monthRenderedHours.toFixed(1)}
                 </strong>{" "}
                 hrs
+              </span>
+              <span className="text-border" aria-hidden="true">
+                ·
               </span>
               <span>
                 <strong className="font-semibold text-foreground">
@@ -167,7 +165,7 @@ export default async function WorkspaceHomePage({
           </div>
 
           {hasAnyMonthEntries ? (
-            <div className="space-y-8">
+            <div className="space-y-7">
               {data.monthModel.weeks.map((week) => (
                 <WeekGroup
                   key={`${week.clippedStart}_${week.clippedEnd}`}
@@ -178,23 +176,19 @@ export default async function WorkspaceHomePage({
               ))}
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card px-6 py-12 text-center">
-              <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-secondary text-muted-foreground">
-                <CalendarDays className="h-5 w-5" aria-hidden="true" />
+            <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card px-6 py-10 text-center">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-secondary text-muted-foreground">
+                <CalendarDays className="h-4 w-4" aria-hidden="true" />
               </div>
-              <h2 className="mt-3 text-sm font-semibold text-foreground">
-                No entries for {formatMonthHeading(data.monthModel.yearMonth)}
-              </h2>
-              <p className="mt-1 max-w-sm text-xs text-muted-foreground">
-                Log your first shift hours or upload photos from today to start
-                building your monthly documentation timeline.
+              <p className="mt-3 text-sm font-medium text-foreground">
+                No entries in {formatMonthHeading(data.monthModel.yearMonth)}
               </p>
               <div className="mt-4 flex flex-wrap justify-center gap-2">
-                <Button asChild variant="outline" size="sm" className="min-h-11">
-                  <Link href={`/day/${todayManila}`}>Open today&apos;s log</Link>
+                <Button asChild variant="outline" size="sm" className="min-h-11 sm:min-h-9">
+                  <Link href={`/day/${todayManila}`}>Log today</Link>
                 </Button>
-                <Button asChild size="sm" className="min-h-11">
-                  <Link href="/upload">Upload photos</Link>
+                <Button asChild size="sm" className="min-h-11 sm:min-h-9">
+                  <Link href="/upload">Upload</Link>
                 </Button>
               </div>
             </div>
@@ -203,10 +197,10 @@ export default async function WorkspaceHomePage({
       ) : null}
 
       {view === "week" && data.weekModel ? (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 py-3 text-xs">
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2 text-xs">
             <div className="flex items-center gap-2">
-              <span className="rounded-md border border-border bg-secondary px-2 py-0.5 font-mono font-semibold text-foreground tabular-nums">
+              <span className="rounded-md border border-border bg-secondary px-2 py-0.5 font-mono text-[11px] font-semibold text-foreground tabular-nums">
                 {data.weekModel.ojtWeekNumber
                   ? `OJT Week ${data.weekModel.ojtWeekNumber}`
                   : "Pre-OJT"}
@@ -218,12 +212,15 @@ export default async function WorkspaceHomePage({
                 )}
               </span>
             </div>
-            <div className="flex items-center gap-4 font-mono text-muted-foreground tabular-nums">
+            <div className="flex items-center gap-2 font-mono text-muted-foreground tabular-nums">
               <span>
                 <strong className="font-semibold text-foreground">
-                  {data.weekModel.weekRenderedHours.toFixed(2)}
+                  {data.weekModel.weekRenderedHours.toFixed(1)}
                 </strong>{" "}
                 hrs
+              </span>
+              <span className="text-border" aria-hidden="true">
+                ·
               </span>
               <span>
                 <strong className="font-semibold text-foreground">
@@ -234,7 +231,7 @@ export default async function WorkspaceHomePage({
             </div>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {data.weekModel.days.map((day) => (
               <DayCard
                 key={day.date}

@@ -81,14 +81,14 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   }));
 
   return (
-    <div className="space-y-6">
-      <div className="no-print space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-          Reports &amp; Exports
+    <div className="space-y-5">
+      <div className="no-print flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+          Reports
         </h1>
-        <p className="text-sm text-muted-foreground">
-          Print Weekly or Monthly accomplishment summaries to PDF, or download
-          structured photo ZIP archives directly to your device.
+        <p className="font-mono text-xs text-muted-foreground tabular-nums">
+          {report.periodRenderedHours.toFixed(2)} hrs · {report.totalPhotos}{" "}
+          photo{report.totalPhotos === 1 ? "" : "s"}
         </p>
       </div>
 

@@ -33,11 +33,11 @@ export function DayCard({ day, scope, memberId }: DayCardProps) {
   return (
     <Link
       href={href}
-      className="group block rounded-lg border border-border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-card"
+      className="group block rounded-lg border border-border bg-card p-3.5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:p-4 [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/40"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-baseline gap-2">
-          <h3 className="text-sm font-semibold text-foreground group-hover:text-primary">
+          <h3 className="text-sm font-semibold text-foreground transition-colors duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-primary">
             {formatDayHeading(day.date)}
           </h3>
           <span className="font-mono text-xs text-muted-foreground tabular-nums">
@@ -45,20 +45,22 @@ export function DayCard({ day, scope, memberId }: DayCardProps) {
           </span>
         </div>
 
-        <div className="flex items-center gap-2 text-xs">
-          <span className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary px-2 py-0.5 font-mono font-medium text-foreground tabular-nums">
-            <Clock3 className="h-3 w-3 text-primary" aria-hidden="true" />
-            {day.renderedHours.toFixed(2)} hrs
+        <div className="flex items-center gap-2.5 font-mono text-xs tabular-nums">
+          <span className="inline-flex items-center gap-1 font-medium text-foreground">
+            <Clock3 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            {day.renderedHours.toFixed(1)} hrs
           </span>
-          <span className="inline-flex items-center gap-1 font-mono text-muted-foreground tabular-nums">
-            <Camera className="h-3 w-3" aria-hidden="true" />
-            {day.photoCount}
-          </span>
+          {day.photoCount > 0 ? (
+            <span className="inline-flex items-center gap-1 text-muted-foreground">
+              <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+              {day.photoCount}
+            </span>
+          ) : null}
         </div>
       </div>
 
       {firstSummary ? (
-        <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">
+        <p className="mt-1.5 line-clamp-1 text-sm text-muted-foreground">
           {scope === "team" && firstSummary.authorName ? (
             <span className="font-medium text-foreground">
               {firstSummary.authorName}:{" "}
@@ -67,9 +69,7 @@ export function DayCard({ day, scope, memberId }: DayCardProps) {
           {firstSummary.summary}
         </p>
       ) : isEmpty ? (
-        <p className="mt-2 text-xs text-muted-foreground">
-          No daily log or photos yet. Open to log shift hours.
-        </p>
+        <p className="mt-1.5 text-xs text-muted-foreground">No entries</p>
       ) : null}
 
       {previewPhotos.length > 0 ? (
@@ -88,7 +88,7 @@ export function DayCard({ day, scope, memberId }: DayCardProps) {
                     src={photo.thumbUrl}
                     alt={photo.caption || `Photo taken ${photo.log_date}`}
                     loading="lazy"
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-cover transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]"
                   />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">

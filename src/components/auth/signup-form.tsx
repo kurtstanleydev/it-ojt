@@ -10,7 +10,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createClient } from "@/lib/supabase/client";
 
-export function SignupForm() {
+interface SignupFormProps {
+  workspaceName?: string;
+}
+
+export function SignupForm({ workspaceName }: SignupFormProps) {
   const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -45,7 +49,7 @@ export function SignupForm() {
 
       if (error) {
         setErrorMessage(
-          "Unable to create account. Check your email or try signing in.",
+          "Unable to create account. Check your email or sign in instead.",
         );
         setIsSubmitting(false);
         return;
@@ -67,18 +71,18 @@ export function SignupForm() {
 
   if (needsEmailConfirmation) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-5">
         <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-secondary text-status-success">
           <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
         </div>
         <div className="space-y-1.5">
-          <h1 className="text-xl font-semibold tracking-tight text-foreground">
+          <h1 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
             Confirm your email
           </h1>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            We sent a confirmation link to{" "}
-            <span className="font-medium text-foreground">{email.trim()}</span>.
-            Open the link to continue to the team invite code step.
+          <p className="text-sm text-muted-foreground">
+            Check{" "}
+            <span className="font-medium text-foreground">{email.trim()}</span>{" "}
+            for your confirmation link.
           </p>
         </div>
         <Button asChild variant="outline" className="w-full">
@@ -90,13 +94,15 @@ export function SignupForm() {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-1.5">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          Create your account
+      <div className="space-y-1">
+        {workspaceName ? (
+          <p className="truncate text-xs font-medium text-muted-foreground">
+            {workspaceName}
+          </p>
+        ) : null}
+        <h1 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
+          Create account
         </h1>
-        <p className="text-sm text-muted-foreground">
-          After signing up, you will enter your team invite code to join.
-        </p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -118,7 +124,7 @@ export function SignupForm() {
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="signup-email">Email address</Label>
+          <Label htmlFor="signup-email">Email</Label>
           <Input
             id="signup-email"
             name="email"
@@ -129,15 +135,12 @@ export function SignupForm() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="intern@example.com"
+            placeholder="name@example.com"
           />
         </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="signup-password">Password</Label>
-          <p id="signup-password-hint" className="text-xs text-muted-foreground">
-            Use at least 8 characters.
-          </p>
           <div className="relative">
             <Input
               id="signup-password"
@@ -147,17 +150,17 @@ export function SignupForm() {
               enterKeyHint="done"
               required
               minLength={8}
-              aria-describedby="signup-password-hint"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="pr-12"
+              placeholder="At least 8 characters"
+              className="pr-11"
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? "Hide password" : "Show password"}
               aria-pressed={showPassword}
-              className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="absolute inset-y-0 right-0 flex w-11 cursor-pointer items-center justify-center rounded-r-lg text-muted-foreground transition-[transform,color] duration-150 ease-[var(--ease-out)] hover:text-foreground active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {showPassword ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -198,13 +201,13 @@ export function SignupForm() {
       </div>
 
       <GoogleAuthButton
-        label="Sign up with Google"
+        label="Continue with Google"
         nextPath="/onboarding"
         onError={setErrorMessage}
       />
 
       <p className="text-center text-sm text-muted-foreground">
-        Already have an account?{" "}
+        Have an account?{" "}
         <Link
           href="/login"
           className="font-medium text-primary underline-offset-4 hover:underline"

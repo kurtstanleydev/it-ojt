@@ -41,7 +41,7 @@ export function GoogleAuthButton({
         setIsPending(false);
       }
     } catch {
-      onError("Authentication service is not configured yet.");
+      onError("Google sign-in is unavailable right now.");
       setIsPending(false);
     }
   }

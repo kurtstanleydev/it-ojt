@@ -7,16 +7,21 @@ import {
   formatDateRangeLabel,
   formatMonthHeading,
   getMonthDateRange,
+  summarizeOjtProgress,
   type DailyLogSummaryItem,
   type OjtProgressSummary,
   type TimelinePhotoItem,
 } from "@/lib/timeline/grouping";
 import {
-  getInternHoursProgress,
+  getInternTotalRenderedHours,
   getWorkspaceMembers,
   type TimelineScope,
   type WorkspaceMemberSummary,
 } from "@/lib/timeline/queries";
+import { getPublicWorkspaceSettings } from "@/lib/workspace/settings";
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type ReportMode = "week" | "month";
 
@@ -29,6 +34,8 @@ export interface ReportDayRow {
 
 export interface ReportPageData {
   workspaceName: string;
+  organizationName: string;
+  supervisorName: string;
   generatedDate: string;
   mode: ReportMode;
   periodTitle: string;
@@ -56,24 +63,11 @@ export async function getReportPageData(params: {
   memberId: string | null;
 }): Promise<ReportPageData> {
   const { currentProfile, mode, yearMonth, weekDate, scope, memberId } = params;
-  const members = await getWorkspaceMembers();
-  const memberById = new Map(members.map((m) => [m.id, m]));
 
-  const filteredUserId =
-    scope === "mine"
-      ? currentProfile.id
-      : memberId && memberById.has(memberId)
-        ? memberId
-        : null;
-
-  const subjectProfile =
-    (filteredUserId ? memberById.get(filteredUserId) : null) ?? {
-      id: currentProfile.id,
-      full_name: currentProfile.full_name,
-      role: currentProfile.role,
-      ojt_start_date: currentProfile.ojt_start_date,
-      required_hours: Number(currentProfile.required_hours),
-    };
+  const validMemberId =
+    scope === "team" && memberId && UUID_REGEX.test(memberId) ? memberId : null;
+  const filteredUserId = scope === "mine" ? currentProfile.id : validMemberId;
+  const progressTargetUserId = filteredUserId ?? currentProfile.id;
 
   const bounds =
     mode === "month"
@@ -109,16 +103,28 @@ export async function getReportPageData(params: {
     photosQuery = photosQuery.eq("user_id", filteredUserId);
   }
 
-  const [settingsRes, progress, logsRes, photosRes] = await Promise.all([
-    supabase
-      .from("workspace_settings")
-      .select("workspace_name")
-      .eq("id", 1)
-      .maybeSingle(),
-    getInternHoursProgress(subjectProfile.id, subjectProfile.required_hours),
-    logsQuery,
-    photosQuery,
-  ]);
+  const [members, workspaceSettings, totalHours, logsRes, photosRes] =
+    await Promise.all([
+      getWorkspaceMembers(),
+      getPublicWorkspaceSettings(),
+      getInternTotalRenderedHours(progressTargetUserId),
+      logsQuery,
+      photosQuery,
+    ]);
+
+  const memberById = new Map(members.map((m) => [m.id, m]));
+  const subjectProfile =
+    (filteredUserId ? memberById.get(filteredUserId) : null) ?? {
+      id: currentProfile.id,
+      full_name: currentProfile.full_name,
+      role: currentProfile.role,
+      ojt_start_date: currentProfile.ojt_start_date,
+      required_hours: Number(currentProfile.required_hours),
+    };
+  const progress = summarizeOjtProgress(
+    totalHours,
+    subjectProfile.required_hours,
+  );
 
   const rawPhotos = photosRes.data ?? [];
   let signedThumbs: Record<string, string> = {};
@@ -201,7 +207,9 @@ export async function getReportPageData(params: {
       : `ojt-docs_${safeSlug}_${bounds.dateFrom}_to_${bounds.dateTo}.zip`;
 
   return {
-    workspaceName: settingsRes.data?.workspace_name ?? "IT OJT Documentation",
+    workspaceName: workspaceSettings.workspace_name,
+    organizationName: workspaceSettings.organization_name,
+    supervisorName: workspaceSettings.supervisor_name,
     generatedDate: getTodayInManila(),
     mode,
     periodTitle,

@@ -3,10 +3,9 @@
 import { AlertCircle, Download, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  downloadPhotosAsZip,
-  type ZipPhotoDescriptor,
-  type ZipProgressState,
+import type {
+  ZipPhotoDescriptor,
+  ZipProgressState,
 } from "@/lib/media/zip-builder";
 
 interface ZipDownloadButtonProps {
@@ -33,6 +32,7 @@ export function ZipDownloadButton({
     setErrorMessage("");
 
     try {
+      const { downloadPhotosAsZip } = await import("@/lib/media/zip-builder");
       const result = await downloadPhotosAsZip({
         photos,
         zipFilename,
@@ -42,7 +42,7 @@ export function ZipDownloadButton({
 
       if (result.failed > 0) {
         setErrorMessage(
-          `Downloaded ${result.downloaded} photos; ${result.failed} could not be fetched.`,
+          `Downloaded ${result.downloaded} photos; ${result.failed} failed.`,
         );
       }
     } catch (error) {
@@ -59,11 +59,11 @@ export function ZipDownloadButton({
   let buttonLabel = `Download ZIP (${photos.length})`;
   if (isDownloading && progress) {
     if (progress.phase === "signing") {
-      buttonLabel = "Preparing links...";
+      buttonLabel = "Preparing…";
     } else if (progress.phase === "fetching") {
-      buttonLabel = `Fetching ${progress.completed}/${progress.total}...`;
+      buttonLabel = `Fetching ${progress.completed}/${progress.total}…`;
     } else if (progress.phase === "archiving") {
-      buttonLabel = "Building ZIP...";
+      buttonLabel = "Archiving…";
     }
   }
 
@@ -74,6 +74,7 @@ export function ZipDownloadButton({
         variant="outline"
         disabled={photos.length === 0 || isDownloading}
         onClick={() => void handleDownload()}
+        className="min-h-11 active:scale-[0.97]"
       >
         {isDownloading ? (
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

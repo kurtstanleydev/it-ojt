@@ -72,11 +72,40 @@ export function SharedGallery({
     return () => dialog.removeEventListener("click", handleBackdropClick);
   }, []);
 
+  useEffect(() => {
+    if (activeIndex === null) {
+      return;
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "ArrowLeft" && activeIndex !== null && activeIndex > 0) {
+        const prev = allPhotos[activeIndex - 1];
+        if (prev) {
+          event.preventDefault();
+          setActivePhotoId(prev.id);
+        }
+      } else if (
+        event.key === "ArrowRight" &&
+        activeIndex !== null &&
+        activeIndex < allPhotos.length - 1
+      ) {
+        const next = allPhotos[activeIndex + 1];
+        if (next) {
+          event.preventDefault();
+          setActivePhotoId(next.id);
+        }
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [activeIndex, allPhotos]);
+
   if (days.length === 0) {
     return (
       <div className="rounded-lg border border-dashed border-border bg-card px-6 py-12 text-center">
         <p className="text-sm font-medium text-foreground">
-          No daily logs or photos in this shared range yet.
+          No logs or photos in this shared range.
         </p>
       </div>
     );
@@ -91,24 +120,27 @@ export function SharedGallery({
 
   return (
     <>
-      <div className="space-y-6">
+      <div className="space-y-5">
         {days.map((day) => (
           <article
             key={day.date}
-            className="print-break-avoid space-y-4 rounded-lg border border-border bg-card p-5"
+            className="print-break-avoid space-y-4 rounded-lg border border-border bg-card p-4 sm:p-5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
               <div className="flex items-baseline gap-2">
-                <h2 className="text-base font-semibold text-foreground">
+                <h2 className="text-base font-semibold tracking-tight text-foreground">
                   {formatDayHeading(day.date)}
                 </h2>
                 <span className="font-mono text-xs text-muted-foreground tabular-nums">
                   {day.date}
                 </span>
               </div>
-              <div className="flex items-center gap-3 font-mono text-xs text-muted-foreground tabular-nums">
+              <div className="flex items-center gap-2.5 font-mono text-xs text-muted-foreground tabular-nums">
                 <span className="inline-flex items-center gap-1 rounded border border-border bg-secondary px-2 py-0.5 font-semibold text-foreground">
-                  <Clock3 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  <Clock3
+                    className="h-3.5 w-3.5 text-primary"
+                    aria-hidden="true"
+                  />
                   {day.renderedHours.toFixed(2)} hrs
                 </span>
                 <span>
@@ -122,7 +154,7 @@ export function SharedGallery({
                 {day.logs.map((log) => (
                   <div
                     key={log.id}
-                    className="rounded-lg border border-border bg-background p-3.5 text-sm"
+                    className="rounded-lg border border-border bg-background px-3.5 py-3 text-sm"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="font-semibold text-foreground">
@@ -130,13 +162,13 @@ export function SharedGallery({
                       </span>
                       <span className="font-mono text-muted-foreground tabular-nums">
                         {log.time_in && log.time_out
-                          ? `${log.time_in.slice(0, 5)} – ${log.time_out.slice(0, 5)} · `
+                          ? `${log.time_in.slice(0, 5)}–${log.time_out.slice(0, 5)} · `
                           : ""}
                         {log.rendered_hours.toFixed(2)} hrs
                       </span>
                     </div>
                     {log.summary ? (
-                      <p className="mt-1.5 text-sm text-muted-foreground">
+                      <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
                         {log.summary}
                       </p>
                     ) : null}
@@ -150,24 +182,26 @@ export function SharedGallery({
                 {day.hourBuckets.map((bucket) => (
                   <div
                     key={bucket.hour}
-                    className="grid grid-cols-1 gap-2 sm:grid-cols-[4.5rem_1fr]"
+                    className="grid grid-cols-1 gap-2.5 sm:grid-cols-[4.5rem_1fr]"
                   >
                     <span className="h-fit w-fit rounded border border-border bg-secondary px-2 py-0.5 font-mono text-xs font-semibold text-foreground tabular-nums">
                       {bucket.label}
                     </span>
 
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
                       {bucket.photos.map((photo) => {
-                        const { timeHHmm } = toManilaDateParts(photo.captured_at);
+                        const { timeHHmm } = toManilaDateParts(
+                          photo.captured_at,
+                        );
                         const timeLabel = `${timeHHmm.slice(0, 2)}:${timeHHmm.slice(2, 4)}`;
                         return (
                           <button
                             key={photo.id}
                             type="button"
                             onClick={() => setActivePhotoId(photo.id)}
-                            className="group overflow-hidden rounded-lg border border-border bg-background text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="group overflow-hidden rounded-lg border border-border bg-background text-left transition-[transform,border-color] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/30"
                           >
-                            <div className="relative aspect-square bg-secondary">
+                            <div className="relative aspect-square overflow-hidden bg-secondary">
                               {photo.thumbUrl ? (
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img
@@ -177,7 +211,7 @@ export function SharedGallery({
                                     `Photo from ${day.date} at ${timeLabel}`
                                   }
                                   loading="lazy"
-                                  className="h-full w-full object-cover"
+                                  className="h-full w-full object-cover transition-transform duration-200 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.02]"
                                 />
                               ) : null}
                               <span className="absolute bottom-1.5 left-1.5 rounded bg-zinc-950/75 px-1.5 py-0.5 font-mono text-[11px] font-medium text-white tabular-nums">
@@ -185,7 +219,7 @@ export function SharedGallery({
                               </span>
                             </div>
                             {photo.caption || scopeType === "team" ? (
-                              <div className="p-2">
+                              <div className="space-y-0.5 p-2">
                                 {scopeType === "team" && photo.authorName ? (
                                   <p className="truncate text-[11px] font-medium text-muted-foreground">
                                     {photo.authorName}
@@ -219,16 +253,19 @@ export function SharedGallery({
       >
         {activePhoto ? (
           <div>
-            <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-              <div>
-                <p className="text-sm font-semibold text-foreground">
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-foreground">
                   {activePhoto.authorName ?? "Intern"}
                 </p>
                 <p className="font-mono text-xs text-muted-foreground tabular-nums">
                   {activeParts?.logDate} · {activeTime} PHT
+                  {activeIndex !== null
+                    ? ` · ${activeIndex + 1}/${allPhotos.length}`
+                    : ""}
                 </p>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex shrink-0 items-center gap-1">
                 <Button
                   type="button"
                   variant="outline"
@@ -241,6 +278,7 @@ export function SharedGallery({
                     }
                   }}
                   aria-label="Previous photo"
+                  className="h-11 w-11 active:scale-[0.97]"
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </Button>
@@ -261,6 +299,7 @@ export function SharedGallery({
                     }
                   }}
                   aria-label="Next photo"
+                  className="h-11 w-11 active:scale-[0.97]"
                 >
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </Button>
@@ -270,6 +309,7 @@ export function SharedGallery({
                   size="icon"
                   onClick={() => dialogRef.current?.close()}
                   aria-label="Close photo viewer"
+                  className="h-11 w-11 active:scale-[0.97]"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </Button>

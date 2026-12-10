@@ -4,8 +4,10 @@ import {
   AlertCircle,
   CheckCircle2,
   Loader2,
+  Plus,
   RotateCcw,
   Trash2,
+  X,
 } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -47,10 +49,14 @@ export interface UploadQueueItem {
 
 interface UploadItemCardProps {
   item: UploadQueueItem;
+  presetTags?: readonly string[];
   onUpdate: (
     id: string,
     patch: Partial<
-      Pick<UploadQueueItem, "logDate" | "timeValue" | "timeSource" | "caption" | "tags">
+      Pick<
+        UploadQueueItem,
+        "logDate" | "timeValue" | "timeSource" | "caption" | "tags"
+      >
     >,
   ) => void;
   onRemove: (id: string) => void;
@@ -71,23 +77,26 @@ function formatBytes(bytes: number): string {
 function sourceBadgeLabel(source: UploadQueueItem["timeSource"]): string {
   switch (source) {
     case "exif":
-      return "Camera time";
+      return "Camera";
     case "file":
-      return "File time";
+      return "File";
     case "manual":
       return "Edited";
     default:
-      return "Current time";
+      return "Now";
   }
 }
 
 export function UploadItemCard({
   item,
+  presetTags,
   onUpdate,
   onRemove,
   onRetry,
 }: UploadItemCardProps) {
   const [customTag, setCustomTag] = useState("");
+  const activePresets =
+    presetTags && presetTags.length > 0 ? presetTags : OJT_TAG_PRESETS;
   const isBusy =
     item.status === "compressing" ||
     item.status === "uploading" ||
@@ -115,11 +124,10 @@ export function UploadItemCard({
     onUpdate(item.id, { tags: [...item.tags, tag] });
   }
 
-  function handleCustomTagKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key !== "Enter" && event.key !== ",") {
+  function addCustomTag() {
+    if (isLocked) {
       return;
     }
-    event.preventDefault();
     const cleaned = customTag.trim().replace(/,+$/, "");
     if (!cleaned || item.tags.length >= 10) {
       setCustomTag("");
@@ -135,10 +143,34 @@ export function UploadItemCard({
     setCustomTag("");
   }
 
+  function handleCustomTagKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== "Enter" && event.key !== ",") {
+      return;
+    }
+    event.preventDefault();
+    addCustomTag();
+  }
+
+  const customTags = item.tags.filter(
+    (tag) =>
+      !activePresets.some(
+        (preset) => preset.toLowerCase() === tag.toLowerCase(),
+      ),
+  );
+
   return (
-    <article className="rounded-lg border border-border bg-card p-4">
-      <div className="flex flex-col gap-4 sm:flex-row">
-        <div className="relative h-36 w-full shrink-0 overflow-hidden rounded-lg border border-border bg-secondary sm:h-32 sm:w-32">
+    <article
+      className={cn(
+        "rounded-lg border bg-card p-3.5 transition-colors duration-150 sm:p-4",
+        item.status === "error"
+          ? "border-destructive/40"
+          : item.status === "uploaded"
+            ? "border-status-success/35"
+            : "border-border",
+      )}
+    >
+      <div className="flex flex-col gap-3.5 sm:flex-row">
+        <div className="relative h-36 w-full shrink-0 overflow-hidden rounded-lg border border-border bg-secondary sm:h-28 sm:w-28">
           {item.previewUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -148,41 +180,44 @@ export function UploadItemCard({
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center px-2 text-center text-xs text-muted-foreground">
-              Preview unavailable
+              No preview
             </div>
           )}
         </div>
 
         <div className="min-w-0 flex-1 space-y-3">
-          <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-foreground">
                 {item.file.name}
               </p>
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <span className="rounded border border-border bg-secondary px-1.5 py-0.5 font-medium">
+              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                <span className="rounded border border-border bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-foreground">
                   {sourceBadgeLabel(item.timeSource)}
                 </span>
                 <span className="font-mono tabular-nums">
                   {formatBytes(item.file.size)}
                   {item.compressedSizeBytes
-                    ? ` -> ${formatBytes(item.compressedSizeBytes)}`
+                    ? ` → ${formatBytes(item.compressedSizeBytes)}`
                     : ""}
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1.5">
               {item.status === "uploaded" ? (
-                <span className="inline-flex items-center gap-1 rounded-md border border-status-success/30 bg-status-success/10 px-2 py-1 text-xs font-medium text-status-success">
+                <span className="inline-flex h-8 items-center gap-1 rounded-md border border-status-success/30 bg-status-success/10 px-2 text-xs font-medium text-status-success">
                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                   Saved
                 </span>
               ) : null}
 
               {isBusy ? (
-                <span className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary px-2 py-1 text-xs font-medium text-foreground">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                <span className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-secondary px-2 text-xs font-medium text-foreground">
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin text-primary"
+                    aria-hidden="true"
+                  />
                   {item.status === "compressing"
                     ? "Optimizing"
                     : item.status === "uploading"
@@ -197,7 +232,7 @@ export function UploadItemCard({
                   variant="outline"
                   size="sm"
                   onClick={() => onRetry(item.id)}
-                  className="min-h-11"
+                  className="min-h-11 active:scale-[0.97] sm:min-h-9"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   Retry
@@ -211,8 +246,9 @@ export function UploadItemCard({
                 disabled={isBusy}
                 onClick={() => onRemove(item.id)}
                 aria-label={`Remove ${item.file.name}`}
+                className="h-11 w-11 text-muted-foreground hover:text-destructive active:scale-[0.97] sm:h-9 sm:w-9"
               >
-                <Trash2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
           </div>
@@ -220,7 +256,7 @@ export function UploadItemCard({
           {item.errorMessage ? (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+              className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive"
             >
               <AlertCircle
                 className="mt-0.5 h-3.5 w-3.5 shrink-0"
@@ -230,10 +266,13 @@ export function UploadItemCard({
             </div>
           ) : null}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-2.5">
             <div className="space-y-1">
-              <Label htmlFor={`date-${item.id}`} className="text-xs">
-                Date (Asia/Manila)
+              <Label
+                htmlFor={`date-${item.id}`}
+                className="text-xs text-muted-foreground"
+              >
+                Date
               </Label>
               <Input
                 id={`date-${item.id}`}
@@ -246,13 +285,16 @@ export function UploadItemCard({
                     timeSource: "manual",
                   })
                 }
-                className="h-10 font-mono text-xs tabular-nums"
+                className="h-11 font-mono text-xs tabular-nums sm:h-9"
               />
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor={`time-${item.id}`} className="text-xs">
-                Hour taken
+              <Label
+                htmlFor={`time-${item.id}`}
+                className="text-xs text-muted-foreground"
+              >
+                Time (PHT)
               </Label>
               <Input
                 id={`time-${item.id}`}
@@ -265,13 +307,13 @@ export function UploadItemCard({
                     timeSource: "manual",
                   })
                 }
-                className="h-10 font-mono text-xs tabular-nums"
+                className="h-11 font-mono text-xs tabular-nums sm:h-9"
               />
             </div>
           </div>
 
           <div className="space-y-1">
-            <Label htmlFor={`caption-${item.id}`} className="text-xs">
+            <Label htmlFor={`caption-${item.id}`} className="sr-only">
               Caption
             </Label>
             <Input
@@ -281,14 +323,14 @@ export function UploadItemCard({
               disabled={isLocked}
               value={item.caption}
               onChange={(e) => onUpdate(item.id, { caption: e.target.value })}
-              placeholder="What were you working on?"
-              className="h-10 text-sm"
+              placeholder="Caption (optional)"
+              className="h-11 text-sm sm:h-9"
             />
           </div>
 
           <div className="space-y-2">
             <div className="flex flex-wrap gap-1.5">
-              {OJT_TAG_PRESETS.map((preset) => {
+              {activePresets.map((preset) => {
                 const selected = item.tags.some(
                   (tag) => tag.toLowerCase() === preset.toLowerCase(),
                 );
@@ -297,9 +339,10 @@ export function UploadItemCard({
                     key={preset}
                     type="button"
                     disabled={isLocked}
+                    aria-pressed={selected}
                     onClick={() => toggleTag(preset)}
                     className={cn(
-                      "min-h-8 rounded-md border px-2.5 text-xs font-medium transition-colors disabled:opacity-50",
+                      "min-h-11 rounded-md border px-2.5 text-xs font-medium transition-[transform,color,background-color,border-color] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 sm:min-h-8",
                       selected
                         ? "border-primary bg-primary text-primary-foreground"
                         : "border-border bg-secondary text-muted-foreground hover:text-foreground",
@@ -310,36 +353,46 @@ export function UploadItemCard({
                 );
               })}
 
-              {item.tags
-                .filter(
-                  (tag) =>
-                    !OJT_TAG_PRESETS.some(
-                      (preset) => preset.toLowerCase() === tag.toLowerCase(),
-                    ),
-                )
-                .map((custom) => (
-                  <button
-                    key={custom}
-                    type="button"
-                    disabled={isLocked}
-                    onClick={() => toggleTag(custom)}
-                    className="min-h-8 rounded-md border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground disabled:opacity-50"
-                  >
-                    {custom} ×
-                  </button>
-                ))}
+              {customTags.map((custom) => (
+                <button
+                  key={custom}
+                  type="button"
+                  disabled={isLocked}
+                  onClick={() => toggleTag(custom)}
+                  aria-label={`Remove tag ${custom}`}
+                  className="inline-flex min-h-11 items-center gap-1 rounded-md border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground transition-[transform,opacity] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 sm:min-h-8"
+                >
+                  {custom}
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              ))}
             </div>
 
             {!isLocked ? (
-              <Input
-                type="text"
-                value={customTag}
-                onChange={(e) => setCustomTag(e.target.value)}
-                onKeyDown={handleCustomTagKeyDown}
-                placeholder="Add custom tag and press Enter"
-                className="h-9 text-xs"
-                aria-label="Add custom tag"
-              />
+              <div className="flex items-center gap-1.5">
+                <Input
+                  type="text"
+                  value={customTag}
+                  onChange={(e) => setCustomTag(e.target.value)}
+                  onKeyDown={handleCustomTagKeyDown}
+                  placeholder="Custom tag…"
+                  className="h-11 text-xs sm:h-8"
+                  aria-label="Add custom tag"
+                />
+                {customTag.trim().length > 0 ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={addCustomTag}
+                    className="h-11 shrink-0 px-3 active:scale-[0.97] sm:h-8"
+                    aria-label="Add tag"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    Add
+                  </Button>
+                ) : null}
+              </div>
             ) : null}
           </div>
         </div>

@@ -14,11 +14,12 @@ export function ThemeToggle() {
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="ghost"
       size="icon"
       onClick={handleToggle}
-      aria-label="Toggle color theme"
-      className="no-print"
+      aria-label="Toggle theme"
+      title="Toggle theme"
+      className="no-print h-11 w-11 text-muted-foreground hover:text-foreground sm:h-9 sm:w-9"
     >
       <Sun className="hidden h-4 w-4 dark:block" aria-hidden="true" />
       <Moon className="h-4 w-4 dark:hidden" aria-hidden="true" />

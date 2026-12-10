@@ -14,6 +14,11 @@
   --status-success: #15803d;
   --status-danger: #b91c1c;
 
+  /* Motion curves */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
   /* shadcn/ui semantic bridge */
   --background: var(--bg-canvas);
   --foreground: var(--ink-primary);
@@ -46,6 +51,93 @@
   --accent-foreground: #ffffff;
   --status-success: #22c55e;
   --status-danger: #ef4444;
+}
+
+/* Curated editorial accent presets (light) */
+[data-accent="cobalt"] {
+  --accent: #1d4ed8;
+  --accent-foreground: #ffffff;
+  --primary: var(--accent);
+  --primary-foreground: var(--accent-foreground);
+  --ring: var(--accent);
+}
+
+[data-accent="slate"] {
+  --accent: #18181b;
+  --accent-foreground: #fafafa;
+  --primary: var(--accent);
+  --primary-foreground: var(--accent-foreground);
+  --ring: var(--accent);
+}
+
+[data-accent="emerald"] {
+  --accent: #047857;
+  --accent-foreground: #ffffff;
+  --primary: var(--accent);
+  --primary-foreground: var(--accent-foreground);
+  --ring: var(--accent);
+}
+
+[data-accent="amber"] {
+  --accent: #b45309;
+  --accent-foreground: #ffffff;
+  --primary: var(--accent);
+  --primary-foreground: var(--accent-foreground);
+  --ring: var(--accent);
+}
+
+[data-accent="violet"] {
+  --accent: #6d28d9;
+  --accent-foreground: #ffffff;
+  --primary: var(--accent);
+  --primary-foreground: var(--accent-foreground);
+  --ring: var(--accent);
+}
+
+/* Curated editorial accent presets (dark) */
+.dark [data-accent="cobalt"],
+.dark[data-accent="cobalt"] {
+  --accent: #3b82f6;
+  --accent-foreground: #ffffff;
+  --primary: var(--accent);
+  --primary-foreground: var(--accent-foreground);
+  --ring: var(--accent);
+}
+
+.dark [data-accent="slate"],
+.dark[data-accent="slate"] {
+  --accent: #e4e4e7;
+  --accent-foreground: #09090b;
+  --primary: var(--accent);
+  --primary-foreground: var(--accent-foreground);
+  --ring: var(--accent);
+}
+
+.dark [data-accent="emerald"],
+.dark[data-accent="emerald"] {
+  --accent: #10b981;
+  --accent-foreground: #09090b;
+  --primary: var(--accent);
+  --primary-foreground: var(--accent-foreground);
+  --ring: var(--accent);
+}
+
+.dark [data-accent="amber"],
+.dark[data-accent="amber"] {
+  --accent: #f59e0b;
+  --accent-foreground: #09090b;
+  --primary: var(--accent);
+  --primary-foreground: var(--accent-foreground);
+  --ring: var(--accent);
+}
+
+.dark [data-accent="violet"],
+.dark[data-accent="violet"] {
+  --accent: #8b5cf6;
+  --accent-foreground: #ffffff;
+  --primary: var(--accent);
+  --primary-foreground: var(--accent-foreground);
+  --ring: var(--accent);
 }
 
 @theme inline {
@@ -91,6 +183,7 @@
     background-color: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
+    text-rendering: optimizeLegibility;
   }
 
   input:user-invalid {
@@ -99,12 +192,89 @@
 
   dialog:modal {
     overscroll-behavior: contain;
+    opacity: 1;
+    transform: scale(1);
+    transition:
+      opacity 180ms var(--ease-out),
+      transform 180ms var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+      transform: scale(0.96);
+    }
   }
 
   dialog::backdrop {
     overflow: hidden;
     overscroll-behavior: contain;
-    background-color: rgb(9 9 11 / 0.8);
+    background-color: rgb(9 9 11 / 0.78);
+    opacity: 1;
+    transition: opacity 180ms var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}
+
+.pressable {
+  transition:
+    transform 150ms var(--ease-out),
+    color 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    opacity 150ms ease;
+}
+
+.pressable:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hover-lift {
+    transition:
+      transform 180ms var(--ease-out),
+      border-color 150ms ease;
+  }
+
+  .hover-lift:hover {
+    transform: translateY(-1px);
+  }
+
+  .hover-scale-photo {
+    transition: transform 220ms var(--ease-out);
+  }
+
+  .hover-scale-photo:hover {
+    transform: scale(1.02);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pressable,
+  .hover-lift,
+  .hover-scale-photo {
+    transition:
+      color 150ms ease,
+      background-color 150ms ease,
+      border-color 150ms ease,
+      opacity 150ms ease;
+  }
+
+  .pressable:active,
+  .hover-lift:hover,
+  .hover-scale-photo:hover {
+    transform: none;
+  }
+
+  dialog:modal {
+    transform: none;
+    transition: opacity 160ms ease;
+
+    @starting-style {
+      opacity: 0;
+      transform: none;
+    }
   }
 }
 

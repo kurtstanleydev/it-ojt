@@ -2,10 +2,14 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { OnboardingForm } from "@/components/auth/onboarding-form";
 import { getAuthUserAndProfile } from "@/lib/auth/session";
+import { getPublicWorkspaceSettings } from "@/lib/workspace/settings";
 
-export const metadata: Metadata = {
-  title: "Join workspace · IT OJT Documentation",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getPublicWorkspaceSettings();
+  return {
+    title: `Join · ${settings.workspace_name}`,
+  };
+}
 
 function extractDefaultName(metadata: unknown): string {
   if (!metadata || typeof metadata !== "object") {
@@ -17,7 +21,10 @@ function extractDefaultName(metadata: unknown): string {
 }
 
 export default async function OnboardingPage() {
-  const { user, profile } = await getAuthUserAndProfile();
+  const [{ user, profile }, settings] = await Promise.all([
+    getAuthUserAndProfile(),
+    getPublicWorkspaceSettings(),
+  ]);
 
   if (!user) {
     redirect("/login");
@@ -31,6 +38,8 @@ export default async function OnboardingPage() {
     <OnboardingForm
       email={user.email ?? "your account"}
       defaultFullName={extractDefaultName(user.user_metadata)}
+      workspaceName={settings.workspace_name}
+      defaultRequiredHours={settings.default_required_hours}
     />
   );
 }

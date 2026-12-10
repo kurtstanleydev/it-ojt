@@ -10,17 +10,23 @@ import { Label } from "@/components/ui/label";
 interface OnboardingFormProps {
   email: string;
   defaultFullName: string;
+  workspaceName?: string;
+  defaultRequiredHours?: number;
 }
 
 export function OnboardingForm({
   email,
   defaultFullName,
+  workspaceName = "workspace",
+  defaultRequiredHours = 486,
 }: OnboardingFormProps) {
   const router = useRouter();
   const [inviteCode, setInviteCode] = useState("");
   const [fullName, setFullName] = useState(defaultFullName);
   const [ojtStartDate, setOjtStartDate] = useState("");
-  const [requiredHours, setRequiredHours] = useState("486");
+  const [requiredHours, setRequiredHours] = useState(
+    String(defaultRequiredHours),
+  );
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -46,7 +52,7 @@ export function OnboardingForm({
 
       if (!response.ok) {
         setErrorMessage(
-          payload.error ?? "Unable to verify invite code. Please try again.",
+          payload.error ?? "Invalid invite code. Please try again.",
         );
         setIsSubmitting(false);
         return;
@@ -62,29 +68,34 @@ export function OnboardingForm({
 
   async function handleSignOut() {
     setIsSigningOut(true);
-    await fetch("/api/auth/signout", { method: "POST" });
-    router.replace("/login");
-    router.refresh();
+    try {
+      await fetch("/api/auth/signout", { method: "POST" });
+      router.replace("/login");
+      router.refresh();
+    } catch {
+      setIsSigningOut(false);
+    }
   }
 
   return (
     <div className="space-y-6">
-      <div className="space-y-1.5">
-        <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-secondary text-primary">
-          <KeyRound className="h-5 w-5" aria-hidden="true" />
+      <div className="space-y-2">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-secondary text-primary">
+          <KeyRound className="h-4 w-4" aria-hidden="true" />
         </div>
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          Enter team invite code
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Signed in as <span className="font-medium text-foreground">{email}</span>.
-          Verify your invite code to unlock the OJT workspace.
-        </p>
+        <div className="space-y-0.5">
+          <h1 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
+            Join {workspaceName}
+          </h1>
+          <p className="truncate font-mono text-xs text-muted-foreground">
+            {email}
+          </p>
+        </div>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
-          <Label htmlFor="invite-code">Team invite code</Label>
+          <Label htmlFor="invite-code">Invite code</Label>
           <Input
             id="invite-code"
             name="inviteCode"
@@ -96,7 +107,7 @@ export function OnboardingForm({
             minLength={4}
             value={inviteCode}
             onChange={(e) => setInviteCode(e.target.value)}
-            placeholder="Ask your OJT team admin"
+            placeholder="Team invite code"
             className="font-mono"
           />
         </div>
@@ -179,8 +190,12 @@ export function OnboardingForm({
           onClick={handleSignOut}
           disabled={isSigningOut}
         >
-          <LogOut className="h-4 w-4" aria-hidden="true" />
-          Use a different account
+          {isSigningOut ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+          )}
+          Switch account
         </Button>
       </div>
     </div>

@@ -33,7 +33,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
       suppressHydrationWarning
       className={`${plusJakartaSans.variable} ${jetBrainsMono.variable}`}
     >
-      <body className="min-h-screen bg-background text-foreground antialiased">
+      <body className="min-h-screen bg-background text-foreground antialiased selection:bg-primary/15 selection:text-foreground">
         <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>

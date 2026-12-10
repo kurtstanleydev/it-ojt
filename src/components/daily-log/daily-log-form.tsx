@@ -1,6 +1,12 @@
 "use client";
 
-import { AlertCircle, CheckCircle2, Loader2, RotateCcw, Save } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
+  RotateCcw,
+  Save,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -12,6 +18,7 @@ import type { DailyLogSummaryItem } from "@/lib/timeline/grouping";
 interface DailyLogFormProps {
   logDate: string;
   initialLog: DailyLogSummaryItem | null;
+  defaultBreakMinutes?: number;
 }
 
 function toHtmlTimeInput(value: string | null | undefined): string {
@@ -21,12 +28,16 @@ function toHtmlTimeInput(value: string | null | undefined): string {
   return value.slice(0, 5);
 }
 
-export function DailyLogForm({ logDate, initialLog }: DailyLogFormProps) {
+export function DailyLogForm({
+  logDate,
+  initialLog,
+  defaultBreakMinutes = 60,
+}: DailyLogFormProps) {
   const router = useRouter();
   const [timeIn, setTimeIn] = useState(toHtmlTimeInput(initialLog?.time_in));
   const [timeOut, setTimeOut] = useState(toHtmlTimeInput(initialLog?.time_out));
   const [breakMinutes, setBreakMinutes] = useState(
-    String(initialLog?.break_minutes ?? 60),
+    String(initialLog?.break_minutes ?? defaultBreakMinutes),
   );
   const [renderedHours, setRenderedHours] = useState(
     initialLog ? String(initialLog.rendered_hours) : "0",
@@ -49,7 +60,7 @@ export function DailyLogForm({ logDate, initialLog }: DailyLogFormProps) {
     const computed = calculateRenderedHours(
       nextIn || null,
       nextOut || null,
-      Number.isFinite(parsedBreak) ? parsedBreak : 60,
+      Number.isFinite(parsedBreak) ? parsedBreak : defaultBreakMinutes,
     );
     setRenderedHours(String(computed));
   }
@@ -59,7 +70,7 @@ export function DailyLogForm({ logDate, initialLog }: DailyLogFormProps) {
     const computed = calculateRenderedHours(
       timeIn || null,
       timeOut || null,
-      Number.isFinite(parsedBreak) ? parsedBreak : 60,
+      Number.isFinite(parsedBreak) ? parsedBreak : defaultBreakMinutes,
     );
     setIsManualOverride(false);
     setRenderedHours(String(computed));
@@ -92,11 +103,11 @@ export function DailyLogForm({ logDate, initialLog }: DailyLogFormProps) {
         return;
       }
 
-      setStatusMessage("Daily log saved.");
+      setStatusMessage("Saved");
       setIsSaving(false);
       router.refresh();
     } catch {
-      setErrorMessage("Network error while saving daily log.");
+      setErrorMessage("Network error while saving.");
       setIsSaving(false);
     }
   }
@@ -104,33 +115,27 @@ export function DailyLogForm({ logDate, initialLog }: DailyLogFormProps) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-lg border border-border bg-card p-5 space-y-4"
+      className="space-y-4 rounded-lg border border-border bg-card p-4 sm:p-5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-base font-semibold text-foreground">
-            Your Daily Log
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            Enter your shift times or edit rendered hours directly.
-          </p>
-        </div>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-foreground">Daily Log</h2>
         {isManualOverride && timeIn && timeOut ? (
           <Button
             type="button"
             variant="ghost"
             size="sm"
             onClick={handleResetCalculated}
+            className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            Use shift calculation
+            Recalculate
           </Button>
         ) : null}
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="space-y-1.5">
-          <Label htmlFor="daily-time-in" className="text-xs">
+          <Label htmlFor="daily-time-in" className="text-xs text-muted-foreground">
             Time in
           </Label>
           <Input
@@ -141,6 +146,7 @@ export function DailyLogForm({ logDate, initialLog }: DailyLogFormProps) {
             onChange={(e) => {
               const next = e.target.value;
               setTimeIn(next);
+              setStatusMessage("");
               recomputeIfNotOverridden(next, timeOut, breakMinutes);
             }}
             className="font-mono text-sm tabular-nums"
@@ -148,7 +154,7 @@ export function DailyLogForm({ logDate, initialLog }: DailyLogFormProps) {
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="daily-time-out" className="text-xs">
+          <Label htmlFor="daily-time-out" className="text-xs text-muted-foreground">
             Time out
           </Label>
           <Input
@@ -159,6 +165,7 @@ export function DailyLogForm({ logDate, initialLog }: DailyLogFormProps) {
             onChange={(e) => {
               const next = e.target.value;
               setTimeOut(next);
+              setStatusMessage("");
               recomputeIfNotOverridden(timeIn, next, breakMinutes);
             }}
             className="font-mono text-sm tabular-nums"
@@ -166,8 +173,8 @@ export function DailyLogForm({ logDate, initialLog }: DailyLogFormProps) {
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="daily-break" className="text-xs">
-            Break (mins)
+          <Label htmlFor="daily-break" className="text-xs text-muted-foreground">
+            Break (min)
           </Label>
           <Input
             id="daily-break"
@@ -181,6 +188,7 @@ export function DailyLogForm({ logDate, initialLog }: DailyLogFormProps) {
             onChange={(e) => {
               const next = e.target.value;
               setBreakMinutes(next);
+              setStatusMessage("");
               recomputeIfNotOverridden(timeIn, timeOut, next);
             }}
             className="font-mono text-sm tabular-nums"
@@ -188,8 +196,8 @@ export function DailyLogForm({ logDate, initialLog }: DailyLogFormProps) {
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="daily-hours" className="text-xs">
-            Hours rendered
+          <Label htmlFor="daily-hours" className="text-xs text-muted-foreground">
+            Hours
           </Label>
           <Input
             id="daily-hours"
@@ -203,6 +211,7 @@ export function DailyLogForm({ logDate, initialLog }: DailyLogFormProps) {
             value={renderedHours}
             onChange={(e) => {
               setIsManualOverride(true);
+              setStatusMessage("");
               setRenderedHours(e.target.value);
             }}
             className="font-mono text-sm font-semibold tabular-nums"
@@ -211,8 +220,8 @@ export function DailyLogForm({ logDate, initialLog }: DailyLogFormProps) {
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="daily-summary" className="text-xs">
-          Accomplishment summary
+        <Label htmlFor="daily-summary" className="text-xs text-muted-foreground">
+          Summary
         </Label>
         <textarea
           id="daily-summary"
@@ -220,37 +229,40 @@ export function DailyLogForm({ logDate, initialLog }: DailyLogFormProps) {
           rows={3}
           maxLength={2000}
           value={summary}
-          onChange={(e) => setSummary(e.target.value)}
-          placeholder="Summarize tasks completed, troubleshooting steps, or deliverables for the day..."
-          className="flex w-full rounded-lg border border-input bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          onChange={(e) => {
+            setSummary(e.target.value);
+            setStatusMessage("");
+          }}
+          placeholder="Tasks completed, issues resolved, or deliverables..."
+          className="flex w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div aria-live="polite" className="min-h-5 text-sm">
+        <div aria-live="polite" className="min-h-5 text-xs">
           {errorMessage ? (
             <span
               role="alert"
               className="inline-flex items-center gap-1.5 text-destructive"
             >
-              <AlertCircle className="h-4 w-4" aria-hidden="true" />
+              <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
               {errorMessage}
             </span>
           ) : statusMessage ? (
-            <span className="inline-flex items-center gap-1.5 text-status-success">
-              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 font-medium text-status-success">
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
               {statusMessage}
             </span>
           ) : null}
         </div>
 
-        <Button type="submit" disabled={isSaving}>
+        <Button type="submit" disabled={isSaving} className="min-h-11 sm:min-h-9 sm:h-9">
           {isSaving ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           ) : (
             <Save className="h-4 w-4" aria-hidden="true" />
           )}
-          Save daily log
+          Save log
         </Button>
       </div>
     </form>

@@ -21,6 +21,7 @@ import {
   getDayDetailPageData,
   type TimelineScope,
 } from "@/lib/timeline/queries";
+import { getPublicWorkspaceSettings } from "@/lib/workspace/settings";
 
 interface DayPageProps {
   params: Promise<{ date: string }>;
@@ -50,7 +51,7 @@ export async function generateMetadata({
 }: DayPageProps): Promise<Metadata> {
   const { date } = await params;
   return {
-    title: `${date} · Daily Log · IT OJT Documentation`,
+    title: `${date} · Daily Log`,
   };
 }
 
@@ -58,10 +59,11 @@ export default async function DayDetailPage({
   params,
   searchParams,
 }: DayPageProps) {
-  const [{ user, profile }, { date }, query] = await Promise.all([
+  const [{ user, profile }, { date }, query, settings] = await Promise.all([
     requireWorkspaceMember(),
     params,
     searchParams,
+    getPublicWorkspaceSettings(),
   ]);
 
   if (!isValidCalendarDate(date)) {
@@ -100,27 +102,38 @@ export default async function DayDetailPage({
       : `/?view=month&month=${date.slice(0, 7)}&scope=mine`;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button asChild variant="ghost" size="sm" className="-ml-2 min-h-11">
+    <div className="space-y-5">
+      <div className="flex items-center justify-between gap-2">
+        <Button
+          asChild
+          variant="ghost"
+          size="sm"
+          className="-ml-2 min-h-11 sm:min-h-9"
+        >
           <Link href={backHref}>
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to timeline
+            Timeline
           </Link>
         </Button>
 
         <div className="flex items-center gap-1.5">
-          <Button asChild variant="outline" size="icon">
-            <Link href={buildDayHref(prevDate, scope)} aria-label="Previous day">
+          <div className="inline-flex items-center rounded-lg border border-border bg-card">
+            <Link
+              href={buildDayHref(prevDate, scope)}
+              aria-label="Previous day"
+              className="inline-flex h-11 w-10 items-center justify-center rounded-l-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:h-9 sm:w-9"
+            >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </Link>
-          </Button>
-          <Button asChild variant="outline" size="icon">
-            <Link href={buildDayHref(nextDate, scope)} aria-label="Next day">
+            <Link
+              href={buildDayHref(nextDate, scope)}
+              aria-label="Next day"
+              className="inline-flex h-11 w-10 items-center justify-center rounded-r-lg border-l border-border text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:h-9 sm:w-9"
+            >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Link>
-          </Button>
-          <Button asChild size="sm" className="ml-1 min-h-11">
+          </div>
+          <Button asChild size="sm" className="min-h-11 sm:min-h-9">
             <Link href="/upload">
               <Upload className="h-4 w-4" aria-hidden="true" />
               Upload
@@ -129,12 +142,12 @@ export default async function DayDetailPage({
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-lg border border-border bg-card px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary px-2 py-0.5 font-mono text-xs font-semibold text-foreground tabular-nums">
+            <span className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary px-2 py-0.5 font-mono text-[11px] font-semibold text-foreground tabular-nums">
               <CalendarDays
-                className="h-3.5 w-3.5 text-primary"
+                className="h-3 w-3 text-muted-foreground"
                 aria-hidden="true"
               />
               {ojtWeek ? `OJT Week ${ojtWeek}` : "Pre-OJT"}
@@ -143,16 +156,16 @@ export default async function DayDetailPage({
               {date}
             </span>
           </div>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-foreground">
+          <h1 className="mt-1 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
             {formatDayHeading(date)}
           </h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg border border-border bg-secondary p-1">
+          <div className="inline-flex rounded-lg border border-border bg-secondary p-0.5">
             <Link
               href={buildDayHref(date, "mine")}
-              className={`inline-flex min-h-9 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors ${
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors sm:min-h-8 ${
                 scope === "mine"
                   ? "bg-card text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
@@ -163,7 +176,7 @@ export default async function DayDetailPage({
             </Link>
             <Link
               href={buildDayHref(date, "team")}
-              className={`inline-flex min-h-9 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors ${
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors sm:min-h-8 ${
                 scope === "team"
                   ? "bg-card text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
@@ -174,43 +187,50 @@ export default async function DayDetailPage({
             </Link>
           </div>
 
-          <span className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-background px-3 font-mono text-xs font-semibold text-foreground tabular-nums">
+          <span className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-border bg-background px-3 font-mono text-xs font-semibold text-foreground tabular-nums sm:h-9">
             <Clock3 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-            {data.totalRenderedHours.toFixed(2)} hrs
+            {data.totalRenderedHours.toFixed(1)} hrs
           </span>
         </div>
       </div>
 
-      <DailyLogForm logDate={date} initialLog={data.ownLog} />
+      <DailyLogForm
+        key={date}
+        logDate={date}
+        initialLog={data.ownLog}
+        defaultBreakMinutes={settings.default_break_minutes}
+      />
 
       {data.teammateLogs.length > 0 ? (
-        <section className="space-y-3">
-          <h2 className="text-sm font-semibold text-foreground">
+        <section className="space-y-2.5">
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Teammate Logs ({data.teammateLogs.length})
           </h2>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-2.5 sm:grid-cols-2">
             {data.teammateLogs.map((log) => (
               <article
                 key={log.id}
-                className="rounded-lg border border-border bg-card p-4"
+                className="rounded-lg border border-border bg-card p-3.5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-foreground">
                     {log.authorName}
                   </p>
-                  <span className="rounded-md border border-border bg-secondary px-2 py-0.5 font-mono text-xs font-medium text-foreground tabular-nums">
-                    {log.rendered_hours.toFixed(2)} hrs
+                  <span className="font-mono text-xs font-semibold text-foreground tabular-nums">
+                    {log.rendered_hours.toFixed(1)} hrs
                   </span>
                 </div>
                 {log.time_in && log.time_out ? (
-                  <p className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">
+                  <p className="mt-0.5 font-mono text-xs text-muted-foreground tabular-nums">
                     {log.time_in.slice(0, 5)} – {log.time_out.slice(0, 5)} ·{" "}
                     {log.break_minutes}m break
                   </p>
                 ) : null}
-                <p className="mt-2 text-sm text-muted-foreground">
-                  {log.summary || "No written summary."}
-                </p>
+                {log.summary ? (
+                  <p className="mt-1.5 text-sm text-muted-foreground">
+                    {log.summary}
+                  </p>
+                ) : null}
               </article>
             ))}
           </div>
@@ -219,19 +239,19 @@ export default async function DayDetailPage({
 
       <section className="space-y-4">
         <div className="flex items-center justify-between border-b border-border pb-2">
-          <h2 className="text-base font-semibold text-foreground">
-            Hourly Photo Timeline
-          </h2>
+          <h2 className="text-sm font-semibold text-foreground">Photos</h2>
           <span className="font-mono text-xs text-muted-foreground tabular-nums">
-            {data.allPhotos.length} photo{data.allPhotos.length === 1 ? "" : "s"}
+            {data.allPhotos.length}
           </span>
         </div>
 
         <HourTimeline
+          key={`${date}-${scope}-${memberId ?? "all"}`}
           initialPhotos={data.allPhotos}
           currentUserId={user.id}
           scope={scope}
           date={date}
+          presetTags={settings.preset_tags}
         />
       </section>
     </div>

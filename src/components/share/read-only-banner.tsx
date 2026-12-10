@@ -3,6 +3,7 @@
 import { Camera, Eye, Printer } from "lucide-react";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Button } from "@/components/ui/button";
+import { toManilaDateParts } from "@/lib/time";
 
 interface ReadOnlyBannerProps {
   workspaceName: string;
@@ -10,6 +11,7 @@ interface ReadOnlyBannerProps {
   scopeTitle: string;
   dateFrom: string | null;
   dateTo: string | null;
+  expiresAt: string | null;
 }
 
 export function ReadOnlyBanner({
@@ -18,29 +20,49 @@ export function ReadOnlyBanner({
   scopeTitle,
   dateFrom,
   dateTo,
+  expiresAt,
 }: ReadOnlyBannerProps) {
+  const expiryDate = expiresAt ? toManilaDateParts(expiresAt).logDate : null;
+  const dateRangeLabel =
+    dateFrom || dateTo ? `${dateFrom ?? "Start"} – ${dateTo ?? "Latest"}` : null;
+
   return (
     <header className="border-b border-border bg-card">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-secondary text-foreground">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-foreground">
             <Camera className="h-4 w-4" aria-hidden="true" />
           </span>
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm font-semibold tracking-tight text-foreground">
+              <p className="truncate text-sm font-semibold tracking-tight text-foreground">
                 {workspaceName}
               </p>
               <span className="inline-flex items-center gap-1 rounded border border-border bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
                 <Eye className="h-3 w-3" aria-hidden="true" />
-                Read-Only Share
+                Read-only
               </span>
             </div>
-            <p className="text-xs text-muted-foreground">
-              {shareLabel} · {scopeTitle}
-              {dateFrom || dateTo
-                ? ` · ${dateFrom ?? "Start"} to ${dateTo ?? "Latest"}`
-                : ""}
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">{shareLabel}</span>
+              <span aria-hidden="true">·</span>
+              <span>{scopeTitle}</span>
+              {dateRangeLabel ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono tabular-nums">
+                    {dateRangeLabel}
+                  </span>
+                </>
+              ) : null}
+              {expiryDate ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono tabular-nums">
+                    Expires {expiryDate}
+                  </span>
+                </>
+              ) : null}
             </p>
           </div>
         </div>
@@ -51,7 +73,7 @@ export function ReadOnlyBanner({
             variant="outline"
             size="sm"
             onClick={() => window.print()}
-            className="min-h-11"
+            className="min-h-11 active:scale-[0.97]"
           >
             <Printer className="h-4 w-4" aria-hidden="true" />
             Print / PDF

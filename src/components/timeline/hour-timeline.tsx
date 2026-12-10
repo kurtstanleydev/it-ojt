@@ -17,6 +17,7 @@ interface HourTimelineProps {
   currentUserId: string;
   scope: TimelineScope;
   date: string;
+  presetTags?: readonly string[];
 }
 
 export function HourTimeline({
@@ -24,6 +25,7 @@ export function HourTimeline({
   currentUserId,
   scope,
   date,
+  presetTags,
 }: HourTimelineProps) {
   const [photos, setPhotos] = useState<TimelinePhotoItem[]>(initialPhotos);
   const [activePhotoId, setActivePhotoId] = useState<string | null>(null);
@@ -60,18 +62,14 @@ export function HourTimeline({
 
   if (hourBuckets.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card px-6 py-12 text-center">
-        <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-secondary text-muted-foreground">
-          <Camera className="h-5 w-5" aria-hidden="true" />
+      <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card px-6 py-10 text-center">
+        <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-secondary text-muted-foreground">
+          <Camera className="h-4 w-4" aria-hidden="true" />
         </div>
-        <h3 className="mt-3 text-sm font-semibold text-foreground">
+        <p className="mt-3 text-sm font-medium text-foreground">
           No photos for {date}
-        </h3>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Upload photos from your shift and they will group automatically by
-          hour taken.
         </p>
-        <Button asChild variant="outline" size="sm" className="mt-4 min-h-11">
+        <Button asChild variant="outline" size="sm" className="mt-3 min-h-11 sm:min-h-9">
           <Link href="/upload">Upload photos</Link>
         </Button>
       </div>
@@ -84,58 +82,63 @@ export function HourTimeline({
         {hourBuckets.map((bucket) => (
           <section
             key={bucket.hour}
-            className="grid grid-cols-1 gap-3 sm:grid-cols-[5.5rem_1fr]"
+            className="grid grid-cols-1 gap-2.5 sm:grid-cols-[4.75rem_1fr] sm:gap-4"
           >
-            <div className="flex items-center gap-2 sm:flex-col sm:items-start sm:pt-1">
-              <span className="rounded-md border border-border bg-secondary px-2 py-1 font-mono text-xs font-semibold text-foreground tabular-nums">
+            <div className="flex items-baseline gap-2 sm:flex-col sm:items-end sm:gap-0.5 sm:pt-1">
+              <span className="font-mono text-xs font-semibold text-foreground tabular-nums">
                 {bucket.label}
               </span>
-              <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                {bucket.photos.length} photo
-                {bucket.photos.length === 1 ? "" : "s"}
+              <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                {bucket.photos.length}
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 border-l border-border pl-3 sm:grid-cols-3 sm:pl-5 lg:grid-cols-4">
-              {bucket.photos.map((photo) => {
-                const { timeHHmm } = toManilaDateParts(photo.captured_at);
-                const formattedTime = `${timeHHmm.slice(0, 2)}:${timeHHmm.slice(2, 4)}`;
-                return (
-                  <button
-                    key={photo.id}
-                    type="button"
-                    onClick={() => setActivePhotoId(photo.id)}
-                    className="group relative aspect-square overflow-hidden rounded-lg border border-border bg-secondary text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                  >
-                    {photo.thumbUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={photo.thumbUrl}
-                        alt={
-                          photo.caption || `Documentation photo at ${formattedTime}`
-                        }
-                        loading="lazy"
-                        className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
-                        Photo
-                      </div>
-                    )}
+            <div className="relative border-l border-border pl-3.5 sm:pl-5">
+              <span
+                aria-hidden="true"
+                className="absolute -left-[4.5px] top-2 hidden h-2 w-2 rounded-full border border-primary bg-background sm:block"
+              />
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+                {bucket.photos.map((photo) => {
+                  const { timeHHmm } = toManilaDateParts(photo.captured_at);
+                  const formattedTime = `${timeHHmm.slice(0, 2)}:${timeHHmm.slice(2, 4)}`;
+                  return (
+                    <button
+                      key={photo.id}
+                      type="button"
+                      onClick={() => setActivePhotoId(photo.id)}
+                      className="group relative aspect-square overflow-hidden rounded-lg border border-border bg-secondary text-left transition-[transform,border-color] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/50"
+                    >
+                      {photo.thumbUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={photo.thumbUrl}
+                          alt={
+                            photo.caption || `Photo captured at ${formattedTime}`
+                          }
+                          loading="lazy"
+                          className="h-full w-full object-cover transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
+                          Photo
+                        </div>
+                      )}
 
-                    <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 flex items-center justify-between gap-1">
-                      <span className="rounded bg-zinc-950/75 px-1.5 py-0.5 font-mono text-[11px] font-medium text-white tabular-nums">
-                        {formattedTime}
-                      </span>
-                      {scope === "team" && photo.authorName ? (
-                        <span className="max-w-28 truncate rounded bg-zinc-950/75 px-1.5 py-0.5 text-[11px] font-medium text-white">
-                          {photo.authorName}
+                      <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 flex items-center justify-between gap-1">
+                        <span className="rounded bg-zinc-950/75 px-1.5 py-0.5 font-mono text-[11px] font-medium text-white tabular-nums">
+                          {formattedTime}
                         </span>
-                      ) : null}
-                    </div>
-                  </button>
-                );
-              })}
+                        {scope === "team" && photo.authorName ? (
+                          <span className="max-w-28 truncate rounded bg-zinc-950/75 px-1.5 py-0.5 text-[11px] font-medium text-white">
+                            {photo.authorName}
+                          </span>
+                        ) : null}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </section>
         ))}
@@ -145,6 +148,7 @@ export function HourTimeline({
         photos={orderedPhotos}
         activeIndex={activeIndex}
         currentUserId={currentUserId}
+        presetTags={presetTags}
         onClose={() => setActivePhotoId(null)}
         onNavigate={(nextIndex) => {
           const target = orderedPhotos[nextIndex];

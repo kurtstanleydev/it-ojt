@@ -2,6 +2,7 @@
 
 import { ArrowRight, CheckCircle2, RotateCcw, Upload } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { UploadDropzone } from "@/components/upload/dropzone";
@@ -14,7 +15,6 @@ import {
   isHeicFile,
   UnsupportedImageFormatError,
 } from "@/lib/media/compress-webp";
-import { extractPhotoCaptureTime } from "@/lib/media/exif";
 import { createClient } from "@/lib/supabase/client";
 
 const UPLOAD_CONCURRENCY = 3;
@@ -30,6 +30,10 @@ interface PresignApiResponse {
   error?: string;
 }
 
+interface BatchUploaderProps {
+  presetTags?: string[];
+}
+
 function buildManilaCapturedAtIso(logDate: string, timeValue: string): string {
   const safeTime = /^\d{2}:\d{2}$/.test(timeValue) ? timeValue : "00:00";
   const parsed = new Date(`${logDate}T${safeTime}:00+08:00`);
@@ -38,7 +42,8 @@ function buildManilaCapturedAtIso(logDate: string, timeValue: string): string {
     : parsed.toISOString();
 }
 
-export function BatchUploader() {
+export function BatchUploader({ presetTags }: BatchUploaderProps) {
+  const router = useRouter();
   const [items, setItems] = useState<UploadQueueItem[]>([]);
   const [isRunningBatch, setIsRunningBatch] = useState(false);
   const previewUrlsRef = useRef<Map<string, string>>(new Map());
@@ -54,6 +59,7 @@ export function BatchUploader() {
   }, []);
 
   async function handleFilesSelected(files: File[]) {
+    const { extractPhotoCaptureTime } = await import("@/lib/media/exif");
     const prepared = await Promise.all(
       files.map(async (file): Promise<UploadQueueItem> => {
         const id = crypto.randomUUID();
@@ -99,7 +105,7 @@ export function BatchUploader() {
     setItems((prev) => prev.filter((item) => item.id !== id));
   }
 
-  async function uploadSingleItem(item: UploadQueueItem): Promise<void> {
+  async function uploadSingleItem(item: UploadQueueItem): Promise<boolean> {
     updateItem(item.id, { status: "compressing", errorMessage: null });
 
     try {
@@ -179,12 +185,14 @@ export function BatchUploader() {
       }
 
       updateItem(item.id, { status: "uploaded", errorMessage: null });
+      return true;
     } catch (error) {
       const message =
         error instanceof UnsupportedImageFormatError || error instanceof Error
           ? error.message
           : "Upload failed. Please retry.";
       updateItem(item.id, { status: "error", errorMessage: message });
+      return false;
     }
   }
 
@@ -195,13 +203,17 @@ export function BatchUploader() {
 
     setIsRunningBatch(true);
     let cursor = 0;
+    let uploadedAny = false;
 
     async function worker() {
       while (cursor < targets.length) {
         const current = targets[cursor];
         cursor += 1;
         if (current) {
-          await uploadSingleItem(current);
+          const ok = await uploadSingleItem(current);
+          if (ok) {
+            uploadedAny = true;
+          }
         }
       }
     }
@@ -209,6 +221,9 @@ export function BatchUploader() {
     const workerCount = Math.min(UPLOAD_CONCURRENCY, targets.length);
     await Promise.all(Array.from({ length: workerCount }, () => worker()));
     setIsRunningBatch(false);
+    if (uploadedAny) {
+      router.refresh();
+    }
   }
 
   function handleUploadPending() {
@@ -250,6 +265,8 @@ export function BatchUploader() {
   const actionableCount = items.filter(
     (item) => item.status === "ready" || item.status === "error",
   ).length;
+  const progressPercent =
+    items.length > 0 ? Math.round((uploadedCount / items.length) * 100) : 0;
   const uploadedDates = [
     ...new Set(
       items
@@ -259,26 +276,54 @@ export function BatchUploader() {
   ].sort();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+          Upload photos
+        </h1>
+        {items.length > 0 ? (
+          <p className="font-mono text-xs text-muted-foreground tabular-nums">
+            {uploadedCount}/{items.length} saved
+            {failedCount > 0 ? ` · ${failedCount} failed` : ""}
+          </p>
+        ) : null}
+      </div>
+
       <UploadDropzone
         onFilesSelected={(files) => void handleFilesSelected(files)}
         disabled={isRunningBatch}
+        compact={items.length > 0}
       />
 
       {items.length > 0 ? (
         <div className="space-y-4">
-          <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-1.5">
-              <p className="text-sm font-medium text-foreground tabular-nums">
-                {uploadedCount} of {items.length} uploaded
-                {failedCount > 0 ? ` · ${failedCount} need attention` : ""}
-              </p>
-              <progress
-                value={uploadedCount}
-                max={items.length}
+          <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex items-center justify-between gap-3 sm:max-w-xs">
+                <span className="text-sm font-medium text-foreground tabular-nums">
+                  {isRunningBatch
+                    ? "Uploading batch…"
+                    : actionableCount > 0
+                      ? `${actionableCount} ready`
+                      : "All saved"}
+                </span>
+                <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                  {progressPercent}%
+                </span>
+              </div>
+              <div
+                role="progressbar"
                 aria-label="Batch upload progress"
-                className="h-2 w-full max-w-xs overflow-hidden rounded-full accent-primary sm:w-64"
-              />
+                aria-valuenow={uploadedCount}
+                aria-valuemin={0}
+                aria-valuemax={items.length}
+                className="h-1.5 w-full overflow-hidden rounded-full bg-secondary sm:max-w-xs"
+              >
+                <div
+                  className="h-full rounded-full bg-primary transition-[width] duration-200 ease-out"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -287,9 +332,10 @@ export function BatchUploader() {
                   type="button"
                   variant="outline"
                   onClick={handleRetryFailed}
+                  className="min-h-11 active:scale-[0.97]"
                 >
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                  Retry failed ({failedCount})
+                  Retry ({failedCount})
                 </Button>
               ) : null}
 
@@ -298,6 +344,7 @@ export function BatchUploader() {
                   type="button"
                   variant="outline"
                   onClick={handleClearUploaded}
+                  className="min-h-11 active:scale-[0.97]"
                 >
                   Clear saved
                 </Button>
@@ -307,27 +354,36 @@ export function BatchUploader() {
                 type="button"
                 disabled={isRunningBatch || actionableCount === 0}
                 onClick={handleUploadPending}
+                className="min-h-11 active:scale-[0.97]"
               >
                 <Upload className="h-4 w-4" aria-hidden="true" />
                 {isRunningBatch
-                  ? "Uploading..."
+                  ? "Uploading…"
                   : `Upload ${actionableCount} photo${actionableCount === 1 ? "" : "s"}`}
               </Button>
             </div>
           </div>
 
           {uploadedDates.length > 0 && !isRunningBatch ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-status-success/30 bg-status-success/10 px-4 py-3 text-sm">
-              <span className="inline-flex items-center gap-2 font-medium text-status-success">
-                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                {uploadedCount} photo{uploadedCount === 1 ? "" : "s"} saved to
-                your OJT timeline.
+            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-status-success/30 bg-status-success/10 px-4 py-3 text-sm">
+              <span className="inline-flex items-center gap-2 font-medium text-status-success tabular-nums">
+                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {uploadedCount} photo{uploadedCount === 1 ? "" : "s"} saved
               </span>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5">
                 {uploadedDates.map((date) => (
-                  <Button key={date} asChild variant="outline" size="sm">
-                    <Link href={`/day/${date}`} className="font-mono tabular-nums">
-                      Open {date}
+                  <Button
+                    key={date}
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11 sm:min-h-9"
+                  >
+                    <Link
+                      href={`/day/${date}`}
+                      className="font-mono tabular-nums"
+                    >
+                      {date}
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
                   </Button>
@@ -341,6 +397,7 @@ export function BatchUploader() {
               <UploadItemCard
                 key={item.id}
                 item={item}
+                presetTags={presetTags}
                 onUpdate={updateItem}
                 onRemove={removeItem}
                 onRetry={handleRetryOne}

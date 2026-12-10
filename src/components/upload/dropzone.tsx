@@ -1,6 +1,6 @@
 "use client";
 
-import { ImagePlus } from "lucide-react";
+import { ImagePlus, Plus } from "lucide-react";
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -8,11 +8,13 @@ import { cn } from "@/lib/utils";
 interface UploadDropzoneProps {
   onFilesSelected: (files: File[]) => void;
   disabled?: boolean;
+  compact?: boolean;
 }
 
 export function UploadDropzone({
   onFilesSelected,
   disabled = false,
+  compact = false,
 }: UploadDropzoneProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -49,29 +51,26 @@ export function UploadDropzone({
     }
   }
 
+  function openPicker() {
+    if (!disabled) {
+      inputRef.current?.click();
+    }
+  }
+
   return (
     <div
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       className={cn(
-        "flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card px-6 py-10 text-center transition-colors",
-        isDragging && "border-primary bg-secondary/60",
+        "rounded-lg border border-dashed border-border bg-card transition-[border-color,background-color] duration-150",
+        compact
+          ? "flex flex-col items-start justify-between gap-3 px-4 py-3.5 sm:flex-row sm:items-center"
+          : "flex min-h-48 flex-col items-center justify-center px-6 py-10 text-center",
+        isDragging && "border-primary bg-secondary/70",
         disabled && "opacity-60",
       )}
     >
-      <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-border bg-secondary text-primary">
-        <ImagePlus className="h-5 w-5" aria-hidden="true" />
-      </div>
-
-      <h2 className="mt-4 text-base font-semibold text-foreground">
-        Select or drop OJT photos
-      </h2>
-      <p className="mt-1 max-w-md text-sm text-muted-foreground">
-        Capture dates and hours are read automatically from your photos and
-        optimized before uploading.
-      </p>
-
       <input
         ref={inputRef}
         type="file"
@@ -83,15 +82,68 @@ export function UploadDropzone({
         aria-label="Choose documentation photos"
       />
 
-      <div className="mt-5">
-        <Button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          disabled={disabled}
-        >
-          Choose photos
-        </Button>
-      </div>
+      {compact ? (
+        <>
+          <div className="flex items-center gap-3">
+            <span
+              className={cn(
+                "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-foreground transition-colors duration-150",
+                isDragging && "border-primary text-primary",
+              )}
+            >
+              <ImagePlus className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-sm font-medium text-foreground">
+                {isDragging ? "Drop to add photos" : "Add more photos"}
+              </p>
+              <p className="font-mono text-xs text-muted-foreground">
+                JPG, PNG, WebP
+              </p>
+            </div>
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={openPicker}
+            disabled={disabled}
+            className="w-full min-h-11 active:scale-[0.97] sm:w-auto"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Add photos
+          </Button>
+        </>
+      ) : (
+        <>
+          <div
+            className={cn(
+              "flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-secondary text-foreground transition-colors duration-150",
+              isDragging && "border-primary text-primary",
+            )}
+          >
+            <ImagePlus className="h-5 w-5" aria-hidden="true" />
+          </div>
+
+          <p className="mt-3.5 text-sm font-semibold text-foreground">
+            {isDragging ? "Drop photos to queue" : "Drop photos here or browse"}
+          </p>
+          <p className="mt-1 font-mono text-xs text-muted-foreground">
+            JPG, PNG, WebP · Auto-dated
+          </p>
+
+          <div className="mt-4">
+            <Button
+              type="button"
+              onClick={openPicker}
+              disabled={disabled}
+              className="min-h-11 active:scale-[0.97]"
+            >
+              Choose photos
+            </Button>
+          </div>
+        </>
+      )}
     </div>
   );
 }
