@@ -97,21 +97,45 @@ export default async function WorkspaceHomePage({
   const hasAnyMonthEntries =
     data.monthModel?.weeks.some((week) => week.days.length > 0) ?? false;
 
+  const periodHours =
+    view === "month"
+      ? (data.monthModel?.monthRenderedHours ?? 0)
+      : (data.weekModel?.weekRenderedHours ?? 0);
+  const periodPhotos =
+    view === "month"
+      ? (data.monthModel?.monthPhotoCount ?? 0)
+      : (data.weekModel?.weekPhotoCount ?? 0);
+
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-          Timeline
-        </h1>
+    <div className="page-enter space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-[28px]">
+            Timeline
+          </h1>
+          <p className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">
+            {periodLabel} · {periodHours.toFixed(1)} hrs · {periodPhotos} photo
+            {periodPhotos === 1 ? "" : "s"}
+          </p>
+        </div>
 
         <div className="flex items-center gap-2">
-          <Button asChild variant="outline" size="sm" className="min-h-11 sm:min-h-9">
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="min-h-11 rounded-xl sm:min-h-9"
+          >
             <Link href={`/day/${todayManila}`}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               Log today
             </Link>
           </Button>
-          <Button asChild size="sm" className="min-h-11 sm:min-h-9">
+          <Button
+            asChild
+            size="sm"
+            className="min-h-11 rounded-xl sm:min-h-9"
+          >
             <Link href="/upload">
               <Upload className="h-4 w-4" aria-hidden="true" />
               Upload
@@ -120,11 +144,13 @@ export default async function WorkspaceHomePage({
         </div>
       </div>
 
-      <HoursProgressBar
-        ownerName={data.progressOwnerName}
-        progress={data.progress}
-        currentOjtWeek={currentOjtWeek}
-      />
+      <div className={scope === "mine" ? "md:hidden" : undefined}>
+        <HoursProgressBar
+          ownerName={data.progressOwnerName}
+          progress={data.progress}
+          currentOjtWeek={currentOjtWeek}
+        />
+      </div>
 
       <ScopeToolbar
         view={view}
@@ -140,87 +166,66 @@ export default async function WorkspaceHomePage({
       />
 
       {view === "month" && data.monthModel ? (
-        <div className="space-y-5">
-          <div className="flex items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
-            <span className="font-medium text-foreground">
-              {formatMonthHeading(data.monthModel.yearMonth)}
-            </span>
-            <div className="flex items-center gap-2 font-mono tabular-nums">
-              <span>
-                <strong className="font-semibold text-foreground">
-                  {data.monthModel.monthRenderedHours.toFixed(1)}
-                </strong>{" "}
-                hrs
-              </span>
-              <span className="text-border" aria-hidden="true">
-                ·
-              </span>
-              <span>
-                <strong className="font-semibold text-foreground">
-                  {data.monthModel.monthPhotoCount}
-                </strong>{" "}
-                photo{data.monthModel.monthPhotoCount === 1 ? "" : "s"}
-              </span>
+        hasAnyMonthEntries ? (
+          <div className="space-y-8 pt-1">
+            {data.monthModel.weeks.map((week) => (
+              <WeekGroup
+                key={`${week.clippedStart}_${week.clippedEnd}`}
+                week={week}
+                scope={scope}
+                memberId={memberId}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/90 bg-subtle/40 px-6 py-14 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-soft text-primary">
+              <CalendarDays className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <p className="mt-4 text-[15px] font-semibold text-foreground">
+              Nothing logged in {formatMonthHeading(data.monthModel.yearMonth)}
+            </p>
+            <div className="mt-5 flex items-center justify-center gap-3">
+              <Button
+                asChild
+                size="sm"
+                className="min-h-11 rounded-xl sm:min-h-9"
+              >
+                <Link href="/upload">Upload photos</Link>
+              </Button>
+              <Link
+                href={`/day/${todayManila}`}
+                className="text-xs font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+              >
+                Log today instead
+              </Link>
             </div>
           </div>
-
-          {hasAnyMonthEntries ? (
-            <div className="space-y-7">
-              {data.monthModel.weeks.map((week) => (
-                <WeekGroup
-                  key={`${week.clippedStart}_${week.clippedEnd}`}
-                  week={week}
-                  scope={scope}
-                  memberId={memberId}
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card px-6 py-10 text-center">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-secondary text-muted-foreground">
-                <CalendarDays className="h-4 w-4" aria-hidden="true" />
-              </div>
-              <p className="mt-3 text-sm font-medium text-foreground">
-                No entries in {formatMonthHeading(data.monthModel.yearMonth)}
-              </p>
-              <div className="mt-4 flex flex-wrap justify-center gap-2">
-                <Button asChild variant="outline" size="sm" className="min-h-11 sm:min-h-9">
-                  <Link href={`/day/${todayManila}`}>Log today</Link>
-                </Button>
-                <Button asChild size="sm" className="min-h-11 sm:min-h-9">
-                  <Link href="/upload">Upload</Link>
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
+        )
       ) : null}
 
       {view === "week" && data.weekModel ? (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2 text-xs">
-            <div className="flex items-center gap-2">
-              <span className="rounded-md border border-border bg-secondary px-2 py-0.5 font-mono text-[11px] font-semibold text-foreground tabular-nums">
-                {data.weekModel.ojtWeekNumber
-                  ? `OJT Week ${data.weekModel.ojtWeekNumber}`
-                  : "Pre-OJT"}
-              </span>
-              <span className="font-medium text-foreground tabular-nums">
+        <div className="space-y-4 pt-1">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border/75 pb-2.5">
+            <div className="flex items-baseline gap-2.5">
+              <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-foreground tabular-nums">
                 {formatDateRangeLabel(
                   data.weekModel.weekStart,
                   data.weekModel.weekEnd,
                 )}
+              </h2>
+              <span className="text-xs font-medium text-primary tabular-nums">
+                {data.weekModel.ojtWeekNumber
+                  ? `OJT Week ${data.weekModel.ojtWeekNumber}`
+                  : "Pre-OJT"}
               </span>
             </div>
-            <div className="flex items-center gap-2 font-mono text-muted-foreground tabular-nums">
+            <div className="flex items-center gap-3 font-mono text-xs text-muted-foreground tabular-nums">
               <span>
                 <strong className="font-semibold text-foreground">
                   {data.weekModel.weekRenderedHours.toFixed(1)}
                 </strong>{" "}
                 hrs
-              </span>
-              <span className="text-border" aria-hidden="true">
-                ·
               </span>
               <span>
                 <strong className="font-semibold text-foreground">
@@ -231,7 +236,7 @@ export default async function WorkspaceHomePage({
             </div>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="stagger-list space-y-3">
             {data.weekModel.days.map((day) => (
               <DayCard
                 key={day.date}

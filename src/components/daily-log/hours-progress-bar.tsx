@@ -1,4 +1,4 @@
-import { CalendarDays, CheckCircle2, Clock3 } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import type { OjtProgressSummary } from "@/lib/timeline/grouping";
 import { cn } from "@/lib/utils";
 
@@ -16,55 +16,43 @@ export function HoursProgressBar({
   return (
     <section
       aria-label="OJT rendered hours progress"
-      className="rounded-lg border border-border bg-card px-4 py-3.5"
+      className="surface-card px-5 py-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 items-center gap-2">
-          {progress.isComplete ? (
-            <CheckCircle2
-              className="h-4 w-4 shrink-0 text-status-success"
-              aria-hidden="true"
-            />
-          ) : (
-            <Clock3
-              className="h-4 w-4 shrink-0 text-primary"
-              aria-hidden="true"
-            />
-          )}
-          <span className="truncate text-sm font-semibold text-foreground">
+          <span className="truncate text-[15px] font-semibold tracking-[-0.01em] text-foreground">
             {ownerName}
           </span>
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-secondary px-2 py-0.5 font-mono text-[11px] font-medium text-foreground tabular-nums">
-            <CalendarDays
-              className="h-3 w-3 text-muted-foreground"
-              aria-hidden="true"
-            />
+          <span className="inline-flex shrink-0 items-center rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-medium text-primary tabular-nums">
             {currentOjtWeek ? `OJT Week ${currentOjtWeek}` : "Pre-OJT"}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs tabular-nums">
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs tabular-nums">
           <span className="text-muted-foreground">
-            <strong className="font-semibold text-foreground">
+            <strong className="font-mono text-sm font-semibold text-foreground">
               {progress.totalRendered.toFixed(1)}
             </strong>{" "}
             / {progress.requiredHours.toFixed(0)} hrs
           </span>
-          <span className="text-border" aria-hidden="true">
-            |
-          </span>
+
           <span
             className={cn(
+              "inline-flex items-center gap-1 font-medium",
               progress.isComplete
-                ? "font-medium text-status-success"
+                ? "text-status-success"
                 : "text-muted-foreground",
             )}
           >
+            {progress.isComplete ? (
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : null}
             {progress.isComplete
-              ? "Target met"
-              : `${progress.remainingHours.toFixed(1)} left`}
+              ? "Target reached"
+              : `${progress.remainingHours.toFixed(1)} hrs left`}
           </span>
-          <span className="rounded bg-secondary px-1.5 py-0.5 font-semibold text-foreground">
+
+          <span className="font-mono font-semibold text-foreground">
             {progress.percentComplete.toFixed(1)}%
           </span>
         </div>
@@ -76,11 +64,11 @@ export function HoursProgressBar({
         aria-valuemin={0}
         aria-valuemax={progress.requiredHours}
         aria-label="Completed OJT hours"
-        className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-secondary"
+        className="mt-3 h-2 w-full overflow-hidden rounded-full bg-subtle"
       >
         <div
           className={cn(
-            "h-full rounded-full transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
+            "h-full rounded-full transition-[width] duration-300 ease-[var(--ease-out)] motion-reduce:transition-none",
             progress.isComplete ? "bg-status-success" : "bg-primary",
           )}
           style={{ width: `${progress.percentComplete}%` }}

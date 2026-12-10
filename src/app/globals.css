@@ -3,19 +3,38 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  color-scheme: light;
+  /* Layered surface palette (soft architectural paper) */
+  --bg-sidebar: #f3f3f1;
   --bg-canvas: #fafaf9;
   --bg-surface: #ffffff;
-  --bg-subtle: #f4f4f5;
-  --border-hairline: #e4e4e7;
+  --bg-subtle: #f2f2f4;
+  --border-hairline: #e6e6e9;
   --ink-primary: #18181b;
-  --ink-muted: #52525b;
+  --ink-muted: #5c5c66;
   --accent: #1d4ed8;
   --accent-foreground: #ffffff;
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
+  --accent-soft-strong: color-mix(in srgb, var(--accent) 16%, transparent);
   --status-success: #15803d;
   --status-danger: #b91c1c;
 
-  /* Motion curves */
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  /* Architectural elevation shadows */
+  --shadow-shell:
+    0 1px 3px rgb(15 23 42 / 0.04),
+    0 0 0 1px rgb(15 23 42 / 0.045);
+  --shadow-card:
+    0 1px 2px rgb(15 23 42 / 0.04),
+    0 1px 1px rgb(15 23 42 / 0.02);
+  --shadow-card-hover:
+    0 10px 26px -10px rgb(15 23 42 / 0.1),
+    0 2px 6px -2px rgb(15 23 42 / 0.04);
+  --shadow-pill:
+    0 1px 2px rgb(15 23 42 / 0.07),
+    0 0 0 1px rgb(15 23 42 / 0.04);
+
+  /* Calibrated motion curves */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
@@ -37,26 +56,45 @@
   --border: var(--border-hairline);
   --input: var(--border-hairline);
   --ring: var(--accent);
-  --radius: 0.5rem;
+  --radius: 0.625rem;
 }
 
 .dark {
-  --bg-canvas: #09090b;
-  --bg-surface: #121215;
-  --bg-subtle: #1c1c21;
-  --border-hairline: #27272a;
-  --ink-primary: #fafafa;
-  --ink-muted: #a1a1aa;
+  color-scheme: dark;
+  --bg-sidebar: #0b0b0d;
+  --bg-canvas: #111114;
+  --bg-surface: #17171b;
+  --bg-subtle: #1f1f25;
+  --border-hairline: #27272e;
+  --ink-primary: #f5f5f7;
+  --ink-muted: #9b9ba6;
   --accent: #3b82f6;
   --accent-foreground: #ffffff;
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --accent-soft-strong: color-mix(in srgb, var(--accent) 24%, transparent);
   --status-success: #22c55e;
   --status-danger: #ef4444;
+
+  --shadow-shell:
+    0 1px 3px rgb(0 0 0 / 0.45),
+    inset 0 1px 0 rgb(255 255 255 / 0.035);
+  --shadow-card:
+    0 1px 2px rgb(0 0 0 / 0.3),
+    inset 0 1px 0 rgb(255 255 255 / 0.03);
+  --shadow-card-hover:
+    0 14px 32px -12px rgb(0 0 0 / 0.65),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --shadow-pill:
+    0 1px 2px rgb(0 0 0 / 0.45),
+    inset 0 1px 0 rgb(255 255 255 / 0.05);
 }
 
 /* Curated editorial accent presets (light) */
 [data-accent="cobalt"] {
   --accent: #1d4ed8;
   --accent-foreground: #ffffff;
+  --accent-soft: color-mix(in srgb, #1d4ed8 10%, transparent);
+  --accent-soft-strong: color-mix(in srgb, #1d4ed8 16%, transparent);
   --primary: var(--accent);
   --primary-foreground: var(--accent-foreground);
   --ring: var(--accent);
@@ -65,6 +103,8 @@
 [data-accent="slate"] {
   --accent: #18181b;
   --accent-foreground: #fafafa;
+  --accent-soft: color-mix(in srgb, #18181b 8%, transparent);
+  --accent-soft-strong: color-mix(in srgb, #18181b 13%, transparent);
   --primary: var(--accent);
   --primary-foreground: var(--accent-foreground);
   --ring: var(--accent);
@@ -73,6 +113,8 @@
 [data-accent="emerald"] {
   --accent: #047857;
   --accent-foreground: #ffffff;
+  --accent-soft: color-mix(in srgb, #047857 10%, transparent);
+  --accent-soft-strong: color-mix(in srgb, #047857 16%, transparent);
   --primary: var(--accent);
   --primary-foreground: var(--accent-foreground);
   --ring: var(--accent);
@@ -81,6 +123,8 @@
 [data-accent="amber"] {
   --accent: #b45309;
   --accent-foreground: #ffffff;
+  --accent-soft: color-mix(in srgb, #b45309 10%, transparent);
+  --accent-soft-strong: color-mix(in srgb, #b45309 16%, transparent);
   --primary: var(--accent);
   --primary-foreground: var(--accent-foreground);
   --ring: var(--accent);
@@ -89,6 +133,8 @@
 [data-accent="violet"] {
   --accent: #6d28d9;
   --accent-foreground: #ffffff;
+  --accent-soft: color-mix(in srgb, #6d28d9 10%, transparent);
+  --accent-soft-strong: color-mix(in srgb, #6d28d9 16%, transparent);
   --primary: var(--accent);
   --primary-foreground: var(--accent-foreground);
   --ring: var(--accent);
@@ -99,6 +145,8 @@
 .dark[data-accent="cobalt"] {
   --accent: #3b82f6;
   --accent-foreground: #ffffff;
+  --accent-soft: color-mix(in srgb, #3b82f6 16%, transparent);
+  --accent-soft-strong: color-mix(in srgb, #3b82f6 24%, transparent);
   --primary: var(--accent);
   --primary-foreground: var(--accent-foreground);
   --ring: var(--accent);
@@ -108,6 +156,8 @@
 .dark[data-accent="slate"] {
   --accent: #e4e4e7;
   --accent-foreground: #09090b;
+  --accent-soft: color-mix(in srgb, #e4e4e7 12%, transparent);
+  --accent-soft-strong: color-mix(in srgb, #e4e4e7 18%, transparent);
   --primary: var(--accent);
   --primary-foreground: var(--accent-foreground);
   --ring: var(--accent);
@@ -116,7 +166,9 @@
 .dark [data-accent="emerald"],
 .dark[data-accent="emerald"] {
   --accent: #10b981;
-  --accent-foreground: #09090b;
+  --accent-foreground: #052e16;
+  --accent-soft: color-mix(in srgb, #10b981 16%, transparent);
+  --accent-soft-strong: color-mix(in srgb, #10b981 24%, transparent);
   --primary: var(--accent);
   --primary-foreground: var(--accent-foreground);
   --ring: var(--accent);
@@ -125,7 +177,9 @@
 .dark [data-accent="amber"],
 .dark[data-accent="amber"] {
   --accent: #f59e0b;
-  --accent-foreground: #09090b;
+  --accent-foreground: #1c1104;
+  --accent-soft: color-mix(in srgb, #f59e0b 16%, transparent);
+  --accent-soft-strong: color-mix(in srgb, #f59e0b 24%, transparent);
   --primary: var(--accent);
   --primary-foreground: var(--accent-foreground);
   --ring: var(--accent);
@@ -135,6 +189,8 @@
 .dark[data-accent="violet"] {
   --accent: #8b5cf6;
   --accent-foreground: #ffffff;
+  --accent-soft: color-mix(in srgb, #8b5cf6 18%, transparent);
+  --accent-soft-strong: color-mix(in srgb, #8b5cf6 26%, transparent);
   --primary: var(--accent);
   --primary-foreground: var(--accent-foreground);
   --ring: var(--accent);
@@ -158,6 +214,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-sidebar: var(--bg-sidebar);
   --color-canvas: var(--bg-canvas);
   --color-surface: var(--bg-surface);
   --color-subtle: var(--bg-subtle);
@@ -165,13 +222,16 @@
   --color-ink: var(--ink-primary);
   --color-ink-muted: var(--ink-muted);
   --color-accent-brand: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-soft-strong: var(--accent-soft-strong);
   --color-status-success: var(--status-success);
   --color-status-danger: var(--status-danger);
   --font-sans: var(--font-plus-jakarta-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
-  --radius-sm: calc(var(--radius) - 2px);
-  --radius-md: var(--radius);
-  --radius-lg: calc(var(--radius) + 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
 @layer base {
@@ -180,10 +240,12 @@
   }
 
   body {
-    background-color: var(--background);
+    background-color: var(--bg-sidebar);
     color: var(--foreground);
     font-family: var(--font-sans);
     text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   input:user-invalid {
@@ -195,8 +257,8 @@
     opacity: 1;
     transform: scale(1);
     transition:
-      opacity 180ms var(--ease-out),
-      transform 180ms var(--ease-out);
+      opacity 200ms var(--ease-out),
+      transform 200ms var(--ease-out);
 
     @starting-style {
       opacity: 0;
@@ -207,9 +269,10 @@
   dialog::backdrop {
     overflow: hidden;
     overscroll-behavior: contain;
-    background-color: rgb(9 9 11 / 0.78);
+    background-color: rgb(9 9 11 / 0.8);
+    backdrop-filter: blur(4px);
     opacity: 1;
-    transition: opacity 180ms var(--ease-out);
+    transition: opacity 200ms var(--ease-out);
 
     @starting-style {
       opacity: 0;
@@ -217,12 +280,62 @@
   }
 }
 
+/* Orchestrated subtle page entrance */
+@keyframes page-settle {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-enter {
+  animation: page-settle 240ms var(--ease-out) both;
+}
+
+.stagger-list > * {
+  animation: page-settle 260ms var(--ease-out) both;
+}
+
+.stagger-list > *:nth-child(1) { animation-delay: 0ms; }
+.stagger-list > *:nth-child(2) { animation-delay: 35ms; }
+.stagger-list > *:nth-child(3) { animation-delay: 65ms; }
+.stagger-list > *:nth-child(4) { animation-delay: 90ms; }
+.stagger-list > *:nth-child(5) { animation-delay: 110ms; }
+.stagger-list > *:nth-child(n + 6) { animation-delay: 125ms; }
+
+/* Elevated architectural card */
+.surface-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: 0.875rem;
+  box-shadow: var(--shadow-card);
+}
+
+/* Native select with clean vertical centering and custom chevron */
+.select-field {
+  appearance: none;
+  -webkit-appearance: none;
+  background-color: var(--bg-surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1rem;
+  padding-right: 2.25rem;
+  line-height: 1.25;
+}
+
+/* Tactile press feedback */
 .pressable {
   transition:
     transform 150ms var(--ease-out),
     color 150ms ease,
     background-color 150ms ease,
     border-color 150ms ease,
+    box-shadow 180ms var(--ease-out),
     opacity 150ms ease;
 }
 
@@ -231,6 +344,19 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
+  .hover-card {
+    transition:
+      transform 200ms var(--ease-out),
+      border-color 180ms ease,
+      box-shadow 200ms var(--ease-out);
+  }
+
+  .hover-card:hover {
+    transform: translateY(-1.5px);
+    border-color: color-mix(in srgb, var(--accent) 32%, var(--border-hairline));
+    box-shadow: var(--shadow-card-hover);
+  }
+
   .hover-lift {
     transition:
       transform 180ms var(--ease-out),
@@ -242,16 +368,22 @@
   }
 
   .hover-scale-photo {
-    transition: transform 220ms var(--ease-out);
+    transition: transform 280ms var(--ease-out);
   }
 
   .hover-scale-photo:hover {
-    transform: scale(1.02);
+    transform: scale(1.03);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .page-enter,
+  .stagger-list > * {
+    animation: none;
+  }
+
   .pressable,
+  .hover-card,
   .hover-lift,
   .hover-scale-photo {
     transition:
@@ -262,6 +394,7 @@
   }
 
   .pressable:active,
+  .hover-card:hover,
   .hover-lift:hover,
   .hover-scale-photo:hover {
     transform: none;

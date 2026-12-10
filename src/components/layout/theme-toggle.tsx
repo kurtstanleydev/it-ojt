@@ -19,7 +19,7 @@ export function ThemeToggle() {
       onClick={handleToggle}
       aria-label="Toggle theme"
       title="Toggle theme"
-      className="no-print h-11 w-11 text-muted-foreground hover:text-foreground sm:h-9 sm:w-9"
+      className="no-print h-10 w-10 text-muted-foreground hover:text-foreground sm:h-8 sm:w-8"
     >
       <Sun className="hidden h-4 w-4 dark:block" aria-hidden="true" />
       <Moon className="h-4 w-4 dark:hidden" aria-hidden="true" />

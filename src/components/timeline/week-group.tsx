@@ -23,25 +23,25 @@ export function WeekGroup({ week, scope, memberId }: WeekGroupProps) {
     weekParams.set("member", memberId);
   }
 
-  const badgeLabel = week.ojtWeekNumber
+  const weekLabel = week.ojtWeekNumber
     ? `OJT Week ${week.ojtWeekNumber}`
     : "Pre-OJT";
   const spanLabel = formatDateRangeLabel(week.clippedStart, week.clippedEnd);
 
   return (
-    <section className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-md border border-border bg-secondary px-2 py-0.5 font-mono text-[11px] font-semibold text-foreground tabular-nums">
-            {badgeLabel}
-          </span>
-          <h2 className="text-sm font-semibold text-foreground tabular-nums">
+    <section className="space-y-3.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border/75 pb-2.5">
+        <div className="flex flex-wrap items-baseline gap-2.5">
+          <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-foreground tabular-nums">
             {spanLabel}
           </h2>
+          <span className="text-xs font-medium text-primary tabular-nums">
+            {weekLabel}
+          </span>
           {week.isPartial ? (
             <Link
               href={`/?${weekParams.toString()}`}
-              className="inline-flex items-center gap-0.5 text-xs font-medium text-primary underline-offset-4 hover:underline"
+              className="inline-flex items-center gap-0.5 text-xs font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-primary hover:underline"
             >
               Full week
               <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
@@ -49,15 +49,12 @@ export function WeekGroup({ week, scope, memberId }: WeekGroupProps) {
           ) : null}
         </div>
 
-        <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground tabular-nums">
+        <div className="flex items-center gap-3 font-mono text-xs text-muted-foreground tabular-nums">
           <span>
             <strong className="font-semibold text-foreground">
               {week.renderedHours.toFixed(1)}
             </strong>{" "}
             hrs
-          </span>
-          <span className="text-border" aria-hidden="true">
-            ·
           </span>
           <span>
             <strong className="font-semibold text-foreground">
@@ -69,7 +66,7 @@ export function WeekGroup({ week, scope, memberId }: WeekGroupProps) {
       </div>
 
       {week.days.length > 0 ? (
-        <div className="space-y-2.5">
+        <div className="stagger-list space-y-3">
           {week.days.map((day) => (
             <DayCard
               key={day.date}
@@ -80,8 +77,8 @@ export function WeekGroup({ week, scope, memberId }: WeekGroupProps) {
           ))}
         </div>
       ) : (
-        <p className="rounded-lg border border-dashed border-border px-3.5 py-2.5 text-xs text-muted-foreground">
-          No entries
+        <p className="rounded-xl border border-dashed border-border/80 bg-subtle/40 px-4 py-3 text-xs text-muted-foreground">
+          No entries this week
         </p>
       )}
     </section>

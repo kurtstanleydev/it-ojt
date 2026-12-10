@@ -115,7 +115,7 @@ export function DailyLogForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-4 rounded-lg border border-border bg-card p-4 sm:p-5"
+      className="surface-card space-y-4 p-5"
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-foreground">Daily Log</h2>

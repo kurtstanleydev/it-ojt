@@ -1,4 +1,4 @@
-import { Camera, Clock3 } from "lucide-react";
+import { Camera, ChevronRight, Clock3 } from "lucide-react";
 import Link from "next/link";
 import {
   formatDayHeading,
@@ -33,11 +33,11 @@ export function DayCard({ day, scope, memberId }: DayCardProps) {
   return (
     <Link
       href={href}
-      className="group block rounded-lg border border-border bg-card p-3.5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:p-4 [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/40"
+      className="surface-card hover-card group block p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-baseline gap-2">
-          <h3 className="text-sm font-semibold text-foreground transition-colors duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-primary">
+        <div className="flex items-baseline gap-2.5">
+          <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground transition-colors duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-primary">
             {formatDayHeading(day.date)}
           </h3>
           <span className="font-mono text-xs text-muted-foreground tabular-nums">
@@ -45,9 +45,9 @@ export function DayCard({ day, scope, memberId }: DayCardProps) {
           </span>
         </div>
 
-        <div className="flex items-center gap-2.5 font-mono text-xs tabular-nums">
-          <span className="inline-flex items-center gap-1 font-medium text-foreground">
-            <Clock3 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+        <div className="flex items-center gap-3 font-mono text-xs tabular-nums">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-0.5 font-semibold text-primary">
+            <Clock3 className="h-3 w-3" aria-hidden="true" />
             {day.renderedHours.toFixed(1)} hrs
           </span>
           {day.photoCount > 0 ? (
@@ -56,11 +56,15 @@ export function DayCard({ day, scope, memberId }: DayCardProps) {
               {day.photoCount}
             </span>
           ) : null}
+          <ChevronRight
+            className="h-4 w-4 text-muted-foreground/50 transition-transform duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-primary"
+            aria-hidden="true"
+          />
         </div>
       </div>
 
       {firstSummary ? (
-        <p className="mt-1.5 line-clamp-1 text-sm text-muted-foreground">
+        <p className="mt-2 line-clamp-1 max-w-3xl text-[13.5px] leading-relaxed text-muted-foreground">
           {scope === "team" && firstSummary.authorName ? (
             <span className="font-medium text-foreground">
               {firstSummary.authorName}:{" "}
@@ -69,18 +73,18 @@ export function DayCard({ day, scope, memberId }: DayCardProps) {
           {firstSummary.summary}
         </p>
       ) : isEmpty ? (
-        <p className="mt-1.5 text-xs text-muted-foreground">No entries</p>
+        <p className="mt-2 text-xs text-muted-foreground">No entries logged</p>
       ) : null}
 
       {previewPhotos.length > 0 ? (
-        <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6">
+        <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
           {previewPhotos.map((photo, index) => {
             const showOverflow =
               overflowCount > 0 && index === previewPhotos.length - 1;
             return (
               <div
                 key={photo.id}
-                className="relative aspect-square overflow-hidden rounded-lg border border-border bg-secondary"
+                className="relative aspect-[4/3] overflow-hidden rounded-xl border border-border/70 bg-subtle"
               >
                 {photo.thumbUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -88,7 +92,7 @@ export function DayCard({ day, scope, memberId }: DayCardProps) {
                     src={photo.thumbUrl}
                     alt={photo.caption || `Photo taken ${photo.log_date}`}
                     loading="lazy"
-                    className="h-full w-full object-cover transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]"
+                    className="hover-scale-photo h-full w-full object-cover"
                   />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
@@ -96,7 +100,7 @@ export function DayCard({ day, scope, memberId }: DayCardProps) {
                   </div>
                 )}
                 {showOverflow ? (
-                  <div className="absolute inset-0 flex items-center justify-center bg-zinc-950/65 font-mono text-sm font-semibold text-white tabular-nums">
+                  <div className="absolute inset-0 flex items-center justify-center bg-zinc-950/65 font-mono text-sm font-semibold text-white backdrop-blur-[2px] tabular-nums">
                     +{overflowCount}
                   </div>
                 ) : null}

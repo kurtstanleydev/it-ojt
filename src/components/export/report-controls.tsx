@@ -22,6 +22,37 @@ import type {
 } from "@/lib/timeline/queries";
 import { cn } from "@/lib/utils";
 
+interface ReportExportActionsProps {
+  zipPhotos: ZipPhotoDescriptor[];
+  zipFilename: string;
+  ojtStartDate: string | null;
+}
+
+export function ReportExportActions({
+  zipPhotos,
+  zipFilename,
+  ojtStartDate,
+}: ReportExportActionsProps) {
+  return (
+    <div className="no-print flex flex-wrap items-center gap-2">
+      <ZipDownloadButton
+        photos={zipPhotos}
+        zipFilename={zipFilename}
+        ojtStartDate={ojtStartDate}
+      />
+      <Button
+        type="button"
+        size="sm"
+        onClick={() => window.print()}
+        className="min-h-10 rounded-xl sm:min-h-9"
+      >
+        <Printer className="h-4 w-4" aria-hidden="true" />
+        Print / PDF
+      </Button>
+    </div>
+  );
+}
+
 interface ReportControlsProps {
   mode: ReportMode;
   yearMonth: string;
@@ -30,9 +61,6 @@ interface ReportControlsProps {
   scope: TimelineScope;
   memberId: string | null;
   members: WorkspaceMemberSummary[];
-  zipPhotos: ZipPhotoDescriptor[];
-  zipFilename: string;
-  ojtStartDate: string | null;
 }
 
 export function ReportControls({
@@ -43,9 +71,6 @@ export function ReportControls({
   scope,
   memberId,
   members,
-  zipPhotos,
-  zipFilename,
-  ojtStartDate,
 }: ReportControlsProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -95,25 +120,25 @@ export function ReportControls({
     <div
       aria-busy={isPending}
       className={cn(
-        "no-print space-y-3 rounded-lg border border-border bg-card p-3.5 transition-opacity duration-150 sm:p-4",
+        "surface-card no-print p-3 transition-opacity duration-150 sm:px-4 sm:py-3",
         isPending && "opacity-75",
       )}
     >
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2 lg:justify-start">
           <div
             role="group"
             aria-label="Report period"
-            className="inline-flex rounded-lg border border-border bg-secondary p-1"
+            className="inline-flex rounded-xl bg-subtle p-1"
           >
             <button
               type="button"
               aria-pressed={mode === "week"}
               onClick={() => navigate({ mode: "week" })}
               className={cn(
-                "min-h-10 rounded-md px-3 text-xs font-medium transition-[transform,color,background-color] duration-150 active:scale-[0.97] sm:min-h-8 sm:text-sm",
+                "pressable min-h-10 rounded-lg px-3 text-xs font-medium sm:min-h-8",
                 mode === "week"
-                  ? "bg-card text-foreground shadow-xs"
+                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -124,9 +149,9 @@ export function ReportControls({
               aria-pressed={mode === "month"}
               onClick={() => navigate({ mode: "month" })}
               className={cn(
-                "min-h-10 rounded-md px-3 text-xs font-medium transition-[transform,color,background-color] duration-150 active:scale-[0.97] sm:min-h-8 sm:text-sm",
+                "pressable min-h-10 rounded-lg px-3 text-xs font-medium sm:min-h-8",
                 mode === "month"
-                  ? "bg-card text-foreground shadow-xs"
+                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -134,36 +159,32 @@ export function ReportControls({
             </button>
           </div>
 
-          <div className="flex items-center gap-1">
-            <Button
+          <div className="inline-flex items-center rounded-xl border border-border/90 bg-canvas">
+            <button
               type="button"
-              variant="outline"
-              size="icon"
               onClick={() => handleStep(-1)}
               aria-label={mode === "month" ? "Previous month" : "Previous week"}
-              className="h-11 w-11 active:scale-[0.97] sm:h-9 sm:w-9"
+              className="pressable inline-flex h-10 w-10 items-center justify-center rounded-l-xl text-muted-foreground hover:bg-subtle hover:text-foreground sm:h-9 sm:w-9"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            </Button>
-            <span className="inline-flex min-w-36 items-center justify-center gap-1.5 px-2 text-center text-sm font-semibold text-foreground tabular-nums">
+            </button>
+            <span className="inline-flex min-w-32 items-center justify-center gap-1.5 border-x border-border/80 px-2.5 text-center text-xs font-semibold text-foreground tabular-nums sm:min-w-36 sm:text-[13px]">
               {isPending ? (
                 <Loader2
-                  className="h-3.5 w-3.5 animate-spin text-muted-foreground"
+                  className="h-3.5 w-3.5 animate-spin text-primary"
                   aria-hidden="true"
                 />
               ) : null}
               {periodLabel}
             </span>
-            <Button
+            <button
               type="button"
-              variant="outline"
-              size="icon"
               onClick={() => handleStep(1)}
               aria-label={mode === "month" ? "Next month" : "Next week"}
-              className="h-11 w-11 active:scale-[0.97] sm:h-9 sm:w-9"
+              className="pressable inline-flex h-10 w-10 items-center justify-center rounded-r-xl text-muted-foreground hover:bg-subtle hover:text-foreground sm:h-9 sm:w-9"
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </Button>
+            </button>
           </div>
         </div>
 
@@ -171,16 +192,16 @@ export function ReportControls({
           <div
             role="group"
             aria-label="Report scope"
-            className="inline-flex rounded-lg border border-border bg-secondary p-1"
+            className="inline-flex rounded-xl bg-subtle p-1"
           >
             <button
               type="button"
               aria-pressed={scope === "mine"}
               onClick={() => navigate({ scope: "mine", memberId: null })}
               className={cn(
-                "inline-flex min-h-10 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-[transform,color,background-color] duration-150 active:scale-[0.97] sm:min-h-8 sm:text-sm",
+                "pressable inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-medium sm:min-h-8",
                 scope === "mine"
-                  ? "bg-card text-foreground shadow-xs"
+                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -192,9 +213,9 @@ export function ReportControls({
               aria-pressed={scope === "team"}
               onClick={() => navigate({ scope: "team" })}
               className={cn(
-                "inline-flex min-h-10 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-[transform,color,background-color] duration-150 active:scale-[0.97] sm:min-h-8 sm:text-sm",
+                "pressable inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-medium sm:min-h-8",
                 scope === "team"
-                  ? "bg-card text-foreground shadow-xs"
+                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -208,7 +229,7 @@ export function ReportControls({
               aria-label="Filter report by teammate"
               value={memberId ?? ""}
               onChange={(e) => navigate({ memberId: e.target.value || null })}
-              className="h-11 rounded-lg border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9"
+              className="select-field h-10 rounded-xl border border-border px-3 text-xs font-medium text-foreground shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9"
             >
               <option value="">All teammates</option>
               {members.map((member) => (
@@ -219,22 +240,6 @@ export function ReportControls({
             </select>
           ) : null}
         </div>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
-        <ZipDownloadButton
-          photos={zipPhotos}
-          zipFilename={zipFilename}
-          ojtStartDate={ojtStartDate}
-        />
-        <Button
-          type="button"
-          onClick={() => window.print()}
-          className="min-h-11 active:scale-[0.97]"
-        >
-          <Printer className="h-4 w-4" aria-hidden="true" />
-          Print / Save PDF
-        </Button>
       </div>
     </div>
   );

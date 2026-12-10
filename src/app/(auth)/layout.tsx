@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { getPublicWorkspaceSettings } from "@/lib/workspace/settings";
 
+export const dynamic = "force-dynamic";
+
 interface AuthLayoutProps {
   children: ReactNode;
 }
@@ -14,27 +16,25 @@ export default async function AuthLayout({ children }: AuthLayoutProps) {
   return (
     <div
       data-accent={settings.accent_preset}
-      className="flex min-h-screen flex-col bg-background text-foreground"
+      className="flex min-h-dvh flex-col bg-sidebar text-foreground"
     >
-      <header className="border-b border-border bg-card/85 backdrop-blur-sm">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6">
-          <Link
-            href="/"
-            className="flex min-h-11 min-w-0 items-center gap-2.5 text-foreground transition-opacity hover:opacity-85"
-          >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-              <Camera className="h-3.5 w-3.5" aria-hidden="true" />
-            </span>
-            <span className="max-w-56 truncate text-sm font-semibold tracking-[-0.01em]">
-              {settings.workspace_name}
-            </span>
-          </Link>
-          <ThemeToggle />
-        </div>
+      <header className="flex h-16 items-center justify-between px-5 sm:px-8">
+        <Link
+          href="/"
+          className="flex min-h-11 min-w-0 items-center gap-2.5 text-foreground transition-opacity hover:opacity-85"
+        >
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
+            <Camera className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <span className="max-w-56 truncate text-sm font-semibold tracking-[-0.015em]">
+            {settings.workspace_name}
+          </span>
+        </Link>
+        <ThemeToggle />
       </header>
 
-      <main className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center px-4 py-10 sm:py-16">
-        <div className="rounded-xl border border-border bg-card p-6 shadow-[0_1px_2px_rgb(0_0_0/0.03)] sm:p-7">
+      <main className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center px-4 pb-10 pt-2">
+        <div className="page-enter rounded-2xl border border-border/80 bg-surface p-7 shadow-[var(--shadow-card-hover)] sm:p-8">
           {children}
         </div>
       </main>

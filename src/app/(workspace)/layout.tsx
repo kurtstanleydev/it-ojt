@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import { WorkspaceNav } from "@/components/layout/workspace-nav";
 import { requireWorkspaceMember } from "@/lib/auth/session";
+import { getOjtWeekNumber, getTodayInManila } from "@/lib/time";
+import { summarizeOjtProgress } from "@/lib/timeline/grouping";
+import { getInternTotalRenderedHours } from "@/lib/timeline/queries";
 import { getPublicWorkspaceSettings } from "@/lib/workspace/settings";
 
 interface WorkspaceLayoutProps {
@@ -15,19 +18,26 @@ export default async function WorkspaceLayout({
     getPublicWorkspaceSettings(),
   ]);
 
+  const totalRendered = await getInternTotalRenderedHours(profile.id);
+  const progress = summarizeOjtProgress(
+    totalRendered,
+    Number(profile.required_hours),
+  );
+  const todayManila = getTodayInManila();
+  const currentOjtWeek = getOjtWeekNumber(profile.ojt_start_date, todayManila);
+
   return (
-    <div
-      data-accent={settings.accent_preset}
-      className="min-h-screen bg-background pb-24 text-foreground md:pb-0"
-    >
+    <div data-accent={settings.accent_preset}>
       <WorkspaceNav
         workspaceName={settings.workspace_name}
+        organizationName={settings.organization_name}
         fullName={profile.full_name}
         role={profile.role}
-      />
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+        progress={progress}
+        currentOjtWeek={currentOjtWeek}
+      >
         {children}
-      </main>
+      </WorkspaceNav>
     </div>
   );
 }

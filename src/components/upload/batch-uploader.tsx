@@ -276,9 +276,9 @@ export function BatchUploader({ presetTags }: BatchUploaderProps) {
   ].sort();
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+    <div className="page-enter space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-[28px]">
           Upload photos
         </h1>
         {items.length > 0 ? (
@@ -297,7 +297,7 @@ export function BatchUploader({ presetTags }: BatchUploaderProps) {
 
       {items.length > 0 ? (
         <div className="space-y-4">
-          <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+          <div className="surface-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0 flex-1 space-y-2">
               <div className="flex items-center justify-between gap-3 sm:max-w-xs">
                 <span className="text-sm font-medium text-foreground tabular-nums">

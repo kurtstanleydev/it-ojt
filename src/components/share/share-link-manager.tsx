@@ -190,7 +190,7 @@ export function ShareLinkManager({
               onChange={(e) =>
                 setScopeType(e.target.value === "team" ? "team" : "intern")
               }
-              className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="select-field block h-11 w-full rounded-lg border border-input px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="intern">Individual intern</option>
               <option value="team">Whole team</option>
@@ -211,7 +211,7 @@ export function ShareLinkManager({
                 id="share-target"
                 value={targetUserId}
                 onChange={(e) => setTargetUserId(e.target.value)}
-                className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="select-field block h-11 w-full rounded-lg border border-input px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {members.map((member) => (
                   <option key={member.id} value={member.id}>
@@ -262,7 +262,7 @@ export function ShareLinkManager({
               id="share-expiry"
               value={expiresInDays}
               onChange={(e) => setExpiresInDays(e.target.value)}
-              className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="select-field block h-11 w-full rounded-lg border border-input px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="7">7 days</option>
               <option value="30">30 days</option>

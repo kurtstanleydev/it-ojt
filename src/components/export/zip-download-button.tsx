@@ -72,9 +72,10 @@ export function ZipDownloadButton({
       <Button
         type="button"
         variant="outline"
+        size="sm"
         disabled={photos.length === 0 || isDownloading}
         onClick={() => void handleDownload()}
-        className="min-h-11 active:scale-[0.97]"
+        className="min-h-10 rounded-xl sm:min-h-9"
       >
         {isDownloading ? (
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

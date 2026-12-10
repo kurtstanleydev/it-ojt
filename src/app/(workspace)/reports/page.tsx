@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { PrintableReport } from "@/components/export/printable-report";
-import { ReportControls } from "@/components/export/report-controls";
+import {
+  ReportControls,
+  ReportExportActions,
+} from "@/components/export/report-controls";
 import { requireWorkspaceMember } from "@/lib/auth/session";
 import { getReportPageData, type ReportMode } from "@/lib/reports/queries";
 import { getTodayInManila } from "@/lib/time";
@@ -81,15 +84,23 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   }));
 
   return (
-    <div className="space-y-5">
-      <div className="no-print flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-          Reports
-        </h1>
-        <p className="font-mono text-xs text-muted-foreground tabular-nums">
-          {report.periodRenderedHours.toFixed(2)} hrs · {report.totalPhotos}{" "}
-          photo{report.totalPhotos === 1 ? "" : "s"}
-        </p>
+    <div className="page-enter space-y-6">
+      <div className="no-print flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-[28px]">
+            Reports
+          </h1>
+          <p className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">
+            {periodLabel} · {report.periodRenderedHours.toFixed(1)} hrs ·{" "}
+            {report.totalPhotos} photo{report.totalPhotos === 1 ? "" : "s"}
+          </p>
+        </div>
+
+        <ReportExportActions
+          zipPhotos={zipPhotos}
+          zipFilename={report.zipFilename}
+          ojtStartDate={report.subjectOjtStartDate}
+        />
       </div>
 
       <ReportControls
@@ -100,9 +111,6 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
         scope={scope}
         memberId={memberId}
         members={report.members}
-        zipPhotos={zipPhotos}
-        zipFilename={report.zipFilename}
-        ojtStartDate={report.subjectOjtStartDate}
       />
 
       <PrintableReport

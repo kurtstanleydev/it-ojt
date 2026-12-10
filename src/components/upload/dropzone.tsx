@@ -63,11 +63,11 @@ export function UploadDropzone({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       className={cn(
-        "rounded-lg border border-dashed border-border bg-card transition-[border-color,background-color] duration-150",
+        "rounded-2xl border-2 border-dashed border-border/90 bg-subtle/35 transition-[border-color,background-color] duration-200 ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/45 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-accent-soft/25",
         compact
           ? "flex flex-col items-start justify-between gap-3 px-4 py-3.5 sm:flex-row sm:items-center"
-          : "flex min-h-48 flex-col items-center justify-center px-6 py-10 text-center",
-        isDragging && "border-primary bg-secondary/70",
+          : "flex min-h-64 flex-col items-center justify-center px-6 py-12 text-center",
+        isDragging && "border-primary bg-accent-soft/50",
         disabled && "opacity-60",
       )}
     >
@@ -118,26 +118,26 @@ export function UploadDropzone({
         <>
           <div
             className={cn(
-              "flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-secondary text-foreground transition-colors duration-150",
-              isDragging && "border-primary text-primary",
+              "flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-soft text-primary transition-transform duration-200",
+              isDragging && "scale-105",
             )}
           >
             <ImagePlus className="h-5 w-5" aria-hidden="true" />
           </div>
 
-          <p className="mt-3.5 text-sm font-semibold text-foreground">
-            {isDragging ? "Drop photos to queue" : "Drop photos here or browse"}
+          <p className="mt-4 text-[15px] font-semibold tracking-[-0.01em] text-foreground">
+            {isDragging ? "Drop photos to queue" : "Drop shift photos here"}
           </p>
           <p className="mt-1 font-mono text-xs text-muted-foreground">
-            JPG, PNG, WebP · Auto-dated
+            JPG, PNG, WebP · Auto-dated via EXIF · Batch ready
           </p>
 
-          <div className="mt-4">
+          <div className="mt-5">
             <Button
               type="button"
               onClick={openPicker}
               disabled={disabled}
-              className="min-h-11 active:scale-[0.97]"
+              className="min-h-11 rounded-xl px-5"
             >
               Choose photos
             </Button>

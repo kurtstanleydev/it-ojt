@@ -19,7 +19,6 @@ interface LoginFormProps {
 export function LoginForm({
   nextPath,
   initialError = "",
-  workspaceName,
 }: LoginFormProps) {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -56,16 +55,9 @@ export function LoginForm({
 
   return (
     <div className="space-y-6">
-      <div className="space-y-1">
-        {workspaceName ? (
-          <p className="truncate text-xs font-medium text-muted-foreground">
-            {workspaceName}
-          </p>
-        ) : null}
-        <h1 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
-          Sign in
-        </h1>
-      </div>
+      <h1 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
+        Sign in
+      </h1>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
@@ -96,6 +88,7 @@ export function LoginForm({
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
               className="pr-11"
             />
             <button
