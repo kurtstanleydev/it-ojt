@@ -1,0 +1,81 @@
+import "server-only";
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DATE_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
+const KEY_PARTS_REGEX =
+  /^interns\/([0-9a-f-]{36})\/(\d{4}-\d{2})\/(\d{4}-\d{2}-\d{2})\/([0-9a-f-]{36})(_thumb)?\.webp$/i;
+
+export interface PhotoObjectKeys {
+  r2Key: string;
+  thumbR2Key: string;
+}
+
+export function buildPhotoObjectKeys(
+  userId: string,
+  logDate: string,
+  photoId: string,
+): PhotoObjectKeys {
+  if (!UUID_REGEX.test(userId)) {
+    throw new RangeError("Invalid userId UUID for R2 object key.");
+  }
+  if (!UUID_REGEX.test(photoId)) {
+    throw new RangeError("Invalid photoId UUID for R2 object key.");
+  }
+  const dateMatch = DATE_REGEX.exec(logDate);
+  if (!dateMatch) {
+    throw new RangeError("Invalid YYYY-MM-DD logDate for R2 object key.");
+  }
+
+  const yearMonth = `${dateMatch[1]}-${dateMatch[2]}`;
+  const stem = `interns/${userId}/${yearMonth}/${logDate}/${photoId}`;
+
+  return {
+    r2Key: `${stem}.webp`,
+    thumbR2Key: `${stem}_thumb.webp`,
+  };
+}
+
+export function isOwnedPhotoKey(
+  userId: string,
+  key: string,
+  kind: "full" | "thumb",
+): boolean {
+  if (!UUID_REGEX.test(userId) || key.includes("..")) {
+    return false;
+  }
+
+  const match = KEY_PARTS_REGEX.exec(key);
+  if (!match) {
+    return false;
+  }
+
+  const [, keyUserId, yearMonth, logDate, photoId, thumbSuffix] = match;
+  if (!keyUserId || !yearMonth || !logDate || !photoId) {
+    return false;
+  }
+
+  if (keyUserId.toLowerCase() !== userId.toLowerCase()) {
+    return false;
+  }
+  if (!UUID_REGEX.test(photoId) || !logDate.startsWith(`${yearMonth}-`)) {
+    return false;
+  }
+
+  return kind === "thumb" ? thumbSuffix === "_thumb" : thumbSuffix === undefined;
+}
+
+export function arePairedPhotoKeys(
+  userId: string,
+  r2Key: string,
+  thumbR2Key: string,
+): boolean {
+  if (
+    !isOwnedPhotoKey(userId, r2Key, "full") ||
+    !isOwnedPhotoKey(userId, thumbR2Key, "thumb")
+  ) {
+    return false;
+  }
+
+  return r2Key.replace(/\.webp$/i, "_thumb.webp") === thumbR2Key;
+}

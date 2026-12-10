@@ -1,0 +1,82 @@
+import "server-only";
+import { getStorageBucketName } from "@/lib/env";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+
+const DELETE_BATCH_LIMIT = 1000;
+
+export interface R2DeleteResult {
+  deleted: string[];
+  errors: Array<{ key: string; message: string }>;
+}
+
+export async function deleteR2Objects(keys: string[]): Promise<R2DeleteResult> {
+  const uniqueKeys = [...new Set(keys.filter((key) => key.length > 0))];
+  if (uniqueKeys.length === 0) {
+    return { deleted: [], errors: [] };
+  }
+
+  const bucket = getStorageBucketName();
+  const admin = createAdminSupabaseClient();
+  const deleted: string[] = [];
+  const errors: Array<{ key: string; message: string }> = [];
+
+  for (let i = 0; i < uniqueKeys.length; i += DELETE_BATCH_LIMIT) {
+    const chunk = uniqueKeys.slice(i, i + DELETE_BATCH_LIMIT);
+    const { data, error } = await admin.storage.from(bucket).remove(chunk);
+
+    if (error) {
+      for (const key of chunk) {
+        errors.push({ key, message: error.message });
+      }
+      continue;
+    }
+
+    for (const item of data ?? []) {
+      if (item.name) {
+        deleted.push(item.name);
+      }
+    }
+  }
+
+  return { deleted, errors };
+}
+
+export async function listOldInternObjects(
+  olderThanHours = 24,
+  now: Date = new Date(),
+): Promise<string[]> {
+  const bucket = getStorageBucketName();
+  const admin = createAdminSupabaseClient();
+  const cutoffMs = now.getTime() - olderThanHours * 60 * 60 * 1000;
+  const oldKeys: string[] = [];
+
+  let cursor: string | undefined;
+
+  while (true) {
+    const { data, error } = await admin.storage.from(bucket).listV2({
+      prefix: "interns/",
+      limit: 1000,
+      cursor,
+    });
+
+    if (error || !data) {
+      throw new Error(
+        `Failed to list storage objects for cleanup: ${error?.message ?? "unknown"}`,
+      );
+    }
+
+    for (const obj of data.objects) {
+      const timestamp = obj.updated_at ?? obj.created_at;
+      if (obj.name && timestamp && Date.parse(timestamp) < cutoffMs) {
+        oldKeys.push(obj.name);
+      }
+    }
+
+    if (!data.hasNext || !data.nextCursor) {
+      break;
+    }
+    cursor = data.nextCursor;
+  }
+
+  return oldKeys;
+}

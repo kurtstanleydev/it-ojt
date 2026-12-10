@@ -1,0 +1,222 @@
+import "server-only";
+import type { ProfileRow } from "@/lib/auth/session";
+import { presignPhotoReadBatch } from "@/lib/r2/presign";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getIsoWeekBounds, getOjtWeekNumber, getTodayInManila } from "@/lib/time";
+import {
+  formatDateRangeLabel,
+  formatMonthHeading,
+  getMonthDateRange,
+  type DailyLogSummaryItem,
+  type OjtProgressSummary,
+  type TimelinePhotoItem,
+} from "@/lib/timeline/grouping";
+import {
+  getInternHoursProgress,
+  getWorkspaceMembers,
+  type TimelineScope,
+  type WorkspaceMemberSummary,
+} from "@/lib/timeline/queries";
+
+export type ReportMode = "week" | "month";
+
+export interface ReportDayRow {
+  date: string;
+  logs: DailyLogSummaryItem[];
+  photos: TimelinePhotoItem[];
+  renderedHours: number;
+}
+
+export interface ReportPageData {
+  workspaceName: string;
+  generatedDate: string;
+  mode: ReportMode;
+  periodTitle: string;
+  periodSubtitle: string;
+  dateFrom: string;
+  dateTo: string;
+  ojtWeekNumber: number | null;
+  subjectName: string;
+  subjectOjtStartDate: string | null;
+  progress: OjtProgressSummary;
+  periodRenderedHours: number;
+  totalPhotos: number;
+  days: ReportDayRow[];
+  allPhotos: TimelinePhotoItem[];
+  members: WorkspaceMemberSummary[];
+  zipFilename: string;
+}
+
+export async function getReportPageData(params: {
+  currentProfile: ProfileRow;
+  mode: ReportMode;
+  yearMonth: string;
+  weekDate: string;
+  scope: TimelineScope;
+  memberId: string | null;
+}): Promise<ReportPageData> {
+  const { currentProfile, mode, yearMonth, weekDate, scope, memberId } = params;
+  const members = await getWorkspaceMembers();
+  const memberById = new Map(members.map((m) => [m.id, m]));
+
+  const filteredUserId =
+    scope === "mine"
+      ? currentProfile.id
+      : memberId && memberById.has(memberId)
+        ? memberId
+        : null;
+
+  const subjectProfile =
+    (filteredUserId ? memberById.get(filteredUserId) : null) ?? {
+      id: currentProfile.id,
+      full_name: currentProfile.full_name,
+      role: currentProfile.role,
+      ojt_start_date: currentProfile.ojt_start_date,
+      required_hours: Number(currentProfile.required_hours),
+    };
+
+  const bounds =
+    mode === "month"
+      ? (() => {
+          const { monthStart, monthEnd } = getMonthDateRange(yearMonth);
+          return { dateFrom: monthStart, dateTo: monthEnd };
+        })()
+      : (() => {
+          const { weekStart, weekEnd } = getIsoWeekBounds(weekDate);
+          return { dateFrom: weekStart, dateTo: weekEnd };
+        })();
+
+  const supabase = await createServerSupabaseClient();
+
+  let logsQuery = supabase
+    .from("daily_logs")
+    .select("*")
+    .gte("log_date", bounds.dateFrom)
+    .lte("log_date", bounds.dateTo)
+    .order("log_date", { ascending: true });
+
+  let photosQuery = supabase
+    .from("photos")
+    .select("*")
+    .gte("log_date", bounds.dateFrom)
+    .lte("log_date", bounds.dateTo)
+    .order("log_date", { ascending: true })
+    .order("captured_hour", { ascending: true })
+    .order("captured_at", { ascending: true });
+
+  if (filteredUserId) {
+    logsQuery = logsQuery.eq("user_id", filteredUserId);
+    photosQuery = photosQuery.eq("user_id", filteredUserId);
+  }
+
+  const [settingsRes, progress, logsRes, photosRes] = await Promise.all([
+    supabase
+      .from("workspace_settings")
+      .select("workspace_name")
+      .eq("id", 1)
+      .maybeSingle(),
+    getInternHoursProgress(subjectProfile.id, subjectProfile.required_hours),
+    logsQuery,
+    photosQuery,
+  ]);
+
+  const rawPhotos = photosRes.data ?? [];
+  let signedThumbs: Record<string, string> = {};
+  if (rawPhotos.length > 0) {
+    try {
+      signedThumbs = await presignPhotoReadBatch(
+        rawPhotos.map((p) => p.thumb_r2_key),
+      );
+    } catch (error) {
+      console.error("Failed to sign report thumbnails:", error);
+    }
+  }
+
+  const allPhotos: TimelinePhotoItem[] = rawPhotos.map((row) => ({
+    ...row,
+    authorName: memberById.get(row.user_id)?.full_name ?? "Intern",
+    thumbUrl: signedThumbs[row.thumb_r2_key],
+  }));
+
+  const logsByDate = new Map<string, DailyLogSummaryItem[]>();
+  let periodRenderedHours = 0;
+
+  for (const row of logsRes.data ?? []) {
+    const hrs = Number(row.rendered_hours);
+    periodRenderedHours += hrs;
+    const existing = logsByDate.get(row.log_date) ?? [];
+    existing.push({
+      ...row,
+      rendered_hours: hrs,
+      authorName: memberById.get(row.user_id)?.full_name ?? "Intern",
+    });
+    logsByDate.set(row.log_date, existing);
+  }
+
+  const photosByDate = new Map<string, TimelinePhotoItem[]>();
+  for (const photo of allPhotos) {
+    const existing = photosByDate.get(photo.log_date) ?? [];
+    existing.push(photo);
+    photosByDate.set(photo.log_date, existing);
+  }
+
+  const allDates = [
+    ...new Set([...logsByDate.keys(), ...photosByDate.keys()]),
+  ].sort((a, b) => a.localeCompare(b));
+
+  const days: ReportDayRow[] = allDates.map((date) => {
+    const dayLogs = logsByDate.get(date) ?? [];
+    const dayPhotos = photosByDate.get(date) ?? [];
+    const renderedHours =
+      Math.round(
+        dayLogs.reduce((sum, l) => sum + Number(l.rendered_hours), 0) * 100,
+      ) / 100;
+    return { date, logs: dayLogs, photos: dayPhotos, renderedHours };
+  });
+
+  const ojtWeekNumber =
+    mode === "week"
+      ? getOjtWeekNumber(subjectProfile.ojt_start_date, bounds.dateTo)
+      : null;
+
+  const subjectName =
+    scope === "team" && !filteredUserId
+      ? "All Team Members"
+      : subjectProfile.full_name;
+
+  const periodTitle =
+    mode === "month"
+      ? `${formatMonthHeading(yearMonth)} Monthly OJT Report`
+      : `${ojtWeekNumber ? `OJT Week ${ojtWeekNumber}` : "Weekly"} OJT Report`;
+
+  const periodSubtitle = formatDateRangeLabel(bounds.dateFrom, bounds.dateTo);
+
+  const safeSlug = subjectName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  const zipFilename =
+    mode === "month"
+      ? `ojt-docs_${safeSlug}_${yearMonth}.zip`
+      : `ojt-docs_${safeSlug}_${bounds.dateFrom}_to_${bounds.dateTo}.zip`;
+
+  return {
+    workspaceName: settingsRes.data?.workspace_name ?? "IT OJT Documentation",
+    generatedDate: getTodayInManila(),
+    mode,
+    periodTitle,
+    periodSubtitle,
+    dateFrom: bounds.dateFrom,
+    dateTo: bounds.dateTo,
+    ojtWeekNumber,
+    subjectName,
+    subjectOjtStartDate: subjectProfile.ojt_start_date,
+    progress,
+    periodRenderedHours: Math.round(periodRenderedHours * 100) / 100,
+    totalPhotos: allPhotos.length,
+    days,
+    allPhotos,
+    members,
+    zipFilename,
+  };
+}

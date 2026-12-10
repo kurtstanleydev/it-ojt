@@ -1,0 +1,126 @@
+import { z } from "zod";
+
+const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+function isValidCalendarDate(value: string): boolean {
+  if (!ISO_DATE_REGEX.test(value)) {
+    return false;
+  }
+  const [y, m, d] = value.split("-").map(Number);
+  if (!y || !m || !d) {
+    return false;
+  }
+  const probe = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  return (
+    probe.getUTCFullYear() === y &&
+    probe.getUTCMonth() === m - 1 &&
+    probe.getUTCDate() === d
+  );
+}
+
+const optionalDateSchema = z
+  .string()
+  .trim()
+  .nullable()
+  .optional()
+  .transform((val) => (!val ? null : val))
+  .refine(
+    (val) => val === null || isValidCalendarDate(val),
+    "Enter a valid YYYY-MM-DD date.",
+  );
+
+export const updateProfileSchema = z.object({
+  fullName: z
+    .string()
+    .trim()
+    .min(2, "Full name must be at least 2 characters.")
+    .max(100, "Full name must be 100 characters or fewer."),
+  ojtStartDate: optionalDateSchema,
+  requiredHours: z.coerce
+    .number()
+    .positive("Required hours must be greater than 0.")
+    .max(5000, "Required hours must be 5,000 or fewer.")
+    .transform((val) => Math.round(val * 100) / 100),
+});
+
+export const rotateInviteCodeSchema = z
+  .object({
+    workspaceName: z
+      .string()
+      .trim()
+      .min(2, "Workspace name must be at least 2 characters.")
+      .max(80, "Workspace name must be 80 characters or fewer.")
+      .optional(),
+    newInviteCode: z
+      .string()
+      .trim()
+      .optional()
+      .transform((val) => (!val ? undefined : val))
+      .refine(
+        (val) => val === undefined || (val.length >= 6 && val.length <= 128),
+        "Invite code must be between 6 and 128 characters.",
+      ),
+  })
+  .refine(
+    (data) => Boolean(data.workspaceName || data.newInviteCode),
+    "Provide a workspace name or a new invite code to update.",
+  );
+
+export const createShareLinkSchema = z
+  .object({
+    label: z
+      .string()
+      .trim()
+      .min(2, "Add a descriptive label for this share link.")
+      .max(80, "Label must be 80 characters or fewer."),
+    scopeType: z.enum(["intern", "team"]),
+    targetUserId: z
+      .string()
+      .trim()
+      .nullable()
+      .optional()
+      .transform((val) => (!val ? null : val))
+      .refine(
+        (val) =>
+          val === null ||
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+            val,
+          ),
+        "Invalid teammate ID.",
+      ),
+    dateFrom: optionalDateSchema,
+    dateTo: optionalDateSchema,
+    expiresInDays: z
+      .union([z.coerce.number().int().min(1).max(365), z.null(), z.literal("")])
+      .optional()
+      .transform((val) => (val === "" || val === undefined ? null : val)),
+  })
+  .superRefine((data, ctx) => {
+    if (data.scopeType === "intern" && !data.targetUserId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["targetUserId"],
+        message: "Select an intern when creating an intern-scoped share link.",
+      });
+    }
+    if (data.scopeType === "team" && data.targetUserId !== null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["targetUserId"],
+        message: "Team share links cannot target a single intern.",
+      });
+    }
+    if (data.dateFrom && data.dateTo && data.dateFrom > data.dateTo) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["dateTo"],
+        message: "End date must be on or after start date.",
+      });
+    }
+  });
+
+export const shareLinkIdParamSchema = z.string().uuid("Invalid share link ID.");
+
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+export type RotateInviteCodeInput = z.infer<typeof rotateInviteCodeSchema>;
+export type CreateShareLinkInput = z.infer<typeof createShareLinkSchema>;

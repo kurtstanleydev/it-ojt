@@ -1,0 +1,153 @@
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+
+import { buildArchivePath } from "@/lib/media/zip-builder";
+import { generateShareToken, hashShareToken } from "@/lib/share/tokens";
+import {
+  createShareLinkSchema,
+  rotateInviteCodeSchema,
+  updateProfileSchema,
+} from "@/lib/validators/settings";
+
+const INTERN_ID = "11111111-1111-4111-8111-111111111111";
+
+describe("share link token generation and SHA-256 hashing", () => {
+  it("generates unique 32-char URL-safe tokens and deterministic SHA-256 hashes", () => {
+    const a = generateShareToken();
+    const b = generateShareToken();
+
+    expect(a.plaintextToken.length).toBeGreaterThanOrEqual(32);
+    expect(/^[A-Za-z0-9_-]+$/.test(a.plaintextToken)).toBe(true);
+    expect(a.plaintextToken).not.toBe(b.plaintextToken);
+    expect(a.tokenHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(hashShareToken(a.plaintextToken)).toBe(a.tokenHash);
+    expect(hashShareToken(`  ${a.plaintextToken}  `)).toBe(a.tokenHash);
+  });
+});
+
+describe("buildArchivePath (client-side ZIP folder layout)", () => {
+  it("builds {YYYY-MM}/Week-{N}_{start}_to_{end}/{YYYY-MM-DD}/{HHmm}_{slug}.webp paths", () => {
+    const path = buildArchivePath(
+      {
+        id: "33333333-3333-4333-8333-333333333333",
+        logDate: "2026-12-10",
+        capturedAt: "2026-12-10T01:15:00.000Z", // 09:15 Asia/Manila
+        caption: "Configured Core Switch / VLAN 20!",
+      },
+      "2026-11-23",
+    );
+
+    expect(path).toBe(
+      "2026-12/Week-3_2026-12-07_to_2026-12-13/2026-12-10/0915_configured-core-switch-vlan-20.webp",
+    );
+  });
+
+  it("uses Pre-OJT folder when date precedes ojtStartDate and falls back to short ID when caption is empty", () => {
+    const path = buildArchivePath(
+      {
+        id: "abcdef12-3333-4333-8333-333333333333",
+        logDate: "2026-11-20",
+        capturedAt: "2026-11-20T06:05:00.000Z", // 14:05 Asia/Manila
+        caption: "   ",
+      },
+      "2026-11-23",
+    );
+
+    expect(path).toBe(
+      "2026-11/Pre-OJT_2026-11-16_to_2026-11-22/2026-11-20/1405_abcdef12.webp",
+    );
+  });
+
+  it("disambiguates duplicate caption paths cleanly within the same minute", () => {
+    const used = new Set<string>();
+    const first = buildArchivePath(
+      {
+        id: "aaaaaaaa-1111-4111-8111-111111111111",
+        logDate: "2026-12-10",
+        capturedAt: "2026-12-10T01:15:00.000Z",
+        caption: "Rack wiring",
+      },
+      "2026-11-23",
+      used,
+    );
+    const second = buildArchivePath(
+      {
+        id: "bbbbbbbb-1111-4111-8111-111111111111",
+        logDate: "2026-12-10",
+        capturedAt: "2026-12-10T01:15:00.000Z",
+        caption: "Rack wiring",
+      },
+      "2026-11-23",
+      used,
+    );
+
+    expect(first).not.toBe(second);
+    expect(second.endsWith("0915_rack-wiring_bbbbbbbb.webp")).toBe(true);
+  });
+});
+
+describe("settings & share link Zod schemas", () => {
+  it("validates profile settings updates without accepting role escalation", () => {
+    const parsed = updateProfileSchema.parse({
+      fullName: "Ana Reyes",
+      ojtStartDate: "2026-11-23",
+      requiredHours: "500",
+    });
+    expect(parsed).toEqual({
+      fullName: "Ana Reyes",
+      ojtStartDate: "2026-11-23",
+      requiredHours: 500,
+    });
+  });
+
+  it("enforces intern/team target_user_id and date_from <= date_to on share links", () => {
+    expect(
+      createShareLinkSchema.safeParse({
+        label: "Adviser review",
+        scopeType: "intern",
+        targetUserId: INTERN_ID,
+        dateFrom: "2026-12-01",
+        dateTo: "2026-12-15",
+        expiresInDays: 30,
+      }).success,
+    ).toBe(true);
+
+    // Intern scope without targetUserId must fail
+    expect(
+      createShareLinkSchema.safeParse({
+        label: "Missing intern",
+        scopeType: "intern",
+        targetUserId: null,
+      }).success,
+    ).toBe(false);
+
+    // Team scope with targetUserId must fail
+    expect(
+      createShareLinkSchema.safeParse({
+        label: "Bad team scope",
+        scopeType: "team",
+        targetUserId: INTERN_ID,
+      }).success,
+    ).toBe(false);
+
+    // Reversed date range must fail
+    expect(
+      createShareLinkSchema.safeParse({
+        label: "Bad range",
+        scopeType: "team",
+        targetUserId: null,
+        dateFrom: "2026-12-20",
+        dateTo: "2026-12-10",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("requires at least workspaceName or newInviteCode when rotating workspace settings", () => {
+    expect(rotateInviteCodeSchema.safeParse({}).success).toBe(false);
+    expect(
+      rotateInviteCodeSchema.safeParse({ newInviteCode: "OJT-2026-NEW" })
+        .success,
+    ).toBe(true);
+  });
+});

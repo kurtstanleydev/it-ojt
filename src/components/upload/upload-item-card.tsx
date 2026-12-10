@@ -1,0 +1,349 @@
+"use client";
+
+import {
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
+import { useState, type KeyboardEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import type { CaptureTimeSource } from "@/lib/media/exif";
+import { cn } from "@/lib/utils";
+
+export const OJT_TAG_PRESETS = [
+  "Networking",
+  "Hardware",
+  "Development",
+  "Support",
+  "Meeting",
+  "Documentation",
+] as const;
+
+export type UploadItemStatus =
+  | "ready"
+  | "compressing"
+  | "uploading"
+  | "saving"
+  | "uploaded"
+  | "error";
+
+export interface UploadQueueItem {
+  id: string;
+  file: File;
+  previewUrl: string | null;
+  logDate: string;
+  timeValue: string;
+  timeSource: CaptureTimeSource | "manual";
+  caption: string;
+  tags: string[];
+  status: UploadItemStatus;
+  errorMessage: string | null;
+  compressedSizeBytes: number | null;
+}
+
+interface UploadItemCardProps {
+  item: UploadQueueItem;
+  onUpdate: (
+    id: string,
+    patch: Partial<
+      Pick<UploadQueueItem, "logDate" | "timeValue" | "timeSource" | "caption" | "tags">
+    >,
+  ) => void;
+  onRemove: (id: string) => void;
+  onRetry: (id: string) => void;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+  const kb = bytes / 1024;
+  if (kb < 1024) {
+    return `${kb.toFixed(0)} KB`;
+  }
+  return `${(kb / 1024).toFixed(2)} MB`;
+}
+
+function sourceBadgeLabel(source: UploadQueueItem["timeSource"]): string {
+  switch (source) {
+    case "exif":
+      return "Camera time";
+    case "file":
+      return "File time";
+    case "manual":
+      return "Edited";
+    default:
+      return "Current time";
+  }
+}
+
+export function UploadItemCard({
+  item,
+  onUpdate,
+  onRemove,
+  onRetry,
+}: UploadItemCardProps) {
+  const [customTag, setCustomTag] = useState("");
+  const isBusy =
+    item.status === "compressing" ||
+    item.status === "uploading" ||
+    item.status === "saving";
+  const isLocked = isBusy || item.status === "uploaded";
+
+  function toggleTag(tag: string) {
+    if (isLocked) {
+      return;
+    }
+    const exists = item.tags.some(
+      (existing) => existing.toLowerCase() === tag.toLowerCase(),
+    );
+    if (exists) {
+      onUpdate(item.id, {
+        tags: item.tags.filter(
+          (existing) => existing.toLowerCase() !== tag.toLowerCase(),
+        ),
+      });
+      return;
+    }
+    if (item.tags.length >= 10) {
+      return;
+    }
+    onUpdate(item.id, { tags: [...item.tags, tag] });
+  }
+
+  function handleCustomTagKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== "Enter" && event.key !== ",") {
+      return;
+    }
+    event.preventDefault();
+    const cleaned = customTag.trim().replace(/,+$/, "");
+    if (!cleaned || item.tags.length >= 10) {
+      setCustomTag("");
+      return;
+    }
+    if (
+      !item.tags.some(
+        (existing) => existing.toLowerCase() === cleaned.toLowerCase(),
+      )
+    ) {
+      onUpdate(item.id, { tags: [...item.tags, cleaned.slice(0, 32)] });
+    }
+    setCustomTag("");
+  }
+
+  return (
+    <article className="rounded-lg border border-border bg-card p-4">
+      <div className="flex flex-col gap-4 sm:flex-row">
+        <div className="relative h-36 w-full shrink-0 overflow-hidden rounded-lg border border-border bg-secondary sm:h-32 sm:w-32">
+          {item.previewUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={item.previewUrl}
+              alt={item.caption || item.file.name}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center px-2 text-center text-xs text-muted-foreground">
+              Preview unavailable
+            </div>
+          )}
+        </div>
+
+        <div className="min-w-0 flex-1 space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium text-foreground">
+                {item.file.name}
+              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <span className="rounded border border-border bg-secondary px-1.5 py-0.5 font-medium">
+                  {sourceBadgeLabel(item.timeSource)}
+                </span>
+                <span className="font-mono tabular-nums">
+                  {formatBytes(item.file.size)}
+                  {item.compressedSizeBytes
+                    ? ` -> ${formatBytes(item.compressedSizeBytes)}`
+                    : ""}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {item.status === "uploaded" ? (
+                <span className="inline-flex items-center gap-1 rounded-md border border-status-success/30 bg-status-success/10 px-2 py-1 text-xs font-medium text-status-success">
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Saved
+                </span>
+              ) : null}
+
+              {isBusy ? (
+                <span className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary px-2 py-1 text-xs font-medium text-foreground">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  {item.status === "compressing"
+                    ? "Optimizing"
+                    : item.status === "uploading"
+                      ? "Uploading"
+                      : "Saving"}
+                </span>
+              ) : null}
+
+              {item.status === "error" ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onRetry(item.id)}
+                  className="min-h-11"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Retry
+                </Button>
+              ) : null}
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                disabled={isBusy}
+                onClick={() => onRemove(item.id)}
+                aria-label={`Remove ${item.file.name}`}
+              >
+                <Trash2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              </Button>
+            </div>
+          </div>
+
+          {item.errorMessage ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+            >
+              <AlertCircle
+                className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                aria-hidden="true"
+              />
+              <span>{item.errorMessage}</span>
+            </div>
+          ) : null}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label htmlFor={`date-${item.id}`} className="text-xs">
+                Date (Asia/Manila)
+              </Label>
+              <Input
+                id={`date-${item.id}`}
+                type="date"
+                value={item.logDate}
+                disabled={isLocked}
+                onChange={(e) =>
+                  onUpdate(item.id, {
+                    logDate: e.target.value,
+                    timeSource: "manual",
+                  })
+                }
+                className="h-10 font-mono text-xs tabular-nums"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor={`time-${item.id}`} className="text-xs">
+                Hour taken
+              </Label>
+              <Input
+                id={`time-${item.id}`}
+                type="time"
+                value={item.timeValue}
+                disabled={isLocked}
+                onChange={(e) =>
+                  onUpdate(item.id, {
+                    timeValue: e.target.value,
+                    timeSource: "manual",
+                  })
+                }
+                className="h-10 font-mono text-xs tabular-nums"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <Label htmlFor={`caption-${item.id}`} className="text-xs">
+              Caption
+            </Label>
+            <Input
+              id={`caption-${item.id}`}
+              type="text"
+              maxLength={500}
+              disabled={isLocked}
+              value={item.caption}
+              onChange={(e) => onUpdate(item.id, { caption: e.target.value })}
+              placeholder="What were you working on?"
+              className="h-10 text-sm"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-1.5">
+              {OJT_TAG_PRESETS.map((preset) => {
+                const selected = item.tags.some(
+                  (tag) => tag.toLowerCase() === preset.toLowerCase(),
+                );
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    disabled={isLocked}
+                    onClick={() => toggleTag(preset)}
+                    className={cn(
+                      "min-h-8 rounded-md border px-2.5 text-xs font-medium transition-colors disabled:opacity-50",
+                      selected
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-secondary text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {preset}
+                  </button>
+                );
+              })}
+
+              {item.tags
+                .filter(
+                  (tag) =>
+                    !OJT_TAG_PRESETS.some(
+                      (preset) => preset.toLowerCase() === tag.toLowerCase(),
+                    ),
+                )
+                .map((custom) => (
+                  <button
+                    key={custom}
+                    type="button"
+                    disabled={isLocked}
+                    onClick={() => toggleTag(custom)}
+                    className="min-h-8 rounded-md border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground disabled:opacity-50"
+                  >
+                    {custom} ×
+                  </button>
+                ))}
+            </div>
+
+            {!isLocked ? (
+              <Input
+                type="text"
+                value={customTag}
+                onChange={(e) => setCustomTag(e.target.value)}
+                onKeyDown={handleCustomTagKeyDown}
+                placeholder="Add custom tag and press Enter"
+                className="h-9 text-xs"
+                aria-label="Add custom tag"
+              />
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}

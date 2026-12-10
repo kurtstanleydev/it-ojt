@@ -1,0 +1,111 @@
+import { createHash } from "node:crypto";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+
+import {
+  hashInviteCode,
+  verifyInviteCode,
+  verifyPlaintextSecret,
+} from "./invite";
+import { sanitizeNextPath } from "./redirects";
+import { verifyInviteSchema } from "@/lib/validators/auth";
+
+describe("invite code hashing and verification", () => {
+  it("hashes with salted scrypt and verifies matching codes", () => {
+    const hashA = hashInviteCode("OJT-TEAM-2026");
+    const hashB = hashInviteCode("OJT-TEAM-2026");
+
+    expect(hashA.startsWith("scrypt$")).toBe(true);
+    expect(hashA).not.toBe(hashB);
+    expect(verifyInviteCode("OJT-TEAM-2026", hashA)).toBe(true);
+    expect(verifyInviteCode("  OJT-TEAM-2026  ", hashA)).toBe(true);
+    expect(verifyInviteCode("WRONG-CODE", hashA)).toBe(false);
+  });
+
+  it("supports legacy SHA-256 hex digest verification", () => {
+    const shaHash = createHash("sha256")
+      .update("LEGACY-INVITE", "utf8")
+      .digest("hex");
+
+    expect(verifyInviteCode("LEGACY-INVITE", shaHash)).toBe(true);
+    expect(verifyInviteCode("WRONG-INVITE", shaHash)).toBe(false);
+  });
+
+  it("returns false safely on malformed stored hashes or empty input", () => {
+    expect(verifyInviteCode("OJT-TEAM-2026", "scrypt$bad")).toBe(false);
+    expect(verifyInviteCode("OJT-TEAM-2026", "not-a-hash")).toBe(false);
+    expect(verifyInviteCode("   ", hashInviteCode("OJT-TEAM-2026"))).toBe(false);
+  });
+
+  it("verifies plaintext bootstrap secrets in constant time", () => {
+    expect(verifyPlaintextSecret("BOOT-CODE-123", "BOOT-CODE-123")).toBe(true);
+    expect(verifyPlaintextSecret("  BOOT-CODE-123 ", "BOOT-CODE-123")).toBe(true);
+    expect(verifyPlaintextSecret("BOOT-CODE-999", "BOOT-CODE-123")).toBe(false);
+    expect(verifyPlaintextSecret("", "BOOT-CODE-123")).toBe(false);
+  });
+});
+
+describe("sanitizeNextPath (open-redirect protection)", () => {
+  it("allows valid internal relative paths and query strings", () => {
+    expect(sanitizeNextPath("/")).toBe("/");
+    expect(sanitizeNextPath("/day/2026-12-10")).toBe("/day/2026-12-10");
+    expect(sanitizeNextPath("/reports?month=2026-12")).toBe(
+      "/reports?month=2026-12",
+    );
+  });
+
+  it("blocks external URLs, protocol-relative URLs, backslashes, and auth loops", () => {
+    expect(sanitizeNextPath("https://evil.example/phish")).toBe("/");
+    expect(sanitizeNextPath("//evil.example")).toBe("/");
+    expect(sanitizeNextPath("/\\evil.example")).toBe("/");
+    expect(sanitizeNextPath("/login")).toBe("/");
+    expect(sanitizeNextPath("/signup?ref=x")).toBe("/");
+    expect(sanitizeNextPath("/auth/callback?code=123")).toBe("/");
+    expect(sanitizeNextPath(undefined)).toBe("/");
+  });
+});
+
+describe("verifyInviteSchema", () => {
+  it("validates onboarding payload and applies default requiredHours", () => {
+    const parsed = verifyInviteSchema.parse({
+      inviteCode: "  IT-OJT-2026  ",
+      fullName: "Maria Santos",
+      ojtStartDate: "2026-11-23",
+    });
+
+    expect(parsed).toEqual({
+      inviteCode: "IT-OJT-2026",
+      fullName: "Maria Santos",
+      ojtStartDate: "2026-11-23",
+      requiredHours: 486,
+    });
+  });
+
+  it("normalizes empty ojtStartDate to null and rejects invalid dates or hours", () => {
+    const emptyDate = verifyInviteSchema.parse({
+      inviteCode: "IT-OJT-2026",
+      fullName: "Jose Rizal",
+      ojtStartDate: "",
+      requiredHours: "500",
+    });
+    expect(emptyDate.ojtStartDate).toBeNull();
+    expect(emptyDate.requiredHours).toBe(500);
+
+    expect(
+      verifyInviteSchema.safeParse({
+        inviteCode: "IT-OJT-2026",
+        fullName: "Jose Rizal",
+        ojtStartDate: "2026-02-30",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      verifyInviteSchema.safeParse({
+        inviteCode: "12",
+        fullName: "A",
+        requiredHours: -10,
+      }).success,
+    ).toBe(false);
+  });
+});
