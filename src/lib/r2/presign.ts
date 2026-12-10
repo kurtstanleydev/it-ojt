@@ -8,6 +8,39 @@ export const UPLOAD_PRESIGN_TTL_SECONDS = 300;
 export const READ_PRESIGN_TTL_SECONDS = 3600;
 export const SIGNING_WINDOW_MINUTES = 15;
 
+const SIGNED_URL_CACHE_TTL_MS = 30 * 60 * 1000;
+const SIGNED_URL_CACHE_MAX_ENTRIES = 1000;
+const signedUrlCache = new Map<string, { url: string; expiresAtMs: number }>();
+
+function readCachedSignedUrl(cacheKey: string, nowMs: number): string | null {
+  const entry = signedUrlCache.get(cacheKey);
+  if (!entry) {
+    return null;
+  }
+  if (entry.expiresAtMs <= nowMs) {
+    signedUrlCache.delete(cacheKey);
+    return null;
+  }
+  return entry.url;
+}
+
+function writeCachedSignedUrl(
+  cacheKey: string,
+  url: string,
+  nowMs: number,
+): void {
+  if (signedUrlCache.size >= SIGNED_URL_CACHE_MAX_ENTRIES) {
+    const oldestKey = signedUrlCache.keys().next().value;
+    if (oldestKey) {
+      signedUrlCache.delete(oldestKey);
+    }
+  }
+  signedUrlCache.set(cacheKey, {
+    url,
+    expiresAtMs: nowMs + SIGNED_URL_CACHE_TTL_MS,
+  });
+}
+
 export interface PresignUploadRequest {
   userId: string;
   logDate: string;
@@ -85,10 +118,27 @@ export async function presignPhotoReadBatch(
   }
 
   const bucket = getStorageBucketName();
+  const nowMs = Date.now();
+  const signedMap: Record<string, string> = {};
+  const missingKeys: string[] = [];
+
+  for (const key of uniqueKeys) {
+    const cached = readCachedSignedUrl(`${bucket}:${key}`, nowMs);
+    if (cached) {
+      signedMap[key] = cached;
+    } else {
+      missingKeys.push(key);
+    }
+  }
+
+  if (missingKeys.length === 0) {
+    return signedMap;
+  }
+
   const admin = createAdminSupabaseClient();
   const { data, error } = await admin.storage
     .from(bucket)
-    .createSignedUrls(uniqueKeys, READ_PRESIGN_TTL_SECONDS);
+    .createSignedUrls(missingKeys, READ_PRESIGN_TTL_SECONDS);
 
   if (error || !data) {
     throw new Error(
@@ -96,10 +146,10 @@ export async function presignPhotoReadBatch(
     );
   }
 
-  const signedMap: Record<string, string> = {};
   for (const entry of data) {
     if (entry.path && entry.signedUrl && !entry.error) {
       signedMap[entry.path] = entry.signedUrl;
+      writeCachedSignedUrl(`${bucket}:${entry.path}`, entry.signedUrl, nowMs);
     }
   }
   return signedMap;

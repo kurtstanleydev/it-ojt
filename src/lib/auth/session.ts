@@ -1,5 +1,4 @@
 import "server-only";
-import type { User } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { cache } from "react";
@@ -8,21 +7,35 @@ import type { Database } from "@/types/database.types";
 
 export type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
 
+export interface AuthenticatedUser {
+  id: string;
+  email: string | null;
+  user_metadata: Record<string, unknown>;
+}
+
 export interface AuthState {
-  user: User | null;
+  user: AuthenticatedUser | null;
   profile: ProfileRow | null;
 }
 
 export const getAuthUserAndProfile = cache(async (): Promise<AuthState> => {
   const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { data: claimsData, error: authError } =
+    await supabase.auth.getClaims();
 
-  if (authError || !user) {
+  const claims = claimsData?.claims;
+  if (authError || !claims || typeof claims.sub !== "string" || !claims.sub) {
     return { user: null, profile: null };
   }
+
+  const user: AuthenticatedUser = {
+    id: claims.sub,
+    email: typeof claims.email === "string" ? claims.email : null,
+    user_metadata:
+      claims.user_metadata && typeof claims.user_metadata === "object"
+        ? (claims.user_metadata as Record<string, unknown>)
+        : {},
+  };
 
   const { data: profile } = await supabase
     .from("profiles")
@@ -34,7 +47,7 @@ export const getAuthUserAndProfile = cache(async (): Promise<AuthState> => {
 });
 
 export async function requireWorkspaceMember(): Promise<{
-  user: User;
+  user: AuthenticatedUser;
   profile: ProfileRow;
 }> {
   const { user, profile } = await getAuthUserAndProfile();
@@ -51,7 +64,7 @@ export async function requireWorkspaceMember(): Promise<{
 }
 
 export type ApiAuthResult =
-  | { ok: true; user: User; profile: ProfileRow }
+  | { ok: true; user: AuthenticatedUser; profile: ProfileRow }
   | { ok: false; response: NextResponse };
 
 export async function requireApiWorkspaceMember(): Promise<ApiAuthResult> {

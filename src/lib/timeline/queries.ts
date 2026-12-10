@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import type { ProfileRow } from "@/lib/auth/session";
 import { presignPhotoReadBatch } from "@/lib/r2/presign";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -18,6 +19,8 @@ import {
 } from "@/lib/timeline/grouping";
 
 const MAX_THUMBS_PER_DAY_CARD = 6;
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface WorkspaceMemberSummary {
   id: string;
@@ -71,46 +74,51 @@ async function safeSignKeys(keys: string[]): Promise<Record<string, string>> {
   }
 }
 
-export async function getWorkspaceMembers(): Promise<WorkspaceMemberSummary[]> {
-  const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("id, full_name, role, ojt_start_date, required_hours")
-    .order("full_name", { ascending: true });
+export const getWorkspaceMembers = cache(
+  async (): Promise<WorkspaceMemberSummary[]> => {
+    const supabase = await createServerSupabaseClient();
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, full_name, role, ojt_start_date, required_hours")
+      .order("full_name", { ascending: true });
 
-  if (error) {
-    console.error("Failed to load workspace members:", error.message);
-    return [];
-  }
+    if (error) {
+      console.error("Failed to load workspace members:", error.message);
+      return [];
+    }
 
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    full_name: row.full_name,
-    role: row.role,
-    ojt_start_date: row.ojt_start_date,
-    required_hours: Number(row.required_hours),
-  }));
-}
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      full_name: row.full_name,
+      role: row.role,
+      ojt_start_date: row.ojt_start_date,
+      required_hours: Number(row.required_hours),
+    }));
+  },
+);
+
+export const getInternTotalRenderedHours = cache(
+  async (userId: string): Promise<number> => {
+    const supabase = await createServerSupabaseClient();
+    const { data, error } = await supabase
+      .from("daily_logs")
+      .select("rendered_hours")
+      .eq("user_id", userId);
+
+    if (error) {
+      console.error("Failed to sum intern hours:", error.message);
+      return 0;
+    }
+
+    return (data ?? []).reduce((sum, row) => sum + Number(row.rendered_hours), 0);
+  },
+);
 
 export async function getInternHoursProgress(
   userId: string,
   requiredHours: number,
 ): Promise<OjtProgressSummary> {
-  const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase
-    .from("daily_logs")
-    .select("rendered_hours")
-    .eq("user_id", userId);
-
-  if (error) {
-    console.error("Failed to sum intern hours:", error.message);
-    return summarizeOjtProgress(0, requiredHours);
-  }
-
-  const total = (data ?? []).reduce(
-    (sum, row) => sum + Number(row.rendered_hours),
-    0,
-  );
+  const total = await getInternTotalRenderedHours(userId);
   return summarizeOjtProgress(total, requiredHours);
 }
 
@@ -120,24 +128,10 @@ export async function getTimelinePageData(
   const { currentProfile, view, yearMonth, weekDate, scope, memberId, tag } =
     params;
 
-  const members = await getWorkspaceMembers();
-  const memberById = new Map(members.map((m) => [m.id, m]));
-
-  const filteredUserId =
-    scope === "mine"
-      ? currentProfile.id
-      : memberId && memberById.has(memberId)
-        ? memberId
-        : null;
-
-  const progressSubject =
-    (filteredUserId ? memberById.get(filteredUserId) : null) ?? {
-      id: currentProfile.id,
-      full_name: currentProfile.full_name,
-      role: currentProfile.role,
-      ojt_start_date: currentProfile.ojt_start_date,
-      required_hours: Number(currentProfile.required_hours),
-    };
+  const validMemberId =
+    scope === "team" && memberId && UUID_REGEX.test(memberId) ? memberId : null;
+  const filteredUserId = scope === "mine" ? currentProfile.id : validMemberId;
+  const progressTargetUserId = filteredUserId ?? currentProfile.id;
 
   const range =
     view === "month"
@@ -173,11 +167,26 @@ export async function getTimelinePageData(
     photosQuery = photosQuery.contains("tags", [tag]);
   }
 
-  const [progress, logsRes, photosRes] = await Promise.all([
-    getInternHoursProgress(progressSubject.id, progressSubject.required_hours),
+  const [members, totalHours, logsRes, photosRes] = await Promise.all([
+    getWorkspaceMembers(),
+    getInternTotalRenderedHours(progressTargetUserId),
     logsQuery,
     photosQuery,
   ]);
+
+  const memberById = new Map(members.map((m) => [m.id, m]));
+  const progressSubject =
+    (filteredUserId ? memberById.get(filteredUserId) : null) ?? {
+      id: currentProfile.id,
+      full_name: currentProfile.full_name,
+      role: currentProfile.role,
+      ojt_start_date: currentProfile.ojt_start_date,
+      required_hours: Number(currentProfile.required_hours),
+    };
+  const progress = summarizeOjtProgress(
+    totalHours,
+    progressSubject.required_hours,
+  );
 
   if (logsRes.error) {
     console.error("Failed to fetch timeline daily logs:", logsRes.error.message);
@@ -258,15 +267,9 @@ export async function getDayDetailPageData(params: {
   memberId: string | null;
 }): Promise<DayDetailPageData> {
   const { currentUserId, date, scope, memberId } = params;
-  const members = await getWorkspaceMembers();
-  const memberById = new Map(members.map((m) => [m.id, m]));
-
-  const filteredUserId =
-    scope === "mine"
-      ? currentUserId
-      : memberId && memberById.has(memberId)
-        ? memberId
-        : null;
+  const validMemberId =
+    scope === "team" && memberId && UUID_REGEX.test(memberId) ? memberId : null;
+  const filteredUserId = scope === "mine" ? currentUserId : validMemberId;
 
   const supabase = await createServerSupabaseClient();
 
@@ -287,7 +290,12 @@ export async function getDayDetailPageData(params: {
     photosQuery = photosQuery.eq("user_id", filteredUserId);
   }
 
-  const [logsRes, photosRes] = await Promise.all([logsQuery, photosQuery]);
+  const [members, logsRes, photosRes] = await Promise.all([
+    getWorkspaceMembers(),
+    logsQuery,
+    photosQuery,
+  ]);
+  const memberById = new Map(members.map((m) => [m.id, m]));
 
   if (logsRes.error) {
     console.error("Failed to fetch day logs:", logsRes.error.message);

@@ -28,7 +28,9 @@ function redirectWithCookies(
 export async function updateSession(
   request: NextRequest,
 ): Promise<NextResponse> {
-  if (!hasPublicSupabaseEnv()) {
+  const { pathname, search } = request.nextUrl;
+
+  if (!hasPublicSupabaseEnv() || isBypassRoute(pathname)) {
     return NextResponse.next({ request });
   }
 
@@ -57,24 +59,19 @@ export async function updateSession(
     },
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  const { pathname, search } = request.nextUrl;
-
-  if (isBypassRoute(pathname)) {
-    return supabaseResponse;
-  }
+  // Local asymmetric JWKS verification (ES256) avoids a remote Auth RTT on every navigation
+  // while still refreshing expired tokens automatically.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const isAuthenticated = Boolean(claimsData?.claims?.sub);
 
   if (AUTH_ENTRY_ROUTES.has(pathname)) {
-    if (user) {
+    if (isAuthenticated) {
       return redirectWithCookies(new URL("/", request.url), supabaseResponse);
     }
     return supabaseResponse;
   }
 
-  if (!user) {
+  if (!isAuthenticated) {
     const loginUrl = new URL("/login", request.url);
     const requestedPath = `${pathname}${search}`;
     if (requestedPath && requestedPath !== "/") {

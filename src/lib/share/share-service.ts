@@ -9,6 +9,7 @@ import {
   type HourBucketModel,
   type TimelinePhotoItem,
 } from "@/lib/timeline/grouping";
+import { getWorkspaceMembers } from "@/lib/timeline/queries";
 import type { CreateShareLinkInput } from "@/lib/validators/settings";
 import type { Database } from "@/types/database.types";
 
@@ -56,14 +57,14 @@ export type PublicShareViewResult =
 
 export async function listManageableShareLinks(): Promise<ShareLinkListItem[]> {
   const supabase = await createServerSupabaseClient();
-  const [linksRes, membersRes] = await Promise.all([
+  const [linksRes, members] = await Promise.all([
     supabase
       .from("share_links")
       .select(
         "id, label, scope_type, target_user_id, created_by, date_from, date_to, expires_at, revoked_at, created_at",
       )
       .order("created_at", { ascending: false }),
-    supabase.from("profiles").select("id, full_name"),
+    getWorkspaceMembers(),
   ]);
 
   if (linksRes.error) {
@@ -72,7 +73,7 @@ export async function listManageableShareLinks(): Promise<ShareLinkListItem[]> {
   }
 
   const nameById = new Map(
-    (membersRes.data ?? []).map((member) => [member.id, member.full_name]),
+    members.map((member) => [member.id, member.full_name]),
   );
 
   return (linksRes.data ?? []).map((row) => ({
