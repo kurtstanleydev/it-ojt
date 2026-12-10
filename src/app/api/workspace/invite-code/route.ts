@@ -9,10 +9,9 @@ export async function POST(request: Request) {
   if (!auth.ok) {
     return auth.response;
   }
-
   if (auth.profile.role !== "admin") {
     return NextResponse.json(
-      { error: "Only workspace admins can update workspace settings." },
+      { error: "Only workspace admins can rotate the invite code." },
       { status: 403 },
     );
   }
@@ -21,23 +20,17 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json(
-      { error: "Invalid request payload." },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: "Invalid request payload." }, { status: 400 });
   }
 
   const parsed = rotateInviteCodeSchema.safeParse(body);
   if (!parsed.success) {
-    const firstIssue =
-      parsed.error.issues[0]?.message ?? "Invalid workspace update.";
-    return NextResponse.json({ error: firstIssue }, { status: 400 });
+    const issue = parsed.error.issues[0]?.message ?? "Invalid invite update.";
+    return NextResponse.json({ error: issue }, { status: 400 });
   }
 
   const patch: { workspace_name?: string; invite_code_hash?: string } = {};
-  if (parsed.data.workspaceName) {
-    patch.workspace_name = parsed.data.workspaceName;
-  }
+  if (parsed.data.workspaceName) patch.workspace_name = parsed.data.workspaceName;
   if (parsed.data.newInviteCode) {
     patch.invite_code_hash = hashInviteCode(parsed.data.newInviteCode);
   }
@@ -51,18 +44,12 @@ export async function POST(request: Request) {
     .single();
 
   if (error || !updated) {
-    console.error("Failed to update workspace settings:", error?.message);
-    return NextResponse.json(
-      { error: "Unable to update workspace settings." },
-      { status: 500 },
-    );
+    console.error("Failed to rotate invite code:", error?.message);
+    return NextResponse.json({ error: "Unable to update invite code." }, { status: 500 });
   }
 
-  return NextResponse.json(
-    {
-      workspace: updated,
-      inviteCodeRotated: Boolean(parsed.data.newInviteCode),
-    },
-    { status: 200 },
-  );
+  return NextResponse.json({
+    workspace: updated,
+    inviteCodeRotated: Boolean(parsed.data.newInviteCode),
+  });
 }

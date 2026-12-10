@@ -1,0 +1,334 @@
+import "server-only";
+import { cache } from "react";
+import { hashInviteCode } from "@/lib/auth/invite";
+import { getInviteBootstrapCode } from "@/lib/env";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import type { ProfileRole } from "@/types/database.types";
+import type {
+  UpdateWorkspaceMemberInput,
+  UpdateWorkspaceSettingsInput,
+} from "@/lib/validators/settings";
+
+export type AccentPreset = "cobalt" | "slate" | "emerald" | "amber" | "violet";
+
+export const ACCENT_PRESETS = [
+  "cobalt",
+  "slate",
+  "emerald",
+  "amber",
+  "violet",
+] as const;
+
+export const DEFAULT_PRESET_TAGS = [
+  "Development",
+  "Testing",
+  "Documentation",
+  "Meeting",
+  "Support",
+] as const;
+
+export interface PublicWorkspaceSettings {
+  workspace_name: string;
+  timezone: string;
+  default_required_hours: number;
+  default_break_minutes: number;
+  preset_tags: string[];
+  organization_name: string;
+  supervisor_name: string;
+  accent_preset: AccentPreset;
+}
+
+const PUBLIC_SETTINGS_COLUMNS =
+  "workspace_name, timezone, default_required_hours, default_break_minutes, preset_tags, organization_name, supervisor_name, accent_preset" as const;
+
+const DEFAULT_PUBLIC_WORKSPACE_SETTINGS: PublicWorkspaceSettings = {
+  workspace_name: "IT OJT Documentation",
+  timezone: "Asia/Manila",
+  default_required_hours: 486,
+  default_break_minutes: 60,
+  preset_tags: [...DEFAULT_PRESET_TAGS],
+  organization_name: "",
+  supervisor_name: "",
+  accent_preset: "cobalt",
+};
+
+function isAccentPreset(value: unknown): value is AccentPreset {
+  return (
+    typeof value === "string" &&
+    (ACCENT_PRESETS as readonly string[]).includes(value)
+  );
+}
+
+function normalizePresetTags(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [...DEFAULT_PRESET_TAGS];
+  }
+  const seen = new Set<string>();
+  const cleaned: string[] = [];
+  for (const item of value) {
+    if (typeof item !== "string") {
+      continue;
+    }
+    const trimmed = item.trim();
+    if (!trimmed) {
+      continue;
+    }
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    cleaned.push(trimmed);
+  }
+  return cleaned;
+}
+
+function normalizeSettingsRow(
+  row: Partial<Record<keyof PublicWorkspaceSettings, unknown>> | null,
+): PublicWorkspaceSettings {
+  if (!row) {
+    return {
+      ...DEFAULT_PUBLIC_WORKSPACE_SETTINGS,
+      preset_tags: [...DEFAULT_PRESET_TAGS],
+    };
+  }
+
+  const workspaceName =
+    typeof row.workspace_name === "string" && row.workspace_name.trim()
+      ? row.workspace_name.trim()
+      : DEFAULT_PUBLIC_WORKSPACE_SETTINGS.workspace_name;
+  const timezone =
+    typeof row.timezone === "string" && row.timezone.trim()
+      ? row.timezone.trim()
+      : DEFAULT_PUBLIC_WORKSPACE_SETTINGS.timezone;
+  const requiredHours = Number(row.default_required_hours);
+  const breakMinutes = Number(row.default_break_minutes);
+
+  return {
+    workspace_name: workspaceName,
+    timezone,
+    default_required_hours:
+      Number.isFinite(requiredHours) && requiredHours > 0
+        ? requiredHours
+        : DEFAULT_PUBLIC_WORKSPACE_SETTINGS.default_required_hours,
+    default_break_minutes:
+      Number.isFinite(breakMinutes) && breakMinutes >= 0 && breakMinutes <= 480
+        ? Math.round(breakMinutes)
+        : DEFAULT_PUBLIC_WORKSPACE_SETTINGS.default_break_minutes,
+    preset_tags:
+      row.preset_tags !== undefined
+        ? normalizePresetTags(row.preset_tags)
+        : [...DEFAULT_PRESET_TAGS],
+    organization_name:
+      typeof row.organization_name === "string"
+        ? row.organization_name.trim()
+        : "",
+    supervisor_name:
+      typeof row.supervisor_name === "string"
+        ? row.supervisor_name.trim()
+        : "",
+    accent_preset: isAccentPreset(row.accent_preset)
+      ? row.accent_preset
+      : DEFAULT_PUBLIC_WORKSPACE_SETTINGS.accent_preset,
+  };
+}
+
+export const getPublicWorkspaceSettings = cache(
+  async (): Promise<PublicWorkspaceSettings> => {
+    try {
+      const admin = createAdminSupabaseClient();
+      const { data, error } = await admin
+        .from("workspace_settings")
+        .select(PUBLIC_SETTINGS_COLUMNS)
+        .eq("id", 1)
+        .maybeSingle();
+
+      if (!error && data) {
+        return normalizeSettingsRow(data);
+      }
+
+      if (error) {
+        // Fallback when customization migration columns are not yet applied.
+        const { data: legacyData } = await admin
+          .from("workspace_settings")
+          .select("workspace_name, timezone, default_required_hours")
+          .eq("id", 1)
+          .maybeSingle();
+
+        if (legacyData) {
+          return normalizeSettingsRow(legacyData);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to load workspace settings:", err);
+    }
+
+    return normalizeSettingsRow(null);
+  },
+);
+
+export type SettingsMutationResult =
+  | { ok: true; settings: PublicWorkspaceSettings }
+  | { ok: false; status: 400 | 500; error: string };
+
+export async function updateWorkspaceSettings(
+  input: UpdateWorkspaceSettingsInput,
+): Promise<SettingsMutationResult> {
+  const admin = createAdminSupabaseClient();
+  const patch = {
+    workspace_name: input.workspaceName,
+    organization_name: input.organizationName,
+    supervisor_name: input.supervisorName,
+    default_required_hours: input.defaultRequiredHours,
+    default_break_minutes: input.defaultBreakMinutes,
+    accent_preset: input.accentPreset,
+    preset_tags: input.presetTags,
+  };
+
+  const { data: updated, error } = await admin
+    .from("workspace_settings")
+    .update(patch)
+    .eq("id", 1)
+    .select(PUBLIC_SETTINGS_COLUMNS)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Failed to update workspace settings:", error.message);
+    return {
+      ok: false,
+      status: 500,
+      error: "Unable to save workspace settings.",
+    };
+  }
+
+  if (updated) {
+    return { ok: true, settings: normalizeSettingsRow(updated) };
+  }
+
+  const bootstrapCode = getInviteBootstrapCode();
+  if (!bootstrapCode) {
+    return {
+      ok: false,
+      status: 500,
+      error: "Workspace configuration has not been initialized yet.",
+    };
+  }
+
+  const { data: inserted, error: upsertError } = await admin
+    .from("workspace_settings")
+    .upsert(
+      {
+        id: 1,
+        invite_code_hash: hashInviteCode(bootstrapCode),
+        ...patch,
+      },
+      { onConflict: "id" },
+    )
+    .select(PUBLIC_SETTINGS_COLUMNS)
+    .single();
+
+  if (upsertError || !inserted) {
+    console.error("Failed to initialize workspace settings:", upsertError?.message);
+    return {
+      ok: false,
+      status: 500,
+      error: "Unable to save workspace settings.",
+    };
+  }
+
+  return { ok: true, settings: normalizeSettingsRow(inserted) };
+}
+
+export interface UpdatedWorkspaceMember {
+  id: string;
+  full_name: string;
+  role: ProfileRole;
+  ojt_start_date: string | null;
+  required_hours: number;
+}
+
+export type MemberMutationResult =
+  | { ok: true; member: UpdatedWorkspaceMember }
+  | { ok: false; status: 400 | 404 | 500; error: string };
+
+export async function updateWorkspaceMemberByAdmin(
+  memberId: string,
+  input: UpdateWorkspaceMemberInput,
+): Promise<MemberMutationResult> {
+  const admin = createAdminSupabaseClient();
+
+  const { data: target, error: targetError } = await admin
+    .from("profiles")
+    .select("id, full_name, role, ojt_start_date, required_hours")
+    .eq("id", memberId)
+    .maybeSingle();
+
+  if (targetError) {
+    console.error("Failed to look up member profile:", targetError.message);
+    return { ok: false, status: 500, error: "Unable to look up teammate." };
+  }
+
+  if (!target) {
+    return { ok: false, status: 404, error: "Teammate not found." };
+  }
+
+  if (input.role === "member" && target.role === "admin") {
+    const { count: adminCount, error: countError } = await admin
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("role", "admin");
+
+    if (countError) {
+      console.error("Failed to count workspace admins:", countError.message);
+      return { ok: false, status: 500, error: "Unable to verify admin count." };
+    }
+
+    if ((adminCount ?? 0) <= 1) {
+      return {
+        ok: false,
+        status: 400,
+        error:
+          "Cannot demote the last remaining admin. Promote another teammate first.",
+      };
+    }
+  }
+
+  const patch: {
+    role?: ProfileRole;
+    required_hours?: number;
+    ojt_start_date?: string | null;
+  } = {};
+
+  if (input.role !== undefined) {
+    patch.role = input.role;
+  }
+  if (input.requiredHours !== undefined) {
+    patch.required_hours = input.requiredHours;
+  }
+  if (input.ojtStartDate !== undefined) {
+    patch.ojt_start_date = input.ojtStartDate;
+  }
+
+  const { data: updated, error: updateError } = await admin
+    .from("profiles")
+    .update(patch)
+    .eq("id", memberId)
+    .select("id, full_name, role, ojt_start_date, required_hours")
+    .single();
+
+  if (updateError || !updated) {
+    console.error("Failed to update workspace member:", updateError?.message);
+    return { ok: false, status: 500, error: "Unable to update teammate." };
+  }
+
+  return {
+    ok: true,
+    member: {
+      id: updated.id,
+      full_name: updated.full_name,
+      role: updated.role,
+      ojt_start_date: updated.ojt_start_date,
+      required_hours: Number(updated.required_hours),
+    },
+  };
+}

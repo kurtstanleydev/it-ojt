@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, CheckCircle2, Loader2, Save } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2, Save, User } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -49,12 +49,12 @@ export function ProfileSettingsForm({
 
       const payload = (await response.json()) as { error?: string };
       if (!response.ok) {
-        setErrorMessage(payload.error ?? "Unable to save profile settings.");
+        setErrorMessage(payload.error ?? "Unable to save profile.");
         setIsSaving(false);
         return;
       }
 
-      setStatusMessage("Profile settings saved.");
+      setStatusMessage("Profile saved.");
       setIsSaving(false);
       router.refresh();
     } catch {
@@ -66,21 +66,25 @@ export function ProfileSettingsForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-4 rounded-lg border border-border bg-card p-5 sm:p-6"
+      className="space-y-5 rounded-xl border border-border bg-card p-5 sm:p-6"
     >
-      <div>
-        <h2 className="text-base font-semibold text-foreground">
-          Intern Profile &amp; OJT Target
-        </h2>
-        <p className="text-xs text-muted-foreground">
-          Signed in as <span className="font-medium text-foreground">{email}</span>.
-          Your start date drives OJT Week badges across the timeline and reports.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <User className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          <h2 className="text-sm font-semibold tracking-tight text-foreground">
+            My Profile
+          </h2>
+        </div>
+        {email ? (
+          <span className="truncate font-mono text-xs text-muted-foreground">
+            {email}
+          </span>
+        ) : null}
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="space-y-1.5">
-          <Label htmlFor="settings-name" className="text-xs">
+          <Label htmlFor="settings-name" className="text-xs text-muted-foreground">
             Full name
           </Label>
           <Input
@@ -97,7 +101,10 @@ export function ProfileSettingsForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="settings-start-date" className="text-xs">
+          <Label
+            htmlFor="settings-start-date"
+            className="text-xs text-muted-foreground"
+          >
             OJT start date
           </Label>
           <Input
@@ -111,7 +118,10 @@ export function ProfileSettingsForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="settings-required-hours" className="text-xs">
+          <Label
+            htmlFor="settings-required-hours"
+            className="text-xs text-muted-foreground"
+          >
             Required hours
           </Label>
           <Input
@@ -130,25 +140,29 @@ export function ProfileSettingsForm({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div aria-live="polite" className="min-h-5 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+        <div aria-live="polite" className="min-h-5 text-xs">
           {errorMessage ? (
             <span
               role="alert"
               className="inline-flex items-center gap-1.5 text-destructive"
             >
-              <AlertCircle className="h-4 w-4" aria-hidden="true" />
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {errorMessage}
             </span>
           ) : statusMessage ? (
             <span className="inline-flex items-center gap-1.5 text-status-success">
-              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {statusMessage}
             </span>
           ) : null}
         </div>
 
-        <Button type="submit" disabled={isSaving}>
+        <Button
+          type="submit"
+          disabled={isSaving}
+          className="min-h-11 active:scale-[0.98]"
+        >
           {isSaving ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           ) : (

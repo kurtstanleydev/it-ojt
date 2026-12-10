@@ -121,6 +121,108 @@ export const createShareLinkSchema = z
 
 export const shareLinkIdParamSchema = z.string().uuid("Invalid share link ID.");
 
+export const memberIdParamSchema = z.string().uuid("Invalid teammate ID.");
+
+export const ACCENT_PRESET_OPTIONS = [
+  "cobalt",
+  "slate",
+  "emerald",
+  "amber",
+  "violet",
+] as const;
+
+const presetTagsSchema = z
+  .array(
+    z
+      .string()
+      .trim()
+      .min(1, "Tags cannot be empty.")
+      .max(32, "Each tag must be 32 characters or fewer."),
+  )
+  .max(20, "Up to 20 preset tags are supported.")
+  .transform((tags) => {
+    const seen = new Set<string>();
+    const deduped: string[] = [];
+    for (const tag of tags) {
+      const key = tag.toLowerCase();
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      deduped.push(tag);
+    }
+    return deduped;
+  });
+
+export const updateWorkspaceSettingsSchema = z.object({
+  workspaceName: z
+    .string()
+    .trim()
+    .min(2, "Workspace name must be at least 2 characters.")
+    .max(80, "Workspace name must be 80 characters or fewer."),
+  organizationName: z
+    .string()
+    .trim()
+    .max(120, "Organization name must be 120 characters or fewer.")
+    .default(""),
+  supervisorName: z
+    .string()
+    .trim()
+    .max(100, "Supervisor name must be 100 characters or fewer.")
+    .default(""),
+  defaultRequiredHours: z.coerce
+    .number()
+    .positive("Default required hours must be greater than 0.")
+    .max(5000, "Default required hours must be 5,000 or fewer.")
+    .transform((val) => Math.round(val * 100) / 100),
+  defaultBreakMinutes: z.coerce
+    .number()
+    .int("Default break minutes must be a whole number.")
+    .min(0, "Default break minutes cannot be negative.")
+    .max(480, "Default break minutes must be 480 or fewer."),
+  accentPreset: z.enum(ACCENT_PRESET_OPTIONS),
+  presetTags: presetTagsSchema,
+});
+
+const patchOptionalDateSchema = z
+  .union([z.string().trim(), z.null()])
+  .optional()
+  .transform((val) => {
+    if (val === undefined) {
+      return undefined;
+    }
+    return !val ? null : val;
+  })
+  .refine(
+    (val) => val === undefined || val === null || isValidCalendarDate(val),
+    "Enter a valid YYYY-MM-DD date.",
+  );
+
+export const updateWorkspaceMemberSchema = z
+  .object({
+    role: z.enum(["admin", "member"]).optional(),
+    requiredHours: z.coerce
+      .number()
+      .positive("Required hours must be greater than 0.")
+      .max(5000, "Required hours must be 5,000 or fewer.")
+      .transform((val) => Math.round(val * 100) / 100)
+      .optional(),
+    ojtStartDate: patchOptionalDateSchema,
+  })
+  .refine(
+    (data) =>
+      data.role !== undefined ||
+      data.requiredHours !== undefined ||
+      data.ojtStartDate !== undefined,
+    "Provide at least one field to update.",
+  );
+
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type RotateInviteCodeInput = z.infer<typeof rotateInviteCodeSchema>;
 export type CreateShareLinkInput = z.infer<typeof createShareLinkSchema>;
+export type UpdateWorkspaceSettingsInput = z.infer<
+  typeof updateWorkspaceSettingsSchema
+>;
+export type UpdateWorkspaceMemberInput = z.infer<
+  typeof updateWorkspaceMemberSchema
+>;

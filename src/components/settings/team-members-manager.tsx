@@ -1,0 +1,269 @@
+"use client";
+
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  Loader2,
+  Users,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import type { WorkspaceMemberSummary } from "@/lib/timeline/queries";
+import type { ProfileRole } from "@/types/database.types";
+
+interface TeamMembersManagerProps {
+  members: WorkspaceMemberSummary[];
+  currentUserId: string;
+}
+
+interface MemberRowProps {
+  member: WorkspaceMemberSummary;
+  isCurrentUser: boolean;
+  isLastAdmin: boolean;
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const first = parts[0];
+  if (!first) {
+    return "?";
+  }
+  const last = parts[parts.length - 1];
+  if (parts.length === 1 || !last) {
+    return first.slice(0, 2).toUpperCase();
+  }
+  return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
+}
+
+function MemberRow({ member, isCurrentUser, isLastAdmin }: MemberRowProps) {
+  const router = useRouter();
+  const [role, setRole] = useState<ProfileRole>(member.role);
+  const [ojtStartDate, setOjtStartDate] = useState(member.ojt_start_date ?? "");
+  const [requiredHours, setRequiredHours] = useState(
+    String(member.required_hours),
+  );
+  const [isSaving, setIsSaving] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  const isDirty =
+    role !== member.role ||
+    ojtStartDate !== (member.ojt_start_date ?? "") ||
+    Number(requiredHours) !== member.required_hours;
+
+  async function handleSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setIsSaving(true);
+    setSavedNotice(false);
+    setErrorMessage("");
+
+    try {
+      const response = await fetch(`/api/workspace/members/${member.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          role,
+          ojtStartDate: ojtStartDate || null,
+          requiredHours: Number(requiredHours),
+        }),
+      });
+
+      const payload = (await response.json()) as {
+        member?: WorkspaceMemberSummary;
+        error?: string;
+      };
+      if (!response.ok) {
+        setErrorMessage(payload.error ?? "Unable to update teammate.");
+        setIsSaving(false);
+        return;
+      }
+
+      if (payload.member) {
+        setRole(payload.member.role);
+        setOjtStartDate(payload.member.ojt_start_date ?? "");
+        setRequiredHours(String(payload.member.required_hours));
+      }
+
+      setSavedNotice(true);
+      setIsSaving(false);
+      router.refresh();
+    } catch {
+      setErrorMessage("Network error while updating teammate.");
+      setIsSaving(false);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={handleSave}
+      className="space-y-3 rounded-lg border border-border bg-background p-3.5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-secondary font-mono text-xs font-semibold text-foreground"
+            aria-hidden="true"
+          >
+            {getInitials(member.full_name)}
+          </span>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <p className="truncate text-sm font-medium text-foreground">
+                {member.full_name}
+              </p>
+              {isCurrentUser ? (
+                <span className="rounded border border-border bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                  You
+                </span>
+              ) : null}
+            </div>
+          </div>
+        </div>
+
+        <div
+          role="group"
+          aria-label={`Role for ${member.full_name}`}
+          className="inline-flex rounded-lg border border-border bg-card p-0.5"
+        >
+          {(["member", "admin"] as const).map((option) => {
+            const active = role === option;
+            const disabled = option === "member" && isLastAdmin;
+            return (
+              <button
+                key={option}
+                type="button"
+                disabled={disabled}
+                title={
+                  disabled
+                    ? "At least one workspace admin is required"
+                    : undefined
+                }
+                aria-pressed={active}
+                onClick={() => {
+                  setRole(option);
+                  setSavedNotice(false);
+                }}
+                className={`min-h-9 rounded-md px-3 text-xs font-medium capitalize transition-[transform,colors] duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45 ${
+                  active
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {option}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_140px_auto] sm:items-end">
+        <label className="space-y-1">
+          <span className="block text-[11px] text-muted-foreground">
+            Start date
+          </span>
+          <Input
+            type="date"
+            aria-label={`OJT start date for ${member.full_name}`}
+            value={ojtStartDate}
+            onChange={(e) => {
+              setOjtStartDate(e.target.value);
+              setSavedNotice(false);
+            }}
+            className="h-11 font-mono text-xs tabular-nums"
+          />
+        </label>
+
+        <label className="space-y-1">
+          <span className="block text-[11px] text-muted-foreground">
+            Target hours
+          </span>
+          <Input
+            type="number"
+            inputMode="decimal"
+            min={1}
+            max={5000}
+            step={0.5}
+            required
+            aria-label={`Required hours for ${member.full_name}`}
+            value={requiredHours}
+            onChange={(e) => {
+              setRequiredHours(e.target.value);
+              setSavedNotice(false);
+            }}
+            className="h-11 font-mono text-xs tabular-nums"
+          />
+        </label>
+
+        <Button
+          type="submit"
+          variant={isDirty ? "default" : "outline"}
+          disabled={!isDirty || isSaving}
+          className="min-h-11 shrink-0 active:scale-[0.98]"
+        >
+          {isSaving ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Check className="h-4 w-4" aria-hidden="true" />
+          )}
+          Save
+        </Button>
+      </div>
+
+      {errorMessage || savedNotice ? (
+        <div aria-live="polite" className="text-xs">
+          {errorMessage ? (
+            <span
+              role="alert"
+              className="inline-flex items-center gap-1.5 text-destructive"
+            >
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {errorMessage}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 text-status-success">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              Updated.
+            </span>
+          )}
+        </div>
+      ) : null}
+    </form>
+  );
+}
+
+export function TeamMembersManager({
+  members,
+  currentUserId,
+}: TeamMembersManagerProps) {
+  const adminCount = members.filter((member) => member.role === "admin").length;
+
+  return (
+    <section className="space-y-4 rounded-xl border border-border bg-card p-5 sm:p-6">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Users className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          <h2 className="text-sm font-semibold tracking-tight text-foreground">
+            Team Members
+          </h2>
+        </div>
+        <span className="font-mono text-xs text-muted-foreground tabular-nums">
+          {members.length} {members.length === 1 ? "member" : "members"}
+        </span>
+      </div>
+
+      <div className="space-y-2.5">
+        {members.map((member) => (
+          <MemberRow
+            key={member.id}
+            member={member}
+            isCurrentUser={member.id === currentUserId}
+            isLastAdmin={member.role === "admin" && adminCount <= 1}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}

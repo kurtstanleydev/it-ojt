@@ -8,6 +8,7 @@ export type Json =
 
 export type ProfileRole = "admin" | "member";
 export type ShareScopeType = "intern" | "team";
+export type AccentPreset = "cobalt" | "slate" | "emerald" | "amber" | "violet";
 
 export interface Database {
   public: {
@@ -49,6 +50,11 @@ export interface Database {
           invite_code_hash: string;
           timezone: string;
           default_required_hours: number;
+          default_break_minutes: number;
+          preset_tags: string[];
+          organization_name: string;
+          supervisor_name: string;
+          accent_preset: AccentPreset;
           updated_at: string;
         };
         Insert: {
@@ -57,6 +63,11 @@ export interface Database {
           invite_code_hash: string;
           timezone?: string;
           default_required_hours?: number;
+          default_break_minutes?: number;
+          preset_tags?: string[];
+          organization_name?: string;
+          supervisor_name?: string;
+          accent_preset?: AccentPreset;
           updated_at?: string;
         };
         Update: {
@@ -65,6 +76,11 @@ export interface Database {
           invite_code_hash?: string;
           timezone?: string;
           default_required_hours?: number;
+          default_break_minutes?: number;
+          preset_tags?: string[];
+          organization_name?: string;
+          supervisor_name?: string;
+          accent_preset?: AccentPreset;
           updated_at?: string;
         };
         Relationships: [];
