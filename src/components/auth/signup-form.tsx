@@ -96,14 +96,14 @@ export function SignupForm({ workspaceName }: SignupFormProps) {
     <div className="space-y-6">
       <div className="space-y-1">
         {workspaceName ? (
-          <p className="truncate text-xs font-medium text-primary">
+          <p className="hidden truncate text-xs font-medium text-primary lg:block">
             {workspaceName}
           </p>
         ) : null}
-        <h1 className="text-xl font-semibold tracking-[-0.025em] text-foreground">
+        <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground">
           Create your account
         </h1>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           You&apos;ll enter your team invite code right after signing up.
         </p>
       </div>
@@ -198,9 +198,11 @@ export function SignupForm({ workspaceName }: SignupFormProps) {
       </form>
 
       <div className="relative flex items-center justify-center">
-        <div className="w-full border-t border-border" />
-        <span className="bg-card px-3 text-xs text-muted-foreground">or</span>
-        <div className="w-full border-t border-border" />
+        <div className="w-full border-t border-foreground/15" />
+        <span className="bg-canvas px-3 text-xs text-muted-foreground">
+          or
+        </span>
+        <div className="w-full border-t border-foreground/15" />
       </div>
 
       <GoogleAuthButton

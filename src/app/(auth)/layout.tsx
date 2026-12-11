@@ -19,17 +19,17 @@ export default async function AuthLayout({ children }: AuthLayoutProps) {
       className="relative flex min-h-dvh w-full flex-col overflow-x-clip bg-sidebar text-foreground lg:flex-row lg:gap-3.5 lg:p-3.5"
     >
       {/* Mobile / Tablet Sunlit Team Hero */}
-      <div className="relative h-72 w-full shrink-0 overflow-hidden bg-zinc-900 sm:h-80 lg:hidden">
+      <div className="relative h-60 w-full shrink-0 overflow-hidden bg-zinc-900 sm:h-72 lg:hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/images/auth-team-hero.webp"
           alt="IT OJT team outdoors at golden hour"
           fetchPriority="high"
-          className="h-full w-full object-cover object-[center_46%]"
+          className="h-full w-full object-cover object-[center_34%]"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/55 to-transparent"
+          className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/70 via-black/30 to-transparent"
         />
         <div
           aria-hidden="true"
@@ -39,16 +39,16 @@ export default async function AuthLayout({ children }: AuthLayoutProps) {
         <header className="absolute inset-x-0 top-0 flex h-16 items-center justify-between gap-2 px-4 sm:px-6">
           <Link
             href="/"
-            className="flex min-h-11 min-w-0 items-center gap-2.5 text-white drop-shadow-xs transition-opacity hover:opacity-90"
+            className="inline-flex min-h-10 min-w-0 items-center gap-2 rounded-xl bg-black/40 px-2.5 py-1.5 text-white backdrop-blur-md transition-opacity hover:opacity-90"
           >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
-              <BrandMark className="h-[18px] w-[18px]" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
+              <BrandMark className="h-4 w-4" />
             </span>
             <span className="truncate text-sm font-semibold tracking-[-0.015em]">
               {settings.workspace_name}
             </span>
           </Link>
-          <div className="shrink-0 rounded-xl bg-black/30 text-white backdrop-blur-md [&_button]:text-white [&_button:hover]:bg-white/15 [&_button:hover]:text-white">
+          <div className="shrink-0 rounded-xl bg-black/40 text-white backdrop-blur-md [&_button]:text-white [&_button:hover]:bg-white/15 [&_button:hover]:text-white">
             <ThemeToggle />
           </div>
         </header>
@@ -107,16 +107,18 @@ export default async function AuthLayout({ children }: AuthLayoutProps) {
       </aside>
 
       {/* Form Panel */}
-      <div className="relative flex w-full min-w-0 flex-1 flex-col lg:rounded-3xl lg:bg-canvas lg:shadow-[var(--shadow-shell)]">
+      <div className="relative z-10 -mt-5 flex w-full min-w-0 flex-1 flex-col rounded-t-3xl bg-canvas shadow-[var(--shadow-shell)] lg:mt-0 lg:rounded-3xl">
         <div className="hidden items-center justify-end p-5 lg:flex">
           <ThemeToggle />
         </div>
 
-        <main className="mx-auto -mt-5 flex w-full max-w-[430px] flex-1 flex-col justify-start px-4 pb-10 lg:mt-0 lg:justify-center lg:px-8 lg:pb-12">
-          <div className="page-enter surface-card p-6 shadow-[var(--shadow-card-hover)] sm:p-8">
-            {children}
-          </div>
+        <main className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-start px-5 pt-6 pb-8 lg:justify-center lg:px-8 lg:pt-0 lg:pb-10">
+          <div className="page-enter">{children}</div>
         </main>
+
+        <p className="pb-6 text-center font-mono text-[11px] text-muted-foreground">
+          Invite-only team workspace · Private encrypted storage
+        </p>
       </div>
     </div>
   );

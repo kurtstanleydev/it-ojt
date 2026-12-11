@@ -83,15 +83,18 @@ export function OnboardingForm({
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-primary">
           <KeyRound className="h-4 w-4" aria-hidden="true" />
         </div>
-        <div className="space-y-0.5">
-          <h1 className="text-xl font-semibold tracking-[-0.025em] text-foreground">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground">
             Join {workspaceName}
           </h1>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-[13px] text-muted-foreground">
             Enter your team invite code to unlock the workspace.
           </p>
-          <p className="truncate pt-0.5 font-mono text-[11px] text-muted-foreground">
-            {email}
+          <p className="truncate pt-1 text-xs text-muted-foreground">
+            Signed in as{" "}
+            <span className="font-mono text-[11px] font-medium text-foreground">
+              {email}
+            </span>
           </p>
         </div>
       </div>
@@ -110,8 +113,8 @@ export function OnboardingForm({
             minLength={4}
             value={inviteCode}
             onChange={(e) => setInviteCode(e.target.value)}
-            placeholder="Team invite code"
-            className="font-mono"
+            placeholder="e.g., IT-OJT-2026"
+            className="font-mono text-[13px]"
           />
         </div>
 
@@ -134,31 +137,45 @@ export function OnboardingForm({
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="ojt-start-date">OJT start date</Label>
+            <Label htmlFor="ojt-start-date">
+              OJT start date{" "}
+              <span className="font-normal text-muted-foreground">
+                (optional)
+              </span>
+            </Label>
             <Input
               id="ojt-start-date"
               name="ojtStartDate"
               type="date"
               value={ojtStartDate}
               onChange={(e) => setOjtStartDate(e.target.value)}
+              className="tabular-nums"
             />
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="required-hours">Target hours</Label>
-            <Input
-              id="required-hours"
-              name="requiredHours"
-              type="number"
-              inputMode="decimal"
-              min={1}
-              max={5000}
-              step="0.5"
-              required
-              value={requiredHours}
-              onChange={(e) => setRequiredHours(e.target.value)}
-              className="font-mono tabular-nums"
-            />
+            <div className="relative">
+              <Input
+                id="required-hours"
+                name="requiredHours"
+                type="number"
+                inputMode="decimal"
+                min={1}
+                max={5000}
+                step="0.5"
+                required
+                value={requiredHours}
+                onChange={(e) => setRequiredHours(e.target.value)}
+                className="pr-10 tabular-nums"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-xs text-muted-foreground"
+              >
+                hrs
+              </span>
+            </div>
           </div>
         </div>
 
