@@ -6,7 +6,7 @@ import {
 } from "@/lib/time";
 
 const SIGN_BATCH_SIZE = 100;
-const FETCH_CONCURRENCY = 4;
+const FETCH_CONCURRENCY = 6;
 
 export interface ZipPhotoDescriptor {
   id: string;

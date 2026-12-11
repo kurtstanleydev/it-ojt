@@ -196,11 +196,23 @@ export async function loadPublicShareView(
   const tokenHash = hashShareToken(trimmed);
   const admin = createAdminSupabaseClient();
 
-  let shareLink: ShareLinkRow | null = null;
+  let shareLink: Pick<
+    ShareLinkRow,
+    | "id"
+    | "label"
+    | "scope_type"
+    | "target_user_id"
+    | "date_from"
+    | "date_to"
+    | "expires_at"
+    | "revoked_at"
+  > | null = null;
   try {
     const { data, error: linkError } = await admin
       .from("share_links")
-      .select("*")
+      .select(
+        "id, label, scope_type, target_user_id, date_from, date_to, expires_at, revoked_at",
+      )
       .eq("token_hash", tokenHash)
       .abortSignal(AbortSignal.timeout(SHARE_QUERY_TIMEOUT_MS))
       .maybeSingle();
@@ -239,15 +251,21 @@ export async function loadPublicShareView(
       summary: string;
     }> = [];
     for (let from = 0; ; from += PAGE_SIZE) {
+      const isSingleIntern =
+        shareLink!.scope_type === "intern" && Boolean(shareLink!.target_user_id);
       let query = admin
         .from("daily_logs")
         .select(SHARE_LOG_COLUMNS)
-        .order("log_date", { ascending: false })
-        .order("id", { ascending: true })
+        .order("log_date", { ascending: false });
+
+      if (!isSingleIntern) {
+        query = query.order("id", { ascending: true });
+      }
+      query = query
         .range(from, from + PAGE_SIZE - 1)
         .abortSignal(AbortSignal.timeout(SHARE_QUERY_TIMEOUT_MS));
 
-      if (shareLink!.scope_type === "intern" && shareLink!.target_user_id) {
+      if (isSingleIntern && shareLink!.target_user_id) {
         query = query.eq("user_id", shareLink!.target_user_id);
       }
       if (shareLink!.date_from) {

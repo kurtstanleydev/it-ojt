@@ -1,7 +1,7 @@
 import type { JWK } from "@supabase/supabase-js";
 import { getPublicEnv, hasPublicSupabaseEnv } from "@/lib/env";
 
-const JWKS_CACHE_TTL_MS = 10 * 60 * 1000;
+const JWKS_CACHE_TTL_MS = 60 * 60 * 1000;
 const JWKS_FETCH_TIMEOUT_MS = 3_000;
 
 interface CachedJwks {
@@ -61,5 +61,13 @@ export async function getCachedSupabaseJwks(): Promise<{ keys: JWK[] } | undefin
   }
 
   const resolved = await inFlightFetch;
-  return resolved ?? undefined;
+  if (resolved) {
+    return resolved;
+  }
+  // Fall back to last-known-good JWKS if a background refresh timed out;
+  // GoTrueClient still fetches fresh keys if a token references an unknown `kid`.
+  if (cachedJwks && cachedJwks.keys.length > 0) {
+    return { keys: cachedJwks.keys };
+  }
+  return undefined;
 }

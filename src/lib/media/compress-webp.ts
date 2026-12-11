@@ -128,54 +128,60 @@ async function decodeImageFile(file: File): Promise<DecodedImageSource> {
   }
 }
 
-async function renderScaledWebp(
-  decoded: DecodedImageSource,
+function computeScaledDimensions(
+  width: number,
+  height: number,
   maxEdge: number,
-  quality: number,
-): Promise<{ blob: Blob; width: number; height: number }> {
-  const longestEdge = Math.max(decoded.width, decoded.height, 1);
+): { targetWidth: number; targetHeight: number } {
+  const longestEdge = Math.max(width, height, 1);
   const scale = Math.min(1, maxEdge / longestEdge);
-  const targetWidth = Math.max(1, Math.round(decoded.width * scale));
-  const targetHeight = Math.max(1, Math.round(decoded.height * scale));
+  return {
+    targetWidth: Math.max(1, Math.round(width * scale)),
+    targetHeight: Math.max(1, Math.round(height * scale)),
+  };
+}
 
+function drawToCanvas(
+  source: CanvasImageSource,
+  width: number,
+  height: number,
+): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
   const canvas = document.createElement("canvas");
-  canvas.width = targetWidth;
-  canvas.height = targetHeight;
-
-  try {
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
-      throw new Error("Browser canvas is unavailable for image compression.");
-    }
-
-    ctx.drawImage(decoded.source, 0, 0, targetWidth, targetHeight);
-
-    if (nativeWebpSupport !== false) {
-      const nativeBlob = await new Promise<Blob | null>((resolve) => {
-        canvas.toBlob((blob) => resolve(blob), "image/webp", quality);
-      });
-
-      if (nativeBlob && nativeBlob.type === "image/webp") {
-        nativeWebpSupport = true;
-        return { blob: nativeBlob, width: targetWidth, height: targetHeight };
-      }
-
-      // WebKit (all iOS browsers & macOS Safari) falls back to image/png;
-      // remember that and switch cleanly to lazy-loaded WASM WebP encoding.
-      nativeWebpSupport = false;
-    }
-
-    const wasmBlob = await encodeCanvasWithWasmWebp(
-      ctx,
-      targetWidth,
-      targetHeight,
-      quality,
-    );
-    return { blob: wasmBlob, width: targetWidth, height: targetHeight };
-  } finally {
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
     canvas.width = 0;
     canvas.height = 0;
+    throw new Error("Browser canvas is unavailable for image compression.");
   }
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(source, 0, 0, width, height);
+  return { canvas, ctx };
+}
+
+async function encodeCanvasToWebp(
+  canvas: HTMLCanvasElement,
+  ctx: CanvasRenderingContext2D,
+  quality: number,
+): Promise<Blob> {
+  if (nativeWebpSupport !== false) {
+    const nativeBlob = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob((blob) => resolve(blob), "image/webp", quality);
+    });
+
+    if (nativeBlob && nativeBlob.type === "image/webp") {
+      nativeWebpSupport = true;
+      return nativeBlob;
+    }
+
+    // WebKit (all iOS browsers & macOS Safari) falls back to image/png;
+    // remember that and switch cleanly to lazy-loaded WASM WebP encoding.
+    nativeWebpSupport = false;
+  }
+
+  return encodeCanvasWithWasmWebp(ctx, canvas.width, canvas.height, quality);
 }
 
 export async function compressPhotoToWebp(
@@ -183,41 +189,83 @@ export async function compressPhotoToWebp(
 ): Promise<CompressedPhotoVariants> {
   return withCompressionLock(async () => {
     const decoded = await decodeImageFile(file);
+    let fullCanvas: HTMLCanvasElement | null = null;
+    let thumbCanvas: HTMLCanvasElement | null = null;
 
     try {
-      let full = await renderScaledWebp(decoded, FULL_MAX_EDGE, FULL_QUALITY);
-      if (full.blob.size > MAX_FULL_IMAGE_BYTES) {
-        full = await renderScaledWebp(
-          decoded,
-          FULL_MAX_EDGE,
+      const { targetWidth: fullWidth, targetHeight: fullHeight } =
+        computeScaledDimensions(decoded.width, decoded.height, FULL_MAX_EDGE);
+      const { targetWidth: thumbWidth, targetHeight: thumbHeight } =
+        computeScaledDimensions(fullWidth, fullHeight, THUMB_MAX_EDGE);
+
+      // Draw full-size canvas from original bitmap, then immediately derive
+      // the 480px thumbnail from the already-downscaled full canvas (faster
+      // and cleaner anti-aliasing than resampling a 12-48MP raw photo twice)
+      // and release the heavy original decoded bitmap right away.
+      const fullSurface = drawToCanvas(decoded.source, fullWidth, fullHeight);
+      fullCanvas = fullSurface.canvas;
+      decoded.release();
+
+      const thumbSurface = drawToCanvas(fullSurface.canvas, thumbWidth, thumbHeight);
+      thumbCanvas = thumbSurface.canvas;
+
+      let fullBlob: Blob;
+      let thumbBlob: Blob;
+
+      // Native canvas.toBlob runs off-main-thread; encode full + thumb concurrently
+      // once native WebP support is confirmed.
+      if (nativeWebpSupport === true) {
+        [fullBlob, thumbBlob] = await Promise.all([
+          encodeCanvasToWebp(fullSurface.canvas, fullSurface.ctx, FULL_QUALITY),
+          encodeCanvasToWebp(thumbSurface.canvas, thumbSurface.ctx, THUMB_QUALITY),
+        ]);
+      } else {
+        fullBlob = await encodeCanvasToWebp(
+          fullSurface.canvas,
+          fullSurface.ctx,
+          FULL_QUALITY,
+        );
+        thumbBlob = await encodeCanvasToWebp(
+          thumbSurface.canvas,
+          thumbSurface.ctx,
+          THUMB_QUALITY,
+        );
+      }
+
+      if (fullBlob.size > MAX_FULL_IMAGE_BYTES) {
+        fullBlob = await encodeCanvasToWebp(
+          fullSurface.canvas,
+          fullSurface.ctx,
           FULL_RETRY_QUALITY,
         );
       }
-      if (full.blob.size > MAX_FULL_IMAGE_BYTES) {
+      if (fullBlob.size > MAX_FULL_IMAGE_BYTES) {
         throw new Error(
           "Optimized photo still exceeds the 5 MB limit. Try cropping or using a smaller image.",
         );
       }
-
-      const thumb = await renderScaledWebp(
-        decoded,
-        THUMB_MAX_EDGE,
-        THUMB_QUALITY,
-      );
-      if (thumb.blob.size > MAX_THUMB_IMAGE_BYTES) {
+      if (thumbBlob.size > MAX_THUMB_IMAGE_BYTES) {
         throw new Error("Thumbnail preview exceeded size limit.");
       }
 
       return {
-        fullBlob: full.blob,
-        thumbBlob: thumb.blob,
-        width: full.width,
-        height: full.height,
-        fullSizeBytes: full.blob.size,
-        thumbSizeBytes: thumb.blob.size,
+        fullBlob,
+        thumbBlob,
+        width: fullWidth,
+        height: fullHeight,
+        fullSizeBytes: fullBlob.size,
+        thumbSizeBytes: thumbBlob.size,
       };
     } finally {
       decoded.release();
+      if (fullCanvas) {
+        fullCanvas.width = 0;
+        fullCanvas.height = 0;
+      }
+      if (thumbCanvas) {
+        thumbCanvas.width = 0;
+        thumbCanvas.height = 0;
+      }
     }
   });
 }

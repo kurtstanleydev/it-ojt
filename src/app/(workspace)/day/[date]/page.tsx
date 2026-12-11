@@ -9,12 +9,15 @@ import {
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { DailyLogForm } from "@/components/daily-log/daily-log-form";
 import { DayMemberFilter } from "@/components/timeline/day-member-filter";
 import { HourTimeline } from "@/components/timeline/hour-timeline";
 import { Button } from "@/components/ui/button";
-import { requireWorkspaceMember } from "@/lib/auth/session";
+import {
+  getAuthenticatedUser,
+  getAuthUserAndProfile,
+} from "@/lib/auth/session";
 import { addCalendarDays, getOjtWeekNumber, isValidCalendarDate } from "@/lib/time";
 import { formatDayHeading } from "@/lib/timeline/grouping";
 import {
@@ -45,12 +48,15 @@ export default async function DayDetailPage({
   params,
   searchParams,
 }: DayPageProps) {
-  const [{ user, profile }, { date }, query, settings] = await Promise.all([
-    requireWorkspaceMember(),
+  const [user, { date }, query] = await Promise.all([
+    getAuthenticatedUser(),
     params,
     searchParams,
-    getPublicWorkspaceSettings(),
   ]);
+
+  if (!user) {
+    redirect("/login");
+  }
 
   if (!isValidCalendarDate(date)) {
     notFound();
@@ -59,13 +65,24 @@ export default async function DayDetailPage({
   const scope: TimelineScope = query.scope === "team" ? "team" : "mine";
   const memberId = scope === "team" ? sanitizeMemberIdParam(query.member) : null;
 
-  const data = await getDayDetailPageData({
-    currentUserId: user.id,
-    currentUserName: profile.full_name,
-    date,
-    scope,
-    memberId,
-  });
+  const [{ profile, profileError }, settings, data] = await Promise.all([
+    getAuthUserAndProfile(),
+    getPublicWorkspaceSettings(),
+    getDayDetailPageData({
+      currentUserId: user.id,
+      date,
+      scope,
+      memberId,
+    }),
+  ]);
+
+  if (profileError) {
+    throw new Error("Unable to load your workspace profile right now. Please refresh.");
+  }
+
+  if (!profile || !data) {
+    redirect("/onboarding");
+  }
 
   const resolvedMemberId = data.activeMemberId;
   const prevDate = addCalendarDays(date, -1);
@@ -97,7 +114,7 @@ export default async function DayDetailPage({
       : `/?view=month&month=${date.slice(0, 7)}&scope=mine`;
 
   return (
-    <div className="page-enter space-y-6">
+    <div className="page-enter space-y-4 sm:space-y-6">
       <div className="flex items-center justify-between gap-2">
         <Button
           asChild
@@ -128,7 +145,7 @@ export default async function DayDetailPage({
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
-          <Button asChild size="sm">
+          <Button asChild size="sm" className="hidden md:inline-flex">
             <Link href={`/upload?date=${date}`}>
               <Upload className="h-4 w-4" aria-hidden="true" />
               Upload
@@ -138,22 +155,29 @@ export default async function DayDetailPage({
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-medium text-primary tabular-nums">
-            {ojtWeek ? `OJT Week ${ojtWeek}` : "Pre-OJT"}
-          </p>
-          <h1 className="mt-0.5 text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-[28px]">
-            {formatDayHeading(date)}
-          </h1>
+        <div className="flex items-end justify-between gap-2 sm:block">
+          <div>
+            <p className="text-xs font-medium text-primary tabular-nums">
+              {ojtWeek ? `OJT Week ${ojtWeek}` : "Pre-OJT"}
+            </p>
+            <h1 className="mt-0.5 text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-[28px]">
+              {formatDayHeading(date)}
+            </h1>
+          </div>
+
+          <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-subtle px-3 font-mono text-xs font-semibold text-foreground tabular-nums sm:hidden">
+            <Clock3 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+            {data.totalRenderedHours.toFixed(1)} hrs
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl bg-subtle p-1">
+          <div className="inline-flex rounded-xl bg-subtle p-1 dark:bg-field dark:ring-1 dark:ring-border/50">
             <Link
               href={buildDayHref(date, "mine")}
               className={`pressable inline-flex h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 ${
                 scope === "mine"
-                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
+                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)] dark:bg-subtle"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -164,7 +188,7 @@ export default async function DayDetailPage({
               href={buildDayHref(date, "team")}
               className={`pressable inline-flex h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 ${
                 scope === "team"
-                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
+                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)] dark:bg-subtle"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -181,7 +205,7 @@ export default async function DayDetailPage({
             />
           ) : null}
 
-          <span className="inline-flex h-11 items-center gap-1.5 rounded-full bg-subtle px-3.5 font-mono text-xs font-semibold text-foreground tabular-nums sm:h-9">
+          <span className="hidden h-9 items-center gap-1.5 rounded-full bg-subtle px-3.5 font-mono text-xs font-semibold text-foreground tabular-nums sm:inline-flex">
             <Clock3 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
             {data.totalRenderedHours.toFixed(1)} hrs
           </span>
@@ -198,24 +222,24 @@ export default async function DayDetailPage({
       ) : null}
 
       {data.teammateLogs.length > 0 ? (
-        <section className="space-y-3">
+        <section className="space-y-2.5 sm:space-y-3">
           <h2 className="text-sm font-semibold text-foreground">
             Teammates ({data.teammateLogs.length})
           </h2>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3">
             {data.teammateLogs.map((log) => (
-              <article key={log.id} className="surface-card min-w-0 p-4">
+              <article key={log.id} className="surface-card min-w-0 p-3.5 sm:p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="min-w-0 truncate text-sm font-semibold text-foreground">
                     {log.authorName}
                   </p>
-                  <span className="shrink-0 rounded-full bg-accent-soft px-2.5 py-0.5 font-mono text-xs font-semibold text-primary tabular-nums">
+                  <span className="shrink-0 rounded-full bg-subtle px-2.5 py-0.5 font-mono text-xs font-semibold text-foreground tabular-nums">
                     {log.rendered_hours.toFixed(1)} hrs
                   </span>
                 </div>
                 {log.time_in && log.time_out ? (
                   <p className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">
-                    {log.time_in.slice(0, 5)} – {log.time_out.slice(0, 5)} ·{" "}
+                    {log.time_in.slice(0, 5)}–{log.time_out.slice(0, 5)} ·{" "}
                     {log.break_minutes}m break
                   </p>
                 ) : null}
@@ -230,14 +254,22 @@ export default async function DayDetailPage({
         </section>
       ) : null}
 
-      <section className="space-y-4">
-        <div className="flex items-baseline justify-between border-b border-border/75 pb-2.5">
-          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">
-            Photos
-          </h2>
-          <span className="font-mono text-xs text-muted-foreground tabular-nums">
-            {data.allPhotos.length}
-          </span>
+      <section className="space-y-3 sm:space-y-4">
+        <div className="flex items-center justify-between gap-2 border-b border-border/75 pb-2">
+          <div className="flex items-baseline gap-2">
+            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">
+              Photos
+            </h2>
+            <span className="font-mono text-xs text-muted-foreground tabular-nums">
+              {data.allPhotos.length}
+            </span>
+          </div>
+          <Button asChild variant="outline" size="sm" className="md:hidden">
+            <Link href={`/upload?date=${date}`}>
+              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+              Add photos
+            </Link>
+          </Button>
         </div>
 
         <HourTimeline

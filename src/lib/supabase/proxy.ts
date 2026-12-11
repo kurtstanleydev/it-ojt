@@ -26,13 +26,37 @@ function redirectWithCookies(
   return redirectResponse;
 }
 
+function hasSupabaseAuthCookie(request: NextRequest): boolean {
+  return request.cookies.getAll().some((cookie) => cookie.name.startsWith("sb-"));
+}
+
+function buildLoginRedirectUrl(request: NextRequest): URL {
+  const { pathname, search } = request.nextUrl;
+  const loginUrl = new URL("/login", request.url);
+  const requestedPath = `${pathname}${search}`;
+  if (requestedPath && requestedPath !== "/") {
+    loginUrl.searchParams.set("next", requestedPath);
+  }
+  return loginUrl;
+}
+
 export async function updateSession(
   request: NextRequest,
 ): Promise<NextResponse> {
-  const { pathname, search } = request.nextUrl;
+  const { pathname } = request.nextUrl;
 
   if (!hasPublicSupabaseEnv() || isBypassRoute(pathname)) {
     return NextResponse.next({ request });
+  }
+
+  // Fast-path unauthenticated requests: @supabase/ssr always stores session
+  // tokens in `sb-*` cookies, so skipping client/JWKS work when none exist
+  // avoids cold-start JWKS latency on /login, /signup, and anonymous redirects.
+  if (!hasSupabaseAuthCookie(request)) {
+    if (AUTH_ENTRY_ROUTES.has(pathname)) {
+      return NextResponse.next({ request });
+    }
+    return NextResponse.redirect(buildLoginRedirectUrl(request));
   }
 
   let supabaseResponse = NextResponse.next({ request });
@@ -78,12 +102,10 @@ export async function updateSession(
   }
 
   if (!isAuthenticated) {
-    const loginUrl = new URL("/login", request.url);
-    const requestedPath = `${pathname}${search}`;
-    if (requestedPath && requestedPath !== "/") {
-      loginUrl.searchParams.set("next", requestedPath);
-    }
-    return redirectWithCookies(loginUrl, supabaseResponse);
+    return redirectWithCookies(
+      buildLoginRedirectUrl(request),
+      supabaseResponse,
+    );
   }
 
   return supabaseResponse;

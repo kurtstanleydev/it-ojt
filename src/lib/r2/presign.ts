@@ -9,7 +9,7 @@ export const READ_PRESIGN_TTL_SECONDS = 3600;
 export const SIGNING_WINDOW_MINUTES = 15;
 
 const SIGNED_URL_CACHE_TTL_MS = 30 * 60 * 1000;
-const SIGNED_URL_CACHE_MAX_ENTRIES = 1000;
+const SIGNED_URL_CACHE_MAX_ENTRIES = 2500;
 const SIGN_BATCH_CHUNK_SIZE = 100;
 const SIGN_BATCH_TIMEOUT_MS = 6_000;
 const signedUrlCache = new Map<string, { url: string; expiresAtMs: number }>();
@@ -178,7 +178,11 @@ export async function presignPhotoReadBatch(
     keysToFetch.push(key);
   }
 
-  if (keysToFetch.length > 0) {
+  const fetchNewKeysPromise = (async () => {
+    if (keysToFetch.length === 0) {
+      return;
+    }
+
     const admin = createAdminSupabaseClient();
     const chunks: string[][] = [];
     for (let i = 0; i < keysToFetch.length; i += SIGN_BATCH_CHUNK_SIZE) {
@@ -237,9 +241,12 @@ export async function presignPhotoReadBatch(
         inFlightSigning.delete(`${bucket}:${key}`);
       }
     }
-  }
+  })();
 
-  if (awaitedInFlight.length > 0) {
+  const awaitExistingPromise = (async () => {
+    if (awaitedInFlight.length === 0) {
+      return;
+    }
     const settled = await Promise.all(
       awaitedInFlight.map(async ({ key, promise }) => ({
         key,
@@ -251,7 +258,9 @@ export async function presignPhotoReadBatch(
         signedMap[key] = url;
       }
     }
-  }
+  })();
+
+  await Promise.all([fetchNewKeysPromise, awaitExistingPromise]);
 
   return signedMap;
 }

@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { PrintableReport } from "@/components/export/printable-report";
 import {
   ReportControls,
   ReportExportActions,
 } from "@/components/export/report-controls";
-import { requireWorkspaceMember } from "@/lib/auth/session";
+import {
+  getAuthenticatedUser,
+  getAuthUserAndProfile,
+} from "@/lib/auth/session";
 import { getReportPageData, type ReportMode } from "@/lib/reports/queries";
 import {
   getTodayInManila,
@@ -35,10 +39,14 @@ interface ReportsPageProps {
 }
 
 export default async function ReportsPage({ searchParams }: ReportsPageProps) {
-  const [{ profile }, params] = await Promise.all([
-    requireWorkspaceMember(),
+  const [user, params] = await Promise.all([
+    getAuthenticatedUser(),
     searchParams,
   ]);
+
+  if (!user) {
+    redirect("/login");
+  }
 
   const todayManila = getTodayInManila();
   const mode: ReportMode = params.mode === "month" ? "month" : "week";
@@ -47,14 +55,25 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   const weekDate = parseValidCalendarDate(params.week, todayManila);
   const memberId = scope === "team" ? sanitizeMemberIdParam(params.member) : null;
 
-  const report = await getReportPageData({
-    currentProfile: profile,
-    mode,
-    yearMonth,
-    weekDate,
-    scope,
-    memberId,
-  });
+  const [{ profile, profileError }, report] = await Promise.all([
+    getAuthUserAndProfile(),
+    getReportPageData({
+      currentUserId: user.id,
+      mode,
+      yearMonth,
+      weekDate,
+      scope,
+      memberId,
+    }),
+  ]);
+
+  if (profileError) {
+    throw new Error("Unable to load your workspace profile right now. Please refresh.");
+  }
+
+  if (!profile || !report) {
+    redirect("/onboarding");
+  }
 
   const resolvedMemberId = report.activeMemberId;
 
@@ -71,21 +90,8 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   }));
 
   return (
-    <div className="page-enter space-y-5">
+    <div className="page-enter space-y-4 sm:space-y-5">
       <h1 className="sr-only">Reports</h1>
-
-      <div className="no-print flex flex-wrap items-center justify-between gap-3">
-        <p className="font-mono text-xs text-muted-foreground tabular-nums">
-          {periodLabel} · {report.periodRenderedHours.toFixed(1)} hrs ·{" "}
-          {report.totalPhotos} photo{report.totalPhotos === 1 ? "" : "s"}
-        </p>
-
-        <ReportExportActions
-          zipPhotos={zipPhotos}
-          zipFilename={report.zipFilename}
-          ojtStartDate={report.subjectOjtStartDate}
-        />
-      </div>
 
       <ReportControls
         mode={mode}
@@ -97,6 +103,19 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
         members={report.members}
         todayManila={todayManila}
       />
+
+      <div className="no-print flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+        <p className="font-mono text-xs text-muted-foreground tabular-nums">
+          {periodLabel} · {report.periodRenderedHours.toFixed(2)} hrs ·{" "}
+          {report.totalPhotos} photo{report.totalPhotos === 1 ? "" : "s"}
+        </p>
+
+        <ReportExportActions
+          zipPhotos={zipPhotos}
+          zipFilename={report.zipFilename}
+          ojtStartDate={report.subjectOjtStartDate}
+        />
+      </div>
 
       <PrintableReport
         report={report}

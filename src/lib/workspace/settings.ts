@@ -175,7 +175,7 @@ const fetchWorkspaceSettingsCached = unstable_cache(
   ["workspace-settings-v1"],
   {
     tags: [WORKSPACE_SETTINGS_CACHE_TAG],
-    revalidate: 60,
+    revalidate: 3600,
   },
 );
 

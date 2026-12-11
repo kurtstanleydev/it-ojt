@@ -1,5 +1,5 @@
 import "server-only";
-import type { ProfileRow } from "@/lib/auth/session";
+import { getAuthUserAndProfile } from "@/lib/auth/session";
 import { presignPhotoReadBatch } from "@/lib/r2/presign";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getIsoWeekBounds, getOjtWeekNumber, getTodayInManila } from "@/lib/time";
@@ -56,18 +56,18 @@ export interface ReportPageData {
 }
 
 export async function getReportPageData(params: {
-  currentProfile: ProfileRow;
+  currentUserId: string;
   mode: ReportMode;
   yearMonth: string;
   weekDate: string;
   scope: TimelineScope;
   memberId: string | null;
-}): Promise<ReportPageData> {
-  const { currentProfile, mode, yearMonth, weekDate, scope, memberId } = params;
+}): Promise<ReportPageData | null> {
+  const { currentUserId, mode, yearMonth, weekDate, scope, memberId } = params;
 
   const validMemberId = scope === "team" ? sanitizeMemberIdParam(memberId) : null;
-  const filteredUserId = scope === "mine" ? currentProfile.id : validMemberId;
-  const progressTargetUserId = filteredUserId ?? currentProfile.id;
+  const filteredUserId = scope === "mine" ? currentUserId : validMemberId;
+  const progressTargetUserId = filteredUserId ?? currentUserId;
 
   const bounds =
     mode === "month"
@@ -101,13 +101,16 @@ export async function getReportPageData(params: {
         )
         .gte("log_date", bounds.dateFrom)
         .lte("log_date", bounds.dateTo)
-        .order("log_date", { ascending: true })
-        .order("id", { ascending: true })
-        .range(from, from + POSTGREST_PAGE_SIZE - 1);
+        .order("log_date", { ascending: true });
       if (filteredUserId) {
         query = query.eq("user_id", filteredUserId);
+      } else {
+        query = query.order("id", { ascending: true });
       }
-      const { data, error } = await query;
+      const { data, error } = await query.range(
+        from,
+        from + POSTGREST_PAGE_SIZE - 1,
+      );
       if (error) {
         console.error("Failed to fetch report logs:", error.message);
         break;
@@ -166,6 +169,27 @@ export async function getReportPageData(params: {
     return rows;
   }
 
+  const [
+    authState,
+    queriedMembers,
+    workspaceSettings,
+    queriedHours,
+    logRows,
+    rawPhotos,
+  ] = await Promise.all([
+    getAuthUserAndProfile(),
+    scope === "team" ? getWorkspaceMembers() : Promise.resolve(null),
+    getPublicWorkspaceSettings(),
+    getInternTotalRenderedHours(progressTargetUserId),
+    fetchAllLogs(),
+    fetchAllPhotos(),
+  ]);
+
+  const currentProfile = authState.profile;
+  if (!currentProfile) {
+    return null;
+  }
+
   const selfMember: WorkspaceMemberSummary = {
     id: currentProfile.id,
     full_name: currentProfile.full_name,
@@ -173,15 +197,7 @@ export async function getReportPageData(params: {
     ojt_start_date: currentProfile.ojt_start_date,
     required_hours: Number(currentProfile.required_hours),
   };
-
-  const [members, workspaceSettings, queriedHours, logRows, rawPhotos] =
-    await Promise.all([
-      scope === "team" ? getWorkspaceMembers() : Promise.resolve([selfMember]),
-      getPublicWorkspaceSettings(),
-      getInternTotalRenderedHours(progressTargetUserId),
-      fetchAllLogs(),
-      fetchAllPhotos(),
-    ]);
+  const members = queriedMembers ?? [selfMember];
 
   const memberById = new Map(members.map((m) => [m.id, m]));
   const matchedMember = filteredUserId ? memberById.get(filteredUserId) ?? null : null;
@@ -263,7 +279,9 @@ export async function getReportPageData(params: {
   const periodTitle =
     mode === "month"
       ? `${formatMonthHeading(yearMonth)} Monthly OJT Report`
-      : `${ojtWeekNumber ? `OJT Week ${ojtWeekNumber}` : "Weekly"} OJT Report`;
+      : ojtWeekNumber
+        ? `OJT Week ${ojtWeekNumber} Report`
+        : "Weekly OJT Report";
 
   const periodSubtitle = formatDateRangeLabel(bounds.dateFrom, bounds.dateTo);
 

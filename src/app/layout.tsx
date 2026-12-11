@@ -32,13 +32,37 @@ interface RootLayoutProps {
   children: ReactNode;
 }
 
+function getSupabaseOrigin(): string | null {
+  const raw = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!raw) {
+    return null;
+  }
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return null;
+  }
+}
+
 export default function RootLayout({ children }: RootLayoutProps) {
+  const supabaseOrigin = getSupabaseOrigin();
+
   return (
     <html
       lang="en"
       suppressHydrationWarning
       className={`${plusJakartaSans.variable} ${jetBrainsMono.variable}`}
     >
+      {supabaseOrigin ? (
+        <head>
+          <link
+            rel="preconnect"
+            href={supabaseOrigin}
+            crossOrigin="anonymous"
+          />
+          <link rel="dns-prefetch" href={supabaseOrigin} />
+        </head>
+      ) : null}
       <body className="min-h-dvh bg-background text-foreground antialiased selection:bg-primary/15 selection:text-foreground">
         <ThemeProvider>{children}</ThemeProvider>
       </body>

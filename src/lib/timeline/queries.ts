@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import type { ProfileRow } from "@/lib/auth/session";
+import { getAuthUserAndProfile } from "@/lib/auth/session";
 import { presignPhotoReadBatch } from "@/lib/r2/presign";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getIsoWeekBounds } from "@/lib/time";
@@ -69,7 +69,7 @@ export type TimelineScope = "mine" | "team";
 export type TimelineViewMode = "month" | "week";
 
 export interface TimelineQueryParams {
-  currentProfile: ProfileRow;
+  currentUserId: string;
   view: TimelineViewMode;
   yearMonth: string;
   weekDate: string;
@@ -143,7 +143,6 @@ export const getInternTotalRenderedHours = cache(
           .select("rendered_hours")
           .eq("user_id", userId)
           .order("log_date", { ascending: false })
-          .order("id", { ascending: true })
           .range(from, to),
       "Failed to sum intern hours",
     );
@@ -162,13 +161,13 @@ export async function getInternHoursProgress(
 
 export async function getTimelinePageData(
   params: TimelineQueryParams,
-): Promise<TimelinePageData> {
-  const { currentProfile, view, yearMonth, weekDate, scope, memberId, tag } =
+): Promise<TimelinePageData | null> {
+  const { currentUserId, view, yearMonth, weekDate, scope, memberId, tag } =
     params;
 
   const validMemberId = scope === "team" ? sanitizeMemberIdParam(memberId) : null;
-  const filteredUserId = scope === "mine" ? currentProfile.id : validMemberId;
-  const progressTargetUserId = filteredUserId ?? currentProfile.id;
+  const filteredUserId = scope === "mine" ? currentUserId : validMemberId;
+  const progressTargetUserId = filteredUserId ?? currentUserId;
 
   const range =
     view === "month"
@@ -187,13 +186,13 @@ export async function getTimelinePageData(
         .select(DAILY_LOG_COLUMNS)
         .gte("log_date", range.monthStart)
         .lte("log_date", range.monthEnd)
-        .order("log_date", { ascending: false })
-        .order("id", { ascending: true })
-        .range(from, to);
+        .order("log_date", { ascending: false });
       if (filteredUserId) {
         query = query.eq("user_id", filteredUserId);
+      } else {
+        query = query.order("id", { ascending: true });
       }
-      return query;
+      return query.range(from, to);
     },
     "Failed to fetch timeline daily logs",
   );
@@ -242,6 +241,23 @@ export async function getTimelinePageData(
       )
     : Promise.resolve([] as Array<{ tags: string[] }>);
 
+  // Parallelize profile verification with period data in a single DB round-trip.
+  // Skip fetching the full team roster on default "My Docs" views.
+  const [authState, queriedMembers, queriedHours, logRows, photoRows, periodTagRows] =
+    await Promise.all([
+      getAuthUserAndProfile(),
+      scope === "team" ? getWorkspaceMembers() : Promise.resolve(null),
+      getInternTotalRenderedHours(progressTargetUserId),
+      fetchLogs,
+      fetchPhotos,
+      fetchPeriodTags,
+    ]);
+
+  const currentProfile = authState.profile;
+  if (!currentProfile) {
+    return null;
+  }
+
   const selfMember: WorkspaceMemberSummary = {
     id: currentProfile.id,
     full_name: currentProfile.full_name,
@@ -249,16 +265,7 @@ export async function getTimelinePageData(
     ojt_start_date: currentProfile.ojt_start_date,
     required_hours: Number(currentProfile.required_hours),
   };
-
-  // Skip fetching the full team roster on default "My Docs" views.
-  const [members, queriedHours, logRows, photoRows, periodTagRows] =
-    await Promise.all([
-      scope === "team" ? getWorkspaceMembers() : Promise.resolve([selfMember]),
-      getInternTotalRenderedHours(progressTargetUserId),
-      fetchLogs,
-      fetchPhotos,
-      fetchPeriodTags,
-    ]);
+  const members = queriedMembers ?? [selfMember];
 
   const memberById = new Map(members.map((m) => [m.id, m]));
   const matchedMember = filteredUserId ? memberById.get(filteredUserId) ?? null : null;
@@ -348,12 +355,11 @@ export async function getTimelinePageData(
 
 export async function getDayDetailPageData(params: {
   currentUserId: string;
-  currentUserName?: string;
   date: string;
   scope: TimelineScope;
   memberId: string | null;
-}): Promise<DayDetailPageData> {
-  const { currentUserId, currentUserName, date, scope, memberId } = params;
+}): Promise<DayDetailPageData | null> {
+  const { currentUserId, date, scope, memberId } = params;
   const validMemberId = scope === "team" ? sanitizeMemberIdParam(memberId) : null;
   const filteredUserId = scope === "mine" ? currentUserId : validMemberId;
 
@@ -379,11 +385,18 @@ export async function getDayDetailPageData(params: {
     photosQuery = photosQuery.eq("user_id", filteredUserId);
   }
 
-  const [members, logsRes, photosRes] = await Promise.all([
+  const [authState, members, logsRes, photosRes] = await Promise.all([
+    getAuthUserAndProfile(),
     scope === "team" ? getWorkspaceMembers() : Promise.resolve([]),
     logsQuery,
     photosQuery,
   ]);
+
+  if (!authState.profile) {
+    return null;
+  }
+
+  const currentUserName = authState.profile.full_name;
   const memberById = new Map(members.map((m) => [m.id, m]));
   const activeMemberId =
     scope === "team" && validMemberId && memberById.has(validMemberId)

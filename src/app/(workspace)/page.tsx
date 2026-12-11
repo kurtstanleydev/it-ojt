@@ -1,11 +1,15 @@
 import { ArrowRight, CalendarDays, Plus, Sparkles, Upload } from "lucide-react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { HoursProgressBar } from "@/components/daily-log/hours-progress-bar";
 import { DayCard } from "@/components/timeline/day-card";
 import { ScopeToolbar } from "@/components/timeline/scope-toolbar";
 import { WeekGroup } from "@/components/timeline/week-group";
 import { Button } from "@/components/ui/button";
-import { requireWorkspaceMember } from "@/lib/auth/session";
+import {
+  getAuthenticatedUser,
+  getAuthUserAndProfile,
+} from "@/lib/auth/session";
 import {
   getManilaGreeting,
   getOjtWeekNumber,
@@ -38,10 +42,16 @@ interface WorkspaceHomePageProps {
 export default async function WorkspaceHomePage({
   searchParams,
 }: WorkspaceHomePageProps) {
-  const [{ profile }, params] = await Promise.all([
-    requireWorkspaceMember(),
+  // Verify local JWT claims (<1ms) first so profile + timeline queries execute
+  // in a single parallel database round-trip instead of a serial waterfall.
+  const [user, params] = await Promise.all([
+    getAuthenticatedUser(),
     searchParams,
   ]);
+
+  if (!user) {
+    redirect("/login");
+  }
 
   const todayManila = getTodayInManila();
   const view: TimelineViewMode = params.view === "week" ? "week" : "month";
@@ -51,15 +61,26 @@ export default async function WorkspaceHomePage({
   const memberId = scope === "team" ? sanitizeMemberIdParam(params.member) : null;
   const tag = params.tag?.trim() ? params.tag.trim() : null;
 
-  const data = await getTimelinePageData({
-    currentProfile: profile,
-    view,
-    yearMonth,
-    weekDate,
-    scope,
-    memberId,
-    tag,
-  });
+  const [{ profile, profileError }, data] = await Promise.all([
+    getAuthUserAndProfile(),
+    getTimelinePageData({
+      currentUserId: user.id,
+      view,
+      yearMonth,
+      weekDate,
+      scope,
+      memberId,
+      tag,
+    }),
+  ]);
+
+  if (profileError) {
+    throw new Error("Unable to load your workspace profile right now. Please refresh.");
+  }
+
+  if (!profile || !data) {
+    redirect("/onboarding");
+  }
 
   const resolvedMemberId = data.activeMemberId;
 
@@ -78,8 +99,9 @@ export default async function WorkspaceHomePage({
           )
         : formatMonthHeading(yearMonth);
 
-  const hasAnyMonthEntries =
-    data.monthModel?.weeks.some((week) => week.days.length > 0) ?? false;
+  const activeMonthWeeks =
+    data.monthModel?.weeks.filter((week) => week.days.length > 0) ?? [];
+  const hasAnyMonthEntries = activeMonthWeeks.length > 0;
 
   const periodHours =
     view === "month"
@@ -94,16 +116,22 @@ export default async function WorkspaceHomePage({
   const greeting = getManilaGreeting();
 
   return (
-    <div className="page-enter space-y-4 sm:space-y-5">
+    <div className="page-enter space-y-2.5 sm:space-y-5">
       <h1 className="sr-only">Timeline</h1>
 
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <div className="flex items-center justify-between gap-2.5">
         <div className="min-w-0 flex-1">
           <p className="truncate text-[15px] font-semibold tracking-[-0.015em] text-foreground sm:text-base">
             {greeting}, {firstName}
           </p>
           <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground tabular-nums">
-            {periodLabel} · {periodHours.toFixed(1)} hrs · {periodPhotos} photo
+            <span className="hidden sm:inline">{periodLabel} · </span>
+            {scope === "team" ? (
+              <span className="sm:hidden">
+                {resolvedMemberId ? `${data.progressOwnerName} · ` : "Team · "}
+              </span>
+            ) : null}
+            {periodHours.toFixed(1)} hrs · {periodPhotos} photo
             {periodPhotos === 1 ? "" : "s"}
           </p>
         </div>
@@ -112,11 +140,10 @@ export default async function WorkspaceHomePage({
           <Button asChild variant="outline" size="sm">
             <Link href={`/day/${todayManila}`}>
               <Plus className="h-4 w-4" aria-hidden="true" />
-              <span className="sm:hidden">Log</span>
-              <span className="hidden sm:inline">Log today</span>
+              Log today
             </Link>
           </Button>
-          <Button asChild size="sm">
+          <Button asChild size="sm" className="hidden md:inline-flex">
             <Link href="/upload">
               <Upload className="h-4 w-4" aria-hidden="true" />
               Upload
@@ -125,36 +152,20 @@ export default async function WorkspaceHomePage({
         </div>
       </div>
 
-      {!profile.ojt_start_date ? (
-        <div className="surface-card flex flex-wrap items-center justify-between gap-3 border-primary/20 bg-accent-soft/45 px-4 py-3">
-          <div className="flex items-center gap-2.5 text-xs text-foreground">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            </span>
-            <span>
-              Add your <strong className="font-semibold">OJT start date</strong>{" "}
-              to automatically label OJT Week 1, 2, 3 across your timeline.
-            </span>
-          </div>
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="min-h-11 rounded-lg bg-surface text-xs sm:min-h-9"
-          >
-            <Link href="/settings">
-              Set start date
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </Button>
-        </div>
-      ) : null}
-
-      <div className={scope === "mine" ? "md:hidden" : undefined}>
+      <div
+        className={
+          scope === "mine"
+            ? "md:hidden"
+            : resolvedMemberId
+              ? undefined
+              : "hidden md:block"
+        }
+      >
         <HoursProgressBar
           ownerName={data.progressOwnerName}
           progress={data.progress}
           currentOjtWeek={currentOjtWeek}
+          compactMobile
         />
       </div>
 
@@ -171,16 +182,42 @@ export default async function WorkspaceHomePage({
         todayManila={todayManila}
       />
 
+      {!profile.ojt_start_date ? (
+        <div className="surface-card flex items-center justify-between gap-2.5 border-primary/20 bg-accent-soft/45 px-3.5 py-2.5">
+          <div className="flex min-w-0 items-center gap-2 text-xs text-foreground">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+            <span className="leading-snug">
+              Set your <strong className="font-semibold">OJT start date</strong>{" "}
+              to label OJT weeks automatically.
+            </span>
+          </div>
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="min-h-11 shrink-0 rounded-lg bg-surface text-xs sm:min-h-9"
+          >
+            <Link href="/settings">
+              Set date
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </Button>
+        </div>
+      ) : null}
+
       {view === "month" && data.monthModel ? (
         hasAnyMonthEntries ? (
-          <div className="space-y-8 pt-1">
-            {data.monthModel.weeks.map((week) => (
+          <div className="space-y-7 pt-1">
+            {activeMonthWeeks.map((week, weekIndex) => (
               <WeekGroup
                 key={`${week.clippedStart}_${week.clippedEnd}`}
                 week={week}
                 scope={scope}
                 memberId={resolvedMemberId}
                 todayManila={todayManila}
+                isFirstWeek={weekIndex === 0}
               />
             ))}
           </div>
@@ -247,13 +284,14 @@ export default async function WorkspaceHomePage({
           </div>
 
           <div className="stagger-list space-y-3">
-            {data.weekModel.days.map((day) => (
+            {data.weekModel.days.map((day, dayIndex) => (
               <DayCard
                 key={day.date}
                 day={day}
                 scope={scope}
                 memberId={resolvedMemberId}
                 todayManila={todayManila}
+                priority={dayIndex === 0}
               />
             ))}
           </div>

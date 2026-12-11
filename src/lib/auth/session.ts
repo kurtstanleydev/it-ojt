@@ -1,4 +1,5 @@
 import "server-only";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { cache } from "react";
@@ -7,6 +8,9 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database.types";
 
 export type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
+
+const PROFILE_COLUMNS =
+  "id, full_name, avatar_url, role, ojt_start_date, required_hours, created_at" as const;
 
 export interface AuthenticatedUser {
   id: string;
@@ -22,6 +26,14 @@ export interface AuthState {
 
 export const getAuthenticatedUser = cache(
   async (): Promise<AuthenticatedUser | null> => {
+    const cookieStore = await cookies();
+    const hasSessionCookie = cookieStore
+      .getAll()
+      .some((cookie) => cookie.name.startsWith("sb-"));
+    if (!hasSessionCookie) {
+      return null;
+    }
+
     const [supabase, jwks] = await Promise.all([
       createServerSupabaseClient(),
       getCachedSupabaseJwks(),
@@ -54,7 +66,7 @@ export const getAuthUserAndProfile = cache(async (): Promise<AuthState> => {
   const supabase = await createServerSupabaseClient();
   const { data: profile, error } = await supabase
     .from("profiles")
-    .select("*")
+    .select(PROFILE_COLUMNS)
     .eq("id", user.id)
     .maybeSingle();
 
