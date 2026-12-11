@@ -96,13 +96,16 @@ export function SignupForm({ workspaceName }: SignupFormProps) {
     <div className="space-y-6">
       <div className="space-y-1">
         {workspaceName ? (
-          <p className="truncate text-xs font-medium text-muted-foreground">
+          <p className="truncate text-xs font-medium text-primary">
             {workspaceName}
           </p>
         ) : null}
-        <h1 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
-          Create account
+        <h1 className="text-xl font-semibold tracking-[-0.025em] text-foreground">
+          Create your account
         </h1>
+        <p className="text-xs text-muted-foreground">
+          You&apos;ll enter your team invite code right after signing up.
+        </p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">

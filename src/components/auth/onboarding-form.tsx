@@ -79,15 +79,18 @@ export function OnboardingForm({
 
   return (
     <div className="space-y-6">
-      <div className="space-y-2">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-secondary text-primary">
+      <div className="space-y-2.5">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-primary">
           <KeyRound className="h-4 w-4" aria-hidden="true" />
         </div>
         <div className="space-y-0.5">
-          <h1 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
+          <h1 className="text-xl font-semibold tracking-[-0.025em] text-foreground">
             Join {workspaceName}
           </h1>
-          <p className="truncate font-mono text-xs text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
+            Enter your team invite code to unlock the workspace.
+          </p>
+          <p className="truncate pt-0.5 font-mono text-[11px] text-muted-foreground">
             {email}
           </p>
         </div>

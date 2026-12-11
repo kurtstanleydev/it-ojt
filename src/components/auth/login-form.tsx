@@ -55,9 +55,14 @@ export function LoginForm({
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
-        Sign in
-      </h1>
+      <div className="space-y-1">
+        <h1 className="text-xl font-semibold tracking-[-0.025em] text-foreground">
+          Welcome back
+        </h1>
+        <p className="text-xs text-muted-foreground">
+          Sign in to log your OJT hours and shift photos.
+        </p>
+      </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
