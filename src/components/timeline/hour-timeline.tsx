@@ -27,8 +27,26 @@ export function HourTimeline({
   date,
   presetTags,
 }: HourTimelineProps) {
-  const [photos, setPhotos] = useState<TimelinePhotoItem[]>(initialPhotos);
+  const [optimisticState, setOptimisticState] = useState<{
+    source: TimelinePhotoItem[];
+    deletedIds: string[];
+    patchedById: Record<string, TimelinePhotoItem>;
+  }>({
+    source: initialPhotos,
+    deletedIds: [],
+    patchedById: {},
+  });
   const [activePhotoId, setActivePhotoId] = useState<string | null>(null);
+
+  const photos = useMemo(() => {
+    if (optimisticState.source !== initialPhotos) {
+      return initialPhotos;
+    }
+    const deletedSet = new Set(optimisticState.deletedIds);
+    return initialPhotos
+      .filter((item) => !deletedSet.has(item.id))
+      .map((item) => optimisticState.patchedById[item.id] ?? item);
+  }, [initialPhotos, optimisticState]);
 
   const hourBuckets = useMemo(() => groupPhotosByHour(photos), [photos]);
   const orderedPhotos = useMemo(
@@ -45,18 +63,42 @@ export function HourTimeline({
   }, [activePhotoId, orderedPhotos]);
 
   function handlePhotoUpdated(updated: TimelinePhotoItem) {
-    setPhotos((prev) =>
-      updated.log_date !== date
-        ? prev.filter((item) => item.id !== updated.id)
-        : prev.map((item) => (item.id === updated.id ? updated : item)),
-    );
+    setOptimisticState((prev) => {
+      const base =
+        prev.source === initialPhotos
+          ? prev
+          : { source: initialPhotos, deletedIds: [], patchedById: {} };
+      if (updated.log_date !== date) {
+        return {
+          ...base,
+          deletedIds: base.deletedIds.includes(updated.id)
+            ? base.deletedIds
+            : [...base.deletedIds, updated.id],
+        };
+      }
+      return {
+        ...base,
+        patchedById: { ...base.patchedById, [updated.id]: updated },
+      };
+    });
     if (updated.log_date !== date) {
       setActivePhotoId(null);
     }
   }
 
   function handlePhotoDeleted(deletedId: string) {
-    setPhotos((prev) => prev.filter((item) => item.id !== deletedId));
+    setOptimisticState((prev) => {
+      const base =
+        prev.source === initialPhotos
+          ? prev
+          : { source: initialPhotos, deletedIds: [], patchedById: {} };
+      return {
+        ...base,
+        deletedIds: base.deletedIds.includes(deletedId)
+          ? base.deletedIds
+          : [...base.deletedIds, deletedId],
+      };
+    });
     setActivePhotoId(null);
   }
 
@@ -112,7 +154,7 @@ export function HourTimeline({
                   aria-hidden="true"
                   className="absolute -left-[5px] top-1.5 hidden h-2.5 w-2.5 rounded-full border-2 border-primary bg-canvas sm:block"
                 />
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
                   {bucket.photos.map((photo) => {
                     const { timeHHmm } = toManilaDateParts(photo.captured_at);
                     const formattedTime = `${timeHHmm.slice(0, 2)}:${timeHHmm.slice(2, 4)}`;
@@ -121,7 +163,7 @@ export function HourTimeline({
                         key={photo.id}
                         type="button"
                         onClick={() => setActivePhotoId(photo.id)}
-                        className="pressable group flex flex-col overflow-hidden rounded-xl border border-border/80 bg-surface text-left shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/45 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-[var(--shadow-card-hover)]"
+                        className="pressable group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border/80 bg-surface text-left shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/45 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-[var(--shadow-card-hover)]"
                       >
                         <div className="relative aspect-[4/3] w-full overflow-hidden bg-subtle">
                           {photo.thumbUrl ? (
@@ -157,7 +199,7 @@ export function HourTimeline({
                         {photo.caption || photo.tags.length > 0 ? (
                           <div className="space-y-1 px-2.5 py-2">
                             {photo.caption ? (
-                              <p className="line-clamp-2 text-xs leading-snug text-foreground">
+                              <p className="line-clamp-2 [overflow-wrap:anywhere] text-xs leading-snug text-foreground">
                                 {photo.caption}
                               </p>
                             ) : null}

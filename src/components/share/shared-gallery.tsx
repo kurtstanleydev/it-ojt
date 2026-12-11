@@ -1,8 +1,8 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Clock3, Download, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type TouchEvent } from "react";
-import { Button } from "@/components/ui/button";
+import { Clock3 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { SharedPhotoLightbox } from "@/components/share/shared-photo-lightbox";
 import type { SharedDayGroup } from "@/lib/share/share-service";
 import { toManilaDateParts } from "@/lib/time";
 import {
@@ -14,17 +14,15 @@ interface SharedGalleryProps {
   days: SharedDayGroup[];
   allPhotos: TimelinePhotoItem[];
   scopeType: "intern" | "team";
+  shareToken: string;
 }
 
 export function SharedGallery({
   days,
   allPhotos,
   scopeType,
+  shareToken,
 }: SharedGalleryProps) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(
-    null,
-  );
   const [activePhotoId, setActivePhotoId] = useState<string | null>(null);
 
   const activeIndex = useMemo(() => {
@@ -35,87 +33,6 @@ export function SharedGallery({
     return idx >= 0 ? idx : null;
   }, [activePhotoId, allPhotos]);
 
-  const activePhoto =
-    activeIndex !== null ? (allPhotos[activeIndex] ?? null) : null;
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) {
-      return;
-    }
-    if (activePhoto && !dialog.open) {
-      dialog.showModal();
-    } else if (!activePhoto && dialog.open) {
-      dialog.close();
-    }
-  }, [activePhoto]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog || "closedBy" in HTMLDialogElement.prototype) {
-      return;
-    }
-
-    function handleBackdropClick(event: MouseEvent) {
-      if (!dialog || event.target !== dialog) {
-        return;
-      }
-      const rect = dialog.getBoundingClientRect();
-      const inside =
-        rect.top <= event.clientY &&
-        event.clientY <= rect.top + rect.height &&
-        rect.left <= event.clientX &&
-        event.clientX <= rect.left + rect.width;
-      if (!inside) {
-        dialog.close();
-      }
-    }
-
-    dialog.addEventListener("click", handleBackdropClick);
-    return () => dialog.removeEventListener("click", handleBackdropClick);
-  }, []);
-
-  useEffect(() => {
-    if (activeIndex === null) return;
-    const neighbors = [allPhotos[activeIndex - 1], allPhotos[activeIndex + 1]];
-    for (const neighbor of neighbors) {
-      if (neighbor?.fullUrl) {
-        const img = new window.Image();
-        img.decoding = "async";
-        img.src = neighbor.fullUrl;
-      }
-    }
-  }, [activeIndex, allPhotos]);
-
-  useEffect(() => {
-    if (activeIndex === null) {
-      return;
-    }
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "ArrowLeft" && activeIndex !== null && activeIndex > 0) {
-        const prev = allPhotos[activeIndex - 1];
-        if (prev) {
-          event.preventDefault();
-          setActivePhotoId(prev.id);
-        }
-      } else if (
-        event.key === "ArrowRight" &&
-        activeIndex !== null &&
-        activeIndex < allPhotos.length - 1
-      ) {
-        const next = allPhotos[activeIndex + 1];
-        if (next) {
-          event.preventDefault();
-          setActivePhotoId(next.id);
-        }
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeIndex, allPhotos]);
-
   if (days.length === 0) {
     return (
       <div className="rounded-2xl border border-dashed border-border/90 bg-subtle/40 px-6 py-12 text-center">
@@ -124,76 +41,6 @@ export function SharedGallery({
         </p>
       </div>
     );
-  }
-
-  const activeParts = activePhoto
-    ? toManilaDateParts(activePhoto.captured_at)
-    : null;
-  const activeTime = activeParts
-    ? `${activeParts.timeHHmm.slice(0, 2)}:${activeParts.timeHHmm.slice(2, 4)}`
-    : "";
-
-  function handleTouchStart(event: TouchEvent<HTMLDivElement>) {
-    if (event.touches.length !== 1) {
-      return;
-    }
-    const touch = event.touches[0];
-    if (!touch) {
-      return;
-    }
-    touchStartRef.current = {
-      x: touch.clientX,
-      y: touch.clientY,
-      time: Date.now(),
-    };
-  }
-
-  function handleTouchEnd(event: TouchEvent<HTMLDivElement>) {
-    const start = touchStartRef.current;
-    touchStartRef.current = null;
-    if (!start || activeIndex === null) {
-      return;
-    }
-    const touch = event.changedTouches[0];
-    if (!touch) {
-      return;
-    }
-    const dx = touch.clientX - start.x;
-    const dy = touch.clientY - start.y;
-    const elapsed = Math.max(1, Date.now() - start.time);
-    const velocity = Math.abs(dx) / elapsed;
-    if (
-      Math.abs(dx) > Math.abs(dy) * 1.2 &&
-      (Math.abs(dx) >= 48 || velocity > 0.35)
-    ) {
-      const nextIndex = activeIndex + (dx < 0 ? 1 : -1);
-      const target = allPhotos[nextIndex];
-      if (target) {
-        setActivePhotoId(target.id);
-      }
-    }
-  }
-
-  async function handleDownloadActive() {
-    const url = activePhoto?.fullUrl ?? activePhoto?.thumbUrl;
-    if (!url || !activePhoto) {
-      return;
-    }
-    const filename = `${activeParts?.logDate ?? activePhoto.log_date}_${activeParts?.timeHHmm ?? "photo"}.webp`;
-    try {
-      const res = await fetch(url);
-      const blob = await res.blob();
-      const objectUrl = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = objectUrl;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(objectUrl);
-    } catch {
-      window.open(url, "_blank", "noopener,noreferrer");
-    }
   }
 
   return (
@@ -210,10 +57,7 @@ export function SharedGallery({
               </h2>
               <div className="flex items-center gap-2.5 font-mono text-xs text-muted-foreground tabular-nums">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-0.5 font-semibold text-primary">
-                  <Clock3
-                    className="h-3.5 w-3.5"
-                    aria-hidden="true"
-                  />
+                  <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />
                   {day.renderedHours.toFixed(1)} hrs
                 </span>
                 <span>
@@ -241,7 +85,7 @@ export function SharedGallery({
                       </span>
                     </div>
                     {log.summary ? (
-                      <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                      <p className="mt-1.5 [overflow-wrap:anywhere] text-sm leading-relaxed text-muted-foreground">
                         {log.summary}
                       </p>
                     ) : null}
@@ -280,7 +124,7 @@ export function SharedGallery({
                           aria-hidden="true"
                           className="absolute -left-[5px] top-1.5 hidden h-2.5 w-2.5 rounded-full border-2 border-primary bg-surface sm:block"
                         />
-                        <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3">
+                        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
                           {bucket.photos.map((photo) => {
                             const { timeHHmm } = toManilaDateParts(
                               photo.captured_at,
@@ -291,7 +135,7 @@ export function SharedGallery({
                                 key={photo.id}
                                 type="button"
                                 onClick={() => setActivePhotoId(photo.id)}
-                                className="pressable group overflow-hidden rounded-xl border border-border/80 bg-subtle/40 text-left shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/45 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-[var(--shadow-card-hover)]"
+                                className="pressable group min-w-0 overflow-hidden rounded-xl border border-border/80 bg-subtle/40 text-left shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/45 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-[var(--shadow-card-hover)]"
                               >
                                 <div className="relative aspect-[4/3] overflow-hidden bg-subtle">
                                   {photo.thumbUrl ? (
@@ -320,7 +164,7 @@ export function SharedGallery({
                                       </p>
                                     ) : null}
                                     {photo.caption ? (
-                                      <p className="line-clamp-2 text-xs text-foreground">
+                                      <p className="line-clamp-2 [overflow-wrap:anywhere] text-xs text-foreground">
                                         {photo.caption}
                                       </p>
                                     ) : null}
@@ -340,126 +184,12 @@ export function SharedGallery({
         ))}
       </div>
 
-      <dialog
-        ref={dialogRef}
-        {...({ closedby: "any" } as Record<string, string>)}
-        onClose={() => setActivePhotoId(null)}
-        aria-label="Shared photo viewer"
-        className="m-auto max-h-[92vh] w-[min(96vw,54rem)] overflow-y-auto rounded-2xl border border-border/80 bg-surface p-0 text-foreground shadow-2xl"
-      >
-        {activePhoto ? (
-          <div>
-            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-foreground">
-                  {activePhoto.authorName ?? "Intern"}
-                </p>
-                <p className="font-mono text-xs text-muted-foreground tabular-nums">
-                  {activeParts?.logDate} · {activeTime} PHT
-                  {activeIndex !== null
-                    ? ` · ${activeIndex + 1}/${allPhotos.length}`
-                    : ""}
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                {activePhoto.fullUrl || activePhoto.thumbUrl ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    onClick={() => void handleDownloadActive()}
-                    aria-label="Download photo"
-                    title="Download photo"
-                  >
-                    <Download className="h-4 w-4" aria-hidden="true" />
-                  </Button>
-                ) : null}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  disabled={activeIndex === null || activeIndex <= 0}
-                  onClick={() => {
-                    if (activeIndex !== null && activeIndex > 0) {
-                      const prev = allPhotos[activeIndex - 1];
-                      if (prev) setActivePhotoId(prev.id);
-                    }
-                  }}
-                  aria-label="Previous photo"
-                >
-                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  disabled={
-                    activeIndex === null || activeIndex >= allPhotos.length - 1
-                  }
-                  onClick={() => {
-                    if (
-                      activeIndex !== null &&
-                      activeIndex < allPhotos.length - 1
-                    ) {
-                      const next = allPhotos[activeIndex + 1];
-                      if (next) setActivePhotoId(next.id);
-                    }
-                  }}
-                  aria-label="Next photo"
-                >
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => dialogRef.current?.close()}
-                  aria-label="Close photo viewer"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </Button>
-              </div>
-            </div>
-
-            <div
-              onTouchStart={handleTouchStart}
-              onTouchEnd={handleTouchEnd}
-              className="flex max-h-[64vh] touch-pan-y items-center justify-center bg-zinc-950 p-3"
-            >
-              {activePhoto.fullUrl || activePhoto.thumbUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  key={activePhoto.id}
-                  src={activePhoto.fullUrl ?? activePhoto.thumbUrl}
-                  alt={activePhoto.caption || "Shared documentation photo"}
-                  decoding="async"
-                  className="max-h-[60vh] w-auto max-w-full rounded-lg object-contain"
-                />
-              ) : null}
-            </div>
-
-            <div className="space-y-2 p-4">
-              <p className="text-sm text-foreground">
-                {activePhoto.caption || (
-                  <span className="text-muted-foreground">No caption</span>
-                )}
-              </p>
-              {activePhoto.tags.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5">
-                  {activePhoto.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="rounded border border-border bg-secondary px-2 py-0.5 text-xs text-muted-foreground"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
-      </dialog>
+      <SharedPhotoLightbox
+        allPhotos={allPhotos}
+        activeIndex={activeIndex}
+        shareToken={shareToken}
+        onSelectPhotoId={setActivePhotoId}
+      />
     </>
   );
 }

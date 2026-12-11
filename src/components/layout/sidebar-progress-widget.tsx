@@ -2,6 +2,8 @@
 
 import { CheckCircle2, ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { getTodayInManila } from "@/lib/time";
 import type { OjtProgressSummary } from "@/lib/timeline/grouping";
 import { cn } from "@/lib/utils";
 
@@ -66,12 +68,31 @@ export function SidebarProgressWidget({
   todayManila,
   collapsed,
 }: SidebarProgressWidgetProps) {
+  const [liveToday, setLiveToday] = useState(todayManila);
   const roundedPercent = Math.round(progress.percentComplete);
+
+  useEffect(() => {
+    function syncToday() {
+      const current = getTodayInManila();
+      setLiveToday((prev) => (prev === current ? prev : current));
+    }
+    syncToday();
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        syncToday();
+      }
+    };
+    window.addEventListener("focus", syncToday);
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      window.removeEventListener("focus", syncToday);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, []);
 
   return (
     <Link
-      href={`/day/${todayManila}`}
-      prefetch={true}
+      href={`/day/${liveToday}`}
       title={`Log today · ${progress.totalRendered.toFixed(1)} / ${progress.requiredHours.toFixed(0)} hrs (${progress.percentComplete.toFixed(1)}%)`}
       className={cn(
         "group pressable block rounded-xl border border-border/80 bg-surface/90 shadow-[var(--shadow-card)] transition-colors hover:border-primary/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",

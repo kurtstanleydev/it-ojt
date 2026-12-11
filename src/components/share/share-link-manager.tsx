@@ -9,7 +9,7 @@ import {
   ShieldOff,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -61,7 +61,16 @@ export function ShareLinkManager({
   );
   const [createdUrl, setCreatedUrl] = useState<string | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
@@ -162,7 +171,13 @@ export function ShareLinkManager({
     try {
       await navigator.clipboard.writeText(createdUrl);
       setCopiedUrl(true);
-      setTimeout(() => setCopiedUrl(false), 2000);
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = setTimeout(() => {
+        setCopiedUrl(false);
+        copyTimerRef.current = null;
+      }, 2000);
     } catch {
       setErrorMessage("Clipboard access blocked. Copy the link directly from the field.");
     }
@@ -216,7 +231,7 @@ export function ShareLinkManager({
               onChange={(e) =>
                 setScopeType(e.target.value === "team" ? "team" : "intern")
               }
-              className="select-field block h-11 w-full rounded-xl border border-input px-3 text-sm text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 sm:h-10"
+              className="select-field block h-11 w-full rounded-xl border border-input px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 sm:h-10 sm:text-sm"
             >
               <option value="intern">Individual intern</option>
               <option value="team">Whole team</option>
@@ -228,11 +243,11 @@ export function ShareLinkManager({
           className={`grid grid-cols-1 gap-3.5 ${
             scopeType === "intern" && isAdmin && members.length > 1
               ? "sm:grid-cols-2 lg:grid-cols-4"
-              : "sm:grid-cols-3"
+              : "sm:grid-cols-2 lg:grid-cols-3"
           }`}
         >
           {scopeType === "intern" && isAdmin && members.length > 1 ? (
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <Label
                 htmlFor="share-target"
                 className="text-xs text-muted-foreground"
@@ -243,7 +258,7 @@ export function ShareLinkManager({
                 id="share-target"
                 value={targetUserId}
                 onChange={(e) => setTargetUserId(e.target.value)}
-                className="select-field block h-11 w-full rounded-xl border border-input px-3 text-sm text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 sm:h-10"
+                className="select-field block h-11 w-full rounded-xl border border-input px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 sm:h-10 sm:text-sm"
               >
                 {members.map((member) => (
                   <option key={member.id} value={member.id}>
@@ -254,7 +269,7 @@ export function ShareLinkManager({
             </div>
           ) : null}
 
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label
               htmlFor="share-from"
               className="text-xs text-muted-foreground"
@@ -270,7 +285,7 @@ export function ShareLinkManager({
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="share-to" className="text-xs text-muted-foreground">
               To
             </Label>
@@ -283,7 +298,7 @@ export function ShareLinkManager({
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label
               htmlFor="share-expiry"
               className="text-xs text-muted-foreground"
@@ -294,7 +309,7 @@ export function ShareLinkManager({
               id="share-expiry"
               value={expiresInDays}
               onChange={(e) => setExpiresInDays(e.target.value)}
-              className="select-field block h-11 w-full rounded-xl border border-input px-3 text-sm text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 sm:h-10"
+              className="select-field block h-11 w-full rounded-xl border border-input px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 sm:h-10 sm:text-sm"
             >
               <option value="7">7 days</option>
               <option value="30">30 days</option>
@@ -341,7 +356,7 @@ export function ShareLinkManager({
               readOnly
               value={createdUrl}
               aria-label="Generated share link URL"
-              className="font-mono text-xs"
+              className="font-mono text-base sm:text-xs"
             />
             <Button
               type="button"
@@ -390,7 +405,7 @@ export function ShareLinkManager({
                       {status.label}
                     </span>
                   </div>
-                  <p className="font-mono text-xs text-muted-foreground tabular-nums">
+                  <p className="[overflow-wrap:anywhere] font-mono text-xs text-muted-foreground tabular-nums">
                     {link.scope_type === "team"
                       ? "All Team"
                       : link.target_user_name ?? "Intern"}

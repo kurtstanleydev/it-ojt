@@ -19,7 +19,7 @@ export function PrintableReport({
   const supervisorName = report.supervisorName.trim();
 
   return (
-    <article className="surface-card space-y-8 p-6 print:rounded-none print:border-0 print:bg-white print:p-0 print:shadow-none sm:p-8">
+    <article className="surface-card space-y-8 p-4 print:rounded-none print:border-0 print:bg-white print:p-0 print:shadow-none sm:p-8">
       <header className="space-y-5 border-b-2 border-foreground/80 pb-5 print:border-zinc-900">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1">
@@ -51,12 +51,12 @@ export function PrintableReport({
           </div>
         </div>
 
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border print:grid-cols-4 print:border-zinc-300 print:bg-zinc-300 sm:grid-cols-4">
-          <div className="bg-canvas p-3 print:bg-white">
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border print:grid-cols-4 print:border-zinc-300 print:bg-zinc-300 lg:grid-cols-4">
+          <div className="min-w-0 bg-canvas p-3 print:bg-white">
             <dt className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground print:text-zinc-600">
               {showAuthorColumn ? "Scope" : "Intern"}
             </dt>
-            <dd className="mt-1 text-sm font-semibold text-foreground print:text-zinc-950">
+            <dd className="mt-1 truncate text-sm font-semibold text-foreground print:text-zinc-950">
               {report.subjectName}
             </dd>
           </div>
@@ -115,7 +115,7 @@ export function PrintableReport({
           </p>
         ) : (
           <>
-            <div className="space-y-2.5 md:hidden print:hidden">
+            <div className="space-y-2.5 lg:hidden print:hidden">
               {flatLogs.map((log) => (
                 <div
                   key={log.id}
@@ -125,7 +125,7 @@ export function PrintableReport({
                     <span className="font-semibold text-foreground">
                       {formatDayHeading(log.log_date)}
                     </span>
-                    <span className="rounded-full bg-accent-soft px-2 py-0.5 font-mono font-semibold text-primary tabular-nums">
+                    <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 font-mono font-semibold text-primary tabular-nums">
                       {log.rendered_hours.toFixed(1)} hrs
                     </span>
                   </div>
@@ -138,7 +138,7 @@ export function PrintableReport({
                       : "Shift not recorded"}
                   </p>
                   {log.summary ? (
-                    <p className="mt-2 leading-relaxed text-foreground">
+                    <p className="mt-2 [overflow-wrap:anywhere] leading-relaxed text-foreground">
                       {log.summary}
                     </p>
                   ) : null}
@@ -152,7 +152,7 @@ export function PrintableReport({
               </div>
             </div>
 
-            <div className="hidden overflow-x-auto rounded-lg border border-border print:block print:border-zinc-300 md:block">
+            <div className="hidden overflow-x-auto rounded-lg border border-border print:block print:border-zinc-300 lg:block">
               <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-border bg-secondary text-[11px] font-semibold uppercase tracking-wider text-foreground print:border-zinc-300 print:bg-zinc-100 print:text-zinc-900">
@@ -184,7 +184,7 @@ export function PrintableReport({
                     <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-xs font-semibold text-foreground tabular-nums print:text-zinc-900">
                       {log.rendered_hours.toFixed(2)}
                     </td>
-                    <td className="px-3 py-2.5 text-xs leading-relaxed text-foreground print:text-zinc-900">
+                    <td className="px-3 py-2.5 [overflow-wrap:anywhere] text-xs leading-relaxed text-foreground print:text-zinc-900">
                       {log.summary || "—"}
                     </td>
                   </tr>
@@ -255,12 +255,13 @@ export function PrintableReport({
                           {photo.thumbUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
+                              data-report-photo="true"
                               src={photo.thumbUrl}
                               alt={
                                 photo.caption ||
                                 `Documentation photo at ${timeLabel}`
                               }
-                              loading="eager"
+                              loading="lazy"
                               decoding="async"
                               className="h-full w-full object-cover"
                             />
@@ -274,7 +275,7 @@ export function PrintableReport({
                               : ""}
                           </p>
                           {photo.caption ? (
-                            <p className="text-foreground print:text-zinc-900">
+                            <p className="[overflow-wrap:anywhere] text-foreground print:text-zinc-900">
                               {photo.caption}
                             </p>
                           ) : null}

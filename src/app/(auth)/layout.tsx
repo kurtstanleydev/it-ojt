@@ -18,28 +18,30 @@ export default async function AuthLayout({ children }: AuthLayoutProps) {
       data-accent={settings.accent_preset}
       className="relative flex min-h-dvh w-full flex-col overflow-x-clip bg-sidebar text-foreground lg:flex-row lg:gap-3.5 lg:p-3.5"
     >
-      {/* Mobile / Tablet Sunlit Team Hero */}
-      <div className="relative h-60 w-full shrink-0 overflow-hidden bg-zinc-900 sm:h-72 lg:hidden">
+      {/* Responsive Sunlit Team Hero (single <img> node across mobile + desktop) */}
+      <aside className="relative h-60 w-full shrink-0 overflow-hidden bg-zinc-900 sm:h-72 lg:flex lg:h-auto lg:w-[52%] lg:flex-col lg:justify-between lg:rounded-3xl lg:shadow-[var(--shadow-card-hover)] xl:w-[54%]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/images/auth-team-hero.webp"
           alt="IT OJT team outdoors at golden hour"
           fetchPriority="high"
-          className="h-full w-full object-cover object-[center_34%]"
+          decoding="async"
+          className="absolute inset-0 h-full w-full object-cover object-[center_34%] lg:object-[center_36%]"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/70 via-black/30 to-transparent"
+          className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/70 via-black/30 to-transparent lg:h-32 lg:from-black/55 lg:via-black/20"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/45 to-transparent"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/45 to-transparent lg:h-60 lg:from-black/80 lg:via-black/35"
         />
 
-        <header className="absolute inset-x-0 top-0 flex h-16 items-center justify-between gap-2 px-4 sm:px-6">
+        {/* Mobile / Tablet Top Header */}
+        <header className="relative z-10 flex h-16 items-center justify-between gap-2 px-4 sm:px-6 lg:hidden">
           <Link
             href="/"
-            className="inline-flex min-h-10 min-w-0 items-center gap-2 rounded-xl bg-black/40 px-2.5 py-1.5 text-white backdrop-blur-md transition-opacity hover:opacity-90"
+            className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-xl bg-black/40 px-2.5 py-1.5 text-white backdrop-blur-md transition-opacity hover:opacity-90"
           >
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
               <BrandMark className="h-4 w-4" />
@@ -52,27 +54,9 @@ export default async function AuthLayout({ children }: AuthLayoutProps) {
             <ThemeToggle />
           </div>
         </header>
-      </div>
 
-      {/* Desktop Sunlit Editorial Showcase Panel */}
-      <aside className="relative hidden overflow-hidden rounded-3xl bg-zinc-900 shadow-[var(--shadow-card-hover)] lg:flex lg:w-[52%] lg:shrink-0 lg:flex-col lg:justify-between xl:w-[54%]">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/images/auth-team-hero.webp"
-          alt="IT OJT team outdoors at golden hour"
-          fetchPriority="high"
-          className="absolute inset-0 h-full w-full object-cover object-[center_36%]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/55 via-black/20 to-transparent"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-60 bg-gradient-to-t from-black/80 via-black/35 to-transparent"
-        />
-
-        <div className="relative z-10 flex items-center justify-between p-6 xl:p-7">
+        {/* Desktop Showcase Top Brand */}
+        <div className="relative z-10 hidden items-center justify-between p-6 lg:flex xl:p-7">
           <Link
             href="/"
             className="inline-flex min-w-0 items-center gap-2.5 rounded-xl bg-black/30 px-3 py-2 text-white backdrop-blur-md transition-opacity hover:opacity-90"
@@ -93,7 +77,8 @@ export default async function AuthLayout({ children }: AuthLayoutProps) {
           </Link>
         </div>
 
-        <div className="relative z-10 max-w-lg space-y-2.5 p-7 text-white xl:p-9">
+        {/* Desktop Showcase Editorial Copy */}
+        <div className="relative z-10 hidden max-w-lg space-y-2.5 p-7 text-white lg:block xl:p-9">
           <span className="inline-flex items-center rounded-full border border-white/25 bg-white/15 px-3 py-1 text-[11px] font-medium tracking-wide text-white backdrop-blur-md">
             Private OJT Workspace
           </span>

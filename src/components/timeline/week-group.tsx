@@ -47,7 +47,7 @@ export function WeekGroup({
           {week.isPartial ? (
             <Link
               href={`/?${weekParams.toString()}`}
-              className="inline-flex items-center gap-0.5 text-xs font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-primary hover:underline"
+              className="inline-flex min-h-11 items-center gap-0.5 rounded-md px-1 text-xs font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-primary hover:underline sm:min-h-0 sm:px-0"
             >
               Full week
               <ArrowUpRight className="h-3 w-3" aria-hidden="true" />

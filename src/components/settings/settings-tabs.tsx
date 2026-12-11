@@ -36,12 +36,17 @@ export function SettingsTabs({
   workspacePanel,
   teamPanel,
 }: SettingsTabsProps) {
-  const [activeTab, setActiveTab] = useState<SettingsTabId>(() =>
-    parseTabParam(initialTab, isAdmin),
-  );
+  const defaultTab = parseTabParam(initialTab, isAdmin);
+  const [selection, setSelection] = useState<{
+    tab: SettingsTabId;
+    forInitialTab: string | undefined;
+  }>({ tab: defaultTab, forInitialTab: initialTab });
+
+  const activeTab =
+    selection.forInitialTab === initialTab ? selection.tab : defaultTab;
 
   function selectTab(id: SettingsTabId) {
-    setActiveTab(id);
+    setSelection({ tab: id, forInitialTab: initialTab });
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
       if (id === "profile") {
@@ -85,7 +90,7 @@ export function SettingsTabs({
               aria-selected={isActive}
               onClick={() => selectTab(id)}
               className={cn(
-                "pressable inline-flex h-10 items-center justify-center gap-2 rounded-lg px-3.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:justify-start sm:text-[13px]",
+                "pressable inline-flex h-11 items-center justify-center gap-2 rounded-lg px-3.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:justify-start sm:text-[13px]",
                 isActive
                   ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
                   : "text-muted-foreground hover:text-foreground",

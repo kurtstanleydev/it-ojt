@@ -9,7 +9,7 @@ import {
   Users,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useEffect, useTransition } from "react";
 import { ZipDownloadButton } from "@/components/export/zip-download-button";
 import { Button } from "@/components/ui/button";
 import type { ZipPhotoDescriptor } from "@/lib/media/zip-builder";
@@ -28,23 +28,42 @@ interface ReportExportActionsProps {
   ojtStartDate: string | null;
 }
 
+function promoteReportImagesToEager() {
+  const imgs = document.querySelectorAll<HTMLImageElement>(
+    "img[data-report-photo]",
+  );
+  imgs.forEach((img) => {
+    if (img.loading === "lazy") {
+      img.loading = "eager";
+    }
+  });
+}
+
 export function ReportExportActions({
   zipPhotos,
   zipFilename,
   ojtStartDate,
 }: ReportExportActionsProps) {
+  useEffect(() => {
+    window.addEventListener("beforeprint", promoteReportImagesToEager);
+    return () => {
+      window.removeEventListener("beforeprint", promoteReportImagesToEager);
+    };
+  }, []);
+
+  function handlePrint() {
+    promoteReportImagesToEager();
+    window.print();
+  }
+
   return (
-    <div className="no-print flex flex-wrap items-center gap-2">
+    <div className="no-print flex flex-wrap items-start gap-2">
       <ZipDownloadButton
         photos={zipPhotos}
         zipFilename={zipFilename}
         ojtStartDate={ojtStartDate}
       />
-      <Button
-        type="button"
-        size="sm"
-        onClick={() => window.print()}
-      >
+      <Button type="button" size="sm" onClick={handlePrint}>
         <Printer className="h-4 w-4" aria-hidden="true" />
         Print / PDF
       </Button>
@@ -147,7 +166,7 @@ export function ReportControls({
               aria-pressed={scope === "mine"}
               onClick={() => navigate({ scope: "mine", memberId: null })}
               className={cn(
-                "pressable inline-flex h-10 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3",
+                "pressable inline-flex h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3",
                 scope === "mine"
                   ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
                   : "text-muted-foreground hover:text-foreground",
@@ -161,7 +180,7 @@ export function ReportControls({
               aria-pressed={scope === "team"}
               onClick={() => navigate({ scope: "team" })}
               className={cn(
-                "pressable inline-flex h-10 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3",
+                "pressable inline-flex h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3",
                 scope === "team"
                   ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
                   : "text-muted-foreground hover:text-foreground",
@@ -182,7 +201,7 @@ export function ReportControls({
               aria-pressed={mode === "week"}
               onClick={() => navigate({ mode: "week" })}
               className={cn(
-                "pressable h-10 rounded-lg px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3",
+                "pressable h-11 rounded-lg px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3",
                 mode === "week"
                   ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
                   : "text-muted-foreground hover:text-foreground",
@@ -195,7 +214,7 @@ export function ReportControls({
               aria-pressed={mode === "month"}
               onClick={() => navigate({ mode: "month" })}
               className={cn(
-                "pressable h-10 rounded-lg px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3",
+                "pressable h-11 rounded-lg px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3",
                 mode === "month"
                   ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
                   : "text-muted-foreground hover:text-foreground",
@@ -210,7 +229,7 @@ export function ReportControls({
               aria-label="Filter report by teammate"
               value={memberId ?? ""}
               onChange={(e) => navigate({ memberId: e.target.value || null })}
-              className="select-field h-11 w-full rounded-xl border border-border/90 px-3 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:w-auto"
+              className="select-field h-11 w-full rounded-xl border border-border/90 px-3 text-base font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:w-auto sm:text-xs"
             >
               <option value="">All teammates ({members.length})</option>
               {members.map((member) => (
@@ -256,30 +275,30 @@ export function ReportControls({
             </button>
           </div>
 
-          <div className="flex w-full items-center gap-1.5 sm:w-auto sm:justify-end">
-            <div className="inline-flex h-11 flex-1 items-center rounded-xl border border-border/80 bg-surface p-1 shadow-[var(--shadow-card)] sm:h-9 sm:flex-initial">
+          <div className="flex w-full min-w-0 items-center gap-1.5 sm:w-auto sm:justify-end">
+            <div className="inline-flex h-11 min-w-0 flex-1 items-center rounded-xl border border-border/80 bg-surface p-0.5 shadow-[var(--shadow-card)] sm:h-9 sm:flex-initial sm:p-1">
               <button
                 type="button"
                 onClick={() => handleStep(-1)}
                 aria-label={mode === "month" ? "Previous month" : "Previous week"}
-                className="pressable inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7 sm:w-7"
+                className="pressable inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7 sm:w-7"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
-              <span className="inline-flex min-w-32 flex-1 items-center justify-center gap-1.5 px-2.5 text-center text-xs font-semibold text-foreground tabular-nums sm:min-w-36 sm:flex-initial sm:text-[13px]">
+              <span className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 px-1.5 text-center text-xs font-semibold text-foreground tabular-nums sm:min-w-36 sm:flex-initial sm:px-2.5 sm:text-[13px]">
                 {isPending ? (
                   <Loader2
-                    className="h-3.5 w-3.5 animate-spin text-primary"
+                    className="h-3.5 w-3.5 shrink-0 animate-spin text-primary"
                     aria-hidden="true"
                   />
                 ) : null}
-                {periodLabel}
+                <span className="truncate">{periodLabel}</span>
               </span>
               <button
                 type="button"
                 onClick={() => handleStep(1)}
                 aria-label={mode === "month" ? "Next month" : "Next week"}
-                className="pressable inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7 sm:w-7"
+                className="pressable inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7 sm:w-7"
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -291,7 +310,7 @@ export function ReportControls({
                 variant="outline"
                 size="sm"
                 onClick={handleJumpCurrent}
-                className="px-3.5"
+                className="shrink-0 px-3"
               >
                 Today
               </Button>

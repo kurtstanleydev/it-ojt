@@ -10,7 +10,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,7 +29,16 @@ export function InviteCodeManager() {
   const router = useRouter();
   const [newInviteCode, setNewInviteCode] = useState("");
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
   const [statusMessage, setStatusMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -47,7 +56,13 @@ export function InviteCodeManager() {
     try {
       await navigator.clipboard.writeText(newInviteCode.trim());
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = setTimeout(() => {
+        setCopied(false);
+        copyTimerRef.current = null;
+      }, 2000);
     } catch {
       setErrorMessage("Clipboard access blocked. Copy the code from the field.");
     }
@@ -126,7 +141,7 @@ export function InviteCodeManager() {
               value={newInviteCode}
               onChange={(e) => setNewInviteCode(e.target.value)}
               placeholder="OJT-XXXX-XXXX"
-              className="font-mono text-[13px]"
+              className="font-mono text-base sm:text-[13px]"
             />
             <Button
               type="button"

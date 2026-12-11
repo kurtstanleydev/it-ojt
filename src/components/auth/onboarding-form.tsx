@@ -114,7 +114,7 @@ export function OnboardingForm({
             value={inviteCode}
             onChange={(e) => setInviteCode(e.target.value)}
             placeholder="e.g., IT-OJT-2026"
-            className="font-mono text-[13px]"
+            className="font-mono text-base sm:text-[13px]"
           />
         </div>
 

@@ -117,8 +117,8 @@ export function ProfileSettingsForm({
         ) : null}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="space-y-1.5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="min-w-0 space-y-1.5 sm:col-span-2 lg:col-span-1">
           <Label htmlFor="settings-name" className="text-xs text-muted-foreground">
             Full name
           </Label>

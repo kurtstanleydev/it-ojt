@@ -20,6 +20,10 @@ import {
 } from "react";
 import { PhotoEditForm } from "@/components/timeline/photo-edit-form";
 import { Button } from "@/components/ui/button";
+import {
+  downloadSignedPhoto,
+  fetchSignedFullUrls,
+} from "@/lib/media/download-photo";
 import { toManilaDateParts } from "@/lib/time";
 import type { TimelinePhotoItem } from "@/lib/timeline/grouping";
 
@@ -61,9 +65,68 @@ export function PhotoLightbox({
   const [timeValue, setTimeValue] = useState("09:00");
   const [isMutating, setIsMutating] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [signedFullById, setSignedFullById] = useState<Record<string, string>>({});
+  const [failedSrcById, setFailedSrcById] = useState<Record<string, "full" | "all">>({});
+  const inFlightSignRef = useRef<Set<string>>(new Set());
 
   const effectivePresets =
     presetTags && presetTags.length > 0 ? presetTags : FALLBACK_PRESETS;
+
+  const resolvedFullUrl = photo
+    ? (signedFullById[photo.id] ?? photo.fullUrl)
+    : undefined;
+  const failedState = photo ? failedSrcById[photo.id] : undefined;
+  const displaySrc = photo
+    ? failedState === "all"
+      ? undefined
+      : failedState === "full"
+        ? photo.thumbUrl
+        : (resolvedFullUrl ?? photo.thumbUrl)
+    : undefined;
+
+  async function requestFreshFullUrl(photoId: string): Promise<string | null> {
+    if (inFlightSignRef.current.has(photoId)) {
+      return null;
+    }
+    inFlightSignRef.current.add(photoId);
+    try {
+      const resolved = await fetchSignedFullUrls([photoId]);
+      const url = resolved[photoId] ?? null;
+      if (url) {
+        setSignedFullById((prev) => ({ ...prev, [photoId]: url }));
+        setFailedSrcById((prev) => {
+          if (!prev[photoId]) return prev;
+          const next = { ...prev };
+          delete next[photoId];
+          return next;
+        });
+      }
+      return url;
+    } catch {
+      return null;
+    } finally {
+      inFlightSignRef.current.delete(photoId);
+    }
+  }
+
+  useEffect(() => {
+    if (!photo || photo.fullUrl || signedFullById[photo.id]) {
+      return;
+    }
+    const photoId = photo.id;
+    const controller = new AbortController();
+    fetchSignedFullUrls([photoId], { signal: controller.signal })
+      .then((resolved) => {
+        const url = resolved[photoId];
+        if (url && !controller.signal.aborted) {
+          setSignedFullById((prev) => ({ ...prev, [photoId]: url }));
+        }
+      })
+      .catch(() => {
+        // Soft fallback to thumbnail already rendered.
+      });
+    return () => controller.abort();
+  }, [photo, signedFullById]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -108,6 +171,7 @@ export function PhotoLightbox({
     if (activeIndex === null) return;
 
     function handleKeyDown(event: KeyboardEvent) {
+      if (isEditing) return;
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
       if (event.key === "ArrowLeft" && activeIndex !== null && activeIndex > 0) {
@@ -131,7 +195,7 @@ export function PhotoLightbox({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeIndex, onNavigate, photos.length]);
+  }, [activeIndex, isEditing, onNavigate, photos.length]);
 
   function openEditMode(target: TimelinePhotoItem) {
     const parts = toManilaDateParts(target.captured_at);
@@ -177,7 +241,14 @@ export function PhotoLightbox({
   }
 
   function handleTouchStart(event: ReactTouchEvent<HTMLDivElement>) {
-    if (event.touches.length !== 1) return;
+    if (event.touches.length !== 1) {
+      swipeRef.current = null;
+      return;
+    }
+    if ((window.visualViewport?.scale ?? 1) > 1.05) {
+      swipeRef.current = null;
+      return;
+    }
     const touch = event.touches[0];
     if (!touch) return;
     swipeRef.current = { x: touch.clientX, y: touch.clientY, time: Date.now() };
@@ -187,6 +258,7 @@ export function PhotoLightbox({
     const start = swipeRef.current;
     swipeRef.current = null;
     if (!start || event.changedTouches.length === 0) return;
+    if ((window.visualViewport?.scale ?? 1) > 1.05) return;
     const end = event.changedTouches[0];
     if (!end) return;
     const dx = end.clientX - start.x;
@@ -194,7 +266,7 @@ export function PhotoLightbox({
     if (Math.abs(dx) < Math.abs(dy) * 1.2) return;
     const elapsed = Math.max(1, Date.now() - start.time);
     const velocity = Math.abs(dx) / elapsed;
-    if (Math.abs(dx) >= 56 || velocity > 0.25) {
+    if (Math.abs(dx) >= 56 || (Math.abs(dx) >= 28 && velocity > 0.3)) {
       stepPhoto(dx < 0 ? 1 : -1);
     }
   }
@@ -287,49 +359,50 @@ export function PhotoLightbox({
         onClose();
       }}
       aria-label="Photo details"
-      className="m-auto max-h-[92vh] w-[min(96vw,56rem)] overflow-y-auto rounded-2xl border border-border/80 bg-surface p-0 text-foreground shadow-2xl"
+      className="m-auto max-h-[92dvh] w-[min(calc(100vw-1rem-env(safe-area-inset-left)-env(safe-area-inset-right)),56rem)] overflow-y-auto rounded-2xl border border-border/80 bg-surface p-0 text-foreground shadow-2xl"
     >
       {photo ? (
         <div className="flex flex-col">
-          <div className="flex items-center justify-between gap-2 border-b border-border/80 px-4 py-3">
-            <div className="min-w-0">
+          <div className="flex items-center justify-between gap-2 border-b border-border/80 px-3.5 py-2.5 sm:px-4 sm:py-3">
+            <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-foreground">
                 {photo.authorName ?? "Intern"}
               </p>
-              <p className="font-mono text-xs text-muted-foreground tabular-nums">
+              <p className="truncate font-mono text-xs text-muted-foreground tabular-nums">
                 {displayParts?.logDate} · {displayTime} PHT
-                {activeIndex !== null ? ` · ${activeIndex + 1} / ${photos.length}` : ""}
+                {activeIndex !== null ? ` · ${activeIndex + 1}/${photos.length}` : ""}
               </p>
             </div>
-            <div className="flex items-center gap-1">
-              {photo.fullUrl ? (
+            <div className="flex shrink-0 items-center gap-1">
+              {resolvedFullUrl || photo.thumbUrl ? (
                 <Button
                   type="button"
                   variant="outline"
                   size="icon"
                   onClick={async () => {
-                    if (!photo.fullUrl) {
+                    const targetUrl =
+                      resolvedFullUrl ??
+                      (await requestFreshFullUrl(photo.id)) ??
+                      photo.thumbUrl;
+                    if (!targetUrl) {
                       return;
                     }
                     const filename = `${displayParts?.logDate ?? photo.log_date}_${displayParts?.timeHHmm ?? "photo"}.webp`;
                     try {
-                      const res = await fetch(photo.fullUrl);
-                      const blob = await res.blob();
-                      const objectUrl = URL.createObjectURL(blob);
-                      const a = document.createElement("a");
-                      a.href = objectUrl;
-                      a.download = filename;
-                      document.body.appendChild(a);
-                      a.click();
-                      a.remove();
-                      URL.revokeObjectURL(objectUrl);
+                      await downloadSignedPhoto({
+                        initialUrl: targetUrl,
+                        filename,
+                        refreshUrl: () => requestFreshFullUrl(photo.id),
+                      });
                     } catch {
-                      window.open(photo.fullUrl, "_blank", "noopener,noreferrer");
+                      setErrorMessage(
+                        "Unable to download photo right now. Please refresh.",
+                      );
                     }
                   }}
                   aria-label="Download photo"
                   title="Download photo"
-                  className="h-10 w-10 rounded-xl sm:h-9 sm:w-9"
+                  className="h-11 w-11 rounded-xl sm:h-9 sm:w-9"
                 >
                   <Download className="h-4 w-4" aria-hidden="true" />
                 </Button>
@@ -341,7 +414,7 @@ export function PhotoLightbox({
                 disabled={activeIndex === null || activeIndex <= 0}
                 onClick={() => stepPhoto(-1)}
                 aria-label="Previous photo"
-                className="h-10 w-10 rounded-xl sm:h-9 sm:w-9"
+                className="h-11 w-11 rounded-xl sm:h-9 sm:w-9"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </Button>
@@ -352,7 +425,7 @@ export function PhotoLightbox({
                 disabled={activeIndex === null || activeIndex >= photos.length - 1}
                 onClick={() => stepPhoto(1)}
                 aria-label="Next photo"
-                className="h-10 w-10 rounded-xl sm:h-9 sm:w-9"
+                className="h-11 w-11 rounded-xl sm:h-9 sm:w-9"
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </Button>
@@ -362,7 +435,7 @@ export function PhotoLightbox({
                 size="icon"
                 onClick={() => dialogRef.current?.close()}
                 aria-label="Close lightbox"
-                className="h-10 w-10 rounded-xl sm:h-9 sm:w-9"
+                className="h-11 w-11 rounded-xl sm:h-9 sm:w-9"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </Button>
@@ -372,19 +445,27 @@ export function PhotoLightbox({
           <div
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
-            className="flex max-h-[62vh] min-h-[240px] items-center justify-center bg-zinc-950 p-2 sm:p-4"
+            className="flex max-h-[60dvh] min-h-[160px] items-center justify-center bg-zinc-950 p-2 [touch-action:pan-y_pinch-zoom] sm:min-h-[240px] sm:p-4"
           >
-            {photo.fullUrl || photo.thumbUrl ? (
+            {displaySrc ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                key={photo.id}
-                src={photo.fullUrl ?? photo.thumbUrl}
+                key={`${photo.id}-${displaySrc}`}
+                src={displaySrc}
                 alt={photo.caption || `Photo from ${photo.log_date}`}
                 decoding="async"
-                className="max-h-[58vh] w-auto max-w-full rounded-lg object-contain"
+                onError={() => {
+                  if (displaySrc === resolvedFullUrl && photo.thumbUrl && displaySrc !== photo.thumbUrl) {
+                    setFailedSrcById((prev) => ({ ...prev, [photo.id]: "full" }));
+                    void requestFreshFullUrl(photo.id);
+                  } else {
+                    setFailedSrcById((prev) => ({ ...prev, [photo.id]: "all" }));
+                  }
+                }}
+                className="max-h-[56dvh] w-auto max-w-full rounded-lg object-contain"
               />
             ) : (
-              <div className="py-16 text-sm text-zinc-400">Image unavailable</div>
+              <div className="py-12 text-sm text-zinc-400">Image unavailable</div>
             )}
           </div>
 
@@ -419,8 +500,8 @@ export function PhotoLightbox({
               />
             ) : (
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="space-y-2">
-                  <p className="text-sm text-foreground">
+                <div className="min-w-0 space-y-2">
+                  <p className="[overflow-wrap:anywhere] text-sm text-foreground">
                     {photo.caption || <span className="text-muted-foreground">No caption</span>}
                   </p>
                   {photo.tags.length > 0 ? (

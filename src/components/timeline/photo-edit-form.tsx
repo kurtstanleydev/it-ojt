@@ -58,8 +58,8 @@ export function PhotoEditForm({
 
   return (
     <form onSubmit={onSubmit} className="space-y-3.5">
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1">
+      <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
+        <div className="min-w-0 space-y-1">
           <Label htmlFor="lb-date" className="text-xs text-muted-foreground">
             Date
           </Label>
@@ -69,10 +69,10 @@ export function PhotoEditForm({
             required
             value={logDate}
             onChange={(e) => onLogDateChange(e.target.value)}
-            className="font-mono text-xs tabular-nums"
+            className="font-mono text-base tabular-nums sm:text-xs"
           />
         </div>
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1">
           <Label htmlFor="lb-time" className="text-xs text-muted-foreground">
             Time
           </Label>
@@ -82,7 +82,7 @@ export function PhotoEditForm({
             required
             value={timeValue}
             onChange={(e) => onTimeValueChange(e.target.value)}
-            className="font-mono text-xs tabular-nums"
+            className="font-mono text-base tabular-nums sm:text-xs"
           />
         </div>
       </div>
@@ -117,7 +117,7 @@ export function PhotoEditForm({
                 aria-pressed={selected}
                 onClick={() => onToggleTag(preset)}
                 className={cn(
-                  "min-h-9 rounded-lg border px-2.5 text-xs font-medium transition-[transform,color,background-color,border-color] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8",
+                  "min-h-11 rounded-lg border px-2.5 text-xs font-medium transition-[transform,color,background-color,border-color] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8",
                   selected
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-subtle text-muted-foreground hover:text-foreground",
@@ -132,7 +132,7 @@ export function PhotoEditForm({
               key={custom}
               type="button"
               onClick={() => onToggleTag(custom)}
-              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground transition-[transform,opacity] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8"
+              className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground transition-[transform,opacity] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8"
             >
               {custom}
               <X className="h-3 w-3" aria-hidden="true" />
@@ -149,7 +149,7 @@ export function PhotoEditForm({
             onKeyDown={handleCustomTagKeyDown}
             disabled={tags.length >= MAX_TAGS}
             placeholder="Custom tag..."
-            className="h-9 text-xs"
+            className="h-11 text-base sm:h-9 sm:text-xs"
           />
           <Button
             type="button"
@@ -157,7 +157,7 @@ export function PhotoEditForm({
             size="sm"
             disabled={tags.length >= MAX_TAGS || !customTagInput.trim()}
             onClick={onAddCustomTag}
-            className="h-9 shrink-0"
+            className="h-11 shrink-0 sm:h-9"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             Add

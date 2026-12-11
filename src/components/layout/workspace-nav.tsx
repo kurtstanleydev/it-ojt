@@ -142,6 +142,12 @@ export function WorkspaceNav({
       if (event.key !== "[" || event.metaKey || event.ctrlKey || event.altKey) {
         return;
       }
+      if (
+        !window.matchMedia("(min-width: 768px)").matches ||
+        document.querySelector("dialog[open]")
+      ) {
+        return;
+      }
       const target = event.target as HTMLElement | null;
       if (
         target &&
@@ -180,13 +186,13 @@ export function WorkspaceNav({
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-sidebar text-foreground print:block print:h-auto print:min-h-0 print:overflow-visible print:bg-white md:h-screen md:flex-row md:overflow-hidden">
+    <div className="flex min-h-dvh flex-col bg-sidebar text-foreground print:block print:h-auto print:min-h-0 print:overflow-visible print:bg-white md:h-dvh md:flex-row md:overflow-hidden">
       {/* Desktop collapsible sidebar */}
       <aside
         aria-label="Workspace sidebar"
         className={cn(
           "no-print hidden shrink-0 flex-col justify-between bg-sidebar transition-[width] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none md:flex md:h-full",
-          collapsed ? "w-[74px]" : "w-[264px]",
+          collapsed ? "w-[74px]" : "w-[224px] lg:w-[264px]",
         )}
       >
         <div className="flex flex-col gap-5 p-3.5">
@@ -199,7 +205,6 @@ export function WorkspaceNav({
           >
             <Link
               href="/"
-              prefetch={true}
               title={workspaceName}
               className="group flex min-w-0 items-center gap-2.5 rounded-lg py-1 text-foreground transition-opacity hover:opacity-90"
             >
@@ -225,7 +230,7 @@ export function WorkspaceNav({
               onClick={toggleSidebar}
               aria-label={collapsed ? "Expand sidebar ([)" : "Collapse sidebar ([)"}
               title={collapsed ? "Expand sidebar ([)" : "Collapse sidebar ([)"}
-              className="pressable inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="pressable inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-8 lg:w-8"
             >
               {collapsed ? (
                 <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
@@ -246,7 +251,6 @@ export function WorkspaceNav({
                 <Link
                   key={href}
                   href={href}
-                  prefetch={true}
                   aria-current={active ? "page" : undefined}
                   aria-label={collapsed ? label : undefined}
                   className={cn(
@@ -302,7 +306,6 @@ export function WorkspaceNav({
           >
             <Link
               href="/settings"
-              prefetch={true}
               title={fullName}
               className="flex min-w-0 flex-1 items-center gap-2 rounded-lg py-0.5 transition-opacity hover:opacity-85"
             >
@@ -339,7 +342,7 @@ export function WorkspaceNav({
                 disabled={isSigningOut}
                 aria-label="Sign out"
                 title="Sign out"
-                className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                className="h-10 w-10 text-muted-foreground hover:text-foreground lg:h-8 lg:w-8"
               >
                 {isSigningOut ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -356,7 +359,6 @@ export function WorkspaceNav({
       <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border/80 bg-sidebar/90 px-4 backdrop-blur-md md:hidden">
         <Link
           href="/"
-          prefetch={true}
           className="flex min-h-11 min-w-0 items-center gap-2.5 text-foreground"
         >
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
@@ -371,7 +373,6 @@ export function WorkspaceNav({
           <ThemeToggle />
           <Link
             href="/settings"
-            prefetch={true}
             aria-label="Profile and settings"
             title={fullName}
             className="pressable inline-flex h-11 w-11 items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -388,7 +389,7 @@ export function WorkspaceNav({
 
       {/* Inset Workspace Main Canvas */}
       <div className="flex min-w-0 flex-1 flex-col print:block print:h-auto print:overflow-visible print:p-0 md:h-full md:py-2.5 md:pr-2.5">
-        <main className="flex-1 bg-canvas pb-24 print:block print:h-auto print:overflow-visible print:rounded-none print:border-0 print:bg-white print:p-0 print:shadow-none md:h-full md:overflow-y-auto md:rounded-2xl md:border md:border-border/80 md:pb-0 md:shadow-[var(--shadow-shell)]">
+        <main className="flex-1 bg-canvas pb-[calc(5.5rem+env(safe-area-inset-bottom))] print:block print:h-auto print:overflow-visible print:rounded-none print:border-0 print:bg-white print:p-0 print:shadow-none md:h-full md:overflow-y-auto md:rounded-2xl md:border md:border-border/80 md:pb-0 md:shadow-[var(--shadow-shell)]">
           <div className="mx-auto w-full max-w-5xl px-4 py-5 print:max-w-none print:p-0 sm:px-7 sm:py-8 lg:px-10">
             {children}
           </div>
@@ -407,7 +408,6 @@ export function WorkspaceNav({
               <Link
                 key={href}
                 href={href}
-                prefetch={true}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "pressable relative flex min-h-14 flex-col items-center justify-center gap-1 px-2 text-[11px] font-medium",

@@ -156,12 +156,14 @@ export function DailyLogForm({
       }
 
       const savedHours = Number(renderedHours || 0);
+      const trimmedSummary = summary.trim();
+      setSummary(trimmedSummary);
       setSavedSnapshot({
         timeIn,
         timeOut,
         breakMinutes,
         renderedHours,
-        summary: summary.trim(),
+        summary: trimmedSummary,
       });
       setStatusMessage(`Saved · ${savedHours.toFixed(1)} hrs logged`);
       setIsSaving(false);
@@ -206,7 +208,7 @@ export function DailyLogForm({
                   onClick={() =>
                     applyShiftPreset(preset.timeIn, preset.timeOut)
                   }
-                  className="pressable inline-flex h-9 items-center rounded-lg border border-border bg-subtle/70 px-2.5 font-mono text-[11px] font-medium text-muted-foreground tabular-nums hover:border-primary/40 hover:bg-accent-soft hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7"
+                  className="pressable inline-flex h-11 items-center rounded-lg border border-border bg-subtle/70 px-2.5 font-mono text-xs font-medium text-muted-foreground tabular-nums hover:border-primary/40 hover:bg-accent-soft hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7 sm:text-[11px]"
                 >
                   {preset.label}
                 </button>
@@ -218,7 +220,7 @@ export function DailyLogForm({
               variant="ghost"
               size="sm"
               onClick={handleResetCalculated}
-              className="h-8 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
+              className="h-11 rounded-lg px-2.5 text-xs text-muted-foreground hover:text-foreground sm:h-8"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Recalculate
@@ -227,8 +229,8 @@ export function DailyLogForm({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="space-y-1.5">
+      <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 lg:grid-cols-4">
+        <div className="min-w-0 space-y-1.5">
           <Label htmlFor="daily-time-in" className="text-xs text-muted-foreground">
             Time in
           </Label>
@@ -243,11 +245,11 @@ export function DailyLogForm({
               setStatusMessage("");
               recomputeIfNotOverridden(next, timeOut, breakMinutes);
             }}
-            className="text-sm tabular-nums"
+            className="tabular-nums"
           />
         </div>
 
-        <div className="space-y-1.5">
+        <div className="min-w-0 space-y-1.5">
           <Label htmlFor="daily-time-out" className="text-xs text-muted-foreground">
             Time out
           </Label>
@@ -262,11 +264,11 @@ export function DailyLogForm({
               setStatusMessage("");
               recomputeIfNotOverridden(timeIn, next, breakMinutes);
             }}
-            className="text-sm tabular-nums"
+            className="tabular-nums"
           />
         </div>
 
-        <div className="space-y-1.5">
+        <div className="min-w-0 space-y-1.5">
           <Label htmlFor="daily-break" className="text-xs text-muted-foreground">
             Break
           </Label>
@@ -286,7 +288,7 @@ export function DailyLogForm({
                 setStatusMessage("");
                 recomputeIfNotOverridden(timeIn, timeOut, next);
               }}
-              className="pr-11 text-sm tabular-nums"
+              className="pr-11 tabular-nums"
             />
             <span
               aria-hidden="true"
@@ -297,7 +299,7 @@ export function DailyLogForm({
           </div>
         </div>
 
-        <div className="space-y-1.5">
+        <div className="min-w-0 space-y-1.5">
           <Label htmlFor="daily-hours" className="text-xs text-muted-foreground">
             Rendered
           </Label>
@@ -317,7 +319,7 @@ export function DailyLogForm({
                 setStatusMessage("");
                 setRenderedHours(e.target.value);
               }}
-              className="pr-10 text-sm font-semibold tabular-nums"
+              className="pr-10 font-semibold tabular-nums"
             />
             <span
               aria-hidden="true"
@@ -344,7 +346,7 @@ export function DailyLogForm({
             setStatusMessage("");
           }}
           placeholder="Tasks completed, issues resolved, or deliverables..."
-          className="flex min-h-[76px] w-full resize-none rounded-xl border border-input bg-field px-3.5 py-2.5 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground/75 transition-[border-color,box-shadow] duration-150 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 [field-sizing:content]"
+          className="flex min-h-[92px] w-full resize-y rounded-xl border border-input bg-field px-3.5 py-2.5 text-base leading-relaxed text-foreground placeholder:text-muted-foreground/75 transition-[border-color,box-shadow] duration-150 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 [field-sizing:content] sm:min-h-[76px] sm:text-sm"
         />
       </div>
 

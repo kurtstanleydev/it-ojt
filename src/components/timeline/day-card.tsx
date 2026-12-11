@@ -81,7 +81,7 @@ export function DayCard({
       </div>
 
       {firstSummary ? (
-        <p className="mt-2 line-clamp-2 max-w-3xl text-[13.5px] leading-relaxed text-muted-foreground">
+        <p className="mt-2 line-clamp-2 max-w-3xl [overflow-wrap:anywhere] text-[13.5px] leading-relaxed text-muted-foreground">
           {scope === "team" && firstSummary.authorName ? (
             <span className="font-medium text-foreground">
               {firstSummary.authorName}:{" "}

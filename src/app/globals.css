@@ -266,6 +266,17 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  @media (max-width: 767px) {
+    html {
+      scroll-padding-top: 4rem;
+      scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    }
+  }
+
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+
   input:user-invalid {
     border-color: var(--status-danger);
   }

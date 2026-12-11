@@ -45,14 +45,19 @@ function MemberRow({ member, isCurrentUser, isLastAdmin }: MemberRowProps) {
   const [requiredHours, setRequiredHours] = useState(
     String(member.required_hours),
   );
+  const [savedSnapshot, setSavedSnapshot] = useState(() => ({
+    role: member.role,
+    ojtStartDate: member.ojt_start_date ?? "",
+    requiredHours: member.required_hours,
+  }));
   const [isSaving, setIsSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
   const isDirty =
-    role !== member.role ||
-    ojtStartDate !== (member.ojt_start_date ?? "") ||
-    Number(requiredHours) !== member.required_hours;
+    role !== savedSnapshot.role ||
+    ojtStartDate !== savedSnapshot.ojtStartDate ||
+    Number(requiredHours) !== savedSnapshot.requiredHours;
 
   async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -85,6 +90,17 @@ function MemberRow({ member, isCurrentUser, isLastAdmin }: MemberRowProps) {
         setRole(payload.member.role);
         setOjtStartDate(payload.member.ojt_start_date ?? "");
         setRequiredHours(String(payload.member.required_hours));
+        setSavedSnapshot({
+          role: payload.member.role,
+          ojtStartDate: payload.member.ojt_start_date ?? "",
+          requiredHours: payload.member.required_hours,
+        });
+      } else {
+        setSavedSnapshot({
+          role,
+          ojtStartDate,
+          requiredHours: Number(requiredHours),
+        });
       }
 
       setSavedNotice(true);
@@ -146,7 +162,7 @@ function MemberRow({ member, isCurrentUser, isLastAdmin }: MemberRowProps) {
                   setRole(option);
                   setSavedNotice(false);
                 }}
-                className={`h-9 rounded-lg px-3 text-xs font-medium capitalize transition-[transform,color,background-color,box-shadow] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45 sm:h-8 ${
+                className={`h-11 rounded-lg px-3 text-xs font-medium capitalize transition-[transform,color,background-color,box-shadow] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45 sm:h-8 ${
                   active
                     ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
                     : "text-muted-foreground hover:text-foreground"
@@ -158,6 +174,12 @@ function MemberRow({ member, isCurrentUser, isLastAdmin }: MemberRowProps) {
           })}
         </div>
       </div>
+
+      {isLastAdmin ? (
+        <p className="text-[11px] text-muted-foreground">
+          Only workspace admin — promote another teammate before changing this role.
+        </p>
+      ) : null}
 
       <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end">
         <label className="space-y-1 sm:w-44">
@@ -270,7 +292,7 @@ export function TeamMembersManager({
       <div className="space-y-2.5">
         {members.map((member) => (
           <MemberRow
-            key={member.id}
+            key={`${member.id}:${member.role}:${member.ojt_start_date ?? ""}:${member.required_hours}`}
             member={member}
             isCurrentUser={member.id === currentUserId}
             isLastAdmin={member.role === "admin" && adminCount <= 1}
