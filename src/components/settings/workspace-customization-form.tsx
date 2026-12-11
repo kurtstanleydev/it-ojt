@@ -221,7 +221,7 @@ export function WorkspaceCustomizationForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="surface-card space-y-6 p-5 sm:p-6"
+      className="surface-card space-y-6 p-4 sm:p-6"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -292,13 +292,13 @@ export function WorkspaceCustomizationForm({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
+        <div className="min-w-0 space-y-1.5">
           <Label
             htmlFor="ws-default-hours"
             className="text-xs text-muted-foreground"
           >
-            Default required hours
+            Default hours
           </Label>
           <div className="relative">
             <Input

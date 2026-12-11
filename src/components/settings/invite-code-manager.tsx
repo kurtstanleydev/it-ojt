@@ -107,7 +107,7 @@ export function InviteCodeManager() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="surface-card space-y-4 p-5 sm:p-6"
+      className="surface-card space-y-4 p-4 sm:p-6"
     >
       <div className="space-y-1">
         <div className="flex items-center gap-2">

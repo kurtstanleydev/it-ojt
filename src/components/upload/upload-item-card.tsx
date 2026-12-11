@@ -160,19 +160,68 @@ export function UploadItemCard({
       ),
   );
 
+  if (item.status === "uploaded") {
+    return (
+      <article className="surface-card flex items-center gap-3 border-status-success/35 p-3 transition-colors duration-150 sm:p-3.5">
+        <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-border/80 bg-subtle">
+          {item.previewUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={item.previewUrl}
+              alt={item.caption || item.file.name}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center text-[10px] text-muted-foreground">
+              WebP
+            </div>
+          )}
+        </div>
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <p className="min-w-0 truncate text-sm font-medium text-foreground">
+              {item.caption || item.file.name}
+            </p>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              disabled={isBatchRunning}
+              onClick={() => onRemove(item.id)}
+              aria-label={`Remove ${item.file.name}`}
+              className="-my-2 -mr-1.5 h-11 w-11 shrink-0 text-muted-foreground hover:text-destructive active:scale-[0.97] md:my-0 md:mr-0 md:h-9 md:w-9"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-status-success/30 bg-status-success/10 px-1.5 text-[11px] font-medium text-status-success">
+              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+              Saved
+            </span>
+            <span className="whitespace-nowrap font-mono text-[11px] text-muted-foreground tabular-nums">
+              {item.logDate.slice(5)} · {item.timeValue}
+              {item.compressedSizeBytes
+                ? ` · ${formatBytes(item.compressedSizeBytes)}`
+                : ""}
+            </span>
+          </div>
+        </div>
+      </article>
+    );
+  }
+
   return (
     <article
       className={cn(
         "surface-card p-3.5 transition-colors duration-150 sm:p-4",
-        item.status === "error"
-          ? "border-destructive/45"
-          : item.status === "uploaded"
-            ? "border-status-success/40"
-            : undefined,
+        item.status === "error" ? "border-destructive/45" : undefined,
       )}
     >
       <div className="flex flex-col gap-3.5 sm:flex-row">
-        <div className="relative h-36 w-full shrink-0 overflow-hidden rounded-xl border border-border/80 bg-subtle sm:h-28 sm:w-28">
+        <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-xl border border-border/80 bg-subtle sm:aspect-auto sm:h-28 sm:w-28">
           {item.previewUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -209,13 +258,6 @@ export function UploadItemCard({
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5">
-              {item.status === "uploaded" ? (
-                <span className="inline-flex h-8 items-center gap-1 rounded-md border border-status-success/30 bg-status-success/10 px-2 text-xs font-medium text-status-success">
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Saved
-                </span>
-              ) : null}
-
               {isBusy ? (
                 <span className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-secondary px-2 text-xs font-medium text-foreground">
                   <Loader2
@@ -270,7 +312,7 @@ export function UploadItemCard({
             </div>
           ) : null}
 
-          <div className="grid grid-cols-1 gap-2.5 min-[400px]:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-2 sm:grid-cols-2 sm:gap-2.5">
             <div className="min-w-0 space-y-1">
               <Label
                 htmlFor={`date-${item.id}`}
@@ -289,7 +331,7 @@ export function UploadItemCard({
                     timeSource: "manual",
                   })
                 }
-                className="h-11 font-mono text-base tabular-nums sm:h-9 sm:text-xs"
+                className="h-11 px-2.5 text-base tabular-nums sm:h-9 sm:px-3 sm:font-mono sm:text-xs"
               />
             </div>
 
@@ -311,7 +353,7 @@ export function UploadItemCard({
                     timeSource: "manual",
                   })
                 }
-                className="h-11 font-mono text-base tabular-nums sm:h-9 sm:text-xs"
+                className="h-11 px-2.5 text-base tabular-nums sm:h-9 sm:px-3 sm:font-mono sm:text-xs"
               />
             </div>
           </div>
@@ -332,8 +374,8 @@ export function UploadItemCard({
             />
           </div>
 
-          <div className="space-y-2">
-            <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-col gap-2">
+            <div className="-mt-1 flex flex-wrap gap-x-1.5 gap-y-0">
               {activePresets.map((preset) => {
                 const selected = item.tags.some(
                   (tag) => tag.toLowerCase() === preset.toLowerCase(),
@@ -345,14 +387,18 @@ export function UploadItemCard({
                     disabled={isLocked}
                     aria-pressed={selected}
                     onClick={() => toggleTag(preset)}
-                    className={cn(
-                      "min-h-11 rounded-lg border px-2.5 text-xs font-medium transition-[transform,color,background-color,border-color] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 sm:min-h-8",
-                      selected
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border bg-subtle text-muted-foreground hover:text-foreground",
-                    )}
+                    className="group inline-flex min-h-11 items-center py-1.5 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 sm:min-h-8 sm:py-0"
                   >
-                    {preset}
+                    <span
+                      className={cn(
+                        "inline-flex h-8 items-center rounded-lg border px-2.5 text-xs font-medium transition-[transform,color,background-color,border-color] duration-150 group-active:scale-[0.97] group-focus-visible:ring-2 group-focus-visible:ring-ring",
+                        selected
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-subtle text-muted-foreground group-hover:text-foreground",
+                      )}
+                    >
+                      {preset}
+                    </span>
                   </button>
                 );
               })}
@@ -364,10 +410,12 @@ export function UploadItemCard({
                   disabled={isLocked}
                   onClick={() => toggleTag(custom)}
                   aria-label={`Remove tag ${custom}`}
-                  className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground transition-[transform,opacity] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 sm:min-h-8"
+                  className="group inline-flex min-h-11 max-w-full items-center py-1.5 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 sm:min-h-8 sm:py-0"
                 >
-                  {custom}
-                  <X className="h-3 w-3" aria-hidden="true" />
+                  <span className="inline-flex h-8 max-w-full items-center gap-1 rounded-lg border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground transition-[transform,opacity] duration-150 group-active:scale-[0.97] group-focus-visible:ring-2 group-focus-visible:ring-ring">
+                    <span className="min-w-0 truncate">{custom}</span>
+                    <X className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  </span>
                 </button>
               ))}
             </div>

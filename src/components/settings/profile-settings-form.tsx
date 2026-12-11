@@ -101,9 +101,9 @@ export function ProfileSettingsForm({
     <div className="space-y-4">
       <form
         onSubmit={handleSubmit}
-        className="surface-card space-y-5 p-5 sm:p-6"
+        className="surface-card space-y-5 p-4 sm:p-6"
       >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="space-y-0.5 sm:flex sm:items-center sm:justify-between sm:gap-2 sm:space-y-0">
         <div className="flex items-center gap-2">
           <User className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           <h2 className="text-sm font-semibold tracking-tight text-foreground">
@@ -111,9 +111,9 @@ export function ProfileSettingsForm({
           </h2>
         </div>
         {email ? (
-          <span className="truncate font-mono text-xs text-muted-foreground">
+          <p className="hidden truncate font-mono text-xs text-muted-foreground md:block">
             {email}
-          </span>
+          </p>
         ) : null}
       </div>
 
@@ -227,11 +227,11 @@ export function ProfileSettingsForm({
       </div>
     </form>
 
-      <div className="surface-card flex items-center justify-between gap-3 p-4 md:hidden">
-        <div className="min-w-0">
+      <div className="surface-card flex flex-col gap-3 p-4 md:hidden">
+        <div className="min-w-0 space-y-0.5">
           <p className="text-sm font-medium text-foreground">Account session</p>
           {email ? (
-            <p className="truncate font-mono text-xs text-muted-foreground">
+            <p className="break-all font-mono text-xs text-muted-foreground">
               {email}
             </p>
           ) : null}
@@ -242,7 +242,7 @@ export function ProfileSettingsForm({
           size="sm"
           onClick={() => void handleSignOut()}
           disabled={isSigningOut}
-          className="shrink-0 text-destructive hover:text-destructive"
+          className="w-full text-destructive hover:text-destructive"
         >
           {isSigningOut ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

@@ -7,7 +7,7 @@ export function UploadEmptyHighlights() {
     <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 px-2 py-1 text-xs text-muted-foreground">
       <span className="inline-flex items-center gap-1.5">
         <CalendarDays className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-        Auto-dated in Manila time
+        Camera EXIF time preserved
       </span>
       <span className="inline-flex items-center gap-1.5">
         <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
@@ -40,7 +40,7 @@ export function BatchApplyBar({
 }: BatchApplyBarProps) {
   return (
     <div className="flex flex-col gap-2.5 rounded-xl border border-border/80 bg-subtle/45 px-3.5 py-2.5 text-xs sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0">
         <span className="mr-1 font-medium text-muted-foreground">
           Tag all ({actionableCount}):
         </span>
@@ -49,9 +49,11 @@ export function BatchApplyBar({
             key={preset}
             type="button"
             onClick={() => onApplyTag(preset)}
-            className="pressable h-11 rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-muted-foreground shadow-[var(--shadow-card)] hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7"
+            className="inline-flex min-h-11 items-center py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0 sm:py-0"
           >
-            + {preset}
+            <span className="pressable inline-flex h-8 items-center rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-muted-foreground shadow-[var(--shadow-card)] hover:border-primary/40 hover:text-primary sm:h-7">
+              + {preset}
+            </span>
           </button>
         ))}
       </div>

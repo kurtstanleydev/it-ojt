@@ -63,6 +63,7 @@ export function UploadDropzone({
   return (
     <div
       role={compact ? undefined : "button"}
+      aria-label={compact ? undefined : "Choose documentation photos"}
       tabIndex={compact || disabled ? undefined : 0}
       onClick={compact ? undefined : openPicker}
       onKeyDown={
@@ -93,10 +94,11 @@ export function UploadDropzone({
         accept="image/*,.heic,.heif"
         multiple
         disabled={disabled}
+        tabIndex={-1}
+        aria-hidden="true"
         onClick={(event) => event.stopPropagation()}
         onChange={handleChange}
         className="sr-only"
-        aria-label="Choose documentation photos"
       />
 
       {compact ? (
@@ -146,13 +148,26 @@ export function UploadDropzone({
           </div>
 
           <p className="mt-4 text-[15px] font-semibold tracking-[-0.01em] text-foreground">
-            {isDragging ? "Drop photos to queue" : "Drop shift photos here"}
+            {isDragging ? (
+              "Drop photos to queue"
+            ) : (
+              <>
+                <span className="sm:hidden">Add shift photos</span>
+                <span className="hidden sm:inline">Drop shift photos here</span>
+              </>
+            )}
           </p>
           <p className="mt-1 max-w-sm text-xs text-muted-foreground">
-            Click anywhere or drag files in. Photos are auto-dated in Manila
-            time and sized cleanly before upload.
+            <span className="sm:hidden">
+              Tap to choose photos from your camera roll or files. Auto-dated in
+              Manila time.
+            </span>
+            <span className="hidden sm:inline">
+              Click anywhere or drag files in. Photos are auto-dated in Manila
+              time and sized cleanly before upload.
+            </span>
           </p>
-          <p className="mt-2 font-mono text-[11px] text-muted-foreground/85">
+          <p className="mt-2 font-mono text-[11px] text-muted-foreground">
             JPG, PNG, WebP · Multiple photos supported
           </p>
 

@@ -12,17 +12,24 @@ interface ZipDownloadButtonProps {
   photos: ZipPhotoDescriptor[];
   zipFilename: string;
   ojtStartDate: string | null;
+  onErrorChange?: (message: string) => void;
 }
 
 export function ZipDownloadButton({
   photos,
   zipFilename,
   ojtStartDate,
+  onErrorChange,
 }: ZipDownloadButtonProps) {
   const [progress, setProgress] = useState<ZipProgressState | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
   const [isDownloading, setIsDownloading] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+
+  function reportError(message: string) {
+    setErrorMessage(message);
+    onErrorChange?.(message);
+  }
 
   useEffect(() => {
     return () => {
@@ -40,7 +47,7 @@ export function ZipDownloadButton({
     abortRef.current = controller;
 
     setIsDownloading(true);
-    setErrorMessage("");
+    reportError("");
 
     try {
       const { downloadPhotosAsZip } = await import("@/lib/media/zip-builder");
@@ -57,13 +64,13 @@ export function ZipDownloadButton({
       });
 
       if (!controller.signal.aborted && result.failed > 0) {
-        setErrorMessage(
+        reportError(
           `Downloaded ${result.downloaded} photos; ${result.failed} failed.`,
         );
       }
     } catch (error) {
       if (!controller.signal.aborted) {
-        setErrorMessage(
+        reportError(
           error instanceof Error
             ? error.message
             : "Unable to create ZIP archive.",
@@ -88,24 +95,24 @@ export function ZipDownloadButton({
   }
 
   return (
-    <div className="flex flex-col items-end gap-1.5">
+    <div className="flex w-full flex-col items-stretch gap-1.5 sm:w-auto sm:items-end">
       <Button
         type="button"
         variant="outline"
         size="sm"
         disabled={photos.length === 0 || isDownloading}
         onClick={() => void handleDownload()}
-        className="min-h-11 rounded-xl sm:min-h-9"
+        className="min-h-11 w-full min-w-0 overflow-hidden rounded-xl sm:min-h-9 sm:w-auto"
       >
         {isDownloading ? (
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
         ) : (
-          <Download className="h-4 w-4" aria-hidden="true" />
+          <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
         )}
-        <span className="tabular-nums">{buttonLabel}</span>
+        <span className="truncate tabular-nums">{buttonLabel}</span>
       </Button>
 
-      {errorMessage ? (
+      {!onErrorChange && errorMessage ? (
         <p
           role="alert"
           className="inline-flex items-center gap-1 text-xs text-destructive"

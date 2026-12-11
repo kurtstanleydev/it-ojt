@@ -1,3 +1,4 @@
+import { PhotoImage } from "@/components/ui/photo-image";
 import type { ReportPageData } from "@/lib/reports/queries";
 import { toManilaDateParts } from "@/lib/time";
 import { formatDayHeading } from "@/lib/timeline/grouping";
@@ -61,39 +62,48 @@ export function PrintableReport({
             </dd>
           </div>
 
-          <div className="bg-canvas p-3 print:bg-white">
+          <div className="min-w-0 bg-canvas p-3 print:bg-white">
             <dt className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground print:text-zinc-600">
               Period Hours
             </dt>
-            <dd className="mt-1 font-mono text-sm font-semibold text-foreground tabular-nums print:text-zinc-950">
-              {report.periodRenderedHours.toFixed(2)} hrs
+            <dd className="mt-1 whitespace-nowrap font-mono text-[13px] font-semibold text-foreground tabular-nums print:text-zinc-950 sm:text-sm">
+              {report.periodRenderedHours.toFixed(2)}{" "}
+              <span className="text-[11px] font-normal text-muted-foreground print:text-zinc-600">
+                hrs
+              </span>
             </dd>
           </div>
 
-          <div className="bg-canvas p-3 print:bg-white">
+          <div className="min-w-0 bg-canvas p-3 print:bg-white">
             <dt className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground print:text-zinc-600">
               {showAuthorColumn ? "Logged Entries" : "Cumulative OJT"}
             </dt>
-            <dd className="mt-1 font-mono text-sm font-semibold text-foreground tabular-nums print:text-zinc-950">
+            <dd className="mt-1 truncate whitespace-nowrap font-mono text-[11.5px] font-semibold text-foreground tabular-nums print:text-zinc-950 min-[390px]:text-[12.5px] sm:text-sm">
               {showAuthorColumn ? (
                 <>
                   {flatLogs.length} log{flatLogs.length === 1 ? "" : "s"}
                 </>
               ) : (
                 <>
-                  {report.progress.totalRendered.toFixed(2)} /{" "}
-                  {report.progress.requiredHours.toFixed(0)} hrs
+                  {report.progress.totalRendered.toFixed(2)}/
+                  {report.progress.requiredHours.toFixed(0)}{" "}
+                  <span className="text-[11px] font-normal text-muted-foreground print:text-zinc-600">
+                    hrs
+                  </span>
                 </>
               )}
             </dd>
           </div>
 
-          <div className="bg-canvas p-3 print:bg-white">
+          <div className="min-w-0 bg-canvas p-3 print:bg-white">
             <dt className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground print:text-zinc-600">
               Documentation
             </dt>
-            <dd className="mt-1 font-mono text-sm font-semibold text-foreground tabular-nums print:text-zinc-950">
-              {report.totalPhotos} photo{report.totalPhotos === 1 ? "" : "s"}
+            <dd className="mt-1 whitespace-nowrap font-mono text-[13px] font-semibold text-foreground tabular-nums print:text-zinc-950 sm:text-sm">
+              {report.totalPhotos}{" "}
+              <span className="text-[11px] font-normal text-muted-foreground print:text-zinc-600">
+                photo{report.totalPhotos === 1 ? "" : "s"}
+              </span>
             </dd>
           </div>
         </dl>
@@ -104,7 +114,7 @@ export function PrintableReport({
           <h3 className="text-sm font-semibold uppercase tracking-wider text-foreground print:text-zinc-900">
             1. Daily Time Record &amp; Accomplishments
           </h3>
-          <span className="font-mono text-xs text-muted-foreground tabular-nums print:text-zinc-600">
+          <span className="shrink-0 whitespace-nowrap font-mono text-xs text-muted-foreground tabular-nums print:text-zinc-600">
             {flatLogs.length} entr{flatLogs.length === 1 ? "y" : "ies"}
           </span>
         </div>
@@ -126,7 +136,7 @@ export function PrintableReport({
                       {formatDayHeading(log.log_date)}
                     </span>
                     <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 font-mono font-semibold text-primary tabular-nums">
-                      {log.rendered_hours.toFixed(1)} hrs
+                      {log.rendered_hours.toFixed(2)} hrs
                     </span>
                   </div>
                   <p className="mt-1 font-mono text-[11px] text-muted-foreground tabular-nums">
@@ -147,7 +157,7 @@ export function PrintableReport({
               <div className="flex items-center justify-between rounded-xl bg-subtle px-3.5 py-2.5 text-xs font-semibold">
                 <span>Total Rendered Hours</span>
                 <span className="font-mono tabular-nums">
-                  {report.periodRenderedHours.toFixed(1)} hrs
+                  {report.periodRenderedHours.toFixed(2)} hrs
                 </span>
               </div>
             </div>
@@ -219,7 +229,7 @@ export function PrintableReport({
           <h3 className="text-sm font-semibold uppercase tracking-wider text-foreground print:text-zinc-900">
             2. Photo Documentation Appendix
           </h3>
-          <span className="font-mono text-xs text-muted-foreground tabular-nums print:text-zinc-600">
+          <span className="shrink-0 whitespace-nowrap font-mono text-xs text-muted-foreground tabular-nums print:text-zinc-600">
             {report.totalPhotos} photo{report.totalPhotos === 1 ? "" : "s"}
           </span>
         </div>
@@ -237,35 +247,44 @@ export function PrintableReport({
                     {formatDayHeading(day.date)}
                   </p>
                   <span className="font-mono text-xs text-muted-foreground tabular-nums print:text-zinc-600">
-                    {day.renderedHours.toFixed(1)} hrs · {day.photos.length}{" "}
+                    {day.renderedHours.toFixed(2)} hrs · {day.photos.length}{" "}
                     photo{day.photos.length === 1 ? "" : "s"}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 print:grid-cols-3">
+                <div
+                  className={
+                    day.photos.length === 1
+                      ? "grid grid-cols-1 gap-3 sm:grid-cols-3 print:grid-cols-3"
+                      : "grid grid-cols-2 gap-3 sm:grid-cols-3 print:grid-cols-3"
+                  }
+                >
                   {day.photos.map((photo) => {
                     const { timeHHmm } = toManilaDateParts(photo.captured_at);
                     const timeLabel = `${timeHHmm.slice(0, 2)}:${timeHHmm.slice(2, 4)}`;
+                    const isSingle = day.photos.length === 1;
                     return (
                       <figure
                         key={photo.id}
                         className="print-break-avoid overflow-hidden rounded-lg border border-border/75 bg-canvas print:border-zinc-300 print:bg-white"
                       >
-                        <div className="aspect-4/3 bg-secondary print:bg-zinc-100">
-                          {photo.thumbUrl ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              data-report-photo="true"
-                              src={photo.thumbUrl}
-                              alt={
-                                photo.caption ||
-                                `Documentation photo at ${timeLabel}`
-                              }
-                              loading="lazy"
-                              decoding="async"
-                              className="h-full w-full object-cover"
-                            />
-                          ) : null}
+                        <div
+                          className={`bg-secondary print:bg-zinc-100 ${
+                            isSingle
+                              ? "aspect-[16/10] sm:aspect-4/3 print:aspect-4/3"
+                              : "aspect-4/3"
+                          }`}
+                        >
+                          <PhotoImage
+                            data-report-photo="true"
+                            src={photo.thumbUrl}
+                            alt={
+                              photo.caption ||
+                              `Documentation photo at ${timeLabel}`
+                            }
+                            loading="lazy"
+                            decoding="async"
+                          />
                         </div>
                         <figcaption className="space-y-0.5 p-2 text-xs">
                           <p className="font-mono text-[11px] text-muted-foreground tabular-nums print:text-zinc-600">
@@ -308,9 +327,13 @@ export function PrintableReport({
             <p className="text-xs text-muted-foreground print:text-zinc-600">
               {showAuthorColumn ? "OJT Team" : "OJT Intern"}
             </p>
-            <p className="mt-2 font-mono text-xs text-muted-foreground print:text-zinc-600">
-              Date: ______________________
-            </p>
+            <div className="mt-2 flex items-end gap-2 font-mono text-xs text-muted-foreground print:text-zinc-600">
+              <span>Date:</span>
+              <span
+                className="mb-0.5 inline-block w-36 border-b border-foreground/40 print:border-zinc-700"
+                aria-hidden="true"
+              />
+            </div>
           </div>
 
           <div>
@@ -326,9 +349,13 @@ export function PrintableReport({
                 ? `Supervisor · ${organizationName}`
                 : "On-Site Supervisor / Adviser"}
             </p>
-            <p className="mt-2 font-mono text-xs text-muted-foreground print:text-zinc-600">
-              Date: ______________________
-            </p>
+            <div className="mt-2 flex items-end gap-2 font-mono text-xs text-muted-foreground print:text-zinc-600">
+              <span>Date:</span>
+              <span
+                className="mb-0.5 inline-block w-36 border-b border-foreground/40 print:border-zinc-700"
+                aria-hidden="true"
+              />
+            </div>
           </div>
         </div>
       </footer>

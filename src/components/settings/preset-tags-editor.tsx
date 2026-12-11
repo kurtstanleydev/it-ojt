@@ -44,20 +44,20 @@ export function PresetTagsEditor({
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-x-3.5 gap-y-3.5 py-1.5">
         {presetTags.map((tag) => (
           <span
             key={tag}
-            className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary px-2.5 py-1 text-xs font-medium text-foreground"
+            className="inline-flex h-8 min-w-[4.5rem] max-w-full items-center justify-between gap-1 rounded-lg border border-border bg-secondary pl-2.5 pr-1 text-xs font-medium text-foreground"
           >
-            <span>{tag}</span>
+            <span className="min-w-0 truncate">{tag}</span>
             <button
               type="button"
               onClick={() => onRemoveTag(tag)}
               aria-label={`Remove ${tag}`}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-6 sm:w-6"
+              className="inline-flex h-11 w-11 -my-1.5 -ml-1.5 -mr-2.5 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:my-0 sm:ml-0 sm:mr-0 sm:h-6 sm:w-6 sm:hover:bg-background/70"
             >
-              <X className="h-3 w-3" aria-hidden="true" />
+              <X className="h-3.5 w-3.5 sm:h-3 sm:w-3" aria-hidden="true" />
             </button>
           </span>
         ))}

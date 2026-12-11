@@ -308,20 +308,51 @@ export function BatchUploader({
 
       {items.length > 0 ? (
         <div className="space-y-4">
-          <div className="surface-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="surface-card flex flex-col gap-2.5 p-3.5 md:flex-row md:items-center md:justify-between md:gap-3 md:p-4">
             <div className="min-w-0 flex-1 space-y-2">
-              <div className="flex items-center justify-between gap-3 sm:max-w-xs">
-                <span className="text-sm font-medium text-foreground tabular-nums">
-                  {isRunningBatch
-                    ? "Uploading batch…"
-                    : actionableCount > 0
-                      ? `${actionableCount} ready`
-                      : "All saved"}
-                </span>
-                <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                  {uploadedCount}/{items.length} saved
-                  {failedCount > 0 ? ` · ${failedCount} failed` : ` · ${progressPercent}%`}
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2 md:max-w-xs md:flex-nowrap">
+                <div className="min-w-0">
+                  <span className="text-sm font-medium text-foreground tabular-nums">
+                    {isRunningBatch
+                      ? "Uploading batch…"
+                      : actionableCount > 0
+                        ? `${actionableCount} ready`
+                        : "All saved"}
+                  </span>
+                  <span className="ml-2 font-mono text-xs text-muted-foreground tabular-nums">
+                    {uploadedCount}/{items.length} saved
+                    {failedCount > 0
+                      ? ` · ${failedCount} failed`
+                      : ` · ${progressPercent}%`}
+                  </span>
+                </div>
+
+                {/* Compact inline mobile action(s) to avoid orphaned second button row */}
+                {(failedCount > 0 || uploadedCount > 0) && !isRunningBatch ? (
+                  <div className="flex shrink-0 items-center gap-1.5 md:hidden">
+                    {failedCount > 0 ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleRetryFailed}
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                        Retry ({failedCount})
+                      </Button>
+                    ) : null}
+                    {uploadedCount > 0 ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleClearUploaded}
+                      >
+                        Clear saved
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
               <div
                 role="progressbar"
@@ -329,7 +360,7 @@ export function BatchUploader({
                 aria-valuenow={uploadedCount}
                 aria-valuemin={0}
                 aria-valuemax={items.length}
-                className="h-1.5 w-full overflow-hidden rounded-full bg-secondary sm:max-w-xs"
+                className="h-1.5 w-full overflow-hidden rounded-full bg-secondary md:max-w-xs"
               >
                 <div
                   className="h-full rounded-full bg-primary transition-[width] duration-200 ease-out"
@@ -338,7 +369,7 @@ export function BatchUploader({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="hidden flex-wrap items-center gap-2 md:flex">
               {failedCount > 0 && !isRunningBatch ? (
                 <Button
                   type="button"
@@ -427,6 +458,22 @@ export function BatchUploader({
               />
             ))}
           </div>
+
+          {actionableCount > 0 ? (
+            <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 -mx-4 border-t border-border/90 bg-surface/95 px-4 py-2.5 shadow-[0_-4px_16px_-6px_rgb(24_24_27/0.08)] backdrop-blur-md sm:-mx-7 sm:px-7 md:hidden">
+              <Button
+                type="button"
+                disabled={isRunningBatch}
+                onClick={handleUploadPending}
+                className="w-full"
+              >
+                <Upload className="h-4 w-4" aria-hidden="true" />
+                {isRunningBatch
+                  ? `Uploading (${uploadedCount}/${items.length})…`
+                  : `Upload ${actionableCount} photo${actionableCount === 1 ? "" : "s"}`}
+              </Button>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>
