@@ -99,7 +99,7 @@ export function LoginForm({
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
+              placeholder="Enter your password"
               className="pr-11"
             />
             <button
@@ -159,7 +159,7 @@ export function LoginForm({
         No account?{" "}
         <Link
           href="/signup"
-          className="font-medium text-primary underline-offset-4 hover:underline"
+          className="inline-flex min-h-11 items-center rounded-md px-1.5 font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Create one
         </Link>

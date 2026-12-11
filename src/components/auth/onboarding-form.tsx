@@ -78,28 +78,28 @@ export function OnboardingForm({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-2.5">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-primary">
-          <KeyRound className="h-4 w-4" aria-hidden="true" />
-        </div>
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground">
-            Join {workspaceName}
-          </h1>
-          <p className="text-[13px] text-muted-foreground">
-            Enter your team invite code to unlock the workspace.
-          </p>
-          <p className="truncate pt-1 text-xs text-muted-foreground">
-            Signed in as{" "}
-            <span className="font-mono text-[11px] font-medium text-foreground">
+    <div className="space-y-5">
+      <div className="space-y-2">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-primary">
+            <KeyRound className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-semibold tracking-[-0.025em] text-foreground sm:text-2xl">
+              <span className="lg:hidden">Join workspace</span>
+              <span className="hidden lg:inline">Join {workspaceName}</span>
+            </h1>
+            <p className="truncate font-mono text-[11px] text-muted-foreground">
               {email}
-            </span>
-          </p>
+            </p>
+          </div>
         </div>
+        <p className="text-[13px] text-muted-foreground">
+          Enter your team invite code to unlock the workspace.
+        </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-3.5">
         <div className="space-y-1.5">
           <Label htmlFor="invite-code">Invite code</Label>
           <Input
@@ -135,12 +135,12 @@ export function OnboardingForm({
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="ojt-start-date">
-              OJT start date{" "}
+        <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-2.5 sm:grid-cols-2 sm:gap-4">
+          <div className="min-w-0 space-y-1.5">
+            <Label htmlFor="ojt-start-date" className="truncate">
+              Start date{" "}
               <span className="font-normal text-muted-foreground">
-                (optional)
+                (opt.)
               </span>
             </Label>
             <Input
@@ -149,11 +149,11 @@ export function OnboardingForm({
               type="date"
               value={ojtStartDate}
               onChange={(e) => setOjtStartDate(e.target.value)}
-              className="tabular-nums"
+              className="px-2.5 tabular-nums sm:px-3"
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="required-hours">Target hours</Label>
             <div className="relative">
               <Input
@@ -202,7 +202,7 @@ export function OnboardingForm({
         </Button>
       </form>
 
-      <div className="border-t border-border pt-4">
+      <div className="border-t border-border pt-3">
         <Button
           type="button"
           variant="ghost"

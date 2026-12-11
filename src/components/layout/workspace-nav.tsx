@@ -356,41 +356,43 @@ export function WorkspaceNav({
       </aside>
 
       {/* Mobile Top Bar */}
-      <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border/80 bg-sidebar/90 px-4 backdrop-blur-md md:hidden">
-        <Link
-          href="/"
-          className="flex min-h-11 min-w-0 items-center gap-2.5 text-foreground"
-        >
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
-            <BrandMark className="h-4 w-4" />
-          </span>
-          <span className="truncate text-sm font-semibold tracking-[-0.015em]">
-            {workspaceName}
-          </span>
-        </Link>
-
-        <div className="flex shrink-0 items-center gap-1.5">
-          <ThemeToggle />
+      <header className="no-print sticky top-0 z-30 border-b border-border/80 bg-sidebar/90 pt-[env(safe-area-inset-top)] backdrop-blur-md md:hidden">
+        <div className="flex h-14 items-center justify-between gap-3 px-4">
           <Link
-            href="/settings"
-            aria-label="Profile and settings"
-            title={fullName}
-            className="pressable inline-flex h-11 w-11 items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            href="/"
+            className="flex min-h-11 min-w-0 items-center gap-2.5 text-foreground"
           >
-            <span
-              aria-hidden="true"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-primary"
-            >
-              {initials}
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
+              <BrandMark className="h-4 w-4" />
+            </span>
+            <span className="truncate text-sm font-semibold tracking-[-0.015em]">
+              {workspaceName}
             </span>
           </Link>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <ThemeToggle />
+            <Link
+              href="/settings"
+              aria-label="Profile and settings"
+              title={fullName}
+              className="pressable inline-flex h-11 w-11 items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span
+                aria-hidden="true"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-primary"
+              >
+                {initials}
+              </span>
+            </Link>
+          </div>
         </div>
       </header>
 
       {/* Inset Workspace Main Canvas */}
       <div className="flex min-w-0 flex-1 flex-col print:block print:h-auto print:overflow-visible print:p-0 md:h-full md:py-2.5 md:pr-2.5">
         <main className="flex-1 bg-canvas pb-[calc(5.5rem+env(safe-area-inset-bottom))] print:block print:h-auto print:overflow-visible print:rounded-none print:border-0 print:bg-white print:p-0 print:shadow-none md:h-full md:overflow-y-auto md:rounded-2xl md:border md:border-border/80 md:pb-0 md:shadow-[var(--shadow-shell)]">
-          <div className="mx-auto w-full max-w-5xl px-4 py-5 print:max-w-none print:p-0 sm:px-7 sm:py-8 lg:px-10">
+          <div className="mx-auto w-full max-w-5xl px-4 py-3.5 print:max-w-none print:p-0 sm:px-7 sm:py-8 lg:px-10">
             {children}
           </div>
         </main>
@@ -410,7 +412,7 @@ export function WorkspaceNav({
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "pressable relative flex min-h-14 flex-col items-center justify-center gap-1 px-2 text-[11px] font-medium",
+                  "pressable relative flex min-h-14 flex-col items-center justify-center gap-1 px-2 text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                   active
                     ? "text-primary"
                     : "text-muted-foreground hover:text-foreground",
@@ -419,7 +421,7 @@ export function WorkspaceNav({
                 {active ? (
                   <span
                     aria-hidden="true"
-                    className="absolute top-0 h-[2.5px] w-7 rounded-full bg-primary"
+                    className="absolute inset-x-0 top-0 z-10 mx-auto h-[3px] w-7 rounded-full bg-primary"
                   />
                 ) : null}
                 <NavIcon icon={icon} active={active} />
