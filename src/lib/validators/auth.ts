@@ -18,6 +18,21 @@ function isValidCalendarDateString(value: string): boolean {
   );
 }
 
+function parseStrictNumber(val: unknown): unknown {
+  if (typeof val === "number") {
+    return val;
+  }
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (trimmed === "") {
+      return undefined;
+    }
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) ? parsed : val;
+  }
+  return val;
+}
+
 export const verifyInviteSchema = z.object({
   inviteCode: z
     .string()
@@ -38,11 +53,15 @@ export const verifyInviteSchema = z.object({
       (val) => val === null || isValidCalendarDateString(val),
       "Enter a valid OJT start date.",
     ),
-  requiredHours: z.coerce
-    .number()
-    .positive("Required hours must be greater than 0.")
-    .max(5000, "Required hours must be 5,000 or fewer.")
-    .default(486),
+  requiredHours: z.preprocess(
+    parseStrictNumber,
+    z
+      .number()
+      .positive("Required hours must be greater than 0.")
+      .max(5000, "Required hours must be 5,000 or fewer.")
+      .transform((val) => Math.round(val * 100) / 100)
+      .optional(),
+  ),
 });
 
 export type VerifyInviteInput = z.infer<typeof verifyInviteSchema>;

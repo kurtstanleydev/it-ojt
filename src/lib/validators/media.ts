@@ -4,6 +4,7 @@ export const MAX_FULL_IMAGE_BYTES = 5 * 1024 * 1024;
 export const MAX_THUMB_IMAGE_BYTES = 1 * 1024 * 1024;
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const TZ_OFFSET_SUFFIX_REGEX = /(Z|z|[+-]\d{2}:?\d{2})$/;
 
 function isValidCalendarDate(value: string): boolean {
   if (!ISO_DATE_REGEX.test(value)) {
@@ -46,8 +47,8 @@ export const commitPhotoSchema = z.object({
     .string()
     .trim()
     .refine(
-      (val) => !Number.isNaN(Date.parse(val)),
-      "Invalid capturedAt timestamp.",
+      (val) => TZ_OFFSET_SUFFIX_REGEX.test(val) && !Number.isNaN(Date.parse(val)),
+      "Invalid capturedAt timestamp (timezone offset required).",
     ),
   caption: z.string().trim().max(500, "Caption is too long.").default(""),
   tags: z
@@ -82,7 +83,7 @@ export const signMediaSchema = z.object({
     .min(1, "Provide at least one photo ID.")
     .max(100, "Maximum of 100 photos per signing batch."),
   variant: z.enum(["thumb", "full", "both"]).default("both"),
-  shareToken: z.string().trim().min(32).max(128).optional(),
+  shareToken: z.string().trim().min(24).max(128).optional(),
 });
 
 export const photoIdParamSchema = z.string().uuid("Invalid photo ID.");

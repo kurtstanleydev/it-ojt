@@ -2,7 +2,7 @@ import "server-only";
 import { deleteR2Objects, listOldInternObjects } from "@/lib/r2/delete";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
-const QUERY_CHUNK_SIZE = 200;
+const QUERY_CHUNK_SIZE = 40;
 
 export interface OrphanCleanupSummary {
   scanned: number;
@@ -22,27 +22,44 @@ export async function cleanupOrphanedR2Objects(
   const admin = createAdminSupabaseClient();
   const referencedKeys = new Set<string>();
 
-  for (let i = 0; i < candidateKeys.length; i += QUERY_CHUNK_SIZE) {
-    const chunk = candidateKeys.slice(i, i + QUERY_CHUNK_SIZE);
-
-    const [fullRes, thumbRes] = await Promise.all([
-      admin.from("photos").select("r2_key").in("r2_key", chunk),
-      admin.from("photos").select("thumb_r2_key").in("thumb_r2_key", chunk),
-    ]);
-
-    if (fullRes.error) {
-      throw new Error(`Failed querying photos.r2_key: ${fullRes.error.message}`);
+  // Partition full vs thumbnail keys so each PostgREST GET URI stays under ~5 KB
+  // (preventing HTTP 414 Request-URI Too Large) and avoids querying the wrong column.
+  const thumbKeys: string[] = [];
+  const fullKeys: string[] = [];
+  for (const key of candidateKeys) {
+    if (key.endsWith("_thumb.webp")) {
+      thumbKeys.push(key);
+    } else {
+      fullKeys.push(key);
     }
-    if (thumbRes.error) {
-      throw new Error(
-        `Failed querying photos.thumb_r2_key: ${thumbRes.error.message}`,
-      );
-    }
+  }
 
-    for (const row of fullRes.data ?? []) {
+  for (let i = 0; i < fullKeys.length; i += QUERY_CHUNK_SIZE) {
+    const chunk = fullKeys.slice(i, i + QUERY_CHUNK_SIZE);
+    const { data, error } = await admin
+      .from("photos")
+      .select("r2_key")
+      .in("r2_key", chunk);
+
+    if (error) {
+      throw new Error(`Failed querying photos.r2_key: ${error.message}`);
+    }
+    for (const row of data ?? []) {
       referencedKeys.add(row.r2_key);
     }
-    for (const row of thumbRes.data ?? []) {
+  }
+
+  for (let i = 0; i < thumbKeys.length; i += QUERY_CHUNK_SIZE) {
+    const chunk = thumbKeys.slice(i, i + QUERY_CHUNK_SIZE);
+    const { data, error } = await admin
+      .from("photos")
+      .select("thumb_r2_key")
+      .in("thumb_r2_key", chunk);
+
+    if (error) {
+      throw new Error(`Failed querying photos.thumb_r2_key: ${error.message}`);
+    }
+    for (const row of data ?? []) {
       referencedKeys.add(row.thumb_r2_key);
     }
   }

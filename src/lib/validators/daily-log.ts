@@ -2,6 +2,22 @@ import { z } from "zod";
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_VALUE_REGEX = /^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/;
+const TZ_OFFSET_SUFFIX_REGEX = /(Z|z|[+-]\d{2}:?\d{2})$/;
+
+function parseStrictNumber(val: unknown): unknown {
+  if (typeof val === "number") {
+    return val;
+  }
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (trimmed === "") {
+      return undefined;
+    }
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) ? parsed : val;
+  }
+  return val;
+}
 
 function isValidCalendarDate(value: string): boolean {
   if (!ISO_DATE_REGEX.test(value)) {
@@ -37,17 +53,23 @@ export const upsertDailyLogSchema = z.object({
     .refine(isValidCalendarDate, "Invalid YYYY-MM-DD log date."),
   timeIn: optionalTimeSchema,
   timeOut: optionalTimeSchema,
-  breakMinutes: z.coerce
-    .number()
-    .int("Break minutes must be a whole number.")
-    .min(0, "Break minutes cannot be negative.")
-    .max(480, "Break minutes cannot exceed 480.")
-    .default(60),
-  renderedHours: z.coerce
-    .number()
-    .min(0, "Rendered hours cannot be negative.")
-    .max(24, "Rendered hours cannot exceed 24 in a day.")
-    .transform((val) => Math.round(val * 100) / 100),
+  breakMinutes: z.preprocess(
+    parseStrictNumber,
+    z
+      .number()
+      .int("Break minutes must be a whole number.")
+      .min(0, "Break minutes cannot be negative.")
+      .max(480, "Break minutes cannot exceed 480.")
+      .default(60),
+  ),
+  renderedHours: z.preprocess(
+    parseStrictNumber,
+    z
+      .number()
+      .min(0, "Rendered hours cannot be negative.")
+      .max(24, "Rendered hours cannot exceed 24 in a day.")
+      .transform((val) => Math.round(val * 100) / 100),
+  ),
   summary: z
     .string()
     .trim()
@@ -84,8 +106,8 @@ export const updatePhotoSchema = z.object({
     .string()
     .trim()
     .refine(
-      (val) => !Number.isNaN(Date.parse(val)),
-      "Invalid capture timestamp.",
+      (val) => TZ_OFFSET_SUFFIX_REGEX.test(val) && !Number.isNaN(Date.parse(val)),
+      "Invalid capture timestamp (timezone offset required).",
     )
     .optional(),
 });

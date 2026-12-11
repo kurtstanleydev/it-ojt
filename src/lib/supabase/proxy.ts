@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getPublicEnv, hasPublicSupabaseEnv } from "@/lib/env";
+import { getCachedSupabaseJwks } from "@/lib/supabase/jwks";
 import type { Database } from "@/types/database.types";
 
 const AUTH_ENTRY_ROUTES = new Set(["/login", "/signup"]);
@@ -59,9 +60,14 @@ export async function updateSession(
     },
   );
 
-  // Local asymmetric JWKS verification (ES256) avoids a remote Auth RTT on every navigation
-  // while still refreshing expired tokens automatically.
-  const { data: claimsData } = await supabase.auth.getClaims();
+  // Local asymmetric JWKS verification (ES256) with module-level JWKS caching
+  // avoids a remote Auth/JWKS RTT on every navigation while still refreshing
+  // expired tokens automatically.
+  const jwks = await getCachedSupabaseJwks();
+  const { data: claimsData } = await supabase.auth.getClaims(
+    undefined,
+    jwks ? { jwks } : undefined,
+  );
   const isAuthenticated = Boolean(claimsData?.claims?.sub);
 
   if (AUTH_ENTRY_ROUTES.has(pathname)) {

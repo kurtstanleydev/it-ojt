@@ -1,5 +1,14 @@
 import "server-only";
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import {
+  createHash,
+  randomBytes,
+  scrypt,
+  scryptSync,
+  timingSafeEqual,
+} from "node:crypto";
+import { promisify } from "node:util";
+
+const scryptAsync = promisify(scrypt);
 
 const SCRYPT_PREFIX = "scrypt";
 const SCRYPT_KEY_LENGTH = 64;
@@ -18,6 +27,17 @@ export function hashInviteCode(rawCode: string): string {
     SCRYPT_KEY_LENGTH,
   ).toString("hex");
   return `${SCRYPT_PREFIX}$${saltHex}$${derivedHex}`;
+}
+
+export async function hashInviteCodeAsync(rawCode: string): Promise<string> {
+  const normalized = normalizeInviteCode(rawCode);
+  const saltHex = randomBytes(16).toString("hex");
+  const derivedBuf = (await scryptAsync(
+    normalized,
+    saltHex,
+    SCRYPT_KEY_LENGTH,
+  )) as Buffer;
+  return `${SCRYPT_PREFIX}$${saltHex}$${derivedBuf.toString("hex")}`;
 }
 
 function sha256Buffer(value: string): Buffer {
@@ -63,6 +83,46 @@ export function verifyInviteCode(
       return false;
     }
     const derivedBuf = scryptSync(candidate, saltHex, SCRYPT_KEY_LENGTH);
+    return timingSafeEqual(derivedBuf, expectedBuf);
+  }
+
+  if (SHA256_HEX_REGEX.test(hash)) {
+    const expectedBuf = Buffer.from(hash, "hex");
+    const candidateBuf = sha256Buffer(candidate);
+    return timingSafeEqual(candidateBuf, expectedBuf);
+  }
+
+  return false;
+}
+
+export async function verifyInviteCodeAsync(
+  rawCandidate: string,
+  storedHash: string,
+): Promise<boolean> {
+  const candidate = normalizeInviteCode(rawCandidate);
+  const hash = storedHash.trim();
+  if (!candidate || !hash) {
+    return false;
+  }
+
+  if (hash.startsWith(`${SCRYPT_PREFIX}$`)) {
+    const parts = hash.split("$");
+    if (parts.length !== 3) {
+      return false;
+    }
+    const [, saltHex, expectedHex] = parts;
+    if (!saltHex || !expectedHex || expectedHex.length % 2 !== 0) {
+      return false;
+    }
+    const expectedBuf = Buffer.from(expectedHex, "hex");
+    if (expectedBuf.length !== SCRYPT_KEY_LENGTH) {
+      return false;
+    }
+    const derivedBuf = (await scryptAsync(
+      candidate,
+      saltHex,
+      SCRYPT_KEY_LENGTH,
+    )) as Buffer;
     return timingSafeEqual(derivedBuf, expectedBuf);
   }
 

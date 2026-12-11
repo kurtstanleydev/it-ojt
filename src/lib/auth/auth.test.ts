@@ -5,7 +5,9 @@ vi.mock("server-only", () => ({}));
 
 import {
   hashInviteCode,
+  hashInviteCodeAsync,
   verifyInviteCode,
+  verifyInviteCodeAsync,
   verifyPlaintextSecret,
 } from "./invite";
 import { sanitizeNextPath } from "./redirects";
@@ -44,6 +46,13 @@ describe("invite code hashing and verification", () => {
     expect(verifyPlaintextSecret("BOOT-CODE-999", "BOOT-CODE-123")).toBe(false);
     expect(verifyPlaintextSecret("", "BOOT-CODE-123")).toBe(false);
   });
+
+  it("hashes and verifies invite codes asynchronously without blocking", async () => {
+    const hash = await hashInviteCodeAsync("OJT-ASYNC-2026");
+    expect(hash.startsWith("scrypt$")).toBe(true);
+    expect(await verifyInviteCodeAsync("OJT-ASYNC-2026", hash)).toBe(true);
+    expect(await verifyInviteCodeAsync("WRONG", hash)).toBe(false);
+  });
 });
 
 describe("sanitizeNextPath (open-redirect protection)", () => {
@@ -55,9 +64,11 @@ describe("sanitizeNextPath (open-redirect protection)", () => {
     );
   });
 
-  it("blocks external URLs, protocol-relative URLs, backslashes, and auth loops", () => {
+  it("blocks external URLs, protocol-relative URLs, control chars, backslashes, and auth loops", () => {
     expect(sanitizeNextPath("https://evil.example/phish")).toBe("/");
     expect(sanitizeNextPath("//evil.example")).toBe("/");
+    expect(sanitizeNextPath("/\t/evil.example")).toBe("/");
+    expect(sanitizeNextPath("/\r\n/evil.example")).toBe("/");
     expect(sanitizeNextPath("/\\evil.example")).toBe("/");
     expect(sanitizeNextPath("/login")).toBe("/");
     expect(sanitizeNextPath("/signup?ref=x")).toBe("/");
@@ -67,7 +78,7 @@ describe("sanitizeNextPath (open-redirect protection)", () => {
 });
 
 describe("verifyInviteSchema", () => {
-  it("validates onboarding payload and applies default requiredHours", () => {
+  it("validates onboarding payload and leaves omitted requiredHours undefined for workspace default", () => {
     const parsed = verifyInviteSchema.parse({
       inviteCode: "  IT-OJT-2026  ",
       fullName: "Maria Santos",
@@ -78,11 +89,11 @@ describe("verifyInviteSchema", () => {
       inviteCode: "IT-OJT-2026",
       fullName: "Maria Santos",
       ojtStartDate: "2026-11-23",
-      requiredHours: 486,
+      requiredHours: undefined,
     });
   });
 
-  it("normalizes empty ojtStartDate to null and rejects invalid dates or hours", () => {
+  it("normalizes empty ojtStartDate to null and rejects invalid dates, booleans, or hours", () => {
     const emptyDate = verifyInviteSchema.parse({
       inviteCode: "IT-OJT-2026",
       fullName: "Jose Rizal",
@@ -91,6 +102,22 @@ describe("verifyInviteSchema", () => {
     });
     expect(emptyDate.ojtStartDate).toBeNull();
     expect(emptyDate.requiredHours).toBe(500);
+
+    expect(
+      verifyInviteSchema.safeParse({
+        inviteCode: "IT-OJT-2026",
+        fullName: "Jose Rizal",
+        requiredHours: true,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      verifyInviteSchema.safeParse({
+        inviteCode: "IT-OJT-2026",
+        fullName: "Jose Rizal",
+        requiredHours: null,
+      }).success,
+    ).toBe(false);
 
     expect(
       verifyInviteSchema.safeParse({

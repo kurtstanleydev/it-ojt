@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { hashInviteCode } from "@/lib/auth/invite";
+import { hashInviteCodeAsync } from "@/lib/auth/invite";
 import { requireApiWorkspaceMember } from "@/lib/auth/session";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { rotateInviteCodeSchema } from "@/lib/validators/settings";
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
   const patch: { workspace_name?: string; invite_code_hash?: string } = {};
   if (parsed.data.workspaceName) patch.workspace_name = parsed.data.workspaceName;
   if (parsed.data.newInviteCode) {
-    patch.invite_code_hash = hashInviteCode(parsed.data.newInviteCode);
+    patch.invite_code_hash = await hashInviteCodeAsync(parsed.data.newInviteCode);
   }
 
   const admin = createAdminSupabaseClient();

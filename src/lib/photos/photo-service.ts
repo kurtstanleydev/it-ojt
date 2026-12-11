@@ -61,6 +61,27 @@ export async function commitPhotoRecord(
     .single();
 
   if (insertError || !photo) {
+    // Idempotent retry handling: if the same keys were already committed by this user,
+    // never delete live stored images—return the existing record instead.
+    if (insertError?.code === "23505") {
+      const { data: existingPhoto } = await supabase
+        .from("photos")
+        .select("*")
+        .eq("user_id", userId)
+        .eq("r2_key", input.r2Key)
+        .maybeSingle();
+
+      if (existingPhoto) {
+        return { ok: true, photo: existingPhoto };
+      }
+
+      return {
+        ok: false,
+        status: 403,
+        error: "This photo has already been saved.",
+      };
+    }
+
     console.error("Failed to commit photo record:", insertError?.message);
     try {
       await deleteR2Objects([input.r2Key, input.thumbR2Key]);

@@ -1,6 +1,7 @@
 import "server-only";
+import { revalidateTag, unstable_cache } from "next/cache";
 import { cache } from "react";
-import { hashInviteCode } from "@/lib/auth/invite";
+import { hashInviteCodeAsync } from "@/lib/auth/invite";
 import { getInviteBootstrapCode } from "@/lib/env";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import type { ProfileRole } from "@/types/database.types";
@@ -133,84 +134,67 @@ function normalizeSettingsRow(
   };
 }
 
-const SETTINGS_CACHE_TTL_MS = 60_000;
-const SETTINGS_FALLBACK_CACHE_TTL_MS = 15_000;
+const WORKSPACE_SETTINGS_CACHE_TAG = "workspace-settings";
 const SETTINGS_FETCH_TIMEOUT_MS = 2_500;
 
-let cachedWorkspaceSettings: {
-  value: PublicWorkspaceSettings;
-  expiresAtMs: number;
-} | null = null;
-
-function readCachedSettings(): PublicWorkspaceSettings | null {
-  if (!cachedWorkspaceSettings) {
-    return null;
-  }
-  if (cachedWorkspaceSettings.expiresAtMs <= Date.now()) {
-    cachedWorkspaceSettings = null;
-    return null;
-  }
-  return cachedWorkspaceSettings.value;
-}
-
-function writeCachedSettings(
-  value: PublicWorkspaceSettings,
-  ttlMs: number = SETTINGS_CACHE_TTL_MS,
-): void {
-  cachedWorkspaceSettings = {
-    value,
-    expiresAtMs: Date.now() + ttlMs,
-  };
-}
-
-export function invalidateWorkspaceSettingsCache(): void {
-  cachedWorkspaceSettings = null;
-}
-
-export const getPublicWorkspaceSettings = cache(
+const fetchWorkspaceSettingsCached = unstable_cache(
   async (): Promise<PublicWorkspaceSettings> => {
-    const cached = readCachedSettings();
-    if (cached) {
-      return cached;
+    const admin = createAdminSupabaseClient();
+    const { data, error } = await admin
+      .from("workspace_settings")
+      .select(PUBLIC_SETTINGS_COLUMNS)
+      .eq("id", 1)
+      .abortSignal(AbortSignal.timeout(SETTINGS_FETCH_TIMEOUT_MS))
+      .maybeSingle();
+
+    if (!error && data) {
+      return normalizeSettingsRow(data);
     }
 
-    try {
-      const admin = createAdminSupabaseClient();
-      const { data, error } = await admin
+    if (error && error.code === "42703") {
+      // Fallback only when customization migration columns are not yet applied.
+      const { data: legacyData, error: legacyError } = await admin
         .from("workspace_settings")
-        .select(PUBLIC_SETTINGS_COLUMNS)
+        .select("workspace_name, timezone, default_required_hours")
         .eq("id", 1)
         .abortSignal(AbortSignal.timeout(SETTINGS_FETCH_TIMEOUT_MS))
         .maybeSingle();
 
-      if (!error && data) {
-        const normalized = normalizeSettingsRow(data);
-        writeCachedSettings(normalized);
-        return normalized;
+      if (!legacyError && legacyData) {
+        return normalizeSettingsRow(legacyData);
       }
-
-      if (error && error.code === "42703") {
-        // Fallback only when customization migration columns are not yet applied.
-        const { data: legacyData } = await admin
-          .from("workspace_settings")
-          .select("workspace_name, timezone, default_required_hours")
-          .eq("id", 1)
-          .abortSignal(AbortSignal.timeout(SETTINGS_FETCH_TIMEOUT_MS))
-          .maybeSingle();
-
-        if (legacyData) {
-          const normalized = normalizeSettingsRow(legacyData);
-          writeCachedSettings(normalized);
-          return normalized;
-        }
-      }
-    } catch (err) {
-      console.error("Failed to load workspace settings:", err);
     }
 
-    const fallback = normalizeSettingsRow(null);
-    writeCachedSettings(fallback, SETTINGS_FALLBACK_CACHE_TTL_MS);
-    return fallback;
+    if (error) {
+      // Throw so Next.js Data Cache does not cache transient DB error fallbacks.
+      throw new Error(`Failed to load workspace settings: ${error.message}`);
+    }
+
+    return normalizeSettingsRow(null);
+  },
+  ["workspace-settings-v1"],
+  {
+    tags: [WORKSPACE_SETTINGS_CACHE_TAG],
+    revalidate: 60,
+  },
+);
+
+export function invalidateWorkspaceSettingsCache(): void {
+  try {
+    revalidateTag(WORKSPACE_SETTINGS_CACHE_TAG, "max");
+  } catch {
+    // No-op outside a Next.js request context (e.g., unit tests).
+  }
+}
+
+export const getPublicWorkspaceSettings = cache(
+  async (): Promise<PublicWorkspaceSettings> => {
+    try {
+      return await fetchWorkspaceSettingsCached();
+    } catch (err) {
+      console.error("Failed to load workspace settings:", err);
+      return normalizeSettingsRow(null);
+    }
   },
 );
 
@@ -250,7 +234,7 @@ export async function updateWorkspaceSettings(
 
   if (updated) {
     const normalized = normalizeSettingsRow(updated);
-    writeCachedSettings(normalized);
+    invalidateWorkspaceSettingsCache();
     return { ok: true, settings: normalized };
   }
 
@@ -263,21 +247,41 @@ export async function updateWorkspaceSettings(
     };
   }
 
-  const { data: inserted, error: upsertError } = await admin
+  const { data: inserted, error: insertError } = await admin
     .from("workspace_settings")
-    .upsert(
-      {
-        id: 1,
-        invite_code_hash: hashInviteCode(bootstrapCode),
-        ...patch,
-      },
-      { onConflict: "id" },
-    )
+    .insert({
+      id: 1,
+      invite_code_hash: await hashInviteCodeAsync(bootstrapCode),
+      ...patch,
+    })
     .select(PUBLIC_SETTINGS_COLUMNS)
     .single();
 
-  if (upsertError || !inserted) {
-    console.error("Failed to initialize workspace settings:", upsertError?.message);
+  if (insertError?.code === "23505") {
+    // Row was created concurrently; update settings without touching invite_code_hash.
+    const { data: retried, error: retryErr } = await admin
+      .from("workspace_settings")
+      .update(patch)
+      .eq("id", 1)
+      .select(PUBLIC_SETTINGS_COLUMNS)
+      .single();
+
+    if (retryErr || !retried) {
+      console.error("Failed to update workspace settings on retry:", retryErr?.message);
+      return {
+        ok: false,
+        status: 500,
+        error: "Unable to save workspace settings.",
+      };
+    }
+
+    const normalized = normalizeSettingsRow(retried);
+    invalidateWorkspaceSettingsCache();
+    return { ok: true, settings: normalized };
+  }
+
+  if (insertError || !inserted) {
+    console.error("Failed to initialize workspace settings:", insertError?.message);
     return {
       ok: false,
       status: 500,
@@ -286,7 +290,7 @@ export async function updateWorkspaceSettings(
   }
 
   const normalized = normalizeSettingsRow(inserted);
-  writeCachedSettings(normalized);
+  invalidateWorkspaceSettingsCache();
   return { ok: true, settings: normalized };
 }
 

@@ -1,8 +1,8 @@
 import "server-only";
 import type { User } from "@supabase/supabase-js";
 import {
-  hashInviteCode,
-  verifyInviteCode,
+  hashInviteCodeAsync,
+  verifyInviteCodeAsync,
   verifyPlaintextSecret,
 } from "@/lib/auth/invite";
 import { getInviteBootstrapCode } from "@/lib/env";
@@ -79,7 +79,7 @@ export async function completeInviteOnboarding(
     const { error: seedErr } = await admin.from("workspace_settings").upsert(
       {
         id: 1,
-        invite_code_hash: hashInviteCode(bootstrapCode),
+        invite_code_hash: await hashInviteCodeAsync(bootstrapCode),
       },
       { onConflict: "id", ignoreDuplicates: true },
     );
@@ -88,7 +88,9 @@ export async function completeInviteOnboarding(
       console.error("Failed to seed workspace settings:", seedErr.message);
       return { status: 500, error: "Unable to initialize workspace settings." };
     }
-  } else if (!verifyInviteCode(input.inviteCode, settings.invite_code_hash)) {
+  } else if (
+    !(await verifyInviteCodeAsync(input.inviteCode, settings.invite_code_hash))
+  ) {
     return {
       status: 403,
       error: "Invalid invite code. Check with your OJT team admin.",
@@ -122,6 +124,16 @@ export async function completeInviteOnboarding(
     .single();
 
   if (insertErr || !createdProfile) {
+    if (insertErr?.code === "23505") {
+      const { data: racedProfile } = await admin
+        .from("profiles")
+        .select("*")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (racedProfile) {
+        return { status: 200, alreadyMember: true, profile: racedProfile };
+      }
+    }
     console.error("Failed to create profile:", insertErr?.message);
     return { status: 500, error: "Unable to save your intern profile." };
   }

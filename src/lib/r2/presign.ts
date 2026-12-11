@@ -13,6 +13,7 @@ const SIGNED_URL_CACHE_MAX_ENTRIES = 1000;
 const SIGN_BATCH_CHUNK_SIZE = 100;
 const SIGN_BATCH_TIMEOUT_MS = 6_000;
 const signedUrlCache = new Map<string, { url: string; expiresAtMs: number }>();
+const inFlightSigning = new Map<string, Promise<string | null>>();
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -66,7 +67,9 @@ function writeCachedSignedUrl(
   url: string,
   nowMs: number,
 ): void {
-  if (signedUrlCache.size >= SIGNED_URL_CACHE_MAX_ENTRIES) {
+  if (signedUrlCache.has(cacheKey)) {
+    signedUrlCache.delete(cacheKey);
+  } else if (signedUrlCache.size >= SIGNED_URL_CACHE_MAX_ENTRIES) {
     const oldestKey = signedUrlCache.keys().next().value;
     if (oldestKey) {
       signedUrlCache.delete(oldestKey);
@@ -157,57 +160,98 @@ export async function presignPhotoReadBatch(
   const bucket = getStorageBucketName();
   const nowMs = Date.now();
   const signedMap: Record<string, string> = {};
-  const missingKeys: string[] = [];
+  const keysToFetch: string[] = [];
+  const awaitedInFlight: Array<{ key: string; promise: Promise<string | null> }> = [];
 
   for (const key of uniqueKeys) {
-    const cached = readCachedSignedUrl(`${bucket}:${key}`, nowMs);
+    const cacheKey = `${bucket}:${key}`;
+    const cached = readCachedSignedUrl(cacheKey, nowMs);
     if (cached) {
       signedMap[key] = cached;
-    } else {
-      missingKeys.push(key);
-    }
-  }
-
-  if (missingKeys.length === 0) {
-    return signedMap;
-  }
-
-  const admin = createAdminSupabaseClient();
-  const chunks: string[][] = [];
-  for (let i = 0; i < missingKeys.length; i += SIGN_BATCH_CHUNK_SIZE) {
-    chunks.push(missingKeys.slice(i, i + SIGN_BATCH_CHUNK_SIZE));
-  }
-
-  const chunkResults = await Promise.allSettled(
-    chunks.map((chunk) =>
-      withTimeout(
-        admin.storage
-          .from(bucket)
-          .createSignedUrls(chunk, READ_PRESIGN_TTL_SECONDS),
-        SIGN_BATCH_TIMEOUT_MS,
-      ),
-    ),
-  );
-
-  for (const outcome of chunkResults) {
-    if (outcome.status === "rejected") {
-      console.error("Storage signed URL chunk failed:", outcome.reason);
       continue;
     }
-    const { data, error } = outcome.value;
-    if (error || !data) {
-      console.error(
-        `Failed to batch-sign storage URLs: ${error?.message ?? "unknown"}`,
+    const existingPromise = inFlightSigning.get(cacheKey);
+    if (existingPromise) {
+      awaitedInFlight.push({ key, promise: existingPromise });
+      continue;
+    }
+    keysToFetch.push(key);
+  }
+
+  if (keysToFetch.length > 0) {
+    const admin = createAdminSupabaseClient();
+    const chunks: string[][] = [];
+    for (let i = 0; i < keysToFetch.length; i += SIGN_BATCH_CHUNK_SIZE) {
+      chunks.push(keysToFetch.slice(i, i + SIGN_BATCH_CHUNK_SIZE));
+    }
+
+    const resolvers = new Map<string, (url: string | null) => void>();
+    for (const key of keysToFetch) {
+      const cacheKey = `${bucket}:${key}`;
+      const p = new Promise<string | null>((resolve) => {
+        resolvers.set(key, resolve);
+      });
+      inFlightSigning.set(cacheKey, p);
+    }
+
+    try {
+      const chunkResults = await Promise.allSettled(
+        chunks.map((chunk) =>
+          withTimeout(
+            admin.storage
+              .from(bucket)
+              .createSignedUrls(chunk, READ_PRESIGN_TTL_SECONDS),
+            SIGN_BATCH_TIMEOUT_MS,
+          ),
+        ),
       );
-      continue;
-    }
 
-    for (const entry of data) {
-      if (entry.path && entry.signedUrl && !entry.error) {
-        signedMap[entry.path] = entry.signedUrl;
-        writeCachedSignedUrl(`${bucket}:${entry.path}`, entry.signedUrl, nowMs);
+      for (const outcome of chunkResults) {
+        if (outcome.status === "rejected") {
+          console.error("Storage signed URL chunk failed:", outcome.reason);
+          continue;
+        }
+        const { data, error } = outcome.value;
+        if (error || !data) {
+          console.error(
+            `Failed to batch-sign storage URLs: ${error?.message ?? "unknown"}`,
+          );
+          continue;
+        }
+
+        for (const entry of data) {
+          if (entry.path && entry.signedUrl && !entry.error) {
+            signedMap[entry.path] = entry.signedUrl;
+            writeCachedSignedUrl(`${bucket}:${entry.path}`, entry.signedUrl, nowMs);
+            resolvers.get(entry.path)?.(entry.signedUrl);
+            resolvers.delete(entry.path);
+          }
+        }
+      }
+    } finally {
+      for (const [key, resolve] of resolvers.entries()) {
+        resolve(null);
+        inFlightSigning.delete(`${bucket}:${key}`);
+      }
+      for (const key of keysToFetch) {
+        inFlightSigning.delete(`${bucket}:${key}`);
       }
     }
   }
+
+  if (awaitedInFlight.length > 0) {
+    const settled = await Promise.all(
+      awaitedInFlight.map(async ({ key, promise }) => ({
+        key,
+        url: await promise,
+      })),
+    );
+    for (const { key, url } of settled) {
+      if (url) {
+        signedMap[key] = url;
+      }
+    }
+  }
+
   return signedMap;
 }

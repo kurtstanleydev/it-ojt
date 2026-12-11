@@ -2,6 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { cache } from "react";
+import { getCachedSupabaseJwks } from "@/lib/supabase/jwks";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database.types";
 
@@ -16,13 +17,17 @@ export interface AuthenticatedUser {
 export interface AuthState {
   user: AuthenticatedUser | null;
   profile: ProfileRow | null;
+  profileError: boolean;
 }
 
 export const getAuthenticatedUser = cache(
   async (): Promise<AuthenticatedUser | null> => {
-    const supabase = await createServerSupabaseClient();
+    const [supabase, jwks] = await Promise.all([
+      createServerSupabaseClient(),
+      getCachedSupabaseJwks(),
+    ]);
     const { data: claimsData, error: authError } =
-      await supabase.auth.getClaims();
+      await supabase.auth.getClaims(undefined, jwks ? { jwks } : undefined);
 
     const claims = claimsData?.claims;
     if (authError || !claims || typeof claims.sub !== "string" || !claims.sub) {
@@ -43,27 +48,36 @@ export const getAuthenticatedUser = cache(
 export const getAuthUserAndProfile = cache(async (): Promise<AuthState> => {
   const user = await getAuthenticatedUser();
   if (!user) {
-    return { user: null, profile: null };
+    return { user: null, profile: null, profileError: false };
   }
 
   const supabase = await createServerSupabaseClient();
-  const { data: profile } = await supabase
+  const { data: profile, error } = await supabase
     .from("profiles")
     .select("*")
     .eq("id", user.id)
     .maybeSingle();
 
-  return { user, profile: profile ?? null };
+  if (error) {
+    console.error("Failed to load user profile:", error.message);
+    return { user, profile: null, profileError: true };
+  }
+
+  return { user, profile: profile ?? null, profileError: false };
 });
 
 export async function requireWorkspaceMember(): Promise<{
   user: AuthenticatedUser;
   profile: ProfileRow;
 }> {
-  const { user, profile } = await getAuthUserAndProfile();
+  const { user, profile, profileError } = await getAuthUserAndProfile();
 
   if (!user) {
     redirect("/login");
+  }
+
+  if (profileError) {
+    throw new Error("Unable to load your workspace profile right now. Please refresh.");
   }
 
   if (!profile) {
@@ -78,7 +92,7 @@ export type ApiAuthResult =
   | { ok: false; response: NextResponse };
 
 export async function requireApiWorkspaceMember(): Promise<ApiAuthResult> {
-  const { user, profile } = await getAuthUserAndProfile();
+  const { user, profile, profileError } = await getAuthUserAndProfile();
 
   if (!user) {
     return {
@@ -86,6 +100,16 @@ export async function requireApiWorkspaceMember(): Promise<ApiAuthResult> {
       response: NextResponse.json(
         { error: "Authentication required." },
         { status: 401 },
+      ),
+    };
+  }
+
+  if (profileError) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "Temporary database error while verifying membership." },
+        { status: 503 },
       ),
     };
   }
