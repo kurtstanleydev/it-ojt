@@ -1,6 +1,13 @@
 "use client";
 
-import { AlertCircle, CheckCircle2, Loader2, Save, User } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
+  LogOut,
+  Save,
+  User,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -27,8 +34,30 @@ export function ProfileSettingsForm({
     String(initialRequiredHours),
   );
   const [isSaving, setIsSaving] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [savedSnapshot, setSavedSnapshot] = useState(() => ({
+    fullName: initialFullName,
+    ojtStartDate: initialOjtStartDate ?? "",
+    requiredHours: String(initialRequiredHours),
+  }));
   const [statusMessage, setStatusMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+
+  const isDirty =
+    fullName.trim() !== savedSnapshot.fullName.trim() ||
+    ojtStartDate !== savedSnapshot.ojtStartDate ||
+    requiredHours !== savedSnapshot.requiredHours;
+
+  async function handleSignOut() {
+    setIsSigningOut(true);
+    try {
+      await fetch("/api/auth/signout", { method: "POST" });
+      router.replace("/login");
+      router.refresh();
+    } catch {
+      setIsSigningOut(false);
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -54,6 +83,11 @@ export function ProfileSettingsForm({
         return;
       }
 
+      setSavedSnapshot({
+        fullName: fullName.trim(),
+        ojtStartDate,
+        requiredHours,
+      });
       setStatusMessage("Profile saved.");
       setIsSaving(false);
       router.refresh();
@@ -64,10 +98,11 @@ export function ProfileSettingsForm({
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="surface-card space-y-5 p-5 sm:p-6"
-    >
+    <div className="space-y-4">
+      <form
+        onSubmit={handleSubmit}
+        className="surface-card space-y-5 p-5 sm:p-6"
+      >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <User className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
@@ -96,7 +131,10 @@ export function ProfileSettingsForm({
             minLength={2}
             maxLength={100}
             value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
+            onChange={(e) => {
+              setFullName(e.target.value);
+              setStatusMessage("");
+            }}
           />
         </div>
 
@@ -112,8 +150,11 @@ export function ProfileSettingsForm({
             name="ojtStartDate"
             type="date"
             value={ojtStartDate}
-            onChange={(e) => setOjtStartDate(e.target.value)}
-            className="font-mono text-sm tabular-nums"
+            onChange={(e) => {
+              setOjtStartDate(e.target.value);
+              setStatusMessage("");
+            }}
+            className="tabular-nums"
           />
         </div>
 
@@ -124,19 +165,30 @@ export function ProfileSettingsForm({
           >
             Required hours
           </Label>
-          <Input
-            id="settings-required-hours"
-            name="requiredHours"
-            type="number"
-            inputMode="decimal"
-            min={1}
-            max={5000}
-            step={0.5}
-            required
-            value={requiredHours}
-            onChange={(e) => setRequiredHours(e.target.value)}
-            className="font-mono text-sm tabular-nums"
-          />
+          <div className="relative">
+            <Input
+              id="settings-required-hours"
+              name="requiredHours"
+              type="number"
+              inputMode="decimal"
+              min={1}
+              max={5000}
+              step={0.5}
+              required
+              value={requiredHours}
+              onChange={(e) => {
+                setRequiredHours(e.target.value);
+                setStatusMessage("");
+              }}
+              className="pr-10 tabular-nums"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-xs text-muted-foreground"
+            >
+              hrs
+            </span>
+          </div>
         </div>
       </div>
 
@@ -155,22 +207,51 @@ export function ProfileSettingsForm({
               <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {statusMessage}
             </span>
+          ) : !isDirty ? (
+            <span className="text-muted-foreground">Up to date</span>
           ) : null}
         </div>
 
         <Button
           type="submit"
-          disabled={isSaving}
-          className="min-h-11 active:scale-[0.98]"
+          variant={isDirty ? "default" : "outline"}
+          disabled={isSaving || !isDirty}
         >
           {isSaving ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           ) : (
             <Save className="h-4 w-4" aria-hidden="true" />
           )}
-          Save profile
+          {isDirty ? "Save profile" : "Saved"}
         </Button>
       </div>
     </form>
+
+      <div className="surface-card flex items-center justify-between gap-3 p-4 md:hidden">
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-foreground">Account session</p>
+          {email ? (
+            <p className="truncate font-mono text-xs text-muted-foreground">
+              {email}
+            </p>
+          ) : null}
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => void handleSignOut()}
+          disabled={isSigningOut}
+          className="shrink-0 text-destructive hover:text-destructive"
+        >
+          {isSigningOut ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+          )}
+          Sign out
+        </Button>
+      </div>
+    </div>
   );
 }

@@ -8,20 +8,50 @@ type SettingsTabId = "profile" | "sharing" | "workspace" | "team";
 
 interface SettingsTabsProps {
   isAdmin: boolean;
+  initialTab?: string;
   profilePanel: ReactNode;
   sharingPanel: ReactNode;
   workspacePanel?: ReactNode;
   teamPanel?: ReactNode;
 }
 
+function parseTabParam(raw: string | undefined, isAdmin: boolean): SettingsTabId {
+  if (raw === "sharing") {
+    return "sharing";
+  }
+  if (raw === "workspace" && isAdmin) {
+    return "workspace";
+  }
+  if (raw === "team" && isAdmin) {
+    return "team";
+  }
+  return "profile";
+}
+
 export function SettingsTabs({
   isAdmin,
+  initialTab,
   profilePanel,
   sharingPanel,
   workspacePanel,
   teamPanel,
 }: SettingsTabsProps) {
-  const [activeTab, setActiveTab] = useState<SettingsTabId>("profile");
+  const [activeTab, setActiveTab] = useState<SettingsTabId>(() =>
+    parseTabParam(initialTab, isAdmin),
+  );
+
+  function selectTab(id: SettingsTabId) {
+    setActiveTab(id);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (id === "profile") {
+        url.searchParams.delete("tab");
+      } else {
+        url.searchParams.set("tab", id);
+      }
+      window.history.replaceState(null, "", url.toString());
+    }
+  }
 
   const tabs: Array<{
     id: SettingsTabId;
@@ -53,9 +83,9 @@ export function SettingsTabs({
               type="button"
               role="tab"
               aria-selected={isActive}
-              onClick={() => setActiveTab(id)}
+              onClick={() => selectTab(id)}
               className={cn(
-                "pressable inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3.5 text-xs font-medium sm:min-h-9 sm:justify-start sm:text-[13px]",
+                "pressable inline-flex h-10 items-center justify-center gap-2 rounded-lg px-3.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:justify-start sm:text-[13px]",
                 isActive
                   ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
                   : "text-muted-foreground hover:text-foreground",
@@ -74,7 +104,7 @@ export function SettingsTabs({
         })}
       </div>
 
-      <div key={activeTab} role="tabpanel" className="page-enter max-w-3xl space-y-5">
+      <div key={activeTab} role="tabpanel" className="page-enter space-y-5">
         {activeTab === "profile" ? profilePanel : null}
         {activeTab === "sharing" ? sharingPanel : null}
         {activeTab === "workspace" && isAdmin ? workspacePanel : null}

@@ -28,9 +28,9 @@ export function ReadOnlyBanner({
     dateFrom || dateTo ? `${dateFrom ?? "Start"} – ${dateTo ?? "Latest"}` : null;
 
   return (
-    <header className="sticky top-0 z-20 border-b border-border/80 bg-surface/90 backdrop-blur-md">
+    <header className="border-b border-border/80 bg-surface/90 backdrop-blur-md print:static print:bg-white md:sticky md:top-0 md:z-20">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 items-start gap-3 sm:items-center">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
             <BrandMark className="h-[19px] w-[19px]" />
           </span>
@@ -44,37 +44,33 @@ export function ReadOnlyBanner({
                 Read-only
               </span>
             </div>
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-              <span className="font-medium text-foreground">{shareLabel}</span>
-              <span aria-hidden="true">·</span>
-              <span>{scopeTitle}</span>
+            <p className="mt-0.5 truncate text-xs font-medium text-foreground">
+              {shareLabel}
+            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+              <span className="rounded-md bg-subtle px-1.5 py-0.5 font-medium text-foreground/85">
+                {scopeTitle}
+              </span>
               {dateRangeLabel ? (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono tabular-nums">
-                    {dateRangeLabel}
-                  </span>
-                </>
+                <span className="rounded-md bg-subtle px-1.5 py-0.5 font-mono tabular-nums">
+                  {dateRangeLabel}
+                </span>
               ) : null}
               {expiryDate ? (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono tabular-nums">
-                    Expires {expiryDate}
-                  </span>
-                </>
+                <span className="rounded-md bg-subtle px-1.5 py-0.5 font-mono tabular-nums">
+                  Expires {expiryDate}
+                </span>
               ) : null}
-            </p>
+            </div>
           </div>
         </div>
 
-        <div className="no-print flex items-center gap-2">
+        <div className="no-print flex items-center gap-1.5">
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => window.print()}
-            className="min-h-11 active:scale-[0.97]"
           >
             <Printer className="h-4 w-4" aria-hidden="true" />
             Print / PDF

@@ -111,6 +111,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
         scope={scope}
         memberId={memberId}
         members={report.members}
+        todayManila={todayManila}
       />
 
       <PrintableReport

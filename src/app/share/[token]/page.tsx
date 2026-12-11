@@ -1,7 +1,10 @@
 import { Camera, Clock3, ShieldAlert, Users } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
+import { BrandMark } from "@/components/layout/brand-mark";
 import { ReadOnlyBanner } from "@/components/share/read-only-banner";
 import { SharedGallery } from "@/components/share/shared-gallery";
+import { Button } from "@/components/ui/button";
 import { loadPublicShareView } from "@/lib/share/share-service";
 import { getPublicWorkspaceSettings } from "@/lib/workspace/settings";
 
@@ -38,8 +41,16 @@ export default async function PublicSharePage({ params }: SharePageProps) {
     return (
       <div
         data-accent={settings.accent_preset}
-        className="flex min-h-screen items-center justify-center bg-background px-4"
+        className="flex min-h-screen flex-col items-center justify-center bg-sidebar px-4 py-8"
       >
+        <div className="mb-6 flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
+            <BrandMark className="h-[18px] w-[18px]" />
+          </span>
+          <span className="text-sm font-semibold tracking-[-0.015em] text-foreground">
+            {settings.workspace_name}
+          </span>
+        </div>
         <div className="surface-card w-full max-w-sm p-6 text-center">
           <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
             <ShieldAlert className="h-5 w-5" aria-hidden="true" />
@@ -48,6 +59,11 @@ export default async function PublicSharePage({ params }: SharePageProps) {
             {title}
           </h1>
           <p className="mt-1.5 text-sm text-muted-foreground">{description}</p>
+          <div className="mt-5 border-t border-border/80 pt-4">
+            <Button asChild variant="outline" size="sm" className="w-full">
+              <Link href="/login">Workspace member? Sign in</Link>
+            </Button>
+          </div>
         </div>
       </div>
     );
@@ -56,7 +72,7 @@ export default async function PublicSharePage({ params }: SharePageProps) {
   return (
     <div
       data-accent={settings.accent_preset}
-      className="min-h-screen bg-background"
+      className="min-h-screen bg-background print:min-h-0 print:bg-white"
     >
       <ReadOnlyBanner
         workspaceName={result.workspaceName}
@@ -88,7 +104,7 @@ export default async function PublicSharePage({ params }: SharePageProps) {
               Rendered Hours
             </p>
             <p className="mt-1 font-mono text-base font-semibold text-foreground tabular-nums">
-              {result.totalRenderedHours.toFixed(2)} hrs
+              {result.totalRenderedHours.toFixed(1)} hrs
             </p>
           </div>
 

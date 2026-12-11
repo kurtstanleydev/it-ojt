@@ -14,8 +14,15 @@ export const metadata: Metadata = {
   title: "Settings · IT OJT Documentation",
 };
 
-export default async function SettingsPage() {
-  const { user, profile } = await requireWorkspaceMember();
+interface SettingsPageProps {
+  searchParams: Promise<{ tab?: string }>;
+}
+
+export default async function SettingsPage({ searchParams }: SettingsPageProps) {
+  const [{ user, profile }, params] = await Promise.all([
+    requireWorkspaceMember(),
+    searchParams,
+  ]);
 
   const [workspaceSettings, members, shareLinks] = await Promise.all([
     getPublicWorkspaceSettings(),
@@ -27,7 +34,7 @@ export default async function SettingsPage() {
   const serverNowMs = new Date().getTime();
 
   return (
-    <div className="page-enter max-w-3xl space-y-6">
+    <div className="page-enter space-y-6">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-[28px]">
           Settings
@@ -39,6 +46,7 @@ export default async function SettingsPage() {
 
       <SettingsTabs
         isAdmin={isAdmin}
+        initialTab={params.tab}
         profilePanel={
           <ProfileSettingsForm
             initialFullName={profile.full_name}

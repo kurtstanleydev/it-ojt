@@ -12,13 +12,11 @@ export default function ReportsLoading() {
         </div>
       </div>
 
-      <div className="surface-card p-3 sm:px-4">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="h-9 w-36 animate-pulse rounded-xl bg-subtle" />
-            <div className="h-9 w-52 animate-pulse rounded-xl bg-subtle" />
-          </div>
-          <div className="h-9 w-44 animate-pulse rounded-xl bg-subtle" />
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="h-9 w-44 animate-pulse rounded-xl bg-subtle" />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="h-9 w-36 animate-pulse rounded-xl bg-subtle" />
+          <div className="h-9 w-52 animate-pulse rounded-xl bg-subtle" />
         </div>
       </div>
 

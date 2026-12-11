@@ -94,11 +94,17 @@ export function InviteCodeManager() {
       onSubmit={handleSubmit}
       className="surface-card space-y-4 p-5 sm:p-6"
     >
-      <div className="flex items-center gap-2">
-        <KeyRound className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-        <h2 className="text-sm font-semibold tracking-tight text-foreground">
-          Team Invite Code
-        </h2>
+      <div className="space-y-1">
+        <div className="flex items-center gap-2">
+          <KeyRound className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          <h2 className="text-sm font-semibold tracking-tight text-foreground">
+            Team Invite Code
+          </h2>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Stored hashed in the database. Rotating replaces it for new signups;
+          existing teammates stay signed in.
+        </p>
       </div>
 
       <div className="space-y-1.5">
@@ -120,7 +126,7 @@ export function InviteCodeManager() {
               value={newInviteCode}
               onChange={(e) => setNewInviteCode(e.target.value)}
               placeholder="OJT-XXXX-XXXX"
-              className="font-mono text-sm"
+              className="font-mono text-[13px]"
             />
             <Button
               type="button"
@@ -129,7 +135,7 @@ export function InviteCodeManager() {
               onClick={handleGenerate}
               aria-label="Generate random invite code"
               title="Generate random invite code"
-              className="min-h-11 min-w-11 shrink-0 active:scale-[0.97]"
+              className="h-11 w-11 shrink-0 sm:h-10 sm:w-10"
             >
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
             </Button>
@@ -141,7 +147,7 @@ export function InviteCodeManager() {
                 onClick={() => void handleCopy()}
                 aria-label="Copy invite code"
                 title="Copy invite code"
-                className="min-h-11 min-w-11 shrink-0 active:scale-[0.97]"
+                className="h-11 w-11 shrink-0 sm:h-10 sm:w-10"
               >
                 {copied ? (
                   <Check
@@ -157,8 +163,9 @@ export function InviteCodeManager() {
 
           <Button
             type="submit"
+            variant={newInviteCode.trim() ? "default" : "outline"}
             disabled={isSaving || !newInviteCode.trim()}
-            className="min-h-11 shrink-0 active:scale-[0.98]"
+            className="h-11 shrink-0 sm:h-10"
           >
             {isSaving ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

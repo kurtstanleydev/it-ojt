@@ -2,7 +2,7 @@
 
 import { ImagePlus, Plus } from "lucide-react";
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 interface UploadDropzoneProps {
@@ -59,16 +59,29 @@ export function UploadDropzone({
 
   return (
     <div
+      role={compact ? undefined : "button"}
+      tabIndex={compact || disabled ? undefined : 0}
+      onClick={compact ? undefined : openPicker}
+      onKeyDown={
+        compact
+          ? undefined
+          : (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                openPicker();
+              }
+            }
+      }
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       className={cn(
-        "rounded-2xl border-2 border-dashed border-border/90 bg-subtle/35 transition-[border-color,background-color] duration-200 ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/45 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-accent-soft/25",
+        "rounded-2xl border-2 border-dashed border-border/90 bg-subtle/35 transition-[border-color,background-color] duration-200 ease-[var(--ease-out)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/45 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-accent-soft/25",
         compact
           ? "flex flex-col items-start justify-between gap-3 px-4 py-3.5 sm:flex-row sm:items-center"
-          : "flex min-h-64 flex-col items-center justify-center px-6 py-12 text-center",
+          : "flex min-h-44 cursor-pointer flex-col items-center justify-center px-5 py-7 text-center sm:min-h-60 sm:px-6 sm:py-11",
         isDragging && "border-primary bg-accent-soft/50",
-        disabled && "opacity-60",
+        disabled && "cursor-not-allowed opacity-60",
       )}
     >
       <input
@@ -87,7 +100,7 @@ export function UploadDropzone({
           <div className="flex items-center gap-3">
             <span
               className={cn(
-                "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-foreground transition-colors duration-150",
+                "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors duration-150",
                 isDragging && "border-primary text-primary",
               )}
             >
@@ -106,9 +119,12 @@ export function UploadDropzone({
           <Button
             type="button"
             variant="outline"
-            onClick={openPicker}
+            onClick={(event) => {
+              event.stopPropagation();
+              openPicker();
+            }}
             disabled={disabled}
-            className="w-full min-h-11 active:scale-[0.97] sm:w-auto"
+            className="w-full sm:w-auto"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             Add photos
@@ -128,19 +144,21 @@ export function UploadDropzone({
           <p className="mt-4 text-[15px] font-semibold tracking-[-0.01em] text-foreground">
             {isDragging ? "Drop photos to queue" : "Drop shift photos here"}
           </p>
-          <p className="mt-1 font-mono text-xs text-muted-foreground">
-            JPG, PNG, WebP · Auto-dated via EXIF · Batch ready
+          <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+            Click anywhere or drag files in. Photos are auto-dated in Manila
+            time and sized cleanly before upload.
+          </p>
+          <p className="mt-2 font-mono text-[11px] text-muted-foreground/85">
+            JPG, PNG, WebP · Multiple photos supported
           </p>
 
           <div className="mt-5">
-            <Button
-              type="button"
-              onClick={openPicker}
-              disabled={disabled}
-              className="min-h-11 rounded-xl px-5"
+            <span
+              aria-hidden="true"
+              className={buttonVariants({ className: "px-5" })}
             >
               Choose photos
-            </Button>
+            </span>
           </div>
         </>
       )}

@@ -63,6 +63,7 @@ export function ShareLinkManager({
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
 
   const links = initialLinks.map((item) =>
@@ -125,6 +126,7 @@ export function ShareLinkManager({
   }
 
   async function handleRevoke(linkId: string) {
+    setConfirmRevokeId(null);
     setRevokingId(linkId);
     setErrorMessage("");
     setOptimisticRevokedIds((prev) =>
@@ -181,8 +183,8 @@ export function ShareLinkManager({
       </div>
 
       <form onSubmit={handleCreate} className="space-y-4">
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-          <div className="space-y-1.5">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+          <div className="space-y-1.5 sm:col-span-2">
             <Label
               htmlFor="share-label"
               className="text-xs text-muted-foreground"
@@ -214,7 +216,7 @@ export function ShareLinkManager({
               onChange={(e) =>
                 setScopeType(e.target.value === "team" ? "team" : "intern")
               }
-              className="select-field block h-11 w-full rounded-lg border border-input px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="select-field block h-11 w-full rounded-xl border border-input px-3 text-sm text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 sm:h-10"
             >
               <option value="intern">Individual intern</option>
               <option value="team">Whole team</option>
@@ -222,7 +224,13 @@ export function ShareLinkManager({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+        <div
+          className={`grid grid-cols-1 gap-3.5 ${
+            scopeType === "intern" && isAdmin && members.length > 1
+              ? "sm:grid-cols-2 lg:grid-cols-4"
+              : "sm:grid-cols-3"
+          }`}
+        >
           {scopeType === "intern" && isAdmin && members.length > 1 ? (
             <div className="space-y-1.5">
               <Label
@@ -235,7 +243,7 @@ export function ShareLinkManager({
                 id="share-target"
                 value={targetUserId}
                 onChange={(e) => setTargetUserId(e.target.value)}
-                className="select-field block h-11 w-full rounded-lg border border-input px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="select-field block h-11 w-full rounded-xl border border-input px-3 text-sm text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 sm:h-10"
               >
                 {members.map((member) => (
                   <option key={member.id} value={member.id}>
@@ -258,7 +266,7 @@ export function ShareLinkManager({
               type="date"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
-              className="font-mono text-sm tabular-nums"
+              className="tabular-nums"
             />
           </div>
 
@@ -271,7 +279,7 @@ export function ShareLinkManager({
               type="date"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
-              className="font-mono text-sm tabular-nums"
+              className="tabular-nums"
             />
           </div>
 
@@ -286,7 +294,7 @@ export function ShareLinkManager({
               id="share-expiry"
               value={expiresInDays}
               onChange={(e) => setExpiresInDays(e.target.value)}
-              className="select-field block h-11 w-full rounded-lg border border-input px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="select-field block h-11 w-full rounded-xl border border-input px-3 text-sm text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 sm:h-10"
             >
               <option value="7">7 days</option>
               <option value="30">30 days</option>
@@ -312,11 +320,7 @@ export function ShareLinkManager({
             ) : null}
           </div>
 
-          <Button
-            type="submit"
-            disabled={isCreating}
-            className="min-h-11 active:scale-[0.98]"
-          >
+          <Button type="submit" disabled={isCreating}>
             {isCreating ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             ) : (
@@ -328,7 +332,7 @@ export function ShareLinkManager({
       </form>
 
       {createdUrl ? (
-        <div className="space-y-2 rounded-lg border border-status-success/40 bg-status-success/10 p-3.5">
+        <div className="space-y-2 rounded-xl border border-status-success/40 bg-status-success/10 p-3.5">
           <p className="text-xs font-medium text-status-success">
             Shown once — copy before leaving.
           </p>
@@ -343,7 +347,7 @@ export function ShareLinkManager({
               type="button"
               variant="outline"
               onClick={() => void handleCopyCreatedUrl()}
-              className="min-h-11 shrink-0 active:scale-[0.98]"
+              className="shrink-0"
             >
               {copiedUrl ? (
                 <Check
@@ -377,7 +381,7 @@ export function ShareLinkManager({
                       {link.label}
                     </p>
                     <span
-                      className={`rounded border px-1.5 py-0.5 text-[11px] font-medium ${
+                      className={`rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${
                         status.tone === "active"
                           ? "border-status-success/30 bg-status-success/10 text-status-success"
                           : "border-border bg-secondary text-muted-foreground"
@@ -396,34 +400,65 @@ export function ShareLinkManager({
                     {expiryDateManila
                       ? ` · Exp ${expiryDateManila}`
                       : " · No expiry"}
+                    {isAdmin && link.created_by_name
+                      ? ` · by ${link.created_by_name}`
+                      : ""}
                   </p>
                 </div>
 
                 {status.tone === "active" ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={revokingId === link.id}
-                    onClick={() => void handleRevoke(link.id)}
-                    className="min-h-11 shrink-0 text-destructive hover:text-destructive active:scale-[0.98]"
-                  >
-                    {revokingId === link.id ? (
-                      <Loader2
-                        className="h-4 w-4 animate-spin"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <ShieldOff className="h-4 w-4" aria-hidden="true" />
-                    )}
-                    Revoke
-                  </Button>
+                  confirmRevokeId === link.id ? (
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setConfirmRevokeId(null)}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        disabled={revokingId === link.id}
+                        onClick={() => void handleRevoke(link.id)}
+                      >
+                        {revokingId === link.id ? (
+                          <Loader2
+                            className="h-3.5 w-3.5 animate-spin"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        Confirm
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={revokingId === link.id}
+                      onClick={() => setConfirmRevokeId(link.id)}
+                      className="shrink-0 text-destructive hover:text-destructive"
+                    >
+                      <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
+                      Revoke
+                    </Button>
+                  )
                 ) : null}
               </div>
             );
           })}
         </div>
-      ) : null}
+      ) : (
+        <p className="border-t border-border pt-4 text-xs text-muted-foreground">
+          No read-only share links yet. Create one above to share a time-limited
+          view with your supervisor or adviser.
+        </p>
+      )}
     </section>
   );
 }

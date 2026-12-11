@@ -5,14 +5,12 @@ import {
   Check,
   CheckCircle2,
   Loader2,
-  Plus,
-  RotateCcw,
   Save,
   SlidersHorizontal,
-  X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { PresetTagsEditor } from "@/components/settings/preset-tags-editor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -93,10 +91,21 @@ export function WorkspaceCustomizationForm({
   const [presetTags, setPresetTags] = useState<string[]>(
     initialSettings.preset_tags,
   );
+  const [savedSnapshot, setSavedSnapshot] = useState(initialSettings);
   const [tagDraft, setTagDraft] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+
+  const isDirty =
+    workspaceName.trim() !== savedSnapshot.workspace_name.trim() ||
+    organizationName.trim() !== savedSnapshot.organization_name.trim() ||
+    supervisorName.trim() !== savedSnapshot.supervisor_name.trim() ||
+    defaultRequiredHours !== String(savedSnapshot.default_required_hours) ||
+    defaultBreakMinutes !== String(savedSnapshot.default_break_minutes) ||
+    accentPreset !== savedSnapshot.accent_preset ||
+    presetTags.join("\u0000") !== savedSnapshot.preset_tags.join("\u0000");
+  const isPreviewingAccent = accentPreset !== savedSnapshot.accent_preset;
 
   useEffect(() => {
     const accentHost = document.querySelector<HTMLElement>("[data-accent]");
@@ -197,6 +206,7 @@ export function WorkspaceCustomizationForm({
         setAccentPreset(payload.settings.accent_preset);
         savedAccentRef.current = payload.settings.accent_preset;
         setPresetTags(payload.settings.preset_tags);
+        setSavedSnapshot(payload.settings);
       }
 
       setStatusMessage("Workspace settings saved.");
@@ -290,18 +300,26 @@ export function WorkspaceCustomizationForm({
           >
             Default required hours
           </Label>
-          <Input
-            id="ws-default-hours"
-            type="number"
-            inputMode="decimal"
-            min={1}
-            max={5000}
-            step={0.5}
-            required
-            value={defaultRequiredHours}
-            onChange={(e) => setDefaultRequiredHours(e.target.value)}
-            className="font-mono text-sm tabular-nums"
-          />
+          <div className="relative">
+            <Input
+              id="ws-default-hours"
+              type="number"
+              inputMode="decimal"
+              min={1}
+              max={5000}
+              step={0.5}
+              required
+              value={defaultRequiredHours}
+              onChange={(e) => setDefaultRequiredHours(e.target.value)}
+              className="pr-10 tabular-nums"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-xs text-muted-foreground"
+            >
+              hrs
+            </span>
+          </div>
         </div>
 
         <div className="space-y-1.5">
@@ -309,31 +327,46 @@ export function WorkspaceCustomizationForm({
             htmlFor="ws-default-break"
             className="text-xs text-muted-foreground"
           >
-            Default break minutes
+            Default break
           </Label>
-          <Input
-            id="ws-default-break"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={480}
-            step={5}
-            required
-            value={defaultBreakMinutes}
-            onChange={(e) => setDefaultBreakMinutes(e.target.value)}
-            className="font-mono text-sm tabular-nums"
-          />
+          <div className="relative">
+            <Input
+              id="ws-default-break"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={480}
+              step={5}
+              required
+              value={defaultBreakMinutes}
+              onChange={(e) => setDefaultBreakMinutes(e.target.value)}
+              className="pr-11 tabular-nums"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-xs text-muted-foreground"
+            >
+              min
+            </span>
+          </div>
         </div>
       </div>
 
       <div className="space-y-2">
-        <span className="block text-xs font-medium text-muted-foreground">
-          Accent theme
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="block text-xs font-medium text-muted-foreground">
+            Accent theme
+          </span>
+          {isPreviewingAccent ? (
+            <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-medium text-primary">
+              Unsaved preview
+            </span>
+          ) : null}
+        </div>
         <div
           role="radiogroup"
           aria-label="Accent theme"
-          className="grid grid-cols-2 gap-2 sm:grid-cols-5"
+          className="flex flex-wrap gap-2"
         >
           {ACCENT_OPTIONS.map((option) => {
             const isSelected = accentPreset === option.value;
@@ -344,10 +377,10 @@ export function WorkspaceCustomizationForm({
                 role="radio"
                 aria-checked={isSelected}
                 onClick={() => setAccentPreset(option.value)}
-                className={`flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-[transform,color,background-color,border-color] duration-150 active:scale-[0.97] ${
+                className={`inline-flex h-11 items-center gap-2 rounded-xl border px-3.5 text-xs font-medium transition-[transform,color,background-color,border-color] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 ${
                   isSelected
                     ? "border-primary bg-accent-soft text-foreground"
-                    : "border-border bg-canvas text-muted-foreground hover:border-foreground/30 hover:text-foreground"
+                    : "border-border bg-field text-muted-foreground hover:border-foreground/30 hover:text-foreground"
                 }`}
               >
                 <span className="flex items-center gap-2">
@@ -369,66 +402,15 @@ export function WorkspaceCustomizationForm({
         </div>
       </div>
 
-      <div className="space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <Label
-            htmlFor="ws-add-tag"
-            className="text-xs font-medium text-muted-foreground"
-          >
-            Preset task tags ({presetTags.length}/20)
-          </Label>
-          <button
-            type="button"
-            onClick={handleResetTags}
-            className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:scale-[0.97]"
-          >
-            <RotateCcw className="h-3 w-3" aria-hidden="true" />
-            Defaults
-          </button>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          {presetTags.map((tag) => (
-            <span
-              key={tag}
-              className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary px-2.5 py-1 text-xs font-medium text-foreground"
-            >
-              <span>{tag}</span>
-              <button
-                type="button"
-                onClick={() => handleRemoveTag(tag)}
-                aria-label={`Remove ${tag}`}
-                className="inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-background hover:text-foreground active:scale-[0.95]"
-              >
-                <X className="h-3 w-3" aria-hidden="true" />
-              </button>
-            </span>
-          ))}
-        </div>
-
-        <div className="flex gap-2">
-          <Input
-            id="ws-add-tag"
-            type="text"
-            maxLength={32}
-            value={tagDraft}
-            onChange={(e) => setTagDraft(e.target.value)}
-            onKeyDown={handleTagKeyDown}
-            placeholder="Add preset tag"
-            disabled={presetTags.length >= 20}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleAddTag}
-            disabled={!tagDraft.trim() || presetTags.length >= 20}
-            className="min-h-11 shrink-0 active:scale-[0.98]"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Add
-          </Button>
-        </div>
-      </div>
+      <PresetTagsEditor
+        presetTags={presetTags}
+        tagDraft={tagDraft}
+        onTagDraftChange={setTagDraft}
+        onAddTag={handleAddTag}
+        onRemoveTag={handleRemoveTag}
+        onResetTags={handleResetTags}
+        onTagKeyDown={handleTagKeyDown}
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
         <div aria-live="polite" className="min-h-5 text-xs">
@@ -445,20 +427,22 @@ export function WorkspaceCustomizationForm({
               <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {statusMessage}
             </span>
+          ) : !isDirty ? (
+            <span className="text-muted-foreground">Up to date</span>
           ) : null}
         </div>
 
         <Button
           type="submit"
-          disabled={isSaving}
-          className="min-h-11 active:scale-[0.98]"
+          variant={isDirty ? "default" : "outline"}
+          disabled={isSaving || !isDirty}
         >
           {isSaving ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           ) : (
             <Save className="h-4 w-4" aria-hidden="true" />
           )}
-          Save workspace
+          {isDirty ? "Save workspace" : "Saved"}
         </Button>
       </div>
     </form>

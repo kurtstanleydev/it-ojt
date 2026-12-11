@@ -44,7 +44,6 @@ export function ReportExportActions({
         type="button"
         size="sm"
         onClick={() => window.print()}
-        className="min-h-10 rounded-xl sm:min-h-9"
       >
         <Printer className="h-4 w-4" aria-hidden="true" />
         Print / PDF
@@ -61,6 +60,7 @@ interface ReportControlsProps {
   scope: TimelineScope;
   memberId: string | null;
   members: WorkspaceMemberSummary[];
+  todayManila?: string;
 }
 
 export function ReportControls({
@@ -71,6 +71,7 @@ export function ReportControls({
   scope,
   memberId,
   members,
+  todayManila,
 }: ReportControlsProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -116,79 +117,26 @@ export function ReportControls({
     }
   }
 
+  function handleJumpCurrent() {
+    if (!todayManila) {
+      return;
+    }
+    navigate({
+      yearMonth: todayManila.slice(0, 7),
+      weekDate: todayManila,
+    });
+  }
+
   return (
     <div
       aria-busy={isPending}
       className={cn(
-        "surface-card no-print p-3 transition-opacity duration-150 sm:px-4 sm:py-3",
+        "no-print transition-opacity duration-150",
         isPending && "opacity-75",
       )}
     >
-      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center justify-between gap-2 lg:justify-start">
-          <div
-            role="group"
-            aria-label="Report period"
-            className="inline-flex rounded-xl bg-subtle p-1"
-          >
-            <button
-              type="button"
-              aria-pressed={mode === "week"}
-              onClick={() => navigate({ mode: "week" })}
-              className={cn(
-                "pressable min-h-10 rounded-lg px-3 text-xs font-medium sm:min-h-8",
-                mode === "week"
-                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              Weekly
-            </button>
-            <button
-              type="button"
-              aria-pressed={mode === "month"}
-              onClick={() => navigate({ mode: "month" })}
-              className={cn(
-                "pressable min-h-10 rounded-lg px-3 text-xs font-medium sm:min-h-8",
-                mode === "month"
-                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              Monthly
-            </button>
-          </div>
-
-          <div className="inline-flex items-center rounded-xl border border-border/90 bg-canvas">
-            <button
-              type="button"
-              onClick={() => handleStep(-1)}
-              aria-label={mode === "month" ? "Previous month" : "Previous week"}
-              className="pressable inline-flex h-10 w-10 items-center justify-center rounded-l-xl text-muted-foreground hover:bg-subtle hover:text-foreground sm:h-9 sm:w-9"
-            >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <span className="inline-flex min-w-32 items-center justify-center gap-1.5 border-x border-border/80 px-2.5 text-center text-xs font-semibold text-foreground tabular-nums sm:min-w-36 sm:text-[13px]">
-              {isPending ? (
-                <Loader2
-                  className="h-3.5 w-3.5 animate-spin text-primary"
-                  aria-hidden="true"
-                />
-              ) : null}
-              {periodLabel}
-            </span>
-            <button
-              type="button"
-              onClick={() => handleStep(1)}
-              aria-label={mode === "month" ? "Next month" : "Next week"}
-              className="pressable inline-flex h-10 w-10 items-center justify-center rounded-r-xl text-muted-foreground hover:bg-subtle hover:text-foreground sm:h-9 sm:w-9"
-            >
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
           <div
             role="group"
             aria-label="Report scope"
@@ -199,7 +147,7 @@ export function ReportControls({
               aria-pressed={scope === "mine"}
               onClick={() => navigate({ scope: "mine", memberId: null })}
               className={cn(
-                "pressable inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-medium sm:min-h-8",
+                "pressable inline-flex h-10 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3",
                 scope === "mine"
                   ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
                   : "text-muted-foreground hover:text-foreground",
@@ -213,7 +161,7 @@ export function ReportControls({
               aria-pressed={scope === "team"}
               onClick={() => navigate({ scope: "team" })}
               className={cn(
-                "pressable inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-medium sm:min-h-8",
+                "pressable inline-flex h-10 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3",
                 scope === "team"
                   ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
                   : "text-muted-foreground hover:text-foreground",
@@ -224,14 +172,47 @@ export function ReportControls({
             </button>
           </div>
 
+          <div
+            role="group"
+            aria-label="Report period"
+            className="inline-flex rounded-xl bg-subtle p-1 lg:hidden"
+          >
+            <button
+              type="button"
+              aria-pressed={mode === "week"}
+              onClick={() => navigate({ mode: "week" })}
+              className={cn(
+                "pressable h-10 rounded-lg px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3",
+                mode === "week"
+                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              Week
+            </button>
+            <button
+              type="button"
+              aria-pressed={mode === "month"}
+              onClick={() => navigate({ mode: "month" })}
+              className={cn(
+                "pressable h-10 rounded-lg px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3",
+                mode === "month"
+                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              Month
+            </button>
+          </div>
+
           {scope === "team" && members.length > 1 ? (
             <select
               aria-label="Filter report by teammate"
               value={memberId ?? ""}
               onChange={(e) => navigate({ memberId: e.target.value || null })}
-              className="select-field h-10 rounded-xl border border-border px-3 text-xs font-medium text-foreground shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9"
+              className="select-field h-11 w-full rounded-xl border border-border/90 px-3 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:w-auto"
             >
-              <option value="">All teammates</option>
+              <option value="">All teammates ({members.length})</option>
               {members.map((member) => (
                 <option key={member.id} value={member.id}>
                   {member.full_name}
@@ -239,6 +220,83 @@ export function ReportControls({
               ))}
             </select>
           ) : null}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 lg:justify-end">
+          <div
+            role="group"
+            aria-label="Report period"
+            className="hidden rounded-xl bg-subtle p-1 lg:inline-flex"
+          >
+            <button
+              type="button"
+              aria-pressed={mode === "week"}
+              onClick={() => navigate({ mode: "week" })}
+              className={cn(
+                "pressable h-8 rounded-lg px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                mode === "week"
+                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              Week
+            </button>
+            <button
+              type="button"
+              aria-pressed={mode === "month"}
+              onClick={() => navigate({ mode: "month" })}
+              className={cn(
+                "pressable h-8 rounded-lg px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                mode === "month"
+                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              Month
+            </button>
+          </div>
+
+          <div className="flex w-full items-center gap-1.5 sm:w-auto sm:justify-end">
+            <div className="inline-flex h-11 flex-1 items-center rounded-xl border border-border/80 bg-surface p-1 shadow-[var(--shadow-card)] sm:h-9 sm:flex-initial">
+              <button
+                type="button"
+                onClick={() => handleStep(-1)}
+                aria-label={mode === "month" ? "Previous month" : "Previous week"}
+                className="pressable inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7 sm:w-7"
+              >
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <span className="inline-flex min-w-32 flex-1 items-center justify-center gap-1.5 px-2.5 text-center text-xs font-semibold text-foreground tabular-nums sm:min-w-36 sm:flex-initial sm:text-[13px]">
+                {isPending ? (
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin text-primary"
+                    aria-hidden="true"
+                  />
+                ) : null}
+                {periodLabel}
+              </span>
+              <button
+                type="button"
+                onClick={() => handleStep(1)}
+                aria-label={mode === "month" ? "Next month" : "Next week"}
+                className="pressable inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7 sm:w-7"
+              >
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            {todayManila ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleJumpCurrent}
+                className="px-3.5"
+              >
+                Today
+              </Button>
+            ) : null}
+          </div>
         </div>
       </div>
     </div>

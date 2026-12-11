@@ -1,7 +1,7 @@
 export default function SettingsLoading() {
   return (
     <div
-      className="max-w-3xl space-y-6"
+      className="space-y-6"
       aria-busy="true"
       aria-label="Loading settings"
     >

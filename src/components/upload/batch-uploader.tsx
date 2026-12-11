@@ -1,11 +1,22 @@
 "use client";
 
-import { ArrowRight, CheckCircle2, RotateCcw, Upload } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarDays,
+  CheckCircle2,
+  RotateCcw,
+  Upload,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { UploadDropzone } from "@/components/upload/dropzone";
+import {
+  BatchApplyBar,
+  UploadEmptyHighlights,
+} from "@/components/upload/upload-empty-highlights";
 import {
   OJT_TAG_PRESETS,
   UploadItemCard,
@@ -17,6 +28,7 @@ import {
   UnsupportedImageFormatError,
 } from "@/lib/media/compress-webp";
 import { createClient } from "@/lib/supabase/client";
+import { formatDayHeading } from "@/lib/timeline/grouping";
 
 const UPLOAD_CONCURRENCY = 3;
 
@@ -50,6 +62,10 @@ export function BatchUploader({
 }: BatchUploaderProps) {
   const router = useRouter();
   const [items, setItems] = useState<UploadQueueItem[]>([]);
+  const [activeFallbackDate, setActiveFallbackDate] = useState<string | null>(
+    fallbackDate,
+  );
+  const [batchDateDraft, setBatchDateDraft] = useState(fallbackDate ?? "");
   const [isRunningBatch, setIsRunningBatch] = useState(false);
   const previewUrlsRef = useRef<Map<string, string>>(new Map());
 
@@ -76,13 +92,13 @@ export function BatchUploader({
           previewUrlsRef.current.set(id, previewUrl);
         }
 
-        const useFallbackDate = extracted.source !== "exif" && fallbackDate;
+        const useFallbackDate = extracted.source !== "exif" && activeFallbackDate;
 
         return {
           id,
           file,
           previewUrl,
-          logDate: useFallbackDate ? fallbackDate : extracted.logDate,
+          logDate: useFallbackDate ? activeFallbackDate : extracted.logDate,
           timeValue: extracted.timeValue,
           timeSource: useFallbackDate ? "manual" : extracted.source,
           caption: "",
@@ -284,6 +300,19 @@ export function BatchUploader({
     );
   }
 
+  function handleApplyDateToPending(nextDate: string) {
+    if (!nextDate) {
+      return;
+    }
+    setItems((prev) =>
+      prev.map((item) =>
+        item.status === "ready" || item.status === "error"
+          ? { ...item, logDate: nextDate, timeSource: "manual" }
+          : item,
+      ),
+    );
+  }
+
   const activePresets =
     presetTags && presetTags.length > 0 ? presetTags : OJT_TAG_PRESETS;
   const uploadedCount = items.filter((item) => item.status === "uploaded").length;
@@ -302,11 +331,16 @@ export function BatchUploader({
   ].sort();
 
   return (
-    <div className="page-enter space-y-6">
+    <div className="page-enter space-y-5 sm:space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-[28px]">
-          Upload photos
-        </h1>
+        <div>
+          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-[28px]">
+            Upload photos
+          </h1>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Private team documentation · Auto-sorted into your hourly timeline
+          </p>
+        </div>
         {items.length > 0 ? (
           <p className="font-mono text-xs text-muted-foreground tabular-nums">
             {uploadedCount}/{items.length} saved
@@ -315,11 +349,38 @@ export function BatchUploader({
         ) : null}
       </div>
 
+      {activeFallbackDate ? (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/20 bg-accent-soft/45 px-3.5 py-2 text-xs">
+          <span className="inline-flex min-w-0 items-center gap-2 text-foreground">
+            <CalendarDays
+              className="h-3.5 w-3.5 shrink-0 text-primary"
+              aria-hidden="true"
+            />
+            <span className="truncate">
+              Default date:{" "}
+              <strong className="font-semibold">
+                {formatDayHeading(activeFallbackDate)}
+              </strong>
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setActiveFallbackDate(null)}
+            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7"
+          >
+            <X className="h-3 w-3" aria-hidden="true" />
+            Clear
+          </button>
+        </div>
+      ) : null}
+
       <UploadDropzone
         onFilesSelected={(files) => void handleFilesSelected(files)}
         disabled={isRunningBatch}
         compact={items.length > 0}
       />
+
+      {items.length === 0 ? <UploadEmptyHighlights /> : null}
 
       {items.length > 0 ? (
         <div className="space-y-4">
@@ -358,7 +419,6 @@ export function BatchUploader({
                   type="button"
                   variant="outline"
                   onClick={handleRetryFailed}
-                  className="min-h-11 active:scale-[0.97]"
                 >
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
                   Retry ({failedCount})
@@ -370,7 +430,6 @@ export function BatchUploader({
                   type="button"
                   variant="outline"
                   onClick={handleClearUploaded}
-                  className="min-h-11 active:scale-[0.97]"
                 >
                   Clear saved
                 </Button>
@@ -380,7 +439,6 @@ export function BatchUploader({
                 type="button"
                 disabled={isRunningBatch || actionableCount === 0}
                 onClick={handleUploadPending}
-                className="min-h-11 active:scale-[0.97]"
               >
                 <Upload className="h-4 w-4" aria-hidden="true" />
                 {isRunningBatch
@@ -391,21 +449,14 @@ export function BatchUploader({
           </div>
 
           {actionableCount >= 2 && !isRunningBatch ? (
-            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border/80 bg-subtle/45 px-3.5 py-2.5 text-xs">
-              <span className="mr-1 font-medium text-muted-foreground">
-                Tag all ({actionableCount}):
-              </span>
-              {activePresets.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => handleApplyTagToPending(preset)}
-                  className="pressable min-h-8 rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-muted-foreground shadow-[var(--shadow-card)] hover:border-primary/40 hover:text-primary sm:min-h-7"
-                >
-                  + {preset}
-                </button>
-              ))}
-            </div>
+            <BatchApplyBar
+              actionableCount={actionableCount}
+              presets={activePresets}
+              batchDateDraft={batchDateDraft}
+              onBatchDateDraftChange={setBatchDateDraft}
+              onApplyTag={handleApplyTagToPending}
+              onApplyDate={handleApplyDateToPending}
+            />
           ) : null}
 
           {uploadedDates.length > 0 && !isRunningBatch ? (

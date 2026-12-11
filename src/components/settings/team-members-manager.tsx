@@ -126,7 +126,7 @@ function MemberRow({ member, isCurrentUser, isLastAdmin }: MemberRowProps) {
         <div
           role="group"
           aria-label={`Role for ${member.full_name}`}
-          className="inline-flex rounded-lg border border-border bg-card p-0.5"
+          className="inline-flex rounded-xl bg-subtle p-1"
         >
           {(["member", "admin"] as const).map((option) => {
             const active = role === option;
@@ -146,9 +146,9 @@ function MemberRow({ member, isCurrentUser, isLastAdmin }: MemberRowProps) {
                   setRole(option);
                   setSavedNotice(false);
                 }}
-                className={`min-h-9 rounded-md px-3 text-xs font-medium capitalize transition-[transform,color,background-color,border-color] duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45 ${
+                className={`h-9 rounded-lg px-3 text-xs font-medium capitalize transition-[transform,color,background-color,box-shadow] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45 sm:h-8 ${
                   active
-                    ? "bg-primary text-primary-foreground"
+                    ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -159,8 +159,8 @@ function MemberRow({ member, isCurrentUser, isLastAdmin }: MemberRowProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_140px_auto] sm:items-end">
-        <label className="space-y-1">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end">
+        <label className="space-y-1 sm:w-44">
           <span className="block text-[11px] text-muted-foreground">
             Start date
           </span>
@@ -172,43 +172,51 @@ function MemberRow({ member, isCurrentUser, isLastAdmin }: MemberRowProps) {
               setOjtStartDate(e.target.value);
               setSavedNotice(false);
             }}
-            className="h-11 font-mono text-xs tabular-nums"
+            className="tabular-nums"
           />
         </label>
 
-        <label className="space-y-1">
+        <label className="space-y-1 sm:w-36">
           <span className="block text-[11px] text-muted-foreground">
             Target hours
           </span>
-          <Input
-            type="number"
-            inputMode="decimal"
-            min={1}
-            max={5000}
-            step={0.5}
-            required
-            aria-label={`Required hours for ${member.full_name}`}
-            value={requiredHours}
-            onChange={(e) => {
-              setRequiredHours(e.target.value);
-              setSavedNotice(false);
-            }}
-            className="h-11 font-mono text-xs tabular-nums"
-          />
+          <div className="relative">
+            <Input
+              type="number"
+              inputMode="decimal"
+              min={1}
+              max={5000}
+              step={0.5}
+              required
+              aria-label={`Required hours for ${member.full_name}`}
+              value={requiredHours}
+              onChange={(e) => {
+                setRequiredHours(e.target.value);
+                setSavedNotice(false);
+              }}
+              className="pr-10 tabular-nums"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-xs text-muted-foreground"
+            >
+              hrs
+            </span>
+          </div>
         </label>
 
         <Button
           type="submit"
           variant={isDirty ? "default" : "outline"}
           disabled={!isDirty || isSaving}
-          className="min-h-11 shrink-0 active:scale-[0.98]"
+          className="h-11 shrink-0 sm:ml-auto sm:h-10"
         >
           {isSaving ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           ) : (
             <Check className="h-4 w-4" aria-hidden="true" />
           )}
-          Save
+          {isDirty ? "Save" : "Saved"}
         </Button>
       </div>
 

@@ -35,7 +35,9 @@ export function PrintableReport({
               {report.periodTitle}
             </h2>
             <p className="font-mono text-xs text-muted-foreground tabular-nums print:text-zinc-600">
-              {report.periodSubtitle} · {report.dateFrom} to {report.dateTo}
+              {report.mode === "month"
+                ? `${report.periodSubtitle} · ${report.dateFrom} to ${report.dateTo}`
+                : report.periodSubtitle}
             </p>
           </div>
 
@@ -49,8 +51,8 @@ export function PrintableReport({
           </div>
         </div>
 
-        <dl className="grid grid-cols-2 divide-y divide-border overflow-hidden rounded-lg border border-border bg-background print:border-zinc-300 print:bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-          <div className="p-3">
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border print:grid-cols-4 print:border-zinc-300 print:bg-zinc-300 sm:grid-cols-4">
+          <div className="bg-canvas p-3 print:bg-white">
             <dt className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground print:text-zinc-600">
               {showAuthorColumn ? "Scope" : "Intern"}
             </dt>
@@ -59,7 +61,7 @@ export function PrintableReport({
             </dd>
           </div>
 
-          <div className="p-3">
+          <div className="bg-canvas p-3 print:bg-white">
             <dt className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground print:text-zinc-600">
               Period Hours
             </dt>
@@ -68,7 +70,7 @@ export function PrintableReport({
             </dd>
           </div>
 
-          <div className="p-3">
+          <div className="bg-canvas p-3 print:bg-white">
             <dt className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground print:text-zinc-600">
               {showAuthorColumn ? "Logged Entries" : "Cumulative OJT"}
             </dt>
@@ -86,7 +88,7 @@ export function PrintableReport({
             </dd>
           </div>
 
-          <div className="p-3">
+          <div className="bg-canvas p-3 print:bg-white">
             <dt className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground print:text-zinc-600">
               Documentation
             </dt>
@@ -112,8 +114,46 @@ export function PrintableReport({
             No daily logs recorded for this period.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-border print:border-zinc-300">
-            <table className="w-full border-collapse text-left text-sm">
+          <>
+            <div className="space-y-2.5 md:hidden print:hidden">
+              {flatLogs.map((log) => (
+                <div
+                  key={log.id}
+                  className="rounded-xl border border-border/80 bg-canvas p-3.5 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-foreground">
+                      {formatDayHeading(log.log_date)}
+                    </span>
+                    <span className="rounded-full bg-accent-soft px-2 py-0.5 font-mono font-semibold text-primary tabular-nums">
+                      {log.rendered_hours.toFixed(1)} hrs
+                    </span>
+                  </div>
+                  <p className="mt-1 font-mono text-[11px] text-muted-foreground tabular-nums">
+                    {showAuthorColumn && log.authorName
+                      ? `${log.authorName} · `
+                      : ""}
+                    {log.time_in && log.time_out
+                      ? `${log.time_in.slice(0, 5)}–${log.time_out.slice(0, 5)}`
+                      : "Shift not recorded"}
+                  </p>
+                  {log.summary ? (
+                    <p className="mt-2 leading-relaxed text-foreground">
+                      {log.summary}
+                    </p>
+                  ) : null}
+                </div>
+              ))}
+              <div className="flex items-center justify-between rounded-xl bg-subtle px-3.5 py-2.5 text-xs font-semibold">
+                <span>Total Rendered Hours</span>
+                <span className="font-mono tabular-nums">
+                  {report.periodRenderedHours.toFixed(1)} hrs
+                </span>
+              </div>
+            </div>
+
+            <div className="hidden overflow-x-auto rounded-lg border border-border print:block print:border-zinc-300 md:block">
+              <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-border bg-secondary text-[11px] font-semibold uppercase tracking-wider text-foreground print:border-zinc-300 print:bg-zinc-100 print:text-zinc-900">
                   <th className="px-3 py-2.5">Date</th>
@@ -158,10 +198,10 @@ export function PrintableReport({
                   >
                     Total Rendered Hours
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono text-xs text-foreground tabular-nums print:text-zinc-950">
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-xs text-foreground tabular-nums print:text-zinc-950">
                     {report.periodRenderedHours.toFixed(2)} hrs
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-xs font-normal text-muted-foreground tabular-nums print:text-zinc-700">
+                  <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs font-normal text-muted-foreground tabular-nums print:text-zinc-700">
                     {flatLogs.length} log{flatLogs.length === 1 ? "" : "s"} ·{" "}
                     {report.totalPhotos} photo
                     {report.totalPhotos === 1 ? "" : "s"}
@@ -170,6 +210,7 @@ export function PrintableReport({
               </tfoot>
             </table>
           </div>
+          </>
         )}
       </section>
 
@@ -188,21 +229,15 @@ export function PrintableReport({
             No documentation photos uploaded in this period.
           </p>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-6">
             {daysWithPhotos.map((day) => (
-              <div
-                key={day.date}
-                className="print-break-avoid space-y-3 rounded-lg border border-border p-4 print:border-zinc-300"
-              >
-                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-2 print:border-zinc-200">
+              <div key={day.date} className="print-break-avoid space-y-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border/85 pb-2 print:border-zinc-300">
                   <p className="text-sm font-semibold text-foreground print:text-zinc-950">
-                    {formatDayHeading(day.date)}{" "}
-                    <span className="font-mono text-xs font-normal text-muted-foreground tabular-nums print:text-zinc-600">
-                      {day.date}
-                    </span>
+                    {formatDayHeading(day.date)}
                   </p>
                   <span className="font-mono text-xs text-muted-foreground tabular-nums print:text-zinc-600">
-                    {day.renderedHours.toFixed(2)} hrs · {day.photos.length}{" "}
+                    {day.renderedHours.toFixed(1)} hrs · {day.photos.length}{" "}
                     photo{day.photos.length === 1 ? "" : "s"}
                   </span>
                 </div>
@@ -214,7 +249,7 @@ export function PrintableReport({
                     return (
                       <figure
                         key={photo.id}
-                        className="print-break-avoid overflow-hidden rounded-lg border border-border bg-background print:border-zinc-300 print:bg-white"
+                        className="print-break-avoid overflow-hidden rounded-lg border border-border/75 bg-canvas print:border-zinc-300 print:bg-white"
                       >
                         <div className="aspect-4/3 bg-secondary print:bg-zinc-100">
                           {photo.thumbUrl ? (
@@ -225,7 +260,7 @@ export function PrintableReport({
                                 photo.caption ||
                                 `Documentation photo at ${timeLabel}`
                               }
-                              loading="lazy"
+                              loading="eager"
                               decoding="async"
                               className="h-full w-full object-cover"
                             />

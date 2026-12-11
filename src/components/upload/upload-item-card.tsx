@@ -360,7 +360,7 @@ export function UploadItemCard({
                   disabled={isLocked}
                   onClick={() => toggleTag(custom)}
                   aria-label={`Remove tag ${custom}`}
-                  className="inline-flex min-h-11 items-center gap-1 rounded-md border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground transition-[transform,opacity] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 sm:min-h-8"
+                  className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground transition-[transform,opacity] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 sm:min-h-8"
                 >
                   {custom}
                   <X className="h-3 w-3" aria-hidden="true" />
@@ -379,19 +379,18 @@ export function UploadItemCard({
                   className="h-11 text-xs sm:h-8"
                   aria-label="Add custom tag"
                 />
-                {customTag.trim().length > 0 ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={addCustomTag}
-                    className="h-11 shrink-0 px-3 active:scale-[0.97] sm:h-8"
-                    aria-label="Add tag"
-                  >
-                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                    Add
-                  </Button>
-                ) : null}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={customTag.trim().length === 0}
+                  onClick={addCustomTag}
+                  className="h-11 shrink-0 px-3 sm:h-8"
+                  aria-label="Add tag"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  Add
+                </Button>
               </div>
             ) : null}
           </div>
