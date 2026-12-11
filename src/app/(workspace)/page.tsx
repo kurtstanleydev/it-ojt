@@ -110,38 +110,35 @@ export default async function WorkspaceHomePage({
   const greeting = getManilaGreeting();
 
   return (
-    <div className="page-enter space-y-4 sm:space-y-6">
-      <div className="space-y-1.5">
-        <div className="flex items-end justify-between gap-2.5">
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-muted-foreground">
-              {greeting}, {firstName}
-            </p>
-            <h1 className="mt-0.5 text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-[28px]">
-              Timeline
-            </h1>
-          </div>
+    <div className="page-enter space-y-4 sm:space-y-5">
+      <h1 className="sr-only">Timeline</h1>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <Button asChild variant="outline" size="sm">
-              <Link href={`/day/${todayManila}`}>
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span className="sm:hidden">Log</span>
-                <span className="hidden sm:inline">Log today</span>
-              </Link>
-            </Button>
-            <Button asChild size="sm">
-              <Link href="/upload">
-                <Upload className="h-4 w-4" aria-hidden="true" />
-                Upload
-              </Link>
-            </Button>
-          </div>
+      <div className="flex items-center justify-between gap-2.5">
+        <div className="min-w-0">
+          <p className="text-[15px] font-semibold tracking-[-0.015em] text-foreground sm:text-base">
+            {greeting}, {firstName}
+          </p>
+          <p className="mt-0.5 font-mono text-xs text-muted-foreground tabular-nums">
+            {periodLabel} · {periodHours.toFixed(1)} hrs · {periodPhotos} photo
+            {periodPhotos === 1 ? "" : "s"}
+          </p>
         </div>
-        <p className="font-mono text-xs text-muted-foreground tabular-nums">
-          {periodLabel} · {periodHours.toFixed(1)} hrs · {periodPhotos} photo
-          {periodPhotos === 1 ? "" : "s"}
-        </p>
+
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/day/${todayManila}`}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span className="sm:hidden">Log</span>
+              <span className="hidden sm:inline">Log today</span>
+            </Link>
+          </Button>
+          <Button asChild size="sm">
+            <Link href="/upload">
+              <Upload className="h-4 w-4" aria-hidden="true" />
+              Upload
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {!profile.ojt_start_date ? (

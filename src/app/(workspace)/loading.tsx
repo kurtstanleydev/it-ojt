@@ -1,14 +1,13 @@
 export default function TimelineLoading() {
   return (
     <div
-      className="space-y-4 sm:space-y-6"
+      className="space-y-4 sm:space-y-5"
       aria-busy="true"
       aria-label="Loading timeline"
     >
-      <div className="flex items-end justify-between gap-2.5">
+      <div className="flex items-center justify-between gap-2.5">
         <div className="space-y-1.5">
-          <div className="h-3.5 w-28 animate-pulse rounded bg-accent-soft/70" />
-          <div className="h-7 w-28 animate-pulse rounded-lg bg-subtle" />
+          <div className="h-4 w-32 animate-pulse rounded bg-subtle" />
           <div className="h-3.5 w-48 animate-pulse rounded bg-subtle/80" />
         </div>
         <div className="flex items-center gap-2">

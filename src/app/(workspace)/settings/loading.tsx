@@ -5,11 +5,6 @@ export default function SettingsLoading() {
       aria-busy="true"
       aria-label="Loading settings"
     >
-      <div className="flex items-center justify-between gap-3">
-        <div className="h-7 w-28 animate-pulse rounded-lg bg-subtle" />
-        <div className="h-6 w-16 animate-pulse rounded-full bg-subtle" />
-      </div>
-
       <div className="h-11 w-full animate-pulse rounded-xl bg-subtle sm:w-96" />
 
       <div className="surface-card space-y-5 p-5 sm:p-6">

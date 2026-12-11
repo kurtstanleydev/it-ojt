@@ -332,22 +332,7 @@ export function BatchUploader({
 
   return (
     <div className="page-enter space-y-5 sm:space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-[28px]">
-            Upload photos
-          </h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Private team documentation · Auto-sorted into your hourly timeline
-          </p>
-        </div>
-        {items.length > 0 ? (
-          <p className="font-mono text-xs text-muted-foreground tabular-nums">
-            {uploadedCount}/{items.length} saved
-            {failedCount > 0 ? ` · ${failedCount} failed` : ""}
-          </p>
-        ) : null}
-      </div>
+      <h1 className="sr-only">Upload photos</h1>
 
       {activeFallbackDate ? (
         <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/20 bg-accent-soft/45 px-3.5 py-2 text-xs">
@@ -395,7 +380,8 @@ export function BatchUploader({
                       : "All saved"}
                 </span>
                 <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                  {progressPercent}%
+                  {uploadedCount}/{items.length} saved
+                  {failedCount > 0 ? ` · ${failedCount} failed` : ` · ${progressPercent}%`}
                 </span>
               </div>
               <div

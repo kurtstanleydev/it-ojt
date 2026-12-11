@@ -35,14 +35,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
 
   return (
     <div className="page-enter space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-[28px]">
-          Settings
-        </h1>
-        <span className="inline-flex items-center rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium capitalize text-primary">
-          {profile.role}
-        </span>
-      </div>
+      <h1 className="sr-only">Settings</h1>
 
       <SettingsTabs
         isAdmin={isAdmin}

@@ -1,11 +1,8 @@
 export default function ReportsLoading() {
   return (
-    <div className="space-y-6" aria-busy="true" aria-label="Loading reports">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-2">
-          <div className="h-7 w-28 animate-pulse rounded-lg bg-subtle" />
-          <div className="h-3.5 w-48 animate-pulse rounded bg-subtle/80" />
-        </div>
+    <div className="space-y-5" aria-busy="true" aria-label="Loading reports">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="h-4 w-48 animate-pulse rounded bg-subtle/80" />
         <div className="flex items-center gap-2">
           <div className="h-9 w-36 animate-pulse rounded-xl bg-subtle" />
           <div className="h-9 w-28 animate-pulse rounded-xl bg-subtle" />

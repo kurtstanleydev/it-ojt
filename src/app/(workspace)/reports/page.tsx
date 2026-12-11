@@ -84,17 +84,14 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   }));
 
   return (
-    <div className="page-enter space-y-6">
-      <div className="no-print flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-[28px]">
-            Reports
-          </h1>
-          <p className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">
-            {periodLabel} · {report.periodRenderedHours.toFixed(1)} hrs ·{" "}
-            {report.totalPhotos} photo{report.totalPhotos === 1 ? "" : "s"}
-          </p>
-        </div>
+    <div className="page-enter space-y-5">
+      <h1 className="sr-only">Reports</h1>
+
+      <div className="no-print flex flex-wrap items-center justify-between gap-3">
+        <p className="font-mono text-xs text-muted-foreground tabular-nums">
+          {periodLabel} · {report.periodRenderedHours.toFixed(1)} hrs ·{" "}
+          {report.totalPhotos} photo{report.totalPhotos === 1 ? "" : "s"}
+        </p>
 
         <ReportExportActions
           zipPhotos={zipPhotos}
