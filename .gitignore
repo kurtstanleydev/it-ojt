@@ -16,8 +16,9 @@
 .env.*
 !.env.example
 
-# Vercel
+# Vercel & Netlify
 .vercel
+.netlify
 
 # TypeScript
 *.tsbuildinfo
