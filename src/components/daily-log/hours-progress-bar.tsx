@@ -16,20 +16,20 @@ export function HoursProgressBar({
   return (
     <section
       aria-label="OJT rendered hours progress"
-      className="surface-card px-5 py-4"
+      className="rounded-xl border border-border/80 bg-surface/90 px-3.5 py-3 shadow-[var(--shadow-card)] sm:rounded-[0.875rem] sm:px-5 sm:py-4"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+      <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-[15px] font-semibold tracking-[-0.01em] text-foreground">
+          <span className="truncate font-semibold tracking-[-0.01em] text-foreground sm:text-[15px]">
             {ownerName}
           </span>
-          <span className="inline-flex shrink-0 items-center rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-medium text-primary tabular-nums">
+          <span className="inline-flex shrink-0 items-center rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-primary tabular-nums">
             {currentOjtWeek ? `OJT Week ${currentOjtWeek}` : "Pre-OJT"}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs tabular-nums">
-          <span className="text-muted-foreground">
+        <div className="flex shrink-0 items-baseline gap-x-4">
+          <span className="hidden text-muted-foreground sm:inline">
             <strong className="font-mono text-sm font-semibold text-foreground">
               {progress.totalRendered.toFixed(1)}
             </strong>{" "}
@@ -38,7 +38,7 @@ export function HoursProgressBar({
 
           <span
             className={cn(
-              "inline-flex items-center gap-1 font-medium",
+              "hidden items-center gap-1 font-medium sm:inline-flex",
               progress.isComplete
                 ? "text-status-success"
                 : "text-muted-foreground",
@@ -52,7 +52,7 @@ export function HoursProgressBar({
               : `${progress.remainingHours.toFixed(1)} hrs left`}
           </span>
 
-          <span className="font-mono font-semibold text-foreground">
+          <span className="font-mono font-semibold text-primary sm:text-foreground">
             {progress.percentComplete.toFixed(1)}%
           </span>
         </div>
@@ -64,7 +64,7 @@ export function HoursProgressBar({
         aria-valuemin={0}
         aria-valuemax={progress.requiredHours}
         aria-label="Completed OJT hours"
-        className="mt-3 h-2 w-full overflow-hidden rounded-full bg-subtle"
+        className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-subtle sm:mt-3 sm:h-2"
       >
         <div
           className={cn(
@@ -73,6 +73,20 @@ export function HoursProgressBar({
           )}
           style={{ width: `${progress.percentComplete}%` }}
         />
+      </div>
+
+      <div className="mt-1.5 flex items-center justify-between font-mono text-[11px] text-muted-foreground tabular-nums sm:hidden">
+        <span>
+          <strong className="font-semibold text-foreground">
+            {progress.totalRendered.toFixed(1)}
+          </strong>{" "}
+          / {progress.requiredHours.toFixed(0)} hrs
+        </span>
+        <span>
+          {progress.isComplete
+            ? "Target reached"
+            : `${progress.remainingHours.toFixed(1)} hrs left`}
+        </span>
       </div>
     </section>
   );

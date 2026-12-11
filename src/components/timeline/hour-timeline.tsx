@@ -83,71 +83,111 @@ export function HourTimeline({
 
   return (
     <>
-      <div className="space-y-6">
-        {hourBuckets.map((bucket) => (
-          <section
-            key={bucket.hour}
-            className="grid grid-cols-1 gap-2.5 sm:grid-cols-[4.75rem_1fr] sm:gap-4"
-          >
-            <div className="flex items-baseline gap-2 sm:flex-col sm:items-end sm:gap-0.5 sm:pt-1">
-              <span className="font-mono text-xs font-semibold text-foreground tabular-nums">
-                {bucket.label}
-              </span>
-              <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                {bucket.photos.length}
-              </span>
-            </div>
-
-            <div className="relative border-l border-border/85 pl-3.5 sm:pl-5">
-              <span
-                aria-hidden="true"
-                className="absolute -left-[5px] top-1.5 hidden h-2.5 w-2.5 rounded-full border-2 border-primary bg-canvas sm:block"
-              />
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                {bucket.photos.map((photo) => {
-                  const { timeHHmm } = toManilaDateParts(photo.captured_at);
-                  const formattedTime = `${timeHHmm.slice(0, 2)}:${timeHHmm.slice(2, 4)}`;
-                  return (
-                    <button
-                      key={photo.id}
-                      type="button"
-                      onClick={() => setActivePhotoId(photo.id)}
-                      className="pressable group relative aspect-[4/3] overflow-hidden rounded-xl border border-border/80 bg-subtle text-left shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/45 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-[var(--shadow-card-hover)]"
-                    >
-                      {photo.thumbUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={photo.thumbUrl}
-                          alt={
-                            photo.caption || `Photo captured at ${formattedTime}`
-                          }
-                          loading="lazy"
-                          decoding="async"
-                          className="h-full w-full object-cover transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
-                          Photo
-                        </div>
-                      )}
-
-                      <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 flex items-center justify-between gap-1">
-                        <span className="rounded-md bg-zinc-950/75 px-1.5 py-0.5 font-mono text-[11px] font-medium text-white backdrop-blur-[2px] tabular-nums">
-                          {formattedTime}
-                        </span>
-                        {scope === "team" && photo.authorName ? (
-                          <span className="max-w-28 truncate rounded-md bg-zinc-950/75 px-1.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-[2px]">
-                            {photo.authorName}
-                          </span>
-                        ) : null}
-                      </div>
-                    </button>
-                  );
-                })}
+      <div>
+        {hourBuckets.map((bucket, bucketIndex) => {
+          const isLast = bucketIndex === hourBuckets.length - 1;
+          return (
+            <section
+              key={bucket.hour}
+              className="grid grid-cols-1 gap-2 sm:grid-cols-[5rem_1fr] sm:gap-4"
+            >
+              <div className="flex items-baseline gap-2 pt-0.5 sm:flex-col sm:items-end sm:gap-0.5">
+                <span className="font-mono text-xs font-semibold text-foreground tabular-nums">
+                  {bucket.label}
+                </span>
+                <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                  {bucket.photos.length} photo
+                  {bucket.photos.length === 1 ? "" : "s"}
+                </span>
               </div>
-            </div>
-          </section>
-        ))}
+
+              <div
+                className={`relative border-l-0 pl-0 sm:border-l sm:pl-5 ${
+                  isLast
+                    ? "sm:border-transparent pb-1"
+                    : "sm:border-border/85 pb-6"
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="absolute -left-[5px] top-1.5 hidden h-2.5 w-2.5 rounded-full border-2 border-primary bg-canvas sm:block"
+                />
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                  {bucket.photos.map((photo) => {
+                    const { timeHHmm } = toManilaDateParts(photo.captured_at);
+                    const formattedTime = `${timeHHmm.slice(0, 2)}:${timeHHmm.slice(2, 4)}`;
+                    return (
+                      <button
+                        key={photo.id}
+                        type="button"
+                        onClick={() => setActivePhotoId(photo.id)}
+                        className="pressable group flex flex-col overflow-hidden rounded-xl border border-border/80 bg-surface text-left shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/45 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-[var(--shadow-card-hover)]"
+                      >
+                        <div className="relative aspect-[4/3] w-full overflow-hidden bg-subtle">
+                          {photo.thumbUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={photo.thumbUrl}
+                              alt={
+                                photo.caption ||
+                                `Photo captured at ${formattedTime}`
+                              }
+                              loading="lazy"
+                              decoding="async"
+                              className="h-full w-full object-cover transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
+                              Photo
+                            </div>
+                          )}
+
+                          <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 flex items-center justify-between gap-1">
+                            <span className="rounded-md bg-zinc-950/75 px-1.5 py-0.5 font-mono text-[11px] font-medium text-white backdrop-blur-[2px] tabular-nums">
+                              {formattedTime}
+                            </span>
+                            {scope === "team" && photo.authorName ? (
+                              <span className="max-w-28 truncate rounded-md bg-zinc-950/75 px-1.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-[2px]">
+                                {photo.authorName}
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        {photo.caption || photo.tags.length > 0 ? (
+                          <div className="space-y-1 px-2.5 py-2">
+                            {photo.caption ? (
+                              <p className="line-clamp-2 text-xs leading-snug text-foreground">
+                                {photo.caption}
+                              </p>
+                            ) : null}
+                            {photo.tags.length > 0 ? (
+                              <div className="flex flex-wrap items-center gap-1">
+                                {photo.tags.slice(0, 2).map((tag) => (
+                                  <span
+                                    key={tag}
+                                    className="rounded-md bg-subtle px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+                                  >
+                                    {tag}
+                                  </span>
+                                ))}
+                                {photo.tags.length > 2 ? (
+                                  <span className="font-mono text-[10px] text-muted-foreground">
+                                    +{photo.tags.length - 2}
+                                  </span>
+                                ) : null}
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+          );
+        })}
       </div>
 
       <PhotoLightbox

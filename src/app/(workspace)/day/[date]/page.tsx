@@ -128,19 +128,19 @@ export default async function DayDetailPage({
             <Link
               href={buildDayHref(prevDate, scope)}
               aria-label="Previous day"
-              className="pressable inline-flex h-10 w-10 items-center justify-center rounded-l-xl text-muted-foreground hover:bg-subtle hover:text-foreground sm:h-9 sm:w-9"
+              className="pressable inline-flex h-11 w-11 items-center justify-center rounded-l-xl text-muted-foreground hover:bg-subtle hover:text-foreground sm:h-9 sm:w-9"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link
               href={buildDayHref(nextDate, scope)}
               aria-label="Next day"
-              className="pressable inline-flex h-10 w-10 items-center justify-center rounded-r-xl border-l border-border/80 text-muted-foreground hover:bg-subtle hover:text-foreground sm:h-9 sm:w-9"
+              className="pressable inline-flex h-11 w-11 items-center justify-center rounded-r-xl border-l border-border/80 text-muted-foreground hover:bg-subtle hover:text-foreground sm:h-9 sm:w-9"
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
-          <Button asChild size="sm" className="min-h-10 rounded-xl sm:min-h-9">
+          <Button asChild size="sm">
             <Link href={`/upload?date=${date}`}>
               <Upload className="h-4 w-4" aria-hidden="true" />
               Upload
@@ -149,24 +149,21 @@ export default async function DayDetailPage({
         </div>
       </div>
 
-      <div className="surface-card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex flex-wrap items-center gap-2.5 text-xs tabular-nums">
-            <span className="font-semibold text-primary">
-              {ojtWeek ? `OJT Week ${ojtWeek}` : "Pre-OJT"}
-            </span>
-            <span className="font-mono text-muted-foreground">{date}</span>
-          </div>
-          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.025em] text-foreground">
+          <p className="text-xs font-medium text-primary tabular-nums">
+            {ojtWeek ? `OJT Week ${ojtWeek}` : "Pre-OJT"}
+          </p>
+          <h1 className="mt-0.5 text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-[28px]">
             {formatDayHeading(date)}
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-xl bg-subtle p-1">
             <Link
               href={buildDayHref(date, "mine")}
-              className={`pressable inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-medium sm:min-h-8 ${
+              className={`pressable inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 ${
                 scope === "mine"
                   ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
                   : "text-muted-foreground hover:text-foreground"
@@ -177,7 +174,7 @@ export default async function DayDetailPage({
             </Link>
             <Link
               href={buildDayHref(date, "team")}
-              className={`pressable inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-medium sm:min-h-8 ${
+              className={`pressable inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 ${
                 scope === "team"
                   ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
                   : "text-muted-foreground hover:text-foreground"
@@ -196,19 +193,21 @@ export default async function DayDetailPage({
             />
           ) : null}
 
-          <span className="inline-flex h-10 items-center gap-1.5 rounded-full bg-accent-soft px-3.5 font-mono text-xs font-semibold text-primary tabular-nums sm:h-9">
+          <span className="inline-flex h-11 items-center gap-1.5 rounded-full bg-accent-soft px-3.5 font-mono text-xs font-semibold text-primary tabular-nums sm:h-9">
             <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />
             {data.totalRenderedHours.toFixed(1)} hrs
           </span>
         </div>
       </div>
 
-      <DailyLogForm
-        key={date}
-        logDate={date}
-        initialLog={data.ownLog}
-        defaultBreakMinutes={settings.default_break_minutes}
-      />
+      {!(scope === "team" && memberId && memberId !== user.id) ? (
+        <DailyLogForm
+          key={date}
+          logDate={date}
+          initialLog={data.ownLog}
+          defaultBreakMinutes={settings.default_break_minutes}
+        />
+      ) : null}
 
       {data.teammateLogs.length > 0 ? (
         <section className="space-y-3">

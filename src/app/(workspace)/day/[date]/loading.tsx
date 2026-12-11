@@ -9,12 +9,12 @@ export default function DayDetailLoading() {
         </div>
       </div>
 
-      <div className="surface-card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-2">
-          <div className="h-3.5 w-36 animate-pulse rounded bg-subtle" />
-          <div className="h-7 w-48 animate-pulse rounded-lg bg-subtle" />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1.5">
+          <div className="h-3.5 w-24 animate-pulse rounded bg-accent-soft/70" />
+          <div className="h-7 w-44 animate-pulse rounded-lg bg-subtle" />
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <div className="h-9 w-40 animate-pulse rounded-xl bg-subtle" />
           <div className="h-9 w-24 animate-pulse rounded-full bg-subtle" />
         </div>

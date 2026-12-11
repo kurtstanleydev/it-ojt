@@ -13,7 +13,7 @@ interface DayCardProps {
   todayManila?: string;
 }
 
-const PREVIEW_LIMIT = 6;
+const PREVIEW_LIMIT = 4;
 
 export function DayCard({
   day,
@@ -34,6 +34,7 @@ export function DayCard({
   const previewPhotos = day.photos.slice(0, PREVIEW_LIMIT);
   const overflowCount = Math.max(0, day.photoCount - PREVIEW_LIMIT);
   const firstSummary = day.logs.find((log) => log.summary.trim().length > 0);
+  const firstShift = day.logs.find((log) => log.time_in && log.time_out);
   const isEmpty = day.logs.length === 0 && day.photoCount === 0;
   const isToday = todayManila === day.date;
 
@@ -52,31 +53,35 @@ export function DayCard({
               Today
             </span>
           ) : null}
-          <span className="font-mono text-xs text-muted-foreground tabular-nums">
-            {day.date}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-3 font-mono text-xs tabular-nums">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-0.5 font-semibold text-primary">
-            <Clock3 className="h-3 w-3" aria-hidden="true" />
-            {day.renderedHours.toFixed(1)} hrs
-          </span>
-          {day.photoCount > 0 ? (
-            <span className="inline-flex items-center gap-1 text-muted-foreground">
-              <Camera className="h-3.5 w-3.5" aria-hidden="true" />
-              {day.photoCount}
+          {firstShift?.time_in && firstShift?.time_out ? (
+            <span className="font-mono text-xs text-muted-foreground tabular-nums">
+              {firstShift.time_in.slice(0, 5)}–{firstShift.time_out.slice(0, 5)}
             </span>
           ) : null}
+        </div>
+
+        <div className="flex w-full items-center justify-between gap-2.5 font-mono text-xs tabular-nums sm:w-auto sm:justify-end">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-0.5 font-semibold text-primary">
+              <Clock3 className="h-3 w-3" aria-hidden="true" />
+              {day.renderedHours.toFixed(1)} hrs
+            </span>
+            {day.photoCount > 0 ? (
+              <span className="inline-flex items-center gap-1 text-muted-foreground">
+                <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                {day.photoCount}
+              </span>
+            ) : null}
+          </div>
           <ChevronRight
-            className="h-4 w-4 text-muted-foreground/50 transition-transform duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-primary"
+            className="h-4 w-4 shrink-0 text-muted-foreground/50 transition-transform duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-primary"
             aria-hidden="true"
           />
         </div>
       </div>
 
       {firstSummary ? (
-        <p className="mt-2 line-clamp-1 max-w-3xl text-[13.5px] leading-relaxed text-muted-foreground">
+        <p className="mt-2 line-clamp-2 max-w-3xl text-[13.5px] leading-relaxed text-muted-foreground">
           {scope === "team" && firstSummary.authorName ? (
             <span className="font-medium text-foreground">
               {firstSummary.authorName}:{" "}
@@ -89,7 +94,7 @@ export function DayCard({
       ) : null}
 
       {previewPhotos.length > 0 ? (
-        <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           {previewPhotos.map((photo, index) => {
             const showOverflow =
               overflowCount > 0 && index === previewPhotos.length - 1;

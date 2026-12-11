@@ -304,21 +304,34 @@ export function PhotoLightbox({
             <div className="flex items-center gap-1">
               {photo.fullUrl ? (
                 <Button
-                  asChild
+                  type="button"
                   variant="outline"
                   size="icon"
+                  onClick={async () => {
+                    if (!photo.fullUrl) {
+                      return;
+                    }
+                    const filename = `${displayParts?.logDate ?? photo.log_date}_${displayParts?.timeHHmm ?? "photo"}.webp`;
+                    try {
+                      const res = await fetch(photo.fullUrl);
+                      const blob = await res.blob();
+                      const objectUrl = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = objectUrl;
+                      a.download = filename;
+                      document.body.appendChild(a);
+                      a.click();
+                      a.remove();
+                      URL.revokeObjectURL(objectUrl);
+                    } catch {
+                      window.open(photo.fullUrl, "_blank", "noopener,noreferrer");
+                    }
+                  }}
+                  aria-label="Download photo"
+                  title="Download photo"
                   className="h-10 w-10 rounded-xl sm:h-9 sm:w-9"
                 >
-                  <a
-                    href={photo.fullUrl}
-                    download={`${displayParts?.logDate ?? photo.log_date}_${displayParts?.timeHHmm ?? "photo"}.webp`}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label="Download photo"
-                    title="Download photo"
-                  >
-                    <Download className="h-4 w-4" aria-hidden="true" />
-                  </a>
+                  <Download className="h-4 w-4" aria-hidden="true" />
                 </Button>
               ) : null}
               <Button

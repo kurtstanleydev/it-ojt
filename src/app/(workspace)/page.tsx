@@ -110,44 +110,38 @@ export default async function WorkspaceHomePage({
   const greeting = getManilaGreeting();
 
   return (
-    <div className="page-enter space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium text-primary">
-            {greeting}, {firstName}
-          </p>
-          <h1 className="mt-0.5 text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-[28px]">
-            Timeline
-          </h1>
-          <p className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">
-            {periodLabel} · {periodHours.toFixed(1)} hrs · {periodPhotos} photo
-            {periodPhotos === 1 ? "" : "s"}
-          </p>
-        </div>
+    <div className="page-enter space-y-4 sm:space-y-6">
+      <div className="space-y-1.5">
+        <div className="flex items-end justify-between gap-2.5">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-muted-foreground">
+              {greeting}, {firstName}
+            </p>
+            <h1 className="mt-0.5 text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-[28px]">
+              Timeline
+            </h1>
+          </div>
 
-        <div className="flex items-center gap-2">
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="min-h-11 rounded-xl sm:min-h-9"
-          >
-            <Link href={`/day/${todayManila}`}>
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Log today
-            </Link>
-          </Button>
-          <Button
-            asChild
-            size="sm"
-            className="min-h-11 rounded-xl sm:min-h-9"
-          >
-            <Link href="/upload">
-              <Upload className="h-4 w-4" aria-hidden="true" />
-              Upload
-            </Link>
-          </Button>
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/day/${todayManila}`}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span className="sm:hidden">Log</span>
+                <span className="hidden sm:inline">Log today</span>
+              </Link>
+            </Button>
+            <Button asChild size="sm">
+              <Link href="/upload">
+                <Upload className="h-4 w-4" aria-hidden="true" />
+                Upload
+              </Link>
+            </Button>
+          </div>
         </div>
+        <p className="font-mono text-xs text-muted-foreground tabular-nums">
+          {periodLabel} · {periodHours.toFixed(1)} hrs · {periodPhotos} photo
+          {periodPhotos === 1 ? "" : "s"}
+        </p>
       </div>
 
       {!profile.ojt_start_date ? (

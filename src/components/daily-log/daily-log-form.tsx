@@ -59,9 +59,10 @@ export function DailyLogForm({
   const [breakMinutes, setBreakMinutes] = useState(
     String(initialLog?.break_minutes ?? defaultBreakMinutes),
   );
-  const [renderedHours, setRenderedHours] = useState(
-    initialLog ? String(initialLog.rendered_hours) : "0",
-  );
+  const initialHoursFormatted = initialLog
+    ? Number(initialLog.rendered_hours).toFixed(1)
+    : "0.0";
+  const [renderedHours, setRenderedHours] = useState(initialHoursFormatted);
   const [isManualOverride, setIsManualOverride] = useState(() =>
     isInitiallyOverridden(initialLog, defaultBreakMinutes),
   );
@@ -70,7 +71,7 @@ export function DailyLogForm({
     timeIn: toHtmlTimeInput(initialLog?.time_in),
     timeOut: toHtmlTimeInput(initialLog?.time_out),
     breakMinutes: String(initialLog?.break_minutes ?? defaultBreakMinutes),
-    renderedHours: initialLog ? String(initialLog.rendered_hours) : "0",
+    renderedHours: initialHoursFormatted,
     summary: initialLog?.summary ?? "",
   }));
   const [isSaving, setIsSaving] = useState(false);
@@ -93,7 +94,7 @@ export function DailyLogForm({
     setTimeIn(presetIn);
     setTimeOut(presetOut);
     setIsManualOverride(false);
-    setRenderedHours(String(computed));
+    setRenderedHours(computed.toFixed(1));
     setStatusMessage("");
     setErrorMessage("");
   }
@@ -112,7 +113,7 @@ export function DailyLogForm({
       nextOut || null,
       Number.isFinite(parsedBreak) ? parsedBreak : defaultBreakMinutes,
     );
-    setRenderedHours(String(computed));
+    setRenderedHours(computed.toFixed(1));
   }
 
   function handleResetCalculated() {
@@ -123,7 +124,7 @@ export function DailyLogForm({
       Number.isFinite(parsedBreak) ? parsedBreak : defaultBreakMinutes,
     );
     setIsManualOverride(false);
-    setRenderedHours(String(computed));
+    setRenderedHours(computed.toFixed(1));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -193,7 +194,7 @@ export function DailyLogForm({
                   onClick={() =>
                     applyShiftPreset(preset.timeIn, preset.timeOut)
                   }
-                  className="pressable rounded-lg border border-border bg-subtle/70 px-2.5 py-1 font-mono text-[11px] font-medium text-muted-foreground tabular-nums hover:border-primary/40 hover:bg-accent-soft hover:text-primary"
+                  className="pressable inline-flex h-9 items-center rounded-lg border border-border bg-subtle/70 px-2.5 font-mono text-[11px] font-medium text-muted-foreground tabular-nums hover:border-primary/40 hover:bg-accent-soft hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7"
                 >
                   {preset.label}
                 </button>
@@ -230,7 +231,7 @@ export function DailyLogForm({
               setStatusMessage("");
               recomputeIfNotOverridden(next, timeOut, breakMinutes);
             }}
-            className="font-mono text-sm tabular-nums"
+            className="text-sm tabular-nums"
           />
         </div>
 
@@ -249,54 +250,70 @@ export function DailyLogForm({
               setStatusMessage("");
               recomputeIfNotOverridden(timeIn, next, breakMinutes);
             }}
-            className="font-mono text-sm tabular-nums"
+            className="text-sm tabular-nums"
           />
         </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="daily-break" className="text-xs text-muted-foreground">
-            Break (min)
+            Break
           </Label>
-          <Input
-            id="daily-break"
-            name="breakMinutes"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={480}
-            step={5}
-            value={breakMinutes}
-            onChange={(e) => {
-              const next = e.target.value;
-              setBreakMinutes(next);
-              setStatusMessage("");
-              recomputeIfNotOverridden(timeIn, timeOut, next);
-            }}
-            className="font-mono text-sm tabular-nums"
-          />
+          <div className="relative">
+            <Input
+              id="daily-break"
+              name="breakMinutes"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={480}
+              step={5}
+              value={breakMinutes}
+              onChange={(e) => {
+                const next = e.target.value;
+                setBreakMinutes(next);
+                setStatusMessage("");
+                recomputeIfNotOverridden(timeIn, timeOut, next);
+              }}
+              className="pr-11 text-sm tabular-nums"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-xs text-muted-foreground"
+            >
+              min
+            </span>
+          </div>
         </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="daily-hours" className="text-xs text-muted-foreground">
-            Hours
+            Rendered
           </Label>
-          <Input
-            id="daily-hours"
-            name="renderedHours"
-            type="number"
-            inputMode="decimal"
-            min={0}
-            max={24}
-            step={0.25}
-            required
-            value={renderedHours}
-            onChange={(e) => {
-              setIsManualOverride(true);
-              setStatusMessage("");
-              setRenderedHours(e.target.value);
-            }}
-            className="font-mono text-sm font-semibold tabular-nums"
-          />
+          <div className="relative">
+            <Input
+              id="daily-hours"
+              name="renderedHours"
+              type="number"
+              inputMode="decimal"
+              min={0}
+              max={24}
+              step={0.25}
+              required
+              value={renderedHours}
+              onChange={(e) => {
+                setIsManualOverride(true);
+                setStatusMessage("");
+                setRenderedHours(e.target.value);
+              }}
+              className="pr-10 text-sm font-semibold tabular-nums"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-xs text-muted-foreground"
+            >
+              hrs
+            </span>
+          </div>
         </div>
       </div>
 
@@ -315,11 +332,11 @@ export function DailyLogForm({
             setStatusMessage("");
           }}
           placeholder="Tasks completed, issues resolved, or deliverables..."
-          className="flex w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="flex min-h-[76px] w-full resize-none rounded-xl border border-input bg-field px-3.5 py-2.5 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground/75 transition-[border-color,box-shadow] duration-150 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 [field-sizing:content]"
         />
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/80 pt-4">
         <div aria-live="polite" className="min-h-5 text-xs">
           {errorMessage ? (
             <span
@@ -334,16 +351,22 @@ export function DailyLogForm({
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
               {statusMessage}
             </span>
+          ) : !isDirty && initialLog ? (
+            <span className="text-muted-foreground">Up to date</span>
           ) : null}
         </div>
 
-        <Button type="submit" disabled={isSaving} className="min-h-11 sm:min-h-9 sm:h-9">
+        <Button
+          type="submit"
+          variant={isDirty || !initialLog ? "default" : "outline"}
+          disabled={isSaving || (!isDirty && Boolean(initialLog))}
+        >
           {isSaving ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           ) : (
             <Save className="h-4 w-4" aria-hidden="true" />
           )}
-          Save log
+          {isDirty || !initialLog ? "Save log" : "Saved"}
         </Button>
       </div>
     </form>

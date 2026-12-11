@@ -117,7 +117,7 @@ export function PhotoEditForm({
                 aria-pressed={selected}
                 onClick={() => onToggleTag(preset)}
                 className={cn(
-                  "min-h-9 rounded-lg border px-2.5 text-xs font-medium transition-[transform,color,background-color,border-color] duration-150 active:scale-[0.97] sm:min-h-8",
+                  "min-h-9 rounded-lg border px-2.5 text-xs font-medium transition-[transform,color,background-color,border-color] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8",
                   selected
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-subtle text-muted-foreground hover:text-foreground",
@@ -132,7 +132,7 @@ export function PhotoEditForm({
               key={custom}
               type="button"
               onClick={() => onToggleTag(custom)}
-              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground transition-[transform,opacity] duration-150 active:scale-[0.97] sm:min-h-8"
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground transition-[transform,opacity] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8"
             >
               {custom}
               <X className="h-3 w-3" aria-hidden="true" />
