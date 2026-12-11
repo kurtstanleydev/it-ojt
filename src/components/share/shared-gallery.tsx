@@ -3,6 +3,7 @@
 import { Clock3 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { SharedPhotoLightbox } from "@/components/share/shared-photo-lightbox";
+import { PhotoImage } from "@/components/ui/photo-image";
 import type { SharedDayGroup } from "@/lib/share/share-service";
 import { toManilaDateParts } from "@/lib/time";
 import {
@@ -46,7 +47,7 @@ export function SharedGallery({
   return (
     <>
       <div className="space-y-5">
-        {days.map((day) => (
+        {days.map((day, dayIndex) => (
           <article
             key={day.date}
             className="surface-card print-break-avoid space-y-4 p-4 sm:p-5"
@@ -124,12 +125,22 @@ export function SharedGallery({
                           aria-hidden="true"
                           className="absolute -left-[5px] top-1.5 hidden h-2.5 w-2.5 rounded-full border-2 border-primary bg-surface sm:block"
                         />
-                        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
-                          {bucket.photos.map((photo) => {
+                        <div
+                          className={
+                            bucket.photos.length === 1
+                              ? "grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3"
+                              : "grid grid-cols-2 gap-2.5 lg:grid-cols-3"
+                          }
+                        >
+                          {bucket.photos.map((photo, photoIndex) => {
                             const { timeHHmm } = toManilaDateParts(
                               photo.captured_at,
                             );
                             const timeLabel = `${timeHHmm.slice(0, 2)}:${timeHHmm.slice(2, 4)}`;
+                            const isAboveFold =
+                              dayIndex === 0 &&
+                              bucketIndex === 0 &&
+                              photoIndex < 4;
                             return (
                               <button
                                 key={photo.id}
@@ -137,20 +148,30 @@ export function SharedGallery({
                                 onClick={() => setActivePhotoId(photo.id)}
                                 className="pressable group min-w-0 overflow-hidden rounded-xl border border-border/80 bg-subtle/40 text-left shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/45 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-[var(--shadow-card-hover)]"
                               >
-                                <div className="relative aspect-[4/3] overflow-hidden bg-subtle">
-                                  {photo.thumbUrl ? (
-                                    // eslint-disable-next-line @next/next/no-img-element
-                                    <img
-                                      src={photo.thumbUrl}
-                                      alt={
-                                        photo.caption ||
-                                        `Photo from ${day.date} at ${timeLabel}`
-                                      }
-                                      loading="lazy"
-                                      decoding="async"
-                                      className="h-full w-full object-cover transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]"
-                                    />
-                                  ) : null}
+                                <div
+                                  className={`relative overflow-hidden bg-subtle ${
+                                    bucket.photos.length === 1
+                                      ? "aspect-[16/10] sm:aspect-[4/3]"
+                                      : "aspect-[4/3]"
+                                  }`}
+                                >
+                                  <PhotoImage
+                                    src={photo.thumbUrl}
+                                    alt={
+                                      photo.caption ||
+                                      `Photo from ${day.date} at ${timeLabel}`
+                                    }
+                                    loading={isAboveFold ? "eager" : "lazy"}
+                                    fetchPriority={
+                                      dayIndex === 0 &&
+                                      bucketIndex === 0 &&
+                                      photoIndex < 2
+                                        ? "high"
+                                        : undefined
+                                    }
+                                    decoding="async"
+                                    className="h-full w-full object-cover transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]"
+                                  />
                                   <span className="absolute bottom-1.5 left-1.5 rounded-md bg-zinc-950/75 px-1.5 py-0.5 font-mono text-[11px] font-medium text-white backdrop-blur-[2px] tabular-nums">
                                     {timeLabel}
                                   </span>

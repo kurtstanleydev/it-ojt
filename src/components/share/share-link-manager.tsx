@@ -6,15 +6,16 @@ import {
   Copy,
   Link2,
   Loader2,
-  ShieldOff,
+  Plus,
+  X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ShareLinkRow } from "@/components/share/share-link-row";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ShareLinkListItem } from "@/lib/share/share-service";
-import { toManilaDateParts } from "@/lib/time";
 import type { WorkspaceMemberSummary } from "@/lib/timeline/queries";
 
 interface ShareLinkManagerProps {
@@ -74,6 +75,7 @@ export function ShareLinkManager({
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
+  const [isFormOpen, setIsFormOpen] = useState(initialLinks.length === 0);
 
   const links = initialLinks.map((item) =>
     optimisticRevokedIds.includes(item.id) && !item.revoked_at
@@ -126,6 +128,7 @@ export function ShareLinkManager({
       setLabel("");
       setDateFrom("");
       setDateTo("");
+      setIsFormOpen(false);
       setIsCreating(false);
       router.refresh();
     } catch {
@@ -184,20 +187,42 @@ export function ShareLinkManager({
   }
 
   return (
-    <section className="surface-card space-y-5 p-5 sm:p-6">
+    <section className="surface-card space-y-5 p-4 sm:p-6">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Link2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           <h2 className="text-sm font-semibold tracking-tight text-foreground">
             Share Links
           </h2>
+          <span className="font-mono text-xs text-muted-foreground tabular-nums">
+            ({activeCount} active)
+          </span>
         </div>
-        <span className="font-mono text-xs text-muted-foreground tabular-nums">
-          {activeCount} active
-        </span>
+        {links.length > 0 ? (
+          <Button
+            type="button"
+            variant={isFormOpen ? "ghost" : "outline"}
+            size="sm"
+            onClick={() => setIsFormOpen((prev) => !prev)}
+            aria-expanded={isFormOpen}
+          >
+            {isFormOpen ? (
+              <>
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                Close
+              </>
+            ) : (
+              <>
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                New link
+              </>
+            )}
+          </Button>
+        ) : null}
       </div>
 
-      <form onSubmit={handleCreate} className="space-y-4">
+      {isFormOpen || links.length === 0 ? (
+        <form onSubmit={handleCreate} className="space-y-4">
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
           <div className="space-y-1.5 sm:col-span-2">
             <Label
@@ -240,14 +265,14 @@ export function ShareLinkManager({
         </div>
 
         <div
-          className={`grid grid-cols-1 gap-3.5 ${
+          className={`grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 min-[400px]:gap-2.5 sm:gap-3.5 ${
             scopeType === "intern" && isAdmin && members.length > 1
-              ? "sm:grid-cols-2 lg:grid-cols-4"
-              : "sm:grid-cols-2 lg:grid-cols-3"
+              ? "lg:grid-cols-4"
+              : "lg:grid-cols-3"
           }`}
         >
           {scopeType === "intern" && isAdmin && members.length > 1 ? (
-            <div className="min-w-0 space-y-1.5">
+            <div className="min-w-0 space-y-1.5 min-[400px]:col-span-2 sm:col-span-1">
               <Label
                 htmlFor="share-target"
                 className="text-xs text-muted-foreground"
@@ -281,7 +306,7 @@ export function ShareLinkManager({
               type="date"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
-              className="tabular-nums"
+              className="px-2 tabular-nums sm:px-3"
             />
           </div>
 
@@ -294,11 +319,11 @@ export function ShareLinkManager({
               type="date"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
-              className="tabular-nums"
+              className="px-2 tabular-nums sm:px-3"
             />
           </div>
 
-          <div className="min-w-0 space-y-1.5">
+          <div className="min-w-0 space-y-1.5 min-[400px]:col-span-2 sm:col-span-1">
             <Label
               htmlFor="share-expiry"
               className="text-xs text-muted-foreground"
@@ -319,9 +344,9 @@ export function ShareLinkManager({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div aria-live="polite" className="min-h-5 text-xs">
-            {errorMessage ? (
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          {errorMessage ? (
+            <div aria-live="polite" className="text-xs">
               <span
                 role="alert"
                 className="inline-flex items-center gap-1.5 text-destructive"
@@ -332,10 +357,12 @@ export function ShareLinkManager({
                 />
                 {errorMessage}
               </span>
-            ) : null}
-          </div>
+            </div>
+          ) : (
+            <div aria-live="polite" className="hidden min-h-5 text-xs sm:block" />
+          )}
 
-          <Button type="submit" disabled={isCreating}>
+          <Button type="submit" disabled={isCreating} className="w-full sm:w-auto">
             {isCreating ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             ) : (
@@ -345,6 +372,7 @@ export function ShareLinkManager({
           </Button>
         </div>
       </form>
+      ) : null}
 
       {createdUrl ? (
         <div className="space-y-2 rounded-xl border border-status-success/40 bg-status-success/10 p-3.5">
@@ -379,94 +407,24 @@ export function ShareLinkManager({
       ) : null}
 
       {links.length > 0 ? (
-        <div className="space-y-2 border-t border-border pt-4">
-          {links.map((link) => {
-            const status = getLinkStatus(link, serverNowMs);
-            const expiryDateManila = link.expires_at
-              ? toManilaDateParts(link.expires_at).logDate
-              : null;
-            return (
-              <div
-                key={link.id}
-                className="flex flex-col gap-3 rounded-xl border border-border/80 bg-canvas p-3.5 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {link.label}
-                    </p>
-                    <span
-                      className={`rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${
-                        status.tone === "active"
-                          ? "border-status-success/30 bg-status-success/10 text-status-success"
-                          : "border-border bg-secondary text-muted-foreground"
-                      }`}
-                    >
-                      {status.label}
-                    </span>
-                  </div>
-                  <p className="[overflow-wrap:anywhere] font-mono text-xs text-muted-foreground tabular-nums">
-                    {link.scope_type === "team"
-                      ? "All Team"
-                      : link.target_user_name ?? "Intern"}
-                    {link.date_from || link.date_to
-                      ? ` · ${link.date_from ?? "Start"} to ${link.date_to ?? "Latest"}`
-                      : " · All dates"}
-                    {expiryDateManila
-                      ? ` · Exp ${expiryDateManila}`
-                      : " · No expiry"}
-                    {isAdmin && link.created_by_name
-                      ? ` · by ${link.created_by_name}`
-                      : ""}
-                  </p>
-                </div>
-
-                {status.tone === "active" ? (
-                  confirmRevokeId === link.id ? (
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setConfirmRevokeId(null)}
-                      >
-                        Cancel
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        disabled={revokingId === link.id}
-                        onClick={() => void handleRevoke(link.id)}
-                      >
-                        {revokingId === link.id ? (
-                          <Loader2
-                            className="h-3.5 w-3.5 animate-spin"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                        Confirm
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={revokingId === link.id}
-                      onClick={() => setConfirmRevokeId(link.id)}
-                      className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                    >
-                      <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
-                      Revoke
-                    </Button>
-                  )
-                ) : null}
-              </div>
-            );
-          })}
+        <div
+          className={`space-y-2.5 ${
+            isFormOpen ? "border-t border-border pt-4" : ""
+          }`}
+        >
+          {links.map((link) => (
+            <ShareLinkRow
+              key={link.id}
+              link={link}
+              status={getLinkStatus(link, serverNowMs)}
+              isAdmin={isAdmin}
+              isConfirmingRevoke={confirmRevokeId === link.id}
+              isRevoking={revokingId === link.id}
+              onRequestRevoke={() => setConfirmRevokeId(link.id)}
+              onCancelRevoke={() => setConfirmRevokeId(null)}
+              onConfirmRevoke={() => void handleRevoke(link.id)}
+            />
+          ))}
         </div>
       ) : (
         <p className="border-t border-border pt-4 text-xs text-muted-foreground">

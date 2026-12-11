@@ -28,6 +28,7 @@ export function SharedPhotoLightbox({
     null,
   );
   const inFlightSignRef = useRef<Set<string>>(new Set());
+  const preloadedUrlsRef = useRef<Set<string>>(new Set());
   const [signedFullById, setSignedFullById] = useState<Record<string, string>>(
     {},
   );
@@ -149,7 +150,8 @@ export function SharedPhotoLightbox({
       const url = neighbor
         ? (signedFullById[neighbor.id] ?? neighbor.fullUrl)
         : undefined;
-      if (url) {
+      if (url && !preloadedUrlsRef.current.has(url)) {
+        preloadedUrlsRef.current.add(url);
         const img = new window.Image();
         img.decoding = "async";
         img.src = url;
@@ -273,16 +275,16 @@ export function SharedPhotoLightbox({
       {...({ closedby: "any" } as Record<string, string>)}
       onClose={() => onSelectPhotoId(null)}
       aria-label="Shared photo viewer"
-      className="m-auto max-h-[92dvh] w-[min(calc(100vw-1rem-env(safe-area-inset-left)-env(safe-area-inset-right)),54rem)] overflow-y-auto rounded-2xl border border-border/80 bg-surface p-0 text-foreground shadow-2xl"
+      className="fixed inset-0 m-0 h-dvh w-full max-h-none max-w-none overflow-y-auto rounded-none border-0 bg-zinc-950 p-0 text-zinc-50 shadow-2xl sm:inset-auto sm:m-auto sm:h-auto sm:max-h-[92dvh] sm:w-[min(96vw,54rem)] sm:rounded-2xl sm:border sm:border-border/80 sm:bg-surface sm:text-foreground"
     >
       {activePhoto ? (
-        <div>
-          <div className="flex items-center justify-between gap-2 border-b border-border px-3.5 py-2.5 sm:px-4 sm:py-3">
+        <div className="flex min-h-full flex-col sm:min-h-0">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:border-border sm:py-3">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-foreground">
+              <p className="truncate text-sm font-semibold text-white sm:text-foreground">
                 {activePhoto.authorName ?? "Intern"}
               </p>
-              <p className="truncate font-mono text-xs text-muted-foreground tabular-nums">
+              <p className="font-mono text-xs text-zinc-300 tabular-nums sm:text-muted-foreground">
                 {activeParts?.logDate} · {activeTime} PHT
                 {activeIndex !== null
                   ? ` · ${activeIndex + 1}/${allPhotos.length}`
@@ -298,7 +300,7 @@ export function SharedPhotoLightbox({
                   onClick={() => void handleDownloadActive()}
                   aria-label="Download photo"
                   title="Download photo"
-                  className="h-11 w-11 rounded-xl sm:h-9 sm:w-9"
+                  className="hidden h-9 w-9 rounded-xl sm:inline-flex"
                 >
                   <Download className="h-4 w-4" aria-hidden="true" />
                 </Button>
@@ -315,7 +317,7 @@ export function SharedPhotoLightbox({
                   }
                 }}
                 aria-label="Previous photo"
-                className="h-11 w-11 rounded-xl sm:h-9 sm:w-9"
+                className="hidden h-9 w-9 rounded-xl sm:inline-flex"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </Button>
@@ -336,7 +338,7 @@ export function SharedPhotoLightbox({
                   }
                 }}
                 aria-label="Next photo"
-                className="h-11 w-11 rounded-xl sm:h-9 sm:w-9"
+                className="hidden h-9 w-9 rounded-xl sm:inline-flex"
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </Button>
@@ -346,9 +348,9 @@ export function SharedPhotoLightbox({
                 size="icon"
                 onClick={() => dialogRef.current?.close()}
                 aria-label="Close photo viewer"
-                className="h-11 w-11 rounded-xl sm:h-9 sm:w-9"
+                className="h-11 w-11 rounded-xl text-white hover:bg-white/10 hover:text-white sm:h-9 sm:w-9 sm:text-foreground sm:hover:bg-subtle sm:hover:text-foreground"
               >
-                <X className="h-4 w-4" aria-hidden="true" />
+                <X className="h-5 w-5 sm:h-4 sm:w-4" aria-hidden="true" />
               </Button>
             </div>
           </div>
@@ -356,7 +358,7 @@ export function SharedPhotoLightbox({
           <div
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
-            className="flex max-h-[60dvh] min-h-[160px] items-center justify-center bg-zinc-950 p-2 [touch-action:pan-y_pinch-zoom] sm:min-h-[240px] sm:p-3"
+            className="flex flex-1 items-center justify-center bg-zinc-950 p-2 [touch-action:pan-y_pinch-zoom] sm:max-h-[60dvh] sm:min-h-[260px] sm:flex-initial sm:p-3"
           >
             {activeDisplaySrc ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -383,7 +385,7 @@ export function SharedPhotoLightbox({
                     }));
                   }
                 }}
-                className="max-h-[56dvh] w-auto max-w-full rounded-lg object-contain"
+                className="max-h-[58dvh] w-auto max-w-full rounded-lg object-contain sm:max-h-[56dvh]"
               />
             ) : (
               <div className="py-12 text-sm text-zinc-400">
@@ -392,24 +394,78 @@ export function SharedPhotoLightbox({
             )}
           </div>
 
-          <div className="space-y-2 p-4">
-            <p className="[overflow-wrap:anywhere] text-sm text-foreground">
-              {activePhoto.caption || (
-                <span className="text-muted-foreground">No caption</span>
-              )}
-            </p>
-            {activePhoto.tags.length > 0 ? (
-              <div className="flex flex-wrap gap-1.5">
-                {activePhoto.tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded border border-border bg-secondary px-2 py-0.5 text-xs text-muted-foreground"
-                  >
-                    {tag}
+          <div className="shrink-0 space-y-3 border-t border-white/10 bg-zinc-950 px-4 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] text-zinc-100 sm:border-border sm:bg-surface sm:p-4 sm:text-foreground">
+            <div className="space-y-2">
+              <p className="[overflow-wrap:anywhere] text-sm text-zinc-100 sm:text-foreground">
+                {activePhoto.caption || (
+                  <span className="text-zinc-400 sm:text-muted-foreground">
+                    No caption
                   </span>
-                ))}
+                )}
+              </p>
+              {activePhoto.tags.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {activePhoto.tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="rounded border border-white/15 bg-white/10 px-2 py-0.5 text-xs text-zinc-200 sm:border-border sm:bg-secondary sm:text-muted-foreground"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+
+            {/* Mobile Thumb-Zone Action Bar */}
+            <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-3 sm:hidden">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={activeIndex === null || activeIndex <= 0}
+                  onClick={() => {
+                    if (activeIndex !== null && activeIndex > 0) {
+                      const prev = allPhotos[activeIndex - 1];
+                      if (prev) onSelectPhotoId(prev.id);
+                    }
+                  }}
+                  aria-label="Previous photo"
+                  className="pressable inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 disabled:opacity-35"
+                >
+                  <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    activeIndex === null || activeIndex >= allPhotos.length - 1
+                  }
+                  onClick={() => {
+                    if (
+                      activeIndex !== null &&
+                      activeIndex < allPhotos.length - 1
+                    ) {
+                      const next = allPhotos[activeIndex + 1];
+                      if (next) onSelectPhotoId(next.id);
+                    }
+                  }}
+                  aria-label="Next photo"
+                  className="pressable inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 disabled:opacity-35"
+                >
+                  <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                </button>
               </div>
-            ) : null}
+
+              {activeFullUrl || activePhoto.thumbUrl ? (
+                <button
+                  type="button"
+                  onClick={() => void handleDownloadActive()}
+                  className="pressable inline-flex h-11 items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 text-xs font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  Download
+                </button>
+              ) : null}
+            </div>
           </div>
         </div>
       ) : null}
