@@ -36,6 +36,9 @@ export function UploadDropzone({
 
   function handleDragLeave(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      return;
+    }
     setIsDragging(false);
   }
 
@@ -90,6 +93,7 @@ export function UploadDropzone({
         accept="image/*,.heic,.heif"
         multiple
         disabled={disabled}
+        onClick={(event) => event.stopPropagation()}
         onChange={handleChange}
         className="sr-only"
         aria-label="Choose documentation photos"

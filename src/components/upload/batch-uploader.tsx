@@ -22,38 +22,15 @@ import {
   UploadItemCard,
   type UploadQueueItem,
 } from "@/components/upload/upload-item-card";
-import {
-  compressPhotoToWebp,
-  isHeicFile,
-  UnsupportedImageFormatError,
-} from "@/lib/media/compress-webp";
-import { createClient } from "@/lib/supabase/client";
+import { isHeicFile } from "@/lib/media/compress-webp";
+import { executePhotoItemUpload } from "@/lib/media/upload-item";
 import { formatDayHeading } from "@/lib/timeline/grouping";
 
 const UPLOAD_CONCURRENCY = 3;
 
-interface PresignApiResponse {
-  bucket: string;
-  r2Key: string;
-  thumbR2Key: string;
-  fullUploadUrl: string;
-  thumbUploadUrl: string;
-  fullUploadToken: string;
-  thumbUploadToken: string;
-  error?: string;
-}
-
 interface BatchUploaderProps {
   presetTags?: string[];
   fallbackDate?: string | null;
-}
-
-function buildManilaCapturedAtIso(logDate: string, timeValue: string): string {
-  const safeTime = /^\d{2}:\d{2}$/.test(timeValue) ? timeValue : "00:00";
-  const parsed = new Date(`${logDate}T${safeTime}:00+08:00`);
-  return Number.isNaN(parsed.getTime())
-    ? new Date().toISOString()
-    : parsed.toISOString();
 }
 
 export function BatchUploader({
@@ -62,16 +39,36 @@ export function BatchUploader({
 }: BatchUploaderProps) {
   const router = useRouter();
   const [items, setItems] = useState<UploadQueueItem[]>([]);
-  const [activeFallbackDate, setActiveFallbackDate] = useState<string | null>(
-    fallbackDate,
+  const [clearedFallbackFor, setClearedFallbackFor] = useState<string | null>(
+    null,
   );
-  const [batchDateDraft, setBatchDateDraft] = useState(fallbackDate ?? "");
+  const [batchDateDraftState, setBatchDateDraftState] = useState<{
+    forProp: string | null;
+    value: string;
+  }>({ forProp: fallbackDate, value: fallbackDate ?? "" });
   const [isRunningBatch, setIsRunningBatch] = useState(false);
   const previewUrlsRef = useRef<Map<string, string>>(new Map());
+  const itemsRef = useRef<UploadQueueItem[]>(items);
+  const isMountedRef = useRef(true);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  const activeFallbackDate =
+    fallbackDate && clearedFallbackFor === fallbackDate ? null : fallbackDate;
+  const batchDateDraft =
+    batchDateDraftState.forProp === fallbackDate
+      ? batchDateDraftState.value
+      : (fallbackDate ?? "");
 
   useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+
+  useEffect(() => {
+    isMountedRef.current = true;
     const urlMap = previewUrlsRef.current;
     return () => {
+      isMountedRef.current = false;
+      abortControllerRef.current?.abort();
       for (const url of urlMap.values()) {
         URL.revokeObjectURL(url);
       }
@@ -81,6 +78,7 @@ export function BatchUploader({
 
   async function handleFilesSelected(files: File[]) {
     const { extractPhotoCaptureTime } = await import("@/lib/media/exif");
+    const createdUrls: Array<{ id: string; url: string }> = [];
     const prepared = await Promise.all(
       files.map(async (file): Promise<UploadQueueItem> => {
         const id = crypto.randomUUID();
@@ -89,7 +87,7 @@ export function BatchUploader({
 
         if (!isHeicFile(file)) {
           previewUrl = URL.createObjectURL(file);
-          previewUrlsRef.current.set(id, previewUrl);
+          createdUrls.push({ id, url: previewUrl });
         }
 
         const useFallbackDate = extracted.source !== "exif" && activeFallbackDate;
@@ -110,6 +108,17 @@ export function BatchUploader({
       }),
     );
 
+    if (!isMountedRef.current) {
+      for (const { url } of createdUrls) {
+        URL.revokeObjectURL(url);
+      }
+      return;
+    }
+
+    for (const { id, url } of createdUrls) {
+      previewUrlsRef.current.set(id, url);
+    }
+
     setItems((prev) => [...prev, ...prepared]);
   }
 
@@ -128,121 +137,51 @@ export function BatchUploader({
     setItems((prev) => prev.filter((item) => item.id !== id));
   }
 
-  async function uploadSingleItem(item: UploadQueueItem): Promise<boolean> {
-    updateItem(item.id, { status: "compressing", errorMessage: null });
-
-    try {
-      const compressed = await compressPhotoToWebp(item.file);
-      updateItem(item.id, {
-        status: "uploading",
-        compressedSizeBytes: compressed.fullSizeBytes,
-      });
-
-      const presignRes = await fetch("/api/uploads/presign", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          logDate: item.logDate,
-          fullSizeBytes: compressed.fullSizeBytes,
-          thumbSizeBytes: compressed.thumbSizeBytes,
-          mimeType: "image/webp",
-        }),
-      });
-
-      const presignData = (await presignRes.json()) as PresignApiResponse;
-      if (!presignRes.ok) {
-        throw new Error(
-          presignData.error ?? "Unable to prepare photo upload.",
-        );
-      }
-
-      const supabase = createClient();
-      const [fullPut, thumbPut] = await Promise.all([
-        supabase.storage
-          .from(presignData.bucket)
-          .uploadToSignedUrl(
-            presignData.r2Key,
-            presignData.fullUploadToken,
-            compressed.fullBlob,
-            { contentType: "image/webp" },
-          ),
-        supabase.storage
-          .from(presignData.bucket)
-          .uploadToSignedUrl(
-            presignData.thumbR2Key,
-            presignData.thumbUploadToken,
-            compressed.thumbBlob,
-            { contentType: "image/webp" },
-          ),
-      ]);
-
-      if (fullPut.error || thumbPut.error) {
-        throw new Error(
-          "Photo upload was interrupted. Check your connection and retry.",
-        );
-      }
-
-      updateItem(item.id, { status: "saving" });
-
-      const commitRes = await fetch("/api/photos", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          r2Key: presignData.r2Key,
-          thumbR2Key: presignData.thumbR2Key,
-          capturedAt: buildManilaCapturedAtIso(item.logDate, item.timeValue),
-          caption: item.caption.trim(),
-          tags: item.tags,
-          width: compressed.width,
-          height: compressed.height,
-          sizeBytes: compressed.fullSizeBytes,
-          mimeType: "image/webp",
-        }),
-      });
-
-      const commitData = (await commitRes.json()) as { error?: string };
-      if (!commitRes.ok) {
-        throw new Error(
-          commitData.error ?? "Unable to save photo details. Please retry.",
-        );
-      }
-
-      updateItem(item.id, { status: "uploaded", errorMessage: null });
-      return true;
-    } catch (error) {
-      const message =
-        error instanceof UnsupportedImageFormatError || error instanceof Error
-          ? error.message
-          : "Upload failed. Please retry.";
-      updateItem(item.id, { status: "error", errorMessage: message });
-      return false;
-    }
-  }
-
-  async function runQueue(targets: UploadQueueItem[]) {
-    if (targets.length === 0) {
+  async function runQueue(targetIds: string[]) {
+    if (targetIds.length === 0) {
       return;
     }
+
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
     setIsRunningBatch(true);
     let cursor = 0;
     let uploadedAny = false;
 
     async function worker() {
-      while (cursor < targets.length) {
-        const current = targets[cursor];
+      while (cursor < targetIds.length) {
+        if (controller.signal.aborted || !isMountedRef.current) {
+          return;
+        }
+        const targetId = targetIds[cursor];
         cursor += 1;
-        if (current) {
-          const ok = await uploadSingleItem(current);
-          if (ok) {
-            uploadedAny = true;
-          }
+        if (!targetId) {
+          continue;
+        }
+        // Read latest item state from ref so edits/removals are always respected.
+        const current = itemsRef.current.find((entry) => entry.id === targetId);
+        if (!current || current.status === "uploaded") {
+          continue;
+        }
+        const ok = await executePhotoItemUpload({
+          item: current,
+          signal: controller.signal,
+          isMounted: () => isMountedRef.current,
+          onPatch: updateItem,
+        });
+        if (ok) {
+          uploadedAny = true;
         }
       }
     }
 
-    const workerCount = Math.min(UPLOAD_CONCURRENCY, targets.length);
+    const workerCount = Math.min(UPLOAD_CONCURRENCY, targetIds.length);
     await Promise.all(Array.from({ length: workerCount }, () => worker()));
+    if (!isMountedRef.current) {
+      return;
+    }
     setIsRunningBatch(false);
     if (uploadedAny) {
       router.refresh();
@@ -250,37 +189,37 @@ export function BatchUploader({
   }
 
   function handleUploadPending() {
-    const pending = items.filter(
-      (item) => item.status === "ready" || item.status === "error",
-    );
-    void runQueue(pending);
+    const pendingIds = items
+      .filter((item) => item.status === "ready" || item.status === "error")
+      .map((item) => item.id);
+    void runQueue(pendingIds);
   }
 
   function handleRetryFailed() {
-    const failed = items.filter((item) => item.status === "error");
-    void runQueue(failed);
+    const failedIds = items
+      .filter((item) => item.status === "error")
+      .map((item) => item.id);
+    void runQueue(failedIds);
   }
 
   function handleRetryOne(id: string) {
-    const target = items.find((item) => item.id === id);
-    if (target && !isRunningBatch) {
-      void runQueue([target]);
+    if (!isRunningBatch && items.some((item) => item.id === id)) {
+      void runQueue([id]);
     }
   }
 
   function handleClearUploaded() {
-    setItems((prev) => {
-      for (const item of prev) {
-        if (item.status === "uploaded") {
-          const url = previewUrlsRef.current.get(item.id);
-          if (url) {
-            URL.revokeObjectURL(url);
-            previewUrlsRef.current.delete(item.id);
-          }
-        }
+    const uploadedIds = items
+      .filter((item) => item.status === "uploaded")
+      .map((item) => item.id);
+    for (const id of uploadedIds) {
+      const url = previewUrlsRef.current.get(id);
+      if (url) {
+        URL.revokeObjectURL(url);
+        previewUrlsRef.current.delete(id);
       }
-      return prev.filter((item) => item.status !== "uploaded");
-    });
+    }
+    setItems((prev) => prev.filter((item) => item.status !== "uploaded"));
   }
 
   function handleApplyTagToPending(tag: string) {
@@ -350,8 +289,8 @@ export function BatchUploader({
           </span>
           <button
             type="button"
-            onClick={() => setActiveFallbackDate(null)}
-            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7"
+            onClick={() => setClearedFallbackFor(fallbackDate)}
+            className="inline-flex h-11 shrink-0 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7"
           >
             <X className="h-3 w-3" aria-hidden="true" />
             Clear
@@ -439,7 +378,9 @@ export function BatchUploader({
               actionableCount={actionableCount}
               presets={activePresets}
               batchDateDraft={batchDateDraft}
-              onBatchDateDraftChange={setBatchDateDraft}
+              onBatchDateDraftChange={(value) =>
+                setBatchDateDraftState({ forProp: fallbackDate, value })
+              }
               onApplyTag={handleApplyTagToPending}
               onApplyDate={handleApplyDateToPending}
             />
@@ -479,6 +420,7 @@ export function BatchUploader({
                 key={item.id}
                 item={item}
                 presetTags={presetTags}
+                isBatchRunning={isRunningBatch}
                 onUpdate={updateItem}
                 onRemove={removeItem}
                 onRetry={handleRetryOne}

@@ -50,6 +50,7 @@ export interface UploadQueueItem {
 interface UploadItemCardProps {
   item: UploadQueueItem;
   presetTags?: readonly string[];
+  isBatchRunning?: boolean;
   onUpdate: (
     id: string,
     patch: Partial<
@@ -90,6 +91,7 @@ function sourceBadgeLabel(source: UploadQueueItem["timeSource"]): string {
 export function UploadItemCard({
   item,
   presetTags,
+  isBatchRunning = false,
   onUpdate,
   onRemove,
   onRetry,
@@ -101,7 +103,7 @@ export function UploadItemCard({
     item.status === "compressing" ||
     item.status === "uploading" ||
     item.status === "saving";
-  const isLocked = isBusy || item.status === "uploaded";
+  const isLocked = isBusy || isBatchRunning || item.status === "uploaded";
 
   function toggleTag(tag: string) {
     if (isLocked) {
@@ -176,6 +178,8 @@ export function UploadItemCard({
             <img
               src={item.previewUrl}
               alt={item.caption || item.file.name}
+              loading="lazy"
+              decoding="async"
               className="h-full w-full object-cover"
             />
           ) : (
@@ -243,7 +247,7 @@ export function UploadItemCard({
                 type="button"
                 variant="ghost"
                 size="icon"
-                disabled={isBusy}
+                disabled={isBusy || isBatchRunning}
                 onClick={() => onRemove(item.id)}
                 aria-label={`Remove ${item.file.name}`}
                 className="h-11 w-11 text-muted-foreground hover:text-destructive active:scale-[0.97] sm:h-9 sm:w-9"
@@ -266,8 +270,8 @@ export function UploadItemCard({
             </div>
           ) : null}
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="space-y-1">
+          <div className="grid grid-cols-1 gap-2.5 min-[400px]:grid-cols-2">
+            <div className="min-w-0 space-y-1">
               <Label
                 htmlFor={`date-${item.id}`}
                 className="text-xs text-muted-foreground"
@@ -285,11 +289,11 @@ export function UploadItemCard({
                     timeSource: "manual",
                   })
                 }
-                className="h-11 font-mono text-xs tabular-nums sm:h-9"
+                className="h-11 font-mono text-base tabular-nums sm:h-9 sm:text-xs"
               />
             </div>
 
-            <div className="space-y-1">
+            <div className="min-w-0 space-y-1">
               <Label
                 htmlFor={`time-${item.id}`}
                 className="text-xs text-muted-foreground"
@@ -307,7 +311,7 @@ export function UploadItemCard({
                     timeSource: "manual",
                   })
                 }
-                className="h-11 font-mono text-xs tabular-nums sm:h-9"
+                className="h-11 font-mono text-base tabular-nums sm:h-9 sm:text-xs"
               />
             </div>
           </div>
@@ -324,7 +328,7 @@ export function UploadItemCard({
               value={item.caption}
               onChange={(e) => onUpdate(item.id, { caption: e.target.value })}
               placeholder="Caption (optional)"
-              className="h-11 text-sm sm:h-9"
+              className="h-11 text-base sm:h-9 sm:text-sm"
             />
           </div>
 
@@ -376,7 +380,7 @@ export function UploadItemCard({
                   onChange={(e) => setCustomTag(e.target.value)}
                   onKeyDown={handleCustomTagKeyDown}
                   placeholder="Custom tag…"
-                  className="h-11 text-xs sm:h-8"
+                  className="h-11 text-base sm:h-8 sm:text-xs"
                   aria-label="Add custom tag"
                 />
                 <Button

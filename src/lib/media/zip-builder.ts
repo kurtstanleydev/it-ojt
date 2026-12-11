@@ -1,4 +1,4 @@
-import { zipSync, type Zippable } from "fflate";
+import { Zip, ZipPassThrough } from "fflate";
 import {
   getIsoWeekBounds,
   getOjtWeekNumber,
@@ -6,7 +6,7 @@ import {
 } from "@/lib/time";
 
 const SIGN_BATCH_SIZE = 100;
-const FETCH_CONCURRENCY = 5;
+const FETCH_CONCURRENCY = 4;
 
 export interface ZipPhotoDescriptor {
   id: string;
@@ -71,13 +71,56 @@ export function buildArchivePath(
   return candidate;
 }
 
+async function signFullUrls(
+  photoIds: string[],
+  signal?: AbortSignal,
+): Promise<Map<string, string>> {
+  const batches: string[][] = [];
+  for (let i = 0; i < photoIds.length; i += SIGN_BATCH_SIZE) {
+    batches.push(photoIds.slice(i, i + SIGN_BATCH_SIZE));
+  }
+
+  const responses = await Promise.all(
+    batches.map(async (batch) => {
+      const response = await fetch("/api/media/sign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          photoIds: batch,
+          variant: "full",
+        }),
+        signal,
+      });
+
+      if (!response.ok) {
+        throw new Error("Unable to prepare photo download links.");
+      }
+
+      return (await response.json()) as {
+        urls?: Record<string, { fullUrl?: string }>;
+      };
+    }),
+  );
+
+  const signedUrlById = new Map<string, string>();
+  for (const payload of responses) {
+    for (const [id, entry] of Object.entries(payload.urls ?? {})) {
+      if (entry.fullUrl) {
+        signedUrlById.set(id, entry.fullUrl);
+      }
+    }
+  }
+  return signedUrlById;
+}
+
 export async function downloadPhotosAsZip(params: {
   photos: ZipPhotoDescriptor[];
   zipFilename: string;
   ojtStartDate: string | null | undefined;
   onProgress?: (state: ZipProgressState) => void;
+  signal?: AbortSignal;
 }): Promise<{ downloaded: number; failed: number }> {
-  const { photos, zipFilename, ojtStartDate, onProgress } = params;
+  const { photos, zipFilename, ojtStartDate, onProgress, signal } = params;
   if (photos.length === 0) {
     return { downloaded: 0, failed: 0 };
   }
@@ -89,41 +132,54 @@ export async function downloadPhotosAsZip(params: {
     failed: 0,
   });
 
-  const signedUrlById = new Map<string, string>();
-  for (let i = 0; i < photos.length; i += SIGN_BATCH_SIZE) {
-    const batch = photos.slice(i, i + SIGN_BATCH_SIZE);
-    const response = await fetch("/api/media/sign", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        photoIds: batch.map((p) => p.id),
-        variant: "full",
-      }),
-    });
+  const signedUrlById = await signFullUrls(
+    photos.map((p) => p.id),
+    signal,
+  );
 
-    if (!response.ok) {
-      throw new Error("Unable to prepare photo download links.");
+  // Stream photos directly into store-only (level: 0) Zip chunks as each fetch
+  // finishes, keeping peak RAM near 1x archive size instead of 3x and avoiding
+  // a main-thread zipSync stall on large batches.
+  const zipChunks: BlobPart[] = [];
+  let zipError: Error | null = null;
+  const zipStream = new Zip((err, chunk) => {
+    if (err) {
+      zipError = err;
+      return;
     }
-
-    const payload = (await response.json()) as {
-      urls?: Record<string, { fullUrl?: string }>;
-    };
-
-    for (const [id, entry] of Object.entries(payload.urls ?? {})) {
-      if (entry.fullUrl) {
-        signedUrlById.set(id, entry.fullUrl);
-      }
+    if (chunk.byteLength > 0) {
+      zipChunks.push(chunk as Uint8Array<ArrayBuffer>);
     }
-  }
+  });
 
-  const archiveMap: Zippable = {};
   const usedPaths = new Set<string>();
   let completed = 0;
   let failed = 0;
   let cursor = 0;
 
+  async function fetchPhotoBytes(
+    photoId: string,
+    initialUrl: string,
+  ): Promise<Uint8Array> {
+    let res = await fetch(initialUrl, { signal });
+    if (res.status === 400 || res.status === 403) {
+      const refreshed = await signFullUrls([photoId], signal);
+      const nextUrl = refreshed.get(photoId);
+      if (nextUrl) {
+        res = await fetch(nextUrl, { signal });
+      }
+    }
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    return new Uint8Array(await res.arrayBuffer());
+  }
+
   async function worker() {
     while (cursor < photos.length) {
+      if (signal?.aborted) {
+        return;
+      }
       const current = photos[cursor];
       cursor += 1;
       if (!current) {
@@ -143,15 +199,19 @@ export async function downloadPhotosAsZip(params: {
       }
 
       try {
-        const res = await fetch(url);
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
+        const bytes = await fetchPhotoBytes(current.id, url);
+        if (signal?.aborted) {
+          return;
         }
-        const bytes = new Uint8Array(await res.arrayBuffer());
         const archivePath = buildArchivePath(current, ojtStartDate, usedPaths);
-        archiveMap[archivePath] = [bytes, { level: 0 }];
+        const entry = new ZipPassThrough(archivePath);
+        zipStream.add(entry);
+        entry.push(bytes, true);
         completed += 1;
-      } catch {
+      } catch (err) {
+        if (signal?.aborted || (err instanceof DOMException && err.name === "AbortError")) {
+          return;
+        }
         failed += 1;
       }
 
@@ -167,6 +227,10 @@ export async function downloadPhotosAsZip(params: {
   const workerCount = Math.min(FETCH_CONCURRENCY, photos.length);
   await Promise.all(Array.from({ length: workerCount }, () => worker()));
 
+  if (signal?.aborted) {
+    return { downloaded: 0, failed: 0 };
+  }
+
   if (completed === 0) {
     throw new Error(
       "No photos could be downloaded. Check your connection and try again.",
@@ -180,9 +244,12 @@ export async function downloadPhotosAsZip(params: {
     failed,
   });
 
-  // Store-only mode (level: 0) since WebP images are already compressed
-  const zipped = zipSync(archiveMap, { level: 0 });
-  const blob = new Blob([zipped.slice()], { type: "application/zip" });
+  zipStream.end();
+  if (zipError) {
+    throw zipError;
+  }
+
+  const blob = new Blob(zipChunks, { type: "application/zip" });
   const downloadUrl = URL.createObjectURL(blob);
 
   const link = document.createElement("a");
@@ -194,7 +261,7 @@ export async function downloadPhotosAsZip(params: {
   link.click();
   link.remove();
 
-  setTimeout(() => URL.revokeObjectURL(downloadUrl), 5000);
+  setTimeout(() => URL.revokeObjectURL(downloadUrl), 30_000);
 
   onProgress?.({
     phase: "done",

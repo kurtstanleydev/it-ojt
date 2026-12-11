@@ -49,25 +49,25 @@ export function BatchApplyBar({
             key={preset}
             type="button"
             onClick={() => onApplyTag(preset)}
-            className="pressable h-10 rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-muted-foreground shadow-[var(--shadow-card)] hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7"
+            className="pressable h-11 rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-muted-foreground shadow-[var(--shadow-card)] hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7"
           >
             + {preset}
           </button>
         ))}
       </div>
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         <input
           type="date"
           aria-label="Apply date to all queued photos"
           value={batchDateDraft}
           onChange={(e) => onBatchDateDraftChange(e.target.value)}
-          className="h-10 rounded-lg border border-input bg-field px-2 text-xs text-foreground tabular-nums focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 sm:h-7"
+          className="h-11 min-w-0 flex-1 rounded-lg border border-input bg-field px-2.5 text-base text-foreground tabular-nums focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 sm:h-7 sm:flex-initial sm:text-xs"
         />
         <button
           type="button"
           disabled={!batchDateDraft}
           onClick={() => onApplyDate(batchDateDraft)}
-          className="pressable h-10 rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-foreground hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45 sm:h-7"
+          className="pressable h-11 shrink-0 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-foreground hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45 sm:h-7"
         >
           Apply date
         </button>

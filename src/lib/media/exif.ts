@@ -1,7 +1,11 @@
 import exifr from "exifr";
-import { parseExifCaptureInstant, toManilaDateParts } from "@/lib/time";
+import {
+  parseExifCaptureInstantWithSource,
+  toManilaDateParts,
+  type ExifCaptureSource,
+} from "@/lib/time";
 
-export type CaptureTimeSource = "exif" | "file" | "now";
+export type CaptureTimeSource = ExifCaptureSource;
 
 export interface ExtractedPhotoTime {
   capturedAt: Date;
@@ -47,14 +51,7 @@ export async function extractPhotoCaptureTime(
     Number.isFinite(file.lastModified) &&
     file.lastModified > 0;
 
-  let source: CaptureTimeSource = "now";
-  if (rawDateTime) {
-    source = "exif";
-  } else if (hasValidFallbackMs) {
-    source = "file";
-  }
-
-  const capturedAt = parseExifCaptureInstant({
+  const { date: capturedAt, source } = parseExifCaptureInstantWithSource({
     dateTimeOriginal: rawDateTime,
     offsetTimeOriginal: rawOffset,
     fallbackTimestampMs: hasValidFallbackMs ? file.lastModified : null,

@@ -43,6 +43,36 @@ interface DecodedImageSource {
   release: () => void;
 }
 
+// Serialize heavy decode + canvas encoding to 1 at a time so mobile devices
+// (iOS Safari / mid-range Android) never hold 3 full-res bitmaps + canvases
+// in RAM concurrently while network uploads still run with concurrency 3.
+let compressionTail: Promise<void> = Promise.resolve();
+
+function withCompressionLock<T>(task: () => Promise<T>): Promise<T> {
+  const run = compressionTail.then(task, task);
+  compressionTail = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
+let nativeWebpSupport: boolean | null = null;
+
+async function encodeCanvasWithWasmWebp(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  quality: number,
+): Promise<Blob> {
+  const imageData = ctx.getImageData(0, 0, width, height);
+  const { encode } = await import("@jsquash/webp");
+  const buffer = await encode(imageData, {
+    quality: Math.round(quality * 100),
+  });
+  return new Blob([buffer], { type: "image/webp" });
+}
+
 async function decodeWithImageElement(file: File): Promise<DecodedImageSource> {
   const objectUrl = URL.createObjectURL(file);
   return new Promise<DecodedImageSource>((resolve, reject) => {
@@ -52,10 +82,14 @@ async function decodeWithImageElement(file: File): Promise<DecodedImageSource> {
         source: img,
         width: img.naturalWidth,
         height: img.naturalHeight,
-        release: () => URL.revokeObjectURL(objectUrl),
+        release: () => {
+          img.src = "";
+          URL.revokeObjectURL(objectUrl);
+        },
       });
     };
     img.onerror = () => {
+      img.src = "";
       URL.revokeObjectURL(objectUrl);
       reject(new Error("Browser failed to decode image."));
     };
@@ -94,7 +128,7 @@ async function decodeImageFile(file: File): Promise<DecodedImageSource> {
   }
 }
 
-function renderScaledWebp(
+async function renderScaledWebp(
   decoded: DecodedImageSource,
   maxEdge: number,
   quality: number,
@@ -108,64 +142,82 @@ function renderScaledWebp(
   canvas.width = targetWidth;
   canvas.height = targetHeight;
 
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    throw new Error("Browser canvas is unavailable for image compression.");
-  }
+  try {
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      throw new Error("Browser canvas is unavailable for image compression.");
+    }
 
-  ctx.drawImage(decoded.source, 0, 0, targetWidth, targetHeight);
+    ctx.drawImage(decoded.source, 0, 0, targetWidth, targetHeight);
 
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => {
-        canvas.width = 0;
-        canvas.height = 0;
-        if (!blob || blob.type !== "image/webp") {
-          reject(
-            new Error(
-              "Unable to optimize image to WebP in this browser. Try a modern browser.",
-            ),
-          );
-          return;
-        }
-        resolve({ blob, width: targetWidth, height: targetHeight });
-      },
-      "image/webp",
+    if (nativeWebpSupport !== false) {
+      const nativeBlob = await new Promise<Blob | null>((resolve) => {
+        canvas.toBlob((blob) => resolve(blob), "image/webp", quality);
+      });
+
+      if (nativeBlob && nativeBlob.type === "image/webp") {
+        nativeWebpSupport = true;
+        return { blob: nativeBlob, width: targetWidth, height: targetHeight };
+      }
+
+      // WebKit (all iOS browsers & macOS Safari) falls back to image/png;
+      // remember that and switch cleanly to lazy-loaded WASM WebP encoding.
+      nativeWebpSupport = false;
+    }
+
+    const wasmBlob = await encodeCanvasWithWasmWebp(
+      ctx,
+      targetWidth,
+      targetHeight,
       quality,
     );
-  });
+    return { blob: wasmBlob, width: targetWidth, height: targetHeight };
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
 }
 
 export async function compressPhotoToWebp(
   file: File,
 ): Promise<CompressedPhotoVariants> {
-  const decoded = await decodeImageFile(file);
+  return withCompressionLock(async () => {
+    const decoded = await decodeImageFile(file);
 
-  try {
-    let full = await renderScaledWebp(decoded, FULL_MAX_EDGE, FULL_QUALITY);
-    if (full.blob.size > MAX_FULL_IMAGE_BYTES) {
-      full = await renderScaledWebp(decoded, FULL_MAX_EDGE, FULL_RETRY_QUALITY);
-    }
-    if (full.blob.size > MAX_FULL_IMAGE_BYTES) {
-      throw new Error(
-        "Optimized photo still exceeds the 5 MB limit. Try cropping or using a smaller image.",
+    try {
+      let full = await renderScaledWebp(decoded, FULL_MAX_EDGE, FULL_QUALITY);
+      if (full.blob.size > MAX_FULL_IMAGE_BYTES) {
+        full = await renderScaledWebp(
+          decoded,
+          FULL_MAX_EDGE,
+          FULL_RETRY_QUALITY,
+        );
+      }
+      if (full.blob.size > MAX_FULL_IMAGE_BYTES) {
+        throw new Error(
+          "Optimized photo still exceeds the 5 MB limit. Try cropping or using a smaller image.",
+        );
+      }
+
+      const thumb = await renderScaledWebp(
+        decoded,
+        THUMB_MAX_EDGE,
+        THUMB_QUALITY,
       );
-    }
+      if (thumb.blob.size > MAX_THUMB_IMAGE_BYTES) {
+        throw new Error("Thumbnail preview exceeded size limit.");
+      }
 
-    const thumb = await renderScaledWebp(decoded, THUMB_MAX_EDGE, THUMB_QUALITY);
-    if (thumb.blob.size > MAX_THUMB_IMAGE_BYTES) {
-      throw new Error("Thumbnail preview exceeded size limit.");
+      return {
+        fullBlob: full.blob,
+        thumbBlob: thumb.blob,
+        width: full.width,
+        height: full.height,
+        fullSizeBytes: full.blob.size,
+        thumbSizeBytes: thumb.blob.size,
+      };
+    } finally {
+      decoded.release();
     }
-
-    return {
-      fullBlob: full.blob,
-      thumbBlob: thumb.blob,
-      width: full.width,
-      height: full.height,
-      fullSizeBytes: full.blob.size,
-      thumbSizeBytes: thumb.blob.size,
-    };
-  } finally {
-    decoded.release();
-  }
+  });
 }
