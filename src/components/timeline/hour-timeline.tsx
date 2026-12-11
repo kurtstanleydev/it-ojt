@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { PhotoLightbox } from "@/components/timeline/photo-lightbox";
 import { Button } from "@/components/ui/button";
+import { PhotoImage } from "@/components/ui/photo-image";
 import { toManilaDateParts } from "@/lib/time";
 import {
   groupPhotosByHour,
@@ -154,10 +155,18 @@ export function HourTimeline({
                   aria-hidden="true"
                   className="absolute -left-[5px] top-1.5 hidden h-2.5 w-2.5 rounded-full border-2 border-primary bg-canvas sm:block"
                 />
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-                  {bucket.photos.map((photo) => {
+                <div
+                  className={
+                    bucket.photos.length === 1
+                      ? "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+                      : "grid grid-cols-2 gap-3 lg:grid-cols-3"
+                  }
+                >
+                  {bucket.photos.map((photo, photoIndex) => {
                     const { timeHHmm } = toManilaDateParts(photo.captured_at);
                     const formattedTime = `${timeHHmm.slice(0, 2)}:${timeHHmm.slice(2, 4)}`;
+                    const isSingle = bucket.photos.length === 1;
+                    const isAboveFold = bucketIndex === 0 && photoIndex < 4;
                     return (
                       <button
                         key={photo.id}
@@ -165,39 +174,41 @@ export function HourTimeline({
                         onClick={() => setActivePhotoId(photo.id)}
                         className="pressable group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border/80 bg-surface text-left shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/45 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-[var(--shadow-card-hover)]"
                       >
-                        <div className="relative aspect-[4/3] w-full overflow-hidden bg-subtle">
-                          {photo.thumbUrl ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={photo.thumbUrl}
-                              alt={
-                                photo.caption ||
-                                `Photo captured at ${formattedTime}`
-                              }
-                              loading="lazy"
-                              decoding="async"
-                              className="h-full w-full object-cover transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]"
-                            />
-                          ) : (
-                            <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
-                              Photo
-                            </div>
-                          )}
+                        <div
+                          className={`relative w-full overflow-hidden bg-subtle ${
+                            isSingle ? "aspect-[16/10] sm:aspect-[4/3]" : "aspect-[4/3]"
+                          }`}
+                        >
+                          <PhotoImage
+                            src={photo.thumbUrl}
+                            alt={
+                              photo.caption ||
+                              `Photo captured at ${formattedTime}`
+                            }
+                            loading={isAboveFold ? "eager" : "lazy"}
+                            fetchPriority={
+                              bucketIndex === 0 && photoIndex < 2
+                                ? "high"
+                                : undefined
+                            }
+                            decoding="async"
+                            className="transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]"
+                          />
 
-                          <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 flex items-center justify-between gap-1">
-                            <span className="rounded-md bg-zinc-950/75 px-1.5 py-0.5 font-mono text-[11px] font-medium text-white backdrop-blur-[2px] tabular-nums">
-                              {formattedTime}
-                            </span>
-                            {scope === "team" && photo.authorName ? (
-                              <span className="max-w-28 truncate rounded-md bg-zinc-950/75 px-1.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-[2px]">
-                                {photo.authorName}
-                              </span>
-                            ) : null}
-                          </div>
+                          <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded-md bg-zinc-950/75 px-1.5 py-0.5 font-mono text-[11px] font-medium text-white backdrop-blur-[2px] tabular-nums">
+                            {formattedTime}
+                          </span>
                         </div>
 
-                        {photo.caption || photo.tags.length > 0 ? (
+                        {photo.caption ||
+                        photo.tags.length > 0 ||
+                        (scope === "team" && photo.authorName) ? (
                           <div className="space-y-1 px-2.5 py-2">
+                            {scope === "team" && photo.authorName ? (
+                              <p className="truncate text-[11px] font-medium text-muted-foreground">
+                                {photo.authorName}
+                              </p>
+                            ) : null}
                             {photo.caption ? (
                               <p className="line-clamp-2 [overflow-wrap:anywhere] text-xs leading-snug text-foreground">
                                 {photo.caption}

@@ -4,6 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Loader2,
+  SlidersHorizontal,
   Tag,
   User,
   Users,
@@ -51,6 +52,7 @@ export function ScopeToolbar({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [tagsExpanded, setTagsExpanded] = useState(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   function navigate(next: {
     view?: TimelineViewMode;
@@ -111,29 +113,39 @@ export function ScopeToolbar({
     : inactiveTags.slice(0, VISIBLE_TAG_LIMIT);
   const hiddenTagCount = Math.max(0, inactiveTags.length - VISIBLE_TAG_LIMIT);
 
+  const hasMemberFilter = scope === "team" && members.length > 1;
+  const hasAnyFilterOptions =
+    hasMemberFilter || availableTags.length > 0 || Boolean(tag);
+  const activeFilterCount =
+    (tag ? 1 : 0) + (scope === "team" && memberId ? 1 : 0);
+  const activeMemberName =
+    scope === "team" && memberId
+      ? members.find((m) => m.id === memberId)?.full_name ?? null
+      : null;
+
   return (
     <div
       aria-busy={isPending}
       className={cn(
-        "space-y-2.5 transition-opacity duration-150",
+        "space-y-2 transition-opacity duration-150",
         isPending ? "opacity-75" : undefined,
       )}
     >
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center justify-between gap-2 lg:justify-start">
+        <div className="flex items-center justify-between gap-2 lg:justify-start">
           <div
             role="group"
             aria-label="Gallery scope"
-            className="inline-flex rounded-xl bg-subtle p-1"
+            className="inline-flex rounded-xl bg-subtle p-1 dark:bg-field dark:ring-1 dark:ring-border/50"
           >
             <button
               type="button"
               aria-pressed={scope === "mine"}
               onClick={() => navigate({ scope: "mine", memberId: null })}
               className={cn(
-                "pressable inline-flex h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3",
+                "pressable inline-flex h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:px-3",
                 scope === "mine"
-                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
+                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)] dark:bg-subtle"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -145,9 +157,9 @@ export function ScopeToolbar({
               aria-pressed={scope === "team"}
               onClick={() => navigate({ scope: "team" })}
               className={cn(
-                "pressable inline-flex h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3",
+                "pressable inline-flex h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:px-3",
                 scope === "team"
-                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
+                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)] dark:bg-subtle"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -159,16 +171,16 @@ export function ScopeToolbar({
           <div
             role="group"
             aria-label="Timeline granularity"
-            className="inline-flex rounded-xl bg-subtle p-1 lg:hidden"
+            className="inline-flex rounded-xl bg-subtle p-1 dark:bg-field dark:ring-1 dark:ring-border/50 lg:hidden"
           >
             <button
               type="button"
               aria-pressed={view === "month"}
               onClick={() => navigate({ view: "month" })}
               className={cn(
-                "pressable h-11 rounded-lg px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3",
+                "pressable h-11 rounded-lg px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:px-3",
                 view === "month"
-                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
+                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)] dark:bg-subtle"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -179,9 +191,9 @@ export function ScopeToolbar({
               aria-pressed={view === "week"}
               onClick={() => navigate({ view: "week" })}
               className={cn(
-                "pressable h-11 rounded-lg px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3",
+                "pressable h-11 rounded-lg px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:px-3",
                 view === "week"
-                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
+                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)] dark:bg-subtle"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -189,12 +201,13 @@ export function ScopeToolbar({
             </button>
           </div>
 
-          {scope === "team" && members.length > 1 ? (
+          {/* Desktop/Tablet inline teammate selector */}
+          {hasMemberFilter ? (
             <select
               aria-label="Filter by teammate"
               value={memberId ?? ""}
               onChange={(e) => navigate({ memberId: e.target.value || null })}
-              className="select-field h-11 w-full rounded-xl border border-border/90 px-3 text-base font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:w-auto sm:text-xs"
+              className="select-field hidden h-9 rounded-xl border border-border/90 px-3 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-block"
             >
               <option value="">All teammates ({members.length})</option>
               {members.map((member) => (
@@ -206,11 +219,11 @@ export function ScopeToolbar({
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 lg:justify-end">
+        <div className="flex items-center justify-between gap-1.5 lg:justify-end">
           <div
             role="group"
             aria-label="Timeline granularity"
-            className="hidden rounded-xl bg-subtle p-1 lg:inline-flex"
+            className="hidden rounded-xl bg-subtle p-1 dark:bg-field dark:ring-1 dark:ring-border/50 lg:inline-flex"
           >
             <button
               type="button"
@@ -219,7 +232,7 @@ export function ScopeToolbar({
               className={cn(
                 "pressable h-8 rounded-lg px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 view === "month"
-                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
+                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)] dark:bg-subtle"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -232,7 +245,7 @@ export function ScopeToolbar({
               className={cn(
                 "pressable h-8 rounded-lg px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 view === "week"
-                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
+                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)] dark:bg-subtle"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -241,29 +254,34 @@ export function ScopeToolbar({
           </div>
 
           <div className="flex w-full min-w-0 items-center gap-1.5 sm:w-auto sm:justify-end">
-            <div className="inline-flex h-11 min-w-0 flex-1 items-center rounded-xl border border-border/80 bg-surface p-0.5 shadow-[var(--shadow-card)] sm:h-9 sm:flex-initial sm:p-1">
+            <div className="inline-flex h-11 min-w-0 flex-1 items-center rounded-xl border border-border/80 bg-surface shadow-[var(--shadow-card)] md:h-9 md:flex-initial md:p-1">
               <button
                 type="button"
                 onClick={() => handleStep(-1)}
                 aria-label={view === "month" ? "Previous month" : "Previous week"}
-                className="pressable inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7 sm:w-7"
+                className="pressable inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-l-xl text-muted-foreground hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-7 md:w-7 md:rounded-lg"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
-              <span className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 px-1.5 text-center text-xs font-semibold text-foreground tabular-nums sm:min-w-36 sm:flex-initial sm:px-2.5 sm:text-[13px]">
+              <span className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 px-1 text-center text-xs font-semibold text-foreground tabular-nums md:min-w-36 md:flex-initial md:px-2.5 md:text-[13px]">
                 {isPending ? (
                   <Loader2
                     className="h-3.5 w-3.5 shrink-0 animate-spin text-primary"
                     aria-hidden="true"
                   />
                 ) : null}
-                <span className="truncate">{periodLabel}</span>
+                <span className="truncate sm:hidden">
+                  {view === "week"
+                    ? periodLabel.replace(/,\s*\d{4}/g, "")
+                    : periodLabel}
+                </span>
+                <span className="hidden truncate sm:inline">{periodLabel}</span>
               </span>
               <button
                 type="button"
                 onClick={() => handleStep(1)}
                 aria-label={view === "month" ? "Next month" : "Next week"}
-                className="pressable inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7 sm:w-7"
+                className="pressable inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-r-xl text-muted-foreground hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-7 md:w-7 md:rounded-lg"
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -274,16 +292,148 @@ export function ScopeToolbar({
               variant="outline"
               size="sm"
               onClick={handleJumpToday}
-              className="shrink-0 px-3"
+              className="shrink-0 px-2.5 sm:px-3"
             >
               Today
             </Button>
+
+            {/* Mobile collapsible Filters button keeps primary feed above the fold */}
+            {hasAnyFilterOptions ? (
+              <Button
+                type="button"
+                variant={
+                  mobileFiltersOpen || activeFilterCount > 0
+                    ? "secondary"
+                    : "outline"
+                }
+                size="icon"
+                aria-label="Toggle filters"
+                aria-expanded={mobileFiltersOpen}
+                onClick={() => setMobileFiltersOpen((prev) => !prev)}
+                className={cn(
+                  "relative h-11 w-11 shrink-0 rounded-xl sm:hidden",
+                  activeFilterCount > 0 && "border-primary/40 text-primary",
+                )}
+              >
+                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                {activeFilterCount > 0 ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-2 right-2 h-2 w-2 rounded-full bg-primary"
+                  />
+                ) : null}
+              </Button>
+            ) : null}
           </div>
         </div>
       </div>
 
+      {/* Mobile active filter chips (shown only when a filter is applied and drawer closed) */}
+      {!mobileFiltersOpen && (tag || activeMemberName) ? (
+        <div className="flex flex-wrap items-center gap-1.5 sm:hidden">
+          {activeMemberName ? (
+            <button
+              type="button"
+              onClick={() => navigate({ memberId: null })}
+              className="inline-flex min-h-11 items-center py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="inline-flex h-7 items-center gap-1 rounded-full bg-accent-soft px-2.5 text-xs font-medium text-primary">
+                {activeMemberName}
+                <X className="h-3 w-3" aria-hidden="true" />
+              </span>
+            </button>
+          ) : null}
+          {tag ? (
+            <button
+              type="button"
+              onClick={() => navigate({ tag: null })}
+              className="inline-flex min-h-11 items-center py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="inline-flex h-7 items-center gap-1 rounded-full bg-primary px-2.5 text-xs font-medium text-primary-foreground">
+                {tag}
+                <X className="h-3 w-3" aria-hidden="true" />
+              </span>
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* Mobile expandable filter panel (Teammate + Tags) */}
+      {mobileFiltersOpen && hasAnyFilterOptions ? (
+        <div className="surface-card space-y-3 p-3.5 sm:hidden">
+          {hasMemberFilter ? (
+            <div className="space-y-1">
+              <label
+                htmlFor="mobile-member-filter"
+                className="block text-[11px] font-medium text-muted-foreground"
+              >
+                Teammate
+              </label>
+              <select
+                id="mobile-member-filter"
+                aria-label="Filter by teammate"
+                value={memberId ?? ""}
+                onChange={(e) => {
+                  navigate({ memberId: e.target.value || null });
+                  setMobileFiltersOpen(false);
+                }}
+                className="select-field h-11 w-full rounded-xl border border-border/90 px-3 text-base font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <option value="">All teammates ({members.length})</option>
+                {members.map((member) => (
+                  <option key={member.id} value={member.id}>
+                    {member.full_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+
+          {availableTags.length > 0 || tag ? (
+            <div className="space-y-1">
+              <span className="block text-[11px] font-medium text-muted-foreground">
+                Filter by tag
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {tag ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigate({ tag: null });
+                      setMobileFiltersOpen(false);
+                    }}
+                    className="inline-flex min-h-11 items-center py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className="inline-flex h-8 items-center gap-1 rounded-full bg-primary px-3 text-xs font-medium text-primary-foreground">
+                      {tag}
+                      <X className="h-3 w-3" aria-hidden="true" />
+                    </span>
+                  </button>
+                ) : null}
+                {inactiveTags.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => {
+                      navigate({ tag: item });
+                      setMobileFiltersOpen(false);
+                    }}
+                    className="inline-flex min-h-11 items-center py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className="inline-flex h-8 items-center rounded-full bg-subtle px-3 text-xs font-medium text-muted-foreground">
+                      {item}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* Desktop/Tablet inline tag strip */}
       {availableTags.length > 0 || tag ? (
-        <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
+        <div className="hidden flex-wrap items-center gap-1.5 sm:flex">
           <Tag
             className="mr-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground"
             aria-hidden="true"
@@ -292,7 +442,7 @@ export function ScopeToolbar({
             <button
               type="button"
               onClick={() => navigate({ tag: null })}
-              className="pressable inline-flex h-11 shrink-0 items-center gap-1 rounded-full bg-primary px-3 text-xs font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7"
+              className="pressable inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-primary px-3 text-xs font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {tag}
               <X className="h-3 w-3" aria-hidden="true" />
@@ -303,7 +453,7 @@ export function ScopeToolbar({
               key={item}
               type="button"
               onClick={() => navigate({ tag: item })}
-              className="pressable h-11 shrink-0 rounded-full bg-subtle px-3 text-xs font-medium text-muted-foreground hover:bg-accent-soft hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7"
+              className="pressable h-7 shrink-0 rounded-full bg-subtle px-3 text-xs font-medium text-muted-foreground hover:bg-accent-soft hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {item}
             </button>
@@ -312,7 +462,7 @@ export function ScopeToolbar({
             <button
               type="button"
               onClick={() => setTagsExpanded((prev) => !prev)}
-              className="h-11 shrink-0 rounded-full px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7"
+              className="h-7 shrink-0 rounded-full px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {tagsExpanded ? "Show less" : `+${hiddenTagCount} more`}
             </button>

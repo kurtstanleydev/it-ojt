@@ -36,7 +36,7 @@ export function DayMemberFilter({
       disabled={isPending}
       onChange={(e) => handleChange(e.target.value)}
       className={cn(
-        "select-field h-11 rounded-xl border border-border px-3 text-base font-medium text-foreground shadow-[var(--shadow-card)] transition-opacity duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:text-xs",
+        "select-field h-11 w-full rounded-xl border border-border px-3 text-base font-medium text-foreground shadow-[var(--shadow-card)] transition-opacity duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:w-auto sm:text-xs",
         isPending && "opacity-70",
       )}
     >

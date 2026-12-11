@@ -1,15 +1,6 @@
 "use client";
 
-import {
-  AlertCircle,
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  Loader2,
-  Pencil,
-  Trash2,
-  X,
-} from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   useEffect,
@@ -19,7 +10,8 @@ import {
   type TouchEvent as ReactTouchEvent,
 } from "react";
 import { PhotoEditForm } from "@/components/timeline/photo-edit-form";
-import { Button } from "@/components/ui/button";
+import { PhotoLightboxFooter } from "@/components/timeline/photo-lightbox-footer";
+import { PhotoLightboxHeader } from "@/components/timeline/photo-lightbox-header";
 import {
   downloadSignedPhoto,
   fetchSignedFullUrls,
@@ -68,6 +60,7 @@ export function PhotoLightbox({
   const [signedFullById, setSignedFullById] = useState<Record<string, string>>({});
   const [failedSrcById, setFailedSrcById] = useState<Record<string, "full" | "all">>({});
   const inFlightSignRef = useRef<Set<string>>(new Set());
+  const preloadedUrlsRef = useRef<Set<string>>(new Set());
 
   const effectivePresets =
     presetTags && presetTags.length > 0 ? presetTags : FALLBACK_PRESETS;
@@ -110,23 +103,47 @@ export function PhotoLightbox({
   }
 
   useEffect(() => {
-    if (!photo || photo.fullUrl || signedFullById[photo.id]) {
+    if (activeIndex === null) {
       return;
     }
-    const photoId = photo.id;
+
+    const candidates = [
+      photos[activeIndex],
+      photos[activeIndex - 1],
+      photos[activeIndex + 1],
+    ].filter((item): item is TimelinePhotoItem => Boolean(item));
+
+    const idsNeedingSign = candidates
+      .filter((item) => !item.fullUrl && !signedFullById[item.id])
+      .map((item) => item.id);
+
     const controller = new AbortController();
-    fetchSignedFullUrls([photoId], { signal: controller.signal })
-      .then((resolved) => {
-        const url = resolved[photoId];
-        if (url && !controller.signal.aborted) {
-          setSignedFullById((prev) => ({ ...prev, [photoId]: url }));
-        }
-      })
-      .catch(() => {
-        // Soft fallback to thumbnail already rendered.
-      });
+    if (idsNeedingSign.length > 0) {
+      fetchSignedFullUrls(idsNeedingSign, { signal: controller.signal })
+        .then((resolved) => {
+          if (!controller.signal.aborted && Object.keys(resolved).length > 0) {
+            setSignedFullById((prev) => ({ ...prev, ...resolved }));
+          }
+        })
+        .catch(() => {
+          // Soft fallback to thumbnail already rendered.
+        });
+    }
+
+    for (const neighbor of [photos[activeIndex - 1], photos[activeIndex + 1]]) {
+      const url = neighbor
+        ? (signedFullById[neighbor.id] ?? neighbor.fullUrl)
+        : undefined;
+      if (url && !preloadedUrlsRef.current.has(url)) {
+        preloadedUrlsRef.current.add(url);
+        const img = new window.Image();
+        img.decoding = "async";
+        img.src = url;
+      }
+    }
+
     return () => controller.abort();
-  }, [photo, signedFullById]);
+  }, [activeIndex, photos, signedFullById]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -154,18 +171,6 @@ export function PhotoLightbox({
     dialog.addEventListener("click", handleBackdropClick);
     return () => dialog.removeEventListener("click", handleBackdropClick);
   }, []);
-
-  useEffect(() => {
-    if (activeIndex === null) return;
-    const neighbors = [photos[activeIndex - 1], photos[activeIndex + 1]];
-    for (const neighbor of neighbors) {
-      if (neighbor?.fullUrl) {
-        const img = new window.Image();
-        img.decoding = "async";
-        img.src = neighbor.fullUrl;
-      }
-    }
-  }, [activeIndex, photos]);
 
   useEffect(() => {
     if (activeIndex === null) return;
@@ -241,7 +246,7 @@ export function PhotoLightbox({
   }
 
   function handleTouchStart(event: ReactTouchEvent<HTMLDivElement>) {
-    if (event.touches.length !== 1) {
+    if (isEditing || event.touches.length !== 1) {
       swipeRef.current = null;
       return;
     }
@@ -257,7 +262,7 @@ export function PhotoLightbox({
   function handleTouchEnd(event: ReactTouchEvent<HTMLDivElement>) {
     const start = swipeRef.current;
     swipeRef.current = null;
-    if (!start || event.changedTouches.length === 0) return;
+    if (isEditing || !start || event.changedTouches.length === 0) return;
     if ((window.visualViewport?.scale ?? 1) > 1.05) return;
     const end = event.changedTouches[0];
     if (!end) return;
@@ -347,6 +352,27 @@ export function PhotoLightbox({
     ? `${displayParts.timeHHmm.slice(0, 2)}:${displayParts.timeHHmm.slice(2, 4)}`
     : "";
 
+  async function handleDownloadActive() {
+    if (!photo) return;
+    const targetUrl =
+      resolvedFullUrl ??
+      (await requestFreshFullUrl(photo.id)) ??
+      photo.thumbUrl;
+    if (!targetUrl) {
+      return;
+    }
+    const filename = `${displayParts?.logDate ?? photo.log_date}_${displayParts?.timeHHmm ?? "photo"}.webp`;
+    try {
+      await downloadSignedPhoto({
+        initialUrl: targetUrl,
+        filename,
+        refreshUrl: () => requestFreshFullUrl(photo.id),
+      });
+    } catch {
+      setErrorMessage("Unable to download photo right now. Please refresh.");
+    }
+  }
+
   return (
     <dialog
       ref={dialogRef}
@@ -359,93 +385,27 @@ export function PhotoLightbox({
         onClose();
       }}
       aria-label="Photo details"
-      className="m-auto max-h-[92dvh] w-[min(calc(100vw-1rem-env(safe-area-inset-left)-env(safe-area-inset-right)),56rem)] overflow-y-auto rounded-2xl border border-border/80 bg-surface p-0 text-foreground shadow-2xl"
+      className="fixed inset-0 m-0 h-dvh w-full max-h-none max-w-none overflow-y-auto rounded-none border-0 bg-zinc-950 p-0 text-zinc-50 shadow-2xl sm:inset-auto sm:m-auto sm:h-auto sm:max-h-[92dvh] sm:w-[min(96vw,56rem)] sm:rounded-2xl sm:border sm:border-border/80 sm:bg-surface sm:text-foreground"
     >
       {photo ? (
-        <div className="flex flex-col">
-          <div className="flex items-center justify-between gap-2 border-b border-border/80 px-3.5 py-2.5 sm:px-4 sm:py-3">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-foreground">
-                {photo.authorName ?? "Intern"}
-              </p>
-              <p className="truncate font-mono text-xs text-muted-foreground tabular-nums">
-                {displayParts?.logDate} · {displayTime} PHT
-                {activeIndex !== null ? ` · ${activeIndex + 1}/${photos.length}` : ""}
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-1">
-              {resolvedFullUrl || photo.thumbUrl ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  onClick={async () => {
-                    const targetUrl =
-                      resolvedFullUrl ??
-                      (await requestFreshFullUrl(photo.id)) ??
-                      photo.thumbUrl;
-                    if (!targetUrl) {
-                      return;
-                    }
-                    const filename = `${displayParts?.logDate ?? photo.log_date}_${displayParts?.timeHHmm ?? "photo"}.webp`;
-                    try {
-                      await downloadSignedPhoto({
-                        initialUrl: targetUrl,
-                        filename,
-                        refreshUrl: () => requestFreshFullUrl(photo.id),
-                      });
-                    } catch {
-                      setErrorMessage(
-                        "Unable to download photo right now. Please refresh.",
-                      );
-                    }
-                  }}
-                  aria-label="Download photo"
-                  title="Download photo"
-                  className="h-11 w-11 rounded-xl sm:h-9 sm:w-9"
-                >
-                  <Download className="h-4 w-4" aria-hidden="true" />
-                </Button>
-              ) : null}
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                disabled={activeIndex === null || activeIndex <= 0}
-                onClick={() => stepPhoto(-1)}
-                aria-label="Previous photo"
-                className="h-11 w-11 rounded-xl sm:h-9 sm:w-9"
-              >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                disabled={activeIndex === null || activeIndex >= photos.length - 1}
-                onClick={() => stepPhoto(1)}
-                aria-label="Next photo"
-                className="h-11 w-11 rounded-xl sm:h-9 sm:w-9"
-              >
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => dialogRef.current?.close()}
-                aria-label="Close lightbox"
-                className="h-11 w-11 rounded-xl sm:h-9 sm:w-9"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </div>
-          </div>
+        <div className="flex min-h-full flex-col sm:min-h-0">
+          <PhotoLightboxHeader
+            authorName={photo.authorName ?? "Intern"}
+            logDate={displayParts?.logDate}
+            displayTime={displayTime}
+            activeIndex={activeIndex}
+            totalPhotos={photos.length}
+            canDownload={Boolean(resolvedFullUrl || photo.thumbUrl)}
+            onDownload={() => void handleDownloadActive()}
+            onStep={stepPhoto}
+            onClose={() => dialogRef.current?.close()}
+          />
 
+          {/* Photo Stage */}
           <div
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
-            className="flex max-h-[60dvh] min-h-[160px] items-center justify-center bg-zinc-950 p-2 [touch-action:pan-y_pinch-zoom] sm:min-h-[240px] sm:p-4"
+            className="flex flex-1 items-center justify-center bg-zinc-950 p-2 [touch-action:pan-y_pinch-zoom] sm:max-h-[60dvh] sm:min-h-[260px] sm:flex-initial sm:p-4"
           >
             {displaySrc ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -455,25 +415,38 @@ export function PhotoLightbox({
                 alt={photo.caption || `Photo from ${photo.log_date}`}
                 decoding="async"
                 onError={() => {
-                  if (displaySrc === resolvedFullUrl && photo.thumbUrl && displaySrc !== photo.thumbUrl) {
+                  if (
+                    displaySrc === resolvedFullUrl &&
+                    photo.thumbUrl &&
+                    displaySrc !== photo.thumbUrl
+                  ) {
                     setFailedSrcById((prev) => ({ ...prev, [photo.id]: "full" }));
                     void requestFreshFullUrl(photo.id);
                   } else {
                     setFailedSrcById((prev) => ({ ...prev, [photo.id]: "all" }));
                   }
                 }}
-                className="max-h-[56dvh] w-auto max-w-full rounded-lg object-contain"
+                className={`w-auto max-w-full rounded-lg object-contain sm:max-h-[56dvh] ${
+                  isEditing ? "max-h-[26dvh]" : "max-h-[58dvh]"
+                }`}
               />
             ) : (
               <div className="py-12 text-sm text-zinc-400">Image unavailable</div>
             )}
           </div>
 
-          <div className="space-y-4 p-4 sm:p-5">
-            {errorMessage ? (
+          {/* Caption + Thumb-Zone Controls */}
+          <div
+            className={`shrink-0 space-y-3.5 px-4 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5 ${
+              isEditing
+                ? "mt-auto rounded-t-2xl bg-surface text-foreground shadow-[0_-8px_30px_rgb(0_0_0/0.35)] sm:mt-0 sm:rounded-none sm:shadow-none"
+                : "border-t border-white/10 bg-zinc-950 text-zinc-100 sm:border-border/80 sm:bg-surface sm:text-foreground"
+            }`}
+          >
+            {errorMessage && !isEditing ? (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+                className="flex items-start gap-2 rounded-lg border border-red-400/35 bg-red-500/15 px-3 py-2 text-xs text-red-200 sm:border-destructive/30 sm:bg-destructive/10 sm:text-destructive"
               >
                 <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>{errorMessage}</span>
@@ -489,6 +462,7 @@ export function PhotoLightbox({
                 customTagInput={customTagInput}
                 effectivePresets={effectivePresets}
                 isMutating={isMutating}
+                errorMessage={errorMessage}
                 onLogDateChange={setLogDate}
                 onTimeValueChange={setTimeValue}
                 onCaptionChange={setCaption}
@@ -499,52 +473,21 @@ export function PhotoLightbox({
                 onSubmit={handleSaveEdit}
               />
             ) : (
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0 space-y-2">
-                  <p className="[overflow-wrap:anywhere] text-sm text-foreground">
-                    {photo.caption || <span className="text-muted-foreground">No caption</span>}
-                  </p>
-                  {photo.tags.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {photo.tags.map((item) => (
-                        <span
-                          key={item}
-                          className="rounded-md border border-border bg-secondary px-2 py-0.5 text-xs font-medium text-muted-foreground"
-                        >
-                          {item}
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
-
-                {isOwner ? (
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    {confirmingDelete ? (
-                      <>
-                        <Button type="button" variant="outline" size="sm" onClick={() => setConfirmingDelete(false)} disabled={isMutating} className="min-h-11 sm:min-h-9">
-                          Cancel
-                        </Button>
-                        <Button type="button" variant="destructive" size="sm" onClick={handleDelete} disabled={isMutating} className="min-h-11 sm:min-h-9">
-                          {isMutating ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Trash2 className="h-4 w-4" aria-hidden="true" />}
-                          Delete photo
-                        </Button>
-                      </>
-                    ) : (
-                      <>
-                        <Button type="button" variant="outline" size="sm" onClick={() => openEditMode(photo)} className="min-h-11 sm:min-h-9">
-                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                          Edit
-                        </Button>
-                        <Button type="button" variant="outline" size="sm" onClick={() => setConfirmingDelete(true)} className="min-h-11 text-destructive hover:text-destructive sm:min-h-9">
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          Delete
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                ) : null}
-              </div>
+              <PhotoLightboxFooter
+                photo={photo}
+                activeIndex={activeIndex}
+                totalPhotos={photos.length}
+                isOwner={isOwner}
+                canDownload={Boolean(resolvedFullUrl || photo.thumbUrl)}
+                confirmingDelete={confirmingDelete}
+                isMutating={isMutating}
+                onStep={stepPhoto}
+                onDownload={() => void handleDownloadActive()}
+                onEdit={() => openEditMode(photo)}
+                onRequestDelete={() => setConfirmingDelete(true)}
+                onCancelDelete={() => setConfirmingDelete(false)}
+                onConfirmDelete={() => void handleDelete()}
+              />
             )}
           </div>
         </div>

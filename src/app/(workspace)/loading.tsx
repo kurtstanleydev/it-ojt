@@ -1,38 +1,38 @@
 export default function TimelineLoading() {
   return (
     <div
-      className="space-y-4 sm:space-y-5"
+      className="space-y-2.5 sm:space-y-5"
       aria-busy="true"
       aria-label="Loading timeline"
     >
       <div className="flex items-center justify-between gap-2.5">
         <div className="space-y-1.5">
           <div className="h-4 w-32 animate-pulse rounded bg-subtle" />
-          <div className="h-3.5 w-48 animate-pulse rounded bg-subtle/80" />
+          <div className="h-3.5 w-40 animate-pulse rounded bg-subtle/80 sm:w-48" />
         </div>
         <div className="flex items-center gap-2">
-          <div className="h-9 w-20 animate-pulse rounded-xl bg-subtle sm:w-24" />
-          <div className="h-9 w-20 animate-pulse rounded-xl bg-subtle sm:w-24" />
+          <div className="h-11 w-24 animate-pulse rounded-xl bg-subtle sm:h-9" />
+          <div className="hidden h-9 w-24 animate-pulse rounded-xl bg-subtle md:block" />
         </div>
       </div>
 
-      <div className="rounded-xl border border-border/80 bg-surface/90 px-3.5 py-2.5 md:hidden">
+      <div className="rounded-xl border border-border/80 bg-surface/90 px-3 py-2 md:hidden">
         <div className="flex items-center justify-between gap-2">
-          <div className="h-3.5 w-32 animate-pulse rounded bg-subtle" />
-          <div className="h-3.5 w-28 animate-pulse rounded bg-subtle" />
+          <div className="h-3.5 w-36 animate-pulse rounded bg-subtle" />
+          <div className="h-3.5 w-12 animate-pulse rounded bg-subtle" />
         </div>
-        <div className="mt-2 h-1.5 w-full animate-pulse rounded-full bg-subtle" />
+        <div className="mt-1.5 h-1.5 w-full animate-pulse rounded-full bg-subtle" />
       </div>
 
-      <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="h-9 w-44 animate-pulse rounded-xl bg-subtle" />
-          <div className="h-9 w-64 animate-pulse rounded-xl bg-subtle" />
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="h-13 w-44 animate-pulse rounded-xl bg-subtle sm:h-10" />
+          <div className="h-13 w-28 animate-pulse rounded-xl bg-subtle sm:h-10 sm:w-64" />
         </div>
-        <div className="flex items-center gap-1.5">
-          <div className="h-7 w-20 animate-pulse rounded-full bg-subtle" />
-          <div className="h-7 w-16 animate-pulse rounded-full bg-subtle" />
-          <div className="h-7 w-24 animate-pulse rounded-full bg-subtle" />
+        <div className="flex items-center gap-1.5 sm:hidden">
+          <div className="h-11 flex-1 animate-pulse rounded-xl bg-subtle" />
+          <div className="h-11 w-16 animate-pulse rounded-xl bg-subtle" />
+          <div className="h-11 w-11 animate-pulse rounded-xl bg-subtle" />
         </div>
       </div>
 

@@ -1,5 +1,6 @@
 import { Camera, ChevronRight, Clock3 } from "lucide-react";
 import Link from "next/link";
+import { PhotoImage } from "@/components/ui/photo-image";
 import {
   formatDayHeading,
   type DayBucketModel,
@@ -11,6 +12,7 @@ interface DayCardProps {
   scope: TimelineScope;
   memberId: string | null;
   todayManila?: string;
+  priority?: boolean;
 }
 
 const PREVIEW_LIMIT = 4;
@@ -20,6 +22,7 @@ export function DayCard({
   scope,
   memberId,
   todayManila,
+  priority = false,
 }: DayCardProps) {
   const params = new URLSearchParams();
   if (scope === "team") {
@@ -53,7 +56,11 @@ export function DayCard({
               Today
             </span>
           ) : null}
-          {firstShift?.time_in && firstShift?.time_out ? (
+          {scope === "team" && day.logs.length > 1 ? (
+            <span className="font-mono text-xs text-muted-foreground tabular-nums">
+              {day.logs.length} logs
+            </span>
+          ) : firstShift?.time_in && firstShift?.time_out ? (
             <span className="font-mono text-xs text-muted-foreground tabular-nums">
               {firstShift.time_in.slice(0, 5)}–{firstShift.time_out.slice(0, 5)}
             </span>
@@ -103,20 +110,15 @@ export function DayCard({
                 key={photo.id}
                 className="relative aspect-[4/3] overflow-hidden rounded-xl border border-border/70 bg-subtle"
               >
-                {photo.thumbUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={photo.thumbUrl}
-                    alt={photo.caption || `Photo taken ${photo.log_date}`}
-                    loading="lazy"
-                    decoding="async"
-                    className="hover-scale-photo h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
-                    Photo
-                  </div>
-                )}
+                <PhotoImage
+                  src={photo.thumbUrl}
+                  alt={photo.caption || `Photo taken ${photo.log_date}`}
+                  loading={priority ? "eager" : "lazy"}
+                  fetchPriority={priority && index < 2 ? "high" : undefined}
+                  decoding="async"
+                  fallbackLabel="Photo"
+                  className="hover-scale-photo"
+                />
                 {showOverflow ? (
                   <div className="absolute inset-0 flex items-center justify-center bg-zinc-950/65 font-mono text-sm font-semibold text-white backdrop-blur-[2px] tabular-nums">
                     +{overflowCount}

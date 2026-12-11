@@ -6,26 +6,54 @@ interface HoursProgressBarProps {
   ownerName: string;
   progress: OjtProgressSummary;
   currentOjtWeek: number | null;
+  compactMobile?: boolean;
 }
 
 export function HoursProgressBar({
   ownerName,
   progress,
   currentOjtWeek,
+  compactMobile = false,
 }: HoursProgressBarProps) {
   return (
     <section
       aria-label="OJT rendered hours progress"
-      className="rounded-xl border border-border/80 bg-surface/90 px-3.5 py-3 shadow-[var(--shadow-card)] sm:rounded-[0.875rem] sm:px-5 sm:py-4"
+      className={cn(
+        "rounded-xl border border-border/80 bg-surface/90 shadow-[var(--shadow-card)] sm:rounded-[0.875rem] sm:px-5 sm:py-4",
+        compactMobile ? "px-3 py-2" : "px-3.5 py-2.5",
+      )}
     >
       <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate font-semibold tracking-[-0.01em] text-foreground sm:text-[15px]">
+          <span
+            className={cn(
+              "truncate font-semibold tracking-[-0.01em] text-foreground sm:text-[15px]",
+              compactMobile ? "hidden sm:inline" : undefined,
+            )}
+          >
             {ownerName}
           </span>
-          <span className="inline-flex shrink-0 items-center rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-primary tabular-nums">
+          <span
+            className={cn(
+              "shrink-0 items-center rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-primary tabular-nums",
+              compactMobile ? "hidden sm:inline-flex" : "inline-flex",
+            )}
+          >
             {currentOjtWeek ? `OJT Week ${currentOjtWeek}` : "Pre-OJT"}
           </span>
+          {compactMobile ? (
+            <span className="truncate font-mono text-xs text-muted-foreground sm:hidden">
+              <strong className="font-semibold text-foreground">
+                {progress.totalRendered.toFixed(1)}
+              </strong>{" "}
+              / {progress.requiredHours.toFixed(0)} hrs
+              <span className="ml-1.5 text-[11px]">
+                {progress.isComplete
+                  ? "· Done"
+                  : `· ${progress.remainingHours.toFixed(0)}h left`}
+              </span>
+            </span>
+          ) : null}
         </div>
 
         <div className="flex shrink-0 items-baseline gap-x-4">
@@ -64,7 +92,10 @@ export function HoursProgressBar({
         aria-valuemin={0}
         aria-valuemax={progress.requiredHours}
         aria-label="Completed OJT hours"
-        className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-subtle sm:mt-3 sm:h-2"
+        className={cn(
+          "h-1.5 w-full overflow-hidden rounded-full bg-subtle sm:mt-3 sm:h-2",
+          compactMobile ? "mt-1.5" : "mt-2",
+        )}
       >
         <div
           className={cn(
@@ -75,19 +106,21 @@ export function HoursProgressBar({
         />
       </div>
 
-      <div className="mt-1.5 flex items-center justify-between font-mono text-[11px] text-muted-foreground tabular-nums sm:hidden">
-        <span>
-          <strong className="font-semibold text-foreground">
-            {progress.totalRendered.toFixed(1)}
-          </strong>{" "}
-          / {progress.requiredHours.toFixed(0)} hrs
-        </span>
-        <span>
-          {progress.isComplete
-            ? "Target reached"
-            : `${progress.remainingHours.toFixed(1)} hrs left`}
-        </span>
-      </div>
+      {!compactMobile ? (
+        <div className="mt-1.5 flex items-center justify-between font-mono text-[11px] text-muted-foreground tabular-nums sm:hidden">
+          <span>
+            <strong className="font-semibold text-foreground">
+              {progress.totalRendered.toFixed(1)}
+            </strong>{" "}
+            / {progress.requiredHours.toFixed(0)} hrs
+          </span>
+          <span>
+            {progress.isComplete
+              ? "Target reached"
+              : `${progress.remainingHours.toFixed(1)} hrs left`}
+          </span>
+        </div>
+      ) : null}
     </section>
   );
 }

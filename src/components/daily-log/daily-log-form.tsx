@@ -4,6 +4,7 @@ import {
   AlertCircle,
   CheckCircle2,
   Loader2,
+  Pencil,
   RotateCcw,
   Save,
 } from "lucide-react";
@@ -19,6 +20,7 @@ interface DailyLogFormProps {
   logDate: string;
   initialLog: DailyLogSummaryItem | null;
   defaultBreakMinutes?: number;
+  defaultCollapsed?: boolean;
 }
 
 function toHtmlTimeInput(value: string | null | undefined): string {
@@ -52,9 +54,11 @@ export function DailyLogForm({
   logDate,
   initialLog,
   defaultBreakMinutes = 60,
+  defaultCollapsed = Boolean(initialLog),
 }: DailyLogFormProps) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement | null>(null);
+  const [isExpanded, setIsExpanded] = useState(!defaultCollapsed);
   const [timeIn, setTimeIn] = useState(toHtmlTimeInput(initialLog?.time_in));
   const [timeOut, setTimeOut] = useState(toHtmlTimeInput(initialLog?.time_out));
   const [breakMinutes, setBreakMinutes] = useState(
@@ -183,12 +187,62 @@ export function DailyLogForm({
     }
   }
 
+  if (!isExpanded && initialLog) {
+    const shiftText =
+      savedSnapshot.timeIn && savedSnapshot.timeOut
+        ? `${savedSnapshot.timeIn}–${savedSnapshot.timeOut} · ${savedSnapshot.breakMinutes}m break`
+        : "Shift times not set";
+
+    return (
+      <section
+        aria-label="Your daily log"
+        className="surface-card space-y-2 p-3.5 sm:space-y-2.5 sm:p-5"
+      >
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold text-foreground">
+                Your Daily Log
+              </h2>
+              <span className="rounded-full bg-subtle px-2.5 py-0.5 font-mono text-xs font-semibold text-foreground tabular-nums">
+                {Number(savedSnapshot.renderedHours).toFixed(1)} hrs
+              </span>
+            </div>
+            <p className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">
+              {shiftText}
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setIsExpanded(true)}
+            className="shrink-0"
+          >
+            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+            Edit
+          </Button>
+        </div>
+
+        {savedSnapshot.summary ? (
+          <p className="line-clamp-3 [overflow-wrap:anywhere] text-[13.5px] leading-relaxed text-muted-foreground">
+            {savedSnapshot.summary}
+          </p>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            No summary notes yet. Tap Edit to add accomplishments.
+          </p>
+        )}
+      </section>
+    );
+  }
+
   return (
     <form
       ref={formRef}
       onSubmit={handleSubmit}
       onKeyDown={handleFormKeyDown}
-      className="surface-card space-y-4 p-5"
+      className="surface-card space-y-4 p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -226,10 +280,21 @@ export function DailyLogForm({
               Recalculate
             </Button>
           ) : null}
+          {initialLog ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsExpanded(false)}
+              className="h-11 rounded-lg px-2.5 text-xs text-muted-foreground hover:text-foreground sm:h-8"
+            >
+              Collapse
+            </Button>
+          ) : null}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <div className="min-w-0 space-y-1.5">
           <Label htmlFor="daily-time-in" className="text-xs text-muted-foreground">
             Time in
@@ -245,7 +310,7 @@ export function DailyLogForm({
               setStatusMessage("");
               recomputeIfNotOverridden(next, timeOut, breakMinutes);
             }}
-            className="tabular-nums"
+            className="px-2.5 tabular-nums sm:px-3.5"
           />
         </div>
 
@@ -264,7 +329,7 @@ export function DailyLogForm({
               setStatusMessage("");
               recomputeIfNotOverridden(timeIn, next, breakMinutes);
             }}
-            className="tabular-nums"
+            className="px-2.5 tabular-nums sm:px-3.5"
           />
         </div>
 
@@ -346,7 +411,7 @@ export function DailyLogForm({
             setStatusMessage("");
           }}
           placeholder="Tasks completed, issues resolved, or deliverables..."
-          className="flex min-h-[92px] w-full resize-y rounded-xl border border-input bg-field px-3.5 py-2.5 text-base leading-relaxed text-foreground placeholder:text-muted-foreground/75 transition-[border-color,box-shadow] duration-150 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 [field-sizing:content] sm:min-h-[76px] sm:text-sm"
+          className="flex min-h-[92px] w-full resize-y rounded-xl border border-input bg-field px-3.5 py-2.5 text-base leading-relaxed text-foreground placeholder:text-muted-foreground transition-[border-color,box-shadow] duration-150 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 [field-sizing:content] sm:min-h-[76px] sm:text-sm"
         />
       </div>
 
