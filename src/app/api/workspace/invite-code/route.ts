@@ -3,6 +3,7 @@ import { hashInviteCode } from "@/lib/auth/invite";
 import { requireApiWorkspaceMember } from "@/lib/auth/session";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { rotateInviteCodeSchema } from "@/lib/validators/settings";
+import { invalidateWorkspaceSettingsCache } from "@/lib/workspace/settings";
 
 export async function POST(request: Request) {
   const auth = await requireApiWorkspaceMember();
@@ -47,6 +48,8 @@ export async function POST(request: Request) {
     console.error("Failed to rotate invite code:", error?.message);
     return NextResponse.json({ error: "Unable to update invite code." }, { status: 500 });
   }
+
+  invalidateWorkspaceSettingsCache();
 
   return NextResponse.json({
     workspace: updated,

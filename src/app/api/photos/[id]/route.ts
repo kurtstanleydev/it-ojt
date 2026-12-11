@@ -1,9 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireApiWorkspaceMember } from "@/lib/auth/session";
-import {
-  deletePhotoRecord,
-  updatePhotoRecord,
-} from "@/lib/photos/photo-service";
+import { deletePhotoRecord, updatePhotoRecord } from "@/lib/photos/photo-service";
 import { updatePhotoSchema } from "@/lib/validators/daily-log";
 import { photoIdParamSchema } from "@/lib/validators/media";
 
@@ -13,12 +10,9 @@ interface RouteContext {
 
 export async function PATCH(request: Request, context: RouteContext) {
   const auth = await requireApiWorkspaceMember();
-  if (!auth.ok) {
-    return auth.response;
-  }
+  if (!auth.ok) return auth.response;
 
-  const { id } = await context.params;
-  const parsedId = photoIdParamSchema.safeParse(id);
+  const parsedId = photoIdParamSchema.safeParse((await context.params).id);
   if (!parsedId.success) {
     return NextResponse.json({ error: "Invalid photo ID." }, { status: 400 });
   }
@@ -27,49 +21,36 @@ export async function PATCH(request: Request, context: RouteContext) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json(
-      { error: "Invalid request payload." },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: "Invalid request payload." }, { status: 400 });
   }
 
   const parsed = updatePhotoSchema.safeParse(body);
   if (!parsed.success) {
-    const firstIssue =
-      parsed.error.issues[0]?.message ?? "Invalid photo update.";
-    return NextResponse.json({ error: firstIssue }, { status: 400 });
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? "Invalid photo update." },
+      { status: 400 },
+    );
   }
 
   const result = await updatePhotoRecord(auth.user.id, parsedId.data, parsed.data);
   if (!result.ok) {
-    return NextResponse.json(
-      { error: result.error },
-      { status: result.status },
-    );
+    return NextResponse.json({ error: result.error }, { status: result.status });
   }
-
   return NextResponse.json({ photo: result.photo }, { status: 200 });
 }
 
 export async function DELETE(_request: Request, context: RouteContext) {
   const auth = await requireApiWorkspaceMember();
-  if (!auth.ok) {
-    return auth.response;
-  }
+  if (!auth.ok) return auth.response;
 
-  const { id } = await context.params;
-  const parsedId = photoIdParamSchema.safeParse(id);
+  const parsedId = photoIdParamSchema.safeParse((await context.params).id);
   if (!parsedId.success) {
     return NextResponse.json({ error: "Invalid photo ID." }, { status: 400 });
   }
 
   const result = await deletePhotoRecord(auth.user.id, parsedId.data);
   if (!result.ok) {
-    return NextResponse.json(
-      { error: result.error },
-      { status: result.status },
-    );
+    return NextResponse.json({ error: result.error }, { status: result.status });
   }
-
   return NextResponse.json({ deletedId: result.deletedId }, { status: 200 });
 }

@@ -116,6 +116,19 @@ export function getTodayInManila(now: Date = new Date()): string {
   return toManilaDateParts(now).logDate;
 }
 
+export function getManilaGreeting(
+  now: Date = new Date(),
+): "Good morning" | "Good afternoon" | "Good evening" {
+  const { capturedHour } = toManilaDateParts(now);
+  if (capturedHour < 12) {
+    return "Good morning";
+  }
+  if (capturedHour < 18) {
+    return "Good afternoon";
+  }
+  return "Good evening";
+}
+
 export function parseExifCaptureInstant(input: ExifCaptureInput): Date {
   const { dateTimeOriginal, offsetTimeOriginal, fallbackTimestampMs, now } =
     input;

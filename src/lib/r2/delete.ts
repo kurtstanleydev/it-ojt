@@ -1,5 +1,6 @@
 import "server-only";
 import { getStorageBucketName } from "@/lib/env";
+import { invalidateSignedUrlCache } from "@/lib/r2/presign";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
 const DELETE_BATCH_LIMIT = 1000;
@@ -14,6 +15,8 @@ export async function deleteR2Objects(keys: string[]): Promise<R2DeleteResult> {
   if (uniqueKeys.length === 0) {
     return { deleted: [], errors: [] };
   }
+
+  invalidateSignedUrlCache(uniqueKeys);
 
   const bucket = getStorageBucketName();
   const admin = createAdminSupabaseClient();

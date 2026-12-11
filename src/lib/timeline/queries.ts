@@ -163,16 +163,32 @@ export async function getTimelinePageData(
     logsQuery = logsQuery.eq("user_id", filteredUserId);
     photosQuery = photosQuery.eq("user_id", filteredUserId);
   }
+
+  // When a tag filter is active, fetch all distinct tags in the period in parallel
+  // so users can switch directly to another tag without clearing the active filter.
+  let periodTagsQuery = tag
+    ? supabase
+        .from("photos")
+        .select("tags")
+        .gte("log_date", range.monthStart)
+        .lte("log_date", range.monthEnd)
+    : null;
+  if (periodTagsQuery && filteredUserId) {
+    periodTagsQuery = periodTagsQuery.eq("user_id", filteredUserId);
+  }
+
   if (tag) {
     photosQuery = photosQuery.contains("tags", [tag]);
   }
 
-  const [members, totalHours, logsRes, photosRes] = await Promise.all([
-    getWorkspaceMembers(),
-    getInternTotalRenderedHours(progressTargetUserId),
-    logsQuery,
-    photosQuery,
-  ]);
+  const [members, totalHours, logsRes, photosRes, periodTagsRes] =
+    await Promise.all([
+      getWorkspaceMembers(),
+      getInternTotalRenderedHours(progressTargetUserId),
+      logsQuery,
+      photosQuery,
+      periodTagsQuery ?? Promise.resolve(null),
+    ]);
 
   const memberById = new Map(members.map((m) => [m.id, m]));
   const progressSubject =
@@ -209,6 +225,12 @@ export async function getTimelinePageData(
   const tagSet = new Set<string>();
   const thumbKeysToSign: string[] = [];
   const perDayCount = new Map<string, number>();
+
+  for (const row of periodTagsRes?.data ?? []) {
+    for (const t of row.tags) {
+      tagSet.add(t);
+    }
+  }
 
   for (const photo of rawPhotos) {
     for (const t of photo.tags) {

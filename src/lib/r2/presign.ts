@@ -10,7 +10,41 @@ export const SIGNING_WINDOW_MINUTES = 15;
 
 const SIGNED_URL_CACHE_TTL_MS = 30 * 60 * 1000;
 const SIGNED_URL_CACHE_MAX_ENTRIES = 1000;
+const SIGN_BATCH_CHUNK_SIZE = 100;
+const SIGN_BATCH_TIMEOUT_MS = 6_000;
 const signedUrlCache = new Map<string, { url: string; expiresAtMs: number }>();
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return new Promise<T>((resolve, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`Storage signing timed out after ${timeoutMs}ms`)),
+      timeoutMs,
+    );
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err: unknown) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
+export function invalidateSignedUrlCache(keys: string[]): void {
+  if (keys.length === 0) {
+    return;
+  }
+  const bucket = getStorageBucketName();
+  for (const key of keys) {
+    if (key.length > 0) {
+      signedUrlCache.delete(`${bucket}:${key}`);
+    }
+  }
+}
 
 function readCachedSignedUrl(cacheKey: string, nowMs: number): string | null {
   const entry = signedUrlCache.get(cacheKey);
@@ -136,20 +170,34 @@ export async function presignPhotoReadBatch(
   }
 
   const admin = createAdminSupabaseClient();
-  const { data, error } = await admin.storage
-    .from(bucket)
-    .createSignedUrls(missingKeys, READ_PRESIGN_TTL_SECONDS);
-
-  if (error || !data) {
-    throw new Error(
-      `Failed to batch-sign storage URLs: ${error?.message ?? "unknown"}`,
-    );
+  const chunks: string[][] = [];
+  for (let i = 0; i < missingKeys.length; i += SIGN_BATCH_CHUNK_SIZE) {
+    chunks.push(missingKeys.slice(i, i + SIGN_BATCH_CHUNK_SIZE));
   }
 
-  for (const entry of data) {
-    if (entry.path && entry.signedUrl && !entry.error) {
-      signedMap[entry.path] = entry.signedUrl;
-      writeCachedSignedUrl(`${bucket}:${entry.path}`, entry.signedUrl, nowMs);
+  const chunkResults = await Promise.all(
+    chunks.map((chunk) =>
+      withTimeout(
+        admin.storage
+          .from(bucket)
+          .createSignedUrls(chunk, READ_PRESIGN_TTL_SECONDS),
+        SIGN_BATCH_TIMEOUT_MS,
+      ),
+    ),
+  );
+
+  for (const { data, error } of chunkResults) {
+    if (error || !data) {
+      throw new Error(
+        `Failed to batch-sign storage URLs: ${error?.message ?? "unknown"}`,
+      );
+    }
+
+    for (const entry of data) {
+      if (entry.path && entry.signedUrl && !entry.error) {
+        signedMap[entry.path] = entry.signedUrl;
+        writeCachedSignedUrl(`${bucket}:${entry.path}`, entry.signedUrl, nowMs);
+      }
     }
   }
   return signedMap;

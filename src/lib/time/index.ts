@@ -1,4 +1,5 @@
 export {
+  getManilaGreeting,
   getTodayInManila,
   MANILA_UTC_OFFSET,
   parseExifCaptureInstant,

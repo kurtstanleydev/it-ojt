@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   calculateRenderedHours,
   getIsoWeekBounds,
+  getManilaGreeting,
   getMonthWeekSlices,
   getOjtWeekNumber,
   parseExifCaptureInstant,
@@ -37,6 +38,18 @@ describe("toManilaDateParts", () => {
 
   it("throws on invalid timestamp strings", () => {
     expect(() => toManilaDateParts("not-a-date")).toThrow(RangeError);
+  });
+
+  it("returns accurate time-of-day greetings in Asia/Manila", () => {
+    expect(getManilaGreeting(new Date("2026-12-10T01:00:00Z"))).toBe(
+      "Good morning",
+    );
+    expect(getManilaGreeting(new Date("2026-12-10T06:00:00Z"))).toBe(
+      "Good afternoon",
+    );
+    expect(getManilaGreeting(new Date("2026-12-10T11:30:00Z"))).toBe(
+      "Good evening",
+    );
   });
 });
 

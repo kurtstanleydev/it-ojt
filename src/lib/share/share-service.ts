@@ -10,6 +10,7 @@ import {
   type TimelinePhotoItem,
 } from "@/lib/timeline/grouping";
 import { getWorkspaceMembers } from "@/lib/timeline/queries";
+import { getPublicWorkspaceSettings } from "@/lib/workspace/settings";
 import type { CreateShareLinkInput } from "@/lib/validators/settings";
 import type { Database } from "@/types/database.types";
 
@@ -171,6 +172,8 @@ export async function revokeShareLinkRecord(
   return { ok: true, revokedId: data.id };
 }
 
+const SHARE_QUERY_TIMEOUT_MS = 5_000;
+
 export async function loadPublicShareView(
   rawToken: string,
 ): Promise<PublicShareViewResult> {
@@ -182,13 +185,24 @@ export async function loadPublicShareView(
   const tokenHash = hashShareToken(trimmed);
   const admin = createAdminSupabaseClient();
 
-  const { data: shareLink, error: linkError } = await admin
-    .from("share_links")
-    .select("*")
-    .eq("token_hash", tokenHash)
-    .maybeSingle();
+  let shareLink: ShareLinkRow | null = null;
+  try {
+    const { data, error: linkError } = await admin
+      .from("share_links")
+      .select("*")
+      .eq("token_hash", tokenHash)
+      .abortSignal(AbortSignal.timeout(SHARE_QUERY_TIMEOUT_MS))
+      .maybeSingle();
 
-  if (linkError || !shareLink) {
+    if (linkError || !data) {
+      return { status: "not_found" };
+    }
+    shareLink = data;
+  } catch (error) {
+    console.error(
+      "Timed out verifying share link:",
+      error instanceof Error ? error.message : "unknown",
+    );
     return { status: "not_found" };
   }
 
@@ -225,16 +239,21 @@ export async function loadPublicShareView(
     photosQuery = photosQuery.lte("log_date", shareLink.date_to);
   }
 
-  const [settingsRes, profilesRes, logsRes, photosRes] = await Promise.all([
-    admin
-      .from("workspace_settings")
-      .select("workspace_name")
-      .eq("id", 1)
-      .maybeSingle(),
-    admin.from("profiles").select("id, full_name"),
-    logsQuery,
-    photosQuery,
-  ]);
+  const profilesQuery =
+    shareLink.scope_type === "intern" && shareLink.target_user_id
+      ? admin
+          .from("profiles")
+          .select("id, full_name")
+          .eq("id", shareLink.target_user_id)
+      : admin.from("profiles").select("id, full_name");
+
+  const [workspaceSettings, profilesRes, logsRes, photosRes] =
+    await Promise.all([
+      getPublicWorkspaceSettings(),
+      profilesQuery,
+      logsQuery,
+      photosQuery,
+    ]);
 
   const nameById = new Map(
     (profilesRes.data ?? []).map((p) => [p.id, p.full_name]),
@@ -312,7 +331,7 @@ export async function loadPublicShareView(
 
   return {
     status: "ok",
-    workspaceName: settingsRes.data?.workspace_name ?? "IT OJT Documentation",
+    workspaceName: workspaceSettings.workspace_name,
     shareLabel: shareLink.label,
     scopeType: shareLink.scope_type,
     scopeTitle,

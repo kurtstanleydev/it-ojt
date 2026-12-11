@@ -18,25 +18,35 @@ export interface AuthState {
   profile: ProfileRow | null;
 }
 
-export const getAuthUserAndProfile = cache(async (): Promise<AuthState> => {
-  const supabase = await createServerSupabaseClient();
-  const { data: claimsData, error: authError } =
-    await supabase.auth.getClaims();
+export const getAuthenticatedUser = cache(
+  async (): Promise<AuthenticatedUser | null> => {
+    const supabase = await createServerSupabaseClient();
+    const { data: claimsData, error: authError } =
+      await supabase.auth.getClaims();
 
-  const claims = claimsData?.claims;
-  if (authError || !claims || typeof claims.sub !== "string" || !claims.sub) {
+    const claims = claimsData?.claims;
+    if (authError || !claims || typeof claims.sub !== "string" || !claims.sub) {
+      return null;
+    }
+
+    return {
+      id: claims.sub,
+      email: typeof claims.email === "string" ? claims.email : null,
+      user_metadata:
+        claims.user_metadata && typeof claims.user_metadata === "object"
+          ? (claims.user_metadata as Record<string, unknown>)
+          : {},
+    };
+  },
+);
+
+export const getAuthUserAndProfile = cache(async (): Promise<AuthState> => {
+  const user = await getAuthenticatedUser();
+  if (!user) {
     return { user: null, profile: null };
   }
 
-  const user: AuthenticatedUser = {
-    id: claims.sub,
-    email: typeof claims.email === "string" ? claims.email : null,
-    user_metadata:
-      claims.user_metadata && typeof claims.user_metadata === "object"
-        ? (claims.user_metadata as Record<string, unknown>)
-        : {},
-  };
-
+  const supabase = await createServerSupabaseClient();
   const { data: profile } = await supabase
     .from("profiles")
     .select("*")

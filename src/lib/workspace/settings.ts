@@ -133,37 +133,84 @@ function normalizeSettingsRow(
   };
 }
 
+const SETTINGS_CACHE_TTL_MS = 60_000;
+const SETTINGS_FALLBACK_CACHE_TTL_MS = 15_000;
+const SETTINGS_FETCH_TIMEOUT_MS = 2_500;
+
+let cachedWorkspaceSettings: {
+  value: PublicWorkspaceSettings;
+  expiresAtMs: number;
+} | null = null;
+
+function readCachedSettings(): PublicWorkspaceSettings | null {
+  if (!cachedWorkspaceSettings) {
+    return null;
+  }
+  if (cachedWorkspaceSettings.expiresAtMs <= Date.now()) {
+    cachedWorkspaceSettings = null;
+    return null;
+  }
+  return cachedWorkspaceSettings.value;
+}
+
+function writeCachedSettings(
+  value: PublicWorkspaceSettings,
+  ttlMs: number = SETTINGS_CACHE_TTL_MS,
+): void {
+  cachedWorkspaceSettings = {
+    value,
+    expiresAtMs: Date.now() + ttlMs,
+  };
+}
+
+export function invalidateWorkspaceSettingsCache(): void {
+  cachedWorkspaceSettings = null;
+}
+
 export const getPublicWorkspaceSettings = cache(
   async (): Promise<PublicWorkspaceSettings> => {
+    const cached = readCachedSettings();
+    if (cached) {
+      return cached;
+    }
+
     try {
       const admin = createAdminSupabaseClient();
       const { data, error } = await admin
         .from("workspace_settings")
         .select(PUBLIC_SETTINGS_COLUMNS)
         .eq("id", 1)
+        .abortSignal(AbortSignal.timeout(SETTINGS_FETCH_TIMEOUT_MS))
         .maybeSingle();
 
       if (!error && data) {
-        return normalizeSettingsRow(data);
+        const normalized = normalizeSettingsRow(data);
+        writeCachedSettings(normalized);
+        return normalized;
       }
 
-      if (error) {
-        // Fallback when customization migration columns are not yet applied.
+      if (error && error.code === "42703") {
+        // Fallback only when customization migration columns are not yet applied.
         const { data: legacyData } = await admin
           .from("workspace_settings")
           .select("workspace_name, timezone, default_required_hours")
           .eq("id", 1)
+          .abortSignal(AbortSignal.timeout(SETTINGS_FETCH_TIMEOUT_MS))
           .maybeSingle();
 
         if (legacyData) {
-          return normalizeSettingsRow(legacyData);
+          const normalized = normalizeSettingsRow(legacyData);
+          writeCachedSettings(normalized);
+          return normalized;
         }
       }
     } catch (err) {
       console.error("Failed to load workspace settings:", err);
     }
 
-    return normalizeSettingsRow(null);
+    const fallback = normalizeSettingsRow(null);
+    writeCachedSettings(fallback, SETTINGS_FALLBACK_CACHE_TTL_MS);
+    return fallback;
   },
 );
 
@@ -202,7 +249,9 @@ export async function updateWorkspaceSettings(
   }
 
   if (updated) {
-    return { ok: true, settings: normalizeSettingsRow(updated) };
+    const normalized = normalizeSettingsRow(updated);
+    writeCachedSettings(normalized);
+    return { ok: true, settings: normalized };
   }
 
   const bootstrapCode = getInviteBootstrapCode();
@@ -236,7 +285,9 @@ export async function updateWorkspaceSettings(
     };
   }
 
-  return { ok: true, settings: normalizeSettingsRow(inserted) };
+  const normalized = normalizeSettingsRow(inserted);
+  writeCachedSettings(normalized);
+  return { ok: true, settings: normalized };
 }
 
 export interface UpdatedWorkspaceMember {

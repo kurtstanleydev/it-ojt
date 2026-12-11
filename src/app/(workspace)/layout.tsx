@@ -1,6 +1,10 @@
+import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { WorkspaceNav } from "@/components/layout/workspace-nav";
-import { requireWorkspaceMember } from "@/lib/auth/session";
+import {
+  getAuthenticatedUser,
+  getAuthUserAndProfile,
+} from "@/lib/auth/session";
 import { getOjtWeekNumber, getTodayInManila } from "@/lib/time";
 import { summarizeOjtProgress } from "@/lib/timeline/grouping";
 import { getInternTotalRenderedHours } from "@/lib/timeline/queries";
@@ -13,12 +17,23 @@ interface WorkspaceLayoutProps {
 export default async function WorkspaceLayout({
   children,
 }: WorkspaceLayoutProps) {
-  const [{ profile }, settings] = await Promise.all([
-    requireWorkspaceMember(),
+  // Local asymmetric JWKS verification (<1ms) lets us parallelize profile,
+  // rendered hours, and workspace settings in a single server round-trip.
+  const user = await getAuthenticatedUser();
+  if (!user) {
+    redirect("/login");
+  }
+
+  const [{ profile }, totalRendered, settings] = await Promise.all([
+    getAuthUserAndProfile(),
+    getInternTotalRenderedHours(user.id),
     getPublicWorkspaceSettings(),
   ]);
 
-  const totalRendered = await getInternTotalRenderedHours(profile.id);
+  if (!profile) {
+    redirect("/onboarding");
+  }
+
   const progress = summarizeOjtProgress(
     totalRendered,
     Number(profile.required_hours),
@@ -35,6 +50,7 @@ export default async function WorkspaceLayout({
         role={profile.role}
         progress={progress}
         currentOjtWeek={currentOjtWeek}
+        todayManila={todayManila}
       >
         {children}
       </WorkspaceNav>
