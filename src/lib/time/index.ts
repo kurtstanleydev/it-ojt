@@ -3,9 +3,11 @@ export {
   getTodayInManila,
   MANILA_UTC_OFFSET,
   parseExifCaptureInstant,
+  parseExifCaptureInstantWithSource,
   toManilaDateParts,
   WORKSPACE_TIMEZONE,
   type ExifCaptureInput,
+  type ExifCaptureSource,
   type ManilaDateParts,
 } from "./manila";
 
@@ -16,6 +18,9 @@ export {
   getIsoWeekBounds,
   getMonthWeekSlices,
   getOjtWeekNumber,
+  isValidCalendarDate,
+  parseValidCalendarDate,
+  parseValidYearMonth,
   type IsoWeekBounds,
   type MonthWeekSlice,
 } from "./ojt-calendar";

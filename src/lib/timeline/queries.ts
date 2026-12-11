@@ -7,11 +7,9 @@ import { getIsoWeekBounds } from "@/lib/time";
 import {
   getMonthDateRange,
   groupMonthTimeline,
-  groupPhotosByHour,
   groupWeekTimeline,
   summarizeOjtProgress,
   type DailyLogSummaryItem,
-  type HourBucketModel,
   type MonthTimelineModel,
   type OjtProgressSummary,
   type TimelinePhotoItem,
@@ -19,12 +17,45 @@ import {
 } from "@/lib/timeline/grouping";
 
 const MAX_THUMBS_PER_DAY_CARD = 4;
+const MAX_EAGER_FULL_SIGN_COUNT = 36;
+const POSTGREST_PAGE_SIZE = 1000;
 const DAILY_LOG_COLUMNS =
   "id, user_id, log_date, time_in, time_out, break_minutes, rendered_hours, summary";
 const PHOTO_TIMELINE_COLUMNS =
   "id, user_id, r2_key, thumb_r2_key, captured_at, log_date, captured_hour, caption, tags, width, height, size_bytes";
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function sanitizeMemberIdParam(raw: string | null | undefined): string | null {
+  if (!raw) {
+    return null;
+  }
+  const trimmed = raw.trim();
+  return UUID_REGEX.test(trimmed) ? trimmed : null;
+}
+
+async function fetchAllPages<T>(
+  fetchPage: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  errorContext: string,
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += POSTGREST_PAGE_SIZE) {
+    const { data, error } = await fetchPage(from, from + POSTGREST_PAGE_SIZE - 1);
+    if (error) {
+      console.error(`${errorContext}:`, error.message);
+      break;
+    }
+    const batch = data ?? [];
+    rows.push(...batch);
+    if (batch.length < POSTGREST_PAGE_SIZE) {
+      break;
+    }
+  }
+  return rows;
+}
 
 export interface WorkspaceMemberSummary {
   id: string;
@@ -48,6 +79,7 @@ export interface TimelineQueryParams {
 }
 
 export interface TimelinePageData {
+  activeMemberId: string | null;
   members: WorkspaceMemberSummary[];
   progress: OjtProgressSummary;
   progressOwnerName: string;
@@ -58,10 +90,10 @@ export interface TimelinePageData {
 }
 
 export interface DayDetailPageData {
+  activeMemberId: string | null;
   members: WorkspaceMemberSummary[];
   ownLog: DailyLogSummaryItem | null;
   teammateLogs: DailyLogSummaryItem[];
-  hourBuckets: HourBucketModel[];
   allPhotos: TimelinePhotoItem[];
   totalRenderedHours: number;
 }
@@ -104,17 +136,19 @@ export const getWorkspaceMembers = cache(
 export const getInternTotalRenderedHours = cache(
   async (userId: string): Promise<number> => {
     const supabase = await createServerSupabaseClient();
-    const { data, error } = await supabase
-      .from("daily_logs")
-      .select("rendered_hours")
-      .eq("user_id", userId);
+    const rows = await fetchAllPages(
+      (from, to) =>
+        supabase
+          .from("daily_logs")
+          .select("rendered_hours")
+          .eq("user_id", userId)
+          .order("log_date", { ascending: false })
+          .order("id", { ascending: true })
+          .range(from, to),
+      "Failed to sum intern hours",
+    );
 
-    if (error) {
-      console.error("Failed to sum intern hours:", error.message);
-      return 0;
-    }
-
-    return (data ?? []).reduce((sum, row) => sum + Number(row.rendered_hours), 0);
+    return rows.reduce((sum, row) => sum + Number(row.rendered_hours), 0);
   },
 );
 
@@ -132,8 +166,7 @@ export async function getTimelinePageData(
   const { currentProfile, view, yearMonth, weekDate, scope, memberId, tag } =
     params;
 
-  const validMemberId =
-    scope === "team" && memberId && UUID_REGEX.test(memberId) ? memberId : null;
+  const validMemberId = scope === "team" ? sanitizeMemberIdParam(memberId) : null;
   const filteredUserId = scope === "mine" ? currentProfile.id : validMemberId;
   const progressTargetUserId = filteredUserId ?? currentProfile.id;
 
@@ -147,43 +180,67 @@ export async function getTimelinePageData(
 
   const supabase = await createServerSupabaseClient();
 
-  let logsQuery = supabase
-    .from("daily_logs")
-    .select(DAILY_LOG_COLUMNS)
-    .gte("log_date", range.monthStart)
-    .lte("log_date", range.monthEnd)
-    .order("log_date", { ascending: false });
+  const fetchLogs = fetchAllPages(
+    (from, to) => {
+      let query = supabase
+        .from("daily_logs")
+        .select(DAILY_LOG_COLUMNS)
+        .gte("log_date", range.monthStart)
+        .lte("log_date", range.monthEnd)
+        .order("log_date", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to);
+      if (filteredUserId) {
+        query = query.eq("user_id", filteredUserId);
+      }
+      return query;
+    },
+    "Failed to fetch timeline daily logs",
+  );
 
-  let photosQuery = supabase
-    .from("photos")
-    .select(PHOTO_TIMELINE_COLUMNS)
-    .gte("log_date", range.monthStart)
-    .lte("log_date", range.monthEnd)
-    .order("log_date", { ascending: false })
-    .order("captured_hour", { ascending: true })
-    .order("captured_at", { ascending: true });
-
-  if (filteredUserId) {
-    logsQuery = logsQuery.eq("user_id", filteredUserId);
-    photosQuery = photosQuery.eq("user_id", filteredUserId);
-  }
+  const fetchPhotos = fetchAllPages(
+    (from, to) => {
+      let query = supabase
+        .from("photos")
+        .select(PHOTO_TIMELINE_COLUMNS)
+        .gte("log_date", range.monthStart)
+        .lte("log_date", range.monthEnd)
+        .order("log_date", { ascending: false })
+        .order("captured_hour", { ascending: true })
+        .order("captured_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to);
+      if (filteredUserId) {
+        query = query.eq("user_id", filteredUserId);
+      }
+      if (tag) {
+        query = query.contains("tags", [tag]);
+      }
+      return query;
+    },
+    "Failed to fetch timeline photos",
+  );
 
   // When a tag filter is active, fetch all distinct tags in the period in parallel
   // so users can switch directly to another tag without clearing the active filter.
-  let periodTagsQuery = tag
-    ? supabase
-        .from("photos")
-        .select("tags")
-        .gte("log_date", range.monthStart)
-        .lte("log_date", range.monthEnd)
-    : null;
-  if (periodTagsQuery && filteredUserId) {
-    periodTagsQuery = periodTagsQuery.eq("user_id", filteredUserId);
-  }
-
-  if (tag) {
-    photosQuery = photosQuery.contains("tags", [tag]);
-  }
+  const fetchPeriodTags = tag
+    ? fetchAllPages(
+        (from, to) => {
+          let query = supabase
+            .from("photos")
+            .select("tags")
+            .gte("log_date", range.monthStart)
+            .lte("log_date", range.monthEnd)
+            .order("id", { ascending: true })
+            .range(from, to);
+          if (filteredUserId) {
+            query = query.eq("user_id", filteredUserId);
+          }
+          return query;
+        },
+        "Failed to fetch timeline tags",
+      )
+    : Promise.resolve([] as Array<{ tags: string[] }>);
 
   const selfMember: WorkspaceMemberSummary = {
     id: currentProfile.id,
@@ -194,43 +251,36 @@ export async function getTimelinePageData(
   };
 
   // Skip fetching the full team roster on default "My Docs" views.
-  const [members, totalHours, logsRes, photosRes, periodTagsRes] =
+  const [members, queriedHours, logRows, photoRows, periodTagRows] =
     await Promise.all([
       scope === "team" ? getWorkspaceMembers() : Promise.resolve([selfMember]),
       getInternTotalRenderedHours(progressTargetUserId),
-      logsQuery,
-      photosQuery,
-      periodTagsQuery ?? Promise.resolve(null),
+      fetchLogs,
+      fetchPhotos,
+      fetchPeriodTags,
     ]);
 
   const memberById = new Map(members.map((m) => [m.id, m]));
-  const progressSubject =
-    (filteredUserId ? memberById.get(filteredUserId) : null) ?? {
-      id: currentProfile.id,
-      full_name: currentProfile.full_name,
-      role: currentProfile.role,
-      ojt_start_date: currentProfile.ojt_start_date,
-      required_hours: Number(currentProfile.required_hours),
-    };
+  const matchedMember = filteredUserId ? memberById.get(filteredUserId) ?? null : null;
+  const activeMemberId = scope === "team" && matchedMember ? matchedMember.id : null;
+  const progressSubject = matchedMember ?? selfMember;
+  const totalHours =
+    progressTargetUserId === progressSubject.id
+      ? queriedHours
+      : await getInternTotalRenderedHours(progressSubject.id);
+
   const progress = summarizeOjtProgress(
     totalHours,
     progressSubject.required_hours,
   );
 
-  if (logsRes.error) {
-    console.error("Failed to fetch timeline daily logs:", logsRes.error.message);
-  }
-  if (photosRes.error) {
-    console.error("Failed to fetch timeline photos:", photosRes.error.message);
-  }
-
-  const dailyLogs: DailyLogSummaryItem[] = (logsRes.data ?? []).map((row) => ({
+  const dailyLogs: DailyLogSummaryItem[] = logRows.map((row) => ({
     ...row,
     rendered_hours: Number(row.rendered_hours),
     authorName: memberById.get(row.user_id)?.full_name ?? "Intern",
   }));
 
-  const rawPhotos: TimelinePhotoItem[] = (photosRes.data ?? []).map((row) => ({
+  const rawPhotos: TimelinePhotoItem[] = photoRows.map((row) => ({
     ...row,
     authorName: memberById.get(row.user_id)?.full_name ?? "Intern",
   }));
@@ -239,7 +289,7 @@ export async function getTimelinePageData(
   const thumbKeysToSign: string[] = [];
   const perDayCount = new Map<string, number>();
 
-  for (const row of periodTagsRes?.data ?? []) {
+  for (const row of periodTagRows) {
     for (const t of row.tags) {
       tagSet.add(t);
     }
@@ -285,6 +335,7 @@ export async function getTimelinePageData(
       : null;
 
   return {
+    activeMemberId,
     members,
     progress,
     progressOwnerName: progressSubject.full_name,
@@ -303,8 +354,7 @@ export async function getDayDetailPageData(params: {
   memberId: string | null;
 }): Promise<DayDetailPageData> {
   const { currentUserId, currentUserName, date, scope, memberId } = params;
-  const validMemberId =
-    scope === "team" && memberId && UUID_REGEX.test(memberId) ? memberId : null;
+  const validMemberId = scope === "team" ? sanitizeMemberIdParam(memberId) : null;
   const filteredUserId = scope === "mine" ? currentUserId : validMemberId;
 
   const supabase = await createServerSupabaseClient();
@@ -335,6 +385,10 @@ export async function getDayDetailPageData(params: {
     photosQuery,
   ]);
   const memberById = new Map(members.map((m) => [m.id, m]));
+  const activeMemberId =
+    scope === "team" && validMemberId && memberById.has(validMemberId)
+      ? validMemberId
+      : null;
   const fallbackNameFor = (userId: string) =>
     memberById.get(userId)?.full_name ??
     (userId === currentUserId && currentUserName ? currentUserName : "Intern");
@@ -364,8 +418,14 @@ export async function getDayDetailPageData(params: {
 
   const rawPhotos = photosRes.data ?? [];
   const keysToSign: string[] = [];
+  // Sign all thumbnails eagerly, and only eagerly sign full-res URLs when the
+  // day has a modest count; PhotoLightbox lazily signs missing/expired full URLs.
+  const eagerSignFull = rawPhotos.length <= MAX_EAGER_FULL_SIGN_COUNT;
   for (const row of rawPhotos) {
-    keysToSign.push(row.thumb_r2_key, row.r2_key);
+    keysToSign.push(row.thumb_r2_key);
+    if (eagerSignFull) {
+      keysToSign.push(row.r2_key);
+    }
   }
 
   const signedMap = await safeSignKeys(keysToSign);
@@ -373,7 +433,7 @@ export async function getDayDetailPageData(params: {
     ...row,
     authorName: fallbackNameFor(row.user_id),
     thumbUrl: signedMap[row.thumb_r2_key],
-    fullUrl: signedMap[row.r2_key],
+    fullUrl: eagerSignFull ? signedMap[row.r2_key] : undefined,
   }));
 
   const visibleLogsForTotal =
@@ -392,10 +452,10 @@ export async function getDayDetailPageData(params: {
     ) / 100;
 
   return {
+    activeMemberId,
     members,
     ownLog,
     teammateLogs,
-    hourBuckets: groupPhotosByHour(allPhotos),
     allPhotos,
     totalRenderedHours,
   };

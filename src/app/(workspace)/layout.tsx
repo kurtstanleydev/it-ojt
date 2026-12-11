@@ -24,11 +24,15 @@ export default async function WorkspaceLayout({
     redirect("/login");
   }
 
-  const [{ profile }, totalRendered, settings] = await Promise.all([
+  const [{ profile, profileError }, totalRendered, settings] = await Promise.all([
     getAuthUserAndProfile(),
     getInternTotalRenderedHours(user.id),
     getPublicWorkspaceSettings(),
   ]);
+
+  if (profileError) {
+    throw new Error("Unable to load your workspace profile right now. Please refresh.");
+  }
 
   if (!profile) {
     redirect("/onboarding");

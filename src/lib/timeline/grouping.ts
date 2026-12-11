@@ -169,7 +169,7 @@ export function formatDateRangeLabel(startDate: string, endDate: string): string
 export function shiftYearMonth(yearMonth: string, deltaMonths: number): string {
   const [y = 2026, m = 1] = yearMonth.split("-").map(Number);
   const shifted = new Date(Date.UTC(y, m - 1 + deltaMonths, 1, 12, 0, 0));
-  const nextYear = shifted.getUTCFullYear();
+  const nextYear = String(shifted.getUTCFullYear()).padStart(4, "0");
   const nextMonth = String(shifted.getUTCMonth() + 1).padStart(2, "0");
   return `${nextYear}-${nextMonth}`;
 }
@@ -246,7 +246,7 @@ export function groupMonthTimeline(
       const date = addCalendarDays(slice.clippedStart, offset);
       const dayLogs = logsByDate.get(date) ?? [];
       const dayPhotos = (photosByDate.get(date) ?? []).sort((a, b) =>
-        a.captured_at.localeCompare(b.captured_at),
+        a.captured_at < b.captured_at ? -1 : a.captured_at > b.captured_at ? 1 : 0,
       );
 
       if (dayLogs.length === 0 && dayPhotos.length === 0) {
@@ -335,7 +335,7 @@ export function groupWeekTimeline(
     const date = addCalendarDays(weekStart, offset);
     const dayLogs = logsByDate.get(date) ?? [];
     const dayPhotos = (photosByDate.get(date) ?? []).sort((a, b) =>
-      a.captured_at.localeCompare(b.captured_at),
+      a.captured_at < b.captured_at ? -1 : a.captured_at > b.captured_at ? 1 : 0,
     );
     const renderedHours = roundHours(
       dayLogs.reduce((sum, item) => sum + Number(item.rendered_hours), 0),
@@ -380,6 +380,8 @@ export function groupPhotosByHour(
     .map(([hour, items]) => ({
       hour,
       label: `${String(hour).padStart(2, "0")}:00`,
-      photos: items.sort((a, b) => a.captured_at.localeCompare(b.captured_at)),
+      photos: items.sort((a, b) =>
+        a.captured_at < b.captured_at ? -1 : a.captured_at > b.captured_at ? 1 : 0,
+      ),
     }));
 }

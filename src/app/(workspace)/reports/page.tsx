@@ -6,12 +6,19 @@ import {
 } from "@/components/export/report-controls";
 import { requireWorkspaceMember } from "@/lib/auth/session";
 import { getReportPageData, type ReportMode } from "@/lib/reports/queries";
-import { getTodayInManila } from "@/lib/time";
+import {
+  getTodayInManila,
+  parseValidCalendarDate,
+  parseValidYearMonth,
+} from "@/lib/time";
 import {
   formatDateRangeLabel,
   formatMonthHeading,
 } from "@/lib/timeline/grouping";
-import type { TimelineScope } from "@/lib/timeline/queries";
+import {
+  sanitizeMemberIdParam,
+  type TimelineScope,
+} from "@/lib/timeline/queries";
 
 export const metadata: Metadata = {
   title: "Reports & Exports · IT OJT Documentation",
@@ -27,25 +34,6 @@ interface ReportsPageProps {
   }>;
 }
 
-const YEAR_MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
-const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-
-function parseValidDate(raw: string | undefined, fallback: string): string {
-  if (!raw || !DATE_REGEX.test(raw)) {
-    return fallback;
-  }
-  const [y, m, d] = raw.split("-").map(Number);
-  if (!y || !m || !d) {
-    return fallback;
-  }
-  const probe = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
-  return probe.getUTCFullYear() === y &&
-    probe.getUTCMonth() === m - 1 &&
-    probe.getUTCDate() === d
-    ? raw
-    : fallback;
-}
-
 export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   const [{ profile }, params] = await Promise.all([
     requireWorkspaceMember(),
@@ -55,12 +43,9 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   const todayManila = getTodayInManila();
   const mode: ReportMode = params.mode === "month" ? "month" : "week";
   const scope: TimelineScope = params.scope === "team" ? "team" : "mine";
-  const yearMonth =
-    params.month && YEAR_MONTH_REGEX.test(params.month)
-      ? params.month
-      : todayManila.slice(0, 7);
-  const weekDate = parseValidDate(params.week, todayManila);
-  const memberId = scope === "team" && params.member ? params.member : null;
+  const yearMonth = parseValidYearMonth(params.month, todayManila.slice(0, 7));
+  const weekDate = parseValidCalendarDate(params.week, todayManila);
+  const memberId = scope === "team" ? sanitizeMemberIdParam(params.member) : null;
 
   const report = await getReportPageData({
     currentProfile: profile,
@@ -70,6 +55,8 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
     scope,
     memberId,
   });
+
+  const resolvedMemberId = report.activeMemberId;
 
   const periodLabel =
     mode === "month"
@@ -106,14 +93,14 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
         weekDate={weekDate}
         periodLabel={periodLabel}
         scope={scope}
-        memberId={memberId}
+        memberId={resolvedMemberId}
         members={report.members}
         todayManila={todayManila}
       />
 
       <PrintableReport
         report={report}
-        showAuthorColumn={scope === "team" && !memberId}
+        showAuthorColumn={scope === "team" && !resolvedMemberId}
       />
     </div>
   );

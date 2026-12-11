@@ -2,6 +2,62 @@ const DATE_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
 const YEAR_MONTH_REGEX = /^(\d{4})-(\d{2})$/;
 const TIME_REGEX = /^(\d{2}):(\d{2})(?::(\d{2}))?$/;
 const MS_PER_DAY = 86_400_000;
+const MIN_CALENDAR_YEAR = 1970;
+const MAX_CALENDAR_YEAR = 2100;
+
+export function isValidCalendarDate(dateStr: string | null | undefined): boolean {
+  if (!dateStr) {
+    return false;
+  }
+  const match = DATE_REGEX.exec(dateStr.trim());
+  if (!match) {
+    return false;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (year < MIN_CALENDAR_YEAR || year > MAX_CALENDAR_YEAR) {
+    return false;
+  }
+  const probe = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+  return (
+    probe.getUTCFullYear() === year &&
+    probe.getUTCMonth() === month - 1 &&
+    probe.getUTCDate() === day
+  );
+}
+
+export function parseValidCalendarDate(
+  raw: string | null | undefined,
+  fallback: string,
+): string {
+  return raw && isValidCalendarDate(raw) ? raw.trim() : fallback;
+}
+
+export function parseValidYearMonth(
+  raw: string | null | undefined,
+  fallback: string,
+): string {
+  if (!raw) {
+    return fallback;
+  }
+  const trimmed = raw.trim();
+  const match = YEAR_MONTH_REGEX.exec(trimmed);
+  if (!match) {
+    return fallback;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  if (
+    year < MIN_CALENDAR_YEAR ||
+    year > MAX_CALENDAR_YEAR ||
+    month < 1 ||
+    month > 12
+  ) {
+    return fallback;
+  }
+  return trimmed;
+}
 
 export interface IsoWeekBounds {
   weekStart: string;

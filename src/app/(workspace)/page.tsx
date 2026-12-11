@@ -6,13 +6,20 @@ import { ScopeToolbar } from "@/components/timeline/scope-toolbar";
 import { WeekGroup } from "@/components/timeline/week-group";
 import { Button } from "@/components/ui/button";
 import { requireWorkspaceMember } from "@/lib/auth/session";
-import { getManilaGreeting, getOjtWeekNumber, getTodayInManila } from "@/lib/time";
+import {
+  getManilaGreeting,
+  getOjtWeekNumber,
+  getTodayInManila,
+  parseValidCalendarDate,
+  parseValidYearMonth,
+} from "@/lib/time";
 import {
   formatDateRangeLabel,
   formatMonthHeading,
 } from "@/lib/timeline/grouping";
 import {
   getTimelinePageData,
+  sanitizeMemberIdParam,
   type TimelineScope,
   type TimelineViewMode,
 } from "@/lib/timeline/queries";
@@ -28,28 +35,6 @@ interface WorkspaceHomePageProps {
   }>;
 }
 
-const YEAR_MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
-const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-
-function parseValidDate(raw: string | undefined, fallback: string): string {
-  if (!raw || !DATE_REGEX.test(raw)) {
-    return fallback;
-  }
-  const [y, m, d] = raw.split("-").map(Number);
-  if (!y || !m || !d) {
-    return fallback;
-  }
-  const probe = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
-  if (
-    probe.getUTCFullYear() !== y ||
-    probe.getUTCMonth() !== m - 1 ||
-    probe.getUTCDate() !== d
-  ) {
-    return fallback;
-  }
-  return raw;
-}
-
 export default async function WorkspaceHomePage({
   searchParams,
 }: WorkspaceHomePageProps) {
@@ -61,12 +46,9 @@ export default async function WorkspaceHomePage({
   const todayManila = getTodayInManila();
   const view: TimelineViewMode = params.view === "week" ? "week" : "month";
   const scope: TimelineScope = params.scope === "team" ? "team" : "mine";
-  const yearMonth =
-    params.month && YEAR_MONTH_REGEX.test(params.month)
-      ? params.month
-      : todayManila.slice(0, 7);
-  const weekDate = parseValidDate(params.week, todayManila);
-  const memberId = scope === "team" && params.member ? params.member : null;
+  const yearMonth = parseValidYearMonth(params.month, todayManila.slice(0, 7));
+  const weekDate = parseValidCalendarDate(params.week, todayManila);
+  const memberId = scope === "team" ? sanitizeMemberIdParam(params.member) : null;
   const tag = params.tag?.trim() ? params.tag.trim() : null;
 
   const data = await getTimelinePageData({
@@ -78,6 +60,8 @@ export default async function WorkspaceHomePage({
     memberId,
     tag,
   });
+
+  const resolvedMemberId = data.activeMemberId;
 
   const currentOjtWeek = getOjtWeekNumber(
     data.progressOjtStartDate,
@@ -113,12 +97,12 @@ export default async function WorkspaceHomePage({
     <div className="page-enter space-y-4 sm:space-y-5">
       <h1 className="sr-only">Timeline</h1>
 
-      <div className="flex items-center justify-between gap-2.5">
-        <div className="min-w-0">
-          <p className="text-[15px] font-semibold tracking-[-0.015em] text-foreground sm:text-base">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[15px] font-semibold tracking-[-0.015em] text-foreground sm:text-base">
             {greeting}, {firstName}
           </p>
-          <p className="mt-0.5 font-mono text-xs text-muted-foreground tabular-nums">
+          <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground tabular-nums">
             {periodLabel} · {periodHours.toFixed(1)} hrs · {periodPhotos} photo
             {periodPhotos === 1 ? "" : "s"}
           </p>
@@ -156,7 +140,7 @@ export default async function WorkspaceHomePage({
             asChild
             variant="outline"
             size="sm"
-            className="min-h-9 rounded-lg bg-surface text-xs"
+            className="min-h-11 rounded-lg bg-surface text-xs sm:min-h-9"
           >
             <Link href="/settings">
               Set start date
@@ -180,7 +164,7 @@ export default async function WorkspaceHomePage({
         weekDate={weekDate}
         periodLabel={periodLabel}
         scope={scope}
-        memberId={memberId}
+        memberId={resolvedMemberId}
         members={data.members}
         tag={tag}
         availableTags={data.availableTags}
@@ -195,7 +179,7 @@ export default async function WorkspaceHomePage({
                 key={`${week.clippedStart}_${week.clippedEnd}`}
                 week={week}
                 scope={scope}
-                memberId={memberId}
+                memberId={resolvedMemberId}
                 todayManila={todayManila}
               />
             ))}
@@ -211,7 +195,7 @@ export default async function WorkspaceHomePage({
             <p className="mt-1 max-w-sm text-xs text-muted-foreground">
               Upload shift photos (auto-dated from your camera) or log today&apos;s hours to start your timeline.
             </p>
-            <div className="mt-5 flex items-center justify-center gap-3">
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
               <Button
                 asChild
                 size="sm"
@@ -221,7 +205,7 @@ export default async function WorkspaceHomePage({
               </Button>
               <Link
                 href={`/day/${todayManila}`}
-                className="text-xs font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+                className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline sm:min-h-9"
               >
                 Log today instead
               </Link>
@@ -268,7 +252,7 @@ export default async function WorkspaceHomePage({
                 key={day.date}
                 day={day}
                 scope={scope}
-                memberId={memberId}
+                memberId={resolvedMemberId}
                 todayManila={todayManila}
               />
             ))}

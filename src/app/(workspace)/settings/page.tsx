@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { InviteCodeManager } from "@/components/settings/invite-code-manager";
 import { ProfileSettingsForm } from "@/components/settings/profile-settings-form";
 import { SettingsTabs } from "@/components/settings/settings-tabs";
 import { TeamMembersManager } from "@/components/settings/team-members-manager";
 import { WorkspaceCustomizationForm } from "@/components/settings/workspace-customization-form";
 import { ShareLinkManager } from "@/components/share/share-link-manager";
-import { requireWorkspaceMember } from "@/lib/auth/session";
+import {
+  getAuthenticatedUser,
+  getAuthUserAndProfile,
+} from "@/lib/auth/session";
 import { listManageableShareLinks } from "@/lib/share/share-service";
 import { getWorkspaceMembers } from "@/lib/timeline/queries";
 import { getPublicWorkspaceSettings } from "@/lib/workspace/settings";
@@ -19,16 +23,29 @@ interface SettingsPageProps {
 }
 
 export default async function SettingsPage({ searchParams }: SettingsPageProps) {
-  const [{ user, profile }, params] = await Promise.all([
-    requireWorkspaceMember(),
-    searchParams,
-  ]);
+  // Check local JWT claims first (<1ms) so profile, workspace settings, members,
+  // and share links all run in a single parallel round-trip instead of a waterfall.
+  const user = await getAuthenticatedUser();
+  if (!user) {
+    redirect("/login");
+  }
 
-  const [workspaceSettings, members, shareLinks] = await Promise.all([
-    getPublicWorkspaceSettings(),
-    getWorkspaceMembers(),
-    listManageableShareLinks(),
-  ]);
+  const [{ profile, profileError }, params, workspaceSettings, members, shareLinks] =
+    await Promise.all([
+      getAuthUserAndProfile(),
+      searchParams,
+      getPublicWorkspaceSettings(),
+      getWorkspaceMembers(),
+      listManageableShareLinks(),
+    ]);
+
+  if (profileError) {
+    throw new Error("Unable to load your workspace profile right now. Please refresh.");
+  }
+
+  if (!profile) {
+    redirect("/onboarding");
+  }
 
   const isAdmin = profile.role === "admin";
   const serverNowMs = new Date().getTime();

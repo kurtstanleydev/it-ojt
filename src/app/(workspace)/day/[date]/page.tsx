@@ -15,10 +15,11 @@ import { DayMemberFilter } from "@/components/timeline/day-member-filter";
 import { HourTimeline } from "@/components/timeline/hour-timeline";
 import { Button } from "@/components/ui/button";
 import { requireWorkspaceMember } from "@/lib/auth/session";
-import { addCalendarDays, getOjtWeekNumber } from "@/lib/time";
+import { addCalendarDays, getOjtWeekNumber, isValidCalendarDate } from "@/lib/time";
 import { formatDayHeading } from "@/lib/timeline/grouping";
 import {
   getDayDetailPageData,
+  sanitizeMemberIdParam,
   type TimelineScope,
 } from "@/lib/timeline/queries";
 import { getPublicWorkspaceSettings } from "@/lib/workspace/settings";
@@ -28,28 +29,13 @@ interface DayPageProps {
   searchParams: Promise<{ scope?: string; member?: string }>;
 }
 
-const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-
-function isValidCalendarDate(dateStr: string): boolean {
-  if (!DATE_REGEX.test(dateStr)) {
-    return false;
-  }
-  const [y, m, d] = dateStr.split("-").map(Number);
-  if (!y || !m || !d) {
-    return false;
-  }
-  const probe = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
-  return (
-    probe.getUTCFullYear() === y &&
-    probe.getUTCMonth() === m - 1 &&
-    probe.getUTCDate() === d
-  );
-}
-
 export async function generateMetadata({
   params,
 }: DayPageProps): Promise<Metadata> {
   const { date } = await params;
+  if (!isValidCalendarDate(date)) {
+    return { title: "Not found · Daily Log" };
+  }
   return {
     title: `${date} · Daily Log`,
   };
@@ -71,7 +57,7 @@ export default async function DayDetailPage({
   }
 
   const scope: TimelineScope = query.scope === "team" ? "team" : "mine";
-  const memberId = scope === "team" && query.member ? query.member : null;
+  const memberId = scope === "team" ? sanitizeMemberIdParam(query.member) : null;
 
   const data = await getDayDetailPageData({
     currentUserId: user.id,
@@ -81,11 +67,12 @@ export default async function DayDetailPage({
     memberId,
   });
 
+  const resolvedMemberId = data.activeMemberId;
   const prevDate = addCalendarDays(date, -1);
   const nextDate = addCalendarDays(date, 1);
   const selectedMember =
-    scope === "team" && memberId
-      ? data.members.find((m) => m.id === memberId) ?? null
+    scope === "team" && resolvedMemberId
+      ? data.members.find((m) => m.id === resolvedMemberId) ?? null
       : null;
   const ojtWeek = getOjtWeekNumber(
     selectedMember ? selectedMember.ojt_start_date : profile.ojt_start_date,
@@ -96,8 +83,8 @@ export default async function DayDetailPage({
     const sp = new URLSearchParams();
     if (targetScope === "team") {
       sp.set("scope", "team");
-      if (memberId) {
-        sp.set("member", memberId);
+      if (resolvedMemberId) {
+        sp.set("member", resolvedMemberId);
       }
     }
     const qs = sp.toString();
@@ -106,7 +93,7 @@ export default async function DayDetailPage({
 
   const backHref =
     scope === "team"
-      ? `/?view=month&month=${date.slice(0, 7)}&scope=team${memberId ? `&member=${encodeURIComponent(memberId)}` : ""}`
+      ? `/?view=month&month=${date.slice(0, 7)}&scope=team${resolvedMemberId ? `&member=${encodeURIComponent(resolvedMemberId)}` : ""}`
       : `/?view=month&month=${date.slice(0, 7)}&scope=mine`;
 
   return (
@@ -164,7 +151,7 @@ export default async function DayDetailPage({
           <div className="inline-flex rounded-xl bg-subtle p-1">
             <Link
               href={buildDayHref(date, "mine")}
-              className={`pressable inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 ${
+              className={`pressable inline-flex h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 ${
                 scope === "mine"
                   ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
                   : "text-muted-foreground hover:text-foreground"
@@ -175,7 +162,7 @@ export default async function DayDetailPage({
             </Link>
             <Link
               href={buildDayHref(date, "team")}
-              className={`pressable inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 ${
+              className={`pressable inline-flex h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 ${
                 scope === "team"
                   ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
                   : "text-muted-foreground hover:text-foreground"
@@ -189,7 +176,7 @@ export default async function DayDetailPage({
           {scope === "team" && data.members.length > 1 ? (
             <DayMemberFilter
               date={date}
-              memberId={memberId}
+              memberId={resolvedMemberId}
               members={data.members}
             />
           ) : null}
@@ -201,7 +188,7 @@ export default async function DayDetailPage({
         </div>
       </div>
 
-      {!(scope === "team" && memberId && memberId !== user.id) ? (
+      {!(scope === "team" && resolvedMemberId && resolvedMemberId !== user.id) ? (
         <DailyLogForm
           key={date}
           logDate={date}
@@ -217,12 +204,12 @@ export default async function DayDetailPage({
           </h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {data.teammateLogs.map((log) => (
-              <article key={log.id} className="surface-card p-4">
+              <article key={log.id} className="surface-card min-w-0 p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-foreground">
+                  <p className="min-w-0 truncate text-sm font-semibold text-foreground">
                     {log.authorName}
                   </p>
-                  <span className="rounded-full bg-accent-soft px-2.5 py-0.5 font-mono text-xs font-semibold text-primary tabular-nums">
+                  <span className="shrink-0 rounded-full bg-accent-soft px-2.5 py-0.5 font-mono text-xs font-semibold text-primary tabular-nums">
                     {log.rendered_hours.toFixed(1)} hrs
                   </span>
                 </div>
@@ -233,7 +220,7 @@ export default async function DayDetailPage({
                   </p>
                 ) : null}
                 {log.summary ? (
-                  <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">
+                  <p className="mt-2 [overflow-wrap:anywhere] text-[13.5px] leading-relaxed text-muted-foreground">
                     {log.summary}
                   </p>
                 ) : null}
@@ -254,7 +241,7 @@ export default async function DayDetailPage({
         </div>
 
         <HourTimeline
-          key={`${date}-${scope}-${memberId ?? "all"}`}
+          key={`${date}-${scope}-${resolvedMemberId ?? "all"}`}
           initialPhotos={data.allPhotos}
           currentUserId={user.id}
           scope={scope}

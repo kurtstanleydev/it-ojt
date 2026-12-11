@@ -5,7 +5,10 @@ import {
   getManilaGreeting,
   getMonthWeekSlices,
   getOjtWeekNumber,
+  isValidCalendarDate,
   parseExifCaptureInstant,
+  parseExifCaptureInstantWithSource,
+  parseValidYearMonth,
   toManilaDateParts,
 } from "./index";
 
@@ -88,6 +91,27 @@ describe("parseExifCaptureInstant", () => {
     const now = new Date("2026-12-10T06:00:00Z");
     const instant = parseExifCaptureInstant({ now });
     expect(instant.getTime()).toBe(now.getTime());
+  });
+
+  it("reports accurate source when malformed EXIF like 0000:00:00 falls back to file timestamp", () => {
+    const fallbackMs = Date.parse("2026-12-10T05:30:00Z");
+    const result = parseExifCaptureInstantWithSource({
+      dateTimeOriginal: "0000:00:00 00:00:00",
+      fallbackTimestampMs: fallbackMs,
+    });
+    expect(result.source).toBe("file");
+    expect(result.date.getTime()).toBe(fallbackMs);
+  });
+});
+
+describe("calendar date & year-month validation", () => {
+  it("rejects out-of-range years (0000-0099) that would shift via Date.UTC", () => {
+    expect(parseValidYearMonth("0050-05", "2026-12")).toBe("2026-12");
+    expect(parseValidYearMonth("2026-13", "2026-12")).toBe("2026-12");
+    expect(parseValidYearMonth("2026-11", "2026-12")).toBe("2026-11");
+    expect(isValidCalendarDate("0050-05-01")).toBe(false);
+    expect(isValidCalendarDate("2026-02-30")).toBe(false);
+    expect(isValidCalendarDate("2026-12-11")).toBe(true);
   });
 });
 

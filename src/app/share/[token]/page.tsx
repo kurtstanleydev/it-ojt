@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { loadPublicShareView } from "@/lib/share/share-service";
 import { getPublicWorkspaceSettings } from "@/lib/workspace/settings";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Shared Documentation · IT OJT Documentation",
   robots: { index: false, follow: false },
@@ -30,18 +32,22 @@ export default async function PublicSharePage({ params }: SharePageProps) {
         ? "Share link revoked"
         : result.status === "expired"
           ? "Share link expired"
-          : "Share link not found";
+          : result.status === "error"
+            ? "Temporarily unavailable"
+            : "Share link not found";
     const description =
       result.status === "revoked"
         ? "Access to this link has been turned off by the workspace team."
         : result.status === "expired"
           ? "Request a newly generated link from the intern or supervisor."
-          : "Check the URL or request a fresh read-only link.";
+          : result.status === "error"
+            ? "Could not load this shared documentation right now. Refresh in a moment to try again."
+            : "Check the URL or request a fresh read-only link.";
 
     return (
       <div
         data-accent={settings.accent_preset}
-        className="flex min-h-screen flex-col items-center justify-center bg-sidebar px-4 py-8"
+        className="flex min-h-dvh flex-col items-center justify-center bg-sidebar px-4 py-8"
       >
         <div className="mb-6 flex items-center gap-2.5">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
@@ -72,7 +78,7 @@ export default async function PublicSharePage({ params }: SharePageProps) {
   return (
     <div
       data-accent={settings.accent_preset}
-      className="min-h-screen bg-background print:min-h-0 print:bg-white"
+      className="min-h-dvh bg-background print:min-h-0 print:bg-white"
     >
       <ReadOnlyBanner
         workspaceName={result.workspaceName}
@@ -126,6 +132,7 @@ export default async function PublicSharePage({ params }: SharePageProps) {
           days={result.days}
           allPhotos={result.allPhotos}
           scopeType={result.scopeType}
+          shareToken={token}
         />
       </main>
     </div>

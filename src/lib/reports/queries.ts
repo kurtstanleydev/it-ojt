@@ -15,13 +15,13 @@ import {
 import {
   getInternTotalRenderedHours,
   getWorkspaceMembers,
+  sanitizeMemberIdParam,
   type TimelineScope,
   type WorkspaceMemberSummary,
 } from "@/lib/timeline/queries";
 import { getPublicWorkspaceSettings } from "@/lib/workspace/settings";
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const POSTGREST_PAGE_SIZE = 1000;
 
 export type ReportMode = "week" | "month";
 
@@ -33,6 +33,7 @@ export interface ReportDayRow {
 }
 
 export interface ReportPageData {
+  activeMemberId: string | null;
   workspaceName: string;
   organizationName: string;
   supervisorName: string;
@@ -64,8 +65,7 @@ export async function getReportPageData(params: {
 }): Promise<ReportPageData> {
   const { currentProfile, mode, yearMonth, weekDate, scope, memberId } = params;
 
-  const validMemberId =
-    scope === "team" && memberId && UUID_REGEX.test(memberId) ? memberId : null;
+  const validMemberId = scope === "team" ? sanitizeMemberIdParam(memberId) : null;
   const filteredUserId = scope === "mine" ? currentProfile.id : validMemberId;
   const progressTargetUserId = filteredUserId ?? currentProfile.id;
 
@@ -82,29 +82,88 @@ export async function getReportPageData(params: {
 
   const supabase = await createServerSupabaseClient();
 
-  let logsQuery = supabase
-    .from("daily_logs")
-    .select(
-      "id, user_id, log_date, time_in, time_out, break_minutes, rendered_hours, summary",
-    )
-    .gte("log_date", bounds.dateFrom)
-    .lte("log_date", bounds.dateTo)
-    .order("log_date", { ascending: true });
+  async function fetchAllLogs() {
+    const rows: Array<{
+      id: string;
+      user_id: string;
+      log_date: string;
+      time_in: string | null;
+      time_out: string | null;
+      break_minutes: number;
+      rendered_hours: number;
+      summary: string;
+    }> = [];
+    for (let from = 0; ; from += POSTGREST_PAGE_SIZE) {
+      let query = supabase
+        .from("daily_logs")
+        .select(
+          "id, user_id, log_date, time_in, time_out, break_minutes, rendered_hours, summary",
+        )
+        .gte("log_date", bounds.dateFrom)
+        .lte("log_date", bounds.dateTo)
+        .order("log_date", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, from + POSTGREST_PAGE_SIZE - 1);
+      if (filteredUserId) {
+        query = query.eq("user_id", filteredUserId);
+      }
+      const { data, error } = await query;
+      if (error) {
+        console.error("Failed to fetch report logs:", error.message);
+        break;
+      }
+      const batch = data ?? [];
+      rows.push(...batch);
+      if (batch.length < POSTGREST_PAGE_SIZE) {
+        break;
+      }
+    }
+    return rows;
+  }
 
-  let photosQuery = supabase
-    .from("photos")
-    .select(
-      "id, user_id, r2_key, thumb_r2_key, captured_at, log_date, captured_hour, caption, tags, width, height, size_bytes",
-    )
-    .gte("log_date", bounds.dateFrom)
-    .lte("log_date", bounds.dateTo)
-    .order("log_date", { ascending: true })
-    .order("captured_hour", { ascending: true })
-    .order("captured_at", { ascending: true });
-
-  if (filteredUserId) {
-    logsQuery = logsQuery.eq("user_id", filteredUserId);
-    photosQuery = photosQuery.eq("user_id", filteredUserId);
+  async function fetchAllPhotos() {
+    const rows: Array<{
+      id: string;
+      user_id: string;
+      r2_key: string;
+      thumb_r2_key: string;
+      captured_at: string;
+      log_date: string;
+      captured_hour: number;
+      caption: string;
+      tags: string[];
+      width: number | null;
+      height: number | null;
+      size_bytes: number;
+    }> = [];
+    for (let from = 0; ; from += POSTGREST_PAGE_SIZE) {
+      let query = supabase
+        .from("photos")
+        .select(
+          "id, user_id, r2_key, thumb_r2_key, captured_at, log_date, captured_hour, caption, tags, width, height, size_bytes",
+        )
+        .gte("log_date", bounds.dateFrom)
+        .lte("log_date", bounds.dateTo)
+        .order("log_date", { ascending: true })
+        .order("captured_hour", { ascending: true })
+        .order("captured_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, from + POSTGREST_PAGE_SIZE - 1);
+      if (filteredUserId) {
+        query = query.eq("user_id", filteredUserId);
+      }
+      const { data, error } = await query;
+      if (error) {
+        console.error("Failed to fetch report photos:", error.message);
+        break;
+      }
+      const batch = data ?? [];
+      rows.push(...batch);
+      if (batch.length < POSTGREST_PAGE_SIZE) {
+        break;
+      }
+    }
+    return rows;
   }
 
   const selfMember: WorkspaceMemberSummary = {
@@ -115,30 +174,29 @@ export async function getReportPageData(params: {
     required_hours: Number(currentProfile.required_hours),
   };
 
-  const [members, workspaceSettings, totalHours, logsRes, photosRes] =
+  const [members, workspaceSettings, queriedHours, logRows, rawPhotos] =
     await Promise.all([
       scope === "team" ? getWorkspaceMembers() : Promise.resolve([selfMember]),
       getPublicWorkspaceSettings(),
       getInternTotalRenderedHours(progressTargetUserId),
-      logsQuery,
-      photosQuery,
+      fetchAllLogs(),
+      fetchAllPhotos(),
     ]);
 
   const memberById = new Map(members.map((m) => [m.id, m]));
-  const subjectProfile =
-    (filteredUserId ? memberById.get(filteredUserId) : null) ?? {
-      id: currentProfile.id,
-      full_name: currentProfile.full_name,
-      role: currentProfile.role,
-      ojt_start_date: currentProfile.ojt_start_date,
-      required_hours: Number(currentProfile.required_hours),
-    };
+  const matchedMember = filteredUserId ? memberById.get(filteredUserId) ?? null : null;
+  const activeMemberId = scope === "team" && matchedMember ? matchedMember.id : null;
+  const subjectProfile = matchedMember ?? selfMember;
+  const totalHours =
+    progressTargetUserId === subjectProfile.id
+      ? queriedHours
+      : await getInternTotalRenderedHours(subjectProfile.id);
+
   const progress = summarizeOjtProgress(
     totalHours,
     subjectProfile.required_hours,
   );
 
-  const rawPhotos = photosRes.data ?? [];
   let signedThumbs: Record<string, string> = {};
   if (rawPhotos.length > 0) {
     try {
@@ -159,7 +217,7 @@ export async function getReportPageData(params: {
   const logsByDate = new Map<string, DailyLogSummaryItem[]>();
   let periodRenderedHours = 0;
 
-  for (const row of logsRes.data ?? []) {
+  for (const row of logRows) {
     const hrs = Number(row.rendered_hours);
     periodRenderedHours += hrs;
     const existing = logsByDate.get(row.log_date) ?? [];
@@ -198,7 +256,7 @@ export async function getReportPageData(params: {
       : null;
 
   const subjectName =
-    scope === "team" && !filteredUserId
+    scope === "team" && !activeMemberId
       ? "All Team Members"
       : subjectProfile.full_name;
 
@@ -219,6 +277,7 @@ export async function getReportPageData(params: {
       : `ojt-docs_${safeSlug}_${bounds.dateFrom}_to_${bounds.dateTo}.zip`;
 
   return {
+    activeMemberId,
     workspaceName: workspaceSettings.workspace_name,
     organizationName: workspaceSettings.organization_name,
     supervisorName: workspaceSettings.supervisor_name,

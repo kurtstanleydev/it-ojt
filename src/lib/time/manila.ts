@@ -129,12 +129,17 @@ export function getManilaGreeting(
   return "Good evening";
 }
 
-export function parseExifCaptureInstant(input: ExifCaptureInput): Date {
+export type ExifCaptureSource = "exif" | "file" | "now";
+
+export function parseExifCaptureInstantWithSource(input: ExifCaptureInput): {
+  date: Date;
+  source: ExifCaptureSource;
+} {
   const { dateTimeOriginal, offsetTimeOriginal, fallbackTimestampMs, now } =
     input;
 
   if (dateTimeOriginal instanceof Date && !Number.isNaN(dateTimeOriginal.getTime())) {
-    return dateTimeOriginal;
+    return { date: dateTimeOriginal, source: "exif" };
   }
 
   if (typeof dateTimeOriginal === "string") {
@@ -157,7 +162,7 @@ export function parseExifCaptureInstant(input: ExifCaptureInput): Date {
         const frac = ms ? `.${ms.slice(0, 3)}` : "";
         const parsed = new Date(`${y}-${m}-${d}T${hh}:${mm}:${ss}${frac}${offset}`);
         if (!Number.isNaN(parsed.getTime())) {
-          return parsed;
+          return { date: parsed, source: "exif" };
         }
       }
     }
@@ -178,18 +183,26 @@ export function parseExifCaptureInstant(input: ExifCaptureInput): Date {
         const frac = ms ? `.${ms.slice(0, 3)}` : "";
         const parsed = new Date(`${y}-${m}-${d}T${hh}:${mm}:${ss}${frac}${offset}`);
         if (!Number.isNaN(parsed.getTime())) {
-          return parsed;
+          return { date: parsed, source: "exif" };
         }
       }
     }
   }
 
-  if (typeof fallbackTimestampMs === "number" && Number.isFinite(fallbackTimestampMs)) {
+  if (
+    typeof fallbackTimestampMs === "number" &&
+    Number.isFinite(fallbackTimestampMs) &&
+    fallbackTimestampMs > 0
+  ) {
     const fallbackDate = new Date(fallbackTimestampMs);
     if (!Number.isNaN(fallbackDate.getTime())) {
-      return fallbackDate;
+      return { date: fallbackDate, source: "file" };
     }
   }
 
-  return now ?? new Date();
+  return { date: now ?? new Date(), source: "now" };
+}
+
+export function parseExifCaptureInstant(input: ExifCaptureInput): Date {
+  return parseExifCaptureInstantWithSource(input).date;
 }

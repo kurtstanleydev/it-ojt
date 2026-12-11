@@ -39,8 +39,19 @@ export interface SharedDayGroup {
   photoCount: number;
 }
 
+export type PublicShareLinkRow = Omit<ShareLinkRow, "token_hash">;
+
+const PUBLIC_SHARE_LINK_COLUMNS =
+  "id, label, scope_type, target_user_id, created_by, date_from, date_to, expires_at, revoked_at, created_at" as const;
+
+const SHARE_LOG_COLUMNS =
+  "id, user_id, log_date, time_in, time_out, break_minutes, rendered_hours, summary" as const;
+
+const SHARE_PHOTO_COLUMNS =
+  "id, user_id, thumb_r2_key, captured_at, log_date, captured_hour, caption, tags, width, height, size_bytes" as const;
+
 export type PublicShareViewResult =
-  | { status: "not_found" | "revoked" | "expired" }
+  | { status: "not_found" | "revoked" | "expired" | "error" }
   | {
       status: "ok";
       workspaceName: string;
@@ -91,7 +102,7 @@ export async function createShareLinkRecord(
   isAdmin: boolean,
   input: CreateShareLinkInput,
 ): Promise<
-  | { ok: true; shareLink: ShareLinkRow; plaintextToken: string }
+  | { ok: true; shareLink: PublicShareLinkRow; plaintextToken: string }
   | { ok: false; status: 403 | 500; error: string }
 > {
   if (
@@ -126,7 +137,7 @@ export async function createShareLinkRecord(
       date_to: input.dateTo,
       expires_at: expiresAt,
     })
-    .select("*")
+    .select(PUBLIC_SHARE_LINK_COLUMNS)
     .single();
 
   if (error || !data) {
@@ -214,29 +225,97 @@ export async function loadPublicShareView(
     return { status: "expired" };
   }
 
-  let logsQuery = admin
-    .from("daily_logs")
-    .select("*")
-    .order("log_date", { ascending: false });
+  const PAGE_SIZE = 1000;
 
-  let photosQuery = admin
-    .from("photos")
-    .select("*")
-    .order("log_date", { ascending: false })
-    .order("captured_hour", { ascending: true })
-    .order("captured_at", { ascending: true });
+  async function fetchAllScopedLogs() {
+    const rows: Array<{
+      id: string;
+      user_id: string;
+      log_date: string;
+      time_in: string | null;
+      time_out: string | null;
+      break_minutes: number;
+      rendered_hours: number;
+      summary: string;
+    }> = [];
+    for (let from = 0; ; from += PAGE_SIZE) {
+      let query = admin
+        .from("daily_logs")
+        .select(SHARE_LOG_COLUMNS)
+        .order("log_date", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, from + PAGE_SIZE - 1)
+        .abortSignal(AbortSignal.timeout(SHARE_QUERY_TIMEOUT_MS));
 
-  if (shareLink.scope_type === "intern" && shareLink.target_user_id) {
-    logsQuery = logsQuery.eq("user_id", shareLink.target_user_id);
-    photosQuery = photosQuery.eq("user_id", shareLink.target_user_id);
+      if (shareLink!.scope_type === "intern" && shareLink!.target_user_id) {
+        query = query.eq("user_id", shareLink!.target_user_id);
+      }
+      if (shareLink!.date_from) {
+        query = query.gte("log_date", shareLink!.date_from);
+      }
+      if (shareLink!.date_to) {
+        query = query.lte("log_date", shareLink!.date_to);
+      }
+
+      const { data, error } = await query;
+      if (error) {
+        throw new Error(`Failed loading shared logs: ${error.message}`);
+      }
+      const batch = data ?? [];
+      rows.push(...batch);
+      if (batch.length < PAGE_SIZE) {
+        break;
+      }
+    }
+    return rows;
   }
-  if (shareLink.date_from) {
-    logsQuery = logsQuery.gte("log_date", shareLink.date_from);
-    photosQuery = photosQuery.gte("log_date", shareLink.date_from);
-  }
-  if (shareLink.date_to) {
-    logsQuery = logsQuery.lte("log_date", shareLink.date_to);
-    photosQuery = photosQuery.lte("log_date", shareLink.date_to);
+
+  async function fetchAllScopedPhotos() {
+    const rows: Array<{
+      id: string;
+      user_id: string;
+      thumb_r2_key: string;
+      captured_at: string;
+      log_date: string;
+      captured_hour: number;
+      caption: string;
+      tags: string[];
+      width: number | null;
+      height: number | null;
+      size_bytes: number;
+    }> = [];
+    for (let from = 0; ; from += PAGE_SIZE) {
+      let query = admin
+        .from("photos")
+        .select(SHARE_PHOTO_COLUMNS)
+        .order("log_date", { ascending: false })
+        .order("captured_hour", { ascending: true })
+        .order("captured_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, from + PAGE_SIZE - 1)
+        .abortSignal(AbortSignal.timeout(SHARE_QUERY_TIMEOUT_MS));
+
+      if (shareLink!.scope_type === "intern" && shareLink!.target_user_id) {
+        query = query.eq("user_id", shareLink!.target_user_id);
+      }
+      if (shareLink!.date_from) {
+        query = query.gte("log_date", shareLink!.date_from);
+      }
+      if (shareLink!.date_to) {
+        query = query.lte("log_date", shareLink!.date_to);
+      }
+
+      const { data, error } = await query;
+      if (error) {
+        throw new Error(`Failed loading shared photos: ${error.message}`);
+      }
+      const batch = data ?? [];
+      rows.push(...batch);
+      if (batch.length < PAGE_SIZE) {
+        break;
+      }
+    }
+    return rows;
   }
 
   const profilesQuery =
@@ -245,46 +324,75 @@ export async function loadPublicShareView(
           .from("profiles")
           .select("id, full_name")
           .eq("id", shareLink.target_user_id)
-      : admin.from("profiles").select("id, full_name");
+          .abortSignal(AbortSignal.timeout(SHARE_QUERY_TIMEOUT_MS))
+      : admin
+          .from("profiles")
+          .select("id, full_name")
+          .abortSignal(AbortSignal.timeout(SHARE_QUERY_TIMEOUT_MS));
 
-  const [workspaceSettings, profilesRes, logsRes, photosRes] =
-    await Promise.all([
+  let workspaceSettings;
+  let profilesData: Array<{ id: string; full_name: string }>;
+  let rawLogs: Awaited<ReturnType<typeof fetchAllScopedLogs>>;
+  let rawPhotos: Awaited<ReturnType<typeof fetchAllScopedPhotos>>;
+
+  try {
+    const [settings, profilesRes, logs, photos] = await Promise.all([
       getPublicWorkspaceSettings(),
       profilesQuery,
-      logsQuery,
-      photosQuery,
+      fetchAllScopedLogs(),
+      fetchAllScopedPhotos(),
     ]);
 
-  const nameById = new Map(
-    (profilesRes.data ?? []).map((p) => [p.id, p.full_name]),
-  );
+    if (profilesRes.error) {
+      throw new Error(`Failed loading profiles: ${profilesRes.error.message}`);
+    }
 
-  const rawPhotos = photosRes.data ?? [];
-  const keysToSign: string[] = [];
-  for (const row of rawPhotos) {
-    keysToSign.push(row.thumb_r2_key, row.r2_key);
+    workspaceSettings = settings;
+    profilesData = profilesRes.data ?? [];
+    rawLogs = logs;
+    rawPhotos = photos;
+  } catch (error) {
+    console.error("Failed loading public share view:", error);
+    return { status: "error" };
   }
 
+  const nameById = new Map(profilesData.map((p) => [p.id, p.full_name]));
+
+  // Sign thumbnails only on SSR; full-resolution URLs are fetched lazily via
+  // POST /api/media/sign (with shareToken) when opening the lightbox so large
+  // team shares stay fast and never thrash the signed-URL cache.
+  const thumbKeys = rawPhotos.map((row) => row.thumb_r2_key);
+
   let signedMap: Record<string, string> = {};
-  if (keysToSign.length > 0) {
+  if (thumbKeys.length > 0) {
     try {
-      signedMap = await presignPhotoReadBatch(keysToSign);
+      signedMap = await presignPhotoReadBatch(thumbKeys);
     } catch (error) {
-      console.error("Failed to sign share view R2 URLs:", error);
+      console.error("Failed to sign share view thumbnails:", error);
     }
   }
 
   const allPhotos: TimelinePhotoItem[] = rawPhotos.map((row) => ({
-    ...row,
+    id: row.id,
+    user_id: row.user_id,
+    r2_key: "",
+    thumb_r2_key: "",
+    captured_at: row.captured_at,
+    log_date: row.log_date,
+    captured_hour: row.captured_hour,
+    caption: row.caption,
+    tags: row.tags,
+    width: row.width,
+    height: row.height,
+    size_bytes: row.size_bytes,
     authorName: nameById.get(row.user_id) ?? "Intern",
     thumbUrl: signedMap[row.thumb_r2_key],
-    fullUrl: signedMap[row.r2_key],
   }));
 
   const logsByDate = new Map<string, DailyLogSummaryItem[]>();
   let totalRenderedHours = 0;
 
-  for (const row of logsRes.data ?? []) {
+  for (const row of rawLogs) {
     const rendered = Number(row.rendered_hours);
     totalRenderedHours += rendered;
     const list = logsByDate.get(row.log_date) ?? [];
