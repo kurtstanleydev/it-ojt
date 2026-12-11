@@ -55,6 +55,9 @@ function readCachedSignedUrl(cacheKey: string, nowMs: number): string | null {
     signedUrlCache.delete(cacheKey);
     return null;
   }
+  // Refresh Map insertion order for true LRU retention of frequently viewed photos.
+  signedUrlCache.delete(cacheKey);
+  signedUrlCache.set(cacheKey, entry);
   return entry.url;
 }
 
@@ -175,7 +178,7 @@ export async function presignPhotoReadBatch(
     chunks.push(missingKeys.slice(i, i + SIGN_BATCH_CHUNK_SIZE));
   }
 
-  const chunkResults = await Promise.all(
+  const chunkResults = await Promise.allSettled(
     chunks.map((chunk) =>
       withTimeout(
         admin.storage
@@ -186,11 +189,17 @@ export async function presignPhotoReadBatch(
     ),
   );
 
-  for (const { data, error } of chunkResults) {
+  for (const outcome of chunkResults) {
+    if (outcome.status === "rejected") {
+      console.error("Storage signed URL chunk failed:", outcome.reason);
+      continue;
+    }
+    const { data, error } = outcome.value;
     if (error || !data) {
-      throw new Error(
+      console.error(
         `Failed to batch-sign storage URLs: ${error?.message ?? "unknown"}`,
       );
+      continue;
     }
 
     for (const entry of data) {

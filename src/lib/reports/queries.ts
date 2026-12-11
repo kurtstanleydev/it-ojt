@@ -84,14 +84,18 @@ export async function getReportPageData(params: {
 
   let logsQuery = supabase
     .from("daily_logs")
-    .select("*")
+    .select(
+      "id, user_id, log_date, time_in, time_out, break_minutes, rendered_hours, summary",
+    )
     .gte("log_date", bounds.dateFrom)
     .lte("log_date", bounds.dateTo)
     .order("log_date", { ascending: true });
 
   let photosQuery = supabase
     .from("photos")
-    .select("*")
+    .select(
+      "id, user_id, r2_key, thumb_r2_key, captured_at, log_date, captured_hour, caption, tags, width, height, size_bytes",
+    )
     .gte("log_date", bounds.dateFrom)
     .lte("log_date", bounds.dateTo)
     .order("log_date", { ascending: true })
@@ -103,9 +107,17 @@ export async function getReportPageData(params: {
     photosQuery = photosQuery.eq("user_id", filteredUserId);
   }
 
+  const selfMember: WorkspaceMemberSummary = {
+    id: currentProfile.id,
+    full_name: currentProfile.full_name,
+    role: currentProfile.role,
+    ojt_start_date: currentProfile.ojt_start_date,
+    required_hours: Number(currentProfile.required_hours),
+  };
+
   const [members, workspaceSettings, totalHours, logsRes, photosRes] =
     await Promise.all([
-      getWorkspaceMembers(),
+      scope === "team" ? getWorkspaceMembers() : Promise.resolve([selfMember]),
       getPublicWorkspaceSettings(),
       getInternTotalRenderedHours(progressTargetUserId),
       logsQuery,

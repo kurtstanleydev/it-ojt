@@ -18,7 +18,11 @@ import {
   type WeekTimelineModel,
 } from "@/lib/timeline/grouping";
 
-const MAX_THUMBS_PER_DAY_CARD = 6;
+const MAX_THUMBS_PER_DAY_CARD = 4;
+const DAILY_LOG_COLUMNS =
+  "id, user_id, log_date, time_in, time_out, break_minutes, rendered_hours, summary";
+const PHOTO_TIMELINE_COLUMNS =
+  "id, user_id, r2_key, thumb_r2_key, captured_at, log_date, captured_hour, caption, tags, width, height, size_bytes";
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -145,14 +149,14 @@ export async function getTimelinePageData(
 
   let logsQuery = supabase
     .from("daily_logs")
-    .select("*")
+    .select(DAILY_LOG_COLUMNS)
     .gte("log_date", range.monthStart)
     .lte("log_date", range.monthEnd)
     .order("log_date", { ascending: false });
 
   let photosQuery = supabase
     .from("photos")
-    .select("*")
+    .select(PHOTO_TIMELINE_COLUMNS)
     .gte("log_date", range.monthStart)
     .lte("log_date", range.monthEnd)
     .order("log_date", { ascending: false })
@@ -181,9 +185,18 @@ export async function getTimelinePageData(
     photosQuery = photosQuery.contains("tags", [tag]);
   }
 
+  const selfMember: WorkspaceMemberSummary = {
+    id: currentProfile.id,
+    full_name: currentProfile.full_name,
+    role: currentProfile.role,
+    ojt_start_date: currentProfile.ojt_start_date,
+    required_hours: Number(currentProfile.required_hours),
+  };
+
+  // Skip fetching the full team roster on default "My Docs" views.
   const [members, totalHours, logsRes, photosRes, periodTagsRes] =
     await Promise.all([
-      getWorkspaceMembers(),
+      scope === "team" ? getWorkspaceMembers() : Promise.resolve([selfMember]),
       getInternTotalRenderedHours(progressTargetUserId),
       logsQuery,
       photosQuery,
@@ -284,22 +297,26 @@ export async function getTimelinePageData(
 
 export async function getDayDetailPageData(params: {
   currentUserId: string;
+  currentUserName?: string;
   date: string;
   scope: TimelineScope;
   memberId: string | null;
 }): Promise<DayDetailPageData> {
-  const { currentUserId, date, scope, memberId } = params;
+  const { currentUserId, currentUserName, date, scope, memberId } = params;
   const validMemberId =
     scope === "team" && memberId && UUID_REGEX.test(memberId) ? memberId : null;
   const filteredUserId = scope === "mine" ? currentUserId : validMemberId;
 
   const supabase = await createServerSupabaseClient();
 
-  let logsQuery = supabase.from("daily_logs").select("*").eq("log_date", date);
+  let logsQuery = supabase
+    .from("daily_logs")
+    .select(DAILY_LOG_COLUMNS)
+    .eq("log_date", date);
 
   let photosQuery = supabase
     .from("photos")
-    .select("*")
+    .select(PHOTO_TIMELINE_COLUMNS)
     .eq("log_date", date)
     .order("captured_hour", { ascending: true })
     .order("captured_at", { ascending: true });
@@ -313,11 +330,14 @@ export async function getDayDetailPageData(params: {
   }
 
   const [members, logsRes, photosRes] = await Promise.all([
-    getWorkspaceMembers(),
+    scope === "team" ? getWorkspaceMembers() : Promise.resolve([]),
     logsQuery,
     photosQuery,
   ]);
   const memberById = new Map(members.map((m) => [m.id, m]));
+  const fallbackNameFor = (userId: string) =>
+    memberById.get(userId)?.full_name ??
+    (userId === currentUserId && currentUserName ? currentUserName : "Intern");
 
   if (logsRes.error) {
     console.error("Failed to fetch day logs:", logsRes.error.message);
@@ -329,7 +349,7 @@ export async function getDayDetailPageData(params: {
   const mappedLogs: DailyLogSummaryItem[] = (logsRes.data ?? []).map((row) => ({
     ...row,
     rendered_hours: Number(row.rendered_hours),
-    authorName: memberById.get(row.user_id)?.full_name ?? "Intern",
+    authorName: fallbackNameFor(row.user_id),
   }));
 
   const ownLog = mappedLogs.find((log) => log.user_id === currentUserId) ?? null;
@@ -351,7 +371,7 @@ export async function getDayDetailPageData(params: {
   const signedMap = await safeSignKeys(keysToSign);
   const allPhotos: TimelinePhotoItem[] = rawPhotos.map((row) => ({
     ...row,
-    authorName: memberById.get(row.user_id)?.full_name ?? "Intern",
+    authorName: fallbackNameFor(row.user_id),
     thumbUrl: signedMap[row.thumb_r2_key],
     fullUrl: signedMap[row.r2_key],
   }));
