@@ -10,11 +10,17 @@ interface DayCardProps {
   day: DayBucketModel;
   scope: TimelineScope;
   memberId: string | null;
+  todayManila?: string;
 }
 
 const PREVIEW_LIMIT = 6;
 
-export function DayCard({ day, scope, memberId }: DayCardProps) {
+export function DayCard({
+  day,
+  scope,
+  memberId,
+  todayManila,
+}: DayCardProps) {
   const params = new URLSearchParams();
   if (scope === "team") {
     params.set("scope", "team");
@@ -29,6 +35,7 @@ export function DayCard({ day, scope, memberId }: DayCardProps) {
   const overflowCount = Math.max(0, day.photoCount - PREVIEW_LIMIT);
   const firstSummary = day.logs.find((log) => log.summary.trim().length > 0);
   const isEmpty = day.logs.length === 0 && day.photoCount === 0;
+  const isToday = todayManila === day.date;
 
   return (
     <Link
@@ -36,10 +43,15 @@ export function DayCard({ day, scope, memberId }: DayCardProps) {
       className="surface-card hover-card group block p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-baseline gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground transition-colors duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-primary">
             {formatDayHeading(day.date)}
           </h3>
+          {isToday ? (
+            <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold tracking-wide text-primary-foreground">
+              Today
+            </span>
+          ) : null}
           <span className="font-mono text-xs text-muted-foreground tabular-nums">
             {day.date}
           </span>
@@ -92,6 +104,7 @@ export function DayCard({ day, scope, memberId }: DayCardProps) {
                     src={photo.thumbUrl}
                     alt={photo.caption || `Photo taken ${photo.log_date}`}
                     loading="lazy"
+                    decoding="async"
                     className="hover-scale-photo h-full w-full object-cover"
                   />
                 ) : (

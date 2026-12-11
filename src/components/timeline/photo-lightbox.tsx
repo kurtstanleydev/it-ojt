@@ -4,10 +4,9 @@ import {
   AlertCircle,
   ChevronLeft,
   ChevronRight,
+  Download,
   Loader2,
   Pencil,
-  Plus,
-  Save,
   Trash2,
   X,
 } from "lucide-react";
@@ -17,14 +16,12 @@ import {
   useRef,
   useState,
   type FormEvent,
-  type KeyboardEvent as ReactKeyboardEvent,
+  type TouchEvent as ReactTouchEvent,
 } from "react";
+import { PhotoEditForm } from "@/components/timeline/photo-edit-form";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { toManilaDateParts } from "@/lib/time";
 import type { TimelinePhotoItem } from "@/lib/timeline/grouping";
-import { cn } from "@/lib/utils";
 
 const FALLBACK_PRESETS = ["Development", "Testing", "Documentation", "Meeting", "Support"] as const;
 const MAX_TAGS = 10;
@@ -52,6 +49,7 @@ export function PhotoLightbox({
 }: PhotoLightboxProps) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const swipeRef = useRef<{ x: number; y: number; time: number } | null>(null);
   const photo = activeIndex !== null ? (photos[activeIndex] ?? null) : null;
 
   const [isEditing, setIsEditing] = useState(false);
@@ -93,6 +91,18 @@ export function PhotoLightbox({
     dialog.addEventListener("click", handleBackdropClick);
     return () => dialog.removeEventListener("click", handleBackdropClick);
   }, []);
+
+  useEffect(() => {
+    if (activeIndex === null) return;
+    const neighbors = [photos[activeIndex - 1], photos[activeIndex + 1]];
+    for (const neighbor of neighbors) {
+      if (neighbor?.fullUrl) {
+        const img = new window.Image();
+        img.decoding = "async";
+        img.src = neighbor.fullUrl;
+      }
+    }
+  }, [activeIndex, photos]);
 
   useEffect(() => {
     if (activeIndex === null) return;
@@ -156,13 +166,6 @@ export function PhotoLightbox({
     setCustomTagInput("");
   }
 
-  function handleCustomTagKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      handleAddCustomTag();
-    }
-  }
-
   function stepPhoto(delta: -1 | 1) {
     if (activeIndex === null) return;
     const next = activeIndex + delta;
@@ -173,15 +176,44 @@ export function PhotoLightbox({
     onNavigate(next);
   }
 
+  function handleTouchStart(event: ReactTouchEvent<HTMLDivElement>) {
+    if (event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    if (!touch) return;
+    swipeRef.current = { x: touch.clientX, y: touch.clientY, time: Date.now() };
+  }
+
+  function handleTouchEnd(event: ReactTouchEvent<HTMLDivElement>) {
+    const start = swipeRef.current;
+    swipeRef.current = null;
+    if (!start || event.changedTouches.length === 0) return;
+    const end = event.changedTouches[0];
+    if (!end) return;
+    const dx = end.clientX - start.x;
+    const dy = end.clientY - start.y;
+    if (Math.abs(dx) < Math.abs(dy) * 1.2) return;
+    const elapsed = Math.max(1, Date.now() - start.time);
+    const velocity = Math.abs(dx) / elapsed;
+    if (Math.abs(dx) >= 56 || velocity > 0.25) {
+      stepPhoto(dx < 0 ? 1 : -1);
+    }
+  }
+
   async function handleSaveEdit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!photo) return;
+    const safeTime = /^\d{2}:\d{2}$/.test(timeValue) ? timeValue : "00:00";
+    const parsedDate = new Date(`${logDate}T${safeTime}:00+08:00`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(logDate) || Number.isNaN(parsedDate.getTime())) {
+      setErrorMessage("Enter a valid date and time.");
+      return;
+    }
+
     setIsMutating(true);
     setErrorMessage("");
 
     try {
-      const safeTime = /^\d{2}:\d{2}$/.test(timeValue) ? timeValue : "00:00";
-      const capturedAt = new Date(`${logDate}T${safeTime}:00+08:00`).toISOString();
+      const capturedAt = parsedDate.toISOString();
       const response = await fetch(`/api/photos/${photo.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -242,9 +274,6 @@ export function PhotoLightbox({
   const displayTime = displayParts
     ? `${displayParts.timeHHmm.slice(0, 2)}:${displayParts.timeHHmm.slice(2, 4)}`
     : "";
-  const customTags = tags.filter(
-    (item) => !effectivePresets.some((p) => p.toLowerCase() === item.toLowerCase()),
-  );
 
   return (
     <dialog
@@ -258,11 +287,11 @@ export function PhotoLightbox({
         onClose();
       }}
       aria-label="Photo details"
-      className="m-auto max-h-[92vh] w-[min(96vw,56rem)] overflow-y-auto rounded-lg border border-border bg-card p-0 text-foreground shadow-xl"
+      className="m-auto max-h-[92vh] w-[min(96vw,56rem)] overflow-y-auto rounded-2xl border border-border/80 bg-surface p-0 text-foreground shadow-2xl"
     >
       {photo ? (
         <div className="flex flex-col">
-          <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+          <div className="flex items-center justify-between gap-2 border-b border-border/80 px-4 py-3">
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-foreground">
                 {photo.authorName ?? "Intern"}
@@ -273,6 +302,25 @@ export function PhotoLightbox({
               </p>
             </div>
             <div className="flex items-center gap-1">
+              {photo.fullUrl ? (
+                <Button
+                  asChild
+                  variant="outline"
+                  size="icon"
+                  className="h-10 w-10 rounded-xl sm:h-9 sm:w-9"
+                >
+                  <a
+                    href={photo.fullUrl}
+                    download={`${displayParts?.logDate ?? photo.log_date}_${displayParts?.timeHHmm ?? "photo"}.webp`}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="Download photo"
+                    title="Download photo"
+                  >
+                    <Download className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 variant="outline"
@@ -280,6 +328,7 @@ export function PhotoLightbox({
                 disabled={activeIndex === null || activeIndex <= 0}
                 onClick={() => stepPhoto(-1)}
                 aria-label="Previous photo"
+                className="h-10 w-10 rounded-xl sm:h-9 sm:w-9"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </Button>
@@ -290,6 +339,7 @@ export function PhotoLightbox({
                 disabled={activeIndex === null || activeIndex >= photos.length - 1}
                 onClick={() => stepPhoto(1)}
                 aria-label="Next photo"
+                className="h-10 w-10 rounded-xl sm:h-9 sm:w-9"
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </Button>
@@ -299,19 +349,26 @@ export function PhotoLightbox({
                 size="icon"
                 onClick={() => dialogRef.current?.close()}
                 aria-label="Close lightbox"
+                className="h-10 w-10 rounded-xl sm:h-9 sm:w-9"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
           </div>
 
-          <div className="flex max-h-[60vh] items-center justify-center bg-zinc-950 p-2 sm:p-4">
+          <div
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+            className="flex max-h-[62vh] min-h-[240px] items-center justify-center bg-zinc-950 p-2 sm:p-4"
+          >
             {photo.fullUrl || photo.thumbUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
+                key={photo.id}
                 src={photo.fullUrl ?? photo.thumbUrl}
                 alt={photo.caption || `Photo from ${photo.log_date}`}
-                className="max-h-[56vh] w-auto max-w-full rounded object-contain"
+                decoding="async"
+                className="max-h-[58vh] w-auto max-w-full rounded-lg object-contain"
               />
             ) : (
               <div className="py-16 text-sm text-zinc-400">Image unavailable</div>
@@ -330,99 +387,23 @@ export function PhotoLightbox({
             ) : null}
 
             {isEditing ? (
-              <form onSubmit={handleSaveEdit} className="space-y-3.5">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <Label htmlFor="lb-date" className="text-xs text-muted-foreground">Date</Label>
-                    <Input id="lb-date" type="date" required value={logDate} onChange={(e) => setLogDate(e.target.value)} className="font-mono text-xs tabular-nums" />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="lb-time" className="text-xs text-muted-foreground">Time</Label>
-                    <Input id="lb-time" type="time" required value={timeValue} onChange={(e) => setTimeValue(e.target.value)} className="font-mono text-xs tabular-nums" />
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <Label htmlFor="lb-caption" className="text-xs text-muted-foreground">Caption</Label>
-                  <Input id="lb-caption" type="text" maxLength={500} value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Add a caption..." />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="lb-custom-tag" className="text-xs text-muted-foreground">
-                    Tags ({tags.length}/{MAX_TAGS})
-                  </Label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {effectivePresets.map((preset) => {
-                      const selected = tags.some((t) => t.toLowerCase() === preset.toLowerCase());
-                      return (
-                        <button
-                          key={preset}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => toggleTag(preset)}
-                          className={cn(
-                            "min-h-9 rounded-md border px-2.5 text-xs font-medium transition-[transform,colors] duration-150 active:scale-[0.97] sm:min-h-8",
-                            selected
-                              ? "border-primary bg-primary text-primary-foreground"
-                              : "border-border bg-secondary text-muted-foreground hover:text-foreground",
-                          )}
-                        >
-                          {preset}
-                        </button>
-                      );
-                    })}
-                    {customTags.map((custom) => (
-                      <button
-                        key={custom}
-                        type="button"
-                        onClick={() => toggleTag(custom)}
-                        className="inline-flex min-h-9 items-center gap-1 rounded-md border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground transition-[transform,opacity] duration-150 active:scale-[0.97] sm:min-h-8"
-                      >
-                        {custom}
-                        <X className="h-3 w-3" aria-hidden="true" />
-                      </button>
-                    ))}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      id="lb-custom-tag"
-                      type="text"
-                      maxLength={32}
-                      value={customTagInput}
-                      onChange={(e) => setCustomTagInput(e.target.value)}
-                      onKeyDown={handleCustomTagKeyDown}
-                      disabled={tags.length >= MAX_TAGS}
-                      placeholder="Custom tag..."
-                      className="h-9 text-xs"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={tags.length >= MAX_TAGS || !customTagInput.trim()}
-                      onClick={handleAddCustomTag}
-                      className="h-9 shrink-0"
-                    >
-                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                      Add
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-end gap-2 pt-1">
-                  <Button type="button" variant="outline" onClick={() => setIsEditing(false)} disabled={isMutating}>
-                    Cancel
-                  </Button>
-                  <Button type="submit" disabled={isMutating}>
-                    {isMutating ? (
-                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <Save className="h-4 w-4" aria-hidden="true" />
-                    )}
-                    Save
-                  </Button>
-                </div>
-              </form>
+              <PhotoEditForm
+                logDate={logDate}
+                timeValue={timeValue}
+                caption={caption}
+                tags={tags}
+                customTagInput={customTagInput}
+                effectivePresets={effectivePresets}
+                isMutating={isMutating}
+                onLogDateChange={setLogDate}
+                onTimeValueChange={setTimeValue}
+                onCaptionChange={setCaption}
+                onToggleTag={toggleTag}
+                onCustomTagInputChange={setCustomTagInput}
+                onAddCustomTag={handleAddCustomTag}
+                onCancel={() => setIsEditing(false)}
+                onSubmit={handleSaveEdit}
+              />
             ) : (
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="space-y-2">

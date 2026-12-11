@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ShareLinkListItem } from "@/lib/share/share-service";
+import { toManilaDateParts } from "@/lib/time";
 import type { WorkspaceMemberSummary } from "@/lib/timeline/queries";
 
 interface ShareLinkManagerProps {
@@ -21,16 +22,20 @@ interface ShareLinkManagerProps {
   isAdmin: boolean;
   members: WorkspaceMemberSummary[];
   initialLinks: ShareLinkListItem[];
+  serverNowMs: number;
 }
 
-function getLinkStatus(link: ShareLinkListItem): {
+function getLinkStatus(
+  link: ShareLinkListItem,
+  nowMs: number,
+): {
   label: string;
   tone: "active" | "revoked" | "expired";
 } {
   if (link.revoked_at) {
     return { label: "Revoked", tone: "revoked" };
   }
-  if (link.expires_at && Date.parse(link.expires_at) <= Date.now()) {
+  if (link.expires_at && Date.parse(link.expires_at) <= nowMs) {
     return { label: "Expired", tone: "expired" };
   }
   return { label: "Active", tone: "active" };
@@ -41,6 +46,7 @@ export function ShareLinkManager({
   isAdmin,
   members,
   initialLinks,
+  serverNowMs,
 }: ShareLinkManagerProps) {
   const router = useRouter();
   const [label, setLabel] = useState("");
@@ -50,14 +56,23 @@ export function ShareLinkManager({
   const [dateTo, setDateTo] = useState("");
   const [expiresInDays, setExpiresInDays] = useState("30");
 
+  const [optimisticRevokedIds, setOptimisticRevokedIds] = useState<string[]>(
+    [],
+  );
   const [createdUrl, setCreatedUrl] = useState<string | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
 
-  const activeCount = initialLinks.filter(
-    (link) => getLinkStatus(link).tone === "active",
+  const links = initialLinks.map((item) =>
+    optimisticRevokedIds.includes(item.id) && !item.revoked_at
+      ? { ...item, revoked_at: "optimistic" }
+      : item,
+  );
+
+  const activeCount = links.filter(
+    (link) => getLinkStatus(link, serverNowMs).tone === "active",
   ).length;
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
@@ -112,6 +127,9 @@ export function ShareLinkManager({
   async function handleRevoke(linkId: string) {
     setRevokingId(linkId);
     setErrorMessage("");
+    setOptimisticRevokedIds((prev) =>
+      prev.includes(linkId) ? prev : [...prev, linkId],
+    );
 
     try {
       const response = await fetch(`/api/share-links/${linkId}`, {
@@ -120,6 +138,7 @@ export function ShareLinkManager({
       const payload = (await response.json()) as { error?: string };
 
       if (!response.ok) {
+        setOptimisticRevokedIds((prev) => prev.filter((id) => id !== linkId));
         setErrorMessage(payload.error ?? "Unable to revoke share link.");
         setRevokingId(null);
         return;
@@ -128,6 +147,7 @@ export function ShareLinkManager({
       setRevokingId(null);
       router.refresh();
     } catch {
+      setOptimisticRevokedIds((prev) => prev.filter((id) => id !== linkId));
       setErrorMessage("Network error while revoking share link.");
       setRevokingId(null);
     }
@@ -137,13 +157,17 @@ export function ShareLinkManager({
     if (!createdUrl) {
       return;
     }
-    await navigator.clipboard.writeText(createdUrl);
-    setCopiedUrl(true);
-    setTimeout(() => setCopiedUrl(false), 2000);
+    try {
+      await navigator.clipboard.writeText(createdUrl);
+      setCopiedUrl(true);
+      setTimeout(() => setCopiedUrl(false), 2000);
+    } catch {
+      setErrorMessage("Clipboard access blocked. Copy the link directly from the field.");
+    }
   }
 
   return (
-    <section className="space-y-5 rounded-xl border border-border bg-card p-5 sm:p-6">
+    <section className="surface-card space-y-5 p-5 sm:p-6">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Link2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
@@ -335,14 +359,17 @@ export function ShareLinkManager({
         </div>
       ) : null}
 
-      {initialLinks.length > 0 ? (
+      {links.length > 0 ? (
         <div className="space-y-2 border-t border-border pt-4">
-          {initialLinks.map((link) => {
-            const status = getLinkStatus(link);
+          {links.map((link) => {
+            const status = getLinkStatus(link, serverNowMs);
+            const expiryDateManila = link.expires_at
+              ? toManilaDateParts(link.expires_at).logDate
+              : null;
             return (
               <div
                 key={link.id}
-                className="flex flex-col gap-3 rounded-lg border border-border bg-background p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 rounded-xl border border-border/80 bg-canvas p-3.5 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -366,8 +393,8 @@ export function ShareLinkManager({
                     {link.date_from || link.date_to
                       ? ` · ${link.date_from ?? "Start"} to ${link.date_to ?? "Latest"}`
                       : " · All dates"}
-                    {link.expires_at
-                      ? ` · Exp ${link.expires_at.slice(0, 10)}`
+                    {expiryDateManila
+                      ? ` · Exp ${expiryDateManila}`
                       : " · No expiry"}
                   </p>
                 </div>

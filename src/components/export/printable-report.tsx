@@ -19,7 +19,7 @@ export function PrintableReport({
   const supervisorName = report.supervisorName.trim();
 
   return (
-    <article className="space-y-8 rounded-lg border border-border bg-card p-6 print:border-0 print:bg-white print:p-0 sm:p-8">
+    <article className="surface-card space-y-8 p-6 print:rounded-none print:border-0 print:bg-white print:p-0 print:shadow-none sm:p-8">
       <header className="space-y-5 border-b-2 border-foreground/80 pb-5 print:border-zinc-900">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1">
@@ -225,6 +225,8 @@ export function PrintableReport({
                                 photo.caption ||
                                 `Documentation photo at ${timeLabel}`
                               }
+                              loading="lazy"
+                              decoding="async"
                               className="h-full w-full object-cover"
                             />
                           ) : null}

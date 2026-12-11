@@ -73,6 +73,18 @@ export function SharedGallery({
   }, []);
 
   useEffect(() => {
+    if (activeIndex === null) return;
+    const neighbors = [allPhotos[activeIndex - 1], allPhotos[activeIndex + 1]];
+    for (const neighbor of neighbors) {
+      if (neighbor?.fullUrl) {
+        const img = new window.Image();
+        img.decoding = "async";
+        img.src = neighbor.fullUrl;
+      }
+    }
+  }, [activeIndex, allPhotos]);
+
+  useEffect(() => {
     if (activeIndex === null) {
       return;
     }
@@ -103,7 +115,7 @@ export function SharedGallery({
 
   if (days.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-border bg-card px-6 py-12 text-center">
+      <div className="rounded-2xl border border-dashed border-border/90 bg-subtle/40 px-6 py-12 text-center">
         <p className="text-sm font-medium text-foreground">
           No logs or photos in this shared range.
         </p>
@@ -124,11 +136,11 @@ export function SharedGallery({
         {days.map((day) => (
           <article
             key={day.date}
-            className="print-break-avoid space-y-4 rounded-lg border border-border bg-card p-4 sm:p-5"
+            className="surface-card print-break-avoid space-y-4 p-4 sm:p-5"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/75 pb-3">
               <div className="flex items-baseline gap-2">
-                <h2 className="text-base font-semibold tracking-tight text-foreground">
+                <h2 className="text-base font-semibold tracking-[-0.015em] text-foreground">
                   {formatDayHeading(day.date)}
                 </h2>
                 <span className="font-mono text-xs text-muted-foreground tabular-nums">
@@ -136,9 +148,9 @@ export function SharedGallery({
                 </span>
               </div>
               <div className="flex items-center gap-2.5 font-mono text-xs text-muted-foreground tabular-nums">
-                <span className="inline-flex items-center gap-1 rounded border border-border bg-secondary px-2 py-0.5 font-semibold text-foreground">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-0.5 font-semibold text-primary">
                   <Clock3
-                    className="h-3.5 w-3.5 text-primary"
+                    className="h-3.5 w-3.5"
                     aria-hidden="true"
                   />
                   {day.renderedHours.toFixed(2)} hrs
@@ -199,9 +211,9 @@ export function SharedGallery({
                             key={photo.id}
                             type="button"
                             onClick={() => setActivePhotoId(photo.id)}
-                            className="group overflow-hidden rounded-lg border border-border bg-background text-left transition-[transform,border-color] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/30"
+                            className="pressable group overflow-hidden rounded-xl border border-border/80 bg-canvas text-left shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/45 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-[var(--shadow-card-hover)]"
                           >
-                            <div className="relative aspect-square overflow-hidden bg-secondary">
+                            <div className="relative aspect-[4/3] overflow-hidden bg-subtle">
                               {photo.thumbUrl ? (
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img
@@ -211,10 +223,11 @@ export function SharedGallery({
                                     `Photo from ${day.date} at ${timeLabel}`
                                   }
                                   loading="lazy"
-                                  className="h-full w-full object-cover transition-transform duration-200 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.02]"
+                                  decoding="async"
+                                  className="h-full w-full object-cover transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]"
                                 />
                               ) : null}
-                              <span className="absolute bottom-1.5 left-1.5 rounded bg-zinc-950/75 px-1.5 py-0.5 font-mono text-[11px] font-medium text-white tabular-nums">
+                              <span className="absolute bottom-1.5 left-1.5 rounded-md bg-zinc-950/75 px-1.5 py-0.5 font-mono text-[11px] font-medium text-white backdrop-blur-[2px] tabular-nums">
                                 {timeLabel}
                               </span>
                             </div>
@@ -249,7 +262,7 @@ export function SharedGallery({
         {...({ closedby: "any" } as Record<string, string>)}
         onClose={() => setActivePhotoId(null)}
         aria-label="Shared photo viewer"
-        className="m-auto max-h-[92vh] w-[min(96vw,54rem)] overflow-y-auto rounded-lg border border-border bg-card p-0 text-foreground shadow-xl"
+        className="m-auto max-h-[92vh] w-[min(96vw,54rem)] overflow-y-auto rounded-2xl border border-border/80 bg-surface p-0 text-foreground shadow-2xl"
       >
         {activePhoto ? (
           <div>
@@ -320,9 +333,11 @@ export function SharedGallery({
               {activePhoto.fullUrl || activePhoto.thumbUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
+                  key={activePhoto.id}
                   src={activePhoto.fullUrl ?? activePhoto.thumbUrl}
                   alt={activePhoto.caption || "Shared documentation photo"}
-                  className="max-h-[60vh] w-auto max-w-full rounded object-contain"
+                  decoding="async"
+                  className="max-h-[60vh] w-auto max-w-full rounded-lg object-contain"
                 />
               ) : null}
             </div>

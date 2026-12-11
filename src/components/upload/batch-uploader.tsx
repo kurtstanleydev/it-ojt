@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { UploadDropzone } from "@/components/upload/dropzone";
 import {
+  OJT_TAG_PRESETS,
   UploadItemCard,
   type UploadQueueItem,
 } from "@/components/upload/upload-item-card";
@@ -32,6 +33,7 @@ interface PresignApiResponse {
 
 interface BatchUploaderProps {
   presetTags?: string[];
+  fallbackDate?: string | null;
 }
 
 function buildManilaCapturedAtIso(logDate: string, timeValue: string): string {
@@ -42,7 +44,10 @@ function buildManilaCapturedAtIso(logDate: string, timeValue: string): string {
     : parsed.toISOString();
 }
 
-export function BatchUploader({ presetTags }: BatchUploaderProps) {
+export function BatchUploader({
+  presetTags,
+  fallbackDate = null,
+}: BatchUploaderProps) {
   const router = useRouter();
   const [items, setItems] = useState<UploadQueueItem[]>([]);
   const [isRunningBatch, setIsRunningBatch] = useState(false);
@@ -71,13 +76,15 @@ export function BatchUploader({ presetTags }: BatchUploaderProps) {
           previewUrlsRef.current.set(id, previewUrl);
         }
 
+        const useFallbackDate = extracted.source !== "exif" && fallbackDate;
+
         return {
           id,
           file,
           previewUrl,
-          logDate: extracted.logDate,
+          logDate: useFallbackDate ? fallbackDate : extracted.logDate,
           timeValue: extracted.timeValue,
-          timeSource: extracted.source,
+          timeSource: useFallbackDate ? "manual" : extracted.source,
           caption: "",
           tags: [],
           status: "ready",
@@ -260,6 +267,25 @@ export function BatchUploader({ presetTags }: BatchUploaderProps) {
     });
   }
 
+  function handleApplyTagToPending(tag: string) {
+    setItems((prev) =>
+      prev.map((item) => {
+        if (item.status !== "ready" && item.status !== "error") {
+          return item;
+        }
+        if (
+          item.tags.length >= 10 ||
+          item.tags.some((t) => t.toLowerCase() === tag.toLowerCase())
+        ) {
+          return item;
+        }
+        return { ...item, tags: [...item.tags, tag] };
+      }),
+    );
+  }
+
+  const activePresets =
+    presetTags && presetTags.length > 0 ? presetTags : OJT_TAG_PRESETS;
   const uploadedCount = items.filter((item) => item.status === "uploaded").length;
   const failedCount = items.filter((item) => item.status === "error").length;
   const actionableCount = items.filter(
@@ -363,6 +389,24 @@ export function BatchUploader({ presetTags }: BatchUploaderProps) {
               </Button>
             </div>
           </div>
+
+          {actionableCount >= 2 && !isRunningBatch ? (
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border/80 bg-subtle/45 px-3.5 py-2.5 text-xs">
+              <span className="mr-1 font-medium text-muted-foreground">
+                Tag all ({actionableCount}):
+              </span>
+              {activePresets.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => handleApplyTagToPending(preset)}
+                  className="pressable min-h-8 rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-muted-foreground shadow-[var(--shadow-card)] hover:border-primary/40 hover:text-primary sm:min-h-7"
+                >
+                  + {preset}
+                </button>
+              ))}
+            </div>
+          ) : null}
 
           {uploadedDates.length > 0 && !isRunningBatch ? (
             <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-status-success/30 bg-status-success/10 px-4 py-3 text-sm">

@@ -40,8 +40,8 @@ export default async function PublicSharePage({ params }: SharePageProps) {
         data-accent={settings.accent_preset}
         className="flex min-h-screen items-center justify-center bg-background px-4"
       >
-        <div className="w-full max-w-sm rounded-lg border border-border bg-card p-6 text-center">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-secondary text-destructive">
+        <div className="surface-card w-full max-w-sm p-6 text-center">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
             <ShieldAlert className="h-5 w-5" aria-hidden="true" />
           </div>
           <h1 className="mt-4 text-base font-semibold text-foreground">
@@ -67,10 +67,10 @@ export default async function PublicSharePage({ params }: SharePageProps) {
         expiresAt={result.expiresAt}
       />
 
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+      <main className="page-enter mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
         <section
           aria-label="Shared documentation summary"
-          className="grid grid-cols-1 divide-y divide-border rounded-lg border border-border bg-card sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+          className="surface-card grid grid-cols-1 divide-y divide-border/80 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
         >
           <div className="p-4">
             <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">

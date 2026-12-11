@@ -24,6 +24,7 @@ export default async function SettingsPage() {
   ]);
 
   const isAdmin = profile.role === "admin";
+  const serverNowMs = new Date().getTime();
 
   return (
     <div className="page-enter max-w-3xl space-y-6">
@@ -52,6 +53,7 @@ export default async function SettingsPage() {
             isAdmin={isAdmin}
             members={members}
             initialLinks={shareLinks}
+            serverNowMs={serverNowMs}
           />
         }
         workspacePanel={

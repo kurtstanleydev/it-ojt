@@ -7,11 +7,41 @@ export const metadata: Metadata = {
   title: "Upload Photos · IT OJT Documentation",
 };
 
-export default async function UploadPage() {
-  const [, settings] = await Promise.all([
+interface UploadPageProps {
+  searchParams: Promise<{ date?: string }>;
+}
+
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseOptionalDate(raw: string | undefined): string | null {
+  if (!raw || !DATE_REGEX.test(raw)) {
+    return null;
+  }
+  const [y, m, d] = raw.split("-").map(Number);
+  if (!y || !m || !d) {
+    return null;
+  }
+  const probe = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  return probe.getUTCFullYear() === y &&
+    probe.getUTCMonth() === m - 1 &&
+    probe.getUTCDate() === d
+    ? raw
+    : null;
+}
+
+export default async function UploadPage({ searchParams }: UploadPageProps) {
+  const [, settings, query] = await Promise.all([
     requireWorkspaceMember(),
     getPublicWorkspaceSettings(),
+    searchParams,
   ]);
 
-  return <BatchUploader presetTags={settings.preset_tags} />;
+  const fallbackDate = parseOptionalDate(query.date);
+
+  return (
+    <BatchUploader
+      presetTags={settings.preset_tags}
+      fallbackDate={fallbackDate}
+    />
+  );
 }

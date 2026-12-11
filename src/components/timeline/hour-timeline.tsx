@@ -62,15 +62,20 @@ export function HourTimeline({
 
   if (hourBuckets.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card px-6 py-10 text-center">
-        <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-secondary text-muted-foreground">
-          <Camera className="h-4 w-4" aria-hidden="true" />
+      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/90 bg-subtle/40 px-6 py-12 text-center">
+        <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent-soft text-primary">
+          <Camera className="h-5 w-5" aria-hidden="true" />
         </div>
-        <p className="mt-3 text-sm font-medium text-foreground">
+        <p className="mt-3.5 text-sm font-semibold text-foreground">
           No photos for {date}
         </p>
-        <Button asChild variant="outline" size="sm" className="mt-3 min-h-11 sm:min-h-9">
-          <Link href="/upload">Upload photos</Link>
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="mt-4 min-h-11 rounded-xl sm:min-h-9"
+        >
+          <Link href={`/upload?date=${date}`}>Upload photos</Link>
         </Button>
       </div>
     );
@@ -93,12 +98,12 @@ export function HourTimeline({
               </span>
             </div>
 
-            <div className="relative border-l border-border pl-3.5 sm:pl-5">
+            <div className="relative border-l border-border/85 pl-3.5 sm:pl-5">
               <span
                 aria-hidden="true"
-                className="absolute -left-[4.5px] top-2 hidden h-2 w-2 rounded-full border border-primary bg-background sm:block"
+                className="absolute -left-[5px] top-1.5 hidden h-2.5 w-2.5 rounded-full border-2 border-primary bg-canvas sm:block"
               />
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {bucket.photos.map((photo) => {
                   const { timeHHmm } = toManilaDateParts(photo.captured_at);
                   const formattedTime = `${timeHHmm.slice(0, 2)}:${timeHHmm.slice(2, 4)}`;
@@ -107,7 +112,7 @@ export function HourTimeline({
                       key={photo.id}
                       type="button"
                       onClick={() => setActivePhotoId(photo.id)}
-                      className="group relative aspect-square overflow-hidden rounded-lg border border-border bg-secondary text-left transition-[transform,border-color] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/50"
+                      className="pressable group relative aspect-[4/3] overflow-hidden rounded-xl border border-border/80 bg-subtle text-left shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/45 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-[var(--shadow-card-hover)]"
                     >
                       {photo.thumbUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -117,7 +122,8 @@ export function HourTimeline({
                             photo.caption || `Photo captured at ${formattedTime}`
                           }
                           loading="lazy"
-                          className="h-full w-full object-cover transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]"
+                          decoding="async"
+                          className="h-full w-full object-cover transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]"
                         />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
@@ -126,11 +132,11 @@ export function HourTimeline({
                       )}
 
                       <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 flex items-center justify-between gap-1">
-                        <span className="rounded bg-zinc-950/75 px-1.5 py-0.5 font-mono text-[11px] font-medium text-white tabular-nums">
+                        <span className="rounded-md bg-zinc-950/75 px-1.5 py-0.5 font-mono text-[11px] font-medium text-white backdrop-blur-[2px] tabular-nums">
                           {formattedTime}
                         </span>
                         {scope === "team" && photo.authorName ? (
-                          <span className="max-w-28 truncate rounded bg-zinc-950/75 px-1.5 py-0.5 text-[11px] font-medium text-white">
+                          <span className="max-w-28 truncate rounded-md bg-zinc-950/75 px-1.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-[2px]">
                             {photo.authorName}
                           </span>
                         ) : null}

@@ -161,16 +161,16 @@ export function UploadItemCard({
   return (
     <article
       className={cn(
-        "rounded-lg border bg-card p-3.5 transition-colors duration-150 sm:p-4",
+        "surface-card p-3.5 transition-colors duration-150 sm:p-4",
         item.status === "error"
-          ? "border-destructive/40"
+          ? "border-destructive/45"
           : item.status === "uploaded"
-            ? "border-status-success/35"
-            : "border-border",
+            ? "border-status-success/40"
+            : undefined,
       )}
     >
       <div className="flex flex-col gap-3.5 sm:flex-row">
-        <div className="relative h-36 w-full shrink-0 overflow-hidden rounded-lg border border-border bg-secondary sm:h-28 sm:w-28">
+        <div className="relative h-36 w-full shrink-0 overflow-hidden rounded-xl border border-border/80 bg-subtle sm:h-28 sm:w-28">
           {item.previewUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -342,10 +342,10 @@ export function UploadItemCard({
                     aria-pressed={selected}
                     onClick={() => toggleTag(preset)}
                     className={cn(
-                      "min-h-11 rounded-md border px-2.5 text-xs font-medium transition-[transform,color,background-color,border-color] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 sm:min-h-8",
+                      "min-h-11 rounded-lg border px-2.5 text-xs font-medium transition-[transform,color,background-color,border-color] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 sm:min-h-8",
                       selected
                         ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border bg-secondary text-muted-foreground hover:text-foreground",
+                        : "border-border bg-subtle text-muted-foreground hover:text-foreground",
                     )}
                   >
                     {preset}

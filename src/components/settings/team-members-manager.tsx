@@ -99,7 +99,7 @@ function MemberRow({ member, isCurrentUser, isLastAdmin }: MemberRowProps) {
   return (
     <form
       onSubmit={handleSave}
-      className="space-y-3 rounded-lg border border-border bg-background p-3.5"
+      className="space-y-3 rounded-xl border border-border/80 bg-canvas p-3.5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -146,7 +146,7 @@ function MemberRow({ member, isCurrentUser, isLastAdmin }: MemberRowProps) {
                   setRole(option);
                   setSavedNotice(false);
                 }}
-                className={`min-h-9 rounded-md px-3 text-xs font-medium capitalize transition-[transform,colors] duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45 ${
+                className={`min-h-9 rounded-md px-3 text-xs font-medium capitalize transition-[transform,color,background-color,border-color] duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45 ${
                   active
                     ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground"
@@ -241,7 +241,7 @@ export function TeamMembersManager({
   const adminCount = members.filter((member) => member.role === "admin").length;
 
   return (
-    <section className="space-y-4 rounded-xl border border-border bg-card p-5 sm:p-6">
+    <section className="surface-card space-y-4 p-5 sm:p-6">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Users className="h-4 w-4 text-muted-foreground" aria-hidden="true" />

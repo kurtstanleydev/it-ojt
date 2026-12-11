@@ -11,9 +11,15 @@ interface WeekGroupProps {
   week: WeekGroupModel;
   scope: TimelineScope;
   memberId: string | null;
+  todayManila?: string;
 }
 
-export function WeekGroup({ week, scope, memberId }: WeekGroupProps) {
+export function WeekGroup({
+  week,
+  scope,
+  memberId,
+  todayManila,
+}: WeekGroupProps) {
   const weekParams = new URLSearchParams({
     view: "week",
     week: week.isoWeekStart,
@@ -73,6 +79,7 @@ export function WeekGroup({ week, scope, memberId }: WeekGroupProps) {
               day={day}
               scope={scope}
               memberId={memberId}
+              todayManila={todayManila}
             />
           ))}
         </div>

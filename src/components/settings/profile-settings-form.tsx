@@ -66,7 +66,7 @@ export function ProfileSettingsForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-5 rounded-xl border border-border bg-card p-5 sm:p-6"
+      className="surface-card space-y-5 p-5 sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">

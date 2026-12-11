@@ -12,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -89,6 +89,7 @@ export function WorkspaceCustomizationForm({
   const [accentPreset, setAccentPreset] = useState<AccentPreset>(
     initialSettings.accent_preset,
   );
+  const savedAccentRef = useRef<AccentPreset>(initialSettings.accent_preset);
   const [presetTags, setPresetTags] = useState<string[]>(
     initialSettings.preset_tags,
   );
@@ -96,6 +97,23 @@ export function WorkspaceCustomizationForm({
   const [isSaving, setIsSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+
+  useEffect(() => {
+    const accentHost = document.querySelector<HTMLElement>("[data-accent]");
+    if (!accentHost) {
+      return;
+    }
+    accentHost.setAttribute("data-accent", accentPreset);
+  }, [accentPreset]);
+
+  useEffect(() => {
+    return () => {
+      const accentHost = document.querySelector<HTMLElement>("[data-accent]");
+      if (accentHost) {
+        accentHost.setAttribute("data-accent", savedAccentRef.current);
+      }
+    };
+  }, []);
 
   function handleAddTag() {
     const cleaned = tagDraft.trim();
@@ -177,6 +195,7 @@ export function WorkspaceCustomizationForm({
         setDefaultRequiredHours(String(payload.settings.default_required_hours));
         setDefaultBreakMinutes(String(payload.settings.default_break_minutes));
         setAccentPreset(payload.settings.accent_preset);
+        savedAccentRef.current = payload.settings.accent_preset;
         setPresetTags(payload.settings.preset_tags);
       }
 
@@ -192,7 +211,7 @@ export function WorkspaceCustomizationForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-6 rounded-xl border border-border bg-card p-5 sm:p-6"
+      className="surface-card space-y-6 p-5 sm:p-6"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -325,10 +344,10 @@ export function WorkspaceCustomizationForm({
                 role="radio"
                 aria-checked={isSelected}
                 onClick={() => setAccentPreset(option.value)}
-                className={`flex min-h-11 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-[transform,colors,border-color] duration-150 active:scale-[0.97] ${
+                className={`flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-[transform,color,background-color,border-color] duration-150 active:scale-[0.97] ${
                   isSelected
-                    ? "border-primary bg-secondary text-foreground"
-                    : "border-border bg-background text-muted-foreground hover:border-foreground/30 hover:text-foreground"
+                    ? "border-primary bg-accent-soft text-foreground"
+                    : "border-border bg-canvas text-muted-foreground hover:border-foreground/30 hover:text-foreground"
                 }`}
               >
                 <span className="flex items-center gap-2">

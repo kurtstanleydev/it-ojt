@@ -11,6 +11,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DailyLogForm } from "@/components/daily-log/daily-log-form";
+import { DayMemberFilter } from "@/components/timeline/day-member-filter";
 import { HourTimeline } from "@/components/timeline/hour-timeline";
 import { Button } from "@/components/ui/button";
 import { requireWorkspaceMember } from "@/lib/auth/session";
@@ -81,7 +82,14 @@ export default async function DayDetailPage({
 
   const prevDate = addCalendarDays(date, -1);
   const nextDate = addCalendarDays(date, 1);
-  const ojtWeek = getOjtWeekNumber(profile.ojt_start_date, date);
+  const selectedMember =
+    scope === "team" && memberId
+      ? data.members.find((m) => m.id === memberId) ?? null
+      : null;
+  const ojtWeek = getOjtWeekNumber(
+    selectedMember ? selectedMember.ojt_start_date : profile.ojt_start_date,
+    date,
+  );
 
   function buildDayHref(targetDate: string, targetScope: TimelineScope) {
     const sp = new URLSearchParams();
@@ -133,7 +141,7 @@ export default async function DayDetailPage({
             </Link>
           </div>
           <Button asChild size="sm" className="min-h-10 rounded-xl sm:min-h-9">
-            <Link href="/upload">
+            <Link href={`/upload?date=${date}`}>
               <Upload className="h-4 w-4" aria-hidden="true" />
               Upload
             </Link>
@@ -179,6 +187,14 @@ export default async function DayDetailPage({
               All Team
             </Link>
           </div>
+
+          {scope === "team" && data.members.length > 1 ? (
+            <DayMemberFilter
+              date={date}
+              memberId={memberId}
+              members={data.members}
+            />
+          ) : null}
 
           <span className="inline-flex h-10 items-center gap-1.5 rounded-full bg-accent-soft px-3.5 font-mono text-xs font-semibold text-primary tabular-nums sm:h-9">
             <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />

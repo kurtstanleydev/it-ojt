@@ -2,8 +2,6 @@
 
 import {
   CalendarDays,
-  Camera,
-  CheckCircle2,
   FileText,
   Loader2,
   LogOut,
@@ -14,7 +12,9 @@ import {
 } from "lucide-react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { BrandMark } from "@/components/layout/brand-mark";
+import { SidebarProgressWidget } from "@/components/layout/sidebar-progress-widget";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Button } from "@/components/ui/button";
 import type { OjtProgressSummary } from "@/lib/timeline/grouping";
@@ -28,6 +28,7 @@ interface WorkspaceShellProps {
   role: ProfileRole;
   progress: OjtProgressSummary;
   currentOjtWeek: number | null;
+  todayManila: string;
   children: ReactNode;
 }
 
@@ -107,54 +108,6 @@ function NavIcon({
   );
 }
 
-function SidebarProgressRing({
-  percent,
-  isComplete,
-}: {
-  percent: number;
-  isComplete: boolean;
-}) {
-  const radius = 15;
-  const circumference = 2 * Math.PI * radius;
-  const clamped = Math.max(0, Math.min(100, percent));
-  const dashOffset = circumference * (1 - clamped / 100);
-
-  return (
-    <svg
-      width="38"
-      height="38"
-      viewBox="0 0 38 38"
-      className="-rotate-90"
-      aria-hidden="true"
-    >
-      <circle
-        cx="19"
-        cy="19"
-        r={radius}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.5"
-        className="text-border"
-      />
-      <circle
-        cx="19"
-        cy="19"
-        r={radius}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeDasharray={circumference}
-        strokeDashoffset={dashOffset}
-        className={cn(
-          "transition-[stroke-dashoffset] duration-300 ease-[var(--ease-out)]",
-          isComplete ? "text-status-success" : "text-primary",
-        )}
-      />
-    </svg>
-  );
-}
-
 export function WorkspaceNav({
   workspaceName,
   organizationName,
@@ -162,6 +115,7 @@ export function WorkspaceNav({
   role,
   progress,
   currentOjtWeek,
+  todayManila,
   children,
 }: WorkspaceShellProps) {
   const pathname = usePathname();
@@ -173,15 +127,37 @@ export function WorkspaceNav({
     getSidebarServerSnapshot,
   );
 
-  function toggleSidebar() {
-    const next = !collapsed;
+  const toggleSidebar = useCallback(() => {
+    const next = !getSidebarSnapshot();
     try {
       window.localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? "1" : "0");
     } catch {
       // Ignore storage write errors.
     }
     sidebarListeners.forEach((listener) => listener());
-  }
+  }, []);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== "[" || event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      event.preventDefault();
+      toggleSidebar();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [toggleSidebar]);
 
   const initials = getInitials(fullName);
 
@@ -202,8 +178,6 @@ export function WorkspaceNav({
       setIsSigningOut(false);
     }
   }
-
-  const roundedPercent = Math.round(progress.percentComplete);
 
   return (
     <div className="flex min-h-screen flex-col bg-sidebar text-foreground md:flex-row">
@@ -230,7 +204,7 @@ export function WorkspaceNav({
               className="group flex min-w-0 items-center gap-2.5 rounded-lg py-1 text-foreground transition-opacity hover:opacity-90"
             >
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
-                <Camera className="h-4 w-4" aria-hidden="true" />
+                <BrandMark className="h-[18px] w-[18px]" />
               </span>
               {!collapsed ? (
                 <div className="min-w-0">
@@ -249,8 +223,8 @@ export function WorkspaceNav({
             <button
               type="button"
               onClick={toggleSidebar}
-              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-label={collapsed ? "Expand sidebar ([)" : "Collapse sidebar ([)"}
+              title={collapsed ? "Expand sidebar ([)" : "Collapse sidebar ([)"}
               className="pressable inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {collapsed ? (
@@ -273,8 +247,8 @@ export function WorkspaceNav({
                   key={href}
                   href={href}
                   prefetch={true}
-                  title={collapsed ? label : undefined}
                   aria-current={active ? "page" : undefined}
+                  aria-label={collapsed ? label : undefined}
                   className={cn(
                     "group pressable relative flex items-center rounded-lg text-[13.5px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     collapsed
@@ -285,14 +259,25 @@ export function WorkspaceNav({
                       : "text-muted-foreground hover:bg-foreground/[0.045] hover:text-foreground",
                   )}
                 >
-                  {active && !collapsed ? (
+                  {active ? (
                     <span
                       aria-hidden="true"
-                      className="absolute left-0 h-4 w-[3px] rounded-r-full bg-primary"
+                      className={cn(
+                        "absolute left-0 w-[3px] rounded-r-full bg-primary",
+                        collapsed ? "h-3.5" : "h-4",
+                      )}
                     />
                   ) : null}
                   <NavIcon icon={icon} active={active} />
                   {!collapsed ? <span className="truncate">{label}</span> : null}
+                  {collapsed ? (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-[calc(100%+10px)] z-40 hidden whitespace-nowrap rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-medium text-foreground opacity-0 shadow-[var(--shadow-card-hover)] transition-[opacity,transform] duration-150 ease-[var(--ease-out)] -translate-x-1 [@media(hover:hover)_and_(pointer:fine)]:block [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100"
+                    >
+                      {label}
+                    </span>
+                  ) : null}
                 </Link>
               );
             })}
@@ -301,69 +286,12 @@ export function WorkspaceNav({
 
         {/* Bottom Dock: Live OJT Progress + User Profile */}
         <div className="flex flex-col gap-3 p-3">
-          {/* Pinned OJT Hours Summary */}
-          <Link
-            href="/"
-            prefetch={true}
-            title={`${progress.totalRendered.toFixed(1)} / ${progress.requiredHours.toFixed(0)} hrs (${roundedPercent}%)`}
-            className={cn(
-              "pressable block rounded-xl border border-border/80 bg-surface/90 shadow-[var(--shadow-card)] transition-colors hover:border-primary/30",
-              collapsed ? "mx-auto p-1.5" : "p-3",
-            )}
-          >
-            {collapsed ? (
-              <div className="relative flex h-[38px] w-[38px] items-center justify-center">
-                <SidebarProgressRing
-                  percent={progress.percentComplete}
-                  isComplete={progress.isComplete}
-                />
-                <span className="absolute font-mono text-[9px] font-semibold text-foreground tabular-nums">
-                  {roundedPercent}%
-                </span>
-              </div>
-            ) : (
-              <div>
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-                    {progress.isComplete ? (
-                      <CheckCircle2
-                        className="h-3.5 w-3.5 text-status-success"
-                        aria-hidden="true"
-                      />
-                    ) : null}
-                    {currentOjtWeek ? `OJT Week ${currentOjtWeek}` : "OJT Progress"}
-                  </span>
-                  <span className="font-mono text-[11px] font-semibold text-primary tabular-nums">
-                    {progress.percentComplete.toFixed(0)}%
-                  </span>
-                </div>
-
-                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-subtle">
-                  <div
-                    className={cn(
-                      "h-full rounded-full transition-[width] duration-300 ease-[var(--ease-out)] motion-reduce:transition-none",
-                      progress.isComplete ? "bg-status-success" : "bg-primary",
-                    )}
-                    style={{ width: `${progress.percentComplete}%` }}
-                  />
-                </div>
-
-                <div className="mt-2 flex items-center justify-between font-mono text-[11px] text-muted-foreground tabular-nums">
-                  <span>
-                    <strong className="font-semibold text-foreground">
-                      {progress.totalRendered.toFixed(1)}
-                    </strong>{" "}
-                    / {progress.requiredHours.toFixed(0)}h
-                  </span>
-                  <span>
-                    {progress.isComplete
-                      ? "Complete"
-                      : `${progress.remainingHours.toFixed(1)}h left`}
-                  </span>
-                </div>
-              </div>
-            )}
-          </Link>
+          <SidebarProgressWidget
+            progress={progress}
+            currentOjtWeek={currentOjtWeek}
+            todayManila={todayManila}
+            collapsed={collapsed}
+          />
 
           {/* Account Footer */}
           <div
@@ -432,7 +360,7 @@ export function WorkspaceNav({
           className="flex min-h-11 min-w-0 items-center gap-2.5 text-foreground"
         >
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
-            <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+            <BrandMark className="h-4 w-4" />
           </span>
           <span className="truncate text-sm font-semibold tracking-[-0.015em]">
             {workspaceName}

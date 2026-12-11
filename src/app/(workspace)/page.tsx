@@ -1,4 +1,4 @@
-import { CalendarDays, Plus, Upload } from "lucide-react";
+import { ArrowRight, CalendarDays, Plus, Sparkles, Upload } from "lucide-react";
 import Link from "next/link";
 import { HoursProgressBar } from "@/components/daily-log/hours-progress-bar";
 import { DayCard } from "@/components/timeline/day-card";
@@ -6,7 +6,7 @@ import { ScopeToolbar } from "@/components/timeline/scope-toolbar";
 import { WeekGroup } from "@/components/timeline/week-group";
 import { Button } from "@/components/ui/button";
 import { requireWorkspaceMember } from "@/lib/auth/session";
-import { getOjtWeekNumber, getTodayInManila } from "@/lib/time";
+import { getManilaGreeting, getOjtWeekNumber, getTodayInManila } from "@/lib/time";
 import {
   formatDateRangeLabel,
   formatMonthHeading,
@@ -106,11 +106,17 @@ export default async function WorkspaceHomePage({
       ? (data.monthModel?.monthPhotoCount ?? 0)
       : (data.weekModel?.weekPhotoCount ?? 0);
 
+  const firstName = profile.full_name.trim().split(/\s+/)[0] || "there";
+  const greeting = getManilaGreeting();
+
   return (
     <div className="page-enter space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-[28px]">
+          <p className="text-xs font-medium text-primary">
+            {greeting}, {firstName}
+          </p>
+          <h1 className="mt-0.5 text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-[28px]">
             Timeline
           </h1>
           <p className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">
@@ -144,6 +150,31 @@ export default async function WorkspaceHomePage({
         </div>
       </div>
 
+      {!profile.ojt_start_date ? (
+        <div className="surface-card flex flex-wrap items-center justify-between gap-3 border-primary/20 bg-accent-soft/45 px-4 py-3">
+          <div className="flex items-center gap-2.5 text-xs text-foreground">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+            <span>
+              Add your <strong className="font-semibold">OJT start date</strong>{" "}
+              to automatically label OJT Week 1, 2, 3 across your timeline.
+            </span>
+          </div>
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="min-h-9 rounded-lg bg-surface text-xs"
+          >
+            <Link href="/settings">
+              Set start date
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </Button>
+        </div>
+      ) : null}
+
       <div className={scope === "mine" ? "md:hidden" : undefined}>
         <HoursProgressBar
           ownerName={data.progressOwnerName}
@@ -174,6 +205,7 @@ export default async function WorkspaceHomePage({
                 week={week}
                 scope={scope}
                 memberId={memberId}
+                todayManila={todayManila}
               />
             ))}
           </div>
@@ -183,7 +215,10 @@ export default async function WorkspaceHomePage({
               <CalendarDays className="h-5 w-5" aria-hidden="true" />
             </div>
             <p className="mt-4 text-[15px] font-semibold text-foreground">
-              Nothing logged in {formatMonthHeading(data.monthModel.yearMonth)}
+              Ready for {formatMonthHeading(data.monthModel.yearMonth)}
+            </p>
+            <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+              Upload shift photos (auto-dated from your camera) or log today&apos;s hours to start your timeline.
             </p>
             <div className="mt-5 flex items-center justify-center gap-3">
               <Button
@@ -243,6 +278,7 @@ export default async function WorkspaceHomePage({
                 day={day}
                 scope={scope}
                 memberId={memberId}
+                todayManila={todayManila}
               />
             ))}
           </div>

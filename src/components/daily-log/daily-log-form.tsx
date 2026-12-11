@@ -28,6 +28,26 @@ function toHtmlTimeInput(value: string | null | undefined): string {
   return value.slice(0, 5);
 }
 
+function isInitiallyOverridden(
+  initialLog: DailyLogSummaryItem | null,
+  defaultBreakMinutes: number,
+): boolean {
+  if (!initialLog || !initialLog.time_in || !initialLog.time_out) {
+    return false;
+  }
+  const expected = calculateRenderedHours(
+    initialLog.time_in.slice(0, 5),
+    initialLog.time_out.slice(0, 5),
+    initialLog.break_minutes ?? defaultBreakMinutes,
+  );
+  return Math.abs(expected - Number(initialLog.rendered_hours)) > 0.01;
+}
+
+const SHIFT_PRESETS = [
+  { label: "8:00–17:00", timeIn: "08:00", timeOut: "17:00" },
+  { label: "9:00–18:00", timeIn: "09:00", timeOut: "18:00" },
+] as const;
+
 export function DailyLogForm({
   logDate,
   initialLog,
@@ -42,11 +62,41 @@ export function DailyLogForm({
   const [renderedHours, setRenderedHours] = useState(
     initialLog ? String(initialLog.rendered_hours) : "0",
   );
-  const [isManualOverride, setIsManualOverride] = useState(false);
+  const [isManualOverride, setIsManualOverride] = useState(() =>
+    isInitiallyOverridden(initialLog, defaultBreakMinutes),
+  );
   const [summary, setSummary] = useState(initialLog?.summary ?? "");
+  const [savedSnapshot, setSavedSnapshot] = useState(() => ({
+    timeIn: toHtmlTimeInput(initialLog?.time_in),
+    timeOut: toHtmlTimeInput(initialLog?.time_out),
+    breakMinutes: String(initialLog?.break_minutes ?? defaultBreakMinutes),
+    renderedHours: initialLog ? String(initialLog.rendered_hours) : "0",
+    summary: initialLog?.summary ?? "",
+  }));
   const [isSaving, setIsSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+
+  const isDirty =
+    timeIn !== savedSnapshot.timeIn ||
+    timeOut !== savedSnapshot.timeOut ||
+    breakMinutes !== savedSnapshot.breakMinutes ||
+    renderedHours !== savedSnapshot.renderedHours ||
+    summary !== savedSnapshot.summary;
+
+  function applyShiftPreset(presetIn: string, presetOut: string) {
+    const parsedBreak = Number(breakMinutes);
+    const effectiveBreak = Number.isFinite(parsedBreak)
+      ? parsedBreak
+      : defaultBreakMinutes;
+    const computed = calculateRenderedHours(presetIn, presetOut, effectiveBreak);
+    setTimeIn(presetIn);
+    setTimeOut(presetOut);
+    setIsManualOverride(false);
+    setRenderedHours(String(computed));
+    setStatusMessage("");
+    setErrorMessage("");
+  }
 
   function recomputeIfNotOverridden(
     nextIn: string,
@@ -103,7 +153,15 @@ export function DailyLogForm({
         return;
       }
 
-      setStatusMessage("Saved");
+      const savedHours = Number(renderedHours || 0);
+      setSavedSnapshot({
+        timeIn,
+        timeOut,
+        breakMinutes,
+        renderedHours,
+        summary: summary.trim(),
+      });
+      setStatusMessage(`Saved · ${savedHours.toFixed(1)} hrs logged`);
       setIsSaving(false);
       router.refresh();
     } catch {
@@ -117,20 +175,43 @@ export function DailyLogForm({
       onSubmit={handleSubmit}
       className="surface-card space-y-4 p-5"
     >
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-foreground">Daily Log</h2>
-        {isManualOverride && timeIn && timeOut ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={handleResetCalculated}
-            className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            Recalculate
-          </Button>
-        ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <h2 className="text-sm font-semibold text-foreground">Daily Log</h2>
+          {isDirty ? (
+            <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-primary">
+              Unsaved
+            </span>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {!timeIn && !timeOut
+            ? SHIFT_PRESETS.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() =>
+                    applyShiftPreset(preset.timeIn, preset.timeOut)
+                  }
+                  className="pressable rounded-lg border border-border bg-subtle/70 px-2.5 py-1 font-mono text-[11px] font-medium text-muted-foreground tabular-nums hover:border-primary/40 hover:bg-accent-soft hover:text-primary"
+                >
+                  {preset.label}
+                </button>
+              ))
+            : null}
+          {isManualOverride && timeIn && timeOut ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleResetCalculated}
+              className="h-8 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Recalculate
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -234,7 +315,7 @@ export function DailyLogForm({
             setStatusMessage("");
           }}
           placeholder="Tasks completed, issues resolved, or deliverables..."
-          className="flex w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="flex w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         />
       </div>
 

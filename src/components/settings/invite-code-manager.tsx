@@ -44,9 +44,13 @@ export function InviteCodeManager() {
     if (!newInviteCode.trim()) {
       return;
     }
-    await navigator.clipboard.writeText(newInviteCode.trim());
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(newInviteCode.trim());
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setErrorMessage("Clipboard access blocked. Copy the code from the field.");
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -88,7 +92,7 @@ export function InviteCodeManager() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-4 rounded-xl border border-border bg-card p-5 sm:p-6"
+      className="surface-card space-y-4 p-5 sm:p-6"
     >
       <div className="flex items-center gap-2">
         <KeyRound className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
