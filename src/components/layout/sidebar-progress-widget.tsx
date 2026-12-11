@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { OjtProgressSummary } from "@/lib/timeline/grouping";
 import { cn } from "@/lib/utils";
@@ -72,9 +72,9 @@ export function SidebarProgressWidget({
     <Link
       href={`/day/${todayManila}`}
       prefetch={true}
-      title={`Log today · ${progress.totalRendered.toFixed(1)} / ${progress.requiredHours.toFixed(0)} hrs (${roundedPercent}%)`}
+      title={`Log today · ${progress.totalRendered.toFixed(1)} / ${progress.requiredHours.toFixed(0)} hrs (${progress.percentComplete.toFixed(1)}%)`}
       className={cn(
-        "pressable block rounded-xl border border-border/80 bg-surface/90 shadow-[var(--shadow-card)] transition-colors hover:border-primary/30",
+        "group pressable block rounded-xl border border-border/80 bg-surface/90 shadow-[var(--shadow-card)] transition-colors hover:border-primary/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         collapsed ? "mx-auto p-1.5" : "p-3",
       )}
     >
@@ -101,7 +101,7 @@ export function SidebarProgressWidget({
               {currentOjtWeek ? `OJT Week ${currentOjtWeek}` : "OJT Progress"}
             </span>
             <span className="font-mono text-[11px] font-semibold text-primary tabular-nums">
-              {progress.percentComplete.toFixed(0)}%
+              {progress.percentComplete.toFixed(1)}%
             </span>
           </div>
 
@@ -120,12 +120,16 @@ export function SidebarProgressWidget({
               <strong className="font-semibold text-foreground">
                 {progress.totalRendered.toFixed(1)}
               </strong>{" "}
-              / {progress.requiredHours.toFixed(0)}h
+              / {progress.requiredHours.toFixed(0)} hrs
             </span>
-            <span>
+            <span className="inline-flex items-center gap-0.5 transition-colors group-hover:text-primary">
               {progress.isComplete
                 ? "Complete"
-                : `${progress.remainingHours.toFixed(1)}h left`}
+                : `${progress.remainingHours.toFixed(1)} left`}
+              <ChevronRight
+                className="h-3 w-3 opacity-60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:opacity-100"
+                aria-hidden="true"
+              />
             </span>
           </div>
         </div>

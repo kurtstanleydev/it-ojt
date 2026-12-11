@@ -8,15 +8,17 @@
   --bg-sidebar: #f4f2ee;
   --bg-canvas: #fcfbfa;
   --bg-surface: #ffffff;
+  --bg-input: #fcfbfa;
   --bg-subtle: #f3f1ec;
   --border-hairline: #e7e4dd;
   --ink-primary: #18181b;
   --ink-muted: #5c5a55;
   --accent: #1d4ed8;
+  --accent-ink: #1d4ed8;
   --accent-foreground: #ffffff;
   --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
   --accent-soft-strong: color-mix(in srgb, var(--accent) 16%, transparent);
-  --status-success: #15803d;
+  --status-success: #166534;
   --status-danger: #b91c1c;
 
   /* Architectural elevation shadows */
@@ -64,16 +66,20 @@
   --bg-sidebar: #0b0b0d;
   --bg-canvas: #111114;
   --bg-surface: #17171b;
+  --bg-input: #111114;
   --bg-subtle: #1f1f25;
   --border-hairline: #27272e;
   --ink-primary: #f5f5f7;
   --ink-muted: #9b9ba6;
-  --accent: #3b82f6;
+  --accent: #2563eb;
+  --accent-ink: #60a5fa;
   --accent-foreground: #ffffff;
-  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
-  --accent-soft-strong: color-mix(in srgb, var(--accent) 24%, transparent);
+  --accent-soft: color-mix(in srgb, var(--accent) 20%, transparent);
+  --accent-soft-strong: color-mix(in srgb, var(--accent) 28%, transparent);
   --status-success: #22c55e;
   --status-danger: #ef4444;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
 
   --shadow-shell:
     0 1px 3px rgb(0 0 0 / 0.45),
@@ -92,6 +98,7 @@
 /* Curated editorial accent presets (light) */
 [data-accent="cobalt"] {
   --accent: #1d4ed8;
+  --accent-ink: #1d4ed8;
   --accent-foreground: #ffffff;
   --accent-soft: color-mix(in srgb, #1d4ed8 10%, transparent);
   --accent-soft-strong: color-mix(in srgb, #1d4ed8 16%, transparent);
@@ -102,6 +109,7 @@
 
 [data-accent="slate"] {
   --accent: #18181b;
+  --accent-ink: #18181b;
   --accent-foreground: #fafafa;
   --accent-soft: color-mix(in srgb, #18181b 8%, transparent);
   --accent-soft-strong: color-mix(in srgb, #18181b 13%, transparent);
@@ -112,6 +120,7 @@
 
 [data-accent="emerald"] {
   --accent: #047857;
+  --accent-ink: #047857;
   --accent-foreground: #ffffff;
   --accent-soft: color-mix(in srgb, #047857 10%, transparent);
   --accent-soft-strong: color-mix(in srgb, #047857 16%, transparent);
@@ -122,6 +131,7 @@
 
 [data-accent="amber"] {
   --accent: #b45309;
+  --accent-ink: #92400e;
   --accent-foreground: #ffffff;
   --accent-soft: color-mix(in srgb, #b45309 10%, transparent);
   --accent-soft-strong: color-mix(in srgb, #b45309 16%, transparent);
@@ -132,6 +142,7 @@
 
 [data-accent="violet"] {
   --accent: #6d28d9;
+  --accent-ink: #6d28d9;
   --accent-foreground: #ffffff;
   --accent-soft: color-mix(in srgb, #6d28d9 10%, transparent);
   --accent-soft-strong: color-mix(in srgb, #6d28d9 16%, transparent);
@@ -143,18 +154,20 @@
 /* Curated editorial accent presets (dark) */
 .dark [data-accent="cobalt"],
 .dark[data-accent="cobalt"] {
-  --accent: #3b82f6;
+  --accent: #2563eb;
+  --accent-ink: #60a5fa;
   --accent-foreground: #ffffff;
-  --accent-soft: color-mix(in srgb, #3b82f6 16%, transparent);
-  --accent-soft-strong: color-mix(in srgb, #3b82f6 24%, transparent);
+  --accent-soft: color-mix(in srgb, #3b82f6 20%, transparent);
+  --accent-soft-strong: color-mix(in srgb, #3b82f6 28%, transparent);
   --primary: var(--accent);
   --primary-foreground: var(--accent-foreground);
-  --ring: var(--accent);
+  --ring: #60a5fa;
 }
 
 .dark [data-accent="slate"],
 .dark[data-accent="slate"] {
   --accent: #e4e4e7;
+  --accent-ink: #f4f4f5;
   --accent-foreground: #09090b;
   --accent-soft: color-mix(in srgb, #e4e4e7 12%, transparent);
   --accent-soft-strong: color-mix(in srgb, #e4e4e7 18%, transparent);
@@ -166,6 +179,7 @@
 .dark [data-accent="emerald"],
 .dark[data-accent="emerald"] {
   --accent: #10b981;
+  --accent-ink: #34d399;
   --accent-foreground: #052e16;
   --accent-soft: color-mix(in srgb, #10b981 16%, transparent);
   --accent-soft-strong: color-mix(in srgb, #10b981 24%, transparent);
@@ -177,6 +191,7 @@
 .dark [data-accent="amber"],
 .dark[data-accent="amber"] {
   --accent: #f59e0b;
+  --accent-ink: #fbbf24;
   --accent-foreground: #1c1104;
   --accent-soft: color-mix(in srgb, #f59e0b 16%, transparent);
   --accent-soft-strong: color-mix(in srgb, #f59e0b 24%, transparent);
@@ -187,13 +202,14 @@
 
 .dark [data-accent="violet"],
 .dark[data-accent="violet"] {
-  --accent: #8b5cf6;
+  --accent: #7c3aed;
+  --accent-ink: #a78bfa;
   --accent-foreground: #ffffff;
-  --accent-soft: color-mix(in srgb, #8b5cf6 18%, transparent);
-  --accent-soft-strong: color-mix(in srgb, #8b5cf6 26%, transparent);
+  --accent-soft: color-mix(in srgb, #8b5cf6 20%, transparent);
+  --accent-soft-strong: color-mix(in srgb, #8b5cf6 28%, transparent);
   --primary: var(--accent);
   --primary-foreground: var(--accent-foreground);
-  --ring: var(--accent);
+  --ring: #a78bfa;
 }
 
 @theme inline {
@@ -217,11 +233,13 @@
   --color-sidebar: var(--bg-sidebar);
   --color-canvas: var(--bg-canvas);
   --color-surface: var(--bg-surface);
+  --color-field: var(--bg-input);
   --color-subtle: var(--bg-subtle);
   --color-hairline: var(--border-hairline);
   --color-ink: var(--ink-primary);
   --color-ink-muted: var(--ink-muted);
   --color-accent-brand: var(--accent);
+  --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
   --color-accent-soft-strong: var(--accent-soft-strong);
   --color-status-success: var(--status-success);
@@ -319,7 +337,7 @@
 .select-field {
   appearance: none;
   -webkit-appearance: none;
-  background-color: var(--bg-surface);
+  background-color: var(--bg-input);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235c5c66' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.75rem center;
@@ -330,6 +348,19 @@
 
 .dark .select-field {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239b9ba6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+@utility text-primary {
+  color: var(--accent-ink);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Tactile press feedback */
@@ -416,6 +447,31 @@
 }
 
 @media print {
+  :root,
+  .dark,
+  .dark [data-accent],
+  .dark[data-accent] {
+    color-scheme: light !important;
+    --bg-sidebar: #ffffff !important;
+    --bg-canvas: #ffffff !important;
+    --bg-surface: #ffffff !important;
+    --bg-input: #ffffff !important;
+    --bg-subtle: #f4f4f5 !important;
+    --border-hairline: #d4d4d8 !important;
+    --ink-primary: #18181b !important;
+    --ink-muted: #52525b !important;
+    --accent: #18181b !important;
+    --accent-ink: #18181b !important;
+    --accent-foreground: #ffffff !important;
+    --accent-soft: #f4f4f5 !important;
+    --primary: #18181b !important;
+    --primary-foreground: #ffffff !important;
+    --shadow-shell: none !important;
+    --shadow-card: none !important;
+    --shadow-card-hover: none !important;
+    --shadow-pill: none !important;
+  }
+
   * {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;

@@ -180,12 +180,12 @@ export function WorkspaceNav({
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-sidebar text-foreground md:flex-row">
+    <div className="flex min-h-screen flex-col bg-sidebar text-foreground print:block print:h-auto print:min-h-0 print:overflow-visible print:bg-white md:h-screen md:flex-row md:overflow-hidden">
       {/* Desktop collapsible sidebar */}
       <aside
         aria-label="Workspace sidebar"
         className={cn(
-          "no-print hidden shrink-0 flex-col justify-between bg-sidebar transition-[width] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none md:sticky md:top-0 md:flex md:h-screen",
+          "no-print hidden shrink-0 flex-col justify-between bg-sidebar transition-[width] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none md:flex md:h-full",
           collapsed ? "w-[74px]" : "w-[264px]",
         )}
       >
@@ -367,31 +367,29 @@ export function WorkspaceNav({
           </span>
         </Link>
 
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1.5">
           <ThemeToggle />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={handleSignOut}
-            disabled={isSigningOut}
-            aria-label="Sign out"
-            title="Sign out"
-            className="h-11 w-11 text-muted-foreground hover:text-foreground"
+          <Link
+            href="/settings"
+            prefetch={true}
+            aria-label="Profile and settings"
+            title={fullName}
+            className="pressable inline-flex h-11 w-11 items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {isSigningOut ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-            )}
-          </Button>
+            <span
+              aria-hidden="true"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-primary"
+            >
+              {initials}
+            </span>
+          </Link>
         </div>
       </header>
 
       {/* Inset Workspace Main Canvas */}
-      <div className="flex min-w-0 flex-1 flex-col md:py-2.5 md:pr-2.5">
-        <main className="flex-1 bg-canvas pb-24 md:rounded-2xl md:border md:border-border/80 md:pb-0 md:shadow-[var(--shadow-shell)]">
-          <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-7 sm:py-8 lg:px-10">
+      <div className="flex min-w-0 flex-1 flex-col print:block print:h-auto print:overflow-visible print:p-0 md:h-full md:py-2.5 md:pr-2.5">
+        <main className="flex-1 bg-canvas pb-24 print:block print:h-auto print:overflow-visible print:rounded-none print:border-0 print:bg-white print:p-0 print:shadow-none md:h-full md:overflow-y-auto md:rounded-2xl md:border md:border-border/80 md:pb-0 md:shadow-[var(--shadow-shell)]">
+          <div className="mx-auto w-full max-w-5xl px-4 py-5 print:max-w-none print:p-0 sm:px-7 sm:py-8 lg:px-10">
             {children}
           </div>
         </main>
