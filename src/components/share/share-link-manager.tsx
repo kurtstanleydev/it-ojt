@@ -438,11 +438,11 @@ export function ShareLinkManager({
                   ) : (
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
                       disabled={revokingId === link.id}
                       onClick={() => setConfirmRevokeId(link.id)}
-                      className="shrink-0 text-destructive hover:text-destructive"
+                      className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                     >
                       <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
                       Revoke

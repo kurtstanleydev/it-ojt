@@ -75,6 +75,7 @@ export default async function DayDetailPage({
 
   const data = await getDayDetailPageData({
     currentUserId: user.id,
+    currentUserName: profile.full_name,
     date,
     scope,
     memberId,
@@ -193,8 +194,8 @@ export default async function DayDetailPage({
             />
           ) : null}
 
-          <span className="inline-flex h-11 items-center gap-1.5 rounded-full bg-accent-soft px-3.5 font-mono text-xs font-semibold text-primary tabular-nums sm:h-9">
-            <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="inline-flex h-11 items-center gap-1.5 rounded-full bg-subtle px-3.5 font-mono text-xs font-semibold text-foreground tabular-nums sm:h-9">
+            <Clock3 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
             {data.totalRenderedHours.toFixed(1)} hrs
           </span>
         </div>

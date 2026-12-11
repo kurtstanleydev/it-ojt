@@ -33,27 +33,27 @@ const ACCENT_OPTIONS: readonly AccentOption[] = [
   {
     value: "cobalt",
     label: "Cobalt",
-    swatchClass: "bg-[#1D4ED8] dark:bg-[#3B82F6]",
+    swatchClass: "bg-[#2B59C3] dark:bg-[#7AA7F8]",
   },
   {
     value: "slate",
     label: "Slate",
-    swatchClass: "bg-[#18181B] dark:bg-[#E4E4E7]",
+    swatchClass: "bg-[#2C2B29] dark:bg-[#E5E3DE]",
   },
   {
     value: "emerald",
     label: "Emerald",
-    swatchClass: "bg-[#047857] dark:bg-[#10B981]",
+    swatchClass: "bg-[#1B6E53] dark:bg-[#52C99B]",
   },
   {
     value: "amber",
     label: "Amber",
-    swatchClass: "bg-[#B45309] dark:bg-[#F59E0B]",
+    swatchClass: "bg-[#A6561A] dark:bg-[#F2B25C]",
   },
   {
     value: "violet",
     label: "Violet",
-    swatchClass: "bg-[#6D28D9] dark:bg-[#8B5CF6]",
+    swatchClass: "bg-[#6246B8] dark:bg-[#B29EF8]",
   },
 ];
 

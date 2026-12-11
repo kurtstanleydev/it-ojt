@@ -8,7 +8,7 @@ import {
   Save,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -44,8 +44,8 @@ function isInitiallyOverridden(
 }
 
 const SHIFT_PRESETS = [
-  { label: "8:00–17:00", timeIn: "08:00", timeOut: "17:00" },
-  { label: "9:00–18:00", timeIn: "09:00", timeOut: "18:00" },
+  { label: "8am–5pm", timeIn: "08:00", timeOut: "17:00" },
+  { label: "9am–6pm", timeIn: "09:00", timeOut: "18:00" },
 ] as const;
 
 export function DailyLogForm({
@@ -54,6 +54,7 @@ export function DailyLogForm({
   defaultBreakMinutes = 60,
 }: DailyLogFormProps) {
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement | null>(null);
   const [timeIn, setTimeIn] = useState(toHtmlTimeInput(initialLog?.time_in));
   const [timeOut, setTimeOut] = useState(toHtmlTimeInput(initialLog?.time_out));
   const [breakMinutes, setBreakMinutes] = useState(
@@ -171,9 +172,20 @@ export function DailyLogForm({
     }
   }
 
+  function handleFormKeyDown(event: KeyboardEvent<HTMLFormElement>) {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      if (!isSaving && (isDirty || !initialLog)) {
+        formRef.current?.requestSubmit();
+      }
+    }
+  }
+
   return (
     <form
+      ref={formRef}
       onSubmit={handleSubmit}
+      onKeyDown={handleFormKeyDown}
       className="surface-card space-y-4 p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -352,7 +364,11 @@ export function DailyLogForm({
               {statusMessage}
             </span>
           ) : !isDirty && initialLog ? (
-            <span className="text-muted-foreground">Up to date</span>
+            <span className="text-muted-foreground">All changes saved</span>
+          ) : isDirty ? (
+            <span className="hidden text-muted-foreground sm:inline">
+              Press Ctrl+S to save
+            </span>
           ) : null}
         </div>
 

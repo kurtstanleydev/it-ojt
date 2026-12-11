@@ -62,8 +62,8 @@ export function DayCard({
 
         <div className="flex w-full items-center justify-between gap-2.5 font-mono text-xs tabular-nums sm:w-auto sm:justify-end">
           <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-0.5 font-semibold text-primary">
-              <Clock3 className="h-3 w-3" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-subtle px-2.5 py-0.5 font-semibold text-foreground">
+              <Clock3 className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
               {day.renderedHours.toFixed(1)} hrs
             </span>
             {day.photoCount > 0 ? (

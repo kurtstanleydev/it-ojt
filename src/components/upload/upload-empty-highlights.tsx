@@ -4,50 +4,19 @@ import { CalendarDays, Lock, Sparkles } from "lucide-react";
 
 export function UploadEmptyHighlights() {
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      <div className="surface-card flex items-start gap-3 p-3.5">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-primary">
-          <CalendarDays className="h-4 w-4" aria-hidden="true" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-foreground">
-            Auto-dated in PHT
-          </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Reads camera capture time automatically, with manual edits before
-            saving.
-          </p>
-        </div>
-      </div>
-
-      <div className="surface-card flex items-start gap-3 p-3.5">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-primary">
-          <Sparkles className="h-4 w-4" aria-hidden="true" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-foreground">
-            Fast mobile uploads
-          </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Resizes photos cleanly on your device so batches finish quickly on
-            data.
-          </p>
-        </div>
-      </div>
-
-      <div className="surface-card flex items-start gap-3 p-3.5">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-primary">
-          <Lock className="h-4 w-4" aria-hidden="true" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-foreground">
-            Private team archive
-          </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Visible only to your OJT teammates and approved adviser share links.
-          </p>
-        </div>
-      </div>
+    <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 px-2 py-1 text-xs text-muted-foreground">
+      <span className="inline-flex items-center gap-1.5">
+        <CalendarDays className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+        Auto-dated in Manila time
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+        Sized cleanly on device
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <Lock className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+        Private to your OJT team
+      </span>
     </div>
   );
 }

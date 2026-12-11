@@ -205,19 +205,24 @@ function MemberRow({ member, isCurrentUser, isLastAdmin }: MemberRowProps) {
           </div>
         </label>
 
-        <Button
-          type="submit"
-          variant={isDirty ? "default" : "outline"}
-          disabled={!isDirty || isSaving}
-          className="h-11 shrink-0 sm:ml-auto sm:h-10"
-        >
-          {isSaving ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <Check className="h-4 w-4" aria-hidden="true" />
-          )}
-          {isDirty ? "Save" : "Saved"}
-        </Button>
+        {isDirty ? (
+          <Button
+            type="submit"
+            disabled={isSaving}
+            className="h-11 shrink-0 sm:ml-auto sm:h-10"
+          >
+            {isSaving ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Check className="h-4 w-4" aria-hidden="true" />
+            )}
+            Save
+          </Button>
+        ) : (
+          <span className="hidden h-10 items-center text-xs text-muted-foreground sm:ml-auto sm:inline-flex">
+            Saved
+          </span>
+        )}
       </div>
 
       {errorMessage || savedNotice ? (

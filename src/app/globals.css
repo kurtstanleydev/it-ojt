@@ -4,22 +4,22 @@
 
 :root {
   color-scheme: light;
-  /* Layered surface palette (warm sunlit architectural paper) */
-  --bg-sidebar: #f4f2ee;
-  --bg-canvas: #fcfbfa;
+  /* Layered surface palette (soft warm studio paper) */
+  --bg-sidebar: #f3f0ea;
+  --bg-canvas: #faf9f6;
   --bg-surface: #ffffff;
-  --bg-input: #fcfbfa;
-  --bg-subtle: #f3f1ec;
-  --border-hairline: #e7e4dd;
-  --ink-primary: #18181b;
-  --ink-muted: #5c5a55;
-  --accent: #1d4ed8;
-  --accent-ink: #1d4ed8;
+  --bg-input: #f7f6f2;
+  --bg-subtle: #eeebe4;
+  --border-hairline: #e4e0d8;
+  --ink-primary: #1f1e1c;
+  --ink-muted: #625f59;
+  --accent: #2b59c3;
+  --accent-ink: #2b59c3;
   --accent-foreground: #ffffff;
-  --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
-  --accent-soft-strong: color-mix(in srgb, var(--accent) 16%, transparent);
-  --status-success: #166534;
-  --status-danger: #b91c1c;
+  --accent-soft: color-mix(in srgb, var(--accent) 9%, transparent);
+  --accent-soft-strong: color-mix(in srgb, var(--accent) 15%, transparent);
+  --status-success: #1b6545;
+  --status-danger: #b4232c;
 
   /* Architectural elevation shadows */
   --shadow-shell:
@@ -63,22 +63,22 @@
 
 .dark {
   color-scheme: dark;
-  --bg-sidebar: #0b0b0d;
-  --bg-canvas: #111114;
-  --bg-surface: #17171b;
-  --bg-input: #111114;
-  --bg-subtle: #1f1f25;
-  --border-hairline: #27272e;
-  --ink-primary: #f5f5f7;
-  --ink-muted: #9b9ba6;
-  --accent: #2563eb;
-  --accent-ink: #60a5fa;
+  --bg-sidebar: #111113;
+  --bg-canvas: #161619;
+  --bg-surface: #1d1d21;
+  --bg-input: #141417;
+  --bg-subtle: #25252b;
+  --border-hairline: #2d2d35;
+  --ink-primary: #ecebe8;
+  --ink-muted: #9c9a95;
+  --accent: #3162cc;
+  --accent-ink: #7aa7f8;
   --accent-foreground: #ffffff;
-  --accent-soft: color-mix(in srgb, var(--accent) 20%, transparent);
-  --accent-soft-strong: color-mix(in srgb, var(--accent) 28%, transparent);
-  --status-success: #22c55e;
-  --status-danger: #ef4444;
-  --destructive: #dc2626;
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+  --accent-soft-strong: color-mix(in srgb, var(--accent) 26%, transparent);
+  --status-success: #34c786;
+  --status-danger: #f06262;
+  --destructive: #c9333a;
   --destructive-foreground: #ffffff;
 
   --shadow-shell:
@@ -95,82 +95,82 @@
     inset 0 1px 0 rgb(255 255 255 / 0.05);
 }
 
-/* Curated editorial accent presets (light) */
+/* Curated studio accent presets (light) */
 [data-accent="cobalt"] {
-  --accent: #1d4ed8;
-  --accent-ink: #1d4ed8;
+  --accent: #2b59c3;
+  --accent-ink: #2b59c3;
   --accent-foreground: #ffffff;
-  --accent-soft: color-mix(in srgb, #1d4ed8 10%, transparent);
-  --accent-soft-strong: color-mix(in srgb, #1d4ed8 16%, transparent);
+  --accent-soft: color-mix(in srgb, #2b59c3 9%, transparent);
+  --accent-soft-strong: color-mix(in srgb, #2b59c3 15%, transparent);
   --primary: var(--accent);
   --primary-foreground: var(--accent-foreground);
   --ring: var(--accent);
 }
 
 [data-accent="slate"] {
-  --accent: #18181b;
-  --accent-ink: #18181b;
-  --accent-foreground: #fafafa;
-  --accent-soft: color-mix(in srgb, #18181b 8%, transparent);
-  --accent-soft-strong: color-mix(in srgb, #18181b 13%, transparent);
+  --accent: #2c2b29;
+  --accent-ink: #2c2b29;
+  --accent-foreground: #faf9f6;
+  --accent-soft: color-mix(in srgb, #2c2b29 8%, transparent);
+  --accent-soft-strong: color-mix(in srgb, #2c2b29 13%, transparent);
   --primary: var(--accent);
   --primary-foreground: var(--accent-foreground);
   --ring: var(--accent);
 }
 
 [data-accent="emerald"] {
-  --accent: #047857;
-  --accent-ink: #047857;
+  --accent: #1b6e53;
+  --accent-ink: #1b6e53;
   --accent-foreground: #ffffff;
-  --accent-soft: color-mix(in srgb, #047857 10%, transparent);
-  --accent-soft-strong: color-mix(in srgb, #047857 16%, transparent);
+  --accent-soft: color-mix(in srgb, #1b6e53 9%, transparent);
+  --accent-soft-strong: color-mix(in srgb, #1b6e53 15%, transparent);
   --primary: var(--accent);
   --primary-foreground: var(--accent-foreground);
   --ring: var(--accent);
 }
 
 [data-accent="amber"] {
-  --accent: #b45309;
-  --accent-ink: #92400e;
+  --accent: #a6561a;
+  --accent-ink: #8f4611;
   --accent-foreground: #ffffff;
-  --accent-soft: color-mix(in srgb, #b45309 10%, transparent);
-  --accent-soft-strong: color-mix(in srgb, #b45309 16%, transparent);
+  --accent-soft: color-mix(in srgb, #a6561a 10%, transparent);
+  --accent-soft-strong: color-mix(in srgb, #a6561a 16%, transparent);
   --primary: var(--accent);
   --primary-foreground: var(--accent-foreground);
   --ring: var(--accent);
 }
 
 [data-accent="violet"] {
-  --accent: #6d28d9;
-  --accent-ink: #6d28d9;
+  --accent: #6246b8;
+  --accent-ink: #6246b8;
   --accent-foreground: #ffffff;
-  --accent-soft: color-mix(in srgb, #6d28d9 10%, transparent);
-  --accent-soft-strong: color-mix(in srgb, #6d28d9 16%, transparent);
+  --accent-soft: color-mix(in srgb, #6246b8 9%, transparent);
+  --accent-soft-strong: color-mix(in srgb, #6246b8 15%, transparent);
   --primary: var(--accent);
   --primary-foreground: var(--accent-foreground);
   --ring: var(--accent);
 }
 
-/* Curated editorial accent presets (dark) */
+/* Curated studio accent presets (dark) */
 .dark [data-accent="cobalt"],
 .dark[data-accent="cobalt"] {
-  --accent: #2563eb;
-  --accent-ink: #60a5fa;
+  --accent: #3162cc;
+  --accent-ink: #7aa7f8;
   --accent-foreground: #ffffff;
-  --accent-soft: color-mix(in srgb, #3b82f6 20%, transparent);
-  --accent-soft-strong: color-mix(in srgb, #3b82f6 28%, transparent);
+  --accent-soft: color-mix(in srgb, #5b8def 18%, transparent);
+  --accent-soft-strong: color-mix(in srgb, #5b8def 26%, transparent);
   --primary: var(--accent);
   --primary-foreground: var(--accent-foreground);
-  --ring: #60a5fa;
+  --ring: #7aa7f8;
 }
 
 .dark [data-accent="slate"],
 .dark[data-accent="slate"] {
-  --accent: #e4e4e7;
-  --accent-ink: #f4f4f5;
-  --accent-foreground: #09090b;
-  --accent-soft: color-mix(in srgb, #e4e4e7 12%, transparent);
-  --accent-soft-strong: color-mix(in srgb, #e4e4e7 18%, transparent);
+  --accent: #e5e3de;
+  --accent-ink: #f0eee9;
+  --accent-foreground: #141417;
+  --accent-soft: color-mix(in srgb, #e5e3de 11%, transparent);
+  --accent-soft-strong: color-mix(in srgb, #e5e3de 17%, transparent);
   --primary: var(--accent);
   --primary-foreground: var(--accent-foreground);
   --ring: var(--accent);
@@ -178,38 +178,38 @@
 
 .dark [data-accent="emerald"],
 .dark[data-accent="emerald"] {
-  --accent: #10b981;
-  --accent-ink: #34d399;
-  --accent-foreground: #052e16;
-  --accent-soft: color-mix(in srgb, #10b981 16%, transparent);
-  --accent-soft-strong: color-mix(in srgb, #10b981 24%, transparent);
+  --accent: #1c7c5b;
+  --accent-ink: #52c99b;
+  --accent-foreground: #ffffff;
+  --accent-soft: color-mix(in srgb, #34b887 16%, transparent);
+  --accent-soft-strong: color-mix(in srgb, #34b887 24%, transparent);
   --primary: var(--accent);
   --primary-foreground: var(--accent-foreground);
-  --ring: var(--accent);
+  --ring: #52c99b;
 }
 
 .dark [data-accent="amber"],
 .dark[data-accent="amber"] {
-  --accent: #f59e0b;
-  --accent-ink: #fbbf24;
-  --accent-foreground: #1c1104;
-  --accent-soft: color-mix(in srgb, #f59e0b 16%, transparent);
-  --accent-soft-strong: color-mix(in srgb, #f59e0b 24%, transparent);
+  --accent: #d9822b;
+  --accent-ink: #f2b25c;
+  --accent-foreground: #1c1206;
+  --accent-soft: color-mix(in srgb, #e89b44 16%, transparent);
+  --accent-soft-strong: color-mix(in srgb, #e89b44 24%, transparent);
   --primary: var(--accent);
   --primary-foreground: var(--accent-foreground);
-  --ring: var(--accent);
+  --ring: #f2b25c;
 }
 
 .dark [data-accent="violet"],
 .dark[data-accent="violet"] {
-  --accent: #7c3aed;
-  --accent-ink: #a78bfa;
+  --accent: #6d52c7;
+  --accent-ink: #b29ef8;
   --accent-foreground: #ffffff;
-  --accent-soft: color-mix(in srgb, #8b5cf6 20%, transparent);
-  --accent-soft-strong: color-mix(in srgb, #8b5cf6 28%, transparent);
+  --accent-soft: color-mix(in srgb, #8e74e8 18%, transparent);
+  --accent-soft-strong: color-mix(in srgb, #8e74e8 26%, transparent);
   --primary: var(--accent);
   --primary-foreground: var(--accent-foreground);
-  --ring: #a78bfa;
+  --ring: #b29ef8;
 }
 
 @theme inline {
