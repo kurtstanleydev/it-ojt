@@ -10,7 +10,14 @@ export type ProfileRole = "admin" | "member";
 export type ShareScopeType = "intern" | "team";
 export type AccentPreset = "cobalt" | "slate" | "emerald" | "amber" | "violet";
 export type PhotoApprovalStatus = "pending" | "approved" | "rejected";
-export type FeedReactionType = "like" | "heart" | "laugh" | "fire";
+export type FeedReactionType =
+  | "like"
+  | "heart"
+  | "care"
+  | "laugh"
+  | "wow"
+  | "sad"
+  | "angry";
 export type FeedPostVisibility = "team" | "admins" | "only_me";
 
 export interface Database {

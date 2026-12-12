@@ -9,7 +9,15 @@ import { getWorkspaceMembers } from "@/lib/timeline/queries";
 import type { FeedReactionType } from "@/types/database.types";
 
 export function emptyReactionCounts(): Record<FeedReactionType, number> {
-  return { like: 0, heart: 0, laugh: 0, fire: 0 };
+  return {
+    like: 0,
+    heart: 0,
+    care: 0,
+    laugh: 0,
+    wow: 0,
+    sad: 0,
+    angry: 0,
+  };
 }
 
 export function summarizeFeedReactions(
@@ -22,6 +30,7 @@ export function summarizeFeedReactions(
   const reactors: FeedReactorItem[] = [];
 
   for (const row of rows) {
+    if (!(row.reaction in counts)) continue;
     counts[row.reaction] += 1;
     if (row.user_id === viewerUserId) {
       viewerReaction = row.reaction;

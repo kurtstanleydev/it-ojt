@@ -9,6 +9,7 @@ import {
 import type { FeedPostItem } from "@/lib/feed/feed-types";
 import {
   createFeedPostSchema,
+  toggleFeedReactionSchema,
   updateFeedCommentSchema,
   updateFeedPostSchema,
 } from "@/lib/validators/feed";
@@ -74,6 +75,25 @@ describe("enhanced feed validators", () => {
       false,
     );
   });
+
+  it("validates all 7 reaction types and rejects removed fire reaction", () => {
+    for (const reaction of [
+      "like",
+      "heart",
+      "care",
+      "laugh",
+      "wow",
+      "sad",
+      "angry",
+    ]) {
+      expect(toggleFeedReactionSchema.safeParse({ reaction }).success).toBe(
+        true,
+      );
+    }
+    expect(
+      toggleFeedReactionSchema.safeParse({ reaction: "fire" }).success,
+    ).toBe(false);
+  });
 });
 
 describe("feed Manila date/time helpers", () => {
@@ -111,7 +131,15 @@ describe("feed Manila date/time helpers", () => {
       created_at: "2026-12-10T00:00:00.000Z",
       media: [],
       reactions: {
-        counts: { like: 0, heart: 0, laugh: 0, fire: 0 },
+        counts: {
+          like: 0,
+          heart: 0,
+          care: 0,
+          laugh: 0,
+          wow: 0,
+          sad: 0,
+          angry: 0,
+        },
         totalCount: 0,
         viewerReaction: null,
         reactors: [],

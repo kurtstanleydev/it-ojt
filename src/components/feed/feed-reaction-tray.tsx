@@ -29,6 +29,14 @@ export const FEED_REACTIONS: ReadonlyArray<{
     labelTone: "text-rose-600 dark:text-rose-400",
   },
   {
+    type: "care",
+    label: "Care",
+    src: "/reactions/care.webp",
+    activeClass:
+      "bg-amber-500/14 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300",
+    labelTone: "text-amber-700 dark:text-amber-300",
+  },
+  {
     type: "laugh",
     label: "Haha",
     src: "/reactions/laugh.webp",
@@ -37,17 +45,70 @@ export const FEED_REACTIONS: ReadonlyArray<{
     labelTone: "text-amber-700 dark:text-amber-300",
   },
   {
-    type: "fire",
-    label: "Fire",
-    src: "/reactions/fire.webp",
+    type: "wow",
+    label: "Wow",
+    src: "/reactions/wow.webp",
     activeClass:
-      "bg-orange-500/12 text-orange-600 dark:bg-orange-400/15 dark:text-orange-400",
-    labelTone: "text-orange-600 dark:text-orange-400",
+      "bg-amber-500/14 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300",
+    labelTone: "text-amber-700 dark:text-amber-300",
+  },
+  {
+    type: "sad",
+    label: "Sad",
+    src: "/reactions/sad.webp",
+    activeClass:
+      "bg-sky-500/12 text-sky-600 dark:bg-sky-400/15 dark:text-sky-400",
+    labelTone: "text-sky-600 dark:text-sky-400",
+  },
+  {
+    type: "angry",
+    label: "Angry",
+    src: "/reactions/angry.webp",
+    activeClass:
+      "bg-red-500/12 text-red-600 dark:bg-red-400/15 dark:text-red-400",
+    labelTone: "text-red-600 dark:text-red-400",
   },
 ];
 
 export function getFeedReactionMeta(type: FeedReactionType) {
   return FEED_REACTIONS.find((r) => r.type === type) ?? FEED_REACTIONS[0]!;
+}
+
+export function buildOptimisticReactionState(
+  reactions: FeedReactionSummary,
+  nextReaction: FeedReactionType | null,
+  currentUserId: string,
+  currentUserName: string,
+): FeedReactionSummary {
+  const counts = { ...reactions.counts };
+  if (reactions.viewerReaction) {
+    counts[reactions.viewerReaction] = Math.max(
+      0,
+      counts[reactions.viewerReaction] - 1,
+    );
+  }
+  if (nextReaction) counts[nextReaction] += 1;
+
+  const others = reactions.reactors.filter((r) => r.user_id !== currentUserId);
+  const reactors = nextReaction
+    ? [
+        {
+          user_id: currentUserId,
+          authorName: currentUserName,
+          reaction: nextReaction,
+        },
+        ...others,
+      ]
+    : others;
+
+  const totalCount = Object.values(counts).reduce((sum, n) => sum + n, 0);
+
+  return {
+    counts,
+    totalCount,
+    viewerReaction: nextReaction,
+    reactors,
+  };
 }
 
 interface FeedReactionTrayProps {
@@ -71,7 +132,7 @@ export function FeedReactionTray({
         ref={trayRef}
         role="menu"
         aria-label="Choose a reaction"
-        className="popover-enter flex origin-bottom-left items-center gap-1 rounded-full border border-border bg-surface/95 px-2 py-1.5 shadow-[var(--shadow-popover)] backdrop-blur-md"
+        className="popover-enter flex origin-bottom-left items-center gap-0.5 rounded-full border border-border bg-surface/95 px-1.5 py-1.5 shadow-[var(--shadow-popover)] backdrop-blur-md sm:gap-1 sm:px-2"
       >
         {FEED_REACTIONS.map((item) => {
           const isHighlighted = hoveredType === item.type;
@@ -90,7 +151,7 @@ export function FeedReactionTray({
                 if (e.pointerType === "mouse") onHoverChange(null);
               }}
               onClick={() => onSelect(item.type)}
-              className="relative flex h-9 w-9 select-none items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="relative flex h-9 w-9 select-none items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10 sm:w-10"
             >
               {isHighlighted ? (
                 <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-zinc-950 px-2 py-0.5 text-[10px] font-semibold text-white shadow-sm dark:bg-zinc-100 dark:text-zinc-950">
@@ -101,12 +162,12 @@ export function FeedReactionTray({
               <img
                 src={item.src}
                 alt=""
-                width={32}
-                height={32}
+                width={36}
+                height={36}
                 draggable={false}
                 className={cn(
-                  "h-8 w-8 select-none object-contain transition-transform duration-150 ease-[var(--ease-out)] will-change-transform",
-                  isHighlighted ? "-translate-y-1.5 scale-[1.32]" : "scale-100",
+                  "h-[34px] w-[34px] select-none object-contain transition-transform duration-150 ease-[var(--ease-out)] will-change-transform sm:h-9 sm:w-9",
+                  isHighlighted ? "-translate-y-2 scale-[1.36]" : "scale-100",
                 )}
               />
               {isSelected ? (
@@ -168,7 +229,7 @@ export function FeedReactorsPopover({
               </span>
               <span
                 className={cn(
-                  "inline-flex shrink-0 items-center gap-1 text-[11px] font-medium",
+                  "inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium",
                   meta.labelTone,
                 )}
               >
@@ -176,9 +237,9 @@ export function FeedReactorsPopover({
                 <img
                   src={meta.src}
                   alt=""
-                  width={15}
-                  height={15}
-                  className="h-[15px] w-[15px] object-contain"
+                  width={18}
+                  height={18}
+                  className="h-[18px] w-[18px] object-contain"
                 />
                 {meta.label}
               </span>

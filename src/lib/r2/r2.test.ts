@@ -264,10 +264,10 @@ describe("feed storage keys and validators", () => {
     ).toBe(true);
 
     expect(
-      toggleFeedReactionSchema.safeParse({ reaction: "fire" }).success,
+      toggleFeedReactionSchema.safeParse({ reaction: "angry" }).success,
     ).toBe(true);
     expect(
-      toggleFeedReactionSchema.safeParse({ reaction: "angry" }).success,
+      toggleFeedReactionSchema.safeParse({ reaction: "fire" }).success,
     ).toBe(false);
 
     expect(

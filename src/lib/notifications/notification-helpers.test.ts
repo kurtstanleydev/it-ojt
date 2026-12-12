@@ -47,7 +47,7 @@ describe("buildWorkspaceNotifications", () => {
         {
           post_id: "post-1",
           authorName: "Ana",
-          reaction: "fire",
+          reaction: "care",
           created_at: "2026-12-12T08:45:00.000Z",
         },
         {

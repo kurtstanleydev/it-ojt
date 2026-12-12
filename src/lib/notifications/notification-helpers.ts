@@ -63,8 +63,11 @@ const MAX_NOTIFICATION_ITEMS = 25;
 const REACTION_VERB: Record<FeedReactionType, string> = {
   like: "liked",
   heart: "loved",
+  care: "cared about",
   laugh: "laughed at",
-  fire: "fired up",
+  wow: "was amazed by",
+  sad: "felt sad about",
+  angry: "reacted angrily to",
 };
 
 function truncateSnippet(raw: string, maxLen = 72): string {
@@ -222,7 +225,7 @@ export function buildWorkspaceNotifications(
     const title =
       othersCount > 0
         ? `${first} and ${othersCount} other${othersCount === 1 ? "" : "s"} reacted to your post`
-        : `${first} ${REACTION_VERB[group.latestReaction]} your post`;
+        : `${first} ${REACTION_VERB[group.latestReaction] ?? "reacted to"} your post`;
     activityItems.push({
       id: `reaction:${postId}:${group.latestAt}`,
       kind: "feed_reaction",

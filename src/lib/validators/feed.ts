@@ -94,7 +94,7 @@ export const updateFeedPostSchema = z
   );
 
 export const toggleFeedReactionSchema = z.object({
-  reaction: z.enum(["like", "heart", "laugh", "fire"]),
+  reaction: z.enum(["like", "heart", "care", "laugh", "wow", "sad", "angry"]),
 });
 
 export const createFeedCommentSchema = z.object({

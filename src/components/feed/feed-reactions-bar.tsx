@@ -11,6 +11,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import {
+  buildOptimisticReactionState,
   FEED_REACTIONS,
   FeedReactionTray,
   FeedReactorsPopover,
@@ -68,17 +69,11 @@ export function FeedReactionsBar({
   const draggedTypeRef = useRef<FeedReactionType | null>(null);
 
   const clearAllTimers = useCallback(() => {
-    if (longPressTimerRef.current !== null) {
-      window.clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
-    }
-    if (hoverOpenTimerRef.current !== null) {
-      window.clearTimeout(hoverOpenTimerRef.current);
-      hoverOpenTimerRef.current = null;
-    }
-    if (hoverCloseTimerRef.current !== null) {
-      window.clearTimeout(hoverCloseTimerRef.current);
-      hoverCloseTimerRef.current = null;
+    for (const ref of [longPressTimerRef, hoverOpenTimerRef, hoverCloseTimerRef]) {
+      if (ref.current !== null) {
+        window.clearTimeout(ref.current);
+        ref.current = null;
+      }
     }
   }, []);
 
@@ -129,45 +124,15 @@ export function FeedReactionsBar({
     [reactions.counts],
   );
 
-  function buildOptimisticState(
-    nextReaction: FeedReactionType | null,
-  ): FeedReactionSummary {
-    const counts = { ...reactions.counts };
-    if (reactions.viewerReaction) {
-      counts[reactions.viewerReaction] = Math.max(
-        0,
-        counts[reactions.viewerReaction] - 1,
-      );
-    }
-    if (nextReaction) counts[nextReaction] += 1;
-    const others = reactions.reactors.filter(
-      (r) => r.user_id !== currentUserId,
-    );
-    const reactors = nextReaction
-      ? [
-          {
-            user_id: currentUserId,
-            authorName: currentUserName,
-            reaction: nextReaction,
-          },
-          ...others,
-        ]
-      : others;
-
-    return {
-      counts,
-      totalCount: counts.like + counts.heart + counts.laugh + counts.fire,
-      viewerReaction: nextReaction,
-      reactors,
-    };
-  }
-
   async function removeReaction() {
     if (isMutating || !reactions.viewerReaction) return;
     setIsMutating(true);
     onError("");
     const prev = reactions;
-    onReactionsUpdated(postId, buildOptimisticState(null));
+    onReactionsUpdated(
+      postId,
+      buildOptimisticReactionState(reactions, null, currentUserId, currentUserName),
+    );
 
     try {
       const response = await fetch(`/api/feed/${postId}/reactions`, {
@@ -204,7 +169,10 @@ export function FeedReactionsBar({
     setIsMutating(true);
     onError("");
     const prev = reactions;
-    onReactionsUpdated(postId, buildOptimisticState(type));
+    onReactionsUpdated(
+      postId,
+      buildOptimisticReactionState(reactions, type, currentUserId, currentUserName),
+    );
 
     try {
       const response = await fetch(`/api/feed/${postId}/reactions`, {
@@ -440,10 +408,10 @@ export function FeedReactionsBar({
               <img
                 src={activeMeta.src}
                 alt=""
-                width={18}
-                height={18}
+                width={20}
+                height={20}
                 draggable={false}
-                className="h-[18px] w-[18px] shrink-0 object-contain"
+                className="h-5 w-5 shrink-0 object-contain"
               />
             ) : (
               <ThumbsUp className="h-[15px] w-[15px] shrink-0" aria-hidden="true" />
@@ -471,11 +439,11 @@ export function FeedReactionsBar({
                     key={item.type}
                     src={item.src}
                     alt=""
-                    width={16}
-                    height={16}
+                    width={18}
+                    height={18}
                     loading="lazy"
                     decoding="async"
-                    className="h-4 w-4 rounded-full bg-surface object-contain ring-[1.5px] ring-surface"
+                    className="h-[18px] w-[18px] object-contain drop-shadow-[0_1px_1px_rgba(0,0,0,0.28)]"
                   />
                 ))}
               </span>
