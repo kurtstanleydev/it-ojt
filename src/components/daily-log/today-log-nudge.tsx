@@ -1,49 +1,24 @@
 "use client";
 
-import { ArrowUpRight, Clock, X } from "lucide-react";
+import { ArrowUpRight, Check, Plus, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DailyLogForm } from "@/components/daily-log/daily-log-form";
 import { Button } from "@/components/ui/button";
 import { formatDayHeading } from "@/lib/timeline/grouping";
 
-interface TodayLogNudgeProps {
+interface QuickLogTodayButtonProps {
   todayManila: string;
   defaultBreakMinutes: number;
+  todayRenderedHours?: number | null;
 }
 
-const DISMISS_STORAGE_KEY = "it-ojt:dismissed-log-nudge-date";
-const dismissListeners = new Set<() => void>();
-
-function subscribeDismiss(listener: () => void): () => void {
-  dismissListeners.add(listener);
-  return () => {
-    dismissListeners.delete(listener);
-  };
-}
-
-function getDismissedDateSnapshot(): string | null {
-  try {
-    return window.sessionStorage.getItem(DISMISS_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function getServerDismissedSnapshot(): string | null {
-  return null;
-}
-
-export function TodayLogNudge({
+export function QuickLogTodayButton({
   todayManila,
   defaultBreakMinutes,
-}: TodayLogNudgeProps) {
+  todayRenderedHours = null,
+}: QuickLogTodayButtonProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const dismissedDate = useSyncExternalStore(
-    subscribeDismiss,
-    getDismissedDateSnapshot,
-    getServerDismissedSnapshot,
-  );
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
@@ -56,55 +31,30 @@ export function TodayLogNudge({
     }
   }, [isOpen]);
 
-  function handleDismiss() {
-    try {
-      window.sessionStorage.setItem(DISMISS_STORAGE_KEY, todayManila);
-    } catch {
-      // ignore storage errors
-    }
-    dismissListeners.forEach((listener) => listener());
-  }
-
-  if (dismissedDate === todayManila) {
-    return null;
+  if (todayRenderedHours !== null) {
+    return (
+      <Button asChild size="sm" variant="outline" className="h-9 shrink-0 sm:h-8">
+        <Link href={`/day/${todayManila}`}>
+          <Check className="h-3.5 w-3.5 text-status-success" aria-hidden="true" />
+          <span className="font-mono tabular-nums">
+            Today · {todayRenderedHours.toFixed(1)}h
+          </span>
+        </Link>
+      </Button>
+    );
   }
 
   return (
     <>
-      <div className="flex items-center justify-between gap-2.5 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-xs sm:px-4">
-        <div className="flex min-w-0 items-center gap-2 text-muted-foreground">
-          <Clock
-            className="h-3.5 w-3.5 shrink-0 text-primary"
-            aria-hidden="true"
-          />
-          <span className="truncate">
-            No shift hours logged yet for{" "}
-            <strong className="font-medium text-foreground">
-              {formatDayHeading(todayManila)}
-            </strong>
-          </span>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => setIsOpen(true)}
-            className="h-7 px-2.5 text-xs"
-          >
-            Quick log
-          </Button>
-          <button
-            type="button"
-            onClick={handleDismiss}
-            aria-label="Dismiss today's log reminder"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors duration-120 hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
+      <Button
+        type="button"
+        size="sm"
+        onClick={() => setIsOpen(true)}
+        className="h-9 shrink-0 sm:h-8"
+      >
+        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+        Log today
+      </Button>
 
       <dialog
         ref={dialogRef}

@@ -1,17 +1,13 @@
 "use client";
 
 import {
-  ChevronLeft,
-  ChevronRight,
   Folder,
   Loader2,
-  Plus,
   SlidersHorizontal,
   User,
   Users,
   X,
 } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   useEffect,
@@ -20,12 +16,13 @@ import {
   useTransition,
   type FormEvent,
 } from "react";
+import { QuickLogTodayButton } from "@/components/daily-log/today-log-nudge";
 import {
   TimelineFilterPopover,
   TimelineFilterSheet,
   TimelineSearchInput,
 } from "@/components/timeline/timeline-filter-panel";
-import { Button } from "@/components/ui/button";
+import { TimelinePeriodPicker } from "@/components/timeline/timeline-period-picker";
 import { persistUserUiPreferences } from "@/lib/preferences/client";
 import { addCalendarDays } from "@/lib/time";
 import { shiftYearMonth } from "@/lib/timeline/grouping";
@@ -49,6 +46,8 @@ interface ScopeToolbarProps {
   tag: string | null;
   availableTags: string[];
   todayManila: string;
+  defaultBreakMinutes: number;
+  todayRenderedHours: number | null;
   hasFolderMonth?: boolean;
   searchQuery?: string;
 }
@@ -66,6 +65,8 @@ export function ScopeToolbar({
   tag,
   availableTags,
   todayManila,
+  defaultBreakMinutes,
+  todayRenderedHours,
   hasFolderMonth = false,
   searchQuery = "",
 }: ScopeToolbarProps) {
@@ -138,6 +139,8 @@ export function ScopeToolbar({
       params.set("week", next.weekDate ?? weekDate);
     } else if (next.yearMonth) {
       params.set("month", next.yearMonth);
+    } else if (view === "folders" && hasFolderMonth && next.view !== "folders") {
+      params.set("month", yearMonth);
     }
     params.set("scope", targetScope);
     if (targetMember) params.set("member", targetMember);
@@ -227,12 +230,12 @@ export function ScopeToolbar({
     <header
       aria-busy={isPending}
       className={cn(
-        "space-y-3.5 transition-opacity duration-120",
+        "space-y-3 transition-opacity duration-120",
         isPending && "opacity-75",
       )}
     >
       {/* Top Heading + Primary Action */}
-      <div className="flex items-center justify-between gap-3 sm:border-b sm:border-border sm:pb-4">
+      <div className="flex items-center justify-between gap-3 sm:border-b sm:border-border sm:pb-3.5">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h1 className="truncate text-[20px] font-semibold leading-tight tracking-[-0.025em] text-foreground tabular-nums">
@@ -254,12 +257,11 @@ export function ScopeToolbar({
           </p>
         </div>
 
-        <Button asChild size="sm" className="h-9 shrink-0 sm:h-8">
-          <Link href={`/day/${todayManila}`}>
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            Log today
-          </Link>
-        </Button>
+        <QuickLogTodayButton
+          todayManila={todayManila}
+          defaultBreakMinutes={defaultBreakMinutes}
+          todayRenderedHours={todayRenderedHours}
+        />
       </div>
 
       {/* Unified Filter & View Control Card */}
@@ -267,9 +269,9 @@ export function ScopeToolbar({
         aria-label="Timeline controls"
         className="rounded-xl border border-border bg-surface p-2.5 sm:p-3"
       >
-        <div className="flex flex-col gap-2.5">
-          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
-            {/* Left: Scope + View Mode Segmented Switches */}
+        <div className="flex flex-col gap-2">
+          {/* Row 1: Scope + View Switches (+ Period Stepper inline on desktop) */}
+          <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2 lg:justify-start">
               <div
                 role="group"
@@ -333,97 +335,77 @@ export function ScopeToolbar({
               </div>
             </div>
 
-            {/* Right: Period Stepper + Filter Trigger */}
-            {showStepper || hasAnyFilterOptions ? (
-              <div className="flex items-center justify-between gap-2 lg:justify-end">
-                {showStepper ? (
-                  <div className="inline-flex h-8 min-w-0 flex-1 items-center justify-between overflow-hidden rounded-lg border border-border bg-canvas lg:flex-initial">
-                    <button
-                      type="button"
-                      onClick={() => handleStep(-1)}
-                      aria-label={
-                        view === "week" ? "Previous week" : "Previous month"
-                      }
-                      className="inline-flex h-full w-8 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-120 active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
-                    >
-                      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleJumpToday}
-                      className="inline-flex h-full flex-1 items-center justify-center border-x border-border px-3 text-xs font-medium text-foreground transition-colors duration-120 active:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:flex-initial [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle"
-                    >
-                      Today
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleStep(1)}
-                      aria-label={view === "week" ? "Next week" : "Next month"}
-                      className="inline-flex h-full w-8 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-120 active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
-                    >
-                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                ) : null}
+            {showStepper ? (
+              <TimelinePeriodPicker
+                view={view}
+                yearMonth={yearMonth}
+                weekDate={weekDate}
+                periodLabel={periodLabel}
+                todayManila={todayManila}
+                onStep={handleStep}
+                onSelectMonth={(nextMonth) =>
+                  navigate({ yearMonth: nextMonth })
+                }
+                onSelectWeek={(nextWeek) => navigate({ weekDate: nextWeek })}
+                onJumpToday={handleJumpToday}
+              />
+            ) : null}
+          </div>
 
-                {hasAnyFilterOptions ? (
-                  <div
-                    ref={desktopFilterRef}
-                    className={cn("relative", !showStepper && "ml-auto")}
-                  >
-                    <button
-                      type="button"
-                      aria-expanded={filterOpen}
-                      aria-haspopup="dialog"
-                      aria-label={
-                        activeFilterCount > 0
-                          ? `Filters (${activeFilterCount} active)`
-                          : "Filter timeline"
-                      }
-                      onClick={() => setFilterOpen((prev) => !prev)}
-                      className={cn(
-                        "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors duration-120 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        activeFilterCount > 0 || filterOpen
-                          ? "border-primary/40 bg-accent-soft text-primary"
-                          : "border-border bg-canvas text-muted-foreground hover:bg-subtle hover:text-foreground",
-                      )}
-                    >
-                      <SlidersHorizontal
-                        className="h-3.5 w-3.5"
-                        aria-hidden="true"
-                      />
-                      <span>Filter</span>
-                      {activeFilterCount > 0 ? (
-                        <span className="font-mono text-[11px] font-semibold tabular-nums">
-                          {activeFilterCount}
-                        </span>
-                      ) : null}
-                    </button>
+          {/* Row 2: Unified Search + Filter Trigger on One Clean Row */}
+          <div className="flex items-center gap-2">
+            <TimelineSearchInput
+              value={draftSearch}
+              committedQuery={searchQuery}
+              onChange={(nextVal) => {
+                setSearchDraftState({ value: nextVal, forQuery: searchQuery });
+                if (nextVal === "" && searchQuery) {
+                  navigate({ searchQuery: "" });
+                }
+              }}
+              onSubmit={handleSearchSubmit}
+              onClear={handleClearSearch}
+            />
 
-                    {filterOpen ? (
-                      <div className="hidden md:block">
-                        <TimelineFilterPopover {...filterProps} />
-                      </div>
-                    ) : null}
+            {hasAnyFilterOptions ? (
+              <div ref={desktopFilterRef} className="relative shrink-0">
+                <button
+                  type="button"
+                  aria-expanded={filterOpen}
+                  aria-haspopup="dialog"
+                  aria-label={
+                    activeFilterCount > 0
+                      ? `Filters (${activeFilterCount} active)`
+                      : "Filter timeline"
+                  }
+                  onClick={() => setFilterOpen((prev) => !prev)}
+                  className={cn(
+                    "inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors duration-120 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8",
+                    activeFilterCount > 0 || filterOpen
+                      ? "border-primary/40 bg-accent-soft text-primary"
+                      : "border-border bg-canvas text-muted-foreground hover:bg-subtle hover:text-foreground",
+                  )}
+                >
+                  <SlidersHorizontal
+                    className="h-3.5 w-3.5"
+                    aria-hidden="true"
+                  />
+                  <span>Filter</span>
+                  {activeFilterCount > 0 ? (
+                    <span className="font-mono text-[11px] font-semibold tabular-nums">
+                      {activeFilterCount}
+                    </span>
+                  ) : null}
+                </button>
+
+                {filterOpen ? (
+                  <div className="hidden md:block">
+                    <TimelineFilterPopover {...filterProps} />
                   </div>
                 ) : null}
               </div>
             ) : null}
           </div>
-
-          {/* Official Docs Search Input */}
-          <TimelineSearchInput
-            value={draftSearch}
-            committedQuery={searchQuery}
-            onChange={(nextVal) => {
-              setSearchDraftState({ value: nextVal, forQuery: searchQuery });
-              if (nextVal === "" && searchQuery) {
-                navigate({ searchQuery: "" });
-              }
-            }}
-            onSubmit={handleSearchSubmit}
-            onClear={handleClearSearch}
-          />
         </div>
       </section>
 

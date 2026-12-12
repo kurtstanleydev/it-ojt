@@ -14,6 +14,7 @@ interface WeekGroupProps {
   memberId: string | null;
   todayManila?: string;
   isFirstWeek?: boolean;
+  compact?: boolean;
 }
 
 export function WeekGroup({
@@ -22,6 +23,7 @@ export function WeekGroup({
   memberId,
   todayManila,
   isFirstWeek = false,
+  compact = false,
 }: WeekGroupProps) {
   const weekParams = new URLSearchParams({
     view: "week",
@@ -87,6 +89,7 @@ export function WeekGroup({
               memberId={memberId}
               todayManila={todayManila}
               priority={isFirstWeek && dayIndex === 0}
+              compact={compact}
             />
           ))}
         </div>

@@ -3,12 +3,10 @@ import {
   ArrowRight,
   CalendarDays,
   Search,
-  ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { HoursProgressBar } from "@/components/daily-log/hours-progress-bar";
-import { TodayLogNudge } from "@/components/daily-log/today-log-nudge";
 import { DayCard } from "@/components/timeline/day-card";
 import {
   DayFoldersList,
@@ -18,10 +16,7 @@ import { ScopeToolbar } from "@/components/timeline/scope-toolbar";
 import { WeekGroup } from "@/components/timeline/week-group";
 import { Button } from "@/components/ui/button";
 import { getAuthUserAndProfile } from "@/lib/auth/session";
-import {
-  getOwnRejectedPhotosSummary,
-  getPendingReviewCount,
-} from "@/lib/photos/review-service";
+import { getOwnRejectedPhotosSummary } from "@/lib/photos/review-service";
 import { parseUserUiPreferences } from "@/lib/preferences/ui-preferences";
 import {
   getOjtWeekNumber,
@@ -117,7 +112,6 @@ export default async function WorkspaceHomePage({
     timelineData,
     foldersData,
     searchData,
-    rawPendingCount,
     rejectedSummary,
     todayLog,
     workspaceSettings,
@@ -150,7 +144,6 @@ export default async function WorkspaceHomePage({
           tag,
         })
       : Promise.resolve(null),
-    getPendingReviewCount(),
     getOwnRejectedPhotosSummary(user.id),
     getOwnDailyLogForDate(user.id, todayManila),
     getPublicWorkspaceSettings(),
@@ -164,8 +157,6 @@ export default async function WorkspaceHomePage({
   if (!activeData) {
     redirect("/onboarding");
   }
-
-  const pendingReviewCount = profile.role === "admin" ? rawPendingCount : 0;
 
   const resolvedMemberId = activeData.activeMemberId;
   const currentOjtWeek = getOjtWeekNumber(
@@ -212,67 +203,7 @@ export default async function WorkspaceHomePage({
   const clearSearchHref = `/?view=${view}&${view === "week" ? `week=${weekDate}` : `month=${yearMonth}`}&scope=${scope}${resolvedMemberId ? `&member=${encodeURIComponent(resolvedMemberId)}` : ""}${tag ? `&tag=${encodeURIComponent(tag)}` : ""}`;
 
   return (
-    <div className="w-full space-y-4 sm:space-y-5">
-      {profile.role === "admin" && pendingReviewCount > 0 ? (
-        <Link
-          href="/review"
-          className="flex items-center justify-between gap-3 rounded-xl border border-primary/25 bg-accent-soft px-4 py-3 text-xs transition-opacity duration-120 active:opacity-80 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-90"
-        >
-          <span className="inline-flex min-w-0 items-center gap-2 font-medium text-foreground">
-            <ShieldCheck
-              className="h-4 w-4 shrink-0 text-primary"
-              aria-hidden="true"
-            />
-            <span className="truncate">
-              <strong className="font-mono font-semibold tabular-nums">
-                {pendingReviewCount}
-              </strong>{" "}
-              intern photo{pendingReviewCount === 1 ? "" : "s"} waiting for
-              approval
-            </span>
-          </span>
-          <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-primary">
-            Review
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </span>
-        </Link>
-      ) : null}
-
-      {rejectedSummary.count > 0 && rejectedSummary.latestDate ? (
-        <Link
-          href={`/day/${rejectedSummary.latestDate}?scope=mine`}
-          className="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/6 px-4 py-3 text-xs transition-opacity duration-120 active:opacity-80 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-90"
-        >
-          <span className="inline-flex min-w-0 items-center gap-2 font-medium text-foreground">
-            <AlertCircle
-              className="h-4 w-4 shrink-0 text-destructive"
-              aria-hidden="true"
-            />
-            <span className="truncate">
-              <strong className="font-mono font-semibold tabular-nums text-destructive">
-                {rejectedSummary.count}
-              </strong>{" "}
-              photo{rejectedSummary.count === 1 ? "" : "s"} need
-              {rejectedSummary.count === 1 ? "s" : ""} edits before approval
-              {rejectedSummary.dayCount > 1
-                ? ` across ${rejectedSummary.dayCount} days`
-                : ""}
-            </span>
-          </span>
-          <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-destructive">
-            Fix now
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </span>
-        </Link>
-      ) : null}
-
-      {!todayLog && !isSearching ? (
-        <TodayLogNudge
-          todayManila={todayManila}
-          defaultBreakMinutes={workspaceSettings.default_break_minutes}
-        />
-      ) : null}
-
+    <div className="w-full space-y-4">
       <ScopeToolbar
         view={view}
         yearMonth={selectedFolderMonth ?? yearMonth}
@@ -286,9 +217,36 @@ export default async function WorkspaceHomePage({
         tag={tag}
         availableTags={activeData.availableTags}
         todayManila={todayManila}
+        defaultBreakMinutes={workspaceSettings.default_break_minutes}
+        todayRenderedHours={todayLog ? Number(todayLog.rendered_hours) : null}
         hasFolderMonth={Boolean(selectedFolderMonth)}
         searchQuery={searchQuery}
       />
+
+      {rejectedSummary.count > 0 && rejectedSummary.latestDate ? (
+        <Link
+          href={`/day/${rejectedSummary.latestDate}?scope=mine`}
+          className="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/6 px-3.5 py-2.5 text-xs transition-opacity duration-120 active:opacity-80 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-90"
+        >
+          <span className="inline-flex min-w-0 items-center gap-2 font-medium text-foreground">
+            <AlertCircle
+              className="h-3.5 w-3.5 shrink-0 text-destructive"
+              aria-hidden="true"
+            />
+            <span className="truncate">
+              <strong className="font-mono font-semibold tabular-nums text-destructive">
+                {rejectedSummary.count}
+              </strong>{" "}
+              photo{rejectedSummary.count === 1 ? "" : "s"} need
+              {rejectedSummary.count === 1 ? "s" : ""} edits
+            </span>
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-destructive">
+            Fix
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+        </Link>
+      ) : null}
 
       {showTeammateProgress ? (
         <HoursProgressBar
@@ -405,6 +363,7 @@ export default async function WorkspaceHomePage({
                 memberId={resolvedMemberId}
                 todayManila={todayManila}
                 isFirstWeek={weekIndex === 0}
+                compact
               />
             ))}
           </div>

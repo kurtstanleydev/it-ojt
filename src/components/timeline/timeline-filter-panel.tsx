@@ -39,7 +39,7 @@ export function TimelineSearchInput({
   onClear,
 }: TimelineSearchInputProps) {
   return (
-    <form onSubmit={onSubmit} className="relative flex items-center">
+    <form onSubmit={onSubmit} className="relative flex min-w-0 flex-1 items-center">
       <Search
         className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground"
         aria-hidden="true"
@@ -50,9 +50,9 @@ export function TimelineSearchInput({
         onChange={(e) => onChange(e.target.value)}
         maxLength={100}
         enterKeyHint="search"
-        aria-label="Search photo captions and daily summaries"
-        placeholder="Search captions and daily summaries across all dates…"
-        className="h-9 w-full rounded-lg border border-border bg-field pr-16 pl-8 text-base text-foreground placeholder:text-muted-foreground/75 transition-[border-color,background-color] duration-120 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/15 sm:h-8 sm:text-xs [&::-webkit-search-cancel-button]:hidden"
+        aria-label="Search logs and photos"
+        placeholder="Search logs & photos…"
+        className="h-9 w-full rounded-lg border border-border bg-field pr-14 pl-8 text-base text-foreground placeholder:text-muted-foreground/75 transition-[border-color,background-color] duration-120 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/15 sm:h-8 sm:text-xs [&::-webkit-search-cancel-button]:hidden"
       />
       {value ? (
         <div className="absolute right-1.5 flex items-center gap-1">

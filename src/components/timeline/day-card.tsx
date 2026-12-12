@@ -14,9 +14,11 @@ interface DayCardProps {
   memberId: string | null;
   todayManila?: string;
   priority?: boolean;
+  compact?: boolean;
 }
 
 const PREVIEW_LIMIT = 5;
+const COMPACT_PREVIEW_LIMIT = 3;
 
 export function DayCard({
   day,
@@ -24,6 +26,7 @@ export function DayCard({
   memberId,
   todayManila,
   priority = false,
+  compact = false,
 }: DayCardProps) {
   const params = new URLSearchParams();
   if (scope === "team") {
@@ -63,6 +66,106 @@ export function DayCard({
       ? `${day.photoCount} photo${day.photoCount === 1 ? "" : "s"}`
       : null,
   ].filter(Boolean);
+
+  if (compact) {
+    const compactPhotos = day.photos.slice(0, COMPACT_PREVIEW_LIMIT);
+    const compactOverflow = Math.max(0, day.photoCount - COMPACT_PREVIEW_LIMIT);
+    return (
+      <Link
+        href={href}
+        className="group flex items-center justify-between gap-3 px-4 py-2.5 transition-colors duration-120 active:bg-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5 sm:py-3 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle/40"
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <h3 className="text-[13.5px] font-semibold tracking-[-0.015em] text-foreground">
+              {formatDayHeading(day.date)}
+            </h3>
+            {isToday ? (
+              <span className="rounded-full bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary">
+                Today
+              </span>
+            ) : null}
+            {pendingCount > 0 ? (
+              <span className="rounded-full bg-amber-500/12 px-1.5 py-0.5 font-mono text-[10px] font-medium leading-none text-amber-700 dark:bg-amber-400/15 dark:text-amber-300 tabular-nums">
+                {pendingCount} pending
+              </span>
+            ) : null}
+            {rejectedCount > 0 ? (
+              <span className="rounded-full bg-destructive/10 px-1.5 py-0.5 font-mono text-[10px] font-medium leading-none text-destructive tabular-nums">
+                {rejectedCount} needs edit
+              </span>
+            ) : null}
+            {shiftLabel ? (
+              <span className="hidden font-mono text-[11px] text-muted-foreground tabular-nums sm:inline">
+                {shiftLabel}
+              </span>
+            ) : null}
+          </div>
+
+          {firstSummary ? (
+            <p className="mt-0.5 line-clamp-1 [overflow-wrap:anywhere] text-xs text-muted-foreground">
+              {scope === "team" && firstSummary.authorName ? (
+                <span className="font-medium text-foreground/85">
+                  {firstSummary.authorName}:{" "}
+                </span>
+              ) : null}
+              {firstSummary.summary}
+            </p>
+          ) : isEmpty ? (
+            <p className="mt-0.5 text-[11.5px] text-muted-foreground/75">
+              No entries
+            </p>
+          ) : null}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          {compactPhotos.length > 0 ? (
+            <div className="flex items-center gap-1">
+              {compactPhotos.map((photo, index) => {
+                const showMore =
+                  compactOverflow > 0 && index === compactPhotos.length - 1;
+                return (
+                  <span
+                    key={photo.id}
+                    className={cn(
+                      "relative h-8 w-8 overflow-hidden rounded-md bg-subtle ring-1 ring-inset ring-black/8 dark:ring-white/10 sm:h-9 sm:w-9",
+                      index === 2 && "hidden sm:block",
+                    )}
+                  >
+                    <PhotoImage
+                      src={photo.thumbUrl}
+                      alt=""
+                      loading={priority ? "eager" : "lazy"}
+                      decoding="async"
+                      fallbackLabel=""
+                    />
+                    {showMore ? (
+                      <span className="absolute inset-0 flex items-center justify-center bg-zinc-950/70 font-mono text-[10px] font-semibold text-white tabular-nums">
+                        +{compactOverflow}
+                      </span>
+                    ) : null}
+                  </span>
+                );
+              })}
+              {day.photoCount > 2 ? (
+                <span className="font-mono text-[10.5px] font-medium text-muted-foreground tabular-nums sm:hidden">
+                  +{day.photoCount - 2}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+
+          <span className="rounded-md bg-subtle/80 px-2 py-0.5 font-mono text-xs font-semibold text-foreground tabular-nums">
+            {day.renderedHours.toFixed(1)}h
+          </span>
+          <ChevronRight
+            className="h-3.5 w-3.5 text-muted-foreground/55 transition-transform duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-foreground"
+            aria-hidden="true"
+          />
+        </div>
+      </Link>
+    );
+  }
 
   return (
     <Link
