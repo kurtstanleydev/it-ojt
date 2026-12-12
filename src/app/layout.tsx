@@ -27,9 +27,15 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  applicationName: "IT OJT Documentation",
   title: "IT OJT Documentation",
   description:
     "Private internship photo documentation and daily rendered-hours workspace.",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "IT OJT",
+  },
 };
 
 interface RootLayoutProps {

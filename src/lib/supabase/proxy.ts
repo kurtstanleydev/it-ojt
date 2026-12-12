@@ -4,11 +4,15 @@ import { getPublicEnv, hasPublicSupabaseEnv } from "@/lib/env";
 import { getCachedSupabaseJwks } from "@/lib/supabase/jwks";
 import type { Database } from "@/types/database.types";
 
-const AUTH_ENTRY_ROUTES = new Set(["/login", "/signup"]);
+const AUTH_ENTRY_ROUTES = new Set(["/login", "/signup", "/forgot-password"]);
+const PASSWORD_RESET_ROUTE = "/reset-password";
 
 function isBypassRoute(pathname: string): boolean {
   return (
     pathname === "/auth/callback" ||
+    pathname === "/manifest.webmanifest" ||
+    pathname === "/apple-icon" ||
+    pathname.startsWith("/pwa-icon/") ||
     pathname.startsWith("/share/") ||
     pathname === "/share" ||
     pathname.startsWith("/api/")
@@ -53,7 +57,7 @@ export async function updateSession(
   // tokens in `sb-*` cookies, so skipping client/JWKS work when none exist
   // avoids cold-start JWKS latency on /login, /signup, and anonymous redirects.
   if (!hasSupabaseAuthCookie(request)) {
-    if (AUTH_ENTRY_ROUTES.has(pathname)) {
+    if (AUTH_ENTRY_ROUTES.has(pathname) || pathname === PASSWORD_RESET_ROUTE) {
       return NextResponse.next({ request });
     }
     return NextResponse.redirect(buildLoginRedirectUrl(request));
@@ -98,6 +102,10 @@ export async function updateSession(
     if (isAuthenticated) {
       return redirectWithCookies(new URL("/", request.url), supabaseResponse);
     }
+    return supabaseResponse;
+  }
+
+  if (pathname === PASSWORD_RESET_ROUTE) {
     return supabaseResponse;
   }
 
