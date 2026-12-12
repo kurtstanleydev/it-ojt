@@ -1,12 +1,9 @@
 "use client";
 
 import { AlertCircle, Download, Loader2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useZipPhotoDownload } from "@/components/export/use-zip-download";
 import { Button } from "@/components/ui/button";
-import type {
-  ZipPhotoDescriptor,
-  ZipProgressState,
-} from "@/lib/media/zip-builder";
+import type { ZipPhotoDescriptor } from "@/lib/media/zip-builder";
 
 interface ZipDownloadButtonProps {
   photos: ZipPhotoDescriptor[];
@@ -21,65 +18,13 @@ export function ZipDownloadButton({
   ojtStartDate,
   onErrorChange,
 }: ZipDownloadButtonProps) {
-  const [progress, setProgress] = useState<ZipProgressState | null>(null);
-  const [errorMessage, setErrorMessage] = useState("");
-  const [isDownloading, setIsDownloading] = useState(false);
-  const abortRef = useRef<AbortController | null>(null);
-
-  function reportError(message: string) {
-    setErrorMessage(message);
-    onErrorChange?.(message);
-  }
-
-  useEffect(() => {
-    return () => {
-      abortRef.current?.abort();
-    };
-  }, []);
-
-  async function handleDownload() {
-    if (photos.length === 0 || isDownloading) return;
-
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    setIsDownloading(true);
-    reportError("");
-
-    try {
-      const { downloadPhotosAsZip } = await import("@/lib/media/zip-builder");
-      const result = await downloadPhotosAsZip({
-        photos,
-        zipFilename,
-        ojtStartDate,
-        onProgress: (state) => {
-          if (!controller.signal.aborted) {
-            setProgress(state);
-          }
-        },
-        signal: controller.signal,
-      });
-
-      if (!controller.signal.aborted && result.failed > 0) {
-        reportError(
-          `Downloaded ${result.downloaded} photos; ${result.failed} failed.`,
-        );
-      }
-    } catch (error) {
-      if (!controller.signal.aborted) {
-        reportError(
-          error instanceof Error
-            ? error.message
-            : "Unable to create ZIP archive.",
-        );
-      }
-    } finally {
-      if (!controller.signal.aborted) {
-        setIsDownloading(false);
-      }
-    }
-  }
+  const { isDownloading, progress, errorMessage, startDownload } =
+    useZipPhotoDownload({
+      photos,
+      zipFilename,
+      ojtStartDate,
+      onErrorChange,
+    });
 
   let buttonLabel = `Photos ZIP (${photos.length})`;
   if (isDownloading && progress) {
@@ -99,7 +44,7 @@ export function ZipDownloadButton({
         variant="outline"
         size="sm"
         disabled={photos.length === 0 || isDownloading}
-        onClick={() => void handleDownload()}
+        onClick={() => void startDownload()}
         className="h-9 w-full min-w-0 overflow-hidden sm:h-8 sm:w-auto"
       >
         {isDownloading ? (

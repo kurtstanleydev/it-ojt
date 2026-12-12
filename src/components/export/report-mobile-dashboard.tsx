@@ -13,6 +13,11 @@ import {
   Printer,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import {
+  promoteReportImagesToEager,
+  useZipPhotoDownload,
+} from "@/components/export/use-zip-download";
 import { Button } from "@/components/ui/button";
 import { MobileSheet } from "@/components/ui/mobile-sheet";
 import {
@@ -20,10 +25,7 @@ import {
   downloadCsvFile,
   type CsvDtrRow,
 } from "@/lib/media/csv-export";
-import type {
-  ZipPhotoDescriptor,
-  ZipProgressState,
-} from "@/lib/media/zip-builder";
+import type { ZipPhotoDescriptor } from "@/lib/media/zip-builder";
 import type { OjtProgressSummary } from "@/lib/timeline/grouping";
 import { cn } from "@/lib/utils";
 
@@ -44,17 +46,6 @@ interface ReportMobileDashboardProps {
   csvFilename: string;
 }
 
-function promoteReportImagesToEager() {
-  const imgs = document.querySelectorAll<HTMLImageElement>(
-    "img[data-report-photo]",
-  );
-  imgs.forEach((img) => {
-    if (img.loading === "lazy") {
-      img.loading = "eager";
-    }
-  });
-}
-
 export function ReportMobileDashboard({
   periodTitle,
   periodLabel,
@@ -73,24 +64,33 @@ export function ReportMobileDashboard({
 }: ReportMobileDashboardProps) {
   const [exportSheetOpen, setExportSheetOpen] = useState(false);
   const [csvDone, setCsvDone] = useState(false);
-  const [isDownloadingZip, setIsDownloadingZip] = useState(false);
-  const [zipProgress, setZipProgress] = useState<ZipProgressState | null>(null);
-  const [zipError, setZipError] = useState("");
-  const abortRef = useRef<AbortController | null>(null);
+  const csvTimerRef = useRef<number | null>(null);
+  const {
+    isDownloading: isDownloadingZip,
+    progress: zipProgress,
+    errorMessage: zipError,
+    startDownload: handleDownloadZip,
+  } = useZipPhotoDownload({
+    photos: zipPhotos,
+    zipFilename,
+    ojtStartDate,
+  });
 
   useEffect(() => {
     return () => {
-      abortRef.current?.abort();
+      if (csvTimerRef.current !== null) {
+        window.clearTimeout(csvTimerRef.current);
+      }
     };
   }, []);
 
   function handlePrintPdf() {
     promoteReportImagesToEager();
-    setExportSheetOpen(false);
-    // Allow native <dialog> close transition to settle before triggering OS print dialog
-    window.setTimeout(() => {
-      window.print();
-    }, 180);
+    // Flush close synchronously so window.print() stays inside the user gesture on iOS Safari
+    flushSync(() => {
+      setExportSheetOpen(false);
+    });
+    window.print();
   }
 
   function handleDownloadCsv() {
@@ -103,52 +103,10 @@ export function ReportMobileDashboard({
     });
     downloadCsvFile(csvFilename, csv);
     setCsvDone(true);
-    window.setTimeout(() => setCsvDone(false), 1800);
-  }
-
-  async function handleDownloadZip() {
-    if (zipPhotos.length === 0 || isDownloadingZip) return;
-
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    setIsDownloadingZip(true);
-    setZipError("");
-    setZipProgress(null);
-
-    try {
-      const { downloadPhotosAsZip } = await import("@/lib/media/zip-builder");
-      const result = await downloadPhotosAsZip({
-        photos: zipPhotos,
-        zipFilename,
-        ojtStartDate,
-        onProgress: (state) => {
-          if (!controller.signal.aborted) {
-            setZipProgress(state);
-          }
-        },
-        signal: controller.signal,
-      });
-
-      if (!controller.signal.aborted && result.failed > 0) {
-        setZipError(
-          `Downloaded ${result.downloaded} photos; ${result.failed} failed.`,
-        );
-      }
-    } catch (error) {
-      if (!controller.signal.aborted) {
-        setZipError(
-          error instanceof Error
-            ? error.message
-            : "Unable to create ZIP archive.",
-        );
-      }
-    } finally {
-      if (!controller.signal.aborted) {
-        setIsDownloadingZip(false);
-      }
+    if (csvTimerRef.current !== null) {
+      window.clearTimeout(csvTimerRef.current);
     }
+    csvTimerRef.current = window.setTimeout(() => setCsvDone(false), 1800);
   }
 
   let zipDescription =

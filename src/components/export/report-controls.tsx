@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { promoteReportImagesToEager } from "@/components/export/use-zip-download";
 import { ZipDownloadButton } from "@/components/export/zip-download-button";
 import { Button } from "@/components/ui/button";
 import {
@@ -39,17 +40,6 @@ interface ReportExportActionsProps {
   includeAuthorInCsv: boolean;
   totalHours: number;
   totalPhotos: number;
-}
-
-function promoteReportImagesToEager() {
-  const imgs = document.querySelectorAll<HTMLImageElement>(
-    "img[data-report-photo]",
-  );
-  imgs.forEach((img) => {
-    if (img.loading === "lazy") {
-      img.loading = "eager";
-    }
-  });
 }
 
 export function ReportExportActions({
