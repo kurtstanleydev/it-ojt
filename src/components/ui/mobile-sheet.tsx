@@ -147,7 +147,7 @@ export function MobileSheet({
         dialogRef.current?.close();
       }}
       className={cn(
-        "sheet-dialog fixed flex max-h-[90dvh] w-full max-w-none flex-col overflow-hidden border-border bg-surface p-0 text-foreground shadow-[var(--shadow-popover)] dark:border-white/[0.1] max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:m-0 max-sm:rounded-t-[20px] max-sm:border-t sm:inset-0 sm:m-auto sm:max-h-[86dvh] sm:w-[calc(100%-2rem)] sm:rounded-2xl sm:border",
+        "sheet-dialog fixed hidden max-h-[90dvh] w-full max-w-none flex-col overflow-hidden border-border bg-surface p-0 text-foreground shadow-[var(--shadow-popover)] open:flex dark:border-white/[0.1] max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:m-0 max-sm:rounded-t-[20px] max-sm:border-t sm:inset-0 sm:m-auto sm:max-h-[86dvh] sm:w-[calc(100%-2rem)] sm:rounded-2xl sm:border",
         maxWidthClass,
       )}
     >

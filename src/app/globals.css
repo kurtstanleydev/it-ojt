@@ -595,6 +595,10 @@
   }
 
   /* Native <dialog> bottom sheet on mobile, crisp centered modal on >= sm */
+  dialog.sheet-dialog:not([open]) {
+    display: none;
+  }
+
   dialog.sheet-dialog:modal {
     opacity: 1;
     transform: translateY(0);
