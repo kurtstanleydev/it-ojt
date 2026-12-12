@@ -4,8 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import {
+  decryptInviteCode,
+  encryptInviteCode,
   hashInviteCode,
   hashInviteCodeAsync,
+  maskInviteCode,
   verifyInviteCode,
   verifyInviteCodeAsync,
   verifyPlaintextSecret,
@@ -52,6 +55,27 @@ describe("invite code hashing and verification", () => {
     expect(hash.startsWith("scrypt$")).toBe(true);
     expect(await verifyInviteCodeAsync("OJT-ASYNC-2026", hash)).toBe(true);
     expect(await verifyInviteCodeAsync("WRONG", hash)).toBe(false);
+  });
+
+  it("masks invite codes cleanly for admin preview across formats", () => {
+    expect(maskInviteCode("OJT-8A2C-7K9P")).toBe("OJT-••••-7K9P");
+    expect(maskInviteCode("IT-OJT-2026")).toBe("IT-••••-2026");
+    expect(maskInviteCode("TEAMCODE99")).toBe("TEA••••E99");
+    expect(maskInviteCode("ABC123")).toBe("AB••••3");
+    expect(maskInviteCode("1234")).toBe("••••");
+  });
+
+  it("encrypts and decrypts active invite codes with AES-256-GCM and rejects tampered data", () => {
+    const secret = "test-service-role-key-secret-material";
+    const cipherA = encryptInviteCode("  OJT-8A2C-7K9P  ", secret);
+    const cipherB = encryptInviteCode("OJT-8A2C-7K9P", secret);
+
+    expect(cipherA.startsWith("aes256gcm$")).toBe(true);
+    expect(cipherA).not.toBe(cipherB);
+    expect(decryptInviteCode(cipherA, secret)).toBe("OJT-8A2C-7K9P");
+    expect(decryptInviteCode(cipherA, "wrong-secret")).toBeNull();
+    expect(decryptInviteCode("not-valid", secret)).toBeNull();
+    expect(decryptInviteCode(null, secret)).toBeNull();
   });
 });
 

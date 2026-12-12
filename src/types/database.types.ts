@@ -67,6 +67,10 @@ export interface Database {
           id: number;
           workspace_name: string;
           invite_code_hash: string;
+          invite_code_ciphertext: string | null;
+          invite_code_hint: string | null;
+          invite_code_updated_at: string | null;
+          invite_code_updated_by: string | null;
           timezone: string;
           default_required_hours: number;
           default_break_minutes: number;
@@ -80,6 +84,10 @@ export interface Database {
           id?: number;
           workspace_name?: string;
           invite_code_hash: string;
+          invite_code_ciphertext?: string | null;
+          invite_code_hint?: string | null;
+          invite_code_updated_at?: string | null;
+          invite_code_updated_by?: string | null;
           timezone?: string;
           default_required_hours?: number;
           default_break_minutes?: number;
@@ -93,6 +101,10 @@ export interface Database {
           id?: number;
           workspace_name?: string;
           invite_code_hash?: string;
+          invite_code_ciphertext?: string | null;
+          invite_code_hint?: string | null;
+          invite_code_updated_at?: string | null;
+          invite_code_updated_by?: string | null;
           timezone?: string;
           default_required_hours?: number;
           default_break_minutes?: number;

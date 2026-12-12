@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
-import { hashInviteCodeAsync } from "@/lib/auth/invite";
 import { requireApiWorkspaceMember } from "@/lib/auth/session";
-import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { rotateWorkspaceInviteCode } from "@/lib/workspace/invite-code-service";
 import { rotateInviteCodeSchema } from "@/lib/validators/settings";
-import { invalidateWorkspaceSettingsCache } from "@/lib/workspace/settings";
 
 export async function POST(request: Request) {
   const auth = await requireApiWorkspaceMember();
@@ -12,7 +10,7 @@ export async function POST(request: Request) {
   }
   if (auth.profile.role !== "admin") {
     return NextResponse.json(
-      { error: "Only workspace admins can rotate the invite code." },
+      { error: "Only workspace admins can manage the invite code." },
       { status: 403 },
     );
   }
@@ -21,7 +19,10 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Invalid request payload." }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid request payload." },
+      { status: 400 },
+    );
   }
 
   const parsed = rotateInviteCodeSchema.safeParse(body);
@@ -30,29 +31,23 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: issue }, { status: 400 });
   }
 
-  const patch: { workspace_name?: string; invite_code_hash?: string } = {};
-  if (parsed.data.workspaceName) patch.workspace_name = parsed.data.workspaceName;
-  if (parsed.data.newInviteCode) {
-    patch.invite_code_hash = await hashInviteCodeAsync(parsed.data.newInviteCode);
+  const result = await rotateWorkspaceInviteCode({
+    adminUserId: auth.user.id,
+    adminFullName: auth.profile.full_name,
+    workspaceName: parsed.data.workspaceName,
+    newInviteCode: parsed.data.newInviteCode,
+  });
+
+  if (!result.ok) {
+    return NextResponse.json(
+      { error: result.error },
+      { status: result.status },
+    );
   }
-
-  const admin = createAdminSupabaseClient();
-  const { data: updated, error } = await admin
-    .from("workspace_settings")
-    .update(patch)
-    .eq("id", 1)
-    .select("workspace_name, timezone, default_required_hours, updated_at")
-    .single();
-
-  if (error || !updated) {
-    console.error("Failed to rotate invite code:", error?.message);
-    return NextResponse.json({ error: "Unable to update invite code." }, { status: 500 });
-  }
-
-  invalidateWorkspaceSettingsCache();
 
   return NextResponse.json({
-    workspace: updated,
-    inviteCodeRotated: Boolean(parsed.data.newInviteCode),
+    workspace: result.workspace,
+    inviteCodeRotated: result.inviteCodeRotated,
+    inviteStatus: result.inviteStatus,
   });
 }

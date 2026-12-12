@@ -20,6 +20,7 @@ import {
   getInternTotalRenderedHours,
   getWorkspaceMembers,
 } from "@/lib/timeline/queries";
+import { getAdminInviteCodeStatus } from "@/lib/workspace/invite-code-service";
 import { getPublicWorkspaceSettings } from "@/lib/workspace/settings";
 import { getWorkspaceStorageUsage } from "@/lib/workspace/storage-usage";
 
@@ -63,6 +64,7 @@ export default async function SettingsPage({
     approvedDocsRes,
     feedPostsRes,
     rawPendingCount,
+    rawInviteCodeStatus,
   ] = await Promise.all([
     searchParams,
     getPublicWorkspaceSettings(),
@@ -81,7 +83,18 @@ export default async function SettingsPage({
       .select("id", { count: "exact", head: true })
       .eq("user_id", user.id),
     isAdmin ? getPendingReviewCount() : Promise.resolve(0),
+    isAdmin ? getAdminInviteCodeStatus() : Promise.resolve(null),
   ]);
+
+  const inviteCodeStatus = rawInviteCodeStatus
+    ? {
+        ...rawInviteCodeStatus,
+        updatedByName: rawInviteCodeStatus.updatedById
+          ? (members.find((m) => m.id === rawInviteCodeStatus.updatedById)
+              ?.full_name ?? "Admin")
+          : null,
+      }
+    : null;
 
   const serverNowMs = new Date().getTime();
   const activeShareLinksCount = shareLinks.filter(
@@ -160,7 +173,19 @@ export default async function SettingsPage({
           isAdmin ? (
             <div className="space-y-5">
               <TeamMembersManager members={members} currentUserId={user.id} />
-              <InviteCodeManager />
+              <InviteCodeManager
+                workspaceName={workspaceSettings.workspace_name}
+                initialStatus={
+                  inviteCodeStatus ?? {
+                    hasCode: false,
+                    source: "none",
+                    maskedCode: null,
+                    activeCode: null,
+                    updatedAt: null,
+                    updatedByName: null,
+                  }
+                }
+              />
             </div>
           ) : undefined
         }
