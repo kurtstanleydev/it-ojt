@@ -5,19 +5,20 @@ export default function ReportsLoading() {
       aria-busy="true"
       aria-label="Loading reports"
     >
-      <div className="space-y-3.5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:border-b sm:border-border sm:pb-4">
-          <div className="space-y-1.5">
+      <div className="flex flex-col gap-3.5">
+        <div className="order-2 flex flex-col gap-3 sm:order-1 sm:flex-row sm:items-center sm:justify-between sm:border-b sm:border-border sm:pb-4">
+          <div className="hidden space-y-1.5 sm:block">
             <div className="h-6 w-24 animate-pulse rounded-md bg-subtle" />
-            <div className="hidden h-3.5 w-72 animate-pulse rounded bg-subtle/80 sm:block" />
+            <div className="h-3.5 w-72 animate-pulse rounded bg-subtle/80" />
           </div>
           <div className="grid grid-cols-2 gap-2 sm:flex">
+            <div className="h-9 animate-pulse rounded-md bg-subtle sm:h-8 sm:w-24" />
             <div className="h-9 animate-pulse rounded-md bg-subtle sm:h-8 sm:w-32" />
-            <div className="h-9 animate-pulse rounded-md bg-subtle sm:h-8 sm:w-28" />
+            <div className="col-span-2 h-9 animate-pulse rounded-md bg-subtle sm:col-span-1 sm:h-8 sm:w-28" />
           </div>
         </div>
 
-        <div className="rounded-xl border border-border bg-surface p-3.5">
+        <div className="order-1 rounded-xl border border-border bg-surface p-3.5 sm:order-2">
           <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex gap-2">
               <div className="h-8 w-44 animate-pulse rounded-lg bg-subtle" />

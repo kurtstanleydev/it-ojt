@@ -161,12 +161,19 @@ export function ReviewQueueClient({ initialData }: ReviewQueueClientProps) {
 
   return (
     <div className="w-full space-y-4 sm:space-y-5">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:border-b sm:border-border sm:pb-4">
-        <div>
+      <header
+        className={cn(
+          "flex-col gap-3 sm:flex sm:flex-row sm:items-center sm:justify-between sm:border-b sm:border-border sm:pb-4",
+          initialData.activeTab === "pending" && visibleItems.length > 0
+            ? "flex"
+            : "hidden",
+        )}
+      >
+        <div className="hidden sm:block">
           <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-foreground">
             Review Queue
           </h1>
-          <p className="mt-0.5 hidden text-xs text-muted-foreground sm:block">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Approve intern documentation photos before they appear in official
             team docs, reports, and supervisor share links.
           </p>

@@ -187,13 +187,13 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
 
   return (
     <div className="w-full space-y-4 sm:space-y-5">
-      <div className="no-print space-y-3.5">
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:border-b sm:border-border sm:pb-4">
-          <div>
+      <div className="no-print flex flex-col gap-3.5">
+        <header className="order-2 flex flex-col gap-3 sm:order-1 sm:flex-row sm:items-center sm:justify-between sm:border-b sm:border-border sm:pb-4">
+          <div className="hidden sm:block">
             <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-foreground">
               Reports
             </h1>
-            <p className="mt-0.5 hidden text-xs text-muted-foreground sm:block">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               Export print-ready DTR summaries, CSV spreadsheets, and approved
               photo archives for school or supervisor submission.
             </p>
@@ -211,21 +211,23 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
           />
         </header>
 
-        <ReportControls
-          mode={mode}
-          yearMonth={yearMonth}
-          weekDate={weekDate}
-          dateFrom={dateFrom ?? ""}
-          dateTo={dateTo ?? ""}
-          isFullRange={report.isFullRange}
-          periodLabel={periodLabel}
-          scope={scope}
-          memberId={resolvedMemberId}
-          members={report.members}
-          todayManila={todayManila}
-        />
+        <div className="order-1 sm:order-2">
+          <ReportControls
+            mode={mode}
+            yearMonth={yearMonth}
+            weekDate={weekDate}
+            dateFrom={dateFrom ?? ""}
+            dateTo={dateTo ?? ""}
+            isFullRange={report.isFullRange}
+            periodLabel={periodLabel}
+            scope={scope}
+            memberId={resolvedMemberId}
+            members={report.members}
+            todayManila={todayManila}
+          />
+        </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-xs text-muted-foreground">
+        <div className="order-3 flex flex-wrap items-center justify-between gap-2 px-0.5 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5 font-medium text-foreground/85">
             <FileCheck2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
             Document preview

@@ -274,8 +274,13 @@ export function BatchUploader({
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-4">
-        <div>
+      <header
+        className={cn(
+          "flex-wrap items-baseline justify-between gap-2 sm:flex sm:border-b sm:border-border sm:pb-4",
+          activeFallbackDate ? "flex" : "hidden",
+        )}
+      >
+        <div className="hidden sm:block">
           <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-foreground sm:text-xl">
             Upload photos
           </h1>

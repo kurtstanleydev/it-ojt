@@ -229,18 +229,18 @@ export function ReportControls({
     >
       <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
         {/* Scope + Period Segmented Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-2 lg:justify-start">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:justify-start">
           <div
             role="group"
             aria-label="Report scope"
-            className="inline-flex h-8 items-center rounded-lg bg-subtle/80 p-0.5"
+            className="grid h-8 w-full grid-cols-2 items-center rounded-lg bg-subtle/80 p-0.5 sm:inline-flex sm:w-auto"
           >
             <button
               type="button"
               aria-pressed={scope === "mine"}
               onClick={() => navigate({ scope: "mine", memberId: null })}
               className={cn(
-                "inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-full items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 scope === "mine"
                   ? "seg-active"
                   : "text-muted-foreground hover:text-foreground",
@@ -254,7 +254,7 @@ export function ReportControls({
               aria-pressed={scope === "team"}
               onClick={() => navigate({ scope: "team" })}
               className={cn(
-                "inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-full items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 scope === "team"
                   ? "seg-active"
                   : "text-muted-foreground hover:text-foreground",
@@ -268,14 +268,14 @@ export function ReportControls({
           <div
             role="group"
             aria-label="Report period"
-            className="inline-flex h-8 items-center rounded-lg bg-subtle/80 p-0.5"
+            className="grid h-8 w-full grid-cols-3 items-center rounded-lg bg-subtle/80 p-0.5 sm:inline-flex sm:w-auto"
           >
             <button
               type="button"
               aria-pressed={mode === "week"}
               onClick={() => navigate({ mode: "week" })}
               className={cn(
-                "inline-flex h-full items-center rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-full items-center justify-center rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 mode === "week"
                   ? "seg-active"
                   : "text-muted-foreground hover:text-foreground",
@@ -288,7 +288,7 @@ export function ReportControls({
               aria-pressed={mode === "month"}
               onClick={() => navigate({ mode: "month" })}
               className={cn(
-                "inline-flex h-full items-center rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-full items-center justify-center rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 mode === "month"
                   ? "seg-active"
                   : "text-muted-foreground hover:text-foreground",
@@ -301,7 +301,7 @@ export function ReportControls({
               aria-pressed={mode === "range"}
               onClick={() => navigate({ mode: "range" })}
               className={cn(
-                "inline-flex h-full items-center rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-full items-center justify-center rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 mode === "range"
                   ? "seg-active"
                   : "text-muted-foreground hover:text-foreground",

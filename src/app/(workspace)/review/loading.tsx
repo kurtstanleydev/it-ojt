@@ -5,10 +5,10 @@ export default function ReviewLoading() {
       aria-busy="true"
       aria-label="Loading review queue"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:border-b sm:border-border sm:pb-4">
+      <div className="hidden flex-col gap-3 sm:flex sm:flex-row sm:items-center sm:justify-between sm:border-b sm:border-border sm:pb-4">
         <div className="space-y-1.5">
           <div className="h-6 w-36 animate-pulse rounded-md bg-subtle" />
-          <div className="hidden h-3.5 w-72 animate-pulse rounded bg-subtle/80 sm:block" />
+          <div className="h-3.5 w-72 animate-pulse rounded bg-subtle/80" />
         </div>
         <div className="h-9 w-full animate-pulse rounded-md bg-subtle sm:h-8 sm:w-32" />
       </div>
