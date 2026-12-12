@@ -18,6 +18,7 @@ export interface FeedCommentItem {
   post_id: string;
   user_id: string;
   authorName: string;
+  authorAvatarUrl?: string | null;
   body: string;
   created_at: string;
   edited_at: string | null;
@@ -40,6 +41,7 @@ export interface FeedPostItem {
   id: string;
   user_id: string;
   authorName: string;
+  authorAvatarUrl?: string | null;
   authorRole: "admin" | "member";
   body: string;
   visibility: FeedPostVisibility;
@@ -55,6 +57,7 @@ export interface FeedPostItem {
 export interface FeedContributorSummary {
   id: string;
   fullName: string;
+  avatarUrl?: string | null;
   role: "admin" | "member";
   postCount: number;
 }

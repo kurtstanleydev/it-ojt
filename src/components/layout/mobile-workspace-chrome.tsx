@@ -11,7 +11,10 @@ import {
 } from "lucide-react";
 import Link, { useLinkStatus } from "next/link";
 import { BrandIcon } from "@/components/layout/brand-mark";
-import { ThemeToggle } from "@/components/layout/theme-toggle";
+import {
+  NotificationBell,
+  type WorkspaceNotificationsState,
+} from "@/components/layout/notification-bell";
 import type { OjtProgressSummary } from "@/lib/timeline/grouping";
 import { cn } from "@/lib/utils";
 import type { ProfileRole } from "@/types/database.types";
@@ -59,6 +62,7 @@ interface MobileWorkspaceHeaderProps {
   currentOjtWeek: number | null;
   todayManila: string;
   pendingReviewCount: number;
+  notifications: WorkspaceNotificationsState;
 }
 
 export function MobileWorkspaceHeader({
@@ -68,6 +72,7 @@ export function MobileWorkspaceHeader({
   currentOjtWeek,
   todayManila,
   pendingReviewCount,
+  notifications,
 }: MobileWorkspaceHeaderProps) {
   return (
     <header className="no-print apple-glass-header sticky top-0 z-30 pt-[env(safe-area-inset-top)] md:hidden">
@@ -129,7 +134,7 @@ export function MobileWorkspaceHeader({
               /{progress.requiredHours.toFixed(0)}h
             </span>
           </Link>
-          <ThemeToggle />
+          <NotificationBell variant="mobile-header" state={notifications} />
         </div>
       </div>
 

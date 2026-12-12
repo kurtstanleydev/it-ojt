@@ -12,6 +12,14 @@ const AVATAR_TONES = [
   "bg-rose-500/12 text-rose-700 dark:bg-rose-400/15 dark:text-rose-300",
 ] as const;
 
+const SIZE_CLASSES = {
+  xs: "h-6 w-6 text-[10px]",
+  sm: "h-8 w-8 text-[11px]",
+  md: "h-9 w-9 text-xs",
+  lg: "h-12 w-12 text-sm",
+  xl: "h-16 w-16 text-lg",
+} as const;
+
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   const first = parts[0];
@@ -32,15 +40,18 @@ function getTone(seed: string): string {
 function getSafeAvatarUrl(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
-  if (!trimmed.startsWith("https://")) return null;
-  return trimmed;
+  if (trimmed.startsWith("https://") || trimmed.startsWith("blob:")) {
+    return trimmed;
+  }
+  return null;
 }
 
 interface SettingsAvatarProps {
   name: string;
   seed: string;
   avatarUrl?: string | null;
-  size?: "sm" | "md" | "lg";
+  size?: keyof typeof SIZE_CLASSES;
+  className?: string;
 }
 
 export function SettingsAvatar({
@@ -48,6 +59,7 @@ export function SettingsAvatar({
   seed,
   avatarUrl,
   size = "md",
+  className,
 }: SettingsAvatarProps) {
   const safeUrl = getSafeAvatarUrl(avatarUrl);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
@@ -57,13 +69,10 @@ export function SettingsAvatar({
     <span
       aria-hidden="true"
       className={cn(
-        "flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold tracking-tight",
+        "flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold tracking-tight ring-1 ring-inset ring-black/6 dark:ring-white/10",
         !showImage && getTone(seed),
-        size === "sm"
-          ? "h-8 w-8 text-[11px]"
-          : size === "lg"
-            ? "h-12 w-12 text-sm"
-            : "h-9 w-9 text-xs",
+        SIZE_CLASSES[size],
+        className,
       )}
     >
       {showImage && safeUrl ? (

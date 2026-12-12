@@ -98,16 +98,26 @@ export function ReviewItemCard({
       <div className="min-w-0 flex-1 space-y-2.5">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
-            <SettingsAvatar
-              name={item.authorName}
-              seed={item.user_id}
-              size="sm"
-            />
+            <Link
+              href={`/profile/${item.user_id}`}
+              aria-label={`View ${item.authorName}'s profile`}
+              className="shrink-0 rounded-full transition-opacity hover:opacity-85"
+            >
+              <SettingsAvatar
+                name={item.authorName}
+                seed={item.user_id}
+                avatarUrl={item.authorAvatarUrl}
+                size="sm"
+              />
+            </Link>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <p className="truncate text-[13.5px] font-semibold text-foreground">
+                <Link
+                  href={`/profile/${item.user_id}`}
+                  className="truncate text-[13.5px] font-semibold text-foreground underline-offset-4 hover:underline"
+                >
                   {item.authorName}
-                </p>
+                </Link>
                 <StatusPill status={item.status} />
               </div>
               <p className="font-mono text-[11px] text-muted-foreground tabular-nums">

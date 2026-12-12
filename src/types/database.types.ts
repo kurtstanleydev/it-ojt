@@ -21,6 +21,8 @@ export interface Database {
           id: string;
           full_name: string;
           avatar_url: string | null;
+          headline: string;
+          bio: string;
           role: ProfileRole;
           ojt_start_date: string | null;
           required_hours: number;
@@ -31,6 +33,8 @@ export interface Database {
           id: string;
           full_name: string;
           avatar_url?: string | null;
+          headline?: string;
+          bio?: string;
           role?: ProfileRole;
           ojt_start_date?: string | null;
           required_hours?: number;
@@ -41,6 +45,8 @@ export interface Database {
           id?: string;
           full_name?: string;
           avatar_url?: string | null;
+          headline?: string;
+          bio?: string;
           role?: ProfileRole;
           ojt_start_date?: string | null;
           required_hours?: number;

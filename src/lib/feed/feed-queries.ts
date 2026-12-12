@@ -121,6 +121,7 @@ export async function hydrateFeedPosts(
       post_id: row.post_id,
       user_id: row.user_id,
       authorName: nameById.get(row.user_id) ?? "Intern",
+      authorAvatarUrl: memberById.get(row.user_id)?.avatar_url ?? null,
       body: row.body,
       created_at: row.created_at,
       edited_at: row.edited_at,
@@ -134,6 +135,7 @@ export async function hydrateFeedPosts(
       id: row.id,
       user_id: row.user_id,
       authorName: author?.full_name ?? "Intern",
+      authorAvatarUrl: author?.avatar_url ?? null,
       authorRole: author?.role ?? "member",
       body: row.body,
       visibility: row.visibility,
@@ -266,6 +268,7 @@ export async function getFeedPageData(params: {
       .map((m) => ({
         id: m.id,
         fullName: m.full_name,
+        avatarUrl: m.avatar_url ?? null,
         role: m.role,
         postCount: countsByUser.get(m.id) ?? 0,
       }))

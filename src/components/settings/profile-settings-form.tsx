@@ -1,19 +1,42 @@
 "use client";
 
-import { AlertCircle, Check, KeyRound, Loader2, LogOut, ShieldCheck } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowUpRight,
+  Check,
+  KeyRound,
+  Loader2,
+  LogOut,
+  Moon,
+  ShieldCheck,
+  Sun,
+} from "lucide-react";
+import { useTheme } from "next-themes";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { SettingsAvatar } from "@/components/settings/settings-avatar";
+import { flushSync } from "react-dom";
+import { AvatarUploader } from "@/components/settings/avatar-uploader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { persistUserUiPreferences } from "@/lib/preferences/client";
+import type { SavedTheme } from "@/lib/preferences/ui-preferences";
+import { cn } from "@/lib/utils";
 import type { ProfileRole } from "@/types/database.types";
+
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (updateCallback: () => void) => {
+    ready: Promise<void>;
+  };
+};
 
 interface ProfileSettingsFormProps {
   userId: string;
   role: ProfileRole;
   initialFullName: string;
+  initialHeadline?: string;
+  initialBio?: string;
   initialOjtStartDate: string | null;
   initialRequiredHours: number;
   avatarUrl?: string | null;
@@ -24,13 +47,18 @@ export function ProfileSettingsForm({
   userId,
   role,
   initialFullName,
+  initialHeadline = "",
+  initialBio = "",
   initialOjtStartDate,
   initialRequiredHours,
   avatarUrl,
   email,
 }: ProfileSettingsFormProps) {
   const router = useRouter();
+  const { resolvedTheme, setTheme } = useTheme();
   const [fullName, setFullName] = useState(initialFullName);
+  const [headline, setHeadline] = useState(initialHeadline);
+  const [bio, setBio] = useState(initialBio);
   const [ojtStartDate, setOjtStartDate] = useState(initialOjtStartDate ?? "");
   const [requiredHours, setRequiredHours] = useState(
     String(initialRequiredHours),
@@ -39,6 +67,8 @@ export function ProfileSettingsForm({
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [savedSnapshot, setSavedSnapshot] = useState(() => ({
     fullName: initialFullName,
+    headline: initialHeadline,
+    bio: initialBio,
     ojtStartDate: initialOjtStartDate ?? "",
     requiredHours: String(initialRequiredHours),
   }));
@@ -47,8 +77,35 @@ export function ProfileSettingsForm({
 
   const isDirty =
     fullName.trim() !== savedSnapshot.fullName.trim() ||
+    headline.trim() !== savedSnapshot.headline.trim() ||
+    bio.trim() !== savedSnapshot.bio.trim() ||
     ojtStartDate !== savedSnapshot.ojtStartDate ||
     requiredHours !== savedSnapshot.requiredHours;
+
+  function handleSelectTheme(nextTheme: SavedTheme) {
+    if (resolvedTheme === nextTheme) return;
+    persistUserUiPreferences({ theme: nextTheme });
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const doc = document as ViewTransitionDocument;
+
+    if (typeof doc.startViewTransition !== "function" || prefersReducedMotion) {
+      setTheme(nextTheme);
+      return;
+    }
+
+    const transition = doc.startViewTransition(() => {
+      const root = document.documentElement;
+      root.classList.remove("light", "dark");
+      root.classList.add(nextTheme);
+      root.style.colorScheme = nextTheme;
+      flushSync(() => {
+        setTheme(nextTheme);
+      });
+    });
+    transition.ready.catch(() => undefined);
+  }
 
   async function handleSignOut() {
     setIsSigningOut(true);
@@ -73,6 +130,8 @@ export function ProfileSettingsForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           fullName: fullName.trim(),
+          headline: headline.trim(),
+          bio: bio.trim(),
           ojtStartDate: ojtStartDate || null,
           requiredHours: Number(requiredHours),
         }),
@@ -87,6 +146,8 @@ export function ProfileSettingsForm({
 
       setSavedSnapshot({
         fullName: fullName.trim(),
+        headline: headline.trim(),
+        bio: bio.trim(),
         ojtStartDate,
         requiredHours,
       });
@@ -101,15 +162,9 @@ export function ProfileSettingsForm({
 
   return (
     <div className="space-y-5">
-      {/* Identity Overview Card */}
-      <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-        <div className="flex min-w-0 items-center gap-3.5">
-          <SettingsAvatar
-            name={fullName || initialFullName}
-            seed={userId}
-            avatarUrl={avatarUrl}
-            size="lg"
-          />
+      {/* Profile Photo & Identity Card */}
+      <section className="space-y-4 rounded-xl border border-border bg-surface p-4 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="truncate text-[15px] font-semibold text-foreground">
@@ -131,26 +186,26 @@ export function ProfileSettingsForm({
               </p>
             ) : null}
           </div>
+
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="h-8 w-full shrink-0 sm:w-auto"
+          >
+            <Link href={`/profile/${userId}`}>
+              View public profile
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </Button>
         </div>
 
-        <div className="flex shrink-0 items-center gap-4 border-t border-border/70 pt-3 font-mono text-xs tabular-nums sm:border-t-0 sm:pt-0">
-          <div>
-            <p className="text-[10.5px] font-sans text-muted-foreground">
-              Target
-            </p>
-            <p className="font-semibold text-foreground">
-              {savedSnapshot.requiredHours}h
-            </p>
-          </div>
-          <div className="h-6 w-px bg-border" aria-hidden="true" />
-          <div>
-            <p className="text-[10.5px] font-sans text-muted-foreground">
-              Start date
-            </p>
-            <p className="font-semibold text-foreground">
-              {savedSnapshot.ojtStartDate || "Not set"}
-            </p>
-          </div>
+        <div className="border-t border-border/75 pt-4">
+          <AvatarUploader
+            userId={userId}
+            name={fullName || initialFullName}
+            initialAvatarUrl={avatarUrl}
+          />
         </div>
       </section>
 
@@ -164,12 +219,12 @@ export function ProfileSettingsForm({
             Personal &amp; OJT details
           </h3>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Displayed on daily logs, DTR printouts, and your OJT week counter.
+            Displayed on your teammate profile, daily logs, and DTR printouts.
           </p>
         </div>
 
         <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:p-5">
-          <div className="min-w-0 space-y-1.5 sm:col-span-2">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="settings-name">Full name</Label>
             <Input
               id="settings-name"
@@ -184,6 +239,44 @@ export function ProfileSettingsForm({
                 setFullName(e.target.value);
                 setStatusMessage("");
               }}
+            />
+          </div>
+
+          <div className="min-w-0 space-y-1.5">
+            <Label htmlFor="settings-headline">Role / Track</Label>
+            <Input
+              id="settings-headline"
+              name="headline"
+              type="text"
+              maxLength={80}
+              value={headline}
+              placeholder="e.g. Full-Stack Intern, IT Support"
+              onChange={(e) => {
+                setHeadline(e.target.value);
+                setStatusMessage("");
+              }}
+            />
+          </div>
+
+          <div className="min-w-0 space-y-1.5 sm:col-span-2">
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="settings-bio">Short bio</Label>
+              <span className="font-mono text-[10.5px] text-muted-foreground tabular-nums">
+                {bio.length}/300
+              </span>
+            </div>
+            <textarea
+              id="settings-bio"
+              name="bio"
+              rows={2}
+              maxLength={300}
+              value={bio}
+              placeholder="School, department, or what you're focusing on during OJT…"
+              onChange={(e) => {
+                setBio(e.target.value);
+                setStatusMessage("");
+              }}
+              className="flex min-h-[68px] w-full resize-y rounded-md border border-input bg-field px-3 py-2 text-base leading-relaxed text-foreground placeholder:text-muted-foreground/75 transition-[border-color,background-color] duration-120 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/15 [field-sizing:content] sm:text-[13px]"
             />
           </div>
 
@@ -268,6 +361,54 @@ export function ProfileSettingsForm({
           </Button>
         </div>
       </form>
+
+      {/* Appearance Card */}
+      <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div className="min-w-0 space-y-0.5">
+          <h3 className="text-sm font-semibold text-foreground">Appearance</h3>
+          <p className="text-xs text-muted-foreground">
+            Saved to your account and synced across devices.
+          </p>
+        </div>
+
+        <div
+          role="group"
+          aria-label="Color theme"
+          className="grid h-9 w-full grid-cols-2 items-center rounded-lg bg-subtle/80 p-0.5 sm:inline-flex sm:h-8 sm:w-auto"
+        >
+          {(
+            [
+              { id: "light", label: "Light", icon: Sun },
+              { id: "dark", label: "Dark", icon: Moon },
+            ] as const
+          ).map(({ id, label, icon: Icon }) => {
+            const active = (resolvedTheme ?? "light") === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => handleSelectTheme(id)}
+                className={cn(
+                  "inline-flex h-full items-center justify-center gap-1.5 rounded-md px-3 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  active
+                    ? "seg-active"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Icon
+                  className={cn(
+                    "h-3.5 w-3.5",
+                    id === "dark" && active && "text-amber-300",
+                  )}
+                  aria-hidden="true"
+                />
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Session / Sign Out Card */}
       <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">

@@ -45,7 +45,7 @@ export async function deleteR2Objects(keys: string[]): Promise<R2DeleteResult> {
 }
 
 export async function listOldStorageObjectsByPrefix(
-  prefix: "interns/" | "feed/",
+  prefix: "interns/" | "feed/" | "avatars/",
   olderThanHours = 24,
   now: Date = new Date(),
 ): Promise<string[]> {

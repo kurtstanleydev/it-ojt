@@ -1,80 +1,122 @@
 "use client";
 
-import { Link2, SlidersHorizontal, User, Users } from "lucide-react";
+import {
+  ArrowLeft,
+  Link2,
+  ShieldCheck,
+  SlidersHorizontal,
+  User,
+  Users,
+} from "lucide-react";
 import { useState, type ReactNode } from "react";
+import {
+  MobileSettingsHub,
+  type MobileSettingsHubStats,
+  type SettingsSectionId,
+} from "@/components/settings/mobile-settings-hub";
 import { cn } from "@/lib/utils";
-
-type SettingsTabId = "profile" | "sharing" | "workspace" | "team";
+import type { ProfileRole } from "@/types/database.types";
 
 interface SettingsTabsProps {
   isAdmin: boolean;
   initialTab?: string;
+  userSummary: {
+    id: string;
+    fullName: string;
+    headline?: string;
+    email: string;
+    role: ProfileRole;
+    avatarUrl?: string | null;
+  };
+  hubStats: MobileSettingsHubStats;
   profilePanel: ReactNode;
+  directoryPanel: ReactNode;
   sharingPanel: ReactNode;
   workspacePanel?: ReactNode;
   teamPanel?: ReactNode;
 }
 
 interface SettingsNavItem {
-  id: SettingsTabId;
+  id: SettingsSectionId;
   label: string;
-  description: string;
+  mobileTitle: string;
   icon: typeof User;
   group: "account" | "admin";
 }
 
-function parseTabParam(
+function parseExplicitTabParam(
   raw: string | undefined,
   isAdmin: boolean,
-): SettingsTabId {
+): SettingsSectionId | null {
+  if (raw === "profile") return "profile";
+  if (raw === "directory") return "directory";
   if (raw === "sharing") return "sharing";
   if (raw === "workspace" && isAdmin) return "workspace";
   if (raw === "team" && isAdmin) return "team";
-  return "profile";
+  return null;
 }
 
 export function SettingsTabs({
   isAdmin,
   initialTab,
+  userSummary,
+  hubStats,
   profilePanel,
+  directoryPanel,
   sharingPanel,
   workspacePanel,
   teamPanel,
 }: SettingsTabsProps) {
-  const defaultTab = parseTabParam(initialTab, isAdmin);
+  const initialExplicit = parseExplicitTabParam(initialTab, isAdmin);
   const [selection, setSelection] = useState<{
-    tab: SettingsTabId;
+    tab: SettingsSectionId | null;
     forInitialTab: string | undefined;
-  }>({ tab: defaultTab, forInitialTab: initialTab });
+  }>({ tab: initialExplicit, forInitialTab: initialTab });
 
-  const activeTab =
-    selection.forInitialTab === initialTab ? selection.tab : defaultTab;
+  const mobileActiveSection =
+    selection.forInitialTab === initialTab ? selection.tab : initialExplicit;
+  const desktopActiveTab: SettingsSectionId = mobileActiveSection ?? "profile";
 
-  function selectTab(id: SettingsTabId) {
-    setSelection({ tab: id, forInitialTab: initialTab });
-    if (typeof window !== "undefined") {
-      const url = new URL(window.location.href);
-      if (id === "profile") {
-        url.searchParams.delete("tab");
-      } else {
-        url.searchParams.set("tab", id);
-      }
-      window.history.replaceState(null, "", url.toString());
+  function syncUrlTab(id: SettingsSectionId | null) {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (!id) {
+      url.searchParams.delete("tab");
+    } else {
+      url.searchParams.set("tab", id);
     }
+    window.history.replaceState(null, "", url.toString());
+  }
+
+  function selectTab(id: SettingsSectionId) {
+    setSelection({ tab: id, forInitialTab: initialTab });
+    syncUrlTab(id);
+  }
+
+  function backToMobileHub() {
+    setSelection({ tab: null, forInitialTab: initialTab });
+    syncUrlTab(null);
   }
 
   const allTabs: SettingsNavItem[] = [
     {
       id: "profile",
       label: "Profile",
-      description: "Name, start date & hour target",
+      mobileTitle: "Edit Profile",
       icon: User,
+      group: "account",
+    },
+    {
+      id: "directory",
+      label: "Team Directory",
+      mobileTitle: "Team Directory",
+      icon: Users,
       group: "account",
     },
     {
       id: "sharing",
       label: "Share Links",
-      description: "Read-only supervisor links",
+      mobileTitle: "Share Links",
       icon: Link2,
       group: "account",
     },
@@ -83,15 +125,15 @@ export function SettingsTabs({
           {
             id: "workspace" as const,
             label: "Workspace",
-            description: "Branding, accent & task tags",
+            mobileTitle: "Workspace & Storage",
             icon: SlidersHorizontal,
             group: "admin" as const,
           },
           {
             id: "team" as const,
             label: "Team & Access",
-            description: "Roles, targets & invite code",
-            icon: Users,
+            mobileTitle: "Team & Access",
+            icon: ShieldCheck,
             group: "admin" as const,
           },
         ]
@@ -100,37 +142,48 @@ export function SettingsTabs({
 
   const accountTabs = allTabs.filter((t) => t.group === "account");
   const adminTabs = allTabs.filter((t) => t.group === "admin");
+  const activeMobileMeta = allTabs.find((t) => t.id === mobileActiveSection);
+
+  function renderPanel(tab: SettingsSectionId) {
+    if (tab === "profile") return profilePanel;
+    if (tab === "directory") return directoryPanel;
+    if (tab === "sharing") return sharingPanel;
+    if (tab === "workspace" && isAdmin) return workspacePanel;
+    if (tab === "team" && isAdmin) return teamPanel;
+    return profilePanel;
+  }
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[224px_minmax(0,1fr)] lg:items-start lg:gap-8">
-      {/* Mobile / Tablet: Horizontal Segmented Pill Bar */}
-      <div
-        role="tablist"
-        aria-label="Settings sections"
-        className="no-scrollbar -mx-4 flex items-center gap-1.5 overflow-x-auto px-4 py-0.5 sm:mx-0 sm:px-0 lg:hidden"
-      >
-        {allTabs.map(({ id, label, icon: Icon }) => {
-          const isActive = activeTab === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => selectTab(id)}
-              className={cn(
-                "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium whitespace-nowrap transition-colors duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                isActive
-                  ? "bg-foreground text-background"
-                  : "bg-subtle/75 text-muted-foreground hover:bg-subtle hover:text-foreground",
-              )}
-            >
-              <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{label}</span>
-            </button>
-          );
-        })}
-      </div>
+      {/* Mobile / Tablet: Native iOS-style Hub when at root, or Drill-down Header when in a section */}
+      {mobileActiveSection === null ? (
+        <MobileSettingsHub
+          userId={userSummary.id}
+          fullName={userSummary.fullName}
+          headline={userSummary.headline}
+          email={userSummary.email}
+          role={userSummary.role}
+          avatarUrl={userSummary.avatarUrl}
+          isAdmin={isAdmin}
+          stats={hubStats}
+          onSelectSection={selectTab}
+        />
+      ) : (
+        <div className="flex items-center justify-between gap-2 border-b border-border pb-3 lg:hidden">
+          <button
+            type="button"
+            onClick={backToMobileHub}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md pr-2 text-xs font-medium text-primary transition-opacity active:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            Settings
+          </button>
+          <span className="truncate text-sm font-semibold tracking-[-0.015em] text-foreground">
+            {activeMobileMeta?.mobileTitle ?? "Settings"}
+          </span>
+          <span className="w-14" aria-hidden="true" />
+        </div>
+      )}
 
       {/* Desktop: Sticky Categorized Settings Rail */}
       <nav
@@ -143,7 +196,7 @@ export function SettingsTabs({
           </p>
           <div role="tablist" aria-orientation="vertical" className="space-y-0.5">
             {accountTabs.map(({ id, label, icon: Icon }) => {
-              const isActive = activeTab === id;
+              const isActive = desktopActiveTab === id;
               return (
                 <button
                   key={id}
@@ -179,7 +232,7 @@ export function SettingsTabs({
             </p>
             <div role="tablist" aria-orientation="vertical" className="space-y-0.5">
               {adminTabs.map(({ id, label, icon: Icon }) => {
-                const isActive = activeTab === id;
+                const isActive = desktopActiveTab === id;
                 return (
                   <button
                     key={id}
@@ -210,12 +263,13 @@ export function SettingsTabs({
         ) : null}
       </nav>
 
-      {/* Active Settings Content */}
-      <div key={activeTab} role="tabpanel" className="min-w-0">
-        {activeTab === "profile" ? profilePanel : null}
-        {activeTab === "sharing" ? sharingPanel : null}
-        {activeTab === "workspace" && isAdmin ? workspacePanel : null}
-        {activeTab === "team" && isAdmin ? teamPanel : null}
+      {/* Active Settings Content (hidden on mobile when viewing the root hub) */}
+      <div
+        key={desktopActiveTab}
+        role="tabpanel"
+        className={cn("min-w-0", mobileActiveSection === null && "hidden lg:block")}
+      >
+        {renderPanel(desktopActiveTab)}
       </div>
     </div>
   );

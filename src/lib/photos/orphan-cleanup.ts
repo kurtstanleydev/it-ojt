@@ -64,31 +64,56 @@ async function collectReferencedKeys(
   return referenced;
 }
 
+async function collectReferencedAvatarKeys(keys: string[]): Promise<Set<string>> {
+  const admin = createAdminSupabaseClient();
+  const referenced = new Set<string>();
+  for (let i = 0; i < keys.length; i += QUERY_CHUNK_SIZE) {
+    const chunk = keys.slice(i, i + QUERY_CHUNK_SIZE);
+    const { data, error } = await admin
+      .from("profiles")
+      .select("avatar_url")
+      .in("avatar_url", chunk);
+    if (error) {
+      throw new Error(`Failed querying profiles.avatar_url: ${error.message}`);
+    }
+    for (const row of data ?? []) {
+      if (row.avatar_url) referenced.add(row.avatar_url);
+    }
+  }
+  return referenced;
+}
+
 export async function cleanupOrphanedR2Objects(
   olderThanHours = 24,
 ): Promise<OrphanCleanupSummary> {
-  const [internKeys, feedKeys] = await Promise.all([
+  const [internKeys, feedKeys, avatarKeys] = await Promise.all([
     listOldStorageObjectsByPrefix("interns/", olderThanHours),
     listOldStorageObjectsByPrefix("feed/", olderThanHours),
+    listOldStorageObjectsByPrefix("avatars/", olderThanHours),
   ]);
 
-  const totalScanned = internKeys.length + feedKeys.length;
+  const totalScanned = internKeys.length + feedKeys.length + avatarKeys.length;
   if (totalScanned === 0) {
     return { scanned: 0, orphaned: 0, deleted: 0, errorCount: 0 };
   }
 
-  const [referencedIntern, referencedFeed] = await Promise.all([
-    internKeys.length > 0
-      ? collectReferencedKeys("photos", internKeys)
-      : Promise.resolve(new Set<string>()),
-    feedKeys.length > 0
-      ? collectReferencedKeys("feed_post_media", feedKeys)
-      : Promise.resolve(new Set<string>()),
-  ]);
+  const [referencedIntern, referencedFeed, referencedAvatars] =
+    await Promise.all([
+      internKeys.length > 0
+        ? collectReferencedKeys("photos", internKeys)
+        : Promise.resolve(new Set<string>()),
+      feedKeys.length > 0
+        ? collectReferencedKeys("feed_post_media", feedKeys)
+        : Promise.resolve(new Set<string>()),
+      avatarKeys.length > 0
+        ? collectReferencedAvatarKeys(avatarKeys)
+        : Promise.resolve(new Set<string>()),
+    ]);
 
   const orphans = [
     ...internKeys.filter((key) => !referencedIntern.has(key)),
     ...feedKeys.filter((key) => !referencedFeed.has(key)),
+    ...avatarKeys.filter((key) => !referencedAvatars.has(key)),
   ];
 
   if (orphans.length === 0) {

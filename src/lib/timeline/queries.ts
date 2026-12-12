@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { getAuthUserAndProfile } from "@/lib/auth/session";
+import { resolveAvatarUrlMap } from "@/lib/photos/avatar-resolver";
 import { presignPhotoReadBatch } from "@/lib/r2/presign";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getIsoWeekBounds } from "@/lib/time";
@@ -61,9 +62,12 @@ export interface WorkspaceMemberSummary {
   id: string;
   full_name: string;
   avatar_url?: string | null;
+  headline?: string;
+  bio?: string;
   role: "admin" | "member";
   ojt_start_date: string | null;
   required_hours: number;
+  created_at?: string;
 }
 
 export type TimelineScope = "mine" | "team";
@@ -116,21 +120,57 @@ export const getWorkspaceMembers = cache(
     const supabase = await createServerSupabaseClient();
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, full_name, avatar_url, role, ojt_start_date, required_hours")
+      .select(
+        "id, full_name, avatar_url, headline, bio, role, ojt_start_date, required_hours, created_at",
+      )
       .order("full_name", { ascending: true });
 
-    if (error) {
+    let rows: Array<{
+      id: string;
+      full_name: string;
+      avatar_url: string | null;
+      headline?: string;
+      bio?: string;
+      role: "admin" | "member";
+      ojt_start_date: string | null;
+      required_hours: number;
+      created_at: string;
+    }> = [];
+
+    if (error?.code === "42703") {
+      const legacy = await supabase
+        .from("profiles")
+        .select(
+          "id, full_name, avatar_url, role, ojt_start_date, required_hours, created_at",
+        )
+        .order("full_name", { ascending: true });
+      if (legacy.error) {
+        console.error(
+          "Failed to load workspace members:",
+          legacy.error.message,
+        );
+        return [];
+      }
+      rows = legacy.data ?? [];
+    } else if (error) {
       console.error("Failed to load workspace members:", error.message);
       return [];
+    } else {
+      rows = data ?? [];
     }
 
-    return (data ?? []).map((row) => ({
+    const avatarMap = await resolveAvatarUrlMap(rows.map((r) => r.avatar_url));
+
+    return rows.map((row) => ({
       id: row.id,
       full_name: row.full_name,
-      avatar_url: row.avatar_url,
+      avatar_url: row.avatar_url ? (avatarMap.get(row.avatar_url.trim()) ?? null) : null,
+      headline: row.headline ?? "",
+      bio: row.bio ?? "",
       role: row.role,
       ojt_start_date: row.ojt_start_date,
       required_hours: Number(row.required_hours),
+      created_at: row.created_at,
     }));
   },
 );

@@ -22,9 +22,13 @@ import {
   MobileGlassDock,
   MobileWorkspaceHeader,
 } from "@/components/layout/mobile-workspace-chrome";
+import {
+  NotificationBell,
+  useWorkspaceNotifications,
+} from "@/components/layout/notification-bell";
 import { SidebarProgressWidget } from "@/components/layout/sidebar-progress-widget";
-import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { UserPreferencesSync } from "@/components/layout/user-preferences-sync";
+import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { Button } from "@/components/ui/button";
 import {
   persistUserUiPreferences,
@@ -43,6 +47,7 @@ interface WorkspaceShellProps {
   workspaceName: string;
   organizationName?: string;
   fullName: string;
+  avatarUrl?: string | null;
   role: ProfileRole;
   progress: OjtProgressSummary;
   currentOjtWeek: number | null;
@@ -89,19 +94,6 @@ type DesktopIconComponent =
   | (typeof MOBILE_NAV_ITEMS)[number]["icon"]
   | typeof ShieldCheck;
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const first = parts[0];
-  if (!first) {
-    return "U";
-  }
-  const last = parts[parts.length - 1];
-  if (parts.length === 1 || !last) {
-    return first.slice(0, 2).toUpperCase();
-  }
-  return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
-}
-
 function DesktopNavIcon({
   icon: Icon,
   active,
@@ -137,6 +129,7 @@ export function WorkspaceNav({
   workspaceName,
   organizationName,
   fullName,
+  avatarUrl = null,
   role,
   progress,
   currentOjtWeek,
@@ -150,6 +143,9 @@ export function WorkspaceNav({
   const pathname = usePathname();
   const router = useRouter();
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const notifications = useWorkspaceNotifications(
+    role === "admin" ? pendingReviewCount : 0,
+  );
   const collapsed = useSyncExternalStore(
     subscribeSidebar,
     () => getSidebarSnapshot(initialSidebarCollapsed),
@@ -191,8 +187,6 @@ export function WorkspaceNav({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [toggleSidebar]);
 
-  const initials = getInitials(fullName);
-
   function isActive(href: string): boolean {
     if (href === "/") {
       return pathname === "/" || pathname.startsWith("/day/");
@@ -203,11 +197,6 @@ export function WorkspaceNav({
   const activeNavIndex = MOBILE_NAV_ITEMS.findIndex((item) =>
     isActive(item.href),
   );
-  const showMobileHeader =
-    pathname === "/" ||
-    pathname.startsWith("/day/") ||
-    pathname === "/feed" ||
-    pathname.startsWith("/feed/");
 
   const desktopNavItems: Array<{
     href: string;
@@ -377,16 +366,16 @@ export function WorkspaceNav({
             )}
           >
             <Link
-              href="/settings"
-              title={fullName}
+              href={`/profile/${userId}`}
+              title={`View ${fullName}'s profile`}
               className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-0.5 transition-opacity duration-120 hover:opacity-80"
             >
-              <span
-                aria-hidden="true"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border bg-canvas font-mono text-[10px] font-semibold text-foreground"
-              >
-                {initials}
-              </span>
+              <SettingsAvatar
+                name={fullName}
+                seed={userId}
+                avatarUrl={avatarUrl}
+                size="xs"
+              />
               {!collapsed ? (
                 <div className="min-w-0">
                   <p className="truncate text-xs font-medium leading-tight text-foreground">
@@ -405,7 +394,10 @@ export function WorkspaceNav({
                 collapsed ? "flex-col gap-0.5" : "gap-0.5",
               )}
             >
-              <ThemeToggle />
+              <NotificationBell
+                variant="desktop-sidebar"
+                state={notifications}
+              />
               <Button
                 type="button"
                 variant="ghost"
@@ -430,24 +422,18 @@ export function WorkspaceNav({
         </div>
       </aside>
 
-      {showMobileHeader ? (
-        <MobileWorkspaceHeader
-          workspaceName={workspaceName}
-          role={role}
-          progress={progress}
-          currentOjtWeek={currentOjtWeek}
-          todayManila={todayManila}
-          pendingReviewCount={pendingReviewCount}
-        />
-      ) : null}
+      <MobileWorkspaceHeader
+        workspaceName={workspaceName}
+        role={role}
+        progress={progress}
+        currentOjtWeek={currentOjtWeek}
+        todayManila={todayManila}
+        pendingReviewCount={pendingReviewCount}
+        notifications={notifications}
+      />
 
       {/* Main Content Pane (Full-Bleed Flat Canvas) */}
-      <main
-        className={cn(
-          "min-w-0 flex-1 bg-canvas pb-[calc(6.75rem+env(safe-area-inset-bottom))] print:block print:h-auto print:overflow-visible print:bg-white print:p-0 md:h-full md:overflow-y-auto md:pb-0 md:pt-0",
-          !showMobileHeader && "pt-[env(safe-area-inset-top)]",
-        )}
-      >
+      <main className="min-w-0 flex-1 bg-canvas pb-[calc(6.75rem+env(safe-area-inset-bottom))] print:block print:h-auto print:overflow-visible print:bg-white print:p-0 md:h-full md:overflow-y-auto md:pb-0 md:pt-0">
         <div
           className={cn(
             "mx-auto w-full px-4 py-4 print:max-w-none print:p-0 sm:px-8 sm:py-6",

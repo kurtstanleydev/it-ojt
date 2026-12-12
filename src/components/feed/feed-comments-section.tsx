@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowUp, Check, Loader2, Pencil, Trash2, X } from "lucide-react";
+import Link from "next/link";
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   formatExactManilaTime,
@@ -8,6 +9,7 @@ import {
   getAvatarTone,
   getInitials,
 } from "@/components/feed/feed-utils";
+import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import type { FeedCommentItem } from "@/lib/feed/feed-types";
 import { cn } from "@/lib/utils";
 
@@ -185,22 +187,28 @@ export function FeedCommentsSection({
 
             return (
               <div key={comment.id} className="group flex items-start gap-2">
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold",
-                    getAvatarTone(comment.user_id),
-                  )}
+                <Link
+                  href={`/profile/${comment.user_id}`}
+                  aria-label={`View ${comment.authorName}'s profile`}
+                  className="mt-0.5 shrink-0 rounded-full transition-opacity hover:opacity-85"
                 >
-                  {getInitials(comment.authorName)}
-                </span>
+                  <SettingsAvatar
+                    name={comment.authorName}
+                    seed={comment.user_id}
+                    avatarUrl={comment.authorAvatarUrl}
+                    size="xs"
+                  />
+                </Link>
 
                 <div className="min-w-0 flex-1 rounded-xl bg-subtle/70 px-3 py-2">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
-                      <span className="truncate text-xs font-semibold text-foreground">
+                      <Link
+                        href={`/profile/${comment.user_id}`}
+                        className="truncate text-xs font-semibold text-foreground underline-offset-4 hover:underline"
+                      >
                         {comment.authorName}
-                      </span>
+                      </Link>
                       <time
                         dateTime={comment.created_at}
                         title={

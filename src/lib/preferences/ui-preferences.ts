@@ -13,11 +13,22 @@ export interface UserUiPreferences {
   sidebarCollapsed?: boolean;
   timelineView?: SavedTimelineView;
   timelineScope?: SavedTimelineScope;
+  notificationsReadAt?: string;
 }
 
 export const SIDEBAR_COOKIE_NAME = "it-ojt-sidebar";
 export const SIDEBAR_STORAGE_KEY = "it-ojt.sidebar-collapsed";
 export const SYNCED_USER_STORAGE_KEY = "it-ojt.prefs-user";
+
+const ISO_TIMESTAMP_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
+
+function isValidIsoTimestamp(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    ISO_TIMESTAMP_REGEX.test(value) &&
+    !Number.isNaN(Date.parse(value))
+  );
+}
 
 export const uiPreferencesPatchSchema = z
   .object({
@@ -25,6 +36,10 @@ export const uiPreferencesPatchSchema = z
     sidebarCollapsed: z.boolean().optional(),
     timelineView: z.enum(SAVED_TIMELINE_VIEWS).optional(),
     timelineScope: z.enum(SAVED_TIMELINE_SCOPES).optional(),
+    notificationsReadAt: z
+      .string()
+      .refine(isValidIsoTimestamp, "Invalid notificationsReadAt timestamp.")
+      .optional(),
   })
   .strict()
   .refine(
@@ -32,7 +47,8 @@ export const uiPreferencesPatchSchema = z
       data.theme !== undefined ||
       data.sidebarCollapsed !== undefined ||
       data.timelineView !== undefined ||
-      data.timelineScope !== undefined,
+      data.timelineScope !== undefined ||
+      data.notificationsReadAt !== undefined,
     "Provide at least one preference to update.",
   );
 
@@ -65,6 +81,9 @@ export function parseUserUiPreferences(raw: unknown): UserUiPreferences {
   if (isOneOf(record.timelineScope, SAVED_TIMELINE_SCOPES)) {
     prefs.timelineScope = record.timelineScope;
   }
+  if (isValidIsoTimestamp(record.notificationsReadAt)) {
+    prefs.notificationsReadAt = record.notificationsReadAt;
+  }
 
   return prefs;
 }
@@ -85,6 +104,9 @@ export function mergeUserUiPreferences(
   }
   if (patch.timelineScope !== undefined) {
     next.timelineScope = patch.timelineScope;
+  }
+  if (patch.notificationsReadAt !== undefined) {
+    next.notificationsReadAt = patch.notificationsReadAt;
   }
   return next;
 }

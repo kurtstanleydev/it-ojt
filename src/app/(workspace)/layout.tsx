@@ -6,6 +6,7 @@ import {
   getAuthenticatedUser,
   getAuthUserAndProfile,
 } from "@/lib/auth/session";
+import { resolveAvatarUrl } from "@/lib/photos/avatar-resolver";
 import { getPendingReviewCount } from "@/lib/photos/review-service";
 import {
   parseUserUiPreferences,
@@ -55,6 +56,7 @@ export default async function WorkspaceLayout({
   }
 
   const pendingReviewCount = profile.role === "admin" ? rawPendingCount : 0;
+  const resolvedAvatarUrl = await resolveAvatarUrl(profile.avatar_url);
   const uiPrefs = parseUserUiPreferences(profile.ui_preferences);
   const cookieCollapsed =
     cookieStore.get(SIDEBAR_COOKIE_NAME)?.value === "1";
@@ -74,6 +76,7 @@ export default async function WorkspaceLayout({
         workspaceName={settings.workspace_name}
         organizationName={settings.organization_name}
         fullName={profile.full_name}
+        avatarUrl={resolvedAvatarUrl}
         role={profile.role}
         progress={progress}
         currentOjtWeek={currentOjtWeek}

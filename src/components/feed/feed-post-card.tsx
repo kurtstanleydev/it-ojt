@@ -13,6 +13,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { FeedCommentsSection } from "@/components/feed/feed-comments-section";
 import { FeedMediaGrid } from "@/components/feed/feed-media-grid";
@@ -21,11 +22,10 @@ import { FeedReactionsBar } from "@/components/feed/feed-reactions-bar";
 import {
   formatExactManilaTime,
   formatPostMetaTime,
-  getAvatarTone,
-  getInitials,
   getVisibilityMeta,
   VISIBILITY_OPTIONS,
 } from "@/components/feed/feed-utils";
+import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { Button } from "@/components/ui/button";
 import type {
   FeedCommentItem,
@@ -237,20 +237,26 @@ export function FeedPostCard({
       {/* Author Header */}
       <header className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span
-            aria-hidden="true"
-            className={cn(
-              "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold tracking-tight",
-              getAvatarTone(post.user_id),
-            )}
+          <Link
+            href={`/profile/${post.user_id}`}
+            aria-label={`View ${post.authorName}'s profile`}
+            className="shrink-0 rounded-full transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {getInitials(post.authorName)}
-          </span>
+            <SettingsAvatar
+              name={post.authorName}
+              seed={post.user_id}
+              avatarUrl={post.authorAvatarUrl}
+              size="md"
+            />
+          </Link>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              <p className="truncate text-[14px] font-semibold leading-tight text-foreground">
+              <Link
+                href={`/profile/${post.user_id}`}
+                className="truncate text-[14px] font-semibold leading-tight text-foreground underline-offset-4 hover:underline"
+              >
                 {post.authorName}
-              </p>
+              </Link>
               {post.authorRole === "admin" ? (
                 <span className="shrink-0 rounded bg-subtle px-1.5 py-0.5 text-[10px] font-medium leading-none text-muted-foreground">
                   Admin

@@ -13,6 +13,7 @@ export interface ReviewQueuePhotoItem {
   id: string;
   user_id: string;
   authorName: string;
+  authorAvatarUrl?: string | null;
   captured_at: string;
   log_date: string;
   captured_hour: number;
@@ -126,7 +127,7 @@ export async function getReviewQueuePageData(
     console.error("Failed to load review queue:", itemsRes.error.message);
   }
 
-  const nameById = new Map(members.map((m) => [m.id, m.full_name]));
+  const memberById = new Map(members.map((m) => [m.id, m]));
   const rawRows = itemsRes.data ?? [];
 
   const keysToSign: string[] = [];
@@ -150,7 +151,8 @@ export async function getReviewQueuePageData(
   const items: ReviewQueuePhotoItem[] = rawRows.map((row) => ({
     id: row.id,
     user_id: row.user_id,
-    authorName: nameById.get(row.user_id) ?? "Intern",
+    authorName: memberById.get(row.user_id)?.full_name ?? "Intern",
+    authorAvatarUrl: memberById.get(row.user_id)?.avatar_url ?? null,
     captured_at: row.captured_at,
     log_date: row.log_date,
     captured_hour: row.captured_hour,
@@ -161,7 +163,7 @@ export async function getReviewQueuePageData(
     review_note: row.review_note,
     reviewed_by: row.reviewed_by,
     reviewerName: row.reviewed_by
-      ? (nameById.get(row.reviewed_by) ?? "Admin")
+      ? (memberById.get(row.reviewed_by)?.full_name ?? "Admin")
       : null,
     reviewed_at: row.reviewed_at,
     created_at: row.created_at,

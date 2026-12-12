@@ -4,9 +4,15 @@ vi.mock("server-only", () => ({}));
 
 import { buildDtrCsv, escapeCsvCell } from "@/lib/media/csv-export";
 import { buildArchivePath } from "@/lib/media/zip-builder";
+import {
+  buildAvatarStorageKey,
+  isOwnedAvatarKey,
+  isStoredAvatarKey,
+} from "@/lib/photos/avatar-resolver";
 import { generateShareToken, hashShareToken } from "@/lib/share/tokens";
 import {
   createShareLinkSchema,
+  presignAvatarSchema,
   rotateInviteCodeSchema,
   updateProfileSchema,
 } from "@/lib/validators/settings";
@@ -194,5 +200,59 @@ describe("DTR CSV export (RFC-4180 + formula safety)", () => {
       '2026-12-10,Ana Reyes,Week 3,08:00,17:00,60,8.00,3,"Configured VLAN 20, tested ports"',
     );
     expect(lines[2]).toBe("TOTAL,,,,,,8.00,3,1 entries");
+  });
+});
+
+describe("avatar storage keys and profile details validation", () => {
+  it("enforces deterministic owned avatar keys and rejects cross-user or traversal paths", () => {
+    const otherUser = "22222222-2222-4222-8222-222222222222";
+    const key = buildAvatarStorageKey(
+      INTERN_ID,
+      "33333333-3333-4333-8333-333333333333",
+    );
+
+    expect(key).toBe(`avatars/${INTERN_ID}/33333333-3333-4333-8333-333333333333.webp`);
+    expect(isStoredAvatarKey(key)).toBe(true);
+    expect(isOwnedAvatarKey(INTERN_ID, key)).toBe(true);
+    expect(isOwnedAvatarKey(otherUser, key)).toBe(false);
+    expect(isStoredAvatarKey("https://lh3.googleusercontent.com/photo")).toBe(
+      false,
+    );
+    expect(isOwnedAvatarKey(INTERN_ID, `avatars/${INTERN_ID}/../evil.webp`)).toBe(
+      false,
+    );
+  });
+
+  it("validates headline, bio, and WebP avatar presign payloads", () => {
+    const parsed = updateProfileSchema.parse({
+      fullName: "Ana Reyes",
+      headline: "  Full-Stack Intern ",
+      bio: "Working on internal tools.",
+      ojtStartDate: "2026-11-23",
+      requiredHours: 486,
+    });
+    expect(parsed.headline).toBe("Full-Stack Intern");
+    expect(parsed.bio).toBe("Working on internal tools.");
+
+    expect(
+      updateProfileSchema.safeParse({
+        fullName: "Ana Reyes",
+        headline: "x".repeat(81),
+        requiredHours: 486,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      presignAvatarSchema.safeParse({
+        sizeBytes: 24_000,
+        mimeType: "image/webp",
+      }).success,
+    ).toBe(true);
+    expect(
+      presignAvatarSchema.safeParse({
+        sizeBytes: 2 * 1024 * 1024,
+        mimeType: "image/webp",
+      }).success,
+    ).toBe(false);
   });
 });

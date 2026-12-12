@@ -50,6 +50,16 @@ export const updateProfileSchema = z.object({
     .trim()
     .min(2, "Full name must be at least 2 characters.")
     .max(100, "Full name must be 100 characters or fewer."),
+  headline: z
+    .string()
+    .trim()
+    .max(80, "Role or headline must be 80 characters or fewer.")
+    .optional(),
+  bio: z
+    .string()
+    .trim()
+    .max(300, "Bio must be 300 characters or fewer.")
+    .optional(),
   ojtStartDate: optionalDateSchema,
   requiredHours: z.preprocess(
     parseStrictNumber,
@@ -59,6 +69,19 @@ export const updateProfileSchema = z.object({
       .max(5000, "Required hours must be 5,000 or fewer.")
       .transform((val) => Math.round(val * 100) / 100),
   ),
+});
+
+export const presignAvatarSchema = z.object({
+  sizeBytes: z
+    .number()
+    .int()
+    .min(1, "Avatar image cannot be empty.")
+    .max(1024 * 1024, "Avatar image must be 1 MB or smaller."),
+  mimeType: z.literal("image/webp"),
+});
+
+export const commitAvatarSchema = z.object({
+  avatarKey: z.string().trim().min(1).max(200),
 });
 
 export const rotateInviteCodeSchema = z

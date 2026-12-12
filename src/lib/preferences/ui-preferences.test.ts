@@ -55,7 +55,13 @@ describe("user UI preferences contract", () => {
       uiPreferencesPatchSchema.safeParse({
         theme: "dark",
         sidebarCollapsed: false,
+        notificationsReadAt: "2026-12-12T10:00:00.000Z",
       }).success,
     ).toBe(true);
+    expect(
+      uiPreferencesPatchSchema.safeParse({
+        notificationsReadAt: "not-a-timestamp",
+      }).success,
+    ).toBe(false);
   });
 });

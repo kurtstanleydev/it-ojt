@@ -26,16 +26,34 @@ export async function PATCH(request: Request) {
   }
 
   const supabase = await createServerSupabaseClient();
-  const { data: profile, error } = await supabase
+  const basePatch = {
+    full_name: parsed.data.fullName,
+    ojt_start_date: parsed.data.ojtStartDate,
+    required_hours: parsed.data.requiredHours,
+  };
+  const fullPatch = {
+    ...basePatch,
+    ...(parsed.data.headline !== undefined ? { headline: parsed.data.headline } : {}),
+    ...(parsed.data.bio !== undefined ? { bio: parsed.data.bio } : {}),
+  };
+
+  let { data: profile, error } = await supabase
     .from("profiles")
-    .update({
-      full_name: parsed.data.fullName,
-      ojt_start_date: parsed.data.ojtStartDate,
-      required_hours: parsed.data.requiredHours,
-    })
+    .update(fullPatch)
     .eq("id", auth.user.id)
     .select("*")
     .single();
+
+  if (error?.code === "42703") {
+    const fallback = await supabase
+      .from("profiles")
+      .update(basePatch)
+      .eq("id", auth.user.id)
+      .select("*")
+      .single();
+    profile = fallback.data;
+    error = fallback.error;
+  }
 
   if (error || !profile) {
     console.error("Failed to update profile:", error?.message);

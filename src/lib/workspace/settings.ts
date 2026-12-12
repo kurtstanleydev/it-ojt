@@ -3,6 +3,7 @@ import { revalidateTag, unstable_cache } from "next/cache";
 import { cache } from "react";
 import { hashInviteCodeAsync } from "@/lib/auth/invite";
 import { getInviteBootstrapCode } from "@/lib/env";
+import { isStoredAvatarKey } from "@/lib/photos/avatar-resolver";
 import { deleteR2Objects } from "@/lib/r2/delete";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import type { ProfileRole } from "@/types/database.types";
@@ -456,7 +457,7 @@ export async function removeWorkspaceMemberByAdmin(
   const admin = createAdminSupabaseClient();
   const { data: target, error: targetError } = await admin
     .from("profiles")
-    .select("id, role")
+    .select("id, role, avatar_url")
     .eq("id", memberId)
     .maybeSingle();
 
@@ -490,6 +491,9 @@ export async function removeWorkspaceMemberByAdmin(
   }
 
   const storageKeys = await listMemberStorageKeys(memberId);
+  if (target.avatar_url && isStoredAvatarKey(target.avatar_url)) {
+    storageKeys.push(target.avatar_url);
+  }
 
   // Delete profile first so workspace access and cascading DB rows are revoked immediately.
   const { error: deleteProfileError } = await admin

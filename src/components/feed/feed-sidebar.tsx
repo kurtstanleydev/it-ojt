@@ -1,11 +1,9 @@
 "use client";
 
-import { Lock, Shield, Users, X } from "lucide-react";
-import {
-  getAvatarTone,
-  getInitials,
-  VISIBILITY_OPTIONS,
-} from "@/components/feed/feed-utils";
+import { ArrowUpRight, Lock, Shield, Users, X } from "lucide-react";
+import Link from "next/link";
+import { VISIBILITY_OPTIONS } from "@/components/feed/feed-utils";
+import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { PhotoImage } from "@/components/ui/photo-image";
 import type {
   FeedContributorSummary,
@@ -98,36 +96,45 @@ export function FeedSidebar({
           {contributors.map((member) => {
             const active = selectedAuthorId === member.id;
             return (
-              <button
+              <div
                 key={member.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onSelectAuthor(active ? null : member.id)}
                 className={cn(
-                  "flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left transition-colors duration-120",
+                  "group flex items-center gap-1 rounded-lg transition-colors duration-120",
                   active
                     ? "bg-accent-soft text-primary"
                     : "text-foreground hover:bg-subtle",
                 )}
               >
-                <span className="flex min-w-0 items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold",
-                      getAvatarTone(member.id),
-                    )}
-                  >
-                    {getInitials(member.fullName)}
+                <button
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onSelectAuthor(active ? null : member.id)}
+                  className="flex min-w-0 flex-1 items-center justify-between gap-2 px-2 py-1.5 text-left"
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <SettingsAvatar
+                      name={member.fullName}
+                      seed={member.id}
+                      avatarUrl={member.avatarUrl}
+                      size="xs"
+                    />
+                    <span className="truncate text-xs font-medium">
+                      {member.fullName}
+                    </span>
                   </span>
-                  <span className="truncate text-xs font-medium">
-                    {member.fullName}
+                  <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
+                    {member.postCount}
                   </span>
-                </span>
-                <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
-                  {member.postCount}
-                </span>
-              </button>
+                </button>
+                <Link
+                  href={`/profile/${member.id}`}
+                  aria-label={`View ${member.fullName}'s profile`}
+                  title={`View ${member.fullName}'s profile`}
+                  className="mr-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface hover:text-foreground"
+                >
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
             );
           })}
         </div>

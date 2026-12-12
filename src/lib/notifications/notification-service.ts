@@ -1,0 +1,149 @@
+import "server-only";
+import {
+  buildWorkspaceNotifications,
+  type NotificationsPayload,
+} from "@/lib/notifications/notification-helpers";
+import { parseUserUiPreferences } from "@/lib/preferences/ui-preferences";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getTodayInManila } from "@/lib/time";
+import { getWorkspaceMembers } from "@/lib/timeline/queries";
+import type { Json, ProfileRole } from "@/types/database.types";
+
+const APPROVAL_LOOKBACK_DAYS = 7;
+const FEED_LOOKBACK_DAYS = 14;
+
+export async function getUserNotifications(params: {
+  userId: string;
+  role: ProfileRole;
+  rawUiPreferences: Json;
+}): Promise<NotificationsPayload> {
+  const { userId, role, rawUiPreferences } = params;
+  const isAdmin = role === "admin";
+  const todayManila = getTodayInManila();
+  const prefs = parseUserUiPreferences(rawUiPreferences);
+
+  const now = Date.now();
+  const approvalSinceIso = new Date(
+    now - APPROVAL_LOOKBACK_DAYS * 24 * 60 * 60 * 1000,
+  ).toISOString();
+  const feedSinceIso = new Date(
+    now - FEED_LOOKBACK_DAYS * 24 * 60 * 60 * 1000,
+  ).toISOString();
+
+  const supabase = await createServerSupabaseClient();
+
+  const [
+    members,
+    pendingRes,
+    rejectedRes,
+    approvedRes,
+    ownPostsRes,
+    todayLogRes,
+  ] = await Promise.all([
+    getWorkspaceMembers(),
+    isAdmin
+      ? supabase
+          .from("photos")
+          .select("id, created_at", { count: "exact" })
+          .eq("status", "pending")
+          .order("created_at", { ascending: false })
+          .limit(1)
+      : Promise.resolve({ data: null, count: 0, error: null }),
+    supabase
+      .from("photos")
+      .select("log_date, review_note, reviewed_at, created_at")
+      .eq("user_id", userId)
+      .eq("status", "rejected")
+      .order("reviewed_at", { ascending: false })
+      .limit(30),
+    supabase
+      .from("photos")
+      .select("log_date, reviewed_by, reviewed_at")
+      .eq("user_id", userId)
+      .eq("status", "approved")
+      .neq("reviewed_by", userId)
+      .gte("reviewed_at", approvalSinceIso)
+      .order("reviewed_at", { ascending: false })
+      .limit(50),
+    supabase
+      .from("feed_posts")
+      .select("id")
+      .eq("user_id", userId)
+      .order("posted_at", { ascending: false })
+      .limit(30),
+    supabase
+      .from("daily_logs")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("log_date", todayManila)
+      .maybeSingle(),
+  ]);
+
+  const ownPostIds = (ownPostsRes.data ?? []).map((p) => p.id);
+
+  const [commentsRes, reactionsRes] =
+    ownPostIds.length > 0
+      ? await Promise.all([
+          supabase
+            .from("feed_comments")
+            .select("id, user_id, body, created_at")
+            .in("post_id", ownPostIds)
+            .neq("user_id", userId)
+            .gte("created_at", feedSinceIso)
+            .order("created_at", { ascending: false })
+            .limit(15),
+          supabase
+            .from("feed_reactions")
+            .select("post_id, user_id, reaction, created_at")
+            .in("post_id", ownPostIds)
+            .neq("user_id", userId)
+            .gte("created_at", feedSinceIso)
+            .order("created_at", { ascending: false })
+            .limit(30),
+        ])
+      : [
+          { data: [], error: null },
+          { data: [], error: null },
+        ];
+
+  const nameById = new Map(members.map((m) => [m.id, m.full_name]));
+
+  const approvedPhotos = (approvedRes.data ?? [])
+    .filter((row): row is typeof row & { reviewed_at: string } =>
+      Boolean(row.reviewed_at),
+    )
+    .map((row) => ({
+      log_date: row.log_date,
+      reviewerName: row.reviewed_by
+        ? (nameById.get(row.reviewed_by) ?? "Admin")
+        : "Admin",
+      reviewed_at: row.reviewed_at,
+    }));
+
+  const feedComments = (commentsRes.data ?? []).map((row) => ({
+    id: row.id,
+    authorName: nameById.get(row.user_id) ?? "Teammate",
+    body: row.body,
+    created_at: row.created_at,
+  }));
+
+  const feedReactions = (reactionsRes.data ?? []).map((row) => ({
+    post_id: row.post_id,
+    authorName: nameById.get(row.user_id) ?? "Teammate",
+    reaction: row.reaction,
+    created_at: row.created_at,
+  }));
+
+  return buildWorkspaceNotifications({
+    isAdmin,
+    todayManila,
+    readAt: prefs.notificationsReadAt ?? null,
+    pendingReviewCount: pendingRes.count ?? 0,
+    latestPendingAt: pendingRes.data?.[0]?.created_at ?? null,
+    rejectedPhotos: rejectedRes.data ?? [],
+    approvedPhotos,
+    feedComments,
+    feedReactions,
+    hasTodayLog: Boolean(todayLogRes.data),
+  });
+}

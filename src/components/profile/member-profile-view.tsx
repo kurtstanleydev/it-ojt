@@ -1,0 +1,407 @@
+"use client";
+
+import {
+  ArrowLeft,
+  CalendarDays,
+  Camera,
+  MessageSquare,
+  Pencil,
+  ShieldCheck,
+} from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { HoursProgressBar } from "@/components/daily-log/hours-progress-bar";
+import {
+  FeedPhotoLightbox,
+  type FeedLightboxState,
+} from "@/components/feed/feed-photo-lightbox";
+import { FeedPostCard } from "@/components/feed/feed-post-card";
+import { SettingsAvatar } from "@/components/settings/settings-avatar";
+import { Button } from "@/components/ui/button";
+import { PhotoImage } from "@/components/ui/photo-image";
+import type {
+  FeedCommentItem,
+  FeedMediaItem,
+  FeedPostItem,
+  FeedReactionSummary,
+} from "@/lib/feed/feed-types";
+import type { MemberProfilePageData } from "@/lib/profile/profile-queries";
+import { toManilaDateParts } from "@/lib/time";
+import { formatDayHeading } from "@/lib/timeline/grouping";
+import { cn } from "@/lib/utils";
+
+interface MemberProfileViewProps {
+  data: MemberProfilePageData;
+  currentUserId: string;
+  currentUserName: string;
+  isAdmin: boolean;
+  initialTab?: "posts" | "docs";
+  serverNowIso: string;
+}
+
+export function MemberProfileView({
+  data,
+  currentUserId,
+  currentUserName,
+  isAdmin,
+  initialTab = "posts",
+  serverNowIso,
+}: MemberProfileViewProps) {
+  const { member } = data;
+  const isSelf = member.id === currentUserId;
+  const [activeTab, setActiveTab] = useState<"posts" | "docs">(initialTab);
+  const [posts, setPosts] = useState<FeedPostItem[]>(data.posts);
+  const [lightboxState, setLightboxState] = useState<FeedLightboxState | null>(
+    null,
+  );
+  const nowMs = Date.parse(serverNowIso);
+
+  function handlePostUpdated(updated: FeedPostItem) {
+    setPosts((prev) =>
+      prev.map((post) => (post.id === updated.id ? updated : post)),
+    );
+  }
+
+  function handlePostDeleted(postId: string) {
+    setPosts((prev) => prev.filter((post) => post.id !== postId));
+  }
+
+  function handleReactionsUpdated(
+    postId: string,
+    reactions: FeedReactionSummary,
+  ) {
+    setPosts((prev) =>
+      prev.map((post) =>
+        post.id === postId ? { ...post, reactions } : post,
+      ),
+    );
+  }
+
+  function handleCommentAdded(postId: string, comment: FeedCommentItem) {
+    setPosts((prev) =>
+      prev.map((post) =>
+        post.id === postId
+          ? { ...post, comments: [...post.comments, comment] }
+          : post,
+      ),
+    );
+  }
+
+  function handleCommentUpdated(postId: string, updated: FeedCommentItem) {
+    setPosts((prev) =>
+      prev.map((post) =>
+        post.id === postId
+          ? {
+              ...post,
+              comments: post.comments.map((c) =>
+                c.id === updated.id ? updated : c,
+              ),
+            }
+          : post,
+      ),
+    );
+  }
+
+  function handleCommentDeleted(postId: string, commentId: string) {
+    setPosts((prev) =>
+      prev.map((post) =>
+        post.id === postId
+          ? {
+              ...post,
+              comments: post.comments.filter((c) => c.id !== commentId),
+            }
+          : post,
+      ),
+    );
+  }
+
+  const timelineHref = isSelf
+    ? "/?scope=mine"
+    : `/?scope=team&member=${encodeURIComponent(member.id)}`;
+
+  return (
+    <div className="mx-auto w-full max-w-3xl space-y-5">
+      {/* Top Back Bar */}
+      <div className="flex items-center justify-between gap-2">
+        <Link
+          href="/settings?tab=directory"
+          className="inline-flex h-8 items-center gap-1.5 rounded-md pr-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          Team directory
+        </Link>
+
+        <div className="flex items-center gap-2">
+          <Button asChild variant="outline" size="sm" className="h-8">
+            <Link href={timelineHref}>
+              <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+              Timeline
+            </Link>
+          </Button>
+          {isSelf ? (
+            <Button asChild size="sm" className="h-8">
+              <Link href="/settings?tab=profile">
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                Edit profile
+              </Link>
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Profile Hero Card */}
+      <section className="space-y-4 rounded-2xl border border-border bg-surface p-5 sm:p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+          <SettingsAvatar
+            name={member.full_name}
+            seed={member.id}
+            avatarUrl={member.avatar_url}
+            size="xl"
+          />
+
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="truncate text-lg font-semibold tracking-[-0.02em] text-foreground sm:text-xl">
+                {member.full_name}
+              </h1>
+              <span
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium capitalize",
+                  member.role === "admin"
+                    ? "bg-accent-soft text-primary"
+                    : "bg-subtle text-muted-foreground",
+                )}
+              >
+                {member.role === "admin" ? (
+                  <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                ) : null}
+                {member.role === "admin" ? "Admin" : "Intern"}
+              </span>
+              {isSelf ? (
+                <span className="rounded-full bg-subtle px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">
+                  You
+                </span>
+              ) : null}
+            </div>
+
+            {member.headline?.trim() ? (
+              <p className="text-[13px] font-medium text-foreground/85">
+                {member.headline}
+              </p>
+            ) : null}
+
+            {member.bio?.trim() ? (
+              <p className="[overflow-wrap:anywhere] text-xs leading-relaxed text-muted-foreground">
+                {member.bio}
+              </p>
+            ) : null}
+
+            <p className="pt-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+              {member.ojt_start_date
+                ? `Started ${member.ojt_start_date}`
+                : "Start date not set"}
+              {data.currentOjtWeek ? ` · OJT Week ${data.currentOjtWeek}` : ""}
+            </p>
+          </div>
+        </div>
+
+        {/* 3 Compact Metrics */}
+        <div className="grid grid-cols-3 gap-2 border-t border-border/75 pt-4">
+          <div className="rounded-xl bg-subtle/55 px-3 py-2.5 text-center">
+            <p className="font-mono text-base font-semibold text-foreground tabular-nums">
+              {data.loggedDaysCount}
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              Logged days
+            </p>
+          </div>
+          <div className="rounded-xl bg-subtle/55 px-3 py-2.5 text-center">
+            <p className="font-mono text-base font-semibold text-foreground tabular-nums">
+              {data.approvedDocsCount}
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              Official docs
+            </p>
+          </div>
+          <div className="rounded-xl bg-subtle/55 px-3 py-2.5 text-center">
+            <p className="font-mono text-base font-semibold text-foreground tabular-nums">
+              {data.feedPostsCount}
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              Feed posts
+            </p>
+          </div>
+        </div>
+
+        <HoursProgressBar
+          ownerName={member.full_name}
+          progress={data.progress}
+          currentOjtWeek={data.currentOjtWeek}
+        />
+      </section>
+
+      {/* Segmented Content Tabs */}
+      <div
+        role="tablist"
+        aria-label="Profile sections"
+        className="grid h-9 grid-cols-2 items-center rounded-xl bg-subtle/80 p-1 sm:inline-grid sm:w-auto sm:min-w-[280px]"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "posts"}
+          onClick={() => setActiveTab("posts")}
+          className={cn(
+            "inline-flex h-full items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-[transform,color,background-color] duration-150 active:scale-[0.98]",
+            activeTab === "posts"
+              ? "seg-active"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+          Feed Posts
+          <span className="font-mono text-[11px] opacity-80 tabular-nums">
+            ({posts.length})
+          </span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "docs"}
+          onClick={() => setActiveTab("docs")}
+          className={cn(
+            "inline-flex h-full items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-[transform,color,background-color] duration-150 active:scale-[0.98]",
+            activeTab === "docs"
+              ? "seg-active"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+          Official Docs
+          <span className="font-mono text-[11px] opacity-80 tabular-nums">
+            ({data.approvedDocsCount})
+          </span>
+        </button>
+      </div>
+
+      {/* Tab Panel: Feed Posts */}
+      {activeTab === "posts" ? (
+        posts.length > 0 ? (
+          <div className="space-y-4">
+            {posts.map((post) => (
+              <FeedPostCard
+                key={post.id}
+                post={post}
+                currentUserId={currentUserId}
+                currentUserName={currentUserName}
+                isAdmin={isAdmin}
+                nowMs={nowMs}
+                onOpenMedia={(media: FeedMediaItem[], index: number) =>
+                  setLightboxState({
+                    media,
+                    index,
+                    authorName: post.authorName,
+                    createdAt: post.posted_at,
+                  })
+                }
+                onPostUpdated={handlePostUpdated}
+                onPostDeleted={handlePostDeleted}
+                onReactionsUpdated={handleReactionsUpdated}
+                onCommentAdded={handleCommentAdded}
+                onCommentUpdated={handleCommentUpdated}
+                onCommentDeleted={handleCommentDeleted}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-dashed border-border bg-surface/50 px-6 py-12 text-center">
+            <p className="text-sm font-medium text-foreground">
+              No feed posts yet
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {isSelf
+                ? "Share an update or photo in Team Feed to populate your profile."
+                : `${member.full_name} hasn't posted visible updates in Team Feed yet.`}
+            </p>
+            {isSelf ? (
+              <Button asChild size="sm" variant="outline" className="mt-4">
+                <Link href="/feed">Go to Team Feed</Link>
+              </Button>
+            ) : null}
+          </div>
+        )
+      ) : null}
+
+      {/* Tab Panel: Official Docs */}
+      {activeTab === "docs" ? (
+        data.recentDocs.length > 0 ? (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
+              {data.recentDocs.map((doc) => {
+                const { timeHHmm } = toManilaDateParts(doc.captured_at);
+                const timeLabel = `${timeHHmm.slice(0, 2)}:${timeHHmm.slice(2, 4)}`;
+                const dayHref = isSelf
+                  ? `/day/${doc.log_date}`
+                  : `/day/${doc.log_date}?scope=team&member=${encodeURIComponent(member.id)}`;
+
+                return (
+                  <Link
+                    key={doc.id}
+                    href={dayHref}
+                    className="group flex min-w-0 flex-col text-left transition-transform duration-150 active:scale-[0.985]"
+                  >
+                    <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-border/75 bg-subtle transition-colors [@media(hover:hover)_and_(pointer:fine)]:group-hover:border-foreground/30">
+                      <PhotoImage
+                        src={doc.thumbUrl}
+                        alt={doc.caption || `Documentation photo ${doc.log_date}`}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                      <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-zinc-950/78 px-1.5 py-0.5 font-mono text-[10px] font-medium text-white tabular-nums">
+                        {formatDayHeading(doc.log_date)} · {timeLabel}
+                      </span>
+                    </div>
+                    {doc.caption ? (
+                      <p className="mt-1.5 line-clamp-2 [overflow-wrap:anywhere] px-0.5 text-xs leading-snug text-foreground">
+                        {doc.caption}
+                      </p>
+                    ) : null}
+                  </Link>
+                );
+              })}
+            </div>
+
+            {data.approvedDocsCount > data.recentDocs.length ? (
+              <div className="flex justify-center pt-1">
+                <Button asChild variant="outline" size="sm">
+                  <Link href={timelineHref}>
+                    View all {data.approvedDocsCount} official docs in Timeline
+                  </Link>
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-dashed border-border bg-surface/50 px-6 py-12 text-center">
+            <p className="text-sm font-medium text-foreground">
+              No approved official docs yet
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Approved shift documentation photos appear here automatically.
+            </p>
+          </div>
+        )
+      ) : null}
+
+      <FeedPhotoLightbox
+        state={lightboxState}
+        onClose={() => setLightboxState(null)}
+        onNavigate={(nextIndex) =>
+          setLightboxState((prev) =>
+            prev ? { ...prev, index: nextIndex } : null,
+          )
+        }
+      />
+    </div>
+  );
+}
