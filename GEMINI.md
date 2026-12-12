@@ -15,8 +15,12 @@
 - **Per-Intern Logs + Shared Team Gallery:**
   - Each intern maintains their own daily logs, shift/rendered hours, configurable OJT start date, and required hour target (e.g., `486` or `500` hrs) with a live cumulative progress indicator (pinned in the desktop sidebar footer and mobile header strip).
   - Gallery supports toggling between **`My Docs`** and **`All Team`** with teammate and task-tag filters.
-- **4-Level Timeline Sorting:**
-  - **Month** (`YYYY-MM`) -> **Week** (Calendar Mon–Sun range + `OJT Week #` badge) -> **Day** (Daily Log card + rendered hours + summary) -> **Hour-of-Day** (hourly timeline buckets inside each Day view with native `<dialog>` gallery lightbox).
+- **4-Level Timeline & Folder Explorer:**
+  - **Month** (`YYYY-MM`) -> **Week** (Calendar Mon–Sun range + `OJT Week #` badge) -> **Day** (Daily Log card + rendered hours + summary) -> **Hour-of-Day** (hourly timeline buckets inside each Day view with native `<dialog>` gallery lightbox), plus a **Folders** toggle (`Month folders` -> `Day folders` -> `Pics & Notes`).
+- **Admin Approval Gate for Official Docs:**
+  - Non-admin photo uploads enter `status = 'pending'` until approved by a workspace admin on `/review` (admins auto-approve). Only `approved` photos appear in `All Team`, printable/ZIP Reports, and public supervisor Share Links. Uploaders always see their own `pending` / `rejected` photos (with optional admin rejection note and 1-tap `Edit & resubmit`).
+- **Casual Team Feed (`/feed`):**
+  - Full-width desktop 2-column social wall (`feed_posts`, `feed_post_media`, `feed_reactions`, `feed_comments`) with a sticky right context rail (snapshot, teammate contributor filter, recent photos mosaic, privacy guide). Supports free-form updates, multi-photo posts (up to 8, client-side WebP compressed under `feed/{userId}/{YYYY-MM}/`), post editing (text, privacy, custom `Asia/Manila` date/time, add/remove photos), post privacy (`team`, `admins`, `only_me` enforced in Postgres RLS), admin post pinning, reactions with explicit `DELETE` unreacting + "who reacted" list, and inline comment editing — completely isolated from official OJT docs, DTR reports, and supervisor share links.
 - **Batch Upload & Auto-EXIF:**
   - Drag-and-drop / mobile picker batch uploads with bounded concurrency (`3`).
   - Automatically parses EXIF `DateTimeOriginal` (honoring `OffsetTimeOriginal`, defaulting to `Asia/Manila`) with manual date/time override, compresses to full + thumbnail WebP on the client, and supports per-photo captions, quick workspace preset tags, and batch tagging.
@@ -288,7 +292,7 @@ WORKSPACE_INVITE_BOOTSTRAP_CODE=   # Used only to seed initial workspace_setting
 
 ### Security Invariants
 - Never commit `.env*` files or hardcode secrets.
-- Add `import "server-only";` at the top of `src/lib/supabase/admin.ts`, `src/lib/auth/session.ts`, `src/lib/auth/invite.ts`, `src/lib/auth/onboarding-service.ts`, `src/lib/workspace/settings.ts`, `src/lib/share/share-service.ts`, `src/lib/photos/*`, `src/lib/timeline/queries.ts`, `src/lib/reports/queries.ts`, and `src/lib/r2/*`.
+- Add `import "server-only";` at the top of `src/lib/supabase/admin.ts`, `src/lib/auth/session.ts`, `src/lib/auth/invite.ts`, `src/lib/auth/onboarding-service.ts`, `src/lib/workspace/settings.ts`, `src/lib/share/share-service.ts`, `src/lib/photos/*`, `src/lib/feed/feed-queries.ts`, `src/lib/feed/feed-service.ts`, `src/lib/feed/feed-interactions-service.ts`, `src/lib/timeline/queries.ts`, `src/lib/timeline/folders-queries.ts`, `src/lib/reports/queries.ts`, and `src/lib/r2/*`.
 - Always use `createServerClient` (`@supabase/ssr`) and validate JWTs cryptographically via `supabase.auth.getClaims()` (or `supabase.auth.getUser()` for auth mutations like `/api/auth/verify-invite` and `/auth/callback`)—never trust `getSession()` alone on the server.
 - Validate invite codes on the server (`scrypt` + `timingSafeEqual`) before creating a user's `profiles` row; rotate invite codes without invalidating existing teammates.
 - Reject unauthorized or out-of-scope photo IDs in `/api/media/sign`.

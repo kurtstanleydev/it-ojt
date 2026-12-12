@@ -4,6 +4,7 @@ import {
   AlertCircle,
   Check,
   Copy,
+  KeyRound,
   Loader2,
   RefreshCw,
 } from "lucide-react";
@@ -29,16 +30,14 @@ export function InviteCodeManager() {
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
 
   useEffect(() => {
     return () => {
-      if (copyTimerRef.current) {
-        clearTimeout(copyTimerRef.current);
-      }
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
   }, []);
-  const [statusMessage, setStatusMessage] = useState("");
-  const [errorMessage, setErrorMessage] = useState("");
 
   function handleGenerate() {
     setNewInviteCode(generateReadableInviteCode());
@@ -48,15 +47,11 @@ export function InviteCodeManager() {
   }
 
   async function handleCopy() {
-    if (!newInviteCode.trim()) {
-      return;
-    }
+    if (!newInviteCode.trim()) return;
     try {
       await navigator.clipboard.writeText(newInviteCode.trim());
       setCopied(true);
-      if (copyTimerRef.current) {
-        clearTimeout(copyTimerRef.current);
-      }
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => {
         setCopied(false);
         copyTimerRef.current = null;
@@ -103,98 +98,111 @@ export function InviteCodeManager() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="space-y-1">
-        <h2 className="text-sm font-semibold text-foreground">
-          Team invite code
-        </h2>
-        <p className="text-xs text-muted-foreground">
-          Rotating replaces the code for new signups; existing teammates stay signed in.
-        </p>
+    <form
+      onSubmit={handleSubmit}
+      className="overflow-hidden rounded-xl border border-border bg-surface"
+    >
+      <div className="flex items-start gap-2.5 border-b border-border/80 px-4 py-3.5 sm:px-5">
+        <span
+          aria-hidden="true"
+          className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-subtle text-muted-foreground"
+        >
+          <KeyRound className="h-3.5 w-3.5" />
+        </span>
+        <div>
+          <h2 className="text-sm font-semibold text-foreground">
+            Team invite code
+          </h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Required for new interns joining the workspace. Rotating replaces
+            the code for future signups without signing anyone out.
+          </p>
+        </div>
       </div>
 
-      <div className="space-y-1.5">
+      <div className="space-y-2 p-4 sm:p-5">
         <Label htmlFor="new-invite-code">New invite code</Label>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <div className="flex flex-1 gap-1.5">
-            <Input
-              id="new-invite-code"
-              type="text"
-              autoComplete="off"
-              spellCheck={false}
-              minLength={6}
-              maxLength={128}
-              value={newInviteCode}
-              onChange={(e) => setNewInviteCode(e.target.value)}
-              placeholder="OJT-XXXX-XXXX"
-              className="font-mono text-base sm:text-[13px]"
-            />
+        <div className="flex gap-1.5">
+          <Input
+            id="new-invite-code"
+            type="text"
+            autoComplete="off"
+            spellCheck={false}
+            minLength={6}
+            maxLength={128}
+            value={newInviteCode}
+            onChange={(e) => setNewInviteCode(e.target.value)}
+            placeholder="OJT-XXXX-XXXX"
+            className="font-mono text-base sm:text-[13px]"
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={handleGenerate}
+            aria-label="Generate random invite code"
+            title="Generate random invite code"
+            className="h-10 w-10 shrink-0 sm:h-9 sm:w-9"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+          {newInviteCode.trim() ? (
             <Button
               type="button"
               variant="outline"
               size="icon"
-              onClick={handleGenerate}
-              aria-label="Generate random invite code"
-              title="Generate random invite code"
+              onClick={() => void handleCopy()}
+              aria-label="Copy invite code"
+              title="Copy invite code"
               className="h-10 w-10 shrink-0 sm:h-9 sm:w-9"
             >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              {copied ? (
+                <Check
+                  className="h-3.5 w-3.5 text-status-success"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
             </Button>
-            {newInviteCode.trim() ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                onClick={() => void handleCopy()}
-                aria-label="Copy invite code"
-                title="Copy invite code"
-                className="h-10 w-10 shrink-0 sm:h-9 sm:w-9"
-              >
-                {copied ? (
-                  <Check
-                    className="h-3.5 w-3.5 text-status-success"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-              </Button>
-            ) : null}
-          </div>
-
-          <Button
-            type="submit"
-            size="sm"
-            variant={newInviteCode.trim() ? "default" : "outline"}
-            disabled={isSaving || !newInviteCode.trim()}
-            className="h-10 shrink-0 sm:h-9"
-          >
-            {isSaving ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-            ) : null}
-            Rotate code
-          </Button>
+          ) : null}
         </div>
       </div>
 
-      {errorMessage || statusMessage ? (
-        <div aria-live="polite" className="text-xs">
+      <div className="flex flex-col-reverse gap-2.5 border-t border-border bg-subtle/35 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5">
+        <div aria-live="polite" className="min-h-5 text-xs">
           {errorMessage ? (
             <span
               role="alert"
               className="inline-flex items-center gap-1.5 text-destructive"
             >
-              <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <AlertCircle
+                className="h-3.5 w-3.5 shrink-0"
+                aria-hidden="true"
+              />
               {errorMessage}
             </span>
-          ) : (
+          ) : statusMessage ? (
             <span className="inline-flex items-center gap-1 font-medium text-status-success">
               <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {statusMessage}
             </span>
-          )}
+          ) : null}
         </div>
-      ) : null}
+
+        <Button
+          type="submit"
+          size="sm"
+          variant={newInviteCode.trim() ? "default" : "outline"}
+          disabled={isSaving || !newInviteCode.trim()}
+          className="h-9 w-full shrink-0 sm:h-8 sm:w-auto"
+        >
+          {isSaving ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+          ) : null}
+          Rotate code
+        </Button>
+      </div>
     </form>
   );
 }

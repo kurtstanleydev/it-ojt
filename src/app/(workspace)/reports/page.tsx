@@ -1,3 +1,4 @@
+import { FileCheck2 } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { PrintableReport } from "@/components/export/printable-report";
@@ -53,7 +54,8 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   const scope: TimelineScope = params.scope === "team" ? "team" : "mine";
   const yearMonth = parseValidYearMonth(params.month, todayManila.slice(0, 7));
   const weekDate = parseValidCalendarDate(params.week, todayManila);
-  const memberId = scope === "team" ? sanitizeMemberIdParam(params.member) : null;
+  const memberId =
+    scope === "team" ? sanitizeMemberIdParam(params.member) : null;
 
   const [{ profile, profileError }, report] = await Promise.all([
     getAuthUserAndProfile(),
@@ -68,7 +70,9 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   ]);
 
   if (profileError) {
-    throw new Error("Unable to load your workspace profile right now. Please refresh.");
+    throw new Error(
+      "Unable to load your workspace profile right now. Please refresh.",
+    );
   }
 
   if (!profile || !report) {
@@ -90,16 +94,16 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   }));
 
   return (
-    <div className="space-y-5">
-      <div className="no-print space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="w-full space-y-4 sm:space-y-5">
+      <div className="no-print space-y-3.5">
+        <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:border-b sm:border-border sm:pb-4">
           <div>
-            <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-foreground sm:text-xl">
+            <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-foreground">
               Reports
             </h1>
-            <p className="mt-0.5 font-mono text-xs text-muted-foreground tabular-nums">
-              {periodLabel} · {report.periodRenderedHours.toFixed(2)}h ·{" "}
-              {report.totalPhotos} photo{report.totalPhotos === 1 ? "" : "s"}
+            <p className="mt-0.5 hidden text-xs text-muted-foreground sm:block">
+              Export print-ready DTR summaries and approved photo archives for
+              school or supervisor submission.
             </p>
           </div>
 
@@ -108,7 +112,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
             zipFilename={report.zipFilename}
             ojtStartDate={report.subjectOjtStartDate}
           />
-        </div>
+        </header>
 
         <ReportControls
           mode={mode}
@@ -120,6 +124,17 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
           members={report.members}
           todayManila={todayManila}
         />
+
+        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5 font-medium text-foreground/85">
+            <FileCheck2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            Document preview
+          </span>
+          <span className="font-mono text-[11px] tabular-nums">
+            {report.periodRenderedHours.toFixed(2)}h · {report.totalPhotos}{" "}
+            approved photo{report.totalPhotos === 1 ? "" : "s"}
+          </span>
+        </div>
       </div>
 
       <PrintableReport

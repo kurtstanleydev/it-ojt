@@ -4,7 +4,6 @@ import { Plus, RotateCcw, X } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
 interface PresetTagsEditorProps {
   presetTags: string[];
@@ -26,11 +25,21 @@ export function PresetTagsEditor({
   onTagKeyDown,
 }: PresetTagsEditorProps) {
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <Label htmlFor="ws-add-tag">
-          Preset task tags ({presetTags.length}/20)
-        </Label>
+    <div className="space-y-3.5">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-semibold text-foreground">
+            Preset task tags{" "}
+            <span className="font-mono text-xs font-normal text-muted-foreground tabular-nums">
+              ({presetTags.length}/20)
+            </span>
+          </h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Quick 1-tap tags shown during batch photo uploads and gallery
+            filtering.
+          </p>
+        </div>
+
         <button
           type="button"
           onClick={onResetTags}
@@ -45,14 +54,14 @@ export function PresetTagsEditor({
         {presetTags.map((tag) => (
           <span
             key={tag}
-            className="inline-flex h-7 max-w-full items-center gap-1 rounded-md border border-border bg-subtle pl-2.5 pr-1 text-xs font-medium text-foreground"
+            className="inline-flex h-7 max-w-full items-center gap-1 rounded-full border border-border bg-subtle/75 pl-3 pr-1 text-xs font-medium text-foreground"
           >
             <span className="min-w-0 truncate">{tag}</span>
             <button
               type="button"
               onClick={() => onRemoveTag(tag)}
               aria-label={`Remove ${tag}`}
-              className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors duration-120 hover:bg-canvas hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors duration-120 hover:bg-canvas hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X className="h-3 w-3" aria-hidden="true" />
             </button>
@@ -68,7 +77,8 @@ export function PresetTagsEditor({
           value={tagDraft}
           onChange={(e) => onTagDraftChange(e.target.value)}
           onKeyDown={onTagKeyDown}
-          placeholder="Add preset tag"
+          placeholder="Add preset tag…"
+          aria-label="Add preset tag"
           disabled={presetTags.length >= 20}
         />
         <Button

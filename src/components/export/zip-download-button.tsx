@@ -38,9 +38,7 @@ export function ZipDownloadButton({
   }, []);
 
   async function handleDownload() {
-    if (photos.length === 0 || isDownloading) {
-      return;
-    }
+    if (photos.length === 0 || isDownloading) return;
 
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -83,7 +81,7 @@ export function ZipDownloadButton({
     }
   }
 
-  let buttonLabel = `Download ZIP (${photos.length})`;
+  let buttonLabel = `Photos ZIP (${photos.length})`;
   if (isDownloading && progress) {
     if (progress.phase === "signing") {
       buttonLabel = "Preparing…";
@@ -102,12 +100,12 @@ export function ZipDownloadButton({
         size="sm"
         disabled={photos.length === 0 || isDownloading}
         onClick={() => void handleDownload()}
-        className="w-full min-w-0 overflow-hidden sm:w-auto"
+        className="h-9 w-full min-w-0 overflow-hidden sm:h-8 sm:w-auto"
       >
         {isDownloading ? (
-          <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
         ) : (
-          <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         )}
         <span className="truncate tabular-nums">{buttonLabel}</span>
       </Button>

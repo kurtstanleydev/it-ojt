@@ -22,23 +22,32 @@ interface SettingsPageProps {
   searchParams: Promise<{ tab?: string }>;
 }
 
-export default async function SettingsPage({ searchParams }: SettingsPageProps) {
+export default async function SettingsPage({
+  searchParams,
+}: SettingsPageProps) {
   const user = await getAuthenticatedUser();
   if (!user) {
     redirect("/login");
   }
 
-  const [{ profile, profileError }, params, workspaceSettings, members, shareLinks] =
-    await Promise.all([
-      getAuthUserAndProfile(),
-      searchParams,
-      getPublicWorkspaceSettings(),
-      getWorkspaceMembers(),
-      listManageableShareLinks(),
-    ]);
+  const [
+    { profile, profileError },
+    params,
+    workspaceSettings,
+    members,
+    shareLinks,
+  ] = await Promise.all([
+    getAuthUserAndProfile(),
+    searchParams,
+    getPublicWorkspaceSettings(),
+    getWorkspaceMembers(),
+    listManageableShareLinks(),
+  ]);
 
   if (profileError) {
-    throw new Error("Unable to load your workspace profile right now. Please refresh.");
+    throw new Error(
+      "Unable to load your workspace profile right now. Please refresh.",
+    );
   }
 
   if (!profile) {
@@ -49,11 +58,15 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
   const serverNowMs = new Date().getTime();
 
   return (
-    <div className="max-w-2xl space-y-5">
-      <header>
-        <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-foreground sm:text-xl">
+    <div className="w-full space-y-5">
+      <header className="sm:border-b sm:border-border sm:pb-4">
+        <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-foreground">
           Settings
         </h1>
+        <p className="mt-0.5 hidden text-xs text-muted-foreground sm:block">
+          Manage your OJT profile, supervisor share links, and workspace
+          preferences.
+        </p>
       </header>
 
       <SettingsTabs
@@ -61,6 +74,8 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         initialTab={params.tab}
         profilePanel={
           <ProfileSettingsForm
+            userId={user.id}
+            role={profile.role}
             initialFullName={profile.full_name}
             initialOjtStartDate={profile.ojt_start_date}
             initialRequiredHours={Number(profile.required_hours)}
@@ -83,11 +98,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         }
         teamPanel={
           isAdmin ? (
-            <div className="space-y-8">
+            <div className="space-y-5">
               <TeamMembersManager members={members} currentUserId={user.id} />
-              <div className="border-t border-border pt-8">
-                <InviteCodeManager />
-              </div>
+              <InviteCodeManager />
             </div>
           ) : undefined
         }

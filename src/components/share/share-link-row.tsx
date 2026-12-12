@@ -36,25 +36,34 @@ export function ShareLinkRow({
     link.date_from || link.date_to
       ? `${link.date_from ?? "Start"} to ${link.date_to ?? "Latest"}`
       : "All dates",
-    expiryDateManila ? `Exp ${expiryDateManila}` : "No expiry",
+    expiryDateManila ? `Expires ${expiryDateManila}` : "No expiry",
     isAdmin && link.created_by_name ? `by ${link.created_by_name}` : null,
   ].filter(Boolean);
 
   return (
-    <div className="flex flex-col gap-2.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-      <div className="min-w-0 space-y-0.5 sm:flex-1">
-        <div className="flex items-baseline gap-2">
-          <p className="min-w-0 truncate text-[13px] font-medium text-foreground">
+    <div className="flex flex-col gap-2.5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <div className="min-w-0 space-y-1 sm:flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="min-w-0 truncate text-[13.5px] font-medium text-foreground">
             {link.label}
           </p>
           <span
             className={cn(
-              "shrink-0 font-mono text-[11px] font-medium",
+              "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium",
               status.tone === "active"
-                ? "text-status-success"
-                : "text-muted-foreground",
+                ? "bg-status-success/12 text-status-success"
+                : "bg-subtle text-muted-foreground",
             )}
           >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "h-1.5 w-1.5 rounded-full",
+                status.tone === "active"
+                  ? "bg-status-success"
+                  : "bg-muted-foreground/60",
+              )}
+            />
             {status.label}
           </span>
         </div>
@@ -71,6 +80,7 @@ export function ShareLinkRow({
               variant="ghost"
               size="sm"
               onClick={onCancelRevoke}
+              className="h-8"
             >
               Cancel
             </Button>
@@ -80,6 +90,7 @@ export function ShareLinkRow({
               size="sm"
               disabled={isRevoking}
               onClick={onConfirmRevoke}
+              className="h-8"
             >
               {isRevoking ? (
                 <Loader2
@@ -93,11 +104,11 @@ export function ShareLinkRow({
         ) : (
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             size="sm"
             disabled={isRevoking}
             onClick={onRequestRevoke}
-            className="self-start text-muted-foreground hover:text-destructive sm:self-auto"
+            className="h-8 self-start text-muted-foreground hover:border-destructive/40 hover:text-destructive sm:self-auto"
           >
             Revoke
           </Button>

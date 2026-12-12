@@ -1,13 +1,17 @@
 "use client";
 
-import { AlertCircle, Check, Loader2, LogOut } from "lucide-react";
+import { AlertCircle, Check, Loader2, LogOut, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { ProfileRole } from "@/types/database.types";
 
 interface ProfileSettingsFormProps {
+  userId: string;
+  role: ProfileRole;
   initialFullName: string;
   initialOjtStartDate: string | null;
   initialRequiredHours: number;
@@ -15,6 +19,8 @@ interface ProfileSettingsFormProps {
 }
 
 export function ProfileSettingsForm({
+  userId,
+  role,
   initialFullName,
   initialOjtStartDate,
   initialRequiredHours,
@@ -81,7 +87,7 @@ export function ProfileSettingsForm({
         ojtStartDate,
         requiredHours,
       });
-      setStatusMessage("Saved");
+      setStatusMessage("Profile saved");
       setIsSaving(false);
       router.refresh();
     } catch {
@@ -91,18 +97,74 @@ export function ProfileSettingsForm({
   }
 
   return (
-    <div className="space-y-8">
-      <form onSubmit={handleSubmit} className="space-y-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-sm font-semibold text-foreground">Profile</h2>
-          {email ? (
-            <p className="truncate font-mono text-xs text-muted-foreground">
-              {email}
-            </p>
-          ) : null}
+    <div className="space-y-5">
+      {/* Identity Overview Card */}
+      <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <SettingsAvatar
+            name={fullName || initialFullName}
+            seed={userId}
+            size="lg"
+          />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="truncate text-[15px] font-semibold text-foreground">
+                {savedSnapshot.fullName}
+              </h2>
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-subtle px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                {role === "admin" ? (
+                  <ShieldCheck
+                    className="h-3 w-3 text-primary"
+                    aria-hidden="true"
+                  />
+                ) : null}
+                {role === "admin" ? "Admin" : "Intern"}
+              </span>
+            </div>
+            {email ? (
+              <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
+                {email}
+              </p>
+            ) : null}
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="flex shrink-0 items-center gap-4 border-t border-border/70 pt-3 font-mono text-xs tabular-nums sm:border-t-0 sm:pt-0">
+          <div>
+            <p className="text-[10.5px] font-sans text-muted-foreground">
+              Target
+            </p>
+            <p className="font-semibold text-foreground">
+              {savedSnapshot.requiredHours}h
+            </p>
+          </div>
+          <div className="h-6 w-px bg-border" aria-hidden="true" />
+          <div>
+            <p className="text-[10.5px] font-sans text-muted-foreground">
+              Start date
+            </p>
+            <p className="font-semibold text-foreground">
+              {savedSnapshot.ojtStartDate || "Not set"}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Profile Form Card */}
+      <form
+        onSubmit={handleSubmit}
+        className="overflow-hidden rounded-xl border border-border bg-surface"
+      >
+        <div className="border-b border-border/80 px-4 py-3.5 sm:px-5">
+          <h3 className="text-sm font-semibold text-foreground">
+            Personal &amp; OJT details
+          </h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Displayed on daily logs, DTR printouts, and your OJT week counter.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:p-5">
           <div className="min-w-0 space-y-1.5 sm:col-span-2">
             <Label htmlFor="settings-name">Full name</Label>
             <Input
@@ -121,7 +183,7 @@ export function ProfileSettingsForm({
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="settings-start-date">OJT start date</Label>
             <Input
               id="settings-start-date"
@@ -136,7 +198,7 @@ export function ProfileSettingsForm({
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="settings-required-hours">Required hours</Label>
             <div className="relative">
               <Input
@@ -165,14 +227,17 @@ export function ProfileSettingsForm({
           </div>
         </div>
 
-        <div className="flex flex-col-reverse gap-2.5 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+        <div className="flex flex-col-reverse gap-2.5 border-t border-border bg-subtle/35 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5">
           <div aria-live="polite" className="min-h-5 text-xs">
             {errorMessage ? (
               <span
                 role="alert"
                 className="inline-flex items-center gap-1.5 text-destructive"
               >
-                <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <AlertCircle
+                  className="h-3.5 w-3.5 shrink-0"
+                  aria-hidden="true"
+                />
                 {errorMessage}
               </span>
             ) : statusMessage ? (
@@ -180,6 +245,8 @@ export function ProfileSettingsForm({
                 <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 {statusMessage}
               </span>
+            ) : isDirty ? (
+              <span className="text-muted-foreground">Unsaved changes</span>
             ) : null}
           </div>
 
@@ -188,7 +255,7 @@ export function ProfileSettingsForm({
             size="sm"
             variant={isDirty ? "default" : "outline"}
             disabled={isSaving || !isDirty}
-            className="h-10 w-full sm:h-7.5 sm:w-auto"
+            className="h-9 w-full sm:h-8 sm:w-auto"
           >
             {isSaving ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -198,14 +265,13 @@ export function ProfileSettingsForm({
         </div>
       </form>
 
-      <div className="flex flex-col gap-3 border-t border-border pt-6 md:hidden">
+      {/* Session / Sign Out Card */}
+      <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div className="min-w-0 space-y-0.5">
-          <p className="text-sm font-medium text-foreground">Session</p>
-          {email ? (
-            <p className="break-all font-mono text-xs text-muted-foreground">
-              {email}
-            </p>
-          ) : null}
+          <h3 className="text-sm font-semibold text-foreground">Session</h3>
+          <p className="truncate text-xs text-muted-foreground">
+            {email ? `Signed in as ${email}` : "Signed in to this workspace"}
+          </p>
         </div>
         <Button
           type="button"
@@ -213,7 +279,7 @@ export function ProfileSettingsForm({
           size="sm"
           onClick={() => void handleSignOut()}
           disabled={isSigningOut}
-          className="w-full text-destructive hover:text-destructive"
+          className="h-9 w-full shrink-0 text-destructive hover:text-destructive sm:h-8 sm:w-auto"
         >
           {isSigningOut ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -222,7 +288,7 @@ export function ProfileSettingsForm({
           )}
           Sign out
         </Button>
-      </div>
+      </section>
     </div>
   );
 }

@@ -5,9 +5,11 @@ import {
   Check,
   ChevronDown,
   Loader2,
+  ShieldCheck,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { WorkspaceMemberSummary } from "@/lib/timeline/queries";
@@ -23,19 +25,6 @@ interface MemberRowProps {
   member: WorkspaceMemberSummary;
   isCurrentUser: boolean;
   isLastAdmin: boolean;
-}
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const first = parts[0];
-  if (!first) {
-    return "?";
-  }
-  const last = parts[parts.length - 1];
-  if (parts.length === 1 || !last) {
-    return first.slice(0, 2).toUpperCase();
-  }
-  return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
 }
 
 function MemberRow({ member, isCurrentUser, isLastAdmin }: MemberRowProps) {
@@ -116,38 +105,45 @@ function MemberRow({ member, isCurrentUser, isLastAdmin }: MemberRowProps) {
   }
 
   return (
-    <form onSubmit={handleSave} className="py-1">
+    <form onSubmit={handleSave}>
       <button
         type="button"
         aria-expanded={showEditor}
         onClick={() => setIsExpanded((prev) => !prev)}
-        className="-mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center justify-between gap-2.5 rounded-md px-2 py-2 text-left transition-colors duration-120 hover:bg-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors duration-120 hover:bg-subtle/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
       >
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-subtle font-mono text-[10.5px] font-semibold text-foreground"
-            aria-hidden="true"
-          >
-            {getInitials(member.full_name)}
-          </span>
+        <div className="flex min-w-0 items-center gap-3">
+          <SettingsAvatar name={member.full_name} seed={member.id} size="sm" />
           <div className="min-w-0">
-            <div className="flex flex-wrap items-baseline gap-x-2">
-              <p className="truncate text-[13px] font-medium text-foreground">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <p className="truncate text-[13.5px] font-medium text-foreground">
                 {member.full_name}
               </p>
-              <span className="text-[11px] capitalize text-muted-foreground">
+              <span
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium capitalize",
+                  role === "admin"
+                    ? "bg-accent-soft text-primary"
+                    : "bg-subtle text-muted-foreground",
+                )}
+              >
+                {role === "admin" ? (
+                  <ShieldCheck className="h-2.5 w-2.5" aria-hidden="true" />
+                ) : null}
                 {role}
-                {isCurrentUser ? " · You" : ""}
               </span>
+              {isCurrentUser ? (
+                <span className="text-[11px] text-muted-foreground">You</span>
+              ) : null}
             </div>
-            <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
-              {requiredHours}h
+            <p className="mt-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+              {requiredHours}h target
               {ojtStartDate ? ` · Starts ${ojtStartDate}` : ""}
             </p>
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-2">
           {savedNotice && !showEditor ? (
             <span className="text-[11px] font-medium text-status-success">
               Saved
@@ -155,7 +151,7 @@ function MemberRow({ member, isCurrentUser, isLastAdmin }: MemberRowProps) {
           ) : null}
           <ChevronDown
             className={cn(
-              "h-4 w-4 text-muted-foreground transition-transform duration-120",
+              "h-4 w-4 text-muted-foreground transition-transform duration-150",
               showEditor && "rotate-180",
             )}
             aria-hidden="true"
@@ -164,7 +160,7 @@ function MemberRow({ member, isCurrentUser, isLastAdmin }: MemberRowProps) {
       </button>
 
       {showEditor ? (
-        <div className="mt-1 space-y-3 pb-3 sm:pl-9">
+        <div className="space-y-3.5 border-t border-border/60 bg-subtle/30 px-4 py-3.5 sm:px-5 sm:pl-16">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-medium text-muted-foreground">
               Workspace role
@@ -172,7 +168,7 @@ function MemberRow({ member, isCurrentUser, isLastAdmin }: MemberRowProps) {
             <div
               role="group"
               aria-label={`Role for ${member.full_name}`}
-              className="inline-flex rounded-md border border-border bg-canvas p-0.5"
+              className="inline-flex rounded-lg border border-border bg-canvas p-0.5"
             >
               {(["member", "admin"] as const).map((option) => {
                 const active = role === option;
@@ -193,10 +189,10 @@ function MemberRow({ member, isCurrentUser, isLastAdmin }: MemberRowProps) {
                       setSavedNotice(false);
                     }}
                     className={cn(
-                      "h-8 rounded-sm px-2.5 text-xs font-medium capitalize transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45 sm:h-7",
+                      "h-8 rounded-md px-3 text-xs font-medium capitalize transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45 sm:h-7",
                       active
                         ? "bg-subtle text-foreground"
-                        : "text-muted-foreground active:text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+                        : "text-muted-foreground hover:text-foreground",
                     )}
                   >
                     {option}
@@ -208,14 +204,15 @@ function MemberRow({ member, isCurrentUser, isLastAdmin }: MemberRowProps) {
 
           {isLastAdmin ? (
             <p className="text-[11px] text-muted-foreground">
-              Only workspace admin — promote another teammate before changing this role.
+              Only workspace admin — promote another teammate before changing
+              this role.
             </p>
           ) : null}
 
-          <div className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-end">
+          <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:items-end">
             <label className="min-w-0 space-y-1 sm:w-44">
               <span className="block text-xs text-muted-foreground">
-                Start date
+                OJT start date
               </span>
               <Input
                 type="date"
@@ -263,10 +260,13 @@ function MemberRow({ member, isCurrentUser, isLastAdmin }: MemberRowProps) {
                 type="submit"
                 size="sm"
                 disabled={isSaving}
-                className="h-10 w-full sm:ml-auto sm:h-7.5 sm:w-auto"
+                className="h-9 w-full sm:ml-auto sm:h-8 sm:w-auto"
               >
                 {isSaving ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin"
+                    aria-hidden="true"
+                  />
                 ) : null}
                 Save changes
               </Button>
@@ -307,15 +307,24 @@ export function TeamMembersManager({
   const adminCount = members.filter((member) => member.role === "admin").length;
 
   return (
-    <section className="space-y-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold text-foreground">Team members</h2>
-        <span className="font-mono text-xs text-muted-foreground tabular-nums">
-          {members.length} {members.length === 1 ? "member" : "members"}
+    <section className="overflow-hidden rounded-xl border border-border bg-surface">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 px-4 py-3.5 sm:px-5">
+        <div>
+          <h2 className="text-sm font-semibold text-foreground">
+            Team members
+          </h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Click a teammate to adjust their admin role, OJT start date, or
+            required hours.
+          </p>
+        </div>
+        <span className="rounded-full bg-subtle px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+          {members.length} {members.length === 1 ? "member" : "members"} ·{" "}
+          {adminCount} {adminCount === 1 ? "admin" : "admins"}
         </span>
       </div>
 
-      <div className="divide-y divide-border border-y border-border">
+      <div className="divide-y divide-border">
         {members.map((member) => (
           <MemberRow
             key={`${member.id}:${member.role}:${member.ojt_start_date ?? ""}:${member.required_hours}`}
