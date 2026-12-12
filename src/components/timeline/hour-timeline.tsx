@@ -157,7 +157,7 @@ export function HourTimeline({
                     key={photo.id}
                     type="button"
                     onClick={() => setActivePhotoId(photo.id)}
-                    className="group flex min-w-0 flex-col text-left transition-opacity duration-120 active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    className="group flex min-w-0 flex-col text-left transition-[transform,opacity] duration-150 ease-[var(--ease-out)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                   >
                     <div
                       className={`relative w-full overflow-hidden rounded-lg border border-border/75 bg-subtle transition-colors duration-120 [@media(hover:hover)_and_(pointer:fine)]:group-hover:border-foreground/30 ${
@@ -178,16 +178,16 @@ export function HourTimeline({
                         decoding="async"
                       />
 
-                      <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-zinc-950/70 px-1.5 py-0.5 font-mono text-[10px] font-medium text-white backdrop-blur-[2px] tabular-nums">
+                      <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-zinc-950/78 px-1.5 py-0.5 font-mono text-[10px] font-medium text-white tabular-nums">
                         {formattedTime}
                       </span>
 
                       {photo.status === "pending" ? (
-                        <span className="pointer-events-none absolute top-1.5 right-1.5 rounded bg-amber-950/80 px-1.5 py-0.5 font-mono text-[10px] font-medium text-amber-200 backdrop-blur-[2px]">
+                        <span className="pointer-events-none absolute top-1.5 right-1.5 rounded bg-amber-950/88 px-1.5 py-0.5 font-mono text-[10px] font-medium text-amber-200">
                           Pending
                         </span>
                       ) : photo.status === "rejected" ? (
-                        <span className="pointer-events-none absolute top-1.5 right-1.5 rounded bg-red-950/85 px-1.5 py-0.5 font-mono text-[10px] font-medium text-red-200 backdrop-blur-[2px]">
+                        <span className="pointer-events-none absolute top-1.5 right-1.5 rounded bg-red-950/90 px-1.5 py-0.5 font-mono text-[10px] font-medium text-red-200">
                           Needs edit
                         </span>
                       ) : null}

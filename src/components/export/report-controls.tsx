@@ -190,9 +190,9 @@ export function ReportControls({
               aria-pressed={scope === "mine"}
               onClick={() => navigate({ scope: "mine", memberId: null })}
               className={cn(
-                "inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 scope === "mine"
-                  ? "bg-surface text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.06)]"
+                  ? "seg-active"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -204,9 +204,9 @@ export function ReportControls({
               aria-pressed={scope === "team"}
               onClick={() => navigate({ scope: "team" })}
               className={cn(
-                "inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 scope === "team"
-                  ? "bg-surface text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.06)]"
+                  ? "seg-active"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -225,9 +225,9 @@ export function ReportControls({
               aria-pressed={mode === "week"}
               onClick={() => navigate({ mode: "week" })}
               className={cn(
-                "inline-flex h-full items-center rounded-md px-2.5 text-xs font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-full items-center rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 mode === "week"
-                  ? "bg-surface text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.06)]"
+                  ? "seg-active"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -238,9 +238,9 @@ export function ReportControls({
               aria-pressed={mode === "month"}
               onClick={() => navigate({ mode: "month" })}
               className={cn(
-                "inline-flex h-full items-center rounded-md px-2.5 text-xs font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-full items-center rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 mode === "month"
-                  ? "bg-surface text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.06)]"
+                  ? "seg-active"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >

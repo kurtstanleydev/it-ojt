@@ -137,7 +137,7 @@ export function FeedMediaGrid({
               className="transition-opacity duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-92"
             />
             {showOverflow ? (
-              <span className="absolute inset-0 flex items-center justify-center bg-zinc-950/55 font-mono text-lg font-semibold tracking-tight text-white backdrop-blur-[2px]">
+              <span className="absolute inset-0 flex items-center justify-center bg-zinc-950/68 font-mono text-lg font-semibold tracking-tight text-white">
                 +{overflowCount}
               </span>
             ) : null}

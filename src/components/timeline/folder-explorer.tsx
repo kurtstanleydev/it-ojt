@@ -82,7 +82,7 @@ export function MonthFoldersGrid({
           <Link
             key={folder.yearMonth}
             href={href}
-            className="group flex flex-col justify-between rounded-xl border border-border bg-surface p-4 transition-colors duration-120 active:bg-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/25"
+            className="group flex flex-col justify-between rounded-xl border border-border bg-surface p-4 transition-[transform,border-color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.985] active:bg-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/25"
           >
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
@@ -262,7 +262,7 @@ export function DayFoldersList({
               <Link
                 key={day.date}
                 href={href}
-                className="group flex flex-col justify-between rounded-xl border border-border bg-surface p-4 transition-colors duration-120 active:bg-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/25"
+                className="group flex flex-col justify-between rounded-xl border border-border bg-surface p-4 transition-[transform,border-color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.985] active:bg-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/25"
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
@@ -343,7 +343,7 @@ export function DayFoldersList({
                           fallbackLabel="Pic"
                         />
                         {extraCount > 0 && idx === previewPhotos.length - 1 ? (
-                          <div className="absolute inset-0 flex items-center justify-center bg-zinc-950/55 font-mono text-xs font-semibold text-white backdrop-blur-[2px] tabular-nums">
+                          <div className="absolute inset-0 flex items-center justify-center bg-zinc-950/68 font-mono text-xs font-semibold text-white tabular-nums">
                             +{extraCount}
                           </div>
                         ) : null}

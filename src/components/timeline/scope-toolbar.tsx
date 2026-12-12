@@ -234,9 +234,9 @@ export function ScopeToolbar({
                 aria-pressed={scope === "mine"}
                 onClick={() => navigate({ scope: "mine", memberId: null })}
                 className={cn(
-                  "inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   scope === "mine"
-                    ? "bg-surface text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.06)]"
+                    ? "seg-active"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -248,9 +248,9 @@ export function ScopeToolbar({
                 aria-pressed={scope === "team"}
                 onClick={() => navigate({ scope: "team" })}
                 className={cn(
-                  "inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   scope === "team"
-                    ? "bg-surface text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.06)]"
+                    ? "seg-active"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -271,9 +271,9 @@ export function ScopeToolbar({
                   aria-pressed={view === option}
                   onClick={() => navigate({ view: option })}
                   className={cn(
-                    "inline-flex h-full items-center gap-1 rounded-md px-2.5 text-xs font-medium capitalize transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "inline-flex h-full items-center gap-1 rounded-md px-2.5 text-xs font-medium capitalize transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     view === option
-                      ? "bg-surface text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.06)]"
+                      ? "seg-active"
                       : "text-muted-foreground hover:text-foreground",
                   )}
                 >

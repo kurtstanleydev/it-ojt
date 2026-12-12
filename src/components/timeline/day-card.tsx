@@ -173,17 +173,17 @@ export function DayCard({
                   fallbackLabel="Photo"
                 />
                 {showMobileOverflow ? (
-                  <div className="absolute inset-0 flex items-center justify-center bg-zinc-950/55 font-mono text-xs font-semibold text-white backdrop-blur-[2px] tabular-nums sm:hidden">
+                  <div className="absolute inset-0 flex items-center justify-center bg-zinc-950/68 font-mono text-xs font-semibold text-white tabular-nums sm:hidden">
                     +{mobileOverflow}
                   </div>
                 ) : null}
                 {showTabletOverflow ? (
-                  <div className="absolute inset-0 hidden items-center justify-center bg-zinc-950/55 font-mono text-xs font-semibold text-white backdrop-blur-[2px] tabular-nums sm:flex md:hidden">
+                  <div className="absolute inset-0 hidden items-center justify-center bg-zinc-950/68 font-mono text-xs font-semibold text-white tabular-nums sm:flex md:hidden">
                     +{tabletOverflow}
                   </div>
                 ) : null}
                 {showDesktopOverflow ? (
-                  <div className="absolute inset-0 hidden items-center justify-center bg-zinc-950/55 font-mono text-xs font-semibold text-white backdrop-blur-[2px] tabular-nums md:flex">
+                  <div className="absolute inset-0 hidden items-center justify-center bg-zinc-950/68 font-mono text-xs font-semibold text-white tabular-nums md:flex">
                     +{desktopOverflow}
                   </div>
                 ) : null}

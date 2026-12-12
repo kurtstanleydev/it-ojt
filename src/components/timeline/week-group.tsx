@@ -6,6 +6,7 @@ import {
   type WeekGroupModel,
 } from "@/lib/timeline/grouping";
 import type { TimelineScope } from "@/lib/timeline/queries";
+import { cn } from "@/lib/utils";
 
 interface WeekGroupProps {
   week: WeekGroupModel;
@@ -37,7 +38,12 @@ export function WeekGroup({
   const spanLabel = formatDateRangeLabel(week.clippedStart, week.clippedEnd);
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-surface">
+    <section
+      className={cn(
+        "overflow-hidden rounded-xl border border-border bg-surface",
+        !isFirstWeek && "cv-auto",
+      )}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-subtle/35 px-4 py-2.5 sm:px-5">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-foreground tabular-nums">

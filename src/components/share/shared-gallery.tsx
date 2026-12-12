@@ -49,7 +49,7 @@ export function SharedGallery({
         {days.map((day, dayIndex) => (
           <article
             key={day.date}
-            className="print-break-avoid space-y-4 py-6 first:pt-0"
+            className={`print-break-avoid space-y-4 py-6 first:pt-0 ${dayIndex >= 2 ? "cv-auto" : ""}`}
           >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-sm font-semibold tracking-[-0.01em] text-foreground">
@@ -126,7 +126,7 @@ export function SharedGallery({
                             key={photo.id}
                             type="button"
                             onClick={() => setActivePhotoId(photo.id)}
-                            className="group min-w-0 text-left transition-opacity duration-120 active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                            className="group min-w-0 text-left transition-[transform,opacity] duration-150 ease-[var(--ease-out)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                           >
                             <div
                               className={`relative overflow-hidden rounded-lg border border-border/75 bg-subtle transition-colors duration-120 [@media(hover:hover)_and_(pointer:fine)]:group-hover:border-foreground/30 ${
@@ -151,7 +151,7 @@ export function SharedGallery({
                                 }
                                 decoding="async"
                               />
-                              <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-zinc-950/70 px-1.5 py-0.5 font-mono text-[10px] font-medium text-white backdrop-blur-[2px] tabular-nums">
+                              <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-zinc-950/78 px-1.5 py-0.5 font-mono text-[10px] font-medium text-white tabular-nums">
                                 {timeLabel}
                               </span>
                             </div>
