@@ -62,30 +62,26 @@ export function UploadDropzone({
 
   return (
     <div
-      role={compact ? undefined : "button"}
-      aria-label={compact ? undefined : "Choose documentation photos"}
-      tabIndex={compact || disabled ? undefined : 0}
-      onClick={compact ? undefined : openPicker}
-      onKeyDown={
-        compact
-          ? undefined
-          : (event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                openPicker();
-              }
-            }
-      }
+      role="button"
+      aria-label={compact ? "Add more documentation photos" : "Choose documentation photos"}
+      tabIndex={disabled ? undefined : 0}
+      onClick={openPicker}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          openPicker();
+        }
+      }}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       className={cn(
-        "rounded-2xl border-2 border-dashed border-border/90 bg-subtle/35 transition-[border-color,background-color] duration-200 ease-[var(--ease-out)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/45 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-accent-soft/25",
+        "cursor-pointer rounded-lg border border-dashed border-border bg-subtle/35 transition-colors duration-120 active:bg-subtle/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/30",
         compact
-          ? "flex flex-col items-start justify-between gap-3 px-4 py-3.5 sm:flex-row sm:items-center"
-          : "flex min-h-44 cursor-pointer flex-col items-center justify-center px-5 py-7 text-center sm:min-h-60 sm:px-6 sm:py-11",
-        isDragging && "border-primary bg-accent-soft/50",
-        disabled && "cursor-not-allowed opacity-60",
+          ? "flex items-center justify-between gap-3 px-3.5 py-2.5"
+          : "flex min-h-44 flex-col items-center justify-center px-5 py-9 text-center sm:min-h-56 sm:px-6 sm:py-10",
+        isDragging && "border-primary bg-accent-soft",
+        disabled && "cursor-not-allowed opacity-55",
       )}
     >
       <input
@@ -103,78 +99,71 @@ export function UploadDropzone({
 
       {compact ? (
         <>
-          <div className="flex items-center gap-3">
-            <span
+          <div className="flex min-w-0 items-center gap-2.5 text-xs">
+            <ImagePlus
               className={cn(
-                "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors duration-150",
-                isDragging && "border-primary text-primary",
+                "h-4 w-4 shrink-0 text-muted-foreground",
+                isDragging && "text-primary",
               )}
-            >
-              <ImagePlus className="h-4 w-4" aria-hidden="true" />
+              aria-hidden="true"
+            />
+            <span className="truncate font-medium text-foreground">
+              {isDragging ? (
+                "Drop photos to add"
+              ) : (
+                <>
+                  <span className="sm:hidden">Add more photos</span>
+                  <span className="hidden sm:inline">Drop more photos</span>
+                </>
+              )}
             </span>
-            <div>
-              <p className="text-sm font-medium text-foreground">
-                {isDragging ? "Drop to add photos" : "Add more photos"}
-              </p>
-              <p className="font-mono text-xs text-muted-foreground">
-                JPG, PNG, WebP
-              </p>
-            </div>
+            <span className="hidden font-mono text-muted-foreground sm:inline">
+              · JPG, PNG, WebP
+            </span>
           </div>
 
           <Button
             type="button"
             variant="outline"
+            size="sm"
             onClick={(event) => {
               event.stopPropagation();
               openPicker();
             }}
             disabled={disabled}
-            className="w-full sm:w-auto"
+            className="shrink-0"
           >
-            <Plus className="h-4 w-4" aria-hidden="true" />
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             Add photos
           </Button>
         </>
       ) : (
         <>
-          <div
-            className={cn(
-              "flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-soft text-primary transition-transform duration-200",
-              isDragging && "scale-105",
-            )}
-          >
-            <ImagePlus className="h-5 w-5" aria-hidden="true" />
-          </div>
+          <ImagePlus
+            className="h-5 w-5 text-muted-foreground"
+            aria-hidden="true"
+          />
 
-          <p className="mt-4 text-[15px] font-semibold tracking-[-0.01em] text-foreground">
+          <p className="mt-3 text-sm font-medium text-foreground">
             {isDragging ? (
               "Drop photos to queue"
             ) : (
               <>
-                <span className="sm:hidden">Add shift photos</span>
-                <span className="hidden sm:inline">Drop shift photos here</span>
+                <span className="sm:hidden">Select shift photos</span>
+                <span className="hidden sm:inline">
+                  Drop shift photos or browse
+                </span>
               </>
             )}
           </p>
-          <p className="mt-1 max-w-sm text-xs text-muted-foreground">
-            <span className="sm:hidden">
-              Tap to choose photos from your camera roll or files. Auto-dated in
-              Manila time.
-            </span>
-            <span className="hidden sm:inline">
-              Click anywhere or drag files in. Photos are auto-dated in Manila
-              time and sized cleanly before upload.
-            </span>
-          </p>
-          <p className="mt-2 font-mono text-[11px] text-muted-foreground">
-            JPG, PNG, WebP · Multiple photos supported
+          <p className="mt-1 font-mono text-[11.5px] text-muted-foreground sm:text-xs">
+            JPG, PNG, WebP · Auto-dated in Manila time
           </p>
 
-          <div className="mt-5">
+          <div className="mt-4">
             <span
               aria-hidden="true"
-              className={buttonVariants({ className: "px-5" })}
+              className={buttonVariants({ size: "sm" })}
             >
               Choose photos
             </span>

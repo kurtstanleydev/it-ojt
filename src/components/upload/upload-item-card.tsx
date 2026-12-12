@@ -2,10 +2,12 @@
 
 import {
   AlertCircle,
-  CheckCircle2,
+  Calendar,
+  Check,
   Loader2,
   Plus,
   RotateCcw,
+  Tag,
   Trash2,
   X,
 } from "lucide-react";
@@ -75,19 +77,6 @@ function formatBytes(bytes: number): string {
   return `${(kb / 1024).toFixed(2)} MB`;
 }
 
-function sourceBadgeLabel(source: UploadQueueItem["timeSource"]): string {
-  switch (source) {
-    case "exif":
-      return "Camera";
-    case "file":
-      return "File";
-    case "manual":
-      return "Edited";
-    default:
-      return "Now";
-  }
-}
-
 export function UploadItemCard({
   item,
   presetTags,
@@ -96,6 +85,7 @@ export function UploadItemCard({
   onRemove,
   onRetry,
 }: UploadItemCardProps) {
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [customTag, setCustomTag] = useState("");
   const activePresets =
     presetTags && presetTags.length > 0 ? presetTags : OJT_TAG_PRESETS;
@@ -162,8 +152,8 @@ export function UploadItemCard({
 
   if (item.status === "uploaded") {
     return (
-      <article className="surface-card flex items-center gap-3 border-status-success/35 p-3 transition-colors duration-150 sm:p-3.5">
-        <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-border/80 bg-subtle">
+      <article className="flex items-center gap-3 py-2.5">
+        <div className="h-11 w-11 shrink-0 overflow-hidden rounded-md border border-border bg-subtle">
           {item.previewUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -174,54 +164,46 @@ export function UploadItemCard({
               className="h-full w-full object-cover"
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center text-[10px] text-muted-foreground">
+            <div className="flex h-full w-full items-center justify-center font-mono text-[10px] text-muted-foreground">
               WebP
             </div>
           )}
         </div>
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex items-center justify-between gap-2">
-            <p className="min-w-0 truncate text-sm font-medium text-foreground">
-              {item.caption || item.file.name}
-            </p>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              disabled={isBatchRunning}
-              onClick={() => onRemove(item.id)}
-              aria-label={`Remove ${item.file.name}`}
-              className="-my-2 -mr-1.5 h-11 w-11 shrink-0 text-muted-foreground hover:text-destructive active:scale-[0.97] md:my-0 md:mr-0 md:h-9 md:w-9"
-            >
-              <Trash2 className="h-4 w-4" aria-hidden="true" />
-            </Button>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-status-success/30 bg-status-success/10 px-1.5 text-[11px] font-medium text-status-success">
-              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[13px] font-medium text-foreground">
+            {item.caption || item.file.name}
+          </p>
+          <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
+            <span className="inline-flex items-center gap-1 font-sans font-medium text-status-success">
+              <Check className="h-3 w-3" aria-hidden="true" />
               Saved
-            </span>
-            <span className="whitespace-nowrap font-mono text-[11px] text-muted-foreground tabular-nums">
-              {item.logDate.slice(5)} · {item.timeValue}
-              {item.compressedSizeBytes
-                ? ` · ${formatBytes(item.compressedSizeBytes)}`
-                : ""}
-            </span>
-          </div>
+            </span>{" "}
+            · {item.logDate} {item.timeValue}
+            {item.compressedSizeBytes
+              ? ` · ${formatBytes(item.compressedSizeBytes)}`
+              : ""}
+          </p>
         </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          disabled={isBatchRunning}
+          onClick={() => onRemove(item.id)}
+          aria-label={`Remove ${item.file.name}`}
+          className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+        >
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+        </Button>
       </article>
     );
   }
 
   return (
-    <article
-      className={cn(
-        "surface-card p-3.5 transition-colors duration-150 sm:p-4",
-        item.status === "error" ? "border-destructive/45" : undefined,
-      )}
-    >
-      <div className="flex flex-col gap-3.5 sm:flex-row">
-        <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-xl border border-border/80 bg-subtle sm:aspect-auto sm:h-28 sm:w-28">
+    <article className="py-3">
+      <div className="flex items-start gap-3">
+        {/* Compact Thumbnail */}
+        <div className="h-14 w-14 shrink-0 overflow-hidden rounded-md border border-border bg-subtle sm:h-16 sm:w-16">
           {item.previewUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -232,43 +214,43 @@ export function UploadItemCard({
               className="h-full w-full object-cover"
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center px-2 text-center text-xs text-muted-foreground">
+            <div className="flex h-full w-full items-center justify-center px-1 text-center text-[10px] text-muted-foreground">
               No preview
             </div>
           )}
         </div>
 
-        <div className="min-w-0 flex-1 space-y-3">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-foreground">
-                {item.file.name}
-              </p>
-              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                <span className="rounded border border-border bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-foreground">
-                  {sourceBadgeLabel(item.timeSource)}
-                </span>
-                <span className="font-mono tabular-nums">
-                  {formatBytes(item.file.size)}
-                  {item.compressedSizeBytes
-                    ? ` → ${formatBytes(item.compressedSizeBytes)}`
-                    : ""}
-                </span>
-              </div>
-            </div>
+        {/* Inline Caption + Expandable Meta */}
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex items-center gap-2">
+            <Label htmlFor={`caption-${item.id}`} className="sr-only">
+              Caption
+            </Label>
+            <Input
+              id={`caption-${item.id}`}
+              type="text"
+              maxLength={500}
+              disabled={isLocked}
+              value={item.caption}
+              onChange={(e) => onUpdate(item.id, { caption: e.target.value })}
+              placeholder={`Caption for ${item.file.name} (optional)`}
+              className="h-9 text-base sm:h-8 sm:text-[13px]"
+            />
 
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1">
               {isBusy ? (
-                <span className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-secondary px-2 text-xs font-medium text-foreground">
+                <span className="inline-flex h-8 items-center gap-1.5 px-2 font-mono text-xs text-muted-foreground">
                   <Loader2
                     className="h-3.5 w-3.5 animate-spin text-primary"
                     aria-hidden="true"
                   />
-                  {item.status === "compressing"
-                    ? "Optimizing"
-                    : item.status === "uploading"
-                      ? "Uploading"
-                      : "Saving"}
+                  <span className="hidden sm:inline">
+                    {item.status === "compressing"
+                      ? "Sizing"
+                      : item.status === "uploading"
+                        ? "Uploading"
+                        : "Saving"}
+                  </span>
                 </span>
               ) : null}
 
@@ -278,7 +260,7 @@ export function UploadItemCard({
                   variant="outline"
                   size="sm"
                   onClick={() => onRetry(item.id)}
-                  className="min-h-11 active:scale-[0.97] sm:min-h-9"
+                  className="h-8"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   Retry
@@ -292,17 +274,55 @@ export function UploadItemCard({
                 disabled={isBusy || isBatchRunning}
                 onClick={() => onRemove(item.id)}
                 aria-label={`Remove ${item.file.name}`}
-                className="h-11 w-11 text-muted-foreground hover:text-destructive active:scale-[0.97] sm:h-9 sm:w-9"
+                className="h-9 w-9 text-muted-foreground active:text-destructive sm:h-8 sm:w-8 [@media(hover:hover)_and_(pointer:fine)]:hover:text-destructive"
               >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               </Button>
             </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground sm:gap-x-3 sm:gap-y-1">
+            <button
+              type="button"
+              disabled={isLocked}
+              aria-expanded={detailsOpen}
+              onClick={() => setDetailsOpen((prev) => !prev)}
+              className="inline-flex min-h-8 items-center gap-1 rounded-md bg-subtle/75 px-2 py-1 font-mono text-[11px] text-muted-foreground transition-colors duration-120 active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 tabular-nums sm:min-h-0 sm:bg-transparent sm:p-0 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
+            >
+              <Calendar className="h-3 w-3" aria-hidden="true" />
+              <span>
+                {item.logDate} · {item.timeValue}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isLocked}
+              aria-expanded={detailsOpen}
+              onClick={() => setDetailsOpen((prev) => !prev)}
+              className={cn(
+                "inline-flex min-h-8 items-center gap-1 rounded-md bg-subtle/75 px-2 py-1 text-[11px] transition-colors duration-120 active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:min-h-0 sm:bg-transparent sm:p-0 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+                item.tags.length > 0 ? "font-medium text-foreground" : "text-muted-foreground",
+              )}
+            >
+              <Tag className="h-3 w-3" aria-hidden="true" />
+              <span className="max-w-[160px] truncate sm:max-w-none">
+                {item.tags.length > 0 ? item.tags.join(", ") : "Add tags"}
+              </span>
+            </button>
+
+            <span className="font-mono text-[11px] text-muted-foreground/80 tabular-nums">
+              {formatBytes(item.file.size)}
+              {item.compressedSizeBytes
+                ? ` → ${formatBytes(item.compressedSizeBytes)}`
+                : ""}
+            </span>
           </div>
 
           {item.errorMessage ? (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+              className="flex items-start gap-1.5 text-xs text-destructive"
             >
               <AlertCircle
                 className="mt-0.5 h-3.5 w-3.5 shrink-0"
@@ -311,15 +331,15 @@ export function UploadItemCard({
               <span>{item.errorMessage}</span>
             </div>
           ) : null}
+        </div>
+      </div>
 
-          <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-2 sm:grid-cols-2 sm:gap-2.5">
+      {/* Full-Width Expandable Date/Time & Tag Controls */}
+      {detailsOpen && !isLocked ? (
+        <div className="mt-3 space-y-3 border-t border-border pt-3 sm:ml-[76px]">
+          <div className="grid grid-cols-2 gap-2.5 sm:max-w-sm">
             <div className="min-w-0 space-y-1">
-              <Label
-                htmlFor={`date-${item.id}`}
-                className="text-xs text-muted-foreground"
-              >
-                Date
-              </Label>
+              <Label htmlFor={`date-${item.id}`}>Date</Label>
               <Input
                 id={`date-${item.id}`}
                 type="date"
@@ -331,17 +351,12 @@ export function UploadItemCard({
                     timeSource: "manual",
                   })
                 }
-                className="h-11 px-2.5 text-base tabular-nums sm:h-9 sm:px-3 sm:font-mono sm:text-xs"
+                className="h-10 px-2.5 font-mono text-base tabular-nums sm:h-8 sm:text-xs"
               />
             </div>
 
             <div className="min-w-0 space-y-1">
-              <Label
-                htmlFor={`time-${item.id}`}
-                className="text-xs text-muted-foreground"
-              >
-                Time (PHT)
-              </Label>
+              <Label htmlFor={`time-${item.id}`}>Time (PHT)</Label>
               <Input
                 id={`time-${item.id}`}
                 type="time"
@@ -353,29 +368,13 @@ export function UploadItemCard({
                     timeSource: "manual",
                   })
                 }
-                className="h-11 px-2.5 text-base tabular-nums sm:h-9 sm:px-3 sm:font-mono sm:text-xs"
+                className="h-10 px-2.5 font-mono text-base tabular-nums sm:h-8 sm:text-xs"
               />
             </div>
           </div>
 
-          <div className="space-y-1">
-            <Label htmlFor={`caption-${item.id}`} className="sr-only">
-              Caption
-            </Label>
-            <Input
-              id={`caption-${item.id}`}
-              type="text"
-              maxLength={500}
-              disabled={isLocked}
-              value={item.caption}
-              onChange={(e) => onUpdate(item.id, { caption: e.target.value })}
-              placeholder="Caption (optional)"
-              className="h-11 text-base sm:h-9 sm:text-sm"
-            />
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <div className="-mt-1 flex flex-wrap gap-x-1.5 gap-y-0">
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-1.5">
               {activePresets.map((preset) => {
                 const selected = item.tags.some(
                   (tag) => tag.toLowerCase() === preset.toLowerCase(),
@@ -387,18 +386,14 @@ export function UploadItemCard({
                     disabled={isLocked}
                     aria-pressed={selected}
                     onClick={() => toggleTag(preset)}
-                    className="group inline-flex min-h-11 items-center py-1.5 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 sm:min-h-8 sm:py-0"
+                    className={cn(
+                      "inline-flex h-9 items-center rounded-md border px-2.5 text-xs font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:h-7 sm:px-2",
+                      selected
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-canvas text-muted-foreground active:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+                    )}
                   >
-                    <span
-                      className={cn(
-                        "inline-flex h-8 items-center rounded-lg border px-2.5 text-xs font-medium transition-[transform,color,background-color,border-color] duration-150 group-active:scale-[0.97] group-focus-visible:ring-2 group-focus-visible:ring-ring",
-                        selected
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border bg-subtle text-muted-foreground group-hover:text-foreground",
-                      )}
-                    >
-                      {preset}
-                    </span>
+                    {preset}
                   </button>
                 );
               })}
@@ -410,44 +405,40 @@ export function UploadItemCard({
                   disabled={isLocked}
                   onClick={() => toggleTag(custom)}
                   aria-label={`Remove tag ${custom}`}
-                  className="group inline-flex min-h-11 max-w-full items-center py-1.5 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 sm:min-h-8 sm:py-0"
+                  className="inline-flex h-9 max-w-full items-center gap-1 rounded-md border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7 sm:px-2"
                 >
-                  <span className="inline-flex h-8 max-w-full items-center gap-1 rounded-lg border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground transition-[transform,opacity] duration-150 group-active:scale-[0.97] group-focus-visible:ring-2 group-focus-visible:ring-ring">
-                    <span className="min-w-0 truncate">{custom}</span>
-                    <X className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  </span>
+                  <span className="min-w-0 truncate">{custom}</span>
+                  <X className="h-3 w-3 shrink-0" aria-hidden="true" />
                 </button>
               ))}
             </div>
 
-            {!isLocked ? (
-              <div className="flex items-center gap-1.5">
-                <Input
-                  type="text"
-                  value={customTag}
-                  onChange={(e) => setCustomTag(e.target.value)}
-                  onKeyDown={handleCustomTagKeyDown}
-                  placeholder="Custom tag…"
-                  className="h-11 text-base sm:h-8 sm:text-xs"
-                  aria-label="Add custom tag"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={customTag.trim().length === 0}
-                  onClick={addCustomTag}
-                  className="h-11 shrink-0 px-3 sm:h-8"
-                  aria-label="Add tag"
-                >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  Add
-                </Button>
-              </div>
-            ) : null}
+            <div className="flex items-center gap-1.5 sm:max-w-xs">
+              <Input
+                type="text"
+                value={customTag}
+                onChange={(e) => setCustomTag(e.target.value)}
+                onKeyDown={handleCustomTagKeyDown}
+                placeholder="Custom tag…"
+                className="h-9 text-base sm:h-8 sm:text-xs"
+                aria-label="Add custom tag"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={customTag.trim().length === 0}
+                onClick={addCustomTag}
+                className="h-9 shrink-0 sm:h-8"
+                aria-label="Add tag"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Add
+              </Button>
+            </div>
           </div>
         </div>
-      </div>
+      ) : null}
     </article>
   );
 }

@@ -90,30 +90,35 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   }));
 
   return (
-    <div className="page-enter space-y-4 sm:space-y-5">
-      <h1 className="sr-only">Reports</h1>
+    <div className="space-y-5">
+      <div className="no-print space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-foreground sm:text-xl">
+              Reports
+            </h1>
+            <p className="mt-0.5 font-mono text-xs text-muted-foreground tabular-nums">
+              {periodLabel} · {report.periodRenderedHours.toFixed(2)}h ·{" "}
+              {report.totalPhotos} photo{report.totalPhotos === 1 ? "" : "s"}
+            </p>
+          </div>
 
-      <ReportControls
-        mode={mode}
-        yearMonth={yearMonth}
-        weekDate={weekDate}
-        periodLabel={periodLabel}
-        scope={scope}
-        memberId={resolvedMemberId}
-        members={report.members}
-        todayManila={todayManila}
-      />
+          <ReportExportActions
+            zipPhotos={zipPhotos}
+            zipFilename={report.zipFilename}
+            ojtStartDate={report.subjectOjtStartDate}
+          />
+        </div>
 
-      <div className="no-print flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
-        <p className="font-mono text-xs text-muted-foreground tabular-nums">
-          {periodLabel} · {report.periodRenderedHours.toFixed(2)} hrs ·{" "}
-          {report.totalPhotos} photo{report.totalPhotos === 1 ? "" : "s"}
-        </p>
-
-        <ReportExportActions
-          zipPhotos={zipPhotos}
-          zipFilename={report.zipFilename}
-          ojtStartDate={report.subjectOjtStartDate}
+        <ReportControls
+          mode={mode}
+          yearMonth={yearMonth}
+          weekDate={weekDate}
+          periodLabel={periodLabel}
+          scope={scope}
+          memberId={resolvedMemberId}
+          members={report.members}
+          todayManila={todayManila}
         />
       </div>
 

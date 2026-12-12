@@ -2,9 +2,9 @@
 
 import {
   ArrowRight,
-  CalendarDays,
-  CheckCircle2,
+  Check,
   RotateCcw,
+  SlidersHorizontal,
   Upload,
   X,
 } from "lucide-react";
@@ -13,10 +13,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { UploadDropzone } from "@/components/upload/dropzone";
-import {
-  BatchApplyBar,
-  UploadEmptyHighlights,
-} from "@/components/upload/upload-empty-highlights";
+import { BatchApplyBar } from "@/components/upload/batch-apply-bar";
 import {
   OJT_TAG_PRESETS,
   UploadItemCard,
@@ -25,6 +22,7 @@ import {
 import { isHeicFile } from "@/lib/media/compress-webp";
 import { executePhotoItemUpload } from "@/lib/media/upload-item";
 import { formatDayHeading } from "@/lib/timeline/grouping";
+import { cn } from "@/lib/utils";
 
 const UPLOAD_CONCURRENCY = 3;
 
@@ -46,6 +44,7 @@ export function BatchUploader({
     forProp: string | null;
     value: string;
   }>({ forProp: fallbackDate, value: fallbackDate ?? "" });
+  const [showBatchApply, setShowBatchApply] = useState(false);
   const [isRunningBatch, setIsRunningBatch] = useState(false);
   const previewUrlsRef = useRef<Map<string, string>>(new Map());
   const itemsRef = useRef<UploadQueueItem[]>(items);
@@ -160,7 +159,6 @@ export function BatchUploader({
         if (!targetId) {
           continue;
         }
-        // Read latest item state from ref so edits/removals are always respected.
         const current = itemsRef.current.find((entry) => entry.id === targetId);
         if (!current || current.status === "uploaded") {
           continue;
@@ -268,35 +266,39 @@ export function BatchUploader({
         .map((item) => item.logDate),
     ),
   ].sort();
+  const hasSecondaryBatchActions =
+    !isRunningBatch &&
+    (actionableCount >= 2 || failedCount > 0 || uploadedCount > 0);
 
   return (
-    <div className="page-enter space-y-5 sm:space-y-6">
-      <h1 className="sr-only">Upload photos</h1>
-
-      {activeFallbackDate ? (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/20 bg-accent-soft/45 px-3.5 py-2 text-xs">
-          <span className="inline-flex min-w-0 items-center gap-2 text-foreground">
-            <CalendarDays
-              className="h-3.5 w-3.5 shrink-0 text-primary"
-              aria-hidden="true"
-            />
-            <span className="truncate">
-              Default date:{" "}
-              <strong className="font-semibold">
-                {formatDayHeading(activeFallbackDate)}
-              </strong>
-            </span>
-          </span>
-          <button
-            type="button"
-            onClick={() => setClearedFallbackFor(fallbackDate)}
-            className="inline-flex h-11 shrink-0 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7"
-          >
-            <X className="h-3 w-3" aria-hidden="true" />
-            Clear
-          </button>
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-4">
+        <div>
+          <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-foreground sm:text-xl">
+            Upload photos
+          </h1>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Timestamps are read from camera EXIF in Manila time and compressed on device.
+          </p>
         </div>
-      ) : null}
+
+        {activeFallbackDate ? (
+          <div className="inline-flex items-center gap-1.5 rounded-md border border-border bg-subtle px-2.5 py-1 text-xs text-foreground">
+            <span className="text-muted-foreground">Fallback date:</span>
+            <span className="font-mono font-medium tabular-nums">
+              {formatDayHeading(activeFallbackDate)}
+            </span>
+            <button
+              type="button"
+              onClick={() => setClearedFallbackFor(fallbackDate)}
+              aria-label="Clear fallback date"
+              className="ml-0.5 text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        ) : null}
+      </header>
 
       <UploadDropzone
         onFilesSelected={(files) => void handleFilesSelected(files)}
@@ -304,55 +306,23 @@ export function BatchUploader({
         compact={items.length > 0}
       />
 
-      {items.length === 0 ? <UploadEmptyHighlights /> : null}
-
       {items.length > 0 ? (
-        <div className="space-y-4">
-          <div className="surface-card flex flex-col gap-2.5 p-3.5 md:flex-row md:items-center md:justify-between md:gap-3 md:p-4">
-            <div className="min-w-0 flex-1 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2 md:max-w-xs md:flex-nowrap">
-                <div className="min-w-0">
-                  <span className="text-sm font-medium text-foreground tabular-nums">
-                    {isRunningBatch
-                      ? "Uploading batch…"
-                      : actionableCount > 0
-                        ? `${actionableCount} ready`
-                        : "All saved"}
-                  </span>
-                  <span className="ml-2 font-mono text-xs text-muted-foreground tabular-nums">
-                    {uploadedCount}/{items.length} saved
-                    {failedCount > 0
-                      ? ` · ${failedCount} failed`
-                      : ` · ${progressPercent}%`}
-                  </span>
-                </div>
-
-                {/* Compact inline mobile action(s) to avoid orphaned second button row */}
-                {(failedCount > 0 || uploadedCount > 0) && !isRunningBatch ? (
-                  <div className="flex shrink-0 items-center gap-1.5 md:hidden">
-                    {failedCount > 0 ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleRetryFailed}
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                        Retry ({failedCount})
-                      </Button>
-                    ) : null}
-                    {uploadedCount > 0 ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleClearUploaded}
-                      >
-                        Clear saved
-                      </Button>
-                    ) : null}
-                  </div>
-                ) : null}
+        <div>
+          {/* Slim Top Batch Bar */}
+          <div className="flex flex-col gap-3 border-y border-border py-3 md:flex-row md:items-center md:justify-between">
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex items-center justify-between gap-2 md:justify-start">
+                <span className="text-[13px] font-medium text-foreground tabular-nums">
+                  {isRunningBatch
+                    ? "Uploading…"
+                    : actionableCount > 0
+                      ? `${actionableCount} queued`
+                      : "All saved"}
+                </span>
+                <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                  {uploadedCount}/{items.length} saved
+                  {failedCount > 0 ? ` · ${failedCount} failed` : ""}
+                </span>
               </div>
               <div
                 role="progressbar"
@@ -360,23 +330,42 @@ export function BatchUploader({
                 aria-valuenow={uploadedCount}
                 aria-valuemin={0}
                 aria-valuemax={items.length}
-                className="h-1.5 w-full overflow-hidden rounded-full bg-secondary md:max-w-xs"
+                className="h-1 w-full overflow-hidden rounded-sm bg-border md:max-w-xs"
               >
                 <div
-                  className="h-full rounded-full bg-primary transition-[width] duration-200 ease-out"
+                  className="h-full bg-primary transition-[width] duration-150"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
             </div>
 
-            <div className="hidden flex-wrap items-center gap-2 md:flex">
+            <div
+              className={cn(
+                "flex-wrap items-center gap-1.5",
+                hasSecondaryBatchActions ? "flex" : "hidden md:flex",
+              )}
+            >
+              {actionableCount >= 2 && !isRunningBatch ? (
+                <Button
+                  type="button"
+                  variant={showBatchApply ? "secondary" : "outline"}
+                  size="sm"
+                  aria-expanded={showBatchApply}
+                  onClick={() => setShowBatchApply((prev) => !prev)}
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                  Batch edit
+                </Button>
+              ) : null}
+
               {failedCount > 0 && !isRunningBatch ? (
                 <Button
                   type="button"
                   variant="outline"
+                  size="sm"
                   onClick={handleRetryFailed}
                 >
-                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   Retry ({failedCount})
                 </Button>
               ) : null}
@@ -384,7 +373,8 @@ export function BatchUploader({
               {uploadedCount > 0 && !isRunningBatch ? (
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="ghost"
+                  size="sm"
                   onClick={handleClearUploaded}
                 >
                   Clear saved
@@ -393,10 +383,12 @@ export function BatchUploader({
 
               <Button
                 type="button"
+                size="sm"
                 disabled={isRunningBatch || actionableCount === 0}
                 onClick={handleUploadPending}
+                className="hidden md:inline-flex"
               >
-                <Upload className="h-4 w-4" aria-hidden="true" />
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                 {isRunningBatch
                   ? "Uploading…"
                   : `Upload ${actionableCount} photo${actionableCount === 1 ? "" : "s"}`}
@@ -404,7 +396,7 @@ export function BatchUploader({
             </div>
           </div>
 
-          {actionableCount >= 2 && !isRunningBatch ? (
+          {showBatchApply && actionableCount >= 2 && !isRunningBatch ? (
             <BatchApplyBar
               actionableCount={actionableCount}
               presets={activePresets}
@@ -418,34 +410,30 @@ export function BatchUploader({
           ) : null}
 
           {uploadedDates.length > 0 && !isRunningBatch ? (
-            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-status-success/30 bg-status-success/10 px-4 py-3 text-sm">
-              <span className="inline-flex items-center gap-2 font-medium text-status-success tabular-nums">
-                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2.5 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-medium text-status-success tabular-nums">
+                <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 {uploadedCount} photo{uploadedCount === 1 ? "" : "s"} saved
               </span>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
                 {uploadedDates.map((date) => (
-                  <Button
+                  <Link
                     key={date}
-                    asChild
-                    variant="outline"
-                    size="sm"
-                    className="min-h-11 sm:min-h-9"
+                    href={`/day/${date}`}
+                    className={cn(
+                      "inline-flex items-center gap-1 font-mono text-xs font-medium text-foreground underline-offset-4 hover:text-primary hover:underline tabular-nums",
+                    )}
                   >
-                    <Link
-                      href={`/day/${date}`}
-                      className="font-mono tabular-nums"
-                    >
-                      {date}
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Link>
-                  </Button>
+                    {date}
+                    <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                  </Link>
                 ))}
               </div>
             </div>
           ) : null}
 
-          <div className="space-y-3">
+          {/* Flat Hairline Queue Rows */}
+          <div className="divide-y divide-border">
             {items.map((item) => (
               <UploadItemCard
                 key={item.id}
@@ -459,13 +447,15 @@ export function BatchUploader({
             ))}
           </div>
 
+          {/* Mobile Floating Upload CTA (aligned above the floating glass dock) */}
           {actionableCount > 0 ? (
-            <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 -mx-4 border-t border-border/90 bg-surface/95 px-4 py-2.5 shadow-[0_-4px_16px_-6px_rgb(24_24_27/0.08)] backdrop-blur-md sm:-mx-7 sm:px-7 md:hidden">
+            <div className="pointer-events-none sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-[364px] pt-3 md:hidden">
               <Button
                 type="button"
+                size="lg"
                 disabled={isRunningBatch}
                 onClick={handleUploadPending}
-                className="w-full"
+                className="pointer-events-auto w-full rounded-full shadow-[0_8px_24px_-6px_rgb(9_9_11_/_0.32)]"
               >
                 <Upload className="h-4 w-4" aria-hidden="true" />
                 {isRunningBatch
