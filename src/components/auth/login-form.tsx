@@ -19,7 +19,6 @@ interface LoginFormProps {
 export function LoginForm({
   nextPath,
   initialError = "",
-  workspaceName,
 }: LoginFormProps) {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -57,16 +56,11 @@ export function LoginForm({
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        {workspaceName ? (
-          <p className="hidden truncate text-xs font-medium text-primary lg:block">
-            {workspaceName}
-          </p>
-        ) : null}
-        <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground">
-          Welcome back
+        <h1 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
+          Sign in
         </h1>
-        <p className="text-[13px] text-muted-foreground">
-          Sign in to log your OJT hours and shift photos.
+        <p className="text-xs text-muted-foreground">
+          Log rendered OJT hours and shift documentation.
         </p>
       </div>
 
@@ -100,14 +94,14 @@ export function LoginForm({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter your password"
-              className="pr-11"
+              className="pr-10"
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? "Hide password" : "Show password"}
               aria-pressed={showPassword}
-              className="absolute inset-y-0 right-0 flex w-11 cursor-pointer items-center justify-center rounded-r-lg text-muted-foreground transition-[transform,color] duration-150 ease-[var(--ease-out)] hover:text-foreground active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="absolute inset-y-0 right-0 flex w-10 cursor-pointer items-center justify-center rounded-r-md text-muted-foreground transition-colors duration-120 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {showPassword ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -122,10 +116,10 @@ export function LoginForm({
           {errorMessage ? (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive"
+              className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive"
             >
               <AlertCircle
-                className="mt-0.5 h-4 w-4 shrink-0"
+                className="mt-0.5 h-3.5 w-3.5 shrink-0"
                 aria-hidden="true"
               />
               <span>{errorMessage}</span>
@@ -135,18 +129,16 @@ export function LoginForm({
 
         <Button type="submit" className="w-full" disabled={isSubmitting}>
           {isSubmitting ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
           ) : null}
           Sign in
         </Button>
       </form>
 
       <div className="relative flex items-center justify-center">
-        <div className="w-full border-t border-foreground/15" />
-        <span className="bg-canvas px-3 text-xs text-muted-foreground">
-          or
-        </span>
-        <div className="w-full border-t border-foreground/15" />
+        <div className="w-full border-t border-border" />
+        <span className="bg-canvas px-3 text-xs text-muted-foreground">or</span>
+        <div className="w-full border-t border-border" />
       </div>
 
       <GoogleAuthButton
@@ -155,11 +147,11 @@ export function LoginForm({
         onError={setErrorMessage}
       />
 
-      <p className="text-center text-sm text-muted-foreground">
+      <p className="text-center text-xs text-muted-foreground">
         No account?{" "}
         <Link
           href="/signup"
-          className="inline-flex min-h-11 items-center rounded-md px-1.5 font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Create one
         </Link>

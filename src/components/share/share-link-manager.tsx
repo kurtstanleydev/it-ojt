@@ -4,7 +4,6 @@ import {
   AlertCircle,
   Check,
   Copy,
-  Link2,
   Loader2,
   Plus,
   X,
@@ -182,20 +181,19 @@ export function ShareLinkManager({
         copyTimerRef.current = null;
       }, 2000);
     } catch {
-      setErrorMessage("Clipboard access blocked. Copy the link directly from the field.");
+      setErrorMessage(
+        "Clipboard access blocked. Copy the link directly from the field.",
+      );
     }
   }
 
   return (
-    <section className="surface-card space-y-5 p-4 sm:p-6">
+    <section className="space-y-5">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Link2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-          <h2 className="text-sm font-semibold tracking-tight text-foreground">
-            Share Links
-          </h2>
+        <div className="flex items-baseline gap-2">
+          <h2 className="text-sm font-semibold text-foreground">Share links</h2>
           <span className="font-mono text-xs text-muted-foreground tabular-nums">
-            ({activeCount} active)
+            {activeCount} active
           </span>
         </div>
         {links.length > 0 ? (
@@ -222,160 +220,137 @@ export function ShareLinkManager({
       </div>
 
       {isFormOpen || links.length === 0 ? (
-        <form onSubmit={handleCreate} className="space-y-4">
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label
-              htmlFor="share-label"
-              className="text-xs text-muted-foreground"
-            >
-              Label
-            </Label>
-            <Input
-              id="share-label"
-              type="text"
-              required
-              minLength={2}
-              maxLength={80}
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              placeholder="e.g., OJT Adviser — Month 1"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label
-              htmlFor="share-scope"
-              className="text-xs text-muted-foreground"
-            >
-              Scope
-            </Label>
-            <select
-              id="share-scope"
-              value={scopeType}
-              onChange={(e) =>
-                setScopeType(e.target.value === "team" ? "team" : "intern")
-              }
-              className="select-field block h-11 w-full rounded-xl border border-input px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 sm:h-10 sm:text-sm"
-            >
-              <option value="intern">Individual intern</option>
-              <option value="team">Whole team</option>
-            </select>
-          </div>
-        </div>
-
-        <div
-          className={`grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 min-[400px]:gap-2.5 sm:gap-3.5 ${
-            scopeType === "intern" && isAdmin && members.length > 1
-              ? "lg:grid-cols-4"
-              : "lg:grid-cols-3"
-          }`}
+        <form
+          onSubmit={handleCreate}
+          className="space-y-4 border-b border-border pb-6"
         >
-          {scopeType === "intern" && isAdmin && members.length > 1 ? (
-            <div className="min-w-0 space-y-1.5 min-[400px]:col-span-2 sm:col-span-1">
-              <Label
-                htmlFor="share-target"
-                className="text-xs text-muted-foreground"
-              >
-                Intern
-              </Label>
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="share-label">Label</Label>
+              <Input
+                id="share-label"
+                type="text"
+                required
+                minLength={2}
+                maxLength={80}
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+                placeholder="e.g., OJT Adviser — Month 1"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="share-scope">Scope</Label>
               <select
-                id="share-target"
-                value={targetUserId}
-                onChange={(e) => setTargetUserId(e.target.value)}
-                className="select-field block h-11 w-full rounded-xl border border-input px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 sm:h-10 sm:text-sm"
+                id="share-scope"
+                value={scopeType}
+                onChange={(e) =>
+                  setScopeType(e.target.value === "team" ? "team" : "intern")
+                }
+                className="select-field block h-10 w-full rounded-md border border-input px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/15 sm:h-9 sm:text-[13px]"
               >
-                {members.map((member) => (
-                  <option key={member.id} value={member.id}>
-                    {member.full_name}
-                  </option>
-                ))}
+                <option value="intern">Individual intern</option>
+                <option value="team">Whole team</option>
               </select>
             </div>
-          ) : null}
-
-          <div className="min-w-0 space-y-1.5">
-            <Label
-              htmlFor="share-from"
-              className="text-xs text-muted-foreground"
-            >
-              From
-            </Label>
-            <Input
-              id="share-from"
-              type="date"
-              value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
-              className="px-2 tabular-nums sm:px-3"
-            />
           </div>
 
-          <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="share-to" className="text-xs text-muted-foreground">
-              To
-            </Label>
-            <Input
-              id="share-to"
-              type="date"
-              value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
-              className="px-2 tabular-nums sm:px-3"
-            />
-          </div>
+          <div
+            className={`grid grid-cols-1 gap-3 sm:grid-cols-3 ${
+              scopeType === "intern" && isAdmin && members.length > 1
+                ? "lg:grid-cols-4"
+                : ""
+            }`}
+          >
+            {scopeType === "intern" && isAdmin && members.length > 1 ? (
+              <div className="min-w-0 space-y-1.5">
+                <Label htmlFor="share-target">Intern</Label>
+                <select
+                  id="share-target"
+                  value={targetUserId}
+                  onChange={(e) => setTargetUserId(e.target.value)}
+                  className="select-field block h-10 w-full rounded-md border border-input px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/15 sm:h-9 sm:text-[13px]"
+                >
+                  {members.map((member) => (
+                    <option key={member.id} value={member.id}>
+                      {member.full_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
 
-          <div className="min-w-0 space-y-1.5 min-[400px]:col-span-2 sm:col-span-1">
-            <Label
-              htmlFor="share-expiry"
-              className="text-xs text-muted-foreground"
-            >
-              Expires
-            </Label>
-            <select
-              id="share-expiry"
-              value={expiresInDays}
-              onChange={(e) => setExpiresInDays(e.target.value)}
-              className="select-field block h-11 w-full rounded-xl border border-input px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 sm:h-10 sm:text-sm"
-            >
-              <option value="7">7 days</option>
-              <option value="30">30 days</option>
-              <option value="90">90 days</option>
-              <option value="">Never</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          {errorMessage ? (
-            <div aria-live="polite" className="text-xs">
-              <span
-                role="alert"
-                className="inline-flex items-center gap-1.5 text-destructive"
-              >
-                <AlertCircle
-                  className="h-3.5 w-3.5 shrink-0"
-                  aria-hidden="true"
-                />
-                {errorMessage}
-              </span>
+            <div className="min-w-0 space-y-1.5">
+              <Label htmlFor="share-from">From</Label>
+              <Input
+                id="share-from"
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                className="px-2.5 font-mono tabular-nums"
+              />
             </div>
-          ) : (
-            <div aria-live="polite" className="hidden min-h-5 text-xs sm:block" />
-          )}
 
-          <Button type="submit" disabled={isCreating} className="w-full sm:w-auto">
-            {isCreating ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Link2 className="h-4 w-4" aria-hidden="true" />
-            )}
-            Create share link
-          </Button>
-        </div>
-      </form>
+            <div className="min-w-0 space-y-1.5">
+              <Label htmlFor="share-to">To</Label>
+              <Input
+                id="share-to"
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                className="px-2.5 font-mono tabular-nums"
+              />
+            </div>
+
+            <div className="min-w-0 space-y-1.5">
+              <Label htmlFor="share-expiry">Expires</Label>
+              <select
+                id="share-expiry"
+                value={expiresInDays}
+                onChange={(e) => setExpiresInDays(e.target.value)}
+                className="select-field block h-10 w-full rounded-md border border-input px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/15 sm:h-9 sm:text-[13px]"
+              >
+                <option value="7">7 days</option>
+                <option value="30">30 days</option>
+                <option value="90">90 days</option>
+                <option value="">Never</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
+            <div aria-live="polite" className="min-h-5 text-xs">
+              {errorMessage ? (
+                <span
+                  role="alert"
+                  className="inline-flex items-center gap-1.5 text-destructive"
+                >
+                  <AlertCircle
+                    className="h-3.5 w-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  {errorMessage}
+                </span>
+              ) : null}
+            </div>
+
+            <Button
+              type="submit"
+              size="sm"
+              disabled={isCreating}
+              className="h-10 w-full sm:h-7.5 sm:w-auto"
+            >
+              {isCreating ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : null}
+              Create link
+            </Button>
+          </div>
+        </form>
       ) : null}
 
       {createdUrl ? (
-        <div className="space-y-2 rounded-xl border border-status-success/40 bg-status-success/10 p-3.5">
+        <div className="space-y-2 rounded-md border border-status-success/35 bg-status-success/8 p-3.5">
           <p className="text-xs font-medium text-status-success">
             Shown once — copy before leaving.
           </p>
@@ -389,16 +364,17 @@ export function ShareLinkManager({
             <Button
               type="button"
               variant="outline"
+              size="sm"
               onClick={() => void handleCopyCreatedUrl()}
-              className="shrink-0"
+              className="h-10 shrink-0 sm:h-9"
             >
               {copiedUrl ? (
                 <Check
-                  className="h-4 w-4 text-status-success"
+                  className="h-3.5 w-3.5 text-status-success"
                   aria-hidden="true"
                 />
               ) : (
-                <Copy className="h-4 w-4" aria-hidden="true" />
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
               )}
               {copiedUrl ? "Copied" : "Copy"}
             </Button>
@@ -407,11 +383,7 @@ export function ShareLinkManager({
       ) : null}
 
       {links.length > 0 ? (
-        <div
-          className={`space-y-2.5 ${
-            isFormOpen ? "border-t border-border pt-4" : ""
-          }`}
-        >
+        <div className="divide-y divide-border border-y border-border">
           {links.map((link) => (
             <ShareLinkRow
               key={link.id}
@@ -427,7 +399,7 @@ export function ShareLinkManager({
           ))}
         </div>
       ) : (
-        <p className="border-t border-border pt-4 text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           No read-only share links yet. Create one above to share a time-limited
           view with your supervisor or adviser.
         </p>

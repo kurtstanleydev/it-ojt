@@ -1,9 +1,10 @@
 "use client";
 
-import { Loader2, ShieldOff } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ShareLinkListItem } from "@/lib/share/share-service";
 import { toManilaDateParts } from "@/lib/time";
+import { cn } from "@/lib/utils";
 
 interface ShareLinkRowProps {
   link: ShareLinkListItem;
@@ -30,48 +31,41 @@ export function ShareLinkRow({
     ? toManilaDateParts(link.expires_at).logDate
     : null;
 
+  const metaParts = [
+    link.scope_type === "team" ? "All Team" : link.target_user_name ?? "Intern",
+    link.date_from || link.date_to
+      ? `${link.date_from ?? "Start"} to ${link.date_to ?? "Latest"}`
+      : "All dates",
+    expiryDateManila ? `Exp ${expiryDateManila}` : "No expiry",
+    isAdmin && link.created_by_name ? `by ${link.created_by_name}` : null,
+  ].filter(Boolean);
+
   return (
-    <div className="flex flex-col gap-2.5 rounded-xl border border-border/80 bg-canvas p-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-      <div className="min-w-0 space-y-1.5 sm:flex-1">
-        <div className="flex items-start justify-between gap-2 sm:items-center sm:justify-start">
-          <p className="min-w-0 text-sm font-medium leading-snug text-foreground sm:truncate">
+    <div className="flex flex-col gap-2.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+      <div className="min-w-0 space-y-0.5 sm:flex-1">
+        <div className="flex items-baseline gap-2">
+          <p className="min-w-0 truncate text-[13px] font-medium text-foreground">
             {link.label}
           </p>
           <span
-            className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${
+            className={cn(
+              "shrink-0 font-mono text-[11px] font-medium",
               status.tone === "active"
-                ? "border-status-success/30 bg-status-success/10 text-status-success"
-                : "border-border bg-secondary text-muted-foreground"
-            }`}
+                ? "text-status-success"
+                : "text-muted-foreground",
+            )}
           >
             {status.label}
           </span>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-muted-foreground tabular-nums">
-          <span className="whitespace-nowrap rounded-md bg-subtle px-1.5 py-0.5 font-medium text-foreground/85">
-            {link.scope_type === "team"
-              ? "All Team"
-              : link.target_user_name ?? "Intern"}
-          </span>
-          <span className="whitespace-nowrap rounded-md bg-subtle px-1.5 py-0.5">
-            {link.date_from || link.date_to
-              ? `${link.date_from ?? "Start"} to ${link.date_to ?? "Latest"}`
-              : "All dates"}
-          </span>
-          <span className="whitespace-nowrap rounded-md bg-subtle px-1.5 py-0.5">
-            {expiryDateManila ? `Exp ${expiryDateManila}` : "No expiry"}
-          </span>
-          {isAdmin && link.created_by_name ? (
-            <span className="whitespace-nowrap rounded-md bg-subtle px-1.5 py-0.5">
-              by {link.created_by_name}
-            </span>
-          ) : null}
-        </div>
+        <p className="truncate font-mono text-[11px] text-muted-foreground tabular-nums">
+          {metaParts.join(" · ")}
+        </p>
       </div>
 
       {status.tone === "active" ? (
         isConfirmingRevoke ? (
-          <div className="flex shrink-0 items-center justify-end gap-1.5 border-t border-border pt-2.5 sm:border-t-0 sm:pt-0">
+          <div className="flex shrink-0 items-center justify-end gap-1.5">
             <Button
               type="button"
               variant="ghost"
@@ -92,29 +86,21 @@ export function ShareLinkRow({
                   className="h-3.5 w-3.5 animate-spin"
                   aria-hidden="true"
                 />
-              ) : (
-                <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              Confirm
-            </Button>
-          </div>
-        ) : (
-          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border pt-2.5 sm:justify-end sm:border-t-0 sm:pt-0">
-            <span className="text-[11px] text-muted-foreground sm:hidden">
-              One-time URL hidden
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isRevoking}
-              onClick={onRequestRevoke}
-              className="shrink-0 bg-surface text-destructive hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive sm:border-transparent sm:bg-transparent sm:text-muted-foreground sm:shadow-none sm:hover:text-destructive"
-            >
-              <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : null}
               Revoke
             </Button>
           </div>
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={isRevoking}
+            onClick={onRequestRevoke}
+            className="self-start text-muted-foreground hover:text-destructive sm:self-auto"
+          >
+            Revoke
+          </Button>
         )
       ) : null}
     </div>

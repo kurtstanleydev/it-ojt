@@ -1,33 +1,33 @@
 export default function ShareLoading() {
   return (
-    <div className="min-h-dvh bg-background">
-      <div className="h-14 border-b border-border/80 bg-surface/90 px-4">
-        <div className="mx-auto flex h-full max-w-5xl items-center justify-between">
-          <div className="h-5 w-44 animate-pulse rounded-md bg-subtle" />
-          <div className="h-6 w-28 animate-pulse rounded-full bg-subtle" />
+    <div className="min-h-dvh bg-canvas">
+      <div className="h-12 border-b border-border bg-canvas px-4 sm:px-8">
+        <div className="mx-auto flex h-full max-w-[1080px] items-center justify-between">
+          <div className="h-4 w-44 animate-pulse rounded bg-subtle" />
+          <div className="h-7 w-24 animate-pulse rounded-md bg-subtle" />
         </div>
       </div>
 
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-        <div className="surface-card grid grid-cols-1 divide-y divide-border/80 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-          {Array.from({ length: 3 }).map((_, idx) => (
-            <div key={idx} className="space-y-2 p-4">
-              <div className="h-3 w-20 animate-pulse rounded bg-subtle" />
-              <div className="h-5 w-32 animate-pulse rounded bg-subtle" />
-            </div>
-          ))}
+      <main className="mx-auto max-w-[1080px] space-y-6 px-4 py-6 sm:px-8 sm:py-8">
+        <div className="space-y-3 border-b border-border pb-4">
+          <div className="h-6 w-52 animate-pulse rounded-md bg-subtle" />
+          <div className="flex gap-6">
+            <div className="h-4 w-28 animate-pulse rounded bg-subtle" />
+            <div className="h-4 w-20 animate-pulse rounded bg-subtle" />
+            <div className="h-4 w-28 animate-pulse rounded bg-subtle" />
+          </div>
         </div>
 
-        <div className="surface-card space-y-4 p-4 sm:p-5">
-          <div className="flex items-center justify-between border-b border-border/75 pb-3">
-            <div className="h-5 w-36 animate-pulse rounded bg-subtle" />
-            <div className="h-5 w-24 animate-pulse rounded-full bg-subtle" />
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="h-4 w-36 animate-pulse rounded bg-subtle" />
+            <div className="h-4 w-24 animate-pulse rounded bg-subtle" />
           </div>
-          <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, idx) => (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
+            {Array.from({ length: 8 }).map((_, idx) => (
               <div
                 key={idx}
-                className="aspect-[4/3] animate-pulse rounded-xl bg-subtle"
+                className="aspect-[4/3] animate-pulse rounded-lg bg-subtle"
               />
             ))}
           </div>

@@ -275,11 +275,11 @@ export function SharedPhotoLightbox({
       {...({ closedby: "any" } as Record<string, string>)}
       onClose={() => onSelectPhotoId(null)}
       aria-label="Shared photo viewer"
-      className="fixed inset-0 m-0 h-dvh w-full max-h-none max-w-none overflow-y-auto rounded-none border-0 bg-zinc-950 p-0 text-zinc-50 shadow-2xl sm:inset-auto sm:m-auto sm:h-auto sm:max-h-[92dvh] sm:w-[min(96vw,54rem)] sm:rounded-2xl sm:border sm:border-border/80 sm:bg-surface sm:text-foreground"
+      className="fixed inset-0 m-0 h-dvh w-full max-h-none max-w-none overflow-y-auto rounded-none border-0 bg-zinc-950 p-0 text-zinc-50 sm:inset-auto sm:m-auto sm:h-auto sm:max-h-[92dvh] sm:w-[min(96vw,54rem)] sm:rounded-lg sm:border sm:border-border sm:bg-surface sm:text-foreground sm:shadow-[var(--shadow-popover)]"
     >
       {activePhoto ? (
         <div className="flex min-h-full flex-col sm:min-h-0">
-          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:border-border sm:py-3">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-zinc-950/90 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-md sm:border-border sm:bg-transparent sm:py-3 sm:backdrop-blur-none">
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-white sm:text-foreground">
                 {activePhoto.authorName ?? "Intern"}
@@ -300,7 +300,7 @@ export function SharedPhotoLightbox({
                   onClick={() => void handleDownloadActive()}
                   aria-label="Download photo"
                   title="Download photo"
-                  className="hidden h-9 w-9 rounded-xl sm:inline-flex"
+                  className="hidden h-8 w-8 sm:inline-flex"
                 >
                   <Download className="h-4 w-4" aria-hidden="true" />
                 </Button>
@@ -317,7 +317,7 @@ export function SharedPhotoLightbox({
                   }
                 }}
                 aria-label="Previous photo"
-                className="hidden h-9 w-9 rounded-xl sm:inline-flex"
+                className="hidden h-8 w-8 sm:inline-flex"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </Button>
@@ -338,7 +338,7 @@ export function SharedPhotoLightbox({
                   }
                 }}
                 aria-label="Next photo"
-                className="hidden h-9 w-9 rounded-xl sm:inline-flex"
+                className="hidden h-8 w-8 sm:inline-flex"
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </Button>
@@ -348,7 +348,7 @@ export function SharedPhotoLightbox({
                 size="icon"
                 onClick={() => dialogRef.current?.close()}
                 aria-label="Close photo viewer"
-                className="h-11 w-11 rounded-xl text-white hover:bg-white/10 hover:text-white sm:h-9 sm:w-9 sm:text-foreground sm:hover:bg-subtle sm:hover:text-foreground"
+                className="h-10 w-10 text-white hover:bg-white/10 hover:text-white sm:h-8 sm:w-8 sm:text-muted-foreground sm:hover:bg-subtle sm:hover:text-foreground"
               >
                 <X className="h-5 w-5 sm:h-4 sm:w-4" aria-hidden="true" />
               </Button>
@@ -358,7 +358,7 @@ export function SharedPhotoLightbox({
           <div
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
-            className="flex flex-1 items-center justify-center bg-zinc-950 p-2 [touch-action:pan-y_pinch-zoom] sm:max-h-[60dvh] sm:min-h-[260px] sm:flex-initial sm:p-3"
+            className="flex flex-1 items-center justify-center bg-zinc-950 p-0 [touch-action:pan-y_pinch-zoom] sm:max-h-[60dvh] sm:min-h-[260px] sm:flex-initial sm:p-3"
           >
             {activeDisplaySrc ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -385,7 +385,7 @@ export function SharedPhotoLightbox({
                     }));
                   }
                 }}
-                className="max-h-[58dvh] w-auto max-w-full rounded-lg object-contain sm:max-h-[56dvh]"
+                className="max-h-[64dvh] w-auto max-w-full rounded-none object-contain sm:max-h-[56dvh] sm:rounded-lg"
               />
             ) : (
               <div className="py-12 text-sm text-zinc-400">
@@ -419,7 +419,7 @@ export function SharedPhotoLightbox({
 
             {/* Mobile Thumb-Zone Action Bar */}
             <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-3 sm:hidden">
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   disabled={activeIndex === null || activeIndex <= 0}
@@ -430,7 +430,7 @@ export function SharedPhotoLightbox({
                     }
                   }}
                   aria-label="Previous photo"
-                  className="pressable inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 disabled:opacity-35"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white transition-colors duration-120 active:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 disabled:opacity-30"
                 >
                   <ChevronLeft className="h-5 w-5" aria-hidden="true" />
                 </button>
@@ -449,7 +449,7 @@ export function SharedPhotoLightbox({
                     }
                   }}
                   aria-label="Next photo"
-                  className="pressable inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 disabled:opacity-35"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white transition-colors duration-120 active:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 disabled:opacity-30"
                 >
                   <ChevronRight className="h-5 w-5" aria-hidden="true" />
                 </button>
@@ -459,7 +459,7 @@ export function SharedPhotoLightbox({
                 <button
                   type="button"
                   onClick={() => void handleDownloadActive()}
-                  className="pressable inline-flex h-11 items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 text-xs font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+                  className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/15 bg-white/10 px-4 text-xs font-medium text-white transition-colors duration-120 active:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
                 >
                   <Download className="h-4 w-4" aria-hidden="true" />
                   Download

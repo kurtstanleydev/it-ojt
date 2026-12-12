@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, KeyRound, Loader2, LogOut } from "lucide-react";
+import { AlertCircle, Loader2, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -78,28 +78,17 @@ export function OnboardingForm({
   }
 
   return (
-    <div className="space-y-5">
-      <div className="space-y-2">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-primary">
-            <KeyRound className="h-4 w-4" aria-hidden="true" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="truncate text-xl font-semibold tracking-[-0.025em] text-foreground sm:text-2xl">
-              <span className="lg:hidden">Join workspace</span>
-              <span className="hidden lg:inline">Join {workspaceName}</span>
-            </h1>
-            <p className="truncate font-mono text-[11px] text-muted-foreground">
-              {email}
-            </p>
-          </div>
-        </div>
-        <p className="text-[13px] text-muted-foreground">
-          Enter your team invite code to unlock the workspace.
+    <div className="space-y-6">
+      <div className="space-y-1">
+        <h1 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
+          Join {workspaceName}
+        </h1>
+        <p className="truncate font-mono text-xs text-muted-foreground">
+          {email}
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-3.5">
+      <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
           <Label htmlFor="invite-code">Invite code</Label>
           <Input
@@ -135,21 +124,16 @@ export function OnboardingForm({
           />
         </div>
 
-        <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-2.5 sm:grid-cols-2 sm:gap-4">
+        <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="ojt-start-date" className="truncate">
-              Start date{" "}
-              <span className="font-normal text-muted-foreground">
-                (opt.)
-              </span>
-            </Label>
+            <Label htmlFor="ojt-start-date">Start date (opt.)</Label>
             <Input
               id="ojt-start-date"
               name="ojtStartDate"
               type="date"
               value={ojtStartDate}
               onChange={(e) => setOjtStartDate(e.target.value)}
-              className="px-2.5 tabular-nums sm:px-3"
+              className="px-2.5 font-mono tabular-nums"
             />
           </div>
 
@@ -167,7 +151,7 @@ export function OnboardingForm({
                 required
                 value={requiredHours}
                 onChange={(e) => setRequiredHours(e.target.value)}
-                className="pr-10 tabular-nums"
+                className="pr-10 font-mono tabular-nums"
               />
               <span
                 aria-hidden="true"
@@ -183,10 +167,10 @@ export function OnboardingForm({
           {errorMessage ? (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive"
+              className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive"
             >
               <AlertCircle
-                className="mt-0.5 h-4 w-4 shrink-0"
+                className="mt-0.5 h-3.5 w-3.5 shrink-0"
                 aria-hidden="true"
               />
               <span>{errorMessage}</span>
@@ -196,24 +180,25 @@ export function OnboardingForm({
 
         <Button type="submit" className="w-full" disabled={isSubmitting}>
           {isSubmitting ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
           ) : null}
           Join workspace
         </Button>
       </form>
 
-      <div className="border-t border-border pt-3">
+      <div className="border-t border-border pt-4">
         <Button
           type="button"
           variant="ghost"
-          className="w-full text-muted-foreground"
+          size="sm"
+          className="w-full"
           onClick={handleSignOut}
           disabled={isSigningOut}
         >
           {isSigningOut ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
           ) : (
-            <LogOut className="h-4 w-4" aria-hidden="true" />
+            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
           )}
           Switch account
         </Button>
