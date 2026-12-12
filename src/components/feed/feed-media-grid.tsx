@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef, useState, type ReactNode } from "react";
 import { PhotoImage } from "@/components/ui/photo-image";
 import type { FeedMediaItem } from "@/lib/feed/feed-types";
 import { cn } from "@/lib/utils";
@@ -15,6 +16,105 @@ function getSingleAspectRatio(item: FeedMediaItem): number {
     return Math.min(16 / 9, Math.max(4 / 5, item.width / item.height));
   }
   return 4 / 3;
+}
+
+function MobilePhotoCarousel({
+  media,
+  authorName,
+  onOpenMedia,
+}: FeedMediaGridProps) {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [activeSlide, setActiveSlide] = useState(0);
+
+  function handleScroll() {
+    const el = scrollRef.current;
+    if (!el || el.clientWidth <= 0) return;
+    const nextIdx = Math.max(
+      0,
+      Math.min(media.length - 1, Math.round(el.scrollLeft / el.clientWidth)),
+    );
+    if (nextIdx !== activeSlide) {
+      setActiveSlide(nextIdx);
+    }
+  }
+
+  function scrollToSlide(index: number) {
+    const el = scrollRef.current;
+    if (!el) return;
+    setActiveSlide(index);
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    el.scrollTo({
+      left: index * el.clientWidth,
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+    });
+  }
+
+  return (
+    <div className="sm:hidden">
+      <div className="relative overflow-hidden rounded-xl bg-subtle ring-1 ring-inset ring-black/6 dark:ring-white/10">
+        <div
+          ref={scrollRef}
+          onScroll={handleScroll}
+          className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain"
+        >
+          {media.map((item, idx) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onOpenMedia(media, idx)}
+              aria-label={`Open photo ${idx + 1} of ${media.length} by ${authorName}`}
+              className="relative aspect-[4/3] w-full shrink-0 snap-center snap-always overflow-hidden bg-subtle text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
+              <PhotoImage
+                src={item.fullUrl ?? item.thumbUrl}
+                alt={`Photo ${idx + 1} by ${authorName}`}
+                loading={idx === 0 ? "eager" : "lazy"}
+                decoding="async"
+                fallbackLabel="Photo"
+              />
+            </button>
+          ))}
+        </div>
+
+        {/* 1/N pill counter badge */}
+        <span
+          aria-live="polite"
+          className="pointer-events-none absolute top-2.5 right-2.5 rounded-full bg-zinc-950/74 px-2 py-0.5 font-mono text-[11px] font-medium text-white tabular-nums backdrop-blur-sm"
+        >
+          {activeSlide + 1}/{media.length}
+        </span>
+      </div>
+
+      {/* Carousel dot indicators */}
+      <div
+        role="tablist"
+        aria-label="Photo slides"
+        className="mt-2 flex items-center justify-center gap-1.5"
+      >
+        {media.map((item, idx) => {
+          const active = idx === activeSlide;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              aria-label={`View photo ${idx + 1} of ${media.length}`}
+              onClick={() => scrollToSlide(idx)}
+              className={cn(
+                "h-1.5 rounded-full transition-[width,background-color] duration-200 ease-[var(--ease-out)]",
+                active
+                  ? "w-4 bg-primary"
+                  : "w-1.5 bg-foreground/22 dark:bg-white/25",
+              )}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 export function FeedMediaGrid({
@@ -58,15 +158,18 @@ export function FeedMediaGrid({
     );
   }
 
+  // Multi-photo posts: swipeable scroll-snap carousel on mobile + balanced mosaic grids on >= sm
+  let desktopGrid: ReactNode;
+
   if (media.length === 2) {
-    return (
-      <div className="grid max-w-[920px] grid-cols-2 gap-1 overflow-hidden rounded-xl bg-subtle ring-1 ring-inset ring-black/6 dark:ring-white/10">
+    desktopGrid = (
+      <div className="hidden max-w-[920px] grid-cols-2 gap-1 overflow-hidden rounded-xl bg-subtle ring-1 ring-inset ring-black/6 dark:ring-white/10 sm:grid">
         {media.map((item, idx) => (
           <button
             key={item.id}
             type="button"
             onClick={() => onOpenMedia(media, idx)}
-            className="group relative aspect-[4/5] w-full overflow-hidden bg-subtle text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:aspect-[4/3]"
+            className="group relative aspect-[4/3] w-full overflow-hidden bg-subtle text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           >
             <PhotoImage
               src={item.thumbUrl ?? item.fullUrl}
@@ -80,11 +183,9 @@ export function FeedMediaGrid({
         ))}
       </div>
     );
-  }
-
-  if (media.length === 3) {
-    return (
-      <div className="grid max-h-[480px] max-w-[920px] aspect-[16/10] grid-cols-2 grid-rows-2 gap-1 overflow-hidden rounded-xl bg-subtle ring-1 ring-inset ring-black/6 dark:ring-white/10">
+  } else if (media.length === 3) {
+    desktopGrid = (
+      <div className="hidden aspect-[16/10] max-h-[480px] max-w-[920px] grid-cols-2 grid-rows-2 gap-1 overflow-hidden rounded-xl bg-subtle ring-1 ring-inset ring-black/6 dark:ring-white/10 sm:grid">
         {media.map((item, idx) => (
           <button
             key={item.id}
@@ -111,39 +212,49 @@ export function FeedMediaGrid({
         ))}
       </div>
     );
+  } else {
+    const visible = media.slice(0, 4);
+    const overflowCount = media.length - 4;
+
+    desktopGrid = (
+      <div className="hidden max-w-[920px] grid-cols-2 gap-1 overflow-hidden rounded-xl bg-subtle ring-1 ring-inset ring-black/6 dark:ring-white/10 sm:grid">
+        {visible.map((item, idx) => {
+          const showOverflow = idx === 3 && overflowCount > 0;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onOpenMedia(media, idx)}
+              className="group relative aspect-[4/3] w-full overflow-hidden bg-subtle text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
+              <PhotoImage
+                src={item.thumbUrl ?? item.fullUrl}
+                alt={`Photo ${idx + 1} by ${authorName}`}
+                loading="lazy"
+                decoding="async"
+                fallbackLabel="Photo"
+                className="transition-opacity duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-92"
+              />
+              {showOverflow ? (
+                <span className="absolute inset-0 flex items-center justify-center bg-zinc-950/68 font-mono text-lg font-semibold tracking-tight text-white">
+                  +{overflowCount}
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+    );
   }
 
-  // 4+ photos: balanced 2x2 mosaic with a clean +N overlay on the 4th tile
-  const visible = media.slice(0, 4);
-  const overflowCount = media.length - 4;
-
   return (
-    <div className="grid max-w-[920px] grid-cols-2 gap-1 overflow-hidden rounded-xl bg-subtle ring-1 ring-inset ring-black/6 dark:ring-white/10">
-      {visible.map((item, idx) => {
-        const showOverflow = idx === 3 && overflowCount > 0;
-        return (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => onOpenMedia(media, idx)}
-            className="group relative aspect-[16/10] w-full overflow-hidden bg-subtle text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:aspect-[4/3]"
-          >
-            <PhotoImage
-              src={item.thumbUrl ?? item.fullUrl}
-              alt={`Photo ${idx + 1} by ${authorName}`}
-              loading="lazy"
-              decoding="async"
-              fallbackLabel="Photo"
-              className="transition-opacity duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-92"
-            />
-            {showOverflow ? (
-              <span className="absolute inset-0 flex items-center justify-center bg-zinc-950/68 font-mono text-lg font-semibold tracking-tight text-white">
-                +{overflowCount}
-              </span>
-            ) : null}
-          </button>
-        );
-      })}
-    </div>
+    <>
+      <MobilePhotoCarousel
+        media={media}
+        authorName={authorName}
+        onOpenMedia={onOpenMedia}
+      />
+      {desktopGrid}
+    </>
   );
 }

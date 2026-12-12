@@ -4,6 +4,11 @@ import { Loader2, MessageSquareText, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { FeedComposer } from "@/components/feed/feed-composer";
 import {
+  FeedFilterBar,
+  type FeedFilterTab,
+} from "@/components/feed/feed-filter-bar";
+import { FeedMobileComposerBar } from "@/components/feed/feed-mobile-composer-bar";
+import {
   FeedPhotoLightbox,
   type FeedLightboxState,
 } from "@/components/feed/feed-photo-lightbox";
@@ -21,9 +26,6 @@ import type {
   FeedRecentPhotoItem,
   FeedSidebarData,
 } from "@/lib/feed/feed-types";
-import { cn } from "@/lib/utils";
-
-type FeedFilterTab = "all" | "mine" | "only_me" | "admins" | "photos";
 
 interface TeamFeedClientProps {
   initialPosts: FeedPostItem[];
@@ -31,6 +33,7 @@ interface TeamFeedClientProps {
   initialSidebar?: FeedSidebarData;
   currentUserId: string;
   currentUserName: string;
+  currentUserAvatarUrl?: string | null;
   isAdmin: boolean;
   serverNowIso: string;
 }
@@ -41,6 +44,7 @@ export function TeamFeedClient({
   initialSidebar,
   currentUserId,
   currentUserName,
+  currentUserAvatarUrl,
   isAdmin,
   serverNowIso,
 }: TeamFeedClientProps) {
@@ -229,61 +233,29 @@ export function TeamFeedClient({
 
   return (
     <div className="w-full space-y-3 sm:space-y-4">
-      {/* Top Bar: Clean compact mobile header + full desktop bar with search */}
-      <header className="space-y-2.5 sm:flex sm:items-center sm:justify-between sm:gap-3 sm:space-y-0 sm:border-b sm:border-border sm:pb-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-baseline gap-3">
-            <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-foreground">
-              Team Feed
-            </h1>
-            <span className="hidden text-xs text-muted-foreground sm:inline">
-              Casual wall · excluded from official reports
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setMobileSearchOpen((prev) => {
-                if (prev) setSearchQuery("");
-                return !prev;
-              });
-            }}
-            aria-label={mobileSearchOpen ? "Close search" : "Search feed"}
-            aria-expanded={mobileSearchOpen}
-            className={cn(
-              "inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors active:scale-95 sm:hidden",
-              mobileSearchOpen || searchQuery
-                ? "bg-subtle text-foreground"
-                : "text-muted-foreground hover:bg-subtle hover:text-foreground",
-            )}
-          >
-            {mobileSearchOpen ? (
-              <X className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Search className="h-4 w-4" aria-hidden="true" />
-            )}
-          </button>
+      {/* Desktop Header Bar (mobile skips redundant page title so feed starts immediately) */}
+      <header className="hidden items-center justify-between gap-3 border-b border-border pb-3.5 sm:flex">
+        <div className="flex items-baseline gap-3">
+          <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-foreground">
+            Team Feed
+          </h1>
+          <span className="text-xs text-muted-foreground">
+            Casual wall · excluded from official reports
+          </span>
         </div>
 
-        <div
-          className={cn(
-            "relative w-full sm:block sm:w-64 lg:w-72",
-            mobileSearchOpen || searchQuery ? "block" : "hidden",
-          )}
-        >
+        <div className="relative w-64 lg:w-72">
           <Search
             className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
           />
           <input
             type="search"
-            autoFocus={mobileSearchOpen}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search posts & comments…"
             aria-label="Search feed posts"
-            className="h-9 w-full rounded-full border border-border bg-subtle/50 pr-8 pl-8.5 text-base text-foreground placeholder:text-muted-foreground/75 transition-colors focus:border-foreground/25 focus:bg-canvas focus:outline-none sm:h-8 sm:text-xs"
+            className="h-8 w-full rounded-full border border-border bg-subtle/50 pr-8 pl-8.5 text-xs text-foreground placeholder:text-muted-foreground/75 transition-colors focus:border-foreground/25 focus:bg-canvas focus:outline-none"
           />
           {searchQuery ? (
             <button
@@ -301,82 +273,53 @@ export function TeamFeedClient({
       {/* Full-Width Desktop 2-Column Workspace */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-8">
         {/* Main Feed Column */}
-        <div className="min-w-0 space-y-3.5 sm:space-y-4">
-          <FeedComposer
+        <div className="min-w-0 space-y-3 sm:space-y-4">
+          {/* Mobile Slim Composer Trigger Bar (opens composer bottom sheet) */}
+          <FeedMobileComposerBar
             currentUserId={currentUserId}
             currentUserName={currentUserName}
+            currentUserAvatarUrl={currentUserAvatarUrl}
             serverNowIso={serverNowIso}
             onPostCreated={handlePostCreated}
           />
 
-          {/* Horizontal Scroll Filter Rail on Mobile / Wrapping Row on Desktop */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="no-scrollbar -mx-4 flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto px-4 py-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-              {filterTabs.map((tab) => {
-                const active = activeFilter === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setActiveFilter(tab.id)}
-                    className={cn(
-                      "h-8 shrink-0 rounded-full px-3 text-xs font-medium transition-colors duration-150 active:scale-[0.97] sm:h-7",
-                      active
-                        ? "bg-foreground text-background"
-                        : "bg-subtle/70 text-muted-foreground hover:bg-subtle hover:text-foreground",
-                    )}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-
-              {derivedSidebar.contributors.length > 1 ? (
-                <select
-                  aria-label="Filter by teammate"
-                  value={selectedAuthorId ?? ""}
-                  onChange={(e) =>
-                    setSelectedAuthorId(e.target.value || null)
-                  }
-                  className="h-8 shrink-0 rounded-full border border-border bg-surface px-2.5 text-xs font-medium text-foreground focus:border-primary focus:outline-none sm:h-7 lg:hidden"
-                >
-                  <option value="">All teammates</option>
-                  {derivedSidebar.contributors.map((member) => (
-                    <option key={member.id} value={member.id}>
-                      {member.fullName} ({member.postCount})
-                    </option>
-                  ))}
-                </select>
-              ) : null}
-
-              {selectedAuthorName ? (
-                <button
-                  type="button"
-                  onClick={() => setSelectedAuthorId(null)}
-                  className="hidden h-7 shrink-0 items-center gap-1 rounded-full bg-accent-soft px-2.5 text-xs font-medium text-primary lg:inline-flex"
-                >
-                  {selectedAuthorName}
-                  <X className="h-3 w-3" aria-hidden="true" />
-                </button>
-              ) : null}
-
-              {hasActiveFilter ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveFilter("all");
-                    setSelectedAuthorId(null);
-                    setSearchQuery("");
-                    setMobileSearchOpen(false);
-                  }}
-                  className="shrink-0 px-2 text-xs font-medium text-muted-foreground hover:text-foreground sm:ml-auto sm:px-0"
-                >
-                  Reset
-                </button>
-              ) : null}
-            </div>
+          {/* Desktop Inline Composer */}
+          <div className="hidden sm:block">
+            <FeedComposer
+              currentUserId={currentUserId}
+              currentUserName={currentUserName}
+              currentUserAvatarUrl={currentUserAvatarUrl}
+              serverNowIso={serverNowIso}
+              onPostCreated={handlePostCreated}
+            />
           </div>
+
+          {/* Horizontal Scroll Filter Rail + Mobile Search Trigger */}
+          <FeedFilterBar
+            tabs={filterTabs}
+            activeFilter={activeFilter}
+            onSelectFilter={setActiveFilter}
+            contributors={derivedSidebar.contributors}
+            selectedAuthorId={selectedAuthorId}
+            selectedAuthorName={selectedAuthorName}
+            onSelectAuthor={setSelectedAuthorId}
+            searchQuery={searchQuery}
+            onSearchQueryChange={setSearchQuery}
+            mobileSearchOpen={mobileSearchOpen}
+            onToggleMobileSearch={() => {
+              setMobileSearchOpen((prev) => {
+                if (prev) setSearchQuery("");
+                return !prev;
+              });
+            }}
+            hasActiveFilter={hasActiveFilter}
+            onReset={() => {
+              setActiveFilter("all");
+              setSelectedAuthorId(null);
+              setSearchQuery("");
+              setMobileSearchOpen(false);
+            }}
+          />
 
           {visiblePosts.length === 0 ? (
             <div className="flex flex-col items-center rounded-xl border border-dashed border-border bg-surface/50 px-5 py-10 text-center sm:py-14">

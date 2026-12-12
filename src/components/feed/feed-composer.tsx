@@ -1,9 +1,10 @@
 "use client";
 
 import { AlertCircle, CalendarClock, ImagePlus, Loader2, Lock, Plus, Send, Shield, Users, X } from "lucide-react";
-import { useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent, type RefObject } from "react";
 import { uploadFeedDraftFiles } from "@/components/feed/feed-upload-client";
-import { getAvatarTone, getInitials, manilaInputToIso, toManilaInputParts, VISIBILITY_OPTIONS } from "@/components/feed/feed-utils";
+import { manilaInputToIso, toManilaInputParts, VISIBILITY_OPTIONS } from "@/components/feed/feed-utils";
+import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { Button } from "@/components/ui/button";
 import type { FeedPostItem } from "@/lib/feed/feed-types";
 import { isHeicFile, UnsupportedImageFormatError } from "@/lib/media/compress-webp";
@@ -17,10 +18,19 @@ interface DraftMedia {
   previewUrl: string | null;
 }
 
+export interface FeedComposerDraftSummary {
+  preview: string;
+  photoCount: number;
+}
+
 interface FeedComposerProps {
   currentUserId: string;
   currentUserName: string;
+  currentUserAvatarUrl?: string | null;
   serverNowIso: string;
+  variant?: "card" | "sheet";
+  appendFilesRef?: RefObject<((files: File[]) => void) | null>;
+  onDraftChange?: (summary: FeedComposerDraftSummary) => void;
   onPostCreated: (post: FeedPostItem) => void;
 }
 
@@ -33,7 +43,11 @@ function VisibilityIcon({ visibility, className }: { visibility: FeedPostVisibil
 export function FeedComposer({
   currentUserId,
   currentUserName,
+  currentUserAvatarUrl,
   serverNowIso,
+  variant = "card",
+  appendFilesRef,
+  onDraftChange,
   onPostCreated,
 }: FeedComposerProps) {
   const initialParts = toManilaInputParts(serverNowIso);
@@ -54,12 +68,14 @@ export function FeedComposer({
   useEffect(() => {
     const map = urlsRef.current;
     return () => {
-      for (const url of map.values()) {
-        URL.revokeObjectURL(url);
-      }
+      for (const url of map.values()) URL.revokeObjectURL(url);
       map.clear();
     };
   }, []);
+
+  useEffect(() => {
+    onDraftChange?.({ preview: body.trim().slice(0, 60), photoCount: draftMedia.length });
+  }, [body, draftMedia.length, onDraftChange]);
 
   function appendFiles(rawFiles: File[]) {
     const imageFiles = rawFiles.filter(
@@ -92,6 +108,14 @@ export function FeedComposer({
 
     setDraftMedia((prev) => [...prev, ...nextItems]);
   }
+
+  useEffect(() => {
+    if (!appendFilesRef) return;
+    appendFilesRef.current = appendFiles;
+    return () => {
+      appendFilesRef.current = null;
+    };
+  });
 
   function handleSelectFiles(event: ChangeEvent<HTMLInputElement>) {
     const selected = Array.from(event.target.files ?? []);
@@ -219,6 +243,8 @@ export function FeedComposer({
     }
   }
 
+  const isSheet = variant === "sheet";
+
   return (
     <form
       ref={formRef}
@@ -227,23 +253,26 @@ export function FeedComposer({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       className={cn(
-        "space-y-2.5 rounded-xl border bg-surface p-3.5 transition-colors duration-150 focus-within:border-foreground/25 sm:space-y-3 sm:p-4",
-        isDragOver ? "border-primary bg-accent-soft/40" : "border-border",
+        "space-y-3 transition-colors duration-150",
+        isSheet
+          ? ""
+          : cn(
+              "rounded-xl border bg-surface p-3.5 focus-within:border-foreground/25 sm:p-4",
+              isDragOver ? "border-primary bg-accent-soft/40" : "border-border",
+            ),
       )}
     >
       <div className="flex items-start gap-2.5 sm:gap-3">
-        <span
-          aria-hidden="true"
-          className={cn(
-            "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tracking-tight sm:h-9 sm:w-9 sm:text-xs",
-            getAvatarTone(currentUserId),
-          )}
-        >
-          {getInitials(currentUserName)}
-        </span>
+        <SettingsAvatar
+          name={currentUserName}
+          seed={currentUserId}
+          avatarUrl={currentUserAvatarUrl}
+          size="md"
+          className="mt-0.5"
+        />
 
         <textarea
-          rows={2}
+          rows={isSheet ? 4 : 2}
           maxLength={5000}
           disabled={isPosting}
           value={body}
@@ -252,7 +281,10 @@ export function FeedComposer({
           onKeyDown={handleKeyDown}
           placeholder="What's happening with the team?"
           aria-label="Write a team feed post"
-          className="min-h-[48px] w-full min-w-0 flex-1 resize-none bg-transparent pt-1 text-base leading-relaxed text-foreground placeholder:text-muted-foreground/75 focus:outline-none [field-sizing:content] sm:min-h-[54px] sm:pt-1.5 sm:text-[14.5px]"
+          className={cn(
+            "w-full min-w-0 flex-1 resize-none bg-transparent pt-1 text-base leading-relaxed text-foreground placeholder:text-muted-foreground/75 focus:outline-none [field-sizing:content] sm:pt-1.5 sm:text-[14.5px]",
+            isSheet ? "min-h-[108px]" : "min-h-[48px] sm:min-h-[54px]",
+          )}
         />
       </div>
 
@@ -339,14 +371,8 @@ export function FeedComposer({
       ) : null}
 
       {errorMessage ? (
-        <div
-          role="alert"
-          className="flex items-start gap-1.5 text-xs text-destructive"
-        >
-          <AlertCircle
-            className="mt-0.5 h-3.5 w-3.5 shrink-0"
-            aria-hidden="true"
-          />
+        <div role="alert" className="flex items-start gap-1.5 text-xs text-destructive">
+          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>{errorMessage}</span>
         </div>
       ) : null}
@@ -449,10 +475,7 @@ export function FeedComposer({
             className="h-8 rounded-full px-4 text-xs font-medium transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97]"
           >
             {isPosting ? (
-              <Loader2
-                className="h-3.5 w-3.5 animate-spin"
-                aria-hidden="true"
-              />
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
             ) : (
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
             )}

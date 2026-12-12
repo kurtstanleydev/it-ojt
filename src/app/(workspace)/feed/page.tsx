@@ -6,6 +6,7 @@ import {
   getAuthUserAndProfile,
 } from "@/lib/auth/session";
 import { getFeedPageData } from "@/lib/feed/feed-service";
+import { resolveAvatarUrl } from "@/lib/photos/avatar-resolver";
 
 export const metadata: Metadata = {
   title: "Team Feed · IT OJT Documentation",
@@ -32,6 +33,8 @@ export default async function FeedPage() {
     redirect("/onboarding");
   }
 
+  const resolvedAvatarUrl = await resolveAvatarUrl(profile.avatar_url);
+
   return (
     <TeamFeedClient
       initialPosts={initialData.posts}
@@ -39,6 +42,7 @@ export default async function FeedPage() {
       initialSidebar={initialData.sidebar}
       currentUserId={user.id}
       currentUserName={profile.full_name}
+      currentUserAvatarUrl={resolvedAvatarUrl}
       isAdmin={profile.role === "admin"}
       serverNowIso={new Date().toISOString()}
     />
