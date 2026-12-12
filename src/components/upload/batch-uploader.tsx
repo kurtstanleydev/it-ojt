@@ -1,24 +1,22 @@
 "use client";
 
-import {
-  ArrowRight,
-  Check,
-  RotateCcw,
-  SlidersHorizontal,
-  Upload,
-  X,
-} from "lucide-react";
-import Link from "next/link";
+import { Upload, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Button } from "@/components/ui/button";
+import {
+  UploadBatchPanel,
+  type UploadTagMode,
+} from "@/components/upload/batch-apply-bar";
 import { UploadDropzone } from "@/components/upload/dropzone";
-import { BatchApplyBar } from "@/components/upload/batch-apply-bar";
 import {
   OJT_TAG_PRESETS,
   UploadItemCard,
   type UploadQueueItem,
 } from "@/components/upload/upload-item-card";
+import { UploadItemSheet } from "@/components/upload/upload-item-sheet";
+import { UploadMobileGrid } from "@/components/upload/upload-mobile-grid";
+import { UploadQueueHeader } from "@/components/upload/upload-queue-header";
 import { isHeicFile } from "@/lib/media/compress-webp";
 import { executePhotoItemUpload } from "@/lib/media/upload-item";
 import { formatDayHeading } from "@/lib/timeline/grouping";
@@ -46,12 +44,16 @@ export function BatchUploader({
     forProp: string | null;
     value: string;
   }>({ forProp: fallbackDate, value: fallbackDate ?? "" });
-  const [showBatchApply, setShowBatchApply] = useState(false);
+  const [tagModePref, setTagModePref] = useState<UploadTagMode | null>(null);
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [isRunningBatch, setIsRunningBatch] = useState(false);
+
   const previewUrlsRef = useRef<Map<string, string>>(new Map());
   const itemsRef = useRef<UploadQueueItem[]>(items);
   const isMountedRef = useRef(true);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const mobileAddInputRef = useRef<HTMLInputElement | null>(null);
+  const mobileCameraInputRef = useRef<HTMLInputElement | null>(null);
 
   const activeFallbackDate =
     fallbackDate && clearedFallbackFor === fallbackDate ? null : fallbackDate;
@@ -123,6 +125,14 @@ export function BatchUploader({
     setItems((prev) => [...prev, ...prepared]);
   }
 
+  function handleHiddenInputChange(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    if (files.length > 0) {
+      void handleFilesSelected(files);
+    }
+    event.target.value = "";
+  }
+
   function updateItem(id: string, patch: Partial<UploadQueueItem>) {
     setItems((prev) =>
       prev.map((item) => (item.id === id ? { ...item, ...patch } : item)),
@@ -135,13 +145,19 @@ export function BatchUploader({
       URL.revokeObjectURL(existingUrl);
       previewUrlsRef.current.delete(id);
     }
-    setItems((prev) => prev.filter((item) => item.id !== id));
+    setItems((prev) => {
+      const idx = prev.findIndex((item) => item.id === id);
+      const next = prev.filter((item) => item.id !== id);
+      if (selectedItemId === id) {
+        const fallback = next[Math.min(idx, next.length - 1)];
+        setSelectedItemId(fallback ? fallback.id : null);
+      }
+      return next;
+    });
   }
 
   async function runQueue(targetIds: string[]) {
-    if (targetIds.length === 0) {
-      return;
-    }
+    if (targetIds.length === 0) return;
 
     abortControllerRef.current?.abort();
     const controller = new AbortController();
@@ -153,35 +169,25 @@ export function BatchUploader({
 
     async function worker() {
       while (cursor < targetIds.length) {
-        if (controller.signal.aborted || !isMountedRef.current) {
-          return;
-        }
+        if (controller.signal.aborted || !isMountedRef.current) return;
         const targetId = targetIds[cursor];
         cursor += 1;
-        if (!targetId) {
-          continue;
-        }
+        if (!targetId) continue;
         const current = itemsRef.current.find((entry) => entry.id === targetId);
-        if (!current || current.status === "uploaded") {
-          continue;
-        }
+        if (!current || current.status === "uploaded") continue;
         const ok = await executePhotoItemUpload({
           item: current,
           signal: controller.signal,
           isMounted: () => isMountedRef.current,
           onPatch: updateItem,
         });
-        if (ok) {
-          uploadedAny = true;
-        }
+        if (ok) uploadedAny = true;
       }
     }
 
     const workerCount = Math.min(UPLOAD_CONCURRENCY, targetIds.length);
     await Promise.all(Array.from({ length: workerCount }, () => worker()));
-    if (!isMountedRef.current) {
-      return;
-    }
+    if (!isMountedRef.current) return;
     setIsRunningBatch(false);
     if (uploadedAny) {
       router.refresh();
@@ -222,27 +228,49 @@ export function BatchUploader({
     setItems((prev) => prev.filter((item) => item.status !== "uploaded"));
   }
 
-  function handleApplyTagToPending(tag: string) {
-    setItems((prev) =>
-      prev.map((item) => {
-        if (item.status !== "ready" && item.status !== "error") {
-          return item;
+  function handleToggleTagForPending(tag: string) {
+    const lower = tag.toLowerCase();
+    setItems((prev) => {
+      const actionable = prev.filter(
+        (item) => item.status === "ready" || item.status === "error",
+      );
+      const allHave =
+        actionable.length > 0 &&
+        actionable.every((item) =>
+          item.tags.some((t) => t.toLowerCase() === lower),
+        );
+
+      return prev.map((item) => {
+        if (item.status !== "ready" && item.status !== "error") return item;
+        if (allHave) {
+          return {
+            ...item,
+            tags: item.tags.filter((t) => t.toLowerCase() !== lower),
+          };
         }
         if (
           item.tags.length >= 10 ||
-          item.tags.some((t) => t.toLowerCase() === tag.toLowerCase())
+          item.tags.some((t) => t.toLowerCase() === lower)
         ) {
           return item;
         }
         return { ...item, tags: [...item.tags, tag] };
-      }),
+      });
+    });
+  }
+
+  function handleApplyCaptionToPending(caption: string) {
+    setItems((prev) =>
+      prev.map((item) =>
+        item.status === "ready" || item.status === "error"
+          ? { ...item, caption }
+          : item,
+      ),
     );
   }
 
   function handleApplyDateToPending(nextDate: string) {
-    if (!nextDate) {
-      return;
-    }
+    if (!nextDate) return;
     setItems((prev) =>
       prev.map((item) =>
         item.status === "ready" || item.status === "error"
@@ -254,11 +282,14 @@ export function BatchUploader({
 
   const activePresets =
     presetTags && presetTags.length > 0 ? presetTags : OJT_TAG_PRESETS;
+  const actionableItems = items.filter(
+    (item) => item.status === "ready" || item.status === "error",
+  );
   const uploadedCount = items.filter((item) => item.status === "uploaded").length;
   const failedCount = items.filter((item) => item.status === "error").length;
-  const actionableCount = items.filter(
-    (item) => item.status === "ready" || item.status === "error",
-  ).length;
+  const actionableCount = actionableItems.length;
+  const effectiveTagMode: UploadTagMode =
+    tagModePref ?? (actionableCount >= 2 ? "all" : "individual");
   const progressPercent =
     items.length > 0 ? Math.round((uploadedCount / items.length) * 100) : 0;
   const uploadedDates = [
@@ -268,12 +299,34 @@ export function BatchUploader({
         .map((item) => item.logDate),
     ),
   ].sort();
-  const hasSecondaryBatchActions =
-    !isRunningBatch &&
-    (actionableCount >= 2 || failedCount > 0 || uploadedCount > 0);
+
+  const selectedIndex = selectedItemId
+    ? items.findIndex((item) => item.id === selectedItemId)
+    : -1;
+  const selectedItem = selectedIndex >= 0 ? (items[selectedIndex] ?? null) : null;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
+      {/* Hidden pickers for mobile grid + Add tile & Camera button */}
+      <input
+        ref={mobileAddInputRef}
+        type="file"
+        accept="image/*,.heic,.heif"
+        multiple
+        disabled={isRunningBatch}
+        onChange={handleHiddenInputChange}
+        className="sr-only"
+      />
+      <input
+        ref={mobileCameraInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        disabled={isRunningBatch}
+        onChange={handleHiddenInputChange}
+        className="sr-only"
+      />
+
       <header
         className={cn(
           "flex-wrap items-baseline justify-between gap-2 sm:flex sm:border-b sm:border-border sm:pb-4",
@@ -313,137 +366,54 @@ export function BatchUploader({
         onFilesSelected={(files) => void handleFilesSelected(files)}
         disabled={isRunningBatch}
         compact={items.length > 0}
+        isAdmin={isAdmin}
       />
 
       {items.length > 0 ? (
-        <div>
-          {/* Slim Top Batch Bar */}
-          <div className="flex flex-col gap-3 border-y border-border py-3 md:flex-row md:items-center md:justify-between">
-            <div className="min-w-0 flex-1 space-y-1.5">
-              <div className="flex items-center justify-between gap-2 md:justify-start">
-                <span className="text-[13px] font-medium text-foreground tabular-nums">
-                  {isRunningBatch
-                    ? "Uploading…"
-                    : actionableCount > 0
-                      ? `${actionableCount} queued`
-                      : "All saved"}
-                </span>
-                <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                  {uploadedCount}/{items.length} saved
-                  {failedCount > 0 ? ` · ${failedCount} failed` : ""}
-                </span>
-              </div>
-              <div
-                role="progressbar"
-                aria-label="Batch upload progress"
-                aria-valuenow={uploadedCount}
-                aria-valuemin={0}
-                aria-valuemax={items.length}
-                className="h-1 w-full overflow-hidden rounded-sm bg-border md:max-w-xs"
-              >
-                <div
-                  className="h-full w-full origin-left bg-primary transition-transform duration-200 ease-[var(--ease-out)]"
-                  style={{ transform: `scaleX(${progressPercent / 100})` }}
-                />
-              </div>
-            </div>
+        <div className="space-y-3.5">
+          <UploadQueueHeader
+            totalCount={items.length}
+            actionableCount={actionableCount}
+            uploadedCount={uploadedCount}
+            failedCount={failedCount}
+            progressPercent={progressPercent}
+            isRunningBatch={isRunningBatch}
+            isAdmin={isAdmin}
+            uploadedDates={uploadedDates}
+            onOpenMobileCamera={() => mobileCameraInputRef.current?.click()}
+            onRetryFailed={handleRetryFailed}
+            onClearUploaded={handleClearUploaded}
+            onUploadPending={handleUploadPending}
+          />
 
-            <div
-              className={cn(
-                "flex-wrap items-center gap-1.5",
-                hasSecondaryBatchActions ? "flex" : "hidden md:flex",
-              )}
-            >
-              {actionableCount >= 2 && !isRunningBatch ? (
-                <Button
-                  type="button"
-                  variant={showBatchApply ? "secondary" : "outline"}
-                  size="sm"
-                  aria-expanded={showBatchApply}
-                  onClick={() => setShowBatchApply((prev) => !prev)}
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                  Batch edit
-                </Button>
-              ) : null}
-
-              {failedCount > 0 && !isRunningBatch ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleRetryFailed}
-                >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                  Retry ({failedCount})
-                </Button>
-              ) : null}
-
-              {uploadedCount > 0 && !isRunningBatch ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleClearUploaded}
-                >
-                  Clear saved
-                </Button>
-              ) : null}
-
-              <Button
-                type="button"
-                size="sm"
-                disabled={isRunningBatch || actionableCount === 0}
-                onClick={handleUploadPending}
-                className="hidden md:inline-flex"
-              >
-                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                {isRunningBatch
-                  ? "Uploading…"
-                  : `Upload ${actionableCount} photo${actionableCount === 1 ? "" : "s"}`}
-              </Button>
-            </div>
-          </div>
-
-          {showBatchApply && actionableCount >= 2 && !isRunningBatch ? (
-            <BatchApplyBar
-              actionableCount={actionableCount}
+          {/* Two-Mode Tagging Header (Apply to All / Per Photo) */}
+          {actionableCount > 0 && !isRunningBatch ? (
+            <UploadBatchPanel
+              mode={effectiveTagMode}
+              onModeChange={setTagModePref}
+              actionableItems={actionableItems}
               presets={activePresets}
               batchDateDraft={batchDateDraft}
               onBatchDateDraftChange={(value) =>
                 setBatchDateDraftState({ forProp: fallbackDate, value })
               }
-              onApplyTag={handleApplyTagToPending}
-              onApplyDate={handleApplyDateToPending}
+              onToggleTagAll={handleToggleTagForPending}
+              onApplyNoteAll={handleApplyCaptionToPending}
+              onApplyDateAll={handleApplyDateToPending}
             />
           ) : null}
 
-          {uploadedDates.length > 0 && !isRunningBatch ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2.5 text-xs">
-              <span className="inline-flex items-center gap-1.5 font-medium text-status-success tabular-nums">
-                <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                {uploadedCount} photo{uploadedCount === 1 ? "" : "s"}{" "}
-                {isAdmin ? "saved" : "submitted for approval"}
-              </span>
-              <div className="flex flex-wrap items-center gap-2">
-                {uploadedDates.map((date) => (
-                  <Link
-                    key={date}
-                    href={`/day/${date}`}
-                    className={cn(
-                      "inline-flex items-center gap-1 font-mono text-xs font-medium text-foreground underline-offset-4 hover:text-primary hover:underline tabular-nums",
-                    )}
-                  >
-                    {date}
-                    <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                  </Link>
-                ))}
-              </div>
-            </div>
-          ) : null}
+          {/* Mobile 3-Column Thumbnail Strip */}
+          <UploadMobileGrid
+            items={items}
+            isBatchRunning={isRunningBatch}
+            onSelectItem={setSelectedItemId}
+            onRemoveItem={removeItem}
+            onAddMore={() => mobileAddInputRef.current?.click()}
+          />
 
-          {/* Flat Hairline Queue Rows */}
-          <div className="divide-y divide-border">
+          {/* Desktop Flat Hairline Queue Rows */}
+          <div className="hidden divide-y divide-border md:block">
             {items.map((item) => (
               <UploadItemCard
                 key={item.id}
@@ -457,9 +427,9 @@ export function BatchUploader({
             ))}
           </div>
 
-          {/* Mobile Floating Upload CTA (aligned cleanly above the raised center FAB) */}
+          {/* Mobile Floating Upload CTA */}
           {actionableCount > 0 ? (
-            <div className="pointer-events-none sticky bottom-[calc(6rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-[364px] pt-3 md:hidden">
+            <div className="pointer-events-none sticky bottom-[calc(6rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-[364px] pt-2 md:hidden">
               <Button
                 type="button"
                 size="lg"
@@ -476,6 +446,25 @@ export function BatchUploader({
           ) : null}
         </div>
       ) : null}
+
+      {/* Mobile Per-Photo Editor Bottom Sheet */}
+      <UploadItemSheet
+        item={selectedItem}
+        itemIndex={selectedIndex}
+        totalCount={items.length}
+        actionableCount={actionableCount}
+        presetTags={presetTags}
+        isBatchRunning={isRunningBatch}
+        onClose={() => setSelectedItemId(null)}
+        onNavigate={(nextIdx) => {
+          const target = items[nextIdx];
+          if (target) setSelectedItemId(target.id);
+        }}
+        onUpdate={updateItem}
+        onCopyNoteToAll={handleApplyCaptionToPending}
+        onRemove={removeItem}
+        onRetry={handleRetryOne}
+      />
     </div>
   );
 }
