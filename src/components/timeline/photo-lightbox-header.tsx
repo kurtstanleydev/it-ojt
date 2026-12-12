@@ -27,9 +27,9 @@ export function PhotoLightboxHeader({
   onClose,
 }: PhotoLightboxHeaderProps) {
   return (
-    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:border-border/80 sm:py-3">
+    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-zinc-950/90 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-md sm:border-border sm:bg-transparent sm:py-2.5 sm:backdrop-blur-none">
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-white sm:text-foreground">
+        <p className="truncate text-[13px] font-semibold text-white sm:text-foreground">
           {authorName}
         </p>
         <p className="font-mono text-xs text-zinc-300 tabular-nums sm:text-muted-foreground">
@@ -46,9 +46,9 @@ export function PhotoLightboxHeader({
             onClick={onDownload}
             aria-label="Download photo"
             title="Download photo"
-            className="hidden h-9 w-9 rounded-xl sm:inline-flex"
+            className="hidden h-8 w-8 sm:inline-flex"
           >
-            <Download className="h-4 w-4" aria-hidden="true" />
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
         ) : null}
         <Button
@@ -58,9 +58,9 @@ export function PhotoLightboxHeader({
           disabled={activeIndex === null || activeIndex <= 0}
           onClick={() => onStep(-1)}
           aria-label="Previous photo"
-          className="hidden h-9 w-9 rounded-xl sm:inline-flex"
+          className="hidden h-8 w-8 sm:inline-flex"
         >
-          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
         </Button>
         <Button
           type="button"
@@ -69,9 +69,9 @@ export function PhotoLightboxHeader({
           disabled={activeIndex === null || activeIndex >= totalPhotos - 1}
           onClick={() => onStep(1)}
           aria-label="Next photo"
-          className="hidden h-9 w-9 rounded-xl sm:inline-flex"
+          className="hidden h-8 w-8 sm:inline-flex"
         >
-          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Button>
         <Button
           type="button"
@@ -79,9 +79,9 @@ export function PhotoLightboxHeader({
           size="icon"
           onClick={onClose}
           aria-label="Close lightbox"
-          className="h-11 w-11 rounded-xl text-white hover:bg-white/10 hover:text-white focus-visible:ring-white/80 sm:h-9 sm:w-9 sm:text-foreground sm:hover:bg-subtle sm:hover:text-foreground sm:focus-visible:ring-ring"
+          className="h-10 w-10 text-white hover:bg-white/10 hover:text-white focus-visible:ring-white/80 sm:h-8 sm:w-8 sm:text-muted-foreground sm:hover:bg-subtle sm:hover:text-foreground sm:focus-visible:ring-ring"
         >
-          <X className="h-5 w-5 sm:h-4 sm:w-4" aria-hidden="true" />
+          <X className="h-4 w-4" aria-hidden="true" />
         </Button>
       </div>
     </div>

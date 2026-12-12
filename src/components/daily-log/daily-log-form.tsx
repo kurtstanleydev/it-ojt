@@ -2,11 +2,10 @@
 
 import {
   AlertCircle,
-  CheckCircle2,
+  Check,
   Loader2,
   Pencil,
   RotateCcw,
-  Save,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
@@ -46,8 +45,8 @@ function isInitiallyOverridden(
 }
 
 const SHIFT_PRESETS = [
-  { label: "8am–5pm", timeIn: "08:00", timeOut: "17:00" },
-  { label: "9am–6pm", timeIn: "09:00", timeOut: "18:00" },
+  { label: "8–5", timeIn: "08:00", timeOut: "17:00" },
+  { label: "9–6", timeIn: "09:00", timeOut: "18:00" },
 ] as const;
 
 export function DailyLogForm({
@@ -169,7 +168,7 @@ export function DailyLogForm({
         renderedHours,
         summary: trimmedSummary,
       });
-      setStatusMessage(`Saved · ${savedHours.toFixed(1)} hrs logged`);
+      setStatusMessage(`Saved · ${savedHours.toFixed(1)}h`);
       setIsSaving(false);
       router.refresh();
     } catch {
@@ -194,44 +193,38 @@ export function DailyLogForm({
         : "Shift times not set";
 
     return (
-      <section
-        aria-label="Your daily log"
-        className="surface-card space-y-2 p-3.5 sm:space-y-2.5 sm:p-5"
-      >
-        <div className="flex items-start justify-between gap-2.5">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-semibold text-foreground">
-                Your Daily Log
-              </h2>
-              <span className="rounded-full bg-subtle px-2.5 py-0.5 font-mono text-xs font-semibold text-foreground tabular-nums">
-                {Number(savedSnapshot.renderedHours).toFixed(1)} hrs
-              </span>
-            </div>
-            <p className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">
-              {shiftText}
-            </p>
+      <section aria-label="Your daily log" className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-baseline gap-2">
+            <h2 className="text-xs font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+              Daily Log
+            </h2>
+            <span className="font-mono text-xs font-medium text-foreground tabular-nums">
+              {Number(savedSnapshot.renderedHours).toFixed(1)}h
+            </span>
           </div>
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="sm"
             onClick={() => setIsExpanded(true)}
-            className="shrink-0"
+            className="h-8 px-2.5 text-xs md:h-7 md:px-2"
           >
-            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+            <Pencil className="h-3 w-3" aria-hidden="true" />
             Edit
           </Button>
         </div>
 
+        <p className="font-mono text-xs text-muted-foreground tabular-nums">
+          {shiftText}
+        </p>
+
         {savedSnapshot.summary ? (
-          <p className="line-clamp-3 [overflow-wrap:anywhere] text-[13.5px] leading-relaxed text-muted-foreground">
+          <p className="[overflow-wrap:anywhere] text-[13px] leading-relaxed text-foreground">
             {savedSnapshot.summary}
           </p>
         ) : (
-          <p className="text-xs text-muted-foreground">
-            No summary notes yet. Tap Edit to add accomplishments.
-          </p>
+          <p className="text-xs text-muted-foreground">No summary notes yet.</p>
         )}
       </section>
     );
@@ -242,18 +235,18 @@ export function DailyLogForm({
       ref={formRef}
       onSubmit={handleSubmit}
       onKeyDown={handleFormKeyDown}
-      className="surface-card space-y-4 p-4 sm:p-5"
+      className="space-y-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <h2 className="text-sm font-semibold text-foreground">Daily Log</h2>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-baseline gap-2">
+          <h2 className="text-xs font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+            Daily Log
+          </h2>
           {isDirty ? (
-            <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-primary">
-              Unsaved
-            </span>
+            <span className="text-[11px] font-medium text-primary">Unsaved</span>
           ) : null}
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-1.5">
           {!timeIn && !timeOut
             ? SHIFT_PRESETS.map((preset) => (
                 <button
@@ -262,43 +255,38 @@ export function DailyLogForm({
                   onClick={() =>
                     applyShiftPreset(preset.timeIn, preset.timeOut)
                   }
-                  className="pressable inline-flex h-11 items-center rounded-lg border border-border bg-subtle/70 px-2.5 font-mono text-xs font-medium text-muted-foreground tabular-nums hover:border-primary/40 hover:bg-accent-soft hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7 sm:text-[11px]"
+                  className="inline-flex h-8 items-center rounded-md border border-border bg-canvas px-2.5 font-mono text-[11px] font-medium text-muted-foreground tabular-nums transition-colors duration-120 active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-7 md:px-2 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
                 >
                   {preset.label}
                 </button>
               ))
             : null}
           {isManualOverride && timeIn && timeOut ? (
-            <Button
+            <button
               type="button"
-              variant="ghost"
-              size="sm"
               onClick={handleResetCalculated}
-              className="h-11 rounded-lg px-2.5 text-xs text-muted-foreground hover:text-foreground sm:h-8"
+              title="Recalculate hours from shift"
+              className="inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-xs text-muted-foreground transition-colors duration-120 active:bg-subtle active:text-foreground md:h-7 md:px-2 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
             >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              Recalculate
-            </Button>
+              <RotateCcw className="h-3 w-3" aria-hidden="true" />
+              Auto
+            </button>
           ) : null}
           {initialLog ? (
-            <Button
+            <button
               type="button"
-              variant="ghost"
-              size="sm"
               onClick={() => setIsExpanded(false)}
-              className="h-11 rounded-lg px-2.5 text-xs text-muted-foreground hover:text-foreground sm:h-8"
+              className="inline-flex h-8 items-center rounded-md px-2.5 text-xs text-muted-foreground transition-colors duration-120 active:bg-subtle active:text-foreground md:h-7 md:px-2 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
             >
-              Collapse
-            </Button>
+              Done
+            </button>
           ) : null}
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        <div className="min-w-0 space-y-1.5">
-          <Label htmlFor="daily-time-in" className="text-xs text-muted-foreground">
-            Time in
-          </Label>
+      <div className="grid grid-cols-2 gap-2.5">
+        <div className="min-w-0 space-y-1">
+          <Label htmlFor="daily-time-in">Time in</Label>
           <Input
             id="daily-time-in"
             name="timeIn"
@@ -310,14 +298,12 @@ export function DailyLogForm({
               setStatusMessage("");
               recomputeIfNotOverridden(next, timeOut, breakMinutes);
             }}
-            className="px-2.5 tabular-nums sm:px-3.5"
+            className="px-2.5 font-mono tabular-nums"
           />
         </div>
 
-        <div className="min-w-0 space-y-1.5">
-          <Label htmlFor="daily-time-out" className="text-xs text-muted-foreground">
-            Time out
-          </Label>
+        <div className="min-w-0 space-y-1">
+          <Label htmlFor="daily-time-out">Time out</Label>
           <Input
             id="daily-time-out"
             name="timeOut"
@@ -329,14 +315,12 @@ export function DailyLogForm({
               setStatusMessage("");
               recomputeIfNotOverridden(timeIn, next, breakMinutes);
             }}
-            className="px-2.5 tabular-nums sm:px-3.5"
+            className="px-2.5 font-mono tabular-nums"
           />
         </div>
 
-        <div className="min-w-0 space-y-1.5">
-          <Label htmlFor="daily-break" className="text-xs text-muted-foreground">
-            Break
-          </Label>
+        <div className="min-w-0 space-y-1">
+          <Label htmlFor="daily-break">Break</Label>
           <div className="relative">
             <Input
               id="daily-break"
@@ -353,21 +337,19 @@ export function DailyLogForm({
                 setStatusMessage("");
                 recomputeIfNotOverridden(timeIn, timeOut, next);
               }}
-              className="pr-11 tabular-nums"
+              className="pr-10 font-mono tabular-nums"
             />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-xs text-muted-foreground"
+              className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center font-mono text-[11px] text-muted-foreground"
             >
               min
             </span>
           </div>
         </div>
 
-        <div className="min-w-0 space-y-1.5">
-          <Label htmlFor="daily-hours" className="text-xs text-muted-foreground">
-            Rendered
-          </Label>
+        <div className="min-w-0 space-y-1">
+          <Label htmlFor="daily-hours">Rendered</Label>
           <div className="relative">
             <Input
               id="daily-hours"
@@ -384,11 +366,11 @@ export function DailyLogForm({
                 setStatusMessage("");
                 setRenderedHours(e.target.value);
               }}
-              className="pr-10 font-semibold tabular-nums"
+              className="pr-9 font-mono font-semibold tabular-nums"
             />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-xs text-muted-foreground"
+              className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center font-mono text-[11px] text-muted-foreground"
             >
               hrs
             </span>
@@ -396,10 +378,8 @@ export function DailyLogForm({
         </div>
       </div>
 
-      <div className="space-y-1.5">
-        <Label htmlFor="daily-summary" className="text-xs text-muted-foreground">
-          Summary
-        </Label>
+      <div className="space-y-1">
+        <Label htmlFor="daily-summary">Summary</Label>
         <textarea
           id="daily-summary"
           name="summary"
@@ -411,44 +391,38 @@ export function DailyLogForm({
             setStatusMessage("");
           }}
           placeholder="Tasks completed, issues resolved, or deliverables..."
-          className="flex min-h-[92px] w-full resize-y rounded-xl border border-input bg-field px-3.5 py-2.5 text-base leading-relaxed text-foreground placeholder:text-muted-foreground transition-[border-color,box-shadow] duration-150 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 [field-sizing:content] sm:min-h-[76px] sm:text-sm"
+          className="flex min-h-[84px] w-full resize-y rounded-md border border-input bg-field px-3 py-2 text-base leading-relaxed text-foreground placeholder:text-muted-foreground/75 transition-[border-color,background-color] duration-120 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/15 [field-sizing:content] sm:text-[13px]"
         />
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/80 pt-4">
+      <div className="flex flex-col-reverse gap-2.5 pt-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <div aria-live="polite" className="min-h-5 text-xs">
           {errorMessage ? (
             <span
               role="alert"
               className="inline-flex items-center gap-1.5 text-destructive"
             >
-              <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {errorMessage}
             </span>
           ) : statusMessage ? (
-            <span className="inline-flex items-center gap-1.5 font-medium text-status-success">
-              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1 font-medium text-status-success">
+              <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {statusMessage}
-            </span>
-          ) : !isDirty && initialLog ? (
-            <span className="text-muted-foreground">All changes saved</span>
-          ) : isDirty ? (
-            <span className="hidden text-muted-foreground sm:inline">
-              Press Ctrl+S to save
             </span>
           ) : null}
         </div>
 
         <Button
           type="submit"
+          size="sm"
           variant={isDirty || !initialLog ? "default" : "outline"}
           disabled={isSaving || (!isDirty && Boolean(initialLog))}
+          className="h-10 w-full sm:h-7.5 sm:w-auto"
         >
           {isSaving ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <Save className="h-4 w-4" aria-hidden="true" />
-          )}
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+          ) : null}
           {isDirty || !initialLog ? "Save log" : "Saved"}
         </Button>
       </div>

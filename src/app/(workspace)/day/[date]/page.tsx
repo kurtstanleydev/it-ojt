@@ -2,10 +2,7 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
-  Clock3,
   Upload,
-  User,
-  Users,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -26,6 +23,7 @@ import {
   type TimelineScope,
 } from "@/lib/timeline/queries";
 import { getPublicWorkspaceSettings } from "@/lib/workspace/settings";
+import { cn } from "@/lib/utils";
 
 interface DayPageProps {
   params: Promise<{ date: string }>;
@@ -113,174 +111,182 @@ export default async function DayDetailPage({
       ? `/?view=month&month=${date.slice(0, 7)}&scope=team${resolvedMemberId ? `&member=${encodeURIComponent(resolvedMemberId)}` : ""}`
       : `/?view=month&month=${date.slice(0, 7)}&scope=mine`;
 
+  const showOwnLogForm = !(
+    scope === "team" &&
+    resolvedMemberId &&
+    resolvedMemberId !== user.id
+  );
+  const hasInspectorContent = showOwnLogForm || data.teammateLogs.length > 0;
+
   return (
-    <div className="page-enter space-y-4 sm:space-y-6">
-      <div className="flex items-center justify-between gap-2">
-        <Button
-          asChild
-          variant="ghost"
-          size="sm"
-          className="-ml-2 min-h-11 rounded-xl text-muted-foreground hover:text-foreground sm:min-h-9"
-        >
-          <Link href={backHref}>
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+    <div className="space-y-6">
+      {/* Compact Header */}
+      <header className="space-y-3 border-b border-border pb-4">
+        <div className="flex items-center justify-between gap-2">
+          <Link
+            href={backHref}
+            className="inline-flex h-9 items-center gap-1.5 rounded-md pr-2 text-xs font-medium text-muted-foreground transition-colors duration-120 active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-7 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             Timeline
           </Link>
-        </Button>
 
-        <div className="flex items-center gap-2">
-          <div className="inline-flex items-center rounded-xl border border-border/90 bg-surface shadow-[var(--shadow-card)]">
-            <Link
-              href={buildDayHref(prevDate, scope)}
-              aria-label="Previous day"
-              className="pressable inline-flex h-11 w-11 items-center justify-center rounded-l-xl text-muted-foreground hover:bg-subtle hover:text-foreground sm:h-9 sm:w-9"
-            >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            </Link>
-            <Link
-              href={buildDayHref(nextDate, scope)}
-              aria-label="Next day"
-              className="pressable inline-flex h-11 w-11 items-center justify-center rounded-r-xl border-l border-border/80 text-muted-foreground hover:bg-subtle hover:text-foreground sm:h-9 sm:w-9"
-            >
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
+          <div className="flex items-center gap-2">
+            <div className="inline-flex h-9 items-center rounded-md border border-border bg-canvas md:h-7">
+              <Link
+                href={buildDayHref(prevDate, scope)}
+                aria-label="Previous day"
+                className="inline-flex h-full w-9 items-center justify-center text-muted-foreground transition-colors duration-120 active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:w-7 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
+              >
+                <ChevronLeft className="h-4 w-4 md:h-3.5 md:w-3.5" aria-hidden="true" />
+              </Link>
+              <Link
+                href={buildDayHref(nextDate, scope)}
+                aria-label="Next day"
+                className="inline-flex h-full w-9 items-center justify-center border-l border-border text-muted-foreground transition-colors duration-120 active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:w-7 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
+              >
+                <ChevronRight className="h-4 w-4 md:h-3.5 md:w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+
+            <Button asChild size="sm">
+              <Link href={`/upload?date=${date}`}>
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                Upload
+              </Link>
+            </Button>
           </div>
-          <Button asChild size="sm" className="hidden md:inline-flex">
-            <Link href={`/upload?date=${date}`}>
-              <Upload className="h-4 w-4" aria-hidden="true" />
-              Upload
-            </Link>
-          </Button>
         </div>
-      </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex items-end justify-between gap-2 sm:block">
-          <div>
-            <p className="text-xs font-medium text-primary tabular-nums">
-              {ojtWeek ? `OJT Week ${ojtWeek}` : "Pre-OJT"}
-            </p>
-            <h1 className="mt-0.5 text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-[28px]">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="text-[20px] font-semibold leading-tight tracking-[-0.025em] text-foreground sm:text-xl">
               {formatDayHeading(date)}
             </h1>
+            <p className="mt-0.5 font-mono text-[11.5px] text-muted-foreground tabular-nums sm:text-xs">
+              {ojtWeek ? `OJT Week ${ojtWeek}` : "Pre-OJT"} ·{" "}
+              <strong className="font-medium text-foreground">
+                {data.totalRenderedHours.toFixed(1)}h
+              </strong>{" "}
+              · {data.allPhotos.length} photo
+              {data.allPhotos.length === 1 ? "" : "s"}
+            </p>
           </div>
 
-          <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-subtle px-3 font-mono text-xs font-semibold text-foreground tabular-nums sm:hidden">
-            <Clock3 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-            {data.totalRenderedHours.toFixed(1)} hrs
-          </span>
-        </div>
+          <div className="flex items-center gap-2">
+            <div className="inline-flex h-9 shrink-0 items-center rounded-md border border-border bg-canvas p-0.5 md:h-7">
+              <Link
+                href={buildDayHref(date, "mine")}
+                className={cn(
+                  "inline-flex h-full items-center rounded-sm px-2.5 text-xs font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  scope === "mine"
+                    ? "bg-subtle text-foreground"
+                    : "text-muted-foreground active:text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+                )}
+              >
+                My Docs
+              </Link>
+              <Link
+                href={buildDayHref(date, "team")}
+                className={cn(
+                  "inline-flex h-full items-center rounded-sm px-2.5 text-xs font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  scope === "team"
+                    ? "bg-subtle text-foreground"
+                    : "text-muted-foreground active:text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+                )}
+              >
+                All Team
+              </Link>
+            </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl bg-subtle p-1 dark:bg-field dark:ring-1 dark:ring-border/50">
-            <Link
-              href={buildDayHref(date, "mine")}
-              className={`pressable inline-flex h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 ${
-                scope === "mine"
-                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)] dark:bg-subtle"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <User className="h-3.5 w-3.5" aria-hidden="true" />
-              My Docs
-            </Link>
-            <Link
-              href={buildDayHref(date, "team")}
-              className={`pressable inline-flex h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 ${
-                scope === "team"
-                  ? "bg-surface text-foreground shadow-[var(--shadow-pill)] dark:bg-subtle"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Users className="h-3.5 w-3.5" aria-hidden="true" />
-              All Team
-            </Link>
+            {scope === "team" && data.members.length > 1 ? (
+              <DayMemberFilter
+                date={date}
+                memberId={resolvedMemberId}
+                members={data.members}
+              />
+            ) : null}
           </div>
-
-          {scope === "team" && data.members.length > 1 ? (
-            <DayMemberFilter
-              date={date}
-              memberId={resolvedMemberId}
-              members={data.members}
-            />
-          ) : null}
-
-          <span className="hidden h-9 items-center gap-1.5 rounded-full bg-subtle px-3.5 font-mono text-xs font-semibold text-foreground tabular-nums sm:inline-flex">
-            <Clock3 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-            {data.totalRenderedHours.toFixed(1)} hrs
-          </span>
         </div>
-      </div>
+      </header>
 
-      {!(scope === "team" && resolvedMemberId && resolvedMemberId !== user.id) ? (
-        <DailyLogForm
-          key={date}
-          logDate={date}
-          initialLog={data.ownLog}
-          defaultBreakMinutes={settings.default_break_minutes}
-        />
-      ) : null}
+      {/* Desktop 2-Column Inspector Split (Photos Left, Sticky Daily Log Right) */}
+      <div
+        className={cn(
+          "grid grid-cols-1 gap-8",
+          hasInspectorContent &&
+            "lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start",
+        )}
+      >
+        {/* Right Inspector Sidebar on Desktop (Top on Mobile with hairline separation) */}
+        {hasInspectorContent ? (
+          <aside className="order-1 space-y-6 border-b border-border pb-6 lg:sticky lg:top-6 lg:order-2 lg:border-b-0 lg:border-l lg:border-border lg:pb-0 lg:pl-6">
+            {showOwnLogForm ? (
+              <DailyLogForm
+                key={date}
+                logDate={date}
+                initialLog={data.ownLog}
+                defaultBreakMinutes={settings.default_break_minutes}
+              />
+            ) : null}
 
-      {data.teammateLogs.length > 0 ? (
-        <section className="space-y-2.5 sm:space-y-3">
-          <h2 className="text-sm font-semibold text-foreground">
-            Teammates ({data.teammateLogs.length})
-          </h2>
-          <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3">
-            {data.teammateLogs.map((log) => (
-              <article key={log.id} className="surface-card min-w-0 p-3.5 sm:p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="min-w-0 truncate text-sm font-semibold text-foreground">
-                    {log.authorName}
-                  </p>
-                  <span className="shrink-0 rounded-full bg-subtle px-2.5 py-0.5 font-mono text-xs font-semibold text-foreground tabular-nums">
-                    {log.rendered_hours.toFixed(1)} hrs
+            {data.teammateLogs.length > 0 ? (
+              <section
+                className={cn(
+                  "space-y-3",
+                  showOwnLogForm && "border-t border-border pt-5",
+                )}
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <h2 className="text-xs font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                    Teammates
+                  </h2>
+                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                    {data.teammateLogs.length}
                   </span>
                 </div>
-                {log.time_in && log.time_out ? (
-                  <p className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">
-                    {log.time_in.slice(0, 5)}–{log.time_out.slice(0, 5)} ·{" "}
-                    {log.break_minutes}m break
-                  </p>
-                ) : null}
-                {log.summary ? (
-                  <p className="mt-2 [overflow-wrap:anywhere] text-[13.5px] leading-relaxed text-muted-foreground">
-                    {log.summary}
-                  </p>
-                ) : null}
-              </article>
-            ))}
-          </div>
+                <div className="divide-y divide-border border-t border-border">
+                  {data.teammateLogs.map((log) => (
+                    <article key={log.id} className="py-3 first:pt-3 last:pb-0">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <p className="min-w-0 truncate text-[13px] font-medium text-foreground">
+                          {log.authorName}
+                        </p>
+                        <span className="shrink-0 font-mono text-xs font-medium text-foreground tabular-nums">
+                          {log.rendered_hours.toFixed(1)}h
+                        </span>
+                      </div>
+                      {log.time_in && log.time_out ? (
+                        <p className="mt-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+                          {log.time_in.slice(0, 5)}–{log.time_out.slice(0, 5)} ·{" "}
+                          {log.break_minutes}m break
+                        </p>
+                      ) : null}
+                      {log.summary ? (
+                        <p className="mt-1.5 [overflow-wrap:anywhere] text-xs leading-relaxed text-muted-foreground">
+                          {log.summary}
+                        </p>
+                      ) : null}
+                    </article>
+                  ))}
+                </div>
+              </section>
+            ) : null}
+          </aside>
+        ) : null}
+
+        {/* Left Main Pane: Hourly Photo Timeline */}
+        <section className="order-2 min-w-0 space-y-5 lg:order-1">
+          <HourTimeline
+            key={`${date}-${scope}-${resolvedMemberId ?? "all"}`}
+            initialPhotos={data.allPhotos}
+            currentUserId={user.id}
+            scope={scope}
+            date={date}
+            presetTags={settings.preset_tags}
+          />
         </section>
-      ) : null}
-
-      <section className="space-y-3 sm:space-y-4">
-        <div className="flex items-center justify-between gap-2 border-b border-border/75 pb-2">
-          <div className="flex items-baseline gap-2">
-            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">
-              Photos
-            </h2>
-            <span className="font-mono text-xs text-muted-foreground tabular-nums">
-              {data.allPhotos.length}
-            </span>
-          </div>
-          <Button asChild variant="outline" size="sm" className="md:hidden">
-            <Link href={`/upload?date=${date}`}>
-              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-              Add photos
-            </Link>
-          </Button>
-        </div>
-
-        <HourTimeline
-          key={`${date}-${scope}-${resolvedMemberId ?? "all"}`}
-          initialPhotos={data.allPhotos}
-          currentUserId={user.id}
-          scope={scope}
-          date={date}
-          presetTags={settings.preset_tags}
-        />
-      </section>
+      </div>
     </div>
   );
 }

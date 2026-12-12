@@ -385,7 +385,7 @@ export function PhotoLightbox({
         onClose();
       }}
       aria-label="Photo details"
-      className="fixed inset-0 m-0 h-dvh w-full max-h-none max-w-none overflow-y-auto rounded-none border-0 bg-zinc-950 p-0 text-zinc-50 shadow-2xl sm:inset-auto sm:m-auto sm:h-auto sm:max-h-[92dvh] sm:w-[min(96vw,56rem)] sm:rounded-2xl sm:border sm:border-border/80 sm:bg-surface sm:text-foreground"
+      className="fixed inset-0 m-0 h-dvh w-full max-h-none max-w-none overflow-y-auto rounded-none border-0 bg-zinc-950 p-0 text-zinc-50 sm:inset-auto sm:m-auto sm:h-auto sm:max-h-[92dvh] sm:w-[min(96vw,56rem)] sm:rounded-lg sm:border sm:border-border sm:bg-surface sm:text-foreground sm:shadow-[var(--shadow-popover)]"
     >
       {photo ? (
         <div className="flex min-h-full flex-col sm:min-h-0">
@@ -405,7 +405,7 @@ export function PhotoLightbox({
           <div
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
-            className="flex flex-1 items-center justify-center bg-zinc-950 p-2 [touch-action:pan-y_pinch-zoom] sm:max-h-[60dvh] sm:min-h-[260px] sm:flex-initial sm:p-4"
+            className="flex flex-1 items-center justify-center bg-zinc-950 p-0 [touch-action:pan-y_pinch-zoom] sm:max-h-[60dvh] sm:min-h-[260px] sm:flex-initial sm:p-4"
           >
             {displaySrc ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -415,20 +415,14 @@ export function PhotoLightbox({
                 alt={photo.caption || `Photo from ${photo.log_date}`}
                 decoding="async"
                 onError={() => {
-                  if (
-                    displaySrc === resolvedFullUrl &&
-                    photo.thumbUrl &&
-                    displaySrc !== photo.thumbUrl
-                  ) {
+                  if (displaySrc === resolvedFullUrl && photo.thumbUrl && displaySrc !== photo.thumbUrl) {
                     setFailedSrcById((prev) => ({ ...prev, [photo.id]: "full" }));
                     void requestFreshFullUrl(photo.id);
                   } else {
                     setFailedSrcById((prev) => ({ ...prev, [photo.id]: "all" }));
                   }
                 }}
-                className={`w-auto max-w-full rounded-lg object-contain sm:max-h-[56dvh] ${
-                  isEditing ? "max-h-[26dvh]" : "max-h-[58dvh]"
-                }`}
+                className={`w-auto max-w-full rounded-none object-contain sm:max-h-[56dvh] sm:rounded-lg ${isEditing ? "max-h-[24dvh]" : "max-h-[64dvh]"}`}
               />
             ) : (
               <div className="py-12 text-sm text-zinc-400">Image unavailable</div>
@@ -437,12 +431,15 @@ export function PhotoLightbox({
 
           {/* Caption + Thumb-Zone Controls */}
           <div
-            className={`shrink-0 space-y-3.5 px-4 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5 ${
+            className={`shrink-0 space-y-3.5 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5 ${
               isEditing
-                ? "mt-auto rounded-t-2xl bg-surface text-foreground shadow-[0_-8px_30px_rgb(0_0_0/0.35)] sm:mt-0 sm:rounded-none sm:shadow-none"
-                : "border-t border-white/10 bg-zinc-950 text-zinc-100 sm:border-border/80 sm:bg-surface sm:text-foreground"
+                ? "mt-auto rounded-t-2xl bg-surface text-foreground sm:mt-0 sm:rounded-none"
+                : "border-t border-white/10 bg-zinc-950 text-zinc-100 sm:border-border sm:bg-surface sm:text-foreground"
             }`}
           >
+            {isEditing ? (
+              <div aria-hidden="true" className="mx-auto -mt-0.5 mb-1 h-1 w-9 rounded-full bg-border sm:hidden" />
+            ) : null}
             {errorMessage && !isEditing ? (
               <div
                 role="alert"

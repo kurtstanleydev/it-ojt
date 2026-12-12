@@ -1,54 +1,56 @@
 export default function TimelineLoading() {
   return (
     <div
-      className="space-y-2.5 sm:space-y-5"
+      className="space-y-5"
       aria-busy="true"
       aria-label="Loading timeline"
     >
-      <div className="flex items-center justify-between gap-2.5">
-        <div className="space-y-1.5">
-          <div className="h-4 w-32 animate-pulse rounded bg-subtle" />
-          <div className="h-3.5 w-40 animate-pulse rounded bg-subtle/80 sm:w-48" />
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="h-11 w-24 animate-pulse rounded-xl bg-subtle sm:h-9" />
-          <div className="hidden h-9 w-24 animate-pulse rounded-xl bg-subtle md:block" />
-        </div>
-      </div>
-
-      <div className="rounded-xl border border-border/80 bg-surface/90 px-3 py-2 md:hidden">
-        <div className="flex items-center justify-between gap-2">
-          <div className="h-3.5 w-36 animate-pulse rounded bg-subtle" />
-          <div className="h-3.5 w-12 animate-pulse rounded bg-subtle" />
-        </div>
-        <div className="mt-1.5 h-1.5 w-full animate-pulse rounded-full bg-subtle" />
-      </div>
-
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <div className="h-13 w-44 animate-pulse rounded-xl bg-subtle sm:h-10" />
-          <div className="h-13 w-28 animate-pulse rounded-xl bg-subtle sm:h-10 sm:w-64" />
-        </div>
-        <div className="flex items-center gap-1.5 sm:hidden">
-          <div className="h-11 flex-1 animate-pulse rounded-xl bg-subtle" />
-          <div className="h-11 w-16 animate-pulse rounded-xl bg-subtle" />
-          <div className="h-11 w-11 animate-pulse rounded-xl bg-subtle" />
-        </div>
-      </div>
-
       <div className="space-y-3">
+        <div className="flex items-start justify-between gap-3 md:items-center">
+          <div className="space-y-1.5 md:flex md:items-center md:gap-2.5 md:space-y-0">
+            <div className="h-6 w-36 animate-pulse rounded-md bg-subtle" />
+            <div className="h-3.5 w-24 animate-pulse rounded bg-subtle/80 md:h-7 md:w-28 md:rounded-md" />
+          </div>
+          <div className="h-9 w-24 animate-pulse rounded-md bg-subtle md:h-7.5" />
+        </div>
+
+        <div className="flex items-center justify-between gap-2 md:hidden">
+          <div className="h-9 w-32 animate-pulse rounded-md bg-subtle" />
+          <div className="flex items-center gap-1.5">
+            <div className="h-9 w-24 animate-pulse rounded-md bg-subtle" />
+            <div className="h-9 w-10 animate-pulse rounded-md bg-subtle" />
+          </div>
+        </div>
+
+        <div className="-mx-4 flex items-center justify-between border-b border-border px-4 pb-2 sm:mx-0 sm:px-0">
+          <div className="flex items-center gap-5 md:gap-4">
+            <div className="h-5 w-16 animate-pulse rounded bg-subtle" />
+            <div className="h-5 w-16 animate-pulse rounded bg-subtle" />
+          </div>
+          <div className="hidden items-center gap-2 md:flex">
+            <div className="h-7 w-24 animate-pulse rounded-md bg-subtle" />
+            <div className="h-7 w-16 animate-pulse rounded-md bg-subtle" />
+          </div>
+        </div>
+      </div>
+
+      <div className="divide-y divide-border border-t border-border">
         {[0, 1, 2].map((item) => (
-          <div key={item} className="surface-card p-4 sm:p-5">
+          <div key={item} className="space-y-2.5 py-4">
             <div className="flex items-center justify-between gap-4">
               <div className="h-4 w-40 animate-pulse rounded bg-subtle" />
-              <div className="h-5 w-20 animate-pulse rounded-full bg-subtle" />
+              <div className="h-3.5 w-16 animate-pulse rounded bg-subtle sm:w-24" />
             </div>
-            <div className="mt-2.5 h-3.5 w-2/3 animate-pulse rounded bg-subtle/75" />
-            <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div className="h-3.5 w-2/3 animate-pulse rounded bg-subtle/80" />
+            <div className="grid grid-cols-3 gap-1.5 pt-1 sm:grid-cols-4 sm:gap-2 md:grid-cols-5">
               {[0, 1, 2, 3].map((thumb) => (
                 <div
                   key={thumb}
-                  className="aspect-[4/3] animate-pulse rounded-xl bg-subtle"
+                  className={
+                    thumb === 3
+                      ? "hidden aspect-square animate-pulse rounded-md bg-subtle sm:block sm:aspect-[4/3]"
+                      : "aspect-square animate-pulse rounded-md bg-subtle sm:aspect-[4/3]"
+                  }
                 />
               ))}
             </div>

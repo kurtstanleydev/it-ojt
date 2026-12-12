@@ -45,8 +45,8 @@ export function PhotoLightboxFooter({
   return (
     <>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 space-y-2">
-          <p className="[overflow-wrap:anywhere] text-sm text-zinc-100 sm:text-foreground">
+        <div className="min-w-0 space-y-1.5">
+          <p className="[overflow-wrap:anywhere] text-[13px] text-zinc-100 sm:text-foreground">
             {photo.caption || (
               <span className="text-zinc-400 sm:text-muted-foreground">
                 No caption
@@ -58,7 +58,7 @@ export function PhotoLightboxFooter({
               {photo.tags.map((item) => (
                 <span
                   key={item}
-                  className="rounded-md border border-white/15 bg-white/10 px-2 py-0.5 text-xs font-medium text-zinc-200 sm:border-border sm:bg-secondary sm:text-muted-foreground"
+                  className="rounded-sm border border-white/15 bg-white/10 px-1.5 py-0.5 text-[11px] font-medium text-zinc-200 sm:border-border sm:bg-subtle sm:text-muted-foreground"
                 >
                   {item}
                 </span>
@@ -69,7 +69,7 @@ export function PhotoLightboxFooter({
 
         {/* Desktop Owner Actions */}
         {isOwner ? (
-          <div className="hidden shrink-0 flex-wrap items-center gap-2 sm:flex">
+          <div className="hidden shrink-0 flex-wrap items-center gap-1.5 sm:flex">
             {confirmingDelete ? (
               <>
                 <Button
@@ -78,7 +78,6 @@ export function PhotoLightboxFooter({
                   size="sm"
                   onClick={onCancelDelete}
                   disabled={isMutating}
-                  className="min-h-9"
                 >
                   Cancel
                 </Button>
@@ -88,15 +87,14 @@ export function PhotoLightboxFooter({
                   size="sm"
                   onClick={onConfirmDelete}
                   disabled={isMutating}
-                  className="min-h-9"
                 >
                   {isMutating ? (
                     <Loader2
-                      className="h-4 w-4 animate-spin"
+                      className="h-3.5 w-3.5 animate-spin"
                       aria-hidden="true"
                     />
                   ) : (
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
                   Delete photo
                 </Button>
@@ -108,7 +106,6 @@ export function PhotoLightboxFooter({
                   variant="outline"
                   size="sm"
                   onClick={onEdit}
-                  className="min-h-9"
                 >
                   <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                   Edit
@@ -118,7 +115,7 @@ export function PhotoLightboxFooter({
                   variant="outline"
                   size="sm"
                   onClick={onRequestDelete}
-                  className="min-h-9 text-destructive hover:text-destructive"
+                  className="text-destructive hover:text-destructive"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   Delete
@@ -131,13 +128,13 @@ export function PhotoLightboxFooter({
 
       {/* Mobile Thumb-Zone Action Bar */}
       <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-3 sm:hidden">
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             disabled={activeIndex === null || activeIndex <= 0}
             onClick={() => onStep(-1)}
             aria-label="Previous photo"
-            className="pressable inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 disabled:opacity-35"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white transition-colors duration-120 active:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 disabled:opacity-30"
           >
             <ChevronLeft className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -146,20 +143,20 @@ export function PhotoLightboxFooter({
             disabled={activeIndex === null || activeIndex >= totalPhotos - 1}
             onClick={() => onStep(1)}
             aria-label="Next photo"
-            className="pressable inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 disabled:opacity-35"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white transition-colors duration-120 active:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 disabled:opacity-30"
           >
             <ChevronRight className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           {confirmingDelete && isOwner ? (
             <>
               <button
                 type="button"
                 onClick={onCancelDelete}
                 disabled={isMutating}
-                className="pressable inline-flex h-11 items-center rounded-xl border border-white/20 bg-white/10 px-3 text-xs font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+                className="inline-flex h-11 items-center rounded-lg border border-white/20 bg-white/10 px-3.5 text-xs font-medium text-white transition-colors duration-120 active:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
               >
                 Cancel
               </button>
@@ -167,15 +164,15 @@ export function PhotoLightboxFooter({
                 type="button"
                 onClick={onConfirmDelete}
                 disabled={isMutating}
-                className="pressable inline-flex h-11 items-center gap-1.5 rounded-xl bg-destructive px-3 text-xs font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+                className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-destructive px-3.5 text-xs font-semibold text-white transition-opacity duration-120 active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
               >
                 {isMutating ? (
                   <Loader2
-                    className="h-4 w-4 animate-spin"
+                    className="h-3.5 w-3.5 animate-spin"
                     aria-hidden="true"
                   />
                 ) : (
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
                 Confirm
               </button>
@@ -187,7 +184,7 @@ export function PhotoLightboxFooter({
                   type="button"
                   onClick={onDownload}
                   aria-label="Download photo"
-                  className="pressable inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white transition-colors duration-120 active:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
                 >
                   <Download className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -198,7 +195,7 @@ export function PhotoLightboxFooter({
                     type="button"
                     onClick={onEdit}
                     aria-label="Edit photo"
-                    className="pressable inline-flex h-11 items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3.5 text-xs font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+                    className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3.5 text-xs font-medium text-white transition-colors duration-120 active:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
                   >
                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                     Edit
@@ -207,7 +204,7 @@ export function PhotoLightboxFooter({
                     type="button"
                     onClick={onRequestDelete}
                     aria-label="Delete photo"
-                    className="pressable inline-flex h-11 w-11 items-center justify-center rounded-xl border border-red-400/35 bg-red-500/15 text-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-red-400/35 bg-red-500/15 text-red-300 transition-colors duration-120 active:bg-red-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
