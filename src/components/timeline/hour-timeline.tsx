@@ -42,6 +42,7 @@ export function HourTimeline({
   const [activePhotoId, setActivePhotoId] = useState<string | null>(null);
   const [isSelecting, setIsSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [jumpedHour, setJumpedHour] = useState<number | null>(null);
 
   const photos = useMemo(() => {
     if (optimisticState.source !== initialPhotos) {
@@ -188,9 +189,57 @@ export function HourTimeline({
     );
   }
 
+  function jumpToHour(hour: number) {
+    setJumpedHour(hour);
+    const el = document.getElementById(`hour-bucket-${hour}`);
+    if (!el) return;
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    el.scrollIntoView({
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+      block: "start",
+    });
+  }
+
   return (
     <>
-      <div className="space-y-5">
+      <div className="space-y-4 sm:space-y-5">
+        {/* Quick Hour Jump Pills when a day has 3+ hour buckets */}
+        {hourBuckets.length >= 3 && !isSelecting ? (
+          <nav
+            aria-label="Jump to hour"
+            className="no-scrollbar -mx-4 flex items-center gap-1.5 overflow-x-auto px-4 py-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+          >
+            {hourBuckets.map((bucket) => {
+              const active = jumpedHour === bucket.hour;
+              return (
+                <button
+                  key={bucket.hour}
+                  type="button"
+                  onClick={() => jumpToHour(bucket.hour)}
+                  className={cn(
+                    "inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-2.5 font-mono text-[11.5px] font-medium tabular-nums transition-[transform,color,background-color,border-color] duration-150 ease-[var(--ease-out)] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7",
+                    active
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border bg-surface text-foreground active:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/30",
+                  )}
+                >
+                  <span>{bucket.label}</span>
+                  <span
+                    className={cn(
+                      "text-[10px]",
+                      active ? "opacity-75" : "text-muted-foreground",
+                    )}
+                  >
+                    {bucket.photos.length}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+        ) : null}
+
         {ownedPhotos.length > 0 ? (
           isSelecting ? (
             <BulkPhotoToolbar
@@ -233,7 +282,11 @@ export function HourTimeline({
 
         <div className="space-y-7">
         {hourBuckets.map((bucket, bucketIndex) => (
-          <section key={bucket.hour} className="space-y-3">
+          <section
+            key={bucket.hour}
+            id={`hour-bucket-${bucket.hour}`}
+            className="scroll-mt-20 space-y-3 md:scroll-mt-8"
+          >
             <div className="flex items-center gap-3">
               <span className="font-mono text-xs font-semibold text-foreground tabular-nums">
                 {bucket.label}

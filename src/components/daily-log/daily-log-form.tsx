@@ -15,12 +15,20 @@ import { Label } from "@/components/ui/label";
 import { calculateRenderedHours } from "@/lib/time";
 import type { DailyLogSummaryItem } from "@/lib/timeline/grouping";
 
+export interface SavedDailyLogValues {
+  time_in: string | null;
+  time_out: string | null;
+  break_minutes: number;
+  rendered_hours: number;
+  summary: string;
+}
+
 interface DailyLogFormProps {
   logDate: string;
   initialLog: DailyLogSummaryItem | null;
   defaultBreakMinutes?: number;
   defaultCollapsed?: boolean;
-  onSaved?: () => void;
+  onSaved?: (saved: SavedDailyLogValues) => void;
 }
 
 function toHtmlTimeInput(value: string | null | undefined): string {
@@ -173,7 +181,13 @@ export function DailyLogForm({
       setStatusMessage(`Saved · ${savedHours.toFixed(1)}h`);
       setIsSaving(false);
       router.refresh();
-      onSaved?.();
+      onSaved?.({
+        time_in: timeIn || null,
+        time_out: timeOut || null,
+        break_minutes: Number(breakMinutes || 0),
+        rendered_hours: savedHours,
+        summary: trimmedSummary,
+      });
     } catch {
       setErrorMessage("Network error while saving.");
       setIsSaving(false);

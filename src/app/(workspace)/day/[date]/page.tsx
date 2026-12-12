@@ -2,12 +2,14 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  Plus,
   Upload,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { DailyLogForm } from "@/components/daily-log/daily-log-form";
+import { DayLogMobileCard } from "@/components/daily-log/day-log-mobile-card";
 import { DayMemberFilter } from "@/components/timeline/day-member-filter";
 import { HourTimeline } from "@/components/timeline/hour-timeline";
 import { Button } from "@/components/ui/button";
@@ -120,34 +122,118 @@ export default async function DayDetailPage({
   );
   const hasInspectorContent = showOwnLogForm || data.teammateLogs.length > 0;
 
+  const fullHeading = formatDayHeading(date);
+  const compactDateLabel = fullHeading.includes(", ")
+    ? fullHeading.split(", ")[1] ?? fullHeading
+    : fullHeading;
+
   return (
-    <div className="space-y-6">
-      {/* Compact Header */}
-      <header className="space-y-3 border-b border-border pb-4">
+    <div className="space-y-4 sm:space-y-6">
+      {/* Unified Mobile Header (Day One / Apple Health style: 1-row nav + scope bar) */}
+      <header className="space-y-2.5 sm:hidden">
         <div className="flex items-center justify-between gap-2">
           <Link
             href={backHref}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md pr-2 text-xs font-medium text-muted-foreground transition-colors duration-120 active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-7 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
+            aria-label={cameFromFolders ? "Back to Folders" : "Back to Timeline"}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-foreground transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] active:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          </Link>
+
+          <div className="inline-flex h-9 min-w-0 flex-1 items-center justify-between overflow-hidden rounded-full border border-border bg-surface">
+            <Link
+              href={buildDayHref(prevDate, scope)}
+              aria-label="Previous day"
+              className="inline-flex h-full w-9 shrink-0 items-center justify-center text-muted-foreground transition-colors active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <div className="min-w-0 px-1 text-center">
+              <h1 className="truncate text-[13.5px] font-semibold leading-tight tracking-[-0.015em] text-foreground">
+                {compactDateLabel}
+              </h1>
+              <p className="truncate font-mono text-[10px] leading-tight text-muted-foreground tabular-nums">
+                {ojtWeek ? `Week ${ojtWeek}` : "Pre-OJT"} ·{" "}
+                {data.totalRenderedHours.toFixed(1)}h · {data.allPhotos.length}{" "}
+                photo{data.allPhotos.length === 1 ? "" : "s"}
+              </p>
+            </div>
+            <Link
+              href={buildDayHref(nextDate, scope)}
+              aria-label="Next day"
+              className="inline-flex h-full w-9 shrink-0 items-center justify-center text-muted-foreground transition-colors active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+
+          <Link
+            href={`/upload?date=${date}`}
+            aria-label={`Upload photos for ${fullHeading}`}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-[inset_0_1px_0_0_rgb(255_255_255/0.2)] transition-[transform,opacity] duration-150 ease-[var(--ease-out)] active:scale-[0.94] active:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Plus className="h-4.5 w-4.5" aria-hidden="true" />
+          </Link>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="grid h-8 flex-1 grid-cols-2 items-center rounded-lg bg-subtle/80 p-0.5">
+            <Link
+              href={buildDayHref(date, "mine")}
+              className={cn(
+                "inline-flex h-full items-center justify-center rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                scope === "mine" ? "seg-active" : "text-muted-foreground",
+              )}
+            >
+              My Docs
+            </Link>
+            <Link
+              href={buildDayHref(date, "team")}
+              className={cn(
+                "inline-flex h-full items-center justify-center rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                scope === "team" ? "seg-active" : "text-muted-foreground",
+              )}
+            >
+              All Team
+            </Link>
+          </div>
+
+          {scope === "team" && data.members.length > 1 ? (
+            <DayMemberFilter
+              date={date}
+              memberId={resolvedMemberId}
+              members={data.members}
+            />
+          ) : null}
+        </div>
+      </header>
+
+      {/* Desktop Header */}
+      <header className="hidden space-y-3 border-b border-border pb-4 sm:block">
+        <div className="flex items-center justify-between gap-2">
+          <Link
+            href={backHref}
+            className="inline-flex h-7 items-center gap-1.5 rounded-md pr-2 text-xs font-medium text-muted-foreground transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             {cameFromFolders ? "Folders" : "Timeline"}
           </Link>
 
           <div className="flex items-center gap-2">
-            <div className="inline-flex h-9 items-center rounded-md border border-border bg-canvas md:h-7">
+            <div className="inline-flex h-7 items-center rounded-md border border-border bg-canvas">
               <Link
                 href={buildDayHref(prevDate, scope)}
                 aria-label="Previous day"
-                className="inline-flex h-full w-9 items-center justify-center text-muted-foreground transition-colors duration-120 active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:w-7 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
+                className="inline-flex h-full w-7 items-center justify-center text-muted-foreground transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
               >
-                <ChevronLeft className="h-4 w-4 md:h-3.5 md:w-3.5" aria-hidden="true" />
+                <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
               <Link
                 href={buildDayHref(nextDate, scope)}
                 aria-label="Next day"
-                className="inline-flex h-full w-9 items-center justify-center border-l border-border text-muted-foreground transition-colors duration-120 active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:w-7 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
+                className="inline-flex h-full w-7 items-center justify-center border-l border-border text-muted-foreground transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
               >
-                <ChevronRight className="h-4 w-4 md:h-3.5 md:w-3.5" aria-hidden="true" />
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
 
@@ -160,12 +246,12 @@ export default async function DayDetailPage({
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-[20px] font-semibold leading-tight tracking-[-0.025em] text-foreground sm:text-xl">
-              {formatDayHeading(date)}
+            <h1 className="text-xl font-semibold leading-tight tracking-[-0.025em] text-foreground">
+              {fullHeading}
             </h1>
-            <p className="mt-0.5 font-mono text-[11.5px] text-muted-foreground tabular-nums sm:text-xs">
+            <p className="mt-0.5 font-mono text-xs text-muted-foreground tabular-nums">
               {ojtWeek ? `OJT Week ${ojtWeek}` : "Pre-OJT"} ·{" "}
               <strong className="font-medium text-foreground">
                 {data.totalRenderedHours.toFixed(1)}h
@@ -176,14 +262,14 @@ export default async function DayDetailPage({
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="inline-flex h-9 shrink-0 items-center rounded-lg bg-subtle/80 p-0.5 md:h-8">
+            <div className="inline-flex h-8 shrink-0 items-center rounded-lg bg-subtle/80 p-0.5">
               <Link
                 href={buildDayHref(date, "mine")}
                 className={cn(
                   "inline-flex h-full items-center rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   scope === "mine"
                     ? "seg-active"
-                    : "text-muted-foreground active:text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+                    : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
                 )}
               >
                 My Docs
@@ -194,7 +280,7 @@ export default async function DayDetailPage({
                   "inline-flex h-full items-center rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   scope === "team"
                     ? "seg-active"
-                    : "text-muted-foreground active:text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+                    : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
                 )}
               >
                 All Team
@@ -212,17 +298,29 @@ export default async function DayDetailPage({
         </div>
       </header>
 
+      {/* Mobile & Tablet Compact Shift Strip (edits inside bottom sheet so photos stay above the fold) */}
+      {hasInspectorContent ? (
+        <DayLogMobileCard
+          key={`mobile-${date}`}
+          logDate={date}
+          initialLog={data.ownLog}
+          defaultBreakMinutes={settings.default_break_minutes}
+          teammateLogs={data.teammateLogs}
+          showOwnLog={showOwnLogForm}
+        />
+      ) : null}
+
       {/* Desktop 2-Column Inspector Split (Photos Left, Sticky Daily Log Right) */}
       <div
         className={cn(
-          "grid grid-cols-1 gap-8",
+          "grid grid-cols-1 gap-6 lg:gap-8",
           hasInspectorContent &&
             "lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start",
         )}
       >
-        {/* Right Inspector Sidebar on Desktop (Top Card on Mobile) */}
+        {/* Right Inspector Sidebar on Desktop */}
         {hasInspectorContent ? (
-          <aside className="order-1 space-y-4 lg:sticky lg:top-6 lg:order-2">
+          <aside className="hidden space-y-4 lg:sticky lg:top-6 lg:order-2 lg:block">
             {showOwnLogForm ? (
               <div className="rounded-xl border border-border bg-surface p-4">
                 <DailyLogForm
@@ -275,7 +373,7 @@ export default async function DayDetailPage({
         ) : null}
 
         {/* Left Main Pane: Hourly Photo Timeline */}
-        <section className="order-2 min-w-0 space-y-5 lg:order-1">
+        <section className="min-w-0 space-y-5 lg:order-1">
           <HourTimeline
             key={`${date}-${scope}-${resolvedMemberId ?? "all"}`}
             initialPhotos={data.allPhotos}
