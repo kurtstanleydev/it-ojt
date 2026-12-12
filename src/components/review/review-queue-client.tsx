@@ -1,26 +1,17 @@
 "use client";
 
-import {
-  AlertCircle,
-  Check,
-  CheckCheck,
-  ExternalLink,
-  Loader2,
-  X,
-} from "lucide-react";
+import { AlertCircle, CheckCheck, Loader2, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { ReviewItemCard } from "@/components/review/review-item-card";
+import { ReviewPhotoDialog } from "@/components/review/review-photo-dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { PhotoImage } from "@/components/ui/photo-image";
 import { fetchSignedFullUrls } from "@/lib/media/download-photo";
 import type {
   ReviewQueuePageData,
   ReviewQueuePhotoItem,
 } from "@/lib/photos/review-service";
-import { toManilaDateParts } from "@/lib/time";
-import { formatDayHeading } from "@/lib/timeline/grouping";
 import { cn } from "@/lib/utils";
 import type { PhotoApprovalStatus } from "@/types/database.types";
 
@@ -38,6 +29,7 @@ export function ReviewQueueClient({ initialData }: ReviewQueueClientProps) {
   const router = useRouter();
   const [items, setItems] = useState<ReviewQueuePhotoItem[]>(initialData.items);
   const [counts, setCounts] = useState(initialData.counts);
+  const [authorFilter, setAuthorFilter] = useState<string>("");
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
   const [isApprovingAll, setIsApprovingAll] = useState(false);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
@@ -49,22 +41,36 @@ export function ReviewQueueClient({ initialData }: ReviewQueueClientProps) {
   const [signedFullById, setSignedFullById] = useState<Record<string, string>>(
     {},
   );
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
+
+  const authorOptions = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; count: number }>();
+    for (const item of items) {
+      const existing = map.get(item.user_id);
+      if (existing) existing.count += 1;
+      else
+        map.set(item.user_id, {
+          id: item.user_id,
+          name: item.authorName,
+          count: 1,
+        });
+    }
+    return Array.from(map.values()).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+  }, [items]);
+
+  const visibleItems = useMemo(
+    () =>
+      authorFilter ? items.filter((i) => i.user_id === authorFilter) : items,
+    [items, authorFilter],
+  );
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) {
-      return;
-    }
-    if (previewPhoto && !dialog.open) {
-      dialog.showModal();
-    } else if (!previewPhoto && dialog.open) {
-      dialog.close();
-    }
-  }, [previewPhoto]);
-
-  useEffect(() => {
-    if (!previewPhoto || previewPhoto.fullUrl || signedFullById[previewPhoto.id]) {
+    if (
+      !previewPhoto ||
+      previewPhoto.fullUrl ||
+      signedFullById[previewPhoto.id]
+    ) {
       return;
     }
     const controller = new AbortController();
@@ -83,15 +89,11 @@ export function ReviewQueueClient({ initialData }: ReviewQueueClientProps) {
     decision: "approved" | "rejected",
     reviewNote = "",
   ) {
-    if (photoIds.length === 0) {
-      return;
-    }
+    if (photoIds.length === 0) return;
     setErrorMessage("");
     setBusyIds((prev) => {
       const next = new Set(prev);
-      for (const id of photoIds) {
-        next.add(id);
-      }
+      for (const id of photoIds) next.add(id);
       return next;
     });
 
@@ -135,21 +137,17 @@ export function ReviewQueueClient({ initialData }: ReviewQueueClientProps) {
     } finally {
       setBusyIds((prev) => {
         const next = new Set(prev);
-        for (const id of photoIds) {
-          next.delete(id);
-        }
+        for (const id of photoIds) next.delete(id);
         return next;
       });
     }
   }
 
   async function handleApproveAllPending() {
-    if (initialData.activeTab !== "pending" || items.length === 0) {
-      return;
-    }
+    if (initialData.activeTab !== "pending" || visibleItems.length === 0) return;
     setIsApprovingAll(true);
     await submitDecision(
-      items.slice(0, 100).map((item) => item.id),
+      visibleItems.slice(0, 100).map((item) => item.id),
       "approved",
     );
     setIsApprovingAll(false);
@@ -162,306 +160,163 @@ export function ReviewQueueClient({ initialData }: ReviewQueueClientProps) {
     : undefined;
 
   return (
-    <div className="space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-3">
+    <div className="w-full space-y-4 sm:space-y-5">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:border-b sm:border-border sm:pb-4">
         <div>
-          <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-foreground sm:text-xl">
-            Documentation Review
+          <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-foreground">
+            Review Queue
           </h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Approve intern uploads before they appear in official team docs,
-            reports, and supervisor share links.
+          <p className="mt-0.5 hidden text-xs text-muted-foreground sm:block">
+            Approve intern documentation photos before they appear in official
+            team docs, reports, and supervisor share links.
           </p>
         </div>
 
-        {initialData.activeTab === "pending" && items.length > 0 ? (
+        {initialData.activeTab === "pending" && visibleItems.length > 0 ? (
           <Button
             type="button"
             size="sm"
             disabled={isApprovingAll}
             onClick={() => void handleApproveAllPending()}
+            className="h-9 w-full sm:h-8 sm:w-auto"
           >
             {isApprovingAll ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
             ) : (
               <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
             )}
-            Approve all ({items.length})
+            Approve all ({visibleItems.length})
           </Button>
         ) : null}
       </header>
 
-      <div
-        role="tablist"
-        aria-label="Review status"
-        className="-mx-4 flex items-center gap-5 border-b border-border px-4 sm:mx-0 sm:px-0"
+      {/* Unified Status Segmented Control Card */}
+      <section
+        aria-label="Review queue filters"
+        className="rounded-xl border border-border bg-surface p-2.5 sm:p-3"
       >
-        {TABS.map(({ id, label }) => {
-          const active = initialData.activeTab === id;
-          const count = counts[id];
-          return (
-            <Link
-              key={id}
-              href={id === "pending" ? "/review" : `/review?status=${id}`}
-              role="tab"
-              aria-selected={active}
-              className={cn(
-                "relative -mb-px inline-flex h-10 items-center gap-1.5 border-b-2 text-[13.5px] font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-9 md:text-[13px]",
-                active
-                  ? "border-primary text-foreground"
-                  : "border-transparent text-muted-foreground active:text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
-              )}
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div
+            role="tablist"
+            aria-label="Review status"
+            className="grid grid-cols-3 rounded-lg bg-subtle/80 p-0.5 sm:inline-flex"
+          >
+            {TABS.map(({ id, label }) => {
+              const active = initialData.activeTab === id;
+              const count = counts[id];
+              return (
+                <Link
+                  key={id}
+                  href={id === "pending" ? "/review" : `/review?status=${id}`}
+                  role="tab"
+                  aria-selected={active}
+                  className={cn(
+                    "inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    active
+                      ? "seg-active"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <span>{label}</span>
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.5 font-mono text-[10.5px] leading-none tabular-nums",
+                      active && id === "pending" && count > 0
+                        ? "bg-accent-soft text-primary"
+                        : "bg-subtle text-muted-foreground",
+                    )}
+                  >
+                    {count}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+
+          {authorOptions.length > 1 ? (
+            <select
+              aria-label="Filter submissions by intern"
+              value={authorFilter}
+              onChange={(e) => setAuthorFilter(e.target.value)}
+              className="select-field h-8 w-full rounded-lg border border-border bg-input px-2.5 text-base font-medium text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/15 sm:w-auto sm:text-xs"
             >
-              <span>{label}</span>
-              <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                {count}
-              </span>
-            </Link>
-          );
-        })}
-      </div>
+              <option value="">All interns ({items.length})</option>
+              {authorOptions.map((author) => (
+                <option key={author.id} value={author.id}>
+                  {author.name} ({author.count})
+                </option>
+              ))}
+            </select>
+          ) : null}
+        </div>
+      </section>
 
       {errorMessage ? (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+          className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-xs text-destructive"
         >
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>{errorMessage}</span>
         </div>
       ) : null}
 
-      {items.length === 0 ? (
-        <div className="py-16 text-center">
-          <p className="text-sm font-medium text-foreground">
+      {visibleItems.length === 0 ? (
+        <div className="flex flex-col items-center rounded-xl border border-dashed border-border bg-surface/50 px-6 py-12 text-center">
+          <span
+            aria-hidden="true"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-subtle text-muted-foreground"
+          >
+            <ShieldCheck className="h-4.5 w-4.5" />
+          </span>
+          <p className="mt-3 text-sm font-medium text-foreground">
             {initialData.activeTab === "pending"
               ? "All caught up"
               : initialData.activeTab === "rejected"
                 ? "No rejected photos"
                 : "No approved photos yet"}
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-1 max-w-xs text-xs text-muted-foreground">
             {initialData.activeTab === "pending"
-              ? "New intern uploads will show up here for approval."
-              : "Switch tabs above to inspect other documentation statuses."}
+              ? "New intern uploads will show up here for approval before appearing in reports or team docs."
+              : "Switch tabs above to inspect other submission statuses."}
           </p>
         </div>
       ) : (
-        <div className="divide-y divide-border">
-          {items.map((item) => {
-            const { timeHHmm } = toManilaDateParts(item.captured_at);
-            const timeLabel = `${timeHHmm.slice(0, 2)}:${timeHHmm.slice(2, 4)}`;
-            const isBusy = busyIds.has(item.id);
-            const isRejectFormOpen = rejectingId === item.id;
-
-            return (
-              <article
-                key={item.id}
-                className="flex flex-col gap-3.5 py-4 first:pt-1 sm:flex-row sm:items-start"
-              >
-                <button
-                  type="button"
-                  onClick={() => setPreviewPhoto(item)}
-                  className="group relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-border/75 bg-subtle text-left transition-opacity duration-120 active:opacity-80 sm:w-48 sm:shrink-0"
-                >
-                  <PhotoImage
-                    src={item.thumbUrl}
-                    alt={item.caption || `Upload by ${item.authorName}`}
-                    loading="lazy"
-                    decoding="async"
-                  />
-                  <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-zinc-950/70 px-1.5 py-0.5 font-mono text-[10px] font-medium text-white backdrop-blur-[2px] tabular-nums">
-                    {timeLabel}
-                  </span>
-                </button>
-
-                <div className="min-w-0 flex-1 space-y-2">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                      <p className="text-sm font-semibold text-foreground">
-                        {item.authorName}
-                      </p>
-                      <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                        {formatDayHeading(item.log_date)} · {timeLabel} PHT
-                      </span>
-                    </div>
-
-                    <Link
-                      href={`/day/${item.log_date}?scope=team&member=${encodeURIComponent(item.user_id)}`}
-                      className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                    >
-                      Open day
-                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                    </Link>
-                  </div>
-
-                  {item.caption ? (
-                    <p className="[overflow-wrap:anywhere] text-[13px] leading-relaxed text-foreground">
-                      {item.caption}
-                    </p>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">No photo note</p>
-                  )}
-
-                  {item.tags.length > 0 ? (
-                    <p className="font-mono text-[11px] text-muted-foreground">
-                      {item.tags.join(" · ")}
-                    </p>
-                  ) : null}
-
-                  {item.review_note && item.status === "rejected" ? (
-                    <p className="rounded-md border border-destructive/25 bg-destructive/5 px-2.5 py-1.5 text-xs text-destructive">
-                      Rejection note: {item.review_note}
-                    </p>
-                  ) : null}
-
-                  {isRejectFormOpen ? (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        void submitDecision(
-                          [item.id],
-                          "rejected",
-                          rejectNote.trim(),
-                        );
-                      }}
-                      className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center"
-                    >
-                      <Input
-                        type="text"
-                        maxLength={400}
-                        value={rejectNote}
-                        onChange={(e) => setRejectNote(e.target.value)}
-                        placeholder="Optional note for the intern (e.g. blurry, wrong date)…"
-                        className="h-9 flex-1 text-base sm:h-8 sm:text-xs"
-                        autoFocus
-                      />
-                      <div className="flex items-center gap-1.5">
-                        <Button
-                          type="submit"
-                          variant="destructive"
-                          size="sm"
-                          disabled={isBusy}
-                        >
-                          {isBusy ? (
-                            <Loader2
-                              className="h-3.5 w-3.5 animate-spin"
-                              aria-hidden="true"
-                            />
-                          ) : null}
-                          Confirm reject
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            setRejectingId(null);
-                            setRejectNote("");
-                          }}
-                        >
-                          Cancel
-                        </Button>
-                      </div>
-                    </form>
-                  ) : (
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      {item.status !== "approved" ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={isBusy}
-                          onClick={() =>
-                            void submitDecision([item.id], "approved")
-                          }
-                        >
-                          {isBusy ? (
-                            <Loader2
-                              className="h-3.5 w-3.5 animate-spin"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                          )}
-                          Approve
-                        </Button>
-                      ) : null}
-
-                      {item.status !== "rejected" ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={isBusy}
-                          onClick={() => {
-                            setRejectingId(item.id);
-                            setRejectNote(item.review_note || "");
-                          }}
-                          className="text-destructive hover:text-destructive"
-                        >
-                          <X className="h-3.5 w-3.5" aria-hidden="true" />
-                          Reject
-                        </Button>
-                      ) : null}
-                    </div>
-                  )}
-                </div>
-              </article>
-            );
-          })}
+        <div className="space-y-3">
+          {visibleItems.map((item) => (
+            <ReviewItemCard
+              key={item.id}
+              item={item}
+              isBusy={busyIds.has(item.id)}
+              isRejectFormOpen={rejectingId === item.id}
+              rejectNote={rejectNote}
+              onRejectNoteChange={setRejectNote}
+              onOpenPreview={() => setPreviewPhoto(item)}
+              onApprove={() => void submitDecision([item.id], "approved")}
+              onOpenRejectForm={() => {
+                setRejectingId(item.id);
+                setRejectNote(item.review_note || "");
+              }}
+              onCancelReject={() => {
+                setRejectingId(null);
+                setRejectNote("");
+              }}
+              onConfirmReject={() =>
+                void submitDecision([item.id], "rejected", rejectNote.trim())
+              }
+            />
+          ))}
         </div>
       )}
 
-      {/* Full-Resolution Inspection Dialog */}
-      <dialog
-        ref={dialogRef}
-        {...({ closedby: "any" } as Record<string, string>)}
+      <ReviewPhotoDialog
+        photo={previewPhoto}
+        previewSrc={previewSrc}
+        isBusy={previewPhoto ? busyIds.has(previewPhoto.id) : false}
+        onApprove={(photoId) => void submitDecision([photoId], "approved")}
         onClose={() => setPreviewPhoto(null)}
-        aria-label="Inspect submitted photo"
-        className="fixed inset-0 m-0 h-dvh w-full max-h-none max-w-none overflow-y-auto rounded-none border-0 bg-zinc-950 p-0 text-zinc-50 sm:inset-auto sm:m-auto sm:h-auto sm:max-h-[90dvh] sm:w-[min(94vw,52rem)] sm:rounded-lg sm:border sm:border-border sm:bg-surface sm:text-foreground sm:shadow-[var(--shadow-popover)]"
-      >
-        {previewPhoto ? (
-          <div className="flex min-h-full flex-col sm:min-h-0">
-            <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:border-border sm:py-2.5">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-white sm:text-foreground">
-                  {previewPhoto.authorName}
-                </p>
-                <p className="font-mono text-xs text-zinc-300 tabular-nums sm:text-muted-foreground">
-                  {previewPhoto.log_date}
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => dialogRef.current?.close()}
-                aria-label="Close preview"
-                className="text-white hover:bg-white/10 hover:text-white sm:text-muted-foreground sm:hover:bg-subtle sm:hover:text-foreground"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </div>
-            <div className="flex flex-1 items-center justify-center bg-zinc-950 p-0 sm:max-h-[65dvh] sm:p-4">
-              {previewSrc ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={previewSrc}
-                  alt={previewPhoto.caption || "Submitted documentation photo"}
-                  className="max-h-[72dvh] w-auto max-w-full object-contain sm:max-h-[60dvh] sm:rounded-lg"
-                />
-              ) : (
-                <p className="py-12 text-sm text-zinc-400">Image unavailable</p>
-              )}
-            </div>
-            {previewPhoto.caption ? (
-              <p className="border-t border-white/10 px-4 py-3 pb-[max(1rem,env(safe-area-inset-bottom))] text-xs text-zinc-200 sm:border-border sm:text-foreground">
-                {previewPhoto.caption}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-      </dialog>
+      />
     </div>
   );
 }
