@@ -2,10 +2,24 @@ import { NextResponse, type NextRequest } from "next/server";
 import { sanitizeNextPath } from "@/lib/auth/redirects";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
+const SAFE_HOST_REGEX = /^[a-z0-9.-]+(?::\d{1,5})?$/i;
+
 function getPublicOrigin(request: NextRequest): string {
-  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
-  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
-  if (forwardedHost && process.env.NODE_ENV === "production") {
+  const forwardedHost = request.headers
+    .get("x-forwarded-host")
+    ?.split(",")[0]
+    ?.trim();
+  const rawProto =
+    request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
+  const forwardedProto =
+    rawProto === "https" || rawProto === "http" ? rawProto : "https";
+
+  if (
+    forwardedHost &&
+    process.env.NODE_ENV === "production" &&
+    SAFE_HOST_REGEX.test(forwardedHost) &&
+    !forwardedHost.includes("..")
+  ) {
     return `${forwardedProto}://${forwardedHost}`;
   }
   return request.nextUrl.origin;

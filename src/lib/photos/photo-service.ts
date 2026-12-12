@@ -143,13 +143,15 @@ export async function updatePhotoRecord(
   }
 
   const supabase = await createServerSupabaseClient();
-  const { data: updated, error } = await supabase
+  let query = supabase
     .from("photos")
     .update(patch)
     .eq("id", photoId)
-    .eq("user_id", userId)
-    .select("*")
-    .maybeSingle();
+    .eq("user_id", userId);
+  if (input.resubmit) {
+    query = query.eq("status", "rejected");
+  }
+  const { data: updated, error } = await query.select("*").maybeSingle();
 
   if (error) {
     console.error("Failed to update photo record:", error.message);
