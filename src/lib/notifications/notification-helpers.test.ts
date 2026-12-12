@@ -103,4 +103,44 @@ describe("buildWorkspaceNotifications", () => {
     expect(payload.items).toHaveLength(0);
     expect(payload.unreadCount).toBe(0);
   });
+
+  it("formats comment replies and deduplicates when a reply also lands on the user's own post", () => {
+    const payload = buildWorkspaceNotifications({
+      isAdmin: false,
+      todayManila: "2026-12-12",
+      readAt: "2026-12-12T08:00:00.000Z",
+      pendingReviewCount: 0,
+      latestPendingAt: null,
+      rejectedPhotos: [],
+      approvedPhotos: [],
+      feedComments: [
+        {
+          id: "reply-1",
+          authorName: "Andreng",
+          body: "Clean cables!",
+          created_at: "2026-12-12T09:10:00.000Z",
+        },
+        {
+          id: "root-2",
+          authorName: "Marco",
+          body: "Nice rack setup!",
+          created_at: "2026-12-12T09:05:00.000Z",
+        },
+      ],
+      feedReplies: [
+        {
+          id: "reply-1",
+          authorName: "Andreng",
+          body: "Clean cables!",
+          created_at: "2026-12-12T09:10:00.000Z",
+        },
+      ],
+      feedReactions: [],
+      hasTodayLog: true,
+    });
+
+    expect(payload.items).toHaveLength(2);
+    expect(payload.items[0]?.title).toBe("Andreng replied to your comment");
+    expect(payload.items[1]?.title).toBe("Marco commented on your post");
+  });
 });

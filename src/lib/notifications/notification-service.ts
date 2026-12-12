@@ -38,6 +38,7 @@ export async function getUserNotifications(params: {
     rejectedRes,
     approvedRes,
     ownPostsRes,
+    ownCommentsRes,
     todayLogRes,
   ] = await Promise.all([
     getWorkspaceMembers(),
@@ -72,6 +73,13 @@ export async function getUserNotifications(params: {
       .order("posted_at", { ascending: false })
       .limit(30),
     supabase
+      .from("feed_comments")
+      .select("id")
+      .eq("user_id", userId)
+      .is("parent_comment_id", null)
+      .order("created_at", { ascending: false })
+      .limit(40),
+    supabase
       .from("daily_logs")
       .select("id")
       .eq("user_id", userId)
@@ -80,31 +88,54 @@ export async function getUserNotifications(params: {
   ]);
 
   const ownPostIds = (ownPostsRes.data ?? []).map((p) => p.id);
+  const ownRootCommentIds =
+    ownCommentsRes.error?.code === "42703"
+      ? []
+      : (ownCommentsRes.data ?? []).map((c) => c.id);
 
-  const [commentsRes, reactionsRes] =
-    ownPostIds.length > 0
-      ? await Promise.all([
-          supabase
+  const [commentsRes, reactionsRes, directRepliesRes, threadRepliesRes] =
+    await Promise.all([
+      ownPostIds.length > 0
+        ? supabase
             .from("feed_comments")
             .select("id, user_id, body, created_at")
             .in("post_id", ownPostIds)
             .neq("user_id", userId)
             .gte("created_at", feedSinceIso)
             .order("created_at", { ascending: false })
-            .limit(15),
-          supabase
+            .limit(15)
+        : Promise.resolve({ data: [], error: null }),
+      ownPostIds.length > 0
+        ? supabase
             .from("feed_reactions")
             .select("post_id, user_id, reaction, created_at")
             .in("post_id", ownPostIds)
             .neq("user_id", userId)
             .gte("created_at", feedSinceIso)
             .order("created_at", { ascending: false })
-            .limit(30),
-        ])
-      : [
-          { data: [], error: null },
-          { data: [], error: null },
-        ];
+            .limit(30)
+        : Promise.resolve({ data: [], error: null }),
+      ownCommentsRes.error?.code === "42703"
+        ? Promise.resolve({ data: [], error: null })
+        : supabase
+            .from("feed_comments")
+            .select("id, user_id, body, created_at")
+            .eq("reply_to_user_id", userId)
+            .neq("user_id", userId)
+            .gte("created_at", feedSinceIso)
+            .order("created_at", { ascending: false })
+            .limit(15),
+      ownRootCommentIds.length > 0
+        ? supabase
+            .from("feed_comments")
+            .select("id, user_id, body, created_at")
+            .in("parent_comment_id", ownRootCommentIds)
+            .neq("user_id", userId)
+            .gte("created_at", feedSinceIso)
+            .order("created_at", { ascending: false })
+            .limit(15)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
 
   const nameById = new Map(members.map((m) => [m.id, m.full_name]));
 
@@ -127,6 +158,17 @@ export async function getUserNotifications(params: {
     created_at: row.created_at,
   }));
 
+  const rawReplies = [
+    ...(directRepliesRes.error ? [] : (directRepliesRes.data ?? [])),
+    ...(threadRepliesRes.error ? [] : (threadRepliesRes.data ?? [])),
+  ];
+  const feedReplies = rawReplies.map((row) => ({
+    id: row.id,
+    authorName: nameById.get(row.user_id) ?? "Teammate",
+    body: row.body,
+    created_at: row.created_at,
+  }));
+
   const feedReactions = (reactionsRes.data ?? []).map((row) => ({
     post_id: row.post_id,
     authorName: nameById.get(row.user_id) ?? "Teammate",
@@ -143,6 +185,7 @@ export async function getUserNotifications(params: {
     rejectedPhotos: rejectedRes.data ?? [],
     approvedPhotos,
     feedComments,
+    feedReplies,
     feedReactions,
     hasTodayLog: Boolean(todayLogRes.data),
   });

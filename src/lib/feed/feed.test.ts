@@ -6,8 +6,14 @@ import {
   sortFeedPosts,
   toManilaInputParts,
 } from "@/components/feed/feed-utils";
-import type { FeedPostItem } from "@/lib/feed/feed-types";
 import {
+  getReplyFirstName,
+  groupFeedCommentsIntoThreads,
+  removeCommentAndReplies,
+} from "@/lib/feed/comment-threads";
+import type { FeedCommentItem, FeedPostItem } from "@/lib/feed/feed-types";
+import {
+  createFeedCommentSchema,
   createFeedPostSchema,
   toggleFeedReactionSchema,
   updateFeedCommentSchema,
@@ -74,6 +80,24 @@ describe("enhanced feed validators", () => {
     expect(updateFeedCommentSchema.safeParse({ body: "   " }).success).toBe(
       false,
     );
+  });
+
+  it("validates createFeedCommentSchema with optional parentCommentId", () => {
+    expect(
+      createFeedCommentSchema.safeParse({ body: "Top-level comment" }).success,
+    ).toBe(true);
+    expect(
+      createFeedCommentSchema.safeParse({
+        body: "Reply text",
+        parentCommentId: "11111111-1111-4111-8111-111111111111",
+      }).success,
+    ).toBe(true);
+    expect(
+      createFeedCommentSchema.safeParse({
+        body: "Bad parent",
+        parentCommentId: "not-a-uuid",
+      }).success,
+    ).toBe(false);
   });
 
   it("validates all 7 reaction types and rejects removed fire reaction", () => {
@@ -152,5 +176,77 @@ describe("feed Manila date/time helpers", () => {
       { ...base, id: "c", posted_at: "2026-12-11T05:00:00.000Z", is_pinned: false },
     ];
     expect(sortFeedPosts(items).map((p) => p.id)).toEqual(["b", "a", "c"]);
+  });
+});
+
+describe("feed comment threading helpers", () => {
+  const makeComment = (
+    overrides: Partial<FeedCommentItem> & { id: string },
+  ): FeedCommentItem => ({
+    post_id: "post-1",
+    user_id: "user-1",
+    parent_comment_id: null,
+    reply_to_user_id: null,
+    replyToAuthorName: null,
+    authorName: "Kurt Stanley",
+    authorAvatarUrl: null,
+    body: "Hello",
+    created_at: "2026-12-12T10:00:00.000Z",
+    edited_at: null,
+    ...overrides,
+  });
+
+  it("groups roots and flat replies in single O(N) pass and preserves orphans safely", () => {
+    const c1 = makeComment({ id: "c1", user_id: "u1", authorName: "Marco Cruz" });
+    const c2 = makeComment({ id: "c2", user_id: "u2", authorName: "Ana Santos" });
+    const r1 = makeComment({
+      id: "r1",
+      parent_comment_id: "c1",
+      reply_to_user_id: "u1",
+      replyToAuthorName: "Marco Cruz",
+      user_id: "u3",
+      authorName: "Kurt Stanley",
+    });
+    const r2 = makeComment({
+      id: "r2",
+      parent_comment_id: "c1",
+      reply_to_user_id: "u3",
+      replyToAuthorName: "Kurt Stanley",
+      user_id: "u4",
+      authorName: "Andreng Reyes",
+    });
+    const orphan = makeComment({
+      id: "r-orphan",
+      parent_comment_id: "missing-parent",
+    });
+
+    const threads = groupFeedCommentsIntoThreads([c1, r1, c2, r2, orphan]);
+    expect(threads).toHaveLength(3);
+    expect(threads[0]?.root.id).toBe("c1");
+    expect(threads[0]?.replies.map((r) => r.id)).toEqual(["r1", "r2"]);
+    expect(threads[1]?.root.id).toBe("c2");
+    expect(threads[1]?.replies).toHaveLength(0);
+    expect(threads[2]?.root.id).toBe("r-orphan");
+  });
+
+  it("cascades parent removal cleanly to child replies and extracts short first names", () => {
+    const items = [
+      makeComment({ id: "c1" }),
+      makeComment({ id: "r1", parent_comment_id: "c1" }),
+      makeComment({ id: "r2", parent_comment_id: "c1" }),
+      makeComment({ id: "c2" }),
+    ];
+
+    expect(removeCommentAndReplies(items, "r1").map((c) => c.id)).toEqual([
+      "c1",
+      "r2",
+      "c2",
+    ]);
+    expect(removeCommentAndReplies(items, "c1").map((c) => c.id)).toEqual([
+      "c2",
+    ]);
+
+    expect(getReplyFirstName("Kurt Stanley Talastas")).toBe("Kurt");
+    expect(getReplyFirstName("   ")).toBe("Teammate");
   });
 });

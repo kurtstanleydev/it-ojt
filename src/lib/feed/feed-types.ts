@@ -17,6 +17,9 @@ export interface FeedCommentItem {
   id: string;
   post_id: string;
   user_id: string;
+  parent_comment_id: string | null;
+  reply_to_user_id: string | null;
+  replyToAuthorName?: string | null;
   authorName: string;
   authorAvatarUrl?: string | null;
   body: string;

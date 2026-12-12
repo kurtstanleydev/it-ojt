@@ -19,6 +19,7 @@ import {
   sortFeedPosts,
 } from "@/components/feed/feed-utils";
 import { Button } from "@/components/ui/button";
+import { removeCommentAndReplies } from "@/lib/feed/comment-threads";
 import type {
   FeedCommentItem,
   FeedPostItem,
@@ -187,7 +188,7 @@ export function TeamFeedClient({
     setPosts((prev) =>
       prev.map((p) =>
         p.id === postId
-          ? { ...p, comments: p.comments.filter((c) => c.id !== commentId) }
+          ? { ...p, comments: removeCommentAndReplies(p.comments, commentId) }
           : p,
       ),
     );
@@ -346,6 +347,7 @@ export function TeamFeedClient({
                   post={post}
                   currentUserId={currentUserId}
                   currentUserName={currentUserName}
+                  currentUserAvatarUrl={currentUserAvatarUrl}
                   isAdmin={isAdmin}
                   nowMs={nowMs}
                   onOpenMedia={(media, index) =>

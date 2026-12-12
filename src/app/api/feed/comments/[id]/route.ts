@@ -45,6 +45,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     auth.profile.full_name,
     parsedId.data,
     parsed.data.body,
+    auth.profile.avatar_url,
   );
   if (!result.ok) {
     return NextResponse.json(

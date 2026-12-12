@@ -20,6 +20,7 @@ import { FeedPostCard } from "@/components/feed/feed-post-card";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { Button } from "@/components/ui/button";
 import { PhotoImage } from "@/components/ui/photo-image";
+import { removeCommentAndReplies } from "@/lib/feed/comment-threads";
 import type {
   FeedCommentItem,
   FeedMediaItem,
@@ -117,7 +118,7 @@ export function MemberProfileView({
         post.id === postId
           ? {
               ...post,
-              comments: post.comments.filter((c) => c.id !== commentId),
+              comments: removeCommentAndReplies(post.comments, commentId),
             }
           : post,
       ),

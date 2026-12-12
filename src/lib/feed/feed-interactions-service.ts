@@ -6,7 +6,7 @@ import type {
 } from "@/lib/feed/feed-types";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getWorkspaceMembers } from "@/lib/timeline/queries";
-import type { FeedReactionType } from "@/types/database.types";
+import type { Database, FeedReactionType } from "@/types/database.types";
 
 export function emptyReactionCounts(): Record<FeedReactionType, number> {
   return {
@@ -168,24 +168,120 @@ export async function createFeedCommentRecord(
   authorName: string,
   postId: string,
   body: string,
+  options?: {
+    parentCommentId?: string | null;
+    authorAvatarUrl?: string | null;
+  },
 ): Promise<
   | { ok: true; comment: FeedCommentItem }
-  | { ok: false; status: 404 | 500; error: string }
+  | { ok: false; status: 400 | 404 | 500; error: string }
 > {
   const supabase = await createServerSupabaseClient();
+  const requestedParentId = options?.parentCommentId ?? null;
+  let rootParentId: string | null = null;
+  let replyToUserId: string | null = null;
+  let replyToAuthorName: string | null = null;
+
+  if (requestedParentId) {
+    const { data: parentRow, error: parentErr } = await supabase
+      .from("feed_comments")
+      .select("id, post_id, user_id, parent_comment_id")
+      .eq("id", requestedParentId)
+      .maybeSingle();
+
+    if (parentErr) {
+      if (parentErr.code === "42703") {
+        return {
+          ok: false,
+          status: 500,
+          error: "Comment replies are still initializing. Please try again shortly.",
+        };
+      }
+      console.error("Failed loading parent comment:", parentErr.message);
+      return { ok: false, status: 500, error: "Unable to post reply." };
+    }
+
+    if (!parentRow || parentRow.post_id !== postId) {
+      return {
+        ok: false,
+        status: 404,
+        error: "Original comment was not found.",
+      };
+    }
+
+    // Flat 2-level threading: replying to a nested reply attaches to its root comment.
+    rootParentId = parentRow.parent_comment_id ?? parentRow.id;
+    replyToUserId = parentRow.user_id !== userId ? parentRow.user_id : null;
+    if (replyToUserId) {
+      const members = await getWorkspaceMembers();
+      replyToAuthorName =
+        members.find((m) => m.id === replyToUserId)?.full_name ?? "Teammate";
+    }
+  }
+
+  const insertPayload: Database["public"]["Tables"]["feed_comments"]["Insert"] =
+    rootParentId
+      ? {
+          post_id: postId,
+          user_id: userId,
+          body,
+          parent_comment_id: rootParentId,
+          reply_to_user_id: replyToUserId,
+        }
+      : { post_id: postId, user_id: userId, body };
+
   const { data, error } = await supabase
     .from("feed_comments")
-    .insert({ post_id: postId, user_id: userId, body })
-    .select("id, post_id, user_id, body, created_at, edited_at")
+    .insert(insertPayload)
+    .select(
+      "id, post_id, user_id, parent_comment_id, reply_to_user_id, body, created_at, edited_at",
+    )
     .single();
+
+  if (error?.code === "42703" && !rootParentId) {
+    const fallback = await supabase
+      .from("feed_comments")
+      .insert({ post_id: postId, user_id: userId, body })
+      .select("id, post_id, user_id, body, created_at, edited_at")
+      .single();
+    if (fallback.error || !fallback.data) {
+      const status =
+        fallback.error?.code === "23503" || fallback.error?.code === "42501"
+          ? 404
+          : 500;
+      return {
+        ok: false,
+        status,
+        error: status === 404 ? "Post not found." : "Unable to post comment.",
+      };
+    }
+    return {
+      ok: true,
+      comment: {
+        ...fallback.data,
+        parent_comment_id: null,
+        reply_to_user_id: null,
+        replyToAuthorName: null,
+        authorName,
+        authorAvatarUrl: options?.authorAvatarUrl ?? null,
+      },
+    };
+  }
 
   if (error || !data) {
     const status =
-      error?.code === "23503" || error?.code === "42501" ? 404 : 500;
+      error?.code === "23503" || error?.code === "42501"
+        ? 404
+        : error?.code === "23514"
+          ? 400
+          : 500;
     return {
       ok: false,
       status,
-      error: status === 404 ? "Post not found." : "Unable to post comment.",
+      error:
+        status === 404
+          ? "Post or parent comment not found."
+          : "Unable to post comment.",
     };
   }
 
@@ -193,7 +289,9 @@ export async function createFeedCommentRecord(
     ok: true,
     comment: {
       ...data,
+      replyToAuthorName,
       authorName,
+      authorAvatarUrl: options?.authorAvatarUrl ?? null,
     },
   };
 }
@@ -203,6 +301,7 @@ export async function updateFeedCommentRecord(
   authorName: string,
   commentId: string,
   body: string,
+  authorAvatarUrl?: string | null,
 ): Promise<
   | { ok: true; comment: FeedCommentItem }
   | { ok: false; status: 404 | 500; error: string }
@@ -215,8 +314,41 @@ export async function updateFeedCommentRecord(
     .update({ body, edited_at: editedAt })
     .eq("id", commentId)
     .eq("user_id", userId)
-    .select("id, post_id, user_id, body, created_at, edited_at")
+    .select(
+      "id, post_id, user_id, parent_comment_id, reply_to_user_id, body, created_at, edited_at",
+    )
     .maybeSingle();
+
+  if (error?.code === "42703") {
+    const fallback = await supabase
+      .from("feed_comments")
+      .update({ body, edited_at: editedAt })
+      .eq("id", commentId)
+      .eq("user_id", userId)
+      .select("id, post_id, user_id, body, created_at, edited_at")
+      .maybeSingle();
+    if (fallback.error) {
+      return { ok: false, status: 500, error: "Unable to update comment." };
+    }
+    if (!fallback.data) {
+      return {
+        ok: false,
+        status: 404,
+        error: "Comment not found or you do not have permission to edit it.",
+      };
+    }
+    return {
+      ok: true,
+      comment: {
+        ...fallback.data,
+        parent_comment_id: null,
+        reply_to_user_id: null,
+        replyToAuthorName: null,
+        authorName,
+        authorAvatarUrl: authorAvatarUrl ?? null,
+      },
+    };
+  }
 
   if (error) {
     console.error("Failed updating feed comment:", error.message);
@@ -231,11 +363,21 @@ export async function updateFeedCommentRecord(
     };
   }
 
+  let replyToAuthorName: string | null = null;
+  if (data.reply_to_user_id) {
+    const members = await getWorkspaceMembers();
+    replyToAuthorName =
+      members.find((m) => m.id === data.reply_to_user_id)?.full_name ??
+      "Teammate";
+  }
+
   return {
     ok: true,
     comment: {
       ...data,
+      replyToAuthorName,
       authorName,
+      authorAvatarUrl: authorAvatarUrl ?? null,
     },
   };
 }

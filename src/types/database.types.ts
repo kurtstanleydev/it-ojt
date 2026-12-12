@@ -371,6 +371,8 @@ export interface Database {
           id: string;
           post_id: string;
           user_id: string;
+          parent_comment_id: string | null;
+          reply_to_user_id: string | null;
           body: string;
           edited_at: string | null;
           created_at: string;
@@ -380,6 +382,8 @@ export interface Database {
           id?: string;
           post_id: string;
           user_id: string;
+          parent_comment_id?: string | null;
+          reply_to_user_id?: string | null;
           body: string;
           edited_at?: string | null;
           created_at?: string;
@@ -389,6 +393,8 @@ export interface Database {
           id?: string;
           post_id?: string;
           user_id?: string;
+          parent_comment_id?: string | null;
+          reply_to_user_id?: string | null;
           body?: string;
           edited_at?: string | null;
           created_at?: string;
@@ -405,6 +411,20 @@ export interface Database {
           {
             foreignKeyName: "feed_comments_user_id_fkey";
             columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "feed_comments_parent_comment_id_fkey";
+            columns: ["parent_comment_id"];
+            isOneToOne: false;
+            referencedRelation: "feed_comments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "feed_comments_reply_to_user_id_fkey";
+            columns: ["reply_to_user_id"];
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];

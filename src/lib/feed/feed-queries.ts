@@ -65,11 +65,43 @@ export async function hydrateFeedPosts(
             .in("post_id", postIds),
           supabase
             .from("feed_comments")
-            .select("id, post_id, user_id, body, created_at, edited_at")
+            .select(
+              "id, post_id, user_id, parent_comment_id, reply_to_user_id, body, created_at, edited_at",
+            )
             .in("post_id", postIds)
             .order("created_at", { ascending: true }),
         ])
-      : [{ data: [] }, { data: [] }, { data: [] }];
+      : [
+          { data: [], error: null },
+          { data: [], error: null },
+          { data: [], error: null },
+        ];
+
+  type RawCommentRow = {
+    id: string;
+    post_id: string;
+    user_id: string;
+    parent_comment_id: string | null;
+    reply_to_user_id: string | null;
+    body: string;
+    created_at: string;
+    edited_at: string | null;
+  };
+
+  let rawComments: RawCommentRow[] = (commentsRes.data ?? []) as RawCommentRow[];
+  if (commentsRes.error?.code === "42703" && postIds.length > 0) {
+    // Zero-downtime rollout fallback if reply columns are not yet migrated.
+    const fallback = await supabase
+      .from("feed_comments")
+      .select("id, post_id, user_id, body, created_at, edited_at")
+      .in("post_id", postIds)
+      .order("created_at", { ascending: true });
+    rawComments = (fallback.data ?? []).map((row) => ({
+      ...row,
+      parent_comment_id: null,
+      reply_to_user_id: null,
+    }));
+  }
 
   const rawMedia = mediaRes.data ?? [];
   const uniqueKeys = Array.from(
@@ -114,12 +146,17 @@ export async function hydrateFeedPosts(
   }
 
   const commentsByPost = new Map<string, FeedCommentItem[]>();
-  for (const row of commentsRes.data ?? []) {
+  for (const row of rawComments) {
     const list = commentsByPost.get(row.post_id) ?? [];
     list.push({
       id: row.id,
       post_id: row.post_id,
       user_id: row.user_id,
+      parent_comment_id: row.parent_comment_id,
+      reply_to_user_id: row.reply_to_user_id,
+      replyToAuthorName: row.reply_to_user_id
+        ? (nameById.get(row.reply_to_user_id) ?? "Teammate")
+        : null,
       authorName: nameById.get(row.user_id) ?? "Intern",
       authorAvatarUrl: memberById.get(row.user_id)?.avatar_url ?? null,
       body: row.body,

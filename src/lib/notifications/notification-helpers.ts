@@ -49,6 +49,12 @@ export interface NotificationAssemblyInput {
     body: string;
     created_at: string;
   }>;
+  feedReplies?: Array<{
+    id: string;
+    authorName: string;
+    body: string;
+    created_at: string;
+  }>;
   feedReactions: Array<{
     post_id: string;
     authorName: string;
@@ -179,7 +185,23 @@ export function buildWorkspaceNotifications(
     });
   }
 
+  const replyIds = new Set<string>();
+  for (const reply of input.feedReplies ?? []) {
+    if (replyIds.has(reply.id)) continue;
+    replyIds.add(reply.id);
+    activityItems.push({
+      id: `comment:${reply.id}`,
+      kind: "feed_comment",
+      title: `${reply.authorName} replied to your comment`,
+      detail: truncateSnippet(reply.body),
+      href: "/feed",
+      createdAt: reply.created_at,
+      unread: isTimestampUnread(reply.created_at, readAtMs),
+    });
+  }
+
   for (const comment of input.feedComments) {
+    if (replyIds.has(comment.id)) continue;
     activityItems.push({
       id: `comment:${comment.id}`,
       kind: "feed_comment",

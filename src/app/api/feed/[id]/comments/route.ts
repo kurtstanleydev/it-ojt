@@ -42,6 +42,10 @@ export async function POST(request: Request, context: RouteContext) {
     auth.profile.full_name,
     parsedId.data,
     parsed.data.body,
+    {
+      parentCommentId: parsed.data.parentCommentId ?? null,
+      authorAvatarUrl: auth.profile.avatar_url,
+    },
   );
   if (!result.ok) {
     return NextResponse.json(

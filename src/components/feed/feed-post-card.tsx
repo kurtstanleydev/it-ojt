@@ -29,6 +29,7 @@ interface FeedPostCardProps {
   post: FeedPostItem;
   currentUserId: string;
   currentUserName: string;
+  currentUserAvatarUrl?: string | null;
   isAdmin: boolean;
   nowMs: number;
   profileFrom?: ProfileReturnSource | null;
@@ -80,6 +81,7 @@ export function FeedPostCard({
   post,
   currentUserId,
   currentUserName,
+  currentUserAvatarUrl,
   isAdmin,
   nowMs,
   profileFrom = "feed",
@@ -474,6 +476,7 @@ export function FeedPostCard({
           comments={post.comments}
           currentUserId={currentUserId}
           currentUserName={currentUserName}
+          currentUserAvatarUrl={currentUserAvatarUrl}
           isAdmin={isAdmin}
           nowMs={nowMs}
           profileFrom={profileFrom}

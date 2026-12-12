@@ -103,6 +103,11 @@ export const createFeedCommentSchema = z.object({
     .trim()
     .min(1, "Comment cannot be empty.")
     .max(2000, "Comment must be 2,000 characters or fewer."),
+  parentCommentId: z
+    .string()
+    .uuid("Invalid parent comment ID.")
+    .nullable()
+    .optional(),
 });
 
 export const updateFeedCommentSchema = z.object({
