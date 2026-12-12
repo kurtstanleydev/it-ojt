@@ -23,8 +23,6 @@ interface SettingsPageProps {
 }
 
 export default async function SettingsPage({ searchParams }: SettingsPageProps) {
-  // Check local JWT claims first (<1ms) so profile, workspace settings, members,
-  // and share links all run in a single parallel round-trip instead of a waterfall.
   const user = await getAuthenticatedUser();
   if (!user) {
     redirect("/login");
@@ -51,8 +49,12 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
   const serverNowMs = new Date().getTime();
 
   return (
-    <div className="page-enter space-y-6">
-      <h1 className="sr-only">Settings</h1>
+    <div className="max-w-2xl space-y-5">
+      <header>
+        <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-foreground sm:text-xl">
+          Settings
+        </h1>
+      </header>
 
       <SettingsTabs
         isAdmin={isAdmin}
@@ -81,10 +83,12 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         }
         teamPanel={
           isAdmin ? (
-            <>
+            <div className="space-y-8">
               <TeamMembersManager members={members} currentUserId={user.id} />
-              <InviteCodeManager />
-            </>
+              <div className="border-t border-border pt-8">
+                <InviteCodeManager />
+              </div>
+            </div>
           ) : undefined
         }
       />

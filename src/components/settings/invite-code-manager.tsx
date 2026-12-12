@@ -3,9 +3,7 @@
 import {
   AlertCircle,
   Check,
-  CheckCircle2,
   Copy,
-  KeyRound,
   Loader2,
   RefreshCw,
 } from "lucide-react";
@@ -105,32 +103,20 @@ export function InviteCodeManager() {
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="surface-card space-y-4 p-4 sm:p-6"
-    >
+    <form onSubmit={handleSubmit} className="space-y-4">
       <div className="space-y-1">
-        <div className="flex items-center gap-2">
-          <KeyRound className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-          <h2 className="text-sm font-semibold tracking-tight text-foreground">
-            Team Invite Code
-          </h2>
-        </div>
+        <h2 className="text-sm font-semibold text-foreground">
+          Team invite code
+        </h2>
         <p className="text-xs text-muted-foreground">
-          Stored hashed in the database. Rotating replaces it for new signups;
-          existing teammates stay signed in.
+          Rotating replaces the code for new signups; existing teammates stay signed in.
         </p>
       </div>
 
       <div className="space-y-1.5">
-        <Label
-          htmlFor="new-invite-code"
-          className="text-xs text-muted-foreground"
-        >
-          New invite code
-        </Label>
+        <Label htmlFor="new-invite-code">New invite code</Label>
         <div className="flex flex-col gap-2 sm:flex-row">
-          <div className="flex flex-1 gap-2">
+          <div className="flex flex-1 gap-1.5">
             <Input
               id="new-invite-code"
               type="text"
@@ -150,9 +136,9 @@ export function InviteCodeManager() {
               onClick={handleGenerate}
               aria-label="Generate random invite code"
               title="Generate random invite code"
-              className="h-11 w-11 shrink-0 sm:h-10 sm:w-10"
+              className="h-10 w-10 shrink-0 sm:h-9 sm:w-9"
             >
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
             {newInviteCode.trim() ? (
               <Button
@@ -162,15 +148,15 @@ export function InviteCodeManager() {
                 onClick={() => void handleCopy()}
                 aria-label="Copy invite code"
                 title="Copy invite code"
-                className="h-11 w-11 shrink-0 sm:h-10 sm:w-10"
+                className="h-10 w-10 shrink-0 sm:h-9 sm:w-9"
               >
                 {copied ? (
                   <Check
-                    className="h-4 w-4 text-status-success"
+                    className="h-3.5 w-3.5 text-status-success"
                     aria-hidden="true"
                   />
                 ) : (
-                  <Copy className="h-4 w-4" aria-hidden="true" />
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
               </Button>
             ) : null}
@@ -178,15 +164,14 @@ export function InviteCodeManager() {
 
           <Button
             type="submit"
+            size="sm"
             variant={newInviteCode.trim() ? "default" : "outline"}
             disabled={isSaving || !newInviteCode.trim()}
-            className="h-11 shrink-0 sm:h-10"
+            className="h-10 shrink-0 sm:h-9"
           >
             {isSaving ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <KeyRound className="h-4 w-4" aria-hidden="true" />
-            )}
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : null}
             Rotate code
           </Button>
         </div>
@@ -203,8 +188,8 @@ export function InviteCodeManager() {
               {errorMessage}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 text-status-success">
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1 font-medium text-status-success">
+              <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {statusMessage}
             </span>
           )}

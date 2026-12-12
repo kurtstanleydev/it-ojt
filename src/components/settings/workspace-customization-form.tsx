@@ -1,15 +1,14 @@
 "use client";
 
-import {
-  AlertCircle,
-  Check,
-  CheckCircle2,
-  Loader2,
-  Save,
-  SlidersHorizontal,
-} from "lucide-react";
+import { AlertCircle, Check, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import { PresetTagsEditor } from "@/components/settings/preset-tags-editor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +17,7 @@ import type {
   AccentPreset,
   PublicWorkspaceSettings,
 } from "@/lib/workspace/settings";
+import { cn } from "@/lib/utils";
 
 interface WorkspaceCustomizationFormProps {
   initialSettings: PublicWorkspaceSettings;
@@ -33,27 +33,27 @@ const ACCENT_OPTIONS: readonly AccentOption[] = [
   {
     value: "cobalt",
     label: "Cobalt",
-    swatchClass: "bg-[#2B59C3] dark:bg-[#7AA7F8]",
+    swatchClass: "bg-[#2563EB] dark:bg-[#3B82F6]",
   },
   {
     value: "slate",
     label: "Slate",
-    swatchClass: "bg-[#2C2B29] dark:bg-[#E5E3DE]",
+    swatchClass: "bg-[#18181B] dark:bg-[#F4F4F5]",
   },
   {
     value: "emerald",
     label: "Emerald",
-    swatchClass: "bg-[#1B6E53] dark:bg-[#52C99B]",
+    swatchClass: "bg-[#0F766E] dark:bg-[#10B981]",
   },
   {
     value: "amber",
     label: "Amber",
-    swatchClass: "bg-[#A6561A] dark:bg-[#F2B25C]",
+    swatchClass: "bg-[#B45309] dark:bg-[#F59E0B]",
   },
   {
     value: "violet",
     label: "Violet",
-    swatchClass: "bg-[#6246B8] dark:bg-[#B29EF8]",
+    swatchClass: "bg-[#6D28D9] dark:bg-[#8B5CF6]",
   },
 ];
 
@@ -209,7 +209,7 @@ export function WorkspaceCustomizationForm({
         setSavedSnapshot(payload.settings);
       }
 
-      setStatusMessage("Workspace settings saved.");
+      setStatusMessage("Saved");
       setIsSaving(false);
       router.refresh();
     } catch {
@@ -219,33 +219,19 @@ export function WorkspaceCustomizationForm({
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="surface-card space-y-6 p-4 sm:p-6"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <SlidersHorizontal
-            className="h-4 w-4 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <h2 className="text-sm font-semibold tracking-tight text-foreground">
-            Workspace Customization
-          </h2>
-        </div>
-        <span className="font-mono text-[11px] text-muted-foreground">
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="text-sm font-semibold text-foreground">
+          Workspace details
+        </h2>
+        <span className="font-mono text-xs text-muted-foreground">
           {initialSettings.timezone}
         </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="min-w-0 space-y-1.5 sm:col-span-2 lg:col-span-1">
-          <Label
-            htmlFor="ws-workspace-name"
-            className="text-xs text-muted-foreground"
-          >
-            Workspace name
-          </Label>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="min-w-0 space-y-1.5 sm:col-span-2">
+          <Label htmlFor="ws-workspace-name">Workspace name</Label>
           <Input
             id="ws-workspace-name"
             type="text"
@@ -258,12 +244,7 @@ export function WorkspaceCustomizationForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label
-            htmlFor="ws-org-name"
-            className="text-xs text-muted-foreground"
-          >
-            Organization / School
-          </Label>
+          <Label htmlFor="ws-org-name">Organization / School</Label>
           <Input
             id="ws-org-name"
             type="text"
@@ -275,12 +256,7 @@ export function WorkspaceCustomizationForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label
-            htmlFor="ws-supervisor-name"
-            className="text-xs text-muted-foreground"
-          >
-            Supervisor name
-          </Label>
+          <Label htmlFor="ws-supervisor-name">Supervisor name</Label>
           <Input
             id="ws-supervisor-name"
             type="text"
@@ -290,16 +266,9 @@ export function WorkspaceCustomizationForm({
             placeholder="OJT supervisor"
           />
         </div>
-      </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <div className="min-w-0 space-y-1.5">
-          <Label
-            htmlFor="ws-default-hours"
-            className="text-xs text-muted-foreground"
-          >
-            Default hours
-          </Label>
+          <Label htmlFor="ws-default-hours">Default required hours</Label>
           <div className="relative">
             <Input
               id="ws-default-hours"
@@ -311,7 +280,7 @@ export function WorkspaceCustomizationForm({
               required
               value={defaultRequiredHours}
               onChange={(e) => setDefaultRequiredHours(e.target.value)}
-              className="pr-10 tabular-nums"
+              className="pr-10 font-mono tabular-nums"
             />
             <span
               aria-hidden="true"
@@ -323,12 +292,7 @@ export function WorkspaceCustomizationForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label
-            htmlFor="ws-default-break"
-            className="text-xs text-muted-foreground"
-          >
-            Default break
-          </Label>
+          <Label htmlFor="ws-default-break">Default break</Label>
           <div className="relative">
             <Input
               id="ws-default-break"
@@ -340,7 +304,7 @@ export function WorkspaceCustomizationForm({
               required
               value={defaultBreakMinutes}
               onChange={(e) => setDefaultBreakMinutes(e.target.value)}
-              className="pr-11 tabular-nums"
+              className="pr-11 font-mono tabular-nums"
             />
             <span
               aria-hidden="true"
@@ -352,20 +316,20 @@ export function WorkspaceCustomizationForm({
         </div>
       </div>
 
-      <div className="space-y-2">
-        <div className="flex items-center gap-2">
-          <span className="block text-xs font-medium text-muted-foreground">
-            Accent theme
+      <div className="space-y-2 border-t border-border pt-6">
+        <div className="flex items-baseline gap-2">
+          <span className="text-xs font-medium text-muted-foreground">
+            Accent color
           </span>
           {isPreviewingAccent ? (
-            <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-medium text-primary">
-              Unsaved preview
+            <span className="text-[11px] font-medium text-primary">
+              Previewing
             </span>
           ) : null}
         </div>
         <div
           role="radiogroup"
-          aria-label="Accent theme"
+          aria-label="Accent color"
           className="flex flex-wrap gap-2"
         >
           {ACCENT_OPTIONS.map((option) => {
@@ -377,42 +341,40 @@ export function WorkspaceCustomizationForm({
                 role="radio"
                 aria-checked={isSelected}
                 onClick={() => setAccentPreset(option.value)}
-                className={`inline-flex h-11 items-center gap-2 rounded-xl border px-3.5 text-xs font-medium transition-[transform,color,background-color,border-color] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 ${
+                className={cn(
+                  "inline-flex h-9 items-center gap-2 rounded-md border px-3 text-xs font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8",
                   isSelected
-                    ? "border-primary bg-accent-soft text-foreground"
-                    : "border-border bg-field text-muted-foreground hover:border-foreground/30 hover:text-foreground"
-                }`}
+                    ? "border-foreground/40 bg-subtle text-foreground"
+                    : "border-border bg-canvas text-muted-foreground hover:bg-subtle/60 hover:text-foreground",
+                )}
               >
-                <span className="flex items-center gap-2">
-                  <span
-                    className={`h-3.5 w-3.5 shrink-0 rounded-full border border-black/10 dark:border-white/15 ${option.swatchClass}`}
-                    aria-hidden="true"
-                  />
-                  <span>{option.label}</span>
-                </span>
-                {isSelected ? (
-                  <Check
-                    className="h-3.5 w-3.5 shrink-0 text-primary"
-                    aria-hidden="true"
-                  />
-                ) : null}
+                <span
+                  className={cn(
+                    "h-3 w-3 shrink-0 rounded-full border border-black/15 dark:border-white/20",
+                    option.swatchClass,
+                  )}
+                  aria-hidden="true"
+                />
+                <span>{option.label}</span>
               </button>
             );
           })}
         </div>
       </div>
 
-      <PresetTagsEditor
-        presetTags={presetTags}
-        tagDraft={tagDraft}
-        onTagDraftChange={setTagDraft}
-        onAddTag={handleAddTag}
-        onRemoveTag={handleRemoveTag}
-        onResetTags={handleResetTags}
-        onTagKeyDown={handleTagKeyDown}
-      />
+      <div className="border-t border-border pt-6">
+        <PresetTagsEditor
+          presetTags={presetTags}
+          tagDraft={tagDraft}
+          onTagDraftChange={setTagDraft}
+          onAddTag={handleAddTag}
+          onRemoveTag={handleRemoveTag}
+          onResetTags={handleResetTags}
+          onTagKeyDown={handleTagKeyDown}
+        />
+      </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+      <div className="flex flex-col-reverse gap-2.5 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <div aria-live="polite" className="min-h-5 text-xs">
           {errorMessage ? (
             <span
@@ -423,25 +385,23 @@ export function WorkspaceCustomizationForm({
               {errorMessage}
             </span>
           ) : statusMessage ? (
-            <span className="inline-flex items-center gap-1.5 text-status-success">
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1 font-medium text-status-success">
+              <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {statusMessage}
             </span>
-          ) : !isDirty ? (
-            <span className="text-muted-foreground">Up to date</span>
           ) : null}
         </div>
 
         <Button
           type="submit"
+          size="sm"
           variant={isDirty ? "default" : "outline"}
           disabled={isSaving || !isDirty}
+          className="h-10 w-full sm:h-7.5 sm:w-auto"
         >
           {isSaving ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <Save className="h-4 w-4" aria-hidden="true" />
-          )}
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+          ) : null}
           {isDirty ? "Save workspace" : "Saved"}
         </Button>
       </div>

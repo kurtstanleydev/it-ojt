@@ -26,44 +26,41 @@ export function PresetTagsEditor({
   onTagKeyDown,
 }: PresetTagsEditorProps) {
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <Label
-          htmlFor="ws-add-tag"
-          className="text-xs font-medium text-muted-foreground"
-        >
+        <Label htmlFor="ws-add-tag">
           Preset task tags ({presetTags.length}/20)
         </Label>
         <button
           type="button"
           onClick={onResetTags}
-          className="inline-flex min-h-11 items-center gap-1 rounded-md px-2.5 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8 sm:px-2"
+          className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors duration-120 hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <RotateCcw className="h-3 w-3" aria-hidden="true" />
-          Defaults
+          Reset defaults
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-x-3.5 gap-y-3.5 py-1.5">
+      <div className="flex flex-wrap gap-1.5">
         {presetTags.map((tag) => (
           <span
             key={tag}
-            className="inline-flex h-8 min-w-[4.5rem] max-w-full items-center justify-between gap-1 rounded-lg border border-border bg-secondary pl-2.5 pr-1 text-xs font-medium text-foreground"
+            className="inline-flex h-7 max-w-full items-center gap-1 rounded-md border border-border bg-subtle pl-2.5 pr-1 text-xs font-medium text-foreground"
           >
             <span className="min-w-0 truncate">{tag}</span>
             <button
               type="button"
               onClick={() => onRemoveTag(tag)}
               aria-label={`Remove ${tag}`}
-              className="inline-flex h-11 w-11 -my-1.5 -ml-1.5 -mr-2.5 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:my-0 sm:ml-0 sm:mr-0 sm:h-6 sm:w-6 sm:hover:bg-background/70"
+              className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors duration-120 hover:bg-canvas hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <X className="h-3.5 w-3.5 sm:h-3 sm:w-3" aria-hidden="true" />
+              <X className="h-3 w-3" aria-hidden="true" />
             </button>
           </span>
         ))}
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex max-w-sm gap-2">
         <Input
           id="ws-add-tag"
           type="text"
@@ -77,11 +74,12 @@ export function PresetTagsEditor({
         <Button
           type="button"
           variant="outline"
+          size="sm"
           onClick={onAddTag}
           disabled={!tagDraft.trim() || presetTags.length >= 20}
-          className="h-11 shrink-0 sm:h-10"
+          className="h-10 shrink-0 sm:h-9"
         >
-          <Plus className="h-4 w-4" aria-hidden="true" />
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           Add
         </Button>
       </div>
