@@ -10,6 +10,8 @@ import type { Database } from "@/types/database.types";
 export type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
 
 const PROFILE_COLUMNS =
+  "id, full_name, avatar_url, role, ojt_start_date, required_hours, ui_preferences, created_at" as const;
+const LEGACY_PROFILE_COLUMNS =
   "id, full_name, avatar_url, role, ojt_start_date, required_hours, created_at" as const;
 
 export interface AuthenticatedUser {
@@ -69,6 +71,26 @@ export const getAuthUserAndProfile = cache(async (): Promise<AuthState> => {
     .select(PROFILE_COLUMNS)
     .eq("id", user.id)
     .maybeSingle();
+
+  if (error?.code === "42703") {
+    // Graceful fallback if ui_preferences migration has not been applied yet.
+    const { data: legacyProfile, error: legacyError } = await supabase
+      .from("profiles")
+      .select(LEGACY_PROFILE_COLUMNS)
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (legacyError) {
+      console.error("Failed to load user profile:", legacyError.message);
+      return { user, profile: null, profileError: true };
+    }
+
+    return {
+      user,
+      profile: legacyProfile ? { ...legacyProfile, ui_preferences: {} } : null,
+      profileError: false,
+    };
+  }
 
   if (error) {
     console.error("Failed to load user profile:", error.message);

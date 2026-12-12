@@ -30,7 +30,7 @@ export default async function AuthLayout({ children }: AuthLayoutProps) {
               {settings.workspace_name}
             </span>
           </Link>
-          <ThemeToggle />
+          <ThemeToggle persistToAccount={false} />
         </div>
       </header>
 
@@ -58,7 +58,7 @@ export default async function AuthLayout({ children }: AuthLayoutProps) {
               {settings.workspace_name}
             </span>
           </Link>
-          <ThemeToggle />
+          <ThemeToggle persistToAccount={false} />
         </div>
 
         <main className="mx-auto flex w-full max-w-[380px] flex-1 flex-col justify-start px-5 pt-7 pb-[max(2rem,env(safe-area-inset-bottom))] lg:justify-center lg:px-6 lg:py-12">

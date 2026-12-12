@@ -20,6 +20,7 @@ interface DailyLogFormProps {
   initialLog: DailyLogSummaryItem | null;
   defaultBreakMinutes?: number;
   defaultCollapsed?: boolean;
+  onSaved?: () => void;
 }
 
 function toHtmlTimeInput(value: string | null | undefined): string {
@@ -54,6 +55,7 @@ export function DailyLogForm({
   initialLog,
   defaultBreakMinutes = 60,
   defaultCollapsed = Boolean(initialLog),
+  onSaved,
 }: DailyLogFormProps) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement | null>(null);
@@ -171,6 +173,7 @@ export function DailyLogForm({
       setStatusMessage(`Saved · ${savedHours.toFixed(1)}h`);
       setIsSaving(false);
       router.refresh();
+      onSaved?.();
     } catch {
       setErrorMessage("Network error while saving.");
       setIsSaving(false);

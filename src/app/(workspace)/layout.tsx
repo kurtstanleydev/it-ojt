@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { WorkspaceNav } from "@/components/layout/workspace-nav";
@@ -6,6 +7,10 @@ import {
   getAuthUserAndProfile,
 } from "@/lib/auth/session";
 import { getPendingReviewCount } from "@/lib/photos/review-service";
+import {
+  parseUserUiPreferences,
+  SIDEBAR_COOKIE_NAME,
+} from "@/lib/preferences/ui-preferences";
 import { getOjtWeekNumber, getTodayInManila } from "@/lib/time";
 import { summarizeOjtProgress } from "@/lib/timeline/grouping";
 import { getInternTotalRenderedHours } from "@/lib/timeline/queries";
@@ -25,13 +30,19 @@ export default async function WorkspaceLayout({
     redirect("/login");
   }
 
-  const [{ profile, profileError }, totalRendered, settings, rawPendingCount] =
-    await Promise.all([
-      getAuthUserAndProfile(),
-      getInternTotalRenderedHours(user.id),
-      getPublicWorkspaceSettings(),
-      getPendingReviewCount(),
-    ]);
+  const [
+    { profile, profileError },
+    totalRendered,
+    settings,
+    rawPendingCount,
+    cookieStore,
+  ] = await Promise.all([
+    getAuthUserAndProfile(),
+    getInternTotalRenderedHours(user.id),
+    getPublicWorkspaceSettings(),
+    getPendingReviewCount(),
+    cookies(),
+  ]);
 
   if (profileError) {
     throw new Error(
@@ -44,6 +55,10 @@ export default async function WorkspaceLayout({
   }
 
   const pendingReviewCount = profile.role === "admin" ? rawPendingCount : 0;
+  const uiPrefs = parseUserUiPreferences(profile.ui_preferences);
+  const cookieCollapsed =
+    cookieStore.get(SIDEBAR_COOKIE_NAME)?.value === "1";
+  const initialSidebarCollapsed = uiPrefs.sidebarCollapsed ?? cookieCollapsed;
 
   const progress = summarizeOjtProgress(
     totalRendered,
@@ -55,6 +70,7 @@ export default async function WorkspaceLayout({
   return (
     <div data-accent={settings.accent_preset}>
       <WorkspaceNav
+        userId={user.id}
         workspaceName={settings.workspace_name}
         organizationName={settings.organization_name}
         fullName={profile.full_name}
@@ -63,6 +79,9 @@ export default async function WorkspaceLayout({
         currentOjtWeek={currentOjtWeek}
         todayManila={todayManila}
         pendingReviewCount={pendingReviewCount}
+        initialSidebarCollapsed={initialSidebarCollapsed}
+        savedSidebarCollapsed={uiPrefs.sidebarCollapsed ?? null}
+        savedTheme={uiPrefs.theme ?? null}
       >
         {children}
       </WorkspaceNav>

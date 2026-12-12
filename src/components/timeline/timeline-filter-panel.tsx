@@ -1,7 +1,12 @@
 "use client";
 
-import { Check, X } from "lucide-react";
-import { useEffect, useRef, type TouchEvent as ReactTouchEvent } from "react";
+import { Check, Search, X } from "lucide-react";
+import {
+  useEffect,
+  useRef,
+  type FormEvent,
+  type TouchEvent as ReactTouchEvent,
+} from "react";
 import type { WorkspaceMemberSummary } from "@/lib/timeline/queries";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +21,61 @@ interface TimelineFilterControlsProps {
   onSelectTag: (tag: string | null) => void;
   onClearAll: () => void;
   onClose: () => void;
+}
+
+interface TimelineSearchInputProps {
+  value: string;
+  committedQuery: string;
+  onChange: (value: string) => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onClear: () => void;
+}
+
+export function TimelineSearchInput({
+  value,
+  committedQuery,
+  onChange,
+  onSubmit,
+  onClear,
+}: TimelineSearchInputProps) {
+  return (
+    <form onSubmit={onSubmit} className="relative flex items-center">
+      <Search
+        className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground"
+        aria-hidden="true"
+      />
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        maxLength={100}
+        enterKeyHint="search"
+        aria-label="Search photo captions and daily summaries"
+        placeholder="Search captions and daily summaries across all dates…"
+        className="h-9 w-full rounded-lg border border-border bg-field pr-16 pl-8 text-base text-foreground placeholder:text-muted-foreground/75 transition-[border-color,background-color] duration-120 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/15 sm:h-8 sm:text-xs [&::-webkit-search-cancel-button]:hidden"
+      />
+      {value ? (
+        <div className="absolute right-1.5 flex items-center gap-1">
+          {value.trim() && value.trim() !== committedQuery ? (
+            <button
+              type="submit"
+              className="inline-flex h-6 items-center rounded-md bg-primary px-2 text-[11px] font-medium text-primary-foreground transition-opacity duration-120 hover:opacity-90"
+            >
+              Go
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={onClear}
+            aria-label="Clear search"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-subtle hover:text-foreground"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
+    </form>
+  );
 }
 
 export function TimelineFilterPopover({

@@ -1,4 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+
+import {
+  mergePhotoTags,
+  shiftTimestampToManilaDate,
+} from "@/lib/photos/photo-service";
 import {
   groupMonthFolders,
   groupMonthTimeline,
@@ -8,7 +15,10 @@ import {
   type DailyLogSummaryItem,
   type TimelinePhotoItem,
 } from "./grouping";
+import { escapeIlikePattern } from "./search-queries";
 import {
+  bulkDeletePhotosSchema,
+  bulkUpdatePhotosSchema,
   updatePhotoSchema,
   upsertDailyLogSchema,
 } from "@/lib/validators/daily-log";
@@ -203,5 +213,77 @@ describe("groupMonthFolders", () => {
     expect(folders[0]?.previewThumbKeys).toHaveLength(3);
     expect(folders[1]?.dayCount).toBe(1);
     expect(folders[1]?.renderedHours).toBe(8);
+  });
+});
+
+describe("timeline search & bulk photo helpers", () => {
+  it("escapes Postgres ILIKE wildcard characters safely", () => {
+    expect(escapeIlikePattern("100% rack_setup\\v2")).toBe(
+      "100\\% rack\\_setup\\\\v2",
+    );
+    expect(escapeIlikePattern("router setup")).toBe("router setup");
+  });
+
+  it("merges and caps photo tags without case-insensitive duplicates", () => {
+    expect(mergePhotoTags(["Support", "VLAN"], ["support", "Hardware"], "add")).toEqual([
+      "Support",
+      "VLAN",
+      "Hardware",
+    ]);
+    expect(mergePhotoTags(["Support"], ["Testing", "testing"], "replace")).toEqual([
+      "Testing",
+    ]);
+    expect(
+      mergePhotoTags(
+        ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9"],
+        ["t10", "t11"],
+        "add",
+      ),
+    ).toHaveLength(10);
+  });
+
+  it("shifts photo timestamps to a new Manila date while preserving local clock time", () => {
+    // 2026-12-09T17:15:30Z is 2026-12-10 01:15:30 Asia/Manila
+    const shifted = shiftTimestampToManilaDate(
+      "2026-12-09T17:15:30.000Z",
+      "2026-12-15",
+    );
+    expect(shifted.logDate).toBe("2026-12-15");
+    expect(shifted.capturedHour).toBe(1);
+    expect(shifted.capturedAtIso).toBe("2026-12-14T17:15:30.000Z");
+  });
+
+  it("validates bulk update and bulk delete payloads strictly", () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+
+    expect(
+      bulkUpdatePhotosSchema.safeParse({ photoIds: [id] }).success,
+    ).toBe(false);
+    expect(
+      bulkUpdatePhotosSchema.safeParse({
+        photoIds: [id],
+        tagMode: "add",
+        tags: [],
+      }).success,
+    ).toBe(false);
+    expect(
+      bulkUpdatePhotosSchema.safeParse({
+        photoIds: [id],
+        tagMode: "replace",
+        tags: [],
+      }).success,
+    ).toBe(true);
+    expect(
+      bulkUpdatePhotosSchema.safeParse({
+        photoIds: [id],
+        targetDate: "2026-12-15",
+      }).success,
+    ).toBe(true);
+    expect(bulkDeletePhotosSchema.safeParse({ photoIds: [] }).success).toBe(
+      false,
+    );
+    expect(bulkDeletePhotosSchema.safeParse({ photoIds: [id] }).success).toBe(
+      true,
+    );
   });
 });

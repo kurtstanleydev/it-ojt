@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import {
+  mergeUserUiPreferences,
+  parseUserUiPreferences,
+  uiPreferencesPatchSchema,
+} from "./ui-preferences";
+
+describe("user UI preferences contract", () => {
+  it("sanitizes arbitrary JSONB payloads and strips invalid values", () => {
+    expect(parseUserUiPreferences(null)).toEqual({});
+    expect(parseUserUiPreferences(["dark"])).toEqual({});
+    expect(
+      parseUserUiPreferences({
+        theme: "dark",
+        sidebarCollapsed: true,
+        timelineView: "folders",
+        timelineScope: "team",
+        unknownKey: "ignored",
+      }),
+    ).toEqual({
+      theme: "dark",
+      sidebarCollapsed: true,
+      timelineView: "folders",
+      timelineScope: "team",
+    });
+
+    expect(
+      parseUserUiPreferences({
+        theme: "neon",
+        sidebarCollapsed: "yes",
+        timelineView: "year",
+        timelineScope: "public",
+      }),
+    ).toEqual({});
+  });
+
+  it("merges partial preference updates without clobbering existing fields", () => {
+    const merged = mergeUserUiPreferences(
+      { theme: "dark", sidebarCollapsed: true },
+      { timelineView: "week" },
+    );
+    expect(merged).toEqual({
+      theme: "dark",
+      sidebarCollapsed: true,
+      timelineView: "week",
+    });
+  });
+
+  it("rejects empty or unknown-key PATCH payloads", () => {
+    expect(uiPreferencesPatchSchema.safeParse({}).success).toBe(false);
+    expect(
+      uiPreferencesPatchSchema.safeParse({ role: "admin" }).success,
+    ).toBe(false);
+    expect(
+      uiPreferencesPatchSchema.safeParse({
+        theme: "dark",
+        sidebarCollapsed: false,
+      }).success,
+    ).toBe(true);
+  });
+});

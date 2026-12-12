@@ -4,6 +4,7 @@ import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
+import { persistUserUiPreferences } from "@/lib/preferences/client";
 
 type ViewTransitionDocument = Document & {
   startViewTransition?: (updateCallback: () => void) => {
@@ -11,11 +12,18 @@ type ViewTransitionDocument = Document & {
   };
 };
 
-export function ThemeToggle() {
+interface ThemeToggleProps {
+  persistToAccount?: boolean;
+}
+
+export function ThemeToggle({ persistToAccount = true }: ThemeToggleProps = {}) {
   const { resolvedTheme, setTheme } = useTheme();
 
   function handleToggle() {
     const nextTheme = resolvedTheme === "dark" ? "light" : "dark";
+    if (persistToAccount) {
+      persistUserUiPreferences({ theme: nextTheme });
+    }
     const prefersReducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;

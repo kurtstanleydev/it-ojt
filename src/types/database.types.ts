@@ -24,6 +24,7 @@ export interface Database {
           role: ProfileRole;
           ojt_start_date: string | null;
           required_hours: number;
+          ui_preferences: Json;
           created_at: string;
         };
         Insert: {
@@ -33,6 +34,7 @@ export interface Database {
           role?: ProfileRole;
           ojt_start_date?: string | null;
           required_hours?: number;
+          ui_preferences?: Json;
           created_at?: string;
         };
         Update: {
@@ -42,6 +44,7 @@ export interface Database {
           role?: ProfileRole;
           ojt_start_date?: string | null;
           required_hours?: number;
+          ui_preferences?: Json;
           created_at?: string;
         };
         Relationships: [];

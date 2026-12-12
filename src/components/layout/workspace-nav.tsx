@@ -24,12 +24,22 @@ import {
 } from "@/components/layout/mobile-workspace-chrome";
 import { SidebarProgressWidget } from "@/components/layout/sidebar-progress-widget";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { UserPreferencesSync } from "@/components/layout/user-preferences-sync";
 import { Button } from "@/components/ui/button";
+import {
+  persistUserUiPreferences,
+  writeSidebarStateLocal,
+} from "@/lib/preferences/client";
+import {
+  SIDEBAR_STORAGE_KEY,
+  type SavedTheme,
+} from "@/lib/preferences/ui-preferences";
 import type { OjtProgressSummary } from "@/lib/timeline/grouping";
 import { cn } from "@/lib/utils";
 import type { ProfileRole } from "@/types/database.types";
 
 interface WorkspaceShellProps {
+  userId: string;
   workspaceName: string;
   organizationName?: string;
   fullName: string;
@@ -38,11 +48,17 @@ interface WorkspaceShellProps {
   currentOjtWeek: number | null;
   todayManila: string;
   pendingReviewCount?: number;
+  initialSidebarCollapsed?: boolean;
+  savedSidebarCollapsed?: boolean | null;
+  savedTheme?: SavedTheme | null;
   children: ReactNode;
 }
 
-const SIDEBAR_STORAGE_KEY = "it-ojt.sidebar-collapsed";
 const sidebarListeners = new Set<() => void>();
+
+function notifySidebarListeners(): void {
+  sidebarListeners.forEach((listener) => listener());
+}
 
 function subscribeSidebar(listener: () => void): () => void {
   sidebarListeners.add(listener);
@@ -58,16 +74,15 @@ function subscribeSidebar(listener: () => void): () => void {
   };
 }
 
-function getSidebarSnapshot(): boolean {
+function getSidebarSnapshot(fallback: boolean): boolean {
   try {
-    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "1";
+    const raw = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
+    if (raw === "1") return true;
+    if (raw === "0") return false;
+    return fallback;
   } catch {
-    return false;
+    return fallback;
   }
-}
-
-function getSidebarServerSnapshot(): boolean {
-  return false;
 }
 
 type DesktopIconComponent =
@@ -118,6 +133,7 @@ function DesktopNavIcon({
 }
 
 export function WorkspaceNav({
+  userId,
   workspaceName,
   organizationName,
   fullName,
@@ -126,6 +142,9 @@ export function WorkspaceNav({
   currentOjtWeek,
   todayManila,
   pendingReviewCount = 0,
+  initialSidebarCollapsed = false,
+  savedSidebarCollapsed = null,
+  savedTheme = null,
   children,
 }: WorkspaceShellProps) {
   const pathname = usePathname();
@@ -133,19 +152,16 @@ export function WorkspaceNav({
   const [isSigningOut, setIsSigningOut] = useState(false);
   const collapsed = useSyncExternalStore(
     subscribeSidebar,
-    getSidebarSnapshot,
-    getSidebarServerSnapshot,
+    () => getSidebarSnapshot(initialSidebarCollapsed),
+    () => initialSidebarCollapsed,
   );
 
   const toggleSidebar = useCallback(() => {
-    const next = !getSidebarSnapshot();
-    try {
-      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? "1" : "0");
-    } catch {
-      // Ignore storage write errors.
-    }
-    sidebarListeners.forEach((listener) => listener());
-  }, []);
+    const next = !getSidebarSnapshot(initialSidebarCollapsed);
+    writeSidebarStateLocal(next);
+    notifySidebarListeners();
+    persistUserUiPreferences({ sidebarCollapsed: next });
+  }, [initialSidebarCollapsed]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -229,6 +245,12 @@ export function WorkspaceNav({
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-foreground print:block print:h-auto print:min-h-0 print:overflow-visible print:bg-white md:h-dvh md:flex-row md:overflow-hidden">
+      <UserPreferencesSync
+        userId={userId}
+        savedTheme={savedTheme}
+        savedSidebarCollapsed={savedSidebarCollapsed}
+        onSidebarSynced={notifySidebarListeners}
+      />
       {/* Desktop Flush Hairline Sidebar */}
       <aside
         aria-label="Workspace sidebar"

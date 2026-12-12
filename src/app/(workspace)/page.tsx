@@ -1,7 +1,14 @@
-import { ArrowRight, CalendarDays, ShieldCheck } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  CalendarDays,
+  Search,
+  ShieldCheck,
+} from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { HoursProgressBar } from "@/components/daily-log/hours-progress-bar";
+import { TodayLogNudge } from "@/components/daily-log/today-log-nudge";
 import { DayCard } from "@/components/timeline/day-card";
 import {
   DayFoldersList,
@@ -10,11 +17,12 @@ import {
 import { ScopeToolbar } from "@/components/timeline/scope-toolbar";
 import { WeekGroup } from "@/components/timeline/week-group";
 import { Button } from "@/components/ui/button";
+import { getAuthUserAndProfile } from "@/lib/auth/session";
 import {
-  getAuthenticatedUser,
-  getAuthUserAndProfile,
-} from "@/lib/auth/session";
-import { getPendingReviewCount } from "@/lib/photos/review-service";
+  getOwnRejectedPhotosSummary,
+  getPendingReviewCount,
+} from "@/lib/photos/review-service";
+import { parseUserUiPreferences } from "@/lib/preferences/ui-preferences";
 import {
   getOjtWeekNumber,
   getTodayInManila,
@@ -32,6 +40,11 @@ import {
   type TimelineScope,
   type TimelineViewMode,
 } from "@/lib/timeline/queries";
+import {
+  getOwnDailyLogForDate,
+  getTimelineSearchPageData,
+} from "@/lib/timeline/search-queries";
+import { getPublicWorkspaceSettings } from "@/lib/workspace/settings";
 
 interface WorkspaceHomePageProps {
   searchParams: Promise<{
@@ -41,20 +54,25 @@ interface WorkspaceHomePageProps {
     scope?: string;
     member?: string;
     tag?: string;
+    q?: string;
   }>;
 }
 
-function parseViewMode(raw: string | undefined): TimelineViewMode {
+function parseViewMode(
+  raw: string | undefined,
+  fallback: TimelineViewMode = "month",
+): TimelineViewMode {
+  if (raw === "month") return "month";
   if (raw === "week") return "week";
   if (raw === "folders") return "folders";
-  return "month";
+  return fallback;
 }
 
 export default async function WorkspaceHomePage({
   searchParams,
 }: WorkspaceHomePageProps) {
-  const [user, params] = await Promise.all([
-    getAuthenticatedUser(),
+  const [{ user, profile, profileError }, params] = await Promise.all([
+    getAuthUserAndProfile(),
     searchParams,
   ]);
 
@@ -62,9 +80,25 @@ export default async function WorkspaceHomePage({
     redirect("/login");
   }
 
+  if (profileError) {
+    throw new Error(
+      "Unable to load your workspace profile right now. Please refresh.",
+    );
+  }
+
+  if (!profile) {
+    redirect("/onboarding");
+  }
+
+  const uiPrefs = parseUserUiPreferences(profile.ui_preferences);
   const todayManila = getTodayInManila();
-  const view = parseViewMode(params.view);
-  const scope: TimelineScope = params.scope === "team" ? "team" : "mine";
+  const view = parseViewMode(params.view, uiPrefs.timelineView ?? "month");
+  const scope: TimelineScope =
+    params.scope === "team"
+      ? "team"
+      : params.scope === "mine"
+        ? "mine"
+        : (uiPrefs.timelineScope ?? "mine");
   const parsedFolderMonth = parseValidYearMonth(params.month, "");
   const selectedFolderMonth =
     view === "folders" && parsedFolderMonth ? parsedFolderMonth : null;
@@ -73,42 +107,61 @@ export default async function WorkspaceHomePage({
   const memberId =
     scope === "team" ? sanitizeMemberIdParam(params.member) : null;
   const tag = params.tag?.trim() ? params.tag.trim() : null;
+  const searchQuery = params.q?.trim().slice(0, 100) ?? "";
+  const isSearching = searchQuery.length > 0;
 
-  const isMonthFoldersIndex = view === "folders" && !selectedFolderMonth;
+  const isMonthFoldersIndex =
+    !isSearching && view === "folders" && !selectedFolderMonth;
 
-  const [{ profile, profileError }, timelineData, foldersData, rawPendingCount] =
-    await Promise.all([
-      getAuthUserAndProfile(),
-      isMonthFoldersIndex
-        ? Promise.resolve(null)
-        : getTimelinePageData({
-            currentUserId: user.id,
-            view: view === "week" ? "week" : "month",
-            yearMonth: selectedFolderMonth ?? yearMonth,
-            weekDate,
-            scope,
-            memberId,
-            tag,
-          }),
-      isMonthFoldersIndex
-        ? getMonthFoldersPageData({
-            currentUserId: user.id,
-            scope,
-            memberId,
-            tag,
-          })
-        : Promise.resolve(null),
-      getPendingReviewCount(),
-    ]);
+  const [
+    timelineData,
+    foldersData,
+    searchData,
+    rawPendingCount,
+    rejectedSummary,
+    todayLog,
+    workspaceSettings,
+  ] = await Promise.all([
+    !isSearching && !isMonthFoldersIndex
+      ? getTimelinePageData({
+          currentUserId: user.id,
+          view: view === "week" ? "week" : "month",
+          yearMonth: selectedFolderMonth ?? yearMonth,
+          weekDate,
+          scope,
+          memberId,
+          tag,
+        })
+      : Promise.resolve(null),
+    isMonthFoldersIndex
+      ? getMonthFoldersPageData({
+          currentUserId: user.id,
+          scope,
+          memberId,
+          tag,
+        })
+      : Promise.resolve(null),
+    isSearching
+      ? getTimelineSearchPageData({
+          currentUserId: user.id,
+          query: searchQuery,
+          scope,
+          memberId,
+          tag,
+        })
+      : Promise.resolve(null),
+    getPendingReviewCount(),
+    getOwnRejectedPhotosSummary(user.id),
+    getOwnDailyLogForDate(user.id, todayManila),
+    getPublicWorkspaceSettings(),
+  ]);
 
-  if (profileError) {
-    throw new Error(
-      "Unable to load your workspace profile right now. Please refresh.",
-    );
-  }
-
-  const activeData = isMonthFoldersIndex ? foldersData : timelineData;
-  if (!profile || !activeData) {
+  const activeData = isSearching
+    ? searchData
+    : isMonthFoldersIndex
+      ? foldersData
+      : timelineData;
+  if (!activeData) {
     redirect("/onboarding");
   }
 
@@ -120,16 +173,18 @@ export default async function WorkspaceHomePage({
     todayManila,
   );
 
-  const periodLabel = isMonthFoldersIndex
-    ? "Documentation Folders"
-    : view === "month" || selectedFolderMonth
-      ? formatMonthHeading(selectedFolderMonth ?? yearMonth)
-      : timelineData?.weekModel
-        ? formatDateRangeLabel(
-            timelineData.weekModel.weekStart,
-            timelineData.weekModel.weekEnd,
-          )
-        : formatMonthHeading(yearMonth);
+  const periodLabel = isSearching
+    ? `Results for "${searchQuery}"`
+    : isMonthFoldersIndex
+      ? "Documentation Folders"
+      : view === "month" || selectedFolderMonth
+        ? formatMonthHeading(selectedFolderMonth ?? yearMonth)
+        : timelineData?.weekModel
+          ? formatDateRangeLabel(
+              timelineData.weekModel.weekStart,
+              timelineData.weekModel.weekEnd,
+            )
+          : formatMonthHeading(yearMonth);
 
   const activeMonthWeeks =
     timelineData?.monthModel?.weeks.filter((week) => week.days.length > 0) ??
@@ -137,19 +192,24 @@ export default async function WorkspaceHomePage({
   const hasAnyMonthEntries = activeMonthWeeks.length > 0;
   const folderMonthDays = activeMonthWeeks.flatMap((week) => week.days);
 
-  const periodHours = isMonthFoldersIndex
-    ? (foldersData?.totalHours ?? 0)
-    : view === "week"
-      ? (timelineData?.weekModel?.weekRenderedHours ?? 0)
-      : (timelineData?.monthModel?.monthRenderedHours ?? 0);
+  const periodHours = isSearching
+    ? (searchData?.totalHours ?? 0)
+    : isMonthFoldersIndex
+      ? (foldersData?.totalHours ?? 0)
+      : view === "week"
+        ? (timelineData?.weekModel?.weekRenderedHours ?? 0)
+        : (timelineData?.monthModel?.monthRenderedHours ?? 0);
 
-  const periodPhotos = isMonthFoldersIndex
-    ? (foldersData?.totalPhotos ?? 0)
-    : view === "week"
-      ? (timelineData?.weekModel?.weekPhotoCount ?? 0)
-      : (timelineData?.monthModel?.monthPhotoCount ?? 0);
+  const periodPhotos = isSearching
+    ? (searchData?.totalPhotos ?? 0)
+    : isMonthFoldersIndex
+      ? (foldersData?.totalPhotos ?? 0)
+      : view === "week"
+        ? (timelineData?.weekModel?.weekPhotoCount ?? 0)
+        : (timelineData?.monthModel?.monthPhotoCount ?? 0);
 
   const showTeammateProgress = Boolean(resolvedMemberId);
+  const clearSearchHref = `/?view=${view}&${view === "week" ? `week=${weekDate}` : `month=${yearMonth}`}&scope=${scope}${resolvedMemberId ? `&member=${encodeURIComponent(resolvedMemberId)}` : ""}${tag ? `&tag=${encodeURIComponent(tag)}` : ""}`;
 
   return (
     <div className="w-full space-y-4 sm:space-y-5">
@@ -178,6 +238,41 @@ export default async function WorkspaceHomePage({
         </Link>
       ) : null}
 
+      {rejectedSummary.count > 0 && rejectedSummary.latestDate ? (
+        <Link
+          href={`/day/${rejectedSummary.latestDate}?scope=mine`}
+          className="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/6 px-4 py-3 text-xs transition-opacity duration-120 active:opacity-80 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-90"
+        >
+          <span className="inline-flex min-w-0 items-center gap-2 font-medium text-foreground">
+            <AlertCircle
+              className="h-4 w-4 shrink-0 text-destructive"
+              aria-hidden="true"
+            />
+            <span className="truncate">
+              <strong className="font-mono font-semibold tabular-nums text-destructive">
+                {rejectedSummary.count}
+              </strong>{" "}
+              photo{rejectedSummary.count === 1 ? "" : "s"} need
+              {rejectedSummary.count === 1 ? "s" : ""} edits before approval
+              {rejectedSummary.dayCount > 1
+                ? ` across ${rejectedSummary.dayCount} days`
+                : ""}
+            </span>
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-destructive">
+            Fix now
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+        </Link>
+      ) : null}
+
+      {!todayLog && !isSearching ? (
+        <TodayLogNudge
+          todayManila={todayManila}
+          defaultBreakMinutes={workspaceSettings.default_break_minutes}
+        />
+      ) : null}
+
       <ScopeToolbar
         view={view}
         yearMonth={selectedFolderMonth ?? yearMonth}
@@ -192,6 +287,7 @@ export default async function WorkspaceHomePage({
         availableTags={activeData.availableTags}
         todayManila={todayManila}
         hasFolderMonth={Boolean(selectedFolderMonth)}
+        searchQuery={searchQuery}
       />
 
       {showTeammateProgress ? (
@@ -223,7 +319,65 @@ export default async function WorkspaceHomePage({
         </div>
       ) : null}
 
-      {view === "folders" && isMonthFoldersIndex && foldersData ? (
+      {isSearching && searchData ? (
+        searchData.days.length > 0 ? (
+          <section className="overflow-hidden rounded-xl border border-border bg-surface">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-subtle/35 px-4 py-2.5 sm:px-5">
+              <div className="flex items-center gap-2">
+                <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-foreground">
+                  Matching documentation
+                </h2>
+                <span className="rounded-full border border-border bg-surface px-2 py-0.5 font-mono text-[10.5px] font-medium text-muted-foreground tabular-nums">
+                  {searchData.days.length} day
+                  {searchData.days.length === 1 ? "" : "s"}
+                </span>
+              </div>
+              <span className="font-mono text-[11.5px] text-muted-foreground tabular-nums">
+                {searchData.totalLogs} log
+                {searchData.totalLogs === 1 ? "" : "s"} ·{" "}
+                {searchData.totalPhotos} photo
+                {searchData.totalPhotos === 1 ? "" : "s"}
+                {searchData.truncated ? " (showing latest 200)" : ""}
+              </span>
+            </div>
+            <div className="divide-y divide-border">
+              {searchData.days.map((day, idx) => (
+                <DayCard
+                  key={day.date}
+                  day={day}
+                  scope={scope}
+                  memberId={resolvedMemberId}
+                  todayManila={todayManila}
+                  priority={idx === 0}
+                />
+              ))}
+            </div>
+          </section>
+        ) : (
+          <div className="flex flex-col items-center rounded-xl border border-dashed border-border bg-surface/50 px-6 py-12 text-center">
+            <span
+              aria-hidden="true"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-subtle text-muted-foreground"
+            >
+              <Search className="h-4.5 w-4.5" />
+            </span>
+            <p className="mt-3 text-sm font-medium text-foreground">
+              No matches for &ldquo;{searchQuery}&rdquo;
+            </p>
+            <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+              Try a shorter keyword, switch between My Docs and All Team, or
+              clear active filters.
+            </p>
+            <div className="mt-5">
+              <Button asChild variant="outline" size="sm">
+                <Link href={clearSearchHref}>Clear search</Link>
+              </Button>
+            </div>
+          </div>
+        )
+      ) : null}
+
+      {!isSearching && view === "folders" && isMonthFoldersIndex && foldersData ? (
         <MonthFoldersGrid
           folders={foldersData.folders}
           scope={scope}
@@ -233,7 +387,7 @@ export default async function WorkspaceHomePage({
         />
       ) : null}
 
-      {view === "folders" && selectedFolderMonth ? (
+      {!isSearching && view === "folders" && selectedFolderMonth ? (
         <DayFoldersList
           yearMonth={selectedFolderMonth}
           days={folderMonthDays}
@@ -244,7 +398,7 @@ export default async function WorkspaceHomePage({
         />
       ) : null}
 
-      {view === "month" && timelineData?.monthModel ? (
+      {!isSearching && view === "month" && timelineData?.monthModel ? (
         hasAnyMonthEntries ? (
           <div className="space-y-5">
             {activeMonthWeeks.map((week, weekIndex) => (
@@ -286,7 +440,7 @@ export default async function WorkspaceHomePage({
         )
       ) : null}
 
-      {view === "week" && timelineData?.weekModel ? (
+      {!isSearching && view === "week" && timelineData?.weekModel ? (
         <section className="overflow-hidden rounded-xl border border-border bg-surface">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-subtle/35 px-4 py-2.5 sm:px-5">
             <div className="flex items-center gap-2">

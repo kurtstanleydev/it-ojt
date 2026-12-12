@@ -54,6 +54,42 @@ export const getPendingReviewCount = cache(async (): Promise<number> => {
   return count ?? 0;
 });
 
+export interface OwnRejectedPhotosSummary {
+  count: number;
+  dayCount: number;
+  latestDate: string | null;
+}
+
+export const getOwnRejectedPhotosSummary = cache(
+  async (userId: string): Promise<OwnRejectedPhotosSummary> => {
+    const supabase = await createServerSupabaseClient();
+    const { data, error } = await supabase
+      .from("photos")
+      .select("log_date")
+      .eq("user_id", userId)
+      .eq("status", "rejected")
+      .order("log_date", { ascending: false })
+      .limit(200);
+
+    if (error) {
+      console.error("Failed to load rejected photo summary:", error.message);
+      return { count: 0, dayCount: 0, latestDate: null };
+    }
+
+    const rows = data ?? [];
+    if (rows.length === 0) {
+      return { count: 0, dayCount: 0, latestDate: null };
+    }
+
+    const uniqueDays = new Set(rows.map((row) => row.log_date));
+    return {
+      count: rows.length,
+      dayCount: uniqueDays.size,
+      latestDate: rows[0]?.log_date ?? null,
+    };
+  },
+);
+
 export async function getReviewQueuePageData(
   activeTab: PhotoApprovalStatus,
 ): Promise<ReviewQueuePageData> {
