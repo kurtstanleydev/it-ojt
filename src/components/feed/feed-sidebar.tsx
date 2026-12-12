@@ -9,6 +9,7 @@ import type {
   FeedContributorSummary,
   FeedRecentPhotoItem,
 } from "@/lib/feed/feed-types";
+import { buildMemberProfileHref } from "@/lib/profile/profile-links";
 import { cn } from "@/lib/utils";
 import type { FeedPostVisibility } from "@/types/database.types";
 
@@ -127,7 +128,7 @@ export function FeedSidebar({
                   </span>
                 </button>
                 <Link
-                  href={`/profile/${member.id}`}
+                  href={buildMemberProfileHref(member.id, { from: "feed" })}
                   aria-label={`View ${member.fullName}'s profile`}
                   title={`View ${member.fullName}'s profile`}
                   className="mr-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface hover:text-foreground"

@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { persistUserUiPreferences } from "@/lib/preferences/client";
 import type { SavedTheme } from "@/lib/preferences/ui-preferences";
+import { buildMemberProfileHref } from "@/lib/profile/profile-links";
 import { cn } from "@/lib/utils";
 import type { ProfileRole } from "@/types/database.types";
 
@@ -193,7 +194,11 @@ export function ProfileSettingsForm({
             size="sm"
             className="h-8 w-full shrink-0 sm:w-auto"
           >
-            <Link href={`/profile/${userId}`}>
+            <Link
+              href={buildMemberProfileHref(userId, {
+                from: "profile-settings",
+              })}
+            >
               View public profile
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>

@@ -4,6 +4,7 @@ import { ChevronRight, Search, ShieldCheck, X } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
+import { buildMemberProfileHref } from "@/lib/profile/profile-links";
 import type { WorkspaceMemberSummary } from "@/lib/timeline/queries";
 import { cn } from "@/lib/utils";
 
@@ -86,7 +87,9 @@ export function TeamDirectoryCard({
             return (
               <li key={member.id}>
                 <Link
-                  href={`/profile/${member.id}`}
+                  href={buildMemberProfileHref(member.id, {
+                    from: "directory",
+                  })}
                   className="group flex min-h-14 items-center justify-between gap-3 px-4 py-3 transition-colors duration-120 active:bg-subtle/60 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle/45 sm:px-5"
                 >
                   <div className="flex min-w-0 items-center gap-3">

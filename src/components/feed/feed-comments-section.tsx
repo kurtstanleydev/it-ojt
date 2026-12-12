@@ -11,6 +11,10 @@ import {
 } from "@/components/feed/feed-utils";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import type { FeedCommentItem } from "@/lib/feed/feed-types";
+import {
+  buildMemberProfileHref,
+  type ProfileReturnSource,
+} from "@/lib/profile/profile-links";
 import { cn } from "@/lib/utils";
 
 const INITIAL_VISIBLE_COMMENTS = 3;
@@ -22,6 +26,7 @@ interface FeedCommentsSectionProps {
   currentUserName: string;
   isAdmin: boolean;
   nowMs: number;
+  profileFrom?: ProfileReturnSource | null;
   onCommentAdded: (postId: string, comment: FeedCommentItem) => void;
   onCommentUpdated: (postId: string, comment: FeedCommentItem) => void;
   onCommentDeleted: (postId: string, commentId: string) => void;
@@ -35,6 +40,7 @@ export function FeedCommentsSection({
   currentUserName,
   isAdmin,
   nowMs,
+  profileFrom = "feed",
   onCommentAdded,
   onCommentUpdated,
   onCommentDeleted,
@@ -188,7 +194,9 @@ export function FeedCommentsSection({
             return (
               <div key={comment.id} className="group flex items-start gap-2">
                 <Link
-                  href={`/profile/${comment.user_id}`}
+                  href={buildMemberProfileHref(comment.user_id, {
+                    from: profileFrom,
+                  })}
                   aria-label={`View ${comment.authorName}'s profile`}
                   className="mt-0.5 shrink-0 rounded-full transition-opacity hover:opacity-85"
                 >
@@ -204,7 +212,9 @@ export function FeedCommentsSection({
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
                       <Link
-                        href={`/profile/${comment.user_id}`}
+                        href={buildMemberProfileHref(comment.user_id, {
+                          from: profileFrom,
+                        })}
                         className="truncate text-xs font-semibold text-foreground underline-offset-4 hover:underline"
                       >
                         {comment.authorName}

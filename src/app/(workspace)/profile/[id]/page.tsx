@@ -5,12 +5,13 @@ import {
   getAuthenticatedUser,
   getAuthUserAndProfile,
 } from "@/lib/auth/session";
+import { parseProfileReturnSource } from "@/lib/profile/profile-links";
 import { getMemberProfilePageData } from "@/lib/profile/profile-queries";
 import { sanitizeMemberIdParam } from "@/lib/timeline/queries";
 
 interface MemberProfilePageProps {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; from?: string }>;
 }
 
 export async function generateMetadata({
@@ -68,6 +69,7 @@ export default async function MemberProfilePage({
   }
 
   const initialTab = query.tab === "docs" ? "docs" : "posts";
+  const returnSource = parseProfileReturnSource(query.from);
 
   return (
     <MemberProfileView
@@ -76,6 +78,7 @@ export default async function MemberProfilePage({
       currentUserName={profile.full_name}
       isAdmin={profile.role === "admin"}
       initialTab={initialTab}
+      returnSource={returnSource}
       serverNowIso={new Date().toISOString()}
     />
   );

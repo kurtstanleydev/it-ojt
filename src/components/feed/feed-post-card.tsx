@@ -1,18 +1,6 @@
 "use client";
 
-import {
-  Check,
-  Copy,
-  Loader2,
-  Lock,
-  MoreHorizontal,
-  Pencil,
-  Pin,
-  PinOff,
-  Shield,
-  Trash2,
-  Users,
-} from "lucide-react";
+import { Check, Copy, Loader2, Lock, MoreHorizontal, Pencil, Pin, PinOff, Shield, Trash2, Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { FeedCommentsSection } from "@/components/feed/feed-comments-section";
@@ -33,6 +21,7 @@ import type {
   FeedPostItem,
   FeedReactionSummary,
 } from "@/lib/feed/feed-types";
+import { buildMemberProfileHref, type ProfileReturnSource } from "@/lib/profile/profile-links";
 import { cn } from "@/lib/utils";
 import type { FeedPostVisibility } from "@/types/database.types";
 
@@ -42,6 +31,7 @@ interface FeedPostCardProps {
   currentUserName: string;
   isAdmin: boolean;
   nowMs: number;
+  profileFrom?: ProfileReturnSource | null;
   onOpenMedia: (media: FeedMediaItem[], startIndex: number) => void;
   onPostUpdated: (post: FeedPostItem) => void;
   onPostDeleted: (postId: string) => void;
@@ -92,6 +82,7 @@ export function FeedPostCard({
   currentUserName,
   isAdmin,
   nowMs,
+  profileFrom = "feed",
   onOpenMedia,
   onPostUpdated,
   onPostDeleted,
@@ -238,7 +229,7 @@ export function FeedPostCard({
       <header className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
           <Link
-            href={`/profile/${post.user_id}`}
+            href={buildMemberProfileHref(post.user_id, { from: profileFrom })}
             aria-label={`View ${post.authorName}'s profile`}
             className="shrink-0 rounded-full transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
@@ -252,7 +243,7 @@ export function FeedPostCard({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
               <Link
-                href={`/profile/${post.user_id}`}
+                href={buildMemberProfileHref(post.user_id, { from: profileFrom })}
                 className="truncate text-[14px] font-semibold leading-tight text-foreground underline-offset-4 hover:underline"
               >
                 {post.authorName}
@@ -485,6 +476,7 @@ export function FeedPostCard({
           currentUserName={currentUserName}
           isAdmin={isAdmin}
           nowMs={nowMs}
+          profileFrom={profileFrom}
           onCommentAdded={onCommentAdded}
           onCommentUpdated={onCommentUpdated}
           onCommentDeleted={onCommentDeleted}

@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PhotoImage } from "@/components/ui/photo-image";
 import type { ReviewQueuePhotoItem } from "@/lib/photos/review-service";
+import { buildMemberProfileHref } from "@/lib/profile/profile-links";
 import { toManilaDateParts } from "@/lib/time";
 import { formatDayHeading } from "@/lib/timeline/grouping";
 import { cn } from "@/lib/utils";
@@ -99,7 +100,7 @@ export function ReviewItemCard({
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
             <Link
-              href={`/profile/${item.user_id}`}
+              href={buildMemberProfileHref(item.user_id, { from: "review" })}
               aria-label={`View ${item.authorName}'s profile`}
               className="shrink-0 rounded-full transition-opacity hover:opacity-85"
             >
@@ -113,7 +114,9 @@ export function ReviewItemCard({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
                 <Link
-                  href={`/profile/${item.user_id}`}
+                  href={buildMemberProfileHref(item.user_id, {
+                    from: "review",
+                  })}
                   className="truncate text-[13.5px] font-semibold text-foreground underline-offset-4 hover:underline"
                 >
                   {item.authorName}

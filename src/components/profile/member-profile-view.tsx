@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { HoursProgressBar } from "@/components/daily-log/hours-progress-bar";
 import {
@@ -25,6 +26,10 @@ import type {
   FeedPostItem,
   FeedReactionSummary,
 } from "@/lib/feed/feed-types";
+import {
+  getProfileBackTarget,
+  type ProfileReturnSource,
+} from "@/lib/profile/profile-links";
 import type { MemberProfilePageData } from "@/lib/profile/profile-queries";
 import { toManilaDateParts } from "@/lib/time";
 import { formatDayHeading } from "@/lib/timeline/grouping";
@@ -36,6 +41,7 @@ interface MemberProfileViewProps {
   currentUserName: string;
   isAdmin: boolean;
   initialTab?: "posts" | "docs";
+  returnSource?: ProfileReturnSource | null;
   serverNowIso: string;
 }
 
@@ -45,10 +51,13 @@ export function MemberProfileView({
   currentUserName,
   isAdmin,
   initialTab = "posts",
+  returnSource = null,
   serverNowIso,
 }: MemberProfileViewProps) {
+  const router = useRouter();
   const { member } = data;
   const isSelf = member.id === currentUserId;
+  const backTarget = getProfileBackTarget(returnSource);
   const [activeTab, setActiveTab] = useState<"posts" | "docs">(initialTab);
   const [posts, setPosts] = useState<FeedPostItem[]>(data.posts);
   const [lightboxState, setLightboxState] = useState<FeedLightboxState | null>(
@@ -119,17 +128,41 @@ export function MemberProfileView({
     ? "/?scope=mine"
     : `/?scope=team&member=${encodeURIComponent(member.id)}`;
 
+  function handleHistoryBack() {
+    if (
+      typeof window !== "undefined" &&
+      window.history.length > 1 &&
+      (!document.referrer ||
+        document.referrer.startsWith(window.location.origin))
+    ) {
+      router.back();
+      return;
+    }
+    router.push(isSelf ? "/settings" : "/settings?tab=directory");
+  }
+
   return (
     <div className="mx-auto w-full max-w-3xl space-y-5">
       {/* Top Back Bar */}
       <div className="flex items-center justify-between gap-2">
-        <Link
-          href="/settings?tab=directory"
-          className="inline-flex h-8 items-center gap-1.5 rounded-md pr-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          Team directory
-        </Link>
+        {backTarget ? (
+          <Link
+            href={backTarget.href}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md pr-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            {backTarget.label}
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={handleHistoryBack}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md pr-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            Back
+          </button>
+        )}
 
         <div className="flex items-center gap-2">
           <Button asChild variant="outline" size="sm" className="h-8">
@@ -296,6 +329,7 @@ export function MemberProfileView({
                 currentUserName={currentUserName}
                 isAdmin={isAdmin}
                 nowMs={nowMs}
+                profileFrom={null}
                 onOpenMedia={(media: FeedMediaItem[], index: number) =>
                   setLightboxState({
                     media,

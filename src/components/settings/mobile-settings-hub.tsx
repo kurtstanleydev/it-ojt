@@ -22,6 +22,7 @@ import { flushSync } from "react-dom";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { persistUserUiPreferences } from "@/lib/preferences/client";
 import type { SavedTheme } from "@/lib/preferences/ui-preferences";
+import { buildMemberProfileHref } from "@/lib/profile/profile-links";
 import { cn } from "@/lib/utils";
 import type { ProfileRole } from "@/types/database.types";
 
@@ -215,7 +216,7 @@ export function MobileSettingsHub({
     <div className="space-y-4 lg:hidden">
       {/* Profile Hero Card (taps through to public profile) */}
       <Link
-        href={`/profile/${userId}`}
+        href={buildMemberProfileHref(userId, { from: "settings" })}
         className="flex items-center gap-3.5 rounded-2xl border border-border bg-surface p-3.5 transition-colors duration-120 active:bg-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <SettingsAvatar
@@ -267,7 +268,10 @@ export function MobileSettingsHub({
           </p>
         </Link>
         <Link
-          href={`/profile/${userId}?tab=docs`}
+          href={buildMemberProfileHref(userId, {
+            tab: "docs",
+            from: "settings",
+          })}
           className="rounded-xl border border-border bg-surface px-2.5 py-3 text-center transition-colors duration-120 active:bg-subtle/60"
         >
           <p className="font-mono text-[15px] font-semibold leading-tight text-foreground tabular-nums">
@@ -278,7 +282,7 @@ export function MobileSettingsHub({
           </p>
         </Link>
         <Link
-          href={`/profile/${userId}`}
+          href={buildMemberProfileHref(userId, { from: "settings" })}
           className="rounded-xl border border-border bg-surface px-2.5 py-3 text-center transition-colors duration-120 active:bg-subtle/60"
         >
           <p className="font-mono text-[15px] font-semibold leading-tight text-foreground tabular-nums">
