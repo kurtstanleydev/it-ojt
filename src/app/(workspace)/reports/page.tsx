@@ -1,4 +1,3 @@
-import { FileCheck2 } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { PrintableReport } from "@/components/export/printable-report";
@@ -6,6 +5,8 @@ import {
   ReportControls,
   ReportExportActions,
 } from "@/components/export/report-controls";
+import { ReportMobileDashboard } from "@/components/export/report-mobile-dashboard";
+import { ReportPreviewShell } from "@/components/export/report-preview-shell";
 import {
   getAuthenticatedUser,
   getAuthUserAndProfile,
@@ -185,11 +186,18 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
     return logRows;
   });
 
+  const loggedDaysCount = report.days.filter((day) => day.logs.length > 0).length;
+  const loggedEntriesCount = report.days.reduce(
+    (sum, day) => sum + day.logs.length,
+    0,
+  );
+
   return (
-    <div className="w-full space-y-4 sm:space-y-5">
+    <div className="w-full space-y-3.5 sm:space-y-5">
       <div className="no-print flex flex-col gap-3.5">
-        <header className="order-2 flex flex-col gap-3 sm:order-1 sm:flex-row sm:items-center sm:justify-between sm:border-b sm:border-border sm:pb-4">
-          <div className="hidden sm:block">
+        {/* Desktop Header + Inline Export Buttons */}
+        <header className="hidden flex-row items-center justify-between gap-3 border-b border-border pb-4 sm:flex">
+          <div>
             <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-foreground">
               Reports
             </h1>
@@ -211,38 +219,49 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
           />
         </header>
 
-        <div className="order-1 sm:order-2">
-          <ReportControls
-            mode={mode}
-            yearMonth={yearMonth}
-            weekDate={weekDate}
-            dateFrom={dateFrom ?? ""}
-            dateTo={dateTo ?? ""}
-            isFullRange={report.isFullRange}
-            periodLabel={periodLabel}
-            scope={scope}
-            memberId={resolvedMemberId}
-            members={report.members}
-            todayManila={todayManila}
-          />
-        </div>
+        <ReportControls
+          mode={mode}
+          yearMonth={yearMonth}
+          weekDate={weekDate}
+          dateFrom={dateFrom ?? ""}
+          dateTo={dateTo ?? ""}
+          isFullRange={report.isFullRange}
+          periodLabel={periodLabel}
+          scope={scope}
+          memberId={resolvedMemberId}
+          members={report.members}
+          todayManila={todayManila}
+        />
 
-        <div className="order-3 flex flex-wrap items-center justify-between gap-2 px-0.5 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5 font-medium text-foreground/85">
-            <FileCheck2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-            Document preview
-          </span>
-          <span className="font-mono text-[11px] tabular-nums">
-            {report.periodRenderedHours.toFixed(2)}h · {report.totalPhotos}{" "}
-            approved photo{report.totalPhotos === 1 ? "" : "s"}
-          </span>
-        </div>
+        {/* Mobile Glanceable KPI Hero Card + Single Export Action Sheet */}
+        <ReportMobileDashboard
+          periodTitle={report.periodTitle}
+          periodLabel={periodLabel}
+          subjectName={report.subjectName}
+          showAuthorColumn={showAuthorColumn}
+          periodRenderedHours={report.periodRenderedHours}
+          loggedDaysCount={loggedDaysCount}
+          loggedEntriesCount={loggedEntriesCount}
+          totalPhotos={report.totalPhotos}
+          progress={report.progress}
+          zipPhotos={zipPhotos}
+          zipFilename={report.zipFilename}
+          ojtStartDate={report.subjectOjtStartDate}
+          csvRows={csvRows}
+          csvFilename={report.csvFilename}
+        />
       </div>
 
-      <PrintableReport
-        report={report}
-        showAuthorColumn={showAuthorColumn}
-      />
+      {/* Collapsible Preview Accordion on Mobile / Always Visible on Desktop & Print */}
+      <ReportPreviewShell
+        periodRenderedHours={report.periodRenderedHours}
+        totalPhotos={report.totalPhotos}
+      >
+        <PrintableReport
+          report={report}
+          showAuthorColumn={showAuthorColumn}
+        />
+      </ReportPreviewShell>
     </div>
   );
 }
