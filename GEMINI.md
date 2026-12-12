@@ -1,284 +1,114 @@
 # GEMINI.md — IT OJT Documentation Workspace (`it-ojt`)
 
-> Source of truth for architecture, data contracts, storage security, timezone handling, performance patterns, design tokens, and engineering guardrails for this project. Every feature, migration, and UI component must adhere to these rules.
+> Architectural source of truth for data contracts, RLS security, media storage, timezone math, performance, design tokens, and engineering standards. Keep this file under **24,000 bytes** so the full contract stays loaded without truncation.
 
 ---
 
-## 1. Project Overview
+## 1. Project Overview & Core Modules
 
-**Purpose:** A private, mobile-first web application hosted on **Vercel** (with a free **Netlify** mirror) for IT OJT teammates to upload, organize, and report daily internship documentation photos alongside rendered OJT hours.
+**Purpose:** A private, mobile-first Next.js web app hosted on **Vercel (`sin1`)** with a free **Netlify** mirror for IT OJT teammates to log daily hours, document shift work with photos, share casual team updates, and generate supervisor/school reports.
 
-### Core Capabilities
-- **Single Private Group Workspace:** Invite-code-gated access for OJT teammates (Email/Password or Google OAuth). First onboarded member automatically becomes `admin`. No multi-tenant workspace management.
-- **Admin Workspace Customization:**
-  - Admins customize Workspace Name, Organization / School Name, Supervisor Name, Default Required Hours, Default Break Minutes, Editorial Accent Palette (`cobalt`, `slate`, `emerald`, `amber`, `violet`), Preset Task Tags (up to 20), Team Member roles/targets (with last-admin demotion protection), and Team Invite Code rotation.
-- **Per-Intern Logs + Shared Team Gallery:**
-  - Each intern maintains their own daily logs, shift/rendered hours, configurable OJT start date, and required hour target (e.g., `486` or `500` hrs) with a live cumulative progress indicator (pinned in the desktop sidebar footer and mobile header strip).
-  - Gallery supports toggling between **`My Docs`** and **`All Team`** with teammate and task-tag filters.
-- **4-Level Timeline & Folder Explorer:**
-  - **Month** (`YYYY-MM`) -> **Week** (Calendar Mon–Sun range + `OJT Week #` badge) -> **Day** (Daily Log card + rendered hours + summary) -> **Hour-of-Day** (hourly timeline buckets inside each Day view with native `<dialog>` gallery lightbox), plus a **Folders** toggle (`Month folders` -> `Day folders` -> `Pics & Notes`).
-- **Admin Approval Gate for Official Docs:**
-  - Non-admin photo uploads enter `status = 'pending'` until approved by a workspace admin on `/review` (admins auto-approve). Only `approved` photos appear in `All Team`, printable/ZIP Reports, and public supervisor Share Links. Uploaders always see their own `pending` / `rejected` photos (with optional admin rejection note and 1-tap `Edit & resubmit`).
-- **Casual Team Feed (`/feed`):**
-  - Full-width desktop 2-column social wall (`feed_posts`, `feed_post_media`, `feed_reactions`, `feed_comments`) with a sticky right context rail (snapshot, teammate contributor filter, recent photos mosaic, privacy guide). Supports free-form updates, multi-photo posts (up to 8, client-side WebP compressed under `feed/{userId}/{YYYY-MM}/`), post editing (text, privacy, custom `Asia/Manila` date/time, add/remove photos), post privacy (`team`, `admins`, `only_me` enforced in Postgres RLS), admin post pinning, reactions with explicit `DELETE` unreacting + "who reacted" list, and inline comment editing — completely isolated from official OJT docs, DTR reports, and supervisor share links.
-- **Batch Upload & Auto-EXIF:**
-  - Drag-and-drop / mobile picker batch uploads with bounded concurrency (`3`).
-  - Automatically parses EXIF `DateTimeOriginal` (honoring `OffsetTimeOriginal`, defaulting to `Asia/Manila`) with manual date/time override, compresses to full + thumbnail WebP on the client, and supports per-photo captions, quick workspace preset tags, and batch tagging.
-- **Supervisor Sharing & School Exports:**
-  - **Revocable Read-Only Share Links:** Scoped to an individual intern or the whole team, with optional date range and expiration.
-  - **Printable/PDF Summaries:** Clean `@media print` Weekly & Monthly DTR + Photo Appendix views with organization letterhead and Intern/Supervisor signature blocks (browser Print-to-PDF, no headless browser on serverless).
-  - **ZIP Photo Downloads:** Client-side store-only ZIP archiving (`fflate`, `level: 0`) by Week or Month with structured folders.
+- **Single Private Workspace:** Invite-code-gated accounts (Email/Password + Forgot/Reset Password + Google OAuth). First onboarded user becomes `admin`. No multi-tenant switching.
+- **Per-Intern Logs & Shared Gallery (`/` & `/day/[date]`):** Daily shift logs (`time_in`, `time_out`, `break_minutes`, `rendered_hours`, `summary`), configurable `ojt_start_date` and `required_hours`, live cumulative progress indicator, `My Docs` / `All Team` scope toggle, teammate & tag filters, cross-date search, 4-level Timeline (**Month -> Week -> Day -> Hour-of-Day**), **Folders** view, and bulk photo edit/delete.
+- **Admin Approval Gate (`/review`):** Non-admin official photo uploads enter `status = 'pending'` until approved by an admin (admins auto-approve). Only `approved` photos appear in `All Team`, Reports, and public Share Links. Uploaders always see their own `pending` / `rejected` photos with rejection notes and 1-tap resubmit.
+- **Casual Team Feed (`/feed`):** Desktop 2-column social wall (`feed_posts`, `feed_post_media`, `feed_reactions`, `feed_comments`) with multi-photo posts (up to 8 WebP), privacy levels (`team`, `admins`, `only_me` enforced in RLS), custom `Asia/Manila` timestamps, editing, pinning, unreacting, and inline comment editing—strictly isolated from official OJT docs, reports, and share links.
+- **Batch Upload (`/upload`):** Drag-and-drop / mobile picker with bounded concurrency (`3`), client-side EXIF extraction + WebP compression, preset task tags, and batch tagging.
+- **Reports & Sharing (`/reports`, `/share/[token]`):** Printable `@media print` Weekly, Monthly, and Full/Custom-Range DTR + Photo Appendix, RFC-4180 Excel-safe CSV DTR export, client-side store-only ZIP photo downloads (`fflate`), and revocable SHA-256 read-only supervisor Share Links.
+- **Profiles, Directory, Settings & Live Notifications (`/settings`, `/profile/[id]`):** Editable profile (`full_name`, `headline`, `bio`, OJT target/start date, square-cropped WebP avatar), cross-device synced `ui_preferences` (theme, sidebar state, timeline defaults, notification read cursor), live derived Notification Bell (`GET /api/notifications`), Team Directory, member profile pages, and Admin Workspace/Storage/Member controls.
+- **Standalone PWA:** App manifest, generated static PNG icons (`/apple-icon`, `/pwa-icon/*`), and Next.js 16 error/404 boundaries.
 
 ---
 
-## 2. Tech Stack & Infrastructure
+## 2. Tech Stack & Domain Layout
 
-| Layer | Technology | Rationale |
+| Layer | Technology | Role |
 | :--- | :--- | :--- |
-| **Framework** | Next.js 16 (`16.5.1`, App Router, React 19, TypeScript strict) | `src/proxy.ts` edge/request proxy, Server Components, streaming `loading.tsx` skeletons, Route Handlers for signed storage URLs & SSR share links |
-| **Styling & UI** | Tailwind CSS v4 + shadcn/ui primitives + `lucide-react` | Layered editorial surface tokens, accessible primitives, zero bloat |
-| **Theme & Accent** | `next-themes` (light-first + dark toggle) + `[data-accent]` presets | Soft architectural paper light default, velvet obsidian dark mode, 5 admin-selectable accent palettes |
-| **Auth & Database** | Supabase (`@supabase/ssr`, PostgreSQL + RLS, ES256 JWKS) | Individual accounts, strict zero-recursion RLS, local cryptographic `getClaims()` JWT verification, indexed timeline queries |
-| **Image Storage** | Supabase Storage (Private `ojt-photos` bucket) | 1 GB free tier (zero credit card required), ~3,500+ compressed WebP photos, direct browser signed uploads, bucket-enforced 5 MB / `image/webp` cap |
-| **Client Media** | `exifr` (dynamically imported), Canvas/WebP compression, `fflate` (dynamically imported store-only ZIP) | Keeps heavy image/archive work off serverless functions and initial route bundles |
-| **Validation & Safety** | `zod`, `server-only` | Strict runtime validation on all API routes and compile-time isolation of server secrets |
-| **Testing** | `vitest` (v5, ESM config) | Unit tests for `Asia/Manila` timezone, EXIF fallback, OJT week math, cross-month slicing, storage keys, auth, share tokens, and ZIP paths |
-| **Hosting & Cron** | Vercel (`sin1` Singapore) + Vercel Cron + Netlify mirror (`netlify.toml`) | Region-colocated with Supabase `ap-southeast-1` (~2ms DB RTT), daily orphan sweep cron, and zero-cost Netlify mirror for ISP Anycast resilience |
+| **Framework** | Next.js 16 (`16.5.1`, App Router, React 19, TS strict) | `src/proxy.ts` request proxy, Server Components, streaming `loading.tsx`, Route Handlers |
+| **Styling & Theme** | Tailwind CSS v4, shadcn/ui, `lucide-react`, `next-themes` | Swiss utility tokens, light-first + dark mode, 5 `[data-accent]` presets |
+| **Auth & DB** | Supabase (`@supabase/ssr`, PostgreSQL + RLS, ES256 JWKS) | Zero-recursion RLS, local `getClaims()` verification, additive SQL migrations |
+| **Storage & Media** | Private Supabase Storage (`ojt-photos`), `exifr`, Canvas WebP, `fflate` | Direct browser uploads, 5 MB / `image/webp` cap, zero serverless binary proxying |
+| **Validation & Tests** | `zod`, `server-only`, `vitest` (v5) | Runtime schema validation, compile-time secret isolation, core domain unit tests |
+| **Hosting & Cron** | Vercel (`sin1`) + Vercel Cron + Netlify mirror (`netlify.toml`) | Colocated with Supabase `ap-southeast-1` (~2 ms RTT), daily orphan sweep |
+
+**Domain Structure** (keep Route Handlers `< 60` lines delegating to `src/lib/`; keep UI components `< 500` lines):
+- `src/proxy.ts` — Next.js 16 request proxy (session refresh, route guards, PWA & recovery bypasses).
+- `src/app/(auth)/`, `src/app/auth/callback/` — `/login`, `/signup`, `/onboarding`, `/forgot-password`, `/reset-password`, PKCE + recovery callback.
+- `src/app/(workspace)/` — Authenticated shell (`layout.tsx` + route `loading.tsx` skeletons): `/`, `/day/[date]`, `/feed`, `/upload`, `/review`, `/reports`, `/settings`, `/profile/[id]`.
+- `src/app/share/[token]/` — Public SSR supervisor view (no `anon` DB policies).
+- `src/app/api/` — Slim Route Handlers (`auth/*`, `daily-logs`, `uploads/presign`, `photos/*`, `media/sign`, `feed/*`, `notifications`, `profile/*`, `share-links/*`, `workspace/*`, `cron/cleanup-orphans`).
+- `src/components/` — Grouped by domain (`ui`, `layout`, `auth`, `timeline`, `daily-log`, `upload`, `feed`, `review`, `profile`, `settings`, `share`, `export`).
+- `src/lib/` — Domain services & pure utilities (`env`, `auth`, `supabase`, `r2` [targets Supabase Storage `ojt-photos`], `photos`, `feed`, `notifications`, `preferences`, `profile`, `timeline`, `reports`, `share`, `workspace`, `time`, `media`, `validators`).
+- `supabase/migrations/` — Additive, timestamped SQL migrations only.
 
 ---
 
-## 3. Repository & Folder Architecture
+## 3. Database Schema & RLS Contract (Supabase PostgreSQL)
 
-Organize code by functional domain. Keep Route Handlers slim (`< 60` lines) by delegating business logic to `src/lib/`. Keep UI components modular (`< 500` lines).
-
-```text
-src/
-├── proxy.ts                     # Next.js 16 request proxy (session refresh + route guard)
-├── app/
-│   ├── layout.tsx               # Root fonts (Plus Jakarta Sans + JetBrains Mono) & ThemeProvider
-│   ├── globals.css              # Layered surface tokens, 5 accent presets, motion curves, print rules
-│   ├── (auth)/                  # /login, /signup, /onboarding (invite gate; force-dynamic)
-│   ├── auth/callback/           # OAuth PKCE code exchange -> member redirect or /onboarding
-│   ├── (workspace)/             # Authenticated app shell (collapsible sidebar + inset paper canvas)
-│   │   ├── layout.tsx           # Parallelized auth + hours + settings shell loader
-│   │   ├── loading.tsx          # Layout-matched streaming skeleton for Timeline
-│   │   ├── page.tsx             # 4-level timeline (Month/Week/Day views)
-│   │   ├── day/[date]/          # Day detail + Hour-of-day timeline + Daily Log form (+ loading.tsx)
-│   │   ├── upload/              # Mobile-friendly batch EXIF/WebP uploader (+ loading.tsx)
-│   │   ├── reports/             # Weekly/Monthly print-to-PDF & ZIP export center (+ loading.tsx)
-│   │   └── settings/            # Tabbed Profile, Share Links, Workspace & Team console (+ loading.tsx)
-│   ├── share/[token]/           # Public read-only supervisor/adviser view (SSR validated)
-│   └── api/
-│       ├── auth/verify-invite/  # Server-side invite check; sole creator of profiles rows
-│       ├── auth/signout/        # Server-side cookie sign-out
-│       ├── daily-logs/          # PUT upsert daily shift hours & summary
-│       ├── uploads/presign/     # Issues short-lived Supabase Storage signed upload URLs
-│       ├── photos/              # POST (server-validated commit) & [id] (PATCH/DELETE)
-│       ├── media/sign/          # Batch-issues signed Storage read URLs (auth or share token)
-│       ├── profile/             # PATCH self profile (name, OJT start date, required hours)
-│       ├── share-links/         # GET/POST share links & [id]/DELETE revocation
-│       ├── workspace/           # Admin APIs: settings (PATCH), invite-code (POST), members/[id] (PATCH)
-│       └── cron/cleanup-orphans/# Daily CRON_SECRET-protected storage orphan sweep
-├── components/
-│   ├── ui/                      # Primitives (button, input, label — no domain logic)
-│   ├── layout/                  # WorkspaceNav (collapsible sidebar + mobile bottom bar), ThemeProvider, ThemeToggle
-│   ├── auth/                    # LoginForm, SignupForm, OnboardingForm, GoogleAuthButton
-│   ├── timeline/                # ScopeToolbar, WeekGroup, DayCard, HourTimeline, PhotoLightbox
-│   ├── daily-log/               # DailyLogForm, HoursProgressBar
-│   ├── upload/                  # UploadDropzone, BatchUploader, UploadItemCard
-│   ├── settings/                # SettingsTabs, ProfileSettingsForm, WorkspaceCustomizationForm, TeamMembersManager, InviteCodeManager
-│   ├── share/                   # ShareLinkManager, ReadOnlyBanner, SharedGallery
-│   └── export/                  # ReportControls, PrintableReport, ZipDownloadButton
-├── lib/
-│   ├── env.ts                   # Lazy Zod-validated public & server env accessors
-│   ├── auth/                    # session.ts (React.cache + getClaims), invite.ts (scrypt), onboarding-service.ts, redirects.ts
-│   ├── supabase/                # client.ts, server.ts (React.cache), proxy.ts, admin.ts (server-only)
-│   ├── r2/                      # Storage helpers targeting Supabase Storage `ojt-photos` (keys.ts, presign.ts, delete.ts — legacy folder name kept for stability; all server-only)
-│   ├── photos/                  # photo-service.ts, media-sign-service.ts, orphan-cleanup.ts
-│   ├── timeline/                # grouping.ts (pure Month/Week/Hour math), queries.ts (server-only)
-│   ├── reports/                 # queries.ts (Weekly/Monthly report loader)
-│   ├── share/                   # tokens.ts (SHA-256), share-service.ts (SSR supervisor loader)
-│   ├── workspace/               # settings.ts (60s cross-request cache + 2.5s timeout + admin mutations)
-│   ├── time/                    # Asia/Manila timezone helpers, ISO week & OJT Week # math + tests
-│   ├── media/                   # exif.ts, compress-webp.ts, zip-builder.ts (fflate)
-│   └── validators/              # Zod schemas (auth, daily-log, media, settings)
-└── types/                       # database.types.ts & domain interfaces
-supabase/
-└── migrations/                  # Additive, timestamped SQL migrations only
-```
-
----
-
-## 4. Database Schema & RLS Contract (Supabase PostgreSQL)
-
-All schema changes must be additive SQL migrations under `supabase/migrations/`. Never run destructive database wipes (`db:wipe`, `DROP TABLE` on live data).
-
-> **Operational Note:** Supabase free-tier projects pause after ~7 days of inactivity. The daily orphan-cleanup cron keeps the project active during OJT; export/archive backups once OJT concludes.
+All schema changes must be **additive** migrations under `supabase/migrations/`. Never run destructive wipes (`db:wipe`, `DROP TABLE` on live data).
 
 ### Core Tables
-1. **`profiles`**
-   - `id uuid primary key references auth.users(id) on delete cascade`
-   - `full_name text not null`
-   - `avatar_url text`
-   - `role text not null default 'member' check (role in ('admin', 'member'))`
-   - `ojt_start_date date` (used for per-intern `OJT Week #`)
-   - `required_hours numeric(6,2) not null default 486.00 check (required_hours > 0)`
-   - `created_at timestamptz not null default now()`
-   - **Invite Gate Invariant:** Never create a `profiles` row automatically via an `auth.users` signup trigger. Both Email/Password and Google OAuth signups land in auth without a `profiles` row until `/api/auth/verify-invite` validates the invite code and inserts the row. Any authenticated user lacking a `profiles` row is redirected to `/onboarding`.
-2. **`workspace_settings`** (singleton row, `id int primary key default 1 check (id = 1)`)
-   - `workspace_name text not null default 'IT OJT Documentation'`
-   - `invite_code_hash text not null` (salted `scrypt` hash; column `SELECT` revoked from `authenticated`/`anon`)
-   - `timezone text not null default 'Asia/Manila'` (single workspace timezone source of truth)
-   - `default_required_hours numeric(6,2) not null default 486.00`
-   - `default_break_minutes smallint not null default 60 check (default_break_minutes >= 0 and default_break_minutes <= 480)`
-   - `preset_tags text[] not null default array['Development', 'Testing', 'Documentation', 'Meeting', 'Support']`
-   - `organization_name text not null default ''`
-   - `supervisor_name text not null default ''`
-   - `accent_preset text not null default 'cobalt' check (accent_preset in ('cobalt', 'slate', 'emerald', 'amber', 'violet'))`
-   - `updated_at timestamptz not null default now()`
-3. **`daily_logs`**
-   - `id uuid primary key default gen_random_uuid()`
-   - `user_id uuid not null references profiles(id) on delete cascade`
-   - `log_date date not null` (local `Asia/Manila` date)
-   - `time_in time`
-   - `time_out time`
-   - `break_minutes smallint not null default 60 check (break_minutes >= 0 and break_minutes <= 480)`
-   - `rendered_hours numeric(4,2) not null default 0 check (rendered_hours >= 0 and rendered_hours <= 24)`
-   - `summary text not null default ''`
-   - `created_at timestamptz not null default now()`
-   - `updated_at timestamptz not null default now()`
-   - `unique (user_id, log_date)`
-4. **`photos`**
-   - `id uuid primary key default gen_random_uuid()`
-   - `user_id uuid not null references profiles(id) on delete cascade`
-   - `r2_key text not null unique` (storage object path inside private `ojt-photos` bucket; column name kept stable across migrations)
-   - `thumb_r2_key text not null unique` (thumbnail storage object path inside `ojt-photos`)
-   - `captured_at timestamptz not null` (UTC instant derived from EXIF or manual override)
-   - `log_date date not null` (derived in workspace timezone `Asia/Manila`; natural join key to `daily_logs` via `(user_id, log_date)`—do **not** store a redundant `daily_log_id` FK)
-   - `captured_hour smallint not null check (captured_hour between 0 and 23)` (derived in workspace timezone)
-   - `caption text not null default ''`
-   - `tags text[] not null default '{}'`
-   - `width int`
-   - `height int`
-   - `size_bytes int not null check (size_bytes > 0 and size_bytes <= 5242880)`
-   - `mime_type text not null default 'image/webp' check (mime_type = 'image/webp')`
-   - `created_at timestamptz not null default now()`
-5. **`share_links`**
-   - `id uuid primary key default gen_random_uuid()`
-   - `token_hash text not null unique` (SHA-256 hex digest of a cryptographically random URL-safe token >= 32 chars; plaintext token is displayed **once** upon creation and never persisted)
-   - `created_by uuid not null references profiles(id) on delete cascade`
-   - `label text not null`
-   - `scope_type text not null check (scope_type in ('intern', 'team'))`
-   - `target_user_id uuid references profiles(id) on delete cascade` (required when `scope_type = 'intern'`)
-   - `date_from date`
-   - `date_to date`
-   - `expires_at timestamptz`
-   - `revoked_at timestamptz`
-   - `created_at timestamptz not null default now()`
+1. **`profiles`:** `id` (PK -> `auth.users`), `full_name`, `avatar_url`, `headline` (`<= 80`), `bio` (`<= 300`), `role` (`'admin' | 'member'`), `ojt_start_date`, `required_hours` (`> 0`, default `486`), `ui_preferences jsonb` (object), `created_at`.
+   - **Invite Gate Invariant:** Never auto-create `profiles` via an `auth.users` trigger. Both Email/Password and Google OAuth users stay without a `profiles` row until `POST /api/auth/verify-invite` validates the invite code and inserts it; signed-in users without a `profiles` row redirect to `/onboarding`.
+2. **`workspace_settings`** (singleton `id = 1`): `workspace_name`, `invite_code_hash` (`scrypt`, `SELECT` revoked from `authenticated`/`anon`), `timezone` (`'Asia/Manila'`), `default_required_hours`, `default_break_minutes` (`0..480`), `preset_tags text[]`, `organization_name`, `supervisor_name`, `accent_preset` (`cobalt|slate|emerald|amber|violet`), `updated_at`.
+3. **`daily_logs`:** `id`, `user_id`, `log_date` (`Asia/Manila`), `time_in`, `time_out`, `break_minutes` (`0..480`), `rendered_hours` (`0..24`), `summary`, `unique (user_id, log_date)`.
+4. **`photos`:** `id`, `user_id`, `r2_key` (unique), `thumb_r2_key` (unique), `captured_at` (UTC `timestamptz`), `log_date` (`Asia/Manila`, joins `daily_logs` naturally via `(user_id, log_date)`—no redundant `daily_log_id` FK), `captured_hour` (`0..23`), `caption`, `tags text[]`, `width`, `height`, `size_bytes` (`<= 5 MB`), `mime_type` (`'image/webp'`), `status` (`'pending' | 'approved' | 'rejected'`), `reviewed_by`, `reviewed_at`, `rejection_reason`, `created_at`.
+5. **`share_links`:** `id`, `token_hash` (unique SHA-256 hex of >= 32-char token; plaintext shown once on creation), `created_by`, `label`, `scope_type` (`'intern' | 'team'`), `target_user_id`, `date_from`, `date_to`, `expires_at`, `revoked_at`, `created_at`.
+6. **Team Feed (`feed_posts`, `feed_post_media`, `feed_reactions`, `feed_comments`):** Strictly decoupled from official docs/reports; post visibility (`'team' | 'admins' | 'only_me'`) enforced directly in Postgres RLS.
 
-### Indexing & RLS Rules
-- **Required Indexes:**
-  - `daily_logs(user_id, log_date desc)`
-  - `photos(log_date desc, captured_hour asc)`
-  - `photos(user_id, log_date desc, captured_hour asc)`
-  - `photos using gin(tags)`
-  - `share_links(created_by)` and `share_links(target_user_id)`
-- **Zero-Recursion RLS Enabled on Every Table:**
-  - Use unexposed `private` schema helpers `private.is_workspace_member()` and `private.is_workspace_admin()` (`SECURITY DEFINER`, `SET search_path = ''`, reading `(select auth.uid())`).
-  - **Workspace Membership Check:** Authenticated users whose `auth.uid()` exists in `profiles` may `SELECT` across `profiles`, `daily_logs`, and `photos` (powering `All Team`). Signed-in users without a `profiles` row get zero workspace read/write access.
-  - **`profiles` Privilege Hardening:** Members update only their own row (`auth.uid() = id`) and **must never modify `role`**. Enforced via column-level grants (`REVOKE UPDATE ON profiles FROM authenticated; GRANT UPDATE (full_name, avatar_url, ojt_start_date, required_hours) ON profiles TO authenticated;`) plus a `BEFORE UPDATE` trigger rejecting `role` changes outside `service_role`. Admin member-role updates go through `PATCH /api/workspace/members/[id]` with a last-admin demotion guard.
-  - **`daily_logs` Mutations:** `INSERT`, `UPDATE`, `DELETE` restricted strictly to `auth.uid() = user_id`.
-  - **`photos` Mutations & Key Anti-Spoofing:** `INSERT` restricted to `auth.uid() = user_id AND r2_key LIKE 'interns/' || auth.uid() || '/%' AND thumb_r2_key LIKE 'interns/' || auth.uid() || '/%'`. All photo inserts go through `POST /api/photos`, which validates paired key ownership server-side. `UPDATE` and `DELETE` restricted to `auth.uid() = user_id`; a `BEFORE UPDATE` trigger keeps `r2_key` and `thumb_r2_key` immutable.
-  - **`workspace_settings`:** Public columns readable by workspace members; `invite_code_hash` column revoked from `authenticated`/`anon` and only accessed via `service_role` in `/api/auth/verify-invite` and `/api/workspace/invite-code`.
-  - **`share_links`:** Zero `anon` policies anywhere. `/share/[token]` hashes the incoming token (`SHA-256`), validates scope/expiry/revocation server-side, and fetches scoped data via `admin.ts`.
+### Indexing, RLS & Rollout Rules
+- **Indexes:** `daily_logs(user_id, log_date desc)`, `photos(log_date desc, captured_hour asc)`, `photos(user_id, log_date desc, captured_hour asc)`, `photos using gin(tags)`, `share_links(created_by)`, `share_links(target_user_id)`.
+- **Zero-Recursion RLS on Every Table:** Use unexposed `private.is_workspace_member()` and `private.is_workspace_admin()` (`SECURITY DEFINER`, `SET search_path = ''`, reading `(select auth.uid())`). Zero `anon` table grants or policies anywhere.
+- **`profiles` Privilege Hardening:** Members update only their own row and **must never modify `role`**. Enforced via column-level `GRANT UPDATE (full_name, avatar_url, headline, bio, ojt_start_date, required_hours, ui_preferences)` plus a `BEFORE UPDATE` trigger blocking `role` edits outside `service_role`. Admin role updates/removals go through `/api/workspace/members/[id]` with last-admin protection.
+- **Ownership & Immutability:** `daily_logs` mutations restricted to `auth.uid() = user_id`. `photos` inserts validate `interns/{uid}/%` key prefix server-side and in RLS; a `BEFORE UPDATE` trigger keeps `r2_key`/`thumb_r2_key` immutable.
+- **Zero-Downtime Schema Rollouts:** Whenever adding new columns to live tables, server queries and API handlers must fail soft on PostgreSQL `42703` (undefined column) until migrations apply, preventing hard render crashes during deploy windows.
 
 ---
 
-## 5. Supabase Storage & Media Pipeline
+## 4. Storage & Direct Browser Media Pipeline
 
-### Bucket Privacy & Object Key Convention
-- **Private Bucket Only (`ojt-photos`):** `public = false`, bucket-enforced `5 MB` file size limit and `image/webp` allowed MIME type. Every image read requires a short-lived server-signed URL.
-- **Deterministic Keys:**
-  - Full WebP: `interns/{user_id}/{YYYY-MM}/{YYYY-MM-DD}/{photo_uuid}.webp`
-  - Thumbnail WebP: `interns/{user_id}/{YYYY-MM}/{YYYY-MM-DD}/{photo_uuid}_thumb.webp`
-  - Keys are always generated server-side inside `/api/uploads/presign`; never trust client-provided object keys.
-
-### Direct Browser Upload Pipeline (Zero Serverless Body Bottleneck)
-1. **Client Prep & EXIF:**
-   - Dynamically import `exifr` on file selection and extract EXIF `DateTimeOriginal` and `OffsetTimeOriginal` (`reviveValues: false`).
-   - **EXIF Timezone Rule:** If `OffsetTimeOriginal` is present, combine it with `DateTimeOriginal`. If absent (typical for phone cameras), explicitly interpret the naive EXIF wall-clock timestamp as **`Asia/Manila` (`+08:00`)** before converting to UTC `timestamptz`. Fallback chain if EXIF is absent: URL `?date` override (when opened from a Day view) -> file `lastModified` -> current time. Let the intern confirm/edit date, hour, caption, and tags.
-   - **HEIC Handling:** If a user selects `.heic`/`.heif` on a browser that cannot decode it via Canvas (e.g., desktop Chrome/Edge), reject that file cleanly with an actionable inline message (`UnsupportedImageFormatError`) explaining to export as JPEG or upload from iOS Photos. Never hang the queue.
-2. **Client Compression:** Convert to two WebP variants in-browser:
-   - Full: max edge `1920px`, quality `0.82` (with automatic lower-quality retry if >5 MB).
-   - Thumbnail: max edge `480px`, quality `0.75`.
-3. **Presign Request (`POST /api/uploads/presign`):**
-   - Server verifies workspace membership, validates `fullSizeBytes <= 5 MB`, `thumbSizeBytes <= 1 MB`, and `mimeType === 'image/webp'`.
-   - Generates `photoId` + deterministic keys and calls `admin.storage.from(bucket).createSignedUploadUrl(...)` in parallel for full and thumbnail objects.
-4. **Direct Upload:** Browser calls `supabase.storage.from(bucket).uploadToSignedUrl(path, token, blob, { contentType: 'image/webp' })` in parallel straight to Supabase Storage (bounded batch concurrency `3`).
-5. **Server-Validated Commit (`POST /api/photos`):**
-   - Validates paired `r2Key`/`thumbR2Key` ownership (`interns/{user.id}/...`), computes `Asia/Manila` `log_date` & `captured_hour` server-side, and inserts into `photos`. If DB commit fails after Storage upload, immediately attempts Storage object deletion; any leftover objects from aborted tabs are removed by the daily cron.
-
-### Signed Read Caching, Delete Ordering & Orphan Cleanup
-- **Batched Cached Signed Reads (`presignPhotoReadBatch` & `POST /api/media/sign`):**
-  - Issue signed URLs in batches (`createSignedUrls`, `3600s` TTL) chunked by `100` keys in parallel—never 1 HTTP request per image.
-  - Maintain a warm server-side in-memory signed URL cache (`30 min` TTL, bounded LRU cap) so repeated page loads reuse identical signed URLs (enabling browser HTTP cache hits) and skip redundant Supabase Storage round-trips.
-  - Fail soft with bounded timeout guards so transient storage latency never stalls SSR HTML rendering.
-- **Share Token Enforcement:** When signing URLs for `/share/[token]`, verify the SHA-256 `token_hash` is active (not revoked, not expired) and confirm every requested `photo.id` falls inside the share link's `scope_type`, `target_user_id`, and `date_from`/`date_to` bounds before signing.
-- **Delete Ordering (`DELETE /api/photos/[id]`):**
-  1. Delete the Postgres `photos` row first (`user_id = auth.uid()`), immediately revoking gallery visibility and signed URL issuance.
-  2. Delete both `r2_key` and `thumb_r2_key` from Supabase Storage and evict both keys from the in-memory signed URL cache.
-  3. If Storage deletion fails, log the error with the keys; the daily orphan sweep removes them automatically.
-- **Daily Orphan Cleanup (`GET /api/cron/cleanup-orphans`):**
-  - Triggered once daily by Vercel Cron (`vercel.json`), authenticated with `Authorization: Bearer ${CRON_SECRET}` via constant-time comparison.
-  - Paginates `admin.storage.from(bucket).listV2({ prefix: 'interns/' })` for objects older than `24 hours`, compares against `photos.r2_key` and `photos.thumb_r2_key` in Postgres, and removes unreferenced orphans.
+- **Private Bucket Only (`ojt-photos`):** `public = false`, bucket-enforced `5 MB` cap and `image/webp` MIME restriction. Every read uses short-lived server-signed URLs.
+- **Deterministic Server-Generated Keys** (never trust client keys):
+  - Official docs: `interns/{user_id}/{YYYY-MM}/{YYYY-MM-DD}/{photo_uuid}[_thumb].webp`
+  - Feed media: `feed/{user_id}/{YYYY-MM}/{media_uuid}[_thumb].webp`
+  - Custom avatars: `avatars/{user_id}/{avatar_uuid}.webp` (256x256 square-cropped WebP; Google OAuth `https://` URLs pass through `resolveAvatarUrl` untouched).
+- **Direct Upload Pipeline:**
+  1. Dynamically import `exifr` (`reviveValues: false`); honor `OffsetTimeOriginal` if present, otherwise interpret naive EXIF wall-clock time as **`Asia/Manila` (`+08:00`)**. Fallback chain: `?date` query -> file `lastModified` -> now. Reject browser-undecodable `.heic`/`.heif` cleanly with `UnsupportedImageFormatError` (never hang the batch).
+  2. Compress in-browser to WebP (`1920px` @ `0.82` full with auto-retry if > 5 MB; `480px` @ `0.75` thumb).
+  3. Server presigns via `createSignedUploadUrl` (`POST /api/uploads/presign`, `/api/feed/presign`, `/api/profile/avatar/presign`), browser uploads directly via `uploadToSignedUrl` (concurrency `3`), then commits metadata server-side (deleting uploaded objects immediately if DB insert fails).
+- **Batched Cached Signed Reads (`presignPhotoReadBatch` & `POST /api/media/sign`):** Chunk `createSignedUrls` (`3600s` TTL) by `100` keys in parallel with a warm in-memory LRU cache (`30 min` TTL) and bounded timeout guards so storage latency never stalls SSR. For `/share/[token]`, verify active SHA-256 `token_hash` and confirm every requested photo ID lies within link scope/date bounds before signing.
+- **Delete Ordering & Daily Orphan Sweep:** Always delete the Postgres row first (revoking visibility immediately), then remove Storage objects and evict cache entries. `/api/cron/cleanup-orphans` (daily `0 3 * * *` UTC, constant-time `CRON_SECRET` auth) sweeps unreferenced `interns/`, `feed/`, and `avatars/` objects older than 24 h (also keeping free-tier Supabase active).
 
 ---
 
-## 6. Timezone, Calendar & OJT Progress Rules
+## 5. Timezone, Calendar & OJT Progress Rules
 
-- **Serverless Runs in UTC:** Never derive `log_date`, `captured_hour`, or display dates using naive `new Date().toISOString().slice(0, 10)` or `getHours()` on the server or client.
-- **Single Source of Timezone Truth (`src/lib/time/`):**
-  - Workspace timezone: **`Asia/Manila` (UTC+08:00)** from `workspace_settings.timezone`.
-  - Store exact capture instants as UTC `timestamptz` (`captured_at`), and compute `log_date` (`YYYY-MM-DD`) and `captured_hour` (`0..23`) explicitly in `Asia/Manila`.
-- **Week Grouping, `OJT Week #` & Cross-Month Boundaries:**
-  - Calendar weeks run **Monday–Sunday** (ISO week).
-  - Display both the OJT week badge and calendar span when `ojt_start_date` is set: e.g., `Dec 7–13, 2026` · `OJT Week 3`.
-  - Formula: `weekNumber = Math.floor(calendarDaysBetween(mondayOf(ojt_start_date), mondayOf(targetDate)) / 7) + 1`. If `targetDate` is before `ojt_start_date`, show `Pre-OJT` instead of `Week 0` or negative numbers.
-  - **Cross-Month Rule (e.g., Mon Nov 30 – Sun Dec 6):**
-    - **Month View & Monthly Reports/Totals:** Strictly include dates whose `log_date` falls inside that calendar month (`Dec 1–31`) so monthly DTR hour sums never double-count or leak across months. Partial boundary weeks display their clipped span plus a `Full week` shortcut.
-    - **Week View & Weekly Exports:** Always show the complete Mon–Sun ISO week (`Nov 30–Dec 6`).
-- **Rendered Hours Calculation & Progress:**
-  - `daily_logs` stores `time_in`, `time_out`, `break_minutes` (default from `workspace_settings.default_break_minutes`, initially `60`), and `rendered_hours`.
-  - In `DailyLogForm`, automatically compute suggested `rendered_hours = Math.max(0, ((time_out - time_in) - break_minutes) / 60)` whenever shift/break inputs change unless the user has manually overridden `rendered_hours` (detecting existing saved overrides on load too, with one-tap `Recalculate`).
-  - `total_rendered = SUM(daily_logs.rendered_hours)` per intern; `remaining_hours = Math.max(0, required_hours - total_rendered)`.
+- **Single Source of Timezone Truth (`src/lib/time/`):** Serverless runs in UTC—never use naive `toISOString().slice(0, 10)` or `getHours()`. Store UTC `timestamptz` (`captured_at`) and compute `log_date` (`YYYY-MM-DD`) and `captured_hour` (`0..23`) explicitly in `Asia/Manila` (`UTC+08:00`).
+- **ISO Weeks & `OJT Week #`:** Weeks run **Monday–Sunday**. Formula: `Math.floor(calendarDaysBetween(mondayOf(ojt_start_date), mondayOf(targetDate)) / 7) + 1`; dates before `ojt_start_date` display `Pre-OJT` (never `Week 0` or negative).
+- **Cross-Month Boundaries:** Month View and Monthly Reports strictly include dates whose `log_date` falls inside that calendar month (preventing DTR double-counting); Week View and Weekly Exports always span the full Mon–Sun ISO week.
+- **Rendered Hours:** Auto-suggest `Math.max(0, ((time_out - time_in) - break_minutes) / 60)` in `DailyLogForm` unless the intern manually overrides it (preserving saved overrides on load with 1-tap `Recalculate`). `remaining_hours = Math.max(0, required_hours - SUM(rendered_hours))`.
 
 ---
 
-## 7. Performance, Latency & Hosting Constraints
+## 6. Performance, Latency & Framework Hygiene
 
-- **Region Colocation:** Pin Vercel Functions to Singapore (`"regions": ["sin1"]` in `vercel.json`) to sit beside Supabase (`ap-southeast-1`, ~2ms DB RTT). Maintain `netlify.toml` for the free AWS Singapore mirror (`https://it-ojt.netlify.app`).
-- **Zero-Waterfall Server Rendering:**
-  - Use local asymmetric JWKS verification (`supabase.auth.getClaims()`, `< 1ms`, auto-refreshing expired tokens) in `src/lib/supabase/proxy.ts` and `src/lib/auth/session.ts` so module switching never waits on a remote Auth RTT.
-  - Deduplicate per-request helpers (`createServerSupabaseClient`, `getAuthUserAndProfile`, `getWorkspaceMembers`, `getInternTotalRenderedHours`, `getPublicWorkspaceSettings`) with `React.cache()`.
-  - Parallelize independent DB reads in `Promise.all`—especially in `(workspace)/layout.tsx` (fetch profile + total rendered hours + workspace settings concurrently once `claims.sub` is known).
-  - Cache `getPublicWorkspaceSettings()` cross-request (`60s` TTL, invalidated immediately on admin writes) with a `2.5s` `AbortSignal.timeout` so unreachable/slow networks fail fast instead of hanging SSR.
-- **Instant Client Navigation & Lean Bundles:**
-  - Configure `experimental.staleTimes` (`dynamic: 30`, `static: 180`) and `optimizePackageImports: ["lucide-react"]` in `next.config.ts`.
-  - Provide layout-matched `loading.tsx` streaming skeletons for every workspace route (`(workspace)`, `day/[date]`, `upload`, `reports`, `settings`), `prefetch={true}` + Next.js 16 `useLinkStatus()` indicators in navigation, and `useTransition()` pending feedback on filter changes.
-  - Dynamically import `exifr` on file selection and `fflate` on ZIP download click.
-- **No Server-Side Binary Proxying:**
-  - Never accept image uploads or assemble ZIP files inside serverless functions.
-  - **Client-Side ZIP Downloads (`src/lib/media/zip-builder.ts`):** Use `fflate` store-only mode (`level: 0`), batch-sign via `/api/media/sign` (100/batch), fetch with `5`-way bounded concurrency, and organize archive paths as `{YYYY-MM}/Week-{N}_{start}_to_{end}/{YYYY-MM-DD}/{HHmm}_{slug-or-id}.webp`.
-- **Print-to-PDF Summaries (`/reports`):** Dedicated `@media print` layout (`break-inside: avoid`, clean monochrome-safe borders, hidden `.no-print` chrome).
-- **Scheduled Maintenance (`vercel.json`):** Daily orphan cleanup cron (`0 3 * * *` UTC / 11:00 AM PHT).
+- **Region Colocation:** Pin Vercel Functions to Singapore (`"regions": ["sin1"]`) alongside Supabase (`ap-southeast-1`), with `netlify.toml` for the Singapore mirror.
+- **Zero-Waterfall SSR:**
+  - Verify sessions locally via `supabase.auth.getClaims()` (`< 1 ms` JWKS) in `src/lib/supabase/proxy.ts` and `src/lib/auth/session.ts`; reserve `getUser()` for auth mutations (`/api/auth/verify-invite`, `/auth/callback`).
+  - Deduplicate per-request DB loaders with `React.cache()` and parallelize independent queries with `Promise.all` (especially in `(workspace)/layout.tsx`).
+  - Cache `getPublicWorkspaceSettings()` cross-request (`60s` TTL, invalidated on admin writes) with a `2.5s` `AbortSignal.timeout`.
+- **Lean Client Bundles & Instant Navigation:** Keep `experimental.staleTimes` (`dynamic: 30`, `static: 180`), `optimizePackageImports: ["lucide-react"]`, layout-matched `loading.tsx` skeletons per route, `useTransition()` filter feedback, and dynamic imports for `exifr` and `fflate`. Never proxy image uploads or ZIP builds through serverless functions.
+- **Next.js 16 & React 19 Hygiene:**
+  - Use Next.js 16 `{ error: unknown; retry: () => void }` in `error.tsx`/`global-error.tsx`; keep `not-found.tsx` as a pure Server Component.
+  - Ensure `src/proxy.ts` and `src/lib/supabase/proxy.ts` bypass public PWA endpoints (`/manifest.webmanifest`, `/apple-icon`, `/pwa-icon/*`) and allow authenticated `/reset-password` recovery sessions.
+  - Avoid `setState` inside `useEffect` (`react-hooks/set-state-in-effect`); prefer `useSyncExternalStore` for browser storage or keyed derived state `{ value, forKey }`.
+  - Omit deprecated directives (e.g., `interest-cohort=()`) from `Permissions-Policy`.
 
 ---
 
-## 8. Security & Environment Variables
+## 7. Security & Environment Variables
 
-### Required Environment Variables
 ```env
-# Client-safe (Supabase public auth & RLS-protected queries)
+# Public (browser-safe)
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
 NEXT_PUBLIC_APP_URL=
@@ -286,71 +116,51 @@ NEXT_PUBLIC_APP_URL=
 # Server-only (NEVER prefix with NEXT_PUBLIC_)
 SUPABASE_SERVICE_ROLE_KEY=
 SUPABASE_STORAGE_BUCKET=ojt-photos
-CRON_SECRET=                       # Protects /api/cron/cleanup-orphans
-WORKSPACE_INVITE_BOOTSTRAP_CODE=   # Used only to seed initial workspace_settings if empty
+CRON_SECRET=
+WORKSPACE_INVITE_BOOTSTRAP_CODE=
 ```
 
-### Security Invariants
-- Never commit `.env*` files or hardcode secrets.
-- Add `import "server-only";` at the top of `src/lib/supabase/admin.ts`, `src/lib/auth/session.ts`, `src/lib/auth/invite.ts`, `src/lib/auth/onboarding-service.ts`, `src/lib/workspace/settings.ts`, `src/lib/share/share-service.ts`, `src/lib/photos/*`, `src/lib/feed/feed-queries.ts`, `src/lib/feed/feed-service.ts`, `src/lib/feed/feed-interactions-service.ts`, `src/lib/timeline/queries.ts`, `src/lib/timeline/folders-queries.ts`, `src/lib/reports/queries.ts`, and `src/lib/r2/*`.
-- Always use `createServerClient` (`@supabase/ssr`) and validate JWTs cryptographically via `supabase.auth.getClaims()` (or `supabase.auth.getUser()` for auth mutations like `/api/auth/verify-invite` and `/auth/callback`)—never trust `getSession()` alone on the server.
-- Validate invite codes on the server (`scrypt` + `timingSafeEqual`) before creating a user's `profiles` row; rotate invite codes without invalidating existing teammates.
-- Reject unauthorized or out-of-scope photo IDs in `/api/media/sign`.
-- Verify `CRON_SECRET` via constant-time comparison in `/api/cron/cleanup-orphans`.
+- Never commit `.env*` files or hardcode/echo secrets or tokens.
+- Enforce `import "server-only";` at the top of every server-only module (`supabase/admin`, `auth/session|invite|onboarding-service`, `workspace/*`, `share/share-service`, `photos/*`, `feed/*-queries|*-service`, `notifications/notification-service`, `profile/profile-queries`, `timeline/*queries`, `reports/queries`, `r2/*`).
+- Never trust `getSession()` alone on the server; validate invite codes (`scrypt` + `timingSafeEqual`) and `CRON_SECRET` via constant-time checks.
 
 ---
 
-## 9. UI/UX & Design System Tokens
+## 8. UI/UX, Design System & Mobile Craft
 
-**Direction:** Quiet Swiss utility (Linear / Things inspired), mobile-first responsive, light-first with dark mode toggle. Desktop features a flat, flush collapsible sidebar (`220px` <-> `56px`) separated by a single 1px hairline border from the full-bleed main workspace pane; mobile uses a slim hairline top bar and safe-area-padded 4-tab bottom navigation. Hierarchy comes from typography, spacing, and crisp 1px dividers—not stacked cards, drop shadows, or pill badges. Photos are the primary visual artifact.
+**Direction:** Quiet Swiss utility (Linear / Things inspired), mobile-first, light-first with synced dark mode and 5 admin-selectable `[data-accent]` palettes (`cobalt`, `slate`, `emerald`, `amber`, `violet`). Hierarchy comes from typography, spacing, and crisp 1px hairlines—not drop shadows or decorative fluff. Photos are the primary visual artifact.
 
-### Cool-Neutral Surface & Color Tokens (`src/app/globals.css`)
-| Token | Light Mode (Default) | Dark Mode | Usage |
+### Surface & Color Tokens (`src/app/globals.css`)
+| Token | Light (Default) | Dark | Usage |
 | :--- | :--- | :--- | :--- |
-| `--bg-sidebar` | `#FAFAFA` | `#0B0B0D` | Flush desktop sidebar rail |
-| `--bg-canvas` | `#FFFFFF` | `#0F0F11` | Primary workspace canvas, auth form column |
-| `--bg-surface` | `#FFFFFF` | `#151518` | Popovers, filter menus, modals/lightboxes |
-| `--bg-input` | `#FFFFFF` | `#111114` | Form fields and selects |
-| `--bg-subtle` | `#F4F4F5` | `#1C1C20` | Hover states, active toggle fills, placeholders |
-| `--border-hairline` | `#E4E4E7` | `#26262B` | Crisp 1px architectural dividers and field borders |
-| `--ink-primary` | `#111113` | `#F4F4F5` | Headings, primary copy, active tabs |
-| `--ink-muted` | `#6E6E77` | `#8F8F99` | Timestamps, secondary metadata, captions |
-| `--accent` | Preset (`#2563EB` Cobalt default) | Preset (`#3B82F6` Cobalt default) | Strictly reserved for primary CTA buttons, focus rings, progress bar fill, and thin 2px active indicators |
-| `--accent-soft` | `color-mix(var(--accent) 8%, transparent)` | `color-mix(var(--accent) 14%, transparent)` | Drag-active highlight only |
-| `--status-success` | `#15803D` | `#22C55E` | OJT target reached, upload/save complete |
-| `--status-danger` | `#DC2626` | `#F87171` | Delete actions, revoked links, validation errors |
+| `--bg-sidebar` | `#FAFAFA` | `#0B0B0D` | Flush collapsible desktop sidebar rail (`220px` <-> `56px`) |
+| `--bg-canvas` | `#FFFFFF` | `#0F0F11` | Primary workspace canvas |
+| `--bg-surface` | `#FFFFFF` | `#151518` | Popovers, menus, dialogs, lightboxes |
+| `--bg-input` | `#FFFFFF` | `#111114` | Inputs and selects |
+| `--bg-subtle` | `#F4F4F5` | `#1C1C20` | Hover/active fills, skeletons |
+| `--border-hairline` | `#E4E4E7` | `#26262B` | 1px architectural dividers |
+| `--ink-primary` / `--ink-muted` | `#111113` / `#6E6E77` | `#F4F4F5` / `#8F8F99` | Primary and secondary copy |
+| `--accent` / `--accent-soft` | Preset (`#2563EB` Cobalt) | Preset (`#3B82F6` Cobalt) | Primary CTAs, focus rings, progress fill, active markers |
+| `--status-success` / `--status-danger` | `#15803D` / `#DC2626` | `#22C55E` / `#F87171` | Completion and destructive/error states |
 
-- **5 Admin-Selectable Accent Presets (`[data-accent]`):** `cobalt` (default), `slate`, `emerald`, `amber`, `violet` — tuned separately for light and dark contrast and applied with strict restraint (neutral ink everywhere outside primary actions, focus rings, progress fills, and 2px active markers).
-- **Flat Hairline Elevation:** Zero card drop shadows or inset shell frames. Only floating popovers and modal dialogs use subtle `--shadow-popover`.
-
-### Typography, Radii & Motion Restraint
-- **Primary Font:** `Plus Jakarta Sans` (`--font-sans`) with tight display tracking (`-0.02em`) on page headings.
-- **Mono Font:** `JetBrains Mono` (`--font-mono`) for hour buckets (`09:00`), dates, file sizes, and share tokens.
-- **Tabular Numerals:** Apply `tabular-nums` on every hour count (`8.0h`), OJT progress counter (`214.5 / 486h`), and date column.
-- **Tight Radii:** `6px` (`rounded-md`) for buttons, inputs, selects, and inline controls; `8px` (`rounded-lg`) for photo frames, modals, and popovers. Avoid pill badges (`rounded-full`) across UI chrome.
-- **Touch Targets & Mobile Craft:** Uniform `h-9` mobile inline controls (`h-10`–`h-11` primary CTAs and lightbox thumb-zone actions), `-webkit-tap-highlight-color: transparent`, `touch-action: manipulation`, pointer-gated hover washes (`@media (hover: hover) and (pointer: fine)`), Apple-style saturated glassmorphism (`blur(20px) saturate(180%)`) on the mobile top header (with GPU-scaled 2px progress rail) and floating pill bottom dock (with GPU-sliding specular active lens and stroke-weighted 19px icons), bottom-sheet mobile filters, and zero-orphan smart mobile photo strips (`1 -> 16:9`, `2 -> 2-col 4:3`, `3+ -> 3-col square`).
-- **Instant, Snappy Motion:** No route `page-enter` fade-ups, no list stagger delays, no hover card lifts, and no synthetic press scaling. Keep only fast `120ms` color/border/opacity transitions, native `<dialog>` opacity fade, and iOS-eased (`--ease-drawer`) mobile bottom-sheet slide-up.
-
-### Strict Anti-Slop Visual Rules
-- **No decorative gradients, sparkles, or greeting banners:** Ban multi-color gradient borders, glowing shadows, marketing bullets inside authenticated views, decorative icon boxes, and greeting fluff.
-- **No decorative emojis:** Use `lucide-react` icons sparingly and only where they carry clear functional meaning.
-- **Flat Hairline Architecture:** Organize feeds, queues, Day Detail inspector panes, Settings panels, and Share views with crisp 1px dividers (`divide-y divide-border`, `border-b border-border`) rather than nested boxes.
-- **Photo-Forward Layout:** Keep photo thumbnails clean (subtle 1px border, `rounded-md`/`rounded-lg` frames, minimal timestamp overlay; full caption & EXIF editing in Day Detail or Lightbox).
-- **Plain, Human Copy:** Use OJT domain terms (`Daily Log`, `Rendered`, `OJT Week 3`, `Share links`)—never expose internal terms (`R2 key`, `RLS`, `presigned URL`, `blob`) in user-facing UI.
+### Layout, Interaction & Anti-Slop Principles
+- **Typography & Radii:** `Plus Jakarta Sans` (`-0.02em` headings), `JetBrains Mono` + `tabular-nums` for hours/dates/sizes/tokens, tight radii (`rounded-md`/`rounded-lg`), flat hairline elevation (`--shadow-popover` only on floating overlays).
+- **Mobile-First Craft:** Maintain consistent persistent mobile chrome (glassmorphic top bar + floating bottom dock, `h-9`/`h-10` tap targets, pointer-gated hovers, `touch-action: manipulation`), avoid redundant page titles when mobile chrome already anchors context, place key filters/actions above heavy previews on mobile, keep all admin workflows reachable on mobile, and use full workspace width on desktop content views.
+- **Overlay & Navigation Integrity:**
+  - Portal any `position: fixed` popover/modal triggered inside `backdrop-filter` containers (such as glass headers) to `document.body` so the blur layer never clips or traps positioning.
+  - Never hardcode a single static back link on shared detail routes reachable from multiple modules (e.g., `/profile/[id]`); pass allowlisted return sources or fall back to safe same-origin `router.back()`.
+- **Snappy Motion & Clean Copy:** Prefer fast `120ms` color/border/opacity transitions, native `<dialog>` fades, and reduced-motion-safe view transitions—no decorative gradients, sparkles, emojis, or developer jargon (`R2 key`, `RLS`, `blob`) in user-facing UI.
 
 ---
 
-## 10. Engineering Guardrails & Workflow
+## 9. Engineering Guardrails, Verification & Auto-Ship Workflow
 
-- **Modularity:** Keep components `< 500` lines and API handlers `< 60` lines. Split complex forms into focused child components.
-- **Type Safety:** Strict TypeScript (`noImplicitAny`, `noUncheckedIndexedAccess`, zero unchecked `any`). Validate every external/API payload with Zod.
-- **Unit Tests:** Maintain Vitest unit tests covering `src/lib/time/`, `src/lib/auth/`, `src/lib/r2/`, `src/lib/timeline/`, and `src/lib/export-share.test.ts`.
-- **Error Handling:** Never swallow errors silently. Show actionable inline guidance on upload, clipboard, or network failure (e.g., retry individual failed photos without losing the rest of the batch).
-- **Verification Gate:** Before considering any feature complete, run and verify:
+- **Modularity & Strict Typing:** Keep components `< 500` lines, Route Handlers `< 60` lines, strict TypeScript (`noImplicitAny`, `noUncheckedIndexedAccess`, zero unchecked `any`), Zod validation on all API inputs, and Vitest coverage for core `src/lib/` logic.
+- **Verification Gate (Windows PowerShell 5.1 — use `;` and `$LASTEXITCODE`, never `&&`):**
   ```powershell
-  npm run typecheck
-  npm run test
-  npm run lint
-  npm run build
+  npm run typecheck; if ($LASTEXITCODE -eq 0) { npm run test }; if ($LASTEXITCODE -eq 0) { npm run lint }; if ($LASTEXITCODE -eq 0) { npm run build }
   ```
-- **No Unsolicited Git / Destructive Ops:** Never run destructive wipes or git push/commit unless explicitly requested.
+  Also confirm every file under `src/components/` stays `< 500` lines before shipping.
+- **Project Release & Migration Autonomy (`it-ojt`):**
+  - After all verification checks pass on completed `it-ojt` changes, **automatically** stage explicit files (`git add <paths>`), create clean logical conventional commits, and push to `origin/main` (triggering Vercel & Netlify deploys). Never run destructive git commands (`reset --hard`, `push --force`).
+  - Whenever new additive SQL files exist under `supabase/migrations/`, **automatically** apply them live to Supabase project `hrlwzbclsheotdkihalj` via the Management API (`POST https://api.supabase.com/v1/projects/hrlwzbclsheotdkihalj/database/query`): acquire the personal access token securely via `request_secret` (`delivery: "file"`), send UTF-8 encoded JSON (`[System.IO.File]::ReadAllText(...)` -> `ConvertTo-Json -Compress` -> `UTF8.GetBytes(...)`), and run a post-migration verification query confirming new columns/constraints, `authenticated` `UPDATE` grants on `profiles` excluding `role`, `tables_without_rls = 0`, and `anon_table_grants = 0`.
