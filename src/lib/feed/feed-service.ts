@@ -212,19 +212,32 @@ export async function updateFeedPostRecord(
     }
   }
 
-  const { data: currentMedia } = await supabase
-    .from("feed_post_media")
-    .select("id, r2_key, thumb_r2_key, sort_order")
-    .eq("post_id", postId)
-    .order("sort_order", { ascending: true });
+  const removeIds = input.removeMediaIds ?? [];
+  const nextBody = input.body !== undefined ? input.body : existing.body;
+  const needsMediaLookup =
+    removeIds.length > 0 || addMedia.length > 0 || nextBody.trim().length === 0;
 
-  const mediaRows = currentMedia ?? [];
-  const removeSet = new Set(input.removeMediaIds ?? []);
+  let mediaRows: Array<{
+    id: string;
+    r2_key: string;
+    thumb_r2_key: string;
+    sort_order: number;
+  }> = [];
+  if (needsMediaLookup) {
+    const { data: currentMedia } = await supabase
+      .from("feed_post_media")
+      .select("id, r2_key, thumb_r2_key, sort_order")
+      .eq("post_id", postId)
+      .order("sort_order", { ascending: true });
+    mediaRows = currentMedia ?? [];
+  }
+
+  const removeSet = new Set(removeIds);
   const toRemove = mediaRows.filter((m) => removeSet.has(m.id));
   const remainingCount = mediaRows.length - toRemove.length;
   const nextMediaCount = remainingCount + addMedia.length;
 
-  if (nextMediaCount > MAX_FEED_MEDIA_PER_POST) {
+  if (needsMediaLookup && nextMediaCount > MAX_FEED_MEDIA_PER_POST) {
     return {
       ok: false,
       status: 400,
@@ -232,7 +245,6 @@ export async function updateFeedPostRecord(
     };
   }
 
-  const nextBody = input.body !== undefined ? input.body : existing.body;
   if (nextBody.trim().length === 0 && nextMediaCount === 0) {
     return {
       ok: false,

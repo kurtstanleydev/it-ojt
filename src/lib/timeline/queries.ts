@@ -16,7 +16,7 @@ import {
   type WeekTimelineModel,
 } from "@/lib/timeline/grouping";
 
-const MAX_THUMBS_PER_DAY_CARD = 4;
+const MAX_THUMBS_PER_DAY_CARD = 5;
 const MAX_EAGER_FULL_SIGN_COUNT = 36;
 const POSTGREST_PAGE_SIZE = 1000;
 const DAILY_LOG_COLUMNS =

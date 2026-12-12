@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ReviewQueueClient } from "@/components/review/review-queue-client";
-import { requireWorkspaceMember } from "@/lib/auth/session";
+import {
+  getAuthenticatedUser,
+  getAuthUserAndProfile,
+} from "@/lib/auth/session";
 import { getReviewQueuePageData } from "@/lib/photos/review-service";
 import type { PhotoApprovalStatus } from "@/types/database.types";
 
@@ -21,17 +24,34 @@ function parseStatusTab(raw: string | undefined): PhotoApprovalStatus {
 }
 
 export default async function ReviewPage({ searchParams }: ReviewPageProps) {
-  const [{ profile }, params] = await Promise.all([
-    requireWorkspaceMember(),
+  const [user, params] = await Promise.all([
+    getAuthenticatedUser(),
     searchParams,
   ]);
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  const activeTab = parseStatusTab(params.status);
+  const [{ profile, profileError }, data] = await Promise.all([
+    getAuthUserAndProfile(),
+    getReviewQueuePageData(activeTab),
+  ]);
+
+  if (profileError) {
+    throw new Error(
+      "Unable to load your workspace profile right now. Please refresh.",
+    );
+  }
+
+  if (!profile) {
+    redirect("/onboarding");
+  }
 
   if (profile.role !== "admin") {
     redirect("/");
   }
-
-  const activeTab = parseStatusTab(params.status);
-  const data = await getReviewQueuePageData(activeTab);
 
   return <ReviewQueueClient key={activeTab} initialData={data} />;
 }

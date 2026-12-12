@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BrandMark } from "@/components/layout/brand-mark";
+import { BrandIcon } from "@/components/layout/brand-mark";
 import { ReadOnlyBanner } from "@/components/share/read-only-banner";
 import { SharedGallery } from "@/components/share/shared-gallery";
 import { Button } from "@/components/ui/button";
@@ -50,9 +50,7 @@ export default async function PublicSharePage({ params }: SharePageProps) {
       >
         <div className="w-full max-w-sm space-y-5 text-center">
           <div className="inline-flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-foreground text-background">
-              <BrandMark className="h-3.5 w-3.5" />
-            </span>
+            <BrandIcon />
             <span className="text-[13px] font-semibold tracking-[-0.015em] text-foreground">
               {settings.workspace_name}
             </span>

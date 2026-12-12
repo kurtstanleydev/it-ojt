@@ -136,6 +136,12 @@ function normalizeSettingsRow(
 
 const WORKSPACE_SETTINGS_CACHE_TAG = "workspace-settings";
 const SETTINGS_FETCH_TIMEOUT_MS = 2_500;
+const MEMORY_SETTINGS_TTL_MS = 60_000;
+
+let memorySettingsCache: {
+  value: PublicWorkspaceSettings;
+  expiresAtMs: number;
+} | null = null;
 
 const fetchWorkspaceSettingsCached = unstable_cache(
   async (): Promise<PublicWorkspaceSettings> => {
@@ -180,6 +186,7 @@ const fetchWorkspaceSettingsCached = unstable_cache(
 );
 
 export function invalidateWorkspaceSettingsCache(): void {
+  memorySettingsCache = null;
   try {
     revalidateTag(WORKSPACE_SETTINGS_CACHE_TAG, "max");
   } catch {
@@ -189,11 +196,21 @@ export function invalidateWorkspaceSettingsCache(): void {
 
 export const getPublicWorkspaceSettings = cache(
   async (): Promise<PublicWorkspaceSettings> => {
+    const now = Date.now();
+    if (memorySettingsCache && memorySettingsCache.expiresAtMs > now) {
+      return memorySettingsCache.value;
+    }
+
     try {
-      return await fetchWorkspaceSettingsCached();
+      const value = await fetchWorkspaceSettingsCached();
+      memorySettingsCache = {
+        value,
+        expiresAtMs: Date.now() + MEMORY_SETTINGS_TTL_MS,
+      };
+      return value;
     } catch (err) {
       console.error("Failed to load workspace settings:", err);
-      return normalizeSettingsRow(null);
+      return memorySettingsCache?.value ?? normalizeSettingsRow(null);
     }
   },
 );
