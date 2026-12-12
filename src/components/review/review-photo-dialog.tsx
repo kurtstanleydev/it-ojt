@@ -11,6 +11,7 @@ interface ReviewPhotoDialogProps {
   previewSrc: string | undefined;
   isBusy: boolean;
   onApprove: (photoId: string) => void;
+  onReject?: (photo: ReviewQueuePhotoItem) => void;
   onClose: () => void;
 }
 
@@ -19,6 +20,7 @@ export function ReviewPhotoDialog({
   previewSrc,
   isBusy,
   onApprove,
+  onReject,
   onClose,
 }: ReviewPhotoDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -93,6 +95,19 @@ export function ReviewPhotoDialog({
               </p>
             </div>
             <div className="flex items-center gap-1.5">
+              {photo.status !== "rejected" && onReject ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isBusy}
+                  onClick={() => onReject(photo)}
+                  className="h-8 border-white/20 bg-white/5 text-red-300 hover:bg-red-500/20 hover:text-red-200 sm:border-border sm:bg-canvas sm:text-destructive sm:hover:border-destructive/40 sm:hover:text-destructive"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  Reject
+                </Button>
+              ) : null}
               {photo.status !== "approved" ? (
                 <Button
                   type="button"

@@ -195,6 +195,13 @@ describe("media Zod validators", () => {
 
     expect(
       reviewPhotosSchema.safeParse({
+        photoIds: [PHOTO_ID],
+        decision: "pending",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      reviewPhotosSchema.safeParse({
         photoIds: [],
         decision: "approved",
       }).success,

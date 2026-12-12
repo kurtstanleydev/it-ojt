@@ -11,7 +11,6 @@ import {
 import Link from "next/link";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { PhotoImage } from "@/components/ui/photo-image";
 import type { ReviewQueuePhotoItem } from "@/lib/photos/review-service";
 import { buildMemberProfileHref } from "@/lib/profile/profile-links";
@@ -23,14 +22,9 @@ import type { PhotoApprovalStatus } from "@/types/database.types";
 interface ReviewItemCardProps {
   item: ReviewQueuePhotoItem;
   isBusy: boolean;
-  isRejectFormOpen: boolean;
-  rejectNote: string;
-  onRejectNoteChange: (note: string) => void;
   onOpenPreview: () => void;
   onApprove: () => void;
-  onOpenRejectForm: () => void;
-  onCancelReject: () => void;
-  onConfirmReject: () => void;
+  onOpenRejectSheet: () => void;
 }
 
 function StatusPill({ status }: { status: PhotoApprovalStatus }) {
@@ -60,14 +54,9 @@ function StatusPill({ status }: { status: PhotoApprovalStatus }) {
 export function ReviewItemCard({
   item,
   isBusy,
-  isRejectFormOpen,
-  rejectNote,
-  onRejectNoteChange,
   onOpenPreview,
   onApprove,
-  onOpenRejectForm,
-  onCancelReject,
-  onConfirmReject,
+  onOpenRejectSheet,
 }: ReviewItemCardProps) {
   const { timeHHmm } = toManilaDateParts(item.captured_at);
   const timeLabel = `${timeHHmm.slice(0, 2)}:${timeHHmm.slice(2, 4)}`;
@@ -75,28 +64,30 @@ export function ReviewItemCard({
   const showReject = item.status !== "rejected";
 
   return (
-    <article className="flex flex-col gap-3.5 rounded-xl border border-border bg-surface p-3.5 sm:flex-row sm:items-start sm:p-4">
+    <article className="overflow-hidden rounded-2xl border border-border bg-surface sm:flex sm:flex-row sm:items-start sm:gap-4 sm:rounded-xl sm:p-4">
+      {/* Photo-first 4:3 edge-to-edge on mobile / crisp side thumbnail on desktop */}
       <button
         type="button"
         onClick={onOpenPreview}
         aria-label={`Inspect photo by ${item.authorName}`}
-        className="group relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-subtle text-left ring-1 ring-inset ring-black/6 transition-[transform,opacity] duration-150 ease-[var(--ease-out)] active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:ring-white/10 sm:w-52 sm:shrink-0"
+        className="group relative block aspect-[4/3] w-full overflow-hidden bg-subtle text-left transition-[transform,opacity] duration-150 ease-[var(--ease-out)] active:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:w-52 sm:shrink-0 sm:rounded-lg sm:ring-1 sm:ring-inset sm:ring-black/6 sm:active:scale-[0.985] dark:sm:ring-white/10"
       >
         <PhotoImage
-          src={item.thumbUrl}
+          src={item.fullUrl ?? item.thumbUrl}
           alt={item.caption || `Upload by ${item.authorName}`}
           loading="lazy"
           decoding="async"
         />
-        <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-zinc-950/78 px-1.5 py-0.5 font-mono text-[10px] font-medium text-white tabular-nums">
+        <span className="pointer-events-none absolute bottom-2 left-2 rounded-md bg-zinc-950/76 px-2 py-0.5 font-mono text-[10.5px] font-medium text-white tabular-nums backdrop-blur-[2px] sm:bottom-1.5 sm:left-1.5 sm:rounded sm:px-1.5 sm:text-[10px]">
           {timeLabel} PHT
         </span>
-        <span className="pointer-events-none absolute top-1.5 right-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-zinc-950/70 text-white opacity-0 transition-opacity duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100">
+        <span className="pointer-events-none absolute right-2 bottom-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-zinc-950/65 text-white backdrop-blur-[2px] transition-opacity duration-150 sm:top-1.5 sm:right-1.5 sm:bottom-auto sm:h-6 sm:w-6 sm:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100">
           <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
         </span>
       </button>
 
-      <div className="min-w-0 flex-1 space-y-2.5">
+      {/* Content + Desktop Inline Actions */}
+      <div className="min-w-0 flex-1 space-y-2.5 p-3.5 sm:p-0">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
             <Link
@@ -133,7 +124,7 @@ export function ReviewItemCard({
             href={`/day/${item.log_date}?scope=team&member=${encodeURIComponent(item.user_id)}`}
             aria-label={`Open ${formatDayHeading(item.log_date)} day view`}
             title="Open day view"
-            className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="hidden sm:inline">Open day</span>
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -167,93 +158,81 @@ export function ReviewItemCard({
           </p>
         ) : null}
 
-        {isRejectFormOpen ? (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              onConfirmReject();
-            }}
-            className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center"
-          >
-            <Input
-              type="text"
-              maxLength={400}
-              value={rejectNote}
-              onChange={(e) => onRejectNoteChange(e.target.value)}
-              placeholder="Optional note for the intern (e.g. blurry, wrong date)…"
-              className="h-9 flex-1 text-base sm:h-8 sm:text-xs"
-              autoFocus
-            />
-            <div className="grid grid-cols-2 gap-1.5 sm:flex sm:items-center">
-              <Button
-                type="submit"
-                variant="destructive"
-                size="sm"
-                disabled={isBusy}
-                className="h-9 sm:h-8"
-              >
-                {isBusy ? (
-                  <Loader2
-                    className="h-3.5 w-3.5 animate-spin"
-                    aria-hidden="true"
-                  />
-                ) : null}
-                Confirm reject
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={onCancelReject}
-                className="h-9 sm:h-8"
-              >
-                Cancel
-              </Button>
-            </div>
-          </form>
-        ) : (
-          <div
-            className={cn(
-              "grid gap-2 pt-1 sm:flex sm:flex-wrap sm:items-center",
-              showApprove && showReject ? "grid-cols-2" : "grid-cols-1",
-            )}
-          >
-            {showApprove ? (
-              <Button
-                type="button"
-                size="sm"
-                disabled={isBusy}
-                onClick={onApprove}
-                className="h-9 sm:h-8"
-              >
-                {isBusy ? (
-                  <Loader2
-                    className="h-3.5 w-3.5 animate-spin"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                Approve
-              </Button>
-            ) : null}
+        {/* Desktop Inline Actions */}
+        <div className="hidden flex-wrap items-center gap-2 pt-1 sm:flex">
+          {showApprove ? (
+            <Button
+              type="button"
+              size="sm"
+              disabled={isBusy}
+              onClick={onApprove}
+              className="h-8"
+            >
+              {isBusy ? (
+                <Loader2
+                  className="h-3.5 w-3.5 animate-spin"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              Approve
+            </Button>
+          ) : null}
 
-            {showReject ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isBusy}
-                onClick={onOpenRejectForm}
-                className="h-9 text-destructive hover:border-destructive/40 hover:text-destructive sm:h-8"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-                Reject
-              </Button>
-            ) : null}
-          </div>
-        )}
+          {showReject ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isBusy}
+              onClick={onOpenRejectSheet}
+              className="h-8 text-destructive hover:border-destructive/40 hover:text-destructive"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              Reject
+            </Button>
+          ) : null}
+        </div>
       </div>
+
+      {/* Mobile Thumb-Zone 50/50 Split Action Bar */}
+      {showApprove || showReject ? (
+        <div
+          className={cn(
+            "grid border-t border-border divide-x divide-border sm:hidden",
+            showApprove && showReject ? "grid-cols-2" : "grid-cols-1",
+          )}
+        >
+          {showReject ? (
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={onOpenRejectSheet}
+              className="inline-flex h-12 items-center justify-center gap-1.5 text-[13.5px] font-semibold text-destructive transition-[background-color,opacity] duration-150 active:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+              Reject
+            </button>
+          ) : null}
+
+          {showApprove ? (
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={onApprove}
+              className="inline-flex h-12 items-center justify-center gap-1.5 bg-primary/[0.06] text-[13.5px] font-semibold text-primary transition-[background-color,opacity] duration-150 active:bg-primary/14 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50"
+            >
+              {isBusy ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Check className="h-4 w-4" aria-hidden="true" />
+              )}
+              Approve
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </article>
   );
 }

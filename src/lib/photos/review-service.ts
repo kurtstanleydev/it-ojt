@@ -183,7 +183,7 @@ export async function getReviewQueuePageData(
 }
 
 export type ReviewPhotosResult =
-  | { ok: true; updatedIds: string[]; decision: "approved" | "rejected" }
+  | { ok: true; updatedIds: string[]; decision: PhotoApprovalStatus }
   | { ok: false; status: 400 | 404 | 500; error: string };
 
 export async function reviewPhotoRecords(
@@ -192,13 +192,14 @@ export async function reviewPhotoRecords(
 ): Promise<ReviewPhotosResult> {
   const uniqueIds = [...new Set(input.photoIds)];
   const supabase = await createServerSupabaseClient();
+  const isRevertingPending = input.decision === "pending";
 
   const { data, error } = await supabase
     .from("photos")
     .update({
       status: input.decision,
-      reviewed_by: adminUserId,
-      reviewed_at: new Date().toISOString(),
+      reviewed_by: isRevertingPending ? null : adminUserId,
+      reviewed_at: isRevertingPending ? null : new Date().toISOString(),
       review_note: input.decision === "rejected" ? input.reviewNote : "",
     })
     .in("id", uniqueIds)

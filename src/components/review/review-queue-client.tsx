@@ -3,9 +3,14 @@
 import { AlertCircle, CheckCheck, Loader2, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ReviewItemCard } from "@/components/review/review-item-card";
 import { ReviewPhotoDialog } from "@/components/review/review-photo-dialog";
+import { ReviewRejectSheet } from "@/components/review/review-reject-sheet";
+import {
+  ReviewUndoToast,
+  type ReviewUndoToastState,
+} from "@/components/review/review-undo-toast";
 import { Button } from "@/components/ui/button";
 import { fetchSignedFullUrls } from "@/lib/media/download-photo";
 import type {
@@ -32,7 +37,10 @@ export function ReviewQueueClient({ initialData }: ReviewQueueClientProps) {
   const [authorFilter, setAuthorFilter] = useState<string>("");
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
   const [isApprovingAll, setIsApprovingAll] = useState(false);
-  const [rejectingId, setRejectingId] = useState<string | null>(null);
+  const [isUndoing, setIsUndoing] = useState(false);
+  const [rejectTarget, setRejectTarget] = useState<ReviewQueuePhotoItem | null>(
+    null,
+  );
   const [rejectNote, setRejectNote] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [previewPhoto, setPreviewPhoto] = useState<ReviewQueuePhotoItem | null>(
@@ -41,6 +49,8 @@ export function ReviewQueueClient({ initialData }: ReviewQueueClientProps) {
   const [signedFullById, setSignedFullById] = useState<Record<string, string>>(
     {},
   );
+  const [undoToast, setUndoToast] = useState<ReviewUndoToastState | null>(null);
+  const dismissUndoToast = useCallback(() => setUndoToast(null), []);
 
   const authorOptions = useMemo(() => {
     const map = new Map<string, { id: string; name: string; count: number }>();
@@ -97,6 +107,8 @@ export function ReviewQueueClient({ initialData }: ReviewQueueClientProps) {
       return next;
     });
 
+    const targetSnapshot = items.filter((item) => photoIds.includes(item.id));
+
     try {
       const response = await fetch("/api/photos/review", {
         method: "POST",
@@ -114,6 +126,9 @@ export function ReviewQueueClient({ initialData }: ReviewQueueClientProps) {
       }
 
       const updatedSet = new Set(payload.updatedIds ?? photoIds);
+      const removedItems = targetSnapshot.filter((item) =>
+        updatedSet.has(item.id),
+      );
       const removedCount = updatedSet.size;
       setItems((prev) => prev.filter((item) => !updatedSet.has(item.id)));
       setCounts((prev) => ({
@@ -124,12 +139,25 @@ export function ReviewQueueClient({ initialData }: ReviewQueueClientProps) {
         ),
         [decision]: prev[decision] + removedCount,
       }));
-      if (rejectingId && updatedSet.has(rejectingId)) {
-        setRejectingId(null);
+      if (rejectTarget && updatedSet.has(rejectTarget.id)) {
+        setRejectTarget(null);
         setRejectNote("");
       }
       if (previewPhoto && updatedSet.has(previewPhoto.id)) {
         setPreviewPhoto(null);
+      }
+      if (removedItems.length > 0) {
+        const verb = decision === "approved" ? "Approved" : "Rejected";
+        setUndoToast({
+          id: Date.now(),
+          items: removedItems,
+          previousStatus: initialData.activeTab,
+          appliedDecision: decision,
+          label:
+            removedItems.length === 1
+              ? verb
+              : `${verb} ${removedItems.length} photos`,
+        });
       }
       router.refresh();
     } catch {
@@ -140,6 +168,69 @@ export function ReviewQueueClient({ initialData }: ReviewQueueClientProps) {
         for (const id of photoIds) next.delete(id);
         return next;
       });
+    }
+  }
+
+  async function handleUndo() {
+    if (!undoToast || isUndoing) return;
+    const entry = undoToast;
+    setIsUndoing(true);
+    setUndoToast(null);
+    setErrorMessage("");
+
+    try {
+      const ids = entry.items.map((item) => item.id);
+      const restoreNote =
+        entry.previousStatus === "rejected" && entry.items.length === 1
+          ? (entry.items[0]?.review_note ?? "")
+          : "";
+      const response = await fetch("/api/photos/review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          photoIds: ids,
+          decision: entry.previousStatus,
+          reviewNote: restoreNote,
+        }),
+      });
+      const payload = (await response.json()) as {
+        updatedIds?: string[];
+        error?: string;
+      };
+      if (!response.ok) {
+        setErrorMessage(payload.error ?? "Unable to undo review decision.");
+        return;
+      }
+
+      const restoredSet = new Set(payload.updatedIds ?? ids);
+      const restoredItems = entry.items.filter((item) =>
+        restoredSet.has(item.id),
+      );
+      setItems((prev) => {
+        const existingIds = new Set(prev.map((item) => item.id));
+        const merged = [
+          ...restoredItems.filter((item) => !existingIds.has(item.id)),
+          ...prev,
+        ];
+        return merged.sort((a, b) =>
+          initialData.activeTab === "pending"
+            ? a.created_at.localeCompare(b.created_at)
+            : b.created_at.localeCompare(a.created_at),
+        );
+      });
+      setCounts((prev) => ({
+        ...prev,
+        [entry.appliedDecision]: Math.max(
+          0,
+          prev[entry.appliedDecision] - restoredItems.length,
+        ),
+        [entry.previousStatus]: prev[entry.previousStatus] + restoredItems.length,
+      }));
+      router.refresh();
+    } catch {
+      setErrorMessage("Network error while undoing decision.");
+    } finally {
+      setIsUndoing(false);
     }
   }
 
@@ -180,20 +271,25 @@ export function ReviewQueueClient({ initialData }: ReviewQueueClientProps) {
         </div>
 
         {initialData.activeTab === "pending" && visibleItems.length > 0 ? (
-          <Button
-            type="button"
-            size="sm"
-            disabled={isApprovingAll}
-            onClick={() => void handleApproveAllPending()}
-            className="h-9 w-full sm:h-8 sm:w-auto"
-          >
-            {isApprovingAll ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-            ) : (
-              <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-            Approve all ({visibleItems.length})
-          </Button>
+          <div className="flex items-center justify-between gap-2 sm:justify-end">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-1 font-mono text-xs font-semibold text-primary tabular-nums sm:hidden">
+              {visibleItems.length} left
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              disabled={isApprovingAll}
+              onClick={() => void handleApproveAllPending()}
+              className="h-9 sm:h-8"
+            >
+              {isApprovingAll ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              Approve all ({visibleItems.length})
+            </Button>
+          </div>
         ) : null}
       </header>
 
@@ -240,21 +336,28 @@ export function ReviewQueueClient({ initialData }: ReviewQueueClientProps) {
             })}
           </div>
 
-          {authorOptions.length > 1 ? (
-            <select
-              aria-label="Filter submissions by intern"
-              value={authorFilter}
-              onChange={(e) => setAuthorFilter(e.target.value)}
-              className="select-field h-8 w-full rounded-lg border border-border bg-input px-2.5 text-base font-medium text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/15 sm:w-auto sm:text-xs"
-            >
-              <option value="">All interns ({items.length})</option>
-              {authorOptions.map((author) => (
-                <option key={author.id} value={author.id}>
-                  {author.name} ({author.count})
-                </option>
-              ))}
-            </select>
-          ) : null}
+          <div className="flex items-center gap-2">
+            {initialData.activeTab === "pending" && visibleItems.length > 0 ? (
+              <span className="hidden rounded-full bg-accent-soft px-2.5 py-1 font-mono text-[11px] font-semibold text-primary tabular-nums sm:inline-flex">
+                {visibleItems.length} left
+              </span>
+            ) : null}
+            {authorOptions.length > 1 ? (
+              <select
+                aria-label="Filter submissions by intern"
+                value={authorFilter}
+                onChange={(e) => setAuthorFilter(e.target.value)}
+                className="select-field h-8 w-full rounded-lg border border-border bg-input px-2.5 text-base font-medium text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/15 sm:w-auto sm:text-xs"
+              >
+                <option value="">All interns ({items.length})</option>
+                {authorOptions.map((author) => (
+                  <option key={author.id} value={author.id}>
+                    {author.name} ({author.count})
+                  </option>
+                ))}
+              </select>
+            ) : null}
+          </div>
         </div>
       </section>
 
@@ -290,39 +393,58 @@ export function ReviewQueueClient({ initialData }: ReviewQueueClientProps) {
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3.5 sm:space-y-3">
           {visibleItems.map((item) => (
             <ReviewItemCard
               key={item.id}
               item={item}
               isBusy={busyIds.has(item.id)}
-              isRejectFormOpen={rejectingId === item.id}
-              rejectNote={rejectNote}
-              onRejectNoteChange={setRejectNote}
               onOpenPreview={() => setPreviewPhoto(item)}
               onApprove={() => void submitDecision([item.id], "approved")}
-              onOpenRejectForm={() => {
-                setRejectingId(item.id);
+              onOpenRejectSheet={() => {
+                setRejectTarget(item);
                 setRejectNote(item.review_note || "");
               }}
-              onCancelReject={() => {
-                setRejectingId(null);
-                setRejectNote("");
-              }}
-              onConfirmReject={() =>
-                void submitDecision([item.id], "rejected", rejectNote.trim())
-              }
             />
           ))}
         </div>
       )}
+
+      {/* 1-tap Rejection Reason Bottom Sheet */}
+      <ReviewRejectSheet
+        photo={rejectTarget}
+        note={rejectNote}
+        isBusy={rejectTarget ? busyIds.has(rejectTarget.id) : false}
+        onNoteChange={setRejectNote}
+        onClose={() => {
+          setRejectTarget(null);
+          setRejectNote("");
+        }}
+        onConfirm={() => {
+          if (!rejectTarget) return;
+          void submitDecision([rejectTarget.id], "rejected", rejectNote.trim());
+        }}
+      />
 
       <ReviewPhotoDialog
         photo={previewPhoto}
         previewSrc={previewSrc}
         isBusy={previewPhoto ? busyIds.has(previewPhoto.id) : false}
         onApprove={(photoId) => void submitDecision([photoId], "approved")}
+        onReject={(photo) => {
+          setPreviewPhoto(null);
+          setRejectTarget(photo);
+          setRejectNote(photo.review_note || "");
+        }}
         onClose={() => setPreviewPhoto(null)}
+      />
+
+      {/* Lightweight 4s Undo Snackbar */}
+      <ReviewUndoToast
+        toast={undoToast}
+        isUndoing={isUndoing}
+        onDismiss={dismissUndoToast}
+        onUndo={() => void handleUndo()}
       />
     </div>
   );

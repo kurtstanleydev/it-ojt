@@ -93,7 +93,7 @@ export const reviewPhotosSchema = z.object({
     .array(z.string().uuid("Invalid photo ID."))
     .min(1, "Select at least one photo.")
     .max(100, "Maximum of 100 photos per review action."),
-  decision: z.enum(["approved", "rejected"]),
+  decision: z.enum(["approved", "rejected", "pending"]),
   reviewNote: z
     .string()
     .trim()
