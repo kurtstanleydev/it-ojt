@@ -10,7 +10,7 @@ import {
   Upload,
 } from "lucide-react";
 import Link, { useLinkStatus } from "next/link";
-import { BrandMark } from "@/components/layout/brand-mark";
+import { BrandIcon } from "@/components/layout/brand-mark";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import type { OjtProgressSummary } from "@/lib/timeline/grouping";
 import { cn } from "@/lib/utils";
@@ -76,23 +76,35 @@ export function MobileWorkspaceHeader({
           href="/"
           className="flex min-h-9 min-w-0 items-center gap-2 text-foreground transition-opacity duration-150 active:opacity-70"
         >
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-foreground text-background">
-            <BrandMark className="h-3.5 w-3.5" />
-          </span>
+          <BrandIcon />
           <span className="truncate text-[14px] font-semibold tracking-[-0.02em]">
             {workspaceName}
           </span>
         </Link>
 
-        <div className="flex shrink-0 items-center gap-1">
-          {role === "admin" && pendingReviewCount > 0 ? (
+        <div className="flex shrink-0 items-center gap-1.5">
+          {role === "admin" ? (
             <Link
               href="/review"
-              aria-label={`${pendingReviewCount} photos waiting for approval`}
-              className="inline-flex h-8 items-center gap-1 rounded-full bg-primary/12 px-2.5 font-mono text-[11px] font-semibold text-primary tabular-nums transition-opacity duration-150 active:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={
+                pendingReviewCount > 0
+                  ? `${pendingReviewCount} photos waiting for approval`
+                  : "Open documentation review queue"
+              }
+              title="Documentation review queue"
+              className={cn(
+                "inline-flex h-8 items-center justify-center gap-1 rounded-full text-[11px] transition-[transform,color,background-color,opacity] duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                pendingReviewCount > 0
+                  ? "bg-primary/14 px-2.5 font-mono font-semibold text-primary tabular-nums ring-1 ring-inset ring-primary/25 active:opacity-80"
+                  : "w-8 bg-foreground/[0.05] font-medium text-muted-foreground active:bg-foreground/[0.1] active:text-foreground dark:bg-white/[0.07] dark:text-zinc-300 dark:ring-1 dark:ring-inset dark:ring-white/[0.08] dark:active:bg-white/[0.14] min-[380px]:w-auto min-[380px]:px-2.5",
+              )}
             >
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{pendingReviewCount}</span>
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {pendingReviewCount > 0 ? (
+                <span>{pendingReviewCount}</span>
+              ) : (
+                <span className="hidden min-[380px]:inline">Review</span>
+              )}
             </Link>
           ) : null}
           <Link
@@ -103,7 +115,7 @@ export function MobileWorkspaceHeader({
                 ? `OJT Week ${currentOjtWeek} · ${progress.percentComplete.toFixed(0)}% complete`
                 : `${progress.percentComplete.toFixed(0)}% complete`
             }
-            className="inline-flex h-8 items-center gap-0.5 rounded-full bg-foreground/[0.05] px-2.5 font-mono text-[11px] text-muted-foreground tabular-nums transition-colors duration-150 active:bg-foreground/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white/[0.08] dark:active:bg-white/[0.14]"
+            className="inline-flex h-8 items-center gap-0.5 rounded-full bg-foreground/[0.05] px-2.5 font-mono text-[11px] text-muted-foreground tabular-nums transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] active:bg-foreground/[0.1] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white/[0.07] dark:ring-1 dark:ring-inset dark:ring-white/[0.08] dark:active:bg-white/[0.14]"
           >
             <strong
               className={cn(
@@ -184,7 +196,7 @@ export function MobileGlassDock({
           <span
             aria-hidden="true"
             className={cn(
-              "apple-glass-pill pointer-events-none absolute inset-y-0 left-0 w-1/5 rounded-full transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
+              "apple-glass-pill pointer-events-none absolute inset-y-0 left-0 w-1/5 rounded-full will-change-transform transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
               showSidePill ? "opacity-100" : "opacity-0",
             )}
             style={{

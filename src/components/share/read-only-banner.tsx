@@ -1,7 +1,7 @@
 "use client";
 
 import { Printer } from "lucide-react";
-import { BrandMark } from "@/components/layout/brand-mark";
+import { BrandIcon } from "@/components/layout/brand-mark";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { toManilaDateParts } from "@/lib/time";
@@ -35,9 +35,7 @@ export function ReadOnlyBanner({
     <header className="apple-glass-header sticky top-0 z-20 pt-[env(safe-area-inset-top)] print:static print:border-b print:border-zinc-300 print:bg-white print:pt-0 print:backdrop-blur-none">
       <div className="mx-auto flex h-12 max-w-[1080px] items-center justify-between gap-3 px-4 sm:px-8">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-foreground text-background">
-            <BrandMark className="h-3.5 w-3.5" />
-          </span>
+          <BrandIcon />
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
             <p className="truncate text-[14px] font-semibold tracking-[-0.02em] text-foreground sm:text-[13px]">
               {workspaceName}

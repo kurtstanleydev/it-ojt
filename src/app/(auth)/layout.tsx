@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { BrandMark } from "@/components/layout/brand-mark";
+import { BrandIcon } from "@/components/layout/brand-mark";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { getPublicWorkspaceSettings } from "@/lib/workspace/settings";
 
@@ -25,9 +25,7 @@ export default async function AuthLayout({ children }: AuthLayoutProps) {
             href="/"
             className="inline-flex min-w-0 items-center gap-2 text-foreground active:opacity-75"
           >
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-foreground text-background">
-              <BrandMark className="h-3.5 w-3.5" />
-            </span>
+            <BrandIcon />
             <span className="truncate text-[14px] font-semibold tracking-[-0.02em]">
               {settings.workspace_name}
             </span>
@@ -55,9 +53,7 @@ export default async function AuthLayout({ children }: AuthLayoutProps) {
             href="/"
             className="inline-flex min-w-0 items-center gap-2 text-foreground transition-opacity duration-120 hover:opacity-80"
           >
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-foreground text-background">
-              <BrandMark className="h-3.5 w-3.5" />
-            </span>
+            <BrandIcon />
             <span className="truncate text-[13px] font-semibold tracking-[-0.015em]">
               {settings.workspace_name}
             </span>

@@ -1,4 +1,5 @@
 import type { SVGProps } from "react";
+import { cn } from "@/lib/utils";
 
 export function BrandMark(props: SVGProps<SVGSVGElement>) {
   return (
@@ -20,5 +21,22 @@ export function BrandMark(props: SVGProps<SVGSVGElement>) {
       />
       <circle cx="128" cy="128" r="28" fill="currentColor" />
     </svg>
+  );
+}
+
+interface BrandIconProps {
+  className?: string;
+}
+
+export function BrandIcon({ className }: BrandIconProps) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[7px] bg-[#1D4ED8] text-white shadow-[inset_0_1px_0_0_rgb(255_255_255/0.24),0_1px_2px_rgb(29_78_216/0.28)] dark:bg-white dark:text-[#1D4ED8] dark:shadow-[inset_0_-1px_0_0_rgb(29_78_216/0.14),0_1px_3px_rgb(0_0_0/0.45)] print:bg-[#1D4ED8] print:text-white print:shadow-none",
+        className,
+      )}
+    >
+      <BrandMark className="h-[19px] w-[19px]" />
+    </span>
   );
 }

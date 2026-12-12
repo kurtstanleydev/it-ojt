@@ -2,13 +2,43 @@
 
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
+import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
+
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (updateCallback: () => void) => {
+    ready: Promise<void>;
+  };
+};
 
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
 
   function handleToggle() {
-    setTheme(resolvedTheme === "dark" ? "light" : "dark");
+    const nextTheme = resolvedTheme === "dark" ? "light" : "dark";
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const doc = document as ViewTransitionDocument;
+
+    if (typeof doc.startViewTransition !== "function" || prefersReducedMotion) {
+      setTheme(nextTheme);
+      return;
+    }
+
+    const transition = doc.startViewTransition(() => {
+      const root = document.documentElement;
+      root.classList.remove("light", "dark");
+      root.classList.add(nextTheme);
+      root.style.colorScheme = nextTheme;
+      flushSync(() => {
+        setTheme(nextTheme);
+      });
+    });
+
+    transition.ready.catch(() => {
+      // Ignore AbortError if the user toggles rapidly mid-transition.
+    });
   }
 
   return (
@@ -19,9 +49,12 @@ export function ThemeToggle() {
       onClick={handleToggle}
       aria-label="Toggle theme"
       title="Toggle theme"
-      className="no-print h-9 w-9 rounded-full text-muted-foreground md:h-8 md:w-8 md:rounded-md"
+      className="no-print h-8 w-8 rounded-full text-muted-foreground hover:text-foreground dark:bg-white/[0.06] dark:text-zinc-300 dark:hover:bg-white/[0.12] dark:hover:text-white md:rounded-md md:dark:bg-transparent md:dark:hover:bg-subtle"
     >
-      <Sun className="hidden h-4 w-4 dark:block" aria-hidden="true" />
+      <Sun
+        className="hidden h-4 w-4 text-amber-300 dark:block"
+        aria-hidden="true"
+      />
       <Moon className="h-4 w-4 dark:hidden" aria-hidden="true" />
     </Button>
   );
