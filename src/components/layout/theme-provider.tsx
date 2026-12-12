@@ -5,7 +5,7 @@ import { ThemeProvider as NextThemesProvider, useTheme } from "next-themes";
 
 const THEME_BAR_COLOR = {
   light: "#ffffff",
-  dark: "#0a0a0c",
+  dark: "#0d0d0e",
 } as const;
 
 function ThemeColorSync() {

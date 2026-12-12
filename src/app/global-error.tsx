@@ -30,9 +30,9 @@ export default function GlobalError({
             color: #111114;
           }
           @media (prefers-color-scheme: dark) {
-            body { background: #0a0a0c; color: #f4f4f6; }
-            .card { background: #121216 !important; border-color: #26262f !important; }
-            .muted { color: #9898a6 !important; }
+            body { background: #0d0d0e; color: #f2f2f3; }
+            .card { background: #151517 !important; border-color: rgba(255, 255, 255, 0.085) !important; }
+            .muted { color: #8e8e93 !important; }
           }
           .card {
             width: 100%;
