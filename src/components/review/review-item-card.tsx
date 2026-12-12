@@ -78,10 +78,10 @@ export function ReviewItemCard({
           loading="lazy"
           decoding="async"
         />
-        <span className="pointer-events-none absolute bottom-2 left-2 rounded-md bg-zinc-950/76 px-2 py-0.5 font-mono text-[10.5px] font-medium text-white tabular-nums backdrop-blur-[2px] sm:bottom-1.5 sm:left-1.5 sm:rounded sm:px-1.5 sm:text-[10px]">
+        <span className="pointer-events-none absolute bottom-2 left-2 rounded-md bg-zinc-950/82 px-2 py-0.5 font-mono text-[10.5px] font-medium text-white tabular-nums sm:bottom-1.5 sm:left-1.5 sm:rounded sm:px-1.5 sm:text-[10px]">
           {timeLabel} PHT
         </span>
-        <span className="pointer-events-none absolute right-2 bottom-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-zinc-950/65 text-white backdrop-blur-[2px] transition-opacity duration-150 sm:top-1.5 sm:right-1.5 sm:bottom-auto sm:h-6 sm:w-6 sm:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100">
+        <span className="pointer-events-none absolute right-2 bottom-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-zinc-950/76 text-white transition-opacity duration-150 sm:top-1.5 sm:right-1.5 sm:bottom-auto sm:h-6 sm:w-6 sm:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100">
           <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
         </span>
       </button>

@@ -65,8 +65,17 @@ export function TeamFeedClient({
   const [nowMs, setNowMs] = useState<number>(() => Date.parse(serverNowIso));
 
   useEffect(() => {
-    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
-    return () => window.clearInterval(id);
+    const id = window.setInterval(() => {
+      if (!document.hidden) setNowMs(Date.now());
+    }, 60_000);
+    function handleVisibility() {
+      if (!document.hidden) setNowMs(Date.now());
+    }
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, []);
 
   const filterTabs: ReadonlyArray<{ id: FeedFilterTab; label: string }> = [

@@ -226,7 +226,7 @@ export function PhotoLightbox({
         tags,
         logDate,
         capturedAt: parsedDate.toISOString(),
-        stagedFile: replacement.staged?.file ?? null,
+        staged: replacement.staged,
       });
       if (!result.ok) {
         setErrorMessage(result.error);

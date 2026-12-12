@@ -1,7 +1,11 @@
 "use client";
 
-import { AlertCircle, CalendarClock, ImagePlus, Loader2, Lock, Plus, Send, Shield, Users, X } from "lucide-react";
+import { AlertCircle, CalendarClock, ImagePlus, Loader2, Lock, Send, Shield, Users } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent, type RefObject } from "react";
+import {
+  FeedComposerMediaStrip,
+  type DraftMediaItem,
+} from "@/components/feed/feed-composer-media";
 import { uploadFeedDraftFiles } from "@/components/feed/feed-upload-client";
 import { manilaInputToIso, toManilaInputParts, VISIBILITY_OPTIONS } from "@/components/feed/feed-utils";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
@@ -11,12 +15,6 @@ import { isHeicFile, UnsupportedImageFormatError } from "@/lib/media/compress-we
 import { cn } from "@/lib/utils";
 import { MAX_FEED_MEDIA_PER_POST } from "@/lib/validators/feed";
 import type { FeedPostVisibility } from "@/types/database.types";
-
-interface DraftMedia {
-  id: string;
-  file: File;
-  previewUrl: string | null;
-}
 
 export interface FeedComposerDraftSummary {
   preview: string;
@@ -58,7 +56,7 @@ export function FeedComposer({
   const [useCustomTime, setUseCustomTime] = useState(false);
   const [customDate, setCustomDate] = useState(initialParts.date);
   const [customTime, setCustomTime] = useState(initialParts.time);
-  const [draftMedia, setDraftMedia] = useState<DraftMedia[]>(() => {
+  const [draftMedia, setDraftMedia] = useState<DraftMediaItem[]>(() => {
     if (!initialFiles || initialFiles.length === 0) return [];
     return initialFiles
       .filter((file) => file.type.startsWith("image/") || isHeicFile(file))
@@ -121,7 +119,7 @@ export function FeedComposer({
       );
     }
 
-    const nextItems: DraftMedia[] = accepted.map((file) => {
+    const nextItems: DraftMediaItem[] = accepted.map((file) => {
       const id = crypto.randomUUID();
       const previewUrl = isHeicFile(file) ? null : URL.createObjectURL(file);
       if (previewUrl) urlsRef.current.set(id, previewUrl);
@@ -346,51 +344,13 @@ export function FeedComposer({
         </div>
       ) : null}
 
-      {draftMedia.length > 0 ? (
-        <div className="flex flex-wrap gap-2">
-          {draftMedia.map((item) => (
-            <div
-              key={item.id}
-              className="relative h-18 w-18 overflow-hidden rounded-lg bg-subtle ring-1 ring-inset ring-black/8 dark:ring-white/10 sm:h-22 sm:w-22"
-            >
-              {item.previewUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={item.previewUrl}
-                  alt={item.file.name}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center px-1.5 text-center font-mono text-[10px] text-muted-foreground">
-                  {item.file.name}
-                </div>
-              )}
-              <button
-                type="button"
-                disabled={isPosting}
-                onClick={() => removeDraft(item.id)}
-                aria-label={`Remove ${item.file.name}`}
-                className="absolute top-1 right-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-zinc-950/75 text-white transition-transform duration-150 active:scale-90"
-              >
-                <X className="h-3 w-3" aria-hidden="true" />
-              </button>
-            </div>
-          ))}
-          {canAddMorePhotos ? (
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              aria-label="Add more photos"
-              className="flex h-18 w-18 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border text-muted-foreground transition-colors duration-150 hover:border-foreground/30 hover:text-foreground active:scale-[0.97] sm:h-22 sm:w-22"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              <span className="font-mono text-[10px] tabular-nums">
-                {draftMedia.length}/{MAX_FEED_MEDIA_PER_POST}
-              </span>
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+      <FeedComposerMediaStrip
+        items={draftMedia}
+        canAddMore={canAddMorePhotos}
+        isPosting={isPosting}
+        onRemove={removeDraft}
+        onAddMore={() => fileInputRef.current?.click()}
+      />
 
       {errorMessage ? (
         <div role="alert" className="flex items-start gap-1.5 text-xs text-destructive">

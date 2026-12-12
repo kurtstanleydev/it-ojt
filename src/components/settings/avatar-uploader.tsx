@@ -96,6 +96,10 @@ export function AvatarUploader({
       }
 
       const resolved = commitData.avatarUrl ?? optimisticUrl;
+      if (commitData.avatarUrl && previewBlobRef.current) {
+        URL.revokeObjectURL(previewBlobRef.current);
+        previewBlobRef.current = null;
+      }
       setAvatarUrl(resolved);
       onAvatarChange?.(resolved);
       router.refresh();

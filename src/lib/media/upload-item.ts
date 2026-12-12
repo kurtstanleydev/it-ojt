@@ -2,6 +2,7 @@ import {
   compressPhotoToWebp,
   isHeicFile,
   UnsupportedImageFormatError,
+  type CompressedPhotoVariants,
 } from "@/lib/media/compress-webp";
 import { createClient } from "@/lib/supabase/client";
 import type { UploadQueueItem } from "@/components/upload/upload-item-card";
@@ -155,10 +156,11 @@ export interface UploadedPhotoReplacement {
 export async function uploadPhotoReplacement(params: {
   file: File;
   logDate: string;
+  precompressed?: CompressedPhotoVariants;
   signal?: AbortSignal;
 }): Promise<UploadedPhotoReplacement> {
-  const { file, logDate, signal } = params;
-  const compressed = await compressPhotoToWebp(file);
+  const { file, logDate, precompressed, signal } = params;
+  const compressed = precompressed ?? (await compressPhotoToWebp(file));
   if (signal?.aborted) {
     throw new Error("Photo upload cancelled.");
   }

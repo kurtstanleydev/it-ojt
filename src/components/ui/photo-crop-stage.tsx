@@ -18,7 +18,7 @@ import {
 import { cn } from "@/lib/utils";
 
 interface PhotoCropStageProps {
-  previewImage: HTMLImageElement | null;
+  previewSource: HTMLCanvasElement | null;
   naturalWidth: number;
   naturalHeight: number;
   state: PhotoEditState;
@@ -29,7 +29,7 @@ interface PhotoCropStageProps {
 const PREVIEW_MAX_EDGE = 1280;
 
 export function PhotoCropStage({
-  previewImage,
+  previewSource,
   naturalWidth,
   naturalHeight,
   state,
@@ -61,10 +61,13 @@ export function PhotoCropStage({
       if (!el) return;
       const rect = el.getBoundingClientRect();
       const pad = 28;
-      setStageBox({
-        width: Math.max(120, Math.floor(rect.width - pad)),
-        height: Math.max(120, Math.floor(rect.height - pad)),
-      });
+      const nextW = Math.max(120, Math.floor(rect.width - pad));
+      const nextH = Math.max(120, Math.floor(rect.height - pad));
+      setStageBox((prev) =>
+        prev.width === nextW && prev.height === nextH
+          ? prev
+          : { width: nextW, height: nextH },
+      );
     }
 
     updateSize();
@@ -79,10 +82,21 @@ export function PhotoCropStage({
     state.rotation,
   );
 
+  // Release GPU canvas backing store immediately when the stage unmounts.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    return () => {
+      if (canvas) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+    };
+  }, []);
+
   // Redraw oriented preview canvas whenever source, rotation, or flip changes.
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !previewImage || naturalWidth <= 0 || naturalHeight <= 0) {
+    if (!canvas || !previewSource || naturalWidth <= 0 || naturalHeight <= 0) {
       return;
     }
 
@@ -109,10 +123,10 @@ export function PhotoCropStage({
     if (state.rotation !== 0) {
       ctx.rotate((state.rotation * Math.PI) / 180);
     }
-    ctx.drawImage(previewImage, -dw / 2, -dh / 2, dw, dh);
+    ctx.drawImage(previewSource, -dw / 2, -dh / 2, dw, dh);
     ctx.restore();
   }, [
-    previewImage,
+    previewSource,
     naturalWidth,
     naturalHeight,
     oriented.width,

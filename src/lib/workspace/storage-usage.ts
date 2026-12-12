@@ -3,6 +3,11 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
 export const SUPABASE_FREE_STORAGE_QUOTA_BYTES = 1024 * 1024 * 1024; // 1 GB
 const PAGE_SIZE = 1000;
+const STORAGE_USAGE_CACHE_TTL_MS = 60_000;
+
+let cachedUsage: { data: WorkspaceStorageUsage; expiresAtMs: number } | null =
+  null;
+let inFlightUsage: Promise<WorkspaceStorageUsage> | null = null;
 
 export interface WorkspaceStorageUsage {
   officialBytes: number;
@@ -47,24 +52,40 @@ async function sumTableBytes(
 }
 
 export async function getWorkspaceStorageUsage(): Promise<WorkspaceStorageUsage> {
-  const [official, feed] = await Promise.all([
-    sumTableBytes("photos"),
-    sumTableBytes("feed_post_media"),
-  ]);
+  const nowMs = Date.now();
+  if (cachedUsage && cachedUsage.expiresAtMs > nowMs) {
+    return cachedUsage.data;
+  }
+  if (inFlightUsage) {
+    return inFlightUsage;
+  }
 
-  const totalBytes = official.bytes + feed.bytes;
-  const percentUsed = Math.min(
-    100,
-    Math.round((totalBytes / SUPABASE_FREE_STORAGE_QUOTA_BYTES) * 1000) / 10,
-  );
+  inFlightUsage = (async () => {
+    const [official, feed] = await Promise.all([
+      sumTableBytes("photos"),
+      sumTableBytes("feed_post_media"),
+    ]);
 
-  return {
-    officialBytes: official.bytes,
-    officialCount: official.count,
-    feedBytes: feed.bytes,
-    feedCount: feed.count,
-    totalBytes,
-    quotaBytes: SUPABASE_FREE_STORAGE_QUOTA_BYTES,
-    percentUsed,
-  };
+    const totalBytes = official.bytes + feed.bytes;
+    const percentUsed = Math.min(
+      100,
+      Math.round((totalBytes / SUPABASE_FREE_STORAGE_QUOTA_BYTES) * 1000) / 10,
+    );
+
+    const data: WorkspaceStorageUsage = {
+      officialBytes: official.bytes,
+      officialCount: official.count,
+      feedBytes: feed.bytes,
+      feedCount: feed.count,
+      totalBytes,
+      quotaBytes: SUPABASE_FREE_STORAGE_QUOTA_BYTES,
+      percentUsed,
+    };
+    cachedUsage = { data, expiresAtMs: Date.now() + STORAGE_USAGE_CACHE_TTL_MS };
+    return data;
+  })().finally(() => {
+    inFlightUsage = null;
+  });
+
+  return inFlightUsage;
 }

@@ -13,8 +13,10 @@ import {
   PhotoEditorControls,
   type EditorTab,
 } from "@/components/ui/photo-editor-controls";
+import type { CompressedPhotoVariants } from "@/lib/media/compress-webp";
 import {
   computeExportDimensions,
+  createEditorPreviewSource,
   DEFAULT_PHOTO_EDIT_STATE,
   exportEditedPhotoFile,
   fitCropToAspect,
@@ -23,6 +25,7 @@ import {
   PHOTO_FILTER_PRESETS,
   rotateStep,
   type CropAspectPreset,
+  type DecodedPreviewBitmap,
   type PhotoEditState,
   type PhotoFilterPreset,
 } from "@/lib/media/image-editor";
@@ -32,6 +35,7 @@ export interface PhotoEditorApplyResult {
   width: number;
   height: number;
   replaced: boolean;
+  variants: CompressedPhotoVariants;
 }
 
 interface PhotoEditorDialogProps {
@@ -64,11 +68,9 @@ export function PhotoEditorDialog({
   );
   const [decodedPreview, setDecodedPreview] = useState<{
     forFile: File | null;
-    image: HTMLImageElement | null;
-    width: number;
-    height: number;
+    bitmap: DecodedPreviewBitmap | null;
     error: string;
-  }>({ forFile: null, image: null, width: 0, height: 0, error: "" });
+  }>({ forFile: null, bitmap: null, error: "" });
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState("");
 
@@ -84,48 +86,45 @@ export function PhotoEditorDialog({
     }
   }, [open]);
 
+  // Decode and downscale once to <= 1280px so mobile browsers never hold
+  // a raw 12-48MP RGBA bitmap in RAM while editing.
   useEffect(() => {
     if (!open || !activeFile) return;
 
     let cancelled = false;
-    const objectUrl = URL.createObjectURL(activeFile);
-    const img = new Image();
-    img.onload = () => {
-      if (cancelled) return;
-      setDecodedPreview({
-        forFile: activeFile,
-        image: img,
-        width: img.naturalWidth,
-        height: img.naturalHeight,
-        error: "",
+    let created: DecodedPreviewBitmap | null = null;
+    createEditorPreviewSource(activeFile)
+      .then((bitmap) => {
+        if (cancelled) {
+          bitmap.release();
+          return;
+        }
+        created = bitmap;
+        setDecodedPreview({ forFile: activeFile, bitmap, error: "" });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setDecodedPreview({
+          forFile: activeFile,
+          bitmap: null,
+          error: "Unable to preview this image format. Try JPG, PNG, or WebP.",
+        });
       });
-    };
-    img.onerror = () => {
-      if (cancelled) return;
-      setDecodedPreview({
-        forFile: activeFile,
-        image: null,
-        width: 0,
-        height: 0,
-        error: "Unable to preview this image format. Try JPG, PNG, or WebP.",
-      });
-    };
-    img.src = objectUrl;
 
     return () => {
       cancelled = true;
-      URL.revokeObjectURL(objectUrl);
+      created?.release();
     };
   }, [open, activeFile]);
 
   const previewReady =
     Boolean(activeFile) &&
     decodedPreview.forFile === activeFile &&
-    decodedPreview.image !== null;
+    decodedPreview.bitmap !== null;
   const previewError =
     decodedPreview.forFile === activeFile ? decodedPreview.error : "";
-  const naturalWidth = previewReady ? decodedPreview.width : 0;
-  const naturalHeight = previewReady ? decodedPreview.height : 0;
+  const naturalWidth = previewReady ? decodedPreview.bitmap!.naturalWidth : 0;
+  const naturalHeight = previewReady ? decodedPreview.bitmap!.naturalHeight : 0;
 
   const isModified = hasPhotoEdits(editState) || replacedFile !== null;
   const exportDims =
@@ -324,7 +323,7 @@ export function PhotoEditorDialog({
         </div>
       ) : previewReady ? (
         <PhotoCropStage
-          previewImage={decodedPreview.image}
+          previewSource={decodedPreview.bitmap!.canvas}
           naturalWidth={naturalWidth}
           naturalHeight={naturalHeight}
           state={editState}

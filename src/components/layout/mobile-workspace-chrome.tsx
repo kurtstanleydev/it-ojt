@@ -201,7 +201,7 @@ export function MobileGlassDock({
           <span
             aria-hidden="true"
             className={cn(
-              "apple-glass-pill pointer-events-none absolute inset-y-0 left-0 w-1/5 rounded-full will-change-transform transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
+              "apple-glass-pill pointer-events-none absolute inset-y-0 left-0 w-1/5 rounded-full transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
               showSidePill ? "opacity-100" : "opacity-0",
             )}
             style={{

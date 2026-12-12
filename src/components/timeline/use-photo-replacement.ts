@@ -2,11 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PhotoEditorApplyResult } from "@/components/ui/photo-editor-dialog";
-import { isHeicFile } from "@/lib/media/compress-webp";
+import {
+  isHeicFile,
+  type CompressedPhotoVariants,
+} from "@/lib/media/compress-webp";
 import { fetchSignedFullUrls } from "@/lib/media/download-photo";
 import { fetchRemotePhotoAsFile } from "@/lib/media/image-editor";
 import { uploadPhotoReplacement } from "@/lib/media/upload-item";
 import type { TimelinePhotoItem } from "@/lib/timeline/grouping";
+
+const MAX_PRELOADED_URLS = 24;
 
 export function useLightboxMediaUrls(
   photos: TimelinePhotoItem[],
@@ -14,10 +19,25 @@ export function useLightboxMediaUrls(
 ) {
   const [signedFullById, setSignedFullById] = useState<Record<string, string>>({});
   const [failedSrcById, setFailedSrcById] = useState<Record<string, "full" | "all">>({});
+  const signedFullRef = useRef<Record<string, string>>({});
   const inFlightSignRef = useRef<Set<string>>(new Set());
   const preloadedUrlsRef = useRef<Set<string>>(new Set());
 
+  const preloadUrl = useCallback((url: string) => {
+    const cache = preloadedUrlsRef.current;
+    if (cache.has(url)) return;
+    if (cache.size >= MAX_PRELOADED_URLS) {
+      const oldest = cache.values().next().value;
+      if (oldest) cache.delete(oldest);
+    }
+    cache.add(url);
+    const img = new window.Image();
+    img.decoding = "async";
+    img.src = url;
+  }, []);
+
   const setFreshFullUrl = useCallback((photoId: string, fullUrl: string) => {
+    signedFullRef.current = { ...signedFullRef.current, [photoId]: fullUrl };
     setSignedFullById((prev) => ({ ...prev, [photoId]: fullUrl }));
     setFailedSrcById((prev) => {
       if (!prev[photoId]) return prev;
@@ -67,7 +87,7 @@ export function useLightboxMediaUrls(
     ].filter((item): item is TimelinePhotoItem => Boolean(item));
 
     const idsNeedingSign = candidates
-      .filter((item) => !item.fullUrl && !signedFullById[item.id])
+      .filter((item) => !item.fullUrl && !signedFullRef.current[item.id])
       .map((item) => item.id);
 
     const controller = new AbortController();
@@ -75,7 +95,12 @@ export function useLightboxMediaUrls(
       fetchSignedFullUrls(idsNeedingSign, { signal: controller.signal })
         .then((resolved) => {
           if (!controller.signal.aborted && Object.keys(resolved).length > 0) {
+            signedFullRef.current = { ...signedFullRef.current, ...resolved };
             setSignedFullById((prev) => ({ ...prev, ...resolved }));
+            for (const neighbor of [photos[activeIndex - 1], photos[activeIndex + 1]]) {
+              const url = neighbor ? resolved[neighbor.id] : undefined;
+              if (url) preloadUrl(url);
+            }
           }
         })
         .catch(() => {
@@ -85,18 +110,13 @@ export function useLightboxMediaUrls(
 
     for (const neighbor of [photos[activeIndex - 1], photos[activeIndex + 1]]) {
       const url = neighbor
-        ? (signedFullById[neighbor.id] ?? neighbor.fullUrl)
+        ? (signedFullRef.current[neighbor.id] ?? neighbor.fullUrl)
         : undefined;
-      if (url && !preloadedUrlsRef.current.has(url)) {
-        preloadedUrlsRef.current.add(url);
-        const img = new window.Image();
-        img.decoding = "async";
-        img.src = url;
-      }
+      if (url) preloadUrl(url);
     }
 
     return () => controller.abort();
-  }, [activeIndex, photos, signedFullById]);
+  }, [activeIndex, photos, preloadUrl]);
 
   return {
     signedFullById,
@@ -112,6 +132,7 @@ export interface StagedPhotoReplacement {
   file: File;
   previewUrl: string;
   mode: "edited" | "replaced";
+  variants?: CompressedPhotoVariants;
 }
 
 export async function commitPhotoUpdate(params: {
@@ -120,15 +141,19 @@ export async function commitPhotoUpdate(params: {
   tags: string[];
   logDate: string;
   capturedAt: string;
-  stagedFile: File | null;
+  staged: StagedPhotoReplacement | null;
 }): Promise<
   | { ok: true; photo: TimelinePhotoItem; fullUrl?: string; replaced: boolean }
   | { ok: false; error: string }
 > {
-  const { photo, caption, tags, logDate, capturedAt, stagedFile } = params;
+  const { photo, caption, tags, logDate, capturedAt, staged } = params;
   const shouldResubmit = photo.status === "rejected";
-  const uploadedReplacement = stagedFile
-    ? await uploadPhotoReplacement({ file: stagedFile, logDate })
+  const uploadedReplacement = staged
+    ? await uploadPhotoReplacement({
+        file: staged.file,
+        logDate,
+        precompressed: staged.variants,
+      })
     : undefined;
 
   const response = await fetch(`/api/photos/${photo.id}`, {
@@ -220,14 +245,21 @@ export function usePhotoReplacement() {
     };
   }, []);
 
-  const stageFile = useCallback((file: File, mode: "edited" | "replaced") => {
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current);
-    }
-    const nextUrl = isHeicFile(file) ? "" : URL.createObjectURL(file);
-    previewUrlRef.current = nextUrl || null;
-    setStaged({ file, previewUrl: nextUrl, mode });
-  }, []);
+  const stageFile = useCallback(
+    (
+      file: File,
+      mode: "edited" | "replaced",
+      variants?: CompressedPhotoVariants,
+    ) => {
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+      }
+      const nextUrl = isHeicFile(file) ? "" : URL.createObjectURL(file);
+      previewUrlRef.current = nextUrl || null;
+      setStaged({ file, previewUrl: nextUrl, mode, variants });
+    },
+    [],
+  );
 
   const openEditor = useCallback(
     async (params: {
@@ -276,7 +308,7 @@ export function usePhotoReplacement() {
     (result: PhotoEditorApplyResult) => {
       const mode: "edited" | "replaced" =
         result.replaced || staged?.mode === "replaced" ? "replaced" : "edited";
-      stageFile(result.file, mode);
+      stageFile(result.file, mode, result.variants);
       setEditorOpen(false);
       setEditorSourceFile(null);
       setSourceLoadError("");

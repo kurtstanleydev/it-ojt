@@ -166,7 +166,7 @@ export function FeedReactionTray({
                 height={36}
                 draggable={false}
                 className={cn(
-                  "h-[34px] w-[34px] select-none object-contain transition-transform duration-150 ease-[var(--ease-out)] will-change-transform sm:h-9 sm:w-9",
+                  "h-[34px] w-[34px] select-none object-contain transition-transform duration-150 ease-[var(--ease-out)] sm:h-9 sm:w-9",
                   isHighlighted ? "-translate-y-2 scale-[1.36]" : "scale-100",
                 )}
               />

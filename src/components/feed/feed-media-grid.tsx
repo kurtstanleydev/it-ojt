@@ -83,7 +83,7 @@ function MobilePhotoCarousel({
         {/* 1/N pill counter badge */}
         <span
           aria-live="polite"
-          className="pointer-events-none absolute top-2.5 right-2.5 rounded-full bg-zinc-950/74 px-2 py-0.5 font-mono text-[11px] font-medium text-white tabular-nums backdrop-blur-sm"
+          className="pointer-events-none absolute top-2.5 right-2.5 rounded-full bg-zinc-950/82 px-2 py-0.5 font-mono text-[11px] font-medium text-white tabular-nums"
         >
           {safeSlide + 1}/{media.length}
         </span>
