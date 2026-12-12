@@ -176,13 +176,13 @@ export default async function DayDetailPage({
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="inline-flex h-9 shrink-0 items-center rounded-md border border-border bg-canvas p-0.5 md:h-7">
+            <div className="inline-flex h-9 shrink-0 items-center rounded-lg bg-subtle/80 p-0.5 md:h-8">
               <Link
                 href={buildDayHref(date, "mine")}
                 className={cn(
-                  "inline-flex h-full items-center rounded-sm px-2.5 text-xs font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex h-full items-center rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   scope === "mine"
-                    ? "bg-subtle text-foreground"
+                    ? "seg-active"
                     : "text-muted-foreground active:text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
                 )}
               >
@@ -191,9 +191,9 @@ export default async function DayDetailPage({
               <Link
                 href={buildDayHref(date, "team")}
                 className={cn(
-                  "inline-flex h-full items-center rounded-sm px-2.5 text-xs font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex h-full items-center rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   scope === "team"
-                    ? "bg-subtle text-foreground"
+                    ? "seg-active"
                     : "text-muted-foreground active:text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
                 )}
               >
@@ -220,25 +220,22 @@ export default async function DayDetailPage({
             "lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start",
         )}
       >
-        {/* Right Inspector Sidebar on Desktop (Top on Mobile with hairline separation) */}
+        {/* Right Inspector Sidebar on Desktop (Top Card on Mobile) */}
         {hasInspectorContent ? (
-          <aside className="order-1 space-y-6 border-b border-border pb-6 lg:sticky lg:top-6 lg:order-2 lg:border-b-0 lg:border-l lg:border-border lg:pb-0 lg:pl-6">
+          <aside className="order-1 space-y-4 lg:sticky lg:top-6 lg:order-2">
             {showOwnLogForm ? (
-              <DailyLogForm
-                key={date}
-                logDate={date}
-                initialLog={data.ownLog}
-                defaultBreakMinutes={settings.default_break_minutes}
-              />
+              <div className="rounded-xl border border-border bg-surface p-4">
+                <DailyLogForm
+                  key={date}
+                  logDate={date}
+                  initialLog={data.ownLog}
+                  defaultBreakMinutes={settings.default_break_minutes}
+                />
+              </div>
             ) : null}
 
             {data.teammateLogs.length > 0 ? (
-              <section
-                className={cn(
-                  "space-y-3",
-                  showOwnLogForm && "border-t border-border pt-5",
-                )}
-              >
+              <section className="space-y-3 rounded-xl border border-border bg-surface p-4">
                 <div className="flex items-baseline justify-between gap-2">
                   <h2 className="text-xs font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                     Teammates

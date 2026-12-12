@@ -13,6 +13,7 @@ export function PhotoImage({
   src,
   alt,
   className,
+  decoding = "async",
   fallbackLabel = "Preview unavailable",
   ...props
 }: PhotoImageProps) {
@@ -33,6 +34,7 @@ export function PhotoImage({
     <img
       src={srcString}
       alt={alt}
+      decoding={decoding}
       onError={() => setFailedSrc(srcString)}
       className={cn("h-full w-full object-cover", className)}
       {...props}

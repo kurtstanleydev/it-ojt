@@ -231,7 +231,7 @@ export function FeedPostCard({
     <article
       className={cn(
         "space-y-3 rounded-xl border bg-surface px-4 py-4 sm:px-5",
-        post.is_pinned ? "border-primary/35" : "border-border",
+        post.is_pinned ? "border-primary/35 dark:border-primary/45" : "border-border",
       )}
     >
       {/* Author Header */}
@@ -326,7 +326,7 @@ export function FeedPostCard({
             {menuOpen ? (
               <div
                 role="menu"
-                className="absolute right-0 z-20 mt-1 w-48 origin-top-right rounded-lg border border-border bg-surface p-1 text-xs shadow-[var(--shadow-popover)]"
+                className="popover-enter absolute right-0 z-20 mt-1 w-48 origin-top-right rounded-xl border border-border bg-surface p-1 text-xs shadow-[var(--shadow-popover)]"
               >
                 {isOwner ? (
                   <button

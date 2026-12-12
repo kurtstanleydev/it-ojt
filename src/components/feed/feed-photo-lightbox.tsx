@@ -26,6 +26,23 @@ export function FeedPhotoLightbox({
 }: FeedPhotoLightboxProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const swipeRef = useRef<{ x: number; y: number; time: number } | null>(null);
+  const preloadedUrlsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!state) return;
+    for (const neighbor of [
+      state.media[state.index - 1],
+      state.media[state.index + 1],
+    ]) {
+      const url = neighbor?.fullUrl ?? neighbor?.thumbUrl;
+      if (url && !preloadedUrlsRef.current.has(url)) {
+        preloadedUrlsRef.current.add(url);
+        const img = new window.Image();
+        img.decoding = "async";
+        img.src = url;
+      }
+    }
+  }, [state]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -90,8 +107,16 @@ export function FeedPhotoLightbox({
     if (!end) return;
     const dx = end.clientX - start.x;
     const dy = end.clientY - start.y;
+    const elapsed = Math.max(1, Date.now() - start.time);
+    if (dy > 0 && dy > Math.abs(dx) * 1.4) {
+      const verticalVelocity = dy / elapsed;
+      if (dy >= 96 || (dy >= 48 && verticalVelocity > 0.35)) {
+        dialogRef.current?.close();
+      }
+      return;
+    }
     if (Math.abs(dx) < Math.abs(dy) * 1.2) return;
-    const velocity = Math.abs(dx) / Math.max(1, Date.now() - start.time);
+    const velocity = Math.abs(dx) / elapsed;
     if (Math.abs(dx) >= 56 || (Math.abs(dx) >= 28 && velocity > 0.3)) {
       const next = state.index + (dx < 0 ? 1 : -1);
       if (next >= 0 && next < state.media.length) {
@@ -175,6 +200,7 @@ export function FeedPhotoLightbox({
                 key={activeMedia.id}
                 src={activeMedia.fullUrl ?? activeMedia.thumbUrl}
                 alt={`Photo ${state.index + 1} by ${state.authorName}`}
+                decoding="async"
                 className="max-h-[82dvh] w-auto max-w-full object-contain sm:max-h-[66dvh] sm:rounded-lg"
               />
             ) : (

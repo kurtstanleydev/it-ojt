@@ -337,8 +337,8 @@ export function BatchUploader({
                 className="h-1 w-full overflow-hidden rounded-sm bg-border md:max-w-xs"
               >
                 <div
-                  className="h-full bg-primary transition-[width] duration-150"
-                  style={{ width: `${progressPercent}%` }}
+                  className="h-full w-full origin-left bg-primary transition-transform duration-200 ease-[var(--ease-out)]"
+                  style={{ transform: `scaleX(${progressPercent / 100})` }}
                 />
               </div>
             </div>
@@ -452,15 +452,15 @@ export function BatchUploader({
             ))}
           </div>
 
-          {/* Mobile Floating Upload CTA (aligned above the floating glass dock) */}
+          {/* Mobile Floating Upload CTA (aligned cleanly above the raised center FAB) */}
           {actionableCount > 0 ? (
-            <div className="pointer-events-none sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-[364px] pt-3 md:hidden">
+            <div className="pointer-events-none sticky bottom-[calc(6rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-[364px] pt-3 md:hidden">
               <Button
                 type="button"
                 size="lg"
                 disabled={isRunningBatch}
                 onClick={handleUploadPending}
-                className="pointer-events-auto w-full rounded-full shadow-[0_8px_24px_-6px_rgb(9_9_11_/_0.32)]"
+                className="pointer-events-auto w-full rounded-full shadow-[0_10px_28px_-6px_rgb(9_9_11_/_0.42)] dark:shadow-[0_12px_32px_-4px_rgb(0_0_0_/_0.75)]"
               >
                 <Upload className="h-4 w-4" aria-hidden="true" />
                 {isRunningBatch

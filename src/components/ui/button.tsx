@@ -4,18 +4,18 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md text-sm font-medium transition-[color,background-color,border-color,opacity] duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "inline-flex cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md text-sm font-medium transition-[transform,color,background-color,border-color,opacity,box-shadow] duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground active:opacity-80 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-90",
+          "bg-primary text-primary-foreground shadow-[inset_0_1px_0_0_rgb(255_255_255/0.2)] active:opacity-85 [@media(hover:hover)_and_(pointer:fine)]:hover:brightness-105",
         destructive:
-          "bg-destructive text-destructive-foreground active:opacity-80 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-90",
+          "bg-destructive text-destructive-foreground shadow-[inset_0_1px_0_0_rgb(255_255_255/0.16)] active:opacity-85 [@media(hover:hover)_and_(pointer:fine)]:hover:brightness-105",
         outline:
-          "border border-border bg-canvas text-foreground active:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle",
+          "border border-border bg-canvas text-foreground active:bg-subtle dark:border-white/[0.11] dark:bg-surface/90 dark:shadow-[inset_0_1px_0_0_rgb(255_255_255/0.05)] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle",
         secondary:
-          "bg-subtle text-foreground active:bg-border/80 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-border/70",
+          "bg-subtle text-foreground active:bg-border/80 dark:shadow-[inset_0_1px_0_0_rgb(255_255_255/0.05)] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-border/70",
         ghost:
           "text-muted-foreground active:bg-subtle active:text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
         link: "text-primary underline-offset-4 active:opacity-75 [@media(hover:hover)_and_(pointer:fine)]:hover:underline",

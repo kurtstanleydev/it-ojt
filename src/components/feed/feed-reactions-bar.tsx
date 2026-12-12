@@ -255,7 +255,7 @@ export function FeedReactionsBar({
             <div
               role="dialog"
               aria-label="People who reacted"
-              className="absolute bottom-full left-0 z-20 mb-1.5 w-60 max-w-[calc(100vw-3rem)] origin-bottom-left rounded-lg border border-border bg-surface p-2.5 shadow-[var(--shadow-popover)]"
+              className="popover-enter absolute bottom-full left-0 z-20 mb-1.5 w-60 max-w-[calc(100vw-3rem)] origin-bottom-left rounded-xl border border-border bg-surface p-2.5 shadow-[var(--shadow-popover)]"
             >
               <div className="mb-1.5 flex items-center justify-between border-b border-border/70 pb-1.5">
                 <span className="text-[11px] font-semibold text-foreground">

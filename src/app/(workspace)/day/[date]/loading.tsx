@@ -22,8 +22,8 @@ export default function DayDetailLoading() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="order-1 space-y-3 border-b border-border pb-6 lg:order-2 lg:border-b-0 lg:border-l lg:border-border lg:pb-0 lg:pl-6">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+        <div className="order-1 space-y-3 rounded-xl border border-border bg-surface p-4 lg:order-2">
           <div className="flex items-center justify-between">
             <div className="h-4 w-24 animate-pulse rounded bg-subtle" />
             <div className="h-6 w-14 animate-pulse rounded bg-subtle" />

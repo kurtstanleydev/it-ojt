@@ -244,8 +244,15 @@ export function PhotoLightbox({
     if (!end) return;
     const dx = end.clientX - start.x;
     const dy = end.clientY - start.y;
-    if (Math.abs(dx) < Math.abs(dy) * 1.2) return;
     const elapsed = Math.max(1, Date.now() - start.time);
+    if (dy > 0 && dy > Math.abs(dx) * 1.4) {
+      const verticalVelocity = dy / elapsed;
+      if (dy >= 96 || (dy >= 48 && verticalVelocity > 0.35)) {
+        dialogRef.current?.close();
+      }
+      return;
+    }
+    if (Math.abs(dx) < Math.abs(dy) * 1.2) return;
     const velocity = Math.abs(dx) / elapsed;
     if (Math.abs(dx) >= 56 || (Math.abs(dx) >= 28 && velocity > 0.3)) {
       stepPhoto(dx < 0 ? 1 : -1);
