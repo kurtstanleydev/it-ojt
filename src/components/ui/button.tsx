@@ -4,26 +4,27 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-[transform,color,background-color,border-color,opacity] duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "inline-flex cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md text-sm font-medium transition-[color,background-color,border-color,opacity] duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-[0_1px_2px_rgb(0_0_0/0.06)] hover:opacity-92",
+          "bg-primary text-primary-foreground active:opacity-80 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-90",
         destructive:
-          "bg-destructive text-destructive-foreground shadow-[0_1px_2px_rgb(0_0_0/0.06)] hover:opacity-92",
+          "bg-destructive text-destructive-foreground active:opacity-80 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-90",
         outline:
-          "border border-border bg-card text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.03)] hover:bg-secondary/80",
+          "border border-border bg-canvas text-foreground active:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "text-foreground hover:bg-secondary/80",
-        link: "text-primary underline-offset-4 hover:underline active:scale-100",
+          "bg-subtle text-foreground active:bg-border/80 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-border/70",
+        ghost:
+          "text-muted-foreground active:bg-subtle active:text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+        link: "text-primary underline-offset-4 active:opacity-75 [@media(hover:hover)_and_(pointer:fine)]:hover:underline",
       },
       size: {
-        default: "h-11 px-4 py-2 md:h-9 md:text-[13px]",
-        sm: "h-11 px-3 text-xs md:h-9",
-        lg: "h-11 px-6 text-sm",
-        icon: "h-11 w-11 md:h-9 md:w-9",
+        default: "h-10 px-4 text-[13.5px] md:h-8 md:px-3 md:text-[13px]",
+        sm: "h-9 px-3 text-[12.5px] md:h-7.5 md:px-2.5 md:text-xs",
+        lg: "h-11 px-5 text-sm md:h-9",
+        icon: "h-9 w-9 md:h-8 md:w-8",
       },
     },
     defaultVariants: {

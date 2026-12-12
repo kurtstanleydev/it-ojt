@@ -12,7 +12,13 @@ import {
 } from "lucide-react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { BrandMark } from "@/components/layout/brand-mark";
 import { SidebarProgressWidget } from "@/components/layout/sidebar-progress-widget";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
@@ -84,24 +90,37 @@ function getInitials(name: string): string {
 function NavIcon({
   icon: Icon,
   active,
+  mobile = false,
 }: {
   icon: (typeof NAV_ITEMS)[number]["icon"];
   active?: boolean;
+  mobile?: boolean;
 }) {
   const { pending } = useLinkStatus();
   if (pending) {
     return (
       <Loader2
-        className="h-[18px] w-[18px] shrink-0 animate-spin text-primary"
+        className={cn(
+          "shrink-0 animate-spin text-primary",
+          mobile ? "h-[19px] w-[19px]" : "h-4 w-4",
+        )}
         aria-hidden="true"
       />
     );
   }
   return (
     <Icon
+      strokeWidth={mobile ? (active ? 2.15 : 1.7) : 1.9}
       className={cn(
-        "h-[18px] w-[18px] shrink-0 transition-colors duration-150",
-        active ? "text-primary" : "text-muted-foreground group-hover:text-foreground",
+        "shrink-0 transition-colors duration-150",
+        mobile ? "h-[19px] w-[19px]" : "h-4 w-4",
+        active
+          ? mobile
+            ? "text-primary"
+            : "text-foreground"
+          : mobile
+            ? "text-foreground/65"
+            : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-foreground",
       )}
       aria-hidden="true"
     />
@@ -174,6 +193,8 @@ export function WorkspaceNav({
     return pathname === href || pathname.startsWith(`${href}/`);
   }
 
+  const activeNavIndex = NAV_ITEMS.findIndex((item) => isActive(item.href));
+
   async function handleSignOut() {
     setIsSigningOut(true);
     try {
@@ -186,34 +207,34 @@ export function WorkspaceNav({
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-sidebar text-foreground print:block print:h-auto print:min-h-0 print:overflow-visible print:bg-white md:h-dvh md:flex-row md:overflow-hidden">
-      {/* Desktop collapsible sidebar */}
+    <div className="flex min-h-dvh flex-col bg-canvas text-foreground print:block print:h-auto print:min-h-0 print:overflow-visible print:bg-white md:h-dvh md:flex-row md:overflow-hidden">
+      {/* Desktop Flush Hairline Sidebar */}
       <aside
         aria-label="Workspace sidebar"
         className={cn(
-          "no-print hidden shrink-0 flex-col justify-between bg-sidebar transition-[width] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none md:flex md:h-full",
-          collapsed ? "w-[74px]" : "w-[224px] lg:w-[264px]",
+          "no-print hidden shrink-0 flex-col justify-between border-r border-border bg-sidebar transition-[width] duration-150 motion-reduce:transition-none md:flex md:h-full",
+          collapsed ? "w-[56px]" : "w-[220px]",
         )}
       >
-        <div className="flex flex-col gap-5 p-3.5">
+        <div className="flex flex-col gap-4 p-2.5">
           {/* Workspace Brand + Collapse Toggle */}
           <div
             className={cn(
-              "flex items-center gap-2 pt-0.5",
-              collapsed ? "flex-col" : "justify-between px-1",
+              "flex items-center gap-1.5 pt-0.5",
+              collapsed ? "flex-col" : "justify-between px-1.5",
             )}
           >
             <Link
               href="/"
               title={workspaceName}
-              className="group flex min-w-0 items-center gap-2.5 rounded-lg py-1 text-foreground transition-opacity hover:opacity-90"
+              className="flex min-w-0 items-center gap-2 rounded-md py-1 text-foreground transition-opacity duration-120 hover:opacity-80"
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
-                <BrandMark className="h-[18px] w-[18px]" />
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-foreground text-background">
+                <BrandMark className="h-3.5 w-3.5" />
               </span>
               {!collapsed ? (
                 <div className="min-w-0">
-                  <p className="truncate text-[13.5px] font-semibold leading-tight tracking-[-0.015em] text-foreground">
+                  <p className="truncate text-[13px] font-semibold leading-tight tracking-[-0.015em] text-foreground">
                     {workspaceName}
                   </p>
                   {organizationName ? (
@@ -230,12 +251,12 @@ export function WorkspaceNav({
               onClick={toggleSidebar}
               aria-label={collapsed ? "Expand sidebar ([)" : "Collapse sidebar ([)"}
               title={collapsed ? "Expand sidebar ([)" : "Collapse sidebar ([)"}
-              className="pressable inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-8 lg:w-8"
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-120 hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {collapsed ? (
-                <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+                <PanelLeftOpen className="h-3.5 w-3.5" aria-hidden="true" />
               ) : (
-                <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+                <PanelLeftClose className="h-3.5 w-3.5" aria-hidden="true" />
               )}
             </button>
           </div>
@@ -243,7 +264,7 @@ export function WorkspaceNav({
           {/* Primary Navigation */}
           <nav
             aria-label="Primary workspace navigation"
-            className="flex flex-col gap-1"
+            className="flex flex-col gap-0.5"
           >
             {NAV_ITEMS.map(({ href, label, icon }) => {
               const active = isActive(href);
@@ -254,22 +275,19 @@ export function WorkspaceNav({
                   aria-current={active ? "page" : undefined}
                   aria-label={collapsed ? label : undefined}
                   className={cn(
-                    "group pressable relative flex items-center rounded-lg text-[13.5px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "group relative flex items-center rounded-md text-[13px] transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     collapsed
-                      ? "mx-auto h-10 w-10 justify-center"
-                      : "h-10 gap-3 px-3",
+                      ? "mx-auto h-9 w-9 justify-center"
+                      : "h-8 gap-2.5 px-2.5",
                     active
-                      ? "bg-surface text-foreground shadow-[var(--shadow-pill)]"
-                      : "text-muted-foreground hover:bg-foreground/[0.045] hover:text-foreground",
+                      ? "bg-subtle font-medium text-foreground"
+                      : "text-muted-foreground hover:bg-subtle/70 hover:text-foreground",
                   )}
                 >
                   {active ? (
                     <span
                       aria-hidden="true"
-                      className={cn(
-                        "absolute left-0 w-[3px] rounded-r-full bg-primary",
-                        collapsed ? "h-3.5" : "h-4",
-                      )}
+                      className="absolute left-0 h-4 w-[2px] rounded-r-sm bg-primary"
                     />
                   ) : null}
                   <NavIcon icon={icon} active={active} />
@@ -277,7 +295,7 @@ export function WorkspaceNav({
                   {collapsed ? (
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute left-[calc(100%+10px)] z-40 hidden whitespace-nowrap rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-medium text-foreground opacity-0 shadow-[var(--shadow-card-hover)] transition-[opacity,transform] duration-150 ease-[var(--ease-out)] -translate-x-1 [@media(hover:hover)_and_(pointer:fine)]:block [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100"
+                      className="pointer-events-none absolute left-[calc(100%+8px)] z-40 hidden whitespace-nowrap rounded-md border border-border bg-surface px-2 py-1 text-xs font-medium text-foreground opacity-0 shadow-[var(--shadow-popover)] transition-opacity duration-120 [@media(hover:hover)_and_(pointer:fine)]:block [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100"
                     >
                       {label}
                     </span>
@@ -288,8 +306,8 @@ export function WorkspaceNav({
           </nav>
         </div>
 
-        {/* Bottom Dock: Live OJT Progress + User Profile */}
-        <div className="flex flex-col gap-3 p-3">
+        {/* Bottom Dock: Unboxed OJT Progress + Account */}
+        <div className="flex flex-col gap-2.5 p-2.5">
           <SidebarProgressWidget
             progress={progress}
             currentOjtWeek={currentOjtWeek}
@@ -297,30 +315,29 @@ export function WorkspaceNav({
             collapsed={collapsed}
           />
 
-          {/* Account Footer */}
           <div
             className={cn(
-              "flex items-center border-t border-border/80 pt-3",
-              collapsed ? "flex-col gap-1.5" : "justify-between gap-1.5",
+              "flex items-center border-t border-border pt-2.5",
+              collapsed ? "flex-col gap-1" : "justify-between gap-1 px-1",
             )}
           >
             <Link
               href="/settings"
               title={fullName}
-              className="flex min-w-0 flex-1 items-center gap-2 rounded-lg py-0.5 transition-opacity hover:opacity-85"
+              className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-0.5 transition-opacity duration-120 hover:opacity-80"
             >
               <span
                 aria-hidden="true"
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[11px] font-semibold text-primary"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border bg-canvas font-mono text-[10px] font-semibold text-foreground"
               >
                 {initials}
               </span>
               {!collapsed ? (
                 <div className="min-w-0">
-                  <p className="truncate text-[12.5px] font-medium leading-tight text-foreground">
+                  <p className="truncate text-xs font-medium leading-tight text-foreground">
                     {fullName}
                   </p>
-                  <p className="mt-0.5 text-[11px] capitalize leading-tight text-muted-foreground">
+                  <p className="truncate text-[10.5px] capitalize leading-tight text-muted-foreground">
                     {role}
                   </p>
                 </div>
@@ -330,7 +347,7 @@ export function WorkspaceNav({
             <div
               className={cn(
                 "flex shrink-0 items-center",
-                collapsed ? "flex-col gap-1" : "gap-0.5",
+                collapsed ? "flex-col gap-0.5" : "gap-0.5",
               )}
             >
               <ThemeToggle />
@@ -342,12 +359,12 @@ export function WorkspaceNav({
                 disabled={isSigningOut}
                 aria-label="Sign out"
                 title="Sign out"
-                className="h-10 w-10 text-muted-foreground hover:text-foreground lg:h-8 lg:w-8"
+                className="h-8 w-8 text-muted-foreground hover:text-foreground"
               >
                 {isSigningOut ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                 ) : (
-                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
               </Button>
             </div>
@@ -355,80 +372,106 @@ export function WorkspaceNav({
         </div>
       </aside>
 
-      {/* Mobile Top Bar */}
-      <header className="no-print sticky top-0 z-30 border-b border-border/80 bg-sidebar/90 pt-[env(safe-area-inset-top)] backdrop-blur-md md:hidden">
-        <div className="flex h-14 items-center justify-between gap-3 px-4">
+      {/* Mobile Apple-Style Glass Top Bar + Integrated Progress Rail */}
+      <header className="no-print apple-glass-header sticky top-0 z-30 pt-[env(safe-area-inset-top)] md:hidden">
+        <div className="flex h-12 items-center justify-between gap-2 px-4">
           <Link
             href="/"
-            className="flex min-h-11 min-w-0 items-center gap-2.5 text-foreground"
+            className="flex min-h-9 min-w-0 items-center gap-2 text-foreground transition-opacity duration-150 active:opacity-70"
           >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
-              <BrandMark className="h-4 w-4" />
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-foreground text-background">
+              <BrandMark className="h-3.5 w-3.5" />
             </span>
-            <span className="truncate text-sm font-semibold tracking-[-0.015em]">
+            <span className="truncate text-[14px] font-semibold tracking-[-0.02em]">
               {workspaceName}
             </span>
           </Link>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <ThemeToggle />
+          <div className="flex shrink-0 items-center gap-1">
             <Link
-              href="/settings"
-              aria-label="Profile and settings"
-              title={fullName}
-              className="pressable inline-flex h-11 w-11 items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              href={`/day/${todayManila}`}
+              aria-label={`OJT progress: ${progress.totalRendered.toFixed(1)} of ${progress.requiredHours.toFixed(0)} hours rendered (${progress.percentComplete.toFixed(0)}%)`}
+              title={
+                currentOjtWeek
+                  ? `OJT Week ${currentOjtWeek} · ${progress.percentComplete.toFixed(0)}% complete`
+                  : `${progress.percentComplete.toFixed(0)}% complete`
+              }
+              className="inline-flex h-8 items-center gap-0.5 rounded-full bg-foreground/[0.05] px-2.5 font-mono text-[11px] text-muted-foreground tabular-nums transition-colors duration-150 active:bg-foreground/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white/[0.08] dark:active:bg-white/[0.14]"
             >
-              <span
-                aria-hidden="true"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-primary"
+              <strong
+                className={cn(
+                  "font-semibold",
+                  progress.isComplete ? "text-status-success" : "text-foreground",
+                )}
               >
-                {initials}
+                {progress.totalRendered.toFixed(1)}
+              </strong>
+              <span className="text-muted-foreground/80">
+                /{progress.requiredHours.toFixed(0)}h
               </span>
             </Link>
+            <ThemeToggle />
           </div>
+        </div>
+
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 -bottom-px h-[2px] overflow-hidden"
+        >
+          <div
+            className={cn(
+              "h-full w-full origin-left transition-transform duration-300",
+              progress.isComplete ? "bg-status-success" : "bg-primary",
+            )}
+            style={{
+              transform: `scaleX(${Math.min(1, Math.max(0, progress.percentComplete / 100))})`,
+            }}
+          />
         </div>
       </header>
 
-      {/* Inset Workspace Main Canvas */}
-      <div className="flex min-w-0 flex-1 flex-col print:block print:h-auto print:overflow-visible print:p-0 md:h-full md:py-2.5 md:pr-2.5">
-        <main className="flex-1 bg-canvas pb-[calc(5.5rem+env(safe-area-inset-bottom))] print:block print:h-auto print:overflow-visible print:rounded-none print:border-0 print:bg-white print:p-0 print:shadow-none md:h-full md:overflow-y-auto md:rounded-2xl md:border md:border-border/80 md:pb-0 md:shadow-[var(--shadow-shell)]">
-          <div className="mx-auto w-full max-w-5xl px-4 py-3.5 print:max-w-none print:p-0 sm:px-7 sm:py-8 lg:px-10">
-            {children}
-          </div>
-        </main>
-      </div>
+      {/* Main Content Pane (Full-Bleed Flat Canvas) */}
+      <main className="min-w-0 flex-1 bg-canvas pb-[calc(6rem+env(safe-area-inset-bottom))] print:block print:h-auto print:overflow-visible print:bg-white print:p-0 md:h-full md:overflow-y-auto md:pb-0">
+        <div className="mx-auto w-full max-w-[1080px] px-4 py-4 print:max-w-none print:p-0 sm:px-8 sm:py-6">
+          {children}
+        </div>
+      </main>
 
-      {/* Mobile Bottom Navigation */}
+      {/* Mobile Apple Liquid-Glass Floating Pill Navigation */}
       <nav
         aria-label="Mobile workspace navigation"
-        className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+        className="no-print pointer-events-none fixed inset-x-0 bottom-0 z-30 px-4 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 md:hidden"
       >
-        <div className="mx-auto grid max-w-md grid-cols-4">
-          {NAV_ITEMS.map(({ href, label, icon }) => {
-            const active = isActive(href);
-            return (
-              <Link
-                key={href}
-                href={href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "pressable relative flex min-h-14 flex-col items-center justify-center gap-1 px-2 text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                  active
-                    ? "text-primary"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {active ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-x-0 top-0 z-10 mx-auto h-[3px] w-7 rounded-full bg-primary"
-                  />
-                ) : null}
-                <NavIcon icon={icon} active={active} />
-                <span>{label}</span>
-              </Link>
-            );
-          })}
+        <div className="apple-glass-dock pointer-events-auto relative mx-auto max-w-[364px] rounded-full p-1.5">
+          <div className="relative grid grid-cols-4">
+            {activeNavIndex >= 0 ? (
+              <span
+                aria-hidden="true"
+                className="apple-glass-pill pointer-events-none absolute inset-y-0 left-0 w-1/4 rounded-full transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
+                style={{ transform: `translateX(${activeNavIndex * 100}%)` }}
+              />
+            ) : null}
+
+            {NAV_ITEMS.map(({ href, label, icon }) => {
+              const active = isActive(href);
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "relative z-10 flex h-[50px] select-none flex-col items-center justify-center gap-1 rounded-full px-1 text-[10px] leading-none tracking-[0.01em] transition-[color,opacity,transform] duration-150 active:scale-[0.95] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    active
+                      ? "font-semibold text-primary"
+                      : "font-medium text-foreground/65",
+                  )}
+                >
+                  <NavIcon icon={icon} active={active} mobile />
+                  <span>{label}</span>
+                </Link>
+              );
+            })}
+          </div>
         </div>
       </nav>
     </div>

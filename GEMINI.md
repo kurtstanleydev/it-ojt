@@ -298,45 +298,41 @@ WORKSPACE_INVITE_BOOTSTRAP_CODE=   # Used only to seed initial workspace_setting
 
 ## 9. UI/UX & Design System Tokens
 
-**Direction:** Mobile-first responsive, architectural editorial paper-and-ink workspace, light-first with refined dark mode toggle. Desktop features a collapsible persistent sidebar (`264px` <-> `74px` rail) beside an inset rounded workspace canvas; mobile uses a translucent top bar and safe-area-padded bottom navigation. Photos are the primary visual artifact—UI chrome stays crisp, calm, and secondary.
+**Direction:** Quiet Swiss utility (Linear / Things inspired), mobile-first responsive, light-first with dark mode toggle. Desktop features a flat, flush collapsible sidebar (`220px` <-> `56px`) separated by a single 1px hairline border from the full-bleed main workspace pane; mobile uses a slim hairline top bar and safe-area-padded 4-tab bottom navigation. Hierarchy comes from typography, spacing, and crisp 1px dividers—not stacked cards, drop shadows, or pill badges. Photos are the primary visual artifact.
 
-### Layered Surface & Color Tokens (`src/app/globals.css`)
+### Cool-Neutral Surface & Color Tokens (`src/app/globals.css`)
 | Token | Light Mode (Default) | Dark Mode | Usage |
 | :--- | :--- | :--- | :--- |
-| `--bg-sidebar` | `#F4F2EE` (Warm Sunlit Stone) | `#0B0B0D` (Velvet Obsidian) | Desktop sidebar rail, auth frame |
-| `--bg-canvas` | `#FCFBFA` (Warm Paper) | `#111114` (Obsidian 950) | Inset main workspace paper canvas |
-| `--bg-surface` | `#FFFFFF` | `#17171B` | Elevated `.surface-card` containers, modals, active pills |
-| `--bg-subtle` | `#F3F1EC` | `#1F1F25` | Segmented control tracks, placeholders, tag chips |
-| `--border-hairline` | `#E7E4DD` | `#27272E` | Crisp 1px architectural dividers & card borders |
-| `--ink-primary` | `#18181B` | `#F5F5F7` | Headings, primary copy, active tabs |
-| `--ink-muted` | `#5C5A55` | `#9B9BA6` | Timestamps, secondary metadata, captions |
-| `--accent` | Preset (`#1D4ED8` Cobalt default) | Preset (`#3B82F6` Cobalt default) | Primary buttons, active filters, progress bar, focus rings |
-| `--accent-soft` | `color-mix(var(--accent) 10%, transparent)` | `color-mix(var(--accent) 16%, transparent)` | Soft pill highlights, icon badges, active tints |
+| `--bg-sidebar` | `#FAFAFA` | `#0B0B0D` | Flush desktop sidebar rail |
+| `--bg-canvas` | `#FFFFFF` | `#0F0F11` | Primary workspace canvas, auth form column |
+| `--bg-surface` | `#FFFFFF` | `#151518` | Popovers, filter menus, modals/lightboxes |
+| `--bg-input` | `#FFFFFF` | `#111114` | Form fields and selects |
+| `--bg-subtle` | `#F4F4F5` | `#1C1C20` | Hover states, active toggle fills, placeholders |
+| `--border-hairline` | `#E4E4E7` | `#26262B` | Crisp 1px architectural dividers and field borders |
+| `--ink-primary` | `#111113` | `#F4F4F5` | Headings, primary copy, active tabs |
+| `--ink-muted` | `#6E6E77` | `#8F8F99` | Timestamps, secondary metadata, captions |
+| `--accent` | Preset (`#2563EB` Cobalt default) | Preset (`#3B82F6` Cobalt default) | Strictly reserved for primary CTA buttons, focus rings, progress bar fill, and thin 2px active indicators |
+| `--accent-soft` | `color-mix(var(--accent) 8%, transparent)` | `color-mix(var(--accent) 14%, transparent)` | Drag-active highlight only |
 | `--status-success` | `#15803D` | `#22C55E` | OJT target reached, upload/save complete |
-| `--status-danger` | `#B91C1C` | `#EF4444` | Delete actions, revoked links, validation errors |
+| `--status-danger` | `#DC2626` | `#F87171` | Delete actions, revoked links, validation errors |
 
-- **5 Admin-Selectable Accent Presets (`[data-accent]`):** `cobalt` (default), `slate`, `emerald`, `amber`, `violet` — each tuned separately for light and dark contrast.
-- **Architectural Shadows:** `--shadow-shell`, `--shadow-card`, `--shadow-card-hover`, and `--shadow-pill` for quiet tonal depth without heavy drop shadows.
+- **5 Admin-Selectable Accent Presets (`[data-accent]`):** `cobalt` (default), `slate`, `emerald`, `amber`, `violet` — tuned separately for light and dark contrast and applied with strict restraint (neutral ink everywhere outside primary actions, focus rings, progress fills, and 2px active markers).
+- **Flat Hairline Elevation:** Zero card drop shadows or inset shell frames. Only floating popovers and modal dialogs use subtle `--shadow-popover`.
 
-### Typography, Motion & Interaction Craft
-- **Primary Font:** `Plus Jakarta Sans` (`--font-sans`) with tight display tracking (`-0.025em`) on headings.
+### Typography, Radii & Motion Restraint
+- **Primary Font:** `Plus Jakarta Sans` (`--font-sans`) with tight display tracking (`-0.02em`) on page headings.
 - **Mono Font:** `JetBrains Mono` (`--font-mono`) for hour buckets (`09:00`), dates, file sizes, and share tokens.
-- **Tabular Numerals:** Apply `tabular-nums` on every hour count (`8.0 hrs`), OJT progress counter (`214.5 / 486 hrs`), and date column.
-- **Touch Targets:** Minimum `44x44px` (`min-h-11`) tap targets on mobile controls, bottom nav, upload triggers, and lightbox controls.
-- **Calibrated Motion (`emil-design-eng`):**
-  - Custom curves: `--ease-out: cubic-bezier(0.22, 1, 0.36, 1)`, `--ease-in-out`, `--ease-drawer`.
-  - Keep UI transitions under `300ms`; specify exact CSS properties (never `transition-all` or invalid property names like `colors`).
-  - Tactile `:active` press feedback (`scale(0.97)` via `.pressable` / `Button`).
-  - Gate hover lifts and thumbnail scales behind `@media (hover: hover) and (pointer: fine)` so touch devices never get sticky hover states.
-  - Honor `@media (prefers-reduced-motion: reduce)` by removing movement/transforms while preserving gentle opacity/color cues.
-  - Never animate frequent keyboard-initiated actions (e.g., lightbox `←`/`→` stepping).
+- **Tabular Numerals:** Apply `tabular-nums` on every hour count (`8.0h`), OJT progress counter (`214.5 / 486h`), and date column.
+- **Tight Radii:** `6px` (`rounded-md`) for buttons, inputs, selects, and inline controls; `8px` (`rounded-lg`) for photo frames, modals, and popovers. Avoid pill badges (`rounded-full`) across UI chrome.
+- **Touch Targets & Mobile Craft:** Uniform `h-9` mobile inline controls (`h-10`–`h-11` primary CTAs and lightbox thumb-zone actions), `-webkit-tap-highlight-color: transparent`, `touch-action: manipulation`, pointer-gated hover washes (`@media (hover: hover) and (pointer: fine)`), Apple-style saturated glassmorphism (`blur(20px) saturate(180%)`) on the mobile top header (with GPU-scaled 2px progress rail) and floating pill bottom dock (with GPU-sliding specular active lens and stroke-weighted 19px icons), bottom-sheet mobile filters, and zero-orphan smart mobile photo strips (`1 -> 16:9`, `2 -> 2-col 4:3`, `3+ -> 3-col square`).
+- **Instant, Snappy Motion:** No route `page-enter` fade-ups, no list stagger delays, no hover card lifts, and no synthetic press scaling. Keep only fast `120ms` color/border/opacity transitions, native `<dialog>` opacity fade, and iOS-eased (`--ease-drawer`) mobile bottom-sheet slide-up.
 
 ### Strict Anti-Slop Visual Rules
-- **No decorative gradients:** Ban multi-color gradient borders, gradient card stripes, and glowing neon shadows.
-- **No decorative emojis:** Use `lucide-react` icons exclusively across navigation, buttons, alerts, and empty states.
-- **Consistent Elevated Chrome:** Every card/panel across Timeline, Day Detail, Upload, Reports, Settings, Auth, and Share views uses the unified `.surface-card` / rounded-xl visual language—no mixing flat legacy boxes with elevated cards.
-- **Photo-Forward Layout:** Keep photo thumbnails clean (subtle 1px border, consistent `rounded-xl` frames, minimal timestamp pill; full caption & EXIF details in Day view or Lightbox).
-- **Plain, Human Copy:** Use OJT domain terms (`Daily Log`, `Hours Rendered`, `OJT Week 3`, `Share Link`)—never expose internal terms (`R2 key`, `RLS`, `presigned URL`, `blob`) in user-facing UI.
+- **No decorative gradients, sparkles, or greeting banners:** Ban multi-color gradient borders, glowing shadows, marketing bullets inside authenticated views, decorative icon boxes, and greeting fluff.
+- **No decorative emojis:** Use `lucide-react` icons sparingly and only where they carry clear functional meaning.
+- **Flat Hairline Architecture:** Organize feeds, queues, Day Detail inspector panes, Settings panels, and Share views with crisp 1px dividers (`divide-y divide-border`, `border-b border-border`) rather than nested boxes.
+- **Photo-Forward Layout:** Keep photo thumbnails clean (subtle 1px border, `rounded-md`/`rounded-lg` frames, minimal timestamp overlay; full caption & EXIF editing in Day Detail or Lightbox).
+- **Plain, Human Copy:** Use OJT domain terms (`Daily Log`, `Rendered`, `OJT Week 3`, `Share links`)—never expose internal terms (`R2 key`, `RLS`, `presigned URL`, `blob`) in user-facing UI.
 
 ---
 
