@@ -3,6 +3,7 @@ import { revalidateTag, unstable_cache } from "next/cache";
 import { cache } from "react";
 import { hashInviteCodeAsync } from "@/lib/auth/invite";
 import { getInviteBootstrapCode } from "@/lib/env";
+import { deleteR2Objects } from "@/lib/r2/delete";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import type { ProfileRole } from "@/types/database.types";
 import type {
@@ -403,4 +404,129 @@ export async function updateWorkspaceMemberByAdmin(
       required_hours: Number(updated.required_hours),
     },
   };
+}
+
+export type MemberRemoveResult =
+  | { ok: true; removedId: string }
+  | { ok: false; status: 400 | 404 | 500; error: string };
+
+async function listMemberStorageKeys(memberId: string): Promise<string[]> {
+  const admin = createAdminSupabaseClient();
+  const keys: string[] = [];
+
+  async function collect(table: "photos" | "feed_post_media") {
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await admin
+        .from(table)
+        .select("r2_key, thumb_r2_key")
+        .eq("user_id", memberId)
+        .order("id", { ascending: true })
+        .range(from, from + 999);
+      if (error) {
+        console.error(
+          `Failed collecting ${table} keys for member removal:`,
+          error.message,
+        );
+        break;
+      }
+      const batch = data ?? [];
+      for (const row of batch) {
+        keys.push(row.r2_key, row.thumb_r2_key);
+      }
+      if (batch.length < 1000) break;
+    }
+  }
+
+  await Promise.all([collect("photos"), collect("feed_post_media")]);
+  return keys;
+}
+
+export async function removeWorkspaceMemberByAdmin(
+  adminUserId: string,
+  memberId: string,
+): Promise<MemberRemoveResult> {
+  if (memberId === adminUserId) {
+    return {
+      ok: false,
+      status: 400,
+      error: "You cannot remove your own account.",
+    };
+  }
+
+  const admin = createAdminSupabaseClient();
+  const { data: target, error: targetError } = await admin
+    .from("profiles")
+    .select("id, role")
+    .eq("id", memberId)
+    .maybeSingle();
+
+  if (targetError) {
+    console.error("Failed looking up member for removal:", targetError.message);
+    return { ok: false, status: 500, error: "Unable to look up teammate." };
+  }
+
+  if (!target) {
+    return { ok: false, status: 404, error: "Teammate not found." };
+  }
+
+  if (target.role === "admin") {
+    const { count: adminCount, error: countError } = await admin
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("role", "admin");
+
+    if (countError) {
+      console.error("Failed counting admins before removal:", countError.message);
+      return { ok: false, status: 500, error: "Unable to verify admin count." };
+    }
+
+    if ((adminCount ?? 0) <= 1) {
+      return {
+        ok: false,
+        status: 400,
+        error: "Cannot remove the last remaining workspace admin.",
+      };
+    }
+  }
+
+  const storageKeys = await listMemberStorageKeys(memberId);
+
+  // Delete profile first so workspace access and cascading DB rows are revoked immediately.
+  const { error: deleteProfileError } = await admin
+    .from("profiles")
+    .delete()
+    .eq("id", memberId);
+
+  if (deleteProfileError) {
+    console.error("Failed deleting member profile:", deleteProfileError.message);
+    return { ok: false, status: 500, error: "Unable to remove teammate." };
+  }
+
+  // Delete Supabase Auth account so existing sessions are terminated cleanly.
+  const { error: authDeleteError } = await admin.auth.admin.deleteUser(memberId);
+  if (authDeleteError) {
+    console.error(
+      "Profile removed, but failed deleting Supabase Auth user:",
+      authDeleteError.message,
+    );
+  }
+
+  if (storageKeys.length > 0) {
+    try {
+      const storageRes = await deleteR2Objects(storageKeys);
+      if (storageRes.errors.length > 0) {
+        console.error(
+          "Partial storage cleanup failure after member removal (daily cron will sweep):",
+          storageRes.errors,
+        );
+      }
+    } catch (storageError) {
+      console.error(
+        "Storage cleanup failed after member removal (daily cron will sweep):",
+        storageError,
+      );
+    }
+  }
+
+  return { ok: true, removedId: memberId };
 }

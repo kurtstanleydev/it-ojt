@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 
 const AVATAR_TONES = [
@@ -26,23 +29,36 @@ function getTone(seed: string): string {
   return AVATAR_TONES[hash % AVATAR_TONES.length] ?? AVATAR_TONES[0];
 }
 
+function getSafeAvatarUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("https://")) return null;
+  return trimmed;
+}
+
 interface SettingsAvatarProps {
   name: string;
   seed: string;
+  avatarUrl?: string | null;
   size?: "sm" | "md" | "lg";
 }
 
 export function SettingsAvatar({
   name,
   seed,
+  avatarUrl,
   size = "md",
 }: SettingsAvatarProps) {
+  const safeUrl = getSafeAvatarUrl(avatarUrl);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const showImage = Boolean(safeUrl && failedUrl !== safeUrl);
+
   return (
     <span
       aria-hidden="true"
       className={cn(
-        "flex shrink-0 items-center justify-center rounded-full font-semibold tracking-tight",
-        getTone(seed),
+        "flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold tracking-tight",
+        !showImage && getTone(seed),
         size === "sm"
           ? "h-8 w-8 text-[11px]"
           : size === "lg"
@@ -50,7 +66,20 @@ export function SettingsAvatar({
             : "h-9 w-9 text-xs",
       )}
     >
-      {getInitials(name)}
+      {showImage && safeUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={safeUrl}
+          alt=""
+          referrerPolicy="no-referrer"
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailedUrl(safeUrl)}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        getInitials(name)
+      )}
     </span>
   );
 }

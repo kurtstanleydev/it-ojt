@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
+import { buildDtrCsv, escapeCsvCell } from "@/lib/media/csv-export";
 import { buildArchivePath } from "@/lib/media/zip-builder";
 import { generateShareToken, hashShareToken } from "@/lib/share/tokens";
 import {
@@ -149,5 +150,49 @@ describe("settings & share link Zod schemas", () => {
       rotateInviteCodeSchema.safeParse({ newInviteCode: "OJT-2026-NEW" })
         .success,
     ).toBe(true);
+  });
+});
+
+describe("DTR CSV export (RFC-4180 + formula safety)", () => {
+  it("neutralizes spreadsheet formula prefixes while keeping numbers raw", () => {
+    expect(escapeCsvCell("=CMD|' /C calc'!A0")).toBe("'=CMD|' /C calc'!A0");
+    expect(escapeCsvCell("+SUM(A1:A2)")).toBe("'+SUM(A1:A2)");
+    expect(escapeCsvCell("-1+1")).toBe("'-1+1");
+    expect(escapeCsvCell("@HYPERLINK")).toBe("'@HYPERLINK");
+    expect(escapeCsvCell(8)).toBe("8");
+    expect(escapeCsvCell('Fixed "core", switch\nline 2')).toBe(
+      '"Fixed ""core"", switch\nline 2"',
+    );
+  });
+
+  it("generates UTF-8 BOM CSV with totals for intern and team scopes", () => {
+    const csv = buildDtrCsv({
+      rows: [
+        {
+          date: "2026-12-10",
+          authorName: "Ana Reyes",
+          ojtWeekLabel: "Week 3",
+          timeIn: "08:00",
+          timeOut: "17:00",
+          breakMinutes: 60,
+          renderedHours: 8,
+          photoCount: 3,
+          summary: "Configured VLAN 20, tested ports",
+        },
+      ],
+      includeAuthor: true,
+      totalHours: 8,
+      totalPhotos: 3,
+    });
+
+    expect(csv.startsWith("\uFEFF")).toBe(true);
+    const lines = csv.slice(1).trim().split("\r\n");
+    expect(lines[0]).toBe(
+      "Date,Intern,OJT Week,Time In,Time Out,Break (min),Rendered Hours,Photos,Accomplishments",
+    );
+    expect(lines[1]).toBe(
+      '2026-12-10,Ana Reyes,Week 3,08:00,17:00,60,8.00,3,"Configured VLAN 20, tested ports"',
+    );
+    expect(lines[2]).toBe("TOTAL,,,,,,8.00,3,1 entries");
   });
 });

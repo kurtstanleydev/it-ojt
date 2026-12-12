@@ -113,5 +113,54 @@ export const updatePhotoSchema = z.object({
   resubmit: z.boolean().optional(),
 });
 
+export const bulkUpdatePhotosSchema = z
+  .object({
+    photoIds: z
+      .array(z.string().uuid("Invalid photo ID."))
+      .min(1, "Select at least one photo.")
+      .max(100, "Maximum of 100 photos per bulk action."),
+    tagMode: z.enum(["add", "replace"]).optional(),
+    tags: z
+      .array(z.string().trim().min(1).max(32))
+      .max(10, "Maximum of 10 tags per photo.")
+      .optional()
+      .transform((items) => {
+        if (!items) return undefined;
+        const seen = new Set<string>();
+        const unique: string[] = [];
+        for (const item of items) {
+          const key = item.toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
+            unique.push(item);
+          }
+        }
+        return unique;
+      }),
+    targetDate: z
+      .string()
+      .trim()
+      .refine(isValidCalendarDate, "Invalid YYYY-MM-DD target date.")
+      .optional(),
+  })
+  .refine(
+    (val) =>
+      Boolean(
+        val.targetDate ||
+          (val.tagMode === "replace" && val.tags !== undefined) ||
+          (val.tagMode === "add" && val.tags && val.tags.length > 0),
+      ),
+    "Choose tags or a target date to update.",
+  );
+
+export const bulkDeletePhotosSchema = z.object({
+  photoIds: z
+    .array(z.string().uuid("Invalid photo ID."))
+    .min(1, "Select at least one photo.")
+    .max(100, "Maximum of 100 photos per bulk action."),
+});
+
 export type UpsertDailyLogInput = z.infer<typeof upsertDailyLogSchema>;
 export type UpdatePhotoInput = z.infer<typeof updatePhotoSchema>;
+export type BulkUpdatePhotosInput = z.infer<typeof bulkUpdatePhotosSchema>;
+export type BulkDeletePhotosInput = z.infer<typeof bulkDeletePhotosSchema>;

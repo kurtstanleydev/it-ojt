@@ -1,7 +1,9 @@
 "use client";
 
+import { Check, CheckSquare } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { BulkPhotoToolbar } from "@/components/timeline/bulk-photo-toolbar";
 import { PhotoLightbox } from "@/components/timeline/photo-lightbox";
 import { Button } from "@/components/ui/button";
 import { PhotoImage } from "@/components/ui/photo-image";
@@ -11,6 +13,7 @@ import {
   type TimelinePhotoItem,
 } from "@/lib/timeline/grouping";
 import type { TimelineScope } from "@/lib/timeline/queries";
+import { cn } from "@/lib/utils";
 
 interface HourTimelineProps {
   initialPhotos: TimelinePhotoItem[];
@@ -37,6 +40,8 @@ export function HourTimeline({
     patchedById: {},
   });
   const [activePhotoId, setActivePhotoId] = useState<string | null>(null);
+  const [isSelecting, setIsSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const photos = useMemo(() => {
     if (optimisticState.source !== initialPhotos) {
@@ -47,6 +52,23 @@ export function HourTimeline({
       .filter((item) => !deletedSet.has(item.id))
       .map((item) => optimisticState.patchedById[item.id] ?? item);
   }, [initialPhotos, optimisticState]);
+
+  const ownedPhotos = useMemo(
+    () => photos.filter((photo) => photo.user_id === currentUserId),
+    [photos, currentUserId],
+  );
+  const photoById = useMemo(
+    () => new Map(photos.map((photo) => [photo.id, photo])),
+    [photos],
+  );
+  const activeSelectedIds = useMemo(() => {
+    const ownedSet = new Set(ownedPhotos.map((photo) => photo.id));
+    return selectedIds.filter((id) => ownedSet.has(id));
+  }, [ownedPhotos, selectedIds]);
+  const selectedSet = useMemo(
+    () => new Set(activeSelectedIds),
+    [activeSelectedIds],
+  );
 
   const hourBuckets = useMemo(() => groupPhotosByHour(photos), [photos]);
   const orderedPhotos = useMemo(
@@ -102,6 +124,54 @@ export function HourTimeline({
     setActivePhotoId(null);
   }
 
+  function handleBulkUpdated(updatedPhotos: TimelinePhotoItem[]) {
+    setOptimisticState((prev) => {
+      const base =
+        prev.source === initialPhotos
+          ? prev
+          : { source: initialPhotos, deletedIds: [], patchedById: {} };
+      const nextDeleted = new Set(base.deletedIds);
+      const nextPatched = { ...base.patchedById };
+      for (const photo of updatedPhotos) {
+        if (photo.log_date !== date) {
+          nextDeleted.add(photo.id);
+        } else {
+          nextPatched[photo.id] = photo;
+        }
+      }
+      return {
+        ...base,
+        deletedIds: [...nextDeleted],
+        patchedById: nextPatched,
+      };
+    });
+    setSelectedIds([]);
+    setIsSelecting(false);
+  }
+
+  function handleBulkDeleted(deletedIds: string[]) {
+    setOptimisticState((prev) => {
+      const base =
+        prev.source === initialPhotos
+          ? prev
+          : { source: initialPhotos, deletedIds: [], patchedById: {} };
+      return {
+        ...base,
+        deletedIds: [...new Set([...base.deletedIds, ...deletedIds])],
+      };
+    });
+    setSelectedIds([]);
+    setIsSelecting(false);
+  }
+
+  function togglePhotoSelection(photoId: string) {
+    setSelectedIds((prev) =>
+      prev.includes(photoId)
+        ? prev.filter((id) => id !== photoId)
+        : [...prev, photoId],
+    );
+  }
+
   if (hourBuckets.length === 0) {
     return (
       <div className="py-12 text-center">
@@ -120,7 +190,48 @@ export function HourTimeline({
 
   return (
     <>
-      <div className="space-y-7">
+      <div className="space-y-5">
+        {ownedPhotos.length > 0 ? (
+          isSelecting ? (
+            <BulkPhotoToolbar
+              currentDate={date}
+              selectedIds={activeSelectedIds}
+              ownedCount={ownedPhotos.length}
+              presetTags={presetTags}
+              photoById={photoById}
+              onSelectAll={() =>
+                setSelectedIds(ownedPhotos.map((photo) => photo.id))
+              }
+              onClearSelection={() => setSelectedIds([])}
+              onExit={() => {
+                setIsSelecting(false);
+                setSelectedIds([]);
+              }}
+              onBulkUpdated={handleBulkUpdated}
+              onBulkDeleted={handleBulkDeleted}
+            />
+          ) : (
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                {orderedPhotos.length} photo
+                {orderedPhotos.length === 1 ? "" : "s"} across{" "}
+                {hourBuckets.length} hour{hourBuckets.length === 1 ? "" : "s"}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsSelecting(true)}
+                className="h-7.5 px-2.5 text-xs"
+              >
+                <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                Select
+              </Button>
+            </div>
+          )
+        ) : null}
+
+        <div className="space-y-7">
         {hourBuckets.map((bucket, bucketIndex) => (
           <section key={bucket.hour} className="space-y-3">
             <div className="flex items-center gap-3">
@@ -152,17 +263,36 @@ export function HourTimeline({
                   Boolean(photo.review_note && photo.status === "rejected") ||
                   (scope === "team" && Boolean(photo.authorName));
 
+                const isOwned = photo.user_id === currentUserId;
+                const isSelected = isSelecting && selectedSet.has(photo.id);
+                const isDisabledInSelect = isSelecting && !isOwned;
+
                 return (
                   <button
                     key={photo.id}
                     type="button"
-                    onClick={() => setActivePhotoId(photo.id)}
-                    className="group flex min-w-0 flex-col text-left transition-[transform,opacity] duration-150 ease-[var(--ease-out)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    disabled={isDisabledInSelect}
+                    aria-pressed={isSelecting ? isSelected : undefined}
+                    onClick={() => {
+                      if (isSelecting) {
+                        if (isOwned) togglePhotoSelection(photo.id);
+                        return;
+                      }
+                      setActivePhotoId(photo.id);
+                    }}
+                    className={cn(
+                      "group flex min-w-0 flex-col text-left transition-[transform,opacity] duration-150 ease-[var(--ease-out)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                      isDisabledInSelect && "cursor-not-allowed opacity-45",
+                    )}
                   >
                     <div
-                      className={`relative w-full overflow-hidden rounded-lg border border-border/75 bg-subtle transition-colors duration-120 [@media(hover:hover)_and_(pointer:fine)]:group-hover:border-foreground/30 ${
-                        isSingle ? "aspect-[16/10] sm:aspect-[4/3]" : "aspect-[4/3]"
-                      }`}
+                      className={cn(
+                        "relative w-full overflow-hidden rounded-lg border bg-subtle transition-colors duration-120",
+                        isSelected
+                          ? "border-primary ring-2 ring-primary/40"
+                          : "border-border/75 [@media(hover:hover)_and_(pointer:fine)]:group-hover:border-foreground/30",
+                        isSingle ? "aspect-[16/10] sm:aspect-[4/3]" : "aspect-[4/3]",
+                      )}
                     >
                       <PhotoImage
                         src={photo.thumbUrl}
@@ -177,6 +307,20 @@ export function HourTimeline({
                         }
                         decoding="async"
                       />
+
+                      {isSelecting && isOwned ? (
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "pointer-events-none absolute top-1.5 left-1.5 flex h-5 w-5 items-center justify-center rounded-md border text-white transition-colors",
+                            isSelected
+                              ? "border-primary bg-primary"
+                              : "border-white/80 bg-zinc-950/60",
+                          )}
+                        >
+                          {isSelected ? <Check className="h-3.5 w-3.5" /> : null}
+                        </span>
+                      ) : null}
 
                       <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-zinc-950/78 px-1.5 py-0.5 font-mono text-[10px] font-medium text-white tabular-nums">
                         {formattedTime}
@@ -226,6 +370,7 @@ export function HourTimeline({
             </div>
           </section>
         ))}
+        </div>
       </div>
 
       <PhotoLightbox

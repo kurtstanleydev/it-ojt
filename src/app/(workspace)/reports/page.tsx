@@ -12,10 +12,12 @@ import {
 } from "@/lib/auth/session";
 import { getReportPageData, type ReportMode } from "@/lib/reports/queries";
 import {
+  getOjtWeekNumber,
   getTodayInManila,
   parseValidCalendarDate,
   parseValidYearMonth,
 } from "@/lib/time";
+import type { CsvDtrRow } from "@/lib/media/csv-export";
 import {
   formatDateRangeLabel,
   formatMonthHeading,
@@ -34,9 +36,17 @@ interface ReportsPageProps {
     mode?: string;
     month?: string;
     week?: string;
+    from?: string;
+    to?: string;
     scope?: string;
     member?: string;
   }>;
+}
+
+function parseReportMode(raw: string | undefined): ReportMode {
+  if (raw === "month") return "month";
+  if (raw === "range") return "range";
+  return "week";
 }
 
 export default async function ReportsPage({ searchParams }: ReportsPageProps) {
@@ -50,10 +60,12 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   }
 
   const todayManila = getTodayInManila();
-  const mode: ReportMode = params.mode === "month" ? "month" : "week";
+  const mode = parseReportMode(params.mode);
   const scope: TimelineScope = params.scope === "team" ? "team" : "mine";
   const yearMonth = parseValidYearMonth(params.month, todayManila.slice(0, 7));
   const weekDate = parseValidCalendarDate(params.week, todayManila);
+  const dateFrom = parseValidCalendarDate(params.from, "") || null;
+  const dateTo = parseValidCalendarDate(params.to, "") || null;
   const memberId =
     scope === "team" ? sanitizeMemberIdParam(params.member) : null;
 
@@ -64,6 +76,8 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
       mode,
       yearMonth,
       weekDate,
+      dateFrom,
+      dateTo,
       scope,
       memberId,
     }),
@@ -80,11 +94,14 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   }
 
   const resolvedMemberId = report.activeMemberId;
+  const showAuthorColumn = scope === "team" && !resolvedMemberId;
 
   const periodLabel =
     mode === "month"
       ? formatMonthHeading(yearMonth)
-      : formatDateRangeLabel(report.dateFrom, report.dateTo);
+      : report.isFullRange
+        ? "Full OJT"
+        : formatDateRangeLabel(report.dateFrom, report.dateTo);
 
   const zipPhotos = report.allPhotos.map((photo) => ({
     id: photo.id,
@@ -92,6 +109,81 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
     capturedAt: photo.captured_at,
     caption: photo.caption,
   }));
+
+  const csvRows: CsvDtrRow[] = report.days.flatMap((day) => {
+    const ojtWeek = getOjtWeekNumber(report.subjectOjtStartDate, day.date);
+    const ojtWeekLabel = ojtWeek ? `Week ${ojtWeek}` : "Pre-OJT";
+    if (day.logs.length === 0) {
+      return [
+        {
+          date: day.date,
+          authorName: showAuthorColumn ? "—" : undefined,
+          ojtWeekLabel,
+          timeIn: "",
+          timeOut: "",
+          breakMinutes: null,
+          renderedHours: 0,
+          photoCount: day.photos.length,
+          summary: "",
+        },
+      ];
+    }
+    const loggedUserIds = new Set(day.logs.map((log) => log.user_id));
+    const logRows: CsvDtrRow[] = day.logs.map((log, idx) => ({
+      date: day.date,
+      authorName: log.authorName,
+      ojtWeekLabel,
+      timeIn: log.time_in ? log.time_in.slice(0, 5) : "",
+      timeOut: log.time_out ? log.time_out.slice(0, 5) : "",
+      breakMinutes: log.break_minutes,
+      renderedHours: Number(log.rendered_hours),
+      photoCount: showAuthorColumn
+        ? day.photos.filter((p) => p.user_id === log.user_id).length
+        : idx === 0
+          ? day.photos.length
+          : 0,
+      summary: log.summary,
+    }));
+
+    if (!showAuthorColumn) {
+      return logRows;
+    }
+
+    // Include team members who uploaded approved photos on this day without a daily log
+    // so CSV photo counts always match the report total.
+    const unloggedPhotoCounts = new Map<
+      string,
+      { authorName: string; count: number }
+    >();
+    for (const photo of day.photos) {
+      if (loggedUserIds.has(photo.user_id)) continue;
+      const existing = unloggedPhotoCounts.get(photo.user_id);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        unloggedPhotoCounts.set(photo.user_id, {
+          authorName: photo.authorName ?? "Intern",
+          count: 1,
+        });
+      }
+    }
+
+    for (const entry of unloggedPhotoCounts.values()) {
+      logRows.push({
+        date: day.date,
+        authorName: entry.authorName,
+        ojtWeekLabel,
+        timeIn: "",
+        timeOut: "",
+        breakMinutes: null,
+        renderedHours: 0,
+        photoCount: entry.count,
+        summary: "",
+      });
+    }
+
+    return logRows;
+  });
 
   return (
     <div className="w-full space-y-4 sm:space-y-5">
@@ -102,8 +194,8 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
               Reports
             </h1>
             <p className="mt-0.5 hidden text-xs text-muted-foreground sm:block">
-              Export print-ready DTR summaries and approved photo archives for
-              school or supervisor submission.
+              Export print-ready DTR summaries, CSV spreadsheets, and approved
+              photo archives for school or supervisor submission.
             </p>
           </div>
 
@@ -111,6 +203,11 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
             zipPhotos={zipPhotos}
             zipFilename={report.zipFilename}
             ojtStartDate={report.subjectOjtStartDate}
+            csvRows={csvRows}
+            csvFilename={report.csvFilename}
+            includeAuthorInCsv={showAuthorColumn}
+            totalHours={report.periodRenderedHours}
+            totalPhotos={report.totalPhotos}
           />
         </header>
 
@@ -118,6 +215,9 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
           mode={mode}
           yearMonth={yearMonth}
           weekDate={weekDate}
+          dateFrom={dateFrom ?? ""}
+          dateTo={dateTo ?? ""}
+          isFullRange={report.isFullRange}
           periodLabel={periodLabel}
           scope={scope}
           memberId={resolvedMemberId}
@@ -139,7 +239,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
 
       <PrintableReport
         report={report}
-        showAuthorColumn={scope === "team" && !resolvedMemberId}
+        showAuthorColumn={showAuthorColumn}
       />
     </div>
   );

@@ -23,7 +23,7 @@ import { getPublicWorkspaceSettings } from "@/lib/workspace/settings";
 
 const POSTGREST_PAGE_SIZE = 1000;
 
-export type ReportMode = "week" | "month";
+export type ReportMode = "week" | "month" | "range";
 
 export interface ReportDayRow {
   date: string;
@@ -39,6 +39,7 @@ export interface ReportPageData {
   supervisorName: string;
   generatedDate: string;
   mode: ReportMode;
+  isFullRange: boolean;
   periodTitle: string;
   periodSubtitle: string;
   dateFrom: string;
@@ -53,6 +54,7 @@ export interface ReportPageData {
   allPhotos: TimelinePhotoItem[];
   members: WorkspaceMemberSummary[];
   zipFilename: string;
+  csvFilename: string;
 }
 
 export async function getReportPageData(params: {
@@ -60,25 +62,37 @@ export async function getReportPageData(params: {
   mode: ReportMode;
   yearMonth: string;
   weekDate: string;
+  dateFrom?: string | null;
+  dateTo?: string | null;
   scope: TimelineScope;
   memberId: string | null;
 }): Promise<ReportPageData | null> {
   const { currentUserId, mode, yearMonth, weekDate, scope, memberId } = params;
+  const todayManila = getTodayInManila();
 
   const validMemberId = scope === "team" ? sanitizeMemberIdParam(memberId) : null;
   const filteredUserId = scope === "mine" ? currentUserId : validMemberId;
   const progressTargetUserId = filteredUserId ?? currentUserId;
 
-  const bounds =
+  let rangeFrom = params.dateFrom ?? null;
+  let rangeTo = params.dateTo ?? null;
+  if (rangeFrom && rangeTo && rangeFrom > rangeTo) {
+    [rangeFrom, rangeTo] = [rangeTo, rangeFrom];
+  }
+  const isFullRange = mode === "range" && !rangeFrom && !rangeTo;
+
+  const queryBounds: { dateFrom: string | null; dateTo: string | null } =
     mode === "month"
       ? (() => {
           const { monthStart, monthEnd } = getMonthDateRange(yearMonth);
           return { dateFrom: monthStart, dateTo: monthEnd };
         })()
-      : (() => {
-          const { weekStart, weekEnd } = getIsoWeekBounds(weekDate);
-          return { dateFrom: weekStart, dateTo: weekEnd };
-        })();
+      : mode === "week"
+        ? (() => {
+            const { weekStart, weekEnd } = getIsoWeekBounds(weekDate);
+            return { dateFrom: weekStart, dateTo: weekEnd };
+          })()
+        : { dateFrom: rangeFrom, dateTo: rangeTo };
 
   const supabase = await createServerSupabaseClient();
 
@@ -99,9 +113,13 @@ export async function getReportPageData(params: {
         .select(
           "id, user_id, log_date, time_in, time_out, break_minutes, rendered_hours, summary",
         )
-        .gte("log_date", bounds.dateFrom)
-        .lte("log_date", bounds.dateTo)
         .order("log_date", { ascending: true });
+      if (queryBounds.dateFrom) {
+        query = query.gte("log_date", queryBounds.dateFrom);
+      }
+      if (queryBounds.dateTo) {
+        query = query.lte("log_date", queryBounds.dateTo);
+      }
       if (filteredUserId) {
         query = query.eq("user_id", filteredUserId);
       } else {
@@ -146,13 +164,17 @@ export async function getReportPageData(params: {
           "id, user_id, r2_key, thumb_r2_key, captured_at, log_date, captured_hour, caption, tags, width, height, size_bytes",
         )
         .eq("status", "approved")
-        .gte("log_date", bounds.dateFrom)
-        .lte("log_date", bounds.dateTo)
         .order("log_date", { ascending: true })
         .order("captured_hour", { ascending: true })
         .order("captured_at", { ascending: true })
         .order("id", { ascending: true })
         .range(from, from + POSTGREST_PAGE_SIZE - 1);
+      if (queryBounds.dateFrom) {
+        query = query.gte("log_date", queryBounds.dateFrom);
+      }
+      if (queryBounds.dateTo) {
+        query = query.lte("log_date", queryBounds.dateTo);
+      }
       if (filteredUserId) {
         query = query.eq("user_id", filteredUserId);
       }
@@ -267,9 +289,19 @@ export async function getReportPageData(params: {
     return { date, logs: dayLogs, photos: dayPhotos, renderedHours };
   });
 
+  const resolvedDateFrom =
+    queryBounds.dateFrom ??
+    allDates[0] ??
+    subjectProfile.ojt_start_date ??
+    todayManila;
+  const resolvedDateTo =
+    queryBounds.dateTo ??
+    allDates[allDates.length - 1] ??
+    todayManila;
+
   const ojtWeekNumber =
     mode === "week"
-      ? getOjtWeekNumber(subjectProfile.ojt_start_date, bounds.dateTo)
+      ? getOjtWeekNumber(subjectProfile.ojt_start_date, resolvedDateTo)
       : null;
 
   const subjectName =
@@ -280,32 +312,44 @@ export async function getReportPageData(params: {
   const periodTitle =
     mode === "month"
       ? `${formatMonthHeading(yearMonth)} Monthly OJT Report`
-      : ojtWeekNumber
-        ? `OJT Week ${ojtWeekNumber} Report`
-        : "Weekly OJT Report";
+      : mode === "range"
+        ? isFullRange
+          ? "Full OJT Documentation Report"
+          : "Custom Range OJT Report"
+        : ojtWeekNumber
+          ? `OJT Week ${ojtWeekNumber} Report`
+          : "Weekly OJT Report";
 
-  const periodSubtitle = formatDateRangeLabel(bounds.dateFrom, bounds.dateTo);
+  const periodSubtitle =
+    isFullRange && allDates.length === 0
+      ? "All recorded OJT entries"
+      : formatDateRangeLabel(resolvedDateFrom, resolvedDateTo);
 
   const safeSlug = subjectName
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  const zipFilename =
+  const fileSuffix =
     mode === "month"
-      ? `ojt-docs_${safeSlug}_${yearMonth}.zip`
-      : `ojt-docs_${safeSlug}_${bounds.dateFrom}_to_${bounds.dateTo}.zip`;
+      ? yearMonth
+      : isFullRange
+        ? `full-ojt_${todayManila}`
+        : `${resolvedDateFrom}_to_${resolvedDateTo}`;
+  const zipFilename = `ojt-docs_${safeSlug}_${fileSuffix}.zip`;
+  const csvFilename = `ojt-dtr_${safeSlug}_${fileSuffix}.csv`;
 
   return {
     activeMemberId,
     workspaceName: workspaceSettings.workspace_name,
     organizationName: workspaceSettings.organization_name,
     supervisorName: workspaceSettings.supervisor_name,
-    generatedDate: getTodayInManila(),
+    generatedDate: todayManila,
     mode,
+    isFullRange,
     periodTitle,
     periodSubtitle,
-    dateFrom: bounds.dateFrom,
-    dateTo: bounds.dateTo,
+    dateFrom: resolvedDateFrom,
+    dateTo: resolvedDateTo,
     ojtWeekNumber,
     subjectName,
     subjectOjtStartDate: subjectProfile.ojt_start_date,
@@ -316,5 +360,6 @@ export async function getReportPageData(params: {
     allPhotos,
     members,
     zipFilename,
+    csvFilename,
   };
 }

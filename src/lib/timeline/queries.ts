@@ -60,6 +60,7 @@ async function fetchAllPages<T>(
 export interface WorkspaceMemberSummary {
   id: string;
   full_name: string;
+  avatar_url?: string | null;
   role: "admin" | "member";
   ojt_start_date: string | null;
   required_hours: number;
@@ -115,7 +116,7 @@ export const getWorkspaceMembers = cache(
     const supabase = await createServerSupabaseClient();
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, full_name, role, ojt_start_date, required_hours")
+      .select("id, full_name, avatar_url, role, ojt_start_date, required_hours")
       .order("full_name", { ascending: true });
 
     if (error) {
@@ -126,6 +127,7 @@ export const getWorkspaceMembers = cache(
     return (data ?? []).map((row) => ({
       id: row.id,
       full_name: row.full_name,
+      avatar_url: row.avatar_url,
       role: row.role,
       ojt_start_date: row.ojt_start_date,
       required_hours: Number(row.required_hours),

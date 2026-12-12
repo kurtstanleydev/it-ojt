@@ -6,6 +6,7 @@ import {
   ChevronDown,
   Loader2,
   ShieldCheck,
+  Trash2,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -25,9 +26,15 @@ interface MemberRowProps {
   member: WorkspaceMemberSummary;
   isCurrentUser: boolean;
   isLastAdmin: boolean;
+  onRemoved: (memberId: string) => void;
 }
 
-function MemberRow({ member, isCurrentUser, isLastAdmin }: MemberRowProps) {
+function MemberRow({
+  member,
+  isCurrentUser,
+  isLastAdmin,
+  onRemoved,
+}: MemberRowProps) {
   const router = useRouter();
   const [role, setRole] = useState<ProfileRole>(member.role);
   const [ojtStartDate, setOjtStartDate] = useState(member.ojt_start_date ?? "");
@@ -40,9 +47,35 @@ function MemberRow({ member, isCurrentUser, isLastAdmin }: MemberRowProps) {
     requiredHours: member.required_hours,
   }));
   const [isSaving, setIsSaving] = useState(false);
+  const [isRemoving, setIsRemoving] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [isExpanded, setIsExpanded] = useState(false);
+
+  async function handleRemove() {
+    setIsRemoving(true);
+    setErrorMessage("");
+    try {
+      const response = await fetch(`/api/workspace/members/${member.id}`, {
+        method: "DELETE",
+      });
+      const payload = (await response.json()) as {
+        removedId?: string;
+        error?: string;
+      };
+      if (!response.ok) {
+        setErrorMessage(payload.error ?? "Unable to remove teammate.");
+        setIsRemoving(false);
+        return;
+      }
+      onRemoved(member.id);
+      router.refresh();
+    } catch {
+      setErrorMessage("Network error while removing teammate.");
+      setIsRemoving(false);
+    }
+  }
 
   const isDirty =
     role !== savedSnapshot.role ||
@@ -113,7 +146,12 @@ function MemberRow({ member, isCurrentUser, isLastAdmin }: MemberRowProps) {
         className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors duration-120 hover:bg-subtle/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
       >
         <div className="flex min-w-0 items-center gap-3">
-          <SettingsAvatar name={member.full_name} seed={member.id} size="sm" />
+          <SettingsAvatar
+            name={member.full_name}
+            seed={member.id}
+            avatarUrl={member.avatar_url}
+            size="sm"
+          />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
               <p className="truncate text-[13.5px] font-medium text-foreground">
@@ -294,6 +332,56 @@ function MemberRow({ member, isCurrentUser, isLastAdmin }: MemberRowProps) {
               )}
             </div>
           ) : null}
+
+          {!isCurrentUser && !isLastAdmin ? (
+            <div className="border-t border-border/60 pt-3">
+              {confirmRemove ? (
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-xs text-destructive">
+                    Permanently remove <strong>{member.full_name}</strong> and
+                    all of their logs and photos?
+                  </p>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={isRemoving}
+                      onClick={() => setConfirmRemove(false)}
+                      className="h-8"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="destructive"
+                      disabled={isRemoving}
+                      onClick={() => void handleRemove()}
+                      className="h-8"
+                    >
+                      {isRemoving ? (
+                        <Loader2
+                          className="h-3.5 w-3.5 animate-spin"
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                      Confirm remove
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmRemove(true)}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-destructive/90 transition-colors hover:text-destructive"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Remove member
+                </button>
+              )}
+            </div>
+          ) : null}
         </div>
       ) : null}
     </form>
@@ -304,7 +392,13 @@ export function TeamMembersManager({
   members,
   currentUserId,
 }: TeamMembersManagerProps) {
-  const adminCount = members.filter((member) => member.role === "admin").length;
+  const [removedIds, setRemovedIds] = useState<string[]>([]);
+  const visibleMembers = members.filter(
+    (member) => !removedIds.includes(member.id),
+  );
+  const adminCount = visibleMembers.filter(
+    (member) => member.role === "admin",
+  ).length;
 
   return (
     <section className="overflow-hidden rounded-xl border border-border bg-surface">
@@ -314,23 +408,25 @@ export function TeamMembersManager({
             Team members
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Click a teammate to adjust their admin role, OJT start date, or
-            required hours.
+            Click a teammate to adjust their admin role, OJT start date,
+            required hours, or remove inactive accounts.
           </p>
         </div>
         <span className="rounded-full bg-subtle px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
-          {members.length} {members.length === 1 ? "member" : "members"} ·{" "}
-          {adminCount} {adminCount === 1 ? "admin" : "admins"}
+          {visibleMembers.length}{" "}
+          {visibleMembers.length === 1 ? "member" : "members"} · {adminCount}{" "}
+          {adminCount === 1 ? "admin" : "admins"}
         </span>
       </div>
 
       <div className="divide-y divide-border">
-        {members.map((member) => (
+        {visibleMembers.map((member) => (
           <MemberRow
             key={`${member.id}:${member.role}:${member.ojt_start_date ?? ""}:${member.required_hours}`}
             member={member}
             isCurrentUser={member.id === currentUserId}
             isLastAdmin={member.role === "admin" && adminCount <= 1}
+            onRemoved={(id) => setRemovedIds((prev) => [...prev, id])}
           />
         ))}
       </div>

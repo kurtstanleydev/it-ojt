@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { InviteCodeManager } from "@/components/settings/invite-code-manager";
 import { ProfileSettingsForm } from "@/components/settings/profile-settings-form";
 import { SettingsTabs } from "@/components/settings/settings-tabs";
+import { StorageUsageCard } from "@/components/settings/storage-usage-card";
 import { TeamMembersManager } from "@/components/settings/team-members-manager";
 import { WorkspaceCustomizationForm } from "@/components/settings/workspace-customization-form";
 import { ShareLinkManager } from "@/components/share/share-link-manager";
@@ -13,6 +14,7 @@ import {
 import { listManageableShareLinks } from "@/lib/share/share-service";
 import { getWorkspaceMembers } from "@/lib/timeline/queries";
 import { getPublicWorkspaceSettings } from "@/lib/workspace/settings";
+import { getWorkspaceStorageUsage } from "@/lib/workspace/storage-usage";
 
 export const metadata: Metadata = {
   title: "Settings · IT OJT Documentation",
@@ -30,31 +32,26 @@ export default async function SettingsPage({
     redirect("/login");
   }
 
-  const [
-    { profile, profileError },
-    params,
-    workspaceSettings,
-    members,
-    shareLinks,
-  ] = await Promise.all([
-    getAuthUserAndProfile(),
-    searchParams,
-    getPublicWorkspaceSettings(),
-    getWorkspaceMembers(),
-    listManageableShareLinks(),
-  ]);
-
+  const { profile, profileError } = await getAuthUserAndProfile();
   if (profileError) {
     throw new Error(
       "Unable to load your workspace profile right now. Please refresh.",
     );
   }
-
   if (!profile) {
     redirect("/onboarding");
   }
 
   const isAdmin = profile.role === "admin";
+  const [params, workspaceSettings, members, shareLinks, storageUsage] =
+    await Promise.all([
+      searchParams,
+      getPublicWorkspaceSettings(),
+      getWorkspaceMembers(),
+      listManageableShareLinks(),
+      isAdmin ? getWorkspaceStorageUsage() : Promise.resolve(null),
+    ]);
+
   const serverNowMs = new Date().getTime();
 
   return (
@@ -79,6 +76,7 @@ export default async function SettingsPage({
             initialFullName={profile.full_name}
             initialOjtStartDate={profile.ojt_start_date}
             initialRequiredHours={Number(profile.required_hours)}
+            avatarUrl={profile.avatar_url}
             email={user.email ?? ""}
           />
         }
@@ -93,7 +91,10 @@ export default async function SettingsPage({
         }
         workspacePanel={
           isAdmin ? (
-            <WorkspaceCustomizationForm initialSettings={workspaceSettings} />
+            <div className="space-y-5">
+              {storageUsage ? <StorageUsageCard usage={storageUsage} /> : null}
+              <WorkspaceCustomizationForm initialSettings={workspaceSettings} />
+            </div>
           ) : undefined
         }
         teamPanel={

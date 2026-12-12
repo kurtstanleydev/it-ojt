@@ -38,7 +38,7 @@ export function PrintableReport({
                 {report.periodTitle}
               </h2>
               <p className="font-mono text-xs text-muted-foreground tabular-nums print:text-zinc-600">
-                {report.mode === "month"
+                {report.mode === "month" || (report.mode === "range" && !report.isFullRange)
                   ? `${report.periodSubtitle} · ${report.dateFrom} to ${report.dateTo}`
                   : report.periodSubtitle}
               </p>

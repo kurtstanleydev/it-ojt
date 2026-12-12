@@ -1,6 +1,7 @@
 "use client";
 
-import { AlertCircle, Check, Loader2, LogOut, ShieldCheck } from "lucide-react";
+import { AlertCircle, Check, KeyRound, Loader2, LogOut, ShieldCheck } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
@@ -15,6 +16,7 @@ interface ProfileSettingsFormProps {
   initialFullName: string;
   initialOjtStartDate: string | null;
   initialRequiredHours: number;
+  avatarUrl?: string | null;
   email: string;
 }
 
@@ -24,6 +26,7 @@ export function ProfileSettingsForm({
   initialFullName,
   initialOjtStartDate,
   initialRequiredHours,
+  avatarUrl,
   email,
 }: ProfileSettingsFormProps) {
   const router = useRouter();
@@ -104,6 +107,7 @@ export function ProfileSettingsForm({
           <SettingsAvatar
             name={fullName || initialFullName}
             seed={userId}
+            avatarUrl={avatarUrl}
             size="lg"
           />
           <div className="min-w-0">
@@ -273,21 +277,34 @@ export function ProfileSettingsForm({
             {email ? `Signed in as ${email}` : "Signed in to this workspace"}
           </p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => void handleSignOut()}
-          disabled={isSigningOut}
-          className="h-9 w-full shrink-0 text-destructive hover:text-destructive sm:h-8 sm:w-auto"
-        >
-          {isSigningOut ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-          ) : (
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-          )}
-          Sign out
-        </Button>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="h-9 w-full shrink-0 sm:h-8 sm:w-auto"
+          >
+            <Link href="/reset-password">
+              <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+              Change password
+            </Link>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void handleSignOut()}
+            disabled={isSigningOut}
+            className="h-9 w-full shrink-0 text-destructive hover:text-destructive sm:h-8 sm:w-auto"
+          >
+            {isSigningOut ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            Sign out
+          </Button>
+        </div>
       </section>
     </div>
   );
