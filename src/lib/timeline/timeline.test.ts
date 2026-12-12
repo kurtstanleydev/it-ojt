@@ -167,6 +167,32 @@ describe("daily log & photo update validators", () => {
     expect(parsed.tags).toEqual(["Support", "Hardware"]);
     expect(parsed.resubmit).toBe(true);
   });
+
+  it("validates optional replacement image payloads on photo updates", () => {
+    const valid = updatePhotoSchema.safeParse({
+      caption: "Sharper retake",
+      resubmit: true,
+      replacement: {
+        r2Key: "interns/u1/2026-12/2026-12-12/p2.webp",
+        thumbR2Key: "interns/u1/2026-12/2026-12-12/p2_thumb.webp",
+        width: 1600,
+        height: 1200,
+        sizeBytes: 245_000,
+        mimeType: "image/webp",
+      },
+    });
+    expect(valid.success).toBe(true);
+
+    const invalidMime = updatePhotoSchema.safeParse({
+      replacement: {
+        r2Key: "interns/u1/2026-12/2026-12-12/p2.webp",
+        thumbR2Key: "interns/u1/2026-12/2026-12-12/p2_thumb.webp",
+        sizeBytes: 120_000,
+        mimeType: "image/jpeg",
+      },
+    });
+    expect(invalidMime.success).toBe(false);
+  });
 });
 
 describe("groupMonthFolders", () => {

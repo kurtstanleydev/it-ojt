@@ -1,7 +1,22 @@
 "use client";
 
-import { AlertCircle, Loader2, Plus, Save, X } from "lucide-react";
-import type { FormEvent, KeyboardEvent as ReactKeyboardEvent } from "react";
+import {
+  AlertCircle,
+  Camera,
+  Crop,
+  ImagePlus,
+  Loader2,
+  Plus,
+  Save,
+  Undo2,
+  X,
+} from "lucide-react";
+import {
+  useRef,
+  type ChangeEvent,
+  type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,6 +33,8 @@ interface PhotoEditFormProps {
   effectivePresets: readonly string[];
   isMutating: boolean;
   isResubmit?: boolean;
+  reentersApprovalOnImageChange?: boolean;
+  stagedImageMode?: "edited" | "replaced" | null;
   errorMessage?: string;
   onLogDateChange: (value: string) => void;
   onTimeValueChange: (value: string) => void;
@@ -25,6 +42,9 @@ interface PhotoEditFormProps {
   onToggleTag: (label: string) => void;
   onCustomTagInputChange: (value: string) => void;
   onAddCustomTag: () => void;
+  onOpenImageEditor: () => void;
+  onReplaceFileSelected: (file: File) => void;
+  onClearStagedImage: () => void;
   onCancel: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }
@@ -38,6 +58,8 @@ export function PhotoEditForm({
   effectivePresets,
   isMutating,
   isResubmit = false,
+  reentersApprovalOnImageChange = false,
+  stagedImageMode = null,
   errorMessage,
   onLogDateChange,
   onTimeValueChange,
@@ -45,9 +67,15 @@ export function PhotoEditForm({
   onToggleTag,
   onCustomTagInputChange,
   onAddCustomTag,
+  onOpenImageEditor,
+  onReplaceFileSelected,
+  onClearStagedImage,
   onCancel,
   onSubmit,
 }: PhotoEditFormProps) {
+  const replaceInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+
   const customTags = tags.filter(
     (item) =>
       !effectivePresets.some((p) => p.toLowerCase() === item.toLowerCase()),
@@ -60,8 +88,92 @@ export function PhotoEditForm({
     }
   }
 
+  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) {
+      onReplaceFileSelected(file);
+    }
+  }
+
   return (
     <form onSubmit={onSubmit} className="space-y-3.5">
+      <input
+        ref={replaceInputRef}
+        type="file"
+        accept="image/*,.heic,.heif"
+        disabled={isMutating}
+        onChange={handleFileChange}
+        className="sr-only"
+      />
+      <input
+        ref={cameraInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        disabled={isMutating}
+        onChange={handleFileChange}
+        className="sr-only"
+      />
+
+      {/* Image Customization & Replacement Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-subtle/45 px-2.5 py-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isMutating}
+            onClick={onOpenImageEditor}
+            className="h-8 bg-surface px-2.5 text-xs"
+          >
+            <Crop className="h-3.5 w-3.5" aria-hidden="true" />
+            Crop &amp; adjust
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isMutating}
+            onClick={() => replaceInputRef.current?.click()}
+            className="h-8 bg-surface px-2.5 text-xs"
+          >
+            <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+            Replace
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            disabled={isMutating}
+            onClick={() => cameraInputRef.current?.click()}
+            aria-label="Take replacement photo"
+            className="h-8 w-8 bg-surface sm:hidden"
+          >
+            <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+        </div>
+
+        {stagedImageMode ? (
+          <div className="flex items-center gap-1.5">
+            <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-primary">
+              {stagedImageMode === "replaced" ? "New image" : "Edited"}
+              {reentersApprovalOnImageChange ? " · Re-enters review" : ""}
+            </span>
+            <button
+              type="button"
+              disabled={isMutating}
+              onClick={onClearStagedImage}
+              aria-label="Revert image change"
+              title="Revert image"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground disabled:opacity-40"
+            >
+              <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        ) : null}
+      </div>
+
       <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-2.5 sm:grid-cols-2 sm:gap-3">
         <div className="min-w-0 space-y-1">
           <Label htmlFor="lb-date">Date</Label>

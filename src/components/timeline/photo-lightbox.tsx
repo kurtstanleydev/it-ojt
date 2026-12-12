@@ -6,7 +6,14 @@ import { useEffect, useRef, useState, type FormEvent, type TouchEvent as ReactTo
 import { PhotoEditForm } from "@/components/timeline/photo-edit-form";
 import { PhotoLightboxFooter } from "@/components/timeline/photo-lightbox-footer";
 import { PhotoLightboxHeader } from "@/components/timeline/photo-lightbox-header";
-import { downloadSignedPhoto, fetchSignedFullUrls } from "@/lib/media/download-photo";
+import {
+  commitPhotoUpdate,
+  deletePhotoRequest,
+  useLightboxMediaUrls,
+  usePhotoReplacement,
+} from "@/components/timeline/use-photo-replacement";
+import { PhotoEditorDialog } from "@/components/ui/photo-editor-dialog";
+import { downloadSignedPhoto } from "@/lib/media/download-photo";
 import { toManilaDateParts } from "@/lib/time";
 import type { TimelinePhotoItem } from "@/lib/timeline/grouping";
 
@@ -17,6 +24,7 @@ interface PhotoLightboxProps {
   photos: TimelinePhotoItem[];
   activeIndex: number | null;
   currentUserId: string;
+  isAdmin?: boolean;
   presetTags?: readonly string[];
   onClose: () => void;
   onNavigate: (nextIndex: number) => void;
@@ -28,6 +36,7 @@ export function PhotoLightbox({
   photos,
   activeIndex,
   currentUserId,
+  isAdmin = false,
   presetTags,
   onClose,
   onNavigate,
@@ -48,87 +57,23 @@ export function PhotoLightbox({
   const [timeValue, setTimeValue] = useState("09:00");
   const [isMutating, setIsMutating] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-  const [signedFullById, setSignedFullById] = useState<Record<string, string>>({});
-  const [failedSrcById, setFailedSrcById] = useState<Record<string, "full" | "all">>({});
-  const inFlightSignRef = useRef<Set<string>>(new Set());
-  const preloadedUrlsRef = useRef<Set<string>>(new Set());
+  const media = useLightboxMediaUrls(photos, activeIndex);
+  const replacement = usePhotoReplacement();
 
   const effectivePresets = presetTags && presetTags.length > 0 ? presetTags : FALLBACK_PRESETS;
-  const resolvedFullUrl = photo ? (signedFullById[photo.id] ?? photo.fullUrl) : undefined;
-  const failedState = photo ? failedSrcById[photo.id] : undefined;
-  const displaySrc = photo
+  const resolvedFullUrl = photo ? (media.signedFullById[photo.id] ?? photo.fullUrl) : undefined;
+  const failedState = photo ? media.failedSrcById[photo.id] : undefined;
+  const baseDisplaySrc = photo
     ? failedState === "all"
       ? undefined
       : failedState === "full"
         ? photo.thumbUrl
         : (resolvedFullUrl ?? photo.thumbUrl)
     : undefined;
-
-  async function requestFreshFullUrl(photoId: string): Promise<string | null> {
-    if (inFlightSignRef.current.has(photoId)) return null;
-    inFlightSignRef.current.add(photoId);
-    try {
-      const resolved = await fetchSignedFullUrls([photoId]);
-      const url = resolved[photoId] ?? null;
-      if (url) {
-        setSignedFullById((prev) => ({ ...prev, [photoId]: url }));
-        setFailedSrcById((prev) => {
-          if (!prev[photoId]) return prev;
-          const next = { ...prev };
-          delete next[photoId];
-          return next;
-        });
-      }
-      return url;
-    } catch {
-      return null;
-    } finally {
-      inFlightSignRef.current.delete(photoId);
-    }
-  }
-
-  useEffect(() => {
-    if (activeIndex === null) {
-      return;
-    }
-
-    const candidates = [
-      photos[activeIndex],
-      photos[activeIndex - 1],
-      photos[activeIndex + 1],
-    ].filter((item): item is TimelinePhotoItem => Boolean(item));
-
-    const idsNeedingSign = candidates
-      .filter((item) => !item.fullUrl && !signedFullById[item.id])
-      .map((item) => item.id);
-
-    const controller = new AbortController();
-    if (idsNeedingSign.length > 0) {
-      fetchSignedFullUrls(idsNeedingSign, { signal: controller.signal })
-        .then((resolved) => {
-          if (!controller.signal.aborted && Object.keys(resolved).length > 0) {
-            setSignedFullById((prev) => ({ ...prev, ...resolved }));
-          }
-        })
-        .catch(() => {
-          // Soft fallback to thumbnail already rendered.
-        });
-    }
-
-    for (const neighbor of [photos[activeIndex - 1], photos[activeIndex + 1]]) {
-      const url = neighbor
-        ? (signedFullById[neighbor.id] ?? neighbor.fullUrl)
-        : undefined;
-      if (url && !preloadedUrlsRef.current.has(url)) {
-        preloadedUrlsRef.current.add(url);
-        const img = new window.Image();
-        img.decoding = "async";
-        img.src = url;
-      }
-    }
-
-    return () => controller.abort();
-  }, [activeIndex, photos, signedFullById]);
+  const displaySrc =
+    isEditing && replacement.staged?.previewUrl
+      ? replacement.staged.previewUrl
+      : baseDisplaySrc;
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -180,6 +125,7 @@ export function PhotoLightbox({
 
   function openEditMode(target: TimelinePhotoItem) {
     const parts = toManilaDateParts(target.captured_at);
+    replacement.clearStaged();
     setCaption(target.caption);
     setTags(target.tags);
     setCustomTagInput("");
@@ -215,6 +161,7 @@ export function PhotoLightbox({
     if (activeIndex === null) return;
     const next = activeIndex + delta;
     if (next < 0 || next >= photos.length) return;
+    replacement.clearStaged();
     setIsEditing(false);
     setConfirmingDelete(false);
     setErrorMessage("");
@@ -273,42 +220,33 @@ export function PhotoLightbox({
     setErrorMessage("");
 
     try {
-      const capturedAt = parsedDate.toISOString();
-      const shouldResubmit = photo.status === "rejected";
-      const response = await fetch(`/api/photos/${photo.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          caption: caption.trim(),
-          tags,
-          capturedAt,
-          ...(shouldResubmit ? { resubmit: true } : {}),
-        }),
+      const result = await commitPhotoUpdate({
+        photo,
+        caption,
+        tags,
+        logDate,
+        capturedAt: parsedDate.toISOString(),
+        stagedFile: replacement.staged?.file ?? null,
       });
-      const payload = (await response.json()) as {
-        photo?: Partial<TimelinePhotoItem>;
-        error?: string;
-      };
-      if (!response.ok || !payload.photo) {
-        setErrorMessage(payload.error ?? "Unable to save changes.");
+      if (!result.ok) {
+        setErrorMessage(result.error);
         setIsMutating(false);
         return;
       }
-      onPhotoUpdated({
-        ...photo,
-        caption: payload.photo.caption ?? caption.trim(),
-        tags: payload.photo.tags ?? tags,
-        captured_at: payload.photo.captured_at ?? capturedAt,
-        log_date: payload.photo.log_date ?? logDate,
-        captured_hour: payload.photo.captured_hour ?? photo.captured_hour,
-        status: payload.photo.status ?? (shouldResubmit ? "pending" : photo.status),
-        review_note: payload.photo.review_note ?? (shouldResubmit ? "" : photo.review_note),
-      });
+      if (result.fullUrl) {
+        media.setFreshFullUrl(photo.id, result.fullUrl);
+      } else if (result.replaced) {
+        media.clearFailedState(photo.id);
+      }
+      onPhotoUpdated(result.photo);
+      replacement.clearStaged();
       setIsEditing(false);
       setIsMutating(false);
       router.refresh();
-    } catch {
-      setErrorMessage("Network error while updating photo.");
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Network error while updating photo.",
+      );
       setIsMutating(false);
     }
   }
@@ -317,12 +255,10 @@ export function PhotoLightbox({
     if (!photo) return;
     setIsMutating(true);
     setErrorMessage("");
-
     try {
-      const response = await fetch(`/api/photos/${photo.id}`, { method: "DELETE" });
-      const payload = (await response.json()) as { error?: string };
-      if (!response.ok) {
-        setErrorMessage(payload.error ?? "Unable to delete photo.");
+      const result = await deletePhotoRequest(photo.id);
+      if (!result.ok) {
+        setErrorMessage(result.error);
         setIsMutating(false);
         return;
       }
@@ -345,14 +281,15 @@ export function PhotoLightbox({
 
   async function handleDownloadActive() {
     if (!photo) return;
-    const targetUrl = resolvedFullUrl ?? (await requestFreshFullUrl(photo.id)) ?? photo.thumbUrl;
+    const targetUrl =
+      resolvedFullUrl ?? (await media.requestFreshFullUrl(photo.id)) ?? photo.thumbUrl;
     if (!targetUrl) return;
     const filename = `${displayParts?.logDate ?? photo.log_date}_${displayParts?.timeHHmm ?? "photo"}.webp`;
     try {
       await downloadSignedPhoto({
         initialUrl: targetUrl,
         filename,
-        refreshUrl: () => requestFreshFullUrl(photo.id),
+        refreshUrl: () => media.requestFreshFullUrl(photo.id),
       });
     } catch {
       setErrorMessage("Unable to download photo right now. Please refresh.");
@@ -360,10 +297,13 @@ export function PhotoLightbox({
   }
 
   return (
+    <>
     <dialog
       ref={dialogRef}
       {...({ closedby: "any" } as Record<string, string>)}
-      onClose={() => {
+      onClose={(event) => {
+        if (event.target !== dialogRef.current) return;
+        replacement.clearStaged();
         setIsEditing(false);
         setConfirmingDelete(false);
         setCustomTagInput("");
@@ -402,10 +342,10 @@ export function PhotoLightbox({
                 decoding="async"
                 onError={() => {
                   if (displaySrc === resolvedFullUrl && photo.thumbUrl && displaySrc !== photo.thumbUrl) {
-                    setFailedSrcById((prev) => ({ ...prev, [photo.id]: "full" }));
-                    void requestFreshFullUrl(photo.id);
+                    media.markFailed(photo.id, "full");
+                    void media.requestFreshFullUrl(photo.id);
                   } else {
-                    setFailedSrcById((prev) => ({ ...prev, [photo.id]: "all" }));
+                    media.markFailed(photo.id, "all");
                   }
                 }}
                 className={`w-auto max-w-full rounded-none object-contain sm:max-h-[56dvh] sm:rounded-lg ${isEditing ? "max-h-[24dvh]" : "max-h-[64dvh]"}`}
@@ -446,6 +386,8 @@ export function PhotoLightbox({
                 effectivePresets={effectivePresets}
                 isMutating={isMutating}
                 isResubmit={photo.status === "rejected"}
+                reentersApprovalOnImageChange={!isAdmin && photo.status === "approved"}
+                stagedImageMode={replacement.staged?.mode ?? null}
                 errorMessage={errorMessage}
                 onLogDateChange={setLogDate}
                 onTimeValueChange={setTimeValue}
@@ -453,7 +395,21 @@ export function PhotoLightbox({
                 onToggleTag={toggleTag}
                 onCustomTagInputChange={setCustomTagInput}
                 onAddCustomTag={handleAddCustomTag}
-                onCancel={() => setIsEditing(false)}
+                onOpenImageEditor={() =>
+                  void replacement.openEditor({
+                    currentUrl: resolvedFullUrl,
+                    refreshUrl: () => media.requestFreshFullUrl(photo.id),
+                  })
+                }
+                onReplaceFileSelected={(file) => {
+                  setErrorMessage("");
+                  replacement.stageFile(file, "replaced");
+                }}
+                onClearStagedImage={replacement.clearStaged}
+                onCancel={() => {
+                  replacement.clearStaged();
+                  setIsEditing(false);
+                }}
                 onSubmit={handleSaveEdit}
               />
             ) : (
@@ -477,5 +433,15 @@ export function PhotoLightbox({
         </div>
       ) : null}
     </dialog>
+
+    <PhotoEditorDialog
+      open={replacement.editorOpen}
+      sourceFile={replacement.editorSourceFile}
+      isLoadingSource={replacement.isLoadingSource}
+      loadError={replacement.sourceLoadError}
+      onCancel={replacement.closeEditor}
+      onApply={replacement.handleApplyEdit}
+    />
+    </>
   );
 }

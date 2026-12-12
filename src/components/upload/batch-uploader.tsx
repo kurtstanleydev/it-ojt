@@ -4,6 +4,7 @@ import { Upload, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { PhotoEditorDialog } from "@/components/ui/photo-editor-dialog";
 import {
   UploadBatchPanel,
   type UploadTagMode,
@@ -18,7 +19,10 @@ import { UploadItemSheet } from "@/components/upload/upload-item-sheet";
 import { UploadMobileGrid } from "@/components/upload/upload-mobile-grid";
 import { UploadQueueHeader } from "@/components/upload/upload-queue-header";
 import { isHeicFile } from "@/lib/media/compress-webp";
-import { executePhotoItemUpload } from "@/lib/media/upload-item";
+import {
+  executePhotoItemUpload,
+  prepareUploadQueueItems,
+} from "@/lib/media/upload-item";
 import { formatDayHeading } from "@/lib/timeline/grouping";
 import { cn } from "@/lib/utils";
 
@@ -46,6 +50,7 @@ export function BatchUploader({
   }>({ forProp: fallbackDate, value: fallbackDate ?? "" });
   const [tagModePref, setTagModePref] = useState<UploadTagMode | null>(null);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [isRunningBatch, setIsRunningBatch] = useState(false);
 
   const previewUrlsRef = useRef<Map<string, string>>(new Map());
@@ -80,48 +85,17 @@ export function BatchUploader({
   }, []);
 
   async function handleFilesSelected(files: File[]) {
-    const { extractPhotoCaptureTime } = await import("@/lib/media/exif");
-    const createdUrls: Array<{ id: string; url: string }> = [];
-    const prepared = await Promise.all(
-      files.map(async (file): Promise<UploadQueueItem> => {
-        const id = crypto.randomUUID();
-        const extracted = await extractPhotoCaptureTime(file);
-        let previewUrl: string | null = null;
-
-        if (!isHeicFile(file)) {
-          previewUrl = URL.createObjectURL(file);
-          createdUrls.push({ id, url: previewUrl });
-        }
-
-        const useFallbackDate = extracted.source !== "exif" && activeFallbackDate;
-
-        return {
-          id,
-          file,
-          previewUrl,
-          logDate: useFallbackDate ? activeFallbackDate : extracted.logDate,
-          timeValue: extracted.timeValue,
-          timeSource: useFallbackDate ? "manual" : extracted.source,
-          caption: "",
-          tags: [],
-          status: "ready",
-          errorMessage: null,
-          compressedSizeBytes: null,
-        };
-      }),
+    const { prepared, createdUrls } = await prepareUploadQueueItems(
+      files,
+      activeFallbackDate,
     );
-
     if (!isMountedRef.current) {
-      for (const { url } of createdUrls) {
-        URL.revokeObjectURL(url);
-      }
+      for (const { url } of createdUrls) URL.revokeObjectURL(url);
       return;
     }
-
     for (const { id, url } of createdUrls) {
       previewUrlsRef.current.set(id, url);
     }
-
     setItems((prev) => [...prev, ...prepared]);
   }
 
@@ -137,6 +111,26 @@ export function BatchUploader({
     setItems((prev) =>
       prev.map((item) => (item.id === id ? { ...item, ...patch } : item)),
     );
+  }
+
+  function handleReplaceItemFile(id: string, nextFile: File) {
+    const prevUrl = previewUrlsRef.current.get(id);
+    if (prevUrl) {
+      URL.revokeObjectURL(prevUrl);
+      previewUrlsRef.current.delete(id);
+    }
+    let nextUrl: string | null = null;
+    if (!isHeicFile(nextFile)) {
+      nextUrl = URL.createObjectURL(nextFile);
+      previewUrlsRef.current.set(id, nextUrl);
+    }
+    updateItem(id, {
+      file: nextFile,
+      previewUrl: nextUrl,
+      compressedSizeBytes: null,
+      status: "ready",
+      errorMessage: null,
+    });
   }
 
   function removeItem(id: string) {
@@ -303,6 +297,9 @@ export function BatchUploader({
     ? items.findIndex((item) => item.id === selectedItemId)
     : -1;
   const selectedItem = selectedIndex >= 0 ? (items[selectedIndex] ?? null) : null;
+  const editingItem = editingItemId
+    ? (items.find((item) => item.id === editingItemId) ?? null)
+    : null;
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -336,11 +333,6 @@ export function BatchUploader({
           <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-foreground sm:text-xl">
             Upload photos
           </h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {isAdmin
-              ? "Timestamps are read from camera EXIF in Manila time and compressed on device."
-              : "Timestamps are read from camera EXIF in Manila time. Uploads wait for admin approval before appearing in official team docs and reports."}
-          </p>
         </div>
 
         {activeFallbackDate ? (
@@ -420,6 +412,7 @@ export function BatchUploader({
                 presetTags={presetTags}
                 isBatchRunning={isRunningBatch}
                 onUpdate={updateItem}
+                onEditImage={setEditingItemId}
                 onRemove={removeItem}
                 onRetry={handleRetryOne}
               />
@@ -460,9 +453,20 @@ export function BatchUploader({
           if (target) setSelectedItemId(target.id);
         }}
         onUpdate={updateItem}
+        onEditImage={setEditingItemId}
         onCopyNoteToAll={handleApplyCaptionToPending}
         onRemove={removeItem}
         onRetry={handleRetryOne}
+      />
+
+      <PhotoEditorDialog
+        open={Boolean(editingItem)}
+        sourceFile={editingItem?.file ?? null}
+        onCancel={() => setEditingItemId(null)}
+        onApply={({ file }) => {
+          if (editingItem) handleReplaceItemFile(editingItem.id, file);
+          setEditingItemId(null);
+        }}
       />
     </div>
   );

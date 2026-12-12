@@ -4,6 +4,7 @@ import {
   AlertCircle,
   Calendar,
   Check,
+  Crop,
   Loader2,
   Plus,
   RotateCcw,
@@ -62,6 +63,7 @@ interface UploadItemCardProps {
       >
     >,
   ) => void;
+  onEditImage: (id: string) => void;
   onRemove: (id: string) => void;
   onRetry: (id: string) => void;
 }
@@ -82,6 +84,7 @@ export function UploadItemCard({
   presetTags,
   isBatchRunning = false,
   onUpdate,
+  onEditImage,
   onRemove,
   onRetry,
 }: UploadItemCardProps) {
@@ -202,8 +205,15 @@ export function UploadItemCard({
   return (
     <article className="py-3">
       <div className="flex items-start gap-3">
-        {/* Compact Thumbnail */}
-        <div className="h-14 w-14 shrink-0 overflow-hidden rounded-md border border-border bg-subtle sm:h-16 sm:w-16">
+        {/* Compact Thumbnail (click to crop/adjust/replace) */}
+        <button
+          type="button"
+          disabled={isLocked}
+          onClick={() => onEditImage(item.id)}
+          aria-label={`Edit or replace ${item.file.name}`}
+          title="Edit or replace photo"
+          className="group relative h-14 w-14 shrink-0 overflow-hidden rounded-md border border-border bg-subtle transition-colors hover:border-foreground/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none sm:h-16 sm:w-16"
+        >
           {item.previewUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -218,7 +228,15 @@ export function UploadItemCard({
               No preview
             </div>
           )}
-        </div>
+          {!isLocked ? (
+            <span
+              aria-hidden="true"
+              className="absolute inset-0 flex items-center justify-center bg-black/45 text-white opacity-0 transition-opacity duration-120 group-hover:opacity-100"
+            >
+              <Crop className="h-4 w-4" />
+            </span>
+          ) : null}
+        </button>
 
         {/* Inline Caption + Expandable Meta */}
         <div className="min-w-0 flex-1 space-y-1.5">
@@ -264,6 +282,20 @@ export function UploadItemCard({
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   Retry
+                </Button>
+              ) : null}
+
+              {!isLocked ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => onEditImage(item.id)}
+                  aria-label={`Edit or replace ${item.file.name}`}
+                  title="Edit or replace photo"
+                  className="h-9 w-9 text-muted-foreground hover:text-foreground sm:h-8 sm:w-8"
+                >
+                  <Crop className="h-3.5 w-3.5" aria-hidden="true" />
                 </Button>
               ) : null}
 

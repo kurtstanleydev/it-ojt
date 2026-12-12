@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 interface HourTimelineProps {
   initialPhotos: TimelinePhotoItem[];
   currentUserId: string;
+  isAdmin?: boolean;
   scope: TimelineScope;
   date: string;
   presetTags?: readonly string[];
@@ -26,6 +27,7 @@ interface HourTimelineProps {
 export function HourTimeline({
   initialPhotos,
   currentUserId,
+  isAdmin = false,
   scope,
   date,
   presetTags,
@@ -427,6 +429,7 @@ export function HourTimeline({
         photos={orderedPhotos}
         activeIndex={activeIndex}
         currentUserId={currentUserId}
+        isAdmin={isAdmin}
         presetTags={presetTags}
         onClose={() => setActivePhotoId(null)}
         onNavigate={(nextIndex) => {

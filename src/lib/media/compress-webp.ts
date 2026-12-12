@@ -36,7 +36,7 @@ export function isHeicFile(file: File): boolean {
   );
 }
 
-interface DecodedImageSource {
+export interface DecodedImageSource {
   source: CanvasImageSource;
   width: number;
   height: number;
@@ -73,7 +73,7 @@ async function encodeCanvasWithWasmWebp(
   return new Blob([buffer], { type: "image/webp" });
 }
 
-async function decodeWithImageElement(file: File): Promise<DecodedImageSource> {
+async function decodeWithImageElement(file: Blob): Promise<DecodedImageSource> {
   const objectUrl = URL.createObjectURL(file);
   return new Promise<DecodedImageSource>((resolve, reject) => {
     const img = new Image();
@@ -97,7 +97,8 @@ async function decodeWithImageElement(file: File): Promise<DecodedImageSource> {
   });
 }
 
-async function decodeImageFile(file: File): Promise<DecodedImageSource> {
+export async function decodeImageFile(file: Blob): Promise<DecodedImageSource> {
+  const fileName = file instanceof File ? file.name : "";
   if (typeof createImageBitmap === "function") {
     try {
       const bitmap = await createImageBitmap(file, {
@@ -117,7 +118,7 @@ async function decodeImageFile(file: File): Promise<DecodedImageSource> {
   try {
     return await decodeWithImageElement(file);
   } catch {
-    if (isHeicFile(file)) {
+    if (file instanceof File ? isHeicFile(file) : /\.(heic|heif)$/i.test(fileName)) {
       throw new UnsupportedImageFormatError(
         "HEIC photos cannot be processed in this browser. Upload directly from iOS Photos, or shoot/export as JPEG.",
       );
@@ -161,7 +162,7 @@ function drawToCanvas(
   return { canvas, ctx };
 }
 
-async function encodeCanvasToWebp(
+export async function encodeCanvasToWebp(
   canvas: HTMLCanvasElement,
   ctx: CanvasRenderingContext2D,
   quality: number,

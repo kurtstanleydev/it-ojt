@@ -1,6 +1,8 @@
 import "server-only";
 import { deleteR2Objects } from "@/lib/r2/delete";
 import { arePairedPhotoKeys } from "@/lib/r2/keys";
+import { presignPhotoReadBatch } from "@/lib/r2/presign";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { MANILA_UTC_OFFSET, toManilaDateParts } from "@/lib/time";
 import type { CommitPhotoInput } from "@/lib/validators/media";
@@ -17,8 +19,8 @@ export type CommitPhotoResult =
   | { ok: false; status: 400 | 403 | 500; error: string };
 
 export type UpdatePhotoResult =
-  | { ok: true; photo: PhotoRow }
-  | { ok: false; status: 400 | 404 | 500; error: string };
+  | { ok: true; photo: PhotoRow; thumbUrl?: string; fullUrl?: string }
+  | { ok: false; status: 400 | 403 | 404 | 500; error: string };
 
 export type DeletePhotoResult =
   | { ok: true; deletedId: string }
@@ -115,6 +117,7 @@ export async function updatePhotoRecord(
   userId: string,
   photoId: string,
   input: UpdatePhotoInput,
+  isAdmin = false,
 ): Promise<UpdatePhotoResult> {
   const patch: Database["public"]["Tables"]["photos"]["Update"] = {};
 
@@ -134,6 +137,107 @@ export async function updatePhotoRecord(
     patch.log_date = logDate;
     patch.captured_hour = capturedHour;
   }
+
+  if (input.replacement) {
+    const { r2Key, thumbR2Key, width, height, sizeBytes, mimeType } =
+      input.replacement;
+
+    if (!arePairedPhotoKeys(userId, r2Key, thumbR2Key)) {
+      return {
+        ok: false,
+        status: 403,
+        error: "Replacement photo keys do not match your account.",
+      };
+    }
+
+    const supabase = await createServerSupabaseClient();
+    const { data: existing, error: fetchError } = await supabase
+      .from("photos")
+      .select("id, r2_key, thumb_r2_key, status")
+      .eq("id", photoId)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (fetchError) {
+      console.error("Failed loading photo for replacement:", fetchError.message);
+      await deleteR2Objects([r2Key, thumbR2Key]).catch(() => undefined);
+      return { ok: false, status: 500, error: "Unable to update photo details." };
+    }
+
+    if (!existing) {
+      await deleteR2Objects([r2Key, thumbR2Key]).catch(() => undefined);
+      return {
+        ok: false,
+        status: 404,
+        error: "Photo not found or you do not have permission to edit it.",
+      };
+    }
+
+    const nowIso = new Date().toISOString();
+    patch.r2_key = r2Key;
+    patch.thumb_r2_key = thumbR2Key;
+    patch.width = width ?? null;
+    patch.height = height ?? null;
+    patch.size_bytes = sizeBytes;
+    patch.mime_type = mimeType;
+    patch.status = isAdmin ? "approved" : "pending";
+    patch.reviewed_by = isAdmin ? userId : null;
+    patch.reviewed_at = isAdmin ? nowIso : null;
+    patch.review_note = "";
+
+    const admin = createAdminSupabaseClient();
+    const { data: updated, error: updateError } = await admin
+      .from("photos")
+      .update(patch)
+      .eq("id", photoId)
+      .eq("user_id", userId)
+      .select("*")
+      .maybeSingle();
+
+    if (updateError || !updated) {
+      console.error("Failed replacing photo record:", updateError?.message);
+      if (updateError?.code !== "23505") {
+        await deleteR2Objects([r2Key, thumbR2Key]).catch(() => undefined);
+      }
+      return {
+        ok: false,
+        status: updateError ? 500 : 404,
+        error: updateError
+          ? "Unable to save replacement photo."
+          : "Photo not found or you do not have permission to edit it.",
+      };
+    }
+
+    const oldKeys = [existing.r2_key, existing.thumb_r2_key].filter(
+      (key) => key !== updated.r2_key && key !== updated.thumb_r2_key,
+    );
+    if (oldKeys.length > 0) {
+      try {
+        await deleteR2Objects(oldKeys);
+      } catch (cleanupError) {
+        console.error(
+          "Old storage object cleanup failed after photo replacement (will be swept by daily cron):",
+          cleanupError,
+        );
+      }
+    }
+
+    let thumbUrl: string | undefined;
+    let fullUrl: string | undefined;
+    try {
+      const signed = await presignPhotoReadBatch([
+        updated.thumb_r2_key,
+        updated.r2_key,
+      ]);
+      thumbUrl = signed[updated.thumb_r2_key];
+      fullUrl = signed[updated.r2_key];
+    } catch (signError) {
+      console.error("Failed signing replacement photo URLs:", signError);
+    }
+
+    return { ok: true, photo: updated, thumbUrl, fullUrl };
+  }
+
   if (input.resubmit) {
     patch.status = "pending";
     patch.review_note = "";

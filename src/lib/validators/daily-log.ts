@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_FULL_IMAGE_BYTES } from "@/lib/validators/media";
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_VALUE_REGEX = /^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/;
@@ -77,6 +78,19 @@ export const upsertDailyLogSchema = z.object({
     .default(""),
 });
 
+export const photoReplacementSchema = z.object({
+  r2Key: z.string().trim().min(1).max(256),
+  thumbR2Key: z.string().trim().min(1).max(256),
+  width: z.number().int().positive().max(20000).nullable().optional(),
+  height: z.number().int().positive().max(20000).nullable().optional(),
+  sizeBytes: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_FULL_IMAGE_BYTES, "Image size exceeds 5 MB limit."),
+  mimeType: z.literal("image/webp").default("image/webp"),
+});
+
 export const updatePhotoSchema = z.object({
   caption: z
     .string()
@@ -111,6 +125,7 @@ export const updatePhotoSchema = z.object({
     )
     .optional(),
   resubmit: z.boolean().optional(),
+  replacement: photoReplacementSchema.optional(),
 });
 
 export const bulkUpdatePhotosSchema = z
@@ -161,6 +176,7 @@ export const bulkDeletePhotosSchema = z.object({
 });
 
 export type UpsertDailyLogInput = z.infer<typeof upsertDailyLogSchema>;
+export type PhotoReplacementInput = z.infer<typeof photoReplacementSchema>;
 export type UpdatePhotoInput = z.infer<typeof updatePhotoSchema>;
 export type BulkUpdatePhotosInput = z.infer<typeof bulkUpdatePhotosSchema>;
 export type BulkDeletePhotosInput = z.infer<typeof bulkDeletePhotosSchema>;

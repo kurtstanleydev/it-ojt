@@ -1,5 +1,6 @@
 import {
   compressPhotoToWebp,
+  isHeicFile,
   UnsupportedImageFormatError,
 } from "@/lib/media/compress-webp";
 import { createClient } from "@/lib/supabase/client";
@@ -140,4 +141,118 @@ export async function executePhotoItemUpload(params: {
     onPatch(item.id, { status: "error", errorMessage: message });
     return false;
   }
+}
+
+export interface UploadedPhotoReplacement {
+  r2Key: string;
+  thumbR2Key: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+  mimeType: "image/webp";
+}
+
+export async function uploadPhotoReplacement(params: {
+  file: File;
+  logDate: string;
+  signal?: AbortSignal;
+}): Promise<UploadedPhotoReplacement> {
+  const { file, logDate, signal } = params;
+  const compressed = await compressPhotoToWebp(file);
+  if (signal?.aborted) {
+    throw new Error("Photo upload cancelled.");
+  }
+
+  const presignRes = await fetch("/api/uploads/presign", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      logDate,
+      fullSizeBytes: compressed.fullSizeBytes,
+      thumbSizeBytes: compressed.thumbSizeBytes,
+      mimeType: "image/webp",
+    }),
+    signal,
+  });
+
+  const presignData = (await presignRes.json()) as PresignApiResponse;
+  if (!presignRes.ok) {
+    throw new Error(presignData.error ?? "Unable to prepare photo upload.");
+  }
+
+  if (signal?.aborted) {
+    throw new Error("Photo upload cancelled.");
+  }
+
+  const supabase = createClient();
+  const [fullPut, thumbPut] = await Promise.all([
+    supabase.storage
+      .from(presignData.bucket)
+      .uploadToSignedUrl(
+        presignData.r2Key,
+        presignData.fullUploadToken,
+        compressed.fullBlob,
+        { contentType: "image/webp" },
+      ),
+    supabase.storage
+      .from(presignData.bucket)
+      .uploadToSignedUrl(
+        presignData.thumbR2Key,
+        presignData.thumbUploadToken,
+        compressed.thumbBlob,
+        { contentType: "image/webp" },
+      ),
+  ]);
+
+  if (fullPut.error || thumbPut.error) {
+    throw new Error(
+      "Photo upload was interrupted. Check your connection and retry.",
+    );
+  }
+
+  return {
+    r2Key: presignData.r2Key,
+    thumbR2Key: presignData.thumbR2Key,
+    width: compressed.width,
+    height: compressed.height,
+    sizeBytes: compressed.fullSizeBytes,
+    mimeType: "image/webp",
+  };
+}
+
+export async function prepareUploadQueueItems(
+  files: File[],
+  fallbackDate: string | null,
+): Promise<{
+  prepared: UploadQueueItem[];
+  createdUrls: Array<{ id: string; url: string }>;
+}> {
+  const { extractPhotoCaptureTime } = await import("@/lib/media/exif");
+  const createdUrls: Array<{ id: string; url: string }> = [];
+  const prepared = await Promise.all(
+    files.map(async (file): Promise<UploadQueueItem> => {
+      const id = crypto.randomUUID();
+      const extracted = await extractPhotoCaptureTime(file);
+      let previewUrl: string | null = null;
+      if (!isHeicFile(file)) {
+        previewUrl = URL.createObjectURL(file);
+        createdUrls.push({ id, url: previewUrl });
+      }
+      const useFallbackDate = extracted.source !== "exif" && fallbackDate;
+      return {
+        id,
+        file,
+        previewUrl,
+        logDate: useFallbackDate ? fallbackDate : extracted.logDate,
+        timeValue: extracted.timeValue,
+        timeSource: useFallbackDate ? "manual" : extracted.source,
+        caption: "",
+        tags: [],
+        status: "ready",
+        errorMessage: null,
+        compressedSizeBytes: null,
+      };
+    }),
+  );
+  return { prepared, createdUrls };
 }

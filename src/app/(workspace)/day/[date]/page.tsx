@@ -378,6 +378,7 @@ export default async function DayDetailPage({
             key={`${date}-${scope}-${resolvedMemberId ?? "all"}`}
             initialPhotos={data.allPhotos}
             currentUserId={user.id}
+            isAdmin={profile.role === "admin"}
             scope={scope}
             date={date}
             presetTags={settings.preset_tags}

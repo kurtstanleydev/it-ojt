@@ -26,31 +26,31 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   const parsed = updatePhotoSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? "Invalid photo update." },
-      { status: 400 },
-    );
+    const msg = parsed.error.issues[0]?.message ?? "Invalid photo update.";
+    return NextResponse.json({ error: msg }, { status: 400 });
   }
 
-  const result = await updatePhotoRecord(auth.user.id, parsedId.data, parsed.data);
-  if (!result.ok) {
-    return NextResponse.json({ error: result.error }, { status: result.status });
-  }
-  return NextResponse.json({ photo: result.photo }, { status: 200 });
+  const res = await updatePhotoRecord(
+    auth.user.id,
+    parsedId.data,
+    parsed.data,
+    auth.profile.role === "admin",
+  );
+  if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+  return NextResponse.json(
+    { photo: res.photo, thumbUrl: res.thumbUrl, fullUrl: res.fullUrl },
+    { status: 200 },
+  );
 }
 
 export async function DELETE(_request: Request, context: RouteContext) {
   const auth = await requireApiWorkspaceMember();
   if (!auth.ok) return auth.response;
-
   const parsedId = photoIdParamSchema.safeParse((await context.params).id);
   if (!parsedId.success) {
     return NextResponse.json({ error: "Invalid photo ID." }, { status: 400 });
   }
-
-  const result = await deletePhotoRecord(auth.user.id, parsedId.data);
-  if (!result.ok) {
-    return NextResponse.json({ error: result.error }, { status: result.status });
-  }
-  return NextResponse.json({ deletedId: result.deletedId }, { status: 200 });
+  const res = await deletePhotoRecord(auth.user.id, parsedId.data);
+  if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+  return NextResponse.json({ deletedId: res.deletedId }, { status: 200 });
 }

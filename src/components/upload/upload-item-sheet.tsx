@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Crop,
   Plus,
   RotateCcw,
   Trash2,
@@ -40,6 +41,7 @@ interface UploadItemSheetProps {
       >
     >,
   ) => void;
+  onEditImage: (id: string) => void;
   onCopyNoteToAll: (caption: string) => void;
   onRemove: (id: string) => void;
   onRetry: (id: string) => void;
@@ -62,6 +64,7 @@ export function UploadItemSheet({
   onClose,
   onNavigate,
   onUpdate,
+  onEditImage,
   onCopyNoteToAll,
   onRemove,
   onRetry,
@@ -253,6 +256,15 @@ export function UploadItemSheet({
                 <Check className="h-3 w-3" aria-hidden="true" />
                 Saved
               </span>
+            ) : !isLocked ? (
+              <button
+                type="button"
+                onClick={() => onEditImage(item.id)}
+                className="absolute right-2 bottom-2 inline-flex h-8 items-center gap-1.5 rounded-full border border-white/20 bg-zinc-950/75 px-3 text-xs font-medium text-white backdrop-blur-md transition-opacity active:opacity-80"
+              >
+                <Crop className="h-3.5 w-3.5" aria-hidden="true" />
+                Edit photo
+              </button>
             ) : null}
           </div>
 
