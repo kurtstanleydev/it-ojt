@@ -44,7 +44,8 @@ export async function deleteR2Objects(keys: string[]): Promise<R2DeleteResult> {
   return { deleted, errors };
 }
 
-export async function listOldInternObjects(
+export async function listOldStorageObjectsByPrefix(
+  prefix: "interns/" | "feed/",
   olderThanHours = 24,
   now: Date = new Date(),
 ): Promise<string[]> {
@@ -57,14 +58,14 @@ export async function listOldInternObjects(
 
   while (true) {
     const { data, error } = await admin.storage.from(bucket).listV2({
-      prefix: "interns/",
+      prefix,
       limit: 1000,
       cursor,
     });
 
     if (error || !data) {
       throw new Error(
-        `Failed to list storage objects for cleanup: ${error?.message ?? "unknown"}`,
+        `Failed to list storage objects (${prefix}) for cleanup: ${error?.message ?? "unknown"}`,
       );
     }
 
@@ -82,4 +83,11 @@ export async function listOldInternObjects(
   }
 
   return oldKeys;
+}
+
+export async function listOldInternObjects(
+  olderThanHours = 24,
+  now: Date = new Date(),
+): Promise<string[]> {
+  return listOldStorageObjectsByPrefix("interns/", olderThanHours, now);
 }

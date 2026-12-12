@@ -50,7 +50,7 @@ export const commitPhotoSchema = z.object({
       (val) => TZ_OFFSET_SUFFIX_REGEX.test(val) && !Number.isNaN(Date.parse(val)),
       "Invalid capturedAt timestamp (timezone offset required).",
     ),
-  caption: z.string().trim().max(500, "Caption is too long.").default(""),
+  caption: z.string().trim().max(1000, "Note must be 1,000 characters or fewer.").default(""),
   tags: z
     .array(z.string().trim().min(1).max(32))
     .max(10, "Maximum of 10 tags per photo.")
@@ -88,6 +88,20 @@ export const signMediaSchema = z.object({
 
 export const photoIdParamSchema = z.string().uuid("Invalid photo ID.");
 
+export const reviewPhotosSchema = z.object({
+  photoIds: z
+    .array(z.string().uuid("Invalid photo ID."))
+    .min(1, "Select at least one photo.")
+    .max(100, "Maximum of 100 photos per review action."),
+  decision: z.enum(["approved", "rejected"]),
+  reviewNote: z
+    .string()
+    .trim()
+    .max(400, "Review note must be 400 characters or fewer.")
+    .default(""),
+});
+
 export type PresignUploadInput = z.infer<typeof presignUploadSchema>;
 export type CommitPhotoInput = z.infer<typeof commitPhotoSchema>;
 export type SignMediaInput = z.infer<typeof signMediaSchema>;
+export type ReviewPhotosInput = z.infer<typeof reviewPhotosSchema>;

@@ -81,7 +81,7 @@ export const updatePhotoSchema = z.object({
   caption: z
     .string()
     .trim()
-    .max(500, "Caption must be 500 characters or fewer.")
+    .max(1000, "Photo note must be 1,000 characters or fewer.")
     .optional(),
   tags: z
     .array(z.string().trim().min(1).max(32))
@@ -110,6 +110,7 @@ export const updatePhotoSchema = z.object({
       "Invalid capture timestamp (timezone offset required).",
     )
     .optional(),
+  resubmit: z.boolean().optional(),
 });
 
 export type UpsertDailyLogInput = z.infer<typeof upsertDailyLogSchema>;

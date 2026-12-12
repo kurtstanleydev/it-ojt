@@ -9,6 +9,9 @@ export type Json =
 export type ProfileRole = "admin" | "member";
 export type ShareScopeType = "intern" | "team";
 export type AccentPreset = "cobalt" | "slate" | "emerald" | "amber" | "violet";
+export type PhotoApprovalStatus = "pending" | "approved" | "rejected";
+export type FeedReactionType = "like" | "heart" | "laugh" | "fire";
+export type FeedPostVisibility = "team" | "admins" | "only_me";
 
 export interface Database {
   public: {
@@ -147,6 +150,10 @@ export interface Database {
           height: number | null;
           size_bytes: number;
           mime_type: string;
+          status: PhotoApprovalStatus;
+          reviewed_by: string | null;
+          reviewed_at: string | null;
+          review_note: string;
           created_at: string;
         };
         Insert: {
@@ -163,6 +170,10 @@ export interface Database {
           height?: number | null;
           size_bytes: number;
           mime_type?: string;
+          status?: PhotoApprovalStatus;
+          reviewed_by?: string | null;
+          reviewed_at?: string | null;
+          review_note?: string;
           created_at?: string;
         };
         Update: {
@@ -179,11 +190,204 @@ export interface Database {
           height?: number | null;
           size_bytes?: number;
           mime_type?: string;
+          status?: PhotoApprovalStatus;
+          reviewed_by?: string | null;
+          reviewed_at?: string | null;
+          review_note?: string;
           created_at?: string;
         };
         Relationships: [
           {
             foreignKeyName: "photos_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "photos_reviewed_by_fkey";
+            columns: ["reviewed_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      feed_posts: {
+        Row: {
+          id: string;
+          user_id: string;
+          body: string;
+          visibility: FeedPostVisibility;
+          posted_at: string;
+          edited_at: string | null;
+          is_pinned: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          body?: string;
+          visibility?: FeedPostVisibility;
+          posted_at?: string;
+          edited_at?: string | null;
+          is_pinned?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          body?: string;
+          visibility?: FeedPostVisibility;
+          posted_at?: string;
+          edited_at?: string | null;
+          is_pinned?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "feed_posts_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      feed_post_media: {
+        Row: {
+          id: string;
+          post_id: string;
+          user_id: string;
+          r2_key: string;
+          thumb_r2_key: string;
+          width: number | null;
+          height: number | null;
+          size_bytes: number;
+          mime_type: string;
+          sort_order: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          post_id: string;
+          user_id: string;
+          r2_key: string;
+          thumb_r2_key: string;
+          width?: number | null;
+          height?: number | null;
+          size_bytes: number;
+          mime_type?: string;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          post_id?: string;
+          user_id?: string;
+          r2_key?: string;
+          thumb_r2_key?: string;
+          width?: number | null;
+          height?: number | null;
+          size_bytes?: number;
+          mime_type?: string;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "feed_post_media_post_id_fkey";
+            columns: ["post_id"];
+            isOneToOne: false;
+            referencedRelation: "feed_posts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "feed_post_media_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      feed_reactions: {
+        Row: {
+          post_id: string;
+          user_id: string;
+          reaction: FeedReactionType;
+          created_at: string;
+        };
+        Insert: {
+          post_id: string;
+          user_id: string;
+          reaction?: FeedReactionType;
+          created_at?: string;
+        };
+        Update: {
+          post_id?: string;
+          user_id?: string;
+          reaction?: FeedReactionType;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "feed_reactions_post_id_fkey";
+            columns: ["post_id"];
+            isOneToOne: false;
+            referencedRelation: "feed_posts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "feed_reactions_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      feed_comments: {
+        Row: {
+          id: string;
+          post_id: string;
+          user_id: string;
+          body: string;
+          edited_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          post_id: string;
+          user_id: string;
+          body: string;
+          edited_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          post_id?: string;
+          user_id?: string;
+          body?: string;
+          edited_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "feed_comments_post_id_fkey";
+            columns: ["post_id"];
+            isOneToOne: false;
+            referencedRelation: "feed_posts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "feed_comments_user_id_fkey";
             columns: ["user_id"];
             isOneToOne: false;
             referencedRelation: "profiles";

@@ -3,16 +3,26 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import {
+  arePairedFeedKeys,
   arePairedPhotoKeys,
+  buildFeedObjectKeys,
   buildPhotoObjectKeys,
+  isOwnedFeedKey,
   isOwnedPhotoKey,
 } from "./keys";
 import { getFlooredSigningDate } from "./presign";
+import {
+  createFeedCommentSchema,
+  createFeedPostSchema,
+  presignFeedMediaSchema,
+  toggleFeedReactionSchema,
+} from "@/lib/validators/feed";
 import {
   commitPhotoSchema,
   MAX_FULL_IMAGE_BYTES,
   MAX_THUMB_IMAGE_BYTES,
   presignUploadSchema,
+  reviewPhotosSchema,
   signMediaSchema,
 } from "@/lib/validators/media";
 
@@ -164,6 +174,100 @@ describe("media Zod validators", () => {
       signMediaSchema.safeParse({
         photoIds: ["not-a-uuid"],
       }).success,
+    ).toBe(false);
+  });
+
+  it("validates reviewPhotosSchema decisions and limits", () => {
+    expect(
+      reviewPhotosSchema.safeParse({
+        photoIds: [PHOTO_ID],
+        decision: "approved",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      reviewPhotosSchema.safeParse({
+        photoIds: [PHOTO_ID],
+        decision: "rejected",
+        reviewNote: "Photo is blurry, please retake.",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      reviewPhotosSchema.safeParse({
+        photoIds: [],
+        decision: "approved",
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("feed storage keys and validators", () => {
+  it("builds deterministic feed object keys under feed/{userId}/{YYYY-MM}/ and blocks cross-user or interns/ spoofing", () => {
+    const keys = buildFeedObjectKeys(USER_A, "2026-12", PHOTO_ID);
+    expect(keys).toEqual({
+      r2Key: `feed/${USER_A}/2026-12/${PHOTO_ID}.webp`,
+      thumbR2Key: `feed/${USER_A}/2026-12/${PHOTO_ID}_thumb.webp`,
+    });
+    expect(isOwnedFeedKey(USER_A, keys.r2Key, "full")).toBe(true);
+    expect(isOwnedFeedKey(USER_A, keys.thumbR2Key, "thumb")).toBe(true);
+    expect(arePairedFeedKeys(USER_A, keys.r2Key, keys.thumbR2Key)).toBe(true);
+
+    // Cross-user, wrong namespace, and mismatched pairs must be rejected
+    expect(isOwnedFeedKey(USER_B, keys.r2Key, "full")).toBe(false);
+    expect(
+      isOwnedFeedKey(
+        USER_A,
+        `interns/${USER_A}/2026-12/2026-12-10/${PHOTO_ID}.webp`,
+        "full",
+      ),
+    ).toBe(false);
+    const other = buildFeedObjectKeys(USER_A, "2026-12", OTHER_PHOTO_ID);
+    expect(arePairedFeedKeys(USER_A, keys.r2Key, other.thumbR2Key)).toBe(false);
+  });
+
+  it("validates free-form feed posts, reactions, comments, and media presign", () => {
+    expect(
+      createFeedPostSchema.safeParse({ body: "Lunch break!", media: [] }).success,
+    ).toBe(true);
+    expect(
+      createFeedPostSchema.safeParse({ body: "   ", media: [] }).success,
+    ).toBe(false);
+
+    const feedKeys = buildFeedObjectKeys(USER_A, "2026-12", PHOTO_ID);
+    expect(
+      createFeedPostSchema.safeParse({
+        body: "",
+        media: [
+          {
+            r2Key: feedKeys.r2Key,
+            thumbR2Key: feedKeys.thumbR2Key,
+            sizeBytes: 120_000,
+          },
+        ],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      presignFeedMediaSchema.safeParse({
+        fullSizeBytes: 250_000,
+        thumbSizeBytes: 30_000,
+        mimeType: "image/webp",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      toggleFeedReactionSchema.safeParse({ reaction: "fire" }).success,
+    ).toBe(true);
+    expect(
+      toggleFeedReactionSchema.safeParse({ reaction: "angry" }).success,
+    ).toBe(false);
+
+    expect(
+      createFeedCommentSchema.safeParse({ body: "Nice!" }).success,
+    ).toBe(true);
+    expect(
+      createFeedCommentSchema.safeParse({ body: "   " }).success,
     ).toBe(false);
   });
 });

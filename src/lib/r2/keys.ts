@@ -3,8 +3,11 @@ import "server-only";
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
+const YEAR_MONTH_REGEX = /^(\d{4})-(\d{2})$/;
 const KEY_PARTS_REGEX =
   /^interns\/([0-9a-f-]{36})\/(\d{4}-\d{2})\/(\d{4}-\d{2}-\d{2})\/([0-9a-f-]{36})(_thumb)?\.webp$/i;
+const FEED_KEY_PARTS_REGEX =
+  /^feed\/([0-9a-f-]{36})\/(\d{4}-\d{2})\/([0-9a-f-]{36})(_thumb)?\.webp$/i;
 
 export interface PhotoObjectKeys {
   r2Key: string;
@@ -73,6 +76,71 @@ export function arePairedPhotoKeys(
   if (
     !isOwnedPhotoKey(userId, r2Key, "full") ||
     !isOwnedPhotoKey(userId, thumbR2Key, "thumb")
+  ) {
+    return false;
+  }
+
+  return r2Key.replace(/\.webp$/i, "_thumb.webp") === thumbR2Key;
+}
+
+export function buildFeedObjectKeys(
+  userId: string,
+  yearMonth: string,
+  mediaId: string,
+): PhotoObjectKeys {
+  if (!UUID_REGEX.test(userId)) {
+    throw new RangeError("Invalid userId UUID for feed object key.");
+  }
+  if (!UUID_REGEX.test(mediaId)) {
+    throw new RangeError("Invalid mediaId UUID for feed object key.");
+  }
+  if (!YEAR_MONTH_REGEX.test(yearMonth)) {
+    throw new RangeError("Invalid YYYY-MM yearMonth for feed object key.");
+  }
+
+  const stem = `feed/${userId}/${yearMonth}/${mediaId}`;
+  return {
+    r2Key: `${stem}.webp`,
+    thumbR2Key: `${stem}_thumb.webp`,
+  };
+}
+
+export function isOwnedFeedKey(
+  userId: string,
+  key: string,
+  kind: "full" | "thumb",
+): boolean {
+  if (!UUID_REGEX.test(userId) || key.includes("..")) {
+    return false;
+  }
+
+  const match = FEED_KEY_PARTS_REGEX.exec(key);
+  if (!match) {
+    return false;
+  }
+
+  const [, keyUserId, yearMonth, mediaId, thumbSuffix] = match;
+  if (!keyUserId || !yearMonth || !mediaId) {
+    return false;
+  }
+  if (keyUserId.toLowerCase() !== userId.toLowerCase()) {
+    return false;
+  }
+  if (!UUID_REGEX.test(mediaId)) {
+    return false;
+  }
+
+  return kind === "thumb" ? thumbSuffix === "_thumb" : thumbSuffix === undefined;
+}
+
+export function arePairedFeedKeys(
+  userId: string,
+  r2Key: string,
+  thumbR2Key: string,
+): boolean {
+  if (
+    !isOwnedFeedKey(userId, r2Key, "full") ||
+    !isOwnedFeedKey(userId, thumbR2Key, "thumb")
   ) {
     return false;
   }

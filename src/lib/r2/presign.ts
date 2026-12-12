@@ -1,7 +1,10 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { getStorageBucketName } from "@/lib/env";
-import { buildPhotoObjectKeys } from "@/lib/r2/keys";
+import {
+  buildFeedObjectKeys,
+  buildPhotoObjectKeys,
+} from "@/lib/r2/keys";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
 export const UPLOAD_PRESIGN_TTL_SECONDS = 300;
@@ -139,6 +142,48 @@ export async function presignPhotoUpload(
   return {
     bucket,
     photoId,
+    r2Key,
+    thumbR2Key,
+    fullUploadUrl: fullRes.data.signedUrl,
+    thumbUploadUrl: thumbRes.data.signedUrl,
+    fullUploadToken: fullRes.data.token,
+    thumbUploadToken: thumbRes.data.token,
+    expiresInSeconds: UPLOAD_PRESIGN_TTL_SECONDS,
+  };
+}
+
+export async function presignFeedMediaUpload(request: {
+  userId: string;
+  yearMonth: string;
+}): Promise<PresignUploadResponse> {
+  const bucket = getStorageBucketName();
+  const admin = createAdminSupabaseClient();
+  const mediaId = randomUUID();
+  const { r2Key, thumbR2Key } = buildFeedObjectKeys(
+    request.userId,
+    request.yearMonth,
+    mediaId,
+  );
+
+  const [fullRes, thumbRes] = await Promise.all([
+    admin.storage.from(bucket).createSignedUploadUrl(r2Key),
+    admin.storage.from(bucket).createSignedUploadUrl(thumbR2Key),
+  ]);
+
+  if (fullRes.error || !fullRes.data) {
+    throw new Error(
+      `Failed to create signed upload URL for feed image: ${fullRes.error?.message ?? "unknown"}`,
+    );
+  }
+  if (thumbRes.error || !thumbRes.data) {
+    throw new Error(
+      `Failed to create signed upload URL for feed thumbnail: ${thumbRes.error?.message ?? "unknown"}`,
+    );
+  }
+
+  return {
+    bucket,
+    photoId: mediaId,
     r2Key,
     thumbR2Key,
     fullUploadUrl: fullRes.data.signedUrl,
