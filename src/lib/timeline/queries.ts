@@ -22,7 +22,7 @@ const POSTGREST_PAGE_SIZE = 1000;
 const DAILY_LOG_COLUMNS =
   "id, user_id, log_date, time_in, time_out, break_minutes, rendered_hours, summary";
 const PHOTO_TIMELINE_COLUMNS =
-  "id, user_id, r2_key, thumb_r2_key, captured_at, log_date, captured_hour, caption, tags, width, height, size_bytes";
+  "id, user_id, r2_key, thumb_r2_key, captured_at, log_date, captured_hour, caption, tags, width, height, size_bytes, status, review_note";
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -66,7 +66,7 @@ export interface WorkspaceMemberSummary {
 }
 
 export type TimelineScope = "mine" | "team";
-export type TimelineViewMode = "month" | "week";
+export type TimelineViewMode = "month" | "week" | "folders";
 
 export interface TimelineQueryParams {
   currentUserId: string;
@@ -209,6 +209,9 @@ export async function getTimelinePageData(
         .order("captured_at", { ascending: true })
         .order("id", { ascending: true })
         .range(from, to);
+      if (scope === "team") {
+        query = query.eq("status", "approved");
+      }
       if (filteredUserId) {
         query = query.eq("user_id", filteredUserId);
       }
@@ -232,6 +235,9 @@ export async function getTimelinePageData(
             .lte("log_date", range.monthEnd)
             .order("id", { ascending: true })
             .range(from, to);
+          if (scope === "team") {
+            query = query.eq("status", "approved");
+          }
           if (filteredUserId) {
             query = query.eq("user_id", filteredUserId);
           }
@@ -377,6 +383,9 @@ export async function getDayDetailPageData(params: {
     .order("captured_hour", { ascending: true })
     .order("captured_at", { ascending: true });
 
+  if (scope === "team") {
+    photosQuery = photosQuery.eq("status", "approved");
+  }
   if (filteredUserId) {
     logsQuery =
       filteredUserId === currentUserId

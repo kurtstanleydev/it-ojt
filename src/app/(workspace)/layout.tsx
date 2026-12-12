@@ -5,6 +5,7 @@ import {
   getAuthenticatedUser,
   getAuthUserAndProfile,
 } from "@/lib/auth/session";
+import { getPendingReviewCount } from "@/lib/photos/review-service";
 import { getOjtWeekNumber, getTodayInManila } from "@/lib/time";
 import { summarizeOjtProgress } from "@/lib/timeline/grouping";
 import { getInternTotalRenderedHours } from "@/lib/timeline/queries";
@@ -24,19 +25,25 @@ export default async function WorkspaceLayout({
     redirect("/login");
   }
 
-  const [{ profile, profileError }, totalRendered, settings] = await Promise.all([
-    getAuthUserAndProfile(),
-    getInternTotalRenderedHours(user.id),
-    getPublicWorkspaceSettings(),
-  ]);
+  const [{ profile, profileError }, totalRendered, settings, rawPendingCount] =
+    await Promise.all([
+      getAuthUserAndProfile(),
+      getInternTotalRenderedHours(user.id),
+      getPublicWorkspaceSettings(),
+      getPendingReviewCount(),
+    ]);
 
   if (profileError) {
-    throw new Error("Unable to load your workspace profile right now. Please refresh.");
+    throw new Error(
+      "Unable to load your workspace profile right now. Please refresh.",
+    );
   }
 
   if (!profile) {
     redirect("/onboarding");
   }
+
+  const pendingReviewCount = profile.role === "admin" ? rawPendingCount : 0;
 
   const progress = summarizeOjtProgress(
     totalRendered,
@@ -55,6 +62,7 @@ export default async function WorkspaceLayout({
         progress={progress}
         currentOjtWeek={currentOjtWeek}
         todayManila={todayManila}
+        pendingReviewCount={pendingReviewCount}
       >
         {children}
       </WorkspaceNav>

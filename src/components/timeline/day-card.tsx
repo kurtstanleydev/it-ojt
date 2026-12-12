@@ -28,9 +28,7 @@ export function DayCard({
   const params = new URLSearchParams();
   if (scope === "team") {
     params.set("scope", "team");
-    if (memberId) {
-      params.set("member", memberId);
-    }
+    if (memberId) params.set("member", memberId);
   }
   const query = params.toString();
   const href = query ? `/day/${day.date}?${query}` : `/day/${day.date}`;
@@ -43,6 +41,14 @@ export function DayCard({
   const firstShift = day.logs.find((log) => log.time_in && log.time_out);
   const isEmpty = day.logs.length === 0 && day.photoCount === 0;
   const isToday = todayManila === day.date;
+  const pendingCount =
+    scope === "mine"
+      ? day.photos.filter((p) => p.status === "pending").length
+      : 0;
+  const rejectedCount =
+    scope === "mine"
+      ? day.photos.filter((p) => p.status === "rejected").length
+      : 0;
 
   const shiftLabel =
     scope === "team" && day.logs.length > 1
@@ -61,15 +67,27 @@ export function DayCard({
   return (
     <Link
       href={href}
-      className="group -mx-2 block rounded-md px-2 py-3.5 transition-colors duration-120 active:bg-subtle/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:py-4 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle/55"
+      className="group block px-4 py-3.5 transition-colors duration-120 active:bg-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5 sm:py-4 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle/40"
     >
-      <div className="flex items-baseline justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-          <h3 className="text-[15px] font-semibold tracking-[-0.015em] text-foreground sm:text-[14px] sm:tracking-[-0.01em]">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <h3 className="text-[14.5px] font-semibold tracking-[-0.015em] text-foreground sm:text-[14px]">
             {formatDayHeading(day.date)}
           </h3>
           {isToday ? (
-            <span className="text-xs font-medium text-primary">Today</span>
+            <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10.5px] font-semibold text-primary">
+              Today
+            </span>
+          ) : null}
+          {pendingCount > 0 ? (
+            <span className="rounded-full bg-amber-500/12 px-2 py-0.5 font-mono text-[10.5px] font-medium text-amber-700 dark:bg-amber-400/15 dark:text-amber-300 tabular-nums">
+              {pendingCount} pending
+            </span>
+          ) : null}
+          {rejectedCount > 0 ? (
+            <span className="rounded-full bg-destructive/10 px-2 py-0.5 font-mono text-[10.5px] font-medium text-destructive tabular-nums">
+              {rejectedCount} needs edit
+            </span>
           ) : null}
           {shiftLabel ? (
             <span className="hidden font-mono text-xs text-muted-foreground tabular-nums sm:inline">
@@ -78,22 +96,17 @@ export function DayCard({
           ) : null}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 font-mono text-xs text-muted-foreground tabular-nums sm:gap-2">
-          <span className="font-semibold text-foreground sm:font-medium">
+        <div className="flex shrink-0 items-center gap-2 font-mono text-xs text-muted-foreground tabular-nums">
+          <span className="rounded-md bg-subtle/80 px-2 py-0.5 font-semibold text-foreground">
             {day.renderedHours.toFixed(1)}h
           </span>
           {day.photoCount > 0 ? (
-            <>
-              <span aria-hidden="true" className="hidden sm:inline">
-                ·
-              </span>
-              <span className="hidden sm:inline">
-                {day.photoCount} photo{day.photoCount === 1 ? "" : "s"}
-              </span>
-            </>
+            <span className="hidden sm:inline">
+              {day.photoCount} photo{day.photoCount === 1 ? "" : "s"}
+            </span>
           ) : null}
           <ChevronRight
-            className="h-3.5 w-3.5 text-muted-foreground/55 transition-colors duration-120 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-foreground"
+            className="h-3.5 w-3.5 text-muted-foreground/55 transition-transform duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-foreground"
             aria-hidden="true"
           />
         </div>
@@ -115,13 +128,15 @@ export function DayCard({
           {firstSummary.summary}
         </p>
       ) : isEmpty ? (
-        <p className="mt-1 text-xs text-muted-foreground">No entries logged</p>
+        <p className="mt-1 text-xs text-muted-foreground/80">
+          No entries logged
+        </p>
       ) : null}
 
       {previewPhotos.length > 0 ? (
         <div
           className={cn(
-            "mt-2.5 grid gap-1.5 sm:mt-3 sm:grid-cols-4 sm:gap-2 md:grid-cols-5",
+            "mt-3 grid gap-1.5 sm:grid-cols-4 sm:gap-2 md:grid-cols-5",
             previewPhotos.length === 1
               ? "grid-cols-1"
               : previewPhotos.length === 2
@@ -139,7 +154,7 @@ export function DayCard({
               <div
                 key={photo.id}
                 className={cn(
-                  "relative overflow-hidden rounded-md border border-border/65 bg-subtle",
+                  "relative overflow-hidden rounded-lg bg-subtle ring-1 ring-inset ring-black/6 dark:ring-white/10",
                   previewPhotos.length === 1
                     ? "aspect-[16/9] sm:aspect-[4/3]"
                     : previewPhotos.length === 2
@@ -158,17 +173,17 @@ export function DayCard({
                   fallbackLabel="Photo"
                 />
                 {showMobileOverflow ? (
-                  <div className="absolute inset-0 flex items-center justify-center bg-zinc-950/60 font-mono text-xs font-semibold text-white tabular-nums sm:hidden">
+                  <div className="absolute inset-0 flex items-center justify-center bg-zinc-950/55 font-mono text-xs font-semibold text-white backdrop-blur-[2px] tabular-nums sm:hidden">
                     +{mobileOverflow}
                   </div>
                 ) : null}
                 {showTabletOverflow ? (
-                  <div className="absolute inset-0 hidden items-center justify-center bg-zinc-950/60 font-mono text-xs font-semibold text-white tabular-nums sm:flex md:hidden">
+                  <div className="absolute inset-0 hidden items-center justify-center bg-zinc-950/55 font-mono text-xs font-semibold text-white backdrop-blur-[2px] tabular-nums sm:flex md:hidden">
                     +{tabletOverflow}
                   </div>
                 ) : null}
                 {showDesktopOverflow ? (
-                  <div className="absolute inset-0 hidden items-center justify-center bg-zinc-950/60 font-mono text-xs font-semibold text-white tabular-nums md:flex">
+                  <div className="absolute inset-0 hidden items-center justify-center bg-zinc-950/55 font-mono text-xs font-semibold text-white backdrop-blur-[2px] tabular-nums md:flex">
                     +{desktopOverflow}
                   </div>
                 ) : null}

@@ -5,6 +5,7 @@ import {
   getMonthWeekSlices,
   getOjtWeekNumber,
 } from "@/lib/time";
+import type { PhotoApprovalStatus } from "@/types/database.types";
 
 export interface DailyLogSummaryItem {
   id: string;
@@ -31,6 +32,8 @@ export interface TimelinePhotoItem {
   width: number | null;
   height: number | null;
   size_bytes: number;
+  status?: PhotoApprovalStatus;
+  review_note?: string;
   authorName?: string;
   thumbUrl?: string;
   fullUrl?: string;
@@ -86,6 +89,19 @@ export interface OjtProgressSummary {
   remainingHours: number;
   percentComplete: number;
   isComplete: boolean;
+}
+
+export interface MonthFolderSummary {
+  yearMonth: string;
+  label: string;
+  dayCount: number;
+  renderedHours: number;
+  photoCount: number;
+  noteCount: number;
+  pendingCount: number;
+  rejectedCount: number;
+  previewThumbKeys: string[];
+  previewThumbUrls: string[];
 }
 
 const SHORT_MONTHS = [
@@ -383,5 +399,93 @@ export function groupPhotosByHour(
       photos: items.sort((a, b) =>
         a.captured_at < b.captured_at ? -1 : a.captured_at > b.captured_at ? 1 : 0,
       ),
+    }));
+}
+
+export function groupMonthFolders(
+  logs: Array<{ log_date: string; rendered_hours: number; summary: string }>,
+  photos: Array<{
+    log_date: string;
+    thumb_r2_key: string;
+    caption: string;
+    status?: PhotoApprovalStatus;
+  }>,
+  maxPreviewThumbs = 3,
+): MonthFolderSummary[] {
+  interface MutableFolder {
+    days: Set<string>;
+    renderedHours: number;
+    photoCount: number;
+    noteCount: number;
+    pendingCount: number;
+    rejectedCount: number;
+    previewThumbKeys: string[];
+  }
+
+  const byMonth = new Map<string, MutableFolder>();
+
+  function getOrCreate(yearMonth: string): MutableFolder {
+    let entry = byMonth.get(yearMonth);
+    if (!entry) {
+      entry = {
+        days: new Set<string>(),
+        renderedHours: 0,
+        photoCount: 0,
+        noteCount: 0,
+        pendingCount: 0,
+        rejectedCount: 0,
+        previewThumbKeys: [],
+      };
+      byMonth.set(yearMonth, entry);
+    }
+    return entry;
+  }
+
+  for (const log of logs) {
+    const ym = log.log_date.slice(0, 7);
+    const folder = getOrCreate(ym);
+    folder.days.add(log.log_date);
+    folder.renderedHours = roundHours(
+      folder.renderedHours + Number(log.rendered_hours),
+    );
+    if (log.summary.trim().length > 0) {
+      folder.noteCount += 1;
+    }
+  }
+
+  for (const photo of photos) {
+    const ym = photo.log_date.slice(0, 7);
+    const folder = getOrCreate(ym);
+    folder.days.add(photo.log_date);
+    folder.photoCount += 1;
+    if (photo.caption.trim().length > 0) {
+      folder.noteCount += 1;
+    }
+    if (photo.status === "pending") {
+      folder.pendingCount += 1;
+    } else if (photo.status === "rejected") {
+      folder.rejectedCount += 1;
+    }
+    if (
+      photo.thumb_r2_key &&
+      folder.previewThumbKeys.length < maxPreviewThumbs
+    ) {
+      folder.previewThumbKeys.push(photo.thumb_r2_key);
+    }
+  }
+
+  return [...byMonth.entries()]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([yearMonth, folder]) => ({
+      yearMonth,
+      label: formatMonthHeading(yearMonth),
+      dayCount: folder.days.size,
+      renderedHours: folder.renderedHours,
+      photoCount: folder.photoCount,
+      noteCount: folder.noteCount,
+      pendingCount: folder.pendingCount,
+      rejectedCount: folder.rejectedCount,
+      previewThumbKeys: folder.previewThumbKeys,
+      previewThumbUrls: [],
     }));
 }

@@ -1,14 +1,11 @@
 "use client";
 
 import {
-  CalendarDays,
-  FileText,
   Loader2,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
-  Settings,
-  Upload,
+  ShieldCheck,
 } from "lucide-react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -20,6 +17,11 @@ import {
   type ReactNode,
 } from "react";
 import { BrandMark } from "@/components/layout/brand-mark";
+import {
+  MOBILE_NAV_ITEMS,
+  MobileGlassDock,
+  MobileWorkspaceHeader,
+} from "@/components/layout/mobile-workspace-chrome";
 import { SidebarProgressWidget } from "@/components/layout/sidebar-progress-widget";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -35,6 +37,7 @@ interface WorkspaceShellProps {
   progress: OjtProgressSummary;
   currentOjtWeek: number | null;
   todayManila: string;
+  pendingReviewCount?: number;
   children: ReactNode;
 }
 
@@ -67,12 +70,9 @@ function getSidebarServerSnapshot(): boolean {
   return false;
 }
 
-const NAV_ITEMS = [
-  { href: "/", label: "Timeline", icon: CalendarDays },
-  { href: "/upload", label: "Upload", icon: Upload },
-  { href: "/reports", label: "Reports", icon: FileText },
-  { href: "/settings", label: "Settings", icon: Settings },
-] as const;
+type DesktopIconComponent =
+  | (typeof MOBILE_NAV_ITEMS)[number]["icon"]
+  | typeof ShieldCheck;
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -87,40 +87,30 @@ function getInitials(name: string): string {
   return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
 }
 
-function NavIcon({
+function DesktopNavIcon({
   icon: Icon,
   active,
-  mobile = false,
 }: {
-  icon: (typeof NAV_ITEMS)[number]["icon"];
-  active?: boolean;
-  mobile?: boolean;
+  icon: DesktopIconComponent;
+  active: boolean;
 }) {
   const { pending } = useLinkStatus();
   if (pending) {
     return (
       <Loader2
-        className={cn(
-          "shrink-0 animate-spin text-primary",
-          mobile ? "h-[19px] w-[19px]" : "h-4 w-4",
-        )}
+        className="h-4 w-4 shrink-0 animate-spin text-primary"
         aria-hidden="true"
       />
     );
   }
   return (
     <Icon
-      strokeWidth={mobile ? (active ? 2.15 : 1.7) : 1.9}
+      strokeWidth={1.9}
       className={cn(
-        "shrink-0 transition-colors duration-150",
-        mobile ? "h-[19px] w-[19px]" : "h-4 w-4",
+        "h-4 w-4 shrink-0 transition-colors duration-150",
         active
-          ? mobile
-            ? "text-primary"
-            : "text-foreground"
-          : mobile
-            ? "text-foreground/65"
-            : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-foreground",
+          ? "text-foreground"
+          : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-foreground",
       )}
       aria-hidden="true"
     />
@@ -135,6 +125,7 @@ export function WorkspaceNav({
   progress,
   currentOjtWeek,
   todayManila,
+  pendingReviewCount = 0,
   children,
 }: WorkspaceShellProps) {
   const pathname = usePathname();
@@ -193,7 +184,37 @@ export function WorkspaceNav({
     return pathname === href || pathname.startsWith(`${href}/`);
   }
 
-  const activeNavIndex = NAV_ITEMS.findIndex((item) => isActive(item.href));
+  const activeNavIndex = MOBILE_NAV_ITEMS.findIndex((item) =>
+    isActive(item.href),
+  );
+  const showMobileHeader =
+    pathname === "/" ||
+    pathname.startsWith("/day/") ||
+    pathname === "/feed" ||
+    pathname.startsWith("/feed/");
+
+  const desktopNavItems: Array<{
+    href: string;
+    label: string;
+    icon: DesktopIconComponent;
+    badge?: number;
+  }> = [
+    MOBILE_NAV_ITEMS[0],
+    MOBILE_NAV_ITEMS[1],
+    MOBILE_NAV_ITEMS[2],
+    ...(role === "admin"
+      ? [
+          {
+            href: "/review",
+            label: "Review",
+            icon: ShieldCheck,
+            badge: pendingReviewCount,
+          },
+        ]
+      : []),
+    MOBILE_NAV_ITEMS[3],
+    MOBILE_NAV_ITEMS[4],
+  ];
 
   async function handleSignOut() {
     setIsSigningOut(true);
@@ -249,7 +270,9 @@ export function WorkspaceNav({
             <button
               type="button"
               onClick={toggleSidebar}
-              aria-label={collapsed ? "Expand sidebar ([)" : "Collapse sidebar ([)"}
+              aria-label={
+                collapsed ? "Expand sidebar ([)" : "Collapse sidebar ([)"
+              }
               title={collapsed ? "Expand sidebar ([)" : "Collapse sidebar ([)"}
               className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-120 hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
@@ -266,8 +289,9 @@ export function WorkspaceNav({
             aria-label="Primary workspace navigation"
             className="flex flex-col gap-0.5"
           >
-            {NAV_ITEMS.map(({ href, label, icon }) => {
+            {desktopNavItems.map(({ href, label, icon, badge }) => {
               const active = isActive(href);
+              const showBadge = typeof badge === "number" && badge > 0;
               return (
                 <Link
                   key={href}
@@ -290,14 +314,25 @@ export function WorkspaceNav({
                       className="absolute left-0 h-4 w-[2px] rounded-r-sm bg-primary"
                     />
                   ) : null}
-                  <NavIcon icon={icon} active={active} />
+                  <DesktopNavIcon icon={icon} active={active} />
                   {!collapsed ? <span className="truncate">{label}</span> : null}
+                  {!collapsed && showBadge ? (
+                    <span className="ml-auto rounded-sm bg-primary/12 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold leading-none text-primary tabular-nums">
+                      {badge}
+                    </span>
+                  ) : null}
+                  {collapsed && showBadge ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-primary"
+                    />
+                  ) : null}
                   {collapsed ? (
                     <span
                       aria-hidden="true"
                       className="pointer-events-none absolute left-[calc(100%+8px)] z-40 hidden whitespace-nowrap rounded-md border border-border bg-surface px-2 py-1 text-xs font-medium text-foreground opacity-0 shadow-[var(--shadow-popover)] transition-opacity duration-120 [@media(hover:hover)_and_(pointer:fine)]:block [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100"
                     >
-                      {label}
+                      {showBadge ? `${label} (${badge})` : label}
                     </span>
                   ) : null}
                 </Link>
@@ -362,7 +397,10 @@ export function WorkspaceNav({
                 className="h-8 w-8 text-muted-foreground hover:text-foreground"
               >
                 {isSigningOut ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin"
+                    aria-hidden="true"
+                  />
                 ) : (
                   <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
@@ -372,108 +410,37 @@ export function WorkspaceNav({
         </div>
       </aside>
 
-      {/* Mobile Apple-Style Glass Top Bar + Integrated Progress Rail */}
-      <header className="no-print apple-glass-header sticky top-0 z-30 pt-[env(safe-area-inset-top)] md:hidden">
-        <div className="flex h-12 items-center justify-between gap-2 px-4">
-          <Link
-            href="/"
-            className="flex min-h-9 min-w-0 items-center gap-2 text-foreground transition-opacity duration-150 active:opacity-70"
-          >
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-foreground text-background">
-              <BrandMark className="h-3.5 w-3.5" />
-            </span>
-            <span className="truncate text-[14px] font-semibold tracking-[-0.02em]">
-              {workspaceName}
-            </span>
-          </Link>
-
-          <div className="flex shrink-0 items-center gap-1">
-            <Link
-              href={`/day/${todayManila}`}
-              aria-label={`OJT progress: ${progress.totalRendered.toFixed(1)} of ${progress.requiredHours.toFixed(0)} hours rendered (${progress.percentComplete.toFixed(0)}%)`}
-              title={
-                currentOjtWeek
-                  ? `OJT Week ${currentOjtWeek} · ${progress.percentComplete.toFixed(0)}% complete`
-                  : `${progress.percentComplete.toFixed(0)}% complete`
-              }
-              className="inline-flex h-8 items-center gap-0.5 rounded-full bg-foreground/[0.05] px-2.5 font-mono text-[11px] text-muted-foreground tabular-nums transition-colors duration-150 active:bg-foreground/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white/[0.08] dark:active:bg-white/[0.14]"
-            >
-              <strong
-                className={cn(
-                  "font-semibold",
-                  progress.isComplete ? "text-status-success" : "text-foreground",
-                )}
-              >
-                {progress.totalRendered.toFixed(1)}
-              </strong>
-              <span className="text-muted-foreground/80">
-                /{progress.requiredHours.toFixed(0)}h
-              </span>
-            </Link>
-            <ThemeToggle />
-          </div>
-        </div>
-
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 -bottom-px h-[2px] overflow-hidden"
-        >
-          <div
-            className={cn(
-              "h-full w-full origin-left transition-transform duration-300",
-              progress.isComplete ? "bg-status-success" : "bg-primary",
-            )}
-            style={{
-              transform: `scaleX(${Math.min(1, Math.max(0, progress.percentComplete / 100))})`,
-            }}
-          />
-        </div>
-      </header>
+      {showMobileHeader ? (
+        <MobileWorkspaceHeader
+          workspaceName={workspaceName}
+          role={role}
+          progress={progress}
+          currentOjtWeek={currentOjtWeek}
+          todayManila={todayManila}
+          pendingReviewCount={pendingReviewCount}
+        />
+      ) : null}
 
       {/* Main Content Pane (Full-Bleed Flat Canvas) */}
-      <main className="min-w-0 flex-1 bg-canvas pb-[calc(6rem+env(safe-area-inset-bottom))] print:block print:h-auto print:overflow-visible print:bg-white print:p-0 md:h-full md:overflow-y-auto md:pb-0">
-        <div className="mx-auto w-full max-w-[1080px] px-4 py-4 print:max-w-none print:p-0 sm:px-8 sm:py-6">
+      <main
+        className={cn(
+          "min-w-0 flex-1 bg-canvas pb-[calc(6.75rem+env(safe-area-inset-bottom))] print:block print:h-auto print:overflow-visible print:bg-white print:p-0 md:h-full md:overflow-y-auto md:pb-0 md:pt-0",
+          !showMobileHeader && "pt-[env(safe-area-inset-top)]",
+        )}
+      >
+        <div
+          className={cn(
+            "mx-auto w-full px-4 py-4 print:max-w-none print:p-0 sm:px-8 sm:py-6",
+            pathname === "/feed" || pathname.startsWith("/feed/")
+              ? "max-w-none lg:px-8 xl:px-10"
+              : "max-w-[1080px]",
+          )}
+        >
           {children}
         </div>
       </main>
 
-      {/* Mobile Apple Liquid-Glass Floating Pill Navigation */}
-      <nav
-        aria-label="Mobile workspace navigation"
-        className="no-print pointer-events-none fixed inset-x-0 bottom-0 z-30 px-4 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 md:hidden"
-      >
-        <div className="apple-glass-dock pointer-events-auto relative mx-auto max-w-[364px] rounded-full p-1.5">
-          <div className="relative grid grid-cols-4">
-            {activeNavIndex >= 0 ? (
-              <span
-                aria-hidden="true"
-                className="apple-glass-pill pointer-events-none absolute inset-y-0 left-0 w-1/4 rounded-full transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
-                style={{ transform: `translateX(${activeNavIndex * 100}%)` }}
-              />
-            ) : null}
-
-            {NAV_ITEMS.map(({ href, label, icon }) => {
-              const active = isActive(href);
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "relative z-10 flex h-[50px] select-none flex-col items-center justify-center gap-1 rounded-full px-1 text-[10px] leading-none tracking-[0.01em] transition-[color,opacity,transform] duration-150 active:scale-[0.95] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    active
-                      ? "font-semibold text-primary"
-                      : "font-medium text-foreground/65",
-                  )}
-                >
-                  <NavIcon icon={icon} active={active} mobile />
-                  <span>{label}</span>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-      </nav>
+      <MobileGlassDock activeNavIndex={activeNavIndex} isActive={isActive} />
     </div>
   );
 }

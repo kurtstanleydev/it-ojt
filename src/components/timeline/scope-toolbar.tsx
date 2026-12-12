@@ -3,9 +3,12 @@
 import {
   ChevronLeft,
   ChevronRight,
+  Folder,
   Loader2,
   Plus,
   SlidersHorizontal,
+  User,
+  Users,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -38,106 +41,7 @@ interface ScopeToolbarProps {
   tag: string | null;
   availableTags: string[];
   todayManila: string;
-}
-
-function PeriodStepper({
-  view,
-  onStep,
-  onToday,
-  compact = false,
-}: {
-  view: TimelineViewMode;
-  onStep: (direction: -1 | 1) => void;
-  onToday: () => void;
-  compact?: boolean;
-}) {
-  const btnHeight = compact ? "h-7" : "h-full";
-  const iconBtnWidth = compact ? "w-7" : "w-9";
-  const iconSize = compact ? "h-3.5 w-3.5" : "h-4 w-4";
-
-  return (
-    <div
-      className={cn(
-        "inline-flex shrink-0 items-center rounded-md border border-border bg-canvas",
-        !compact && "h-9",
-      )}
-    >
-      <button
-        type="button"
-        onClick={() => onStep(-1)}
-        aria-label={view === "month" ? "Previous month" : "Previous week"}
-        className={cn(
-          "inline-flex items-center justify-center text-muted-foreground transition-colors duration-120 active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
-          btnHeight,
-          iconBtnWidth,
-        )}
-      >
-        <ChevronLeft className={iconSize} aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        onClick={onToday}
-        className={cn(
-          "inline-flex items-center border-x border-border text-xs font-medium transition-colors duration-120 active:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
-          btnHeight,
-          compact ? "px-2 text-muted-foreground" : "px-2.5 text-foreground",
-        )}
-      >
-        Today
-      </button>
-      <button
-        type="button"
-        onClick={() => onStep(1)}
-        aria-label={view === "month" ? "Next month" : "Next week"}
-        className={cn(
-          "inline-flex items-center justify-center text-muted-foreground transition-colors duration-120 active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
-          btnHeight,
-          iconBtnWidth,
-        )}
-      >
-        <ChevronRight className={iconSize} aria-hidden="true" />
-      </button>
-    </div>
-  );
-}
-
-function GranularitySwitch({
-  view,
-  onSelect,
-  compact = false,
-}: {
-  view: TimelineViewMode;
-  onSelect: (nextView: TimelineViewMode) => void;
-  compact?: boolean;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label="Timeline granularity"
-      className={cn(
-        "inline-flex items-center rounded-md border border-border bg-canvas p-0.5",
-        !compact && "h-9",
-      )}
-    >
-      {(["month", "week"] as const).map((option) => (
-        <button
-          key={option}
-          type="button"
-          aria-pressed={view === option}
-          onClick={() => onSelect(option)}
-          className={cn(
-            "inline-flex items-center rounded-sm text-xs font-medium capitalize transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            compact ? "h-6 px-2" : "h-full px-2.5",
-            view === option
-              ? "bg-subtle text-foreground"
-              : "text-muted-foreground active:text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
-          )}
-        >
-          {option}
-        </button>
-      ))}
-    </div>
-  );
+  hasFolderMonth?: boolean;
 }
 
 export function ScopeToolbar({
@@ -153,6 +57,7 @@ export function ScopeToolbar({
   tag,
   availableTags,
   todayManila,
+  hasFolderMonth = false,
 }: ScopeToolbarProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -160,9 +65,7 @@ export function ScopeToolbar({
   const desktopFilterRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!filterOpen) {
-      return;
-    }
+    if (!filterOpen) return;
     function handlePointerDown(event: PointerEvent) {
       if (
         window.matchMedia("(min-width: 768px)").matches &&
@@ -173,21 +76,15 @@ export function ScopeToolbar({
       }
     }
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setFilterOpen(false);
-      }
+      if (event.key === "Escape") setFilterOpen(false);
     }
     const isMobileViewport = !window.matchMedia("(min-width: 768px)").matches;
     const prevOverflow = document.body.style.overflow;
-    if (isMobileViewport) {
-      document.body.style.overflow = "hidden";
-    }
+    if (isMobileViewport) document.body.style.overflow = "hidden";
     document.addEventListener("pointerdown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
     return () => {
-      if (isMobileViewport) {
-        document.body.style.overflow = prevOverflow;
-      }
+      if (isMobileViewport) document.body.style.overflow = prevOverflow;
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
@@ -215,27 +112,27 @@ export function ScopeToolbar({
     params.set("view", targetView);
     if (targetView === "month") {
       params.set("month", next.yearMonth ?? yearMonth);
-    } else {
+    } else if (targetView === "week") {
       params.set("week", next.weekDate ?? weekDate);
+    } else if (next.yearMonth) {
+      params.set("month", next.yearMonth);
     }
     params.set("scope", targetScope);
-    if (targetMember) {
-      params.set("member", targetMember);
-    }
-    if (targetTag) {
-      params.set("tag", targetTag);
-    }
+    if (targetMember) params.set("member", targetMember);
+    if (targetTag) params.set("tag", targetTag);
 
     startTransition(() => {
       router.push(`/?${params.toString()}`);
     });
   }
 
+  const showStepper = view !== "folders" || hasFolderMonth;
+
   function handleStep(direction: -1 | 1) {
-    if (view === "month") {
-      navigate({ yearMonth: shiftYearMonth(yearMonth, direction) });
-    } else {
+    if (view === "week") {
       navigate({ weekDate: addCalendarDays(weekDate, direction * 7) });
+    } else {
+      navigate({ yearMonth: shiftYearMonth(yearMonth, direction) });
     }
   }
 
@@ -284,43 +181,34 @@ export function ScopeToolbar({
     <header
       aria-busy={isPending}
       className={cn(
-        "space-y-3 transition-opacity duration-120",
+        "space-y-3.5 transition-opacity duration-120",
         isPending && "opacity-75",
       )}
     >
-      {/* Tier 1: Period title (+ desktop stepper/stats) & Log today CTA */}
-      <div className="flex items-start justify-between gap-3 md:items-center">
-        <div className="min-w-0 flex-1 md:flex md:flex-wrap md:items-center md:gap-x-3 md:gap-y-1.5">
-          <div className="flex min-w-0 items-center gap-2">
-            <h1 className="truncate text-[20px] font-semibold leading-tight tracking-[-0.025em] text-foreground tabular-nums md:text-xl">
+      {/* Top Heading + Primary Action */}
+      <div className="flex items-center justify-between gap-3 sm:border-b sm:border-border sm:pb-4">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className="truncate text-[20px] font-semibold leading-tight tracking-[-0.025em] text-foreground tabular-nums">
               <span className="sm:hidden">{mobilePeriodLabel}</span>
               <span className="hidden sm:inline">{periodLabel}</span>
             </h1>
-
-            <div className="hidden md:inline-flex">
-              <PeriodStepper
-                view={view}
-                onStep={handleStep}
-                onToday={handleJumpToday}
-                compact
-              />
-            </div>
-
             {isPending ? (
               <Loader2
-                className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground"
+                className="h-3.5 w-3.5 shrink-0 animate-spin text-primary"
                 aria-hidden="true"
               />
             ) : null}
           </div>
-
-          <p className="mt-0.5 font-mono text-[11.5px] text-muted-foreground tabular-nums md:mt-0 md:text-xs">
-            {periodHours.toFixed(1)}h · {periodPhotos} photo
-            {periodPhotos === 1 ? "" : "s"}
+          <p className="mt-0.5 font-mono text-[11.5px] text-muted-foreground tabular-nums sm:text-xs">
+            <strong className="font-medium text-foreground">
+              {periodHours.toFixed(1)}h
+            </strong>{" "}
+            rendered · {periodPhotos} photo{periodPhotos === 1 ? "" : "s"}
           </p>
         </div>
 
-        <Button asChild size="sm" className="shrink-0">
+        <Button asChild size="sm" className="h-9 shrink-0 sm:h-8">
           <Link href={`/day/${todayManila}`}>
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             Log today
@@ -328,143 +216,176 @@ export function ScopeToolbar({
         </Button>
       </div>
 
-      {/* Mobile Uniform h-9 Utility Bar */}
-      <div className="flex items-center justify-between gap-2 md:hidden">
-        <PeriodStepper
-          view={view}
-          onStep={handleStep}
-          onToday={handleJumpToday}
-        />
-
-        <div className="flex items-center gap-1.5">
-          <GranularitySwitch
-            view={view}
-            onSelect={(nextView) => navigate({ view: nextView })}
-          />
-
-          {hasAnyFilterOptions ? (
-            <button
-              type="button"
-              aria-expanded={filterOpen}
-              aria-haspopup="dialog"
-              aria-label={
-                activeFilterCount > 0
-                  ? `Filters (${activeFilterCount} active)`
-                  : "Filter timeline"
-              }
-              onClick={() => setFilterOpen(true)}
-              className={cn(
-                "inline-flex h-9 items-center justify-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors duration-120 active:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                activeFilterCount > 0 || filterOpen
-                  ? "border-foreground/30 bg-subtle text-foreground"
-                  : "border-border bg-canvas text-muted-foreground",
-              )}
+      {/* Unified Filter & View Control Card */}
+      <section
+        aria-label="Timeline controls"
+        className="rounded-xl border border-border bg-surface p-2.5 sm:p-3"
+      >
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
+          {/* Left: Scope + View Mode Segmented Switches */}
+          <div className="flex flex-wrap items-center justify-between gap-2 lg:justify-start">
+            <div
+              role="group"
+              aria-label="Gallery scope"
+              className="inline-flex h-8 items-center rounded-lg bg-subtle/80 p-0.5"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden min-[400px]:inline">Filter</span>
-              {activeFilterCount > 0 ? (
-                <span className="font-mono text-[11px] font-semibold text-primary tabular-nums">
-                  {activeFilterCount}
-                </span>
-              ) : null}
-            </button>
-          ) : null}
-        </div>
-      </div>
-
-      {/* Tier 2: Full-bleed Hairline Scope Tabs (+ Desktop View Switch & Filter Popover) */}
-      <div className="-mx-4 flex items-center justify-between gap-2 border-b border-border px-4 sm:mx-0 sm:px-0">
-        <div
-          role="group"
-          aria-label="Gallery scope"
-          className="flex items-center gap-5 md:gap-4"
-        >
-          {(
-            [
-              { value: "mine", label: "My Docs" },
-              { value: "team", label: "All Team" },
-            ] as const
-          ).map(({ value, label }) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={scope === value}
-              onClick={() =>
-                navigate(
-                  value === "mine"
-                    ? { scope: "mine", memberId: null }
-                    : { scope: "team" },
-                )
-              }
-              className={cn(
-                "relative -mb-px inline-flex h-10 items-center border-b-2 text-[13.5px] font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-9 md:text-[13px]",
-                scope === value
-                  ? "border-primary text-foreground"
-                  : "border-transparent text-muted-foreground active:text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <div className="hidden items-center gap-2 pb-1.5 md:flex">
-          <GranularitySwitch
-            view={view}
-            onSelect={(nextView) => navigate({ view: nextView })}
-            compact
-          />
-
-          {hasAnyFilterOptions ? (
-            <div ref={desktopFilterRef} className="relative">
               <button
                 type="button"
-                aria-expanded={filterOpen}
-                aria-haspopup="dialog"
-                onClick={() => setFilterOpen((prev) => !prev)}
+                aria-pressed={scope === "mine"}
+                onClick={() => navigate({ scope: "mine", memberId: null })}
                 className={cn(
-                  "inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  activeFilterCount > 0 || filterOpen
-                    ? "border-foreground/30 bg-subtle text-foreground"
-                    : "border-border bg-canvas text-muted-foreground hover:bg-subtle hover:text-foreground",
+                  "inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  scope === "mine"
+                    ? "bg-surface text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.06)]"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Filter</span>
-                {activeFilterCount > 0 ? (
-                  <span className="font-mono text-[11px] font-semibold text-primary tabular-nums">
-                    {activeFilterCount}
-                  </span>
-                ) : null}
+                <User className="h-3.5 w-3.5" aria-hidden="true" />
+                My Docs
               </button>
+              <button
+                type="button"
+                aria-pressed={scope === "team"}
+                onClick={() => navigate({ scope: "team" })}
+                className={cn(
+                  "inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  scope === "team"
+                    ? "bg-surface text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.06)]"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                All Team
+              </button>
+            </div>
 
-              {filterOpen ? <TimelineFilterPopover {...filterProps} /> : null}
+            <div
+              role="group"
+              aria-label="Timeline view mode"
+              className="inline-flex h-8 items-center rounded-lg bg-subtle/80 p-0.5"
+            >
+              {(["month", "week", "folders"] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={view === option}
+                  onClick={() => navigate({ view: option })}
+                  className={cn(
+                    "inline-flex h-full items-center gap-1 rounded-md px-2.5 text-xs font-medium capitalize transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    view === option
+                      ? "bg-surface text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.06)]"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {option === "folders" ? (
+                    <Folder className="h-3 w-3" aria-hidden="true" />
+                  ) : null}
+                  {option}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Right: Period Stepper + Filter Trigger */}
+          {showStepper || hasAnyFilterOptions ? (
+            <div className="flex items-center justify-between gap-2 lg:justify-end">
+              {showStepper ? (
+                <div className="inline-flex h-8 min-w-0 flex-1 items-center justify-between overflow-hidden rounded-lg border border-border bg-canvas lg:flex-initial">
+                  <button
+                    type="button"
+                    onClick={() => handleStep(-1)}
+                    aria-label={
+                      view === "week" ? "Previous week" : "Previous month"
+                    }
+                    className="inline-flex h-full w-8 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-120 active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
+                  >
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleJumpToday}
+                    className="inline-flex h-full flex-1 items-center justify-center border-x border-border px-3 text-xs font-medium text-foreground transition-colors duration-120 active:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:flex-initial [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle"
+                  >
+                    Today
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleStep(1)}
+                    aria-label={view === "week" ? "Next week" : "Next month"}
+                    className="inline-flex h-full w-8 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-120 active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
+                  >
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              ) : null}
+
+              {hasAnyFilterOptions ? (
+                <div
+                  ref={desktopFilterRef}
+                  className={cn("relative", !showStepper && "ml-auto")}
+                >
+                  <button
+                    type="button"
+                    aria-expanded={filterOpen}
+                    aria-haspopup="dialog"
+                    aria-label={
+                      activeFilterCount > 0
+                        ? `Filters (${activeFilterCount} active)`
+                        : "Filter timeline"
+                    }
+                    onClick={() => setFilterOpen((prev) => !prev)}
+                    className={cn(
+                      "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors duration-120 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      activeFilterCount > 0 || filterOpen
+                        ? "border-primary/40 bg-accent-soft text-primary"
+                        : "border-border bg-canvas text-muted-foreground hover:bg-subtle hover:text-foreground",
+                    )}
+                  >
+                    <SlidersHorizontal
+                      className="h-3.5 w-3.5"
+                      aria-hidden="true"
+                    />
+                    <span>Filter</span>
+                    {activeFilterCount > 0 ? (
+                      <span className="font-mono text-[11px] font-semibold tabular-nums">
+                        {activeFilterCount}
+                      </span>
+                    ) : null}
+                  </button>
+
+                  {filterOpen ? (
+                    <div className="hidden md:block">
+                      <TimelineFilterPopover {...filterProps} />
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           ) : null}
         </div>
-      </div>
+      </section>
 
-      {/* Active filter chips (only shown when a filter is applied) */}
+      {/* Active filter chips */}
       {activeMemberName || tag ? (
         <div className="flex flex-wrap items-center gap-1.5">
           {activeMemberName ? (
             <button
               type="button"
               onClick={() => navigate({ memberId: null })}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-subtle px-2.5 text-xs font-medium text-foreground transition-colors duration-120 active:bg-border/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-7 md:px-2"
+              className="inline-flex h-7 items-center gap-1.5 rounded-full bg-accent-soft px-2.5 text-xs font-medium text-primary transition-opacity duration-120 active:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span>{activeMemberName}</span>
-              <X className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+              <X className="h-3 w-3" aria-hidden="true" />
             </button>
           ) : null}
           {tag ? (
             <button
               type="button"
               onClick={() => navigate({ tag: null })}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-subtle px-2.5 text-xs font-medium text-foreground transition-colors duration-120 active:bg-border/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-7 md:px-2"
+              className="inline-flex h-7 items-center gap-1.5 rounded-full bg-accent-soft px-2.5 text-xs font-medium text-primary transition-opacity duration-120 active:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span>{tag}</span>
-              <X className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+              <X className="h-3 w-3" aria-hidden="true" />
             </button>
           ) : null}
         </div>

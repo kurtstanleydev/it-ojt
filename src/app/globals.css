@@ -390,6 +390,32 @@
       0 0 0 0.5px rgb(255 255 255 / 0.1);
   }
 
+  .apple-glass-fab {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--accent) 88%, white) 0%,
+      var(--accent) 100%
+    );
+    box-shadow:
+      inset 0 1px 0 0 rgb(255 255 255 / 0.34),
+      inset 0 -1px 0 0 rgb(0 0 0 / 0.14),
+      0 10px 22px -6px color-mix(in srgb, var(--accent) 52%, transparent),
+      0 3px 8px -2px rgb(9 9 11 / 0.2);
+  }
+
+  .dark .apple-glass-fab {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--accent) 86%, white) 0%,
+      var(--accent) 100%
+    );
+    box-shadow:
+      inset 0 1px 0 0 rgb(255 255 255 / 0.28),
+      inset 0 -1px 0 0 rgb(0 0 0 / 0.25),
+      0 10px 24px -6px color-mix(in srgb, var(--accent) 46%, transparent),
+      0 4px 12px -2px rgb(0 0 0 / 0.55);
+  }
+
   @supports not (
     (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
   ) {

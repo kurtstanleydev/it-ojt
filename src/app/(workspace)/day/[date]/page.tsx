@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils";
 
 interface DayPageProps {
   params: Promise<{ date: string }>;
-  searchParams: Promise<{ scope?: string; member?: string }>;
+  searchParams: Promise<{ scope?: string; member?: string; from?: string }>;
 }
 
 export async function generateMetadata({
@@ -106,10 +106,12 @@ export default async function DayDetailPage({
     return qs ? `/day/${targetDate}?${qs}` : `/day/${targetDate}`;
   }
 
+  const cameFromFolders = query.from === "folders";
+  const backView = cameFromFolders ? "folders" : "month";
   const backHref =
     scope === "team"
-      ? `/?view=month&month=${date.slice(0, 7)}&scope=team${resolvedMemberId ? `&member=${encodeURIComponent(resolvedMemberId)}` : ""}`
-      : `/?view=month&month=${date.slice(0, 7)}&scope=mine`;
+      ? `/?view=${backView}&month=${date.slice(0, 7)}&scope=team${resolvedMemberId ? `&member=${encodeURIComponent(resolvedMemberId)}` : ""}`
+      : `/?view=${backView}&month=${date.slice(0, 7)}&scope=mine`;
 
   const showOwnLogForm = !(
     scope === "team" &&
@@ -128,7 +130,7 @@ export default async function DayDetailPage({
             className="inline-flex h-9 items-center gap-1.5 rounded-md pr-2 text-xs font-medium text-muted-foreground transition-colors duration-120 active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-7 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            Timeline
+            {cameFromFolders ? "Folders" : "Timeline"}
           </Link>
 
           <div className="flex items-center gap-2">

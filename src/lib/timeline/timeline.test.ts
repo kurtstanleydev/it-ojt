@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  groupMonthFolders,
   groupMonthTimeline,
   groupPhotosByHour,
   groupWeekTimeline,
@@ -151,7 +152,56 @@ describe("daily log & photo update validators", () => {
     const parsed = updatePhotoSchema.parse({
       caption: "Updated caption",
       tags: ["Support", "support", "Hardware"],
+      resubmit: true,
     });
     expect(parsed.tags).toEqual(["Support", "Hardware"]);
+    expect(parsed.resubmit).toBe(true);
+  });
+});
+
+describe("groupMonthFolders", () => {
+  it("groups logs and photos into newest-first month folders with note and approval counts", () => {
+    const folders = groupMonthFolders(
+      [
+        { log_date: "2026-11-28", rendered_hours: 8, summary: "Installed OS" },
+        { log_date: "2026-12-01", rendered_hours: 7.5, summary: "Configured VLAN" },
+        { log_date: "2026-12-02", rendered_hours: 8, summary: "" },
+      ],
+      [
+        {
+          log_date: "2026-12-01",
+          thumb_r2_key: "interns/u1/2026-12/2026-12-01/p1_thumb.webp",
+          caption: "Rack wiring",
+          status: "approved",
+        },
+        {
+          log_date: "2026-12-02",
+          thumb_r2_key: "interns/u1/2026-12/2026-12-02/p2_thumb.webp",
+          caption: "",
+          status: "pending",
+        },
+        {
+          log_date: "2026-12-02",
+          thumb_r2_key: "interns/u1/2026-12/2026-12-02/p3_thumb.webp",
+          caption: "Blurry shot",
+          status: "rejected",
+        },
+      ],
+    );
+
+    expect(folders.map((f) => f.yearMonth)).toEqual(["2026-12", "2026-11"]);
+    expect(folders[0]).toMatchObject({
+      yearMonth: "2026-12",
+      label: "December 2026",
+      dayCount: 2,
+      renderedHours: 15.5,
+      photoCount: 3,
+      noteCount: 3,
+      pendingCount: 1,
+      rejectedCount: 1,
+    });
+    expect(folders[0]?.previewThumbKeys).toHaveLength(3);
+    expect(folders[1]?.dayCount).toBe(1);
+    expect(folders[1]?.renderedHours).toBe(8);
   });
 });

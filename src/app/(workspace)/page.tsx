@@ -1,7 +1,12 @@
+import { ArrowRight, CalendarDays, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { HoursProgressBar } from "@/components/daily-log/hours-progress-bar";
 import { DayCard } from "@/components/timeline/day-card";
+import {
+  DayFoldersList,
+  MonthFoldersGrid,
+} from "@/components/timeline/folder-explorer";
 import { ScopeToolbar } from "@/components/timeline/scope-toolbar";
 import { WeekGroup } from "@/components/timeline/week-group";
 import { Button } from "@/components/ui/button";
@@ -9,12 +14,14 @@ import {
   getAuthenticatedUser,
   getAuthUserAndProfile,
 } from "@/lib/auth/session";
+import { getPendingReviewCount } from "@/lib/photos/review-service";
 import {
   getOjtWeekNumber,
   getTodayInManila,
   parseValidCalendarDate,
   parseValidYearMonth,
 } from "@/lib/time";
+import { getMonthFoldersPageData } from "@/lib/timeline/folders-queries";
 import {
   formatDateRangeLabel,
   formatMonthHeading,
@@ -37,6 +44,12 @@ interface WorkspaceHomePageProps {
   }>;
 }
 
+function parseViewMode(raw: string | undefined): TimelineViewMode {
+  if (raw === "week") return "week";
+  if (raw === "folders") return "folders";
+  return "month";
+}
+
 export default async function WorkspaceHomePage({
   searchParams,
 }: WorkspaceHomePageProps) {
@@ -50,109 +63,190 @@ export default async function WorkspaceHomePage({
   }
 
   const todayManila = getTodayInManila();
-  const view: TimelineViewMode = params.view === "week" ? "week" : "month";
+  const view = parseViewMode(params.view);
   const scope: TimelineScope = params.scope === "team" ? "team" : "mine";
+  const parsedFolderMonth = parseValidYearMonth(params.month, "");
+  const selectedFolderMonth =
+    view === "folders" && parsedFolderMonth ? parsedFolderMonth : null;
   const yearMonth = parseValidYearMonth(params.month, todayManila.slice(0, 7));
   const weekDate = parseValidCalendarDate(params.week, todayManila);
-  const memberId = scope === "team" ? sanitizeMemberIdParam(params.member) : null;
+  const memberId =
+    scope === "team" ? sanitizeMemberIdParam(params.member) : null;
   const tag = params.tag?.trim() ? params.tag.trim() : null;
 
-  const [{ profile, profileError }, data] = await Promise.all([
-    getAuthUserAndProfile(),
-    getTimelinePageData({
-      currentUserId: user.id,
-      view,
-      yearMonth,
-      weekDate,
-      scope,
-      memberId,
-      tag,
-    }),
-  ]);
+  const isMonthFoldersIndex = view === "folders" && !selectedFolderMonth;
+
+  const [{ profile, profileError }, timelineData, foldersData, rawPendingCount] =
+    await Promise.all([
+      getAuthUserAndProfile(),
+      isMonthFoldersIndex
+        ? Promise.resolve(null)
+        : getTimelinePageData({
+            currentUserId: user.id,
+            view: view === "week" ? "week" : "month",
+            yearMonth: selectedFolderMonth ?? yearMonth,
+            weekDate,
+            scope,
+            memberId,
+            tag,
+          }),
+      isMonthFoldersIndex
+        ? getMonthFoldersPageData({
+            currentUserId: user.id,
+            scope,
+            memberId,
+            tag,
+          })
+        : Promise.resolve(null),
+      getPendingReviewCount(),
+    ]);
 
   if (profileError) {
-    throw new Error("Unable to load your workspace profile right now. Please refresh.");
+    throw new Error(
+      "Unable to load your workspace profile right now. Please refresh.",
+    );
   }
 
-  if (!profile || !data) {
+  const activeData = isMonthFoldersIndex ? foldersData : timelineData;
+  if (!profile || !activeData) {
     redirect("/onboarding");
   }
 
-  const resolvedMemberId = data.activeMemberId;
+  const pendingReviewCount = profile.role === "admin" ? rawPendingCount : 0;
 
+  const resolvedMemberId = activeData.activeMemberId;
   const currentOjtWeek = getOjtWeekNumber(
-    data.progressOjtStartDate,
+    activeData.progressOjtStartDate,
     todayManila,
   );
 
-  const periodLabel =
-    view === "month"
-      ? formatMonthHeading(yearMonth)
-      : data.weekModel
+  const periodLabel = isMonthFoldersIndex
+    ? "Documentation Folders"
+    : view === "month" || selectedFolderMonth
+      ? formatMonthHeading(selectedFolderMonth ?? yearMonth)
+      : timelineData?.weekModel
         ? formatDateRangeLabel(
-            data.weekModel.weekStart,
-            data.weekModel.weekEnd,
+            timelineData.weekModel.weekStart,
+            timelineData.weekModel.weekEnd,
           )
         : formatMonthHeading(yearMonth);
 
   const activeMonthWeeks =
-    data.monthModel?.weeks.filter((week) => week.days.length > 0) ?? [];
+    timelineData?.monthModel?.weeks.filter((week) => week.days.length > 0) ??
+    [];
   const hasAnyMonthEntries = activeMonthWeeks.length > 0;
+  const folderMonthDays = activeMonthWeeks.flatMap((week) => week.days);
 
-  const periodHours =
-    view === "month"
-      ? (data.monthModel?.monthRenderedHours ?? 0)
-      : (data.weekModel?.weekRenderedHours ?? 0);
-  const periodPhotos =
-    view === "month"
-      ? (data.monthModel?.monthPhotoCount ?? 0)
-      : (data.weekModel?.weekPhotoCount ?? 0);
+  const periodHours = isMonthFoldersIndex
+    ? (foldersData?.totalHours ?? 0)
+    : view === "week"
+      ? (timelineData?.weekModel?.weekRenderedHours ?? 0)
+      : (timelineData?.monthModel?.monthRenderedHours ?? 0);
+
+  const periodPhotos = isMonthFoldersIndex
+    ? (foldersData?.totalPhotos ?? 0)
+    : view === "week"
+      ? (timelineData?.weekModel?.weekPhotoCount ?? 0)
+      : (timelineData?.monthModel?.monthPhotoCount ?? 0);
 
   const showTeammateProgress = Boolean(resolvedMemberId);
 
   return (
-    <div className="space-y-5">
+    <div className="w-full space-y-4 sm:space-y-5">
+      {profile.role === "admin" && pendingReviewCount > 0 ? (
+        <Link
+          href="/review"
+          className="flex items-center justify-between gap-3 rounded-xl border border-primary/25 bg-accent-soft px-4 py-3 text-xs transition-opacity duration-120 active:opacity-80 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-90"
+        >
+          <span className="inline-flex min-w-0 items-center gap-2 font-medium text-foreground">
+            <ShieldCheck
+              className="h-4 w-4 shrink-0 text-primary"
+              aria-hidden="true"
+            />
+            <span className="truncate">
+              <strong className="font-mono font-semibold tabular-nums">
+                {pendingReviewCount}
+              </strong>{" "}
+              intern photo{pendingReviewCount === 1 ? "" : "s"} waiting for
+              approval
+            </span>
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-primary">
+            Review
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+        </Link>
+      ) : null}
+
       <ScopeToolbar
         view={view}
-        yearMonth={yearMonth}
+        yearMonth={selectedFolderMonth ?? yearMonth}
         weekDate={weekDate}
         periodLabel={periodLabel}
         periodHours={periodHours}
         periodPhotos={periodPhotos}
         scope={scope}
         memberId={resolvedMemberId}
-        members={data.members}
+        members={activeData.members}
         tag={tag}
-        availableTags={data.availableTags}
+        availableTags={activeData.availableTags}
         todayManila={todayManila}
+        hasFolderMonth={Boolean(selectedFolderMonth)}
       />
 
       {showTeammateProgress ? (
         <HoursProgressBar
-          ownerName={data.progressOwnerName}
-          progress={data.progress}
+          ownerName={activeData.progressOwnerName}
+          progress={activeData.progress}
           currentOjtWeek={currentOjtWeek}
           showOwner
         />
       ) : null}
 
       {!profile.ojt_start_date ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3 text-xs text-muted-foreground">
-          <span>
-            Set your OJT start date in settings to label OJT weeks automatically.
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-subtle/45 px-4 py-2.5 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-2">
+            <CalendarDays
+              className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+            Set your OJT start date in settings to label OJT weeks
+            automatically.
           </span>
           <Link
             href="/settings"
-            className="font-medium text-primary underline-offset-4 hover:underline"
+            className="inline-flex items-center gap-1 font-medium text-primary underline-offset-4 hover:underline"
           >
             Set start date
+            <ArrowRight className="h-3 w-3" aria-hidden="true" />
           </Link>
         </div>
       ) : null}
 
-      {view === "month" && data.monthModel ? (
+      {view === "folders" && isMonthFoldersIndex && foldersData ? (
+        <MonthFoldersGrid
+          folders={foldersData.folders}
+          scope={scope}
+          memberId={resolvedMemberId}
+          tag={tag}
+          todayManila={todayManila}
+        />
+      ) : null}
+
+      {view === "folders" && selectedFolderMonth ? (
+        <DayFoldersList
+          yearMonth={selectedFolderMonth}
+          days={folderMonthDays}
+          scope={scope}
+          memberId={resolvedMemberId}
+          tag={tag}
+          todayManila={todayManila}
+        />
+      ) : null}
+
+      {view === "month" && timelineData?.monthModel ? (
         hasAnyMonthEntries ? (
-          <div className="space-y-8">
+          <div className="space-y-5">
             {activeMonthWeeks.map((week, weekIndex) => (
               <WeekGroup
                 key={`${week.clippedStart}_${week.clippedEnd}`}
@@ -165,14 +259,22 @@ export default async function WorkspaceHomePage({
             ))}
           </div>
         ) : (
-          <div className="border-t border-border py-16 text-center">
-            <p className="text-sm font-medium text-foreground">
-              No entries for {formatMonthHeading(data.monthModel.yearMonth)}
+          <div className="flex flex-col items-center rounded-xl border border-dashed border-border bg-surface/50 px-6 py-12 text-center">
+            <span
+              aria-hidden="true"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-subtle text-muted-foreground"
+            >
+              <CalendarDays className="h-4.5 w-4.5" />
+            </span>
+            <p className="mt-3 text-sm font-medium text-foreground">
+              No entries for{" "}
+              {formatMonthHeading(timelineData.monthModel.yearMonth)}
             </p>
-            <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
-              Upload shift photos or log today&apos;s hours to start your timeline.
+            <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+              Upload shift photos or log today&apos;s hours to start your
+              timeline.
             </p>
-            <div className="mt-5 flex items-center justify-center gap-3">
+            <div className="mt-5 flex items-center justify-center gap-2.5">
               <Button asChild size="sm">
                 <Link href="/upload">Upload photos</Link>
               </Button>
@@ -184,33 +286,39 @@ export default async function WorkspaceHomePage({
         )
       ) : null}
 
-      {view === "week" && data.weekModel ? (
-        <section className="space-y-2">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 pb-1">
-            <div className="flex items-baseline gap-2">
-              <h2 className="text-xs font-semibold uppercase tracking-[0.04em] text-muted-foreground tabular-nums">
-                {data.weekModel.ojtWeekNumber
-                  ? `OJT Week ${data.weekModel.ojtWeekNumber}`
-                  : "Pre-OJT"}
+      {view === "week" && timelineData?.weekModel ? (
+        <section className="overflow-hidden rounded-xl border border-border bg-surface">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-subtle/35 px-4 py-2.5 sm:px-5">
+            <div className="flex items-center gap-2">
+              <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-foreground tabular-nums">
+                {formatDateRangeLabel(
+                  timelineData.weekModel.weekStart,
+                  timelineData.weekModel.weekEnd,
+                )}
               </h2>
+              <span className="rounded-full border border-border bg-surface px-2 py-0.5 font-mono text-[10.5px] font-medium text-muted-foreground tabular-nums">
+                {timelineData.weekModel.ojtWeekNumber
+                  ? `OJT Week ${timelineData.weekModel.ojtWeekNumber}`
+                  : "Pre-OJT"}
+              </span>
             </div>
-            <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground tabular-nums">
+            <div className="flex items-center gap-1.5 font-mono text-[11.5px] text-muted-foreground tabular-nums">
               <span>
-                <strong className="font-medium text-foreground">
-                  {data.weekModel.weekRenderedHours.toFixed(1)}
+                <strong className="font-semibold text-foreground">
+                  {timelineData.weekModel.weekRenderedHours.toFixed(1)}
                 </strong>
                 h
               </span>
               <span aria-hidden="true">·</span>
               <span>
-                {data.weekModel.weekPhotoCount} photo
-                {data.weekModel.weekPhotoCount === 1 ? "" : "s"}
+                {timelineData.weekModel.weekPhotoCount} photo
+                {timelineData.weekModel.weekPhotoCount === 1 ? "" : "s"}
               </span>
             </div>
           </div>
 
-          <div className="divide-y divide-border border-t border-border">
-            {data.weekModel.days.map((day, dayIndex) => (
+          <div className="divide-y divide-border">
+            {timelineData.weekModel.days.map((day, dayIndex) => (
               <DayCard
                 key={day.date}
                 day={day}
