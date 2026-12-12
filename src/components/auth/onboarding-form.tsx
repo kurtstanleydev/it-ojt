@@ -78,120 +78,127 @@ export function OnboardingForm({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
-          Join {workspaceName}
-        </h1>
-        <p className="truncate font-mono text-xs text-muted-foreground">
-          {email}
-        </p>
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="space-y-1.5">
-          <Label htmlFor="invite-code">Invite code</Label>
-          <Input
-            id="invite-code"
-            name="inviteCode"
-            type="text"
-            autoComplete="off"
-            spellCheck={false}
-            enterKeyHint="next"
-            required
-            minLength={4}
-            value={inviteCode}
-            onChange={(e) => setInviteCode(e.target.value)}
-            placeholder="e.g., IT-OJT-2026"
-            className="font-mono text-base sm:text-[13px]"
-          />
+    <div className="flex flex-1 flex-col lg:flex-initial">
+      <div className="space-y-5">
+        <div className="space-y-1">
+          <h1 className="text-[22px] font-semibold tracking-[-0.025em] text-foreground sm:text-xl">
+            Join {workspaceName}
+          </h1>
+          <p className="truncate font-mono text-xs text-muted-foreground">
+            {email}
+          </p>
         </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="onboarding-name">Full name</Label>
-          <Input
-            id="onboarding-name"
-            name="fullName"
-            type="text"
-            autoComplete="name"
-            enterKeyHint="next"
-            required
-            minLength={2}
-            maxLength={100}
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            placeholder="Juan Dela Cruz"
-          />
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
-          <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="ojt-start-date">Start date (opt.)</Label>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="invite-code">Invite code</Label>
             <Input
-              id="ojt-start-date"
-              name="ojtStartDate"
-              type="date"
-              value={ojtStartDate}
-              onChange={(e) => setOjtStartDate(e.target.value)}
-              className="px-2.5 font-mono tabular-nums"
+              id="invite-code"
+              name="inviteCode"
+              type="text"
+              autoComplete="off"
+              spellCheck={false}
+              enterKeyHint="next"
+              required
+              minLength={4}
+              value={inviteCode}
+              onChange={(e) => setInviteCode(e.target.value)}
+              placeholder="e.g., IT-OJT-2026"
+              className="h-11 rounded-xl bg-surface px-3.5 font-mono text-base sm:h-10 sm:rounded-lg sm:text-[13px]"
             />
           </div>
 
-          <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="required-hours">Target hours</Label>
-            <div className="relative">
+          <div className="space-y-1.5">
+            <Label htmlFor="onboarding-name">Full name</Label>
+            <Input
+              id="onboarding-name"
+              name="fullName"
+              type="text"
+              autoComplete="name"
+              enterKeyHint="next"
+              required
+              minLength={2}
+              maxLength={100}
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder="Juan Dela Cruz"
+              className="h-11 rounded-xl bg-surface px-3.5 sm:h-10 sm:rounded-lg"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
+            <div className="min-w-0 space-y-1.5">
+              <Label htmlFor="ojt-start-date">Start date (opt.)</Label>
               <Input
-                id="required-hours"
-                name="requiredHours"
-                type="number"
-                inputMode="decimal"
-                min={1}
-                max={5000}
-                step="0.5"
-                required
-                value={requiredHours}
-                onChange={(e) => setRequiredHours(e.target.value)}
-                className="pr-10 font-mono tabular-nums"
+                id="ojt-start-date"
+                name="ojtStartDate"
+                type="date"
+                value={ojtStartDate}
+                onChange={(e) => setOjtStartDate(e.target.value)}
+                className="h-11 rounded-xl bg-surface px-3 font-mono tabular-nums sm:h-10 sm:rounded-lg"
               />
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-xs text-muted-foreground"
-              >
-                hrs
-              </span>
+            </div>
+
+            <div className="min-w-0 space-y-1.5">
+              <Label htmlFor="required-hours">Target hours</Label>
+              <div className="relative">
+                <Input
+                  id="required-hours"
+                  name="requiredHours"
+                  type="number"
+                  inputMode="decimal"
+                  min={1}
+                  max={5000}
+                  step="0.5"
+                  required
+                  value={requiredHours}
+                  onChange={(e) => setRequiredHours(e.target.value)}
+                  className="h-11 rounded-xl bg-surface pr-10 pl-3.5 font-mono tabular-nums sm:h-10 sm:rounded-lg"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-xs text-muted-foreground"
+                >
+                  hrs
+                </span>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div aria-live="polite">
-          {errorMessage ? (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive"
-            >
-              <AlertCircle
-                className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                aria-hidden="true"
-              />
-              <span>{errorMessage}</span>
-            </div>
-          ) : null}
-        </div>
+          <div aria-live="polite">
+            {errorMessage ? (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-xs text-destructive sm:rounded-lg"
+              >
+                <AlertCircle
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                  aria-hidden="true"
+                />
+                <span>{errorMessage}</span>
+              </div>
+            ) : null}
+          </div>
 
-        <Button type="submit" className="w-full" disabled={isSubmitting}>
-          {isSubmitting ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-          ) : null}
-          Join workspace
-        </Button>
-      </form>
+          <Button
+            type="submit"
+            className="h-11 w-full rounded-xl text-sm font-semibold active:scale-[0.99] sm:h-10 sm:rounded-lg sm:text-[13px]"
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : null}
+            Join workspace
+          </Button>
+        </form>
+      </div>
 
-      <div className="border-t border-border pt-4">
+      <div className="mt-auto border-t border-border pt-4 lg:mt-6">
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          className="w-full"
+          className="h-10 w-full rounded-xl sm:h-9 sm:rounded-lg"
           onClick={handleSignOut}
           disabled={isSigningOut}
         >

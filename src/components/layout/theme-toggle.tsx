@@ -5,6 +5,7 @@ import { useTheme } from "next-themes";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { persistUserUiPreferences } from "@/lib/preferences/client";
+import { cn } from "@/lib/utils";
 
 type ViewTransitionDocument = Document & {
   startViewTransition?: (updateCallback: () => void) => {
@@ -14,9 +15,13 @@ type ViewTransitionDocument = Document & {
 
 interface ThemeToggleProps {
   persistToAccount?: boolean;
+  className?: string;
 }
 
-export function ThemeToggle({ persistToAccount = true }: ThemeToggleProps = {}) {
+export function ThemeToggle({
+  persistToAccount = true,
+  className,
+}: ThemeToggleProps = {}) {
   const { resolvedTheme, setTheme } = useTheme();
 
   function handleToggle() {
@@ -57,7 +62,10 @@ export function ThemeToggle({ persistToAccount = true }: ThemeToggleProps = {}) 
       onClick={handleToggle}
       aria-label="Toggle theme"
       title="Toggle theme"
-      className="no-print h-8 w-8 rounded-full text-muted-foreground hover:text-foreground dark:bg-white/[0.06] dark:text-zinc-300 dark:hover:bg-white/[0.12] dark:hover:text-white md:rounded-md md:dark:bg-transparent md:dark:hover:bg-subtle"
+      className={cn(
+        "no-print h-8 w-8 rounded-full text-muted-foreground hover:text-foreground dark:bg-white/[0.06] dark:text-zinc-300 dark:hover:bg-white/[0.12] dark:hover:text-white md:rounded-md md:dark:bg-transparent md:dark:hover:bg-subtle",
+        className,
+      )}
     >
       <Sun
         className="hidden h-4 w-4 text-amber-300 dark:block"

@@ -72,7 +72,7 @@ export function ForgotPasswordForm({
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           Back to sign in
         </Link>
-        <h1 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
+        <h1 className="text-[22px] font-semibold tracking-[-0.025em] text-foreground sm:text-xl">
           Reset password
         </h1>
       </div>
@@ -112,6 +112,7 @@ export function ForgotPasswordForm({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="name@example.com"
+            className="h-11 rounded-xl bg-surface px-3.5 sm:h-10 sm:rounded-lg"
           />
         </div>
 
@@ -132,7 +133,7 @@ export function ForgotPasswordForm({
 
         <Button
           type="submit"
-          className="w-full"
+          className="h-11 w-full rounded-xl text-sm font-semibold active:scale-[0.99] sm:h-10 sm:rounded-lg sm:text-[13px]"
           disabled={isSubmitting || cooldown > 0}
         >
           {isSubmitting ? (

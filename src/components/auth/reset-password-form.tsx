@@ -96,7 +96,7 @@ export function ResetPasswordForm({
             ← Back to settings
           </Link>
         ) : null}
-        <h1 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
+        <h1 className="text-[22px] font-semibold tracking-[-0.025em] text-foreground sm:text-xl">
           Choose a new password
         </h1>
       </div>
@@ -130,14 +130,14 @@ export function ResetPasswordForm({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="At least 8 characters"
-                className="pr-10"
+                className="h-11 rounded-xl bg-surface pr-11 pl-3.5 sm:h-10 sm:rounded-lg"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 aria-pressed={showPassword}
-                className="absolute inset-y-0 right-0 flex w-10 cursor-pointer items-center justify-center rounded-r-md text-muted-foreground transition-colors duration-120 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="absolute inset-y-0 right-0 flex w-11 cursor-pointer items-center justify-center rounded-r-xl text-muted-foreground transition-colors duration-120 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-10 sm:rounded-r-lg"
               >
                 {showPassword ? (
                   <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -161,6 +161,7 @@ export function ResetPasswordForm({
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Re-enter your new password"
+              className="h-11 rounded-xl bg-surface px-3.5 sm:h-10 sm:rounded-lg"
             />
           </div>
 
@@ -179,7 +180,11 @@ export function ResetPasswordForm({
             ) : null}
           </div>
 
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
+          <Button
+            type="submit"
+            className="h-11 w-full rounded-xl text-sm font-semibold active:scale-[0.99] sm:h-10 sm:rounded-lg sm:text-[13px]"
+            disabled={isSubmitting}
+          >
             {isSubmitting ? (
               <Loader2
                 className="h-3.5 w-3.5 animate-spin"
