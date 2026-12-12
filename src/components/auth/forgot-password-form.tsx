@@ -75,10 +75,6 @@ export function ForgotPasswordForm({
         <h1 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
           Reset password
         </h1>
-        <p className="text-xs text-muted-foreground">
-          Enter your account email and we&apos;ll send a link to choose a new
-          password.
-        </p>
       </div>
 
       {sentEmail ? (

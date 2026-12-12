@@ -196,16 +196,10 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
     <div className="w-full space-y-3.5 sm:space-y-5">
       <div className="no-print flex flex-col gap-3.5">
         {/* Desktop Header + Inline Export Buttons */}
-        <header className="hidden flex-row items-center justify-between gap-3 border-b border-border pb-4 sm:flex">
-          <div>
-            <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-foreground">
-              Reports
-            </h1>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Export print-ready DTR summaries, CSV spreadsheets, and approved
-              photo archives for school or supervisor submission.
-            </p>
-          </div>
+        <header className="hidden flex-row items-center justify-between gap-3 border-b border-border pb-3.5 sm:flex">
+          <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-foreground">
+            Reports
+          </h1>
 
           <ReportExportActions
             zipPhotos={zipPhotos}

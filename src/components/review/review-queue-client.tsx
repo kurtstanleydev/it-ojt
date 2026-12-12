@@ -272,10 +272,6 @@ export function ReviewQueueClient({ initialData }: ReviewQueueClientProps) {
           <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-foreground">
             Review Queue
           </h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Approve intern documentation photos before they appear in official
-            team docs, reports, and supervisor share links.
-          </p>
         </div>
 
         {initialData.activeTab === "pending" && visibleItems.length > 0 ? (
@@ -393,11 +389,6 @@ export function ReviewQueueClient({ initialData }: ReviewQueueClientProps) {
               : initialData.activeTab === "rejected"
                 ? "No rejected photos"
                 : "No approved photos yet"}
-          </p>
-          <p className="mt-1 max-w-xs text-xs text-muted-foreground">
-            {initialData.activeTab === "pending"
-              ? "New intern uploads will show up here for approval before appearing in reports or team docs."
-              : "Switch tabs above to inspect other submission statuses."}
           </p>
         </div>
       ) : (

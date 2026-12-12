@@ -99,9 +99,6 @@ export function ResetPasswordForm({
         <h1 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
           Choose a new password
         </h1>
-        <p className="text-xs text-muted-foreground">
-          Use at least 8 characters for your account password.
-        </p>
       </div>
 
       {isDone ? (

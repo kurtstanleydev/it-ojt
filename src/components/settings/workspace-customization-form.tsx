@@ -220,16 +220,10 @@ export function WorkspaceCustomizationForm({
     <form onSubmit={handleSubmit} className="space-y-5">
       {/* Card 1: Workspace Identity */}
       <section className="overflow-hidden rounded-xl border border-border bg-surface">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 px-4 py-3.5 sm:px-5">
-          <div>
-            <h2 className="text-sm font-semibold text-foreground">
-              Workspace identity
-            </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Shown in navigation headers, printable DTR letterheads, and share
-              pages.
-            </p>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 px-4 py-3 sm:px-5">
+          <h2 className="text-sm font-semibold text-foreground">
+            Workspace identity
+          </h2>
           <span className="rounded-full bg-subtle px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground">
             {initialSettings.timezone}
           </span>
@@ -277,13 +271,10 @@ export function WorkspaceCustomizationForm({
 
       {/* Card 2: OJT Defaults & Accent Color */}
       <section className="overflow-hidden rounded-xl border border-border bg-surface">
-        <div className="border-b border-border/80 px-4 py-3.5 sm:px-5">
+        <div className="border-b border-border/80 px-4 py-3 sm:px-5">
           <h2 className="text-sm font-semibold text-foreground">
-            Defaults &amp; appearance
+            Defaults &amp; accent
           </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Starting targets for new interns and the workspace accent color.
-          </p>
         </div>
 
         <div className="space-y-5 p-4 sm:p-5">
@@ -344,7 +335,7 @@ export function WorkspaceCustomizationForm({
               </span>
               {isPreviewingAccent ? (
                 <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-primary">
-                  Live preview — save to apply for team
+                  Previewing
                 </span>
               ) : null}
             </div>

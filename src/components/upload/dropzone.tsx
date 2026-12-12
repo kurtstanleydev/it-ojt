@@ -172,10 +172,11 @@ export function UploadDropzone({
           <h2 className="mt-3 text-[16px] font-semibold tracking-[-0.02em] text-foreground">
             Add shift photos
           </h2>
-          <p className="mt-1 max-w-[260px] text-xs leading-relaxed text-muted-foreground">
-            Camera EXIF timestamps are auto-dated in Manila time and compressed
-            on your device.
-          </p>
+          {!isAdmin ? (
+            <span className="mt-1.5 rounded-full bg-subtle px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+              Requires admin approval
+            </span>
+          ) : null}
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">
@@ -187,7 +188,7 @@ export function UploadDropzone({
           >
             <Images className="h-5 w-5" aria-hidden="true" />
             <span className="text-[13px] font-semibold leading-tight">
-              Choose from Gallery
+              Gallery
             </span>
           </button>
 
@@ -199,16 +200,10 @@ export function UploadDropzone({
           >
             <Camera className="h-5 w-5 text-foreground/85" aria-hidden="true" />
             <span className="text-[13px] font-semibold leading-tight">
-              Take Photo
+              Camera
             </span>
           </button>
         </div>
-
-        <p className="text-center font-mono text-[11px] text-muted-foreground">
-          {isAdmin
-            ? "JPG, PNG, WebP · Auto-approved for admins"
-            : "JPG, PNG, WebP · Sent for admin approval"}
-        </p>
       </div>
 
       {/* Desktop drag-and-drop zone */}
@@ -243,8 +238,8 @@ export function UploadDropzone({
         <p className="mt-3 text-sm font-medium text-foreground">
           {isDragging ? "Drop photos to queue" : "Drop shift photos or browse"}
         </p>
-        <p className="mt-1 font-mono text-xs text-muted-foreground">
-          JPG, PNG, WebP · Auto-dated in Manila time
+        <p className="mt-1 font-mono text-[11.5px] text-muted-foreground">
+          JPG · PNG · WebP
         </p>
 
         <div className="mt-4">

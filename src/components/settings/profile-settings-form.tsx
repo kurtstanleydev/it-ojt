@@ -219,13 +219,10 @@ export function ProfileSettingsForm({
         onSubmit={handleSubmit}
         className="overflow-hidden rounded-xl border border-border bg-surface"
       >
-        <div className="border-b border-border/80 px-4 py-3.5 sm:px-5">
+        <div className="border-b border-border/80 px-4 py-3 sm:px-5">
           <h3 className="text-sm font-semibold text-foreground">
             Personal &amp; OJT details
           </h3>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Displayed on your teammate profile, daily logs, and DTR printouts.
-          </p>
         </div>
 
         <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:p-5">
@@ -368,18 +365,13 @@ export function ProfileSettingsForm({
       </form>
 
       {/* Appearance Card */}
-      <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-        <div className="min-w-0 space-y-0.5">
-          <h3 className="text-sm font-semibold text-foreground">Appearance</h3>
-          <p className="text-xs text-muted-foreground">
-            Saved to your account and synced across devices.
-          </p>
-        </div>
+      <section className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3.5 sm:px-5">
+        <h3 className="text-sm font-semibold text-foreground">Appearance</h3>
 
         <div
           role="group"
           aria-label="Color theme"
-          className="grid h-9 w-full grid-cols-2 items-center rounded-lg bg-subtle/80 p-0.5 sm:inline-flex sm:h-8 sm:w-auto"
+          className="inline-grid h-8 grid-cols-2 items-center rounded-lg bg-subtle/80 p-0.5"
         >
           {(
             [

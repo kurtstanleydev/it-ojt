@@ -65,7 +65,6 @@ interface MobileSettingsHubProps {
 interface HubRowProps {
   icon: typeof UserPen;
   label: string;
-  description?: string;
   badge?: string;
   badgeTone?: "default" | "primary";
   destructive?: boolean;
@@ -78,7 +77,6 @@ interface HubRowProps {
 function HubRow({
   icon: Icon,
   label,
-  description,
   badge,
   badgeTone = "default",
   destructive = false,
@@ -100,20 +98,13 @@ function HubRow({
       >
         <Icon className="h-4 w-4" />
       </span>
-      <span className="min-w-0 flex-1 text-left">
-        <span
-          className={cn(
-            "block truncate text-[13.5px] font-medium leading-tight",
-            destructive ? "text-destructive" : "text-foreground",
-          )}
-        >
-          {label}
-        </span>
-        {description ? (
-          <span className="mt-0.5 block truncate text-[11.5px] text-muted-foreground">
-            {description}
-          </span>
-        ) : null}
+      <span
+        className={cn(
+          "min-w-0 flex-1 truncate text-left text-[13.5px] font-medium leading-tight",
+          destructive ? "text-destructive" : "text-foreground",
+        )}
+      >
+        {label}
       </span>
       {badge ? (
         <span
@@ -137,7 +128,7 @@ function HubRow({
   );
 
   const rowClass =
-    "flex min-h-[52px] w-full items-center gap-3 px-3.5 py-2.5 transition-colors duration-120 active:bg-subtle/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-55";
+    "flex min-h-[48px] w-full items-center gap-3 px-3.5 py-2.5 transition-colors duration-120 active:bg-subtle/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-55";
 
   if (href) {
     return (
@@ -307,14 +298,9 @@ export function MobileSettingsHub({
               <Sun className="h-4 w-4" />
             )}
           </span>
-          <div>
-            <p className="text-[13.5px] font-medium leading-tight text-foreground">
-              Dark Mode
-            </p>
-            <p className="mt-0.5 text-[11.5px] text-muted-foreground">
-              Synced to your account
-            </p>
-          </div>
+          <p className="text-[13.5px] font-medium leading-tight text-foreground">
+            Dark Mode
+          </p>
         </div>
         <button
           type="button"
@@ -342,20 +328,17 @@ export function MobileSettingsHub({
         <HubRow
           icon={UserPen}
           label="Edit Profile"
-          description="Photo, name, bio & OJT hours"
           onClick={() => onSelectSection("profile")}
         />
         <HubRow
           icon={Users}
           label="Team Directory"
-          description="Browse teammates & their posts"
           badge={String(stats.memberCount)}
           onClick={() => onSelectSection("directory")}
         />
         <HubRow
           icon={Link2}
           label="Share Links"
-          description="Read-only supervisor links"
           badge={
             stats.activeShareLinksCount > 0
               ? String(stats.activeShareLinksCount)
@@ -371,7 +354,6 @@ export function MobileSettingsHub({
           <HubRow
             icon={SlidersHorizontal}
             label="Workspace & Storage"
-            description="Branding, accent, tags & quota"
             badge={
               stats.storagePercentUsed !== null
                 ? `${stats.storagePercentUsed.toFixed(0)}%`
@@ -382,14 +364,12 @@ export function MobileSettingsHub({
           <HubRow
             icon={ShieldCheck}
             label="Team & Access"
-            description="Roles, targets & invite code"
             badge={String(stats.memberCount)}
             onClick={() => onSelectSection("team")}
           />
           <HubRow
             icon={CheckCircle2}
             label="Review Queue"
-            description="Approve intern documentation"
             badge={
               stats.pendingReviewCount > 0
                 ? String(stats.pendingReviewCount)
@@ -406,7 +386,6 @@ export function MobileSettingsHub({
         <HubRow
           icon={KeyRound}
           label="Change Password"
-          description="Update your account password"
           href="/reset-password"
         />
         <HubRow

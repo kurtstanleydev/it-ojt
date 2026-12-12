@@ -222,9 +222,6 @@ function NotificationPanelContent({
             <p className="mt-2.5 text-xs font-medium text-foreground">
               All caught up
             </p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
-              Approvals, edits, and team feed activity will show up here.
-            </p>
           </div>
         ) : (
           <ul className="divide-y divide-border/70">

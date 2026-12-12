@@ -32,17 +32,11 @@ export function TeamDirectoryCard({
 
   return (
     <section className="overflow-hidden rounded-xl border border-border bg-surface">
-      <div className="flex flex-col gap-3 border-b border-border/80 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">
-            Team directory
-          </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Tap any teammate to view their OJT progress, approved docs, and feed
-            posts.
-          </p>
-        </div>
-        <span className="self-start rounded-full bg-subtle px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums sm:self-auto">
+      <div className="flex items-center justify-between gap-2 border-b border-border/80 px-4 py-3 sm:px-5">
+        <h2 className="text-sm font-semibold text-foreground">
+          Team directory
+        </h2>
+        <span className="rounded-full bg-subtle px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
           {members.length} {members.length === 1 ? "member" : "members"}
         </span>
       </div>

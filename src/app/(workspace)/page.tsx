@@ -364,11 +364,7 @@ export default async function WorkspaceHomePage({
             <p className="mt-3 text-sm font-medium text-foreground">
               No matches for &ldquo;{searchQuery}&rdquo;
             </p>
-            <p className="mt-1 max-w-sm text-xs text-muted-foreground">
-              Try a shorter keyword, switch between My Docs and All Team, or
-              clear active filters.
-            </p>
-            <div className="mt-5">
+            <div className="mt-4">
               <Button asChild variant="outline" size="sm">
                 <Link href={clearSearchHref}>Clear search</Link>
               </Button>
@@ -424,11 +420,7 @@ export default async function WorkspaceHomePage({
               No entries for{" "}
               {formatMonthHeading(timelineData.monthModel.yearMonth)}
             </p>
-            <p className="mt-1 max-w-sm text-xs text-muted-foreground">
-              Upload shift photos or log today&apos;s hours to start your
-              timeline.
-            </p>
-            <div className="mt-5 flex items-center justify-center gap-2.5">
+            <div className="mt-4 flex items-center justify-center gap-2.5">
               <Button asChild size="sm">
                 <Link href="/upload">Upload photos</Link>
               </Button>

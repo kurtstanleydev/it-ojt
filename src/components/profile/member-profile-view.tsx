@@ -349,17 +349,12 @@ export function MemberProfileView({
             ))}
           </div>
         ) : (
-          <div className="rounded-xl border border-dashed border-border bg-surface/50 px-6 py-12 text-center">
+          <div className="rounded-xl border border-dashed border-border bg-surface/50 px-6 py-10 text-center">
             <p className="text-sm font-medium text-foreground">
               No feed posts yet
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {isSelf
-                ? "Share an update or photo in Team Feed to populate your profile."
-                : `${member.full_name} hasn't posted visible updates in Team Feed yet.`}
-            </p>
             {isSelf ? (
-              <Button asChild size="sm" variant="outline" className="mt-4">
+              <Button asChild size="sm" variant="outline" className="mt-3.5">
                 <Link href="/feed">Go to Team Feed</Link>
               </Button>
             ) : null}
@@ -417,12 +412,9 @@ export function MemberProfileView({
             ) : null}
           </div>
         ) : (
-          <div className="rounded-xl border border-dashed border-border bg-surface/50 px-6 py-12 text-center">
+          <div className="rounded-xl border border-dashed border-border bg-surface/50 px-6 py-10 text-center">
             <p className="text-sm font-medium text-foreground">
               No approved official docs yet
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Approved shift documentation photos appear here automatically.
             </p>
           </div>
         )

@@ -236,14 +236,9 @@ export function TeamFeedClient({
     <div className="w-full space-y-3 sm:space-y-4">
       {/* Desktop Header Bar (mobile skips redundant page title so feed starts immediately) */}
       <header className="hidden items-center justify-between gap-3 border-b border-border pb-3.5 sm:flex">
-        <div className="flex items-baseline gap-3">
-          <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-foreground">
-            Team Feed
-          </h1>
-          <span className="text-xs text-muted-foreground">
-            Casual wall · excluded from official reports
-          </span>
-        </div>
+        <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-foreground">
+          Team Feed
+        </h1>
 
         <div className="relative w-64 lg:w-72">
           <Search
@@ -333,11 +328,22 @@ export function TeamFeedClient({
               <p className="mt-3 text-sm font-medium text-foreground">
                 {hasActiveFilter ? "No matching posts" : "No posts yet"}
               </p>
-              <p className="mt-1 max-w-xs text-xs text-muted-foreground">
-                {hasActiveFilter
-                  ? "Try clearing your active filters or search query."
-                  : "Drop an update, meme, or behind-the-scenes photo above to kick things off."}
-              </p>
+              {hasActiveFilter ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setActiveFilter("all");
+                    setSelectedAuthorId(null);
+                    setSearchQuery("");
+                    setMobileSearchOpen(false);
+                  }}
+                  className="mt-3.5 h-8"
+                >
+                  Clear filters
+                </Button>
+              ) : null}
             </div>
           ) : (
             <div className="space-y-3.5">

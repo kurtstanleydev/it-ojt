@@ -50,13 +50,9 @@ export function MonthFoldersGrid({
           <FolderOpen className="h-4.5 w-4.5" />
         </span>
         <p className="mt-3 text-sm font-medium text-foreground">
-          No documentation folders yet
+          No folders yet
         </p>
-        <p className="mt-1 max-w-sm text-xs text-muted-foreground">
-          Upload shift photos or log today&apos;s hours to create your first
-          month folder.
-        </p>
-        <div className="mt-5 flex items-center justify-center gap-2.5">
+        <div className="mt-4 flex items-center justify-center gap-2.5">
           <Button asChild size="sm">
             <Link href="/upload">Upload photos</Link>
           </Button>

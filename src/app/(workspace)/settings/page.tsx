@@ -105,14 +105,10 @@ export default async function SettingsPage({
 
   return (
     <div className="w-full space-y-5">
-      <header className="hidden sm:block sm:border-b sm:border-border sm:pb-4">
+      <header className="hidden sm:block sm:border-b sm:border-border sm:pb-3.5">
         <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-foreground">
           Settings
         </h1>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          Manage your OJT profile, teammate directory, supervisor share links,
-          and workspace preferences.
-        </p>
       </header>
 
       <SettingsTabs

@@ -26,19 +26,13 @@ export function PresetTagsEditor({
 }: PresetTagsEditorProps) {
   return (
     <div className="space-y-3.5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">
-            Preset task tags{" "}
-            <span className="font-mono text-xs font-normal text-muted-foreground tabular-nums">
-              ({presetTags.length}/20)
-            </span>
-          </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Quick 1-tap tags shown during batch photo uploads and gallery
-            filtering.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-foreground">
+          Preset task tags{" "}
+          <span className="font-mono text-xs font-normal text-muted-foreground tabular-nums">
+            ({presetTags.length}/20)
+          </span>
+        </h2>
 
         <button
           type="button"

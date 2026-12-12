@@ -402,16 +402,8 @@ export function TeamMembersManager({
 
   return (
     <section className="overflow-hidden rounded-xl border border-border bg-surface">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 px-4 py-3.5 sm:px-5">
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">
-            Team members
-          </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Click a teammate to adjust their admin role, OJT start date,
-            required hours, or remove inactive accounts.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 px-4 py-3 sm:px-5">
+        <h2 className="text-sm font-semibold text-foreground">Team members</h2>
         <span className="rounded-full bg-subtle px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
           {visibleMembers.length}{" "}
           {visibleMembers.length === 1 ? "member" : "members"} · {adminCount}{" "}

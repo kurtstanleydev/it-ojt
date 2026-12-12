@@ -184,20 +184,17 @@ export function ShareLinkManager({
     <div className="space-y-5">
       {/* Header + Create Form Card */}
       <section className="overflow-hidden rounded-xl border border-border bg-surface">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-foreground">
-                Supervisor share links
-              </h2>
-              <span className="rounded-full bg-subtle px-2 py-0.5 font-mono text-[11px] font-medium text-muted-foreground tabular-nums">
-                {activeCount} active
-              </span>
-            </div>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Read-only links for advisers or supervisors showing approved docs
-              only.
-            </p>
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h2 className="text-sm font-semibold text-foreground">
+              Share links
+            </h2>
+            <span className="rounded-full bg-subtle px-2 py-0.5 font-mono text-[11px] font-medium text-muted-foreground tabular-nums">
+              {activeCount} active
+            </span>
+            <span className="rounded-full bg-subtle/70 px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">
+              Read-only · Approved docs
+            </span>
           </div>
 
           {links.length > 0 ? (
@@ -430,10 +427,6 @@ export function ShareLinkManager({
           </span>
           <p className="mt-2.5 text-sm font-medium text-foreground">
             No share links yet
-          </p>
-          <p className="mt-1 max-w-xs text-xs text-muted-foreground">
-            Create one above to share a time-limited, read-only view with your
-            supervisor or OJT adviser.
           </p>
         </div>
       )}

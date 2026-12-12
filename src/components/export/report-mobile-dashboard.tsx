@@ -109,17 +109,14 @@ export function ReportMobileDashboard({
     csvTimerRef.current = window.setTimeout(() => setCsvDone(false), 1800);
   }
 
-  let zipDescription =
-    zipPhotos.length > 0
-      ? "Original WebP photos grouped by OJT week & date"
-      : "No approved photos in this period";
+  let zipBadge = `${zipPhotos.length} ${zipPhotos.length === 1 ? "photo" : "photos"}`;
   if (isDownloadingZip && zipProgress) {
     if (zipProgress.phase === "signing") {
-      zipDescription = "Preparing secure download links…";
+      zipBadge = "Preparing…";
     } else if (zipProgress.phase === "fetching") {
-      zipDescription = `Fetching photo ${zipProgress.completed} of ${zipProgress.total}…`;
+      zipBadge = `${zipProgress.completed}/${zipProgress.total}`;
     } else if (zipProgress.phase === "archiving") {
-      zipDescription = "Building ZIP archive…";
+      zipBadge = "Zipping…";
     }
   }
 
@@ -267,21 +264,19 @@ export function ReportMobileDashboard({
             <button
               type="button"
               onClick={handlePrintPdf}
-              className="flex min-h-[60px] w-full items-center gap-3 px-3.5 py-3 text-left transition-colors duration-120 active:bg-subtle/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="flex min-h-[54px] w-full items-center gap-3 px-3.5 py-2.5 text-left transition-colors duration-120 active:bg-subtle/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
               <span
                 aria-hidden="true"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-primary"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-primary"
               >
-                <Printer className="h-4.5 w-4.5" />
+                <Printer className="h-4 w-4" />
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[14px] font-semibold leading-tight text-foreground">
-                  Print / Save PDF
-                </span>
-                <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">
-                  Formatted DTR sheet, photo appendix &amp; sign-off lines
-                </span>
+              <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-foreground">
+                Print / Save PDF
+              </span>
+              <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                PDF
               </span>
               <ChevronRight
                 className="h-4 w-4 shrink-0 text-muted-foreground/60"
@@ -294,27 +289,23 @@ export function ReportMobileDashboard({
               type="button"
               disabled={csvRows.length === 0}
               onClick={handleDownloadCsv}
-              className="flex min-h-[60px] w-full items-center gap-3 px-3.5 py-3 text-left transition-colors duration-120 active:bg-subtle/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-45"
+              className="flex min-h-[54px] w-full items-center gap-3 px-3.5 py-2.5 text-left transition-colors duration-120 active:bg-subtle/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-45"
             >
               <span
                 aria-hidden="true"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-subtle text-foreground/85"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-subtle text-foreground/85"
               >
                 {csvDone ? (
-                  <Check className="h-4.5 w-4.5 text-status-success" />
+                  <Check className="h-4 w-4 text-status-success" />
                 ) : (
-                  <FileSpreadsheet className="h-4.5 w-4.5" />
+                  <FileSpreadsheet className="h-4 w-4" />
                 )}
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[14px] font-semibold leading-tight text-foreground">
-                  {csvDone ? "DTR CSV downloaded" : "Download DTR CSV"}
-                </span>
-                <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">
-                  {csvRows.length > 0
-                    ? `Excel-ready spreadsheet of daily shifts (${csvRows.length} row${csvRows.length === 1 ? "" : "s"})`
-                    : "No daily time records in this period"}
-                </span>
+              <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-foreground">
+                {csvDone ? "DTR CSV downloaded" : "Download DTR CSV"}
+              </span>
+              <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
+                {csvRows.length} {csvRows.length === 1 ? "row" : "rows"}
               </span>
               <ChevronRight
                 className="h-4 w-4 shrink-0 text-muted-foreground/60"
@@ -327,26 +318,23 @@ export function ReportMobileDashboard({
               type="button"
               disabled={zipPhotos.length === 0 || isDownloadingZip}
               onClick={() => void handleDownloadZip()}
-              className="flex min-h-[60px] w-full items-center gap-3 px-3.5 py-3 text-left transition-colors duration-120 active:bg-subtle/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-45"
+              className="flex min-h-[54px] w-full items-center gap-3 px-3.5 py-2.5 text-left transition-colors duration-120 active:bg-subtle/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-45"
             >
               <span
                 aria-hidden="true"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-subtle text-foreground/85"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-subtle text-foreground/85"
               >
                 {isDownloadingZip ? (
-                  <Loader2 className="h-4.5 w-4.5 animate-spin text-primary" />
+                  <Loader2 className="h-4 w-4 animate-spin text-primary" />
                 ) : (
-                  <FolderArchive className="h-4.5 w-4.5" />
+                  <FolderArchive className="h-4 w-4" />
                 )}
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[14px] font-semibold leading-tight text-foreground tabular-nums">
-                  Download Photos ZIP ({zipPhotos.length} photo
-                  {zipPhotos.length === 1 ? "" : "s"})
-                </span>
-                <span className="mt-0.5 block text-xs leading-snug text-muted-foreground tabular-nums">
-                  {zipDescription}
-                </span>
+              <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-foreground">
+                Download Photos ZIP
+              </span>
+              <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
+                {zipBadge}
               </span>
               <ChevronRight
                 className="h-4 w-4 shrink-0 text-muted-foreground/60"

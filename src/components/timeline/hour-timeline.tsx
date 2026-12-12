@@ -179,10 +179,7 @@ export function HourTimeline({
         <p className="text-sm font-medium text-foreground">
           No photos for {date}
         </p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Upload shift documentation photos to populate this day&apos;s hourly timeline.
-        </p>
-        <Button asChild variant="outline" size="sm" className="mt-4">
+        <Button asChild variant="outline" size="sm" className="mt-3.5">
           <Link href={`/upload?date=${date}`}>Upload photos</Link>
         </Button>
       </div>

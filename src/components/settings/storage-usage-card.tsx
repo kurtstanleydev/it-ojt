@@ -32,20 +32,13 @@ export function StorageUsageCard({ usage }: StorageUsageCardProps) {
 
   return (
     <section className="overflow-hidden rounded-xl border border-border bg-surface">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 px-4 py-3.5 sm:px-5">
+      <div className="flex items-center justify-between gap-2 border-b border-border/80 px-4 py-3 sm:px-5">
         <div className="flex items-center gap-2">
           <HardDrive
             className="h-4 w-4 shrink-0 text-primary"
             aria-hidden="true"
           />
-          <div>
-            <h2 className="text-sm font-semibold text-foreground">
-              Storage usage
-            </h2>
-            <p className="text-xs text-muted-foreground">
-              Tracked photo uploads against the 1 GB free storage tier.
-            </p>
-          </div>
+          <h2 className="text-sm font-semibold text-foreground">Storage</h2>
         </div>
         <span
           className={cn(
@@ -53,7 +46,7 @@ export function StorageUsageCard({ usage }: StorageUsageCardProps) {
             pillTone,
           )}
         >
-          {usage.percentUsed.toFixed(1)}% used
+          {usage.percentUsed.toFixed(1)}%
         </span>
       </div>
 
@@ -84,27 +77,19 @@ export function StorageUsageCard({ usage }: StorageUsageCardProps) {
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11.5px] text-muted-foreground">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums">
-            <span>
-              Official docs:{" "}
-              <strong className="font-medium text-foreground">
-                {usage.officialCount}
-              </strong>{" "}
-              ({formatBytes(usage.officialBytes)})
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              Team feed:{" "}
-              <strong className="font-medium text-foreground">
-                {usage.feedCount}
-              </strong>{" "}
-              ({formatBytes(usage.feedBytes)})
-            </span>
+        <div className="grid grid-cols-2 gap-2 pt-0.5">
+          <div className="rounded-lg bg-subtle/50 px-3 py-2">
+            <p className="text-[11px] text-muted-foreground">Official docs</p>
+            <p className="mt-0.5 font-mono text-xs font-medium text-foreground tabular-nums">
+              {usage.officialCount} · {formatBytes(usage.officialBytes)}
+            </p>
           </div>
-          <span className="text-[11px]">
-            Excludes ~10–15% WebP thumbnail overhead
-          </span>
+          <div className="rounded-lg bg-subtle/50 px-3 py-2">
+            <p className="text-[11px] text-muted-foreground">Team feed</p>
+            <p className="mt-0.5 font-mono text-xs font-medium text-foreground tabular-nums">
+              {usage.feedCount} · {formatBytes(usage.feedBytes)}
+            </p>
+          </div>
         </div>
       </div>
     </section>
