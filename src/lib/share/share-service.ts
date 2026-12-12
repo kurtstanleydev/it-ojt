@@ -306,6 +306,7 @@ export async function loadPublicShareView(
       let query = admin
         .from("photos")
         .select(SHARE_PHOTO_COLUMNS)
+        .eq("status", "approved")
         .order("log_date", { ascending: false })
         .order("captured_hour", { ascending: true })
         .order("captured_at", { ascending: true })

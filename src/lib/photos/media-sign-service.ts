@@ -116,6 +116,7 @@ export async function signMediaForShareToken(
   let query = admin
     .from("photos")
     .select("id, r2_key, thumb_r2_key")
+    .eq("status", "approved")
     .in("id", photoIds);
 
   if (shareLink.scope_type === "intern" && shareLink.target_user_id) {

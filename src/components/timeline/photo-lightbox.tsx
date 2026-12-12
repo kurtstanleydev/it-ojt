@@ -2,20 +2,11 @@
 
 import { AlertCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
-import {
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type TouchEvent as ReactTouchEvent,
-} from "react";
+import { useEffect, useRef, useState, type FormEvent, type TouchEvent as ReactTouchEvent } from "react";
 import { PhotoEditForm } from "@/components/timeline/photo-edit-form";
 import { PhotoLightboxFooter } from "@/components/timeline/photo-lightbox-footer";
 import { PhotoLightboxHeader } from "@/components/timeline/photo-lightbox-header";
-import {
-  downloadSignedPhoto,
-  fetchSignedFullUrls,
-} from "@/lib/media/download-photo";
+import { downloadSignedPhoto, fetchSignedFullUrls } from "@/lib/media/download-photo";
 import { toManilaDateParts } from "@/lib/time";
 import type { TimelinePhotoItem } from "@/lib/timeline/grouping";
 
@@ -62,12 +53,8 @@ export function PhotoLightbox({
   const inFlightSignRef = useRef<Set<string>>(new Set());
   const preloadedUrlsRef = useRef<Set<string>>(new Set());
 
-  const effectivePresets =
-    presetTags && presetTags.length > 0 ? presetTags : FALLBACK_PRESETS;
-
-  const resolvedFullUrl = photo
-    ? (signedFullById[photo.id] ?? photo.fullUrl)
-    : undefined;
+  const effectivePresets = presetTags && presetTags.length > 0 ? presetTags : FALLBACK_PRESETS;
+  const resolvedFullUrl = photo ? (signedFullById[photo.id] ?? photo.fullUrl) : undefined;
   const failedState = photo ? failedSrcById[photo.id] : undefined;
   const displaySrc = photo
     ? failedState === "all"
@@ -78,9 +65,7 @@ export function PhotoLightbox({
     : undefined;
 
   async function requestFreshFullUrl(photoId: string): Promise<string | null> {
-    if (inFlightSignRef.current.has(photoId)) {
-      return null;
-    }
+    if (inFlightSignRef.current.has(photoId)) return null;
     inFlightSignRef.current.add(photoId);
     try {
       const resolved = await fetchSignedFullUrls([photoId]);
@@ -176,26 +161,17 @@ export function PhotoLightbox({
     if (activeIndex === null) return;
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (isEditing) return;
+      if (isEditing || activeIndex === null) return;
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
-      if (event.key === "ArrowLeft" && activeIndex !== null && activeIndex > 0) {
-        event.preventDefault();
-        setIsEditing(false);
-        setConfirmingDelete(false);
-        setErrorMessage("");
-        onNavigate(activeIndex - 1);
-      } else if (
-        event.key === "ArrowRight" &&
-        activeIndex !== null &&
-        activeIndex < photos.length - 1
-      ) {
-        event.preventDefault();
-        setIsEditing(false);
-        setConfirmingDelete(false);
-        setErrorMessage("");
-        onNavigate(activeIndex + 1);
-      }
+      const delta = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
+      const next = activeIndex + delta;
+      if (delta === 0 || next < 0 || next >= photos.length) return;
+      event.preventDefault();
+      setIsEditing(false);
+      setConfirmingDelete(false);
+      setErrorMessage("");
+      onNavigate(next);
     }
 
     window.addEventListener("keydown", handleKeyDown);
@@ -291,10 +267,16 @@ export function PhotoLightbox({
 
     try {
       const capturedAt = parsedDate.toISOString();
+      const shouldResubmit = photo.status === "rejected";
       const response = await fetch(`/api/photos/${photo.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ caption: caption.trim(), tags, capturedAt }),
+        body: JSON.stringify({
+          caption: caption.trim(),
+          tags,
+          capturedAt,
+          ...(shouldResubmit ? { resubmit: true } : {}),
+        }),
       });
       const payload = (await response.json()) as {
         photo?: Partial<TimelinePhotoItem>;
@@ -312,6 +294,8 @@ export function PhotoLightbox({
         captured_at: payload.photo.captured_at ?? capturedAt,
         log_date: payload.photo.log_date ?? logDate,
         captured_hour: payload.photo.captured_hour ?? photo.captured_hour,
+        status: payload.photo.status ?? (shouldResubmit ? "pending" : photo.status),
+        review_note: payload.photo.review_note ?? (shouldResubmit ? "" : photo.review_note),
       });
       setIsEditing(false);
       setIsMutating(false);
@@ -354,13 +338,8 @@ export function PhotoLightbox({
 
   async function handleDownloadActive() {
     if (!photo) return;
-    const targetUrl =
-      resolvedFullUrl ??
-      (await requestFreshFullUrl(photo.id)) ??
-      photo.thumbUrl;
-    if (!targetUrl) {
-      return;
-    }
+    const targetUrl = resolvedFullUrl ?? (await requestFreshFullUrl(photo.id)) ?? photo.thumbUrl;
+    if (!targetUrl) return;
     const filename = `${displayParts?.logDate ?? photo.log_date}_${displayParts?.timeHHmm ?? "photo"}.webp`;
     try {
       await downloadSignedPhoto({
@@ -459,6 +438,7 @@ export function PhotoLightbox({
                 customTagInput={customTagInput}
                 effectivePresets={effectivePresets}
                 isMutating={isMutating}
+                isResubmit={photo.status === "rejected"}
                 errorMessage={errorMessage}
                 onLogDateChange={setLogDate}
                 onTimeValueChange={setTimeValue}

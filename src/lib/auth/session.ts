@@ -138,3 +138,20 @@ export async function requireApiWorkspaceMember(): Promise<ApiAuthResult> {
 
   return { ok: true, user, profile };
 }
+
+export async function requireApiWorkspaceAdmin(): Promise<ApiAuthResult> {
+  const auth = await requireApiWorkspaceMember();
+  if (!auth.ok) {
+    return auth;
+  }
+  if (auth.profile.role !== "admin") {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "Admin permissions are required for this action." },
+        { status: 403 },
+      ),
+    };
+  }
+  return auth;
+}

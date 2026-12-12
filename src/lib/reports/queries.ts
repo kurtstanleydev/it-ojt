@@ -145,6 +145,7 @@ export async function getReportPageData(params: {
         .select(
           "id, user_id, r2_key, thumb_r2_key, captured_at, log_date, captured_hour, caption, tags, width, height, size_bytes",
         )
+        .eq("status", "approved")
         .gte("log_date", bounds.dateFrom)
         .lte("log_date", bounds.dateTo)
         .order("log_date", { ascending: true })

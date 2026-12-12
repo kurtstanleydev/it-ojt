@@ -46,10 +46,19 @@ export function PhotoLightboxFooter({
     <>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1.5">
+          {photo.status === "pending" ? (
+            <p className="font-mono text-[11px] font-medium text-amber-300 sm:text-amber-600 dark:sm:text-amber-400">
+              Pending admin approval
+            </p>
+          ) : photo.status === "rejected" ? (
+            <p className="text-xs font-medium text-red-300 sm:text-destructive">
+              Needs edits{photo.review_note ? ` — ${photo.review_note}` : ""}
+            </p>
+          ) : null}
           <p className="[overflow-wrap:anywhere] text-[13px] text-zinc-100 sm:text-foreground">
             {photo.caption || (
               <span className="text-zinc-400 sm:text-muted-foreground">
-                No caption
+                No photo note
               </span>
             )}
           </p>
@@ -108,7 +117,7 @@ export function PhotoLightboxFooter({
                   onClick={onEdit}
                 >
                   <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                  Edit
+                  {photo.status === "rejected" ? "Edit & resubmit" : "Edit"}
                 </Button>
                 <Button
                   type="button"
@@ -198,7 +207,7 @@ export function PhotoLightboxFooter({
                     className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3.5 text-xs font-medium text-white transition-colors duration-120 active:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
                   >
                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                    Edit
+                    {photo.status === "rejected" ? "Resubmit" : "Edit"}
                   </button>
                   <button
                     type="button"

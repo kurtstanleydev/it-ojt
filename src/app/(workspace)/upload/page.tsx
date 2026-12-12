@@ -30,7 +30,7 @@ function parseOptionalDate(raw: string | undefined): string | null {
 }
 
 export default async function UploadPage({ searchParams }: UploadPageProps) {
-  const [, settings, query] = await Promise.all([
+  const [{ profile }, settings, query] = await Promise.all([
     requireWorkspaceMember(),
     getPublicWorkspaceSettings(),
     searchParams,
@@ -42,6 +42,7 @@ export default async function UploadPage({ searchParams }: UploadPageProps) {
     <BatchUploader
       presetTags={settings.preset_tags}
       fallbackDate={fallbackDate}
+      isAdmin={profile.role === "admin"}
     />
   );
 }

@@ -24,6 +24,7 @@ export type DeletePhotoResult =
 export async function commitPhotoRecord(
   userId: string,
   input: CommitPhotoInput,
+  isAdmin = false,
 ): Promise<CommitPhotoResult> {
   if (!arePairedPhotoKeys(userId, input.r2Key, input.thumbR2Key)) {
     return {
@@ -40,6 +41,7 @@ export async function commitPhotoRecord(
 
   const { logDate, capturedHour } = toManilaDateParts(capturedDate);
   const supabase = await createServerSupabaseClient();
+  const nowIso = new Date().toISOString();
 
   const { data: photo, error: insertError } = await supabase
     .from("photos")
@@ -56,6 +58,10 @@ export async function commitPhotoRecord(
       height: input.height ?? null,
       size_bytes: input.sizeBytes,
       mime_type: input.mimeType,
+      status: isAdmin ? "approved" : "pending",
+      reviewed_by: isAdmin ? userId : null,
+      reviewed_at: isAdmin ? nowIso : null,
+      review_note: "",
     })
     .select("*")
     .single();
@@ -124,6 +130,12 @@ export async function updatePhotoRecord(
     patch.captured_at = parsedDate.toISOString();
     patch.log_date = logDate;
     patch.captured_hour = capturedHour;
+  }
+  if (input.resubmit) {
+    patch.status = "pending";
+    patch.review_note = "";
+    patch.reviewed_by = null;
+    patch.reviewed_at = null;
   }
 
   if (Object.keys(patch).length === 0) {

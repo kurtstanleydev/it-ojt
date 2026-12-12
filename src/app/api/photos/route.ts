@@ -25,7 +25,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: firstIssue }, { status: 400 });
   }
 
-  const result = await commitPhotoRecord(auth.user.id, parsed.data);
+  const result = await commitPhotoRecord(
+    auth.user.id,
+    parsed.data,
+    auth.profile.role === "admin",
+  );
   if (!result.ok) {
     return NextResponse.json(
       { error: result.error },

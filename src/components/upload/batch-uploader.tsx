@@ -29,11 +29,13 @@ const UPLOAD_CONCURRENCY = 3;
 interface BatchUploaderProps {
   presetTags?: string[];
   fallbackDate?: string | null;
+  isAdmin?: boolean;
 }
 
 export function BatchUploader({
   presetTags,
   fallbackDate = null,
+  isAdmin = false,
 }: BatchUploaderProps) {
   const router = useRouter();
   const [items, setItems] = useState<UploadQueueItem[]>([]);
@@ -278,7 +280,9 @@ export function BatchUploader({
             Upload photos
           </h1>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Timestamps are read from camera EXIF in Manila time and compressed on device.
+            {isAdmin
+              ? "Timestamps are read from camera EXIF in Manila time and compressed on device."
+              : "Timestamps are read from camera EXIF in Manila time. Uploads wait for admin approval before appearing in official team docs and reports."}
           </p>
         </div>
 
@@ -413,7 +417,8 @@ export function BatchUploader({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2.5 text-xs">
               <span className="inline-flex items-center gap-1.5 font-medium text-status-success tabular-nums">
                 <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                {uploadedCount} photo{uploadedCount === 1 ? "" : "s"} saved
+                {uploadedCount} photo{uploadedCount === 1 ? "" : "s"}{" "}
+                {isAdmin ? "saved" : "submitted for approval"}
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 {uploadedDates.map((date) => (

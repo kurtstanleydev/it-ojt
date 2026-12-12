@@ -149,6 +149,7 @@ export function HourTimeline({
                 const hasMeta =
                   Boolean(photo.caption) ||
                   photo.tags.length > 0 ||
+                  Boolean(photo.review_note && photo.status === "rejected") ||
                   (scope === "team" && Boolean(photo.authorName));
 
                 return (
@@ -180,6 +181,16 @@ export function HourTimeline({
                       <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-zinc-950/70 px-1.5 py-0.5 font-mono text-[10px] font-medium text-white backdrop-blur-[2px] tabular-nums">
                         {formattedTime}
                       </span>
+
+                      {photo.status === "pending" ? (
+                        <span className="pointer-events-none absolute top-1.5 right-1.5 rounded bg-amber-950/80 px-1.5 py-0.5 font-mono text-[10px] font-medium text-amber-200 backdrop-blur-[2px]">
+                          Pending
+                        </span>
+                      ) : photo.status === "rejected" ? (
+                        <span className="pointer-events-none absolute top-1.5 right-1.5 rounded bg-red-950/85 px-1.5 py-0.5 font-mono text-[10px] font-medium text-red-200 backdrop-blur-[2px]">
+                          Needs edit
+                        </span>
+                      ) : null}
                     </div>
 
                     {hasMeta ? (
@@ -187,6 +198,11 @@ export function HourTimeline({
                         {scope === "team" && photo.authorName ? (
                           <p className="truncate text-[11px] font-medium text-muted-foreground">
                             {photo.authorName}
+                          </p>
+                        ) : null}
+                        {photo.status === "rejected" && photo.review_note ? (
+                          <p className="line-clamp-2 [overflow-wrap:anywhere] text-[11px] font-medium text-destructive">
+                            Admin: {photo.review_note}
                           </p>
                         ) : null}
                         {photo.caption ? (

@@ -224,16 +224,16 @@ export function UploadItemCard({
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex items-center gap-2">
             <Label htmlFor={`caption-${item.id}`} className="sr-only">
-              Caption
+              Photo note
             </Label>
             <Input
               id={`caption-${item.id}`}
               type="text"
-              maxLength={500}
+              maxLength={1000}
               disabled={isLocked}
               value={item.caption}
               onChange={(e) => onUpdate(item.id, { caption: e.target.value })}
-              placeholder={`Caption for ${item.file.name} (optional)`}
+              placeholder="Note what you did in this photo (optional)"
               className="h-9 text-base sm:h-8 sm:text-[13px]"
             />
 

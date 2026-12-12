@@ -1,0 +1,188 @@
+import "server-only";
+import { cache } from "react";
+import { presignPhotoReadBatch } from "@/lib/r2/presign";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getWorkspaceMembers } from "@/lib/timeline/queries";
+import type { ReviewPhotosInput } from "@/lib/validators/media";
+import type { PhotoApprovalStatus } from "@/types/database.types";
+
+const MAX_REVIEW_LIST_ITEMS = 120;
+const MAX_EAGER_FULL_SIGN = 36;
+
+export interface ReviewQueuePhotoItem {
+  id: string;
+  user_id: string;
+  authorName: string;
+  captured_at: string;
+  log_date: string;
+  captured_hour: number;
+  caption: string;
+  tags: string[];
+  size_bytes: number;
+  status: PhotoApprovalStatus;
+  review_note: string;
+  reviewed_by: string | null;
+  reviewerName: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  thumbUrl?: string;
+  fullUrl?: string;
+}
+
+export interface ReviewQueuePageData {
+  activeTab: PhotoApprovalStatus;
+  counts: {
+    pending: number;
+    rejected: number;
+    approved: number;
+  };
+  items: ReviewQueuePhotoItem[];
+}
+
+export const getPendingReviewCount = cache(async (): Promise<number> => {
+  const supabase = await createServerSupabaseClient();
+  const { count, error } = await supabase
+    .from("photos")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "pending");
+
+  if (error) {
+    console.error("Failed to count pending review photos:", error.message);
+    return 0;
+  }
+
+  return count ?? 0;
+});
+
+export async function getReviewQueuePageData(
+  activeTab: PhotoApprovalStatus,
+): Promise<ReviewQueuePageData> {
+  const supabase = await createServerSupabaseClient();
+
+  const itemsQuery = supabase
+    .from("photos")
+    .select(
+      "id, user_id, r2_key, thumb_r2_key, captured_at, log_date, captured_hour, caption, tags, size_bytes, status, review_note, reviewed_by, reviewed_at, created_at",
+    )
+    .eq("status", activeTab)
+    .order("created_at", { ascending: activeTab === "pending" })
+    .limit(MAX_REVIEW_LIST_ITEMS);
+
+  const [members, itemsRes, pendingCountRes, rejectedCountRes, approvedCountRes] =
+    await Promise.all([
+      getWorkspaceMembers(),
+      itemsQuery,
+      supabase
+        .from("photos")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "pending"),
+      supabase
+        .from("photos")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "rejected"),
+      supabase
+        .from("photos")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "approved"),
+    ]);
+
+  if (itemsRes.error) {
+    console.error("Failed to load review queue:", itemsRes.error.message);
+  }
+
+  const nameById = new Map(members.map((m) => [m.id, m.full_name]));
+  const rawRows = itemsRes.data ?? [];
+
+  const keysToSign: string[] = [];
+  const eagerFull = rawRows.length <= MAX_EAGER_FULL_SIGN;
+  for (const row of rawRows) {
+    keysToSign.push(row.thumb_r2_key);
+    if (eagerFull) {
+      keysToSign.push(row.r2_key);
+    }
+  }
+
+  let signedMap: Record<string, string> = {};
+  if (keysToSign.length > 0) {
+    try {
+      signedMap = await presignPhotoReadBatch(keysToSign);
+    } catch (error) {
+      console.error("Failed to sign review queue thumbnails:", error);
+    }
+  }
+
+  const items: ReviewQueuePhotoItem[] = rawRows.map((row) => ({
+    id: row.id,
+    user_id: row.user_id,
+    authorName: nameById.get(row.user_id) ?? "Intern",
+    captured_at: row.captured_at,
+    log_date: row.log_date,
+    captured_hour: row.captured_hour,
+    caption: row.caption,
+    tags: row.tags,
+    size_bytes: row.size_bytes,
+    status: row.status,
+    review_note: row.review_note,
+    reviewed_by: row.reviewed_by,
+    reviewerName: row.reviewed_by
+      ? (nameById.get(row.reviewed_by) ?? "Admin")
+      : null,
+    reviewed_at: row.reviewed_at,
+    created_at: row.created_at,
+    thumbUrl: signedMap[row.thumb_r2_key],
+    fullUrl: eagerFull ? signedMap[row.r2_key] : undefined,
+  }));
+
+  return {
+    activeTab,
+    counts: {
+      pending: pendingCountRes.count ?? 0,
+      rejected: rejectedCountRes.count ?? 0,
+      approved: approvedCountRes.count ?? 0,
+    },
+    items,
+  };
+}
+
+export type ReviewPhotosResult =
+  | { ok: true; updatedIds: string[]; decision: "approved" | "rejected" }
+  | { ok: false; status: 400 | 404 | 500; error: string };
+
+export async function reviewPhotoRecords(
+  adminUserId: string,
+  input: ReviewPhotosInput,
+): Promise<ReviewPhotosResult> {
+  const uniqueIds = [...new Set(input.photoIds)];
+  const supabase = await createServerSupabaseClient();
+
+  const { data, error } = await supabase
+    .from("photos")
+    .update({
+      status: input.decision,
+      reviewed_by: adminUserId,
+      reviewed_at: new Date().toISOString(),
+      review_note: input.decision === "rejected" ? input.reviewNote : "",
+    })
+    .in("id", uniqueIds)
+    .select("id");
+
+  if (error) {
+    console.error("Failed to update photo review status:", error.message);
+    return {
+      ok: false,
+      status: 500,
+      error: "Unable to save review decision right now.",
+    };
+  }
+
+  const updatedIds = (data ?? []).map((row) => row.id);
+  if (updatedIds.length === 0) {
+    return {
+      ok: false,
+      status: 404,
+      error: "No matching photos found to review.",
+    };
+  }
+
+  return { ok: true, updatedIds, decision: input.decision };
+}

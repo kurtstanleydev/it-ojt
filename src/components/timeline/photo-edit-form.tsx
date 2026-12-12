@@ -17,6 +17,7 @@ interface PhotoEditFormProps {
   customTagInput: string;
   effectivePresets: readonly string[];
   isMutating: boolean;
+  isResubmit?: boolean;
   errorMessage?: string;
   onLogDateChange: (value: string) => void;
   onTimeValueChange: (value: string) => void;
@@ -36,6 +37,7 @@ export function PhotoEditForm({
   customTagInput,
   effectivePresets,
   isMutating,
+  isResubmit = false,
   errorMessage,
   onLogDateChange,
   onTimeValueChange,
@@ -86,14 +88,14 @@ export function PhotoEditForm({
       </div>
 
       <div className="space-y-1">
-        <Label htmlFor="lb-caption">Caption</Label>
+        <Label htmlFor="lb-caption">Photo note</Label>
         <textarea
           id="lb-caption"
           rows={2}
-          maxLength={500}
+          maxLength={1000}
           value={caption}
           onChange={(e) => onCaptionChange(e.target.value)}
-          placeholder="Add a caption..."
+          placeholder="Note what you worked on in this photo..."
           className="block min-h-16 max-h-28 w-full min-w-0 resize-none rounded-md border border-input bg-field px-3 py-2 text-base leading-snug text-foreground transition-[border-color,background-color] duration-120 [field-sizing:content] placeholder:text-muted-foreground/75 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/15 sm:text-[13px]"
         />
       </div>
@@ -195,7 +197,7 @@ export function PhotoEditForm({
           ) : (
             <Save className="h-3.5 w-3.5" aria-hidden="true" />
           )}
-          Save
+          {isResubmit ? "Save & resubmit" : "Save"}
         </Button>
       </div>
     </form>
