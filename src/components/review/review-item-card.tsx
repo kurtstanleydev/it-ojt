@@ -73,7 +73,7 @@ export function ReviewItemCard({
         className="group relative block aspect-[4/3] w-full overflow-hidden bg-subtle text-left transition-[transform,opacity] duration-150 ease-[var(--ease-out)] active:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:w-52 sm:shrink-0 sm:rounded-lg sm:ring-1 sm:ring-inset sm:ring-black/6 sm:active:scale-[0.985] dark:sm:ring-white/10"
       >
         <PhotoImage
-          src={item.fullUrl ?? item.thumbUrl}
+          src={item.thumbUrl}
           alt={item.caption || `Upload by ${item.authorName}`}
           loading="lazy"
           decoding="async"

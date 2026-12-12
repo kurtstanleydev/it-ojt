@@ -26,6 +26,8 @@ function MobilePhotoCarousel({
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [activeSlide, setActiveSlide] = useState(0);
 
+  const safeSlide = Math.min(activeSlide, Math.max(0, media.length - 1));
+
   function handleScroll() {
     const el = scrollRef.current;
     if (!el || el.clientWidth <= 0) return;
@@ -33,7 +35,7 @@ function MobilePhotoCarousel({
       0,
       Math.min(media.length - 1, Math.round(el.scrollLeft / el.clientWidth)),
     );
-    if (nextIdx !== activeSlide) {
+    if (nextIdx !== safeSlide) {
       setActiveSlide(nextIdx);
     }
   }
@@ -70,7 +72,7 @@ function MobilePhotoCarousel({
               <PhotoImage
                 src={item.fullUrl ?? item.thumbUrl}
                 alt={`Photo ${idx + 1} by ${authorName}`}
-                loading={idx === 0 ? "eager" : "lazy"}
+                loading="lazy"
                 decoding="async"
                 fallbackLabel="Photo"
               />
@@ -83,7 +85,7 @@ function MobilePhotoCarousel({
           aria-live="polite"
           className="pointer-events-none absolute top-2.5 right-2.5 rounded-full bg-zinc-950/74 px-2 py-0.5 font-mono text-[11px] font-medium text-white tabular-nums backdrop-blur-sm"
         >
-          {activeSlide + 1}/{media.length}
+          {safeSlide + 1}/{media.length}
         </span>
       </div>
 
@@ -94,7 +96,7 @@ function MobilePhotoCarousel({
         className="mt-2 flex items-center justify-center gap-1.5"
       >
         {media.map((item, idx) => {
-          const active = idx === activeSlide;
+          const active = idx === safeSlide;
           return (
             <button
               key={item.id}

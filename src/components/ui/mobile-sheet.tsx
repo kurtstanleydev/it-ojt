@@ -37,11 +37,20 @@ export function MobileSheet({
 }: MobileSheetProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const snapTimerRef = useRef<number | null>(null);
   const dragRef = useRef<{
     startY: number;
     startTime: number;
     lastDelta: number;
   } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (snapTimerRef.current !== null) {
+        window.clearTimeout(snapTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -81,6 +90,10 @@ export function MobileSheet({
     }
     const touch = event.touches[0];
     if (!touch) return;
+    if (snapTimerRef.current !== null) {
+      window.clearTimeout(snapTimerRef.current);
+      snapTimerRef.current = null;
+    }
     dragRef.current = {
       startY: touch.clientY,
       startTime: Date.now(),
@@ -125,7 +138,8 @@ export function MobileSheet({
 
     dialog.style.transition = "transform 220ms var(--ease-drawer)";
     dialog.style.transform = "translateY(0)";
-    window.setTimeout(() => {
+    snapTimerRef.current = window.setTimeout(() => {
+      snapTimerRef.current = null;
       if (dialogRef.current) {
         dialogRef.current.style.transition = "";
         dialogRef.current.style.transform = "";
@@ -147,7 +161,7 @@ export function MobileSheet({
         dialogRef.current?.close();
       }}
       className={cn(
-        "sheet-dialog fixed hidden max-h-[90dvh] w-full max-w-none flex-col overflow-hidden border-border bg-surface p-0 text-foreground shadow-[var(--shadow-popover)] open:flex dark:border-white/[0.1] max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:m-0 max-sm:rounded-t-[20px] max-sm:border-t sm:inset-0 sm:m-auto sm:max-h-[86dvh] sm:w-[calc(100%-2rem)] sm:rounded-2xl sm:border",
+        "no-print sheet-dialog fixed hidden max-h-[90dvh] w-full max-w-none flex-col overflow-hidden border-border bg-surface p-0 text-foreground shadow-[var(--shadow-popover)] open:flex dark:border-white/[0.1] max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:m-0 max-sm:rounded-t-[20px] max-sm:border-t sm:inset-0 sm:m-auto sm:max-h-[86dvh] sm:w-[calc(100%-2rem)] sm:rounded-2xl sm:border",
         maxWidthClass,
       )}
     >
@@ -156,6 +170,7 @@ export function MobileSheet({
         onTouchStart={handleHandleTouchStart}
         onTouchMove={handleHandleTouchMove}
         onTouchEnd={handleHandleTouchEnd}
+        onTouchCancel={handleHandleTouchEnd}
         className="flex shrink-0 cursor-grab touch-none items-center justify-center pt-2.5 pb-1 sm:hidden"
       >
         <span

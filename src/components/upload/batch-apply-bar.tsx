@@ -1,7 +1,7 @@
 "use client";
 
 import { Calendar, Check, Copy, Layers, SlidersHorizontal } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { UploadQueueItem } from "@/components/upload/upload-item-card";
@@ -35,6 +35,15 @@ export function UploadBatchPanel({
   const [sharedNote, setSharedNote] = useState("");
   const [copiedFeedback, setCopiedFeedback] = useState(false);
   const [appliedDateFeedback, setAppliedDateFeedback] = useState(false);
+  const noteTimerRef = useRef<number | null>(null);
+  const dateTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (noteTimerRef.current !== null) window.clearTimeout(noteTimerRef.current);
+      if (dateTimerRef.current !== null) window.clearTimeout(dateTimerRef.current);
+    };
+  }, []);
 
   const count = actionableItems.length;
   if (count === 0) {
@@ -51,14 +60,16 @@ export function UploadBatchPanel({
     onApplyNoteAll(trimmed);
     setSharedNote(trimmed);
     setCopiedFeedback(true);
-    window.setTimeout(() => setCopiedFeedback(false), 1600);
+    if (noteTimerRef.current !== null) window.clearTimeout(noteTimerRef.current);
+    noteTimerRef.current = window.setTimeout(() => setCopiedFeedback(false), 1600);
   }
 
   function handleApplyDate() {
     if (!batchDateDraft) return;
     onApplyDateAll(batchDateDraft);
     setAppliedDateFeedback(true);
-    window.setTimeout(() => setAppliedDateFeedback(false), 1600);
+    if (dateTimerRef.current !== null) window.clearTimeout(dateTimerRef.current);
+    dateTimerRef.current = window.setTimeout(() => setAppliedDateFeedback(false), 1600);
   }
 
   return (

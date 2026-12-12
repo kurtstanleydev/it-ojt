@@ -11,7 +11,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -66,8 +66,26 @@ export function UploadItemSheet({
   onRemove,
   onRetry,
 }: UploadItemSheetProps) {
-  const [customTag, setCustomTag] = useState("");
-  const [copiedNote, setCopiedNote] = useState(false);
+  const [customTagState, setCustomTagState] = useState<{
+    forId: string | null;
+    value: string;
+  }>({ forId: null, value: "" });
+  const [copiedForId, setCopiedForId] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const currentId = item?.id ?? null;
+  const customTag = customTagState.forId === currentId ? customTagState.value : "";
+  const copiedNote = currentId !== null && copiedForId === currentId;
+
+  function setCustomTag(value: string) {
+    setCustomTagState({ forId: currentId, value });
+  }
 
   const activePresets =
     presetTags && presetTags.length > 0 ? presetTags : OJT_TAG_PRESETS;
@@ -121,8 +139,9 @@ export function UploadItemSheet({
   function handleCopyAll() {
     if (!item || !item.caption.trim()) return;
     onCopyNoteToAll(item.caption.trim());
-    setCopiedNote(true);
-    window.setTimeout(() => setCopiedNote(false), 1600);
+    setCopiedForId(item.id);
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => setCopiedForId(null), 1600);
   }
 
   const customTags = item

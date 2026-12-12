@@ -208,7 +208,7 @@ export function DayLogMobileCard({
         subtitle={`${formatDayHeading(logDate)} · ${logDate}`}
       >
         <DailyLogForm
-          key={`${logDate}-${activeLog?.rendered_hours ?? "new"}`}
+          key={logDate}
           logDate={logDate}
           initialLog={activeLog}
           defaultBreakMinutes={defaultBreakMinutes}

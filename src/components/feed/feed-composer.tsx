@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertCircle, CalendarClock, ImagePlus, Loader2, Lock, Plus, Send, Shield, Users, X } from "lucide-react";
-import { useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent, type RefObject } from "react";
 import { uploadFeedDraftFiles } from "@/components/feed/feed-upload-client";
 import { manilaInputToIso, toManilaInputParts, VISIBILITY_OPTIONS } from "@/components/feed/feed-utils";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
@@ -29,6 +29,7 @@ interface FeedComposerProps {
   currentUserAvatarUrl?: string | null;
   serverNowIso: string;
   variant?: "card" | "sheet";
+  initialFiles?: File[];
   appendFilesRef?: RefObject<((files: File[]) => void) | null>;
   onDraftChange?: (summary: FeedComposerDraftSummary) => void;
   onPostCreated: (post: FeedPostItem) => void;
@@ -46,6 +47,7 @@ export function FeedComposer({
   currentUserAvatarUrl,
   serverNowIso,
   variant = "card",
+  initialFiles,
   appendFilesRef,
   onDraftChange,
   onPostCreated,
@@ -56,7 +58,17 @@ export function FeedComposer({
   const [useCustomTime, setUseCustomTime] = useState(false);
   const [customDate, setCustomDate] = useState(initialParts.date);
   const [customTime, setCustomTime] = useState(initialParts.time);
-  const [draftMedia, setDraftMedia] = useState<DraftMedia[]>([]);
+  const [draftMedia, setDraftMedia] = useState<DraftMedia[]>(() => {
+    if (!initialFiles || initialFiles.length === 0) return [];
+    return initialFiles
+      .filter((file) => file.type.startsWith("image/") || isHeicFile(file))
+      .slice(0, MAX_FEED_MEDIA_PER_POST)
+      .map((file) => ({
+        id: crypto.randomUUID(),
+        file,
+        previewUrl: isHeicFile(file) ? null : URL.createObjectURL(file),
+      }));
+  });
   const [isDragOver, setIsDragOver] = useState(false);
   const [isPosting, setIsPosting] = useState(false);
   const [progressLabel, setProgressLabel] = useState("");
@@ -64,6 +76,16 @@ export function FeedComposer({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
   const urlsRef = useRef<Map<string, string>>(new Map());
+  const draftCountRef = useRef(draftMedia.length);
+
+  useEffect(() => {
+    draftCountRef.current = draftMedia.length;
+    for (const item of draftMedia) {
+      if (item.previewUrl && !urlsRef.current.has(item.id)) {
+        urlsRef.current.set(item.id, item.previewUrl);
+      }
+    }
+  }, [draftMedia]);
 
   useEffect(() => {
     const map = urlsRef.current;
@@ -77,14 +99,14 @@ export function FeedComposer({
     onDraftChange?.({ preview: body.trim().slice(0, 60), photoCount: draftMedia.length });
   }, [body, draftMedia.length, onDraftChange]);
 
-  function appendFiles(rawFiles: File[]) {
+  const appendFiles = useCallback((rawFiles: File[]) => {
     const imageFiles = rawFiles.filter(
       (file) => file.type.startsWith("image/") || isHeicFile(file),
     );
     if (imageFiles.length === 0) return;
 
     setErrorMessage("");
-    const remainingSlots = MAX_FEED_MEDIA_PER_POST - draftMedia.length;
+    const remainingSlots = MAX_FEED_MEDIA_PER_POST - draftCountRef.current;
     if (remainingSlots <= 0) {
       setErrorMessage(
         `You can attach up to ${MAX_FEED_MEDIA_PER_POST} photos per post.`,
@@ -107,7 +129,7 @@ export function FeedComposer({
     });
 
     setDraftMedia((prev) => [...prev, ...nextItems]);
-  }
+  }, []);
 
   useEffect(() => {
     if (!appendFilesRef) return;
@@ -115,7 +137,7 @@ export function FeedComposer({
     return () => {
       appendFilesRef.current = null;
     };
-  });
+  }, [appendFilesRef, appendFiles]);
 
   function handleSelectFiles(event: ChangeEvent<HTMLInputElement>) {
     const selected = Array.from(event.target.files ?? []);

@@ -69,10 +69,18 @@ export function ReviewQueueClient({ initialData }: ReviewQueueClientProps) {
     );
   }, [items]);
 
+  const effectiveAuthorFilter = authorOptions.some(
+    (author) => author.id === authorFilter,
+  )
+    ? authorFilter
+    : "";
+
   const visibleItems = useMemo(
     () =>
-      authorFilter ? items.filter((i) => i.user_id === authorFilter) : items,
-    [items, authorFilter],
+      effectiveAuthorFilter
+        ? items.filter((i) => i.user_id === effectiveAuthorFilter)
+        : items,
+    [items, effectiveAuthorFilter],
   );
 
   useEffect(() => {
@@ -278,7 +286,7 @@ export function ReviewQueueClient({ initialData }: ReviewQueueClientProps) {
             <Button
               type="button"
               size="sm"
-              disabled={isApprovingAll}
+              disabled={isApprovingAll || isUndoing}
               onClick={() => void handleApproveAllPending()}
               className="h-9 sm:h-8"
             >
@@ -345,7 +353,7 @@ export function ReviewQueueClient({ initialData }: ReviewQueueClientProps) {
             {authorOptions.length > 1 ? (
               <select
                 aria-label="Filter submissions by intern"
-                value={authorFilter}
+                value={effectiveAuthorFilter}
                 onChange={(e) => setAuthorFilter(e.target.value)}
                 className="select-field h-8 w-full rounded-lg border border-border bg-input px-2.5 text-base font-medium text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/15 sm:w-auto sm:text-xs"
               >

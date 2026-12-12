@@ -145,15 +145,14 @@ export function BatchUploader({
       URL.revokeObjectURL(existingUrl);
       previewUrlsRef.current.delete(id);
     }
-    setItems((prev) => {
-      const idx = prev.findIndex((item) => item.id === id);
-      const next = prev.filter((item) => item.id !== id);
-      if (selectedItemId === id) {
-        const fallback = next[Math.min(idx, next.length - 1)];
-        setSelectedItemId(fallback ? fallback.id : null);
-      }
-      return next;
-    });
+    const snapshot = itemsRef.current;
+    const idx = snapshot.findIndex((item) => item.id === id);
+    const remaining = snapshot.filter((item) => item.id !== id);
+    setItems((prev) => prev.filter((item) => item.id !== id));
+    if (selectedItemId === id) {
+      const fallback = remaining[Math.min(Math.max(0, idx), remaining.length - 1)];
+      setSelectedItemId(fallback ? fallback.id : null);
+    }
   }
 
   async function runQueue(targetIds: string[]) {

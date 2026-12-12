@@ -27,6 +27,10 @@ export function FeedMobileComposerBar({
   onPostCreated,
 }: FeedMobileComposerBarProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [hasMountedComposer, setHasMountedComposer] = useState(false);
+  const [initialFiles, setInitialFiles] = useState<File[] | undefined>(
+    undefined,
+  );
   const quickPhotoInputRef = useRef<HTMLInputElement | null>(null);
   const composerAppendFilesRef = useRef<((files: File[]) => void) | null>(null);
   const [draft, setDraft] = useState<FeedComposerDraftSummary>({
@@ -48,11 +52,21 @@ export function FeedMobileComposerBar({
       `Draft · ${draft.photoCount} photo${draft.photoCount === 1 ? "" : "s"}`
     : "Share a quick update…";
 
+  function openSheet() {
+    setHasMountedComposer(true);
+    setSheetOpen(true);
+  }
+
   function handleQuickPhotoSelected(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []);
     event.target.value = "";
     if (files.length === 0) return;
-    composerAppendFilesRef.current?.(files);
+    if (composerAppendFilesRef.current) {
+      composerAppendFilesRef.current(files);
+    } else {
+      setInitialFiles(files);
+    }
+    setHasMountedComposer(true);
     setSheetOpen(true);
   }
 
@@ -71,7 +85,7 @@ export function FeedMobileComposerBar({
       <div className="flex items-center gap-2 rounded-2xl border border-border bg-surface px-3 py-2">
         <button
           type="button"
-          onClick={() => setSheetOpen(true)}
+          onClick={openSheet}
           className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-0.5 text-left transition-opacity active:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <SettingsAvatar
@@ -112,24 +126,28 @@ export function FeedMobileComposerBar({
 
       <MobileSheet
         open={sheetOpen}
-        keepMounted
+        keepMounted={hasMountedComposer}
         onClose={() => setSheetOpen(false)}
         title="New team update"
         subtitle="Casual wall · excluded from official reports"
       >
-        <FeedComposer
-          currentUserId={currentUserId}
-          currentUserName={currentUserName}
-          currentUserAvatarUrl={currentUserAvatarUrl}
-          serverNowIso={serverNowIso}
-          variant="sheet"
-          appendFilesRef={composerAppendFilesRef}
-          onDraftChange={handleDraftChange}
-          onPostCreated={(post) => {
-            onPostCreated(post);
-            setSheetOpen(false);
-          }}
-        />
+        {hasMountedComposer ? (
+          <FeedComposer
+            currentUserId={currentUserId}
+            currentUserName={currentUserName}
+            currentUserAvatarUrl={currentUserAvatarUrl}
+            serverNowIso={serverNowIso}
+            variant="sheet"
+            initialFiles={initialFiles}
+            appendFilesRef={composerAppendFilesRef}
+            onDraftChange={handleDraftChange}
+            onPostCreated={(post) => {
+              onPostCreated(post);
+              setInitialFiles(undefined);
+              setSheetOpen(false);
+            }}
+          />
+        ) : null}
       </MobileSheet>
     </div>
   );
