@@ -3,10 +3,12 @@
 import {
   Coffee,
   Dumbbell,
+  Play,
   Store,
   UtensilsCrossed,
   X,
 } from "lucide-react";
+import { GYM_MINIGAME_LIST } from "@/lib/world/gym-minigames";
 import type {
   WorldEmoteId,
   WorldShopZoneId,
@@ -220,53 +222,9 @@ const SHOP_CONFIGS: Record<WorldShopZoneId, ShopConfig> = {
     badge: "Strength & Conditioning",
     keeperName: "Coach Marcus",
     greeting: (name) =>
-      `Ready to train at Moby Gym, ${name}? Hit the squat cage, sled turf, or grab a post-shift shake!`,
+      `Ready to train, ${name}? Grab a shake here or walk up to any machine to play its workout mini-game!`,
     accentClass: "text-amber-500",
     items: [
-      {
-        id: "bench",
-        label: "Olympic Squat / Bench (5x5)",
-        price: "+15 STR",
-        speech: () => "New PR on the Moby Gym Olympic rack!",
-        activity: "hit a heavy 5x5 set at Moby Gym",
-        emote: "cheer",
-        sfx: "chime",
-        prop: "dumbbell",
-        anim: "lift",
-      },
-      {
-        id: "sled",
-        label: "Turf Prowler Sled Push",
-        price: "+15 PWR",
-        speech: () => "Pushed the Moby turf sled 5 meters non-stop!",
-        activity: "pushed the turf sled at Moby Gym",
-        emote: "focus",
-        sfx: "chime",
-        prop: "dumbbell",
-        anim: "lift",
-      },
-      {
-        id: "cardio",
-        label: "Treadmill & Ergometer Row",
-        price: "+12 STA",
-        speech: () => "Cardio deck done — faster than a 4:59 PM rush ticket!",
-        activity: "crushed cardio on the Moby Gym deck",
-        emote: "focus",
-        sfx: "chime",
-        prop: "dumbbell",
-        anim: "lift",
-      },
-      {
-        id: "stretch",
-        label: "Mobility & Foam Roll Reset",
-        price: "+20 HP",
-        speech: () => "Posture reset on the Moby stretch mats!",
-        activity: "did a mobility stretch at Moby Gym",
-        emote: "wave",
-        sfx: "chime",
-        prop: "dumbbell",
-        anim: "lift",
-      },
       {
         id: "protein",
         label: "Moby Whey Protein Shake",
@@ -274,6 +232,17 @@ const SHOP_CONFIGS: Record<WorldShopZoneId, ShopConfig> = {
         speech: () => "Ice-cold Moby Whey shake — recovery locked in!",
         activity: "refueled at the Moby Gym protein bar",
         emote: "coffee",
+        sfx: "chime",
+        prop: "protein-shake",
+        anim: "sip",
+      },
+      {
+        id: "electrolyte",
+        label: "Electrolyte Hydration Refill",
+        price: "+15 HP",
+        speech: () => "Hydrated and ready for the next set!",
+        activity: "hydrated at Moby Gym",
+        emote: "wave",
         sfx: "chime",
         prop: "protein-shake",
         anim: "sip",
@@ -286,6 +255,7 @@ interface WorldShopPanelProps {
   shopId: WorldShopZoneId;
   firstName: string;
   onSelect: (payload: WorldShopActionPayload) => void;
+  onWalkToStation?: (stationId: string) => void;
   onClose: () => void;
 }
 
@@ -293,6 +263,7 @@ export function WorldShopPanel({
   shopId,
   firstName,
   onSelect,
+  onWalkToStation,
   onClose,
 }: WorldShopPanelProps) {
   const cfg = SHOP_CONFIGS[shopId];
@@ -345,33 +316,69 @@ export function WorldShopPanel({
           </p>
         </div>
 
-        <div className="space-y-1.5 p-3.5">
-          {cfg.items.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                onSelect({
-                  shopLabel: cfg.title,
-                  speech: item.speech(cupName),
-                  activityText: item.activity,
-                  emote: item.emote,
-                  sfx: item.sfx,
-                  prop: item.prop,
-                  anim: item.anim,
-                });
-                onClose();
-              }}
-              className="flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-canvas px-3 py-2 text-left transition-colors hover:bg-subtle"
-            >
-              <span className="text-xs font-medium text-foreground">
-                {item.label}
-              </span>
-              <span className="shrink-0 font-mono text-[10.5px] font-semibold text-muted-foreground tabular-nums">
-                {item.price}
-              </span>
-            </button>
-          ))}
+        <div className="max-h-[70dvh] space-y-3 overflow-y-auto p-3.5">
+          {shopId === "gym" && onWalkToStation ? (
+            <div className="space-y-1.5">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Equipment Mini-Games
+              </p>
+              <div className="grid grid-cols-2 gap-1.5">
+                {GYM_MINIGAME_LIST.map((game) => (
+                  <button
+                    key={game.id}
+                    type="button"
+                    onClick={() => {
+                      onWalkToStation(game.stationId);
+                      onClose();
+                    }}
+                    className="flex flex-col items-start gap-0.5 rounded-lg border border-border bg-canvas px-2.5 py-2 text-left transition-colors hover:border-primary/45 hover:bg-subtle"
+                  >
+                    <span className="inline-flex w-full items-center justify-between gap-1 text-[11px] font-semibold text-foreground">
+                      <span className="truncate">{game.title}</span>
+                      <Play className="h-3 w-3 shrink-0 text-primary" aria-hidden="true" />
+                    </span>
+                    <span className="font-mono text-[9.5px] text-muted-foreground">
+                      {game.rewardBadge}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <div className="space-y-1.5">
+            {shopId === "gym" ? (
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Protein &amp; Juice Bar
+              </p>
+            ) : null}
+            {cfg.items.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  onSelect({
+                    shopLabel: cfg.title,
+                    speech: item.speech(cupName),
+                    activityText: item.activity,
+                    emote: item.emote,
+                    sfx: item.sfx,
+                    prop: item.prop,
+                    anim: item.anim,
+                  });
+                  onClose();
+                }}
+                className="flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-canvas px-3 py-2 text-left transition-colors hover:bg-subtle"
+              >
+                <span className="text-xs font-medium text-foreground">
+                  {item.label}
+                </span>
+                <span className="shrink-0 font-mono text-[10.5px] font-semibold text-muted-foreground tabular-nums">
+                  {item.price}
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </div>

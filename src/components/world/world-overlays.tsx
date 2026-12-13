@@ -6,7 +6,13 @@ import type { DeskLogUpdatePayload } from "@/components/world/world-desk-panel";
 import type { WorldShopActionPayload } from "@/components/world/world-shop-panel";
 import { WorldMobileControls } from "@/components/world/world-mobile-controls";
 import type { NotificationsPayload } from "@/lib/notifications/notification-helpers";
+import type { GymMinigameResult } from "@/lib/world/gym-minigames";
 import type { NearbyInteractable } from "@/lib/world/layout";
+
+const WorldGymMinigameHud = dynamic(
+  () => import("@/components/world/world-gym-minigame-hud").then((m) => m.WorldGymMinigameHud),
+  { ssr: false },
+);
 
 const WorldCorkboardPanel = dynamic(
   () => import("@/components/world/world-corkboard-panel").then((m) => m.WorldCorkboardPanel),
@@ -45,6 +51,8 @@ const WorldWhiteboardPanel = dynamic(
   { ssr: false },
 );
 import type {
+  GymMinigameId,
+  GymWorkoutLiveState,
   WorldActivePanel,
   WorldActivityEntry,
   WorldAvatarStyle,
@@ -91,6 +99,7 @@ interface WorldViewportControlsProps {
   nearby: NearbyInteractable | null;
   drawerOpen: boolean;
   hideMobileControls: boolean;
+  activeGymMinigame: GymMinigameId | null;
   members: readonly WorldMemberSnapshot[];
   onlineUserIds: readonly string[];
   currentUserId: string;
@@ -114,6 +123,9 @@ interface WorldViewportControlsProps {
   onOpenPanel: (panel: WorldActivePanel) => void;
   onToggleFocusTimer: () => void;
   onSnapPostcard: () => void;
+  onGymPoseUpdate: (pose: GymWorkoutLiveState) => void;
+  onGymMinigameComplete: (result: GymMinigameResult) => void;
+  onExitGymMinigame: () => void;
   onCloseDrawer: () => void;
 }
 
@@ -121,6 +133,7 @@ export function WorldViewportControls({
   nearby,
   drawerOpen,
   hideMobileControls,
+  activeGymMinigame,
   members,
   onlineUserIds,
   currentUserId,
@@ -144,6 +157,9 @@ export function WorldViewportControls({
   onOpenPanel,
   onToggleFocusTimer,
   onSnapPostcard,
+  onGymPoseUpdate,
+  onGymMinigameComplete,
+  onExitGymMinigame,
   onCloseDrawer,
 }: WorldViewportControlsProps) {
   return (
@@ -207,6 +223,16 @@ export function WorldViewportControls({
         </div>
       ) : null}
 
+      {activeGymMinigame ? (
+        <WorldGymMinigameHud
+          key={activeGymMinigame}
+          minigameId={activeGymMinigame}
+          onPoseUpdate={onGymPoseUpdate}
+          onComplete={onGymMinigameComplete}
+          onExit={onExitGymMinigame}
+        />
+      ) : null}
+
       {drawerOpen ? (
         <WorldRosterDrawer
           members={members}
@@ -256,6 +282,7 @@ interface WorldActiveModalProps {
   onEnableCampfireAudio: () => void;
   onTossCoin: (fortune: string) => void;
   onShopAction: (payload: WorldShopActionPayload) => void;
+  onWalkToInteriorStation: (stationId: string) => void;
   onWaveAt: (member: WorldMemberSnapshot) => void;
   onWalkToDesk: (memberId: string) => void;
   onDailyLogUpdated: (payload: DeskLogUpdatePayload) => void;
@@ -289,6 +316,7 @@ export function WorldActiveModal({
   onEnableCampfireAudio,
   onTossCoin,
   onShopAction,
+  onWalkToInteriorStation,
   onWaveAt,
   onWalkToDesk,
   onDailyLogUpdated,
@@ -397,6 +425,7 @@ export function WorldActiveModal({
         shopId={activePanel.kind}
         firstName={currentUserFirstName}
         onSelect={onShopAction}
+        onWalkToStation={onWalkToInteriorStation}
         onClose={onClose}
       />
     );

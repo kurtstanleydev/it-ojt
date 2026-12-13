@@ -148,6 +148,7 @@ export function useWorldSessionEffects(options: {
   soundscape: WorldSoundscape;
   activePanel: WorldActivePanel;
   activeShop: WorldShopInteriorInfo | null;
+  activeMinigame: boolean;
   drawerOpenRef: React.RefObject<boolean>;
   chatInputRef: React.RefObject<HTMLInputElement | null>;
   onClosePanel: () => void;
@@ -164,6 +165,7 @@ export function useWorldSessionEffects(options: {
     soundscape,
     activePanel,
     activeShop,
+    activeMinigame,
     drawerOpenRef,
     chatInputRef,
     onClosePanel,
@@ -293,6 +295,7 @@ export function useWorldSessionEffects(options: {
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
+      if (activeMinigame) return;
       if (event.key === "Escape") {
         if (activePanel) {
           event.preventDefault();
@@ -338,6 +341,7 @@ export function useWorldSessionEffects(options: {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [
+    activeMinigame,
     activePanel,
     activeShop,
     chatInputRef,
