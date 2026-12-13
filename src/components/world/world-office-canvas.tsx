@@ -1,0 +1,238 @@
+"use client";
+
+import { Plane } from "lucide-react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
+import type {
+  World3DEngineInstance,
+  World3DEngineState,
+  World3DHandle,
+} from "@/lib/world/three-engine";
+import type { WorldAvatarState, WorldMemberSnapshot } from "@/lib/world/types";
+
+export type { World3DHandle as WorldCanvasHandle };
+
+interface WorldOfficeCanvasProps extends Omit<World3DEngineState, "onReady"> {
+  currentUser: WorldMemberSnapshot;
+  remoteAvatarsRef: React.RefObject<Map<string, WorldAvatarState>>;
+  initialSpawn: { x: number; y: number };
+  onRegisterHandle: (handle: World3DHandle | null) => void;
+}
+
+export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
+  currentUser,
+  remoteAvatarsRef,
+  initialSpawn,
+  onRegisterHandle,
+  members,
+  desks,
+  memberById,
+  notes,
+  skyMood,
+  cameraMode,
+  renderSettings,
+  isDarkUi,
+  selfStyle,
+  onFpsSample,
+  onShopInteriorChange,
+  onRequestExitShop,
+  onBroadcastMove,
+  onNearbyChange,
+  onInteract,
+  onSittingChange,
+}: WorldOfficeCanvasProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const labelsHostRef = useRef<HTMLDivElement | null>(null);
+  const engineRef = useRef<World3DEngineInstance | null>(null);
+  const mountMsRef = useRef<number>(0);
+  const arrivalTimersRef = useRef<number[]>([]);
+  const [webglError, setWebglError] = useState(false);
+  // "entering" -> "fading" -> "done" (unmounts overlay completely to null!)
+  const [arrivalPhase, setArrivalPhase] = useState<"entering" | "fading" | "done">(
+    "entering",
+  );
+
+  const handleEngineReady = useCallback(() => {
+    const elapsed = performance.now() - mountMsRef.current;
+    const minHold = Math.max(0, 580 - elapsed);
+    const t1 = window.setTimeout(() => {
+      setArrivalPhase("fading");
+      const t2 = window.setTimeout(() => setArrivalPhase("done"), 420);
+      arrivalTimersRef.current.push(t2);
+    }, minHold);
+    arrivalTimersRef.current.push(t1);
+  }, []);
+
+  useEffect(() => {
+    const timers = arrivalTimersRef.current;
+    return () => {
+      for (const id of timers) window.clearTimeout(id);
+      timers.length = 0;
+    };
+  }, []);
+
+  const latestStateRef = useRef<World3DEngineState>({
+    members,
+    desks,
+    memberById,
+    notes,
+    skyMood,
+    cameraMode,
+    renderSettings,
+    isDarkUi,
+    selfStyle,
+    onFpsSample,
+    onReady: handleEngineReady,
+    onShopInteriorChange,
+    onRequestExitShop,
+    onBroadcastMove,
+    onNearbyChange,
+    onInteract,
+    onSittingChange,
+  });
+
+  useEffect(() => {
+    const nextState: World3DEngineState = {
+      members,
+      desks,
+      memberById,
+      notes,
+      skyMood,
+      cameraMode,
+      renderSettings,
+      isDarkUi,
+      selfStyle,
+      onFpsSample,
+      onReady: handleEngineReady,
+      onShopInteriorChange,
+      onRequestExitShop,
+      onBroadcastMove,
+      onNearbyChange,
+      onInteract,
+      onSittingChange,
+    };
+    latestStateRef.current = nextState;
+    engineRef.current?.updateState(nextState);
+  }, [
+    members,
+    desks,
+    memberById,
+    notes,
+    skyMood,
+    cameraMode,
+    renderSettings,
+    isDarkUi,
+    selfStyle,
+    onFpsSample,
+    handleEngineReady,
+    onShopInteriorChange,
+    onRequestExitShop,
+    onBroadcastMove,
+    onNearbyChange,
+    onInteract,
+    onSittingChange,
+  ]);
+
+  useEffect(() => {
+    mountMsRef.current = performance.now();
+    const container = containerRef.current;
+    const labelsHost = labelsHostRef.current;
+    if (!container || !labelsHost) return;
+
+    let cancelled = false;
+
+    async function boot() {
+      try {
+        const [three, engineMod] = await Promise.all([
+          import("three"),
+          import("@/lib/world/three-engine"),
+        ]);
+        if (cancelled || !container || !labelsHost) return;
+
+        const instance = engineMod.startThreeOfficeEngine({
+          three,
+          container,
+          labelsHost,
+          currentUser,
+          initialSpawn,
+          remoteAvatarsRef,
+          initialState: latestStateRef.current,
+        });
+        engineRef.current = instance;
+        onRegisterHandle(instance.handle);
+      } catch (err) {
+        console.error("Failed initializing 3D island:", err);
+        if (!cancelled) {
+          setWebglError(true);
+          setArrivalPhase("done");
+        }
+      }
+    }
+
+    void boot();
+
+    return () => {
+      cancelled = true;
+      onRegisterHandle(null);
+      engineRef.current?.destroy();
+      engineRef.current = null;
+    };
+  }, [currentUser, initialSpawn, remoteAvatarsRef, onRegisterHandle]);
+
+  if (webglError) {
+    return (
+      <div className="flex h-full w-full items-center justify-center p-6 text-center text-xs text-muted-foreground">
+        WebGL 3D rendering is unavailable in this browser context.
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative h-full w-full overflow-hidden select-none">
+      <div ref={containerRef} className="h-full w-full" />
+      <div
+        ref={labelsHostRef}
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+      />
+
+      {/* Cute Animal Crossing Island Arrival Curtain (unmounts cleanly to null once arrived!) */}
+      {arrivalPhase !== "done" ? (
+        <div
+          aria-busy={arrivalPhase === "entering"}
+          className={`pointer-events-none absolute inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-canvas transition-[opacity,transform] duration-400 ease-out ${
+            arrivalPhase === "fading"
+              ? "scale-105 opacity-0"
+              : "scale-100 opacity-100"
+          }`}
+        >
+          <div className="relative flex h-40 w-40 items-center justify-center">
+            <div className="world-plane-orbit absolute inset-0 rounded-full border border-dashed border-primary/35">
+              <span className="absolute -top-2.5 left-1/2 flex h-5 w-5 -translate-x-1/2 items-center justify-center rounded-full bg-surface text-primary shadow-sm">
+                <Plane className="h-3 w-3 rotate-45" aria-hidden="true" />
+              </span>
+            </div>
+            <div className="world-island-float h-32 w-32 overflow-hidden rounded-full border-2 border-border/80 bg-sky-100 shadow-[var(--shadow-popover)]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/world-arrival-island.webp"
+                alt="OJT Island"
+                width={128}
+                height={128}
+                decoding="async"
+                fetchPriority="high"
+                className="h-full w-full object-cover"
+              />
+            </div>
+          </div>
+          <div className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3.5 py-1.5 font-mono text-[11px] font-medium text-foreground shadow-sm">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+            <span>
+              {arrivalPhase === "fading"
+                ? "Welcome to OJT Island!"
+                : "Flying to OJT Island..."}
+            </span>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+});

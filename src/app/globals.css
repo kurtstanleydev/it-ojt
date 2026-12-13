@@ -763,6 +763,40 @@
     }
   }
 
+  /* Cute Animal Crossing OJT Island arrival animations (compositor-only!) */
+  .world-island-float {
+    animation: world-island-bob 2.2s ease-in-out infinite;
+  }
+
+  .world-plane-orbit {
+    animation: world-plane-spin 3.4s linear infinite;
+  }
+
+  /* Animal Crossing circular iris doorway wipe (compositor-only opacity + scale!) */
+  .world-iris-circle {
+    transition: transform 250ms cubic-bezier(0.4, 0, 0.2, 1), opacity 220ms ease;
+    will-change: transform, opacity;
+  }
+
+  @keyframes world-island-bob {
+    0%,
+    100% {
+      transform: translateY(0px);
+    }
+    50% {
+      transform: translateY(-7px);
+    }
+  }
+
+  @keyframes world-plane-spin {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .mobile-sheet-panel,
     dialog.sheet-dialog:modal,
@@ -795,6 +829,15 @@
     .auth-veil-bar {
       animation: none;
       width: 100%;
+    }
+
+    .world-island-float,
+    .world-plane-orbit {
+      animation: none;
+    }
+
+    .world-iris-circle {
+      transition-duration: 0ms;
     }
   }
 }
