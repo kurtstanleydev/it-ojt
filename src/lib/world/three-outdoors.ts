@@ -1,6 +1,7 @@
 import type * as THREE from "three";
 import { PORCH_FLOOR_Y } from "@/lib/world/layout";
 import { buildCoastalLandmarks } from "@/lib/world/outdoors/coastal-landmarks";
+import { buildTownDistricts } from "@/lib/world/outdoors/town-districts";
 import { buildTownPlaza } from "@/lib/world/outdoors/town-plaza";
 import type { SkyPalette } from "@/lib/world/sky";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
@@ -19,6 +20,11 @@ export interface ThreeOutdoorsHandles {
   campfireLight: THREE.PointLight;
   interactables: THREE.Object3D[];
   triggerPondSplash: () => void;
+  shootBasketball: (fromX3d: number, fromZ3d: number) => {
+    made: boolean;
+    points: 2 | 3;
+    streak: number;
+  };
   setMailboxUnread: (hasUnread: boolean) => void;
   setQuality: (quality: WorldGraphicsQuality) => void;
   applySky: (sky: SkyPalette) => void;
@@ -27,6 +33,8 @@ export interface ThreeOutdoorsHandles {
     dt: number,
     isNight: boolean,
     reducedMotion: boolean,
+    playerX3d: number,
+    playerZ3d: number,
   ) => void;
 }
 
@@ -67,6 +75,8 @@ export function buildThreeIslandOutdoors(
   parent.add(porch);
 
   const plaza = buildTownPlaza(three, parent, balancedGroup, anisotropy);
+  const districts = buildTownDistricts(three, parent, balancedGroup, highGroup, anisotropy);
+  interactables.push(...districts.interactables);
 
   // 3. Upgraded Slatted Park Benches + Interactive Animal Crossing Studio Mailbox
   const benchMat = new three.MeshLambertMaterial({ color: "#A97449" });
@@ -933,6 +943,7 @@ export function buildThreeIslandOutdoors(
     coastal.lighthouseBeamMat.opacity = sky.isNight ? 0.24 : sky.phase === "uwian" ? 0.13 : 0;
     coastal.lighthouseBeaconPivot.visible = activeQuality !== "eco" && lastPhaseIsEveningOrNight;
     coastal.applyCoastSky(sky);
+    districts.applySky(sky);
   }
 
   function animate(
@@ -940,7 +951,10 @@ export function buildThreeIslandOutdoors(
     dt: number,
     isNight: boolean,
     reducedMotion: boolean,
+    playerX3d: number,
+    playerZ3d: number,
   ) {
+    districts.animate(nowSec, dt, activeQuality, reducedMotion, playerX3d, playerZ3d);
     const fireFlicker = Math.sin(nowSec * 9.5) * 0.25 + Math.sin(nowSec * 15.2) * 0.1;
     campfireLight.intensity = (isNight ? 2.5 : 1.15) + fireFlicker;
     campGlowMat.opacity = (isNight ? 0.55 : 0.2) + fireFlicker * 0.08;
@@ -1110,6 +1124,7 @@ export function buildThreeIslandOutdoors(
     triggerPondSplash: () => {
       splashAge = 0;
     },
+    shootBasketball: districts.shootBasketball,
     setMailboxUnread,
     setQuality,
     applySky,

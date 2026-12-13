@@ -69,14 +69,16 @@ export function buildTownPlaza(
 ): TownPlazaHandles {
   const dummy = new three.Object3D();
 
-  // 1. ZERO-OVERLAP Merged Cobblestone Boulevards & Plaza
+  // 1. ZERO-OVERLAP Merged Boulevards, Plaza & Split South Avenue (clears Campfire Park Meadow!)
   const roadRects = [
     { x1: 160, z1: 426, x2: 248, z2: 660 },
     { x1: 1552, z1: 426, x2: 1640, z2: 660 },
     { x1: 160, z1: 660, x2: 1640, z2: 740 },
     { x1: 720, z1: 740, x2: 1080, z2: 940 },
-    { x1: 842, z1: 940, x2: 958, z2: 990 },
-    { x1: 160, z1: 990, x2: 1640, z2: 1090 },
+    { x1: 842, z1: 940, x2: 958, z2: 974 },
+    // West & East South Boulevards cleanly flanking the South Campfire Park Meadow (x: 768..1032)!
+    { x1: 160, z1: 990, x2: 768, z2: 1086 },
+    { x1: 1032, z1: 990, x2: 1640, z2: 1086 },
     { x1: 448, z1: 740, x2: 520, z2: 990 },
     { x1: 1280, z1: 740, x2: 1352, z2: 990 },
   ];
@@ -112,13 +114,17 @@ export function buildTownPlaza(
   plazaMedallion.receiveShadow = true;
   parent.add(plazaMedallion);
 
-  // 3. Instanced Flush Travertine Road Curbs & Shopfront Crosswalk Pavers (2 draw calls!)
+  // 3. Instanced Flush Travertine Road Curbs, Road Centerlines & Crosswalk Pavers!
   const curbMat = new three.MeshLambertMaterial({ color: "#D6C8B2" });
   const curbSpans: ReadonlyArray<{ x: number; z: number; w: number; d: number }> = [
-    // South Boulevard long curbs
-    { x: to3dX(900), z: to3dZ(1092), w: 37.2, d: 0.24 },
-    { x: to3dX(645), z: to3dZ(988), w: 6.2, d: 0.22 },
-    { x: to3dX(1155), z: to3dZ(988), w: 6.2, d: 0.22 },
+    // South Boulevard outer curbs (split cleanly around Campfire Park Meadow!)
+    { x: to3dX(464), z: to3dZ(1088), w: 15.2, d: 0.24 },
+    { x: to3dX(1336), z: to3dZ(1088), w: 15.2, d: 0.24 },
+    { x: to3dX(644), z: to3dZ(988), w: 6.2, d: 0.22 },
+    { x: to3dX(1156), z: to3dZ(988), w: 6.2, d: 0.22 },
+    // Campfire Park Meadow flanking stone borders
+    { x: to3dX(766), z: to3dZ(1038), w: 0.24, d: 2.5 },
+    { x: to3dX(1034), z: to3dZ(1038), w: 0.24, d: 2.5 },
     // North Boulevard outer curbs (cleanly clear of Gym road, Studio porch & Seven Evelyn road)
     { x: to3dX(504), z: to3dZ(658), w: 12.4, d: 0.22 },
     { x: to3dX(1296), z: to3dZ(658), w: 12.4, d: 0.22 },
@@ -142,6 +148,31 @@ export function buildTownPlaza(
   });
   curbInst.instanceMatrix.needsUpdate = true;
   parent.add(curbInst);
+
+  // Dashed Yellow Road Centerlines along North Blvd, South Boulevards & Connector Avenues (1 InstancedMesh!)
+  const dashCoords: Array<[number, number, boolean]> = [];
+  for (let x = 280; x <= 780; x += 66) dashCoords.push([to3dX(x), to3dZ(700), false]);
+  for (let x = 1020; x <= 1520; x += 66) dashCoords.push([to3dX(x), to3dZ(700), false]);
+  for (let x = 360; x <= 710; x += 66) dashCoords.push([to3dX(x), to3dZ(1038), false]);
+  for (let x = 1090; x <= 1440; x += 66) dashCoords.push([to3dX(x), to3dZ(1038), false]);
+  for (let y = 780; y <= 950; y += 56) {
+    dashCoords.push([to3dX(484), to3dZ(y), true]);
+    dashCoords.push([to3dX(1316), to3dZ(y), true]);
+  }
+  const dashInst = new three.InstancedMesh(
+    new three.BoxGeometry(0.92, 0.01, 0.11),
+    new three.MeshLambertMaterial({ color: "#FACC15" }),
+    dashCoords.length,
+  );
+  dashCoords.forEach(([dx, dz, vertical], idx) => {
+    dummy.position.set(dx, 0.031, dz);
+    dummy.rotation.set(0, vertical ? Math.PI / 2 : 0, 0);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    dashInst.setMatrixAt(idx, dummy.matrix);
+  });
+  dashInst.instanceMatrix.needsUpdate = true;
+  balancedGroup.add(dashInst);
 
   // Decorative Crosswalk Stone Strips at Studio Entry & All 4 Shop Fronts (Balanced/High)
   const crossStripeCoords: Array<[number, number, boolean]> = [];

@@ -100,6 +100,9 @@ export interface World3DHandle {
   sitAtCampfire: () => void;
   focusMemberDesk: (memberId: string) => void;
   walkToZone: (zoneId: string) => void;
+  walkToPoint: (wx: number, wy: number) => void;
+  teleportToZone: (zoneId: string) => void;
+  shootBasketball: () => { made: boolean; points: 2 | 3; streak: number };
   spawnCoffeeSteamBurst: () => void;
   triggerPondSplash: () => void;
   triggerNearbyInteract: () => void;
@@ -139,6 +142,7 @@ export interface World3DEngineState {
   onNearbyChange: (nearby: NearbyInteractable | null) => void;
   onInteract: (target: NearbyInteractable) => void;
   onSittingChange: (sitting: boolean) => void;
+  onPlayerPosChange?: (pos: { x: number; y: number }) => void;
 }
 
 export interface World3DEngineInstance {
@@ -388,6 +392,9 @@ export function startThreeOfficeEngine(options: {
   let selfGroundY = getGroundElevation(selfAvatar.x, selfAvatar.y);
   let selfLandingSquash = 0;
   let prevPlayerYaw = 0;
+  let lastReportedPosX = selfAvatar.x;
+  let lastReportedPosY = selfAvatar.y;
+  let lastReportedPosMs = 0;
 
   // 5. Damped 3D Camera (Defaults directly onto player in cozy Follow mode + cute arrival swoop!)
   const defaultDist = isCompactDevice ? 14.0 : 16.5;
@@ -1358,6 +1365,53 @@ export function startThreeOfficeEngine(options: {
       walkTarget = { x: zone.interactPoint.x, y: zone.interactPoint.y };
       placeRipple(zone.interactPoint.x, zone.interactPoint.y);
     },
+    walkToPoint(wx: number, wy: number) {
+      if (activeInterior) handle.exitShop();
+      const cx = Math.max(WALL_THICKNESS + 18, Math.min(WORLD_WIDTH - WALL_THICKNESS - 18, wx));
+      const cy = Math.max(WALL_TOP + 20, Math.min(WORLD_HEIGHT - WALL_THICKNESS - 14, wy));
+      walkTarget = { x: cx, y: cy };
+      placeRipple(cx, cy);
+    },
+    teleportToZone(zoneId: string) {
+      if (activeInterior) handle.exitShop();
+      if (selfAvatar.sittingAtDeskUserId || selfAvatar.sittingSpot) unseatOutdoorPlayer();
+      const zone = WORLD_ZONES.find((z) => z.id === zoneId);
+      if (!zone) return;
+      walkTarget = null;
+      selfAvatar.x = zone.interactPoint.x;
+      selfAvatar.y = zone.interactPoint.y;
+      selfAvatar.yaw = 0;
+      selfAvatar.facing = "down";
+      orbit.lookAt.set(
+        to3dX(selfAvatar.x),
+        getGroundElevation(selfAvatar.x, selfAvatar.y) + 1.05,
+        to3dZ(selfAvatar.y),
+      );
+      spawnDust(selfAvatar.x, selfAvatar.y, 6);
+      placeRipple(selfAvatar.x, selfAvatar.y);
+      lastReportedPosX = selfAvatar.x;
+      lastReportedPosY = selfAvatar.y;
+      state.onPlayerPosChange?.({ x: selfAvatar.x, y: selfAvatar.y });
+      state.onBroadcastMove({
+        x: selfAvatar.x,
+        y: selfAvatar.y,
+        facing: "down",
+        sittingAtDeskUserId: null,
+        sittingSpot: null,
+      });
+    },
+    shootBasketball() {
+      if (activeInterior) return { made: false, points: 2 as const, streak: 0 };
+      const px = to3dX(selfAvatar.x);
+      const pz = to3dZ(selfAvatar.y);
+      selfAvatar.yaw = Math.atan2(to3dX(1180) - px, to3dZ(768) - pz);
+      triggerJump();
+      const res = outdoors.shootBasketball(px, pz);
+      if (res.made && !reducedMotion) {
+        vfx.spawnEmoteBurst(to3dX(1180), 2.52, to3dZ(768) + 0.9, "cheer");
+      }
+      return res;
+    },
     spawnCoffeeSteamBurst() {
       room.spawnSteam(8);
     },
@@ -2102,6 +2156,17 @@ export function startThreeOfficeEngine(options: {
         state.onNearbyChange(nearest);
       }
 
+      if (
+        state.onPlayerPosChange &&
+        nowMs - lastReportedPosMs >= 160 &&
+        Math.hypot(selfAvatar.x - lastReportedPosX, selfAvatar.y - lastReportedPosY) >= 12
+      ) {
+        lastReportedPosX = selfAvatar.x;
+        lastReportedPosY = selfAvatar.y;
+        lastReportedPosMs = nowMs;
+        state.onPlayerPosChange({ x: selfAvatar.x, y: selfAvatar.y });
+      }
+
       for (const [id, ring] of desks3d.highlightRings.entries()) {
         const mat = ring.material as THREE.MeshBasicMaterial;
         const active =
@@ -2402,7 +2467,7 @@ export function startThreeOfficeEngine(options: {
         (s.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.48;
       }
 
-      outdoors.animate(nowSec, dt, currentSky.isNight, reducedMotion);
+      outdoors.animate(nowSec, dt, currentSky.isNight, reducedMotion, playerWorldX, playerWorldZ);
     }
 
     vfx.update(dt, reducedMotion);

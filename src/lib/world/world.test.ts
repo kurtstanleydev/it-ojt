@@ -846,4 +846,35 @@ describe("world Manila sky phases", () => {
     }
     expect(getRimLightParams("uwian").intensity).toBeGreaterThan(getRimLightParams("day").intensity);
   });
+
+  it("keeps realistic town districts (Jeepney Terminal, Half-Court, Parking, Guardhouse, Seaside Boardwalks) navigable and 1:1 collision-safe", () => {
+    const desks = buildDeskSlots([makeMember("u1", 120)]);
+    const grid = buildWorldHitboxGrid(desks);
+
+    // Jeepney Stop & Basketball Half-Court exist in WORLD_ZONES with clear interactPoints
+    for (const zoneId of ["jeepney-stop", "basketball-court"] as const) {
+      const zone = WORLD_ZONES.find((z) => z.id === zoneId);
+      expect(zone, `Missing district zone ${zoneId}`).toBeDefined();
+      expect(
+        grid.overlapsCircle(zone!.interactPoint.x, zone!.interactPoint.y, AVATAR_RADIUS),
+        `Zone ${zoneId} interactPoint overlaps hitbox`,
+      ).toBe(false);
+    }
+
+    // Playable Half-Court floor is completely walkable across the key and perimeter
+    const courtRun = resolveAvatarMovement(1120, 860, 120, 0, grid);
+    expect(courtRun.x).toBeCloseTo(1240, 1);
+
+    // West & East South Seaside Waterfront Boardwalks are unobstructed along the promenade (y=1122)
+    const westBoardwalk = resolveAvatarMovement(220, 1122, 420, 0, grid);
+    expect(westBoardwalk.x).toBeCloseTo(640, 1);
+    const eastBoardwalk = resolveAvatarMovement(1140, 1122, 420, 0, grid);
+    expect(eastBoardwalk.x).toBeCloseTo(1560, 1);
+
+    // Solid town props (Parked Jeepney, NW Staff Sedan, NE Guardhouse, Waiting Shed) block clipping
+    expect(grid.overlapsCircle(620, 888, AVATAR_RADIUS)).toBe(true);
+    expect(grid.overlapsCircle(310, 560, AVATAR_RADIUS)).toBe(true);
+    expect(grid.overlapsCircle(1490, 548, AVATAR_RADIUS)).toBe(true);
+    expect(grid.overlapsCircle(622, 779, AVATAR_RADIUS)).toBe(true);
+  });
 });

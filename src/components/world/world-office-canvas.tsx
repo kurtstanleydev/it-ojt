@@ -46,6 +46,7 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
   onNearbyChange,
   onInteract,
   onSittingChange,
+  onPlayerPosChange,
 }: WorldOfficeCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const labelsHostRef = useRef<HTMLDivElement | null>(null);
@@ -104,6 +105,7 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
     onNearbyChange,
     onInteract,
     onSittingChange,
+    onPlayerPosChange,
   });
 
   useEffect(() => {
@@ -132,6 +134,7 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
       onNearbyChange,
       onInteract,
       onSittingChange,
+      onPlayerPosChange,
     };
     latestStateRef.current = nextState;
     engineRef.current?.updateState(nextState);
@@ -160,6 +163,7 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
     onNearbyChange,
     onInteract,
     onSittingChange,
+    onPlayerPosChange,
   ]);
 
   useEffect(() => {

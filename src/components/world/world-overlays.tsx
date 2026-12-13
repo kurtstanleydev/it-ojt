@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import type { DeskLogUpdatePayload } from "@/components/world/world-desk-panel";
 import type { WorldMenuTab } from "@/components/world/world-roster-drawer";
 import type { WorldShopActionPayload } from "@/components/world/world-shop-panel";
+import { WorldMiniMap } from "@/components/world/world-minimap";
 import { WorldMobileControls } from "@/components/world/world-mobile-controls";
 import type { NotificationsPayload } from "@/lib/notifications/notification-helpers";
 import type { GymMinigameResult } from "@/lib/world/gym-minigames";
@@ -70,18 +71,9 @@ import type {
 } from "@/lib/world/types";
 
 const PANEL_ZONES = new Set([
-  "expedition",
-  "corkboard",
-  "whiteboard",
-  "mailbox",
-  "server-rack",
-  "coffee-bar",
-  "campfire",
-  "fountain",
-  "gym",
-  "starsbak",
-  "jabili",
-  "seven-evelyn",
+  "expedition", "corkboard", "whiteboard", "mailbox", "server-rack",
+  "coffee-bar", "campfire", "fountain", "jeepney-stop",
+  "gym", "starsbak", "jabili", "seven-evelyn",
 ]);
 
 export function resolveInteractPanel(
@@ -100,6 +92,8 @@ export function resolveInteractPanel(
 
 interface WorldViewportControlsProps {
   nearby: NearbyInteractable | null;
+  playerPos: { x: number; y: number };
+  isInShop: boolean;
   drawerOpen: boolean;
   menuTab: WorldMenuTab;
   hideMobileControls: boolean;
@@ -132,6 +126,7 @@ interface WorldViewportControlsProps {
   onChangeRenderSettings: (next: WorldRenderSettings) => void;
   onWalkToDesk: (memberId: string) => void;
   onWalkToZone: (zoneId: WorldZoneId) => void;
+  onWalkToPoint: (wx: number, wy: number) => void;
   onOpenPanel: (panel: WorldActivePanel) => void;
   onToggleFocusTimer: () => void;
   onSnapPostcard: () => void;
@@ -143,6 +138,8 @@ interface WorldViewportControlsProps {
 
 export function WorldViewportControls({
   nearby,
+  playerPos,
+  isInShop,
   drawerOpen,
   menuTab,
   hideMobileControls,
@@ -175,6 +172,7 @@ export function WorldViewportControls({
   onChangeRenderSettings,
   onWalkToDesk,
   onWalkToZone,
+  onWalkToPoint,
   onOpenPanel,
   onToggleFocusTimer,
   onSnapPostcard,
@@ -185,6 +183,13 @@ export function WorldViewportControls({
 }: WorldViewportControlsProps) {
   return (
     <>
+      {/* Interactive Collapsible Island Mini-Map (bottom-left above zoom pill on desktop) */}
+      <WorldMiniMap
+        playerPos={playerPos}
+        hidden={isInShop || hideMobileControls}
+        onWalkToPoint={onWalkToPoint}
+      />
+
       {/* Desktop Mini Camera & Jump Pill (bottom-left) */}
       <div className="absolute bottom-3 left-3 z-20 hidden items-center gap-0.5 rounded-full border border-border/90 bg-surface/95 p-0.5 shadow-[var(--shadow-popover)] md:flex">
         <button
@@ -311,6 +316,7 @@ interface WorldActiveModalProps {
   onToastMarshmallow: () => void;
   onEnableCampfireAudio: () => void;
   onTossCoin: (fortune: string) => void;
+  onShuttleRide: (zoneId: WorldZoneId, label: string) => void;
   onShopAction: (payload: WorldShopActionPayload) => void;
   onWalkToInteriorStation: (stationId: string) => void;
   onWaveAt: (member: WorldMemberSnapshot) => void;
@@ -345,6 +351,7 @@ export function WorldActiveModal({
   onToastMarshmallow,
   onEnableCampfireAudio,
   onTossCoin,
+  onShuttleRide,
   onShopAction,
   onWalkToInteriorStation,
   onWaveAt,
@@ -429,17 +436,13 @@ export function WorldActiveModal({
     );
   }
 
-  if (activePanel.kind === "campfire" || activePanel.kind === "fountain") {
+  if (activePanel.kind === "campfire" || activePanel.kind === "fountain" || activePanel.kind === "jeepney-stop") {
     return (
       <WorldOutdoorStationPanel
-        mode={activePanel.kind}
-        soundscape={soundscape}
-        wishCount={wishCount}
-        onSitCampfire={onSitCampfire}
-        onToastMarshmallow={onToastMarshmallow}
-        onEnableCampfireAudio={onEnableCampfireAudio}
-        onTossCoin={onTossCoin}
-        onClose={onClose}
+        mode={activePanel.kind} soundscape={soundscape} wishCount={wishCount}
+        onSitCampfire={onSitCampfire} onToastMarshmallow={onToastMarshmallow}
+        onEnableCampfireAudio={onEnableCampfireAudio} onTossCoin={onTossCoin}
+        onShuttleRide={onShuttleRide} onClose={onClose}
       />
     );
   }

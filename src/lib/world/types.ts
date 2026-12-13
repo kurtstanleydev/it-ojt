@@ -164,6 +164,8 @@ export type WorldZoneId =
   | "mailbox"
   | "campfire"
   | "fountain"
+  | "jeepney-stop"
+  | "basketball-court"
   | WorldShopZoneId;
 
 export interface WorldMemberSnapshot {
@@ -316,5 +318,6 @@ export type WorldActivePanel =
   | { kind: "coffee-bar" }
   | { kind: "campfire" }
   | { kind: "fountain" }
+  | { kind: "jeepney-stop" }
   | { kind: WorldShopZoneId }
   | null;

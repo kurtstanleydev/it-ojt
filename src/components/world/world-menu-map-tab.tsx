@@ -2,7 +2,9 @@
 
 import {
   Armchair,
+  Bus,
   Camera,
+  CircleDot,
   ClipboardList,
   Coffee,
   Compass,
@@ -102,6 +104,18 @@ const HANGOUT_SPOTS: ReadonlyArray<{
     label: "Campfire",
     icon: Flame,
     tint: "text-orange-600 dark:text-orange-400",
+  },
+  {
+    id: "jeepney-stop",
+    label: "Jeepney Stop",
+    icon: Bus,
+    tint: "text-blue-600 dark:text-blue-400",
+  },
+  {
+    id: "basketball-court",
+    label: "Half-Court",
+    icon: CircleDot,
+    tint: "text-amber-600 dark:text-amber-400",
   },
 ];
 

@@ -279,6 +279,20 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
     rect: { x: 835, y: 1004, w: 130, h: 96 },
     interactPoint: { x: 900, y: 954 },
   },
+  {
+    id: "jeepney-stop",
+    label: "OJT Jeepney Terminal",
+    shortHint: "Shuttle Fast-Travel",
+    rect: { x: 556, y: 756, w: 128, h: 162 },
+    interactPoint: { x: 622, y: 830 },
+  },
+  {
+    id: "basketball-court",
+    label: "Half-Court Basketball",
+    shortHint: "Shoot a 3-Pointer!",
+    rect: { x: 1102, y: 762, w: 156, h: 176 },
+    interactPoint: { x: 1180, y: 856 },
+  },
   // 4 Iconic Neighborhood Landmarks (Walk right inside, Animal Crossing style!)
   {
     id: "gym",
@@ -406,7 +420,7 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     aabbFromCenter(900, 985, 76, 18),
     circleHitbox(838, 1036, 14),
     circleHitbox(962, 1036, 14),
-    // 8 Ornate Vintage Street Lamps
+    // 8 Ornate Vintage Street Lamps + 2 Cycling Traffic Signal Poles
     circleHitbox(698, 650, 9),
     circleHitbox(1102, 650, 9),
     circleHitbox(430, 650, 9),
@@ -415,6 +429,26 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     circleHitbox(1110, 940, 9),
     circleHitbox(535, 982, 9),
     circleHitbox(1265, 982, 9),
+    circleHitbox(534, 750, 8),
+    circleHitbox(1266, 750, 8),
+    // West Block: OJT Commuter Waiting Shed, Parked PH Jeepney & Scooter/Bike Rack
+    aabbFromRect(562, 756, 120, 46),
+    aabbFromRect(556, 858, 128, 60),
+    aabbFromRect(566, 946, 108, 26),
+    // East Block: Half-Court Basketball Hoop Stanchion & Spectator Bleacher Bench
+    aabbFromCenter(1180, 768, 22, 16),
+    aabbFromRect(1134, 954, 92, 20),
+    // NW Staff Parking (Parked Compact Sedan + Municipal Power Transformer) & NE 24/7 Guardhouse
+    aabbFromRect(272, 516, 76, 94),
+    aabbFromRect(290, 462, 50, 28),
+    aabbFromRect(1456, 514, 68, 68),
+    // South Seaside Waterfront Boardwalk Viewing Benches & Coastal Binoculars
+    aabbFromCenter(320, 1156, 68, 20),
+    aabbFromCenter(610, 1156, 68, 20),
+    aabbFromCenter(1190, 1156, 68, 20),
+    aabbFromCenter(1480, 1156, 68, 20),
+    circleHitbox(465, 1158, 10),
+    circleHitbox(1335, 1158, 10),
     // Moby Gym (exact pad + Dumbbell Rack + Pull-Up Rig + Bushes)
     aabbFromCenter(204, 328, 244, 196),
     aabbFromCenter(131, 438, 52, 22),
