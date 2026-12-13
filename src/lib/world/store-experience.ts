@@ -7,9 +7,19 @@ export type RoleplayShopId = "jabili" | "seven-evelyn" | "starsbak";
 export type StoreDiningMode = "dine-in" | "take-out";
 
 export type JabiliCategory = "chicken" | "mains" | "sides" | "drinks";
+export type JabiliSpiceLevel = "Original" | "Spicy";
+export type JabiliMealType = "Solo" | "Value Meal";
+export type JabiliDrinkUpgrade =
+  | "Coke Regular"
+  | "Pineapple Juice"
+  | "Coke Float";
+export type JabiliAddonId = "extra-gravy" | "extra-rice" | "extra-cheese";
+
 export type StarsbakCategory = "espresso" | "frappe" | "bakery";
 export type StarsbakCupSize = "Tall" | "Grande" | "Venti";
 export type StarsbakMilkChoice = "Whole" | "Oat" | "Soy" | "Almond";
+export type StarsbakIceLevel = "Regular Ice" | "Light Ice" | "Extra Ice" | "Hot";
+export type StarsbakToppingId = "whip" | "caramel-drizzle" | "less-sweet";
 export type SevenShelfZone =
   | "aisle"
   | "fresh"
@@ -18,12 +28,79 @@ export type SevenShelfZone =
   | "slurpee"
   | "citycafe";
 
+export const JABILI_HERO_IMAGE = "/images/world/products/jab-hero.webp";
+
+export const JABILI_DRINK_UPGRADES: ReadonlyArray<{
+  id: JabiliDrinkUpgrade;
+  delta: number;
+  image: string;
+}> = [
+  { id: "Coke Regular", delta: 0, image: "/images/world/products/jab-coke-float.webp" },
+  { id: "Pineapple Juice", delta: 15, image: "/images/world/products/jab-pineapple.webp" },
+  { id: "Coke Float", delta: 25, image: "/images/world/products/jab-coke-float.webp" },
+];
+
+export const JABILI_ADDONS: ReadonlyArray<{
+  id: JabiliAddonId;
+  label: string;
+  delta: number;
+}> = [
+  { id: "extra-gravy", label: "Extra Gravy", delta: 15 },
+  { id: "extra-rice", label: "Extra Steamed Rice", delta: 32 },
+  { id: "extra-cheese", label: "Extra Cheese / Dressing", delta: 12 },
+];
+
+export interface JabiliCustomization {
+  readonly spice?: JabiliSpiceLevel;
+  readonly mealType?: JabiliMealType;
+  readonly drinkUpgrade?: JabiliDrinkUpgrade;
+  readonly sizeUpgrade?: boolean;
+  readonly addons?: readonly JabiliAddonId[];
+}
+
+export function computeJabiliItemPrice(
+  basePrice: number,
+  opts: JabiliCustomization,
+): number {
+  let total = basePrice;
+  if (opts.spice === "Spicy") total += 5;
+  if (opts.mealType === "Value Meal") {
+    total += 30;
+    const drink = JABILI_DRINK_UPGRADES.find((d) => d.id === opts.drinkUpgrade);
+    if (drink) total += drink.delta;
+  }
+  if (opts.sizeUpgrade) total += 18;
+  for (const id of opts.addons ?? []) {
+    const addon = JABILI_ADDONS.find((a) => a.id === id);
+    if (addon) total += addon.delta;
+  }
+  return total;
+}
+
+export function formatJabiliItemNote(opts: JabiliCustomization): string {
+  const parts: string[] = [];
+  if (opts.spice) parts.push(opts.spice);
+  if (opts.mealType === "Value Meal") {
+    parts.push(`Value Meal (${opts.drinkUpgrade ?? "Coke Regular"})`);
+  } else if (opts.mealType === "Solo") {
+    parts.push("Solo");
+  }
+  if (opts.sizeUpgrade) parts.push("Large");
+  for (const id of opts.addons ?? []) {
+    const addon = JABILI_ADDONS.find((a) => a.id === id);
+    if (addon) parts.push(`+${addon.label}`);
+  }
+  return parts.join(" · ");
+}
+
 export interface StoreCatalogItem {
   readonly id: string;
   readonly shopId: RoleplayShopId;
   readonly zone: JabiliCategory | SevenShelfZone | StarsbakCategory;
   readonly name: string;
   readonly shortName: string;
+  readonly image: string;
+  readonly badge?: string;
   readonly price: number;
   readonly prop: WorldShowcasePropId;
   readonly consumeKind: "eat" | "sip";
@@ -61,7 +138,7 @@ export interface StoreHeldItem {
 
 export interface StoreCliqqSlip {
   readonly refCode: string;
-  readonly service: "E-Load" | "GCash Cash-In" | "Bills Payment";
+  readonly service: "E-Load" | "GCash Cash-In" | "Bills Payment" | "E-Pins";
   readonly detail: string;
   readonly amount: number;
 }
@@ -78,6 +155,7 @@ export interface JabiliPendingOrder {
 export interface StarsbakMerchItem {
   readonly id: string;
   readonly name: string;
+  readonly image: string;
   readonly price: number;
   readonly perk: string;
   readonly grantsByoDiscount?: boolean;
@@ -87,6 +165,7 @@ export const STARSBAK_MERCH_ITEMS: readonly StarsbakMerchItem[] = [
   {
     id: "sb-tumbler",
     name: "Starsbak Siren Reusable Tumbler",
+    image: "/images/world/products/sb-tumbler.webp",
     price: 295,
     perk: "-₱10 BYO Cup discount on every drink",
     grantsByoDiscount: true,
@@ -94,15 +173,27 @@ export const STARSBAK_MERCH_ITEMS: readonly StarsbakMerchItem[] = [
   {
     id: "sb-beans",
     name: "Benguet Single-Origin Reserve Beans (250g)",
+    image: "/images/world/products/sb-beans.webp",
     price: 220,
     perk: "Whole-bean souvenir bag for the OJT pantry",
   },
   {
     id: "sb-mug",
     name: "Forest Ceramic Reserve Mug",
+    image: "/images/world/products/sb-mug.webp",
     price: 185,
     perk: "Collectible island edition desk mug",
   },
+];
+
+export const STARSBAK_TOPPINGS: ReadonlyArray<{
+  id: StarsbakToppingId;
+  label: string;
+  delta: number;
+}> = [
+  { id: "whip", label: "Whipped Cream", delta: 20 },
+  { id: "caramel-drizzle", label: "Caramel Drizzle", delta: 20 },
+  { id: "less-sweet", label: "Less Sweet", delta: 0 },
 ];
 
 export const STARSBAK_SIZE_DELTA: Record<StarsbakCupSize, number> = {
@@ -177,6 +268,8 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "chicken",
     name: "1pc Chickenjoy w/ Rice & Gravy",
     shortName: "1pc Chickenjoy",
+    image: "/images/world/products/jab-1pc.webp",
+    badge: "Best Seller",
     price: 92,
     prop: "chicken-bucket",
     consumeKind: "eat",
@@ -190,6 +283,8 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "chicken",
     name: "2pc Chickenjoy Solo w/ Rice",
     shortName: "2pc Chickenjoy",
+    image: "/images/world/products/jab-2pc.webp",
+    badge: "Best Seller",
     price: 165,
     prop: "chicken-bucket",
     consumeKind: "eat",
@@ -203,6 +298,8 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "chicken",
     name: "6pc Chickenjoy Bucket (Squad)",
     shortName: "6pc Bucket",
+    image: "/images/world/products/jab-bucket6.webp",
+    badge: "Squad Pack",
     price: 449,
     prop: "chicken-bucket",
     consumeKind: "eat",
@@ -216,6 +313,8 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "mains",
     name: "Jolly Spaghetti Solo",
     shortName: "Jolly Spag",
+    image: "/images/world/products/jab-spag.webp",
+    badge: "Best Seller",
     price: 62,
     prop: "spaghetti",
     consumeKind: "eat",
@@ -229,6 +328,7 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "mains",
     name: "Yumburger Classic (Office Aroma)",
     shortName: "Yumburger",
+    image: "/images/world/products/jab-yum.webp",
     price: 42,
     prop: "burger",
     consumeKind: "eat",
@@ -242,6 +342,8 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "sides",
     name: "Peach Mango Pie (Lava Hot)",
     shortName: "Peach Mango Pie",
+    image: "/images/world/products/jab-pie.webp",
+    badge: "Hot Favorite",
     price: 48,
     prop: "pie",
     consumeKind: "eat",
@@ -255,6 +357,7 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "drinks",
     name: "Coke Float w/ Vanilla Swirl",
     shortName: "Coke Float",
+    image: "/images/world/products/jab-coke-float.webp",
     price: 59,
     prop: "coke-float",
     consumeKind: "sip",
@@ -268,6 +371,7 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "drinks",
     name: "Pineapple Juice Regular",
     shortName: "Pineapple Juice",
+    image: "/images/world/products/jab-pineapple.webp",
     price: 65,
     prop: "big-gulp",
     consumeKind: "sip",
@@ -284,6 +388,8 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "fresh",
     name: "Sisig Busog Meal",
     shortName: "Sisig Busog",
+    image: "/images/world/products/sev-sisig.webp",
+    badge: "Top Pick",
     price: 55,
     prop: "busog-meal",
     consumeKind: "eat",
@@ -299,6 +405,7 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "fresh",
     name: "Giniling Busog Meal",
     shortName: "Giniling Busog",
+    image: "/images/world/products/sev-giniling.webp",
     price: 55,
     prop: "busog-meal",
     consumeKind: "eat",
@@ -314,6 +421,7 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "fresh",
     name: "Tuna Mayo Onigiri",
     shortName: "Onigiri",
+    image: "/images/world/products/sev-onigiri.webp",
     price: 52,
     prop: "siopao",
     consumeKind: "eat",
@@ -327,6 +435,8 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "siopao",
     name: "Jumbo Siopao Asado",
     shortName: "Siopao Asado",
+    image: "/images/world/products/sev-siopao-asado.webp",
+    badge: "Steamed Hot",
     price: 49,
     prop: "siopao",
     consumeKind: "eat",
@@ -340,6 +450,7 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "siopao",
     name: "Jumbo Siopao Bola-Bola",
     shortName: "Siopao Bola",
+    image: "/images/world/products/sev-siopao-bola.webp",
     price: 52,
     prop: "siopao",
     consumeKind: "eat",
@@ -353,6 +464,8 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "siopao",
     name: "Big Bite Jumbo Hotdog",
     shortName: "Big Bite Dog",
+    image: "/images/world/products/sev-bigbite.webp",
+    badge: "Best Value",
     price: 39,
     prop: "hotdog",
     consumeKind: "eat",
@@ -366,6 +479,8 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "slurpee",
     name: "Slurpee Freeze Dome",
     shortName: "Slurpee",
+    image: "/images/world/products/sev-slurpee-cup.webp",
+    badge: "Ice Cold",
     price: 45,
     prop: "slurpee",
     consumeKind: "sip",
@@ -379,6 +494,7 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "slurpee",
     name: "Big Gulp Ice Cold",
     shortName: "Big Gulp",
+    image: "/images/world/products/sev-biggulp.webp",
     price: 45,
     prop: "big-gulp",
     consumeKind: "sip",
@@ -392,6 +508,8 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "citycafe",
     name: "City Café French Vanilla",
     shortName: "French Vanilla",
+    image: "/images/world/products/sev-citycafe-fv.webp",
+    badge: "₱39 Hit",
     price: 39,
     prop: "espresso",
     consumeKind: "sip",
@@ -405,6 +523,7 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "citycafe",
     name: "City Café Iced Spanish Latte",
     shortName: "Iced Latte",
+    image: "/images/world/products/sev-citycafe-latte.webp",
     price: 59,
     prop: "iced-coffee",
     consumeKind: "sip",
@@ -418,6 +537,7 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "aisle",
     name: "Cheese Potato Crisps",
     shortName: "Cheese Chips",
+    image: "/images/world/products/sev-chips.webp",
     price: 38,
     prop: "pie",
     consumeKind: "eat",
@@ -431,6 +551,7 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "aisle",
     name: "Instant Cup Noodles (Beef)",
     shortName: "Cup Noodles",
+    image: "/images/world/products/sev-noodles.webp",
     price: 34,
     prop: "spaghetti",
     consumeKind: "eat",
@@ -446,6 +567,7 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "chiller",
     name: "Chilled Green Tea Bottle",
     shortName: "Green Tea",
+    image: "/images/world/products/sev-chiller-tea.webp",
     price: 36,
     prop: "big-gulp",
     consumeKind: "sip",
@@ -459,6 +581,7 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "chiller",
     name: "Electrolyte Sports Drink",
     shortName: "Sports Drink",
+    image: "/images/world/products/sev-chiller-sports.webp",
     price: 48,
     prop: "protein-shake",
     consumeKind: "sip",
@@ -475,6 +598,8 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "espresso",
     name: "Iced Spanish Latte",
     shortName: "Spanish Latte",
+    image: "/images/world/products/sb-spanish-latte.webp",
+    badge: "Barista Pick",
     price: 175,
     prop: "iced-coffee",
     consumeKind: "sip",
@@ -489,6 +614,8 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "espresso",
     name: "Caramel Macchiato",
     shortName: "Caramel Macch.",
+    image: "/images/world/products/sb-caramel-macchiato.webp",
+    badge: "Signature",
     price: 190,
     prop: "iced-coffee",
     consumeKind: "sip",
@@ -503,6 +630,7 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "espresso",
     name: "OT Cold Brew (Slow-Steeped)",
     shortName: "OT Cold Brew",
+    image: "/images/world/products/sb-cold-brew.webp",
     price: 165,
     prop: "espresso",
     consumeKind: "sip",
@@ -517,6 +645,8 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "frappe",
     name: "Matcha Cream Frappe",
     shortName: "Matcha Frappe",
+    image: "/images/world/products/sb-matcha-frappe.webp",
+    badge: "Fan Favorite",
     price: 185,
     prop: "matcha-frappe",
     consumeKind: "sip",
@@ -531,6 +661,7 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "frappe",
     name: "Iced White Chocolate Mocha",
     shortName: "White Mocha",
+    image: "/images/world/products/sb-white-mocha.webp",
     price: 190,
     prop: "iced-coffee",
     consumeKind: "sip",
@@ -545,6 +676,8 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "bakery",
     name: "French Butter Croissant (Warmed)",
     shortName: "Croissant",
+    image: "/images/world/products/sb-croissant.webp",
+    badge: "Warmed",
     price: 125,
     prop: "pie",
     consumeKind: "eat",
@@ -558,6 +691,7 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "bakery",
     name: "Cinnamon Swirl Roll",
     shortName: "Cinnamon Roll",
+    image: "/images/world/products/sb-cinnamon-roll.webp",
     price: 135,
     prop: "pie",
     consumeKind: "eat",
@@ -571,6 +705,7 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "bakery",
     name: "Matcha Cheesecake Slice",
     shortName: "Matcha Cake",
+    image: "/images/world/products/sb-matcha-cake.webp",
     price: 165,
     prop: "spaghetti",
     consumeKind: "eat",
@@ -584,6 +719,8 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     zone: "bakery",
     name: "Four-Cheese Roasted Flatbread",
     shortName: "Cheese Flatbread",
+    image: "/images/world/products/sb-flatbread.webp",
+    badge: "Oven Toasted",
     price: 155,
     prop: "burger",
     consumeKind: "eat",
@@ -624,12 +761,26 @@ export function computeStarsbakDrinkPrice(
   milk: StarsbakMilkChoice,
   extraShot: boolean,
   hasByoTumbler: boolean,
+  extraShotsCount?: number,
+  toppings?: readonly StarsbakToppingId[],
 ): number {
+  const shots =
+    typeof extraShotsCount === "number"
+      ? Math.max(0, extraShotsCount)
+      : extraShot
+        ? 1
+        : 0;
+  let toppingDelta = 0;
+  for (const id of toppings ?? []) {
+    const t = STARSBAK_TOPPINGS.find((item) => item.id === id);
+    if (t) toppingDelta += t.delta;
+  }
   const raw =
     basePrice +
     STARSBAK_SIZE_DELTA[size] +
     STARSBAK_MILK_DELTA[milk] +
-    (extraShot ? 35 : 0) -
+    shots * 35 +
+    toppingDelta -
     (hasByoTumbler ? 10 : 0);
   return Math.max(40, raw);
 }

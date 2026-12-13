@@ -1,14 +1,15 @@
 "use client";
 
-import { CreditCard } from "lucide-react";
+import { Banknote, CreditCard, Flame, QrCode, Receipt } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { StoreProductImage } from "@/components/world/world-store-ui";
 import {
   computeCartTotal,
   getStoreCatalogItem,
-  type StoreCliqqSlip,
   type StoreSessionState,
 } from "@/lib/world/store-experience";
+import { cn } from "@/lib/utils";
 
 export type SevenServiceMode =
   | "sev-microwave"
@@ -17,38 +18,14 @@ export type SevenServiceMode =
   | "sev-checkout";
 
 interface WorldSevenServiceViewsProps {
-  mode: SevenServiceMode;
+  mode: Exclude<SevenServiceMode, "sev-cliqq">;
   session: StoreSessionState;
   onStartMicrowave: (uid: string) => void;
-  onPrintCliqqSlip: (
-    service: StoreCliqqSlip["service"],
-    detail: string,
-    amount: number,
-  ) => void;
   onWithdrawAtm: (amount: number) => void;
   onCheckout: (method: "cash" | "gcash" | "card") => string | null;
   onWalkToStation: (stationId: string) => void;
   onClose: () => void;
 }
-
-const CLIQQ_OPTIONS: Record<
-  StoreCliqqSlip["service"],
-  ReadonlyArray<{ label: string; amount: number }>
-> = {
-  "E-Load": [
-    { label: "Globe / TM Regular Load", amount: 50 },
-    { label: "Smart / TNT Giga Promo", amount: 99 },
-    { label: "DITO Level-Up Data", amount: 199 },
-  ],
-  "GCash Cash-In": [
-    { label: "GCash Cash-In · ₱200", amount: 200 },
-    { label: "GCash Cash-In · ₱500", amount: 500 },
-  ],
-  "Bills Payment": [
-    { label: "Meralco Electric Bill", amount: 450 },
-    { label: "Fiber Internet Monthly", amount: 650 },
-  ],
-};
 
 const QUICK_SECTIONS = [
   { id: "sev-fresh-station", label: "Busog Meals" },
@@ -63,13 +40,11 @@ export function WorldSevenServiceViews({
   mode,
   session,
   onStartMicrowave,
-  onPrintCliqqSlip,
   onWithdrawAtm,
   onCheckout,
   onWalkToStation,
   onClose,
 }: WorldSevenServiceViewsProps) {
-  const [cliqqTab, setCliqqTab] = useState<StoreCliqqSlip["service"]>("E-Load");
   const [payMethod, setPayMethod] = useState<"cash" | "gcash" | "card">("cash");
   const [error, setError] = useState<string | null>(null);
 
@@ -85,43 +60,56 @@ export function WorldSevenServiceViews({
     return (
       <div className="space-y-2.5">
         {session.microwaveJob ? (
-          <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs font-semibold text-amber-700 dark:text-amber-400">
-            Heating {session.microwaveJob.itemName}... wait for the DING!
+          <div className="flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs font-semibold text-amber-700 dark:text-amber-400">
+            <Flame className="h-4 w-4 shrink-0 animate-pulse" aria-hidden="true" />
+            <span>Heating {session.microwaveJob.itemName}... wait for the DING!</span>
           </div>
         ) : coldPaidMeals.length > 0 ? (
-          coldPaidMeals.map((meal) => (
-            <div
-              key={meal.uid}
-              className="flex items-center justify-between rounded-lg border border-border bg-canvas px-3 py-2.5"
-            >
-              <div>
-                <p className="text-xs font-semibold">{meal.name}</p>
-                <p className="font-mono text-[10px] text-muted-foreground">
-                  Paid · Ready to reheat
-                </p>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                className="h-8"
-                onClick={() => {
-                  onStartMicrowave(meal.uid);
-                  onClose();
-                }}
+          coldPaidMeals.map((meal) => {
+            const cat = getStoreCatalogItem(meal.itemId);
+            return (
+              <div
+                key={meal.uid}
+                className="flex items-center justify-between gap-3 rounded-xl border border-border bg-canvas p-2.5"
               >
-                Heat 45s
-              </Button>
-            </div>
-          ))
+                <div className="flex min-w-0 items-center gap-2.5">
+                  {cat ? (
+                    <StoreProductImage
+                      src={cat.image}
+                      alt={meal.name}
+                      className="h-12 w-12 shrink-0 rounded-lg border border-border/60"
+                    />
+                  ) : null}
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold">{meal.name}</p>
+                    <p className="font-mono text-[10px] text-muted-foreground">
+                      Paid · Ready to reheat
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-8 shrink-0 bg-[#F48120] text-white hover:bg-[#F48120]/90"
+                  onClick={() => {
+                    onStartMicrowave(meal.uid);
+                    onClose();
+                  }}
+                >
+                  Heat 45s
+                </Button>
+              </div>
+            );
+          })
         ) : unpaidColdMeals.length > 0 ? (
-          <div className="space-y-2 rounded-lg border border-border bg-canvas p-3">
+          <div className="space-y-2.5 rounded-xl border border-border bg-canvas p-3.5">
             <p className="text-xs font-medium">
-              Pay for your Busog Meal / Cup Noodles at Kuya Jun&apos;s counter first before microwaving!
+              Pay for your Busog Meal / Cup Noodles at Kuya Jun&apos;s counter first before microwaving.
             </p>
             <Button
               type="button"
               size="sm"
-              className="h-8 w-full"
+              className="h-9 w-full bg-[#008163] text-white hover:bg-[#008163]/90"
               onClick={() => {
                 onWalkToStation("shop-counter");
                 onClose();
@@ -131,15 +119,15 @@ export function WorldSevenServiceViews({
             </Button>
           </div>
         ) : (
-          <div className="space-y-2 rounded-lg border border-border bg-canvas p-3">
+          <div className="space-y-2.5 rounded-xl border border-border bg-canvas p-3.5">
             <p className="text-xs text-muted-foreground">
-              No chilled Busog Meals in hand. Grab one from the Fresh Island first!
+              No chilled Busog Meals in hand. Grab one from the Fresh Island first.
             </p>
             <Button
               type="button"
               size="sm"
               variant="outline"
-              className="h-8 w-full"
+              className="h-9 w-full"
               onClick={() => {
                 onWalkToStation("sev-fresh-station");
                 onClose();
@@ -153,62 +141,14 @@ export function WorldSevenServiceViews({
     );
   }
 
-  if (mode === "sev-cliqq") {
-    return (
-      <div className="space-y-3">
-        <div className="grid grid-cols-3 gap-1">
-          {(["E-Load", "GCash Cash-In", "Bills Payment"] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setCliqqTab(tab)}
-              className={`rounded-md py-1.5 font-mono text-[10px] font-semibold transition-colors ${
-                cliqqTab === tab
-                  ? "bg-emerald-600 text-white"
-                  : "bg-subtle text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
-        </div>
-        <div className="space-y-1.5">
-          {CLIQQ_OPTIONS[cliqqTab].map((opt) => (
-            <div
-              key={opt.label}
-              className="flex items-center justify-between rounded-lg border border-border bg-canvas px-3 py-2"
-            >
-              <div>
-                <p className="text-xs font-semibold">{opt.label}</p>
-                <p className="font-mono text-[10.5px] text-muted-foreground tabular-nums">
-                  ₱{opt.amount}
-                </p>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="h-7 px-2.5 text-xs"
-                onClick={() => {
-                  onPrintCliqqSlip(cliqqTab, opt.label, opt.amount);
-                  onClose();
-                }}
-              >
-                Print Slip
-              </Button>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
   if (mode === "sev-atm") {
     return (
       <div className="space-y-3">
-        <div className="rounded-lg border border-border bg-canvas p-3 text-center">
-          <p className="font-mono text-[10px] text-muted-foreground">OJT CASH WALLET</p>
-          <p className="mt-1 font-mono text-2xl font-bold tabular-nums">
+        <div className="rounded-2xl border border-border bg-canvas p-4 text-center">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#008163]">
+            OJT Cash Wallet Balance
+          </p>
+          <p className="mt-1 font-mono text-3xl font-black tabular-nums">
             ₱{session.walletBalance.toLocaleString()}
           </p>
         </div>
@@ -218,7 +158,7 @@ export function WorldSevenServiceViews({
               key={amt}
               type="button"
               variant="outline"
-              className="h-10 font-mono text-xs font-bold tabular-nums"
+              className="h-11 font-mono text-xs font-bold tabular-nums"
               onClick={() => {
                 onWithdrawAtm(amt);
                 onClose();
@@ -237,7 +177,7 @@ export function WorldSevenServiceViews({
       {session.basket.length === 0 && session.cliqqSlips.length === 0 ? (
         <div className="space-y-2.5">
           <p className="text-xs text-muted-foreground">
-            Your basket is empty. Walk the aisles to pick items or jump straight to a section:
+            Your basket is empty. Jump straight to a section or the CLiQQ Kiosk:
           </p>
           <div className="grid grid-cols-2 gap-1.5">
             {QUICK_SECTIONS.map((s) => (
@@ -246,7 +186,7 @@ export function WorldSevenServiceViews({
                 type="button"
                 size="sm"
                 variant="outline"
-                className="h-8 justify-start text-xs"
+                className="h-9 justify-start text-xs font-semibold"
                 onClick={() => {
                   onWalkToStation(s.id);
                   onClose();
@@ -259,57 +199,79 @@ export function WorldSevenServiceViews({
         </div>
       ) : (
         <>
-          <div className="space-y-1.5 rounded-lg border border-border bg-canvas p-3">
+          <div className="space-y-2 rounded-xl border border-border bg-canvas p-3">
             {session.basket.map((entry, idx) => {
               const cat = getStoreCatalogItem(entry.itemId);
               if (!cat) return null;
               return (
                 <div
                   key={`${entry.itemId}-${idx}`}
-                  className="flex items-center justify-between text-xs"
+                  className="flex items-center justify-between gap-2.5 text-xs"
                 >
-                  <span className="truncate">
-                    {entry.qty}x {cat.shortName}
-                    {entry.note ? ` (${entry.note})` : ""}
-                  </span>
-                  <span className="font-mono font-semibold tabular-nums">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <StoreProductImage
+                      src={cat.image}
+                      alt={cat.shortName}
+                      className="h-9 w-9 shrink-0 rounded-md border border-border/60"
+                    />
+                    <span className="truncate font-medium">
+                      {entry.qty}× {cat.shortName}
+                      {entry.note ? ` (${entry.note})` : ""}
+                    </span>
+                  </div>
+                  <span className="shrink-0 font-mono font-bold tabular-nums">
                     ₱{cat.price * entry.qty}
                   </span>
                 </div>
               );
             })}
+
             {session.cliqqSlips.map((slip) => (
               <div
                 key={slip.refCode}
-                className="flex items-center justify-between text-xs text-emerald-600 dark:text-emerald-400"
+                className="flex items-center justify-between gap-2 rounded-lg border border-[#008163]/30 bg-[#008163]/8 px-2.5 py-2 text-xs text-[#008163] dark:text-emerald-400"
               >
-                <span className="truncate">
-                  {slip.refCode} · {slip.detail}
+                <span className="flex min-w-0 items-center gap-1.5 font-medium">
+                  <Receipt className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">
+                    {slip.refCode} · {slip.detail}
+                  </span>
                 </span>
-                <span className="font-mono font-semibold tabular-nums">
+                <span className="shrink-0 font-mono font-bold tabular-nums">
                   ₱{slip.amount}
                 </span>
               </div>
             ))}
-            <div className="flex items-center justify-between border-t border-border pt-2 font-mono text-xs font-bold">
+
+            <div className="flex items-center justify-between border-t border-border pt-2.5 font-mono text-sm font-black">
               <span>TOTAL DUE</span>
-              <span className="tabular-nums">₱{checkoutTotal}</span>
+              <span className="text-[#EE2526] tabular-nums">
+                ₱{checkoutTotal.toLocaleString()}
+              </span>
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-1.5">
-            {(["cash", "gcash", "card"] as const).map((m) => (
+            {(
+              [
+                { id: "cash" as const, label: "Cash", icon: Banknote },
+                { id: "gcash" as const, label: "GCash QR", icon: QrCode },
+                { id: "card" as const, label: "Card", icon: CreditCard },
+              ] as const
+            ).map(({ id, label, icon: PayIcon }) => (
               <button
-                key={m}
+                key={id}
                 type="button"
-                onClick={() => setPayMethod(m)}
-                className={`rounded-md py-1.5 font-mono text-[10.5px] font-semibold uppercase transition-colors ${
-                  payMethod === m
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-subtle text-muted-foreground"
-                }`}
+                onClick={() => setPayMethod(id)}
+                className={cn(
+                  "flex h-10 items-center justify-center gap-1.5 rounded-xl border-2 font-mono text-[10.5px] font-bold uppercase transition-colors",
+                  payMethod === id
+                    ? "border-[#008163] bg-[#008163] text-white"
+                    : "border-border bg-canvas text-muted-foreground hover:text-foreground",
+                )}
               >
-                {m === "gcash" ? "GCash QR" : m}
+                <PayIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                {label}
               </button>
             ))}
           </div>
@@ -320,7 +282,7 @@ export function WorldSevenServiceViews({
 
           <Button
             type="button"
-            className="h-9 w-full font-mono text-xs font-bold"
+            className="h-10 w-full bg-[#008163] font-mono text-xs font-bold text-white hover:bg-[#008163]/90"
             onClick={() => {
               const err = onCheckout(payMethod);
               if (err) setError(err);
@@ -328,7 +290,7 @@ export function WorldSevenServiceViews({
             }}
           >
             <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
-            Scan &amp; Pay · ₱{checkoutTotal}
+            Scan &amp; Pay · ₱{checkoutTotal.toLocaleString()}
           </Button>
         </>
       )}

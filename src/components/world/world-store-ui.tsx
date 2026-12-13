@@ -3,6 +3,7 @@
 import { Minus, Plus, X, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export function StoreModalShell({
   title,
@@ -10,6 +11,9 @@ export function StoreModalShell({
   iconClassName,
   walletBalance,
   onClose,
+  size = "md",
+  hideHeader = false,
+  className,
   children,
 }: {
   title: string;
@@ -17,41 +21,129 @@ export function StoreModalShell({
   iconClassName: string;
   walletBalance: number;
   onClose: () => void;
+  size?: "md" | "kiosk";
+  hideHeader?: boolean;
+  className?: string;
   children: ReactNode;
 }) {
   return (
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-3"
+      aria-label={title}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md overflow-hidden rounded-xl border border-border bg-surface text-foreground shadow-[var(--shadow-popover)]"
+        className={cn(
+          "flex w-full flex-col overflow-hidden border border-border bg-surface text-foreground shadow-[var(--shadow-popover)]",
+          size === "kiosk"
+            ? "h-[90dvh] rounded-t-2xl sm:h-[min(86dvh,720px)] sm:max-w-[780px] sm:rounded-2xl"
+            : "max-h-[86dvh] max-w-md rounded-t-2xl sm:rounded-xl",
+          className,
+        )}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-border px-4 py-3">
-          <div className="flex items-center gap-2">
-            <Icon className={`h-4 w-4 ${iconClassName}`} aria-hidden="true" />
-            <h2 className="text-sm font-semibold">{title}</h2>
+        {!hideHeader ? (
+          <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <Icon className={`h-4 w-4 shrink-0 ${iconClassName}`} aria-hidden="true" />
+              <h2 className="truncate text-sm font-semibold">{title}</h2>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="rounded-full bg-subtle px-2 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums">
+                ₱{walletBalance.toLocaleString()}
+              </span>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={`Close ${title}`}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="rounded-full bg-subtle px-2 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums">
-              ₱{walletBalance.toLocaleString()}
-            </span>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={`Close ${title}`}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-subtle hover:text-foreground"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
+        ) : null}
         {children}
       </div>
     </div>
+  );
+}
+
+export function StoreProductImage({
+  src,
+  alt,
+  className,
+  bgClassName = "bg-white",
+  priority = false,
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+  bgClassName?: string;
+  priority?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        "relative overflow-hidden select-none",
+        bgClassName,
+        className,
+      )}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt={alt}
+        width={320}
+        height={320}
+        loading={priority ? "eager" : "lazy"}
+        decoding="async"
+        className="h-full w-full object-cover transition-transform duration-200 ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.04]"
+      />
+    </div>
+  );
+}
+
+export function StoreBarcodeGraphic({
+  code,
+  className,
+}: {
+  code: string;
+  className?: string;
+}) {
+  // Deterministic Code-128-style bar rhythm derived from transaction reference code.
+  const bars: Array<{ x: number; w: number }> = [];
+  let x = 6;
+  const seed = `${code}-711-CLQ-PH`;
+  for (let i = 0; i < 42; i += 1) {
+    const ch = seed.charCodeAt(i % seed.length) + i * 13;
+    const w = ch % 5 === 0 ? 3 : ch % 2 === 0 ? 2 : 1;
+    const gap = (ch >> 1) % 3 === 0 ? 2 : 1;
+    bars.push({ x, w });
+    x += w + gap;
+  }
+  const width = x + 6;
+  return (
+    <svg
+      viewBox={`0 0 ${width} 46`}
+      className={cn("h-12 w-full max-w-[240px]", className)}
+      role="img"
+      aria-label={`Barcode ${code}`}
+    >
+      <rect width={width} height={46} fill="#FFFFFF" />
+      {bars.map((b, idx) => (
+        <rect
+          key={idx}
+          x={b.x}
+          y={4}
+          width={b.w}
+          height={38}
+          fill="#111113"
+        />
+      ))}
+    </svg>
   );
 }
 
@@ -77,7 +169,7 @@ export function StoreQtyStepper({
         size="sm"
         variant="outline"
         onClick={onAdd}
-        className="h-7 px-2.5 text-xs"
+        className="h-7 px-2.5 text-xs transition-transform duration-150 active:scale-[0.96]"
       >
         {addText}
       </Button>
@@ -89,16 +181,21 @@ export function StoreQtyStepper({
         type="button"
         onClick={onRemove}
         aria-label={`Remove ${label}`}
-        className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-surface hover:bg-subtle"
+        className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-surface transition-[transform,background-color] duration-150 active:scale-[0.94] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle"
       >
         <Minus className="h-3.5 w-3.5" />
       </button>
-      <span className="w-5 text-center font-mono text-xs font-bold tabular-nums">{qty}</span>
+      <span className="w-5 text-center font-mono text-xs font-bold tabular-nums">
+        {qty}
+      </span>
       <button
         type="button"
         onClick={onAdd}
         aria-label={`Add ${label}`}
-        className={`inline-flex h-7 w-7 items-center justify-center rounded-md ${plusClassName}`}
+        className={cn(
+          "inline-flex h-7 w-7 items-center justify-center rounded-md transition-transform duration-150 active:scale-[0.94]",
+          plusClassName,
+        )}
       >
         <Plus className="h-3.5 w-3.5" />
       </button>

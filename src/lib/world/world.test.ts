@@ -17,15 +17,19 @@ import {
   checkoutSevenEvelyn,
   claimJabiliOrder,
   clearClaygoTray,
+  computeJabiliItemPrice,
   computeStarsbakDrinkPrice,
   consumeTableItem,
   createInitialStoreSession,
   deriveStoreCarryVisual,
   finishMicrowaveHeat,
+  formatJabiliItemNote,
   misspellStarsbakName,
   pickUpFromTable,
   placeCarriedOnTable,
   pumpJabiliGravy,
+  STARSBAK_MERCH_ITEMS,
+  STORE_CATALOG,
   submitJabiliOrder,
   submitStarsbakOrder,
   toggleStarsbakCondiment,
@@ -709,5 +713,59 @@ describe("world Manila sky phases", () => {
     expect(deriveStoreCarryVisual(sb).carry).toBe("starsbak-empty-tray");
     sb = clearClaygoTray(sb);
     expect(deriveStoreCarryVisual(sb).carry).toBeNull();
+  });
+
+  it("verifies kiosk product images, Jabili meal customization, Starsbak multi-shot/toppings, and CLiQQ E-Pins", () => {
+    // Every store product & merch item maps cleanly to a local WebP asset
+    for (const item of STORE_CATALOG) {
+      expect(item.image).toMatch(/^\/images\/world\/products\/[a-z0-9-]+\.webp$/);
+    }
+    for (const merch of STARSBAK_MERCH_ITEMS) {
+      expect(merch.image).toMatch(/^\/images\/world\/products\/[a-z0-9-]+\.webp$/);
+    }
+
+    // Jabili 1:1 customization pricing & note formatting
+    const spicyValue = computeJabiliItemPrice(92, {
+      spice: "Spicy",
+      mealType: "Value Meal",
+      drinkUpgrade: "Pineapple Juice",
+      addons: ["extra-gravy", "extra-rice"],
+    });
+    expect(spicyValue).toBe(92 + 5 + 30 + 15 + 15 + 32);
+    expect(
+      formatJabiliItemNote({
+        spice: "Spicy",
+        mealType: "Value Meal",
+        drinkUpgrade: "Pineapple Juice",
+        addons: ["extra-gravy"],
+      }),
+    ).toBe("Spicy · Value Meal (Pineapple Juice) · +Extra Gravy");
+
+    // Starsbak multi-shot & toppings customization
+    const ventiDouble = computeStarsbakDrinkPrice(
+      175,
+      "Venti",
+      "Oat",
+      true,
+      true,
+      2,
+      ["whip", "caramel-drizzle", "less-sweet"],
+    );
+    expect(ventiDouble).toBe(175 + 35 + 30 + 70 + 20 + 20 - 10);
+
+    // CLiQQ E-Pins barcode slip generation
+    const sev = createInitialStoreSession("seven-evelyn", 1000);
+    const { state: withPin, slip } = addCliqqSlip(
+      sev,
+      "E-Pins",
+      "Mobile Legends · 284 Diamonds (0192)",
+      250,
+    );
+    expect(slip.service).toBe("E-Pins");
+    expect(slip.refCode).toMatch(/^CLQ-\d+$/);
+    const paid = checkoutSevenEvelyn(withPin);
+    expect(paid.error).toBeUndefined();
+    expect(paid.totalPaid).toBe(250);
+    expect(paid.slipCount).toBe(1);
   });
 });
