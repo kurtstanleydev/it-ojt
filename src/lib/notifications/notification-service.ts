@@ -7,6 +7,7 @@ import { parseUserUiPreferences } from "@/lib/preferences/ui-preferences";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getTodayInManila } from "@/lib/time";
 import { getWorkspaceMembers } from "@/lib/timeline/queries";
+import { getWorkspaceStorageUsage } from "@/lib/workspace/storage-usage";
 import type { Json, ProfileRole } from "@/types/database.types";
 
 const APPROVAL_LOOKBACK_DAYS = 7;
@@ -40,6 +41,7 @@ export async function getUserNotifications(params: {
     ownPostsRes,
     ownCommentsRes,
     todayLogRes,
+    storageUsage,
   ] = await Promise.all([
     getWorkspaceMembers(),
     isAdmin
@@ -85,6 +87,7 @@ export async function getUserNotifications(params: {
       .eq("user_id", userId)
       .eq("log_date", todayManila)
       .maybeSingle(),
+    isAdmin ? getWorkspaceStorageUsage() : Promise.resolve(null),
   ]);
 
   const ownPostIds = (ownPostsRes.data ?? []).map((p) => p.id);
@@ -188,5 +191,6 @@ export async function getUserNotifications(params: {
     feedReplies,
     feedReactions,
     hasTodayLog: Boolean(todayLogRes.data),
+    storagePercentUsed: storageUsage?.percentUsed ?? null,
   });
 }

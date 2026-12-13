@@ -2,12 +2,14 @@
 
 import {
   AlertCircle,
+  ArrowUpRight,
   Check,
   ChevronDown,
   Loader2,
   ShieldCheck,
   Trash2,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
@@ -49,6 +51,7 @@ function MemberRow({
   const [isSaving, setIsSaving] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [removeConfirmName, setRemoveConfirmName] = useState("");
   const [savedNotice, setSavedNotice] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [isExpanded, setIsExpanded] = useState(false);
@@ -336,38 +339,65 @@ function MemberRow({
           {!isCurrentUser && !isLastAdmin ? (
             <div className="border-t border-border/60 pt-3">
               {confirmRemove ? (
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-xs text-destructive">
-                    Permanently remove <strong>{member.full_name}</strong> and
-                    all of their logs and photos?
-                  </p>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={isRemoving}
-                      onClick={() => setConfirmRemove(false)}
-                      className="h-8"
+                <div className="space-y-2.5 rounded-lg border border-destructive/25 bg-destructive/5 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs text-destructive">
+                      Permanently remove <strong>{member.full_name}</strong> and
+                      all logs, photos, and documents?
+                    </p>
+                    <Link
+                      href={`/reports?mode=range&scope=team&member=${encodeURIComponent(member.id)}`}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
                     >
-                      Cancel
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="destructive"
-                      disabled={isRemoving}
-                      onClick={() => void handleRemove()}
-                      className="h-8"
-                    >
-                      {isRemoving ? (
-                        <Loader2
-                          className="h-3.5 w-3.5 animate-spin"
-                          aria-hidden="true"
-                        />
-                      ) : null}
-                      Confirm remove
-                    </Button>
+                      Export Full OJT Report first
+                      <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                    </Link>
+                  </div>
+
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <Input
+                      type="text"
+                      value={removeConfirmName}
+                      onChange={(e) => setRemoveConfirmName(e.target.value)}
+                      placeholder={`Type "${member.full_name}" to confirm`}
+                      aria-label={`Type ${member.full_name} to confirm removal`}
+                      className="h-8 text-xs sm:flex-1"
+                    />
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={isRemoving}
+                        onClick={() => {
+                          setConfirmRemove(false);
+                          setRemoveConfirmName("");
+                        }}
+                        className="h-8"
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="destructive"
+                        disabled={
+                          isRemoving ||
+                          removeConfirmName.trim().toLowerCase() !==
+                            member.full_name.trim().toLowerCase()
+                        }
+                        onClick={() => void handleRemove()}
+                        className="h-8"
+                      >
+                        {isRemoving ? (
+                          <Loader2
+                            className="h-3.5 w-3.5 animate-spin"
+                            aria-hidden="true"
+                          />
+                        ) : null}
+                        Confirm remove
+                      </Button>
+                    </div>
                   </div>
                 </div>
               ) : (

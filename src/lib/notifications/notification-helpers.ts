@@ -7,7 +7,8 @@ export type NotificationKind =
   | "photo_approved"
   | "feed_comment"
   | "feed_reaction"
-  | "log_reminder";
+  | "log_reminder"
+  | "storage_warning";
 
 export interface WorkspaceNotificationItem {
   id: string;
@@ -62,6 +63,7 @@ export interface NotificationAssemblyInput {
     created_at: string;
   }>;
   hasTodayLog: boolean;
+  storagePercentUsed?: number | null;
 }
 
 const MAX_NOTIFICATION_ITEMS = 25;
@@ -99,6 +101,28 @@ export function buildWorkspaceNotifications(
 
   const actionableItems: WorkspaceNotificationItem[] = [];
   const activityItems: WorkspaceNotificationItem[] = [];
+
+  if (
+    input.isAdmin &&
+    typeof input.storagePercentUsed === "number" &&
+    input.storagePercentUsed >= 80
+  ) {
+    const isCritical = input.storagePercentUsed >= 90;
+    const todayStartIso = `${input.todayManila}T00:00:00.000+08:00`;
+    const todayStartMs = Date.parse(todayStartIso);
+    actionableItems.push({
+      id: `storage-warning:${input.todayManila}:${isCritical ? "90" : "80"}`,
+      kind: "storage_warning",
+      title: isCritical
+        ? `Storage almost full (${input.storagePercentUsed.toFixed(0)}%)`
+        : `Storage at ${input.storagePercentUsed.toFixed(0)}% capacity`,
+      detail: "Open Workspace Settings to prune old feed photos and protect official docs.",
+      href: "/settings?tab=workspace",
+      createdAt: new Date(todayStartMs).toISOString(),
+      unread: readAtMs === null || readAtMs < todayStartMs,
+      actionable: true,
+    });
+  }
 
   if (input.isAdmin && input.pendingReviewCount > 0 && input.latestPendingAt) {
     actionableItems.push({
