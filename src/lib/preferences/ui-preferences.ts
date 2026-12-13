@@ -14,14 +14,11 @@ export interface UserUiPreferences {
   timelineView?: SavedTimelineView;
   timelineScope?: SavedTimelineScope;
   notificationsReadAt?: string;
-  tutorialCompletedAt?: string;
 }
 
 export const SIDEBAR_COOKIE_NAME = "it-ojt-sidebar";
 export const SIDEBAR_STORAGE_KEY = "it-ojt.sidebar-collapsed";
 export const SYNCED_USER_STORAGE_KEY = "it-ojt.prefs-user";
-export const TUTORIAL_SEEN_STORAGE_PREFIX = "it-ojt.tutorial-seen:";
-export const OPEN_TUTORIAL_EVENT = "it-ojt:open-tutorial";
 
 const ISO_TIMESTAMP_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
 
@@ -43,10 +40,6 @@ export const uiPreferencesPatchSchema = z
       .string()
       .refine(isValidIsoTimestamp, "Invalid notificationsReadAt timestamp.")
       .optional(),
-    tutorialCompletedAt: z
-      .string()
-      .refine(isValidIsoTimestamp, "Invalid tutorialCompletedAt timestamp.")
-      .optional(),
   })
   .strict()
   .refine(
@@ -55,8 +48,7 @@ export const uiPreferencesPatchSchema = z
       data.sidebarCollapsed !== undefined ||
       data.timelineView !== undefined ||
       data.timelineScope !== undefined ||
-      data.notificationsReadAt !== undefined ||
-      data.tutorialCompletedAt !== undefined,
+      data.notificationsReadAt !== undefined,
     "Provide at least one preference to update.",
   );
 
@@ -92,9 +84,6 @@ export function parseUserUiPreferences(raw: unknown): UserUiPreferences {
   if (isValidIsoTimestamp(record.notificationsReadAt)) {
     prefs.notificationsReadAt = record.notificationsReadAt;
   }
-  if (isValidIsoTimestamp(record.tutorialCompletedAt)) {
-    prefs.tutorialCompletedAt = record.tutorialCompletedAt;
-  }
 
   return prefs;
 }
@@ -118,9 +107,6 @@ export function mergeUserUiPreferences(
   }
   if (patch.notificationsReadAt !== undefined) {
     next.notificationsReadAt = patch.notificationsReadAt;
-  }
-  if (patch.tutorialCompletedAt !== undefined) {
-    next.tutorialCompletedAt = patch.tutorialCompletedAt;
   }
   return next;
 }

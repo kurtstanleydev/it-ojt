@@ -640,80 +640,6 @@
     }
   }
 
-  /* Interactive walkthrough GPU-composited animations */
-  @keyframes tour-enter-next {
-    from {
-      opacity: 0;
-      transform: translateX(16px);
-    }
-    to {
-      opacity: 1;
-      transform: translateX(0);
-    }
-  }
-
-  @keyframes tour-enter-prev {
-    from {
-      opacity: 0;
-      transform: translateX(-16px);
-    }
-    to {
-      opacity: 1;
-      transform: translateX(0);
-    }
-  }
-
-  @keyframes tour-emblem-float {
-    0%,
-    100% {
-      transform: translateY(0);
-    }
-    50% {
-      transform: translateY(-4px);
-    }
-  }
-
-  @keyframes tour-pop {
-    0% {
-      opacity: 0;
-      transform: scale(0.86);
-    }
-    100% {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
-
-  @keyframes tour-lock-sweep {
-    from {
-      transform: scaleX(0);
-    }
-    to {
-      transform: scaleX(1);
-    }
-  }
-
-  .tour-stage-next {
-    animation: tour-enter-next 240ms var(--ease-out) both;
-  }
-
-  .tour-stage-prev {
-    animation: tour-enter-prev 240ms var(--ease-out) both;
-  }
-
-  .tour-emblem-float {
-    animation: tour-emblem-float 4.2s ease-in-out infinite;
-  }
-
-  .tour-pop {
-    animation: tour-pop 200ms var(--ease-out) both;
-  }
-
-  .tour-lock-fill {
-    transform-origin: left center;
-    animation: tour-lock-sweep var(--tour-lock-ms, 1400ms) linear both;
-  }
-
   @media (prefers-reduced-motion: reduce) {
     .mobile-sheet-panel,
     dialog.sheet-dialog:modal,
@@ -724,13 +650,6 @@
         transform: none;
         opacity: 0;
       }
-    }
-
-    .tour-stage-next,
-    .tour-stage-prev,
-    .tour-emblem-float,
-    .tour-pop {
-      animation: none;
     }
   }
 }

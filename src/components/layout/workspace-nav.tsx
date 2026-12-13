@@ -30,7 +30,6 @@ import { SidebarProgressWidget } from "@/components/layout/sidebar-progress-widg
 import { UserPreferencesSync } from "@/components/layout/user-preferences-sync";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { Button } from "@/components/ui/button";
-import { WorkspaceWalkthroughHost } from "@/components/walkthrough/workspace-walkthrough-host";
 import {
   persistUserUiPreferences,
   writeSidebarStateLocal,
@@ -57,7 +56,6 @@ interface WorkspaceShellProps {
   initialSidebarCollapsed?: boolean;
   savedSidebarCollapsed?: boolean | null;
   savedTheme?: SavedTheme | null;
-  tutorialCompletedAt?: string | null;
   children: ReactNode;
 }
 
@@ -140,7 +138,6 @@ export function WorkspaceNav({
   initialSidebarCollapsed = false,
   savedSidebarCollapsed = null,
   savedTheme = null,
-  tutorialCompletedAt = null,
   children,
 }: WorkspaceShellProps) {
   const pathname = usePathname();
@@ -450,15 +447,6 @@ export function WorkspaceNav({
       </main>
 
       <MobileGlassDock activeNavIndex={activeNavIndex} isActive={isActive} />
-      <WorkspaceWalkthroughHost
-        userId={userId}
-        workspaceName={workspaceName}
-        fullName={fullName}
-        avatarUrl={avatarUrl}
-        role={role}
-        progress={progress}
-        tutorialCompletedAt={tutorialCompletedAt}
-      />
     </div>
   );
 }
