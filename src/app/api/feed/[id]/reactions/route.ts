@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { parseJsonWithSchema } from "@/lib/api/route-helpers";
 import { requireApiWorkspaceMember } from "@/lib/auth/session";
 import {
   removeFeedReactionRecord,
@@ -22,23 +23,12 @@ export async function POST(request: Request, context: RouteContext) {
     return NextResponse.json({ error: "Invalid post ID." }, { status: 400 });
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid request payload." },
-      { status: 400 },
-    );
-  }
-
-  const parsed = toggleFeedReactionSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? "Invalid reaction." },
-      { status: 400 },
-    );
-  }
+  const parsed = await parseJsonWithSchema(
+    request,
+    toggleFeedReactionSchema,
+    "Invalid reaction.",
+  );
+  if (!parsed.ok) return parsed.response;
 
   const result = await toggleFeedReactionRecord(
     auth.user.id,
@@ -46,13 +36,9 @@ export async function POST(request: Request, context: RouteContext) {
     parsed.data.reaction,
   );
   if (!result.ok) {
-    return NextResponse.json(
-      { error: result.error },
-      { status: result.status },
-    );
+    return NextResponse.json({ error: result.error }, { status: result.status });
   }
-
-  return NextResponse.json({ reactions: result.reactions }, { status: 200 });
+  return NextResponse.json({ reactions: result.reactions });
 }
 
 export async function DELETE(_request: Request, context: RouteContext) {
@@ -66,11 +52,7 @@ export async function DELETE(_request: Request, context: RouteContext) {
 
   const result = await removeFeedReactionRecord(auth.user.id, parsedId.data);
   if (!result.ok) {
-    return NextResponse.json(
-      { error: result.error },
-      { status: result.status },
-    );
+    return NextResponse.json({ error: result.error }, { status: result.status });
   }
-
-  return NextResponse.json({ reactions: result.reactions }, { status: 200 });
+  return NextResponse.json({ reactions: result.reactions });
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { parseJsonWithSchema } from "@/lib/api/route-helpers";
 import { requireApiWorkspaceMember } from "@/lib/auth/session";
 import {
   createFeedPostRecord,
@@ -8,43 +9,23 @@ import { createFeedPostSchema } from "@/lib/validators/feed";
 
 export async function GET(request: Request) {
   const auth = await requireApiWorkspaceMember();
-  if (!auth.ok) {
-    return auth.response;
-  }
+  if (!auth.ok) return auth.response;
 
-  const { searchParams } = new URL(request.url);
-  const cursor = searchParams.get("cursor");
-  const data = await getFeedPageData({
-    currentUserId: auth.user.id,
-    cursor,
-  });
-
-  return NextResponse.json(data, { status: 200 });
+  const cursor = new URL(request.url).searchParams.get("cursor");
+  const data = await getFeedPageData({ currentUserId: auth.user.id, cursor });
+  return NextResponse.json(data);
 }
 
 export async function POST(request: Request) {
   const auth = await requireApiWorkspaceMember();
-  if (!auth.ok) {
-    return auth.response;
-  }
+  if (!auth.ok) return auth.response;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid request payload." },
-      { status: 400 },
-    );
-  }
-
-  const parsed = createFeedPostSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? "Invalid post payload." },
-      { status: 400 },
-    );
-  }
+  const parsed = await parseJsonWithSchema(
+    request,
+    createFeedPostSchema,
+    "Invalid post payload.",
+  );
+  if (!parsed.ok) return parsed.response;
 
   const result = await createFeedPostRecord(
     auth.user.id,
@@ -53,11 +34,7 @@ export async function POST(request: Request) {
     parsed.data,
   );
   if (!result.ok) {
-    return NextResponse.json(
-      { error: result.error },
-      { status: result.status },
-    );
+    return NextResponse.json({ error: result.error }, { status: result.status });
   }
-
   return NextResponse.json({ post: result.post }, { status: 201 });
 }

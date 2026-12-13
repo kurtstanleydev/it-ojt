@@ -1,29 +1,22 @@
 import { NextResponse } from "next/server";
+import { parseJsonWithSchema } from "@/lib/api/route-helpers";
 import { requireApiWorkspaceMember } from "@/lib/auth/session";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { upsertDailyLogSchema } from "@/lib/validators/daily-log";
 
+const DAILY_LOG_COLUMNS =
+  "id, user_id, log_date, time_in, time_out, break_minutes, rendered_hours, summary, created_at, updated_at";
+
 export async function PUT(request: Request) {
   const auth = await requireApiWorkspaceMember();
-  if (!auth.ok) {
-    return auth.response;
-  }
+  if (!auth.ok) return auth.response;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid request payload." },
-      { status: 400 },
-    );
-  }
-
-  const parsed = upsertDailyLogSchema.safeParse(body);
-  if (!parsed.success) {
-    const firstIssue = parsed.error.issues[0]?.message ?? "Invalid daily log.";
-    return NextResponse.json({ error: firstIssue }, { status: 400 });
-  }
+  const parsed = await parseJsonWithSchema(
+    request,
+    upsertDailyLogSchema,
+    "Invalid daily log.",
+  );
+  if (!parsed.ok) return parsed.response;
 
   const { logDate, timeIn, timeOut, breakMinutes, renderedHours, summary } =
     parsed.data;
@@ -43,7 +36,7 @@ export async function PUT(request: Request) {
       },
       { onConflict: "user_id,log_date" },
     )
-    .select("*")
+    .select(DAILY_LOG_COLUMNS)
     .single();
 
   if (error || !dailyLog) {
@@ -54,5 +47,5 @@ export async function PUT(request: Request) {
     );
   }
 
-  return NextResponse.json({ dailyLog }, { status: 200 });
+  return NextResponse.json({ dailyLog });
 }

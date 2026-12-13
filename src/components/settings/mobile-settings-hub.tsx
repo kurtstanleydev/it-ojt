@@ -19,23 +19,13 @@ import { useTheme } from "next-themes";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { flushSync } from "react-dom";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { signOutWithTransition } from "@/lib/auth/auth-transition";
-import {
-  persistUserUiPreferences,
-  triggerWorkspaceTutorial,
-} from "@/lib/preferences/client";
-import type { SavedTheme } from "@/lib/preferences/ui-preferences";
+import { triggerWorkspaceTutorial } from "@/lib/preferences/client";
+import { switchThemeWithTransition } from "@/lib/preferences/theme-transition";
 import { buildMemberProfileHref } from "@/lib/profile/profile-links";
 import { cn } from "@/lib/utils";
 import type { ProfileRole } from "@/types/database.types";
-
-type ViewTransitionDocument = Document & {
-  startViewTransition?: (updateCallback: () => void) => {
-    ready: Promise<void>;
-  };
-};
 
 export type SettingsSectionId =
   | "profile"
@@ -176,28 +166,7 @@ export function MobileSettingsHub({
   const isDark = resolvedTheme === "dark";
 
   function handleToggleDarkMode() {
-    const nextTheme: SavedTheme = isDark ? "light" : "dark";
-    persistUserUiPreferences({ theme: nextTheme });
-    const prefersReducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    const doc = document as ViewTransitionDocument;
-
-    if (typeof doc.startViewTransition !== "function" || prefersReducedMotion) {
-      setTheme(nextTheme);
-      return;
-    }
-
-    const transition = doc.startViewTransition(() => {
-      const root = document.documentElement;
-      root.classList.remove("light", "dark");
-      root.classList.add(nextTheme);
-      root.style.colorScheme = nextTheme;
-      flushSync(() => {
-        setTheme(nextTheme);
-      });
-    });
-    transition.ready.catch(() => undefined);
+    switchThemeWithTransition(isDark ? "light" : "dark", setTheme, true);
   }
 
   async function handleSignOut() {

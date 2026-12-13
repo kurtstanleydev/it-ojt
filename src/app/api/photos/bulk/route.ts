@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { parseJsonWithSchema } from "@/lib/api/route-helpers";
 import { requireApiWorkspaceMember } from "@/lib/auth/session";
 import {
   bulkDeletePhotoRecords,
@@ -13,56 +14,34 @@ export async function PATCH(request: Request) {
   const auth = await requireApiWorkspaceMember();
   if (!auth.ok) return auth.response;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid request payload." },
-      { status: 400 },
-    );
-  }
-
-  const parsed = bulkUpdatePhotosSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? "Invalid bulk update." },
-      { status: 400 },
-    );
-  }
+  const parsed = await parseJsonWithSchema(
+    request,
+    bulkUpdatePhotosSchema,
+    "Invalid bulk update.",
+  );
+  if (!parsed.ok) return parsed.response;
 
   const result = await bulkUpdatePhotoRecords(auth.user.id, parsed.data);
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }
-  return NextResponse.json({ photos: result.photos }, { status: 200 });
+  return NextResponse.json({ photos: result.photos });
 }
 
 export async function DELETE(request: Request) {
   const auth = await requireApiWorkspaceMember();
   if (!auth.ok) return auth.response;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid request payload." },
-      { status: 400 },
-    );
-  }
-
-  const parsed = bulkDeletePhotosSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? "Invalid bulk delete." },
-      { status: 400 },
-    );
-  }
+  const parsed = await parseJsonWithSchema(
+    request,
+    bulkDeletePhotosSchema,
+    "Invalid bulk delete.",
+  );
+  if (!parsed.ok) return parsed.response;
 
   const result = await bulkDeletePhotoRecords(auth.user.id, parsed.data.photoIds);
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }
-  return NextResponse.json({ deletedIds: result.deletedIds }, { status: 200 });
+  return NextResponse.json({ deletedIds: result.deletedIds });
 }

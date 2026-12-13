@@ -28,6 +28,9 @@ function extractAvatarUrl(user: User): string | null {
     : null;
 }
 
+const PROFILE_COLUMNS =
+  "id, full_name, avatar_url, headline, bio, role, ojt_start_date, required_hours, ui_preferences, created_at";
+
 export async function completeInviteOnboarding(
   user: User,
   input: VerifyInviteInput,
@@ -36,7 +39,7 @@ export async function completeInviteOnboarding(
 
   const { data: existingProfile, error: existingErr } = await admin
     .from("profiles")
-    .select("*")
+    .select(PROFILE_COLUMNS)
     .eq("id", user.id)
     .maybeSingle();
 
@@ -120,14 +123,14 @@ export async function completeInviteOnboarding(
       required_hours:
         input.requiredHours ?? settings?.default_required_hours ?? 486,
     })
-    .select("*")
+    .select(PROFILE_COLUMNS)
     .single();
 
   if (insertErr || !createdProfile) {
     if (insertErr?.code === "23505") {
       const { data: racedProfile } = await admin
         .from("profiles")
-        .select("*")
+        .select(PROFILE_COLUMNS)
         .eq("id", user.id)
         .maybeSingle();
       if (racedProfile) {

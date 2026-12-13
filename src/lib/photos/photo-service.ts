@@ -26,6 +26,9 @@ export type DeletePhotoResult =
   | { ok: true; deletedId: string }
   | { ok: false; status: 404 | 500; error: string };
 
+const PHOTO_COLUMNS =
+  "id, user_id, r2_key, thumb_r2_key, captured_at, log_date, captured_hour, caption, tags, width, height, size_bytes, mime_type, status, reviewed_by, reviewed_at, review_note, created_at";
+
 export async function commitPhotoRecord(
   userId: string,
   input: CommitPhotoInput,
@@ -68,7 +71,7 @@ export async function commitPhotoRecord(
       reviewed_at: isAdmin ? nowIso : null,
       review_note: "",
     })
-    .select("*")
+    .select(PHOTO_COLUMNS)
     .single();
 
   if (insertError || !photo) {
@@ -77,7 +80,7 @@ export async function commitPhotoRecord(
     if (insertError?.code === "23505") {
       const { data: existingPhoto } = await supabase
         .from("photos")
-        .select("*")
+        .select(PHOTO_COLUMNS)
         .eq("user_id", userId)
         .eq("r2_key", input.r2Key)
         .maybeSingle();
@@ -191,7 +194,7 @@ export async function updatePhotoRecord(
       .update(patch)
       .eq("id", photoId)
       .eq("user_id", userId)
-      .select("*")
+      .select(PHOTO_COLUMNS)
       .maybeSingle();
 
     if (updateError || !updated) {
@@ -258,7 +261,7 @@ export async function updatePhotoRecord(
   if (input.resubmit) {
     query = query.eq("status", "rejected");
   }
-  const { data: updated, error } = await query.select("*").maybeSingle();
+  const { data: updated, error } = await query.select(PHOTO_COLUMNS).maybeSingle();
 
   if (error) {
     console.error("Failed to update photo record:", error.message);
@@ -396,7 +399,7 @@ export async function bulkUpdatePhotoRecords(
       .update({ tags: cleaned })
       .in("id", uniqueIds)
       .eq("user_id", userId)
-      .select("*");
+      .select(PHOTO_COLUMNS);
 
     if (error) {
       console.error("Failed bulk tag replace:", error.message);
@@ -456,7 +459,7 @@ export async function bulkUpdatePhotoRecords(
           .update(patch)
           .eq("id", row.id)
           .eq("user_id", userId)
-          .select("*")
+          .select(PHOTO_COLUMNS)
           .maybeSingle();
         if (error) {
           console.error(`Failed bulk update on photo ${row.id}:`, error.message);

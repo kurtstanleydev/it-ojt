@@ -1,9 +1,13 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useEffect, useRef, type TouchEvent as ReactTouchEvent } from "react";
+import { useCallback, useEffect } from "react";
 import { formatExactManilaTime } from "@/components/feed/feed-utils";
 import { Button } from "@/components/ui/button";
+import {
+  useBoundedImagePreloader,
+  useLightboxDialog,
+} from "@/components/ui/use-lightbox-dialog";
 import type { FeedMediaItem } from "@/lib/feed/feed-service";
 
 export interface FeedLightboxState {
@@ -24,9 +28,7 @@ export function FeedPhotoLightbox({
   onClose,
   onNavigate,
 }: FeedPhotoLightboxProps) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const swipeRef = useRef<{ x: number; y: number; time: number } | null>(null);
-  const preloadedUrlsRef = useRef<Set<string>>(new Set());
+  const preloadUrl = useBoundedImagePreloader();
 
   useEffect(() => {
     if (!state) return;
@@ -35,95 +37,28 @@ export function FeedPhotoLightbox({
       state.media[state.index + 1],
     ]) {
       const url = neighbor?.fullUrl ?? neighbor?.thumbUrl;
-      if (url && !preloadedUrlsRef.current.has(url)) {
-        preloadedUrlsRef.current.add(url);
-        const img = new window.Image();
-        img.decoding = "async";
-        img.src = url;
-      }
+      if (url) preloadUrl(url);
     }
-  }, [state]);
+  }, [state, preloadUrl]);
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (state && !dialog.open) dialog.showModal();
-    else if (!state && dialog.open) dialog.close();
-  }, [state]);
-
-  // Safari fallback for light-dismiss when <dialog closedby="any"> is unsupported
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog || "closedBy" in HTMLDialogElement.prototype) return;
-    function handleBackdropClick(event: MouseEvent) {
-      if (!dialog || event.target !== dialog) return;
-      const rect = dialog.getBoundingClientRect();
-      const inside =
-        rect.top <= event.clientY &&
-        event.clientY <= rect.top + rect.height &&
-        rect.left <= event.clientX &&
-        event.clientX <= rect.left + rect.width;
-      if (!inside) dialog.close();
-    }
-    dialog.addEventListener("click", handleBackdropClick);
-    return () => dialog.removeEventListener("click", handleBackdropClick);
-  }, []);
-
-  useEffect(() => {
-    if (!state) return;
-    function handleKeyDown(event: KeyboardEvent) {
+  const stepPhoto = useCallback(
+    (delta: -1 | 1) => {
       if (!state) return;
-      if (event.key === "ArrowLeft" && state.index > 0) {
-        event.preventDefault();
-        onNavigate(state.index - 1);
-      } else if (
-        event.key === "ArrowRight" &&
-        state.index < state.media.length - 1
-      ) {
-        event.preventDefault();
-        onNavigate(state.index + 1);
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [state, onNavigate]);
-
-  function handleTouchStart(event: ReactTouchEvent<HTMLDivElement>) {
-    if (event.touches.length !== 1 || (window.visualViewport?.scale ?? 1) > 1.05) {
-      swipeRef.current = null;
-      return;
-    }
-    const touch = event.touches[0];
-    if (!touch) return;
-    swipeRef.current = { x: touch.clientX, y: touch.clientY, time: Date.now() };
-  }
-
-  function handleTouchEnd(event: ReactTouchEvent<HTMLDivElement>) {
-    const start = swipeRef.current;
-    swipeRef.current = null;
-    if (!state || !start || event.changedTouches.length === 0) return;
-    if ((window.visualViewport?.scale ?? 1) > 1.05) return;
-    const end = event.changedTouches[0];
-    if (!end) return;
-    const dx = end.clientX - start.x;
-    const dy = end.clientY - start.y;
-    const elapsed = Math.max(1, Date.now() - start.time);
-    if (dy > 0 && dy > Math.abs(dx) * 1.4) {
-      const verticalVelocity = dy / elapsed;
-      if (dy >= 96 || (dy >= 48 && verticalVelocity > 0.35)) {
-        dialogRef.current?.close();
-      }
-      return;
-    }
-    if (Math.abs(dx) < Math.abs(dy) * 1.2) return;
-    const velocity = Math.abs(dx) / elapsed;
-    if (Math.abs(dx) >= 56 || (Math.abs(dx) >= 28 && velocity > 0.3)) {
-      const next = state.index + (dx < 0 ? 1 : -1);
+      const next = state.index + delta;
       if (next >= 0 && next < state.media.length) {
         onNavigate(next);
       }
-    }
-  }
+    },
+    [state, onNavigate],
+  );
+
+  const { dialogRef, closeDialog, handleTouchStart, handleTouchEnd } =
+    useLightboxDialog({
+      open: Boolean(state),
+      activeIndex: state ? state.index : null,
+      totalCount: state ? state.media.length : 0,
+      onStep: stepPhoto,
+    });
 
   const activeMedia = state ? (state.media[state.index] ?? null) : null;
 
@@ -157,7 +92,7 @@ export function FeedPhotoLightbox({
                     variant="ghost"
                     size="icon"
                     disabled={state.index <= 0}
-                    onClick={() => onNavigate(state.index - 1)}
+                    onClick={() => stepPhoto(-1)}
                     aria-label="Previous photo"
                     className="text-white hover:bg-white/10 hover:text-white sm:text-muted-foreground sm:hover:bg-subtle sm:hover:text-foreground"
                   >
@@ -168,7 +103,7 @@ export function FeedPhotoLightbox({
                     variant="ghost"
                     size="icon"
                     disabled={state.index >= state.media.length - 1}
-                    onClick={() => onNavigate(state.index + 1)}
+                    onClick={() => stepPhoto(1)}
                     aria-label="Next photo"
                     className="text-white hover:bg-white/10 hover:text-white sm:text-muted-foreground sm:hover:bg-subtle sm:hover:text-foreground"
                   >
@@ -180,7 +115,7 @@ export function FeedPhotoLightbox({
                 type="button"
                 variant="ghost"
                 size="icon"
-                onClick={() => dialogRef.current?.close()}
+                onClick={closeDialog}
                 aria-label="Close photo"
                 className="text-white hover:bg-white/10 hover:text-white sm:text-muted-foreground sm:hover:bg-subtle sm:hover:text-foreground"
               >

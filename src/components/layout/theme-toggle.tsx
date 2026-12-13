@@ -2,16 +2,9 @@
 
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
-import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
-import { persistUserUiPreferences } from "@/lib/preferences/client";
+import { switchThemeWithTransition } from "@/lib/preferences/theme-transition";
 import { cn } from "@/lib/utils";
-
-type ViewTransitionDocument = Document & {
-  startViewTransition?: (updateCallback: () => void) => {
-    ready: Promise<void>;
-  };
-};
 
 interface ThemeToggleProps {
   persistToAccount?: boolean;
@@ -25,33 +18,11 @@ export function ThemeToggle({
   const { resolvedTheme, setTheme } = useTheme();
 
   function handleToggle() {
-    const nextTheme = resolvedTheme === "dark" ? "light" : "dark";
-    if (persistToAccount) {
-      persistUserUiPreferences({ theme: nextTheme });
-    }
-    const prefersReducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    const doc = document as ViewTransitionDocument;
-
-    if (typeof doc.startViewTransition !== "function" || prefersReducedMotion) {
-      setTheme(nextTheme);
-      return;
-    }
-
-    const transition = doc.startViewTransition(() => {
-      const root = document.documentElement;
-      root.classList.remove("light", "dark");
-      root.classList.add(nextTheme);
-      root.style.colorScheme = nextTheme;
-      flushSync(() => {
-        setTheme(nextTheme);
-      });
-    });
-
-    transition.ready.catch(() => {
-      // Ignore AbortError if the user toggles rapidly mid-transition.
-    });
+    switchThemeWithTransition(
+      resolvedTheme === "dark" ? "light" : "dark",
+      setTheme,
+      persistToAccount,
+    );
   }
 
   return (

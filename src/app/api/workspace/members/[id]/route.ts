@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { parseJsonWithSchema } from "@/lib/api/route-helpers";
 import { requireApiWorkspaceMember } from "@/lib/auth/session";
 import {
   memberIdParamSchema,
@@ -13,79 +14,42 @@ interface MemberRouteContext {
   params: Promise<{ id: string }>;
 }
 
-export async function PATCH(request: Request, context: MemberRouteContext) {
+async function authorizeAdminMemberParam(context: MemberRouteContext, forbiddenMessage: string) {
   const auth = await requireApiWorkspaceMember();
-  if (!auth.ok) {
-    return auth.response;
-  }
-
+  if (!auth.ok) return { ok: false as const, response: auth.response };
   if (auth.profile.role !== "admin") {
-    return NextResponse.json(
-      { error: "Only workspace admins can manage team members." },
-      { status: 403 },
-    );
+    return {
+      ok: false as const,
+      response: NextResponse.json({ error: forbiddenMessage }, { status: 403 }),
+    };
   }
-
-  const { id } = await context.params;
-  const parsedId = memberIdParamSchema.safeParse(id);
+  const parsedId = memberIdParamSchema.safeParse((await context.params).id);
   if (!parsedId.success) {
-    return NextResponse.json({ error: "Invalid teammate ID." }, { status: 400 });
+    return {
+      ok: false as const,
+      response: NextResponse.json({ error: "Invalid teammate ID." }, { status: 400 }),
+    };
   }
+  return { ok: true as const, userId: auth.user.id, memberId: parsedId.data };
+}
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid request payload." },
-      { status: 400 },
-    );
-  }
+export async function PATCH(request: Request, context: MemberRouteContext) {
+  const check = await authorizeAdminMemberParam(context, "Only workspace admins can manage team members.");
+  if (!check.ok) return check.response;
 
-  const parsed = updateWorkspaceMemberSchema.safeParse(body);
-  if (!parsed.success) {
-    const firstIssue =
-      parsed.error.issues[0]?.message ?? "Invalid teammate update.";
-    return NextResponse.json({ error: firstIssue }, { status: 400 });
-  }
+  const parsed = await parseJsonWithSchema(request, updateWorkspaceMemberSchema, "Invalid teammate update.");
+  if (!parsed.ok) return parsed.response;
 
-  const result = await updateWorkspaceMemberByAdmin(parsedId.data, parsed.data);
-  if (!result.ok) {
-    return NextResponse.json(
-      { error: result.error },
-      { status: result.status },
-    );
-  }
-
-  return NextResponse.json({ member: result.member }, { status: 200 });
+  const result = await updateWorkspaceMemberByAdmin(check.memberId, parsed.data);
+  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  return NextResponse.json({ member: result.member });
 }
 
 export async function DELETE(_request: Request, context: MemberRouteContext) {
-  const auth = await requireApiWorkspaceMember();
-  if (!auth.ok) {
-    return auth.response;
-  }
+  const check = await authorizeAdminMemberParam(context, "Only workspace admins can remove team members.");
+  if (!check.ok) return check.response;
 
-  if (auth.profile.role !== "admin") {
-    return NextResponse.json(
-      { error: "Only workspace admins can remove team members." },
-      { status: 403 },
-    );
-  }
-
-  const { id } = await context.params;
-  const parsedId = memberIdParamSchema.safeParse(id);
-  if (!parsedId.success) {
-    return NextResponse.json({ error: "Invalid teammate ID." }, { status: 400 });
-  }
-
-  const result = await removeWorkspaceMemberByAdmin(auth.user.id, parsedId.data);
-  if (!result.ok) {
-    return NextResponse.json(
-      { error: result.error },
-      { status: result.status },
-    );
-  }
-
-  return NextResponse.json({ removedId: result.removedId }, { status: 200 });
+  const result = await removeWorkspaceMemberByAdmin(check.userId, check.memberId);
+  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  return NextResponse.json({ removedId: result.removedId });
 }

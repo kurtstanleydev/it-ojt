@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PhotoEditorApplyResult } from "@/components/ui/photo-editor-dialog";
+import { useBoundedImagePreloader } from "@/components/ui/use-lightbox-dialog";
 import {
   isHeicFile,
   type CompressedPhotoVariants,
@@ -11,30 +12,16 @@ import { fetchRemotePhotoAsFile } from "@/lib/media/image-editor";
 import { uploadPhotoReplacement } from "@/lib/media/upload-item";
 import type { TimelinePhotoItem } from "@/lib/timeline/grouping";
 
-const MAX_PRELOADED_URLS = 24;
-
 export function useLightboxMediaUrls(
   photos: TimelinePhotoItem[],
   activeIndex: number | null,
+  shareToken?: string,
 ) {
   const [signedFullById, setSignedFullById] = useState<Record<string, string>>({});
   const [failedSrcById, setFailedSrcById] = useState<Record<string, "full" | "all">>({});
   const signedFullRef = useRef<Record<string, string>>({});
   const inFlightSignRef = useRef<Set<string>>(new Set());
-  const preloadedUrlsRef = useRef<Set<string>>(new Set());
-
-  const preloadUrl = useCallback((url: string) => {
-    const cache = preloadedUrlsRef.current;
-    if (cache.has(url)) return;
-    if (cache.size >= MAX_PRELOADED_URLS) {
-      const oldest = cache.values().next().value;
-      if (oldest) cache.delete(oldest);
-    }
-    cache.add(url);
-    const img = new window.Image();
-    img.decoding = "async";
-    img.src = url;
-  }, []);
+  const preloadUrl = useBoundedImagePreloader();
 
   const setFreshFullUrl = useCallback((photoId: string, fullUrl: string) => {
     signedFullRef.current = { ...signedFullRef.current, [photoId]: fullUrl };
@@ -65,7 +52,10 @@ export function useLightboxMediaUrls(
       if (inFlightSignRef.current.has(photoId)) return null;
       inFlightSignRef.current.add(photoId);
       try {
-        const resolved = await fetchSignedFullUrls([photoId]);
+        const resolved = await fetchSignedFullUrls(
+          [photoId],
+          shareToken ? { shareToken } : undefined,
+        );
         const url = resolved[photoId] ?? null;
         if (url) setFreshFullUrl(photoId, url);
         return url;
@@ -75,7 +65,7 @@ export function useLightboxMediaUrls(
         inFlightSignRef.current.delete(photoId);
       }
     },
-    [setFreshFullUrl],
+    [setFreshFullUrl, shareToken],
   );
 
   useEffect(() => {
@@ -92,7 +82,10 @@ export function useLightboxMediaUrls(
 
     const controller = new AbortController();
     if (idsNeedingSign.length > 0) {
-      fetchSignedFullUrls(idsNeedingSign, { signal: controller.signal })
+      fetchSignedFullUrls(idsNeedingSign, {
+        shareToken,
+        signal: controller.signal,
+      })
         .then((resolved) => {
           if (!controller.signal.aborted && Object.keys(resolved).length > 0) {
             signedFullRef.current = { ...signedFullRef.current, ...resolved };
@@ -116,7 +109,7 @@ export function useLightboxMediaUrls(
     }
 
     return () => controller.abort();
-  }, [activeIndex, photos, preloadUrl]);
+  }, [activeIndex, photos, preloadUrl, shareToken]);
 
   return {
     signedFullById,

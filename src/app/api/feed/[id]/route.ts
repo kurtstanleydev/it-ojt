@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { parseJsonWithSchema } from "@/lib/api/route-helpers";
 import { requireApiWorkspaceMember } from "@/lib/auth/session";
 import {
   deleteFeedPostRecord,
@@ -22,23 +23,12 @@ export async function PATCH(request: Request, context: RouteContext) {
     return NextResponse.json({ error: "Invalid post ID." }, { status: 400 });
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid request payload." },
-      { status: 400 },
-    );
-  }
-
-  const parsed = updateFeedPostSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? "Invalid post update." },
-      { status: 400 },
-    );
-  }
+  const parsed = await parseJsonWithSchema(
+    request,
+    updateFeedPostSchema,
+    "Invalid post update.",
+  );
+  if (!parsed.ok) return parsed.response;
 
   const result = await updateFeedPostRecord(
     auth.user.id,
@@ -47,13 +37,9 @@ export async function PATCH(request: Request, context: RouteContext) {
     parsed.data,
   );
   if (!result.ok) {
-    return NextResponse.json(
-      { error: result.error },
-      { status: result.status },
-    );
+    return NextResponse.json({ error: result.error }, { status: result.status });
   }
-
-  return NextResponse.json({ post: result.post }, { status: 200 });
+  return NextResponse.json({ post: result.post });
 }
 
 export async function DELETE(_request: Request, context: RouteContext) {
@@ -67,11 +53,7 @@ export async function DELETE(_request: Request, context: RouteContext) {
 
   const result = await deleteFeedPostRecord(parsedId.data);
   if (!result.ok) {
-    return NextResponse.json(
-      { error: result.error },
-      { status: result.status },
-    );
+    return NextResponse.json({ error: result.error }, { status: result.status });
   }
-
-  return NextResponse.json({ deletedId: result.deletedId }, { status: 200 });
+  return NextResponse.json({ deletedId: result.deletedId });
 }

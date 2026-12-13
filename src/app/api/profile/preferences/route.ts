@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { parseJsonWithSchema } from "@/lib/api/route-helpers";
 import { requireApiWorkspaceMember } from "@/lib/auth/session";
 import {
   mergeUserUiPreferences,
@@ -10,26 +11,14 @@ import type { Json } from "@/types/database.types";
 
 export async function PATCH(request: Request) {
   const auth = await requireApiWorkspaceMember();
-  if (!auth.ok) {
-    return auth.response;
-  }
+  if (!auth.ok) return auth.response;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid request payload." },
-      { status: 400 },
-    );
-  }
-
-  const parsed = uiPreferencesPatchSchema.safeParse(body);
-  if (!parsed.success) {
-    const firstIssue =
-      parsed.error.issues[0]?.message ?? "Invalid UI preferences.";
-    return NextResponse.json({ error: firstIssue }, { status: 400 });
-  }
+  const parsed = await parseJsonWithSchema(
+    request,
+    uiPreferencesPatchSchema,
+    "Invalid UI preferences.",
+  );
+  if (!parsed.ok) return parsed.response;
 
   const current = parseUserUiPreferences(auth.profile.ui_preferences);
   const merged = mergeUserUiPreferences(current, parsed.data);
@@ -42,11 +31,7 @@ export async function PATCH(request: Request) {
 
   if (error) {
     if (error.code === "42703") {
-      // Migration not yet applied on this database; fail soft so UI never errors.
-      return NextResponse.json(
-        { preferences: merged, persisted: false },
-        { status: 200 },
-      );
+      return NextResponse.json({ preferences: merged, persisted: false });
     }
     console.error("Failed to save UI preferences:", error.message);
     return NextResponse.json(
@@ -55,8 +40,5 @@ export async function PATCH(request: Request) {
     );
   }
 
-  return NextResponse.json(
-    { preferences: merged, persisted: true },
-    { status: 200 },
-  );
+  return NextResponse.json({ preferences: merged, persisted: true });
 }

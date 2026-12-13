@@ -7,21 +7,19 @@ import {
   ChevronRight,
   Copy,
   Crop,
-  Plus,
   RotateCcw,
   Trash2,
-  X,
 } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MobileSheet } from "@/components/ui/mobile-sheet";
+import type { UploadQueueItem } from "@/components/upload/upload-item-card";
 import {
-  OJT_TAG_PRESETS,
-  type UploadQueueItem,
-} from "@/components/upload/upload-item-card";
-import { cn } from "@/lib/utils";
+  formatUploadBytes,
+  UploadItemMetaFields,
+} from "@/components/upload/upload-item-meta-fields";
 
 interface UploadItemSheetProps {
   item: UploadQueueItem | null;
@@ -47,13 +45,6 @@ interface UploadItemSheetProps {
   onRetry: (id: string) => void;
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const kb = bytes / 1024;
-  if (kb < 1024) return `${kb.toFixed(0)} KB`;
-  return `${(kb / 1024).toFixed(2)} MB`;
-}
-
 export function UploadItemSheet({
   item,
   itemIndex,
@@ -69,10 +60,6 @@ export function UploadItemSheet({
   onRemove,
   onRetry,
 }: UploadItemSheetProps) {
-  const [customTagState, setCustomTagState] = useState<{
-    forId: string | null;
-    value: string;
-  }>({ forId: null, value: "" });
   const [copiedForId, setCopiedForId] = useState<string | null>(null);
   const copyTimerRef = useRef<number | null>(null);
 
@@ -83,61 +70,14 @@ export function UploadItemSheet({
   }, []);
 
   const currentId = item?.id ?? null;
-  const customTag = customTagState.forId === currentId ? customTagState.value : "";
   const copiedNote = currentId !== null && copiedForId === currentId;
 
-  function setCustomTag(value: string) {
-    setCustomTagState({ forId: currentId, value });
-  }
-
-  const activePresets =
-    presetTags && presetTags.length > 0 ? presetTags : OJT_TAG_PRESETS;
   const isBusy =
     item?.status === "compressing" ||
     item?.status === "uploading" ||
     item?.status === "saving";
   const isLocked =
     !item || isBusy || isBatchRunning || item.status === "uploaded";
-
-  function toggleTag(tag: string) {
-    if (!item || isLocked) return;
-    const exists = item.tags.some(
-      (existing) => existing.toLowerCase() === tag.toLowerCase(),
-    );
-    if (exists) {
-      onUpdate(item.id, {
-        tags: item.tags.filter(
-          (existing) => existing.toLowerCase() !== tag.toLowerCase(),
-        ),
-      });
-      return;
-    }
-    if (item.tags.length >= 10) return;
-    onUpdate(item.id, { tags: [...item.tags, tag] });
-  }
-
-  function addCustomTag() {
-    if (!item || isLocked) return;
-    const cleaned = customTag.trim().replace(/,+$/, "");
-    if (!cleaned || item.tags.length >= 10) {
-      setCustomTag("");
-      return;
-    }
-    if (
-      !item.tags.some(
-        (existing) => existing.toLowerCase() === cleaned.toLowerCase(),
-      )
-    ) {
-      onUpdate(item.id, { tags: [...item.tags, cleaned.slice(0, 32)] });
-    }
-    setCustomTag("");
-  }
-
-  function handleCustomTagKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key !== "Enter" && event.key !== ",") return;
-    event.preventDefault();
-    addCustomTag();
-  }
 
   function handleCopyAll() {
     if (!item || !item.caption.trim()) return;
@@ -147,22 +87,13 @@ export function UploadItemSheet({
     copyTimerRef.current = window.setTimeout(() => setCopiedForId(null), 1600);
   }
 
-  const customTags = item
-    ? item.tags.filter(
-        (tag) =>
-          !activePresets.some(
-            (preset) => preset.toLowerCase() === tag.toLowerCase(),
-          ),
-      )
-    : [];
-
   const canGoPrev = itemIndex > 0;
   const canGoNext = itemIndex >= 0 && itemIndex < totalCount - 1;
 
   const sizeLabel = item
     ? item.compressedSizeBytes
-      ? `${formatBytes(item.file.size)} → ${formatBytes(item.compressedSizeBytes)}`
-      : formatBytes(item.file.size)
+      ? `${formatUploadBytes(item.file.size)} → ${formatUploadBytes(item.compressedSizeBytes)}`
+      : formatUploadBytes(item.file.size)
     : "";
 
   return (
@@ -328,113 +259,18 @@ export function UploadItemSheet({
             ) : null}
           </div>
 
-          {/* EXIF / Manual Date & Time */}
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="min-w-0 space-y-1">
-              <Label htmlFor={`sheet-date-${item.id}`}>Date</Label>
-              <Input
-                id={`sheet-date-${item.id}`}
-                type="date"
-                value={item.logDate}
-                disabled={isLocked}
-                onChange={(e) =>
-                  onUpdate(item.id, {
-                    logDate: e.target.value,
-                    timeSource: "manual",
-                  })
-                }
-                className="h-10 px-2.5 font-mono text-base tabular-nums"
-              />
-            </div>
-
-            <div className="min-w-0 space-y-1">
-              <Label htmlFor={`sheet-time-${item.id}`}>Time (PHT)</Label>
-              <Input
-                id={`sheet-time-${item.id}`}
-                type="time"
-                value={item.timeValue}
-                disabled={isLocked}
-                onChange={(e) =>
-                  onUpdate(item.id, {
-                    timeValue: e.target.value,
-                    timeSource: "manual",
-                  })
-                }
-                className="h-10 px-2.5 font-mono text-base tabular-nums"
-              />
-            </div>
-          </div>
-
-          {/* Tags */}
-          <div className="space-y-2">
-            <span className="block text-xs font-medium text-muted-foreground">
-              Tags
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {activePresets.map((preset) => {
-                const selected = item.tags.some(
-                  (tag) => tag.toLowerCase() === preset.toLowerCase(),
-                );
-                return (
-                  <button
-                    key={preset}
-                    type="button"
-                    disabled={isLocked}
-                    aria-pressed={selected}
-                    onClick={() => toggleTag(preset)}
-                    className={cn(
-                      "inline-flex h-9 items-center rounded-full border px-3 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
-                      selected
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border bg-canvas text-muted-foreground active:bg-subtle",
-                    )}
-                  >
-                    {preset}
-                  </button>
-                );
-              })}
-
-              {customTags.map((custom) => (
-                <button
-                  key={custom}
-                  type="button"
-                  disabled={isLocked}
-                  onClick={() => toggleTag(custom)}
-                  aria-label={`Remove tag ${custom}`}
-                  className="inline-flex h-9 max-w-full items-center gap-1 rounded-full border border-primary bg-primary px-3 text-xs font-medium text-primary-foreground"
-                >
-                  <span className="min-w-0 truncate">{custom}</span>
-                  <X className="h-3 w-3 shrink-0" aria-hidden="true" />
-                </button>
-              ))}
-            </div>
-
-            {!isLocked ? (
-              <div className="flex items-center gap-1.5 pt-0.5">
-                <Input
-                  type="text"
-                  value={customTag}
-                  onChange={(e) => setCustomTag(e.target.value)}
-                  onKeyDown={handleCustomTagKeyDown}
-                  placeholder="Custom tag…"
-                  className="h-9 text-base"
-                  aria-label="Add custom tag"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={customTag.trim().length === 0}
-                  onClick={addCustomTag}
-                  className="h-9 shrink-0"
-                  aria-label="Add tag"
-                >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  Add
-                </Button>
-              </div>
-            ) : null}
-          </div>
+          {/* EXIF / Manual Date, Time & Tags */}
+          <UploadItemMetaFields
+            itemId={item.id}
+            idPrefix="sheet"
+            logDate={item.logDate}
+            timeValue={item.timeValue}
+            tags={item.tags}
+            presetTags={presetTags}
+            disabled={isLocked}
+            variant="sheet"
+            onUpdate={onUpdate}
+          />
         </div>
       ) : null}
     </MobileSheet>

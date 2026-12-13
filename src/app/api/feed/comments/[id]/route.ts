@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { parseJsonWithSchema } from "@/lib/api/route-helpers";
 import { requireApiWorkspaceMember } from "@/lib/auth/session";
 import {
   deleteFeedCommentRecord,
@@ -22,23 +23,12 @@ export async function PATCH(request: Request, context: RouteContext) {
     return NextResponse.json({ error: "Invalid comment ID." }, { status: 400 });
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid request payload." },
-      { status: 400 },
-    );
-  }
-
-  const parsed = updateFeedCommentSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? "Invalid comment." },
-      { status: 400 },
-    );
-  }
+  const parsed = await parseJsonWithSchema(
+    request,
+    updateFeedCommentSchema,
+    "Invalid comment.",
+  );
+  if (!parsed.ok) return parsed.response;
 
   const result = await updateFeedCommentRecord(
     auth.user.id,
@@ -48,13 +38,9 @@ export async function PATCH(request: Request, context: RouteContext) {
     auth.profile.avatar_url,
   );
   if (!result.ok) {
-    return NextResponse.json(
-      { error: result.error },
-      { status: result.status },
-    );
+    return NextResponse.json({ error: result.error }, { status: result.status });
   }
-
-  return NextResponse.json({ comment: result.comment }, { status: 200 });
+  return NextResponse.json({ comment: result.comment });
 }
 
 export async function DELETE(_request: Request, context: RouteContext) {
@@ -68,11 +54,7 @@ export async function DELETE(_request: Request, context: RouteContext) {
 
   const result = await deleteFeedCommentRecord(parsedId.data);
   if (!result.ok) {
-    return NextResponse.json(
-      { error: result.error },
-      { status: result.status },
-    );
+    return NextResponse.json({ error: result.error }, { status: result.status });
   }
-
-  return NextResponse.json({ deletedId: result.deletedId }, { status: 200 });
+  return NextResponse.json({ deletedId: result.deletedId });
 }
