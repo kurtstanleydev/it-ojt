@@ -3,6 +3,7 @@
 import {
   CalendarDays,
   FileText,
+  Globe2,
   Loader2,
   MessageSquare,
   Settings,
@@ -63,6 +64,7 @@ interface MobileWorkspaceHeaderProps {
   todayManila: string;
   pendingReviewCount: number;
   notifications: WorkspaceNotificationsState;
+  isWorldActive?: boolean;
 }
 
 export function MobileWorkspaceHeader({
@@ -73,6 +75,7 @@ export function MobileWorkspaceHeader({
   todayManila,
   pendingReviewCount,
   notifications,
+  isWorldActive = false,
 }: MobileWorkspaceHeaderProps) {
   return (
     <header className="no-print apple-glass-header sticky top-0 z-30 pt-[env(safe-area-inset-top)] md:hidden">
@@ -91,6 +94,20 @@ export function MobileWorkspaceHeader({
           data-tour="progress-bell"
           className="flex shrink-0 items-center gap-1.5"
         >
+          <Link
+            href="/world"
+            aria-label="Open OJT World"
+            aria-current={isWorldActive ? "page" : undefined}
+            title="OJT World"
+            className={cn(
+              "inline-flex h-8 w-8 items-center justify-center rounded-full text-[11px] transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              isWorldActive
+                ? "bg-primary/14 text-primary ring-1 ring-inset ring-primary/25"
+                : "bg-foreground/[0.05] text-muted-foreground active:bg-foreground/[0.1] active:text-foreground dark:bg-white/[0.07] dark:text-zinc-300 dark:ring-1 dark:ring-inset dark:ring-white/[0.08] dark:active:bg-white/[0.14]",
+            )}
+          >
+            <Globe2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          </Link>
           {role === "admin" ? (
             <Link
               href="/review"

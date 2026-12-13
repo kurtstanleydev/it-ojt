@@ -1,0 +1,20 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { WorldWorkspace } from "@/components/world/world-workspace";
+import { getAuthenticatedUser } from "@/lib/auth/session";
+import { getWorldInitialData } from "@/lib/world/world-queries";
+
+export const metadata: Metadata = {
+  title: "OJT World · IT OJT Documentation",
+};
+
+export default async function WorldPage() {
+  const user = await getAuthenticatedUser();
+  if (!user) {
+    redirect("/login");
+  }
+
+  const initialData = await getWorldInitialData(user.id);
+
+  return <WorldWorkspace initialData={initialData} />;
+}

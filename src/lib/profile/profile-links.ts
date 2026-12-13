@@ -3,7 +3,8 @@ export type ProfileReturnSource =
   | "profile-settings"
   | "directory"
   | "feed"
-  | "review";
+  | "review"
+  | "world";
 
 export interface ProfileBackTarget {
   label: string;
@@ -16,6 +17,7 @@ const BACK_TARGETS: Record<ProfileReturnSource, ProfileBackTarget> = {
   directory: { label: "Team directory", href: "/settings?tab=directory" },
   feed: { label: "Team feed", href: "/feed" },
   review: { label: "Review queue", href: "/review" },
+  world: { label: "OJT World", href: "/world" },
 };
 
 export function parseProfileReturnSource(

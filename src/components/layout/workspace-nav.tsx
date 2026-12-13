@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Globe2,
   Loader2,
   LogOut,
   PanelLeftClose,
@@ -96,6 +97,7 @@ function getSidebarSnapshot(fallback: boolean): boolean {
 
 type DesktopIconComponent =
   | (typeof MOBILE_NAV_ITEMS)[number]["icon"]
+  | typeof Globe2
   | typeof ShieldCheck;
 
 function DesktopNavIcon({
@@ -211,6 +213,11 @@ export function WorkspaceNav({
   }> = [
     MOBILE_NAV_ITEMS[0],
     MOBILE_NAV_ITEMS[1],
+    {
+      href: "/world",
+      label: "World",
+      icon: Globe2,
+    },
     MOBILE_NAV_ITEMS[2],
     ...(role === "admin"
       ? [
@@ -448,6 +455,7 @@ export function WorkspaceNav({
         todayManila={todayManila}
         pendingReviewCount={pendingReviewCount}
         notifications={notifications}
+        isWorldActive={isActive("/world")}
       />
 
       {/* Main Content Pane (Full-Bleed Flat Canvas) */}
@@ -455,9 +463,11 @@ export function WorkspaceNav({
         <div
           className={cn(
             "mx-auto w-full px-4 py-4 print:max-w-none print:p-0 sm:px-8 sm:py-6",
-            pathname === "/feed" || pathname.startsWith("/feed/")
-              ? "max-w-none lg:px-8 xl:px-10"
-              : "max-w-[1080px]",
+            pathname === "/world" || pathname.startsWith("/world/")
+              ? "max-w-none px-3 py-3 sm:px-5 sm:py-4"
+              : pathname === "/feed" || pathname.startsWith("/feed/")
+                ? "max-w-none lg:px-8 xl:px-10"
+                : "max-w-[1080px]",
           )}
         >
           {children}
