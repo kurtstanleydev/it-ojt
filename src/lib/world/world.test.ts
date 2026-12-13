@@ -5,6 +5,10 @@ import {
   SpatialHitboxGrid,
 } from "@/lib/world/hitboxes";
 import {
+  buildMobyGymLayoutData,
+  MOBY_GYM_META,
+} from "@/lib/world/interiors/moby-gym";
+import {
   AVATAR_RADIUS,
   buildDeskSlots,
   buildStaticColliders,
@@ -15,12 +19,14 @@ import {
   GROUND_Y,
   isOnInteriorExitMat,
   isShopZoneId,
+  MOBY_GYM_INTERIOR_BOUNDS,
   OFFICE_FLOOR_Y,
   pickOjtFortune,
   resolveAvatarMovement,
   resolveInteriorMovement,
   SHOP_INTERIOR_BOUNDS,
   SHOP_INTERIOR_WORLD_BOUNDS,
+  toInteriorWorldBounds,
   WORLD_ZONES,
 } from "@/lib/world/layout";
 import { getSkyPalette, resolveSkyPhaseFromHour } from "@/lib/world/sky";
@@ -224,5 +230,58 @@ describe("world Manila sky phases", () => {
     expect(isOnInteriorExitMat(0, SHOP_INTERIOR_BOUNDS.exitThresholdZ + 0.05)).toBe(true);
     expect(isOnInteriorExitMat(3.5, SHOP_INTERIOR_BOUNDS.exitThresholdZ + 0.05)).toBe(false);
     expect(isOnInteriorExitMat(0, SHOP_INTERIOR_BOUNDS.spawnZ)).toBe(false);
+  });
+
+  it("validates expanded Moby Gym hitboxes, unobstructed turf/stations, and branding", () => {
+    expect(MOBY_GYM_META.title).toBe("Moby Gym");
+    expect(WORLD_ZONES.find((z) => z.id === "gym")?.label).toBe("Enter Moby Gym");
+
+    const { hitboxes, stations } = buildMobyGymLayoutData();
+    const grid = new SpatialHitboxGrid(
+      hitboxes,
+      toInteriorWorldBounds(MOBY_GYM_INTERIOR_BOUNDS),
+      2.0,
+    );
+
+    // Spawn point & all 6 interactive stations (approach + unseat) must be 100% collision-free!
+    expect(
+      grid.overlapsCircle(
+        MOBY_GYM_INTERIOR_BOUNDS.spawnX,
+        MOBY_GYM_INTERIOR_BOUNDS.spawnZ,
+        0.36,
+      ),
+    ).toBe(false);
+    for (const st of stations) {
+      expect(
+        grid.overlapsCircle(st.interactX, st.interactZ, 0.36),
+        `Moby Gym station ${st.id} interact point overlaps hitbox`,
+      ).toBe(false);
+      if (st.unseatX !== undefined && st.unseatZ !== undefined) {
+        expect(
+          grid.overlapsCircle(st.unseatX, st.unseatZ, 0.36),
+          `Moby Gym station ${st.id} unseat point overlaps hitbox`,
+        ).toBe(false);
+      }
+    }
+
+    // Center sprint turf walkway under the Cable Crossover bridge (x=0, z=4.5 -> -3.5) is clear
+    const underBridge = resolveInteriorMovement(
+      0,
+      -1.0,
+      0,
+      -2.2,
+      grid,
+      0.36,
+      MOBY_GYM_INTERIOR_BOUNDS,
+    );
+    expect(underBridge.z).toBeCloseTo(-3.2, 3);
+
+    // Moby Gym expanded exit mat triggers cleanly at south doorway
+    expect(
+      isOnInteriorExitMat(0, MOBY_GYM_INTERIOR_BOUNDS.exitThresholdZ + 0.05, MOBY_GYM_INTERIOR_BOUNDS),
+    ).toBe(true);
+    expect(
+      isOnInteriorExitMat(0, MOBY_GYM_INTERIOR_BOUNDS.spawnZ, MOBY_GYM_INTERIOR_BOUNDS),
+    ).toBe(false);
   });
 });

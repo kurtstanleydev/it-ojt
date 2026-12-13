@@ -27,7 +27,7 @@ const SHOP_ENTER_LABELS: Record<WorldShopZoneId, string> = {
   jabili: "Entering Jabili...",
   starsbak: "Entering Starsbak...",
   "seven-evelyn": "Entering Seven Evelyn...",
-  gym: "Entering OJT Gym...",
+  gym: "Entering Moby Gym...",
 };
 
 export function createFallbackWorldMember(userId: string): WorldMemberSnapshot {

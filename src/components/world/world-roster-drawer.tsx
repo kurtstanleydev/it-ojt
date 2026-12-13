@@ -198,7 +198,7 @@ export function WorldRosterDrawer({
                   { id: "jabili", label: "Jabili", icon: UtensilsCrossed, color: "text-red-500" },
                   { id: "starsbak", label: "Starsbak", icon: Coffee, color: "text-emerald-600" },
                   { id: "seven-evelyn", label: "7-Evelyn", icon: Store, color: "text-orange-500" },
-                  { id: "gym", label: "OJT Gym", icon: Dumbbell, color: "text-amber-500" },
+                  { id: "gym", label: "Moby Gym", icon: Dumbbell, color: "text-amber-500" },
                   { id: "fountain", label: "Wishing Pond", icon: Sparkles, color: "text-sky-500" },
                   { id: "coffee-bar", label: "Office Pantry", icon: Coffee, color: "text-amber-600" },
                 ] as const

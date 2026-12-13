@@ -946,7 +946,7 @@ export function buildThreeTownShops(
   interactables.push(sevProxy);
 
   // =========================================================================
-  // 4. OJT GYM (Modern Industrial Fitness Club — Skylight, Trusses, Dumbbell Rack, Pull-Up & Punching Bag!)
+  // 4. MOBY GYM (Modern Industrial Fitness Club — Skylight, Trusses, Dumbbell Rack, Pull-Up & Punching Bag!)
   // =========================================================================
   const gymX = to3dX(204);
   const gymZ = to3dZ(328);
@@ -1056,8 +1056,8 @@ export function buildThreeTownShops(
   gym.add(barbell);
 
   const gymSignTex = createShopSignTexture(three, {
-    title: "OJT GYM",
-    subtitle: "24/7 BENCH · CARDIO · STRETCH",
+    title: "MOBY GYM",
+    subtitle: "24/7 STRENGTH · TURF · CARDIO",
     bg: "#1E293B",
     border: "#F97316",
     textColor: "#FFFFFF",
@@ -1066,6 +1066,28 @@ export function buildThreeTownShops(
   const gymSign = makeFrontSignBox(three, 3.65, 1.04, 0.18, gymSignTex, gymRoofMat, 0.34);
   gymSign.position.set(0, 3.46, 2.74);
   gym.add(gymSign);
+
+  // Backlit Circular Moby Gym Barbell Crest beside entrance fascia
+  const mobyExtEmblemTex = createCircularEmblemTexture(three, "moby-gym", anisotropy);
+  const mobyExtBacking = new three.Mesh(
+    new three.CylinderGeometry(0.5, 0.5, 0.12, 24),
+    gymRoofMat,
+  );
+  mobyExtBacking.rotation.x = Math.PI / 2;
+  mobyExtBacking.position.set(2.45, 3.46, 2.7);
+  gym.add(mobyExtBacking);
+  const mobyExtDisc = new three.Mesh(
+    new three.CircleGeometry(0.48, 24),
+    new three.MeshStandardMaterial({
+      map: mobyExtEmblemTex,
+      emissive: "#FFFFFF",
+      emissiveMap: mobyExtEmblemTex,
+      emissiveIntensity: 0.28,
+      roughness: 0.32,
+    }),
+  );
+  mobyExtDisc.position.set(2.45, 3.46, 2.77);
+  gym.add(mobyExtDisc);
 
   // Outdoor Rubber Mat + 2-Tier Dumbbell Rack + Pull-Up Frame + Hanging Punching Bag (High)!
   const rubberMat = new three.Mesh(new three.BoxGeometry(1.5, 0.04, 0.78), gymRoofMat);

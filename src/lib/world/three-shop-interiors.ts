@@ -5,7 +5,15 @@ import {
   SpatialHitboxGrid,
   type WorldHitbox,
 } from "@/lib/world/hitboxes";
-import { SHOP_INTERIOR_BOUNDS, SHOP_INTERIOR_WORLD_BOUNDS } from "@/lib/world/layout";
+import {
+  SHOP_INTERIOR_BOUNDS,
+  SHOP_INTERIOR_WORLD_BOUNDS,
+  type ShopInteriorBounds,
+} from "@/lib/world/layout";
+import {
+  buildMobyGymInterior,
+  MOBY_GYM_META,
+} from "@/lib/world/interiors/moby-gym";
 import {
   createThreeAvatarRig,
   type AvatarSharedKit,
@@ -45,9 +53,31 @@ export interface ShopInteriorStation {
   unseatZ?: number;
 }
 
+export interface ShopInteriorCameraConfig {
+  readonly defaultDist: number;
+  readonly compactDist: number;
+  readonly minDist: number;
+  readonly maxDist: number;
+  readonly shadowSpan: number;
+  readonly shadowFar: number;
+  readonly orbitLookZ: number;
+}
+
+export const DEFAULT_SHOP_CAMERA_CONFIG: ShopInteriorCameraConfig = {
+  defaultDist: 11.4,
+  compactDist: 10.6,
+  minDist: 4.2,
+  maxDist: 16.5,
+  shadowSpan: 7,
+  shadowFar: 36,
+  orbitLookZ: -0.2,
+};
+
 export interface BuiltShopInterior {
   shopId: WorldShopZoneId;
   meta: WorldShopInteriorInfo;
+  bounds: ShopInteriorBounds;
+  cameraConfig: ShopInteriorCameraConfig;
   root: THREE.Group;
   floorMesh: THREE.Mesh;
   interactables: THREE.Object3D[];
@@ -95,12 +125,7 @@ export const SHOP_INTERIOR_META: Record<WorldShopZoneId, WorldShopInteriorInfo> 
     keeperName: "Kuya Jun",
     greeting: "Good day po! Busog Meals, fresh Siopao & ice-cold Big Gulp at the counter!",
   },
-  gym: {
-    shopId: "gym",
-    title: "OJT Gym",
-    keeperName: "Coach Marcus",
-    greeting: "Let's get those post-shift gains! Check in at the bar or hit the bench!",
-  },
+  gym: MOBY_GYM_META,
 };
 
 export function buildShopInterior(
@@ -109,6 +134,9 @@ export function buildShopInterior(
   avatarKit: AvatarSharedKit,
   anisotropy: number,
 ): BuiltShopInterior {
+  if (shopId === "gym") {
+    return buildMobyGymInterior(three, avatarKit, anisotropy);
+  }
   const root = new three.Group();
   const balancedGroup = new three.Group();
   const highGroup = new three.Group();
@@ -129,7 +157,6 @@ export function buildShopInterior(
   const interactables: THREE.Object3D[] = [];
   const hitboxes: WorldHitbox[] = [];
   const stations: ShopInteriorStation[] = [];
-  const spinFans: THREE.Object3D[] = [];
 
   const roomW = 11.6;
   const roomD = 8.6;
@@ -212,45 +239,25 @@ export function buildShopInterior(
             keeperStyle: { shirtColor: "#1E293B", skinColor: "#F5D0B5", accessory: "glasses" as const },
             keeperApron: "#00704A",
           }
-        : shopId === "seven-evelyn"
-          ? {
-              wallMat: new three.MeshLambertMaterial({
-                map: createPlasterWallTexture(three, "#F8FAFC", anisotropy),
-              }),
-              wainscotMat: new three.MeshLambertMaterial({ color: "#E2E8F0" }),
-              trimMat: new three.MeshLambertMaterial({ color: "#008163" }),
-              accentHex: "#008163",
-              sceneBg: "#152329",
-              fogColor: "#152329",
-              ambientHex: "#F0FDFF",
-              ambientIntensity: 0.85,
-              hemiSkyHex: "#ECFEFF",
-              hemiGroundHex: "#CBD5E1",
-              hemiIntensity: 1.15,
-              sunIntensity: 1.05,
-              keyLightHex: "#E0F7FF",
-              keeperStyle: { shirtColor: "#F97316", skinColor: "#DDA982", accessory: "cap" as const },
-              keeperApron: "#008163",
-            }
-          : {
-              wallMat: new three.MeshLambertMaterial({
-                map: createPlasterWallTexture(three, "#334155", anisotropy),
-              }),
-              wainscotMat: new three.MeshLambertMaterial({ color: "#1E293B" }),
-              trimMat: new three.MeshLambertMaterial({ color: "#F97316" }),
-              accentHex: "#F97316",
-              sceneBg: "#11161F",
-              fogColor: "#11161F",
-              ambientHex: "#E2E8F0",
-              ambientIntensity: 0.7,
-              hemiSkyHex: "#E0F2FE",
-              hemiGroundHex: "#334155",
-              hemiIntensity: 1.05,
-              sunIntensity: 1.15,
-              keyLightHex: "#FFF1DC",
-              keeperStyle: { shirtColor: "#F97316", skinColor: "#DDA982", accessory: "headphones" as const },
-              keeperApron: "#1E293B",
-            };
+        : {
+            wallMat: new three.MeshLambertMaterial({
+              map: createPlasterWallTexture(three, "#F8FAFC", anisotropy),
+            }),
+            wainscotMat: new three.MeshLambertMaterial({ color: "#E2E8F0" }),
+            trimMat: new three.MeshLambertMaterial({ color: "#008163" }),
+            accentHex: "#008163",
+            sceneBg: "#152329",
+            fogColor: "#152329",
+            ambientHex: "#F0FDFF",
+            ambientIntensity: 0.85,
+            hemiSkyHex: "#ECFEFF",
+            hemiGroundHex: "#CBD5E1",
+            hemiIntensity: 1.15,
+            sunIntensity: 1.05,
+            keyLightHex: "#E0F7FF",
+            keeperStyle: { shirtColor: "#F97316", skinColor: "#DDA982", accessory: "cap" as const },
+            keeperApron: "#008163",
+          };
 
   // 2. Cutaway Animal Crossing Diorama Walls (North, West, East full height; low South doorway sill!)
   const northWall = new three.Mesh(new three.BoxGeometry(roomW + 0.5, wallH, 0.28), theme.wallMat);
@@ -342,8 +349,8 @@ export function buildShopInterior(
   stations.push({
     id: "shop-counter",
     kind: "counter",
-    label: shopId === "gym" ? `Talk to ${meta.keeperName}` : `Order from ${meta.keeperName}`,
-    hint: shopId === "gym" ? "Choose Workout" : "Open Menu",
+    label: `Order from ${meta.keeperName}`,
+    hint: "Open Menu",
     interactX: 0,
     interactZ: -0.35,
   });
@@ -797,166 +804,9 @@ export function buildShopInterior(
       tube.position.set(0, 3.46, lz);
       highGroup.add(tube);
     }
-  } else {
-    // 4. OJT GYM INTERIOR (Squat Rack, Bench Press, Treadmill, Protein Bar & Spinning Ceiling Fan!)
-    const orangeMat = new three.MeshLambertMaterial({ color: "#F97316" });
-    const slateMat = new three.MeshLambertMaterial({ color: "#1E293B" });
-    const mirrorMat = new three.MeshStandardMaterial({
-      color: "#BAE6FD",
-      emissive: "#0EA5E9",
-      emissiveIntensity: 0.16,
-      metalness: 0.8,
-      roughness: 0.12,
-    });
-
-    // Front Protein & Check-In Bar Counter
-    const counter = new three.Mesh(new three.BoxGeometry(4.8, 1.0, 0.96), slateMat);
-    counter.position.set(0, 0.5, -1.55);
-    counter.castShadow = true;
-    root.add(counter);
-    const cTop = new three.Mesh(new three.BoxGeometry(4.95, 0.09, 1.08), orangeMat);
-    cTop.position.set(0, 1.04, -1.55);
-    root.add(cTop);
-    hitboxes.push(aabbFromRect(-2.48, -2.95, 4.96, 1.96));
-
-    // Shaker bottles & towel stack on Gym Bar
-    for (const [sx, col] of [
-      [-1.55, "#F97316"],
-      [-1.25, "#38BDF8"],
-      [1.45, "#FFFFFF"],
-    ] as const) {
-      const bottle = new three.Mesh(
-        new three.CylinderGeometry(0.08, 0.07, 0.28, 10),
-        new three.MeshLambertMaterial({ color: col }),
-      );
-      bottle.position.set(sx, 1.22, -1.5);
-      root.add(bottle);
-    }
-
-    // Back Wall Gym Menu Board + Bright Wall Mirror!
-    const gymMenuTex = createShopBoardTexture(three, {
-      header: "OJT GYM · 486H GAINS",
-      rows: [
-        ["Bench Press (5x5)", "+10 STR"],
-        ["Treadmill 15m Run", "+10 STA"],
-        ["Desk Posture Stretch", "+20 HP"],
-        ["Hydrate & Protein", "+15 NRG"],
-      ],
-      bg: "#0F172A",
-      headerBg: "#F97316",
-      accent: "#FB923C",
-      textColor: "#F8FAFC",
-      anisotropy,
-    });
-    const gymBoard = makeFrontPanel(three, 4.4, 1.5, 0.12, gymMenuTex, orangeMat, 0.3);
-    gymBoard.position.set(0, 2.55, -halfD + 0.12);
-    root.add(gymBoard);
-
-    const westMirror = new three.Mesh(new three.BoxGeometry(0.08, 2.1, 4.4), mirrorMat);
-    westMirror.position.set(-halfW + 0.08, 1.95, 0.6);
-    root.add(westMirror);
-
-    // West Zone: Full 3D Power Squat Rack + Loaded Barbell + Sittable Weight Bench!
-    const rackX = -3.85;
-    const rackZ = 0.75;
-    for (const [rx, rz] of [
-      [-0.75, -0.55],
-      [0.75, -0.55],
-      [-0.75, 0.55],
-      [0.75, 0.55],
-    ] as const) {
-      const post = new three.Mesh(new three.BoxGeometry(0.1, 2.35, 0.1), slateMat);
-      post.position.set(rackX + rx, 1.18, rackZ + rz);
-      post.castShadow = true;
-      root.add(post);
-    }
-    const bar = new three.Mesh(new three.CylinderGeometry(0.036, 0.036, 2.1, 8), chromeMat);
-    bar.rotation.z = Math.PI / 2;
-    bar.position.set(rackX, 1.25, rackZ - 0.35);
-    root.add(bar);
-    for (const dir of [-1, 1]) {
-      const plate = new three.Mesh(new three.CylinderGeometry(0.28, 0.28, 0.08, 14), orangeMat);
-      plate.rotation.z = Math.PI / 2;
-      plate.position.set(rackX + dir * 0.88, 1.25, rackZ - 0.35);
-      root.add(plate);
-    }
-    const benchPad = new three.Mesh(new three.BoxGeometry(0.54, 0.14, 1.48), orangeMat);
-    benchPad.position.set(rackX, 0.46, rackZ + 0.1);
-    root.add(benchPad);
-    hitboxes.push(aabbFromRect(rackX - 0.88, rackZ - 0.68, 1.76, 1.52));
-    const benchProxy = makeProxy("seat", "gym-bench", 1.9, 1.7, 1.9, rackX, 0.85, rackZ);
-    root.add(benchProxy);
-    interactables.push(benchProxy);
-    stations.push({
-      id: "gym-bench",
-      kind: "seat",
-      label: "Rest on Gym Bench",
-      hint: "Bench Station",
-      interactX: rackX + 1.38,
-      interactZ: rackZ + 0.2,
-      seatX: rackX,
-      seatZ: rackZ + 0.35,
-      seatYaw: 0,
-      unseatX: rackX + 1.38,
-      unseatZ: rackZ + 0.2,
-    });
-
-    // East Zone: Detailed 3D Treadmill + Heavy Red Punching Bag (Balanced/High)!
-    const tmX = 3.85;
-    const tmZ = 0.85;
-    const tmDeck = new three.Mesh(new three.BoxGeometry(1.05, 0.16, 2.1), slateMat);
-    tmDeck.position.set(tmX, 0.08, tmZ);
-    root.add(tmDeck);
-    for (const ox of [-0.48, 0.48]) {
-      const rail = new three.Mesh(new three.CylinderGeometry(0.035, 0.035, 1.25, 8), orangeMat);
-      rail.position.set(tmX + ox, 0.72, tmZ - 0.78);
-      root.add(rail);
-    }
-    const tmConsole = new three.Mesh(new three.BoxGeometry(1.02, 0.46, 0.24), slateMat);
-    tmConsole.position.set(tmX, 1.32, tmZ - 0.78);
-    tmConsole.rotation.x = -0.35;
-    root.add(tmConsole);
-    const tmScreen = new three.Mesh(
-      new three.PlaneGeometry(0.76, 0.28),
-      new three.MeshBasicMaterial({ color: "#38BDF8" }),
-    );
-    tmScreen.position.set(tmX, 1.35, tmZ - 0.65);
-    tmScreen.rotation.x = -0.35;
-    root.add(tmScreen);
-    hitboxes.push(
-      aabbFromRect(tmX - 0.58, tmZ - 1.1, 1.16, 2.2),
-      circleHitbox(3.85, -1.65, 0.26),
-    );
-
-    const bag = new three.Mesh(
-      new three.CapsuleGeometry(0.22, 0.95, 7, 12),
-      new three.MeshLambertMaterial({ color: "#DC2626" }),
-    );
-    bag.position.set(3.85, 1.55, -1.65);
-    balancedGroup.add(bag);
-
-    // High-tier Spinning Industrial Ceiling Fan + Orange Neon Wall Trim!
-    const fanHub = new three.Group();
-    fanHub.position.set(0, 3.45, 0.4);
-    const fBladeGeo = new three.BoxGeometry(2.6, 0.04, 0.22);
-    const b1 = new three.Mesh(fBladeGeo, slateMat);
-    const b2 = new three.Mesh(fBladeGeo, slateMat);
-    b2.rotation.y = Math.PI / 2;
-    fanHub.add(b1, b2);
-    highGroup.add(fanHub);
-    spinFans.push(fanHub);
-
-    const neon = new three.Mesh(
-      new three.BoxGeometry(0.08, 0.08, 4.4),
-      new three.MeshBasicMaterial({ color: "#FB923C" }),
-    );
-    neon.position.set(-halfW + 0.14, 3.06, 0.6);
-    highGroup.add(neon);
   }
 
-  let activeQuality: WorldGraphicsQuality = "balanced";
   function setQuality(quality: WorldGraphicsQuality) {
-    activeQuality = quality;
     balancedGroup.visible = quality !== "eco";
     highGroup.visible = quality === "high";
   }
@@ -987,12 +837,6 @@ export function buildShopInterior(
       nowSec,
       reducedMotion,
     });
-
-    if (!reducedMotion && activeQuality === "high") {
-      for (const f of spinFans) {
-        f.rotation.y += dt * 3.2;
-      }
-    }
   }
 
   function dispose() {
@@ -1009,6 +853,8 @@ export function buildShopInterior(
   return {
     shopId,
     meta,
+    bounds: SHOP_INTERIOR_BOUNDS,
+    cameraConfig: DEFAULT_SHOP_CAMERA_CONFIG,
     root,
     floorMesh,
     interactables,
