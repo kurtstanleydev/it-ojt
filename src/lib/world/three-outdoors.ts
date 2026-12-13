@@ -1,4 +1,8 @@
 import type * as THREE from "three";
+import type {
+  BasketballLivePose,
+  BasketballShotLaunch,
+} from "@/lib/world/basketball/kuroko-types";
 import { buildCoastalLandmarks } from "@/lib/world/outdoors/coastal-landmarks";
 import { buildInstancedFoliage } from "@/lib/world/outdoors/foliage-instanced";
 import { buildStreetDetails } from "@/lib/world/outdoors/street-details";
@@ -22,6 +26,8 @@ export interface ThreeOutdoorsHandles {
     points: 2 | 3;
     streak: number;
   };
+  syncBasketballMode: (pose: BasketballLivePose | null) => void;
+  launchKurokoShot: (shot: BasketballShotLaunch) => void;
   setMailboxUnread: (hasUnread: boolean) => void;
   setQuality: (quality: WorldGraphicsQuality) => void;
   applySky: (sky: SkyPalette) => void;
@@ -143,6 +149,8 @@ export function buildThreeIslandOutdoors(
     interactables,
     triggerPondSplash: hangouts.triggerPondSplash,
     shootBasketball: districts.shootBasketball,
+    syncBasketballMode: districts.syncBasketballMode,
+    launchKurokoShot: districts.launchKurokoShot,
     setMailboxUnread: street.setMailboxUnread,
     setQuality,
     applySky,

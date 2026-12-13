@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import type { BasketballLivePose } from "@/lib/world/basketball/kuroko-types";
 import type {
   GymWorkoutLiveState,
   StoreCarryKind,
@@ -48,6 +49,9 @@ export interface AvatarSharedKit {
   coffeeLidGeo: THREE.SphereGeometry;
   coffeeStrawGeo: THREE.CylinderGeometry;
   focusHaloGeo: THREE.TorusGeometry;
+  zoneStreakGeo: THREE.ConeGeometry;
+  zoneAuraRingGeo: THREE.TorusGeometry;
+  zoneAuraWallGeo: THREE.CylinderGeometry;
   shadowGeo: THREE.PlaneGeometry;
   shadowTex: THREE.CanvasTexture;
   pantsMat: THREE.MeshStandardMaterial;
@@ -88,6 +92,7 @@ export interface AvatarPoseOptions {
   showcaseAnim?: WorldShowcaseAnim | null;
   showcaseTime?: number;
   workoutPose?: GymWorkoutLiveState | null;
+  basketballPose?: BasketballLivePose | null;
   carryKind?: StoreCarryKind | null;
   storeAction?: StoreRoleplayAction | null;
   storeActionTime?: number;
@@ -143,6 +148,10 @@ export interface AvatarRigParts {
   focusMouth: THREE.Mesh;
   emoteCoffeeCup: THREE.Group;
   focusHalo: THREE.Mesh;
+  zoneEyeGroup: THREE.Group;
+  zoneAuraGroup: THREE.Group;
+  zoneFxMat: THREE.MeshBasicMaterial;
+  zoneAuraMat: THREE.MeshBasicMaterial;
   packGroupRef: THREE.Group | null;
   lanyardCardGroup: THREE.Group | null;
   shirtMat: THREE.MeshStandardMaterial;

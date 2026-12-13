@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { stepBasketballCourtAvatar } from "@/lib/world/engine/engine-basketball";
 import {
   cancelWalkTargets,
   spawnDust,
@@ -305,6 +306,8 @@ export function stepSimulation(
       ctx.lastNearbyKey = nearbyKey;
       ctx.state.onNearbyChange(nearestSt);
     }
+  } else if (ctx.activeBasketballPose) {
+    stepBasketballCourtAvatar(ctx);
   } else {
     if (mag > 0.01) {
       ctx.arrivalEndMs = 0;

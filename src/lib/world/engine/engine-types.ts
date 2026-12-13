@@ -1,6 +1,10 @@
 import type { RefObject } from "react";
 import type * as THREE from "three";
 import type {
+  BasketballLivePose,
+  BasketballShotLaunch,
+} from "@/lib/world/basketball/kuroko-types";
+import type {
   LabelAnchorData,
   WorldLabelProjector,
 } from "@/lib/world/label-projector";
@@ -69,6 +73,9 @@ export interface World3DHandle {
   walkToPoint: (wx: number, wy: number) => void;
   teleportToZone: (zoneId: string) => void;
   shootBasketball: () => { made: boolean; points: 2 | 3; streak: number };
+  setBasketballPose: (pose: BasketballLivePose | null) => void;
+  launchKurokoShot: (shot: BasketballShotLaunch) => void;
+  finishBasketballMatch: () => void;
   spawnCoffeeSteamBurst: () => void;
   triggerPondSplash: () => void;
   triggerNearbyInteract: () => void;
@@ -253,6 +260,10 @@ export interface EngineContext {
   lastWorkoutImpactSeq: number;
   workoutLeftProp: THREE.Group | null;
   workoutRightProp: THREE.Group | null;
+
+  activeBasketballPose: BasketballLivePose | null;
+  lastBasketballAnkleSeq: number;
+  lastBasketballZoneSeq: number;
 
   activeStoreVisual: StoreLiveVisualState | null;
   storeCarryMesh: THREE.Group | null;

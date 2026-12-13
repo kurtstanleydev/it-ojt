@@ -1,0 +1,279 @@
+import type * as THREE from "three";
+import type { BasketballLivePose } from "@/lib/world/basketball/kuroko-types";
+
+const MAX_BALL_TRAIL = 12;
+
+interface TrailSample {
+  x: number;
+  y: number;
+  z: number;
+  age: number;
+  active: boolean;
+}
+
+export interface BasketballCourtFxHandles {
+  pushTrailPoint: (x: number, y: number, z: number, colorHex: string, strong: boolean) => void;
+  clearTrail: () => void;
+  updateFx: (
+    nowSec: number,
+    dt: number,
+    reducedMotion: boolean,
+    pose: BasketballLivePose | null,
+    courtX: number,
+    courtZ: number,
+  ) => void;
+}
+
+/**
+ * Zero-allocation 3D Kuroko Court VFX + Live Rival Defender:
+ * - 1-draw-call InstancedMesh glowing ball afterimage trail (hidden when idle)
+ * - Active court shooting-spot ring + Zone court pulse
+ * - Animated low-poly rival #7 defender that tracks, contests, and falls on Ankle Breakers
+ */
+export function buildBasketballCourtFx(
+  three: typeof THREE,
+  parent: THREE.Object3D,
+  courtX: number,
+  courtZ: number,
+): BasketballCourtFxHandles {
+  const dummy = new three.Object3D();
+  const colorScratch = new three.Color("#38BDF8");
+
+  // 1. Glowing Instanced Ball Afterimage Trail (12 glowing spheres, 1 draw call!)
+  const trailGeo = new three.SphereGeometry(0.135, 10, 8);
+  const trailMat = new three.MeshBasicMaterial({
+    color: "#FFFFFF",
+    transparent: true,
+    opacity: 0.58,
+    depthWrite: false,
+  });
+  const trailInst = new three.InstancedMesh(trailGeo, trailMat, MAX_BALL_TRAIL);
+  trailInst.frustumCulled = false;
+  trailInst.count = 0;
+  parent.add(trailInst);
+
+  const trailSlots: TrailSample[] = Array.from({ length: MAX_BALL_TRAIL }, () => ({
+    x: 0,
+    y: 0,
+    z: 0,
+    age: 1,
+    active: false,
+  }));
+  let trailCursor = 0;
+  let trailMaxAge = 0.28;
+
+  // 2. Active Shooting Spot Ring on the court floor (hidden outside match mode)
+  const spotRingMat = new three.MeshBasicMaterial({
+    color: "#38BDF8",
+    transparent: true,
+    opacity: 0.65,
+    side: three.DoubleSide,
+    depthWrite: false,
+  });
+  const spotRing = new three.Mesh(new three.RingGeometry(0.42, 0.54, 24), spotRingMat);
+  spotRing.rotation.x = -Math.PI / 2;
+  spotRing.position.set(courtX, 0.042, courtZ);
+  spotRing.visible = false;
+  parent.add(spotRing);
+
+  // 3. Articulated Rival #7 Streetball Defender (hidden outside match mode!)
+  const defRoot = new three.Group();
+  defRoot.visible = false;
+  const defBody = new three.Group();
+  defRoot.add(defBody);
+
+  const jerseyMat = new three.MeshStandardMaterial({ color: "#1E293B", roughness: 0.72 });
+  const trimMat = new three.MeshStandardMaterial({ color: "#F8FAFC", roughness: 0.6 });
+  const skinMat = new three.MeshStandardMaterial({ color: "#EBC2A4", roughness: 0.68 });
+  const hairMat = new three.MeshStandardMaterial({ color: "#0F172A", roughness: 0.85 });
+  const sneakerMat = new three.MeshStandardMaterial({ color: "#DC2626", roughness: 0.55 });
+
+  const defTorso = new three.Mesh(new three.CylinderGeometry(0.21, 0.24, 0.48, 12), jerseyMat);
+  defTorso.position.y = 0.64;
+  defTorso.castShadow = true;
+  defBody.add(defTorso);
+
+  const jerseyStripe = new three.Mesh(new three.CylinderGeometry(0.216, 0.222, 0.08, 12), trimMat);
+  jerseyStripe.position.y = 0.74;
+  defBody.add(jerseyStripe);
+
+  const defHead = new three.Mesh(new three.SphereGeometry(0.24, 12, 10), skinMat);
+  defHead.position.y = 1.08;
+  defHead.castShadow = true;
+  defBody.add(defHead);
+
+  const defHair = new three.Mesh(
+    new three.SphereGeometry(0.252, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    hairMat,
+  );
+  defHair.position.set(0, 1.11, -0.02);
+  defBody.add(defHair);
+
+  const defLeftArm = new three.Group();
+  defLeftArm.position.set(-0.26, 0.82, 0);
+  const armGeo = new three.CapsuleGeometry(0.062, 0.24, 4, 8);
+  const lArmMesh = new three.Mesh(armGeo, skinMat);
+  lArmMesh.position.y = -0.14;
+  defLeftArm.add(lArmMesh);
+
+  const defRightArm = new three.Group();
+  defRightArm.position.set(0.26, 0.82, 0);
+  const rArmMesh = new three.Mesh(armGeo, skinMat);
+  rArmMesh.position.y = -0.14;
+  defRightArm.add(rArmMesh);
+  defBody.add(defLeftArm, defRightArm);
+
+  const legGeo = new three.CapsuleGeometry(0.075, 0.24, 4, 8);
+  const shoeGeo = new three.BoxGeometry(0.14, 0.09, 0.22);
+  const defLeftLeg = new three.Group();
+  defLeftLeg.position.set(-0.11, 0.36, 0);
+  const lLeg = new three.Mesh(legGeo, jerseyMat);
+  lLeg.position.y = -0.16;
+  const lShoe = new three.Mesh(shoeGeo, sneakerMat);
+  lShoe.position.set(0, -0.31, 0.03);
+  defLeftLeg.add(lLeg, lShoe);
+
+  const defRightLeg = new three.Group();
+  defRightLeg.position.set(0.11, 0.36, 0);
+  const rLeg = new three.Mesh(legGeo, jerseyMat);
+  rLeg.position.y = -0.16;
+  const rShoe = new three.Mesh(shoeGeo, sneakerMat);
+  rShoe.position.set(0, -0.31, 0.03);
+  defRightLeg.add(rLeg, rShoe);
+  defBody.add(defLeftLeg, defRightLeg);
+
+  // Stunned dizzy halo shown only when Ankle-Broken!
+  const stunHalo = new three.Mesh(
+    new three.TorusGeometry(0.32, 0.022, 6, 18),
+    new three.MeshBasicMaterial({ color: "#FACC15", transparent: true, opacity: 0.9 }),
+  );
+  stunHalo.rotation.x = Math.PI / 2;
+  stunHalo.position.y = 1.48;
+  stunHalo.visible = false;
+  defBody.add(stunHalo);
+
+  parent.add(defRoot);
+
+  let prevDefX = courtX;
+  let lastStunTilt = 0;
+
+  function pushTrailPoint(
+    x: number,
+    y: number,
+    z: number,
+    colorHex: string,
+    strong: boolean,
+  ) {
+    colorScratch.set(colorHex);
+    trailMaxAge = strong ? 0.36 : 0.22;
+    const slot = trailSlots[trailCursor]!;
+    trailCursor = (trailCursor + 1) % MAX_BALL_TRAIL;
+    slot.x = x;
+    slot.y = y;
+    slot.z = z;
+    slot.age = 0;
+    slot.active = true;
+  }
+
+  function clearTrail() {
+    for (let i = 0; i < MAX_BALL_TRAIL; i += 1) {
+      trailSlots[i]!.active = false;
+    }
+    trailInst.count = 0;
+  }
+
+  function updateFx(
+    nowSec: number,
+    dt: number,
+    reducedMotion: boolean,
+    pose: BasketballLivePose | null,
+    cx: number,
+    cz: number,
+  ) {
+    // 1. Update ball afterimage trail
+    let visibleCount = 0;
+    for (let i = 0; i < MAX_BALL_TRAIL; i += 1) {
+      const s = trailSlots[i]!;
+      if (!s.active) continue;
+      s.age += dt;
+      if (s.age >= trailMaxAge) {
+        s.active = false;
+        continue;
+      }
+      const life = 1 - s.age / trailMaxAge;
+      dummy.position.set(s.x, s.y, s.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(Math.max(0.08, life * 0.92));
+      dummy.updateMatrix();
+      trailInst.setMatrixAt(visibleCount, dummy.matrix);
+      trailInst.setColorAt(visibleCount, colorScratch);
+      visibleCount += 1;
+    }
+    trailInst.count = reducedMotion ? 0 : visibleCount;
+    if (trailInst.count > 0) {
+      trailInst.instanceMatrix.needsUpdate = true;
+      if (trailInst.instanceColor) trailInst.instanceColor.needsUpdate = true;
+    }
+
+    // 2. Spot ring + Rival defender visibility & animation
+    if (!pose || !pose.active) {
+      spotRing.visible = false;
+      defRoot.visible = false;
+      return;
+    }
+
+    spotRing.visible = true;
+    spotRing.position.set(cx + pose.playerDx, 0.042, cz + pose.playerDz);
+    spotRingMat.color.set(pose.accentHex);
+    const ringPulse = reducedMotion
+      ? 1
+      : 1 + Math.sin(nowSec * (pose.inZone ? 11 : 4.5)) * (pose.inZone ? 0.16 : 0.06);
+    spotRing.scale.setScalar(ringPulse);
+    spotRingMat.opacity = pose.inZone ? 0.88 : 0.52;
+
+    defRoot.visible = true;
+    const defWorldX = cx + pose.defenderDx;
+    const defWorldZ = cz + pose.defenderDz;
+    const defSpeed = Math.abs(defWorldX - prevDefX) / Math.max(0.008, dt);
+    prevDefX = defWorldX;
+    defRoot.position.set(defWorldX, 0.032, defWorldZ);
+    const faceAngle = Math.atan2(
+      cx + pose.playerDx - defWorldX,
+      cz + pose.playerDz - defWorldZ,
+    );
+    defRoot.rotation.y = faceAngle;
+
+    const targetTilt = pose.defenderStunned ? 1 : 0;
+    lastStunTilt += (targetTilt - lastStunTilt) * Math.min(1, dt * 12);
+
+    if (lastStunTilt > 0.05) {
+      // Dropped to the court on Ankle Breaker!
+      defBody.position.set(0, -0.26 * lastStunTilt, -0.18 * lastStunTilt);
+      defBody.rotation.set(-0.92 * lastStunTilt, 0, 0.25 * lastStunTilt);
+      defLeftArm.rotation.set(-0.4, 0, 0.9 * lastStunTilt);
+      defRightArm.rotation.set(-0.4, 0, -0.9 * lastStunTilt);
+      defLeftLeg.rotation.x = -0.85 * lastStunTilt;
+      defRightLeg.rotation.x = -0.55 * lastStunTilt;
+      stunHalo.visible = pose.defenderStunned;
+      stunHalo.rotation.z = nowSec * 5.2;
+    } else {
+      stunHalo.visible = false;
+      const shuffle = reducedMotion ? 0 : Math.sin(nowSec * 13) * Math.min(1, defSpeed * 0.65);
+      const jumpContest = pose.defenderContesting && !reducedMotion ? 0.24 : 0;
+      defBody.position.set(0, jumpContest, 0);
+      defBody.rotation.set(0.1, 0, shuffle * 0.08);
+      defLeftLeg.rotation.x = shuffle * 0.4;
+      defRightLeg.rotation.x = -shuffle * 0.4;
+      if (pose.defenderContesting) {
+        defLeftArm.rotation.set(-Math.PI * 0.9, 0, 0.14);
+        defRightArm.rotation.set(-Math.PI * 0.9, 0, -0.14);
+      } else {
+        // Active defensive wide stance
+        defLeftArm.rotation.set(-0.65, 0, 0.72);
+        defRightArm.rotation.set(-0.65, 0, -0.72);
+      }
+    }
+  }
+
+  return { pushTrailPoint, clearTrail, updateFx };
+}

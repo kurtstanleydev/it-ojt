@@ -1,5 +1,11 @@
 import type * as THREE from "three";
+import type {
+  BasketballLivePose,
+  BasketballShotLaunch,
+  KurokoShotKind,
+} from "@/lib/world/basketball/kuroko-types";
 import { BASKETBALL_COURT_POS, BASKETBALL_HOOP_POS } from "@/lib/world/layout";
+import { buildBasketballCourtFx } from "@/lib/world/outdoors/district-basketball-fx";
 import type { DistrictMaterials } from "@/lib/world/outdoors/district-shared";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import { makeCanvasTexture } from "@/lib/world/three-textures";
@@ -13,6 +19,8 @@ export interface BasketballDistrictHandles {
     points: 2 | 3;
     streak: number;
   };
+  syncBasketballMode: (pose: BasketballLivePose | null) => void;
+  launchKurokoShot: (shot: BasketballShotLaunch) => void;
 }
 
 function createCourtTexture(three: typeof THREE, anisotropy: number): THREE.CanvasTexture {
@@ -21,35 +29,28 @@ function createCourtTexture(three: typeof THREE, anisotropy: number): THREE.Canv
     384,
     448,
     (ctx) => {
-      // Iconic Philippine barangay concrete half-court (terracotta outer + sky-teal key)
       ctx.fillStyle = "#C95D42";
       ctx.fillRect(0, 0, 384, 448);
       ctx.fillStyle = "#2E7D8A";
       ctx.fillRect(20, 20, 344, 408);
-      // Key / paint lane near north hoop
       ctx.fillStyle = "#D96B43";
       ctx.fillRect(126, 20, 132, 174);
-      // Crisp white court markings
       ctx.strokeStyle = "#F8FAFC";
       ctx.lineWidth = 6;
       ctx.strokeRect(20, 20, 344, 408);
       ctx.strokeRect(126, 20, 132, 174);
-      // Free throw circle
       ctx.beginPath();
       ctx.arc(192, 194, 54, 0, Math.PI * 2);
       ctx.stroke();
-      // 3-point arc
       ctx.beginPath();
       ctx.moveTo(46, 20);
       ctx.lineTo(46, 132);
       ctx.arc(192, 126, 146, Math.PI - 0.04, 0.04, true);
       ctx.lineTo(338, 20);
       ctx.stroke();
-      // Restricted arc under basket
       ctx.beginPath();
       ctx.arc(192, 54, 32, 0, Math.PI);
       ctx.stroke();
-      // Subtle half-court center arc at south baseline
       ctx.beginPath();
       ctx.arc(192, 428, 56, Math.PI, Math.PI * 2);
       ctx.stroke();
@@ -58,10 +59,6 @@ function createCourtTexture(three: typeof THREE, anisotropy: number): THREE.Canv
   );
 }
 
-/**
- * Builds the East Block playable Philippine barangay half-court basketball park
- * with stanchion hoop, spectator bleacher, and parabolic shot physics.
- */
 export function buildBasketballDistrict(
   three: typeof THREE,
   parent: THREE.Object3D,
@@ -71,7 +68,6 @@ export function buildBasketballDistrict(
 ): BasketballDistrictHandles {
   const { darkIronMat, woodMat, whiteMat, concreteMat, jeepRedMat, jeepBlueMat } = mats;
 
-  // 3. EAST BLOCK (1560..1950, 840..1360): Playable PH Barangay Half-Court Basketball Park!
   const courtX = to3dX(BASKETBALL_COURT_POS.x);
   const courtZ = to3dZ(BASKETBALL_COURT_POS.y);
   const courtTex = createCourtTexture(three, anisotropy);
@@ -88,7 +84,6 @@ export function buildBasketballDistrict(
   courtPad.userData.isFloor = true;
   parent.add(courtPad);
 
-  // Basketball Hoop Stanchion at North Baseline (1755, 966)
   const hoopZ = to3dZ(BASKETBALL_HOOP_POS.y);
   const hoopGroup = new three.Group();
   hoopGroup.position.set(courtX, 0, hoopZ);
@@ -120,33 +115,46 @@ export function buildBasketballDistrict(
   const shooterBox = new three.Mesh(new three.BoxGeometry(0.46, 0.36, 0.06), jeepRedMat);
   shooterBox.position.set(0, 2.66, 0.63);
   hoopGroup.add(shooterBox);
+
+  // Pivoted Rim + Net assembly for live Meteor Jam rim-flex & swish net-ripple!
+  const rimPivot = new three.Group();
+  rimPivot.position.set(0, 2.48, 0.66);
   const rimMat = new three.MeshStandardMaterial({ color: "#F97316", roughness: 0.3, metalness: 0.5 });
   const rim = new three.Mesh(new three.TorusGeometry(0.24, 0.025, 8, 18), rimMat);
   rim.rotation.x = Math.PI / 2;
-  rim.position.set(0, 2.48, 0.9);
-  hoopGroup.add(rim);
+  rim.position.set(0, 0, 0.24);
+  rimPivot.add(rim);
   const net = new three.Mesh(
     new three.CylinderGeometry(0.22, 0.14, 0.38, 10, 1, true),
     new three.MeshBasicMaterial({ color: "#FFFDF9", wireframe: true }),
   );
-  net.position.set(0, 2.28, 0.9);
-  hoopGroup.add(net);
+  net.position.set(0, -0.2, 0.24);
+  rimPivot.add(net);
+  hoopGroup.add(rimPivot);
   parent.add(hoopGroup);
 
-  // Interactive 3D Orange Basketball with Parabolic Shot Arc Animation!
   const ballHomeX = courtX + 0.55;
   const ballHomeZ = courtZ + 0.32;
   const rimWorldX = courtX;
   const rimWorldY = 2.52;
   const rimWorldZ = hoopZ + 0.9;
-  const basketball = new three.Mesh(
-    new three.SphereGeometry(0.15, 12, 10),
-    new three.MeshStandardMaterial({ color: "#EA580C", roughness: 0.55 }),
-  );
+
+  const ballMat = new three.MeshStandardMaterial({
+    color: "#EA580C",
+    roughness: 0.52,
+    transparent: true,
+    opacity: 1,
+    emissive: "#000000",
+    emissiveIntensity: 0,
+  });
+  const basketball = new three.Mesh(new three.SphereGeometry(0.15, 14, 12), ballMat);
   basketball.position.set(ballHomeX, 0.15, ballHomeZ);
   basketball.castShadow = true;
   parent.add(basketball);
 
+  const fx = buildBasketballCourtFx(three, parent, courtX, courtZ);
+
+  let activePose: BasketballLivePose | null = null;
   let shotActive = false;
   let shotAge = 0;
   let shotStartX = ballHomeX;
@@ -154,8 +162,15 @@ export function buildBasketballDistrict(
   let shotMade = true;
   let shotStreak = 0;
   let shotCounter = 0;
+  let shotKind: KurokoShotKind = "standard";
+  let shotTrailHex = "#38BDF8";
+  let shotInZone = false;
+  let shotPerfect = false;
+  let trailAcc = 0;
+  let rimFlexTimer = 0;
+  let rimFlexPower = 0;
+  let netRippleTimer = 0;
 
-  // Spectator Bleacher Bench at South Baseline (1709..1801, 1256..1276)
   const bleacher = new three.Group();
   bleacher.position.set(courtX, 0, to3dZ(1266));
   for (const [by, bz] of [
@@ -188,53 +203,199 @@ export function buildBasketballDistrict(
   );
   parent.add(courtProxy);
 
-  function animate(nowSec: number, dt: number, reducedMotion: boolean) {
-    // 4. Playable Half-Court Basketball Parabolic Arc & Swish Animation!
-    if (shotActive) {
-      shotAge += dt;
-      const flightDur = 0.85;
-      const dropDur = 0.45;
-      if (shotAge <= flightDur) {
-        const t = shotAge / flightDur;
-        const bx = shotStartX + (rimWorldX - shotStartX) * t;
-        const bz = shotStartZ + (rimWorldZ - shotStartZ) * t;
-        const by = 1.15 + (rimWorldY - 1.15) * t + Math.sin(t * Math.PI) * 1.85;
-        basketball.position.set(bx, by, bz);
-        basketball.rotation.x -= dt * 10;
-      } else if (shotAge <= flightDur + dropDur) {
-        const td = (shotAge - flightDur) / dropDur;
-        const offsetX = shotMade ? 0 : 0.45 * td;
-        const offsetZ = shotMade ? 0.15 * td : 0.65 * td;
-        const dropY = Math.max(0.15, rimWorldY - td * td * (rimWorldY - 0.15));
-        basketball.position.set(rimWorldX + offsetX, dropY, rimWorldZ + offsetZ);
-      } else {
-        shotActive = false;
-        basketball.position.set(ballHomeX, 0.15, ballHomeZ);
-      }
-    } else if (!reducedMotion) {
-      // Gentle resting court dribble pulse near the key
-      basketball.position.set(ballHomeX, 0.15 + Math.abs(Math.sin(nowSec * 2.4)) * 0.06, ballHomeZ);
+  function syncBasketballMode(pose: BasketballLivePose | null) {
+    activePose = pose;
+    if (!pose) {
+      ballMat.opacity = 1;
+      ballMat.emissiveIntensity = 0;
     }
+  }
+
+  function launchKurokoShot(shot: BasketballShotLaunch) {
+    shotKind = shot.shotKind;
+    shotMade = shot.made;
+    shotInZone = shot.inZone;
+    shotPerfect = shot.perfect;
+    shotTrailHex = shot.trailHex;
+    shotStartX = courtX + shot.fromDx;
+    shotStartZ = courtZ + shot.fromDz;
+    shotAge = 0;
+    trailAcc = 0;
+    shotActive = true;
+    fx.clearTrail();
+    ballMat.emissive.set(shot.accentHex);
+    ballMat.emissiveIntensity = shot.inZone ? 0.72 : shot.perfect ? 0.38 : 0.08;
   }
 
   function shootBasketball(fromX3d: number, fromZ3d: number) {
     shotCounter += 1;
     const distToRim = Math.hypot(fromX3d - rimWorldX, fromZ3d - rimWorldZ);
     const points: 2 | 3 = distToRim >= 2.2 ? 3 : 2;
-    // High-fun 75% swish rate (misses occasionally for authentic court suspense!)
     const made = shotCounter % 4 !== 0;
     shotMade = made;
     shotStreak = made ? shotStreak + 1 : 0;
+    shotKind = "standard";
+    shotInZone = false;
+    shotPerfect = false;
     shotStartX = fromX3d;
     shotStartZ = fromZ3d;
     shotAge = 0;
     shotActive = true;
+    ballMat.emissiveIntensity = 0;
     return { made, points, streak: shotStreak };
+  }
+
+  function animate(nowSec: number, dt: number, reducedMotion: boolean) {
+    // Rim flex & net ripple recovery
+    if (rimFlexTimer > 0) {
+      rimFlexTimer = Math.max(0, rimFlexTimer - dt);
+      const decay = rimFlexTimer / 0.55;
+      rimPivot.rotation.x = Math.sin(rimFlexTimer * 28) * 0.28 * rimFlexPower * decay;
+    } else if (rimPivot.rotation.x !== 0) {
+      rimPivot.rotation.x = 0;
+    }
+
+    if (netRippleTimer > 0) {
+      netRippleTimer = Math.max(0, netRippleTimer - dt);
+      const wave = Math.sin(netRippleTimer * 26) * (netRippleTimer / 0.52);
+      net.scale.set(1 + wave * 0.24, 1 - Math.abs(wave) * 0.16, 1 + wave * 0.24);
+    } else if (net.scale.x !== 1) {
+      net.scale.set(1, 1, 1);
+    }
+
+    if (shotActive) {
+      shotAge += dt;
+      const flightDur =
+        shotKind === "high-arc"
+          ? 1.18
+          : shotKind === "meteor-jam"
+            ? 0.52
+            : shotKind === "emperor"
+              ? 0.64
+              : 0.78;
+      const dropDur = shotKind === "meteor-jam" ? 0.36 : 0.42;
+
+      if (shotAge <= flightDur) {
+        const t = shotAge / flightDur;
+        let bx = shotStartX + (rimWorldX - shotStartX) * t;
+        const bz = shotStartZ + (rimWorldZ - shotStartZ) * t;
+        let by: number;
+
+        if (shotKind === "high-arc") {
+          // Sky Archer (Midorima): towering sky-high 6.4m rainbow parabola!
+          by = 1.25 + (rimWorldY - 1.25) * t + Math.sin(t * Math.PI) * 5.2;
+        } else if (shotKind === "meteor-jam") {
+          // Air Ace (Kagami): explosive soaring arc straight into the rim from above!
+          const lift = Math.pow(Math.sin(t * Math.PI * 0.85), 0.75);
+          by = 1.15 + lift * 2.15 + (rimWorldY - 1.15) * t * 0.45;
+          if (t > 0.85) {
+            by = rimWorldY + (1 - (t - 0.85) / 0.15) * 0.65;
+          }
+        } else if (shotKind === "formless") {
+          // Formless Ace (Aomine): curved lateral fadeaway flight!
+          const curveSign = shotStartX >= rimWorldX ? 1 : -1;
+          bx += Math.sin(t * Math.PI) * 0.82 * curveSign;
+          by = 1.18 + (rimWorldY - 1.18) * t + Math.sin(t * Math.PI) * 2.25;
+        } else {
+          const arcH = shotKind === "emperor" ? 1.55 : 1.95;
+          by = 1.18 + (rimWorldY - 1.18) * t + Math.sin(t * Math.PI) * arcH;
+        }
+
+        // Phantom Shot (Kuroko): ball vanishes mid-flight then reappears at the rim!
+        if (shotKind === "phantom") {
+          const vanish = Math.sin(t * Math.PI);
+          ballMat.opacity = 1 - vanish * 0.84;
+        } else {
+          ballMat.opacity = 1;
+        }
+
+        basketball.position.set(bx, by, bz);
+        basketball.rotation.x -= dt * (shotKind === "formless" ? 18 : 11);
+        basketball.rotation.z += dt * (shotKind === "formless" ? 12 : 0);
+
+        if (!reducedMotion && (shotInZone || shotPerfect || shotKind !== "standard")) {
+          trailAcc += dt;
+          if (trailAcc >= 0.024) {
+            trailAcc = 0;
+            fx.pushTrailPoint(bx, by, bz, shotTrailHex, shotInZone);
+          }
+        }
+      } else if (shotAge <= flightDur + dropDur) {
+        const td = (shotAge - flightDur) / dropDur;
+        if (shotAge - dt <= flightDur) {
+          ballMat.opacity = 1;
+          if (shotMade) {
+            netRippleTimer = 0.52;
+            rimFlexTimer = shotKind === "meteor-jam" ? 0.55 : 0.25;
+            rimFlexPower = shotKind === "meteor-jam" ? 1 : 0.3;
+          } else {
+            rimFlexTimer = 0.35;
+            rimFlexPower = 0.55;
+          }
+        }
+        const offsetX = shotMade ? 0 : (shotStartX >= rimWorldX ? 0.52 : -0.52) * td;
+        const offsetZ = shotMade ? 0.14 * td : 0.85 * td;
+        const bounceArc = shotMade ? 0 : Math.sin(td * Math.PI) * 0.55;
+        const dropY = Math.max(0.15, rimWorldY - td * td * (rimWorldY - 0.15) + bounceArc);
+        basketball.position.set(rimWorldX + offsetX, dropY, rimWorldZ + offsetZ);
+      } else {
+        shotActive = false;
+        ballMat.opacity = 1;
+        ballMat.emissiveIntensity = activePose?.inZone ? 0.45 : 0;
+        if (!activePose?.active) {
+          basketball.position.set(ballHomeX, 0.15, ballHomeZ);
+        }
+      }
+    } else if (activePose?.active) {
+      // Live held / dribbled basketball synced to player position on court
+      const px = courtX + activePose.playerDx;
+      const pz = courtZ + activePose.playerDz;
+      const aimAngle = Math.atan2(rimWorldX - px, rimWorldZ - pz);
+      const rightX = Math.cos(aimAngle);
+      const rightZ = -Math.sin(aimAngle);
+      const fwdX = Math.sin(aimAngle);
+      const fwdZ = Math.cos(aimAngle);
+      ballMat.opacity = activePose.isVanishing ? 0.3 : 1;
+      ballMat.emissive.set(activePose.accentHex);
+      ballMat.emissiveIntensity = activePose.inZone ? 0.52 : 0.08;
+
+      if (activePose.phase === "charge") {
+        const lift = 0.92 + activePose.chargeRatio * 0.62;
+        basketball.position.set(px + fwdX * 0.26, lift, pz + fwdZ * 0.26);
+      } else if (activePose.phase === "crossover") {
+        const crossOffset = (0.5 - activePose.crossoverProgress) * 0.72 * activePose.crossoverDir;
+        basketball.position.set(
+          px + rightX * crossOffset + fwdX * 0.28,
+          0.32 + Math.abs(Math.sin(activePose.crossoverProgress * Math.PI)) * 0.28,
+          pz + rightZ * crossOffset + fwdZ * 0.28,
+        );
+      } else {
+        const bounce = reducedMotion ? 0.45 : Math.abs(Math.sin(nowSec * (activePose.inZone ? 11 : 7.5)));
+        basketball.position.set(
+          px + rightX * 0.36 + fwdX * 0.18,
+          0.16 + bounce * 0.62,
+          pz + rightZ * 0.36 + fwdZ * 0.18,
+        );
+        basketball.rotation.x += dt * 4;
+      }
+    } else if (!reducedMotion) {
+      ballMat.opacity = 1;
+      ballMat.emissiveIntensity = 0;
+      basketball.position.set(
+        ballHomeX,
+        0.15 + Math.abs(Math.sin(nowSec * 2.4)) * 0.06,
+        ballHomeZ,
+      );
+    }
+
+    fx.updateFx(nowSec, dt, reducedMotion, activePose, courtX, courtZ);
   }
 
   return {
     interactables: [courtProxy],
     animate,
     shootBasketball,
+    syncBasketballMode,
+    launchKurokoShot,
   };
 }

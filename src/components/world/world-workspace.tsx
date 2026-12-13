@@ -17,6 +17,10 @@ import { WorldActiveModal, WorldViewportControls } from "@/components/world/worl
 import type { WorldMenuTab } from "@/components/world/world-roster-drawer";
 import { WorldShopInteriorHud } from "@/components/world/world-shop-interior-hud";
 import { WorldStoreOverlay } from "@/components/world/world-store-overlay";
+import type {
+  BasketballLivePose,
+  BasketballShotLaunch,
+} from "@/lib/world/basketball/kuroko-types";
 import { buildDeskSlots, STUDIO_OX, STUDIO_OY, type NearbyInteractable } from "@/lib/world/layout";
 import { playWorldChime } from "@/lib/world/sfx";
 import type {
@@ -73,6 +77,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const [activePanel, setActivePanel] = useState<WorldActivePanel>(null);
   const [activeShop, setActiveShop] = useState<WorldShopInteriorInfo | null>(null);
   const [activeGymMinigame, setActiveGymMinigame] = useState<GymMinigameId | null>(null);
+  const [activeBasketball, setActiveBasketball] = useState(false);
   const [nearby, setNearby] = useState<NearbyInteractable | null>(null);
   const [isSitting, setIsSitting] = useState(false);
   const [chatDraft, setChatDraft] = useState("");
@@ -172,7 +177,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
     soundscape,
     activePanel,
     activeShop,
-    activeMinigame: activeGymMinigame !== null,
+    activeMinigame: activeGymMinigame !== null || activeBasketball,
     drawerOpenRef,
     storeOverlayRef,
     chatInputRef,
@@ -199,6 +204,25 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const handleExitGymMinigame = useCallback(() => {
     setActiveGymMinigame(null);
     canvasHandleRef.current?.finishGymWorkout();
+  }, []);
+
+  const handleStartBasketball = useCallback(() => {
+    setActivePanel(null);
+    setDrawerOpen(false);
+    setActiveBasketball(true);
+  }, []);
+  const handleBasketballPoseUpdate = useCallback((pose: BasketballLivePose) => {
+    canvasHandleRef.current?.setBasketballPose(pose);
+  }, []);
+  const handleBasketballLaunchShot = useCallback((shot: BasketballShotLaunch) => {
+    canvasHandleRef.current?.launchKurokoShot(shot);
+  }, []);
+  const handleBasketballCallout = useCallback((text: string) => {
+    canvasHandleRef.current?.say(text);
+  }, []);
+  const handleExitBasketball = useCallback(() => {
+    setActiveBasketball(false);
+    canvasHandleRef.current?.finishBasketballMatch();
   }, []);
 
   useEffect(() => {
@@ -246,6 +270,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
     setMembers,
     setCorkboardPosts,
     setActivePanel,
+    onStartBasketball: handleStartBasketball,
     setCoffeeCups,
     setWishCount,
     handleOpenShopCounter: storeExp.handleOpenShopCounter,
@@ -286,7 +311,11 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
       ? canvasHandleRef.current?.toggleSitAtMyDesk()
       : runOutdoors((h) => h.toggleSitAtMyDesk());
   const handleWalkInterior = useCallback((stationId: string) => canvasHandleRef.current?.walkToInteriorStation(stationId), []);
-  const anyOverlayOpen = activePanel !== null || activeGymMinigame !== null || isStoreBusy;
+  const anyOverlayOpen =
+    activePanel !== null ||
+    activeGymMinigame !== null ||
+    activeBasketball ||
+    isStoreBusy;
 
   return (
     <div className="relative h-[calc(100dvh-9.2rem)] min-h-[460px] w-full overflow-hidden rounded-xl border border-border bg-surface md:h-[calc(100dvh-2.25rem)]">
@@ -330,7 +359,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
       <WorldViewportControls
         nearby={nearby} playerPos={playerPos} isInShop={activeShop !== null}
         drawerOpen={drawerOpen} menuTab={menuTab} hideMobileControls={anyOverlayOpen}
-        activeGymMinigame={activeGymMinigame} members={members} onlineUserIds={realtime.onlineUserIds}
+        activeGymMinigame={activeGymMinigame} activeBasketball={activeBasketball} members={members} onlineUserIds={realtime.onlineUserIds}
         currentUserId={currentUser.id} isAdmin={initialData.isAdmin}
         unreadNotificationsCount={notifications.unreadCount} pendingReviewCount={stats.pendingReviewCount}
         hasUnreadActivity={hasUnreadActivity} clockText={session.clockText}
@@ -349,10 +378,15 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onOpenPanel={setActivePanel} onToggleFocusTimer={actions.handleToggleFocusTimer}
         onSnapPostcard={() => canvasHandleRef.current?.capturePostcard(initialData.workspaceName)}
         onGymPoseUpdate={handleGymPoseUpdate} onGymMinigameComplete={actions.handleGymMinigameComplete}
-        onExitGymMinigame={handleExitGymMinigame} onCloseDrawer={closeDrawer}
+        onExitGymMinigame={handleExitGymMinigame}
+        onBasketballPoseUpdate={handleBasketballPoseUpdate}
+        onBasketballLaunchShot={handleBasketballLaunchShot}
+        onBasketballCallout={handleBasketballCallout}
+        onBasketballComplete={actions.handleBasketballComplete}
+        onExitBasketball={handleExitBasketball} onCloseDrawer={closeDrawer}
       />
 
-      {!activeGymMinigame && !storeExp.isPhotoOpMode ? (
+      {!activeGymMinigame && !activeBasketball && !storeExp.isPhotoOpMode ? (
         <WorldFloatingBottomHud
           chatDraft={chatDraft} chatInputRef={chatInputRef} isSitting={isSitting}
           onChatChange={setChatDraft} onChatSubmit={actions.handleSendChat}

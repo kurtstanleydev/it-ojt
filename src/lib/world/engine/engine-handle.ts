@@ -53,6 +53,10 @@ import { preloadShopInterior } from "@/lib/world/three-shop-interiors";
 import { buildShowcaseProp } from "@/lib/world/three-showcase-props";
 import { disposeObject3DTree } from "@/lib/world/three-utils";
 import type {
+  BasketballLivePose,
+  BasketballShotLaunch,
+} from "@/lib/world/basketball/kuroko-types";
+import type {
   GymWorkoutLiveState,
   StoreLiveVisualState,
   WorldEmoteId,
@@ -243,6 +247,26 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
         ctx.vfx.spawnEmoteBurst(hx, 2.52, hz + 0.9, "cheer");
       }
       return res;
+    },
+    setBasketballPose(pose: BasketballLivePose | null) {
+      ctx.activeBasketballPose = pose;
+      ctx.outdoors.syncBasketballMode(pose);
+    },
+    launchKurokoShot(shot: BasketballShotLaunch) {
+      if (ctx.activeInterior) return;
+      ctx.outdoors.launchKurokoShot(shot);
+      if (!ctx.reducedMotion && shot.made) {
+        const hx = to3dX(BASKETBALL_HOOP_POS.x);
+        const hz = to3dZ(BASKETBALL_HOOP_POS.y) + 0.9;
+        ctx.vfx.spawnEmoteBurst(hx, 2.52, hz, shot.inZone ? "uwian" : "cheer");
+        if (shot.shotKind === "meteor-jam" || shot.inZone) {
+          ctx.vfx.spawnLandingRing(hx, 0.04, hz, shot.accentHex);
+        }
+      }
+    },
+    finishBasketballMatch() {
+      ctx.activeBasketballPose = null;
+      ctx.outdoors.syncBasketballMode(null);
     },
     spawnCoffeeSteamBurst() {
       ctx.room.spawnSteam(8);

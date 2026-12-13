@@ -5,6 +5,11 @@ import dynamic from "next/dynamic";
 import type { WorldMenuTab } from "@/components/world/world-roster-drawer";
 import { WorldMiniMap } from "@/components/world/world-minimap";
 import { WorldMobileControls } from "@/components/world/world-mobile-controls";
+import type {
+  BasketballLivePose,
+  BasketballMatchResult,
+  BasketballShotLaunch,
+} from "@/lib/world/basketball/kuroko-types";
 import type { GymMinigameResult } from "@/lib/world/gym-minigames";
 import type { NearbyInteractable } from "@/lib/world/layout";
 import type {
@@ -25,6 +30,10 @@ export { WorldActiveModal } from "@/components/world/world-active-modal";
 
 const WorldGymMinigameHud = dynamic(
   () => import("@/components/world/world-gym-minigame-hud").then((m) => m.WorldGymMinigameHud),
+  { ssr: false },
+);
+const WorldBasketballHud = dynamic(
+  () => import("@/components/world/world-basketball-hud").then((m) => m.WorldBasketballHud),
   { ssr: false },
 );
 const WorldRosterDrawer = dynamic(
@@ -70,6 +79,7 @@ interface WorldViewportControlsProps {
   menuTab: WorldMenuTab;
   hideMobileControls: boolean;
   activeGymMinigame: GymMinigameId | null;
+  activeBasketball: boolean;
   members: readonly WorldMemberSnapshot[];
   onlineUserIds: readonly string[];
   currentUserId: string;
@@ -105,6 +115,11 @@ interface WorldViewportControlsProps {
   onGymPoseUpdate: (pose: GymWorkoutLiveState) => void;
   onGymMinigameComplete: (result: GymMinigameResult) => void;
   onExitGymMinigame: () => void;
+  onBasketballPoseUpdate: (pose: BasketballLivePose) => void;
+  onBasketballLaunchShot: (shot: BasketballShotLaunch) => void;
+  onBasketballCallout: (text: string) => void;
+  onBasketballComplete: (result: BasketballMatchResult) => void;
+  onExitBasketball: () => void;
   onCloseDrawer: () => void;
 }
 
@@ -116,6 +131,7 @@ export function WorldViewportControls({
   menuTab,
   hideMobileControls,
   activeGymMinigame,
+  activeBasketball,
   members,
   onlineUserIds,
   currentUserId,
@@ -151,6 +167,11 @@ export function WorldViewportControls({
   onGymPoseUpdate,
   onGymMinigameComplete,
   onExitGymMinigame,
+  onBasketballPoseUpdate,
+  onBasketballLaunchShot,
+  onBasketballCallout,
+  onBasketballComplete,
+  onExitBasketball,
   onCloseDrawer,
 }: WorldViewportControlsProps) {
   return (
@@ -224,6 +245,16 @@ export function WorldViewportControls({
           onPoseUpdate={onGymPoseUpdate}
           onComplete={onGymMinigameComplete}
           onExit={onExitGymMinigame}
+        />
+      ) : null}
+
+      {activeBasketball ? (
+        <WorldBasketballHud
+          onPoseUpdate={onBasketballPoseUpdate}
+          onLaunchShot={onBasketballLaunchShot}
+          onCallout={onBasketballCallout}
+          onComplete={onBasketballComplete}
+          onExit={onExitBasketball}
         />
       ) : null}
 

@@ -1,4 +1,8 @@
 import type * as THREE from "three";
+import type {
+  BasketballLivePose,
+  BasketballShotLaunch,
+} from "@/lib/world/basketball/kuroko-types";
 import { buildBasketballDistrict } from "@/lib/world/outdoors/district-basketball";
 import { buildCampusAndWaterfrontDistrict } from "@/lib/world/outdoors/district-campus-waterfront";
 import { buildJeepneyDistrict } from "@/lib/world/outdoors/district-jeepney";
@@ -23,6 +27,8 @@ export interface TownDistrictsHandles {
     points: 2 | 3;
     streak: number;
   };
+  syncBasketballMode: (pose: BasketballLivePose | null) => void;
+  launchKurokoShot: (shot: BasketballShotLaunch) => void;
 }
 
 /**
@@ -80,5 +86,7 @@ export function buildTownDistricts(
     applySky,
     animate,
     shootBasketball: basketball.shootBasketball,
+    syncBasketballMode: basketball.syncBasketballMode,
+    launchKurokoShot: basketball.launchKurokoShot,
   };
 }

@@ -13,6 +13,7 @@ import type { DeskLogUpdatePayload } from "@/components/world/world-desk-panel";
 import type { WorldCanvasHandle } from "@/components/world/world-office-canvas";
 import { resolveInteractPanel } from "@/components/world/world-overlays";
 import type { WorldShopActionPayload } from "@/components/world/world-shop-panel";
+import type { BasketballMatchResult } from "@/lib/world/basketball/kuroko-types";
 import type { GymMinigameResult } from "@/lib/world/gym-minigames";
 import { isShopZoneId, type NearbyInteractable } from "@/lib/world/layout";
 import {
@@ -52,6 +53,7 @@ interface UseWorldActionsOptions {
   setMembers: Dispatch<SetStateAction<WorldMemberSnapshot[]>>;
   setCorkboardPosts: Dispatch<SetStateAction<WorldCorkboardPost[]>>;
   setActivePanel: Dispatch<SetStateAction<WorldActivePanel>>;
+  onStartBasketball: () => void;
   setCoffeeCups: Dispatch<SetStateAction<number>>;
   setWishCount: Dispatch<SetStateAction<number>>;
   handleOpenShopCounter: () => boolean;
@@ -83,6 +85,7 @@ export function useWorldActions(options: UseWorldActionsOptions) {
     setMembers,
     setCorkboardPosts,
     setActivePanel,
+    onStartBasketball,
     setCoffeeCups,
     setWishCount,
     handleOpenShopCounter,
@@ -97,6 +100,17 @@ export function useWorldActions(options: UseWorldActionsOptions) {
     broadcastWish,
     logSelf,
   } = options;
+
+  const handleBasketballComplete = useCallback(
+    (result: BasketballMatchResult) => {
+      canvasHandleRef.current?.say(result.speech);
+      broadcastEmote("cheer");
+      broadcastChat(result.speech);
+      broadcastShopAction(result.activityText);
+      logSelf("shop", result.activityText);
+    },
+    [broadcastChat, broadcastEmote, broadcastShopAction, canvasHandleRef, logSelf],
+  );
 
   const handleGymMinigameComplete = useCallback(
     (result: GymMinigameResult) => {
@@ -127,18 +141,8 @@ export function useWorldActions(options: UseWorldActionsOptions) {
   const handleInteract = useCallback(
     (target: NearbyInteractable) => {
       if (!activeShop && target.kind === "zone" && target.id === "basketball-court") {
-        const res = canvasHandleRef.current?.shootBasketball();
-        if (!res) return;
-        const msg = res.made
-          ? `SWISH! +${res.points} pts${res.streak > 1 ? ` · Streak x${res.streak}!` : "!"}`
-          : "Off the rim! Shoot again!";
-        canvasHandleRef.current?.say(msg);
-        broadcastChat(msg);
-        if (res.made) {
-          broadcastEmote("cheer");
-          logSelf("emote", `drained a ${res.points}-pointer at Half-Court`);
-        }
-        playWorldChime(res.made ? 880 : 440);
+        onStartBasketball();
+        playWorldChime(780);
         return;
       }
       if (!activeShop && target.kind === "zone" && isShopZoneId(target.id)) {
@@ -163,12 +167,10 @@ export function useWorldActions(options: UseWorldActionsOptions) {
     },
     [
       activeShop,
-      broadcastChat,
-      broadcastEmote,
       canvasHandleRef,
       enterShopWithTransition,
       handleOpenShopCounter,
-      logSelf,
+      onStartBasketball,
       setActivePanel,
     ],
   );
@@ -275,6 +277,7 @@ export function useWorldActions(options: UseWorldActionsOptions) {
   );
 
   return {
+    handleBasketballComplete,
     handleGymMinigameComplete,
     handleTriggerEmote,
     handleOpenCounter,

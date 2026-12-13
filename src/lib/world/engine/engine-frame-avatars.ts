@@ -91,6 +91,7 @@ export function stepAvatarsAndAmbient(
     isFirstPerson &&
     !ctx.activeShowcase &&
     !ctx.activeWorkoutStation &&
+    !ctx.activeBasketballPose &&
     !ctx.activeStoreVisual?.isPhotoOpMode;
   selfRig.root.visible = !hideSelfForFpv;
   const playerWorldX = ctx.activeInterior ? interiorPlayer.x : to3dX(selfAvatar.x);
@@ -148,6 +149,7 @@ export function stepAvatarsAndAmbient(
     showcaseAnim: ctx.activeShowcase?.anim ?? null,
     showcaseTime: showcaseSec,
     workoutPose: ctx.activeWorkoutPose,
+    basketballPose: !ctx.activeInterior ? ctx.activeBasketballPose : null,
     carryKind: activeCarry,
     storeAction: ctx.activeStoreVisual?.activeAction ?? null,
     storeActionTime: storeActionSec,
@@ -353,6 +355,7 @@ export function stepAvatarsAndAmbient(
       (s.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.48;
     }
 
+    outdoors.syncBasketballMode(ctx.activeBasketballPose);
     outdoors.animate(
       nowSec,
       dt,

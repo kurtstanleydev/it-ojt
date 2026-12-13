@@ -1,3 +1,4 @@
+import { releaseBasketballAudio } from "@/lib/world/sfx-basketball";
 import type { WorldSoundscape } from "@/lib/world/types";
 
 let audioCtx: AudioContext | null = null;
@@ -422,4 +423,5 @@ export function releaseWorldAudio(): void {
     void audioCtx.close().catch(() => {});
   }
   audioCtx = null;
+  releaseBasketballAudio();
 }

@@ -1,3 +1,4 @@
+import { applyBasketballPose } from "@/lib/world/avatar/avatar-pose-basketball";
 import {
   applyEmotePose,
   applyShowcasePose,
@@ -35,6 +36,8 @@ export function updateAvatarPose(
     rightSubCatch,
     emoteCoffeeCup,
     focusHalo,
+    zoneEyeGroup,
+    zoneAuraGroup,
     packGroupRef,
     lanyardCardGroup,
   } = parts;
@@ -77,6 +80,8 @@ export function updateAvatarPose(
   rightLegPivot.rotation.set(0, 0, 0);
   emoteCoffeeCup.visible = false;
   focusHalo.visible = false;
+  zoneEyeGroup.visible = false;
+  zoneAuraGroup.visible = false;
   setAvatarFaceExpression(parts, "neutral");
 
   if (packGroupRef) {
@@ -93,6 +98,12 @@ export function updateAvatarPose(
   // 1. Gym Mini-Game Poses
   if (poseOpts.workoutPose) {
     applyWorkoutPose(parts, poseOpts.workoutPose, poseOpts.nowSec, poseOpts.reducedMotion);
+    return;
+  }
+
+  // 1b. Kuroko Half-Court Basketball Poses & Zone Eye Lightning
+  if (poseOpts.basketballPose) {
+    applyBasketballPose(parts, poseOpts.basketballPose, poseOpts.nowSec, poseOpts.reducedMotion);
     return;
   }
 

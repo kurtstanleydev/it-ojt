@@ -146,7 +146,7 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
   {
     id: "basketball-court",
     label: "Half-Court Basketball",
-    shortHint: "Shoot a 3-Pointer!",
+    shortHint: "Miracle Shootout & Zone",
     rect: { x: 1645, y: 961, w: 220, h: 250 },
     interactPoint: { x: BASKETBALL_COURT_POS.x, y: 1106 },
   },
