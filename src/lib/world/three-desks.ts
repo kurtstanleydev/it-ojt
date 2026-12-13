@@ -1,0 +1,394 @@
+import type * as THREE from "three";
+import { OFFICE_FLOOR_Y } from "@/lib/world/layout";
+import { to3dX, to3dZ } from "@/lib/world/three-room";
+import { createCodeScreenTexture } from "@/lib/world/three-textures";
+import type { WorldDeskSlot, WorldMemberSnapshot } from "@/lib/world/types";
+
+export interface ThreeDesksHandles {
+  interactables: THREE.Object3D[];
+  trophies: THREE.Object3D[];
+  lampShadeMat: THREE.MeshStandardMaterial;
+  highlightRings: Map<string, THREE.Mesh>;
+  balancedDetailGroup: THREE.Group;
+  highDetailGroup: THREE.Group;
+}
+
+export function buildThreeDesks(
+  three: typeof THREE,
+  parent: THREE.Object3D,
+  desks: readonly WorldDeskSlot[],
+  memberById: ReadonlyMap<string, WorldMemberSnapshot>,
+): ThreeDesksHandles {
+  const interactables: THREE.Object3D[] = [];
+  const trophies: THREE.Object3D[] = [];
+  const highlightRings = new Map<string, THREE.Mesh>();
+  const balancedDetailGroup = new three.Group();
+  const highDetailGroup = new three.Group();
+  parent.add(balancedDetailGroup, highDetailGroup);
+
+  // Shared fast Lambert/Standard materials across ALL desks (zero per-desk duplicates!)
+  const oakMat = new three.MeshLambertMaterial({ color: "#DBA976" });
+  const oakTrimMat = new three.MeshLambertMaterial({ color: "#C28B59" });
+  const legMat = new three.MeshLambertMaterial({ color: "#8C5D3C" });
+  const steelMat = new three.MeshStandardMaterial({
+    color: "#334155",
+    metalness: 0.45,
+    roughness: 0.45,
+  });
+  const bezelMat = new three.MeshLambertMaterial({ color: "#1E293B" });
+  const chairMat = new three.MeshLambertMaterial({ color: "#5E8B7E" });
+  const chairTrimMat = new three.MeshLambertMaterial({ color: "#4A7267" });
+  const silverMat = new three.MeshStandardMaterial({
+    color: "#E2E8F0",
+    metalness: 0.45,
+    roughness: 0.35,
+  });
+  const mugMat = new three.MeshLambertMaterial({ color: "#FB7185" });
+  const potMat = new three.MeshLambertMaterial({ color: "#D97757" });
+  const plantMat = new three.MeshLambertMaterial({ color: "#4ADE80" });
+  const plantDarkMat = new three.MeshLambertMaterial({ color: "#22C55E" });
+  const rgbMat = new three.MeshBasicMaterial({ color: "#38BDF8" });
+  const keycapMat = new three.MeshLambertMaterial({ color: "#E2E8F0" });
+  const padMat = new three.MeshLambertMaterial({ color: "#273345" });
+  const mouseMat = new three.MeshLambertMaterial({ color: "#F8FAFC" });
+  const goldMat = new three.MeshStandardMaterial({
+    color: "#FACC15",
+    emissive: "#EAB308",
+    emissiveIntensity: 0.52,
+    metalness: 0.72,
+    roughness: 0.24,
+  });
+  const lampShadeMat = new three.MeshStandardMaterial({
+    color: "#FFF3C4",
+    emissive: "#FFD073",
+    emissiveIntensity: 0.7,
+    roughness: 0.38,
+  });
+
+  const screenClockedInMat = new three.MeshBasicMaterial({
+    map: createCodeScreenTexture(three, "active"),
+  });
+  const screenDoneMat = new three.MeshBasicMaterial({
+    map: createCodeScreenTexture(three, "done"),
+  });
+  const screenOffMat = new three.MeshLambertMaterial({ color: "#1E293B" });
+
+  // Shared detailed workstation geometries!
+  const topGeo = new three.BoxGeometry(2.76, 0.085, 1.26);
+  const apronGeo = new three.BoxGeometry(2.58, 0.06, 1.08);
+  const legGeo = new three.CylinderGeometry(0.052, 0.038, 0.73, 10);
+  const legCrossGeo = new three.BoxGeometry(0.05, 0.05, 1.0);
+  const cableTrayGeo = new three.BoxGeometry(2.1, 0.1, 0.14);
+  const padGeo = new three.BoxGeometry(1.26, 0.016, 0.48);
+  const mouseGeo = new three.SphereGeometry(0.052, 9, 7);
+  const kbBaseGeo = new three.BoxGeometry(0.84, 0.036, 0.28);
+  const kbKeysGeo = new three.BoxGeometry(0.76, 0.022, 0.21);
+
+  // 5-star ergonomic office chair geometries!
+  const stemGeo = new three.CylinderGeometry(0.045, 0.055, 0.34, 10);
+  const starArmGeo = new three.BoxGeometry(0.56, 0.045, 0.065);
+  const wheelGeo = new three.CylinderGeometry(0.036, 0.036, 0.035, 8);
+  const seatGeo = new three.CylinderGeometry(0.36, 0.34, 0.1, 16);
+  const backGeo = new three.BoxGeometry(0.62, 0.56, 0.1);
+  const lumbarGeo = new three.BoxGeometry(0.54, 0.16, 0.12);
+  const chairArmPostGeo = new three.BoxGeometry(0.055, 0.18, 0.055);
+  const chairArmPadGeo = new three.BoxGeometry(0.085, 0.04, 0.38);
+
+  // Laptop, Monitors, PC Tower, Articulated Lamp, Tiered Plant & Sculpted Golden Trophy!
+  const lapBaseGeo = new three.BoxGeometry(0.76, 0.035, 0.52);
+  const lapLidGeo = new three.BoxGeometry(0.76, 0.48, 0.032);
+  const lapScrGeo = new three.PlaneGeometry(0.68, 0.4);
+  const standBaseGeo = new three.CylinderGeometry(0.22, 0.25, 0.03, 12);
+  const standNeckGeo = new three.CylinderGeometry(0.04, 0.05, 0.34, 8);
+  const mon1Geo = new three.BoxGeometry(1.22, 0.68, 0.055);
+  const scr1Geo = new three.PlaneGeometry(1.12, 0.6);
+  const mon2Geo = new three.BoxGeometry(1.06, 0.64, 0.052);
+  const scr2Geo = new three.PlaneGeometry(0.98, 0.56);
+  const pcTowerGeo = new three.BoxGeometry(0.38, 0.64, 0.62);
+  const pcRgbGeo = new three.BoxGeometry(0.035, 0.54, 0.03);
+  const mugGeo = new three.CylinderGeometry(0.085, 0.072, 0.17, 10);
+  const mugHandleGeo = new three.TorusGeometry(0.048, 0.014, 6, 10, Math.PI);
+  const lampBaseGeo = new three.CylinderGeometry(0.12, 0.14, 0.035, 10);
+  const lampStemGeo = new three.CylinderGeometry(0.02, 0.025, 0.32, 7);
+  const lampArmGeo = new three.CylinderGeometry(0.018, 0.018, 0.24, 7);
+  const lampShadeGeo = new three.ConeGeometry(0.16, 0.18, 12);
+  const potGeo = new three.CylinderGeometry(0.11, 0.085, 0.16, 10);
+  const leafGeo = new three.SphereGeometry(0.085, 8, 7);
+  const trophyBaseGeo = new three.CylinderGeometry(0.11, 0.14, 0.08, 10);
+  const trophyCupGeo = new three.CylinderGeometry(0.13, 0.06, 0.2, 12);
+  const trophyStarGeo = new three.OctahedronGeometry(0.09, 0);
+  const ringGeo = new three.RingGeometry(1.45, 1.6, 24);
+  const proxyGeo = new three.BoxGeometry(3.0, 1.7, 2.2);
+  const proxyMat = new three.MeshBasicMaterial({ visible: false });
+
+  const legOffsets: ReadonlyArray<[number, number, number]> = [
+    [-1.2, -0.48, 0.06],
+    [1.2, -0.48, -0.06],
+    [-1.2, 0.48, 0.06],
+    [1.2, 0.48, -0.06],
+  ];
+
+  for (const desk of desks) {
+    const member = desk.memberId ? (memberById.get(desk.memberId) ?? null) : null;
+    const tier = member?.deskTier ?? 0;
+    const cx = to3dX(desk.x + desk.w * 0.5);
+    const cz = to3dZ(desk.y + desk.h * 0.5);
+
+    const group = new three.Group();
+    group.position.set(cx, OFFICE_FLOOR_Y, cz);
+
+    // Chamfered oak desktop + warm underside apron & rear cable tray
+    const top = new three.Mesh(topGeo, oakMat);
+    top.position.y = 0.765;
+    top.castShadow = true;
+    top.receiveShadow = true;
+    group.add(top);
+
+    const apron = new three.Mesh(apronGeo, oakTrimMat);
+    apron.position.y = 0.7;
+    group.add(apron);
+
+    for (const [lx, lz, tilt] of legOffsets) {
+      const leg = new three.Mesh(legGeo, legMat);
+      leg.position.set(lx, 0.365, lz);
+      leg.rotation.z = tilt;
+      leg.castShadow = true;
+      group.add(leg);
+    }
+    for (const sx of [-1.2, 1.2]) {
+      const brace = new three.Mesh(legCrossGeo, legMat);
+      brace.position.set(sx, 0.2, 0);
+      group.add(brace);
+    }
+
+    // Desk mat, mechanical keyboard & sculpted wireless mouse
+    const pad = new three.Mesh(padGeo, padMat);
+    pad.position.set(0.06, 0.816, 0.18);
+    group.add(pad);
+    const mouse = new three.Mesh(mouseGeo, mouseMat);
+    mouse.scale.set(0.84, 0.52, 1.3);
+    mouse.position.set(0.54, 0.834, 0.19);
+    group.add(mouse);
+
+    // Upgraded 5-Star Ergonomic Office Chair!
+    const chair = new three.Group();
+    chair.position.set(0, 0, 0.94);
+    for (let s = 0; s < 3; s += 1) {
+      const star = new three.Mesh(starArmGeo, steelMat);
+      star.position.y = 0.08;
+      star.rotation.y = (Math.PI * s) / 3;
+      chair.add(star);
+    }
+    for (let w = 0; w < 5; w += 1) {
+      const wa = (Math.PI * 2 * w) / 5;
+      const wheel = new three.Mesh(wheelGeo, bezelMat);
+      wheel.position.set(Math.cos(wa) * 0.26, 0.036, Math.sin(wa) * 0.26);
+      wheel.rotation.z = Math.PI / 2;
+      chair.add(wheel);
+    }
+    const baseStem = new three.Mesh(stemGeo, steelMat);
+    baseStem.position.y = 0.24;
+    chair.add(baseStem);
+    const seat = new three.Mesh(seatGeo, chairMat);
+    seat.position.y = 0.45;
+    seat.castShadow = true;
+    chair.add(seat);
+    const back = new three.Mesh(backGeo, chairMat);
+    back.position.set(0, 0.77, 0.28);
+    back.rotation.x = 0.08;
+    back.castShadow = true;
+    chair.add(back);
+    const lumbar = new three.Mesh(lumbarGeo, chairTrimMat);
+    lumbar.position.set(0, 0.68, 0.24);
+    chair.add(lumbar);
+    for (const ax of [-0.34, 0.34]) {
+      const post = new three.Mesh(chairArmPostGeo, steelMat);
+      post.position.set(ax, 0.54, 0.06);
+      chair.add(post);
+      const arm = new three.Mesh(chairArmPadGeo, bezelMat);
+      arm.position.set(ax, 0.64, 0.04);
+      chair.add(arm);
+    }
+    group.add(chair);
+
+    const screenMat =
+      member?.shiftStatus === "clocked_in"
+        ? screenClockedInMat
+        : member?.shiftStatus === "completed"
+          ? screenDoneMat
+          : screenOffMat;
+
+    if (tier === 0) {
+      const lapBase = new three.Mesh(lapBaseGeo, silverMat);
+      lapBase.position.set(0, 0.828, 0.08);
+      group.add(lapBase);
+      const lapLid = new three.Mesh(lapLidGeo, bezelMat);
+      lapLid.position.set(0, 1.05, -0.17);
+      lapLid.rotation.x = -0.16;
+      lapLid.castShadow = true;
+      group.add(lapLid);
+      const lapScreen = new three.Mesh(lapScrGeo, screenMat);
+      lapScreen.position.set(0, 1.05, -0.145);
+      lapScreen.rotation.x = -0.16;
+      group.add(lapScreen);
+    } else if (tier === 1) {
+      const sBase = new three.Mesh(standBaseGeo, steelMat);
+      sBase.position.set(0, 0.822, -0.28);
+      group.add(sBase);
+      const sNeck = new three.Mesh(standNeckGeo, steelMat);
+      sNeck.position.set(0, 0.99, -0.32);
+      sNeck.rotation.x = 0.12;
+      group.add(sNeck);
+      const mon = new three.Mesh(mon1Geo, bezelMat);
+      mon.position.set(0, 1.26, -0.26);
+      mon.castShadow = true;
+      group.add(mon);
+      const scr = new three.Mesh(scr1Geo, screenMat);
+      scr.position.set(0, 1.26, -0.228);
+      group.add(scr);
+      const kb = new three.Mesh(kbBaseGeo, bezelMat);
+      kb.position.set(-0.04, 0.828, 0.17);
+      group.add(kb);
+      const keys = new three.Mesh(kbKeysGeo, keycapMat);
+      keys.position.set(-0.04, 0.85, 0.17);
+      group.add(keys);
+      const mug = new three.Mesh(mugGeo, mugMat);
+      mug.position.set(0.95, 0.895, 0.08);
+      group.add(mug);
+      const mugH = new three.Mesh(mugHandleGeo, mugMat);
+      mugH.rotation.z = -Math.PI / 2;
+      mugH.position.set(1.03, 0.895, 0.08);
+      group.add(mugH);
+    } else {
+      for (const [mx, rotY] of [
+        [-0.58, 0.2],
+        [0.58, -0.2],
+      ] as const) {
+        const monGrp = new three.Group();
+        monGrp.position.set(mx, 1.26, -0.24);
+        monGrp.rotation.y = rotY;
+        const m = new three.Mesh(mon2Geo, bezelMat);
+        m.castShadow = true;
+        monGrp.add(m);
+        const s = new three.Mesh(scr2Geo, screenMat);
+        s.position.z = 0.032;
+        monGrp.add(s);
+        group.add(monGrp);
+      }
+
+      const sBase = new three.Mesh(standBaseGeo, steelMat);
+      sBase.position.set(0, 0.822, -0.32);
+      group.add(sBase);
+      const sNeck = new three.Mesh(standNeckGeo, steelMat);
+      sNeck.position.set(0, 1.0, -0.34);
+      group.add(sNeck);
+
+      const kb = new three.Mesh(kbBaseGeo, bezelMat);
+      kb.position.set(-0.08, 0.828, 0.18);
+      group.add(kb);
+      const keys = new three.Mesh(kbKeysGeo, keycapMat);
+      keys.position.set(-0.08, 0.85, 0.18);
+      group.add(keys);
+
+      // Articulated banker's desk lamp
+      const lBase = new three.Mesh(lampBaseGeo, legMat);
+      lBase.position.set(-1.14, 0.825, -0.32);
+      group.add(lBase);
+      const lStem = new three.Mesh(lampStemGeo, steelMat);
+      lStem.position.set(-1.16, 0.98, -0.35);
+      lStem.rotation.z = -0.18;
+      group.add(lStem);
+      const lArm = new three.Mesh(lampArmGeo, steelMat);
+      lArm.position.set(-1.08, 1.18, -0.28);
+      lArm.rotation.z = -0.65;
+      group.add(lArm);
+      const lampShade = new three.Mesh(lampShadeGeo, lampShadeMat);
+      lampShade.position.set(-1.0, 1.22, -0.24);
+      lampShade.rotation.z = 0.25;
+      group.add(lampShade);
+
+      // Balanced/High detail: under-desk RGB PC tower + cable management tray!
+      const tower = new three.Mesh(pcTowerGeo, bezelMat);
+      tower.position.set(cx + 0.94, OFFICE_FLOOR_Y + 0.32, cz - 0.12);
+      tower.castShadow = true;
+      balancedDetailGroup.add(tower);
+      const rgb = new three.Mesh(pcRgbGeo, rgbMat);
+      rgb.position.set(cx + 0.94, OFFICE_FLOOR_Y + 0.32, cz + 0.2);
+      balancedDetailGroup.add(rgb);
+      const cableTray = new three.Mesh(cableTrayGeo, steelMat);
+      cableTray.position.set(cx, OFFICE_FLOOR_Y + 0.62, cz - 0.45);
+      highDetailGroup.add(cableTray);
+
+      if (tier >= 3) {
+        const pot = new three.Mesh(potGeo, potMat);
+        pot.position.set(-1.08, 0.89, 0.24);
+        group.add(pot);
+        // Sculpted multi-leaf potted succulent
+        for (const [lx, ly, lz, sc] of [
+          [-1.08, 1.04, 0.24, 1.0],
+          [-1.16, 1.0, 0.2, 0.82],
+          [-1.0, 1.0, 0.28, 0.82],
+          [-1.08, 1.0, 0.16, 0.78],
+        ] as const) {
+          const lf = new three.Mesh(leafGeo, lx === -1.08 ? plantMat : plantDarkMat);
+          lf.scale.setScalar(sc);
+          lf.position.set(lx, ly, lz);
+          group.add(lf);
+        }
+      }
+
+      if (tier === 4) {
+        // Sculpted 486h Golden Championship Cup + orbiting top star!
+        const tGrp = new three.Group();
+        tGrp.position.set(1.08, 0.85, 0.14);
+        const tBase = new three.Mesh(trophyBaseGeo, bezelMat);
+        tBase.position.y = 0.04;
+        tGrp.add(tBase);
+        const tCup = new three.Mesh(trophyCupGeo, goldMat);
+        tCup.position.y = 0.18;
+        tCup.castShadow = true;
+        tGrp.add(tCup);
+        const tStar = new three.Mesh(trophyStarGeo, goldMat);
+        tStar.position.y = 0.38;
+        tGrp.add(tStar);
+        group.add(tGrp);
+        trophies.push(tStar);
+      }
+    }
+
+    if (member) {
+      const ring = new three.Mesh(
+        ringGeo,
+        new three.MeshBasicMaterial({
+          color: "#FACC15",
+          transparent: true,
+          opacity: 0,
+          side: three.DoubleSide,
+          depthWrite: false,
+        }),
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(0, 0.025, 0.25);
+      group.add(ring);
+      highlightRings.set(member.id, ring);
+
+      const proxy = new three.Mesh(proxyGeo, proxyMat);
+      proxy.position.set(cx, OFFICE_FLOOR_Y + 0.85, cz + 0.25);
+      proxy.userData.interactKind = "desk";
+      proxy.userData.interactId = member.id;
+      parent.add(proxy);
+      interactables.push(proxy);
+    }
+
+    parent.add(group);
+  }
+
+  return {
+    interactables,
+    trophies,
+    lampShadeMat,
+    highlightRings,
+    balancedDetailGroup,
+    highDetailGroup,
+  };
+}

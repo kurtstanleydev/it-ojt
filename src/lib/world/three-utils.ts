@@ -1,0 +1,97 @@
+import type * as THREE from "three";
+
+/** Shared lightweight invisible click/hover raycast proxy box. */
+export function makeHitProxy(
+  three: typeof THREE,
+  key: "interactKind" | "interiorKind",
+  kind: string,
+  idKey: "interactId" | "interiorId",
+  id: string,
+  w: number,
+  h: number,
+  d: number,
+  x: number,
+  y: number,
+  z: number,
+): THREE.Mesh {
+  const proxy = new three.Mesh(
+    new three.BoxGeometry(w, h, d),
+    new three.MeshBasicMaterial({ visible: false }),
+  );
+  proxy.position.set(x, y, z);
+  proxy.userData[key] = kind;
+  proxy.userData[idKey] = id;
+  return proxy;
+}
+
+/** 6-face BoxGeometry material array so artwork renders cleanly on one face without edge stretching. */
+export function makeFaceBox(
+  three: typeof THREE,
+  w: number,
+  h: number,
+  d: number,
+  faceMat: THREE.Material,
+  frameMat: THREE.Material,
+  faceIndex: 0 | 2 | 4 = 4,
+): THREE.Mesh {
+  const mats: THREE.Material[] = [
+    frameMat,
+    frameMat,
+    frameMat,
+    frameMat,
+    frameMat,
+    frameMat,
+  ];
+  mats[faceIndex] = faceMat;
+  return new three.Mesh(new three.BoxGeometry(w, h, d), mats);
+}
+
+/** Backlit front-facing sign box using a 6-face material array. */
+export function makeFrontSignBox(
+  three: typeof THREE,
+  w: number,
+  h: number,
+  d: number,
+  signTex: THREE.CanvasTexture,
+  frameMat: THREE.Material,
+  emissiveIntensity = 0.28,
+): THREE.Mesh {
+  const faceMat = new three.MeshStandardMaterial({
+    map: signTex,
+    emissive: "#FFFFFF",
+    emissiveMap: signTex,
+    emissiveIntensity,
+    roughness: 0.4,
+  });
+  return makeFaceBox(three, w, h, d, faceMat, frameMat, 4);
+}
+
+/** Exhaustively disposes all unique geometries, materials & textures under an Object3D tree. */
+export function disposeObject3DTree(
+  three: typeof THREE,
+  root: THREE.Object3D,
+  clearChildren = true,
+): void {
+  const geos = new Set<THREE.BufferGeometry>();
+  const mats = new Set<THREE.Material>();
+  const texs = new Set<THREE.Texture>();
+
+  root.traverse((obj) => {
+    if (obj instanceof three.Mesh) {
+      geos.add(obj.geometry);
+      const list = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of list) {
+        mats.add(m);
+        if ("map" in m && m.map instanceof three.Texture) texs.add(m.map);
+        if ("emissiveMap" in m && m.emissiveMap instanceof three.Texture) {
+          texs.add(m.emissiveMap);
+        }
+      }
+    }
+  });
+
+  if (clearChildren) root.clear();
+  for (const t of texs) t.dispose();
+  for (const m of mats) m.dispose();
+  for (const g of geos) g.dispose();
+}
