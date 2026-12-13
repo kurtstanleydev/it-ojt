@@ -33,7 +33,7 @@ import type {
   ShopInteriorStation,
 } from "@/lib/world/three-shop-interiors";
 import type {
-  GymWorkoutLiveState,
+  StoreLiveVisualState,
   WorldGraphicsQuality,
 } from "@/lib/world/types";
 
@@ -42,7 +42,7 @@ export const SEVEN_EVELYN_META = {
   title: "Seven Evelyn",
   keeperName: "Kuya Jun",
   greeting:
-    "Good day po! Grab a Busog Meal here, or try the Slurpee bar, Siopao steamer, City Café, CLiQQ kiosk & scanner!",
+    "Good day po! Browse the aisles, swirl a Slurpee, brew City Café, use CLiQQ or the ATM, then check out here & dine!",
 };
 
 export const SEVEN_EVELYN_CAMERA_CONFIG = {
@@ -100,17 +100,17 @@ export function buildSevenEvelynLayoutData(): {
     {
       id: "shop-counter",
       kind: "counter",
-      label: `Order from ${SEVEN_EVELYN_META.keeperName}`,
-      hint: "24/7 Menu & Stations",
-      interactX: 0,
+      label: `Checkout with ${SEVEN_EVELYN_META.keeperName}`,
+      hint: "Scan & Pay",
+      interactX: 0.65,
       interactZ: -3.65,
     },
     {
       id: "sev-slurpee-station",
-      kind: "workout",
-      minigameId: "sev-slurpee",
-      label: "Slurpee Mountain Swirl",
-      hint: "Hold & Release Dome",
+      kind: "experience",
+      experienceAction: "sev-slurpee",
+      label: "Slurpee & Big Gulp Bar",
+      hint: "Self-Serve Freeze",
       interactX: -6.35,
       interactZ: -3.95,
       actionX: -6.35,
@@ -121,10 +121,10 @@ export function buildSevenEvelynLayoutData(): {
     },
     {
       id: "sev-siopao-station",
-      kind: "workout",
-      minigameId: "sev-siopao",
-      label: "Siopao Steamer Grab",
-      hint: "5-Bun Steam Timing",
+      kind: "experience",
+      experienceAction: "sev-siopao",
+      label: "Siopao Steamer & Big Bite",
+      hint: "Hot Food Counter",
       interactX: -2.25,
       interactZ: -3.85,
       actionX: -2.25,
@@ -134,25 +134,11 @@ export function buildSevenEvelynLayoutData(): {
       unseatZ: -3.65,
     },
     {
-      id: "sev-checkout-station",
-      kind: "workout",
-      minigameId: "sev-checkout",
-      label: "Barcode Scanner Rush",
-      hint: "L/R Laser Beep Rhythm",
-      interactX: 2.05,
-      interactZ: -3.85,
-      actionX: 2.05,
-      actionZ: -4.02,
-      actionYaw: Math.PI,
-      unseatX: 2.05,
-      unseatZ: -3.65,
-    },
-    {
       id: "sev-citycafe-station",
-      kind: "workout",
-      minigameId: "sev-citycafe",
-      label: "City Café Foam Froth",
-      hint: "Espresso Steam Pace",
+      kind: "experience",
+      experienceAction: "sev-citycafe",
+      label: "City Café Espresso Bar",
+      hint: "Brew Fresh Coffee",
       interactX: 6.15,
       interactZ: -3.95,
       actionX: 6.15,
@@ -162,11 +148,52 @@ export function buildSevenEvelynLayoutData(): {
       unseatZ: -3.85,
     },
     {
+      id: "sev-microwave-station",
+      kind: "experience",
+      experienceAction: "sev-microwave",
+      label: "Busog Meal Microwave",
+      hint: "Reheat Meal Hot",
+      interactX: 8.0,
+      interactZ: -3.95,
+      actionX: 8.0,
+      actionZ: -4.22,
+      actionYaw: Math.PI,
+      unseatX: 8.0,
+      unseatZ: -3.85,
+    },
+    {
+      id: "sev-snacks-station",
+      kind: "experience",
+      experienceAction: "sev-aisle",
+      label: "Snack & Noodle Aisle",
+      hint: "Add to Basket",
+      interactX: -5.08,
+      interactZ: -0.15,
+    },
+    {
+      id: "sev-fresh-station",
+      kind: "experience",
+      experienceAction: "sev-fresh",
+      label: "Fresh Busog Meals",
+      hint: "Grab & Go Island",
+      interactX: 0.95,
+      interactZ: -0.15,
+    },
+    {
+      id: "sev-chiller-station",
+      kind: "experience",
+      experienceAction: "sev-chiller",
+      label: "2°C Cold Beverage Chiller",
+      hint: "Chilled Drinks",
+      interactX: 6.85,
+      interactZ: -0.05,
+    },
+    {
       id: "sev-cliqq-station",
-      kind: "workout",
-      minigameId: "sev-cliqq",
-      label: "CLiQQ Bills & Load Rush",
-      hint: "24/7 Kiosk Combo",
+      kind: "experience",
+      experienceAction: "sev-cliqq",
+      label: "CLiQQ Bills & E-Load",
+      hint: "Print Payment Slip",
       interactX: -7.05,
       interactZ: 3.75,
       actionX: -7.28,
@@ -176,18 +203,27 @@ export function buildSevenEvelynLayoutData(): {
       unseatZ: 3.75,
     },
     {
-      id: "sev-restock-station",
-      kind: "workout",
-      minigameId: "sev-restock",
-      label: "Midnight Chiller Balance",
-      hint: "Balance Cold Crate",
-      interactX: 6.85,
-      interactZ: -0.05,
-      actionX: 6.85,
-      actionZ: -0.05,
+      id: "sev-atm-station",
+      kind: "experience",
+      experienceAction: "sev-atm",
+      label: "24/7 Bank ATM",
+      hint: "Withdraw Cash",
+      interactX: -7.05,
+      interactZ: 5.15,
+      actionX: -7.28,
+      actionZ: 5.15,
       actionYaw: -Math.PI * 0.5,
-      unseatX: 6.35,
-      unseatZ: -0.05,
+      unseatX: -6.95,
+      unseatZ: 5.15,
+    },
+    {
+      id: "sev-claygo-station",
+      kind: "experience",
+      experienceAction: "sev-claygo",
+      label: "CLAYGO Trash & Trays",
+      hint: "Clean As You Go",
+      interactX: 2.85,
+      interactZ: 4.72,
     },
     {
       id: "sev-table-north",
@@ -199,6 +235,9 @@ export function buildSevenEvelynLayoutData(): {
       seatX: 4.55,
       seatZ: 2.74,
       seatYaw: 0,
+      tableX: 4.55,
+      tableY: 0.79,
+      tableZ: 3.38,
       unseatX: 4.55,
       unseatZ: 2.25,
     },
@@ -212,6 +251,9 @@ export function buildSevenEvelynLayoutData(): {
       seatX: 4.55,
       seatZ: 4.56,
       seatYaw: Math.PI,
+      tableX: 4.55,
+      tableY: 0.79,
+      tableZ: 3.92,
       unseatX: 4.55,
       unseatZ: 5.05,
     },
@@ -225,6 +267,9 @@ export function buildSevenEvelynLayoutData(): {
       seatX: 7.42,
       seatZ: 4.35,
       seatYaw: Math.PI * 0.5,
+      tableX: 8.18,
+      tableY: 0.86,
+      tableZ: 4.35,
       unseatX: 6.65,
       unseatZ: 4.35,
     },
@@ -252,7 +297,7 @@ export function buildSevenEvelynInterior(
 
   const proxyKit = createHitProxyKit(three);
   const makeProxy = (
-    kind: "counter" | "seat" | "exit" | "workout",
+    kind: "counter" | "seat" | "exit" | "experience",
     id: string,
     w: number,
     h: number,
@@ -497,7 +542,7 @@ export function buildSevenEvelynInterior(
     hotdogRollers.push(dog);
   }
 
-  const siopaoProxy = makeProxy("workout", "sev-siopao-station", 1.85, 2.0, 1.5, -2.0, 1.0, -4.92);
+  const siopaoProxy = makeProxy("experience", "sev-siopao-station", 1.85, 2.0, 1.5, -2.0, 1.0, -4.92);
   root.add(siopaoProxy);
   interactables.push(siopaoProxy);
 
@@ -521,10 +566,6 @@ export function buildSevenEvelynInterior(
   scanItem.position.set(2.05, 1.26, -4.92);
   root.add(scanItem);
 
-  const checkoutProxy = makeProxy("workout", "sev-checkout-station", 1.9, 1.8, 1.5, 2.05, 0.95, -4.92);
-  root.add(checkoutProxy);
-  interactables.push(checkoutProxy);
-
   // Backlit Overhead 24/7 Survival Menu Board on North Wall
   const sevMenuTex = createShopBoardTexture(three, {
     header: "7 EVELYN · 24/7 SURVIVAL",
@@ -544,7 +585,7 @@ export function buildSevenEvelynInterior(
   sevBoard.position.set(0, 2.45, -halfD + 0.12);
   root.add(sevBoard);
 
-  const counterProxy = makeProxy("counter", "shop-counter", 2.4, 2.4, 2.35, 0, 1.2, -5.2);
+  const counterProxy = makeProxy("counter", "shop-counter", 4.1, 2.4, 2.35, 1.05, 1.2, -5.2);
   root.add(counterProxy);
   interactables.push(counterProxy);
 
@@ -591,14 +632,19 @@ export function buildSevenEvelynInterior(
   slurpeeLever.add(leverKnob);
   root.add(slurpeeLever);
 
-  const slurpeeStream = new three.Mesh(new three.CylinderGeometry(0.022, 0.028, 0.32, 8), cyanGlowMat);
+  const slurpeeStreamMat = new three.MeshBasicMaterial({ color: "#38BDF8" });
+  const slurpeeStream = new three.Mesh(
+    new three.CylinderGeometry(0.022, 0.028, 0.32, 8),
+    slurpeeStreamMat,
+  );
   slurpeeStream.position.set(-6.35, 1.32, -4.94);
   slurpeeStream.visible = false;
   root.add(slurpeeStream);
   const slurpeeCup = new three.Mesh(new three.CylinderGeometry(0.095, 0.072, 0.2, 12), whiteMat);
   slurpeeCup.position.set(-6.35, 1.18, -4.94);
   root.add(slurpeeCup);
-  const slurpeeSwirl = new three.Mesh(new three.ConeGeometry(0.088, 0.22, 12), cyanGlowMat);
+  const slurpeeSwirlMat = new three.MeshBasicMaterial({ color: "#38BDF8" });
+  const slurpeeSwirl = new three.Mesh(new three.ConeGeometry(0.088, 0.22, 12), slurpeeSwirlMat);
   slurpeeSwirl.position.set(-6.35, 1.28, -4.94);
   slurpeeSwirl.scale.set(0.1, 0.1, 0.1);
   root.add(slurpeeSwirl);
@@ -621,7 +667,7 @@ export function buildSevenEvelynInterior(
   slurpeeSign.position.set(-6.45, 2.78, -halfD + 0.12);
   root.add(slurpeeSign);
 
-  const slurpeeProxy = makeProxy("workout", "sev-slurpee-station", 2.8, 2.2, 1.8, -6.35, 1.1, -5.25);
+  const slurpeeProxy = makeProxy("experience", "sev-slurpee-station", 2.8, 2.2, 1.8, -6.35, 1.1, -5.25);
   root.add(slurpeeProxy);
   interactables.push(slurpeeProxy);
 
@@ -658,12 +704,13 @@ export function buildSevenEvelynInterior(
   cafePressureBar.position.set(6.15, 1.84, -5.04);
   root.add(cafePressureBar);
 
-  // Twin Commercial Busog Meal Microwaves (8.05, -5.42) with Glowing Amber Windows!
+  // Twin Commercial Busog Meal Microwaves (8.05, -5.42) with Live Glowing Reheat Window!
   const microBody = new three.Mesh(new three.BoxGeometry(1.06, 0.64, 0.72), whiteMat);
   microBody.position.set(8.05, 1.4, -5.42);
   microBody.castShadow = true;
   root.add(microBody);
-  const microWin = new three.Mesh(new three.PlaneGeometry(0.66, 0.38), amberGlowMat);
+  const microWinMat = new three.MeshBasicMaterial({ color: "#475569" });
+  const microWin = new three.Mesh(new three.PlaneGeometry(0.66, 0.38), microWinMat);
   microWin.position.set(7.94, 1.42, -5.05);
   root.add(microWin);
 
@@ -685,9 +732,10 @@ export function buildSevenEvelynInterior(
   cafeBoard.position.set(6.45, 2.78, -halfD + 0.12);
   root.add(cafeBoard);
 
-  const cafeProxy = makeProxy("workout", "sev-citycafe-station", 2.8, 2.2, 1.8, 6.15, 1.1, -5.25);
-  root.add(cafeProxy);
-  interactables.push(cafeProxy);
+  const cafeProxy = makeProxy("experience", "sev-citycafe-station", 2.1, 2.2, 1.8, 6.0, 1.1, -5.25);
+  const microProxy = makeProxy("experience", "sev-microwave-station", 1.5, 2.0, 1.8, 8.0, 1.0, -5.25);
+  root.add(cafeProxy, microProxy);
+  interactables.push(cafeProxy, microProxy);
 
   // 6. WEST WING: 2 Double-Sided Retail Snack Gondolas with 48 Instanced Snack Packs (1 draw call!)
   const gondolaGeo = new three.BoxGeometry(1.04, 1.68, 3.8);
@@ -729,6 +777,11 @@ export function buildSevenEvelynInterior(
   if (snackInst.instanceColor) snackInst.instanceColor.needsUpdate = true;
   root.add(snackInst);
 
+  const snacksProxyA = makeProxy("experience", "sev-snacks-station", 1.3, 1.8, 3.9, -6.6, 0.9, -0.15);
+  const snacksProxyB = makeProxy("experience", "sev-snacks-station", 1.3, 1.8, 3.9, -3.55, 0.9, -0.15);
+  root.add(snacksProxyA, snacksProxyB);
+  interactables.push(snacksProxyA, snacksProxyB);
+
   // 7. SOUTH-WEST: CLiQQ Self-Service Kiosk (-8.2, 3.75) + 24/7 Bank ATM (-8.2, 5.15) facing East!
   const cliqqBody = new three.Mesh(new three.BoxGeometry(0.76, 1.88, 0.86), sevGreen);
   cliqqBody.position.set(-8.2, 0.94, 3.75);
@@ -765,7 +818,7 @@ export function buildSevenEvelynInterior(
   cliqqSlip.visible = false;
   root.add(cliqqSlip);
 
-  const cliqqProxy = makeProxy("workout", "sev-cliqq-station", 1.3, 2.0, 1.2, -8.0, 1.0, 3.75);
+  const cliqqProxy = makeProxy("experience", "sev-cliqq-station", 1.3, 2.0, 1.2, -8.0, 1.0, 3.75);
   root.add(cliqqProxy);
   interactables.push(cliqqProxy);
 
@@ -778,6 +831,9 @@ export function buildSevenEvelynInterior(
   atmScr.rotation.y = Math.PI / 2;
   atmScr.position.set(-7.8, 1.32, 5.15);
   root.add(atmScr);
+  const atmProxy = makeProxy("experience", "sev-atm-station", 1.3, 2.0, 1.2, -8.0, 1.0, 5.15);
+  root.add(atmProxy);
+  interactables.push(atmProxy);
 
   // 8. CENTER-EAST: Fresh Grab-and-Go Ready-to-Eat Island (2.45, -0.15) with 16 Instanced Busog Meals!
   const islandBase = new three.Mesh(new three.BoxGeometry(1.64, 0.96, 2.38), darkMat);
@@ -809,6 +865,10 @@ export function buildSevenEvelynInterior(
   if (mealInst.instanceColor) mealInst.instanceColor.needsUpdate = true;
   root.add(mealInst);
 
+  const freshProxy = makeProxy("experience", "sev-fresh-station", 1.9, 1.3, 2.6, 2.45, 0.65, -0.15);
+  root.add(freshProxy);
+  interactables.push(freshProxy);
+
   // 9. EAST WALL: 6-Bay Illuminated Cold Beverage Chiller Wall (8.45, -0.05)
   const chillerTex = createSevenChillerTexture(three, anisotropy);
   const chillerBox = new three.Mesh(new three.BoxGeometry(1.06, 2.55, 4.78), darkMat);
@@ -833,9 +893,9 @@ export function buildSevenEvelynInterior(
   chillerGlow.position.set(7.1, 0.016, -0.05);
   highGroup.add(chillerGlow);
 
-  const restockProxy = makeProxy("workout", "sev-restock-station", 1.8, 2.4, 4.8, 7.6, 1.2, -0.05);
-  root.add(restockProxy);
-  interactables.push(restockProxy);
+  const chillerProxy = makeProxy("experience", "sev-chiller-station", 1.8, 2.4, 4.8, 7.6, 1.2, -0.05);
+  root.add(chillerProxy);
+  interactables.push(chillerProxy);
 
   // 10. SOUTH-EAST: Communal Oak Study/Dining Table + Window Bar + CLAYGO Station (3 Sittable Seats!)
   const commTable = new three.Mesh(new three.BoxGeometry(2.36, 0.09, 0.98), oakMat);
@@ -891,6 +951,9 @@ export function buildSevenEvelynInterior(
   const claygoTop = new three.Mesh(new three.BoxGeometry(0.88, 0.1, 0.62), sevOrange);
   claygoTop.position.set(2.85, 1.0, 5.55);
   root.add(claygoTop);
+  const claygoProxy = makeProxy("experience", "sev-claygo-station", 1.2, 1.3, 1.0, 2.85, 0.65, 5.55);
+  root.add(claygoProxy);
+  interactables.push(claygoProxy);
 
   // 11. OVERHEAD FLAGSHIP ARCHITECTURE (Instanced Oak Baffles + High-Tier Linear Cool LED Strips!)
   const baffleInst = new three.InstancedMesh(
@@ -927,9 +990,11 @@ export function buildSevenEvelynInterior(
   );
 
   let activeQuality: WorldGraphicsQuality = "balanced";
-  let lastImpactSeq = 0;
-  let cliqqFlash = 0;
+  let lastActionSeq = 0;
+  let slurpeeTimer = 0;
+  let cafeTimer = 0;
   let scanFlash = 0;
+  let cliqqFlash = 0;
 
   function setQuality(quality: WorldGraphicsQuality) {
     activeQuality = quality;
@@ -937,66 +1002,60 @@ export function buildSevenEvelynInterior(
     highGroup.visible = quality === "high";
   }
 
-  function applyWorkoutPose(workout: GymWorkoutLiveState | null, dt: number) {
-    if (!workout) {
-      slurpeeLever.rotation.x += (0 - slurpeeLever.rotation.x) * Math.min(1, dt * 12);
-      slurpeeStream.visible = false;
-      slurpeeSwirl.scale.set(0.1, 0.1, 0.1);
-      activeSiopao.position.y += (1.34 - activeSiopao.position.y) * Math.min(1, dt * 10);
-      steamerLid.position.y += (1.84 - steamerLid.position.y) * Math.min(1, dt * 10);
-      cafeFoam.scale.set(0.6, 0.35, 0.6);
-      cafePressureBar.scale.x = 1;
-      cliqqFlash = Math.max(0, cliqqFlash - dt * 4);
-      cliqqPulseMat.opacity = cliqqFlash * 0.42;
-      cliqqSlip.visible = false;
-      scanFlash = Math.max(0, scanFlash - dt * 5);
-      scanLaserMat.opacity = scanFlash * 0.72;
-      scanItem.position.x += (2.05 - scanItem.position.x) * Math.min(1, dt * 10);
-      lastImpactSeq = 0;
-      return;
+  function applyStoreVisual(visual: StoreLiveVisualState | null, dt: number) {
+    if (visual && visual.actionSeq !== lastActionSeq) {
+      lastActionSeq = visual.actionSeq;
+      if (visual.activeAction === "dispense-slurpee") slurpeeTimer = 1.0;
+      if (visual.activeAction === "brew-cafe") cafeTimer = 1.0;
+      if (visual.activeAction === "checkout-scan") scanFlash = 1.0;
+      if (visual.activeAction === "microwave") cliqqFlash = 0.6;
     }
 
-    if (workout.kind === "sev-slurpee") {
-      // Slurpee Mountain Swirl: handle pulls forward, cyan freeze stream pours & dome swirl grows!
-      const fill = Math.max(0, Math.min(1, workout.phase));
+    // Live 3D Slurpee Dispenser Lever, Colored Stream & Growing Swirl!
+    if (slurpeeTimer > 0) {
+      slurpeeTimer = Math.max(0, slurpeeTimer - dt * 1.15);
+      const fill = Math.sin(slurpeeTimer * Math.PI);
+      const hex = visual?.slurpeeColorHex || "#38BDF8";
+      slurpeeStreamMat.color.set(hex);
+      slurpeeSwirlMat.color.set(hex);
       slurpeeLever.rotation.x = fill * 0.62;
-      slurpeeStream.visible = fill > 0.05;
-      const swirlScale = 0.2 + fill * 1.05;
-      slurpeeSwirl.scale.set(swirlScale, swirlScale, swirlScale);
-      slurpeeSwirl.position.y = 1.28 + fill * 0.12;
-      for (const p of augerSpins) p.rotation.y += dt * (4 + fill * 12);
-    } else if (workout.kind === "sev-siopao") {
-      // Siopao Steamer Grab: steamer lid opens & piping-hot stamped Asado bun lifts out cleanly!
-      const lift = Math.max(0, Math.min(1, workout.phase));
-      steamerLid.position.y = 1.84 + lift * 0.24;
-      activeSiopao.position.y = 1.34 + lift * 0.56;
-    } else if (workout.kind === "sev-citycafe") {
-      // City Café Foam Froth: creamy froth puffs upward & pressure gauge tracks steam power!
-      const steam = Math.max(0, Math.min(1, workout.intensity));
-      const foamS = 0.65 + steam * 0.85;
-      cafeFoam.scale.set(foamS, 0.4 + steam * 0.65, foamS);
-      cafeFoam.position.y = 1.27 + steam * 0.04;
-      cafePressureBar.scale.x = Math.max(0.15, steam * 1.1);
-    } else if (workout.kind === "sev-cliqq") {
-      if (workout.impactSeq !== lastImpactSeq) {
-        lastImpactSeq = workout.impactSeq;
-        cliqqFlash = 1;
-      }
-      cliqqFlash = Math.max(0, cliqqFlash - dt * 4.5);
-      cliqqPulseMat.opacity = cliqqFlash * 0.45;
-      cliqqSlip.visible = workout.impactSeq > 0;
-      cliqqSlip.position.y = 0.66 - Math.min(0.14, (workout.impactSeq % 4) * 0.035);
-    } else if (workout.kind === "sev-checkout") {
-      if (workout.impactSeq !== lastImpactSeq) {
-        lastImpactSeq = workout.impactSeq;
-        scanFlash = 1;
-      }
-      scanFlash = Math.max(0, scanFlash - dt * 5.2);
-      scanLaserMat.opacity = scanFlash * 0.78;
-      const slideX = 2.05 + workout.side * (0.42 - workout.phase * 0.42);
-      scanItem.position.x += (slideX - scanItem.position.x) * Math.min(1, dt * 16);
-      scanItem.rotation.y += dt * 4;
+      slurpeeStream.visible = fill > 0.14;
+      const s = 0.25 + (1 - slurpeeTimer) * 0.95;
+      slurpeeSwirl.scale.set(s, s, s);
+      slurpeeSwirl.position.y = 1.28 + (1 - slurpeeTimer) * 0.12;
+      for (const p of augerSpins) p.rotation.y += dt * 10;
+    } else {
+      slurpeeLever.rotation.x += (0 - slurpeeLever.rotation.x) * Math.min(1, dt * 10);
+      slurpeeStream.visible = false;
+      slurpeeSwirl.scale.set(0.1, 0.1, 0.1);
     }
+
+    // Live 3D City Café Espresso Steam & Foam!
+    if (cafeTimer > 0) {
+      cafeTimer = Math.max(0, cafeTimer - dt * 0.95);
+      const foamP = 1 - cafeTimer;
+      cafeFoam.scale.set(0.7 + foamP * 0.65, 0.4 + foamP * 0.55, 0.7 + foamP * 0.65);
+      cafePressureBar.scale.x = 0.4 + Math.sin(foamP * Math.PI) * 0.85;
+    } else {
+      cafeFoam.scale.set(0.6, 0.35, 0.6);
+      cafePressureBar.scale.x = 1;
+    }
+
+    // Live 3D Busog Meal Commercial Microwave Glowing Amber Window!
+    if (visual?.isMicrowaving) {
+      microWinMat.color.set("#FDBA74");
+    } else {
+      microWinMat.color.set("#475569");
+    }
+
+    // Checkout Red Barcode Scanner Flash & CLiQQ Kiosk Pulse!
+    scanFlash = Math.max(0, scanFlash - dt * 3.2);
+    scanLaserMat.opacity = scanFlash * 0.82;
+    if (scanFlash > 0.05) scanItem.rotation.y += dt * 8;
+
+    cliqqFlash = Math.max(0, cliqqFlash - dt * 3.0);
+    cliqqPulseMat.opacity = cliqqFlash * 0.42;
+    cliqqSlip.visible = cliqqFlash > 0.05;
   }
 
   function animate(
@@ -1028,6 +1087,8 @@ export function buildSevenEvelynInterior(
     if (!reducedMotion && activeQuality !== "eco") {
       for (const p of augerSpins) p.rotation.y += dt * 1.4;
       for (const dog of hotdogRollers) dog.rotation.x += dt * 0.9;
+      steamerLid.position.y = 1.84 + Math.sin(nowSec * 1.8) * 0.008;
+      activeSiopao.position.y = 1.34;
     }
   }
 
@@ -1059,7 +1120,7 @@ export function buildSevenEvelynInterior(
     hemiIntensity: 1.2,
     sunIntensity: 1.12,
     setQuality,
-    applyWorkoutPose,
+    applyStoreVisual,
     animate,
     dispose,
   };

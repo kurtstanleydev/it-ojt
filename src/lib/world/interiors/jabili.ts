@@ -35,7 +35,7 @@ import type {
   ShopInteriorStation,
 } from "@/lib/world/three-shop-interiors";
 import type {
-  GymWorkoutLiveState,
+  StoreLiveVisualState,
   WorldGraphicsQuality,
 } from "@/lib/world/types";
 
@@ -44,7 +44,7 @@ export const JABILI_META = {
   title: "Jabili",
   keeperName: "Chef Bee",
   greeting:
-    "Welcome to Jabili! Order Chickenjoy here, or hop onto the fryer, grill, gravy bar, kiosk, or mascot stage!",
+    "Welcome to Jabili! Order at the Self-Order Kiosk or Counter, pump Unli Gravy, dine in a booth, and snap a photo with Jabili Bee!",
 };
 
 export const JABILI_CAMERA_CONFIG = {
@@ -109,44 +109,28 @@ export function buildJabiliLayoutData(): {
       id: "shop-counter",
       kind: "counter",
       label: `Order from ${JABILI_META.keeperName}`,
-      hint: "Menu & Stations",
-      interactX: 0,
+      hint: "Counter Order",
+      interactX: -0.85,
       interactZ: -3.65,
     },
     {
-      id: "jabili-fryer-station",
-      kind: "workout",
-      minigameId: "jabili-fryer",
-      label: "Chickenjoy Fryer Drop",
-      hint: "5-Batch Crisp Mini-Game",
-      interactX: -6.35,
-      interactZ: -3.95,
-      actionX: -6.35,
-      actionZ: -4.25,
+      id: "jabili-claim-station",
+      kind: "experience",
+      experienceAction: "jabili-claim",
+      label: "Order Claim Counter",
+      hint: "Pick Up Food Tray",
+      interactX: 1.85,
+      interactZ: -3.65,
+      actionX: 1.85,
+      actionZ: -3.85,
       actionYaw: Math.PI,
-      unseatX: -6.35,
-      unseatZ: -3.85,
-    },
-    {
-      id: "jabili-grill-station",
-      kind: "workout",
-      minigameId: "jabili-burger",
-      label: "Yumburger Grill Flip",
-      hint: "L/R Spatula Rhythm",
-      interactX: 6.1,
-      interactZ: -3.95,
-      actionX: 6.1,
-      actionZ: -4.25,
-      actionYaw: Math.PI,
-      unseatX: 6.1,
-      unseatZ: -3.85,
     },
     {
       id: "jabili-kiosk-station",
-      kind: "workout",
-      minigameId: "jabili-kiosk",
-      label: "Self-Order Rush",
-      hint: "Touchscreen Combo",
+      kind: "experience",
+      experienceAction: "jabili-kiosk",
+      label: "Self-Order Kiosk",
+      hint: "Touchscreen Menu",
       interactX: -2.65,
       interactZ: 2.15,
       actionX: -2.65,
@@ -157,10 +141,10 @@ export function buildJabiliLayoutData(): {
     },
     {
       id: "jabili-gravy-station",
-      kind: "workout",
-      minigameId: "jabili-gravy",
-      label: "Unli Gravy Pour",
-      hint: "Hold & Release Pour",
+      kind: "experience",
+      experienceAction: "jabili-gravy",
+      label: "Unli Gravy & CLAYGO",
+      hint: "Pump Gravy / Return Tray",
       interactX: 2.65,
       interactZ: 2.15,
       actionX: 2.65,
@@ -170,25 +154,11 @@ export function buildJabiliLayoutData(): {
       unseatZ: 2.35,
     },
     {
-      id: "jabili-tray-station",
-      kind: "workout",
-      minigameId: "jabili-tray",
-      label: "Tray Balance Delivery",
-      hint: "Balance Feast Tray",
-      interactX: 0,
-      interactZ: -1.35,
-      actionX: 0,
-      actionZ: -1.35,
-      actionYaw: 0,
-      unseatX: 0,
-      unseatZ: -0.75,
-    },
-    {
       id: "jabili-mascot-station",
-      kind: "workout",
-      minigameId: "jabili-mascot",
-      label: "Jabili Bee Dance-Off",
-      hint: "Mascot Rhythm Stage",
+      kind: "experience",
+      experienceAction: "jabili-photo",
+      label: "Jabili Bee Photo-Op",
+      hint: "Pose & Snap Photo",
       interactX: 5.55,
       interactZ: -1.15,
       actionX: 5.85,
@@ -196,6 +166,15 @@ export function buildJabiliLayoutData(): {
       actionYaw: 0,
       unseatX: 5.45,
       unseatZ: -0.55,
+    },
+    {
+      id: "jabili-kitchen-window",
+      kind: "experience",
+      experienceAction: "jabili-kitchen",
+      label: "Open Kitchen Pass",
+      hint: "Fresh Chickenjoy & Pies",
+      interactX: -6.35,
+      interactZ: -3.95,
     },
     {
       id: "jabili-booth-1",
@@ -207,6 +186,9 @@ export function buildJabiliLayoutData(): {
       seatX: -7.25,
       seatZ: -2.14,
       seatYaw: 0,
+      tableX: -7.25,
+      tableY: 0.78,
+      tableZ: -1.52,
       unseatX: -5.75,
       unseatZ: -2.05,
     },
@@ -220,6 +202,9 @@ export function buildJabiliLayoutData(): {
       seatX: -7.25,
       seatZ: 1.06,
       seatYaw: 0,
+      tableX: -7.25,
+      tableY: 0.78,
+      tableZ: 1.68,
       unseatX: -5.75,
       unseatZ: 1.15,
     },
@@ -233,6 +218,9 @@ export function buildJabiliLayoutData(): {
       seatX: -7.95,
       seatZ: 4.75,
       seatYaw: Math.PI * 0.5,
+      tableX: -7.12,
+      tableY: 0.76,
+      tableZ: 4.75,
       unseatX: -5.75,
       unseatZ: 4.75,
     },
@@ -246,6 +234,9 @@ export function buildJabiliLayoutData(): {
       seatX: 6.85,
       seatZ: 1.52,
       seatYaw: 0,
+      tableX: 6.85,
+      tableY: 0.79,
+      tableZ: 2.15,
       unseatX: 5.45,
       unseatZ: 1.65,
     },
@@ -273,7 +264,7 @@ export function buildJabiliInterior(
 
   const proxyKit = createHitProxyKit(three);
   const makeProxy = (
-    kind: "counter" | "seat" | "exit" | "workout",
+    kind: "counter" | "seat" | "exit" | "experience",
     id: string,
     w: number,
     h: number,
@@ -350,23 +341,20 @@ export function buildJabiliInterior(
   floorMesh.userData.isFloor = true;
   root.add(floorMesh);
 
-  // Subtle matte tile apron behind the open kitchen passes & tray pickup medallion in center promenade
+  // Subtle matte tile apron behind the open kitchen passes & welcome floor emblem
   const kitchenApron = new three.Mesh(new three.PlaneGeometry(18.0, 2.5), darkMat);
   kitchenApron.rotation.x = -Math.PI / 2;
   kitchenApron.position.set(0, 0.012, -5.45);
   root.add(kitchenApron);
 
-  const trayPadOuter = new three.Mesh(new three.CircleGeometry(0.88, 22), redMat);
-  trayPadOuter.rotation.x = -Math.PI / 2;
-  trayPadOuter.position.set(0, 0.016, -1.35);
-  root.add(trayPadOuter);
-  const trayPadInner = new three.Mesh(new three.CircleGeometry(0.66, 22), yellowMat);
-  trayPadInner.rotation.x = -Math.PI / 2;
-  trayPadInner.position.set(0, 0.02, -1.35);
-  root.add(trayPadInner);
-  const trayProxy = makeProxy("workout", "jabili-tray-station", 1.8, 1.0, 1.8, 0, 0.5, -1.35);
-  root.add(trayProxy);
-  interactables.push(trayProxy);
+  const floorCrestOuter = new three.Mesh(new three.CircleGeometry(0.82, 22), redMat);
+  floorCrestOuter.rotation.x = -Math.PI / 2;
+  floorCrestOuter.position.set(0, 0.016, -1.35);
+  root.add(floorCrestOuter);
+  const floorCrestInner = new three.Mesh(new three.CircleGeometry(0.62, 22), yellowMat);
+  floorCrestInner.rotation.x = -Math.PI / 2;
+  floorCrestInner.position.set(0, 0.02, -1.35);
+  root.add(floorCrestInner);
 
   // 2. Cutaway Modern-Tropical Diorama Walls + Instanced Vertical Oak Slats + South Entry Portal
   const northWall = new three.Mesh(new three.BoxGeometry(roomW + 0.56, wallH, 0.28), wallMat);
@@ -597,9 +585,40 @@ export function buildJabiliInterior(
   queueBoard.position.set(3.45, 2.68, -halfD + 0.12);
   root.add(queueBoard);
 
-  const counterProxy = makeProxy("counter", "shop-counter", 6.4, 2.4, 2.35, 0, 1.2, -5.2);
+  const counterProxy = makeProxy("counter", "shop-counter", 4.1, 2.4, 2.35, -0.95, 1.2, -5.2);
   root.add(counterProxy);
   interactables.push(counterProxy);
+
+  // Right Claim Counter Ready Tray (appears visibly when your kiosk/counter order is ready to claim!)
+  const readyClaimTray = new three.Group();
+  readyClaimTray.position.set(1.82, 1.12, -4.68);
+  const rTrayBase = new three.Mesh(new three.BoxGeometry(0.62, 0.04, 0.44), redMat);
+  readyClaimTray.add(rTrayBase);
+  const rBucket = new three.Mesh(new three.CylinderGeometry(0.11, 0.085, 0.2, 12), whiteMat);
+  rBucket.position.set(-0.14, 0.12, 0);
+  readyClaimTray.add(rBucket);
+  const rBand = new three.Mesh(new three.CylinderGeometry(0.114, 0.095, 0.08, 12), redMat);
+  rBand.position.set(-0.14, 0.13, 0);
+  readyClaimTray.add(rBand);
+  const rChkn = new three.Mesh(new three.SphereGeometry(0.085, 8, 6), crispyMat);
+  rChkn.position.set(-0.14, 0.24, 0);
+  readyClaimTray.add(rChkn);
+  const rDrink = new three.Mesh(new three.CylinderGeometry(0.055, 0.042, 0.19, 10), yellowMat);
+  rDrink.position.set(0.16, 0.12, -0.05);
+  readyClaimTray.add(rDrink);
+  const rHalo = new three.Mesh(
+    new three.RingGeometry(0.36, 0.44, 20),
+    new three.MeshBasicMaterial({ color: "#4ADE80", side: three.DoubleSide }),
+  );
+  rHalo.rotation.x = -Math.PI / 2;
+  rHalo.position.y = 0.015;
+  readyClaimTray.add(rHalo);
+  readyClaimTray.visible = false;
+  root.add(readyClaimTray);
+
+  const claimProxy = makeProxy("experience", "jabili-claim-station", 2.35, 2.3, 2.2, 1.95, 1.15, -5.05);
+  root.add(claimProxy);
+  interactables.push(claimProxy);
 
   // 4. NORTH-WEST: Open Kitchen Pass — Chickenjoy Deep Fryer + Peach Mango Pie Oven + Bucket Warmer
   const nwCounter = new three.Mesh(new three.BoxGeometry(4.65, 1.0, 1.25), chromeMat);
@@ -662,7 +681,7 @@ export function buildJabiliInterior(
     balancedGroup.add(pie);
   }
 
-  const fryerProxy = makeProxy("workout", "jabili-fryer-station", 2.8, 2.2, 1.8, -6.35, 1.1, -5.25);
+  const fryerProxy = makeProxy("experience", "jabili-kitchen-window", 2.8, 2.2, 1.8, -6.35, 1.1, -5.25);
   root.add(fryerProxy);
   interactables.push(fryerProxy);
 
@@ -715,10 +734,6 @@ export function buildJabiliInterior(
     balancedGroup.add(nozzle);
   }
 
-  const grillProxy = makeProxy("workout", "jabili-grill-station", 2.8, 2.2, 1.8, 6.1, 1.1, -5.25);
-  root.add(grillProxy);
-  interactables.push(grillProxy);
-
   // 6. CENTER-WEST: Twin Touchscreen Self-Order Kiosks (-2.65, 1.15)
   const kioskBase = new three.Mesh(new three.BoxGeometry(1.62, 0.16, 0.64), darkMat);
   kioskBase.position.set(-2.65, 0.08, 1.15);
@@ -760,7 +775,7 @@ export function buildJabiliInterior(
   kioskReceipt.visible = false;
   root.add(kioskReceipt);
 
-  const kioskProxy = makeProxy("workout", "jabili-kiosk-station", 1.9, 1.9, 1.2, -2.65, 0.95, 1.15);
+  const kioskProxy = makeProxy("experience", "jabili-kiosk-station", 1.9, 1.9, 1.2, -2.65, 0.95, 1.15);
   root.add(kioskProxy);
   interactables.push(kioskProxy);
 
@@ -816,7 +831,7 @@ export function buildJabiliInterior(
   napkinBox.position.set(3.18, 1.1, 1.12);
   balancedGroup.add(napkinBox);
 
-  const gravyProxy = makeProxy("workout", "jabili-gravy-station", 1.9, 1.5, 1.2, 2.65, 0.75, 1.15);
+  const gravyProxy = makeProxy("experience", "jabili-gravy-station", 1.9, 1.5, 1.2, 2.65, 0.75, 1.15);
   root.add(gravyProxy);
   interactables.push(gravyProxy);
 
@@ -999,7 +1014,7 @@ export function buildJabiliInterior(
   mascotGroup.add(mascotLeftArm, mascotRightArm);
   root.add(mascotGroup);
 
-  const mascotProxy = makeProxy("workout", "jabili-mascot-station", 2.0, 2.2, 2.0, 7.25, 1.1, -1.15);
+  const mascotProxy = makeProxy("experience", "jabili-mascot-station", 2.0, 2.2, 2.0, 7.25, 1.1, -1.15);
   root.add(mascotProxy);
   interactables.push(mascotProxy);
 
@@ -1137,8 +1152,10 @@ export function buildJabiliInterior(
   );
 
   let activeQuality: WorldGraphicsQuality = "balanced";
-  let lastImpactSeq = 0;
+  let lastActionSeq = 0;
   let kioskFlash = 0;
+  let gravyPumpTimer = 0;
+  let photoHopTimer = 0;
 
   function setQuality(quality: WorldGraphicsQuality) {
     activeQuality = quality;
@@ -1146,75 +1163,54 @@ export function buildJabiliInterior(
     highGroup.visible = quality === "high";
   }
 
-  function applyWorkoutPose(workout: GymWorkoutLiveState | null, dt: number) {
-    if (!workout) {
-      fryBasketGroup.position.y += (1.16 - fryBasketGroup.position.y) * Math.min(1, dt * 10);
-      fryBasketGroup.rotation.x += (0 - fryBasketGroup.rotation.x) * Math.min(1, dt * 10);
-      pattyLeft.position.y += (1.13 - pattyLeft.position.y) * Math.min(1, dt * 12);
-      pattyLeft.rotation.x += (0 - pattyLeft.rotation.x) * Math.min(1, dt * 12);
-      pattyRight.position.y += (1.13 - pattyRight.position.y) * Math.min(1, dt * 12);
-      pattyRight.rotation.x += (0 - pattyRight.rotation.x) * Math.min(1, dt * 12);
-      gravyPumpPlunger.position.y += (1.44 - gravyPumpPlunger.position.y) * Math.min(1, dt * 12);
-      gravyStream.visible = false;
-      gravyFill.scale.set(0.1, 1, 0.1);
-      kioskFlash = Math.max(0, kioskFlash - dt * 4);
-      kioskPulseMat.opacity = kioskFlash * 0.42;
-      kioskReceipt.visible = false;
-      mascotGroup.position.y += (0.18 - mascotGroup.position.y) * Math.min(1, dt * 10);
-      mascotGroup.rotation.y += (0 - mascotGroup.rotation.y) * Math.min(1, dt * 8);
-      mascotLeftArm.rotation.z += (0 - mascotLeftArm.rotation.z) * Math.min(1, dt * 10);
-      mascotRightArm.rotation.z += (1.1 - mascotRightArm.rotation.z) * Math.min(1, dt * 10);
-      lastImpactSeq = 0;
-      return;
+  function applyStoreVisual(visual: StoreLiveVisualState | null, dt: number) {
+    readyClaimTray.visible = Boolean(visual?.hasReadyClaimOrder);
+    if (readyClaimTray.visible) {
+      rHalo.rotation.z += dt * 1.6;
     }
 
-    if (workout.kind === "jabili-fryer") {
-      // Chickenjoy Fryer Drop: real 3D chrome basket lifts & tilts out of the golden bubbling oil!
-      const lift = Math.max(0, Math.min(1, workout.phase));
-      const targetY = 1.12 + lift * 0.48;
-      fryBasketGroup.position.y += (targetY - fryBasketGroup.position.y) * Math.min(1, dt * 18);
-      fryBasketGroup.rotation.x = lift * 0.24;
-    } else if (workout.kind === "jabili-burger") {
-      // Yumburger Grill Flip: active left/right 3D burger patty flips & arcs cleanly above the griddle!
-      const flip = Math.max(0, Math.min(1, workout.phase));
-      const arcY = 1.13 + Math.sin(flip * Math.PI) * 0.56;
-      const flipRot = flip * Math.PI;
-      if (workout.side === -1) {
-        pattyLeft.position.y = arcY;
-        pattyLeft.rotation.x = flipRot;
-        pattyRight.position.y += (1.13 - pattyRight.position.y) * Math.min(1, dt * 14);
-        pattyRight.rotation.x = 0;
-      } else if (workout.side === 1) {
-        pattyRight.position.y = arcY;
-        pattyRight.rotation.x = flipRot;
-        pattyLeft.position.y += (1.13 - pattyLeft.position.y) * Math.min(1, dt * 14);
-        pattyLeft.rotation.x = 0;
+    if (visual && visual.actionSeq !== lastActionSeq) {
+      lastActionSeq = visual.actionSeq;
+      if (visual.activeAction === "pump-gravy") gravyPumpTimer = 1.0;
+      if (visual.activeAction === "photo-jump" || visual.activeAction === "photo-cheer") {
+        photoHopTimer = 1.0;
       }
-    } else if (workout.kind === "jabili-gravy") {
-      // Unli Gravy Pour: brass pump depresses smoothly, golden stream pours & saucer fills to brim!
-      const fill = Math.max(0, Math.min(1, workout.phase));
+      if (visual.hasReadyClaimOrder) kioskFlash = 0.85;
+    }
+
+    // Live 3D Brass Unli-Gravy Pump & Pouring Stream!
+    if (gravyPumpTimer > 0) {
+      gravyPumpTimer = Math.max(0, gravyPumpTimer - dt * 1.3);
+      const fill = Math.sin(gravyPumpTimer * Math.PI);
       gravyPumpPlunger.position.y = 1.44 - fill * 0.14;
-      gravyStream.visible = fill > 0.05;
-      const fillRadius = 0.15 + fill * 0.85;
-      gravyFill.scale.set(fillRadius, 1, fillRadius);
-      gravyFill.position.y = 1.035 + fill * 0.025;
-    } else if (workout.kind === "jabili-kiosk") {
-      if (workout.impactSeq !== lastImpactSeq) {
-        lastImpactSeq = workout.impactSeq;
-        kioskFlash = 1;
-      }
-      kioskFlash = Math.max(0, kioskFlash - dt * 4.5);
-      kioskPulseMat.opacity = kioskFlash * 0.45;
-      kioskReceipt.visible = workout.impactSeq > 0;
-      kioskReceipt.position.y = 0.64 - Math.min(0.14, (workout.impactSeq % 4) * 0.035);
-    } else if (workout.kind === "jabili-mascot") {
-      // Jabili Bee Dance-Off: 3D Jabili Bee hops, waves & grooves live alongside your villager!
-      const p = Math.max(0, Math.min(1, workout.phase));
-      const hop = workout.side === 0 ? Math.sin(p * Math.PI) * 0.34 : Math.sin(p * Math.PI) * 0.12;
-      mascotGroup.position.y = 0.18 + hop;
-      mascotGroup.rotation.y = workout.side * p * 0.45;
-      mascotLeftArm.rotation.z = workout.side === -1 || workout.side === 0 ? -1.25 * p : 0;
-      mascotRightArm.rotation.z = workout.side === 1 || workout.side === 0 ? 1.25 * p + 0.4 : 0.6;
+      gravyStream.visible = fill > 0.15;
+      const r = 0.2 + (1 - gravyPumpTimer) * 0.8;
+      gravyFill.scale.set(r, 1, r);
+      gravyFill.position.y = 1.04 + (1 - gravyPumpTimer) * 0.02;
+    } else {
+      gravyPumpPlunger.position.y += (1.44 - gravyPumpPlunger.position.y) * Math.min(1, dt * 10);
+      gravyStream.visible = false;
+    }
+
+    // Kiosk pulse feedback when an order receipt prints
+    kioskFlash = Math.max(0, kioskFlash - dt * 2.5);
+    kioskPulseMat.opacity = kioskFlash * 0.42;
+    kioskReceipt.visible = Boolean(visual?.hasReadyClaimOrder);
+
+    // Live Jabili Bee Mascot joy animations during Photo-Op!
+    if (photoHopTimer > 0) {
+      photoHopTimer = Math.max(0, photoHopTimer - dt * 1.6);
+      const hop = Math.sin(photoHopTimer * Math.PI);
+      mascotGroup.position.y = 0.18 + hop * 0.28;
+      mascotLeftArm.rotation.z = -1.15 * hop;
+      mascotRightArm.rotation.z = 1.1 + 0.55 * hop;
+    } else if (visual?.isPhotoOpMode) {
+      mascotGroup.position.y += (0.18 - mascotGroup.position.y) * Math.min(1, dt * 10);
+      mascotLeftArm.rotation.z += (-0.85 - mascotLeftArm.rotation.z) * Math.min(1, dt * 8);
+      mascotRightArm.rotation.z += (1.35 - mascotRightArm.rotation.z) * Math.min(1, dt * 8);
+    } else {
+      mascotGroup.position.y += (0.18 - mascotGroup.position.y) * Math.min(1, dt * 10);
+      mascotLeftArm.rotation.z += (0 - mascotLeftArm.rotation.z) * Math.min(1, dt * 8);
     }
   }
 
@@ -1246,10 +1242,13 @@ export function buildJabiliInterior(
     });
 
     if (!reducedMotion && activeQuality !== "eco") {
+      // Gentle living open-kitchen ambiance (warm fry basket simmer + swaying balloons!)
+      fryBasketGroup.position.y = 1.16 + Math.sin(nowSec * 2.2) * 0.015;
+      pattyLeft.position.y = 1.13 + Math.abs(Math.sin(nowSec * 1.9)) * 0.012;
+      pattyRight.position.y = 1.13 + Math.abs(Math.cos(nowSec * 1.7)) * 0.012;
       balloonCluster.rotation.z = Math.sin(nowSec * 1.4) * 0.06;
       balloonCluster.position.y = 1.75 + Math.sin(nowSec * 1.9) * 0.04;
       if (activeQuality === "high") {
-        // Gentle welcoming wave on the idle Jabili Bee Mascot Statue
         mascotRightArm.rotation.z +=
           (1.1 + Math.sin(nowSec * 2.8) * 0.2 - mascotRightArm.rotation.z) * Math.min(1, dt * 4);
       }
@@ -1284,7 +1283,7 @@ export function buildJabiliInterior(
     hemiIntensity: 1.18,
     sunIntensity: 1.15,
     setQuality,
-    applyWorkoutPose,
+    applyStoreVisual,
     animate,
     dispose,
   };

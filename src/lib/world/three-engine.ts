@@ -55,6 +55,9 @@ import { disposeObject3DTree } from "@/lib/world/three-utils";
 import type {
   GymMinigameId,
   GymWorkoutLiveState,
+  StoreCarryKind,
+  StoreLiveVisualState,
+  StoreStationActionId,
   WorldAvatarState,
   WorldAvatarStyle,
   WorldCameraMode,
@@ -72,6 +75,7 @@ import type {
 
 export interface World3DHandle {
   say: (text: string) => void;
+  setKeeperSpeech: (text: string) => void;
   emote: (emote: WorldEmoteId) => void;
   playItemShowcase: (prop: WorldShowcasePropId, anim: WorldShowcaseAnim) => void;
   enterShop: (shopId: WorldShopZoneId) => void;
@@ -79,6 +83,7 @@ export interface World3DHandle {
   walkToInteriorStation: (stationId: string) => void;
   setGymWorkoutPose: (pose: GymWorkoutLiveState | null) => void;
   finishGymWorkout: () => void;
+  setStoreVisual: (visual: StoreLiveVisualState | null) => void;
   jump: () => void;
   setVirtualMove: (dx: number, dy: number) => void;
   toggleSitAtMyDesk: () => void;
@@ -113,6 +118,8 @@ export interface World3DEngineState {
   onShopInteriorChange?: (info: WorldShopInteriorInfo | null) => void;
   onRequestExitShop?: () => void;
   onStartGymMinigame?: (minigameId: GymMinigameId) => void;
+  onStoreStationAction?: (action: StoreStationActionId, stationLabel: string) => void;
+  onInteriorSeatChange?: (stationId: string | null) => void;
   onBroadcastMove: (payload: {
     x: number;
     y: number;
@@ -278,6 +285,13 @@ export function startThreeOfficeEngine(options: {
   let lastWorkoutImpactSeq = 0;
   let workoutLeftProp: THREE.Group | null = null;
   let workoutRightProp: THREE.Group | null = null;
+  let activeStoreVisual: StoreLiveVisualState | null = null;
+  let storeCarryMesh: THREE.Group | null = null;
+  let storeCarryKey = "";
+  let tableFoodGroup: THREE.Group | null = null;
+  let tableFoodKey = "";
+  let storeActionStartMs = 0;
+  let lastStoreActionSeq = 0;
   let keeperChatText: string | null = null;
   let keeperChatExpiresAt = 0;
   let savedOutdoorOrbit: { yaw: number; pitch: number; distance: number } | null = null;
@@ -539,9 +553,166 @@ export function startThreeOfficeEngine(options: {
     }
   }
 
-  function mountWorkoutHandProps(
-    kind: "dumbbells" | "gloves" | "spatulas" | "tongs" | "tray" | "scanner" | "crate",
+  function clearStoreCarryProp() {
+    const rig = avatarRigs.get(currentUser.id);
+    if (storeCarryMesh) {
+      if (rig) rig.rightHandMount.remove(storeCarryMesh);
+      disposeObject3DTree(three, storeCarryMesh);
+      storeCarryMesh = null;
+      storeCarryKey = "";
+    }
+  }
+
+  function clearTableFoodProps() {
+    if (tableFoodGroup) {
+      tableFoodGroup.parent?.remove(tableFoodGroup);
+      disposeObject3DTree(three, tableFoodGroup);
+      tableFoodGroup = null;
+      tableFoodKey = "";
+    }
+  }
+
+  function syncStoreCarryProp(kind: StoreCarryKind | null, count: number) {
+    const nextKey = kind ? `${kind}:${Math.min(4, count)}` : "";
+    if (nextKey === storeCarryKey) return;
+    clearStoreCarryProp();
+    if (!kind) return;
+    const rig = getOrCreateRig(currentUser.id, state.selfStyle);
+    const g = new three.Group();
+    if (kind === "jabili-tray" || kind === "jabili-empty-tray") {
+      g.rotation.x = Math.PI * 0.5;
+      g.position.set(-0.319, -0.16, 0.04);
+      const redM = new three.MeshLambertMaterial({ color: "#E11D2E" });
+      const whiteM = new three.MeshLambertMaterial({ color: "#FFFFFF" });
+      const goldM = new three.MeshLambertMaterial({ color: "#D97706" });
+      const yellowM = new three.MeshLambertMaterial({ color: "#FACC15" });
+      const tray = new three.Mesh(new three.BoxGeometry(0.56, 0.035, 0.42), redM);
+      g.add(tray);
+      if (kind === "jabili-tray") {
+        const bucket = new three.Mesh(new three.CylinderGeometry(0.11, 0.085, 0.19, 10), whiteM);
+        bucket.position.set(-0.11, 0.11, 0);
+        g.add(bucket);
+        const bBand = new three.Mesh(new three.CylinderGeometry(0.112, 0.095, 0.07, 10), redM);
+        bBand.position.set(-0.11, 0.12, 0);
+        g.add(bBand);
+        const chkn = new three.Mesh(new three.SphereGeometry(0.08, 8, 6), goldM);
+        chkn.position.set(-0.11, 0.22, 0);
+        g.add(chkn);
+        if (count >= 2) {
+          const spag = new three.Mesh(new three.CylinderGeometry(0.1, 0.07, 0.08, 10), yellowM);
+          spag.position.set(0.12, 0.06, 0.05);
+          g.add(spag);
+        }
+        const drink = new three.Mesh(new three.CylinderGeometry(0.055, 0.042, 0.18, 10), redM);
+        drink.position.set(0.14, 0.11, -0.1);
+        g.add(drink);
+      } else {
+        const paper = new three.Mesh(new three.BoxGeometry(0.36, 0.015, 0.26), whiteM);
+        paper.position.y = 0.025;
+        g.add(paper);
+        const cup = new three.Mesh(new three.CylinderGeometry(0.05, 0.04, 0.14, 8), yellowM);
+        cup.rotation.z = Math.PI * 0.46;
+        cup.position.set(0.08, 0.07, 0);
+        g.add(cup);
+      }
+    } else if (kind === "sev-basket") {
+      g.position.set(0, -0.16, 0.04);
+      const greenM = new three.MeshLambertMaterial({ color: "#008163" });
+      const orangeM = new three.MeshLambertMaterial({ color: "#F97316" });
+      const body = new three.Mesh(new three.BoxGeometry(0.32, 0.2, 0.24), greenM);
+      body.position.y = -0.04;
+      g.add(body);
+      const rim = new three.Mesh(new three.BoxGeometry(0.34, 0.03, 0.26), orangeM);
+      rim.position.y = 0.06;
+      g.add(rim);
+      const handle = new three.Mesh(
+        new three.TorusGeometry(0.11, 0.014, 6, 12, Math.PI),
+        new three.MeshLambertMaterial({ color: "#E2E8F0" }),
+      );
+      handle.position.y = 0.06;
+      g.add(handle);
+      const boxColors = ["#EF4444", "#38BDF8", "#FACC15", "#F97316"];
+      const boxGeo = new three.BoxGeometry(0.09, 0.11, 0.09);
+      for (let i = 0; i < Math.min(4, count); i += 1) {
+        const b = new three.Mesh(boxGeo, new three.MeshLambertMaterial({ color: boxColors[i]! }));
+        b.position.set(-0.07 + (i % 2) * 0.14, 0.06, i < 2 ? -0.04 : 0.05);
+        g.add(b);
+      }
+    } else {
+      g.position.set(0, -0.17, 0.04);
+      const whiteM = new three.MeshLambertMaterial({ color: "#FFFFFF" });
+      const greenM = new three.MeshLambertMaterial({ color: "#008163" });
+      const bag = new three.Mesh(new three.BoxGeometry(0.24, 0.26, 0.16), whiteM);
+      bag.position.y = -0.05;
+      g.add(bag);
+      const stripe = new three.Mesh(new three.BoxGeometry(0.246, 0.06, 0.166), greenM);
+      stripe.position.y = -0.02;
+      g.add(stripe);
+      if (count > 0) {
+        const cup = new three.Mesh(
+          new three.CylinderGeometry(0.05, 0.04, 0.14, 8),
+          new three.MeshLambertMaterial({ color: "#38BDF8" }),
+        );
+        cup.position.set(0.04, 0.1, 0);
+        g.add(cup);
+      }
+    }
+    storeCarryMesh = g;
+    storeCarryKey = nextKey;
+    rig.rightHandMount.add(storeCarryMesh);
+  }
+
+  function syncTableFoodProps(
+    station: ShopInteriorStation | null,
+    items: readonly WorldShowcasePropId[],
+    hasEmptyTray: boolean,
   ) {
+    if (
+      !activeInterior ||
+      !station ||
+      station.tableX === undefined ||
+      station.tableY === undefined ||
+      station.tableZ === undefined ||
+      (items.length === 0 && !hasEmptyTray)
+    ) {
+      clearTableFoodProps();
+      return;
+    }
+    const nextKey = `${station.id}:${items.slice(0, 3).join(",")}:${hasEmptyTray ? 1 : 0}`;
+    if (nextKey === tableFoodKey) return;
+    clearTableFoodProps();
+
+    const g = new three.Group();
+    g.position.set(station.tableX, station.tableY, station.tableZ);
+    g.rotation.y = station.seatYaw ?? 0;
+    const matColor = activeInterior.shopId === "jabili" ? "#E11D2E" : "#008163";
+    const tray = new three.Mesh(
+      new three.BoxGeometry(0.68, 0.026, 0.46),
+      new three.MeshLambertMaterial({ color: matColor }),
+    );
+    tray.position.y = 0.013;
+    g.add(tray);
+
+    const offsets = [
+      [-0.18, 0.02],
+      [0.18, 0.04],
+      [0, -0.11],
+    ] as const;
+    items.slice(0, 3).forEach((propId, idx) => {
+      const built = buildShowcaseProp(three, propId);
+      for (const star of built.sparkles) star.visible = false;
+      built.group.scale.setScalar(0.58);
+      const [ox, oz] = offsets[idx]!;
+      built.group.position.set(ox, 0.026, oz);
+      g.add(built.group);
+    });
+
+    activeInterior.root.add(g);
+    tableFoodGroup = g;
+    tableFoodKey = nextKey;
+  }
+
+  function mountWorkoutHandProps(kind: "dumbbells" | "gloves") {
     clearWorkoutHandProps();
     const rig = getOrCreateRig(currentUser.id, state.selfStyle);
     const buildProp = () => {
@@ -566,7 +737,7 @@ export function startThreeOfficeEngine(options: {
           ring.position.x = ox;
           g.add(ring);
         }
-      } else if (kind === "gloves") {
+      } else {
         const glove = new three.Mesh(
           new three.SphereGeometry(0.088, 10, 8),
           new three.MeshLambertMaterial({ color: "#DC2626" }),
@@ -579,102 +750,9 @@ export function startThreeOfficeEngine(options: {
         );
         wrist.position.y = 0.05;
         g.add(wrist);
-      } else if (kind === "spatulas") {
-        const handle = new three.Mesh(
-          new three.CylinderGeometry(0.016, 0.018, 0.22, 6),
-          new three.MeshLambertMaterial({ color: "#1E293B" }),
-        );
-        handle.rotation.x = Math.PI / 2;
-        handle.position.z = 0.08;
-        g.add(handle);
-        const blade = new three.Mesh(
-          new three.BoxGeometry(0.11, 0.014, 0.14),
-          new three.MeshLambertMaterial({ color: "#E2E8F0" }),
-        );
-        blade.position.z = 0.24;
-        g.add(blade);
-      } else if (kind === "tongs") {
-        const tongMat = new three.MeshLambertMaterial({ color: "#E2E8F0" });
-        for (const ox of [-0.022, 0.022]) {
-          const prong = new three.Mesh(new three.BoxGeometry(0.014, 0.018, 0.24), tongMat);
-          prong.position.set(ox, 0, 0.12);
-          prong.rotation.y = ox < 0 ? -0.1 : 0.1;
-          g.add(prong);
-        }
-      } else if (kind === "tray") {
-        // Upright Red Jabili Feast Tray cradled cleanly in front of BOTH extended hands!
-        g.rotation.x = Math.PI * 0.5;
-        g.position.set(-0.319, -0.16, 0.04);
-        const redM = new three.MeshLambertMaterial({ color: "#E11D2E" });
-        const whiteM = new three.MeshLambertMaterial({ color: "#FFFFFF" });
-        const goldM = new three.MeshLambertMaterial({ color: "#D97706" });
-        const yellowM = new three.MeshLambertMaterial({ color: "#FACC15" });
-        const tray = new three.Mesh(new three.BoxGeometry(0.56, 0.035, 0.42), redM);
-        g.add(tray);
-        const bucket = new three.Mesh(new three.CylinderGeometry(0.11, 0.085, 0.19, 10), whiteM);
-        bucket.position.set(-0.11, 0.11, 0);
-        g.add(bucket);
-        const bBand = new three.Mesh(new three.CylinderGeometry(0.112, 0.095, 0.07, 10), redM);
-        bBand.position.set(-0.11, 0.12, 0);
-        g.add(bBand);
-        const chkn = new three.Mesh(new three.SphereGeometry(0.08, 8, 6), goldM);
-        chkn.position.set(-0.11, 0.22, 0);
-        g.add(chkn);
-        const spag = new three.Mesh(new three.CylinderGeometry(0.1, 0.07, 0.08, 10), yellowM);
-        spag.position.set(0.12, 0.06, 0.05);
-        g.add(spag);
-        const drink = new three.Mesh(new three.CylinderGeometry(0.055, 0.042, 0.18, 10), redM);
-        drink.position.set(0.14, 0.11, -0.1);
-        g.add(drink);
-      } else if (kind === "scanner") {
-        // Handheld 24/7 Barcode Scanner with Glowing Red Laser Head!
-        const darkM = new three.MeshLambertMaterial({ color: "#1E293B" });
-        const grip = new three.Mesh(new three.BoxGeometry(0.055, 0.13, 0.055), darkM);
-        g.add(grip);
-        const head = new three.Mesh(new three.BoxGeometry(0.072, 0.065, 0.14), darkM);
-        head.position.set(0, 0.05, 0.06);
-        g.add(head);
-        const laser = new three.Mesh(
-          new three.BoxGeometry(0.054, 0.025, 0.02),
-          new three.MeshBasicMaterial({ color: "#FF1E2D" }),
-        );
-        laser.position.set(0, 0.045, 0.135);
-        g.add(laser);
-      } else {
-        // Upright Seven Evelyn Green Cold-Beverage Crate cradled cleanly across BOTH extended hands!
-        g.rotation.x = Math.PI * 0.5;
-        g.position.set(-0.319, -0.16, 0.04);
-        const greenM = new three.MeshLambertMaterial({ color: "#008163" });
-        const orangeM = new three.MeshLambertMaterial({ color: "#F97316" });
-        const crate = new three.Mesh(new three.BoxGeometry(0.52, 0.18, 0.36), greenM);
-        crate.position.y = 0.09;
-        g.add(crate);
-        const rim = new three.Mesh(new three.BoxGeometry(0.54, 0.035, 0.38), orangeM);
-        rim.position.y = 0.185;
-        g.add(rim);
-        const bGeo = new three.CylinderGeometry(0.046, 0.046, 0.22, 8);
-        const bColors = ["#38BDF8", "#EF4444", "#22C55E", "#FACC15", "#0EA5E9", "#F97316"];
-        for (let i = 0; i < 6; i += 1) {
-          const bottle = new three.Mesh(
-            bGeo,
-            new three.MeshLambertMaterial({ color: bColors[i]! }),
-          );
-          bottle.position.set(-0.14 + (i % 3) * 0.14, 0.21, i < 3 ? -0.07 : 0.07);
-          g.add(bottle);
-        }
       }
       return g;
     };
-    if (kind === "tongs") {
-      workoutLeftProp = buildProp();
-      rig.leftHandMount.add(workoutLeftProp);
-      return;
-    }
-    if (kind === "tray" || kind === "scanner" || kind === "crate") {
-      workoutRightProp = buildProp();
-      rig.rightHandMount.add(workoutRightProp);
-      return;
-    }
     workoutLeftProp = buildProp();
     workoutRightProp = buildProp();
     rig.leftHandMount.add(workoutLeftProp);
@@ -699,12 +777,16 @@ export function startThreeOfficeEngine(options: {
 
   function teardownInterior() {
     stopActiveWorkout(false);
+    clearStoreCarryProp();
+    clearTableFoodProps();
+    activeStoreVisual = null;
     if (!activeInterior) return;
     scene.remove(activeInterior.root);
     activeInterior.dispose();
     activeInterior = null;
     interiorWalkTarget = null;
     interiorPlayer.seatedStation = null;
+    state.onInteriorSeatChange?.(null);
   }
 
   function applySkyMood(mood: WorldSkyMood) {
@@ -839,6 +921,8 @@ export function startThreeOfficeEngine(options: {
       interiorPlayer.z = st.unseatZ;
     }
     interiorPlayer.seatedStation = null;
+    clearTableFoodProps();
+    state.onInteriorSeatChange?.(null);
     state.onSittingChange(false);
   }
 
@@ -924,18 +1008,20 @@ export function startThreeOfficeEngine(options: {
         mountWorkoutHandProps("dumbbells");
       } else if (station.minigameId === "boxing-bag") {
         mountWorkoutHandProps("gloves");
-      } else if (station.minigameId === "jabili-burger") {
-        mountWorkoutHandProps("spatulas");
-      } else if (station.minigameId === "jabili-fryer" || station.minigameId === "sev-siopao") {
-        mountWorkoutHandProps("tongs");
-      } else if (station.minigameId === "jabili-tray") {
-        mountWorkoutHandProps("tray");
-      } else if (station.minigameId === "sev-checkout") {
-        mountWorkoutHandProps("scanner");
-      } else if (station.minigameId === "sev-restock") {
-        mountWorkoutHandProps("crate");
       }
       state.onStartGymMinigame?.(station.minigameId);
+      return;
+    }
+    if (station.kind === "experience" && station.experienceAction) {
+      endShowcase();
+      interiorWalkTarget = null;
+      if (interiorPlayer.seatedStation) unseatInteriorPlayer();
+      if (station.actionX !== undefined && station.actionZ !== undefined) {
+        interiorPlayer.x = station.actionX;
+        interiorPlayer.z = station.actionZ;
+        interiorPlayer.yaw = station.actionYaw ?? 0;
+      }
+      state.onStoreStationAction?.(station.experienceAction, station.label);
       return;
     }
     if (station.kind === "seat" && station.seatX !== undefined && station.seatZ !== undefined) {
@@ -946,6 +1032,7 @@ export function startThreeOfficeEngine(options: {
         interiorPlayer.z = station.seatZ;
         interiorPlayer.yaw = station.seatYaw ?? 0;
         interiorPlayer.seatedStation = station;
+        state.onInteriorSeatChange?.(station.id);
         state.onSittingChange(true);
       }
       return;
@@ -963,6 +1050,10 @@ export function startThreeOfficeEngine(options: {
     say(text: string) {
       selfAvatar.chatText = text;
       selfAvatar.chatExpiresAt = Date.now() + 6500;
+    },
+    setKeeperSpeech(text: string) {
+      keeperChatText = text;
+      keeperChatExpiresAt = Date.now() + 5500;
     },
     emote(emote: WorldEmoteId) {
       selfAvatar.emote = emote;
@@ -1088,6 +1179,7 @@ export function startThreeOfficeEngine(options: {
     walkToInteriorStation(stationId: string) {
       if (!activeInterior) return;
       stopActiveWorkout(true);
+      if (interiorPlayer.seatedStation) unseatInteriorPlayer();
       const st = activeInterior.stations.find((s) => s.id === stationId);
       if (!st) return;
       const dist = Math.hypot(
@@ -1111,6 +1203,13 @@ export function startThreeOfficeEngine(options: {
     },
     finishGymWorkout() {
       stopActiveWorkout(true);
+    },
+    setStoreVisual(visual: StoreLiveVisualState | null) {
+      activeStoreVisual = visual;
+      if (visual && visual.actionSeq !== lastStoreActionSeq) {
+        lastStoreActionSeq = visual.actionSeq;
+        storeActionStartMs = performance.now();
+      }
     },
     jump: triggerJump,
     setVirtualMove(dx: number, dy: number) {
@@ -1764,7 +1863,8 @@ export function startThreeOfficeEngine(options: {
         }
       } else {
         activeInterior.applyWorkoutPose?.(null, dt);
-        if (mag > 0.01) {
+        activeInterior.applyStoreVisual?.(activeStoreVisual, dt);
+        if (mag > 0.01 && !activeStoreVisual?.isPhotoOpMode) {
           if (activeShowcase) endShowcase();
           if (interiorPlayer.seatedStation) {
             unseatInteriorPlayer();
@@ -1811,9 +1911,9 @@ export function startThreeOfficeEngine(options: {
         }
       }
 
-      // Find nearest interactive station inside the shop (hidden during an active mini-game)
+      // Find nearest interactive station inside the shop (hidden during mini-game or photo-op)
       let nearestSt: NearbyInteractable | null = null;
-      if (!activeWorkoutStation) {
+      if (!activeWorkoutStation && !activeStoreVisual?.isPhotoOpMode) {
         for (const st of activeInterior.stations) {
           const d = Math.hypot(interiorPlayer.x - st.interactX, interiorPlayer.z - st.interactZ);
           if (d <= 2.25 && (!nearestSt || d < nearestSt.dist)) {
@@ -1962,12 +2062,29 @@ export function startThreeOfficeEngine(options: {
       ? 0
       : getGroundElevation(selfAvatar.x, selfAvatar.y);
     selfGroundY += (targetSelfGroundY - selfGroundY) * Math.min(1, dt * 18);
-    const hideSelfForFpv = isFirstPerson && !activeShowcase && !activeWorkoutStation;
+    const hideSelfForFpv =
+      isFirstPerson &&
+      !activeShowcase &&
+      !activeWorkoutStation &&
+      !activeStoreVisual?.isPhotoOpMode;
     selfRig.root.visible = !hideSelfForFpv;
     const playerWorldX = activeInterior ? interiorPlayer.x : to3dX(selfAvatar.x);
     const playerWorldZ = activeInterior ? interiorPlayer.z : to3dZ(selfAvatar.y);
     const playerYaw = activeInterior ? interiorPlayer.yaw : selfAvatar.yaw;
     const effectiveGroundY = activeInterior ? 0 : selfGroundY;
+
+    const activeCarry =
+      activeInterior && !activeWorkoutStation && !interiorPlayer.seatedStation && !activeShowcase
+        ? (activeStoreVisual?.carry ?? null)
+        : null;
+    syncStoreCarryProp(activeCarry, activeStoreVisual?.carryItemCount ?? 0);
+    syncTableFoodProps(
+      interiorPlayer.seatedStation,
+      activeStoreVisual?.tableItems ?? [],
+      Boolean(activeStoreVisual?.tableHasEmptyTray),
+    );
+    const storeActionSec =
+      activeStoreVisual?.activeAction ? (nowMs - storeActionStartMs) / 1000 : 0;
 
     selfRig.root.position.set(playerWorldX, effectiveGroundY, playerWorldZ);
     selfRig.root.rotation.y = hideSelfForFpv ? fpCam.yaw : playerYaw;
@@ -1986,6 +2103,9 @@ export function startThreeOfficeEngine(options: {
       showcaseAnim: activeShowcase?.anim ?? null,
       showcaseTime: showcaseSec,
       workoutPose: activeWorkoutPose,
+      carryKind: activeCarry,
+      storeAction: activeStoreVisual?.activeAction ?? null,
+      storeActionTime: storeActionSec,
       nowSec,
       reducedMotion,
     });
@@ -2229,6 +2349,15 @@ export function startThreeOfficeEngine(options: {
         spec.cameraLookOffset[1],
         playerWorldZ + spec.cameraLookOffset[2],
       );
+      orbit.lookAt.lerp(desiredTargetScratch, Math.min(1, dt * 9));
+      camera.lookAt(orbit.lookAt);
+    } else if (activeInterior && activeStoreVisual?.isPhotoOpMode) {
+      // Dedicated Jabili Bee Photo-Op Stage camera framing both your villager & Jabili Bee!
+      camera.position.lerp(
+        desiredTargetScratch.set(playerWorldX - 1.05, 1.66, playerWorldZ + 2.55),
+        Math.min(1, dt * 7),
+      );
+      desiredTargetScratch.set(playerWorldX + 0.7, 1.04, playerWorldZ);
       orbit.lookAt.lerp(desiredTargetScratch, Math.min(1, dt * 9));
       camera.lookAt(orbit.lookAt);
     } else if (activeShowcase) {

@@ -3,6 +3,8 @@ import { createSoftRadialTexture } from "@/lib/world/three-textures";
 import { disposeObject3DTree } from "@/lib/world/three-utils";
 import type {
   GymWorkoutLiveState,
+  StoreCarryKind,
+  StoreRoleplayAction,
   WorldAccessoryId,
   WorldAvatarStyle,
   WorldEmoteId,
@@ -193,6 +195,9 @@ export interface ThreeAvatarRig {
     showcaseAnim?: WorldShowcaseAnim | null;
     showcaseTime?: number;
     workoutPose?: GymWorkoutLiveState | null;
+    carryKind?: StoreCarryKind | null;
+    storeAction?: StoreRoleplayAction | null;
+    storeActionTime?: number;
     nowSec: number;
     reducedMotion: boolean;
   }) => void;
@@ -731,6 +736,9 @@ export function createThreeAvatarRig(
     showcaseAnim?: WorldShowcaseAnim | null;
     showcaseTime?: number;
     workoutPose?: GymWorkoutLiveState | null;
+    carryKind?: StoreCarryKind | null;
+    storeAction?: StoreRoleplayAction | null;
+    storeActionTime?: number;
     nowSec: number;
     reducedMotion: boolean;
   }) {
@@ -860,128 +868,6 @@ export function createThreeAvatarRig(
         rightArmPivot.rotation.x = -0.46 - sq * 0.92;
         leftArmPivot.rotation.z = 1.08 - sq * 1.24;
         rightArmPivot.rotation.z = -1.08 + sq * 1.24;
-      } else if (w.kind === "jabili-fryer") {
-        // Chickenjoy Fryer Drop: right arm lifts & shakes fry basket out of oil, left hand holds tongs!
-        const lift = Math.max(0, Math.min(1, p));
-        bodyGroup.position.set(0, lift * 0.055, 0);
-        bodyGroup.rotation.x = 0.09 - lift * 0.08;
-        leftLegPivot.rotation.x = -0.08;
-        rightLegPivot.rotation.x = 0.08;
-        rightArmPivot.rotation.x = -1.25 - lift * 0.68;
-        rightArmPivot.rotation.z = -0.1 + lift * 0.08;
-        leftArmPivot.rotation.x = -0.95 - lift * 0.35;
-        leftArmPivot.rotation.z = 0.16;
-      } else if (w.kind === "jabili-burger") {
-        // Yumburger Grill Flip: alternating brisk left/right spatula flicks over the sizzling flat-top!
-        const flip = Math.max(0, Math.min(1, p));
-        const flipL = w.side === -1 ? flip : 0;
-        const flipR = w.side === 1 ? flip : 0;
-        bodyGroup.position.set(0, Math.sin(flip * Math.PI) * 0.04, 0);
-        bodyGroup.rotation.x = 0.08;
-        bodyGroup.rotation.y = (flipL - flipR) * 0.24;
-        leftLegPivot.rotation.x = -0.1;
-        rightLegPivot.rotation.x = 0.1;
-        leftArmPivot.rotation.x = -0.92 - flipL * 0.96;
-        rightArmPivot.rotation.x = -0.92 - flipR * 0.96;
-        leftArmPivot.rotation.z = 0.16;
-        rightArmPivot.rotation.z = -0.16;
-      } else if (w.kind === "jabili-gravy") {
-        // Unli Gravy Pour: right arm pumps brass gravy plunger down while left hand steadies the saucer!
-        const fill = Math.max(0, Math.min(1, p));
-        bodyGroup.position.set(0, 0, 0);
-        bodyGroup.rotation.x = 0.06 + fill * 0.09;
-        leftLegPivot.rotation.x = 0;
-        rightLegPivot.rotation.x = 0;
-        rightArmPivot.rotation.x = -1.48 + fill * 0.38;
-        rightArmPivot.rotation.z = -0.06;
-        leftArmPivot.rotation.x = -1.12;
-        leftArmPivot.rotation.z = -0.18;
-      } else if (w.kind === "jabili-kiosk" || w.kind === "sev-cliqq") {
-        // Touchscreen Self-Order / CLiQQ Rush: brisk tapping left/center/right across screen!
-        const tap = Math.max(0, Math.min(1, p));
-        const tapL = w.side === -1 || w.side === 0 ? tap : 0;
-        const tapR = w.side === 1 || w.side === 0 ? tap : 0;
-        bodyGroup.position.set(0, tap * 0.045, 0);
-        bodyGroup.rotation.y = (tapL - tapR) * 0.18;
-        leftLegPivot.rotation.x = 0;
-        rightLegPivot.rotation.x = 0;
-        leftArmPivot.rotation.x = -0.78 - tapL * 0.96;
-        rightArmPivot.rotation.x = -0.78 - tapR * 0.96;
-        leftArmPivot.rotation.z = 0.22 - tapL * 0.16;
-        rightArmPivot.rotation.z = -0.22 + tapR * 0.16;
-      } else if (w.kind === "jabili-tray" || w.kind === "sev-restock") {
-        // Tray Balance Delivery / Midnight Chiller Crate Balance: both arms forward cradling load!
-        const sway = Math.max(-1, Math.min(1, p));
-        const step = poseOpts.reducedMotion ? 0 : Math.sin(poseOpts.nowSec * 5.2) * 0.22;
-        bodyGroup.position.set(0, Math.abs(step) * 0.08, 0);
-        bodyGroup.rotation.z = -sway * 0.28;
-        leftLegPivot.rotation.x = step;
-        rightLegPivot.rotation.x = -step;
-        leftArmPivot.rotation.x = -Math.PI * 0.5;
-        rightArmPivot.rotation.x = -Math.PI * 0.5;
-        leftArmPivot.rotation.z = 0;
-        rightArmPivot.rotation.z = 0;
-      } else if (w.kind === "sev-slurpee") {
-        // Slurpee Mountain Swirl: right hand pulls freeze lever down while left hand steadies cup!
-        const fill = Math.max(0, Math.min(1, p));
-        bodyGroup.position.set(0, 0, 0);
-        bodyGroup.rotation.x = 0.06 + fill * 0.08;
-        leftLegPivot.rotation.x = 0;
-        rightLegPivot.rotation.x = 0;
-        rightArmPivot.rotation.x = -1.55 + fill * 0.45;
-        rightArmPivot.rotation.z = -0.06;
-        leftArmPivot.rotation.x = -1.18;
-        leftArmPivot.rotation.z = -0.14;
-      } else if (w.kind === "sev-siopao") {
-        // Siopao Steamer Grab: left hand reaches with tongs to lift hot stamped bun from steamer!
-        const lift = Math.max(0, Math.min(1, p));
-        bodyGroup.position.set(0, lift * 0.05, 0);
-        bodyGroup.rotation.x = 0.08 - lift * 0.06;
-        leftLegPivot.rotation.x = -0.08;
-        rightLegPivot.rotation.x = 0.08;
-        leftArmPivot.rotation.x = -1.16 - lift * 0.68;
-        leftArmPivot.rotation.z = 0.12;
-        rightArmPivot.rotation.x = -0.85 - lift * 0.25;
-        rightArmPivot.rotation.z = -0.14;
-      } else if (w.kind === "sev-citycafe") {
-        // City Café Foam Froth: rhythmic steam frothing with steady pitcher hand!
-        const steam = Math.max(0, Math.min(1, w.intensity));
-        const pulse = poseOpts.reducedMotion ? 0 : Math.sin(p * Math.PI * 2) * 0.16 * steam;
-        bodyGroup.position.set(0, Math.abs(pulse) * 0.18, 0);
-        bodyGroup.rotation.x = 0.07;
-        leftLegPivot.rotation.x = 0;
-        rightLegPivot.rotation.x = 0;
-        leftArmPivot.rotation.x = -1.16 - steam * 0.24;
-        leftArmPivot.rotation.z = -0.12;
-        rightArmPivot.rotation.x = -1.28 + pulse;
-        rightArmPivot.rotation.z = 0.1;
-      } else if (w.kind === "sev-checkout") {
-        // Barcode Scanner Rush: brisk wrist-sweep scanning items across laser window!
-        const sweep = Math.max(0, Math.min(1, p));
-        bodyGroup.position.set(0, sweep * 0.035, 0);
-        bodyGroup.rotation.x = 0.06;
-        bodyGroup.rotation.y = -w.side * sweep * 0.22;
-        leftLegPivot.rotation.x = 0;
-        rightLegPivot.rotation.x = 0;
-        rightArmPivot.rotation.x = -1.12 - sweep * 0.36;
-        rightArmPivot.rotation.z = w.side * 0.36;
-        leftArmPivot.rotation.x = -0.88 - sweep * 0.28;
-        leftArmPivot.rotation.z = 0.16;
-      } else if (w.kind === "jabili-mascot") {
-        // Jabili Bee Dance-Off: joyful synchronized waves & happy jump alongside the 3D mascot!
-        const d = Math.max(0, Math.min(1, p));
-        const hop = w.side === 0 ? Math.sin(d * Math.PI) * 0.34 : Math.sin(d * Math.PI) * 0.1;
-        bodyGroup.position.set(0, hop, 0);
-        bodyGroup.rotation.z = -w.side * d * 0.22;
-        bodyGroup.rotation.y = w.side * d * 0.35;
-        leftLegPivot.rotation.x = w.side === 0 ? -d * 0.35 : 0;
-        rightLegPivot.rotation.x = w.side === 0 ? d * 0.35 : 0;
-        const upL = w.side === -1 || w.side === 0 ? d : 0.25;
-        const upR = w.side === 1 || w.side === 0 ? d : 0.25;
-        leftArmPivot.rotation.x = -Math.PI * (0.25 + upL * 0.68);
-        rightArmPivot.rotation.x = -Math.PI * (0.25 + upR * 0.68);
-        leftArmPivot.rotation.z = 0.25 + upL * 0.28;
-        rightArmPivot.rotation.z = -0.25 - upR * 0.28;
       } else {
         // Mat Mobility & Balance: serene single-leg tree balance pose!
         const sway = Math.max(-1, Math.min(1, p));
@@ -996,6 +882,55 @@ export function createThreeAvatarRig(
         rightArmPivot.rotation.z = -0.28 + sway * 0.12;
       }
       return;
+    }
+
+    if (poseOpts.storeAction) {
+      const t = poseOpts.storeActionTime ?? 0;
+      const act = poseOpts.storeAction;
+      if (act === "photo-wave" || act === "photo-cheer" || act === "photo-jump") {
+        const hop =
+          act === "photo-jump" && !poseOpts.reducedMotion
+            ? Math.abs(Math.sin(t * 7.5)) * 0.34
+            : !poseOpts.reducedMotion
+              ? Math.abs(Math.sin(t * 3.2)) * 0.04
+              : 0;
+        bodyGroup.position.set(0, hop, 0);
+        leftLegPivot.rotation.x = act === "photo-jump" ? -0.35 : 0;
+        rightLegPivot.rotation.x = act === "photo-jump" ? 0.35 : 0;
+        if (act === "photo-wave") {
+          rightArmPivot.rotation.x = -Math.PI * 0.88;
+          rightArmPivot.rotation.z =
+            -0.25 + (poseOpts.reducedMotion ? 0 : Math.sin(t * 9) * 0.24);
+          leftArmPivot.rotation.x = -0.22;
+          leftArmPivot.rotation.z = 0.22;
+        } else {
+          leftArmPivot.rotation.x = -Math.PI * 0.88;
+          rightArmPivot.rotation.x = -Math.PI * 0.88;
+          leftArmPivot.rotation.z = 0.38;
+          rightArmPivot.rotation.z = -0.38;
+        }
+        return;
+      }
+      if (act === "pump-gravy" || act === "dispense-slurpee") {
+        const pump = poseOpts.reducedMotion ? 0.5 : (Math.sin(t * 6.5) + 1) * 0.5;
+        bodyGroup.rotation.x = 0.08;
+        leftLegPivot.rotation.x = 0;
+        rightLegPivot.rotation.x = 0;
+        rightArmPivot.rotation.x = -1.48 + pump * 0.36;
+        rightArmPivot.rotation.z = -0.06;
+        leftArmPivot.rotation.x = -1.16;
+        leftArmPivot.rotation.z = -0.14;
+        return;
+      }
+      if (act === "brew-cafe" || act === "microwave" || act === "checkout-scan") {
+        const wave = poseOpts.reducedMotion ? 0 : Math.sin(t * 6) * 0.12;
+        bodyGroup.rotation.x = 0.05;
+        leftLegPivot.rotation.x = 0;
+        rightLegPivot.rotation.x = 0;
+        rightArmPivot.rotation.x = -1.15 + wave;
+        leftArmPivot.rotation.x = -0.82 - wave * 0.5;
+        return;
+      }
     }
 
     if (poseOpts.showcaseAnim) {
@@ -1036,7 +971,22 @@ export function createThreeAvatarRig(
       bodyGroup.position.y = -0.1 + poseOpts.jumpY;
       leftLegPivot.rotation.x = -Math.PI * 0.45;
       rightLegPivot.rotation.x = -Math.PI * 0.45;
-      if (poseOpts.isSittingDesk) {
+      if (poseOpts.storeAction === "eat") {
+        const t = poseOpts.storeActionTime ?? 0;
+        const munch = poseOpts.reducedMotion ? 0 : Math.sin(t * 11) * 0.22;
+        rightArmPivot.rotation.x = -1.52 + munch;
+        rightArmPivot.rotation.z = 0.26;
+        leftArmPivot.rotation.x = -0.82;
+        leftArmPivot.rotation.z = -0.14;
+        headGroup.rotation.x = poseOpts.reducedMotion ? 0 : Math.abs(Math.sin(t * 11)) * 0.12;
+      } else if (poseOpts.storeAction === "sip") {
+        const t = poseOpts.storeActionTime ?? 0;
+        const lift = poseOpts.reducedMotion ? 1 : Math.sin(Math.min(Math.PI, t * 2.8));
+        rightArmPivot.rotation.x = -0.75 - lift * 1.1;
+        rightArmPivot.rotation.z = 0.24;
+        leftArmPivot.rotation.x = -0.42;
+        headGroup.rotation.x = -lift * 0.16;
+      } else if (poseOpts.isSittingDesk) {
         const tap = poseOpts.reducedMotion ? 0 : Math.sin(poseOpts.nowSec * 14) * 0.16;
         leftArmPivot.rotation.x = -0.95 + tap;
         rightArmPivot.rotation.x = -0.95 - tap;
@@ -1066,6 +1016,17 @@ export function createThreeAvatarRig(
       rightLegPivot.rotation.x = 0;
       leftArmPivot.rotation.x = 0;
       rightArmPivot.rotation.x = 0;
+    }
+
+    // Override arms cleanly when carrying a 3D Jabili food tray or Seven Evelyn shopping basket!
+    if (poseOpts.carryKind === "jabili-tray" || poseOpts.carryKind === "jabili-empty-tray") {
+      leftArmPivot.rotation.x = -Math.PI * 0.5;
+      rightArmPivot.rotation.x = -Math.PI * 0.5;
+      leftArmPivot.rotation.z = 0;
+      rightArmPivot.rotation.z = 0;
+    } else if (poseOpts.carryKind === "sev-basket" || poseOpts.carryKind === "sev-bag") {
+      rightArmPivot.rotation.x = -0.34;
+      rightArmPivot.rotation.z = -0.18;
     }
 
     if (!poseOpts.reducedMotion && poseOpts.activeEmote) {

@@ -43,6 +43,8 @@ import {
 import type {
   GymMinigameId,
   GymWorkoutLiveState,
+  StoreLiveVisualState,
+  StoreStationActionId,
   WorldGraphicsQuality,
   WorldShopInteriorInfo,
   WorldShopZoneId,
@@ -50,8 +52,9 @@ import type {
 
 export interface ShopInteriorStation {
   id: string;
-  kind: "counter" | "seat" | "exit" | "workout";
+  kind: "counter" | "seat" | "exit" | "workout" | "experience";
   minigameId?: GymMinigameId;
+  experienceAction?: StoreStationActionId;
   label: string;
   hint: string;
   interactX: number;
@@ -59,6 +62,9 @@ export interface ShopInteriorStation {
   seatX?: number;
   seatZ?: number;
   seatYaw?: number;
+  tableX?: number;
+  tableY?: number;
+  tableZ?: number;
   actionX?: number;
   actionZ?: number;
   actionYaw?: number;
@@ -113,6 +119,7 @@ export interface BuiltShopInterior {
     workout: GymWorkoutLiveState | null,
     dt: number,
   ) => { overridePlayerPos?: { x: number; z: number } } | void;
+  applyStoreVisual?: (visual: StoreLiveVisualState | null, dt: number) => void;
   animate: (
     nowSec: number,
     dt: number,
