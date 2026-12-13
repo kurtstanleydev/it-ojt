@@ -26,8 +26,20 @@ export function isShopZoneId(id: string): id is WorldShopZoneId {
   return SHOP_ZONE_IDS.has(id as WorldShopZoneId);
 }
 
-// Cozy Animal Crossing Shop Interior Room Dimensions (meters in 3D: x in [-5.3..5.3], z in [-3.7..4.0])
-export const SHOP_INTERIOR_BOUNDS = {
+export interface ShopInteriorBounds {
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minZ: number;
+  readonly maxZ: number;
+  readonly spawnX: number;
+  readonly spawnZ: number;
+  readonly exitMinX: number;
+  readonly exitMaxX: number;
+  readonly exitThresholdZ: number;
+}
+
+// Default Animal Crossing Shop Interior Room Dimensions (meters in 3D: 11.6m x 8.6m)
+export const SHOP_INTERIOR_BOUNDS: ShopInteriorBounds = {
   minX: -5.25,
   maxX: 5.25,
   minZ: -3.65,
@@ -37,20 +49,43 @@ export const SHOP_INTERIOR_BOUNDS = {
   exitMinX: -1.25,
   exitMaxX: 1.25,
   exitThresholdZ: 3.68,
-} as const;
-
-export const SHOP_INTERIOR_WORLD_BOUNDS: WorldBounds2D = {
-  minX: SHOP_INTERIOR_BOUNDS.minX,
-  maxX: SHOP_INTERIOR_BOUNDS.maxX,
-  minY: SHOP_INTERIOR_BOUNDS.minZ,
-  maxY: SHOP_INTERIOR_BOUNDS.maxZ,
 };
 
-export function isOnInteriorExitMat(x: number, z: number): boolean {
+// Expanded Moby Gym Industrial Fitness Arena Dimensions (meters in 3D: 18.4m x 13.6m)
+export const MOBY_GYM_INTERIOR_BOUNDS: ShopInteriorBounds = {
+  minX: -8.65,
+  maxX: 8.65,
+  minZ: -6.15,
+  maxZ: 6.35,
+  spawnX: 0,
+  spawnZ: 4.85,
+  exitMinX: -1.45,
+  exitMaxX: 1.45,
+  exitThresholdZ: 6.02,
+};
+
+export function toInteriorWorldBounds(bounds: ShopInteriorBounds): WorldBounds2D {
+  return {
+    minX: bounds.minX,
+    maxX: bounds.maxX,
+    minY: bounds.minZ,
+    maxY: bounds.maxZ,
+  };
+}
+
+export const SHOP_INTERIOR_WORLD_BOUNDS: WorldBounds2D = toInteriorWorldBounds(
+  SHOP_INTERIOR_BOUNDS,
+);
+
+export function isOnInteriorExitMat(
+  x: number,
+  z: number,
+  bounds: ShopInteriorBounds = SHOP_INTERIOR_BOUNDS,
+): boolean {
   return (
-    z >= SHOP_INTERIOR_BOUNDS.exitThresholdZ &&
-    x >= SHOP_INTERIOR_BOUNDS.exitMinX &&
-    x <= SHOP_INTERIOR_BOUNDS.exitMaxX
+    z >= bounds.exitThresholdZ &&
+    x >= bounds.exitMinX &&
+    x <= bounds.exitMaxX
   );
 }
 
@@ -61,31 +96,21 @@ export function resolveInteriorMovement(
   dz: number,
   colliders: readonly WorldRect[] | readonly WorldHitbox[] | SpatialHitboxGrid,
   radius = 0.36,
+  bounds: ShopInteriorBounds = SHOP_INTERIOR_BOUNDS,
 ): { x: number; z: number } {
+  const worldBounds =
+    bounds === SHOP_INTERIOR_BOUNDS
+      ? SHOP_INTERIOR_WORLD_BOUNDS
+      : toInteriorWorldBounds(bounds);
   if (colliders instanceof SpatialHitboxGrid) {
-    const res = colliders.resolveCircleMove(
-      x,
-      z,
-      dx,
-      dz,
-      radius,
-      SHOP_INTERIOR_WORLD_BOUNDS,
-    );
+    const res = colliders.resolveCircleMove(x, z, dx, dz, radius, worldBounds);
     return { x: res.x, z: res.y };
   }
   const hitboxes: WorldHitbox[] =
     colliders.length > 0 && "kind" in colliders[0]!
       ? (colliders as WorldHitbox[])
       : (colliders as readonly WorldRect[]).map((r) => aabbFromRect(r.x, r.y, r.w, r.h));
-  const res = resolveCircleHitboxes(
-    x,
-    z,
-    dx,
-    dz,
-    radius,
-    hitboxes,
-    SHOP_INTERIOR_WORLD_BOUNDS,
-  );
+  const res = resolveCircleHitboxes(x, z, dx, dz, radius, hitboxes, worldBounds);
   return { x: res.x, z: res.y };
 }
 
@@ -249,7 +274,7 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
   // 4 Iconic Neighborhood Landmarks (Walk right inside, Animal Crossing style!)
   {
     id: "gym",
-    label: "Enter OJT Gym",
+    label: "Enter Moby Gym",
     shortHint: "Step Inside & Train",
     rect: { x: 82, y: 230, w: 244, h: 196 },
     interactPoint: { x: 204, y: 456 },
@@ -375,7 +400,7 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     circleHitbox(1110, 940, 9),
     circleHitbox(535, 982, 9),
     circleHitbox(1265, 982, 9),
-    // OJT Gym (exact pad + Dumbbell Rack + Pull-Up Rig + Bushes)
+    // Moby Gym (exact pad + Dumbbell Rack + Pull-Up Rig + Bushes)
     aabbFromCenter(204, 328, 244, 196),
     aabbFromCenter(131, 438, 52, 22),
     aabbFromCenter(282, 438, 48, 14),

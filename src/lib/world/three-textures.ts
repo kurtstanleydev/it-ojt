@@ -260,7 +260,7 @@ export function createShopSignTexture(
 
 export function createCircularEmblemTexture(
   three: typeof THREE,
-  variant: "starsbak" | "jabili",
+  variant: "starsbak" | "jabili" | "moby-gym",
   anisotropy = 4,
 ): THREE.CanvasTexture {
   return makeCanvasTexture(
@@ -270,6 +270,40 @@ export function createCircularEmblemTexture(
     (ctx) => {
       const cx = 128;
       const cy = 128;
+      if (variant === "moby-gym") {
+        ctx.fillStyle = "#0F172A";
+        ctx.beginPath();
+        ctx.arc(cx, cy, 122, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#F97316";
+        ctx.lineWidth = 11;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 110, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "#FB923C";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 94, 0, Math.PI * 2);
+        ctx.stroke();
+        // Bold Olympic barbell silhouette across center
+        ctx.fillStyle = "#F8FAFC";
+        ctx.fillRect(46, cy - 30, 164, 12);
+        ctx.fillStyle = "#F97316";
+        ctx.fillRect(54, cy - 52, 16, 56);
+        ctx.fillRect(186, cy - 52, 16, 56);
+        ctx.fillStyle = "#E2E8F0";
+        ctx.fillRect(74, cy - 44, 12, 40);
+        ctx.fillRect(170, cy - 44, 12, 40);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "900 44px ui-rounded, ui-sans-serif, system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("MOBY", cx, cy + 36);
+        ctx.fillStyle = "#FB923C";
+        ctx.font = "800 18px ui-monospace, SFMono-Regular, monospace";
+        ctx.fillText("GYM CLUB", cx, cy + 72);
+        return;
+      }
       if (variant === "starsbak") {
         ctx.fillStyle = "#00704A";
         ctx.beginPath();
@@ -755,6 +789,8 @@ export function createShopFloorTileTexture(
   three: typeof THREE,
   variant: "jabili" | "starsbak" | "seven-evelyn" | "gym",
   anisotropy = 4,
+  repeatX = 6,
+  repeatY = 4.5,
 ): THREE.CanvasTexture {
   const size = 256;
   return makeCanvasTexture(
@@ -825,7 +861,103 @@ export function createShopFloorTileTexture(
         }
       }
     },
-    { repeatX: 6, repeatY: 4.5, anisotropy },
+    { repeatX, repeatY, anisotropy },
+  );
+}
+
+export function createCharcoalBrickTexture(
+  three: typeof THREE,
+  anisotropy = 4,
+): THREE.CanvasTexture {
+  return makeCanvasTexture(
+    three,
+    256,
+    256,
+    (ctx) => {
+      ctx.fillStyle = "#111827";
+      ctx.fillRect(0, 0, 256, 256);
+      const tones = ["#1F2937", "#263244", "#1B2433", "#2A3648"];
+      for (let r = 0; r < 8; r += 1) {
+        const shift = r % 2 === 0 ? 0 : 32;
+        for (let c = -1; c <= 4; c += 1) {
+          ctx.fillStyle = tones[Math.abs(r * 3 + c * 5) % tones.length]!;
+          ctx.beginPath();
+          ctx.roundRect(c * 64 + shift + 3, r * 32 + 3, 58, 26, 3);
+          ctx.fill();
+        }
+      }
+    },
+    { repeatX: 6, repeatY: 2.2, anisotropy },
+  );
+}
+
+export function createGymTurfTexture(
+  three: typeof THREE,
+  anisotropy = 4,
+): THREE.CanvasTexture {
+  return makeCanvasTexture(
+    three,
+    256,
+    512,
+    (ctx) => {
+      // High-density emerald sprint turf with alternating mow bands
+      for (let i = 0; i < 8; i += 1) {
+        ctx.fillStyle = i % 2 === 0 ? "#1D7F4C" : "#187043";
+        ctx.fillRect(0, i * 64, 256, 64);
+      }
+      ctx.fillStyle = "rgba(255, 255, 255, 0.05)";
+      for (let i = 0; i < 160; i += 1) {
+        ctx.fillRect((i * 41 + 7) % 256, (i * 73 + 11) % 512, 2, 4);
+      }
+      // Crisp painted white lane sidebars & 1M..5M yardage ticks
+      ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
+      ctx.fillRect(10, 12, 8, 488);
+      ctx.fillRect(238, 12, 8, 488);
+      ctx.fillRect(10, 12, 236, 6);
+      ctx.fillRect(10, 494, 236, 6);
+      ctx.font = "900 22px ui-monospace, SFMono-Regular, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (let m = 1; m <= 5; m += 1) {
+        const y = 44 + (m - 1) * 96;
+        ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+        ctx.fillRect(24, y - 2, 46, 4);
+        ctx.fillRect(186, y - 2, 46, 4);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+        ctx.fillText(`${m}M`, 128, y);
+      }
+    },
+    { anisotropy },
+  );
+}
+
+export function createGymTimerTexture(
+  three: typeof THREE,
+  anisotropy = 4,
+): THREE.CanvasTexture {
+  return makeCanvasTexture(
+    three,
+    384,
+    128,
+    (ctx) => {
+      ctx.fillStyle = "#090D16";
+      ctx.fillRect(0, 0, 384, 128);
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(3, 3, 378, 122);
+      ctx.fillStyle = "#FB923C";
+      ctx.font = "800 18px ui-monospace, SFMono-Regular, monospace";
+      ctx.textAlign = "left";
+      ctx.fillText("HIIT · ROUND 4/6", 20, 32);
+      ctx.fillStyle = "#4ADE80";
+      ctx.textAlign = "right";
+      ctx.fillText("WORK", 364, 32);
+      ctx.fillStyle = "#EF4444";
+      ctx.font = "900 62px ui-monospace, SFMono-Regular, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("00:45", 192, 92);
+    },
+    { anisotropy },
   );
 }
 

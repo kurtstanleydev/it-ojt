@@ -502,12 +502,13 @@ export function startThreeOfficeEngine(options: {
     sunLight.color.set("#FFFDF7");
     sunLight.intensity = interior.sunIntensity;
     sunLight.position.set(6, 16, 10);
-    // Tighten shadow frustum around 12x9m shop interior -> 4x sharper indoor shadows at 0 GPU cost!
-    sunLight.shadow.camera.left = -7;
-    sunLight.shadow.camera.right = 7;
-    sunLight.shadow.camera.top = 7;
-    sunLight.shadow.camera.bottom = -7;
-    sunLight.shadow.camera.far = 36;
+    // Tighten shadow frustum dynamically to match shop interior room dimensions!
+    const span = interior.cameraConfig.shadowSpan;
+    sunLight.shadow.camera.left = -span;
+    sunLight.shadow.camera.right = span;
+    sunLight.shadow.camera.top = span;
+    sunLight.shadow.camera.bottom = -span;
+    sunLight.shadow.camera.far = interior.cameraConfig.shadowFar;
     sunLight.shadow.camera.updateProjectionMatrix();
     renderer.shadowMap.needsUpdate = true;
   }
@@ -797,8 +798,8 @@ export function startThreeOfficeEngine(options: {
       scene.add(built.root);
       activeInterior = built;
 
-      interiorPlayer.x = SHOP_INTERIOR_BOUNDS.spawnX;
-      interiorPlayer.z = SHOP_INTERIOR_BOUNDS.spawnZ;
+      interiorPlayer.x = built.bounds.spawnX;
+      interiorPlayer.z = built.bounds.spawnZ;
       interiorPlayer.yaw = Math.PI;
       interiorPlayer.seatedStation = null;
       interiorWalkTarget = null;
@@ -811,10 +812,12 @@ export function startThreeOfficeEngine(options: {
       orbit.targetYaw = 0;
       orbit.pitch = 0.56;
       orbit.targetPitch = 0.56;
-      const shopDist = isCompactDevice ? 10.6 : 11.4;
+      const shopDist = isCompactDevice
+        ? built.cameraConfig.compactDist
+        : built.cameraConfig.defaultDist;
       orbit.distance = shopDist;
       orbit.targetDistance = shopDist;
-      orbit.lookAt.set(0, 1.0, 0.25);
+      orbit.lookAt.set(0, 1.0, built.cameraConfig.orbitLookZ);
       fpCam.yaw = Math.PI;
       fpCam.targetYaw = Math.PI;
       fpCam.pitch = -0.02;
@@ -947,15 +950,17 @@ export function startThreeOfficeEngine(options: {
     },
     zoomBy(delta: number) {
       arrivalEndMs = 0;
-      const maxD = activeInterior ? 16.5 : 42;
-      const minD = activeInterior ? 4.2 : 5;
+      const maxD = activeInterior ? activeInterior.cameraConfig.maxDist : 42;
+      const minD = activeInterior ? activeInterior.cameraConfig.minDist : 5;
       orbit.targetDistance = Math.max(minD, Math.min(maxD, orbit.targetDistance + delta));
     },
     resetCamera() {
       if (activeInterior) {
         orbit.targetYaw = 0;
         orbit.targetPitch = 0.56;
-        orbit.targetDistance = isCompactDevice ? 10.6 : 11.4;
+        orbit.targetDistance = isCompactDevice
+          ? activeInterior.cameraConfig.compactDist
+          : activeInterior.cameraConfig.defaultDist;
         fpCam.targetYaw = interiorPlayer.yaw;
         fpCam.targetPitch = -0.02;
         return;
@@ -1045,8 +1050,8 @@ export function startThreeOfficeEngine(options: {
       const pts = Array.from(activePointers.values());
       const dist = Math.hypot(pts[0]!.x - pts[1]!.x, pts[0]!.y - pts[1]!.y);
       const ratio = pinchStartDist / Math.max(10, dist);
-      const minD = activeInterior ? 4.2 : 5;
-      const maxD = activeInterior ? 16.5 : 42;
+      const minD = activeInterior ? activeInterior.cameraConfig.minDist : 5;
+      const maxD = activeInterior ? activeInterior.cameraConfig.maxDist : 42;
       orbit.targetDistance = Math.max(minD, Math.min(maxD, pinchStartZoom * ratio));
       return;
     }
@@ -1158,8 +1163,9 @@ export function startThreeOfficeEngine(options: {
       const fHits = raycaster.intersectObject(activeInterior.floorMesh, false);
       const pt = fHits[0]?.point;
       if (pt) {
-        const tx = Math.max(SHOP_INTERIOR_BOUNDS.minX, Math.min(SHOP_INTERIOR_BOUNDS.maxX, pt.x));
-        const tz = Math.max(SHOP_INTERIOR_BOUNDS.minZ, Math.min(SHOP_INTERIOR_BOUNDS.maxZ, pt.z));
+        const b = activeInterior.bounds;
+        const tx = Math.max(b.minX, Math.min(b.maxX, pt.x));
+        const tz = Math.max(b.minZ, Math.min(b.maxZ, pt.z));
         interiorWalkTarget = { x: tx, z: tz };
         placeRipple3d(tx, 0.03, tz);
       }
@@ -1250,8 +1256,8 @@ export function startThreeOfficeEngine(options: {
   function onWheel(e: WheelEvent) {
     e.preventDefault();
     arrivalEndMs = 0;
-    const maxD = activeInterior ? 16.5 : 42;
-    const minD = activeInterior ? 4.2 : 5;
+    const maxD = activeInterior ? activeInterior.cameraConfig.maxDist : 42;
+    const minD = activeInterior ? activeInterior.cameraConfig.minDist : 5;
     const step = Math.max(1.0, orbit.targetDistance * 0.14);
     const dir = e.deltaY > 0 ? 1 : -1;
     orbit.targetDistance = Math.max(minD, Math.min(maxD, orbit.targetDistance + dir * step));
@@ -1503,6 +1509,8 @@ export function startThreeOfficeEngine(options: {
           (vx / mag) * speed3d * dt,
           (vy / mag) * speed3d * dt,
           activeInterior.hitboxGrid,
+          0.36,
+          activeInterior.bounds,
         );
         const movedDist = Math.hypot(moved.x - interiorPlayer.x, moved.z - interiorPlayer.z);
         interiorPlayer.x = moved.x;
@@ -1519,7 +1527,7 @@ export function startThreeOfficeEngine(options: {
           if (
             nowMs > interiorExitLockedUntilMs &&
             !interiorExitTriggered &&
-            isOnInteriorExitMat(interiorPlayer.x, interiorPlayer.z)
+            isOnInteriorExitMat(interiorPlayer.x, interiorPlayer.z, activeInterior.bounds)
           ) {
             interiorExitTriggered = true;
             state.onRequestExitShop?.();
@@ -1943,7 +1951,7 @@ export function startThreeOfficeEngine(options: {
       const heroCamX = playerWorldX + Math.sin(showcaseSec * 0.45) * 0.45;
       const heroCamY = effectiveGroundY + 1.58;
       const heroCamZ = activeInterior
-        ? Math.min(4.0, playerWorldZ + 2.95)
+        ? Math.min(activeInterior.bounds.maxZ + 0.1, playerWorldZ + 2.95)
         : playerWorldZ + 3.15;
       camera.position.lerp(desiredTargetScratch.set(heroCamX, heroCamY, heroCamZ), Math.min(1, dt * 7));
       desiredTargetScratch.set(playerWorldX, effectiveGroundY + 1.18, playerWorldZ + 0.12);
@@ -1983,7 +1991,7 @@ export function startThreeOfficeEngine(options: {
       orbit.distance += (modeDist - orbit.distance) * zoomDamp;
 
       if (state.cameraMode === "orbit") {
-        if (activeInterior) desiredTargetScratch.set(0, 1.0, -0.2);
+        if (activeInterior) desiredTargetScratch.set(0, 1.0, activeInterior.cameraConfig.orbitLookZ);
         else desiredTargetScratch.set(0, 0.7, 1.4);
       } else {
         desiredTargetScratch.set(playerWorldX, effectiveGroundY + 1.05, playerWorldZ);
