@@ -5,7 +5,7 @@ import {
 } from "@/lib/world/label-projector";
 import {
   AVATAR_RADIUS,
-  buildStaticColliders,
+  buildWorldHitboxGrid,
   findNearestInteractable,
   getGroundElevation,
   getMemberAccentColor,
@@ -96,6 +96,7 @@ export interface World3DEngineState {
   unreadNotificationsCount: number;
   pendingReviewCount: number;
   isAdmin: boolean;
+  isModalOpen: boolean;
   skyMood: WorldSkyMood;
   cameraMode: WorldCameraMode;
   renderSettings: WorldRenderSettings;
@@ -160,7 +161,7 @@ export function startThreeOfficeEngine(options: {
     remoteAvatarsRef,
   } = options;
   let state = options.initialState;
-  let colliders = buildStaticColliders(state.desks);
+  let hitboxGrid = buildWorldHitboxGrid(state.desks);
 
   const reducedMotion = window.matchMedia(
     "(prefers-reduced-motion: reduce)",
@@ -451,14 +452,23 @@ export function startThreeOfficeEngine(options: {
     const targetAniso =
       quality === "eco" ? 2 : quality === "high" ? maxAniso : Math.min(4, maxAniso);
     const shadowsChanged = prevShadows !== castShadows;
+    const seenMats = new Set<THREE.Material>();
+    const seenTexs = new Set<THREE.Texture>();
     scene.traverse((obj) => {
       if (obj instanceof three.Mesh) {
         const list = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (const m of list) {
+          if (seenMats.has(m)) continue;
+          seenMats.add(m);
           if (shadowsChanged) m.needsUpdate = true;
           if ("map" in m && m.map instanceof three.Texture && m.map.generateMipmaps) {
-            m.map.anisotropy = targetAniso;
-            m.map.needsUpdate = true;
+            if (!seenTexs.has(m.map)) {
+              seenTexs.add(m.map);
+              if (m.map.anisotropy !== targetAniso) {
+                m.map.anisotropy = targetAniso;
+                m.map.needsUpdate = true;
+              }
+            }
           }
         }
       }
@@ -597,6 +607,7 @@ export function startThreeOfficeEngine(options: {
     y: number;
     thenInteract?: NearbyInteractable;
   } | null = null;
+  let walkStuckSec = 0;
   let currentNearby: NearbyInteractable | null = null;
   let lastNearbyKey = "";
   let hoveredDeskId: string | null = null;
@@ -634,14 +645,47 @@ export function startThreeOfficeEngine(options: {
     });
   }
 
+  function unseatInteriorPlayer() {
+    const st = interiorPlayer.seatedStation;
+    if (!st) return;
+    if (st.unseatX !== undefined && st.unseatZ !== undefined) {
+      interiorPlayer.x = st.unseatX;
+      interiorPlayer.z = st.unseatZ;
+    }
+    interiorPlayer.seatedStation = null;
+    state.onSittingChange(false);
+  }
+
+  function unseatOutdoorPlayer() {
+    if (selfAvatar.sittingAtDeskUserId) {
+      const desk = state.desks.find((d) => d.memberId === selfAvatar.sittingAtDeskUserId);
+      if (desk) {
+        selfAvatar.x = desk.interactX;
+        selfAvatar.y = desk.interactY;
+      }
+      setSitting(null, null);
+      return;
+    }
+    if (selfAvatar.sittingSpot === "lounge") {
+      selfAvatar.x = 1278;
+      selfAvatar.y = 496;
+      setSitting(null, null);
+      return;
+    }
+    if (selfAvatar.sittingSpot === "campfire") {
+      selfAvatar.x = 900;
+      selfAvatar.y = 954;
+      setSitting(null, null);
+    }
+  }
+
   function triggerJump() {
     if (selfAvatar.jumpY > 0.02) return;
     if (interiorPlayer.seatedStation) {
-      interiorPlayer.seatedStation = null;
-      state.onSittingChange(false);
+      unseatInteriorPlayer();
     }
     if (selfAvatar.sittingAtDeskUserId || selfAvatar.sittingSpot) {
-      setSitting(null, null);
+      unseatOutdoorPlayer();
     }
     selfAvatar.jumpVy = 5.6;
     if (activeInterior) {
@@ -673,8 +717,7 @@ export function startThreeOfficeEngine(options: {
     }
     if (station.kind === "seat" && station.seatX !== undefined && station.seatZ !== undefined) {
       if (interiorPlayer.seatedStation?.id === station.id) {
-        interiorPlayer.seatedStation = null;
-        state.onSittingChange(false);
+        unseatInteriorPlayer();
       } else {
         interiorPlayer.x = station.seatX;
         interiorPlayer.z = station.seatZ;
@@ -708,11 +751,10 @@ export function startThreeOfficeEngine(options: {
       walkTarget = null;
       interiorWalkTarget = null;
       if (interiorPlayer.seatedStation) {
-        interiorPlayer.seatedStation = null;
-        state.onSittingChange(false);
+        unseatInteriorPlayer();
       }
       if (selfAvatar.sittingAtDeskUserId || selfAvatar.sittingSpot) {
-        setSitting(null, null);
+        unseatOutdoorPlayer();
       }
       const rig = getOrCreateRig(currentUser.id, state.selfStyle);
       const built = buildShowcaseProp(three, prop);
@@ -794,7 +836,7 @@ export function startThreeOfficeEngine(options: {
       const zone = WORLD_ZONES.find((z) => z.id === prevShopId);
       if (zone) {
         selfAvatar.x = zone.interactPoint.x;
-        selfAvatar.y = Math.min(WORLD_HEIGHT - WALL_THICKNESS - 20, zone.interactPoint.y + 18);
+        selfAvatar.y = Math.min(WORLD_HEIGHT - WALL_THICKNESS - 20, zone.interactPoint.y + 8);
         selfAvatar.yaw = 0;
         selfAvatar.facing = "down";
       }
@@ -824,14 +866,19 @@ export function startThreeOfficeEngine(options: {
       }
     },
     toggleSitAtMyDesk() {
-      if (activeInterior) handle.exitShop();
-      const myDesk = state.desks.find((d) => d.memberId === currentUser.id);
-      if (!myDesk) return;
-      if (selfAvatar.sittingAtDeskUserId === currentUser.id) {
-        selfAvatar.y = myDesk.interactY;
-        setSitting(null, null);
+      if (activeInterior) {
+        if (interiorPlayer.seatedStation) {
+          unseatInteriorPlayer();
+          return;
+        }
+        handle.exitShop();
+      }
+      if (selfAvatar.sittingAtDeskUserId || selfAvatar.sittingSpot) {
+        unseatOutdoorPlayer();
         return;
       }
+      const myDesk = state.desks.find((d) => d.memberId === currentUser.id);
+      if (!myDesk) return;
       walkTarget = null;
       selfAvatar.x = myDesk.seatX;
       selfAvatar.y = myDesk.seatY;
@@ -842,20 +889,28 @@ export function startThreeOfficeEngine(options: {
     sitOnLounge() {
       if (activeInterior) handle.exitShop();
       walkTarget = null;
+      if (selfAvatar.sittingSpot === "lounge") {
+        unseatOutdoorPlayer();
+        return;
+      }
       selfAvatar.x = 1278;
-      selfAvatar.y = 474;
+      selfAvatar.y = 478;
       selfAvatar.yaw = 0;
       selfAvatar.facing = "down";
-      setSitting(null, selfAvatar.sittingSpot === "lounge" ? null : "lounge");
+      setSitting(null, "lounge");
     },
     sitAtCampfire() {
       if (activeInterior) handle.exitShop();
       walkTarget = null;
+      if (selfAvatar.sittingSpot === "campfire") {
+        unseatOutdoorPlayer();
+        return;
+      }
       selfAvatar.x = 900;
-      selfAvatar.y = 988;
+      selfAvatar.y = 985;
       selfAvatar.yaw = 0;
       selfAvatar.facing = "down";
-      setSitting(null, selfAvatar.sittingSpot === "campfire" ? null : "campfire");
+      setSitting(null, "campfire");
     },
     focusMemberDesk(memberId: string) {
       if (activeInterior) handle.exitShop();
@@ -990,7 +1045,9 @@ export function startThreeOfficeEngine(options: {
       const pts = Array.from(activePointers.values());
       const dist = Math.hypot(pts[0]!.x - pts[1]!.x, pts[0]!.y - pts[1]!.y);
       const ratio = pinchStartDist / Math.max(10, dist);
-      orbit.targetDistance = Math.max(5, Math.min(42, pinchStartZoom * ratio));
+      const minD = activeInterior ? 4.2 : 5;
+      const maxD = activeInterior ? 16.5 : 42;
+      orbit.targetDistance = Math.max(minD, Math.min(maxD, pinchStartZoom * ratio));
       return;
     }
 
@@ -1009,8 +1066,18 @@ export function startThreeOfficeEngine(options: {
             -0.55,
             Math.min(0.72, fpCam.targetPitch - dy * 0.0045),
           );
+        } else if (activeInterior) {
+          // Cutaway shop diorama arc so camera never clips behind opaque north/side shop walls!
+          orbit.targetYaw = Math.max(
+            -1.08,
+            Math.min(1.08, orbit.targetYaw - dx * 0.007),
+          );
+          orbit.targetPitch = Math.max(
+            0.32,
+            Math.min(1.18, orbit.targetPitch + dy * 0.0058),
+          );
         } else {
-          // Full unrestricted 360° Orbit & Follow rotation!
+          // Full unrestricted 360° Orbit & Follow rotation outdoors!
           orbit.targetYaw -= dx * 0.007;
           orbit.targetPitch = Math.max(
             0.18,
@@ -1107,10 +1174,6 @@ export function startThreeOfficeEngine(options: {
         (z) => z.id === String(hitObj.userData.interactId),
       );
       if (zone) {
-        if (zone.id === "lounge") {
-          handle.sitOnLounge();
-          return;
-        }
         const target: NearbyInteractable = {
           kind: "zone",
           id: zone.id,
@@ -1123,8 +1186,10 @@ export function startThreeOfficeEngine(options: {
           selfAvatar.y - zone.interactPoint.y,
         );
         if (dist < 135) {
-          state.onInteract(target);
+          if (zone.id === "lounge") handle.sitOnLounge();
+          else state.onInteract(target);
         } else {
+          walkStuckSec = 0;
           walkTarget = {
             x: zone.interactPoint.x,
             y: zone.interactPoint.y,
@@ -1192,8 +1257,17 @@ export function startThreeOfficeEngine(options: {
     orbit.targetDistance = Math.max(minD, Math.min(maxD, orbit.targetDistance + dir * step));
   }
 
+  function clearTransientInputs() {
+    keys.clear();
+    virtualMove.x = 0;
+    virtualMove.y = 0;
+    activePointers.clear();
+    dragState = null;
+    renderer.domElement.style.cursor = "grab";
+  }
+
   function onKeyDown(e: KeyboardEvent) {
-    if (isEditableElement(e.target)) return;
+    if (state.isModalOpen || isEditableElement(e.target)) return;
     if (e.key === " ") {
       e.preventDefault();
       triggerJump();
@@ -1259,6 +1333,7 @@ export function startThreeOfficeEngine(options: {
   renderer.domElement.addEventListener("wheel", onWheel, { passive: false });
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("blur", clearTransientInputs);
 
   let rafId = 0;
   let prevMs = performance.now();
@@ -1403,7 +1478,11 @@ export function startThreeOfficeEngine(options: {
       if (dist <= 9) {
         const pending = walkTarget.thenInteract;
         walkTarget = null;
-        if (pending) state.onInteract(pending);
+        walkStuckSec = 0;
+        if (pending) {
+          if (pending.kind === "zone" && pending.id === "lounge") handle.sitOnLounge();
+          else state.onInteract(pending);
+        }
       } else {
         vx = dx / dist;
         vy = dy / dist;
@@ -1415,8 +1494,7 @@ export function startThreeOfficeEngine(options: {
       if (mag > 0.01) {
         if (activeShowcase) endShowcase();
         if (interiorPlayer.seatedStation) {
-          interiorPlayer.seatedStation = null;
-          state.onSittingChange(false);
+          unseatInteriorPlayer();
         }
         const speed3d = WALK_SPEED * SCALE_3D * (sprinting ? SPRINT_MULTIPLIER : 1);
         const moved = resolveInteriorMovement(
@@ -1424,13 +1502,14 @@ export function startThreeOfficeEngine(options: {
           interiorPlayer.z,
           (vx / mag) * speed3d * dt,
           (vy / mag) * speed3d * dt,
-          activeInterior.colliders,
+          activeInterior.hitboxGrid,
         );
         const movedDist = Math.hypot(moved.x - interiorPlayer.x, moved.z - interiorPlayer.z);
         interiorPlayer.x = moved.x;
         interiorPlayer.z = moved.z;
         selfAvatar.isMoving = movedDist > 0.008;
         if (selfAvatar.isMoving) {
+          walkStuckSec = 0;
           selfAvatar.walkPhase += dt * (sprinting ? 17 : 12.5);
           const desiredYaw = Math.atan2(vx, vy);
           let diff = desiredYaw - interiorPlayer.yaw;
@@ -1446,7 +1525,11 @@ export function startThreeOfficeEngine(options: {
             state.onRequestExitShop?.();
           }
         } else if (interiorWalkTarget) {
-          interiorWalkTarget = null;
+          walkStuckSec += dt;
+          if (walkStuckSec > 0.28) {
+            interiorWalkTarget = null;
+            walkStuckSec = 0;
+          }
         }
       } else {
         selfAvatar.isMoving = false;
@@ -1477,7 +1560,7 @@ export function startThreeOfficeEngine(options: {
         arrivalEndMs = 0;
         if (activeShowcase) endShowcase();
         if (selfAvatar.sittingAtDeskUserId || selfAvatar.sittingSpot) {
-          setSitting(null, null);
+          unseatOutdoorPlayer();
         }
         const speed = WALK_SPEED * (sprinting ? SPRINT_MULTIPLIER : 1);
         const moved = resolveAvatarMovement(
@@ -1485,13 +1568,14 @@ export function startThreeOfficeEngine(options: {
           selfAvatar.y,
           (vx / mag) * speed * dt,
           (vy / mag) * speed * dt,
-          colliders,
+          hitboxGrid,
         );
         const movedDist = Math.hypot(moved.x - selfAvatar.x, moved.y - selfAvatar.y);
         selfAvatar.x = moved.x;
         selfAvatar.y = moved.y;
         selfAvatar.isMoving = movedDist > 0.25;
         if (selfAvatar.isMoving) {
+          walkStuckSec = 0;
           selfAvatar.walkPhase += dt * (sprinting ? 17 : 12.5);
           if (sprinting) {
             sprintDustAcc += dt;
@@ -1521,7 +1605,11 @@ export function startThreeOfficeEngine(options: {
             sittingSpot: null,
           });
         } else if (walkTarget) {
-          walkTarget = null;
+          walkStuckSec += dt;
+          if (walkStuckSec > 0.28) {
+            walkTarget = null;
+            walkStuckSec = 0;
+          }
         }
       } else if (selfAvatar.isMoving) {
         selfAvatar.isMoving = false;
@@ -1623,6 +1711,7 @@ export function startThreeOfficeEngine(options: {
       reducedMotion,
     });
     if (!hideSelfForFpv) {
+      const liveSelf = state.memberById.get(currentUser.id);
       labelAnchorsScratch.push({
         id: currentUser.id,
         worldX: playerWorldX,
@@ -1632,7 +1721,7 @@ export function startThreeOfficeEngine(options: {
         avatarUrl: selfAvatar.avatarUrl,
         isSelf: true,
         isOnline: true,
-        isClockedIn: currentUser.shiftStatus === "clocked_in",
+        isClockedIn: liveSelf?.shiftStatus === "clocked_in",
         chatText:
           selfAvatar.chatText && wallNowMs < selfAvatar.chatExpiresAt
             ? selfAvatar.chatText
@@ -1921,6 +2010,10 @@ export function startThreeOfficeEngine(options: {
   }
 
   function handleVisibilityChange() {
+    if (document.visibilityState === "hidden") {
+      clearTransientInputs();
+      return;
+    }
     if (document.visibilityState === "visible" && isViewportVisible && rafId === 0) {
       prevMs = performance.now();
       rafId = window.requestAnimationFrame(frame);
@@ -1940,11 +2033,15 @@ export function startThreeOfficeEngine(options: {
       const prevPending = state.pendingReviewCount;
       const prevDesks = state.desks;
       const prevMembers = state.members;
+      const wasModalOpen = state.isModalOpen;
       state = next;
       selfAvatar.style = next.selfStyle;
 
+      if (next.isModalOpen && !wasModalOpen) {
+        clearTransientInputs();
+      }
       if (next.desks !== prevDesks) {
-        colliders = buildStaticColliders(next.desks);
+        hitboxGrid = buildWorldHitboxGrid(next.desks);
       }
       if (next.members !== prevMembers) {
         for (const m of next.members) {
@@ -1981,6 +2078,7 @@ export function startThreeOfficeEngine(options: {
       renderer.domElement.removeEventListener("wheel", onWheel);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", clearTransientInputs);
       projector.dispose();
 
       endShowcase();

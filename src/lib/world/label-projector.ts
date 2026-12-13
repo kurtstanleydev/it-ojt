@@ -61,7 +61,7 @@ export class WorldLabelProjector {
 
     const chatEl = document.createElement("div");
     chatEl.className =
-      "hidden max-w-[195px] truncate rounded-xl border border-border bg-surface/95 px-2.5 py-1 text-[11px] font-medium text-foreground shadow-[var(--shadow-popover)]";
+      "hidden max-w-[232px] line-clamp-2 rounded-xl border border-border bg-surface/95 px-2.5 py-1 text-center text-[11px] leading-snug font-medium break-words text-foreground shadow-[var(--shadow-popover)]";
 
     const emoteEl = document.createElement("div");
     emoteEl.className =
