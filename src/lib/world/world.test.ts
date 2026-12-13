@@ -13,17 +13,23 @@ import {
 import {
   addCliqqSlip,
   addItemToBasket,
+  buyStarsbakMerch,
   checkoutSevenEvelyn,
   claimJabiliOrder,
   clearClaygoTray,
+  computeStarsbakDrinkPrice,
   consumeTableItem,
   createInitialStoreSession,
   deriveStoreCarryVisual,
   finishMicrowaveHeat,
+  misspellStarsbakName,
   pickUpFromTable,
   placeCarriedOnTable,
   pumpJabiliGravy,
   submitJabiliOrder,
+  submitStarsbakOrder,
+  toggleStarsbakCondiment,
+  toggleStarsbakLaptop,
   withdrawAtmCash,
 } from "@/lib/world/store-experience";
 import {
@@ -44,6 +50,10 @@ import {
   SEVEN_EVELYN_META,
 } from "@/lib/world/interiors/seven-evelyn";
 import {
+  buildStarsbakLayoutData,
+  STARSBAK_META,
+} from "@/lib/world/interiors/starsbak";
+import {
   AVATAR_RADIUS,
   buildDeskSlots,
   buildStaticColliders,
@@ -63,6 +73,7 @@ import {
   SEVEN_EVELYN_INTERIOR_BOUNDS,
   SHOP_INTERIOR_BOUNDS,
   SHOP_INTERIOR_WORLD_BOUNDS,
+  STARSBAK_INTERIOR_BOUNDS,
   toInteriorWorldBounds,
   WORLD_ZONES,
 } from "@/lib/world/layout";
@@ -566,5 +577,137 @@ describe("world Manila sky phases", () => {
     sev = placeCarriedOnTable(sev);
     const firstBite = consumeTableItem(sev, sisig.uid);
     expect(firstBite?.speech).toContain("Piping-hot");
+  });
+
+  it("validates expanded Starsbak flagship hitboxes, seating tables, and full barista-to-laptop-CLAYGO loop", () => {
+    expect(STARSBAK_META.title).toBe("Starsbak");
+    expect(STARSBAK_META.keeperName).toBe("Barista Bea");
+
+    const { hitboxes, stations } = buildStarsbakLayoutData();
+    const grid = new SpatialHitboxGrid(
+      hitboxes,
+      toInteriorWorldBounds(STARSBAK_INTERIOR_BOUNDS),
+      2.0,
+    );
+
+    // 11 authentic café stations (4 experience stations + 5 third-place seats w/ tables + counter + exit)
+    expect(stations).toHaveLength(11);
+    expect(stations.some((s) => s.kind === "workout")).toBe(false);
+    expect(stations.some((s) => s.experienceAction === "starsbak-pastry")).toBe(true);
+    expect(stations.some((s) => s.experienceAction === "starsbak-pickup")).toBe(true);
+    expect(stations.some((s) => s.experienceAction === "starsbak-merch")).toBe(true);
+    expect(stations.some((s) => s.experienceAction === "starsbak-condiment")).toBe(true);
+    const seats = stations.filter((s) => s.kind === "seat");
+    expect(seats).toHaveLength(5);
+    for (const seat of seats) {
+      expect(seat.tableX).toBeTypeOf("number");
+      expect(seat.tableY).toBeTypeOf("number");
+      expect(seat.tableZ).toBeTypeOf("number");
+    }
+
+    expect(
+      grid.overlapsCircle(
+        STARSBAK_INTERIOR_BOUNDS.spawnX,
+        STARSBAK_INTERIOR_BOUNDS.spawnZ,
+        0.36,
+      ),
+    ).toBe(false);
+    for (const st of stations) {
+      expect(
+        grid.overlapsCircle(st.interactX, st.interactZ, 0.36),
+        `Starsbak station ${st.id} interact point overlaps hitbox`,
+      ).toBe(false);
+      if (st.unseatX !== undefined && st.unseatZ !== undefined) {
+        expect(
+          grid.overlapsCircle(st.unseatX, st.unseatZ, 0.36),
+          `Starsbak station ${st.id} unseat point overlaps hitbox`,
+        ).toBe(false);
+      }
+    }
+
+    // Both wide flanking aisles around the central live-edge Community Table are 100% clear!
+    const westAisle = resolveInteriorMovement(
+      -3.35,
+      4.5,
+      0,
+      -7.8,
+      grid,
+      0.36,
+      STARSBAK_INTERIOR_BOUNDS,
+    );
+    expect(westAisle.z).toBeCloseTo(-3.3, 2);
+    const eastAisle = resolveInteriorMovement(
+      3.55,
+      4.5,
+      0,
+      -7.8,
+      grid,
+      0.36,
+      STARSBAK_INTERIOR_BOUNDS,
+    );
+    expect(eastAisle.z).toBeCloseTo(-3.3, 2);
+    expect(
+      isOnInteriorExitMat(0, STARSBAK_INTERIOR_BOUNDS.exitThresholdZ + 0.05, STARSBAK_INTERIOR_BOUNDS),
+    ).toBe(true);
+
+    // End-to-end Starsbak: Buy Tumbler (-₱10) -> Custom Grande Oat +Shot Order -> Claim -> Condiment -> Laptop Dining -> CLAYGO
+    expect(misspellStarsbakName("Kurt")).toBe("Qort");
+    let sb = createInitialStoreSession("starsbak", 1000);
+    const tumblerBuy = buyStarsbakMerch(sb, "sb-tumbler");
+    expect(tumblerBuy.error).toBeUndefined();
+    sb = tumblerBuy.state;
+    expect(sb.hasByoTumbler).toBe(true);
+    expect(sb.walletBalance).toBe(1000 - 295);
+
+    const customLattePrice = computeStarsbakDrinkPrice(175, "Grande", "Oat", true, sb.hasByoTumbler);
+    expect(customLattePrice).toBe(175 + 20 + 30 + 35 - 10);
+
+    const crafted = submitStarsbakOrder(
+      sb,
+      [
+        {
+          itemId: "sb-spanish-latte",
+          qty: 1,
+          note: "Grande · Oat · +Shot",
+          unitPriceOverride: customLattePrice,
+        },
+        { itemId: "sb-croissant", qty: 1, note: "Warmed" },
+      ],
+      "Qort",
+      "dine-in",
+      2000,
+    );
+    expect(crafted.error).toBeUndefined();
+    expect(crafted.order?.cupName).toBe("Qort");
+    // Second pending order blocked until Hand-Off claim
+    expect(
+      submitStarsbakOrder(crafted.state, [{ itemId: "sb-croissant", qty: 1 }], "Qort", "dine-in", 2100).error,
+    ).toContain("Qort");
+
+    sb = claimJabiliOrder(crafted.state);
+    expect(deriveStoreCarryVisual(sb).carry).toBe("starsbak-tray");
+    sb = toggleStarsbakCondiment(sb, "Caramel Drizzle");
+    sb = placeCarriedOnTable(sb);
+    sb = toggleStarsbakLaptop(sb);
+    expect(sb.isLaptopOpen).toBe(true);
+
+    const latte = sb.tableItems.find((i) => i.itemId === "sb-spanish-latte")!;
+    const sip = consumeTableItem(sb, latte.uid);
+    expect(sip?.speech).toContain("Caramel Drizzle");
+    sb = sip!.state;
+
+    // Finish remaining sips & croissant bites -> empty tray -> CLAYGO return
+    for (const item of [...sb.tableItems]) {
+      for (let b = 0; b < item.remainingBites; b += 1) {
+        const step = consumeTableItem(sb, item.uid);
+        if (step) sb = step.state;
+      }
+    }
+    expect(sb.tableItems).toHaveLength(0);
+    expect(sb.hasEmptyTray).toBe(true);
+    sb = pickUpFromTable(sb);
+    expect(deriveStoreCarryVisual(sb).carry).toBe("starsbak-empty-tray");
+    sb = clearClaygoTray(sb);
+    expect(deriveStoreCarryVisual(sb).carry).toBeNull();
   });
 });

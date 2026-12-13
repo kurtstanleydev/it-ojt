@@ -60,13 +60,19 @@ export type StoreStationActionId =
   | "sev-chiller"
   | "sev-cliqq"
   | "sev-atm"
-  | "sev-claygo";
+  | "sev-claygo"
+  | "starsbak-pickup"
+  | "starsbak-pastry"
+  | "starsbak-condiment"
+  | "starsbak-merch";
 
 export type StoreCarryKind =
   | "jabili-tray"
   | "jabili-empty-tray"
   | "sev-basket"
-  | "sev-bag";
+  | "sev-bag"
+  | "starsbak-tray"
+  | "starsbak-empty-tray";
 
 export type StoreRoleplayAction =
   | "eat"
@@ -78,7 +84,9 @@ export type StoreRoleplayAction =
   | "checkout-scan"
   | "photo-wave"
   | "photo-cheer"
-  | "photo-jump";
+  | "photo-jump"
+  | "condiment"
+  | "laptop-work";
 
 export interface StoreLiveVisualState {
   carry: StoreCarryKind | null;
@@ -89,8 +97,12 @@ export interface StoreLiveVisualState {
   /** Table food display while seated at a dining booth/table. */
   tableItems: readonly WorldShowcasePropId[];
   tableHasEmptyTray: boolean;
-  /** Jabili ready order tray visible on the Claim Counter. */
+  /** Optional glowing OJT laptop placed next to your Starsbak drink while seated. */
+  tableHasLaptop?: boolean;
+  /** Ready order tray visible on the Jabili Claim Counter or Starsbak Hand-Off Bar. */
   hasReadyClaimOrder: boolean;
+  /** Starsbak commercial espresso machine actively pulling a shot while crafting order. */
+  isEspressoBrewing?: boolean;
   /** Seven Evelyn active microwave glow & spinning tray. */
   isMicrowaving: boolean;
   /** Active Slurpee flavor hex color for dispensing stream & dome. */

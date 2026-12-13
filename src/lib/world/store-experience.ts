@@ -3,10 +3,13 @@ import type {
   WorldShowcasePropId,
 } from "@/lib/world/types";
 
-export type RoleplayShopId = "jabili" | "seven-evelyn";
+export type RoleplayShopId = "jabili" | "seven-evelyn" | "starsbak";
 export type StoreDiningMode = "dine-in" | "take-out";
 
 export type JabiliCategory = "chicken" | "mains" | "sides" | "drinks";
+export type StarsbakCategory = "espresso" | "frappe" | "bakery";
+export type StarsbakCupSize = "Tall" | "Grande" | "Venti";
+export type StarsbakMilkChoice = "Whole" | "Oat" | "Soy" | "Almond";
 export type SevenShelfZone =
   | "aisle"
   | "fresh"
@@ -18,7 +21,7 @@ export type SevenShelfZone =
 export interface StoreCatalogItem {
   readonly id: string;
   readonly shopId: RoleplayShopId;
-  readonly zone: JabiliCategory | SevenShelfZone;
+  readonly zone: JabiliCategory | SevenShelfZone | StarsbakCategory;
   readonly name: string;
   readonly shortName: string;
   readonly price: number;
@@ -26,6 +29,7 @@ export interface StoreCatalogItem {
   readonly consumeKind: "eat" | "sip";
   readonly bites: number;
   readonly needsMicrowave?: boolean;
+  readonly customizableDrink?: boolean;
   readonly biteLine: string;
   readonly hotBiteLine?: string;
   readonly finishLine: string;
@@ -36,6 +40,7 @@ export interface StoreCartEntry {
   readonly qty: number;
   readonly note?: string;
   readonly flavorHex?: string;
+  readonly unitPriceOverride?: number;
 }
 
 export interface StoreHeldItem {
@@ -67,7 +72,58 @@ export interface JabiliPendingOrder {
   readonly readyAtMs: number;
   readonly items: readonly StoreHeldItem[];
   readonly totalPaid: number;
+  readonly cupName?: string;
 }
+
+export interface StarsbakMerchItem {
+  readonly id: string;
+  readonly name: string;
+  readonly price: number;
+  readonly perk: string;
+  readonly grantsByoDiscount?: boolean;
+}
+
+export const STARSBAK_MERCH_ITEMS: readonly StarsbakMerchItem[] = [
+  {
+    id: "sb-tumbler",
+    name: "Starsbak Siren Reusable Tumbler",
+    price: 295,
+    perk: "-₱10 BYO Cup discount on every drink",
+    grantsByoDiscount: true,
+  },
+  {
+    id: "sb-beans",
+    name: "Benguet Single-Origin Reserve Beans (250g)",
+    price: 220,
+    perk: "Whole-bean souvenir bag for the OJT pantry",
+  },
+  {
+    id: "sb-mug",
+    name: "Forest Ceramic Reserve Mug",
+    price: 185,
+    perk: "Collectible island edition desk mug",
+  },
+];
+
+export const STARSBAK_SIZE_DELTA: Record<StarsbakCupSize, number> = {
+  Tall: 0,
+  Grande: 20,
+  Venti: 35,
+};
+
+export const STARSBAK_MILK_DELTA: Record<StarsbakMilkChoice, number> = {
+  Whole: 0,
+  Soy: 20,
+  Oat: 30,
+  Almond: 30,
+};
+
+export const STARSBAK_CONDIMENTS = [
+  "Caramel Drizzle",
+  "Cinnamon & Cocoa Dust",
+  "Brown Sugar Pack",
+  "Wooden Stirrer & Sleeve",
+] as const;
 
 export interface SevenMicrowaveJob {
   readonly uid: string;
@@ -97,6 +153,11 @@ export interface StoreSessionState {
   readonly hasKetchup: boolean;
   readonly hasUtensils: boolean;
   readonly microwaveJob: SevenMicrowaveJob | null;
+  /** Starsbak café state: reusable BYO tumbler, merch, condiments & table laptop mode. */
+  readonly hasByoTumbler: boolean;
+  readonly purchasedMerchIds: readonly string[];
+  readonly starsbakCondiments: readonly string[];
+  readonly isLaptopOpen: boolean;
 }
 
 export const SLURPEE_FLAVORS = [
@@ -405,6 +466,131 @@ export const STORE_CATALOG: readonly StoreCatalogItem[] = [
     biteLine: "Chilled electrolytes for the afternoon sprint!",
     finishLine: "Hydration topped up!",
   },
+  // =========================================================================
+  // STARSBAK RESERVE FLAGSHIP CAFÉ MENU
+  // =========================================================================
+  {
+    id: "sb-spanish-latte",
+    shopId: "starsbak",
+    zone: "espresso",
+    name: "Iced Spanish Latte",
+    shortName: "Spanish Latte",
+    price: 175,
+    prop: "iced-coffee",
+    consumeKind: "sip",
+    bites: 4,
+    customizableDrink: true,
+    biteLine: "Creamy condensed-milk espresso over ice — peak OJT coding fuel!",
+    finishLine: "Finished my Iced Spanish Latte — zero bugs can stop me now!",
+  },
+  {
+    id: "sb-caramel-macchiato",
+    shopId: "starsbak",
+    zone: "espresso",
+    name: "Caramel Macchiato",
+    shortName: "Caramel Macch.",
+    price: 190,
+    prop: "iced-coffee",
+    consumeKind: "sip",
+    bites: 4,
+    customizableDrink: true,
+    biteLine: "Velvety vanilla milk topped with crosshatch caramel drizzle!",
+    finishLine: "Caramel Macchiato finished to the last drop!",
+  },
+  {
+    id: "sb-cold-brew",
+    shopId: "starsbak",
+    zone: "espresso",
+    name: "OT Cold Brew (Slow-Steeped)",
+    shortName: "OT Cold Brew",
+    price: 165,
+    prop: "espresso",
+    consumeKind: "sip",
+    bites: 3,
+    customizableDrink: true,
+    biteLine: "20-hour steeped bold Cold Brew — instant laser focus!",
+    finishLine: "OT Cold Brew down — 486h sprint locked in!",
+  },
+  {
+    id: "sb-matcha-frappe",
+    shopId: "starsbak",
+    zone: "frappe",
+    name: "Matcha Cream Frappe",
+    shortName: "Matcha Frappe",
+    price: 185,
+    prop: "matcha-frappe",
+    consumeKind: "sip",
+    bites: 4,
+    customizableDrink: true,
+    biteLine: "Blended Uji matcha cream & whipped dome — refreshing!",
+    finishLine: "Matcha Cream Frappe finished!",
+  },
+  {
+    id: "sb-white-mocha",
+    shopId: "starsbak",
+    zone: "frappe",
+    name: "Iced White Chocolate Mocha",
+    shortName: "White Mocha",
+    price: 190,
+    prop: "iced-coffee",
+    consumeKind: "sip",
+    bites: 4,
+    customizableDrink: true,
+    biteLine: "Rich white-chocolate espresso swirl — sweet café treat!",
+    finishLine: "White Mocha cup empty!",
+  },
+  {
+    id: "sb-croissant",
+    shopId: "starsbak",
+    zone: "bakery",
+    name: "French Butter Croissant (Warmed)",
+    shortName: "Croissant",
+    price: 125,
+    prop: "pie",
+    consumeKind: "eat",
+    bites: 3,
+    biteLine: "Flaky oven-warmed butter croissant layers!",
+    finishLine: "Butter Croissant finished — zero crumbs!",
+  },
+  {
+    id: "sb-cinnamon-roll",
+    shopId: "starsbak",
+    zone: "bakery",
+    name: "Cinnamon Swirl Roll",
+    shortName: "Cinnamon Roll",
+    price: 135,
+    prop: "pie",
+    consumeKind: "eat",
+    bites: 3,
+    biteLine: "Warm spiced cinnamon glaze pairing with coffee!",
+    finishLine: "Cinnamon Swirl Roll demolished!",
+  },
+  {
+    id: "sb-matcha-cake",
+    shopId: "starsbak",
+    zone: "bakery",
+    name: "Matcha Cheesecake Slice",
+    shortName: "Matcha Cake",
+    price: 165,
+    prop: "spaghetti",
+    consumeKind: "eat",
+    bites: 3,
+    biteLine: "Creamy Japanese matcha cheesecake forkful!",
+    finishLine: "Matcha Cheesecake plate clean!",
+  },
+  {
+    id: "sb-flatbread",
+    shopId: "starsbak",
+    zone: "bakery",
+    name: "Four-Cheese Roasted Flatbread",
+    shortName: "Cheese Flatbread",
+    price: 155,
+    prop: "burger",
+    consumeKind: "eat",
+    bites: 3,
+    biteLine: "Toasted four-cheese flatbread straight from the oven!",
+    finishLine: "Flatbread finished — CLAYGO ready!",
+  },
 ];
 
 const CATALOG_MAP = new Map(STORE_CATALOG.map((item) => [item.id, item]));
@@ -415,11 +601,37 @@ export function getStoreCatalogItem(id: string): StoreCatalogItem | null {
 
 export function getCatalogByShop(
   shopId: RoleplayShopId,
-  zone?: JabiliCategory | SevenShelfZone,
+  zone?: JabiliCategory | SevenShelfZone | StarsbakCategory,
 ): readonly StoreCatalogItem[] {
   return STORE_CATALOG.filter(
     (item) => item.shopId === shopId && (!zone || item.zone === zone),
   );
+}
+
+export function misspellStarsbakName(firstName: string): string {
+  const clean = firstName.trim() || "Intern";
+  const swapped = clean
+    .replace(/^K/i, "Q")
+    .replace(/^C/i, "K")
+    .replace(/u/i, "o")
+    .replace(/i/i, "ee");
+  return swapped === clean ? `${clean}h` : swapped;
+}
+
+export function computeStarsbakDrinkPrice(
+  basePrice: number,
+  size: StarsbakCupSize,
+  milk: StarsbakMilkChoice,
+  extraShot: boolean,
+  hasByoTumbler: boolean,
+): number {
+  const raw =
+    basePrice +
+    STARSBAK_SIZE_DELTA[size] +
+    STARSBAK_MILK_DELTA[milk] +
+    (extraShot ? 35 : 0) -
+    (hasByoTumbler ? 10 : 0);
+  return Math.max(40, raw);
 }
 
 export function createInitialStoreSession(
@@ -442,6 +654,10 @@ export function createInitialStoreSession(
     hasKetchup: false,
     hasUtensils: false,
     microwaveJob: null,
+    hasByoTumbler: false,
+    purchasedMerchIds: [],
+    starsbakCondiments: [],
+    isLaptopOpen: false,
   };
 }
 
@@ -452,7 +668,7 @@ export function computeCartTotal(
   let total = 0;
   for (const e of entries) {
     const item = CATALOG_MAP.get(e.itemId);
-    if (item) total += item.price * e.qty;
+    if (item) total += (e.unitPriceOverride ?? item.price) * e.qty;
   }
   for (const s of slips) total += s.amount;
   return total;
@@ -588,6 +804,109 @@ export function claimJabiliOrder(state: StoreSessionState): StoreSessionState {
   };
 }
 
+export function submitStarsbakOrder(
+  state: StoreSessionState,
+  cart: readonly StoreCartEntry[],
+  cupName: string,
+  diningMode: StoreDiningMode,
+  nowMs: number,
+  prepDurationMs = 3000,
+): { state: StoreSessionState; order: JabiliPendingOrder | null; error?: string } {
+  if (state.pendingOrder) {
+    return {
+      state,
+      order: null,
+      error: `Claim your ready order for "${state.pendingOrder.cupName ?? `#${state.pendingOrder.orderNumber}`}" at Hand-Off first.`,
+    };
+  }
+  const total = computeCartTotal(cart);
+  if (total <= 0) return { state, order: null, error: "Select at least one drink or pastry first." };
+  if (total > state.walletBalance) {
+    return { state, order: null, error: "Not enough OJT wallet balance." };
+  }
+  let uid = state.nextUid;
+  const items: StoreHeldItem[] = [];
+  for (const entry of cart) {
+    const cat = CATALOG_MAP.get(entry.itemId);
+    if (!cat) continue;
+    for (let i = 0; i < entry.qty; i += 1) {
+      items.push({
+        uid: `sb-${uid++}`,
+        itemId: cat.id,
+        name: entry.note ? `${cat.name} (${entry.note})` : cat.name,
+        shortName: cat.shortName,
+        prop: cat.prop,
+        consumeKind: cat.consumeKind,
+        remainingBites: cat.bites,
+        maxBites: cat.bites,
+        needsMicrowave: false,
+        isHeated: true,
+        hasExtraGravy: false,
+        note: entry.note,
+      });
+    }
+  }
+  const order: JabiliPendingOrder = {
+    orderNumber: state.nextOrderNumber,
+    diningMode,
+    readyAtMs: nowMs + prepDurationMs,
+    items,
+    totalPaid: total,
+    cupName: cupName.trim() || "Internh",
+  };
+  return {
+    order,
+    state: {
+      ...state,
+      walletBalance: state.walletBalance - total,
+      nextOrderNumber: state.nextOrderNumber + 1,
+      nextUid: uid,
+      diningMode,
+      pendingOrder: order,
+    },
+  };
+}
+
+export function toggleStarsbakCondiment(
+  state: StoreSessionState,
+  condiment: string,
+): StoreSessionState {
+  const exists = state.starsbakCondiments.includes(condiment);
+  return {
+    ...state,
+    starsbakCondiments: exists
+      ? state.starsbakCondiments.filter((c) => c !== condiment)
+      : [...state.starsbakCondiments, condiment],
+  };
+}
+
+export function buyStarsbakMerch(
+  state: StoreSessionState,
+  merchId: string,
+): { state: StoreSessionState; item: StarsbakMerchItem | null; error?: string } {
+  const item = STARSBAK_MERCH_ITEMS.find((m) => m.id === merchId) ?? null;
+  if (!item) return { state, item: null, error: "Item not found." };
+  if (state.purchasedMerchIds.includes(merchId)) {
+    return { state, item: null, error: `You already bought the ${item.name}.` };
+  }
+  if (item.price > state.walletBalance) {
+    return { state, item: null, error: "Not enough OJT wallet balance." };
+  }
+  return {
+    item,
+    state: {
+      ...state,
+      walletBalance: state.walletBalance - item.price,
+      hasByoTumbler: state.hasByoTumbler || Boolean(item.grantsByoDiscount),
+      purchasedMerchIds: [...state.purchasedMerchIds, merchId],
+    },
+  };
+}
+
+export function toggleStarsbakLaptop(state: StoreSessionState): StoreSessionState {
+  return { ...state, isLaptopOpen: !state.isLaptopOpen };
+}
+
 export function checkoutSevenEvelyn(
   state: StoreSessionState,
 ): {
@@ -715,7 +1034,11 @@ export function consumeTableItem(
       ? cat.hotBiteLine
       : target.hasExtraGravy && target.consumeKind === "eat"
         ? `Dipped ${target.shortName} in hot unli gravy — sarap!`
-        : (cat?.biteLine ?? `Enjoying ${target.shortName}!`);
+        : state.shopId === "starsbak" &&
+            target.consumeKind === "sip" &&
+            state.starsbakCondiments.length > 0
+          ? `Sipping ${target.shortName} topped with ${state.starsbakCondiments[0]}!`
+          : (cat?.biteLine ?? `Enjoying ${target.shortName}!`);
   return {
     speech,
     kind: target.consumeKind,
@@ -735,6 +1058,7 @@ export function clearClaygoTray(state: StoreSessionState): StoreSessionState {
     gravySaucers: 0,
     hasKetchup: false,
     hasUtensils: false,
+    starsbakCondiments: [],
   };
 }
 
@@ -758,6 +1082,15 @@ export function deriveStoreCarryVisual(
     }
     if (state.hasEmptyTray) {
       return { carry: "jabili-empty-tray", count: 0 };
+    }
+    return { carry: null, count: 0 };
+  }
+  if (state.shopId === "starsbak") {
+    if (state.carriedItems.length > 0) {
+      return { carry: "starsbak-tray", count: state.carriedItems.length };
+    }
+    if (state.hasEmptyTray) {
+      return { carry: "starsbak-empty-tray", count: 0 };
     }
     return { carry: null, count: 0 };
   }

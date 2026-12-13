@@ -51,8 +51,8 @@ export const SHOP_INTERIOR_BOUNDS: ShopInteriorBounds = {
   exitThresholdZ: 3.68,
 };
 
-// Expanded Moby Gym Industrial Fitness Arena Dimensions (meters in 3D: 18.4m x 13.6m)
-export const MOBY_GYM_INTERIOR_BOUNDS: ShopInteriorBounds = {
+// Shared Flagship Expanded Shop Interior Dimensions (meters in 3D: 18.4m x 13.6m)
+export const FLAGSHIP_INTERIOR_BOUNDS: ShopInteriorBounds = {
   minX: -8.65,
   maxX: 8.65,
   minZ: -6.15,
@@ -64,31 +64,10 @@ export const MOBY_GYM_INTERIOR_BOUNDS: ShopInteriorBounds = {
   exitThresholdZ: 6.02,
 };
 
-// Expanded Jabili Flagship Modern-Tropical Restaurant Dimensions (meters in 3D: 18.4m x 13.6m)
-export const JABILI_INTERIOR_BOUNDS: ShopInteriorBounds = {
-  minX: -8.65,
-  maxX: 8.65,
-  minZ: -6.15,
-  maxZ: 6.35,
-  spawnX: 0,
-  spawnZ: 4.85,
-  exitMinX: -1.45,
-  exitMaxX: 1.45,
-  exitThresholdZ: 6.02,
-};
-
-// Expanded Seven Evelyn Flagship 24/7 Lifestyle Store Dimensions (meters in 3D: 18.4m x 13.6m)
-export const SEVEN_EVELYN_INTERIOR_BOUNDS: ShopInteriorBounds = {
-  minX: -8.65,
-  maxX: 8.65,
-  minZ: -6.15,
-  maxZ: 6.35,
-  spawnX: 0,
-  spawnZ: 4.85,
-  exitMinX: -1.45,
-  exitMaxX: 1.45,
-  exitThresholdZ: 6.02,
-};
+export const MOBY_GYM_INTERIOR_BOUNDS = FLAGSHIP_INTERIOR_BOUNDS;
+export const JABILI_INTERIOR_BOUNDS = FLAGSHIP_INTERIOR_BOUNDS;
+export const SEVEN_EVELYN_INTERIOR_BOUNDS = FLAGSHIP_INTERIOR_BOUNDS;
+export const STARSBAK_INTERIOR_BOUNDS = FLAGSHIP_INTERIOR_BOUNDS;
 
 export function toInteriorWorldBounds(bounds: ShopInteriorBounds): WorldBounds2D {
   return {
