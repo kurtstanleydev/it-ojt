@@ -1,35 +1,20 @@
 import { NextResponse } from "next/server";
-import { requireApiWorkspaceMember } from "@/lib/auth/session";
-import { rotateWorkspaceInviteCode } from "@/lib/workspace/invite-code-service";
+import { parseJsonWithSchema } from "@/lib/api/route-helpers";
+import { requireApiWorkspaceAdmin } from "@/lib/auth/session";
 import { rotateInviteCodeSchema } from "@/lib/validators/settings";
+import { recordAuditLog } from "@/lib/workspace/audit-log";
+import { rotateWorkspaceInviteCode } from "@/lib/workspace/invite-code-service";
 
 export async function POST(request: Request) {
-  const auth = await requireApiWorkspaceMember();
-  if (!auth.ok) {
-    return auth.response;
-  }
-  if (auth.profile.role !== "admin") {
-    return NextResponse.json(
-      { error: "Only workspace admins can manage the invite code." },
-      { status: 403 },
-    );
-  }
+  const auth = await requireApiWorkspaceAdmin();
+  if (!auth.ok) return auth.response;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid request payload." },
-      { status: 400 },
-    );
-  }
-
-  const parsed = rotateInviteCodeSchema.safeParse(body);
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0]?.message ?? "Invalid invite update.";
-    return NextResponse.json({ error: issue }, { status: 400 });
-  }
+  const parsed = await parseJsonWithSchema(
+    request,
+    rotateInviteCodeSchema,
+    "Invalid invite update.",
+  );
+  if (!parsed.ok) return parsed.response;
 
   const result = await rotateWorkspaceInviteCode({
     adminUserId: auth.user.id,
@@ -39,10 +24,17 @@ export async function POST(request: Request) {
   });
 
   if (!result.ok) {
-    return NextResponse.json(
-      { error: result.error },
-      { status: result.status },
-    );
+    return NextResponse.json({ error: result.error }, { status: result.status });
+  }
+
+  if (result.inviteCodeRotated) {
+    await recordAuditLog({
+      actorId: auth.user.id,
+      actorName: auth.profile.full_name,
+      action: "invite_code.rotated",
+      targetType: "workspace",
+      targetLabel: result.workspace.workspace_name,
+    });
   }
 
   return NextResponse.json({

@@ -408,7 +408,7 @@ export async function updateWorkspaceMemberByAdmin(
 }
 
 export type MemberRemoveResult =
-  | { ok: true; removedId: string }
+  | { ok: true; removedId: string; removedName?: string }
   | { ok: false; status: 400 | 404 | 500; error: string };
 
 async function listMemberStorageKeys(memberId: string): Promise<string[]> {
@@ -457,7 +457,7 @@ export async function removeWorkspaceMemberByAdmin(
   const admin = createAdminSupabaseClient();
   const { data: target, error: targetError } = await admin
     .from("profiles")
-    .select("id, role, avatar_url")
+    .select("id, full_name, role, avatar_url")
     .eq("id", memberId)
     .maybeSingle();
 
@@ -490,7 +490,14 @@ export async function removeWorkspaceMemberByAdmin(
     }
   }
 
-  const storageKeys = await listMemberStorageKeys(memberId);
+  const [storageKeys, docKeysRes] = await Promise.all([
+    listMemberStorageKeys(memberId),
+    admin.from("ojt_documents").select("storage_key").eq("user_id", memberId),
+  ]);
+  const docStorageKeys =
+    docKeysRes.error?.code === "42P01"
+      ? []
+      : (docKeysRes.data ?? []).map((row) => row.storage_key);
   if (target.avatar_url && isStoredAvatarKey(target.avatar_url)) {
     storageKeys.push(target.avatar_url);
   }
@@ -532,5 +539,13 @@ export async function removeWorkspaceMemberByAdmin(
     }
   }
 
-  return { ok: true, removedId: memberId };
+  if (docStorageKeys.length > 0) {
+    try {
+      await admin.storage.from("ojt-docs").remove(docStorageKeys);
+    } catch (docStorageErr) {
+      console.error("Failed cleaning up member PDF docs (cron will sweep):", docStorageErr);
+    }
+  }
+
+  return { ok: true, removedId: memberId, removedName: target.full_name };
 }

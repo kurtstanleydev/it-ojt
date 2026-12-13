@@ -6,6 +6,7 @@ import {
   listManageableShareLinks,
 } from "@/lib/share/share-service";
 import { createShareLinkSchema } from "@/lib/validators/settings";
+import { recordAuditLog } from "@/lib/workspace/audit-log";
 
 export async function GET() {
   const auth = await requireApiWorkspaceMember();
@@ -34,6 +35,16 @@ export async function POST(request: Request) {
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }
+
+  await recordAuditLog({
+    actorId: auth.user.id,
+    actorName: auth.profile.full_name,
+    action: "share_link.created",
+    targetType: "share_link",
+    targetId: result.shareLink.id,
+    targetLabel: result.shareLink.label,
+    metadata: { scopeType: result.shareLink.scope_type },
+  });
 
   return NextResponse.json(
     {

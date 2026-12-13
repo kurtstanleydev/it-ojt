@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
+import { createDistributedRateLimiter } from "@/lib/api/rate-limit";
 import {
-  createFixedWindowRateLimiter,
   getForwardedClientIp,
   parseJsonWithSchema,
 } from "@/lib/api/route-helpers";
@@ -11,8 +11,9 @@ import {
 } from "@/lib/photos/media-sign-service";
 import { signMediaSchema } from "@/lib/validators/media";
 
-const shareLimiter = createFixedWindowRateLimiter({
-  windowMs: 10 * 60 * 1000,
+const shareLimiter = createDistributedRateLimiter({
+  namespace: "share-sign",
+  windowSeconds: 10 * 60,
   maxAttempts: 20,
 });
 
@@ -24,7 +25,8 @@ export async function POST(request: Request) {
 
   if (shareToken) {
     const ip = getForwardedClientIp(request);
-    const retryAfter = ip !== "unknown" ? shareLimiter.getRetryAfterSeconds(ip) : null;
+    const retryAfter =
+      ip !== "unknown" ? await shareLimiter.getRetryAfterSeconds(ip) : null;
     if (retryAfter !== null) {
       return NextResponse.json(
         { error: "Too many invalid share requests. Try again shortly." },
@@ -34,7 +36,9 @@ export async function POST(request: Request) {
 
     const result = await signMediaForShareToken(shareToken, photoIds, variant);
     if (!result.ok) {
-      if (result.status === 403 && ip !== "unknown") shareLimiter.recordAttempt(ip);
+      if (result.status === 403 && ip !== "unknown") {
+        await shareLimiter.recordAttempt(ip);
+      }
       return NextResponse.json({ error: result.error }, { status: result.status });
     }
     return NextResponse.json({ urls: result.urls, expiresInSeconds: result.expiresInSeconds });

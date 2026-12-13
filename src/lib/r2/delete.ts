@@ -10,15 +10,19 @@ export interface R2DeleteResult {
   errors: Array<{ key: string; message: string }>;
 }
 
-export async function deleteR2Objects(keys: string[]): Promise<R2DeleteResult> {
+export async function deleteBucketObjects(
+  bucket: string,
+  keys: string[],
+): Promise<R2DeleteResult> {
   const uniqueKeys = [...new Set(keys.filter((key) => key.length > 0))];
   if (uniqueKeys.length === 0) {
     return { deleted: [], errors: [] };
   }
 
-  invalidateSignedUrlCache(uniqueKeys);
+  if (bucket === getStorageBucketName()) {
+    invalidateSignedUrlCache(uniqueKeys);
+  }
 
-  const bucket = getStorageBucketName();
   const admin = createAdminSupabaseClient();
   const deleted: string[] = [];
   const errors: Array<{ key: string; message: string }> = [];
@@ -44,12 +48,16 @@ export async function deleteR2Objects(keys: string[]): Promise<R2DeleteResult> {
   return { deleted, errors };
 }
 
-export async function listOldStorageObjectsByPrefix(
-  prefix: "interns/" | "feed/" | "avatars/",
+export async function deleteR2Objects(keys: string[]): Promise<R2DeleteResult> {
+  return deleteBucketObjects(getStorageBucketName(), keys);
+}
+
+export async function listOldBucketObjectsByPrefix(
+  bucket: string,
+  prefix: string,
   olderThanHours = 24,
   now: Date = new Date(),
 ): Promise<string[]> {
-  const bucket = getStorageBucketName();
   const admin = createAdminSupabaseClient();
   const cutoffMs = now.getTime() - olderThanHours * 60 * 60 * 1000;
   const oldKeys: string[] = [];
@@ -65,7 +73,7 @@ export async function listOldStorageObjectsByPrefix(
 
     if (error || !data) {
       throw new Error(
-        `Failed to list storage objects (${prefix}) for cleanup: ${error?.message ?? "unknown"}`,
+        `Failed to list storage objects (${bucket}/${prefix}) for cleanup: ${error?.message ?? "unknown"}`,
       );
     }
 
@@ -83,6 +91,19 @@ export async function listOldStorageObjectsByPrefix(
   }
 
   return oldKeys;
+}
+
+export async function listOldStorageObjectsByPrefix(
+  prefix: "interns/" | "feed/" | "avatars/",
+  olderThanHours = 24,
+  now: Date = new Date(),
+): Promise<string[]> {
+  return listOldBucketObjectsByPrefix(
+    getStorageBucketName(),
+    prefix,
+    olderThanHours,
+    now,
+  );
 }
 
 export async function listOldInternObjects(

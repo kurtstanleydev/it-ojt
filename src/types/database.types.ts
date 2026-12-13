@@ -10,6 +10,20 @@ export type ProfileRole = "admin" | "member";
 export type ShareScopeType = "intern" | "team";
 export type AccentPreset = "cobalt" | "slate" | "emerald" | "amber" | "violet";
 export type PhotoApprovalStatus = "pending" | "approved" | "rejected";
+export type DailyLogStatus =
+  | "regular"
+  | "wfh"
+  | "holiday"
+  | "leave"
+  | "absent"
+  | "suspended";
+export type OjtDocumentCategory =
+  | "dtr"
+  | "certificate"
+  | "endorsement"
+  | "moa"
+  | "evaluation"
+  | "other";
 export type FeedReactionType =
   | "like"
   | "heart"
@@ -30,6 +44,10 @@ export interface Database {
           avatar_url: string | null;
           headline: string;
           bio: string;
+          school_name: string;
+          program_section: string;
+          student_id: string;
+          adviser_name: string;
           role: ProfileRole;
           ojt_start_date: string | null;
           required_hours: number;
@@ -42,6 +60,10 @@ export interface Database {
           avatar_url?: string | null;
           headline?: string;
           bio?: string;
+          school_name?: string;
+          program_section?: string;
+          student_id?: string;
+          adviser_name?: string;
           role?: ProfileRole;
           ojt_start_date?: string | null;
           required_hours?: number;
@@ -54,6 +76,10 @@ export interface Database {
           avatar_url?: string | null;
           headline?: string;
           bio?: string;
+          school_name?: string;
+          program_section?: string;
+          student_id?: string;
+          adviser_name?: string;
           role?: ProfileRole;
           ojt_start_date?: string | null;
           required_hours?: number;
@@ -125,6 +151,7 @@ export interface Database {
           time_out: string | null;
           break_minutes: number;
           rendered_hours: number;
+          day_status: DailyLogStatus;
           summary: string;
           created_at: string;
           updated_at: string;
@@ -137,6 +164,7 @@ export interface Database {
           time_out?: string | null;
           break_minutes?: number;
           rendered_hours?: number;
+          day_status?: DailyLogStatus;
           summary?: string;
           created_at?: string;
           updated_at?: string;
@@ -149,6 +177,7 @@ export interface Database {
           time_out?: string | null;
           break_minutes?: number;
           rendered_hours?: number;
+          day_status?: DailyLogStatus;
           summary?: string;
           created_at?: string;
           updated_at?: string;
@@ -443,6 +472,135 @@ export interface Database {
           },
         ];
       };
+      weekly_reflections: {
+        Row: {
+          id: string;
+          user_id: string;
+          iso_week_start: string;
+          key_learnings: string;
+          challenges: string;
+          next_steps: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          iso_week_start: string;
+          key_learnings?: string;
+          challenges?: string;
+          next_steps?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          iso_week_start?: string;
+          key_learnings?: string;
+          challenges?: string;
+          next_steps?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "weekly_reflections_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      ojt_documents: {
+        Row: {
+          id: string;
+          user_id: string;
+          storage_key: string;
+          title: string;
+          category: OjtDocumentCategory;
+          file_name: string;
+          size_bytes: number;
+          mime_type: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          storage_key: string;
+          title: string;
+          category?: OjtDocumentCategory;
+          file_name: string;
+          size_bytes: number;
+          mime_type?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          storage_key?: string;
+          title?: string;
+          category?: OjtDocumentCategory;
+          file_name?: string;
+          size_bytes?: number;
+          mime_type?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "ojt_documents_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      workspace_audit_logs: {
+        Row: {
+          id: string;
+          actor_id: string | null;
+          actor_name: string;
+          action: string;
+          target_type: string;
+          target_id: string | null;
+          target_label: string;
+          metadata: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          actor_id?: string | null;
+          actor_name: string;
+          action: string;
+          target_type: string;
+          target_id?: string | null;
+          target_label?: string;
+          metadata?: Json;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          actor_id?: string | null;
+          actor_name?: string;
+          action?: string;
+          target_type?: string;
+          target_id?: string | null;
+          target_label?: string;
+          metadata?: Json;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "workspace_audit_logs_actor_id_fkey";
+            columns: ["actor_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       share_links: {
         Row: {
           id: string;
@@ -502,7 +660,42 @@ export interface Database {
       };
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      check_rate_limit: {
+        Args: {
+          p_key: string;
+          p_window_seconds: number;
+          p_max_attempts: number;
+          p_increment?: boolean;
+        };
+        Returns: {
+          blocked: boolean;
+          retry_after_seconds: number;
+        }[];
+      };
+      clear_rate_limit: {
+        Args: {
+          p_key: string;
+        };
+        Returns: undefined;
+      };
+      get_storage_usage_breakdown: {
+        Args: {
+          p_photos_bucket?: string;
+          p_docs_bucket?: string;
+        };
+        Returns: {
+          official_bytes: number;
+          official_objects: number;
+          feed_bytes: number;
+          feed_objects: number;
+          avatar_bytes: number;
+          avatar_objects: number;
+          docs_bytes: number;
+          docs_objects: number;
+        }[];
+      };
+    };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
   };

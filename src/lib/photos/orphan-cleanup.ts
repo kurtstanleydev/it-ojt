@@ -1,9 +1,12 @@
 import "server-only";
 import {
+  deleteBucketObjects,
   deleteR2Objects,
+  listOldBucketObjectsByPrefix,
   listOldStorageObjectsByPrefix,
 } from "@/lib/r2/delete";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { DOCS_STORAGE_BUCKET } from "@/lib/workspace/storage-usage";
 
 const QUERY_CHUNK_SIZE = 40;
 
@@ -83,21 +86,45 @@ async function collectReferencedAvatarKeys(keys: string[]): Promise<Set<string>>
   return referenced;
 }
 
+async function collectReferencedDocKeys(keys: string[]): Promise<Set<string>> {
+  const admin = createAdminSupabaseClient();
+  const referenced = new Set<string>();
+  for (let i = 0; i < keys.length; i += QUERY_CHUNK_SIZE) {
+    const chunk = keys.slice(i, i + QUERY_CHUNK_SIZE);
+    const { data, error } = await admin
+      .from("ojt_documents")
+      .select("storage_key")
+      .in("storage_key", chunk);
+    if (error) {
+      if (error.code === "42P01") return referenced;
+      throw new Error(`Failed querying ojt_documents.storage_key: ${error.message}`);
+    }
+    for (const row of data ?? []) {
+      referenced.add(row.storage_key);
+    }
+  }
+  return referenced;
+}
+
 export async function cleanupOrphanedR2Objects(
   olderThanHours = 24,
 ): Promise<OrphanCleanupSummary> {
-  const [internKeys, feedKeys, avatarKeys] = await Promise.all([
+  const [internKeys, feedKeys, avatarKeys, docKeys] = await Promise.all([
     listOldStorageObjectsByPrefix("interns/", olderThanHours),
     listOldStorageObjectsByPrefix("feed/", olderThanHours),
     listOldStorageObjectsByPrefix("avatars/", olderThanHours),
+    listOldBucketObjectsByPrefix(DOCS_STORAGE_BUCKET, "docs/", olderThanHours).catch(
+      () => [] as string[],
+    ),
   ]);
 
-  const totalScanned = internKeys.length + feedKeys.length + avatarKeys.length;
+  const totalScanned =
+    internKeys.length + feedKeys.length + avatarKeys.length + docKeys.length;
   if (totalScanned === 0) {
     return { scanned: 0, orphaned: 0, deleted: 0, errorCount: 0 };
   }
 
-  const [referencedIntern, referencedFeed, referencedAvatars] =
+  const [referencedIntern, referencedFeed, referencedAvatars, referencedDocs] =
     await Promise.all([
       internKeys.length > 0
         ? collectReferencedKeys("photos", internKeys)
@@ -108,15 +135,20 @@ export async function cleanupOrphanedR2Objects(
       avatarKeys.length > 0
         ? collectReferencedAvatarKeys(avatarKeys)
         : Promise.resolve(new Set<string>()),
+      docKeys.length > 0
+        ? collectReferencedDocKeys(docKeys)
+        : Promise.resolve(new Set<string>()),
     ]);
 
-  const orphans = [
+  const photoOrphans = [
     ...internKeys.filter((key) => !referencedIntern.has(key)),
     ...feedKeys.filter((key) => !referencedFeed.has(key)),
     ...avatarKeys.filter((key) => !referencedAvatars.has(key)),
   ];
+  const docOrphans = docKeys.filter((key) => !referencedDocs.has(key));
+  const totalOrphans = photoOrphans.length + docOrphans.length;
 
-  if (orphans.length === 0) {
+  if (totalOrphans === 0) {
     return {
       scanned: totalScanned,
       orphaned: 0,
@@ -125,15 +157,24 @@ export async function cleanupOrphanedR2Objects(
     };
   }
 
-  const deleteResult = await deleteR2Objects(orphans);
-  if (deleteResult.errors.length > 0) {
-    console.error("Storage orphan cleanup partial errors:", deleteResult.errors);
+  const [photoDeleteResult, docDeleteResult] = await Promise.all([
+    photoOrphans.length > 0
+      ? deleteR2Objects(photoOrphans)
+      : Promise.resolve({ deleted: [], errors: [] }),
+    docOrphans.length > 0
+      ? deleteBucketObjects(DOCS_STORAGE_BUCKET, docOrphans)
+      : Promise.resolve({ deleted: [], errors: [] }),
+  ]);
+
+  const allErrors = [...photoDeleteResult.errors, ...docDeleteResult.errors];
+  if (allErrors.length > 0) {
+    console.error("Storage orphan cleanup partial errors:", allErrors);
   }
 
   return {
     scanned: totalScanned,
-    orphaned: orphans.length,
-    deleted: deleteResult.deleted.length,
-    errorCount: deleteResult.errors.length,
+    orphaned: totalOrphans,
+    deleted: photoDeleteResult.deleted.length + docDeleteResult.deleted.length,
+    errorCount: allErrors.length,
   };
 }

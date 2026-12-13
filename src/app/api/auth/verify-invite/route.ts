@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
+import { createDistributedRateLimiter } from "@/lib/api/rate-limit";
 import {
-  createFixedWindowRateLimiter,
   getForwardedClientIp,
   parseJsonWithSchema,
 } from "@/lib/api/route-helpers";
@@ -8,8 +8,9 @@ import { completeInviteOnboarding } from "@/lib/auth/onboarding-service";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { verifyInviteSchema } from "@/lib/validators/auth";
 
-const inviteLimiter = createFixedWindowRateLimiter({
-  windowMs: 10 * 60 * 1000,
+const inviteLimiter = createDistributedRateLimiter({
+  namespace: "invite",
+  windowSeconds: 10 * 60,
   maxAttempts: 8,
 });
 
@@ -29,8 +30,8 @@ export async function POST(request: Request) {
 
   const ip = getForwardedClientIp(request);
   const retryAfter =
-    inviteLimiter.checkAndRecord(`u:${user.id}`) ??
-    (ip !== "unknown" ? inviteLimiter.checkAndRecord(`ip:${ip}`) : null);
+    (await inviteLimiter.checkAndRecord(`u:${user.id}`)) ??
+    (ip !== "unknown" ? await inviteLimiter.checkAndRecord(`ip:${ip}`) : null);
 
   if (retryAfter !== null) {
     return NextResponse.json(
@@ -39,11 +40,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const parsed = await parseJsonWithSchema(
-    request,
-    verifyInviteSchema,
-    "Invalid form input.",
-  );
+  const parsed = await parseJsonWithSchema(request, verifyInviteSchema, "Invalid form input.");
   if (!parsed.ok) return parsed.response;
 
   const result = await completeInviteOnboarding(user, parsed.data);
@@ -51,7 +48,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }
 
-  inviteLimiter.clear(`u:${user.id}`);
+  await inviteLimiter.clear(`u:${user.id}`);
   return NextResponse.json(
     { alreadyMember: result.alreadyMember, profile: result.profile },
     { status: result.status },
