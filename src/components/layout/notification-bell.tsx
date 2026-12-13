@@ -3,9 +3,12 @@
 import {
   AlertCircle,
   Bell,
+  BellOff,
+  BellRing,
   CheckCheck,
   CheckCircle2,
   Clock,
+  HardDrive,
   Heart,
   Loader2,
   MessageSquare,
@@ -13,99 +16,22 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type {
-  NotificationKind,
-  NotificationsPayload,
-  WorkspaceNotificationItem,
-} from "@/lib/notifications/notification-helpers";
+import {
+  useWorkspaceNotifications,
+  type WorkspaceNotificationsState,
+} from "@/components/layout/use-workspace-notifications";
+import {
+  isBrowserNotificationSupported,
+  readBrowserAlertsEnabled,
+  toggleBrowserAlerts,
+} from "@/lib/notifications/browser-alerts";
+import type { NotificationKind } from "@/lib/notifications/notification-helpers";
 import { persistUserUiPreferences } from "@/lib/preferences/client";
 import { cn } from "@/lib/utils";
 
-const STALE_AFTER_MS = 20_000;
-
-export interface WorkspaceNotificationsState {
-  items: WorkspaceNotificationItem[];
-  unreadCount: number;
-  isLoading: boolean;
-  hasLoaded: boolean;
-  refresh: (force?: boolean) => void;
-  markAllRead: () => void;
-}
-
-export function useWorkspaceNotifications(
-  initialPendingHint = 0,
-): WorkspaceNotificationsState {
-  const [items, setItems] = useState<WorkspaceNotificationItem[]>([]);
-  const [unreadCount, setUnreadCount] = useState(
-    initialPendingHint > 0 ? 1 : 0,
-  );
-  const [isLoading, setIsLoading] = useState(false);
-  const [hasLoaded, setHasLoaded] = useState(false);
-  const lastFetchedRef = useRef<number>(0);
-  const inFlightRef = useRef(false);
-
-  const refresh = useCallback((force = false) => {
-    const now = Date.now();
-    if (inFlightRef.current) return;
-    if (!force && lastFetchedRef.current > 0 && now - lastFetchedRef.current < STALE_AFTER_MS) {
-      return;
-    }
-
-    inFlightRef.current = true;
-    setIsLoading(true);
-    fetch("/api/notifications", { cache: "no-store" })
-      .then((res) => (res.ok ? (res.json() as Promise<NotificationsPayload>) : null))
-      .then((payload) => {
-        if (!payload) return;
-        setItems(payload.items);
-        setUnreadCount(payload.unreadCount);
-        setHasLoaded(true);
-        lastFetchedRef.current = Date.now();
-      })
-      .catch(() => {
-        // Non-blocking notification fetch.
-      })
-      .finally(() => {
-        inFlightRef.current = false;
-        setIsLoading(false);
-      });
-  }, []);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      refresh(true);
-    }, 350);
-
-    function handleVisibility() {
-      if (document.visibilityState === "visible") {
-        refresh(false);
-      }
-    }
-    document.addEventListener("visibilitychange", handleVisibility);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", handleVisibility);
-    };
-  }, [refresh]);
-
-  const markAllRead = useCallback(() => {
-    const nowIso = new Date().toISOString();
-    setUnreadCount(0);
-    setItems((prev) => prev.map((item) => ({ ...item, unread: false })));
-    persistUserUiPreferences({ notificationsReadAt: nowIso });
-  }, []);
-
-  return {
-    items,
-    unreadCount,
-    isLoading,
-    hasLoaded,
-    refresh,
-    markAllRead,
-  };
-}
+export { useWorkspaceNotifications, type WorkspaceNotificationsState };
 
 function formatRelativeTime(iso: string): string {
   const diffMs = Date.now() - Date.parse(iso);
@@ -157,6 +83,12 @@ function NotificationKindIcon({ kind }: { kind: NotificationKind }) {
           <Clock className="h-3.5 w-3.5" aria-hidden="true" />
         </span>
       );
+    case "storage_warning":
+      return (
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-500/14 text-amber-700 dark:text-amber-300">
+          <HardDrive className="h-3.5 w-3.5" aria-hidden="true" />
+        </span>
+      );
   }
 }
 
@@ -169,6 +101,17 @@ function NotificationPanelContent({
   state,
   onClose,
 }: NotificationPanelContentProps) {
+  const [alertsEnabled, setAlertsEnabled] = useState(() =>
+    readBrowserAlertsEnabled(),
+  );
+  const alertsSupported = isBrowserNotificationSupported();
+
+  async function handleToggleAlerts() {
+    const result = await toggleBrowserAlerts(alertsEnabled);
+    setAlertsEnabled(result.enabled);
+    persistUserUiPreferences({ browserNotifications: result.enabled });
+  }
+
   return (
     <>
       <div className="flex items-center justify-between gap-2 border-b border-border/80 px-3.5 py-2.5">
@@ -184,6 +127,30 @@ function NotificationPanelContent({
         </div>
 
         <div className="flex items-center gap-1">
+          {alertsSupported ? (
+            <button
+              type="button"
+              onClick={() => void handleToggleAlerts()}
+              title={
+                alertsEnabled
+                  ? "Disable browser alerts"
+                  : "Enable browser alerts for urgent updates"
+              }
+              aria-label={
+                alertsEnabled ? "Disable browser alerts" : "Enable browser alerts"
+              }
+              className={cn(
+                "inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-subtle",
+                alertsEnabled ? "text-primary" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {alertsEnabled ? (
+                <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <BellOff className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+            </button>
+          ) : null}
           {state.unreadCount > 0 ? (
             <button
               type="button"

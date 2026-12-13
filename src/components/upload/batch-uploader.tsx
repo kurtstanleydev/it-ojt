@@ -71,6 +71,20 @@ export function BatchUploader({
     itemsRef.current = items;
   }, [items]);
 
+  const hasUnsavedUploads =
+    isRunningBatch ||
+    items.some((item) => item.status === "ready" || item.status === "error");
+
+  useEffect(() => {
+    if (!hasUnsavedUploads) return;
+    function handleBeforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasUnsavedUploads]);
+
   useEffect(() => {
     isMountedRef.current = true;
     const urlMap = previewUrlsRef.current;

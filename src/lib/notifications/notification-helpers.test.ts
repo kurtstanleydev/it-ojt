@@ -143,4 +143,38 @@ describe("buildWorkspaceNotifications", () => {
     expect(payload.items[0]?.title).toBe("Andreng replied to your comment");
     expect(payload.items[1]?.title).toBe("Marco commented on your post");
   });
+
+  it("surfaces storage capacity warning for admins at >=80% and hides it from non-admins", () => {
+    const adminPayload = buildWorkspaceNotifications({
+      isAdmin: true,
+      todayManila: "2026-12-12",
+      readAt: null,
+      pendingReviewCount: 0,
+      latestPendingAt: null,
+      rejectedPhotos: [],
+      approvedPhotos: [],
+      feedComments: [],
+      feedReactions: [],
+      hasTodayLog: true,
+      storagePercentUsed: 91.4,
+    });
+    expect(adminPayload.items).toHaveLength(1);
+    expect(adminPayload.items[0]?.kind).toBe("storage_warning");
+    expect(adminPayload.items[0]?.title).toContain("almost full");
+
+    const memberPayload = buildWorkspaceNotifications({
+      isAdmin: false,
+      todayManila: "2026-12-12",
+      readAt: null,
+      pendingReviewCount: 0,
+      latestPendingAt: null,
+      rejectedPhotos: [],
+      approvedPhotos: [],
+      feedComments: [],
+      feedReactions: [],
+      hasTodayLog: true,
+      storagePercentUsed: 95,
+    });
+    expect(memberPayload.items).toHaveLength(0);
+  });
 });

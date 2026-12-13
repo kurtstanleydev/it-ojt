@@ -11,6 +11,8 @@ function isBypassRoute(pathname: string): boolean {
   return (
     pathname === "/auth/callback" ||
     pathname === "/manifest.webmanifest" ||
+    pathname === "/sw.js" ||
+    pathname === "/offline" ||
     pathname === "/apple-icon" ||
     pathname.startsWith("/pwa-icon/") ||
     pathname.startsWith("/share/") ||

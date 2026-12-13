@@ -13,6 +13,7 @@ export interface UserUiPreferences {
   timelineScope?: SavedTimelineScope;
   notificationsReadAt?: string;
   tutorialCompletedAt?: string;
+  browserNotifications?: boolean;
 }
 
 export type UiPreferencesPatch = Partial<UserUiPreferences>;

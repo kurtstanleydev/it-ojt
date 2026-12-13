@@ -33,6 +33,7 @@ export const uiPreferencesPatchSchema = z
       .string()
       .refine(isValidIsoTimestamp, "Invalid tutorialCompletedAt timestamp.")
       .optional(),
+    browserNotifications: z.boolean().optional(),
   })
   .strict()
   .refine(
@@ -42,7 +43,8 @@ export const uiPreferencesPatchSchema = z
       data.timelineView !== undefined ||
       data.timelineScope !== undefined ||
       data.notificationsReadAt !== undefined ||
-      data.tutorialCompletedAt !== undefined,
+      data.tutorialCompletedAt !== undefined ||
+      data.browserNotifications !== undefined,
     "Provide at least one preference to update.",
   );
 
@@ -79,6 +81,9 @@ export function parseUserUiPreferences(raw: unknown): UserUiPreferences {
   if (isValidIsoTimestamp(record.tutorialCompletedAt)) {
     prefs.tutorialCompletedAt = record.tutorialCompletedAt;
   }
+  if (typeof record.browserNotifications === "boolean") {
+    prefs.browserNotifications = record.browserNotifications;
+  }
 
   return prefs;
 }
@@ -105,6 +110,9 @@ export function mergeUserUiPreferences(
   }
   if (patch.tutorialCompletedAt !== undefined) {
     next.tutorialCompletedAt = patch.tutorialCompletedAt;
+  }
+  if (patch.browserNotifications !== undefined) {
+    next.browserNotifications = patch.browserNotifications;
   }
   return next;
 }

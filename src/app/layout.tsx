@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { AuthTransitionOverlay } from "@/components/auth/auth-transition-overlay";
+import { ServiceWorkerRegister } from "@/components/layout/sw-register";
 import { ThemeProvider } from "@/components/layout/theme-provider";
 import "./globals.css";
 
@@ -78,6 +79,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
         <ThemeProvider>
           {children}
           <AuthTransitionOverlay />
+          <ServiceWorkerRegister />
         </ThemeProvider>
       </body>
     </html>

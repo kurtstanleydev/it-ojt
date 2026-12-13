@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   calculateRenderedHours,
+  computeOjtPaceProjection,
+  getCurrentManilaTimeHHmm,
   getIsoWeekBounds,
   getManilaGreeting,
   getMonthWeekSlices,
@@ -207,5 +209,55 @@ describe("calculateRenderedHours", () => {
     expect(calculateRenderedHours("09:00", "09:30", 60)).toBe(0);
     expect(calculateRenderedHours("17:00", "08:00", 60)).toBe(0);
     expect(calculateRenderedHours(null, "17:00", 60)).toBe(0);
+  });
+});
+
+describe("getCurrentManilaTimeHHmm & computeOjtPaceProjection", () => {
+  it("formats current wall-clock time as HH:mm in Asia/Manila", () => {
+    expect(getCurrentManilaTimeHHmm(new Date("2026-12-10T00:05:00Z"))).toBe("08:05");
+    expect(getCurrentManilaTimeHHmm(new Date("2026-12-10T15:59:00Z"))).toBe("23:59");
+  });
+
+  it("returns null when completed or fewer than 2 active working days are logged", () => {
+    expect(
+      computeOjtPaceProjection({
+        loggedDays: [{ log_date: "2026-12-07", rendered_hours: 8 }],
+        remainingHours: 400,
+        todayManila: "2026-12-07",
+      }),
+    ).toBeNull();
+
+    expect(
+      computeOjtPaceProjection({
+        loggedDays: [
+          { log_date: "2026-12-07", rendered_hours: 8 },
+          { log_date: "2026-12-08", rendered_hours: 8 },
+        ],
+        remainingHours: 0,
+        todayManila: "2026-12-08",
+      }),
+    ).toBeNull();
+  });
+
+  it("estimates weekly pace and skips weekends when projecting completion date", () => {
+    // 2026-12-11 is a Friday; 16h remaining at 8h/day = 2 workdays -> Mon Dec 14, Tue Dec 15
+    const projection = computeOjtPaceProjection({
+      loggedDays: [
+        { log_date: "2026-12-07", rendered_hours: 8 },
+        { log_date: "2026-12-08", rendered_hours: 8 },
+        { log_date: "2026-12-09", rendered_hours: 8 },
+        { log_date: "2026-12-10", rendered_hours: 8 },
+        { log_date: "2026-12-11", rendered_hours: 8 },
+      ],
+      remainingHours: 16,
+      todayManila: "2026-12-11",
+    });
+
+    expect(projection).toEqual({
+      avgDailyHours: 8,
+      weeklyHours: 40,
+      remainingWorkdays: 2,
+      estimatedCompletionDate: "2026-12-15",
+    });
   });
 });
