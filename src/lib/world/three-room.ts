@@ -161,8 +161,8 @@ export function buildThreeOfficeRoom(
     roughness: 0.25,
   });
 
-  const northW = officeW + 0.52;
-  const northMidX = (westX - 0.32 + eastX + 0.2) * 0.5;
+  const northW = officeW + 0.64;
+  const northMidX = centerX;
   const northSill = new three.Mesh(new three.BoxGeometry(northW, 0.96, 0.36), sageTrimMat);
   northSill.position.set(northMidX, fY + 0.48, northZ - 0.18);
   northSill.castShadow = true;
@@ -181,27 +181,38 @@ export function buildThreeOfficeRoom(
   const baseBoardW = new three.Mesh(new three.BoxGeometry(0.05, 0.12, officeD - 0.08), darkWoodMat);
   baseBoardW.position.set(westX + 0.025, fY + 0.06, centerZ + 0.04);
   parent.add(baseBoardW);
+  const chairRailE = new three.Mesh(new three.BoxGeometry(0.06, 0.08, officeD - 0.08), woodTrimMat);
+  chairRailE.position.set(eastX - 0.03, fY + 0.98, centerZ + 0.04);
+  parent.add(chairRailE);
+  const baseBoardE = new three.Mesh(new three.BoxGeometry(0.05, 0.12, officeD - 0.08), darkWoodMat);
+  baseBoardE.position.set(eastX - 0.025, fY + 0.06, centerZ + 0.04);
+  parent.add(baseBoardE);
 
   const northTop = new three.Mesh(new three.BoxGeometry(northW, 0.62, 0.36), creamWallMat);
   northTop.position.set(northMidX, fY + wallH - 0.31, northZ - 0.18);
   northTop.castShadow = true;
   parent.add(northTop);
 
-  // Terracotta cottage eaves (strictly non-overlapping at NW corner!)
-  const roofTrimN = new three.Mesh(new three.BoxGeometry(officeW + 1.24, 0.28, 1.12), terracottaMat);
+  // Symmetric terracotta cottage eaves (North, West & East — strictly non-overlapping at NW/NE corners!)
+  const roofTrimN = new three.Mesh(new three.BoxGeometry(officeW + 1.44, 0.28, 1.12), terracottaMat);
   roofTrimN.position.set(northMidX, fY + wallH + 0.14, northZ - 0.18);
   roofTrimN.castShadow = true;
   parent.add(roofTrimN);
-  const roofFasciaN = new three.Mesh(new three.BoxGeometry(officeW + 1.28, 0.1, 0.1), darkWoodMat);
+  const roofFasciaN = new three.Mesh(new three.BoxGeometry(officeW + 1.48, 0.1, 0.1), darkWoodMat);
   roofFasciaN.position.set(northMidX, fY + wallH + 0.02, northZ + 0.42);
   parent.add(roofFasciaN);
 
-  const westEaveStartZ = northZ + 0.4;
-  const westEaveLen = southZ - westEaveStartZ + 0.36;
-  const roofTrimW = new three.Mesh(new three.BoxGeometry(1.06, 0.28, westEaveLen), terracottaMat);
-  roofTrimW.position.set(westX - 0.18, fY + wallH + 0.14, westEaveStartZ + westEaveLen * 0.5);
+  const sideEaveStartZ = northZ + 0.4;
+  const sideEaveLen = southZ - sideEaveStartZ + 0.36;
+  const sideEaveMidZ = sideEaveStartZ + sideEaveLen * 0.5;
+  const roofTrimW = new three.Mesh(new three.BoxGeometry(1.06, 0.28, sideEaveLen), terracottaMat);
+  roofTrimW.position.set(westX - 0.18, fY + wallH + 0.14, sideEaveMidZ);
   roofTrimW.castShadow = true;
   parent.add(roofTrimW);
+  const roofTrimE = new three.Mesh(new three.BoxGeometry(1.06, 0.28, sideEaveLen), terracottaMat);
+  roofTrimE.position.set(eastX + 0.18, fY + wallH + 0.14, sideEaveMidZ);
+  roofTrimE.castShadow = true;
+  parent.add(roofTrimE);
 
   // North wall structural pillars: solid panels behind Corkboard (604..800), Expedition Map (956..1156), and Server Room (1216..1420)
   const pillars: Array<[number, number]> = [
@@ -225,6 +236,7 @@ export function buildThreeOfficeRoom(
     transparent: true,
     opacity: 0.22,
     depthWrite: false,
+    side: three.DoubleSide,
   });
   const flowerBoxLeafMat = new three.MeshLambertMaterial({ color: "#4CAF50" });
   const bloomMats = [
@@ -419,11 +431,67 @@ export function buildThreeOfficeRoom(
   parent.add(routerLed);
   serverLeds.push({ mesh: routerLed, phase: 0.7, speed: 3.4 });
 
-  // Cutaway porch rails + South Doorway Archway with Stone Plinths, Gable Trim & Fairy Lights
-  const eastRail = new three.Mesh(new three.BoxGeometry(0.24, 0.54, officeD - 0.12), woodTrimMat);
-  eastRail.position.set(eastX + 0.12, fY + 0.27, centerZ - 0.06);
-  eastRail.castShadow = true;
-  parent.add(eastRail);
+  // Full Windowed East Cottage Wall (supports ceiling beams + roof eave while keeping Server Room & Lounge visible!)
+  const eastLower = new three.Mesh(new three.BoxGeometry(0.32, 0.96, officeD), sageTrimMat);
+  eastLower.position.set(eastX + 0.16, fY + 0.48, centerZ);
+  eastLower.castShadow = true;
+  eastLower.receiveShadow = true;
+  parent.add(eastLower);
+  const eastTop = new three.Mesh(new three.BoxGeometry(0.32, 0.62, officeD), creamWallMat);
+  eastTop.position.set(eastX + 0.16, fY + wallH - 0.31, centerZ);
+  eastTop.castShadow = true;
+  parent.add(eastTop);
+
+  const eastPillars: Array<[number, number]> = [
+    [OFFICE_TOP, OFFICE_TOP + 36],
+    [OFFICE_TOP + 216, OFFICE_TOP + 264],
+    [OFFICE_BOTTOM - 36, OFFICE_BOTTOM],
+  ];
+  for (const [y1, y2] of eastPillars) {
+    const pd = (y2 - y1) * SCALE_3D;
+    const pillar = new three.Mesh(new three.BoxGeometry(0.32, wallH - 1.58, pd), creamWallMat);
+    pillar.position.set(eastX + 0.16, fY + 0.96 + (wallH - 1.58) * 0.5, to3dZ((y1 + y2) * 0.5));
+    pillar.castShadow = true;
+    pillar.receiveShadow = true;
+    parent.add(pillar);
+  }
+
+  const eastWindowSpans: Array<[number, number]> = [
+    [OFFICE_TOP + 36, OFFICE_TOP + 216],
+    [OFFICE_TOP + 264, OFFICE_BOTTOM - 36],
+  ];
+  eastWindowSpans.forEach(([y1, y2], wIdx) => {
+    const wd = (y2 - y1) * SCALE_3D;
+    const cz = to3dZ((y1 + y2) * 0.5);
+    const glass = new three.Mesh(new three.PlaneGeometry(wd, 1.94), glassMat);
+    glass.rotation.y = Math.PI / 2;
+    glass.position.set(eastX + 0.16, fY + 1.94, cz);
+    parent.add(glass);
+
+    const vBar = new three.Mesh(new three.BoxGeometry(0.115, 1.96, 0.09), woodTrimMat);
+    vBar.position.set(eastX + 0.16, fY + 1.94, cz);
+    parent.add(vBar);
+    const hBar = new three.Mesh(new three.BoxGeometry(0.09, 0.08, wd), woodTrimMat);
+    hBar.position.set(eastX + 0.16, fY + 1.94, cz);
+    parent.add(hBar);
+    const sill = new three.Mesh(new three.BoxGeometry(0.5, 0.1, wd + 0.22), woodTrimMat);
+    sill.position.set(eastX + 0.16, fY + 0.98, cz);
+    parent.add(sill);
+
+    const planter = new three.Mesh(new three.BoxGeometry(0.36, 0.26, wd * 0.72), darkWoodMat);
+    planter.position.set(eastX + 0.52, fY + 0.84, cz);
+    balancedDetailGroup.add(planter);
+    const hedge = new three.Mesh(new three.BoxGeometry(0.28, 0.22, wd * 0.66), flowerBoxLeafMat);
+    hedge.position.set(eastX + 0.52, fY + 1.06, cz);
+    balancedDetailGroup.add(hedge);
+    for (const b of [-1, 0, 1]) {
+      const bloom = new three.Mesh(bloomGeo, bloomMats[(wIdx + b + 3) % bloomMats.length]!);
+      bloom.position.set(eastX + 0.54, fY + 1.2, cz + b * 0.9);
+      balancedDetailGroup.add(bloom);
+    }
+  });
+
+  // Cutaway South porch rails + South Doorway Archway with Stone Plinths, Gable Trim & Fairy Lights
 
   const doorLeftX = 790 + STUDIO_OX;
   const doorRightX = 1010 + STUDIO_OX;
@@ -585,7 +653,7 @@ export function buildThreeOfficeRoom(
   }
 
   // 3. Exposed Overhead Timber Ceiling Beams + 3 Balanced Hanging Pendant Lamps over North Row & Twin Pods
-  const beamGeo = new three.BoxGeometry(officeW - 0.2, 0.22, 0.24);
+  const beamGeo = new three.BoxGeometry(officeW + 0.08, 0.22, 0.24);
   for (const bz of [sZ(224), sZ(365), sZ(488)] as const) {
     const crossBeam = new three.Mesh(beamGeo, darkWoodMat);
     crossBeam.position.set(centerX, fY + wallH + 0.42, bz);
