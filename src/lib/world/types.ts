@@ -43,19 +43,61 @@ export type GymMinigameId =
   | "treadmill-run"
   | "ergo-row"
   | "cable-fly"
-  | "mobility-stretch"
-  | "jabili-fryer"
-  | "jabili-gravy"
-  | "jabili-burger"
+  | "mobility-stretch";
+
+export type StoreStationActionId =
   | "jabili-kiosk"
-  | "jabili-tray"
-  | "jabili-mascot"
+  | "jabili-claim"
+  | "jabili-gravy"
+  | "jabili-photo"
+  | "jabili-kitchen"
   | "sev-slurpee"
   | "sev-siopao"
   | "sev-citycafe"
+  | "sev-microwave"
+  | "sev-aisle"
+  | "sev-fresh"
+  | "sev-chiller"
   | "sev-cliqq"
-  | "sev-checkout"
-  | "sev-restock";
+  | "sev-atm"
+  | "sev-claygo";
+
+export type StoreCarryKind =
+  | "jabili-tray"
+  | "jabili-empty-tray"
+  | "sev-basket"
+  | "sev-bag";
+
+export type StoreRoleplayAction =
+  | "eat"
+  | "sip"
+  | "pump-gravy"
+  | "dispense-slurpee"
+  | "brew-cafe"
+  | "microwave"
+  | "checkout-scan"
+  | "photo-wave"
+  | "photo-cheer"
+  | "photo-jump";
+
+export interface StoreLiveVisualState {
+  carry: StoreCarryKind | null;
+  carryItemCount: number;
+  activeAction: StoreRoleplayAction | null;
+  actionProgress: number;
+  actionSeq: number;
+  /** Table food display while seated at a dining booth/table. */
+  tableItems: readonly WorldShowcasePropId[];
+  tableHasEmptyTray: boolean;
+  /** Jabili ready order tray visible on the Claim Counter. */
+  hasReadyClaimOrder: boolean;
+  /** Seven Evelyn active microwave glow & spinning tray. */
+  isMicrowaving: boolean;
+  /** Active Slurpee flavor hex color for dispensing stream & dome. */
+  slurpeeColorHex: string;
+  /** Active photo-op camera framing alongside Jabili Bee. */
+  isPhotoOpMode: boolean;
+}
 
 export interface GymWorkoutLiveState {
   kind: GymMinigameId;

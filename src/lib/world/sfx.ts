@@ -331,6 +331,88 @@ export function setWorldSoundscape(mode: WorldSoundscape): void {
   };
 }
 
+/** Crisp supermarket barcode scanner "BEEP!" for Seven Evelyn checkout. */
+export function playBarcodeBeepSfx(): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "square";
+  osc.frequency.setValueAtTime(2420, now);
+  gain.gain.setValueAtTime(0.04, now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.095);
+}
+
+/** Classic warm metallic microwave "DING!" bell when Busog Meal is piping hot. */
+export function playMicrowaveDingSfx(): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  for (const [freq, amp] of [
+    [1567.98, 0.07],
+    [3135.96, 0.03],
+  ] as const) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(amp, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.68);
+  }
+}
+
+/** Cozy 2-tap crunchy munch SFX when eating Chickenjoy, Siopao, or Busog Meals. */
+export function playMunchSfx(): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  for (const delay of [0, 0.11]) {
+    const src = ctx.createBufferSource();
+    src.buffer = getNoise(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(920, now + delay);
+    filter.Q.setValueAtTime(1.4, now + delay);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.07, now + delay);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + 0.075);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now + delay);
+    src.stop(now + delay + 0.085);
+  }
+}
+
+/** Mechanical Polaroid camera shutter click for the Jabili Bee Photo-Op Stage. */
+export function playCameraShutterSfx(): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = getNoise(ctx);
+  const filter = ctx.createBiquadFilter();
+  filter.type = "highpass";
+  filter.frequency.setValueAtTime(1800, now);
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.08, now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  src.start(now);
+  src.stop(now + 0.075);
+}
+
 /** Releases AudioContext & cached noise buffer when leaving /world to reclaim RAM & audio thread. */
 export function releaseWorldAudio(): void {
   activeSoundscape?.stop();

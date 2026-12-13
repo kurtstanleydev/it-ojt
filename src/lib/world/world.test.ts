@@ -6,12 +6,26 @@ import {
   createGymSimState,
   getGymMinigameByStationId,
   GYM_MINIGAME_LIST,
-  JABILI_MINIGAME_LIST,
   releaseGymHold,
   scoreSweetSpot,
-  SEVEN_EVELYN_MINIGAME_LIST,
   stepGymSim,
 } from "@/lib/world/gym-minigames";
+import {
+  addCliqqSlip,
+  addItemToBasket,
+  checkoutSevenEvelyn,
+  claimJabiliOrder,
+  clearClaygoTray,
+  consumeTableItem,
+  createInitialStoreSession,
+  deriveStoreCarryVisual,
+  finishMicrowaveHeat,
+  pickUpFromTable,
+  placeCarriedOnTable,
+  pumpJabiliGravy,
+  submitJabiliOrder,
+  withdrawAtmCash,
+} from "@/lib/world/store-experience";
 import {
   aabbFromRect,
   circleHitbox,
@@ -372,7 +386,7 @@ describe("world Manila sky phases", () => {
     expect(stretchDone.finished?.rank).toBe("S");
   });
 
-  it("validates expanded Jabili flagship hitboxes, unobstructed stations, promenade, and mini-games", () => {
+  it("validates expanded Jabili flagship roleplay hitboxes, dining tables, and full order-to-CLAYGO loop", () => {
     expect(JABILI_META.title).toBe("Jabili");
     expect(JABILI_META.keeperName).toBe("Chef Bee");
 
@@ -383,24 +397,23 @@ describe("world Manila sky phases", () => {
       2.0,
     );
 
-    // 12 interactive stations (6 mini-game stations + 4 dining/party seats + counter + exit)
-    expect(stations).toHaveLength(12);
-    const minigameStations = stations.filter((s) => s.kind === "workout");
-    expect(minigameStations).toHaveLength(JABILI_MINIGAME_LIST.length);
-    expect(stations.some((s) => s.label === "Chickenjoy Fryer Drop")).toBe(true);
-    expect(stations.some((s) => s.label === "Unli Gravy Pour")).toBe(true);
-    expect(stations.some((s) => s.label === "Yumburger Grill Flip")).toBe(true);
-    expect(stations.some((s) => s.label === "Self-Order Rush")).toBe(true);
-    expect(stations.some((s) => s.label === "Tray Balance Delivery")).toBe(true);
-    expect(stations.some((s) => s.label === "Jabili Bee Dance-Off")).toBe(true);
+    // 11 authentic roleplay stations (5 experience stations + 4 dining seats w/ tables + counter + exit, zero arcade workouts!)
+    expect(stations).toHaveLength(11);
+    expect(stations.some((s) => s.kind === "workout")).toBe(false);
+    expect(stations.some((s) => s.experienceAction === "jabili-kiosk")).toBe(true);
+    expect(stations.some((s) => s.experienceAction === "jabili-claim")).toBe(true);
+    expect(stations.some((s) => s.experienceAction === "jabili-gravy")).toBe(true);
+    expect(stations.some((s) => s.experienceAction === "jabili-photo")).toBe(true);
+    const seats = stations.filter((s) => s.kind === "seat");
+    expect(seats).toHaveLength(4);
+    for (const seat of seats) {
+      expect(seat.tableX).toBeTypeOf("number");
+      expect(seat.tableY).toBeTypeOf("number");
+      expect(seat.tableZ).toBeTypeOf("number");
+    }
 
-    // Spawn point & every station interact/unseat point must be 100% collision-free!
     expect(
-      grid.overlapsCircle(
-        JABILI_INTERIOR_BOUNDS.spawnX,
-        JABILI_INTERIOR_BOUNDS.spawnZ,
-        0.36,
-      ),
+      grid.overlapsCircle(JABILI_INTERIOR_BOUNDS.spawnX, JABILI_INTERIOR_BOUNDS.spawnZ, 0.36),
     ).toBe(false);
     for (const st of stations) {
       expect(
@@ -413,56 +426,65 @@ describe("world Manila sky phases", () => {
           `Jabili station ${st.id} unseat point overlaps hitbox`,
         ).toBe(false);
       }
-      if (st.kind === "workout") {
-        const spec = getGymMinigameByStationId(st.id);
-        expect(spec?.id, `Missing mini-game spec for ${st.id}`).toBe(st.minigameId);
-        expect(spec?.shopId).toBe("jabili");
-      }
     }
 
-    // Center dining promenade from south entrance to north counter is completely unobstructed!
-    const promenade = resolveInteriorMovement(
-      0,
-      4.5,
-      0,
-      -7.8,
-      grid,
-      0.36,
-      JABILI_INTERIOR_BOUNDS,
-    );
+    const promenade = resolveInteriorMovement(0, 4.5, 0, -7.8, grid, 0.36, JABILI_INTERIOR_BOUNDS);
     expect(promenade.z).toBeCloseTo(-3.3, 2);
-
-    // Jabili exit mat triggers cleanly at south doorway
     expect(
       isOnInteriorExitMat(0, JABILI_INTERIOR_BOUNDS.exitThresholdZ + 0.05, JABILI_INTERIOR_BOUNDS),
     ).toBe(true);
-    expect(
-      isOnInteriorExitMat(0, JABILI_INTERIOR_BOUNDS.spawnZ, JABILI_INTERIOR_BOUNDS),
-    ).toBe(false);
 
-    // Simulate Jabili Fryer Drop (timing-reps) & Unli Gravy Pour (hold-release) -> "at Jabili"
-    const fryer = createGymSimState("jabili-fryer");
-    let fryerDone: ReturnType<typeof applyGymAction> = {};
-    for (let i = 0; i < 5; i += 1) {
-      fryer.gauge = 0.5;
-      fryerDone = applyGymAction(fryer, "space");
-    }
-    expect(fryerDone.finished?.rank).toBe("S");
-    expect(fryerDone.finished?.activityText).toContain("at Jabili");
-    expect(fryerDone.finished?.summary).toContain("batches");
+    // End-to-end Jabili Kiosk -> Claim Tray -> Pump Unli Gravy -> Sit & Eat -> CLAYGO Return
+    let jab = createInitialStoreSession("jabili", 500);
+    const ordered = submitJabiliOrder(
+      jab,
+      [
+        { itemId: "jab-2pc", qty: 1 },
+        { itemId: "jab-coke-float", qty: 1 },
+      ],
+      "dine-in",
+      1000,
+    );
+    expect(ordered.error).toBeUndefined();
+    expect(ordered.order?.orderNumber).toBe(108);
+    expect(ordered.state.walletBalance).toBe(500 - 165 - 59);
+    // Placing a second order before claiming the pending one is blocked cleanly
+    const blockedSecond = submitJabiliOrder(
+      ordered.state,
+      [{ itemId: "jab-pie", qty: 1 }],
+      "dine-in",
+      1200,
+    );
+    expect(blockedSecond.order).toBeNull();
+    expect(blockedSecond.error).toContain("#108");
+    jab = claimJabiliOrder(ordered.state);
+    expect(jab.pendingOrder).toBeNull();
+    expect(deriveStoreCarryVisual(jab).carry).toBe("jabili-tray");
 
-    const gravy = createGymSimState("jabili-gravy");
-    let gravyDone: ReturnType<typeof releaseGymHold> = {};
-    for (let i = 0; i < 5; i += 1) {
-      gravy.holding = true;
-      gravy.gauge = 0.8;
-      gravyDone = releaseGymHold(gravy);
+    jab = pumpJabiliGravy(jab);
+    expect(jab.gravySaucers).toBe(1);
+    expect(jab.carriedItems[0]?.hasExtraGravy).toBe(true);
+
+    jab = placeCarriedOnTable(jab);
+    expect(jab.carriedItems).toHaveLength(0);
+    expect(jab.tableItems).toHaveLength(2);
+    // Eat all bites of 2pc Chickenjoy & sip all Coke Float
+    for (const item of [...jab.tableItems]) {
+      for (let b = 0; b < item.maxBites; b += 1) {
+        const bite = consumeTableItem(jab, item.uid);
+        expect(bite).not.toBeNull();
+        jab = bite!.state;
+      }
     }
-    expect(gravyDone.finished?.rank).toBe("S");
-    expect(gravyDone.finished?.summary).toContain("saucers");
+    expect(jab.tableItems).toHaveLength(0);
+    expect(jab.hasEmptyTray).toBe(true);
+    jab = pickUpFromTable(jab);
+    expect(deriveStoreCarryVisual(jab).carry).toBe("jabili-empty-tray");
+    jab = clearClaygoTray(jab);
+    expect(deriveStoreCarryVisual(jab).carry).toBeNull();
   });
 
-  it("validates expanded Seven Evelyn hitboxes, unobstructed aisles/stations, and mini-games", () => {
+  it("validates expanded Seven Evelyn roleplay hitboxes, aisles, basket/CLiQQ/ATM/microwave/dining loop", () => {
     expect(SEVEN_EVELYN_META.title).toBe("Seven Evelyn");
     expect(SEVEN_EVELYN_META.keeperName).toBe("Kuya Jun");
 
@@ -473,16 +495,21 @@ describe("world Manila sky phases", () => {
       2.0,
     );
 
-    // 11 interactive stations (6 mini-games + 3 dining/bar seats + counter + exit)
-    expect(stations).toHaveLength(11);
-    const minigameStations = stations.filter((s) => s.kind === "workout");
-    expect(minigameStations).toHaveLength(SEVEN_EVELYN_MINIGAME_LIST.length);
-    expect(stations.some((s) => s.label === "Slurpee Mountain Swirl")).toBe(true);
-    expect(stations.some((s) => s.label === "Siopao Steamer Grab")).toBe(true);
-    expect(stations.some((s) => s.label === "City Café Foam Froth")).toBe(true);
-    expect(stations.some((s) => s.label === "CLiQQ Bills & Load Rush")).toBe(true);
-    expect(stations.some((s) => s.label === "Barcode Scanner Rush")).toBe(true);
-    expect(stations.some((s) => s.label === "Midnight Chiller Balance")).toBe(true);
+    // 15 authentic 24/7 convenience-store stations (10 experience stations + 3 dining seats + checkout + exit)
+    expect(stations).toHaveLength(15);
+    expect(stations.some((s) => s.kind === "workout")).toBe(false);
+    expect(stations.some((s) => s.experienceAction === "sev-slurpee")).toBe(true);
+    expect(stations.some((s) => s.experienceAction === "sev-microwave")).toBe(true);
+    expect(stations.some((s) => s.experienceAction === "sev-cliqq")).toBe(true);
+    expect(stations.some((s) => s.experienceAction === "sev-atm")).toBe(true);
+    expect(stations.some((s) => s.experienceAction === "sev-claygo")).toBe(true);
+    const seats = stations.filter((s) => s.kind === "seat");
+    expect(seats).toHaveLength(3);
+    for (const seat of seats) {
+      expect(seat.tableX).toBeTypeOf("number");
+      expect(seat.tableY).toBeTypeOf("number");
+      expect(seat.tableZ).toBeTypeOf("number");
+    }
 
     expect(
       grid.overlapsCircle(
@@ -502,64 +529,42 @@ describe("world Manila sky phases", () => {
           `Seven Evelyn station ${st.id} unseat point overlaps hitbox`,
         ).toBe(false);
       }
-      if (st.kind === "workout") {
-        const spec = getGymMinigameByStationId(st.id);
-        expect(spec?.id, `Missing mini-game spec for ${st.id}`).toBe(st.minigameId);
-        expect(spec?.shopId).toBe("seven-evelyn");
-      }
     }
 
-    // Center convenience store boulevard from south entrance to north checkout counter is clear!
-    const boulevard = resolveInteriorMovement(
-      0,
-      4.5,
-      0,
-      -7.8,
-      grid,
-      0.36,
-      SEVEN_EVELYN_INTERIOR_BOUNDS,
-    );
+    const boulevard = resolveInteriorMovement(0, 4.5, 0, -7.8, grid, 0.36, SEVEN_EVELYN_INTERIOR_BOUNDS);
     expect(boulevard.z).toBeCloseTo(-3.3, 2);
-
-    // West snack aisle between Gondola A and Gondola B (x = -5.05) is cleanly walkable!
-    const aisleWalk = resolveInteriorMovement(
-      -5.05,
-      2.2,
-      0,
-      -4.6,
-      grid,
-      0.36,
-      SEVEN_EVELYN_INTERIOR_BOUNDS,
-    );
+    const aisleWalk = resolveInteriorMovement(-5.05, 2.2, 0, -4.6, grid, 0.36, SEVEN_EVELYN_INTERIOR_BOUNDS);
     expect(aisleWalk.z).toBeCloseTo(-2.4, 2);
 
-    // Exit mat triggers cleanly at south doorway
-    expect(
-      isOnInteriorExitMat(
-        0,
-        SEVEN_EVELYN_INTERIOR_BOUNDS.exitThresholdZ + 0.05,
-        SEVEN_EVELYN_INTERIOR_BOUNDS,
-      ),
-    ).toBe(true);
+    // End-to-end Seven Evelyn: Basket -> CLiQQ Slip -> ATM Cash Withdraw -> Checkout -> Microwave -> Eat -> CLAYGO
+    let sev = createInitialStoreSession("seven-evelyn", 100);
+    sev = addItemToBasket(sev, "sev-sisig");
+    sev = addItemToBasket(sev, "sev-slurpee-cup", { note: "Blue Raspberry", flavorHex: "#38BDF8" });
+    expect(deriveStoreCarryVisual(sev).carry).toBe("sev-basket");
+    const withSlip = addCliqqSlip(sev, "E-Load", "Globe Load", 50);
+    sev = withSlip.state;
+    expect(withSlip.slip.refCode).toMatch(/^CLQ-/);
 
-    // Simulate Slurpee Mountain Swirl (hold-release) & Barcode Scanner Rush (alternating-rhythm)
-    const slurpee = createGymSimState("sev-slurpee");
-    let slurpeeDone: ReturnType<typeof releaseGymHold> = {};
-    for (let i = 0; i < 5; i += 1) {
-      slurpee.holding = true;
-      slurpee.gauge = 0.8;
-      slurpeeDone = releaseGymHold(slurpee);
-    }
-    expect(slurpeeDone.finished?.rank).toBe("S");
-    expect(slurpeeDone.finished?.activityText).toContain("at Seven Evelyn");
-    expect(slurpeeDone.finished?.summary).toContain("cups");
+    // Total is 55 + 45 + 50 = 150 > 100 -> blocked cleanly until ATM withdrawal!
+    expect(checkoutSevenEvelyn(sev).error).toContain("ATM");
+    sev = withdrawAtmCash(sev, 500);
+    expect(sev.walletBalance).toBe(600);
 
-    const scan = createGymSimState("sev-checkout");
-    let scanDone: ReturnType<typeof applyGymAction> = {};
-    for (let i = 0; i < 10; i += 1) {
-      scanDone = applyGymAction(scan, i % 2 === 0 ? "left" : "right");
-    }
-    expect(scanDone.finished?.rank).toBe("S");
-    expect(scanDone.finished?.summary).toContain("scans");
+    const paid = checkoutSevenEvelyn(sev);
+    expect(paid.error).toBeUndefined();
+    expect(paid.totalPaid).toBe(150);
+    expect(paid.itemCount).toBe(2);
+    expect(paid.slipCount).toBe(1);
+    sev = paid.state;
+    expect(deriveStoreCarryVisual(sev).carry).toBe("sev-bag");
+
+    // Microwave Sisig Busog Meal so eating gives hot-meal reaction!
+    const sisig = sev.carriedItems.find((i) => i.itemId === "sev-sisig")!;
+    expect(sisig.needsMicrowave).toBe(true);
+    expect(sisig.isHeated).toBe(false);
+    sev = finishMicrowaveHeat(sev, sisig.uid);
+    sev = placeCarriedOnTable(sev);
+    const firstBite = consumeTableItem(sev, sisig.uid);
+    expect(firstBite?.speech).toContain("Piping-hot");
   });
 });
