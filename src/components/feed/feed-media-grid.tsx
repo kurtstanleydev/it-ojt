@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PhotoImage } from "@/components/ui/photo-image";
 import type { FeedMediaItem } from "@/lib/feed/feed-types";
 import { cn } from "@/lib/utils";
@@ -24,20 +24,31 @@ function MobilePhotoCarousel({
   onOpenMedia,
 }: FeedMediaGridProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const rafIdRef = useRef<number | null>(null);
   const [activeSlide, setActiveSlide] = useState(0);
 
   const safeSlide = Math.min(activeSlide, Math.max(0, media.length - 1));
 
+  useEffect(() => {
+    return () => {
+      if (rafIdRef.current !== null) {
+        window.cancelAnimationFrame(rafIdRef.current);
+      }
+    };
+  }, []);
+
   function handleScroll() {
-    const el = scrollRef.current;
-    if (!el || el.clientWidth <= 0) return;
-    const nextIdx = Math.max(
-      0,
-      Math.min(media.length - 1, Math.round(el.scrollLeft / el.clientWidth)),
-    );
-    if (nextIdx !== safeSlide) {
-      setActiveSlide(nextIdx);
-    }
+    if (rafIdRef.current !== null) return;
+    rafIdRef.current = window.requestAnimationFrame(() => {
+      rafIdRef.current = null;
+      const el = scrollRef.current;
+      if (!el || el.clientWidth <= 0) return;
+      const nextIdx = Math.max(
+        0,
+        Math.min(media.length - 1, Math.round(el.scrollLeft / el.clientWidth)),
+      );
+      setActiveSlide((prev) => (prev === nextIdx ? prev : nextIdx));
+    });
   }
 
   function scrollToSlide(index: number) {

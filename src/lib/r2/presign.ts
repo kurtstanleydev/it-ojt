@@ -9,7 +9,6 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
 export const UPLOAD_PRESIGN_TTL_SECONDS = 300;
 export const READ_PRESIGN_TTL_SECONDS = 3600;
-export const SIGNING_WINDOW_MINUTES = 15;
 
 const SIGNED_URL_CACHE_TTL_MS = 30 * 60 * 1000;
 const SIGNED_URL_CACHE_MAX_ENTRIES = 2500;
@@ -101,14 +100,6 @@ export interface PresignUploadResponse {
   fullUploadToken: string;
   thumbUploadToken: string;
   expiresInSeconds: number;
-}
-
-/**
- * Floors UTC time down to the nearest 15-minute boundary (:00, :15, :30, :45).
- */
-export function getFlooredSigningDate(now: Date = new Date()): Date {
-  const windowMs = SIGNING_WINDOW_MINUTES * 60 * 1000;
-  return new Date(Math.floor(now.getTime() / windowMs) * windowMs);
 }
 
 export async function presignPhotoUpload(

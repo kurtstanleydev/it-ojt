@@ -57,12 +57,9 @@ export function PhotoCropStage({
     const el = stageRef.current;
     if (!el) return;
 
-    function updateSize() {
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      const pad = 28;
-      const nextW = Math.max(120, Math.floor(rect.width - pad));
-      const nextH = Math.max(120, Math.floor(rect.height - pad));
+    function applyBox(width: number, height: number) {
+      const nextW = Math.max(120, Math.floor(width));
+      const nextH = Math.max(120, Math.floor(height));
       setStageBox((prev) =>
         prev.width === nextW && prev.height === nextH
           ? prev
@@ -70,8 +67,11 @@ export function PhotoCropStage({
       );
     }
 
-    updateSize();
-    const observer = new ResizeObserver(updateSize);
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      applyBox(entry.contentRect.width, entry.contentRect.height);
+    });
     observer.observe(el);
     return () => observer.disconnect();
   }, []);

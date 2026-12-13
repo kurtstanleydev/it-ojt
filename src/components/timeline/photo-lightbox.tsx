@@ -222,6 +222,10 @@ export function PhotoLightbox({
     }
   }
 
+  if (!photo) {
+    return null;
+  }
+
   return (
     <>
     <dialog
@@ -239,8 +243,7 @@ export function PhotoLightbox({
       aria-label="Photo details"
       className="fixed inset-0 m-0 h-dvh w-full max-h-none max-w-none overflow-y-auto rounded-none border-0 bg-zinc-950 p-0 text-zinc-50 sm:inset-auto sm:m-auto sm:h-auto sm:max-h-[92dvh] sm:w-[min(96vw,56rem)] sm:rounded-lg sm:border sm:border-border sm:bg-surface sm:text-foreground sm:shadow-[var(--shadow-popover)]"
     >
-      {photo ? (
-        <div className="flex min-h-full flex-col sm:min-h-0">
+      <div className="flex min-h-full flex-col sm:min-h-0">
           <PhotoLightboxHeader
             authorName={photo.authorName ?? "Intern"}
             logDate={displayParts?.logDate}
@@ -357,7 +360,6 @@ export function PhotoLightbox({
             )}
           </div>
         </div>
-      ) : null}
     </dialog>
 
     <PhotoEditorDialog

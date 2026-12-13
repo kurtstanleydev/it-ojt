@@ -55,7 +55,6 @@ export async function getMemberProfilePageData(params: {
   const [
     members,
     hoursMetrics,
-    loggedDaysRes,
     docsCountRes,
     postsCountRes,
     rawPostsRes,
@@ -63,10 +62,6 @@ export async function getMemberProfilePageData(params: {
   ] = await Promise.all([
     getWorkspaceMembers(),
     getInternHoursMetrics(targetUserId),
-    supabase
-      .from("daily_logs")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", targetUserId),
     supabase
       .from("photos")
       .select("id", { count: "exact", head: true })
@@ -144,7 +139,7 @@ export async function getMemberProfilePageData(params: {
     member,
     progress,
     currentOjtWeek,
-    loggedDaysCount: loggedDaysRes.count ?? 0,
+    loggedDaysCount: hoursMetrics.loggedDays.length,
     approvedDocsCount: docsCountRes.count ?? 0,
     feedPostsCount: postsCountRes.count ?? 0,
     posts: hydratedFeed.posts,

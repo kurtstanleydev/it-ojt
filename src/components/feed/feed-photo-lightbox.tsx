@@ -104,6 +104,10 @@ export function FeedPhotoLightbox({
       activeMedia.thumbUrl)
     : undefined;
 
+  if (!state || !activeMedia) {
+    return null;
+  }
+
   return (
     <dialog
       ref={dialogRef}
@@ -112,8 +116,7 @@ export function FeedPhotoLightbox({
       aria-label="Feed photo viewer"
       className="fixed inset-0 m-0 h-dvh w-full max-h-none max-w-none overflow-y-auto rounded-none border-0 bg-zinc-950 p-0 text-zinc-50 sm:inset-auto sm:m-auto sm:h-auto sm:max-h-[90dvh] sm:w-[min(94vw,54rem)] sm:rounded-xl sm:border sm:border-border sm:bg-surface sm:text-foreground sm:shadow-[var(--shadow-popover)]"
     >
-      {state && activeMedia ? (
-        <div className="flex min-h-full flex-col sm:min-h-0">
+      <div className="flex min-h-full flex-col sm:min-h-0">
           <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:border-border sm:py-2.5">
             <div className="min-w-0">
               <p className="truncate text-[13px] font-semibold text-white sm:text-foreground">
@@ -198,7 +201,6 @@ export function FeedPhotoLightbox({
             )}
           </div>
         </div>
-      ) : null}
     </dialog>
   );
 }

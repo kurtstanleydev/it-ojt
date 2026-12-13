@@ -238,6 +238,10 @@ export function PhotoEditorDialog({
     }
   }
 
+  if (!open) {
+    return null;
+  }
+
   const displayError = exportError || loadError || previewError;
 
   return (

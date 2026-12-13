@@ -259,7 +259,7 @@ export function WorkspaceNav({
       <aside
         aria-label="Workspace sidebar"
         className={cn(
-          "no-print hidden shrink-0 flex-col justify-between border-r border-border bg-sidebar transition-[width] duration-150 motion-reduce:transition-none md:flex md:h-full",
+          "no-print hidden shrink-0 flex-col justify-between border-r border-border bg-sidebar md:flex md:h-full",
           collapsed ? "w-[56px]" : "w-[220px]",
         )}
       >

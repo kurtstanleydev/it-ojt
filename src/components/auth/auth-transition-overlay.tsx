@@ -164,7 +164,7 @@ export function AuthTransitionOverlay() {
           <span
             aria-hidden="true"
             className={cn(
-              "absolute inset-0 rounded-2xl border transition-all duration-300 ease-[var(--ease-out)]",
+              "absolute inset-0 rounded-2xl border transition-[transform,background-color,border-color] duration-300 ease-[var(--ease-out)]",
               isSettledOrExiting
                 ? "scale-105 border-primary/40 bg-primary/10"
                 : "scale-100 border-border bg-surface shadow-[0_6px_20px_-8px_rgb(0_0_0/0.25)] dark:border-white/[0.1]",

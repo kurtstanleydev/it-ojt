@@ -62,6 +62,7 @@ export function useLightboxDialog({
 
   // Safari fallback for light-dismiss when <dialog closedby="any"> is unsupported
   useEffect(() => {
+    if (!open) return;
     const dialog = dialogRef.current;
     if (!dialog || "closedBy" in HTMLDialogElement.prototype) return;
 
@@ -78,7 +79,7 @@ export function useLightboxDialog({
 
     dialog.addEventListener("click", handleBackdropClick);
     return () => dialog.removeEventListener("click", handleBackdropClick);
-  }, []);
+  }, [open]);
 
   useEffect(() => {
     if (!open || activeIndex === null) return;

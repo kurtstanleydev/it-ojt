@@ -35,19 +35,13 @@ export default async function WorkspaceLayout({
     redirect("/login");
   }
 
-  const [
-    { profile, profileError },
-    hoursMetrics,
-    settings,
-    rawPendingCount,
-    cookieStore,
-  ] = await Promise.all([
-    getAuthUserAndProfile(),
-    getInternHoursMetrics(user.id),
-    getPublicWorkspaceSettings(),
-    getPendingReviewCount(),
-    cookies(),
-  ]);
+  const [{ profile, profileError }, hoursMetrics, settings, cookieStore] =
+    await Promise.all([
+      getAuthUserAndProfile(),
+      getInternHoursMetrics(user.id),
+      getPublicWorkspaceSettings(),
+      cookies(),
+    ]);
 
   if (profileError) {
     throw new Error(
@@ -59,8 +53,10 @@ export default async function WorkspaceLayout({
     redirect("/onboarding");
   }
 
-  const pendingReviewCount = profile.role === "admin" ? rawPendingCount : 0;
-  const resolvedAvatarUrl = await resolveAvatarUrl(profile.avatar_url);
+  const [resolvedAvatarUrl, pendingReviewCount] = await Promise.all([
+    resolveAvatarUrl(profile.avatar_url),
+    profile.role === "admin" ? getPendingReviewCount() : Promise.resolve(0),
+  ]);
   const uiPrefs = parseUserUiPreferences(profile.ui_preferences);
   const cookieCollapsed =
     cookieStore.get(SIDEBAR_COOKIE_NAME)?.value === "1";

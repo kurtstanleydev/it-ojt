@@ -10,7 +10,6 @@ import {
   isOwnedFeedKey,
   isOwnedPhotoKey,
 } from "./keys";
-import { getFlooredSigningDate } from "./presign";
 import {
   createFeedCommentSchema,
   createFeedPostSchema,
@@ -73,30 +72,6 @@ describe("R2 object key builders and anti-spoofing guards", () => {
     expect(arePairedPhotoKeys(USER_A, userAKeys.r2Key, otherKeys.thumbR2Key)).toBe(
       false,
     );
-  });
-});
-
-describe("getFlooredSigningDate (SigV4 15-minute browser caching window)", () => {
-  it("floors UTC timestamps to :00, :15, :30, :45 boundaries", () => {
-    expect(
-      getFlooredSigningDate(new Date("2026-12-10T06:00:00.000Z")).toISOString(),
-    ).toBe("2026-12-10T06:00:00.000Z");
-
-    expect(
-      getFlooredSigningDate(new Date("2026-12-10T06:14:59.999Z")).toISOString(),
-    ).toBe("2026-12-10T06:00:00.000Z");
-
-    expect(
-      getFlooredSigningDate(new Date("2026-12-10T06:15:00.000Z")).toISOString(),
-    ).toBe("2026-12-10T06:15:00.000Z");
-
-    expect(
-      getFlooredSigningDate(new Date("2026-12-10T06:44:59.500Z")).toISOString(),
-    ).toBe("2026-12-10T06:30:00.000Z");
-
-    expect(
-      getFlooredSigningDate(new Date("2026-12-10T23:59:59.999Z")).toISOString(),
-    ).toBe("2026-12-10T23:45:00.000Z");
   });
 });
 

@@ -83,6 +83,10 @@ export function SharedPhotoLightbox({
     }
   }
 
+  if (!activePhoto) {
+    return null;
+  }
+
   return (
     <dialog
       ref={dialogRef}
@@ -91,8 +95,7 @@ export function SharedPhotoLightbox({
       aria-label="Shared photo viewer"
       className="fixed inset-0 m-0 h-dvh w-full max-h-none max-w-none overflow-y-auto rounded-none border-0 bg-zinc-950 p-0 text-zinc-50 sm:inset-auto sm:m-auto sm:h-auto sm:max-h-[92dvh] sm:w-[min(96vw,54rem)] sm:rounded-lg sm:border sm:border-border sm:bg-surface sm:text-foreground sm:shadow-[var(--shadow-popover)]"
     >
-      {activePhoto ? (
-        <div className="flex min-h-full flex-col sm:min-h-0">
+      <div className="flex min-h-full flex-col sm:min-h-0">
           <PhotoLightboxHeader
             authorName={activePhoto.authorName ?? "Intern"}
             logDate={activeParts?.logDate}
@@ -198,7 +201,6 @@ export function SharedPhotoLightbox({
             </div>
           </div>
         </div>
-      ) : null}
     </dialog>
   );
 }
