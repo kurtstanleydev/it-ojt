@@ -1,22 +1,39 @@
 "use client";
 
 import { useTheme } from "next-themes";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStoreExperience } from "@/components/world/use-store-experience";
+import { useWorldActions } from "@/components/world/use-world-actions";
 import { useWorldRealtime, type WorldShiftBroadcast } from "@/components/world/use-world-realtime";
-import { applyShiftUpdateToMembers, createFallbackWorldMember, deriveWorldStats, useWorldSessionEffects } from "@/components/world/use-world-session";
-import type { DeskLogUpdatePayload } from "@/components/world/world-desk-panel";
+import {
+  applyShiftUpdateToMembers,
+  createFallbackWorldMember,
+  deriveWorldStats,
+  useWorldSessionEffects,
+} from "@/components/world/use-world-session";
 import { WorldFloatingBottomHud, WorldFloatingTopHud } from "@/components/world/world-hud";
 import { WorldOfficeCanvas, type WorldCanvasHandle } from "@/components/world/world-office-canvas";
-import { resolveInteractPanel, WorldActiveModal, WorldViewportControls } from "@/components/world/world-overlays";
+import { WorldActiveModal, WorldViewportControls } from "@/components/world/world-overlays";
 import type { WorldMenuTab } from "@/components/world/world-roster-drawer";
 import { WorldShopInteriorHud } from "@/components/world/world-shop-interior-hud";
-import type { WorldShopActionPayload } from "@/components/world/world-shop-panel";
 import { WorldStoreOverlay } from "@/components/world/world-store-overlay";
-import type { GymMinigameResult } from "@/lib/world/gym-minigames";
-import { buildDeskSlots, isShopZoneId, STUDIO_OX, STUDIO_OY, type NearbyInteractable } from "@/lib/world/layout";
-import { playCoffeeBrewSfx, playCoinSplashSfx, playWorldChime } from "@/lib/world/sfx";
-import type { GymMinigameId, GymWorkoutLiveState, WorldActivePanel, WorldActivityEntry, WorldAvatarStyle, WorldCameraMode, WorldCorkboardPost, WorldEmoteId, WorldInitialData, WorldMemberSnapshot, WorldShopInteriorInfo, WorldSkyMood, WorldSoundscape, WorldZoneId } from "@/lib/world/types";
+import { buildDeskSlots, STUDIO_OX, STUDIO_OY, type NearbyInteractable } from "@/lib/world/layout";
+import { playWorldChime } from "@/lib/world/sfx";
+import type {
+  GymMinigameId,
+  GymWorkoutLiveState,
+  WorldActivePanel,
+  WorldActivityEntry,
+  WorldCameraMode,
+  WorldCorkboardPost,
+  WorldEmoteId,
+  WorldInitialData,
+  WorldMemberSnapshot,
+  WorldShopInteriorInfo,
+  WorldSkyMood,
+  WorldSoundscape,
+  WorldZoneId,
+} from "@/lib/world/types";
 
 const SKY_ORDER: readonly WorldSkyMood[] = ["live", "dawn", "day", "uwian", "night"];
 const CAMERA_ORDER: readonly WorldCameraMode[] = ["follow", "close", "first-person", "orbit"];
@@ -214,152 +231,39 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const isStoreBusy = storeExp.activeModal !== null || storeExp.isPhotoOpMode;
   useEffect(() => { storeOverlayRef.current = isStoreBusy; }, [isStoreBusy]);
 
-  const { broadcastChat, broadcastEmote, broadcastShopAction } = realtime;
-  const { handleOpenShopCounter } = storeExp;
-
-  const handleGymMinigameComplete = useCallback(
-    (result: GymMinigameResult) => {
-      canvasHandleRef.current?.say(result.speech);
-      broadcastEmote("cheer");
-      broadcastChat(result.speech);
-      broadcastShopAction(result.activityText);
-      logSelf("shop", result.activityText);
-    },
-    [broadcastChat, broadcastEmote, broadcastShopAction, logSelf],
-  );
-
-  const handleTriggerEmote = useCallback(
-    (emote: WorldEmoteId) => {
-      canvasHandleRef.current?.emote(emote);
-      broadcastEmote(emote);
-      if (soundscape !== "off") playWorldChime(660);
-    },
-    [broadcastEmote, soundscape],
-  );
+  const actions = useWorldActions({
+    currentUser,
+    activeShop,
+    soundscape,
+    chatDraft,
+    setChatDraft,
+    chatInputRef,
+    canvasHandleRef,
+    focusSecondsLeft: session.focusSecondsLeft,
+    setFocusSecondsLeft: session.setFocusSecondsLeft,
+    saveStyle: session.saveStyle,
+    enterShopWithTransition,
+    setMembers,
+    setCorkboardPosts,
+    setActivePanel,
+    setCoffeeCups,
+    setWishCount,
+    handleOpenShopCounter: storeExp.handleOpenShopCounter,
+    broadcastChat: realtime.broadcastChat,
+    broadcastEmote: realtime.broadcastEmote,
+    broadcastStyle: realtime.broadcastStyle,
+    broadcastShopAction: realtime.broadcastShopAction,
+    broadcastShiftUpdate: realtime.broadcastShiftUpdate,
+    broadcastCorkPost: realtime.broadcastCorkPost,
+    broadcastCorkDelete: realtime.broadcastCorkDelete,
+    broadcastCoffeeBrew: realtime.broadcastCoffeeBrew,
+    broadcastWish: realtime.broadcastWish,
+    logSelf,
+  });
 
   useEffect(() => {
-    emoteBridgeRef.current = handleTriggerEmote;
-  }, [handleTriggerEmote]);
-
-  const handleOpenCounter = useCallback(() => {
-    if (!activeShop) return;
-    if (handleOpenShopCounter()) return;
-    setActivePanel({ kind: activeShop.shopId });
-  }, [activeShop, handleOpenShopCounter]);
-
-  const handleInteract = useCallback(
-    (target: NearbyInteractable) => {
-      if (!activeShop && target.kind === "zone" && target.id === "basketball-court") {
-        const res = canvasHandleRef.current?.shootBasketball();
-        if (!res) return;
-        const msg = res.made
-          ? `SWISH! +${res.points} pts${res.streak > 1 ? ` · Streak x${res.streak}!` : "!"}`
-          : "Off the rim! Shoot again!";
-        canvasHandleRef.current?.say(msg);
-        broadcastChat(msg);
-        if (res.made) {
-          broadcastEmote("cheer");
-          logSelf("emote", `drained a ${res.points}-pointer at Half-Court`);
-        }
-        playWorldChime(res.made ? 880 : 440);
-        return;
-      }
-      if (!activeShop && target.kind === "zone" && isShopZoneId(target.id)) {
-        const shopId = target.id;
-        enterShopWithTransition(shopId, () => canvasHandleRef.current?.enterShop(shopId), () => canvasHandleRef.current?.preloadShop(shopId));
-        return;
-      }
-      if (activeShop && target.kind === "zone" && target.id === activeShop.shopId && handleOpenShopCounter()) return;
-      const next = resolveInteractPanel(target);
-      if (next) setActivePanel(next);
-    },
-    [activeShop, broadcastChat, broadcastEmote, enterShopWithTransition, handleOpenShopCounter, logSelf],
-  );
-
-  function handleChangeStyle(next: WorldAvatarStyle) {
-    session.saveStyle(next);
-    realtime.broadcastStyle(next);
-  }
-
-  function handleToggleFocusTimer() {
-    if (session.focusSecondsLeft !== null) {
-      session.setFocusSecondsLeft(null);
-      return;
-    }
-    session.setFocusSecondsLeft(25 * 60);
-    handleTriggerEmote("focus");
-    canvasHandleRef.current?.say("25m focus sprint started!");
-    realtime.broadcastChat("25m focus sprint started!");
-  }
-
-  function handleSendChat(event: FormEvent) {
-    event.preventDefault();
-    const cleaned = chatDraft.trim();
-    if (!cleaned) return;
-    canvasHandleRef.current?.say(cleaned);
-    realtime.broadcastChat(cleaned);
-    logSelf("chat", cleaned);
-    if (soundscape !== "off") playWorldChime(740);
-    setChatDraft("");
-    chatInputRef.current?.blur();
-  }
-
-  function handleDailyLogUpdated(payload: DeskLogUpdatePayload) {
-    setMembers((prev) => applyShiftUpdateToMembers(prev, currentUser.id, payload));
-    canvasHandleRef.current?.say(payload.actionLabel);
-    canvasHandleRef.current?.emote("cheer");
-    realtime.broadcastShiftUpdate({ userId: currentUser.id, authorName: currentUser.firstName, ...payload });
-    logSelf("note", payload.actionLabel);
-    playWorldChime(760);
-  }
-
-  function handleCorkPostCreated(post: WorldCorkboardPost) {
-    setCorkboardPosts((prev) => (prev.some((p) => p.id === post.id) ? prev : [post, ...prev].slice(0, 12)));
-    realtime.broadcastCorkPost(post);
-    logSelf("note", `posted "${post.body.slice(0, 40)}"`);
-    playWorldChime(700);
-  }
-
-  function handleCorkPostDeleted(id: string) {
-    setCorkboardPosts((prev) => prev.filter((p) => p.id !== id));
-    realtime.broadcastCorkDelete(id);
-  }
-
-  function handleBrewCoffee() {
-    setCoffeeCups((c) => c + 1);
-    setActivePanel(null);
-    canvasHandleRef.current?.spawnCoffeeSteamBurst();
-    canvasHandleRef.current?.playItemShowcase("espresso", "sip");
-    canvasHandleRef.current?.say("Fresh espresso brewed!");
-    realtime.broadcastCoffeeBrew();
-    realtime.broadcastEmote("coffee");
-    realtime.broadcastChat("Fresh espresso brewed!");
-    logSelf("coffee", "brewed a fresh espresso");
-    playCoffeeBrewSfx();
-  }
-
-  function handleTossCoin(fortune: string) {
-    setWishCount((w) => w + 1);
-    setActivePanel(null);
-    canvasHandleRef.current?.triggerPondSplash();
-    canvasHandleRef.current?.playItemShowcase("gold-coin", "present");
-    canvasHandleRef.current?.say(fortune);
-    realtime.broadcastWish(fortune);
-    realtime.broadcastEmote("cheer");
-    logSelf("wish", "tossed a coin in the wishing pond");
-    playCoinSplashSfx();
-  }
-
-  function handleShopAction(payload: WorldShopActionPayload) {
-    canvasHandleRef.current?.playItemShowcase(payload.prop, payload.anim);
-    canvasHandleRef.current?.say(payload.speech);
-    realtime.broadcastEmote(payload.emote);
-    realtime.broadcastChat(payload.speech);
-    realtime.broadcastShopAction(payload.activityText);
-    logSelf("shop", payload.activityText);
-    if (payload.sfx === "coffee") playCoffeeBrewSfx();
-    else playWorldChime(700);
-  }
+    emoteBridgeRef.current = actions.handleTriggerEmote;
+  }, [actions.handleTriggerEmote]);
 
   function runOutdoors(action: (h: WorldCanvasHandle) => void) {
     if (activeShop) {
@@ -377,13 +281,10 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const handleWalkToDesk = (memberId: string) => runOutdoors((h) => h.focusMemberDesk(memberId));
   const handleWalkToZone = (zoneId: WorldZoneId) => runOutdoors((h) => h.walkToZone(zoneId));
   const handleWalkToPoint = useCallback((wx: number, wy: number) => canvasHandleRef.current?.walkToPoint(wx, wy), []);
-  const handleShuttleRide = useCallback((zoneId: WorldZoneId, label: string) => {
-    canvasHandleRef.current?.teleportToZone(zoneId);
-    canvasHandleRef.current?.say(`Para po! Arrived at ${label}`);
-    logSelf("shop", `rode OJT Jeepney to ${label}`);
-    playWorldChime(780);
-  }, [logSelf]);
-  const handleToggleSit = () => activeShop && isSitting ? canvasHandleRef.current?.toggleSitAtMyDesk() : runOutdoors((h) => h.toggleSitAtMyDesk());
+  const handleToggleSit = () =>
+    activeShop && isSitting
+      ? canvasHandleRef.current?.toggleSitAtMyDesk()
+      : runOutdoors((h) => h.toggleSitAtMyDesk());
   const handleWalkInterior = useCallback((stationId: string) => canvasHandleRef.current?.walkToInteriorStation(stationId), []);
   const anyOverlayOpen = activePanel !== null || activeGymMinigame !== null || isStoreBusy;
 
@@ -401,13 +302,13 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onStoreStationAction={storeExp.handleStationAction}
         onInteriorSeatChange={storeExp.handleInteriorSeatChange}
         onBroadcastMove={realtime.broadcastMove} onNearbyChange={setNearby}
-        onInteract={handleInteract} onSittingChange={setIsSitting}
+        onInteract={actions.handleInteract} onSittingChange={setIsSitting}
         onPlayerPosChange={setPlayerPos} onRegisterHandle={registerHandle}
       />
 
       <WorldShopInteriorHud
         activeShop={activeShop} transitionPhase={session.shopTransition.phase}
-        transitionLabel={session.shopTransition.label} onOpenCounter={handleOpenCounter}
+        transitionLabel={session.shopTransition.label} onOpenCounter={actions.handleOpenCounter}
         onExitShop={handleRequestExitShop}
       />
 
@@ -421,7 +322,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onCycleSkyMood={() => setSkyMood(SKY_ORDER[(SKY_ORDER.indexOf(skyMood) + 1) % SKY_ORDER.length]!)}
         onCycleCamera={() => setCameraMode(CAMERA_ORDER[(CAMERA_ORDER.indexOf(cameraMode) + 1) % CAMERA_ORDER.length]!)}
         onCycleSoundscape={() => setSoundscape(SOUND_ORDER[(SOUND_ORDER.indexOf(soundscape) + 1) % SOUND_ORDER.length]!)}
-        onToggleFocusTimer={handleToggleFocusTimer}
+        onToggleFocusTimer={actions.handleToggleFocusTimer}
         onOpenTeam={handleOpenTeamTab}
         onToggleDrawer={handleToggleDrawer}
       />
@@ -443,19 +344,19 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onJump={() => canvasHandleRef.current?.jump()}
         onVirtualMove={(dx, dy) => canvasHandleRef.current?.setVirtualMove(dx, dy)}
         onTriggerNearby={() => canvasHandleRef.current?.triggerNearbyInteract()}
-        onChangeStyle={handleChangeStyle} onChangeRenderSettings={session.saveRenderSettings}
+        onChangeStyle={actions.handleChangeStyle} onChangeRenderSettings={session.saveRenderSettings}
         onWalkToDesk={handleWalkToDesk} onWalkToZone={handleWalkToZone} onWalkToPoint={handleWalkToPoint}
-        onOpenPanel={setActivePanel} onToggleFocusTimer={handleToggleFocusTimer}
+        onOpenPanel={setActivePanel} onToggleFocusTimer={actions.handleToggleFocusTimer}
         onSnapPostcard={() => canvasHandleRef.current?.capturePostcard(initialData.workspaceName)}
-        onGymPoseUpdate={handleGymPoseUpdate} onGymMinigameComplete={handleGymMinigameComplete}
+        onGymPoseUpdate={handleGymPoseUpdate} onGymMinigameComplete={actions.handleGymMinigameComplete}
         onExitGymMinigame={handleExitGymMinigame} onCloseDrawer={closeDrawer}
       />
 
       {!activeGymMinigame && !storeExp.isPhotoOpMode ? (
         <WorldFloatingBottomHud
           chatDraft={chatDraft} chatInputRef={chatInputRef} isSitting={isSitting}
-          onChatChange={setChatDraft} onChatSubmit={handleSendChat}
-          onEmote={handleTriggerEmote} onToggleSit={handleToggleSit}
+          onChatChange={setChatDraft} onChatSubmit={actions.handleSendChat}
+          onEmote={actions.handleTriggerEmote} onToggleSit={handleToggleSit}
         />
       ) : null}
 
@@ -474,13 +375,13 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
           realtime.broadcastChat("Toasting marshmallows!");
         }}
         onEnableCampfireAudio={() => setSoundscape("campfire")}
-        onTossCoin={handleTossCoin} onShuttleRide={handleShuttleRide} onShopAction={handleShopAction}
+        onTossCoin={actions.handleTossCoin} onShuttleRide={actions.handleShuttleRide} onShopAction={actions.handleShopAction}
         onWalkToInteriorStation={handleWalkInterior}
-        onWaveAt={(member) => { handleTriggerEmote("wave"); canvasHandleRef.current?.say(`Hey ${member.firstName}!`); realtime.broadcastChat(`Hey ${member.firstName}!`); }}
-        onWalkToDesk={handleWalkToDesk} onDailyLogUpdated={handleDailyLogUpdated}
-        onPostCreated={handleCorkPostCreated} onPostDeleted={handleCorkPostDeleted}
+        onWaveAt={(member) => { actions.handleTriggerEmote("wave"); canvasHandleRef.current?.say(`Hey ${member.firstName}!`); realtime.broadcastChat(`Hey ${member.firstName}!`); }}
+        onWalkToDesk={handleWalkToDesk} onDailyLogUpdated={actions.handleDailyLogUpdated}
+        onPostCreated={actions.handleCorkPostCreated} onPostDeleted={actions.handleCorkPostDeleted}
         onReflectionSaved={(next) => { setWeeklyReflection(next); logSelf("note", "saved weekly reflection"); playWorldChime(740); }}
-        onNotificationsUpdated={setNotifications} onBrewCoffee={handleBrewCoffee} onClose={closePanel}
+        onNotificationsUpdated={setNotifications} onBrewCoffee={actions.handleBrewCoffee} onClose={closePanel}
       />
     </div>
   );

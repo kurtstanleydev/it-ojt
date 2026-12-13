@@ -1,0 +1,241 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import type { DeskLogUpdatePayload } from "@/components/world/world-desk-panel";
+import type { WorldShopActionPayload } from "@/components/world/world-shop-panel";
+import type { NotificationsPayload } from "@/lib/notifications/notification-helpers";
+import type {
+  WorldActivePanel,
+  WorldCorkboardPost,
+  WorldInitialData,
+  WorldMemberSnapshot,
+  WorldSoundscape,
+  WorldWeeklyReflectionDraft,
+  WorldWorkspaceStats,
+  WorldZoneId,
+} from "@/lib/world/types";
+
+const WorldCorkboardPanel = dynamic(
+  () => import("@/components/world/world-corkboard-panel").then((m) => m.WorldCorkboardPanel),
+  { ssr: false },
+);
+const WorldDeskPanel = dynamic(
+  () => import("@/components/world/world-desk-panel").then((m) => m.WorldDeskPanel),
+  { ssr: false },
+);
+const WorldExpeditionPanel = dynamic(
+  () => import("@/components/world/world-expedition-panel").then((m) => m.WorldExpeditionPanel),
+  { ssr: false },
+);
+const WorldMailboxPanel = dynamic(
+  () => import("@/components/world/world-mailbox-panel").then((m) => m.WorldMailboxPanel),
+  { ssr: false },
+);
+const WorldShopPanel = dynamic(
+  () => import("@/components/world/world-shop-panel").then((m) => m.WorldShopPanel),
+  { ssr: false },
+);
+const WorldOutdoorStationPanel = dynamic(
+  () => import("@/components/world/world-station-panels").then((m) => m.WorldOutdoorStationPanel),
+  { ssr: false },
+);
+const WorldTelemetryPanel = dynamic(
+  () => import("@/components/world/world-telemetry-panel").then((m) => m.WorldTelemetryPanel),
+  { ssr: false },
+);
+const WorldWhiteboardPanel = dynamic(
+  () => import("@/components/world/world-whiteboard-panel").then((m) => m.WorldWhiteboardPanel),
+  { ssr: false },
+);
+
+interface WorldActiveModalProps {
+  activePanel: WorldActivePanel;
+  initialData: WorldInitialData;
+  members: readonly WorldMemberSnapshot[];
+  stats: WorldWorkspaceStats;
+  memberById: ReadonlyMap<string, WorldMemberSnapshot>;
+  currentUserId: string;
+  currentUserFirstName: string;
+  isSitting: boolean;
+  corkboardPosts: readonly WorldCorkboardPost[];
+  weeklyReflection: WorldWeeklyReflectionDraft;
+  notifications: NotificationsPayload;
+  onlineCount: number;
+  coffeeCups: number;
+  wishCount: number;
+  soundscape: WorldSoundscape;
+  onToggleSit: () => void;
+  onSitCampfire: () => void;
+  onToastMarshmallow: () => void;
+  onEnableCampfireAudio: () => void;
+  onTossCoin: (fortune: string) => void;
+  onShuttleRide: (zoneId: WorldZoneId, label: string) => void;
+  onShopAction: (payload: WorldShopActionPayload) => void;
+  onWalkToInteriorStation: (stationId: string) => void;
+  onWaveAt: (member: WorldMemberSnapshot) => void;
+  onWalkToDesk: (memberId: string) => void;
+  onDailyLogUpdated: (payload: DeskLogUpdatePayload) => void;
+  onPostCreated: (post: WorldCorkboardPost) => void;
+  onPostDeleted: (id: string) => void;
+  onReflectionSaved: (next: WorldWeeklyReflectionDraft) => void;
+  onNotificationsUpdated: (next: NotificationsPayload) => void;
+  onBrewCoffee: () => void;
+  onClose: () => void;
+}
+
+export function WorldActiveModal({
+  activePanel,
+  initialData,
+  members,
+  stats,
+  memberById,
+  currentUserId,
+  currentUserFirstName,
+  isSitting,
+  corkboardPosts,
+  weeklyReflection,
+  notifications,
+  onlineCount,
+  coffeeCups,
+  wishCount,
+  soundscape,
+  onToggleSit,
+  onSitCampfire,
+  onToastMarshmallow,
+  onEnableCampfireAudio,
+  onTossCoin,
+  onShuttleRide,
+  onShopAction,
+  onWalkToInteriorStation,
+  onWaveAt,
+  onWalkToDesk,
+  onDailyLogUpdated,
+  onPostCreated,
+  onPostDeleted,
+  onReflectionSaved,
+  onNotificationsUpdated,
+  onBrewCoffee,
+  onClose,
+}: WorldActiveModalProps) {
+  if (!activePanel) return null;
+
+  if (activePanel.kind === "desk") {
+    const member = memberById.get(activePanel.memberId);
+    if (!member) return null;
+    return (
+      <WorldDeskPanel
+        key={member.id}
+        member={member}
+        todayManila={stats.todayManila}
+        defaultBreakMinutes={stats.defaultBreakMinutes}
+        isSelf={member.id === currentUserId}
+        isSitting={isSitting}
+        onToggleSit={onToggleSit}
+        onWave={() => onWaveAt(member)}
+        onDailyLogUpdated={onDailyLogUpdated}
+        onClose={onClose}
+      />
+    );
+  }
+
+  if (activePanel.kind === "expedition") {
+    return (
+      <WorldExpeditionPanel
+        members={members}
+        stats={stats}
+        currentUserId={currentUserId}
+        onFocusDesk={onWalkToDesk}
+        onClose={onClose}
+      />
+    );
+  }
+
+  if (activePanel.kind === "corkboard") {
+    return (
+      <WorldCorkboardPanel
+        polaroids={initialData.polaroids}
+        posts={corkboardPosts}
+        currentUserId={currentUserId}
+        currentUserFirstName={currentUserFirstName}
+        onPostCreated={onPostCreated}
+        onPostDeleted={onPostDeleted}
+        onClose={onClose}
+      />
+    );
+  }
+
+  if (activePanel.kind === "whiteboard") {
+    return (
+      <WorldWhiteboardPanel
+        key={weeklyReflection.isoWeekStart}
+        members={members}
+        currentUserId={currentUserId}
+        todayManila={stats.todayManila}
+        reflection={weeklyReflection}
+        onReflectionSaved={onReflectionSaved}
+        onWalkToDesk={onWalkToDesk}
+        onClose={onClose}
+      />
+    );
+  }
+
+  if (activePanel.kind === "mailbox") {
+    return (
+      <WorldMailboxPanel
+        notifications={notifications}
+        onNotificationsUpdated={onNotificationsUpdated}
+        onClose={onClose}
+      />
+    );
+  }
+
+  if (
+    activePanel.kind === "campfire" ||
+    activePanel.kind === "fountain" ||
+    activePanel.kind === "jeepney-stop"
+  ) {
+    return (
+      <WorldOutdoorStationPanel
+        mode={activePanel.kind}
+        soundscape={soundscape}
+        wishCount={wishCount}
+        onSitCampfire={onSitCampfire}
+        onToastMarshmallow={onToastMarshmallow}
+        onEnableCampfireAudio={onEnableCampfireAudio}
+        onTossCoin={onTossCoin}
+        onShuttleRide={onShuttleRide}
+        onClose={onClose}
+      />
+    );
+  }
+
+  if (
+    activePanel.kind === "jabili" ||
+    activePanel.kind === "starsbak" ||
+    activePanel.kind === "seven-evelyn" ||
+    activePanel.kind === "gym"
+  ) {
+    return (
+      <WorldShopPanel
+        shopId={activePanel.kind}
+        firstName={currentUserFirstName}
+        onSelect={onShopAction}
+        onWalkToStation={onWalkToInteriorStation}
+        onClose={onClose}
+      />
+    );
+  }
+
+  return (
+    <WorldTelemetryPanel
+      mode={activePanel.kind}
+      isAdmin={initialData.isAdmin}
+      stats={stats}
+      members={members}
+      onlineCount={onlineCount}
+      coffeeCups={coffeeCups}
+      onBrewCoffee={onBrewCoffee}
+      onClose={onClose}
+    />
+  );
+}

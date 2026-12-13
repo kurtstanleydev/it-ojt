@@ -1,27 +1,31 @@
 "use client";
 
-import { Check, Copy, Loader2, Lock, MoreHorizontal, Pencil, Pin, PinOff, Shield, Trash2, Users } from "lucide-react";
+import { Pin } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { FeedCommentsSection } from "@/components/feed/feed-comments-section";
 import { FeedMediaGrid } from "@/components/feed/feed-media-grid";
+import {
+  FeedPostActionsMenu,
+  PrivacyBadge,
+} from "@/components/feed/feed-post-actions-menu";
 import { FeedPostEditForm } from "@/components/feed/feed-post-edit-form";
 import { FeedReactionsBar } from "@/components/feed/feed-reactions-bar";
 import {
   formatExactManilaTime,
   formatPostMetaTime,
-  getVisibilityMeta,
-  VISIBILITY_OPTIONS,
 } from "@/components/feed/feed-utils";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
-import { Button } from "@/components/ui/button";
 import type {
   FeedCommentItem,
   FeedMediaItem,
   FeedPostItem,
   FeedReactionSummary,
 } from "@/lib/feed/feed-types";
-import { buildMemberProfileHref, type ProfileReturnSource } from "@/lib/profile/profile-links";
+import {
+  buildMemberProfileHref,
+  type ProfileReturnSource,
+} from "@/lib/profile/profile-links";
 import { cn } from "@/lib/utils";
 import type { FeedPostVisibility } from "@/types/database.types";
 
@@ -40,41 +44,6 @@ interface FeedPostCardProps {
   onCommentAdded: (postId: string, comment: FeedCommentItem) => void;
   onCommentUpdated: (postId: string, comment: FeedCommentItem) => void;
   onCommentDeleted: (postId: string, commentId: string) => void;
-}
-
-function PrivacyBadge({ visibility }: { visibility: FeedPostVisibility }) {
-  const meta = getVisibilityMeta(visibility);
-  if (visibility === "only_me") {
-    return (
-      <span
-        title={meta.description}
-        className="inline-flex items-center gap-1 rounded bg-subtle px-1.5 py-0.5 text-[10.5px] font-medium text-foreground/85"
-      >
-        <Lock className="h-2.5 w-2.5" aria-hidden="true" />
-        Only me
-      </span>
-    );
-  }
-  if (visibility === "admins") {
-    return (
-      <span
-        title={meta.description}
-        className="inline-flex items-center gap-1 rounded bg-amber-500/12 px-1.5 py-0.5 text-[10.5px] font-medium text-amber-800 dark:bg-amber-400/15 dark:text-amber-300"
-      >
-        <Shield className="h-2.5 w-2.5" aria-hidden="true" />
-        Admins only
-      </span>
-    );
-  }
-  return (
-    <span
-      title={meta.description}
-      className="inline-flex items-center gap-0.5 text-[11px] text-muted-foreground/85"
-    >
-      <Users className="h-3 w-3" aria-hidden="true" />
-      <span className="sr-only">All team</span>
-    </span>
-  );
 }
 
 export function FeedPostCard({
@@ -107,8 +76,6 @@ export function FeedPostCard({
   const isOwner = post.user_id === currentUserId;
   const canDeletePost = isOwner || (isAdmin && post.visibility !== "only_me");
   const canPinPost = isAdmin && post.visibility !== "only_me";
-  const hasMenuActions =
-    isOwner || canPinPost || canDeletePost || post.body.trim().length > 0;
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -227,7 +194,6 @@ export function FeedPostCard({
         post.is_pinned ? "border-primary/35 dark:border-primary/45" : "border-border",
       )}
     >
-      {/* Author Header */}
       <header className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
           <Link
@@ -279,151 +245,38 @@ export function FeedPostCard({
           </div>
         </div>
 
-        {/* Actions Menu / Inline Delete Confirm */}
-        {confirmDelete ? (
-          <div className="flex shrink-0 items-center gap-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={isDeleting}
-              onClick={() => setConfirmDelete(false)}
-              className="h-7 rounded-full px-2.5 text-xs"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              disabled={isDeleting}
-              onClick={() => void handleDeletePost()}
-              className="h-7 rounded-full px-3 text-xs"
-            >
-              {isDeleting ? (
-                <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-              ) : null}
-              Delete
-            </Button>
-          </div>
-        ) : hasMenuActions && !isEditing ? (
-          <div ref={menuRef} className="relative shrink-0">
-            <button
-              type="button"
-              onClick={() => setMenuOpen((prev) => !prev)}
-              aria-label="Post options"
-              aria-expanded={menuOpen}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors duration-150 active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
-            >
-              {isPinning || isChangingPrivacy ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-              )}
-            </button>
-
-            {menuOpen ? (
-              <div
-                role="menu"
-                className="popover-enter absolute right-0 z-20 mt-1 w-48 origin-top-right rounded-xl border border-border bg-surface p-1 text-xs shadow-[var(--shadow-popover)]"
-              >
-                {isOwner ? (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      setIsEditing(true);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-foreground hover:bg-subtle"
-                  >
-                    <Pencil className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                    Edit post
-                  </button>
-                ) : null}
-
-                {canPinPost ? (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void handleTogglePin()}
-                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-foreground hover:bg-subtle"
-                  >
-                    {post.is_pinned ? (
-                      <PinOff className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                    ) : (
-                      <Pin className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                    )}
-                    {post.is_pinned ? "Unpin post" : "Pin to top"}
-                  </button>
-                ) : null}
-
-                {post.body.trim().length > 0 ? (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void handleCopyText()}
-                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-foreground hover:bg-subtle"
-                  >
-                    {copied ? (
-                      <Check className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                    )}
-                    {copied ? "Copied" : "Copy text"}
-                  </button>
-                ) : null}
-
-                {isOwner ? (
-                  <div className="my-1 border-t border-border/70 pt-1">
-                    <p className="px-2.5 py-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                      Privacy
-                    </p>
-                    {VISIBILITY_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        role="menuitem"
-                        onClick={() => void handleQuickPrivacy(opt.value)}
-                        className={cn(
-                          "flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left hover:bg-subtle",
-                          post.visibility === opt.value
-                            ? "font-medium text-primary"
-                            : "text-foreground",
-                        )}
-                      >
-                        <span>{opt.label}</span>
-                        {post.visibility === opt.value ? (
-                          <Check className="h-3 w-3" aria-hidden="true" />
-                        ) : null}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-
-                {canDeletePost ? (
-                  <div className="mt-1 border-t border-border/70 pt-1">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        setConfirmDelete(true);
-                      }}
-                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-destructive hover:bg-destructive/10"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      Delete post
-                    </button>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
+        <FeedPostActionsMenu
+          menuRef={menuRef}
+          menuOpen={menuOpen}
+          confirmDelete={confirmDelete}
+          isEditing={isEditing}
+          isDeleting={isDeleting}
+          isPinning={isPinning}
+          isChangingPrivacy={isChangingPrivacy}
+          copied={copied}
+          isOwner={isOwner}
+          canPinPost={canPinPost}
+          canDeletePost={canDeletePost}
+          hasBody={post.body.trim().length > 0}
+          isPinned={post.is_pinned}
+          visibility={post.visibility}
+          onToggleMenu={() => setMenuOpen((prev) => !prev)}
+          onStartEdit={() => {
+            setMenuOpen(false);
+            setIsEditing(true);
+          }}
+          onTogglePin={() => void handleTogglePin()}
+          onCopyText={() => void handleCopyText()}
+          onQuickPrivacy={(next) => void handleQuickPrivacy(next)}
+          onRequestDelete={() => {
+            setMenuOpen(false);
+            setConfirmDelete(true);
+          }}
+          onCancelDelete={() => setConfirmDelete(false)}
+          onConfirmDelete={() => void handleDeletePost()}
+        />
       </header>
 
-      {/* Body + Media OR Inline Edit Form */}
       {isEditing ? (
         <FeedPostEditForm
           post={post}
@@ -449,7 +302,6 @@ export function FeedPostCard({
         </>
       )}
 
-      {/* Reactions + Unreact + Comments Toggle */}
       {!isEditing ? (
         <FeedReactionsBar
           postId={post.id}
