@@ -106,6 +106,7 @@ export function OjtDocumentsCard({
         .from(presignData.bucket)
         .uploadToSignedUrl(presignData.storageKey, presignData.uploadToken, selectedFile, {
           contentType: "application/pdf",
+          cacheControl: "31536000",
         });
 
       if (uploadErr) {

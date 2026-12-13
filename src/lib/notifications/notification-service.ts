@@ -6,7 +6,6 @@ import {
 import { parseUserUiPreferences } from "@/lib/preferences/ui-preferences";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getTodayInManila } from "@/lib/time";
-import { getWorkspaceMembers } from "@/lib/timeline/queries";
 import { getWorkspaceStorageUsage } from "@/lib/workspace/storage-usage";
 import type { Json, ProfileRole } from "@/types/database.types";
 
@@ -34,7 +33,7 @@ export async function getUserNotifications(params: {
   const supabase = await createServerSupabaseClient();
 
   const [
-    members,
+    memberNamesRes,
     pendingRes,
     rejectedRes,
     approvedRes,
@@ -43,7 +42,7 @@ export async function getUserNotifications(params: {
     todayLogRes,
     storageUsage,
   ] = await Promise.all([
-    getWorkspaceMembers(),
+    supabase.from("profiles").select("id, full_name"),
     isAdmin
       ? supabase
           .from("photos")
@@ -140,7 +139,9 @@ export async function getUserNotifications(params: {
         : Promise.resolve({ data: [], error: null }),
     ]);
 
-  const nameById = new Map(members.map((m) => [m.id, m.full_name]));
+  const nameById = new Map(
+    (memberNamesRes.data ?? []).map((m) => [m.id, m.full_name]),
+  );
 
   const approvedPhotos = (approvedRes.data ?? [])
     .filter((row): row is typeof row & { reviewed_at: string } =>

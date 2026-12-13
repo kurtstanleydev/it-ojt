@@ -8,6 +8,7 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export type MediaVariant = "thumb" | "full" | "both";
+export type MediaSource = "photos" | "feed";
 
 export interface SignedPhotoUrls {
   thumbUrl?: string;
@@ -68,15 +69,17 @@ async function buildSignedUrlMap(
 export async function signMediaForMember(
   photoIds: string[],
   variant: MediaVariant,
+  source: MediaSource = "photos",
 ): Promise<SignMediaResult> {
   const supabase = await createServerSupabaseClient();
+  const table = source === "feed" ? "feed_post_media" : "photos";
   const { data: rows, error } = await supabase
-    .from("photos")
+    .from(table)
     .select("id, r2_key, thumb_r2_key")
     .in("id", photoIds);
 
   if (error) {
-    console.error("Failed to fetch photos for signing:", error.message);
+    console.error(`Failed to fetch ${table} for signing:`, error.message);
     return { ok: false, status: 500, error: "Unable to load photo links." };
   }
 

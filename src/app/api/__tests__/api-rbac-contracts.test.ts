@@ -50,8 +50,22 @@ vi.mock("@/lib/workspace/settings", () => ({
   removeWorkspaceMemberByAdmin: (...args: unknown[]) => removeMemberMock(...args),
 }));
 
+const getNotificationsMock = vi.fn();
+vi.mock("@/lib/notifications/notification-service", () => ({
+  getUserNotifications: (...args: unknown[]) => getNotificationsMock(...args),
+}));
+
+const signMediaMemberMock = vi.fn();
+const signMediaShareMock = vi.fn();
+vi.mock("@/lib/photos/media-sign-service", () => ({
+  signMediaForMember: (...args: unknown[]) => signMediaMemberMock(...args),
+  signMediaForShareToken: (...args: unknown[]) => signMediaShareMock(...args),
+}));
+
 import { DELETE as deleteDailyLog, PUT as putDailyLog } from "@/app/api/daily-logs/route";
 import { GET as getDocuments, POST as postDocument } from "@/app/api/documents/route";
+import { POST as postMediaSign } from "@/app/api/media/sign/route";
+import { GET as getNotifications } from "@/app/api/notifications/route";
 import { PUT as putReflection } from "@/app/api/weekly-reflections/route";
 import { DELETE as deleteMember } from "@/app/api/workspace/members/[id]/route";
 import {
@@ -210,5 +224,62 @@ describe("API Route RBAC & validation contracts", () => {
         targetLabel: "Ana Santos",
       }),
     );
+  });
+
+  it("returns weak ETag and 304 Not Modified on unchanged GET /api/notifications", async () => {
+    const authWithPrefs = {
+      ...MEMBER_AUTH,
+      profile: { ...MEMBER_AUTH.profile, ui_preferences: {} },
+    };
+    const payload = { items: [], unreadCount: 0 };
+
+    requireMemberMock.mockResolvedValueOnce(authWithPrefs);
+    getNotificationsMock.mockResolvedValueOnce(payload);
+    const first = await getNotifications(
+      new Request("https://app.test/api/notifications"),
+    );
+    expect(first.status).toBe(200);
+    const etag = first.headers.get("etag");
+    expect(etag).toMatch(/^W\/"[a-f0-9]{16}"$/);
+    expect(first.headers.get("cache-control")).toBe("private, no-cache");
+
+    requireMemberMock.mockResolvedValueOnce(authWithPrefs);
+    getNotificationsMock.mockResolvedValueOnce(payload);
+    const second = await getNotifications(
+      new Request("https://app.test/api/notifications", {
+        headers: { "If-None-Match": etag ?? "" },
+      }),
+    );
+    expect(second.status).toBe(304);
+    expect(await second.text()).toBe("");
+  });
+
+  it("validates source parameter on POST /api/media/sign for feed vs photos", async () => {
+    const id = "33333333-3333-4333-8333-333333333333";
+
+    requireMemberMock.mockResolvedValueOnce(MEMBER_AUTH);
+    signMediaMemberMock.mockResolvedValueOnce({
+      ok: true,
+      urls: { [id]: { fullUrl: "https://cdn.test/feed.webp" } },
+      expiresInSeconds: 3600,
+    });
+    const feedRes = await postMediaSign(
+      new Request("https://app.test/api/media/sign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ photoIds: [id], variant: "full", source: "feed" }),
+      }),
+    );
+    expect(feedRes.status).toBe(200);
+    expect(signMediaMemberMock).toHaveBeenCalledWith([id], "full", "feed");
+
+    const badSourceRes = await postMediaSign(
+      new Request("https://app.test/api/media/sign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ photoIds: [id], variant: "full", source: "docs" }),
+      }),
+    );
+    expect(badSourceRes.status).toBe(400);
   });
 });

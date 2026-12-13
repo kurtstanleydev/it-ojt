@@ -1,4 +1,7 @@
-const CACHE_NAME = "it-ojt-static-v1";
+const STATIC_CACHE = "it-ojt-static-v1";
+const MEDIA_CACHE = "it-ojt-media-v1";
+const ACTIVE_CACHES = new Set([STATIC_CACHE, MEDIA_CACHE]);
+const MAX_MEDIA_ENTRIES = 300;
 const OFFLINE_URL = "/offline";
 const PRECACHE_URLS = [OFFLINE_URL, "/icon.svg", "/manifest.webmanifest"];
 
@@ -13,10 +16,57 @@ function isStaticAssetPath(pathname) {
   );
 }
 
+function isCacheableSignedMedia(url) {
+  return (
+    url.hostname.endsWith(".supabase.co") &&
+    url.pathname.startsWith("/storage/v1/object/sign/ojt-photos/") &&
+    url.pathname.endsWith(".webp") &&
+    url.searchParams.has("token")
+  );
+}
+
+async function trimMediaCache(cache) {
+  const keys = await cache.keys();
+  const excess = keys.length - MAX_MEDIA_ENTRIES;
+  if (excess <= 0) return;
+  await Promise.all(keys.slice(0, excess).map((key) => cache.delete(key)));
+}
+
+async function handleSignedMediaRequest(request, url) {
+  // Strip rotating ?token= JWT so immutable UUID WebP objects hit cache across
+  // serverless cold starts and 30-minute signing rollovers.
+  const stableKey = new Request(`${url.origin}${url.pathname}`, {
+    method: "GET",
+  });
+  const cache = await caches.open(MEDIA_CACHE);
+  const cached = await cache.match(stableKey);
+  if (cached) {
+    return cached;
+  }
+
+  try {
+    const corsResponse = await fetch(request.url, {
+      mode: "cors",
+      credentials: "omit",
+    });
+    const contentType = corsResponse.headers.get("content-type") || "";
+    if (corsResponse.ok && contentType.startsWith("image/")) {
+      const copy = corsResponse.clone();
+      cache
+        .put(stableKey, copy)
+        .then(() => trimMediaCache(cache))
+        .catch(() => {});
+    }
+    return corsResponse;
+  } catch {
+    return fetch(request);
+  }
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
-      .open(CACHE_NAME)
+      .open(STATIC_CACHE)
       .then((cache) => cache.addAll(PRECACHE_URLS))
       .then(() => self.skipWaiting()),
   );
@@ -29,7 +79,7 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME)
+            .filter((key) => !ACTIVE_CACHES.has(key))
             .map((key) => caches.delete(key)),
         ),
       )
@@ -37,12 +87,25 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "CLEAR_MEDIA_CACHE") {
+    event.waitUntil(caches.delete(MEDIA_CACHE));
+  }
+});
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
+
+  if (url.origin !== self.location.origin) {
+    if (isCacheableSignedMedia(url)) {
+      event.respondWith(handleSignedMediaRequest(request, url));
+    }
+    return;
+  }
+
   if (
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/auth/") ||
@@ -74,7 +137,7 @@ self.addEventListener("fetch", (event) => {
         return fetch(request).then((response) => {
           if (response && response.ok && response.type === "basic") {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            caches.open(STATIC_CACHE).then((cache) => cache.put(request, copy));
           }
           return response;
         });

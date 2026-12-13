@@ -101,6 +101,19 @@ export interface RouterLike {
   refresh: () => void;
 }
 
+const SW_MEDIA_CACHE_NAME = "it-ojt-media-v1";
+
+export async function clearCachedSignedMedia(): Promise<void> {
+  if (typeof window === "undefined") return;
+  try {
+    if ("caches" in window) {
+      await window.caches.delete(SW_MEDIA_CACHE_NAME);
+    }
+  } catch {
+    // Ignore restricted storage contexts.
+  }
+}
+
 export async function signOutWithTransition(
   router: RouterLike,
 ): Promise<boolean> {
@@ -118,6 +131,7 @@ export async function signOutWithTransition(
       return false;
     }
 
+    await clearCachedSignedMedia();
     router.replace("/login");
     router.refresh();
     return true;

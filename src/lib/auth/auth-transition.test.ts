@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  clearCachedSignedMedia,
   hasArrivedAtAuthDestination,
   normalizePathname,
 } from "./auth-transition";
@@ -87,5 +88,23 @@ describe("auth transition path matching", () => {
         mode: "signout",
       }),
     ).toBe(true);
+  });
+});
+
+describe("clearCachedSignedMedia", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("deletes the signed media cache on sign-out when Cache Storage exists", async () => {
+    const deleteMock = vi.fn().mockResolvedValue(true);
+    vi.stubGlobal("window", { caches: { delete: deleteMock } });
+
+    await clearCachedSignedMedia();
+    expect(deleteMock).toHaveBeenCalledWith("it-ojt-media-v1");
+  });
+
+  it("no-ops safely outside browser contexts", async () => {
+    await expect(clearCachedSignedMedia()).resolves.toBeUndefined();
   });
 });

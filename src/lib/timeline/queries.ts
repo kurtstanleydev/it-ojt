@@ -23,7 +23,6 @@ import {
 } from "@/lib/timeline/grouping";
 
 const MAX_THUMBS_PER_DAY_CARD = 5;
-const MAX_EAGER_FULL_SIGN_COUNT = 36;
 const POSTGREST_PAGE_SIZE = 1000;
 const DAILY_LOG_COLUMNS =
   "id, user_id, log_date, time_in, time_out, break_minutes, rendered_hours, day_status, summary";
@@ -596,23 +595,13 @@ export async function getDayDetailPageData(params: {
       : [];
 
   const rawPhotos = photosRes.data ?? [];
-  const keysToSign: string[] = [];
-  // Sign all thumbnails eagerly, and only eagerly sign full-res URLs when the
-  // day has a modest count; PhotoLightbox lazily signs missing/expired full URLs.
-  const eagerSignFull = rawPhotos.length <= MAX_EAGER_FULL_SIGN_COUNT;
-  for (const row of rawPhotos) {
-    keysToSign.push(row.thumb_r2_key);
-    if (eagerSignFull) {
-      keysToSign.push(row.r2_key);
-    }
-  }
-
-  const signedMap = await safeSignKeys(keysToSign);
+  // Sign thumbnails only on SSR; PhotoLightbox lazily signs full-res URLs via
+  // POST /api/media/sign when opened so day loads stay lean.
+  const signedMap = await safeSignKeys(rawPhotos.map((row) => row.thumb_r2_key));
   const allPhotos: TimelinePhotoItem[] = rawPhotos.map((row) => ({
     ...row,
     authorName: fallbackNameFor(row.user_id),
     thumbUrl: signedMap[row.thumb_r2_key],
-    fullUrl: eagerSignFull ? signedMap[row.r2_key] : undefined,
   }));
 
   const visibleLogsForTotal =

@@ -76,6 +76,7 @@ export function AvatarUploader({
         .from(presignData.bucket)
         .uploadToSignedUrl(presignData.key, presignData.token, webpBlob, {
           contentType: "image/webp",
+          cacheControl: "31536000",
         });
 
       if (uploadError) {

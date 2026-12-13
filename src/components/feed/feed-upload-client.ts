@@ -59,7 +59,7 @@ export async function uploadFeedDraftFiles(
             presignData.r2Key,
             presignData.fullUploadToken,
             compressed.fullBlob,
-            { contentType: "image/webp" },
+            { contentType: "image/webp", cacheControl: "31536000" },
           ),
         supabase.storage
           .from(presignData.bucket)
@@ -67,7 +67,7 @@ export async function uploadFeedDraftFiles(
             presignData.thumbR2Key,
             presignData.thumbUploadToken,
             compressed.thumbBlob,
-            { contentType: "image/webp" },
+            { contentType: "image/webp", cacheControl: "31536000" },
           ),
       ]);
 

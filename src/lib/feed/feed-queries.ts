@@ -104,11 +104,10 @@ export async function hydrateFeedPosts(
   }
 
   const rawMedia = mediaRes.data ?? [];
+  // Sign thumbnails only on SSR/pagination; FeedPhotoLightbox lazily signs
+  // full-resolution URLs via POST /api/media/sign (source: "feed") on open.
   const uniqueKeys = Array.from(
-    new Set([
-      ...rawMedia.flatMap((m) => [m.thumb_r2_key, m.r2_key]),
-      ...extraKeysToSign,
-    ]),
+    new Set([...rawMedia.map((m) => m.thumb_r2_key), ...extraKeysToSign]),
   );
 
   let signedMap: Record<string, string> = {};
@@ -130,7 +129,6 @@ export async function hydrateFeedPosts(
       size_bytes: row.size_bytes,
       sort_order: row.sort_order,
       thumbUrl: signedMap[row.thumb_r2_key],
-      fullUrl: signedMap[row.r2_key],
     });
     mediaByPost.set(row.post_id, list);
   }
@@ -278,7 +276,7 @@ export async function getFeedPageData(params: {
       : null;
 
   const rawRecentMedia = sidebarRecentMediaRes?.data ?? [];
-  const sidebarKeys = rawRecentMedia.flatMap((m) => [m.thumb_r2_key, m.r2_key]);
+  const sidebarKeys = rawRecentMedia.map((m) => m.thumb_r2_key);
 
   // Single batched signed URL round-trip covering both posts and sidebar photos.
   const { posts, signedMap } = await hydrateFeedPosts(
@@ -321,7 +319,6 @@ export async function getFeedPageData(params: {
       authorName: nameById.get(row.user_id) ?? "Intern",
       postedAt: postDateById.get(row.post_id) ?? row.created_at,
       thumbUrl: signedMap[row.thumb_r2_key],
-      fullUrl: signedMap[row.r2_key],
     }));
 
     sidebar = {

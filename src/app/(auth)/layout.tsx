@@ -23,6 +23,10 @@ export default async function AuthLayout({ children }: AuthLayoutProps) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/images/auth-team-hero.webp"
+          srcSet="/images/auth-team-hero-sm.webp 540w, /images/auth-team-hero.webp 864w"
+          sizes="(min-width: 1024px) 50vw, 100vw"
+          width={864}
+          height={1152}
           alt="IT OJT team outdoors at golden hour"
           fetchPriority="high"
           decoding="async"

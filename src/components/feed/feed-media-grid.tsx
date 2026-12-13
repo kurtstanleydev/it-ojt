@@ -70,7 +70,7 @@ function MobilePhotoCarousel({
               className="relative aspect-[4/3] w-full shrink-0 snap-center snap-always overflow-hidden bg-subtle text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
               <PhotoImage
-                src={item.fullUrl ?? item.thumbUrl}
+                src={item.thumbUrl ?? item.fullUrl}
                 alt={`Photo ${idx + 1} by ${authorName}`}
                 loading="lazy"
                 decoding="async"
@@ -133,10 +133,10 @@ export function FeedMediaGrid({
     const ratio = getSingleAspectRatio(item);
     const widthConstraint =
       ratio < 0.95
-        ? "max-w-[440px]"
+        ? "max-w-[400px]"
         : ratio < 1.25
-          ? "max-w-[580px]"
-          : "max-w-[860px]";
+          ? "max-w-[480px]"
+          : "max-w-[560px]";
 
     return (
       <button
@@ -149,7 +149,7 @@ export function FeedMediaGrid({
         )}
       >
         <PhotoImage
-          src={item.fullUrl ?? item.thumbUrl}
+          src={item.thumbUrl ?? item.fullUrl}
           alt={`Photo by ${authorName}`}
           loading="lazy"
           decoding="async"
@@ -199,11 +199,7 @@ export function FeedMediaGrid({
             )}
           >
             <PhotoImage
-              src={
-                idx === 0
-                  ? (item.fullUrl ?? item.thumbUrl)
-                  : (item.thumbUrl ?? item.fullUrl)
-              }
+              src={item.thumbUrl ?? item.fullUrl}
               alt={`Photo ${idx + 1} by ${authorName}`}
               loading="lazy"
               decoding="async"

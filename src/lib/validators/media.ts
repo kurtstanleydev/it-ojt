@@ -86,6 +86,7 @@ export const signMediaSchema = z.object({
     .min(1, "Provide at least one photo ID.")
     .max(100, "Maximum of 100 photos per signing batch."),
   variant: z.enum(["thumb", "full", "both"]).default("both"),
+  source: z.enum(["photos", "feed"]).default("photos"),
   shareToken: z.string().trim().min(24).max(128).optional(),
 });
 

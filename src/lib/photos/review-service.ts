@@ -7,7 +7,6 @@ import type { ReviewPhotosInput } from "@/lib/validators/media";
 import type { PhotoApprovalStatus } from "@/types/database.types";
 
 const MAX_REVIEW_LIST_ITEMS = 120;
-const MAX_EAGER_FULL_SIGN = 36;
 
 export interface ReviewQueuePhotoItem {
   id: string;
@@ -130,14 +129,9 @@ export async function getReviewQueuePageData(
   const memberById = new Map(members.map((m) => [m.id, m]));
   const rawRows = itemsRes.data ?? [];
 
-  const keysToSign: string[] = [];
-  const eagerFull = rawRows.length <= MAX_EAGER_FULL_SIGN;
-  for (const row of rawRows) {
-    keysToSign.push(row.thumb_r2_key);
-    if (eagerFull) {
-      keysToSign.push(row.r2_key);
-    }
-  }
+  // Sign thumbnails only on SSR; ReviewQueueClient lazily signs full-res URLs
+  // via POST /api/media/sign when opening a photo preview dialog.
+  const keysToSign = rawRows.map((row) => row.thumb_r2_key);
 
   let signedMap: Record<string, string> = {};
   if (keysToSign.length > 0) {
@@ -168,7 +162,6 @@ export async function getReviewQueuePageData(
     reviewed_at: row.reviewed_at,
     created_at: row.created_at,
     thumbUrl: signedMap[row.thumb_r2_key],
-    fullUrl: eagerFull ? signedMap[row.r2_key] : undefined,
   }));
 
   return {

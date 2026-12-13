@@ -1,6 +1,32 @@
+interface NetworkInformationLike {
+  saveData?: boolean;
+  effectiveType?: string;
+}
+
+export function shouldConserveBandwidth(): boolean {
+  if (typeof navigator === "undefined") {
+    return false;
+  }
+  const connection = (
+    navigator as Navigator & { connection?: NetworkInformationLike }
+  ).connection;
+  if (!connection) {
+    return false;
+  }
+  return (
+    connection.saveData === true ||
+    connection.effectiveType === "slow-2g" ||
+    connection.effectiveType === "2g"
+  );
+}
+
 export async function fetchSignedFullUrls(
   photoIds: string[],
-  options?: { shareToken?: string; signal?: AbortSignal },
+  options?: {
+    shareToken?: string;
+    source?: "photos" | "feed";
+    signal?: AbortSignal;
+  },
 ): Promise<Record<string, string>> {
   if (photoIds.length === 0) {
     return {};
@@ -9,11 +35,15 @@ export async function fetchSignedFullUrls(
   const body: {
     photoIds: string[];
     variant: "full";
+    source?: "photos" | "feed";
     shareToken?: string;
   } = {
     photoIds,
     variant: "full",
   };
+  if (options?.source && options.source !== "photos") {
+    body.source = options.source;
+  }
   if (options?.shareToken) {
     body.shareToken = options.shareToken;
   }

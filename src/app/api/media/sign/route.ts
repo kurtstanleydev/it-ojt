@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   const parsed = await parseJsonWithSchema(request, signMediaSchema, "Invalid media request.");
   if (!parsed.ok) return parsed.response;
 
-  const { photoIds, variant, shareToken } = parsed.data;
+  const { photoIds, variant, source, shareToken } = parsed.data;
 
   if (shareToken) {
     const ip = getForwardedClientIp(request);
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   const auth = await requireApiWorkspaceMember();
   if (!auth.ok) return auth.response;
 
-  const result = await signMediaForMember(photoIds, variant);
+  const result = await signMediaForMember(photoIds, variant, source);
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }

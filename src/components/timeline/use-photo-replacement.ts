@@ -7,7 +7,10 @@ import {
   isHeicFile,
   type CompressedPhotoVariants,
 } from "@/lib/media/compress-webp";
-import { fetchSignedFullUrls } from "@/lib/media/download-photo";
+import {
+  fetchSignedFullUrls,
+  shouldConserveBandwidth,
+} from "@/lib/media/download-photo";
 import { fetchRemotePhotoAsFile } from "@/lib/media/image-editor";
 import { uploadPhotoReplacement } from "@/lib/media/upload-item";
 import type { TimelinePhotoItem } from "@/lib/timeline/grouping";
@@ -70,11 +73,12 @@ export function useLightboxMediaUrls(
 
   useEffect(() => {
     if (activeIndex === null) return;
-    const candidates = [
-      photos[activeIndex],
-      photos[activeIndex - 1],
-      photos[activeIndex + 1],
-    ].filter((item): item is TimelinePhotoItem => Boolean(item));
+    const conserve = shouldConserveBandwidth();
+    const activePhoto = photos[activeIndex];
+    const nextPhoto = conserve ? undefined : photos[activeIndex + 1];
+    const candidates = [activePhoto, nextPhoto].filter(
+      (item): item is TimelinePhotoItem => Boolean(item),
+    );
 
     const idsNeedingSign = candidates
       .filter((item) => !item.fullUrl && !signedFullRef.current[item.id])
@@ -90,10 +94,8 @@ export function useLightboxMediaUrls(
           if (!controller.signal.aborted && Object.keys(resolved).length > 0) {
             signedFullRef.current = { ...signedFullRef.current, ...resolved };
             setSignedFullById((prev) => ({ ...prev, ...resolved }));
-            for (const neighbor of [photos[activeIndex - 1], photos[activeIndex + 1]]) {
-              const url = neighbor ? resolved[neighbor.id] : undefined;
-              if (url) preloadUrl(url);
-            }
+            const nextUrl = nextPhoto ? resolved[nextPhoto.id] : undefined;
+            if (nextUrl) preloadUrl(nextUrl);
           }
         })
         .catch(() => {
@@ -101,11 +103,9 @@ export function useLightboxMediaUrls(
         });
     }
 
-    for (const neighbor of [photos[activeIndex - 1], photos[activeIndex + 1]]) {
-      const url = neighbor
-        ? (signedFullRef.current[neighbor.id] ?? neighbor.fullUrl)
-        : undefined;
-      if (url) preloadUrl(url);
+    if (nextPhoto) {
+      const nextUrl = signedFullRef.current[nextPhoto.id] ?? nextPhoto.fullUrl;
+      if (nextUrl) preloadUrl(nextUrl);
     }
 
     return () => controller.abort();

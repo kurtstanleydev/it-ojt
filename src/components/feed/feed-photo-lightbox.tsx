@@ -1,14 +1,18 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { formatExactManilaTime } from "@/components/feed/feed-utils";
 import { Button } from "@/components/ui/button";
 import {
   useBoundedImagePreloader,
   useLightboxDialog,
 } from "@/components/ui/use-lightbox-dialog";
-import type { FeedMediaItem } from "@/lib/feed/feed-service";
+import type { FeedMediaItem } from "@/lib/feed/feed-types";
+import {
+  fetchSignedFullUrls,
+  shouldConserveBandwidth,
+} from "@/lib/media/download-photo";
 
 export interface FeedLightboxState {
   media: FeedMediaItem[];
@@ -29,16 +33,49 @@ export function FeedPhotoLightbox({
   onNavigate,
 }: FeedPhotoLightboxProps) {
   const preloadUrl = useBoundedImagePreloader();
+  const [signedFullById, setSignedFullById] = useState<Record<string, string>>(
+    {},
+  );
+  const signedFullRef = useRef<Record<string, string>>({});
 
   useEffect(() => {
     if (!state) return;
-    for (const neighbor of [
-      state.media[state.index - 1],
-      state.media[state.index + 1],
-    ]) {
-      const url = neighbor?.fullUrl ?? neighbor?.thumbUrl;
-      if (url) preloadUrl(url);
+    const active = state.media[state.index];
+    const nextNeighbor = shouldConserveBandwidth()
+      ? undefined
+      : state.media[state.index + 1];
+    const targets = [active, nextNeighbor].filter(
+      (item): item is FeedMediaItem => Boolean(item),
+    );
+    const idsNeedingSign = targets
+      .filter((item) => !item.fullUrl && !signedFullRef.current[item.id])
+      .map((item) => item.id);
+
+    const controller = new AbortController();
+    if (idsNeedingSign.length > 0) {
+      fetchSignedFullUrls(idsNeedingSign, {
+        source: "feed",
+        signal: controller.signal,
+      })
+        .then((resolved) => {
+          if (!controller.signal.aborted && Object.keys(resolved).length > 0) {
+            signedFullRef.current = { ...signedFullRef.current, ...resolved };
+            setSignedFullById((prev) => ({ ...prev, ...resolved }));
+            if (nextNeighbor && resolved[nextNeighbor.id]) {
+              preloadUrl(resolved[nextNeighbor.id]!);
+            }
+          }
+        })
+        .catch(() => {
+          // Soft fallback to thumbnail already rendered.
+        });
+    } else if (nextNeighbor) {
+      const nextUrl =
+        signedFullRef.current[nextNeighbor.id] ?? nextNeighbor.fullUrl;
+      if (nextUrl) preloadUrl(nextUrl);
     }
+
+    return () => controller.abort();
   }, [state, preloadUrl]);
 
   const stepPhoto = useCallback(
@@ -61,6 +98,11 @@ export function FeedPhotoLightbox({
     });
 
   const activeMedia = state ? (state.media[state.index] ?? null) : null;
+  const activeSrc = activeMedia
+    ? (signedFullById[activeMedia.id] ??
+      activeMedia.fullUrl ??
+      activeMedia.thumbUrl)
+    : undefined;
 
   return (
     <dialog
@@ -129,13 +171,26 @@ export function FeedPhotoLightbox({
             onTouchEnd={handleTouchEnd}
             className="flex flex-1 items-center justify-center bg-zinc-950 p-0 pb-[env(safe-area-inset-bottom)] [touch-action:pan-y_pinch-zoom] sm:max-h-[72dvh] sm:min-h-[300px] sm:p-4"
           >
-            {activeMedia.fullUrl ?? activeMedia.thumbUrl ? (
+            {activeSrc ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 key={activeMedia.id}
-                src={activeMedia.fullUrl ?? activeMedia.thumbUrl}
+                src={activeSrc}
                 alt={`Photo ${state.index + 1} by ${state.authorName}`}
                 decoding="async"
+                onError={() => {
+                  const failedFull = signedFullRef.current[activeMedia.id];
+                  if (failedFull && activeSrc === failedFull) {
+                    const nextRef = { ...signedFullRef.current };
+                    delete nextRef[activeMedia.id];
+                    signedFullRef.current = nextRef;
+                    setSignedFullById((prev) => {
+                      const next = { ...prev };
+                      delete next[activeMedia.id];
+                      return next;
+                    });
+                  }
+                }}
                 className="max-h-[82dvh] w-auto max-w-full object-contain sm:max-h-[66dvh] sm:rounded-lg"
               />
             ) : (

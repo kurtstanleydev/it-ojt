@@ -6,7 +6,7 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 export const SUPABASE_FREE_STORAGE_QUOTA_BYTES = 1024 * 1024 * 1024; // 1 GB
 export const DOCS_STORAGE_BUCKET = "ojt-docs";
 const PAGE_SIZE = 1000;
-const STORAGE_USAGE_CACHE_TTL_MS = 60_000;
+const STORAGE_USAGE_CACHE_TTL_MS = 5 * 60_000;
 
 let cachedUsage: { data: WorkspaceStorageUsage; expiresAtMs: number } | null =
   null;
