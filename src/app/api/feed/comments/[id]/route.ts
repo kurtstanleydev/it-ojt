@@ -5,10 +5,7 @@ import {
   deleteFeedCommentRecord,
   updateFeedCommentRecord,
 } from "@/lib/feed/feed-interactions-service";
-import {
-  feedIdParamSchema,
-  updateFeedCommentSchema,
-} from "@/lib/validators/feed";
+import { feedIdParamSchema, updateFeedCommentSchema } from "@/lib/validators/feed";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -23,11 +20,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     return NextResponse.json({ error: "Invalid comment ID." }, { status: 400 });
   }
 
-  const parsed = await parseJsonWithSchema(
-    request,
-    updateFeedCommentSchema,
-    "Invalid comment.",
-  );
+  const parsed = await parseJsonWithSchema(request, updateFeedCommentSchema, "Invalid comment.");
   if (!parsed.ok) return parsed.response;
 
   const result = await updateFeedCommentRecord(

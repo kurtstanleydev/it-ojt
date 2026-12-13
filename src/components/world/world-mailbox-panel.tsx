@@ -48,8 +48,8 @@ export function WorldMailboxPanel({
         const data = (await res.json()) as NotificationsPayload;
         onNotificationsUpdated(data);
       }
-    } catch {
-      // Ignore transient refresh failures.
+    } catch (error) {
+      console.error("Failed refreshing studio mailbox:", error);
     } finally {
       setBusy(false);
     }
@@ -71,8 +71,8 @@ export function WorldMailboxPanel({
           items: notifications.items.map((item) => ({ ...item, unread: false })),
         });
       }
-    } catch {
-      // Ignore transient mark-read failures.
+    } catch (error) {
+      console.error("Failed marking mailbox notifications as read:", error);
     } finally {
       setBusy(false);
     }

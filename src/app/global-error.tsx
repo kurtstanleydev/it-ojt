@@ -29,11 +29,6 @@ export default function GlobalError({
             background: #f5f5f7;
             color: #111114;
           }
-          @media (prefers-color-scheme: dark) {
-            body { background: #0d0d0e; color: #f2f2f3; }
-            .card { background: #151517 !important; border-color: rgba(255, 255, 255, 0.085) !important; }
-            .muted { color: #8e8e93 !important; }
-          }
           .card {
             width: 100%;
             max-width: 400px;
@@ -44,6 +39,11 @@ export default function GlobalError({
             text-align: center;
           }
           .muted { color: #52525b; font-size: 13px; line-height: 1.5; margin: 8px 0 20px; }
+          @media (prefers-color-scheme: dark) {
+            body { background: #0d0d0e; color: #f2f2f3; }
+            .card { background: #151517; border-color: rgba(255, 255, 255, 0.085); }
+            .muted { color: #8e8e93; }
+          }
           .btn {
             display: inline-flex;
             align-items: center;

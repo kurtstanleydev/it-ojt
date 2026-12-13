@@ -87,12 +87,6 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-self.addEventListener("message", (event) => {
-  if (event.data && event.data.type === "CLEAR_MEDIA_CACHE") {
-    event.waitUntil(caches.delete(MEDIA_CACHE));
-  }
-});
-
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;

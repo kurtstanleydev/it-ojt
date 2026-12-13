@@ -6,7 +6,10 @@ import {
   listOldStorageObjectsByPrefix,
 } from "@/lib/r2/delete";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { DOCS_STORAGE_BUCKET } from "@/lib/workspace/storage-usage";
+import {
+  DOCS_STORAGE_BUCKET,
+  invalidateStorageUsageCache,
+} from "@/lib/workspace/storage-usage";
 
 const QUERY_CHUNK_SIZE = 40;
 
@@ -171,10 +174,16 @@ export async function cleanupOrphanedR2Objects(
     console.error("Storage orphan cleanup partial errors:", allErrors);
   }
 
+  const deletedCount =
+    photoDeleteResult.deleted.length + docDeleteResult.deleted.length;
+  if (deletedCount > 0) {
+    invalidateStorageUsageCache();
+  }
+
   return {
     scanned: totalScanned,
     orphaned: totalOrphans,
-    deleted: photoDeleteResult.deleted.length + docDeleteResult.deleted.length,
+    deleted: deletedCount,
     errorCount: allErrors.length,
   };
 }

@@ -400,12 +400,15 @@ export function WorkspaceSpotlightTour({
             {cutoutRect ? (
               <rect
                 className="tour-spotlight-rect"
-                x={cutoutRect.left}
-                y={cutoutRect.top}
+                x={0}
+                y={0}
                 width={cutoutRect.width}
                 height={cutoutRect.height}
                 rx={currentStep.radius}
                 ry={currentStep.radius}
+                style={{
+                  transform: `translate3d(${cutoutRect.left}px, ${cutoutRect.top}px, 0)`,
+                }}
                 fill="black"
               />
             ) : null}

@@ -643,12 +643,8 @@
   /* Live spotlight walkthrough overlay primitives */
   .tour-spotlight-rect {
     transition:
-      x 260ms var(--ease-drawer),
-      y 260ms var(--ease-drawer),
-      width 260ms var(--ease-drawer),
-      height 260ms var(--ease-drawer),
-      rx 260ms var(--ease-drawer),
-      ry 260ms var(--ease-drawer);
+      transform 260ms var(--ease-drawer),
+      opacity 180ms var(--ease-out);
   }
 
   .tour-ring-frame {

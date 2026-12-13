@@ -16,6 +16,7 @@ import {
   type CreateFeedPostInput,
   type UpdateFeedPostInput,
 } from "@/lib/validators/feed";
+import { invalidateStorageUsageCache } from "@/lib/workspace/storage-usage";
 import type { FeedPostVisibility } from "@/types/database.types";
 
 export { FEED_PAGE_SIZE, getFeedPageData } from "@/lib/feed/feed-queries";
@@ -116,6 +117,7 @@ export async function createFeedPostRecord(
       thumbUrl: signed[row.thumb_r2_key],
       fullUrl: signed[row.r2_key],
     }));
+    invalidateStorageUsageCache();
   }
 
   return {
@@ -342,6 +344,10 @@ export async function updateFeedPostRecord(
     }
   }
 
+  if (toRemove.length > 0 || addMedia.length > 0) {
+    invalidateStorageUsageCache();
+  }
+
   const members = await getWorkspaceMembers();
   const { posts } = await hydrateFeedPosts([updatedRow], userId, members);
   const hydrated = posts[0];
@@ -396,6 +402,7 @@ export async function deleteFeedPostRecord(
         err,
       );
     });
+    invalidateStorageUsageCache();
   }
 
   return { ok: true, deletedId: deletedPost.id };

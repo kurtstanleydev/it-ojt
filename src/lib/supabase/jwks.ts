@@ -1,3 +1,4 @@
+import "server-only";
 import type { JWK } from "@supabase/supabase-js";
 import { getPublicEnv, hasPublicSupabaseEnv } from "@/lib/env";
 
