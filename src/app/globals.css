@@ -643,39 +643,42 @@
   /* Live spotlight walkthrough overlay primitives */
   .tour-spotlight-rect {
     transition:
-      x 280ms var(--ease-drawer),
-      y 280ms var(--ease-drawer),
-      width 280ms var(--ease-drawer),
-      height 280ms var(--ease-drawer),
-      rx 280ms var(--ease-drawer),
-      ry 280ms var(--ease-drawer);
+      x 260ms var(--ease-drawer),
+      y 260ms var(--ease-drawer),
+      width 260ms var(--ease-drawer),
+      height 260ms var(--ease-drawer),
+      rx 260ms var(--ease-drawer),
+      ry 260ms var(--ease-drawer);
   }
 
   .tour-ring-frame {
+    box-shadow: 0 0 0 2px var(--accent);
     transition:
-      transform 280ms var(--ease-drawer),
-      width 280ms var(--ease-drawer),
-      height 280ms var(--ease-drawer),
-      border-radius 280ms var(--ease-drawer),
+      transform 260ms var(--ease-drawer),
+      width 260ms var(--ease-drawer),
+      height 260ms var(--ease-drawer),
+      border-radius 260ms var(--ease-drawer),
       opacity 180ms var(--ease-out);
-    box-shadow:
-      0 0 0 2px var(--accent),
-      0 0 0 6px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+
+  .tour-ring-frame::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+    border-radius: inherit;
+    border: 2px solid var(--accent);
+    pointer-events: none;
     animation: tour-ring-pulse 2.2s ease-in-out infinite;
   }
 
   .tour-popover-card {
     opacity: 1;
-    transform: translateY(0) scale(1);
     transition:
-      top 260ms var(--ease-drawer),
-      left 260ms var(--ease-drawer),
-      opacity 180ms var(--ease-out),
-      transform 200ms var(--ease-out);
+      transform 240ms var(--ease-drawer),
+      opacity 180ms var(--ease-out);
 
     @starting-style {
       opacity: 0;
-      transform: translateY(6px) scale(0.98);
     }
   }
 
@@ -687,14 +690,12 @@
   @keyframes tour-ring-pulse {
     0%,
     100% {
-      box-shadow:
-        0 0 0 2px var(--accent),
-        0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent);
+      opacity: 0.4;
+      transform: scale(1);
     }
     50% {
-      box-shadow:
-        0 0 0 2px var(--accent),
-        0 0 0 9px color-mix(in srgb, var(--accent) 10%, transparent);
+      opacity: 0.08;
+      transform: scale(1.03);
     }
   }
 
@@ -783,7 +784,8 @@
     }
 
     .tour-spotlight-rect,
-    .tour-ring-frame {
+    .tour-ring-frame,
+    .tour-ring-frame::after {
       transition: none;
       animation: none;
     }

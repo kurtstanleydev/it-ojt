@@ -101,19 +101,9 @@ export interface RouterLike {
   refresh: () => void;
 }
 
-function waitMs(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    window.setTimeout(resolve, ms);
-  });
-}
-
 export async function signOutWithTransition(
   router: RouterLike,
 ): Promise<boolean> {
-  const prefersReducedMotion =
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
   startAuthTransition({
     mode: "signout",
     targetPath: "/login",
@@ -121,10 +111,7 @@ export async function signOutWithTransition(
   });
 
   try {
-    const [response] = await Promise.all([
-      fetch("/api/auth/signout", { method: "POST" }),
-      prefersReducedMotion ? Promise.resolve() : waitMs(160),
-    ]);
+    const response = await fetch("/api/auth/signout", { method: "POST" });
 
     if (!response.ok) {
       abortAuthTransition();

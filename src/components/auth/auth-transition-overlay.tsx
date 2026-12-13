@@ -15,9 +15,9 @@ import { cn } from "@/lib/utils";
 
 type OverlayPhase = "idle" | "active" | "settled" | "exiting";
 
-const MIN_VISIBLE_MS = 280;
-const SETTLED_HOLD_MS = 160;
-const EXIT_DURATION_MS = 300;
+const MIN_VISIBLE_MS = 200;
+const SETTLED_HOLD_MS = 140;
+const EXIT_DURATION_MS = 280;
 const FAILSAFE_TIMEOUT_MS = 7000;
 
 export function AuthTransitionOverlay() {
@@ -53,18 +53,18 @@ export function AuthTransitionOverlay() {
     };
   }, []);
 
-  // Failsafe guard so no network stall can ever trap the viewport
+  // Failsafe guard counted once per transition so no network stall can ever trap the viewport
   useEffect(() => {
-    if (!transition || phase === "idle") return;
+    if (!transition) return;
 
     const failsafeId = window.setTimeout(() => {
       abortAuthTransition();
     }, FAILSAFE_TIMEOUT_MS);
 
     return () => window.clearTimeout(failsafeId);
-  }, [transition, phase]);
+  }, [transition]);
 
-  // Complete transition smoothly as soon as destination route mounts and paints
+  // Phase 1 ("active" -> "settled"): wait until destination route mounts and paints
   useEffect(() => {
     if (!transition || phase !== "active") return;
 
@@ -85,46 +85,48 @@ export function AuthTransitionOverlay() {
       ? 0
       : Math.max(0, MIN_VISIBLE_MS - elapsed);
 
-    let cancelled = false;
     let rafA = 0;
     let rafB = 0;
-    let settleTimer = 0;
-    let exitTimer = 0;
-    let doneTimer = 0;
-
-    settleTimer = window.setTimeout(() => {
-      if (cancelled) return;
+    const settleTimer = window.setTimeout(() => {
       rafA = window.requestAnimationFrame(() => {
         rafB = window.requestAnimationFrame(() => {
-          if (cancelled) return;
           if (prefersReducedMotion) {
             abortAuthTransition();
             return;
           }
-
           setPhase("settled");
-          exitTimer = window.setTimeout(() => {
-            if (cancelled) return;
-            setPhase("exiting");
-            doneTimer = window.setTimeout(() => {
-              if (!cancelled) {
-                abortAuthTransition();
-              }
-            }, EXIT_DURATION_MS);
-          }, SETTLED_HOLD_MS);
         });
       });
     }, remainingMinMs);
 
     return () => {
-      cancelled = true;
       window.clearTimeout(settleTimer);
-      window.clearTimeout(exitTimer);
-      window.clearTimeout(doneTimer);
       window.cancelAnimationFrame(rafA);
       window.cancelAnimationFrame(rafB);
     };
   }, [pathname, transition, phase]);
+
+  // Phase 2 ("settled" -> "exiting"): brief confirmation beat before dissolving
+  useEffect(() => {
+    if (phase !== "settled") return;
+
+    const exitTimer = window.setTimeout(() => {
+      setPhase("exiting");
+    }, SETTLED_HOLD_MS);
+
+    return () => window.clearTimeout(exitTimer);
+  }, [phase]);
+
+  // Phase 3 ("exiting" -> "idle"): unmount after CSS exit dissolve finishes
+  useEffect(() => {
+    if (phase !== "exiting") return;
+
+    const doneTimer = window.setTimeout(() => {
+      abortAuthTransition();
+    }, EXIT_DURATION_MS);
+
+    return () => window.clearTimeout(doneTimer);
+  }, [phase]);
 
   if (!transition || phase === "idle") {
     return null;
@@ -145,7 +147,7 @@ export function AuthTransitionOverlay() {
       aria-busy={!isSettledOrExiting}
       data-auth-transition="active"
       className={cn(
-        "no-print auth-veil fixed inset-0 z-[90] flex flex-col items-center justify-center bg-canvas/94 backdrop-blur-md",
+        "no-print auth-veil fixed inset-0 z-[90] flex flex-col items-center justify-center bg-canvas/[0.97]",
         isExiting &&
           (transition.mode === "signin"
             ? "auth-veil-exit-in"

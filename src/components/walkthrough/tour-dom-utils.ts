@@ -8,55 +8,46 @@ import type {
 } from "@/lib/walkthrough/tour-steps";
 
 export function getViewportBounds(): ViewportBounds {
-  return {
-    width: window.innerWidth,
-    height: window.innerHeight,
-  };
+  return { width: window.innerWidth, height: window.innerHeight };
 }
 
 export function getSafeViewportInsets(viewport: ViewportBounds): SafeInsets {
-  if (viewport.width < 768) {
-    return { top: 60, right: 12, bottom: 96, left: 12 };
-  }
-  return { top: 16, right: 16, bottom: 16, left: 16 };
-}
-
-export function isElementVisibleForTour(el: HTMLElement): boolean {
-  const style = window.getComputedStyle(el);
-  if (
-    style.display === "none" ||
-    style.visibility === "hidden" ||
-    Number.parseFloat(style.opacity) === 0
-  ) {
-    return false;
-  }
-  if (el.getClientRects().length === 0) {
-    return false;
-  }
-  const rect = el.getBoundingClientRect();
-  return rect.width > 0 && rect.height > 0;
+  return viewport.width < 768
+    ? { top: 60, right: 12, bottom: 96, left: 12 }
+    : { top: 16, right: 16, bottom: 16, left: 16 };
 }
 
 export function findVisibleTourTarget(tourId: TourStepId): HTMLElement | null {
   const candidates = document.querySelectorAll<HTMLElement>(
     `[data-tour="${tourId}"]`,
   );
-  for (const candidate of candidates) {
-    if (isElementVisibleForTour(candidate)) {
-      return candidate;
+  for (const el of candidates) {
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) continue;
+    const style = window.getComputedStyle(el);
+    if (
+      style.display !== "none" &&
+      style.visibility !== "hidden" &&
+      style.opacity !== "0"
+    ) {
+      return el;
     }
   }
   return null;
 }
 
-export function measureElementRect(el: HTMLElement): SpotlightRect {
-  const rect = el.getBoundingClientRect();
-  return {
-    top: rect.top,
-    left: rect.left,
-    width: rect.width,
-    height: rect.height,
-  };
+export function rectsNearlyEqual(
+  a: SpotlightRect | null,
+  b: SpotlightRect | null,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    Math.abs(a.top - b.top) < 0.5 &&
+    Math.abs(a.left - b.left) < 0.5 &&
+    Math.abs(a.width - b.width) < 0.5 &&
+    Math.abs(a.height - b.height) < 0.5
+  );
 }
 
 export function isRectInSafeViewport(
@@ -64,24 +55,18 @@ export function isRectInSafeViewport(
   viewport: ViewportBounds,
   safeInsets: SafeInsets,
 ): boolean {
-  const minTop = safeInsets.top + 8;
-  const maxBottom = viewport.height - safeInsets.bottom - 8;
-  const minLeft = 4;
-  const maxRight = viewport.width - 4;
   return (
-    rect.top >= minTop &&
-    rect.top + rect.height <= maxBottom &&
-    rect.left >= minLeft &&
-    rect.left + rect.width <= maxRight
+    rect.top >= safeInsets.top + 8 &&
+    rect.top + rect.height <= viewport.height - safeInsets.bottom - 8 &&
+    rect.left >= 4 &&
+    rect.left + rect.width <= viewport.width - 4
   );
 }
 
 export function scrollTargetIntoSafeView(el: HTMLElement): void {
-  const prefersReducedMotion = window.matchMedia(
-    "(prefers-reduced-motion: reduce)",
-  ).matches;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   el.scrollIntoView({
-    behavior: prefersReducedMotion ? "auto" : "smooth",
+    behavior: reduced ? "auto" : "smooth",
     block: "center",
     inline: "nearest",
   });

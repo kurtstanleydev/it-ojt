@@ -86,10 +86,9 @@ export function SpotlightPopover({
       aria-modal="true"
       aria-labelledby="workspace-tour-title"
       aria-describedby="workspace-tour-desc"
-      className="tour-popover-card pointer-events-auto fixed z-[72] rounded-2xl border border-border bg-surface text-foreground shadow-[0_22px_52px_-12px_rgb(0_0_0/0.42)] dark:border-white/[0.12]"
+      className="tour-popover-card pointer-events-auto fixed top-0 left-0 z-[72] rounded-2xl border border-border bg-surface text-foreground shadow-[0_22px_52px_-12px_rgb(0_0_0/0.42)] dark:border-white/[0.12]"
       style={{
-        top: `${position.top}px`,
-        left: `${position.left}px`,
+        transform: `translate3d(${Math.round(position.left)}px, ${Math.round(position.top)}px, 0)`,
         width: `${maxWidth}px`,
       }}
     >

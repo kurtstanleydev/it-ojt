@@ -16,7 +16,7 @@ import {
   getSafeViewportInsets,
   getViewportBounds,
   isRectInSafeViewport,
-  measureElementRect,
+  rectsNearlyEqual,
   scrollTargetIntoSafeView,
 } from "@/components/walkthrough/tour-dom-utils";
 import {
@@ -53,11 +53,11 @@ export function WorkspaceSpotlightTour({
   const [stepIndex, setStepIndex] = useState(0);
   const [targetRect, setTargetRect] = useState<SpotlightRect | null>(null);
   const [isLocating, setIsLocating] = useState(true);
-  const [isUnlocked, setIsUnlocked] = useState(false);
-  const [activeCooldownMs, setActiveCooldownMs] = useState(
-    steps[0]?.cooldownMs ?? 1500,
-  );
-  const [lockToken, setLockToken] = useState(0);
+  const [lockState, setLockState] = useState(() => ({
+    unlocked: false,
+    cooldownMs: steps[0]?.cooldownMs ?? 1500,
+    token: 0,
+  }));
   const [viewport, setViewport] = useState<ViewportBounds>(() =>
     typeof window !== "undefined"
       ? getViewportBounds()
@@ -74,7 +74,7 @@ export function WorkspaceSpotlightTour({
   const nextStep = steps[stepIndex + 1] ?? null;
   const isLastStep = stepIndex >= steps.length - 1;
 
-  // Measure popover height dynamically so clamping never clips or overlaps
+  // Measure popover height once per step change so viewport clamping stays exact
   useEffect(() => {
     const el = popoverRef.current;
     if (!el) return;
@@ -99,28 +99,45 @@ export function WorkspaceSpotlightTour({
     };
   }, [stepIndex, isLocating]);
 
-  // Ensure the browser route matches the active tour step
+  // Single route-sync source + background prefetch of the next module route
   useEffect(() => {
     if (pathname !== currentStep.route) {
       router.push(currentStep.route);
     }
   }, [pathname, currentStep.route, router]);
 
-  // Locate target element on the current route, track geometry, and run anti-spam lock
   useEffect(() => {
-    if (pathname !== currentStep.route) {
-      return;
+    if (nextStep && nextStep.route !== currentStep.route) {
+      router.prefetch(nextStep.route);
     }
+  }, [nextStep, currentStep.route, router]);
+
+  // Locate target element on current route, track layout cheaply, and run anti-spam lock
+  useEffect(() => {
+    if (pathname !== currentStep.route) return;
 
     let cancelled = false;
     let lockedEl: HTMLElement | null = null;
-    let hasScrolledForStep = false;
+    let lastWidth = window.innerWidth;
     let measureRafId: number | null = null;
+    let mutateRafId: number | null = null;
     let resizeObserver: ResizeObserver | null = null;
     let mutationObserver: MutationObserver | null = null;
     let unlockTimerId: number | null = null;
     let fallbackTimerId: number | null = null;
     let settleTimerId: number | null = null;
+
+    const commitRect = (el: HTMLElement) => {
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return;
+      const next: SpotlightRect = {
+        top: r.top,
+        left: r.left,
+        width: r.width,
+        height: r.height,
+      };
+      setTargetRect((prev) => (rectsNearlyEqual(prev, next) ? prev : next));
+    };
 
     const startCooldown = () => {
       const cooldown = getEffectiveStepCooldownMs(
@@ -129,61 +146,68 @@ export function WorkspaceSpotlightTour({
       );
       visitedStepIdsRef.current.add(currentStep.id);
       unlockedAtRef.current = Date.now() + cooldown;
-      setActiveCooldownMs(cooldown);
-      setLockToken((prev) => prev + 1);
-      setIsUnlocked(false);
       setIsLocating(false);
+      setLockState((prev) => ({
+        unlocked: false,
+        cooldownMs: cooldown,
+        token: prev.token + 1,
+      }));
 
       unlockTimerId = window.setTimeout(() => {
         if (!cancelled) {
-          setIsUnlocked(true);
+          setLockState((prev) =>
+            prev.unlocked ? prev : { ...prev, unlocked: true },
+          );
         }
       }, cooldown);
     };
 
-    const syncRect = () => {
+    const syncRect = (checkResponsiveSwap: boolean) => {
       if (cancelled) return;
       const nextViewport = getViewportBounds();
+      const viewportChanged = nextViewport.width !== lastWidth;
+      lastWidth = nextViewport.width;
       setViewport((prev) =>
         prev.width === nextViewport.width && prev.height === nextViewport.height
           ? prev
           : nextViewport,
       );
 
-      const candidate =
-        lockedEl && lockedEl.isConnected
-          ? lockedEl
-          : findVisibleTourTarget(currentStep.targetId);
-
-      if (!candidate) {
-        lockedEl = null;
-        return;
-      }
-
-      // Handle responsive breakpoint switches (mobile <-> desktop dual target)
-      const visibleMatch = findVisibleTourTarget(currentStep.targetId);
-      const activeEl = visibleMatch ?? candidate;
-      if (activeEl !== lockedEl) {
-        resizeObserver?.disconnect();
-        lockedEl = activeEl;
-        if (typeof ResizeObserver !== "undefined") {
-          resizeObserver = new ResizeObserver(scheduleMeasure);
-          resizeObserver.observe(activeEl);
+      if (
+        !lockedEl ||
+        !lockedEl.isConnected ||
+        checkResponsiveSwap ||
+        viewportChanged
+      ) {
+        const match = findVisibleTourTarget(currentStep.targetId);
+        if (!match) {
+          lockedEl = null;
+          return;
+        }
+        if (match !== lockedEl) {
+          resizeObserver?.disconnect();
+          lockedEl = match;
+          if (typeof ResizeObserver !== "undefined") {
+            resizeObserver = new ResizeObserver(() => scheduleMeasure(false));
+            resizeObserver.observe(match);
+          }
         }
       }
 
-      const rect = measureElementRect(activeEl);
-      if (rect.width <= 0 || rect.height <= 0) {
-        return;
+      if (lockedEl) {
+        commitRect(lockedEl);
       }
-      setTargetRect(rect);
     };
 
-    const scheduleMeasure = () => {
+    let pendingResponsiveSwap = false;
+    const scheduleMeasure = (checkResponsiveSwap: boolean) => {
+      if (checkResponsiveSwap) pendingResponsiveSwap = true;
       if (cancelled || measureRafId !== null) return;
       measureRafId = window.requestAnimationFrame(() => {
+        const swap = pendingResponsiveSwap;
+        pendingResponsiveSwap = false;
         measureRafId = null;
-        syncRect();
+        syncRect(swap);
       });
     };
 
@@ -201,26 +225,30 @@ export function WorkspaceSpotlightTour({
       }
 
       const nextViewport = getViewportBounds();
+      lastWidth = nextViewport.width;
       setViewport(nextViewport);
       const safeInsets = getSafeViewportInsets(nextViewport);
-      const rect = measureElementRect(found);
+      const r = found.getBoundingClientRect();
+      const rect: SpotlightRect = {
+        top: r.top,
+        left: r.left,
+        width: r.width,
+        height: r.height,
+      };
 
-      if (!hasScrolledForStep && !isRectInSafeViewport(rect, nextViewport, safeInsets)) {
-        hasScrolledForStep = true;
+      if (!isRectInSafeViewport(rect, nextViewport, safeInsets)) {
         scrollTargetIntoSafeView(found);
+        settleTimerId = window.setTimeout(() => {
+          if (!cancelled) scheduleMeasure(false);
+        }, 280);
       }
 
-      setTargetRect(rect);
+      setTargetRect((prev) => (rectsNearlyEqual(prev, rect) ? prev : rect));
 
       if (typeof ResizeObserver !== "undefined") {
-        resizeObserver = new ResizeObserver(scheduleMeasure);
+        resizeObserver = new ResizeObserver(() => scheduleMeasure(false));
         resizeObserver.observe(found);
       }
-
-      // Re-measure once smooth scroll settles
-      settleTimerId = window.setTimeout(() => {
-        if (!cancelled) scheduleMeasure();
-      }, 280);
 
       startCooldown();
     };
@@ -229,7 +257,11 @@ export function WorkspaceSpotlightTour({
       tryLockTarget();
       if (!lockedEl && !cancelled) {
         mutationObserver = new MutationObserver(() => {
-          tryLockTarget();
+          if (cancelled || lockedEl || mutateRafId !== null) return;
+          mutateRafId = window.requestAnimationFrame(() => {
+            mutateRafId = null;
+            tryLockTarget();
+          });
         });
         mutationObserver.observe(document.body, {
           childList: true,
@@ -247,31 +279,23 @@ export function WorkspaceSpotlightTour({
       }
     });
 
-    window.addEventListener("scroll", scheduleMeasure, {
-      passive: true,
-      capture: true,
-    });
-    window.addEventListener("resize", scheduleMeasure, { passive: true });
+    const onScroll = () => scheduleMeasure(false);
+    const onResize = () => scheduleMeasure(true);
+    window.addEventListener("scroll", onScroll, { passive: true, capture: true });
+    window.addEventListener("resize", onResize, { passive: true });
 
     return () => {
       cancelled = true;
       window.cancelAnimationFrame(initialRafId);
-      if (measureRafId !== null) {
-        window.cancelAnimationFrame(measureRafId);
-      }
-      if (unlockTimerId !== null) {
-        window.clearTimeout(unlockTimerId);
-      }
-      if (fallbackTimerId !== null) {
-        window.clearTimeout(fallbackTimerId);
-      }
-      if (settleTimerId !== null) {
-        window.clearTimeout(settleTimerId);
-      }
+      if (measureRafId !== null) window.cancelAnimationFrame(measureRafId);
+      if (mutateRafId !== null) window.cancelAnimationFrame(mutateRafId);
+      if (unlockTimerId !== null) window.clearTimeout(unlockTimerId);
+      if (fallbackTimerId !== null) window.clearTimeout(fallbackTimerId);
+      if (settleTimerId !== null) window.clearTimeout(settleTimerId);
       mutationObserver?.disconnect();
       resizeObserver?.disconnect();
-      window.removeEventListener("scroll", scheduleMeasure, true);
-      window.removeEventListener("resize", scheduleMeasure);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", onResize);
     };
   }, [pathname, currentStep]);
 
@@ -281,23 +305,21 @@ export function WorkspaceSpotlightTour({
       if (!targetStep) return;
 
       unlockedAtRef.current = Number.POSITIVE_INFINITY;
-      setIsUnlocked(false);
+      setLockState((prev) => (prev.unlocked ? { ...prev, unlocked: false } : prev));
       setIsLocating(true);
-      setStepIndex(nextIndex);
-
       if (targetStep.route !== pathname) {
         setTargetRect(null);
-        router.push(targetStep.route);
       }
+      setStepIndex(nextIndex);
     },
-    [steps, pathname, router],
+    [steps, pathname],
   );
 
   const handleNext = useCallback(() => {
     const nowMs = Date.now();
     if (
       isLocating ||
-      !isUnlocked ||
+      !lockState.unlocked ||
       !canAdvanceTourStep({
         nowMs,
         unlockedAtMs: unlockedAtRef.current,
@@ -308,36 +330,34 @@ export function WorkspaceSpotlightTour({
     }
 
     lastAdvanceAtRef.current = nowMs;
-
     if (isLastStep) {
       onComplete();
       return;
     }
-
     navigateToStepIndex(stepIndex + 1);
-  }, [isLocating, isUnlocked, isLastStep, onComplete, navigateToStepIndex, stepIndex]);
+  }, [
+    isLocating,
+    lockState.unlocked,
+    isLastStep,
+    onComplete,
+    navigateToStepIndex,
+    stepIndex,
+  ]);
 
   const handleBack = useCallback(() => {
     if (stepIndex <= 0) return;
     navigateToStepIndex(stepIndex - 1);
   }, [stepIndex, navigateToStepIndex]);
 
-  // Keyboard navigation with repeat-key anti-spam protection
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault();
         onSkip();
-        return;
-      }
-      if (event.key === "ArrowLeft") {
-        if (event.repeat) return;
+      } else if (event.key === "ArrowLeft" && !event.repeat) {
         event.preventDefault();
         handleBack();
-        return;
-      }
-      if (event.key === "ArrowRight") {
-        if (event.repeat) return;
+      } else if (event.key === "ArrowRight" && !event.repeat) {
         event.preventDefault();
         handleNext();
       }
@@ -366,11 +386,8 @@ export function WorkspaceSpotlightTour({
   const nextLabel = getNextStepButtonLabel(currentStep, nextStep);
 
   return createPortal(
-    <div
-      className="no-print fixed inset-0 z-[70]"
-      data-tour-overlay="active"
-    >
-      {/* Full-screen dimmed backdrop with smoothly morphing rounded spotlight cutout */}
+    <div className="no-print fixed inset-0 z-[70]" data-tour-overlay="active">
+      {/* Dimmed backdrop with smoothly morphing rounded cutout */}
       <svg
         aria-hidden="true"
         className="pointer-events-auto fixed inset-0 h-full w-full"
@@ -402,30 +419,27 @@ export function WorkspaceSpotlightTour({
         />
       </svg>
 
-      {/* Pulsing spotlight ring & safe click-to-advance shield over real UI target */}
+      {/* GPU-composited pulsing ring & safe click-to-advance shield over real control */}
       {cutoutRect ? (
         <button
           type="button"
           onClick={handleNext}
           aria-label={
-            isUnlocked
+            lockState.unlocked
               ? `${currentStep.title} — click to continue`
               : `${currentStep.title} highlighted`
           }
-          className="tour-ring-frame pointer-events-auto fixed z-[71] bg-transparent focus-visible:outline-none"
+          className="tour-ring-frame pointer-events-auto fixed top-0 left-0 z-[71] bg-transparent focus-visible:outline-none"
           style={{
-            top: 0,
-            left: 0,
             transform: `translate3d(${cutoutRect.left}px, ${cutoutRect.top}px, 0)`,
             width: `${cutoutRect.width}px`,
             height: `${cutoutRect.height}px`,
             borderRadius: `${currentStep.radius}px`,
-            cursor: !isLocating && isUnlocked ? "pointer" : "default",
+            cursor: !isLocating && lockState.unlocked ? "pointer" : "default",
           }}
         />
       ) : null}
 
-      {/* Auto-positioned directional coachmark card */}
       <SpotlightPopover
         popoverRef={popoverRef}
         step={currentStep}
@@ -434,9 +448,9 @@ export function WorkspaceSpotlightTour({
         position={popoverPosition}
         maxWidth={maxWidth}
         isLocating={isLocating}
-        isUnlocked={isUnlocked}
-        cooldownMs={activeCooldownMs}
-        lockKey={`${currentStep.id}-${lockToken}`}
+        isUnlocked={lockState.unlocked}
+        cooldownMs={lockState.cooldownMs}
+        lockKey={`${currentStep.id}-${lockState.token}`}
         nextLabel={nextLabel}
         isLastStep={isLastStep}
         onBack={handleBack}
