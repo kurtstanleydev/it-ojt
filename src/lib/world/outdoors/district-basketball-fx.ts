@@ -1,7 +1,8 @@
 import type * as THREE from "three";
 import type { BasketballLivePose } from "@/lib/world/basketball/kuroko-types";
+import { buildBasketballBotRig } from "@/lib/world/outdoors/district-basketball-bot";
 
-const MAX_BALL_TRAIL = 12;
+const MAX_BALL_TRAIL = 14;
 
 interface TrailSample {
   x: number;
@@ -25,11 +26,12 @@ export interface BasketballCourtFxHandles {
 }
 
 /**
- * Zero-allocation 3D NBA × Kuroko Court VFX + Live 2D Man-to-Man Defender:
+ * Zero-allocation 3D NBA × Kuroko Court FX:
  * - 1-draw-call InstancedMesh glowing ball afterimage trail
- * - NBA 2K diegetic Player foot ring (style tint + Green Release flash + facing pointer)
- * - NBA 2K Defender contest ring (cool slate -> amber/red under heavy contest)
- * - Articulated rival #7 defender with lateral slide footwork, jump contest & Ankle Breaker drop
+ * - NBA 2K Player Floor Ring (style tint + facing chevron + Green Release flash)
+ * - Rival #7 Floor Ring (contest pressure on defense / crimson possession ring on offense)
+ * - Pulsing Gold Rebound Target Ring on loose balls
+ * - Illuminated 3PT Clear-Arc Floor Guide when Clear-the-Arc rule is active
  */
 export function buildBasketballCourtFx(
   three: typeof THREE,
@@ -40,12 +42,12 @@ export function buildBasketballCourtFx(
   const dummy = new three.Object3D();
   const colorScratch = new three.Color("#38BDF8");
 
-  // 1. Glowing Instanced Ball Afterimage Trail (12 spheres, 1 draw call)
+  // 1. Glowing Instanced Ball Afterimage Trail (14 spheres, 1 draw call)
   const trailGeo = new three.SphereGeometry(0.135, 10, 8);
   const trailMat = new three.MeshBasicMaterial({
     color: "#FFFFFF",
     transparent: true,
-    opacity: 0.62,
+    opacity: 0.64,
     depthWrite: false,
   });
   const trailInst = new three.InstancedMesh(trailGeo, trailMat, MAX_BALL_TRAIL);
@@ -71,18 +73,18 @@ export function buildBasketballCourtFx(
   const spotRingMat = new three.MeshBasicMaterial({
     color: "#38BDF8",
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.78,
     side: three.DoubleSide,
     depthWrite: false,
   });
-  const spotRing = new three.Mesh(new three.RingGeometry(0.39, 0.48, 32), spotRingMat);
+  const spotRing = new three.Mesh(new three.RingGeometry(0.38, 0.48, 32), spotRingMat);
   spotRing.rotation.x = -Math.PI / 2;
   playerRingGroup.add(spotRing);
 
   const pointerMat = new three.MeshBasicMaterial({
     color: "#FFFFFF",
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.9,
     side: three.DoubleSide,
     depthWrite: false,
   });
@@ -93,7 +95,7 @@ export function buildBasketballCourtFx(
   playerRingGroup.add(facingPointer);
   parent.add(playerRingGroup);
 
-  // 3. Defender 2K Contest Ring (glows amber/red as defender crowds shooter)
+  // 3. Rival #7 Floor Ring
   const defRingMat = new three.MeshBasicMaterial({
     color: "#94A3B8",
     transparent: true,
@@ -101,92 +103,46 @@ export function buildBasketballCourtFx(
     side: three.DoubleSide,
     depthWrite: false,
   });
-  const defRing = new three.Mesh(new three.RingGeometry(0.36, 0.44, 28), defRingMat);
+  const defRing = new three.Mesh(new three.RingGeometry(0.36, 0.45, 28), defRingMat);
   defRing.rotation.x = -Math.PI / 2;
   defRing.position.set(courtX, 0.041, courtZ);
   defRing.visible = false;
   parent.add(defRing);
 
-  // 4. Articulated Rival #7 Streetball Defender (hidden outside match mode)
-  const defRoot = new three.Group();
-  defRoot.visible = false;
-  const defBody = new three.Group();
-  defRoot.add(defBody);
+  // 4. Pulsing Gold Rebound Target Ring (visible only on loose balls!)
+  const reboundRingMat = new three.MeshBasicMaterial({
+    color: "#FACC15",
+    transparent: true,
+    opacity: 0.85,
+    side: three.DoubleSide,
+    depthWrite: false,
+  });
+  const reboundRing = new three.Mesh(new three.RingGeometry(0.28, 0.44, 24), reboundRingMat);
+  reboundRing.rotation.x = -Math.PI / 2;
+  reboundRing.position.set(courtX, 0.044, courtZ);
+  reboundRing.visible = false;
+  parent.add(reboundRing);
 
-  const jerseyMat = new three.MeshStandardMaterial({ color: "#1E293B", roughness: 0.72 });
-  const trimMat = new three.MeshStandardMaterial({ color: "#F8FAFC", roughness: 0.6 });
-  const skinMat = new three.MeshStandardMaterial({ color: "#EBC2A4", roughness: 0.68 });
-  const hairMat = new three.MeshStandardMaterial({ color: "#0F172A", roughness: 0.85 });
-  const sneakerMat = new three.MeshStandardMaterial({ color: "#DC2626", roughness: 0.55 });
-
-  const defTorso = new three.Mesh(new three.CylinderGeometry(0.21, 0.24, 0.48, 12), jerseyMat);
-  defTorso.position.y = 0.64;
-  defTorso.castShadow = true;
-  defBody.add(defTorso);
-
-  const jerseyStripe = new three.Mesh(new three.CylinderGeometry(0.216, 0.222, 0.08, 12), trimMat);
-  jerseyStripe.position.y = 0.74;
-  defBody.add(jerseyStripe);
-
-  const defHead = new three.Mesh(new three.SphereGeometry(0.24, 12, 10), skinMat);
-  defHead.position.y = 1.08;
-  defHead.castShadow = true;
-  defBody.add(defHead);
-
-  const defHair = new three.Mesh(
-    new three.SphereGeometry(0.252, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58),
-    hairMat,
+  // 5. 3PT Clear-Arc Floor Highlight (pulses amber when player must clear the 3PT line!)
+  const clearArcMat = new three.MeshBasicMaterial({
+    color: "#FACC15",
+    transparent: true,
+    opacity: 0.55,
+    side: three.DoubleSide,
+    depthWrite: false,
+  });
+  const clearArcRing = new three.Mesh(
+    new three.RingGeometry(1.98, 2.1, 44, 1, 0, Math.PI),
+    clearArcMat,
   );
-  defHair.position.set(0, 1.11, -0.02);
-  defBody.add(defHair);
+  clearArcRing.rotation.x = -Math.PI / 2;
+  clearArcRing.rotation.z = Math.PI;
+  clearArcRing.position.set(courtX, 0.043, courtZ - 1.37);
+  clearArcRing.visible = false;
+  parent.add(clearArcRing);
 
-  const defLeftArm = new three.Group();
-  defLeftArm.position.set(-0.26, 0.82, 0);
-  const armGeo = new three.CapsuleGeometry(0.062, 0.24, 4, 8);
-  const lArmMesh = new three.Mesh(armGeo, skinMat);
-  lArmMesh.position.y = -0.14;
-  defLeftArm.add(lArmMesh);
-
-  const defRightArm = new three.Group();
-  defRightArm.position.set(0.26, 0.82, 0);
-  const rArmMesh = new three.Mesh(armGeo, skinMat);
-  rArmMesh.position.y = -0.14;
-  defRightArm.add(rArmMesh);
-  defBody.add(defLeftArm, defRightArm);
-
-  const legGeo = new three.CapsuleGeometry(0.075, 0.24, 4, 8);
-  const shoeGeo = new three.BoxGeometry(0.14, 0.09, 0.22);
-  const defLeftLeg = new three.Group();
-  defLeftLeg.position.set(-0.11, 0.36, 0);
-  const lLeg = new three.Mesh(legGeo, jerseyMat);
-  lLeg.position.y = -0.16;
-  const lShoe = new three.Mesh(shoeGeo, sneakerMat);
-  lShoe.position.set(0, -0.31, 0.03);
-  defLeftLeg.add(lLeg, lShoe);
-
-  const defRightLeg = new three.Group();
-  defRightLeg.position.set(0.11, 0.36, 0);
-  const rLeg = new three.Mesh(legGeo, jerseyMat);
-  rLeg.position.y = -0.16;
-  const rShoe = new three.Mesh(shoeGeo, sneakerMat);
-  rShoe.position.set(0, -0.31, 0.03);
-  defRightLeg.add(rLeg, rShoe);
-  defBody.add(defLeftLeg, defRightLeg);
-
-  const stunHalo = new three.Mesh(
-    new three.TorusGeometry(0.3, 0.022, 6, 18),
-    new three.MeshBasicMaterial({ color: "#FACC15", transparent: true, opacity: 0.9 }),
-  );
-  stunHalo.rotation.x = Math.PI / 2;
-  stunHalo.position.y = 1.48;
-  stunHalo.visible = false;
-  defBody.add(stunHalo);
-
-  parent.add(defRoot);
-
-  let prevDefX = courtX;
-  let prevDefZ = courtZ;
-  let lastStunTilt = 0;
+  // 6. Articulated Rival #7 3D Opponent
+  const botRig = buildBasketballBotRig(three, parent);
 
   function pushTrailPoint(
     x: number,
@@ -196,7 +152,7 @@ export function buildBasketballCourtFx(
     strong: boolean,
   ) {
     colorScratch.set(colorHex);
-    trailMaxAge = strong ? 0.36 : 0.22;
+    trailMaxAge = strong ? 0.38 : 0.24;
     const slot = trailSlots[trailCursor]!;
     trailCursor = (trailCursor + 1) % MAX_BALL_TRAIL;
     slot.x = x;
@@ -246,45 +202,43 @@ export function buildBasketballCourtFx(
       if (trailInst.instanceColor) trailInst.instanceColor.needsUpdate = true;
     }
 
-    // 2. Player 2K Floor Ring + Rival Defender 2D Animation
+    botRig.update(nowSec, dt, reducedMotion, pose, cx, cz);
+
     if (!pose || !pose.active) {
       playerRingGroup.visible = false;
       defRing.visible = false;
-      defRoot.visible = false;
+      reboundRing.visible = false;
+      clearArcRing.visible = false;
       return;
     }
 
+    // 2. Player 2K Floor Ring
     const isGreenFlash = pose.greenFlashSec > 0;
     playerRingGroup.visible = true;
     playerRingGroup.position.set(cx + pose.playerDx, 0.042, cz + pose.playerDz);
     playerRingGroup.rotation.y = pose.facingYaw;
-    spotRingMat.color.set(isGreenFlash ? "#22C55E" : pose.accentHex);
+    const ringHex = isGreenFlash
+      ? "#22C55E"
+      : pose.isClamping
+        ? "#38BDF8"
+        : pose.accentHex;
+    spotRingMat.color.set(ringHex);
     pointerMat.color.set(isGreenFlash ? "#86EFAC" : "#FFFFFF");
     const ringPulse = reducedMotion
       ? 1
       : isGreenFlash
-        ? 1.18 + Math.sin(nowSec * 24) * 0.08
+        ? 1.2 + Math.sin(nowSec * 24) * 0.08
         : 1 + Math.sin(nowSec * (pose.inZone ? 11 : 4.5)) * (pose.inZone ? 0.12 : 0.04);
     playerRingGroup.scale.setScalar(ringPulse);
-    spotRingMat.opacity = isGreenFlash ? 0.95 : pose.inZone ? 0.88 : 0.65;
+    spotRingMat.opacity = isGreenFlash ? 0.96 : pose.inZone ? 0.9 : 0.7;
 
-    defRoot.visible = true;
-    const defWorldX = cx + pose.defenderDx;
-    const defWorldZ = cz + pose.defenderDz;
-    const defSpeed =
-      Math.hypot(defWorldX - prevDefX, defWorldZ - prevDefZ) / Math.max(0.008, dt);
-    prevDefX = defWorldX;
-    prevDefZ = defWorldZ;
-    defRoot.position.set(defWorldX, 0.032, defWorldZ);
-    defRoot.rotation.y = Math.atan2(
-      cx + pose.playerDx - defWorldX,
-      cz + pose.playerDz - defWorldZ,
-    );
-
-    // Defender contest floor ring
-    defRing.visible = !pose.defenderStunned;
-    defRing.position.set(defWorldX, 0.041, defWorldZ);
-    if (pose.contestLevel > 0.55) {
+    // 3. Rival #7 Floor Ring
+    defRing.visible = !pose.botStunned;
+    defRing.position.set(cx + pose.botDx, 0.041, cz + pose.botDz);
+    if (pose.possession === "bot") {
+      defRingMat.color.set(pose.botInZone ? "#F97316" : "#EF4444");
+      defRingMat.opacity = pose.botInZone ? 0.9 : 0.72;
+    } else if (pose.contestLevel > 0.55) {
       defRingMat.color.set("#EF4444");
       defRingMat.opacity = 0.78;
     } else if (pose.contestLevel > 0.25) {
@@ -292,37 +246,22 @@ export function buildBasketballCourtFx(
       defRingMat.opacity = 0.62;
     } else {
       defRingMat.color.set("#94A3B8");
-      defRingMat.opacity = 0.32;
+      defRingMat.opacity = 0.34;
     }
 
-    const targetTilt = pose.defenderStunned ? 1 : 0;
-    lastStunTilt += (targetTilt - lastStunTilt) * Math.min(1, dt * 12);
+    // 4. Loose-ball Rebound Target Ring
+    reboundRing.visible = pose.looseBallActive;
+    if (pose.looseBallActive) {
+      reboundRing.position.set(cx + pose.looseBallDx, 0.044, cz + pose.looseBallDz);
+      const rPulse = reducedMotion ? 1 : 0.9 + Math.sin(nowSec * 14) * 0.22;
+      reboundRing.scale.setScalar(rPulse);
+    }
 
-    if (lastStunTilt > 0.05) {
-      // Dropped to the court on Ankle Breaker
-      defBody.position.set(0, -0.26 * lastStunTilt, -0.18 * lastStunTilt);
-      defBody.rotation.set(-0.92 * lastStunTilt, 0, 0.26 * lastStunTilt);
-      defLeftArm.rotation.set(-0.4, 0, 0.9 * lastStunTilt);
-      defRightArm.rotation.set(-0.4, 0, -0.9 * lastStunTilt);
-      defLeftLeg.rotation.x = -0.85 * lastStunTilt;
-      defRightLeg.rotation.x = -0.55 * lastStunTilt;
-      stunHalo.visible = pose.defenderStunned;
-      stunHalo.rotation.z = nowSec * 5.2;
-    } else {
-      stunHalo.visible = false;
-      const shuffle = reducedMotion ? 0 : Math.sin(nowSec * 14) * Math.min(1, defSpeed * 0.52);
-      const jumpContest = pose.defenderContesting && !reducedMotion ? 0.34 : 0;
-      defBody.position.set(0, jumpContest, 0);
-      defBody.rotation.set(0.14, 0, shuffle * 0.09);
-      defLeftLeg.rotation.x = shuffle * 0.45;
-      defRightLeg.rotation.x = -shuffle * 0.45;
-      if (pose.defenderContesting) {
-        defLeftArm.rotation.set(-Math.PI * 0.92, 0, 0.14);
-        defRightArm.rotation.set(-Math.PI * 0.92, 0, -0.14);
-      } else {
-        defLeftArm.rotation.set(-0.68, 0, 0.78);
-        defRightArm.rotation.set(-0.68, 0, -0.78);
-      }
+    // 5. 3PT Clear-Arc Floor Highlight
+    const showClear = pose.possession === "player" && pose.mustClearArc;
+    clearArcRing.visible = showClear;
+    if (showClear) {
+      clearArcMat.opacity = reducedMotion ? 0.55 : 0.35 + Math.abs(Math.sin(nowSec * 6.5)) * 0.45;
     }
   }
 

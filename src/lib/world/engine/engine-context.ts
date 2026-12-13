@@ -213,6 +213,8 @@ export function createInitialEngineContext(
     lastBasketballAnkleSeq: 0,
     lastBasketballZoneSeq: 0,
     lastBasketballDunkSeq: 0,
+    lastBasketballBlockSeq: 0,
+    lastBasketballStealSeq: 0,
     basketballCameraShake: 0,
     activeStoreVisual: null,
     storeCarryMesh: null,

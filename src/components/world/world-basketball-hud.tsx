@@ -1,12 +1,11 @@
 "use client";
 
-import { Flame, X, Zap } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BasketballScorebug } from "@/components/world/world-basketball-scorebug";
 import {
   BasketballResultCard,
   BasketballShotMeter,
   BasketballStyleDock,
-  BasketballStyleIcon,
   BasketballTouchControls,
 } from "@/components/world/world-basketball-style-bar";
 import {
@@ -19,10 +18,12 @@ import {
   startBasketballCharge,
   stepBasketballMatch,
   triggerBasketballCrossover,
+  triggerBasketballPumpFake,
   type BasketballActionOutcome,
 } from "@/lib/world/basketball/kuroko-engine";
 import { KUROKO_STYLE_ORDER, KUROKO_STYLES } from "@/lib/world/basketball/kuroko-styles";
 import type {
+  BasketballCamView,
   BasketballHudDisplay,
   BasketballLivePose,
   BasketballMatchResult,
@@ -31,7 +32,6 @@ import type {
   KurokoStyleId,
 } from "@/lib/world/basketball/kuroko-types";
 import { playBasketballSfx } from "@/lib/world/sfx-basketball";
-import { cn } from "@/lib/utils";
 
 interface WorldBasketballHudProps {
   onPoseUpdate: (pose: BasketballLivePose) => void;
@@ -49,8 +49,9 @@ export function WorldBasketballHud({
   onExit,
 }: WorldBasketballHudProps) {
   const simRef = useRef(createBasketballMatchState("kuroko"));
+  const camViewRef = useRef<BasketballCamView>("broadcast");
   const keysRef = useRef<Set<string>>(new Set());
-  const stickRef = useRef<BasketballMoveInput>({ moveX: 0, moveZ: 0, sprint: false });
+  const stickRef = useRef({ moveX: 0, moveZ: 0, sprint: false });
 
   const [result, setResult] = useState<BasketballMatchResult | null>(null);
   const [display, setDisplay] = useState<BasketballHudDisplay>(() =>
@@ -77,7 +78,7 @@ export function WorldBasketballHud({
     if (keys.has("w") || keys.has("arrowup")) moveZ -= 1;
     if (keys.has("s") || keys.has("arrowdown")) moveZ += 1;
     const sprint = keys.has("shift") || stickRef.current.sprint;
-    return { moveX, moveZ, sprint };
+    return { moveX, moveZ, sprint, camView: camViewRef.current };
   }, []);
 
   const applyOutcome = useCallback((outcome: BasketballActionOutcome) => {
@@ -101,17 +102,29 @@ export function WorldBasketballHud({
     handleSelectStyle(next);
   }, [handleSelectStyle]);
 
-  const handleCrossover = useCallback(() => {
+  const handleToggleCam = useCallback(() => {
+    const next: BasketballCamView = camViewRef.current === "broadcast" ? "2k" : "broadcast";
+    camViewRef.current = next;
+    simRef.current.camView = next;
+    setDisplay(snapshotBasketballDisplay(simRef.current));
+  }, []);
+
+  const handleCrossoverOrSteal = useCallback(() => {
     applyOutcome(triggerBasketballCrossover(simRef.current, readMoveInput()));
     setDisplay(snapshotBasketballDisplay(simRef.current));
   }, [applyOutcome, readMoveInput]);
 
-  const handleStartCharge = useCallback(() => {
+  const handlePumpFake = useCallback(() => {
+    applyOutcome(triggerBasketballPumpFake(simRef.current));
+    setDisplay(snapshotBasketballDisplay(simRef.current));
+  }, [applyOutcome]);
+
+  const handlePrimaryDown = useCallback(() => {
     applyOutcome(startBasketballCharge(simRef.current));
     setDisplay(snapshotBasketballDisplay(simRef.current));
   }, [applyOutcome]);
 
-  const handleReleaseShot = useCallback(() => {
+  const handlePrimaryUp = useCallback(() => {
     applyOutcome(releaseBasketballShot(simRef.current));
     setDisplay(snapshotBasketballDisplay(simRef.current));
   }, [applyOutcome]);
@@ -127,7 +140,7 @@ export function WorldBasketballHud({
 
   const handlePlayAgain = useCallback(() => {
     const style = simRef.current.styleId;
-    simRef.current = createBasketballMatchState(style, Date.now() & 0xffffff);
+    simRef.current = createBasketballMatchState(style, Date.now() & 0xffffff, camViewRef.current);
     setResult(null);
     setDisplay(snapshotBasketballDisplay(simRef.current));
   }, []);
@@ -158,16 +171,22 @@ export function WorldBasketballHud({
       }
       if (e.key === " ") {
         e.preventDefault();
-        if (!e.repeat) handleStartCharge();
+        if (!e.repeat) handlePrimaryDown();
         return;
       }
       if (e.repeat) return;
-      if (k === "q" || k === "e") {
+      if (k === "q") {
         e.preventDefault();
-        handleCrossover();
+        handleCrossoverOrSteal();
+      } else if (k === "e") {
+        e.preventDefault();
+        handlePumpFake();
       } else if (k === "z") {
         e.preventDefault();
         handleEnterZone();
+      } else if (k === "c") {
+        e.preventDefault();
+        handleToggleCam();
       } else if (k >= "1" && k <= "5") {
         const picked = KUROKO_STYLE_ORDER[Number(k) - 1];
         if (picked) handleSelectStyle(picked);
@@ -179,7 +198,7 @@ export function WorldBasketballHud({
       keysRef.current.delete(k);
       if (e.key === " ") {
         e.preventDefault();
-        handleReleaseShot();
+        handlePrimaryUp();
       }
     }
 
@@ -196,11 +215,13 @@ export function WorldBasketballHud({
       window.removeEventListener("blur", clearKeys);
     };
   }, [
-    handleCrossover,
+    handleCrossoverOrSteal,
     handleEnterZone,
-    handleReleaseShot,
+    handlePrimaryDown,
+    handlePrimaryUp,
+    handlePumpFake,
     handleSelectStyle,
-    handleStartCharge,
+    handleToggleCam,
     onExit,
   ]);
 
@@ -229,186 +250,128 @@ export function WorldBasketballHud({
   }, [applyOutcome, readMoveInput]);
 
   const spec = KUROKO_STYLES[display.styleId];
-  const zoneReady = !display.inZone && display.zoneGauge >= 100;
-  const coverageText = display.defenderStunned
-    ? "BROKEN"
-    : display.contestLevel > 0.45
-      ? "CONTEST"
-      : "OPEN";
+  const botBall = display.possession === "bot" || display.possession === "check-bot";
 
   return (
     <>
-      {/* Top Broadcast Scorebug — slim 40px bar, zero court/hoop obstruction */}
-      <div className="pointer-events-none absolute top-3 right-3 left-3 z-30 flex justify-center">
-        <div
-          style={display.inZone ? { borderColor: spec.accentHex } : undefined}
-          className="pointer-events-auto flex h-10 items-center gap-2.5 rounded-full border border-white/14 bg-[#0B0E14]/86 px-3 text-white shadow-xl backdrop-blur-md"
-        >
-          <button
-            type="button"
-            onClick={handleCycleStyle}
-            title={`${spec.title} · Tap or press 1–5 to switch style`}
-            aria-label={`Active style ${spec.title}, tap to switch`}
-            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-white transition-transform active:scale-95"
-            style={{ backgroundColor: spec.accentHex }}
-          >
-            <BasketballStyleIcon id={display.styleId} className="h-3.5 w-3.5" />
-          </button>
+      <BasketballScorebug
+        display={display}
+        onCycleStyle={handleCycleStyle}
+        onToggleCam={handleToggleCam}
+        onExit={onExit}
+      />
 
-          <div className="flex items-baseline gap-1.5">
-            <span className="font-mono text-sm font-black tabular-nums">
-              {display.score}
-            </span>
-            <span className="font-mono text-[9.5px] font-bold text-white/60">PTS</span>
-            {display.streak >= 2 ? (
-              <span
-                style={{ backgroundColor: spec.accentHex }}
-                className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-mono text-[9.5px] font-black text-white tabular-nums"
-              >
-                <Flame className="h-2.5 w-2.5" aria-hidden="true" />
-                {display.streak}x
-              </span>
-            ) : null}
-          </div>
-
-          <span className="h-4 w-px bg-white/15" />
-
-          <span className="font-mono text-xs font-extrabold tabular-nums">
-            {display.started ? `${display.timeLeft.toFixed(1)}s` : "60.0s"}
-          </span>
-
-          <span
-            style={display.canDunk ? { backgroundColor: `${spec.accentHex}38`, color: spec.accentHex } : undefined}
-            className={cn(
-              "hidden rounded-full px-2 py-0.5 font-mono text-[9.5px] font-black tracking-wide sm:inline-flex",
-              !display.canDunk &&
-                (display.shotPoints === 3
-                  ? "bg-emerald-500/20 text-emerald-300"
-                  : "bg-white/10 text-white/80"),
-            )}
-          >
-            {display.canDunk ? "DUNK" : display.zoneLabel}
-          </span>
-
-          <span
-            className={cn(
-              "hidden font-mono text-[9.5px] font-bold sm:inline",
-              display.defenderStunned
-                ? "text-amber-400"
-                : display.contestLevel > 0.45
-                  ? "text-red-400"
-                  : "text-emerald-400",
-            )}
-          >
-            {coverageText}
-          </span>
-
-          <span className="hidden h-4 w-px bg-white/15 sm:inline-block" />
-
-          {zoneReady ? (
-            <button
-              type="button"
-              onClick={handleEnterZone}
-              style={{ backgroundColor: spec.accentHex }}
-              className="inline-flex h-6 items-center gap-1 rounded-full px-2.5 font-mono text-[10px] font-black text-white shadow"
-            >
-              <Zap className="h-3 w-3" aria-hidden="true" />
-              ZONE [Z]
-            </button>
-          ) : (
-            <div className="flex items-center gap-1.5">
-              <div className="h-1.5 w-14 overflow-hidden rounded-full bg-white/15 sm:w-20">
-                <div
-                  className="h-full rounded-full transition-[width] duration-75"
-                  style={{
-                    width: `${display.zoneGauge}%`,
-                    backgroundColor: spec.accentHex,
-                  }}
-                />
-              </div>
-              <span className="font-mono text-[9.5px] font-bold text-white/75 tabular-nums">
-                {display.inZone ? `${display.zoneTimeLeft.toFixed(0)}s` : `${display.zoneGauge}%`}
-              </span>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={onExit}
-            aria-label="Exit Half-Court"
-            title="Exit (Esc)"
-            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-white/65 hover:bg-white/12 hover:text-white"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </div>
-
-      {/* Left-aligned anime callout flash — never blocks backboard or player */}
       {display.bannerText && !result ? (
         <div className="pointer-events-none absolute top-16 left-4 z-30">
           <div
-            style={{ borderLeftColor: spec.accentHex }}
-            className="rounded-r-md border-l-4 bg-[#0B0E14]/88 px-3 py-1.5 font-mono text-xs font-black tracking-widest text-white uppercase shadow-lg backdrop-blur-sm"
+            style={{
+              borderLeftColor:
+                display.bannerTone === "miss"
+                  ? "#EF4444"
+                  : display.bannerTone === "gold"
+                    ? "#FACC15"
+                    : spec.accentHex,
+            }}
+            className="rounded-r-md border-l-4 bg-[#090D14]/88 px-3 py-1.5 font-mono text-xs font-black tracking-widest text-white uppercase shadow-lg backdrop-blur-sm"
           >
             {display.bannerText}
           </div>
         </div>
       ) : null}
 
-      {/* Floating NBA 2K Vertical Shot Meter (hidden while dribbling!) */}
       {!result ? <BasketballShotMeter display={display} accentHex={spec.accentHex} /> : null}
 
-      {/* Bottom Corners (Desktop) — zero center obstruction */}
       {!result ? (
         <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-30 hidden items-end justify-between md:flex">
           <BasketballStyleDock
-            activeStyle={display.styleId}
-            stamina={display.stamina}
-            inZone={display.inZone}
+            display={display}
             accentHex={spec.accentHex}
             onSelectStyle={handleSelectStyle}
+            onEnterZone={handleEnterZone}
           />
-          <div className="flex items-center gap-2 rounded-full border border-white/12 bg-[#0B0E14]/78 px-3 py-1.5 font-mono text-[10px] text-white/75 backdrop-blur-md">
-            <span>
-              <strong className="text-white">WASD</strong> Move
-            </span>
-            <span>·</span>
-            <span>
-              <strong className="text-white">SHIFT</strong> Sprint
-            </span>
-            <span>·</span>
-            <span>
-              <strong className="text-white">Q</strong> Cross
-            </span>
-            <span>·</span>
-            <span>
-              <strong className="text-white">SPACE</strong> {display.canDunk ? "Dunk" : "Shoot"}
-            </span>
-            <span>·</span>
-            <span>
-              <strong className="text-white">Z</strong> Zone
-            </span>
+          <div className="flex items-center gap-2 rounded-full border border-white/12 bg-[#090D14]/82 px-3 py-1.5 font-mono text-[10px] text-white/75 backdrop-blur-md">
+            {display.possession === "loose" ? (
+              <>
+                <span>
+                  <strong className="text-white">WASD</strong> Chase
+                </span>
+                <span>·</span>
+                <span>
+                  <strong className="text-white">SHIFT</strong> Hustle
+                </span>
+                <span>·</span>
+                <span>
+                  <strong className="text-white">SPACE</strong> Rebound
+                </span>
+              </>
+            ) : botBall ? (
+              <>
+                <span>
+                  <strong className="text-white">WASD</strong> Slide
+                </span>
+                <span>·</span>
+                <span>
+                  <strong className="text-white">SHIFT</strong> Clamps
+                </span>
+                <span>·</span>
+                <span>
+                  <strong className="text-white">Q</strong> Steal
+                </span>
+                <span>·</span>
+                <span>
+                  <strong className="text-white">SPACE</strong> Block
+                </span>
+                <span>·</span>
+                <span>
+                  <strong className="text-white">C</strong> Cam
+                </span>
+              </>
+            ) : (
+              <>
+                <span>
+                  <strong className="text-white">WASD</strong> Move
+                </span>
+                <span>·</span>
+                <span>
+                  <strong className="text-white">SHIFT</strong> Sprint
+                </span>
+                <span>·</span>
+                <span>
+                  <strong className="text-white">Q</strong> Cross
+                </span>
+                <span>·</span>
+                <span>
+                  <strong className="text-white">E</strong> Fake
+                </span>
+                <span>·</span>
+                <span>
+                  <strong className="text-white">SPACE</strong> {display.canDunk ? "Dunk" : "Shoot"}
+                </span>
+                <span>·</span>
+                <span>
+                  <strong className="text-white">C</strong> Cam
+                </span>
+              </>
+            )}
           </div>
         </div>
       ) : null}
 
-      {/* Mobile Touch Controls (Thumbstick + Arcade Buttons in bottom corners) */}
       {!result ? (
         <BasketballTouchControls
           display={display}
           accentHex={spec.accentHex}
           onStickChange={handleStickChange}
-          onCrossover={handleCrossover}
-          onStartCharge={handleStartCharge}
-          onReleaseShot={handleReleaseShot}
+          onCrossoverOrSteal={handleCrossoverOrSteal}
+          onPumpFake={handlePumpFake}
+          onPrimaryDown={handlePrimaryDown}
+          onPrimaryUp={handlePrimaryUp}
           onEnterZone={handleEnterZone}
         />
       ) : null}
 
-      {/* Post-Match Box Score Modal */}
       {result ? (
-        <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]">
+        <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]">
           <BasketballResultCard
             result={result}
             accentHex={spec.accentHex}

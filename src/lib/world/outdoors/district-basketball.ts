@@ -29,24 +29,38 @@ function createCourtTexture(three: typeof THREE, anisotropy: number): THREE.Canv
     512,
     512,
     (ctx) => {
-      // Crisp streetball-arena apron + vibrant court deck + sharp NBA markings
-      ctx.fillStyle = "#1E293B";
+      // NBA Streetball Arena Deck — rich charcoal apron, deep teal court, terracotta key
+      ctx.fillStyle = "#18212F";
       ctx.fillRect(0, 0, 512, 512);
-      ctx.fillStyle = "#226F80";
+      ctx.fillStyle = "#1F6878";
       ctx.fillRect(24, 22, 464, 468);
-      // Subtle court slat texture for crisp close-up broadcast feel
-      ctx.fillStyle = "rgba(255,255,255,0.035)";
+      // Subtle court wood/acrylic slat planks
+      ctx.fillStyle = "rgba(255,255,255,0.036)";
       for (let x = 24; x < 488; x += 29) {
         ctx.fillRect(x, 22, 14, 468);
       }
-      // Painted Key / Lane
+      // Painted Lane
       ctx.fillStyle = "#D45735";
       ctx.fillRect(168, 22, 176, 200);
-      // Crisp white court lines
+      // Center court emblem disc
+      ctx.fillStyle = "rgba(15,23,42,0.22)";
+      ctx.beginPath();
+      ctx.arc(256, 222, 68, 0, Math.PI * 2);
+      ctx.fill();
+      // Crisp white NBA court markings
       ctx.strokeStyle = "#F8FAFC";
       ctx.lineWidth = 7;
       ctx.strokeRect(24, 22, 464, 468);
       ctx.strokeRect(168, 22, 176, 200);
+      // Lane hash ticks
+      for (const ty of [82, 118, 154, 190]) {
+        ctx.beginPath();
+        ctx.moveTo(156, ty);
+        ctx.lineTo(168, ty);
+        ctx.moveTo(344, ty);
+        ctx.lineTo(356, ty);
+        ctx.stroke();
+      }
       // Free-throw circle
       ctx.beginPath();
       ctx.arc(256, 222, 72, 0, Math.PI * 2);
@@ -62,13 +76,48 @@ function createCourtTexture(three: typeof THREE, anisotropy: number): THREE.Canv
       ctx.beginPath();
       ctx.arc(256, 64, 42, 0, Math.PI);
       ctx.stroke();
-      // Half-court top circle
+      // Top half-court circle
       ctx.beginPath();
       ctx.arc(256, 490, 74, Math.PI, Math.PI * 2);
       ctx.stroke();
     },
     { anisotropy },
   );
+}
+
+/** Procedural pebbled NBA leather basketball texture with crisp black seams so backspin reads clearly. */
+function createBasketballTexture(three: typeof THREE): THREE.CanvasTexture {
+  return makeCanvasTexture(three, 256, 128, (ctx) => {
+    ctx.fillStyle = "#EA580C";
+    ctx.fillRect(0, 0, 256, 128);
+    ctx.fillStyle = "rgba(124,45,18,0.22)";
+    for (let y = 4; y < 128; y += 8) {
+      for (let x = 4; x < 256; x += 8) {
+        ctx.fillRect(x, y, 2, 2);
+      }
+    }
+    ctx.strokeStyle = "#111827";
+    ctx.lineWidth = 4;
+    // Equatorial seam + vertical ribs
+    ctx.beginPath();
+    ctx.moveTo(0, 64);
+    ctx.lineTo(256, 64);
+    ctx.moveTo(64, 0);
+    ctx.lineTo(64, 128);
+    ctx.moveTo(192, 0);
+    ctx.lineTo(192, 128);
+    ctx.stroke();
+    // Side curves
+    ctx.beginPath();
+    ctx.arc(0, 64, 46, -Math.PI * 0.45, Math.PI * 0.45);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(128, 64, 46, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(256, 64, 46, Math.PI * 0.55, Math.PI * 1.45);
+    ctx.stroke();
+  });
 }
 
 export function buildBasketballDistrict(
@@ -114,7 +163,7 @@ export function buildBasketballDistrict(
     new three.MeshStandardMaterial({
       color: "#F8FAFC",
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.7,
       roughness: 0.12,
       metalness: 0.15,
     }),
@@ -128,7 +177,6 @@ export function buildBasketballDistrict(
   shooterBox.position.set(0, 2.66, 0.63);
   hoopGroup.add(shooterBox);
 
-  // Pivoted Rim + Net assembly for live Meteor Jam rim-flex & swish net-ripple!
   const rimPivot = new three.Group();
   rimPivot.position.set(0, 2.48, 0.66);
   const rimMat = new three.MeshStandardMaterial({ color: "#F97316", roughness: 0.3, metalness: 0.5 });
@@ -152,15 +200,15 @@ export function buildBasketballDistrict(
   const rimWorldZ = hoopZ + 0.9;
 
   const ballMat = new three.MeshStandardMaterial({
-    color: "#EA580C",
-    roughness: 0.52,
+    map: createBasketballTexture(three),
+    roughness: 0.55,
     transparent: true,
     opacity: 1,
     emissive: "#000000",
     emissiveIntensity: 0,
   });
-  const basketball = new three.Mesh(new three.SphereGeometry(0.15, 14, 12), ballMat);
-  basketball.position.set(ballHomeX, 0.15, ballHomeZ);
+  const basketball = new three.Mesh(new three.SphereGeometry(0.155, 16, 14), ballMat);
+  basketball.position.set(ballHomeX, 0.155, ballHomeZ);
   basketball.castShadow = true;
   parent.add(basketball);
 
@@ -171,7 +219,10 @@ export function buildBasketballDistrict(
   let shotAge = 0;
   let shotStartX = ballHomeX;
   let shotStartZ = ballHomeZ;
+  let shotReboundX = ballHomeX;
+  let shotReboundZ = ballHomeZ;
   let shotMade = true;
+  let shotBlocked = false;
   let shotStreak = 0;
   let shotCounter = 0;
   let shotKind: KurokoShotKind = "standard";
@@ -218,6 +269,7 @@ export function buildBasketballDistrict(
   function syncBasketballMode(pose: BasketballLivePose | null) {
     activePose = pose;
     if (!pose) {
+      shotActive = false;
       ballMat.opacity = 1;
       ballMat.emissiveIntensity = 0;
     }
@@ -226,17 +278,20 @@ export function buildBasketballDistrict(
   function launchKurokoShot(shot: BasketballShotLaunch) {
     shotKind = shot.shotKind;
     shotMade = shot.made;
+    shotBlocked = shot.blocked;
     shotInZone = shot.inZone;
     shotPerfect = shot.perfect;
     shotTrailHex = shot.trailHex;
     shotStartX = courtX + shot.fromDx;
     shotStartZ = courtZ + shot.fromDz;
+    shotReboundX = courtX + shot.reboundDx;
+    shotReboundZ = courtZ + shot.reboundDz;
     shotAge = 0;
     trailAcc = 0;
     shotActive = true;
     fx.clearTrail();
     ballMat.emissive.set(shot.accentHex);
-    ballMat.emissiveIntensity = shot.inZone ? 0.72 : shot.perfect ? 0.38 : 0.08;
+    ballMat.emissiveIntensity = shot.inZone ? 0.65 : shot.perfect ? 0.34 : 0.08;
   }
 
   function shootBasketball(fromX3d: number, fromZ3d: number) {
@@ -245,12 +300,15 @@ export function buildBasketballDistrict(
     const points: 2 | 3 = distToRim >= 2.2 ? 3 : 2;
     const made = shotCounter % 4 !== 0;
     shotMade = made;
+    shotBlocked = false;
     shotStreak = made ? shotStreak + 1 : 0;
     shotKind = "standard";
     shotInZone = false;
     shotPerfect = false;
     shotStartX = fromX3d;
     shotStartZ = fromZ3d;
+    shotReboundX = rimWorldX + 0.6;
+    shotReboundZ = rimWorldZ + 0.9;
     shotAge = 0;
     shotActive = true;
     ballMat.emissiveIntensity = 0;
@@ -258,150 +316,166 @@ export function buildBasketballDistrict(
   }
 
   function animate(nowSec: number, dt: number, reducedMotion: boolean) {
-    // Rim flex & net ripple recovery
     if (rimFlexTimer > 0) {
       rimFlexTimer = Math.max(0, rimFlexTimer - dt);
       const decay = rimFlexTimer / 0.55;
-      rimPivot.rotation.x = Math.sin(rimFlexTimer * 28) * 0.28 * rimFlexPower * decay;
+      rimPivot.rotation.x = Math.sin(rimFlexTimer * 30) * 0.32 * rimFlexPower * decay;
     } else if (rimPivot.rotation.x !== 0) {
       rimPivot.rotation.x = 0;
     }
 
     if (netRippleTimer > 0) {
       netRippleTimer = Math.max(0, netRippleTimer - dt);
-      const wave = Math.sin(netRippleTimer * 26) * (netRippleTimer / 0.52);
-      net.scale.set(1 + wave * 0.24, 1 - Math.abs(wave) * 0.16, 1 + wave * 0.24);
+      const wave = Math.sin(netRippleTimer * 28) * (netRippleTimer / 0.52);
+      net.scale.set(1 + wave * 0.28, 1 - Math.abs(wave) * 0.18, 1 + wave * 0.28);
     } else if (net.scale.x !== 1) {
       net.scale.set(1, 1, 1);
     }
 
     if (shotActive) {
       shotAge += dt;
-      const flightDur =
-        shotKind === "high-arc"
-          ? 1.18
+      const flightDur = shotBlocked
+        ? 0.22
+        : shotKind === "high-arc"
+          ? 1.15
           : shotKind === "meteor-jam"
-            ? 0.52
+            ? 0.54
             : shotKind === "emperor"
               ? 0.64
-              : 0.78;
-      const dropDur = shotKind === "meteor-jam" ? 0.36 : 0.42;
+              : 0.76;
+      const dropDur = shotMade ? (shotKind === "meteor-jam" ? 0.34 : 0.4) : 0.01;
 
       if (shotAge <= flightDur) {
         const t = shotAge / flightDur;
-        let bx = shotStartX + (rimWorldX - shotStartX) * t;
-        const bz = shotStartZ + (rimWorldZ - shotStartZ) * t;
+        let bx = shotStartX + ((shotBlocked ? shotReboundX : rimWorldX) - shotStartX) * t;
+        const bz = shotStartZ + ((shotBlocked ? shotReboundZ : rimWorldZ) - shotStartZ) * t;
         let by: number;
 
-        if (shotKind === "high-arc") {
-          // Sky Archer (Midorima): towering sky-high 6.4m rainbow parabola!
-          by = 1.25 + (rimWorldY - 1.25) * t + Math.sin(t * Math.PI) * 5.2;
+        if (shotBlocked) {
+          by = 1.65 + Math.sin(t * Math.PI) * 0.7;
+        } else if (shotKind === "high-arc") {
+          by = 1.28 + (rimWorldY - 1.28) * t + Math.sin(t * Math.PI) * 5.3;
         } else if (shotKind === "meteor-jam") {
-          // Air Ace (Kagami): explosive soaring arc straight into the rim from above!
-          const lift = Math.pow(Math.sin(t * Math.PI * 0.85), 0.75);
-          by = 1.15 + lift * 2.15 + (rimWorldY - 1.15) * t * 0.45;
-          if (t > 0.85) {
-            by = rimWorldY + (1 - (t - 0.85) / 0.15) * 0.65;
-          }
+          // Tracks cleanly up in the dunker's cocked hand, then hammers straight down into rim!
+          const lift = Math.pow(Math.sin(t * Math.PI * 0.85), 0.72);
+          by = 1.18 + lift * 2.35 + (rimWorldY - 1.18) * t * 0.42;
+          if (t > 0.82) by = rimWorldY + (1 - (t - 0.82) / 0.18) * 0.72;
         } else if (shotKind === "formless") {
-          // Formless Ace (Aomine): curved lateral fadeaway flight!
           const curveSign = shotStartX >= rimWorldX ? 1 : -1;
-          bx += Math.sin(t * Math.PI) * 0.82 * curveSign;
-          by = 1.18 + (rimWorldY - 1.18) * t + Math.sin(t * Math.PI) * 2.25;
+          bx += Math.sin(t * Math.PI) * 0.85 * curveSign;
+          by = 1.22 + (rimWorldY - 1.22) * t + Math.sin(t * Math.PI) * 2.25;
         } else {
-          const arcH = shotKind === "emperor" ? 1.55 : 1.95;
-          by = 1.18 + (rimWorldY - 1.18) * t + Math.sin(t * Math.PI) * arcH;
+          const arcH = shotKind === "emperor" ? 1.55 : 1.98;
+          by = 1.22 + (rimWorldY - 1.22) * t + Math.sin(t * Math.PI) * arcH;
         }
 
-        // Phantom Shot (Kuroko): ball vanishes mid-flight then reappears at the rim!
-        if (shotKind === "phantom") {
-          const vanish = Math.sin(t * Math.PI);
-          ballMat.opacity = 1 - vanish * 0.84;
-        } else {
-          ballMat.opacity = 1;
-        }
-
+        ballMat.opacity = shotKind === "phantom" && !shotBlocked ? 1 - Math.sin(t * Math.PI) * 0.86 : 1;
         basketball.position.set(bx, by, bz);
-        basketball.rotation.x -= dt * (shotKind === "formless" ? 18 : 11);
+        basketball.rotation.x -= dt * (shotKind === "formless" ? 19 : 13);
         basketball.rotation.z += dt * (shotKind === "formless" ? 12 : 0);
 
         if (!reducedMotion && (shotInZone || shotPerfect || shotKind !== "standard")) {
           trailAcc += dt;
-          if (trailAcc >= 0.024) {
+          if (trailAcc >= 0.022) {
             trailAcc = 0;
             fx.pushTrailPoint(bx, by, bz, shotTrailHex, shotInZone);
           }
         }
-      } else if (shotAge <= flightDur + dropDur) {
+      } else if (shotMade && shotAge <= flightDur + dropDur) {
         const td = (shotAge - flightDur) / dropDur;
         if (shotAge - dt <= flightDur) {
           ballMat.opacity = 1;
-          if (shotMade) {
-            netRippleTimer = 0.52;
-            rimFlexTimer = shotKind === "meteor-jam" ? 0.55 : 0.25;
-            rimFlexPower = shotKind === "meteor-jam" ? 1 : 0.3;
-          } else {
-            rimFlexTimer = 0.35;
-            rimFlexPower = 0.55;
-          }
+          netRippleTimer = 0.52;
+          rimFlexTimer = shotKind === "meteor-jam" ? 0.55 : 0.25;
+          rimFlexPower = shotKind === "meteor-jam" ? 1 : 0.3;
         }
-        const offsetX = shotMade ? 0 : (shotStartX >= rimWorldX ? 0.52 : -0.52) * td;
-        const offsetZ = shotMade ? 0.14 * td : 0.85 * td;
-        const bounceArc = shotMade ? 0 : Math.sin(td * Math.PI) * 0.55;
-        const dropY = Math.max(0.15, rimWorldY - td * td * (rimWorldY - 0.15) + bounceArc);
-        basketball.position.set(rimWorldX + offsetX, dropY, rimWorldZ + offsetZ);
+        const dropY = Math.max(0.155, rimWorldY - td * td * (rimWorldY - 0.155));
+        basketball.position.set(rimWorldX, dropY, rimWorldZ + 0.12 * td);
       } else {
+        if (!shotMade && !shotBlocked) {
+          rimFlexTimer = 0.35;
+          rimFlexPower = 0.58;
+        }
         shotActive = false;
         ballMat.opacity = 1;
-        ballMat.emissiveIntensity = activePose?.inZone ? 0.45 : 0;
+        ballMat.emissiveIntensity = activePose?.inZone ? 0.42 : 0;
         if (!activePose?.active) {
-          basketball.position.set(ballHomeX, 0.15, ballHomeZ);
+          basketball.position.set(ballHomeX, 0.155, ballHomeZ);
         }
       }
     } else if (activePose?.active) {
-      // Live fluid 360° dribbling / crossover / gather synced to active hand & movement speed
-      const px = courtX + activePose.playerDx;
-      const pz = courtZ + activePose.playerDz;
-      const yaw = activePose.facingYaw;
-      const fwdX = Math.sin(yaw);
-      const fwdZ = Math.cos(yaw);
-      const rightX = Math.cos(yaw);
-      const rightZ = -Math.sin(yaw);
-      const hand = activePose.dribbleHand;
-      ballMat.opacity = activePose.isVanishing ? 0.22 : 1;
-      ballMat.emissive.set(activePose.accentHex);
-      ballMat.emissiveIntensity = activePose.inZone ? 0.56 : 0.1;
-
-      if (activePose.phase === "charge") {
-        const lift = 0.96 + activePose.chargeRatio * 0.66;
-        basketball.position.set(px + fwdX * 0.24, lift, pz + fwdZ * 0.24);
-      } else if (activePose.phase === "crossover") {
-        const p = activePose.crossoverProgress;
-        const crossSide = (1 - p * 2) * 0.42 * -activePose.crossoverDir;
+      if (activePose.looseBallActive) {
+        ballMat.opacity = 1;
+        ballMat.emissive.set("#FACC15");
+        ballMat.emissiveIntensity = 0.22;
         basketball.position.set(
-          px + rightX * crossSide + fwdX * 0.34,
-          0.18 + Math.abs(Math.sin(p * Math.PI)) * 0.38,
-          pz + rightZ * crossSide + fwdZ * 0.34,
+          courtX + activePose.looseBallDx,
+          activePose.looseBallY,
+          courtZ + activePose.looseBallDz,
         );
-        basketball.rotation.x += dt * 14;
+        basketball.rotation.x += dt * 11;
       } else {
-        const cadence =
-          (activePose.inZone ? 11.5 : 7.8) + activePose.speedRatio * 4.8;
-        const bounce = reducedMotion ? 0.45 : Math.abs(Math.sin(nowSec * cadence));
-        const lead = 0.22 + activePose.speedRatio * 0.16;
-        basketball.position.set(
-          px + rightX * (0.34 * hand) + fwdX * lead,
-          0.15 + bounce * 0.64,
-          pz + rightZ * (0.34 * hand) + fwdZ * lead,
-        );
-        basketball.rotation.x += dt * (4 + activePose.speedRatio * 8);
+        const botOwns =
+          activePose.possession === "bot" || activePose.possession === "check-bot";
+        const ownerX = courtX + (botOwns ? activePose.botDx : activePose.playerDx);
+        const ownerZ = courtZ + (botOwns ? activePose.botDz : activePose.playerDz);
+        const yaw = botOwns ? activePose.botYaw : activePose.facingYaw;
+        const hand = botOwns ? activePose.botDribbleHand : activePose.dribbleHand;
+        const fwdX = Math.sin(yaw);
+        const fwdZ = Math.cos(yaw);
+        const rightX = Math.cos(yaw);
+        const rightZ = -Math.sin(yaw);
+
+        ballMat.opacity = !botOwns && activePose.isVanishing ? 0.2 : 1;
+        ballMat.emissive.set(botOwns ? "#EF4444" : activePose.accentHex);
+        ballMat.emissiveIntensity =
+          (botOwns ? activePose.botInZone : activePose.inZone) ? 0.52 : 0.08;
+
+        const isCharging = botOwns
+          ? activePose.botPhase === "charge"
+          : activePose.phase === "charge" || activePose.phase === "pump-fake";
+        const isCrossing = botOwns
+          ? activePose.botPhase === "crossover"
+          : activePose.phase === "crossover";
+
+        if (isCharging) {
+          const lift = botOwns
+            ? 0.96 + activePose.botActionProgress * 0.62
+            : activePose.phase === "pump-fake"
+              ? 0.96 + Math.sin(activePose.actionProgress * Math.PI) * 0.52
+              : 0.96 + activePose.chargeRatio * 0.68;
+          basketball.position.set(ownerX + fwdX * 0.25, lift, ownerZ + fwdZ * 0.25);
+        } else if (isCrossing) {
+          const p = botOwns ? activePose.botActionProgress : activePose.crossoverProgress;
+          const dir = botOwns ? activePose.botDribbleHand : activePose.crossoverDir;
+          const side = (1 - p * 2) * 0.44 * -dir;
+          basketball.position.set(
+            ownerX + rightX * side + fwdX * 0.34,
+            0.18 + Math.abs(Math.sin(p * Math.PI)) * 0.38,
+            ownerZ + rightZ * side + fwdZ * 0.34,
+          );
+          basketball.rotation.x += dt * 15;
+        } else {
+          const sp = botOwns
+            ? Math.min(1.2, Math.hypot(activePose.botVx, activePose.botVz) / 3.4)
+            : activePose.speedRatio;
+          const cadence = ((botOwns ? activePose.botInZone : activePose.inZone) ? 11.8 : 8.2) + sp * 5.0;
+          const bounce = reducedMotion ? 0.45 : Math.abs(Math.sin(nowSec * cadence));
+          const lead = 0.22 + sp * 0.16;
+          basketball.position.set(
+            ownerX + rightX * (0.34 * hand) + fwdX * lead,
+            0.155 + bounce * 0.64,
+            ownerZ + rightZ * (0.34 * hand) + fwdZ * lead,
+          );
+          basketball.rotation.x += dt * (4 + sp * 9);
+        }
       }
     } else if (!reducedMotion) {
       ballMat.opacity = 1;
       ballMat.emissiveIntensity = 0;
       basketball.position.set(
         ballHomeX,
-        0.15 + Math.abs(Math.sin(nowSec * 2.4)) * 0.06,
+        0.155 + Math.abs(Math.sin(nowSec * 2.4)) * 0.06,
         ballHomeZ,
       );
     }

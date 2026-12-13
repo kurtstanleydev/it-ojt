@@ -42,9 +42,7 @@ export function stepBasketballCourtAvatar(ctx: EngineContext): void {
   if (bPose.ankleBreakSeq !== ctx.lastBasketballAnkleSeq) {
     ctx.lastBasketballAnkleSeq = bPose.ankleBreakSeq;
     if (!ctx.reducedMotion) {
-      const dx3 = courtX3d + bPose.defenderDx;
-      const dz3 = courtZ3d + bPose.defenderDz;
-      ctx.vfx.spawnLandingRing(dx3, 0.045, dz3, "#FACC15");
+      ctx.vfx.spawnLandingRing(courtX3d + bPose.botDx, 0.045, courtZ3d + bPose.botDz, "#FACC15");
       ctx.basketballCameraShake = Math.max(ctx.basketballCameraShake, 0.22);
     }
   }
@@ -59,7 +57,21 @@ export function stepBasketballCourtAvatar(ctx: EngineContext): void {
     ctx.lastBasketballDunkSeq = bPose.dunkImpactSeq;
     if (!ctx.reducedMotion) {
       ctx.vfx.spawnLandingRing(courtX3d, 0.045, hoopZ3d, bPose.accentHex);
-      ctx.basketballCameraShake = Math.max(ctx.basketballCameraShake, 0.32);
+      ctx.basketballCameraShake = Math.max(ctx.basketballCameraShake, 0.34);
+    }
+  }
+  if (bPose.blockSeq !== ctx.lastBasketballBlockSeq) {
+    ctx.lastBasketballBlockSeq = bPose.blockSeq;
+    if (!ctx.reducedMotion) {
+      ctx.vfx.spawnLandingRing(targetX3d, 0.045, targetZ3d, "#F8FAFC");
+      ctx.basketballCameraShake = Math.max(ctx.basketballCameraShake, 0.28);
+    }
+  }
+  if (bPose.stealSeq !== ctx.lastBasketballStealSeq) {
+    ctx.lastBasketballStealSeq = bPose.stealSeq;
+    if (!ctx.reducedMotion) {
+      ctx.vfx.spawnLandingRing(targetX3d, 0.045, targetZ3d, "#22C55E");
+      ctx.basketballCameraShake = Math.max(ctx.basketballCameraShake, 0.16);
     }
   }
   if (ctx.lastNearbyKey !== "") {

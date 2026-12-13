@@ -55,11 +55,22 @@ export function stepCamera(
   }
 
   if (bPose) {
-    // True NBA 2K Half-Court Camera: entire court, 3PT arc, both players & hoop centered cleanly!
+    // True NBA Landscape Broadcast (default) + 2K Behind Camera tracking the live ball action!
     const courtX3d = to3dX(BASKETBALL_COURT_POS.x);
     const courtZ3d = to3dZ(BASKETBALL_COURT_POS.y);
-    const isDunk = bPose.phase === "dunk";
+    const isDunk = bPose.phase === "dunk" || bPose.botPhase === "dunk";
     const isHighArc = bPose.phase === "release" && bPose.styleId === "midorima";
+
+    const focusX = bPose.looseBallActive
+      ? bPose.looseBallDx
+      : bPose.possession === "bot"
+        ? bPose.botDx * 0.65 + bPose.playerDx * 0.35
+        : bPose.playerDx * 0.72 + bPose.botDx * 0.28;
+    const focusZ = bPose.looseBallActive
+      ? bPose.looseBallDz
+      : bPose.possession === "bot"
+        ? bPose.botDz * 0.65 + bPose.playerDz * 0.35
+        : bPose.playerDz * 0.72 + bPose.botDz * 0.28;
 
     let shakeX = 0;
     let shakeY = 0;
@@ -67,27 +78,41 @@ export function stepCamera(
       ctx.basketballCameraShake = Math.max(0, ctx.basketballCameraShake - dt);
       if (!reducedMotion) {
         const amp = ctx.basketballCameraShake * 0.28;
-        shakeX = Math.sin(nowMs * 0.065) * amp;
-        shakeY = Math.cos(nowMs * 0.082) * amp * 0.7;
+        shakeX = Math.sin(nowMs * 0.068) * amp;
+        shakeY = Math.cos(nowMs * 0.084) * amp * 0.7;
       }
     }
 
-    const camX = courtX3d + bPose.playerDx * 0.4 + shakeX;
-    const camY = (isDunk ? 3.55 : isHighArc ? 4.9 : bPose.inZone ? 4.35 : 4.65) + shakeY;
-    const camZ =
-      courtZ3d +
-      (isDunk ? 4.65 : 5.65) +
-      Math.max(0, bPose.playerDz) * 0.34;
-    camera.position.lerp(
-      desiredTargetScratch.set(camX, camY, camZ),
-      Math.min(1, dt * 7.5),
-    );
-    desiredTargetScratch.set(
-      courtX3d + bPose.playerDx * 0.24,
-      isDunk ? 1.55 : isHighArc ? 1.75 : 0.98,
-      courtZ3d - 0.58 + bPose.playerDz * 0.14,
-    );
-    orbit.lookAt.lerp(desiredTargetScratch, Math.min(1, dt * 9.5));
+    if (bPose.camView === "broadcast") {
+      // NBA TV Landscape Sideline View: full court spans wide left-to-right, hoop cleanly on right!
+      const camX = courtX3d + (isDunk ? 5.85 : 6.75) + focusX * 0.2 + shakeX;
+      const camY = (isDunk ? 3.25 : isHighArc ? 4.35 : bPose.inZone ? 3.65 : 3.88) + shakeY;
+      const camZ = courtZ3d + 1.05 + focusZ * 0.26;
+      camera.position.lerp(
+        desiredTargetScratch.set(camX, camY, camZ),
+        Math.min(1, dt * 7.2),
+      );
+      desiredTargetScratch.set(
+        courtX3d - 0.15 + focusX * 0.22,
+        isDunk ? 1.55 : isHighArc ? 1.85 : 1.02,
+        courtZ3d - 0.55 + focusZ * 0.24,
+      );
+    } else {
+      // Classic Behind-the-Back NBA 2K Half-Court View
+      const camX = courtX3d + focusX * 0.42 + shakeX;
+      const camY = (isDunk ? 3.55 : isHighArc ? 4.9 : bPose.inZone ? 4.35 : 4.65) + shakeY;
+      const camZ = courtZ3d + (isDunk ? 4.65 : 5.65) + Math.max(0, focusZ) * 0.34;
+      camera.position.lerp(
+        desiredTargetScratch.set(camX, camY, camZ),
+        Math.min(1, dt * 7.5),
+      );
+      desiredTargetScratch.set(
+        courtX3d + focusX * 0.25,
+        isDunk ? 1.55 : isHighArc ? 1.75 : 0.98,
+        courtZ3d - 0.58 + focusZ * 0.16,
+      );
+    }
+    orbit.lookAt.lerp(desiredTargetScratch, Math.min(1, dt * 9.2));
     camera.lookAt(orbit.lookAt);
   } else if (ctx.activeWorkoutStation && ctx.activeWorkoutPose) {
     const spec = GYM_MINIGAME_SPECS[ctx.activeWorkoutPose.kind];

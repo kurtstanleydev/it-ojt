@@ -1,0 +1,394 @@
+import {
+  BASKETBALL_ZONE_DURATION_SEC,
+  classifyCourtPosition,
+  COURT_MAX_DX,
+  COURT_MAX_DZ,
+  COURT_MIN_DX,
+  COURT_MIN_DZ,
+  COURT_RIM_DZ,
+} from "@/lib/world/basketball/kuroko-styles";
+import type { BasketballShotLaunch } from "@/lib/world/basketball/kuroko-types";
+import type { BasketballSfxKind } from "@/lib/world/sfx-basketball";
+
+export interface BotAiStateView {
+  styleId: "kuroko" | "kagami" | "midorima" | "aomine" | "akashi";
+  possession: "player" | "bot" | "loose" | "check-player" | "check-bot";
+  mustClearArc: boolean;
+  shotClock: number;
+  playerDx: number;
+  playerDz: number;
+  playerVx: number;
+  playerVz: number;
+  isClamping: boolean;
+  dribbleHand: -1 | 1;
+  charging: boolean;
+  playerBlockTimer: number;
+  inZone: boolean;
+  botDx: number;
+  botDz: number;
+  botVx: number;
+  botVz: number;
+  botYaw: number;
+  botDribbleHand: -1 | 1;
+  botStunSec: number;
+  botFakeBiteSec: number;
+  botContestFlash: number;
+  botCrossoverTimer: number;
+  botCrossoverCooldown: number;
+  botCrossoverVx: number;
+  botCrossoverVz: number;
+  botChargeTimer: number;
+  botChargeDur: number;
+  botShotLockSec: number;
+  botShotLockDur: number;
+  botShotKind: "standard" | "meteor-jam" | "formless";
+  botPlan: "probe" | "drive" | "pullup" | "stepback";
+  botPlanTimer: number;
+  botZoneGauge: number;
+  botInZone: boolean;
+  botZoneTimeLeft: number;
+  botStealCooldown: number;
+  botStealAnimTimer: number;
+  botDribbleAcc: number;
+  looseBallDx: number;
+  looseBallDz: number;
+  shotSeq: number;
+  blockSeq: number;
+  blocks: number;
+  zoneGauge: number;
+  bannerText: string | null;
+  bannerTimer: number;
+  bannerTone: "neutral" | "good" | "gold" | "zone" | "miss";
+  pendingShot: {
+    shooter: "player" | "bot";
+    shotKind: "standard" | "phantom" | "meteor-jam" | "high-arc" | "formless" | "emperor";
+    made: boolean;
+    blocked: boolean;
+    perfect: boolean;
+    points: number;
+    timer: number;
+    reboundDx: number;
+    reboundDz: number;
+  } | null;
+  rngState: number;
+}
+
+export interface BotStepResult {
+  sfx?: BasketballSfxKind;
+  shot?: BasketballShotLaunch;
+  callout?: string;
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+function nextRand(state: BotAiStateView): number {
+  state.rngState = (state.rngState * 1664525 + 1013904223) >>> 0;
+  return state.rngState / 4294967296;
+}
+
+/** Measures how tightly the Player is contesting the Bot's offensive shot (0..1). */
+export function computePlayerDefenseContest(state: BotAiStateView): number {
+  const dist = Math.hypot(state.playerDx - state.botDx, state.playerDz - state.botDz);
+  if (dist >= 1.75) return 0;
+  const toRimX = -state.botDx;
+  const toRimZ = COURT_RIM_DZ - state.botDz;
+  const rimLen = Math.hypot(toRimX, toRimZ) || 1;
+  const toPlX = state.playerDx - state.botDx;
+  const toPlZ = state.playerDz - state.botDz;
+  const align = (toRimX * toPlX + toRimZ * toPlZ) / (rimLen * Math.max(0.01, dist));
+  const frontFactor = align >= -0.1 ? 1 : 0.45;
+  const clampBonus = state.isClamping ? 0.22 : 0;
+  const jumpBonus = state.playerBlockTimer > 0 ? 0.35 : 0;
+  return clamp((1 - dist / 1.75) * frontFactor + clampBonus + jumpBonus, 0, 1);
+}
+
+function steerBotToward(
+  state: BotAiStateView,
+  targetX: number,
+  targetZ: number,
+  maxSpeed: number,
+  accelRate: number,
+  dt: number,
+) {
+  const dx = targetX - state.botDx;
+  const dz = targetZ - state.botDz;
+  const dist = Math.hypot(dx, dz);
+  const desiredVx = dist > 0.05 ? (dx / dist) * Math.min(maxSpeed, dist * 4.8) : 0;
+  const desiredVz = dist > 0.05 ? (dz / dist) * Math.min(maxSpeed, dist * 4.8) : 0;
+  const a = Math.min(1, dt * accelRate);
+  state.botVx += (desiredVx - state.botVx) * a;
+  state.botVz += (desiredVz - state.botVz) * a;
+  state.botDx = clamp(state.botDx + state.botVx * dt, COURT_MIN_DX + 0.08, COURT_MAX_DX - 0.08);
+  state.botDz = clamp(state.botDz + state.botVz * dt, COURT_MIN_DZ + 0.05, COURT_MAX_DZ - 0.1);
+}
+
+export function stepBotDefense(state: BotAiStateView, dt: number): BotStepResult {
+  if (state.botStunSec > 0) {
+    state.botVx *= Math.max(0, 1 - dt * 8);
+    state.botVz *= Math.max(0, 1 - dt * 8);
+    return {};
+  }
+  if (state.botFakeBiteSec > 0) {
+    // Leaped early on player's Pump Fake — momentarily stuck off-balance
+    state.botVx *= Math.max(0, 1 - dt * 6);
+    state.botVz *= Math.max(0, 1 - dt * 6);
+    state.botYaw = Math.atan2(state.playerDx - state.botDx, state.playerDz - state.botDz);
+    return {};
+  }
+
+  const toRimX = -state.playerDx;
+  const toRimZ = COURT_RIM_DZ - state.playerDz;
+  const rimDist = Math.hypot(toRimX, toRimZ) || 1;
+  const tightArcher = state.styleId === "midorima" && !state.mustClearArc;
+  const cushion = state.charging ? 0.64 : tightArcher ? 0.84 : 1.02;
+  const ratio = Math.min(0.68, cushion / rimDist);
+  // Subtle shade toward player's active dribble hand
+  const shadeX = state.dribbleHand * 0.14;
+  const guardX = clamp(state.playerDx + toRimX * ratio + shadeX, -2.05, 2.05);
+  const guardZ = clamp(state.playerDz + toRimZ * ratio, -1.62, 1.75);
+  const maxSpeed = state.inZone
+    ? 2.05
+    : state.botInZone
+      ? 3.25
+      : state.charging
+        ? 3.15
+        : 2.68;
+  steerBotToward(state, guardX, guardZ, maxSpeed, 6.8, dt);
+  state.botYaw = Math.atan2(state.playerDx - state.botDx, state.playerDz - state.botDz);
+  return {};
+}
+
+export function stepBotOffense(state: BotAiStateView, dt: number): BotStepResult {
+  if (state.pendingShot) {
+    state.botVx *= Math.max(0, 1 - dt * 7);
+    state.botVz *= Math.max(0, 1 - dt * 7);
+    state.botYaw = Math.atan2(-state.botDx, COURT_RIM_DZ - state.botDz);
+    return {};
+  }
+
+  // Trigger Rival Zone if charged
+  if (!state.botInZone && state.botZoneGauge >= 100) {
+    state.botInZone = true;
+    state.botZoneTimeLeft = BASKETBALL_ZONE_DURATION_SEC;
+    state.bannerText = "RIVAL #7 · ENTERED THE ZONE";
+    state.bannerTimer = 1.65;
+    state.bannerTone = "miss";
+    return { sfx: "zone-enter", callout: "RIVAL #7 ENTERED THE ZONE!" };
+  }
+
+  // Currently gathering for a shot -> count down then launch!
+  if (state.botChargeTimer > 0) {
+    state.botVx *= Math.max(0, 1 - dt * 14);
+    state.botVz *= Math.max(0, 1 - dt * 14);
+    state.botYaw = Math.atan2(-state.botDx, COURT_RIM_DZ - state.botDz);
+    state.botChargeTimer = Math.max(0, state.botChargeTimer - dt);
+    if (state.botChargeTimer === 0) {
+      return launchBotShot(state);
+    }
+    return {};
+  }
+
+  // Rule check: Bot MUST clear the 3PT arc after defensive board / steal!
+  if (state.mustClearArc) {
+    const exitX = state.botDx >= 0 ? 1.15 : -1.15;
+    steerBotToward(state, exitX, 1.55, state.botInZone ? 3.55 : 2.95, 9, dt);
+    state.botYaw = Math.atan2(state.botVx, state.botVz);
+    const zone = classifyCourtPosition(state.botDx, state.botDz);
+    if (zone.isThree) {
+      state.mustClearArc = false;
+      state.botPlan = "probe";
+      state.botPlanTimer = 0.55;
+      return { sfx: "clear-arc" };
+    }
+    return {};
+  }
+
+  let sfx: BasketballSfxKind | undefined;
+
+  // Apply crossover burst velocity
+  if (state.botCrossoverTimer > 0) {
+    const burst = state.botCrossoverTimer / 0.36;
+    state.botDx = clamp(state.botDx + state.botCrossoverVx * burst * dt, COURT_MIN_DX + 0.08, COURT_MAX_DX - 0.08);
+    state.botDz = clamp(state.botDz + state.botCrossoverVz * burst * dt, COURT_MIN_DZ + 0.08, COURT_MAX_DZ - 0.12);
+  }
+
+  const distToPlayer = Math.hypot(state.playerDx - state.botDx, state.playerDz - state.botDz);
+  const zone = classifyCourtPosition(state.botDx, state.botDz);
+
+  // Shot clock emergency — shoot immediately!
+  if (state.shotClock <= 2.3) {
+    return startBotGather(state, zone.distToRim <= 1.85 ? "meteor-jam" : "formless", 0.42);
+  }
+
+  // Decide tactical iso plan every ~0.8–1.2s
+  state.botPlanTimer -= dt;
+  if (state.botPlanTimer <= 0) {
+    const playerSagging = distToPlayer > 1.42 && zone.isThree;
+    if (playerSagging) {
+      state.botPlan = "pullup";
+      state.botPlanTimer = 0.7;
+    } else if (distToPlayer < 1.08 && state.botCrossoverCooldown <= 0) {
+      // Attack close defender with a crisp hesitation crossover!
+      const side = state.playerDx >= state.botDx ? -1 : 1;
+      state.botCrossoverVx = side * (state.botInZone ? 5.6 : 4.6);
+      state.botCrossoverVz = -2.4;
+      state.botCrossoverTimer = 0.36;
+      state.botCrossoverCooldown = 2.1;
+      state.botDribbleHand = side > 0 ? 1 : -1;
+      state.botPlan = "drive";
+      state.botPlanTimer = 1.15;
+      sfx = "crossover";
+    } else {
+      state.botPlan = nextRand(state) < 0.56 ? "drive" : "stepback";
+      state.botPlanTimer = 0.95;
+    }
+  }
+
+  const speed = state.botInZone ? 3.5 : 2.85;
+  if (state.botPlan === "drive") {
+    const driveX = state.botDx >= 0 ? 0.38 : -0.38;
+    steerBotToward(state, driveX, -1.05, speed * 1.12, 8.5, dt);
+    if (zone.distToRim <= (state.botInZone ? 1.95 : 1.55)) {
+      return startBotGather(state, "meteor-jam", 0.46);
+    }
+    if (distToPlayer < 0.78 && state.isClamping && zone.distToRim < 2.6) {
+      // Player clamped the drive -> Bot switches to step-back jumper!
+      state.botPlan = "stepback";
+      state.botPlanTimer = 0.65;
+    }
+  } else if (state.botPlan === "stepback") {
+    const stepX = state.botDx >= 0 ? 1.35 : -1.35;
+    steerBotToward(state, stepX, 0.95, speed, 8, dt);
+    if (state.botPlanTimer < 0.32 && distToPlayer > 0.85) {
+      return startBotGather(state, "formless", 0.52);
+    }
+  } else if (state.botPlan === "pullup") {
+    return startBotGather(state, "standard", 0.54);
+  } else {
+    const probeX = state.playerDx >= 0 ? -1.15 : 1.15;
+    steerBotToward(state, probeX, 1.2, speed * 0.92, 7, dt);
+  }
+
+  const moveSpeed = Math.hypot(state.botVx, state.botVz);
+  state.botYaw =
+    moveSpeed > 1.5
+      ? Math.atan2(state.botVx, state.botVz)
+      : Math.atan2(-state.botDx, COURT_RIM_DZ - state.botDz);
+
+  if (moveSpeed > 0.6) {
+    state.botDribbleAcc += dt * 2.3;
+    if (state.botDribbleAcc >= 1) {
+      state.botDribbleAcc = 0;
+      if (!sfx) sfx = "dribble";
+    }
+  }
+  return sfx ? { sfx } : {};
+}
+
+function startBotGather(
+  state: BotAiStateView,
+  kind: "standard" | "meteor-jam" | "formless",
+  dur: number,
+): BotStepResult {
+  state.botShotKind = kind;
+  state.botChargeDur = dur;
+  state.botChargeTimer = dur;
+  return { sfx: "charge" };
+}
+
+function launchBotShot(state: BotAiStateView): BotStepResult {
+  const zone = classifyCourtPosition(state.botDx, state.botDz);
+  const contest = computePlayerDefenseContest(state);
+  const distToPlayer = Math.hypot(state.playerDx - state.botDx, state.playerDz - state.botDz);
+
+  // Live Player Block Check!
+  const blockReach = state.inZone ? 1.65 : 1.28;
+  const blocked = state.playerBlockTimer > 0.05 && distToPlayer <= blockReach;
+
+  const baseChance =
+    state.botShotKind === "meteor-jam"
+      ? 0.86
+      : zone.isThree
+        ? 0.62
+        : 0.72;
+  const zoneBoost = state.botInZone ? 0.16 : 0;
+  const makeChance = clamp(baseChance + zoneBoost - contest * 0.46, 0.14, 0.94);
+  const made = !blocked && nextRand(state) <= makeChance;
+
+  const flightDur =
+    blocked
+      ? 0.22
+      : state.botShotKind === "meteor-jam"
+        ? 0.56
+        : 0.78;
+  state.botShotLockSec = flightDur + 0.15;
+  state.botShotLockDur = flightDur + 0.15;
+  state.shotSeq += 1;
+
+  const reboundDx = blocked
+    ? clamp(state.botDx + (state.botDx - state.playerDx) * 1.4, -2.0, 2.0)
+    : clamp((nextRand(state) - 0.5) * 2.8, -1.9, 1.9);
+  const reboundDz = blocked
+    ? clamp(state.botDz + 0.9, -0.8, 2.1)
+    : clamp(-0.9 + nextRand(state) * 1.9, -1.1, 1.5);
+
+  state.pendingShot = {
+    shooter: "bot",
+    shotKind: state.botShotKind,
+    made,
+    blocked,
+    perfect: made && state.botInZone,
+    points: made ? zone.basePoints : 0,
+    timer: flightDur,
+    reboundDx,
+    reboundDz,
+  };
+
+  if (blocked) {
+    state.blocks += 1;
+    state.blockSeq += 1;
+    if (!state.inZone) state.zoneGauge = Math.min(100, state.zoneGauge + 26);
+    state.bannerText = "BLOCKED! GET THAT OUTTA HERE!";
+    state.bannerTimer = 1.4;
+    state.bannerTone = "gold";
+  }
+
+  const shot: BasketballShotLaunch = {
+    seq: state.shotSeq,
+    shooter: "bot",
+    styleId: "akashi",
+    shotKind: state.botShotKind,
+    fromDx: state.botDx,
+    fromDz: state.botDz,
+    made,
+    blocked,
+    perfect: made && state.botInZone,
+    inZone: state.botInZone,
+    points: made ? zone.basePoints : 0,
+    accentHex: "#EF4444",
+    trailHex: "#F97316",
+    reboundDx,
+    reboundDz,
+  };
+
+  return {
+    sfx: blocked ? "block" : state.botShotKind === "meteor-jam" ? "dunk" : undefined,
+    shot,
+    callout: blocked ? "BLOCKED!" : undefined,
+  };
+}
+
+export function stepBotLooseBall(state: BotAiStateView, dt: number): void {
+  if (state.botStunSec > 0) return;
+  steerBotToward(
+    state,
+    state.looseBallDx,
+    state.looseBallDz,
+    state.botInZone ? 3.7 : 3.05,
+    9.5,
+    dt,
+  );
+  state.botYaw = Math.atan2(state.looseBallDx - state.botDx, state.looseBallDz - state.botDz);
+}

@@ -265,6 +265,8 @@ export interface EngineContext {
   lastBasketballAnkleSeq: number;
   lastBasketballZoneSeq: number;
   lastBasketballDunkSeq: number;
+  lastBasketballBlockSeq: number;
+  lastBasketballStealSeq: number;
   basketballCameraShake: number;
 
   activeStoreVisual: StoreLiveVisualState | null;

@@ -27,45 +27,74 @@ export function BasketballStyleIcon({
   return <Eye className={className} style={style} aria-hidden="true" />;
 }
 
-/** Compact corner style dock — zero scrollbar, never blocks the court. */
+/** Compact corner style dock + Stamina & Zone gauges — zero scrollbar, never blocks the court. */
 export function BasketballStyleDock({
-  activeStyle,
-  stamina,
-  inZone,
+  display,
   accentHex,
   onSelectStyle,
+  onEnterZone,
 }: {
-  activeStyle: KurokoStyleId;
-  stamina: number;
-  inZone: boolean;
+  display: BasketballHudDisplay;
   accentHex: string;
   onSelectStyle: (styleId: KurokoStyleId) => void;
+  onEnterZone: () => void;
 }) {
+  const zoneReady = !display.inZone && display.zoneGauge >= 100;
+
   return (
     <div className="pointer-events-auto flex flex-col gap-1.5">
-      <div className="flex items-center gap-1.5 px-1">
-        <span className="font-mono text-[9px] font-bold tracking-wider text-white/75 uppercase">
-          {inZone ? "MAX" : "STM"}
-        </span>
-        <div className="h-1.5 w-24 overflow-hidden rounded-full bg-black/55 ring-1 ring-white/15">
-          <div
-            className="h-full rounded-full transition-[width] duration-75"
-            style={{
-              width: `${inZone ? 100 : stamina}%`,
-              backgroundColor: inZone
-                ? accentHex
-                : stamina < 25
-                  ? "#F59E0B"
-                  : "#F8FAFC",
-            }}
-          />
+      <div className="flex items-center gap-2.5 px-1">
+        <div className="flex items-center gap-1.5">
+          <span className="font-mono text-[9px] font-bold tracking-wider text-white/75 uppercase">
+            STM
+          </span>
+          <div className="h-1.5 w-20 overflow-hidden rounded-full bg-black/60 ring-1 ring-white/15">
+            <div
+              className="h-full rounded-full transition-[width] duration-75"
+              style={{
+                width: `${display.inZone ? 100 : display.stamina}%`,
+                backgroundColor: display.inZone
+                  ? accentHex
+                  : display.stamina < 25
+                    ? "#F59E0B"
+                    : "#F8FAFC",
+              }}
+            />
+          </div>
         </div>
+
+        {zoneReady ? (
+          <button
+            type="button"
+            onClick={onEnterZone}
+            style={{ backgroundColor: accentHex }}
+            className="inline-flex h-5 items-center gap-1 rounded-full px-2 font-mono text-[9.5px] font-black text-white shadow-md"
+          >
+            <Zap className="h-2.5 w-2.5" aria-hidden="true" />
+            ENTER ZONE [Z]
+          </button>
+        ) : (
+          <div className="flex items-center gap-1.5">
+            <span className="font-mono text-[9px] font-bold tracking-wider text-white/75 uppercase">
+              {display.inZone ? `ZONE ${display.zoneTimeLeft.toFixed(0)}s` : "ZONE"}
+            </span>
+            <div className="h-1.5 w-20 overflow-hidden rounded-full bg-black/60 ring-1 ring-white/15">
+              <div
+                className="h-full rounded-full transition-[width] duration-75"
+                style={{
+                  width: `${display.zoneGauge}%`,
+                  backgroundColor: accentHex,
+                }}
+              />
+            </div>
+          </div>
+        )}
       </div>
 
-      <div className="flex items-center gap-1 rounded-full border border-white/12 bg-[#0B0E14]/82 p-1 backdrop-blur-md">
+      <div className="flex items-center gap-1 rounded-full border border-white/14 bg-[#0B0E14]/84 p-1 backdrop-blur-md">
         {KUROKO_STYLE_ORDER.map((id, idx) => {
           const spec = KUROKO_STYLES[id];
-          const active = activeStyle === id;
+          const active = display.styleId === id;
           return (
             <button
               key={id}
@@ -74,7 +103,7 @@ export function BasketballStyleDock({
               title={`${spec.title} — ${spec.signatureName} (${idx + 1})`}
               style={
                 active
-                  ? { backgroundColor: `${spec.accentHex}2E`, borderColor: spec.accentHex }
+                  ? { backgroundColor: `${spec.accentHex}30`, borderColor: spec.accentHex }
                   : undefined
               }
               className={cn(
@@ -99,7 +128,7 @@ export function BasketballStyleDock({
   );
 }
 
-/** Floating NBA 2K vertical shot timing meter — appears only during shot charge/grade. */
+/** Floating NBA 2K vertical shot timing meter — visible only during shot charge/grade. */
 export function BasketballShotMeter({
   display,
   accentHex,
@@ -107,8 +136,7 @@ export function BasketballShotMeter({
   display: BasketballHudDisplay;
   accentHex: string;
 }) {
-  const showMeter = display.charging || display.releaseGradeTimer > 0;
-  if (!showMeter) return null;
+  if (!display.charging && display.releaseGradeTimer <= 0) return null;
 
   const gradeColor =
     display.lastReleaseGrade === "GREEN"
@@ -127,13 +155,12 @@ export function BasketballShotMeter({
           {display.lastReleaseGrade === "GREEN" ? "GREEN!" : display.lastReleaseGrade}
         </span>
       ) : (
-        <span className="rounded-full bg-[#0B0E14]/85 px-2 py-0.5 font-mono text-[9.5px] font-bold tracking-wider text-white/90 uppercase">
+        <span className="rounded-full bg-[#0B0E14]/88 px-2 py-0.5 font-mono text-[9.5px] font-bold tracking-wider text-white/90 uppercase">
           {display.canDunk ? "DUNK" : `${display.shotPoints}PT`}
         </span>
       )}
 
-      <div className="relative h-40 w-4 overflow-hidden rounded-full border border-white/25 bg-[#0B0E14]/88 shadow-xl">
-        {/* Sweet window */}
+      <div className="relative h-44 w-4 overflow-hidden rounded-full border border-white/25 bg-[#0B0E14]/88 shadow-xl">
         <div
           className="absolute right-0 left-0 bg-emerald-400/35"
           style={{
@@ -141,16 +168,13 @@ export function BasketballShotMeter({
             height: `${(display.sweetMax - display.sweetMin) * 100}%`,
           }}
         />
-        {/* Perfect Green Release notch */}
         <div
-          className="absolute right-0 left-0"
+          className="absolute right-0 left-0 bg-emerald-500"
           style={{
             bottom: `${display.perfectMin * 100}%`,
             height: `${(display.perfectMax - display.perfectMin) * 100}%`,
-            backgroundColor: "#22C55E",
           }}
         />
-        {/* Live fill */}
         <div
           className="absolute right-0 bottom-0 left-0 opacity-45"
           style={{
@@ -158,7 +182,6 @@ export function BasketballShotMeter({
             backgroundColor: accentHex,
           }}
         />
-        {/* Crisp pointer tick */}
         <div
           className="absolute right-0 left-0 h-1 translate-y-1/2 bg-white shadow"
           style={{ bottom: `${display.meter * 100}%` }}
@@ -168,22 +191,24 @@ export function BasketballShotMeter({
   );
 }
 
-/** Mobile-only floating thumbstick + arcade action buttons tucked in bottom corners. */
+/** Mobile-only floating thumbstick + context-aware offense/defense/rebound buttons. */
 export function BasketballTouchControls({
   display,
   accentHex,
   onStickChange,
-  onCrossover,
-  onStartCharge,
-  onReleaseShot,
+  onCrossoverOrSteal,
+  onPumpFake,
+  onPrimaryDown,
+  onPrimaryUp,
   onEnterZone,
 }: {
   display: BasketballHudDisplay;
   accentHex: string;
   onStickChange: (dx: number, dz: number, sprint: boolean) => void;
-  onCrossover: () => void;
-  onStartCharge: () => void;
-  onReleaseShot: () => void;
+  onCrossoverOrSteal: () => void;
+  onPumpFake: () => void;
+  onPrimaryDown: () => void;
+  onPrimaryUp: () => void;
   onEnterZone: () => void;
 }) {
   const padRef = useRef<HTMLDivElement | null>(null);
@@ -206,7 +231,7 @@ export function BasketballTouchControls({
     if (knobRef.current) {
       knobRef.current.style.transform = `translate3d(${nx * maxR}px, ${nz * maxR}px, 0)`;
     }
-    onStickChange(nx, nz, Math.hypot(nx, nz) > 0.82);
+    onStickChange(nx, nz, Math.hypot(nx, nz) > 0.8);
   }
 
   function resetStick() {
@@ -215,7 +240,18 @@ export function BasketballTouchControls({
     onStickChange(0, 0, false);
   }
 
+  const onDefense = display.possession === "bot";
+  const onLoose = display.possession === "loose";
   const zoneReady = !display.inZone && display.zoneGauge >= 100;
+  const primaryLabel = onLoose
+    ? "BOARD"
+    : onDefense
+      ? "BLOCK"
+      : display.charging
+        ? "REL"
+        : display.canDunk
+          ? "DUNK"
+          : "SHOOT";
 
   return (
     <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-30 flex items-end justify-between md:hidden">
@@ -241,37 +277,49 @@ export function BasketballTouchControls({
       </div>
 
       <div className="pointer-events-auto flex flex-col items-end gap-2">
-        {zoneReady ? (
-          <button
-            type="button"
-            onClick={onEnterZone}
-            style={{ backgroundColor: accentHex }}
-            className="inline-flex h-8 items-center gap-1 rounded-full px-3 font-mono text-[10.5px] font-black text-white shadow-lg"
-          >
-            <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-            ZONE
-          </button>
-        ) : null}
+        <div className="flex items-center gap-1.5">
+          {zoneReady ? (
+            <button
+              type="button"
+              onClick={onEnterZone}
+              style={{ backgroundColor: accentHex }}
+              className="inline-flex h-8 items-center gap-1 rounded-full px-3 font-mono text-[10px] font-black text-white shadow-lg"
+            >
+              <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+              ZONE
+            </button>
+          ) : null}
+          {!onDefense && !onLoose ? (
+            <button
+              type="button"
+              disabled={display.charging || display.shotLocked || display.actionCooldown > 0}
+              onPointerDown={onPumpFake}
+              className="inline-flex h-9 items-center justify-center rounded-full border border-white/25 bg-[#0B0E14]/82 px-3 font-mono text-[10px] font-bold text-white select-none [touch-action:manipulation] disabled:opacity-45"
+            >
+              FAKE
+            </button>
+          ) : null}
+        </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
-            disabled={display.charging || display.shotLocked || display.crossoverCooldown > 0}
-            onPointerDown={onCrossover}
-            className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/25 bg-[#0B0E14]/82 font-mono text-[10px] font-black text-white select-none [touch-action:manipulation] disabled:opacity-45"
+            disabled={display.charging || display.shotLocked}
+            onPointerDown={onCrossoverOrSteal}
+            className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/25 bg-[#0B0E14]/84 font-mono text-[10px] font-black text-white select-none [touch-action:manipulation] disabled:opacity-45"
           >
-            {display.crossoverCooldown > 0 ? display.crossoverCooldown.toFixed(1) : "CROSS"}
+            {onDefense ? "STEAL" : "CROSS"}
           </button>
           <button
             type="button"
             disabled={display.shotLocked}
-            onPointerDown={onStartCharge}
-            onPointerUp={onReleaseShot}
-            onPointerLeave={onReleaseShot}
-            onPointerCancel={onReleaseShot}
-            style={{ backgroundColor: accentHex }}
-            className="inline-flex h-16 w-16 items-center justify-center rounded-full border-2 border-white/80 font-mono text-[11px] font-black text-white shadow-xl select-none [touch-action:manipulation] disabled:opacity-45"
+            onPointerDown={onPrimaryDown}
+            onPointerUp={onPrimaryUp}
+            onPointerLeave={onPrimaryUp}
+            onPointerCancel={onPrimaryUp}
+            style={{ backgroundColor: onDefense ? "#0EA5E9" : accentHex }}
+            className="inline-flex h-16 w-16 items-center justify-center rounded-full border-2 border-white/85 font-mono text-[11px] font-black text-white shadow-xl select-none [touch-action:manipulation] disabled:opacity-45"
           >
-            {display.charging ? "REL" : display.canDunk ? "DUNK" : "SHOOT"}
+            {primaryLabel}
           </button>
         </div>
       </div>
@@ -279,7 +327,7 @@ export function BasketballTouchControls({
   );
 }
 
-/** Post-match box score card — only rendered after the 60s buzzer. */
+/** Full NBA Post-Match Box Score Modal (rendered only when someone hits 21). */
 export function BasketballResultCard({
   result,
   accentHex,
@@ -291,51 +339,59 @@ export function BasketballResultCard({
   onPlayAgain: () => void;
   onExit: () => void;
 }) {
+  const won = result.winner === "player";
   return (
-    <div className="pointer-events-auto w-full max-w-sm rounded-xl border border-border bg-surface/96 p-4 text-foreground shadow-[var(--shadow-popover)]">
+    <div className="pointer-events-auto w-full max-w-md rounded-xl border border-border bg-surface/96 p-4 text-foreground shadow-[var(--shadow-popover)]">
       <div
         className="flex items-center justify-between rounded-lg border px-3 py-2.5"
         style={{ borderColor: `${accentHex}66`, backgroundColor: `${accentHex}14` }}
       >
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-3">
           <span
             className="flex h-11 w-11 items-center justify-center rounded-full font-mono text-base font-black text-white"
-            style={{ backgroundColor: accentHex }}
+            style={{ backgroundColor: won ? accentHex : "#EF4444" }}
           >
             {result.rank}
           </span>
           <div>
-            <p className="text-sm font-bold text-foreground">
-              {result.score} PTS · {result.rankTitle}
+            <p className="font-mono text-xs font-black tracking-wider uppercase">
+              {won ? "VICTORY" : "DEFEAT"} · {result.score} – {result.botScore}
             </p>
             <p className="font-mono text-[10.5px] text-muted-foreground tabular-nums">
-              {result.makes}/{result.attempts} FG ({result.accuracyPercent}%) ·{" "}
-              {result.bestStreak}x streak
+              {result.rankTitle} · {result.makes}/{result.attempts} FG ({result.accuracyPercent}%)
             </p>
           </div>
         </div>
         <Award className="h-5 w-5 shrink-0 text-amber-500" aria-hidden="true" />
       </div>
 
-      <div className="mt-2.5 grid grid-cols-3 gap-1.5 font-mono text-[10.5px] tabular-nums">
-        <div className="rounded-lg border border-border bg-canvas px-2 py-1.5 text-center">
-          <p className="text-[9.5px] text-muted-foreground">GREENS</p>
+      <div className="mt-2.5 grid grid-cols-5 gap-1.5 font-mono text-[10px] tabular-nums">
+        <div className="rounded-lg border border-border bg-canvas px-1.5 py-1.5 text-center">
+          <p className="text-[8.5px] text-muted-foreground">GREENS</p>
           <p className="font-bold text-foreground">{result.perfects}</p>
         </div>
-        <div className="rounded-lg border border-border bg-canvas px-2 py-1.5 text-center">
-          <p className="text-[9.5px] text-muted-foreground">ANKLES</p>
+        <div className="rounded-lg border border-border bg-canvas px-1.5 py-1.5 text-center">
+          <p className="text-[8.5px] text-muted-foreground">ANKLES</p>
           <p className="font-bold text-foreground">{result.ankleBreaks}</p>
         </div>
-        <div className="rounded-lg border border-border bg-canvas px-2 py-1.5 text-center">
-          <p className="text-[9.5px] text-muted-foreground">ZONES</p>
-          <p className="font-bold text-foreground">{result.zonesEntered}</p>
+        <div className="rounded-lg border border-border bg-canvas px-1.5 py-1.5 text-center">
+          <p className="text-[8.5px] text-muted-foreground">STL</p>
+          <p className="font-bold text-foreground">{result.steals}</p>
+        </div>
+        <div className="rounded-lg border border-border bg-canvas px-1.5 py-1.5 text-center">
+          <p className="text-[8.5px] text-muted-foreground">BLK</p>
+          <p className="font-bold text-foreground">{result.blocks}</p>
+        </div>
+        <div className="rounded-lg border border-border bg-canvas px-1.5 py-1.5 text-center">
+          <p className="text-[8.5px] text-muted-foreground">REB</p>
+          <p className="font-bold text-foreground">{result.rebounds}</p>
         </div>
       </div>
 
       <div className="mt-3 flex gap-2">
         <Button type="button" size="sm" variant="outline" onClick={onPlayAgain} className="h-9 flex-1">
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-          Run It Back
+          Rematch
         </Button>
         <Button type="button" size="sm" onClick={onExit} className="h-9 flex-1">
           Done
