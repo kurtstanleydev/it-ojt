@@ -87,9 +87,29 @@ export default async function PublicSharePage({ params }: SharePageProps) {
 
       <main className="mx-auto max-w-[1080px] space-y-6 px-4 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-8 sm:py-8">
         <header className="space-y-3 border-b border-border pb-4">
-          <h1 className="text-lg font-semibold tracking-[-0.02em] text-foreground sm:text-xl">
-            {result.shareLabel}
-          </h1>
+          <div className="space-y-1">
+            {result.organizationName ? (
+              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-primary">
+                {result.organizationName}
+              </p>
+            ) : null}
+            <h1 className="text-lg font-semibold tracking-[-0.02em] text-foreground sm:text-xl">
+              {result.shareLabel}
+            </h1>
+            {result.subjectSchoolName ||
+            result.subjectProgramSection ||
+            result.subjectStudentId ? (
+              <p className="text-xs text-muted-foreground">
+                {[
+                  result.subjectSchoolName,
+                  result.subjectProgramSection,
+                  result.subjectStudentId ? `ID: ${result.subjectStudentId}` : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            ) : null}
+          </div>
 
           <dl className="flex flex-wrap items-baseline gap-x-6 gap-y-2 text-xs">
             <div className="flex items-baseline gap-1.5">
@@ -118,7 +138,15 @@ export default async function PublicSharePage({ params }: SharePageProps) {
           days={result.days}
           allPhotos={result.allPhotos}
           scopeType={result.scopeType}
+          scopeTitle={result.scopeTitle}
+          shareLabel={result.shareLabel}
           shareToken={token}
+          organizationName={result.organizationName}
+          supervisorName={result.supervisorName}
+          subjectOjtStartDate={result.subjectOjtStartDate}
+          subjectSchoolName={result.subjectSchoolName}
+          subjectProgramSection={result.subjectProgramSection}
+          subjectAdviserName={result.subjectAdviserName}
         />
       </main>
     </div>

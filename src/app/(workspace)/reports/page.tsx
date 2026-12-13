@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { OjtDocumentsCard } from "@/components/export/ojt-documents-card";
 import { PrintableReport } from "@/components/export/printable-report";
 import {
   ReportControls,
@@ -7,10 +8,13 @@ import {
 } from "@/components/export/report-controls";
 import { ReportMobileDashboard } from "@/components/export/report-mobile-dashboard";
 import { ReportPreviewShell } from "@/components/export/report-preview-shell";
+import { WeeklyReflectionEditor } from "@/components/export/weekly-reflection-editor";
 import {
   getAuthenticatedUser,
   getAuthUserAndProfile,
 } from "@/lib/auth/session";
+import { DAY_STATUS_META, normalizeDayStatus } from "@/lib/daily-log/constants";
+import { listOjtDocuments } from "@/lib/documents/document-service";
 import { getReportPageData, type ReportMode } from "@/lib/reports/queries";
 import {
   getOjtWeekNumber,
@@ -70,7 +74,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   const memberId =
     scope === "team" ? sanitizeMemberIdParam(params.member) : null;
 
-  const [{ profile, profileError }, report] = await Promise.all([
+  const [{ profile, profileError }, report, documents] = await Promise.all([
     getAuthUserAndProfile(),
     getReportPageData({
       currentUserId: user.id,
@@ -81,6 +85,9 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
       dateTo,
       scope,
       memberId,
+    }),
+    listOjtDocuments({
+      userId: scope === "mine" ? user.id : memberId ?? undefined,
     }),
   ]);
 
@@ -134,6 +141,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
       date: day.date,
       authorName: log.authorName,
       ojtWeekLabel,
+      status: DAY_STATUS_META[normalizeDayStatus(log.day_status)].label,
       timeIn: log.time_in ? log.time_in.slice(0, 5) : "",
       timeOut: log.time_out ? log.time_out.slice(0, 5) : "",
       breakMinutes: log.break_minutes,
@@ -243,6 +251,26 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
           ojtStartDate={report.subjectOjtStartDate}
           csvRows={csvRows}
           csvFilename={report.csvFilename}
+        />
+        {/* Collapsible Weekly Reflection (own week reports) */}
+        {mode === "week" &&
+        report.isoWeekStart &&
+        (scope === "mine" || resolvedMemberId === user.id) ? (
+          <WeeklyReflectionEditor
+            key={`${report.isoWeekStart}-${scope}-${resolvedMemberId ?? "self"}`}
+            isoWeekStart={report.isoWeekStart}
+            weekLabel={periodLabel}
+            initialKeyLearnings={report.weeklyReflection?.key_learnings ?? ""}
+            initialChallenges={report.weeklyReflection?.challenges ?? ""}
+            initialNextSteps={report.weeklyReflection?.next_steps ?? ""}
+          />
+        ) : null}
+
+        {/* Private PDF OJT Document Attachments */}
+        <OjtDocumentsCard
+          initialDocuments={documents}
+          currentUserId={user.id}
+          isAdmin={profile.role === "admin"}
         />
       </div>
 

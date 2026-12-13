@@ -1,0 +1,347 @@
+"use client";
+
+import {
+  AlertCircle,
+  ChevronDown,
+  ExternalLink,
+  FileText,
+  Loader2,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  MAX_DOCUMENT_BYTES,
+  OJT_DOCUMENT_CATEGORIES,
+  OJT_DOCUMENT_CATEGORY_LABELS,
+  type OjtDocumentItem,
+} from "@/lib/documents/constants";
+import { loadBrowserSupabaseClient } from "@/lib/supabase/lazy-client";
+import { cn } from "@/lib/utils";
+import type { OjtDocumentCategory } from "@/types/database.types";
+
+interface OjtDocumentsCardProps {
+  initialDocuments: OjtDocumentItem[];
+  currentUserId: string;
+  isAdmin: boolean;
+}
+
+function formatDocSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function OjtDocumentsCard({
+  initialDocuments,
+  currentUserId,
+  isAdmin,
+}: OjtDocumentsCardProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [open, setOpen] = useState(initialDocuments.length > 0);
+  const [documents, setDocuments] = useState<OjtDocumentItem[]>(initialDocuments);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [title, setTitle] = useState("");
+  const [category, setCategory] = useState<OjtDocumentCategory>("dtr");
+  const [isUploading, setIsUploading] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  function handleFilePicked(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+    event.target.value = "";
+    if (!file) return;
+    setErrorMessage("");
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      setErrorMessage("Only PDF files are supported.");
+      return;
+    }
+    if (file.size === 0 || file.size > MAX_DOCUMENT_BYTES) {
+      setErrorMessage("PDF must be 10 MB or smaller.");
+      return;
+    }
+    setSelectedFile(file);
+    if (!title.trim()) {
+      setTitle(file.name.replace(/\.pdf$/i, "").slice(0, 120));
+    }
+  }
+
+  async function handleUpload(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedFile) return;
+    setIsUploading(true);
+    setErrorMessage("");
+
+    try {
+      const presignRes = await fetch("/api/documents/presign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileName: selectedFile.name,
+          sizeBytes: selectedFile.size,
+          mimeType: "application/pdf",
+        }),
+      });
+      const presignData = (await presignRes.json()) as {
+        bucket?: string;
+        storageKey?: string;
+        uploadToken?: string;
+        error?: string;
+      };
+      if (
+        !presignRes.ok ||
+        !presignData.bucket ||
+        !presignData.storageKey ||
+        !presignData.uploadToken
+      ) {
+        setErrorMessage(presignData.error ?? "Unable to prepare PDF upload.");
+        setIsUploading(false);
+        return;
+      }
+
+      const supabase = await loadBrowserSupabaseClient();
+      const { error: uploadErr } = await supabase.storage
+        .from(presignData.bucket)
+        .uploadToSignedUrl(presignData.storageKey, presignData.uploadToken, selectedFile, {
+          contentType: "application/pdf",
+        });
+
+      if (uploadErr) {
+        setErrorMessage("Upload failed. Please check your connection and try again.");
+        setIsUploading(false);
+        return;
+      }
+
+      const commitRes = await fetch("/api/documents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          storageKey: presignData.storageKey,
+          title: title.trim() || selectedFile.name.replace(/\.pdf$/i, ""),
+          category,
+          fileName: selectedFile.name,
+          sizeBytes: selectedFile.size,
+          mimeType: "application/pdf",
+        }),
+      });
+      const commitData = (await commitRes.json()) as {
+        document?: OjtDocumentItem;
+        error?: string;
+      };
+      if (!commitRes.ok || !commitData.document) {
+        setErrorMessage(commitData.error ?? "Unable to save document.");
+        setIsUploading(false);
+        return;
+      }
+
+      setDocuments((prev) => [commitData.document!, ...prev]);
+      setSelectedFile(null);
+      setTitle("");
+    } catch {
+      setErrorMessage("Network error while uploading PDF.");
+    } finally {
+      setIsUploading(false);
+    }
+  }
+
+  async function handleOpenDocument(docId: string) {
+    setBusyId(docId);
+    setErrorMessage("");
+    try {
+      const res = await fetch(`/api/documents/${docId}`, { cache: "no-store" });
+      const data = (await res.json()) as { url?: string; error?: string };
+      if (!res.ok || !data.url) {
+        setErrorMessage(data.error ?? "Unable to open document.");
+      } else {
+        window.open(data.url, "_blank", "noopener,noreferrer");
+      }
+    } catch {
+      setErrorMessage("Network error opening document.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleDeleteDocument(docId: string) {
+    setBusyId(docId);
+    setErrorMessage("");
+    try {
+      const res = await fetch(`/api/documents/${docId}`, { method: "DELETE" });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setErrorMessage(data.error ?? "Unable to delete document.");
+      } else {
+        setDocuments((prev) => prev.filter((doc) => doc.id !== docId));
+      }
+    } catch {
+      setErrorMessage("Network error deleting document.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <section className="no-print overflow-hidden rounded-xl border border-border bg-surface">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
+        className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-subtle/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
+      >
+        <div className="flex items-center gap-2">
+          <FileText className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          <span className="text-sm font-semibold text-foreground">
+            OJT Documents (PDF)
+          </span>
+          <span className="rounded-full bg-subtle px-2 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+            {documents.length}
+          </span>
+        </div>
+        <ChevronDown
+          className={cn(
+            "h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150",
+            open && "rotate-180",
+          )}
+          aria-hidden="true"
+        />
+      </button>
+
+      {open ? (
+        <div className="space-y-4 border-t border-border/80 p-4 sm:p-5">
+          <form onSubmit={handleUpload} className="space-y-2.5">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/pdf,.pdf"
+              disabled={isUploading}
+              onChange={handleFilePicked}
+              className="sr-only"
+            />
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isUploading}
+                onClick={() => fileInputRef.current?.click()}
+                className="h-9 shrink-0 sm:h-8"
+              >
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                {selectedFile ? selectedFile.name.slice(0, 26) : "Choose PDF"}
+              </Button>
+
+              {selectedFile ? (
+                <>
+                  <Input
+                    type="text"
+                    required
+                    maxLength={120}
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="Document title"
+                    className="h-9 text-xs sm:h-8 sm:flex-1"
+                  />
+                  <select
+                    aria-label="Document category"
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value as OjtDocumentCategory)}
+                    className="select-field h-9 rounded-lg border border-border bg-input px-2.5 text-xs font-medium text-foreground sm:h-8"
+                  >
+                    {OJT_DOCUMENT_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {OJT_DOCUMENT_CATEGORY_LABELS[cat]}
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={isUploading}
+                    className="h-9 shrink-0 sm:h-8"
+                  >
+                    {isUploading ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : null}
+                    Upload
+                  </Button>
+                </>
+              ) : null}
+            </div>
+
+            {errorMessage ? (
+              <p role="alert" className="inline-flex items-center gap-1.5 text-xs text-destructive">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {errorMessage}
+              </p>
+            ) : null}
+          </form>
+
+          {documents.length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              Attach signed DTRs, certificates, endorsement letters, or evaluations (PDF up to 10 MB).
+            </p>
+          ) : (
+            <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+              {documents.map((doc) => {
+                const canDelete = doc.user_id === currentUserId || isAdmin;
+                const isBusy = busyId === doc.id;
+                return (
+                  <li
+                    key={doc.id}
+                    className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate font-medium text-foreground">
+                          {doc.title}
+                        </span>
+                        <span className="rounded-full bg-subtle px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                          {OJT_DOCUMENT_CATEGORY_LABELS[doc.category]}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+                        {isAdmin && doc.user_id !== currentUserId
+                          ? `${doc.authorName} · `
+                          : ""}
+                        {formatDocSize(doc.size_bytes)} · {doc.created_at.slice(0, 10)}
+                      </p>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleOpenDocument(doc.id)}
+                        aria-label={`Open ${doc.title}`}
+                        className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-canvas px-2 text-xs font-medium text-foreground hover:bg-subtle disabled:opacity-50"
+                      >
+                        {isBusy ? (
+                          <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        )}
+                        Open
+                      </button>
+                      {canDelete ? (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleDeleteDocument(doc.id)}
+                          aria-label={`Delete ${doc.title}`}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-subtle hover:text-destructive disabled:opacity-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      ) : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      ) : null}
+    </section>
+  );
+}

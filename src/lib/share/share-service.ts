@@ -1,4 +1,5 @@
 import "server-only";
+import { normalizeDayStatus } from "@/lib/daily-log/constants";
 import { presignPhotoReadBatch } from "@/lib/r2/presign";
 import { generateShareToken, hashShareToken } from "@/lib/share/tokens";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -45,6 +46,8 @@ const PUBLIC_SHARE_LINK_COLUMNS =
   "id, label, scope_type, target_user_id, created_by, date_from, date_to, expires_at, revoked_at, created_at" as const;
 
 const SHARE_LOG_COLUMNS =
+  "id, user_id, log_date, time_in, time_out, break_minutes, rendered_hours, day_status, summary" as const;
+const LEGACY_SHARE_LOG_COLUMNS =
   "id, user_id, log_date, time_in, time_out, break_minutes, rendered_hours, summary" as const;
 
 const SHARE_PHOTO_COLUMNS =
@@ -55,9 +58,16 @@ export type PublicShareViewResult =
   | {
       status: "ok";
       workspaceName: string;
+      organizationName: string;
+      supervisorName: string;
       shareLabel: string;
       scopeType: "intern" | "team";
       scopeTitle: string;
+      subjectOjtStartDate: string | null;
+      subjectSchoolName: string;
+      subjectProgramSection: string;
+      subjectStudentId: string;
+      subjectAdviserName: string;
       dateFrom: string | null;
       dateTo: string | null;
       expiresAt: string | null;
@@ -155,7 +165,7 @@ export async function createShareLinkRecord(
 export async function revokeShareLinkRecord(
   linkId: string,
 ): Promise<
-  | { ok: true; revokedId: string }
+  | { ok: true; revokedId: string; revokedLabel?: string }
   | { ok: false; status: 404 | 500; error: string }
 > {
   const supabase = await createServerSupabaseClient();
@@ -164,7 +174,7 @@ export async function revokeShareLinkRecord(
     .update({ revoked_at: new Date().toISOString() })
     .eq("id", linkId)
     .is("revoked_at", null)
-    .select("id")
+    .select("id, label")
     .maybeSingle();
 
   if (error) {
@@ -180,7 +190,7 @@ export async function revokeShareLinkRecord(
     };
   }
 
-  return { ok: true, revokedId: data.id };
+  return { ok: true, revokedId: data.id, revokedLabel: data.label };
 }
 
 const SHARE_QUERY_TIMEOUT_MS = 5_000;
@@ -240,6 +250,7 @@ export async function loadPublicShareView(
   const PAGE_SIZE = 1000;
 
   async function fetchAllScopedLogs() {
+    let useLegacy = false;
     const rows: Array<{
       id: string;
       user_id: string;
@@ -248,38 +259,46 @@ export async function loadPublicShareView(
       time_out: string | null;
       break_minutes: number;
       rendered_hours: number;
+      day_status?: string;
       summary: string;
     }> = [];
     for (let from = 0; ; from += PAGE_SIZE) {
       const isSingleIntern =
         shareLink!.scope_type === "intern" && Boolean(shareLink!.target_user_id);
-      let query = admin
-        .from("daily_logs")
-        .select(SHARE_LOG_COLUMNS)
-        .order("log_date", { ascending: false });
+      const build = (cols: string) => {
+        let query = admin
+          .from("daily_logs")
+          .select(cols)
+          .order("log_date", { ascending: false });
 
-      if (!isSingleIntern) {
-        query = query.order("id", { ascending: true });
-      }
-      query = query
-        .range(from, from + PAGE_SIZE - 1)
-        .abortSignal(AbortSignal.timeout(SHARE_QUERY_TIMEOUT_MS));
+        if (!isSingleIntern) {
+          query = query.order("id", { ascending: true });
+        }
+        query = query
+          .range(from, from + PAGE_SIZE - 1)
+          .abortSignal(AbortSignal.timeout(SHARE_QUERY_TIMEOUT_MS));
 
-      if (isSingleIntern && shareLink!.target_user_id) {
-        query = query.eq("user_id", shareLink!.target_user_id);
-      }
-      if (shareLink!.date_from) {
-        query = query.gte("log_date", shareLink!.date_from);
-      }
-      if (shareLink!.date_to) {
-        query = query.lte("log_date", shareLink!.date_to);
-      }
+        if (isSingleIntern && shareLink!.target_user_id) {
+          query = query.eq("user_id", shareLink!.target_user_id);
+        }
+        if (shareLink!.date_from) {
+          query = query.gte("log_date", shareLink!.date_from);
+        }
+        if (shareLink!.date_to) {
+          query = query.lte("log_date", shareLink!.date_to);
+        }
+        return query;
+      };
 
-      const { data, error } = await query;
-      if (error) {
-        throw new Error(`Failed loading shared logs: ${error.message}`);
+      let res = await build(useLegacy ? LEGACY_SHARE_LOG_COLUMNS : SHARE_LOG_COLUMNS);
+      if (!useLegacy && res.error?.code === "42703") {
+        useLegacy = true;
+        res = await build(LEGACY_SHARE_LOG_COLUMNS);
       }
-      const batch = data ?? [];
+      if (res.error) {
+        throw new Error(`Failed loading shared logs: ${res.error.message}`);
+      }
+      const batch = (res.data ?? []) as unknown as typeof rows;
       rows.push(...batch);
       if (batch.length < PAGE_SIZE) {
         break;
@@ -337,37 +356,56 @@ export async function loadPublicShareView(
     return rows;
   }
 
-  const profilesQuery =
-    shareLink.scope_type === "intern" && shareLink.target_user_id
-      ? admin
-          .from("profiles")
-          .select("id, full_name")
-          .eq("id", shareLink.target_user_id)
-          .abortSignal(AbortSignal.timeout(SHARE_QUERY_TIMEOUT_MS))
-      : admin
-          .from("profiles")
-          .select("id, full_name")
-          .abortSignal(AbortSignal.timeout(SHARE_QUERY_TIMEOUT_MS));
+  interface ShareProfileRow {
+    id: string;
+    full_name: string;
+    ojt_start_date: string | null;
+    school_name?: string;
+    program_section?: string;
+    student_id?: string;
+    adviser_name?: string;
+  }
+
+  async function fetchShareProfiles(): Promise<ShareProfileRow[]> {
+    const build = (cols: string) =>
+      shareLink!.scope_type === "intern" && shareLink!.target_user_id
+        ? admin
+            .from("profiles")
+            .select(cols)
+            .eq("id", shareLink!.target_user_id)
+            .abortSignal(AbortSignal.timeout(SHARE_QUERY_TIMEOUT_MS))
+        : admin
+            .from("profiles")
+            .select(cols)
+            .abortSignal(AbortSignal.timeout(SHARE_QUERY_TIMEOUT_MS));
+
+    let res = await build(
+      "id, full_name, ojt_start_date, school_name, program_section, student_id, adviser_name",
+    );
+    if (res.error?.code === "42703") {
+      res = await build("id, full_name, ojt_start_date");
+    }
+    if (res.error) {
+      throw new Error(`Failed loading profiles: ${res.error.message}`);
+    }
+    return (res.data ?? []) as unknown as ShareProfileRow[];
+  }
 
   let workspaceSettings;
-  let profilesData: Array<{ id: string; full_name: string }>;
+  let profilesData: ShareProfileRow[];
   let rawLogs: Awaited<ReturnType<typeof fetchAllScopedLogs>>;
   let rawPhotos: Awaited<ReturnType<typeof fetchAllScopedPhotos>>;
 
   try {
-    const [settings, profilesRes, logs, photos] = await Promise.all([
+    const [settings, profiles, logs, photos] = await Promise.all([
       getPublicWorkspaceSettings(),
-      profilesQuery,
+      fetchShareProfiles(),
       fetchAllScopedLogs(),
       fetchAllScopedPhotos(),
     ]);
 
-    if (profilesRes.error) {
-      throw new Error(`Failed loading profiles: ${profilesRes.error.message}`);
-    }
-
     workspaceSettings = settings;
-    profilesData = profilesRes.data ?? [];
+    profilesData = profiles;
     rawLogs = logs;
     rawPhotos = photos;
   } catch (error) {
@@ -418,6 +456,7 @@ export async function loadPublicShareView(
     list.push({
       ...row,
       rendered_hours: rendered,
+      day_status: normalizeDayStatus(row.day_status),
       authorName: nameById.get(row.user_id) ?? "Intern",
     });
     logsByDate.set(row.log_date, list);
@@ -451,17 +490,28 @@ export async function loadPublicShareView(
     };
   });
 
-  const scopeTitle =
+  const singleProfile =
     shareLink.scope_type === "intern" && shareLink.target_user_id
-      ? (nameById.get(shareLink.target_user_id) ?? "Intern")
-      : "All Team Members";
+      ? (profilesData.find((p) => p.id === shareLink.target_user_id) ?? null)
+      : null;
+
+  const scopeTitle = singleProfile
+    ? singleProfile.full_name
+    : "All Team Members";
 
   return {
     status: "ok",
     workspaceName: workspaceSettings.workspace_name,
+    organizationName: workspaceSettings.organization_name,
+    supervisorName: workspaceSettings.supervisor_name,
     shareLabel: shareLink.label,
     scopeType: shareLink.scope_type,
     scopeTitle,
+    subjectOjtStartDate: singleProfile?.ojt_start_date ?? null,
+    subjectSchoolName: singleProfile?.school_name ?? "",
+    subjectProgramSection: singleProfile?.program_section ?? "",
+    subjectStudentId: singleProfile?.student_id ?? "",
+    subjectAdviserName: singleProfile?.adviser_name ?? "",
     dateFrom: shareLink.date_from,
     dateTo: shareLink.date_to,
     expiresAt: shareLink.expires_at,

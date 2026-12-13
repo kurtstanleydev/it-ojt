@@ -1,4 +1,8 @@
 import { PhotoImage } from "@/components/ui/photo-image";
+import {
+  DAY_STATUS_META,
+  normalizeDayStatus,
+} from "@/lib/daily-log/constants";
 import type { ReportPageData } from "@/lib/reports/queries";
 import { toManilaDateParts } from "@/lib/time";
 import { formatDayHeading } from "@/lib/timeline/grouping";
@@ -18,6 +22,20 @@ export function PrintableReport({
   const daysWithPhotos = report.days.filter((day) => day.photos.length > 0);
   const organizationName = report.organizationName.trim();
   const supervisorName = report.supervisorName.trim();
+  const schoolName = report.subjectSchoolName.trim();
+  const programSection = report.subjectProgramSection.trim();
+  const studentId = report.subjectStudentId.trim();
+  const adviserName = report.subjectAdviserName.trim();
+  const internMetaLine = [schoolName, programSection, studentId ? `ID: ${studentId}` : ""]
+    .filter(Boolean)
+    .join(" · ");
+  const hasReflection = Boolean(
+    report.weeklyReflection &&
+      (report.weeklyReflection.key_learnings.trim() ||
+        report.weeklyReflection.challenges.trim() ||
+        report.weeklyReflection.next_steps.trim()),
+  );
+  const photoSectionNumber = hasReflection ? 3 : 2;
 
   return (
     <div className="rounded-xl border border-border bg-subtle/45 p-2.5 print:rounded-none print:border-0 print:bg-white print:p-0 sm:p-5 lg:p-6">
@@ -42,6 +60,11 @@ export function PrintableReport({
                   ? `${report.periodSubtitle} · ${report.dateFrom} to ${report.dateTo}`
                   : report.periodSubtitle}
               </p>
+              {internMetaLine ? (
+                <p className="pt-0.5 text-xs text-muted-foreground print:text-zinc-700">
+                  {internMetaLine}
+                </p>
+              ) : null}
             </div>
 
             <div className="shrink-0 sm:text-right">
@@ -144,9 +167,19 @@ export function PrintableReport({
                       {showAuthorColumn && log.authorName
                         ? `${log.authorName} · `
                         : ""}
-                      {log.time_in && log.time_out
-                        ? `${log.time_in.slice(0, 5)}–${log.time_out.slice(0, 5)}`
-                        : "Shift not recorded"}
+                      {(() => {
+                        const st = normalizeDayStatus(log.day_status);
+                        const prefix = st !== "regular" ? `${DAY_STATUS_META[st].shortLabel} · ` : "";
+                        const shift =
+                          log.time_in && log.time_out
+                            ? `${log.time_in.slice(0, 5)}–${log.time_out.slice(0, 5)}`
+                            : st !== "regular"
+                              ? DAY_STATUS_META[st].label
+                              : "Shift not recorded";
+                        return st !== "regular" && (!log.time_in || !log.time_out)
+                          ? shift
+                          : `${prefix}${shift}`;
+                      })()}
                     </p>
                     {log.summary ? (
                       <p className="mt-1.5 [overflow-wrap:anywhere] leading-relaxed text-foreground/90">
@@ -189,9 +222,16 @@ export function PrintableReport({
                           </td>
                         ) : null}
                         <td className="whitespace-nowrap px-3.5 py-2.5 font-mono text-xs text-muted-foreground tabular-nums print:text-zinc-700">
-                          {log.time_in && log.time_out
-                            ? `${log.time_in.slice(0, 5)}–${log.time_out.slice(0, 5)}`
-                            : "—"}
+                          {(() => {
+                            const st = normalizeDayStatus(log.day_status);
+                            if (log.time_in && log.time_out) {
+                              const shift = `${log.time_in.slice(0, 5)}–${log.time_out.slice(0, 5)}`;
+                              return st !== "regular"
+                                ? `${shift} (${DAY_STATUS_META[st].shortLabel})`
+                                : shift;
+                            }
+                            return st !== "regular" ? DAY_STATUS_META[st].label : "—";
+                          })()}
                         </td>
                         <td className="whitespace-nowrap px-3.5 py-2.5 text-right font-mono text-xs font-semibold text-foreground tabular-nums print:text-zinc-900">
                           {log.rendered_hours.toFixed(2)}
@@ -226,11 +266,52 @@ export function PrintableReport({
           )}
         </section>
 
-        {/* Section 2: Photo Appendix */}
+        {/* Optional Section 2: Weekly Reflection */}
+        {hasReflection && report.weeklyReflection ? (
+          <section className="print-break-avoid space-y-3">
+            <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-foreground print:text-zinc-900">
+              2. Weekly Reflection &amp; Learning Summary
+            </h3>
+            <div className="space-y-3 rounded-lg border border-border bg-subtle/20 p-4 text-xs print:rounded-none print:border-zinc-300 print:bg-white">
+              {report.weeklyReflection.key_learnings.trim() ? (
+                <div className="space-y-1">
+                  <p className="font-semibold uppercase tracking-[0.05em] text-muted-foreground print:text-zinc-700">
+                    Key Learnings &amp; Accomplishments
+                  </p>
+                  <p className="whitespace-pre-line [overflow-wrap:anywhere] leading-relaxed text-foreground print:text-zinc-900">
+                    {report.weeklyReflection.key_learnings}
+                  </p>
+                </div>
+              ) : null}
+              {report.weeklyReflection.challenges.trim() ? (
+                <div className="space-y-1">
+                  <p className="font-semibold uppercase tracking-[0.05em] text-muted-foreground print:text-zinc-700">
+                    Challenges Encountered
+                  </p>
+                  <p className="whitespace-pre-line [overflow-wrap:anywhere] leading-relaxed text-foreground print:text-zinc-900">
+                    {report.weeklyReflection.challenges}
+                  </p>
+                </div>
+              ) : null}
+              {report.weeklyReflection.next_steps.trim() ? (
+                <div className="space-y-1">
+                  <p className="font-semibold uppercase tracking-[0.05em] text-muted-foreground print:text-zinc-700">
+                    Plan for Next Week
+                  </p>
+                  <p className="whitespace-pre-line [overflow-wrap:anywhere] leading-relaxed text-foreground print:text-zinc-900">
+                    {report.weeklyReflection.next_steps}
+                  </p>
+                </div>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
+
+        {/* Photo Appendix */}
         <section className="space-y-4">
           <div className="flex items-baseline justify-between gap-2">
             <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-foreground print:text-zinc-900">
-              2. Photo Documentation Appendix
+              {photoSectionNumber}. Photo Documentation Appendix
             </h3>
             <span className="shrink-0 whitespace-nowrap font-mono text-xs text-muted-foreground tabular-nums print:text-zinc-600">
               {report.totalPhotos} photo{report.totalPhotos === 1 ? "" : "s"}
@@ -319,7 +400,11 @@ export function PrintableReport({
             are accurate records of rendered internship hours.
           </p>
 
-          <div className="mt-8 grid grid-cols-1 gap-8 sm:grid-cols-2 print:grid-cols-2">
+          <div
+            className={`mt-8 grid grid-cols-1 gap-8 ${
+              adviserName ? "sm:grid-cols-3 print:grid-cols-3" : "sm:grid-cols-2 print:grid-cols-2"
+            }`}
+          >
             <div>
               <p className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-muted-foreground print:text-zinc-600">
                 Prepared by
@@ -331,12 +416,16 @@ export function PrintableReport({
                   : report.subjectName}
               </p>
               <p className="text-xs text-muted-foreground print:text-zinc-600">
-                {showAuthorColumn ? "OJT Team" : "OJT Intern"}
+                {showAuthorColumn
+                  ? "OJT Team"
+                  : programSection
+                    ? `OJT Intern · ${programSection}`
+                    : "OJT Intern"}
               </p>
               <div className="mt-2 flex items-end gap-2 font-mono text-xs text-muted-foreground print:text-zinc-600">
                 <span>Date:</span>
                 <span
-                  className="mb-0.5 inline-block w-36 border-b border-foreground/35 print:border-zinc-700"
+                  className="mb-0.5 inline-block w-32 border-b border-foreground/35 print:border-zinc-700"
                   aria-hidden="true"
                 />
               </div>
@@ -358,11 +447,33 @@ export function PrintableReport({
               <div className="mt-2 flex items-end gap-2 font-mono text-xs text-muted-foreground print:text-zinc-600">
                 <span>Date:</span>
                 <span
-                  className="mb-0.5 inline-block w-36 border-b border-foreground/35 print:border-zinc-700"
+                  className="mb-0.5 inline-block w-32 border-b border-foreground/35 print:border-zinc-700"
                   aria-hidden="true"
                 />
               </div>
             </div>
+
+            {adviserName ? (
+              <div>
+                <p className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-muted-foreground print:text-zinc-600">
+                  Noted by
+                </p>
+                <div className="mt-10 border-b border-foreground/35 print:border-zinc-700" />
+                <p className="mt-2 text-sm font-semibold text-foreground print:text-zinc-950">
+                  {adviserName}
+                </p>
+                <p className="text-xs text-muted-foreground print:text-zinc-600">
+                  {schoolName ? `OJT Adviser · ${schoolName}` : "School OJT Adviser"}
+                </p>
+                <div className="mt-2 flex items-end gap-2 font-mono text-xs text-muted-foreground print:text-zinc-600">
+                  <span>Date:</span>
+                  <span
+                    className="mb-0.5 inline-block w-32 border-b border-foreground/35 print:border-zinc-700"
+                    aria-hidden="true"
+                  />
+                </div>
+              </div>
+            ) : null}
           </div>
         </footer>
       </article>

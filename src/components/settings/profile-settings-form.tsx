@@ -16,6 +16,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AvatarUploader } from "@/components/settings/avatar-uploader";
+import { PracticumFields } from "@/components/settings/practicum-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,6 +33,10 @@ interface ProfileSettingsFormProps {
   initialFullName: string;
   initialHeadline?: string;
   initialBio?: string;
+  initialSchoolName?: string;
+  initialProgramSection?: string;
+  initialStudentId?: string;
+  initialAdviserName?: string;
   initialOjtStartDate: string | null;
   initialRequiredHours: number;
   avatarUrl?: string | null;
@@ -44,6 +49,10 @@ export function ProfileSettingsForm({
   initialFullName,
   initialHeadline = "",
   initialBio = "",
+  initialSchoolName = "",
+  initialProgramSection = "",
+  initialStudentId = "",
+  initialAdviserName = "",
   initialOjtStartDate,
   initialRequiredHours,
   avatarUrl,
@@ -54,6 +63,10 @@ export function ProfileSettingsForm({
   const [fullName, setFullName] = useState(initialFullName);
   const [headline, setHeadline] = useState(initialHeadline);
   const [bio, setBio] = useState(initialBio);
+  const [schoolName, setSchoolName] = useState(initialSchoolName);
+  const [programSection, setProgramSection] = useState(initialProgramSection);
+  const [studentId, setStudentId] = useState(initialStudentId);
+  const [adviserName, setAdviserName] = useState(initialAdviserName);
   const [ojtStartDate, setOjtStartDate] = useState(initialOjtStartDate ?? "");
   const [requiredHours, setRequiredHours] = useState(
     String(initialRequiredHours),
@@ -64,6 +77,10 @@ export function ProfileSettingsForm({
     fullName: initialFullName,
     headline: initialHeadline,
     bio: initialBio,
+    schoolName: initialSchoolName,
+    programSection: initialProgramSection,
+    studentId: initialStudentId,
+    adviserName: initialAdviserName,
     ojtStartDate: initialOjtStartDate ?? "",
     requiredHours: String(initialRequiredHours),
   }));
@@ -74,6 +91,10 @@ export function ProfileSettingsForm({
     fullName.trim() !== savedSnapshot.fullName.trim() ||
     headline.trim() !== savedSnapshot.headline.trim() ||
     bio.trim() !== savedSnapshot.bio.trim() ||
+    schoolName.trim() !== savedSnapshot.schoolName.trim() ||
+    programSection.trim() !== savedSnapshot.programSection.trim() ||
+    studentId.trim() !== savedSnapshot.studentId.trim() ||
+    adviserName.trim() !== savedSnapshot.adviserName.trim() ||
     ojtStartDate !== savedSnapshot.ojtStartDate ||
     requiredHours !== savedSnapshot.requiredHours;
 
@@ -104,6 +125,10 @@ export function ProfileSettingsForm({
           fullName: fullName.trim(),
           headline: headline.trim(),
           bio: bio.trim(),
+          schoolName: schoolName.trim(),
+          programSection: programSection.trim(),
+          studentId: studentId.trim(),
+          adviserName: adviserName.trim(),
           ojtStartDate: ojtStartDate || null,
           requiredHours: Number(requiredHours),
         }),
@@ -120,6 +145,10 @@ export function ProfileSettingsForm({
         fullName: fullName.trim(),
         headline: headline.trim(),
         bio: bio.trim(),
+        schoolName: schoolName.trim(),
+        programSection: programSection.trim(),
+        studentId: studentId.trim(),
+        adviserName: adviserName.trim(),
         ojtStartDate,
         requiredHours,
       });
@@ -295,6 +324,20 @@ export function ProfileSettingsForm({
               </span>
             </div>
           </div>
+
+          <PracticumFields
+            schoolName={schoolName}
+            programSection={programSection}
+            studentId={studentId}
+            adviserName={adviserName}
+            onChange={(field, value) => {
+              setStatusMessage("");
+              if (field === "schoolName") setSchoolName(value);
+              else if (field === "programSection") setProgramSection(value);
+              else if (field === "studentId") setStudentId(value);
+              else setAdviserName(value);
+            }}
+          />
         </div>
 
         <div className="flex flex-col-reverse gap-2.5 border-t border-border bg-subtle/35 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5">

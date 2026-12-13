@@ -29,7 +29,16 @@ function extractAvatarUrl(user: User): string | null {
 }
 
 const PROFILE_COLUMNS =
+  "id, full_name, avatar_url, headline, bio, school_name, program_section, student_id, adviser_name, role, ojt_start_date, required_hours, ui_preferences, created_at";
+const LEGACY_PROFILE_COLUMNS =
   "id, full_name, avatar_url, headline, bio, role, ojt_start_date, required_hours, ui_preferences, created_at";
+
+const EMPTY_PRACTICUM = {
+  school_name: "",
+  program_section: "",
+  student_id: "",
+  adviser_name: "",
+} as const;
 
 export async function completeInviteOnboarding(
   user: User,
@@ -37,11 +46,25 @@ export async function completeInviteOnboarding(
 ): Promise<OnboardingResult> {
   const admin = createAdminSupabaseClient();
 
-  const { data: existingProfile, error: existingErr } = await admin
+  let existingProfile: ProfileRow | null = null;
+  let existingErr: { code?: string; message: string } | null = null;
+  const existingPrimary = await admin
     .from("profiles")
     .select(PROFILE_COLUMNS)
     .eq("id", user.id)
     .maybeSingle();
+  if (existingPrimary.error?.code === "42703") {
+    const legacy = await admin
+      .from("profiles")
+      .select(LEGACY_PROFILE_COLUMNS)
+      .eq("id", user.id)
+      .maybeSingle();
+    existingProfile = legacy.data ? { ...legacy.data, ...EMPTY_PRACTICUM } : null;
+    existingErr = legacy.error;
+  } else {
+    existingProfile = existingPrimary.data;
+    existingErr = existingPrimary.error;
+  }
 
   if (existingErr) {
     console.error("Failed to check existing profile:", existingErr.message);
@@ -112,7 +135,9 @@ export async function completeInviteOnboarding(
   const assignedRole: ProfileRole =
     (existingCount ?? 0) === 0 ? "admin" : "member";
 
-  const { data: createdProfile, error: insertErr } = await admin
+  let createdProfile: ProfileRow | null = null;
+  let insertErr: { code?: string; message: string } | null = null;
+  const insertPrimary = await admin
     .from("profiles")
     .insert({
       id: user.id,
@@ -125,14 +150,37 @@ export async function completeInviteOnboarding(
     })
     .select(PROFILE_COLUMNS)
     .single();
+  if (insertPrimary.error?.code === "42703") {
+    const legacyInsert = await admin
+      .from("profiles")
+      .select(LEGACY_PROFILE_COLUMNS)
+      .eq("id", user.id)
+      .maybeSingle();
+    createdProfile = legacyInsert.data
+      ? { ...legacyInsert.data, ...EMPTY_PRACTICUM }
+      : null;
+    insertErr = legacyInsert.error;
+  } else {
+    createdProfile = insertPrimary.data;
+    insertErr = insertPrimary.error;
+  }
 
   if (insertErr || !createdProfile) {
     if (insertErr?.code === "23505") {
-      const { data: racedProfile } = await admin
+      const racedPrimary = await admin
         .from("profiles")
         .select(PROFILE_COLUMNS)
         .eq("id", user.id)
         .maybeSingle();
+      const racedProfile: ProfileRow | null =
+        racedPrimary.error?.code === "42703"
+          ? await admin
+              .from("profiles")
+              .select(LEGACY_PROFILE_COLUMNS)
+              .eq("id", user.id)
+              .maybeSingle()
+              .then((r) => (r.data ? { ...r.data, ...EMPTY_PRACTICUM } : null))
+          : racedPrimary.data;
       if (racedProfile) {
         return { status: 200, alreadyMember: true, profile: racedProfile };
       }

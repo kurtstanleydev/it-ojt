@@ -60,6 +60,26 @@ export const updateProfileSchema = z.object({
     .trim()
     .max(300, "Bio must be 300 characters or fewer.")
     .optional(),
+  schoolName: z
+    .string()
+    .trim()
+    .max(120, "School name must be 120 characters or fewer.")
+    .optional(),
+  programSection: z
+    .string()
+    .trim()
+    .max(80, "Program / section must be 80 characters or fewer.")
+    .optional(),
+  studentId: z
+    .string()
+    .trim()
+    .max(40, "Student ID must be 40 characters or fewer.")
+    .optional(),
+  adviserName: z
+    .string()
+    .trim()
+    .max(100, "OJT adviser name must be 100 characters or fewer.")
+    .optional(),
   ojtStartDate: optionalDateSchema,
   requiredHours: z.preprocess(
     parseStrictNumber,

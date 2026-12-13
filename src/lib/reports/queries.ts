@@ -1,6 +1,11 @@
 import "server-only";
 import { getAuthUserAndProfile } from "@/lib/auth/session";
+import { normalizeDayStatus } from "@/lib/daily-log/constants";
 import { presignPhotoReadBatch } from "@/lib/r2/presign";
+import {
+  getWeeklyReflectionForUser,
+  type WeeklyReflectionRecord,
+} from "@/lib/reports/weekly-reflection-service";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getIsoWeekBounds, getOjtWeekNumber, getTodayInManila } from "@/lib/time";
 import {
@@ -47,6 +52,12 @@ export interface ReportPageData {
   ojtWeekNumber: number | null;
   subjectName: string;
   subjectOjtStartDate: string | null;
+  subjectSchoolName: string;
+  subjectProgramSection: string;
+  subjectStudentId: string;
+  subjectAdviserName: string;
+  weeklyReflection: WeeklyReflectionRecord | null;
+  isoWeekStart: string | null;
   progress: OjtProgressSummary;
   periodRenderedHours: number;
   totalPhotos: number;
@@ -97,6 +108,7 @@ export async function getReportPageData(params: {
   const supabase = await createServerSupabaseClient();
 
   async function fetchAllLogs() {
+    let useLegacy = false;
     const rows: Array<{
       id: string;
       user_id: string;
@@ -105,35 +117,36 @@ export async function getReportPageData(params: {
       time_out: string | null;
       break_minutes: number;
       rendered_hours: number;
+      day_status?: string;
       summary: string;
     }> = [];
     for (let from = 0; ; from += POSTGREST_PAGE_SIZE) {
-      let query = supabase
-        .from("daily_logs")
-        .select(
+      const cols = useLegacy
+        ? "id, user_id, log_date, time_in, time_out, break_minutes, rendered_hours, summary"
+        : "id, user_id, log_date, time_in, time_out, break_minutes, rendered_hours, day_status, summary";
+      const build = (c: string) => {
+        let query = supabase
+          .from("daily_logs")
+          .select(c)
+          .order("log_date", { ascending: true });
+        if (queryBounds.dateFrom) query = query.gte("log_date", queryBounds.dateFrom);
+        if (queryBounds.dateTo) query = query.lte("log_date", queryBounds.dateTo);
+        if (filteredUserId) query = query.eq("user_id", filteredUserId);
+        else query = query.order("id", { ascending: true });
+        return query.range(from, from + POSTGREST_PAGE_SIZE - 1);
+      };
+      let res = await build(cols);
+      if (!useLegacy && res.error?.code === "42703") {
+        useLegacy = true;
+        res = await build(
           "id, user_id, log_date, time_in, time_out, break_minutes, rendered_hours, summary",
-        )
-        .order("log_date", { ascending: true });
-      if (queryBounds.dateFrom) {
-        query = query.gte("log_date", queryBounds.dateFrom);
+        );
       }
-      if (queryBounds.dateTo) {
-        query = query.lte("log_date", queryBounds.dateTo);
-      }
-      if (filteredUserId) {
-        query = query.eq("user_id", filteredUserId);
-      } else {
-        query = query.order("id", { ascending: true });
-      }
-      const { data, error } = await query.range(
-        from,
-        from + POSTGREST_PAGE_SIZE - 1,
-      );
-      if (error) {
-        console.error("Failed to fetch report logs:", error.message);
+      if (res.error) {
+        console.error("Failed to fetch report logs:", res.error.message);
         break;
       }
-      const batch = data ?? [];
+      const batch = (res.data ?? []) as unknown as typeof rows;
       rows.push(...batch);
       if (batch.length < POSTGREST_PAGE_SIZE) {
         break;
@@ -217,6 +230,10 @@ export async function getReportPageData(params: {
     id: currentProfile.id,
     full_name: currentProfile.full_name,
     role: currentProfile.role,
+    school_name: currentProfile.school_name,
+    program_section: currentProfile.program_section,
+    student_id: currentProfile.student_id,
+    adviser_name: currentProfile.adviser_name,
     ojt_start_date: currentProfile.ojt_start_date,
     required_hours: Number(currentProfile.required_hours),
   };
@@ -226,10 +243,17 @@ export async function getReportPageData(params: {
   const matchedMember = filteredUserId ? memberById.get(filteredUserId) ?? null : null;
   const activeMemberId = scope === "team" && matchedMember ? matchedMember.id : null;
   const subjectProfile = matchedMember ?? selfMember;
-  const totalHours =
+  const isSingleSubject = scope === "mine" || Boolean(activeMemberId);
+  const isoWeekStart = mode === "week" ? queryBounds.dateFrom : null;
+
+  const [totalHours, weeklyReflection] = await Promise.all([
     progressTargetUserId === subjectProfile.id
-      ? queriedHours
-      : await getInternTotalRenderedHours(subjectProfile.id);
+      ? Promise.resolve(queriedHours)
+      : getInternTotalRenderedHours(subjectProfile.id),
+    isSingleSubject && isoWeekStart
+      ? getWeeklyReflectionForUser(subjectProfile.id, isoWeekStart)
+      : Promise.resolve(null),
+  ]);
 
   const progress = summarizeOjtProgress(
     totalHours,
@@ -263,6 +287,7 @@ export async function getReportPageData(params: {
     existing.push({
       ...row,
       rendered_hours: hrs,
+      day_status: normalizeDayStatus(row.day_status),
       authorName: memberById.get(row.user_id)?.full_name ?? "Intern",
     });
     logsByDate.set(row.log_date, existing);
@@ -353,6 +378,12 @@ export async function getReportPageData(params: {
     ojtWeekNumber,
     subjectName,
     subjectOjtStartDate: subjectProfile.ojt_start_date,
+    subjectSchoolName: isSingleSubject ? (subjectProfile.school_name ?? "") : "",
+    subjectProgramSection: isSingleSubject ? (subjectProfile.program_section ?? "") : "",
+    subjectStudentId: isSingleSubject ? (subjectProfile.student_id ?? "") : "",
+    subjectAdviserName: isSingleSubject ? (subjectProfile.adviser_name ?? "") : "",
+    weeklyReflection,
+    isoWeekStart,
     progress,
     periodRenderedHours: Math.round(periodRenderedHours * 100) / 100,
     totalPhotos: allPhotos.length,

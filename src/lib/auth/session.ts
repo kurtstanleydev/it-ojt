@@ -10,11 +10,20 @@ import type { Database } from "@/types/database.types";
 export type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
 
 const PROFILE_COLUMNS =
+  "id, full_name, avatar_url, headline, bio, school_name, program_section, student_id, adviser_name, role, ojt_start_date, required_hours, ui_preferences, created_at" as const;
+const PREV_PROFILE_COLUMNS =
   "id, full_name, avatar_url, headline, bio, role, ojt_start_date, required_hours, ui_preferences, created_at" as const;
 const LEGACY_PROFILE_COLUMNS =
   "id, full_name, avatar_url, role, ojt_start_date, required_hours, ui_preferences, created_at" as const;
 const MINIMAL_PROFILE_COLUMNS =
   "id, full_name, avatar_url, role, ojt_start_date, required_hours, created_at" as const;
+
+const EMPTY_PRACTICUM_FIELDS = {
+  school_name: "",
+  program_section: "",
+  student_id: "",
+  adviser_name: "",
+} as const;
 
 export interface AuthenticatedUser {
   id: string;
@@ -75,7 +84,28 @@ export const getAuthUserAndProfile = cache(async (): Promise<AuthState> => {
     .maybeSingle();
 
   if (error?.code === "42703") {
-    // Graceful fallback if headline/bio or ui_preferences migrations are not yet applied.
+    // Graceful fallback if practicum, headline/bio, or ui_preferences migrations are not yet applied.
+    const { data: prevProfile, error: prevError } = await supabase
+      .from("profiles")
+      .select(PREV_PROFILE_COLUMNS)
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (!prevError) {
+      return {
+        user,
+        profile: prevProfile
+          ? { ...prevProfile, ...EMPTY_PRACTICUM_FIELDS }
+          : null,
+        profileError: false,
+      };
+    }
+
+    if (prevError.code !== "42703") {
+      console.error("Failed to load user profile:", prevError.message);
+      return { user, profile: null, profileError: true };
+    }
+
     const { data: legacyProfile, error: legacyError } = await supabase
       .from("profiles")
       .select(LEGACY_PROFILE_COLUMNS)
@@ -101,6 +131,7 @@ export const getAuthUserAndProfile = cache(async (): Promise<AuthState> => {
               ...minimalProfile,
               headline: "",
               bio: "",
+              ...EMPTY_PRACTICUM_FIELDS,
               ui_preferences: {},
             }
           : null,
@@ -116,7 +147,7 @@ export const getAuthUserAndProfile = cache(async (): Promise<AuthState> => {
     return {
       user,
       profile: legacyProfile
-        ? { ...legacyProfile, headline: "", bio: "" }
+        ? { ...legacyProfile, headline: "", bio: "", ...EMPTY_PRACTICUM_FIELDS }
         : null,
       profileError: false,
     };

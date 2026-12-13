@@ -2,6 +2,7 @@ export interface CsvDtrRow {
   date: string;
   authorName?: string;
   ojtWeekLabel: string;
+  status?: string;
   timeIn: string;
   timeOut: string;
   breakMinutes: number | null;
@@ -38,11 +39,13 @@ export function buildDtrCsv(input: {
   totalPhotos: number;
 }): string {
   const { rows, includeAuthor, totalHours, totalPhotos } = input;
+  const includeStatus = rows.some((row) => Boolean(row.status));
   const headers = includeAuthor
     ? [
         "Date",
         "Intern",
         "OJT Week",
+        ...(includeStatus ? ["Status"] : []),
         "Time In",
         "Time Out",
         "Break (min)",
@@ -53,6 +56,7 @@ export function buildDtrCsv(input: {
     : [
         "Date",
         "OJT Week",
+        ...(includeStatus ? ["Status"] : []),
         "Time In",
         "Time Out",
         "Break (min)",
@@ -69,6 +73,7 @@ export function buildDtrCsv(input: {
           row.date,
           row.authorName ?? "",
           row.ojtWeekLabel,
+          ...(includeStatus ? [row.status ?? "On-site"] : []),
           row.timeIn,
           row.timeOut,
           row.breakMinutes ?? "",
@@ -79,6 +84,7 @@ export function buildDtrCsv(input: {
       : [
           row.date,
           row.ojtWeekLabel,
+          ...(includeStatus ? [row.status ?? "On-site"] : []),
           row.timeIn,
           row.timeOut,
           row.breakMinutes ?? "",
@@ -94,6 +100,7 @@ export function buildDtrCsv(input: {
         "TOTAL",
         "",
         "",
+        ...(includeStatus ? [""] : []),
         "",
         "",
         "",
@@ -104,6 +111,7 @@ export function buildDtrCsv(input: {
     : [
         "TOTAL",
         "",
+        ...(includeStatus ? [""] : []),
         "",
         "",
         "",
