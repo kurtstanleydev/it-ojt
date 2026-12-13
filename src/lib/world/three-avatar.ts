@@ -896,8 +896,8 @@ export function createThreeAvatarRig(
         rightArmPivot.rotation.z = -0.06;
         leftArmPivot.rotation.x = -1.12;
         leftArmPivot.rotation.z = -0.18;
-      } else if (w.kind === "jabili-kiosk") {
-        // Self-Order Rush: brisk touchscreen tapping left/center/right across twin kiosks!
+      } else if (w.kind === "jabili-kiosk" || w.kind === "sev-cliqq") {
+        // Touchscreen Self-Order / CLiQQ Rush: brisk tapping left/center/right across screen!
         const tap = Math.max(0, Math.min(1, p));
         const tapL = w.side === -1 || w.side === 0 ? tap : 0;
         const tapR = w.side === 1 || w.side === 0 ? tap : 0;
@@ -909,8 +909,8 @@ export function createThreeAvatarRig(
         rightArmPivot.rotation.x = -0.78 - tapR * 0.96;
         leftArmPivot.rotation.z = 0.22 - tapL * 0.16;
         rightArmPivot.rotation.z = -0.22 + tapR * 0.16;
-      } else if (w.kind === "jabili-tray") {
-        // Tray Balance Delivery: both arms extended forward cradling the loaded red Jabili feast tray!
+      } else if (w.kind === "jabili-tray" || w.kind === "sev-restock") {
+        // Tray Balance Delivery / Midnight Chiller Crate Balance: both arms forward cradling load!
         const sway = Math.max(-1, Math.min(1, p));
         const step = poseOpts.reducedMotion ? 0 : Math.sin(poseOpts.nowSec * 5.2) * 0.22;
         bodyGroup.position.set(0, Math.abs(step) * 0.08, 0);
@@ -921,6 +921,52 @@ export function createThreeAvatarRig(
         rightArmPivot.rotation.x = -Math.PI * 0.5;
         leftArmPivot.rotation.z = 0;
         rightArmPivot.rotation.z = 0;
+      } else if (w.kind === "sev-slurpee") {
+        // Slurpee Mountain Swirl: right hand pulls freeze lever down while left hand steadies cup!
+        const fill = Math.max(0, Math.min(1, p));
+        bodyGroup.position.set(0, 0, 0);
+        bodyGroup.rotation.x = 0.06 + fill * 0.08;
+        leftLegPivot.rotation.x = 0;
+        rightLegPivot.rotation.x = 0;
+        rightArmPivot.rotation.x = -1.55 + fill * 0.45;
+        rightArmPivot.rotation.z = -0.06;
+        leftArmPivot.rotation.x = -1.18;
+        leftArmPivot.rotation.z = -0.14;
+      } else if (w.kind === "sev-siopao") {
+        // Siopao Steamer Grab: left hand reaches with tongs to lift hot stamped bun from steamer!
+        const lift = Math.max(0, Math.min(1, p));
+        bodyGroup.position.set(0, lift * 0.05, 0);
+        bodyGroup.rotation.x = 0.08 - lift * 0.06;
+        leftLegPivot.rotation.x = -0.08;
+        rightLegPivot.rotation.x = 0.08;
+        leftArmPivot.rotation.x = -1.16 - lift * 0.68;
+        leftArmPivot.rotation.z = 0.12;
+        rightArmPivot.rotation.x = -0.85 - lift * 0.25;
+        rightArmPivot.rotation.z = -0.14;
+      } else if (w.kind === "sev-citycafe") {
+        // City Café Foam Froth: rhythmic steam frothing with steady pitcher hand!
+        const steam = Math.max(0, Math.min(1, w.intensity));
+        const pulse = poseOpts.reducedMotion ? 0 : Math.sin(p * Math.PI * 2) * 0.16 * steam;
+        bodyGroup.position.set(0, Math.abs(pulse) * 0.18, 0);
+        bodyGroup.rotation.x = 0.07;
+        leftLegPivot.rotation.x = 0;
+        rightLegPivot.rotation.x = 0;
+        leftArmPivot.rotation.x = -1.16 - steam * 0.24;
+        leftArmPivot.rotation.z = -0.12;
+        rightArmPivot.rotation.x = -1.28 + pulse;
+        rightArmPivot.rotation.z = 0.1;
+      } else if (w.kind === "sev-checkout") {
+        // Barcode Scanner Rush: brisk wrist-sweep scanning items across laser window!
+        const sweep = Math.max(0, Math.min(1, p));
+        bodyGroup.position.set(0, sweep * 0.035, 0);
+        bodyGroup.rotation.x = 0.06;
+        bodyGroup.rotation.y = -w.side * sweep * 0.22;
+        leftLegPivot.rotation.x = 0;
+        rightLegPivot.rotation.x = 0;
+        rightArmPivot.rotation.x = -1.12 - sweep * 0.36;
+        rightArmPivot.rotation.z = w.side * 0.36;
+        leftArmPivot.rotation.x = -0.88 - sweep * 0.28;
+        leftArmPivot.rotation.z = 0.16;
       } else if (w.kind === "jabili-mascot") {
         // Jabili Bee Dance-Off: joyful synchronized waves & happy jump alongside the 3D mascot!
         const d = Math.max(0, Math.min(1, p));

@@ -540,7 +540,7 @@ export function startThreeOfficeEngine(options: {
   }
 
   function mountWorkoutHandProps(
-    kind: "dumbbells" | "gloves" | "spatulas" | "tongs" | "tray",
+    kind: "dumbbells" | "gloves" | "spatulas" | "tongs" | "tray" | "scanner" | "crate",
   ) {
     clearWorkoutHandProps();
     const rig = getOrCreateRig(currentUser.id, state.selfStyle);
@@ -601,7 +601,7 @@ export function startThreeOfficeEngine(options: {
           prong.rotation.y = ox < 0 ? -0.1 : 0.1;
           g.add(prong);
         }
-      } else {
+      } else if (kind === "tray") {
         // Upright Red Jabili Feast Tray cradled cleanly in front of BOTH extended hands!
         g.rotation.x = Math.PI * 0.5;
         g.position.set(-0.319, -0.16, 0.04);
@@ -626,6 +626,42 @@ export function startThreeOfficeEngine(options: {
         const drink = new three.Mesh(new three.CylinderGeometry(0.055, 0.042, 0.18, 10), redM);
         drink.position.set(0.14, 0.11, -0.1);
         g.add(drink);
+      } else if (kind === "scanner") {
+        // Handheld 24/7 Barcode Scanner with Glowing Red Laser Head!
+        const darkM = new three.MeshLambertMaterial({ color: "#1E293B" });
+        const grip = new three.Mesh(new three.BoxGeometry(0.055, 0.13, 0.055), darkM);
+        g.add(grip);
+        const head = new three.Mesh(new three.BoxGeometry(0.072, 0.065, 0.14), darkM);
+        head.position.set(0, 0.05, 0.06);
+        g.add(head);
+        const laser = new three.Mesh(
+          new three.BoxGeometry(0.054, 0.025, 0.02),
+          new three.MeshBasicMaterial({ color: "#FF1E2D" }),
+        );
+        laser.position.set(0, 0.045, 0.135);
+        g.add(laser);
+      } else {
+        // Upright Seven Evelyn Green Cold-Beverage Crate cradled cleanly across BOTH extended hands!
+        g.rotation.x = Math.PI * 0.5;
+        g.position.set(-0.319, -0.16, 0.04);
+        const greenM = new three.MeshLambertMaterial({ color: "#008163" });
+        const orangeM = new three.MeshLambertMaterial({ color: "#F97316" });
+        const crate = new three.Mesh(new three.BoxGeometry(0.52, 0.18, 0.36), greenM);
+        crate.position.y = 0.09;
+        g.add(crate);
+        const rim = new three.Mesh(new three.BoxGeometry(0.54, 0.035, 0.38), orangeM);
+        rim.position.y = 0.185;
+        g.add(rim);
+        const bGeo = new three.CylinderGeometry(0.046, 0.046, 0.22, 8);
+        const bColors = ["#38BDF8", "#EF4444", "#22C55E", "#FACC15", "#0EA5E9", "#F97316"];
+        for (let i = 0; i < 6; i += 1) {
+          const bottle = new three.Mesh(
+            bGeo,
+            new three.MeshLambertMaterial({ color: bColors[i]! }),
+          );
+          bottle.position.set(-0.14 + (i % 3) * 0.14, 0.21, i < 3 ? -0.07 : 0.07);
+          g.add(bottle);
+        }
       }
       return g;
     };
@@ -634,7 +670,7 @@ export function startThreeOfficeEngine(options: {
       rig.leftHandMount.add(workoutLeftProp);
       return;
     }
-    if (kind === "tray") {
+    if (kind === "tray" || kind === "scanner" || kind === "crate") {
       workoutRightProp = buildProp();
       rig.rightHandMount.add(workoutRightProp);
       return;
@@ -890,10 +926,14 @@ export function startThreeOfficeEngine(options: {
         mountWorkoutHandProps("gloves");
       } else if (station.minigameId === "jabili-burger") {
         mountWorkoutHandProps("spatulas");
-      } else if (station.minigameId === "jabili-fryer") {
+      } else if (station.minigameId === "jabili-fryer" || station.minigameId === "sev-siopao") {
         mountWorkoutHandProps("tongs");
       } else if (station.minigameId === "jabili-tray") {
         mountWorkoutHandProps("tray");
+      } else if (station.minigameId === "sev-checkout") {
+        mountWorkoutHandProps("scanner");
+      } else if (station.minigameId === "sev-restock") {
+        mountWorkoutHandProps("crate");
       }
       state.onStartGymMinigame?.(station.minigameId);
       return;
@@ -951,7 +991,9 @@ export function startThreeOfficeEngine(options: {
             ? "Awesome form! Keep crushing it!"
             : activeInterior.shopId === "jabili"
               ? "Bida ang saya! Enjoy your hot Jabili meal!"
-              : "Enjoy! Come back anytime!";
+              : activeInterior.shopId === "seven-evelyn"
+                ? "Thank you po! Open 24/7 whenever you need fuel!"
+                : "Enjoy! Come back anytime!";
         keeperChatExpiresAt = Date.now() + 4200;
       }
       activeShowcase = {

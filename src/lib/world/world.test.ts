@@ -9,6 +9,7 @@ import {
   JABILI_MINIGAME_LIST,
   releaseGymHold,
   scoreSweetSpot,
+  SEVEN_EVELYN_MINIGAME_LIST,
   stepGymSim,
 } from "@/lib/world/gym-minigames";
 import {
@@ -24,6 +25,10 @@ import {
   buildMobyGymLayoutData,
   MOBY_GYM_META,
 } from "@/lib/world/interiors/moby-gym";
+import {
+  buildSevenEvelynLayoutData,
+  SEVEN_EVELYN_META,
+} from "@/lib/world/interiors/seven-evelyn";
 import {
   AVATAR_RADIUS,
   buildDeskSlots,
@@ -41,6 +46,7 @@ import {
   pickOjtFortune,
   resolveAvatarMovement,
   resolveInteriorMovement,
+  SEVEN_EVELYN_INTERIOR_BOUNDS,
   SHOP_INTERIOR_BOUNDS,
   SHOP_INTERIOR_WORLD_BOUNDS,
   toInteriorWorldBounds,
@@ -454,5 +460,106 @@ describe("world Manila sky phases", () => {
     }
     expect(gravyDone.finished?.rank).toBe("S");
     expect(gravyDone.finished?.summary).toContain("saucers");
+  });
+
+  it("validates expanded Seven Evelyn hitboxes, unobstructed aisles/stations, and mini-games", () => {
+    expect(SEVEN_EVELYN_META.title).toBe("Seven Evelyn");
+    expect(SEVEN_EVELYN_META.keeperName).toBe("Kuya Jun");
+
+    const { hitboxes, stations } = buildSevenEvelynLayoutData();
+    const grid = new SpatialHitboxGrid(
+      hitboxes,
+      toInteriorWorldBounds(SEVEN_EVELYN_INTERIOR_BOUNDS),
+      2.0,
+    );
+
+    // 11 interactive stations (6 mini-games + 3 dining/bar seats + counter + exit)
+    expect(stations).toHaveLength(11);
+    const minigameStations = stations.filter((s) => s.kind === "workout");
+    expect(minigameStations).toHaveLength(SEVEN_EVELYN_MINIGAME_LIST.length);
+    expect(stations.some((s) => s.label === "Slurpee Mountain Swirl")).toBe(true);
+    expect(stations.some((s) => s.label === "Siopao Steamer Grab")).toBe(true);
+    expect(stations.some((s) => s.label === "City Café Foam Froth")).toBe(true);
+    expect(stations.some((s) => s.label === "CLiQQ Bills & Load Rush")).toBe(true);
+    expect(stations.some((s) => s.label === "Barcode Scanner Rush")).toBe(true);
+    expect(stations.some((s) => s.label === "Midnight Chiller Balance")).toBe(true);
+
+    expect(
+      grid.overlapsCircle(
+        SEVEN_EVELYN_INTERIOR_BOUNDS.spawnX,
+        SEVEN_EVELYN_INTERIOR_BOUNDS.spawnZ,
+        0.36,
+      ),
+    ).toBe(false);
+    for (const st of stations) {
+      expect(
+        grid.overlapsCircle(st.interactX, st.interactZ, 0.36),
+        `Seven Evelyn station ${st.id} interact point overlaps hitbox`,
+      ).toBe(false);
+      if (st.unseatX !== undefined && st.unseatZ !== undefined) {
+        expect(
+          grid.overlapsCircle(st.unseatX, st.unseatZ, 0.36),
+          `Seven Evelyn station ${st.id} unseat point overlaps hitbox`,
+        ).toBe(false);
+      }
+      if (st.kind === "workout") {
+        const spec = getGymMinigameByStationId(st.id);
+        expect(spec?.id, `Missing mini-game spec for ${st.id}`).toBe(st.minigameId);
+        expect(spec?.shopId).toBe("seven-evelyn");
+      }
+    }
+
+    // Center convenience store boulevard from south entrance to north checkout counter is clear!
+    const boulevard = resolveInteriorMovement(
+      0,
+      4.5,
+      0,
+      -7.8,
+      grid,
+      0.36,
+      SEVEN_EVELYN_INTERIOR_BOUNDS,
+    );
+    expect(boulevard.z).toBeCloseTo(-3.3, 2);
+
+    // West snack aisle between Gondola A and Gondola B (x = -5.05) is cleanly walkable!
+    const aisleWalk = resolveInteriorMovement(
+      -5.05,
+      2.2,
+      0,
+      -4.6,
+      grid,
+      0.36,
+      SEVEN_EVELYN_INTERIOR_BOUNDS,
+    );
+    expect(aisleWalk.z).toBeCloseTo(-2.4, 2);
+
+    // Exit mat triggers cleanly at south doorway
+    expect(
+      isOnInteriorExitMat(
+        0,
+        SEVEN_EVELYN_INTERIOR_BOUNDS.exitThresholdZ + 0.05,
+        SEVEN_EVELYN_INTERIOR_BOUNDS,
+      ),
+    ).toBe(true);
+
+    // Simulate Slurpee Mountain Swirl (hold-release) & Barcode Scanner Rush (alternating-rhythm)
+    const slurpee = createGymSimState("sev-slurpee");
+    let slurpeeDone: ReturnType<typeof releaseGymHold> = {};
+    for (let i = 0; i < 5; i += 1) {
+      slurpee.holding = true;
+      slurpee.gauge = 0.8;
+      slurpeeDone = releaseGymHold(slurpee);
+    }
+    expect(slurpeeDone.finished?.rank).toBe("S");
+    expect(slurpeeDone.finished?.activityText).toContain("at Seven Evelyn");
+    expect(slurpeeDone.finished?.summary).toContain("cups");
+
+    const scan = createGymSimState("sev-checkout");
+    let scanDone: ReturnType<typeof applyGymAction> = {};
+    for (let i = 0; i < 10; i += 1) {
+      scanDone = applyGymAction(scan, i % 2 === 0 ? "left" : "right");
+    }
+    expect(scanDone.finished?.rank).toBe("S");
+    expect(scanDone.finished?.summary).toContain("scans");
   });
 });

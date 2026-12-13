@@ -1,6 +1,6 @@
 "use client";
 
-import { Award, Dumbbell, RotateCcw, UtensilsCrossed, X } from "lucide-react";
+import { Award, Dumbbell, RotateCcw, Store, UtensilsCrossed, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -141,8 +141,18 @@ export function WorldGymMinigameHud({
     spec.mechanic === "hold-release" ||
     spec.mechanic === "balance-hold";
 
-  const StationIcon = spec.shopId === "jabili" ? UtensilsCrossed : Dumbbell;
-  const iconAccent = spec.shopId === "jabili" ? "text-red-500" : "text-amber-500";
+  const StationIcon =
+    spec.shopId === "jabili"
+      ? UtensilsCrossed
+      : spec.shopId === "seven-evelyn"
+        ? Store
+        : Dumbbell;
+  const iconAccent =
+    spec.shopId === "jabili"
+      ? "text-red-500"
+      : spec.shopId === "seven-evelyn"
+        ? "text-orange-500"
+        : "text-amber-500";
 
   return (
     <div className="pointer-events-none absolute right-2.5 bottom-3 left-2.5 z-30 flex justify-center">
