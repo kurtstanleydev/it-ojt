@@ -539,7 +539,9 @@ export function startThreeOfficeEngine(options: {
     }
   }
 
-  function mountWorkoutHandProps(kind: "dumbbells" | "gloves") {
+  function mountWorkoutHandProps(
+    kind: "dumbbells" | "gloves" | "spatulas" | "tongs" | "tray",
+  ) {
     clearWorkoutHandProps();
     const rig = getOrCreateRig(currentUser.id, state.selfStyle);
     const buildProp = () => {
@@ -564,7 +566,7 @@ export function startThreeOfficeEngine(options: {
           ring.position.x = ox;
           g.add(ring);
         }
-      } else {
+      } else if (kind === "gloves") {
         const glove = new three.Mesh(
           new three.SphereGeometry(0.088, 10, 8),
           new three.MeshLambertMaterial({ color: "#DC2626" }),
@@ -577,9 +579,66 @@ export function startThreeOfficeEngine(options: {
         );
         wrist.position.y = 0.05;
         g.add(wrist);
+      } else if (kind === "spatulas") {
+        const handle = new three.Mesh(
+          new three.CylinderGeometry(0.016, 0.018, 0.22, 6),
+          new three.MeshLambertMaterial({ color: "#1E293B" }),
+        );
+        handle.rotation.x = Math.PI / 2;
+        handle.position.z = 0.08;
+        g.add(handle);
+        const blade = new three.Mesh(
+          new three.BoxGeometry(0.11, 0.014, 0.14),
+          new three.MeshLambertMaterial({ color: "#E2E8F0" }),
+        );
+        blade.position.z = 0.24;
+        g.add(blade);
+      } else if (kind === "tongs") {
+        const tongMat = new three.MeshLambertMaterial({ color: "#E2E8F0" });
+        for (const ox of [-0.022, 0.022]) {
+          const prong = new three.Mesh(new three.BoxGeometry(0.014, 0.018, 0.24), tongMat);
+          prong.position.set(ox, 0, 0.12);
+          prong.rotation.y = ox < 0 ? -0.1 : 0.1;
+          g.add(prong);
+        }
+      } else {
+        // Upright Red Jabili Feast Tray cradled cleanly in front of BOTH extended hands!
+        g.rotation.x = Math.PI * 0.5;
+        g.position.set(-0.319, -0.16, 0.04);
+        const redM = new three.MeshLambertMaterial({ color: "#E11D2E" });
+        const whiteM = new three.MeshLambertMaterial({ color: "#FFFFFF" });
+        const goldM = new three.MeshLambertMaterial({ color: "#D97706" });
+        const yellowM = new three.MeshLambertMaterial({ color: "#FACC15" });
+        const tray = new three.Mesh(new three.BoxGeometry(0.56, 0.035, 0.42), redM);
+        g.add(tray);
+        const bucket = new three.Mesh(new three.CylinderGeometry(0.11, 0.085, 0.19, 10), whiteM);
+        bucket.position.set(-0.11, 0.11, 0);
+        g.add(bucket);
+        const bBand = new three.Mesh(new three.CylinderGeometry(0.112, 0.095, 0.07, 10), redM);
+        bBand.position.set(-0.11, 0.12, 0);
+        g.add(bBand);
+        const chkn = new three.Mesh(new three.SphereGeometry(0.08, 8, 6), goldM);
+        chkn.position.set(-0.11, 0.22, 0);
+        g.add(chkn);
+        const spag = new three.Mesh(new three.CylinderGeometry(0.1, 0.07, 0.08, 10), yellowM);
+        spag.position.set(0.12, 0.06, 0.05);
+        g.add(spag);
+        const drink = new three.Mesh(new three.CylinderGeometry(0.055, 0.042, 0.18, 10), redM);
+        drink.position.set(0.14, 0.11, -0.1);
+        g.add(drink);
       }
       return g;
     };
+    if (kind === "tongs") {
+      workoutLeftProp = buildProp();
+      rig.leftHandMount.add(workoutLeftProp);
+      return;
+    }
+    if (kind === "tray") {
+      workoutRightProp = buildProp();
+      rig.rightHandMount.add(workoutRightProp);
+      return;
+    }
     workoutLeftProp = buildProp();
     workoutRightProp = buildProp();
     rig.leftHandMount.add(workoutLeftProp);
@@ -829,6 +888,12 @@ export function startThreeOfficeEngine(options: {
         mountWorkoutHandProps("dumbbells");
       } else if (station.minigameId === "boxing-bag") {
         mountWorkoutHandProps("gloves");
+      } else if (station.minigameId === "jabili-burger") {
+        mountWorkoutHandProps("spatulas");
+      } else if (station.minigameId === "jabili-fryer") {
+        mountWorkoutHandProps("tongs");
+      } else if (station.minigameId === "jabili-tray") {
+        mountWorkoutHandProps("tray");
       }
       state.onStartGymMinigame?.(station.minigameId);
       return;
@@ -884,7 +949,9 @@ export function startThreeOfficeEngine(options: {
         keeperChatText =
           activeInterior.shopId === "gym"
             ? "Awesome form! Keep crushing it!"
-            : "Enjoy! Come back anytime!";
+            : activeInterior.shopId === "jabili"
+              ? "Bida ang saya! Enjoy your hot Jabili meal!"
+              : "Enjoy! Come back anytime!";
         keeperChatExpiresAt = Date.now() + 4200;
       }
       activeShowcase = {

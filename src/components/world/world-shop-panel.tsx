@@ -8,7 +8,7 @@ import {
   UtensilsCrossed,
   X,
 } from "lucide-react";
-import { GYM_MINIGAME_LIST } from "@/lib/world/gym-minigames";
+import { getShopMinigames } from "@/lib/world/gym-minigames";
 import type {
   WorldEmoteId,
   WorldShopZoneId,
@@ -62,7 +62,8 @@ const SHOP_CONFIGS: Record<WorldShopZoneId, ShopConfig> = {
     title: "Jabili",
     badge: "Bida ang OJT",
     keeperName: "Chef Bee",
-    greeting: (name) => `Welcome in, ${name}! What can I serve you at the counter today?`,
+    greeting: (name) =>
+      `Welcome in, ${name}! Order fresh Chickenjoy below or jump right into our kitchen, gravy bar, kiosk & mascot mini-games!`,
     accentClass: "text-red-500",
     items: [
       {
@@ -71,6 +72,17 @@ const SHOP_CONFIGS: Record<WorldShopZoneId, ShopConfig> = {
         price: "PHP 165",
         speech: () => "2pc Chickenjoy + unli gravy secured!",
         activity: "ordered 2pc Chickenjoy at Jabili",
+        emote: "cheer",
+        sfx: "chime",
+        prop: "chicken-bucket",
+        anim: "present",
+      },
+      {
+        id: "bucket6",
+        label: "6pc Chickenjoy Bucket (Team Share)",
+        price: "PHP 449",
+        speech: () => "6pc Chickenjoy Bucket for the OJT squad!",
+        activity: "ordered a 6pc Chickenjoy Bucket at Jabili",
         emote: "cheer",
         sfx: "chime",
         prop: "chicken-bucket",
@@ -108,6 +120,17 @@ const SHOP_CONFIGS: Record<WorldShopZoneId, ShopConfig> = {
         sfx: "chime",
         prop: "burger",
         anim: "present",
+      },
+      {
+        id: "cokefloat",
+        label: "Coke Float (Sundae Swirl)",
+        price: "PHP 59",
+        speech: () => "Ice-cold Jabili Coke Float secured!",
+        activity: "grabbed a Coke Float at Jabili",
+        emote: "coffee",
+        sfx: "chime",
+        prop: "coke-float",
+        anim: "sip",
       },
     ],
   },
@@ -268,6 +291,7 @@ export function WorldShopPanel({
 }: WorldShopPanelProps) {
   const cfg = SHOP_CONFIGS[shopId];
   const cupName = misspellCupName(firstName);
+  const shopMinigames = getShopMinigames(shopId);
 
   const Icon =
     shopId === "jabili"
@@ -317,13 +341,13 @@ export function WorldShopPanel({
         </div>
 
         <div className="max-h-[70dvh] space-y-3 overflow-y-auto p-3.5">
-          {shopId === "gym" && onWalkToStation ? (
+          {shopMinigames.length > 0 && onWalkToStation ? (
             <div className="space-y-1.5">
               <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Equipment Mini-Games
+                {shopId === "gym" ? "Equipment Mini-Games" : "Interactive Stations"}
               </p>
               <div className="grid grid-cols-2 gap-1.5">
-                {GYM_MINIGAME_LIST.map((game) => (
+                {shopMinigames.map((game) => (
                   <button
                     key={game.id}
                     type="button"
@@ -347,9 +371,9 @@ export function WorldShopPanel({
           ) : null}
 
           <div className="space-y-1.5">
-            {shopId === "gym" ? (
+            {shopMinigames.length > 0 ? (
               <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Protein &amp; Juice Bar
+                {shopId === "gym" ? "Protein & Juice Bar" : "Counter Menu"}
               </p>
             ) : null}
             {cfg.items.map((item) => (

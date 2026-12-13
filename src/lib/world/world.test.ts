@@ -6,6 +6,7 @@ import {
   createGymSimState,
   getGymMinigameByStationId,
   GYM_MINIGAME_LIST,
+  JABILI_MINIGAME_LIST,
   releaseGymHold,
   scoreSweetSpot,
   stepGymSim,
@@ -15,6 +16,10 @@ import {
   circleHitbox,
   SpatialHitboxGrid,
 } from "@/lib/world/hitboxes";
+import {
+  buildJabiliLayoutData,
+  JABILI_META,
+} from "@/lib/world/interiors/jabili";
 import {
   buildMobyGymLayoutData,
   MOBY_GYM_META,
@@ -30,6 +35,7 @@ import {
   GROUND_Y,
   isOnInteriorExitMat,
   isShopZoneId,
+  JABILI_INTERIOR_BOUNDS,
   MOBY_GYM_INTERIOR_BOUNDS,
   OFFICE_FLOOR_Y,
   pickOjtFortune,
@@ -358,5 +364,95 @@ describe("world Manila sky phases", () => {
     stretch.inZoneSec = 8.1;
     const stretchDone = stepGymSim(stretch, 0.05);
     expect(stretchDone.finished?.rank).toBe("S");
+  });
+
+  it("validates expanded Jabili flagship hitboxes, unobstructed stations, promenade, and mini-games", () => {
+    expect(JABILI_META.title).toBe("Jabili");
+    expect(JABILI_META.keeperName).toBe("Chef Bee");
+
+    const { hitboxes, stations } = buildJabiliLayoutData();
+    const grid = new SpatialHitboxGrid(
+      hitboxes,
+      toInteriorWorldBounds(JABILI_INTERIOR_BOUNDS),
+      2.0,
+    );
+
+    // 12 interactive stations (6 mini-game stations + 4 dining/party seats + counter + exit)
+    expect(stations).toHaveLength(12);
+    const minigameStations = stations.filter((s) => s.kind === "workout");
+    expect(minigameStations).toHaveLength(JABILI_MINIGAME_LIST.length);
+    expect(stations.some((s) => s.label === "Chickenjoy Fryer Drop")).toBe(true);
+    expect(stations.some((s) => s.label === "Unli Gravy Pour")).toBe(true);
+    expect(stations.some((s) => s.label === "Yumburger Grill Flip")).toBe(true);
+    expect(stations.some((s) => s.label === "Self-Order Rush")).toBe(true);
+    expect(stations.some((s) => s.label === "Tray Balance Delivery")).toBe(true);
+    expect(stations.some((s) => s.label === "Jabili Bee Dance-Off")).toBe(true);
+
+    // Spawn point & every station interact/unseat point must be 100% collision-free!
+    expect(
+      grid.overlapsCircle(
+        JABILI_INTERIOR_BOUNDS.spawnX,
+        JABILI_INTERIOR_BOUNDS.spawnZ,
+        0.36,
+      ),
+    ).toBe(false);
+    for (const st of stations) {
+      expect(
+        grid.overlapsCircle(st.interactX, st.interactZ, 0.36),
+        `Jabili station ${st.id} interact point overlaps hitbox`,
+      ).toBe(false);
+      if (st.unseatX !== undefined && st.unseatZ !== undefined) {
+        expect(
+          grid.overlapsCircle(st.unseatX, st.unseatZ, 0.36),
+          `Jabili station ${st.id} unseat point overlaps hitbox`,
+        ).toBe(false);
+      }
+      if (st.kind === "workout") {
+        const spec = getGymMinigameByStationId(st.id);
+        expect(spec?.id, `Missing mini-game spec for ${st.id}`).toBe(st.minigameId);
+        expect(spec?.shopId).toBe("jabili");
+      }
+    }
+
+    // Center dining promenade from south entrance to north counter is completely unobstructed!
+    const promenade = resolveInteriorMovement(
+      0,
+      4.5,
+      0,
+      -7.8,
+      grid,
+      0.36,
+      JABILI_INTERIOR_BOUNDS,
+    );
+    expect(promenade.z).toBeCloseTo(-3.3, 2);
+
+    // Jabili exit mat triggers cleanly at south doorway
+    expect(
+      isOnInteriorExitMat(0, JABILI_INTERIOR_BOUNDS.exitThresholdZ + 0.05, JABILI_INTERIOR_BOUNDS),
+    ).toBe(true);
+    expect(
+      isOnInteriorExitMat(0, JABILI_INTERIOR_BOUNDS.spawnZ, JABILI_INTERIOR_BOUNDS),
+    ).toBe(false);
+
+    // Simulate Jabili Fryer Drop (timing-reps) & Unli Gravy Pour (hold-release) -> "at Jabili"
+    const fryer = createGymSimState("jabili-fryer");
+    let fryerDone: ReturnType<typeof applyGymAction> = {};
+    for (let i = 0; i < 5; i += 1) {
+      fryer.gauge = 0.5;
+      fryerDone = applyGymAction(fryer, "space");
+    }
+    expect(fryerDone.finished?.rank).toBe("S");
+    expect(fryerDone.finished?.activityText).toContain("at Jabili");
+    expect(fryerDone.finished?.summary).toContain("batches");
+
+    const gravy = createGymSimState("jabili-gravy");
+    let gravyDone: ReturnType<typeof releaseGymHold> = {};
+    for (let i = 0; i < 5; i += 1) {
+      gravy.holding = true;
+      gravy.gauge = 0.8;
+      gravyDone = releaseGymHold(gravy);
+    }
+    expect(gravyDone.finished?.rank).toBe("S");
+    expect(gravyDone.finished?.summary).toContain("saucers");
   });
 });

@@ -860,6 +860,82 @@ export function createThreeAvatarRig(
         rightArmPivot.rotation.x = -0.46 - sq * 0.92;
         leftArmPivot.rotation.z = 1.08 - sq * 1.24;
         rightArmPivot.rotation.z = -1.08 + sq * 1.24;
+      } else if (w.kind === "jabili-fryer") {
+        // Chickenjoy Fryer Drop: right arm lifts & shakes fry basket out of oil, left hand holds tongs!
+        const lift = Math.max(0, Math.min(1, p));
+        bodyGroup.position.set(0, lift * 0.055, 0);
+        bodyGroup.rotation.x = 0.09 - lift * 0.08;
+        leftLegPivot.rotation.x = -0.08;
+        rightLegPivot.rotation.x = 0.08;
+        rightArmPivot.rotation.x = -1.25 - lift * 0.68;
+        rightArmPivot.rotation.z = -0.1 + lift * 0.08;
+        leftArmPivot.rotation.x = -0.95 - lift * 0.35;
+        leftArmPivot.rotation.z = 0.16;
+      } else if (w.kind === "jabili-burger") {
+        // Yumburger Grill Flip: alternating brisk left/right spatula flicks over the sizzling flat-top!
+        const flip = Math.max(0, Math.min(1, p));
+        const flipL = w.side === -1 ? flip : 0;
+        const flipR = w.side === 1 ? flip : 0;
+        bodyGroup.position.set(0, Math.sin(flip * Math.PI) * 0.04, 0);
+        bodyGroup.rotation.x = 0.08;
+        bodyGroup.rotation.y = (flipL - flipR) * 0.24;
+        leftLegPivot.rotation.x = -0.1;
+        rightLegPivot.rotation.x = 0.1;
+        leftArmPivot.rotation.x = -0.92 - flipL * 0.96;
+        rightArmPivot.rotation.x = -0.92 - flipR * 0.96;
+        leftArmPivot.rotation.z = 0.16;
+        rightArmPivot.rotation.z = -0.16;
+      } else if (w.kind === "jabili-gravy") {
+        // Unli Gravy Pour: right arm pumps brass gravy plunger down while left hand steadies the saucer!
+        const fill = Math.max(0, Math.min(1, p));
+        bodyGroup.position.set(0, 0, 0);
+        bodyGroup.rotation.x = 0.06 + fill * 0.09;
+        leftLegPivot.rotation.x = 0;
+        rightLegPivot.rotation.x = 0;
+        rightArmPivot.rotation.x = -1.48 + fill * 0.38;
+        rightArmPivot.rotation.z = -0.06;
+        leftArmPivot.rotation.x = -1.12;
+        leftArmPivot.rotation.z = -0.18;
+      } else if (w.kind === "jabili-kiosk") {
+        // Self-Order Rush: brisk touchscreen tapping left/center/right across twin kiosks!
+        const tap = Math.max(0, Math.min(1, p));
+        const tapL = w.side === -1 || w.side === 0 ? tap : 0;
+        const tapR = w.side === 1 || w.side === 0 ? tap : 0;
+        bodyGroup.position.set(0, tap * 0.045, 0);
+        bodyGroup.rotation.y = (tapL - tapR) * 0.18;
+        leftLegPivot.rotation.x = 0;
+        rightLegPivot.rotation.x = 0;
+        leftArmPivot.rotation.x = -0.78 - tapL * 0.96;
+        rightArmPivot.rotation.x = -0.78 - tapR * 0.96;
+        leftArmPivot.rotation.z = 0.22 - tapL * 0.16;
+        rightArmPivot.rotation.z = -0.22 + tapR * 0.16;
+      } else if (w.kind === "jabili-tray") {
+        // Tray Balance Delivery: both arms extended forward cradling the loaded red Jabili feast tray!
+        const sway = Math.max(-1, Math.min(1, p));
+        const step = poseOpts.reducedMotion ? 0 : Math.sin(poseOpts.nowSec * 5.2) * 0.22;
+        bodyGroup.position.set(0, Math.abs(step) * 0.08, 0);
+        bodyGroup.rotation.z = -sway * 0.28;
+        leftLegPivot.rotation.x = step;
+        rightLegPivot.rotation.x = -step;
+        leftArmPivot.rotation.x = -Math.PI * 0.5;
+        rightArmPivot.rotation.x = -Math.PI * 0.5;
+        leftArmPivot.rotation.z = 0;
+        rightArmPivot.rotation.z = 0;
+      } else if (w.kind === "jabili-mascot") {
+        // Jabili Bee Dance-Off: joyful synchronized waves & happy jump alongside the 3D mascot!
+        const d = Math.max(0, Math.min(1, p));
+        const hop = w.side === 0 ? Math.sin(d * Math.PI) * 0.34 : Math.sin(d * Math.PI) * 0.1;
+        bodyGroup.position.set(0, hop, 0);
+        bodyGroup.rotation.z = -w.side * d * 0.22;
+        bodyGroup.rotation.y = w.side * d * 0.35;
+        leftLegPivot.rotation.x = w.side === 0 ? -d * 0.35 : 0;
+        rightLegPivot.rotation.x = w.side === 0 ? d * 0.35 : 0;
+        const upL = w.side === -1 || w.side === 0 ? d : 0.25;
+        const upR = w.side === 1 || w.side === 0 ? d : 0.25;
+        leftArmPivot.rotation.x = -Math.PI * (0.25 + upL * 0.68);
+        rightArmPivot.rotation.x = -Math.PI * (0.25 + upR * 0.68);
+        leftArmPivot.rotation.z = 0.25 + upL * 0.28;
+        rightArmPivot.rotation.z = -0.25 - upR * 0.28;
       } else {
         // Mat Mobility & Balance: serene single-leg tree balance pose!
         const sway = Math.max(-1, Math.min(1, p));

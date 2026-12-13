@@ -1,4 +1,8 @@
-import type { GymMinigameId, GymWorkoutLiveState } from "@/lib/world/types";
+import type {
+  GymMinigameId,
+  GymWorkoutLiveState,
+  WorldShopZoneId,
+} from "@/lib/world/types";
 
 export type GymRank = "S" | "A" | "B";
 export type GymCueSfx = "perfect" | "good" | "miss" | "punch" | "step" | "fanfare";
@@ -52,8 +56,27 @@ const PUNCH_SEQUENCE: readonly PunchCue[] = [
   "power", "left", "right", "right", "left", "power",
 ];
 
+export interface MinigameUiLabels {
+  readonly completeHeading?: string;
+  readonly pressLabel?: string;
+  readonly holdLabel?: string;
+  readonly releaseLabel?: string;
+  readonly leftLabel?: string;
+  readonly rightLabel?: string;
+  readonly centerLabel?: string;
+  readonly perfectText?: string;
+  readonly goodText?: string;
+  readonly missText?: string;
+  readonly overHoldText?: string;
+  readonly underHoldText?: string;
+  readonly balanceSteadyText?: string;
+  readonly unitLabel?: string;
+}
+
 export interface GymMinigameSpec {
   readonly id: GymMinigameId;
+  readonly shopId: WorldShopZoneId;
+  readonly shopName: string;
   readonly stationId: string;
   readonly title: string;
   readonly subtitle: string;
@@ -71,11 +94,14 @@ export interface GymMinigameSpec {
   readonly rewardBadge: string;
   readonly cameraOffset: readonly [number, number, number];
   readonly cameraLookOffset: readonly [number, number, number];
+  readonly ui?: MinigameUiLabels;
 }
 
 export const GYM_MINIGAME_SPECS: Record<GymMinigameId, GymMinigameSpec> = {
   "squat-bench": {
     id: "squat-bench",
+    shopId: "gym",
+    shopName: "Moby Gym",
     stationId: "gym-squat-bench",
     title: "Barbell Bench Press",
     subtitle: "Hit Space inside the green zone to press 5 clean reps",
@@ -89,6 +115,8 @@ export const GYM_MINIGAME_SPECS: Record<GymMinigameId, GymMinigameSpec> = {
   },
   "incline-db-press": {
     id: "incline-db-press",
+    shopId: "gym",
+    shopName: "Moby Gym",
     stationId: "gym-incline-press",
     title: "Incline Dumbbell Press",
     subtitle: "Hit Space inside the green zone to lock out 5 incline reps",
@@ -102,6 +130,8 @@ export const GYM_MINIGAME_SPECS: Record<GymMinigameId, GymMinigameSpec> = {
   },
   "dumbbell-curl": {
     id: "dumbbell-curl",
+    shopId: "gym",
+    shopName: "Moby Gym",
     stationId: "gym-db-bench",
     title: "Seated Dumbbell Bicep Curls",
     subtitle: "Alternate Left & Right curls in smooth rhythm",
@@ -115,6 +145,8 @@ export const GYM_MINIGAME_SPECS: Record<GymMinigameId, GymMinigameSpec> = {
   },
   "boxing-bag": {
     id: "boxing-bag",
+    shopId: "gym",
+    shopName: "Moby Gym",
     stationId: "gym-boxing-bag",
     title: "Heavy Bag Boxing",
     subtitle: "Match Jab (A), Cross (D) & Power Hook (Space)",
@@ -128,6 +160,8 @@ export const GYM_MINIGAME_SPECS: Record<GymMinigameId, GymMinigameSpec> = {
   },
   "turf-sled": {
     id: "turf-sled",
+    shopId: "gym",
+    shopName: "Moby Gym",
     stationId: "gym-turf-sled",
     title: "Prowler Sled Push",
     subtitle: "Alternate Left / Right strides across the 5M sprint turf",
@@ -141,6 +175,8 @@ export const GYM_MINIGAME_SPECS: Record<GymMinigameId, GymMinigameSpec> = {
   },
   "treadmill-run": {
     id: "treadmill-run",
+    shopId: "gym",
+    shopName: "Moby Gym",
     stationId: "gym-treadmill",
     title: "Treadmill Tempo Run",
     subtitle: "Tap Step steadily to hold speed inside the green zone",
@@ -154,6 +190,8 @@ export const GYM_MINIGAME_SPECS: Record<GymMinigameId, GymMinigameSpec> = {
   },
   "ergo-row": {
     id: "ergo-row",
+    shopId: "gym",
+    shopName: "Moby Gym",
     stationId: "gym-rower",
     title: "Indoor Rowing Ergometer",
     subtitle: "Hold Pull to drive back, release inside the target finish",
@@ -167,6 +205,8 @@ export const GYM_MINIGAME_SPECS: Record<GymMinigameId, GymMinigameSpec> = {
   },
   "cable-fly": {
     id: "cable-fly",
+    shopId: "gym",
+    shopName: "Moby Gym",
     stationId: "gym-cable-crossover",
     title: "Cable Crossover Chest Fly",
     subtitle: "Hold Squeeze to peak contraction, then release cleanly",
@@ -180,6 +220,8 @@ export const GYM_MINIGAME_SPECS: Record<GymMinigameId, GymMinigameSpec> = {
   },
   "mobility-stretch": {
     id: "mobility-stretch",
+    shopId: "gym",
+    shopName: "Moby Gym",
     stationId: "gym-stretch-mat",
     title: "Mat Mobility & Balance",
     subtitle: "Keep the balance orb centered inside the calm ring",
@@ -191,16 +233,166 @@ export const GYM_MINIGAME_SPECS: Record<GymMinigameId, GymMinigameSpec> = {
     cameraOffset: [2.15, 1.58, 2.25],
     cameraLookOffset: [0, 0.95, 0],
   },
+  "jabili-fryer": {
+    id: "jabili-fryer",
+    shopId: "jabili",
+    shopName: "Jabili",
+    stationId: "jabili-fryer-station",
+    title: "Chickenjoy Fryer Drop",
+    subtitle: "Hit Space inside the golden zone to crisp 5 Chickenjoy batches",
+    controlHint: "SPACE / LIFT",
+    mechanic: "timing-reps",
+    targetCount: 5,
+    durationSec: 24,
+    rewardBadge: "+15 CRISP",
+    cameraOffset: [2.15, 1.82, 2.2],
+    cameraLookOffset: [0, 0.96, -0.58],
+    ui: {
+      completeHeading: "Kitchen Shift Complete",
+      pressLabel: "LIFT BASKET! (SPACE)",
+      perfectText: "CRISPY GOLDEN!",
+      goodText: "JUICY BATCH!",
+      missText: "OVERFRIED — TIMING!",
+      unitLabel: "batches",
+    },
+  },
+  "jabili-gravy": {
+    id: "jabili-gravy",
+    shopId: "jabili",
+    shopName: "Jabili",
+    stationId: "jabili-gravy-station",
+    title: "Unli Gravy Pour",
+    subtitle: "Hold Space to pump hot gravy and release right at the brim",
+    controlHint: "HOLD & RELEASE SPACE",
+    mechanic: "hold-release",
+    targetCount: 5,
+    durationSec: 24,
+    rewardBadge: "+14 SAVORY",
+    cameraOffset: [-1.85, 1.68, 1.8],
+    cameraLookOffset: [0, 0.96, -0.45],
+    ui: {
+      completeHeading: "Gravy Bar Mastered",
+      holdLabel: "HOLD TO PUMP GRAVY (SPACE)",
+      releaseLabel: "RELEASE AT THE BRIM!",
+      perfectText: "PERFECT GRAVY BRIM!",
+      goodText: "SOLID POUR!",
+      overHoldText: "GRAVY OVERFLOW!",
+      underHoldText: "NEEDS MORE GRAVY!",
+      unitLabel: "saucers",
+    },
+  },
+  "jabili-burger": {
+    id: "jabili-burger",
+    shopId: "jabili",
+    shopName: "Jabili",
+    stationId: "jabili-grill-station",
+    title: "Yumburger Grill Flip",
+    subtitle: "Alternate Left & Right spatula flips across the sizzling grill",
+    controlHint: "A / D or ← / →",
+    mechanic: "alternating-rhythm",
+    targetCount: 10,
+    durationSec: 20,
+    rewardBadge: "+14 FLIP",
+    cameraOffset: [-2.15, 1.82, 2.2],
+    cameraLookOffset: [0, 0.96, -0.58],
+    ui: {
+      completeHeading: "Grill Shift Complete",
+      leftLabel: "← FLIP LEFT (A)",
+      rightLabel: "FLIP RIGHT (D) →",
+      perfectText: "SIZZLING COMBO",
+      goodText: "CLEAN FLIP!",
+      unitLabel: "flips",
+    },
+  },
+  "jabili-kiosk": {
+    id: "jabili-kiosk",
+    shopId: "jabili",
+    shopName: "Jabili",
+    stationId: "jabili-kiosk-station",
+    title: "Self-Order Rush",
+    subtitle: "Tap Chickenjoy (A), Jolly Spag (Space) & Pie (D) for lunch rush",
+    controlHint: "A · SPACE · D",
+    mechanic: "combo-punch",
+    targetCount: 12,
+    durationSec: 16,
+    rewardBadge: "+15 SPEED",
+    cameraOffset: [1.95, 1.66, 1.9],
+    cameraLookOffset: [0, 1.06, -0.48],
+    ui: {
+      completeHeading: "Order Queue Cleared",
+      leftLabel: "CHICKEN (A)",
+      centerLabel: "JOLLY SPAG (SPACE)",
+      rightLabel: "MANGO PIE (D)",
+      perfectText: "COMBO LOCKED!",
+      goodText: "ORDER TAPPED!",
+      unitLabel: "orders",
+    },
+  },
+  "jabili-tray": {
+    id: "jabili-tray",
+    shopId: "jabili",
+    shopName: "Jabili",
+    stationId: "jabili-tray-station",
+    title: "Tray Balance Delivery",
+    subtitle: "Keep the towering Chickenjoy feast tray balanced steady",
+    controlHint: "A / D or ← / →",
+    mechanic: "balance-hold",
+    targetCount: 100,
+    durationSec: 9,
+    rewardBadge: "+16 SERVE",
+    cameraOffset: [0.35, 1.66, 2.8],
+    cameraLookOffset: [0, 1.08, 0],
+    ui: {
+      completeHeading: "Feast Delivered!",
+      balanceSteadyText: "TRAY STEADY & LEVEL!",
+    },
+  },
+  "jabili-mascot": {
+    id: "jabili-mascot",
+    shopId: "jabili",
+    shopName: "Jabili",
+    stationId: "jabili-mascot-station",
+    title: "Jabili Bee Dance-Off",
+    subtitle: "Mirror the Jabili Bee mascot: Wave (A), Jump (Space) & Wave (D)",
+    controlHint: "A · SPACE · D",
+    mechanic: "combo-punch",
+    targetCount: 12,
+    durationSec: 16,
+    rewardBadge: "+18 JOY",
+    cameraOffset: [-1.1, 1.68, 2.45],
+    cameraLookOffset: [0.7, 1.02, 0],
+    ui: {
+      completeHeading: "Bida ang Saya!",
+      leftLabel: "WAVE L (A)",
+      centerLabel: "HAPPY JUMP (SPACE)",
+      rightLabel: "WAVE R (D)",
+      perfectText: "BEE GROOVE!",
+      goodText: "NICE MOVE!",
+      unitLabel: "moves",
+    },
+  },
 };
 
-export const GYM_MINIGAME_LIST: readonly GymMinigameSpec[] = Object.values(
+export const ALL_SHOP_MINIGAMES: readonly GymMinigameSpec[] = Object.values(
   GYM_MINIGAME_SPECS,
 );
+
+export function getShopMinigames(
+  shopId: WorldShopZoneId,
+): readonly GymMinigameSpec[] {
+  return ALL_SHOP_MINIGAMES.filter((spec) => spec.shopId === shopId);
+}
+
+export const GYM_MINIGAME_LIST: readonly GymMinigameSpec[] =
+  getShopMinigames("gym");
+
+export const JABILI_MINIGAME_LIST: readonly GymMinigameSpec[] =
+  getShopMinigames("jabili");
 
 export function getGymMinigameByStationId(
   stationId: string,
 ): GymMinigameSpec | null {
-  for (const spec of GYM_MINIGAME_LIST) {
+  for (const spec of ALL_SHOP_MINIGAMES) {
     if (spec.stationId === stationId) return spec;
   }
   return null;
@@ -251,7 +443,7 @@ export function buildGymMinigameResult(
     scorePercent: clamped,
     summary: detail,
     rewardBadge: spec.rewardBadge,
-    activityText: `scored ${rank} Rank (${clamped}%) on ${spec.title} at Moby Gym`,
+    activityText: `scored ${rank} Rank (${clamped}%) on ${spec.title} at ${spec.shopName}`,
     speech: `${spec.title}: ${rank} Rank! (${detail})`,
   };
 }
@@ -308,21 +500,25 @@ export function applyGymAction(
     if (grade === "perfect") {
       s.points += 100;
       s.combo += 1;
-      s.feedback = "PERFECT LOCKOUT!";
+      s.feedback = spec.ui?.perfectText ?? "PERFECT LOCKOUT!";
       s.feedbackTone = "gold";
     } else if (grade === "good") {
       s.points += 75;
       s.combo += 1;
-      s.feedback = "SOLID REP!";
+      s.feedback = spec.ui?.goodText ?? "SOLID REP!";
       s.feedbackTone = "good";
     } else {
       s.points += 35;
       s.combo = 0;
-      s.feedback = "WOBBLED — STEADY!";
+      s.feedback = spec.ui?.missText ?? "WOBBLED — STEADY!";
       s.feedbackTone = "miss";
     }
     if (s.reps >= spec.targetCount) {
-      return finalizeSim(s, s.points / spec.targetCount, `${s.reps}/${spec.targetCount} reps`);
+      return finalizeSim(
+        s,
+        s.points / spec.targetCount,
+        `${s.reps}/${spec.targetCount} ${spec.ui?.unitLabel ?? "reps"}`,
+      );
     }
     return { sfx };
   }
@@ -337,16 +533,23 @@ export function applyGymAction(
       s.animPhase = 1.0;
       s.impactSeq += 1;
       s.expectedSide = s.expectedSide === -1 ? 1 : -1;
-      s.feedback = s.combo >= 4 ? `CURL COMBO x${s.combo}!` : "NICE CURL!";
+      s.feedback =
+        s.combo >= 4
+          ? `${spec.ui?.perfectText ?? "CURL COMBO"} x${s.combo}!`
+          : (spec.ui?.goodText ?? "NICE CURL!");
       s.feedbackTone = s.combo >= 4 ? "gold" : "good";
       if (s.reps >= spec.targetCount) {
-        return finalizeSim(s, s.points / spec.targetCount, `${s.reps} curls`);
+        return finalizeSim(
+          s,
+          s.points / spec.targetCount,
+          `${s.reps} ${spec.ui?.unitLabel ?? "curls"}`,
+        );
       }
       return { sfx: s.combo >= 4 ? "perfect" : "good" };
     }
     s.combo = 0;
     s.points = Math.max(0, s.points - 15);
-    s.feedback = `SWITCH TO ${wanted.toUpperCase()} ARM!`;
+    s.feedback = `SWITCH TO ${wanted.toUpperCase()} SIDE!`;
     s.feedbackTone = "miss";
     return { sfx: "miss" };
   }
@@ -363,15 +566,28 @@ export function applyGymAction(
       s.animPhase = 1.0;
       s.animIntensity = expected === "power" ? 1.0 : 0.65;
       s.impactSeq += 1;
-      s.feedback = expected === "power" ? "POWER HOOK!" : `${expected.toUpperCase()} HIT!`;
+      s.feedback =
+        expected === "power"
+          ? (spec.ui?.perfectText ?? "POWER HOOK!")
+          : (spec.ui?.goodText ?? `${expected.toUpperCase()} HIT!`);
       s.feedbackTone = expected === "power" ? "gold" : "good";
       if (s.reps >= spec.targetCount) {
-        return finalizeSim(s, Math.min(100, s.points / spec.targetCount), `${s.reps} combo hits`);
+        return finalizeSim(
+          s,
+          Math.min(100, s.points / spec.targetCount),
+          `${s.reps} ${spec.ui?.unitLabel ?? "combo hits"}`,
+        );
       }
-      return { sfx: "punch" };
+      return { sfx: spec.shopId === "gym" ? "punch" : expected === "power" ? "perfect" : "good" };
     }
     s.combo = 0;
-    s.feedback = `THROW ${expected.toUpperCase()}!`;
+    const expectedLabel =
+      expected === "left"
+        ? (spec.ui?.leftLabel ?? "LEFT")
+        : expected === "right"
+          ? (spec.ui?.rightLabel ?? "RIGHT")
+          : (spec.ui?.centerLabel ?? "POWER");
+    s.feedback = `HIT ${expectedLabel}!`;
     s.feedbackTone = "miss";
     return { sfx: "miss" };
   }
@@ -418,22 +634,29 @@ export function releaseGymHold(s: GymSimState): GymSimOutcome {
   if (grade === "perfect") {
     s.points += 100;
     s.combo += 1;
-    s.feedback = "PERFECT PEAK PULL!";
+    s.feedback = spec.ui?.perfectText ?? "PERFECT PEAK PULL!";
     s.feedbackTone = "gold";
   } else if (grade === "good") {
     s.points += 75;
     s.combo += 1;
-    s.feedback = "GOOD CONTROL!";
+    s.feedback = spec.ui?.goodText ?? "GOOD CONTROL!";
     s.feedbackTone = "good";
   } else {
     s.points += 40;
     s.combo = 0;
-    s.feedback = s.gauge > 0.9 ? "OVER-PULLED!" : "HOLD LONGER!";
+    s.feedback =
+      s.gauge > 0.9
+        ? (spec.ui?.overHoldText ?? "OVER-PULLED!")
+        : (spec.ui?.underHoldText ?? "HOLD LONGER!");
     s.feedbackTone = "miss";
   }
   s.gauge = 0;
   if (s.reps >= spec.targetCount) {
-    return finalizeSim(s, s.points / spec.targetCount, `${s.reps}/${spec.targetCount} sets`);
+    return finalizeSim(
+      s,
+      s.points / spec.targetCount,
+      `${s.reps}/${spec.targetCount} ${spec.ui?.unitLabel ?? "sets"}`,
+    );
   }
   return { sfx };
 }
@@ -483,7 +706,7 @@ export function stepGymSim(s: GymSimState, dt: number): GymSimOutcome {
     s.animPhase = (s.gauge - 0.5) * 2;
     if (Math.abs(s.gauge - 0.5) <= 0.17) {
       s.inZoneSec += dt;
-      s.feedback = "STEADY & BALANCED";
+      s.feedback = spec.ui?.balanceSteadyText ?? "STEADY & BALANCED";
       s.feedbackTone = "gold";
     } else {
       s.feedback = s.gauge < 0.5 ? "LEAN RIGHT →" : "← LEAN LEFT";

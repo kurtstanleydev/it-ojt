@@ -1,6 +1,6 @@
 "use client";
 
-import { Award, Dumbbell, RotateCcw, X } from "lucide-react";
+import { Award, Dumbbell, RotateCcw, UtensilsCrossed, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -141,12 +141,15 @@ export function WorldGymMinigameHud({
     spec.mechanic === "hold-release" ||
     spec.mechanic === "balance-hold";
 
+  const StationIcon = spec.shopId === "jabili" ? UtensilsCrossed : Dumbbell;
+  const iconAccent = spec.shopId === "jabili" ? "text-red-500" : "text-amber-500";
+
   return (
     <div className="pointer-events-none absolute right-2.5 bottom-3 left-2.5 z-30 flex justify-center">
       <div className="pointer-events-auto w-full max-w-md rounded-xl border border-border bg-surface/96 p-3 text-foreground shadow-[var(--shadow-popover)]">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <Dumbbell className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
+            <StationIcon className={`h-4 w-4 shrink-0 ${iconAccent}`} aria-hidden="true" />
             <span className="truncate text-xs font-semibold">{spec.title}</span>
             <span className="rounded-full bg-subtle px-2 py-0.5 font-mono text-[10px] font-semibold text-primary tabular-nums">
               {spec.mechanic === "pace-keep" || spec.mechanic === "balance-hold"
@@ -180,7 +183,7 @@ export function WorldGymMinigameHud({
                 </span>
                 <div>
                   <p className="text-xs font-semibold text-foreground">
-                    Workout Complete · {result.scorePercent}%
+                    {spec.ui?.completeHeading ?? "Workout Complete"} · {result.scorePercent}%
                   </p>
                   <p className="font-mono text-[10.5px] text-muted-foreground">
                     {result.summary} · {result.rewardBadge}
@@ -252,10 +255,11 @@ export function WorldGymMinigameHud({
                 className="h-9 w-full font-mono text-xs font-bold select-none"
               >
                 {display.holding
-                  ? "RELEASE IN TARGET ZONE!"
-                  : minigameId === "ergo-row"
-                    ? "HOLD TO ROW (SPACE)"
-                    : "HOLD TO SQUEEZE (SPACE)"}
+                  ? (spec.ui?.releaseLabel ?? "RELEASE IN TARGET ZONE!")
+                  : (spec.ui?.holdLabel ??
+                      (minigameId === "ergo-row"
+                        ? "HOLD TO ROW (SPACE)"
+                        : "HOLD TO SQUEEZE (SPACE)"))}
               </Button>
             ) : spec.mechanic === "balance-hold" ? (
               <div className="grid grid-cols-2 gap-2">
@@ -291,7 +295,7 @@ export function WorldGymMinigameHud({
                   onPointerDown={() => triggerAction("left")}
                   className="h-9 font-mono text-xs font-bold select-none"
                 >
-                  ← LEFT (A)
+                  {spec.ui?.leftLabel ?? "← LEFT (A)"}
                 </Button>
                 <Button
                   type="button"
@@ -300,7 +304,7 @@ export function WorldGymMinigameHud({
                   onPointerDown={() => triggerAction("right")}
                   className="h-9 font-mono text-xs font-bold select-none"
                 >
-                  RIGHT (D) →
+                  {spec.ui?.rightLabel ?? "RIGHT (D) →"}
                 </Button>
               </div>
             ) : spec.mechanic === "combo-punch" ? (
@@ -312,7 +316,7 @@ export function WorldGymMinigameHud({
                   onPointerDown={() => triggerAction("left")}
                   className="h-9 font-mono text-[11px] font-bold select-none"
                 >
-                  JAB (A)
+                  {spec.ui?.leftLabel ?? "JAB (A)"}
                 </Button>
                 <Button
                   type="button"
@@ -321,7 +325,7 @@ export function WorldGymMinigameHud({
                   onPointerDown={() => triggerAction("space")}
                   className="h-9 font-mono text-[11px] font-bold select-none"
                 >
-                  HOOK (SPACE)
+                  {spec.ui?.centerLabel ?? "HOOK (SPACE)"}
                 </Button>
                 <Button
                   type="button"
@@ -330,7 +334,7 @@ export function WorldGymMinigameHud({
                   onPointerDown={() => triggerAction("right")}
                   className="h-9 font-mono text-[11px] font-bold select-none"
                 >
-                  CROSS (D)
+                  {spec.ui?.rightLabel ?? "CROSS (D)"}
                 </Button>
               </div>
             ) : (
@@ -340,7 +344,8 @@ export function WorldGymMinigameHud({
                 onPointerDown={() => triggerAction("space")}
                 className="h-9 w-full font-mono text-xs font-bold select-none"
               >
-                {spec.mechanic === "pace-keep" ? "STEP! (SPACE)" : "PRESS NOW! (SPACE)"}
+                {spec.ui?.pressLabel ??
+                  (spec.mechanic === "pace-keep" ? "STEP! (SPACE)" : "PRESS NOW! (SPACE)")}
               </Button>
             )}
           </div>
