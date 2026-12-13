@@ -10,21 +10,27 @@ import {
   toInteriorWorldBounds,
 } from "@/lib/world/layout";
 import {
+  animateShopKeeper,
+  createFlagshipShopShell,
+  FLAGSHIP_CAMERA_CONFIG,
+  FLAGSHIP_ROOM_D,
+  FLAGSHIP_ROOM_W,
+} from "@/lib/world/interiors/shop-shell";
+import {
   createThreeAvatarRig,
   type AvatarSharedKit,
 } from "@/lib/world/three-avatar";
 import {
-  createCedarSlatTexture,
-  createExitMatTexture,
-  createPlasterWallTexture,
   createSevenChillerTexture,
   createSevenCliqqTexture,
   createSevenSlurpeeSignTexture,
+} from "@/lib/world/three-interior-textures";
+import {
+  createCedarSlatTexture,
+  createPlasterWallTexture,
   createShopBoardTexture,
-  createShopFloorTileTexture,
 } from "@/lib/world/three-textures";
 import {
-  createHitProxyKit,
   disposeObject3DTree,
   makeFrontSignBox as makeFrontPanel,
 } from "@/lib/world/three-utils";
@@ -45,15 +51,7 @@ export const SEVEN_EVELYN_META = {
     "Good day po! Browse the aisles, swirl a Slurpee, brew City Café, use CLiQQ or the ATM, then check out here & dine!",
 };
 
-export const SEVEN_EVELYN_CAMERA_CONFIG = {
-  defaultDist: 14.5,
-  compactDist: 13.2,
-  minDist: 4.5,
-  maxDist: 24.0,
-  shadowSpan: 11.5,
-  shadowFar: 42,
-  orbitLookZ: -0.25,
-} as const;
+export const SEVEN_EVELYN_CAMERA_CONFIG = FLAGSHIP_CAMERA_CONFIG;
 
 /**
  * Pure geometry-matched Seven Evelyn flagship interior hitboxes & stations (exported for deterministic tests).
@@ -290,31 +288,13 @@ export function buildSevenEvelynInterior(
   avatarKit: AvatarSharedKit,
   anisotropy: number,
 ): BuiltShopInterior {
-  const root = new three.Group();
-  const balancedGroup = new three.Group();
-  const highGroup = new three.Group();
-  root.add(balancedGroup, highGroup);
-
-  const proxyKit = createHitProxyKit(three);
-  const makeProxy = (
-    kind: "counter" | "seat" | "exit" | "experience",
-    id: string,
-    w: number,
-    h: number,
-    d: number,
-    x: number,
-    y: number,
-    z: number,
-  ) => proxyKit.create("interiorKind", kind, "interiorId", id, w, h, d, x, y, z);
-
   const { hitboxes, stations } = buildSevenEvelynLayoutData();
-  const interactables: THREE.Object3D[] = [];
   const augerSpins: THREE.Object3D[] = [];
   const hotdogRollers: THREE.Mesh[] = [];
   const dummy = new three.Object3D();
 
-  const roomW = 18.4;
-  const roomD = 13.6;
+  const roomW = FLAGSHIP_ROOM_W;
+  const roomD = FLAGSHIP_ROOM_D;
   const wallH = 4.1;
   const halfW = roomW * 0.5;
   const halfD = roomD * 0.5;
@@ -359,23 +339,21 @@ export function buildSevenEvelynInterior(
     depthWrite: false,
   });
 
-  // 1. Bright Terrazzo-Speckled 24/7 Flagship Tile Floor (walkable raycast surface!)
-  const floorTex = createShopFloorTileTexture(three, "seven-evelyn", anisotropy, 9, 6.5);
-  const floorMesh = new three.Mesh(
-    new three.BoxGeometry(roomW, 0.2, roomD),
-    [
-      slateMat,
-      slateMat,
-      new three.MeshLambertMaterial({ map: floorTex }),
-      slateMat,
-      slateMat,
-      slateMat,
-    ],
-  );
-  floorMesh.position.set(0, -0.1, 0);
-  floorMesh.receiveShadow = true;
-  floorMesh.userData.isFloor = true;
-  root.add(floorMesh);
+  // 1 & 2. Shared Flagship Floor, Cutaway Walls, O-G-R Portal & EXIT Mat
+  const { root, balancedGroup, highGroup, floorMesh, interactables, makeProxy } =
+    createFlagshipShopShell(three, {
+      floorVariant: "seven-evelyn",
+      floorEdgeMat: slateMat,
+      wallH,
+      wallMat,
+      wainscotMat,
+      wainscotH: 0.9,
+      sillMat: wainscotMat,
+      portalColMat: sevGreen,
+      portalHeaderMat: sevGreen,
+      exitAccentHex: "#008163",
+      anisotropy,
+    });
 
   // Subtle warm oak floor inlay defining the SE Dining & Study Lounge!
   const loungeInlay = new three.Mesh(new three.PlaneGeometry(5.6, 4.6), oakMat);
@@ -384,81 +362,38 @@ export function buildSevenEvelynInterior(
   loungeInlay.receiveShadow = true;
   root.add(loungeInlay);
 
-  // 2. Cutaway Walls + Iconic Upper O-G-R Tri-Band Crown Stripes + South Portal + EAS Security Gates
-  const northWall = new three.Mesh(new three.BoxGeometry(roomW + 0.56, wallH, 0.28), wallMat);
-  northWall.position.set(0, wallH * 0.5, -halfD - 0.14);
-  northWall.receiveShadow = true;
-  root.add(northWall);
-  const northWain = new three.Mesh(new three.BoxGeometry(roomW, 0.9, 0.08), wainscotMat);
-  northWain.position.set(0, 0.45, -halfD + 0.04);
-  root.add(northWain);
-
+  // Iconic Upper O-G-R Tri-Band Crown Stripes + Portal Bands + EAS Security Gates (shared geometries!)
+  const nBandGeo = new three.BoxGeometry(roomW, 0.16, 0.06);
+  const sBandGeo = new three.BoxGeometry(0.06, 0.16, roomD);
   for (const [sy, mat] of [
     [3.78, sevOrange],
     [3.58, sevGreen],
     [3.38, sevRed],
   ] as const) {
-    const nBand = new three.Mesh(new three.BoxGeometry(roomW, 0.16, 0.06), mat);
+    const nBand = new three.Mesh(nBandGeo, mat);
     nBand.position.set(0, sy, -halfD + 0.04);
     root.add(nBand);
     for (const side of [-1, 1] as const) {
-      const sBand = new three.Mesh(new three.BoxGeometry(0.06, 0.16, roomD), mat);
+      const sBand = new three.Mesh(sBandGeo, mat);
       sBand.position.set(side * (halfW - 0.04), sy, 0);
       root.add(sBand);
     }
   }
-
+  const pBandGeo = new three.BoxGeometry(0.36, 0.22, 0.36);
+  const easFrameGeo = new three.BoxGeometry(0.14, 1.48, 0.48);
+  const easLedGeo = new three.BoxGeometry(0.16, 0.08, 0.42);
   for (const side of [-1, 1] as const) {
-    const sWall = new three.Mesh(new three.BoxGeometry(0.28, wallH, roomD), wallMat);
-    sWall.position.set(side * (halfW + 0.14), wallH * 0.5, 0);
-    sWall.receiveShadow = true;
-    root.add(sWall);
-    const sWain = new three.Mesh(new three.BoxGeometry(0.08, 0.9, roomD - 0.06), wainscotMat);
-    sWain.position.set(side * (halfW - 0.04), 0.45, 0);
-    root.add(sWain);
-  }
-
-  // Low South Cutaway Sill + O-G-R Portal Columns + Twin EAS Security Gates + Glowing EXIT Mat
-  for (const side of [-1, 1] as const) {
-    const sill = new three.Mesh(new three.BoxGeometry(7.3, 0.26, 0.24), wainscotMat);
-    sill.position.set(side * 5.55, 0.13, halfD + 0.06);
-    root.add(sill);
-    const pCol = new three.Mesh(new three.BoxGeometry(0.32, 2.7, 0.32), sevGreen);
-    pCol.position.set(side * 1.78, 1.35, halfD + 0.06);
-    root.add(pCol);
-    const pBand = new three.Mesh(new three.BoxGeometry(0.36, 0.22, 0.36), sevOrange);
+    const pBand = new three.Mesh(pBandGeo, sevOrange);
     pBand.position.set(side * 1.78, 2.24, halfD + 0.06);
     root.add(pBand);
-    // Slim Anti-Theft EAS Security Gate Pillar flanking entrance!
-    const easFrame = new three.Mesh(new three.BoxGeometry(0.14, 1.48, 0.48), whiteMat);
+    const easFrame = new three.Mesh(easFrameGeo, whiteMat);
     easFrame.position.set(side * 1.85, 0.74, 5.45);
     easFrame.castShadow = true;
     root.add(easFrame);
-    const easLed = new three.Mesh(new three.BoxGeometry(0.16, 0.08, 0.42), greenGlowMat);
+    const easLed = new three.Mesh(easLedGeo, greenGlowMat);
     easLed.position.set(side * 1.85, 1.44, 5.45);
     root.add(easLed);
   }
-  const exitHeader = new three.Mesh(new three.BoxGeometry(3.88, 0.28, 0.34), sevGreen);
-  exitHeader.position.set(0, 2.75, halfD + 0.06);
-  root.add(exitHeader);
-
-  const exitMatTex = createExitMatTexture(three, "#008163", anisotropy);
-  const exitMat = new three.Mesh(
-    new three.BoxGeometry(2.75, 0.03, 1.1),
-    [
-      slateMat,
-      slateMat,
-      new three.MeshLambertMaterial({ map: exitMatTex }),
-      slateMat,
-      slateMat,
-      slateMat,
-    ],
-  );
-  exitMat.position.set(0, 0.015, SEVEN_EVELYN_INTERIOR_BOUNDS.exitThresholdZ);
-  root.add(exitMat);
-  const exitProxy = makeProxy("exit", "exit-door", 3.0, 1.5, 1.3, 0, 0.75, 6.08);
-  root.add(exitProxy);
-  interactables.push(exitProxy);
 
   // Twin Bright Crisp 24/7 Convenience Store Ceiling Lights
   const keyLightL = new three.PointLight("#F4FDFF", 2.25, 34, 0.95);
@@ -1065,24 +1000,7 @@ export function buildSevenEvelynInterior(
     playerZ: number,
     reducedMotion: boolean,
   ) {
-    const desiredYaw = Math.atan2(playerX - keeperPos.x, playerZ - keeperPos.z);
-    let diff = desiredYaw - keeperRig.root.rotation.y;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
-    keeperRig.root.rotation.y += diff * Math.min(1, dt * 6);
-
-    const dist = Math.hypot(playerX - keeperPos.x, playerZ - keeperPos.z);
-    keeperRig.updatePose({
-      isMoving: false,
-      isSprinting: false,
-      walkPhase: 0,
-      jumpY: 0,
-      isSittingDesk: false,
-      isSittingSpot: null,
-      activeEmote: dist < 4.2 ? "wave" : null,
-      nowSec,
-      reducedMotion,
-    });
+    animateShopKeeper(keeperRig, keeperPos, playerX, playerZ, nowSec, dt, reducedMotion);
 
     if (!reducedMotion && activeQuality !== "eco") {
       for (const p of augerSpins) p.rotation.y += dt * 1.4;

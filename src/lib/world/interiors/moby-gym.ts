@@ -11,21 +11,27 @@ import {
   toInteriorWorldBounds,
 } from "@/lib/world/layout";
 import {
+  animateShopKeeper,
+  createFlagshipShopShell,
+  FLAGSHIP_CAMERA_CONFIG,
+  FLAGSHIP_ROOM_D,
+  FLAGSHIP_ROOM_W,
+} from "@/lib/world/interiors/shop-shell";
+import {
   createThreeAvatarRig,
   type AvatarSharedKit,
 } from "@/lib/world/three-avatar";
 import {
-  createCedarSlatTexture,
   createCharcoalBrickTexture,
-  createCircularEmblemTexture,
-  createExitMatTexture,
   createGymTimerTexture,
   createGymTurfTexture,
+} from "@/lib/world/three-interior-textures";
+import {
+  createCedarSlatTexture,
+  createCircularEmblemTexture,
   createShopBoardTexture,
-  createShopFloorTileTexture,
 } from "@/lib/world/three-textures";
 import {
-  createHitProxyKit,
   disposeObject3DTree,
   makeFrontSignBox as makeFrontPanel,
 } from "@/lib/world/three-utils";
@@ -46,15 +52,7 @@ export const MOBY_GYM_META = {
     "Welcome to Moby Gym! Hit the squat rack, sprint the turf, or grab a shake at the bar!",
 };
 
-export const MOBY_GYM_CAMERA_CONFIG = {
-  defaultDist: 14.5,
-  compactDist: 13.2,
-  minDist: 4.5,
-  maxDist: 24.0,
-  shadowSpan: 11.5,
-  shadowFar: 42,
-  orbitLookZ: -0.3,
-} as const;
+export const MOBY_GYM_CAMERA_CONFIG = FLAGSHIP_CAMERA_CONFIG;
 
 /**
  * Pure geometry-matched Moby Gym interior hitboxes & stations (exported for deterministic unit tests).
@@ -269,30 +267,12 @@ export function buildMobyGymInterior(
   avatarKit: AvatarSharedKit,
   anisotropy: number,
 ): BuiltShopInterior {
-  const root = new three.Group();
-  const balancedGroup = new three.Group();
-  const highGroup = new three.Group();
-  root.add(balancedGroup, highGroup);
-
-  const proxyKit = createHitProxyKit(three);
-  const makeProxy = (
-    kind: "counter" | "seat" | "exit" | "workout",
-    id: string,
-    w: number,
-    h: number,
-    d: number,
-    x: number,
-    y: number,
-    z: number,
-  ) => proxyKit.create("interiorKind", kind, "interiorId", id, w, h, d, x, y, z);
-
   const { hitboxes, stations } = buildMobyGymLayoutData();
-  const interactables: THREE.Object3D[] = [];
   const spinFans: THREE.Object3D[] = [];
   const dummy = new three.Object3D();
 
-  const roomW = 18.4;
-  const roomD = 13.6;
+  const roomW = FLAGSHIP_ROOM_W;
+  const roomD = FLAGSHIP_ROOM_D;
   const wallH = 4.1;
   const halfW = roomW * 0.5;
   const halfD = roomD * 0.5;
@@ -332,50 +312,24 @@ export function buildMobyGymInterior(
     roughness: 0.1,
   });
 
-  // 1. Heavy-Duty Speckled Rubber Gym Floor (raycast walkable surface!)
-  const floorTex = createShopFloorTileTexture(three, "gym", anisotropy, 9, 6.5);
-  const floorMesh = new three.Mesh(
-    new three.BoxGeometry(roomW, 0.2, roomD),
-    [
-      steelDarkMat,
-      steelDarkMat,
-      new three.MeshLambertMaterial({ map: floorTex }),
-      steelDarkMat,
-      steelDarkMat,
-      steelDarkMat,
-    ],
-  );
-  floorMesh.position.set(0, -0.1, 0);
-  floorMesh.receiveShadow = true;
-  floorMesh.userData.isFloor = true;
-  root.add(floorMesh);
+  // 1 & 2. Shared Flagship Floor, Cutaway Brick Walls, Portal & EXIT Mat
+  const { root, balancedGroup, highGroup, floorMesh, interactables, makeProxy } =
+    createFlagshipShopShell(three, {
+      floorVariant: "gym",
+      floorEdgeMat: steelDarkMat,
+      wallH,
+      wallMat: brickWallMat,
+      wainscotMat,
+      trimMat: orangeMat,
+      trimY: 0.98,
+      sillMat: wainscotMat,
+      portalColMat: orangeMat,
+      portalHeaderMat: orangeMat,
+      exitAccentHex: "#F97316",
+      anisotropy,
+    });
 
-  // 2. Industrial Brick Cutaway Diorama Walls + Steel Pilasters + South Entrance Portal
-  const northWall = new three.Mesh(new three.BoxGeometry(roomW + 0.56, wallH, 0.28), brickWallMat);
-  northWall.position.set(0, wallH * 0.5, -halfD - 0.14);
-  northWall.receiveShadow = true;
-  root.add(northWall);
-  const northWain = new three.Mesh(new three.BoxGeometry(roomW, 0.96, 0.08), wainscotMat);
-  northWain.position.set(0, 0.48, -halfD + 0.04);
-  root.add(northWain);
-  const northStripe = new three.Mesh(new three.BoxGeometry(roomW, 0.1, 0.12), orangeMat);
-  northStripe.position.set(0, 0.98, -halfD + 0.06);
-  root.add(northStripe);
-
-  for (const side of [-1, 1] as const) {
-    const sWall = new three.Mesh(new three.BoxGeometry(0.28, wallH, roomD), brickWallMat);
-    sWall.position.set(side * (halfW + 0.14), wallH * 0.5, 0);
-    sWall.receiveShadow = true;
-    root.add(sWall);
-    const sWain = new three.Mesh(new three.BoxGeometry(0.08, 0.96, roomD - 0.06), wainscotMat);
-    sWain.position.set(side * (halfW - 0.04), 0.48, 0);
-    root.add(sWain);
-    const sStripe = new three.Mesh(new three.BoxGeometry(0.12, 0.1, roomD - 0.06), orangeMat);
-    sStripe.position.set(side * (halfW - 0.06), 0.98, 0);
-    root.add(sStripe);
-  }
-
-  // Structural Industrial Steel Wall Columns
+  // Structural Industrial Steel Wall Columns & NFC Turnstile Pillars (shared geometries!)
   const colGeo = new three.BoxGeometry(0.28, wallH, 0.28);
   for (const cx of [-4.1, 4.1]) {
     const c = new three.Mesh(colGeo, steelDarkMat);
@@ -389,45 +343,17 @@ export function buildMobyGymInterior(
       root.add(c);
     }
   }
-
-  // Low South Cutaway Sill + Wide Portal Columns + NFC Turnstile Check-In Pillars + EXIT Mat
+  const turnGeo = new three.BoxGeometry(0.28, 0.95, 0.58);
+  const tapGeo = new three.BoxGeometry(0.16, 0.04, 0.18);
   for (const side of [-1, 1] as const) {
-    const sill = new three.Mesh(new three.BoxGeometry(7.3, 0.26, 0.24), wainscotMat);
-    sill.position.set(side * 5.55, 0.13, halfD + 0.06);
-    root.add(sill);
-    const pCol = new three.Mesh(new three.BoxGeometry(0.32, 2.7, 0.32), orangeMat);
-    pCol.position.set(side * 1.78, 1.35, halfD + 0.06);
-    root.add(pCol);
-    // NFC Turnstile Gate Pillars flanking wide entry corridor
-    const turnBody = new three.Mesh(new three.BoxGeometry(0.28, 0.95, 0.58), slateMat);
+    const turnBody = new three.Mesh(turnGeo, slateMat);
     turnBody.position.set(side * 1.85, 0.475, 5.45);
     turnBody.castShadow = true;
     root.add(turnBody);
-    const tapPad = new three.Mesh(new three.BoxGeometry(0.16, 0.04, 0.18), greenLedMat);
+    const tapPad = new three.Mesh(tapGeo, greenLedMat);
     tapPad.position.set(side * 1.85, 0.97, 5.56);
     root.add(tapPad);
   }
-  const exitHeader = new three.Mesh(new three.BoxGeometry(3.88, 0.28, 0.34), orangeMat);
-  exitHeader.position.set(0, 2.75, halfD + 0.06);
-  root.add(exitHeader);
-
-  const exitMatTex = createExitMatTexture(three, "#F97316", anisotropy);
-  const exitMat = new three.Mesh(
-    new three.BoxGeometry(2.75, 0.03, 1.1),
-    [
-      steelDarkMat,
-      steelDarkMat,
-      new three.MeshLambertMaterial({ map: exitMatTex }),
-      steelDarkMat,
-      steelDarkMat,
-      steelDarkMat,
-    ],
-  );
-  exitMat.position.set(0, 0.015, MOBY_GYM_INTERIOR_BOUNDS.exitThresholdZ);
-  root.add(exitMat);
-  const exitProxy = makeProxy("exit", "exit-door", 3.0, 1.5, 1.3, 0, 0.75, 6.08);
-  root.add(exitProxy);
-  interactables.push(exitProxy);
 
   // Twin Bright Warm-Neutral Gym Ceiling Key Lights (crisp illumination across all 18.4m!)
   const keyLightL = new three.PointLight("#FFF6E8", 2.2, 34, 0.95);
@@ -1188,24 +1114,7 @@ export function buildMobyGymInterior(
     playerZ: number,
     reducedMotion: boolean,
   ) {
-    const desiredYaw = Math.atan2(playerX - keeperPos.x, playerZ - keeperPos.z);
-    let diff = desiredYaw - keeperRig.root.rotation.y;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
-    keeperRig.root.rotation.y += diff * Math.min(1, dt * 6);
-
-    const dist = Math.hypot(playerX - keeperPos.x, playerZ - keeperPos.z);
-    keeperRig.updatePose({
-      isMoving: false,
-      isSprinting: false,
-      walkPhase: 0,
-      jumpY: 0,
-      isSittingDesk: false,
-      isSittingSpot: null,
-      activeEmote: dist < 4.2 ? "wave" : null,
-      nowSec,
-      reducedMotion,
-    });
+    animateShopKeeper(keeperRig, keeperPos, playerX, playerZ, nowSec, dt, reducedMotion);
 
     // Spring-damper physics on the heavy punching bag (recoils realistically on punches!)
     if (!reducedMotion) {

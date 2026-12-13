@@ -22,16 +22,16 @@ const MAX_POLAROIDS = 6;
 const MAX_CORKBOARD_POSTS = 10;
 const PAGE_SIZE = 1000;
 
-interface WorldLogSummaryRow {
+interface WorldLogHoursRow {
   user_id: string;
-  log_date: string;
-  time_in: string | null;
-  time_out: string | null;
   rendered_hours: number;
 }
 
 interface TodayLogDetailRow {
   user_id: string;
+  time_in: string | null;
+  time_out: string | null;
+  rendered_hours: number;
   break_minutes: number | null;
   day_status?: string | null;
   summary: string | null;
@@ -49,13 +49,13 @@ export async function getWorldInitialData(params: {
   const weekBounds = getIsoWeekBounds(todayManila);
   const parsedPrefs = parseUserUiPreferences(rawUiPreferences);
 
-  async function fetchAllTeamLogs(): Promise<WorldLogSummaryRow[]> {
-    const rows: WorldLogSummaryRow[] = [];
+  async function fetchAllTeamLogs(): Promise<WorldLogHoursRow[]> {
+    const rows: WorldLogHoursRow[] = [];
     for (let from = 0; ; from += PAGE_SIZE) {
       const { data, error } = await supabase
         .from("daily_logs")
-        .select("user_id, log_date, time_in, time_out, rendered_hours")
-        .order("log_date", { ascending: false })
+        .select("user_id, rendered_hours")
+        .gt("rendered_hours", 0)
         .range(from, from + PAGE_SIZE - 1);
 
       if (error) {
@@ -66,9 +66,6 @@ export async function getWorldInitialData(params: {
       for (const item of batch) {
         rows.push({
           user_id: item.user_id,
-          log_date: item.log_date,
-          time_in: item.time_in,
-          time_out: item.time_out,
           rendered_hours: Number(item.rendered_hours) || 0,
         });
       }
@@ -80,16 +77,23 @@ export async function getWorldInitialData(params: {
   async function fetchTodayDetails(): Promise<TodayLogDetailRow[]> {
     const res = await supabase
       .from("daily_logs")
-      .select("user_id, break_minutes, day_status, summary")
+      .select("user_id, time_in, time_out, rendered_hours, break_minutes, day_status, summary")
       .eq("log_date", todayManila);
     if (res.error?.code === "42703") {
       const legacy = await supabase
         .from("daily_logs")
-        .select("user_id, break_minutes, summary")
+        .select("user_id, time_in, time_out, rendered_hours, break_minutes, summary")
         .eq("log_date", todayManila);
-      return (legacy.data ?? []).map((r) => ({ ...r, day_status: "regular" }));
+      return (legacy.data ?? []).map((r) => ({
+        ...r,
+        rendered_hours: Number(r.rendered_hours) || 0,
+        day_status: "regular",
+      }));
     }
-    return res.data ?? [];
+    return (res.data ?? []).map((r) => ({
+      ...r,
+      rendered_hours: Number(r.rendered_hours) || 0,
+    }));
   }
 
   const [
@@ -160,22 +164,19 @@ export async function getWorldInitialData(params: {
 
   const hoursByUser = new Map<string, number>();
   const daysByUser = new Map<string, number>();
-  const todayLogByUser = new Map<string, WorldLogSummaryRow>();
   const todayDetailByUser = new Map<string, TodayLogDetailRow>();
 
-  for (const row of todayDetails) {
-    todayDetailByUser.set(row.user_id, row);
-  }
   for (const log of allLogs) {
     hoursByUser.set(
       log.user_id,
       (hoursByUser.get(log.user_id) ?? 0) + log.rendered_hours,
     );
-    if (log.rendered_hours > 0 || log.time_in) {
-      daysByUser.set(log.user_id, (daysByUser.get(log.user_id) ?? 0) + 1);
-    }
-    if (log.log_date === todayManila) {
-      todayLogByUser.set(log.user_id, log);
+    daysByUser.set(log.user_id, (daysByUser.get(log.user_id) ?? 0) + 1);
+  }
+  for (const row of todayDetails) {
+    todayDetailByUser.set(row.user_id, row);
+    if (row.time_in && row.rendered_hours <= 0) {
+      daysByUser.set(row.user_id, (daysByUser.get(row.user_id) ?? 0) + 1);
     }
   }
 
@@ -192,14 +193,13 @@ export async function getWorldInitialData(params: {
     const totalRendered = Number((hoursByUser.get(m.id) ?? 0).toFixed(2));
     const required = Math.max(1, Number(m.required_hours) || 486);
     const pct = Math.min(100, (totalRendered / required) * 100);
-    const todayLog = todayLogByUser.get(m.id);
     const todayDetail = todayDetailByUser.get(m.id);
 
     let shiftStatus: WorldShiftStatus = "offline";
-    if (todayLog) {
-      if (todayLog.time_in && !todayLog.time_out) {
+    if (todayDetail) {
+      if (todayDetail.time_in && !todayDetail.time_out) {
         shiftStatus = "clocked_in";
-      } else if (todayLog.time_out || todayLog.rendered_hours > 0) {
+      } else if (todayDetail.time_out || todayDetail.rendered_hours > 0) {
         shiftStatus = "completed";
       }
     }
@@ -219,11 +219,11 @@ export async function getWorldInitialData(params: {
       percentComplete: pct,
       deskTier: computeDeskTier(totalRendered, required),
       shiftStatus,
-      todayTimeIn: todayLog?.time_in ?? null,
-      todayTimeOut: todayLog?.time_out ?? null,
+      todayTimeIn: todayDetail?.time_in ?? null,
+      todayTimeOut: todayDetail?.time_out ?? null,
       todayBreakMinutes: todayDetail?.break_minutes ?? defaultBreak,
       todayDayStatus,
-      todayRenderedHours: todayLog?.rendered_hours ?? 0,
+      todayRenderedHours: todayDetail?.rendered_hours ?? 0,
       todaySummary: todayDetail?.summary?.trim() ?? "",
       loggedDaysCount: daysByUser.get(m.id) ?? 0,
     };

@@ -42,7 +42,8 @@ import {
   to3dZ,
 } from "@/lib/world/three-room";
 import {
-  buildShopInterior,
+  loadShopInterior,
+  preloadShopInterior,
   type BuiltShopInterior,
   type ShopInteriorStation,
 } from "@/lib/world/three-shop-interiors";
@@ -78,7 +79,8 @@ export interface World3DHandle {
   setKeeperSpeech: (text: string) => void;
   emote: (emote: WorldEmoteId) => void;
   playItemShowcase: (prop: WorldShowcasePropId, anim: WorldShowcaseAnim) => void;
-  enterShop: (shopId: WorldShopZoneId) => void;
+  preloadShop: (shopId: WorldShopZoneId) => void;
+  enterShop: (shopId: WorldShopZoneId) => Promise<void>;
   exitShop: () => void;
   walkToInteriorStation: (stationId: string) => void;
   setGymWorkoutPose: (pose: GymWorkoutLiveState | null) => void;
@@ -184,15 +186,22 @@ export function startThreeOfficeEngine(options: {
     window.innerWidth < 768 ||
     window.matchMedia("(pointer: coarse)").matches;
 
-  // 1. High-Throughput WebGL Renderer (baked static shadows + capped DPR + anisotropy!)
+  const initQuality = state.renderSettings.quality;
+  const initDpr = window.devicePixelRatio || 1;
+  const initPixelRatio =
+    initQuality === "eco"
+      ? 0.75
+      : initQuality === "high"
+        ? Math.min(Math.max(initDpr, 1.25), 1.5)
+        : Math.min(initDpr, 1.0);
+
+  // 1. High-Throughput WebGL Renderer (baked static shadows + exact initial quality -> zero throwaway shadow map!)
   const renderer = new three.WebGLRenderer({
-    antialias: !isCompactDevice || window.devicePixelRatio <= 1.5,
+    antialias: !isCompactDevice || initDpr <= 1.5,
     powerPreference: "high-performance",
   });
-  renderer.setPixelRatio(
-    Math.min(window.devicePixelRatio || 1, isCompactDevice ? 1.25 : 1.5),
-  );
-  renderer.shadowMap.enabled = true;
+  renderer.setPixelRatio(initPixelRatio);
+  renderer.shadowMap.enabled = initQuality !== "eco";
   renderer.shadowMap.type = three.PCFShadowMap;
   // Static shadow baking: buildings/trees/desks cast crisp shadows with 0% per-frame shadow pass!
   renderer.shadowMap.autoUpdate = false;
@@ -222,8 +231,8 @@ export function startThreeOfficeEngine(options: {
   scene.add(hemiLight);
 
   const sunLight = new three.DirectionalLight("#FFF9E6", 1.75);
-  sunLight.castShadow = true;
-  const shadowRes = isCompactDevice ? 1024 : 1536;
+  sunLight.castShadow = initQuality !== "eco";
+  const shadowRes = initQuality === "high" ? 2048 : 1024;
   sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   sunLight.shadow.camera.near = 2;
   sunLight.shadow.camera.far = 76;
@@ -260,8 +269,10 @@ export function startThreeOfficeEngine(options: {
     if (obj.userData.isFloor) floorTargets.push(obj);
   });
 
-  // Animal Crossing Walkable Shop Interior State (lazy-built on enter, 0 idle GPU/RAM!)
+  // Animal Crossing Walkable Shop Interior State (lazy code-split & built on enter, 0 idle GPU/RAM!)
   let activeInterior: BuiltShopInterior | null = null;
+  let interiorLoadToken = 0;
+  let isDestroyed = false;
   const interiorPlayer: {
     x: number;
     z: number;
@@ -442,21 +453,19 @@ export function startThreeOfficeEngine(options: {
   scene.fog = sceneFog;
 
   let activeQuality: WorldGraphicsQuality = state.renderSettings.quality;
-  function applyRenderQuality(quality: WorldGraphicsQuality) {
+  function applyRenderQuality(quality: WorldGraphicsQuality, isBoot = false) {
     activeQuality = quality;
     const dpr = window.devicePixelRatio || 1;
-    // Fast, visibly distinct quality tiers that stay locked at 60/120 FPS on laptop GPUs:
-    // - Eco: 0.75x render scale, directional shadows OFF (keeps baked ground AO!)
-    // - Balanced: 1.0x crisp native scale + 1024px shadows
-    // - High: 1.25x..1.5x sharp scale + 2048px shadows + full aniso & sunlit spills!
     const targetRatio =
       quality === "eco"
         ? 0.75
         : quality === "high"
           ? Math.min(Math.max(dpr, 1.25), 1.5)
           : Math.min(dpr, 1.0);
-    renderer.setPixelRatio(targetRatio);
-    renderer.setSize(viewW, viewH, false);
+    if (!isBoot) {
+      renderer.setPixelRatio(targetRatio);
+      renderer.setSize(viewW, viewH, false);
+    }
 
     const prevShadows = renderer.shadowMap.enabled;
     const castShadows = quality !== "eco";
@@ -477,28 +486,30 @@ export function startThreeOfficeEngine(options: {
 
     const targetAniso =
       quality === "eco" ? 2 : quality === "high" ? maxAniso : Math.min(4, maxAniso);
-    const shadowsChanged = prevShadows !== castShadows;
-    const seenMats = new Set<THREE.Material>();
-    const seenTexs = new Set<THREE.Texture>();
-    scene.traverse((obj) => {
-      if (obj instanceof three.Mesh) {
-        const list = Array.isArray(obj.material) ? obj.material : [obj.material];
-        for (const m of list) {
-          if (seenMats.has(m)) continue;
-          seenMats.add(m);
-          if (shadowsChanged) m.needsUpdate = true;
-          if ("map" in m && m.map instanceof three.Texture && m.map.generateMipmaps) {
-            if (!seenTexs.has(m.map)) {
-              seenTexs.add(m.map);
-              if (m.map.anisotropy !== targetAniso) {
-                m.map.anisotropy = targetAniso;
-                m.map.needsUpdate = true;
+    const shadowsChanged = !isBoot && prevShadows !== castShadows;
+    if (!isBoot || quality === "eco" || quality === "high") {
+      const seenMats = new Set<THREE.Material>();
+      const seenTexs = new Set<THREE.Texture>();
+      scene.traverse((obj) => {
+        if (obj instanceof three.Mesh) {
+          const list = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (const m of list) {
+            if (seenMats.has(m)) continue;
+            seenMats.add(m);
+            if (shadowsChanged) m.needsUpdate = true;
+            if ("map" in m && m.map instanceof three.Texture && m.map.generateMipmaps) {
+              if (!seenTexs.has(m.map)) {
+                seenTexs.add(m.map);
+                if (m.map.anisotropy !== targetAniso) {
+                  m.map.anisotropy = targetAniso;
+                  m.map.needsUpdate = true;
+                }
               }
             }
           }
         }
-      }
-    });
+      });
+    }
 
     sceneFog.near = quality === "eco" ? 40 : quality === "high" ? 56 : 48;
     sceneFog.far = quality === "eco" ? 96 : quality === "high" ? 136 : 122;
@@ -513,7 +524,7 @@ export function startThreeOfficeEngine(options: {
     outdoors.setQuality(quality);
     activeInterior?.setQuality(quality);
   }
-  applyRenderQuality(state.renderSettings.quality);
+  applyRenderQuality(state.renderSettings.quality, true);
 
   function applyInteriorLighting(interior: BuiltShopInterior) {
     sceneBgColor.set(interior.sceneBg);
@@ -615,6 +626,37 @@ export function startThreeOfficeEngine(options: {
         cup.position.set(0.08, 0.07, 0);
         g.add(cup);
       }
+    } else if (kind === "starsbak-tray" || kind === "starsbak-empty-tray") {
+      g.rotation.x = Math.PI * 0.5;
+      g.position.set(-0.319, -0.16, 0.04);
+      const walnutM = new three.MeshLambertMaterial({ color: "#6B442A" });
+      const greenM = new three.MeshLambertMaterial({ color: "#00704A" });
+      const creamM = new three.MeshLambertMaterial({ color: "#F8FAFC" });
+      const pastryM = new three.MeshLambertMaterial({ color: "#D97706" });
+      const tray = new three.Mesh(new three.BoxGeometry(0.54, 0.032, 0.38), walnutM);
+      g.add(tray);
+      if (kind === "starsbak-tray") {
+        const cup = new three.Mesh(new three.CylinderGeometry(0.062, 0.048, 0.2, 10), creamM);
+        cup.position.set(-0.11, 0.11, 0);
+        g.add(cup);
+        const sleeve = new three.Mesh(new three.CylinderGeometry(0.064, 0.056, 0.07, 10), greenM);
+        sleeve.position.set(-0.11, 0.11, 0);
+        g.add(sleeve);
+        if (count >= 2) {
+          const pastry = new three.Mesh(new three.SphereGeometry(0.085, 8, 6), pastryM);
+          pastry.scale.set(1.2, 0.62, 0.9);
+          pastry.position.set(0.12, 0.065, 0.02);
+          g.add(pastry);
+        }
+      } else {
+        const napkin = new three.Mesh(new three.BoxGeometry(0.24, 0.014, 0.2), creamM);
+        napkin.position.y = 0.024;
+        g.add(napkin);
+        const cup = new three.Mesh(new three.CylinderGeometry(0.052, 0.04, 0.16, 8), greenM);
+        cup.rotation.z = Math.PI * 0.45;
+        cup.position.set(0.08, 0.065, 0);
+        g.add(cup);
+      }
     } else if (kind === "sev-basket") {
       g.position.set(0, -0.16, 0.04);
       const greenM = new three.MeshLambertMaterial({ color: "#008163" });
@@ -666,6 +708,7 @@ export function startThreeOfficeEngine(options: {
     station: ShopInteriorStation | null,
     items: readonly WorldShowcasePropId[],
     hasEmptyTray: boolean,
+    hasLaptop = false,
   ) {
     if (
       !activeInterior ||
@@ -673,39 +716,70 @@ export function startThreeOfficeEngine(options: {
       station.tableX === undefined ||
       station.tableY === undefined ||
       station.tableZ === undefined ||
-      (items.length === 0 && !hasEmptyTray)
+      (items.length === 0 && !hasEmptyTray && !hasLaptop)
     ) {
       clearTableFoodProps();
       return;
     }
-    const nextKey = `${station.id}:${items.slice(0, 3).join(",")}:${hasEmptyTray ? 1 : 0}`;
+    const nextKey = `${station.id}:${items.slice(0, 3).join(",")}:${hasEmptyTray ? 1 : 0}:${hasLaptop ? 1 : 0}`;
     if (nextKey === tableFoodKey) return;
     clearTableFoodProps();
 
     const g = new three.Group();
     g.position.set(station.tableX, station.tableY, station.tableZ);
     g.rotation.y = station.seatYaw ?? 0;
-    const matColor = activeInterior.shopId === "jabili" ? "#E11D2E" : "#008163";
-    const tray = new three.Mesh(
-      new three.BoxGeometry(0.68, 0.026, 0.46),
-      new three.MeshLambertMaterial({ color: matColor }),
-    );
-    tray.position.y = 0.013;
-    g.add(tray);
 
-    const offsets = [
-      [-0.18, 0.02],
-      [0.18, 0.04],
-      [0, -0.11],
-    ] as const;
-    items.slice(0, 3).forEach((propId, idx) => {
-      const built = buildShowcaseProp(three, propId);
-      for (const star of built.sparkles) star.visible = false;
-      built.group.scale.setScalar(0.58);
-      const [ox, oz] = offsets[idx]!;
-      built.group.position.set(ox, 0.026, oz);
-      g.add(built.group);
-    });
+    if (items.length > 0 || hasEmptyTray) {
+      const matColor =
+        activeInterior.shopId === "jabili"
+          ? "#E11D2E"
+          : activeInterior.shopId === "starsbak"
+            ? "#6B442A"
+            : "#008163";
+      const trayOffsetX = hasLaptop ? 0.24 : 0;
+      const tray = new three.Mesh(
+        new three.BoxGeometry(hasLaptop ? 0.48 : 0.68, 0.026, 0.44),
+        new three.MeshLambertMaterial({ color: matColor }),
+      );
+      tray.position.set(trayOffsetX, 0.013, 0);
+      g.add(tray);
+
+      const offsets = hasLaptop
+        ? ([
+            [0.14, 0.04],
+            [0.34, -0.04],
+            [0.24, -0.12],
+          ] as const)
+        : ([
+            [-0.18, 0.02],
+            [0.18, 0.04],
+            [0, -0.11],
+          ] as const);
+      items.slice(0, 3).forEach((propId, idx) => {
+        const built = buildShowcaseProp(three, propId, false);
+        built.group.scale.setScalar(0.56);
+        const [ox, oz] = offsets[idx]!;
+        built.group.position.set(ox, 0.026, oz);
+        g.add(built.group);
+      });
+    }
+
+    if (hasLaptop) {
+      const bodyMat = new three.MeshLambertMaterial({ color: "#CBD5E1" });
+      const screenMat = new three.MeshBasicMaterial({ color: "#38BDF8" });
+      const lapX = items.length > 0 || hasEmptyTray ? -0.24 : 0;
+      const base = new three.Mesh(new three.BoxGeometry(0.38, 0.022, 0.26), bodyMat);
+      base.position.set(lapX, 0.011, -0.02);
+      g.add(base);
+      const lid = new three.Mesh(new three.BoxGeometry(0.38, 0.24, 0.02), bodyMat);
+      lid.position.set(lapX, 0.125, 0.11);
+      lid.rotation.x = 0.22;
+      const screen = new three.Mesh(new three.PlaneGeometry(0.33, 0.2), screenMat);
+      screen.position.set(0, 0, -0.012);
+      screen.rotation.y = Math.PI;
+      lid.add(screen);
+      g.add(lid);
+    }
 
     activeInterior.root.add(g);
     tableFoodGroup = g;
@@ -1094,7 +1168,11 @@ export function startThreeOfficeEngine(options: {
         durationMs: 2700,
       };
     },
-    enterShop(shopId: WorldShopZoneId) {
+    preloadShop(shopId: WorldShopZoneId) {
+      preloadShopInterior(shopId);
+    },
+    async enterShop(shopId: WorldShopZoneId) {
+      const token = ++interiorLoadToken;
       endShowcase();
       walkTarget = null;
       arrivalEndMs = 0;
@@ -1108,9 +1186,13 @@ export function startThreeOfficeEngine(options: {
           distance: orbit.targetDistance,
         };
       }
+      const built = await loadShopInterior(three, shopId, avatarKit, maxAniso);
+      if (isDestroyed || token !== interiorLoadToken) {
+        built.dispose();
+        return;
+      }
       teardownInterior();
       outdoorRoot.visible = false;
-      const built = buildShopInterior(three, shopId, avatarKit, maxAniso);
       built.setQuality(activeQuality);
       scene.add(built.root);
       activeInterior = built;
@@ -1145,6 +1227,7 @@ export function startThreeOfficeEngine(options: {
       state.onShopInteriorChange?.(built.meta);
     },
     exitShop() {
+      interiorLoadToken += 1;
       if (!activeInterior) return;
       const prevShopId = activeInterior.shopId;
       endShowcase();
@@ -2082,6 +2165,7 @@ export function startThreeOfficeEngine(options: {
       interiorPlayer.seatedStation,
       activeStoreVisual?.tableItems ?? [],
       Boolean(activeStoreVisual?.tableHasEmptyTray),
+      Boolean(activeStoreVisual?.tableHasLaptop),
     );
     const storeActionSec =
       activeStoreVisual?.activeAction ? (nowMs - storeActionStartMs) / 1000 : 0;
@@ -2488,6 +2572,8 @@ export function startThreeOfficeEngine(options: {
       }
     },
     destroy() {
+      isDestroyed = true;
+      interiorLoadToken += 1;
       window.cancelAnimationFrame(rafId);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       resizeObserver.disconnect();

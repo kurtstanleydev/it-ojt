@@ -15,6 +15,7 @@ export interface BuiltShowcaseProp {
 export function buildShowcaseProp(
   three: typeof THREE,
   propId: WorldShowcasePropId,
+  includeSparkles = true,
 ): BuiltShowcaseProp {
   const group = new three.Group();
   const item = new three.Group();
@@ -394,14 +395,16 @@ export function buildShowcaseProp(
     item.add(rim);
   }
 
-  // 8 Golden Animal Crossing Star Sparkles bursting around the showcase prop!
+  // 8 Golden Animal Crossing Star Sparkles (skipped when placing food on dining tables!)
   const sparkles: THREE.Mesh[] = [];
-  const starGeo = new three.OctahedronGeometry(0.058, 0);
-  const starMat = new three.MeshBasicMaterial({ color: "#FEF08A" });
-  for (let i = 0; i < 8; i += 1) {
-    const star = new three.Mesh(starGeo, starMat);
-    group.add(star);
-    sparkles.push(star);
+  if (includeSparkles) {
+    const starGeo = new three.OctahedronGeometry(0.058, 0);
+    const starMat = new three.MeshBasicMaterial({ color: "#FEF08A" });
+    for (let i = 0; i < 8; i += 1) {
+      const star = new three.Mesh(starGeo, starMat);
+      group.add(star);
+      sparkles.push(star);
+    }
   }
 
   return {

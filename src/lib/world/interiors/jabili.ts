@@ -11,22 +11,28 @@ import {
   toInteriorWorldBounds,
 } from "@/lib/world/layout";
 import {
+  animateShopKeeper,
+  createFlagshipShopShell,
+  FLAGSHIP_CAMERA_CONFIG,
+  FLAGSHIP_ROOM_D,
+  FLAGSHIP_ROOM_W,
+} from "@/lib/world/interiors/shop-shell";
+import {
   createThreeAvatarRig,
   type AvatarSharedKit,
 } from "@/lib/world/three-avatar";
 import {
-  createCedarSlatTexture,
-  createCircularEmblemTexture,
-  createExitMatTexture,
   createJabiliKioskTexture,
   createJabiliMuralTexture,
   createJabiliQueueTexture,
+} from "@/lib/world/three-interior-textures";
+import {
+  createCedarSlatTexture,
+  createCircularEmblemTexture,
   createPlasterWallTexture,
   createShopBoardTexture,
-  createShopFloorTileTexture,
 } from "@/lib/world/three-textures";
 import {
-  createHitProxyKit,
   disposeObject3DTree,
   makeFrontSignBox as makeFrontPanel,
 } from "@/lib/world/three-utils";
@@ -47,15 +53,7 @@ export const JABILI_META = {
     "Welcome to Jabili! Order at the Self-Order Kiosk or Counter, pump Unli Gravy, dine in a booth, and snap a photo with Jabili Bee!",
 };
 
-export const JABILI_CAMERA_CONFIG = {
-  defaultDist: 14.5,
-  compactDist: 13.2,
-  minDist: 4.5,
-  maxDist: 24.0,
-  shadowSpan: 11.5,
-  shadowFar: 42,
-  orbitLookZ: -0.25,
-} as const;
+export const JABILI_CAMERA_CONFIG = FLAGSHIP_CAMERA_CONFIG;
 
 /**
  * Pure geometry-matched Jabili flagship interior hitboxes & stations (exported for deterministic tests).
@@ -257,29 +255,11 @@ export function buildJabiliInterior(
   avatarKit: AvatarSharedKit,
   anisotropy: number,
 ): BuiltShopInterior {
-  const root = new three.Group();
-  const balancedGroup = new three.Group();
-  const highGroup = new three.Group();
-  root.add(balancedGroup, highGroup);
-
-  const proxyKit = createHitProxyKit(three);
-  const makeProxy = (
-    kind: "counter" | "seat" | "exit" | "experience",
-    id: string,
-    w: number,
-    h: number,
-    d: number,
-    x: number,
-    y: number,
-    z: number,
-  ) => proxyKit.create("interiorKind", kind, "interiorId", id, w, h, d, x, y, z);
-
   const { hitboxes, stations } = buildJabiliLayoutData();
-  const interactables: THREE.Object3D[] = [];
   const dummy = new three.Object3D();
 
-  const roomW = 18.4;
-  const roomD = 13.6;
+  const roomW = FLAGSHIP_ROOM_W;
+  const roomD = FLAGSHIP_ROOM_D;
   const wallH = 4.1;
   const halfW = roomW * 0.5;
   const halfD = roomD * 0.5;
@@ -323,23 +303,22 @@ export function buildJabiliInterior(
     depthWrite: false,
   });
 
-  // 1. Warm Cream Flagship Tile Floor + Kitchen Quarry Apron + Center Medallion (walkable raycast floor!)
-  const floorTex = createShopFloorTileTexture(three, "jabili", anisotropy, 9, 6.5);
-  const floorMesh = new three.Mesh(
-    new three.BoxGeometry(roomW, 0.2, roomD),
-    [
-      darkWoodMat,
-      darkWoodMat,
-      new three.MeshLambertMaterial({ map: floorTex }),
-      darkWoodMat,
-      darkWoodMat,
-      darkWoodMat,
-    ],
-  );
-  floorMesh.position.set(0, -0.1, 0);
-  floorMesh.receiveShadow = true;
-  floorMesh.userData.isFloor = true;
-  root.add(floorMesh);
+  // 1 & 2. Shared Flagship Floor, Cutaway Walls, Crimson/Gold Portal & EXIT Mat
+  const { root, balancedGroup, highGroup, floorMesh, interactables, makeProxy } =
+    createFlagshipShopShell(three, {
+      floorVariant: "jabili",
+      floorEdgeMat: darkWoodMat,
+      wallH,
+      wallMat,
+      wainscotMat: redMat,
+      trimMat: yellowMat,
+      trimY: 1.0,
+      sillMat: redMat,
+      portalColMat: redMat,
+      portalHeaderMat: yellowMat,
+      exitAccentHex: "#E11D2E",
+      anisotropy,
+    });
 
   // Subtle matte tile apron behind the open kitchen passes & welcome floor emblem
   const kitchenApron = new three.Mesh(new three.PlaneGeometry(18.0, 2.5), darkMat);
@@ -355,31 +334,6 @@ export function buildJabiliInterior(
   floorCrestInner.rotation.x = -Math.PI / 2;
   floorCrestInner.position.set(0, 0.02, -1.35);
   root.add(floorCrestInner);
-
-  // 2. Cutaway Modern-Tropical Diorama Walls + Instanced Vertical Oak Slats + South Entry Portal
-  const northWall = new three.Mesh(new three.BoxGeometry(roomW + 0.56, wallH, 0.28), wallMat);
-  northWall.position.set(0, wallH * 0.5, -halfD - 0.14);
-  northWall.receiveShadow = true;
-  root.add(northWall);
-  const northWain = new three.Mesh(new three.BoxGeometry(roomW, 0.96, 0.08), redMat);
-  northWain.position.set(0, 0.48, -halfD + 0.04);
-  root.add(northWain);
-  const northTrim = new three.Mesh(new three.BoxGeometry(roomW, 0.11, 0.12), yellowMat);
-  northTrim.position.set(0, 1.0, -halfD + 0.06);
-  root.add(northTrim);
-
-  for (const side of [-1, 1] as const) {
-    const sWall = new three.Mesh(new three.BoxGeometry(0.28, wallH, roomD), wallMat);
-    sWall.position.set(side * (halfW + 0.14), wallH * 0.5, 0);
-    sWall.receiveShadow = true;
-    root.add(sWall);
-    const sWain = new three.Mesh(new three.BoxGeometry(0.08, 0.96, roomD - 0.06), redMat);
-    sWain.position.set(side * (halfW - 0.04), 0.48, 0);
-    root.add(sWain);
-    const sTrim = new three.Mesh(new three.BoxGeometry(0.12, 0.11, roomD - 0.06), yellowMat);
-    sTrim.position.set(side * (halfW - 0.06), 1.0, 0);
-    root.add(sTrim);
-  }
 
   // Instanced Modern-Tropical Vertical Oak Wall Slats along West & East dining walls (1 draw call!)
   const wallSlatInst = new three.InstancedMesh(
@@ -401,8 +355,9 @@ export function buildJabiliInterior(
   wallSlatInst.instanceMatrix.needsUpdate = true;
   balancedGroup.add(wallSlatInst);
 
-  // Helper: Potted Tropical Indoor Fiddle-Leaf Planter
+  // Helper: Potted Tropical Indoor Fiddle-Leaf Planter (shared geometries!)
   const potGeo = new three.CylinderGeometry(0.26, 0.21, 0.48, 10);
+  const potBandGeo = new three.CylinderGeometry(0.265, 0.25, 0.09, 10);
   const stemGeo = new three.CylinderGeometry(0.032, 0.04, 0.65, 6);
   const frondGeo = new three.SphereGeometry(0.22, 8, 7);
   function addTropicalPlanter(target: THREE.Group, px: number, pz: number) {
@@ -410,7 +365,7 @@ export function buildJabiliInterior(
     pot.position.set(px, 0.24, pz);
     pot.castShadow = true;
     target.add(pot);
-    const potBand = new three.Mesh(new three.CylinderGeometry(0.265, 0.25, 0.09, 10), redMat);
+    const potBand = new three.Mesh(potBandGeo, redMat);
     potBand.position.set(px, 0.4, pz);
     target.add(potBand);
     const stem = new three.Mesh(stemGeo, darkWoodMat);
@@ -429,40 +384,13 @@ export function buildJabiliInterior(
     }
   }
 
-  // Low South Cutaway Sill + Crimson/Gold Portal Arch + Twin Entrance Planters + EXIT Mat
+  const pBandGeo = new three.BoxGeometry(0.36, 0.24, 0.36);
   for (const side of [-1, 1] as const) {
-    const sill = new three.Mesh(new three.BoxGeometry(7.3, 0.26, 0.24), redMat);
-    sill.position.set(side * 5.55, 0.13, halfD + 0.06);
-    root.add(sill);
-    const pCol = new three.Mesh(new three.BoxGeometry(0.32, 2.7, 0.32), redMat);
-    pCol.position.set(side * 1.78, 1.35, halfD + 0.06);
-    root.add(pCol);
-    const pBand = new three.Mesh(new three.BoxGeometry(0.36, 0.24, 0.36), yellowMat);
+    const pBand = new three.Mesh(pBandGeo, yellowMat);
     pBand.position.set(side * 1.78, 2.22, halfD + 0.06);
     root.add(pBand);
     addTropicalPlanter(root, side * 2.35, 5.55);
   }
-  const exitHeader = new three.Mesh(new three.BoxGeometry(3.88, 0.28, 0.34), yellowMat);
-  exitHeader.position.set(0, 2.75, halfD + 0.06);
-  root.add(exitHeader);
-
-  const exitMatTex = createExitMatTexture(three, "#E11D2E", anisotropy);
-  const exitMat = new three.Mesh(
-    new three.BoxGeometry(2.75, 0.03, 1.1),
-    [
-      darkWoodMat,
-      darkWoodMat,
-      new three.MeshLambertMaterial({ map: exitMatTex }),
-      darkWoodMat,
-      darkWoodMat,
-      darkWoodMat,
-    ],
-  );
-  exitMat.position.set(0, 0.015, JABILI_INTERIOR_BOUNDS.exitThresholdZ);
-  root.add(exitMat);
-  const exitProxy = makeProxy("exit", "exit-door", 3.0, 1.5, 1.3, 0, 0.75, 6.08);
-  root.add(exitProxy);
-  interactables.push(exitProxy);
 
   // Twin Bright Appetizing Warm-Cream Restaurant Ceiling Lights
   const keyLightL = new three.PointLight("#FFF6E6", 2.1, 34, 0.95);
@@ -1221,25 +1149,7 @@ export function buildJabiliInterior(
     playerZ: number,
     reducedMotion: boolean,
   ) {
-    // Chef Bee warmly tracks & waves to guests across the counter!
-    const desiredYaw = Math.atan2(playerX - keeperPos.x, playerZ - keeperPos.z);
-    let diff = desiredYaw - keeperRig.root.rotation.y;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
-    keeperRig.root.rotation.y += diff * Math.min(1, dt * 6);
-
-    const dist = Math.hypot(playerX - keeperPos.x, playerZ - keeperPos.z);
-    keeperRig.updatePose({
-      isMoving: false,
-      isSprinting: false,
-      walkPhase: 0,
-      jumpY: 0,
-      isSittingDesk: false,
-      isSittingSpot: null,
-      activeEmote: dist < 4.2 ? "wave" : null,
-      nowSec,
-      reducedMotion,
-    });
+    animateShopKeeper(keeperRig, keeperPos, playerX, playerZ, nowSec, dt, reducedMotion);
 
     if (!reducedMotion && activeQuality !== "eco") {
       // Gentle living open-kitchen ambiance (warm fry basket simmer + swaying balloons!)

@@ -922,7 +922,12 @@ export function createThreeAvatarRig(
         leftArmPivot.rotation.z = -0.14;
         return;
       }
-      if (act === "brew-cafe" || act === "microwave" || act === "checkout-scan") {
+      if (
+        act === "brew-cafe" ||
+        act === "microwave" ||
+        act === "checkout-scan" ||
+        act === "condiment"
+      ) {
         const wave = poseOpts.reducedMotion ? 0 : Math.sin(t * 6) * 0.12;
         bodyGroup.rotation.x = 0.05;
         leftLegPivot.rotation.x = 0;
@@ -986,7 +991,7 @@ export function createThreeAvatarRig(
         rightArmPivot.rotation.z = 0.24;
         leftArmPivot.rotation.x = -0.42;
         headGroup.rotation.x = -lift * 0.16;
-      } else if (poseOpts.isSittingDesk) {
+      } else if (poseOpts.isSittingDesk || poseOpts.storeAction === "laptop-work") {
         const tap = poseOpts.reducedMotion ? 0 : Math.sin(poseOpts.nowSec * 14) * 0.16;
         leftArmPivot.rotation.x = -0.95 + tap;
         rightArmPivot.rotation.x = -0.95 - tap;
@@ -1018,8 +1023,13 @@ export function createThreeAvatarRig(
       rightArmPivot.rotation.x = 0;
     }
 
-    // Override arms cleanly when carrying a 3D Jabili food tray or Seven Evelyn shopping basket!
-    if (poseOpts.carryKind === "jabili-tray" || poseOpts.carryKind === "jabili-empty-tray") {
+    // Override arms cleanly when carrying a 3D Jabili/Starsbak tray or Seven Evelyn basket!
+    if (
+      poseOpts.carryKind === "jabili-tray" ||
+      poseOpts.carryKind === "jabili-empty-tray" ||
+      poseOpts.carryKind === "starsbak-tray" ||
+      poseOpts.carryKind === "starsbak-empty-tray"
+    ) {
       leftArmPivot.rotation.x = -Math.PI * 0.5;
       rightArmPivot.rotation.x = -Math.PI * 0.5;
       leftArmPivot.rotation.z = 0;
