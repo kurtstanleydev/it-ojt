@@ -1249,3 +1249,139 @@ export function createJabiliMuralTexture(
     { anisotropy },
   );
 }
+
+export function createSevenCliqqTexture(
+  three: typeof THREE,
+  anisotropy = 4,
+): THREE.CanvasTexture {
+  return makeCanvasTexture(
+    three,
+    256,
+    384,
+    (ctx) => {
+      ctx.fillStyle = "#F8FAFC";
+      ctx.fillRect(0, 0, 256, 384);
+      ctx.fillStyle = "#008163";
+      ctx.fillRect(0, 0, 256, 68);
+      ctx.fillStyle = "#F97316";
+      ctx.fillRect(0, 68, 256, 8);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "900 24px ui-rounded, ui-sans-serif, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("CLiQQ KIOSK", 128, 28);
+      ctx.font = "700 12px ui-monospace, SFMono-Regular, monospace";
+      ctx.fillText("24/7 BILLS · LOAD · E-WALLET", 128, 52);
+
+      const tiles: ReadonlyArray<[string, string, number, number]> = [
+        ["E-LOAD", "#F97316", 16, 94],
+        ["GCASH", "#0EA5E9", 136, 94],
+        ["BILLS PAY", "#008163", 16, 206],
+        ["CLiQQ SHOP", "#EE2526", 136, 206],
+      ];
+      for (const [label, col, x, y] of tiles) {
+        ctx.fillStyle = "#FFFFFF";
+        ctx.beginPath();
+        ctx.roundRect(x, y, 104, 96, 10);
+        ctx.fill();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(x + 52, y + 36, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#1E293B";
+        ctx.font = "800 13px ui-sans-serif, system-ui, sans-serif";
+        ctx.fillText(label, x + 52, y + 76);
+      }
+
+      ctx.fillStyle = "#008163";
+      ctx.beginPath();
+      ctx.roundRect(22, 326, 212, 40, 10);
+      ctx.fill();
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "900 15px ui-rounded, ui-sans-serif, system-ui, sans-serif";
+      ctx.fillText("PRINT SLIP & PAY", 128, 347);
+    },
+    { anisotropy },
+  );
+}
+
+export function createSevenChillerTexture(
+  three: typeof THREE,
+  anisotropy = 4,
+): THREE.CanvasTexture {
+  return makeCanvasTexture(
+    three,
+    512,
+    256,
+    (ctx) => {
+      const grad = ctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, "#E0F7FF");
+      grad.addColorStop(1, "#BAE6FD");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 256);
+      ctx.fillStyle = "#008163";
+      ctx.fillRect(0, 0, 512, 34);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "900 18px ui-monospace, SFMono-Regular, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("ICE COLD BEVERAGES · 2°C CHILLER", 256, 18);
+      const colors = ["#EF4444", "#0EA5E9", "#22C55E", "#F97316", "#FACC15", "#8B5CF6"];
+      for (let row = 0; row < 4; row += 1) {
+        const shelfY = 82 + row * 48;
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(8, shelfY, 496, 5);
+        for (let b = 0; b < 18; b += 1) {
+          ctx.fillStyle = colors[(row * 5 + b) % colors.length]!;
+          ctx.beginPath();
+          ctx.roundRect(14 + b * 27, shelfY - 34, 18, 33, 4);
+          ctx.fill();
+          ctx.fillStyle = "rgba(255,255,255,0.4)";
+          ctx.fillRect(17 + b * 27, shelfY - 30, 4, 24);
+        }
+      }
+      // Subtle vertical glass door mullions
+      ctx.fillStyle = "rgba(15, 23, 42, 0.45)";
+      for (let m = 1; m < 4; m += 1) {
+        ctx.fillRect(m * 128 - 3, 34, 6, 222);
+      }
+    },
+    { anisotropy },
+  );
+}
+
+export function createSevenSlurpeeSignTexture(
+  three: typeof THREE,
+  anisotropy = 4,
+): THREE.CanvasTexture {
+  return makeCanvasTexture(
+    three,
+    512,
+    160,
+    (ctx) => {
+      const grad = ctx.createLinearGradient(0, 0, 512, 160);
+      grad.addColorStop(0, "#0F172A");
+      grad.addColorStop(1, "#0C4A6E");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 160);
+      ctx.fillStyle = "#F97316";
+      ctx.fillRect(0, 0, 512, 10);
+      ctx.fillStyle = "#008163";
+      ctx.fillRect(0, 10, 512, 10);
+      ctx.fillStyle = "#EE2526";
+      ctx.fillRect(0, 20, 512, 10);
+      ctx.fillStyle = "#38BDF8";
+      ctx.font = "900 44px ui-rounded, ui-sans-serif, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("SLURPEE & BIG GULP", 256, 82);
+      ctx.fillStyle = "#FDE047";
+      ctx.font = "800 18px ui-monospace, SFMono-Regular, monospace";
+      ctx.fillText("BLUE RASPBERRY · CHERRY · GREEN APPLE", 256, 130);
+    },
+    { anisotropy },
+  );
+}

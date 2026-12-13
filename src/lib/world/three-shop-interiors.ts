@@ -19,6 +19,10 @@ import {
   MOBY_GYM_META,
 } from "@/lib/world/interiors/moby-gym";
 import {
+  buildSevenEvelynInterior,
+  SEVEN_EVELYN_META,
+} from "@/lib/world/interiors/seven-evelyn";
+import {
   createThreeAvatarRig,
   type AvatarSharedKit,
   type ThreeAvatarRig,
@@ -28,7 +32,6 @@ import {
   createCedarSlatTexture,
   createCircularEmblemTexture,
   createExitMatTexture,
-  createPlasterWallTexture,
   createShopBoardTexture,
   createShopFloorTileTexture,
 } from "@/lib/world/three-textures";
@@ -128,12 +131,7 @@ export const SHOP_INTERIOR_META: Record<WorldShopZoneId, WorldShopInteriorInfo> 
     keeperName: "Barista Bea",
     greeting: "Welcome to Starsbak! Step up to the espresso bar for your OJT coffee fix!",
   },
-  "seven-evelyn": {
-    shopId: "seven-evelyn",
-    title: "Seven Evelyn",
-    keeperName: "Kuya Jun",
-    greeting: "Good day po! Busog Meals, fresh Siopao & ice-cold Big Gulp at the counter!",
-  },
+  "seven-evelyn": SEVEN_EVELYN_META,
   gym: MOBY_GYM_META,
 };
 
@@ -148,6 +146,9 @@ export function buildShopInterior(
   }
   if (shopId === "jabili") {
     return buildJabiliInterior(three, avatarKit, anisotropy);
+  }
+  if (shopId === "seven-evelyn") {
+    return buildSevenEvelynInterior(three, avatarKit, anisotropy);
   }
   const root = new three.Group();
   const balancedGroup = new three.Group();
@@ -207,49 +208,28 @@ export function buildShopInterior(
   floorMesh.userData.isFloor = true;
   root.add(floorMesh);
 
-  // Per-shop palette, walls, lighting & shopkeeper config (Starsbak & Seven Evelyn)
-  const theme =
-    shopId === "starsbak"
-      ? {
-          wallMat: new three.MeshLambertMaterial({
-            map: createBrickWallTexture(three, anisotropy),
-          }),
-          wainscotMat: new three.MeshLambertMaterial({
-            map: createCedarSlatTexture(three, anisotropy),
-          }),
-          trimMat: new three.MeshLambertMaterial({ color: "#00704A" }),
-          accentHex: "#00704A",
-          sceneBg: "#1A1412",
-          fogColor: "#1A1412",
-          ambientHex: "#FFEAD2",
-          ambientIntensity: 0.62,
-          hemiSkyHex: "#FFE6C7",
-          hemiGroundHex: "#6D4B37",
-          hemiIntensity: 0.95,
-          sunIntensity: 0.95,
-          keyLightHex: "#FFD394",
-          keeperStyle: { shirtColor: "#1E293B", skinColor: "#F5D0B5", accessory: "glasses" as const },
-          keeperApron: "#00704A",
-        }
-      : {
-          wallMat: new three.MeshLambertMaterial({
-            map: createPlasterWallTexture(three, "#F8FAFC", anisotropy),
-          }),
-          wainscotMat: new three.MeshLambertMaterial({ color: "#E2E8F0" }),
-          trimMat: new three.MeshLambertMaterial({ color: "#008163" }),
-          accentHex: "#008163",
-          sceneBg: "#152329",
-          fogColor: "#152329",
-          ambientHex: "#F0FDFF",
-          ambientIntensity: 0.85,
-          hemiSkyHex: "#ECFEFF",
-          hemiGroundHex: "#CBD5E1",
-          hemiIntensity: 1.15,
-          sunIntensity: 1.05,
-          keyLightHex: "#E0F7FF",
-          keeperStyle: { shirtColor: "#F97316", skinColor: "#DDA982", accessory: "cap" as const },
-          keeperApron: "#008163",
-        };
+  // Starsbak palette, walls, lighting & shopkeeper config (remaining default interior until expanded)
+  const theme = {
+    wallMat: new three.MeshLambertMaterial({
+      map: createBrickWallTexture(three, anisotropy),
+    }),
+    wainscotMat: new three.MeshLambertMaterial({
+      map: createCedarSlatTexture(three, anisotropy),
+    }),
+    trimMat: new three.MeshLambertMaterial({ color: "#00704A" }),
+    accentHex: "#00704A",
+    sceneBg: "#1A1412",
+    fogColor: "#1A1412",
+    ambientHex: "#FFEAD2",
+    ambientIntensity: 0.62,
+    hemiSkyHex: "#FFE6C7",
+    hemiGroundHex: "#6D4B37",
+    hemiIntensity: 0.95,
+    sunIntensity: 0.95,
+    keyLightHex: "#FFD394",
+    keeperStyle: { shirtColor: "#1E293B", skinColor: "#F5D0B5", accessory: "glasses" as const },
+    keeperApron: "#00704A",
+  };
 
   // 2. Cutaway Animal Crossing Diorama Walls (North, West, East full height; low South doorway sill!)
   const northWall = new three.Mesh(new three.BoxGeometry(roomW + 0.5, wallH, 0.28), theme.wallMat);
@@ -494,160 +474,6 @@ export function buildShopInterior(
       const bulb = new three.Mesh(bulbGeo, bulbMat);
       bulb.position.set(bx, 3.15 - Math.sin((i / 8) * Math.PI) * 0.22, -0.4);
       highGroup.add(bulb);
-    }
-  } else if (shopId === "seven-evelyn") {
-    const sevOrange = new three.MeshLambertMaterial({ color: "#F97316" });
-    const sevGreen = new three.MeshLambertMaterial({ color: "#008163" });
-    const sevRed = new three.MeshLambertMaterial({ color: "#EE2526" });
-    const glassMat = new three.MeshBasicMaterial({
-      color: "#E0F7FF",
-      transparent: true,
-      opacity: 0.3,
-      depthWrite: false,
-    });
-
-    // Iconic Upper O-G-R Stripes wrapping inside the convenience store!
-    for (const [sy, mat] of [
-      [3.38, sevOrange],
-      [3.18, sevGreen],
-      [2.98, sevRed],
-    ] as const) {
-      const stripe = new three.Mesh(new three.BoxGeometry(roomW, 0.16, 0.06), mat);
-      stripe.position.set(0, sy, -halfD + 0.04);
-      root.add(stripe);
-    }
-
-    // Checkout & Hot Food Counter with Glass Siopao Steamer + Big Gulp Dispenser!
-    const counter = new three.Mesh(new three.BoxGeometry(6.2, 0.98, 1.02), whiteMat);
-    counter.position.set(0, 0.49, -1.5);
-    counter.castShadow = true;
-    root.add(counter);
-    const cTop = new three.Mesh(new three.BoxGeometry(6.34, 0.09, 1.14), sevGreen);
-    cTop.position.set(0, 1.02, -1.5);
-    root.add(cTop);
-    hitboxes.push(aabbFromRect(-3.18, -2.95, 6.36, 2.02));
-
-    // Transparent 3D Siopao Steamer Cabinet filled with fluffy white buns!
-    const steamerBase = new three.Mesh(new three.BoxGeometry(0.84, 0.16, 0.64), sevRed);
-    steamerBase.position.set(-2.15, 1.14, -1.48);
-    root.add(steamerBase);
-    const steamerGlass = new three.Mesh(new three.BoxGeometry(0.78, 0.56, 0.58), glassMat);
-    steamerGlass.position.set(-2.15, 1.5, -1.48);
-    root.add(steamerGlass);
-    for (const bx of [-2.34, -2.15, -1.96]) {
-      const bun = new three.Mesh(new three.SphereGeometry(0.1, 9, 7), whiteMat);
-      bun.scale.set(1, 0.82, 1);
-      bun.position.set(bx, 1.32, -1.48);
-      root.add(bun);
-    }
-
-    // Big Gulp / Slurpee Dispenser on right counter
-    const slurpee = new three.Mesh(new three.BoxGeometry(0.95, 0.82, 0.62), darkMat);
-    slurpee.position.set(2.2, 1.47, -1.52);
-    root.add(slurpee);
-    for (const [nx, col] of [
-      [1.92, "#38BDF8"],
-      [2.2, "#EF4444"],
-      [2.48, "#22C55E"],
-    ] as const) {
-      const tank = new three.Mesh(
-        new three.CylinderGeometry(0.1, 0.1, 0.42, 10),
-        new three.MeshBasicMaterial({ color: col }),
-      );
-      tank.position.set(nx, 1.62, -1.24);
-      root.add(tank);
-    }
-
-    // Back Wall 24/7 Menu Board
-    const sevMenuTex = createShopBoardTexture(three, {
-      header: "7 EVELYN · 24/7 SURVIVAL",
-      rows: [
-        ["Sisig Busog Meal", "₱55"],
-        ["Jumbo Siopao Asado", "₱49"],
-        ["City Blends Coffee", "₱39"],
-        ["Big Gulp Ice Cold", "₱45"],
-      ],
-      bg: "#FFFFFF",
-      headerBg: "#008163",
-      accent: "#F97316",
-      textColor: "#1E293B",
-      anisotropy,
-    });
-    const sevBoard = makeFrontPanel(three, 4.6, 1.48, 0.12, sevMenuTex, sevGreen, 0.34);
-    sevBoard.position.set(0, 2.25, -halfD + 0.12);
-    root.add(sevBoard);
-
-    // West Stocked Snack Gondola Aisle!
-    const aisle = new three.Mesh(new three.BoxGeometry(1.1, 1.65, 3.1), whiteMat);
-    aisle.position.set(-3.85, 0.825, 0.9);
-    aisle.castShadow = true;
-    root.add(aisle);
-    hitboxes.push(aabbFromRect(-4.42, -0.68, 1.16, 3.16));
-    // Instanced stocked snack packs (1 draw call instead of 15!)
-    const snackInst = new three.InstancedMesh(
-      new three.BoxGeometry(0.24, 0.28, 0.34),
-      new three.MeshLambertMaterial({ color: "#FFFFFF" }),
-      15,
-    );
-    const snackPalette = ["#EF4444", "#FACC15", "#38BDF8", "#A855F7", "#22C55E"].map(
-      (hex) => new three.Color(hex),
-    );
-    const sDummy = new three.Object3D();
-    let sIdx = 0;
-    for (let row = 0; row < 3; row += 1) {
-      for (let s = 0; s < 5; s += 1) {
-        sDummy.position.set(-3.26, 0.48 + row * 0.44, -0.2 + s * 0.56);
-        sDummy.updateMatrix();
-        snackInst.setMatrixAt(sIdx, sDummy.matrix);
-        snackInst.setColorAt(sIdx, snackPalette[(row + s) % snackPalette.length]!);
-        sIdx += 1;
-      }
-    }
-    snackInst.instanceMatrix.needsUpdate = true;
-    if (snackInst.instanceColor) snackInst.instanceColor.needsUpdate = true;
-    root.add(snackInst);
-
-    // East Illuminated Glass-Door Beverage Chiller Fridge!
-    const fridge = new three.Mesh(new three.BoxGeometry(0.9, 2.35, 3.4), darkMat);
-    fridge.position.set(halfW - 0.52, 1.18, 0.8);
-    root.add(fridge);
-    const fridgeGlow = new three.Mesh(
-      new three.PlaneGeometry(3.1, 2.05),
-      new three.MeshBasicMaterial({ color: "#CCFBF1" }),
-    );
-    fridgeGlow.rotation.y = -Math.PI / 2;
-    fridgeGlow.position.set(halfW - 0.99, 1.24, 0.8);
-    root.add(fridgeGlow);
-    hitboxes.push(aabbFromRect(halfW - 1.0, -0.92, 1.0, 3.44));
-
-    // Window Dining Stool Counter (Sittable!)
-    const stool = new three.Mesh(new three.CylinderGeometry(0.28, 0.26, 0.52, 12), sevOrange);
-    stool.position.set(3.2, 0.26, 2.55);
-    root.add(stool);
-    hitboxes.push(circleHitbox(3.2, 2.55, 0.26));
-    const sProxy = makeProxy("seat", "sev-stool", 1.1, 1.0, 1.1, 3.2, 0.5, 2.55);
-    root.add(sProxy);
-    interactables.push(sProxy);
-    stations.push({
-      id: "sev-stool",
-      kind: "seat",
-      label: "Sit & Eat Busog Meal",
-      hint: "Store Stool",
-      interactX: 2.48,
-      interactZ: 2.55,
-      seatX: 3.2,
-      seatZ: 2.55,
-      seatYaw: -Math.PI * 0.5,
-      unseatX: 2.48,
-      unseatZ: 2.55,
-    });
-
-    // High-tier bright LED ceiling light bars!
-    const ledMat = new three.MeshBasicMaterial({ color: "#F0FDFF" });
-    for (const lz of [-1.2, 1.4]) {
-      const tube = new three.Mesh(new three.BoxGeometry(6.8, 0.08, 0.22), ledMat);
-      tube.position.set(0, 3.46, lz);
-      highGroup.add(tube);
     }
   }
 

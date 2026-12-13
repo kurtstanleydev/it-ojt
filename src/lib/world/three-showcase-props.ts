@@ -287,6 +287,44 @@ export function buildShowcaseProp(
     const straw = new three.Mesh(new three.CylinderGeometry(0.018, 0.018, 0.24, 7), redMat);
     straw.position.set(0, 0.55, 0);
     item.add(straw);
+  } else if (propId === "slurpee") {
+    // Iconic Domed-Lid Layered Blue-Raspberry & Cherry Slurpee Cup with Spoon-Straw!
+    const cyanMat = new three.MeshLambertMaterial({ color: "#38BDF8" });
+    const cupBot = new three.Mesh(new three.CylinderGeometry(0.14, 0.105, 0.18, 16), cyanMat);
+    cupBot.position.y = 0.1;
+    item.add(cupBot);
+    const cupTop = new three.Mesh(new three.CylinderGeometry(0.16, 0.14, 0.16, 16), redMat);
+    cupTop.position.y = 0.27;
+    item.add(cupTop);
+    const dome = new three.Mesh(
+      new three.SphereGeometry(0.162, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.54),
+      new three.MeshBasicMaterial({ color: "#E0F2FE", transparent: true, opacity: 0.65 }),
+    );
+    dome.position.y = 0.35;
+    item.add(dome);
+    const slush = new three.Mesh(new three.ConeGeometry(0.125, 0.14, 12), cyanMat);
+    slush.position.y = 0.42;
+    item.add(slush);
+    const straw = new three.Mesh(new three.CylinderGeometry(0.018, 0.018, 0.3, 7), redMat);
+    straw.position.set(0.03, 0.54, 0);
+    straw.rotation.z = -0.14;
+    item.add(straw);
+  } else if (propId === "hotdog") {
+    // Classic Seven Evelyn Big Bite Jumbo Hotdog in Toasted Bun with Mustard Zigzag!
+    const bun = new three.Mesh(new three.CapsuleGeometry(0.085, 0.28, 7, 12), goldenMat);
+    bun.rotation.z = Math.PI / 2;
+    bun.position.y = 0.14;
+    item.add(bun);
+    const dog = new three.Mesh(new three.CapsuleGeometry(0.056, 0.34, 7, 12), redMat);
+    dog.rotation.z = Math.PI / 2;
+    dog.position.set(0, 0.185, 0);
+    item.add(dog);
+    for (let m = -2; m <= 2; m += 1) {
+      const drop = new three.Mesh(new three.BoxGeometry(0.045, 0.02, 0.06), yellowMat);
+      drop.position.set(m * 0.062, 0.24, m % 2 === 0 ? 0.015 : -0.015);
+      drop.rotation.y = m % 2 === 0 ? 0.4 : -0.4;
+      item.add(drop);
+    }
   } else if (propId === "dumbbell") {
     const chromeMat = new three.MeshStandardMaterial({
       color: "#E2E8F0",

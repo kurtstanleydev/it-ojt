@@ -25,6 +25,8 @@ export type WorldShowcasePropId =
   | "busog-meal"
   | "siopao"
   | "big-gulp"
+  | "slurpee"
+  | "hotdog"
   | "dumbbell"
   | "protein-shake"
   | "marshmallow"
@@ -47,7 +49,13 @@ export type GymMinigameId =
   | "jabili-burger"
   | "jabili-kiosk"
   | "jabili-tray"
-  | "jabili-mascot";
+  | "jabili-mascot"
+  | "sev-slurpee"
+  | "sev-siopao"
+  | "sev-citycafe"
+  | "sev-cliqq"
+  | "sev-checkout"
+  | "sev-restock";
 
 export interface GymWorkoutLiveState {
   kind: GymMinigameId;
