@@ -34,6 +34,8 @@ import {
   makeFrontSignBox as makeFrontPanel,
 } from "@/lib/world/three-utils";
 import type {
+  GymMinigameId,
+  GymWorkoutLiveState,
   WorldGraphicsQuality,
   WorldShopInteriorInfo,
   WorldShopZoneId,
@@ -41,7 +43,8 @@ import type {
 
 export interface ShopInteriorStation {
   id: string;
-  kind: "counter" | "seat" | "exit";
+  kind: "counter" | "seat" | "exit" | "workout";
+  minigameId?: GymMinigameId;
   label: string;
   hint: string;
   interactX: number;
@@ -49,6 +52,9 @@ export interface ShopInteriorStation {
   seatX?: number;
   seatZ?: number;
   seatYaw?: number;
+  actionX?: number;
+  actionZ?: number;
+  actionYaw?: number;
   unseatX?: number;
   unseatZ?: number;
 }
@@ -96,6 +102,10 @@ export interface BuiltShopInterior {
   hemiIntensity: number;
   sunIntensity: number;
   setQuality: (quality: WorldGraphicsQuality) => void;
+  applyWorkoutPose?: (
+    workout: GymWorkoutLiveState | null,
+    dt: number,
+  ) => { overridePlayerPos?: { x: number; z: number } } | void;
   animate: (
     nowSec: number,
     dt: number,

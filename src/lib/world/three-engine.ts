@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { GYM_MINIGAME_SPECS } from "@/lib/world/gym-minigames";
 import {
   WorldLabelProjector,
   type LabelAnchorData,
@@ -52,6 +53,8 @@ import {
 import { buildThreeTownShops } from "@/lib/world/three-town-shops";
 import { disposeObject3DTree } from "@/lib/world/three-utils";
 import type {
+  GymMinigameId,
+  GymWorkoutLiveState,
   WorldAvatarState,
   WorldAvatarStyle,
   WorldCameraMode,
@@ -73,6 +76,9 @@ export interface World3DHandle {
   playItemShowcase: (prop: WorldShowcasePropId, anim: WorldShowcaseAnim) => void;
   enterShop: (shopId: WorldShopZoneId) => void;
   exitShop: () => void;
+  walkToInteriorStation: (stationId: string) => void;
+  setGymWorkoutPose: (pose: GymWorkoutLiveState | null) => void;
+  finishGymWorkout: () => void;
   jump: () => void;
   setVirtualMove: (dx: number, dy: number) => void;
   toggleSitAtMyDesk: () => void;
@@ -106,6 +112,7 @@ export interface World3DEngineState {
   onReady?: () => void;
   onShopInteriorChange?: (info: WorldShopInteriorInfo | null) => void;
   onRequestExitShop?: () => void;
+  onStartGymMinigame?: (minigameId: GymMinigameId) => void;
   onBroadcastMove: (payload: {
     x: number;
     y: number;
@@ -266,6 +273,10 @@ export function startThreeOfficeEngine(options: {
   } | null = null;
   let interiorExitLockedUntilMs = 0;
   let interiorExitTriggered = false;
+  let activeWorkoutStation: ShopInteriorStation | null = null;
+  let activeWorkoutPose: GymWorkoutLiveState | null = null;
+  let lastWorkoutImpactSeq = 0;
+  let curlPropGroup: THREE.Group | null = null;
   let keeperChatText: string | null = null;
   let keeperChatExpiresAt = 0;
   let savedOutdoorOrbit: { yaw: number; pitch: number; distance: number } | null = null;
@@ -513,7 +524,58 @@ export function startThreeOfficeEngine(options: {
     renderer.shadowMap.needsUpdate = true;
   }
 
+  function clearCurlProps() {
+    if (!curlPropGroup) return;
+    const rig = avatarRigs.get(currentUser.id);
+    if (rig) rig.showcaseMount.remove(curlPropGroup);
+    disposeObject3DTree(three, curlPropGroup);
+    curlPropGroup = null;
+  }
+
+  function mountCurlDumbbells() {
+    clearCurlProps();
+    const rig = getOrCreateRig(currentUser.id, state.selfStyle);
+    const grp = new three.Group();
+    const barGeo = new three.CylinderGeometry(0.02, 0.02, 0.2, 6);
+    const hexGeo = new three.CylinderGeometry(0.068, 0.068, 0.055, 6);
+    const barMat = new three.MeshLambertMaterial({ color: "#E2E8F0" });
+    const plateMat = new three.MeshLambertMaterial({ color: "#F97316" });
+    for (const sx of [-0.32, 0.32]) {
+      const db = new three.Group();
+      db.position.set(sx, 0.72, 0.26);
+      const bar = new three.Mesh(barGeo, barMat);
+      bar.rotation.z = Math.PI / 2;
+      db.add(bar);
+      for (const ox of [-0.09, 0.09]) {
+        const w = new three.Mesh(hexGeo, plateMat);
+        w.rotation.z = Math.PI / 2;
+        w.position.x = ox;
+        db.add(w);
+      }
+      grp.add(db);
+    }
+    rig.showcaseMount.add(grp);
+    curlPropGroup = grp;
+  }
+
+  function stopActiveWorkout(unseat = true) {
+    clearCurlProps();
+    if (unseat && activeWorkoutStation) {
+      if (
+        activeWorkoutStation.unseatX !== undefined &&
+        activeWorkoutStation.unseatZ !== undefined
+      ) {
+        interiorPlayer.x = activeWorkoutStation.unseatX;
+        interiorPlayer.z = activeWorkoutStation.unseatZ;
+      }
+    }
+    activeWorkoutStation = null;
+    activeWorkoutPose = null;
+    lastWorkoutImpactSeq = 0;
+  }
+
   function teardownInterior() {
+    stopActiveWorkout(false);
     if (!activeInterior) return;
     scene.remove(activeInterior.root);
     activeInterior.dispose();
@@ -716,6 +778,29 @@ export function startThreeOfficeEngine(options: {
       }
       return;
     }
+    if (station.kind === "workout" && station.minigameId) {
+      endShowcase();
+      interiorWalkTarget = null;
+      if (interiorPlayer.seatedStation) unseatInteriorPlayer();
+      if (station.actionX !== undefined && station.actionZ !== undefined) {
+        interiorPlayer.x = station.actionX;
+        interiorPlayer.z = station.actionZ;
+        interiorPlayer.yaw = station.actionYaw ?? 0;
+      }
+      activeWorkoutStation = station;
+      activeWorkoutPose = {
+        kind: station.minigameId,
+        phase: 0,
+        intensity: 0,
+        side: 0,
+        impactSeq: 0,
+        trackProgress: 0,
+      };
+      lastWorkoutImpactSeq = 0;
+      if (station.minigameId === "dumbbell-curl") mountCurlDumbbells();
+      state.onStartGymMinigame?.(station.minigameId);
+      return;
+    }
     if (station.kind === "seat" && station.seatX !== undefined && station.seatZ !== undefined) {
       if (interiorPlayer.seatedStation?.id === station.id) {
         unseatInteriorPlayer();
@@ -858,6 +943,33 @@ export function startThreeOfficeEngine(options: {
       applySkyMood(state.skyMood);
       lastNearbyKey = "";
       state.onShopInteriorChange?.(null);
+    },
+    walkToInteriorStation(stationId: string) {
+      if (!activeInterior) return;
+      stopActiveWorkout(true);
+      const st = activeInterior.stations.find((s) => s.id === stationId);
+      if (!st) return;
+      const dist = Math.hypot(
+        interiorPlayer.x - st.interactX,
+        interiorPlayer.z - st.interactZ,
+      );
+      if (dist < 1.35) {
+        actOnInteriorStation(st);
+      } else {
+        walkStuckSec = 0;
+        interiorWalkTarget = {
+          x: st.interactX,
+          z: st.interactZ,
+          thenStation: st,
+        };
+        placeRipple3d(st.interactX, 0.03, st.interactZ);
+      }
+    },
+    setGymWorkoutPose(pose: GymWorkoutLiveState | null) {
+      activeWorkoutPose = pose;
+    },
+    finishGymWorkout() {
+      stopActiveWorkout(true);
     },
     jump: triggerJump,
     setVirtualMove(dx: number, dy: number) {
@@ -1138,6 +1250,7 @@ export function startThreeOfficeEngine(options: {
 
     // Inside Animal Crossing Shop Interior click handling (stations + click-to-walk floor!)
     if (activeInterior) {
+      if (activeWorkoutStation) return;
       const iHits = raycaster.intersectObjects(activeInterior.interactables, false);
       const hitStationId = iHits[0]?.object.userData.interiorId;
       if (typeof hitStationId === "string") {
@@ -1497,64 +1610,89 @@ export function startThreeOfficeEngine(options: {
 
     const mag = Math.hypot(vx, vy);
     if (activeInterior) {
-      if (mag > 0.01) {
-        if (activeShowcase) endShowcase();
-        if (interiorPlayer.seatedStation) {
-          unseatInteriorPlayer();
+      if (activeWorkoutStation) {
+        selfAvatar.isMoving = false;
+        const equipRes = activeInterior.applyWorkoutPose?.(activeWorkoutPose, dt);
+        if (equipRes?.overridePlayerPos) {
+          interiorPlayer.x = equipRes.overridePlayerPos.x;
+          interiorPlayer.z = equipRes.overridePlayerPos.z;
         }
-        const speed3d = WALK_SPEED * SCALE_3D * (sprinting ? SPRINT_MULTIPLIER : 1);
-        const moved = resolveInteriorMovement(
-          interiorPlayer.x,
-          interiorPlayer.z,
-          (vx / mag) * speed3d * dt,
-          (vy / mag) * speed3d * dt,
-          activeInterior.hitboxGrid,
-          0.36,
-          activeInterior.bounds,
-        );
-        const movedDist = Math.hypot(moved.x - interiorPlayer.x, moved.z - interiorPlayer.z);
-        interiorPlayer.x = moved.x;
-        interiorPlayer.z = moved.z;
-        selfAvatar.isMoving = movedDist > 0.008;
-        if (selfAvatar.isMoving) {
-          walkStuckSec = 0;
-          selfAvatar.walkPhase += dt * (sprinting ? 17 : 12.5);
-          const desiredYaw = Math.atan2(vx, vy);
-          let diff = desiredYaw - interiorPlayer.yaw;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          interiorPlayer.yaw += diff * Math.min(1, dt * 14);
-          if (
-            nowMs > interiorExitLockedUntilMs &&
-            !interiorExitTriggered &&
-            isOnInteriorExitMat(interiorPlayer.x, interiorPlayer.z, activeInterior.bounds)
-          ) {
-            interiorExitTriggered = true;
-            state.onRequestExitShop?.();
-          }
-        } else if (interiorWalkTarget) {
-          walkStuckSec += dt;
-          if (walkStuckSec > 0.28) {
-            interiorWalkTarget = null;
-            walkStuckSec = 0;
-          }
+        if (activeWorkoutPose && activeWorkoutPose.impactSeq !== lastWorkoutImpactSeq) {
+          lastWorkoutImpactSeq = activeWorkoutPose.impactSeq;
+          spawnDust3d(interiorPlayer.x, 0.14, interiorPlayer.z, 3);
+        }
+        if (curlPropGroup && activeWorkoutPose?.kind === "dumbbell-curl") {
+          const leftDb = curlPropGroup.children[0];
+          const rightDb = curlPropGroup.children[1];
+          const p = activeWorkoutPose.phase;
+          const liftL = activeWorkoutPose.side === -1 ? p : 0.08;
+          const liftR = activeWorkoutPose.side === 1 ? p : 0.08;
+          if (leftDb) leftDb.position.set(-0.32, 0.62 + liftL * 0.42, 0.28 + liftL * 0.12);
+          if (rightDb) rightDb.position.set(0.32, 0.62 + liftR * 0.42, 0.28 + liftR * 0.12);
         }
       } else {
-        selfAvatar.isMoving = false;
+        activeInterior.applyWorkoutPose?.(null, dt);
+        if (mag > 0.01) {
+          if (activeShowcase) endShowcase();
+          if (interiorPlayer.seatedStation) {
+            unseatInteriorPlayer();
+          }
+          const speed3d = WALK_SPEED * SCALE_3D * (sprinting ? SPRINT_MULTIPLIER : 1);
+          const moved = resolveInteriorMovement(
+            interiorPlayer.x,
+            interiorPlayer.z,
+            (vx / mag) * speed3d * dt,
+            (vy / mag) * speed3d * dt,
+            activeInterior.hitboxGrid,
+            0.36,
+            activeInterior.bounds,
+          );
+          const movedDist = Math.hypot(moved.x - interiorPlayer.x, moved.z - interiorPlayer.z);
+          interiorPlayer.x = moved.x;
+          interiorPlayer.z = moved.z;
+          selfAvatar.isMoving = movedDist > 0.008;
+          if (selfAvatar.isMoving) {
+            walkStuckSec = 0;
+            selfAvatar.walkPhase += dt * (sprinting ? 17 : 12.5);
+            const desiredYaw = Math.atan2(vx, vy);
+            let diff = desiredYaw - interiorPlayer.yaw;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            interiorPlayer.yaw += diff * Math.min(1, dt * 14);
+            if (
+              nowMs > interiorExitLockedUntilMs &&
+              !interiorExitTriggered &&
+              isOnInteriorExitMat(interiorPlayer.x, interiorPlayer.z, activeInterior.bounds)
+            ) {
+              interiorExitTriggered = true;
+              state.onRequestExitShop?.();
+            }
+          } else if (interiorWalkTarget) {
+            walkStuckSec += dt;
+            if (walkStuckSec > 0.28) {
+              interiorWalkTarget = null;
+              walkStuckSec = 0;
+            }
+          }
+        } else {
+          selfAvatar.isMoving = false;
+        }
       }
 
-      // Find nearest interactive station inside the shop
+      // Find nearest interactive station inside the shop (hidden during an active mini-game)
       let nearestSt: NearbyInteractable | null = null;
-      for (const st of activeInterior.stations) {
-        const d = Math.hypot(interiorPlayer.x - st.interactX, interiorPlayer.z - st.interactZ);
-        if (d <= 2.25 && (!nearestSt || d < nearestSt.dist)) {
-          nearestSt = {
-            kind: "zone",
-            id: st.id,
-            label: st.label,
-            hint: st.hint,
-            dist: d,
-          };
+      if (!activeWorkoutStation) {
+        for (const st of activeInterior.stations) {
+          const d = Math.hypot(interiorPlayer.x - st.interactX, interiorPlayer.z - st.interactZ);
+          if (d <= 2.25 && (!nearestSt || d < nearestSt.dist)) {
+            nearestSt = {
+              kind: "zone",
+              id: st.id,
+              label: st.label,
+              hint: st.hint,
+              dist: d,
+            };
+          }
         }
       }
       currentNearby = nearestSt;
@@ -1692,7 +1830,7 @@ export function startThreeOfficeEngine(options: {
       ? 0
       : getGroundElevation(selfAvatar.x, selfAvatar.y);
     selfGroundY += (targetSelfGroundY - selfGroundY) * Math.min(1, dt * 18);
-    const hideSelfForFpv = isFirstPerson && !activeShowcase;
+    const hideSelfForFpv = isFirstPerson && !activeShowcase && !activeWorkoutStation;
     selfRig.root.visible = !hideSelfForFpv;
     const playerWorldX = activeInterior ? interiorPlayer.x : to3dX(selfAvatar.x);
     const playerWorldZ = activeInterior ? interiorPlayer.z : to3dZ(selfAvatar.y);
@@ -1715,6 +1853,7 @@ export function startThreeOfficeEngine(options: {
       activeEmote: selfEmote,
       showcaseAnim: activeShowcase?.anim ?? null,
       showcaseTime: showcaseSec,
+      workoutPose: activeWorkoutPose,
       nowSec,
       reducedMotion,
     });
@@ -1937,17 +2076,30 @@ export function startThreeOfficeEngine(options: {
       rippleMesh.visible = false;
     }
 
-    // Damped 3D Camera — supports Close-Up Item Showcase, Shop Interior Diorama, Orbit, Follow, Close & First-Person!
+    // Damped 3D Camera — supports Wii-Style Gym Action Camera, Close-Up Item Showcase, Interior Diorama, Orbit, Follow, Close & First-Person!
     const damp = Math.min(1, dt * 10);
-    const targetFov = activeShowcase ? 44 : isFirstPerson ? 64 : 42;
-    const targetNear = activeShowcase || isFirstPerson || activeInterior ? 0.25 : 0.8;
+    const targetFov = activeShowcase || activeWorkoutStation ? 46 : isFirstPerson ? 64 : 42;
+    const targetNear = activeShowcase || activeWorkoutStation || isFirstPerson || activeInterior ? 0.25 : 0.8;
     if (Math.abs(camera.fov - targetFov) > 0.15 || Math.abs(camera.near - targetNear) > 0.02) {
       camera.fov += (targetFov - camera.fov) * damp;
       camera.near = targetNear;
       camera.updateProjectionMatrix();
     }
 
-    if (activeShowcase) {
+    if (activeWorkoutStation && activeWorkoutPose) {
+      const spec = GYM_MINIGAME_SPECS[activeWorkoutPose.kind];
+      const camX = playerWorldX + spec.cameraOffset[0];
+      const camY = spec.cameraOffset[1];
+      const camZ = playerWorldZ + spec.cameraOffset[2];
+      camera.position.lerp(desiredTargetScratch.set(camX, camY, camZ), Math.min(1, dt * 7));
+      desiredTargetScratch.set(
+        playerWorldX + spec.cameraLookOffset[0],
+        spec.cameraLookOffset[1],
+        playerWorldZ + spec.cameraLookOffset[2],
+      );
+      orbit.lookAt.lerp(desiredTargetScratch, Math.min(1, dt * 9));
+      camera.lookAt(orbit.lookAt);
+    } else if (activeShowcase) {
       const heroCamX = playerWorldX + Math.sin(showcaseSec * 0.45) * 0.45;
       const heroCamY = effectiveGroundY + 1.58;
       const heroCamZ = activeInterior
