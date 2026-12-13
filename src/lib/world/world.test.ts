@@ -75,6 +75,7 @@ import {
   MOBY_GYM_INTERIOR_BOUNDS,
   OFFICE_FLOOR_Y,
   OFFICE_TOP,
+  OUTDOOR_WORLD_BOUNDS,
   pickOjtFortune,
   resolveAvatarMovement,
   resolveInteriorMovement,
@@ -93,6 +94,7 @@ import {
   WORLD_WIDTH,
   WORLD_ZONES,
 } from "@/lib/world/layout";
+import { WorldPathfinder } from "@/lib/world/pathfinding";
 import { getSkyPalette, resolveSkyPhaseFromHour } from "@/lib/world/sky";
 import { getRimLightParams } from "@/lib/world/three-graphics";
 import { from3dX, from3dZ, to3dX, to3dZ } from "@/lib/world/three-room";
@@ -900,5 +902,63 @@ describe("world Manila sky phases", () => {
     expect(grid.overlapsCircle(590, 560, AVATAR_RADIUS)).toBe(true);
     expect(grid.overlapsCircle(2216, 568, AVATAR_RADIUS)).toBe(true);
     expect(grid.overlapsCircle(845, 963, AVATAR_RADIUS)).toBe(true);
+  });
+
+  it("routes around studio walls, desks, fences, pond, buildings, and shop interiors with smooth string-pulled A* paths", () => {
+    const sevenTeam = Array.from({ length: 7 }, (_, i) => makeMember(`ojt${i + 1}`, (i + 1) * 60));
+    const desks = buildDeskSlots(sevenTeam);
+    const grid = buildWorldHitboxGrid(desks);
+    const pf = new WorldPathfinder(grid, OUTDOOR_WORLD_BOUNDS, 20, AVATAR_RADIUS);
+
+    // 1. From Desk #0 inside OJT Studio all the way to every major outdoor landmark (must route out doorway!)
+    const startDesk = desks[0]!;
+    const targetIds = ["jabili", "starsbak", "gym", "seven-evelyn", "jeepney-stop", "basketball-court", "fountain"] as const;
+    for (const id of targetIds) {
+      const zone = WORLD_ZONES.find((z) => z.id === id)!;
+      const path = pf.findPath(startDesk.interactX, startDesk.interactY, zone.interactPoint.x, zone.interactPoint.y);
+      expect(path.length, `No path from studio desk to ${id}`).toBeGreaterThan(1);
+      const last = path[path.length - 1]!;
+      expect(Math.hypot(last.x - zone.interactPoint.x, last.y - zone.interactPoint.y)).toBeLessThan(2);
+
+      // Every smoothed waypoint and segment is collision-free (no wall-clipping!)
+      let prev = { x: startDesk.interactX, y: startDesk.interactY };
+      for (const wp of path) {
+        expect(grid.overlapsCircle(wp.x, wp.y, AVATAR_RADIUS)).toBe(false);
+        expect(pf.hasClearLine(prev.x, prev.y, wp.x, wp.y), `Clipped segment to ${id}`).toBe(true);
+        prev = wp;
+      }
+    }
+
+    // 2. Clicking inside a solid obstacle (Wishing Pond center) snaps cleanly to the nearest walkable edge
+    const pondSnap = pf.findPath(TOWN_CENTER_X, 820, WISHING_POND_POS.x, WISHING_POND_POS.y);
+    expect(pondSnap.length).toBeGreaterThanOrEqual(1);
+    const pondEnd = pondSnap[pondSnap.length - 1]!;
+    expect(grid.overlapsCircle(pondEnd.x, pondEnd.y, AVATAR_RADIUS)).toBe(false);
+    expect(Math.hypot(pondEnd.x - WISHING_POND_POS.x, pondEnd.y - WISHING_POND_POS.y)).toBeLessThan(120);
+
+    // 3. Shop Interior A* pathing (Moby Gym spawn around equipment to far rear stations!)
+    const gymLayout = buildMobyGymLayoutData();
+    const gymGrid = new SpatialHitboxGrid(
+      gymLayout.hitboxes,
+      toInteriorWorldBounds(MOBY_GYM_INTERIOR_BOUNDS),
+      2.0,
+    );
+    const gymPf = new WorldPathfinder(
+      gymGrid,
+      toInteriorWorldBounds(MOBY_GYM_INTERIOR_BOUNDS),
+      0.35,
+      0.36,
+    );
+    for (const st of gymLayout.stations) {
+      const iPath = gymPf.findPath(
+        MOBY_GYM_INTERIOR_BOUNDS.spawnX,
+        MOBY_GYM_INTERIOR_BOUNDS.spawnZ,
+        st.interactX,
+        st.interactZ,
+      );
+      expect(iPath.length, `No interior path to Moby Gym ${st.id}`).toBeGreaterThanOrEqual(1);
+      const end = iPath[iPath.length - 1]!;
+      expect(Math.hypot(end.x - st.interactX, end.y - st.interactZ)).toBeLessThan(0.1);
+    }
   });
 });

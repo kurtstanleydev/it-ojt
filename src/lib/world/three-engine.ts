@@ -15,12 +15,14 @@ import {
   getMemberAccentColor,
   isOnInteriorExitMat,
   OFFICE_FLOOR_Y,
+  OUTDOOR_WORLD_BOUNDS,
   resolveAvatarMovement,
   resolveInteriorMovement,
   SHOP_INTERIOR_BOUNDS,
   SPRINT_MULTIPLIER,
   STUDIO_LOUNGE_SEAT,
   STUDIO_LOUNGE_UNSEAT,
+  toInteriorWorldBounds,
   WALK_SPEED,
   WALL_THICKNESS,
   WALL_TOP,
@@ -29,6 +31,7 @@ import {
   WORLD_ZONES,
   type NearbyInteractable,
 } from "@/lib/world/layout";
+import { WorldPathfinder, type PathPoint2D } from "@/lib/world/pathfinding";
 import { playJumpBoing } from "@/lib/world/sfx";
 import { getManilaClockParts, getSkyPalette } from "@/lib/world/sky";
 import {
@@ -184,6 +187,13 @@ export function startThreeOfficeEngine(options: {
   } = options;
   let state = options.initialState;
   let hitboxGrid = buildWorldHitboxGrid(state.desks);
+  let outdoorPathfinder = new WorldPathfinder(
+    hitboxGrid,
+    OUTDOOR_WORLD_BOUNDS,
+    20,
+    AVATAR_RADIUS,
+  );
+  let interiorPathfinder: WorldPathfinder | null = null;
 
   const reducedMotion = window.matchMedia(
     "(prefers-reduced-motion: reduce)",
@@ -297,8 +307,11 @@ export function startThreeOfficeEngine(options: {
     seatedStation: null,
   };
   let interiorWalkTarget: {
-    x: number;
-    z: number;
+    waypoints: PathPoint2D[];
+    index: number;
+    goalX: number;
+    goalZ: number;
+    repathed: boolean;
     thenStation?: ShopInteriorStation;
   } | null = null;
   let interiorExitLockedUntilMs = 0;
@@ -336,6 +349,110 @@ export function startThreeOfficeEngine(options: {
   rippleMesh.visible = false;
   scene.add(rippleMesh);
   let rippleAge = 1;
+
+  // Lightweight 1-draw-call dotted ground path preview (hidden when idle; zero per-frame allocs!)
+  const MAX_TRAIL_PIPS = 28;
+  const pathTrailDummy = new three.Object3D();
+  const pathTrailInst = new three.InstancedMesh(
+    new three.CircleGeometry(0.11, 10),
+    new three.MeshBasicMaterial({
+      color: "#FEF08A",
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
+    }),
+    MAX_TRAIL_PIPS,
+  );
+  pathTrailInst.visible = false;
+  pathTrailInst.frustumCulled = false;
+  scene.add(pathTrailInst);
+  let lastTrailSyncDist = 0;
+
+  function clearPathTrail() {
+    pathTrailInst.visible = false;
+    pathTrailInst.count = 0;
+  }
+
+  function syncOutdoorPathTrail(fromX: number, fromY: number, waypoints: readonly PathPoint2D[], startIdx: number) {
+    if (startIdx >= waypoints.length) {
+      clearPathTrail();
+      return;
+    }
+    const spacing = 48; // ~1.2m between trail pips outdoors
+    let pipCount = 0;
+    let carry = spacing * 0.65;
+    let prevX = fromX;
+    let prevY = fromY;
+
+    for (let i = startIdx; i < waypoints.length && pipCount < MAX_TRAIL_PIPS; i += 1) {
+      const wp = waypoints[i]!;
+      const dx = wp.x - prevX;
+      const dy = wp.y - prevY;
+      const segLen = Math.hypot(dx, dy);
+      if (segLen > 1) {
+        let d = carry;
+        while (d < segLen - 12 && pipCount < MAX_TRAIL_PIPS) {
+          const t = d / segLen;
+          const px = prevX + dx * t;
+          const py = prevY + dy * t;
+          pathTrailDummy.position.set(to3dX(px), getGroundElevation(px, py) + 0.036, to3dZ(py));
+          pathTrailDummy.rotation.set(-Math.PI / 2, 0, 0);
+          pathTrailDummy.scale.setScalar(1);
+          pathTrailDummy.updateMatrix();
+          pathTrailInst.setMatrixAt(pipCount, pathTrailDummy.matrix);
+          pipCount += 1;
+          d += spacing;
+        }
+        carry = Math.max(0, d - segLen);
+      }
+      prevX = wp.x;
+      prevY = wp.y;
+    }
+    pathTrailInst.count = pipCount;
+    pathTrailInst.visible = pipCount > 0;
+    if (pipCount > 0) pathTrailInst.instanceMatrix.needsUpdate = true;
+  }
+
+  function syncInteriorPathTrail(fromX: number, fromZ: number, waypoints: readonly PathPoint2D[], startIdx: number) {
+    if (startIdx >= waypoints.length) {
+      clearPathTrail();
+      return;
+    }
+    const spacing = 0.95;
+    let pipCount = 0;
+    let carry = spacing * 0.6;
+    let prevX = fromX;
+    let prevZ = fromZ;
+
+    for (let i = startIdx; i < waypoints.length && pipCount < MAX_TRAIL_PIPS; i += 1) {
+      const wp = waypoints[i]!;
+      const dx = wp.x - prevX;
+      const dz = wp.y - prevZ;
+      const segLen = Math.hypot(dx, dz);
+      if (segLen > 0.05) {
+        let d = carry;
+        while (d < segLen - 0.28 && pipCount < MAX_TRAIL_PIPS) {
+          const t = d / segLen;
+          pathTrailDummy.position.set(prevX + dx * t, 0.036, prevZ + dz * t);
+          pathTrailDummy.rotation.set(-Math.PI / 2, 0, 0);
+          pathTrailDummy.scale.setScalar(0.82);
+          pathTrailDummy.updateMatrix();
+          pathTrailInst.setMatrixAt(pipCount, pathTrailDummy.matrix);
+          pipCount += 1;
+          d += spacing;
+        }
+        carry = Math.max(0, d - segLen);
+      }
+      prevX = wp.x;
+      prevZ = wp.y;
+    }
+    pathTrailInst.count = pipCount;
+    pathTrailInst.visible = pipCount > 0;
+    if (pipCount > 0) pathTrailInst.instanceMatrix.needsUpdate = true;
+  }
 
   // Zero-Allocation Instanced 3D Particle & Shockwave VFX System (dust, emotes, landing rings!)
   const vfx = createWorldVfxSystem(three, scene);
@@ -853,7 +970,9 @@ export function startThreeOfficeEngine(options: {
     scene.remove(activeInterior.root);
     activeInterior.dispose();
     activeInterior = null;
+    interiorPathfinder = null;
     interiorWalkTarget = null;
+    clearPathTrail();
     interiorPlayer.seatedStation = null;
     state.onInteriorSeatChange?.(null);
   }
@@ -945,11 +1064,81 @@ export function startThreeOfficeEngine(options: {
   const pointerNdc = new three.Vector2();
   const projector = new WorldLabelProjector(labelsHost);
   let walkTarget: {
-    x: number;
-    y: number;
+    waypoints: PathPoint2D[];
+    index: number;
+    goalX: number;
+    goalY: number;
+    repathed: boolean;
     thenInteract?: NearbyInteractable;
   } | null = null;
   let walkStuckSec = 0;
+
+  function cancelWalkTargets() {
+    walkTarget = null;
+    interiorWalkTarget = null;
+    walkStuckSec = 0;
+    clearPathTrail();
+  }
+
+  function startOutdoorWalk(
+    goalX: number,
+    goalY: number,
+    thenInteract?: NearbyInteractable,
+  ) {
+    if (selfAvatar.sittingAtDeskUserId || selfAvatar.sittingSpot) {
+      unseatOutdoorPlayer();
+    }
+    const waypoints = outdoorPathfinder.findPath(selfAvatar.x, selfAvatar.y, goalX, goalY);
+    if (waypoints.length === 0) {
+      cancelWalkTargets();
+      return;
+    }
+    const finalPt = waypoints[waypoints.length - 1]!;
+    walkStuckSec = 0;
+    lastTrailSyncDist = 0;
+    walkTarget = {
+      waypoints,
+      index: 0,
+      goalX: finalPt.x,
+      goalY: finalPt.y,
+      repathed: false,
+      thenInteract,
+    };
+    placeRipple(finalPt.x, finalPt.y);
+    syncOutdoorPathTrail(selfAvatar.x, selfAvatar.y, waypoints, 0);
+  }
+
+  function startInteriorWalk(
+    goalX: number,
+    goalZ: number,
+    thenStation?: ShopInteriorStation,
+  ) {
+    if (!activeInterior || !interiorPathfinder) return;
+    if (interiorPlayer.seatedStation) unseatInteriorPlayer();
+    const waypoints = interiorPathfinder.findPath(
+      interiorPlayer.x,
+      interiorPlayer.z,
+      goalX,
+      goalZ,
+    );
+    if (waypoints.length === 0) {
+      cancelWalkTargets();
+      return;
+    }
+    const finalPt = waypoints[waypoints.length - 1]!;
+    walkStuckSec = 0;
+    lastTrailSyncDist = 0;
+    interiorWalkTarget = {
+      waypoints,
+      index: 0,
+      goalX: finalPt.x,
+      goalZ: finalPt.y,
+      repathed: false,
+      thenStation,
+    };
+    placeRipple3d(finalPt.x, 0.03, finalPt.y);
+    syncInteriorPathTrail(interiorPlayer.x, interiorPlayer.z, waypoints, 0);
+  }
   let currentNearby: NearbyInteractable | null = null;
   let lastNearbyKey = "";
   let hoveredDeskId: string | null = null;
@@ -1061,7 +1250,7 @@ export function startThreeOfficeEngine(options: {
     }
     if (station.kind === "workout" && station.minigameId) {
       endShowcase();
-      interiorWalkTarget = null;
+      cancelWalkTargets();
       if (interiorPlayer.seatedStation) unseatInteriorPlayer();
       if (station.actionX !== undefined && station.actionZ !== undefined) {
         interiorPlayer.x = station.actionX;
@@ -1088,7 +1277,7 @@ export function startThreeOfficeEngine(options: {
     }
     if (station.kind === "experience" && station.experienceAction) {
       endShowcase();
-      interiorWalkTarget = null;
+      cancelWalkTargets();
       if (interiorPlayer.seatedStation) unseatInteriorPlayer();
       if (station.actionX !== undefined && station.actionZ !== undefined) {
         interiorPlayer.x = station.actionX;
@@ -1140,8 +1329,7 @@ export function startThreeOfficeEngine(options: {
     },
     playItemShowcase(prop: WorldShowcasePropId, anim: WorldShowcaseAnim) {
       endShowcase();
-      walkTarget = null;
-      interiorWalkTarget = null;
+      cancelWalkTargets();
       if (interiorPlayer.seatedStation) {
         unseatInteriorPlayer();
       }
@@ -1178,7 +1366,7 @@ export function startThreeOfficeEngine(options: {
     async enterShop(shopId: WorldShopZoneId) {
       const token = ++interiorLoadToken;
       endShowcase();
-      walkTarget = null;
+      cancelWalkTargets();
       arrivalEndMs = 0;
       if (selfAvatar.sittingAtDeskUserId || selfAvatar.sittingSpot) {
         setSitting(null, null);
@@ -1200,12 +1388,18 @@ export function startThreeOfficeEngine(options: {
       built.setQuality(activeQuality);
       scene.add(built.root);
       activeInterior = built;
+      interiorPathfinder = new WorldPathfinder(
+        built.hitboxGrid,
+        toInteriorWorldBounds(built.bounds),
+        0.35,
+        0.36,
+      );
 
       interiorPlayer.x = built.bounds.spawnX;
       interiorPlayer.z = built.bounds.spawnZ;
       interiorPlayer.yaw = Math.PI;
       interiorPlayer.seatedStation = null;
-      interiorWalkTarget = null;
+      cancelWalkTargets();
       interiorExitLockedUntilMs = performance.now() + 950;
       interiorExitTriggered = false;
       keeperChatText = built.meta.greeting;
@@ -1276,13 +1470,7 @@ export function startThreeOfficeEngine(options: {
       if (dist < 1.35) {
         actOnInteriorStation(st);
       } else {
-        walkStuckSec = 0;
-        interiorWalkTarget = {
-          x: st.interactX,
-          z: st.interactZ,
-          thenStation: st,
-        };
-        placeRipple3d(st.interactX, 0.03, st.interactZ);
+        startInteriorWalk(st.interactX, st.interactZ, st);
       }
     },
     setGymWorkoutPose(pose: GymWorkoutLiveState | null) {
@@ -1303,8 +1491,7 @@ export function startThreeOfficeEngine(options: {
       virtualMove.x = dx;
       virtualMove.y = dy;
       if (Math.hypot(dx, dy) > 0.05) {
-        walkTarget = null;
-        interiorWalkTarget = null;
+        cancelWalkTargets();
       }
     },
     toggleSitAtMyDesk() {
@@ -1321,7 +1508,7 @@ export function startThreeOfficeEngine(options: {
       }
       const myDesk = state.desks.find((d) => d.memberId === currentUser.id);
       if (!myDesk) return;
-      walkTarget = null;
+      cancelWalkTargets();
       selfAvatar.x = myDesk.seatX;
       selfAvatar.y = myDesk.seatY;
       selfAvatar.yaw = Math.PI;
@@ -1330,7 +1517,7 @@ export function startThreeOfficeEngine(options: {
     },
     sitOnLounge() {
       if (activeInterior) handle.exitShop();
-      walkTarget = null;
+      cancelWalkTargets();
       if (selfAvatar.sittingSpot === "lounge") {
         unseatOutdoorPlayer();
         return;
@@ -1343,7 +1530,7 @@ export function startThreeOfficeEngine(options: {
     },
     sitAtCampfire() {
       if (activeInterior) handle.exitShop();
-      walkTarget = null;
+      cancelWalkTargets();
       if (selfAvatar.sittingSpot === "campfire") {
         unseatOutdoorPlayer();
         return;
@@ -1358,29 +1545,26 @@ export function startThreeOfficeEngine(options: {
       if (activeInterior) handle.exitShop();
       const desk = state.desks.find((d) => d.memberId === memberId);
       if (!desk) return;
-      walkTarget = { x: desk.interactX, y: desk.interactY };
-      placeRipple(desk.interactX, desk.interactY);
+      startOutdoorWalk(desk.interactX, desk.interactY);
     },
     walkToZone(zoneId: string) {
       if (activeInterior) handle.exitShop();
       const zone = WORLD_ZONES.find((z) => z.id === zoneId);
       if (!zone) return;
-      walkTarget = { x: zone.interactPoint.x, y: zone.interactPoint.y };
-      placeRipple(zone.interactPoint.x, zone.interactPoint.y);
+      startOutdoorWalk(zone.interactPoint.x, zone.interactPoint.y);
     },
     walkToPoint(wx: number, wy: number) {
       if (activeInterior) handle.exitShop();
       const cx = Math.max(WALL_THICKNESS + 18, Math.min(WORLD_WIDTH - WALL_THICKNESS - 18, wx));
       const cy = Math.max(WALL_TOP + 20, Math.min(WORLD_HEIGHT - WALL_THICKNESS - 14, wy));
-      walkTarget = { x: cx, y: cy };
-      placeRipple(cx, cy);
+      startOutdoorWalk(cx, cy);
     },
     teleportToZone(zoneId: string) {
       if (activeInterior) handle.exitShop();
       if (selfAvatar.sittingAtDeskUserId || selfAvatar.sittingSpot) unseatOutdoorPlayer();
       const zone = WORLD_ZONES.find((z) => z.id === zoneId);
       if (!zone) return;
-      walkTarget = null;
+      cancelWalkTargets();
       selfAvatar.x = zone.interactPoint.x;
       selfAvatar.y = zone.interactPoint.y;
       selfAvatar.yaw = 0;
@@ -1639,12 +1823,7 @@ export function startThreeOfficeEngine(options: {
           if (dist < 2.55) {
             actOnInteriorStation(st);
           } else {
-            interiorWalkTarget = {
-              x: st.interactX,
-              z: st.interactZ,
-              thenStation: st,
-            };
-            placeRipple3d(st.interactX, 0.03, st.interactZ);
+            startInteriorWalk(st.interactX, st.interactZ, st);
           }
           return;
         }
@@ -1655,8 +1834,7 @@ export function startThreeOfficeEngine(options: {
         const b = activeInterior.bounds;
         const tx = Math.max(b.minX, Math.min(b.maxX, pt.x));
         const tz = Math.max(b.minZ, Math.min(b.maxZ, pt.z));
-        interiorWalkTarget = { x: tx, z: tz };
-        placeRipple3d(tx, 0.03, tz);
+        startInteriorWalk(tx, tz);
       }
       return;
     }
@@ -1680,17 +1858,11 @@ export function startThreeOfficeEngine(options: {
           selfAvatar.x - zone.interactPoint.x,
           selfAvatar.y - zone.interactPoint.y,
         );
-        if (dist < 135) {
+        if (dist < 135 && outdoorPathfinder.hasClearLine(selfAvatar.x, selfAvatar.y, zone.interactPoint.x, zone.interactPoint.y)) {
           if (zone.id === "lounge") handle.sitOnLounge();
           else state.onInteract(target);
         } else {
-          walkStuckSec = 0;
-          walkTarget = {
-            x: zone.interactPoint.x,
-            y: zone.interactPoint.y,
-            thenInteract: target,
-          };
-          placeRipple(zone.interactPoint.x, zone.interactPoint.y);
+          startOutdoorWalk(zone.interactPoint.x, zone.interactPoint.y, target);
         }
         return;
       }
@@ -1712,15 +1884,10 @@ export function startThreeOfficeEngine(options: {
           selfAvatar.x - desk.interactX,
           selfAvatar.y - desk.interactY,
         );
-        if (dist < 135) {
+        if (dist < 135 && outdoorPathfinder.hasClearLine(selfAvatar.x, selfAvatar.y, desk.interactX, desk.interactY)) {
           state.onInteract(target);
         } else {
-          walkTarget = {
-            x: desk.interactX,
-            y: desk.interactY,
-            thenInteract: target,
-          };
-          placeRipple(desk.interactX, desk.interactY);
+          startOutdoorWalk(desk.interactX, desk.interactY, target);
         }
         return;
       }
@@ -1737,8 +1904,7 @@ export function startThreeOfficeEngine(options: {
         WALL_TOP + AVATAR_RADIUS,
         Math.min(WORLD_HEIGHT - WALL_THICKNESS - AVATAR_RADIUS, from3dZ(pt.z)),
       );
-      walkTarget = { x: wx, y: wy };
-      placeRipple(wx, wy);
+      startOutdoorWalk(wx, wy);
     }
   }
 
@@ -1787,8 +1953,7 @@ export function startThreeOfficeEngine(options: {
     ) {
       if (key !== "shift") {
         e.preventDefault();
-        walkTarget = null;
-        interiorWalkTarget = null;
+        cancelWalkTargets();
       }
       keys.add(key);
     }
@@ -1967,30 +2132,61 @@ export function startThreeOfficeEngine(options: {
         vy = -inputX * sin + inputZ * cos;
       }
     } else if (activeInterior && interiorWalkTarget) {
-      const dx = interiorWalkTarget.x - interiorPlayer.x;
-      const dz = interiorWalkTarget.z - interiorPlayer.z;
+      while (interiorWalkTarget.index < interiorWalkTarget.waypoints.length - 1) {
+        const wp = interiorWalkTarget.waypoints[interiorWalkTarget.index]!;
+        if (Math.hypot(wp.x - interiorPlayer.x, wp.y - interiorPlayer.z) <= 0.38) {
+          interiorWalkTarget.index += 1;
+          syncInteriorPathTrail(
+            interiorPlayer.x,
+            interiorPlayer.z,
+            interiorWalkTarget.waypoints,
+            interiorWalkTarget.index,
+          );
+        } else {
+          break;
+        }
+      }
+      const curWp = interiorWalkTarget.waypoints[interiorWalkTarget.index]!;
+      const dx = curWp.x - interiorPlayer.x;
+      const dz = curWp.y - interiorPlayer.z;
       const dist = Math.hypot(dx, dz);
-      if (dist <= 0.24) {
+      const isFinal = interiorWalkTarget.index === interiorWalkTarget.waypoints.length - 1;
+      if (isFinal && dist <= 0.24) {
         const pendingSt = interiorWalkTarget.thenStation;
-        interiorWalkTarget = null;
+        cancelWalkTargets();
         if (pendingSt) actOnInteriorStation(pendingSt);
-      } else {
+      } else if (dist > 1e-4) {
         vx = dx / dist;
         vy = dz / dist;
       }
     } else if (!activeInterior && walkTarget) {
-      const dx = walkTarget.x - selfAvatar.x;
-      const dy = walkTarget.y - selfAvatar.y;
+      while (walkTarget.index < walkTarget.waypoints.length - 1) {
+        const wp = walkTarget.waypoints[walkTarget.index]!;
+        if (Math.hypot(wp.x - selfAvatar.x, wp.y - selfAvatar.y) <= 18) {
+          walkTarget.index += 1;
+          syncOutdoorPathTrail(
+            selfAvatar.x,
+            selfAvatar.y,
+            walkTarget.waypoints,
+            walkTarget.index,
+          );
+        } else {
+          break;
+        }
+      }
+      const curWp = walkTarget.waypoints[walkTarget.index]!;
+      const dx = curWp.x - selfAvatar.x;
+      const dy = curWp.y - selfAvatar.y;
       const dist = Math.hypot(dx, dy);
-      if (dist <= 9) {
+      const isFinal = walkTarget.index === walkTarget.waypoints.length - 1;
+      if (isFinal && dist <= 10) {
         const pending = walkTarget.thenInteract;
-        walkTarget = null;
-        walkStuckSec = 0;
+        cancelWalkTargets();
         if (pending) {
           if (pending.kind === "zone" && pending.id === "lounge") handle.sitOnLounge();
           else state.onInteract(pending);
         }
-      } else {
+      } else if (dist > 1e-4) {
         vx = dx / dist;
         vy = dy / dist;
       }
@@ -2033,6 +2229,18 @@ export function startThreeOfficeEngine(options: {
           selfAvatar.isMoving = movedDist > 0.008;
           if (selfAvatar.isMoving) {
             walkStuckSec = 0;
+            if (interiorWalkTarget) {
+              lastTrailSyncDist += movedDist;
+              if (lastTrailSyncDist >= 0.7) {
+                lastTrailSyncDist = 0;
+                syncInteriorPathTrail(
+                  interiorPlayer.x,
+                  interiorPlayer.z,
+                  interiorWalkTarget.waypoints,
+                  interiorWalkTarget.index,
+                );
+              }
+            }
             selfAvatar.walkPhase += dt * (sprinting ? 17 : 12.5);
             const desiredYaw = Math.atan2(vx, vy);
             let diff = desiredYaw - interiorPlayer.yaw;
@@ -2050,8 +2258,28 @@ export function startThreeOfficeEngine(options: {
           } else if (interiorWalkTarget) {
             walkStuckSec += dt;
             if (walkStuckSec > 0.28) {
-              interiorWalkTarget = null;
-              walkStuckSec = 0;
+              if (!interiorWalkTarget.repathed && interiorPathfinder) {
+                const retry = interiorPathfinder.findPath(
+                  interiorPlayer.x,
+                  interiorPlayer.z,
+                  interiorWalkTarget.goalX,
+                  interiorWalkTarget.goalZ,
+                );
+                if (retry.length > 0) {
+                  interiorWalkTarget = {
+                    ...interiorWalkTarget,
+                    waypoints: retry,
+                    index: 0,
+                    repathed: true,
+                  };
+                  walkStuckSec = 0;
+                  syncInteriorPathTrail(interiorPlayer.x, interiorPlayer.z, retry, 0);
+                } else {
+                  cancelWalkTargets();
+                }
+              } else {
+                cancelWalkTargets();
+              }
             }
           }
         } else {
@@ -2102,6 +2330,18 @@ export function startThreeOfficeEngine(options: {
         selfAvatar.isMoving = movedDist > 0.25;
         if (selfAvatar.isMoving) {
           walkStuckSec = 0;
+          if (walkTarget) {
+            lastTrailSyncDist += movedDist;
+            if (lastTrailSyncDist >= 38) {
+              lastTrailSyncDist = 0;
+              syncOutdoorPathTrail(
+                selfAvatar.x,
+                selfAvatar.y,
+                walkTarget.waypoints,
+                walkTarget.index,
+              );
+            }
+          }
           selfAvatar.walkPhase += dt * (sprinting ? 17 : 12.5);
           if (sprinting) {
             sprintDustAcc += dt;
@@ -2133,8 +2373,28 @@ export function startThreeOfficeEngine(options: {
         } else if (walkTarget) {
           walkStuckSec += dt;
           if (walkStuckSec > 0.28) {
-            walkTarget = null;
-            walkStuckSec = 0;
+            if (!walkTarget.repathed) {
+              const retry = outdoorPathfinder.findPath(
+                selfAvatar.x,
+                selfAvatar.y,
+                walkTarget.goalX,
+                walkTarget.goalY,
+              );
+              if (retry.length > 0) {
+                walkTarget = {
+                  ...walkTarget,
+                  waypoints: retry,
+                  index: 0,
+                  repathed: true,
+                };
+                walkStuckSec = 0;
+                syncOutdoorPathTrail(selfAvatar.x, selfAvatar.y, retry, 0);
+              } else {
+                cancelWalkTargets();
+              }
+            } else {
+              cancelWalkTargets();
+            }
           }
         }
       } else if (selfAvatar.isMoving) {
@@ -2621,6 +2881,12 @@ export function startThreeOfficeEngine(options: {
       }
       if (next.desks !== prevDesks) {
         hitboxGrid = buildWorldHitboxGrid(next.desks);
+        outdoorPathfinder = new WorldPathfinder(
+          hitboxGrid,
+          OUTDOOR_WORLD_BOUNDS,
+          20,
+          AVATAR_RADIUS,
+        );
       }
       if (next.members !== prevMembers) {
         for (const m of next.members) {
