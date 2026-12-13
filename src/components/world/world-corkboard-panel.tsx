@@ -1,55 +1,95 @@
 "use client";
 
-import { ArrowUpRight, Pin, Plus, Trash2, X } from "lucide-react";
+import { ArrowUpRight, Loader2, Pin, Plus, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import type {
+  WorldCorkboardPost,
   WorldPolaroidItem,
-  WorldStickyNote,
 } from "@/lib/world/types";
-import { cn } from "@/lib/utils";
 
 interface WorldCorkboardPanelProps {
   polaroids: readonly WorldPolaroidItem[];
-  notes: readonly WorldStickyNote[];
+  posts: readonly WorldCorkboardPost[];
   currentUserId: string;
-  onAddNote: (body: string, color: WorldStickyNote["color"]) => void;
-  onDeleteNote: (id: string) => void;
+  currentUserFirstName: string;
+  onPostCreated: (post: WorldCorkboardPost) => void;
+  onPostDeleted: (id: string) => void;
   onClose: () => void;
 }
 
-const NOTE_STYLES: Record<WorldStickyNote["color"], string> = {
-  amber: "border-amber-300/60 bg-amber-100/80 text-amber-950 dark:border-amber-500/35 dark:bg-amber-950/50 dark:text-amber-100",
-  sky: "border-sky-300/60 bg-sky-100/80 text-sky-950 dark:border-sky-500/35 dark:bg-sky-950/50 dark:text-sky-100",
-  emerald: "border-emerald-300/60 bg-emerald-100/80 text-emerald-950 dark:border-emerald-500/35 dark:bg-emerald-950/50 dark:text-emerald-100",
-  rose: "border-rose-300/60 bg-rose-100/80 text-rose-950 dark:border-rose-500/35 dark:bg-rose-950/50 dark:text-rose-100",
-};
-
-const SWATCH_STYLES: Record<WorldStickyNote["color"], string> = {
-  amber: "bg-amber-400",
-  sky: "bg-sky-400",
-  emerald: "bg-emerald-400",
-  rose: "bg-rose-400",
-};
+const POST_TONES = [
+  "border-amber-300/60 bg-amber-100/75 text-amber-950 dark:border-amber-500/35 dark:bg-amber-950/45 dark:text-amber-100",
+  "border-sky-300/60 bg-sky-100/75 text-sky-950 dark:border-sky-500/35 dark:bg-sky-950/45 dark:text-sky-100",
+  "border-emerald-300/60 bg-emerald-100/75 text-emerald-950 dark:border-emerald-500/35 dark:bg-emerald-950/45 dark:text-emerald-100",
+  "border-rose-300/60 bg-rose-100/75 text-rose-950 dark:border-rose-500/35 dark:bg-rose-950/45 dark:text-rose-100",
+] as const;
 
 export function WorldCorkboardPanel({
   polaroids,
-  notes,
+  posts,
   currentUserId,
-  onAddNote,
-  onDeleteNote,
+  currentUserFirstName,
+  onPostCreated,
+  onPostDeleted,
   onClose,
 }: WorldCorkboardPanelProps) {
   const [draft, setDraft] = useState("");
-  const [color, setColor] = useState<WorldStickyNote["color"]>("amber");
+  const [submitting, setSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  function handleSubmit(event: FormEvent) {
+  async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     const cleaned = draft.trim();
-    if (!cleaned) return;
-    onAddNote(cleaned.slice(0, 140), color);
-    setDraft("");
+    if (!cleaned || submitting) return;
+    setSubmitting(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/feed", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body: cleaned, visibility: "team", media: [] }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        setErrorMsg(data?.error ?? "Unable to post to Team Feed.");
+        return;
+      }
+      const data = (await res.json()) as {
+        post?: { id: string; body: string; posted_at?: string };
+      };
+      if (data.post?.id) {
+        onPostCreated({
+          id: data.post.id,
+          authorId: currentUserId,
+          authorName: currentUserFirstName,
+          body: cleaned,
+          postedAt: data.post.posted_at ?? new Date().toISOString(),
+        });
+        setDraft("");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleDelete(id: string) {
+    setDeletingId(id);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/feed/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        onPostDeleted(id);
+      } else {
+        setErrorMsg("Unable to remove that update.");
+      }
+    } finally {
+      setDeletingId(null);
+    }
   }
 
   return (
@@ -87,73 +127,55 @@ export function WorldCorkboardPanel({
         </div>
 
         <div className="space-y-5 overflow-y-auto p-4">
-          {/* Sticky Note Composer */}
-          <form onSubmit={handleSubmit} className="space-y-2.5 rounded-xl border border-border bg-canvas p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Pin a live room note
-              </span>
-              <div className="flex items-center gap-1.5">
-                {(["amber", "sky", "emerald", "rose"] as const).map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    aria-label={`Use ${c} sticky note`}
-                    onClick={() => setColor(c)}
-                    className={cn(
-                      "h-4 w-4 rounded-full transition-transform",
-                      SWATCH_STYLES[c],
-                      color === c
-                        ? "scale-110 ring-2 ring-foreground ring-offset-1 ring-offset-canvas"
-                        : "opacity-65 hover:opacity-100",
-                    )}
-                  />
-                ))}
-              </div>
-            </div>
+          <form
+            onSubmit={(e) => void handleSubmit(e)}
+            className="space-y-2 rounded-xl border border-border bg-canvas p-3"
+          >
             <div className="flex gap-2">
               <input
                 type="text"
-                maxLength={140}
+                maxLength={500}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                placeholder="e.g. Free donuts sa pantry, or don't touch switch #4…"
+                placeholder="Post a quick update to Team Feed…"
                 className="h-9 min-w-0 flex-1 rounded-md border border-input bg-field px-3 text-xs text-foreground placeholder:text-muted-foreground/75 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20"
               />
               <Button
                 type="submit"
                 size="sm"
-                disabled={!draft.trim()}
+                disabled={!draft.trim() || submitting}
                 className="h-9 shrink-0"
               >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                Pin
+                {submitting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                Post
               </Button>
             </div>
+            {errorMsg ? <p className="text-[11px] text-destructive">{errorMsg}</p> : null}
           </form>
 
-          {/* Pinned Sticky Notes Grid */}
-          {notes.length > 0 ? (
+          {posts.length > 0 ? (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {notes.map((note) => (
+              {posts.map((post, idx) => (
                 <div
-                  key={note.id}
-                  className={cn(
-                    "flex flex-col justify-between gap-2 rounded-lg border p-3",
-                    NOTE_STYLES[note.color],
-                  )}
+                  key={post.id}
+                  className={`flex flex-col justify-between gap-2 rounded-lg border p-3 ${POST_TONES[idx % POST_TONES.length]}`}
                 >
-                  <p className="text-xs leading-relaxed font-medium break-words">
-                    {note.body}
+                  <p className="line-clamp-4 text-xs leading-relaxed font-medium break-words">
+                    {post.body}
                   </p>
-                  <div className="flex items-center justify-between gap-2 font-mono text-[10px] opacity-75">
-                    <span>— {note.authorName}</span>
-                    {note.authorId === currentUserId ? (
+                  <div className="flex items-center justify-between gap-2 font-mono text-[10px] opacity-80">
+                    <span>— {post.authorName}</span>
+                    {post.authorId === currentUserId ? (
                       <button
                         type="button"
-                        onClick={() => onDeleteNote(note.id)}
-                        aria-label="Remove note"
-                        className="rounded p-0.5 hover:bg-black/10"
+                        disabled={deletingId === post.id}
+                        onClick={() => void handleDelete(post.id)}
+                        aria-label="Delete update"
+                        className="rounded p-0.5 hover:bg-black/10 disabled:opacity-40"
                       >
                         <Trash2 className="h-3 w-3" />
                       </button>
@@ -164,11 +186,10 @@ export function WorldCorkboardPanel({
             </div>
           ) : (
             <p className="rounded-lg border border-dashed border-border py-5 text-center text-xs text-muted-foreground">
-              No sticky notes pinned yet — drop one above.
+              No team updates yet — share one above.
             </p>
           )}
 
-          {/* Recent Team Feed Polaroids (480px thumbnails only) */}
           {polaroids.length > 0 ? (
             <div className="space-y-2">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">

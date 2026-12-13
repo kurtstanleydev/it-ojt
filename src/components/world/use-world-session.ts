@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { WORLD_EMOTES } from "@/components/world/world-hud";
-import { getMemberAccentColor } from "@/lib/world/layout";
+import { computeDeskTier, getMemberAccentColor } from "@/lib/world/layout";
 import {
   playShopDoorChime,
   playWorldChime,
@@ -16,9 +16,11 @@ import type {
   WorldEmoteId,
   WorldMemberSnapshot,
   WorldRenderSettings,
+  WorldShiftStatus,
   WorldShopInteriorInfo,
   WorldShopZoneId,
   WorldSoundscape,
+  WorldWorkspaceStats,
 } from "@/lib/world/types";
 
 const SHOP_ENTER_LABELS: Record<WorldShopZoneId, string> = {
@@ -43,9 +45,91 @@ export function createFallbackWorldMember(userId: string): WorldMemberSnapshot {
     shiftStatus: "offline",
     todayTimeIn: null,
     todayTimeOut: null,
+    todayBreakMinutes: 60,
+    todayDayStatus: "regular",
     todayRenderedHours: 0,
     todaySummary: "",
     loggedDaysCount: 0,
+  };
+}
+
+export function applyShiftUpdateToMembers(
+  members: readonly WorldMemberSnapshot[],
+  userId: string,
+  update: {
+    timeIn: string | null;
+    timeOut: string | null;
+    breakMinutes: number;
+    renderedHours: number;
+    summary: string;
+  },
+): WorldMemberSnapshot[] {
+  return members.map((member) => {
+    if (member.id !== userId) return member;
+    const deltaHours = update.renderedHours - member.todayRenderedHours;
+    const totalRenderedHours = Math.max(
+      0,
+      Number((member.totalRenderedHours + deltaHours).toFixed(2)),
+    );
+    const percentComplete =
+      member.requiredHours > 0
+        ? Math.min(100, (totalRenderedHours / member.requiredHours) * 100)
+        : 0;
+    const shiftStatus: WorldShiftStatus = update.timeIn
+      ? update.timeOut
+        ? "completed"
+        : "clocked_in"
+      : "offline";
+    const hadLogToday =
+      member.todayTimeIn !== null ||
+      member.todayTimeOut !== null ||
+      member.todayRenderedHours > 0 ||
+      member.todaySummary.length > 0;
+    const hasLogToday =
+      update.timeIn !== null ||
+      update.timeOut !== null ||
+      update.renderedHours > 0 ||
+      update.summary.length > 0;
+    const loggedDaysCount = Math.max(
+      0,
+      member.loggedDaysCount + (hasLogToday ? 1 : 0) - (hadLogToday ? 1 : 0),
+    );
+    return {
+      ...member,
+      totalRenderedHours,
+      percentComplete,
+      deskTier: computeDeskTier(totalRenderedHours, member.requiredHours),
+      shiftStatus,
+      todayTimeIn: update.timeIn,
+      todayTimeOut: update.timeOut,
+      todayBreakMinutes: update.breakMinutes,
+      todayRenderedHours: update.renderedHours,
+      todaySummary: update.summary,
+      loggedDaysCount,
+    };
+  });
+}
+
+export function deriveWorldStats(
+  baseStats: WorldWorkspaceStats,
+  members: readonly WorldMemberSnapshot[],
+): WorldWorkspaceStats {
+  let totalTeamHours = 0;
+  let clockedInTodayCount = 0;
+  let completedTodayCount = 0;
+  let graduatedCount = 0;
+  for (const m of members) {
+    totalTeamHours += m.totalRenderedHours;
+    if (m.shiftStatus === "clocked_in") clockedInTodayCount += 1;
+    else if (m.shiftStatus === "completed") completedTodayCount += 1;
+    if (m.percentComplete >= 100) graduatedCount += 1;
+  }
+  return {
+    ...baseStats,
+    totalTeamHours: Number(totalTeamHours.toFixed(1)),
+    clockedInTodayCount,
+    completedTodayCount,
+    graduatedCount,
   };
 }
 
@@ -60,6 +144,7 @@ const DEFAULT_RENDER_SETTINGS: WorldRenderSettings = {
 export function useWorldSessionEffects(options: {
   userId: string;
   graduated: boolean;
+  initialWorldStyle: WorldAvatarStyle | null;
   soundscape: WorldSoundscape;
   activePanel: WorldActivePanel;
   activeShop: WorldShopInteriorInfo | null;
@@ -75,6 +160,7 @@ export function useWorldSessionEffects(options: {
   const {
     userId,
     graduated,
+    initialWorldStyle,
     soundscape,
     activePanel,
     activeShop,
@@ -128,11 +214,14 @@ export function useWorldSessionEffects(options: {
   const [clockText, setClockText] = useState(
     () => getManilaClockParts().formatted,
   );
-  const [selfStyle, setSelfStyle] = useState<WorldAvatarStyle>(() => ({
-    shirtColor: getMemberAccentColor(userId),
-    skinColor: "#F5D0B5",
-    accessory: graduated ? "crown" : "sprout",
-  }));
+  const [selfStyle, setSelfStyle] = useState<WorldAvatarStyle>(
+    () =>
+      initialWorldStyle ?? {
+        shirtColor: getMemberAccentColor(userId),
+        skinColor: "#F5D0B5",
+        accessory: graduated ? "crown" : "sprout",
+      },
+  );
   const [renderSettings, setRenderSettings] = useState<WorldRenderSettings>(
     DEFAULT_RENDER_SETTINGS,
   );
@@ -140,15 +229,17 @@ export function useWorldSessionEffects(options: {
   useEffect(() => {
     const id = window.requestAnimationFrame(() => {
       try {
-        const raw = window.localStorage.getItem(STYLE_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw) as Partial<WorldAvatarStyle>;
-          if (parsed.shirtColor && parsed.accessory) {
-            setSelfStyle({
-              shirtColor: parsed.shirtColor,
-              skinColor: parsed.skinColor ?? "#F5D0B5",
-              accessory: parsed.accessory,
-            });
+        if (!initialWorldStyle) {
+          const raw = window.localStorage.getItem(STYLE_STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw) as Partial<WorldAvatarStyle>;
+            if (parsed.shirtColor && parsed.accessory) {
+              setSelfStyle({
+                shirtColor: parsed.shirtColor,
+                skinColor: parsed.skinColor ?? "#F5D0B5",
+                accessory: parsed.accessory,
+              });
+            }
           }
         }
         const rawRender = window.localStorage.getItem(RENDER_STORAGE_KEY);
@@ -169,7 +260,7 @@ export function useWorldSessionEffects(options: {
       }
     });
     return () => window.cancelAnimationFrame(id);
-  }, []);
+  }, [initialWorldStyle]);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -265,6 +356,11 @@ export function useWorldSessionEffects(options: {
     } catch {
       // Ignore storage errors.
     }
+    void fetch("/api/profile/preferences", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ worldStyle: next }),
+    }).catch(() => {});
   }, []);
 
   const saveRenderSettings = useCallback((next: WorldRenderSettings) => {

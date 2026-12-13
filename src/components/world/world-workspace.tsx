@@ -1,64 +1,18 @@
 "use client";
 
 import { useTheme } from "next-themes";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type FormEvent,
-} from "react";
-import { useWorldRealtime } from "@/components/world/use-world-realtime";
-import {
-  createFallbackWorldMember,
-  useWorldSessionEffects,
-} from "@/components/world/use-world-session";
-import {
-  WorldFloatingBottomHud,
-  WorldFloatingTopHud,
-} from "@/components/world/world-hud";
-import {
-  WorldOfficeCanvas,
-  type WorldCanvasHandle,
-} from "@/components/world/world-office-canvas";
-import {
-  resolveInteractPanel,
-  WorldActiveModal,
-  WorldViewportControls,
-} from "@/components/world/world-overlays";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useWorldRealtime, type WorldShiftBroadcast } from "@/components/world/use-world-realtime";
+import { applyShiftUpdateToMembers, createFallbackWorldMember, deriveWorldStats, useWorldSessionEffects } from "@/components/world/use-world-session";
+import type { DeskLogUpdatePayload } from "@/components/world/world-desk-panel";
+import { WorldFloatingBottomHud, WorldFloatingTopHud } from "@/components/world/world-hud";
+import { WorldOfficeCanvas, type WorldCanvasHandle } from "@/components/world/world-office-canvas";
+import { resolveInteractPanel, WorldActiveModal, WorldViewportControls } from "@/components/world/world-overlays";
 import { WorldShopInteriorHud } from "@/components/world/world-shop-interior-hud";
 import type { WorldShopActionPayload } from "@/components/world/world-shop-panel";
-import {
-  buildDeskSlots,
-  isShopZoneId,
-  type NearbyInteractable,
-} from "@/lib/world/layout";
-import {
-  EMPTY_WORLD_NOTES,
-  readWorldNotesSnapshot,
-  subscribeWorldNotes,
-  writeWorldNotes,
-} from "@/lib/world/notes-store";
-import {
-  playCoffeeBrewSfx,
-  playCoinSplashSfx,
-  playWorldChime,
-} from "@/lib/world/sfx";
-import type {
-  WorldActivePanel,
-  WorldActivityEntry,
-  WorldAvatarStyle,
-  WorldCameraMode,
-  WorldEmoteId,
-  WorldInitialData,
-  WorldMemberSnapshot,
-  WorldShopInteriorInfo,
-  WorldSkyMood,
-  WorldSoundscape,
-  WorldStickyNote,
-} from "@/lib/world/types";
+import { buildDeskSlots, isShopZoneId, type NearbyInteractable } from "@/lib/world/layout";
+import { playCoffeeBrewSfx, playCoinSplashSfx, playWorldChime } from "@/lib/world/sfx";
+import type { WorldActivePanel, WorldActivityEntry, WorldAvatarStyle, WorldCameraMode, WorldCorkboardPost, WorldEmoteId, WorldInitialData, WorldMemberSnapshot, WorldShopInteriorInfo, WorldSkyMood, WorldSoundscape } from "@/lib/world/types";
 
 const SKY_ORDER: readonly WorldSkyMood[] = ["live", "dawn", "day", "uwian", "night"];
 const CAMERA_ORDER: readonly WorldCameraMode[] = ["follow", "close", "first-person", "orbit"];
@@ -72,19 +26,29 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const { resolvedTheme } = useTheme();
   const isDarkUi = resolvedTheme === "dark";
 
+  const [members, setMembers] = useState(initialData.members);
+  const [corkboardPosts, setCorkboardPosts] = useState(initialData.corkboardPosts);
+  const [weeklyReflection, setWeeklyReflection] = useState(initialData.weeklyReflection);
+  const [notifications, setNotifications] = useState(initialData.initialNotifications);
+
   const memberById = useMemo(
-    () => new Map(initialData.members.map((m) => [m.id, m])),
-    [initialData.members],
+    () => new Map(members.map((m) => [m.id, m])),
+    [members],
   );
-  const desks = useMemo(() => buildDeskSlots(initialData.members), [initialData.members]);
+  const desks = useMemo(() => buildDeskSlots(members), [members]);
+  const stats = useMemo(
+    () => deriveWorldStats(initialData.stats, members),
+    [initialData.stats, members],
+  );
   const currentUser: WorldMemberSnapshot = useMemo(
     () => memberById.get(initialData.currentUserId) ?? createFallbackWorldMember(initialData.currentUserId),
     [memberById, initialData.currentUserId],
   );
   const initialSpawn = useMemo(() => {
-    const myDesk = desks.find((d) => d.memberId === currentUser.id);
+    const initialDesks = buildDeskSlots(initialData.members);
+    const myDesk = initialDesks.find((d) => d.memberId === initialData.currentUserId);
     return myDesk ? { x: myDesk.interactX, y: myDesk.interactY } : { x: 900, y: 290 };
-  }, [desks, currentUser.id]);
+  }, [initialData.members, initialData.currentUserId]);
 
   const [skyMood, setSkyMood] = useState<WorldSkyMood>("live");
   const [cameraMode, setCameraMode] = useState<WorldCameraMode>("follow");
@@ -101,12 +65,6 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const [fpsReadout, setFpsReadout] = useState<number | null>(null);
   const [activity, setActivity] = useState<WorldActivityEntry[]>([]);
 
-  const notes = useSyncExternalStore(
-    subscribeWorldNotes,
-    readWorldNotesSnapshot,
-    () => EMPTY_WORLD_NOTES,
-  );
-
   const canvasHandleRef = useRef<WorldCanvasHandle | null>(null);
   const chatInputRef = useRef<HTMLInputElement | null>(null);
   const coffeeRef = useRef(coffeeCups);
@@ -114,11 +72,8 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
 
   useEffect(() => {
     coffeeRef.current = coffeeCups;
-  }, [coffeeCups]);
-
-  useEffect(() => {
     drawerOpenRef.current = drawerOpen;
-  }, [drawerOpen]);
+  }, [coffeeCups, drawerOpen]);
 
   const registerHandle = useCallback((handle: WorldCanvasHandle | null) => {
     canvasHandleRef.current = handle;
@@ -142,14 +97,18 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
     [currentUser.firstName, pushActivity],
   );
 
-  const handleRemoteNoteAdd = useCallback((note: WorldStickyNote) => {
-    const prev = readWorldNotesSnapshot();
-    if (prev.some((n) => n.id === note.id)) return;
-    writeWorldNotes([note, ...prev]);
+  const handleRemoteCorkPost = useCallback((post: WorldCorkboardPost) => {
+    setCorkboardPosts((prev) =>
+      prev.some((p) => p.id === post.id) ? prev : [post, ...prev].slice(0, 12),
+    );
   }, []);
 
-  const handleRemoteNoteDelete = useCallback((noteId: string) => {
-    writeWorldNotes(readWorldNotesSnapshot().filter((n) => n.id !== noteId));
+  const handleRemoteCorkDelete = useCallback((postId: string) => {
+    setCorkboardPosts((prev) => prev.filter((p) => p.id !== postId));
+  }, []);
+
+  const handleRemoteShiftUpdate = useCallback((payload: WorldShiftBroadcast) => {
+    setMembers((prev) => applyShiftUpdateToMembers(prev, payload.userId, payload));
   }, []);
 
   const handleRemoteCoffeeBrew = useCallback(() => {
@@ -163,13 +122,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   }, []);
 
   const handleSyncStateReceived = useCallback(
-    (payload: { notes: WorldStickyNote[]; coffeeCups: number }) => {
-      const current = readWorldNotesSnapshot();
-      const merged = [...current];
-      for (const note of payload.notes) {
-        if (!merged.some((n) => n.id === note.id)) merged.push(note);
-      }
-      if (merged.length !== current.length) writeWorldNotes(merged);
+    (payload: { coffeeCups: number }) => {
       if (payload.coffeeCups > coffeeRef.current) {
         setCoffeeCups(payload.coffeeCups);
       }
@@ -178,7 +131,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   );
 
   const getLocalSyncPayload = useCallback(
-    () => ({ notes: readWorldNotesSnapshot(), coffeeCups: coffeeRef.current }),
+    () => ({ coffeeCups: coffeeRef.current }),
     [],
   );
 
@@ -203,6 +156,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const session = useWorldSessionEffects({
     userId: currentUser.id,
     graduated: currentUser.percentComplete >= 100,
+    initialWorldStyle: initialData.initialWorldStyle,
     soundscape,
     activePanel,
     activeShop,
@@ -233,8 +187,9 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
     selfStyle: session.selfStyle,
     memberById,
     getLocalSyncPayload,
-    onRemoteNoteAdd: handleRemoteNoteAdd,
-    onRemoteNoteDelete: handleRemoteNoteDelete,
+    onRemoteCorkPost: handleRemoteCorkPost,
+    onRemoteCorkDelete: handleRemoteCorkDelete,
+    onRemoteShiftUpdate: handleRemoteShiftUpdate,
     onRemoteCoffeeBrew: handleRemoteCoffeeBrew,
     onRemoteWish: handleRemoteWish,
     onSyncStateReceived: handleSyncStateReceived,
@@ -295,26 +250,31 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
     chatInputRef.current?.blur();
   }
 
-  function handleAddNote(body: string, color: WorldStickyNote["color"]) {
-    const note: WorldStickyNote = {
-      id:
-        typeof crypto !== "undefined" && "randomUUID" in crypto
-          ? crypto.randomUUID()
-          : `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      authorId: currentUser.id,
+  function handleDailyLogUpdated(payload: DeskLogUpdatePayload) {
+    setMembers((prev) => applyShiftUpdateToMembers(prev, currentUser.id, payload));
+    canvasHandleRef.current?.say(payload.actionLabel);
+    canvasHandleRef.current?.emote("cheer");
+    realtime.broadcastShiftUpdate({
+      userId: currentUser.id,
       authorName: currentUser.firstName,
-      body,
-      color,
-      createdAt: new Date().toISOString(),
-    };
-    writeWorldNotes([note, ...readWorldNotesSnapshot()]);
-    realtime.broadcastNoteAdd(note);
-    logSelf("note", `pinned "${body.slice(0, 40)}"`);
+      ...payload,
+    });
+    logSelf("note", payload.actionLabel);
+    playWorldChime(760);
   }
 
-  function handleDeleteNote(id: string) {
-    writeWorldNotes(readWorldNotesSnapshot().filter((n) => n.id !== id));
-    realtime.broadcastNoteDelete(id);
+  function handleCorkPostCreated(post: WorldCorkboardPost) {
+    setCorkboardPosts((prev) =>
+      prev.some((p) => p.id === post.id) ? prev : [post, ...prev].slice(0, 12),
+    );
+    realtime.broadcastCorkPost(post);
+    logSelf("note", `posted "${post.body.slice(0, 40)}"`);
+    playWorldChime(700);
+  }
+
+  function handleCorkPostDeleted(id: string) {
+    setCorkboardPosts((prev) => prev.filter((p) => p.id !== id));
+    realtime.broadcastCorkDelete(id);
   }
 
   function handleBrewCoffee() {
@@ -357,10 +317,13 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
     <div className="relative h-[calc(100dvh-9.2rem)] min-h-[460px] w-full overflow-hidden rounded-xl border border-border bg-surface md:h-[calc(100dvh-2.25rem)]">
       <WorldOfficeCanvas
         currentUser={currentUser}
-        members={initialData.members}
+        members={members}
         desks={desks}
         memberById={memberById}
-        notes={notes}
+        corkboardCount={corkboardPosts.length}
+        unreadNotificationsCount={notifications.unreadCount}
+        pendingReviewCount={stats.pendingReviewCount}
+        isAdmin={initialData.isAdmin}
         skyMood={skyMood}
         cameraMode={cameraMode}
         renderSettings={session.renderSettings}
@@ -396,7 +359,11 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         soundscape={soundscape}
         focusSecondsLeft={session.focusSecondsLeft}
         drawerOpen={drawerOpen}
-        hasUnreadActivity={hasUnreadActivity}
+        hasUnreadActivity={
+          hasUnreadActivity ||
+          notifications.unreadCount > 0 ||
+          (initialData.isAdmin && stats.pendingReviewCount > 0)
+        }
         onCycleSkyMood={() => setSkyMood(SKY_ORDER[(SKY_ORDER.indexOf(skyMood) + 1) % SKY_ORDER.length]!)}
         onCycleCamera={() => setCameraMode(CAMERA_ORDER[(CAMERA_ORDER.indexOf(cameraMode) + 1) % CAMERA_ORDER.length]!)}
         onCycleSoundscape={() => setSoundscape(SOUND_ORDER[(SOUND_ORDER.indexOf(soundscape) + 1) % SOUND_ORDER.length]!)}
@@ -412,9 +379,12 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
       <WorldViewportControls
         nearby={nearby}
         drawerOpen={drawerOpen}
-        members={initialData.members}
+        members={members}
         onlineUserIds={realtime.onlineUserIds}
         currentUserId={currentUser.id}
+        isAdmin={initialData.isAdmin}
+        unreadNotificationsCount={notifications.unreadCount}
+        pendingReviewCount={stats.pendingReviewCount}
         clockText={session.clockText}
         focusActive={session.focusSecondsLeft !== null}
         selfStyle={session.selfStyle}
@@ -429,9 +399,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onChangeRenderSettings={session.saveRenderSettings}
         onWalkToDesk={(memberId) => canvasHandleRef.current?.focusMemberDesk(memberId)}
         onWalkToZone={(zoneId) => canvasHandleRef.current?.walkToZone(zoneId)}
-        onOpenExpedition={() => setActivePanel({ kind: "expedition" })}
-        onOpenCorkboard={() => setActivePanel({ kind: "corkboard" })}
-        onOpenServerRack={() => setActivePanel({ kind: "server-rack" })}
+        onOpenPanel={setActivePanel}
         onToggleFocusTimer={handleToggleFocusTimer}
         onSnapPostcard={() => canvasHandleRef.current?.capturePostcard(initialData.workspaceName)}
         onCloseDrawer={closeDrawer}
@@ -450,11 +418,15 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
       <WorldActiveModal
         activePanel={activePanel}
         initialData={initialData}
+        members={members}
+        stats={stats}
         memberById={memberById}
         currentUserId={currentUser.id}
         currentUserFirstName={currentUser.firstName}
         isSitting={isSitting}
-        notes={notes}
+        corkboardPosts={corkboardPosts}
+        weeklyReflection={weeklyReflection}
+        notifications={notifications}
         onlineCount={realtime.onlineCount}
         coffeeCups={coffeeCups}
         wishCount={wishCount}
@@ -479,8 +451,15 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onWalkToDesk={(memberId) =>
           canvasHandleRef.current?.focusMemberDesk(memberId)
         }
-        onAddNote={handleAddNote}
-        onDeleteNote={handleDeleteNote}
+        onDailyLogUpdated={handleDailyLogUpdated}
+        onPostCreated={handleCorkPostCreated}
+        onPostDeleted={handleCorkPostDeleted}
+        onReflectionSaved={(next) => {
+          setWeeklyReflection(next);
+          logSelf("note", "saved weekly reflection");
+          playWorldChime(740);
+        }}
+        onNotificationsUpdated={setNotifications}
         onBrewCoffee={handleBrewCoffee}
         onClose={closePanel}
       />

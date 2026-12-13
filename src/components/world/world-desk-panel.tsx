@@ -5,26 +5,44 @@ import {
   ArrowUpRight,
   Award,
   CalendarDays,
+  Check,
   Clock,
   Hand,
+  Loader2,
   Monitor,
+  Upload,
   X,
 } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { Button } from "@/components/ui/button";
 import { buildMemberProfileHref } from "@/lib/profile/profile-links";
+import { calculateRenderedHours, getCurrentManilaTimeHHmm } from "@/lib/time";
+import { formatDayHeading } from "@/lib/timeline/grouping";
+import { confirmAction } from "@/lib/ui/confirm";
 import { DESK_TIER_LABELS } from "@/lib/world/layout";
 import type { WorldMemberSnapshot } from "@/lib/world/types";
 import { cn } from "@/lib/utils";
 
+export interface DeskLogUpdatePayload {
+  timeIn: string | null;
+  timeOut: string | null;
+  breakMinutes: number;
+  renderedHours: number;
+  summary: string;
+  actionLabel: string;
+}
+
 interface WorldDeskPanelProps {
   member: WorldMemberSnapshot;
   todayManila: string;
+  defaultBreakMinutes: number;
   isSelf: boolean;
   isSitting: boolean;
   onToggleSit: () => void;
   onWave: () => void;
+  onDailyLogUpdated: (payload: DeskLogUpdatePayload) => void;
   onClose: () => void;
 }
 
@@ -35,7 +53,7 @@ function formatShiftStatus(member: WorldMemberSnapshot): {
   if (member.shiftStatus === "clocked_in") {
     return {
       label: member.todayTimeIn
-        ? `Clocked in since ${member.todayTimeIn}`
+        ? `Clocked in · ${member.todayTimeIn.slice(0, 5)}`
         : "Clocked in today",
       tone: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
     };
@@ -55,22 +73,162 @@ function formatShiftStatus(member: WorldMemberSnapshot): {
 export function WorldDeskPanel({
   member,
   todayManila,
+  defaultBreakMinutes,
   isSelf,
   isSitting,
   onToggleSit,
   onWave,
+  onDailyLogUpdated,
   onClose,
 }: WorldDeskPanelProps) {
   const shift = formatShiftStatus(member);
+  const [summaryDraft, setSummaryDraft] = useState(member.todaySummary);
+  const [busy, setBusy] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const breakMins = member.todayBreakMinutes ?? defaultBreakMinutes;
+  const isClockedIn = member.shiftStatus === "clocked_in";
+
+  async function putDailyLog(
+    next: Omit<DeskLogUpdatePayload, "actionLabel">,
+    actionLabel: string,
+  ) {
+    setBusy(true);
+    setErrorMsg(null);
+    setStatusMsg(null);
+    try {
+      const res = await fetch("/api/daily-logs", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          logDate: todayManila,
+          timeIn: next.timeIn,
+          timeOut: next.timeOut,
+          breakMinutes: next.breakMinutes,
+          renderedHours: next.renderedHours,
+          dayStatus: member.todayDayStatus,
+          summary: next.summary.trim(),
+        }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        setErrorMsg(data?.error ?? "Unable to save today's shift.");
+        return;
+      }
+      onDailyLogUpdated({ ...next, summary: next.summary.trim(), actionLabel });
+      setStatusMsg(actionLabel);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleClockIn() {
+    const nowHHmm = getCurrentManilaTimeHHmm();
+    const ok = await confirmAction({
+      title: "Clock in for today?",
+      meta: `${formatDayHeading(todayManila)} · Start at ${nowHHmm} PHT`,
+      confirmLabel: "Clock in",
+    });
+    if (!ok) return;
+    await putDailyLog(
+      {
+        timeIn: nowHHmm,
+        timeOut: null,
+        breakMinutes: breakMins,
+        renderedHours: 0,
+        summary: summaryDraft,
+      },
+      `Clocked in at ${nowHHmm}`,
+    );
+  }
+
+  async function handleCancelClockIn() {
+    if (!member.todayTimeIn) return;
+    const ok = await confirmAction({
+      title: "Cancel today's clock-in?",
+      description: "Removes your active clock-in so no shift is recorded for today.",
+      meta: `${formatDayHeading(todayManila)} · Clocked in at ${member.todayTimeIn.slice(0, 5)} PHT`,
+      confirmLabel: "Cancel clock-in",
+      cancelLabel: "Keep clocked in",
+      tone: "destructive",
+    });
+    if (!ok) return;
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/daily-logs?date=${encodeURIComponent(todayManila)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        setErrorMsg("Unable to cancel clock-in right now.");
+        return;
+      }
+      setSummaryDraft("");
+      onDailyLogUpdated({
+        timeIn: null,
+        timeOut: null,
+        breakMinutes: defaultBreakMinutes,
+        renderedHours: 0,
+        summary: "",
+        actionLabel: "Clock-in cancelled",
+      });
+      setStatusMsg("Clock-in cancelled");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleClockOut() {
+    if (!member.todayTimeIn) return;
+    const timeInHHmm = member.todayTimeIn.slice(0, 5);
+    const nowHHmm = getCurrentManilaTimeHHmm();
+    if (nowHHmm <= timeInHHmm) {
+      await handleCancelClockIn();
+      return;
+    }
+    const hours = calculateRenderedHours(timeInHHmm, nowHHmm, breakMins);
+    const ok = await confirmAction({
+      title: "Clock out for today?",
+      meta: `${timeInHHmm}–${nowHHmm} · ${hours.toFixed(1)}h (${breakMins}m break)`,
+      confirmLabel: "Clock out",
+    });
+    if (!ok) return;
+    await putDailyLog(
+      {
+        timeIn: timeInHHmm,
+        timeOut: nowHHmm,
+        breakMinutes: breakMins,
+        renderedHours: hours,
+        summary: summaryDraft,
+      },
+      `Clocked out · ${hours.toFixed(1)}h`,
+    );
+  }
+
+  async function handleSaveSummary() {
+    await putDailyLog(
+      {
+        timeIn: member.todayTimeIn ? member.todayTimeIn.slice(0, 5) : null,
+        timeOut: member.todayTimeOut ? member.todayTimeOut.slice(0, 5) : null,
+        breakMinutes: breakMins,
+        renderedHours: member.todayRenderedHours,
+        summary: summaryDraft,
+      },
+      "Saved today's log",
+    );
+  }
+
+  const summaryDirty = summaryDraft.trim() !== member.todaySummary.trim();
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-md overflow-hidden rounded-xl border border-border bg-surface text-foreground shadow-[var(--shadow-popover)]">
+      <div className="flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-xl border border-border bg-surface text-foreground shadow-[var(--shadow-popover)]">
         <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3.5">
           <div className="flex min-w-0 items-center gap-3">
             <SettingsAvatar
@@ -105,12 +263,11 @@ export function WorldDeskPanel({
           </button>
         </div>
 
-        <div className="space-y-4 p-4">
-          {/* Status + Desk Gear Tier */}
+        <div className="space-y-3.5 overflow-y-auto p-4">
           <div className="flex flex-wrap items-center gap-2">
             <span
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium",
+                "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium tabular-nums",
                 shift.tone,
               )}
             >
@@ -127,7 +284,6 @@ export function WorldDeskPanel({
             </span>
           </div>
 
-          {/* OJT Hours Progress */}
           <div className="space-y-1.5 rounded-lg border border-border bg-canvas p-3">
             <div className="flex items-baseline justify-between font-mono text-xs tabular-nums">
               <span className="font-semibold text-foreground">
@@ -141,32 +297,126 @@ export function WorldDeskPanel({
               <div
                 className={cn(
                   "h-full rounded-full",
-                  member.percentComplete >= 100
-                    ? "bg-status-success"
-                    : "bg-primary",
+                  member.percentComplete >= 100 ? "bg-status-success" : "bg-primary",
                 )}
                 style={{ width: `${Math.min(100, member.percentComplete)}%` }}
               />
             </div>
           </div>
 
-          {member.todaySummary ? (
+          {isSelf ? (
+            <div className="space-y-2.5 rounded-lg border border-border bg-canvas p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {member.shiftStatus === "offline" ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => void handleClockIn()}
+                    className="h-8 flex-1"
+                  >
+                    {busy ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    Clock in now
+                  </Button>
+                ) : isClockedIn ? (
+                  <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => void handleClockOut()}
+                      className="h-8 flex-1"
+                    >
+                      {busy ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      Clock out
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => void handleCancelClockIn()}
+                      className="h-8 text-muted-foreground hover:border-destructive/40 hover:text-destructive"
+                    >
+                      Cancel
+                    </Button>
+                  </>
+                ) : null}
+
+                <Button asChild variant="outline" size="sm" className="h-8">
+                  <Link href={`/upload?date=${todayManila}`}>
+                    <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                    Upload Photos
+                  </Link>
+                </Button>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="world-desk-summary"
+                    className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground"
+                  >
+                    Today&apos;s Log
+                  </label>
+                  {statusMsg ? (
+                    <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-status-success">
+                      <Check className="h-3 w-3" aria-hidden="true" />
+                      {statusMsg}
+                    </span>
+                  ) : null}
+                </div>
+                <textarea
+                  id="world-desk-summary"
+                  rows={3}
+                  maxLength={2000}
+                  value={summaryDraft}
+                  onChange={(e) => setSummaryDraft(e.target.value)}
+                  placeholder="Log today's tasks, tickets, or notes…"
+                  className="w-full resize-none rounded-md border border-input bg-field px-2.5 py-2 text-xs text-foreground placeholder:text-muted-foreground/75 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20"
+                />
+                {errorMsg ? (
+                  <p className="text-[11px] text-destructive">{errorMsg}</p>
+                ) : null}
+                {summaryDirty ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => void handleSaveSummary()}
+                    className="h-7 w-full text-xs"
+                  >
+                    Save daily log
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          ) : member.todaySummary ? (
             <div className="space-y-1 rounded-lg border border-border/80 bg-subtle/35 p-3">
               <p className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Today&apos;s Log
               </p>
-              <p className="line-clamp-3 text-xs leading-relaxed text-foreground">
+              <p className="line-clamp-4 text-xs leading-relaxed text-foreground">
                 {member.todaySummary}
               </p>
             </div>
           ) : null}
 
-          <div className="flex flex-wrap items-center gap-2 pt-1">
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
             {isSelf ? (
               <>
                 <Button
                   type="button"
                   size="sm"
+                  variant="outline"
                   onClick={() => {
                     onToggleSit();
                     onClose();
@@ -179,7 +429,7 @@ export function WorldDeskPanel({
                 <Button asChild variant="outline" size="sm" className="h-8">
                   <Link href={`/day/${todayManila}`}>
                     <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-                    Today&apos;s Log
+                    Full Day View
                   </Link>
                 </Button>
               </>

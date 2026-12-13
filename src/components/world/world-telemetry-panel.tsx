@@ -1,6 +1,15 @@
 "use client";
 
-import { Coffee, Cpu, Radio, X } from "lucide-react";
+import {
+  ArrowUpRight,
+  Coffee,
+  Cpu,
+  FileText,
+  Radio,
+  ShieldAlert,
+  X,
+} from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { getManilaClockParts } from "@/lib/world/sky";
 import type {
@@ -10,6 +19,7 @@ import type {
 
 interface WorldTelemetryPanelProps {
   mode: "server-rack" | "coffee-bar";
+  isAdmin: boolean;
   stats: WorldWorkspaceStats;
   members: readonly WorldMemberSnapshot[];
   onlineCount: number;
@@ -27,6 +37,7 @@ const COFFEE_LINES = [
 
 export function WorldTelemetryPanel({
   mode,
+  isAdmin,
   stats,
   members,
   onlineCount,
@@ -36,6 +47,7 @@ export function WorldTelemetryPanel({
 }: WorldTelemetryPanelProps) {
   const clock = getManilaClockParts();
   const activeInterns = members.filter((m) => m.shiftStatus === "clocked_in");
+  const missingToday = members.filter((m) => m.shiftStatus === "offline");
 
   return (
     <div
@@ -44,7 +56,7 @@ export function WorldTelemetryPanel({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-md overflow-hidden rounded-xl border border-border bg-surface text-foreground shadow-[var(--shadow-popover)]">
+      <div className="flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-xl border border-border bg-surface text-foreground shadow-[var(--shadow-popover)]">
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
           <div className="flex items-center gap-2">
             {mode === "server-rack" ? (
@@ -67,7 +79,24 @@ export function WorldTelemetryPanel({
         </div>
 
         {mode === "server-rack" ? (
-          <div className="space-y-3.5 p-4">
+          <div className="space-y-3.5 overflow-y-auto p-4">
+            {isAdmin && stats.pendingReviewCount > 0 ? (
+              <Link
+                href="/review"
+                onClick={onClose}
+                className="flex items-center justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-amber-700 transition-colors hover:bg-amber-500/15 dark:text-amber-300"
+              >
+                <div className="flex items-center gap-2">
+                  <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="text-xs font-semibold">
+                    {stats.pendingReviewCount} photo
+                    {stats.pendingReviewCount === 1 ? "" : "s"} awaiting approval
+                  </span>
+                </div>
+                <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+              </Link>
+            ) : null}
+
             <div className="grid grid-cols-2 gap-2 font-mono">
               <div className="rounded-lg border border-border bg-canvas p-3">
                 <p className="text-[10px] uppercase text-muted-foreground">
@@ -137,6 +166,41 @@ export function WorldTelemetryPanel({
                 </div>
               </div>
             ) : null}
+
+            {missingToday.length > 0 ? (
+              <div className="space-y-1.5">
+                <p className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Not Clocked In Today ({missingToday.length})
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {missingToday.map((m) => (
+                    <span
+                      key={m.id}
+                      className="rounded-full border border-border bg-canvas px-2.5 py-0.5 text-xs text-muted-foreground"
+                    >
+                      {m.firstName}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            <div className="flex items-center gap-2 pt-1">
+              <Button asChild variant="outline" size="sm" className="h-8 flex-1">
+                <Link href="/reports" onClick={onClose}>
+                  <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                  DTR &amp; Reports
+                </Link>
+              </Button>
+              {isAdmin ? (
+                <Button asChild variant="outline" size="sm" className="h-8 flex-1">
+                  <Link href="/review" onClick={onClose}>
+                    Review Queue
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </Button>
+              ) : null}
+            </div>
           </div>
         ) : (
           <div className="space-y-4 p-4">

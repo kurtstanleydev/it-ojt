@@ -3,11 +3,13 @@
 import {
   ArrowUpRight,
   Camera,
+  ClipboardList,
   Coffee,
   Compass,
   Cpu,
   Dumbbell,
   Flame,
+  Mail,
   MapPin,
   MessageSquare,
   Palette,
@@ -25,6 +27,7 @@ import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { buildMemberProfileHref } from "@/lib/profile/profile-links";
 import type {
   WorldAccessoryId,
+  WorldActivePanel,
   WorldActivityEntry,
   WorldAvatarStyle,
   WorldMemberSnapshot,
@@ -63,6 +66,9 @@ interface WorldRosterDrawerProps {
   members: readonly WorldMemberSnapshot[];
   onlineUserIds: readonly string[];
   currentUserId: string;
+  isAdmin: boolean;
+  unreadNotificationsCount: number;
+  pendingReviewCount: number;
   clockText: string;
   focusActive: boolean;
   selfStyle: WorldAvatarStyle;
@@ -72,9 +78,7 @@ interface WorldRosterDrawerProps {
   onChangeRenderSettings: (next: WorldRenderSettings) => void;
   onWalkToDesk: (memberId: string) => void;
   onWalkToZone: (zoneId: WorldZoneId) => void;
-  onOpenExpedition: () => void;
-  onOpenCorkboard: () => void;
-  onOpenServerRack: () => void;
+  onOpenPanel: (panel: WorldActivePanel) => void;
   onToggleFocusTimer: () => void;
   onSnapPostcard: () => void;
   onClose: () => void;
@@ -84,6 +88,9 @@ export function WorldRosterDrawer({
   members,
   onlineUserIds,
   currentUserId,
+  isAdmin,
+  unreadNotificationsCount,
+  pendingReviewCount,
   clockText,
   focusActive,
   selfStyle,
@@ -93,9 +100,7 @@ export function WorldRosterDrawer({
   onChangeRenderSettings,
   onWalkToDesk,
   onWalkToZone,
-  onOpenExpedition,
-  onOpenCorkboard,
-  onOpenServerRack,
+  onOpenPanel,
   onToggleFocusTimer,
   onSnapPostcard,
   onClose,
@@ -157,21 +162,16 @@ export function WorldRosterDrawer({
             {/* Compact Station & Tool Shortcuts */}
             <div className="grid grid-cols-3 gap-1.5">
               {[
-                { label: "486h Map", icon: Compass, action: onOpenExpedition },
-                { label: "Board", icon: Pin, action: onOpenCorkboard },
-                { label: "Server", icon: Cpu, action: onOpenServerRack },
-                {
-                  label: focusActive ? "Stop 25m" : "Focus 25m",
-                  icon: Timer,
-                  action: onToggleFocusTimer,
-                },
-                { label: "Postcard", icon: Camera, action: onSnapPostcard },
-                {
-                  label: "Campfire",
-                  icon: Flame,
-                  action: () => onWalkToZone("campfire"),
-                },
-              ].map(({ label, icon: Icon, action }) => (
+                { label: "Standup", icon: ClipboardList, action: () => onOpenPanel({ kind: "whiteboard" }), badge: 0 },
+                { label: "Mailbox", icon: Mail, action: () => onOpenPanel({ kind: "mailbox" }), badge: unreadNotificationsCount },
+                { label: "Board", icon: Pin, action: () => onOpenPanel({ kind: "corkboard" }), badge: 0 },
+                { label: "486h Map", icon: Compass, action: () => onOpenPanel({ kind: "expedition" }), badge: 0 },
+                { label: "Server", icon: Cpu, action: () => onOpenPanel({ kind: "server-rack" }), badge: isAdmin ? pendingReviewCount : 0 },
+                { label: focusActive ? "Stop 25m" : "Focus 25m", icon: Timer, action: onToggleFocusTimer, badge: 0 },
+                { label: "Postcard", icon: Camera, action: onSnapPostcard, badge: 0 },
+                { label: "Campfire", icon: Flame, action: () => onWalkToZone("campfire"), badge: 0 },
+                { label: "My Desk", icon: MapPin, action: () => onWalkToDesk(currentUserId), badge: 0 },
+              ].map(({ label, icon: Icon, action, badge }) => (
                 <button
                   key={label}
                   type="button"
@@ -179,8 +179,13 @@ export function WorldRosterDrawer({
                     action();
                     onClose();
                   }}
-                  className="flex flex-col items-center justify-center gap-1 rounded-lg border border-border bg-canvas px-1.5 py-2 font-mono text-[10px] font-medium text-foreground hover:bg-subtle"
+                  className="relative flex flex-col items-center justify-center gap-1 rounded-lg border border-border bg-canvas px-1.5 py-2 font-mono text-[10px] font-medium text-foreground hover:bg-subtle"
                 >
+                  {badge > 0 ? (
+                    <span className="absolute top-1 right-1 inline-flex min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 font-mono text-[9px] font-bold text-white tabular-nums">
+                      {badge > 9 ? "9+" : badge}
+                    </span>
+                  ) : null}
                   <Icon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
                   <span className="truncate">{label}</span>
                 </button>

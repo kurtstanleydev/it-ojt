@@ -2,8 +2,10 @@
 
 import { ArrowUp, Minus, Plus, RotateCcw } from "lucide-react";
 import dynamic from "next/dynamic";
+import type { DeskLogUpdatePayload } from "@/components/world/world-desk-panel";
 import type { WorldShopActionPayload } from "@/components/world/world-shop-panel";
 import { WorldMobileControls } from "@/components/world/world-mobile-controls";
+import type { NotificationsPayload } from "@/lib/notifications/notification-helpers";
 import type { NearbyInteractable } from "@/lib/world/layout";
 
 const WorldCorkboardPanel = dynamic(
@@ -16,6 +18,10 @@ const WorldDeskPanel = dynamic(
 );
 const WorldExpeditionPanel = dynamic(
   () => import("@/components/world/world-expedition-panel").then((m) => m.WorldExpeditionPanel),
+  { ssr: false },
+);
+const WorldMailboxPanel = dynamic(
+  () => import("@/components/world/world-mailbox-panel").then((m) => m.WorldMailboxPanel),
   { ssr: false },
 );
 const WorldRosterDrawer = dynamic(
@@ -34,21 +40,29 @@ const WorldTelemetryPanel = dynamic(
   () => import("@/components/world/world-telemetry-panel").then((m) => m.WorldTelemetryPanel),
   { ssr: false },
 );
+const WorldWhiteboardPanel = dynamic(
+  () => import("@/components/world/world-whiteboard-panel").then((m) => m.WorldWhiteboardPanel),
+  { ssr: false },
+);
 import type {
   WorldActivePanel,
   WorldActivityEntry,
   WorldAvatarStyle,
+  WorldCorkboardPost,
   WorldInitialData,
   WorldMemberSnapshot,
   WorldRenderSettings,
   WorldSoundscape,
-  WorldStickyNote,
+  WorldWeeklyReflectionDraft,
+  WorldWorkspaceStats,
   WorldZoneId,
 } from "@/lib/world/types";
 
 const PANEL_ZONES = new Set([
   "expedition",
   "corkboard",
+  "whiteboard",
+  "mailbox",
   "server-rack",
   "coffee-bar",
   "campfire",
@@ -79,6 +93,9 @@ interface WorldViewportControlsProps {
   members: readonly WorldMemberSnapshot[];
   onlineUserIds: readonly string[];
   currentUserId: string;
+  isAdmin: boolean;
+  unreadNotificationsCount: number;
+  pendingReviewCount: number;
   clockText: string;
   focusActive: boolean;
   selfStyle: WorldAvatarStyle;
@@ -93,9 +110,7 @@ interface WorldViewportControlsProps {
   onChangeRenderSettings: (next: WorldRenderSettings) => void;
   onWalkToDesk: (memberId: string) => void;
   onWalkToZone: (zoneId: WorldZoneId) => void;
-  onOpenExpedition: () => void;
-  onOpenCorkboard: () => void;
-  onOpenServerRack: () => void;
+  onOpenPanel: (panel: WorldActivePanel) => void;
   onToggleFocusTimer: () => void;
   onSnapPostcard: () => void;
   onCloseDrawer: () => void;
@@ -107,6 +122,9 @@ export function WorldViewportControls({
   members,
   onlineUserIds,
   currentUserId,
+  isAdmin,
+  unreadNotificationsCount,
+  pendingReviewCount,
   clockText,
   focusActive,
   selfStyle,
@@ -121,9 +139,7 @@ export function WorldViewportControls({
   onChangeRenderSettings,
   onWalkToDesk,
   onWalkToZone,
-  onOpenExpedition,
-  onOpenCorkboard,
-  onOpenServerRack,
+  onOpenPanel,
   onToggleFocusTimer,
   onSnapPostcard,
   onCloseDrawer,
@@ -192,6 +208,9 @@ export function WorldViewportControls({
           members={members}
           onlineUserIds={onlineUserIds}
           currentUserId={currentUserId}
+          isAdmin={isAdmin}
+          unreadNotificationsCount={unreadNotificationsCount}
+          pendingReviewCount={pendingReviewCount}
           clockText={clockText}
           focusActive={focusActive}
           selfStyle={selfStyle}
@@ -201,9 +220,7 @@ export function WorldViewportControls({
           onChangeRenderSettings={onChangeRenderSettings}
           onWalkToDesk={onWalkToDesk}
           onWalkToZone={onWalkToZone}
-          onOpenExpedition={onOpenExpedition}
-          onOpenCorkboard={onOpenCorkboard}
-          onOpenServerRack={onOpenServerRack}
+          onOpenPanel={onOpenPanel}
           onToggleFocusTimer={onToggleFocusTimer}
           onSnapPostcard={onSnapPostcard}
           onClose={onCloseDrawer}
@@ -216,11 +233,15 @@ export function WorldViewportControls({
 interface WorldActiveModalProps {
   activePanel: WorldActivePanel;
   initialData: WorldInitialData;
+  members: readonly WorldMemberSnapshot[];
+  stats: WorldWorkspaceStats;
   memberById: ReadonlyMap<string, WorldMemberSnapshot>;
   currentUserId: string;
   currentUserFirstName: string;
   isSitting: boolean;
-  notes: readonly WorldStickyNote[];
+  corkboardPosts: readonly WorldCorkboardPost[];
+  weeklyReflection: WorldWeeklyReflectionDraft;
+  notifications: NotificationsPayload;
   onlineCount: number;
   coffeeCups: number;
   wishCount: number;
@@ -233,8 +254,11 @@ interface WorldActiveModalProps {
   onShopAction: (payload: WorldShopActionPayload) => void;
   onWaveAt: (member: WorldMemberSnapshot) => void;
   onWalkToDesk: (memberId: string) => void;
-  onAddNote: (body: string, color: WorldStickyNote["color"]) => void;
-  onDeleteNote: (id: string) => void;
+  onDailyLogUpdated: (payload: DeskLogUpdatePayload) => void;
+  onPostCreated: (post: WorldCorkboardPost) => void;
+  onPostDeleted: (id: string) => void;
+  onReflectionSaved: (next: WorldWeeklyReflectionDraft) => void;
+  onNotificationsUpdated: (next: NotificationsPayload) => void;
   onBrewCoffee: () => void;
   onClose: () => void;
 }
@@ -242,11 +266,15 @@ interface WorldActiveModalProps {
 export function WorldActiveModal({
   activePanel,
   initialData,
+  members,
+  stats,
   memberById,
   currentUserId,
   currentUserFirstName,
   isSitting,
-  notes,
+  corkboardPosts,
+  weeklyReflection,
+  notifications,
   onlineCount,
   coffeeCups,
   wishCount,
@@ -259,8 +287,11 @@ export function WorldActiveModal({
   onShopAction,
   onWaveAt,
   onWalkToDesk,
-  onAddNote,
-  onDeleteNote,
+  onDailyLogUpdated,
+  onPostCreated,
+  onPostDeleted,
+  onReflectionSaved,
+  onNotificationsUpdated,
   onBrewCoffee,
   onClose,
 }: WorldActiveModalProps) {
@@ -272,11 +303,13 @@ export function WorldActiveModal({
     return (
       <WorldDeskPanel
         member={member}
-        todayManila={initialData.stats.todayManila}
+        todayManila={stats.todayManila}
+        defaultBreakMinutes={stats.defaultBreakMinutes}
         isSelf={member.id === currentUserId}
         isSitting={isSitting}
         onToggleSit={onToggleSit}
         onWave={() => onWaveAt(member)}
+        onDailyLogUpdated={onDailyLogUpdated}
         onClose={onClose}
       />
     );
@@ -285,8 +318,8 @@ export function WorldActiveModal({
   if (activePanel.kind === "expedition") {
     return (
       <WorldExpeditionPanel
-        members={initialData.members}
-        stats={initialData.stats}
+        members={members}
+        stats={stats}
         currentUserId={currentUserId}
         onFocusDesk={onWalkToDesk}
         onClose={onClose}
@@ -298,10 +331,35 @@ export function WorldActiveModal({
     return (
       <WorldCorkboardPanel
         polaroids={initialData.polaroids}
-        notes={notes}
+        posts={corkboardPosts}
         currentUserId={currentUserId}
-        onAddNote={onAddNote}
-        onDeleteNote={onDeleteNote}
+        currentUserFirstName={currentUserFirstName}
+        onPostCreated={onPostCreated}
+        onPostDeleted={onPostDeleted}
+        onClose={onClose}
+      />
+    );
+  }
+
+  if (activePanel.kind === "whiteboard") {
+    return (
+      <WorldWhiteboardPanel
+        members={members}
+        currentUserId={currentUserId}
+        todayManila={stats.todayManila}
+        reflection={weeklyReflection}
+        onReflectionSaved={onReflectionSaved}
+        onWalkToDesk={onWalkToDesk}
+        onClose={onClose}
+      />
+    );
+  }
+
+  if (activePanel.kind === "mailbox") {
+    return (
+      <WorldMailboxPanel
+        notifications={notifications}
+        onNotificationsUpdated={onNotificationsUpdated}
         onClose={onClose}
       />
     );
@@ -341,8 +399,9 @@ export function WorldActiveModal({
   return (
     <WorldTelemetryPanel
       mode={activePanel.kind}
-      stats={initialData.stats}
-      members={initialData.members}
+      isAdmin={initialData.isAdmin}
+      stats={stats}
+      members={members}
       onlineCount={onlineCount}
       coffeeCups={coffeeCups}
       onBrewCoffee={onBrewCoffee}

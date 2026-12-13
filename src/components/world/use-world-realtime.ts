@@ -11,10 +11,21 @@ import type {
   WorldActivityEntry,
   WorldAvatarState,
   WorldAvatarStyle,
+  WorldCorkboardPost,
   WorldEmoteId,
   WorldMemberSnapshot,
-  WorldStickyNote,
 } from "@/lib/world/types";
+
+export interface WorldShiftBroadcast {
+  userId: string;
+  authorName: string;
+  timeIn: string | null;
+  timeOut: string | null;
+  breakMinutes: number;
+  renderedHours: number;
+  summary: string;
+  actionLabel: string;
+}
 
 interface RealtimeChannelLike {
   on: (...args: never[]) => RealtimeChannelLike;
@@ -33,15 +44,13 @@ interface UseWorldRealtimeOptions {
   initialPos: { x: number; y: number };
   selfStyle: WorldAvatarStyle;
   memberById: ReadonlyMap<string, WorldMemberSnapshot>;
-  getLocalSyncPayload: () => { notes: WorldStickyNote[]; coffeeCups: number };
-  onRemoteNoteAdd: (note: WorldStickyNote) => void;
-  onRemoteNoteDelete: (noteId: string) => void;
+  getLocalSyncPayload: () => { coffeeCups: number };
+  onRemoteCorkPost: (post: WorldCorkboardPost) => void;
+  onRemoteCorkDelete: (postId: string) => void;
+  onRemoteShiftUpdate: (payload: WorldShiftBroadcast) => void;
   onRemoteCoffeeBrew: (byName: string) => void;
   onRemoteWish: (byName: string) => void;
-  onSyncStateReceived: (payload: {
-    notes: WorldStickyNote[];
-    coffeeCups: number;
-  }) => void;
+  onSyncStateReceived: (payload: { coffeeCups: number }) => void;
   onActivity: (entry: WorldActivityEntry) => void;
 }
 
@@ -54,8 +63,9 @@ export interface WorldRealtimeApi {
   broadcastChat: (text: string) => void;
   broadcastEmote: (emote: WorldEmoteId) => void;
   broadcastStyle: (style: WorldAvatarStyle) => void;
-  broadcastNoteAdd: (note: WorldStickyNote) => void;
-  broadcastNoteDelete: (noteId: string) => void;
+  broadcastCorkPost: (post: WorldCorkboardPost) => void;
+  broadcastCorkDelete: (postId: string) => void;
+  broadcastShiftUpdate: (payload: WorldShiftBroadcast) => void;
   broadcastCoffeeBrew: () => void;
   broadcastWish: (fortune: string) => void;
   broadcastShopAction: (text: string) => void;
@@ -70,8 +80,9 @@ export function useWorldRealtime({
   selfStyle,
   memberById,
   getLocalSyncPayload,
-  onRemoteNoteAdd,
-  onRemoteNoteDelete,
+  onRemoteCorkPost,
+  onRemoteCorkDelete,
+  onRemoteShiftUpdate,
   onRemoteCoffeeBrew,
   onRemoteWish,
   onSyncStateReceived,
@@ -89,8 +100,9 @@ export function useWorldRealtime({
   const styleRef = useRef(selfStyle);
   const callbacksRef = useRef({
     getLocalSyncPayload,
-    onRemoteNoteAdd,
-    onRemoteNoteDelete,
+    onRemoteCorkPost,
+    onRemoteCorkDelete,
+    onRemoteShiftUpdate,
     onRemoteCoffeeBrew,
     onRemoteWish,
     onSyncStateReceived,
@@ -105,8 +117,9 @@ export function useWorldRealtime({
   useEffect(() => {
     callbacksRef.current = {
       getLocalSyncPayload,
-      onRemoteNoteAdd,
-      onRemoteNoteDelete,
+      onRemoteCorkPost,
+      onRemoteCorkDelete,
+      onRemoteShiftUpdate,
       onRemoteCoffeeBrew,
       onRemoteWish,
       onSyncStateReceived,
@@ -115,8 +128,9 @@ export function useWorldRealtime({
     };
   }, [
     getLocalSyncPayload,
-    onRemoteNoteAdd,
-    onRemoteNoteDelete,
+    onRemoteCorkPost,
+    onRemoteCorkDelete,
+    onRemoteShiftUpdate,
     onRemoteCoffeeBrew,
     onRemoteWish,
     onSyncStateReceived,
@@ -192,29 +206,50 @@ export function useWorldRealtime({
             target.emote = p.emote;
             target.emoteExpiresAt = Date.now() + 3600;
           })
-          .on("broadcast", { event: "note_add" }, ({ payload }) => {
-            const note = payload as Partial<WorldStickyNote> | null;
-            if (!note?.id || !note.body || !note.authorId) return;
-            const clean: WorldStickyNote = {
-              id: note.id,
-              authorId: note.authorId,
-              authorName: note.authorName ?? "Intern",
-              body: note.body.slice(0, 140),
-              color: note.color ?? "amber",
-              createdAt: note.createdAt ?? new Date().toISOString(),
+          .on("broadcast", { event: "cork_post" }, ({ payload }) => {
+            const post = payload as Partial<WorldCorkboardPost> | null;
+            if (!post?.id || !post.body || !post.authorId) return;
+            const clean: WorldCorkboardPost = {
+              id: post.id,
+              authorId: post.authorId,
+              authorName: post.authorName ?? "Intern",
+              body: post.body.slice(0, 280),
+              postedAt: post.postedAt ?? new Date().toISOString(),
             };
-            callbacksRef.current.onRemoteNoteAdd(clean);
+            callbacksRef.current.onRemoteCorkPost(clean);
             callbacksRef.current.onActivity({
               id: makeWorldActivityId(),
               authorName: clean.authorName,
-              text: `pinned "${clean.body.slice(0, 42)}"`,
+              text: `posted "${clean.body.slice(0, 42)}"`,
               kind: "note",
               timestampMs: Date.now(),
             });
           })
-          .on("broadcast", { event: "note_delete" }, ({ payload }) => {
+          .on("broadcast", { event: "cork_delete" }, ({ payload }) => {
             const data = payload as { id?: string } | null;
-            if (data?.id) callbacksRef.current.onRemoteNoteDelete(data.id);
+            if (data?.id) callbacksRef.current.onRemoteCorkDelete(data.id);
+          })
+          .on("broadcast", { event: "shift_update" }, ({ payload }) => {
+            const p = payload as Partial<WorldShiftBroadcast> | null;
+            if (!p?.userId || p.userId === currentUser.id) return;
+            const clean: WorldShiftBroadcast = {
+              userId: p.userId,
+              authorName: p.authorName ?? "Teammate",
+              timeIn: typeof p.timeIn === "string" ? p.timeIn : null,
+              timeOut: typeof p.timeOut === "string" ? p.timeOut : null,
+              breakMinutes: typeof p.breakMinutes === "number" ? p.breakMinutes : 60,
+              renderedHours: typeof p.renderedHours === "number" ? p.renderedHours : 0,
+              summary: typeof p.summary === "string" ? p.summary.slice(0, 500) : "",
+              actionLabel: typeof p.actionLabel === "string" ? p.actionLabel.slice(0, 80) : "updated shift log",
+            };
+            callbacksRef.current.onRemoteShiftUpdate(clean);
+            callbacksRef.current.onActivity({
+              id: makeWorldActivityId(),
+              authorName: clean.authorName,
+              text: clean.actionLabel,
+              kind: "note",
+              timestampMs: Date.now(),
+            });
           })
           .on("broadcast", { event: "coffee" }, ({ payload }) => {
             const by = (payload as { byName?: string } | null)?.byName ?? "Teammate";
@@ -251,7 +286,7 @@ export function useWorldRealtime({
           })
           .on("broadcast", { event: "sync_req" }, () => {
             const snap = callbacksRef.current.getLocalSyncPayload();
-            if (snap.notes.length > 0 || snap.coffeeCups > 3) {
+            if (snap.coffeeCups > 3) {
               void channel.send({
                 type: "broadcast",
                 event: "sync_res",
@@ -260,15 +295,10 @@ export function useWorldRealtime({
             }
           })
           .on("broadcast", { event: "sync_res" }, ({ payload }) => {
-            const data = payload as {
-              notes?: WorldStickyNote[];
-              coffeeCups?: number;
-            } | null;
-            if (data && Array.isArray(data.notes)) {
+            const data = payload as { coffeeCups?: number } | null;
+            if (data && typeof data.coffeeCups === "number") {
               callbacksRef.current.onSyncStateReceived({
-                notes: data.notes,
-                coffeeCups:
-                  typeof data.coffeeCups === "number" ? data.coffeeCups : 0,
+                coffeeCups: data.coffeeCups,
               });
             }
           })
@@ -368,13 +398,18 @@ export function useWorldRealtime({
         sendEvent("style", { userId: currentUser.id, style }),
       [currentUser.id, sendEvent],
     ),
-    broadcastNoteAdd: useCallback(
-      (note: WorldStickyNote) =>
-        sendEvent("note_add", note as unknown as Record<string, unknown>),
+    broadcastCorkPost: useCallback(
+      (post: WorldCorkboardPost) =>
+        sendEvent("cork_post", post as unknown as Record<string, unknown>),
       [sendEvent],
     ),
-    broadcastNoteDelete: useCallback(
-      (id: string) => sendEvent("note_delete", { id }),
+    broadcastCorkDelete: useCallback(
+      (id: string) => sendEvent("cork_delete", { id }),
+      [sendEvent],
+    ),
+    broadcastShiftUpdate: useCallback(
+      (payload: WorldShiftBroadcast) =>
+        sendEvent("shift_update", payload as unknown as Record<string, unknown>),
       [sendEvent],
     ),
     broadcastCoffeeBrew: useCallback(

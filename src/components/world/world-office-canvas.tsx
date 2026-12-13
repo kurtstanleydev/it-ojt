@@ -26,7 +26,10 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
   members,
   desks,
   memberById,
-  notes,
+  corkboardCount,
+  unreadNotificationsCount,
+  pendingReviewCount,
+  isAdmin,
   skyMood,
   cameraMode,
   renderSettings,
@@ -70,11 +73,16 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
     };
   }, []);
 
+  const bootUserRef = useRef(currentUser);
+  const bootSpawnRef = useRef(initialSpawn);
   const latestStateRef = useRef<World3DEngineState>({
     members,
     desks,
     memberById,
-    notes,
+    corkboardCount,
+    unreadNotificationsCount,
+    pendingReviewCount,
+    isAdmin,
     skyMood,
     cameraMode,
     renderSettings,
@@ -95,7 +103,10 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
       members,
       desks,
       memberById,
-      notes,
+      corkboardCount,
+      unreadNotificationsCount,
+      pendingReviewCount,
+      isAdmin,
       skyMood,
       cameraMode,
       renderSettings,
@@ -116,7 +127,10 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
     members,
     desks,
     memberById,
-    notes,
+    corkboardCount,
+    unreadNotificationsCount,
+    pendingReviewCount,
+    isAdmin,
     skyMood,
     cameraMode,
     renderSettings,
@@ -152,8 +166,8 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
           three,
           container,
           labelsHost,
-          currentUser,
-          initialSpawn,
+          currentUser: bootUserRef.current,
+          initialSpawn: bootSpawnRef.current,
           remoteAvatarsRef,
           initialState: latestStateRef.current,
         });
@@ -176,7 +190,7 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
       engineRef.current?.destroy();
       engineRef.current = null;
     };
-  }, [currentUser, initialSpawn, remoteAvatarsRef, onRegisterHandle]);
+  }, [currentUser.id, remoteAvatarsRef, onRegisterHandle]);
 
   if (webglError) {
     return (
