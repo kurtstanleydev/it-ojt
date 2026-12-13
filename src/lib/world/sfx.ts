@@ -1,0 +1,270 @@
+import type { WorldSoundscape } from "@/lib/world/types";
+
+let audioCtx: AudioContext | null = null;
+let noiseBuf: AudioBuffer | null = null;
+let activeSoundscape: { mode: WorldSoundscape; stop: () => void } | null = null;
+
+function getCtx(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  const Ctor =
+    window.AudioContext ??
+    (window as Window & { webkitAudioContext?: typeof AudioContext })
+      .webkitAudioContext;
+  if (!Ctor) return null;
+  if (!audioCtx || audioCtx.state === "closed") {
+    audioCtx = new Ctor();
+    noiseBuf = null;
+  }
+  if (audioCtx.state === "suspended") {
+    void audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+function getNoise(ctx: AudioContext): AudioBuffer {
+  if (noiseBuf && noiseBuf.sampleRate === ctx.sampleRate) {
+    return noiseBuf;
+  }
+  const len = ctx.sampleRate * 2;
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i += 1) {
+    const white = Math.random() * 2 - 1;
+    last = (last + 0.04 * white) / 1.04;
+    data[i] = last * 3.1;
+  }
+  noiseBuf = buf;
+  return buf;
+}
+
+export function playWorldChime(pitch = 660): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "triangle";
+  osc.frequency.setValueAtTime(pitch, now);
+  osc.frequency.exponentialRampToValueAtTime(pitch * 1.26, now + 0.09);
+  gain.gain.setValueAtTime(0.055, now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.17);
+}
+
+/** Cozy Animal Crossing shop doorway bell chime (entering / exiting a shop interior!). */
+export function playShopDoorChime(entering = true): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const notes = entering
+    ? [783.99, 987.77, 1174.66] // G5 -> B5 -> D6 cheerful welcome bell!
+    : [987.77, 783.99]; // B5 -> G5 soft goodbye chime
+  notes.forEach((freq, idx) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    const t = now + idx * 0.065;
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(0.055, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.25);
+  });
+}
+
+export function playJumpBoing(): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(280, now);
+  osc.frequency.exponentialRampToValueAtTime(580, now + 0.085);
+  gain.gain.setValueAtTime(0.05, now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.12);
+}
+
+export function playCoinSplashSfx(): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  // Sparkling 2-note coin plink + soft water splash
+  [987.77, 1318.5].forEach((freq, idx) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, now + idx * 0.07);
+    gain.gain.setValueAtTime(0.06, now + idx * 0.07);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.07 + 0.24);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now + idx * 0.07);
+    osc.stop(now + idx * 0.07 + 0.26);
+  });
+
+  const src = ctx.createBufferSource();
+  src.buffer = getNoise(ctx);
+  const filter = ctx.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.frequency.setValueAtTime(1100, now + 0.06);
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.05, now + 0.06);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  src.start(now + 0.06);
+  src.stop(now + 0.36);
+}
+
+export function playCoffeeBrewSfx(): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = getNoise(ctx);
+  const filter = ctx.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.frequency.setValueAtTime(1400, now);
+  filter.Q.setValueAtTime(1.1, now);
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.linearRampToValueAtTime(0.075, now + 0.12);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.58);
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  src.start(now);
+  src.stop(now + 0.62);
+
+  const ding = ctx.createOscillator();
+  const dGain = ctx.createGain();
+  ding.type = "sine";
+  ding.frequency.setValueAtTime(1046.5, now + 0.52);
+  dGain.gain.setValueAtTime(0.05, now + 0.52);
+  dGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.88);
+  ding.connect(dGain);
+  dGain.connect(ctx.destination);
+  ding.start(now + 0.52);
+  ding.stop(now + 0.9);
+}
+
+export function setWorldSoundscape(mode: WorldSoundscape): void {
+  if (activeSoundscape?.mode === mode) return;
+  activeSoundscape?.stop();
+  activeSoundscape = null;
+  if (mode === "off") return;
+
+  const ctx = getCtx();
+  if (!ctx) return;
+
+  const src = ctx.createBufferSource();
+  src.buffer = getNoise(ctx);
+  src.loop = true;
+
+  const filter = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+
+  let intervalId = 0;
+
+  if (mode === "rain") {
+    filter.type = "lowpass";
+    filter.frequency.value = 720;
+    gain.gain.value = 0.042;
+  } else if (mode === "campfire") {
+    filter.type = "bandpass";
+    filter.frequency.value = 340;
+    filter.Q.value = 0.7;
+    gain.gain.value = 0.055;
+    // Soft crackle pops & occasional cricket chirp
+    intervalId = window.setInterval(() => {
+      if (ctx.state !== "running") return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(3800 + Math.random() * 400, now);
+      g.gain.setValueAtTime(0.008, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.06);
+    }, 1800);
+  } else {
+    // Cozy Lo-Fi ACNH-style gentle chord progression + warm room murmur
+    filter.type = "lowpass";
+    filter.frequency.value = 360;
+    gain.gain.value = 0.022;
+    const chords = [
+      [261.63, 329.63, 392.0, 493.88], // Cmaj7
+      [220.0, 261.63, 329.63, 392.0], // Am7
+      [174.61, 220.0, 261.63, 329.63], // Fmaj7
+      [196.0, 246.94, 293.66, 392.0], // G6
+    ];
+    let idx = 0;
+    const playChord = () => {
+      if (ctx.state !== "running") return;
+      const now = ctx.currentTime;
+      const notes = chords[idx % chords.length]!;
+      idx += 1;
+      for (const freq of notes) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.014, now + 0.25);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 2.7);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 2.8);
+      }
+    };
+    playChord();
+    intervalId = window.setInterval(playChord, 3000);
+  }
+
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  src.start();
+
+  activeSoundscape = {
+    mode,
+    stop() {
+      if (intervalId) window.clearInterval(intervalId);
+      try {
+        src.stop();
+        src.disconnect();
+        filter.disconnect();
+        gain.disconnect();
+      } catch {
+        // Ignore already-stopped nodes.
+      }
+    },
+  };
+}
+
+/** Releases AudioContext & cached noise buffer when leaving /world to reclaim RAM & audio thread. */
+export function releaseWorldAudio(): void {
+  activeSoundscape?.stop();
+  activeSoundscape = null;
+  noiseBuf = null;
+  if (audioCtx && audioCtx.state !== "closed") {
+    void audioCtx.close().catch(() => {});
+  }
+  audioCtx = null;
+}
