@@ -289,7 +289,7 @@ export function TeamFeedClient({
           />
 
           {/* Desktop Inline Composer */}
-          <div className="hidden sm:block">
+          <div data-tour="feed-composer" className="hidden sm:block">
             <FeedComposer
               currentUserId={currentUserId}
               currentUserName={currentUserName}

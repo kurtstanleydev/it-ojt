@@ -104,6 +104,7 @@ export function UploadDropzone({
       <div
         role="button"
         aria-label="Add more documentation photos"
+        data-tour="upload-dropzone"
         tabIndex={disabled ? undefined : 0}
         onClick={openPicker}
         onKeyDown={(event) => {
@@ -161,7 +162,10 @@ export function UploadDropzone({
       {hiddenInputs}
 
       {/* Mobile-first empty state: Apple Photos / Lightroom split Camera + Gallery thumb actions */}
-      <div className="space-y-4 rounded-2xl border border-border bg-surface p-5 sm:hidden">
+      <div
+        data-tour="upload-dropzone"
+        className="space-y-4 rounded-2xl border border-border bg-surface p-5 sm:hidden"
+      >
         <div className="flex flex-col items-center text-center">
           <span
             aria-hidden="true"
@@ -210,6 +214,7 @@ export function UploadDropzone({
       <div
         role="button"
         aria-label="Choose documentation photos"
+        data-tour="upload-dropzone"
         tabIndex={disabled ? undefined : 0}
         onClick={openPicker}
         onKeyDown={(event) => {

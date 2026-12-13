@@ -33,7 +33,13 @@ export function QuickLogTodayButton({
 
   if (todayRenderedHours !== null) {
     return (
-      <Button asChild size="sm" variant="outline" className="h-9 shrink-0 sm:h-8">
+      <Button
+        asChild
+        size="sm"
+        variant="outline"
+        data-tour="log-today"
+        className="h-9 shrink-0 sm:h-8"
+      >
         <Link href={`/day/${todayManila}`}>
           <Check className="h-3.5 w-3.5 text-status-success" aria-hidden="true" />
           <span className="font-mono tabular-nums">
@@ -49,6 +55,7 @@ export function QuickLogTodayButton({
       <Button
         type="button"
         size="sm"
+        data-tour="log-today"
         onClick={() => setIsOpen(true)}
         className="h-9 shrink-0 sm:h-8"
       >

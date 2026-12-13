@@ -77,7 +77,10 @@ export function ReportExportActions({
   }
 
   return (
-    <div className="no-print w-full space-y-1.5 sm:w-auto">
+    <div
+      data-tour="reports-export"
+      className="no-print w-full space-y-1.5 sm:w-auto"
+    >
       <div className="grid w-full grid-cols-2 items-center gap-2 sm:flex sm:w-auto">
         <Button
           type="button"

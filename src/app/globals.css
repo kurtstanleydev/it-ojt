@@ -640,16 +640,95 @@
     }
   }
 
+  /* Live spotlight walkthrough overlay primitives */
+  .tour-spotlight-rect {
+    transition:
+      x 280ms var(--ease-drawer),
+      y 280ms var(--ease-drawer),
+      width 280ms var(--ease-drawer),
+      height 280ms var(--ease-drawer),
+      rx 280ms var(--ease-drawer),
+      ry 280ms var(--ease-drawer);
+  }
+
+  .tour-ring-frame {
+    transition:
+      transform 280ms var(--ease-drawer),
+      width 280ms var(--ease-drawer),
+      height 280ms var(--ease-drawer),
+      border-radius 280ms var(--ease-drawer),
+      opacity 180ms var(--ease-out);
+    box-shadow:
+      0 0 0 2px var(--accent),
+      0 0 0 6px color-mix(in srgb, var(--accent) 22%, transparent);
+    animation: tour-ring-pulse 2.2s ease-in-out infinite;
+  }
+
+  .tour-popover-card {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    transition:
+      top 260ms var(--ease-drawer),
+      left 260ms var(--ease-drawer),
+      opacity 180ms var(--ease-out),
+      transform 200ms var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+      transform: translateY(6px) scale(0.98);
+    }
+  }
+
+  .tour-lock-fill {
+    transform-origin: left center;
+    animation: tour-lock-sweep var(--tour-lock-ms, 1500ms) linear forwards;
+  }
+
+  @keyframes tour-ring-pulse {
+    0%,
+    100% {
+      box-shadow:
+        0 0 0 2px var(--accent),
+        0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent);
+    }
+    50% {
+      box-shadow:
+        0 0 0 2px var(--accent),
+        0 0 0 9px color-mix(in srgb, var(--accent) 10%, transparent);
+    }
+  }
+
+  @keyframes tour-lock-sweep {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .mobile-sheet-panel,
     dialog.sheet-dialog:modal,
-    .toast-enter {
+    .toast-enter,
+    .tour-popover-card {
       transition: opacity 150ms ease;
 
       @starting-style {
         transform: none;
         opacity: 0;
       }
+    }
+
+    .tour-spotlight-rect,
+    .tour-ring-frame {
+      transition: none;
+      animation: none;
+    }
+
+    .tour-lock-fill {
+      animation-duration: 0ms;
+      transform: scaleX(1);
     }
   }
 }

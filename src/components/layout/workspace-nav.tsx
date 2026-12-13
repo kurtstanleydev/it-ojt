@@ -30,6 +30,7 @@ import { SidebarProgressWidget } from "@/components/layout/sidebar-progress-widg
 import { UserPreferencesSync } from "@/components/layout/user-preferences-sync";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { Button } from "@/components/ui/button";
+import { WorkspaceTourHost } from "@/components/walkthrough/workspace-tour-host";
 import {
   persistUserUiPreferences,
   writeSidebarStateLocal,
@@ -56,6 +57,7 @@ interface WorkspaceShellProps {
   initialSidebarCollapsed?: boolean;
   savedSidebarCollapsed?: boolean | null;
   savedTheme?: SavedTheme | null;
+  tutorialCompletedAt?: string | null;
   children: ReactNode;
 }
 
@@ -138,6 +140,7 @@ export function WorkspaceNav({
   initialSidebarCollapsed = false,
   savedSidebarCollapsed = null,
   savedTheme = null,
+  tutorialCompletedAt = null,
   children,
 }: WorkspaceShellProps) {
   const pathname = usePathname();
@@ -239,6 +242,11 @@ export function WorkspaceNav({
         savedTheme={savedTheme}
         savedSidebarCollapsed={savedSidebarCollapsed}
         onSidebarSynced={notifySidebarListeners}
+      />
+      <WorkspaceTourHost
+        userId={userId}
+        role={role}
+        tutorialCompletedAt={tutorialCompletedAt}
       />
       {/* Desktop Flush Hairline Sidebar */}
       <aside
@@ -351,7 +359,10 @@ export function WorkspaceNav({
         </div>
 
         {/* Bottom Dock: Unboxed OJT Progress + Account */}
-        <div className="flex flex-col gap-2.5 p-2.5">
+        <div
+          data-tour="progress-bell"
+          className="flex flex-col gap-2.5 p-2.5"
+        >
           <SidebarProgressWidget
             progress={progress}
             currentOjtWeek={currentOjtWeek}

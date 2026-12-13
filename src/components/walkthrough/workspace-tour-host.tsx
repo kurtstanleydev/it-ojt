@@ -1,0 +1,96 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import {
+  hasSeenTutorialLocal,
+  markTutorialSeenLocal,
+  persistUserUiPreferences,
+} from "@/lib/preferences/client";
+import { OPEN_TUTORIAL_EVENT } from "@/lib/preferences/ui-preferences";
+import type { ProfileRole } from "@/types/database.types";
+
+const LazyWorkspaceSpotlightTour = dynamic(
+  () =>
+    import("@/components/walkthrough/workspace-spotlight-tour").then(
+      (mod) => mod.WorkspaceSpotlightTour,
+    ),
+  { ssr: false },
+);
+
+interface WorkspaceTourHostProps {
+  userId: string;
+  role: ProfileRole;
+  tutorialCompletedAt: string | null;
+}
+
+export function WorkspaceTourHost({
+  userId,
+  role,
+  tutorialCompletedAt,
+}: WorkspaceTourHostProps) {
+  const router = useRouter();
+  const [isOpen, setIsOpen] = useState(false);
+  const [completed, setCompleted] = useState(Boolean(tutorialCompletedAt));
+
+  // Auto-open once for brand-new accounts after initial render settles
+  useEffect(() => {
+    if (completed || tutorialCompletedAt || hasSeenTutorialLocal(userId)) {
+      return;
+    }
+
+    const timerId = window.setTimeout(() => {
+      if (document.querySelector("dialog[open]")) {
+        return;
+      }
+      setIsOpen(true);
+    }, 550);
+
+    return () => window.clearTimeout(timerId);
+  }, [userId, tutorialCompletedAt, completed]);
+
+  // Listen for manual replay trigger from Settings
+  useEffect(() => {
+    function handleOpenTutorial() {
+      setIsOpen(true);
+      router.push("/");
+    }
+
+    window.addEventListener(OPEN_TUTORIAL_EVENT, handleOpenTutorial);
+    return () =>
+      window.removeEventListener(OPEN_TUTORIAL_EVENT, handleOpenTutorial);
+  }, [router]);
+
+  const persistCompletion = useCallback(() => {
+    const nowIso = new Date().toISOString();
+    markTutorialSeenLocal(userId, nowIso);
+    if (!completed && !tutorialCompletedAt) {
+      setCompleted(true);
+      persistUserUiPreferences({ tutorialCompletedAt: nowIso });
+    }
+  }, [userId, completed, tutorialCompletedAt]);
+
+  const handleComplete = useCallback(() => {
+    persistCompletion();
+    setIsOpen(false);
+    router.push("/");
+  }, [persistCompletion, router]);
+
+  const handleSkip = useCallback(() => {
+    persistCompletion();
+    setIsOpen(false);
+  }, [persistCompletion]);
+
+  if (!isOpen) {
+    return null;
+  }
+
+  return (
+    <LazyWorkspaceSpotlightTour
+      role={role}
+      onComplete={handleComplete}
+      onSkip={handleSkip}
+    />
+  );
+}

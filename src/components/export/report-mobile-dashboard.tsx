@@ -243,6 +243,7 @@ export function ReportMobileDashboard({
         <Button
           type="button"
           size="lg"
+          data-tour="reports-export"
           onClick={() => setExportSheetOpen(true)}
           className="h-11 w-full rounded-xl text-[14px] font-semibold"
         >

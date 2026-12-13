@@ -87,7 +87,10 @@ export function MobileWorkspaceHeader({
           </span>
         </Link>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div
+          data-tour="progress-bell"
+          className="flex shrink-0 items-center gap-1.5"
+        >
           {role === "admin" ? (
             <Link
               href="/review"

@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  OPEN_TUTORIAL_EVENT,
   SIDEBAR_COOKIE_NAME,
   SIDEBAR_STORAGE_KEY,
+  TUTORIAL_SEEN_STORAGE_PREFIX,
   type UiPreferencesPatch,
 } from "@/lib/preferences/ui-preferences";
 
@@ -31,4 +33,33 @@ export function persistUserUiPreferences(patch: UiPreferencesPatch): void {
   }).catch(() => {
     // Non-blocking UI preference sync; localStorage/cookie remain authoritative locally.
   });
+}
+
+export function hasSeenTutorialLocal(userId: string): boolean {
+  try {
+    return Boolean(
+      window.localStorage.getItem(`${TUTORIAL_SEEN_STORAGE_PREFIX}${userId}`),
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function markTutorialSeenLocal(
+  userId: string,
+  completedAtIso = new Date().toISOString(),
+): void {
+  try {
+    window.localStorage.setItem(
+      `${TUTORIAL_SEEN_STORAGE_PREFIX}${userId}`,
+      completedAtIso,
+    );
+  } catch {
+    // Ignore storage write errors (e.g., restricted private mode).
+  }
+}
+
+export function triggerWorkspaceTutorial(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(OPEN_TUTORIAL_EVENT));
 }

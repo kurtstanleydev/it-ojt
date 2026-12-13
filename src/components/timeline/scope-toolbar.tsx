@@ -267,6 +267,7 @@ export function ScopeToolbar({
       {/* Unified Filter & View Control Card */}
       <section
         aria-label="Timeline controls"
+        data-tour="timeline-controls"
         className="rounded-xl border border-border bg-surface p-2.5 sm:p-3"
       >
         <div className="flex flex-col gap-2">

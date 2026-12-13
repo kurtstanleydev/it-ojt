@@ -82,7 +82,10 @@ export function FeedMobileComposerBar({
         className="sr-only"
       />
 
-      <div className="flex items-center gap-2 rounded-2xl border border-border bg-surface px-3 py-2">
+      <div
+        data-tour="feed-composer"
+        className="flex items-center gap-2 rounded-2xl border border-border bg-surface px-3 py-2"
+      >
         <button
           type="button"
           onClick={openSheet}

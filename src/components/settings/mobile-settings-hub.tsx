@@ -3,6 +3,7 @@
 import {
   CheckCircle2,
   ChevronRight,
+  Compass,
   KeyRound,
   Link2,
   Loader2,
@@ -20,7 +21,10 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
-import { persistUserUiPreferences } from "@/lib/preferences/client";
+import {
+  persistUserUiPreferences,
+  triggerWorkspaceTutorial,
+} from "@/lib/preferences/client";
 import type { SavedTheme } from "@/lib/preferences/ui-preferences";
 import { buildMemberProfileHref } from "@/lib/profile/profile-links";
 import { cn } from "@/lib/utils";
@@ -72,6 +76,7 @@ interface HubRowProps {
   href?: string;
   trailing?: ReactNode;
   disabled?: boolean;
+  tourId?: string;
 }
 
 function HubRow({
@@ -84,6 +89,7 @@ function HubRow({
   href,
   trailing,
   disabled = false,
+  tourId,
 }: HubRowProps) {
   const inner = (
     <>
@@ -132,7 +138,7 @@ function HubRow({
 
   if (href) {
     return (
-      <Link href={href} className={rowClass}>
+      <Link href={href} data-tour={tourId} className={rowClass}>
         {inner}
       </Link>
     );
@@ -141,6 +147,7 @@ function HubRow({
   return (
     <button
       type="button"
+      data-tour={tourId}
       disabled={disabled}
       onClick={onClick}
       className={rowClass}
@@ -345,6 +352,12 @@ export function MobileSettingsHub({
               : undefined
           }
           onClick={() => onSelectSection("sharing")}
+        />
+        <HubRow
+          icon={Compass}
+          label="Workspace Walkthrough"
+          tourId="settings-walkthrough"
+          onClick={triggerWorkspaceTutorial}
         />
       </section>
 

@@ -2,6 +2,7 @@
 
 import {
   ArrowLeft,
+  Compass,
   Link2,
   ShieldCheck,
   SlidersHorizontal,
@@ -14,6 +15,7 @@ import {
   type MobileSettingsHubStats,
   type SettingsSectionId,
 } from "@/components/settings/mobile-settings-hub";
+import { triggerWorkspaceTutorial } from "@/lib/preferences/client";
 import { cn } from "@/lib/utils";
 import type { ProfileRole } from "@/types/database.types";
 
@@ -261,6 +263,24 @@ export function SettingsTabs({
             </div>
           </div>
         ) : null}
+
+        <div className="space-y-1 border-t border-border pt-4">
+          <p className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+            Guide
+          </p>
+          <button
+            type="button"
+            data-tour="settings-walkthrough"
+            onClick={triggerWorkspaceTutorial}
+            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-muted-foreground transition-colors duration-120 hover:bg-subtle/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Compass
+              className="h-4 w-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <span>Workspace Walkthrough</span>
+          </button>
+        </div>
       </nav>
 
       {/* Active Settings Content (hidden on mobile when viewing the root hub) */}

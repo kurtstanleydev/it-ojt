@@ -300,6 +300,7 @@ export function ReviewQueueClient({ initialData }: ReviewQueueClientProps) {
       {/* Unified Status Segmented Control Card */}
       <section
         aria-label="Review queue filters"
+        data-tour="review-queue"
         className="rounded-xl border border-border bg-surface p-2.5 sm:p-3"
       >
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
