@@ -3,6 +3,7 @@
 import {
   CheckCircle2,
   ChevronRight,
+  Compass,
   KeyRound,
   Link2,
   Loader2,
@@ -20,7 +21,10 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
-import { persistUserUiPreferences } from "@/lib/preferences/client";
+import {
+  persistUserUiPreferences,
+  triggerWorkspaceTutorial,
+} from "@/lib/preferences/client";
 import type { SavedTheme } from "@/lib/preferences/ui-preferences";
 import { buildMemberProfileHref } from "@/lib/profile/profile-links";
 import { cn } from "@/lib/utils";
@@ -381,8 +385,13 @@ export function MobileSettingsHub({
         </section>
       ) : null}
 
-      {/* Security & Session Group */}
+      {/* Guide, Security & Session Group */}
       <section className="overflow-hidden rounded-xl border border-border bg-surface divide-y divide-border/75">
+        <HubRow
+          icon={Compass}
+          label="Workspace Walkthrough"
+          onClick={triggerWorkspaceTutorial}
+        />
         <HubRow
           icon={KeyRound}
           label="Change Password"

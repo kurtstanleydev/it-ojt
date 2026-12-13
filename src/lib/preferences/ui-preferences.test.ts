@@ -56,6 +56,7 @@ describe("user UI preferences contract", () => {
         theme: "dark",
         sidebarCollapsed: false,
         notificationsReadAt: "2026-12-12T10:00:00.000Z",
+        tutorialCompletedAt: "2026-12-13T04:00:00.000Z",
       }).success,
     ).toBe(true);
     expect(
@@ -63,5 +64,19 @@ describe("user UI preferences contract", () => {
         notificationsReadAt: "not-a-timestamp",
       }).success,
     ).toBe(false);
+    expect(
+      uiPreferencesPatchSchema.safeParse({
+        tutorialCompletedAt: "2026-12-13",
+      }).success,
+    ).toBe(false);
+    expect(
+      mergeUserUiPreferences(
+        { theme: "dark" },
+        { tutorialCompletedAt: "2026-12-13T04:00:00.000Z" },
+      ),
+    ).toEqual({
+      theme: "dark",
+      tutorialCompletedAt: "2026-12-13T04:00:00.000Z",
+    });
   });
 });

@@ -85,6 +85,7 @@ export default async function WorkspaceLayout({
         initialSidebarCollapsed={initialSidebarCollapsed}
         savedSidebarCollapsed={uiPrefs.sidebarCollapsed ?? null}
         savedTheme={uiPrefs.theme ?? null}
+        tutorialCompletedAt={uiPrefs.tutorialCompletedAt ?? null}
       >
         {children}
       </WorkspaceNav>
