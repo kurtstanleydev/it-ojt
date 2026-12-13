@@ -1,0 +1,331 @@
+import type * as THREE from "three";
+import type {
+  AvatarRigParts,
+  AvatarSharedKit,
+  CreateAvatarRigOptions,
+} from "@/lib/world/avatar/avatar-types";
+import { buildAvatarAccessory } from "@/lib/world/avatar-accessories";
+import type { WorldAvatarStyle } from "@/lib/world/types";
+
+export function buildAvatarRigParts(
+  three: typeof THREE,
+  kit: AvatarSharedKit,
+  style: WorldAvatarStyle,
+  opts?: CreateAvatarRigOptions,
+): AvatarRigParts {
+  const root = new three.Group();
+  const bodyGroup = new three.Group();
+  root.add(bodyGroup);
+
+  const showcaseMount = new three.Group();
+  showcaseMount.position.set(0, 1.54, 0.28);
+  bodyGroup.add(showcaseMount);
+
+  const contactShadowMat = new three.MeshBasicMaterial({
+    map: kit.shadowTex,
+    transparent: true,
+    opacity: 0.9,
+    depthWrite: false,
+  });
+  const contactShadow = new three.Mesh(kit.shadowGeo, contactShadowMat);
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.position.y = 0.022;
+  root.add(contactShadow);
+
+  const shirtMat = new three.MeshStandardMaterial({
+    color: style.shirtColor,
+    roughness: 0.76,
+    metalness: 0.04,
+  });
+  const skinMat = new three.MeshStandardMaterial({
+    color: style.skinColor,
+    roughness: 0.68,
+    metalness: 0.02,
+  });
+  const ownedMats: THREE.Material[] = [shirtMat, skinMat, contactShadowMat];
+  const ownedGeos: THREE.BufferGeometry[] = [];
+
+  // Chunky Rounded ACNH Legs + Rolled Pants Cuffs + Detailed Sneakers
+  function makeLeg(xOffset: number): THREE.Group {
+    const pivot = new three.Group();
+    pivot.position.set(xOffset, 0.34, 0);
+    const leg = new three.Mesh(kit.legGeo, kit.pantsMat);
+    leg.position.y = -0.14;
+    pivot.add(leg);
+    const cuff = new three.Mesh(kit.cuffGeo, kit.pantsCuffMat);
+    cuff.position.y = -0.21;
+    pivot.add(cuff);
+    const shoe = new three.Mesh(kit.shoeGeo, kit.shoeMat);
+    shoe.scale.set(1, 0.72, 1.28);
+    shoe.position.set(0, -0.265, 0.035);
+    pivot.add(shoe);
+    const toeCap = new three.Mesh(kit.toeCapGeo, kit.soleMat);
+    toeCap.scale.set(1, 0.62, 0.9);
+    toeCap.position.set(0, -0.285, 0.11);
+    pivot.add(toeCap);
+    const lace = new three.Mesh(kit.laceGeo, kit.soleMat);
+    lace.position.set(0, -0.215, 0.072);
+    pivot.add(lace);
+    const sole = new three.Mesh(kit.soleGeo, kit.soleMat);
+    sole.position.set(0, -0.324, 0.038);
+    pivot.add(sole);
+    return pivot;
+  }
+
+  const leftLegPivot = makeLeg(-0.112);
+  const rightLegPivot = makeLeg(0.112);
+  bodyGroup.add(leftLegPivot, rightLegPivot);
+
+  // Plump Pear-Shaped Sweater Torso + Neck Bridge + Ribbed Hem + Collar + Front Pocket
+  const torso = new three.Mesh(kit.torsoGeo, shirtMat);
+  torso.position.y = 0.58;
+  bodyGroup.add(torso);
+
+  const neck = new three.Mesh(kit.neckGeo, skinMat);
+  neck.position.y = 0.85;
+  bodyGroup.add(neck);
+
+  const hem = new three.Mesh(kit.hemGeo, shirtMat);
+  hem.rotation.x = Math.PI / 2;
+  hem.position.y = 0.365;
+  bodyGroup.add(hem);
+
+  const collar = new three.Mesh(kit.collarGeo, kit.collarMat);
+  collar.rotation.x = Math.PI / 2;
+  collar.position.y = 0.815;
+  bodyGroup.add(collar);
+
+  let lanyardCardGroup: THREE.Group | null = null;
+  if (opts?.apronColor) {
+    const apronMat = new three.MeshStandardMaterial({ color: opts.apronColor, roughness: 0.75 });
+    const apronGeo = new three.CylinderGeometry(
+      0.218,
+      0.308,
+      0.42,
+      16,
+      1,
+      false,
+      -Math.PI * 0.38,
+      Math.PI * 0.76,
+    );
+    ownedMats.push(apronMat);
+    ownedGeos.push(apronGeo);
+    const apron = new three.Mesh(apronGeo, apronMat);
+    apron.position.y = 0.55;
+    bodyGroup.add(apron);
+  } else {
+    const pocket = new three.Mesh(kit.pocketGeo, shirtMat);
+    pocket.position.set(0, 0.45, 0.24);
+    bodyGroup.add(pocket);
+
+    const strap = new three.Mesh(kit.lanyardStrapGeo, kit.lanyardStrapMat);
+    strap.position.set(0, 0.78, 0.12);
+    strap.rotation.set(Math.PI * 0.72, 0, 0);
+    bodyGroup.add(strap);
+
+    lanyardCardGroup = new three.Group();
+    lanyardCardGroup.position.set(0, 0.66, 0.258);
+    const clip = new three.Mesh(kit.lanyardClipGeo, kit.zipMat);
+    clip.position.y = 0.005;
+    lanyardCardGroup.add(clip);
+    const card = new three.Mesh(kit.lanyardCardGeo, kit.lanyardMat);
+    card.position.y = -0.075;
+    lanyardCardGroup.add(card);
+    const photoBar = new three.Mesh(kit.lanyardPhotoGeo, kit.lanyardAccentMat);
+    photoBar.position.set(0, -0.04, 0.005);
+    lanyardCardGroup.add(photoBar);
+    bodyGroup.add(lanyardCardGroup);
+  }
+
+  let packGroupRef: THREE.Group | null = null;
+  if (!opts?.hideBackpack) {
+    const packGroup = new three.Group();
+    packGroup.position.set(0, 0.59, -0.26);
+    packGroup.add(new three.Mesh(kit.packGeo, kit.packMat));
+    const packTop = new three.Mesh(kit.packTopGeo, kit.packMat);
+    packTop.rotation.z = Math.PI / 2;
+    packTop.position.y = 0.17;
+    packGroup.add(packTop);
+    const pocket = new three.Mesh(kit.packPocketGeo, kit.packTrimMat);
+    pocket.position.set(0, -0.08, -0.09);
+    packGroup.add(pocket);
+    const zip = new three.Mesh(kit.packZipGeo, kit.zipMat);
+    zip.position.set(0, -0.02, -0.12);
+    packGroup.add(zip);
+    const pin = new three.Mesh(kit.packPinGeo, kit.pinMat);
+    pin.position.set(0.08, 0.08, -0.085);
+    packGroup.add(pin);
+    for (const sx of [-0.13, 0.13]) {
+      const s = new three.Mesh(kit.packStrapGeo, kit.packTrimMat);
+      s.rotation.y = Math.PI / 2;
+      s.position.set(sx, 0.11, 0.18);
+      packGroup.add(s);
+    }
+    bodyGroup.add(packGroup);
+    packGroupRef = packGroup;
+  }
+
+  // Stubby ACNH Arms with Sweater Cuffs, Rounded Hands & Exact Hand Prop Mounts
+  function makeArm(dir: -1 | 1): { pivot: THREE.Group; handMount: THREE.Group } {
+    const pivot = new three.Group();
+    pivot.position.set(dir * 0.275, 0.76, 0);
+    const arm = new three.Mesh(kit.armGeo, shirtMat);
+    arm.position.y = -0.12;
+    arm.rotation.z = -dir * 0.2;
+    pivot.add(arm);
+    const cuff = new three.Mesh(kit.armCuffGeo, kit.collarMat);
+    cuff.position.set(dir * 0.032, -0.2, 0);
+    cuff.rotation.z = -dir * 0.2;
+    pivot.add(cuff);
+    const hand = new three.Mesh(kit.handGeo, skinMat);
+    hand.position.set(dir * 0.044, -0.25, 0);
+    pivot.add(hand);
+    const handMount = new three.Group();
+    handMount.position.set(dir * 0.044, -0.25, 0);
+    pivot.add(handMount);
+    return { pivot, handMount };
+  }
+
+  const leftArm = makeArm(-1);
+  const rightArm = makeArm(1);
+  const leftArmPivot = leftArm.pivot;
+  const rightArmPivot = rightArm.pivot;
+  const leftHandMount = leftArm.handMount;
+  const rightHandMount = rightArm.handMount;
+  bodyGroup.add(leftArmPivot, rightArmPivot);
+
+  // Built-in Zero-Idle-Cost Emote Coffee Cup (only visible during "coffee" emote!)
+  const emoteCoffeeCup = new three.Group();
+  emoteCoffeeCup.position.set(0, -0.02, 0.09);
+  emoteCoffeeCup.rotation.x = Math.PI * 0.45;
+  emoteCoffeeCup.add(new three.Mesh(kit.coffeeCupGeo, kit.coffeeLiquidMat));
+  const cupLid = new three.Mesh(kit.coffeeLidGeo, kit.collarMat);
+  cupLid.position.y = 0.082;
+  emoteCoffeeCup.add(cupLid);
+  const cupStraw = new three.Mesh(kit.coffeeStrawGeo, kit.coffeeStrawMat);
+  cupStraw.position.set(0.015, 0.14, 0);
+  cupStraw.rotation.z = -0.15;
+  emoteCoffeeCup.add(cupStraw);
+  emoteCoffeeCup.visible = false;
+  rightHandMount.add(emoteCoffeeCup);
+
+  // Expressive ACNH Villager Head with Articulated Brows, Dynamic Mouth & Focus Halo
+  const headGroup = new three.Group();
+  headGroup.position.y = 1.135;
+  const head = new three.Mesh(kit.headGeo, skinMat);
+  head.scale.set(1.04, 0.98, 0.98);
+  headGroup.add(head);
+
+  for (const ex of [-0.315, 0.315]) {
+    const ear = new three.Mesh(kit.earGeo, skinMat);
+    ear.scale.set(0.58, 1.0, 0.85);
+    ear.position.set(ex, -0.02, 0.02);
+    headGroup.add(ear);
+  }
+
+  const leftEye = new three.Mesh(kit.eyeGeo, kit.eyeMat);
+  leftEye.scale.set(0.86, 1.32, 0.6);
+  leftEye.position.set(-0.112, 0.01, 0.305);
+  headGroup.add(leftEye);
+  const leftCatch = new three.Mesh(kit.catchlightGeo, kit.catchlightMat);
+  leftCatch.position.set(-0.096, 0.038, 0.332);
+  headGroup.add(leftCatch);
+  const leftSubCatch = new three.Mesh(kit.subCatchGeo, kit.catchlightMat);
+  leftSubCatch.position.set(-0.125, -0.014, 0.33);
+  headGroup.add(leftSubCatch);
+
+  const rightEye = new three.Mesh(kit.eyeGeo, kit.eyeMat);
+  rightEye.scale.set(0.86, 1.32, 0.6);
+  rightEye.position.set(0.112, 0.01, 0.305);
+  headGroup.add(rightEye);
+  const rightCatch = new three.Mesh(kit.catchlightGeo, kit.catchlightMat);
+  rightCatch.position.set(0.128, 0.038, 0.332);
+  headGroup.add(rightCatch);
+  const rightSubCatch = new three.Mesh(kit.subCatchGeo, kit.catchlightMat);
+  rightSubCatch.position.set(0.098, -0.014, 0.33);
+  headGroup.add(rightSubCatch);
+
+  const leftBrow = new three.Mesh(kit.browGeo, kit.browMat);
+  leftBrow.position.set(-0.112, 0.105, 0.295);
+  leftBrow.rotation.z = 0.12;
+  headGroup.add(leftBrow);
+  const rightBrow = new three.Mesh(kit.browGeo, kit.browMat);
+  rightBrow.position.set(0.112, 0.105, 0.295);
+  rightBrow.rotation.z = -0.12;
+  headGroup.add(rightBrow);
+
+  const smile = new three.Mesh(kit.smileGeo, kit.eyeMat);
+  smile.rotation.z = Math.PI;
+  smile.position.set(0, -0.088, 0.305);
+  headGroup.add(smile);
+
+  const openMouth = new three.Mesh(kit.openMouthGeo, kit.openMouthMat);
+  openMouth.scale.set(1.15, 0.9, 0.45);
+  openMouth.position.set(0, -0.105, 0.302);
+  openMouth.visible = false;
+  headGroup.add(openMouth);
+
+  const focusMouth = new three.Mesh(kit.focusMouthGeo, kit.eyeMat);
+  focusMouth.position.set(0, -0.102, 0.306);
+  focusMouth.visible = false;
+  headGroup.add(focusMouth);
+
+  for (const cx of [-0.185, 0.185]) {
+    const cheek = new three.Mesh(kit.cheekGeo, kit.blushMat);
+    cheek.scale.set(1.12, 0.68, 0.35);
+    cheek.position.set(cx, -0.056, 0.275);
+    headGroup.add(cheek);
+  }
+
+  const nose = new three.Mesh(kit.noseGeo, kit.noseMat);
+  nose.position.set(0, -0.022, 0.322);
+  headGroup.add(nose);
+
+  // Orbiting Zen Focus Halo (hidden unless activeEmote === "focus")
+  const focusHalo = new three.Mesh(kit.focusHaloGeo, kit.focusHaloMat);
+  focusHalo.rotation.x = Math.PI / 2;
+  focusHalo.position.y = 0.56;
+  focusHalo.visible = false;
+  headGroup.add(focusHalo);
+
+  const accessoryGroup = new three.Group();
+  accessoryGroup.add(buildAvatarAccessory(three, style.accessory));
+  headGroup.add(accessoryGroup);
+  bodyGroup.add(headGroup);
+
+  return {
+    root,
+    bodyGroup,
+    showcaseMount,
+    leftHandMount,
+    rightHandMount,
+    contactShadow,
+    contactShadowMat,
+    torso,
+    leftLegPivot,
+    rightLegPivot,
+    leftArmPivot,
+    rightArmPivot,
+    headGroup,
+    accessoryGroup,
+    leftEye,
+    rightEye,
+    leftCatch,
+    rightCatch,
+    leftSubCatch,
+    rightSubCatch,
+    leftBrow,
+    rightBrow,
+    smile,
+    openMouth,
+    focusMouth,
+    emoteCoffeeCup,
+    focusHalo,
+    packGroupRef,
+    lanyardCardGroup,
+    shirtMat,
+    skinMat,
+    ownedMats,
+    ownedGeos,
+  };
+}

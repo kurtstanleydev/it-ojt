@@ -1,0 +1,397 @@
+import { clearTransientInputs } from "@/lib/world/engine/engine-input";
+import {
+  applyInteriorLighting,
+  applyRenderQuality,
+  applySkyMood,
+  teardownInterior,
+} from "@/lib/world/engine/engine-lighting";
+import {
+  cancelWalkTargets,
+  placeRipple,
+  spawnDust,
+} from "@/lib/world/engine/engine-path-trail";
+import {
+  endShowcase,
+  getOrCreateRig,
+  stopActiveWorkout,
+} from "@/lib/world/engine/engine-props";
+import {
+  actOnInteriorStation,
+  enterShop,
+  exitShop,
+  sitAtCampfire,
+  sitOnLounge,
+  startInteriorWalk,
+  startOutdoorWalk,
+  toggleSitAtMyDesk,
+  triggerJump,
+  triggerNearbyInteract,
+  unseatInteriorPlayer,
+  unseatOutdoorPlayer,
+} from "@/lib/world/engine/engine-stations";
+import type {
+  EngineContext,
+  World3DEngineState,
+  World3DHandle,
+} from "@/lib/world/engine/engine-types";
+import {
+  AVATAR_RADIUS,
+  BASKETBALL_HOOP_POS,
+  buildWorldHitboxGrid,
+  getGroundElevation,
+  OUTDOOR_WORLD_BOUNDS,
+  WALL_THICKNESS,
+  WALL_TOP,
+  WORLD_HEIGHT,
+  WORLD_WIDTH,
+  WORLD_ZONES,
+} from "@/lib/world/layout";
+import { WorldPathfinder } from "@/lib/world/pathfinding";
+import { getManilaClockParts, getSkyPalette } from "@/lib/world/sky";
+import { to3dX, to3dZ } from "@/lib/world/three-room";
+import { preloadShopInterior } from "@/lib/world/three-shop-interiors";
+import { buildShowcaseProp } from "@/lib/world/three-showcase-props";
+import { disposeObject3DTree } from "@/lib/world/three-utils";
+import type {
+  GymWorkoutLiveState,
+  StoreLiveVisualState,
+  WorldEmoteId,
+  WorldShopZoneId,
+  WorldShowcaseAnim,
+  WorldShowcasePropId,
+} from "@/lib/world/types";
+
+export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
+  const handle: World3DHandle = {
+    say(text: string) {
+      ctx.selfAvatar.chatText = text;
+      ctx.selfAvatar.chatExpiresAt = Date.now() + 6500;
+    },
+    setKeeperSpeech(text: string) {
+      ctx.keeperChatText = text;
+      ctx.keeperChatExpiresAt = Date.now() + 5500;
+    },
+    emote(emote: WorldEmoteId) {
+      ctx.selfAvatar.emote = emote;
+      ctx.selfAvatar.emoteExpiresAt = Date.now() + 3600;
+      const ex = ctx.activeInterior
+        ? ctx.interiorPlayer.x
+        : to3dX(ctx.selfAvatar.x);
+      const ey = ctx.activeInterior
+        ? 0
+        : getGroundElevation(ctx.selfAvatar.x, ctx.selfAvatar.y);
+      const ez = ctx.activeInterior
+        ? ctx.interiorPlayer.z
+        : to3dZ(ctx.selfAvatar.y);
+      if (!ctx.reducedMotion) ctx.vfx.spawnEmoteBurst(ex, ey, ez, emote);
+      if (emote === "cheer" || emote === "uwian") triggerJump(ctx);
+    },
+    playItemShowcase(prop: WorldShowcasePropId, anim: WorldShowcaseAnim) {
+      endShowcase(ctx);
+      cancelWalkTargets(ctx);
+      if (ctx.interiorPlayer.seatedStation) {
+        unseatInteriorPlayer(ctx);
+      }
+      if (ctx.selfAvatar.sittingAtDeskUserId || ctx.selfAvatar.sittingSpot) {
+        unseatOutdoorPlayer(ctx);
+      }
+      const rig = getOrCreateRig(ctx, ctx.currentUser.id, ctx.state.selfStyle);
+      const built = buildShowcaseProp(ctx.three, prop);
+      rig.showcaseMount.add(built.group);
+      ctx.selfAvatar.yaw = 0;
+      ctx.interiorPlayer.yaw = 0;
+      ctx.selfAvatar.facing = "down";
+      if (ctx.activeInterior) {
+        ctx.keeperChatText =
+          ctx.activeInterior.shopId === "gym"
+            ? "Awesome form! Keep crushing it!"
+            : ctx.activeInterior.shopId === "jabili"
+              ? "Bida ang saya! Enjoy your hot Jabili meal!"
+              : ctx.activeInterior.shopId === "seven-evelyn"
+                ? "Thank you po! Open 24/7 whenever you need fuel!"
+                : "Enjoy! Come back anytime!";
+        ctx.keeperChatExpiresAt = Date.now() + 4200;
+      }
+      ctx.activeShowcase = {
+        built,
+        anim,
+        startMs: performance.now(),
+        durationMs: 2700,
+      };
+    },
+    preloadShop(shopId: WorldShopZoneId) {
+      preloadShopInterior(shopId);
+    },
+    enterShop(shopId: WorldShopZoneId) {
+      return enterShop(ctx, shopId);
+    },
+    exitShop() {
+      exitShop(ctx);
+    },
+    walkToInteriorStation(stationId: string) {
+      if (!ctx.activeInterior) return;
+      stopActiveWorkout(ctx, true);
+      if (ctx.interiorPlayer.seatedStation) unseatInteriorPlayer(ctx);
+      const st = ctx.activeInterior.stations.find((s) => s.id === stationId);
+      if (!st) return;
+      const dist = Math.hypot(
+        ctx.interiorPlayer.x - st.interactX,
+        ctx.interiorPlayer.z - st.interactZ,
+      );
+      if (dist < 1.35) {
+        actOnInteriorStation(ctx, st);
+      } else {
+        startInteriorWalk(ctx, st.interactX, st.interactZ, st);
+      }
+    },
+    setGymWorkoutPose(pose: GymWorkoutLiveState | null) {
+      ctx.activeWorkoutPose = pose;
+    },
+    finishGymWorkout() {
+      stopActiveWorkout(ctx, true);
+    },
+    setStoreVisual(visual: StoreLiveVisualState | null) {
+      ctx.activeStoreVisual = visual;
+      if (visual && visual.actionSeq !== ctx.lastStoreActionSeq) {
+        ctx.lastStoreActionSeq = visual.actionSeq;
+        ctx.storeActionStartMs = performance.now();
+      }
+    },
+    jump() {
+      triggerJump(ctx);
+    },
+    setVirtualMove(dx: number, dy: number) {
+      ctx.virtualMove.x = dx;
+      ctx.virtualMove.y = dy;
+      if (Math.hypot(dx, dy) > 0.05) {
+        cancelWalkTargets(ctx);
+      }
+    },
+    toggleSitAtMyDesk() {
+      toggleSitAtMyDesk(ctx);
+    },
+    sitOnLounge() {
+      sitOnLounge(ctx);
+    },
+    sitAtCampfire() {
+      sitAtCampfire(ctx);
+    },
+    focusMemberDesk(memberId: string) {
+      if (ctx.activeInterior) exitShop(ctx);
+      const desk = ctx.state.desks.find((d) => d.memberId === memberId);
+      if (!desk) return;
+      startOutdoorWalk(ctx, desk.interactX, desk.interactY);
+    },
+    walkToZone(zoneId: string) {
+      if (ctx.activeInterior) exitShop(ctx);
+      const zone = WORLD_ZONES.find((z) => z.id === zoneId);
+      if (!zone) return;
+      startOutdoorWalk(ctx, zone.interactPoint.x, zone.interactPoint.y);
+    },
+    walkToPoint(wx: number, wy: number) {
+      if (ctx.activeInterior) exitShop(ctx);
+      const cx = Math.max(
+        WALL_THICKNESS + 18,
+        Math.min(WORLD_WIDTH - WALL_THICKNESS - 18, wx),
+      );
+      const cy = Math.max(
+        WALL_TOP + 20,
+        Math.min(WORLD_HEIGHT - WALL_THICKNESS - 14, wy),
+      );
+      startOutdoorWalk(ctx, cx, cy);
+    },
+    teleportToZone(zoneId: string) {
+      if (ctx.activeInterior) exitShop(ctx);
+      if (ctx.selfAvatar.sittingAtDeskUserId || ctx.selfAvatar.sittingSpot) {
+        unseatOutdoorPlayer(ctx);
+      }
+      const zone = WORLD_ZONES.find((z) => z.id === zoneId);
+      if (!zone) return;
+      cancelWalkTargets(ctx);
+      ctx.selfAvatar.x = zone.interactPoint.x;
+      ctx.selfAvatar.y = zone.interactPoint.y;
+      ctx.selfAvatar.yaw = 0;
+      ctx.selfAvatar.facing = "down";
+      ctx.orbit.lookAt.set(
+        to3dX(ctx.selfAvatar.x),
+        getGroundElevation(ctx.selfAvatar.x, ctx.selfAvatar.y) + 1.05,
+        to3dZ(ctx.selfAvatar.y),
+      );
+      spawnDust(ctx, ctx.selfAvatar.x, ctx.selfAvatar.y, 6);
+      placeRipple(ctx, ctx.selfAvatar.x, ctx.selfAvatar.y);
+      ctx.lastReportedPosX = ctx.selfAvatar.x;
+      ctx.lastReportedPosY = ctx.selfAvatar.y;
+      ctx.state.onPlayerPosChange?.({ x: ctx.selfAvatar.x, y: ctx.selfAvatar.y });
+      ctx.state.onBroadcastMove({
+        x: ctx.selfAvatar.x,
+        y: ctx.selfAvatar.y,
+        facing: "down",
+        sittingAtDeskUserId: null,
+        sittingSpot: null,
+      });
+    },
+    shootBasketball() {
+      if (ctx.activeInterior) return { made: false, points: 2 as const, streak: 0 };
+      const px = to3dX(ctx.selfAvatar.x);
+      const pz = to3dZ(ctx.selfAvatar.y);
+      const hx = to3dX(BASKETBALL_HOOP_POS.x);
+      const hz = to3dZ(BASKETBALL_HOOP_POS.y);
+      ctx.selfAvatar.yaw = Math.atan2(hx - px, hz - pz);
+      triggerJump(ctx);
+      const res = ctx.outdoors.shootBasketball(px, pz);
+      if (res.made && !ctx.reducedMotion) {
+        ctx.vfx.spawnEmoteBurst(hx, 2.52, hz + 0.9, "cheer");
+      }
+      return res;
+    },
+    spawnCoffeeSteamBurst() {
+      ctx.room.spawnSteam(8);
+    },
+    triggerPondSplash() {
+      ctx.outdoors.triggerPondSplash();
+    },
+    triggerNearbyInteract() {
+      triggerNearbyInteract(ctx);
+    },
+    zoomBy(delta: number) {
+      ctx.arrivalEndMs = 0;
+      const maxD = ctx.activeInterior ? ctx.activeInterior.cameraConfig.maxDist : 56;
+      const minD = ctx.activeInterior ? ctx.activeInterior.cameraConfig.minDist : 5;
+      ctx.orbit.targetDistance = Math.max(
+        minD,
+        Math.min(maxD, ctx.orbit.targetDistance + delta),
+      );
+    },
+    resetCamera() {
+      if (ctx.activeInterior) {
+        ctx.orbit.targetYaw = 0;
+        ctx.orbit.targetPitch = 0.56;
+        ctx.orbit.targetDistance = ctx.isCompactDevice
+          ? ctx.activeInterior.cameraConfig.compactDist
+          : ctx.activeInterior.cameraConfig.defaultDist;
+        ctx.fpCam.targetYaw = ctx.interiorPlayer.yaw;
+        ctx.fpCam.targetPitch = -0.02;
+        return;
+      }
+      ctx.orbit.targetYaw = 0.22;
+      ctx.orbit.targetPitch = 0.68;
+      ctx.orbit.targetDistance = ctx.defaultDist;
+      ctx.fpCam.targetYaw = ctx.selfAvatar.yaw;
+      ctx.fpCam.targetPitch = -0.04;
+    },
+    capturePostcard(title: string) {
+      ctx.renderer.render(ctx.scene, ctx.camera);
+      const out = document.createElement("canvas");
+      const pad = 28;
+      const footer = 56;
+      out.width = ctx.renderer.domElement.width + pad * 2;
+      out.height = ctx.renderer.domElement.height + pad + footer;
+      const canvasCtx = out.getContext("2d");
+      if (!canvasCtx) return;
+      try {
+        canvasCtx.fillStyle = "#FFFDF8";
+        canvasCtx.fillRect(0, 0, out.width, out.height);
+        canvasCtx.drawImage(ctx.renderer.domElement, pad, pad);
+        canvasCtx.fillStyle = "#1E293B";
+        canvasCtx.font = `600 ${Math.max(16, Math.round(out.width * 0.018))}px ui-sans-serif, system-ui, sans-serif`;
+        canvasCtx.fillText(`${title} · OJT World 3D`, pad, out.height - 20);
+        canvasCtx.fillStyle = "#64748B";
+        canvasCtx.textAlign = "right";
+        canvasCtx.fillText(
+          getManilaClockParts().formatted,
+          out.width - pad,
+          out.height - 20,
+        );
+        const link = document.createElement("a");
+        link.download = "ojt-world-postcard.png";
+        link.href = out.toDataURL("image/png");
+        link.click();
+      } finally {
+        out.width = 0;
+        out.height = 0;
+      }
+    },
+  };
+  return handle;
+}
+
+export function updateEngineState(ctx: EngineContext, next: World3DEngineState) {
+  const prevMood = ctx.state.skyMood;
+  const prevQuality = ctx.state.renderSettings.quality;
+  const prevCorkCount = ctx.state.corkboardCount;
+  const prevUnread = ctx.state.unreadNotificationsCount;
+  const prevPending = ctx.state.pendingReviewCount;
+  const prevDesks = ctx.state.desks;
+  const prevMembers = ctx.state.members;
+  const wasModalOpen = ctx.state.isModalOpen;
+  ctx.state = next;
+  ctx.selfAvatar.style = next.selfStyle;
+
+  if (next.isModalOpen && !wasModalOpen) {
+    clearTransientInputs(ctx);
+  }
+  if (next.desks !== prevDesks) {
+    ctx.hitboxGrid = buildWorldHitboxGrid(next.desks);
+    ctx.outdoorPathfinder = new WorldPathfinder(
+      ctx.hitboxGrid,
+      OUTDOOR_WORLD_BOUNDS,
+      20,
+      AVATAR_RADIUS,
+    );
+  }
+  if (next.members !== prevMembers) {
+    for (const m of next.members) {
+      ctx.desks3d.updateDeskStatus(m.id, m.shiftStatus);
+    }
+  }
+  if (next.unreadNotificationsCount !== prevUnread) {
+    ctx.outdoors.setMailboxUnread(next.unreadNotificationsCount > 0);
+  }
+  if (next.pendingReviewCount !== prevPending) {
+    ctx.room.reviewBeacon.visible = next.isAdmin && next.pendingReviewCount > 0;
+  }
+  if (next.renderSettings.quality !== prevQuality) {
+    applyRenderQuality(ctx, next.renderSettings.quality);
+    if (ctx.activeInterior) applyInteriorLighting(ctx, ctx.activeInterior);
+    else applySkyMood(ctx, next.skyMood);
+  } else if (next.skyMood !== prevMood) {
+    if (ctx.activeInterior) ctx.currentSky = getSkyPalette(next.skyMood);
+    else applySkyMood(ctx, next.skyMood);
+  }
+  if (next.corkboardCount !== prevCorkCount) {
+    ctx.room.syncCorkCount(next.corkboardCount);
+  }
+}
+
+export function destroyEngine(
+  ctx: EngineContext,
+  teardown: {
+    detachInputs: () => void;
+    resizeObserver: ResizeObserver;
+    intersectionObserver: IntersectionObserver;
+    handleVisibilityChange: () => void;
+  },
+) {
+  ctx.isDestroyed = true;
+  ctx.interiorLoadToken += 1;
+  window.cancelAnimationFrame(ctx.rafId);
+  document.removeEventListener("visibilitychange", teardown.handleVisibilityChange);
+  teardown.resizeObserver.disconnect();
+  teardown.intersectionObserver.disconnect();
+  teardown.detachInputs();
+  ctx.projector.dispose();
+
+  endShowcase(ctx);
+  teardownInterior(ctx);
+  ctx.envCache.dispose();
+  ctx.vfx.dispose();
+  for (const rig of ctx.avatarRigs.values()) rig.dispose();
+  ctx.avatarRigs.clear();
+  ctx.avatarKit.dispose();
+
+  // Deduplicated exhaustive VRAM sweep (handles Mesh + InstancedMesh + emissiveMap!)
+  disposeObject3DTree(ctx.three, ctx.scene, false);
+
+  ctx.renderer.dispose();
+  ctx.renderer.domElement.remove();
+}

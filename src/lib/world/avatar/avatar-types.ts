@@ -1,0 +1,158 @@
+import type * as THREE from "three";
+import type {
+  GymWorkoutLiveState,
+  StoreCarryKind,
+  StoreRoleplayAction,
+  WorldAvatarStyle,
+  WorldEmoteId,
+  WorldShowcaseAnim,
+} from "@/lib/world/types";
+
+export interface AvatarSharedKit {
+  legGeo: THREE.CapsuleGeometry;
+  cuffGeo: THREE.CylinderGeometry;
+  shoeGeo: THREE.SphereGeometry;
+  soleGeo: THREE.CylinderGeometry;
+  toeCapGeo: THREE.SphereGeometry;
+  laceGeo: THREE.BoxGeometry;
+  torsoGeo: THREE.CylinderGeometry;
+  neckGeo: THREE.CylinderGeometry;
+  hemGeo: THREE.TorusGeometry;
+  collarGeo: THREE.TorusGeometry;
+  pocketGeo: THREE.BoxGeometry;
+  lanyardStrapGeo: THREE.TorusGeometry;
+  lanyardClipGeo: THREE.TorusGeometry;
+  lanyardCardGeo: THREE.BoxGeometry;
+  lanyardPhotoGeo: THREE.BoxGeometry;
+  packGeo: THREE.BoxGeometry;
+  packTopGeo: THREE.CylinderGeometry;
+  packPocketGeo: THREE.BoxGeometry;
+  packZipGeo: THREE.BoxGeometry;
+  packPinGeo: THREE.SphereGeometry;
+  packStrapGeo: THREE.TorusGeometry;
+  armGeo: THREE.CapsuleGeometry;
+  armCuffGeo: THREE.CylinderGeometry;
+  handGeo: THREE.SphereGeometry;
+  headGeo: THREE.SphereGeometry;
+  earGeo: THREE.SphereGeometry;
+  eyeGeo: THREE.SphereGeometry;
+  catchlightGeo: THREE.SphereGeometry;
+  subCatchGeo: THREE.SphereGeometry;
+  browGeo: THREE.BoxGeometry;
+  smileGeo: THREE.TorusGeometry;
+  openMouthGeo: THREE.SphereGeometry;
+  focusMouthGeo: THREE.BoxGeometry;
+  cheekGeo: THREE.SphereGeometry;
+  noseGeo: THREE.SphereGeometry;
+  coffeeCupGeo: THREE.CylinderGeometry;
+  coffeeLidGeo: THREE.SphereGeometry;
+  coffeeStrawGeo: THREE.CylinderGeometry;
+  focusHaloGeo: THREE.TorusGeometry;
+  shadowGeo: THREE.PlaneGeometry;
+  shadowTex: THREE.CanvasTexture;
+  pantsMat: THREE.MeshStandardMaterial;
+  pantsCuffMat: THREE.MeshStandardMaterial;
+  shoeMat: THREE.MeshStandardMaterial;
+  soleMat: THREE.MeshStandardMaterial;
+  collarMat: THREE.MeshStandardMaterial;
+  lanyardStrapMat: THREE.MeshStandardMaterial;
+  lanyardMat: THREE.MeshStandardMaterial;
+  lanyardAccentMat: THREE.MeshStandardMaterial;
+  packMat: THREE.MeshStandardMaterial;
+  packTrimMat: THREE.MeshStandardMaterial;
+  zipMat: THREE.MeshStandardMaterial;
+  pinMat: THREE.MeshStandardMaterial;
+  eyeMat: THREE.MeshStandardMaterial;
+  browMat: THREE.MeshStandardMaterial;
+  catchlightMat: THREE.MeshBasicMaterial;
+  blushMat: THREE.MeshStandardMaterial;
+  noseMat: THREE.MeshStandardMaterial;
+  openMouthMat: THREE.MeshStandardMaterial;
+  coffeeLiquidMat: THREE.MeshStandardMaterial;
+  coffeeStrawMat: THREE.MeshStandardMaterial;
+  focusHaloMat: THREE.MeshBasicMaterial;
+  dispose: () => void;
+}
+
+export interface AvatarPoseOptions {
+  isMoving: boolean;
+  isSprinting: boolean;
+  walkPhase: number;
+  jumpY: number;
+  jumpVy?: number;
+  landingSquash?: number;
+  turnRate?: number;
+  isSittingDesk: boolean;
+  isSittingSpot: "lounge" | "campfire" | null;
+  activeEmote: WorldEmoteId | null;
+  showcaseAnim?: WorldShowcaseAnim | null;
+  showcaseTime?: number;
+  workoutPose?: GymWorkoutLiveState | null;
+  carryKind?: StoreCarryKind | null;
+  storeAction?: StoreRoleplayAction | null;
+  storeActionTime?: number;
+  nowSec: number;
+  dt?: number;
+  reducedMotion: boolean;
+}
+
+export interface ThreeAvatarRig {
+  root: THREE.Group;
+  bodyGroup: THREE.Group;
+  showcaseMount: THREE.Group;
+  leftHandMount: THREE.Group;
+  rightHandMount: THREE.Group;
+  applyStyle: (style: WorldAvatarStyle) => void;
+  updatePose: (options: AvatarPoseOptions) => void;
+  dispose: () => void;
+}
+
+export interface CreateAvatarRigOptions {
+  /** Shopkeeper NPCs skip backpack & intern lanyard and wear a shop apron/accent! */
+  apronColor?: string;
+  hideBackpack?: boolean;
+}
+
+export type AvatarFaceExpression = "neutral" | "happy" | "focus" | "worried" | "sip";
+
+export interface AvatarRigParts {
+  root: THREE.Group;
+  bodyGroup: THREE.Group;
+  showcaseMount: THREE.Group;
+  leftHandMount: THREE.Group;
+  rightHandMount: THREE.Group;
+  contactShadow: THREE.Mesh;
+  contactShadowMat: THREE.MeshBasicMaterial;
+  torso: THREE.Mesh;
+  leftLegPivot: THREE.Group;
+  rightLegPivot: THREE.Group;
+  leftArmPivot: THREE.Group;
+  rightArmPivot: THREE.Group;
+  headGroup: THREE.Group;
+  accessoryGroup: THREE.Group;
+  leftEye: THREE.Mesh;
+  rightEye: THREE.Mesh;
+  leftCatch: THREE.Mesh;
+  rightCatch: THREE.Mesh;
+  leftSubCatch: THREE.Mesh;
+  rightSubCatch: THREE.Mesh;
+  leftBrow: THREE.Mesh;
+  rightBrow: THREE.Mesh;
+  smile: THREE.Mesh;
+  openMouth: THREE.Mesh;
+  focusMouth: THREE.Mesh;
+  emoteCoffeeCup: THREE.Group;
+  focusHalo: THREE.Mesh;
+  packGroupRef: THREE.Group | null;
+  lanyardCardGroup: THREE.Group | null;
+  shirtMat: THREE.MeshStandardMaterial;
+  skinMat: THREE.MeshStandardMaterial;
+  ownedMats: THREE.Material[];
+  ownedGeos: THREE.BufferGeometry[];
+}
+
+export interface AvatarAnimState {
+  readonly blinkOffset: number;
+  moveBlend: number;
+  smoothTurnLean: number;
+}

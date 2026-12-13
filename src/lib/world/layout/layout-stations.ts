@@ -1,0 +1,301 @@
+import type {
+  WorldDeskSlot,
+  WorldInteractZone,
+  WorldMemberSnapshot,
+} from "@/lib/world/types";
+import {
+  BASKETBALL_COURT_POS,
+  CAMPFIRE_POS,
+  CAMPFIRE_UNSEAT,
+  JEEPNEY_TERMINAL_POS,
+  SHOP_CENTERS,
+  STUDIO_LOUNGE_UNSEAT,
+  STUDIO_OX,
+  STUDIO_OY,
+  WISHING_POND_POS,
+} from "./layout-anchors";
+
+export interface WorldExpeditionMilestone {
+  hours: number;
+  percent: number;
+  name: string;
+  subtitle: string;
+}
+
+export const EXPEDITION_MILESTONES: readonly WorldExpeditionMilestone[] = [
+  { hours: 0, percent: 0, name: "Orientation Gate", subtitle: "Day 1 lanyard" },
+  { hours: 60, percent: 12, name: "Cable Marsh", subtitle: "First crimps & tickets" },
+  { hours: 150, percent: 31, name: "Ticket Valley", subtitle: "Daily rhythm locked" },
+  { hours: 243, percent: 50, name: "Halfway Campfire", subtitle: "50% milestone" },
+  { hours: 350, percent: 72, name: "Server Room Peaks", subtitle: "Trusted intern" },
+  { hours: 440, percent: 90, name: "Clearance Bridge", subtitle: "Final stretch" },
+  { hours: 486, percent: 100, name: "Graduation Citadel", subtitle: "Hours complete" },
+];
+
+export const DESK_TIER_LABELS: Record<0 | 1 | 2 | 3 | 4, string> = {
+  0: "Starter Laptop",
+  1: "External Monitor",
+  2: "Dual Monitors + Lamp",
+  3: "Ultrawide + Plant",
+  4: "486h Crown Battlestation",
+};
+
+export const OJT_FORTUNES = [
+  "Your DTR will be signed on the very first try this week.",
+  "Zero merge conflicts await you before 5:00 PM.",
+  "A surprise free iced coffee approaches from Starsbak.",
+  "The office printer senses your calm aura and will not jam today.",
+  "An easy ticket will turn into a 10/10 documentation photo.",
+  "Traffic on the way home will somehow be green lights all the way.",
+  "Your supervisor is quietly impressed with your daily logs.",
+  "486 hours feels far, yet you're closer than you think.",
+  "Remember to stretch, hydrate, and commit before clocking out.",
+] as const;
+
+export function pickOjtFortune(seed: number): string {
+  const index = Math.abs(Math.floor(seed)) % OJT_FORTUNES.length;
+  return OJT_FORTUNES[index] ?? OJT_FORTUNES[0];
+}
+
+export function computeDeskTier(
+  renderedHours: number,
+  requiredHours: number,
+): 0 | 1 | 2 | 3 | 4 {
+  const safeReq = requiredHours > 0 ? requiredHours : 486;
+  const pct = (renderedHours / safeReq) * 100;
+  if (pct >= 100) return 4;
+  if (pct >= 62) return 3;
+  if (pct >= 30) return 2;
+  if (pct >= 10) return 1;
+  return 0;
+}
+
+export const WORLD_ZONES: readonly WorldInteractZone[] = [
+  // Inside OJT Studio Cottage (offset by STUDIO_OX, STUDIO_OY)
+  {
+    id: "corkboard",
+    label: "Team Corkboard",
+    shortHint: "Team Feed Updates",
+    rect: { x: 628 + STUDIO_OX, y: 18 + STUDIO_OY, w: 148, h: 74 },
+    interactPoint: { x: 702 + STUDIO_OX, y: 146 + STUDIO_OY },
+  },
+  {
+    id: "whiteboard",
+    label: "Standup & Reflection",
+    shortHint: "Daily Standup & Weekly Log",
+    rect: { x: 382 + STUDIO_OX, y: 172 + STUDIO_OY, w: 48, h: 130 },
+    interactPoint: { x: 458 + STUDIO_OX, y: 237 + STUDIO_OY },
+  },
+  {
+    id: "expedition",
+    label: "486h Expedition Map",
+    shortHint: "Team Journey",
+    rect: { x: 968 + STUDIO_OX, y: 18 + STUDIO_OY, w: 176, h: 74 },
+    interactPoint: { x: 1056 + STUDIO_OX, y: 146 + STUDIO_OY },
+  },
+  {
+    id: "mailbox",
+    label: "Studio Mailbox",
+    shortHint: "Notifications & Approvals",
+    rect: { x: 1020 + STUDIO_OX, y: 616 + STUDIO_OY, w: 44, h: 36 },
+    interactPoint: { x: 1042 + STUDIO_OX, y: 676 + STUDIO_OY },
+  },
+  {
+    id: "server-rack",
+    label: "Server Room",
+    shortHint: "Live Telemetry",
+    rect: { x: 1224 + STUDIO_OX, y: 114 + STUDIO_OY, w: 190, h: 148 },
+    interactPoint: { x: 1318 + STUDIO_OX, y: 290 + STUDIO_OY },
+  },
+  {
+    id: "coffee-bar",
+    label: "Office Pantry",
+    shortHint: "Brew Espresso",
+    rect: { x: 386 + STUDIO_OX, y: 476 + STUDIO_OY, w: 214, h: 112 },
+    interactPoint: { x: 496 + STUDIO_OX, y: 496 + STUDIO_OY },
+  },
+  {
+    id: "lounge",
+    label: "Break Lounge",
+    shortHint: "Sit & Chill",
+    rect: { x: 1214 + STUDIO_OX, y: 454 + STUDIO_OY, w: 194, h: 130 },
+    interactPoint: { x: STUDIO_LOUNGE_UNSEAT.x, y: STUDIO_LOUNGE_UNSEAT.y },
+  },
+  // Central Island Grand Plaza, Transit & Park Districts
+  {
+    id: "fountain",
+    label: "Wishing Pond",
+    shortHint: "Toss Coin for Fortune",
+    rect: { x: WISHING_POND_POS.x - 74, y: WISHING_POND_POS.y - 58, w: 148, h: 118 },
+    interactPoint: { x: WISHING_POND_POS.x, y: WISHING_POND_POS.y - 108 },
+  },
+  {
+    id: "campfire",
+    label: "Park Campfire",
+    shortHint: "Sit & Toast",
+    rect: { x: CAMPFIRE_POS.x - 65, y: CAMPFIRE_POS.y - 46, w: 130, h: 96 },
+    interactPoint: { x: CAMPFIRE_UNSEAT.x, y: CAMPFIRE_UNSEAT.y },
+  },
+  {
+    id: "jeepney-stop",
+    label: "OJT Jeepney Terminal",
+    shortHint: "Shuttle Fast-Travel",
+    rect: { x: 760, y: 936, w: 170, h: 224 },
+    interactPoint: { x: JEEPNEY_TERMINAL_POS.x, y: 1030 },
+  },
+  {
+    id: "basketball-court",
+    label: "Half-Court Basketball",
+    shortHint: "Shoot a 3-Pointer!",
+    rect: { x: 1645, y: 961, w: 220, h: 250 },
+    interactPoint: { x: BASKETBALL_COURT_POS.x, y: 1106 },
+  },
+  // 4 Iconic Neighborhood Landmarks (Spacious corner quadrants with generous lawns & avenues!)
+  {
+    id: "gym",
+    label: "Enter Moby Gym",
+    shortHint: "Step Inside & Train",
+    rect: { x: SHOP_CENTERS.gym.x - 122, y: SHOP_CENTERS.gym.y - 98, w: 244, h: 196 },
+    interactPoint: { x: SHOP_CENTERS.gym.x, y: SHOP_CENTERS.gym.y + 128 },
+  },
+  {
+    id: "seven-evelyn",
+    label: "Enter Seven Evelyn",
+    shortHint: "Step Inside 24/7",
+    rect: { x: SHOP_CENTERS["seven-evelyn"].x - 122, y: SHOP_CENTERS["seven-evelyn"].y - 98, w: 244, h: 196 },
+    interactPoint: { x: SHOP_CENTERS["seven-evelyn"].x, y: SHOP_CENTERS["seven-evelyn"].y + 136 },
+  },
+  {
+    id: "jabili",
+    label: "Enter Jabili",
+    shortHint: "Step Inside & Order",
+    rect: { x: SHOP_CENTERS.jabili.x - 132, y: SHOP_CENTERS.jabili.y - 104, w: 264, h: 208 },
+    interactPoint: { x: SHOP_CENTERS.jabili.x, y: SHOP_CENTERS.jabili.y + 134 },
+  },
+  {
+    id: "starsbak",
+    label: "Enter Starsbak",
+    shortHint: "Step Inside Cafe",
+    rect: { x: SHOP_CENTERS.starsbak.x - 134, y: SHOP_CENTERS.starsbak.y - 106, w: 268, h: 212 },
+    interactPoint: { x: SHOP_CENTERS.starsbak.x, y: SHOP_CENTERS.starsbak.y + 132 },
+  },
+];
+
+// Organized 7-OJT studio formation (3-desk North Engineering Row + symmetric 2+2 Front Squad
+// Pods flanking a 108px central entrance promenade) plus 5 clean growth slots (#08-#12).
+const DESK_POSITIONS: ReadonlyArray<{ x: number; y: number }> = [
+  // North Engineering Row (3 stations aligned with Corkboard, Center Window & Expedition Map)
+  { x: 651 + STUDIO_OX, y: 196 + STUDIO_OY },
+  { x: 819 + STUDIO_OX, y: 196 + STUDIO_OY },
+  { x: 987 + STUDIO_OX, y: 196 + STUDIO_OY },
+  // Front West Squad Pod (paired stations #04 & #05)
+  { x: 576 + STUDIO_OX, y: 338 + STUDIO_OY },
+  { x: 708 + STUDIO_OX, y: 338 + STUDIO_OY },
+  // Front East Squad Pod (paired stations #06 & #07)
+  { x: 930 + STUDIO_OX, y: 338 + STUDIO_OY },
+  { x: 1062 + STUDIO_OX, y: 338 + STUDIO_OY },
+  // Growth expansion slots (#08-#12) if team exceeds 7 interns
+  { x: 502 + STUDIO_OX, y: 196 + STUDIO_OY },
+  { x: 640 + STUDIO_OX, y: 468 + STUDIO_OY },
+  { x: 1006 + STUDIO_OX, y: 468 + STUDIO_OY },
+  { x: 1212 + STUDIO_OX, y: 338 + STUDIO_OY },
+  { x: 432 + STUDIO_OX, y: 338 + STUDIO_OY },
+];
+
+export const DESK_W = 114;
+export const DESK_H = 54;
+
+export function buildDeskSlots(
+  members: readonly WorldMemberSnapshot[],
+): WorldDeskSlot[] {
+  const count = Math.min(DESK_POSITIONS.length, Math.max(4, members.length));
+  const slots: WorldDeskSlot[] = [];
+
+  for (let i = 0; i < count; i += 1) {
+    const pos = DESK_POSITIONS[i]!;
+    const member = members[i] ?? null;
+    slots.push({
+      index: i,
+      memberId: member?.id ?? null,
+      x: pos.x,
+      y: pos.y,
+      w: DESK_W,
+      h: DESK_H,
+      seatX: pos.x + DESK_W * 0.5,
+      seatY: pos.y + DESK_H + 14,
+      interactX: pos.x + DESK_W * 0.5,
+      interactY: pos.y + DESK_H + 36,
+    });
+  }
+  return slots;
+}
+
+export interface NearbyInteractable {
+  kind: "zone" | "desk";
+  id: string;
+  label: string;
+  hint: string;
+  dist: number;
+}
+
+export function findNearestInteractable(
+  x: number,
+  y: number,
+  desks: readonly WorldDeskSlot[],
+  memberById: ReadonlyMap<string, WorldMemberSnapshot>,
+  maxDistance = 104,
+): NearbyInteractable | null {
+  let best: NearbyInteractable | null = null;
+
+  for (const zone of WORLD_ZONES) {
+    const dist = Math.hypot(
+      x - zone.interactPoint.x,
+      y - zone.interactPoint.y,
+    );
+    if (dist <= maxDistance && (!best || dist < best.dist)) {
+      best = {
+        kind: "zone",
+        id: zone.id,
+        label: zone.label,
+        hint: zone.shortHint,
+        dist,
+      };
+    }
+  }
+
+  for (const desk of desks) {
+    if (!desk.memberId) continue;
+    const member = memberById.get(desk.memberId);
+    if (!member) continue;
+    const dist = Math.hypot(x - desk.seatX, y - desk.seatY);
+    if (dist <= 72 && (!best || dist < best.dist)) {
+      best = {
+        kind: "desk",
+        id: desk.memberId,
+        label: `${member.firstName}'s Desk`,
+        hint: `${member.totalRenderedHours.toFixed(1)}h / ${member.requiredHours}h`,
+        dist,
+      };
+    }
+  }
+
+  return best;
+}
+
+export function getMemberAccentColor(seed: string): string {
+  const palette = [
+    "#5B8DEF",
+    "#47B881",
+    "#F59E56",
+    "#9F7AEA",
+    "#EC6B99",
+    "#38B2AC",
+    "#E96B56",
+    "#6B7EEA",
+  ] as const;
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) | 0;
+  }
+  return palette[Math.abs(hash) % palette.length] ?? palette[0];
+}

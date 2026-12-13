@@ -1,0 +1,314 @@
+import type { RefObject } from "react";
+import type * as THREE from "three";
+import type {
+  LabelAnchorData,
+  WorldLabelProjector,
+} from "@/lib/world/label-projector";
+import type {
+  buildWorldHitboxGrid,
+  NearbyInteractable,
+} from "@/lib/world/layout";
+import type { PathPoint2D, WorldPathfinder } from "@/lib/world/pathfinding";
+import type { getSkyPalette } from "@/lib/world/sky";
+import type {
+  createAvatarSharedKit,
+  ThreeAvatarRig,
+} from "@/lib/world/three-avatar";
+import type { buildThreeDesks } from "@/lib/world/three-desks";
+import type { createProceduralEnvCache } from "@/lib/world/three-graphics";
+import type { buildThreeIslandOutdoors } from "@/lib/world/three-outdoors";
+import type { buildThreeOfficeRoom } from "@/lib/world/three-room";
+import type {
+  BuiltShopInterior,
+  ShopInteriorStation,
+} from "@/lib/world/three-shop-interiors";
+import type { BuiltShowcaseProp } from "@/lib/world/three-showcase-props";
+import type { buildThreeTownShops } from "@/lib/world/three-town-shops";
+import type { createWorldVfxSystem } from "@/lib/world/three-vfx";
+import type {
+  GymMinigameId,
+  GymWorkoutLiveState,
+  StoreLiveVisualState,
+  StoreStationActionId,
+  WorldAvatarState,
+  WorldAvatarStyle,
+  WorldCameraMode,
+  WorldDeskSlot,
+  WorldEmoteId,
+  WorldGraphicsQuality,
+  WorldMemberSnapshot,
+  WorldRenderSettings,
+  WorldShopInteriorInfo,
+  WorldShopZoneId,
+  WorldShowcaseAnim,
+  WorldShowcasePropId,
+  WorldSkyMood,
+} from "@/lib/world/types";
+
+export const MAX_TRAIL_PIPS = 28;
+
+export interface World3DHandle {
+  say: (text: string) => void;
+  setKeeperSpeech: (text: string) => void;
+  emote: (emote: WorldEmoteId) => void;
+  playItemShowcase: (prop: WorldShowcasePropId, anim: WorldShowcaseAnim) => void;
+  preloadShop: (shopId: WorldShopZoneId) => void;
+  enterShop: (shopId: WorldShopZoneId) => Promise<void>;
+  exitShop: () => void;
+  walkToInteriorStation: (stationId: string) => void;
+  setGymWorkoutPose: (pose: GymWorkoutLiveState | null) => void;
+  finishGymWorkout: () => void;
+  setStoreVisual: (visual: StoreLiveVisualState | null) => void;
+  jump: () => void;
+  setVirtualMove: (dx: number, dy: number) => void;
+  toggleSitAtMyDesk: () => void;
+  sitOnLounge: () => void;
+  sitAtCampfire: () => void;
+  focusMemberDesk: (memberId: string) => void;
+  walkToZone: (zoneId: string) => void;
+  walkToPoint: (wx: number, wy: number) => void;
+  teleportToZone: (zoneId: string) => void;
+  shootBasketball: () => { made: boolean; points: 2 | 3; streak: number };
+  spawnCoffeeSteamBurst: () => void;
+  triggerPondSplash: () => void;
+  triggerNearbyInteract: () => void;
+  zoomBy: (delta: number) => void;
+  resetCamera: () => void;
+  capturePostcard: (title: string) => void;
+}
+
+export interface World3DEngineState {
+  members: readonly WorldMemberSnapshot[];
+  desks: readonly WorldDeskSlot[];
+  memberById: ReadonlyMap<string, WorldMemberSnapshot>;
+  corkboardCount: number;
+  unreadNotificationsCount: number;
+  pendingReviewCount: number;
+  isAdmin: boolean;
+  isModalOpen: boolean;
+  skyMood: WorldSkyMood;
+  cameraMode: WorldCameraMode;
+  renderSettings: WorldRenderSettings;
+  isDarkUi: boolean;
+  selfStyle: WorldAvatarStyle;
+  onFpsSample?: (fps: number) => void;
+  onReady?: () => void;
+  onShopInteriorChange?: (info: WorldShopInteriorInfo | null) => void;
+  onRequestExitShop?: () => void;
+  onStartGymMinigame?: (minigameId: GymMinigameId) => void;
+  onStoreStationAction?: (action: StoreStationActionId, stationLabel: string) => void;
+  onInteriorSeatChange?: (stationId: string | null) => void;
+  onBroadcastMove: (payload: {
+    x: number;
+    y: number;
+    facing: WorldAvatarState["facing"];
+    sittingAtDeskUserId: string | null;
+    sittingSpot: "lounge" | "campfire" | null;
+  }) => void;
+  onNearbyChange: (nearby: NearbyInteractable | null) => void;
+  onInteract: (target: NearbyInteractable) => void;
+  onSittingChange: (sitting: boolean) => void;
+  onPlayerPosChange?: (pos: { x: number; y: number }) => void;
+}
+
+export interface World3DEngineInstance {
+  handle: World3DHandle;
+  updateState: (next: World3DEngineState) => void;
+  destroy: () => void;
+}
+
+export interface StartThreeOfficeEngineOptions {
+  three: typeof THREE;
+  container: HTMLDivElement;
+  labelsHost: HTMLDivElement;
+  currentUser: WorldMemberSnapshot;
+  initialSpawn: { x: number; y: number };
+  remoteAvatarsRef: RefObject<Map<string, WorldAvatarState>>;
+  initialState: World3DEngineState;
+}
+
+export interface OutdoorWalkTarget {
+  waypoints: PathPoint2D[];
+  index: number;
+  goalX: number;
+  goalY: number;
+  repathed: boolean;
+  thenInteract?: NearbyInteractable;
+}
+
+export interface InteriorWalkTarget {
+  waypoints: PathPoint2D[];
+  index: number;
+  goalX: number;
+  goalZ: number;
+  repathed: boolean;
+  thenStation?: ShopInteriorStation;
+}
+
+export interface ActiveShowcase {
+  built: BuiltShowcaseProp;
+  anim: WorldShowcaseAnim;
+  startMs: number;
+  durationMs: number;
+}
+
+export interface PointerDragState {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  lastX: number;
+  lastY: number;
+  dragged: boolean;
+}
+
+export interface EngineContext {
+  readonly three: typeof THREE;
+  readonly container: HTMLDivElement;
+  readonly labelsHost: HTMLDivElement;
+  readonly currentUser: WorldMemberSnapshot;
+  readonly remoteAvatarsRef: RefObject<Map<string, WorldAvatarState>>;
+  readonly reducedMotion: boolean;
+  readonly isCompactDevice: boolean;
+  readonly maxAniso: number;
+  readonly defaultDist: number;
+  readonly arrivalStartMs: number;
+
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene: THREE.Scene;
+  readonly envCache: ReturnType<typeof createProceduralEnvCache>;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly ambientLight: THREE.AmbientLight;
+  readonly hemiLight: THREE.HemisphereLight;
+  readonly sunLight: THREE.DirectionalLight;
+  readonly rimLight: THREE.DirectionalLight;
+
+  readonly outdoorRoot: THREE.Group;
+  readonly outdoors: ReturnType<typeof buildThreeIslandOutdoors>;
+  readonly room: ReturnType<typeof buildThreeOfficeRoom>;
+  readonly desks3d: ReturnType<typeof buildThreeDesks>;
+  readonly shops: ReturnType<typeof buildThreeTownShops>;
+  readonly allHitProxies: THREE.Object3D[];
+  readonly floorTargets: THREE.Object3D[];
+
+  readonly rippleMat: THREE.MeshBasicMaterial;
+  readonly rippleMesh: THREE.Mesh;
+  readonly pathTrailDummy: THREE.Object3D;
+  readonly pathTrailInst: THREE.InstancedMesh;
+  readonly vfx: ReturnType<typeof createWorldVfxSystem>;
+  readonly avatarKit: ReturnType<typeof createAvatarSharedKit>;
+  readonly avatarRigs: Map<string, ThreeAvatarRig>;
+  readonly selfAvatar: WorldAvatarState;
+
+  readonly orbit: {
+    yaw: number;
+    targetYaw: number;
+    pitch: number;
+    targetPitch: number;
+    distance: number;
+    targetDistance: number;
+    lookAt: THREE.Vector3;
+  };
+  readonly fpCam: {
+    yaw: number;
+    targetYaw: number;
+    pitch: number;
+    targetPitch: number;
+  };
+
+  readonly desiredTargetScratch: THREE.Vector3;
+  readonly activeRigIdsScratch: Set<string>;
+  readonly labelAnchorsScratch: LabelAnchorData[];
+  readonly sceneBgColor: THREE.Color;
+  readonly sceneFog: THREE.Fog;
+
+  readonly keys: Set<string>;
+  readonly virtualMove: { x: number; y: number };
+  readonly activePointers: Map<number, { x: number; y: number }>;
+  readonly raycaster: THREE.Raycaster;
+  readonly pointerNdc: THREE.Vector2;
+  readonly projector: WorldLabelProjector;
+  readonly interiorPlayer: {
+    x: number;
+    z: number;
+    yaw: number;
+    seatedStation: ShopInteriorStation | null;
+  };
+
+  state: World3DEngineState;
+  hitboxGrid: ReturnType<typeof buildWorldHitboxGrid>;
+  outdoorPathfinder: WorldPathfinder;
+  interiorPathfinder: WorldPathfinder | null;
+  viewW: number;
+  viewH: number;
+
+  activeInterior: BuiltShopInterior | null;
+  interiorLoadToken: number;
+  isDestroyed: boolean;
+  interiorWalkTarget: InteriorWalkTarget | null;
+  interiorExitLockedUntilMs: number;
+  interiorExitTriggered: boolean;
+
+  activeWorkoutStation: ShopInteriorStation | null;
+  activeWorkoutPose: GymWorkoutLiveState | null;
+  lastWorkoutImpactSeq: number;
+  workoutLeftProp: THREE.Group | null;
+  workoutRightProp: THREE.Group | null;
+
+  activeStoreVisual: StoreLiveVisualState | null;
+  storeCarryMesh: THREE.Group | null;
+  storeCarryKey: string;
+  tableFoodGroup: THREE.Group | null;
+  tableFoodKey: string;
+  storeActionStartMs: number;
+  lastStoreActionSeq: number;
+
+  keeperChatText: string | null;
+  keeperChatExpiresAt: number;
+  savedOutdoorOrbit: { yaw: number; pitch: number; distance: number } | null;
+
+  rippleAge: number;
+  lastTrailSyncDist: number;
+  selfGroundY: number;
+  selfLandingSquash: number;
+  prevPlayerYaw: number;
+  lastReportedPosX: number;
+  lastReportedPosY: number;
+  lastReportedPosMs: number;
+
+  arrivalEndMs: number;
+  notifiedReady: boolean;
+  wasFirstPerson: boolean;
+  currentSky: ReturnType<typeof getSkyPalette>;
+  activeQuality: WorldGraphicsQuality;
+
+  pinchStartDist: number;
+  pinchStartZoom: number;
+  walkTarget: OutdoorWalkTarget | null;
+  walkStuckSec: number;
+  currentNearby: NearbyInteractable | null;
+  lastNearbyKey: string;
+  hoveredDeskId: string | null;
+  lastHoverRaycastMs: number;
+  steamAcc: number;
+  sprintDustAcc: number;
+  activeShowcase: ActiveShowcase | null;
+  dragState: PointerDragState | null;
+
+  isViewportVisible: boolean;
+  rafId: number;
+  prevMs: number;
+  lastClockSyncMs: number;
+  fpsFrameCount: number;
+  fpsWindowStartMs: number;
+  lastRenderMs: number;
+  lastRawRafMs: number;
+  measuredRawHz: number;
+  rawTickSamples: number;
+  rawTickSumMs: number;
+
+  // Per-frame scratch scalars shared between avatar pass & camera pass (zero allocs)
+  framePlayerX: number;
+  framePlayerZ: number;
+  frameGroundY: number;
+  frameShowcaseSec: number;
+}

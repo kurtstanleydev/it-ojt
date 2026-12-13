@@ -1,0 +1,245 @@
+import {
+  applyEmotePose,
+  applyShowcasePose,
+  applyStoreActionPose,
+  applyWorkoutPose,
+  setAvatarFaceExpression,
+} from "@/lib/world/avatar/avatar-pose-special";
+import type {
+  AvatarAnimState,
+  AvatarPoseOptions,
+  AvatarRigParts,
+} from "@/lib/world/avatar/avatar-types";
+
+export function updateAvatarPose(
+  parts: AvatarRigParts,
+  state: AvatarAnimState,
+  poseOpts: AvatarPoseOptions,
+): void {
+  const {
+    bodyGroup,
+    contactShadow,
+    contactShadowMat,
+    torso,
+    headGroup,
+    accessoryGroup,
+    leftArmPivot,
+    rightArmPivot,
+    leftLegPivot,
+    rightLegPivot,
+    leftEye,
+    rightEye,
+    leftCatch,
+    rightCatch,
+    leftSubCatch,
+    rightSubCatch,
+    emoteCoffeeCup,
+    focusHalo,
+    packGroupRef,
+    lanyardCardGroup,
+  } = parts;
+
+  const dt = Math.min(0.05, poseOpts.dt ?? 0.016);
+  const targetMove = poseOpts.isMoving ? 1 : 0;
+  state.moveBlend += (targetMove - state.moveBlend) * Math.min(1, dt * 14);
+  const targetTurn = Math.max(-1, Math.min(1, poseOpts.turnRate ?? 0));
+  state.smoothTurnLean += (targetTurn - state.smoothTurnLean) * Math.min(1, dt * 10);
+
+  // Organic desynchronized blinking (includes occasional happy squint & double blink)
+  const blinkCycle = (poseOpts.nowSec + state.blinkOffset) % 4.1;
+  const isBlinking =
+    blinkCycle > 3.96 || (blinkCycle > 3.74 && blinkCycle < 3.84 && state.blinkOffset > 2.1);
+  const eyeScaleY = isBlinking ? 0.14 : 1.32;
+  leftEye.scale.y = eyeScaleY;
+  rightEye.scale.y = eyeScaleY;
+  leftCatch.visible = !isBlinking;
+  rightCatch.visible = !isBlinking;
+  leftSubCatch.visible = !isBlinking;
+  rightSubCatch.visible = !isBlinking;
+
+  const jumpFactor = Math.max(0.42, 1 - poseOpts.jumpY * 0.36);
+  contactShadow.scale.setScalar(jumpFactor);
+  contactShadowMat.opacity = 0.9 * jumpFactor;
+
+  // Reset base pose & toggle zero-idle emote props off by default
+  bodyGroup.position.set(0, 0, 0);
+  bodyGroup.rotation.set(0, 0, 0);
+  bodyGroup.scale.set(1, 1, 1);
+  torso.scale.y = 1;
+  headGroup.position.set(0, 1.135, 0);
+  headGroup.rotation.set(0, 0, 0);
+  accessoryGroup.rotation.set(0, 0, 0);
+  leftArmPivot.position.set(-0.275, 0.76, 0);
+  rightArmPivot.position.set(0.275, 0.76, 0);
+  leftArmPivot.rotation.set(0, 0, 0);
+  rightArmPivot.rotation.set(0, 0, 0);
+  leftLegPivot.rotation.set(0, 0, 0);
+  rightLegPivot.rotation.set(0, 0, 0);
+  emoteCoffeeCup.visible = false;
+  focusHalo.visible = false;
+  setAvatarFaceExpression(parts, "neutral");
+
+  if (packGroupRef) {
+    packGroupRef.visible =
+      poseOpts.workoutPose?.kind !== "squat-bench" &&
+      poseOpts.workoutPose?.kind !== "incline-db-press";
+    packGroupRef.position.y = 0.59;
+    packGroupRef.rotation.set(0, 0, 0);
+  }
+  if (lanyardCardGroup) {
+    lanyardCardGroup.rotation.set(0, 0, 0);
+  }
+
+  // 1. Gym Mini-Game Poses
+  if (poseOpts.workoutPose) {
+    applyWorkoutPose(parts, poseOpts.workoutPose, poseOpts.nowSec, poseOpts.reducedMotion);
+    return;
+  }
+
+  // 2. Store Roleplay Actions
+  if (
+    poseOpts.storeAction &&
+    applyStoreActionPose(
+      parts,
+      poseOpts.storeAction,
+      poseOpts.storeActionTime ?? 0,
+      poseOpts.reducedMotion,
+    )
+  ) {
+    return;
+  }
+
+  // 3. Animal Crossing Item Showcase Cutscene
+  if (poseOpts.showcaseAnim) {
+    applyShowcasePose(
+      parts,
+      poseOpts.showcaseAnim,
+      poseOpts.showcaseTime ?? 0,
+      poseOpts.jumpY,
+      poseOpts.reducedMotion,
+    );
+    return;
+  }
+
+  // 4. Lively Seated Desk & Break Lounge / Campfire Life
+  if (poseOpts.isSittingDesk || poseOpts.isSittingSpot) {
+    bodyGroup.position.y = -0.1 + poseOpts.jumpY;
+    leftLegPivot.rotation.x = -Math.PI * 0.45;
+    rightLegPivot.rotation.x = -Math.PI * 0.45;
+    if (poseOpts.storeAction === "eat") {
+      setAvatarFaceExpression(parts, "happy");
+      const t = poseOpts.storeActionTime ?? 0;
+      const munch = poseOpts.reducedMotion ? 0 : Math.sin(t * 11) * 0.22;
+      rightArmPivot.rotation.x = -1.52 + munch;
+      rightArmPivot.rotation.z = 0.26;
+      leftArmPivot.rotation.x = -0.82;
+      leftArmPivot.rotation.z = -0.14;
+      headGroup.rotation.x = poseOpts.reducedMotion ? 0 : Math.abs(Math.sin(t * 11)) * 0.12;
+    } else if (poseOpts.storeAction === "sip") {
+      setAvatarFaceExpression(parts, "sip");
+      const t = poseOpts.storeActionTime ?? 0;
+      const lift = poseOpts.reducedMotion ? 1 : Math.sin(Math.min(Math.PI, t * 2.8));
+      rightArmPivot.rotation.x = -0.75 - lift * 1.1;
+      rightArmPivot.rotation.z = 0.24;
+      leftArmPivot.rotation.x = -0.42;
+      headGroup.rotation.x = -lift * 0.16;
+    } else if (poseOpts.isSittingDesk || poseOpts.storeAction === "laptop-work") {
+      // Dynamic code-typing cadence + scanning dual monitors + subtle nod
+      const tap = poseOpts.reducedMotion ? 0 : Math.sin(poseOpts.nowSec * 15 + state.blinkOffset) * 0.15;
+      const scan = poseOpts.reducedMotion ? 0 : Math.sin(poseOpts.nowSec * 0.9 + state.blinkOffset) * 0.2;
+      const nod = poseOpts.reducedMotion ? 0 : Math.sin(poseOpts.nowSec * 2.3 + state.blinkOffset) * 0.05;
+      leftArmPivot.rotation.x = -0.96 + tap;
+      rightArmPivot.rotation.x = -0.96 - tap;
+      headGroup.rotation.y = scan;
+      headGroup.rotation.x = 0.06 + nod;
+    } else {
+      // Relaxed lounge / campfire sway with gentle foot kick
+      const chill = poseOpts.reducedMotion ? 0 : Math.sin(poseOpts.nowSec * 1.6 + state.blinkOffset);
+      leftArmPivot.rotation.x = -0.35;
+      rightArmPivot.rotation.x = -0.35;
+      leftLegPivot.rotation.x = -Math.PI * 0.45 + chill * 0.09;
+      rightLegPivot.rotation.x = -Math.PI * 0.45 - chill * 0.09;
+      headGroup.rotation.y = chill * 0.16;
+      headGroup.rotation.z = chill * 0.05;
+    }
+    return;
+  }
+
+  // 5. Spring-Blended Walk / Sprint + Banking Turns + Jump Squash-and-Stretch + Living Idle
+  if (!poseOpts.reducedMotion) {
+    const moveBlend = state.moveBlend;
+    const smoothTurnLean = state.smoothTurnLean;
+    const amp = poseOpts.isSprinting ? 0.84 : 0.62;
+    const swing = Math.sin(poseOpts.walkPhase) * amp * moveBlend;
+    const stepBounce =
+      Math.abs(Math.sin(poseOpts.walkPhase)) * (poseOpts.isSprinting ? 0.088 : 0.064) * moveBlend;
+    const breath = Math.sin(poseOpts.nowSec * 2.3 + state.blinkOffset);
+    const idleWeight = 1 - moveBlend;
+
+    bodyGroup.position.y = stepBounce + poseOpts.jumpY;
+    bodyGroup.rotation.x = (poseOpts.isSprinting ? 0.15 : 0.06) * moveBlend;
+    bodyGroup.rotation.z =
+      -smoothTurnLean * 0.22 * moveBlend + Math.sin(poseOpts.walkPhase) * 0.045 * moveBlend;
+
+    // Jump stretch & landing squash recovery
+    const squash = Math.max(0, Math.min(1, poseOpts.landingSquash ?? 0));
+    const airStretch =
+      poseOpts.jumpY > 0.03 ? Math.max(-0.08, Math.min(0.14, (poseOpts.jumpVy ?? 0) * 0.024)) : 0;
+    const sy = 1 + airStretch - squash * 0.17;
+    const sxz = 1 / Math.sqrt(Math.max(0.7, sy));
+    bodyGroup.scale.set(sxz, sy, sxz);
+
+    torso.scale.y = 1 + breath * 0.018 * idleWeight;
+    headGroup.position.y = 1.135 + breath * 0.014 * idleWeight;
+    // Curious periodic idle look-around + slight look into turns while running
+    const idleLook = Math.sin(poseOpts.nowSec * 0.62 + state.blinkOffset * 2.1);
+    headGroup.rotation.y =
+      (idleLook > 0.45 ? (idleLook - 0.45) * 0.55 : idleLook < -0.45 ? (idleLook + 0.45) * 0.55 : 0) *
+        idleWeight -
+      smoothTurnLean * 0.28 * moveBlend;
+    headGroup.rotation.z = Math.sin(poseOpts.nowSec * 1.15 + state.blinkOffset) * 0.04 * idleWeight;
+
+    leftLegPivot.rotation.x = swing;
+    rightLegPivot.rotation.x = -swing;
+    leftArmPivot.rotation.x = -swing * 0.88;
+    rightArmPivot.rotation.x = swing * 0.88;
+    leftArmPivot.rotation.z = 0.05 * idleWeight;
+    rightArmPivot.rotation.z = -0.05 * idleWeight;
+
+    // Secondary bounce on backpack, lanyard ID card & head accessories
+    if (packGroupRef) {
+      packGroupRef.position.y = 0.59 + stepBounce * 0.55;
+      packGroupRef.rotation.x = -0.08 * moveBlend - (poseOpts.jumpVy ?? 0) * 0.02;
+    }
+    if (lanyardCardGroup) {
+      lanyardCardGroup.rotation.x = -0.14 * moveBlend - Math.abs(swing) * 0.16;
+      lanyardCardGroup.rotation.z = smoothTurnLean * 0.22 * moveBlend;
+    }
+    accessoryGroup.rotation.z =
+      Math.sin(poseOpts.walkPhase) * 0.05 * moveBlend +
+      Math.sin(poseOpts.nowSec * 2.6 + state.blinkOffset) * 0.025;
+  } else {
+    bodyGroup.position.y = poseOpts.jumpY;
+  }
+
+  // 6. Store Carrying Overrides (Jabili/Starsbak Tray & Seven Evelyn Basket/Bag)
+  if (
+    poseOpts.carryKind === "jabili-tray" ||
+    poseOpts.carryKind === "jabili-empty-tray" ||
+    poseOpts.carryKind === "starsbak-tray" ||
+    poseOpts.carryKind === "starsbak-empty-tray"
+  ) {
+    leftArmPivot.rotation.x = -Math.PI * 0.5;
+    rightArmPivot.rotation.x = -Math.PI * 0.5;
+    leftArmPivot.rotation.z = 0;
+    rightArmPivot.rotation.z = 0;
+  } else if (poseOpts.carryKind === "sev-basket" || poseOpts.carryKind === "sev-bag") {
+    rightArmPivot.rotation.x = -0.34;
+    rightArmPivot.rotation.z = -0.18;
+  }
+
+  // 7. All 8 Expressive Choreographed Emotes & Actions!
+  if (!poseOpts.reducedMotion && poseOpts.activeEmote) {
+    applyEmotePose(parts, poseOpts.activeEmote, poseOpts.nowSec);
+  }
+}
