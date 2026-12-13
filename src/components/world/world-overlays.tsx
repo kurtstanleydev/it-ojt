@@ -3,6 +3,7 @@
 import { ArrowUp, Minus, Plus, RotateCcw } from "lucide-react";
 import dynamic from "next/dynamic";
 import type { DeskLogUpdatePayload } from "@/components/world/world-desk-panel";
+import type { WorldMenuTab } from "@/components/world/world-roster-drawer";
 import type { WorldShopActionPayload } from "@/components/world/world-shop-panel";
 import { WorldMobileControls } from "@/components/world/world-mobile-controls";
 import type { NotificationsPayload } from "@/lib/notifications/notification-helpers";
@@ -56,10 +57,12 @@ import type {
   WorldActivePanel,
   WorldActivityEntry,
   WorldAvatarStyle,
+  WorldCameraMode,
   WorldCorkboardPost,
   WorldInitialData,
   WorldMemberSnapshot,
   WorldRenderSettings,
+  WorldSkyMood,
   WorldSoundscape,
   WorldWeeklyReflectionDraft,
   WorldWorkspaceStats,
@@ -98,6 +101,7 @@ export function resolveInteractPanel(
 interface WorldViewportControlsProps {
   nearby: NearbyInteractable | null;
   drawerOpen: boolean;
+  menuTab: WorldMenuTab;
   hideMobileControls: boolean;
   activeGymMinigame: GymMinigameId | null;
   members: readonly WorldMemberSnapshot[];
@@ -106,11 +110,19 @@ interface WorldViewportControlsProps {
   isAdmin: boolean;
   unreadNotificationsCount: number;
   pendingReviewCount: number;
+  hasUnreadActivity: boolean;
   clockText: string;
-  focusActive: boolean;
+  focusSecondsLeft: number | null;
+  skyMood: WorldSkyMood;
+  cameraMode: WorldCameraMode;
+  soundscape: WorldSoundscape;
   selfStyle: WorldAvatarStyle;
   renderSettings: WorldRenderSettings;
   activity: readonly WorldActivityEntry[];
+  onChangeMenuTab: (tab: WorldMenuTab) => void;
+  onSelectSkyMood: (next: WorldSkyMood) => void;
+  onSelectCamera: (next: WorldCameraMode) => void;
+  onSelectSoundscape: (next: WorldSoundscape) => void;
   onZoom: (delta: number) => void;
   onResetCamera: () => void;
   onJump: () => void;
@@ -132,6 +144,7 @@ interface WorldViewportControlsProps {
 export function WorldViewportControls({
   nearby,
   drawerOpen,
+  menuTab,
   hideMobileControls,
   activeGymMinigame,
   members,
@@ -140,11 +153,19 @@ export function WorldViewportControls({
   isAdmin,
   unreadNotificationsCount,
   pendingReviewCount,
+  hasUnreadActivity,
   clockText,
-  focusActive,
+  focusSecondsLeft,
+  skyMood,
+  cameraMode,
+  soundscape,
   selfStyle,
   renderSettings,
   activity,
+  onChangeMenuTab,
+  onSelectSkyMood,
+  onSelectCamera,
+  onSelectSoundscape,
   onZoom,
   onResetCamera,
   onJump,
@@ -235,17 +256,26 @@ export function WorldViewportControls({
 
       {drawerOpen ? (
         <WorldRosterDrawer
+          activeTab={menuTab}
+          onChangeTab={onChangeMenuTab}
           members={members}
           onlineUserIds={onlineUserIds}
           currentUserId={currentUserId}
           isAdmin={isAdmin}
           unreadNotificationsCount={unreadNotificationsCount}
           pendingReviewCount={pendingReviewCount}
+          hasUnreadActivity={hasUnreadActivity}
           clockText={clockText}
-          focusActive={focusActive}
+          focusSecondsLeft={focusSecondsLeft}
+          skyMood={skyMood}
+          cameraMode={cameraMode}
+          soundscape={soundscape}
           selfStyle={selfStyle}
           renderSettings={renderSettings}
           activity={activity}
+          onSelectSkyMood={onSelectSkyMood}
+          onSelectCamera={onSelectCamera}
+          onSelectSoundscape={onSelectSoundscape}
           onChangeStyle={onChangeStyle}
           onChangeRenderSettings={onChangeRenderSettings}
           onWalkToDesk={onWalkToDesk}

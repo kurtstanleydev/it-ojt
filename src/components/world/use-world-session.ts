@@ -154,6 +154,7 @@ export function useWorldSessionEffects(options: {
   chatInputRef: React.RefObject<HTMLInputElement | null>;
   onClosePanel: () => void;
   onCloseDrawer: () => void;
+  onToggleDrawer: () => void;
   onRequestExitShop: () => void;
   onEmote: (emote: WorldEmoteId) => void;
   onToggleFirstPerson: () => void;
@@ -172,6 +173,7 @@ export function useWorldSessionEffects(options: {
     chatInputRef,
     onClosePanel,
     onCloseDrawer,
+    onToggleDrawer,
     onRequestExitShop,
     onEmote,
     onToggleFirstPerson,
@@ -341,6 +343,11 @@ export function useWorldSessionEffects(options: {
         onToggleFirstPerson();
         return;
       }
+      if (event.key.toLowerCase() === "m") {
+        event.preventDefault();
+        onToggleDrawer();
+        return;
+      }
       const emote = WORLD_EMOTES.find((e) => e.keyNum === event.key);
       if (emote) {
         event.preventDefault();
@@ -360,6 +367,7 @@ export function useWorldSessionEffects(options: {
     onClosePanel,
     onEmote,
     onRequestExitShop,
+    onToggleDrawer,
     onToggleFirstPerson,
   ]);
 

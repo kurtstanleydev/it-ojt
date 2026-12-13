@@ -778,6 +778,35 @@
     will-change: transform, opacity;
   }
 
+  /* Responsive /world menu: bottom sheet on mobile, origin-top-right command drawer on >= sm */
+  .world-menu-panel {
+    transform: translateY(0);
+    opacity: 1;
+    transition:
+      transform 240ms var(--ease-drawer),
+      opacity 160ms var(--ease-out);
+
+    @starting-style {
+      transform: translateY(100%);
+      opacity: 0.92;
+    }
+  }
+
+  @media (min-width: 640px) {
+    .world-menu-panel {
+      transform-origin: top right;
+      transform: translateY(0) scale(1);
+      transition:
+        transform 180ms var(--ease-out),
+        opacity 150ms var(--ease-out);
+
+      @starting-style {
+        transform: translateY(-4px) scale(0.97);
+        opacity: 0;
+      }
+    }
+  }
+
   @keyframes world-island-bob {
     0%,
     100% {
@@ -799,6 +828,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .mobile-sheet-panel,
+    .world-menu-panel,
     dialog.sheet-dialog:modal,
     .toast-enter,
     .tour-popover-card,

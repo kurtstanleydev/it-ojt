@@ -2,6 +2,7 @@
 
 import {
   Armchair,
+  Clock,
   CloudRain,
   Coffee,
   Eye,
@@ -10,6 +11,7 @@ import {
   HelpCircle,
   Menu,
   MessageCircle,
+  Moon,
   Music2,
   PartyPopper,
   Radio,
@@ -17,6 +19,8 @@ import {
   Smile,
   Sparkles,
   Sun,
+  Sunrise,
+  Sunset,
   Timer,
   Video,
   VolumeX,
@@ -87,6 +91,7 @@ interface WorldFloatingTopHudProps {
   onCycleCamera: () => void;
   onCycleSoundscape: () => void;
   onToggleFocusTimer: () => void;
+  onOpenTeam: () => void;
   onToggleDrawer: () => void;
 }
 
@@ -103,17 +108,30 @@ export function WorldFloatingTopHud({
   onCycleCamera,
   onCycleSoundscape,
   onToggleFocusTimer,
+  onOpenTeam,
   onToggleDrawer,
 }: WorldFloatingTopHudProps) {
+  const SkyIcon =
+    skyMood === "dawn"
+      ? Sunrise
+      : skyMood === "day"
+        ? Sun
+        : skyMood === "uwian"
+          ? Sunset
+          : skyMood === "night"
+            ? Moon
+            : Clock;
+
   return (
     <div className="pointer-events-none absolute top-2.5 right-2.5 left-2.5 z-20 flex items-center justify-between gap-2">
       {/* Top-Left Minimal Status Chip */}
       <div className="pointer-events-auto flex items-center gap-1.5">
         <button
           type="button"
-          onClick={onToggleDrawer}
-          title="Online on island"
-          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border/90 bg-surface/95 px-2.5 font-mono text-[11px] font-semibold text-foreground shadow-[var(--shadow-popover)] transition-colors hover:bg-surface"
+          onClick={onOpenTeam}
+          title="View team on island"
+          aria-label={`${onlineCount} online on island — open team list`}
+          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border/90 bg-surface/95 px-2.5 font-mono text-[11px] font-semibold text-foreground shadow-[var(--shadow-popover)] transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Radio className="h-3 w-3 text-emerald-500" aria-hidden="true" />
           <span className="tabular-nums">{onlineCount}</span>
@@ -130,7 +148,7 @@ export function WorldFloatingTopHud({
             type="button"
             onClick={onToggleFocusTimer}
             title="Stop Focus Sprint"
-            className="inline-flex h-8 items-center gap-1 rounded-full border border-emerald-500/40 bg-surface/95 px-2.5 font-mono text-[11px] font-semibold text-emerald-600 tabular-nums shadow-[var(--shadow-popover)] dark:text-emerald-300"
+            className="inline-flex h-8 items-center gap-1 rounded-full border border-emerald-500/40 bg-surface/95 px-2.5 font-mono text-[11px] font-semibold text-emerald-600 tabular-nums shadow-[var(--shadow-popover)] transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 dark:text-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Timer className="h-3 w-3" aria-hidden="true" />
             {formatTimer(focusSecondsLeft)}
@@ -138,16 +156,16 @@ export function WorldFloatingTopHud({
         ) : null}
       </div>
 
-      {/* Top-Right Compact 4-Action Floating Pill */}
+      {/* Top-Right Compact Action Pill */}
       <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-border/90 bg-surface/95 p-0.5 shadow-[var(--shadow-popover)]">
         <button
           type="button"
           onClick={onCycleSkyMood}
           title={`Sky: ${SKY_LABELS[skyMood]}`}
           aria-label={`Sky mode: ${SKY_LABELS[skyMood]}`}
-          className="inline-flex h-7 items-center gap-1 rounded-full px-2 font-mono text-[10.5px] font-medium text-foreground transition-colors hover:bg-subtle"
+          className="inline-flex h-7 items-center gap-1 rounded-full px-2 font-mono text-[10.5px] font-medium text-foreground transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Sun className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+          <SkyIcon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
           <span className="hidden sm:inline">{SKY_LABELS[skyMood]}</span>
         </button>
 
@@ -157,10 +175,10 @@ export function WorldFloatingTopHud({
           title={`Camera: ${CAMERA_LABELS[cameraMode]} (V for 1st person)`}
           aria-label={`Camera mode: ${CAMERA_LABELS[cameraMode]}`}
           className={cn(
-            "inline-flex h-7 items-center gap-1 rounded-full px-2 font-mono text-[10.5px] font-medium transition-colors",
+            "inline-flex h-7 items-center gap-1 rounded-full px-2 font-mono text-[10.5px] font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             cameraMode === "first-person"
               ? "bg-primary/15 text-primary"
-              : "text-foreground hover:bg-subtle",
+              : "text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle",
           )}
         >
           {cameraMode === "first-person" ? (
@@ -177,10 +195,10 @@ export function WorldFloatingTopHud({
           title={`Sound: ${SOUNDSCAPE_LABELS[soundscape]}`}
           aria-label={`Soundscape: ${SOUNDSCAPE_LABELS[soundscape]}`}
           className={cn(
-            "inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors",
+            "inline-flex h-7 w-7 items-center justify-center rounded-full transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             soundscape !== "off"
               ? "bg-primary/15 text-primary"
-              : "text-muted-foreground hover:bg-subtle hover:text-foreground",
+              : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
           )}
         >
           {soundscape === "rain" ? (
@@ -194,20 +212,26 @@ export function WorldFloatingTopHud({
           )}
         </button>
 
+        <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-border/80" />
+
         <button
           type="button"
           onClick={onToggleDrawer}
           aria-pressed={drawerOpen}
-          aria-label="Open island menu & wardrobe"
-          title="Island menu, map, wardrobe & log"
+          aria-label={drawerOpen ? "Close island menu" : "Open island menu"}
+          title="Island menu (M)"
           className={cn(
-            "relative inline-flex h-7 items-center gap-1 rounded-full px-2 font-mono text-[10.5px] font-medium transition-colors",
+            "relative inline-flex h-7 items-center gap-1 rounded-full px-2.5 font-mono text-[10.5px] font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             drawerOpen
               ? "bg-primary text-primary-foreground"
-              : "text-foreground hover:bg-subtle",
+              : "text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle",
           )}
         >
-          <Menu className="h-3.5 w-3.5" aria-hidden="true" />
+          {drawerOpen ? (
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : (
+            <Menu className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
           <span className="hidden sm:inline">Menu</span>
           {hasUnreadActivity && !drawerOpen ? (
             <span
