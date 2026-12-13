@@ -34,6 +34,10 @@ import {
   type ThreeAvatarRig,
 } from "@/lib/world/three-avatar";
 import { buildThreeDesks } from "@/lib/world/three-desks";
+import {
+  createProceduralEnvCache,
+  getRimLightParams,
+} from "@/lib/world/three-graphics";
 import { buildThreeIslandOutdoors } from "@/lib/world/three-outdoors";
 import {
   buildThreeOfficeRoom,
@@ -55,6 +59,7 @@ import {
 } from "@/lib/world/three-showcase-props";
 import { buildThreeTownShops } from "@/lib/world/three-town-shops";
 import { disposeObject3DTree } from "@/lib/world/three-utils";
+import { createWorldVfxSystem } from "@/lib/world/three-vfx";
 import type {
   GymMinigameId,
   GymWorkoutLiveState,
@@ -142,14 +147,6 @@ export interface World3DEngineInstance {
   destroy: () => void;
 }
 
-interface DustPuffSlot {
-  mesh: THREE.Mesh;
-  active: boolean;
-  age: number;
-  vx: number;
-  vz: number;
-}
-
 function isEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
@@ -204,8 +201,8 @@ export function startThreeOfficeEngine(options: {
   });
   renderer.setPixelRatio(initPixelRatio);
   renderer.shadowMap.enabled = initQuality !== "eco";
-  renderer.shadowMap.type = three.PCFShadowMap;
-  // Static shadow baking: buildings/trees/desks cast crisp shadows with 0% per-frame shadow pass!
+  renderer.shadowMap.type = three.PCFSoftShadowMap;
+  // Static shadow baking: buildings/trees/desks cast crisp soft shadows with 0% per-frame shadow pass!
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   renderer.toneMapping = three.ACESFilmicToneMapping;
@@ -218,6 +215,7 @@ export function startThreeOfficeEngine(options: {
   );
 
   const scene = new three.Scene();
+  const envCache = createProceduralEnvCache(three, renderer, scene);
   let viewW = Math.max(280, container.clientWidth);
   let viewH = Math.max(240, container.clientHeight);
   renderer.setSize(viewW, viewH, false);
@@ -225,7 +223,7 @@ export function startThreeOfficeEngine(options: {
   // Near=0.8 (4x depth buffer precision vs 0.2 -> completely eliminates Z-fighting!)
   const camera = new three.PerspectiveCamera(42, viewW / viewH, 0.8, 145);
 
-  // 2. Cozy Luminous ACNH Lighting Rig
+  // 2. Cozy Luminous ACNH Lighting Rig + Opposite Rim/Fill Light for Crisp 3D Separation
   const ambientLight = new three.AmbientLight("#FFFDF7", 0.42);
   scene.add(ambientLight);
 
@@ -236,6 +234,7 @@ export function startThreeOfficeEngine(options: {
   sunLight.castShadow = initQuality !== "eco";
   const shadowRes = initQuality === "high" ? 2048 : 1024;
   sunLight.shadow.mapSize.set(shadowRes, shadowRes);
+  sunLight.shadow.radius = 2.4;
   sunLight.shadow.camera.near = 2;
   sunLight.shadow.camera.far = 76;
   sunLight.shadow.camera.left = -28;
@@ -245,6 +244,10 @@ export function startThreeOfficeEngine(options: {
   sunLight.shadow.bias = -0.0012;
   sunLight.shadow.normalBias = 0.02;
   scene.add(sunLight);
+
+  const rimLight = new three.DirectionalLight("#B8E6FF", 0.54);
+  rimLight.position.set(-14, 12, 16);
+  scene.add(rimLight);
 
   // 3. Build Instanced Outdoors, Cottage Interior, Shared Desks & 4 Animal Crossing Shops inside outdoorRoot!
   const outdoorRoot = new three.Group();
@@ -327,38 +330,12 @@ export function startThreeOfficeEngine(options: {
   scene.add(rippleMesh);
   let rippleAge = 1;
 
-  // Zero-Allocation Reusable Dust Puff Pool (12 pre-allocated meshes!)
-  const dustGeo = new three.SphereGeometry(0.09, 5, 5);
-  const dustPool: DustPuffSlot[] = Array.from({ length: 12 }, () => {
-    const mesh = new three.Mesh(
-      dustGeo,
-      new three.MeshBasicMaterial({
-        color: "#FFFDF7",
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-      }),
-    );
-    mesh.visible = false;
-    scene.add(mesh);
-    return { mesh, active: false, age: 0, vx: 0, vz: 0 };
-  });
+  // Zero-Allocation Instanced 3D Particle & Shockwave VFX System (dust, emotes, landing rings!)
+  const vfx = createWorldVfxSystem(three, scene);
 
   function spawnDust3d(x3: number, baseY: number, z3: number, count = 3) {
     if (reducedMotion) return;
-    let spawned = 0;
-    for (const slot of dustPool) {
-      if (slot.active) continue;
-      slot.active = true;
-      slot.age = 0;
-      slot.vx = (Math.random() - 0.5) * 0.9;
-      slot.vz = (Math.random() - 0.5) * 0.9;
-      slot.mesh.position.set(x3, baseY, z3);
-      slot.mesh.scale.setScalar(1);
-      slot.mesh.visible = true;
-      spawned += 1;
-      if (spawned >= count) break;
-    }
+    vfx.spawnDust(x3, baseY, z3, count);
   }
 
   function spawnDust(wx: number, wy: number, count = 3) {
@@ -409,6 +386,8 @@ export function startThreeOfficeEngine(options: {
   };
   getOrCreateRig(currentUser.id, state.selfStyle);
   let selfGroundY = getGroundElevation(selfAvatar.x, selfAvatar.y);
+  let selfLandingSquash = 0;
+  let prevPlayerYaw = 0;
 
   // 5. Damped 3D Camera (Defaults directly onto player in cozy Follow mode + cute arrival swoop!)
   const defaultDist = isCompactDevice ? 14.0 : 16.5;
@@ -541,6 +520,10 @@ export function startThreeOfficeEngine(options: {
     sunLight.color.set("#FFFDF7");
     sunLight.intensity = interior.sunIntensity;
     sunLight.position.set(6, 16, 10);
+    rimLight.color.set("#FFE8C8");
+    rimLight.intensity = activeQuality === "eco" ? 0.25 : 0.46;
+    rimLight.position.set(-8, 10, -8);
+    envCache.applyInterior(interior.hemiSkyHex, interior.hemiGroundHex, activeQuality !== "eco");
     // Tighten shadow frustum dynamically to match shop interior room dimensions!
     const span = interior.cameraConfig.shadowSpan;
     sunLight.shadow.camera.left = -span;
@@ -883,6 +866,11 @@ export function startThreeOfficeEngine(options: {
       currentSky.sunPos[1],
       currentSky.sunPos[2],
     );
+    const rim = getRimLightParams(currentSky.phase);
+    rimLight.color.set(rim.color);
+    rimLight.intensity = activeQuality === "eco" ? rim.intensity * 0.5 : rim.intensity;
+    rimLight.position.set(rim.position[0], rim.position[1], rim.position[2]);
+    envCache.applyOutdoorSky(currentSky, activeQuality !== "eco");
     sunLight.shadow.camera.left = -28;
     sunLight.shadow.camera.right = 28;
     sunLight.shadow.camera.top = 24;
@@ -1134,6 +1122,10 @@ export function startThreeOfficeEngine(options: {
     emote(emote: WorldEmoteId) {
       selfAvatar.emote = emote;
       selfAvatar.emoteExpiresAt = Date.now() + 3600;
+      const ex = activeInterior ? interiorPlayer.x : to3dX(selfAvatar.x);
+      const ey = activeInterior ? 0 : getGroundElevation(selfAvatar.x, selfAvatar.y);
+      const ez = activeInterior ? interiorPlayer.z : to3dZ(selfAvatar.y);
+      if (!reducedMotion) vfx.spawnEmoteBurst(ex, ey, ez, emote);
       if (emote === "cheer" || emote === "uwian") triggerJump();
     },
     playItemShowcase(prop: WorldShowcasePropId, anim: WorldShowcaseAnim) {
@@ -1852,17 +1844,29 @@ export function startThreeOfficeEngine(options: {
       lastClockSyncMs = wallNowMs;
     }
 
-    // Jump spring physics
+    // Jump spring physics + landing squash-and-stretch impulse
+    if (selfLandingSquash > 0) {
+      selfLandingSquash = Math.max(0, selfLandingSquash - dt * 6.5);
+    }
     if (selfAvatar.jumpY > 0 || selfAvatar.jumpVy !== 0) {
       selfAvatar.jumpY += selfAvatar.jumpVy * dt;
       selfAvatar.jumpVy -= 18 * dt;
       if (selfAvatar.jumpY <= 0) {
         selfAvatar.jumpY = 0;
         selfAvatar.jumpVy = 0;
+        selfLandingSquash = 1;
         if (activeInterior) {
-          spawnDust3d(interiorPlayer.x, 0.06, interiorPlayer.z, 3);
+          spawnDust3d(interiorPlayer.x, 0.06, interiorPlayer.z, 4);
+          if (!reducedMotion) vfx.spawnLandingRing(interiorPlayer.x, 0, interiorPlayer.z);
         } else {
-          spawnDust(selfAvatar.x, selfAvatar.y, 3);
+          spawnDust(selfAvatar.x, selfAvatar.y, 4);
+          if (!reducedMotion) {
+            vfx.spawnLandingRing(
+              to3dX(selfAvatar.x),
+              getGroundElevation(selfAvatar.x, selfAvatar.y),
+              to3dZ(selfAvatar.y),
+            );
+          }
         }
       }
     }
@@ -2172,6 +2176,12 @@ export function startThreeOfficeEngine(options: {
     const storeActionSec =
       activeStoreVisual?.activeAction ? (nowMs - storeActionStartMs) / 1000 : 0;
 
+    let yawDelta = playerYaw - prevPlayerYaw;
+    while (yawDelta > Math.PI) yawDelta -= Math.PI * 2;
+    while (yawDelta < -Math.PI) yawDelta += Math.PI * 2;
+    const playerTurnRate = Math.max(-1, Math.min(1, yawDelta / Math.max(0.008, dt) / 6));
+    prevPlayerYaw = playerYaw;
+
     selfRig.root.position.set(playerWorldX, effectiveGroundY, playerWorldZ);
     selfRig.root.rotation.y = hideSelfForFpv ? fpCam.yaw : playerYaw;
     selfRig.updatePose({
@@ -2179,6 +2189,9 @@ export function startThreeOfficeEngine(options: {
       isSprinting: selfAvatar.isSprinting,
       walkPhase: selfAvatar.walkPhase,
       jumpY: selfAvatar.jumpY,
+      jumpVy: selfAvatar.jumpVy,
+      landingSquash: selfLandingSquash,
+      turnRate: playerTurnRate,
       isSittingDesk: !activeInterior && Boolean(selfAvatar.sittingAtDeskUserId),
       isSittingSpot: activeInterior
         ? interiorPlayer.seatedStation
@@ -2193,6 +2206,7 @@ export function startThreeOfficeEngine(options: {
       storeAction: activeStoreVisual?.activeAction ?? null,
       storeActionTime: storeActionSec,
       nowSec,
+      dt,
       reducedMotion,
     });
     if (!hideSelfForFpv) {
@@ -2272,6 +2286,7 @@ export function startThreeOfficeEngine(options: {
           isSittingSpot: remote.sittingSpot,
           activeEmote: remoteEmote,
           nowSec,
+          dt,
           reducedMotion,
         });
 
@@ -2359,6 +2374,7 @@ export function startThreeOfficeEngine(options: {
           bee.position.y = 0.16 + Math.abs(Math.sin(nowSec * 3.2)) * 0.04;
         }
         if (activeQuality !== "eco") {
+          room.ceilingFanPivot.rotation.y += dt * 1.15;
           for (const fan of shops.gymFanBlades) {
             fan.rotation.y += dt * 4.5;
           }
@@ -2389,21 +2405,7 @@ export function startThreeOfficeEngine(options: {
       outdoors.animate(nowSec, dt, currentSky.isNight, reducedMotion);
     }
 
-    for (const d of dustPool) {
-      if (!d.active) continue;
-      d.age += dt;
-      if (d.age >= 0.45) {
-        d.active = false;
-        d.mesh.visible = false;
-        continue;
-      }
-      d.mesh.position.y += 0.4 * dt;
-      d.mesh.position.x += d.vx * dt;
-      d.mesh.position.z += d.vz * dt;
-      const t = d.age / 0.45;
-      d.mesh.scale.setScalar(1 + t * 0.8);
-      (d.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.65;
-    }
+    vfx.update(dt, reducedMotion);
 
     if (rippleAge < 0.6) {
       rippleAge += dt;
@@ -2592,6 +2594,8 @@ export function startThreeOfficeEngine(options: {
 
       endShowcase();
       teardownInterior();
+      envCache.dispose();
+      vfx.dispose();
       for (const rig of avatarRigs.values()) rig.dispose();
       avatarRigs.clear();
       avatarKit.dispose();

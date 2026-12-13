@@ -171,7 +171,7 @@ const KEYBOARD_HINTS: ReadonlyArray<{ keys: string; label: string }> = [
   { keys: "E", label: "Interact" },
   { keys: "V", label: "1st Person" },
   { keys: "/", label: "Chat" },
-  { keys: "1–6", label: "Emotes" },
+  { keys: "1–8", label: "Emotes" },
   { keys: "M", label: "Menu" },
 ];
 

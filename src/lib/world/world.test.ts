@@ -83,6 +83,7 @@ import {
   WORLD_ZONES,
 } from "@/lib/world/layout";
 import { getSkyPalette, resolveSkyPhaseFromHour } from "@/lib/world/sky";
+import { getRimLightParams } from "@/lib/world/three-graphics";
 import { from3dX, from3dZ, to3dX, to3dZ } from "@/lib/world/three-room";
 import type { WorldMemberSnapshot } from "@/lib/world/types";
 
@@ -829,5 +830,16 @@ describe("world Manila sky phases", () => {
     expect(
       grid.overlapsCircle(STUDIO_LOUNGE_UNSEAT.x, STUDIO_LOUNGE_UNSEAT.y, AVATAR_RADIUS),
     ).toBe(false);
+  });
+
+  it("provides tuned rim light & IBL environment intensity across all 4 Manila sky phases", () => {
+    for (const phase of ["dawn", "day", "uwian", "night"] as const) {
+      const rim = getRimLightParams(phase);
+      expect(rim.intensity).toBeGreaterThan(0.4);
+      expect(rim.envIntensity).toBeGreaterThan(0.35);
+      expect(rim.envIntensity).toBeLessThanOrEqual(0.8);
+      expect(rim.position).toHaveLength(3);
+    }
+    expect(getRimLightParams("uwian").intensity).toBeGreaterThan(getRimLightParams("day").intensity);
   });
 });

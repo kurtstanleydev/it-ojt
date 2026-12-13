@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Activity,
   Armchair,
   Clock,
   CloudRain,
@@ -12,6 +13,7 @@ import {
   Menu,
   MessageCircle,
   Moon,
+  Music,
   Music2,
   PartyPopper,
   Radio,
@@ -70,6 +72,8 @@ export const WORLD_EMOTES: ReadonlyArray<{
   { id: "focus", label: "Focus", keyNum: "4", icon: Zap },
   { id: "help", label: "Help", keyNum: "5", icon: HelpCircle },
   { id: "uwian", label: "Uwian", keyNum: "6", icon: Sparkles },
+  { id: "dance", label: "Dance", keyNum: "7", icon: Music },
+  { id: "stretch", label: "Stretch", keyNum: "8", icon: Activity },
 ];
 
 function formatTimer(seconds: number): string {

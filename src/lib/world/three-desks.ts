@@ -37,22 +37,34 @@ export function buildThreeDesks(
   const highDetailGroup = new three.Group();
   parent.add(balancedDetailGroup, highDetailGroup);
 
-  // Shared fast Lambert/Standard materials across ALL desks (zero per-desk duplicates!)
-  const oakMat = new three.MeshLambertMaterial({ color: "#DBA976" });
-  const oakTrimMat = new three.MeshLambertMaterial({ color: "#C28B59" });
-  const legMat = new three.MeshLambertMaterial({ color: "#8C5D3C" });
+  // Shared fast PBR Standard/Lambert materials across ALL desks (zero per-desk duplicates!)
+  const oakMat = new three.MeshStandardMaterial({
+    color: "#DBA976",
+    roughness: 0.62,
+    metalness: 0.04,
+  });
+  const oakTrimMat = new three.MeshStandardMaterial({
+    color: "#C28B59",
+    roughness: 0.68,
+    metalness: 0.04,
+  });
+  const legMat = new three.MeshStandardMaterial({ color: "#8C5D3C", roughness: 0.7 });
   const steelMat = new three.MeshStandardMaterial({
     color: "#334155",
-    metalness: 0.45,
-    roughness: 0.45,
+    metalness: 0.55,
+    roughness: 0.36,
   });
-  const bezelMat = new three.MeshLambertMaterial({ color: "#1E293B" });
-  const chairMat = new three.MeshLambertMaterial({ color: "#5E8B7E" });
-  const chairTrimMat = new three.MeshLambertMaterial({ color: "#4A7267" });
+  const bezelMat = new three.MeshStandardMaterial({
+    color: "#1E293B",
+    roughness: 0.36,
+    metalness: 0.28,
+  });
+  const chairMat = new three.MeshStandardMaterial({ color: "#5E8B7E", roughness: 0.8 });
+  const chairTrimMat = new three.MeshStandardMaterial({ color: "#4A7267", roughness: 0.75 });
   const silverMat = new three.MeshStandardMaterial({
     color: "#E2E8F0",
-    metalness: 0.45,
-    roughness: 0.35,
+    metalness: 0.55,
+    roughness: 0.28,
   });
   const mugMat = new three.MeshLambertMaterial({ color: "#FB7185" });
   const potMat = new three.MeshLambertMaterial({ color: "#D97757" });
@@ -113,11 +125,12 @@ export function buildThreeDesks(
   const wheelGeo = new three.CylinderGeometry(0.036, 0.036, 0.035, 8);
   const seatGeo = new three.CylinderGeometry(0.36, 0.34, 0.1, 16);
   const backGeo = new three.BoxGeometry(0.62, 0.56, 0.1);
+  const headrestGeo = new three.BoxGeometry(0.4, 0.17, 0.09);
   const lumbarGeo = new three.BoxGeometry(0.54, 0.16, 0.12);
   const chairArmPostGeo = new three.BoxGeometry(0.055, 0.18, 0.055);
   const chairArmPadGeo = new three.BoxGeometry(0.085, 0.04, 0.38);
 
-  // Laptop, Monitors, PC Tower, Articulated Lamp, Tiered Plant & Sculpted Golden Trophy!
+  // Laptop, Monitors, Curved Ultrawide, Vertical Side Display, PC Tower, Lamp, Plant & Trophy
   const lapBaseGeo = new three.BoxGeometry(0.76, 0.035, 0.52);
   const lapLidGeo = new three.BoxGeometry(0.76, 0.48, 0.032);
   const lapScrGeo = new three.PlaneGeometry(0.68, 0.4);
@@ -127,6 +140,13 @@ export function buildThreeDesks(
   const scr1Geo = new three.PlaneGeometry(1.12, 0.6);
   const mon2Geo = new three.BoxGeometry(1.06, 0.64, 0.052);
   const scr2Geo = new three.PlaneGeometry(0.98, 0.56);
+  const uwCenterGeo = new three.BoxGeometry(0.86, 0.62, 0.052);
+  const uwCenterScrGeo = new three.PlaneGeometry(0.8, 0.55);
+  const uwWingGeo = new three.BoxGeometry(0.56, 0.62, 0.052);
+  const uwWingScrGeo = new three.PlaneGeometry(0.52, 0.55);
+  const vertMonGeo = new three.BoxGeometry(0.46, 0.78, 0.05);
+  const vertScrGeo = new three.PlaneGeometry(0.4, 0.7);
+  const underGlowGeo = new three.BoxGeometry(2.2, 0.025, 0.04);
   const pcTowerGeo = new three.BoxGeometry(0.38, 0.64, 0.62);
   const pcRgbGeo = new three.BoxGeometry(0.035, 0.54, 0.03);
   const mugGeo = new three.CylinderGeometry(0.085, 0.072, 0.17, 10);
@@ -273,6 +293,11 @@ export function buildThreeDesks(
       arm.position.set(ax, 0.64, 0.04);
       chair.add(arm);
     }
+    if (tier >= 3) {
+      const headrest = new three.Mesh(headrestGeo, chairTrimMat);
+      headrest.position.set(0, 1.15, 0.3);
+      chair.add(headrest);
+    }
     group.add(chair);
 
     const screenMat =
@@ -327,21 +352,64 @@ export function buildThreeDesks(
       mugH.position.set(1.03, 0.895, 0.08);
       group.add(mugH);
     } else {
-      for (const [mx, rotY] of [
-        [-0.58, 0.2],
-        [0.58, -0.2],
-      ] as const) {
-        const monGrp = new three.Group();
-        monGrp.position.set(mx, 1.26, -0.24);
-        monGrp.rotation.y = rotY;
-        const m = new three.Mesh(mon2Geo, bezelMat);
-        m.castShadow = true;
-        monGrp.add(m);
-        const s = new three.Mesh(scr2Geo, screenMat);
-        s.position.z = 0.032;
-        monGrp.add(s);
-        deskScreens.push(s);
-        group.add(monGrp);
+      if (tier >= 3) {
+        // Tier 3-4: Curved 3-Segment Ultrawide + Vertical Portrait Coding Monitor!
+        const uwCenter = new three.Group();
+        uwCenter.position.set(-0.22, 1.26, -0.28);
+        const uwMid = new three.Mesh(uwCenterGeo, bezelMat);
+        uwMid.castShadow = true;
+        uwCenter.add(uwMid);
+        const uwMidScr = new three.Mesh(uwCenterScrGeo, screenMat);
+        uwMidScr.position.z = 0.032;
+        uwCenter.add(uwMidScr);
+        deskScreens.push(uwMidScr);
+        for (const side of [-1, 1] as const) {
+          const wing = new three.Group();
+          wing.position.set(side * 0.68, 0, 0.08);
+          wing.rotation.y = -side * 0.28;
+          const wm = new three.Mesh(uwWingGeo, bezelMat);
+          wm.castShadow = true;
+          wing.add(wm);
+          const ws = new three.Mesh(uwWingScrGeo, screenMat);
+          ws.position.z = 0.032;
+          wing.add(ws);
+          deskScreens.push(ws);
+          uwCenter.add(wing);
+        }
+        group.add(uwCenter);
+
+        const vertGrp = new three.Group();
+        vertGrp.position.set(0.88, 1.3, -0.2);
+        vertGrp.rotation.y = -0.34;
+        const vm = new three.Mesh(vertMonGeo, bezelMat);
+        vm.castShadow = true;
+        vertGrp.add(vm);
+        const vs = new three.Mesh(vertScrGeo, screenMat);
+        vs.position.z = 0.031;
+        vertGrp.add(vs);
+        deskScreens.push(vs);
+        group.add(vertGrp);
+
+        const underGlow = new three.Mesh(underGlowGeo, rgbMat);
+        underGlow.position.set(cx, OFFICE_FLOOR_Y + 0.68, cz - 0.56);
+        highDetailGroup.add(underGlow);
+      } else {
+        for (const [mx, rotY] of [
+          [-0.58, 0.2],
+          [0.58, -0.2],
+        ] as const) {
+          const monGrp = new three.Group();
+          monGrp.position.set(mx, 1.26, -0.24);
+          monGrp.rotation.y = rotY;
+          const m = new three.Mesh(mon2Geo, bezelMat);
+          m.castShadow = true;
+          monGrp.add(m);
+          const s = new three.Mesh(scr2Geo, screenMat);
+          s.position.z = 0.032;
+          monGrp.add(s);
+          deskScreens.push(s);
+          group.add(monGrp);
+        }
       }
 
       const sBase = new three.Mesh(standBaseGeo, steelMat);

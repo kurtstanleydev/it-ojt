@@ -22,6 +22,8 @@ const EMOTE_META: Record<WorldEmoteId, { label: string; color: string }> = {
   focus: { label: "Focusing", color: "#10B981" },
   help: { label: "Need Help!", color: "#EF4444" },
   uwian: { label: "Uwian Na!", color: "#8B5CF6" },
+  dance: { label: "Vibing!", color: "#F59E0B" },
+  stretch: { label: "Stretch!", color: "#14B8A6" },
 };
 
 interface ManagedLabelNode {

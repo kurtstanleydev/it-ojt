@@ -131,7 +131,9 @@ export type WorldEmoteId =
   | "coffee"
   | "focus"
   | "help"
-  | "uwian";
+  | "uwian"
+  | "dance"
+  | "stretch";
 
 export type WorldAccessoryId =
   | "none"

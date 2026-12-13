@@ -52,6 +52,7 @@ export interface SteamPuffSlot {
 export interface ThreeRoomHandles {
   serverLeds: Array<{ mesh: THREE.Mesh; phase: number; speed: number }>;
   reviewBeacon: THREE.Mesh;
+  ceilingFanPivot: THREE.Group;
   steamPool: SteamPuffSlot[];
   clockHourHand: THREE.Object3D;
   clockMinuteHand: THREE.Object3D;
@@ -102,7 +103,7 @@ export function buildThreeOfficeRoom(
   const highDetailGroup = new three.Group();
   parent.add(balancedDetailGroup, highDetailGroup);
 
-  // 1. Honey-Oak Studio Deck (6-face materials: oak planks strictly on top!)
+  // 1. Honey-Oak Studio Deck (6-face materials: PBR oak planks on top catch warm studio light!)
   const floorTex = createHoneyOakTexture(three, isDarkUi, anisotropy);
   const deckSideMat = new three.MeshLambertMaterial({ color: "#B88656" });
   const floorDeck = new three.Mesh(
@@ -110,7 +111,7 @@ export function buildThreeOfficeRoom(
     [
       deckSideMat,
       deckSideMat,
-      new three.MeshLambertMaterial({ map: floorTex }),
+      new three.MeshStandardMaterial({ map: floorTex, roughness: 0.68, metalness: 0.04 }),
       deckSideMat,
       deckSideMat,
       deckSideMat,
@@ -619,6 +620,31 @@ export function buildThreeOfficeRoom(
   studioLight.position.set(centerX, 3.55, centerZ);
   parent.add(studioLight);
 
+  // Tropical-Modern Walnut & Brass Studio Ceiling Fan centered above the Main Cross-Aisle
+  const ceilingFanPivot = new three.Group();
+  ceilingFanPivot.position.set(to3dX(876), fY + wallH + 0.02, to3dZ(300));
+  const fanRod = new three.Mesh(new three.CylinderGeometry(0.04, 0.04, 0.42, 8), brassMat);
+  fanRod.position.y = 0.22;
+  ceilingFanPivot.add(fanRod);
+  const fanHub = new three.Mesh(new three.CylinderGeometry(0.24, 0.22, 0.14, 14), brassMat);
+  ceilingFanPivot.add(fanHub);
+  const fanCap = new three.Mesh(new three.SphereGeometry(0.15, 10, 7), pendantBulbMat);
+  fanCap.scale.set(1, 0.55, 1);
+  fanCap.position.y = -0.09;
+  ceilingFanPivot.add(fanCap);
+  const fanBladeGeo = new three.BoxGeometry(1.18, 0.032, 0.24);
+  for (let b = 0; b < 4; b += 1) {
+    const ba = (Math.PI * 2 * b) / 4;
+    const holder = new three.Group();
+    holder.rotation.y = ba;
+    const blade = new three.Mesh(fanBladeGeo, darkWoodMat);
+    blade.position.set(0.76, 0, 0);
+    blade.rotation.x = 0.14;
+    holder.add(blade);
+    ceilingFanPivot.add(holder);
+  }
+  balancedDetailGroup.add(ceilingFanPivot);
+
   // 4. Wall Corkboard (Pillar 2, x = 702)
   const corkZone = WORLD_ZONES[0]!;
   const corkX = to3dX(corkZone.rect.x + corkZone.rect.w * 0.5);
@@ -768,6 +794,7 @@ export function buildThreeOfficeRoom(
   return {
     serverLeds,
     reviewBeacon: zones.reviewBeacon,
+    ceilingFanPivot,
     steamPool: zones.steamPool,
     clockHourHand,
     clockMinuteHand,

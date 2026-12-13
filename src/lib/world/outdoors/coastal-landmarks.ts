@@ -1,11 +1,15 @@
 import type * as THREE from "three";
+import type { SkyPalette } from "@/lib/world/sky";
+import { createWaterBumpTexture } from "@/lib/world/three-graphics";
 import {
   createBarkTexture,
   createBeachSandTexture,
   createCloverMeadowTexture,
+  createSoftRadialTexture,
   createWaterRippleTexture,
   makeCanvasTexture,
 } from "@/lib/world/three-textures";
+import type { WorldGraphicsQuality } from "@/lib/world/types";
 
 export interface CoastalLandmarksHandles {
   groundMesh: THREE.Mesh;
@@ -16,6 +20,13 @@ export interface CoastalLandmarksHandles {
   lighthouseBeamMat: THREE.MeshBasicMaterial;
   lighthouseLanternMat: THREE.MeshStandardMaterial;
   seaFoam: THREE.Mesh;
+  applyCoastSky: (sky: SkyPalette) => void;
+  animateCoast: (
+    nowSec: number,
+    dt: number,
+    quality: WorldGraphicsQuality,
+    reducedMotion: boolean,
+  ) => void;
 }
 
 /**
@@ -119,13 +130,39 @@ export function buildCoastalLandmarks(
   parent.add(shallowLagoon);
 
   const oceanWaterTex = createWaterRippleTexture(three, anisotropy);
+  const oceanBumpTex = createWaterBumpTexture(three, anisotropy);
   const ocean = new three.Mesh(
     new three.PlaneGeometry(250, 250),
-    new three.MeshLambertMaterial({ map: oceanWaterTex }),
+    new three.MeshStandardMaterial({
+      map: oceanWaterTex,
+      bumpMap: oceanBumpTex,
+      bumpScale: 0.09,
+      roughness: 0.24,
+      metalness: 0.16,
+    }),
   );
   ocean.rotation.x = -Math.PI / 2;
   ocean.position.y = -1.42;
   parent.add(ocean);
+
+  // Soft sun/moon horizon water sparkle path synced to sky azimuth
+  const shimmerTex = createSoftRadialTexture(
+    three,
+    "rgba(255, 250, 224, 0.72)",
+    "rgba(255, 250, 224, 0)",
+  );
+  const oceanShimmerMat = new three.MeshBasicMaterial({
+    map: shimmerTex,
+    color: "#FFF6CC",
+    transparent: true,
+    opacity: 0.32,
+    blending: three.AdditiveBlending,
+    depthWrite: false,
+  });
+  const oceanShimmer = new three.Mesh(new three.PlaneGeometry(22, 52), oceanShimmerMat);
+  oceanShimmer.rotation.x = -Math.PI / 2;
+  oceanShimmer.position.set(14, -1.39, -38);
+  balancedGroup.add(oceanShimmer);
 
   // 2. Instanced Curved Tropical Coconut Palm Trees (12 coastal palms -> 3 draw calls!)
   const palmSpecs: ReadonlyArray<{ x: number; z: number; yaw: number; scale: number; yBase: number }> = [
@@ -160,10 +197,20 @@ export function buildCoastalLandmarks(
   const coconutMat = new three.MeshLambertMaterial({ color: "#6D4C2F" });
   const coconutInst = new three.InstancedMesh(coconutGeo, coconutMat, palmSpecs.length * 3);
 
+  interface PalmFrondMeta {
+    x: number;
+    y: number;
+    z: number;
+    yaw: number;
+    scale: number;
+    phase: number;
+  }
+  const palmFrondMeta: PalmFrondMeta[] = [];
+
   let segIdx = 0;
   let frondIdx = 0;
   let nutIdx = 0;
-  for (const p of palmSpecs) {
+  palmSpecs.forEach((p, pIdx) => {
     const dxDir = Math.cos(p.yaw);
     const dzDir = Math.sin(p.yaw);
     let topX = p.x;
@@ -202,18 +249,18 @@ export function buildCoastalLandmarks(
     }
     for (let f = 0; f < 6; f += 1) {
       const fa = (Math.PI * 2 * f) / 6 + p.yaw;
-      dummy.position.set(
-        topX + Math.sin(fa) * 0.82 * p.scale,
-        topY + 0.08 * p.scale,
-        topZ + Math.cos(fa) * 0.82 * p.scale,
-      );
+      const fx = topX + Math.sin(fa) * 0.82 * p.scale;
+      const fy = topY + 0.08 * p.scale;
+      const fz = topZ + Math.cos(fa) * 0.82 * p.scale;
+      palmFrondMeta.push({ x: fx, y: fy, z: fz, yaw: fa, scale: p.scale, phase: pIdx * 0.7 + f * 0.45 });
+      dummy.position.set(fx, fy, fz);
       dummy.rotation.set(0.32, fa, 0);
       dummy.scale.set(p.scale, p.scale, p.scale);
       dummy.updateMatrix();
       palmFrondInst.setMatrixAt(frondIdx, dummy.matrix);
       frondIdx += 1;
     }
-  }
+  });
   palmTrunkInst.instanceMatrix.needsUpdate = true;
   palmFrondInst.instanceMatrix.needsUpdate = true;
   coconutInst.instanceMatrix.needsUpdate = true;
@@ -522,6 +569,113 @@ export function buildCoastalLandmarks(
   shoreRockInst.instanceMatrix.needsUpdate = true;
   highGroup.add(shoreRockInst);
 
+  // 7. Three Soaring Coastal Seagulls with Articulated Flapping Wings (Balanced/High)
+  const gullBodyGeo = new three.SphereGeometry(0.14, 7, 6);
+  const gullWingGeo = new three.BoxGeometry(0.54, 0.035, 0.18);
+  const gullMat = new three.MeshLambertMaterial({ color: "#FFFDF9" });
+  const gullTipMat = new three.MeshLambertMaterial({ color: "#475569" });
+  const gullBeakMat = new three.MeshLambertMaterial({ color: "#F59E0B" });
+  const gullBeakGeo = new three.ConeGeometry(0.035, 0.12, 5);
+  const gulls: Array<{
+    root: THREE.Group;
+    leftWing: THREE.Group;
+    rightWing: THREE.Group;
+    cx: number;
+    cz: number;
+    radius: number;
+    alt: number;
+    speed: number;
+    phase: number;
+  }> = [];
+
+  for (const [cx, cz, radius, alt, speed, phase] of [
+    [28, -14, 9.5, 9.2, 0.42, 0.0],
+    [-22, 16, 11.0, 10.6, 0.36, 2.2],
+    [4, -20, 13.5, 11.4, 0.31, 4.4],
+  ] as const) {
+    const gRoot = new three.Group();
+    const body = new three.Mesh(gullBodyGeo, gullMat);
+    body.scale.set(0.85, 0.65, 1.9);
+    gRoot.add(body);
+    const beak = new three.Mesh(gullBeakGeo, gullBeakMat);
+    beak.rotation.x = Math.PI / 2;
+    beak.position.z = 0.28;
+    gRoot.add(beak);
+
+    const makeWing = (dir: -1 | 1) => {
+      const wp = new three.Group();
+      wp.position.set(dir * 0.08, 0.02, 0);
+      const inner = new three.Mesh(gullWingGeo, gullMat);
+      inner.position.x = dir * 0.26;
+      wp.add(inner);
+      const tip = new three.Mesh(gullWingGeo, gullTipMat);
+      tip.scale.set(0.38, 0.9, 0.78);
+      tip.position.set(dir * 0.56, 0, -0.02);
+      wp.add(tip);
+      gRoot.add(wp);
+      return wp;
+    };
+    const leftWing = makeWing(-1);
+    const rightWing = makeWing(1);
+    balancedGroup.add(gRoot);
+    gulls.push({ root: gRoot, leftWing, rightWing, cx, cz, radius, alt, speed, phase });
+  }
+
+  function applyCoastSky(sky: SkyPalette) {
+    oceanShimmerMat.color.set(
+      sky.isNight
+        ? "#93C5FD"
+        : sky.phase === "uwian"
+          ? "#FDBA74"
+          : sky.phase === "dawn"
+            ? "#FDE68A"
+            : "#FFFDF5",
+    );
+    oceanShimmerMat.opacity = sky.isNight ? 0.22 : sky.phase === "uwian" ? 0.44 : 0.3;
+    oceanShimmer.position.x = sky.sunPos[0] * 1.45;
+  }
+
+  function animateCoast(
+    nowSec: number,
+    dt: number,
+    quality: WorldGraphicsQuality,
+    reducedMotion: boolean,
+  ) {
+    if (reducedMotion || quality === "eco") return;
+    oceanWaterTex.offset.x = (oceanWaterTex.offset.x + dt * 0.032) % 1;
+    oceanWaterTex.offset.y = (oceanWaterTex.offset.y + dt * 0.014) % 1;
+    oceanBumpTex.offset.x = (oceanBumpTex.offset.x - dt * 0.024) % 1;
+    oceanBumpTex.offset.y = (oceanBumpTex.offset.y + dt * 0.018) % 1;
+    oceanShimmer.scale.x = 1 + Math.sin(nowSec * 1.8) * 0.1;
+
+    // Gentle tropical breeze swaying all 12 coconut palm crowns
+    for (let i = 0; i < palmFrondMeta.length; i += 1) {
+      const m = palmFrondMeta[i]!;
+      const sway = Math.sin(nowSec * 1.65 + m.phase) * 0.085;
+      dummy.position.set(m.x, m.y + sway * 0.18, m.z);
+      dummy.rotation.set(0.32 + sway, m.yaw, sway * 0.45);
+      dummy.scale.setScalar(m.scale);
+      dummy.updateMatrix();
+      palmFrondInst.setMatrixAt(i, dummy.matrix);
+    }
+    palmFrondInst.instanceMatrix.needsUpdate = true;
+
+    // Soaring coastal seagulls gliding & flapping over the tropical lagoon
+    for (const g of gulls) {
+      const a = nowSec * g.speed + g.phase;
+      const gx = g.cx + Math.cos(a) * g.radius;
+      const gz = g.cz + Math.sin(a) * g.radius;
+      const gy = g.alt + Math.sin(nowSec * 1.2 + g.phase) * 0.45;
+      g.root.position.set(gx, gy, gz);
+      g.root.rotation.y = -a;
+      g.root.rotation.z = -0.18;
+      // Alternating calm glide & rhythmic wing flaps
+      const flapCycle = Math.sin(nowSec * 0.55 + g.phase) > -0.15 ? Math.sin(nowSec * 6.8 + g.phase) * 0.45 : 0.12;
+      g.leftWing.rotation.z = flapCycle;
+      g.rightWing.rotation.z = -flapCycle;
+    }
+  }
+
   return {
     groundMesh,
     oceanWaterTex,
@@ -531,5 +685,7 @@ export function buildCoastalLandmarks(
     lighthouseBeamMat,
     lighthouseLanternMat,
     seaFoam,
+    applyCoastSky,
+    animateCoast,
   };
 }

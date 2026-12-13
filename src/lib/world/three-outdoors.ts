@@ -713,6 +713,23 @@ export function buildThreeIslandOutdoors(
   campfireLight.position.set(campX, 1.0, campZ);
   parent.add(campfireLight);
 
+  const campGlowTex = createSoftRadialTexture(
+    three,
+    "rgba(255, 158, 68, 0.55)",
+    "rgba(255, 158, 68, 0)",
+  );
+  const campGlowMat = new three.MeshBasicMaterial({
+    map: campGlowTex,
+    transparent: true,
+    opacity: 0.35,
+    blending: three.AdditiveBlending,
+    depthWrite: false,
+  });
+  const campGlowPool = new three.Mesh(new three.PlaneGeometry(5.2, 5.2), campGlowMat);
+  campGlowPool.rotation.x = -Math.PI / 2;
+  campGlowPool.position.set(campX, 0.028, campZ);
+  balancedGroup.add(campGlowPool);
+
   const campProxy = makeHitProxy("campfire", 2.8, 1.4, 3.0, campX, 0.7, campZ - 0.35);
   parent.add(campProxy);
   interactables.push(campProxy);
@@ -915,6 +932,7 @@ export function buildThreeIslandOutdoors(
     coastal.lighthouseLanternMat.emissiveIntensity = sky.isNight ? 2.1 : sky.phase === "uwian" ? 1.2 : 0.35;
     coastal.lighthouseBeamMat.opacity = sky.isNight ? 0.24 : sky.phase === "uwian" ? 0.13 : 0;
     coastal.lighthouseBeaconPivot.visible = activeQuality !== "eco" && lastPhaseIsEveningOrNight;
+    coastal.applyCoastSky(sky);
   }
 
   function animate(
@@ -923,9 +941,17 @@ export function buildThreeIslandOutdoors(
     isNight: boolean,
     reducedMotion: boolean,
   ) {
-    campfireLight.intensity = (isNight ? 2.4 : 1.1) + Math.sin(nowSec * 9.5) * 0.25;
+    const fireFlicker = Math.sin(nowSec * 9.5) * 0.25 + Math.sin(nowSec * 15.2) * 0.1;
+    campfireLight.intensity = (isNight ? 2.5 : 1.15) + fireFlicker;
+    campGlowMat.opacity = (isNight ? 0.55 : 0.2) + fireFlicker * 0.08;
     campfireFlames.forEach((fl, idx) => {
-      fl.scale.set(1, 1 + Math.sin(nowSec * (8 + idx * 3) + idx) * 0.14, 1);
+      const sway = Math.sin(nowSec * (7 + idx * 2.6) + idx) * 0.08;
+      fl.scale.set(
+        1 + Math.sin(nowSec * (6 + idx * 2) + idx) * 0.08,
+        1 + Math.sin(nowSec * (8.5 + idx * 3) + idx) * 0.18,
+        1 + Math.cos(nowSec * (6 + idx * 2) + idx) * 0.08,
+      );
+      fl.rotation.z = sway;
     });
 
     if (isNight) {
@@ -942,8 +968,7 @@ export function buildThreeIslandOutdoors(
       syncClouds();
 
       if (activeQuality !== "eco") {
-        coastal.oceanWaterTex.offset.x = (coastal.oceanWaterTex.offset.x + dt * 0.035) % 1;
-        coastal.oceanWaterTex.offset.y = (coastal.oceanWaterTex.offset.y + dt * 0.015) % 1;
+        coastal.animateCoast(nowSec, dt, activeQuality, reducedMotion);
         coastal.seaFoam.position.y = -1.33 + Math.sin(nowSec * 1.4) * 0.025;
         coastal.bangkaBoat.position.y = -1.26 + Math.sin(nowSec * 1.8) * 0.06;
         coastal.bangkaBoat.rotation.z = Math.sin(nowSec * 1.4) * 0.04;
@@ -959,8 +984,12 @@ export function buildThreeIslandOutdoors(
         koiFish.forEach((fish, idx) => {
           const ang = nowSec * (0.62 + idx * 0.18) + idx * Math.PI;
           const r = 0.88 + idx * 0.16;
-          fish.position.set(Math.cos(ang) * r, 0.2, Math.sin(ang) * r);
-          fish.rotation.y = -ang;
+          // Playful periodic koi jump arc!
+          const jumpPhase = (nowSec * 0.22 + idx * 0.5) % 1;
+          const leap = jumpPhase < 0.14 ? Math.sin((jumpPhase / 0.14) * Math.PI) * 0.34 : 0;
+          fish.position.set(Math.cos(ang) * r, 0.2 + leap, Math.sin(ang) * r);
+          fish.rotation.y = -ang + Math.sin(nowSec * 9 + idx) * 0.1;
+          fish.rotation.x = leap > 0.01 ? -Math.cos((jumpPhase / 0.14) * Math.PI) * 0.55 : 0;
         });
 
         for (let s = 0; s < 6; s += 1) {
