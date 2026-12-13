@@ -14,7 +14,7 @@ import { WorldShopInteriorHud } from "@/components/world/world-shop-interior-hud
 import type { WorldShopActionPayload } from "@/components/world/world-shop-panel";
 import { WorldStoreOverlay } from "@/components/world/world-store-overlay";
 import type { GymMinigameResult } from "@/lib/world/gym-minigames";
-import { buildDeskSlots, isShopZoneId, type NearbyInteractable } from "@/lib/world/layout";
+import { buildDeskSlots, isShopZoneId, STUDIO_OX, STUDIO_OY, type NearbyInteractable } from "@/lib/world/layout";
 import { playCoffeeBrewSfx, playCoinSplashSfx, playWorldChime } from "@/lib/world/sfx";
 import type { GymMinigameId, GymWorkoutLiveState, WorldActivePanel, WorldActivityEntry, WorldAvatarStyle, WorldCameraMode, WorldCorkboardPost, WorldEmoteId, WorldInitialData, WorldMemberSnapshot, WorldShopInteriorInfo, WorldSkyMood, WorldSoundscape, WorldZoneId } from "@/lib/world/types";
 
@@ -44,7 +44,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   );
   const initialSpawn = useMemo(() => {
     const myDesk = buildDeskSlots(initialData.members).find((d) => d.memberId === initialData.currentUserId);
-    return myDesk ? { x: myDesk.interactX, y: myDesk.interactY } : { x: 876, y: 472 };
+    return myDesk ? { x: myDesk.interactX, y: myDesk.interactY } : { x: 876 + STUDIO_OX, y: 472 + STUDIO_OY };
   }, [initialData.members, initialData.currentUserId]);
 
   const [skyMood, setSkyMood] = useState<WorldSkyMood>("live");

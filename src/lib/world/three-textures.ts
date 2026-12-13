@@ -140,7 +140,7 @@ export function createCloverMeadowTexture(
         });
       }
     },
-    { repeatX: 8, repeatY: 6, anisotropy },
+    { repeatX: 11, repeatY: 8, anisotropy },
   );
 }
 
@@ -804,7 +804,7 @@ export function createWaterRippleTexture(
         });
       }
     },
-    { repeatX: 18, repeatY: 18, anisotropy },
+    { repeatX: 24, repeatY: 24, anisotropy },
   );
 }
 
@@ -830,7 +830,7 @@ export function createBeachSandTexture(
         });
       }
     },
-    { repeatX: 12, repeatY: 10, anisotropy },
+    { repeatX: 16, repeatY: 13, anisotropy },
   );
 }
 

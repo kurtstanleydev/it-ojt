@@ -69,18 +69,22 @@ export function buildTownPlaza(
 ): TownPlazaHandles {
   const dummy = new three.Object3D();
 
-  // 1. ZERO-OVERLAP Merged Boulevards, Plaza & Split South Avenue (clears Campfire Park Meadow!)
+  // 1. ZERO-OVERLAP Spacious Merged Boulevards, Grand Plaza & Split South Avenue (clears Campfire Park Meadow!)
   const roadRects = [
-    { x1: 160, z1: 426, x2: 248, z2: 660 },
-    { x1: 1552, z1: 426, x2: 1640, z2: 660 },
-    { x1: 160, z1: 660, x2: 1640, z2: 740 },
-    { x1: 720, z1: 740, x2: 1080, z2: 940 },
-    { x1: 842, z1: 940, x2: 958, z2: 974 },
-    // West & East South Boulevards cleanly flanking the South Campfire Park Meadow (x: 768..1032)!
-    { x1: 160, z1: 990, x2: 768, z2: 1086 },
-    { x1: 1032, z1: 990, x2: 1640, z2: 1086 },
-    { x1: 448, z1: 740, x2: 520, z2: 990 },
-    { x1: 1280, z1: 740, x2: 1352, z2: 990 },
+    // North Campus Shop Drives (Moby Gym West & Seven Evelyn East)
+    { x1: 210, z1: 440, x2: 310, z2: 740 },
+    { x1: 2290, z1: 440, x2: 2390, z2: 740 },
+    // North Grand Boulevard (wide 100px main thoroughfare spanning the island)
+    { x1: 200, z1: 740, x2: 2400, z2: 840 },
+    // Central Grand Plaza surrounding the Wishing Pond + South Meadow Promenade
+    { x1: 1080, z1: 840, x2: 1520, z2: 1240 },
+    { x1: 1220, z1: 1240, x2: 1380, z2: 1340 },
+    // West & East South Boulevards cleanly flanking the South Campfire Park Meadow (x: 1090..1510)!
+    { x1: 200, z1: 1380, x2: 1090, z2: 1480 },
+    { x1: 1510, z1: 1380, x2: 2400, z2: 1480 },
+    // West & East Connector Avenues separating shops from Transit & Half-Court blocks
+    { x1: 560, z1: 840, x2: 650, z2: 1380 },
+    { x1: 1950, z1: 840, x2: 2040, z2: 1380 },
   ];
   const cobbleTex = createCobblestoneTexture(three, anisotropy);
   const roadMat = new three.MeshLambertMaterial({
@@ -100,7 +104,7 @@ export function buildTownPlaza(
   // 2. Central Circular Travertine Compass Medallion Surrounding the Wishing Pond!
   const medallionTex = createPlazaMedallionTexture(three, anisotropy);
   const plazaMedallion = new three.Mesh(
-    new three.CircleGeometry(3.45, 36),
+    new three.CircleGeometry(4.45, 36),
     new three.MeshLambertMaterial({
       map: medallionTex,
       transparent: true,
@@ -110,7 +114,7 @@ export function buildTownPlaza(
     }),
   );
   plazaMedallion.rotation.x = -Math.PI / 2;
-  plazaMedallion.position.set(to3dX(900), 0.029, to3dZ(818));
+  plazaMedallion.position.set(to3dX(1300), 0.029, to3dZ(1040));
   plazaMedallion.receiveShadow = true;
   parent.add(plazaMedallion);
 
@@ -118,24 +122,24 @@ export function buildTownPlaza(
   const curbMat = new three.MeshLambertMaterial({ color: "#D6C8B2" });
   const curbSpans: ReadonlyArray<{ x: number; z: number; w: number; d: number }> = [
     // South Boulevard outer curbs (split cleanly around Campfire Park Meadow!)
-    { x: to3dX(464), z: to3dZ(1088), w: 15.2, d: 0.24 },
-    { x: to3dX(1336), z: to3dZ(1088), w: 15.2, d: 0.24 },
-    { x: to3dX(644), z: to3dZ(988), w: 6.2, d: 0.22 },
-    { x: to3dX(1156), z: to3dZ(988), w: 6.2, d: 0.22 },
+    { x: to3dX(645), z: to3dZ(1482), w: 22.3, d: 0.24 },
+    { x: to3dX(1955), z: to3dZ(1482), w: 22.3, d: 0.24 },
+    { x: to3dX(870), z: to3dZ(1378), w: 11.0, d: 0.22 },
+    { x: to3dX(1730), z: to3dZ(1378), w: 11.0, d: 0.22 },
     // Campfire Park Meadow flanking stone borders
-    { x: to3dX(766), z: to3dZ(1038), w: 0.24, d: 2.5 },
-    { x: to3dX(1034), z: to3dZ(1038), w: 0.24, d: 2.5 },
-    // North Boulevard outer curbs (cleanly clear of Gym road, Studio porch & Seven Evelyn road)
-    { x: to3dX(504), z: to3dZ(658), w: 12.4, d: 0.22 },
-    { x: to3dX(1296), z: to3dZ(658), w: 12.4, d: 0.22 },
+    { x: to3dX(1088), z: to3dZ(1430), w: 0.24, d: 2.6 },
+    { x: to3dX(1512), z: to3dZ(1430), w: 0.24, d: 2.6 },
+    // North Grand Boulevard outer curbs (clear of Gym Drive, Studio Porch & Seven Evelyn Drive)
+    { x: to3dX(730), z: to3dZ(738), w: 21.0, d: 0.22 },
+    { x: to3dX(1870), z: to3dZ(738), w: 21.0, d: 0.22 },
     // West & East connector avenue curbs
-    { x: to3dX(446), z: to3dZ(865), w: 0.22, d: 6.1 },
-    { x: to3dX(522), z: to3dZ(865), w: 0.22, d: 6.1 },
-    { x: to3dX(1278), z: to3dZ(865), w: 0.22, d: 6.1 },
-    { x: to3dX(1354), z: to3dZ(865), w: 0.22, d: 6.1 },
-    // Central Plaza left & right stone borders
-    { x: to3dX(718), z: to3dZ(840), w: 0.24, d: 5.0 },
-    { x: to3dX(1082), z: to3dZ(840), w: 0.24, d: 5.0 },
+    { x: to3dX(558), z: to3dZ(1110), w: 0.22, d: 13.4 },
+    { x: to3dX(652), z: to3dZ(1110), w: 0.22, d: 13.4 },
+    { x: to3dX(1948), z: to3dZ(1110), w: 0.22, d: 13.4 },
+    { x: to3dX(2042), z: to3dZ(1110), w: 0.22, d: 13.4 },
+    // Central Grand Plaza left & right stone borders
+    { x: to3dX(1078), z: to3dZ(1040), w: 0.24, d: 10.0 },
+    { x: to3dX(1522), z: to3dZ(1040), w: 0.24, d: 10.0 },
   ];
   const curbInst = new three.InstancedMesh(new three.BoxGeometry(1, 0.055, 1), curbMat, curbSpans.length);
   curbInst.receiveShadow = true;
@@ -151,16 +155,16 @@ export function buildTownPlaza(
 
   // Dashed Yellow Road Centerlines along North Blvd, South Boulevards & Connector Avenues (1 InstancedMesh!)
   const dashCoords: Array<[number, number, boolean]> = [];
-  for (let x = 280; x <= 780; x += 66) dashCoords.push([to3dX(x), to3dZ(700), false]);
-  for (let x = 1020; x <= 1520; x += 66) dashCoords.push([to3dX(x), to3dZ(700), false]);
-  for (let x = 360; x <= 710; x += 66) dashCoords.push([to3dX(x), to3dZ(1038), false]);
-  for (let x = 1090; x <= 1440; x += 66) dashCoords.push([to3dX(x), to3dZ(1038), false]);
-  for (let y = 780; y <= 950; y += 56) {
-    dashCoords.push([to3dX(484), to3dZ(y), true]);
-    dashCoords.push([to3dX(1316), to3dZ(y), true]);
+  for (let x = 360; x <= 1160; x += 84) dashCoords.push([to3dX(x), to3dZ(790), false]);
+  for (let x = 1440; x <= 2240; x += 84) dashCoords.push([to3dX(x), to3dZ(790), false]);
+  for (let x = 440; x <= 1020; x += 84) dashCoords.push([to3dX(x), to3dZ(1430), false]);
+  for (let x = 1580; x <= 2160; x += 84) dashCoords.push([to3dX(x), to3dZ(1430), false]);
+  for (let y = 900; y <= 1330; y += 72) {
+    dashCoords.push([to3dX(605), to3dZ(y), true]);
+    dashCoords.push([to3dX(1995), to3dZ(y), true]);
   }
   const dashInst = new three.InstancedMesh(
-    new three.BoxGeometry(0.92, 0.01, 0.11),
+    new three.BoxGeometry(1.05, 0.01, 0.12),
     new three.MeshLambertMaterial({ color: "#FACC15" }),
     dashCoords.length,
   );
@@ -178,22 +182,22 @@ export function buildTownPlaza(
   const crossStripeCoords: Array<[number, number, boolean]> = [];
   // Studio south avenue crosswalk
   for (let i = -2; i <= 2; i += 1) {
-    crossStripeCoords.push([to3dX(900 + i * 26), to3dZ(698), true]);
+    crossStripeCoords.push([to3dX(1300 + i * 28), to3dZ(790), true]);
   }
   // Jabili & Starsbak front boulevard crossings
-  for (const sx of [280, 1520]) {
+  for (const sx of [330, 2270]) {
     for (let i = -2; i <= 2; i += 1) {
-      crossStripeCoords.push([to3dX(sx + i * 22), to3dZ(1038), true]);
+      crossStripeCoords.push([to3dX(sx + i * 24), to3dZ(1430), true]);
     }
   }
   // Moby Gym & Seven Evelyn boulevard approach crossings
-  for (const sx of [204, 1596]) {
+  for (const sx of [260, 2340]) {
     for (let i = -1; i <= 1; i += 1) {
-      crossStripeCoords.push([to3dX(sx + i * 24), to3dZ(698), true]);
+      crossStripeCoords.push([to3dX(sx + i * 26), to3dZ(790), true]);
     }
   }
   const crossInst = new three.InstancedMesh(
-    new three.BoxGeometry(0.32, 0.012, 1.38),
+    new three.BoxGeometry(0.36, 0.012, 1.72),
     new three.MeshLambertMaterial({ color: "#F7F2E8" }),
     crossStripeCoords.length,
   );
@@ -207,10 +211,10 @@ export function buildTownPlaza(
   crossInst.instanceMatrix.needsUpdate = true;
   balancedGroup.add(crossInst);
 
-  // 4. Upgraded Painted Directional Town Signpost at (734, 754) (exact hitbox match!)
+  // 4. Upgraded Painted Directional Town Signpost at (1096, 906) (exact hitbox match!)
   const benchMat = new three.MeshLambertMaterial({ color: "#A97449" });
   const signPost = new three.Group();
-  signPost.position.set(to3dX(734), 0, to3dZ(754));
+  signPost.position.set(to3dX(1096), 0, to3dZ(906));
   const spPole = new three.Mesh(new three.CylinderGeometry(0.078, 0.1, 2.02, 9), benchMat);
   spPole.position.y = 1.01;
   spPole.castShadow = true;
@@ -236,16 +240,16 @@ export function buildTownPlaza(
 
   // 5. Layered Distant Rolling Tropical Neighbor Islands + Misty Mountain Ridge!
   const hillSpecs: ReadonlyArray<[number, number, number, number, string]> = [
-    [-46, -34, 18, 5.4, "#69B375"],
-    [-18, -42, 22, 7.0, "#5FA86D"],
-    [22, -40, 20, 6.2, "#65B072"],
-    [48, -30, 16, 4.8, "#6BB578"],
-    [-54, 8, 15, 4.4, "#69B375"],
-    [54, 14, 16, 4.5, "#65B072"],
+    [-62, -48, 22, 6.4, "#69B375"],
+    [-24, -56, 26, 8.2, "#5FA86D"],
+    [28, -54, 24, 7.2, "#65B072"],
+    [64, -44, 20, 5.8, "#6BB578"],
+    [-72, 12, 18, 5.2, "#69B375"],
+    [72, 18, 19, 5.4, "#65B072"],
     // Deeper misty blue-green horizon mountain silhouettes
-    [-34, -56, 28, 10.5, "#5B948F"],
-    [6, -60, 32, 12.2, "#548C8A"],
-    [40, -52, 26, 9.6, "#5E9892"],
+    [-46, -74, 34, 12.5, "#5B948F"],
+    [8, -78, 38, 14.2, "#548C8A"],
+    [52, -70, 32, 11.4, "#5E9892"],
   ];
   const hillInst = new three.InstancedMesh(
     new three.SphereGeometry(1, 14, 9),
@@ -264,18 +268,18 @@ export function buildTownPlaza(
   if (hillInst.instanceColor) hillInst.instanceColor.needsUpdate = true;
   parent.add(hillInst);
 
-  // 6. Expanded Stylized Manila / BGC Horizon Skyline (12 Towers, Stepped Crowns, Spires & Beacons!)
+  // 6. Expanded Stylized Manila / BGC Horizon Skyline (10 Towers, Stepped Crowns, Spires & Beacons!)
   const towers: ReadonlyArray<{ x: number; z: number; w: number; h: number; spire?: boolean; tint: string }> = [
-    { x: -24.5, z: -26.5, w: 2.6, h: 6.4, tint: "#485C80" },
-    { x: -19.5, z: -28.0, w: 3.1, h: 8.8, tint: "#3E5073" },
-    { x: -14.2, z: -25.0, w: 3.0, h: 7.8, tint: "#4B6084" },
-    { x: -9.0, z: -27.5, w: 3.5, h: 11.4, spire: true, tint: "#37496B" },
-    { x: -3.5, z: -25.5, w: 2.8, h: 7.2, tint: "#495D82" },
-    { x: 2.2, z: -28.5, w: 3.8, h: 12.6, spire: true, tint: "#354668" },
-    { x: 7.4, z: -26.0, w: 3.1, h: 9.2, tint: "#44587C" },
-    { x: 12.6, z: -27.5, w: 3.3, h: 10.2, spire: true, tint: "#3B4D70" },
-    { x: 17.8, z: -25.0, w: 2.9, h: 7.6, tint: "#4A5E82" },
-    { x: 22.8, z: -26.8, w: 2.6, h: 6.2, tint: "#415477" },
+    { x: -33.5, z: -40.5, w: 3.1, h: 7.4, tint: "#485C80" },
+    { x: -26.5, z: -42.5, w: 3.6, h: 10.2, tint: "#3E5073" },
+    { x: -19.2, z: -39.0, w: 3.4, h: 8.8, tint: "#4B6084" },
+    { x: -12.0, z: -41.8, w: 4.0, h: 13.0, spire: true, tint: "#37496B" },
+    { x: -4.5, z: -39.5, w: 3.2, h: 8.4, tint: "#495D82" },
+    { x: 3.2, z: -43.0, w: 4.4, h: 14.4, spire: true, tint: "#354668" },
+    { x: 10.2, z: -40.0, w: 3.5, h: 10.6, tint: "#44587C" },
+    { x: 17.4, z: -41.8, w: 3.8, h: 11.8, spire: true, tint: "#3B4D70" },
+    { x: 24.4, z: -39.0, w: 3.3, h: 8.8, tint: "#4A5E82" },
+    { x: 31.2, z: -41.0, w: 3.0, h: 7.2, tint: "#415477" },
   ];
   const towerInst = new three.InstancedMesh(
     new three.BoxGeometry(1, 1, 2.4),

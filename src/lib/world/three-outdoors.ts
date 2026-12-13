@@ -1,5 +1,11 @@
 import type * as THREE from "three";
-import { PORCH_FLOOR_Y } from "@/lib/world/layout";
+import {
+  CAMPFIRE_POS,
+  PORCH_FLOOR_Y,
+  STUDIO_OX,
+  STUDIO_OY,
+  WISHING_POND_POS,
+} from "@/lib/world/layout";
 import { buildCoastalLandmarks } from "@/lib/world/outdoors/coastal-landmarks";
 import { buildTownDistricts } from "@/lib/world/outdoors/town-districts";
 import { buildTownPlaza } from "@/lib/world/outdoors/town-plaza";
@@ -69,7 +75,7 @@ export function buildThreeIslandOutdoors(
     new three.BoxGeometry(7.1, PORCH_FLOOR_Y, 1.75),
     new three.MeshLambertMaterial({ color: "#C89362" }),
   );
-  porch.position.set(to3dX(900), PORCH_FLOOR_Y * 0.5, to3dZ(626));
+  porch.position.set(to3dX(900 + STUDIO_OX), PORCH_FLOOR_Y * 0.5, to3dZ(626 + STUDIO_OY));
   porch.receiveShadow = true;
   porch.userData.isFloor = true;
   parent.add(porch);
@@ -86,8 +92,8 @@ export function buildThreeIslandOutdoors(
   const benchSlatGeo = new three.BoxGeometry(1.78, 0.16, 0.07);
   const benchArmGeo = new three.BoxGeometry(0.08, 0.07, 0.5);
   for (const [bx, bz, rot] of [
-    [to3dX(755), to3dZ(820), Math.PI / 2],
-    [to3dX(1045), to3dZ(820), -Math.PI / 2],
+    [to3dX(1115), to3dZ(WISHING_POND_POS.y), Math.PI / 2],
+    [to3dX(1485), to3dZ(WISHING_POND_POS.y), -Math.PI / 2],
   ] as const) {
     const bg = new three.Group();
     bg.position.set(bx, 0, bz);
@@ -114,8 +120,8 @@ export function buildThreeIslandOutdoors(
     parent.add(bg);
   }
 
-  const mailboxX = to3dX(1042);
-  const mailboxZ = to3dZ(634);
+  const mailboxX = to3dX(1042 + STUDIO_OX);
+  const mailboxZ = to3dZ(634 + STUDIO_OY);
   const mailbox = new three.Group();
   mailbox.position.set(mailboxX, 0, mailboxZ);
   const mbPost = new three.Mesh(new three.CylinderGeometry(0.06, 0.075, 1.15, 8), benchMat);
@@ -155,22 +161,35 @@ export function buildThreeIslandOutdoors(
   parent.add(mailboxProxy);
   interactables.push(mailboxProxy);
 
-  // 4. Branched ACNH Fruit & Leaf Trees (InstancedMesh — 5 draw calls for all 14 lush trees!)
+  // 4. Branched ACNH Fruit & Leaf Trees (InstancedMesh — still 5 draw calls for all 22 lush perimeter trees!)
   const treeCoords: ReadonlyArray<{ x: number; z: number; scale: number; fruit: boolean }> = [
-    { x: -24.5, z: -15.0, scale: 1.15, fruit: true },
-    { x: -25.2, z: -5.5, scale: 1.05, fruit: false },
-    { x: -24.8, z: 5.5, scale: 1.1, fruit: true },
-    { x: -23.5, z: 14.5, scale: 1.02, fruit: false },
-    { x: 24.5, z: -15.0, scale: 1.12, fruit: true },
-    { x: 25.2, z: -5.5, scale: 1.0, fruit: false },
-    { x: 24.8, z: 5.5, scale: 1.08, fruit: true },
-    { x: 23.5, z: 14.5, scale: 1.04, fruit: false },
-    { x: -12.2, z: 16.0, scale: 1.06, fruit: true },
-    { x: 12.2, z: 16.0, scale: 1.06, fruit: true },
-    { x: -16.5, z: -16.5, scale: 1.14, fruit: false },
-    { x: 16.5, z: -16.5, scale: 1.12, fruit: true },
-    { x: -7.5, z: -16.8, scale: 1.04, fruit: true },
-    { x: 7.5, z: -16.8, scale: 1.06, fruit: false },
+    // West cliff tree line
+    { x: -35.2, z: -22.5, scale: 1.18, fruit: true },
+    { x: -35.8, z: -12.0, scale: 1.08, fruit: false },
+    { x: -35.6, z: -1.5, scale: 1.12, fruit: true },
+    { x: -35.8, z: 9.5, scale: 1.06, fruit: false },
+    { x: -34.5, z: 21.0, scale: 1.1, fruit: true },
+    // East cliff tree line
+    { x: 35.2, z: -22.5, scale: 1.15, fruit: true },
+    { x: 35.8, z: -12.0, scale: 1.05, fruit: false },
+    { x: 35.6, z: -1.5, scale: 1.1, fruit: true },
+    { x: 35.8, z: 9.5, scale: 1.08, fruit: false },
+    { x: 34.5, z: 21.0, scale: 1.06, fruit: true },
+    // North meadow backdrop trees
+    { x: -25.0, z: -25.2, scale: 1.16, fruit: false },
+    { x: -13.5, z: -25.5, scale: 1.08, fruit: true },
+    { x: 0.0, z: -25.6, scale: 1.12, fruit: false },
+    { x: 13.5, z: -25.5, scale: 1.1, fruit: true },
+    { x: 25.0, z: -25.2, scale: 1.14, fruit: false },
+    // South coastal lawn flanking trees (clear of boardwalks & campfire)
+    { x: -25.5, z: 24.5, scale: 1.08, fruit: true },
+    { x: -11.5, z: 24.8, scale: 1.04, fruit: false },
+    { x: 11.5, z: 24.8, scale: 1.06, fruit: true },
+    { x: 25.5, z: 24.5, scale: 1.1, fruit: false },
+    // Scenic interior campus grove accents (cleanly in wide lawn margins)
+    { x: -17.5, z: -18.5, scale: 1.0, fruit: true },
+    { x: 17.5, z: -18.5, scale: 1.02, fruit: false },
+    { x: 0.0, z: 25.2, scale: 1.08, fruit: true },
   ];
 
   const barkTex = createBarkTexture(three, anisotropy);
@@ -304,15 +323,16 @@ export function buildThreeIslandOutdoors(
   if (fruitInst.instanceColor) fruitInst.instanceColor.needsUpdate = true;
   parent.add(trunkInst, branchInst, treeAoInst, canopyInst, fruitInst);
 
-  // 5. Lush Multi-Petal ACNH Flower Beds (32 vibrant blooms in 3 draw calls!)
+  // 5. Lush Multi-Petal ACNH Flower Beds (36 vibrant blooms in 3 draw calls!)
   const flowerSpots: ReadonlyArray<[number, number]> = [
-    [620, 622], [648, 634], [674, 620], [1126, 622], [1152, 634], [1180, 620],
-    [665, 956], [692, 972], [1108, 956], [1135, 972],
-    [555, 790], [575, 816], [560, 845], [1225, 790], [1245, 816], [1230, 845],
-    [332, 540], [356, 560], [1444, 540], [1468, 560],
-    [760, 1132], [790, 1142], [1010, 1132], [1040, 1142],
-    [590, 920], [615, 938], [1185, 920], [1210, 938],
-    [360, 770], [385, 792], [1415, 770], [1440, 792],
+    [1020, 672], [1048, 684], [1074, 670], [1526, 672], [1552, 684], [1580, 670],
+    [1040, 1290], [1068, 1308], [1532, 1290], [1560, 1308],
+    [685, 920], [705, 950], [690, 1180], [1895, 920], [1915, 950], [1900, 1180],
+    [435, 520], [460, 545], [2060, 520], [2088, 545],
+    [1140, 1570], [1172, 1585], [1428, 1570], [1460, 1585],
+    [740, 1320], [770, 1336], [1830, 1320], [1860, 1336],
+    [475, 910], [500, 935], [2100, 910], [2125, 935],
+    [520, 1545], [552, 1558], [2048, 1545], [2080, 1558],
   ];
   const flowerPalette = [
     new three.Color("#FB7185"),
@@ -372,7 +392,7 @@ export function buildThreeIslandOutdoors(
   const fencePostXs = [
     415, 455, 495, 535, 575, 615, 655, 695,
     1105, 1145, 1185, 1225, 1265, 1305, 1345, 1385,
-  ];
+  ].map((x) => x + STUDIO_OX);
   const whiteFenceMat = new three.MeshLambertMaterial({ color: "#FFFDF9" });
   const fencePostInst = new three.InstancedMesh(
     new three.BoxGeometry(0.12, 0.74, 0.12),
@@ -381,7 +401,7 @@ export function buildThreeIslandOutdoors(
   );
   fencePostInst.castShadow = true;
   fencePostXs.forEach((fx, idx) => {
-    dummy.position.set(to3dX(fx), 0.37, to3dZ(636));
+    dummy.position.set(to3dX(fx), 0.37, to3dZ(636 + STUDIO_OY));
     dummy.rotation.set(0, 0, 0);
     dummy.scale.setScalar(1);
     dummy.updateMatrix();
@@ -395,13 +415,13 @@ export function buildThreeIslandOutdoors(
     4,
   );
   const railSpots: ReadonlyArray<[number, number]> = [
-    [to3dX(555), 0.24],
-    [to3dX(555), 0.54],
-    [to3dX(1245), 0.24],
-    [to3dX(1245), 0.54],
+    [to3dX(555 + STUDIO_OX), 0.24],
+    [to3dX(555 + STUDIO_OX), 0.54],
+    [to3dX(1245 + STUDIO_OX), 0.24],
+    [to3dX(1245 + STUDIO_OX), 0.54],
   ];
   railSpots.forEach(([rx, ry], idx) => {
-    dummy.position.set(rx, ry, to3dZ(636));
+    dummy.position.set(rx, ry, to3dZ(636 + STUDIO_OY));
     dummy.rotation.set(0, 0, 0);
     dummy.scale.setScalar(1);
     dummy.updateMatrix();
@@ -411,9 +431,9 @@ export function buildThreeIslandOutdoors(
   parent.add(fencePostInst, fenceRailInst);
 
   const coastBushes: ReadonlyArray<[number, number, number]> = [
-    [-26.5, -18.2, 1.15], [-21.0, -18.5, 0.95], [21.0, -18.5, 1.0], [26.5, -18.2, 1.1],
-    [-26.8, 17.5, 1.1], [-19.0, 18.2, 0.95], [19.0, 18.2, 0.95], [26.8, 17.5, 1.15],
-    [-27.2, 0.5, 1.05], [27.2, 0.5, 1.05],
+    [-37.5, -26.8, 1.2], [-29.0, -27.2, 1.0], [29.0, -27.2, 1.05], [37.5, -26.8, 1.18],
+    [-37.8, 26.2, 1.15], [-26.5, 27.0, 1.0], [26.5, 27.0, 1.0], [37.8, 26.2, 1.2],
+    [-38.2, 0.5, 1.1], [38.2, 0.5, 1.1], [-38.0, -13.0, 1.0], [38.0, -13.0, 1.0],
   ];
   const coastBushInst = new three.InstancedMesh(
     new three.SphereGeometry(0.66, 10, 8),
@@ -431,16 +451,20 @@ export function buildThreeIslandOutdoors(
   coastBushInst.instanceMatrix.needsUpdate = true;
   parent.add(coastBushInst);
 
-  // 6. Ornate Cast-Iron Vintage Street Lamps (5 InstancedMeshes for all 8 lamps!)
+  // 6. Ornate Cast-Iron Vintage Street Lamps (5 InstancedMeshes for all 12 lamps!)
   const lanternCoords: ReadonlyArray<[number, number]> = [
-    [to3dX(698), to3dZ(650)],
-    [to3dX(1102), to3dZ(650)],
-    [to3dX(430), to3dZ(650)],
-    [to3dX(1370), to3dZ(650)],
-    [to3dX(690), to3dZ(940)],
-    [to3dX(1110), to3dZ(940)],
-    [to3dX(535), to3dZ(982)],
-    [to3dX(1265), to3dZ(982)],
+    [to3dX(460), to3dZ(724)],
+    [to3dX(760), to3dZ(724)],
+    [to3dX(1080), to3dZ(724)],
+    [to3dX(1520), to3dZ(724)],
+    [to3dX(1840), to3dZ(724)],
+    [to3dX(2140), to3dZ(724)],
+    [to3dX(460), to3dZ(1364)],
+    [to3dX(760), to3dZ(1364)],
+    [to3dX(1055), to3dZ(1364)],
+    [to3dX(1545), to3dZ(1364)],
+    [to3dX(1840), to3dZ(1364)],
+    [to3dX(2140), to3dZ(1364)],
   ];
   const lampBaseInst = new three.InstancedMesh(
     new three.CylinderGeometry(0.14, 0.2, 0.32, 8),
@@ -522,8 +546,8 @@ export function buildThreeIslandOutdoors(
 
   // 7. Baroque Wishing Pond Fountain + Multi-Petal Lotus + Animated Swimming Koi Fish!
   const pondGroup = new three.Group();
-  const pondX = to3dX(900);
-  const pondZ = to3dZ(818);
+  const pondX = to3dX(WISHING_POND_POS.x);
+  const pondZ = to3dZ(WISHING_POND_POS.y);
   pondGroup.position.set(pondX, 0, pondZ);
 
   const stoneMat = new three.MeshLambertMaterial({ color: "#E5DFD5" });
@@ -645,8 +669,8 @@ export function buildThreeIslandOutdoors(
 
   // 8. South Park Campfire Hangout (Ember Bed + 3-Layer Flames + Rising Sparks + Stump Seats!)
   const campGroup = new three.Group();
-  const campX = to3dX(900);
-  const campZ = to3dZ(1050);
+  const campX = to3dX(CAMPFIRE_POS.x);
+  const campZ = to3dZ(CAMPFIRE_POS.y);
   campGroup.position.set(campX, 0, campZ);
 
   const pitRockInst = new three.InstancedMesh(
@@ -746,13 +770,13 @@ export function buildThreeIslandOutdoors(
 
   // 9. Sky Dome, Sun/Moon, Fluffy Multi-Puff Clouds, Fireflies, Petals & Butterflies!
   const skyDome = new three.Mesh(
-    new three.SphereGeometry(95, 18, 12),
+    new three.SphereGeometry(135, 18, 12),
     new three.MeshBasicMaterial({ side: three.BackSide, fog: false }),
   );
   parent.add(skyDome);
 
   const celestialOrb = new three.Mesh(
-    new three.SphereGeometry(2.8, 14, 14),
+    new three.SphereGeometry(3.4, 14, 14),
     new three.MeshBasicMaterial({ color: "#FFF7C2", fog: false }),
   );
   parent.add(celestialOrb);
@@ -763,7 +787,7 @@ export function buildThreeIslandOutdoors(
     "rgba(255, 245, 200, 0)",
   );
   const celestialHalo = new three.Mesh(
-    new three.PlaneGeometry(16, 16),
+    new three.PlaneGeometry(20, 20),
     new three.MeshBasicMaterial({
       map: haloTex,
       transparent: true,
@@ -776,10 +800,10 @@ export function buildThreeIslandOutdoors(
   parent.add(celestialHalo);
 
   const cloudBases = Array.from({ length: 6 }, (_, c) => ({
-    x: -32 + c * 13,
-    y: 13.5 + (c % 2) * 2.2,
-    z: -22 - (c % 3) * 4.5,
-    speed: 0.35 + c * 0.07,
+    x: -44 + c * 18,
+    y: 16.0 + (c % 2) * 2.5,
+    z: -32 - (c % 3) * 6.0,
+    speed: 0.4 + c * 0.08,
   }));
   const cloudPuffs: ReadonlyArray<[number, number, number]> = [
     [-1.25, -0.05, 0.95],
@@ -798,9 +822,9 @@ export function buildThreeIslandOutdoors(
   const fireflyData = Array.from({ length: ambientCount }, (_, i) => {
     const a = (Math.PI * 2 * i) / ambientCount;
     return {
-      baseX: Math.cos(a) * (15 + (i % 5) * 2.1),
+      baseX: Math.cos(a) * (20 + (i % 5) * 3.1),
       baseY: 0.8 + (i % 4) * 0.5,
-      baseZ: Math.sin(a) * (10.5 + (i % 4) * 1.8),
+      baseZ: Math.sin(a) * (14.5 + (i % 4) * 2.4),
       phase: i * 1.3,
     };
   });
@@ -813,9 +837,9 @@ export function buildThreeIslandOutdoors(
   parent.add(fireflyInst);
 
   const petalData = Array.from({ length: ambientCount }, (_, i) => ({
-    x: -22 + ((i * 2.4) % 44),
+    x: -32 + ((i * 3.4) % 64),
     y: 1.5 + (i % 6) * 1.1,
-    z: -10 + ((i * 3.1) % 24),
+    z: -16 + ((i * 4.1) % 36),
     vx: 0.45 + (i % 3) * 0.14,
     vy: -0.32 - (i % 2) * 0.1,
     vz: 0.18,
@@ -925,10 +949,10 @@ export function buildThreeIslandOutdoors(
 
     const orbMat = celestialOrb.material as THREE.MeshBasicMaterial;
     orbMat.color.set(sky.isNight ? "#F8FAFC" : "#FEF08A");
-    const orbX = sky.sunPos[0] * 2.2;
-    const orbY = Math.max(15, sky.sunPos[1] * 1.4);
-    celestialOrb.position.set(orbX, orbY, -48);
-    celestialHalo.position.set(orbX, orbY, -47.5);
+    const orbX = sky.sunPos[0] * 2.8;
+    const orbY = Math.max(18, sky.sunPos[1] * 1.6);
+    celestialOrb.position.set(orbX, orbY, -68);
+    celestialHalo.position.set(orbX, orbY, -67.5);
     (celestialHalo.material as THREE.MeshBasicMaterial).opacity = sky.isNight ? 0.55 : 0.75;
 
     lanternBulbMat.emissiveIntensity = sky.isNight
@@ -977,7 +1001,7 @@ export function buildThreeIslandOutdoors(
     if (!reducedMotion) {
       for (const c of cloudBases) {
         c.x += c.speed * dt;
-        if (c.x > 44) c.x = -44;
+        if (c.x > 60) c.x = -60;
       }
       syncClouds();
 
@@ -987,8 +1011,8 @@ export function buildThreeIslandOutdoors(
         coastal.bangkaBoat.position.y = -1.26 + Math.sin(nowSec * 1.8) * 0.06;
         coastal.bangkaBoat.rotation.z = Math.sin(nowSec * 1.4) * 0.04;
 
-        coastal.sailBoat.position.x += dt * 0.45;
-        if (coastal.sailBoat.position.x > 42) coastal.sailBoat.position.x = -42;
+        coastal.sailBoat.position.x += dt * 0.5;
+        if (coastal.sailBoat.position.x > 58) coastal.sailBoat.position.x = -58;
         coastal.sailBoat.position.y = -1.24 + Math.sin(nowSec * 1.5) * 0.05;
 
         if (coastal.lighthouseBeaconPivot.visible) {
@@ -1071,7 +1095,7 @@ export function buildThreeIslandOutdoors(
         pt.ry += dt * 1.1;
         if (pt.y < 0.2) {
           pt.y = 7.5;
-          pt.x = -24 + ((i * 3.7 + nowSec * 4) % 48);
+          pt.x = -34 + ((i * 4.7 + nowSec * 4) % 68);
         }
         dummy.position.set(pt.x, pt.y, pt.z);
         dummy.rotation.set(pt.rx, pt.ry, 0);

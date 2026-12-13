@@ -5,6 +5,7 @@ import {
   addStorefrontBay,
   type ShopBuildContext,
 } from "@/lib/world/exteriors/shop-exterior-kit";
+import { SHOP_CENTERS } from "@/lib/world/layout";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import {
   createChalkboardTexture,
@@ -32,8 +33,8 @@ export function buildStarsbakExterior(ctx: ShopBuildContext): void {
     addPorchGlowPool,
   } = ctx;
 
-  const sbX = to3dX(1520);
-  const sbZ = to3dZ(860);
+  const sbX = to3dX(SHOP_CENTERS.starsbak.x);
+  const sbZ = to3dZ(SHOP_CENTERS.starsbak.y);
   const starsbak = new three.Group();
   starsbak.position.set(sbX, 0, sbZ);
 

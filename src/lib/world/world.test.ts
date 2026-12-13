@@ -61,6 +61,7 @@ import {
 } from "@/lib/world/interiors/starsbak";
 import {
   AVATAR_RADIUS,
+  BASKETBALL_COURT_POS,
   buildDeskSlots,
   buildStaticColliders,
   buildWorldHitboxGrid,
@@ -73,15 +74,23 @@ import {
   JABILI_INTERIOR_BOUNDS,
   MOBY_GYM_INTERIOR_BOUNDS,
   OFFICE_FLOOR_Y,
+  OFFICE_TOP,
   pickOjtFortune,
   resolveAvatarMovement,
   resolveInteriorMovement,
   SEVEN_EVELYN_INTERIOR_BOUNDS,
+  SHOP_CENTERS,
   SHOP_INTERIOR_BOUNDS,
   SHOP_INTERIOR_WORLD_BOUNDS,
   STARSBAK_INTERIOR_BOUNDS,
   STUDIO_LOUNGE_UNSEAT,
+  STUDIO_OX,
+  STUDIO_OY,
   toInteriorWorldBounds,
+  TOWN_CENTER_X,
+  WISHING_POND_POS,
+  WORLD_HEIGHT,
+  WORLD_WIDTH,
   WORLD_ZONES,
 } from "@/lib/world/layout";
 import { getSkyPalette, resolveSkyPhaseFromHour } from "@/lib/world/sky";
@@ -144,9 +153,9 @@ describe("world desk tiers & layout", () => {
     const colliders = buildStaticColliders(desks);
 
     // Pushing into cottage north wall clamps cleanly outside collider
-    const clampedTop = resolveAvatarMovement(700, 130, 12, -50, colliders);
-    expect(clampedTop.x).toBe(712);
-    expect(clampedTop.y).toBeGreaterThanOrEqual(120);
+    const clampedTop = resolveAvatarMovement(700 + STUDIO_OX, OFFICE_TOP + 20, 12, -50, colliders);
+    expect(clampedTop.x).toBe(712 + STUDIO_OX);
+    expect(clampedTop.y).toBeGreaterThanOrEqual(OFFICE_TOP + 10);
 
     // Pushing directly into desk 0 blocks Y while allowing X slide (and stays clear of desk edge)
     const desk0 = desks[0]!;
@@ -180,11 +189,17 @@ describe("world desk tiers & layout", () => {
       ).toBe(false);
     }
 
-    // Smooth curved deflection around circular Wishing Pond at (900, 818), r = 74
-    const pondSlide = resolveAvatarMovement(940, 728, -5, 25, grid);
-    expect(Math.hypot(pondSlide.x - 900, pondSlide.y - 818)).toBeGreaterThanOrEqual(
-      74 + AVATAR_RADIUS - 0.5,
+    // Smooth curved deflection around circular Wishing Pond at WISHING_POND_POS, r = 74
+    const pondSlide = resolveAvatarMovement(
+      WISHING_POND_POS.x + 40,
+      WISHING_POND_POS.y - 90,
+      -5,
+      25,
+      grid,
     );
+    expect(
+      Math.hypot(pondSlide.x - WISHING_POND_POS.x, pondSlide.y - WISHING_POND_POS.y),
+    ).toBeGreaterThanOrEqual(74 + AVATAR_RADIUS - 0.5);
 
     // Iterative depenetration: avatar trapped inside an interior obstacle gets cleanly ejected!
     const rackGrid = new SpatialHitboxGrid(
@@ -243,18 +258,20 @@ describe("world Manila sky phases", () => {
   });
 
   it("round-trips 2D logical coordinates to 3D meters cleanly, walks out to plaza, and computes ground height", () => {
-    expect(from3dX(to3dX(900))).toBeCloseTo(900, 4);
-    expect(from3dZ(to3dZ(620))).toBeCloseTo(620, 4);
+    expect(WORLD_WIDTH).toBe(2600);
+    expect(WORLD_HEIGHT).toBe(1840);
+    expect(from3dX(to3dX(TOWN_CENTER_X))).toBeCloseTo(TOWN_CENTER_X, 4);
+    expect(from3dZ(to3dZ(920))).toBeCloseTo(920, 4);
     expect(pickOjtFortune(0).length).toBeGreaterThan(10);
 
     // Ground height cleanly matches indoor cottage deck vs outdoor grass
-    expect(getGroundElevation(900, 300)).toBe(OFFICE_FLOOR_Y);
-    expect(getGroundElevation(900, 900)).toBe(GROUND_Y);
+    expect(getGroundElevation(TOWN_CENTER_X, 300 + STUDIO_OY)).toBe(OFFICE_FLOOR_Y);
+    expect(getGroundElevation(TOWN_CENTER_X, 1100)).toBe(GROUND_Y);
 
-    // Central south doorway (x=900) allows walking smoothly from cottage out to the plaza!
+    // Central south doorway (TOWN_CENTER_X) allows walking smoothly from cottage out to the plaza!
     const colliders = buildStaticColliders(buildDeskSlots([makeMember("u1", 100)]));
-    const steppedOut = resolveAvatarMovement(900, 575, 0, 35, colliders);
-    expect(steppedOut.y).toBe(610);
+    const steppedOut = resolveAvatarMovement(TOWN_CENTER_X, 575 + STUDIO_OY, 0, 35, colliders);
+    expect(steppedOut.y).toBe(610 + STUDIO_OY);
 
     // All 4 town landmarks and utility zones exist in WORLD_ZONES
     const ids = new Set(WORLD_ZONES.map((z) => z.id));
@@ -789,15 +806,15 @@ describe("world Manila sky phases", () => {
       ).toBe(false);
     }
 
-    // Walking straight from Studio doorway down to the Wishing Pond approach & along South Boulevard is clear
-    const studioWalk = resolveAvatarMovement(900, 610, 0, 100, grid);
-    expect(studioWalk.y).toBeCloseTo(710, 1);
+    // Walking straight from Studio doorway down across North Grand Boulevard to Wishing Plaza is clear
+    const studioWalk = resolveAvatarMovement(TOWN_CENTER_X, 660, 0, 220, grid);
+    expect(studioWalk.y).toBeCloseTo(880, 1);
 
-    // Walking across South Boulevard in front of Jabili (x=280) and Starsbak (x=1520) is unobstructed
-    const jabPass = resolveAvatarMovement(220, 1040, 120, 0, grid);
-    expect(jabPass.x).toBeCloseTo(340, 1);
-    const sbPass = resolveAvatarMovement(1460, 1040, 120, 0, grid);
-    expect(sbPass.x).toBeCloseTo(1580, 1);
+    // Walking across South Boulevard in front of Jabili and Starsbak is unobstructed
+    const jabPass = resolveAvatarMovement(SHOP_CENTERS.jabili.x - 80, 1430, 160, 0, grid);
+    expect(jabPass.x).toBeCloseTo(SHOP_CENTERS.jabili.x + 80, 1);
+    const sbPass = resolveAvatarMovement(SHOP_CENTERS.starsbak.x - 80, 1430, 160, 0, grid);
+    expect(sbPass.x).toBeCloseTo(SHOP_CENTERS.starsbak.x + 80, 1);
   });
 
   it("organizes the 7-OJT studio symmetrically with clear entrance, cross-aisle, north promenade, and lounge paths", () => {
@@ -805,30 +822,31 @@ describe("world Manila sky phases", () => {
     const desks = buildDeskSlots(sevenTeam);
     expect(desks).toHaveLength(7);
 
-    // North Engineering Row (3 desks) & Front Twin Pods (2 West + 2 East) are bilaterally symmetric around x = 876
+    // North Engineering Row (3 desks) & Front Twin Pods (2 West + 2 East) are bilaterally symmetric around studio axis
+    const studioAxisX = 876 + STUDIO_OX;
     const northCenters = desks.slice(0, 3).map((d) => d.seatX);
     const frontCenters = desks.slice(3, 7).map((d) => d.seatX);
-    expect((northCenters[0]! + northCenters[2]!) / 2).toBe(876);
-    expect(northCenters[1]).toBe(876);
-    expect((frontCenters[0]! + frontCenters[3]!) / 2).toBe(876);
-    expect((frontCenters[1]! + frontCenters[2]!) / 2).toBe(876);
+    expect((northCenters[0]! + northCenters[2]!) / 2).toBe(studioAxisX);
+    expect(northCenters[1]).toBe(studioAxisX);
+    expect((frontCenters[0]! + frontCenters[3]!) / 2).toBe(studioAxisX);
+    expect((frontCenters[1]! + frontCenters[2]!) / 2).toBe(studioAxisX);
 
     const grid = buildWorldHitboxGrid(desks);
 
-    // Central Entrance Promenade from South Doorway (x=876, y=575) walks straight between Twin Pods to Mid-Aisle (y=316)
-    const entryWalk = resolveAvatarMovement(876, 575, 0, -259, grid);
-    expect(entryWalk.x).toBeCloseTo(876, 1);
-    expect(entryWalk.y).toBeCloseTo(316, 1);
+    // Central Entrance Promenade from South Doorway walks straight between Twin Pods to Mid-Aisle
+    const entryWalk = resolveAvatarMovement(studioAxisX, 575 + STUDIO_OY, 0, -259, grid);
+    expect(entryWalk.x).toBeCloseTo(studioAxisX, 1);
+    expect(entryWalk.y).toBeCloseTo(316 + STUDIO_OY, 1);
 
-    // Mid-Studio Cross-Aisle from West Standup Corner (x=460, y=316) all the way to Server Ops Corridor (x=1280, y=316)
-    const crossAisle = resolveAvatarMovement(460, 316, 820, 0, grid);
-    expect(crossAisle.x).toBeCloseTo(1280, 1);
-    expect(crossAisle.y).toBeCloseTo(316, 1);
+    // Mid-Studio Cross-Aisle from West Standup Corner all the way to Server Ops Corridor
+    const crossAisle = resolveAvatarMovement(460 + STUDIO_OX, 316 + STUDIO_OY, 820, 0, grid);
+    expect(crossAisle.x).toBeCloseTo(1280 + STUDIO_OX, 1);
+    expect(crossAisle.y).toBeCloseTo(316 + STUDIO_OY, 1);
 
-    // North Wall Promenade from Corkboard (702, 146) to Expedition Map (1056, 146) is clear
-    const northPromenade = resolveAvatarMovement(702, 146, 354, 0, grid);
-    expect(northPromenade.x).toBeCloseTo(1056, 1);
-    expect(northPromenade.y).toBeCloseTo(146, 1);
+    // North Wall Promenade from Corkboard to Expedition Map is clear
+    const northPromenade = resolveAvatarMovement(702 + STUDIO_OX, 146 + STUDIO_OY, 354, 0, grid);
+    expect(northPromenade.x).toBeCloseTo(1056 + STUDIO_OX, 1);
+    expect(northPromenade.y).toBeCloseTo(146 + STUDIO_OY, 1);
 
     // Break Lounge unseat point is collision-free between the sofa and coffee table
     expect(
@@ -861,20 +879,26 @@ describe("world Manila sky phases", () => {
       ).toBe(false);
     }
 
-    // Playable Half-Court floor is completely walkable across the key and perimeter
-    const courtRun = resolveAvatarMovement(1120, 860, 120, 0, grid);
-    expect(courtRun.x).toBeCloseTo(1240, 1);
+    // Spacious Playable Half-Court floor is completely walkable across the key and perimeter
+    const courtRun = resolveAvatarMovement(BASKETBALL_COURT_POS.x - 80, 1110, 160, 0, grid);
+    expect(courtRun.x).toBeCloseTo(BASKETBALL_COURT_POS.x + 80, 1);
 
-    // West & East South Seaside Waterfront Boardwalks are unobstructed along the promenade (y=1122)
-    const westBoardwalk = resolveAvatarMovement(220, 1122, 420, 0, grid);
-    expect(westBoardwalk.x).toBeCloseTo(640, 1);
-    const eastBoardwalk = resolveAvatarMovement(1140, 1122, 420, 0, grid);
-    expect(eastBoardwalk.x).toBeCloseTo(1560, 1);
+    // West & East South Seaside Waterfront Boardwalks are unobstructed along the promenade (y=1646)
+    const westBoardwalk = resolveAvatarMovement(260, 1646, 680, 0, grid);
+    expect(westBoardwalk.x).toBeCloseTo(940, 1);
+    const eastBoardwalk = resolveAvatarMovement(1600, 1646, 680, 0, grid);
+    expect(eastBoardwalk.x).toBeCloseTo(2280, 1);
+
+    // Spacious green corridors between shops, transit & plaza are fully walkable
+    const westAvenue = resolveAvatarMovement(605, 860, 0, 480, grid);
+    expect(westAvenue.y).toBeCloseTo(1340, 1);
+    const eastAvenue = resolveAvatarMovement(1995, 860, 0, 480, grid);
+    expect(eastAvenue.y).toBeCloseTo(1340, 1);
 
     // Solid town props (Parked Jeepney, NW Staff Sedan, NE Guardhouse, Waiting Shed) block clipping
-    expect(grid.overlapsCircle(620, 888, AVATAR_RADIUS)).toBe(true);
-    expect(grid.overlapsCircle(310, 560, AVATAR_RADIUS)).toBe(true);
-    expect(grid.overlapsCircle(1490, 548, AVATAR_RADIUS)).toBe(true);
-    expect(grid.overlapsCircle(622, 779, AVATAR_RADIUS)).toBe(true);
+    expect(grid.overlapsCircle(845, 1110, AVATAR_RADIUS)).toBe(true);
+    expect(grid.overlapsCircle(590, 560, AVATAR_RADIUS)).toBe(true);
+    expect(grid.overlapsCircle(2216, 568, AVATAR_RADIUS)).toBe(true);
+    expect(grid.overlapsCircle(845, 963, AVATAR_RADIUS)).toBe(true);
   });
 });

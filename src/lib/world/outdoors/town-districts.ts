@@ -1,4 +1,11 @@
 import type * as THREE from "three";
+import {
+  BASKETBALL_COURT_POS,
+  BASKETBALL_HOOP_POS,
+  JEEPNEY_TERMINAL_POS,
+  STUDIO_OX,
+  STUDIO_OY,
+} from "@/lib/world/layout";
 import type { SkyPalette } from "@/lib/world/sky";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import { makeCanvasTexture } from "@/lib/world/three-textures";
@@ -145,8 +152,8 @@ export function buildTownDistricts(
   const sigGreenB = makeLensMat("#22C55E");
 
   const signalSpecs: ReadonlyArray<[number, number, number, typeof sigRedA, typeof sigAmberA, typeof sigGreenA]> = [
-    [534, 750, -1, sigRedA, sigAmberA, sigGreenA],
-    [1266, 750, 1, sigRedB, sigAmberB, sigGreenB],
+    [662, 854, -1, sigRedA, sigAmberA, sigGreenA],
+    [1938, 854, 1, sigRedB, sigAmberB, sigGreenB],
   ];
   for (const [sx, sz, armDir, rMat, aMat, gMat] of signalSpecs) {
     const sg = new three.Group();
@@ -177,16 +184,16 @@ export function buildTownDistricts(
     parent.add(sg);
   }
 
-  // 2. WEST BLOCK (532..710, 752..980): OJT Commuter Waiting Shed, Iconic PH Jeepney & Scooter Rack
-  const termPad = new three.Mesh(new three.BoxGeometry(4.35, 0.03, 5.75), concreteMat);
-  termPad.position.set(to3dX(622), 0.015, to3dZ(868));
+  // 2. WEST BLOCK (650..1040, 840..1360): OJT Commuter Waiting Shed, Iconic PH Jeepney & Scooter Rack
+  const termPad = new three.Mesh(new three.BoxGeometry(6.75, 0.03, 8.75), concreteMat);
+  termPad.position.set(to3dX(JEEPNEY_TERMINAL_POS.x), 0.015, to3dZ(JEEPNEY_TERMINAL_POS.y));
   termPad.receiveShadow = true;
   termPad.userData.isFloor = true;
   parent.add(termPad);
 
-  // Covered Waiting Shed (562..682, 756..802)
+  // Covered Waiting Shed (785..905, 940..986)
   const shed = new three.Group();
-  shed.position.set(to3dX(622), 0, to3dZ(779));
+  shed.position.set(to3dX(845), 0, to3dZ(963));
   const shedRoofMat = new three.MeshStandardMaterial({ color: "#1D4ED8", roughness: 0.45, metalness: 0.25 });
   for (const [px, pz] of [
     [-1.32, -0.44],
@@ -222,9 +229,9 @@ export function buildTownDistricts(
   shed.add(shedSign);
   parent.add(shed);
 
-  // Handcrafted Iconic Philippine Sarao-Style Jeepney (556..684, 858..918) facing West toward boulevard
+  // Handcrafted Iconic Philippine Sarao-Style Jeepney (780..910, 1080..1140) facing West toward boulevard
   const jeep = new three.Group();
-  jeep.position.set(to3dX(620), 0, to3dZ(888));
+  jeep.position.set(to3dX(845), 0, to3dZ(1110));
   const jeepRedMat = new three.MeshStandardMaterial({ color: "#DC2626", roughness: 0.35, metalness: 0.25 });
   const jeepBlueMat = new three.MeshStandardMaterial({ color: "#2563EB", roughness: 0.35, metalness: 0.22 });
   const jeepGoldMat = new three.MeshStandardMaterial({ color: "#FACC15", roughness: 0.32, metalness: 0.35 });
@@ -308,9 +315,9 @@ export function buildTownDistricts(
   }
   parent.add(jeep);
 
-  // Motorcycle & Bike Rack (566..674, 946..972) with parked commuter scooter
-  const rackX = to3dX(620);
-  const rackZ = to3dZ(959);
+  // Motorcycle & Bike Rack (790..900, 1214..1240) with parked commuter scooter
+  const rackX = to3dX(845);
+  const rackZ = to3dZ(1227);
   for (const rx of [-0.92, -0.32, 0.28, 0.88]) {
     const hoop = new three.Mesh(new three.TorusGeometry(0.26, 0.025, 6, 12, Math.PI), chromeMat);
     hoop.position.set(rackX + rx, 0.26, rackZ);
@@ -339,22 +346,22 @@ export function buildTownDistricts(
     "zone",
     "interactId",
     "jeepney-stop",
-    3.5,
+    4.2,
     2.2,
-    4.0,
-    to3dX(620),
+    5.6,
+    to3dX(JEEPNEY_TERMINAL_POS.x),
     1.1,
-    to3dZ(845),
+    to3dZ(1055),
   );
   parent.add(jeepProxy);
   interactables.push(jeepProxy);
 
-  // 3. EAST BLOCK (1090..1268, 752..980): Playable PH Barangay Half-Court Basketball Park!
-  const courtX = to3dX(1180);
-  const courtZ = to3dZ(850);
+  // 3. EAST BLOCK (1560..1950, 840..1360): Playable PH Barangay Half-Court Basketball Park!
+  const courtX = to3dX(BASKETBALL_COURT_POS.x);
+  const courtZ = to3dZ(BASKETBALL_COURT_POS.y);
   const courtTex = createCourtTexture(three, anisotropy);
   const courtPad = new three.Mesh(
-    new three.BoxGeometry(3.92, 0.032, 4.44),
+    new three.BoxGeometry(5.5, 0.032, 6.25),
     [
       concreteMat,
       concreteMat,
@@ -369,8 +376,8 @@ export function buildTownDistricts(
   courtPad.userData.isFloor = true;
   parent.add(courtPad);
 
-  // Basketball Hoop Stanchion at North Baseline (1180, 768)
-  const hoopZ = to3dZ(768);
+  // Basketball Hoop Stanchion at North Baseline (1755, 966)
+  const hoopZ = to3dZ(BASKETBALL_HOOP_POS.y);
   const hoopGroup = new three.Group();
   hoopGroup.position.set(courtX, 0, hoopZ);
   const hPole = new three.Mesh(new three.BoxGeometry(0.18, 3.0, 0.18), darkIronMat);
@@ -436,9 +443,9 @@ export function buildTownDistricts(
   let shotStreak = 0;
   let shotCounter = 0;
 
-  // Spectator Bleacher Bench at South Baseline (1134..1226, 954..974)
+  // Spectator Bleacher Bench at South Baseline (1709..1801, 1256..1276)
   const bleacher = new three.Group();
-  bleacher.position.set(courtX, 0, to3dZ(964));
+  bleacher.position.set(courtX, 0, to3dZ(1266));
   for (const [by, bz] of [
     [0.32, -0.14],
     [0.62, 0.18],
@@ -460,9 +467,9 @@ export function buildTownDistricts(
     "zone",
     "interactId",
     "basketball-court",
-    3.6,
+    5.2,
     2.6,
-    3.8,
+    5.8,
     courtX,
     1.3,
     courtZ,
@@ -470,24 +477,24 @@ export function buildTownDistricts(
   parent.add(courtProxy);
   interactables.push(courtProxy);
 
-  // 4. NW STAFF PARKING BAY (266..364, 480..632): Concrete Apron, Parked Silver Sedan & Utility Box
-  const parkApron = new three.Mesh(new three.BoxGeometry(2.55, 0.028, 3.85), concreteMat);
-  parkApron.position.set(to3dX(312), 0.014, to3dZ(564));
+  // 4. NW STAFF PARKING BAY (500..690, 460..640): Concrete Apron, Parked Silver Sedan & Utility Box
+  const parkApron = new three.Mesh(new three.BoxGeometry(4.75, 0.028, 4.65), concreteMat);
+  parkApron.position.set(to3dX(595), 0.014, to3dZ(564));
   parkApron.receiveShadow = true;
   parkApron.userData.isFloor = true;
   parent.add(parkApron);
-  for (const px of [270, 354]) {
-    const line = new three.Mesh(new three.BoxGeometry(0.08, 0.01, 2.75), whiteMat);
+  for (const px of [548, 632, 682]) {
+    const line = new three.Mesh(new three.BoxGeometry(0.08, 0.01, 2.9), whiteMat);
     line.position.set(to3dX(px), 0.032, to3dZ(564));
     parent.add(line);
   }
   const wheelStop = new three.Mesh(new three.BoxGeometry(1.5, 0.1, 0.14), jeepGoldMat);
-  wheelStop.position.set(to3dX(310), 0.05, to3dZ(516));
+  wheelStop.position.set(to3dX(590), 0.05, to3dZ(514));
   parent.add(wheelStop);
 
-  // Parked Compact Silver Sedan (272..348, 516..610)
+  // Parked Compact Silver Sedan (552..628, 514..608)
   const car = new three.Group();
-  car.position.set(to3dX(310), 0, to3dZ(563));
+  car.position.set(to3dX(590), 0, to3dZ(561));
   const carPaintMat = new three.MeshStandardMaterial({ color: "#CBD5E1", roughness: 0.25, metalness: 0.55 });
   const carLower = new three.Mesh(new three.BoxGeometry(1.52, 0.56, 2.3), carPaintMat);
   carLower.position.y = 0.46;
@@ -514,18 +521,18 @@ export function buildTownDistricts(
   }
   parent.add(car);
 
-  // Green Municipal Power Transformer Box (290..340, 462..490)
+  // Green Municipal Power Transformer Box (565..615, 456..484)
   const xform = new three.Mesh(
     new three.BoxGeometry(1.2, 0.94, 0.68),
     new three.MeshStandardMaterial({ color: "#15803D", roughness: 0.55, metalness: 0.2 }),
   );
-  xform.position.set(to3dX(315), 0.47, to3dZ(476));
+  xform.position.set(to3dX(590), 0.47, to3dZ(470));
   xform.castShadow = true;
   parent.add(xform);
 
-  // 5. NE 24/7 CAMPUS SECURITY GUARDHOUSE (1456..1524, 514..582) with Auto-Raising Boom Barrier!
-  const guardX = to3dX(1490);
-  const guardZ = to3dZ(548);
+  // 5. NE 24/7 CAMPUS SECURITY GUARDHOUSE (2182..2250, 534..602) with Auto-Raising Boom Barrier!
+  const guardX = to3dX(2216);
+  const guardZ = to3dZ(568);
   const guard = new three.Group();
   guard.position.set(guardX, 0, guardZ);
   const gPad = new three.Mesh(new three.BoxGeometry(2.15, 0.04, 2.25), concreteMat);
@@ -567,39 +574,39 @@ export function buildTownDistricts(
   guard.add(barrierPivot);
   parent.add(guard);
 
-  // 6. SOUTH SEASIDE WATERFRONT BOARDWALKS, BENCHES, TELESCOPES & SOLAR BOLLARDS (y: 1102..1174)
+  // 6. SOUTH SEASIDE WATERFRONT BOARDWALKS, BENCHES, TELESCOPES & SOLAR BOLLARDS (y: 1612..1716)
   for (const [bx1, bx2] of [
-    [160, 732],
-    [1068, 1640],
+    [200, 1060],
+    [1540, 2400],
   ] as const) {
     const bw = (bx2 - bx1) * 0.025;
     const bcx = to3dX((bx1 + bx2) * 0.5);
-    const deck = new three.Mesh(new three.BoxGeometry(bw, 0.045, 1.68), deckWoodMat);
-    deck.position.set(bcx, 0.022, to3dZ(1138));
+    const deck = new three.Mesh(new three.BoxGeometry(bw, 0.045, 2.2), deckWoodMat);
+    deck.position.set(bcx, 0.022, to3dZ(1656));
     deck.receiveShadow = true;
     deck.userData.isFloor = true;
     parent.add(deck);
 
-    // Continuous white nautical balustrade railing along southern cliff edge (y = 1172)
+    // Continuous white nautical balustrade railing along southern cliff edge (y = 1712)
     const railTop = new three.Mesh(new three.BoxGeometry(bw, 0.07, 0.08), whiteMat);
-    railTop.position.set(bcx, 0.74, to3dZ(1172));
+    railTop.position.set(bcx, 0.74, to3dZ(1712));
     parent.add(railTop);
     const railMid = new three.Mesh(new three.BoxGeometry(bw, 0.05, 0.06), whiteMat);
-    railMid.position.set(bcx, 0.42, to3dZ(1172));
+    railMid.position.set(bcx, 0.42, to3dZ(1712));
     parent.add(railMid);
-    const postCount = 6;
+    const postCount = 8;
     for (let i = 0; i <= postCount; i += 1) {
       const px = to3dX(bx1 + ((bx2 - bx1) * i) / postCount);
       const rPost = new three.Mesh(new three.BoxGeometry(0.09, 0.78, 0.09), whiteMat);
-      rPost.position.set(px, 0.39, to3dZ(1172));
+      rPost.position.set(px, 0.39, to3dZ(1712));
       parent.add(rPost);
     }
   }
 
   // 4 Seaside Viewing Benches facing South toward the bay
-  for (const bx of [320, 610, 1190, 1480]) {
+  for (const bx of [420, 840, 1760, 2180]) {
     const sb = new three.Group();
-    sb.position.set(to3dX(bx), 0.04, to3dZ(1156));
+    sb.position.set(to3dX(bx), 0.04, to3dZ(1692));
     const seat = new three.Mesh(new three.BoxGeometry(1.66, 0.08, 0.46), woodMat);
     seat.position.y = 0.42;
     seat.castShadow = true;
@@ -615,11 +622,11 @@ export function buildTownDistricts(
     parent.add(sb);
   }
 
-  // 2 Brass Coastal Viewing Binoculars / Telescopes (465, 1158) & (1335, 1158)
+  // 2 Brass Coastal Viewing Binoculars / Telescopes (630, 1694) & (1970, 1694)
   const brassMat = new three.MeshStandardMaterial({ color: "#EAB308", roughness: 0.26, metalness: 0.78 });
-  for (const tx of [465, 1335]) {
+  for (const tx of [630, 1970]) {
     const tg = new three.Group();
-    tg.position.set(to3dX(tx), 0.04, to3dZ(1158));
+    tg.position.set(to3dX(tx), 0.04, to3dZ(1694));
     const stand = new three.Mesh(new three.CylinderGeometry(0.055, 0.085, 1.15, 8), darkIronMat);
     stand.position.y = 0.575;
     tg.add(stand);
@@ -630,8 +637,8 @@ export function buildTownDistricts(
     parent.add(tg);
   }
 
-  // 10 Glowing Solar Bollard Path Lights along the Waterfront Boardwalk (InstancedMesh!)
-  const bollardXs = [210, 390, 540, 690, 725, 1075, 1120, 1265, 1410, 1590];
+  // 12 Glowing Solar Bollard Path Lights along the Waterfront Boardwalk (InstancedMesh!)
+  const bollardXs = [240, 400, 560, 720, 880, 1030, 1570, 1720, 1880, 2040, 2200, 2360];
   const bollardBodyInst = new three.InstancedMesh(
     new three.CylinderGeometry(0.06, 0.07, 0.52, 8),
     darkIronMat,
@@ -650,7 +657,7 @@ export function buildTownDistricts(
   );
   bollardXs.forEach((bx, idx) => {
     const x3 = to3dX(bx);
-    const z3 = to3dZ(1108);
+    const z3 = to3dZ(1614);
     dummy.position.set(x3, 0.28, z3);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.setScalar(1);
@@ -664,12 +671,12 @@ export function buildTownDistricts(
   bollardLampInst.instanceMatrix.needsUpdate = true;
   balancedGroup.add(bollardBodyInst, bollardLampInst);
 
-  // Roadside Municipal Street Details: Red Fire Hydrants & Segregated Recycling Bins (InstancedMesh!)
+  // Roadside Municipal Street Details: Red Fire Hydrants (InstancedMesh!)
   const hydrantSpots: ReadonlyArray<[number, number]> = [
-    [438, 748],
-    [1362, 748],
-    [438, 982],
-    [1362, 982],
+    [548, 852],
+    [2052, 852],
+    [548, 1366],
+    [2052, 1366],
   ];
   const hydrantInst = new three.InstancedMesh(
     new three.CylinderGeometry(0.09, 0.11, 0.48, 8),
@@ -688,9 +695,9 @@ export function buildTownDistricts(
 
   // 7. NORTH STUDIO REAR UTILITY YARD (2 Spinning Exterior AC Condensers behind OJT Studio)
   const acFanBlades: THREE.Object3D[] = [];
-  for (const ax of [852, 904]) {
+  for (const ax of [852 + STUDIO_OX, 904 + STUDIO_OX]) {
     const acUnit = new three.Group();
-    acUnit.position.set(to3dX(ax), 0, to3dZ(90));
+    acUnit.position.set(to3dX(ax), 0, to3dZ(90 + STUDIO_OY));
     const box = new three.Mesh(new three.BoxGeometry(0.86, 0.62, 0.42), whiteMat);
     box.position.y = 0.34;
     box.castShadow = true;
@@ -706,10 +713,12 @@ export function buildTownDistricts(
     acFanBlades.push(fanPivot);
     balancedGroup.add(acUnit);
   }
-  // Trimmed hedges flanking the Guardhouse & Terminal
+  // Trimmed hedges flanking the Guardhouse & Campus Lawns
   for (const [hx, hz, w] of [
-    [1444, 594, 0.75],
-    [1530, 594, 0.75],
+    [2172, 616, 0.85],
+    [2258, 616, 0.85],
+    [480, 650, 1.2],
+    [720, 650, 1.2],
   ] as const) {
     const hedge = new three.Mesh(new three.BoxGeometry(w, 0.48, 0.48), hedgeMat);
     hedge.position.set(to3dX(hx), 0.24, to3dZ(hz));

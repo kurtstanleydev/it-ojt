@@ -10,6 +10,7 @@ import {
   addStorefrontBay,
   type ShopBuildContext,
 } from "@/lib/world/exteriors/shop-exterior-kit";
+import { SHOP_CENTERS } from "@/lib/world/layout";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import {
   createCircularEmblemTexture,
@@ -38,8 +39,8 @@ export function buildJabiliExterior(ctx: ShopBuildContext): void {
     addPorchGlowPool,
   } = ctx;
 
-  const jabX = to3dX(280);
-  const jabZ = to3dZ(860);
+  const jabX = to3dX(SHOP_CENTERS.jabili.x);
+  const jabZ = to3dZ(SHOP_CENTERS.jabili.y);
   const jabili = new three.Group();
   jabili.position.set(jabX, 0, jabZ);
 

@@ -6,7 +6,10 @@ import {
 } from "@/lib/world/label-projector";
 import {
   AVATAR_RADIUS,
+  BASKETBALL_HOOP_POS,
   buildWorldHitboxGrid,
+  CAMPFIRE_SEAT,
+  CAMPFIRE_UNSEAT,
   findNearestInteractable,
   getGroundElevation,
   getMemberAccentColor,
@@ -225,7 +228,7 @@ export function startThreeOfficeEngine(options: {
   renderer.setSize(viewW, viewH, false);
 
   // Near=0.8 (4x depth buffer precision vs 0.2 -> completely eliminates Z-fighting!)
-  const camera = new three.PerspectiveCamera(42, viewW / viewH, 0.8, 145);
+  const camera = new three.PerspectiveCamera(42, viewW / viewH, 0.8, 195);
 
   // 2. Cozy Luminous ACNH Lighting Rig + Opposite Rim/Fill Light for Crisp 3D Separation
   const ambientLight = new three.AmbientLight("#FFFDF7", 0.42);
@@ -240,11 +243,11 @@ export function startThreeOfficeEngine(options: {
   sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   sunLight.shadow.radius = 2.4;
   sunLight.shadow.camera.near = 2;
-  sunLight.shadow.camera.far = 76;
-  sunLight.shadow.camera.left = -28;
-  sunLight.shadow.camera.right = 28;
-  sunLight.shadow.camera.top = 24;
-  sunLight.shadow.camera.bottom = -24;
+  sunLight.shadow.camera.far = 96;
+  sunLight.shadow.camera.left = -38;
+  sunLight.shadow.camera.right = 38;
+  sunLight.shadow.camera.top = 30;
+  sunLight.shadow.camera.bottom = -30;
   sunLight.shadow.bias = -0.0012;
   sunLight.shadow.normalBias = 0.02;
   scene.add(sunLight);
@@ -397,7 +400,7 @@ export function startThreeOfficeEngine(options: {
   let lastReportedPosMs = 0;
 
   // 5. Damped 3D Camera (Defaults directly onto player in cozy Follow mode + cute arrival swoop!)
-  const defaultDist = isCompactDevice ? 14.0 : 16.5;
+  const defaultDist = isCompactDevice ? 14.5 : 17.5;
   const orbit = {
     yaw: 0.22,
     targetYaw: 0.22,
@@ -416,7 +419,7 @@ export function startThreeOfficeEngine(options: {
   const arrivalStartMs = performance.now();
   let notifiedReady = false;
   if (!reducedMotion) {
-    orbit.distance = 36;
+    orbit.distance = 44;
     orbit.pitch = 1.08;
     orbit.yaw = -0.35;
     selfAvatar.emote = "wave";
@@ -436,7 +439,7 @@ export function startThreeOfficeEngine(options: {
 
   let currentSky = getSkyPalette(state.skyMood);
   const sceneBgColor = new three.Color(currentSky.sceneBg);
-  const sceneFog = new three.Fog(currentSky.fogColor, 48, 122);
+  const sceneFog = new three.Fog(currentSky.fogColor, 62, 152);
   scene.background = sceneBgColor;
   scene.fog = sceneFog;
 
@@ -499,8 +502,8 @@ export function startThreeOfficeEngine(options: {
       });
     }
 
-    sceneFog.near = quality === "eco" ? 40 : quality === "high" ? 56 : 48;
-    sceneFog.far = quality === "eco" ? 96 : quality === "high" ? 136 : 122;
+    sceneFog.near = quality === "eco" ? 48 : quality === "high" ? 74 : 62;
+    sceneFog.far = quality === "eco" ? 118 : quality === "high" ? 175 : 152;
     const showBalancedDetails = quality !== "eco";
     const showHighDetails = quality === "high";
     room.balancedDetailGroup.visible = showBalancedDetails;
@@ -878,11 +881,11 @@ export function startThreeOfficeEngine(options: {
     rimLight.intensity = activeQuality === "eco" ? rim.intensity * 0.5 : rim.intensity;
     rimLight.position.set(rim.position[0], rim.position[1], rim.position[2]);
     envCache.applyOutdoorSky(currentSky, activeQuality !== "eco");
-    sunLight.shadow.camera.left = -28;
-    sunLight.shadow.camera.right = 28;
-    sunLight.shadow.camera.top = 24;
-    sunLight.shadow.camera.bottom = -24;
-    sunLight.shadow.camera.far = 76;
+    sunLight.shadow.camera.left = -38;
+    sunLight.shadow.camera.right = 38;
+    sunLight.shadow.camera.top = 30;
+    sunLight.shadow.camera.bottom = -30;
+    sunLight.shadow.camera.far = 96;
     sunLight.shadow.camera.updateProjectionMatrix();
 
     room.studioLight.intensity = Math.max(0.45, currentSky.pendantIntensity * 1.1);
@@ -1014,8 +1017,8 @@ export function startThreeOfficeEngine(options: {
       return;
     }
     if (selfAvatar.sittingSpot === "campfire") {
-      selfAvatar.x = 900;
-      selfAvatar.y = 954;
+      selfAvatar.x = CAMPFIRE_UNSEAT.x;
+      selfAvatar.y = CAMPFIRE_UNSEAT.y;
       setSitting(null, null);
     }
   }
@@ -1345,8 +1348,8 @@ export function startThreeOfficeEngine(options: {
         unseatOutdoorPlayer();
         return;
       }
-      selfAvatar.x = 900;
-      selfAvatar.y = 985;
+      selfAvatar.x = CAMPFIRE_SEAT.x;
+      selfAvatar.y = CAMPFIRE_SEAT.y;
       selfAvatar.yaw = 0;
       selfAvatar.facing = "down";
       setSitting(null, "campfire");
@@ -1404,11 +1407,13 @@ export function startThreeOfficeEngine(options: {
       if (activeInterior) return { made: false, points: 2 as const, streak: 0 };
       const px = to3dX(selfAvatar.x);
       const pz = to3dZ(selfAvatar.y);
-      selfAvatar.yaw = Math.atan2(to3dX(1180) - px, to3dZ(768) - pz);
+      const hx = to3dX(BASKETBALL_HOOP_POS.x);
+      const hz = to3dZ(BASKETBALL_HOOP_POS.y);
+      selfAvatar.yaw = Math.atan2(hx - px, hz - pz);
       triggerJump();
       const res = outdoors.shootBasketball(px, pz);
       if (res.made && !reducedMotion) {
-        vfx.spawnEmoteBurst(to3dX(1180), 2.52, to3dZ(768) + 0.9, "cheer");
+        vfx.spawnEmoteBurst(hx, 2.52, hz + 0.9, "cheer");
       }
       return res;
     },
@@ -1433,7 +1438,7 @@ export function startThreeOfficeEngine(options: {
     },
     zoomBy(delta: number) {
       arrivalEndMs = 0;
-      const maxD = activeInterior ? activeInterior.cameraConfig.maxDist : 42;
+      const maxD = activeInterior ? activeInterior.cameraConfig.maxDist : 56;
       const minD = activeInterior ? activeInterior.cameraConfig.minDist : 5;
       orbit.targetDistance = Math.max(minD, Math.min(maxD, orbit.targetDistance + delta));
     },
@@ -1534,7 +1539,7 @@ export function startThreeOfficeEngine(options: {
       const dist = Math.hypot(pts[0]!.x - pts[1]!.x, pts[0]!.y - pts[1]!.y);
       const ratio = pinchStartDist / Math.max(10, dist);
       const minD = activeInterior ? activeInterior.cameraConfig.minDist : 5;
-      const maxD = activeInterior ? activeInterior.cameraConfig.maxDist : 42;
+      const maxD = activeInterior ? activeInterior.cameraConfig.maxDist : 56;
       orbit.targetDistance = Math.max(minD, Math.min(maxD, pinchStartZoom * ratio));
       return;
     }
@@ -1740,7 +1745,7 @@ export function startThreeOfficeEngine(options: {
   function onWheel(e: WheelEvent) {
     e.preventDefault();
     arrivalEndMs = 0;
-    const maxD = activeInterior ? activeInterior.cameraConfig.maxDist : 42;
+    const maxD = activeInterior ? activeInterior.cameraConfig.maxDist : 56;
     const minD = activeInterior ? activeInterior.cameraConfig.minDist : 5;
     const step = Math.max(1.0, orbit.targetDistance * 0.14);
     const dir = e.deltaY > 0 ? 1 : -1;

@@ -8,6 +8,7 @@ import {
   addStorefrontBay,
   type ShopBuildContext,
 } from "@/lib/world/exteriors/shop-exterior-kit";
+import { SHOP_CENTERS } from "@/lib/world/layout";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import { createShopSignTexture } from "@/lib/world/three-textures";
 import { makeFrontSignBox } from "@/lib/world/three-utils";
@@ -31,8 +32,8 @@ export function buildSevenEvelynExterior(ctx: ShopBuildContext): void {
     addPorchGlowPool,
   } = ctx;
 
-  const sevX = to3dX(1596);
-  const sevZ = to3dZ(328);
+  const sevX = to3dX(SHOP_CENTERS["seven-evelyn"].x);
+  const sevZ = to3dZ(SHOP_CENTERS["seven-evelyn"].y);
   const seven = new three.Group();
   seven.position.set(sevX, 0, sevZ);
 

@@ -54,7 +54,7 @@ export function buildCoastalLandmarks(
   const turfLipMat = new three.MeshLambertMaterial({ color: "#68B55B" });
 
   const groundMesh = new three.Mesh(
-    new three.BoxGeometry(58, 1.0, 42),
+    new three.BoxGeometry(80, 1.0, 60),
     [
       cliffEarthMat,
       cliffEarthMat,
@@ -70,19 +70,19 @@ export function buildCoastalLandmarks(
   parent.add(groundMesh);
 
   // Subtle rounded grass turf overhang collar around cliff top (adds ACNH silhouette richness)
-  const turfCollar = new three.Mesh(new three.BoxGeometry(58.45, 0.22, 42.45), turfLipMat);
+  const turfCollar = new three.Mesh(new three.BoxGeometry(80.5, 0.22, 60.5), turfLipMat);
   turfCollar.position.set(0, -0.14, 0.5);
   parent.add(turfCollar);
 
   // Lower rocky earthen bluff terrace stepping down onto the sandy beach
-  const bluffTerrace = new three.Mesh(new three.BoxGeometry(59.4, 0.44, 43.4), cliffLowerMat);
+  const bluffTerrace = new three.Mesh(new three.BoxGeometry(81.6, 0.44, 61.6), cliffLowerMat);
   bluffTerrace.position.set(0, -0.78, 0.5);
   parent.add(bluffTerrace);
 
   // Wide Golden Sandy Beach Shelf + Shallow Turquoise Lagoon Collar + Animated Seafoam + Deep Ocean
   const sandTex = createBeachSandTexture(three, anisotropy);
   const sandRim = new three.Mesh(
-    new three.BoxGeometry(63.0, 0.82, 47.0),
+    new three.BoxGeometry(86.0, 0.82, 66.0),
     new three.MeshLambertMaterial({ map: sandTex }),
   );
   sandRim.position.set(0, -1.24, 0.5);
@@ -90,7 +90,7 @@ export function buildCoastalLandmarks(
   parent.add(sandRim);
 
   const seaFoam = new three.Mesh(
-    new three.BoxGeometry(64.6, 0.14, 48.6),
+    new three.BoxGeometry(87.8, 0.14, 67.8),
     new three.MeshBasicMaterial({
       color: "#E8FAFF",
       transparent: true,
@@ -115,7 +115,7 @@ export function buildCoastalLandmarks(
     { mipmaps: false },
   );
   const shallowLagoon = new three.Mesh(
-    new three.PlaneGeometry(82, 66),
+    new three.PlaneGeometry(108, 88),
     new three.MeshBasicMaterial({
       map: lagoonTex,
       transparent: true,
@@ -132,7 +132,7 @@ export function buildCoastalLandmarks(
   const oceanWaterTex = createWaterRippleTexture(three, anisotropy);
   const oceanBumpTex = createWaterBumpTexture(three, anisotropy);
   const ocean = new three.Mesh(
-    new three.PlaneGeometry(250, 250),
+    new three.PlaneGeometry(340, 340),
     new three.MeshStandardMaterial({
       map: oceanWaterTex,
       bumpMap: oceanBumpTex,
@@ -159,25 +159,29 @@ export function buildCoastalLandmarks(
     blending: three.AdditiveBlending,
     depthWrite: false,
   });
-  const oceanShimmer = new three.Mesh(new three.PlaneGeometry(22, 52), oceanShimmerMat);
+  const oceanShimmer = new three.Mesh(new three.PlaneGeometry(28, 66), oceanShimmerMat);
   oceanShimmer.rotation.x = -Math.PI / 2;
-  oceanShimmer.position.set(14, -1.39, -38);
+  oceanShimmer.position.set(16, -1.39, -54);
   balancedGroup.add(oceanShimmer);
 
-  // 2. Instanced Curved Tropical Coconut Palm Trees (12 coastal palms -> 3 draw calls!)
+  // 2. Instanced Curved Tropical Coconut Palm Trees (16 coastal palms -> still 3 draw calls!)
   const palmSpecs: ReadonlyArray<{ x: number; z: number; yaw: number; scale: number; yBase: number }> = [
-    { x: -29.6, z: 16.5, yaw: 0.4, scale: 1.05, yBase: -0.82 },
-    { x: -27.2, z: 22.4, yaw: 1.2, scale: 1.12, yBase: -0.82 },
-    { x: -13.5, z: 22.6, yaw: 1.6, scale: 0.96, yBase: -0.82 },
-    { x: -3.2, z: 22.8, yaw: 1.4, scale: 1.04, yBase: -0.82 },
-    { x: 6.4, z: 22.6, yaw: 1.8, scale: 1.08, yBase: -0.82 },
-    { x: 24.5, z: 22.2, yaw: 2.3, scale: 1.1, yBase: -0.82 },
-    { x: 29.8, z: 15.2, yaw: 2.7, scale: 1.02, yBase: -0.82 },
-    { x: 29.8, z: -2.0, yaw: 3.1, scale: 1.0, yBase: -0.82 },
-    { x: 29.4, z: -17.5, yaw: 3.9, scale: 1.06, yBase: -0.82 },
-    { x: -29.8, z: -1.5, yaw: 0.1, scale: 1.0, yBase: -0.82 },
-    { x: -29.4, z: -17.8, yaw: -0.5, scale: 1.08, yBase: -0.82 },
-    { x: 22.5, z: -21.4, yaw: 4.5, scale: 0.98, yBase: -0.82 },
+    { x: -41.2, z: 23.5, yaw: 0.4, scale: 1.08, yBase: -0.82 },
+    { x: -37.8, z: 31.6, yaw: 1.1, scale: 1.14, yBase: -0.82 },
+    { x: -24.0, z: 31.8, yaw: 1.5, scale: 1.02, yBase: -0.82 },
+    { x: -11.5, z: 32.0, yaw: 1.4, scale: 1.06, yBase: -0.82 },
+    { x: 0.5, z: 32.0, yaw: 1.7, scale: 1.04, yBase: -0.82 },
+    { x: 12.2, z: 31.8, yaw: 1.9, scale: 1.1, yBase: -0.82 },
+    { x: 34.5, z: 31.4, yaw: 2.3, scale: 1.12, yBase: -0.82 },
+    { x: 41.4, z: 22.0, yaw: 2.7, scale: 1.04, yBase: -0.82 },
+    { x: 41.4, z: 6.0, yaw: 3.0, scale: 1.02, yBase: -0.82 },
+    { x: 41.4, z: -10.0, yaw: 3.3, scale: 1.06, yBase: -0.82 },
+    { x: 40.8, z: -25.0, yaw: 3.9, scale: 1.08, yBase: -0.82 },
+    { x: 28.0, z: -30.8, yaw: 4.5, scale: 1.0, yBase: -0.82 },
+    { x: -28.0, z: -30.8, yaw: -1.3, scale: 1.02, yBase: -0.82 },
+    { x: -40.8, z: -25.0, yaw: -0.5, scale: 1.08, yBase: -0.82 },
+    { x: -41.4, z: -9.5, yaw: -0.1, scale: 1.02, yBase: -0.82 },
+    { x: -41.4, z: 6.5, yaw: 0.2, scale: 1.04, yBase: -0.82 },
   ];
 
   const palmBarkMat = new three.MeshLambertMaterial({
@@ -268,7 +272,7 @@ export function buildCoastalLandmarks(
 
   // 3. Iconic Red-and-White Striped Coastal Lighthouse on Offshore Rocky Islet!
   const lhGroup = new three.Group();
-  lhGroup.position.set(34.5, -1.42, -16.5);
+  lhGroup.position.set(48.5, -1.42, -24.5);
   const lhRockMat = new three.MeshLambertMaterial({ color: "#7B8794" });
   const lhWhiteMat = new three.MeshLambertMaterial({ color: "#F8FAFC" });
   const lhRedMat = new three.MeshLambertMaterial({ color: "#DC2626" });
@@ -369,7 +373,7 @@ export function buildCoastalLandmarks(
   const pierDarkMat = new three.MeshLambertMaterial({ color: "#7C4D2B" });
   const ropeMat = new three.MeshLambertMaterial({ color: "#E6C79C" });
   const pierGroup = new three.Group();
-  pierGroup.position.set(14.5, -0.78, 22.8);
+  pierGroup.position.set(20.5, -0.78, 32.0);
   for (const sx of [-0.95, 0.95]) {
     const stringer = new three.Mesh(new three.BoxGeometry(0.16, 0.16, 7.6), pierDarkMat);
     stringer.position.set(sx, -0.06, 2.4);
@@ -440,7 +444,7 @@ export function buildCoastalLandmarks(
 
   // Moored Philippine Bangka (Colorful Painted Outrigger Boat with Twin Bamboo Katig!)
   const bangkaBoat = new three.Group();
-  bangkaBoat.position.set(18.8, -1.26, 27.2);
+  bangkaBoat.position.set(25.0, -1.26, 36.6);
   bangkaBoat.rotation.y = -0.35;
   const boatBlueMat = new three.MeshLambertMaterial({ color: "#0284C7" });
   const boatAccentMat = new three.MeshLambertMaterial({ color: "#F97316" });
@@ -477,7 +481,7 @@ export function buildCoastalLandmarks(
 
   // Distant Gliding Sailboat Along Far Sea Horizon (Balanced/High)
   const sailBoat = new three.Group();
-  sailBoat.position.set(-28, -1.24, 34);
+  sailBoat.position.set(-38, -1.24, 44);
   const sailHull = new three.Mesh(new three.BoxGeometry(1.9, 0.34, 0.72), lhWhiteMat);
   sailBoat.add(sailHull);
   const sailMast = new three.Mesh(new three.CylinderGeometry(0.035, 0.045, 2.3, 6), pierDarkMat);
@@ -494,7 +498,7 @@ export function buildCoastalLandmarks(
 
   // 5. Upgraded Tropical Beach Lounge Cove (Umbrella, Twin Sun Loungers, Towels, Cooler, Beach Ball)
   const beachSpot = new three.Group();
-  beachSpot.position.set(-18.5, -0.82, 22.3);
+  beachSpot.position.set(-26.5, -0.82, 31.6);
   const umbPole = new three.Mesh(new three.CylinderGeometry(0.045, 0.045, 2.25, 8), ropeMat);
   umbPole.position.y = 1.04;
   umbPole.rotation.z = 0.14;
@@ -554,9 +558,9 @@ export function buildCoastalLandmarks(
   const shoreRockGeo = new three.DodecahedronGeometry(0.58, 0);
   const shoreRockMat = new three.MeshLambertMaterial({ color: "#94A3B8" });
   const rockCoords: ReadonlyArray<[number, number, number]> = [
-    [-30.2, 18.8, 1.25], [-28.0, 22.8, 0.9], [29.4, 19.4, 1.15], [27.8, 22.8, 0.82],
-    [-30.2, -14.0, 1.18], [30.2, -13.5, 1.08], [-9.2, 23.0, 0.8], [5.8, 23.1, 0.94],
-    [-22.5, -21.8, 1.05], [14.0, -21.8, 0.92],
+    [-41.8, 27.2, 1.3], [-38.5, 32.2, 0.96], [41.2, 27.8, 1.2], [38.2, 32.2, 0.88],
+    [-41.8, -20.0, 1.22], [41.8, -19.5, 1.12], [-14.0, 32.4, 0.85], [8.5, 32.4, 0.96],
+    [-31.5, -31.2, 1.1], [21.0, -31.2, 0.98],
   ];
   const shoreRockInst = new three.InstancedMesh(shoreRockGeo, shoreRockMat, rockCoords.length);
   rockCoords.forEach(([rx, rz, sc], idx) => {
@@ -589,9 +593,9 @@ export function buildCoastalLandmarks(
   }> = [];
 
   for (const [cx, cz, radius, alt, speed, phase] of [
-    [28, -14, 9.5, 9.2, 0.42, 0.0],
-    [-22, 16, 11.0, 10.6, 0.36, 2.2],
-    [4, -20, 13.5, 11.4, 0.31, 4.4],
+    [38, -20, 12.5, 10.2, 0.4, 0.0],
+    [-30, 22, 14.0, 11.4, 0.34, 2.2],
+    [6, -28, 16.5, 12.2, 0.3, 4.4],
   ] as const) {
     const gRoot = new three.Group();
     const body = new three.Mesh(gullBodyGeo, gullMat);

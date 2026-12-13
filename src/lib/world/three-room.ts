@@ -5,6 +5,8 @@ import {
   OFFICE_LEFT,
   OFFICE_RIGHT,
   OFFICE_TOP,
+  STUDIO_OX,
+  STUDIO_OY,
   WORLD_HEIGHT,
   WORLD_WIDTH,
   WORLD_ZONES,
@@ -94,6 +96,8 @@ export function buildThreeOfficeRoom(
   const southZ = to3dZ(OFFICE_BOTTOM);
   const westX = to3dX(OFFICE_LEFT);
   const eastX = to3dX(OFFICE_RIGHT);
+  const sX = (wx: number) => to3dX(wx + STUDIO_OX);
+  const sZ = (wy: number) => to3dZ(wy + STUDIO_OY);
   const wallH = 3.55;
   const fY = OFFICE_FLOOR_Y;
 
@@ -316,20 +320,20 @@ export function buildThreeOfficeRoom(
     new three.BoxGeometry(2.15, 0.52, 0.44),
     new three.MeshLambertMaterial({ color: "#F8FAFC" }),
   );
-  acBody.position.set(to3dX(878), fY + 3.06, northZ + 0.23);
+  acBody.position.set(sX(878), fY + 3.06, northZ + 0.23);
   acBody.castShadow = true;
   parent.add(acBody);
   const acVent = new three.Mesh(
     new three.BoxGeometry(1.82, 0.09, 0.05),
     new three.MeshLambertMaterial({ color: "#334155" }),
   );
-  acVent.position.set(to3dX(878), fY + 2.88, northZ + 0.45);
+  acVent.position.set(sX(878), fY + 2.88, northZ + 0.45);
   parent.add(acVent);
   const acLed = new three.Mesh(
     new three.BoxGeometry(0.14, 0.045, 0.04),
     new three.MeshBasicMaterial({ color: "#4ADE80" }),
   );
-  acLed.position.set(to3dX(878) + 0.78, fY + 3.05, northZ + 0.45);
+  acLed.position.set(sX(878) + 0.78, fY + 3.05, northZ + 0.45);
   parent.add(acLed);
 
   // West cottage wall
@@ -344,7 +348,7 @@ export function buildThreeOfficeRoom(
   parent.add(westUpper);
 
   // West Wall Feature 1: Crisp "OJT SPRINT BOARD" Kanban Whiteboard (y = 237)
-  const wbZ = to3dZ(237);
+  const wbZ = sZ(237);
   const wbTex = createWhiteboardTexture(three, anisotropy);
   const whiteboard = makeFaceBox(
     three,
@@ -367,8 +371,8 @@ export function buildThreeOfficeRoom(
   interactables.push(wbProxy);
 
   // West Wall Feature 2: Open Multi-Shelf Wooden Tech Bookcase + Dual-Antenna Wi-Fi 6 Router (y = 374)
-  const shelfX = to3dX(396);
-  const shelfZ = to3dZ(374);
+  const shelfX = sX(396);
+  const shelfZ = sZ(374);
   const shelfBack = new three.Mesh(new three.BoxGeometry(0.06, 1.9, 1.56), darkWoodMat);
   shelfBack.position.set(shelfX - 0.24, fY + 0.95, shelfZ);
   parent.add(shelfBack);
@@ -421,22 +425,24 @@ export function buildThreeOfficeRoom(
   eastRail.castShadow = true;
   parent.add(eastRail);
 
-  const southLeftW = (790 - OFFICE_LEFT) * SCALE_3D;
+  const doorLeftX = 790 + STUDIO_OX;
+  const doorRightX = 1010 + STUDIO_OX;
+  const southLeftW = (doorLeftX - OFFICE_LEFT) * SCALE_3D;
   const southLeft = new three.Mesh(new three.BoxGeometry(southLeftW, 0.54, 0.22), woodTrimMat);
-  southLeft.position.set(to3dX((OFFICE_LEFT + 790) * 0.5), fY + 0.27, southZ + 0.11);
+  southLeft.position.set(to3dX((OFFICE_LEFT + doorLeftX) * 0.5), fY + 0.27, southZ + 0.11);
   southLeft.castShadow = true;
   parent.add(southLeft);
 
-  const southRightW = (OFFICE_RIGHT - 1010) * SCALE_3D;
+  const southRightW = (OFFICE_RIGHT - doorRightX) * SCALE_3D;
   const southRight = new three.Mesh(new three.BoxGeometry(southRightW, 0.54, 0.22), woodTrimMat);
-  southRight.position.set(to3dX((1010 + OFFICE_RIGHT) * 0.5), fY + 0.27, southZ + 0.11);
+  southRight.position.set(to3dX((doorRightX + OFFICE_RIGHT) * 0.5), fY + 0.27, southZ + 0.11);
   southRight.castShadow = true;
   parent.add(southRight);
 
   const doorPostGeo = new three.CylinderGeometry(0.12, 0.14, 2.55, 12);
   const plinthGeo = new three.BoxGeometry(0.42, 0.36, 0.42);
   for (const dx of [794, 1006] as const) {
-    const px = to3dX(dx);
+    const px = sX(dx);
     const plinth = new three.Mesh(plinthGeo, stonePlinthMat);
     plinth.position.set(px, fY + 0.18, southZ + 0.14);
     plinth.castShadow = true;
@@ -447,12 +453,12 @@ export function buildThreeOfficeRoom(
     parent.add(col);
   }
   const entryBeam = new three.Mesh(new three.BoxGeometry(6.0, 0.26, 1.05), terracottaMat);
-  entryBeam.position.set(to3dX(900), fY + 2.86, southZ + 0.28);
+  entryBeam.position.set(sX(900), fY + 2.86, southZ + 0.28);
   entryBeam.castShadow = true;
   parent.add(entryBeam);
   const entryCrest = new three.Mesh(new three.CylinderGeometry(0.42, 0.42, 5.7, 3), terracottaMat);
   entryCrest.rotation.z = Math.PI / 2;
-  entryCrest.position.set(to3dX(900), fY + 3.16, southZ + 0.28);
+  entryCrest.position.set(sX(900), fY + 3.16, southZ + 0.28);
   entryCrest.scale.set(0.65, 1, 1.25);
   balancedDetailGroup.add(entryCrest);
 
@@ -465,7 +471,7 @@ export function buildThreeOfficeRoom(
   const fairyGeo = new three.SphereGeometry(0.08, 8, 6);
   for (let i = 0; i < 7; i += 1) {
     const t = i / 6;
-    const fx = to3dX(798 + t * 204);
+    const fx = sX(798 + t * 204);
     const sag = Math.sin(t * Math.PI) * 0.14;
     const bulb = new three.Mesh(fairyGeo, fairyBulbMat);
     bulb.position.set(fx, fY + 2.66 - sag, southZ + 0.76);
@@ -475,7 +481,7 @@ export function buildThreeOfficeRoom(
   const vineLeafGeo = new three.SphereGeometry(0.11, 7, 6);
   for (let v = 0; v < 9; v += 1) {
     const vt = v / 8;
-    const vx = to3dX(802 + vt * 196);
+    const vx = sX(802 + vt * 196);
     const leaf = new three.Mesh(vineLeafGeo, flowerBoxLeafMat);
     leaf.scale.set(1.2, 0.7, 0.8);
     leaf.position.set(vx, fY + 2.75 - Math.sin(vt * Math.PI) * 0.08, southZ + 0.78);
@@ -495,7 +501,7 @@ export function buildThreeOfficeRoom(
     new three.CylinderGeometry(0.06, 0.075, 1.48, 8),
     woodTrimMat,
   );
-  porchSignPost.position.set(to3dX(744), 0.74, southZ + 0.52);
+  porchSignPost.position.set(sX(744), 0.74, southZ + 0.52);
   porchSignPost.castShadow = true;
   parent.add(porchSignPost);
   const porchSignBoard = makeFaceBox(
@@ -507,7 +513,7 @@ export function buildThreeOfficeRoom(
     woodTrimMat,
     4,
   );
-  porchSignBoard.position.set(to3dX(744), 1.4, southZ + 0.52);
+  porchSignBoard.position.set(sX(744), 1.4, southZ + 0.52);
   porchSignBoard.castShadow = true;
   parent.add(porchSignBoard);
 
@@ -516,12 +522,12 @@ export function buildThreeOfficeRoom(
     new three.BoxGeometry(2.65, 0.026, 1.05),
     new three.MeshLambertMaterial({ color: "#C68B59" }),
   );
-  doormat.position.set(to3dX(900), fY + 0.013, southZ - 0.36);
+  doormat.position.set(sX(900), fY + 0.013, southZ - 0.36);
   doormat.receiveShadow = true;
   parent.add(doormat);
 
-  const umbX = to3dX(778);
-  const umbZ = to3dZ(574);
+  const umbX = sX(778);
+  const umbZ = sZ(574);
   const umbStand = new three.Mesh(
     new three.CylinderGeometry(0.18, 0.15, 0.56, 12),
     darkWoodMat,
@@ -550,9 +556,9 @@ export function buildThreeOfficeRoom(
   const plantLeafMat = new three.MeshLambertMaterial({ color: "#4CAF50" });
   const plantBrightMat = new three.MeshLambertMaterial({ color: "#66BB6A" });
   for (const [px, pz] of [
-    [to3dX(414), to3dZ(142)],
-    [to3dX(1386), to3dZ(418)],
-    [to3dX(1184), to3dZ(562)],
+    [sX(414), sZ(142)],
+    [sX(1386), sZ(418)],
+    [sX(1184), sZ(562)],
   ] as const) {
     const pot = new three.Mesh(potGeo, terracottaMat);
     pot.position.set(px, fY + 0.22, pz);
@@ -580,10 +586,10 @@ export function buildThreeOfficeRoom(
 
   // 3. Exposed Overhead Timber Ceiling Beams + 3 Balanced Hanging Pendant Lamps over North Row & Twin Pods
   const beamGeo = new three.BoxGeometry(officeW - 0.2, 0.22, 0.24);
-  for (const bz of [to3dZ(224), to3dZ(365), to3dZ(488)] as const) {
+  for (const bz of [sZ(224), sZ(365), sZ(488)] as const) {
     const crossBeam = new three.Mesh(beamGeo, darkWoodMat);
     crossBeam.position.set(centerX, fY + wallH + 0.42, bz);
-    if (bz === to3dZ(365)) parent.add(crossBeam);
+    if (bz === sZ(365)) parent.add(crossBeam);
     else balancedDetailGroup.add(crossBeam);
   }
 
@@ -598,9 +604,9 @@ export function buildThreeOfficeRoom(
   const shadeTrimGeo = new three.TorusGeometry(0.47, 0.022, 7, 18);
   const globeGeo = new three.SphereGeometry(0.18, 10, 8);
   for (const [px, pz] of [
-    [to3dX(876), to3dZ(224)],
-    [to3dX(699), to3dZ(365)],
-    [to3dX(1053), to3dZ(365)],
+    [sX(876), sZ(224)],
+    [sX(699), sZ(365)],
+    [sX(1053), sZ(365)],
   ] as const) {
     const rod = new three.Mesh(rodGeo, darkWoodMat);
     rod.position.set(px, fY + wallH + 0.14, pz);
@@ -622,7 +628,7 @@ export function buildThreeOfficeRoom(
 
   // Tropical-Modern Walnut & Brass Studio Ceiling Fan centered above the Main Cross-Aisle
   const ceilingFanPivot = new three.Group();
-  ceilingFanPivot.position.set(to3dX(876), fY + wallH + 0.02, to3dZ(300));
+  ceilingFanPivot.position.set(sX(876), fY + wallH + 0.02, sZ(300));
   const fanRod = new three.Mesh(new three.CylinderGeometry(0.04, 0.04, 0.42, 8), brassMat);
   fanRod.position.y = 0.22;
   ceilingFanPivot.add(fanRod);
@@ -736,7 +742,7 @@ export function buildThreeOfficeRoom(
 
   // 6. Wall Clock mounted cleanly on Pillar 4 above the East Server Rack (x = 1392)
   const clockGroup = new three.Group();
-  clockGroup.position.set(to3dX(1392), fY + 2.42, northZ + 0.14);
+  clockGroup.position.set(sX(1392), fY + 2.42, northZ + 0.14);
   const clockRim = new three.Mesh(new three.CylinderGeometry(0.44, 0.44, 0.08, 24), woodTrimMat);
   clockRim.rotation.x = Math.PI / 2;
   clockGroup.add(clockRim);

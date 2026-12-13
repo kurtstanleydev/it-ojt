@@ -119,20 +119,40 @@ export function resolveInteriorMovement(
   return { x: res.x, z: res.y };
 }
 
-// Expanded Animal Crossing IT OJT Island Town (1800 x 1240 -> 45m x 31m in 3D!)
-export const WORLD_WIDTH = 1800;
-export const WORLD_HEIGHT = 1240;
+// Expanded Spacious Animal Crossing IT OJT Island Town (2600 x 1840 -> 65m x 46m in 3D, >2.1x area!)
+export const WORLD_WIDTH = 2600;
+export const WORLD_HEIGHT = 1840;
+
+// Uniform studio origin offset keeping the 7-OJT cottage interior & 1:1 hitboxes locked together
+export const STUDIO_OX = 400; // shifts cottage center x=900 -> x=1300
+export const STUDIO_OY = 50; // shifts cottage top y=110 -> y=160 (spacious north garden)
 
 // Centered North OJT Studio Cottage footprint (1040 x 484)
-export const OFFICE_LEFT = 380;
-export const OFFICE_RIGHT = 1420;
-export const OFFICE_TOP = 110;
-export const OFFICE_BOTTOM = 594;
+export const OFFICE_LEFT = 380 + STUDIO_OX;
+export const OFFICE_RIGHT = 1420 + STUDIO_OX;
+export const OFFICE_TOP = 110 + STUDIO_OY;
+export const OFFICE_BOTTOM = 594 + STUDIO_OY;
 export const WALL_TOP = 64;
 export const WALL_THICKNESS = 48;
 export const AVATAR_RADIUS = 15;
-export const WALK_SPEED = 225;
-export const SPRINT_MULTIPLIER = 1.5;
+export const WALK_SPEED = 255;
+export const SPRINT_MULTIPLIER = 1.55;
+
+// Single source of truth for major outdoor landmark anchors (shared by 3D builders, hitboxes & engine)
+export const TOWN_CENTER_X = 1300;
+export const WISHING_POND_POS = { x: 1300, y: 1040 } as const;
+export const CAMPFIRE_POS = { x: 1300, y: 1460 } as const;
+export const CAMPFIRE_SEAT = { x: 1300, y: 1395 } as const;
+export const CAMPFIRE_UNSEAT = { x: 1300, y: 1356 } as const;
+export const JEEPNEY_TERMINAL_POS = { x: 845, y: 1100 } as const;
+export const BASKETBALL_COURT_POS = { x: 1755, y: 1086 } as const;
+export const BASKETBALL_HOOP_POS = { x: 1755, y: 966 } as const;
+export const SHOP_CENTERS = {
+  gym: { x: 260, y: 340 },
+  "seven-evelyn": { x: 2340, y: 340 },
+  jabili: { x: 330, y: 1080 },
+  starsbak: { x: 2270, y: 1080 },
+} as const;
 
 // Unified floor heights (eliminates all floating glitches & shadow acne!)
 export const GROUND_Y = 0;
@@ -149,7 +169,12 @@ export function getGroundElevation(wx: number, wy: number): number {
     return OFFICE_FLOOR_Y;
   }
   // Raised wooden porch deck right outside the south studio doorway
-  if (wx >= 760 && wx <= 1040 && wy > OFFICE_BOTTOM && wy <= 658) {
+  if (
+    wx >= 760 + STUDIO_OX &&
+    wx <= 1040 + STUDIO_OX &&
+    wy > OFFICE_BOTTOM &&
+    wy <= 658 + STUDIO_OY
+  ) {
     return PORCH_FLOOR_Y;
   }
   return GROUND_Y;
@@ -210,117 +235,117 @@ export function computeDeskTier(
   return 0;
 }
 
-export const STUDIO_LOUNGE_SEAT = { x: 1304, y: 478 } as const;
-export const STUDIO_LOUNGE_UNSEAT = { x: 1304, y: 516 } as const;
+export const STUDIO_LOUNGE_SEAT = { x: 1304 + STUDIO_OX, y: 478 + STUDIO_OY } as const;
+export const STUDIO_LOUNGE_UNSEAT = { x: 1304 + STUDIO_OX, y: 516 + STUDIO_OY } as const;
 
 export const WORLD_ZONES: readonly WorldInteractZone[] = [
-  // Inside OJT Studio Cottage
+  // Inside OJT Studio Cottage (offset by STUDIO_OX, STUDIO_OY)
   {
     id: "corkboard",
     label: "Team Corkboard",
     shortHint: "Team Feed Updates",
-    rect: { x: 628, y: 18, w: 148, h: 74 },
-    interactPoint: { x: 702, y: 146 },
+    rect: { x: 628 + STUDIO_OX, y: 18 + STUDIO_OY, w: 148, h: 74 },
+    interactPoint: { x: 702 + STUDIO_OX, y: 146 + STUDIO_OY },
   },
   {
     id: "whiteboard",
     label: "Standup & Reflection",
     shortHint: "Daily Standup & Weekly Log",
-    rect: { x: 382, y: 172, w: 48, h: 130 },
-    interactPoint: { x: 458, y: 237 },
+    rect: { x: 382 + STUDIO_OX, y: 172 + STUDIO_OY, w: 48, h: 130 },
+    interactPoint: { x: 458 + STUDIO_OX, y: 237 + STUDIO_OY },
   },
   {
     id: "expedition",
     label: "486h Expedition Map",
     shortHint: "Team Journey",
-    rect: { x: 968, y: 18, w: 176, h: 74 },
-    interactPoint: { x: 1056, y: 146 },
+    rect: { x: 968 + STUDIO_OX, y: 18 + STUDIO_OY, w: 176, h: 74 },
+    interactPoint: { x: 1056 + STUDIO_OX, y: 146 + STUDIO_OY },
   },
   {
     id: "mailbox",
     label: "Studio Mailbox",
     shortHint: "Notifications & Approvals",
-    rect: { x: 1020, y: 616, w: 44, h: 36 },
-    interactPoint: { x: 1042, y: 676 },
+    rect: { x: 1020 + STUDIO_OX, y: 616 + STUDIO_OY, w: 44, h: 36 },
+    interactPoint: { x: 1042 + STUDIO_OX, y: 676 + STUDIO_OY },
   },
   {
     id: "server-rack",
     label: "Server Room",
     shortHint: "Live Telemetry",
-    rect: { x: 1224, y: 114, w: 190, h: 148 },
-    interactPoint: { x: 1318, y: 290 },
+    rect: { x: 1224 + STUDIO_OX, y: 114 + STUDIO_OY, w: 190, h: 148 },
+    interactPoint: { x: 1318 + STUDIO_OX, y: 290 + STUDIO_OY },
   },
   {
     id: "coffee-bar",
     label: "Office Pantry",
     shortHint: "Brew Espresso",
-    rect: { x: 386, y: 476, w: 214, h: 112 },
-    interactPoint: { x: 496, y: 496 },
+    rect: { x: 386 + STUDIO_OX, y: 476 + STUDIO_OY, w: 214, h: 112 },
+    interactPoint: { x: 496 + STUDIO_OX, y: 496 + STUDIO_OY },
   },
   {
     id: "lounge",
     label: "Break Lounge",
     shortHint: "Sit & Chill",
-    rect: { x: 1214, y: 454, w: 194, h: 130 },
+    rect: { x: 1214 + STUDIO_OX, y: 454 + STUDIO_OY, w: 194, h: 130 },
     interactPoint: { x: STUDIO_LOUNGE_UNSEAT.x, y: STUDIO_LOUNGE_UNSEAT.y },
   },
-  // Central Island Plaza & Park
+  // Central Island Grand Plaza, Transit & Park Districts
   {
     id: "fountain",
     label: "Wishing Pond",
     shortHint: "Toss Coin for Fortune",
-    rect: { x: 826, y: 760, w: 148, h: 118 },
-    interactPoint: { x: 900, y: 722 },
+    rect: { x: WISHING_POND_POS.x - 74, y: WISHING_POND_POS.y - 58, w: 148, h: 118 },
+    interactPoint: { x: WISHING_POND_POS.x, y: WISHING_POND_POS.y - 108 },
   },
   {
     id: "campfire",
     label: "Park Campfire",
     shortHint: "Sit & Toast",
-    rect: { x: 835, y: 1004, w: 130, h: 96 },
-    interactPoint: { x: 900, y: 954 },
+    rect: { x: CAMPFIRE_POS.x - 65, y: CAMPFIRE_POS.y - 46, w: 130, h: 96 },
+    interactPoint: { x: CAMPFIRE_UNSEAT.x, y: CAMPFIRE_UNSEAT.y },
   },
   {
     id: "jeepney-stop",
     label: "OJT Jeepney Terminal",
     shortHint: "Shuttle Fast-Travel",
-    rect: { x: 556, y: 756, w: 128, h: 162 },
-    interactPoint: { x: 622, y: 830 },
+    rect: { x: 760, y: 936, w: 170, h: 224 },
+    interactPoint: { x: JEEPNEY_TERMINAL_POS.x, y: 1030 },
   },
   {
     id: "basketball-court",
     label: "Half-Court Basketball",
     shortHint: "Shoot a 3-Pointer!",
-    rect: { x: 1102, y: 762, w: 156, h: 176 },
-    interactPoint: { x: 1180, y: 856 },
+    rect: { x: 1645, y: 961, w: 220, h: 250 },
+    interactPoint: { x: BASKETBALL_COURT_POS.x, y: 1106 },
   },
-  // 4 Iconic Neighborhood Landmarks (Walk right inside, Animal Crossing style!)
+  // 4 Iconic Neighborhood Landmarks (Spacious corner quadrants with generous lawns & avenues!)
   {
     id: "gym",
     label: "Enter Moby Gym",
     shortHint: "Step Inside & Train",
-    rect: { x: 82, y: 230, w: 244, h: 196 },
-    interactPoint: { x: 204, y: 456 },
+    rect: { x: SHOP_CENTERS.gym.x - 122, y: SHOP_CENTERS.gym.y - 98, w: 244, h: 196 },
+    interactPoint: { x: SHOP_CENTERS.gym.x, y: SHOP_CENTERS.gym.y + 128 },
   },
   {
     id: "seven-evelyn",
     label: "Enter Seven Evelyn",
     shortHint: "Step Inside 24/7",
-    rect: { x: 1474, y: 230, w: 244, h: 196 },
-    interactPoint: { x: 1596, y: 464 },
+    rect: { x: SHOP_CENTERS["seven-evelyn"].x - 122, y: SHOP_CENTERS["seven-evelyn"].y - 98, w: 244, h: 196 },
+    interactPoint: { x: SHOP_CENTERS["seven-evelyn"].x, y: SHOP_CENTERS["seven-evelyn"].y + 136 },
   },
   {
     id: "jabili",
     label: "Enter Jabili",
     shortHint: "Step Inside & Order",
-    rect: { x: 148, y: 756, w: 264, h: 208 },
-    interactPoint: { x: 280, y: 992 },
+    rect: { x: SHOP_CENTERS.jabili.x - 132, y: SHOP_CENTERS.jabili.y - 104, w: 264, h: 208 },
+    interactPoint: { x: SHOP_CENTERS.jabili.x, y: SHOP_CENTERS.jabili.y + 134 },
   },
   {
     id: "starsbak",
     label: "Enter Starsbak",
     shortHint: "Step Inside Cafe",
-    rect: { x: 1386, y: 754, w: 268, h: 212 },
-    interactPoint: { x: 1520, y: 992 },
+    rect: { x: SHOP_CENTERS.starsbak.x - 134, y: SHOP_CENTERS.starsbak.y - 106, w: 268, h: 212 },
+    interactPoint: { x: SHOP_CENTERS.starsbak.x, y: SHOP_CENTERS.starsbak.y + 132 },
   },
 ];
 
@@ -328,21 +353,21 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
 // Pods flanking a 108px central entrance promenade) plus 5 clean growth slots (#08-#12).
 const DESK_POSITIONS: ReadonlyArray<{ x: number; y: number }> = [
   // North Engineering Row (3 stations aligned with Corkboard, Center Window & Expedition Map)
-  { x: 651, y: 196 },
-  { x: 819, y: 196 },
-  { x: 987, y: 196 },
+  { x: 651 + STUDIO_OX, y: 196 + STUDIO_OY },
+  { x: 819 + STUDIO_OX, y: 196 + STUDIO_OY },
+  { x: 987 + STUDIO_OX, y: 196 + STUDIO_OY },
   // Front West Squad Pod (paired stations #04 & #05)
-  { x: 576, y: 338 },
-  { x: 708, y: 338 },
+  { x: 576 + STUDIO_OX, y: 338 + STUDIO_OY },
+  { x: 708 + STUDIO_OX, y: 338 + STUDIO_OY },
   // Front East Squad Pod (paired stations #06 & #07)
-  { x: 930, y: 338 },
-  { x: 1062, y: 338 },
+  { x: 930 + STUDIO_OX, y: 338 + STUDIO_OY },
+  { x: 1062 + STUDIO_OX, y: 338 + STUDIO_OY },
   // Growth expansion slots (#08-#12) if team exceeds 7 interns
-  { x: 502, y: 196 },
-  { x: 640, y: 468 },
-  { x: 1006, y: 468 },
-  { x: 1212, y: 338 },
-  { x: 432, y: 338 },
+  { x: 502 + STUDIO_OX, y: 196 + STUDIO_OY },
+  { x: 640 + STUDIO_OX, y: 468 + STUDIO_OY },
+  { x: 1006 + STUDIO_OX, y: 468 + STUDIO_OY },
+  { x: 1212 + STUDIO_OX, y: 338 + STUDIO_OY },
+  { x: 432 + STUDIO_OX, y: 338 + STUDIO_OY },
 ];
 
 export const DESK_W = 114;
@@ -386,102 +411,113 @@ export const OUTDOOR_WORLD_BOUNDS: WorldBounds2D = {
  * aligns 1:1 with its rendered Three.js mesh.
  */
 export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox[] {
+  const ox = STUDIO_OX;
+  const oy = STUDIO_OY;
+  const gym = SHOP_CENTERS.gym;
+  const sev = SHOP_CENTERS["seven-evelyn"];
+  const jab = SHOP_CENTERS.jabili;
+  const sb = SHOP_CENTERS.starsbak;
+
   const hitboxes: WorldHitbox[] = [
-    // OJT Studio Cottage exterior walls & wide central south doorway (x: 800..1000)
+    // OJT Studio Cottage exterior walls & wide central south doorway (x: 1200..1400)
     aabbFromRect(OFFICE_LEFT - 12, OFFICE_TOP - 16, OFFICE_RIGHT - OFFICE_LEFT + 24, 18),
     aabbFromRect(OFFICE_LEFT - 14, OFFICE_TOP, 18, OFFICE_BOTTOM - OFFICE_TOP),
     aabbFromRect(OFFICE_RIGHT - 2, OFFICE_TOP, 16, OFFICE_BOTTOM - OFFICE_TOP),
     aabbFromRect(OFFICE_LEFT, OFFICE_BOTTOM - 6, 420, 16),
-    aabbFromRect(1000, OFFICE_BOTTOM - 6, OFFICE_RIGHT - 1000, 16),
+    aabbFromRect(1000 + ox, OFFICE_BOTTOM - 6, OFFICE_RIGHT - (1000 + ox), 16),
     // Interior studio furniture (Server Room, Bookshelf, L-Shaped Pantry, Print Credenza, Break Lounge, Plants, Umbrella Stand)
-    aabbFromRect(1224, 114, 190, 148),
-    aabbFromRect(384, 342, 26, 64),
-    aabbFromRect(384, 476, 60, 112),
-    aabbFromRect(444, 530, 156, 58),
-    aabbFromRect(1354, 304, 58, 92),
-    aabbFromRect(1230, 454, 148, 38),
-    aabbFromRect(1254, 540, 100, 32),
-    circleHitbox(1394, 468, 10),
-    circleHitbox(414, 142, 12),
-    circleHitbox(1386, 418, 12),
-    circleHitbox(1184, 562, 12),
-    circleHitbox(778, 574, 9),
+    aabbFromRect(1224 + ox, 114 + oy, 190, 148),
+    aabbFromRect(384 + ox, 342 + oy, 26, 64),
+    aabbFromRect(384 + ox, 476 + oy, 60, 112),
+    aabbFromRect(444 + ox, 530 + oy, 156, 58),
+    aabbFromRect(1354 + ox, 304 + oy, 58, 92),
+    aabbFromRect(1230 + ox, 454 + oy, 148, 38),
+    aabbFromRect(1254 + ox, 540 + oy, 100, 32),
+    circleHitbox(1394 + ox, 468 + oy, 10),
+    circleHitbox(414 + ox, 142 + oy, 12),
+    circleHitbox(1386 + ox, 418 + oy, 12),
+    circleHitbox(1184 + ox, 562 + oy, 12),
+    circleHitbox(778 + ox, 574 + oy, 9),
     // Studio Porch Signboard, Studio Mailbox & White Garden Picket Fences
-    aabbFromCenter(744, 615, 70, 12),
-    circleHitbox(1042, 634, 14),
-    aabbFromRect(412, 630, 286, 12),
-    aabbFromRect(1102, 630, 286, 12),
-    // Central Plaza Benches, Town Signpost, Circular Wishing Pond & Campfire Pit/Stumps/Log Bench
-    aabbFromCenter(755, 820, 24, 72),
-    aabbFromCenter(1045, 820, 24, 72),
-    circleHitbox(734, 754, 12),
-    circleHitbox(900, 818, 74),
-    circleHitbox(900, 1050, 35),
-    aabbFromCenter(900, 985, 76, 18),
-    circleHitbox(838, 1036, 14),
-    circleHitbox(962, 1036, 14),
-    // 8 Ornate Vintage Street Lamps + 2 Cycling Traffic Signal Poles
-    circleHitbox(698, 650, 9),
-    circleHitbox(1102, 650, 9),
-    circleHitbox(430, 650, 9),
-    circleHitbox(1370, 650, 9),
-    circleHitbox(690, 940, 9),
-    circleHitbox(1110, 940, 9),
-    circleHitbox(535, 982, 9),
-    circleHitbox(1265, 982, 9),
-    circleHitbox(534, 750, 8),
-    circleHitbox(1266, 750, 8),
+    aabbFromCenter(744 + ox, 615 + oy, 70, 12),
+    circleHitbox(1042 + ox, 634 + oy, 14),
+    aabbFromRect(412 + ox, 630 + oy, 286, 12),
+    aabbFromRect(1102 + ox, 630 + oy, 286, 12),
+    // Central Grand Plaza Benches, Town Signpost, Circular Wishing Pond & Campfire Pit/Stumps/Log Bench
+    aabbFromCenter(1115, WISHING_POND_POS.y, 24, 72),
+    aabbFromCenter(1485, WISHING_POND_POS.y, 24, 72),
+    circleHitbox(1096, 906, 12),
+    circleHitbox(WISHING_POND_POS.x, WISHING_POND_POS.y, 74),
+    circleHitbox(CAMPFIRE_POS.x, CAMPFIRE_POS.y, 35),
+    aabbFromCenter(CAMPFIRE_SEAT.x, CAMPFIRE_SEAT.y, 76, 18),
+    circleHitbox(1238, 1446, 14),
+    circleHitbox(1362, 1446, 14),
+    // 12 Ornate Vintage Street Lamps + 2 Cycling Traffic Signal Poles
+    circleHitbox(460, 724, 9),
+    circleHitbox(760, 724, 9),
+    circleHitbox(1080, 724, 9),
+    circleHitbox(1520, 724, 9),
+    circleHitbox(1840, 724, 9),
+    circleHitbox(2140, 724, 9),
+    circleHitbox(460, 1364, 9),
+    circleHitbox(760, 1364, 9),
+    circleHitbox(1055, 1364, 9),
+    circleHitbox(1545, 1364, 9),
+    circleHitbox(1840, 1364, 9),
+    circleHitbox(2140, 1364, 9),
+    circleHitbox(662, 854, 8),
+    circleHitbox(1938, 854, 8),
     // West Block: OJT Commuter Waiting Shed, Parked PH Jeepney & Scooter/Bike Rack
-    aabbFromRect(562, 756, 120, 46),
-    aabbFromRect(556, 858, 128, 60),
-    aabbFromRect(566, 946, 108, 26),
+    aabbFromRect(785, 940, 120, 46),
+    aabbFromRect(780, 1080, 130, 60),
+    aabbFromRect(790, 1214, 110, 26),
     // East Block: Half-Court Basketball Hoop Stanchion & Spectator Bleacher Bench
-    aabbFromCenter(1180, 768, 22, 16),
-    aabbFromRect(1134, 954, 92, 20),
+    aabbFromCenter(BASKETBALL_HOOP_POS.x, BASKETBALL_HOOP_POS.y, 22, 16),
+    aabbFromRect(1709, 1256, 92, 20),
     // NW Staff Parking (Parked Compact Sedan + Municipal Power Transformer) & NE 24/7 Guardhouse
-    aabbFromRect(272, 516, 76, 94),
-    aabbFromRect(290, 462, 50, 28),
-    aabbFromRect(1456, 514, 68, 68),
-    // South Seaside Waterfront Boardwalk Viewing Benches & Coastal Binoculars
-    aabbFromCenter(320, 1156, 68, 20),
-    aabbFromCenter(610, 1156, 68, 20),
-    aabbFromCenter(1190, 1156, 68, 20),
-    aabbFromCenter(1480, 1156, 68, 20),
-    circleHitbox(465, 1158, 10),
-    circleHitbox(1335, 1158, 10),
+    aabbFromRect(552, 514, 76, 94),
+    aabbFromRect(565, 456, 50, 28),
+    aabbFromRect(2182, 534, 68, 68),
+    // South Seaside Waterfront Boardwalk Viewing Benches & Coastal Telescopes
+    aabbFromCenter(420, 1692, 68, 20),
+    aabbFromCenter(840, 1692, 68, 20),
+    aabbFromCenter(1760, 1692, 68, 20),
+    aabbFromCenter(2180, 1692, 68, 20),
+    circleHitbox(630, 1694, 10),
+    circleHitbox(1970, 1694, 10),
     // Moby Gym (exact pad + Dumbbell Rack + Pull-Up Rig + Bushes)
-    aabbFromCenter(204, 328, 244, 196),
-    aabbFromCenter(131, 438, 52, 22),
-    aabbFromCenter(282, 438, 48, 14),
-    circleHitbox(82, 404, 18),
-    circleHitbox(326, 404, 18),
+    aabbFromCenter(gym.x, gym.y, 244, 196),
+    aabbFromCenter(gym.x - 73, gym.y + 110, 52, 22),
+    aabbFromCenter(gym.x + 78, gym.y + 110, 48, 14),
+    circleHitbox(gym.x - 122, gym.y + 76, 18),
+    circleHitbox(gym.x + 122, gym.y + 76, 18),
     // Seven Evelyn (exact pad + Yellow Bench + Giant Big Gulp + Bollards + Bush)
-    aabbFromCenter(1596, 328, 244, 196),
-    aabbFromCenter(1534, 438, 72, 22),
-    circleHitbox(1670, 436, 14),
-    circleHitbox(1567, 443, 6),
-    circleHitbox(1625, 443, 6),
-    circleHitbox(1718, 404, 18),
+    aabbFromCenter(sev.x, sev.y, 244, 196),
+    aabbFromCenter(sev.x - 62, sev.y + 110, 72, 22),
+    circleHitbox(sev.x + 74, sev.y + 108, 14),
+    circleHitbox(sev.x - 29, sev.y + 115, 6),
+    circleHitbox(sev.x + 29, sev.y + 115, 6),
+    circleHitbox(sev.x + 122, sev.y + 76, 18),
     // Jabili (exact stone base + Bee Mascot + Patio Tables + Trash Bin + Pylon + Drive-Thru + Bush)
-    aabbFromCenter(280, 860, 264, 208),
-    circleHitbox(226, 978, 22),
-    circleHitbox(174, 990, 26),
-    circleHitbox(374, 990, 26),
-    aabbFromCenter(330, 967, 24, 20),
-    aabbFromCenter(422, 948, 32, 32),
-    circleHitbox(112, 810, 8),
-    aabbFromCenter(124, 898, 52, 16),
-    circleHitbox(142, 932, 18),
+    aabbFromCenter(jab.x, jab.y, 264, 208),
+    circleHitbox(jab.x - 54, jab.y + 118, 22),
+    circleHitbox(jab.x - 106, jab.y + 130, 26),
+    circleHitbox(jab.x + 94, jab.y + 130, 26),
+    aabbFromCenter(jab.x + 50, jab.y + 107, 24, 20),
+    aabbFromCenter(jab.x + 142, jab.y + 88, 32, 32),
+    circleHitbox(jab.x - 168, jab.y - 50, 8),
+    aabbFromCenter(jab.x - 156, jab.y + 38, 52, 16),
+    circleHitbox(jab.x - 138, jab.y + 72, 18),
     // Starsbak (exact deck + Patio Tables + Chalkboard + Cedar Planters + Mint Bike + Bushes)
-    aabbFromCenter(1520, 860, 268, 212),
-    circleHitbox(1418, 990, 26),
-    circleHitbox(1622, 990, 26),
-    aabbFromCenter(1563, 977, 24, 16),
-    aabbFromCenter(1470, 961, 34, 18),
-    aabbFromCenter(1589, 961, 34, 18),
-    aabbFromCenter(1374, 882, 22, 54),
-    circleHitbox(1384, 932, 18),
-    circleHitbox(1656, 932, 18),
+    aabbFromCenter(sb.x, sb.y, 268, 212),
+    circleHitbox(sb.x - 102, sb.y + 130, 26),
+    circleHitbox(sb.x + 102, sb.y + 130, 26),
+    aabbFromCenter(sb.x + 43, sb.y + 117, 24, 16),
+    aabbFromCenter(sb.x - 50, sb.y + 101, 34, 18),
+    aabbFromCenter(sb.x + 69, sb.y + 101, 34, 18),
+    aabbFromCenter(sb.x - 146, sb.y + 22, 22, 54),
+    circleHitbox(sb.x - 136, sb.y + 72, 18),
+    circleHitbox(sb.x + 136, sb.y + 72, 18),
   ];
 
   for (const desk of desks) {

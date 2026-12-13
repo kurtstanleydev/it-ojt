@@ -1,6 +1,6 @@
 import type * as THREE from "three";
-import { OFFICE_FLOOR_Y, OFFICE_LEFT, OFFICE_TOP } from "@/lib/world/layout";
-import { to3dX, to3dZ, type SteamPuffSlot } from "@/lib/world/three-room";
+import { OFFICE_FLOOR_Y, OFFICE_LEFT, OFFICE_TOP, STUDIO_OX, STUDIO_OY } from "@/lib/world/layout";
+import { to3dX as worldTo3dX, to3dZ as worldTo3dZ, type SteamPuffSlot } from "@/lib/world/three-room";
 import {
   createServerMonitorTexture,
   createStudioCarpetTexture,
@@ -40,8 +40,10 @@ export function buildStudioZones(
   anisotropy: number,
 ): StudioZonesHandles {
   const fY = OFFICE_FLOOR_Y;
-  const northZ = to3dZ(OFFICE_TOP);
-  const westX = to3dX(OFFICE_LEFT);
+  const northZ = worldTo3dZ(OFFICE_TOP);
+  const westX = worldTo3dX(OFFICE_LEFT);
+  const to3dX = (wx: number) => worldTo3dX(wx + STUDIO_OX);
+  const to3dZ = (wy: number) => worldTo3dZ(wy + STUDIO_OY);
   const proxyKit = createHitProxyKit(three);
   const makeZoneProxy = (
     zoneId: string,

@@ -4,6 +4,7 @@ import {
   addStorefrontBay,
   type ShopBuildContext,
 } from "@/lib/world/exteriors/shop-exterior-kit";
+import { SHOP_CENTERS } from "@/lib/world/layout";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import {
   createCircularEmblemTexture,
@@ -30,8 +31,8 @@ export function buildMobyGymExterior(ctx: ShopBuildContext): void {
     addPorchGlowPool,
   } = ctx;
 
-  const gymX = to3dX(204);
-  const gymZ = to3dZ(328);
+  const gymX = to3dX(SHOP_CENTERS.gym.x);
+  const gymZ = to3dZ(SHOP_CENTERS.gym.y);
   const gym = new three.Group();
   gym.position.set(gymX, 0, gymZ);
 
