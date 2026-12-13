@@ -12,7 +12,7 @@ import { WorldShopInteriorHud } from "@/components/world/world-shop-interior-hud
 import type { WorldShopActionPayload } from "@/components/world/world-shop-panel";
 import { buildDeskSlots, isShopZoneId, type NearbyInteractable } from "@/lib/world/layout";
 import { playCoffeeBrewSfx, playCoinSplashSfx, playWorldChime } from "@/lib/world/sfx";
-import type { WorldActivePanel, WorldActivityEntry, WorldAvatarStyle, WorldCameraMode, WorldCorkboardPost, WorldEmoteId, WorldInitialData, WorldMemberSnapshot, WorldShopInteriorInfo, WorldSkyMood, WorldSoundscape } from "@/lib/world/types";
+import type { WorldActivePanel, WorldActivityEntry, WorldAvatarStyle, WorldCameraMode, WorldCorkboardPost, WorldEmoteId, WorldInitialData, WorldMemberSnapshot, WorldShopInteriorInfo, WorldSkyMood, WorldSoundscape, WorldZoneId } from "@/lib/world/types";
 
 const SKY_ORDER: readonly WorldSkyMood[] = ["live", "dawn", "day", "uwian", "night"];
 const CAMERA_ORDER: readonly WorldCameraMode[] = ["follow", "close", "first-person", "orbit"];
@@ -313,6 +313,28 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
     else playWorldChime(700);
   }
 
+  function runOutdoors(action: (h: WorldCanvasHandle) => void) {
+    if (activeShop) {
+      exitShopWithTransition(() => {
+        const h = canvasHandleRef.current;
+        if (!h) return;
+        h.exitShop();
+        action(h);
+      });
+      return;
+    }
+    if (canvasHandleRef.current) action(canvasHandleRef.current);
+  }
+
+  const handleWalkToDesk = (memberId: string) =>
+    runOutdoors((h) => h.focusMemberDesk(memberId));
+  const handleWalkToZone = (zoneId: WorldZoneId) =>
+    runOutdoors((h) => h.walkToZone(zoneId));
+  const handleToggleSit = () =>
+    activeShop && isSitting
+      ? canvasHandleRef.current?.toggleSitAtMyDesk()
+      : runOutdoors((h) => h.toggleSitAtMyDesk());
+
   return (
     <div className="relative h-[calc(100dvh-9.2rem)] min-h-[460px] w-full overflow-hidden rounded-xl border border-border bg-surface md:h-[calc(100dvh-2.25rem)]">
       <WorldOfficeCanvas
@@ -324,6 +346,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         unreadNotificationsCount={notifications.unreadCount}
         pendingReviewCount={stats.pendingReviewCount}
         isAdmin={initialData.isAdmin}
+        isModalOpen={activePanel !== null}
         skyMood={skyMood}
         cameraMode={cameraMode}
         renderSettings={session.renderSettings}
@@ -379,6 +402,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
       <WorldViewportControls
         nearby={nearby}
         drawerOpen={drawerOpen}
+        hideMobileControls={activePanel !== null}
         members={members}
         onlineUserIds={realtime.onlineUserIds}
         currentUserId={currentUser.id}
@@ -397,8 +421,8 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onTriggerNearby={() => canvasHandleRef.current?.triggerNearbyInteract()}
         onChangeStyle={handleChangeStyle}
         onChangeRenderSettings={session.saveRenderSettings}
-        onWalkToDesk={(memberId) => canvasHandleRef.current?.focusMemberDesk(memberId)}
-        onWalkToZone={(zoneId) => canvasHandleRef.current?.walkToZone(zoneId)}
+        onWalkToDesk={handleWalkToDesk}
+        onWalkToZone={handleWalkToZone}
         onOpenPanel={setActivePanel}
         onToggleFocusTimer={handleToggleFocusTimer}
         onSnapPostcard={() => canvasHandleRef.current?.capturePostcard(initialData.workspaceName)}
@@ -412,7 +436,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onChatChange={setChatDraft}
         onChatSubmit={handleSendChat}
         onEmote={handleTriggerEmote}
-        onToggleSit={() => canvasHandleRef.current?.toggleSitAtMyDesk()}
+        onToggleSit={handleToggleSit}
       />
 
       <WorldActiveModal
@@ -431,7 +455,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         coffeeCups={coffeeCups}
         wishCount={wishCount}
         soundscape={soundscape}
-        onToggleSit={() => canvasHandleRef.current?.toggleSitAtMyDesk()}
+        onToggleSit={handleToggleSit}
         onSitCampfire={() => canvasHandleRef.current?.sitAtCampfire()}
         onToastMarshmallow={() => {
           setActivePanel(null);
@@ -448,9 +472,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
           canvasHandleRef.current?.say(`Hey ${member.firstName}!`);
           realtime.broadcastChat(`Hey ${member.firstName}!`);
         }}
-        onWalkToDesk={(memberId) =>
-          canvasHandleRef.current?.focusMemberDesk(memberId)
-        }
+        onWalkToDesk={handleWalkToDesk}
         onDailyLogUpdated={handleDailyLogUpdated}
         onPostCreated={handleCorkPostCreated}
         onPostDeleted={handleCorkPostDeleted}

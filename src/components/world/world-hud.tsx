@@ -250,9 +250,9 @@ export function WorldFloatingBottomHud({
 
   return (
     <div className="pointer-events-none absolute right-2.5 bottom-3 left-2.5 z-20 flex flex-col items-center gap-1.5">
-      {/* Pop-up Emote Tray (null when closed) */}
+      {/* Pop-up Emote Tray (null when closed; lifted cleanly above mobile thumbstick) */}
       {emotesOpen ? (
-        <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-border/90 bg-surface/96 p-1 shadow-[var(--shadow-popover)]">
+        <div className="pointer-events-auto relative z-30 mb-8 flex items-center gap-1 rounded-full border border-border/90 bg-surface/96 p-1 shadow-[var(--shadow-popover)] md:mb-0">
           {WORLD_EMOTES.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
@@ -271,11 +271,11 @@ export function WorldFloatingBottomHud({
         </div>
       ) : null}
 
-      {/* Mobile On-Demand Chat Input (null unless tapped) */}
+      {/* Mobile On-Demand Chat Input (null unless tapped; clears mobile thumbstick) */}
       {mobileChatOpen ? (
         <form
           onSubmit={handleSubmit}
-          className="pointer-events-auto flex w-full max-w-xs items-center gap-1 rounded-full border border-border bg-surface/96 p-1 shadow-[var(--shadow-popover)] md:hidden"
+          className="pointer-events-auto relative z-30 mb-8 flex w-full max-w-xs items-center gap-1 rounded-full border border-border bg-surface/96 p-1 shadow-[var(--shadow-popover)] md:hidden"
         >
           <input
             autoFocus
@@ -283,6 +283,9 @@ export function WorldFloatingBottomHud({
             maxLength={120}
             value={chatDraft}
             onChange={(e) => onChatChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setMobileChatOpen(false);
+            }}
             placeholder="Say something…"
             className="h-7 min-w-0 flex-1 bg-transparent px-2.5 text-xs text-foreground placeholder:text-muted-foreground/75 focus:outline-none"
           />

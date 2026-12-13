@@ -70,6 +70,8 @@ export function WorldCorkboardPanel({
         });
         setDraft("");
       }
+    } catch {
+      setErrorMsg("Network error — unable to post update.");
     } finally {
       setSubmitting(false);
     }
@@ -87,6 +89,8 @@ export function WorldCorkboardPanel({
       } else {
         setErrorMsg("Unable to remove that update.");
       }
+    } catch {
+      setErrorMsg("Network error — unable to delete update.");
     } finally {
       setDeletingId(null);
     }
@@ -94,6 +98,8 @@ export function WorldCorkboardPanel({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();

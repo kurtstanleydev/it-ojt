@@ -90,6 +90,7 @@ export function resolveInteractPanel(
 interface WorldViewportControlsProps {
   nearby: NearbyInteractable | null;
   drawerOpen: boolean;
+  hideMobileControls: boolean;
   members: readonly WorldMemberSnapshot[];
   onlineUserIds: readonly string[];
   currentUserId: string;
@@ -119,6 +120,7 @@ interface WorldViewportControlsProps {
 export function WorldViewportControls({
   nearby,
   drawerOpen,
+  hideMobileControls,
   members,
   onlineUserIds,
   currentUserId,
@@ -185,11 +187,13 @@ export function WorldViewportControls({
       </div>
 
       {/* Mobile Compact Thumbstick (bottom-left) + Jump (bottom-right) */}
-      <WorldMobileControls onMove={onVirtualMove} onJump={onJump} />
+      {!hideMobileControls ? (
+        <WorldMobileControls onMove={onVirtualMove} onJump={onJump} />
+      ) : null}
 
-      {/* Proximity Action Pill (floats cleanly above bottom HUD without overlap) */}
-      {nearby ? (
-        <div className="pointer-events-none absolute right-3 bottom-16 left-3 z-20 flex justify-center md:bottom-14">
+      {/* Proximity Action Pill (floats cleanly above bottom HUD & mobile thumbstick without overlap) */}
+      {nearby && !hideMobileControls ? (
+        <div className="pointer-events-none absolute right-3 bottom-[5.5rem] left-3 z-20 flex justify-center md:bottom-14">
           <button
             type="button"
             onClick={onTriggerNearby}
@@ -302,6 +306,7 @@ export function WorldActiveModal({
     if (!member) return null;
     return (
       <WorldDeskPanel
+        key={member.id}
         member={member}
         todayManila={stats.todayManila}
         defaultBreakMinutes={stats.defaultBreakMinutes}
@@ -344,6 +349,7 @@ export function WorldActiveModal({
   if (activePanel.kind === "whiteboard") {
     return (
       <WorldWhiteboardPanel
+        key={weeklyReflection.isoWeekStart}
         members={members}
         currentUserId={currentUserId}
         todayManila={stats.todayManila}

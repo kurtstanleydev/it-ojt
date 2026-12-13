@@ -31,7 +31,7 @@ export function WorldShopInteriorHud({
     <>
       {/* Inside-Shop Floating Bar (cleanly centered below top HUD on mobile/desktop!) */}
       {activeShop ? (
-        <div className="pointer-events-none absolute top-12 right-2.5 left-2.5 z-20 flex justify-center sm:top-2.5">
+        <div className="pointer-events-none absolute top-12 right-2.5 left-2.5 z-20 flex justify-center md:top-2.5">
           <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-border/90 bg-surface/96 p-1 shadow-[var(--shadow-popover)]">
             <button
               type="button"

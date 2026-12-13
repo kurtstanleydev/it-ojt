@@ -1,7 +1,6 @@
 "use client";
 
 import { Coins, Flame, Sparkles, Volume2, X } from "lucide-react";
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { pickOjtFortune } from "@/lib/world/layout";
 import type { WorldSoundscape } from "@/lib/world/types";
@@ -27,16 +26,14 @@ export function WorldOutdoorStationPanel({
   onTossCoin,
   onClose,
 }: WorldOutdoorStationPanelProps) {
-  const [fortune, setFortune] = useState<string | null>(null);
-
   function handleWish() {
-    const picked = pickOjtFortune(Date.now() + wishCount * 7);
-    setFortune(picked);
-    onTossCoin(picked);
+    onTossCoin(pickOjtFortune(Date.now() + wishCount * 7));
   }
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -131,20 +128,9 @@ export function WorldOutdoorStationPanel({
               </Button>
             </div>
 
-            {fortune ? (
-              <div className="rounded-lg border border-primary/30 bg-primary/8 p-3.5">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-primary">
-                  Daily OJT Fortune
-                </p>
-                <p className="mt-1 text-xs leading-relaxed font-medium text-foreground">
-                  &ldquo;{fortune}&rdquo;
-                </p>
-              </div>
-            ) : (
-              <p className="text-center font-mono text-[11px] text-muted-foreground">
-                Toss a coin into the koi pond to reveal today&apos;s OJT fortune.
-              </p>
-            )}
+            <p className="text-center font-mono text-[11px] text-muted-foreground">
+              Toss a coin into the koi pond to reveal today&apos;s OJT fortune.
+            </p>
           </div>
         )}
       </div>
