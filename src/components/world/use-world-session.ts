@@ -150,6 +150,7 @@ export function useWorldSessionEffects(options: {
   activeShop: WorldShopInteriorInfo | null;
   activeMinigame: boolean;
   drawerOpenRef: React.RefObject<boolean>;
+  storeOverlayRef: React.RefObject<boolean>;
   chatInputRef: React.RefObject<HTMLInputElement | null>;
   onClosePanel: () => void;
   onCloseDrawer: () => void;
@@ -167,6 +168,7 @@ export function useWorldSessionEffects(options: {
     activeShop,
     activeMinigame,
     drawerOpenRef,
+    storeOverlayRef,
     chatInputRef,
     onClosePanel,
     onCloseDrawer,
@@ -295,7 +297,7 @@ export function useWorldSessionEffects(options: {
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (activeMinigame) return;
+      if (activeMinigame || storeOverlayRef.current) return;
       if (event.key === "Escape") {
         if (activePanel) {
           event.preventDefault();
@@ -346,6 +348,7 @@ export function useWorldSessionEffects(options: {
     activeShop,
     chatInputRef,
     drawerOpenRef,
+    storeOverlayRef,
     onCloseDrawer,
     onClosePanel,
     onEmote,

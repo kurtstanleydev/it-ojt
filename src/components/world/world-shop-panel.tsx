@@ -63,7 +63,7 @@ const SHOP_CONFIGS: Record<WorldShopZoneId, ShopConfig> = {
     badge: "Bida ang OJT",
     keeperName: "Chef Bee",
     greeting: (name) =>
-      `Welcome in, ${name}! Order fresh Chickenjoy below or jump right into our kitchen, gravy bar, kiosk & mascot mini-games!`,
+      `Welcome in, ${name}! Order at the Self-Order Kiosk or Counter, pump unlimited hot gravy, and dine in at any booth!`,
     accentClass: "text-red-500",
     items: [
       {
@@ -192,7 +192,7 @@ const SHOP_CONFIGS: Record<WorldShopZoneId, ShopConfig> = {
     badge: "24/7 Intern Survival",
     keeperName: "Kuya Jun",
     greeting: (name) =>
-      `Welcome po, ${name}! Grab a Busog Meal below or jump into the Slurpee bar, Siopao steamer, City Café, CLiQQ kiosk & scanner!`,
+      `Welcome po, ${name}! Browse the aisles, swirl a Slurpee, heat a Busog Meal, or pay CLiQQ slips right at the counter!`,
     accentClass: "text-orange-500",
     items: [
       {

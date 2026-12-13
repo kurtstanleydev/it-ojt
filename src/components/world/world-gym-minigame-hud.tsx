@@ -1,6 +1,6 @@
 "use client";
 
-import { Award, Dumbbell, RotateCcw, Store, UtensilsCrossed, X } from "lucide-react";
+import { Award, Dumbbell, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -141,25 +141,12 @@ export function WorldGymMinigameHud({
     spec.mechanic === "hold-release" ||
     spec.mechanic === "balance-hold";
 
-  const StationIcon =
-    spec.shopId === "jabili"
-      ? UtensilsCrossed
-      : spec.shopId === "seven-evelyn"
-        ? Store
-        : Dumbbell;
-  const iconAccent =
-    spec.shopId === "jabili"
-      ? "text-red-500"
-      : spec.shopId === "seven-evelyn"
-        ? "text-orange-500"
-        : "text-amber-500";
-
   return (
     <div className="pointer-events-none absolute right-2.5 bottom-3 left-2.5 z-30 flex justify-center">
       <div className="pointer-events-auto w-full max-w-md rounded-xl border border-border bg-surface/96 p-3 text-foreground shadow-[var(--shadow-popover)]">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <StationIcon className={`h-4 w-4 shrink-0 ${iconAccent}`} aria-hidden="true" />
+            <Dumbbell className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
             <span className="truncate text-xs font-semibold">{spec.title}</span>
             <span className="rounded-full bg-subtle px-2 py-0.5 font-mono text-[10px] font-semibold text-primary tabular-nums">
               {spec.mechanic === "pace-keep" || spec.mechanic === "balance-hold"

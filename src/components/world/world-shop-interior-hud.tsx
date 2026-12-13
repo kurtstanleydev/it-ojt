@@ -53,7 +53,11 @@ export function WorldShopInteriorHud({
               onClick={onOpenCounter}
               className="inline-flex h-7 items-center rounded-full bg-primary px-2.5 font-mono text-[11px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
             >
-              {activeShop.shopId === "gym" ? "Train" : "Order"}
+              {activeShop.shopId === "gym"
+                ? "Train"
+                : activeShop.shopId === "seven-evelyn"
+                  ? "Checkout"
+                  : "Order"}
             </button>
           </div>
         </div>

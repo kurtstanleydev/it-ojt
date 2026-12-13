@@ -2,6 +2,7 @@
 
 import { useTheme } from "next-themes";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useStoreExperience } from "@/components/world/use-store-experience";
 import { useWorldRealtime, type WorldShiftBroadcast } from "@/components/world/use-world-realtime";
 import { applyShiftUpdateToMembers, createFallbackWorldMember, deriveWorldStats, useWorldSessionEffects } from "@/components/world/use-world-session";
 import type { DeskLogUpdatePayload } from "@/components/world/world-desk-panel";
@@ -10,6 +11,7 @@ import { WorldOfficeCanvas, type WorldCanvasHandle } from "@/components/world/wo
 import { resolveInteractPanel, WorldActiveModal, WorldViewportControls } from "@/components/world/world-overlays";
 import { WorldShopInteriorHud } from "@/components/world/world-shop-interior-hud";
 import type { WorldShopActionPayload } from "@/components/world/world-shop-panel";
+import { WorldStoreOverlay } from "@/components/world/world-store-overlay";
 import type { GymMinigameResult } from "@/lib/world/gym-minigames";
 import { buildDeskSlots, isShopZoneId, type NearbyInteractable } from "@/lib/world/layout";
 import { playCoffeeBrewSfx, playCoinSplashSfx, playWorldChime } from "@/lib/world/sfx";
@@ -138,6 +140,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
 
   const exitShopBridgeRef = useRef<() => void>(() => {});
   const handleExitShopBridge = useCallback(() => exitShopBridgeRef.current(), []);
+  const storeOverlayRef = useRef(false);
 
   const session = useWorldSessionEffects({
     userId: currentUser.id,
@@ -148,6 +151,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
     activeShop,
     activeMinigame: activeGymMinigame !== null,
     drawerOpenRef,
+    storeOverlayRef,
     chatInputRef,
     onClosePanel: closePanel,
     onCloseDrawer: closeDrawer,
@@ -192,6 +196,17 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
     onActivity: pushActivity,
   });
 
+  const storeExp = useStoreExperience({
+    activeShop,
+    canvasHandleRef,
+    onBroadcastChat: realtime.broadcastChat,
+    onBroadcastEmote: realtime.broadcastEmote,
+    onBroadcastShopAction: realtime.broadcastShopAction,
+    onLogSelf: logSelf,
+  });
+  const isStoreBusy = storeExp.activeModal !== null || storeExp.isPhotoOpMode;
+  useEffect(() => { storeOverlayRef.current = isStoreBusy; }, [isStoreBusy]);
+
   const handleGymMinigameComplete = useCallback(
     (result: GymMinigameResult) => {
       canvasHandleRef.current?.say(result.speech);
@@ -216,6 +231,12 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
     emoteBridgeRef.current = handleTriggerEmote;
   }, [handleTriggerEmote]);
 
+  const handleOpenCounter = useCallback(() => {
+    if (!activeShop) return;
+    if (storeExp.handleOpenShopCounter()) return;
+    setActivePanel({ kind: activeShop.shopId });
+  }, [activeShop, storeExp]);
+
   const handleInteract = useCallback(
     (target: NearbyInteractable) => {
       if (!activeShop && target.kind === "zone" && isShopZoneId(target.id)) {
@@ -223,10 +244,13 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         enterShopWithTransition(shopId, () => canvasHandleRef.current?.enterShop(shopId));
         return;
       }
+      if (activeShop && target.kind === "zone" && target.id === activeShop.shopId) {
+        if (storeExp.handleOpenShopCounter()) return;
+      }
       const next = resolveInteractPanel(target);
       if (next) setActivePanel(next);
     },
-    [activeShop, enterShopWithTransition],
+    [activeShop, enterShopWithTransition, storeExp],
   );
 
   function handleChangeStyle(next: WorldAvatarStyle) {
@@ -336,135 +360,80 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const handleWalkToDesk = (memberId: string) => runOutdoors((h) => h.focusMemberDesk(memberId));
   const handleWalkToZone = (zoneId: WorldZoneId) => runOutdoors((h) => h.walkToZone(zoneId));
   const handleToggleSit = () => activeShop && isSitting ? canvasHandleRef.current?.toggleSitAtMyDesk() : runOutdoors((h) => h.toggleSitAtMyDesk());
+  const handleWalkInterior = useCallback((stationId: string) => canvasHandleRef.current?.walkToInteriorStation(stationId), []);
+  const anyOverlayOpen = activePanel !== null || activeGymMinigame !== null || isStoreBusy;
 
   return (
     <div className="relative h-[calc(100dvh-9.2rem)] min-h-[460px] w-full overflow-hidden rounded-xl border border-border bg-surface md:h-[calc(100dvh-2.25rem)]">
       <WorldOfficeCanvas
-        currentUser={currentUser}
-        members={members}
-        desks={desks}
-        memberById={memberById}
-        corkboardCount={corkboardPosts.length}
-        unreadNotificationsCount={notifications.unreadCount}
-        pendingReviewCount={stats.pendingReviewCount}
-        isAdmin={initialData.isAdmin}
-        isModalOpen={activePanel !== null || activeGymMinigame !== null}
-        skyMood={skyMood}
-        cameraMode={cameraMode}
-        renderSettings={session.renderSettings}
-        isDarkUi={isDarkUi}
-        selfStyle={session.selfStyle}
-        remoteAvatarsRef={realtime.remoteAvatarsRef}
-        initialSpawn={initialSpawn}
-        onFpsSample={setFpsReadout}
-        onShopInteriorChange={setActiveShop}
-        onRequestExitShop={handleRequestExitShop}
-        onStartGymMinigame={setActiveGymMinigame}
-        onBroadcastMove={realtime.broadcastMove}
-        onNearbyChange={setNearby}
-        onInteract={handleInteract}
-        onSittingChange={setIsSitting}
-        onRegisterHandle={registerHandle}
+        currentUser={currentUser} members={members} desks={desks} memberById={memberById}
+        corkboardCount={corkboardPosts.length} unreadNotificationsCount={notifications.unreadCount}
+        pendingReviewCount={stats.pendingReviewCount} isAdmin={initialData.isAdmin}
+        isModalOpen={anyOverlayOpen} skyMood={skyMood} cameraMode={cameraMode}
+        renderSettings={session.renderSettings} isDarkUi={isDarkUi} selfStyle={session.selfStyle}
+        remoteAvatarsRef={realtime.remoteAvatarsRef} initialSpawn={initialSpawn}
+        onFpsSample={setFpsReadout} onShopInteriorChange={setActiveShop}
+        onRequestExitShop={handleRequestExitShop} onStartGymMinigame={setActiveGymMinigame}
+        onStoreStationAction={storeExp.handleStationAction}
+        onInteriorSeatChange={storeExp.handleInteriorSeatChange}
+        onBroadcastMove={realtime.broadcastMove} onNearbyChange={setNearby}
+        onInteract={handleInteract} onSittingChange={setIsSitting} onRegisterHandle={registerHandle}
       />
 
       <WorldShopInteriorHud
-        activeShop={activeShop}
-        transitionPhase={session.shopTransition.phase}
-        transitionLabel={session.shopTransition.label}
-        onOpenCounter={() => {
-          if (activeShop) setActivePanel({ kind: activeShop.shopId });
-        }}
+        activeShop={activeShop} transitionPhase={session.shopTransition.phase}
+        transitionLabel={session.shopTransition.label} onOpenCounter={handleOpenCounter}
         onExitShop={handleRequestExitShop}
       />
 
+      <WorldStoreOverlay store={storeExp} onWalkToStation={handleWalkInterior} onStandUp={handleToggleSit} />
+
       <WorldFloatingTopHud
-        onlineCount={realtime.onlineCount}
-        fpsReadout={session.renderSettings.showFps ? fpsReadout : null}
-        skyMood={skyMood}
-        cameraMode={cameraMode}
-        soundscape={soundscape}
-        focusSecondsLeft={session.focusSecondsLeft}
-        drawerOpen={drawerOpen}
-        hasUnreadActivity={
-          hasUnreadActivity ||
-          notifications.unreadCount > 0 ||
-          (initialData.isAdmin && stats.pendingReviewCount > 0)
-        }
+        onlineCount={realtime.onlineCount} fpsReadout={session.renderSettings.showFps ? fpsReadout : null}
+        skyMood={skyMood} cameraMode={cameraMode} soundscape={soundscape}
+        focusSecondsLeft={session.focusSecondsLeft} drawerOpen={drawerOpen}
+        hasUnreadActivity={hasUnreadActivity || notifications.unreadCount > 0 || (initialData.isAdmin && stats.pendingReviewCount > 0)}
         onCycleSkyMood={() => setSkyMood(SKY_ORDER[(SKY_ORDER.indexOf(skyMood) + 1) % SKY_ORDER.length]!)}
         onCycleCamera={() => setCameraMode(CAMERA_ORDER[(CAMERA_ORDER.indexOf(cameraMode) + 1) % CAMERA_ORDER.length]!)}
         onCycleSoundscape={() => setSoundscape(SOUND_ORDER[(SOUND_ORDER.indexOf(soundscape) + 1) % SOUND_ORDER.length]!)}
         onToggleFocusTimer={handleToggleFocusTimer}
-        onToggleDrawer={() =>
-          setDrawerOpen((prev) => {
-            if (!prev) setHasUnreadActivity(false);
-            return !prev;
-          })
-        }
+        onToggleDrawer={() => setDrawerOpen((prev) => { if (!prev) setHasUnreadActivity(false); return !prev; })}
       />
 
       <WorldViewportControls
-        nearby={nearby}
-        drawerOpen={drawerOpen}
-        hideMobileControls={activePanel !== null || activeGymMinigame !== null}
-        activeGymMinigame={activeGymMinigame}
-        members={members}
-        onlineUserIds={realtime.onlineUserIds}
-        currentUserId={currentUser.id}
-        isAdmin={initialData.isAdmin}
-        unreadNotificationsCount={notifications.unreadCount}
-        pendingReviewCount={stats.pendingReviewCount}
-        clockText={session.clockText}
-        focusActive={session.focusSecondsLeft !== null}
-        selfStyle={session.selfStyle}
-        renderSettings={session.renderSettings}
-        activity={activity}
+        nearby={nearby} drawerOpen={drawerOpen} hideMobileControls={anyOverlayOpen}
+        activeGymMinigame={activeGymMinigame} members={members} onlineUserIds={realtime.onlineUserIds}
+        currentUserId={currentUser.id} isAdmin={initialData.isAdmin}
+        unreadNotificationsCount={notifications.unreadCount} pendingReviewCount={stats.pendingReviewCount}
+        clockText={session.clockText} focusActive={session.focusSecondsLeft !== null}
+        selfStyle={session.selfStyle} renderSettings={session.renderSettings} activity={activity}
         onZoom={(delta) => canvasHandleRef.current?.zoomBy(delta)}
         onResetCamera={() => canvasHandleRef.current?.resetCamera()}
         onJump={() => canvasHandleRef.current?.jump()}
         onVirtualMove={(dx, dy) => canvasHandleRef.current?.setVirtualMove(dx, dy)}
         onTriggerNearby={() => canvasHandleRef.current?.triggerNearbyInteract()}
-        onChangeStyle={handleChangeStyle}
-        onChangeRenderSettings={session.saveRenderSettings}
-        onWalkToDesk={handleWalkToDesk}
-        onWalkToZone={handleWalkToZone}
-        onOpenPanel={setActivePanel}
-        onToggleFocusTimer={handleToggleFocusTimer}
+        onChangeStyle={handleChangeStyle} onChangeRenderSettings={session.saveRenderSettings}
+        onWalkToDesk={handleWalkToDesk} onWalkToZone={handleWalkToZone}
+        onOpenPanel={setActivePanel} onToggleFocusTimer={handleToggleFocusTimer}
         onSnapPostcard={() => canvasHandleRef.current?.capturePostcard(initialData.workspaceName)}
-        onGymPoseUpdate={handleGymPoseUpdate}
-        onGymMinigameComplete={handleGymMinigameComplete}
-        onExitGymMinigame={handleExitGymMinigame}
-        onCloseDrawer={closeDrawer}
+        onGymPoseUpdate={handleGymPoseUpdate} onGymMinigameComplete={handleGymMinigameComplete}
+        onExitGymMinigame={handleExitGymMinigame} onCloseDrawer={closeDrawer}
       />
 
-      {!activeGymMinigame ? (
+      {!activeGymMinigame && !storeExp.isPhotoOpMode ? (
         <WorldFloatingBottomHud
-          chatDraft={chatDraft}
-          chatInputRef={chatInputRef}
-          isSitting={isSitting}
-          onChatChange={setChatDraft}
-          onChatSubmit={handleSendChat}
-          onEmote={handleTriggerEmote}
-          onToggleSit={handleToggleSit}
+          chatDraft={chatDraft} chatInputRef={chatInputRef} isSitting={isSitting}
+          onChatChange={setChatDraft} onChatSubmit={handleSendChat}
+          onEmote={handleTriggerEmote} onToggleSit={handleToggleSit}
         />
       ) : null}
 
       <WorldActiveModal
-        activePanel={activePanel}
-        initialData={initialData}
-        members={members}
-        stats={stats}
-        memberById={memberById}
-        currentUserId={currentUser.id}
-        currentUserFirstName={currentUser.firstName}
-        isSitting={isSitting}
-        corkboardPosts={corkboardPosts}
-        weeklyReflection={weeklyReflection}
-        notifications={notifications}
-        onlineCount={realtime.onlineCount}
-        coffeeCups={coffeeCups}
-        wishCount={wishCount}
-        soundscape={soundscape}
-        onToggleSit={handleToggleSit}
+        activePanel={activePanel} initialData={initialData} members={members} stats={stats}
+        memberById={memberById} currentUserId={currentUser.id} currentUserFirstName={currentUser.firstName}
+        isSitting={isSitting} corkboardPosts={corkboardPosts} weeklyReflection={weeklyReflection}
+        notifications={notifications} onlineCount={realtime.onlineCount} coffeeCups={coffeeCups}
+        wishCount={wishCount} soundscape={soundscape} onToggleSit={handleToggleSit}
         onSitCampfire={() => canvasHandleRef.current?.sitAtCampfire()}
         onToastMarshmallow={() => {
           setActivePanel(null);
@@ -474,22 +443,13 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
           realtime.broadcastChat("Toasting marshmallows!");
         }}
         onEnableCampfireAudio={() => setSoundscape("campfire")}
-        onTossCoin={handleTossCoin}
-        onShopAction={handleShopAction}
-        onWalkToInteriorStation={(stationId) => canvasHandleRef.current?.walkToInteriorStation(stationId)}
-        onWaveAt={(member) => {
-          handleTriggerEmote("wave");
-          canvasHandleRef.current?.say(`Hey ${member.firstName}!`);
-          realtime.broadcastChat(`Hey ${member.firstName}!`);
-        }}
-        onWalkToDesk={handleWalkToDesk}
-        onDailyLogUpdated={handleDailyLogUpdated}
-        onPostCreated={handleCorkPostCreated}
-        onPostDeleted={handleCorkPostDeleted}
+        onTossCoin={handleTossCoin} onShopAction={handleShopAction}
+        onWalkToInteriorStation={handleWalkInterior}
+        onWaveAt={(member) => { handleTriggerEmote("wave"); canvasHandleRef.current?.say(`Hey ${member.firstName}!`); realtime.broadcastChat(`Hey ${member.firstName}!`); }}
+        onWalkToDesk={handleWalkToDesk} onDailyLogUpdated={handleDailyLogUpdated}
+        onPostCreated={handleCorkPostCreated} onPostDeleted={handleCorkPostDeleted}
         onReflectionSaved={(next) => { setWeeklyReflection(next); logSelf("note", "saved weekly reflection"); playWorldChime(740); }}
-        onNotificationsUpdated={setNotifications}
-        onBrewCoffee={handleBrewCoffee}
-        onClose={closePanel}
+        onNotificationsUpdated={setNotifications} onBrewCoffee={handleBrewCoffee} onClose={closePanel}
       />
     </div>
   );
