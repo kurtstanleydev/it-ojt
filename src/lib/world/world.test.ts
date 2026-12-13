@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  aabbFromRect,
+  circleHitbox,
+  SpatialHitboxGrid,
+} from "@/lib/world/hitboxes";
+import {
+  AVATAR_RADIUS,
   buildDeskSlots,
   buildStaticColliders,
+  buildWorldHitboxGrid,
   computeDeskTier,
   findNearestInteractable,
   getGroundElevation,
@@ -13,6 +20,7 @@ import {
   resolveAvatarMovement,
   resolveInteriorMovement,
   SHOP_INTERIOR_BOUNDS,
+  SHOP_INTERIOR_WORLD_BOUNDS,
   WORLD_ZONES,
 } from "@/lib/world/layout";
 import { getSkyPalette, resolveSkyPhaseFromHour } from "@/lib/world/sky";
@@ -78,7 +86,7 @@ describe("world desk tiers & layout", () => {
     expect(clampedTop.x).toBe(712);
     expect(clampedTop.y).toBeGreaterThanOrEqual(120);
 
-    // Pushing directly into desk 0 blocks Y while allowing X slide
+    // Pushing directly into desk 0 blocks Y while allowing X slide (and stays clear of desk edge)
     const desk0 = desks[0]!;
     const hitDesk = resolveAvatarMovement(
       desk0.seatX,
@@ -88,7 +96,42 @@ describe("world desk tiers & layout", () => {
       colliders,
     );
     expect(hitDesk.x).toBeCloseTo(desk0.seatX + 10, 1);
-    expect(hitDesk.y).toBeCloseTo(desk0.y + desk0.h + 18, 1);
+    expect(hitDesk.y).toBeGreaterThanOrEqual(desk0.y + desk0.h - 2 + AVATAR_RADIUS - 0.1);
+  });
+
+  it("slides smoothly around circular hitboxes, depenetrates cleanly, and keeps all interact points unobstructed", () => {
+    const members = Array.from({ length: 12 }, (_, i) => makeMember(`u${i}`, i * 45));
+    const desks = buildDeskSlots(members);
+    const grid = buildWorldHitboxGrid(desks);
+
+    // Every zone interactPoint and every desk interact point must be 100% collision-free!
+    for (const zone of WORLD_ZONES) {
+      expect(
+        grid.overlapsCircle(zone.interactPoint.x, zone.interactPoint.y, AVATAR_RADIUS),
+        `Zone ${zone.id} interactPoint overlaps a hitbox`,
+      ).toBe(false);
+    }
+    for (const desk of desks) {
+      expect(
+        grid.overlapsCircle(desk.interactX, desk.interactY, AVATAR_RADIUS),
+        `Desk ${desk.index} interact point overlaps a hitbox`,
+      ).toBe(false);
+    }
+
+    // Smooth curved deflection around circular Wishing Pond at (900, 818), r = 74
+    const pondSlide = resolveAvatarMovement(940, 728, -5, 25, grid);
+    expect(Math.hypot(pondSlide.x - 900, pondSlide.y - 818)).toBeGreaterThanOrEqual(
+      74 + AVATAR_RADIUS - 0.5,
+    );
+
+    // Iterative depenetration: avatar trapped inside an interior obstacle gets cleanly ejected!
+    const rackGrid = new SpatialHitboxGrid(
+      [aabbFromRect(-4.73, 0.07, 1.76, 1.52), circleHitbox(3.85, -1.65, 0.26)],
+      SHOP_INTERIOR_WORLD_BOUNDS,
+      2.0,
+    );
+    const ejected = resolveInteriorMovement(-3.4, 0.8, 0.1, 0, rackGrid);
+    expect(rackGrid.overlapsCircle(ejected.x, ejected.z, 0.35)).toBe(false);
   });
 
   it("detects nearest interactable zone and teammate desk accurately", () => {

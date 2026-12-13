@@ -2,6 +2,7 @@ import type * as THREE from "three";
 import { OFFICE_FLOOR_Y } from "@/lib/world/layout";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import { createCodeScreenTexture } from "@/lib/world/three-textures";
+import { createHitProxyKit } from "@/lib/world/three-utils";
 import type {
   WorldDeskSlot,
   WorldMemberSnapshot,
@@ -124,8 +125,7 @@ export function buildThreeDesks(
   const trophyCupGeo = new three.CylinderGeometry(0.13, 0.06, 0.2, 12);
   const trophyStarGeo = new three.OctahedronGeometry(0.09, 0);
   const ringGeo = new three.RingGeometry(1.45, 1.6, 24);
-  const proxyGeo = new three.BoxGeometry(3.0, 1.7, 2.2);
-  const proxyMat = new three.MeshBasicMaterial({ visible: false });
+  const proxyKit = createHitProxyKit(three);
 
   const legOffsets: ReadonlyArray<[number, number, number]> = [
     [-1.2, -0.48, 0.06],
@@ -383,10 +383,18 @@ export function buildThreeDesks(
       group.add(ring);
       highlightRings.set(member.id, ring);
 
-      const proxy = new three.Mesh(proxyGeo, proxyMat);
-      proxy.position.set(cx, OFFICE_FLOOR_Y + 0.85, cz + 0.25);
-      proxy.userData.interactKind = "desk";
-      proxy.userData.interactId = member.id;
+      const proxy = proxyKit.create(
+        "interactKind",
+        "desk",
+        "interactId",
+        member.id,
+        3.0,
+        1.7,
+        2.2,
+        cx,
+        OFFICE_FLOOR_Y + 0.85,
+        cz + 0.25,
+      );
       parent.add(proxy);
       interactables.push(proxy);
     }

@@ -20,7 +20,7 @@ import {
   createWhiteboardTexture,
   createWovenRugTexture,
 } from "@/lib/world/three-textures";
-import { makeFaceBox, makeHitProxy } from "@/lib/world/three-utils";
+import { createHitProxyKit, makeFaceBox } from "@/lib/world/three-utils";
 import type { WorldMemberSnapshot } from "@/lib/world/types";
 
 export const SCALE_3D = 0.025;
@@ -68,19 +68,6 @@ export interface ThreeRoomHandles {
   syncCorkCount: (count: number) => void;
 }
 
-function makeZoneProxy(
-  three: typeof THREE,
-  zoneId: string,
-  w: number,
-  h: number,
-  d: number,
-  x: number,
-  y: number,
-  z: number,
-): THREE.Mesh {
-  return makeHitProxy(three, "interactKind", "zone", "interactId", zoneId, w, h, d, x, y, z);
-}
-
 export function buildThreeOfficeRoom(
   three: typeof THREE,
   parent: THREE.Object3D,
@@ -88,6 +75,17 @@ export function buildThreeOfficeRoom(
   isDarkUi: boolean,
   anisotropy: number,
 ): ThreeRoomHandles {
+  const proxyKit = createHitProxyKit(three);
+  const makeZoneProxy = (
+    _three: typeof THREE,
+    zoneId: string,
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+  ) => proxyKit.create("interactKind", "zone", "interactId", zoneId, w, h, d, x, y, z);
   const officeW = (OFFICE_RIGHT - OFFICE_LEFT) * SCALE_3D;
   const officeD = (OFFICE_BOTTOM - OFFICE_TOP) * SCALE_3D;
   const centerX = to3dX((OFFICE_LEFT + OFFICE_RIGHT) * 0.5);

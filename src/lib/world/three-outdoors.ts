@@ -11,7 +11,7 @@ import {
   createSoftRadialTexture,
   createWaterRippleTexture,
 } from "@/lib/world/three-textures";
-import { makeHitProxy as makeBaseHitProxy } from "@/lib/world/three-utils";
+import { createHitProxyKit } from "@/lib/world/three-utils";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 
 export interface ThreeOutdoorsHandles {
@@ -75,25 +75,23 @@ function buildMergedCobbleRoadsGeometry(
   return geo;
 }
 
-function makeHitProxy(
-  three: typeof THREE,
-  zoneId: string,
-  w: number,
-  h: number,
-  d: number,
-  x: number,
-  y: number,
-  z: number,
-): THREE.Mesh {
-  return makeBaseHitProxy(three, "interactKind", "zone", "interactId", zoneId, w, h, d, x, y, z);
-}
-
 export function buildThreeIslandOutdoors(
   three: typeof THREE,
   parent: THREE.Object3D,
   isCompactDevice: boolean,
   anisotropy: number,
 ): ThreeOutdoorsHandles {
+  const proxyKit = createHitProxyKit(three);
+  const makeHitProxy = (
+    _three: typeof THREE,
+    zoneId: string,
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+  ) => proxyKit.create("interactKind", "zone", "interactId", zoneId, w, h, d, x, y, z);
   const interactables: THREE.Object3D[] = [];
   const dummy = new three.Object3D();
   const balancedGroup = new three.Group();
@@ -1244,11 +1242,16 @@ export function buildThreeIslandOutdoors(
     petalInst.count = targetCount;
   }
 
+  let lastSkyKey = "";
   function applySky(sky: SkyPalette) {
-    const domeMat = skyDome.material as THREE.MeshBasicMaterial;
-    if (domeMat.map) domeMat.map.dispose();
-    domeMat.map = createSkyDomeTexture(three, sky.skyTop, sky.skyHorizon, sky.isNight);
-    domeMat.needsUpdate = true;
+    const skyKey = `${sky.skyTop}|${sky.skyHorizon}|${sky.isNight}`;
+    if (skyKey !== lastSkyKey) {
+      lastSkyKey = skyKey;
+      const domeMat = skyDome.material as THREE.MeshBasicMaterial;
+      if (domeMat.map) domeMat.map.dispose();
+      domeMat.map = createSkyDomeTexture(three, sky.skyTop, sky.skyHorizon, sky.isNight);
+      domeMat.needsUpdate = true;
+    }
 
     const orbMat = celestialOrb.material as THREE.MeshBasicMaterial;
     orbMat.color.set(sky.isNight ? "#F8FAFC" : "#FEF08A");

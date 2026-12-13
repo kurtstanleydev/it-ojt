@@ -1,3 +1,12 @@
+import {
+  aabbFromCenter,
+  aabbFromRect,
+  circleHitbox,
+  resolveCircleHitboxes,
+  SpatialHitboxGrid,
+  type WorldBounds2D,
+  type WorldHitbox,
+} from "@/lib/world/hitboxes";
 import type {
   WorldDeskSlot,
   WorldInteractZone,
@@ -30,6 +39,13 @@ export const SHOP_INTERIOR_BOUNDS = {
   exitThresholdZ: 3.68,
 } as const;
 
+export const SHOP_INTERIOR_WORLD_BOUNDS: WorldBounds2D = {
+  minX: SHOP_INTERIOR_BOUNDS.minX,
+  maxX: SHOP_INTERIOR_BOUNDS.maxX,
+  minY: SHOP_INTERIOR_BOUNDS.minZ,
+  maxY: SHOP_INTERIOR_BOUNDS.maxZ,
+};
+
 export function isOnInteriorExitMat(x: number, z: number): boolean {
   return (
     z >= SHOP_INTERIOR_BOUNDS.exitThresholdZ &&
@@ -43,28 +59,34 @@ export function resolveInteriorMovement(
   z: number,
   dx: number,
   dz: number,
-  colliders: readonly WorldRect[],
+  colliders: readonly WorldRect[] | readonly WorldHitbox[] | SpatialHitboxGrid,
   radius = 0.36,
 ): { x: number; z: number } {
-  const tryX = Math.max(
-    SHOP_INTERIOR_BOUNDS.minX,
-    Math.min(SHOP_INTERIOR_BOUNDS.maxX, x + dx),
-  );
-  let finalX = x;
-  if (!colliders.some((rect) => circleIntersectsRect(tryX, z, radius, rect))) {
-    finalX = tryX;
+  if (colliders instanceof SpatialHitboxGrid) {
+    const res = colliders.resolveCircleMove(
+      x,
+      z,
+      dx,
+      dz,
+      radius,
+      SHOP_INTERIOR_WORLD_BOUNDS,
+    );
+    return { x: res.x, z: res.y };
   }
-
-  const tryZ = Math.max(
-    SHOP_INTERIOR_BOUNDS.minZ,
-    Math.min(SHOP_INTERIOR_BOUNDS.maxZ, z + dz),
+  const hitboxes: WorldHitbox[] =
+    colliders.length > 0 && "kind" in colliders[0]!
+      ? (colliders as WorldHitbox[])
+      : (colliders as readonly WorldRect[]).map((r) => aabbFromRect(r.x, r.y, r.w, r.h));
+  const res = resolveCircleHitboxes(
+    x,
+    z,
+    dx,
+    dz,
+    radius,
+    hitboxes,
+    SHOP_INTERIOR_WORLD_BOUNDS,
   );
-  let finalZ = z;
-  if (!colliders.some((rect) => circleIntersectsRect(finalX, tryZ, radius, rect))) {
-    finalZ = tryZ;
-  }
-
-  return { x: finalX, z: finalZ };
+  return { x: res.x, z: res.y };
 }
 
 // Expanded Animal Crossing IT OJT Island Town (1800 x 1240 -> 45m x 31m in 3D!)
@@ -193,21 +215,21 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
     label: "Server Room",
     shortHint: "Live Telemetry",
     rect: { x: 1222, y: 120, w: 164, h: 126 },
-    interactPoint: { x: 1196, y: 188 },
+    interactPoint: { x: 1192, y: 188 },
   },
   {
     id: "coffee-bar",
     label: "Office Pantry",
     shortHint: "Brew Espresso",
     rect: { x: 418, y: 454, w: 186, h: 114 },
-    interactPoint: { x: 528, y: 432 },
+    interactPoint: { x: 528, y: 456 },
   },
   {
     id: "lounge",
     label: "Break Lounge",
     shortHint: "Sit & Chill",
     rect: { x: 1184, y: 438, w: 196, h: 130 },
-    interactPoint: { x: 1278, y: 474 },
+    interactPoint: { x: 1278, y: 496 },
   },
   // Central Island Plaza & Park
   {
@@ -215,43 +237,43 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
     label: "Wishing Pond",
     shortHint: "Toss Coin for Fortune",
     rect: { x: 826, y: 760, w: 148, h: 118 },
-    interactPoint: { x: 900, y: 734 },
+    interactPoint: { x: 900, y: 722 },
   },
   {
     id: "campfire",
     label: "Park Campfire",
     shortHint: "Sit & Toast",
     rect: { x: 835, y: 1004, w: 130, h: 96 },
-    interactPoint: { x: 900, y: 972 },
+    interactPoint: { x: 900, y: 954 },
   },
   // 4 Iconic Neighborhood Landmarks (Walk right inside, Animal Crossing style!)
   {
     id: "gym",
     label: "Enter OJT Gym",
     shortHint: "Step Inside & Train",
-    rect: { x: 92, y: 236, w: 224, h: 184 },
-    interactPoint: { x: 204, y: 446 },
+    rect: { x: 82, y: 230, w: 244, h: 196 },
+    interactPoint: { x: 204, y: 456 },
   },
   {
     id: "seven-evelyn",
     label: "Enter Seven Evelyn",
     shortHint: "Step Inside 24/7",
-    rect: { x: 1484, y: 236, w: 224, h: 184 },
-    interactPoint: { x: 1596, y: 446 },
+    rect: { x: 1474, y: 230, w: 244, h: 196 },
+    interactPoint: { x: 1596, y: 464 },
   },
   {
     id: "jabili",
     label: "Enter Jabili",
     shortHint: "Step Inside & Order",
-    rect: { x: 158, y: 768, w: 244, h: 184 },
-    interactPoint: { x: 280, y: 984 },
+    rect: { x: 148, y: 756, w: 264, h: 208 },
+    interactPoint: { x: 280, y: 992 },
   },
   {
     id: "starsbak",
     label: "Enter Starsbak",
     shortHint: "Step Inside Cafe",
-    rect: { x: 1398, y: 768, w: 244, h: 184 },
-    interactPoint: { x: 1520, y: 984 },
+    rect: { x: 1386, y: 754, w: 268, h: 212 },
+    interactPoint: { x: 1520, y: 992 },
   },
 ];
 
@@ -299,45 +321,113 @@ export function buildDeskSlots(
   return slots;
 }
 
-export function buildStaticColliders(desks: readonly WorldDeskSlot[]): WorldRect[] {
-  const colliders: WorldRect[] = [
-    // OJT Cottage North, West & East exterior walls
-    { x: OFFICE_LEFT, y: OFFICE_TOP - 16, w: OFFICE_RIGHT - OFFICE_LEFT, h: 18 },
-    { x: OFFICE_LEFT - 14, y: OFFICE_TOP, w: 18, h: OFFICE_BOTTOM - OFFICE_TOP },
-    { x: OFFICE_RIGHT - 4, y: OFFICE_TOP, w: 18, h: OFFICE_BOTTOM - OFFICE_TOP },
-    // South cottage porch rails with wide 220px central doorway (x: 790..1010)
-    { x: OFFICE_LEFT, y: OFFICE_BOTTOM - 6, w: 410, h: 16 },
-    { x: 1010, y: OFFICE_BOTTOM - 6, w: OFFICE_RIGHT - 1010, h: 16 },
-    // Interior studio furniture
-    { x: 1228, y: 122, w: 156, h: 112 },
-    { x: 422, y: 472, w: 174, h: 92 },
-    { x: 1222, y: 526, w: 112, h: 32 },
-    // Central Plaza Wishing Pond & Campfire pit
-    { x: 844, y: 774, w: 112, h: 92 },
-    { x: 878, y: 1030, w: 44, h: 44 },
-    // 4 Town Shop Buildings (solid exteriors so villagers walk cleanly around storefronts!)
-    { x: 96, y: 240, w: 216, h: 174 }, // OJT Gym
-    { x: 1488, y: 240, w: 216, h: 174 }, // Seven Evelyn
-    { x: 158, y: 768, w: 244, h: 184 }, // Jabili
-    { x: 1398, y: 768, w: 244, h: 184 }, // Starsbak
+export const OUTDOOR_WORLD_BOUNDS: WorldBounds2D = {
+  minX: WALL_THICKNESS + AVATAR_RADIUS,
+  maxX: WORLD_WIDTH - WALL_THICKNESS - AVATAR_RADIUS,
+  minY: WALL_TOP + AVATAR_RADIUS,
+  maxY: WORLD_HEIGHT - WALL_THICKNESS - AVATAR_RADIUS,
+};
+
+/**
+ * Geometry-matched outdoor hitbox registry (exact AABBs + true circles for round props).
+ * Every 3D wall, fence, bench, lamppost, pond, campfire, shop base, patio table & mascot
+ * aligns 1:1 with its rendered Three.js mesh.
+ */
+export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox[] {
+  const hitboxes: WorldHitbox[] = [
+    // OJT Studio Cottage exterior walls & wide central south doorway (x: 800..1000)
+    aabbFromRect(OFFICE_LEFT - 12, OFFICE_TOP - 16, OFFICE_RIGHT - OFFICE_LEFT + 24, 18),
+    aabbFromRect(OFFICE_LEFT - 14, OFFICE_TOP, 18, OFFICE_BOTTOM - OFFICE_TOP),
+    aabbFromRect(OFFICE_RIGHT - 2, OFFICE_TOP, 16, OFFICE_BOTTOM - OFFICE_TOP),
+    aabbFromRect(OFFICE_LEFT, OFFICE_BOTTOM - 6, 420, 16),
+    aabbFromRect(1000, OFFICE_BOTTOM - 6, OFFICE_RIGHT - 1000, 16),
+    // Interior studio furniture (Server Room, Bookshelf, Pantry, Break Lounge, Plants, Umbrella Stand)
+    aabbFromRect(1218, 118, 174, 136),
+    aabbFromRect(382, 364, 26, 64),
+    aabbFromRect(422, 480, 174, 70),
+    aabbFromRect(1204, 446, 148, 16),
+    aabbFromRect(1227, 522, 102, 36),
+    circleHitbox(1368, 460, 11),
+    circleHitbox(428, 158, 12),
+    circleHitbox(1378, 392, 12),
+    circleHitbox(1162, 526, 12),
+    circleHitbox(1036, 581, 9),
+    // Studio Porch Signboard, Studio Mailbox & White Garden Picket Fences
+    aabbFromCenter(744, 615, 70, 12),
+    circleHitbox(1042, 634, 14),
+    aabbFromRect(412, 630, 286, 12),
+    aabbFromRect(1102, 630, 286, 12),
+    // Central Plaza Benches, Town Signpost, Circular Wishing Pond & Campfire Pit/Stumps/Log Bench
+    aabbFromCenter(755, 820, 24, 72),
+    aabbFromCenter(1045, 820, 24, 72),
+    circleHitbox(734, 754, 12),
+    circleHitbox(900, 818, 74),
+    circleHitbox(900, 1050, 35),
+    aabbFromCenter(900, 985, 76, 18),
+    circleHitbox(838, 1036, 14),
+    circleHitbox(962, 1036, 14),
+    // 8 Ornate Vintage Street Lamps
+    circleHitbox(698, 650, 9),
+    circleHitbox(1102, 650, 9),
+    circleHitbox(430, 650, 9),
+    circleHitbox(1370, 650, 9),
+    circleHitbox(690, 940, 9),
+    circleHitbox(1110, 940, 9),
+    circleHitbox(535, 982, 9),
+    circleHitbox(1265, 982, 9),
+    // OJT Gym (exact pad + Dumbbell Rack + Pull-Up Rig + Bushes)
+    aabbFromCenter(204, 328, 244, 196),
+    aabbFromCenter(131, 438, 52, 22),
+    aabbFromCenter(282, 438, 48, 14),
+    circleHitbox(82, 404, 18),
+    circleHitbox(326, 404, 18),
+    // Seven Evelyn (exact pad + Yellow Bench + Giant Big Gulp + Bollards + Bush)
+    aabbFromCenter(1596, 328, 244, 196),
+    aabbFromCenter(1534, 438, 72, 22),
+    circleHitbox(1670, 436, 14),
+    circleHitbox(1567, 443, 6),
+    circleHitbox(1625, 443, 6),
+    circleHitbox(1718, 404, 18),
+    // Jabili (exact stone base + Bee Mascot + Patio Tables + Trash Bin + Pylon + Drive-Thru + Bush)
+    aabbFromCenter(280, 860, 264, 208),
+    circleHitbox(226, 978, 22),
+    circleHitbox(174, 990, 26),
+    circleHitbox(374, 990, 26),
+    aabbFromCenter(330, 967, 24, 20),
+    aabbFromCenter(422, 948, 32, 32),
+    circleHitbox(112, 810, 8),
+    aabbFromCenter(124, 898, 52, 16),
+    circleHitbox(142, 932, 18),
+    // Starsbak (exact deck + Patio Tables + Chalkboard + Cedar Planters + Mint Bike + Bushes)
+    aabbFromCenter(1520, 860, 268, 212),
+    circleHitbox(1418, 990, 26),
+    circleHitbox(1622, 990, 26),
+    aabbFromCenter(1563, 977, 24, 16),
+    aabbFromCenter(1470, 961, 34, 18),
+    aabbFromCenter(1589, 961, 34, 18),
+    aabbFromCenter(1374, 882, 22, 54),
+    circleHitbox(1384, 932, 18),
+    circleHitbox(1656, 932, 18),
   ];
+
   for (const desk of desks) {
-    colliders.push({ x: desk.x + 2, y: desk.y + 2, w: desk.w - 4, h: desk.h - 4 });
+    hitboxes.push(aabbFromRect(desk.x + 2, desk.y + 2, desk.w - 4, desk.h - 4));
   }
-  return colliders;
+  return hitboxes;
 }
 
-function circleIntersectsRect(
-  cx: number,
-  cy: number,
-  r: number,
-  rect: WorldRect,
-): boolean {
-  const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
-  const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
-  const dx = cx - closestX;
-  const dy = cy - closestY;
-  return dx * dx + dy * dy < r * r;
+/** Pre-baked uniform spatial hash grid (128px cells -> O(1) broadphase collision checks!). */
+export function buildWorldHitboxGrid(desks: readonly WorldDeskSlot[]): SpatialHitboxGrid {
+  return new SpatialHitboxGrid(
+    buildWorldHitboxes(desks),
+    { minX: 0, maxX: WORLD_WIDTH, minY: 0, maxY: WORLD_HEIGHT },
+    128,
+  );
+}
+
+/** @deprecated Kept for compatibility; prefer `buildWorldHitboxGrid` for O(1) spatial queries. */
+export function buildStaticColliders(desks: readonly WorldDeskSlot[]): WorldHitbox[] {
+  return buildWorldHitboxes(desks);
 }
 
 export function resolveAvatarMovement(
@@ -345,26 +435,31 @@ export function resolveAvatarMovement(
   y: number,
   dx: number,
   dy: number,
-  colliders: readonly WorldRect[],
+  colliders: readonly WorldRect[] | readonly WorldHitbox[] | SpatialHitboxGrid,
 ): { x: number; y: number } {
-  const minX = WALL_THICKNESS + AVATAR_RADIUS;
-  const maxX = WORLD_WIDTH - WALL_THICKNESS - AVATAR_RADIUS;
-  const minY = WALL_TOP + AVATAR_RADIUS;
-  const maxY = WORLD_HEIGHT - WALL_THICKNESS - AVATAR_RADIUS;
-
-  const tryX = Math.max(minX, Math.min(maxX, x + dx));
-  let finalX = x;
-  if (!colliders.some((rect) => circleIntersectsRect(tryX, y, AVATAR_RADIUS, rect))) {
-    finalX = tryX;
+  if (colliders instanceof SpatialHitboxGrid) {
+    return colliders.resolveCircleMove(
+      x,
+      y,
+      dx,
+      dy,
+      AVATAR_RADIUS,
+      OUTDOOR_WORLD_BOUNDS,
+    );
   }
-
-  const tryY = Math.max(minY, Math.min(maxY, y + dy));
-  let finalY = y;
-  if (!colliders.some((rect) => circleIntersectsRect(finalX, tryY, AVATAR_RADIUS, rect))) {
-    finalY = tryY;
-  }
-
-  return { x: finalX, y: finalY };
+  const hitboxes: WorldHitbox[] =
+    colliders.length > 0 && "kind" in colliders[0]!
+      ? (colliders as WorldHitbox[])
+      : (colliders as readonly WorldRect[]).map((r) => aabbFromRect(r.x, r.y, r.w, r.h));
+  return resolveCircleHitboxes(
+    x,
+    y,
+    dx,
+    dy,
+    AVATAR_RADIUS,
+    hitboxes,
+    OUTDOOR_WORLD_BOUNDS,
+  );
 }
 
 export interface NearbyInteractable {

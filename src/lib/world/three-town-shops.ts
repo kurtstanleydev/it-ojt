@@ -11,10 +11,7 @@ import {
   createSoftRadialTexture,
   createSoftRectShadowTexture,
 } from "@/lib/world/three-textures";
-import {
-  makeFrontSignBox,
-  makeHitProxy as makeBaseHitProxy,
-} from "@/lib/world/three-utils";
+import { createHitProxyKit, makeFrontSignBox } from "@/lib/world/three-utils";
 
 export interface ThreeTownShopsHandles {
   interactables: THREE.Object3D[];
@@ -49,19 +46,6 @@ interface SharedShopKit {
   woodMat: THREE.MeshLambertMaterial;
   darkTrimMat: THREE.MeshLambertMaterial;
   coirMat: THREE.MeshLambertMaterial;
-}
-
-function makeHitProxy(
-  three: typeof THREE,
-  zoneId: string,
-  w: number,
-  h: number,
-  d: number,
-  x: number,
-  y: number,
-  z: number,
-): THREE.Mesh {
-  return makeBaseHitProxy(three, "interactKind", "zone", "interactId", zoneId, w, h, d, x, y, z);
 }
 
 function addBush(
@@ -197,6 +181,17 @@ export function buildThreeTownShops(
   parent: THREE.Object3D,
   anisotropy: number,
 ): ThreeTownShopsHandles {
+  const proxyKit = createHitProxyKit(three);
+  const makeHitProxy = (
+    _three: typeof THREE,
+    zoneId: string,
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+  ) => proxyKit.create("interactKind", "zone", "interactId", zoneId, w, h, d, x, y, z);
   const interactables: THREE.Object3D[] = [];
   const shopWindowMats: THREE.MeshStandardMaterial[] = [];
   const shopGlowPoolMats: THREE.MeshBasicMaterial[] = [];

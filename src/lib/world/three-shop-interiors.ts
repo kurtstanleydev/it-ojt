@@ -1,5 +1,11 @@
 import type * as THREE from "three";
-import { SHOP_INTERIOR_BOUNDS } from "@/lib/world/layout";
+import {
+  aabbFromRect,
+  circleHitbox,
+  SpatialHitboxGrid,
+  type WorldHitbox,
+} from "@/lib/world/hitboxes";
+import { SHOP_INTERIOR_BOUNDS, SHOP_INTERIOR_WORLD_BOUNDS } from "@/lib/world/layout";
 import {
   createThreeAvatarRig,
   type AvatarSharedKit,
@@ -15,13 +21,12 @@ import {
   createShopFloorTileTexture,
 } from "@/lib/world/three-textures";
 import {
+  createHitProxyKit,
   disposeObject3DTree,
   makeFrontSignBox as makeFrontPanel,
-  makeHitProxy as makeBaseHitProxy,
 } from "@/lib/world/three-utils";
 import type {
   WorldGraphicsQuality,
-  WorldRect,
   WorldShopInteriorInfo,
   WorldShopZoneId,
 } from "@/lib/world/types";
@@ -36,6 +41,8 @@ export interface ShopInteriorStation {
   seatX?: number;
   seatZ?: number;
   seatYaw?: number;
+  unseatX?: number;
+  unseatZ?: number;
 }
 
 export interface BuiltShopInterior {
@@ -44,7 +51,8 @@ export interface BuiltShopInterior {
   root: THREE.Group;
   floorMesh: THREE.Mesh;
   interactables: THREE.Object3D[];
-  colliders: WorldRect[];
+  hitboxes: WorldHitbox[];
+  hitboxGrid: SpatialHitboxGrid;
   stations: ShopInteriorStation[];
   keeperRig: ThreeAvatarRig;
   keeperPos: { x: number; z: number };
@@ -95,25 +103,6 @@ export const SHOP_INTERIOR_META: Record<WorldShopZoneId, WorldShopInteriorInfo> 
   },
 };
 
-function makeProxy(
-  three: typeof THREE,
-  kind: "counter" | "seat" | "exit",
-  id: string,
-  w: number,
-  h: number,
-  d: number,
-  x: number,
-  y: number,
-  z: number,
-): THREE.Mesh {
-  return makeBaseHitProxy(three, "interiorKind", kind, "interiorId", id, w, h, d, x, y, z);
-}
-
-/**
- * Lazy-builds an Animal Crossing–style walkable 3D shop interior on demand,
- * with a friendly 3D shopkeeper NPC, themed architecture, physical display goods,
- * sittable spots, graphics-tier detail groups, and full VRAM disposal on exit!
- */
 export function buildShopInterior(
   three: typeof THREE,
   shopId: WorldShopZoneId,
@@ -125,8 +114,20 @@ export function buildShopInterior(
   const highGroup = new three.Group();
   root.add(balancedGroup, highGroup);
 
+  const proxyKit = createHitProxyKit(three);
+  const makeProxy = (
+    kind: "counter" | "seat" | "exit",
+    id: string,
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+  ) => proxyKit.create("interiorKind", kind, "interiorId", id, w, h, d, x, y, z);
+
   const interactables: THREE.Object3D[] = [];
-  const colliders: WorldRect[] = [];
+  const hitboxes: WorldHitbox[] = [];
   const stations: ShopInteriorStation[] = [];
   const spinFans: THREE.Object3D[] = [];
 
@@ -308,7 +309,7 @@ export function buildShopInterior(
   exitMat.position.set(0, 0.015, SHOP_INTERIOR_BOUNDS.exitThresholdZ);
   root.add(exitMat);
 
-  const exitProxy = makeProxy(three, "exit", "exit-door", 2.7, 1.4, 1.2, 0, 0.7, 3.8);
+  const exitProxy = makeProxy("exit", "exit-door", 2.7, 1.4, 1.2, 0, 0.7, 3.8);
   root.add(exitProxy);
   interactables.push(exitProxy);
   stations.push({
@@ -334,8 +335,8 @@ export function buildShopInterior(
   keeperRig.root.position.set(keeperPos.x, 0, keeperPos.z);
   root.add(keeperRig.root);
 
-  // Main Service Counter Hit Proxy & Station!
-  const counterProxy = makeProxy(three, "counter", "shop-counter", 6.4, 2.2, 2.0, 0, 1.1, -1.55);
+  // Main Service Counter + Shopkeeper Hit Proxy & Station!
+  const counterProxy = makeProxy("counter", "shop-counter", 6.4, 2.3, 2.25, 0, 1.15, -1.78);
   root.add(counterProxy);
   interactables.push(counterProxy);
   stations.push({
@@ -344,7 +345,7 @@ export function buildShopInterior(
     label: shopId === "gym" ? `Talk to ${meta.keeperName}` : `Order from ${meta.keeperName}`,
     hint: shopId === "gym" ? "Choose Workout" : "Open Menu",
     interactX: 0,
-    interactZ: -0.45,
+    interactZ: -0.35,
   });
 
   // =========================================================================
@@ -366,7 +367,7 @@ export function buildShopInterior(
     const cStripe = new three.Mesh(new three.BoxGeometry(6.26, 0.14, 1.04), yellowMat);
     cStripe.position.set(0, 0.86, -1.5);
     root.add(cStripe);
-    colliders.push({ x: -3.2, y: -2.95, w: 6.4, h: 2.05 });
+    hitboxes.push(aabbFromRect(-3.18, -2.95, 6.36, 2.02));
 
     // Twin POS Cash Registers + Golden Heat-Lamp Chickenjoy Bucket Display!
     for (const rx of [-1.45, 1.45]) {
@@ -460,20 +461,27 @@ export function buildShopInterior(
       bBack.position.set(bx, 0.68, bz - 1.22);
       root.add(bBack);
 
-      colliders.push({ x: bx - 0.82, y: bz - 0.6, w: 1.64, h: 1.24 });
-      const proxy = makeProxy(three, "seat", id, 1.8, 1.1, 1.6, bx, 0.55, bz - 0.6);
+      hitboxes.push(
+        aabbFromRect(bx - 0.78, bz - 0.58, 1.56, 1.18),
+        aabbFromRect(bx - 0.8, bz - 1.32, 1.6, 0.22),
+      );
+      const proxy = makeProxy("seat", id, 1.8, 1.1, 1.8, bx, 0.55, bz - 0.55);
       root.add(proxy);
       interactables.push(proxy);
+      const approachX = bx - side * 1.25;
+      const approachZ = bz - 0.65;
       stations.push({
         id,
         kind: "seat",
         label: "Sit at Jabili Booth",
         hint: "Dine-in Seat",
-        interactX: bx,
-        interactZ: bz - 0.88,
+        interactX: approachX,
+        interactZ: approachZ,
         seatX: bx,
         seatZ: bz - 0.9,
         seatYaw: 0,
+        unseatX: approachX,
+        unseatZ: approachZ,
       });
     }
 
@@ -514,7 +522,7 @@ export function buildShopInterior(
     const cTop = new three.Mesh(new three.BoxGeometry(6.56, 0.1, 1.16), graniteMat);
     cTop.position.set(0, 1.05, -1.5);
     root.add(cTop);
-    colliders.push({ x: -3.3, y: -2.95, w: 6.6, h: 2.05 });
+    hitboxes.push(aabbFromRect(-3.28, -2.95, 6.56, 2.04));
 
     // Commercial 2-Group Chrome Espresso Machine + Curved Glass Pastry Display Case!
     const espMachine = new three.Mesh(new three.BoxGeometry(1.3, 0.68, 0.66), darkMat);
@@ -602,20 +610,27 @@ export function buildShopInterior(
       chairBack.position.set(cx, 0.68, cz - 1.28);
       root.add(chairBack);
 
-      colliders.push({ x: cx - 0.68, y: cz - 0.68, w: 1.36, h: 1.36 });
-      const proxy = makeProxy(three, "seat", id, 1.5, 1.1, 1.5, cx, 0.55, cz - 0.65);
+      hitboxes.push(
+        circleHitbox(cx, cz, 0.64),
+        aabbFromRect(cx - 0.48, cz - 1.38, 0.96, 0.22),
+      );
+      const proxy = makeProxy("seat", id, 1.6, 1.1, 1.8, cx, 0.55, cz - 0.55);
       root.add(proxy);
       interactables.push(proxy);
+      const approachX = cx - side * 1.15;
+      const approachZ = cz - 0.65;
       stations.push({
         id,
         kind: "seat",
         label: "Relax in Café Chair",
         hint: "Sit & Sip",
-        interactX: cx,
-        interactZ: cz - 0.9,
+        interactX: approachX,
+        interactZ: approachZ,
         seatX: cx,
         seatZ: cz - 0.92,
         seatYaw: 0,
+        unseatX: approachX,
+        unseatZ: approachZ,
       });
     }
 
@@ -658,7 +673,7 @@ export function buildShopInterior(
     const cTop = new three.Mesh(new three.BoxGeometry(6.34, 0.09, 1.14), sevGreen);
     cTop.position.set(0, 1.02, -1.5);
     root.add(cTop);
-    colliders.push({ x: -3.2, y: -2.95, w: 6.4, h: 2.05 });
+    hitboxes.push(aabbFromRect(-3.18, -2.95, 6.36, 2.02));
 
     // Transparent 3D Siopao Steamer Cabinet filled with fluffy white buns!
     const steamerBase = new three.Mesh(new three.BoxGeometry(0.84, 0.16, 0.64), sevRed);
@@ -715,7 +730,7 @@ export function buildShopInterior(
     aisle.position.set(-3.85, 0.825, 0.9);
     aisle.castShadow = true;
     root.add(aisle);
-    colliders.push({ x: -4.45, y: -0.7, w: 1.2, h: 3.2 });
+    hitboxes.push(aabbFromRect(-4.42, -0.68, 1.16, 3.16));
     // Instanced stocked snack packs (1 draw call instead of 15!)
     const snackInst = new three.InstancedMesh(
       new three.BoxGeometry(0.24, 0.28, 0.34),
@@ -751,13 +766,14 @@ export function buildShopInterior(
     fridgeGlow.rotation.y = -Math.PI / 2;
     fridgeGlow.position.set(halfW - 0.99, 1.24, 0.8);
     root.add(fridgeGlow);
-    colliders.push({ x: halfW - 1.05, y: -0.95, w: 1.05, h: 3.5 });
+    hitboxes.push(aabbFromRect(halfW - 1.0, -0.92, 1.0, 3.44));
 
     // Window Dining Stool Counter (Sittable!)
     const stool = new three.Mesh(new three.CylinderGeometry(0.28, 0.26, 0.52, 12), sevOrange);
     stool.position.set(3.2, 0.26, 2.55);
     root.add(stool);
-    const sProxy = makeProxy(three, "seat", "sev-stool", 1.0, 1.0, 1.0, 3.2, 0.5, 2.55);
+    hitboxes.push(circleHitbox(3.2, 2.55, 0.26));
+    const sProxy = makeProxy("seat", "sev-stool", 1.1, 1.0, 1.1, 3.2, 0.5, 2.55);
     root.add(sProxy);
     interactables.push(sProxy);
     stations.push({
@@ -765,11 +781,13 @@ export function buildShopInterior(
       kind: "seat",
       label: "Sit & Eat Busog Meal",
       hint: "Store Stool",
-      interactX: 3.2,
+      interactX: 2.48,
       interactZ: 2.55,
       seatX: 3.2,
       seatZ: 2.55,
       seatYaw: -Math.PI * 0.5,
+      unseatX: 2.48,
+      unseatZ: 2.55,
     });
 
     // High-tier bright LED ceiling light bars!
@@ -799,7 +817,7 @@ export function buildShopInterior(
     const cTop = new three.Mesh(new three.BoxGeometry(4.95, 0.09, 1.08), orangeMat);
     cTop.position.set(0, 1.04, -1.55);
     root.add(cTop);
-    colliders.push({ x: -2.5, y: -2.95, w: 5.0, h: 2.0 });
+    hitboxes.push(aabbFromRect(-2.48, -2.95, 4.96, 1.96));
 
     // Shaker bottles & towel stack on Gym Bar
     for (const [sx, col] of [
@@ -865,8 +883,8 @@ export function buildShopInterior(
     const benchPad = new three.Mesh(new three.BoxGeometry(0.54, 0.14, 1.48), orangeMat);
     benchPad.position.set(rackX, 0.46, rackZ + 0.1);
     root.add(benchPad);
-    colliders.push({ x: rackX - 0.9, y: rackZ - 0.7, w: 1.8, h: 1.55 });
-    const benchProxy = makeProxy(three, "seat", "gym-bench", 1.8, 1.6, 1.8, rackX, 0.8, rackZ);
+    hitboxes.push(aabbFromRect(rackX - 0.88, rackZ - 0.68, 1.76, 1.52));
+    const benchProxy = makeProxy("seat", "gym-bench", 1.9, 1.7, 1.9, rackX, 0.85, rackZ);
     root.add(benchProxy);
     interactables.push(benchProxy);
     stations.push({
@@ -874,11 +892,13 @@ export function buildShopInterior(
       kind: "seat",
       label: "Rest on Gym Bench",
       hint: "Bench Station",
-      interactX: rackX + 1.15,
+      interactX: rackX + 1.38,
       interactZ: rackZ + 0.2,
       seatX: rackX,
       seatZ: rackZ + 0.35,
       seatYaw: 0,
+      unseatX: rackX + 1.38,
+      unseatZ: rackZ + 0.2,
     });
 
     // East Zone: Detailed 3D Treadmill + Heavy Red Punching Bag (Balanced/High)!
@@ -903,7 +923,10 @@ export function buildShopInterior(
     tmScreen.position.set(tmX, 1.35, tmZ - 0.65);
     tmScreen.rotation.x = -0.35;
     root.add(tmScreen);
-    colliders.push({ x: tmX - 0.62, y: tmZ - 1.15, w: 1.24, h: 2.3 });
+    hitboxes.push(
+      aabbFromRect(tmX - 0.58, tmZ - 1.1, 1.16, 2.2),
+      circleHitbox(3.85, -1.65, 0.26),
+    );
 
     const bag = new three.Mesh(
       new three.CapsuleGeometry(0.22, 0.95, 7, 12),
@@ -977,13 +1000,20 @@ export function buildShopInterior(
     disposeObject3DTree(three, root);
   }
 
+  const hitboxGrid = new SpatialHitboxGrid(
+    hitboxes,
+    SHOP_INTERIOR_WORLD_BOUNDS,
+    2.0,
+  );
+
   return {
     shopId,
     meta,
     root,
     floorMesh,
     interactables,
-    colliders,
+    hitboxes,
+    hitboxGrid,
     stations,
     keeperRig,
     keeperPos,

@@ -1,5 +1,43 @@
 import type * as THREE from "three";
 
+export interface HitProxyKit {
+  readonly geo: THREE.BoxGeometry;
+  readonly mat: THREE.MeshBasicMaterial;
+  create: (
+    key: "interactKind" | "interiorKind",
+    kind: string,
+    idKey: "interactId" | "interiorId",
+    id: string,
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+  ) => THREE.Mesh;
+}
+
+/**
+ * Shared 1-geometry / 1-material hit-proxy factory so all invisible raycast hitboxes
+ * share a single GPU buffer & material (disposed cleanly with the parent scene tree).
+ */
+export function createHitProxyKit(three: typeof THREE): HitProxyKit {
+  const geo = new three.BoxGeometry(1, 1, 1);
+  const mat = new three.MeshBasicMaterial({ visible: false });
+  return {
+    geo,
+    mat,
+    create(key, kind, idKey, id, w, h, d, x, y, z) {
+      const proxy = new three.Mesh(geo, mat);
+      proxy.scale.set(w, h, d);
+      proxy.position.set(x, y, z);
+      proxy.userData[key] = kind;
+      proxy.userData[idKey] = id;
+      return proxy;
+    },
+  };
+}
+
 /** Shared lightweight invisible click/hover raycast proxy box. */
 export function makeHitProxy(
   three: typeof THREE,
@@ -13,7 +51,9 @@ export function makeHitProxy(
   x: number,
   y: number,
   z: number,
+  kit?: HitProxyKit,
 ): THREE.Mesh {
+  if (kit) return kit.create(key, kind, idKey, id, w, h, d, x, y, z);
   const proxy = new three.Mesh(
     new three.BoxGeometry(w, h, d),
     new three.MeshBasicMaterial({ visible: false }),
