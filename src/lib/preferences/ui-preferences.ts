@@ -3,6 +3,8 @@ import {
   SAVED_THEMES,
   SAVED_TIMELINE_SCOPES,
   SAVED_TIMELINE_VIEWS,
+  SAVED_WORLD_ACCESSORIES,
+  type SavedWorldStyle,
   type UiPreferencesPatch,
   type UserUiPreferences,
 } from "@/lib/preferences/constants";
@@ -10,6 +12,19 @@ import {
 export * from "@/lib/preferences/constants";
 
 const ISO_TIMESTAMP_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
+const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
+
+function isHexColor(value: unknown): value is string {
+  return typeof value === "string" && HEX_COLOR_REGEX.test(value);
+}
+
+const savedWorldStyleSchema = z
+  .object({
+    shirtColor: z.string().regex(HEX_COLOR_REGEX, "Invalid shirt color."),
+    skinColor: z.string().regex(HEX_COLOR_REGEX, "Invalid skin color."),
+    accessory: z.enum(SAVED_WORLD_ACCESSORIES),
+  })
+  .strict();
 
 function isValidIsoTimestamp(value: unknown): value is string {
   return (
@@ -34,6 +49,7 @@ export const uiPreferencesPatchSchema = z
       .refine(isValidIsoTimestamp, "Invalid tutorialCompletedAt timestamp.")
       .optional(),
     browserNotifications: z.boolean().optional(),
+    worldStyle: savedWorldStyleSchema.optional(),
   })
   .strict()
   .refine(
@@ -44,7 +60,8 @@ export const uiPreferencesPatchSchema = z
       data.timelineScope !== undefined ||
       data.notificationsReadAt !== undefined ||
       data.tutorialCompletedAt !== undefined ||
-      data.browserNotifications !== undefined,
+      data.browserNotifications !== undefined ||
+      data.worldStyle !== undefined,
     "Provide at least one preference to update.",
   );
 
@@ -84,6 +101,25 @@ export function parseUserUiPreferences(raw: unknown): UserUiPreferences {
   if (typeof record.browserNotifications === "boolean") {
     prefs.browserNotifications = record.browserNotifications;
   }
+  if (
+    record.worldStyle &&
+    typeof record.worldStyle === "object" &&
+    !Array.isArray(record.worldStyle)
+  ) {
+    const ws = record.worldStyle as Record<string, unknown>;
+    if (
+      isHexColor(ws.shirtColor) &&
+      isHexColor(ws.skinColor) &&
+      isOneOf(ws.accessory, SAVED_WORLD_ACCESSORIES)
+    ) {
+      const style: SavedWorldStyle = {
+        shirtColor: ws.shirtColor,
+        skinColor: ws.skinColor,
+        accessory: ws.accessory,
+      };
+      prefs.worldStyle = style;
+    }
+  }
 
   return prefs;
 }
@@ -113,6 +149,9 @@ export function mergeUserUiPreferences(
   }
   if (patch.browserNotifications !== undefined) {
     next.browserNotifications = patch.browserNotifications;
+  }
+  if (patch.worldStyle !== undefined) {
+    next.worldStyle = patch.worldStyle;
   }
   return next;
 }

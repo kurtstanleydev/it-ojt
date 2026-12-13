@@ -94,4 +94,39 @@ describe("user UI preferences contract", () => {
       tutorialCompletedAt: "2026-12-13T04:15:00.000Z",
     });
   });
+
+  it("validates, parses, and merges cross-device worldStyle avatar preferences", () => {
+    const style = {
+      shirtColor: "#5B8DEF",
+      skinColor: "#F5D0B5",
+      accessory: "headphones" as const,
+    };
+    expect(uiPreferencesPatchSchema.safeParse({ worldStyle: style }).success).toBe(
+      true,
+    );
+    expect(
+      uiPreferencesPatchSchema.safeParse({
+        worldStyle: { shirtColor: "blue", skinColor: "#F5D0B5", accessory: "cap" },
+      }).success,
+    ).toBe(false);
+    expect(
+      uiPreferencesPatchSchema.safeParse({
+        worldStyle: { shirtColor: "#5B8DEF", skinColor: "#F5D0B5", accessory: "jetpack" },
+      }).success,
+    ).toBe(false);
+    expect(parseUserUiPreferences({ worldStyle: style })).toEqual({
+      worldStyle: style,
+    });
+    expect(
+      parseUserUiPreferences({
+        worldStyle: { shirtColor: "not-hex", skinColor: "#F5D0B5", accessory: "cap" },
+      }),
+    ).toEqual({});
+    expect(
+      mergeUserUiPreferences({ theme: "dark" }, { worldStyle: style }),
+    ).toEqual({
+      theme: "dark",
+      worldStyle: style,
+    });
+  });
 });

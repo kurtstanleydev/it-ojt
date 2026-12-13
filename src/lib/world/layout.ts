@@ -163,9 +163,16 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
   {
     id: "corkboard",
     label: "Team Corkboard",
-    shortHint: "Photos & Notes",
+    shortHint: "Team Feed Updates",
     rect: { x: 638, y: 18, w: 148, h: 74 },
     interactPoint: { x: 712, y: 138 },
+  },
+  {
+    id: "whiteboard",
+    label: "Standup & Reflection",
+    shortHint: "Daily Standup & Weekly Log",
+    rect: { x: 382, y: 184, w: 48, h: 128 },
+    interactPoint: { x: 454, y: 248 },
   },
   {
     id: "expedition",
@@ -173,6 +180,13 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
     shortHint: "Team Journey",
     rect: { x: 966, y: 18, w: 176, h: 74 },
     interactPoint: { x: 1054, y: 138 },
+  },
+  {
+    id: "mailbox",
+    label: "Studio Mailbox",
+    shortHint: "Notifications & Approvals",
+    rect: { x: 1020, y: 616, w: 44, h: 36 },
+    interactPoint: { x: 1042, y: 676 },
   },
   {
     id: "server-rack",

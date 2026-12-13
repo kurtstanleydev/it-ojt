@@ -38,6 +38,8 @@ function makeMember(
     shiftStatus: "clocked_in",
     todayTimeIn: "08:00",
     todayTimeOut: null,
+    todayBreakMinutes: 60,
+    todayDayStatus: "regular",
     todayRenderedHours: 0,
     todaySummary: "",
     loggedDaysCount: 10,
@@ -149,8 +151,10 @@ describe("world Manila sky phases", () => {
     const steppedOut = resolveAvatarMovement(900, 575, 0, 35, colliders);
     expect(steppedOut.y).toBe(610);
 
-    // All 4 town landmarks exist in WORLD_ZONES and are recognized as enterable shops
+    // All 4 town landmarks and utility zones exist in WORLD_ZONES
     const ids = new Set(WORLD_ZONES.map((z) => z.id));
+    expect(ids.has("whiteboard")).toBe(true);
+    expect(ids.has("mailbox")).toBe(true);
     expect(ids.has("gym")).toBe(true);
     expect(ids.has("jabili")).toBe(true);
     expect(ids.has("starsbak")).toBe(true);

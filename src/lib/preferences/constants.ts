@@ -1,10 +1,27 @@
 export const SAVED_THEMES = ["light", "dark"] as const;
 export const SAVED_TIMELINE_VIEWS = ["month", "week", "folders"] as const;
 export const SAVED_TIMELINE_SCOPES = ["mine", "team"] as const;
+export const SAVED_WORLD_ACCESSORIES = [
+  "none",
+  "headphones",
+  "cap",
+  "glasses",
+  "sunhat",
+  "beanie",
+  "sprout",
+  "crown",
+] as const;
 
 export type SavedTheme = (typeof SAVED_THEMES)[number];
 export type SavedTimelineView = (typeof SAVED_TIMELINE_VIEWS)[number];
 export type SavedTimelineScope = (typeof SAVED_TIMELINE_SCOPES)[number];
+export type SavedWorldAccessory = (typeof SAVED_WORLD_ACCESSORIES)[number];
+
+export interface SavedWorldStyle {
+  shirtColor: string;
+  skinColor: string;
+  accessory: SavedWorldAccessory;
+}
 
 export interface UserUiPreferences {
   theme?: SavedTheme;
@@ -14,6 +31,7 @@ export interface UserUiPreferences {
   notificationsReadAt?: string;
   tutorialCompletedAt?: string;
   browserNotifications?: boolean;
+  worldStyle?: SavedWorldStyle;
 }
 
 export type UiPreferencesPatch = Partial<UserUiPreferences>;

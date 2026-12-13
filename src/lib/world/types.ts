@@ -1,4 +1,5 @@
-import type { ProfileRole } from "@/types/database.types";
+import type { NotificationsPayload } from "@/lib/notifications/notification-helpers";
+import type { DailyLogStatus, ProfileRole } from "@/types/database.types";
 
 export type WorldSkyMood = "live" | "dawn" | "day" | "uwian" | "night";
 export type ResolvedSkyPhase = Exclude<WorldSkyMood, "live">;
@@ -59,10 +60,12 @@ export interface WorldShopInteriorInfo {
 
 export type WorldZoneId =
   | "corkboard"
+  | "whiteboard"
   | "expedition"
   | "server-rack"
   | "coffee-bar"
   | "lounge"
+  | "mailbox"
   | "campfire"
   | "fountain"
   | WorldShopZoneId;
@@ -81,6 +84,8 @@ export interface WorldMemberSnapshot {
   shiftStatus: WorldShiftStatus;
   todayTimeIn: string | null;
   todayTimeOut: string | null;
+  todayBreakMinutes: number;
+  todayDayStatus: DailyLogStatus;
   todayRenderedHours: number;
   todaySummary: string;
   loggedDaysCount: number;
@@ -95,33 +100,47 @@ export interface WorldPolaroidItem {
   thumbUrl: string;
 }
 
+export interface WorldCorkboardPost {
+  id: string;
+  authorId: string;
+  authorName: string;
+  body: string;
+  postedAt: string;
+}
+
+export interface WorldWeeklyReflectionDraft {
+  isoWeekStart: string;
+  isoWeekEnd: string;
+  keyLearnings: string;
+  challenges: string;
+  nextSteps: string;
+}
+
 export interface WorldWorkspaceStats {
   totalTeamHours: number;
   totalRequiredHours: number;
   clockedInTodayCount: number;
   completedTodayCount: number;
   approvedDocsCount: number;
+  pendingReviewCount: number;
   totalFeedPostsCount: number;
   graduatedCount: number;
   todayManila: string;
+  defaultBreakMinutes: number;
 }
 
 export interface WorldInitialData {
   workspaceName: string;
   organizationName: string;
   currentUserId: string;
+  isAdmin: boolean;
+  initialWorldStyle: WorldAvatarStyle | null;
   members: WorldMemberSnapshot[];
   polaroids: WorldPolaroidItem[];
+  corkboardPosts: WorldCorkboardPost[];
+  weeklyReflection: WorldWeeklyReflectionDraft;
+  initialNotifications: NotificationsPayload;
   stats: WorldWorkspaceStats;
-}
-
-export interface WorldStickyNote {
-  id: string;
-  authorId: string;
-  authorName: string;
-  body: string;
-  color: "amber" | "sky" | "emerald" | "rose";
-  createdAt: string;
 }
 
 export interface WorldActivityEntry {
@@ -195,6 +214,8 @@ export type WorldActivePanel =
   | { kind: "desk"; memberId: string }
   | { kind: "expedition" }
   | { kind: "corkboard" }
+  | { kind: "whiteboard" }
+  | { kind: "mailbox" }
   | { kind: "server-rack" }
   | { kind: "coffee-bar" }
   | { kind: "campfire" }

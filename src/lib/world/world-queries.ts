@@ -1,18 +1,25 @@
 import "server-only";
+import { normalizeDayStatus } from "@/lib/daily-log/constants";
+import { getUserNotifications } from "@/lib/notifications/notification-service";
+import { parseUserUiPreferences } from "@/lib/preferences/ui-preferences";
 import { presignPhotoReadBatch } from "@/lib/r2/presign";
+import { getWeeklyReflectionForUser } from "@/lib/reports/weekly-reflection-service";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { getTodayInManila } from "@/lib/time";
+import { getIsoWeekBounds, getTodayInManila } from "@/lib/time";
 import { getWorkspaceMembers } from "@/lib/timeline/queries";
 import { computeDeskTier } from "@/lib/world/layout";
 import type {
+  WorldCorkboardPost,
   WorldInitialData,
   WorldMemberSnapshot,
   WorldPolaroidItem,
   WorldShiftStatus,
 } from "@/lib/world/types";
 import { getPublicWorkspaceSettings } from "@/lib/workspace/settings";
+import type { Json, ProfileRole } from "@/types/database.types";
 
 const MAX_POLAROIDS = 6;
+const MAX_CORKBOARD_POSTS = 10;
 const PAGE_SIZE = 1000;
 
 interface WorldLogSummaryRow {
@@ -23,13 +30,25 @@ interface WorldLogSummaryRow {
   rendered_hours: number;
 }
 
-export async function getWorldInitialData(
-  currentUserId: string,
-): Promise<WorldInitialData> {
+interface TodayLogDetailRow {
+  user_id: string;
+  break_minutes: number | null;
+  day_status?: string | null;
+  summary: string | null;
+}
+
+export async function getWorldInitialData(params: {
+  currentUserId: string;
+  role: ProfileRole;
+  rawUiPreferences: Json | null;
+}): Promise<WorldInitialData> {
+  const { currentUserId, role, rawUiPreferences } = params;
+  const isAdmin = role === "admin";
   const supabase = await createServerSupabaseClient();
   const todayManila = getTodayInManila();
+  const weekBounds = getIsoWeekBounds(todayManila);
+  const parsedPrefs = parseUserUiPreferences(rawUiPreferences);
 
-  // Fetch only slim numeric/date columns across history (omit `summary` text to cut DB egress ~80%!)
   async function fetchAllTeamLogs(): Promise<WorldLogSummaryRow[]> {
     const rows: WorldLogSummaryRow[] = [];
     for (let from = 0; ; from += PAGE_SIZE) {
@@ -58,26 +77,48 @@ export async function getWorldInitialData(
     return rows;
   }
 
+  async function fetchTodayDetails(): Promise<TodayLogDetailRow[]> {
+    const res = await supabase
+      .from("daily_logs")
+      .select("user_id, break_minutes, day_status, summary")
+      .eq("log_date", todayManila);
+    if (res.error?.code === "42703") {
+      const legacy = await supabase
+        .from("daily_logs")
+        .select("user_id, break_minutes, summary")
+        .eq("log_date", todayManila);
+      return (legacy.data ?? []).map((r) => ({ ...r, day_status: "regular" }));
+    }
+    return res.data ?? [];
+  }
+
   const [
     settings,
     rawMembers,
     allLogs,
-    todaySummariesRes,
+    todayDetails,
     approvedDocsRes,
+    pendingReviewRes,
     feedCountRes,
     recentMediaRes,
+    recentPostsRes,
+    reflectionRow,
+    initialNotifications,
   ] = await Promise.all([
     getPublicWorkspaceSettings(),
     getWorkspaceMembers(),
     fetchAllTeamLogs(),
-    supabase
-      .from("daily_logs")
-      .select("user_id, summary")
-      .eq("log_date", todayManila),
+    fetchTodayDetails(),
     supabase
       .from("photos")
       .select("id", { count: "exact", head: true })
       .eq("status", "approved"),
+    isAdmin
+      ? supabase
+          .from("photos")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "pending")
+      : Promise.resolve({ count: 0 }),
     supabase
       .from("feed_posts")
       .select("id", { count: "exact", head: true }),
@@ -86,9 +127,20 @@ export async function getWorldInitialData(
       .select("id, post_id, thumb_r2_key, created_at")
       .order("created_at", { ascending: false })
       .limit(MAX_POLAROIDS),
+    supabase
+      .from("feed_posts")
+      .select("id, user_id, body, posted_at")
+      .eq("visibility", "team")
+      .order("posted_at", { ascending: false })
+      .limit(MAX_CORKBOARD_POSTS),
+    getWeeklyReflectionForUser(currentUserId, weekBounds.weekStart),
+    getUserNotifications({
+      userId: currentUserId,
+      role,
+      rawUiPreferences,
+    }).catch(() => ({ items: [], unreadCount: 0, readAt: null })),
   ]);
 
-  // Hydrate post metadata for the <= 6 recent feed polaroids (RLS-enforced)
   const mediaRows = recentMediaRes.data ?? [];
   const polaroidPostIds = Array.from(new Set(mediaRows.map((m) => m.post_id)));
 
@@ -106,15 +158,14 @@ export async function getWorldInitialData(
       : Promise.resolve({} as Record<string, string>),
   ]);
 
-  // Aggregate rendered hours & today's shift state per intern
   const hoursByUser = new Map<string, number>();
   const daysByUser = new Map<string, number>();
   const todayLogByUser = new Map<string, WorldLogSummaryRow>();
-  const todaySummaryByUser = new Map<string, string>();
-  for (const row of todaySummariesRes.data ?? []) {
-    if (row.summary) todaySummaryByUser.set(row.user_id, row.summary.trim());
-  }
+  const todayDetailByUser = new Map<string, TodayLogDetailRow>();
 
+  for (const row of todayDetails) {
+    todayDetailByUser.set(row.user_id, row);
+  }
   for (const log of allLogs) {
     hoursByUser.set(
       log.user_id,
@@ -128,7 +179,6 @@ export async function getWorldInitialData(
     }
   }
 
-  // Deterministic desk assignment order (stable across visits)
   const sortedMembers = [...rawMembers].sort((a, b) => {
     const aCreated = a.created_at ?? "";
     const bCreated = b.created_at ?? "";
@@ -136,11 +186,14 @@ export async function getWorldInitialData(
     return a.full_name.localeCompare(b.full_name);
   });
 
+  const defaultBreak = settings.default_break_minutes ?? 60;
+
   const members: WorldMemberSnapshot[] = sortedMembers.map((m) => {
     const totalRendered = Number((hoursByUser.get(m.id) ?? 0).toFixed(2));
     const required = Math.max(1, Number(m.required_hours) || 486);
     const pct = Math.min(100, (totalRendered / required) * 100);
     const todayLog = todayLogByUser.get(m.id);
+    const todayDetail = todayDetailByUser.get(m.id);
 
     let shiftStatus: WorldShiftStatus = "offline";
     if (todayLog) {
@@ -152,6 +205,7 @@ export async function getWorldInitialData(
     }
 
     const firstName = m.full_name.trim().split(/\s+/)[0] ?? "Intern";
+    const todayDayStatus = normalizeDayStatus(todayDetail?.day_status);
 
     return {
       id: m.id,
@@ -167,13 +221,16 @@ export async function getWorldInitialData(
       shiftStatus,
       todayTimeIn: todayLog?.time_in ?? null,
       todayTimeOut: todayLog?.time_out ?? null,
+      todayBreakMinutes: todayDetail?.break_minutes ?? defaultBreak,
+      todayDayStatus,
       todayRenderedHours: todayLog?.rendered_hours ?? 0,
-      todaySummary: todaySummaryByUser.get(m.id) ?? "",
+      todaySummary: todayDetail?.summary?.trim() ?? "",
       loggedDaysCount: daysByUser.get(m.id) ?? 0,
     };
   });
 
   const nameById = new Map(members.map((m) => [m.id, m.fullName]));
+  const firstNameById = new Map(members.map((m) => [m.id, m.firstName]));
   const postById = new Map(
     (polaroidPostsRes.data ?? []).map((p) => [p.id, p]),
   );
@@ -190,6 +247,19 @@ export async function getWorldInitialData(
       caption: post.body.trim(),
       postedAt: post.posted_at,
       thumbUrl,
+    });
+  }
+
+  const corkboardPosts: WorldCorkboardPost[] = [];
+  for (const post of recentPostsRes.data ?? []) {
+    const body = post.body.trim();
+    if (!body) continue;
+    corkboardPosts.push({
+      id: post.id,
+      authorId: post.user_id,
+      authorName: firstNameById.get(post.user_id) ?? "Intern",
+      body,
+      postedAt: post.posted_at,
     });
   }
 
@@ -211,17 +281,30 @@ export async function getWorldInitialData(
     workspaceName: settings.workspace_name,
     organizationName: settings.organization_name,
     currentUserId,
+    isAdmin,
+    initialWorldStyle: parsedPrefs.worldStyle ?? null,
     members,
     polaroids,
+    corkboardPosts,
+    weeklyReflection: {
+      isoWeekStart: weekBounds.weekStart,
+      isoWeekEnd: weekBounds.weekEnd,
+      keyLearnings: reflectionRow?.key_learnings ?? "",
+      challenges: reflectionRow?.challenges ?? "",
+      nextSteps: reflectionRow?.next_steps ?? "",
+    },
+    initialNotifications,
     stats: {
       totalTeamHours: Number(totalTeamHours.toFixed(1)),
       totalRequiredHours: Math.round(totalRequiredHours),
       clockedInTodayCount,
       completedTodayCount,
       approvedDocsCount: approvedDocsRes.count ?? 0,
+      pendingReviewCount: pendingReviewRes.count ?? 0,
       totalFeedPostsCount: feedCountRes.count ?? 0,
       graduatedCount,
       todayManila,
+      defaultBreakMinutes: defaultBreak,
     },
   };
 }
