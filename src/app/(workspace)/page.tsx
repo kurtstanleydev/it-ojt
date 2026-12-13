@@ -218,6 +218,7 @@ export default async function WorkspaceHomePage({
         availableTags={activeData.availableTags}
         todayManila={todayManila}
         defaultBreakMinutes={workspaceSettings.default_break_minutes}
+        todayLog={todayLog}
         todayRenderedHours={todayLog ? Number(todayLog.rendered_hours) : null}
         hasFolderMonth={Boolean(selectedFolderMonth)}
         searchQuery={searchQuery}

@@ -229,3 +229,95 @@ export function calculateRenderedHours(
   const netHours = Math.max(0, (elapsedMinutes - safeBreak) / 60);
   return Math.min(24, Math.round(netHours * 100) / 100);
 }
+
+export interface OjtPaceProjection {
+  avgDailyHours: number;
+  weeklyHours: number;
+  remainingWorkdays: number;
+  estimatedCompletionDate: string;
+}
+
+function addWorkdays(startDate: string, workdays: number): string {
+  let cursor = startDate;
+  let remaining = Math.max(0, workdays);
+  while (remaining > 0) {
+    cursor = addCalendarDays(cursor, 1);
+    const utcMs = parseCalendarDateToUtcNoon(cursor);
+    const dow = new Date(utcMs).getUTCDay();
+    if (dow !== 0 && dow !== 6) {
+      remaining -= 1;
+    }
+  }
+  return cursor;
+}
+
+/**
+ * Estimates weekly pace and completion date from active logged days (>0h).
+ * Requires at least 2 logged working days so single-day outliers don't mislead.
+ */
+export function computeOjtPaceProjection(params: {
+  loggedDays: ReadonlyArray<{ log_date: string; rendered_hours: number }>;
+  remainingHours: number;
+  todayManila: string;
+}): OjtPaceProjection | null {
+  const { loggedDays, remainingHours, todayManila } = params;
+  if (remainingHours <= 0) {
+    return null;
+  }
+
+  // Collapse multiple entries per date (defensive) and keep only active working days.
+  const hoursByDate = new Map<string, number>();
+  for (const row of loggedDays) {
+    const hrs = Number(row.rendered_hours);
+    if (!Number.isFinite(hrs) || hrs <= 0 || !isValidCalendarDate(row.log_date)) {
+      continue;
+    }
+    hoursByDate.set(row.log_date, (hoursByDate.get(row.log_date) ?? 0) + hrs);
+  }
+
+  if (hoursByDate.size < 2) {
+    return null;
+  }
+
+  // Use the most recent 20 logged working days (~4 weeks) for responsive pace.
+  const recentEntries = [...hoursByDate.entries()]
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .slice(0, 20);
+
+  const totalRecentHours = recentEntries.reduce((sum, [, h]) => sum + h, 0);
+  const avgDailyHours = totalRecentHours / recentEntries.length;
+  if (!Number.isFinite(avgDailyHours) || avgDailyHours < 0.5) {
+    return null;
+  }
+
+  // Count distinct active days per ISO week across recent entries to estimate days/week (clamped 1..6).
+  const daysPerWeek = new Map<string, number>();
+  for (const [dateStr] of recentEntries) {
+    const monday = getIsoWeekBounds(dateStr).weekStart;
+    daysPerWeek.set(monday, (daysPerWeek.get(monday) ?? 0) + 1);
+  }
+  const fullWeeks = [...daysPerWeek.values()];
+  const avgDaysPerWeek = Math.min(
+    6,
+    Math.max(
+      1,
+      fullWeeks.length >= 2
+        ? fullWeeks.reduce((s, n) => s + n, 0) / fullWeeks.length
+        : Math.min(5, Math.max(4, recentEntries.length)),
+    ),
+  );
+
+  const weeklyHours = Math.round(avgDailyHours * avgDaysPerWeek * 10) / 10;
+  const remainingWorkdays = Math.min(
+    750,
+    Math.max(1, Math.ceil(remainingHours / avgDailyHours)),
+  );
+  const estimatedCompletionDate = addWorkdays(todayManila, remainingWorkdays);
+
+  return {
+    avgDailyHours: Math.round(avgDailyHours * 10) / 10,
+    weeklyHours,
+    remainingWorkdays,
+    estimatedCompletionDate,
+  };
+}

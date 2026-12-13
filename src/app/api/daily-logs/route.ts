@@ -1,51 +1,43 @@
 import { NextResponse } from "next/server";
 import { parseJsonWithSchema } from "@/lib/api/route-helpers";
 import { requireApiWorkspaceMember } from "@/lib/auth/session";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { upsertDailyLogSchema } from "@/lib/validators/daily-log";
-
-const DAILY_LOG_COLUMNS =
-  "id, user_id, log_date, time_in, time_out, break_minutes, rendered_hours, summary, created_at, updated_at";
+import {
+  deleteOwnDailyLog,
+  upsertOwnDailyLog,
+} from "@/lib/daily-log/daily-log-service";
+import {
+  deleteDailyLogSchema,
+  upsertDailyLogSchema,
+} from "@/lib/validators/daily-log";
 
 export async function PUT(request: Request) {
   const auth = await requireApiWorkspaceMember();
   if (!auth.ok) return auth.response;
 
-  const parsed = await parseJsonWithSchema(
-    request,
-    upsertDailyLogSchema,
-    "Invalid daily log.",
-  );
+  const parsed = await parseJsonWithSchema(request, upsertDailyLogSchema, "Invalid daily log.");
   if (!parsed.ok) return parsed.response;
 
-  const { logDate, timeIn, timeOut, breakMinutes, renderedHours, summary } =
-    parsed.data;
-  const supabase = await createServerSupabaseClient();
+  const result = await upsertOwnDailyLog(auth.user.id, parsed.data);
+  if (!result.ok) {
+    return NextResponse.json({ error: result.error }, { status: 500 });
+  }
+  return NextResponse.json({ dailyLog: result.dailyLog });
+}
 
-  const { data: dailyLog, error } = await supabase
-    .from("daily_logs")
-    .upsert(
-      {
-        user_id: auth.user.id,
-        log_date: logDate,
-        time_in: timeIn,
-        time_out: timeOut,
-        break_minutes: breakMinutes,
-        rendered_hours: renderedHours,
-        summary,
-      },
-      { onConflict: "user_id,log_date" },
-    )
-    .select(DAILY_LOG_COLUMNS)
-    .single();
+export async function DELETE(request: Request) {
+  const auth = await requireApiWorkspaceMember();
+  if (!auth.ok) return auth.response;
 
-  if (error || !dailyLog) {
-    console.error("Failed to save daily log:", error?.message);
-    return NextResponse.json(
-      { error: "Unable to save daily log right now." },
-      { status: 500 },
-    );
+  const parsed = deleteDailyLogSchema.safeParse({
+    logDate: new URL(request.url).searchParams.get("date") ?? "",
+  });
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid YYYY-MM-DD log date." }, { status: 400 });
   }
 
-  return NextResponse.json({ dailyLog });
+  const result = await deleteOwnDailyLog(auth.user.id, parsed.data.logDate);
+  if (!result.ok) {
+    return NextResponse.json({ error: result.error }, { status: 500 });
+  }
+  return NextResponse.json({ deletedDate: result.deletedDate });
 }

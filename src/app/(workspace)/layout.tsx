@@ -12,9 +12,13 @@ import {
   parseUserUiPreferences,
   SIDEBAR_COOKIE_NAME,
 } from "@/lib/preferences/ui-preferences";
-import { getOjtWeekNumber, getTodayInManila } from "@/lib/time";
+import {
+  computeOjtPaceProjection,
+  getOjtWeekNumber,
+  getTodayInManila,
+} from "@/lib/time";
 import { summarizeOjtProgress } from "@/lib/timeline/grouping";
-import { getInternTotalRenderedHours } from "@/lib/timeline/queries";
+import { getInternHoursMetrics } from "@/lib/timeline/queries";
 import { getPublicWorkspaceSettings } from "@/lib/workspace/settings";
 
 interface WorkspaceLayoutProps {
@@ -33,13 +37,13 @@ export default async function WorkspaceLayout({
 
   const [
     { profile, profileError },
-    totalRendered,
+    hoursMetrics,
     settings,
     rawPendingCount,
     cookieStore,
   ] = await Promise.all([
     getAuthUserAndProfile(),
-    getInternTotalRenderedHours(user.id),
+    getInternHoursMetrics(user.id),
     getPublicWorkspaceSettings(),
     getPendingReviewCount(),
     cookies(),
@@ -62,11 +66,20 @@ export default async function WorkspaceLayout({
     cookieStore.get(SIDEBAR_COOKIE_NAME)?.value === "1";
   const initialSidebarCollapsed = uiPrefs.sidebarCollapsed ?? cookieCollapsed;
 
-  const progress = summarizeOjtProgress(
-    totalRendered,
+  const todayManila = getTodayInManila();
+  const baseProgress = summarizeOjtProgress(
+    hoursMetrics.totalRendered,
     Number(profile.required_hours),
   );
-  const todayManila = getTodayInManila();
+  const progress = summarizeOjtProgress(
+    hoursMetrics.totalRendered,
+    Number(profile.required_hours),
+    computeOjtPaceProjection({
+      loggedDays: hoursMetrics.loggedDays,
+      remainingHours: baseProgress.remainingHours,
+      todayManila,
+    }),
+  );
   const currentOjtWeek = getOjtWeekNumber(profile.ojt_start_date, todayManila);
 
   return (

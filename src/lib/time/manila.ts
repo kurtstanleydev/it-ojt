@@ -116,6 +116,11 @@ export function getTodayInManila(now: Date = new Date()): string {
   return toManilaDateParts(now).logDate;
 }
 
+export function getCurrentManilaTimeHHmm(now: Date = new Date()): string {
+  const { timeHHmm } = toManilaDateParts(now);
+  return `${timeHHmm.slice(0, 2)}:${timeHHmm.slice(2, 4)}`;
+}
+
 export function getManilaGreeting(
   now: Date = new Date(),
 ): "Good morning" | "Good afternoon" | "Good evening" {

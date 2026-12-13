@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { getAuthUserAndProfile } from "@/lib/auth/session";
+import { normalizeDayStatus } from "@/lib/daily-log/constants";
 import { presignPhotoReadBatch } from "@/lib/r2/presign";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
@@ -49,11 +50,28 @@ export const getOwnDailyLogForDate = cache(
     const { data, error } = await supabase
       .from("daily_logs")
       .select(
-        "id, user_id, log_date, time_in, time_out, break_minutes, rendered_hours, summary",
+        "id, user_id, log_date, time_in, time_out, break_minutes, rendered_hours, day_status, summary",
       )
       .eq("user_id", userId)
       .eq("log_date", logDate)
       .maybeSingle();
+
+    if (error?.code === "42703") {
+      const legacy = await supabase
+        .from("daily_logs")
+        .select(
+          "id, user_id, log_date, time_in, time_out, break_minutes, rendered_hours, summary",
+        )
+        .eq("user_id", userId)
+        .eq("log_date", logDate)
+        .maybeSingle();
+      if (legacy.error || !legacy.data) return null;
+      return {
+        ...legacy.data,
+        rendered_hours: Number(legacy.data.rendered_hours),
+        day_status: "regular",
+      };
+    }
 
     if (error) {
       console.error("Failed to check today's daily log:", error.message);
@@ -65,6 +83,7 @@ export const getOwnDailyLogForDate = cache(
     return {
       ...data,
       rendered_hours: Number(data.rendered_hours),
+      day_status: normalizeDayStatus(data.day_status),
     };
   },
 );

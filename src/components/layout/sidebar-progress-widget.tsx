@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getTodayInManila } from "@/lib/time";
-import type { OjtProgressSummary } from "@/lib/timeline/grouping";
+import {
+  formatShortCalendarDate,
+  type OjtProgressSummary,
+} from "@/lib/timeline/grouping";
 import { cn } from "@/lib/utils";
 
 interface SidebarProgressWidgetProps {
@@ -139,6 +142,11 @@ export function SidebarProgressWidget({
                 : `${progress.remainingHours.toFixed(0)}h left`}
             </span>
           </div>
+          {!progress.isComplete && progress.pace ? (
+            <p className="truncate font-mono text-[10px] text-muted-foreground tabular-nums">
+              Est. {formatShortCalendarDate(progress.pace.estimatedCompletionDate)}
+            </p>
+          ) : null}
         </div>
       )}
     </Link>

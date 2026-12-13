@@ -1,4 +1,7 @@
-import type { OjtProgressSummary } from "@/lib/timeline/grouping";
+import {
+  formatShortCalendarDate,
+  type OjtProgressSummary,
+} from "@/lib/timeline/grouping";
 import { cn } from "@/lib/utils";
 
 interface HoursProgressBarProps {
@@ -14,12 +17,14 @@ export function HoursProgressBar({
   currentOjtWeek,
   showOwner = false,
 }: HoursProgressBarProps) {
+  const pace = !progress.isComplete ? progress.pace : null;
+
   return (
     <section
       aria-label="OJT rendered hours progress"
       className="space-y-2 rounded-xl border border-border bg-surface px-4 py-3"
     >
-      <div className="flex items-baseline justify-between gap-3 text-xs tabular-nums">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs tabular-nums">
         <div className="flex min-w-0 items-baseline gap-2">
           {showOwner ? (
             <span className="truncate font-semibold text-foreground">
@@ -40,6 +45,12 @@ export function HoursProgressBar({
         </div>
 
         <div className="flex shrink-0 items-baseline gap-2 font-mono text-muted-foreground">
+          {pace ? (
+            <span className="hidden text-[11px] sm:inline">
+              ~{pace.weeklyHours.toFixed(0)}h/wk · Est.{" "}
+              {formatShortCalendarDate(pace.estimatedCompletionDate)}
+            </span>
+          ) : null}
           <span
             className={cn(
               progress.isComplete
@@ -73,6 +84,13 @@ export function HoursProgressBar({
           style={{ width: `${Math.min(100, progress.percentComplete)}%` }}
         />
       </div>
+
+      {pace ? (
+        <p className="font-mono text-[11px] text-muted-foreground tabular-nums sm:hidden">
+          ~{pace.weeklyHours.toFixed(0)}h/wk · Est. finish{" "}
+          {formatShortCalendarDate(pace.estimatedCompletionDate)}
+        </p>
+      ) : null}
     </section>
   );
 }

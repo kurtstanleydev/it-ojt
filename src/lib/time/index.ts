@@ -1,4 +1,5 @@
 export {
+  getCurrentManilaTimeHHmm,
   getManilaGreeting,
   getTodayInManila,
   MANILA_UTC_OFFSET,
@@ -15,6 +16,7 @@ export {
   addCalendarDays,
   calculateRenderedHours,
   calendarDaysBetween,
+  computeOjtPaceProjection,
   getIsoWeekBounds,
   getMonthWeekSlices,
   getOjtWeekNumber,
@@ -23,4 +25,5 @@ export {
   parseValidYearMonth,
   type IsoWeekBounds,
   type MonthWeekSlice,
+  type OjtPaceProjection,
 } from "./ojt-calendar";

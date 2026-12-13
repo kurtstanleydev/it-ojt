@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DAILY_LOG_STATUSES } from "@/lib/daily-log/constants";
 import { MAX_FULL_IMAGE_BYTES } from "@/lib/validators/media";
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -71,11 +72,48 @@ export const upsertDailyLogSchema = z.object({
       .max(24, "Rendered hours cannot exceed 24 in a day.")
       .transform((val) => Math.round(val * 100) / 100),
   ),
+  dayStatus: z.enum(DAILY_LOG_STATUSES).default("regular"),
   summary: z
     .string()
     .trim()
     .max(2000, "Daily summary must be 2,000 characters or fewer.")
     .default(""),
+});
+
+export const deleteDailyLogSchema = z.object({
+  logDate: z
+    .string()
+    .trim()
+    .refine(isValidCalendarDate, "Invalid YYYY-MM-DD log date."),
+});
+
+export const upsertWeeklyReflectionSchema = z.object({
+  isoWeekStart: z
+    .string()
+    .trim()
+    .refine(isValidCalendarDate, "Invalid YYYY-MM-DD week start date."),
+  keyLearnings: z
+    .string()
+    .trim()
+    .max(3000, "Key learnings must be 3,000 characters or fewer.")
+    .default(""),
+  challenges: z
+    .string()
+    .trim()
+    .max(2000, "Challenges must be 2,000 characters or fewer.")
+    .default(""),
+  nextSteps: z
+    .string()
+    .trim()
+    .max(2000, "Next steps must be 2,000 characters or fewer.")
+    .default(""),
+});
+
+export const deleteWeeklyReflectionSchema = z.object({
+  isoWeekStart: z
+    .string()
+    .trim()
+    .refine(isValidCalendarDate, "Invalid YYYY-MM-DD week start date."),
 });
 
 export const photoReplacementSchema = z.object({
@@ -176,6 +214,8 @@ export const bulkDeletePhotosSchema = z.object({
 });
 
 export type UpsertDailyLogInput = z.infer<typeof upsertDailyLogSchema>;
+export type DeleteDailyLogInput = z.infer<typeof deleteDailyLogSchema>;
+export type UpsertWeeklyReflectionInput = z.infer<typeof upsertWeeklyReflectionSchema>;
 export type PhotoReplacementInput = z.infer<typeof photoReplacementSchema>;
 export type UpdatePhotoInput = z.infer<typeof updatePhotoSchema>;
 export type BulkUpdatePhotosInput = z.infer<typeof bulkUpdatePhotosSchema>;

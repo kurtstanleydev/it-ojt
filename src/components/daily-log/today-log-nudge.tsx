@@ -1,25 +1,38 @@
 "use client";
 
-import { ArrowUpRight, Check, Plus, X } from "lucide-react";
+import { ArrowUpRight, Check, Clock, Loader2, Plus, X } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { DailyLogForm } from "@/components/daily-log/daily-log-form";
 import { Button } from "@/components/ui/button";
-import { formatDayHeading } from "@/lib/timeline/grouping";
+import { calculateRenderedHours, getCurrentManilaTimeHHmm } from "@/lib/time";
+import {
+  formatDayHeading,
+  type DailyLogSummaryItem,
+} from "@/lib/timeline/grouping";
 
 interface QuickLogTodayButtonProps {
   todayManila: string;
   defaultBreakMinutes: number;
+  todayLog?: DailyLogSummaryItem | null;
   todayRenderedHours?: number | null;
 }
 
 export function QuickLogTodayButton({
   todayManila,
   defaultBreakMinutes,
+  todayLog = null,
   todayRenderedHours = null,
 }: QuickLogTodayButtonProps) {
+  const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const [isClocking, setIsClocking] = useState(false);
+
+  const isClockedInOnly = Boolean(
+    todayLog && todayLog.time_in && !todayLog.time_out && Number(todayLog.rendered_hours) === 0,
+  );
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -30,6 +43,84 @@ export function QuickLogTodayButton({
       dialog.close();
     }
   }, [isOpen]);
+
+  async function handleQuickClockOut() {
+    if (!todayLog?.time_in) return;
+    setIsClocking(true);
+    try {
+      const nowHHmm = getCurrentManilaTimeHHmm();
+      const timeInHHmm = todayLog.time_in.slice(0, 5);
+      const breakMins = todayLog.break_minutes ?? defaultBreakMinutes;
+      const hours = calculateRenderedHours(timeInHHmm, nowHHmm, breakMins);
+      const res = await fetch("/api/daily-logs", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          logDate: todayManila,
+          timeIn: timeInHHmm,
+          timeOut: nowHHmm,
+          breakMinutes: breakMins,
+          renderedHours: hours,
+          dayStatus: todayLog.day_status ?? "regular",
+          summary: todayLog.summary,
+        }),
+      });
+      if (res.ok) {
+        router.refresh();
+      }
+    } finally {
+      setIsClocking(false);
+    }
+  }
+
+  async function handleQuickClockIn() {
+    setIsClocking(true);
+    try {
+      const nowHHmm = getCurrentManilaTimeHHmm();
+      const res = await fetch("/api/daily-logs", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          logDate: todayManila,
+          timeIn: nowHHmm,
+          timeOut: null,
+          breakMinutes: defaultBreakMinutes,
+          renderedHours: 0,
+          dayStatus: "regular",
+          summary: "",
+        }),
+      });
+      if (res.ok) {
+        router.refresh();
+      }
+    } finally {
+      setIsClocking(false);
+    }
+  }
+
+  if (isClockedInOnly && todayLog?.time_in) {
+    return (
+      <div className="flex shrink-0 items-center gap-1.5">
+        <Button
+          type="button"
+          size="sm"
+          data-tour="log-today"
+          disabled={isClocking}
+          onClick={() => void handleQuickClockOut()}
+          className="h-9 shrink-0 sm:h-8"
+        >
+          {isClocking ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+          ) : (
+            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
+          <span className="font-mono tabular-nums">
+            Clock out · {todayLog.time_in.slice(0, 5)}
+          </span>
+        </Button>
+      </div>
+    );
+  }
 
   if (todayRenderedHours !== null) {
     return (
@@ -52,16 +143,33 @@ export function QuickLogTodayButton({
 
   return (
     <>
-      <Button
-        type="button"
-        size="sm"
-        data-tour="log-today"
-        onClick={() => setIsOpen(true)}
-        className="h-9 shrink-0 sm:h-8"
-      >
-        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-        Log today
-      </Button>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={isClocking}
+          onClick={() => void handleQuickClockIn()}
+          className="hidden h-8 shrink-0 sm:inline-flex"
+        >
+          {isClocking ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+          ) : (
+            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
+          Clock in
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          data-tour="log-today"
+          onClick={() => setIsOpen(true)}
+          className="h-9 shrink-0 sm:h-8"
+        >
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+          Log today
+        </Button>
+      </div>
 
       <dialog
         ref={dialogRef}
@@ -110,7 +218,8 @@ export function QuickLogTodayButton({
           {isOpen ? (
             <DailyLogForm
               logDate={todayManila}
-              initialLog={null}
+              todayManila={todayManila}
+              initialLog={todayLog}
               defaultBreakMinutes={defaultBreakMinutes}
               defaultCollapsed={false}
               onSaved={() => setIsOpen(false)}

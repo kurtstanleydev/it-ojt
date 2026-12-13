@@ -2,6 +2,10 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { PhotoImage } from "@/components/ui/photo-image";
 import {
+  DAY_STATUS_META,
+  normalizeDayStatus,
+} from "@/lib/daily-log/constants";
+import {
   formatDayHeading,
   type DayBucketModel,
 } from "@/lib/timeline/grouping";
@@ -42,6 +46,13 @@ export function DayCard({
   const desktopOverflow = Math.max(0, day.photoCount - PREVIEW_LIMIT);
   const firstSummary = day.logs.find((log) => log.summary.trim().length > 0);
   const firstShift = day.logs.find((log) => log.time_in && log.time_out);
+  const nonRegularStatus =
+    day.logs.length === 1
+      ? (() => {
+          const st = normalizeDayStatus(day.logs[0]?.day_status);
+          return st !== "regular" ? DAY_STATUS_META[st].shortLabel : null;
+        })()
+      : null;
   const isEmpty = day.logs.length === 0 && day.photoCount === 0;
   const isToday = todayManila === day.date;
   const pendingCount =
@@ -83,6 +94,11 @@ export function DayCard({
             {isToday ? (
               <span className="rounded-full bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary">
                 Today
+              </span>
+            ) : null}
+            {nonRegularStatus ? (
+              <span className="rounded-full bg-subtle px-1.5 py-0.5 text-[10px] font-medium leading-none text-muted-foreground">
+                {nonRegularStatus}
               </span>
             ) : null}
             {pendingCount > 0 ? (
@@ -180,6 +196,11 @@ export function DayCard({
           {isToday ? (
             <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10.5px] font-semibold text-primary">
               Today
+            </span>
+          ) : null}
+          {nonRegularStatus ? (
+            <span className="rounded-full bg-subtle px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">
+              {nonRegularStatus}
             </span>
           ) : null}
           {pendingCount > 0 ? (

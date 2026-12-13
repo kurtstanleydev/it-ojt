@@ -7,13 +7,17 @@ import {
 import type { FeedPostItem } from "@/lib/feed/feed-types";
 import { presignPhotoReadBatch } from "@/lib/r2/presign";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { getOjtWeekNumber, getTodayInManila } from "@/lib/time";
+import {
+  computeOjtPaceProjection,
+  getOjtWeekNumber,
+  getTodayInManila,
+} from "@/lib/time";
 import {
   summarizeOjtProgress,
   type OjtProgressSummary,
 } from "@/lib/timeline/grouping";
 import {
-  getInternTotalRenderedHours,
+  getInternHoursMetrics,
   getWorkspaceMembers,
   type WorkspaceMemberSummary,
 } from "@/lib/timeline/queries";
@@ -50,7 +54,7 @@ export async function getMemberProfilePageData(params: {
 
   const [
     members,
-    totalHours,
+    hoursMetrics,
     loggedDaysRes,
     docsCountRes,
     postsCountRes,
@@ -58,7 +62,7 @@ export async function getMemberProfilePageData(params: {
     rawDocsRes,
   ] = await Promise.all([
     getWorkspaceMembers(),
-    getInternTotalRenderedHours(targetUserId),
+    getInternHoursMetrics(targetUserId),
     supabase
       .from("daily_logs")
       .select("id", { count: "exact", head: true })
@@ -121,7 +125,19 @@ export async function getMemberProfilePageData(params: {
   }));
 
   const todayManila = getTodayInManila();
-  const progress = summarizeOjtProgress(totalHours, member.required_hours);
+  const baseProgress = summarizeOjtProgress(
+    hoursMetrics.totalRendered,
+    member.required_hours,
+  );
+  const progress = summarizeOjtProgress(
+    hoursMetrics.totalRendered,
+    member.required_hours,
+    computeOjtPaceProjection({
+      loggedDays: hoursMetrics.loggedDays,
+      remainingHours: baseProgress.remainingHours,
+      todayManila,
+    }),
+  );
   const currentOjtWeek = getOjtWeekNumber(member.ojt_start_date, todayManila);
 
   return {

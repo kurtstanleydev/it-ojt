@@ -17,7 +17,12 @@ import {
   getAuthenticatedUser,
   getAuthUserAndProfile,
 } from "@/lib/auth/session";
-import { addCalendarDays, getOjtWeekNumber, isValidCalendarDate } from "@/lib/time";
+import {
+  addCalendarDays,
+  getOjtWeekNumber,
+  getTodayInManila,
+  isValidCalendarDate,
+} from "@/lib/time";
 import { formatDayHeading } from "@/lib/timeline/grouping";
 import {
   getDayDetailPageData,
@@ -121,6 +126,11 @@ export default async function DayDetailPage({
     resolvedMemberId !== user.id
   );
   const hasInspectorContent = showOwnLogForm || data.teammateLogs.length > 0;
+
+  const todayManila = getTodayInManila();
+  const ownPhotoNotes = data.allPhotos
+    .filter((photo) => photo.user_id === user.id && photo.caption.trim().length > 0)
+    .map((photo) => photo.caption.trim());
 
   const fullHeading = formatDayHeading(date);
   const compactDateLabel = fullHeading.includes(", ")
@@ -303,6 +313,9 @@ export default async function DayDetailPage({
         <DayLogMobileCard
           key={`mobile-${date}`}
           logDate={date}
+          userId={user.id}
+          todayManila={todayManila}
+          photoNotes={ownPhotoNotes}
           initialLog={data.ownLog}
           defaultBreakMinutes={settings.default_break_minutes}
           teammateLogs={data.teammateLogs}
@@ -326,6 +339,9 @@ export default async function DayDetailPage({
                 <DailyLogForm
                   key={date}
                   logDate={date}
+                  userId={user.id}
+                  todayManila={todayManila}
+                  photoNotes={ownPhotoNotes}
                   initialLog={data.ownLog}
                   defaultBreakMinutes={settings.default_break_minutes}
                 />

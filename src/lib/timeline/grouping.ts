@@ -4,8 +4,9 @@ import {
   getIsoWeekBounds,
   getMonthWeekSlices,
   getOjtWeekNumber,
+  type OjtPaceProjection,
 } from "@/lib/time";
-import type { PhotoApprovalStatus } from "@/types/database.types";
+import type { DailyLogStatus, PhotoApprovalStatus } from "@/types/database.types";
 
 export interface DailyLogSummaryItem {
   id: string;
@@ -15,6 +16,7 @@ export interface DailyLogSummaryItem {
   time_out: string | null;
   break_minutes: number;
   rendered_hours: number;
+  day_status?: DailyLogStatus;
   summary: string;
   authorName?: string;
 }
@@ -89,6 +91,7 @@ export interface OjtProgressSummary {
   remainingHours: number;
   percentComplete: number;
   isComplete: boolean;
+  pace?: OjtPaceProjection | null;
 }
 
 export interface MonthFolderSummary {
@@ -203,9 +206,16 @@ export function getMonthDateRange(yearMonth: string): {
   };
 }
 
+export function formatShortCalendarDate(dateStr: string): string {
+  const { month, day, year } = parseDateParts(dateStr);
+  const mon = SHORT_MONTHS[month - 1] ?? "Jan";
+  return `${mon} ${day}, ${year}`;
+}
+
 export function summarizeOjtProgress(
   totalRenderedHours: number,
   requiredHours: number,
+  pace?: OjtPaceProjection | null,
 ): OjtProgressSummary {
   const safeRendered = Math.max(0, roundHours(totalRenderedHours));
   const safeRequired = Math.max(0.01, roundHours(requiredHours));
@@ -219,6 +229,7 @@ export function summarizeOjtProgress(
     remainingHours,
     percentComplete,
     isComplete: safeRendered >= safeRequired,
+    ...(pace !== undefined ? { pace } : {}),
   };
 }
 

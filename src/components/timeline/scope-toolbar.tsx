@@ -25,7 +25,10 @@ import {
 import { TimelinePeriodPicker } from "@/components/timeline/timeline-period-picker";
 import { persistUserUiPreferences } from "@/lib/preferences/client";
 import { addCalendarDays } from "@/lib/time";
-import { shiftYearMonth } from "@/lib/timeline/grouping";
+import {
+  shiftYearMonth,
+  type DailyLogSummaryItem,
+} from "@/lib/timeline/grouping";
 import type {
   TimelineScope,
   TimelineViewMode,
@@ -47,6 +50,7 @@ interface ScopeToolbarProps {
   availableTags: string[];
   todayManila: string;
   defaultBreakMinutes: number;
+  todayLog?: DailyLogSummaryItem | null;
   todayRenderedHours: number | null;
   hasFolderMonth?: boolean;
   searchQuery?: string;
@@ -66,6 +70,7 @@ export function ScopeToolbar({
   availableTags,
   todayManila,
   defaultBreakMinutes,
+  todayLog = null,
   todayRenderedHours,
   hasFolderMonth = false,
   searchQuery = "",
@@ -260,6 +265,7 @@ export function ScopeToolbar({
         <QuickLogTodayButton
           todayManila={todayManila}
           defaultBreakMinutes={defaultBreakMinutes}
+          todayLog={todayLog}
           todayRenderedHours={todayRenderedHours}
         />
       </div>

@@ -9,6 +9,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { MobileSheet } from "@/components/ui/mobile-sheet";
 import {
+  DAY_STATUS_META,
+  isNonWorkingDayStatus,
+  normalizeDayStatus,
+} from "@/lib/daily-log/constants";
+import {
   formatDayHeading,
   type DailyLogSummaryItem,
 } from "@/lib/timeline/grouping";
@@ -16,6 +21,9 @@ import { cn } from "@/lib/utils";
 
 interface DayLogMobileCardProps {
   logDate: string;
+  userId?: string;
+  todayManila?: string;
+  photoNotes?: string[];
   initialLog: DailyLogSummaryItem | null;
   defaultBreakMinutes: number;
   teammateLogs: DailyLogSummaryItem[];
@@ -24,6 +32,9 @@ interface DayLogMobileCardProps {
 
 export function DayLogMobileCard({
   logDate,
+  userId,
+  todayManila,
+  photoNotes = [],
   initialLog,
   defaultBreakMinutes,
   teammateLogs,
@@ -52,9 +63,15 @@ export function DayLogMobileCard({
         time_out: saved.time_out,
         break_minutes: saved.break_minutes,
         rendered_hours: saved.rendered_hours,
+        day_status: saved.day_status,
         summary: saved.summary,
       },
     });
+    setSheetOpen(false);
+  }
+
+  function handleDeleted() {
+    setOptimisticState({ forDate: logDate, log: null });
     setSheetOpen(false);
   }
 
@@ -63,10 +80,15 @@ export function DayLogMobileCard({
     0,
   );
 
+  const activeStatus = normalizeDayStatus(activeLog?.day_status);
   const shiftLabel = activeLog
-    ? activeLog.time_in && activeLog.time_out
-      ? `${activeLog.time_in.slice(0, 5)}–${activeLog.time_out.slice(0, 5)} · ${Number(activeLog.rendered_hours).toFixed(1)}h`
-      : `${Number(activeLog.rendered_hours).toFixed(1)}h logged`
+    ? isNonWorkingDayStatus(activeStatus)
+      ? DAY_STATUS_META[activeStatus].label
+      : activeLog.time_in && activeLog.time_out
+        ? `${activeLog.time_in.slice(0, 5)}–${activeLog.time_out.slice(0, 5)} · ${Number(activeLog.rendered_hours).toFixed(1)}h`
+        : activeLog.time_in
+          ? `Clocked in at ${activeLog.time_in.slice(0, 5)}`
+          : `${Number(activeLog.rendered_hours).toFixed(1)}h logged`
     : null;
 
   return (
@@ -210,10 +232,14 @@ export function DayLogMobileCard({
         <DailyLogForm
           key={logDate}
           logDate={logDate}
+          userId={userId}
+          todayManila={todayManila}
+          photoNotes={photoNotes}
           initialLog={activeLog}
           defaultBreakMinutes={defaultBreakMinutes}
           defaultCollapsed={false}
           onSaved={handleSaved}
+          onDeleted={handleDeleted}
         />
       </MobileSheet>
     </div>
