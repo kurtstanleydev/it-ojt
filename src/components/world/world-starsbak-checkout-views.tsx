@@ -20,6 +20,7 @@ import {
 import {
   getStoreCatalogItem,
   STARSBAK_CONDIMENTS,
+  STARSBAK_LOGO_IMAGE,
   type JabiliPendingOrder,
   type StoreCartEntry,
   type StoreDiningMode,
@@ -322,9 +323,19 @@ export function StarsbakTrackerView({
     <div className="flex min-h-0 flex-1 flex-col items-center justify-between overflow-y-auto bg-[#F2F0EB]/60 p-4 dark:bg-subtle/30 sm:p-6">
       <div className="w-full max-w-sm rounded-2xl border border-border bg-white p-5 text-zinc-900 shadow-md">
         <div className="flex items-center justify-between border-b border-dashed border-zinc-300 pb-3">
-          <span className="font-mono text-[11px] font-black tracking-wider text-[#00704A]">
-            STARSBAK BARISTA STICKER
-          </span>
+          <div className="flex items-center gap-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={STARSBAK_LOGO_IMAGE}
+              alt="Starsbak"
+              width={26}
+              height={26}
+              className="h-6.5 w-6.5 shrink-0 rounded-full"
+            />
+            <span className="font-mono text-[11px] font-black tracking-wider text-[#00704A]">
+              STARSBAK BARISTA STICKER
+            </span>
+          </div>
           <span className="rounded-full bg-zinc-100 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-zinc-700">
             {order.diningMode === "dine-in" ? "For Here" : "To Go"}
           </span>

@@ -17,6 +17,10 @@ import {
   Timer,
   UtensilsCrossed,
 } from "lucide-react";
+import {
+  JABILI_LOGO_IMAGE,
+  STARSBAK_LOGO_IMAGE,
+} from "@/lib/world/store-experience";
 import type { WorldActivePanel, WorldZoneId } from "@/lib/world/types";
 import { cn } from "@/lib/utils";
 
@@ -38,18 +42,21 @@ const TOWN_SHOPS: ReadonlyArray<{
   id: WorldZoneId;
   label: string;
   icon: typeof Store;
+  logo?: string;
   tint: string;
 }> = [
   {
     id: "jabili",
     label: "Jabili",
     icon: UtensilsCrossed,
+    logo: JABILI_LOGO_IMAGE,
     tint: "bg-red-500/12 text-red-600 dark:text-red-400",
   },
   {
     id: "starsbak",
     label: "Starsbak",
     icon: Coffee,
+    logo: STARSBAK_LOGO_IMAGE,
     tint: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
   },
   {
@@ -224,7 +231,7 @@ export function WorldMenuMapTab({
           Town Shops
         </p>
         <div className="grid grid-cols-2 gap-1.5">
-          {TOWN_SHOPS.map(({ id, label, icon: Icon, tint }) => (
+          {TOWN_SHOPS.map(({ id, label, icon: Icon, logo, tint }) => (
             <button
               key={id}
               type="button"
@@ -234,14 +241,25 @@ export function WorldMenuMapTab({
               }}
               className="group flex h-11 items-center gap-2.5 rounded-lg border border-border bg-canvas px-2.5 text-left transition-[transform,background-color,border-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/20 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span
-                className={cn(
-                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-md",
-                  tint,
-                )}
-              >
-                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-              </span>
+              {logo ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={logo}
+                  alt=""
+                  width={28}
+                  height={28}
+                  className="h-7 w-7 shrink-0 rounded-full"
+                />
+              ) : (
+                <span
+                  className={cn(
+                    "flex h-7 w-7 shrink-0 items-center justify-center rounded-md",
+                    tint,
+                  )}
+                >
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+              )}
               <span className="truncate text-xs font-medium text-foreground">
                 {label}
               </span>

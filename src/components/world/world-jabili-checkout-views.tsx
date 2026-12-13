@@ -8,7 +8,6 @@ import {
   Minus,
   Plus,
   QrCode,
-  Receipt,
   ShoppingBag,
   Trash2,
 } from "lucide-react";
@@ -19,6 +18,7 @@ import {
 } from "@/components/world/world-store-ui";
 import {
   getStoreCatalogItem,
+  JABILI_LOGO_IMAGE,
   type JabiliPendingOrder,
   type StoreCartEntry,
   type StoreCatalogItem,
@@ -340,8 +340,15 @@ export function JabiliReceiptView({
     <div className="flex min-h-0 flex-1 flex-col items-center justify-between overflow-y-auto bg-subtle/40 p-4 sm:p-6">
       <div className="w-full max-w-sm rounded-2xl border border-border bg-white p-5 text-zinc-900 shadow-md">
         <div className="flex items-center justify-between border-b border-dashed border-zinc-300 pb-3">
-          <div className="flex items-center gap-1.5">
-            <Receipt className="h-4 w-4 text-[#E31837]" aria-hidden="true" />
+          <div className="flex items-center gap-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={JABILI_LOGO_IMAGE}
+              alt="Jabili"
+              width={24}
+              height={24}
+              className="h-6 w-6 shrink-0 rounded-full"
+            />
             <span className="font-mono text-xs font-extrabold uppercase tracking-wider text-[#E31837]">
               Jabili Queue Ticket
             </span>

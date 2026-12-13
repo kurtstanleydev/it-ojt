@@ -29,6 +29,8 @@ export type SevenShelfZone =
   | "citycafe";
 
 export const JABILI_HERO_IMAGE = "/images/world/products/jab-hero.webp";
+export const JABILI_LOGO_IMAGE = "/images/world/logos/jabili-logo.webp";
+export const STARSBAK_LOGO_IMAGE = "/images/world/logos/starsbak-logo.webp";
 
 export const JABILI_DRINK_UPGRADES: ReadonlyArray<{
   id: JabiliDrinkUpgrade;

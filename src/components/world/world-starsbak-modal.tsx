@@ -24,6 +24,7 @@ import {
   computeCartTotal,
   getCatalogByShop,
   misspellStarsbakName,
+  STARSBAK_LOGO_IMAGE,
   STARSBAK_MERCH_ITEMS,
   type StarsbakCategory,
   type StoreCartEntry,
@@ -172,9 +173,14 @@ export function WorldStarsbakModal({
     >
       <header className="flex shrink-0 items-center justify-between gap-2 bg-[#1E3932] px-4 py-2.5 text-white">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#00704A] ring-1 ring-white/25">
-            <Coffee className="h-3.5 w-3.5 text-white" aria-hidden="true" />
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={STARSBAK_LOGO_IMAGE}
+            alt="Starsbak logo"
+            width={32}
+            height={32}
+            className="h-8 w-8 shrink-0 rounded-full ring-1 ring-white/30"
+          />
           <div className="min-w-0">
             <h2 className="truncate text-sm font-bold tracking-tight">
               STARSBAK

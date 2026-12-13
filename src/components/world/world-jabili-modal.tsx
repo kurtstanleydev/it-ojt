@@ -1,30 +1,15 @@
 "use client";
 
-import {
-  CheckCircle2,
-  Plus,
-  ShoppingBag,
-  UtensilsCrossed,
-  X,
-} from "lucide-react";
+import { CheckCircle2, Plus, ShoppingBag, UtensilsCrossed, X } from "lucide-react";
 import { useState } from "react";
-import {
-  JabiliPaymentView,
-  JabiliReceiptView,
-  JabiliReviewView,
-} from "@/components/world/world-jabili-checkout-views";
-import {
-  JabiliCustomizeView,
-  JabiliSecondaryStations,
-} from "@/components/world/world-jabili-customize-view";
-import {
-  StoreModalShell,
-  StoreProductImage,
-} from "@/components/world/world-store-ui";
+import { JabiliPaymentView, JabiliReceiptView, JabiliReviewView } from "@/components/world/world-jabili-checkout-views";
+import { JabiliCustomizeView, JabiliSecondaryStations } from "@/components/world/world-jabili-customize-view";
+import { StoreModalShell, StoreProductImage } from "@/components/world/world-store-ui";
 import {
   computeCartTotal,
   getCatalogByShop,
   JABILI_HERO_IMAGE,
+  JABILI_LOGO_IMAGE,
   type JabiliCategory,
   type StoreCartEntry,
   type StoreCatalogItem,
@@ -168,9 +153,14 @@ export function WorldJabiliModal({
     >
       <header className="flex shrink-0 items-center justify-between gap-2 bg-[#E31837] px-4 py-2.5 text-white">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FFB81C] font-mono text-xs font-black text-[#E31837]">
-            J
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={JABILI_LOGO_IMAGE}
+            alt="Jabili logo"
+            width={32}
+            height={32}
+            className="h-8 w-8 shrink-0 rounded-full ring-1 ring-white/40"
+          />
           <div className="min-w-0">
             <h2 className="truncate text-sm font-extrabold tracking-tight">
               JABILI
@@ -259,13 +249,23 @@ export function WorldJabiliModal({
               className="h-full w-full object-cover"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#E31837] via-[#E31837]/30 to-transparent" />
-            <div className="absolute inset-x-4 bottom-4 text-white">
-              <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FFB81C]">
-                Bida ang Saya
-              </p>
-              <h3 className="mt-0.5 text-2xl font-black tracking-tight sm:text-3xl">
-                Where will you eat today?
-              </h3>
+            <div className="absolute inset-x-4 bottom-4 flex items-end gap-3 text-white">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={JABILI_LOGO_IMAGE}
+                alt=""
+                width={48}
+                height={48}
+                className="h-12 w-12 shrink-0 rounded-full ring-2 ring-white/80 shadow-md"
+              />
+              <div>
+                <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FFB81C]">
+                  Bida ang Saya
+                </p>
+                <h3 className="mt-0.5 text-2xl font-black tracking-tight sm:text-3xl">
+                  Where will you eat today?
+                </h3>
+              </div>
             </div>
           </div>
 

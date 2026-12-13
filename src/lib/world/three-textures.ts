@@ -278,16 +278,40 @@ export function createShopSignTexture(
   );
 }
 
+const LOGO_IMAGE_PROMISES = new Map<string, Promise<HTMLImageElement | null>>();
+
+/** Deduplicated browser loader for static public WebP brand logos used in 3D signage. */
+export function loadCachedLogoImage(url: string): Promise<HTMLImageElement | null> {
+  if (typeof window === "undefined" || typeof Image === "undefined") {
+    return Promise.resolve(null);
+  }
+  const existing = LOGO_IMAGE_PROMISES.get(url);
+  if (existing) return existing;
+
+  const promise = new Promise<HTMLImageElement | null>((resolve) => {
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+  LOGO_IMAGE_PROMISES.set(url, promise);
+  return promise;
+}
+
 export function createCircularEmblemTexture(
   three: typeof THREE,
   variant: "starsbak" | "jabili" | "moby-gym",
   anisotropy = 4,
 ): THREE.CanvasTexture {
-  return makeCanvasTexture(
+  const isHiResLogo = variant === "starsbak" || variant === "jabili";
+  const dim = isHiResLogo ? 512 : 256;
+  const tex = makeCanvasTexture(
     three,
-    256,
-    256,
+    dim,
+    dim,
     (ctx) => {
+      if (isHiResLogo) ctx.scale(2, 2);
       const cx = 128;
       const cy = 128;
       if (variant === "moby-gym") {
@@ -479,6 +503,27 @@ export function createCircularEmblemTexture(
     },
     { anisotropy },
   );
+
+  if (isHiResLogo) {
+    const logoUrl =
+      variant === "jabili"
+        ? "/images/world/logos/jabili-logo.webp"
+        : "/images/world/logos/starsbak-logo.webp";
+    const bgHex = variant === "jabili" ? "#E31837" : "#00704A";
+    void loadCachedLogoImage(logoUrl).then((img) => {
+      if (!img) return;
+      const canvas = tex.image as HTMLCanvasElement | undefined;
+      const ctx = canvas?.getContext("2d");
+      if (!canvas || !ctx) return;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = bgHex;
+      ctx.fillRect(0, 0, dim, dim);
+      ctx.drawImage(img, 0, 0, dim, dim);
+      tex.needsUpdate = true;
+    });
+  }
+
+  return tex;
 }
 
 export function createSkyDomeTexture(

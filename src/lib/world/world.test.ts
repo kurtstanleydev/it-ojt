@@ -24,10 +24,12 @@ import {
   deriveStoreCarryVisual,
   finishMicrowaveHeat,
   formatJabiliItemNote,
+  JABILI_LOGO_IMAGE,
   misspellStarsbakName,
   pickUpFromTable,
   placeCarriedOnTable,
   pumpJabiliGravy,
+  STARSBAK_LOGO_IMAGE,
   STARSBAK_MERCH_ITEMS,
   STORE_CATALOG,
   submitJabiliOrder,
@@ -718,7 +720,9 @@ describe("world Manila sky phases", () => {
   });
 
   it("verifies kiosk product images, Jabili meal customization, Starsbak multi-shot/toppings, and CLiQQ E-Pins", () => {
-    // Every store product & merch item maps cleanly to a local WebP asset
+    // Every store product, merch item & brand logo maps cleanly to a local WebP asset
+    expect(JABILI_LOGO_IMAGE).toBe("/images/world/logos/jabili-logo.webp");
+    expect(STARSBAK_LOGO_IMAGE).toBe("/images/world/logos/starsbak-logo.webp");
     for (const item of STORE_CATALOG) {
       expect(item.image).toMatch(/^\/images\/world\/products\/[a-z0-9-]+\.webp$/);
     }

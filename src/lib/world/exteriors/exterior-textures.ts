@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import { makeCanvasTexture } from "@/lib/world/three-textures";
+import { loadCachedLogoImage, makeCanvasTexture } from "@/lib/world/three-textures";
 
 /** Vertical corrugated steel siding for modern industrial clubs (Moby Gym). */
 export function createCorrugatedMetalTexture(
@@ -430,18 +430,19 @@ export function createJabiliPylonTexture(
   three: typeof THREE,
   anisotropy = 4,
 ): THREE.CanvasTexture {
-  return makeCanvasTexture(
+  const tex = makeCanvasTexture(
     three,
-    256,
-    320,
+    512,
+    640,
     (ctx) => {
+      ctx.scale(2, 2);
       ctx.fillStyle = "#E31837";
       ctx.fillRect(0, 0, 256, 320);
       ctx.strokeStyle = "#FFC72C";
       ctx.lineWidth = 10;
       ctx.strokeRect(5, 5, 246, 310);
 
-      // Smiling Bee face emblem in upper half
+      // Instant fallback bee face emblem in upper half (upgraded live to Nano Banana WebP)
       const cx = 128;
       const cy = 112;
       ctx.fillStyle = "#FFFFFF";
@@ -494,6 +495,22 @@ export function createJabiliPylonTexture(
     },
     { anisotropy },
   );
+
+  void loadCachedLogoImage("/images/world/logos/jabili-logo.webp").then((img) => {
+    if (!img) return;
+    const canvas = tex.image as HTMLCanvasElement | undefined;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.beginPath();
+    ctx.arc(256, 224, 138, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.drawImage(img, 122, 90, 268, 268);
+    tex.needsUpdate = true;
+  });
+
+  return tex;
 }
 
 /** Crisp Drive-Thru directional canopy banner or clearance stripe. */
