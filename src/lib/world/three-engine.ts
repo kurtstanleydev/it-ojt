@@ -65,7 +65,6 @@ import type {
   WorldShowcaseAnim,
   WorldShowcasePropId,
   WorldSkyMood,
-  WorldStickyNote,
 } from "@/lib/world/types";
 
 export interface World3DHandle {
@@ -93,7 +92,10 @@ export interface World3DEngineState {
   members: readonly WorldMemberSnapshot[];
   desks: readonly WorldDeskSlot[];
   memberById: ReadonlyMap<string, WorldMemberSnapshot>;
-  notes: readonly WorldStickyNote[];
+  corkboardCount: number;
+  unreadNotificationsCount: number;
+  pendingReviewCount: number;
+  isAdmin: boolean;
   skyMood: WorldSkyMood;
   cameraMode: WorldCameraMode;
   renderSettings: WorldRenderSettings;
@@ -225,7 +227,9 @@ export function startThreeOfficeEngine(options: {
   const room = buildThreeOfficeRoom(three, outdoorRoot, state.members, state.isDarkUi, maxAniso);
   const desks3d = buildThreeDesks(three, outdoorRoot, state.desks, state.memberById);
   const shops = buildThreeTownShops(three, outdoorRoot, maxAniso);
-  room.syncCorkNotes(state.notes.map((n) => n.color));
+  room.syncCorkCount(state.corkboardCount);
+  room.reviewBeacon.visible = state.isAdmin && state.pendingReviewCount > 0;
+  outdoors.setMailboxUnread(state.unreadNotificationsCount > 0);
 
   // Lightweight flat hit-proxy list (~22 simple invisible boxes -> 50x faster raycasting!)
   const allHitProxies: THREE.Object3D[] = [
@@ -1767,6 +1771,10 @@ export function startThreeOfficeEngine(options: {
       for (const led of room.serverLeds) {
         led.mesh.visible = Math.sin(nowSec * led.speed + led.phase) > -0.25;
       }
+      if (room.reviewBeacon.visible && !reducedMotion) {
+        const pulse = 0.85 + Math.sin(nowSec * 5.2) * 0.25;
+        room.reviewBeacon.scale.setScalar(pulse);
+      }
       if (!reducedMotion) {
         for (const trophy of desks3d.trophies) {
           trophy.rotation.y = nowSec * 1.4;
@@ -1927,14 +1935,27 @@ export function startThreeOfficeEngine(options: {
     updateState(next) {
       const prevMood = state.skyMood;
       const prevQuality = state.renderSettings.quality;
-      const prevNotesLen = state.notes.length;
-      const prevFirstNoteId = state.notes[0]?.id;
+      const prevCorkCount = state.corkboardCount;
+      const prevUnread = state.unreadNotificationsCount;
+      const prevPending = state.pendingReviewCount;
       const prevDesks = state.desks;
+      const prevMembers = state.members;
       state = next;
       selfAvatar.style = next.selfStyle;
 
       if (next.desks !== prevDesks) {
         colliders = buildStaticColliders(next.desks);
+      }
+      if (next.members !== prevMembers) {
+        for (const m of next.members) {
+          desks3d.updateDeskStatus(m.id, m.shiftStatus);
+        }
+      }
+      if (next.unreadNotificationsCount !== prevUnread) {
+        outdoors.setMailboxUnread(next.unreadNotificationsCount > 0);
+      }
+      if (next.pendingReviewCount !== prevPending) {
+        room.reviewBeacon.visible = next.isAdmin && next.pendingReviewCount > 0;
       }
       if (next.renderSettings.quality !== prevQuality) {
         applyRenderQuality(next.renderSettings.quality);
@@ -1944,11 +1965,8 @@ export function startThreeOfficeEngine(options: {
         if (activeInterior) currentSky = getSkyPalette(next.skyMood);
         else applySkyMood(next.skyMood);
       }
-      if (
-        next.notes.length !== prevNotesLen ||
-        next.notes[0]?.id !== prevFirstNoteId
-      ) {
-        room.syncCorkNotes(next.notes.map((n) => n.color));
+      if (next.corkboardCount !== prevCorkCount) {
+        room.syncCorkCount(next.corkboardCount);
       }
     },
     destroy() {

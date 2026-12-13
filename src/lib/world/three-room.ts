@@ -52,6 +52,7 @@ export interface SteamPuffSlot {
 
 export interface ThreeRoomHandles {
   serverLeds: Array<{ mesh: THREE.Mesh; phase: number; speed: number }>;
+  reviewBeacon: THREE.Mesh;
   steamPool: SteamPuffSlot[];
   clockHourHand: THREE.Object3D;
   clockMinuteHand: THREE.Object3D;
@@ -64,7 +65,7 @@ export interface ThreeRoomHandles {
   corkNoteGroup: THREE.Group;
   interactables: THREE.Object3D[];
   spawnSteam: (count: number) => void;
-  syncCorkNotes: (colors: Array<"amber" | "sky" | "emerald" | "rose">) => void;
+  syncCorkCount: (count: number) => void;
 }
 
 function makeZoneProxy(
@@ -366,6 +367,10 @@ export function buildThreeOfficeRoom(
   const wbLedge = new three.Mesh(new three.BoxGeometry(0.16, 0.05, 3.0), chromeMat);
   wbLedge.position.set(westX + 0.14, fY + 1.22, to3dZ(248));
   parent.add(wbLedge);
+
+  const wbProxy = makeZoneProxy(three, "whiteboard", 0.9, 2.0, 3.5, westX + 0.25, fY + 2.0, to3dZ(248));
+  parent.add(wbProxy);
+  interactables.push(wbProxy);
 
   // West Wall Feature 2: Open Multi-Shelf Wooden Tech Bookcase + Tilted CS Books + Dual-Antenna Wi-Fi 6 Router!
   const shelfX = westX + 0.34;
@@ -670,28 +675,27 @@ export function buildThreeOfficeRoom(
   const pinGeo = new three.SphereGeometry(0.04, 6, 5);
   const pinMat = new three.MeshLambertMaterial({ color: "#EF4444" });
 
-  function syncCorkNotes(colors: Array<"amber" | "sky" | "emerald" | "rose">) {
+  const notePalette = [noteMats.amber, noteMats.sky, noteMats.emerald, noteMats.rose] as const;
+
+  function syncCorkCount(count: number) {
     corkNoteGroup.clear();
-    const display =
-      colors.length > 0
-        ? colors.slice(0, 8)
-        : (["amber", "sky", "emerald", "rose"] as const);
-    display.forEach((c, idx) => {
+    const total = Math.min(8, Math.max(1, count));
+    for (let idx = 0; idx < total; idx += 1) {
       const col = idx % 4;
       const row = Math.floor(idx / 4);
-      const m = new three.Mesh(sharedNoteGeo, noteMats[c]);
+      const m = new three.Mesh(sharedNoteGeo, notePalette[idx % notePalette.length]!);
       m.position.set(-1.15 + col * 0.76, 0.28 - row * 0.62, 0);
       m.rotation.z = ((idx % 3) - 1) * 0.09;
       corkNoteGroup.add(m);
       const p = new three.Mesh(pinGeo, pinMat);
       p.position.set(-1.15 + col * 0.76, 0.44 - row * 0.62, 0.03);
       corkNoteGroup.add(p);
-    });
+    }
   }
-  syncCorkNotes([]);
+  syncCorkCount(4);
 
   // 5. 486h Illuminated Expedition Wall Plaque (Zone 1)
-  const expZone = WORLD_ZONES[1]!;
+  const expZone = WORLD_ZONES.find((z) => z.id === "expedition")!;
   const expX = to3dX(expZone.rect.x + expZone.rect.w * 0.5);
   const expMapTex = createExpeditionMapTexture(three, anisotropy);
   const expGroup = new three.Group();
@@ -799,6 +803,15 @@ export function buildThreeOfficeRoom(
   );
   srvGlowBar.position.set(to3dX(1302), fY + 2.35, to3dZ(178) + 0.68);
   balancedDetailGroup.add(srvGlowBar);
+
+  // Admin Pending-Review Alert Beacon perched atop Server Rack 1 (visible only when reviews await!)
+  const reviewBeacon = new three.Mesh(
+    new three.SphereGeometry(0.16, 10, 8),
+    new three.MeshBasicMaterial({ color: "#F59E0B" }),
+  );
+  reviewBeacon.position.set(to3dX(1264), fY + 2.44, to3dZ(178));
+  reviewBeacon.visible = false;
+  parent.add(reviewBeacon);
 
   // Wall-mounted Server Uptime Screen
   const srvMonTex = createServerMonitorTexture(three, anisotropy);
@@ -1153,6 +1166,7 @@ export function buildThreeOfficeRoom(
 
   return {
     serverLeds,
+    reviewBeacon,
     steamPool,
     clockHourHand,
     clockMinuteHand,
@@ -1165,6 +1179,6 @@ export function buildThreeOfficeRoom(
     corkNoteGroup,
     interactables,
     spawnSteam,
-    syncCorkNotes,
+    syncCorkCount,
   };
 }

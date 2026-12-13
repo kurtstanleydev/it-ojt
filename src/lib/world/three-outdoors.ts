@@ -21,6 +21,7 @@ export interface ThreeOutdoorsHandles {
   campfireLight: THREE.PointLight;
   interactables: THREE.Object3D[];
   triggerPondSplash: () => void;
+  setMailboxUnread: (hasUnread: boolean) => void;
   setQuality: (quality: WorldGraphicsQuality) => void;
   applySky: (sky: SkyPalette) => void;
   animate: (
@@ -414,9 +415,11 @@ export function buildThreeIslandOutdoors(
   }
   parent.add(signPost);
 
-  // Rounded-Top Animal Crossing Studio Mailbox!
+  // Interactive Animal Crossing Studio Mailbox (red flag raises & golden badge bobs when notifications await!)
+  const mailboxX = to3dX(1042);
+  const mailboxZ = to3dZ(634);
   const mailbox = new three.Group();
-  mailbox.position.set(to3dX(1042), 0, to3dZ(634));
+  mailbox.position.set(mailboxX, 0, mailboxZ);
   const mbPost = new three.Mesh(new three.CylinderGeometry(0.06, 0.075, 1.15, 8), benchMat);
   mbPost.position.y = 0.58;
   mbPost.castShadow = true;
@@ -430,13 +433,29 @@ export function buildThreeIslandOutdoors(
   mbTop.rotation.x = Math.PI / 2;
   mbTop.position.y = 1.32;
   mailbox.add(mbTop);
+  const mailboxFlagPivot = new three.Group();
+  mailboxFlagPivot.position.set(0.23, 1.24, 0.06);
   const mbFlag = new three.Mesh(
-    new three.BoxGeometry(0.04, 0.26, 0.12),
+    new three.BoxGeometry(0.04, 0.3, 0.14),
     new three.MeshLambertMaterial({ color: "#EF4444" }),
   );
-  mbFlag.position.set(0.24, 1.4, 0.06);
-  mailbox.add(mbFlag);
+  mbFlag.position.set(0.01, 0.15, 0);
+  mailboxFlagPivot.add(mbFlag);
+  mailboxFlagPivot.rotation.x = -Math.PI * 0.5;
+  mailbox.add(mailboxFlagPivot);
+
+  const mailboxAlertOrb = new three.Mesh(
+    new three.OctahedronGeometry(0.14, 0),
+    new three.MeshBasicMaterial({ color: "#FACC15" }),
+  );
+  mailboxAlertOrb.position.set(0, 1.76, 0);
+  mailboxAlertOrb.visible = false;
+  mailbox.add(mailboxAlertOrb);
   parent.add(mailbox);
+
+  const mailboxProxy = makeHitProxy(three, "mailbox", 1.3, 1.9, 1.3, mailboxX, 0.95, mailboxZ);
+  parent.add(mailboxProxy);
+  interactables.push(mailboxProxy);
 
   // 4. Upgraded Branched ACNH Fruit & Leaf Trees (InstancedMesh — 5 draw calls for ALL 14 lush trees!)
   const treeCoords: Array<{ x: number; z: number; scale: number; fruit: boolean }> = [
@@ -1200,7 +1219,14 @@ export function buildThreeIslandOutdoors(
   syncClouds();
 
   let splashAge = 2;
+  let mailboxHasUnread = false;
   let activeQuality: WorldGraphicsQuality = isCompactDevice ? "eco" : "balanced";
+
+  function setMailboxUnread(hasUnread: boolean) {
+    mailboxHasUnread = hasUnread;
+    mailboxFlagPivot.rotation.x = hasUnread ? 0 : -Math.PI * 0.5;
+    mailboxAlertOrb.visible = hasUnread;
+  }
 
   function setQuality(quality: WorldGraphicsQuality) {
     activeQuality = quality;
@@ -1367,6 +1393,11 @@ export function buildThreeIslandOutdoors(
       butterflyInst.instanceMatrix.needsUpdate = true;
     }
 
+    if (mailboxHasUnread && !reducedMotion) {
+      mailboxAlertOrb.position.y = 1.76 + Math.sin(nowSec * 3.8) * 0.09;
+      mailboxAlertOrb.rotation.y = nowSec * 2.2;
+    }
+
     if (splashAge < 1.1) {
       splashAge += dt;
       const t = Math.min(1, splashAge / 1.1);
@@ -1386,6 +1417,7 @@ export function buildThreeIslandOutdoors(
     triggerPondSplash: () => {
       splashAge = 0;
     },
+    setMailboxUnread,
     setQuality,
     applySky,
     animate,

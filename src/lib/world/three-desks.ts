@@ -2,7 +2,11 @@ import type * as THREE from "three";
 import { OFFICE_FLOOR_Y } from "@/lib/world/layout";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import { createCodeScreenTexture } from "@/lib/world/three-textures";
-import type { WorldDeskSlot, WorldMemberSnapshot } from "@/lib/world/types";
+import type {
+  WorldDeskSlot,
+  WorldMemberSnapshot,
+  WorldShiftStatus,
+} from "@/lib/world/types";
 
 export interface ThreeDesksHandles {
   interactables: THREE.Object3D[];
@@ -11,6 +15,7 @@ export interface ThreeDesksHandles {
   highlightRings: Map<string, THREE.Mesh>;
   balancedDetailGroup: THREE.Group;
   highDetailGroup: THREE.Group;
+  updateDeskStatus: (memberId: string, shiftStatus: WorldShiftStatus) => void;
 }
 
 export function buildThreeDesks(
@@ -22,6 +27,7 @@ export function buildThreeDesks(
   const interactables: THREE.Object3D[] = [];
   const trophies: THREE.Object3D[] = [];
   const highlightRings = new Map<string, THREE.Mesh>();
+  const screenMeshesByMember = new Map<string, THREE.Mesh[]>();
   const balancedDetailGroup = new three.Group();
   const highDetailGroup = new three.Group();
   parent.add(balancedDetailGroup, highDetailGroup);
@@ -218,6 +224,7 @@ export function buildThreeDesks(
           ? screenDoneMat
           : screenOffMat;
 
+    const deskScreens: THREE.Mesh[] = [];
     if (tier === 0) {
       const lapBase = new three.Mesh(lapBaseGeo, silverMat);
       lapBase.position.set(0, 0.828, 0.08);
@@ -231,6 +238,7 @@ export function buildThreeDesks(
       lapScreen.position.set(0, 1.05, -0.145);
       lapScreen.rotation.x = -0.16;
       group.add(lapScreen);
+      deskScreens.push(lapScreen);
     } else if (tier === 1) {
       const sBase = new three.Mesh(standBaseGeo, steelMat);
       sBase.position.set(0, 0.822, -0.28);
@@ -246,6 +254,7 @@ export function buildThreeDesks(
       const scr = new three.Mesh(scr1Geo, screenMat);
       scr.position.set(0, 1.26, -0.228);
       group.add(scr);
+      deskScreens.push(scr);
       const kb = new three.Mesh(kbBaseGeo, bezelMat);
       kb.position.set(-0.04, 0.828, 0.17);
       group.add(kb);
@@ -273,6 +282,7 @@ export function buildThreeDesks(
         const s = new three.Mesh(scr2Geo, screenMat);
         s.position.z = 0.032;
         monGrp.add(s);
+        deskScreens.push(s);
         group.add(monGrp);
       }
 
@@ -357,6 +367,7 @@ export function buildThreeDesks(
     }
 
     if (member) {
+      screenMeshesByMember.set(member.id, deskScreens);
       const ring = new three.Mesh(
         ringGeo,
         new three.MeshBasicMaterial({
@@ -383,6 +394,18 @@ export function buildThreeDesks(
     parent.add(group);
   }
 
+  function updateDeskStatus(memberId: string, shiftStatus: WorldShiftStatus) {
+    const meshes = screenMeshesByMember.get(memberId);
+    if (!meshes) return;
+    const mat =
+      shiftStatus === "clocked_in"
+        ? screenClockedInMat
+        : shiftStatus === "completed"
+          ? screenDoneMat
+          : screenOffMat;
+    for (const m of meshes) m.material = mat;
+  }
+
   return {
     interactables,
     trophies,
@@ -390,5 +413,6 @@ export function buildThreeDesks(
     highlightRings,
     balancedDetailGroup,
     highDetailGroup,
+    updateDeskStatus,
   };
 }
