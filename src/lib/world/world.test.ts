@@ -254,10 +254,13 @@ describe("world Manila sky phases", () => {
       2.0,
     );
 
-    // Spawn point & all 11 interactive stations (8 workout machines + seat + counter + exit) must be collision-free!
-    expect(stations).toHaveLength(11);
+    // Spawn point & all 12 interactive stations (9 workout machines + seat + counter + exit) must be collision-free!
+    expect(stations).toHaveLength(12);
     const workoutStations = stations.filter((s) => s.kind === "workout");
     expect(workoutStations).toHaveLength(GYM_MINIGAME_LIST.length);
+    expect(stations.some((s) => s.label === "Barbell Bench Press")).toBe(true);
+    expect(stations.some((s) => s.label === "Incline Dumbbell Press")).toBe(true);
+    expect(stations.some((s) => s.label === "Seated Dumbbell Bicep Curls")).toBe(true);
     expect(
       grid.overlapsCircle(
         MOBY_GYM_INTERIOR_BOUNDS.spawnX,
@@ -314,7 +317,11 @@ describe("world Manila sky phases", () => {
     const sampleRes = buildGymMinigameResult("squat-bench", 96.4, "5/5 reps");
     expect(sampleRes.rank).toBe("S");
     expect(sampleRes.scorePercent).toBe(96);
+    expect(sampleRes.title).toBe("Barbell Bench Press");
     expect(sampleRes.activityText).toContain("Moby Gym");
+    expect(buildGymMinigameResult("incline-db-press", 90, "5/5 reps").title).toBe(
+      "Incline Dumbbell Press",
+    );
 
     // 1. Timing reps (Olympic Squat/Bench) completes in 5 perfect center hits -> S Rank
     const squat = createGymSimState("squat-bench");

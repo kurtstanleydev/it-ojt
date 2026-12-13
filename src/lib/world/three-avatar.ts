@@ -179,6 +179,8 @@ export interface ThreeAvatarRig {
   root: THREE.Group;
   bodyGroup: THREE.Group;
   showcaseMount: THREE.Group;
+  leftHandMount: THREE.Group;
+  rightHandMount: THREE.Group;
   applyStyle: (style: WorldAvatarStyle) => void;
   updatePose: (options: {
     isMoving: boolean;
@@ -583,6 +585,7 @@ export function createThreeAvatarRig(
     bodyGroup.add(photoBar);
   }
 
+  let packGroupRef: THREE.Group | null = null;
   if (!opts?.hideBackpack) {
     // Upgraded Sculpted IT Laptop Backpack with Rounded Top, Shoulder Straps, Zipper & Pin!
     const packGroup = new three.Group();
@@ -609,10 +612,11 @@ export function createThreeAvatarRig(
       packGroup.add(s);
     }
     bodyGroup.add(packGroup);
+    packGroupRef = packGroup;
   }
 
-  // Stubby ACNH Arms with Sweater Cuffs & Rounded Hands
-  function makeArm(dir: -1 | 1): THREE.Group {
+  // Stubby ACNH Arms with Sweater Cuffs, Rounded Hands & Exact Hand Prop Mounts!
+  function makeArm(dir: -1 | 1): { pivot: THREE.Group; handMount: THREE.Group } {
     const pivot = new three.Group();
     pivot.position.set(dir * 0.275, 0.76, 0);
     const arm = new three.Mesh(kit.armGeo, shirtMat);
@@ -626,11 +630,18 @@ export function createThreeAvatarRig(
     const hand = new three.Mesh(kit.handGeo, skinMat);
     hand.position.set(dir * 0.044, -0.25, 0);
     pivot.add(hand);
-    return pivot;
+    const handMount = new three.Group();
+    handMount.position.set(dir * 0.044, -0.25, 0);
+    pivot.add(handMount);
+    return { pivot, handMount };
   }
 
-  const leftArmPivot = makeArm(-1);
-  const rightArmPivot = makeArm(1);
+  const leftArm = makeArm(-1);
+  const rightArm = makeArm(1);
+  const leftArmPivot = leftArm.pivot;
+  const rightArmPivot = rightArm.pivot;
+  const leftHandMount = leftArm.handMount;
+  const rightHandMount = rightArm.handMount;
   bodyGroup.add(leftArmPivot, rightArmPivot);
 
   // Expressive ACNH Villager Head: Ears, Eyebrows, Double-Catchlight Eyes, Blush & Smile!
@@ -737,89 +748,126 @@ export function createThreeAvatarRig(
     contactShadow.scale.setScalar(jumpFactor);
     contactShadowMat.opacity = 0.9 * jumpFactor;
 
+    bodyGroup.position.set(0, 0, 0);
     bodyGroup.rotation.set(0, 0, 0);
     torso.scale.y = 1;
     headGroup.position.y = 1.135;
     headGroup.rotation.x = 0;
+    leftArmPivot.position.set(-0.275, 0.76, 0);
+    rightArmPivot.position.set(0.275, 0.76, 0);
     leftArmPivot.rotation.z = 0;
     rightArmPivot.rotation.z = 0;
+    leftLegPivot.rotation.z = 0;
+    rightLegPivot.rotation.z = 0;
+    if (packGroupRef) {
+      packGroupRef.visible =
+        poseOpts.workoutPose?.kind !== "squat-bench" &&
+        poseOpts.workoutPose?.kind !== "incline-db-press";
+    }
 
     if (poseOpts.workoutPose) {
       const w = poseOpts.workoutPose;
       const p = poseOpts.reducedMotion ? 0.5 : w.phase;
       if (w.kind === "squat-bench") {
+        // Barbell Bench Press: lying flat on back on the bench, knees bent over edge, arms pressing bar straight up!
         const lift = Math.max(0, Math.min(1, p));
-        bodyGroup.position.y = -0.14 + lift * 0.22;
-        leftLegPivot.rotation.x = (1 - lift) * 0.42;
-        rightLegPivot.rotation.x = (1 - lift) * 0.42;
-        const armX = -Math.PI * (0.58 + lift * 0.38);
-        leftArmPivot.rotation.x = armX;
-        rightArmPivot.rotation.x = armX;
-        leftArmPivot.rotation.z = 0.24;
-        rightArmPivot.rotation.z = -0.24;
+        bodyGroup.rotation.x = -Math.PI * 0.5;
+        bodyGroup.position.set(0, 0.77, 0.56);
+        leftLegPivot.rotation.x = Math.PI * 0.48;
+        rightLegPivot.rotation.x = Math.PI * 0.48;
+        leftArmPivot.rotation.x = -Math.PI * 0.5;
+        rightArmPivot.rotation.x = -Math.PI * 0.5;
+        leftArmPivot.rotation.z = 0.52 - lift * 0.36;
+        rightArmPivot.rotation.z = -0.52 + lift * 0.36;
+        leftArmPivot.position.z = lift * 0.14;
+        rightArmPivot.position.z = lift * 0.14;
+      } else if (w.kind === "incline-db-press") {
+        // Incline Dumbbell Press: reclined flush onto the angled backrest, pressing hand-mounted dumbbells straight up!
+        const lift = Math.max(0, Math.min(1, p));
+        bodyGroup.rotation.x = -0.52;
+        bodyGroup.position.set(0, 0.25, -0.04);
+        leftLegPivot.rotation.x = -Math.PI * 0.32;
+        rightLegPivot.rotation.x = -Math.PI * 0.32;
+        leftArmPivot.rotation.x = -1.05 - lift * 1.25;
+        rightArmPivot.rotation.x = -1.05 - lift * 1.25;
+        leftArmPivot.rotation.z = 0.56 - lift * 0.42;
+        rightArmPivot.rotation.z = -0.56 + lift * 0.42;
+        leftArmPivot.position.y = 0.76 + lift * 0.08;
+        rightArmPivot.position.y = 0.76 + lift * 0.08;
       } else if (w.kind === "dumbbell-curl") {
-        bodyGroup.position.y = -0.1;
-        leftLegPivot.rotation.x = -Math.PI * 0.45;
-        rightLegPivot.rotation.x = -Math.PI * 0.45;
-        const curlL = w.side === -1 ? p : w.side === 0 ? p * 0.6 : 0.1;
-        const curlR = w.side === 1 ? p : w.side === 0 ? p * 0.6 : 0.1;
-        leftArmPivot.rotation.x = -0.35 - curlL * 1.45;
-        rightArmPivot.rotation.x = -0.35 - curlR * 1.45;
-        bodyGroup.rotation.y = (curlR - curlL) * 0.18;
+        // Seated Dumbbell Bicep Curls: seated cleanly ON TOP of the flat bench pad, alternating curls with hand-mounted dumbbells!
+        bodyGroup.position.set(0, 0.22, 0);
+        leftLegPivot.rotation.x = -Math.PI * 0.46;
+        rightLegPivot.rotation.x = -Math.PI * 0.46;
+        const curlL = w.side === -1 ? p : w.side === 0 ? p * 0.6 : 0;
+        const curlR = w.side === 1 ? p : w.side === 0 ? p * 0.6 : 0;
+        leftArmPivot.rotation.x = -0.14 - curlL * 1.56;
+        rightArmPivot.rotation.x = -0.14 - curlR * 1.56;
+        leftArmPivot.rotation.z = 0.18 - curlL * 0.08;
+        rightArmPivot.rotation.z = -0.18 + curlR * 0.08;
+        bodyGroup.rotation.y = (curlR - curlL) * 0.14;
       } else if (w.kind === "boxing-bag") {
-        const bounce = poseOpts.reducedMotion ? 0 : Math.abs(Math.sin(poseOpts.nowSec * 9)) * 0.05;
-        bodyGroup.position.y = bounce;
-        leftLegPivot.rotation.x = -0.18;
-        rightLegPivot.rotation.x = 0.2;
+        // Heavy Bag Boxing: high guard stance, crisp jab/cross/hook lunge with hand-mounted boxing gloves!
+        const bounce = poseOpts.reducedMotion ? 0 : Math.abs(Math.sin(poseOpts.nowSec * 9)) * 0.045;
         const punch = Math.max(0, Math.min(1, p));
+        bodyGroup.position.set(0, bounce, punch * 0.14);
+        leftLegPivot.rotation.x = -0.2;
+        rightLegPivot.rotation.x = 0.22;
         const jabL = w.side === -1 || w.side === 0 ? punch : 0;
         const crossR = w.side === 1 || w.side === 0 ? punch : 0;
-        leftArmPivot.rotation.x = -1.05 - jabL * 0.72;
-        rightArmPivot.rotation.x = -1.05 - crossR * 0.72;
-        leftArmPivot.rotation.z = -0.18 + jabL * 0.28;
-        rightArmPivot.rotation.z = 0.18 - crossR * 0.28;
-        bodyGroup.rotation.y = (jabL - crossR) * 0.36;
+        leftArmPivot.rotation.x = -1.16 - jabL * 0.52;
+        rightArmPivot.rotation.x = -1.16 - crossR * 0.52;
+        leftArmPivot.rotation.z = -0.2 + jabL * 0.24;
+        rightArmPivot.rotation.z = 0.2 - crossR * 0.24;
+        bodyGroup.rotation.y = (jabL - crossR) * 0.34;
       } else if (w.kind === "turf-sled") {
-        const stride = Math.sin(p * Math.PI * 2) * (0.45 + w.intensity * 0.42);
-        bodyGroup.position.y = Math.abs(Math.sin(p * Math.PI * 2)) * 0.06;
-        bodyGroup.rotation.x = 0.38;
+        // Prowler Sled Push: aggressive 45-deg drive with both hands locked onto the upright orange push poles!
+        const stride = Math.sin(p * Math.PI * 2) * (0.48 + w.intensity * 0.42);
+        bodyGroup.position.set(0, Math.abs(Math.sin(p * Math.PI * 2)) * 0.05, 0);
+        bodyGroup.rotation.x = 0.42;
         leftLegPivot.rotation.x = stride;
         rightLegPivot.rotation.x = -stride;
-        leftArmPivot.rotation.x = -Math.PI * 0.48;
-        rightArmPivot.rotation.x = -Math.PI * 0.48;
+        leftArmPivot.rotation.x = -1.55;
+        rightArmPivot.rotation.x = -1.55;
+        leftArmPivot.rotation.z = 0.08;
+        rightArmPivot.rotation.z = -0.08;
       } else if (w.kind === "treadmill-run") {
+        // Treadmill Tempo Run: upright running form cleanly on top of the moving belt!
         const stride = Math.sin(p * Math.PI * 2) * (0.55 + w.intensity * 0.38);
-        bodyGroup.position.y = 0.19 + Math.abs(Math.sin(p * Math.PI * 2)) * 0.08;
-        bodyGroup.rotation.x = 0.1 + w.intensity * 0.1;
+        bodyGroup.position.set(0, 0.19 + Math.abs(Math.sin(p * Math.PI * 2)) * 0.075, 0);
+        bodyGroup.rotation.x = 0.12 + w.intensity * 0.1;
         leftLegPivot.rotation.x = stride;
         rightLegPivot.rotation.x = -stride;
-        leftArmPivot.rotation.x = -stride * 0.9 - 0.35;
-        rightArmPivot.rotation.x = stride * 0.9 - 0.35;
+        leftArmPivot.rotation.x = -stride * 0.9 - 0.38;
+        rightArmPivot.rotation.x = stride * 0.9 - 0.38;
       } else if (w.kind === "ergo-row") {
+        // Indoor Rowing Ergometer: seated cleanly on sliding Concept2 seat, extending legs & pulling handle into ribs!
         const pull = Math.max(0, Math.min(1, p));
-        bodyGroup.position.y = -0.06;
-        bodyGroup.rotation.x = 0.32 - pull * 0.56;
-        leftLegPivot.rotation.x = -Math.PI * 0.38;
-        rightLegPivot.rotation.x = -Math.PI * 0.38;
-        leftArmPivot.rotation.x = -1.48 + pull * 0.95;
-        rightArmPivot.rotation.x = -1.48 + pull * 0.95;
+        bodyGroup.position.set(0, 0.18, 0);
+        bodyGroup.rotation.x = 0.26 - pull * 0.54;
+        leftLegPivot.rotation.x = -1.24 + pull * 0.46;
+        rightLegPivot.rotation.x = -1.24 + pull * 0.46;
+        leftArmPivot.rotation.x = -1.52 + pull * 0.92;
+        rightArmPivot.rotation.x = -1.52 + pull * 0.92;
       } else if (w.kind === "cable-fly") {
+        // Cable Crossover Chest Fly: athletic staggered stance sweeping arms from WIDE outward to INWARD chest squeeze!
         const sq = Math.max(0, Math.min(1, p));
-        bodyGroup.position.y = 0.02;
-        bodyGroup.rotation.x = 0.12 + sq * 0.08;
-        leftLegPivot.rotation.x = -0.18;
-        rightLegPivot.rotation.x = 0.18;
-        leftArmPivot.rotation.x = -Math.PI * 0.46;
-        rightArmPivot.rotation.x = -Math.PI * 0.46;
-        leftArmPivot.rotation.z = -1.18 + sq * 1.02;
-        rightArmPivot.rotation.z = 1.18 - sq * 1.02;
+        bodyGroup.position.set(0, 0.01, 0);
+        bodyGroup.rotation.x = 0.14 + sq * 0.08;
+        leftLegPivot.rotation.x = -0.22;
+        rightLegPivot.rotation.x = 0.24;
+        leftArmPivot.rotation.x = -0.46 - sq * 0.92;
+        rightArmPivot.rotation.x = -0.46 - sq * 0.92;
+        leftArmPivot.rotation.z = 1.08 - sq * 1.24;
+        rightArmPivot.rotation.z = -1.08 + sq * 1.24;
       } else {
-        // mobility-stretch: serene overhead balance & breath pose
+        // Mat Mobility & Balance: serene single-leg tree balance pose!
         const sway = Math.max(-1, Math.min(1, p));
-        bodyGroup.position.y = 0.03 + Math.sin(poseOpts.nowSec * 2.2) * 0.02;
-        bodyGroup.rotation.z = -sway * 0.24;
+        bodyGroup.position.set(0, 0.02 + Math.sin(poseOpts.nowSec * 2.2) * 0.018, 0);
+        bodyGroup.rotation.z = -sway * 0.22;
         leftLegPivot.rotation.x = 0;
-        rightLegPivot.rotation.x = -0.45;
+        rightLegPivot.rotation.x = -0.5;
+        rightLegPivot.rotation.z = -0.22;
         leftArmPivot.rotation.x = -Math.PI * 0.86;
         rightArmPivot.rotation.x = -Math.PI * 0.86;
         leftArmPivot.rotation.z = 0.28 + sway * 0.12;
@@ -930,6 +978,8 @@ export function createThreeAvatarRig(
     root,
     bodyGroup,
     showcaseMount,
+    leftHandMount,
+    rightHandMount,
     applyStyle,
     updatePose,
     dispose,

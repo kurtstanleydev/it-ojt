@@ -33,6 +33,7 @@ export type WorldShowcaseAnim = "present" | "sip" | "lift";
 
 export type GymMinigameId =
   | "squat-bench"
+  | "incline-db-press"
   | "dumbbell-curl"
   | "boxing-bag"
   | "turf-sled"
