@@ -89,14 +89,23 @@ All schema changes must be **additive** migrations under `supabase/migrations/`.
 
 ---
 
-## 6. Performance, Latency & Framework Hygiene
+## 6. Performance, Resource Efficiency & Anti-Over-Engineering
 
-- **Region Colocation:** Pin Vercel Functions to Singapore (`"regions": ["sin1"]`) alongside Supabase (`ap-southeast-1`), with `netlify.toml` for the Singapore mirror.
-- **Zero-Waterfall SSR:**
+Every change must minimize **CPU, GPU, RAM, storage, network bandwidth, and LOC** with zero unnecessary tradeoffs or speculative abstractions:
+
+- **Minimum LOC & Anti-Over-Engineering:** Implement the smallest, direct solution that meets the requirement—no wrapper layers, premature factories, duplicate helpers, dead exports, or extra dependencies when native platform/Web APIs (`<dialog>`, `Intl`, `fetch`, CSS, `useSyncExternalStore`) suffice.
+- **Region Colocation & Zero-Waterfall SSR:**
+  - Pin Vercel Functions to Singapore (`"regions": ["sin1"]`) alongside Supabase (`ap-southeast-1`), with `netlify.toml` for the Singapore mirror.
   - Verify sessions locally via `supabase.auth.getClaims()` (`< 1 ms` JWKS) in `src/lib/supabase/proxy.ts` and `src/lib/auth/session.ts`; reserve `getUser()` for auth mutations (`/api/auth/verify-invite`, `/auth/callback`).
-  - Deduplicate per-request DB loaders with `React.cache()` and parallelize independent queries with `Promise.all` (especially in `(workspace)/layout.tsx`).
-  - Cache `getPublicWorkspaceSettings()` cross-request (`60s` TTL, invalidated on admin writes) with a `2.5s` `AbortSignal.timeout`.
-- **Lean Client Bundles & Instant Navigation:** Keep `experimental.staleTimes` (`dynamic: 30`, `static: 180`), `optimizePackageImports: ["lucide-react"]`, layout-matched `loading.tsx` skeletons per route, `useTransition()` filter feedback, and dynamic imports for `exifr` and `fflate`. Never proxy image uploads or ZIP builds through serverless functions.
+  - Deduplicate per-request DB loaders with `React.cache()`, select only needed columns, parallelize independent queries with `Promise.all`, and cache low-churn reads (`getPublicWorkspaceSettings()` 60s w/ `2.5s` timeout; `getWorkspaceStorageUsage()` 5m, invalidated on writes).
+- **Minimal Bandwidth, Egress & Storage:**
+  - **Zero dead JS leaks:** Never import `zod` into client components (keep shared constants in zero-dep files); lazy-load `@supabase/supabase-js`, `exifr`, `fflate`, `@jsquash/webp`, and non-critical overlays via dynamic `import()`.
+  - **Thumbnail-first & lazy full-res:** SSR/grids sign and render `480px` thumbnails (`loading="lazy"` below fold); lazy-sign `1920px` `fullUrl` via `POST /api/media/sign` (`source: "photos" | "feed"`) only on lightbox open; preload at most `index + 1` and skip preloading when `Save-Data` / `2g` is active.
+  - **Aggressive safe caching:** Upload immutable UUID objects with `cacheControl: "31536000"`; `public/sw.js` caches `ojt-photos` `.webp` bytes by stable path (stripping `?token=`, capped at `300` entries, purged on sign-out, never caching `ojt-docs`); serve responsive `srcSet` for large static imagery; use weak `ETag`/`304 Not Modified` and visibility-gated polling (`3–5m`) on background endpoints.
+  - Keep `experimental.staleTimes` (`dynamic: 30`, `static: 180`), `optimizePackageImports: ["lucide-react"]`, per-route `loading.tsx` skeletons, and direct browser uploads/ZIP assembly (zero serverless binary proxying).
+- **CPU, GPU & RAM Hygiene:**
+  - **GPU/CPU:** Animate only compositor properties (`transform`, `opacity`)—never animate `box-shadow`, `top`/`left`, or full-viewport `backdrop-filter`; rAF-throttle observers; avoid per-scroll DOM queries/reflows; render `null` when overlays/dialogs are idle.
+  - **RAM:** Serialize heavy image decode/canvas compression, release bitmaps + zero canvas dimensions (`width = height = 0`) + `URL.revokeObjectURL` in `finally`, stream ZIPs via `ZipPassThrough`, and cap all in-memory/SW caches.
 - **Next.js 16 & React 19 Hygiene:**
   - Use Next.js 16 `{ error: unknown; retry: () => void }` in `error.tsx`/`global-error.tsx`; keep `not-found.tsx` as a pure Server Component.
   - Ensure `src/proxy.ts` and `src/lib/supabase/proxy.ts` bypass public PWA endpoints (`/manifest.webmanifest`, `/apple-icon`, `/pwa-icon/*`) and allow authenticated `/reset-password` recovery sessions.
@@ -161,7 +170,7 @@ WORKSPACE_INVITE_BOOTSTRAP_CODE=
   ```powershell
   npm run typecheck; if ($LASTEXITCODE -eq 0) { npm run test }; if ($LASTEXITCODE -eq 0) { npm run lint }; if ($LASTEXITCODE -eq 0) { npm run build }
   ```
-  Also confirm every file under `src/components/` stays `< 500` lines before shipping.
+  Also confirm every file under `src/components/` stays `< 500` lines, every `src/app/api/**/route.ts` stays `<= 60` lines, and client chunks contain zero `zod` or eager `@supabase/supabase-js` leaks before shipping.
 - **Project Release & Migration Autonomy (`it-ojt`):**
   - After all verification checks pass on completed `it-ojt` changes, **automatically** stage explicit files (`git add <paths>`), create clean logical conventional commits, and push to `origin/main` (triggering Vercel & Netlify deploys). Never run destructive git commands (`reset --hard`, `push --force`).
   - Whenever new additive SQL files exist under `supabase/migrations/`, **automatically** apply them live to Supabase project `hrlwzbclsheotdkihalj` via the Management API (`POST https://api.supabase.com/v1/projects/hrlwzbclsheotdkihalj/database/query`): acquire the personal access token securely via `request_secret` (`delivery: "file"`), send UTF-8 encoded JSON (`[System.IO.File]::ReadAllText(...)` -> `ConvertTo-Json -Compress` -> `UTF8.GetBytes(...)`), and run a post-migration verification query confirming new columns/constraints, `authenticated` `UPDATE` grants on `profiles` excluding `role`, `tables_without_rls = 0`, and `anon_table_grants = 0`.
