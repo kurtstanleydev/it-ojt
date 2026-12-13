@@ -11,6 +11,10 @@ import {
   type ShopInteriorBounds,
 } from "@/lib/world/layout";
 import {
+  buildJabiliInterior,
+  JABILI_META,
+} from "@/lib/world/interiors/jabili";
+import {
   buildMobyGymInterior,
   MOBY_GYM_META,
 } from "@/lib/world/interiors/moby-gym";
@@ -117,12 +121,7 @@ export interface BuiltShopInterior {
 }
 
 export const SHOP_INTERIOR_META: Record<WorldShopZoneId, WorldShopInteriorInfo> = {
-  jabili: {
-    shopId: "jabili",
-    title: "Jabili",
-    keeperName: "Chef Bee",
-    greeting: "Welcome to Jabili! Crispy Chickenjoy & hot Jolly Spag ready at the counter!",
-  },
+  jabili: JABILI_META,
   starsbak: {
     shopId: "starsbak",
     title: "Starsbak",
@@ -146,6 +145,9 @@ export function buildShopInterior(
 ): BuiltShopInterior {
   if (shopId === "gym") {
     return buildMobyGymInterior(three, avatarKit, anisotropy);
+  }
+  if (shopId === "jabili") {
+    return buildJabiliInterior(three, avatarKit, anisotropy);
   }
   const root = new three.Group();
   const balancedGroup = new three.Group();
@@ -205,69 +207,49 @@ export function buildShopInterior(
   floorMesh.userData.isFloor = true;
   root.add(floorMesh);
 
-  // Per-shop palette, walls, lighting & shopkeeper config
+  // Per-shop palette, walls, lighting & shopkeeper config (Starsbak & Seven Evelyn)
   const theme =
-    shopId === "jabili"
+    shopId === "starsbak"
       ? {
           wallMat: new three.MeshLambertMaterial({
-            map: createPlasterWallTexture(three, "#FFF9F2", anisotropy),
+            map: createBrickWallTexture(three, anisotropy),
           }),
-          wainscotMat: new three.MeshLambertMaterial({ color: "#E11D2E" }),
-          trimMat: new three.MeshLambertMaterial({ color: "#FACC15" }),
-          accentHex: "#E11D2E",
-          sceneBg: "#2B1918",
-          fogColor: "#2B1918",
-          ambientHex: "#FFF8EC",
-          ambientIntensity: 0.72,
-          hemiSkyHex: "#FFF5E4",
-          hemiGroundHex: "#D99B78",
-          hemiIntensity: 1.05,
-          sunIntensity: 1.1,
-          keyLightHex: "#FFE7BA",
-          keeperStyle: { shirtColor: "#E11D2E", skinColor: "#F5D0B5", accessory: "cap" as const },
-          keeperApron: "#FACC15",
+          wainscotMat: new three.MeshLambertMaterial({
+            map: createCedarSlatTexture(three, anisotropy),
+          }),
+          trimMat: new three.MeshLambertMaterial({ color: "#00704A" }),
+          accentHex: "#00704A",
+          sceneBg: "#1A1412",
+          fogColor: "#1A1412",
+          ambientHex: "#FFEAD2",
+          ambientIntensity: 0.62,
+          hemiSkyHex: "#FFE6C7",
+          hemiGroundHex: "#6D4B37",
+          hemiIntensity: 0.95,
+          sunIntensity: 0.95,
+          keyLightHex: "#FFD394",
+          keeperStyle: { shirtColor: "#1E293B", skinColor: "#F5D0B5", accessory: "glasses" as const },
+          keeperApron: "#00704A",
         }
-      : shopId === "starsbak"
-        ? {
-            wallMat: new three.MeshLambertMaterial({
-              map: createBrickWallTexture(three, anisotropy),
-            }),
-            wainscotMat: new three.MeshLambertMaterial({
-              map: createCedarSlatTexture(three, anisotropy),
-            }),
-            trimMat: new three.MeshLambertMaterial({ color: "#00704A" }),
-            accentHex: "#00704A",
-            sceneBg: "#1A1412",
-            fogColor: "#1A1412",
-            ambientHex: "#FFEAD2",
-            ambientIntensity: 0.62,
-            hemiSkyHex: "#FFE6C7",
-            hemiGroundHex: "#6D4B37",
-            hemiIntensity: 0.95,
-            sunIntensity: 0.95,
-            keyLightHex: "#FFD394",
-            keeperStyle: { shirtColor: "#1E293B", skinColor: "#F5D0B5", accessory: "glasses" as const },
-            keeperApron: "#00704A",
-          }
-        : {
-            wallMat: new three.MeshLambertMaterial({
-              map: createPlasterWallTexture(three, "#F8FAFC", anisotropy),
-            }),
-            wainscotMat: new three.MeshLambertMaterial({ color: "#E2E8F0" }),
-            trimMat: new three.MeshLambertMaterial({ color: "#008163" }),
-            accentHex: "#008163",
-            sceneBg: "#152329",
-            fogColor: "#152329",
-            ambientHex: "#F0FDFF",
-            ambientIntensity: 0.85,
-            hemiSkyHex: "#ECFEFF",
-            hemiGroundHex: "#CBD5E1",
-            hemiIntensity: 1.15,
-            sunIntensity: 1.05,
-            keyLightHex: "#E0F7FF",
-            keeperStyle: { shirtColor: "#F97316", skinColor: "#DDA982", accessory: "cap" as const },
-            keeperApron: "#008163",
-          };
+      : {
+          wallMat: new three.MeshLambertMaterial({
+            map: createPlasterWallTexture(three, "#F8FAFC", anisotropy),
+          }),
+          wainscotMat: new three.MeshLambertMaterial({ color: "#E2E8F0" }),
+          trimMat: new three.MeshLambertMaterial({ color: "#008163" }),
+          accentHex: "#008163",
+          sceneBg: "#152329",
+          fogColor: "#152329",
+          ambientHex: "#F0FDFF",
+          ambientIntensity: 0.85,
+          hemiSkyHex: "#ECFEFF",
+          hemiGroundHex: "#CBD5E1",
+          hemiIntensity: 1.15,
+          sunIntensity: 1.05,
+          keyLightHex: "#E0F7FF",
+          keeperStyle: { shirtColor: "#F97316", skinColor: "#DDA982", accessory: "cap" as const },
+          keeperApron: "#008163",
+        };
 
   // 2. Cutaway Animal Crossing Diorama Walls (North, West, East full height; low South doorway sill!)
   const northWall = new three.Mesh(new three.BoxGeometry(roomW + 0.5, wallH, 0.28), theme.wallMat);
@@ -368,154 +350,7 @@ export function buildShopInterior(
   // =========================================================================
   // SHOP-SPECIFIC 3D INTERIOR ARCHITECTURE, DISPLAY PROPS & SEATING
   // =========================================================================
-  if (shopId === "jabili") {
-    const redMat = new three.MeshLambertMaterial({ color: "#E11D2E" });
-    const yellowMat = new three.MeshLambertMaterial({ color: "#FACC15" });
-    const goldenMat = new three.MeshLambertMaterial({ color: "#D97706" });
-
-    // Long Red & White Fast-Food Order Counter
-    const counter = new three.Mesh(new three.BoxGeometry(6.2, 1.0, 1.0), redMat);
-    counter.position.set(0, 0.5, -1.5);
-    counter.castShadow = true;
-    root.add(counter);
-    const cTop = new three.Mesh(new three.BoxGeometry(6.36, 0.1, 1.14), whiteMat);
-    cTop.position.set(0, 1.05, -1.5);
-    root.add(cTop);
-    const cStripe = new three.Mesh(new three.BoxGeometry(6.26, 0.14, 1.04), yellowMat);
-    cStripe.position.set(0, 0.86, -1.5);
-    root.add(cStripe);
-    hitboxes.push(aabbFromRect(-3.18, -2.95, 6.36, 2.02));
-
-    // Twin POS Cash Registers + Golden Heat-Lamp Chickenjoy Bucket Display!
-    for (const rx of [-1.45, 1.45]) {
-      const reg = new three.Mesh(new three.BoxGeometry(0.54, 0.36, 0.42), darkMat);
-      reg.position.set(rx, 1.28, -1.5);
-      root.add(reg);
-      const scr = new three.Mesh(
-        new three.PlaneGeometry(0.42, 0.24),
-        new three.MeshBasicMaterial({ color: "#FEF08A" }),
-      );
-      scr.position.set(rx, 1.32, -1.28);
-      root.add(scr);
-    }
-    // 3D Chickenjoy buckets on display warmer!
-    for (const bx of [-2.45, -2.05]) {
-      const bkt = new three.Mesh(new three.CylinderGeometry(0.18, 0.14, 0.28, 12), whiteMat);
-      bkt.position.set(bx, 1.24, -1.45);
-      root.add(bkt);
-      const bBand = new three.Mesh(new three.CylinderGeometry(0.185, 0.16, 0.1, 12), redMat);
-      bBand.position.set(bx, 1.26, -1.45);
-      root.add(bBand);
-      const chkn = new three.Mesh(new three.SphereGeometry(0.11, 8, 7), goldenMat);
-      chkn.position.set(bx, 1.4, -1.45);
-      root.add(chkn);
-    }
-    // Drink Dispenser Tower on right counter
-    const soda = new three.Mesh(new three.BoxGeometry(0.76, 0.72, 0.56), darkMat);
-    soda.position.set(2.5, 1.46, -1.52);
-    root.add(soda);
-
-    // Backlit Overhead Jabili Menu Board + Circular Smiling Bee Medallion on Back Wall!
-    const menuTex = createShopBoardTexture(three, {
-      header: "JABILI · BIDA ANG OJT",
-      rows: [
-        ["2pc Chickenjoy + Gravy", "₱165"],
-        ["Jolly Spaghetti Solo", "₱62"],
-        ["Peach Mango Pie", "₱48"],
-        ["Yumburger Classic", "₱42"],
-      ],
-      bg: "#FFF8EC",
-      headerBg: "#E11D2E",
-      accent: "#E11D2E",
-      textColor: "#1E293B",
-      anisotropy,
-    });
-    const menuBoard = makeFrontPanel(three, 4.4, 1.55, 0.12, menuTex, redMat, 0.34);
-    menuBoard.position.set(0.65, 2.58, -halfD + 0.12);
-    root.add(menuBoard);
-
-    const beeEmbTex = createCircularEmblemTexture(three, "jabili", anisotropy);
-    const beeDisc = new three.Mesh(
-      new three.CircleGeometry(0.75, 26),
-      new three.MeshStandardMaterial({
-        map: beeEmbTex,
-        emissive: "#FFFFFF",
-        emissiveMap: beeEmbTex,
-        emissiveIntensity: 0.25,
-        roughness: 0.35,
-      }),
-    );
-    beeDisc.position.set(-3.1, 2.58, -halfD + 0.12);
-    root.add(beeDisc);
-
-    // 2 Cozy Sittable Red & Yellow Dining Booths!
-    for (const [side, id] of [
-      [-1, "booth-west"],
-      [1, "booth-east"],
-    ] as const) {
-      const bx = side * 3.85;
-      const bz = 1.15;
-      const tbl = new three.Mesh(new three.BoxGeometry(1.5, 0.08, 1.15), whiteMat);
-      tbl.position.set(bx, 0.74, bz);
-      tbl.castShadow = true;
-      root.add(tbl);
-      const tLeg = new three.Mesh(new three.CylinderGeometry(0.08, 0.16, 0.74, 8), darkMat);
-      tLeg.position.set(bx, 0.37, bz);
-      root.add(tLeg);
-      // Ketchup & gravy condiment bottles on dining table!
-      const ketchup = new three.Mesh(new three.CylinderGeometry(0.05, 0.055, 0.2, 8), redMat);
-      ketchup.position.set(bx - 0.2, 0.88, bz);
-      balancedGroup.add(ketchup);
-      const gravy = new three.Mesh(new three.CylinderGeometry(0.06, 0.055, 0.16, 8), yellowMat);
-      gravy.position.set(bx + 0.18, 0.86, bz + 0.08);
-      balancedGroup.add(gravy);
-
-      const bench = new three.Mesh(new three.BoxGeometry(1.6, 0.44, 0.62), redMat);
-      bench.position.set(bx, 0.22, bz - 0.96);
-      bench.castShadow = true;
-      root.add(bench);
-      const bBack = new three.Mesh(new three.BoxGeometry(1.6, 0.62, 0.16), yellowMat);
-      bBack.position.set(bx, 0.68, bz - 1.22);
-      root.add(bBack);
-
-      hitboxes.push(
-        aabbFromRect(bx - 0.78, bz - 0.58, 1.56, 1.18),
-        aabbFromRect(bx - 0.8, bz - 1.32, 1.6, 0.22),
-      );
-      const proxy = makeProxy("seat", id, 1.8, 1.1, 1.8, bx, 0.55, bz - 0.55);
-      root.add(proxy);
-      interactables.push(proxy);
-      const approachX = bx - side * 1.25;
-      const approachZ = bz - 0.65;
-      stations.push({
-        id,
-        kind: "seat",
-        label: "Sit at Jabili Booth",
-        hint: "Dine-in Seat",
-        interactX: approachX,
-        interactZ: approachZ,
-        seatX: bx,
-        seatZ: bz - 0.9,
-        seatYaw: 0,
-        unseatX: approachX,
-        unseatZ: approachZ,
-      });
-    }
-
-    // High-tier overhead crimson pendant lamps!
-    const bulbMat = new three.MeshBasicMaterial({ color: "#FFF7CC" });
-    for (const lx of [-3.85, 0, 3.85]) {
-      const rod = new three.Mesh(new three.CylinderGeometry(0.025, 0.025, 0.8, 6), darkMat);
-      rod.position.set(lx, 3.45, lx === 0 ? -1.45 : 1.15);
-      highGroup.add(rod);
-      const shade = new three.Mesh(new three.ConeGeometry(0.42, 0.28, 14), redMat);
-      shade.position.set(lx, 3.02, lx === 0 ? -1.45 : 1.15);
-      highGroup.add(shade);
-      const bulb = new three.Mesh(new three.SphereGeometry(0.14, 8, 7), bulbMat);
-      bulb.position.set(lx, 2.88, lx === 0 ? -1.45 : 1.15);
-      highGroup.add(bulb);
-    }
-  } else if (shopId === "starsbak") {
+  if (shopId === "starsbak") {
     const sbGreenMat = new three.MeshLambertMaterial({ color: "#00704A" });
     const sbDarkGreenMat = new three.MeshLambertMaterial({ color: "#064E3B" });
     const graniteMat = new three.MeshLambertMaterial({ color: "#27272A" });

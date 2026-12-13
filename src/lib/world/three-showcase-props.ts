@@ -153,6 +153,34 @@ export function buildShowcaseProp(
       seed.position.set(sx, sy, sz);
       item.add(seed);
     }
+  } else if (propId === "coke-float") {
+    // Iconic Jabili Coke Float: fizzing cola cup + vanilla soft-serve swirl + chocolate fudge + red straw!
+    const colaMat = new three.MeshLambertMaterial({ color: "#3B170B" });
+    const cup = new three.Mesh(new three.CylinderGeometry(0.155, 0.11, 0.34, 16), colaMat);
+    cup.position.y = 0.18;
+    item.add(cup);
+    const band = new three.Mesh(new three.CylinderGeometry(0.15, 0.132, 0.11, 16), redMat);
+    band.position.y = 0.19;
+    item.add(band);
+    const domeRim = new three.Mesh(new three.TorusGeometry(0.156, 0.016, 7, 16), whiteMat);
+    domeRim.rotation.x = Math.PI / 2;
+    domeRim.position.y = 0.35;
+    item.add(domeRim);
+    const swirlBase = new three.Mesh(new three.SphereGeometry(0.13, 12, 8), creamMat);
+    swirlBase.scale.set(1, 0.72, 1);
+    swirlBase.position.y = 0.38;
+    item.add(swirlBase);
+    const swirlTop = new three.Mesh(new three.ConeGeometry(0.088, 0.13, 10), creamMat);
+    swirlTop.position.y = 0.48;
+    item.add(swirlTop);
+    const fudge = new three.Mesh(new three.SphereGeometry(0.055, 8, 6), brownMat);
+    fudge.scale.set(1.3, 0.4, 1.3);
+    fudge.position.y = 0.42;
+    item.add(fudge);
+    const straw = new three.Mesh(new three.CylinderGeometry(0.017, 0.017, 0.28, 7), redMat);
+    straw.position.set(0.06, 0.48, 0);
+    straw.rotation.z = -0.18;
+    item.add(straw);
   } else if (propId === "iced-coffee" || propId === "matcha-frappe") {
     const drinkMat = new three.MeshLambertMaterial({
       color: propId === "matcha-frappe" ? "#65A30D" : "#B47B49",

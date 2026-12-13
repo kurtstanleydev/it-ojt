@@ -1091,3 +1091,161 @@ export function createExitMatTexture(
     { anisotropy },
   );
 }
+
+export function createJabiliQueueTexture(
+  three: typeof THREE,
+  anisotropy = 4,
+): THREE.CanvasTexture {
+  return makeCanvasTexture(
+    three,
+    384,
+    192,
+    (ctx) => {
+      ctx.fillStyle = "#141923";
+      ctx.fillRect(0, 0, 384, 192);
+      ctx.fillStyle = "#E11D2E";
+      ctx.fillRect(0, 0, 384, 42);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "900 18px ui-rounded, ui-sans-serif, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("ORDER CLAIM · NOW SERVING", 192, 22);
+      // Left: NOW SERVING (Green) | Right: PREPARING (Amber)
+      ctx.fillStyle = "#1E293B";
+      ctx.fillRect(14, 54, 170, 124);
+      ctx.fillRect(200, 54, 170, 124);
+      ctx.fillStyle = "#4ADE80";
+      ctx.font = "800 14px ui-monospace, SFMono-Regular, monospace";
+      ctx.fillText("READY", 99, 74);
+      ctx.font = "900 38px ui-monospace, SFMono-Regular, monospace";
+      ctx.fillText("#104", 99, 114);
+      ctx.fillText("#105", 99, 156);
+      ctx.fillStyle = "#FACC15";
+      ctx.font = "800 14px ui-monospace, SFMono-Regular, monospace";
+      ctx.fillText("PREPARING", 285, 74);
+      ctx.font = "900 34px ui-monospace, SFMono-Regular, monospace";
+      ctx.fillText("#106", 285, 114);
+      ctx.fillText("#107", 285, 156);
+    },
+    { anisotropy },
+  );
+}
+
+export function createJabiliKioskTexture(
+  three: typeof THREE,
+  anisotropy = 4,
+): THREE.CanvasTexture {
+  return makeCanvasTexture(
+    three,
+    256,
+    384,
+    (ctx) => {
+      ctx.fillStyle = "#FFF8EC";
+      ctx.fillRect(0, 0, 256, 384);
+      ctx.fillStyle = "#E11D2E";
+      ctx.fillRect(0, 0, 256, 68);
+      ctx.fillStyle = "#FACC15";
+      ctx.fillRect(0, 68, 256, 8);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "900 22px ui-rounded, ui-sans-serif, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("SELF-ORDER", 128, 28);
+      ctx.font = "700 13px ui-monospace, SFMono-Regular, monospace";
+      ctx.fillText("TOUCH TO START", 128, 52);
+
+      const cards: ReadonlyArray<[string, string, string, number, number]> = [
+        ["CHICKEN", "₱165", "#E11D2E", 16, 92],
+        ["JOLLY SPAG", "₱62", "#F59E0B", 136, 92],
+        ["MANGO PIE", "₱48", "#D97706", 16, 206],
+        ["YUMBURGER", "₱42", "#B91C1C", 136, 206],
+      ];
+      for (const [label, price, accent, x, y] of cards) {
+        ctx.fillStyle = "#FFFFFF";
+        ctx.beginPath();
+        ctx.roundRect(x, y, 104, 100, 10);
+        ctx.fill();
+        ctx.strokeStyle = "#FDE68A";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.fillStyle = accent;
+        ctx.beginPath();
+        ctx.arc(x + 52, y + 34, 20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#1E293B";
+        ctx.font = "800 13px ui-sans-serif, system-ui, sans-serif";
+        ctx.fillText(label, x + 52, y + 70);
+        ctx.fillStyle = accent;
+        ctx.font = "800 13px ui-monospace, SFMono-Regular, monospace";
+        ctx.fillText(price, x + 52, y + 88);
+      }
+
+      ctx.fillStyle = "#E11D2E";
+      ctx.beginPath();
+      ctx.roundRect(22, 326, 212, 40, 10);
+      ctx.fill();
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "900 16px ui-rounded, ui-sans-serif, system-ui, sans-serif";
+      ctx.fillText("TAP · PAY · CLAIM", 128, 347);
+    },
+    { anisotropy },
+  );
+}
+
+export function createJabiliMuralTexture(
+  three: typeof THREE,
+  anisotropy = 4,
+): THREE.CanvasTexture {
+  return makeCanvasTexture(
+    three,
+    512,
+    256,
+    (ctx) => {
+      const grad = ctx.createLinearGradient(0, 0, 512, 256);
+      grad.addColorStop(0, "#FFF7E6");
+      grad.addColorStop(1, "#FDE6C4");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 256);
+      // Modern tropical sun rays & leaf arches inspired by PH BGC flagship mural
+      ctx.fillStyle = "rgba(250, 204, 21, 0.35)";
+      ctx.beginPath();
+      ctx.arc(256, 155, 118, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = "#15803D";
+      for (const [lx, ly, rot] of [
+        [64, 185, -0.5],
+        [96, 155, -0.15],
+        [448, 185, 0.5],
+        [416, 155, 0.15],
+      ] as const) {
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(rot);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 24, 58, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      // Signature Crimson Ribbon & Typography
+      ctx.fillStyle = "#E11D2E";
+      ctx.beginPath();
+      ctx.roundRect(76, 68, 360, 74, 18);
+      ctx.fill();
+      ctx.strokeStyle = "#FACC15";
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "900 38px ui-rounded, ui-sans-serif, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("BIDA ANG SAYA!", 256, 106);
+      ctx.fillStyle = "#B91C1C";
+      ctx.font = "800 18px ui-monospace, SFMono-Regular, monospace";
+      ctx.fillText("CHICKENJOY · SPAGHETTI · OJT FEAST", 256, 186);
+      ctx.fillStyle = "#D97706";
+      ctx.font = "700 14px ui-monospace, SFMono-Regular, monospace";
+      ctx.fillText("FLAGSHIP ISLAND BRANCH · EST. 486H", 256, 218);
+    },
+    { anisotropy },
+  );
+}

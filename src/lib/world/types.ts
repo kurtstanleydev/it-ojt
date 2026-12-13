@@ -18,6 +18,7 @@ export type WorldShowcasePropId =
   | "spaghetti"
   | "pie"
   | "burger"
+  | "coke-float"
   | "iced-coffee"
   | "matcha-frappe"
   | "espresso"
@@ -40,7 +41,13 @@ export type GymMinigameId =
   | "treadmill-run"
   | "ergo-row"
   | "cable-fly"
-  | "mobility-stretch";
+  | "mobility-stretch"
+  | "jabili-fryer"
+  | "jabili-gravy"
+  | "jabili-burger"
+  | "jabili-kiosk"
+  | "jabili-tray"
+  | "jabili-mascot";
 
 export interface GymWorkoutLiveState {
   kind: GymMinigameId;

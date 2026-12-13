@@ -64,6 +64,19 @@ export const MOBY_GYM_INTERIOR_BOUNDS: ShopInteriorBounds = {
   exitThresholdZ: 6.02,
 };
 
+// Expanded Jabili Flagship Modern-Tropical Restaurant Dimensions (meters in 3D: 18.4m x 13.6m)
+export const JABILI_INTERIOR_BOUNDS: ShopInteriorBounds = {
+  minX: -8.65,
+  maxX: 8.65,
+  minZ: -6.15,
+  maxZ: 6.35,
+  spawnX: 0,
+  spawnZ: 4.85,
+  exitMinX: -1.45,
+  exitMaxX: 1.45,
+  exitThresholdZ: 6.02,
+};
+
 export function toInteriorWorldBounds(bounds: ShopInteriorBounds): WorldBounds2D {
   return {
     minX: bounds.minX,
