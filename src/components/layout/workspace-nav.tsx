@@ -31,6 +31,7 @@ import { UserPreferencesSync } from "@/components/layout/user-preferences-sync";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { Button } from "@/components/ui/button";
 import { WorkspaceTourHost } from "@/components/walkthrough/workspace-tour-host";
+import { signOutWithTransition } from "@/lib/auth/auth-transition";
 import {
   persistUserUiPreferences,
   writeSidebarStateLocal,
@@ -226,11 +227,8 @@ export function WorkspaceNav({
 
   async function handleSignOut() {
     setIsSigningOut(true);
-    try {
-      await fetch("/api/auth/signout", { method: "POST" });
-      router.replace("/login");
-      router.refresh();
-    } catch {
+    const ok = await signOutWithTransition(router);
+    if (!ok) {
       setIsSigningOut(false);
     }
   }

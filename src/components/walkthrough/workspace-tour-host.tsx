@@ -40,12 +40,20 @@ export function WorkspaceTourHost({
       return;
     }
 
-    const timerId = window.setTimeout(() => {
+    let timerId = 0;
+
+    const tryAutoOpen = () => {
+      if (document.querySelector('[data-auth-transition="active"]')) {
+        timerId = window.setTimeout(tryAutoOpen, 250);
+        return;
+      }
       if (document.querySelector("dialog[open]")) {
         return;
       }
       setIsOpen(true);
-    }, 550);
+    };
+
+    timerId = window.setTimeout(tryAutoOpen, 550);
 
     return () => window.clearTimeout(timerId);
   }, [userId, tutorialCompletedAt, completed]);

@@ -3,6 +3,10 @@
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import {
+  abortAuthTransition,
+  startAuthTransition,
+} from "@/lib/auth/auth-transition";
 import { createClient } from "@/lib/supabase/client";
 
 interface GoogleAuthButtonProps {
@@ -29,6 +33,12 @@ export function GoogleAuthButton({
         callbackUrl.searchParams.set("next", nextPath);
       }
 
+      startAuthTransition({
+        mode: "signin",
+        targetPath: nextPath,
+        label: "Connecting to Google…",
+      });
+
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
@@ -37,10 +47,12 @@ export function GoogleAuthButton({
       });
 
       if (error) {
+        abortAuthTransition();
         onError("Unable to start Google sign-in. Please try again.");
         setIsPending(false);
       }
     } catch {
+      abortAuthTransition();
       onError("Google sign-in is unavailable right now.");
       setIsPending(false);
     }

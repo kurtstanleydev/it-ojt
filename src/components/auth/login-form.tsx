@@ -8,6 +8,7 @@ import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { startAuthTransition } from "@/lib/auth/auth-transition";
 import { createClient } from "@/lib/supabase/client";
 
 interface LoginFormProps {
@@ -45,6 +46,11 @@ export function LoginForm({
         return;
       }
 
+      startAuthTransition({
+        mode: "signin",
+        targetPath: nextPath,
+        label: "Signing in…",
+      });
       router.replace(nextPath);
       router.refresh();
     } catch {

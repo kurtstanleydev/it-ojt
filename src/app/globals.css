@@ -707,11 +707,73 @@
     }
   }
 
+  /* Full-screen cross-layout auth transition veil (login / logout) */
+  .auth-veil {
+    opacity: 1;
+    transform: scale(1);
+    transition:
+      opacity 180ms var(--ease-out),
+      transform 280ms var(--ease-drawer);
+
+    @starting-style {
+      opacity: 0;
+      transform: scale(0.992);
+    }
+  }
+
+  .auth-veil-exit-in {
+    opacity: 0;
+    transform: scale(1.018);
+    pointer-events: none;
+    transition:
+      opacity 280ms var(--ease-out),
+      transform 300ms var(--ease-drawer);
+  }
+
+  .auth-veil-exit-out {
+    opacity: 0;
+    transform: scale(0.988);
+    pointer-events: none;
+    transition:
+      opacity 280ms var(--ease-out),
+      transform 300ms var(--ease-drawer);
+  }
+
+  .auth-veil-card {
+    opacity: 1;
+    transform: translateY(0);
+    transition:
+      opacity 200ms var(--ease-out),
+      transform 240ms var(--ease-drawer);
+
+    @starting-style {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+
+  .auth-veil-bar {
+    animation: auth-bar-slide 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  @keyframes auth-bar-slide {
+    0% {
+      transform: translateX(-110%);
+    }
+    100% {
+      transform: translateX(220%);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .mobile-sheet-panel,
     dialog.sheet-dialog:modal,
     .toast-enter,
-    .tour-popover-card {
+    .tour-popover-card,
+    .auth-veil,
+    .auth-veil-exit-in,
+    .auth-veil-exit-out,
+    .auth-veil-card {
       transition: opacity 150ms ease;
 
       @starting-style {
@@ -729,6 +791,11 @@
     .tour-lock-fill {
       animation-duration: 0ms;
       transform: scaleX(1);
+    }
+
+    .auth-veil-bar {
+      animation: none;
+      width: 100%;
     }
   }
 }

@@ -6,6 +6,10 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  signOutWithTransition,
+  startAuthTransition,
+} from "@/lib/auth/auth-transition";
 
 interface OnboardingFormProps {
   email: string;
@@ -58,6 +62,11 @@ export function OnboardingForm({
         return;
       }
 
+      startAuthTransition({
+        mode: "signin",
+        targetPath: "/",
+        label: "Entering workspace…",
+      });
       router.replace("/");
       router.refresh();
     } catch {
@@ -68,11 +77,8 @@ export function OnboardingForm({
 
   async function handleSignOut() {
     setIsSigningOut(true);
-    try {
-      await fetch("/api/auth/signout", { method: "POST" });
-      router.replace("/login");
-      router.refresh();
-    } catch {
+    const ok = await signOutWithTransition(router);
+    if (!ok) {
       setIsSigningOut(false);
     }
   }

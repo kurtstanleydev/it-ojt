@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
+import { AuthTransitionOverlay } from "@/components/auth/auth-transition-overlay";
 import { ThemeProvider } from "@/components/layout/theme-provider";
 import "./globals.css";
 
@@ -74,7 +75,10 @@ export default function RootLayout({ children }: RootLayoutProps) {
         </head>
       ) : null}
       <body className="min-h-dvh bg-background text-foreground antialiased selection:bg-primary/15 selection:text-foreground">
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          {children}
+          <AuthTransitionOverlay />
+        </ThemeProvider>
       </body>
     </html>
   );

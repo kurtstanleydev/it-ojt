@@ -21,6 +21,7 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
+import { signOutWithTransition } from "@/lib/auth/auth-transition";
 import {
   persistUserUiPreferences,
   triggerWorkspaceTutorial,
@@ -201,11 +202,8 @@ export function MobileSettingsHub({
 
   async function handleSignOut() {
     setIsSigningOut(true);
-    try {
-      await fetch("/api/auth/signout", { method: "POST" });
-      router.replace("/login");
-      router.refresh();
-    } catch {
+    const ok = await signOutWithTransition(router);
+    if (!ok) {
       setIsSigningOut(false);
     }
   }

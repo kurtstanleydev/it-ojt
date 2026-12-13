@@ -20,6 +20,7 @@ import { AvatarUploader } from "@/components/settings/avatar-uploader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { signOutWithTransition } from "@/lib/auth/auth-transition";
 import { persistUserUiPreferences } from "@/lib/preferences/client";
 import type { SavedTheme } from "@/lib/preferences/ui-preferences";
 import { buildMemberProfileHref } from "@/lib/profile/profile-links";
@@ -110,11 +111,8 @@ export function ProfileSettingsForm({
 
   async function handleSignOut() {
     setIsSigningOut(true);
-    try {
-      await fetch("/api/auth/signout", { method: "POST" });
-      router.replace("/login");
-      router.refresh();
-    } catch {
+    const ok = await signOutWithTransition(router);
+    if (!ok) {
       setIsSigningOut(false);
     }
   }

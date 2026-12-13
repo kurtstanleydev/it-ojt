@@ -8,6 +8,7 @@ import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { startAuthTransition } from "@/lib/auth/auth-transition";
 import { createClient } from "@/lib/supabase/client";
 
 interface SignupFormProps {
@@ -57,6 +58,11 @@ export function SignupForm({ workspaceName: _workspaceName }: SignupFormProps) {
       }
 
       if (data.session) {
+        startAuthTransition({
+          mode: "signin",
+          targetPath: "/onboarding",
+          label: "Setting up workspace…",
+        });
         router.replace("/onboarding");
         router.refresh();
         return;

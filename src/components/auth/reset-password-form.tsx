@@ -7,6 +7,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { startAuthTransition } from "@/lib/auth/auth-transition";
 import { createClient } from "@/lib/supabase/client";
 
 interface ResetPasswordFormProps {
@@ -77,7 +78,13 @@ export function ResetPasswordForm({
 
       setIsDone(true);
       setIsSubmitting(false);
-      router.replace(hasProfile ? "/" : "/onboarding");
+      const destination = hasProfile ? "/" : "/onboarding";
+      startAuthTransition({
+        mode: "signin",
+        targetPath: destination,
+        label: "Password updated…",
+      });
+      router.replace(destination);
       router.refresh();
     } catch {
       setErrorMessage("Unable to connect right now. Please try again.");
