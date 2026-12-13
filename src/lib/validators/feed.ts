@@ -1,10 +1,11 @@
 import { z } from "zod";
 import {
+  MAX_FEED_MEDIA_PER_POST,
   MAX_FULL_IMAGE_BYTES,
   MAX_THUMB_IMAGE_BYTES,
-} from "@/lib/validators/media";
+} from "@/lib/media/media-constants";
 
-export const MAX_FEED_MEDIA_PER_POST = 8;
+export { MAX_FEED_MEDIA_PER_POST };
 
 export const feedIdParamSchema = z.string().uuid("Invalid ID.");
 

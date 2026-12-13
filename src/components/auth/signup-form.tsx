@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { startAuthTransition } from "@/lib/auth/auth-transition";
-import { createClient } from "@/lib/supabase/client";
+import { loadBrowserSupabaseClient } from "@/lib/supabase/lazy-client";
 
 interface SignupFormProps {
   workspaceName?: string;
@@ -32,7 +32,7 @@ export function SignupForm({ workspaceName: _workspaceName }: SignupFormProps) {
     setErrorMessage("");
 
     try {
-      const supabase = createClient();
+      const supabase = await loadBrowserSupabaseClient();
       const emailRedirectTo = new URL(
         "/auth/callback?next=/onboarding",
         window.location.origin,

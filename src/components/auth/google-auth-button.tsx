@@ -7,7 +7,7 @@ import {
   abortAuthTransition,
   startAuthTransition,
 } from "@/lib/auth/auth-transition";
-import { createClient } from "@/lib/supabase/client";
+import { loadBrowserSupabaseClient } from "@/lib/supabase/lazy-client";
 
 interface GoogleAuthButtonProps {
   label: string;
@@ -27,7 +27,7 @@ export function GoogleAuthButton({
     onError("");
 
     try {
-      const supabase = createClient();
+      const supabase = await loadBrowserSupabaseClient();
       const callbackUrl = new URL("/auth/callback", window.location.origin);
       if (nextPath && nextPath !== "/") {
         callbackUrl.searchParams.set("next", nextPath);

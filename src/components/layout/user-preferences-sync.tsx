@@ -9,7 +9,7 @@ import {
 import {
   SYNCED_USER_STORAGE_KEY,
   type SavedTheme,
-} from "@/lib/preferences/ui-preferences";
+} from "@/lib/preferences/constants";
 
 interface UserPreferencesSyncProps {
   userId: string;

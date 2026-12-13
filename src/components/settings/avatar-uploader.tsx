@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { compressAvatarToWebp } from "@/lib/media/compress-avatar";
-import { createClient } from "@/lib/supabase/client";
+import { loadBrowserSupabaseClient } from "@/lib/supabase/lazy-client";
 
 interface AvatarUploaderProps {
   userId: string;
@@ -71,7 +71,7 @@ export function AvatarUploader({
         throw new Error(presignData.error ?? "Unable to prepare photo upload.");
       }
 
-      const supabase = createClient();
+      const supabase = await loadBrowserSupabaseClient();
       const { error: uploadError } = await supabase.storage
         .from(presignData.bucket)
         .uploadToSignedUrl(presignData.key, presignData.token, webpBlob, {

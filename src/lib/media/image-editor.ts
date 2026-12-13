@@ -6,7 +6,7 @@ import {
 import {
   MAX_FULL_IMAGE_BYTES,
   MAX_THUMB_IMAGE_BYTES,
-} from "@/lib/validators/media";
+} from "@/lib/media/media-constants";
 
 export type PhotoRotation = 0 | 90 | 180 | 270;
 export type CropAspectPreset = "free" | "original" | "4:3" | "16:9" | "1:1";

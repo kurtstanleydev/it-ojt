@@ -1,7 +1,7 @@
 import {
   MAX_FULL_IMAGE_BYTES,
   MAX_THUMB_IMAGE_BYTES,
-} from "@/lib/validators/media";
+} from "@/lib/media/media-constants";
 
 const FULL_MAX_EDGE = 1920;
 const FULL_QUALITY = 0.82;

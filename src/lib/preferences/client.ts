@@ -6,7 +6,7 @@ import {
   SIDEBAR_STORAGE_KEY,
   TUTORIAL_SEEN_STORAGE_PREFIX,
   type UiPreferencesPatch,
-} from "@/lib/preferences/ui-preferences";
+} from "@/lib/preferences/constants";
 
 const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
 

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { startAuthTransition } from "@/lib/auth/auth-transition";
-import { createClient } from "@/lib/supabase/client";
+import { loadBrowserSupabaseClient } from "@/lib/supabase/lazy-client";
 
 interface ResetPasswordFormProps {
   hasSession: boolean;
@@ -67,7 +67,7 @@ export function ResetPasswordForm({
 
     setIsSubmitting(true);
     try {
-      const supabase = createClient();
+      const supabase = await loadBrowserSupabaseClient();
       const { error } = await supabase.auth.updateUser({ password });
 
       if (error) {

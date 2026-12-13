@@ -4,7 +4,7 @@ import {
   UnsupportedImageFormatError,
   type CompressedPhotoVariants,
 } from "@/lib/media/compress-webp";
-import { createClient } from "@/lib/supabase/client";
+import { loadBrowserSupabaseClient } from "@/lib/supabase/lazy-client";
 import type { UploadQueueItem } from "@/components/upload/upload-item-card";
 
 interface PresignApiResponse {
@@ -71,7 +71,7 @@ export async function executePhotoItemUpload(params: {
       return false;
     }
 
-    const supabase = createClient();
+    const supabase = await loadBrowserSupabaseClient();
     const [fullPut, thumbPut] = await Promise.all([
       supabase.storage
         .from(presignData.bucket)
@@ -186,7 +186,7 @@ export async function uploadPhotoReplacement(params: {
     throw new Error("Photo upload cancelled.");
   }
 
-  const supabase = createClient();
+  const supabase = await loadBrowserSupabaseClient();
   const [fullPut, thumbPut] = await Promise.all([
     supabase.storage
       .from(presignData.bucket)

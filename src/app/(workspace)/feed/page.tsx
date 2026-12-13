@@ -18,10 +18,16 @@ export default async function FeedPage() {
     redirect("/login");
   }
 
-  const [{ profile, profileError }, initialData] = await Promise.all([
-    getAuthUserAndProfile(),
-    getFeedPageData({ currentUserId: user.id, includeSidebar: true }),
-  ]);
+  const [{ profile, profileError, resolvedAvatarUrl }, initialData] =
+    await Promise.all([
+      getAuthUserAndProfile().then(async (res) => ({
+        ...res,
+        resolvedAvatarUrl: res.profile
+          ? await resolveAvatarUrl(res.profile.avatar_url)
+          : null,
+      })),
+      getFeedPageData({ currentUserId: user.id, includeSidebar: true }),
+    ]);
 
   if (profileError) {
     throw new Error(
@@ -32,8 +38,6 @@ export default async function FeedPage() {
   if (!profile) {
     redirect("/onboarding");
   }
-
-  const resolvedAvatarUrl = await resolveAvatarUrl(profile.avatar_url);
 
   return (
     <TeamFeedClient

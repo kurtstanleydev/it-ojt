@@ -6,7 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createClient } from "@/lib/supabase/client";
+import { loadBrowserSupabaseClient } from "@/lib/supabase/lazy-client";
 
 interface ForgotPasswordFormProps {
   initialError?: string;
@@ -40,7 +40,7 @@ export function ForgotPasswordForm({
     setErrorMessage("");
 
     try {
-      const supabase = createClient();
+      const supabase = await loadBrowserSupabaseClient();
       const redirectTo = `${window.location.origin}/auth/callback?next=/reset-password`;
       const { error } = await supabase.auth.resetPasswordForEmail(trimmed, {
         redirectTo,

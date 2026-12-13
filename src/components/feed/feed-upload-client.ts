@@ -1,5 +1,5 @@
 import { compressPhotoToWebp } from "@/lib/media/compress-webp";
-import { createClient } from "@/lib/supabase/client";
+import { loadBrowserSupabaseClient } from "@/lib/supabase/lazy-client";
 import type { FeedMediaAttachmentInput } from "@/lib/validators/feed";
 
 interface PresignFeedResponse {
@@ -21,7 +21,7 @@ export async function uploadFeedDraftFiles(
     return [];
   }
 
-  const supabase = createClient();
+  const supabase = await loadBrowserSupabaseClient();
   const results = new Array<FeedMediaAttachmentInput>(files.length);
   let nextIndex = 0;
   let completed = 0;

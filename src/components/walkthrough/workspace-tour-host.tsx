@@ -8,7 +8,7 @@ import {
   markTutorialSeenLocal,
   persistUserUiPreferences,
 } from "@/lib/preferences/client";
-import { OPEN_TUTORIAL_EVENT } from "@/lib/preferences/ui-preferences";
+import { OPEN_TUTORIAL_EVENT } from "@/lib/preferences/constants";
 import type { ProfileRole } from "@/types/database.types";
 
 const LazyWorkspaceSpotlightTour = dynamic(

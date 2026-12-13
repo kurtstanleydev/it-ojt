@@ -1,7 +1,10 @@
 import { z } from "zod";
+import {
+  MAX_FULL_IMAGE_BYTES,
+  MAX_THUMB_IMAGE_BYTES,
+} from "@/lib/media/media-constants";
 
-export const MAX_FULL_IMAGE_BYTES = 5 * 1024 * 1024;
-export const MAX_THUMB_IMAGE_BYTES = 1 * 1024 * 1024;
+export { MAX_FULL_IMAGE_BYTES, MAX_THUMB_IMAGE_BYTES };
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const TZ_OFFSET_SUFFIX_REGEX = /(Z|z|[+-]\d{2}:?\d{2})$/;

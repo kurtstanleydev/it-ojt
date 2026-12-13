@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { startAuthTransition } from "@/lib/auth/auth-transition";
-import { createClient } from "@/lib/supabase/client";
+import { loadBrowserSupabaseClient } from "@/lib/supabase/lazy-client";
 
 interface LoginFormProps {
   nextPath: string;
@@ -34,7 +34,7 @@ export function LoginForm({
     setErrorMessage("");
 
     try {
-      const supabase = createClient();
+      const supabase = await loadBrowserSupabaseClient();
       const { error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,

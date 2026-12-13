@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, X } from "lucide-react";
-import { MAX_FEED_MEDIA_PER_POST } from "@/lib/validators/feed";
+import { MAX_FEED_MEDIA_PER_POST } from "@/lib/media/media-constants";
 
 export interface DraftMediaItem {
   id: string;

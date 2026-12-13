@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import type { FeedPostItem } from "@/lib/feed/feed-types";
 import { isHeicFile, UnsupportedImageFormatError } from "@/lib/media/compress-webp";
 import { cn } from "@/lib/utils";
-import { MAX_FEED_MEDIA_PER_POST } from "@/lib/validators/feed";
+import { MAX_FEED_MEDIA_PER_POST } from "@/lib/media/media-constants";
 import type { FeedPostVisibility } from "@/types/database.types";
 
 export interface FeedComposerDraftSummary {

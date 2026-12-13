@@ -39,7 +39,7 @@ import {
 import {
   SIDEBAR_STORAGE_KEY,
   type SavedTheme,
-} from "@/lib/preferences/ui-preferences";
+} from "@/lib/preferences/constants";
 import type { OjtProgressSummary } from "@/lib/timeline/grouping";
 import { cn } from "@/lib/utils";
 import type { ProfileRole } from "@/types/database.types";
