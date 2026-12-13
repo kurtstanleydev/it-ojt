@@ -130,26 +130,20 @@ interface DailyLogFormFooterProps {
   errorMessage: string;
   statusMessage: string;
   hasSavedLog: boolean;
-  confirmDelete: boolean;
   isDirty: boolean;
   isSaving: boolean;
   isDeleting: boolean;
   onRequestDelete: () => void;
-  onCancelDelete: () => void;
-  onConfirmDelete: () => void;
 }
 
 export function DailyLogFormFooter({
   errorMessage,
   statusMessage,
   hasSavedLog,
-  confirmDelete,
   isDirty,
   isSaving,
   isDeleting,
   onRequestDelete,
-  onCancelDelete,
-  onConfirmDelete,
 }: DailyLogFormFooterProps) {
   return (
     <div className="flex flex-col-reverse gap-2.5 pt-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
@@ -165,35 +159,19 @@ export function DailyLogFormFooter({
             {statusMessage}
           </span>
         ) : hasSavedLog ? (
-          confirmDelete ? (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={isDeleting}
-                onClick={onConfirmDelete}
-                className="font-medium text-destructive hover:underline disabled:opacity-50"
-              >
-                {isDeleting ? "Deleting…" : "Confirm delete"}
-              </button>
-              <button
-                type="button"
-                disabled={isDeleting}
-                onClick={onCancelDelete}
-                className="text-muted-foreground hover:text-foreground"
-              >
-                Cancel
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={onRequestDelete}
-              className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-destructive"
-            >
+          <button
+            type="button"
+            disabled={isDeleting || isSaving}
+            onClick={onRequestDelete}
+            className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-destructive disabled:opacity-50"
+          >
+            {isDeleting ? (
+              <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+            ) : (
               <Trash2 className="h-3 w-3" aria-hidden="true" />
-              Delete
-            </button>
-          )
+            )}
+            {isDeleting ? "Deleting…" : "Delete"}
+          </button>
         ) : null}
       </div>
 

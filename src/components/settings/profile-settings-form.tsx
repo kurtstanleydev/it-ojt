@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { signOutWithTransition } from "@/lib/auth/auth-transition";
+import { confirmAction } from "@/lib/ui/confirm";
 import type { SavedTheme } from "@/lib/preferences/constants";
 import { switchThemeWithTransition } from "@/lib/preferences/theme-transition";
 import { buildMemberProfileHref } from "@/lib/profile/profile-links";
@@ -104,6 +105,14 @@ export function ProfileSettingsForm({
   }
 
   async function handleSignOut() {
+    const confirmed = await confirmAction({
+      title: "Sign out?",
+      description:
+        "You'll need to sign back in to log shifts or upload documentation.",
+      confirmLabel: "Sign out",
+      tone: "destructive",
+    });
+    if (!confirmed) return;
     setIsSigningOut(true);
     const ok = await signOutWithTransition(router);
     if (!ok) {

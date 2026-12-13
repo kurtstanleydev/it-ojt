@@ -18,6 +18,7 @@ import type {
   ReviewQueuePhotoItem,
 } from "@/lib/photos/review-service";
 import { cn } from "@/lib/utils";
+import { confirmAction } from "@/lib/ui/confirm";
 import type { PhotoApprovalStatus } from "@/types/database.types";
 
 interface ReviewQueueClientProps {
@@ -244,6 +245,16 @@ export function ReviewQueueClient({ initialData }: ReviewQueueClientProps) {
 
   async function handleApproveAllPending() {
     if (initialData.activeTab !== "pending" || visibleItems.length === 0) return;
+    const batchCount = Math.min(100, visibleItems.length);
+    if (batchCount > 1) {
+      const confirmed = await confirmAction({
+        title: `Approve all ${batchCount} pending photos?`,
+        description:
+          "Approved photos immediately appear in All Team, Reports, and active Share Links.",
+        confirmLabel: `Approve ${batchCount} photos`,
+      });
+      if (!confirmed) return;
+    }
     setIsApprovingAll(true);
     await submitDecision(
       visibleItems.slice(0, 100).map((item) => item.id),

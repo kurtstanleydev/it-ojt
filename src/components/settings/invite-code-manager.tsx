@@ -17,6 +17,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { formatExactManilaTime } from "@/components/feed/feed-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { confirmAction } from "@/lib/ui/confirm";
 import type { AdminInviteCodeStatus } from "@/lib/workspace/invite-code-service";
 import { cn } from "@/lib/utils";
 
@@ -107,6 +108,16 @@ export function InviteCodeManager({
     if (trimmed.length < 6) {
       setErrorMessage("Use at least 6 characters.");
       return;
+    }
+
+    if (status.hasCode) {
+      const confirmed = await confirmAction({
+        title: "Replace active invite code?",
+        description:
+          "The current invite code will stop working immediately for new signups.",
+        confirmLabel: "Replace code",
+      });
+      if (!confirmed) return;
     }
 
     setIsSaving(true);

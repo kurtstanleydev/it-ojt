@@ -19,6 +19,7 @@ import {
   type OjtDocumentItem,
 } from "@/lib/documents/constants";
 import { loadBrowserSupabaseClient } from "@/lib/supabase/lazy-client";
+import { confirmAction } from "@/lib/ui/confirm";
 import { cn } from "@/lib/utils";
 import type { OjtDocumentCategory } from "@/types/database.types";
 
@@ -163,16 +164,26 @@ export function OjtDocumentsCard({
     }
   }
 
-  async function handleDeleteDocument(docId: string) {
-    setBusyId(docId);
+  async function handleDeleteDocument(doc: OjtDocumentItem) {
+    const confirmed = await confirmAction({
+      title: "Delete PDF document?",
+      description:
+        "This file will be permanently removed from your OJT document vault.",
+      meta: `${doc.title} · ${doc.file_name}`,
+      confirmLabel: "Delete PDF",
+      tone: "destructive",
+    });
+    if (!confirmed) return;
+
+    setBusyId(doc.id);
     setErrorMessage("");
     try {
-      const res = await fetch(`/api/documents/${docId}`, { method: "DELETE" });
+      const res = await fetch(`/api/documents/${doc.id}`, { method: "DELETE" });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
         setErrorMessage(data.error ?? "Unable to delete document.");
       } else {
-        setDocuments((prev) => prev.filter((doc) => doc.id !== docId));
+        setDocuments((prev) => prev.filter((item) => item.id !== doc.id));
       }
     } catch {
       setErrorMessage("Network error deleting document.");
@@ -327,7 +338,7 @@ export function OjtDocumentsCard({
                         <button
                           type="button"
                           disabled={isBusy}
-                          onClick={() => void handleDeleteDocument(doc.id)}
+                          onClick={() => void handleDeleteDocument(doc)}
                           aria-label={`Delete ${doc.title}`}
                           className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-subtle hover:text-destructive disabled:opacity-50"
                         >

@@ -32,7 +32,11 @@ import {
   normalizeDayStatus,
 } from "@/lib/daily-log/constants";
 import { calculateRenderedHours, getCurrentManilaTimeHHmm } from "@/lib/time";
-import type { DailyLogSummaryItem } from "@/lib/timeline/grouping";
+import {
+  formatDayHeading,
+  type DailyLogSummaryItem,
+} from "@/lib/timeline/grouping";
+import { confirmAction } from "@/lib/ui/confirm";
 import type { DailyLogStatus } from "@/types/database.types";
 
 export interface SavedDailyLogValues {
@@ -110,7 +114,6 @@ export function DailyLogForm({
     dayStatus: initialStatus,
     summary: initialLog?.summary ?? "",
   }));
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
@@ -235,7 +238,6 @@ export function DailyLogForm({
     setIsSaving(true);
     setStatusMessage("");
     setErrorMessage("");
-    setConfirmDelete(false);
 
     const effectiveHours = isNonWorking ? 0 : Number(renderedHours || 0);
     const effectiveIn = isNonWorking ? null : timeIn || null;
@@ -297,6 +299,16 @@ export function DailyLogForm({
   }
 
   async function handleDeleteLog() {
+    const confirmed = await confirmAction({
+      title: "Delete daily log?",
+      description:
+        "Permanently removes this day's shift hours and summary from your DTR.",
+      meta: `${formatDayHeading(logDate)} · ${Number(savedSnapshot.renderedHours).toFixed(1)}h`,
+      confirmLabel: "Delete log",
+      tone: "destructive",
+    });
+    if (!confirmed) return;
+
     setIsDeleting(true);
     setErrorMessage("");
     setStatusMessage("");
@@ -313,7 +325,6 @@ export function DailyLogForm({
       clearDailyLogDraft(userId, logDate);
       const resetBreak = String(defaultBreakMinutes);
       setHasSavedLog(false);
-      setConfirmDelete(false);
       setTimeIn("");
       setTimeOut("");
       setBreakMinutes(resetBreak);
@@ -452,13 +463,10 @@ export function DailyLogForm({
         errorMessage={errorMessage}
         statusMessage={statusMessage}
         hasSavedLog={hasSavedLog}
-        confirmDelete={confirmDelete}
         isDirty={isDirty}
         isSaving={isSaving}
         isDeleting={isDeleting}
-        onRequestDelete={() => setConfirmDelete(true)}
-        onCancelDelete={() => setConfirmDelete(false)}
-        onConfirmDelete={() => void handleDeleteLog()}
+        onRequestDelete={() => void handleDeleteLog()}
       />
     </form>
   );

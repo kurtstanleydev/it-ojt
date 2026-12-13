@@ -11,6 +11,7 @@ import {
   formatDayHeading,
   type DailyLogSummaryItem,
 } from "@/lib/timeline/grouping";
+import { confirmAction } from "@/lib/ui/confirm";
 
 interface QuickLogTodayButtonProps {
   todayManila: string;
@@ -31,7 +32,10 @@ export function QuickLogTodayButton({
   const [isClocking, setIsClocking] = useState(false);
 
   const isClockedInOnly = Boolean(
-    todayLog && todayLog.time_in && !todayLog.time_out && Number(todayLog.rendered_hours) === 0,
+    todayLog &&
+      todayLog.time_in &&
+      !todayLog.time_out &&
+      Number(todayLog.rendered_hours) === 0,
   );
 
   useEffect(() => {
@@ -44,13 +48,73 @@ export function QuickLogTodayButton({
     }
   }, [isOpen]);
 
+  async function deleteTodayClockIn() {
+    setIsClocking(true);
+    try {
+      const res = await fetch(
+        `/api/daily-logs?date=${encodeURIComponent(todayManila)}`,
+        { method: "DELETE" },
+      );
+      if (res.ok) {
+        router.refresh();
+      }
+    } finally {
+      setIsClocking(false);
+    }
+  }
+
+  async function handleCancelClockIn() {
+    if (!todayLog?.time_in) return;
+    const confirmed = await confirmAction({
+      title: "Cancel today's clock-in?",
+      description:
+        "Removes your active clock-in so no shift is recorded for today.",
+      meta: `${formatDayHeading(todayManila)} · Clocked in at ${todayLog.time_in.slice(0, 5)} PHT`,
+      confirmLabel: "Cancel clock-in",
+      cancelLabel: "Keep clocked in",
+      tone: "destructive",
+    });
+    if (!confirmed) return;
+    await deleteTodayClockIn();
+  }
+
   async function handleQuickClockOut() {
     if (!todayLog?.time_in) return;
+    const timeInHHmm = todayLog.time_in.slice(0, 5);
+    const previewOutHHmm = getCurrentManilaTimeHHmm();
+
+    if (previewOutHHmm <= timeInHHmm) {
+      const shouldCancel = await confirmAction({
+        title: "Clocked in less than a minute ago",
+        description:
+          "Discard this clock-in instead of saving an empty 0.0h shift?",
+        meta: `${formatDayHeading(todayManila)} · Started at ${timeInHHmm} PHT`,
+        confirmLabel: "Cancel clock-in",
+        cancelLabel: "Stay clocked in",
+        tone: "destructive",
+      });
+      if (shouldCancel) {
+        await deleteTodayClockIn();
+      }
+      return;
+    }
+
+    const breakMins = todayLog.break_minutes ?? defaultBreakMinutes;
+    const previewHours = calculateRenderedHours(
+      timeInHHmm,
+      previewOutHHmm,
+      breakMins,
+    );
+    const confirmed = await confirmAction({
+      title: "Clock out for today?",
+      meta: `${timeInHHmm}–${previewOutHHmm} · ${previewHours.toFixed(1)}h (${breakMins}m break)`,
+      confirmLabel: "Clock out",
+    });
+    if (!confirmed) return;
+
     setIsClocking(true);
     try {
       const nowHHmm = getCurrentManilaTimeHHmm();
-      const timeInHHmm = todayLog.time_in.slice(0, 5);
-      const breakMins = todayLog.break_minutes ?? defaultBreakMinutes;
       const hours = calculateRenderedHours(timeInHHmm, nowHHmm, breakMins);
       const res = await fetch("/api/daily-logs", {
         method: "PUT",
@@ -74,6 +138,14 @@ export function QuickLogTodayButton({
   }
 
   async function handleQuickClockIn() {
+    const previewInHHmm = getCurrentManilaTimeHHmm();
+    const confirmed = await confirmAction({
+      title: "Clock in for today?",
+      meta: `${formatDayHeading(todayManila)} · Start at ${previewInHHmm} PHT`,
+      confirmLabel: "Clock in",
+    });
+    if (!confirmed) return;
+
     setIsClocking(true);
     try {
       const nowHHmm = getCurrentManilaTimeHHmm();
@@ -118,6 +190,18 @@ export function QuickLogTodayButton({
             Clock out · {todayLog.time_in.slice(0, 5)}
           </span>
         </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={isClocking}
+          onClick={() => void handleCancelClockIn()}
+          aria-label="Cancel clock-in"
+          title="Cancel clock-in"
+          className="h-9 w-9 shrink-0 px-0 text-muted-foreground hover:border-destructive/40 hover:text-destructive sm:h-8 sm:w-8"
+        >
+          <X className="h-3.5 w-3.5" aria-hidden="true" />
+        </Button>
       </div>
     );
   }
@@ -132,7 +216,10 @@ export function QuickLogTodayButton({
         className="h-9 shrink-0 sm:h-8"
       >
         <Link href={`/day/${todayManila}`}>
-          <Check className="h-3.5 w-3.5 text-status-success" aria-hidden="true" />
+          <Check
+            className="h-3.5 w-3.5 text-status-success"
+            aria-hidden="true"
+          />
           <span className="font-mono tabular-nums">
             Today · {todayRenderedHours.toFixed(1)}h
           </span>

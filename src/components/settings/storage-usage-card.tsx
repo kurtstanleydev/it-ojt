@@ -4,6 +4,7 @@ import { AlertCircle, Check, HardDrive, Loader2, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { confirmAction } from "@/lib/ui/confirm";
 import type { WorkspaceStorageUsage } from "@/lib/workspace/storage-usage";
 import { cn } from "@/lib/utils";
 
@@ -91,6 +92,17 @@ export function StorageUsageCard({ usage }: StorageUsageCardProps) {
   }
 
   async function handleConfirmPrune() {
+    const count = preview?.mediaCount ?? 0;
+    const confirmed = await confirmAction({
+      title: `Prune ${count} old feed photo${count === 1 ? "" : "s"}?`,
+      description:
+        "Permanently deletes feed photos older than the selected window. Post text and official OJT documentation stay untouched.",
+      meta: `>${selectedDays} days · ${count} photo${count === 1 ? "" : "s"} (~${formatBytes(preview?.estimatedBytes ?? 0)})`,
+      confirmLabel: `Prune ${count}`,
+      tone: "destructive",
+    });
+    if (!confirmed) return;
+
     setIsPruning(true);
     setErrorMessage("");
     setStatusMessage("");

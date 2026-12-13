@@ -21,6 +21,7 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { signOutWithTransition } from "@/lib/auth/auth-transition";
+import { confirmAction } from "@/lib/ui/confirm";
 import { triggerWorkspaceTutorial } from "@/lib/preferences/client";
 import { switchThemeWithTransition } from "@/lib/preferences/theme-transition";
 import { buildMemberProfileHref } from "@/lib/profile/profile-links";
@@ -170,6 +171,14 @@ export function MobileSettingsHub({
   }
 
   async function handleSignOut() {
+    const confirmed = await confirmAction({
+      title: "Sign out?",
+      description:
+        "You'll need to sign back in to log shifts or upload documentation.",
+      confirmLabel: "Sign out",
+      tone: "destructive",
+    });
+    if (!confirmed) return;
     setIsSigningOut(true);
     const ok = await signOutWithTransition(router);
     if (!ok) {

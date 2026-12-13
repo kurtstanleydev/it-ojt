@@ -15,6 +15,7 @@ import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { groupFeedCommentsIntoThreads } from "@/lib/feed/comment-threads";
 import type { FeedCommentItem } from "@/lib/feed/feed-types";
 import type { ProfileReturnSource } from "@/lib/profile/profile-links";
+import { confirmAction } from "@/lib/ui/confirm";
 
 const INITIAL_VISIBLE_THREADS = 3;
 
@@ -267,6 +268,19 @@ export function FeedCommentsSection({
   }
 
   async function handleDeleteComment(commentId: string) {
+    const hasChildReplies = comments.some(
+      (c) => c.parent_comment_id === commentId,
+    );
+    const confirmed = await confirmAction({
+      title: "Delete comment?",
+      description: hasChildReplies
+        ? "Deleting this comment will also permanently remove its replies."
+        : "This comment will be permanently removed.",
+      confirmLabel: "Delete",
+      tone: "destructive",
+    });
+    if (!confirmed) return;
+
     setDeletingCommentId(commentId);
     onError("");
     try {
