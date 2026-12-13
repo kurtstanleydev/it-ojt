@@ -961,3 +961,65 @@ export function createChalkboardTexture(
     { anisotropy },
   );
 }
+
+export function createStudioCarpetTexture(
+  three: typeof THREE,
+  baseHex: string,
+  borderHex: string,
+  stripeHex: string,
+  anisotropy = 4,
+): THREE.CanvasTexture {
+  return makeCanvasTexture(
+    three,
+    256,
+    128,
+    (ctx) => {
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, 256, 128);
+      ctx.fillStyle = stripeHex;
+      for (let y = 8; y < 120; y += 8) {
+        ctx.fillRect(8, y, 240, 2);
+      }
+      ctx.strokeStyle = borderHex;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, 248, 120);
+      ctx.strokeStyle = "rgba(255,255,255,0.22)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(12, 12, 232, 104);
+    },
+    { anisotropy },
+  );
+}
+
+export function createDeskNameplateTexture(
+  three: typeof THREE,
+  stationNum: string,
+  label: string,
+  accentHex: string,
+): THREE.CanvasTexture {
+  return makeCanvasTexture(
+    three,
+    160,
+    56,
+    (ctx) => {
+      ctx.fillStyle = "#FFFDF9";
+      ctx.fillRect(0, 0, 160, 56);
+      ctx.fillStyle = accentHex;
+      ctx.fillRect(0, 0, 46, 56);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "800 20px ui-monospace, SFMono-Regular, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(stationNum, 23, 29);
+      ctx.fillStyle = "#1E293B";
+      ctx.font = "800 19px ui-sans-serif, system-ui, sans-serif";
+      ctx.textAlign = "left";
+      const safe = label.trim().slice(0, 9).toUpperCase();
+      ctx.fillText(safe || "OPEN", 56, 29);
+      ctx.strokeStyle = "#CBD5E1";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(1.5, 1.5, 157, 53);
+    },
+    { mipmaps: false },
+  );
+}

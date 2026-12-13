@@ -16,6 +16,8 @@ import {
   resolveInteriorMovement,
   SHOP_INTERIOR_BOUNDS,
   SPRINT_MULTIPLIER,
+  STUDIO_LOUNGE_SEAT,
+  STUDIO_LOUNGE_UNSEAT,
   WALK_SPEED,
   WALL_THICKNESS,
   WALL_TOP,
@@ -1011,8 +1013,8 @@ export function startThreeOfficeEngine(options: {
       return;
     }
     if (selfAvatar.sittingSpot === "lounge") {
-      selfAvatar.x = 1278;
-      selfAvatar.y = 496;
+      selfAvatar.x = STUDIO_LOUNGE_UNSEAT.x;
+      selfAvatar.y = STUDIO_LOUNGE_UNSEAT.y;
       setSitting(null, null);
       return;
     }
@@ -1331,8 +1333,8 @@ export function startThreeOfficeEngine(options: {
         unseatOutdoorPlayer();
         return;
       }
-      selfAvatar.x = 1278;
-      selfAvatar.y = 478;
+      selfAvatar.x = STUDIO_LOUNGE_SEAT.x;
+      selfAvatar.y = STUDIO_LOUNGE_SEAT.y;
       selfAvatar.yaw = 0;
       selfAvatar.facing = "down";
       setSitting(null, "lounge");

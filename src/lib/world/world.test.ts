@@ -78,6 +78,7 @@ import {
   SHOP_INTERIOR_BOUNDS,
   SHOP_INTERIOR_WORLD_BOUNDS,
   STARSBAK_INTERIOR_BOUNDS,
+  STUDIO_LOUNGE_UNSEAT,
   toInteriorWorldBounds,
   WORLD_ZONES,
 } from "@/lib/world/layout";
@@ -792,5 +793,41 @@ describe("world Manila sky phases", () => {
     expect(jabPass.x).toBeCloseTo(340, 1);
     const sbPass = resolveAvatarMovement(1460, 1040, 120, 0, grid);
     expect(sbPass.x).toBeCloseTo(1580, 1);
+  });
+
+  it("organizes the 7-OJT studio symmetrically with clear entrance, cross-aisle, north promenade, and lounge paths", () => {
+    const sevenTeam = Array.from({ length: 7 }, (_, i) => makeMember(`ojt${i + 1}`, (i + 1) * 60));
+    const desks = buildDeskSlots(sevenTeam);
+    expect(desks).toHaveLength(7);
+
+    // North Engineering Row (3 desks) & Front Twin Pods (2 West + 2 East) are bilaterally symmetric around x = 876
+    const northCenters = desks.slice(0, 3).map((d) => d.seatX);
+    const frontCenters = desks.slice(3, 7).map((d) => d.seatX);
+    expect((northCenters[0]! + northCenters[2]!) / 2).toBe(876);
+    expect(northCenters[1]).toBe(876);
+    expect((frontCenters[0]! + frontCenters[3]!) / 2).toBe(876);
+    expect((frontCenters[1]! + frontCenters[2]!) / 2).toBe(876);
+
+    const grid = buildWorldHitboxGrid(desks);
+
+    // Central Entrance Promenade from South Doorway (x=876, y=575) walks straight between Twin Pods to Mid-Aisle (y=316)
+    const entryWalk = resolveAvatarMovement(876, 575, 0, -259, grid);
+    expect(entryWalk.x).toBeCloseTo(876, 1);
+    expect(entryWalk.y).toBeCloseTo(316, 1);
+
+    // Mid-Studio Cross-Aisle from West Standup Corner (x=460, y=316) all the way to Server Ops Corridor (x=1280, y=316)
+    const crossAisle = resolveAvatarMovement(460, 316, 820, 0, grid);
+    expect(crossAisle.x).toBeCloseTo(1280, 1);
+    expect(crossAisle.y).toBeCloseTo(316, 1);
+
+    // North Wall Promenade from Corkboard (702, 146) to Expedition Map (1056, 146) is clear
+    const northPromenade = resolveAvatarMovement(702, 146, 354, 0, grid);
+    expect(northPromenade.x).toBeCloseTo(1056, 1);
+    expect(northPromenade.y).toBeCloseTo(146, 1);
+
+    // Break Lounge unseat point is collision-free between the sofa and coffee table
+    expect(
+      grid.overlapsCircle(STUDIO_LOUNGE_UNSEAT.x, STUDIO_LOUNGE_UNSEAT.y, AVATAR_RADIUS),
+    ).toBe(false);
   });
 });

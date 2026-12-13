@@ -1,8 +1,11 @@
 import type * as THREE from "three";
-import { OFFICE_FLOOR_Y } from "@/lib/world/layout";
+import { getMemberAccentColor, OFFICE_FLOOR_Y } from "@/lib/world/layout";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
-import { createCodeScreenTexture } from "@/lib/world/three-textures";
-import { createHitProxyKit } from "@/lib/world/three-utils";
+import {
+  createCodeScreenTexture,
+  createDeskNameplateTexture,
+} from "@/lib/world/three-textures";
+import { createHitProxyKit, makeFaceBox } from "@/lib/world/three-utils";
 import type {
   WorldDeskSlot,
   WorldMemberSnapshot,
@@ -29,6 +32,7 @@ export function buildThreeDesks(
   const trophies: THREE.Object3D[] = [];
   const highlightRings = new Map<string, THREE.Mesh>();
   const screenMeshesByMember = new Map<string, THREE.Mesh[]>();
+  const statusBarByMember = new Map<string, THREE.Mesh>();
   const balancedDetailGroup = new three.Group();
   const highDetailGroup = new three.Group();
   parent.add(balancedDetailGroup, highDetailGroup);
@@ -79,10 +83,22 @@ export function buildThreeDesks(
     map: createCodeScreenTexture(three, "done"),
   });
   const screenOffMat = new three.MeshLambertMaterial({ color: "#1E293B" });
+  const acousticFeltMat = new three.MeshLambertMaterial({ color: "#52796F" });
+  const clipBrassMat = new three.MeshStandardMaterial({
+    color: "#EAB308",
+    metalness: 0.65,
+    roughness: 0.3,
+  });
+  const statusActiveMat = new three.MeshBasicMaterial({ color: "#22C55E" });
+  const statusDoneMat = new three.MeshBasicMaterial({ color: "#38BDF8" });
+  const statusOffMat = new three.MeshLambertMaterial({ color: "#64748B" });
 
   // Shared detailed workstation geometries!
   const topGeo = new three.BoxGeometry(2.76, 0.085, 1.26);
   const apronGeo = new three.BoxGeometry(2.58, 0.06, 1.08);
+  const privacyPanelGeo = new three.BoxGeometry(2.68, 0.38, 0.048);
+  const privacyClipGeo = new three.BoxGeometry(0.08, 0.09, 0.09);
+  const statusBarGeo = new three.BoxGeometry(0.68, 0.028, 0.022);
   const legGeo = new three.CylinderGeometry(0.052, 0.038, 0.73, 10);
   const legCrossGeo = new three.BoxGeometry(0.05, 0.05, 1.0);
   const cableTrayGeo = new three.BoxGeometry(2.1, 0.1, 0.14);
@@ -153,6 +169,48 @@ export function buildThreeDesks(
     const apron = new three.Mesh(apronGeo, oakTrimMat);
     apron.position.y = 0.7;
     group.add(apron);
+
+    // Sleek rear acoustic felt privacy/cable divider + brass desk clips
+    const privacyPanel = new three.Mesh(privacyPanelGeo, acousticFeltMat);
+    privacyPanel.position.set(0, 0.96, -0.605);
+    privacyPanel.castShadow = true;
+    group.add(privacyPanel);
+    for (const clipX of [-0.9, 0.9]) {
+      const clip = new three.Mesh(privacyClipGeo, clipBrassMat);
+      clip.position.set(clipX, 0.79, -0.605);
+      group.add(clip);
+    }
+
+    // Live shift-status accent strip on front-left desk apron + numbered station nameplate
+    const initStatusMat =
+      member?.shiftStatus === "clocked_in"
+        ? statusActiveMat
+        : member?.shiftStatus === "completed"
+          ? statusDoneMat
+          : statusOffMat;
+    const statusBar = new three.Mesh(statusBarGeo, initStatusMat);
+    statusBar.position.set(-0.82, 0.765, 0.635);
+    group.add(statusBar);
+
+    const stationNum = String(desk.index + 1).padStart(2, "0");
+    const plateTex = createDeskNameplateTexture(
+      three,
+      stationNum,
+      member ? member.firstName : "OPEN",
+      member ? getMemberAccentColor(member.id) : "#64748B",
+    );
+    const nameplate = makeFaceBox(
+      three,
+      0.52,
+      0.16,
+      0.05,
+      new three.MeshLambertMaterial({ map: plateTex }),
+      oakTrimMat,
+      4,
+    );
+    nameplate.position.set(0.88, 0.875, 0.49);
+    nameplate.rotation.x = -0.22;
+    group.add(nameplate);
 
     for (const [lx, lz, tilt] of legOffsets) {
       const leg = new three.Mesh(legGeo, legMat);
@@ -368,6 +426,7 @@ export function buildThreeDesks(
 
     if (member) {
       screenMeshesByMember.set(member.id, deskScreens);
+      statusBarByMember.set(member.id, statusBar);
       const ring = new three.Mesh(
         ringGeo,
         new three.MeshBasicMaterial({
@@ -402,16 +461,62 @@ export function buildThreeDesks(
     parent.add(group);
   }
 
+  // Twin-Pod Shared Oak Cable-Spine & Planter Bridges joining Front West (#04/#05) & East (#06/#07) Pods
+  const bridgePairs: ReadonlyArray<[number, number]> = [
+    [3, 4],
+    [5, 6],
+  ];
+  const bridgeBodyGeo = new three.BoxGeometry(0.34, 0.74, 1.18);
+  const bridgeTopGeo = new three.BoxGeometry(0.38, 0.06, 1.24);
+  const planterBoxGeo = new three.BoxGeometry(0.28, 0.16, 0.84);
+  const bladeGeo = new three.ConeGeometry(0.045, 0.28, 5);
+  for (const [iA, iB] of bridgePairs) {
+    const dA = desks[iA];
+    const dB = desks[iB];
+    if (!dA || !dB) continue;
+    const midX = to3dX((dA.x + dA.w + dB.x) * 0.5);
+    const midZ = to3dZ(dA.y + dA.h * 0.5);
+    const bridge = new three.Group();
+    bridge.position.set(midX, OFFICE_FLOOR_Y, midZ);
+    const body = new three.Mesh(bridgeBodyGeo, oakTrimMat);
+    body.position.y = 0.37;
+    body.castShadow = true;
+    bridge.add(body);
+    const cap = new three.Mesh(bridgeTopGeo, oakMat);
+    cap.position.y = 0.77;
+    bridge.add(cap);
+    const box = new three.Mesh(planterBoxGeo, bezelMat);
+    box.position.y = 0.88;
+    bridge.add(box);
+    for (let b = -2; b <= 2; b += 1) {
+      const blade = new three.Mesh(bladeGeo, b % 2 === 0 ? plantMat : plantDarkMat);
+      blade.position.set((b % 2) * 0.04, 1.07, b * 0.15);
+      blade.rotation.z = b * 0.06;
+      bridge.add(blade);
+    }
+    parent.add(bridge);
+  }
+
   function updateDeskStatus(memberId: string, shiftStatus: WorldShiftStatus) {
     const meshes = screenMeshesByMember.get(memberId);
-    if (!meshes) return;
-    const mat =
-      shiftStatus === "clocked_in"
-        ? screenClockedInMat
-        : shiftStatus === "completed"
-          ? screenDoneMat
-          : screenOffMat;
-    for (const m of meshes) m.material = mat;
+    if (meshes) {
+      const mat =
+        shiftStatus === "clocked_in"
+          ? screenClockedInMat
+          : shiftStatus === "completed"
+            ? screenDoneMat
+            : screenOffMat;
+      for (const m of meshes) m.material = mat;
+    }
+    const bar = statusBarByMember.get(memberId);
+    if (bar) {
+      bar.material =
+        shiftStatus === "clocked_in"
+          ? statusActiveMat
+          : shiftStatus === "completed"
+            ? statusDoneMat
+            : statusOffMat;
+    }
   }
 
   return {

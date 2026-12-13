@@ -44,7 +44,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   );
   const initialSpawn = useMemo(() => {
     const myDesk = buildDeskSlots(initialData.members).find((d) => d.memberId === initialData.currentUserId);
-    return myDesk ? { x: myDesk.interactX, y: myDesk.interactY } : { x: 900, y: 290 };
+    return myDesk ? { x: myDesk.interactX, y: myDesk.interactY } : { x: 876, y: 472 };
   }, [initialData.members, initialData.currentUserId]);
 
   const [skyMood, setSkyMood] = useState<WorldSkyMood>("live");

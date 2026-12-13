@@ -210,28 +210,31 @@ export function computeDeskTier(
   return 0;
 }
 
+export const STUDIO_LOUNGE_SEAT = { x: 1304, y: 478 } as const;
+export const STUDIO_LOUNGE_UNSEAT = { x: 1304, y: 516 } as const;
+
 export const WORLD_ZONES: readonly WorldInteractZone[] = [
   // Inside OJT Studio Cottage
   {
     id: "corkboard",
     label: "Team Corkboard",
     shortHint: "Team Feed Updates",
-    rect: { x: 638, y: 18, w: 148, h: 74 },
-    interactPoint: { x: 712, y: 138 },
+    rect: { x: 628, y: 18, w: 148, h: 74 },
+    interactPoint: { x: 702, y: 146 },
   },
   {
     id: "whiteboard",
     label: "Standup & Reflection",
     shortHint: "Daily Standup & Weekly Log",
-    rect: { x: 382, y: 184, w: 48, h: 128 },
-    interactPoint: { x: 454, y: 248 },
+    rect: { x: 382, y: 172, w: 48, h: 130 },
+    interactPoint: { x: 458, y: 237 },
   },
   {
     id: "expedition",
     label: "486h Expedition Map",
     shortHint: "Team Journey",
-    rect: { x: 966, y: 18, w: 176, h: 74 },
-    interactPoint: { x: 1054, y: 138 },
+    rect: { x: 968, y: 18, w: 176, h: 74 },
+    interactPoint: { x: 1056, y: 146 },
   },
   {
     id: "mailbox",
@@ -244,22 +247,22 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
     id: "server-rack",
     label: "Server Room",
     shortHint: "Live Telemetry",
-    rect: { x: 1222, y: 120, w: 164, h: 126 },
-    interactPoint: { x: 1192, y: 188 },
+    rect: { x: 1224, y: 114, w: 190, h: 148 },
+    interactPoint: { x: 1318, y: 290 },
   },
   {
     id: "coffee-bar",
     label: "Office Pantry",
     shortHint: "Brew Espresso",
-    rect: { x: 418, y: 454, w: 186, h: 114 },
-    interactPoint: { x: 528, y: 456 },
+    rect: { x: 386, y: 476, w: 214, h: 112 },
+    interactPoint: { x: 496, y: 496 },
   },
   {
     id: "lounge",
     label: "Break Lounge",
     shortHint: "Sit & Chill",
-    rect: { x: 1184, y: 438, w: 196, h: 130 },
-    interactPoint: { x: 1278, y: 496 },
+    rect: { x: 1214, y: 454, w: 194, h: 130 },
+    interactPoint: { x: STUDIO_LOUNGE_UNSEAT.x, y: STUDIO_LOUNGE_UNSEAT.y },
   },
   // Central Island Plaza & Park
   {
@@ -307,20 +310,25 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
   },
 ];
 
-// Up to 12 cozy workstation coordinates inside the OJT Cottage Studio
+// Organized 7-OJT studio formation (3-desk North Engineering Row + symmetric 2+2 Front Squad
+// Pods flanking a 108px central entrance promenade) plus 5 clean growth slots (#08-#12).
 const DESK_POSITIONS: ReadonlyArray<{ x: number; y: number }> = [
-  { x: 504, y: 184 },
-  { x: 674, y: 184 },
-  { x: 844, y: 184 },
-  { x: 1014, y: 184 },
-  { x: 504, y: 318 },
-  { x: 674, y: 318 },
-  { x: 844, y: 318 },
-  { x: 1014, y: 318 },
-  { x: 674, y: 454 },
-  { x: 844, y: 454 },
-  { x: 1014, y: 454 },
-  { x: 1222, y: 308 },
+  // North Engineering Row (3 stations aligned with Corkboard, Center Window & Expedition Map)
+  { x: 651, y: 196 },
+  { x: 819, y: 196 },
+  { x: 987, y: 196 },
+  // Front West Squad Pod (paired stations #04 & #05)
+  { x: 576, y: 338 },
+  { x: 708, y: 338 },
+  // Front East Squad Pod (paired stations #06 & #07)
+  { x: 930, y: 338 },
+  { x: 1062, y: 338 },
+  // Growth expansion slots (#08-#12) if team exceeds 7 interns
+  { x: 502, y: 196 },
+  { x: 640, y: 468 },
+  { x: 1006, y: 468 },
+  { x: 1212, y: 338 },
+  { x: 432, y: 338 },
 ];
 
 export const DESK_W = 114;
@@ -371,17 +379,19 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     aabbFromRect(OFFICE_RIGHT - 2, OFFICE_TOP, 16, OFFICE_BOTTOM - OFFICE_TOP),
     aabbFromRect(OFFICE_LEFT, OFFICE_BOTTOM - 6, 420, 16),
     aabbFromRect(1000, OFFICE_BOTTOM - 6, OFFICE_RIGHT - 1000, 16),
-    // Interior studio furniture (Server Room, Bookshelf, Pantry, Break Lounge, Plants, Umbrella Stand)
-    aabbFromRect(1218, 118, 174, 136),
-    aabbFromRect(382, 364, 26, 64),
-    aabbFromRect(422, 480, 174, 70),
-    aabbFromRect(1204, 446, 148, 16),
-    aabbFromRect(1227, 522, 102, 36),
-    circleHitbox(1368, 460, 11),
-    circleHitbox(428, 158, 12),
-    circleHitbox(1378, 392, 12),
-    circleHitbox(1162, 526, 12),
-    circleHitbox(1036, 581, 9),
+    // Interior studio furniture (Server Room, Bookshelf, L-Shaped Pantry, Print Credenza, Break Lounge, Plants, Umbrella Stand)
+    aabbFromRect(1224, 114, 190, 148),
+    aabbFromRect(384, 342, 26, 64),
+    aabbFromRect(384, 476, 60, 112),
+    aabbFromRect(444, 530, 156, 58),
+    aabbFromRect(1354, 304, 58, 92),
+    aabbFromRect(1230, 454, 148, 38),
+    aabbFromRect(1254, 540, 100, 32),
+    circleHitbox(1394, 468, 10),
+    circleHitbox(414, 142, 12),
+    circleHitbox(1386, 418, 12),
+    circleHitbox(1184, 562, 12),
+    circleHitbox(778, 574, 9),
     // Studio Porch Signboard, Studio Mailbox & White Garden Picket Fences
     aabbFromCenter(744, 615, 70, 12),
     circleHitbox(1042, 634, 14),
