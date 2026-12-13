@@ -1,5 +1,5 @@
 import {
-  clampBasketballValue,
+  canTriggerDunk,
   computeContestLevel,
   computeReleaseWindow,
   finishBasketballMatch,
@@ -10,12 +10,14 @@ import {
   type BasketballSimState,
 } from "@/lib/world/basketball/kuroko-sim-step";
 import {
-  BASKETBALL_COURT_SPOTS,
   BASKETBALL_MATCH_DURATION_SEC,
   BASKETBALL_ZONE_DURATION_SEC,
+  classifyCourtPosition,
+  COURT_RIM_DZ,
   KUROKO_STYLES,
 } from "@/lib/world/basketball/kuroko-styles";
 import type {
+  BasketballMoveInput,
   BasketballShotLaunch,
   KurokoShotKind,
   KurokoStyleId,
@@ -23,6 +25,7 @@ import type {
 import type { BasketballSfxKind } from "@/lib/world/sfx-basketball";
 
 export {
+  canTriggerDunk,
   computeContestLevel,
   computeReleaseWindow,
   finishBasketballMatch,
@@ -42,29 +45,42 @@ export function createBasketballMatchState(
   styleId: KurokoStyleId = "kuroko",
   seed = 4862026,
 ): BasketballSimState {
-  const startSpot = BASKETBALL_COURT_SPOTS[2]!;
   return {
     styleId,
     started: false,
     done: false,
     timeLeft: BASKETBALL_MATCH_DURATION_SEC,
-    spotIndex: 2,
-    playerDx: startSpot.dx,
-    playerDz: startSpot.dz,
-    defenderSpot: 2,
+    playerDx: 0,
+    playerDz: 1.15,
+    playerVx: 0,
+    playerVz: 0,
+    facingYaw: Math.PI,
+    dribbleHand: 1,
+    isSprinting: false,
+    stamina: 100,
+    dribbleStepAcc: 0,
+    lastMoveX: 0,
+    lastMoveZ: 0,
     defenderDx: 0,
-    defenderDz: -1.15,
+    defenderDz: -0.05,
+    defenderVx: 0,
+    defenderVz: 0,
     defenderStunSec: 0,
     defenderContestFlash: 0,
     crossoverCooldown: 0,
     crossoverTimer: 0,
     crossoverDir: 0,
+    crossoverBurstVx: 0,
+    crossoverBurstVz: 0,
     charging: false,
     meter: 0,
     meterDir: 1,
     shotLockSec: 0,
-    shotLockDur: 0.9,
+    shotLockDur: 0.85,
     activeReleaseKind: "dribble",
+    lastReleaseGrade: null,
+    releaseGradeTimer: 0,
+    greenFlashSec: 0,
     score: 0,
     streak: 0,
     bestStreak: 0,
@@ -79,7 +95,8 @@ export function createBasketballMatchState(
     shotSeq: 0,
     ankleBreakSeq: 0,
     zoneEnterSeq: 0,
-    feedback: "Hold SPACE to shoot · A/D move · Q crossover",
+    dunkImpactSeq: 0,
+    feedback: "",
     feedbackTone: "neutral",
     bannerText: null,
     bannerTimer: 0,
@@ -98,70 +115,48 @@ export function selectBasketballStyle(
   state.feedbackTone = "neutral";
 }
 
-export function moveBasketballSpot(
-  state: BasketballSimState,
-  delta: -1 | 1,
-): BasketballActionOutcome {
-  if (state.done || state.charging || state.shotLockSec > 0) return {};
-  const next = clampBasketballValue(
-    state.spotIndex + delta,
-    0,
-    BASKETBALL_COURT_SPOTS.length - 1,
-  );
-  if (next === state.spotIndex) return {};
-  state.started = true;
-  state.spotIndex = next;
-  return { sfx: "dribble" };
-}
-
-export function jumpToBasketballSpot(
-  state: BasketballSimState,
-  spotIndex: number,
-): BasketballActionOutcome {
-  if (state.done || state.charging || state.shotLockSec > 0) return {};
-  const clamped = clampBasketballValue(
-    Math.round(spotIndex),
-    0,
-    BASKETBALL_COURT_SPOTS.length - 1,
-  );
-  if (clamped === state.spotIndex) return {};
-  state.started = true;
-  state.spotIndex = clamped;
-  return { sfx: "dribble" };
-}
-
 export function triggerBasketballCrossover(
   state: BasketballSimState,
+  input?: BasketballMoveInput,
 ): BasketballActionOutcome {
   if (state.done || state.charging || state.shotLockSec > 0 || state.crossoverCooldown > 0) {
     return {};
   }
   state.started = true;
   const spec = KUROKO_STYLES[state.styleId];
-  const preferDir: -1 | 1 =
-    state.spotIndex === 0
-      ? 1
-      : state.spotIndex === BASKETBALL_COURT_SPOTS.length - 1
-        ? -1
-        : state.defenderSpot >= state.spotIndex
-          ? -1
-          : 1;
-  const prevDist = Math.abs(state.defenderSpot - state.spotIndex);
-  state.spotIndex = clampBasketballValue(
-    state.spotIndex + preferDir,
-    0,
-    BASKETBALL_COURT_SPOTS.length - 1,
-  );
-  state.crossoverDir = preferDir;
-  state.crossoverTimer = 0.44;
-  state.crossoverCooldown = state.inZone ? 0.65 : 1.15;
 
+  let dirX = input?.moveX ?? state.lastMoveX;
+  let dirZ = input?.moveZ ?? state.lastMoveZ;
+  const mag = Math.hypot(dirX, dirZ);
+
+  if (mag < 0.2) {
+    // Default juke bursts laterally away from defender + slightly downhill
+    dirX = state.defenderDx >= state.playerDx ? -1 : 1;
+    dirZ = state.styleId === "midorima" ? 0.35 : -0.45;
+  } else {
+    dirX /= mag;
+    dirZ /= mag;
+  }
+
+  const burstSpeed = (state.inZone ? 6.8 : 5.5) * spec.speedMult;
+  state.crossoverBurstVx = dirX * burstSpeed;
+  state.crossoverBurstVz = dirZ * burstSpeed;
+  state.crossoverDir = dirX < -0.15 ? -1 : dirX > 0.15 ? 1 : (state.dribbleHand === 1 ? -1 : 1);
+  state.dribbleHand = state.dribbleHand === 1 ? -1 : 1;
+  state.crossoverTimer = 0.36;
+  state.crossoverCooldown = state.inZone ? 0.55 : 0.95;
+  state.stamina = Math.max(0, state.stamina - (state.inZone ? 6 : 16));
+
+  const distToDef = Math.hypot(
+    state.defenderDx - state.playerDx,
+    state.defenderDz - state.playerDz,
+  );
   const didBreakAnkles =
     state.defenderStunSec <= 0 &&
-    (prevDist <= spec.ankleBreakReach || state.styleId === "akashi" || state.inZone);
+    (distToDef <= spec.ankleBreakMeters || state.styleId === "akashi" || state.inZone);
 
   if (didBreakAnkles) {
-    state.defenderStunSec = state.styleId === "akashi" ? 3.1 : 2.5;
+    state.defenderStunSec = state.styleId === "akashi" ? 3.1 : 2.4;
     state.ankleBreaks += 1;
     state.ankleBreakSeq += 1;
     if (!state.inZone) {
@@ -169,18 +164,18 @@ export function triggerBasketballCrossover(
     }
     const label =
       state.styleId === "kuroko"
-        ? "VANISHING DRIVE!"
+        ? "VANISHING DRIVE"
         : state.styleId === "akashi"
-          ? "ANKLE BREAKER! BOW DOWN!"
-          : `${spec.crossoverName.toUpperCase()}! ANKLE BREAKER!`;
-    state.feedback = `${spec.crossoverName} · Wide open!`;
+          ? "ANKLE BREAKER"
+          : `${spec.crossoverName.toUpperCase()} · ANKLE BREAKER`;
+    state.feedback = `${spec.crossoverName} · Wide open`;
     state.feedbackTone = "gold";
     state.bannerText = label;
-    state.bannerTimer = 1.4;
+    state.bannerTimer = 1.25;
     return { sfx: "ankle-break", callout: label };
   }
 
-  state.feedback = `${spec.crossoverName}!`;
+  state.feedback = spec.crossoverName;
   state.feedbackTone = "good";
   return { sfx: "crossover" };
 }
@@ -191,8 +186,9 @@ export function startBasketballCharge(
   if (state.done || state.charging || state.shotLockSec > 0) return {};
   state.started = true;
   state.charging = true;
-  state.meter = 0.06;
+  state.meter = 0.08;
   state.meterDir = 1;
+  state.facingYaw = Math.atan2(-state.playerDx, COURT_RIM_DZ - state.playerDz);
   return { sfx: "charge" };
 }
 
@@ -204,31 +200,32 @@ export function activateBasketballZone(
   state.started = true;
   state.inZone = true;
   state.zoneGauge = 100;
+  state.stamina = 100;
   state.zoneTimeLeft = BASKETBALL_ZONE_DURATION_SEC;
   state.zonesEntered += 1;
   state.zoneEnterSeq += 1;
   state.defenderStunSec = Math.max(state.defenderStunSec, 2.2);
-  state.feedback = `THE ZONE ACTIVE · ${spec.signatureName} unlocked!`;
+  state.feedback = `THE ZONE · ${spec.signatureName}`;
   state.feedbackTone = "zone";
   state.bannerText = spec.zoneCallout;
-  state.bannerTimer = 2.0;
+  state.bannerTimer = 1.75;
   return { sfx: "zone-enter", callout: spec.zoneCallout };
 }
 
 function resolveShotKind(
   state: BasketballSimState,
-  spotIsPaint: boolean,
+  isDunk: boolean,
+  isPullingBack: boolean,
+  isThree: boolean,
   perfect: boolean,
 ): KurokoShotKind {
-  const spec = KUROKO_STYLES[state.styleId];
+  if (isDunk) return "meteor-jam";
+  if (state.styleId === "aomine" || isPullingBack) return "formless";
+  if (state.styleId === "midorima" && (isThree || state.inZone)) return "high-arc";
   if (state.inZone || perfect) {
-    if (state.styleId === "kagami") return "meteor-jam";
-    if (state.styleId === "midorima") return spotIsPaint && !state.inZone ? "standard" : "high-arc";
-    return spec.shotKind;
+    const spec = KUROKO_STYLES[state.styleId];
+    return spec.shotKind === "meteor-jam" ? "standard" : spec.shotKind;
   }
-  if (state.styleId === "kagami" && spotIsPaint) return "meteor-jam";
-  if (state.styleId === "midorima" && !spotIsPaint) return "high-arc";
-  if (state.styleId === "aomine") return "formless";
   return "standard";
 }
 
@@ -239,7 +236,9 @@ export function releaseBasketballShot(
   state.charging = false;
 
   const spec = KUROKO_STYLES[state.styleId];
-  const spot = BASKETBALL_COURT_SPOTS[state.spotIndex]!;
+  const zone = classifyCourtPosition(state.playerDx, state.playerDz);
+  const isDunk = canTriggerDunk(state);
+  const isPullingBack = state.lastMoveZ > 0.35 && !isDunk;
   const win = computeReleaseWindow(state);
   const inPerfect = state.meter >= win.perfectMin && state.meter <= win.perfectMax;
   const inSweet = state.meter >= win.sweetMin && state.meter <= win.sweetMax;
@@ -247,32 +246,38 @@ export function releaseBasketballShot(
   let made: boolean;
   if (inPerfect) {
     made = true;
+    state.lastReleaseGrade = "GREEN";
   } else if (inSweet) {
-    const baseMake = state.inZone || state.styleId === "aomine" ? 1 : 0.94 - win.contestLevel * 0.24;
+    const baseMake = state.inZone || state.styleId === "aomine" || isDunk
+      ? 1
+      : 0.95 - win.contestLevel * 0.26;
     made = nextRand(state) <= baseMake;
+    state.lastReleaseGrade = "GOOD";
   } else {
     const missDist = Math.min(
       Math.abs(state.meter - win.sweetMin),
       Math.abs(state.meter - win.sweetMax),
     );
-    const luckyChance = Math.max(0.05, 0.26 - missDist * 0.65 - win.contestLevel * 0.14);
+    const luckyChance = Math.max(0.05, 0.25 - missDist * 0.65 - win.contestLevel * 0.14);
     made = nextRand(state) <= luckyChance;
+    state.lastReleaseGrade = state.meter < win.sweetMin ? "EARLY" : "LATE";
   }
+  state.releaseGradeTimer = 0.95;
 
-  const shotKind = resolveShotKind(state, spot.isPaint, inPerfect);
+  const shotKind = resolveShotKind(state, isDunk, isPullingBack, zone.basePoints === 3, inPerfect);
   const zoneBonus = state.inZone && made ? 1 : 0;
-  const points = made ? spot.basePoints + zoneBonus : 0;
+  const points = made ? zone.basePoints + zoneBonus : 0;
 
   state.attempts += 1;
   state.shotSeq += 1;
-  state.defenderContestFlash = win.contestLevel > 0.35 ? 0.55 : 0;
+  state.defenderContestFlash = win.contestLevel > 0.32 ? 0.52 : 0;
 
   const flightLock =
     shotKind === "high-arc"
-      ? 1.25
+      ? 1.15
       : shotKind === "meteor-jam"
-        ? 0.95
-        : 0.85;
+        ? 0.78
+        : 0.68;
   state.shotLockSec = flightLock;
   state.shotLockDur = flightLock;
   state.activeReleaseKind =
@@ -290,29 +295,38 @@ export function releaseBasketballShot(
     state.makes += 1;
     state.streak += 1;
     if (state.streak > state.bestStreak) state.bestStreak = state.streak;
-    if (inPerfect) state.perfects += 1;
+    if (inPerfect) {
+      state.perfects += 1;
+      state.greenFlashSec = 0.85;
+    }
+    if (shotKind === "meteor-jam") {
+      state.dunkImpactSeq += 1;
+    }
 
     if (state.inZone) {
       if (inPerfect) {
-        state.zoneTimeLeft = Math.min(
-          BASKETBALL_ZONE_DURATION_SEC,
-          state.zoneTimeLeft + 0.8,
-        );
+        state.zoneTimeLeft = Math.min(BASKETBALL_ZONE_DURATION_SEC, state.zoneTimeLeft + 0.8);
       }
     } else {
       const gain = (inPerfect ? 26 : 16) + Math.min(12, state.streak * 2);
       state.zoneGauge = Math.min(100, state.zoneGauge + Math.round(gain * spec.zoneGainMult));
     }
 
-    const isMiracle = state.inZone || inPerfect;
-    state.feedback = isMiracle
-      ? `${spec.signatureCallout} +${points} pts${state.streak > 1 ? ` · ${state.streak}x` : ""}`
-      : `SWISH! +${points} pts${state.streak > 1 ? ` · ${state.streak}x` : ""}`;
+    const isMiracle = state.inZone || inPerfect || shotKind === "meteor-jam";
+    const headline =
+      shotKind === "meteor-jam"
+        ? state.styleId === "kagami"
+          ? "METEOR JAM"
+          : "POSTER DUNK"
+        : isMiracle
+          ? spec.signatureCallout
+          : "SWISH";
+    state.feedback = `${headline} +${points}${state.streak > 1 ? ` · ${state.streak}x` : ""}`;
     state.feedbackTone = state.inZone ? "zone" : inPerfect ? "gold" : "good";
     if (isMiracle) {
-      state.bannerText = `${spec.signatureCallout} +${points}`;
-      state.bannerTimer = 1.35;
-      callout = `${spec.signatureCallout} +${points}`;
+      state.bannerText = `${headline} +${points}`;
+      state.bannerTimer = 1.15;
+      callout = `${headline} +${points}`;
     }
     sfx =
       shotKind === "meteor-jam"
@@ -322,11 +336,9 @@ export function releaseBasketballShot(
           : "swish";
   } else {
     state.streak = 0;
-    const timingLabel = state.meter < win.sweetMin ? "Early release" : "Late release";
+    const timingLabel = state.meter < win.sweetMin ? "Early" : "Late";
     state.feedback =
-      win.contestLevel > 0.45
-        ? `${timingLabel} · Heavily contested!`
-        : `${timingLabel} · Off the rim!`;
+      win.contestLevel > 0.45 ? `${timingLabel} · Contested` : `${timingLabel} · Off rim`;
     state.feedbackTone = "miss";
     sfx = "clank";
   }

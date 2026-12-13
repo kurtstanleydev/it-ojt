@@ -25,10 +25,11 @@ export interface BasketballCourtFxHandles {
 }
 
 /**
- * Zero-allocation 3D Kuroko Court VFX + Live Rival Defender:
- * - 1-draw-call InstancedMesh glowing ball afterimage trail (hidden when idle)
- * - Active court shooting-spot ring + Zone court pulse
- * - Animated low-poly rival #7 defender that tracks, contests, and falls on Ankle Breakers
+ * Zero-allocation 3D NBA × Kuroko Court VFX + Live 2D Man-to-Man Defender:
+ * - 1-draw-call InstancedMesh glowing ball afterimage trail
+ * - NBA 2K diegetic Player foot ring (style tint + Green Release flash + facing pointer)
+ * - NBA 2K Defender contest ring (cool slate -> amber/red under heavy contest)
+ * - Articulated rival #7 defender with lateral slide footwork, jump contest & Ankle Breaker drop
  */
 export function buildBasketballCourtFx(
   three: typeof THREE,
@@ -39,12 +40,12 @@ export function buildBasketballCourtFx(
   const dummy = new three.Object3D();
   const colorScratch = new three.Color("#38BDF8");
 
-  // 1. Glowing Instanced Ball Afterimage Trail (12 glowing spheres, 1 draw call!)
+  // 1. Glowing Instanced Ball Afterimage Trail (12 spheres, 1 draw call)
   const trailGeo = new three.SphereGeometry(0.135, 10, 8);
   const trailMat = new three.MeshBasicMaterial({
     color: "#FFFFFF",
     transparent: true,
-    opacity: 0.58,
+    opacity: 0.62,
     depthWrite: false,
   });
   const trailInst = new three.InstancedMesh(trailGeo, trailMat, MAX_BALL_TRAIL);
@@ -62,21 +63,51 @@ export function buildBasketballCourtFx(
   let trailCursor = 0;
   let trailMaxAge = 0.28;
 
-  // 2. Active Shooting Spot Ring on the court floor (hidden outside match mode)
+  // 2. NBA 2K Player Floor Ring + Directional Facing Pointer
+  const playerRingGroup = new three.Group();
+  playerRingGroup.position.set(courtX, 0.042, courtZ);
+  playerRingGroup.visible = false;
+
   const spotRingMat = new three.MeshBasicMaterial({
     color: "#38BDF8",
     transparent: true,
-    opacity: 0.65,
+    opacity: 0.72,
     side: three.DoubleSide,
     depthWrite: false,
   });
-  const spotRing = new three.Mesh(new three.RingGeometry(0.42, 0.54, 24), spotRingMat);
+  const spotRing = new three.Mesh(new three.RingGeometry(0.39, 0.48, 32), spotRingMat);
   spotRing.rotation.x = -Math.PI / 2;
-  spotRing.position.set(courtX, 0.042, courtZ);
-  spotRing.visible = false;
-  parent.add(spotRing);
+  playerRingGroup.add(spotRing);
 
-  // 3. Articulated Rival #7 Streetball Defender (hidden outside match mode!)
+  const pointerMat = new three.MeshBasicMaterial({
+    color: "#FFFFFF",
+    transparent: true,
+    opacity: 0.85,
+    side: three.DoubleSide,
+    depthWrite: false,
+  });
+  const facingPointer = new three.Mesh(new three.CircleGeometry(0.12, 3), pointerMat);
+  facingPointer.rotation.x = -Math.PI / 2;
+  facingPointer.rotation.z = -Math.PI / 2;
+  facingPointer.position.set(0, 0.002, 0.56);
+  playerRingGroup.add(facingPointer);
+  parent.add(playerRingGroup);
+
+  // 3. Defender 2K Contest Ring (glows amber/red as defender crowds shooter)
+  const defRingMat = new three.MeshBasicMaterial({
+    color: "#94A3B8",
+    transparent: true,
+    opacity: 0.45,
+    side: three.DoubleSide,
+    depthWrite: false,
+  });
+  const defRing = new three.Mesh(new three.RingGeometry(0.36, 0.44, 28), defRingMat);
+  defRing.rotation.x = -Math.PI / 2;
+  defRing.position.set(courtX, 0.041, courtZ);
+  defRing.visible = false;
+  parent.add(defRing);
+
+  // 4. Articulated Rival #7 Streetball Defender (hidden outside match mode)
   const defRoot = new three.Group();
   defRoot.visible = false;
   const defBody = new three.Group();
@@ -142,9 +173,8 @@ export function buildBasketballCourtFx(
   defRightLeg.add(rLeg, rShoe);
   defBody.add(defLeftLeg, defRightLeg);
 
-  // Stunned dizzy halo shown only when Ankle-Broken!
   const stunHalo = new three.Mesh(
-    new three.TorusGeometry(0.32, 0.022, 6, 18),
+    new three.TorusGeometry(0.3, 0.022, 6, 18),
     new three.MeshBasicMaterial({ color: "#FACC15", transparent: true, opacity: 0.9 }),
   );
   stunHalo.rotation.x = Math.PI / 2;
@@ -155,6 +185,7 @@ export function buildBasketballCourtFx(
   parent.add(defRoot);
 
   let prevDefX = courtX;
+  let prevDefZ = courtZ;
   let lastStunTilt = 0;
 
   function pushTrailPoint(
@@ -215,41 +246,62 @@ export function buildBasketballCourtFx(
       if (trailInst.instanceColor) trailInst.instanceColor.needsUpdate = true;
     }
 
-    // 2. Spot ring + Rival defender visibility & animation
+    // 2. Player 2K Floor Ring + Rival Defender 2D Animation
     if (!pose || !pose.active) {
-      spotRing.visible = false;
+      playerRingGroup.visible = false;
+      defRing.visible = false;
       defRoot.visible = false;
       return;
     }
 
-    spotRing.visible = true;
-    spotRing.position.set(cx + pose.playerDx, 0.042, cz + pose.playerDz);
-    spotRingMat.color.set(pose.accentHex);
+    const isGreenFlash = pose.greenFlashSec > 0;
+    playerRingGroup.visible = true;
+    playerRingGroup.position.set(cx + pose.playerDx, 0.042, cz + pose.playerDz);
+    playerRingGroup.rotation.y = pose.facingYaw;
+    spotRingMat.color.set(isGreenFlash ? "#22C55E" : pose.accentHex);
+    pointerMat.color.set(isGreenFlash ? "#86EFAC" : "#FFFFFF");
     const ringPulse = reducedMotion
       ? 1
-      : 1 + Math.sin(nowSec * (pose.inZone ? 11 : 4.5)) * (pose.inZone ? 0.16 : 0.06);
-    spotRing.scale.setScalar(ringPulse);
-    spotRingMat.opacity = pose.inZone ? 0.88 : 0.52;
+      : isGreenFlash
+        ? 1.18 + Math.sin(nowSec * 24) * 0.08
+        : 1 + Math.sin(nowSec * (pose.inZone ? 11 : 4.5)) * (pose.inZone ? 0.12 : 0.04);
+    playerRingGroup.scale.setScalar(ringPulse);
+    spotRingMat.opacity = isGreenFlash ? 0.95 : pose.inZone ? 0.88 : 0.65;
 
     defRoot.visible = true;
     const defWorldX = cx + pose.defenderDx;
     const defWorldZ = cz + pose.defenderDz;
-    const defSpeed = Math.abs(defWorldX - prevDefX) / Math.max(0.008, dt);
+    const defSpeed =
+      Math.hypot(defWorldX - prevDefX, defWorldZ - prevDefZ) / Math.max(0.008, dt);
     prevDefX = defWorldX;
+    prevDefZ = defWorldZ;
     defRoot.position.set(defWorldX, 0.032, defWorldZ);
-    const faceAngle = Math.atan2(
+    defRoot.rotation.y = Math.atan2(
       cx + pose.playerDx - defWorldX,
       cz + pose.playerDz - defWorldZ,
     );
-    defRoot.rotation.y = faceAngle;
+
+    // Defender contest floor ring
+    defRing.visible = !pose.defenderStunned;
+    defRing.position.set(defWorldX, 0.041, defWorldZ);
+    if (pose.contestLevel > 0.55) {
+      defRingMat.color.set("#EF4444");
+      defRingMat.opacity = 0.78;
+    } else if (pose.contestLevel > 0.25) {
+      defRingMat.color.set("#F59E0B");
+      defRingMat.opacity = 0.62;
+    } else {
+      defRingMat.color.set("#94A3B8");
+      defRingMat.opacity = 0.32;
+    }
 
     const targetTilt = pose.defenderStunned ? 1 : 0;
     lastStunTilt += (targetTilt - lastStunTilt) * Math.min(1, dt * 12);
 
     if (lastStunTilt > 0.05) {
-      // Dropped to the court on Ankle Breaker!
+      // Dropped to the court on Ankle Breaker
       defBody.position.set(0, -0.26 * lastStunTilt, -0.18 * lastStunTilt);
-      defBody.rotation.set(-0.92 * lastStunTilt, 0, 0.25 * lastStunTilt);
+      defBody.rotation.set(-0.92 * lastStunTilt, 0, 0.26 * lastStunTilt);
       defLeftArm.rotation.set(-0.4, 0, 0.9 * lastStunTilt);
       defRightArm.rotation.set(-0.4, 0, -0.9 * lastStunTilt);
       defLeftLeg.rotation.x = -0.85 * lastStunTilt;
@@ -258,19 +310,18 @@ export function buildBasketballCourtFx(
       stunHalo.rotation.z = nowSec * 5.2;
     } else {
       stunHalo.visible = false;
-      const shuffle = reducedMotion ? 0 : Math.sin(nowSec * 13) * Math.min(1, defSpeed * 0.65);
-      const jumpContest = pose.defenderContesting && !reducedMotion ? 0.24 : 0;
+      const shuffle = reducedMotion ? 0 : Math.sin(nowSec * 14) * Math.min(1, defSpeed * 0.52);
+      const jumpContest = pose.defenderContesting && !reducedMotion ? 0.34 : 0;
       defBody.position.set(0, jumpContest, 0);
-      defBody.rotation.set(0.1, 0, shuffle * 0.08);
-      defLeftLeg.rotation.x = shuffle * 0.4;
-      defRightLeg.rotation.x = -shuffle * 0.4;
+      defBody.rotation.set(0.14, 0, shuffle * 0.09);
+      defLeftLeg.rotation.x = shuffle * 0.45;
+      defRightLeg.rotation.x = -shuffle * 0.45;
       if (pose.defenderContesting) {
-        defLeftArm.rotation.set(-Math.PI * 0.9, 0, 0.14);
-        defRightArm.rotation.set(-Math.PI * 0.9, 0, -0.14);
+        defLeftArm.rotation.set(-Math.PI * 0.92, 0, 0.14);
+        defRightArm.rotation.set(-Math.PI * 0.92, 0, -0.14);
       } else {
-        // Active defensive wide stance
-        defLeftArm.rotation.set(-0.65, 0, 0.72);
-        defRightArm.rotation.set(-0.65, 0, -0.72);
+        defLeftArm.rotation.set(-0.68, 0, 0.78);
+        defRightArm.rotation.set(-0.68, 0, -0.78);
       }
     }
   }

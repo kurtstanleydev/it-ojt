@@ -158,7 +158,7 @@ export function stepAvatarsAndAmbient(
     reducedMotion,
   });
 
-  if (!hideSelfForFpv) {
+  if (!hideSelfForFpv && !ctx.activeBasketballPose?.active) {
     const liveSelf = ctx.state.memberById.get(currentUser.id);
     labelAnchorsScratch.push({
       id: currentUser.id,

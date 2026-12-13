@@ -26,33 +26,45 @@ export interface BasketballDistrictHandles {
 function createCourtTexture(three: typeof THREE, anisotropy: number): THREE.CanvasTexture {
   return makeCanvasTexture(
     three,
-    384,
-    448,
+    512,
+    512,
     (ctx) => {
-      ctx.fillStyle = "#C95D42";
-      ctx.fillRect(0, 0, 384, 448);
-      ctx.fillStyle = "#2E7D8A";
-      ctx.fillRect(20, 20, 344, 408);
-      ctx.fillStyle = "#D96B43";
-      ctx.fillRect(126, 20, 132, 174);
+      // Crisp streetball-arena apron + vibrant court deck + sharp NBA markings
+      ctx.fillStyle = "#1E293B";
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.fillStyle = "#226F80";
+      ctx.fillRect(24, 22, 464, 468);
+      // Subtle court slat texture for crisp close-up broadcast feel
+      ctx.fillStyle = "rgba(255,255,255,0.035)";
+      for (let x = 24; x < 488; x += 29) {
+        ctx.fillRect(x, 22, 14, 468);
+      }
+      // Painted Key / Lane
+      ctx.fillStyle = "#D45735";
+      ctx.fillRect(168, 22, 176, 200);
+      // Crisp white court lines
       ctx.strokeStyle = "#F8FAFC";
-      ctx.lineWidth = 6;
-      ctx.strokeRect(20, 20, 344, 408);
-      ctx.strokeRect(126, 20, 132, 174);
+      ctx.lineWidth = 7;
+      ctx.strokeRect(24, 22, 464, 468);
+      ctx.strokeRect(168, 22, 176, 200);
+      // Free-throw circle
       ctx.beginPath();
-      ctx.arc(192, 194, 54, 0, Math.PI * 2);
+      ctx.arc(256, 222, 72, 0, Math.PI * 2);
       ctx.stroke();
+      // 3-Point Arc (matches classifyCourtPosition in kuroko-styles.ts)
       ctx.beginPath();
-      ctx.moveTo(46, 20);
-      ctx.lineTo(46, 132);
-      ctx.arc(192, 126, 146, Math.PI - 0.04, 0.04, true);
-      ctx.lineTo(338, 20);
+      ctx.moveTo(62, 22);
+      ctx.lineTo(62, 152);
+      ctx.arc(256, 144, 194, Math.PI - 0.04, 0.04, true);
+      ctx.lineTo(450, 22);
       ctx.stroke();
+      // Restricted dunk arc under rim
       ctx.beginPath();
-      ctx.arc(192, 54, 32, 0, Math.PI);
+      ctx.arc(256, 64, 42, 0, Math.PI);
       ctx.stroke();
+      // Half-court top circle
       ctx.beginPath();
-      ctx.arc(192, 428, 56, Math.PI, Math.PI * 2);
+      ctx.arc(256, 490, 74, Math.PI, Math.PI * 2);
       ctx.stroke();
     },
     { anisotropy },
@@ -347,36 +359,42 @@ export function buildBasketballDistrict(
         }
       }
     } else if (activePose?.active) {
-      // Live held / dribbled basketball synced to player position on court
+      // Live fluid 360° dribbling / crossover / gather synced to active hand & movement speed
       const px = courtX + activePose.playerDx;
       const pz = courtZ + activePose.playerDz;
-      const aimAngle = Math.atan2(rimWorldX - px, rimWorldZ - pz);
-      const rightX = Math.cos(aimAngle);
-      const rightZ = -Math.sin(aimAngle);
-      const fwdX = Math.sin(aimAngle);
-      const fwdZ = Math.cos(aimAngle);
-      ballMat.opacity = activePose.isVanishing ? 0.3 : 1;
+      const yaw = activePose.facingYaw;
+      const fwdX = Math.sin(yaw);
+      const fwdZ = Math.cos(yaw);
+      const rightX = Math.cos(yaw);
+      const rightZ = -Math.sin(yaw);
+      const hand = activePose.dribbleHand;
+      ballMat.opacity = activePose.isVanishing ? 0.22 : 1;
       ballMat.emissive.set(activePose.accentHex);
-      ballMat.emissiveIntensity = activePose.inZone ? 0.52 : 0.08;
+      ballMat.emissiveIntensity = activePose.inZone ? 0.56 : 0.1;
 
       if (activePose.phase === "charge") {
-        const lift = 0.92 + activePose.chargeRatio * 0.62;
-        basketball.position.set(px + fwdX * 0.26, lift, pz + fwdZ * 0.26);
+        const lift = 0.96 + activePose.chargeRatio * 0.66;
+        basketball.position.set(px + fwdX * 0.24, lift, pz + fwdZ * 0.24);
       } else if (activePose.phase === "crossover") {
-        const crossOffset = (0.5 - activePose.crossoverProgress) * 0.72 * activePose.crossoverDir;
+        const p = activePose.crossoverProgress;
+        const crossSide = (1 - p * 2) * 0.42 * -activePose.crossoverDir;
         basketball.position.set(
-          px + rightX * crossOffset + fwdX * 0.28,
-          0.32 + Math.abs(Math.sin(activePose.crossoverProgress * Math.PI)) * 0.28,
-          pz + rightZ * crossOffset + fwdZ * 0.28,
+          px + rightX * crossSide + fwdX * 0.34,
+          0.18 + Math.abs(Math.sin(p * Math.PI)) * 0.38,
+          pz + rightZ * crossSide + fwdZ * 0.34,
         );
+        basketball.rotation.x += dt * 14;
       } else {
-        const bounce = reducedMotion ? 0.45 : Math.abs(Math.sin(nowSec * (activePose.inZone ? 11 : 7.5)));
+        const cadence =
+          (activePose.inZone ? 11.5 : 7.8) + activePose.speedRatio * 4.8;
+        const bounce = reducedMotion ? 0.45 : Math.abs(Math.sin(nowSec * cadence));
+        const lead = 0.22 + activePose.speedRatio * 0.16;
         basketball.position.set(
-          px + rightX * 0.36 + fwdX * 0.18,
-          0.16 + bounce * 0.62,
-          pz + rightZ * 0.36 + fwdZ * 0.18,
+          px + rightX * (0.34 * hand) + fwdX * lead,
+          0.15 + bounce * 0.64,
+          pz + rightZ * (0.34 * hand) + fwdZ * lead,
         );
-        basketball.rotation.x += dt * 4;
+        basketball.rotation.x += dt * (4 + activePose.speedRatio * 8);
       }
     } else if (!reducedMotion) {
       ballMat.opacity = 1;

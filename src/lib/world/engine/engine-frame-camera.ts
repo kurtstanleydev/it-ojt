@@ -1,6 +1,6 @@
 import type { EngineContext } from "@/lib/world/engine/engine-types";
 import { GYM_MINIGAME_SPECS } from "@/lib/world/gym-minigames";
-import { BASKETBALL_COURT_POS, BASKETBALL_HOOP_POS } from "@/lib/world/layout";
+import { BASKETBALL_COURT_POS } from "@/lib/world/layout";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 
 export function stepCamera(
@@ -28,8 +28,10 @@ export function stepCamera(
   const bPose = !ctx.activeInterior ? ctx.activeBasketballPose : null;
   const targetFov = bPose
     ? bPose.inZone
-      ? 52
-      : 46
+      ? 49
+      : bPose.phase === "dunk"
+        ? 47
+        : 44
     : ctx.activeShowcase || ctx.activeWorkoutStation
       ? 46
       : isFirstPerson
@@ -53,25 +55,39 @@ export function stepCamera(
   }
 
   if (bPose) {
-    // Kuroko Anime Broadcast Half-Court Camera: frames player, defender & hoop dynamically!
+    // True NBA 2K Half-Court Camera: entire court, 3PT arc, both players & hoop centered cleanly!
     const courtX3d = to3dX(BASKETBALL_COURT_POS.x);
     const courtZ3d = to3dZ(BASKETBALL_COURT_POS.y);
-    const hoopZ3d = to3dZ(BASKETBALL_HOOP_POS.y) + 0.9;
-    const isHighMoment =
-      bPose.phase === "dunk" || bPose.phase === "release" || bPose.phase === "fadeaway";
-    const camX = courtX3d + bPose.playerDx * 0.58;
-    const camY = bPose.inZone ? 3.55 : isHighMoment ? 4.3 : 3.95;
-    const camZ = courtZ3d + Math.max(3.45, bPose.playerDz + 4.35);
+    const isDunk = bPose.phase === "dunk";
+    const isHighArc = bPose.phase === "release" && bPose.styleId === "midorima";
+
+    let shakeX = 0;
+    let shakeY = 0;
+    if (ctx.basketballCameraShake > 0) {
+      ctx.basketballCameraShake = Math.max(0, ctx.basketballCameraShake - dt);
+      if (!reducedMotion) {
+        const amp = ctx.basketballCameraShake * 0.28;
+        shakeX = Math.sin(nowMs * 0.065) * amp;
+        shakeY = Math.cos(nowMs * 0.082) * amp * 0.7;
+      }
+    }
+
+    const camX = courtX3d + bPose.playerDx * 0.4 + shakeX;
+    const camY = (isDunk ? 3.55 : isHighArc ? 4.9 : bPose.inZone ? 4.35 : 4.65) + shakeY;
+    const camZ =
+      courtZ3d +
+      (isDunk ? 4.65 : 5.65) +
+      Math.max(0, bPose.playerDz) * 0.34;
     camera.position.lerp(
       desiredTargetScratch.set(camX, camY, camZ),
-      Math.min(1, dt * 6.5),
+      Math.min(1, dt * 7.5),
     );
     desiredTargetScratch.set(
       courtX3d + bPose.playerDx * 0.24,
-      isHighMoment ? 2.25 : 1.55,
-      (hoopZ3d + courtZ3d + bPose.playerDz) * 0.46,
+      isDunk ? 1.55 : isHighArc ? 1.75 : 0.98,
+      courtZ3d - 0.58 + bPose.playerDz * 0.14,
     );
-    orbit.lookAt.lerp(desiredTargetScratch, Math.min(1, dt * 8.5));
+    orbit.lookAt.lerp(desiredTargetScratch, Math.min(1, dt * 9.5));
     camera.lookAt(orbit.lookAt);
   } else if (ctx.activeWorkoutStation && ctx.activeWorkoutPose) {
     const spec = GYM_MINIGAME_SPECS[ctx.activeWorkoutPose.kind];

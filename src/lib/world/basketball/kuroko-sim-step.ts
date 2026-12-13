@@ -1,7 +1,12 @@
 import {
-  BASKETBALL_COURT_SPOTS,
   BASKETBALL_SWEET_CENTER,
   BASKETBALL_ZONE_DURATION_SEC,
+  classifyCourtPosition,
+  COURT_MAX_DX,
+  COURT_MAX_DZ,
+  COURT_MIN_DX,
+  COURT_MIN_DZ,
+  COURT_RIM_DZ,
   KUROKO_STYLES,
   resolveBasketballRank,
 } from "@/lib/world/basketball/kuroko-styles";
@@ -10,6 +15,7 @@ import type {
   BasketballHudDisplay,
   BasketballLivePose,
   BasketballMatchResult,
+  BasketballMoveInput,
   BasketballShotLaunch,
   KurokoPosePhase,
   KurokoStyleId,
@@ -21,23 +27,37 @@ export interface BasketballSimState {
   started: boolean;
   done: boolean;
   timeLeft: number;
-  spotIndex: number;
   playerDx: number;
   playerDz: number;
-  defenderSpot: number;
+  playerVx: number;
+  playerVz: number;
+  facingYaw: number;
+  dribbleHand: -1 | 1;
+  isSprinting: boolean;
+  stamina: number;
+  dribbleStepAcc: number;
+  lastMoveX: number;
+  lastMoveZ: number;
   defenderDx: number;
   defenderDz: number;
+  defenderVx: number;
+  defenderVz: number;
   defenderStunSec: number;
   defenderContestFlash: number;
   crossoverCooldown: number;
   crossoverTimer: number;
   crossoverDir: -1 | 0 | 1;
+  crossoverBurstVx: number;
+  crossoverBurstVz: number;
   charging: boolean;
   meter: number;
   meterDir: 1 | -1;
   shotLockSec: number;
   shotLockDur: number;
   activeReleaseKind: KurokoPosePhase;
+  lastReleaseGrade: "GREEN" | "GOOD" | "EARLY" | "LATE" | null;
+  releaseGradeTimer: number;
+  greenFlashSec: number;
   score: number;
   streak: number;
   bestStreak: number;
@@ -52,6 +72,7 @@ export interface BasketballSimState {
   shotSeq: number;
   ankleBreakSeq: number;
   zoneEnterSeq: number;
+  dunkImpactSeq: number;
   feedback: string;
   feedbackTone: BasketballFeedbackTone;
   bannerText: string | null;
@@ -66,15 +87,43 @@ export interface BasketballActionOutcome {
   finished?: BasketballMatchResult;
 }
 
+const ZERO_INPUT: BasketballMoveInput = { moveX: 0, moveZ: 0, sprint: false };
+
 export function clampBasketballValue(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
+export function canTriggerDunk(state: BasketballSimState): boolean {
+  const spec = KUROKO_STYLES[state.styleId];
+  const zone = classifyCourtPosition(state.playerDx, state.playerDz);
+  const effectiveRange = spec.dunkRangeMeters + (state.inZone ? 0.5 : 0);
+  if (zone.distToRim > effectiveRange) return false;
+  const speed = Math.hypot(state.playerVx, state.playerVz);
+  const towardHoop =
+    state.playerVz < -0.55 ||
+    state.isSprinting ||
+    state.crossoverTimer > 0 ||
+    zone.isPaint;
+  return towardHoop && (speed > 0.45 || zone.isPaint || state.styleId === "kagami");
+}
+
 export function computeContestLevel(state: BasketballSimState): number {
   if (state.defenderStunSec > 0) return 0;
-  const dist = Math.abs(state.defenderSpot - state.spotIndex);
-  if (dist >= 0.85) return 0;
-  return clampBasketballValue(1 - dist / 0.85, 0, 1);
+  const dist = Math.hypot(
+    state.defenderDx - state.playerDx,
+    state.defenderDz - state.playerDz,
+  );
+  if (dist >= 1.65) return 0;
+  // Defender contests hardest when positioned between the shooter and the rim
+  const toRimX = -state.playerDx;
+  const toRimZ = COURT_RIM_DZ - state.playerDz;
+  const rimLen = Math.hypot(toRimX, toRimZ) || 1;
+  const toDefX = state.defenderDx - state.playerDx;
+  const toDefZ = state.defenderDz - state.playerDz;
+  const defLen = dist || 1;
+  const alignment = (toRimX * toDefX + toRimZ * toDefZ) / (rimLen * defLen);
+  const frontFactor = alignment >= 0 ? 1 : 0.45;
+  return clampBasketballValue((1 - dist / 1.65) * frontFactor, 0, 1);
 }
 
 export function computeReleaseWindow(state: BasketballSimState): {
@@ -85,17 +134,18 @@ export function computeReleaseWindow(state: BasketballSimState): {
   contestLevel: number;
 } {
   const spec = KUROKO_STYLES[state.styleId];
-  const spot = BASKETBALL_COURT_SPOTS[state.spotIndex]!;
+  const zone = classifyCourtPosition(state.playerDx, state.playerDz);
   const contestLevel = computeContestLevel(state);
-  const effectiveContest = contestLevel * (1 - spec.contestResistance * 0.68);
+  const effectiveContest = contestLevel * (1 - spec.contestResistance * 0.72);
   const zoneBoost = state.inZone ? 0.048 : 0;
-  const rangePenalty = spot.basePoints === 3 && state.styleId !== "midorima" ? 0.014 : 0;
+  const dunkBoost = canTriggerDunk(state) ? 0.04 : 0;
+  const rangePenalty = zone.basePoints === 3 && state.styleId !== "midorima" ? 0.015 : 0;
   const half = clampBasketballValue(
-    spec.sweetHalfWidth + zoneBoost - effectiveContest * 0.055 - rangePenalty,
-    0.05,
-    0.19,
+    spec.sweetHalfWidth + zoneBoost + dunkBoost - effectiveContest * 0.062 - rangePenalty,
+    0.055,
+    0.2,
   );
-  const perfHalf = clampBasketballValue(half * (state.inZone ? 0.44 : 0.34), 0.024, 0.075);
+  const perfHalf = clampBasketballValue(half * (state.inZone ? 0.46 : 0.36), 0.026, 0.08);
   return {
     sweetMin: clampBasketballValue(BASKETBALL_SWEET_CENTER - half, 0.2, 0.92),
     sweetMax: clampBasketballValue(BASKETBALL_SWEET_CENTER + half, 0.3, 0.97),
@@ -105,9 +155,7 @@ export function computeReleaseWindow(state: BasketballSimState): {
   };
 }
 
-export function finishBasketballMatch(
-  state: BasketballSimState,
-): BasketballMatchResult {
+export function finishBasketballMatch(state: BasketballSimState): BasketballMatchResult {
   const spec = KUROKO_STYLES[state.styleId];
   const { rank, rankTitle } = resolveBasketballRank(state.score);
   const accuracyPercent =
@@ -133,41 +181,140 @@ export function finishBasketballMatch(
 export function stepBasketballMatch(
   state: BasketballSimState,
   dt: number,
+  input: BasketballMoveInput = ZERO_INPUT,
 ): BasketballActionOutcome {
   if (state.done) return {};
 
-  const targetSpot = BASKETBALL_COURT_SPOTS[state.spotIndex]!;
-  const moveSpeed = state.inZone ? 14 : 9.5;
-  const moveAlpha = Math.min(1, dt * moveSpeed);
-  state.playerDx += (targetSpot.dx - state.playerDx) * moveAlpha;
-  state.playerDz += (targetSpot.dz - state.playerDz) * moveAlpha;
+  const spec = KUROKO_STYLES[state.styleId];
+  let inX = input.moveX;
+  let inZ = input.moveZ;
+  const inMag = Math.hypot(inX, inZ);
+  if (inMag > 1) {
+    inX /= inMag;
+    inZ /= inMag;
+  }
+  state.lastMoveX = inX;
+  state.lastMoveZ = inZ;
 
-  // Defender slides toward player's spot unless ankle-broken
+  const canMove = !state.charging && state.shotLockSec <= 0;
+  const wantsSprint = canMove && input.sprint && inMag > 0.15 && state.stamina > 3;
+  state.isSprinting = wantsSprint;
+
+  if (wantsSprint) {
+    state.stamina = Math.max(0, state.stamina - (state.inZone ? 10 : 28) * dt);
+  } else {
+    state.stamina = Math.min(100, state.stamina + (state.inZone ? 46 : 24) * dt);
+  }
+
+  let sfx: BasketballSfxKind | undefined;
+
+  if (canMove && inMag > 0.08) {
+    state.started = true;
+    const baseSpeed = 2.75 * spec.speedMult * (state.inZone ? 1.24 : 1);
+    const maxSpeed = wantsSprint ? baseSpeed * 1.48 : baseSpeed;
+    const targetVx = inX * maxSpeed;
+    const targetVz = inZ * maxSpeed;
+    const accel = Math.min(1, dt * (state.inZone ? 16 : 12));
+    state.playerVx += (targetVx - state.playerVx) * accel;
+    state.playerVz += (targetVz - state.playerVz) * accel;
+  } else {
+    const decel = Math.min(1, dt * (state.charging ? 18 : 11));
+    state.playerVx += (0 - state.playerVx) * decel;
+    state.playerVz += (0 - state.playerVz) * decel;
+  }
+
+  // Add explosive directional crossover burst
+  if (state.crossoverTimer > 0) {
+    const burstRatio = state.crossoverTimer / 0.36;
+    state.playerDx += state.crossoverBurstVx * burstRatio * dt;
+    state.playerDz += state.crossoverBurstVz * burstRatio * dt;
+  }
+
+  state.playerDx = clampBasketballValue(
+    state.playerDx + state.playerVx * dt,
+    COURT_MIN_DX,
+    COURT_MAX_DX,
+  );
+  state.playerDz = clampBasketballValue(
+    state.playerDz + state.playerVz * dt,
+    COURT_MIN_DZ,
+    COURT_MAX_DZ,
+  );
+
+  // Soft player-vs-defender physical body check (unless stunned or Kuroko Vanishing Drive)
+  if (state.defenderStunSec <= 0 && !(state.styleId === "kuroko" && state.crossoverTimer > 0)) {
+    const sepX = state.playerDx - state.defenderDx;
+    const sepZ = state.playerDz - state.defenderDz;
+    const sep = Math.hypot(sepX, sepZ);
+    if (sep > 0.001 && sep < 0.56) {
+      const push = (0.56 - sep) * 0.55;
+      state.playerDx = clampBasketballValue(
+        state.playerDx + (sepX / sep) * push,
+        COURT_MIN_DX,
+        COURT_MAX_DX,
+      );
+      state.playerDz = clampBasketballValue(
+        state.playerDz + (sepZ / sep) * push,
+        COURT_MIN_DZ,
+        COURT_MAX_DZ,
+      );
+    }
+  }
+
+  // Smooth facing: face hoop while shooting/slow, angle into drive while sprinting
+  const hoopYaw = Math.atan2(-state.playerDx, COURT_RIM_DZ - state.playerDz);
+  const speed = Math.hypot(state.playerVx, state.playerVz);
+  const targetYaw =
+    !state.charging && state.shotLockSec <= 0 && speed > 1.85
+      ? Math.atan2(state.playerVx, state.playerVz)
+      : hoopYaw;
+  let yawDiff = targetYaw - state.facingYaw;
+  while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+  while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+  state.facingYaw += yawDiff * Math.min(1, dt * 14);
+
+  // Rhythmic dribble SFX cadence while moving
+  if (canMove && speed > 0.65) {
+    state.dribbleStepAcc += dt * (wantsSprint ? 3.2 : 2.15);
+    if (state.dribbleStepAcc >= 1) {
+      state.dribbleStepAcc = 0;
+      sfx = "dribble";
+    }
+  }
+
+  // 2D Man-to-Man Rival Defender AI (stays between player & hoop with realistic reaction lag)
   if (state.defenderStunSec > 0) {
     state.defenderStunSec = Math.max(0, state.defenderStunSec - dt);
+    state.defenderVx *= Math.max(0, 1 - dt * 8);
+    state.defenderVz *= Math.max(0, 1 - dt * 8);
   } else {
-    const defSpeed = state.inZone ? 1.1 : 1.75;
-    const diff = state.spotIndex - state.defenderSpot;
-    const step = Math.sign(diff) * Math.min(Math.abs(diff), defSpeed * dt);
-    state.defenderSpot += step;
+    const toRimX = -state.playerDx;
+    const toRimZ = COURT_RIM_DZ - state.playerDz;
+    const rimDist = Math.hypot(toRimX, toRimZ) || 1;
+    const cushion = state.charging ? 0.68 : 0.98;
+    const ratio = Math.min(0.65, cushion / rimDist);
+    const guardX = clampBasketballValue(state.playerDx + toRimX * ratio, -2.0, 2.0);
+    const guardZ = clampBasketballValue(state.playerDz + toRimZ * ratio, -1.62, 1.55);
+    const defMaxSpeed = state.inZone ? 1.85 : state.charging ? 3.1 : 2.55;
+    const dx = guardX - state.defenderDx;
+    const dz = guardZ - state.defenderDz;
+    const dist = Math.hypot(dx, dz);
+    const desiredVx = dist > 0.05 ? (dx / dist) * Math.min(defMaxSpeed, dist * 4.5) : 0;
+    const desiredVz = dist > 0.05 ? (dz / dist) * Math.min(defMaxSpeed, dist * 4.5) : 0;
+    const defAccel = Math.min(1, dt * 6.2);
+    state.defenderVx += (desiredVx - state.defenderVx) * defAccel;
+    state.defenderVz += (desiredVz - state.defenderVz) * defAccel;
+    state.defenderDx = clampBasketballValue(state.defenderDx + state.defenderVx * dt, -2.2, 2.2);
+    state.defenderDz = clampBasketballValue(state.defenderDz + state.defenderVz * dt, -1.75, 1.9);
   }
-  const defIdxLo = Math.floor(
-    clampBasketballValue(state.defenderSpot, 0, BASKETBALL_COURT_SPOTS.length - 1),
-  );
-  const defIdxHi = Math.min(BASKETBALL_COURT_SPOTS.length - 1, defIdxLo + 1);
-  const frac = state.defenderSpot - defIdxLo;
-  const sLo = BASKETBALL_COURT_SPOTS[defIdxLo]!;
-  const sHi = BASKETBALL_COURT_SPOTS[defIdxHi]!;
-  const targetDefDx = (sLo.dx + (sHi.dx - sLo.dx) * frac) * 0.62;
-  const targetDefDz = -1.25 + (sLo.dz + (sHi.dz - sLo.dz) * frac) * 0.35;
-  state.defenderDx += (targetDefDx - state.defenderDx) * Math.min(1, dt * 8);
-  state.defenderDz += (targetDefDz - state.defenderDz) * Math.min(1, dt * 8);
 
-  if (state.defenderContestFlash > 0) {
-    state.defenderContestFlash = Math.max(0, state.defenderContestFlash - dt);
-  }
-  if (state.crossoverCooldown > 0) {
-    state.crossoverCooldown = Math.max(0, state.crossoverCooldown - dt);
+  // Cooldowns & timers
+  if (state.defenderContestFlash > 0) state.defenderContestFlash = Math.max(0, state.defenderContestFlash - dt);
+  if (state.crossoverCooldown > 0) state.crossoverCooldown = Math.max(0, state.crossoverCooldown - dt);
+  if (state.greenFlashSec > 0) state.greenFlashSec = Math.max(0, state.greenFlashSec - dt);
+  if (state.releaseGradeTimer > 0) {
+    state.releaseGradeTimer = Math.max(0, state.releaseGradeTimer - dt);
+    if (state.releaseGradeTimer === 0) state.lastReleaseGrade = null;
   }
   if (state.crossoverTimer > 0) {
     state.crossoverTimer = Math.max(0, state.crossoverTimer - dt);
@@ -183,8 +330,7 @@ export function stepBasketballMatch(
   }
 
   if (state.charging) {
-    const spec = KUROKO_STYLES[state.styleId];
-    const zoneSlow = state.inZone ? 0.8 : 1;
+    const zoneSlow = state.inZone ? 0.78 : 1;
     state.meter += state.meterDir * spec.meterSpeed * zoneSlow * dt;
     if (state.meter >= 1) {
       state.meter = 1;
@@ -201,7 +347,7 @@ export function stepBasketballMatch(
     if (state.zoneTimeLeft <= 0) {
       state.inZone = false;
       state.zoneGauge = 0;
-      state.feedback = "Zone faded — build your streak to re-enter!";
+      state.feedback = "Zone ended";
       state.feedbackTone = "neutral";
     }
   }
@@ -215,7 +361,7 @@ export function stepBasketballMatch(
     }
   }
 
-  return {};
+  return sfx ? { sfx } : {};
 }
 
 export function snapshotBasketballPose(state: BasketballSimState): BasketballLivePose {
@@ -230,6 +376,9 @@ export function snapshotBasketballPose(state: BasketballSimState): BasketballLiv
   else if (state.charging) phase = "charge";
   else if (state.crossoverTimer > 0) phase = "crossover";
 
+  const speed = Math.hypot(state.playerVx, state.playerVz);
+  const contestLevel = computeContestLevel(state);
+
   return {
     active: !state.done,
     styleId: state.styleId,
@@ -238,11 +387,16 @@ export function snapshotBasketballPose(state: BasketballSimState): BasketballLiv
     phase,
     playerDx: state.playerDx,
     playerDz: state.playerDz,
-    spotIndex: state.spotIndex,
+    playerVx: state.playerVx,
+    playerVz: state.playerVz,
+    speedRatio: clampBasketballValue(speed / 3.8, 0, 1.35),
+    isSprinting: state.isSprinting,
+    dribbleHand: state.dribbleHand,
+    facingYaw: state.facingYaw,
     chargeRatio: state.charging ? state.meter : 0,
     releaseProgress,
     crossoverDir: state.crossoverDir,
-    crossoverProgress: state.crossoverTimer > 0 ? 1 - state.crossoverTimer / 0.44 : 0,
+    crossoverProgress: state.crossoverTimer > 0 ? 1 - state.crossoverTimer / 0.36 : 0,
     inZone: state.inZone,
     zonePulse: state.inZone ? state.zoneTimeLeft / BASKETBALL_ZONE_DURATION_SEC : 0,
     isVanishing: state.styleId === "kuroko" && state.crossoverTimer > 0,
@@ -250,22 +404,25 @@ export function snapshotBasketballPose(state: BasketballSimState): BasketballLiv
     defenderDz: state.defenderDz,
     defenderStunned: state.defenderStunSec > 0,
     defenderContesting:
-      state.defenderContestFlash > 0 || (state.charging && computeContestLevel(state) > 0.35),
+      state.defenderContestFlash > 0 || (state.charging && contestLevel > 0.32),
+    contestLevel,
+    greenFlashSec: state.greenFlashSec,
     ankleBreakSeq: state.ankleBreakSeq,
     zoneEnterSeq: state.zoneEnterSeq,
+    dunkImpactSeq: state.dunkImpactSeq,
   };
 }
 
 export function snapshotBasketballDisplay(state: BasketballSimState): BasketballHudDisplay {
-  const spot = BASKETBALL_COURT_SPOTS[state.spotIndex]!;
+  const zone = classifyCourtPosition(state.playerDx, state.playerDz);
   const win = computeReleaseWindow(state);
   return {
     started: state.started,
     done: state.done,
     styleId: state.styleId,
-    spotIndex: state.spotIndex,
-    spotLabel: spot.label,
-    spotPoints: spot.basePoints,
+    zoneLabel: zone.zoneLabel,
+    shotPoints: zone.basePoints,
+    canDunk: canTriggerDunk(state),
     timeLeft: state.timeLeft,
     score: state.score,
     streak: state.streak,
@@ -275,6 +432,7 @@ export function snapshotBasketballDisplay(state: BasketballSimState): Basketball
     perfects: state.perfects,
     ankleBreaks: state.ankleBreaks,
     zonesEntered: state.zonesEntered,
+    stamina: Math.round(state.stamina),
     zoneGauge: state.zoneGauge,
     inZone: state.inZone,
     zoneTimeLeft: state.zoneTimeLeft,
@@ -288,6 +446,8 @@ export function snapshotBasketballDisplay(state: BasketballSimState): Basketball
     defenderStunned: state.defenderStunSec > 0,
     crossoverCooldown: state.crossoverCooldown,
     shotLocked: state.shotLockSec > 0,
+    lastReleaseGrade: state.lastReleaseGrade,
+    releaseGradeTimer: state.releaseGradeTimer,
     feedback: state.feedback,
     feedbackTone: state.feedbackTone,
     bannerText: state.bannerText,

@@ -264,6 +264,8 @@ export interface EngineContext {
   activeBasketballPose: BasketballLivePose | null;
   lastBasketballAnkleSeq: number;
   lastBasketballZoneSeq: number;
+  lastBasketballDunkSeq: number;
+  basketballCameraShake: number;
 
   activeStoreVisual: StoreLiveVisualState | null;
   storeCarryMesh: THREE.Group | null;

@@ -24,21 +24,19 @@ export type KurokoPosePhase =
 
 export type BasketballFeedbackTone = "neutral" | "good" | "gold" | "zone" | "miss";
 
-export interface BasketballCourtSpot {
-  readonly index: number;
-  readonly label: string;
-  readonly shortLabel: string;
-  /** Offset from BASKETBALL_COURT_POS in 3D meters (X = East/West, Z = North/South). */
-  readonly dx: number;
-  readonly dz: number;
-  readonly basePoints: 2 | 3;
-  readonly isPaint: boolean;
+export type BasketballZoneLabel = "PAINT" | "MID 2PT" | "3PT";
+
+export interface BasketballMoveInput {
+  /** Normalized movement vector in court space (-1..1). +X = right/east, +Z = back/south. */
+  readonly moveX: number;
+  readonly moveZ: number;
+  readonly sprint: boolean;
 }
 
 export interface KurokoStyleSpec {
   readonly id: KurokoStyleId;
+  readonly shortName: string;
   readonly title: string;
-  readonly moniker: string;
   readonly signatureName: string;
   readonly crossoverName: string;
   readonly accentHex: string;
@@ -52,8 +50,12 @@ export interface KurokoStyleSpec {
   readonly contestResistance: number;
   /** Extra Zone gauge multiplier on makes / crossovers. */
   readonly zoneGainMult: number;
-  /** Crossover ankle-breaker reach in spot units (Akashi/Kuroko excel). */
-  readonly ankleBreakReach: number;
+  /** Base 2D dribble speed multiplier. */
+  readonly speedMult: number;
+  /** Maximum distance from rim (meters) to trigger an airborne Dunk / Meteor Jam. */
+  readonly dunkRangeMeters: number;
+  /** Crossover ankle-breaker trigger distance in meters (Akashi/Kuroko excel). */
+  readonly ankleBreakMeters: number;
   readonly zoneCallout: string;
   readonly signatureCallout: string;
 }
@@ -81,7 +83,12 @@ export interface BasketballLivePose {
   /** Smooth 3D offset relative to BASKETBALL_COURT_POS. */
   readonly playerDx: number;
   readonly playerDz: number;
-  readonly spotIndex: number;
+  readonly playerVx: number;
+  readonly playerVz: number;
+  readonly speedRatio: number;
+  readonly isSprinting: boolean;
+  readonly dribbleHand: -1 | 1;
+  readonly facingYaw: number;
   readonly chargeRatio: number;
   readonly releaseProgress: number;
   readonly crossoverDir: -1 | 0 | 1;
@@ -94,17 +101,20 @@ export interface BasketballLivePose {
   readonly defenderDz: number;
   readonly defenderStunned: boolean;
   readonly defenderContesting: boolean;
+  readonly contestLevel: number;
+  readonly greenFlashSec: number;
   readonly ankleBreakSeq: number;
   readonly zoneEnterSeq: number;
+  readonly dunkImpactSeq: number;
 }
 
 export interface BasketballHudDisplay {
   readonly started: boolean;
   readonly done: boolean;
   readonly styleId: KurokoStyleId;
-  readonly spotIndex: number;
-  readonly spotLabel: string;
-  readonly spotPoints: 2 | 3;
+  readonly zoneLabel: BasketballZoneLabel;
+  readonly shotPoints: 2 | 3;
+  readonly canDunk: boolean;
   readonly timeLeft: number;
   readonly score: number;
   readonly streak: number;
@@ -114,6 +124,7 @@ export interface BasketballHudDisplay {
   readonly perfects: number;
   readonly ankleBreaks: number;
   readonly zonesEntered: number;
+  readonly stamina: number;
   readonly zoneGauge: number;
   readonly inZone: boolean;
   readonly zoneTimeLeft: number;
@@ -127,6 +138,8 @@ export interface BasketballHudDisplay {
   readonly defenderStunned: boolean;
   readonly crossoverCooldown: number;
   readonly shotLocked: boolean;
+  readonly lastReleaseGrade: "GREEN" | "GOOD" | "EARLY" | "LATE" | null;
+  readonly releaseGradeTimer: number;
   readonly feedback: string;
   readonly feedbackTone: BasketballFeedbackTone;
   readonly bannerText: string | null;

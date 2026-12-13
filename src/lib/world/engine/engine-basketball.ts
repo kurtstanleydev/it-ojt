@@ -5,8 +5,8 @@ import { BASKETBALL_COURT_POS, BASKETBALL_HOOP_POS } from "@/lib/world/layout";
 import { from3dX, from3dZ, to3dX, to3dZ } from "@/lib/world/three-room";
 
 /**
- * Locks the player avatar onto the active Kuroko Half-Court spot, drives Meteor Jam
- * forward to the rim, and triggers zero-allocation Ankle Breaker / Zone VFX bursts.
+ * Syncs the player avatar smoothly with fluid 2D NBA × Kuroko movement, drives
+ * airborne Meteor Jam dunks directly into the rim, and emits crisp court shockwaves.
  */
 export function stepBasketballCourtAvatar(ctx: EngineContext): void {
   const bPose = ctx.activeBasketballPose;
@@ -27,28 +27,39 @@ export function stepBasketballCourtAvatar(ctx: EngineContext): void {
   if (bPose.phase === "dunk") {
     const rush = Math.sin(Math.min(1, bPose.releaseProgress) * Math.PI);
     targetX3d += (courtX3d - targetX3d) * rush * 0.92;
-    targetZ3d += (hoopZ3d + 0.35 - targetZ3d) * rush * 0.92;
+    targetZ3d += (hoopZ3d + 0.32 - targetZ3d) * rush * 0.92;
   }
 
   selfAvatar.x = from3dX(targetX3d);
   selfAvatar.y = from3dZ(targetZ3d);
-  selfAvatar.isMoving = false;
-  selfAvatar.yaw = Math.atan2(courtX3d - targetX3d, hoopZ3d - targetZ3d);
+  selfAvatar.isMoving = bPose.speedRatio > 0.08;
+  selfAvatar.isSprinting = bPose.isSprinting;
+  selfAvatar.yaw =
+    bPose.phase === "dunk" || bPose.phase === "charge" || bPose.phase === "release"
+      ? Math.atan2(courtX3d - targetX3d, hoopZ3d - targetZ3d)
+      : bPose.facingYaw;
 
   if (bPose.ankleBreakSeq !== ctx.lastBasketballAnkleSeq) {
     ctx.lastBasketballAnkleSeq = bPose.ankleBreakSeq;
     if (!ctx.reducedMotion) {
       const dx3 = courtX3d + bPose.defenderDx;
       const dz3 = courtZ3d + bPose.defenderDz;
-      ctx.vfx.spawnLandingRing(dx3, 0.04, dz3, "#FACC15");
-      ctx.vfx.spawnEmoteBurst(dx3, 0.04, dz3, "help");
+      ctx.vfx.spawnLandingRing(dx3, 0.045, dz3, "#FACC15");
+      ctx.basketballCameraShake = Math.max(ctx.basketballCameraShake, 0.22);
     }
   }
   if (bPose.zoneEnterSeq !== ctx.lastBasketballZoneSeq) {
     ctx.lastBasketballZoneSeq = bPose.zoneEnterSeq;
     if (!ctx.reducedMotion) {
-      ctx.vfx.spawnLandingRing(targetX3d, 0.04, targetZ3d, bPose.accentHex);
-      ctx.vfx.spawnEmoteBurst(targetX3d, 0.04, targetZ3d, "focus");
+      ctx.vfx.spawnLandingRing(targetX3d, 0.045, targetZ3d, bPose.accentHex);
+      ctx.basketballCameraShake = Math.max(ctx.basketballCameraShake, 0.28);
+    }
+  }
+  if (bPose.dunkImpactSeq !== ctx.lastBasketballDunkSeq) {
+    ctx.lastBasketballDunkSeq = bPose.dunkImpactSeq;
+    if (!ctx.reducedMotion) {
+      ctx.vfx.spawnLandingRing(courtX3d, 0.045, hoopZ3d, bPose.accentHex);
+      ctx.basketballCameraShake = Math.max(ctx.basketballCameraShake, 0.32);
     }
   }
   if (ctx.lastNearbyKey !== "") {

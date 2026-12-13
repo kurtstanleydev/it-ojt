@@ -1,121 +1,153 @@
 import { describe, expect, it } from "vitest";
 import {
   activateBasketballZone,
+  canTriggerDunk,
+  computeContestLevel,
   computeReleaseWindow,
   createBasketballMatchState,
-  jumpToBasketballSpot,
-  moveBasketballSpot,
   releaseBasketballShot,
   selectBasketballStyle,
-  snapshotBasketballDisplay,
   snapshotBasketballPose,
   startBasketballCharge,
   stepBasketballMatch,
   triggerBasketballCrossover,
 } from "@/lib/world/basketball/kuroko-engine";
 import {
-  BASKETBALL_COURT_SPOTS,
   BASKETBALL_MATCH_DURATION_SEC,
-  BASKETBALL_SWEET_CENTER,
+  classifyCourtPosition,
   KUROKO_STYLE_ORDER,
   KUROKO_STYLES,
 } from "@/lib/world/basketball/kuroko-styles";
 
-describe("Kuroko Half-Court basketball simulation", () => {
-  it("defines all 5 Generation of Miracles styles and 5 court spots cleanly", () => {
+describe("Kuroko no Basket fluid 2D NBA Half-Court engine", () => {
+  it("defines 5 Miracle styles and classifies 3PT, Mid-Range, and Paint positions accurately", () => {
     expect(KUROKO_STYLE_ORDER).toHaveLength(5);
-    expect(BASKETBALL_COURT_SPOTS).toHaveLength(5);
     for (const id of KUROKO_STYLE_ORDER) {
-      const spec = KUROKO_STYLES[id];
-      expect(spec.accentHex).toMatch(/^#[0-9A-F]{6}$/i);
-      expect(spec.signatureName.length).toBeGreaterThan(3);
+      expect(KUROKO_STYLES[id].signatureName.length).toBeGreaterThan(3);
+      expect(KUROKO_STYLES[id].dunkRangeMeters).toBeGreaterThan(1);
     }
+
+    expect(classifyCourtPosition(0, -1.0)).toMatchObject({
+      zoneLabel: "PAINT",
+      basePoints: 2,
+      isPaint: true,
+    });
+    expect(classifyCourtPosition(0, 0.2)).toMatchObject({
+      zoneLabel: "MID 2PT",
+      basePoints: 2,
+      isPaint: false,
+    });
+    expect(classifyCourtPosition(0, 1.35)).toMatchObject({
+      zoneLabel: "3PT",
+      basePoints: 3,
+      isPaint: false,
+    });
+    expect(classifyCourtPosition(-2.2, -0.8)).toMatchObject({
+      zoneLabel: "3PT",
+      basePoints: 3,
+      isPaint: false,
+    });
   });
 
-  it("triggers Ankle Breaker on crossover and widens the shot window", () => {
-    const state = createBasketballMatchState("akashi");
-    const contestedWin = computeReleaseWindow(state);
-    expect(contestedWin.contestLevel).toBeGreaterThan(0.5);
+  it("supports free 360° WASD movement, sprint stamina drain, and 2D defender tracking", () => {
+    const state = createBasketballMatchState("aomine", 101);
+    const startDx = state.playerDx;
+    const startDz = state.playerDz;
 
-    const cross = triggerBasketballCrossover(state);
-    expect(cross.sfx).toBe("ankle-break");
+    for (let i = 0; i < 20; i += 1) {
+      stepBasketballMatch(state, 0.05, { moveX: 1, moveZ: -0.6, sprint: true });
+    }
+
+    expect(state.started).toBe(true);
+    expect(state.playerDx).toBeGreaterThan(startDx + 0.9);
+    expect(state.playerDz).toBeLessThan(startDz - 0.5);
+    expect(state.stamina).toBeLessThan(90);
+    // Defender tracks laterally in 2D toward the ball handler
+    expect(state.defenderDx).toBeGreaterThan(0.3);
+  });
+
+  it("triggers Akashi Emperor Eye Ankle Breaker, drops defender, and eliminates contest", () => {
+    const state = createBasketballMatchState("akashi", 202);
+    state.playerDx = 0.2;
+    state.playerDz = 0.6;
+    state.defenderDx = 0.1;
+    state.defenderDz = -0.15;
+
+    const beforeContest = computeContestLevel(state);
+    expect(beforeContest).toBeGreaterThan(0.4);
+
+    const outcome = triggerBasketballCrossover(state, { moveX: -1, moveZ: 0, sprint: false });
+    expect(outcome.sfx).toBe("ankle-break");
     expect(state.ankleBreaks).toBe(1);
-    expect(state.defenderStunSec).toBeGreaterThan(2);
-    expect(state.zoneGauge).toBeGreaterThan(0);
-
-    const openWin = computeReleaseWindow(state);
-    expect(openWin.contestLevel).toBe(0);
-    expect(openWin.sweetMax - openWin.sweetMin).toBeGreaterThan(
-      contestedWin.sweetMax - contestedWin.sweetMin,
-    );
+    expect(state.defenderStunSec).toBeGreaterThan(2.5);
+    expect(computeContestLevel(state)).toBe(0);
   });
 
-  it("guarantees Miracle make & Zone gauge gain on perfect release across all styles", () => {
-    for (const styleId of KUROKO_STYLE_ORDER) {
-      const state = createBasketballMatchState(styleId);
-      // Move to 3PT wing so Midorima launches high-arc and Kagami launches meteor-jam
-      jumpToBasketballSpot(state, 1);
-      startBasketballCharge(state);
-      state.meter = BASKETBALL_SWEET_CENTER;
-      const out = releaseBasketballShot(state);
-      expect(out.shot?.made).toBe(true);
-      expect(out.shot?.perfect).toBe(true);
-      expect(out.shot?.shotKind).toBe(KUROKO_STYLES[styleId].shotKind);
-      expect(state.score).toBe(3);
-      expect(state.perfects).toBe(1);
-      expect(state.zoneGauge).toBeGreaterThan(0);
-    }
-  });
-
-  it("activates The Zone at 100% gauge, awards +1 clutch bonus, and exposes Zone pose", () => {
-    const state = createBasketballMatchState("kagami");
-    expect(activateBasketballZone(state).sfx).toBeUndefined();
-
+  it("executes Kagami Meteor Jam when driving into dunk range and Zone grants +1 clutch bonus", () => {
+    const state = createBasketballMatchState("kagami", 303);
+    state.playerDx = 0;
+    state.playerDz = -0.4;
+    state.playerVz = -2.4;
+    state.isSprinting = true;
     state.zoneGauge = 100;
-    const zoneOut = activateBasketballZone(state);
-    expect(zoneOut.sfx).toBe("zone-enter");
-    expect(state.inZone).toBe(true);
-    expect(state.zonesEntered).toBe(1);
 
-    const pose = snapshotBasketballPose(state);
-    expect(pose.inZone).toBe(true);
-    expect(pose.accentHex).toBe(KUROKO_STYLES.kagami.accentHex);
+    expect(canTriggerDunk(state)).toBe(true);
+
+    const zoneRes = activateBasketballZone(state);
+    expect(zoneRes.sfx).toBe("zone-enter");
+    expect(state.inZone).toBe(true);
 
     startBasketballCharge(state);
-    state.meter = BASKETBALL_SWEET_CENTER;
-    const dunkOut = releaseBasketballShot(state);
-    expect(dunkOut.sfx).toBe("dunk");
-    expect(dunkOut.shot?.shotKind).toBe("meteor-jam");
-    // Paint spot (2pt) + Zone clutch bonus (+1) = 3pt!
-    expect(dunkOut.shot?.points).toBe(3);
-    expect(state.score).toBe(3);
+    const win = computeReleaseWindow(state);
+    state.meter = (win.perfectMin + win.perfectMax) / 2;
+    const res = releaseBasketballShot(state);
+
+    expect(res.shot?.shotKind).toBe("meteor-jam");
+    expect(res.shot?.made).toBe(true);
+    expect(res.shot?.points).toBe(3); // 2pt paint dunk + 1 Zone bonus
+    expect(res.sfx).toBe("dunk");
+    expect(state.dunkImpactSeq).toBe(1);
   });
 
-  it("supports Kuroko Vanishing Drive pose, style switching, movement, and buzzer finish", () => {
-    const state = createBasketballMatchState("kuroko");
-    expect(moveBasketballSpot(state, -1).sfx).toBe("dribble");
-    expect(state.spotIndex).toBe(1);
+  it("launches Midorima High-Projectile 3PT from behind the arc and Formless fade on pullback", () => {
+    const midorima = createBasketballMatchState("midorima", 404);
+    midorima.playerDx = 0;
+    midorima.playerDz = 1.4;
+    startBasketballCharge(midorima);
+    const winM = computeReleaseWindow(midorima);
+    midorima.meter = (winM.perfectMin + winM.perfectMax) / 2;
+    const resM = releaseBasketballShot(midorima);
+    expect(resM.shot?.shotKind).toBe("high-arc");
+    expect(resM.shot?.points).toBe(3);
 
-    triggerBasketballCrossover(state);
-    const crossPose = snapshotBasketballPose(state);
-    expect(crossPose.phase).toBe("crossover");
-    expect(crossPose.isVanishing).toBe(true);
+    // Pull-back fadeaway with Kuroko triggers Formless fade pose
+    const stepback = createBasketballMatchState("kuroko", 505);
+    stepback.playerDx = 0.4;
+    stepback.playerDz = 0.5;
+    stepback.lastMoveZ = 0.8;
+    startBasketballCharge(stepback);
+    const winS = computeReleaseWindow(stepback);
+    stepback.meter = (winS.perfectMin + winS.perfectMax) / 2;
+    const resS = releaseBasketballShot(stepback);
+    expect(resS.shot?.shotKind).toBe("formless");
+    expect(snapshotBasketballPose(stepback).phase).toBe("fadeaway");
+  });
 
-    selectBasketballStyle(state, "aomine");
-    expect(snapshotBasketballDisplay(state).styleId).toBe("aomine");
+  it("activates Kuroko Vanishing Drive pose, switches dribble hand, and finishes cleanly at buzzer", () => {
+    const state = createBasketballMatchState("kuroko", 606);
+    const initialHand = state.dribbleHand;
+    triggerBasketballCrossover(state, { moveX: 1, moveZ: -0.5, sprint: false });
+    const pose = snapshotBasketballPose(state);
+    expect(pose.phase).toBe("crossover");
+    expect(pose.isVanishing).toBe(true);
+    expect(state.dribbleHand).toBe(-initialHand);
 
-    // Advance past full 60s match clock -> buzzer & box score result
-    let finished = undefined;
-    for (let i = 0; i < Math.ceil(BASKETBALL_MATCH_DURATION_SEC / 0.05) + 4; i += 1) {
-      const step = stepBasketballMatch(state, 0.05);
-      if (step.finished) {
-        finished = step.finished;
-        break;
-      }
-    }
+    selectBasketballStyle(state, "akashi");
+    expect(state.styleId).toBe("akashi");
+
+    const end = stepBasketballMatch(state, BASKETBALL_MATCH_DURATION_SEC + 1);
     expect(state.done).toBe(true);
-    expect(finished).toBeDefined();
-    expect(finished?.styleId).toBe("aomine");
-    expect(finished?.ankleBreaks).toBe(1);
+    expect(end.sfx).toBe("buzzer");
+    expect(end.finished?.styleId).toBe("akashi");
   });
 });

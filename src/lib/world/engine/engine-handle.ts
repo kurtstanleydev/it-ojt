@@ -255,17 +255,15 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
     launchKurokoShot(shot: BasketballShotLaunch) {
       if (ctx.activeInterior) return;
       ctx.outdoors.launchKurokoShot(shot);
-      if (!ctx.reducedMotion && shot.made) {
+      if (!ctx.reducedMotion && shot.made && (shot.shotKind === "meteor-jam" || shot.inZone || shot.perfect)) {
         const hx = to3dX(BASKETBALL_HOOP_POS.x);
         const hz = to3dZ(BASKETBALL_HOOP_POS.y) + 0.9;
-        ctx.vfx.spawnEmoteBurst(hx, 2.52, hz, shot.inZone ? "uwian" : "cheer");
-        if (shot.shotKind === "meteor-jam" || shot.inZone) {
-          ctx.vfx.spawnLandingRing(hx, 0.04, hz, shot.accentHex);
-        }
+        ctx.vfx.spawnLandingRing(hx, 0.045, hz, shot.accentHex);
       }
     },
     finishBasketballMatch() {
       ctx.activeBasketballPose = null;
+      ctx.basketballCameraShake = 0;
       ctx.outdoors.syncBasketballMode(null);
     },
     spawnCoffeeSteamBurst() {

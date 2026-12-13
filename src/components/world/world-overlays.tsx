@@ -182,42 +182,44 @@ export function WorldViewportControls({
         onWalkToPoint={onWalkToPoint}
       />
 
-      <div className="absolute bottom-3 left-3 z-20 hidden items-center gap-0.5 rounded-full border border-border/90 bg-surface/95 p-0.5 shadow-[var(--shadow-popover)] md:flex">
-        <button
-          type="button"
-          onClick={() => onZoom(-4.5)}
-          aria-label="Zoom in"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-subtle hover:text-foreground"
-        >
-          <Plus className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
-          onClick={() => onZoom(4.5)}
-          aria-label="Zoom out"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-subtle hover:text-foreground"
-        >
-          <Minus className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
-          onClick={onResetCamera}
-          aria-label="Reset camera"
-          title="Reset camera"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-subtle hover:text-foreground"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
-          onClick={onJump}
-          aria-label="Hop (Space)"
-          title="Hop (Space)"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-full text-primary hover:bg-subtle"
-        >
-          <ArrowUp className="h-3.5 w-3.5" />
-        </button>
-      </div>
+      {!activeBasketball ? (
+        <div className="absolute bottom-3 left-3 z-20 hidden items-center gap-0.5 rounded-full border border-border/90 bg-surface/95 p-0.5 shadow-[var(--shadow-popover)] md:flex">
+          <button
+            type="button"
+            onClick={() => onZoom(-4.5)}
+            aria-label="Zoom in"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-subtle hover:text-foreground"
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onZoom(4.5)}
+            aria-label="Zoom out"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-subtle hover:text-foreground"
+          >
+            <Minus className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={onResetCamera}
+            aria-label="Reset camera"
+            title="Reset camera"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-subtle hover:text-foreground"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={onJump}
+            aria-label="Hop (Space)"
+            title="Hop (Space)"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-primary hover:bg-subtle"
+          >
+            <ArrowUp className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ) : null}
 
       {!hideMobileControls ? (
         <WorldMobileControls onMove={onVirtualMove} onJump={onJump} />

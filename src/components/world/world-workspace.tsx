@@ -343,18 +343,20 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
 
       <WorldStoreOverlay store={storeExp} firstName={currentUser.firstName} onWalkToStation={handleWalkInterior} onStandUp={handleToggleSit} />
 
-      <WorldFloatingTopHud
-        onlineCount={realtime.onlineCount} fpsReadout={session.renderSettings.showFps ? fpsReadout : null}
-        skyMood={skyMood} cameraMode={cameraMode} soundscape={soundscape}
-        focusSecondsLeft={session.focusSecondsLeft} drawerOpen={drawerOpen}
-        hasUnreadActivity={hasUnreadActivity || notifications.unreadCount > 0 || (initialData.isAdmin && stats.pendingReviewCount > 0)}
-        onCycleSkyMood={() => setSkyMood(SKY_ORDER[(SKY_ORDER.indexOf(skyMood) + 1) % SKY_ORDER.length]!)}
-        onCycleCamera={() => setCameraMode(CAMERA_ORDER[(CAMERA_ORDER.indexOf(cameraMode) + 1) % CAMERA_ORDER.length]!)}
-        onCycleSoundscape={() => setSoundscape(SOUND_ORDER[(SOUND_ORDER.indexOf(soundscape) + 1) % SOUND_ORDER.length]!)}
-        onToggleFocusTimer={actions.handleToggleFocusTimer}
-        onOpenTeam={handleOpenTeamTab}
-        onToggleDrawer={handleToggleDrawer}
-      />
+      {!activeBasketball ? (
+        <WorldFloatingTopHud
+          onlineCount={realtime.onlineCount} fpsReadout={session.renderSettings.showFps ? fpsReadout : null}
+          skyMood={skyMood} cameraMode={cameraMode} soundscape={soundscape}
+          focusSecondsLeft={session.focusSecondsLeft} drawerOpen={drawerOpen}
+          hasUnreadActivity={hasUnreadActivity || notifications.unreadCount > 0 || (initialData.isAdmin && stats.pendingReviewCount > 0)}
+          onCycleSkyMood={() => setSkyMood(SKY_ORDER[(SKY_ORDER.indexOf(skyMood) + 1) % SKY_ORDER.length]!)}
+          onCycleCamera={() => setCameraMode(CAMERA_ORDER[(CAMERA_ORDER.indexOf(cameraMode) + 1) % CAMERA_ORDER.length]!)}
+          onCycleSoundscape={() => setSoundscape(SOUND_ORDER[(SOUND_ORDER.indexOf(soundscape) + 1) % SOUND_ORDER.length]!)}
+          onToggleFocusTimer={actions.handleToggleFocusTimer}
+          onOpenTeam={handleOpenTeamTab}
+          onToggleDrawer={handleToggleDrawer}
+        />
+      ) : null}
 
       <WorldViewportControls
         nearby={nearby} playerPos={playerPos} isInShop={activeShop !== null}
