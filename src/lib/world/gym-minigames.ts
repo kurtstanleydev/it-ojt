@@ -1,0 +1,532 @@
+import type { GymMinigameId, GymWorkoutLiveState } from "@/lib/world/types";
+
+export type GymRank = "S" | "A" | "B";
+export type GymCueSfx = "perfect" | "good" | "miss" | "punch" | "step" | "fanfare";
+export type PunchCue = "left" | "right" | "power";
+
+export interface GymHudDisplay {
+  gauge: number;
+  targetMin: number;
+  targetMax: number;
+  progress: number;
+  total: number;
+  timeLeft: number;
+  combo: number;
+  cue: PunchCue | "hold" | "press" | "balance";
+  feedback: string;
+  feedbackTone: "gold" | "good" | "miss" | "neutral";
+  holding: boolean;
+}
+
+export interface GymSimState {
+  minigameId: GymMinigameId;
+  done: boolean;
+  elapsed: number;
+  gauge: number;
+  dir: -1 | 1;
+  reps: number;
+  points: number;
+  combo: number;
+  expectedSide: -1 | 1;
+  punchIndex: number;
+  holding: boolean;
+  steerDir: -1 | 0 | 1;
+  inZoneSec: number;
+  targetCenter: number;
+  animPhase: number;
+  animSide: -1 | 0 | 1;
+  animIntensity: number;
+  impactSeq: number;
+  trackProgress: number;
+  feedback: string;
+  feedbackTone: GymHudDisplay["feedbackTone"];
+}
+
+export interface GymSimOutcome {
+  sfx?: GymCueSfx;
+  finished?: GymMinigameResult;
+}
+
+const PUNCH_SEQUENCE: readonly PunchCue[] = [
+  "left", "right", "left", "power", "right", "left",
+  "power", "left", "right", "right", "left", "power",
+];
+
+export interface GymMinigameSpec {
+  readonly id: GymMinigameId;
+  readonly stationId: string;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly controlHint: string;
+  readonly mechanic:
+    | "timing-reps"
+    | "alternating-rhythm"
+    | "combo-punch"
+    | "sprint-dash"
+    | "pace-keep"
+    | "hold-release"
+    | "balance-hold";
+  readonly targetCount: number;
+  readonly durationSec: number;
+  readonly rewardBadge: string;
+  readonly cameraOffset: readonly [number, number, number];
+  readonly cameraLookOffset: readonly [number, number, number];
+}
+
+export const GYM_MINIGAME_SPECS: Record<GymMinigameId, GymMinigameSpec> = {
+  "squat-bench": {
+    id: "squat-bench",
+    stationId: "gym-squat-bench",
+    title: "Olympic Barbell Lift",
+    subtitle: "Hit Space or Lift inside the gold zone for 5 reps",
+    controlHint: "SPACE / LIFT",
+    mechanic: "timing-reps",
+    targetCount: 5,
+    durationSec: 25,
+    rewardBadge: "+15 STR",
+    cameraOffset: [2.7, 1.9, 2.55],
+    cameraLookOffset: [0, 1.05, -0.15],
+  },
+  "dumbbell-curl": {
+    id: "dumbbell-curl",
+    stationId: "gym-db-bench",
+    title: "Mirror Dumbbell Curls",
+    subtitle: "Alternate Left & Right curls in rhythm",
+    controlHint: "A / D or ← / →",
+    mechanic: "alternating-rhythm",
+    targetCount: 10,
+    durationSec: 20,
+    rewardBadge: "+12 ARM",
+    cameraOffset: [2.45, 1.65, 1.9],
+    cameraLookOffset: [-0.25, 0.95, 0],
+  },
+  "boxing-bag": {
+    id: "boxing-bag",
+    stationId: "gym-boxing-bag",
+    title: "Heavy Bag Combo",
+    subtitle: "Match Jab (Left), Cross (Right) & Power Hook (Space)",
+    controlHint: "A · D · SPACE",
+    mechanic: "combo-punch",
+    targetCount: 12,
+    durationSec: 16,
+    rewardBadge: "+15 PWR",
+    cameraOffset: [-2.4, 1.65, 2.1],
+    cameraLookOffset: [0.35, 1.05, 0],
+  },
+  "turf-sled": {
+    id: "turf-sled",
+    stationId: "gym-turf-sled",
+    title: "5m Prowler Sled Sprint",
+    subtitle: "Alternate Left / Right strides fast across the 5M turf!",
+    controlHint: "A / D or ← / →",
+    mechanic: "sprint-dash",
+    targetCount: 22,
+    durationSec: 14,
+    rewardBadge: "+18 PWR",
+    cameraOffset: [-2.9, 1.95, 2.1],
+    cameraLookOffset: [0.15, 0.85, -0.5],
+  },
+  "treadmill-run": {
+    id: "treadmill-run",
+    stationId: "gym-treadmill",
+    title: "Treadmill Tempo Sprint",
+    subtitle: "Tap Step steadily to hold speed inside the green zone",
+    controlHint: "SPACE / STEP",
+    mechanic: "pace-keep",
+    targetCount: 100,
+    durationSec: 10,
+    rewardBadge: "+14 STA",
+    cameraOffset: [-2.5, 1.75, 1.95],
+    cameraLookOffset: [0.25, 1.05, 0],
+  },
+  "ergo-row": {
+    id: "ergo-row",
+    stationId: "gym-rower",
+    title: "Ergometer Power Row",
+    subtitle: "Hold Pull to charge, then release inside the gold finish!",
+    controlHint: "HOLD & RELEASE SPACE",
+    mechanic: "hold-release",
+    targetCount: 5,
+    durationSec: 24,
+    rewardBadge: "+14 STA",
+    cameraOffset: [-2.4, 1.65, 1.7],
+    cameraLookOffset: [0, 0.78, -0.25],
+  },
+  "cable-fly": {
+    id: "cable-fly",
+    stationId: "gym-cable-crossover",
+    title: "Cable Crossover Fly",
+    subtitle: "Hold Squeeze to peak tension, then release cleanly for 5 reps",
+    controlHint: "HOLD & RELEASE SPACE",
+    mechanic: "hold-release",
+    targetCount: 5,
+    durationSec: 24,
+    rewardBadge: "+14 CHEST",
+    cameraOffset: [0.3, 1.7, 3.1],
+    cameraLookOffset: [0, 1.05, 0],
+  },
+  "mobility-stretch": {
+    id: "mobility-stretch",
+    stationId: "gym-stretch-mat",
+    title: "Balance & Breath Flow",
+    subtitle: "Keep the balance orb centered inside the calm ring",
+    controlHint: "A / D or ← / →",
+    mechanic: "balance-hold",
+    targetCount: 100,
+    durationSec: 9,
+    rewardBadge: "+20 HP",
+    cameraOffset: [2.2, 1.6, 2.25],
+    cameraLookOffset: [0, 0.95, 0],
+  },
+};
+
+export const GYM_MINIGAME_LIST: readonly GymMinigameSpec[] = Object.values(
+  GYM_MINIGAME_SPECS,
+);
+
+export function getGymMinigameByStationId(
+  stationId: string,
+): GymMinigameSpec | null {
+  for (const spec of GYM_MINIGAME_LIST) {
+    if (spec.stationId === stationId) return spec;
+  }
+  return null;
+}
+
+/** Evaluates a normalized cursor [0..1] against a target sweet zone [center - halfW..center + halfW]. */
+export function scoreSweetSpot(
+  cursor: number,
+  center = 0.5,
+  perfectHalf = 0.09,
+  goodHalf = 0.21,
+): "perfect" | "good" | "miss" {
+  const delta = Math.abs(cursor - center);
+  if (delta <= perfectHalf) return "perfect";
+  if (delta <= goodHalf) return "good";
+  return "miss";
+}
+
+export function computeGymRank(scorePercent: number): GymRank {
+  if (scorePercent >= 85) return "S";
+  if (scorePercent >= 60) return "A";
+  return "B";
+}
+
+export interface GymMinigameResult {
+  id: GymMinigameId;
+  title: string;
+  rank: GymRank;
+  scorePercent: number;
+  summary: string;
+  rewardBadge: string;
+  activityText: string;
+  speech: string;
+}
+
+export function buildGymMinigameResult(
+  id: GymMinigameId,
+  scorePercent: number,
+  detail: string,
+): GymMinigameResult {
+  const spec = GYM_MINIGAME_SPECS[id];
+  const clamped = Math.max(0, Math.min(100, Math.round(scorePercent)));
+  const rank = computeGymRank(clamped);
+  return {
+    id,
+    title: spec.title,
+    rank,
+    scorePercent: clamped,
+    summary: detail,
+    rewardBadge: spec.rewardBadge,
+    activityText: `scored ${rank} Rank (${clamped}%) on ${spec.title} at Moby Gym`,
+    speech: `${spec.title}: ${rank} Rank! (${detail})`,
+  };
+}
+
+export function createGymSimState(minigameId: GymMinigameId): GymSimState {
+  const spec = GYM_MINIGAME_SPECS[minigameId];
+  return {
+    minigameId,
+    done: false,
+    elapsed: 0,
+    gauge: spec.mechanic === "balance-hold" || spec.mechanic === "pace-keep" ? 0.5 : 0,
+    dir: 1,
+    reps: 0,
+    points: 0,
+    combo: 0,
+    expectedSide: -1,
+    punchIndex: 0,
+    holding: false,
+    steerDir: 0,
+    inZoneSec: 0,
+    targetCenter: 0.55,
+    animPhase: 0,
+    animSide: 0,
+    animIntensity: 0,
+    impactSeq: 0,
+    trackProgress: 0,
+    feedback: spec.subtitle,
+    feedbackTone: "neutral",
+  };
+}
+
+function finalizeSim(s: GymSimState, scorePct: number, detail: string): GymSimOutcome {
+  s.done = true;
+  return {
+    sfx: "fanfare",
+    finished: buildGymMinigameResult(s.minigameId, scorePct, detail),
+  };
+}
+
+export function applyGymAction(
+  s: GymSimState,
+  act: "left" | "right" | "space",
+): GymSimOutcome {
+  if (s.done) return {};
+  const spec = GYM_MINIGAME_SPECS[s.minigameId];
+
+  if (spec.mechanic === "timing-reps" && act === "space") {
+    const grade = scoreSweetSpot(s.gauge, 0.5, 0.1, 0.23);
+    s.reps += 1;
+    s.impactSeq += 1;
+    s.animPhase = grade === "miss" ? 0.45 : 1.0;
+    s.animIntensity = grade === "perfect" ? 1 : 0.7;
+    const sfx: GymCueSfx = grade === "perfect" ? "perfect" : grade === "good" ? "good" : "miss";
+    if (grade === "perfect") {
+      s.points += 100;
+      s.combo += 1;
+      s.feedback = "PERFECT LOCKOUT!";
+      s.feedbackTone = "gold";
+    } else if (grade === "good") {
+      s.points += 75;
+      s.combo += 1;
+      s.feedback = "SOLID REP!";
+      s.feedbackTone = "good";
+    } else {
+      s.points += 35;
+      s.combo = 0;
+      s.feedback = "WOBBLED — STEADY!";
+      s.feedbackTone = "miss";
+    }
+    if (s.reps >= spec.targetCount) {
+      return finalizeSim(s, s.points / spec.targetCount, `${s.reps}/${spec.targetCount} reps`);
+    }
+    return { sfx };
+  }
+
+  if (spec.mechanic === "alternating-rhythm" && (act === "left" || act === "right")) {
+    const wanted = s.expectedSide === -1 ? "left" : "right";
+    if (act === wanted) {
+      s.reps += 1;
+      s.combo += 1;
+      s.points += 100;
+      s.animSide = s.expectedSide;
+      s.animPhase = 1.0;
+      s.impactSeq += 1;
+      s.expectedSide = s.expectedSide === -1 ? 1 : -1;
+      s.feedback = s.combo >= 4 ? `CURL COMBO x${s.combo}!` : "NICE CURL!";
+      s.feedbackTone = s.combo >= 4 ? "gold" : "good";
+      if (s.reps >= spec.targetCount) {
+        return finalizeSim(s, s.points / spec.targetCount, `${s.reps} curls`);
+      }
+      return { sfx: s.combo >= 4 ? "perfect" : "good" };
+    }
+    s.combo = 0;
+    s.points = Math.max(0, s.points - 15);
+    s.feedback = `SWITCH TO ${wanted.toUpperCase()} ARM!`;
+    s.feedbackTone = "miss";
+    return { sfx: "miss" };
+  }
+
+  if (spec.mechanic === "combo-punch") {
+    const expected = PUNCH_SEQUENCE[s.punchIndex % PUNCH_SEQUENCE.length]!;
+    const mapped: PunchCue = act === "space" ? "power" : act;
+    if (mapped === expected) {
+      s.reps += 1;
+      s.punchIndex += 1;
+      s.combo += 1;
+      s.points += expected === "power" ? 110 : 95;
+      s.animSide = expected === "left" ? -1 : expected === "right" ? 1 : 0;
+      s.animPhase = 1.0;
+      s.animIntensity = expected === "power" ? 1.0 : 0.65;
+      s.impactSeq += 1;
+      s.feedback = expected === "power" ? "POWER HOOK!" : `${expected.toUpperCase()} HIT!`;
+      s.feedbackTone = expected === "power" ? "gold" : "good";
+      if (s.reps >= spec.targetCount) {
+        return finalizeSim(s, Math.min(100, s.points / spec.targetCount), `${s.reps} combo hits`);
+      }
+      return { sfx: "punch" };
+    }
+    s.combo = 0;
+    s.feedback = `THROW ${expected.toUpperCase()}!`;
+    s.feedbackTone = "miss";
+    return { sfx: "miss" };
+  }
+
+  if (spec.mechanic === "sprint-dash" && (act === "left" || act === "right")) {
+    const wanted = s.expectedSide === -1 ? "left" : "right";
+    if (act === wanted) {
+      s.reps += 1;
+      s.combo += 1;
+      s.expectedSide = s.expectedSide === -1 ? 1 : -1;
+      s.trackProgress = Math.min(1, s.reps / spec.targetCount);
+      s.animPhase = (s.animPhase + 0.5) % 1;
+      s.animIntensity = 1.0;
+      s.impactSeq += 1;
+      s.feedback = `${(s.trackProgress * 5).toFixed(1)}m / 5.0m`;
+      s.feedbackTone = s.trackProgress > 0.7 ? "gold" : "good";
+      if (s.reps >= spec.targetCount) {
+        const speedBonus = Math.max(55, 100 - Math.max(0, s.elapsed - 4.2) * 7);
+        return finalizeSim(s, speedBonus, `5.0m in ${s.elapsed.toFixed(1)}s`);
+      }
+      return { sfx: "step" };
+    }
+    s.feedback = `ALTERNATE ${wanted.toUpperCase()}!`;
+    s.feedbackTone = "miss";
+    return {};
+  }
+
+  if (spec.mechanic === "pace-keep" && act === "space") {
+    s.gauge = Math.min(1, s.gauge + 0.14);
+    s.animIntensity = Math.max(0.35, s.gauge);
+    return { sfx: "step" };
+  }
+  return {};
+}
+
+export function releaseGymHold(s: GymSimState): GymSimOutcome {
+  const spec = GYM_MINIGAME_SPECS[s.minigameId];
+  if (s.done || spec.mechanic !== "hold-release" || !s.holding) return {};
+  s.holding = false;
+  const grade = scoreSweetSpot(s.gauge, 0.79, 0.11, 0.22);
+  s.reps += 1;
+  s.impactSeq += 1;
+  const sfx: GymCueSfx = grade === "perfect" ? "perfect" : grade === "good" ? "good" : "miss";
+  if (grade === "perfect") {
+    s.points += 100;
+    s.combo += 1;
+    s.feedback = "PERFECT PEAK PULL!";
+    s.feedbackTone = "gold";
+  } else if (grade === "good") {
+    s.points += 75;
+    s.combo += 1;
+    s.feedback = "GOOD CONTROL!";
+    s.feedbackTone = "good";
+  } else {
+    s.points += 40;
+    s.combo = 0;
+    s.feedback = s.gauge > 0.9 ? "OVER-PULLED!" : "HOLD LONGER!";
+    s.feedbackTone = "miss";
+  }
+  s.gauge = 0;
+  if (s.reps >= spec.targetCount) {
+    return finalizeSim(s, s.points / spec.targetCount, `${s.reps}/${spec.targetCount} sets`);
+  }
+  return { sfx };
+}
+
+export function stepGymSim(s: GymSimState, dt: number): GymSimOutcome {
+  if (s.done) return {};
+  const spec = GYM_MINIGAME_SPECS[s.minigameId];
+  s.elapsed += dt;
+  const timeLeft = Math.max(0, spec.durationSec - s.elapsed);
+
+  if (spec.mechanic === "timing-reps") {
+    const speed = 1.05 + s.reps * 0.14;
+    s.gauge += s.dir * speed * dt;
+    if (s.gauge >= 1) { s.gauge = 1; s.dir = -1; }
+    if (s.gauge <= 0) { s.gauge = 0; s.dir = 1; }
+    s.animPhase = Math.max(0, s.animPhase - dt * 1.4);
+  } else if (spec.mechanic === "alternating-rhythm" || spec.mechanic === "combo-punch") {
+    s.animPhase = Math.max(0, s.animPhase - dt * 3.8);
+    s.animIntensity = Math.max(0, s.animIntensity - dt * 2.2);
+  } else if (spec.mechanic === "sprint-dash") {
+    s.animIntensity = Math.max(0.15, s.animIntensity - dt * 1.8);
+  } else if (spec.mechanic === "pace-keep") {
+    s.targetCenter = 0.56 + Math.sin(s.elapsed * 0.9) * 0.16;
+    s.gauge = Math.max(0, s.gauge - dt * 0.34);
+    s.animPhase = (s.animPhase + dt * (1.2 + s.gauge * 2.8)) % 1;
+    s.animIntensity = s.gauge;
+    if (Math.abs(s.gauge - s.targetCenter) <= 0.16) {
+      s.inZoneSec += dt;
+      s.feedback = "PERFECT PACE!";
+      s.feedbackTone = "gold";
+    } else {
+      s.feedback = s.gauge < s.targetCenter ? "TAP FASTER!" : "EASE UP!";
+      s.feedbackTone = "neutral";
+    }
+  } else if (spec.mechanic === "hold-release") {
+    if (s.holding) {
+      s.gauge = Math.min(1, s.gauge + dt * 0.72);
+      s.animPhase = s.gauge;
+      s.animIntensity = s.gauge;
+    } else {
+      s.animPhase = Math.max(0, s.animPhase - dt * 2.6);
+      s.animIntensity = Math.max(0, s.animIntensity - dt * 2.2);
+    }
+  } else if (spec.mechanic === "balance-hold") {
+    const drift = Math.sin(s.elapsed * 1.7) * 0.34 + Math.cos(s.elapsed * 2.9) * 0.16;
+    s.gauge = Math.max(0, Math.min(1, s.gauge + (drift + s.steerDir * 0.85) * dt));
+    s.animPhase = (s.gauge - 0.5) * 2;
+    if (Math.abs(s.gauge - 0.5) <= 0.17) {
+      s.inZoneSec += dt;
+      s.feedback = "STEADY & BALANCED";
+      s.feedbackTone = "gold";
+    } else {
+      s.feedback = s.gauge < 0.5 ? "LEAN RIGHT →" : "← LEAN LEFT";
+      s.feedbackTone = "neutral";
+    }
+  }
+
+  if (timeLeft <= 0) {
+    if (spec.mechanic === "pace-keep" || spec.mechanic === "balance-hold") {
+      return finalizeSim(s, (s.inZoneSec / spec.durationSec) * 100, `${s.inZoneSec.toFixed(1)}s in zone`);
+    }
+    const pct = Math.min(100, (s.points / Math.max(1, spec.targetCount)) || (s.reps / spec.targetCount) * 100);
+    return finalizeSim(s, pct, `${s.reps}/${spec.targetCount} done`);
+  }
+  return {};
+}
+
+export function snapshotGymPose(s: GymSimState): GymWorkoutLiveState {
+  return {
+    kind: s.minigameId,
+    phase: s.animPhase,
+    intensity: s.animIntensity,
+    side: s.animSide,
+    impactSeq: s.impactSeq,
+    trackProgress: s.trackProgress,
+  };
+}
+
+export function snapshotGymDisplay(s: GymSimState): GymHudDisplay {
+  const spec = GYM_MINIGAME_SPECS[s.minigameId];
+  const tMin = spec.mechanic === "pace-keep" ? Math.max(0, s.targetCenter - 0.16) : spec.mechanic === "hold-release" ? 0.68 : 0.34;
+  const tMax = spec.mechanic === "pace-keep" ? Math.min(1, s.targetCenter + 0.16) : spec.mechanic === "hold-release" ? 0.9 : 0.66;
+  const cue: GymHudDisplay["cue"] =
+    spec.mechanic === "combo-punch"
+      ? PUNCH_SEQUENCE[s.punchIndex % PUNCH_SEQUENCE.length]!
+      : spec.mechanic === "alternating-rhythm" || spec.mechanic === "sprint-dash"
+        ? (s.expectedSide === -1 ? "left" : "right")
+        : spec.mechanic === "hold-release"
+          ? "hold"
+          : spec.mechanic === "balance-hold"
+            ? "balance"
+            : "press";
+  return {
+    gauge: s.gauge,
+    targetMin: tMin,
+    targetMax: tMax,
+    progress:
+      spec.mechanic === "pace-keep" || spec.mechanic === "balance-hold"
+        ? Math.round((s.inZoneSec / spec.durationSec) * 100)
+        : s.reps,
+    total: spec.targetCount,
+    timeLeft: Math.max(0, spec.durationSec - s.elapsed),
+    combo: s.combo,
+    cue,
+    feedback: s.feedback,
+    feedbackTone: s.feedbackTone,
+    holding: s.holding,
+  };
+}

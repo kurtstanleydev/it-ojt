@@ -31,6 +31,30 @@ export type WorldShowcasePropId =
 
 export type WorldShowcaseAnim = "present" | "sip" | "lift";
 
+export type GymMinigameId =
+  | "squat-bench"
+  | "dumbbell-curl"
+  | "boxing-bag"
+  | "turf-sled"
+  | "treadmill-run"
+  | "ergo-row"
+  | "cable-fly"
+  | "mobility-stretch";
+
+export interface GymWorkoutLiveState {
+  kind: GymMinigameId;
+  /** Normalized exercise rep/stroke/position progress in [0..1] (or [-1..1] for balance/punch). */
+  phase: number;
+  /** Effort / cadence / impact burst in [0..1]. */
+  intensity: number;
+  /** Active arm/stride side (-1 = left, 0 = both, 1 = right). */
+  side: -1 | 0 | 1;
+  /** Monotonic punch/rep impact counter to trigger 3D recoil impulses & dust. */
+  impactSeq: number;
+  /** Progress along a linear track such as the 5m turf sled lane [0..1]. */
+  trackProgress: number;
+}
+
 export type WorldEmoteId =
   | "wave"
   | "cheer"

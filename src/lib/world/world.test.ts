@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyGymAction,
+  buildGymMinigameResult,
+  computeGymRank,
+  createGymSimState,
+  getGymMinigameByStationId,
+  GYM_MINIGAME_LIST,
+  releaseGymHold,
+  scoreSweetSpot,
+  stepGymSim,
+} from "@/lib/world/gym-minigames";
+import {
   aabbFromRect,
   circleHitbox,
   SpatialHitboxGrid,
@@ -243,7 +254,10 @@ describe("world Manila sky phases", () => {
       2.0,
     );
 
-    // Spawn point & all 6 interactive stations (approach + unseat) must be 100% collision-free!
+    // Spawn point & all 11 interactive stations (8 workout machines + seat + counter + exit) must be collision-free!
+    expect(stations).toHaveLength(11);
+    const workoutStations = stations.filter((s) => s.kind === "workout");
+    expect(workoutStations).toHaveLength(GYM_MINIGAME_LIST.length);
     expect(
       grid.overlapsCircle(
         MOBY_GYM_INTERIOR_BOUNDS.spawnX,
@@ -261,6 +275,10 @@ describe("world Manila sky phases", () => {
           grid.overlapsCircle(st.unseatX, st.unseatZ, 0.36),
           `Moby Gym station ${st.id} unseat point overlaps hitbox`,
         ).toBe(false);
+      }
+      if (st.kind === "workout") {
+        const spec = getGymMinigameByStationId(st.id);
+        expect(spec?.id, `Missing mini-game spec for ${st.id}`).toBe(st.minigameId);
       }
     }
 
@@ -283,5 +301,55 @@ describe("world Manila sky phases", () => {
     expect(
       isOnInteriorExitMat(0, MOBY_GYM_INTERIOR_BOUNDS.spawnZ, MOBY_GYM_INTERIOR_BOUNDS),
     ).toBe(false);
+  });
+
+  it("scores and simulates all Wii-style Moby Gym mini-game mechanics cleanly", () => {
+    expect(scoreSweetSpot(0.5, 0.5, 0.1, 0.23)).toBe("perfect");
+    expect(scoreSweetSpot(0.68, 0.5, 0.1, 0.23)).toBe("good");
+    expect(scoreSweetSpot(0.95, 0.5, 0.1, 0.23)).toBe("miss");
+    expect(computeGymRank(92)).toBe("S");
+    expect(computeGymRank(72)).toBe("A");
+    expect(computeGymRank(45)).toBe("B");
+
+    const sampleRes = buildGymMinigameResult("squat-bench", 96.4, "5/5 reps");
+    expect(sampleRes.rank).toBe("S");
+    expect(sampleRes.scorePercent).toBe(96);
+    expect(sampleRes.activityText).toContain("Moby Gym");
+
+    // 1. Timing reps (Olympic Squat/Bench) completes in 5 perfect center hits -> S Rank
+    const squat = createGymSimState("squat-bench");
+    let squatDone: ReturnType<typeof applyGymAction> = {};
+    for (let i = 0; i < 5; i += 1) {
+      squat.gauge = 0.5;
+      squatDone = applyGymAction(squat, "space");
+    }
+    expect(squatDone.finished?.rank).toBe("S");
+    expect(squatDone.finished?.scorePercent).toBe(100);
+
+    // 2. Sprint dash (Turf Prowler Sled) advances trackProgress to 1.0 across 22 alternating strides
+    const sled = createGymSimState("turf-sled");
+    let sledDone: ReturnType<typeof applyGymAction> = {};
+    for (let i = 0; i < 22; i += 1) {
+      sledDone = applyGymAction(sled, i % 2 === 0 ? "left" : "right");
+    }
+    expect(sled.trackProgress).toBe(1);
+    expect(sledDone.finished?.rank).toBe("S");
+
+    // 3. Hold & release (Concept2 Row) peaks in sweet spot and completes after 5 sets
+    const row = createGymSimState("ergo-row");
+    let rowDone: ReturnType<typeof releaseGymHold> = {};
+    for (let i = 0; i < 5; i += 1) {
+      row.holding = true;
+      row.gauge = 0.8;
+      rowDone = releaseGymHold(row);
+    }
+    expect(rowDone.finished?.rank).toBe("S");
+
+    // 4. Balance hold (Mobility stretch) finishes cleanly when timer expires
+    const stretch = createGymSimState("mobility-stretch");
+    stretch.elapsed = 8.98;
+    stretch.inZoneSec = 8.1;
+    const stretchDone = stepGymSim(stretch, 0.05);
+    expect(stretchDone.finished?.rank).toBe("S");
   });
 });

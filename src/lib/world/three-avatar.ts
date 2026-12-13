@@ -2,6 +2,7 @@ import type * as THREE from "three";
 import { createSoftRadialTexture } from "@/lib/world/three-textures";
 import { disposeObject3DTree } from "@/lib/world/three-utils";
 import type {
+  GymWorkoutLiveState,
   WorldAccessoryId,
   WorldAvatarStyle,
   WorldEmoteId,
@@ -189,6 +190,7 @@ export interface ThreeAvatarRig {
     activeEmote: WorldEmoteId | null;
     showcaseAnim?: WorldShowcaseAnim | null;
     showcaseTime?: number;
+    workoutPose?: GymWorkoutLiveState | null;
     nowSec: number;
     reducedMotion: boolean;
   }) => void;
@@ -717,6 +719,7 @@ export function createThreeAvatarRig(
     activeEmote: WorldEmoteId | null;
     showcaseAnim?: WorldShowcaseAnim | null;
     showcaseTime?: number;
+    workoutPose?: GymWorkoutLiveState | null;
     nowSec: number;
     reducedMotion: boolean;
   }) {
@@ -734,12 +737,96 @@ export function createThreeAvatarRig(
     contactShadow.scale.setScalar(jumpFactor);
     contactShadowMat.opacity = 0.9 * jumpFactor;
 
-    bodyGroup.rotation.y = 0;
+    bodyGroup.rotation.set(0, 0, 0);
     torso.scale.y = 1;
     headGroup.position.y = 1.135;
     headGroup.rotation.x = 0;
     leftArmPivot.rotation.z = 0;
     rightArmPivot.rotation.z = 0;
+
+    if (poseOpts.workoutPose) {
+      const w = poseOpts.workoutPose;
+      const p = poseOpts.reducedMotion ? 0.5 : w.phase;
+      if (w.kind === "squat-bench") {
+        const lift = Math.max(0, Math.min(1, p));
+        bodyGroup.position.y = -0.14 + lift * 0.22;
+        leftLegPivot.rotation.x = (1 - lift) * 0.42;
+        rightLegPivot.rotation.x = (1 - lift) * 0.42;
+        const armX = -Math.PI * (0.58 + lift * 0.38);
+        leftArmPivot.rotation.x = armX;
+        rightArmPivot.rotation.x = armX;
+        leftArmPivot.rotation.z = 0.24;
+        rightArmPivot.rotation.z = -0.24;
+      } else if (w.kind === "dumbbell-curl") {
+        bodyGroup.position.y = -0.1;
+        leftLegPivot.rotation.x = -Math.PI * 0.45;
+        rightLegPivot.rotation.x = -Math.PI * 0.45;
+        const curlL = w.side === -1 ? p : w.side === 0 ? p * 0.6 : 0.1;
+        const curlR = w.side === 1 ? p : w.side === 0 ? p * 0.6 : 0.1;
+        leftArmPivot.rotation.x = -0.35 - curlL * 1.45;
+        rightArmPivot.rotation.x = -0.35 - curlR * 1.45;
+        bodyGroup.rotation.y = (curlR - curlL) * 0.18;
+      } else if (w.kind === "boxing-bag") {
+        const bounce = poseOpts.reducedMotion ? 0 : Math.abs(Math.sin(poseOpts.nowSec * 9)) * 0.05;
+        bodyGroup.position.y = bounce;
+        leftLegPivot.rotation.x = -0.18;
+        rightLegPivot.rotation.x = 0.2;
+        const punch = Math.max(0, Math.min(1, p));
+        const jabL = w.side === -1 || w.side === 0 ? punch : 0;
+        const crossR = w.side === 1 || w.side === 0 ? punch : 0;
+        leftArmPivot.rotation.x = -1.05 - jabL * 0.72;
+        rightArmPivot.rotation.x = -1.05 - crossR * 0.72;
+        leftArmPivot.rotation.z = -0.18 + jabL * 0.28;
+        rightArmPivot.rotation.z = 0.18 - crossR * 0.28;
+        bodyGroup.rotation.y = (jabL - crossR) * 0.36;
+      } else if (w.kind === "turf-sled") {
+        const stride = Math.sin(p * Math.PI * 2) * (0.45 + w.intensity * 0.42);
+        bodyGroup.position.y = Math.abs(Math.sin(p * Math.PI * 2)) * 0.06;
+        bodyGroup.rotation.x = 0.38;
+        leftLegPivot.rotation.x = stride;
+        rightLegPivot.rotation.x = -stride;
+        leftArmPivot.rotation.x = -Math.PI * 0.48;
+        rightArmPivot.rotation.x = -Math.PI * 0.48;
+      } else if (w.kind === "treadmill-run") {
+        const stride = Math.sin(p * Math.PI * 2) * (0.55 + w.intensity * 0.38);
+        bodyGroup.position.y = 0.19 + Math.abs(Math.sin(p * Math.PI * 2)) * 0.08;
+        bodyGroup.rotation.x = 0.1 + w.intensity * 0.1;
+        leftLegPivot.rotation.x = stride;
+        rightLegPivot.rotation.x = -stride;
+        leftArmPivot.rotation.x = -stride * 0.9 - 0.35;
+        rightArmPivot.rotation.x = stride * 0.9 - 0.35;
+      } else if (w.kind === "ergo-row") {
+        const pull = Math.max(0, Math.min(1, p));
+        bodyGroup.position.y = -0.06;
+        bodyGroup.rotation.x = 0.32 - pull * 0.56;
+        leftLegPivot.rotation.x = -Math.PI * 0.38;
+        rightLegPivot.rotation.x = -Math.PI * 0.38;
+        leftArmPivot.rotation.x = -1.48 + pull * 0.95;
+        rightArmPivot.rotation.x = -1.48 + pull * 0.95;
+      } else if (w.kind === "cable-fly") {
+        const sq = Math.max(0, Math.min(1, p));
+        bodyGroup.position.y = 0.02;
+        bodyGroup.rotation.x = 0.12 + sq * 0.08;
+        leftLegPivot.rotation.x = -0.18;
+        rightLegPivot.rotation.x = 0.18;
+        leftArmPivot.rotation.x = -Math.PI * 0.46;
+        rightArmPivot.rotation.x = -Math.PI * 0.46;
+        leftArmPivot.rotation.z = -1.18 + sq * 1.02;
+        rightArmPivot.rotation.z = 1.18 - sq * 1.02;
+      } else {
+        // mobility-stretch: serene overhead balance & breath pose
+        const sway = Math.max(-1, Math.min(1, p));
+        bodyGroup.position.y = 0.03 + Math.sin(poseOpts.nowSec * 2.2) * 0.02;
+        bodyGroup.rotation.z = -sway * 0.24;
+        leftLegPivot.rotation.x = 0;
+        rightLegPivot.rotation.x = -0.45;
+        leftArmPivot.rotation.x = -Math.PI * 0.86;
+        rightArmPivot.rotation.x = -Math.PI * 0.86;
+        leftArmPivot.rotation.z = 0.28 + sway * 0.12;
+        rightArmPivot.rotation.z = -0.28 + sway * 0.12;
+      }
+      return;
+    }
 
     if (poseOpts.showcaseAnim) {
       const t = poseOpts.showcaseTime ?? 0;
