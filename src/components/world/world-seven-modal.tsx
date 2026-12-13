@@ -4,13 +4,10 @@ import {
   Banknote,
   Coffee,
   Flame,
-  Minus,
-  Plus,
   Receipt,
   ShoppingBasket,
   Snowflake,
   Store,
-  X,
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -18,6 +15,10 @@ import {
   WorldSevenServiceViews,
   type SevenServiceMode,
 } from "@/components/world/world-seven-service-views";
+import {
+  StoreModalShell,
+  StoreQtyStepper,
+} from "@/components/world/world-store-ui";
 import {
   computeCartTotal,
   getCatalogByShop,
@@ -125,36 +126,13 @@ export function WorldSevenModal({
     mode === "sev-checkout";
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-3"
-      onClick={onClose}
+    <StoreModalShell
+      title={headerTitle}
+      icon={Icon}
+      iconClassName="text-orange-500"
+      walletBalance={session.walletBalance}
+      onClose={onClose}
     >
-      <div
-        className="w-full max-w-md overflow-hidden rounded-xl border border-border bg-surface text-foreground shadow-[var(--shadow-popover)]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between border-b border-border px-4 py-3">
-          <div className="flex items-center gap-2">
-            <Icon className="h-4 w-4 text-orange-500" aria-hidden="true" />
-            <h2 className="text-sm font-semibold">{headerTitle}</h2>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="rounded-full bg-subtle px-2 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums">
-              ₱{session.walletBalance.toLocaleString()}
-            </span>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={`Close ${headerTitle}`}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-subtle hover:text-foreground"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-
         <div className="max-h-[74dvh] space-y-3 overflow-y-auto p-4">
           {isShelfMode ? (
             <>
@@ -181,39 +159,13 @@ export function WorldSevenModal({
                           ₱{item.price}
                         </p>
                       </div>
-                      {qty > 0 ? (
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => onRemoveBasket(item.id)}
-                            aria-label={`Remove ${item.shortName}`}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-surface hover:bg-subtle"
-                          >
-                            <Minus className="h-3.5 w-3.5" />
-                          </button>
-                          <span className="w-5 text-center font-mono text-xs font-bold tabular-nums">
-                            {qty}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => onAddBasket(item.id)}
-                            aria-label={`Add ${item.shortName}`}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-primary text-primary-foreground"
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      ) : (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => onAddBasket(item.id)}
-                          className="h-7 px-2.5 text-xs"
-                        >
-                          + Basket
-                        </Button>
-                      )}
+                      <StoreQtyStepper
+                        qty={qty}
+                        label={item.shortName}
+                        addText="+ Basket"
+                        onAdd={() => onAddBasket(item.id)}
+                        onRemove={() => onRemoveBasket(item.id)}
+                      />
                     </div>
                   );
                 })}
@@ -328,7 +280,6 @@ export function WorldSevenModal({
             />
           ) : null}
         </div>
-      </div>
-    </div>
+    </StoreModalShell>
   );
 }

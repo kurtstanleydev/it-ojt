@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import type { useStoreExperience } from "@/components/world/use-store-experience";
 import type { JabiliModalMode } from "@/components/world/world-jabili-modal";
 import type { SevenModalMode } from "@/components/world/world-seven-modal";
+import type { StarsbakModalMode } from "@/components/world/world-starsbak-modal";
 
 const WorldStoreHud = dynamic(
   () => import("@/components/world/world-store-hud").then((m) => m.WorldStoreHud),
@@ -19,6 +20,11 @@ const WorldSevenModal = dynamic(
     import("@/components/world/world-seven-modal").then((m) => m.WorldSevenModal),
   { ssr: false },
 );
+const WorldStarsbakModal = dynamic(
+  () =>
+    import("@/components/world/world-starsbak-modal").then((m) => m.WorldStarsbakModal),
+  { ssr: false },
+);
 
 const JABILI_MODES: ReadonlySet<string> = new Set<JabiliModalMode>([
   "jabili-kiosk",
@@ -27,14 +33,23 @@ const JABILI_MODES: ReadonlySet<string> = new Set<JabiliModalMode>([
   "jabili-kitchen",
 ]);
 
+const STARSBAK_MODES: ReadonlySet<string> = new Set<StarsbakModalMode>([
+  "starsbak-counter",
+  "starsbak-pastry",
+  "starsbak-condiment",
+  "starsbak-merch",
+]);
+
 interface WorldStoreOverlayProps {
   store: ReturnType<typeof useStoreExperience>;
+  firstName: string;
   onWalkToStation: (stationId: string) => void;
   onStandUp: () => void;
 }
 
 export function WorldStoreOverlay({
   store,
+  firstName,
   onWalkToStation,
   onStandUp,
 }: WorldStoreOverlayProps) {
@@ -42,7 +57,8 @@ export function WorldStoreOverlay({
   if (!session) return null;
 
   const isJabiliModal = activeModal !== null && JABILI_MODES.has(activeModal);
-  const isSevenModal = activeModal !== null && !isJabiliModal;
+  const isStarsbakModal = activeModal !== null && STARSBAK_MODES.has(activeModal);
+  const isSevenModal = activeModal !== null && !isJabiliModal && !isStarsbakModal;
 
   return (
     <>
@@ -54,6 +70,7 @@ export function WorldStoreOverlay({
         photoPose={store.photoPose}
         onWalkToStation={onWalkToStation}
         onEatItem={store.handleEatTableItem}
+        onToggleLaptop={store.handleToggleStarsbakLaptop}
         onStandUp={onStandUp}
         onSetPhotoPose={store.setPhotoPose}
         onSnapPhoto={store.handleSnapMascotPhoto}
@@ -69,6 +86,22 @@ export function WorldStoreOverlay({
           onClaimOrder={store.handleClaimOrder}
           onPumpGravy={store.handlePumpGravy}
           onToggleCondiment={store.handleToggleCondiment}
+          onClaygoReturn={store.handleClaygoReturn}
+          onWalkToStation={onWalkToStation}
+          onClose={() => store.setActiveModal(null)}
+        />
+      ) : null}
+
+      {isStarsbakModal ? (
+        <WorldStarsbakModal
+          mode={activeModal as StarsbakModalMode}
+          firstName={firstName}
+          session={session}
+          isOrderReady={store.isOrderReady}
+          onSubmitOrder={store.handleSubmitStarsbakOrder}
+          onClaimOrder={store.handleClaimOrder}
+          onToggleCondiment={store.handleToggleStarsbakCondiment}
+          onBuyMerch={store.handleBuyStarsbakMerch}
           onClaygoReturn={store.handleClaygoReturn}
           onWalkToStation={onWalkToStation}
           onClose={() => store.setActiveModal(null)}

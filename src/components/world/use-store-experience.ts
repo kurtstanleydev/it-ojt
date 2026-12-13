@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JabiliModalMode } from "@/components/world/world-jabili-modal";
 import type { SevenModalMode } from "@/components/world/world-seven-modal";
+import type { StarsbakModalMode } from "@/components/world/world-starsbak-modal";
 import type { JabiliPhotoPose } from "@/components/world/world-store-hud";
 import type { WorldCanvasHandle } from "@/components/world/world-office-canvas";
 import {
@@ -16,6 +17,7 @@ import {
 import {
   addCliqqSlip,
   addItemToBasket,
+  buyStarsbakMerch,
   checkoutSevenEvelyn,
   claimJabiliOrder,
   clearClaygoTray,
@@ -29,6 +31,9 @@ import {
   pumpJabiliGravy,
   removeItemFromBasket,
   submitJabiliOrder,
+  submitStarsbakOrder,
+  toggleStarsbakCondiment,
+  toggleStarsbakLaptop,
   withdrawAtmCash,
   type StoreCartEntry,
   type StoreCliqqSlip,
@@ -43,7 +48,11 @@ import type {
   WorldShopInteriorInfo,
 } from "@/lib/world/types";
 
-export type ActiveStoreModal = JabiliModalMode | SevenModalMode | null;
+export type ActiveStoreModal =
+  | JabiliModalMode
+  | SevenModalMode
+  | StarsbakModalMode
+  | null;
 
 export function useStoreExperience(options: {
   activeShop: WorldShopInteriorInfo | null;
@@ -114,7 +123,11 @@ export function useStoreExperience(options: {
       setSeatedStationId(null);
       setIsPhotoOpMode(false);
       setLiveAction({ action: null, seq: 0, slurpeeHex: "#38BDF8" });
-      if (activeShopId === "jabili" || activeShopId === "seven-evelyn") {
+      if (
+        activeShopId === "jabili" ||
+        activeShopId === "seven-evelyn" ||
+        activeShopId === "starsbak"
+      ) {
         setSession(createInitialStoreSession(activeShopId, walletRef.current));
       } else {
         setSession(null);
@@ -157,27 +170,44 @@ export function useStoreExperience(options: {
       return;
     }
     const { carry, count } = deriveStoreCarryVisual(session);
+    const activeSeatedLaptop =
+      session.shopId === "starsbak" && seatedStationId !== null && session.isLaptopOpen;
     const visual: StoreLiveVisualState = {
       carry,
       carryItemCount: count,
-      activeAction: isPhotoOpMode ? photoPose : liveAction.action,
+      activeAction: isPhotoOpMode
+        ? photoPose
+        : liveAction.action ?? (activeSeatedLaptop ? "laptop-work" : null),
       actionProgress: 0,
       actionSeq: liveAction.seq,
       tableItems: session.tableItems.map((it) => it.prop),
       tableHasEmptyTray: session.hasEmptyTray,
+      tableHasLaptop: activeSeatedLaptop,
       hasReadyClaimOrder: Boolean(session.pendingOrder && isOrderReady),
+      isEspressoBrewing:
+        session.shopId === "starsbak" && Boolean(session.pendingOrder && !isOrderReady),
       isMicrowaving: Boolean(session.microwaveJob),
       slurpeeColorHex: liveAction.slurpeeHex,
       isPhotoOpMode,
     };
     h.setStoreVisual(visual);
-  }, [canvasHandleRef, isOrderReady, isPhotoOpMode, liveAction, photoPose, session]);
+  }, [
+    canvasHandleRef,
+    isOrderReady,
+    isPhotoOpMode,
+    liveAction,
+    photoPose,
+    seatedStationId,
+    session,
+  ]);
 
   const handleInteriorSeatChange = useCallback((stationId: string | null) => {
     setSeatedStationId(stationId);
     setSession((prev) => {
       if (!prev) return prev;
-      return stationId ? placeCarriedOnTable(prev) : pickUpFromTable(prev);
+      if (stationId) return placeCarriedOnTable(prev);
+      const picked = pickUpFromTable(prev);
+      return picked.isLaptopOpen ? { ...picked, isLaptopOpen: false } : picked;
     });
   }, []);
 
@@ -185,8 +215,18 @@ export function useStoreExperience(options: {
     setSession((prev) => {
       if (!prev?.pendingOrder) return prev;
       const num = prev.pendingOrder.orderNumber;
-      canvasHandleRef.current?.say(`Claimed Order #${num} — time to find a booth!`);
-      canvasHandleRef.current?.setKeeperSpeech(`Enjoy your Jabili meal, Order #${num}!`);
+      const cupName = prev.pendingOrder.cupName;
+      if (prev.shopId === "starsbak") {
+        canvasHandleRef.current?.say(
+          `Picked up "${cupName}" at Hand-Off — time to find a table!`,
+        );
+        canvasHandleRef.current?.setKeeperSpeech(
+          `Enjoy your crafted drink, ${cupName}! Free Wi-Fi is on!`,
+        );
+      } else {
+        canvasHandleRef.current?.say(`Claimed Order #${num} — time to find a booth!`);
+        canvasHandleRef.current?.setKeeperSpeech(`Enjoy your Jabili meal, Order #${num}!`);
+      }
       playWorldChime(820);
       return claimJabiliOrder(prev);
     });
@@ -195,7 +235,12 @@ export function useStoreExperience(options: {
 
   const handleClaygoReturn = useCallback(() => {
     setSession((prev) => (prev ? clearClaygoTray(prev) : prev));
-    const shopTitle = activeShopId === "jabili" ? "Jabili" : "Seven Evelyn";
+    const shopTitle =
+      activeShopId === "jabili"
+        ? "Jabili"
+        : activeShopId === "starsbak"
+          ? "Starsbak"
+          : "Seven Evelyn";
     canvasHandleRef.current?.say("CLAYGO complete! Table & tray cleared.");
     canvasHandleRef.current?.setKeeperSpeech("Salamat for practicing CLAYGO!");
     onBroadcastEmote("wave");
@@ -227,6 +272,21 @@ export function useStoreExperience(options: {
         }
         return;
       }
+      if (action === "starsbak-pickup") {
+        const cur = sessionRef.current;
+        if (cur?.pendingOrder && isOrderReadyRef.current) {
+          handleClaimOrder();
+        } else if (cur?.pendingOrder) {
+          canvasHandleRef.current?.say(
+            `Barista Bea is still crafting "${cur.pendingOrder.cupName}"...`,
+          );
+          playWorldChime(540);
+        } else {
+          canvasHandleRef.current?.say("Ordering a handcrafted drink from Barista Bea!");
+          setActiveModal("starsbak-counter");
+        }
+        return;
+      }
       if (action === "sev-claygo") {
         if (sessionRef.current?.hasEmptyTray) {
           handleClaygoReturn();
@@ -253,6 +313,10 @@ export function useStoreExperience(options: {
     }
     if (activeShopId === "seven-evelyn") {
       setActiveModal("sev-checkout");
+      return true;
+    }
+    if (activeShopId === "starsbak") {
+      setActiveModal("starsbak-counter");
       return true;
     }
     return false;
@@ -449,6 +513,82 @@ export function useStoreExperience(options: {
     [canvasHandleRef, onBroadcastChat, session, triggerTransientAction],
   );
 
+  const handleSubmitStarsbakOrder = useCallback(
+    (
+      cart: readonly StoreCartEntry[],
+      cupName: string,
+      diningMode: StoreDiningMode,
+    ): string | null => {
+      if (!session) return "Not inside Starsbak.";
+      const res = submitStarsbakOrder(session, cart, cupName, diningMode, Date.now(), 3000);
+      if (res.error || !res.order) return res.error ?? "Could not craft order.";
+      const finalCup = res.order.cupName ?? "Internh";
+      const summary = `${res.order.items.length} item${res.order.items.length === 1 ? "" : "s"}`;
+      setSession(res.state);
+      setIsOrderReady(false);
+      playCoffeeBrewSfx();
+      canvasHandleRef.current?.say(`Ordered for "${finalCup}" at Starsbak!`);
+      canvasHandleRef.current?.setKeeperSpeech(
+        `Got it! Pulling fresh espresso for "${finalCup}"...`,
+      );
+      onBroadcastShopAction(`ordered ${summary} at Starsbak ("${finalCup}")`);
+      onLogSelf("shop", `ordered ${summary} at Starsbak`);
+
+      const t = window.setTimeout(() => {
+        setIsOrderReady(true);
+        playWorldChime(988);
+        canvasHandleRef.current?.setKeeperSpeech(
+          `Order up for "${finalCup}" at the Hand-Off Pickup Bar!`,
+        );
+      }, 3000);
+      timersRef.current.push(t);
+      return null;
+    },
+    [canvasHandleRef, onBroadcastShopAction, onLogSelf, session],
+  );
+
+  const handleToggleStarsbakCondiment = useCallback(
+    (condiment: string) => {
+      setSession((prev) => (prev ? toggleStarsbakCondiment(prev, condiment) : prev));
+      triggerTransientAction("condiment", 850);
+      canvasHandleRef.current?.say(`Customized drink with ${condiment}!`);
+      playWorldChime(660);
+    },
+    [canvasHandleRef, triggerTransientAction],
+  );
+
+  const handleBuyStarsbakMerch = useCallback(
+    (merchId: string): string | null => {
+      if (!session) return "Not inside Starsbak.";
+      const res = buyStarsbakMerch(session, merchId);
+      if (res.error || !res.item) return res.error ?? "Could not buy item.";
+      setSession(res.state);
+      playWorldChime(860);
+      canvasHandleRef.current?.say(
+        res.item.grantsByoDiscount
+          ? `Got the ${res.item.name} (-₱10 BYO discount active)!`
+          : `Picked up ${res.item.name}!`,
+      );
+      onLogSelf("shop", `bought ${res.item.name} at Starsbak`);
+      return null;
+    },
+    [canvasHandleRef, onLogSelf, session],
+  );
+
+  const handleToggleStarsbakLaptop = useCallback(() => {
+    setSession((prev) => {
+      if (!prev) return prev;
+      const next = toggleStarsbakLaptop(prev);
+      canvasHandleRef.current?.say(
+        next.isLaptopOpen
+          ? "Connected to Starsbak_Free_WiFi_5G — OJT deep work mode!"
+          : "Closed laptop — enjoying the café vibe.",
+      );
+      return next;
+    });
+    playWorldChime(720);
+  }, [canvasHandleRef]);
+
   const handleSnapMascotPhoto = useCallback(() => {
     playCameraShutterSfx();
     canvasHandleRef.current?.capturePostcard("Jabili Bee Photo-Op");
@@ -487,6 +627,10 @@ export function useStoreExperience(options: {
     handlePrintCliqqSlip,
     handleWithdrawAtm,
     handleSevenCheckout,
+    handleSubmitStarsbakOrder,
+    handleToggleStarsbakCondiment,
+    handleBuyStarsbakMerch,
+    handleToggleStarsbakLaptop,
     handleEatTableItem,
     handleSnapMascotPhoto,
   };

@@ -207,24 +207,31 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const isStoreBusy = storeExp.activeModal !== null || storeExp.isPhotoOpMode;
   useEffect(() => { storeOverlayRef.current = isStoreBusy; }, [isStoreBusy]);
 
+  const {
+    broadcastChat,
+    broadcastEmote,
+    broadcastShopAction,
+  } = realtime;
+  const { handleOpenShopCounter } = storeExp;
+
   const handleGymMinigameComplete = useCallback(
     (result: GymMinigameResult) => {
       canvasHandleRef.current?.say(result.speech);
-      realtime.broadcastEmote("cheer");
-      realtime.broadcastChat(result.speech);
-      realtime.broadcastShopAction(result.activityText);
+      broadcastEmote("cheer");
+      broadcastChat(result.speech);
+      broadcastShopAction(result.activityText);
       logSelf("shop", result.activityText);
     },
-    [logSelf, realtime],
+    [broadcastChat, broadcastEmote, broadcastShopAction, logSelf],
   );
 
   const handleTriggerEmote = useCallback(
     (emote: WorldEmoteId) => {
       canvasHandleRef.current?.emote(emote);
-      realtime.broadcastEmote(emote);
+      broadcastEmote(emote);
       if (soundscape !== "off") playWorldChime(660);
     },
-    [soundscape, realtime],
+    [broadcastEmote, soundscape],
   );
 
   useEffect(() => {
@@ -233,24 +240,28 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
 
   const handleOpenCounter = useCallback(() => {
     if (!activeShop) return;
-    if (storeExp.handleOpenShopCounter()) return;
+    if (handleOpenShopCounter()) return;
     setActivePanel({ kind: activeShop.shopId });
-  }, [activeShop, storeExp]);
+  }, [activeShop, handleOpenShopCounter]);
 
   const handleInteract = useCallback(
     (target: NearbyInteractable) => {
       if (!activeShop && target.kind === "zone" && isShopZoneId(target.id)) {
         const shopId = target.id;
-        enterShopWithTransition(shopId, () => canvasHandleRef.current?.enterShop(shopId));
+        enterShopWithTransition(
+          shopId,
+          () => canvasHandleRef.current?.enterShop(shopId),
+          () => canvasHandleRef.current?.preloadShop(shopId),
+        );
         return;
       }
       if (activeShop && target.kind === "zone" && target.id === activeShop.shopId) {
-        if (storeExp.handleOpenShopCounter()) return;
+        if (handleOpenShopCounter()) return;
       }
       const next = resolveInteractPanel(target);
       if (next) setActivePanel(next);
     },
-    [activeShop, enterShopWithTransition, storeExp],
+    [activeShop, enterShopWithTransition, handleOpenShopCounter],
   );
 
   function handleChangeStyle(next: WorldAvatarStyle) {
@@ -386,7 +397,12 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onExitShop={handleRequestExitShop}
       />
 
-      <WorldStoreOverlay store={storeExp} onWalkToStation={handleWalkInterior} onStandUp={handleToggleSit} />
+      <WorldStoreOverlay
+        store={storeExp}
+        firstName={currentUser.firstName}
+        onWalkToStation={handleWalkInterior}
+        onStandUp={handleToggleSit}
+      />
 
       <WorldFloatingTopHud
         onlineCount={realtime.onlineCount} fpsReadout={session.renderSettings.showFps ? fpsReadout : null}

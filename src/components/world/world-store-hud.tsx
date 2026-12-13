@@ -3,7 +3,9 @@
 import {
   Camera,
   CheckCircle2,
+  Coffee,
   Flame,
+  Laptop,
   ShoppingBasket,
   Trash2,
   UtensilsCrossed,
@@ -25,6 +27,7 @@ interface WorldStoreHudProps {
   photoPose: JabiliPhotoPose;
   onWalkToStation: (stationId: string) => void;
   onEatItem: (uid: string) => void;
+  onToggleLaptop: () => void;
   onStandUp: () => void;
   onSetPhotoPose: (pose: JabiliPhotoPose) => void;
   onSnapPhoto: () => void;
@@ -39,6 +42,7 @@ export function WorldStoreHud({
   photoPose,
   onWalkToStation,
   onEatItem,
+  onToggleLaptop,
   onStandUp,
   onSetPhotoPose,
   onSnapPhoto,
@@ -132,6 +136,38 @@ export function WorldStoreHud({
           </button>
         ) : null}
 
+        {session.shopId === "starsbak" && session.pendingOrder ? (
+          <button
+            type="button"
+            onClick={() => onWalkToStation("starsbak-pickup-station")}
+            className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10.5px] font-semibold shadow-[var(--shadow-popover)] transition-colors ${
+              isOrderReady
+                ? "border-emerald-500/50 bg-emerald-600 text-white"
+                : "border-border bg-surface/96 text-foreground"
+            }`}
+          >
+            <Coffee className="h-3 w-3" aria-hidden="true" />
+            <span>
+              {isOrderReady
+                ? `"${session.pendingOrder.cupName}" Ready · Hand-Off`
+                : `Brewing for "${session.pendingOrder.cupName}"...`}
+            </span>
+          </button>
+        ) : null}
+
+        {session.shopId === "starsbak" &&
+        session.carriedItems.length > 0 &&
+        !isSeated ? (
+          <button
+            type="button"
+            onClick={() => onWalkToStation("starsbak-community-north")}
+            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-emerald-600/45 bg-surface/96 px-2.5 py-1 font-mono text-[10.5px] font-semibold text-foreground shadow-[var(--shadow-popover)] hover:bg-subtle"
+          >
+            <Coffee className="h-3 w-3 text-emerald-600" aria-hidden="true" />
+            <span>Café Tray ({session.carriedItems.length}) · Sit &amp; Sip</span>
+          </button>
+        ) : null}
+
         {session.hasEmptyTray &&
         session.carriedItems.length === 0 &&
         session.tableItems.length === 0 &&
@@ -142,7 +178,9 @@ export function WorldStoreHud({
               onWalkToStation(
                 session.shopId === "jabili"
                   ? "jabili-gravy-station"
-                  : "sev-claygo-station",
+                  : session.shopId === "starsbak"
+                    ? "starsbak-condiment-station"
+                    : "sev-claygo-station",
               )
             }
             className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-emerald-500/50 bg-emerald-600 px-2.5 py-1 font-mono text-[10.5px] font-semibold text-white shadow-[var(--shadow-popover)]"
@@ -203,11 +241,12 @@ export function WorldStoreHud({
         </div>
       ) : null}
 
-      {/* Bottom Seated Dine-In Table Bar (actually eat & sip every item on your table!) */}
+      {/* Bottom Seated Dine-In / Café Table Bar (eat, sip & toggle OJT Laptop in Starsbak!) */}
       {isSeated &&
       !isPhotoOpMode &&
       (session.tableItems.length > 0 ||
         session.hasEmptyTray ||
+        session.shopId === "starsbak" ||
         (session.shopId === "seven-evelyn" && basketQty > 0)) ? (
         <div className="pointer-events-none absolute right-2.5 bottom-[5.5rem] left-2.5 z-20 flex justify-center md:bottom-14">
           <div className="pointer-events-auto flex w-full max-w-lg flex-col gap-2 rounded-xl border border-border bg-surface/96 p-2.5 text-foreground shadow-[var(--shadow-popover)]">
@@ -217,10 +256,26 @@ export function WorldStoreHud({
                 {session.tableItems.length > 0
                   ? `On Your Table (${session.tableItems.length})`
                   : session.hasEmptyTray
-                    ? "Meal Finished · Ready for CLAYGO"
-                    : "Unpaid Basket — Pay at Kuya Jun First"}
+                    ? "Finished · Ready for CLAYGO"
+                    : session.shopId === "starsbak"
+                      ? session.isLaptopOpen
+                        ? "Starsbak_Free_WiFi_5G · Coding"
+                        : "Third Place Table"
+                      : "Unpaid Basket — Pay at Kuya Jun First"}
               </span>
               <div className="flex items-center gap-1.5">
+                {session.shopId === "starsbak" ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={session.isLaptopOpen ? "default" : "outline"}
+                    onClick={onToggleLaptop}
+                    className="h-6 px-2 font-mono text-[10.5px]"
+                  >
+                    <Laptop className="h-3 w-3" aria-hidden="true" />
+                    {session.isLaptopOpen ? "Close Laptop" : "Open Laptop"}
+                  </Button>
+                ) : null}
                 {session.tableItems.length === 0 &&
                 !session.hasEmptyTray &&
                 session.shopId === "seven-evelyn" &&

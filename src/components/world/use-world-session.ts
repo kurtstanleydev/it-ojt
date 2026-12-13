@@ -195,19 +195,26 @@ export function useWorldSessionEffects(options: {
   }, []);
 
   const runShopDoorTransition = useCallback(
-    (label: string, entering: boolean, swapScene: () => void) => {
+    (
+      label: string,
+      entering: boolean,
+      swapScene: () => Promise<void> | void,
+      preload?: () => void,
+    ) => {
       if (transitionBusyRef.current) return;
       transitionBusyRef.current = true;
       playShopDoorChime(entering);
+      preload?.();
       setShopTransition({ phase: "closing", label });
       const t1 = window.setTimeout(() => {
-        swapScene();
-        setShopTransition({ phase: "opening", label });
-        const t2 = window.setTimeout(() => {
-          setShopTransition({ phase: "idle", label: "" });
-          transitionBusyRef.current = false;
-        }, 280);
-        transitionTimersRef.current.push(t2);
+        void Promise.resolve(swapScene()).finally(() => {
+          setShopTransition({ phase: "opening", label });
+          const t2 = window.setTimeout(() => {
+            setShopTransition({ phase: "idle", label: "" });
+            transitionBusyRef.current = false;
+          }, 280);
+          transitionTimersRef.current.push(t2);
+        });
       }, 260);
       transitionTimersRef.current.push(t1);
     },
@@ -380,8 +387,12 @@ export function useWorldSessionEffects(options: {
   }, []);
 
   const enterShopWithTransition = useCallback(
-    (shopId: WorldShopZoneId, swapScene: () => void) => {
-      runShopDoorTransition(SHOP_ENTER_LABELS[shopId], true, swapScene);
+    (
+      shopId: WorldShopZoneId,
+      swapScene: () => Promise<void> | void,
+      preload?: () => void,
+    ) => {
+      runShopDoorTransition(SHOP_ENTER_LABELS[shopId], true, swapScene, preload);
     },
     [runShopDoorTransition],
   );
