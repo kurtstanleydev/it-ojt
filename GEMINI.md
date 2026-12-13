@@ -168,7 +168,7 @@ WORKSPACE_INVITE_BOOTSTRAP_CODE=
 - **Modularity & Strict Typing:** Keep components `< 500` lines, Route Handlers `< 60` lines, strict TypeScript (`noImplicitAny`, `noUncheckedIndexedAccess`, zero unchecked `any`), Zod validation on all API inputs, and Vitest coverage for core `src/lib/` logic.
 - **Verification Gate (Windows PowerShell 5.1 — use `;` and `$LASTEXITCODE`, never `&&`):**
   ```powershell
-  npm run typecheck; if ($LASTEXITCODE -eq 0) { npm run test }; if ($LASTEXITCODE -eq 0) { npm run lint }; if ($LASTEXITCODE -eq 0) { npm run build }
+  rtk err npm run typecheck; if ($LASTEXITCODE -eq 0) { rtk err npm run test }; if ($LASTEXITCODE -eq 0) { rtk err npm run lint }; if ($LASTEXITCODE -eq 0) { rtk err npm run build }
   ```
   Also confirm every file under `src/components/` stays `< 500` lines, every `src/app/api/**/route.ts` stays `<= 60` lines, and client chunks contain zero `zod` or eager `@supabase/supabase-js` leaks before shipping.
 - **Project Release & Migration Autonomy (`it-ojt`):**
