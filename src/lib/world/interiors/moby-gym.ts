@@ -118,25 +118,39 @@ export function buildMobyGymLayoutData(): {
       id: "gym-squat-bench",
       kind: "workout",
       minigameId: "squat-bench",
-      label: "Olympic Barbell Lift",
-      hint: "5-Rep Timing Mini-Game",
+      label: "Barbell Bench Press",
+      hint: "5-Rep Press Mini-Game",
       interactX: -4.85,
       interactZ: -4.55,
       actionX: -6.5,
-      actionZ: -3.95,
-      actionYaw: Math.PI,
+      actionZ: -4.78,
+      actionYaw: 0,
       unseatX: -4.85,
       unseatZ: -4.55,
+    },
+    {
+      id: "gym-incline-press",
+      kind: "workout",
+      minigameId: "incline-db-press",
+      label: "Incline Dumbbell Press",
+      hint: "5-Rep Incline Press",
+      interactX: -4.95,
+      interactZ: -0.55,
+      actionX: -6.28,
+      actionZ: -0.55,
+      actionYaw: -Math.PI * 0.5,
+      unseatX: -4.95,
+      unseatZ: -0.55,
     },
     {
       id: "gym-db-bench",
       kind: "workout",
       minigameId: "dumbbell-curl",
-      label: "Mirror Dumbbell Curls",
-      hint: "L/R Rhythm Mini-Game",
+      label: "Seated Dumbbell Bicep Curls",
+      hint: "L/R Curl Rhythm",
       interactX: -4.95,
       interactZ: 1.55,
-      actionX: -6.2,
+      actionX: -6.48,
       actionZ: 1.55,
       actionYaw: -Math.PI * 0.5,
       unseatX: -4.95,
@@ -146,11 +160,11 @@ export function buildMobyGymLayoutData(): {
       id: "gym-boxing-bag",
       kind: "workout",
       minigameId: "boxing-bag",
-      label: "Heavy Bag Combo",
-      hint: "Boxing Mini-Game",
+      label: "Heavy Bag Boxing",
+      hint: "Jab / Cross / Hook",
       interactX: 6.75,
       interactZ: -1.75,
-      actionX: 6.95,
+      actionX: 7.05,
       actionZ: -1.75,
       actionYaw: Math.PI * 0.5,
       unseatX: 6.75,
@@ -160,12 +174,12 @@ export function buildMobyGymLayoutData(): {
       id: "gym-turf-sled",
       kind: "workout",
       minigameId: "turf-sled",
-      label: "5m Prowler Sled Sprint",
-      hint: "Turf Sprint Mini-Game",
+      label: "Prowler Sled Push",
+      hint: "5m Turf Sprint",
       interactX: 0.95,
       interactZ: 1.65,
       actionX: 0.95,
-      actionZ: 3.15,
+      actionZ: 3.31,
       actionYaw: Math.PI,
       unseatX: 0.0,
       unseatZ: 1.65,
@@ -174,11 +188,11 @@ export function buildMobyGymLayoutData(): {
       id: "gym-treadmill",
       kind: "workout",
       minigameId: "treadmill-run",
-      label: "Treadmill Tempo Sprint",
-      hint: "Pace-Keeper Mini-Game",
+      label: "Treadmill Tempo Run",
+      hint: "Pace-Keeper Run",
       interactX: 5.8,
       interactZ: 1.35,
-      actionX: 7.45,
+      actionX: 7.55,
       actionZ: 1.35,
       actionYaw: Math.PI * 0.5,
       unseatX: 5.8,
@@ -188,8 +202,8 @@ export function buildMobyGymLayoutData(): {
       id: "gym-rower",
       kind: "workout",
       minigameId: "ergo-row",
-      label: "Ergometer Power Row",
-      hint: "Hold & Release Mini-Game",
+      label: "Indoor Rowing Ergometer",
+      hint: "Drive & Release",
       interactX: 3.95,
       interactZ: 4.25,
       actionX: 4.85,
@@ -202,22 +216,22 @@ export function buildMobyGymLayoutData(): {
       id: "gym-cable-crossover",
       kind: "workout",
       minigameId: "cable-fly",
-      label: "Cable Crossover Fly",
-      hint: "Tension Hold Mini-Game",
+      label: "Cable Crossover Chest Fly",
+      hint: "Peak Squeeze Mini-Game",
       interactX: 0,
-      interactZ: -1.35,
+      interactZ: -1.25,
       actionX: 0,
-      actionZ: -2.1,
+      actionZ: -1.78,
       actionYaw: 0,
       unseatX: 0,
-      unseatZ: -1.35,
+      unseatZ: -1.25,
     },
     {
       id: "gym-stretch-mat",
       kind: "workout",
       minigameId: "mobility-stretch",
-      label: "Balance & Breath Flow",
-      hint: "Wii Balance Mini-Game",
+      label: "Mat Mobility & Balance",
+      hint: "Balance Mini-Game",
       interactX: -6.8,
       interactZ: 3.35,
       actionX: -7.55,
@@ -480,9 +494,9 @@ export function buildMobyGymInterior(
   const gymMenuTex = createShopBoardTexture(three, {
     header: "MOBY GYM · STRENGTH & FUEL",
     rows: [
-      ["Olympic Bench / Deadlift", "+15 STR"],
-      ["Turf Prowler Sled Push", "+15 PWR"],
-      ["Cardio Treadmill / Row", "+12 STA"],
+      ["Barbell Bench Press", "+15 STR"],
+      ["Incline Dumbbell Press", "+14 CHEST"],
+      ["Prowler Sled Push", "+18 PWR"],
       ["Moby Whey Protein Shake", "+20 NRG"],
     ],
     bg: "#0F172A",
@@ -673,29 +687,39 @@ export function buildMobyGymInterior(
   dbHeadsInst.instanceMatrix.needsUpdate = true;
   root.add(dbHandlesInst, dbHeadsInst);
 
-  // 2 Adjustable Free-Weight Benches facing the Mirror Wall
+  // 2 Commercial Free-Weight Benches facing the Mirror Wall (Incline Press + Flat Curl Bench)
   const adjBaseGeo = new three.BoxGeometry(1.26, 0.36, 0.44);
   const adjSeatGeo = new three.BoxGeometry(0.5, 0.11, 0.44);
-  const adjBackGeo = new three.BoxGeometry(0.76, 0.11, 0.44);
+  const adjBackGeo = new three.BoxGeometry(0.78, 0.11, 0.44);
   for (const [bz, incline] of [
-    [-0.55, 0.42],
+    [-0.55, 0.52],
     [1.55, 0],
   ] as const) {
     const bLeg = new three.Mesh(adjBaseGeo, steelDarkMat);
     bLeg.position.set(-6.2, 0.18, bz);
     root.add(bLeg);
     const bSeat = new three.Mesh(adjSeatGeo, orangeMat);
-    bSeat.position.set(-6.52, 0.42, bz);
+    bSeat.position.set(-6.54, 0.42, bz);
     root.add(bSeat);
-    const bBack = new three.Mesh(adjBackGeo, slateMat);
-    bBack.position.set(-5.88, incline > 0 ? 0.58 : 0.42, bz);
-    bBack.rotation.z = incline;
+    const backPivot = new three.Group();
+    backPivot.position.set(-6.29, 0.42, bz);
+    backPivot.rotation.z = incline;
+    const bBack = new three.Mesh(adjBackGeo, orangeMat);
+    bBack.position.set(0.39, 0, 0);
     bBack.castShadow = true;
-    root.add(bBack);
+    backPivot.add(bBack);
+    root.add(backPivot);
+    if (incline > 0) {
+      const strut = new three.Mesh(new three.BoxGeometry(0.08, 0.46, 0.12), steelDarkMat);
+      strut.position.set(-5.78, 0.44, bz);
+      strut.rotation.z = -0.32;
+      root.add(strut);
+    }
   }
-  const dbBenchProxy = makeProxy("workout", "gym-db-bench", 2.2, 1.3, 2.8, -6.6, 0.65, 0.8);
-  root.add(dbBenchProxy);
-  interactables.push(dbBenchProxy);
+  const inclineProxy = makeProxy("workout", "gym-incline-press", 1.75, 1.2, 1.15, -6.2, 0.6, -0.55);
+  const dbBenchProxy = makeProxy("workout", "gym-db-bench", 1.75, 1.2, 1.15, -6.2, 0.6, 1.55);
+  root.add(inclineProxy, dbBenchProxy);
+  interactables.push(inclineProxy, dbBenchProxy);
 
   // 6. SOUTH-WEST: Stretching & Mobility Mats + Foam Roller Rack + Wall Motivation Board
   for (const [mx, mat] of [
@@ -771,6 +795,15 @@ export function buildMobyGymInterior(
   const bridgeAccent = new three.Mesh(new three.BoxGeometry(4.2, 0.06, 0.36), orangeMat);
   bridgeAccent.position.set(0, 2.5, cableZ);
   root.add(bridgeAccent);
+  // Dynamic steel cable lines rendered only while playing Cable Crossover Chest Fly
+  const unitCableGeo = new three.CylinderGeometry(0.012, 0.012, 1, 6);
+  unitCableGeo.rotateX(Math.PI / 2);
+  unitCableGeo.translate(0, 0, 0.5);
+  const cableLineL = new three.Mesh(unitCableGeo, chromeMat);
+  const cableLineR = new three.Mesh(unitCableGeo, chromeMat);
+  cableLineL.visible = false;
+  cableLineR.visible = false;
+  root.add(cableLineL, cableLineR);
   const cableProxy = makeProxy("workout", "gym-cable-crossover", 5.2, 2.5, 1.3, 0, 1.25, cableZ);
   root.add(cableProxy);
   interactables.push(cableProxy);
@@ -786,7 +819,7 @@ export function buildMobyGymInterior(
   turfMesh.receiveShadow = true;
   root.add(turfMesh);
 
-  // Weighted Prowler Push Sled at (0.95, 0.35)
+  // Weighted Prowler Push Sled at (0.95, 0.35) — upright orange push poles on the South (+Z) rear end!
   const sledGroup = new three.Group();
   sledGroup.position.set(0.95, 0.02, 0.35);
   for (const sx of [-0.32, 0.32]) {
@@ -794,7 +827,7 @@ export function buildMobyGymInterior(
     ski.position.set(sx, 0.03, 0);
     sledGroup.add(ski);
     const pole = new three.Mesh(new three.CylinderGeometry(0.032, 0.032, 0.98, 8), orangeMat);
-    pole.position.set(sx, 0.52, -0.35);
+    pole.position.set(sx, 0.52, 0.36);
     sledGroup.add(pole);
   }
   const sledDeck = new three.Mesh(new three.BoxGeometry(0.76, 0.08, 0.72), slateMat);
@@ -951,6 +984,15 @@ export function buildMobyGymInterior(
   const treadmillProxy = makeProxy("workout", "gym-treadmill", 2.4, 1.6, 3.8, 7.72, 0.8, 1.35);
   root.add(treadmillProxy);
   interactables.push(treadmillProxy);
+  // Scrolling rubber tread stripes on middle treadmill for vivid pace feedback
+  const tmBeltStripes: THREE.Mesh[] = [];
+  const stripeGeo = new three.BoxGeometry(0.06, 0.01, 0.66);
+  for (let i = 0; i < 3; i += 1) {
+    const stMesh = new three.Mesh(stripeGeo, slateMat);
+    stMesh.position.set(6.85 + i * 0.52, 0.194, 1.35);
+    root.add(stMesh);
+    tmBeltStripes.push(stMesh);
+  }
 
   // Assault Air Bike (7.65, 4.65) with Spinning Fan Wheel!
   const bikeBase = new three.Mesh(new three.BoxGeometry(1.24, 0.12, 0.58), steelDarkMat);
@@ -987,6 +1029,14 @@ export function buildMobyGymInterior(
   const rowSeat = new three.Mesh(new three.BoxGeometry(0.36, 0.08, 0.32), orangeMat);
   rowSeat.position.set(4.85, 0.36, 4.48);
   root.add(rowSeat);
+  const rowHandle = new three.Mesh(new three.CylinderGeometry(0.018, 0.018, 0.42, 7), chromeMat);
+  rowHandle.rotation.z = Math.PI / 2;
+  rowHandle.position.set(4.85, 0.66, 3.74);
+  root.add(rowHandle);
+  const rowChain = new three.Mesh(unitCableGeo, chromeMat);
+  rowChain.position.set(4.85, 0.56, 3.45);
+  rowChain.scale.set(1, 1, 0.3);
+  root.add(rowChain);
   const rowerProxy = makeProxy("workout", "gym-rower", 1.1, 0.9, 2.2, 4.85, 0.45, 4.25);
   root.add(rowerProxy);
   interactables.push(rowerProxy);
@@ -1049,6 +1099,17 @@ export function buildMobyGymInterior(
     highGroup.visible = quality === "high";
   }
 
+  const cableTargetScratch = new three.Vector3();
+
+  function orientCable(line: THREE.Mesh, ax: number, ay: number, az: number, bx: number, by: number, bz: number) {
+    line.visible = true;
+    line.position.set(ax, ay, az);
+    cableTargetScratch.set(bx, by, bz);
+    line.lookAt(cableTargetScratch);
+    const dist = Math.hypot(bx - ax, by - ay, bz - az);
+    line.scale.set(1, 1, Math.max(0.05, dist));
+  }
+
   function applyWorkoutPose(workout: GymWorkoutLiveState | null, dt: number) {
     // Reset all animated equipment smoothly back to rest position when idle
     if (!workout) {
@@ -1057,38 +1118,65 @@ export function buildMobyGymInterior(
       olyBarGroup.position.z += (cageZ - 0.45 - olyBarGroup.position.z) * Math.min(1, dt * 10);
       sledGroup.position.z += (0.35 - sledGroup.position.z) * Math.min(1, dt * 6);
       rowSeat.position.z += (4.48 - rowSeat.position.z) * Math.min(1, dt * 8);
+      rowHandle.position.set(4.85, 0.66, 3.74);
+      orientCable(rowChain, 4.85, 0.56, 3.45, 4.85, 0.66, 3.74);
+      cableLineL.visible = false;
+      cableLineR.visible = false;
       for (const s of cableStacks) s.position.y += (0.68 - s.position.y) * Math.min(1, dt * 10);
       for (const p of cablePulleys) p.position.y += (1.55 - p.position.y) * Math.min(1, dt * 10);
       lastImpactSeq = 0;
       return;
     }
 
+    cableLineL.visible = false;
+    cableLineR.visible = false;
+
     if (workout.kind === "squat-bench") {
-      // Real 3D Olympic barbell rises overhead in sync with your villager's lift!
-      const targetY = 1.24 + Math.max(0, Math.min(1, workout.phase)) * 0.56;
-      const targetZ = -3.95 - 0.14;
-      olyBarGroup.position.x += (cageX - olyBarGroup.position.x) * Math.min(1, dt * 14);
-      olyBarGroup.position.y += (targetY - olyBarGroup.position.y) * Math.min(1, dt * 16);
-      olyBarGroup.position.z += (targetZ - olyBarGroup.position.z) * Math.min(1, dt * 14);
+      // Barbell Bench Press: real 3D Olympic barbell lowers to chest & presses to lockout right in the villager's hands!
+      const lift = Math.max(0, Math.min(1, workout.phase));
+      const targetY = 0.96 + lift * 0.3;
+      const targetZ = -4.98;
+      olyBarGroup.position.x += (cageX - olyBarGroup.position.x) * Math.min(1, dt * 16);
+      olyBarGroup.position.y += (targetY - olyBarGroup.position.y) * Math.min(1, dt * 18);
+      olyBarGroup.position.z += (targetZ - olyBarGroup.position.z) * Math.min(1, dt * 16);
     } else if (workout.kind === "boxing-bag") {
       if (workout.impactSeq !== lastImpactSeq) {
         lastImpactSeq = workout.impactSeq;
-        bagSwingVel = 4.2 + workout.intensity * 3.8;
+        bagSwingVel = 4.5 + workout.intensity * 4.0;
       }
     } else if (workout.kind === "turf-sled") {
-      // Real 3D Prowler sled + villager glide together across the 5M emerald sprint turf!
-      const sledZ = 2.65 - Math.max(0, Math.min(1, workout.trackProgress)) * 3.45;
+      // Prowler Sled Push: sled & villager sprint together North across 5M turf with hands gripping the orange poles!
+      const sledZ = 2.65 - Math.max(0, Math.min(1, workout.trackProgress)) * 3.4;
       sledGroup.position.z += (sledZ - sledGroup.position.z) * Math.min(1, dt * 12);
-      return { overridePlayerPos: { x: 0.95, z: sledGroup.position.z + 0.85 } };
+      return { overridePlayerPos: { x: 0.95, z: sledGroup.position.z + 0.66 } };
     } else if (workout.kind === "ergo-row") {
-      const targetSeatZ = 4.12 + Math.max(0, Math.min(1, workout.phase)) * 0.44;
+      // Indoor Rowing Ergometer: villager glides cleanly ON TOP of the Concept2 seat while pulling the handle & chain!
+      const pull = Math.max(0, Math.min(1, workout.phase));
+      const targetSeatZ = 4.04 + pull * 0.52;
       rowSeat.position.z += (targetSeatZ - rowSeat.position.z) * Math.min(1, dt * 14);
+      const handleZ = rowSeat.position.z - 0.38 + pull * 0.24;
+      const handleY = 0.72 + pull * 0.08;
+      rowHandle.position.set(4.85, handleY, handleZ);
+      orientCable(rowChain, 4.85, 0.56, 3.45, 4.85, handleY, handleZ);
       rowAccent.rotation.x += dt * (4 + workout.intensity * 10);
+      return { overridePlayerPos: { x: 4.85, z: rowSeat.position.z } };
     } else if (workout.kind === "cable-fly") {
+      // Cable Crossover Chest Fly: live taut steel cables pull both weight stacks UP as arms sweep inward!
       const sq = Math.max(0, Math.min(1, workout.phase));
+      const pulleyY = 1.55 - sq * 0.22;
       for (const s of cableStacks) s.position.y = 0.68 + sq * 0.88;
-      for (const p of cablePulleys) p.position.y = 1.55 - sq * 0.25;
+      for (const p of cablePulleys) p.position.y = pulleyY;
+      const handX = 0.54 - sq * 0.38;
+      const handY = 0.92 + sq * 0.06;
+      const handZ = -1.78 + 0.14 + sq * 0.24;
+      orientCable(cableLineL, -1.97, pulleyY, cableZ, -handX, handY, handZ);
+      orientCable(cableLineR, 1.97, pulleyY, cableZ, handX, handY, handZ);
     } else if (workout.kind === "treadmill-run") {
+      const beltSpeed = 0.65 + workout.intensity * 2.1;
+      for (const stMesh of tmBeltStripes) {
+        stMesh.position.x -= beltSpeed * dt;
+        if (stMesh.position.x < 6.72) stMesh.position.x += 1.56;
+      }
       airWheel.rotation.z -= dt * (4 + workout.intensity * 10);
     }
   }

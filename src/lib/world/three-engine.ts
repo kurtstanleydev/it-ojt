@@ -276,7 +276,8 @@ export function startThreeOfficeEngine(options: {
   let activeWorkoutStation: ShopInteriorStation | null = null;
   let activeWorkoutPose: GymWorkoutLiveState | null = null;
   let lastWorkoutImpactSeq = 0;
-  let curlPropGroup: THREE.Group | null = null;
+  let workoutLeftProp: THREE.Group | null = null;
+  let workoutRightProp: THREE.Group | null = null;
   let keeperChatText: string | null = null;
   let keeperChatExpiresAt = 0;
   let savedOutdoorOrbit: { yaw: number; pitch: number; distance: number } | null = null;
@@ -524,42 +525,69 @@ export function startThreeOfficeEngine(options: {
     renderer.shadowMap.needsUpdate = true;
   }
 
-  function clearCurlProps() {
-    if (!curlPropGroup) return;
+  function clearWorkoutHandProps() {
     const rig = avatarRigs.get(currentUser.id);
-    if (rig) rig.showcaseMount.remove(curlPropGroup);
-    disposeObject3DTree(three, curlPropGroup);
-    curlPropGroup = null;
+    if (workoutLeftProp) {
+      if (rig) rig.leftHandMount.remove(workoutLeftProp);
+      disposeObject3DTree(three, workoutLeftProp);
+      workoutLeftProp = null;
+    }
+    if (workoutRightProp) {
+      if (rig) rig.rightHandMount.remove(workoutRightProp);
+      disposeObject3DTree(three, workoutRightProp);
+      workoutRightProp = null;
+    }
   }
 
-  function mountCurlDumbbells() {
-    clearCurlProps();
+  function mountWorkoutHandProps(kind: "dumbbells" | "gloves") {
+    clearWorkoutHandProps();
     const rig = getOrCreateRig(currentUser.id, state.selfStyle);
-    const grp = new three.Group();
-    const barGeo = new three.CylinderGeometry(0.02, 0.02, 0.2, 6);
-    const hexGeo = new three.CylinderGeometry(0.068, 0.068, 0.055, 6);
-    const barMat = new three.MeshLambertMaterial({ color: "#E2E8F0" });
-    const plateMat = new three.MeshLambertMaterial({ color: "#F97316" });
-    for (const sx of [-0.32, 0.32]) {
-      const db = new three.Group();
-      db.position.set(sx, 0.72, 0.26);
-      const bar = new three.Mesh(barGeo, barMat);
-      bar.rotation.z = Math.PI / 2;
-      db.add(bar);
-      for (const ox of [-0.09, 0.09]) {
-        const w = new three.Mesh(hexGeo, plateMat);
-        w.rotation.z = Math.PI / 2;
-        w.position.x = ox;
-        db.add(w);
+    const buildProp = () => {
+      const g = new three.Group();
+      if (kind === "dumbbells") {
+        const bar = new three.Mesh(
+          new three.CylinderGeometry(0.018, 0.018, 0.22, 6),
+          new three.MeshLambertMaterial({ color: "#E2E8F0" }),
+        );
+        bar.rotation.z = Math.PI / 2;
+        g.add(bar);
+        const hexGeo = new three.CylinderGeometry(0.058, 0.058, 0.052, 6);
+        const plateMat = new three.MeshLambertMaterial({ color: "#1E293B" });
+        const trimMat = new three.MeshLambertMaterial({ color: "#F97316" });
+        for (const ox of [-0.09, 0.09]) {
+          const w = new three.Mesh(hexGeo, plateMat);
+          w.rotation.z = Math.PI / 2;
+          w.position.x = ox;
+          g.add(w);
+          const ring = new three.Mesh(new three.CylinderGeometry(0.061, 0.061, 0.014, 6), trimMat);
+          ring.rotation.z = Math.PI / 2;
+          ring.position.x = ox;
+          g.add(ring);
+        }
+      } else {
+        const glove = new three.Mesh(
+          new three.SphereGeometry(0.088, 10, 8),
+          new three.MeshLambertMaterial({ color: "#DC2626" }),
+        );
+        glove.scale.set(0.95, 1.05, 1.25);
+        g.add(glove);
+        const wrist = new three.Mesh(
+          new three.CylinderGeometry(0.055, 0.052, 0.06, 8),
+          new three.MeshLambertMaterial({ color: "#F8FAFC" }),
+        );
+        wrist.position.y = 0.05;
+        g.add(wrist);
       }
-      grp.add(db);
-    }
-    rig.showcaseMount.add(grp);
-    curlPropGroup = grp;
+      return g;
+    };
+    workoutLeftProp = buildProp();
+    workoutRightProp = buildProp();
+    rig.leftHandMount.add(workoutLeftProp);
+    rig.rightHandMount.add(workoutRightProp);
   }
 
   function stopActiveWorkout(unseat = true) {
-    clearCurlProps();
+    clearWorkoutHandProps();
     if (unseat && activeWorkoutStation) {
       if (
         activeWorkoutStation.unseatX !== undefined &&
@@ -797,7 +825,11 @@ export function startThreeOfficeEngine(options: {
         trackProgress: 0,
       };
       lastWorkoutImpactSeq = 0;
-      if (station.minigameId === "dumbbell-curl") mountCurlDumbbells();
+      if (station.minigameId === "dumbbell-curl" || station.minigameId === "incline-db-press") {
+        mountWorkoutHandProps("dumbbells");
+      } else if (station.minigameId === "boxing-bag") {
+        mountWorkoutHandProps("gloves");
+      }
       state.onStartGymMinigame?.(station.minigameId);
       return;
     }
@@ -1620,15 +1652,6 @@ export function startThreeOfficeEngine(options: {
         if (activeWorkoutPose && activeWorkoutPose.impactSeq !== lastWorkoutImpactSeq) {
           lastWorkoutImpactSeq = activeWorkoutPose.impactSeq;
           spawnDust3d(interiorPlayer.x, 0.14, interiorPlayer.z, 3);
-        }
-        if (curlPropGroup && activeWorkoutPose?.kind === "dumbbell-curl") {
-          const leftDb = curlPropGroup.children[0];
-          const rightDb = curlPropGroup.children[1];
-          const p = activeWorkoutPose.phase;
-          const liftL = activeWorkoutPose.side === -1 ? p : 0.08;
-          const liftR = activeWorkoutPose.side === 1 ? p : 0.08;
-          if (leftDb) leftDb.position.set(-0.32, 0.62 + liftL * 0.42, 0.28 + liftL * 0.12);
-          if (rightDb) rightDb.position.set(0.32, 0.62 + liftR * 0.42, 0.28 + liftR * 0.12);
         }
       } else {
         activeInterior.applyWorkoutPose?.(null, dt);

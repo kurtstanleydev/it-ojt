@@ -251,7 +251,11 @@ export function WorldGymMinigameHud({
                 onPointerCancel={handleReleaseHold}
                 className="h-9 w-full font-mono text-xs font-bold select-none"
               >
-                {display.holding ? "RELEASE IN GOLD ZONE!" : "HOLD TO PULL / SQUEEZE"}
+                {display.holding
+                  ? "RELEASE IN TARGET ZONE!"
+                  : minigameId === "ergo-row"
+                    ? "HOLD TO ROW (SPACE)"
+                    : "HOLD TO SQUEEZE (SPACE)"}
               </Button>
             ) : spec.mechanic === "balance-hold" ? (
               <div className="grid grid-cols-2 gap-2">
@@ -336,7 +340,7 @@ export function WorldGymMinigameHud({
                 onPointerDown={() => triggerAction("space")}
                 className="h-9 w-full font-mono text-xs font-bold select-none"
               >
-                {spec.mechanic === "pace-keep" ? "STEP! (SPACE)" : "LIFT NOW! (SPACE)"}
+                {spec.mechanic === "pace-keep" ? "STEP! (SPACE)" : "PRESS NOW! (SPACE)"}
               </Button>
             )}
           </div>
