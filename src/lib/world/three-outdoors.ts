@@ -1,15 +1,13 @@
 import type * as THREE from "three";
 import { PORCH_FLOOR_Y } from "@/lib/world/layout";
+import { buildCoastalLandmarks } from "@/lib/world/outdoors/coastal-landmarks";
+import { buildTownPlaza } from "@/lib/world/outdoors/town-plaza";
 import type { SkyPalette } from "@/lib/world/sky";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import {
   createBarkTexture,
-  createBeachSandTexture,
-  createCloverMeadowTexture,
-  createCobblestoneTexture,
   createSkyDomeTexture,
   createSoftRadialTexture,
-  createWaterRippleTexture,
 } from "@/lib/world/three-textures";
 import { createHitProxyKit } from "@/lib/world/three-utils";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
@@ -32,49 +30,6 @@ export interface ThreeOutdoorsHandles {
   ) => void;
 }
 
-function buildMergedCobbleRoadsGeometry(
-  three: typeof THREE,
-  rects: ReadonlyArray<{ x1: number; z1: number; x2: number; z2: number }>,
-  yTop: number,
-): THREE.BufferGeometry {
-  const positions: number[] = [];
-  const normals: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
-  const uvScale = 0.55;
-
-  let vOffset = 0;
-  for (const r of rects) {
-    const x1 = to3dX(r.x1);
-    const x2 = to3dX(r.x2);
-    const z1 = to3dZ(r.z1);
-    const z2 = to3dZ(r.z2);
-
-    positions.push(
-      x1, yTop, z1,
-      x1, yTop, z2,
-      x2, yTop, z2,
-      x2, yTop, z1,
-    );
-    normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0);
-    uvs.push(
-      x1 * uvScale, z1 * uvScale,
-      x1 * uvScale, z2 * uvScale,
-      x2 * uvScale, z2 * uvScale,
-      x2 * uvScale, z1 * uvScale,
-    );
-    indices.push(vOffset, vOffset + 1, vOffset + 2, vOffset, vOffset + 2, vOffset + 3);
-    vOffset += 4;
-  }
-
-  const geo = new three.BufferGeometry();
-  geo.setAttribute("position", new three.Float32BufferAttribute(positions, 3));
-  geo.setAttribute("normal", new three.Float32BufferAttribute(normals, 3));
-  geo.setAttribute("uv", new three.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  return geo;
-}
-
 export function buildThreeIslandOutdoors(
   three: typeof THREE,
   parent: THREE.Object3D,
@@ -83,7 +38,6 @@ export function buildThreeIslandOutdoors(
 ): ThreeOutdoorsHandles {
   const proxyKit = createHitProxyKit(three);
   const makeHitProxy = (
-    _three: typeof THREE,
     zoneId: string,
     w: number,
     h: number,
@@ -92,224 +46,17 @@ export function buildThreeIslandOutdoors(
     y: number,
     z: number,
   ) => proxyKit.create("interactKind", "zone", "interactId", zoneId, w, h, d, x, y, z);
+
   const interactables: THREE.Object3D[] = [];
   const dummy = new three.Object3D();
   const balancedGroup = new three.Group();
   const highGroup = new three.Group();
   parent.add(balancedGroup, highGroup);
 
-  // 1. Lush Seamless Meadow Island (6-face materials: grass ONLY on top, earth on cliff sides!)
-  const grassTex = createCloverMeadowTexture(three, anisotropy);
-  const cliffEarthMat = new three.MeshLambertMaterial({ color: "#A47449" });
-  const groundMesh = new three.Mesh(
-    new three.BoxGeometry(58, 1.0, 42),
-    [
-      cliffEarthMat,
-      cliffEarthMat,
-      new three.MeshLambertMaterial({ map: grassTex }),
-      cliffEarthMat,
-      cliffEarthMat,
-      cliffEarthMat,
-    ],
-  );
-  groundMesh.position.set(0, -0.5, 0.5);
-  groundMesh.receiveShadow = true;
-  groundMesh.userData.isFloor = true;
-  parent.add(groundMesh);
+  // 1. Layered Tropical Coastline, Curved Coconut Palms, Offshore Lighthouse, Pier & Bangka!
+  const coastal = buildCoastalLandmarks(three, parent, balancedGroup, highGroup, anisotropy);
 
-  // Sandy Beach Shelf + Seafoam + Animated Shimmering Turquoise Ocean!
-  const sandTex = createBeachSandTexture(three, anisotropy);
-  const sandRim = new three.Mesh(
-    new three.BoxGeometry(61.8, 0.82, 45.8),
-    new three.MeshLambertMaterial({ map: sandTex }),
-  );
-  sandRim.position.set(0, -1.24, 0.5);
-  parent.add(sandRim);
-
-  const seaFoam = new three.Mesh(
-    new three.BoxGeometry(63.2, 0.14, 47.2),
-    new three.MeshBasicMaterial({
-      color: "#E4F7FF",
-      transparent: true,
-      opacity: 0.72,
-    }),
-  );
-  seaFoam.position.set(0, -1.32, 0.5);
-  parent.add(seaFoam);
-
-  const oceanWaterTex = createWaterRippleTexture(three, anisotropy);
-  const ocean = new three.Mesh(
-    new three.PlaneGeometry(240, 240),
-    new three.MeshLambertMaterial({ map: oceanWaterTex }),
-  );
-  ocean.rotation.x = -Math.PI / 2;
-  ocean.position.y = -1.4;
-  parent.add(ocean);
-
-  // Upgraded Wooden Seaside Pier (spaced planks, mooring bollards, wrought lantern!) + Curved Rowboat with Oars!
-  const pierWoodMat = new three.MeshLambertMaterial({ color: "#C28D5A" });
-  const pierDarkMat = new three.MeshLambertMaterial({ color: "#7C4D2B" });
-  const ropeMat = new three.MeshLambertMaterial({ color: "#E6C79C" });
-  const pierGroup = new three.Group();
-  pierGroup.position.set(14.5, -0.78, 22.8);
-  for (const sx of [-0.95, 0.95]) {
-    const stringer = new three.Mesh(new three.BoxGeometry(0.16, 0.16, 7.2), pierDarkMat);
-    stringer.position.set(sx, -0.06, 2.2);
-    pierGroup.add(stringer);
-  }
-  // Instanced Pier Planks & Pilings (2 draw calls instead of 20!)
-  const plankInst = new three.InstancedMesh(new three.BoxGeometry(2.65, 0.1, 0.42), pierWoodMat, 14);
-  plankInst.receiveShadow = true;
-  for (let p = 0; p < 14; p += 1) {
-    dummy.position.set(0, 0.04, -1.1 + p * 0.51);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.setScalar(1);
-    dummy.updateMatrix();
-    plankInst.setMatrixAt(p, dummy.matrix);
-  }
-  plankInst.instanceMatrix.needsUpdate = true;
-  pierGroup.add(plankInst);
-
-  const pilingInst = new three.InstancedMesh(
-    new three.CylinderGeometry(0.15, 0.17, 2.1, 10),
-    pierDarkMat,
-    6,
-  );
-  const ropeCoilGeo = new three.TorusGeometry(0.18, 0.045, 7, 12);
-  let pileIdx = 0;
-  for (const px of [-1.1, 1.1]) {
-    for (const pz of [-0.5, 2.2, 4.9]) {
-      dummy.position.set(px, -0.35, pz);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar(1);
-      dummy.updateMatrix();
-      pilingInst.setMatrixAt(pileIdx, dummy.matrix);
-      pileIdx += 1;
-      if (pz === 4.9) {
-        const rope = new three.Mesh(ropeCoilGeo, ropeMat);
-        rope.rotation.x = Math.PI / 2;
-        rope.position.set(px, 0.45, pz);
-        pierGroup.add(rope);
-      }
-    }
-  }
-  pilingInst.instanceMatrix.needsUpdate = true;
-  pierGroup.add(pilingInst);
-  const pierLanternBulb = new three.Mesh(
-    new three.SphereGeometry(0.19, 9, 8),
-    new three.MeshBasicMaterial({ color: "#FFE599" }),
-  );
-  pierLanternBulb.position.set(1.1, 0.86, 4.9);
-  pierGroup.add(pierLanternBulb);
-  const pierLanternCap = new three.Mesh(
-    new three.ConeGeometry(0.26, 0.18, 8),
-    new three.MeshLambertMaterial({ color: "#334155" }),
-  );
-  pierLanternCap.position.set(1.1, 1.06, 4.9);
-  pierGroup.add(pierLanternCap);
-  parent.add(pierGroup);
-
-  // Sculpted Curved-Prow Wooden Rowboat with Thwart Benches & Twin Oars!
-  const rowboat = new three.Group();
-  rowboat.position.set(18.6, -1.26, 26.8);
-  rowboat.rotation.y = -0.35;
-  const boatRedMat = new three.MeshLambertMaterial({ color: "#E26D5C" });
-  const boatTrimMat = new three.MeshLambertMaterial({ color: "#FFF8EC" });
-  const boatHull = new three.Mesh(new three.CylinderGeometry(0.75, 0.56, 2.8, 12), boatRedMat);
-  boatHull.rotation.x = Math.PI / 2;
-  boatHull.scale.set(1.0, 1.0, 0.42);
-  rowboat.add(boatHull);
-  const boatTrim = new three.Mesh(new three.TorusGeometry(0.95, 0.06, 7, 16), boatTrimMat);
-  boatTrim.rotation.x = Math.PI / 2;
-  boatTrim.scale.set(0.78, 1.48, 1);
-  boatTrim.position.y = 0.24;
-  rowboat.add(boatTrim);
-  for (const bz of [-0.45, 0.45]) {
-    const bench = new three.Mesh(new three.BoxGeometry(1.18, 0.08, 0.34), pierWoodMat);
-    bench.position.set(0, 0.18, bz);
-    rowboat.add(bench);
-  }
-  const oarGeo = new three.CylinderGeometry(0.025, 0.025, 1.85, 6);
-  for (const ox of [-0.36, 0.36]) {
-    const oar = new three.Mesh(oarGeo, ropeMat);
-    oar.rotation.x = Math.PI / 2;
-    oar.rotation.z = ox < 0 ? 0.14 : -0.14;
-    oar.position.set(ox, 0.25, 0);
-    rowboat.add(oar);
-  }
-  parent.add(rowboat);
-
-  // Coastal Beach Umbrella + Cooler (Balanced/High) + Shoreline Boulders & Starfish (High)!
-  const beachSpot = new three.Group();
-  beachSpot.position.set(-18.5, -0.82, 22.1);
-  const umbPole = new three.Mesh(new three.CylinderGeometry(0.045, 0.045, 2.2, 8), ropeMat);
-  umbPole.position.y = 1.0;
-  umbPole.rotation.z = 0.14;
-  beachSpot.add(umbPole);
-  const umbCanopy = new three.Mesh(
-    new three.ConeGeometry(1.45, 0.52, 12),
-    new three.MeshLambertMaterial({ color: "#38BDF8" }),
-  );
-  umbCanopy.position.set(-0.14, 2.04, 0);
-  umbCanopy.rotation.z = 0.14;
-  beachSpot.add(umbCanopy);
-  const cooler = new three.Mesh(
-    new three.BoxGeometry(0.74, 0.44, 0.48),
-    new three.MeshLambertMaterial({ color: "#EF4444" }),
-  );
-  cooler.position.set(1.05, 0.22, 0.25);
-  beachSpot.add(cooler);
-  const coolerLid = new three.Mesh(
-    new three.BoxGeometry(0.78, 0.09, 0.52),
-    boatTrimMat,
-  );
-  coolerLid.position.set(1.05, 0.48, 0.25);
-  beachSpot.add(coolerLid);
-  balancedGroup.add(beachSpot);
-
-  // High-tier Shoreline Boulders & Colorful Starfish!
-  const shoreRockGeo = new three.DodecahedronGeometry(0.55, 0);
-  const shoreRockMat = new three.MeshLambertMaterial({ color: "#94A3B8" });
-  const shoreRockInst = new three.InstancedMesh(shoreRockGeo, shoreRockMat, 8);
-  const rockCoords: ReadonlyArray<[number, number, number]> = [
-    [-29.2, 18.5, 1.2], [-27.5, 21.8, 0.85], [28.4, 19.2, 1.1], [27.2, 22.4, 0.78],
-    [-29.5, -14.0, 1.15], [29.5, -13.5, 1.05], [-9.2, 22.4, 0.75], [5.8, 22.5, 0.9],
-  ];
-  rockCoords.forEach(([rx, rz, sc], idx) => {
-    dummy.position.set(rx, -0.82, rz);
-    dummy.rotation.set(idx * 0.4, idx * 1.1, 0);
-    dummy.scale.set(sc * 1.2, sc * 0.72, sc);
-    dummy.updateMatrix();
-    shoreRockInst.setMatrixAt(idx, dummy.matrix);
-  });
-  shoreRockInst.instanceMatrix.needsUpdate = true;
-  highGroup.add(shoreRockInst);
-
-  // Distant Rolling Pastel Green Neighboring Islands (1 InstancedMesh!)
-  const hillSpecs: Array<[number, number, number, number]> = [
-    [-46, -34, 18, 5.2],
-    [-18, -42, 22, 6.8],
-    [22, -40, 20, 6.0],
-    [48, -30, 16, 4.8],
-    [-52, 8, 15, 4.2],
-    [52, 12, 16, 4.4],
-  ];
-  const hillInst = new three.InstancedMesh(
-    new three.SphereGeometry(1, 14, 9),
-    new three.MeshLambertMaterial({ color: "#69B375" }),
-    hillSpecs.length,
-  );
-  hillSpecs.forEach(([hx, hz, hr, hh], idx) => {
-    dummy.position.set(hx, -1.6, hz);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(hr * 1.2, hh, hr * 0.85);
-    dummy.updateMatrix();
-    hillInst.setMatrixAt(idx, dummy.matrix);
-  });
-  hillInst.instanceMatrix.needsUpdate = true;
-  parent.add(hillInst);
-
-  // 2. Wooden Front Porch + ZERO-OVERLAP Merged Cobblestone Plaza & Boulevards
+  // 2. Wooden Front Porch + Town Boulevards, Curbs, Crosswalks, Compass Plaza & Manila Skyline!
   const porch = new three.Mesh(
     new three.BoxGeometry(7.1, PORCH_FLOOR_Y, 1.75),
     new three.MeshLambertMaterial({ color: "#C89362" }),
@@ -319,32 +66,9 @@ export function buildThreeIslandOutdoors(
   porch.userData.isFloor = true;
   parent.add(porch);
 
-  const roadRects = [
-    { x1: 160, z1: 426, x2: 248, z2: 660 },
-    { x1: 1552, z1: 426, x2: 1640, z2: 660 },
-    { x1: 160, z1: 660, x2: 1640, z2: 740 },
-    { x1: 720, z1: 740, x2: 1080, z2: 940 },
-    { x1: 842, z1: 940, x2: 958, z2: 990 },
-    { x1: 160, z1: 990, x2: 1640, z2: 1090 },
-    { x1: 448, z1: 740, x2: 520, z2: 990 },
-    { x1: 1280, z1: 740, x2: 1352, z2: 990 },
-  ];
-  const cobbleTex = createCobblestoneTexture(three, anisotropy);
-  const roadMat = new three.MeshLambertMaterial({
-    map: cobbleTex,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
-  });
-  const roadMesh = new three.Mesh(
-    buildMergedCobbleRoadsGeometry(three, roadRects, 0.024),
-    roadMat,
-  );
-  roadMesh.receiveShadow = true;
-  roadMesh.userData.isFloor = true;
-  parent.add(roadMesh);
+  const plaza = buildTownPlaza(three, parent, balancedGroup, anisotropy);
 
-  // 3. Upgraded Slatted Park Benches (with cast-iron armrests!) + Town Signpost + Studio Mailbox
+  // 3. Upgraded Slatted Park Benches + Interactive Animal Crossing Studio Mailbox
   const benchMat = new three.MeshLambertMaterial({ color: "#A97449" });
   const ironMat = new three.MeshLambertMaterial({ color: "#273345" });
   const benchLegGeo = new three.BoxGeometry(0.1, 0.44, 0.52);
@@ -380,40 +104,6 @@ export function buildThreeIslandOutdoors(
     parent.add(bg);
   }
 
-  // Directional Wooden Town Signpost with Pointed Arrow Planks!
-  const signPost = new three.Group();
-  signPost.position.set(to3dX(734), 0, to3dZ(754));
-  const spPole = new three.Mesh(new three.CylinderGeometry(0.075, 0.095, 1.92, 9), benchMat);
-  spPole.position.y = 0.96;
-  spPole.castShadow = true;
-  signPost.add(spPole);
-  const spCap = new three.Mesh(new three.SphereGeometry(0.11, 8, 7), benchMat);
-  spCap.position.y = 1.94;
-  signPost.add(spCap);
-  for (const [ay, rot, col] of [
-    [1.62, 0.14, "#E11D2E"],
-    [1.34, -0.18, "#00704A"],
-    [1.06, 0.08, "#F97316"],
-  ] as const) {
-    const plank = new three.Mesh(
-      new three.BoxGeometry(0.95, 0.2, 0.07),
-      new three.MeshLambertMaterial({ color: "#E6C79C" }),
-    );
-    plank.position.set(0.15, ay, 0.04);
-    plank.rotation.y = rot;
-    plank.castShadow = true;
-    signPost.add(plank);
-    const tip = new three.Mesh(
-      new three.BoxGeometry(0.16, 0.14, 0.085),
-      new three.MeshLambertMaterial({ color: col }),
-    );
-    tip.position.set(0.54, ay, 0.04 - Math.sin(rot) * 0.42);
-    tip.rotation.y = rot;
-    signPost.add(tip);
-  }
-  parent.add(signPost);
-
-  // Interactive Animal Crossing Studio Mailbox (red flag raises & golden badge bobs when notifications await!)
   const mailboxX = to3dX(1042);
   const mailboxZ = to3dZ(634);
   const mailbox = new three.Group();
@@ -451,12 +141,12 @@ export function buildThreeIslandOutdoors(
   mailbox.add(mailboxAlertOrb);
   parent.add(mailbox);
 
-  const mailboxProxy = makeHitProxy(three, "mailbox", 1.3, 1.9, 1.3, mailboxX, 0.95, mailboxZ);
+  const mailboxProxy = makeHitProxy("mailbox", 1.3, 1.9, 1.3, mailboxX, 0.95, mailboxZ);
   parent.add(mailboxProxy);
   interactables.push(mailboxProxy);
 
-  // 4. Upgraded Branched ACNH Fruit & Leaf Trees (InstancedMesh — 5 draw calls for ALL 14 lush trees!)
-  const treeCoords: Array<{ x: number; z: number; scale: number; fruit: boolean }> = [
+  // 4. Branched ACNH Fruit & Leaf Trees (InstancedMesh — 5 draw calls for all 14 lush trees!)
+  const treeCoords: ReadonlyArray<{ x: number; z: number; scale: number; fruit: boolean }> = [
     { x: -24.5, z: -15.0, scale: 1.15, fruit: true },
     { x: -25.2, z: -5.5, scale: 1.05, fruit: false },
     { x: -24.8, z: 5.5, scale: 1.1, fruit: true },
@@ -556,7 +246,6 @@ export function buildThreeIslandOutdoors(
     dummy.updateMatrix();
     trunkInst.setMatrixAt(idx, dummy.matrix);
 
-    // Twin angled upper branches peeking under the canopy!
     for (const bDir of [-1, 1]) {
       dummy.position.set(t.x + bDir * 0.34 * t.scale, 1.62 * t.scale, t.z);
       dummy.rotation.set(0, 0, -bDir * 0.62);
@@ -605,13 +294,15 @@ export function buildThreeIslandOutdoors(
   if (fruitInst.instanceColor) fruitInst.instanceColor.needsUpdate = true;
   parent.add(trunkInst, branchInst, treeAoInst, canopyInst, fruitInst);
 
-  // 5. Upgraded Multi-Petal ACNH Flower Beds (3 InstancedMeshes for 24 multi-petal blooms!)
+  // 5. Lush Multi-Petal ACNH Flower Beds (32 vibrant blooms in 3 draw calls!)
   const flowerSpots: ReadonlyArray<[number, number]> = [
     [620, 622], [648, 634], [674, 620], [1126, 622], [1152, 634], [1180, 620],
     [665, 956], [692, 972], [1108, 956], [1135, 972],
     [555, 790], [575, 816], [560, 845], [1225, 790], [1245, 816], [1230, 845],
     [332, 540], [356, 560], [1444, 540], [1468, 560],
     [760, 1132], [790, 1142], [1010, 1132], [1040, 1142],
+    [590, 920], [615, 938], [1185, 920], [1210, 938],
+    [360, 770], [385, 792], [1415, 770], [1440, 792],
   ];
   const flowerPalette = [
     new three.Color("#FB7185"),
@@ -730,7 +421,7 @@ export function buildThreeIslandOutdoors(
   coastBushInst.instanceMatrix.needsUpdate = true;
   parent.add(coastBushInst);
 
-  // 6. Upgraded Ornate Cast-Iron Vintage Street Lamps (Base plinth + fluted post + hexagonal lantern + pointed cap!)
+  // 6. Ornate Cast-Iron Vintage Street Lamps (5 InstancedMeshes for all 8 lamps!)
   const lanternCoords: ReadonlyArray<[number, number]> = [
     [to3dX(698), to3dZ(650)],
     [to3dX(1102), to3dZ(650)],
@@ -819,7 +510,7 @@ export function buildThreeIslandOutdoors(
   glowPoolInst.instanceMatrix.needsUpdate = true;
   parent.add(lampBaseInst, postInst, bulbInst, lampCapInst, glowPoolInst);
 
-  // 7. Upgraded Baroque Wishing Pond Fountain + Multi-Petal Lotus + Animated Swimming Koi Fish!
+  // 7. Baroque Wishing Pond Fountain + Multi-Petal Lotus + Animated Swimming Koi Fish!
   const pondGroup = new three.Group();
   const pondX = to3dX(900);
   const pondZ = to3dZ(818);
@@ -850,7 +541,6 @@ export function buildThreeIslandOutdoors(
   pondWater.position.y = 0.14;
   pondGroup.add(pondWater);
 
-  // 2-Tier Sculpted Stone Fountain Centerpiece
   const fBase = new three.Mesh(new three.CylinderGeometry(0.26, 0.42, 0.56, 14), stoneMat);
   fBase.position.y = 0.4;
   fBase.castShadow = true;
@@ -872,7 +562,6 @@ export function buildThreeIslandOutdoors(
   fSpire.position.y = 1.3;
   pondGroup.add(fSpire);
 
-  // Floating Lily Pads + Multi-Petal Pink Lotus
   const padMat = new three.MeshLambertMaterial({ color: "#22C55E" });
   for (const [px, pz, r] of [
     [-0.92, 0.38, 0.3],
@@ -893,7 +582,6 @@ export function buildThreeIslandOutdoors(
     pondGroup.add(petal);
   }
 
-  // Animated Swimming Koi Fish gliding inside the Wishing Pond (Balanced/High)!
   const koiGroup = new three.Group();
   const koiFish: THREE.Group[] = [];
   for (const [col, accent] of [
@@ -941,17 +629,16 @@ export function buildThreeIslandOutdoors(
   pondGroup.add(dropInst);
   parent.add(pondGroup);
 
-  const pondProxy = makeHitProxy(three, "fountain", 3.6, 1.5, 3.6, pondX, 0.75, pondZ);
+  const pondProxy = makeHitProxy("fountain", 3.6, 1.5, 3.6, pondX, 0.75, pondZ);
   parent.add(pondProxy);
   interactables.push(pondProxy);
 
-  // 8. Upgraded South Park Campfire Hangout (Ember Bed + 3-Layer Flames + Rising Sparks + Stump Seats!)
+  // 8. South Park Campfire Hangout (Ember Bed + 3-Layer Flames + Rising Sparks + Stump Seats!)
   const campGroup = new three.Group();
   const campX = to3dX(900);
   const campZ = to3dZ(1050);
   campGroup.position.set(campX, 0, campZ);
 
-  // Instanced campfire stone ring (1 draw call instead of 10!)
   const pitRockInst = new three.InstancedMesh(
     new three.DodecahedronGeometry(0.21, 0),
     new three.MeshLambertMaterial({ color: "#94A3B8" }),
@@ -999,7 +686,6 @@ export function buildThreeIslandOutdoors(
     campfireFlames.push(flame);
   }
 
-  // Rising Campfire Sparks (Balanced/High)
   const sparkInst = new three.InstancedMesh(
     new three.SphereGeometry(0.042, 5, 5),
     new three.MeshBasicMaterial({ color: "#FEF08A" }),
@@ -1007,7 +693,6 @@ export function buildThreeIslandOutdoors(
   );
   campGroup.add(sparkInst);
 
-  // Split Log Bench + Twin Carved Tree-Stump Seats!
   const logBench = new three.Mesh(new three.CylinderGeometry(0.24, 0.24, 1.95, 12), logMat);
   logBench.rotation.z = Math.PI / 2;
   logBench.position.set(0, 0.24, -1.62);
@@ -1028,55 +713,11 @@ export function buildThreeIslandOutdoors(
   campfireLight.position.set(campX, 1.0, campZ);
   parent.add(campfireLight);
 
-  const campProxy = makeHitProxy(three, "campfire", 2.8, 1.4, 3.0, campX, 0.7, campZ - 0.35);
+  const campProxy = makeHitProxy("campfire", 2.8, 1.4, 3.0, campX, 0.7, campZ - 0.35);
   parent.add(campProxy);
   interactables.push(campProxy);
 
-  // 9. Distant Stylized Manila Skyline Silhouettes + Rooftop Spires (InstancedMesh!)
-  const towers = [
-    { x: -14, z: -24, w: 3.0, h: 7.5 },
-    { x: -8.5, z: -26, w: 3.4, h: 10.4 },
-    { x: -2.5, z: -24.5, w: 2.8, h: 6.8 },
-    { x: 3.0, z: -27, w: 3.6, h: 11.2 },
-    { x: 9.0, z: -25, w: 3.0, h: 8.4 },
-    { x: 14.5, z: -24, w: 2.8, h: 7.2 },
-  ];
-  const towerInst = new three.InstancedMesh(
-    new three.BoxGeometry(1, 1, 2.4),
-    new three.MeshLambertMaterial({ color: "#415275" }),
-    towers.length,
-  );
-  const skylineWinMat = new three.MeshBasicMaterial({
-    color: "#FEF08A",
-    transparent: true,
-    opacity: 0.45,
-  });
-  const winInst = new three.InstancedMesh(
-    new three.BoxGeometry(1, 0.3, 0.08),
-    skylineWinMat,
-    towers.length * 3,
-  );
-  let wIdx = 0;
-  towers.forEach((t, idx) => {
-    dummy.position.set(t.x, t.h * 0.5 - 2.2, t.z);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(t.w, t.h, 1);
-    dummy.updateMatrix();
-    towerInst.setMatrixAt(idx, dummy.matrix);
-
-    for (let row = 0; row < 3; row += 1) {
-      dummy.position.set(t.x, 1.0 + row * 1.6, t.z + 1.25);
-      dummy.scale.set(t.w * 0.62, 1, 1);
-      dummy.updateMatrix();
-      winInst.setMatrixAt(wIdx, dummy.matrix);
-      wIdx += 1;
-    }
-  });
-  towerInst.instanceMatrix.needsUpdate = true;
-  winInst.instanceMatrix.needsUpdate = true;
-  parent.add(towerInst, winInst);
-
-  // 10. Sky Dome, Sun/Moon, Fluffy Multi-Puff Clouds, Fireflies, Petals & Butterflies!
+  // 9. Sky Dome, Sun/Moon, Fluffy Multi-Puff Clouds, Fireflies, Petals & Butterflies!
   const skyDome = new three.Mesh(
     new three.SphereGeometry(95, 18, 12),
     new three.MeshBasicMaterial({ side: three.BackSide, fog: false }),
@@ -1219,6 +860,7 @@ export function buildThreeIslandOutdoors(
   let splashAge = 2;
   let mailboxHasUnread = false;
   let activeQuality: WorldGraphicsQuality = isCompactDevice ? "eco" : "balanced";
+  let lastPhaseIsEveningOrNight = false;
 
   function setMailboxUnread(hasUnread: boolean) {
     mailboxHasUnread = hasUnread;
@@ -1232,6 +874,7 @@ export function buildThreeIslandOutdoors(
     highGroup.visible = quality === "high";
     koiGroup.visible = quality !== "eco";
     sparkInst.visible = quality !== "eco";
+    coastal.lighthouseBeaconPivot.visible = quality !== "eco" && lastPhaseIsEveningOrNight;
     const targetCount =
       quality === "eco"
         ? Math.min(8, ambientCount)
@@ -1266,7 +909,12 @@ export function buildThreeIslandOutdoors(
       : Math.max(0.2, sky.lanternIntensity);
     lampGlowPoolMat.opacity = sky.isNight ? 0.62 : sky.phase === "uwian" ? 0.34 : 0;
     glowPoolInst.visible = lampGlowPoolMat.opacity > 0.01;
-    skylineWinMat.opacity = sky.litWindowAlpha;
+    plaza.skylineWinMat.opacity = sky.litWindowAlpha;
+
+    lastPhaseIsEveningOrNight = sky.isNight || sky.phase === "uwian";
+    coastal.lighthouseLanternMat.emissiveIntensity = sky.isNight ? 2.1 : sky.phase === "uwian" ? 1.2 : 0.35;
+    coastal.lighthouseBeamMat.opacity = sky.isNight ? 0.24 : sky.phase === "uwian" ? 0.13 : 0;
+    coastal.lighthouseBeaconPivot.visible = activeQuality !== "eco" && lastPhaseIsEveningOrNight;
   }
 
   function animate(
@@ -1280,6 +928,12 @@ export function buildThreeIslandOutdoors(
       fl.scale.set(1, 1 + Math.sin(nowSec * (8 + idx * 3) + idx) * 0.14, 1);
     });
 
+    if (isNight) {
+      plaza.skylineBeaconMat.opacity = 0.35 + 0.65 * Math.abs(Math.sin(nowSec * 2.6));
+    } else {
+      plaza.skylineBeaconMat.opacity = 0;
+    }
+
     if (!reducedMotion) {
       for (const c of cloudBases) {
         c.x += c.speed * dt;
@@ -1288,12 +942,20 @@ export function buildThreeIslandOutdoors(
       syncClouds();
 
       if (activeQuality !== "eco") {
-        oceanWaterTex.offset.x = (oceanWaterTex.offset.x + dt * 0.035) % 1;
-        oceanWaterTex.offset.y = (oceanWaterTex.offset.y + dt * 0.015) % 1;
-        rowboat.position.y = -1.26 + Math.sin(nowSec * 1.8) * 0.06;
-        rowboat.rotation.z = Math.sin(nowSec * 1.4) * 0.04;
+        coastal.oceanWaterTex.offset.x = (coastal.oceanWaterTex.offset.x + dt * 0.035) % 1;
+        coastal.oceanWaterTex.offset.y = (coastal.oceanWaterTex.offset.y + dt * 0.015) % 1;
+        coastal.seaFoam.position.y = -1.33 + Math.sin(nowSec * 1.4) * 0.025;
+        coastal.bangkaBoat.position.y = -1.26 + Math.sin(nowSec * 1.8) * 0.06;
+        coastal.bangkaBoat.rotation.z = Math.sin(nowSec * 1.4) * 0.04;
 
-        // Animated Swimming Koi Fish circling the Wishing Pond!
+        coastal.sailBoat.position.x += dt * 0.45;
+        if (coastal.sailBoat.position.x > 42) coastal.sailBoat.position.x = -42;
+        coastal.sailBoat.position.y = -1.24 + Math.sin(nowSec * 1.5) * 0.05;
+
+        if (coastal.lighthouseBeaconPivot.visible) {
+          coastal.lighthouseBeaconPivot.rotation.y += dt * 0.72;
+        }
+
         koiFish.forEach((fish, idx) => {
           const ang = nowSec * (0.62 + idx * 0.18) + idx * Math.PI;
           const r = 0.88 + idx * 0.16;
@@ -1301,7 +963,6 @@ export function buildThreeIslandOutdoors(
           fish.rotation.y = -ang;
         });
 
-        // Floating rising campfire ember sparks!
         for (let s = 0; s < 6; s += 1) {
           const ph = (nowSec * 0.72 + s / 6) % 1;
           const sa = s * 1.9 + nowSec * 1.4;
@@ -1412,7 +1073,7 @@ export function buildThreeIslandOutdoors(
   }
 
   return {
-    groundMesh,
+    groundMesh: coastal.groundMesh,
     skyDome,
     celestialOrb,
     campfireLight,

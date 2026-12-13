@@ -154,9 +154,9 @@ export function createCobblestoneTexture(
     size,
     size,
     (ctx) => {
-      ctx.fillStyle = "#CBBCA4";
+      ctx.fillStyle = "#B9AA92";
       ctx.fillRect(0, 0, size, size);
-      const stones = ["#EFE6D8", "#E6DAC6", "#F4ECE0", "#E0D3BD"];
+      const stones = ["#EFE6D8", "#E6DAC6", "#F4ECE0", "#DDD0BA", "#EAE0CF"];
       const cell = 64;
       for (let row = 0; row < 4; row += 1) {
         const shift = row % 2 === 0 ? 0 : 32;
@@ -166,11 +166,18 @@ export function createCobblestoneTexture(
           const idx = (((row * 5 + col * 3) % stones.length) + stones.length) % stones.length;
           ctx.fillStyle = stones[idx]!;
           ctx.beginPath();
-          ctx.roundRect(x, y, cell - 6, cell - 6, 11);
+          ctx.roundRect(x, y, cell - 6, cell - 6, 10);
           ctx.fill();
-          ctx.fillStyle = "rgba(255, 255, 255, 0.28)";
-          ctx.fillRect(x + 8, y + 3, cell - 22, 4);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.34)";
+          ctx.fillRect(x + 7, y + 3, cell - 20, 4);
+          ctx.fillStyle = "rgba(105, 86, 62, 0.16)";
+          ctx.fillRect(x + 6, y + cell - 10, cell - 18, 3);
         }
+      }
+      // Subtle mineral speckle across pavers
+      for (let i = 0; i < 42; i += 1) {
+        ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.22)" : "rgba(120,96,70,0.12)";
+        ctx.fillRect((i * 47 + 13) % size, (i * 83 + 29) % size, 3, 2);
       }
     },
     { repeatX: 1, repeatY: 1, anisotropy },
@@ -219,10 +226,17 @@ export function createShopSignTexture(
     (ctx) => {
       ctx.fillStyle = options.bg;
       ctx.fillRect(0, 0, 512, 192);
+      // Subtle top gloss sheen so signage reads like an illuminated acrylic fascia
+      const sheen = ctx.createLinearGradient(0, 0, 0, 96);
+      sheen.addColorStop(0, "rgba(255,255,255,0.16)");
+      sheen.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = sheen;
+      ctx.fillRect(0, 0, 512, 96);
+
       if (options.stripeColors?.length) {
         options.stripeColors.forEach((col, i) => {
           ctx.fillStyle = col;
-          ctx.fillRect(0, 10 + i * 12, 512, 12);
+          ctx.fillRect(0, 10 + i * 13, 512, 11);
         });
       }
       ctx.strokeStyle = options.border;
@@ -233,26 +247,32 @@ export function createShopSignTexture(
       if (options.badgeNumber) {
         ctx.fillStyle = options.badgeBg ?? "#008163";
         ctx.beginPath();
-        ctx.roundRect(22, 54, 96, 114, 14);
+        ctx.roundRect(22, 54, 98, 116, 14);
         ctx.fill();
-        ctx.fillStyle = "#F97316";
-        ctx.font = "900 84px ui-rounded, ui-sans-serif, system-ui, sans-serif";
+        ctx.fillStyle = "#F48120";
+        ctx.font = "900 88px ui-rounded, ui-sans-serif, system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(options.badgeNumber, 70, 114);
-        textCenterX = 312;
+        ctx.fillText(options.badgeNumber, 71, 116);
+        // Classic horizontal ribbon across the 7
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(28, 101, 86, 20);
+        ctx.fillStyle = "#008163";
+        ctx.font = "900 13px ui-sans-serif, system-ui, sans-serif";
+        ctx.fillText("EVELYN", 71, 111);
+        textCenterX = 314;
       }
 
       ctx.fillStyle = options.textColor;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.font = options.badgeNumber
-        ? "900 50px ui-rounded, 'SF Pro Rounded', ui-sans-serif, system-ui, sans-serif"
-        : "900 62px ui-rounded, 'SF Pro Rounded', ui-sans-serif, system-ui, sans-serif";
-      ctx.fillText(options.title, textCenterX, options.stripeColors ? 102 : 84);
-      ctx.font = "700 22px ui-monospace, SFMono-Regular, monospace";
+        ? "900 52px ui-rounded, 'SF Pro Rounded', ui-sans-serif, system-ui, sans-serif"
+        : "900 66px ui-rounded, 'SF Pro Rounded', ui-sans-serif, system-ui, sans-serif";
+      ctx.fillText(options.title, textCenterX, options.stripeColors ? 102 : 82);
+      ctx.font = "800 22px ui-monospace, SFMono-Regular, monospace";
       ctx.globalAlpha = 0.92;
-      ctx.fillText(options.subtitle, textCenterX, options.stripeColors ? 150 : 142);
+      ctx.fillText(options.subtitle, textCenterX, options.stripeColors ? 150 : 144);
     },
     { anisotropy: options.anisotropy },
   );
@@ -276,7 +296,7 @@ export function createCircularEmblemTexture(
         ctx.arc(cx, cy, 122, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = "#F97316";
-        ctx.lineWidth = 11;
+        ctx.lineWidth = 12;
         ctx.beginPath();
         ctx.arc(cx, cy, 110, 0, Math.PI * 2);
         ctx.stroke();
@@ -287,24 +307,25 @@ export function createCircularEmblemTexture(
         ctx.stroke();
         // Bold Olympic barbell silhouette across center
         ctx.fillStyle = "#F8FAFC";
-        ctx.fillRect(46, cy - 30, 164, 12);
+        ctx.fillRect(42, cy - 34, 172, 12);
         ctx.fillStyle = "#F97316";
-        ctx.fillRect(54, cy - 52, 16, 56);
-        ctx.fillRect(186, cy - 52, 16, 56);
+        ctx.fillRect(50, cy - 58, 18, 60);
+        ctx.fillRect(188, cy - 58, 18, 60);
         ctx.fillStyle = "#E2E8F0";
-        ctx.fillRect(74, cy - 44, 12, 40);
-        ctx.fillRect(170, cy - 44, 12, 40);
+        ctx.fillRect(72, cy - 48, 12, 42);
+        ctx.fillRect(172, cy - 48, 12, 42);
         ctx.fillStyle = "#FFFFFF";
-        ctx.font = "900 44px ui-rounded, ui-sans-serif, system-ui, sans-serif";
+        ctx.font = "900 46px ui-rounded, ui-sans-serif, system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText("MOBY", cx, cy + 36);
+        ctx.fillText("MOBY", cx, cy + 34);
         ctx.fillStyle = "#FB923C";
-        ctx.font = "800 18px ui-monospace, SFMono-Regular, monospace";
-        ctx.fillText("GYM CLUB", cx, cy + 72);
+        ctx.font = "800 19px ui-monospace, SFMono-Regular, monospace";
+        ctx.fillText("24/7 GYM", cx, cy + 72);
         return;
       }
       if (variant === "starsbak") {
+        // Signature Starbucks-inspired Siren Emerald circular crest
         ctx.fillStyle = "#00704A";
         ctx.beginPath();
         ctx.arc(cx, cy, 122, 0, Math.PI * 2);
@@ -312,73 +333,149 @@ export function createCircularEmblemTexture(
         ctx.strokeStyle = "#FFFFFF";
         ctx.lineWidth = 8;
         ctx.beginPath();
-        ctx.arc(cx, cy, 108, 0, Math.PI * 2);
+        ctx.arc(cx, cy, 110, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 3.5;
         ctx.beginPath();
-        ctx.arc(cx, cy, 86, 0, Math.PI * 2);
+        ctx.arc(cx, cy, 90, 0, Math.PI * 2);
         ctx.stroke();
+        // Crown + star crest
         ctx.fillStyle = "#FFFFFF";
         ctx.beginPath();
-        for (let i = 0; i < 10; i += 1) {
-          const r = i % 2 === 0 ? 34 : 14;
-          const a = (i * Math.PI) / 5 - Math.PI / 2;
-          const px = cx + Math.cos(a) * r;
-          const py = cy - 18 + Math.sin(a) * r;
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
+        ctx.moveTo(cx - 42, cy - 26);
+        ctx.lineTo(cx - 28, cy - 62);
+        ctx.lineTo(cx - 10, cy - 38);
+        ctx.lineTo(cx, cy - 72);
+        ctx.lineTo(cx + 10, cy - 38);
+        ctx.lineTo(cx + 28, cy - 62);
+        ctx.lineTo(cx + 42, cy - 26);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = "#FFFFFF";
-        ctx.lineWidth = 9;
-        ctx.lineCap = "round";
+        // Stylized Siren silhouette & flowing twin waves
         ctx.beginPath();
-        ctx.arc(cx, cy + 44, 34, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.arc(cx, cy + 4, 24, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#00704A";
+        ctx.beginPath();
+        ctx.arc(cx - 7, cy + 2, 3.2, 0, Math.PI * 2);
+        ctx.arc(cx + 7, cy + 2, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#00704A";
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy + 9, 8, 0.15 * Math.PI, 0.85 * Math.PI);
         ctx.stroke();
-        for (const sx of [32, 224]) {
+        // Flowing symmetrical side waves
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.lineWidth = 8;
+        ctx.lineCap = "round";
+        for (const dir of [-1, 1]) {
+          for (const offset of [0, 16]) {
+            ctx.beginPath();
+            ctx.moveTo(cx + dir * (28 + offset * 0.5), cy - 8 + offset * 0.5);
+            ctx.quadraticCurveTo(
+              cx + dir * (66 - offset * 0.4),
+              cy + 24,
+              cx + dir * (36 + offset * 0.6),
+              cy + 68 - offset * 0.4,
+            );
+            ctx.stroke();
+          }
+        }
+        // Flanking twin 5-point stars on outer band
+        ctx.fillStyle = "#FFFFFF";
+        for (const sx of [30, 226]) {
           ctx.beginPath();
-          ctx.arc(sx, cy, 7, 0, Math.PI * 2);
+          for (let i = 0; i < 10; i += 1) {
+            const r = i % 2 === 0 ? 11 : 4.5;
+            const a = (i * Math.PI) / 5 - Math.PI / 2;
+            const px = sx + Math.cos(a) * r;
+            const py = cy + Math.sin(a) * r;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
           ctx.fill();
         }
         return;
       }
 
-      ctx.fillStyle = "#E11D2E";
+      // Iconic Jollibee-inspired smiling Bee Head circular crest
+      ctx.fillStyle = "#E31837";
       ctx.beginPath();
       ctx.arc(cx, cy, 122, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "#FACC15";
+      ctx.strokeStyle = "#FFFFFF";
       ctx.lineWidth = 10;
       ctx.beginPath();
       ctx.arc(cx, cy, 112, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.strokeStyle = "#FFC72C";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 102, 0, Math.PI * 2);
+      ctx.stroke();
+      // Antennae peeking behind chef hat
+      ctx.strokeStyle = "#1E1B18";
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+      for (const dir of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(cx + dir * 24, cy - 30);
+        ctx.lineTo(cx + dir * 48, cy - 68);
+        ctx.stroke();
+        ctx.fillStyle = "#FFC72C";
+        ctx.beginPath();
+        ctx.arc(cx + dir * 50, cy - 72, 9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Crisp 3-lobe chef hat
       ctx.fillStyle = "#FFFFFF";
       ctx.beginPath();
-      ctx.arc(cx, cy - 52, 34, 0, Math.PI * 2);
-      ctx.arc(cx - 26, cy - 42, 24, 0, Math.PI * 2);
-      ctx.arc(cx + 26, cy - 42, 24, 0, Math.PI * 2);
+      ctx.arc(cx, cy - 58, 30, 0, Math.PI * 2);
+      ctx.arc(cx - 26, cy - 46, 22, 0, Math.PI * 2);
+      ctx.arc(cx + 26, cy - 46, 22, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#FDE047";
+      ctx.fillRect(cx - 34, cy - 42, 68, 22);
+      // Glossy sunny bee face
+      ctx.fillStyle = "#FFD43B";
       ctx.beginPath();
-      ctx.arc(cx, cy + 12, 54, 0, Math.PI * 2);
+      ctx.arc(cx, cy + 16, 56, 0, Math.PI * 2);
       ctx.fill();
+      // Expressive eyes with sparkle catchlights
       ctx.fillStyle = "#1E1B18";
       ctx.beginPath();
-      ctx.arc(cx - 18, cy + 2, 8, 0, Math.PI * 2);
-      ctx.arc(cx + 18, cy + 2, 8, 0, Math.PI * 2);
+      ctx.arc(cx - 19, cy + 4, 9, 0, Math.PI * 2);
+      ctx.arc(cx + 19, cy + 4, 9, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = "#FFFFFF";
+      ctx.beginPath();
+      ctx.arc(cx - 22, cy + 1, 3.2, 0, Math.PI * 2);
+      ctx.arc(cx + 16, cy + 1, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      // Rosy cheeks & big joyful smile
       ctx.fillStyle = "#FB7185";
       ctx.beginPath();
-      ctx.arc(cx - 34, cy + 18, 10, 0, Math.PI * 2);
-      ctx.arc(cx + 34, cy + 18, 10, 0, Math.PI * 2);
+      ctx.ellipse(cx - 36, cy + 20, 11, 7, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 36, cy + 20, 11, 7, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = "#1E1B18";
       ctx.lineWidth = 7;
-      ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.arc(cx, cy + 16, 26, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.arc(cx, cy + 18, 27, 0.14 * Math.PI, 0.86 * Math.PI);
       ctx.stroke();
+      // Crimson bowtie collar accent at base
+      ctx.fillStyle = "#E31837";
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + 72);
+      ctx.lineTo(cx - 22, cy + 62);
+      ctx.lineTo(cx - 22, cy + 84);
+      ctx.closePath();
+      ctx.moveTo(cx, cy + 72);
+      ctx.lineTo(cx + 22, cy + 62);
+      ctx.lineTo(cx + 22, cy + 84);
+      ctx.closePath();
+      ctx.fill();
     },
     { anisotropy },
   );

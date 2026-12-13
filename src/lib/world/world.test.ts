@@ -768,4 +768,29 @@ describe("world Manila sky phases", () => {
     expect(paid.totalPaid).toBe(250);
     expect(paid.slipCount).toBe(1);
   });
+
+  it("keeps all 4 flagship shopfront avenues, studio porch exit, and boulevard crossings unobstructed", () => {
+    const desks = buildDeskSlots([makeMember("u1", 120)]);
+    const grid = buildWorldHitboxGrid(desks);
+
+    // Every shop approach point on its cobblestone avenue & interact point must be clear
+    for (const shopId of ["gym", "seven-evelyn", "jabili", "starsbak"] as const) {
+      const zone = WORLD_ZONES.find((z) => z.id === shopId);
+      expect(zone, `Missing shop zone ${shopId}`).toBeDefined();
+      expect(
+        grid.overlapsCircle(zone!.interactPoint.x, zone!.interactPoint.y, AVATAR_RADIUS),
+        `Shop ${shopId} interactPoint overlaps hitbox`,
+      ).toBe(false);
+    }
+
+    // Walking straight from Studio doorway down to the Wishing Pond approach & along South Boulevard is clear
+    const studioWalk = resolveAvatarMovement(900, 610, 0, 100, grid);
+    expect(studioWalk.y).toBeCloseTo(710, 1);
+
+    // Walking across South Boulevard in front of Jabili (x=280) and Starsbak (x=1520) is unobstructed
+    const jabPass = resolveAvatarMovement(220, 1040, 120, 0, grid);
+    expect(jabPass.x).toBeCloseTo(340, 1);
+    const sbPass = resolveAvatarMovement(1460, 1040, 120, 0, grid);
+    expect(sbPass.x).toBeCloseTo(1580, 1);
+  });
 });
