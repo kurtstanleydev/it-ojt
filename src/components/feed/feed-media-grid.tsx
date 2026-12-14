@@ -82,6 +82,8 @@ function MobilePhotoCarousel({
             >
               <PhotoImage
                 src={item.thumbUrl ?? item.fullUrl}
+                photoId={item.id}
+                mediaSource="feed"
                 alt={`Photo ${idx + 1} by ${authorName}`}
                 loading="lazy"
                 decoding="async"
@@ -161,6 +163,8 @@ export function FeedMediaGrid({
       >
         <PhotoImage
           src={item.thumbUrl ?? item.fullUrl}
+          photoId={item.id}
+          mediaSource="feed"
           alt={`Photo by ${authorName}`}
           loading="lazy"
           decoding="async"
@@ -186,6 +190,8 @@ export function FeedMediaGrid({
           >
             <PhotoImage
               src={item.thumbUrl ?? item.fullUrl}
+              photoId={item.id}
+              mediaSource="feed"
               alt={`Photo ${idx + 1} by ${authorName}`}
               loading="lazy"
               decoding="async"
@@ -211,6 +217,8 @@ export function FeedMediaGrid({
           >
             <PhotoImage
               src={item.thumbUrl ?? item.fullUrl}
+              photoId={item.id}
+              mediaSource="feed"
               alt={`Photo ${idx + 1} by ${authorName}`}
               loading="lazy"
               decoding="async"

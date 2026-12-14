@@ -20,9 +20,10 @@ export function shouldConserveBandwidth(): boolean {
   );
 }
 
-export async function fetchSignedFullUrls(
+export async function fetchSignedMediaUrls(
   photoIds: string[],
   options?: {
+    variant?: "thumb" | "full";
     shareToken?: string;
     source?: "photos" | "feed";
     signal?: AbortSignal;
@@ -32,14 +33,15 @@ export async function fetchSignedFullUrls(
     return {};
   }
 
+  const variant = options?.variant ?? "full";
   const body: {
     photoIds: string[];
-    variant: "full";
+    variant: "thumb" | "full";
     source?: "photos" | "feed";
     shareToken?: string;
   } = {
     photoIds,
-    variant: "full",
+    variant,
   };
   if (options?.source && options.source !== "photos") {
     body.source = options.source;
@@ -60,15 +62,27 @@ export async function fetchSignedFullUrls(
   }
 
   const payload = (await res.json()) as {
-    urls?: Record<string, { fullUrl?: string }>;
+    urls?: Record<string, { thumbUrl?: string; fullUrl?: string }>;
   };
   const resolved: Record<string, string> = {};
   for (const [id, entry] of Object.entries(payload.urls ?? {})) {
-    if (entry.fullUrl) {
-      resolved[id] = entry.fullUrl;
+    const url = variant === "thumb" ? entry.thumbUrl : entry.fullUrl;
+    if (url) {
+      resolved[id] = url;
     }
   }
   return resolved;
+}
+
+export async function fetchSignedFullUrls(
+  photoIds: string[],
+  options?: {
+    shareToken?: string;
+    source?: "photos" | "feed";
+    signal?: AbortSignal;
+  },
+): Promise<Record<string, string>> {
+  return fetchSignedMediaUrls(photoIds, { ...options, variant: "full" });
 }
 
 export async function downloadSignedPhoto(params: {

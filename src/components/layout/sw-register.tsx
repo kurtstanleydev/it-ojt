@@ -1,32 +1,66 @@
 "use client";
 
-import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef } from "react";
+
+const STALE_RESUME_MS = 45 * 60 * 1000;
 
 export function ServiceWorkerRegister() {
+  const router = useRouter();
+  const lastActiveMsRef = useRef(0);
+
   useEffect(() => {
-    if (
-      typeof window === "undefined" ||
-      !("serviceWorker" in navigator) ||
-      process.env.NODE_ENV !== "production"
-    ) {
+    if (typeof window === "undefined") {
       return;
     }
 
-    const register = () => {
-      navigator.serviceWorker
-        .register("/sw.js", { scope: "/", updateViaCache: "none" })
-        .catch(() => {
-          // Non-blocking PWA registration.
-        });
+    lastActiveMsRef.current = Date.now();
+
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        lastActiveMsRef.current = Date.now();
+        router.refresh();
+      }
     };
 
-    if (document.readyState === "complete") {
-      register();
-    } else {
-      window.addEventListener("load", register, { once: true });
-      return () => window.removeEventListener("load", register);
+    const handleVisibility = () => {
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastActiveMsRef.current >= STALE_RESUME_MS) {
+        lastActiveMsRef.current = now;
+        router.refresh();
+      } else {
+        lastActiveMsRef.current = now;
+      }
+    };
+
+    window.addEventListener("pageshow", handlePageShow);
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    let cleanupLoad: (() => void) | undefined;
+    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
+      const register = () => {
+        navigator.serviceWorker
+          .register("/sw.js", { scope: "/", updateViaCache: "none" })
+          .catch(() => {
+            // Non-blocking PWA registration.
+          });
+      };
+
+      if (document.readyState === "complete") {
+        register();
+      } else {
+        window.addEventListener("load", register, { once: true });
+        cleanupLoad = () => window.removeEventListener("load", register);
+      }
     }
-  }, []);
+
+    return () => {
+      window.removeEventListener("pageshow", handlePageShow);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      cleanupLoad?.();
+    };
+  }, [router]);
 
   return null;
 }

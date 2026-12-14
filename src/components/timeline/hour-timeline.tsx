@@ -348,6 +348,7 @@ export function HourTimeline({
                     >
                       <PhotoImage
                         src={photo.thumbUrl}
+                        photoId={photo.id}
                         alt={
                           photo.caption || `Photo captured at ${formattedTime}`
                         }

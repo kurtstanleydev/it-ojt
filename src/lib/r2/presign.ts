@@ -8,14 +8,34 @@ import {
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
 export const UPLOAD_PRESIGN_TTL_SECONDS = 300;
-export const READ_PRESIGN_TTL_SECONDS = 3600;
+export const READ_PRESIGN_TTL_SECONDS = 86_400;
 
-const SIGNED_URL_CACHE_TTL_MS = 30 * 60 * 1000;
+const SIGNED_URL_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const SIGNED_URL_MIN_MARGIN_SEC = 600;
 const SIGNED_URL_CACHE_MAX_ENTRIES = 2500;
 const SIGN_BATCH_CHUNK_SIZE = 100;
 const SIGN_BATCH_TIMEOUT_MS = 6_000;
 const signedUrlCache = new Map<string, { url: string; expiresAtMs: number }>();
 const inFlightSigning = new Map<string, Promise<string | null>>();
+
+export function isSignedUrlStillFresh(
+  signedUrl: string,
+  nowMs: number = Date.now(),
+  minMarginSec: number = SIGNED_URL_MIN_MARGIN_SEC,
+): boolean {
+  try {
+    const token = new URL(signedUrl).searchParams.get("token");
+    if (!token) return true;
+    const parts = token.split(".");
+    if (parts.length < 2 || !parts[1]) return true;
+    const payloadJson = Buffer.from(parts[1], "base64url").toString("utf8");
+    const payload = JSON.parse(payloadJson) as { exp?: unknown };
+    if (typeof payload.exp !== "number") return true;
+    return payload.exp - nowMs / 1000 > minMarginSec;
+  } catch {
+    return true;
+  }
+}
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -54,7 +74,7 @@ function readCachedSignedUrl(cacheKey: string, nowMs: number): string | null {
   if (!entry) {
     return null;
   }
-  if (entry.expiresAtMs <= nowMs) {
+  if (entry.expiresAtMs <= nowMs || !isSignedUrlStillFresh(entry.url, nowMs)) {
     signedUrlCache.delete(cacheKey);
     return null;
   }

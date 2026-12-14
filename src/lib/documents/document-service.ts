@@ -170,7 +170,7 @@ export async function getSignedDocumentDownloadUrl(
   const admin = createAdminSupabaseClient();
   const { data: signed, error: signErr } = await admin.storage
     .from(DOCS_STORAGE_BUCKET)
-    .createSignedUrl(doc.storage_key, 300);
+    .createSignedUrl(doc.storage_key, 3600);
 
   if (signErr || !signed?.signedUrl) {
     console.error("Failed signing PDF read URL:", signErr?.message);

@@ -401,6 +401,8 @@ export function SharedGallery({
                               >
                                 <PhotoImage
                                   src={photo.thumbUrl}
+                                  photoId={photo.id}
+                                  shareToken={shareToken}
                                   alt={
                                     photo.caption ||
                                     `Photo from ${day.date} at ${timeLabel}`

@@ -150,6 +150,7 @@ export function DayCard({
                   >
                     <PhotoImage
                       src={photo.thumbUrl}
+                      photoId={photo.id}
                       alt=""
                       loading={priority ? "eager" : "lazy"}
                       decoding="async"
@@ -290,6 +291,7 @@ export function DayCard({
               >
                 <PhotoImage
                   src={photo.thumbUrl}
+                  photoId={photo.id}
                   alt={photo.caption || `Photo taken ${photo.log_date}`}
                   loading={priority ? "eager" : "lazy"}
                   fetchPriority={priority && index < 2 ? "high" : undefined}

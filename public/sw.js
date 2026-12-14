@@ -1,4 +1,4 @@
-const STATIC_CACHE = "it-ojt-static-v1";
+const STATIC_CACHE = "it-ojt-static-v2";
 const MEDIA_CACHE = "it-ojt-media-v1";
 const ACTIVE_CACHES = new Set([STATIC_CACHE, MEDIA_CACHE]);
 const MAX_MEDIA_ENTRIES = 300;

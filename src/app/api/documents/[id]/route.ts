@@ -10,7 +10,7 @@ interface DocumentRouteContext {
   params: Promise<{ id: string }>;
 }
 
-export async function GET(_request: Request, context: DocumentRouteContext) {
+export async function GET(request: Request, context: DocumentRouteContext) {
   const auth = await requireApiWorkspaceMember();
   if (!auth.ok) return auth.response;
 
@@ -22,6 +22,12 @@ export async function GET(_request: Request, context: DocumentRouteContext) {
   const result = await getSignedDocumentDownloadUrl(parsed.data);
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
+  }
+  if (new URL(request.url).searchParams.get("open") === "1") {
+    return NextResponse.redirect(result.url, {
+      status: 302,
+      headers: { "Cache-Control": "private, no-store" },
+    });
   }
   return NextResponse.json({ url: result.url, fileName: result.fileName });
 }

@@ -147,22 +147,13 @@ export function OjtDocumentsCard({
     }
   }
 
-  async function handleOpenDocument(docId: string) {
-    setBusyId(docId);
+  function handleOpenDocument(docId: string) {
     setErrorMessage("");
-    try {
-      const res = await fetch(`/api/documents/${docId}`, { cache: "no-store" });
-      const data = (await res.json()) as { url?: string; error?: string };
-      if (!res.ok || !data.url) {
-        setErrorMessage(data.error ?? "Unable to open document.");
-      } else {
-        window.open(data.url, "_blank", "noopener,noreferrer");
-      }
-    } catch {
-      setErrorMessage("Network error opening document.");
-    } finally {
-      setBusyId(null);
-    }
+    window.open(
+      `/api/documents/${encodeURIComponent(docId)}?open=1`,
+      "_blank",
+      "noopener,noreferrer",
+    );
   }
 
   async function handleDeleteDocument(doc: OjtDocumentItem) {

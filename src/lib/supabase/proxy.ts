@@ -119,5 +119,10 @@ export async function updateSession(
     );
   }
 
+  // Prevent edge CDNs or mobile bfcache from serving stale HTML with expired signed media URLs.
+  supabaseResponse.headers.set(
+    "Cache-Control",
+    "private, no-cache, no-store, must-revalidate",
+  );
   return supabaseResponse;
 }

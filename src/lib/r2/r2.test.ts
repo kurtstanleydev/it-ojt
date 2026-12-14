@@ -10,6 +10,7 @@ import {
   isOwnedFeedKey,
   isOwnedPhotoKey,
 } from "./keys";
+import { isSignedUrlStillFresh } from "./presign";
 import {
   createFeedCommentSchema,
   createFeedPostSchema,
@@ -251,5 +252,21 @@ describe("feed storage keys and validators", () => {
     expect(
       createFeedCommentSchema.safeParse({ body: "   " }).success,
     ).toBe(false);
+  });
+});
+
+describe("signed URL freshness guard", () => {
+  function makeSignedUrl(expSeconds: number): string {
+    const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
+    const payload = Buffer.from(JSON.stringify({ exp: expSeconds })).toString("base64url");
+    return `https://example.supabase.co/storage/v1/object/sign/ojt-photos/a.webp?token=${header}.${payload}.sig`;
+  }
+
+  it("rejects expired or nearly expired signed URLs and accepts fresh ones", () => {
+    const nowMs = 1_760_000_000_000;
+    const nowSec = Math.floor(nowMs / 1000);
+    expect(isSignedUrlStillFresh(makeSignedUrl(nowSec - 30), nowMs)).toBe(false);
+    expect(isSignedUrlStillFresh(makeSignedUrl(nowSec + 120), nowMs, 600)).toBe(false);
+    expect(isSignedUrlStillFresh(makeSignedUrl(nowSec + 3600), nowMs, 600)).toBe(true);
   });
 });
