@@ -73,6 +73,14 @@ describe("Playroom UNO engine", () => {
 
     const botChoice = chooseBotUnoMove(g);
     expect(botChoice.action === "play" || botChoice.action === "draw").toBe(true);
+
+    // Pre-match options: 5-card turbo hand & 4-seat bot auto-fill
+    const turbo = startUnoMatch(createUnoLobby("u1", "Kurt"), () => 0.25, {
+      handSize: 5,
+      targetSeats: 4,
+    });
+    expect(turbo.players).toHaveLength(4);
+    expect(turbo.players[0]!.hand).toHaveLength(5);
   });
 });
 
@@ -195,6 +203,18 @@ describe("Stick N Move 60fps Boxing Sim", () => {
     const pose = snapshotBoxingPose(sim);
     expect(pose.active).toBe(true);
     expect(pose.deckY).toBeGreaterThan(0.3);
+
+    // Pre-match options: Quick 1-round Sparring bout
+    const quick = createBoxingSim({
+      hostId: "u1",
+      hostName: "Kurt",
+      mode: "bot",
+      difficulty: "sparring",
+      roundsToWin: 1,
+    });
+    expect(quick.difficulty).toBe("sparring");
+    expect(quick.roundsToWin).toBe(1);
+    expect(quick.red.name).toBe("Rookie Bot");
   });
 });
 

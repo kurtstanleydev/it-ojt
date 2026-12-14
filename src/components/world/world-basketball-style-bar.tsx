@@ -9,7 +9,10 @@ import type {
   BasketballMatchResult,
   KurokoStyleId,
 } from "@/lib/world/basketball/kuroko-types";
+import { getWorldUiFxProfile, type WorldUiFxProfile } from "@/lib/world/graphics-profile";
 import { cn } from "@/lib/utils";
+
+const DEFAULT_UI_FX = getWorldUiFxProfile("balanced");
 
 export function BasketballStyleIcon({
   id,
@@ -31,11 +34,13 @@ export function BasketballStyleIcon({
 export function BasketballStyleDock({
   display,
   accentHex,
+  uiFx = DEFAULT_UI_FX,
   onSelectStyle,
   onEnterZone,
 }: {
   display: BasketballHudDisplay;
   accentHex: string;
+  uiFx?: WorldUiFxProfile;
   onSelectStyle: (styleId: KurokoStyleId) => void;
   onEnterZone: () => void;
 }) {
@@ -91,7 +96,7 @@ export function BasketballStyleDock({
         )}
       </div>
 
-      <div className="flex items-center gap-1 rounded-full border border-white/14 bg-[#0B0E14]/84 p-1 backdrop-blur-md">
+      <div className={cn("flex items-center gap-1 rounded-full border border-white/14 p-1", uiFx.hudPillClass)}>
         {KUROKO_STYLE_ORDER.map((id, idx) => {
           const spec = KUROKO_STYLES[id];
           const active = display.styleId === id;
@@ -132,9 +137,11 @@ export function BasketballStyleDock({
 export function BasketballShotMeter({
   display,
   accentHex,
+  uiFx = DEFAULT_UI_FX,
 }: {
   display: BasketballHudDisplay;
   accentHex: string;
+  uiFx?: WorldUiFxProfile;
 }) {
   if (!display.charging && display.releaseGradeTimer <= 0) return null;
 
@@ -160,7 +167,7 @@ export function BasketballShotMeter({
         </span>
       )}
 
-      <div className="relative h-44 w-4 overflow-hidden rounded-full border border-white/25 bg-[#0B0E14]/88 shadow-xl">
+      <div className={cn("relative h-44 w-4 overflow-hidden rounded-full border border-white/25 bg-[#0B0E14]/90", uiFx.cardShadows && "shadow-xl")}>
         <div
           className="absolute right-0 left-0 bg-emerald-400/35"
           style={{
@@ -195,6 +202,7 @@ export function BasketballShotMeter({
 export function BasketballTouchControls({
   display,
   accentHex,
+  uiFx = DEFAULT_UI_FX,
   onStickChange,
   onCrossoverOrSteal,
   onPumpFake,
@@ -204,6 +212,7 @@ export function BasketballTouchControls({
 }: {
   display: BasketballHudDisplay;
   accentHex: string;
+  uiFx?: WorldUiFxProfile;
   onStickChange: (dx: number, dz: number, sprint: boolean) => void;
   onCrossoverOrSteal: () => void;
   onPumpFake: () => void;
@@ -267,7 +276,10 @@ export function BasketballTouchControls({
         }}
         onPointerUp={resetStick}
         onPointerCancel={resetStick}
-        className="pointer-events-auto relative flex h-24 w-24 items-center justify-center rounded-full border border-white/20 bg-[#0B0E14]/65 backdrop-blur-sm [touch-action:none]"
+        className={cn(
+          "pointer-events-auto relative flex h-24 w-24 items-center justify-center rounded-full border border-white/20 bg-[#0B0E14]/78 [touch-action:none]",
+          uiFx.backdropBlur && "bg-[#0B0E14]/65 backdrop-blur-sm",
+        )}
       >
         <div
           ref={knobRef}

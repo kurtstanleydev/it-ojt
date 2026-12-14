@@ -877,6 +877,101 @@
     }
   }
 
+  /* UNO & Mini-Game compositor-only animations (transform + opacity only!) */
+  @keyframes uno-fly-bottom {
+    0% { opacity: 0.72; transform: translate3d(0, 150px, 0) scale(1.12) rotate(-14deg); }
+    62% { opacity: 1; transform: translate3d(0, -14px, 0) scale(1.06) rotate(6deg); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1.03) rotate(var(--uno-end-rot, 0deg)); }
+  }
+  @keyframes uno-fly-top {
+    0% { opacity: 0.72; transform: translate3d(0, -145px, 0) scale(0.84) rotate(14deg); }
+    62% { opacity: 1; transform: translate3d(0, 10px, 0) scale(1.06) rotate(-5deg); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1.03) rotate(var(--uno-end-rot, 0deg)); }
+  }
+  @keyframes uno-fly-left {
+    0% { opacity: 0.72; transform: translate3d(-185px, 12px, 0) scale(0.86) rotate(-24deg); }
+    62% { opacity: 1; transform: translate3d(10px, -6px, 0) scale(1.06) rotate(7deg); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1.03) rotate(var(--uno-end-rot, 0deg)); }
+  }
+  @keyframes uno-fly-right {
+    0% { opacity: 0.72; transform: translate3d(185px, 12px, 0) scale(0.86) rotate(24deg); }
+    62% { opacity: 1; transform: translate3d(-10px, -6px, 0) scale(1.06) rotate(-7deg); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1.03) rotate(var(--uno-end-rot, 0deg)); }
+  }
+  @keyframes uno-draw-to-bottom {
+    0% { opacity: 1; transform: translate3d(-190px, -140px, 0) scale(0.74) rotate(-14deg); }
+    70% { opacity: 1; transform: translate3d(-18px, 85px, 0) scale(0.95) rotate(-4deg); }
+    100% { opacity: 0; transform: translate3d(0, 150px, 0) scale(1.02) rotate(0deg); }
+  }
+  @keyframes uno-draw-to-top {
+    0% { opacity: 1; transform: translate3d(-190px, -140px, 0) scale(0.74) rotate(-14deg); }
+    75% { opacity: 1; transform: translate3d(-25px, -155px, 0) scale(0.78) rotate(5deg); }
+    100% { opacity: 0; transform: translate3d(0, -165px, 0) scale(0.7) rotate(8deg); }
+  }
+  @keyframes uno-draw-to-left {
+    0% { opacity: 1; transform: translate3d(-190px, -140px, 0) scale(0.74) rotate(-14deg); }
+    75% { opacity: 1; transform: translate3d(-210px, -25px, 0) scale(0.78) rotate(-18deg); }
+    100% { opacity: 0; transform: translate3d(-225px, 8px, 0) scale(0.7) rotate(-22deg); }
+  }
+  @keyframes uno-draw-to-right {
+    0% { opacity: 1; transform: translate3d(-190px, -140px, 0) scale(0.74) rotate(-14deg); }
+    75% { opacity: 1; transform: translate3d(155px, -25px, 0) scale(0.78) rotate(14deg); }
+    100% { opacity: 0; transform: translate3d(210px, 8px, 0) scale(0.7) rotate(22deg); }
+  }
+  @keyframes uno-card-deal {
+    0% { opacity: 0; transform: translate3d(0, -48px, 0) scale(0.76) rotate(-8deg); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+  }
+  @keyframes uno-discard-land {
+    0% { transform: scale(1.1); }
+    55% { transform: scale(0.96); }
+    100% { transform: scale(1); }
+  }
+  @keyframes uno-action-pop {
+    0% { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.74); }
+    16% { opacity: 1; transform: translate3d(0, -4px, 0) scale(1.08); }
+    28% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    82% { opacity: 1; transform: translate3d(0, -2px, 0) scale(1); }
+    100% { opacity: 0; transform: translate3d(0, -14px, 0) scale(0.92); }
+  }
+  @keyframes uno-seat-shake {
+    0%, 100% { transform: translate3d(0, 0, 0); }
+    20% { transform: translate3d(-7px, 0, 0); }
+    40% { transform: translate3d(7px, 0, 0); }
+    60% { transform: translate3d(-5px, 0, 0); }
+    80% { transform: translate3d(4px, 0, 0); }
+  }
+  @keyframes uno-confetti-fall {
+    0% { opacity: 1; transform: translate3d(0, -24px, 0) rotate(0deg); }
+    100% { opacity: 0; transform: translate3d(var(--uno-cx, 18px), 260px, 0) rotate(420deg); }
+  }
+  @keyframes uno-ring-burst {
+    0% { transform: scale(1) rotate(0deg); }
+    45% { transform: scale(1.13) rotate(130deg); }
+    100% { transform: scale(1) rotate(180deg); }
+  }
+  @keyframes ttt-mark-pop {
+    0% { opacity: 0; transform: scale(0.45); }
+    65% { opacity: 1; transform: scale(1.12); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+
+  .uno-fly-bottom { animation: uno-fly-bottom var(--uno-dur, 360ms) var(--ease-out) both; }
+  .uno-fly-top { animation: uno-fly-top var(--uno-dur, 360ms) var(--ease-out) both; }
+  .uno-fly-left { animation: uno-fly-left var(--uno-dur, 360ms) var(--ease-out) both; }
+  .uno-fly-right { animation: uno-fly-right var(--uno-dur, 360ms) var(--ease-out) both; }
+  .uno-draw-bottom { animation: uno-draw-to-bottom var(--uno-dur, 360ms) var(--ease-out) both; }
+  .uno-draw-top { animation: uno-draw-to-top var(--uno-dur, 360ms) var(--ease-out) both; }
+  .uno-draw-left { animation: uno-draw-to-left var(--uno-dur, 360ms) var(--ease-out) both; }
+  .uno-draw-right { animation: uno-draw-to-right var(--uno-dur, 360ms) var(--ease-out) both; }
+  .uno-card-deal { animation: uno-card-deal 300ms var(--ease-out) both; }
+  .uno-discard-land { animation: uno-discard-land 240ms var(--ease-out) both; }
+  .uno-action-pop { animation: uno-action-pop 1250ms var(--ease-out) both; }
+  .uno-seat-shake { animation: uno-seat-shake 420ms ease-in-out both; }
+  .uno-confetti { animation: uno-confetti-fall 1.65s cubic-bezier(0.22, 0.72, 0.32, 1) forwards; }
+  .uno-ring-burst { animation: uno-ring-burst 520ms var(--ease-out) both; }
+  .ttt-mark-pop { animation: ttt-mark-pop 220ms var(--ease-out) both; }
+
   @keyframes world-island-bob {
     0%,
     100% {
@@ -952,7 +1047,22 @@
 
     .shop-emblem-pop,
     .shop-loader-bar,
-    .shop-steam-rise {
+    .shop-steam-rise,
+    .uno-fly-bottom,
+    .uno-fly-top,
+    .uno-fly-left,
+    .uno-fly-right,
+    .uno-draw-bottom,
+    .uno-draw-top,
+    .uno-draw-left,
+    .uno-draw-right,
+    .uno-card-deal,
+    .uno-discard-land,
+    .uno-action-pop,
+    .uno-seat-shake,
+    .uno-confetti,
+    .uno-ring-burst,
+    .ttt-mark-pop {
       animation: none;
     }
   }

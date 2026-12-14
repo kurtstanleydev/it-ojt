@@ -1,16 +1,23 @@
 import type * as THREE from "three";
 import type { FullCourtLiveFrame } from "@/lib/world/basketball/fullcourt-types";
 import type { BasketballLivePose, BasketballShotLaunch, KurokoShotKind } from "@/lib/world/basketball/kuroko-types";
+import { isPotatoQuality } from "@/lib/world/graphics-profile";
 import { BASKETBALL_COURT_POS, BASKETBALL_HOOP_POS } from "@/lib/world/layout";
 import { buildBasketballCourtFx, createBasketballTexture, createCourtTexture } from "@/lib/world/outdoors/district-basketball-fx";
 import { buildBasketballTeamPool } from "@/lib/world/outdoors/district-basketball-team";
 import type { DistrictMaterials } from "@/lib/world/outdoors/district-shared";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import type { HitProxyKit } from "@/lib/world/three-utils";
+import type { WorldGraphicsQuality } from "@/lib/world/types";
 
 export interface BasketballDistrictHandles {
   interactables: THREE.Object3D[];
-  animate: (nowSec: number, dt: number, reducedMotion: boolean) => void;
+  animate: (
+    nowSec: number,
+    dt: number,
+    reducedMotion: boolean,
+    quality?: WorldGraphicsQuality,
+  ) => void;
   shootBasketball: (fromX3d: number, fromZ3d: number) => { made: boolean; points: 2 | 3; streak: number };
   syncBasketballMode: (pose: BasketballLivePose | null) => void;
   syncFullCourtFrame: (frame: FullCourtLiveFrame | null) => void;
@@ -191,7 +198,15 @@ export function buildBasketballDistrict(
     return { made, points, streak: shotStreak };
   }
 
-  function animate(nowSec: number, dt: number, reducedMotion: boolean) {
+  function animate(
+    nowSec: number,
+    dt: number,
+    reducedMotion: boolean,
+    quality: WorldGraphicsQuality = "balanced",
+  ) {
+    const potato = isPotatoQuality(quality);
+    const trailStep = quality === "eco" ? 0.052 : 0.024;
+    const fxReduced = reducedMotion || potato;
     [northFlexT, northNetT] = stepRimAndNet(northHoop.rimPivot, northHoop.net, northFlexT, northFlexPow, northNetT, dt);
     [southFlexT, southNetT] = stepRimAndNet(southHoop.rimPivot, southHoop.net, southFlexT, southFlexPow, southNetT, dt);
 
@@ -203,26 +218,26 @@ export function buildBasketballDistrict(
       if (b.kind === "shot") {
         const hi = b.shotPerfect || b.shotKind === "dunk" || b.shotKind === "three";
         const hex = b.shotKind === "dunk" ? "#FACC15" : b.shotPerfect ? "#38BDF8" : "#F59E0B";
-        ballMat.emissive.set(hex); ballMat.emissiveIntensity = hi ? 0.38 : 0.08;
+        ballMat.emissive.set(hex); ballMat.emissiveIntensity = potato ? 0 : hi ? 0.38 : 0.08;
         basketball.rotation.x -= dt * 15;
-        if (!reducedMotion && hi) {
+        if (!fxReduced && hi) {
           trailAcc += dt;
-          if (trailAcc >= 0.024) { trailAcc = 0; fx.pushTrailPoint(bx, by, bz, hex, b.shotKind === "dunk"); }
+          if (trailAcc >= trailStep) { trailAcc = 0; fx.pushTrailPoint(bx, by, bz, hex, b.shotKind === "dunk"); }
         }
       } else if (b.kind === "pass") {
-        ballMat.emissive.set("#38BDF8"); ballMat.emissiveIntensity = 0.24;
+        ballMat.emissive.set("#38BDF8"); ballMat.emissiveIntensity = potato ? 0 : 0.24;
         basketball.rotation.x -= dt * 18;
-        if (!reducedMotion) {
+        if (!fxReduced) {
           trailAcc += dt;
-          if (trailAcc >= 0.026) { trailAcc = 0; fx.pushTrailPoint(bx, by, bz, "#38BDF8", false); }
+          if (trailAcc >= trailStep) { trailAcc = 0; fx.pushTrailPoint(bx, by, bz, "#38BDF8", false); }
         }
       } else if (b.kind === "loose") {
-        ballMat.emissive.set("#FACC15"); ballMat.emissiveIntensity = 0.16; basketball.rotation.x += dt * 10;
+        ballMat.emissive.set("#FACC15"); ballMat.emissiveIntensity = potato ? 0 : 0.16; basketball.rotation.x += dt * 10;
       } else {
-        ballMat.emissiveIntensity = 0.04; basketball.rotation.x += dt * 7;
+        ballMat.emissiveIntensity = potato ? 0 : 0.04; basketball.rotation.x += dt * 7;
       }
-      teamPool.update(activeFullCourt, courtX, courtZ, nowSec, dt, reducedMotion);
-      fx.updateFx(nowSec, dt, reducedMotion, null, courtX, courtZ);
+      teamPool.update(activeFullCourt, courtX, courtZ, nowSec, dt, fxReduced);
+      fx.updateFx(nowSec, dt, fxReduced, null, courtX, courtZ);
       return;
     }
 
@@ -252,9 +267,9 @@ export function buildBasketballDistrict(
         basketball.position.set(bx, by, bz);
         basketball.rotation.x -= dt * (shotKind === "formless" ? 19 : 13);
         basketball.rotation.z += dt * (shotKind === "formless" ? 12 : 0);
-        if (!reducedMotion && (shotInZone || shotPerfect || shotKind !== "standard")) {
+        if (!fxReduced && (shotInZone || shotPerfect || shotKind !== "standard")) {
           trailAcc += dt;
-          if (trailAcc >= 0.022) { trailAcc = 0; fx.pushTrailPoint(bx, by, bz, shotTrailHex, shotInZone); }
+          if (trailAcc >= trailStep) { trailAcc = 0; fx.pushTrailPoint(bx, by, bz, shotTrailHex, shotInZone); }
         }
       } else if (shotMade && shotAge <= flightDur + dropDur) {
         const td = (shotAge - flightDur) / dropDur;
@@ -307,7 +322,7 @@ export function buildBasketballDistrict(
       ballMat.opacity = 1; ballMat.emissiveIntensity = 0;
       basketball.position.set(ballHomeX, 0.155 + Math.abs(Math.sin(nowSec * 2.4)) * 0.06, ballHomeZ);
     }
-    fx.updateFx(nowSec, dt, reducedMotion, activePose, courtX, courtZ);
+    fx.updateFx(nowSec, dt, fxReduced, activePose, courtX, courtZ);
   }
 
   return { interactables: [courtProxy], animate, shootBasketball, syncBasketballMode, syncFullCourtFrame, launchKurokoShot };

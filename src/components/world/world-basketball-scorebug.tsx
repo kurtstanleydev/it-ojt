@@ -4,16 +4,21 @@ import { Camera, Flame, X } from "lucide-react";
 import { BasketballStyleIcon } from "@/components/world/world-basketball-style-bar";
 import { KUROKO_STYLES } from "@/lib/world/basketball/kuroko-styles";
 import type { BasketballHudDisplay } from "@/lib/world/basketball/kuroko-types";
+import { getWorldUiFxProfile, type WorldUiFxProfile } from "@/lib/world/graphics-profile";
 import { cn } from "@/lib/utils";
+
+const DEFAULT_UI_FX = getWorldUiFxProfile("balanced");
 
 /** Top ESPN/NBA Broadcast Matchup Scorebug (44px high, zero court obstruction). */
 export function BasketballScorebug({
   display,
+  uiFx = DEFAULT_UI_FX,
   onCycleStyle,
   onToggleCam,
   onExit,
 }: {
   display: BasketballHudDisplay;
+  uiFx?: WorldUiFxProfile;
   onCycleStyle: () => void;
   onToggleCam: () => void;
   onExit: () => void;
@@ -36,7 +41,7 @@ export function BasketballScorebug({
 
   return (
     <div className="pointer-events-none absolute top-2.5 right-3 left-3 z-30 flex justify-center">
-      <div className="pointer-events-auto flex h-11 items-center gap-2 rounded-full border border-white/14 bg-[#090D14]/90 px-2.5 text-white shadow-2xl backdrop-blur-md">
+      <div className={cn("pointer-events-auto flex h-11 items-center gap-2 rounded-full border border-white/14 px-2.5 text-white", uiFx.hudPillClass)}>
         <div className="flex items-center gap-1.5">
           <button
             type="button"

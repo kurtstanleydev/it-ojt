@@ -1,7 +1,9 @@
 import type * as THREE from "three";
 import type { BoxingLivePose, BoxingSimFighter } from "@/lib/world/games/boxing-sim";
+import { isPotatoQuality } from "@/lib/world/graphics-profile";
 import { GYM_BOXING_RING_CENTER } from "@/lib/world/interiors/moby-gym/gym-boxing-ring";
 import { disposeObject3DTree } from "@/lib/world/three-utils";
+import type { WorldGraphicsQuality } from "@/lib/world/types";
 
 interface BoxerRig {
   root: THREE.Group;
@@ -24,7 +26,11 @@ interface BoxerRig {
 
 export interface GymBoxingArena3dHandle {
   updateBoxingPose: (
-    pose: BoxingLivePose | null, dt: number, nowSec: number, reducedMotion: boolean,
+    pose: BoxingLivePose | null,
+    dt: number,
+    nowSec: number,
+    reducedMotion: boolean,
+    quality?: WorldGraphicsQuality,
   ) => void;
   dispose: () => void;
 }
@@ -300,7 +306,13 @@ export function buildGymBoxingArena3d(three: typeof THREE, root: THREE.Group): G
   let sparkDur = 0.22;
   let sparkScaleMax = 1.0;
 
-  function updateBoxingPose(pose: BoxingLivePose | null, dt: number, nowSec: number, reducedMotion: boolean): void {
+  function updateBoxingPose(
+    pose: BoxingLivePose | null,
+    dt: number,
+    nowSec: number,
+    reducedMotion: boolean,
+    quality: WorldGraphicsQuality = "balanced",
+  ): void {
     if (!pose || !pose.active) {
       arenaGroup.visible = false;
       sparkGroup.visible = false;
@@ -308,40 +320,52 @@ export function buildGymBoxingArena3d(three: typeof THREE, root: THREE.Group): G
       sparkTimer = 0;
       return;
     }
+    const potato = isPotatoQuality(quality);
+    const eco = quality === "eco";
     arenaGroup.visible = true;
-    animateBoxerRig(blueRig, pose.blue, nowSec, reducedMotion);
-    animateBoxerRig(redRig, pose.red, nowSec, reducedMotion);
+    animateBoxerRig(blueRig, pose.blue, nowSec, reducedMotion || potato);
+    animateBoxerRig(redRig, pose.red, nowSec, reducedMotion || potato);
 
     if (pose.impactSeq !== lastImpactSeq) {
       lastImpactSeq = pose.impactSeq;
-      sparkGroup.position.set(pose.impactX, pose.impactY, pose.impactZ + 0.08);
-      if (pose.impactKind === "block") {
-        coreMat.color.setHex(0xe0f2fe); spikeMat.color.setHex(0x38bdf8); ringMat.color.setHex(0x7dd3fc);
-        sparkDur = 0.2; sparkScaleMax = 0.92;
-      } else if (pose.impactKind === "special" || pose.impactKind === "ko") {
-        coreMat.color.setHex(0xffffff); spikeMat.color.setHex(0xf97316); ringMat.color.setHex(0xfacc15);
-        sparkDur = 0.34; sparkScaleMax = 1.65;
-      } else if (pose.impactKind === "counter") {
-        coreMat.color.setHex(0xffffff); spikeMat.color.setHex(0xf59e0b); ringMat.color.setHex(0xfef08a);
-        sparkDur = 0.28; sparkScaleMax = 1.38;
+      if (potato) {
+        sparkTimer = 0;
       } else {
-        coreMat.color.setHex(0xfffbeb); spikeMat.color.setHex(0xfacc15); ringMat.color.setHex(0xfde047);
-        sparkDur = 0.22; sparkScaleMax = 1.1;
+        sparkGroup.position.set(pose.impactX, pose.impactY, pose.impactZ + 0.08);
+        if (pose.impactKind === "block") {
+          coreMat.color.setHex(0xe0f2fe); spikeMat.color.setHex(0x38bdf8); ringMat.color.setHex(0x7dd3fc);
+          sparkDur = 0.2; sparkScaleMax = 0.92;
+        } else if (pose.impactKind === "special" || pose.impactKind === "ko") {
+          coreMat.color.setHex(0xffffff); spikeMat.color.setHex(0xf97316); ringMat.color.setHex(0xfacc15);
+          sparkDur = 0.34; sparkScaleMax = 1.65;
+        } else if (pose.impactKind === "counter") {
+          coreMat.color.setHex(0xffffff); spikeMat.color.setHex(0xf59e0b); ringMat.color.setHex(0xfef08a);
+          sparkDur = 0.28; sparkScaleMax = 1.38;
+        } else {
+          coreMat.color.setHex(0xfffbeb); spikeMat.color.setHex(0xfacc15); ringMat.color.setHex(0xfde047);
+          sparkDur = 0.22; sparkScaleMax = 1.1;
+        }
+        sparkTimer = eco ? sparkDur * 0.72 : sparkDur;
       }
-      sparkTimer = sparkDur;
     }
 
-    if (sparkTimer > 0) {
+    if (sparkTimer > 0 && !potato) {
       sparkTimer = Math.max(0, sparkTimer - Math.max(0.008, dt));
       const t = 1 - sparkTimer / sparkDur;
-      const expand = 0.35 + easeOutCubic(t) * sparkScaleMax;
+      const expand = 0.35 + easeOutCubic(t) * sparkScaleMax * (eco ? 0.8 : 1);
       const fade = 1 - t * t;
       sparkGroup.visible = true;
       sparkGroup.rotation.z = t * 0.9;
       coreMesh.scale.setScalar(expand * 0.72);
       shockRing.scale.setScalar(expand * 1.45);
-      for (let i = 0; i < spikes.length; i += 1) spikes[i]!.scale.set(1, expand * (i % 2 === 0 ? 1.15 : 0.8), 1);
-      for (let i = 0; i < streaks.length; i += 1) streaks[i]!.scale.set(expand * 1.1, 1, 1);
+      for (let i = 0; i < spikes.length; i += 1) {
+        spikes[i]!.visible = !eco || i % 2 === 0;
+        spikes[i]!.scale.set(1, expand * (i % 2 === 0 ? 1.15 : 0.8), 1);
+      }
+      for (let i = 0; i < streaks.length; i += 1) {
+        streaks[i]!.visible = !eco;
+        streaks[i]!.scale.set(expand * 1.1, 1, 1);
+      }
       coreMat.opacity = fade;
       spikeMat.opacity = fade;
       ringMat.opacity = fade * 0.85;

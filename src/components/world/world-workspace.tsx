@@ -469,7 +469,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         memberById={memberById} currentUserId={currentUser.id} currentUserFirstName={currentUser.firstName}
         isSitting={isSitting} corkboardPosts={corkboardPosts} weeklyReflection={weeklyReflection}
         notifications={notifications} onlineCount={realtime.onlineCount} coffeeCups={coffeeCups}
-        wishCount={wishCount} soundscape={soundscape} onToggleSit={handleToggleSit}
+        wishCount={wishCount} soundscape={soundscape} graphicsQuality={session.renderSettings.quality} onToggleSit={handleToggleSit}
         onSitCampfire={() => canvasHandleRef.current?.sitAtCampfire()}
         onToastMarshmallow={() => { setActivePanel(null); canvasHandleRef.current?.playItemShowcase("marshmallow", "present"); canvasHandleRef.current?.say("Toasting marshmallows!"); realtime.broadcastEmote("cheer"); realtime.broadcastChat("Toasting marshmallows!"); }}
         onEnableCampfireAudio={() => setSoundscape("campfire")}

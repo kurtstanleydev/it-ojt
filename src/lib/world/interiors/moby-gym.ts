@@ -205,7 +205,7 @@ export function buildMobyGymInterior(
     reducedMotion: boolean,
   ) {
     animateShopKeeper(keeperRig, keeperPos, playerX, playerZ, nowSec, dt, reducedMotion);
-    boxingArena.updateBoxingPose(activeBoxingPose, dt, nowSec, reducedMotion);
+    boxingArena.updateBoxingPose(activeBoxingPose, dt, nowSec, reducedMotion, activeQuality);
 
     // Spring-damper physics on the heavy punching bag (recoils realistically on punches!)
     if (!reducedMotion) {

@@ -84,6 +84,101 @@ export function stepDownGraphicsQuality(
   return QUALITY_ORDER[idx - 1] ?? null;
 }
 
+export interface WorldUiFxProfile {
+  quality: WorldGraphicsQuality;
+  backdropBlur: boolean;
+  ambientGlow: boolean;
+  cardShadows: boolean;
+  cardFlightAnim: boolean;
+  flightDurationMs: number;
+  dealStagger: boolean;
+  ringSpinAnim: boolean;
+  microMotion: boolean;
+  celebrationParticles: boolean;
+  fxScale: number;
+  scrimClass: string;
+  panelSurfaceClass: string;
+  hudPillClass: string;
+  cardShadowClass: string;
+}
+
+const WORLD_UI_FX_PROFILES: Record<WorldGraphicsQuality, WorldUiFxProfile> = {
+  potato: {
+    quality: "potato",
+    backdropBlur: false,
+    ambientGlow: false,
+    cardShadows: false,
+    cardFlightAnim: false,
+    flightDurationMs: 0,
+    dealStagger: false,
+    ringSpinAnim: false,
+    microMotion: false,
+    celebrationParticles: false,
+    fxScale: 0,
+    scrimClass: "bg-black/82",
+    panelSurfaceClass: "bg-zinc-950/96",
+    hudPillClass: "bg-slate-950/95",
+    cardShadowClass: "",
+  },
+  eco: {
+    quality: "eco",
+    backdropBlur: false,
+    ambientGlow: false,
+    cardShadows: true,
+    cardFlightAnim: true,
+    flightDurationMs: 230,
+    dealStagger: false,
+    ringSpinAnim: false,
+    microMotion: true,
+    celebrationParticles: false,
+    fxScale: 0.45,
+    scrimClass: "bg-black/72",
+    panelSurfaceClass: "bg-zinc-950/92 shadow-lg",
+    hudPillClass: "bg-slate-950/92 shadow-md",
+    cardShadowClass: "shadow-md",
+  },
+  balanced: {
+    quality: "balanced",
+    backdropBlur: true,
+    ambientGlow: true,
+    cardShadows: true,
+    cardFlightAnim: true,
+    flightDurationMs: 360,
+    dealStagger: true,
+    ringSpinAnim: true,
+    microMotion: true,
+    celebrationParticles: false,
+    fxScale: 0.8,
+    scrimClass: "bg-black/68 backdrop-blur-xs",
+    panelSurfaceClass: "bg-zinc-950/88 shadow-2xl backdrop-blur-sm",
+    hudPillClass: "bg-slate-950/86 shadow-xl backdrop-blur-sm",
+    cardShadowClass: "shadow-[0_6px_16px_rgba(0,0,0,0.42)]",
+  },
+  high: {
+    quality: "high",
+    backdropBlur: true,
+    ambientGlow: true,
+    cardShadows: true,
+    cardFlightAnim: true,
+    flightDurationMs: 420,
+    dealStagger: true,
+    ringSpinAnim: true,
+    microMotion: true,
+    celebrationParticles: true,
+    fxScale: 1,
+    scrimClass: "bg-black/70 backdrop-blur-sm",
+    panelSurfaceClass: "bg-zinc-950/82 shadow-2xl backdrop-blur-md",
+    hudPillClass: "bg-slate-950/84 shadow-2xl backdrop-blur-md",
+    cardShadowClass: "shadow-[0_8px_20px_rgba(0,0,0,0.48)]",
+  },
+};
+
+export function getWorldUiFxProfile(
+  quality: WorldGraphicsQuality = "balanced",
+): WorldUiFxProfile {
+  return WORLD_UI_FX_PROFILES[quality] ?? WORLD_UI_FX_PROFILES.balanced;
+}
+
 export function isValidGraphicsQuality(value: unknown): value is WorldGraphicsQuality {
   return (
     value === "potato" ||

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cleanGpuLabel,
+  getWorldUiFxProfile,
   isLowQuality,
   isPotatoQuality,
   scoreDeviceGraphicsCapabilities,
@@ -132,6 +133,34 @@ describe("device graphics detection & Potato Mode tiers", () => {
     expect(
       cleanGpuLabel("ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11 vs_5_0 ps_5_0, D3D11)"),
     ).toBe("Intel UHD Graphics 620");
+  });
+
+  it("scales UI/FX profile capabilities strictly across potato, eco, balanced, and high tiers", () => {
+    const potato = getWorldUiFxProfile("potato");
+    const eco = getWorldUiFxProfile("eco");
+    const balanced = getWorldUiFxProfile("balanced");
+    const high = getWorldUiFxProfile("high");
+
+    expect(potato.backdropBlur).toBe(false);
+    expect(potato.cardFlightAnim).toBe(false);
+    expect(potato.cardShadows).toBe(false);
+    expect(potato.celebrationParticles).toBe(false);
+    expect(potato.scrimClass).not.toContain("backdrop-blur");
+
+    expect(eco.backdropBlur).toBe(false);
+    expect(eco.cardFlightAnim).toBe(true);
+    expect(eco.dealStagger).toBe(false);
+    expect(eco.ringSpinAnim).toBe(false);
+
+    expect(balanced.backdropBlur).toBe(true);
+    expect(balanced.dealStagger).toBe(true);
+    expect(balanced.ambientGlow).toBe(true);
+    expect(balanced.celebrationParticles).toBe(false);
+
+    expect(high.backdropBlur).toBe(true);
+    expect(high.celebrationParticles).toBe(true);
+    expect(high.fxScale).toBe(1);
+    expect(high.flightDurationMs).toBeGreaterThan(eco.flightDurationMs);
   });
 });
 

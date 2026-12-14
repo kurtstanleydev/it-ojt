@@ -3,7 +3,10 @@
 import { Bot, X } from "lucide-react";
 import type { CSSProperties } from "react";
 import { UNO_COLORS, type UnoCard, type UnoCardColor, type UnoColor, type UnoPlayer } from "@/lib/world/games/uno-engine";
+import { getWorldUiFxProfile, type WorldUiFxProfile } from "@/lib/world/graphics-profile";
 import { cn } from "@/lib/utils";
+
+const DEFAULT_UI_FX = getWorldUiFxProfile("balanced");
 
 export const UNO_CARD_PALETTE: Record<
   UnoCardColor,
@@ -145,17 +148,19 @@ function CenterSymbol({ card }: { card: UnoCard }) {
 export function UnoCardFace({
   card,
   size = "md",
+  uiFx = DEFAULT_UI_FX,
   className,
   style,
 }: {
   card: UnoCard;
   size?: "sm" | "md" | "lg";
+  uiFx?: WorldUiFxProfile;
   className?: string;
   style?: CSSProperties;
 }) {
   const pal = UNO_CARD_PALETTE[card.color];
   return (
-    <div style={style} className={cn("relative select-none bg-white shadow-[0_6px_16px_rgba(0,0,0,0.42)]", CARD_SIZES[size], className)}>
+    <div style={style} className={cn("relative select-none bg-white", uiFx.cardShadowClass, CARD_SIZES[size], className)}>
       <svg viewBox="0 0 100 144" className="h-full w-full overflow-hidden rounded-[7px]" aria-hidden="true">
         <rect x="0" y="0" width="100" height="144" rx="7" fill={pal.fill} />
         <rect x="0" y="0" width="100" height="56" rx="7" fill="rgba(255,255,255,0.12)" />
@@ -170,15 +175,17 @@ export function UnoCardFace({
 
 export function UnoCardBack({
   size = "md",
+  uiFx = DEFAULT_UI_FX,
   className,
   style,
 }: {
   size?: "xs" | "sm" | "md" | "lg";
+  uiFx?: WorldUiFxProfile;
   className?: string;
   style?: CSSProperties;
 }) {
   return (
-    <div style={style} className={cn("relative select-none bg-white shadow-[0_5px_14px_rgba(0,0,0,0.45)]", CARD_SIZES[size], className)}>
+    <div style={style} className={cn("relative select-none bg-white", uiFx.cardShadowClass, CARD_SIZES[size], className)}>
       <svg viewBox="0 0 100 144" className="h-full w-full overflow-hidden rounded-[6px]" aria-hidden="true">
         <rect x="0" y="0" width="100" height="144" rx="6" fill="#18181B" />
         <ellipse cx="50" cy="72" rx="36" ry="54" transform="rotate(26 50 72)" fill="#DC2626" stroke="#FCA5A5" strokeWidth="1.5" />
@@ -191,16 +198,35 @@ export function UnoCardBack({
   );
 }
 
-export function UnoDirectionRing({ activeColor, direction }: { activeColor: UnoColor; direction: 1 | -1 }) {
+export function UnoDirectionRing({
+  activeColor,
+  direction,
+  reverseSeq = 0,
+  uiFx = DEFAULT_UI_FX,
+}: {
+  activeColor: UnoColor;
+  direction: 1 | -1;
+  reverseSeq?: number;
+  uiFx?: WorldUiFxProfile;
+}) {
   const pal = UNO_CARD_PALETTE[activeColor];
   return (
-    <div className={cn("pointer-events-none absolute inset-0 flex items-center justify-center transition-transform duration-500", direction === -1 && "-scale-x-100")} aria-hidden="true">
-      <svg viewBox="0 0 260 260" className="h-[218px] w-[218px] animate-[spin_18s_linear_infinite] sm:h-[264px] sm:w-[264px]" style={{ filter: `drop-shadow(0 0 14px ${pal.glow})` }}>
-        <path d="M 50 112 A 84 84 0 0 1 196 74" fill="none" stroke={pal.fill} strokeWidth="11" strokeLinecap="round" opacity="0.9" />
-        <polygon points="184,56 214,82 178,89" fill={pal.bright} />
-        <path d="M 210 148 A 84 84 0 0 1 64 186" fill="none" stroke={pal.fill} strokeWidth="11" strokeLinecap="round" opacity="0.9" />
-        <polygon points="76,204 46,178 82,171" fill={pal.bright} />
-      </svg>
+    <div className={cn("pointer-events-none absolute inset-0 flex items-center justify-center", uiFx.microMotion && "transition-transform duration-500", direction === -1 && "-scale-x-100")} aria-hidden="true">
+      <div key={reverseSeq} className={cn(reverseSeq > 0 && uiFx.microMotion && "uno-ring-burst")}>
+        <svg
+          viewBox="0 0 260 260"
+          className={cn(
+            "h-[208px] w-[208px] sm:h-[260px] sm:w-[260px]",
+            uiFx.ringSpinAnim && "animate-[spin_18s_linear_infinite]",
+          )}
+          style={uiFx.ambientGlow ? { filter: `drop-shadow(0 0 14px ${pal.glow})` } : undefined}
+        >
+          <path d="M 50 112 A 84 84 0 0 1 196 74" fill="none" stroke={pal.fill} strokeWidth="11" strokeLinecap="round" opacity="0.9" />
+          <polygon points="184,56 214,82 178,89" fill={pal.bright} />
+          <path d="M 210 148 A 84 84 0 0 1 64 186" fill="none" stroke={pal.fill} strokeWidth="11" strokeLinecap="round" opacity="0.9" />
+          <polygon points="76,204 46,178 82,171" fill={pal.bright} />
+        </svg>
+      </div>
     </div>
   );
 }
@@ -210,12 +236,16 @@ export function UnoOpponentSeat({
   position,
   isActive,
   canCatch,
+  isShaking = false,
+  uiFx = DEFAULT_UI_FX,
   onCatch,
 }: {
   player: UnoPlayer;
   position: "top" | "left" | "right";
   isActive: boolean;
   canCatch: boolean;
+  isShaking?: boolean;
+  uiFx?: WorldUiFxProfile;
   onCatch?: () => void;
 }) {
   const fanCount = Math.min(7, Math.max(0, player.hand.length));
@@ -228,12 +258,15 @@ export function UnoOpponentSeat({
         position === "top" && "flex-row justify-center",
         position === "left" && "flex-col items-start",
         position === "right" && "flex-col items-end",
+        isShaking && uiFx.microMotion && "uno-seat-shake",
       )}
     >
       <div className="flex flex-col items-center gap-1">
         <div
           className={cn(
-            "relative flex h-11 w-11 items-center justify-center rounded-xl border-2 font-mono text-xs font-black text-white shadow-md transition-all sm:h-12 sm:w-12",
+            "relative flex h-10 w-10 items-center justify-center rounded-xl border-2 font-mono text-xs font-black text-white sm:h-12 sm:w-12",
+            uiFx.cardShadows && "shadow-md",
+            uiFx.microMotion && "transition-transform duration-150",
             player.isBot ? "bg-indigo-900/90" : "bg-emerald-800/90",
             isActive ? "scale-105 border-amber-300 ring-4 ring-amber-400/50" : "border-white/35 opacity-90",
           )}
@@ -243,14 +276,22 @@ export function UnoOpponentSeat({
             {player.hand.length}
           </span>
         </div>
-        <div className="flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[10.5px] font-bold text-white backdrop-blur-xs">
+        <div className={cn("flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[10.5px] font-bold text-white", uiFx.backdropBlur && "backdrop-blur-xs")}>
           <span className="max-w-[78px] truncate">{player.name}</span>
           {player.hand.length === 1 && player.saidUno ? (
             <span className="rounded bg-red-600 px-1 font-mono text-[9px] font-black text-amber-300">UNO</span>
           ) : null}
         </div>
         {canCatch && onCatch ? (
-          <button type="button" onClick={onCatch} className="animate-pulse rounded-full border border-amber-200 bg-red-600 px-2 py-0.5 font-mono text-[9.5px] font-black text-amber-200 shadow-md hover:bg-red-500">
+          <button
+            type="button"
+            onClick={onCatch}
+            className={cn(
+              "rounded-full border border-amber-200 bg-red-600 px-2 py-0.5 font-mono text-[9.5px] font-black text-amber-200 hover:bg-red-500",
+              uiFx.microMotion && "animate-pulse",
+              uiFx.cardShadows && "shadow-md",
+            )}
+          >
             CATCH +2
           </button>
         ) : null}
@@ -265,6 +306,7 @@ export function UnoOpponentSeat({
               <UnoCardBack
                 key={idx}
                 size="xs"
+                uiFx={uiFx}
                 className={cn(idx > 0 && "-ml-4 sm:-ml-3.5")}
                 style={{ transform: `translateY(${Math.abs(offset) * 1.5}px) rotate(${rot}deg)`, zIndex: idx }}
               />
@@ -277,18 +319,20 @@ export function UnoOpponentSeat({
 }
 
 export function UnoWildColorWheel({
+  uiFx = DEFAULT_UI_FX,
   onSelect,
   onCancel,
 }: {
+  uiFx?: WorldUiFxProfile;
   onSelect: (color: UnoColor) => void;
   onCancel: () => void;
 }) {
   const corners = ["rounded-tl-full", "rounded-tr-full", "rounded-bl-full", "rounded-br-full"] as const;
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 backdrop-blur-[2px]">
-      <div className="flex flex-col items-center gap-3 rounded-2xl border border-amber-300/40 bg-zinc-950/92 px-5 py-4 shadow-2xl">
+    <div className={cn("absolute inset-0 z-30 flex items-center justify-center", uiFx.scrimClass)}>
+      <div className={cn("flex flex-col items-center gap-3 rounded-2xl border border-amber-300/40 px-5 py-4", uiFx.panelSurfaceClass)}>
         <span className="font-mono text-xs font-black tracking-wider text-amber-300 uppercase">Choose Active Color</span>
-        <div className="relative grid h-36 w-36 grid-cols-2 grid-rows-2 gap-1.5 rounded-full bg-white/15 p-1.5 shadow-inner">
+        <div className="relative grid h-36 w-36 grid-cols-2 grid-rows-2 gap-1.5 rounded-full bg-white/15 p-1.5">
           {UNO_COLORS.map((col, idx) => {
             const pal = UNO_CARD_PALETTE[col];
             return (
@@ -298,7 +342,11 @@ export function UnoWildColorWheel({
                 onClick={() => onSelect(col)}
                 aria-label={`Choose ${pal.label}`}
                 style={{ backgroundColor: pal.fill }}
-                className={cn("flex items-center justify-center font-mono text-[11px] font-black text-white shadow-md transition-transform hover:scale-105 active:scale-95", corners[idx])}
+                className={cn(
+                  "flex items-center justify-center font-mono text-[11px] font-black text-white",
+                  uiFx.microMotion && "transition-transform hover:scale-105 active:scale-95",
+                  corners[idx],
+                )}
               >
                 {pal.label}
               </button>
@@ -308,7 +356,7 @@ export function UnoWildColorWheel({
             type="button"
             onClick={onCancel}
             aria-label="Cancel wild card"
-            className="absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white/80 bg-zinc-950 text-white shadow-lg hover:bg-zinc-800"
+            className="absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white/80 bg-zinc-950 text-white hover:bg-zinc-800"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>

@@ -23,8 +23,11 @@ export interface BoxingLivePose {
   impactX: number; impactY: number; impactZ: number; impactKind: BoxingImpactKind;
 }
 
+export type BoxingBotDifficulty = "sparring" | "pro" | "champ";
+
 export interface BoxingSimState {
   matchId: string; hostId: string; mode: "bot" | "pvp";
+  difficulty: BoxingBotDifficulty; roundsToWin: 1 | 2;
   status: "lobby" | "fighting" | "round_over" | "match_over";
   round: number; roundTimeLeftSec: number;
   blue: BoxingSimFighter; red: BoxingSimFighter;
@@ -78,19 +81,24 @@ function makeFighter(
 
 export function createBoxingSim(options: {
   hostId: string; hostName: string; mode: "bot" | "pvp";
+  difficulty?: BoxingBotDifficulty; roundsToWin?: 1 | 2;
   hostSkinHex?: string; hostHairHex?: string;
 }): BoxingSimState {
   const isBot = options.mode === "bot";
+  const difficulty: BoxingBotDifficulty = options.difficulty ?? "pro";
+  const roundsToWin: 1 | 2 = options.roundsToWin === 1 ? 1 : 2;
+  const botLabel = difficulty === "sparring" ? "Rookie Bot" : difficulty === "champ" ? "Champ Tyson" : "Coach Tyson";
   return {
     matchId: `box-${Date.now().toString(36)}`, hostId: options.hostId, mode: options.mode,
+    difficulty, roundsToWin,
     status: isBot ? "fighting" : "lobby", round: 1, roundTimeLeftSec: ROUND_SEC,
     blue: makeFighter(options.hostId, options.hostName, "blue", false, 0, options.hostSkinHex, options.hostHairHex),
-    red: makeFighter(isBot ? "bot-tyson" : "", isBot ? "Coach Tyson" : "Waiting...", "red", isBot),
+    red: makeFighter(isBot ? "bot-tyson" : "", isBot ? botLabel : "Waiting...", "red", isBot),
     callout: isBot ? "ROUND 1 · FIGHT!" : "WAITING FOR RED CORNER", calloutSeq: 1,
     winnerCorner: null, seq: 0, cameraShake: 0, hitstopSec: 0, impactSeq: 0,
     impactX: GYM_BOXING_RING_CENTER.x, impactY: GYM_BOXING_RING_CENTER.deckY + 1.15,
     impactZ: GYM_BOXING_RING_CENTER.z, impactKind: "hit",
-    aiTimer: 0.45, aiMoveDir: -1, aiStepCount: 0,
+    aiTimer: difficulty === "sparring" ? 0.65 : difficulty === "champ" ? 0.3 : 0.45, aiMoveDir: -1, aiStepCount: 0,
   };
 }
 
@@ -226,7 +234,7 @@ function finishRound(state: BoxingSimState, winnerCorner: BoxingSimCorner, label
   } else {
     loser.phase = "idle";
   }
-  const matchOver = winner.roundsWon >= 2;
+  const matchOver = winner.roundsWon >= (state.roundsToWin ?? 2);
   state.status = matchOver ? "match_over" : "round_over";
   state.winnerCorner = matchOver ? winnerCorner : null;
   state.callout = matchOver ? `${label} · ${winner.name.toUpperCase()} WINS!` : `${label} · ${winner.name.toUpperCase()}`;
@@ -340,17 +348,21 @@ function stepBotAi(state: BoxingSimState, dt: number): void {
   const dist = Math.abs(bot.ringX - player.ringX);
   const canAct = bot.phase === "idle" || bot.phase === "block";
 
+  const paceMult = state.difficulty === "sparring" ? 1.45 : state.difficulty === "champ" ? 0.72 : 1;
+  const guardChance = state.difficulty === "sparring" ? 22 : state.difficulty === "champ" ? 64 : 46;
+  const dodgeChance = state.difficulty === "sparring" ? 6 : state.difficulty === "champ" ? 32 : 18;
+
   if (canAct && player.phase === "windup" && dist <= 1.28 && state.aiTimer < 0.14) {
     const roll = (state.aiStepCount * 37 + Math.round(state.roundTimeLeftSec * 10)) % 100;
     state.aiStepCount += 1;
-    if (player.activeMove === "hook" && roll < 18 && bot.stamina >= 18) {
+    if (player.activeMove === "hook" && roll < dodgeChance && bot.stamina >= 18) {
       startMoveInPlace(state, bot, "dodge");
-      state.aiTimer = 0.32;
+      state.aiTimer = 0.32 * paceMult;
       return;
     }
-    if (roll < 46) {
+    if (roll < guardChance) {
       bot.guarding = true; bot.phase = "block"; bot.activeMove = "block";
-      state.aiTimer = 0.24;
+      state.aiTimer = 0.24 * paceMult;
       return;
     }
   }
@@ -361,22 +373,22 @@ function stepBotAi(state: BoxingSimState, dt: number): void {
   if (bot.guarding && bot.phase === "block") { bot.guarding = false; bot.phase = "idle"; bot.activeMove = null; }
 
   if (bot.stamina < 24) {
-    state.aiMoveDir = dist < 1.35 ? 1 : 0; bot.moveDir = state.aiMoveDir; state.aiTimer = 0.34; return;
+    state.aiMoveDir = dist < 1.35 ? 1 : 0; bot.moveDir = state.aiMoveDir; state.aiTimer = 0.34 * paceMult; return;
   }
   if (dist > 1.12) {
-    state.aiMoveDir = -1; bot.moveDir = -1; state.aiTimer = 0.2; return;
+    state.aiMoveDir = -1; bot.moveDir = -1; state.aiTimer = 0.2 * paceMult; return;
   }
 
   state.aiMoveDir = seed < 26 ? 1 : seed < 48 ? -1 : 0;
   bot.moveDir = state.aiMoveDir;
-  if (!canAct) { state.aiTimer = 0.2; return; }
+  if (!canAct) { state.aiTimer = 0.2 * paceMult; return; }
 
-  if (bot.special >= 100 && dist <= 1.3 && seed < 65) { startMoveInPlace(state, bot, "special"); state.aiTimer = 0.44; }
-  else if (seed < 36) { startMoveInPlace(state, bot, "jab"); state.aiTimer = 0.24; }
-  else if (seed < 64) { startMoveInPlace(state, bot, "cross"); state.aiTimer = 0.32; }
-  else if (seed < 82 && bot.stamina >= 25) { startMoveInPlace(state, bot, "hook"); state.aiTimer = 0.38; }
-  else if (seed < 92) { bot.guarding = true; bot.phase = "block"; bot.activeMove = "block"; state.aiTimer = 0.28; }
-  else state.aiTimer = 0.24;
+  if (bot.special >= 100 && dist <= 1.3 && seed < 65) { startMoveInPlace(state, bot, "special"); state.aiTimer = 0.44 * paceMult; }
+  else if (seed < 36) { startMoveInPlace(state, bot, "jab"); state.aiTimer = 0.24 * paceMult; }
+  else if (seed < 64) { startMoveInPlace(state, bot, "cross"); state.aiTimer = 0.32 * paceMult; }
+  else if (seed < 82 && bot.stamina >= 25) { startMoveInPlace(state, bot, "hook"); state.aiTimer = 0.38 * paceMult; }
+  else if (seed < 92) { bot.guarding = true; bot.phase = "block"; bot.activeMove = "block"; state.aiTimer = 0.28 * paceMult; }
+  else state.aiTimer = 0.24 * paceMult;
 }
 
 export function stepBoxingSim(state: BoxingSimState, rawDt: number): BoxingSimState {

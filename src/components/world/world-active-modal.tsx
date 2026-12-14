@@ -7,6 +7,7 @@ import type { NotificationsPayload } from "@/lib/notifications/notification-help
 import type {
   WorldActivePanel,
   WorldCorkboardPost,
+  WorldGraphicsQuality,
   WorldInitialData,
   WorldMemberSnapshot,
   WorldSoundscape,
@@ -72,6 +73,7 @@ interface WorldActiveModalProps {
   coffeeCups: number;
   wishCount: number;
   soundscape: WorldSoundscape;
+  graphicsQuality?: WorldGraphicsQuality;
   onToggleSit: () => void;
   onSitCampfire: () => void;
   onToastMarshmallow: () => void;
@@ -113,6 +115,7 @@ export function WorldActiveModal({
   coffeeCups,
   wishCount,
   soundscape,
+  graphicsQuality = "balanced",
   onToggleSit,
   onSitCampfire,
   onToastMarshmallow,
@@ -232,6 +235,7 @@ export function WorldActiveModal({
       <WorldUnoModal
         currentUserId={currentUserId}
         currentUserName={currentUserFirstName}
+        graphicsQuality={graphicsQuality}
         sendWorldEvent={sendWorldEvent}
         subscribeWorldEvent={subscribeWorldEvent}
         onClose={onClose}
@@ -244,6 +248,7 @@ export function WorldActiveModal({
       <WorldTttModal
         currentUserId={currentUserId}
         currentUserName={currentUserFirstName}
+        graphicsQuality={graphicsQuality}
         sendWorldEvent={sendWorldEvent}
         subscribeWorldEvent={subscribeWorldEvent}
         onClose={onClose}

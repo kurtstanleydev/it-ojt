@@ -299,6 +299,7 @@ export function WorldViewportControls({
           currentUserId={currentUserId}
           currentUserName={currentUserName}
           selfStyle={selfStyle}
+          graphicsQuality={renderSettings.quality}
           sendWorldEvent={sendWorldEvent}
           subscribeWorldEvent={subscribeWorldEvent}
           onBoxingPoseUpdate={onBoxingPoseUpdate}
@@ -312,6 +313,7 @@ export function WorldViewportControls({
         <WorldBasketballHud
           currentUserId={currentUserId}
           currentUserName={currentUserName}
+          graphicsQuality={renderSettings.quality}
           sendWorldEvent={sendWorldEvent}
           subscribeWorldEvent={subscribeWorldEvent}
           onFullCourtFrame={onFullCourtFrame}

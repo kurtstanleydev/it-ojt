@@ -8,14 +8,14 @@
 
 **Purpose:** Private, mobile-first Next.js app hosted on **Vercel (`sin1`)** with a free **Netlify** mirror for IT OJT teammates to log daily hours, document shift work with photos & PDFs, share casual updates, hang out in a realtime 3D island, and generate supervisor/school reports.
 
-- **Single Private Workspace:** Invite-code-gated accounts (Email/Password + Forgot/Reset Password + Google OAuth). First onboarded user becomes `admin`. No multi-tenant switching.
-- **Per-Intern Logs & Shared Gallery (`/` & `/day/[date]`):** Daily shift logs (`time_in`, `time_out`, `break_minutes`, `rendered_hours`, `day_status`, `summary`), configurable `ojt_start_date` and `required_hours`, live progress indicator, `My Docs` / `All Team` scope, teammate & tag filters, search, 4-level Timeline (**Month -> Week -> Day -> Hour**), **Folders**, and bulk photo edit/delete.
-- **Admin Approval Gate (`/review`):** Non-admin official photo uploads enter `status = 'pending'` until admin-approved (admins auto-approve). Only `approved` photos appear in `All Team`, Reports, and Share Links; uploaders see their own `pending`/`rejected` photos with notes and 1-tap resubmit.
-- **Casual Team Feed (`/feed`):** 2-column social wall (`feed_posts`, `feed_post_media`, `feed_reactions`, `feed_comments` w/ replies) with up to 8 WebP photos, RLS-enforced visibility (`team`, `admins`, `only_me`), custom `Asia/Manila` timestamps, editing, pinning, unreacting, and admin feed-media pruning—strictly isolated from official docs, reports, and share links.
-- **Batch Upload (`/upload`):** Drag-and-drop / mobile picker (concurrency `3`), client EXIF extraction + WebP compression, preset tags, and batch tagging.
-- **Reports, Weekly Reflections, PDF Vault & Sharing (`/reports`, `/share/[token]`):** Printable `@media print` Weekly/Monthly/Custom DTR + Photo Appendix + per-intern Weekly Reflections (`weekly_reflections`), RFC-4180 Excel-safe CSV DTR export, client store-only ZIP downloads (`fflate`), private PDF Vault (`ojt_documents` / `ojt-docs`), and revocable SHA-256 read-only Share Links.
-- **Interactive 3D OJT Island (`/world`):** Lazy-loaded Three.js (`^0.187.0`) realtime multiplayer island (`6000 × 4000` / `150m × 100m`): OJT Studio (7 intern desks w/ hour-tier gear, corkboard, standup/weekly reflection, server room, pantry, mailbox), 4 enterable shops (`Moby Gym` mini-games, `Seven Evelyn` ATM/CLiQQ/Microwave/Slurpee/POS UIs, `Jabili`, `Starsbak`) with brand curtain transitions, 1v1 NBA × Kuroko Half-Court, talking NPCs + Kamote street conflicts, boardable **BAYAN** Jeepney, 5 rideable PH motorcycles (`PCX 160`, `Aerox 155`, `Click 160`, `NMAX 155 Tech MAX`, `YZF-R15M`) with near-1:1 real-life clusters, `SPACE` handbrake drifting, 4-stroke combustion audio synth, First-Person POV + mobile controls, Petro-OJT 24/7 refuel station, West Motorpark Drift Arena, and East Biker Tambayan.
-- **Profiles, Settings, Audit & PWA (`/settings`, `/profile/[id]`, `/offline`):** Editable profile + practicum metadata (`school_name`, `program_section`, `student_id`, `adviser_name`), square WebP avatar, synced `ui_preferences`, live Notification Bell (`GET /api/notifications`), guided walkthroughs, Admin Workspace/Storage/Member/Audit Log controls, PWA manifest + static PNG icons, `/offline` fallback, and Next.js 16 error/404 boundaries.
+- **Single Private Workspace:** Invite-code-gated (Email/Password + Reset + Google OAuth); first user becomes `admin`. No multi-tenant switching.
+- **Per-Intern Logs & Shared Gallery (`/` & `/day/[date]`):** Daily shift logs (`time_in`, `time_out`, `break_minutes`, `rendered_hours`, `day_status`, `summary`), configurable `ojt_start_date`/`required_hours`, live progress bar, `My Docs`/`All Team` scope, teammate/tag filters, search, 4-level Timeline (**Month -> Week -> Day -> Hour**), **Folders**, and bulk photo edit/delete.
+- **Admin Approval Gate (`/review`):** Non-admin official uploads start `status = 'pending'` (admins auto-approve). Only `approved` photos appear in `All Team`, Reports, and Share Links; uploaders see own `pending`/`rejected` items with notes and 1-tap resubmit.
+- **Casual Team Feed (`/feed`):** 2-column social wall (`feed_posts`, `feed_post_media`, `feed_reactions`, `feed_comments` w/ replies), up to 8 WebP photos, RLS visibility (`team|admins|only_me`), `Asia/Manila` timestamps, editing, pinning, unreacting, and admin media pruning—isolated from official docs/reports/share links.
+- **Batch Upload (`/upload`):** Drag-and-drop/mobile picker (concurrency `3`), client EXIF + WebP compression, preset tags, and batch tagging.
+- **Reports, Weekly Reflections, PDF Vault & Sharing (`/reports`, `/share/[token]`):** Printable `@media print` Weekly/Monthly/Custom DTR + Photo Appendix + `weekly_reflections`, Excel-safe CSV DTR export, client store-only ZIP (`fflate`), private PDF Vault (`ojt_documents`/`ojt-docs`), and revocable SHA-256 read-only Share Links.
+- **Interactive 3D OJT Island (`/world`):** Lazy Three.js (`^0.187.0`) multiplayer island (`150m × 100m`) w/ pre-boot GPU detection (`potato|eco|balanced|high`): OJT Studio (claimable desks, corkboard, standup, server room, pantry, mailbox, Playroom wing w/ **UNO** & **Tic-Tac-Toe**), 4 enterable shops (`Moby Gym` + Boxing Ring, `Seven Evelyn`, `Jabili`, `Starsbak`), `1v1–3v3` & Kuroko 1v1 Basketball, NPCs, **BAYAN** Jeepney, 5 PH motorcycles w/ drifting & audio synth, Petro-OJT, Drift Arena, and Biker Tambayan. All 4 mini-games open a pre-match setup picker before starting.
+- **Profiles, Settings, Audit & PWA (`/settings`, `/profile/[id]`, `/offline`):** Editable profile + practicum fields (`school_name`, `program_section`, `student_id`, `adviser_name`), square WebP avatar, synced `ui_preferences`, Notification Bell (`GET /api/notifications`), walkthroughs, Admin controls, PWA manifest/icons, `/offline`, and Next.js 16 error/404 boundaries.
 
 ---
 
@@ -97,7 +97,7 @@ All schema changes must be **additive** migrations under `supabase/migrations/`.
 
 Minimize **CPU, GPU, RAM, storage, network bandwidth, and LOC** with zero speculative abstractions:
 
-- **Minimum LOC & Anti-Over-Engineering:** Direct solutions only—no wrapper layers, premature factories, duplicate helpers, dead exports, or extra dependencies when native Web APIs (`<dialog>`, `Intl`, `fetch`, CSS, `useSyncExternalStore`) suffice.
+- **Minimum LOC & Anti-Over-Engineering:** Direct solutions—no wrappers, factories, dead exports, or extra deps when native Web APIs (`<dialog>`, `Intl`, `fetch`, CSS, `useSyncExternalStore`) suffice.
 - **Region Colocation & Zero-Waterfall SSR:**
   - Pin Vercel Functions to Singapore (`"regions": ["sin1"]`) alongside Supabase (`ap-southeast-1`), with `netlify.toml` for Netlify.
   - Verify sessions locally via `supabase.auth.getClaims()` (`< 1 ms` JWKS) in `src/lib/supabase/proxy.ts` and `src/lib/auth/session.ts`; reserve `getUser()` for auth mutations (`/api/auth/verify-invite`, `/auth/callback`).
@@ -110,6 +110,11 @@ Minimize **CPU, GPU, RAM, storage, network bandwidth, and LOC** with zero specul
 - **CPU, GPU, RAM & `/world` 3D Hygiene:**
   - **UI GPU/RAM:** Animate only compositor properties (`transform`, `opacity`); rAF-throttle observers; return `null` when overlays are idle; close bitmaps, zero canvas dimensions (`width = height = 0`), and `URL.revokeObjectURL` in `finally`; stream ZIPs via `ZipPassThrough`.
   - **`/world` 3D Invariants:** Zero per-frame Three.js allocations (reuse scratch vectors/samples); batch repeated poles/trees/markings/guardrails/props in `InstancedMesh` (`frustumCulled = false` on wide spans); keep `renderer.shadowMap.autoUpdate = false` with texel-snapped player-following shadow frustum (`updateDynamicSunShadow`, rebaking every `12m`); cull distant outer chunks via throttled `updateDistanceLod`; enforce 1:1 `SpatialHitboxGrid` + exact oriented segment-capsule vehicle hitboxes (`vehicle-hitboxes.ts`) for walking & riding + zero-GC Octile A* pathfinding; dispose WebGL resources & stop Web Audio nodes on unmount.
+  - **Graphics-Tier-Aware UI, Motion & 3D FX (`potato | eco | balanced | high`):** Every `/world` UI or 3D change (overlays, HUDs, modals, mini-games, animations, FX) MUST differentiate per tier via `getWorldUiFxProfile(quality)` / `isLowQuality` / `isPotatoQuality` (`src/lib/world/graphics-profile.ts`):
+    - `potato`: solid scrims (no `backdrop-blur`), no shadows/continuous loops/particles/3D trails/hit-sparks, instant transitions, 30 FPS cap.
+    - `eco`: no `backdrop-blur`, light shadows, fast 2D flights (`~230ms`), no glows/confetti, halved 3D trails & reduced hit-sparks.
+    - `balanced`: subtle `backdrop-blur-xs/sm`, curved card flights + deal stagger + ambient tint, full 3D combat/court FX, no confetti.
+    - `high`: full `backdrop-blur-md`, layered glows/shadows, spring motion, victory confetti/particles, full 3D trails/sparks/props.
 - **Next.js 16 & React 19 Hygiene:**
   - Use `{ error: unknown; retry: () => void }` in `error.tsx`/`global-error.tsx`; keep `not-found.tsx` a Server Component.
   - Bypass `/manifest.webmanifest`, `/apple-icon`, `/pwa-icon/*` and allow authenticated `/reset-password` sessions in `src/proxy.ts` / `src/lib/supabase/proxy.ts`.
@@ -157,12 +162,12 @@ WORKSPACE_INVITE_BOOTSTRAP_CODE=
 
 ### Layout, Interaction & Anti-Slop Principles
 - **Typography & Radii:** `Plus Jakarta Sans` (`-0.02em` headings), `JetBrains Mono` + `tabular-nums` for hours/dates/sizes/tokens, tight radii (`rounded-md`/`rounded-lg`), flat hairline elevation (`--shadow-popover` only on floating overlays).
-- **Mobile-First Craft:** Persistent mobile chrome (glassmorphic top bar + floating bottom dock, `h-9`/`h-10` tap targets, pointer-gated hovers, `touch-action: manipulation`), avoid redundant page titles, place key filters/actions above heavy previews on mobile, keep all admin workflows reachable on mobile, and use full desktop workspace width.
+- **Mobile-First Craft:** Persistent mobile chrome (glassmorphic header + bottom dock, `h-9`/`h-10` taps, pointer-gated hovers, `touch-action: manipulation`), no redundant titles, key filters above heavy previews, all admin flows reachable on mobile, full desktop width.
 - **Overlay & Navigation Integrity:**
   - Portal `position: fixed` popovers/modals triggered inside `backdrop-filter` containers to `document.body` so blur layers never trap positioning.
   - Never hardcode a static back link on shared detail routes (e.g., `/profile/[id]`); pass allowlisted return sources or fall back to safe same-origin `router.back()`.
-- **Zero Redundant Helper Copy:** Omit explanatory subtitles, instructional paragraphs, form hints, or repetitive captions unless required for a non-obvious/irreversible constraint. Let labels, status pills, and icon buttons (`aria-label`/`title`) speak for themselves.
-- **Snappy Motion & Clean Copy:** Fast `120ms` color/border/opacity transitions, native `<dialog>` fades, reduced-motion view transitions—no decorative gradients, sparkles, emojis, or dev jargon (`R2 key`, `RLS`, `blob`) in user-facing UI.
+- **Zero Redundant Helper Copy:** Omit filler subtitles, instructional paragraphs, or repetitive hints unless required for an irreversible constraint. Let labels, pills, and icon `aria-label`s speak.
+- **Snappy Motion, Graphics-Tier Scaling & Clean Copy:** Fast `120ms` color/border/opacity transitions, native `<dialog>` fades, reduced-motion view transitions; in `/world`, always gate blur, glows, shadows, card flights, and particles through `getWorldUiFxProfile(quality)` so `potato`/`eco`/`balanced`/`high` each deliver tailored visuals without lag—no decorative gradients, sparkles, emojis, or dev jargon (`R2 key`, `RLS`, `blob`) in user-facing UI.
 
 ---
 

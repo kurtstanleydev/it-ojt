@@ -138,17 +138,25 @@ export function removeUnoSeat(state: UnoMatchState, playerId: string): UnoMatchS
   };
 }
 
+export interface UnoStartOptions {
+  handSize?: 5 | 7;
+  targetSeats?: 2 | 3 | 4;
+}
+
 export function startUnoMatch(
   lobby: UnoMatchState,
   rng = Math.random,
+  options?: UnoStartOptions,
 ): UnoMatchState {
   const players: UnoPlayer[] = lobby.players.map((p) => ({
     ...p,
     hand: [],
     saidUno: false,
   }));
+  const minPlayers = Math.max(2, Math.min(4, options?.targetSeats ?? 2));
+  const handSize = options?.handSize === 5 ? 5 : 7;
   const botNames = ["Kuya Bot", "Ate Bot", "Intern Bot"];
-  while (players.length < 2) {
+  while (players.length < minPlayers) {
     const idx = players.length;
     players.push({
       id: `bot-${idx}`,
@@ -160,7 +168,7 @@ export function startUnoMatch(
   }
 
   const deck = createUnoDeck(rng);
-  for (let round = 0; round < 7; round += 1) {
+  for (let round = 0; round < handSize; round += 1) {
     for (const p of players) {
       const card = deck.pop();
       if (card) p.hand.push(card);

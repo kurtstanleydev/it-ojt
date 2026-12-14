@@ -122,7 +122,7 @@ export function buildTownDistricts(
       ignorePlayerYield,
     );
     campusWaterfront.animate(nowSec, dt, quality, reducedMotion, playerX3d, playerZ3d);
-    basketball.animate(nowSec, dt, reducedMotion);
+    basketball.animate(nowSec, dt, reducedMotion, quality);
     lodAccumSec += dt;
     if (lodAccumSec >= 0.14) {
       lodAccumSec = 0;

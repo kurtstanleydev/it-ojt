@@ -1,12 +1,16 @@
 "use client";
 
-import { Play, RotateCcw, Trophy, X } from "lucide-react";
+import { Play, RotateCcw, SlidersHorizontal, Trophy, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { applyFullCourtSync, createFullCourtMatch, packFullCourtSync, snapshotFullCourtFrame, stepFullCourtMatch } from "@/lib/world/basketball/fullcourt-sim";
 import type { FullCourtFormat, FullCourtInput, FullCourtLiveFrame, FullCourtPackedSync, FullCourtRosterSpec, FullCourtTeam } from "@/lib/world/basketball/fullcourt-types";
 import type { BasketballShotLaunch } from "@/lib/world/basketball/kuroko-types";
+import { getWorldUiFxProfile, type WorldUiFxProfile } from "@/lib/world/graphics-profile";
 import { playBasketballSfx } from "@/lib/world/sfx-basketball";
+import { cn } from "@/lib/utils";
+
+const DEFAULT_UI_FX = getWorldUiFxProfile("balanced");
 
 const HOOPS_TOPIC = "world_hoops";
 const FORMATS: readonly FullCourtFormat[] = ["1v1", "2v2", "3v3"];
@@ -18,9 +22,10 @@ export function formatCourtClock(sec: number): string {
 
 /** Shared NBA Live Mobile Thumbstick + Curved Shot Meter + 3 Circular Tactile Action Buttons. */
 export function FullCourtControlsOverlay({
-  frame, onStickChange, onShootDown, onShootUp, onPassOrSwitch, onDriveDown, onDriveUp,
+  frame, uiFx = DEFAULT_UI_FX, onStickChange, onShootDown, onShootUp, onPassOrSwitch, onDriveDown, onDriveUp,
 }: {
   frame: FullCourtLiveFrame;
+  uiFx?: WorldUiFxProfile;
   onStickChange: (mx: number, mz: number) => void;
   onShootDown: () => void; onShootUp: () => void;
   onPassOrSwitch: () => void; onDriveDown: () => void; onDriveUp: () => void;
@@ -47,10 +52,13 @@ export function FullCourtControlsOverlay({
     <>
       {frame.callout ? (
         <div className="pointer-events-none absolute top-16 left-1/2 z-30 -translate-x-1/2">
-          <div className={`rounded-md border-l-4 bg-[#090D16]/90 px-3.5 py-1 font-mono text-xs font-black tracking-widest text-white uppercase shadow-xl backdrop-blur-sm ${
+          <div className={cn(
+            "rounded-md border-l-4 bg-[#090D16]/94 px-3.5 py-1 font-mono text-xs font-black tracking-widest text-white uppercase",
+            uiFx.backdropBlur && "bg-[#090D16]/88 backdrop-blur-sm",
+            uiFx.cardShadows && "shadow-xl",
             frame.callout.tone === "gold" ? "border-amber-400 text-amber-300" : frame.callout.tone === "green" ? "border-emerald-400 text-emerald-300"
-              : frame.callout.tone === "blue" ? "border-sky-400" : "border-rose-500"
-          }`}>{frame.callout.text}</div>
+              : frame.callout.tone === "blue" ? "border-sky-400" : "border-rose-500",
+          )}>{frame.callout.text}</div>
         </div>
       ) : null}
 
@@ -61,7 +69,7 @@ export function FullCourtControlsOverlay({
               : !frame.charging && frame.lastGrade === "GOOD" ? "border-sky-400 text-sky-300"
               : !frame.charging && frame.lastGrade ? "border-rose-400 text-rose-400" : "border-white/25 text-white"
           }`}>{!frame.charging && frame.lastGrade ? (frame.lastGrade === "GREEN" ? "GREEN!" : frame.lastGrade) : frame.canDunk ? "DUNK" : `${frame.shotPoints}PT`}</span>
-          <svg viewBox="0 0 64 148" className="h-36 w-16 drop-shadow-lg" aria-hidden="true">
+          <svg viewBox="0 0 64 148" className={cn("h-36 w-16", uiFx.cardShadows && "drop-shadow-lg")} aria-hidden="true">
             <path d="M 16 136 Q 52 74 16 12" fill="none" stroke="rgba(9,13,22,0.85)" strokeWidth="14" strokeLinecap="round" />
             <path d="M 16 136 Q 52 74 16 12" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="8" strokeLinecap="round" />
             <path d="M 16 136 Q 52 74 16 12" fill="none" stroke="#22C55E" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${(frame.sweetMax - frame.sweetMin) * arcLen} ${arcLen}`} strokeDashoffset={`${-frame.sweetMin * arcLen}`} />
@@ -72,7 +80,7 @@ export function FullCourtControlsOverlay({
 
       <div className="pointer-events-none absolute bottom-4 left-4 z-30 flex flex-col items-center gap-1.5">
         {ctrl ? (
-          <div className="flex items-center gap-1.5 rounded-full bg-[#090D16]/78 px-2 py-0.5 backdrop-blur-sm">
+          <div className={cn("flex items-center gap-1.5 rounded-full bg-[#090D16]/88 px-2 py-0.5", uiFx.backdropBlur && "bg-[#090D16]/78 backdrop-blur-sm")}>
             <span className="font-mono text-[9px] font-bold text-white/80">{ctrl.name} #{ctrl.jersey}</span>
             <div className="h-1.5 w-12 overflow-hidden rounded-full bg-white/15">
               <div className="h-full rounded-full bg-sky-400 transition-[width] duration-75" style={{ width: `${Math.round(ctrl.stamina)}%` }} />
@@ -84,16 +92,20 @@ export function FullCourtControlsOverlay({
           onPointerDown={(e) => { ptrRef.current = e.pointerId; e.currentTarget.setPointerCapture(e.pointerId); updateStick(e.clientX, e.clientY); }}
           onPointerMove={(e) => { if (ptrRef.current === e.pointerId) updateStick(e.clientX, e.clientY); }}
           onPointerUp={resetStick} onPointerCancel={resetStick}
-          className="pointer-events-auto relative flex h-28 w-28 items-center justify-center rounded-full border-2 border-white/35 bg-white/15 shadow-2xl backdrop-blur-[2px] [touch-action:none]"
+          className={cn(
+            "pointer-events-auto relative flex h-28 w-28 items-center justify-center rounded-full border-2 border-white/35 bg-slate-950/55 [touch-action:none]",
+            uiFx.backdropBlur && "bg-white/15 backdrop-blur-[2px]",
+            uiFx.cardShadows && "shadow-2xl",
+          )}
         >
           <div className="pointer-events-none absolute inset-2.5 rounded-full border border-white/25" />
-          <div ref={knobRef} className="h-12 w-12 rounded-full border-2 border-white/60 bg-gradient-to-b from-slate-200/80 to-slate-600/85 shadow-inner" />
+          <div ref={knobRef} className="h-12 w-12 rounded-full border-2 border-white/60 bg-gradient-to-b from-slate-200/80 to-slate-600/85" />
         </div>
       </div>
 
       <div className="pointer-events-none absolute right-4 bottom-4 z-30 flex flex-col items-end gap-2.5 select-none">
         <button type="button" onPointerDown={onShootDown} onPointerUp={onShootUp} onPointerLeave={onShootUp} onPointerCancel={onShootUp}
-          className="pointer-events-auto flex h-20 w-20 flex-col items-center justify-center rounded-full border-[3px] border-sky-300/85 bg-gradient-to-b from-slate-700/90 to-slate-950/92 text-white shadow-2xl ring-2 ring-black/45 active:scale-95 [touch-action:manipulation]">
+          className={cn("pointer-events-auto flex h-20 w-20 flex-col items-center justify-center rounded-full border-[3px] border-sky-300/85 bg-gradient-to-b from-slate-700/92 to-slate-950/95 text-white ring-2 ring-black/45 active:scale-95 [touch-action:manipulation]", uiFx.cardShadows && "shadow-2xl")}>
           <span className="font-mono text-[10px] font-black tracking-wider text-sky-200">{onOffense ? (frame.canDunk ? "DUNK" : "SHOOT") : "BLOCK"}</span>
           <svg viewBox="0 0 36 32" className="mt-0.5 h-7 w-8 stroke-white" fill="none" strokeWidth="2.1" aria-hidden="true">
             <rect x="4" y="3" width="28" height="17" rx="2" /><rect x="13" y="10" width="10" height="7" />
@@ -103,7 +115,7 @@ export function FullCourtControlsOverlay({
         </button>
         <div className="flex items-center gap-3">
           <button type="button" onPointerDown={onPassOrSwitch}
-            className="pointer-events-auto flex h-[68px] w-[68px] flex-col items-center justify-center rounded-full border-[2.5px] border-sky-200/75 bg-gradient-to-b from-slate-700/88 to-slate-950/92 text-white shadow-xl ring-2 ring-black/45 active:scale-95 [touch-action:manipulation]">
+            className={cn("pointer-events-auto flex h-[68px] w-[68px] flex-col items-center justify-center rounded-full border-[2.5px] border-sky-200/75 bg-gradient-to-b from-slate-700/90 to-slate-950/95 text-white ring-2 ring-black/45 active:scale-95 [touch-action:manipulation]", uiFx.cardShadows && "shadow-xl")}>
             <span className="font-mono text-[9.5px] font-black tracking-wider">{onOffense ? "PASS" : "SWITCH"}</span>
             <svg viewBox="0 0 32 26" className="mt-0.5 h-5 w-6 stroke-white" fill="none" strokeWidth="2" aria-hidden="true">
               <circle cx="15" cy="11" r="7" /><path d="M5 20 Q15 25 26 17 M22 14 L27 17 L23 22" strokeLinecap="round" strokeLinejoin="round" />
@@ -111,7 +123,7 @@ export function FullCourtControlsOverlay({
             <span className="font-mono text-[8px] text-white/55">Q</span>
           </button>
           <button type="button" onPointerDown={onDriveDown} onPointerUp={onDriveUp} onPointerLeave={onDriveUp} onPointerCancel={onDriveUp}
-            className="pointer-events-auto flex h-[68px] w-[68px] flex-col items-center justify-center rounded-full border-[2.5px] border-amber-300/80 bg-gradient-to-b from-slate-700/88 to-slate-950/92 text-white shadow-xl ring-2 ring-black/45 active:scale-95 [touch-action:manipulation]">
+            className={cn("pointer-events-auto flex h-[68px] w-[68px] flex-col items-center justify-center rounded-full border-[2.5px] border-amber-300/80 bg-gradient-to-b from-slate-700/90 to-slate-950/95 text-white ring-2 ring-black/45 active:scale-95 [touch-action:manipulation]", uiFx.cardShadows && "shadow-xl")}>
             <span className="font-mono text-[9.5px] font-black tracking-wider text-amber-200">{onOffense ? "DRIVE" : "STEAL"}</span>
             <svg viewBox="0 0 32 24" className="mt-0.5 h-5 w-6 stroke-white" fill="none" strokeWidth="2" aria-hidden="true">
               <path d="M4 16 L11 16 L17 7 L25 14 L27 18 L9 18 Z" strokeLinejoin="round" /><path d="M3 10 H10 M2 13 H8" strokeLinecap="round" />
@@ -131,24 +143,27 @@ interface LobbyState {
 
 interface WorldBasketballMultiplayerProps {
   currentUserId: string; currentUserName: string;
+  initialFormat?: FullCourtFormat;
+  uiFx?: WorldUiFxProfile;
   sendWorldEvent: (topic: string, data: Record<string, unknown>) => void;
   subscribeWorldEvent: (topic: string, handler: (data: Record<string, unknown>) => void) => () => void;
   onLaunchShot: (shot: BasketballShotLaunch) => void;
   onFullCourtFrame?: (frame: FullCourtLiveFrame | null) => void;
-  onCallout: (text: string) => void; onExit: () => void; onSwitchSolo?: () => void;
+  onCallout: (text: string) => void; onExit: () => void; onOpenSetup?: () => void;
 }
 
 export function WorldBasketballMultiplayer({
-  currentUserId, currentUserName, sendWorldEvent, subscribeWorldEvent,
-  onFullCourtFrame, onCallout, onExit, onSwitchSolo,
+  currentUserId, currentUserName, initialFormat = "2v2", uiFx = DEFAULT_UI_FX,
+  sendWorldEvent, subscribeWorldEvent,
+  onFullCourtFrame, onCallout, onExit, onOpenSetup,
 }: WorldBasketballMultiplayerProps) {
   const [lobby, setLobby] = useState<LobbyState>(() => ({
-    matchId: `fc-${Date.now().toString(36)}`, hostId: currentUserId, format: "2v2", status: "lobby",
+    matchId: `fc-${Date.now().toString(36)}`, hostId: currentUserId, format: initialFormat, status: "lobby",
     roster: [{ id: currentUserId, name: currentUserName, team: "blue", isBot: false, jersey: 15 }], seq: 1,
   }));
   const lobbyRef = useRef(lobby);
-  const simRef = useRef(createFullCourtMatch("2v2", "online", currentUserId, currentUserName));
-  const [frame, setFrame] = useState<FullCourtLiveFrame>(() => snapshotFullCourtFrame(createFullCourtMatch("2v2", "online", currentUserId, currentUserName)));
+  const simRef = useRef(createFullCourtMatch(initialFormat, "online", currentUserId, currentUserName));
+  const [frame, setFrame] = useState<FullCourtLiveFrame>(() => snapshotFullCourtFrame(createFullCourtMatch(initialFormat, "online", currentUserId, currentUserName)));
   const remoteInputsRef = useRef<Record<string, FullCourtInput>>({});
   const keysRef = useRef<Set<string>>(new Set());
   const stickRef = useRef({ mx: 0, mz: 0 });
@@ -266,21 +281,26 @@ export function WorldBasketballMultiplayer({
   return (
     <>
       <div className="pointer-events-none absolute top-2.5 right-3 left-3 z-40 flex justify-center">
-        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-lg border border-white/20 bg-[#0A0F1C]/92 px-2.5 py-1.5 text-white shadow-2xl backdrop-blur-md">
+        <div className={cn("pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-lg border border-white/20 px-2.5 py-1.5 text-white", uiFx.hudPillClass)}>
           <span className="rounded bg-gradient-to-r from-rose-600 to-amber-500 px-1.5 py-0.5 font-mono text-[10px] font-black italic">OJT LIVE</span>
           <span className="rounded bg-blue-700 px-2 py-0.5 font-mono text-xs font-black tabular-nums">BLU {frame.blueScore}</span>
           <span className="rounded bg-red-700 px-2 py-0.5 font-mono text-xs font-black tabular-nums">RED {frame.redScore}</span>
           <span className="font-mono text-[11px] font-bold tabular-nums">Q{frame.quarter} {formatCourtClock(frame.clockSec)}</span>
           <span className="rounded bg-red-600 px-1.5 py-0.5 font-mono text-[10.5px] font-black tabular-nums">:{String(Math.ceil(frame.shotClockSec)).padStart(2, "0")}</span>
           <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-sky-300">ONLINE {lobby.format}</span>
-          {onSwitchSolo ? <button type="button" onClick={onSwitchSolo} className="rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-white/80 hover:bg-white/20 hover:text-white">Solo</button> : null}
+          {onOpenSetup ? (
+            <button type="button" onClick={onOpenSetup} className="inline-flex items-center gap-1 rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-white/85 hover:bg-white/20 hover:text-white">
+              <SlidersHorizontal className="h-2.5 w-2.5" aria-hidden="true" />
+              Mode
+            </button>
+          ) : null}
           <button type="button" onClick={onExit} aria-label="Leave court" className="inline-flex h-6 w-6 items-center justify-center rounded text-white/70 hover:bg-white/15 hover:text-white"><X className="h-3.5 w-3.5" /></button>
         </div>
       </div>
 
       {lobby.status === "lobby" ? (
         <div className="pointer-events-none absolute inset-x-3 bottom-4 z-30 flex justify-center">
-          <div className="pointer-events-auto w-full max-w-md rounded-xl border border-white/15 bg-[#0A0F1C]/94 p-3.5 text-white shadow-2xl backdrop-blur-md">
+          <div className={cn("pointer-events-auto w-full max-w-md rounded-xl border border-white/15 p-3.5 text-white", uiFx.panelSurfaceClass)}>
             <div className="flex items-center justify-between gap-2">
               <div className="inline-flex rounded-full bg-white/10 p-0.5">
                 {FORMATS.map((fmt) => (
@@ -329,7 +349,7 @@ export function WorldBasketballMultiplayer({
         </div>
       ) : (
         <FullCourtControlsOverlay
-          frame={frame}
+          frame={frame} uiFx={uiFx}
           onStickChange={(mx, mz) => { stickRef.current = { mx, mz }; }}
           onShootDown={() => { btnRef.current.shoot = true; btnRef.current.block = true; }}
           onShootUp={() => { btnRef.current.shoot = false; }}
