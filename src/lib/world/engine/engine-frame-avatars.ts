@@ -8,6 +8,7 @@ import {
 import type { EngineContext } from "@/lib/world/engine/engine-types";
 import { handleJeepneyArrival } from "@/lib/world/engine/engine-vehicles";
 import { MOTORCYCLE_MODEL_SPECS } from "@/lib/world/outdoors/street-motorcycles";
+import { MOTO_DRIVETRAIN_SPECS } from "@/lib/world/vehicles/motorcycle-physics";
 import {
   getGroundElevation,
   getMemberAccentColor,
@@ -145,10 +146,11 @@ export function stepAvatarsAndAmbient(
             MOTORCYCLE_MODEL_SPECS[activeVehicle.model].stance === "sport"
               ? ("motorcycle-sport" as const)
               : ("motorcycle-scooter" as const),
-          lean: activeVehicle.steerLean,
+          lean: activeVehicle.drivetrain.leanAngle,
           speedNorm: Math.min(
             1,
-            Math.abs(activeVehicle.speed) / MOTORCYCLE_MODEL_SPECS[activeVehicle.model].topSpeed,
+            Math.abs(activeVehicle.drivetrain.speedKph) /
+              MOTO_DRIVETRAIN_SPECS[activeVehicle.model].maxKph,
           ),
         }
     : null;

@@ -1,3 +1,4 @@
+import { stopMotoAudio } from "@/lib/world/audio/moto-audio-engine";
 import { clearTransientInputs } from "@/lib/world/engine/engine-input";
 import {
   applyInteriorLighting,
@@ -35,6 +36,11 @@ import {
   honkActiveVehicle,
   mountMotorcycle,
   setJeepneyDestination,
+  shiftActiveMotorcycleGear,
+  toggleActiveMotorcycleFeature,
+  toggleActiveMotorcycleHighBeam,
+  toggleActiveMotorcycleShiftAssist,
+  toggleActiveMotorcycleSignal,
 } from "@/lib/world/engine/engine-vehicles";
 import type {
   EngineContext,
@@ -312,6 +318,21 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
     honkVehicle() {
       honkActiveVehicle(ctx);
     },
+    shiftVehicleGear(delta) {
+      shiftActiveMotorcycleGear(ctx, delta);
+    },
+    toggleVehicleShiftAssist() {
+      toggleActiveMotorcycleShiftAssist(ctx);
+    },
+    toggleVehicleFeature() {
+      toggleActiveMotorcycleFeature(ctx);
+    },
+    toggleVehicleSignal(dir) {
+      toggleActiveMotorcycleSignal(ctx, dir);
+    },
+    toggleVehicleHighBeam() {
+      toggleActiveMotorcycleHighBeam(ctx);
+    },
     spawnCoffeeSteamBurst() {
       ctx.room.spawnSteam(8);
     },
@@ -454,6 +475,7 @@ export function destroyEngine(
   ctx.envCache.dispose();
   ctx.vfx.dispose();
   ctx.townNpcs.dispose();
+  stopMotoAudio();
   for (const rig of ctx.avatarRigs.values()) rig.dispose();
   ctx.avatarRigs.clear();
   ctx.avatarKit.dispose();

@@ -11,6 +11,11 @@ import {
   dismountVehicle,
   honkActiveVehicle,
   mountMotorcycle,
+  shiftActiveMotorcycleGear,
+  toggleActiveMotorcycleFeature,
+  toggleActiveMotorcycleHighBeam,
+  toggleActiveMotorcycleShiftAssist,
+  toggleActiveMotorcycleSignal,
 } from "@/lib/world/engine/engine-vehicles";
 import type { EngineContext } from "@/lib/world/engine/engine-types";
 import {
@@ -384,6 +389,43 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
       e.preventDefault();
       honkActiveVehicle(ctx);
       return;
+    }
+    if (ctx.activeVehicle?.kind === "motorcycle") {
+      if (key === "e") {
+        e.preventDefault();
+        shiftActiveMotorcycleGear(ctx, 1);
+        return;
+      }
+      if (key === "q") {
+        e.preventDefault();
+        shiftActiveMotorcycleGear(ctx, -1);
+        return;
+      }
+      if (key === "z") {
+        e.preventDefault();
+        toggleActiveMotorcycleSignal(ctx, "left");
+        return;
+      }
+      if (key === "c") {
+        e.preventDefault();
+        toggleActiveMotorcycleSignal(ctx, "right");
+        return;
+      }
+      if (key === "l") {
+        e.preventDefault();
+        toggleActiveMotorcycleHighBeam(ctx);
+        return;
+      }
+      if (key === "x") {
+        e.preventDefault();
+        toggleActiveMotorcycleFeature(ctx);
+        return;
+      }
+      if (key === "g") {
+        e.preventDefault();
+        toggleActiveMotorcycleShiftAssist(ctx);
+        return;
+      }
     }
     if (key === "e" && ctx.currentNearby) {
       e.preventDefault();

@@ -1,0 +1,126 @@
+import {
+  playMotoShiftPopSfx,
+  playSignalTickSfx,
+} from "@/lib/world/audio/moto-audio-engine";
+import { spawnDust } from "@/lib/world/engine/engine-path-trail";
+import type { EngineContext } from "@/lib/world/engine/engine-types";
+import { MOTORCYCLE_MODEL_SPECS } from "@/lib/world/outdoors/street-motorcycles";
+import { playWorldChime } from "@/lib/world/sfx";
+import type { WorldVehicleHudState } from "@/lib/world/types";
+import {
+  MOTO_DRIVETRAIN_SPECS,
+  shiftMotoGear,
+  toggleMotoFeature,
+  toggleMotoHighBeam,
+  toggleMotoShiftAssist,
+  toggleMotoSignal,
+  type MotoTurnSignal,
+} from "@/lib/world/vehicles/motorcycle-physics";
+
+export function buildVehicleHudState(ctx: EngineContext): WorldVehicleHudState | null {
+  const v = ctx.activeVehicle;
+  if (!v) return null;
+  if (v.kind === "motorcycle") {
+    const spec = MOTORCYCLE_MODEL_SPECS[v.model];
+    const dtSpec = MOTO_DRIVETRAIN_SPECS[v.model];
+    const d = v.drivetrain;
+    return {
+      kind: "motorcycle",
+      label: spec.displayName,
+      sublabel: spec.category,
+      speedKph: Math.round(d.speedKph),
+      modelId: v.model,
+      rpm: Math.round(d.rpm),
+      redlineRpm: dtSpec.redlineRpm,
+      maxKph: dtSpec.maxKph,
+      gear: d.gear,
+      transmission: dtSpec.transmission,
+      autoShift: d.autoShift,
+      vvaActive: d.vvaActive,
+      shiftLight: d.shiftLight,
+      turnSignal: d.turnSignal,
+      signalBlinkOn: d.signalBlinkOn,
+      highBeam: d.highBeam,
+      issEnabled: d.issEnabled,
+      issStandby: d.issStandby,
+      tcsEnabled: d.tcsEnabled,
+      rideMode: d.rideMode,
+      yShiftLevel: d.yShiftLevel,
+      fuelPct: d.fuelPct,
+      tripKm: d.tripKm,
+      kmPerL: d.kmPerL,
+      batteryV: d.batteryV,
+      braking: d.braking,
+    };
+  }
+  const j = ctx.outdoors.getJeepneyState();
+  return {
+    kind: "jeepney",
+    label: "BAYAN Jeepney",
+    sublabel: j.destinationLabel ? `To ${j.destinationLabel}` : "Island Ring Loop",
+    speedKph: j.moving ? 28 : 0,
+    jeepDestinationId: j.destinationId,
+    jeepDestinationLabel: j.destinationLabel,
+    jeepDistanceRemainingM: j.distanceRemainingM,
+  };
+}
+
+export function emitVehicleHudState(ctx: EngineContext, force = false): void {
+  const now = performance.now();
+  if (!force && now - ctx.lastVehicleHudMs < 75) return;
+  ctx.lastVehicleHudMs = now;
+  ctx.state.onVehicleChange?.(buildVehicleHudState(ctx));
+}
+
+export function shiftActiveMotorcycleGear(ctx: EngineContext, delta: 1 | -1): void {
+  const v = ctx.activeVehicle;
+  if (v?.kind !== "motorcycle") return;
+  const res = shiftMotoGear(v.drivetrain, delta, Date.now());
+  if (!res.shifted) return;
+  if (res.pop) {
+    playMotoShiftPopSfx(delta > 0);
+    spawnDust(ctx, ctx.selfAvatar.x, ctx.selfAvatar.y, 2);
+  } else {
+    playWorldChime(delta > 0 ? 760 : 540);
+  }
+  emitVehicleHudState(ctx, true);
+}
+
+export function toggleActiveMotorcycleShiftAssist(ctx: EngineContext): void {
+  const v = ctx.activeVehicle;
+  if (v?.kind !== "motorcycle") return;
+  const label = toggleMotoShiftAssist(v.drivetrain);
+  ctx.selfAvatar.chatText = label;
+  ctx.selfAvatar.chatExpiresAt = Date.now() + 2200;
+  playWorldChime(700);
+  emitVehicleHudState(ctx, true);
+}
+
+export function toggleActiveMotorcycleFeature(ctx: EngineContext): void {
+  const v = ctx.activeVehicle;
+  if (v?.kind !== "motorcycle") return;
+  const label = toggleMotoFeature(v.drivetrain);
+  ctx.selfAvatar.chatText = label;
+  ctx.selfAvatar.chatExpiresAt = Date.now() + 2200;
+  playWorldChime(680);
+  emitVehicleHudState(ctx, true);
+}
+
+export function toggleActiveMotorcycleSignal(
+  ctx: EngineContext,
+  dir: Exclude<MotoTurnSignal, "off">,
+): void {
+  const v = ctx.activeVehicle;
+  if (v?.kind !== "motorcycle") return;
+  toggleMotoSignal(v.drivetrain, dir);
+  playSignalTickSfx(true);
+  emitVehicleHudState(ctx, true);
+}
+
+export function toggleActiveMotorcycleHighBeam(ctx: EngineContext): void {
+  const v = ctx.activeVehicle;
+  if (v?.kind !== "motorcycle") return;
+  toggleMotoHighBeam(v.drivetrain);
+  playWorldChime(v.drivetrain.highBeam ? 860 : 620);
+  emitVehicleHudState(ctx, true);
+}

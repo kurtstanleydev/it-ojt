@@ -1,9 +1,16 @@
+import { releaseMotoAudioContext } from "@/lib/world/audio/moto-audio-engine";
+import {
+  setSoundtrackSkyPhase,
+  startWorldSoundtrack,
+  stopWorldSoundtrack,
+} from "@/lib/world/audio/world-soundtrack";
 import { releaseBasketballAudio } from "@/lib/world/sfx-basketball";
 import type { WorldSoundscape } from "@/lib/world/types";
 
+export { setSoundtrackSkyPhase as setWorldSoundtrackSkyPhase };
+
 let audioCtx: AudioContext | null = null;
 let noiseBuf: AudioBuffer | null = null;
-let activeSoundscape: { mode: WorldSoundscape; stop: () => void } | null = null;
 
 function getCtx(): AudioContext | null {
   if (typeof window === "undefined") return null;
@@ -235,101 +242,13 @@ export function playCoffeeBrewSfx(): void {
 }
 
 export function setWorldSoundscape(mode: WorldSoundscape): void {
-  if (activeSoundscape?.mode === mode) return;
-  activeSoundscape?.stop();
-  activeSoundscape = null;
-  if (mode === "off") return;
-
+  if (mode === "off") {
+    stopWorldSoundtrack();
+    return;
+  }
   const ctx = getCtx();
   if (!ctx) return;
-
-  const src = ctx.createBufferSource();
-  src.buffer = getNoise(ctx);
-  src.loop = true;
-
-  const filter = ctx.createBiquadFilter();
-  const gain = ctx.createGain();
-
-  let intervalId = 0;
-
-  if (mode === "rain") {
-    filter.type = "lowpass";
-    filter.frequency.value = 720;
-    gain.gain.value = 0.042;
-  } else if (mode === "campfire") {
-    filter.type = "bandpass";
-    filter.frequency.value = 340;
-    filter.Q.value = 0.7;
-    gain.gain.value = 0.055;
-    // Soft crackle pops & occasional cricket chirp
-    intervalId = window.setInterval(() => {
-      if (ctx.state !== "running") return;
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(3800 + Math.random() * 400, now);
-      g.gain.setValueAtTime(0.008, now);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
-      osc.connect(g);
-      g.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.06);
-    }, 1800);
-  } else {
-    // Cozy Lo-Fi ACNH-style gentle chord progression + warm room murmur
-    filter.type = "lowpass";
-    filter.frequency.value = 360;
-    gain.gain.value = 0.022;
-    const chords = [
-      [261.63, 329.63, 392.0, 493.88], // Cmaj7
-      [220.0, 261.63, 329.63, 392.0], // Am7
-      [174.61, 220.0, 261.63, 329.63], // Fmaj7
-      [196.0, 246.94, 293.66, 392.0], // G6
-    ];
-    let idx = 0;
-    const playChord = () => {
-      if (ctx.state !== "running") return;
-      const now = ctx.currentTime;
-      const notes = chords[idx % chords.length]!;
-      idx += 1;
-      for (const freq of notes) {
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(freq, now);
-        g.gain.setValueAtTime(0.0001, now);
-        g.gain.linearRampToValueAtTime(0.014, now + 0.25);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 2.7);
-        osc.connect(g);
-        g.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 2.8);
-      }
-    };
-    playChord();
-    intervalId = window.setInterval(playChord, 3000);
-  }
-
-  src.connect(filter);
-  filter.connect(gain);
-  gain.connect(ctx.destination);
-  src.start();
-
-  activeSoundscape = {
-    mode,
-    stop() {
-      if (intervalId) window.clearInterval(intervalId);
-      try {
-        src.stop();
-        src.disconnect();
-        filter.disconnect();
-        gain.disconnect();
-      } catch {
-        // Ignore already-stopped nodes.
-      }
-    },
-  };
+  startWorldSoundtrack(mode, ctx, getNoise(ctx));
 }
 
 /** Crisp supermarket barcode scanner "BEEP!" for Seven Evelyn checkout. */
@@ -455,10 +374,10 @@ export function playEnforcerWhistleSfx(): void {
   lfo.stop(now + 0.44);
 }
 
-/** Releases AudioContext & cached noise buffer when leaving /world to reclaim RAM & audio thread. */
+/** Releases AudioContext, soundtrack & motorcycle synth when leaving /world to reclaim RAM. */
 export function releaseWorldAudio(): void {
-  activeSoundscape?.stop();
-  activeSoundscape = null;
+  stopWorldSoundtrack();
+  releaseMotoAudioContext();
   noiseBuf = null;
   if (audioCtx && audioCtx.state !== "closed") {
     void audioCtx.close().catch(() => {});

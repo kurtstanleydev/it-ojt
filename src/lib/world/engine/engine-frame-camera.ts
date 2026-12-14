@@ -28,7 +28,11 @@ export function stepCamera(
   const bPose = !ctx.activeInterior ? ctx.activeBasketballPose : null;
   const v = !ctx.activeInterior ? ctx.activeVehicle : null;
   const motoFovBoost =
-    v?.kind === "motorcycle" ? Math.min(6, Math.abs(v.speed) / 115) : v?.kind === "jeepney" ? 4 : 0;
+    v?.kind === "motorcycle"
+      ? Math.min(11, (Math.abs(v.drivetrain.speedKph) / 145) * 11.5)
+      : v?.kind === "jeepney"
+        ? 4
+        : 0;
   const targetFov = bPose
     ? bPose.inZone
       ? 49
@@ -181,6 +185,21 @@ export function stepCamera(
     );
     camera.lookAt(desiredTargetScratch);
   } else {
+    // Smooth chase camera alignment behind active motorcycle while cruising forward (zero camera fighting!)
+    if (
+      v?.kind === "motorcycle" &&
+      !ctx.dragState &&
+      (ctx.state.cameraMode === "follow" || ctx.state.cameraMode === "close") &&
+      v.drivetrain.speedKph > 4
+    ) {
+      const chaseYaw = selfAvatar.yaw + Math.PI;
+      let yDiff = chaseYaw - orbit.targetYaw;
+      while (yDiff > Math.PI) yDiff -= Math.PI * 2;
+      while (yDiff < -Math.PI) yDiff += Math.PI * 2;
+      const alignRate = Math.min(1, dt * (1.8 + (v.drivetrain.speedKph / 145) * 3.4));
+      orbit.targetYaw += yDiff * alignRate;
+    }
+
     const isArriving = !ctx.activeInterior && ctx.arrivalEndMs > nowMs;
     const zoomDamp = isArriving
       ? Math.min(1, dt * (2.6 + ((nowMs - ctx.arrivalStartMs) / 1650) * 3.5))
@@ -190,9 +209,11 @@ export function stepCamera(
     const modeDist =
       ctx.state.cameraMode === "close"
         ? Math.min(orbit.targetDistance, 7.6)
-        : v?.kind === "jeepney"
-          ? Math.max(orbit.targetDistance, 14.5)
-          : orbit.targetDistance;
+        : v?.kind === "motorcycle"
+          ? Math.min(orbit.targetDistance, 11.5 + (Math.abs(v.drivetrain.speedKph) / 145) * 2.4)
+          : v?.kind === "jeepney"
+            ? Math.max(orbit.targetDistance, 14.5)
+            : orbit.targetDistance;
     orbit.distance += (modeDist - orbit.distance) * zoomDamp;
 
     if (ctx.state.cameraMode === "orbit") {
@@ -201,6 +222,13 @@ export function stepCamera(
       } else {
         desiredTargetScratch.set(0, 0.7, 1.4);
       }
+    } else if (v?.kind === "motorcycle") {
+      const lookAhead = Math.min(2.6, (Math.max(0, v.drivetrain.speedKph) / 145) * 2.6);
+      desiredTargetScratch.set(
+        playerWorldX + Math.sin(selfAvatar.yaw) * lookAhead,
+        effectiveGroundY + 1.02,
+        playerWorldZ + Math.cos(selfAvatar.yaw) * lookAhead,
+      );
     } else {
       desiredTargetScratch.set(playerWorldX, effectiveGroundY + 1.05, playerWorldZ);
     }

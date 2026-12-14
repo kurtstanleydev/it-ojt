@@ -132,6 +132,16 @@ import {
 } from "@/lib/world/outdoors/vehicle-traffic";
 import { from3dX, from3dZ, to3dX, to3dZ } from "@/lib/world/three-room";
 import type { WorldMemberSnapshot } from "@/lib/world/types";
+import {
+  createInitialMotoDrivetrain,
+  MOTO_DRIVETRAIN_SPECS,
+  shiftMotoGear,
+  stepMotoDrivetrain,
+  toggleMotoFeature,
+  toggleMotoHighBeam,
+  toggleMotoShiftAssist,
+  toggleMotoSignal,
+} from "@/lib/world/vehicles/motorcycle-physics";
 
 function makeMember(
   id: string,
@@ -1144,5 +1154,72 @@ describe("world Manila sky phases", () => {
       expect(sc.kamoteReply.length).toBeGreaterThan(8);
       expect(sc.bystanderComment.length).toBeGreaterThan(8);
     }
+  });
+
+  it("simulates realistic motorcycle speeds, R15 6-speed manual shifter, NMAX Y-Shift, PCX ISS, and newly added prop hitboxes", () => {
+    // 1. Real-life top speed ladder & specs across all 5 Philippine motorcycles
+    expect(MOTO_DRIVETRAIN_SPECS.click160.maxKph).toBe(115);
+    expect(MOTO_DRIVETRAIN_SPECS.pcx.maxKph).toBe(118);
+    expect(MOTO_DRIVETRAIN_SPECS.nmax.maxKph).toBe(122);
+    expect(MOTO_DRIVETRAIN_SPECS.aerox.maxKph).toBe(124);
+    expect(MOTO_DRIVETRAIN_SPECS.sportsbike.maxKph).toBe(145);
+
+    // 2. Yamaha R15M 6-Speed Manual Gearbox: hits Gear 1 cap, shifts 1->6, activates VVA, toggles TRACK & AUTO
+    const r15 = createInitialMotoDrivetrain("sportsbike");
+    expect(r15.autoShift).toBe(false);
+    expect(r15.gear).toBe(1);
+    for (let i = 0; i < 60; i += 1) {
+      stepMotoDrivetrain(r15, { throttle: 1, brake: 0, steer: 0.4, dt: 0.04, nowMs: i * 40 });
+    }
+    expect(r15.speedKph).toBeGreaterThan(36);
+    expect(r15.speedKph).toBeLessThanOrEqual(45);
+    expect(r15.vvaActive).toBe(true);
+    expect(r15.leanAngle).toBeLessThan(-0.1);
+    expect(r15.steerAngle).toBeGreaterThan(0.05);
+
+    for (let g = 2; g <= 6; g += 1) {
+      const shifted = shiftMotoGear(r15, 1, g * 1000);
+      expect(shifted.shifted).toBe(true);
+      expect(r15.gear).toBe(g);
+      for (let i = 0; i < 45; i += 1) {
+        stepMotoDrivetrain(r15, { throttle: 1, brake: 0, steer: 0, dt: 0.04, nowMs: g * 1000 + i * 40 });
+      }
+    }
+    expect(r15.speedKph).toBeGreaterThan(120);
+    expect(toggleMotoFeature(r15)).toBe("R15 TRACK Mode");
+    expect(toggleMotoShiftAssist(r15)).toBe("Auto Quick-Shift ON");
+
+    // Hard braking causes front-fork nose-dive pitch (< 0) and decelerates sharply
+    const brakeRes = stepMotoDrivetrain(r15, { throttle: 0, brake: 1, steer: 0, dt: 0.05, nowMs: 9000 });
+    expect(brakeRes.hardBraking).toBe(true);
+    expect(r15.pitchAngle).toBeLessThan(0);
+
+    // 3. Honda PCX 160 Idling Stop System (ISS) + Turn Signal & High Beam toggles
+    const pcx = createInitialMotoDrivetrain("pcx");
+    for (let i = 0; i < 70; i += 1) {
+      stepMotoDrivetrain(pcx, { throttle: 0, brake: 0, steer: 0, dt: 0.05, nowMs: i * 50 });
+    }
+    expect(pcx.issStandby).toBe(true);
+    const wake = stepMotoDrivetrain(pcx, { throttle: 0.8, brake: 0, steer: 0, dt: 0.05, nowMs: 4000 });
+    expect(wake.issWokeUp).toBe(true);
+    expect(pcx.issStandby).toBe(false);
+    expect(toggleMotoSignal(pcx, "left")).toBe("left");
+    expect(toggleMotoHighBeam(pcx)).toBe(true);
+
+    // 4. Yamaha NMAX 155 YECVT Y-Shift & T-MODE / S-MODE
+    const nmax = createInitialMotoDrivetrain("nmax");
+    expect(toggleMotoFeature(nmax)).toBe("NMAX S-MODE");
+    expect(shiftMotoGear(nmax, -1, 1000).shifted).toBe(true);
+    expect(nmax.yShiftLevel).toBe(1);
+
+    // 5. Newly added static prop hitboxes block clipping cleanly across the whole map
+    const grid = buildWorldHitboxGrid(buildDeskSlots([makeMember("u1", 120)]));
+    expect(grid.overlapsCircle(CAMPFIRE_POS.x - 90, CAMPFIRE_POS.y - 78, 4)).toBe(true); // Campfire lantern post
+    expect(grid.overlapsCircle(BASKETBALL_COURT_POS.x - 147, BASKETBALL_COURT_POS.y - 134, 4)).toBe(true); // Floodlight pole
+    expect(grid.overlapsCircle(822, 980, 4)).toBe(true); // Roadside fire hydrant
+    expect(grid.overlapsCircle(620, 200, 6)).toBe(true); // Scenic NW campus grove tree
+    expect(grid.overlapsCircle(2580, 200, 6)).toBe(true); // Scenic NE campus grove tree
+    expect(grid.overlapsCircle(700, 1962, 4)).toBe(true); // Waterfront solar bollard
+    expect(grid.overlapsCircle(800, 2074, 4)).toBe(true); // Southern cliff balustrade railing
   });
 });

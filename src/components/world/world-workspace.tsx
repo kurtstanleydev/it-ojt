@@ -399,6 +399,11 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
           onSelectJeepStop={(dest) => canvasHandleRef.current?.setJeepneyDestination(dest)}
           onHonk={() => canvasHandleRef.current?.honkVehicle()}
           onDismount={() => canvasHandleRef.current?.dismountVehicle()}
+          onShiftGear={(delta) => canvasHandleRef.current?.shiftVehicleGear(delta)}
+          onToggleShiftAssist={() => canvasHandleRef.current?.toggleVehicleShiftAssist()}
+          onToggleFeature={() => canvasHandleRef.current?.toggleVehicleFeature()}
+          onToggleSignal={(dir) => canvasHandleRef.current?.toggleVehicleSignal(dir)}
+          onToggleHighBeam={() => canvasHandleRef.current?.toggleVehicleHighBeam()}
         />
       ) : null}
 
