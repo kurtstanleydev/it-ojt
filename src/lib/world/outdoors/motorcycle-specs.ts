@@ -12,7 +12,8 @@ export type MotorcycleRiderBrand =
   | "move-it"
   | "joyride"
   | "angkas"
-  | "civilian";
+  | "civilian"
+  | "kamote";
 
 export interface MotorcycleModelSpec {
   readonly id: MotorcycleModelId;
@@ -304,6 +305,19 @@ export function createPhPlateTexture(
   );
 }
 
+export function createKamoteMotorcycleSpec(idx: number): MotorcycleSpawnSpec {
+  const isAerox = idx % 2 === 0;
+  return {
+    model: isAerox ? "aerox" : "click160",
+    rider: "kamote",
+    bodyColor: isAerox ? "#F97316" : "#84CC16",
+    accentColor: "#FACC15",
+    rimColor: "#EC4899",
+    hasTopBox: false,
+    plateCode: isAerox ? "BENG 99" : "KMT 404",
+  };
+}
+
 export function createRiderVestTexture(
   three: typeof THREE,
   brand: Exclude<MotorcycleRiderBrand, "civilian">,
@@ -314,7 +328,9 @@ export function createRiderVestTexture(
       ? { bg: "#DC2626", stripe: "#111827", text: "#FFFFFF", label: "MOVE IT" }
       : brand === "joyride"
         ? { bg: "#1D4ED8", stripe: "#FACC15", text: "#FACC15", label: "JOYRIDE" }
-        : { bg: "#00A8E8", stripe: "#FACC15", text: "#FFFFFF", label: "ANGKAS" };
+        : brand === "kamote"
+          ? { bg: "#F59E0B", stripe: "#DC2626", text: "#111827", label: "KAMOTE" }
+          : { bg: "#00A8E8", stripe: "#FACC15", text: "#FFFFFF", label: "ANGKAS" };
 
   return makeCanvasTexture(
     three,

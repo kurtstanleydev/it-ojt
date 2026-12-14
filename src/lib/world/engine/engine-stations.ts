@@ -428,6 +428,15 @@ export function triggerNearbyInteract(ctx: EngineContext) {
     return;
   }
   if (!nearby) return;
+  if (nearby.kind === "npc") {
+    ctx.townNpcs.talkToNpc(
+      nearby.id,
+      ctx.selfAvatar.x,
+      ctx.selfAvatar.y,
+      ctx.currentSky.phase,
+    );
+    return;
+  }
   if (nearby.kind === "bike") {
     mountMotorcycle(ctx, nearby.id);
     return;

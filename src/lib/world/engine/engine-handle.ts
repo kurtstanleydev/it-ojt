@@ -53,6 +53,7 @@ import {
   WORLD_WIDTH,
   WORLD_ZONES,
 } from "@/lib/world/layout";
+import { generateNpcReplyToMessage } from "@/lib/world/npc/town-npc-dialogs";
 import { WorldPathfinder } from "@/lib/world/pathfinding";
 import { getManilaClockParts, getSkyPalette } from "@/lib/world/sky";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
@@ -75,9 +76,28 @@ import type {
 
 export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
   const handle: World3DHandle = {
-    say(text: string) {
+    say(text: string, fromUserChat = false) {
       ctx.selfAvatar.chatText = text;
       ctx.selfAvatar.chatExpiresAt = Date.now() + 6500;
+      if (!fromUserChat) return;
+      if (ctx.activeInterior) {
+        const reply = generateNpcReplyToMessage(
+          ctx.activeInterior.keeperName,
+          ctx.activeInterior.shopId,
+          text,
+          ctx.currentSky.phase,
+          Date.now(),
+        );
+        ctx.keeperChatText = reply.text;
+        ctx.keeperChatExpiresAt = Date.now() + 5800;
+      } else {
+        ctx.townNpcs.handlePlayerChat(
+          text,
+          ctx.selfAvatar.x,
+          ctx.selfAvatar.y,
+          ctx.currentSky.phase,
+        );
+      }
     },
     setKeeperSpeech(text: string) {
       ctx.keeperChatText = text;
@@ -433,6 +453,7 @@ export function destroyEngine(
   teardownInterior(ctx);
   ctx.envCache.dispose();
   ctx.vfx.dispose();
+  ctx.townNpcs.dispose();
   for (const rig of ctx.avatarRigs.values()) rig.dispose();
   ctx.avatarRigs.clear();
   ctx.avatarKit.dispose();

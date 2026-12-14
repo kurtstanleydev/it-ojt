@@ -3,6 +3,7 @@ import type {
   BasketballLivePose,
   BasketballShotLaunch,
 } from "@/lib/world/basketball/kuroko-types";
+import type { LabelAnchorData } from "@/lib/world/label-projector";
 import type { JeepneyRouteStop } from "@/lib/world/layout";
 import { buildBasketballDistrict } from "@/lib/world/outdoors/district-basketball";
 import { buildCampusAndWaterfrontDistrict } from "@/lib/world/outdoors/district-campus-waterfront";
@@ -14,6 +15,7 @@ import {
   buildTownTraffic,
   type JeepneyLiveState,
   type RideableBikeEntry,
+  type TrafficDramaEvent,
 } from "@/lib/world/outdoors/vehicle-traffic";
 import type { SkyPalette } from "@/lib/world/sky";
 import { createHitProxyKit } from "@/lib/world/three-utils";
@@ -30,7 +32,9 @@ export interface TownDistrictsHandles {
     playerX3d: number,
     playerZ3d: number,
     ignorePlayerYield?: boolean,
-  ) => JeepneyRouteStop | null;
+  ) => { arrivedStop: JeepneyRouteStop | null; drama: TrafficDramaEvent | null };
+  appendTrafficLabels: (out: LabelAnchorData[], nowMs: number) => void;
+  reactToPlayerHorn: (playerX3d: number, playerZ3d: number) => void;
   getRideableBikes: () => readonly RideableBikeEntry[];
   claimMotorcycle: (bikeId: string) => RideableBikeEntry | null;
   parkMotorcycle: (bikeId: string, wx: number, wy: number, yaw: number) => void;
@@ -98,9 +102,9 @@ export function buildTownDistricts(
     playerX3d: number,
     playerZ3d: number,
     ignorePlayerYield = false,
-  ): JeepneyRouteStop | null {
+  ): { arrivedStop: JeepneyRouteStop | null; drama: TrafficDramaEvent | null } {
     signs.animate(nowSec);
-    const arrivedStop = traffic.animate(
+    const trafficRes = traffic.animate(
       nowSec,
       dt,
       quality,
@@ -111,7 +115,7 @@ export function buildTownDistricts(
     );
     campusWaterfront.animate(nowSec, dt, quality, reducedMotion, playerX3d, playerZ3d);
     basketball.animate(nowSec, dt, reducedMotion);
-    return arrivedStop;
+    return trafficRes;
   }
 
   return {
@@ -122,6 +126,8 @@ export function buildTownDistricts(
     ],
     applySky,
     animate,
+    appendTrafficLabels: traffic.appendTrafficLabels,
+    reactToPlayerHorn: traffic.reactToPlayerHorn,
     getRideableBikes: traffic.getRideableBikes,
     claimMotorcycle: traffic.claimMotorcycle,
     parkMotorcycle: traffic.parkMotorcycle,

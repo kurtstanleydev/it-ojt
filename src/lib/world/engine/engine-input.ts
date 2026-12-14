@@ -169,7 +169,8 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
         ctx.renderer.domElement.style.cursor = "pointer";
       } else if (
         first?.userData.interactKind === "zone" ||
-        first?.userData.interactKind === "bike"
+        first?.userData.interactKind === "bike" ||
+        first?.userData.interactKind === "npc"
       ) {
         ctx.hoveredDeskId = null;
         ctx.renderer.domElement.style.cursor = "pointer";
@@ -227,6 +228,27 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
 
     const objHits = ctx.raycaster.intersectObjects(ctx.allHitProxies, false);
     const hitObj = objHits[0]?.object;
+
+    if (hitObj?.userData.interactKind === "npc") {
+      const npcId = String(hitObj.userData.interactId);
+      const npcPos = ctx.townNpcs.getNpcPosition(npcId);
+      if (npcPos) {
+        const target: NearbyInteractable = {
+          kind: "npc",
+          id: npcId,
+          label: `Talk to ${npcPos.name}`,
+          hint: npcPos.roleTitle,
+          dist: 0,
+        };
+        const dist = Math.hypot(ctx.selfAvatar.x - npcPos.wx, ctx.selfAvatar.y - npcPos.wy);
+        if (dist < 130) {
+          ctx.townNpcs.talkToNpc(npcId, ctx.selfAvatar.x, ctx.selfAvatar.y, ctx.currentSky.phase);
+        } else {
+          startOutdoorWalk(ctx, npcPos.wx, npcPos.wy, target);
+        }
+        return;
+      }
+    }
 
     if (hitObj?.userData.interactKind === "bike") {
       const bikeId = String(hitObj.userData.interactId);

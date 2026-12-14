@@ -12,6 +12,7 @@ import {
   OUTDOOR_WORLD_BOUNDS,
   SHOP_INTERIOR_BOUNDS,
 } from "@/lib/world/layout";
+import { buildTownNpcs } from "@/lib/world/npc/town-npcs";
 import { WorldPathfinder } from "@/lib/world/pathfinding";
 import { getSkyPalette } from "@/lib/world/sky";
 import {
@@ -80,6 +81,8 @@ export function createInitialEngineContext(
     createPathTrailAndRipple(three, scene);
   const vfx = createWorldVfxSystem(three, scene);
   const avatarKit = createAvatarSharedKit(three);
+  const townNpcs = buildTownNpcs(three, deps.outdoorRoot, avatarKit);
+  deps.allHitProxies.push(...townNpcs.interactables);
 
   const selfAvatar: WorldAvatarState = {
     userId: currentUser.id,
@@ -171,6 +174,7 @@ export function createInitialEngineContext(
     pathTrailInst,
     vfx,
     avatarKit,
+    townNpcs,
     avatarRigs: new Map<string, ThreeAvatarRig>(),
     selfAvatar,
     orbit,

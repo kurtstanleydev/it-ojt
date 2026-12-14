@@ -39,21 +39,32 @@ function getNoise(ctx: AudioContext): AudioBuffer {
   return buf;
 }
 
+function scheduleTone(
+  ctx: AudioContext,
+  type: OscillatorType,
+  freqStart: number,
+  freqEnd: number | null,
+  startAt: number,
+  dur: number,
+  amp: number,
+): void {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freqStart, startAt);
+  if (freqEnd !== null) osc.frequency.exponentialRampToValueAtTime(freqEnd, startAt + dur * 0.72);
+  gain.gain.setValueAtTime(amp, startAt);
+  gain.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(startAt);
+  osc.stop(startAt + dur + 0.015);
+}
+
 export function playWorldChime(pitch = 660): void {
   const ctx = getCtx();
   if (!ctx) return;
-  const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = "triangle";
-  osc.frequency.setValueAtTime(pitch, now);
-  osc.frequency.exponentialRampToValueAtTime(pitch * 1.26, now + 0.09);
-  gain.gain.setValueAtTime(0.055, now);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + 0.17);
+  scheduleTone(ctx, "triangle", pitch, pitch * 1.26, ctx.currentTime, 0.16, 0.055);
 }
 
 /** Brand-tailored shop doorway bell chime (including iconic 7-Eleven 2-tone door chime!). */
@@ -67,7 +78,7 @@ export function playShopDoorChime(
   const notes = !entering
     ? [987.77, 783.99]
     : shopId === "seven-evelyn"
-      ? [932.33, 698.46, 587.33] // Iconic PH 7-Eleven convenience store door chime!
+      ? [932.33, 698.46, 587.33]
       : shopId === "gym"
         ? [392.0, 523.25, 783.99]
         : shopId === "starsbak"
@@ -75,35 +86,14 @@ export function playShopDoorChime(
           : [783.99, 987.77, 1174.66];
   const spacing = shopId === "seven-evelyn" ? 0.11 : 0.065;
   notes.forEach((freq, idx) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = shopId === "seven-evelyn" ? "sine" : "triangle";
-    const t = now + idx * spacing;
-    osc.frequency.setValueAtTime(freq, t);
-    gain.gain.setValueAtTime(0.06, t);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(t);
-    osc.stop(t + 0.3);
+    scheduleTone(ctx, shopId === "seven-evelyn" ? "sine" : "triangle", freq, null, now + idx * spacing, 0.28, 0.06);
   });
 }
 
 export function playJumpBoing(): void {
   const ctx = getCtx();
   if (!ctx) return;
-  const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = "sine";
-  osc.frequency.setValueAtTime(280, now);
-  osc.frequency.exponentialRampToValueAtTime(580, now + 0.085);
-  gain.gain.setValueAtTime(0.05, now);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + 0.12);
+  scheduleTone(ctx, "sine", 280, 580, ctx.currentTime, 0.11, 0.05);
 }
 
 /** Tactile Wii-Sports-style workout feedback SFX (perfect chime, good pop, punch thump, miss buzz). */
@@ -346,17 +336,7 @@ export function setWorldSoundscape(mode: WorldSoundscape): void {
 export function playBarcodeBeepSfx(): void {
   const ctx = getCtx();
   if (!ctx) return;
-  const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = "square";
-  osc.frequency.setValueAtTime(2420, now);
-  gain.gain.setValueAtTime(0.04, now);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + 0.095);
+  scheduleTone(ctx, "square", 2420, null, ctx.currentTime, 0.085, 0.04);
 }
 
 /** Classic warm metallic microwave "DING!" bell when Busog Meal is piping hot. */
@@ -364,21 +344,8 @@ export function playMicrowaveDingSfx(): void {
   const ctx = getCtx();
   if (!ctx) return;
   const now = ctx.currentTime;
-  for (const [freq, amp] of [
-    [1567.98, 0.07],
-    [3135.96, 0.03],
-  ] as const) {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(freq, now);
-    gain.gain.setValueAtTime(amp, now);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.68);
-  }
+  scheduleTone(ctx, "sine", 1567.98, null, now, 0.65, 0.07);
+  scheduleTone(ctx, "sine", 3135.96, null, now, 0.65, 0.03);
 }
 
 /** Cozy 2-tap crunchy munch SFX when eating Chickenjoy, Siopao, or Busog Meals. */
@@ -456,17 +423,36 @@ export function playVehicleHornSfx(kind: "moto" | "jeep"): void {
     [493.88, 0.39, 0.2],
   ];
   for (const [freq, delay, dur] of notes) {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(freq, now + delay);
-    gain.gain.setValueAtTime(0.065, now + delay);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now + delay);
-    osc.stop(now + delay + dur + 0.02);
+    scheduleTone(ctx, "triangle", freq, null, now + delay, dur, 0.065);
   }
+}
+
+/** Crisp LTO / MMDA traffic enforcer trill whistle SFX when catching a Kamote rider! */
+export function playEnforcerWhistleSfx(): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const lfo = ctx.createOscillator();
+  const lfoGain = ctx.createGain();
+  const gain = ctx.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(2820, now);
+  lfo.type = "sine";
+  lfo.frequency.setValueAtTime(34, now);
+  lfoGain.gain.setValueAtTime(140, now);
+  lfo.connect(lfoGain);
+  lfoGain.connect(osc.frequency);
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.linearRampToValueAtTime(0.042, now + 0.03);
+  gain.gain.setValueAtTime(0.042, now + 0.28);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  lfo.start(now);
+  osc.stop(now + 0.44);
+  lfo.stop(now + 0.44);
 }
 
 /** Releases AudioContext & cached noise buffer when leaving /world to reclaim RAM & audio thread. */

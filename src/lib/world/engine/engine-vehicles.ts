@@ -204,6 +204,7 @@ export function honkActiveVehicle(ctx: EngineContext): void {
     ctx.selfAvatar.chatText = "Pot-pot! Bayan Jeepney!";
   }
   ctx.selfAvatar.chatExpiresAt = Date.now() + 2200;
+  ctx.outdoors.reactToPlayerHorn(to3dX(ctx.selfAvatar.x), to3dZ(ctx.selfAvatar.y));
 }
 
 /** Finds nearest rideable parked motorcycle or live roaming BAYAN Jeepney for the [E] prompt. */

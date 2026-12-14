@@ -12,6 +12,7 @@ import type {
   buildWorldHitboxGrid,
   NearbyInteractable,
 } from "@/lib/world/layout";
+import type { TownNpcsHandles } from "@/lib/world/npc/town-npcs";
 import type {
   MotorcycleModelId,
 } from "@/lib/world/outdoors/street-motorcycles";
@@ -58,7 +59,7 @@ import type {
 export const MAX_TRAIL_PIPS = 28;
 
 export interface World3DHandle {
-  say: (text: string) => void;
+  say: (text: string, fromUserChat?: boolean) => void;
   setKeeperSpeech: (text: string) => void;
   emote: (emote: WorldEmoteId) => void;
   playItemShowcase: (prop: WorldShowcasePropId, anim: WorldShowcaseAnim) => void;
@@ -230,6 +231,7 @@ export interface EngineContext {
   readonly pathTrailInst: THREE.InstancedMesh;
   readonly vfx: ReturnType<typeof createWorldVfxSystem>;
   readonly avatarKit: ReturnType<typeof createAvatarSharedKit>;
+  readonly townNpcs: TownNpcsHandles;
   readonly avatarRigs: Map<string, ThreeAvatarRig>;
   readonly selfAvatar: WorldAvatarState;
 

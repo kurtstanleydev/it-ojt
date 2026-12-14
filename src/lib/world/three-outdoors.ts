@@ -3,10 +3,12 @@ import type {
   BasketballLivePose,
   BasketballShotLaunch,
 } from "@/lib/world/basketball/kuroko-types";
+import type { LabelAnchorData } from "@/lib/world/label-projector";
 import type { JeepneyRouteStop } from "@/lib/world/layout";
 import type {
   JeepneyLiveState,
   RideableBikeEntry,
+  TrafficDramaEvent,
 } from "@/lib/world/outdoors/vehicle-traffic";
 import { buildCoastalLandmarks } from "@/lib/world/outdoors/coastal-landmarks";
 import { buildInstancedFoliage } from "@/lib/world/outdoors/foliage-instanced";
@@ -51,7 +53,9 @@ export interface ThreeOutdoorsHandles {
     playerX3d: number,
     playerZ3d: number,
     ignorePlayerYield?: boolean,
-  ) => JeepneyRouteStop | null;
+  ) => { arrivedStop: JeepneyRouteStop | null; drama: TrafficDramaEvent | null };
+  appendTrafficLabels: (out: LabelAnchorData[], nowMs: number) => void;
+  reactToPlayerHorn: (playerX3d: number, playerZ3d: number) => void;
 }
 
 export function buildThreeIslandOutdoors(
@@ -126,8 +130,8 @@ export function buildThreeIslandOutdoors(
     playerX3d: number,
     playerZ3d: number,
     ignorePlayerYield = false,
-  ): JeepneyRouteStop | null {
-    const arrivedStop = districts.animate(
+  ): { arrivedStop: JeepneyRouteStop | null; drama: TrafficDramaEvent | null } {
+    const trafficRes = districts.animate(
       nowSec,
       dt,
       activeQuality,
@@ -161,7 +165,7 @@ export function buildThreeIslandOutdoors(
 
     atmosphere.animate(nowSec, dt, isNight, activeQuality, reducedMotion);
     street.animate(nowSec, reducedMotion);
-    return arrivedStop;
+    return trafficRes;
   }
 
   return {
@@ -185,5 +189,7 @@ export function buildThreeIslandOutdoors(
     setQuality,
     applySky,
     animate,
+    appendTrafficLabels: districts.appendTrafficLabels,
+    reactToPlayerHorn: districts.reactToPlayerHorn,
   };
 }

@@ -195,7 +195,7 @@ export function useWorldActions(options: UseWorldActionsOptions) {
     event.preventDefault();
     const cleaned = chatDraft.trim();
     if (!cleaned) return;
-    canvasHandleRef.current?.say(cleaned);
+    canvasHandleRef.current?.say(cleaned, true);
     broadcastChat(cleaned);
     logSelf("chat", cleaned);
     if (soundscape !== "off") playWorldChime(740);

@@ -381,7 +381,7 @@ export function stepAvatarsAndAmbient(
     }
 
     outdoors.syncBasketballMode(ctx.activeBasketballPose);
-    const arrivedStop = outdoors.animate(
+    const { arrivedStop, drama } = outdoors.animate(
       nowSec,
       dt,
       ctx.currentSky.isNight,
@@ -392,6 +392,11 @@ export function stepAvatarsAndAmbient(
     );
     if (arrivedStop) {
       handleJeepneyArrival(ctx, arrivedStop);
+    }
+    ctx.townNpcs.animate(nowSec, dt, wallNowMs, reducedMotion, drama);
+    if (!ctx.activeBasketballPose?.active) {
+      ctx.townNpcs.appendLabels(labelAnchorsScratch, wallNowMs, playerWorldX, playerWorldZ);
+      outdoors.appendTrafficLabels(labelAnchorsScratch, wallNowMs);
     }
   }
 

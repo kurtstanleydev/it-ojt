@@ -166,7 +166,9 @@ export function stepSimulation(
         if (pending) {
           if (pending.kind === "bike") mountMotorcycle(ctx, pending.id);
           else if (pending.kind === "jeepney") boardJeepney(ctx, "cruise");
-          else if (pending.kind === "zone" && pending.id === "lounge") sitOnLounge(ctx);
+          else if (pending.kind === "npc") {
+            ctx.townNpcs.talkToNpc(pending.id, selfAvatar.x, selfAvatar.y, ctx.currentSky.phase);
+          } else if (pending.kind === "zone" && pending.id === "lounge") sitOnLounge(ctx);
           else ctx.state.onInteract(pending);
         }
       } else if (dist > 1e-4) {
@@ -425,10 +427,14 @@ export function stepSimulation(
       ctx.state.memberById,
     );
     const vehicleNearest = findNearestVehicleInteractable(ctx);
-    const nearest =
-      vehicleNearest && (!stationNearest || vehicleNearest.dist < stationNearest.dist)
-        ? vehicleNearest
-        : stationNearest;
+    const npcNearest = ctx.townNpcs.findNearestNpc(selfAvatar.x, selfAvatar.y);
+    let nearest = stationNearest;
+    if (vehicleNearest && (!nearest || vehicleNearest.dist < nearest.dist)) {
+      nearest = vehicleNearest;
+    }
+    if (npcNearest && (!nearest || npcNearest.dist < nearest.dist)) {
+      nearest = npcNearest;
+    }
     ctx.currentNearby = nearest;
     const nearbyKey = nearest ? `${nearest.kind}:${nearest.id}` : "";
     if (nearbyKey !== ctx.lastNearbyKey) {

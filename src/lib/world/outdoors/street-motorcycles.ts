@@ -2,6 +2,7 @@ import type * as THREE from "three";
 import { buildModelSculptedBody } from "@/lib/world/outdoors/motorcycle-profiles";
 import {
   createBikeBadgeTexture,
+  createKamoteMotorcycleSpec,
   createPhPlateTexture,
   createRiderVestTexture,
   createShowcaseMotorcycleSpec,
@@ -13,6 +14,7 @@ import {
 } from "@/lib/world/outdoors/motorcycle-specs";
 
 export {
+  createKamoteMotorcycleSpec,
   createShowcaseMotorcycleSpec,
   generateRandomMotorcycleFleet,
   MOTORCYCLE_MODEL_SPECS,
@@ -282,6 +284,7 @@ export function buildMotorcycleMesh(
 
   if (includeRider) {
     const riderGroup = new three.Group();
+    const isKamote = spec.rider === "kamote";
     const vestColor =
       spec.rider === "move-it"
         ? "#DC2626"
@@ -289,7 +292,9 @@ export function buildMotorcycleMesh(
           ? "#1D4ED8"
           : spec.rider === "angkas"
             ? "#00A8E8"
-            : "#334155";
+            : isKamote
+              ? "#F59E0B"
+              : "#334155";
     const helmetColor =
       spec.rider === "move-it"
         ? "#DC2626"
@@ -297,14 +302,16 @@ export function buildMotorcycleMesh(
           ? "#FACC15"
           : spec.rider === "angkas"
             ? "#00A8E8"
-            : "#1E293B";
+            : isKamote
+              ? "#E6B89C"
+              : "#1E293B";
 
     const vestMat = new three.MeshLambertMaterial({ color: vestColor });
-    const jeansMat = new three.MeshLambertMaterial({ color: "#1E293B" });
+    const jeansMat = new three.MeshLambertMaterial({ color: isKamote ? "#475569" : "#1E293B" });
     const helmetMat = new three.MeshStandardMaterial({
       color: helmetColor,
-      roughness: 0.22,
-      metalness: 0.25,
+      roughness: isKamote ? 0.72 : 0.22,
+      metalness: isKamote ? 0.05 : 0.25,
     });
 
     for (const lx of [-0.19, 0.19]) {
@@ -329,7 +336,7 @@ export function buildMotorcycleMesh(
           ];
     const torso = new three.Mesh(new three.BoxGeometry(0.38, 0.48, 0.24), torsoMats);
     torso.position.set(0, info.seatY + 0.3, info.seatZ + (isSport ? 0.08 : 0));
-    torso.rotation.x = isSport ? 0.56 : 0.16;
+    torso.rotation.x = isSport ? 0.56 : isKamote ? 0.34 : 0.16;
     torso.castShadow = true;
     riderGroup.add(torso);
 
@@ -340,14 +347,32 @@ export function buildMotorcycleMesh(
       riderGroup.add(arm);
     }
 
-    const helmet = new three.Mesh(new three.SphereGeometry(0.18, 12, 10), helmetMat);
-    helmet.position.set(0, info.seatY + (isSport ? 0.62 : 0.72), info.seatZ + (isSport ? 0.24 : 0.06));
+    const headY = info.seatY + (isSport ? 0.62 : 0.72);
+    const headZ = info.seatZ + (isSport ? 0.24 : 0.06);
+    const helmet = new three.Mesh(new three.SphereGeometry(isKamote ? 0.16 : 0.18, 12, 10), helmetMat);
+    helmet.position.set(0, headY, headZ);
     helmet.castShadow = true;
     riderGroup.add(helmet);
 
-    const visor = new three.Mesh(new three.BoxGeometry(0.26, 0.095, 0.12), darkMat);
-    visor.position.set(0, info.seatY + (isSport ? 0.62 : 0.72), info.seatZ + (isSport ? 0.36 : 0.18));
-    riderGroup.add(visor);
+    if (isKamote) {
+      // Iconic no-helmet Kamote backwards red cap!
+      const capCrown = new three.Mesh(
+        new three.SphereGeometry(0.168, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.52),
+        new three.MeshLambertMaterial({ color: "#DC2626" }),
+      );
+      capCrown.position.set(0, headY + 0.02, headZ);
+      riderGroup.add(capCrown);
+      const capBrim = new three.Mesh(
+        new three.BoxGeometry(0.18, 0.03, 0.14),
+        new three.MeshLambertMaterial({ color: "#DC2626" }),
+      );
+      capBrim.position.set(0, headY + 0.04, headZ - 0.16);
+      riderGroup.add(capBrim);
+    } else {
+      const visor = new three.Mesh(new three.BoxGeometry(0.26, 0.095, 0.12), darkMat);
+      visor.position.set(0, headY, headZ + 0.12);
+      riderGroup.add(visor);
+    }
 
     bodyPivot.add(riderGroup);
   }

@@ -87,6 +87,7 @@ import {
   ROAD_LANES,
   SEVEN_EVELYN_INTERIOR_BOUNDS,
   SHOP_CENTERS,
+  SHOP_EXTERIOR_SCALES,
   SHOP_INTERIOR_BOUNDS,
   SHOP_INTERIOR_WORLD_BOUNDS,
   STARSBAK_INTERIOR_BOUNDS,
@@ -102,14 +103,24 @@ import {
   WORLD_WIDTH,
   WORLD_ZONES,
 } from "@/lib/world/layout";
+import {
+  generateNpcReplyToMessage,
+  NPC_CONVERSATION_SCRIPTS,
+  TOWN_NPC_SPECS,
+} from "@/lib/world/npc/town-npc-dialogs";
 import { WorldPathfinder } from "@/lib/world/pathfinding";
 import { getSkyPalette, resolveSkyPhaseFromHour } from "@/lib/world/sky";
 import { getRimLightParams } from "@/lib/world/three-graphics";
 import {
+  createKamoteMotorcycleSpec,
   generateRandomMotorcycleFleet,
   MOTORCYCLE_MODEL_SPECS,
 } from "@/lib/world/outdoors/street-motorcycles";
 import { getIntersectionSignalPhase } from "@/lib/world/outdoors/street-traffic-signs";
+import {
+  KAMOTE_RED_LIGHT_TAUNTS,
+  pickConflictScript,
+} from "@/lib/world/outdoors/traffic-conflicts";
 import {
   buildRoadLoopPath,
   INNER_DISTRICT_CW_LOOP,
@@ -1076,5 +1087,62 @@ describe("world Manila sky phases", () => {
     expect(riders.has("move-it")).toBe(true);
     expect(riders.has("joyride")).toBe(true);
     expect(riders.has("angkas")).toBe(true);
+  });
+
+  it("validates widened shops, living town NPCs, wide dialogs, contextual replies, and kamote street conflicts", () => {
+    const desks = buildDeskSlots([makeMember("u1", 120)]);
+    const grid = buildWorldHitboxGrid(desks);
+
+    // 1. All 4 widened flagship shops have explicit proportional exterior scales (> 1.2x width)
+    for (const shopId of ["gym", "seven-evelyn", "jabili", "starsbak"] as const) {
+      expect(SHOP_EXTERIOR_SCALES[shopId].x).toBeGreaterThanOrEqual(1.24);
+      expect(SHOP_EXTERIOR_SCALES[shopId].z).toBeGreaterThanOrEqual(1.24);
+    }
+
+    // 2. All 8 outdoor town NPCs spawn clear of hitboxes and carry rich ambient + greeting dialog banks
+    expect(TOWN_NPC_SPECS).toHaveLength(8);
+    const npcIds = new Set(TOWN_NPC_SPECS.map((n) => n.id));
+    for (const npc of TOWN_NPC_SPECS) {
+      expect(
+        grid.overlapsCircle(npc.homeWx, npc.homeWy, AVATAR_RADIUS),
+        `Town NPC ${npc.id} (${npc.homeWx},${npc.homeWy}) overlaps collider`,
+      ).toBe(false);
+      expect(npc.ambientLines.length).toBeGreaterThanOrEqual(6);
+      expect(npc.greetLines.length).toBeGreaterThanOrEqual(3);
+    }
+
+    // 3. Every multi-turn NPC-to-NPC conversation references two distinct valid NPCs
+    expect(NPC_CONVERSATION_SCRIPTS.length).toBeGreaterThanOrEqual(8);
+    for (const sc of NPC_CONVERSATION_SCRIPTS) {
+      expect(npcIds.has(sc.speakerA)).toBe(true);
+      expect(npcIds.has(sc.speakerB)).toBe(true);
+      expect(sc.speakerA).not.toBe(sc.speakerB);
+      expect(sc.lineA.length).toBeGreaterThan(8);
+      expect(sc.lineB.length).toBeGreaterThan(8);
+    }
+
+    // 4. Contextual player chat replies respond meaningfully across topics (kamote, jeep, jabili, coffee, court, fallback)
+    const kamoteReply = generateNpcReplyToMessage("Officer Marco", "enforcer-marco", "may kamote rider na naman!", "day", 1);
+    expect(kamoteReply.text.toLowerCase()).toMatch(/kamote|counterflow|helmet|intersection/);
+    const jeepReply = generateNpcReplyToMessage("Kuya Bong", "barker-bong", "saan yung bayan jeep?", "day", 2);
+    expect(jeepReply.text.toLowerCase()).toMatch(/jeep|bayan|ring|manong/);
+    const foodReply = generateNpcReplyToMessage("Tricia", "tricia-jabili", "gutom na ako chickenjoy tayo", "day", 3);
+    expect(foodReply.text.toLowerCase()).toMatch(/jabili|chickenjoy|gravy|busog/);
+    const fallbackReply = generateNpcReplyToMessage("Ate Lorna", "ate-lorna", "random thoughts today", "uwian", 4);
+    expect(fallbackReply.text.length).toBeGreaterThan(10);
+
+    // 5. Kamote motorcycle specs & all 3 street conflict categories return valid lines
+    const k0 = createKamoteMotorcycleSpec(0);
+    const k1 = createKamoteMotorcycleSpec(1);
+    expect(k0.rider).toBe("kamote");
+    expect(k1.rider).toBe("kamote");
+    expect(KAMOTE_RED_LIGHT_TAUNTS.length).toBeGreaterThanOrEqual(4);
+    for (const kind of ["enforcer-bust", "jeep-clash", "rider-clash"] as const) {
+      const sc = pickConflictScript(kind, 2);
+      expect(sc.kind).toBe(kind);
+      expect(sc.initiatorLine.length).toBeGreaterThan(8);
+      expect(sc.kamoteReply.length).toBeGreaterThan(8);
+      expect(sc.bystanderComment.length).toBeGreaterThan(8);
+    }
   });
 });
