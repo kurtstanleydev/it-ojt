@@ -1,7 +1,7 @@
 import type * as THREE from "three";
-import { CAMPFIRE_POS, WISHING_POND_POS } from "@/lib/world/layout";
+import { WISHING_POND_POS } from "@/lib/world/layout";
+import { buildCampfireHangout } from "@/lib/world/outdoors/terrain-campfire";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
-import { createSoftRadialTexture } from "@/lib/world/three-textures";
 import type { HitProxyKit } from "@/lib/world/three-utils";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 
@@ -22,7 +22,7 @@ export interface TerrainHangoutsHandles {
 /**
  * Builds the outdoor interactive hangout landmarks:
  * - Baroque Wishing Pond Fountain with lotus pads, animated jumping koi, splash ring & droplets
- * - South Park Campfire Hangout with ember bed, 3-layer flames, rising sparks, stump seats & glow pool
+ * - Cozy South Park Campfire Hangout (delegated to terrain-campfire.ts)
  */
 export function buildTerrainHangouts(
   three: typeof THREE,
@@ -33,7 +33,7 @@ export function buildTerrainHangouts(
 ): TerrainHangoutsHandles {
   const interactables: THREE.Object3D[] = [];
 
-  // 7. Baroque Wishing Pond Fountain + Multi-Petal Lotus + Animated Swimming Koi Fish!
+  // 1. Baroque Wishing Pond Fountain + Multi-Petal Lotus + Animated Swimming Koi Fish
   const pondGroup = new three.Group();
   const pondX = to3dX(WISHING_POND_POS.x);
   const pondZ = to3dZ(WISHING_POND_POS.y);
@@ -165,123 +165,15 @@ export function buildTerrainHangouts(
   parent.add(pondProxy);
   interactables.push(pondProxy);
 
-  // 8. South Park Campfire Hangout (Ember Bed + 3-Layer Flames + Rising Sparks + Stump Seats!)
-  const campGroup = new three.Group();
-  const campX = to3dX(CAMPFIRE_POS.x);
-  const campZ = to3dZ(CAMPFIRE_POS.y);
-  campGroup.position.set(campX, 0, campZ);
-
-  const pitRockInst = new three.InstancedMesh(
-    new three.DodecahedronGeometry(0.21, 0),
-    new three.MeshLambertMaterial({ color: "#94A3B8" }),
-    10,
-  );
-  for (let i = 0; i < 10; i += 1) {
-    const a = (Math.PI * 2 * i) / 10;
-    dummy.position.set(Math.cos(a) * 0.66, 0.11, Math.sin(a) * 0.66);
-    dummy.rotation.set(i * 0.5, i * 0.8, 0);
-    dummy.scale.setScalar(1);
-    dummy.updateMatrix();
-    pitRockInst.setMatrixAt(i, dummy.matrix);
-  }
-  pitRockInst.instanceMatrix.needsUpdate = true;
-  campGroup.add(pitRockInst);
-  const emberBed = new three.Mesh(
-    new three.CylinderGeometry(0.52, 0.56, 0.08, 12),
-    new three.MeshBasicMaterial({ color: "#EA580C" }),
-  );
-  emberBed.position.y = 0.05;
-  campGroup.add(emberBed);
-
-  const logMat = new three.MeshLambertMaterial({ color: "#7C4D2B" });
-  const stumpTopMat = new three.MeshLambertMaterial({ color: "#E6C79C" });
-  const fireLogGeo = new three.CylinderGeometry(0.105, 0.115, 1.12, 8);
-  for (let l = 0; l < 3; l += 1) {
-    const log = new three.Mesh(fireLogGeo, logMat);
-    log.rotation.z = Math.PI / 2;
-    log.rotation.y = (Math.PI * l) / 3 + 0.25;
-    log.position.y = 0.15;
-    campGroup.add(log);
-  }
-  const campfireFlames: THREE.Mesh[] = [];
-  for (const f of [
-    { color: "#EF4444", r: 0.36, h: 0.84, y: 0.48 },
-    { color: "#F97316", r: 0.26, h: 0.68, y: 0.44 },
-    { color: "#FEF08A", r: 0.16, h: 0.46, y: 0.38 },
-  ]) {
-    const flame = new three.Mesh(
-      new three.ConeGeometry(f.r, f.h, 8),
-      new three.MeshBasicMaterial({ color: f.color }),
-    );
-    flame.position.y = f.y;
-    campGroup.add(flame);
-    campfireFlames.push(flame);
-  }
-
-  const sparkInst = new three.InstancedMesh(
-    new three.SphereGeometry(0.042, 5, 5),
-    new three.MeshBasicMaterial({ color: "#FEF08A" }),
-    6,
-  );
-  campGroup.add(sparkInst);
-
-  const logBench = new three.Mesh(new three.CylinderGeometry(0.24, 0.24, 1.95, 12), logMat);
-  logBench.rotation.z = Math.PI / 2;
-  logBench.position.set(0, 0.24, -1.62);
-  logBench.castShadow = true;
-  campGroup.add(logBench);
-  for (const sx of [-1.55, 1.55]) {
-    const stump = new three.Mesh(
-      new three.CylinderGeometry(0.28, 0.34, 0.42, 10),
-      [logMat, stumpTopMat, logMat],
-    );
-    stump.position.set(sx, 0.21, -0.35);
-    stump.castShadow = true;
-    campGroup.add(stump);
-  }
-  parent.add(campGroup);
-
-  const campfireLight = new three.PointLight("#FF9E44", 1.6, 15, 1.3);
-  campfireLight.position.set(campX, 1.0, campZ);
-  parent.add(campfireLight);
-
-  const campGlowTex = createSoftRadialTexture(
-    three,
-    "rgba(255, 158, 68, 0.55)",
-    "rgba(255, 158, 68, 0)",
-  );
-  const campGlowMat = new three.MeshBasicMaterial({
-    map: campGlowTex,
-    transparent: true,
-    opacity: 0.35,
-    blending: three.AdditiveBlending,
-    depthWrite: false,
-  });
-  const campGlowPool = new three.Mesh(new three.PlaneGeometry(5.2, 5.2), campGlowMat);
-  campGlowPool.rotation.x = -Math.PI / 2;
-  campGlowPool.position.set(campX, 0.028, campZ);
-  balancedGroup.add(campGlowPool);
-
-  const campProxy = proxyKit.create(
-    "interactKind",
-    "zone",
-    "interactId",
-    "campfire",
-    2.8,
-    1.4,
-    3.0,
-    campX,
-    0.7,
-    campZ - 0.35,
-  );
-  parent.add(campProxy);
-  interactables.push(campProxy);
+  // 2. Cozy South Park Campfire Hangout
+  const camp = buildCampfireHangout(three, parent, balancedGroup, dummy, proxyKit);
+  interactables.push(...camp.interactables);
 
   let splashAge = 2;
 
   function setQuality(quality: WorldGraphicsQuality) {
     koiGroup.visible = quality !== "eco";
-    sparkInst.visible = quality !== "eco";
+    camp.setQuality(quality);
   }
 
   function animate(
@@ -291,20 +183,7 @@ export function buildTerrainHangouts(
     quality: WorldGraphicsQuality,
     reducedMotion: boolean,
   ) {
-    const fireFlicker = Math.sin(nowSec * 9.5) * 0.25 + Math.sin(nowSec * 15.2) * 0.1;
-    campfireLight.intensity = (isNight ? 2.5 : 1.15) + fireFlicker;
-    campGlowMat.opacity = (isNight ? 0.55 : 0.2) + fireFlicker * 0.08;
-    for (let idx = 0; idx < campfireFlames.length; idx += 1) {
-      const fl = campfireFlames[idx];
-      if (!fl) continue;
-      const sway = Math.sin(nowSec * (7 + idx * 2.6) + idx) * 0.08;
-      fl.scale.set(
-        1 + Math.sin(nowSec * (6 + idx * 2) + idx) * 0.08,
-        1 + Math.sin(nowSec * (8.5 + idx * 3) + idx) * 0.18,
-        1 + Math.cos(nowSec * (6 + idx * 2) + idx) * 0.08,
-      );
-      fl.rotation.z = sway;
-    }
+    camp.animate(nowSec, isNight, quality, reducedMotion);
 
     if (!reducedMotion) {
       if (quality !== "eco") {
@@ -313,24 +192,12 @@ export function buildTerrainHangouts(
           if (!fish) continue;
           const ang = nowSec * (0.62 + idx * 0.18) + idx * Math.PI;
           const r = 0.88 + idx * 0.16;
-          // Playful periodic koi jump arc!
           const jumpPhase = (nowSec * 0.22 + idx * 0.5) % 1;
           const leap = jumpPhase < 0.14 ? Math.sin((jumpPhase / 0.14) * Math.PI) * 0.34 : 0;
           fish.position.set(Math.cos(ang) * r, 0.2 + leap, Math.sin(ang) * r);
           fish.rotation.y = -ang + Math.sin(nowSec * 9 + idx) * 0.1;
           fish.rotation.x = leap > 0.01 ? -Math.cos((jumpPhase / 0.14) * Math.PI) * 0.55 : 0;
         }
-
-        for (let s = 0; s < 6; s += 1) {
-          const ph = (nowSec * 0.72 + s / 6) % 1;
-          const sa = s * 1.9 + nowSec * 1.4;
-          dummy.position.set(Math.cos(sa) * 0.28 * ph, 0.52 + ph * 1.35, Math.sin(sa) * 0.28 * ph);
-          dummy.rotation.set(0, 0, 0);
-          dummy.scale.setScalar(Math.max(0.05, 1 - ph));
-          dummy.updateMatrix();
-          sparkInst.setMatrixAt(s, dummy.matrix);
-        }
-        sparkInst.instanceMatrix.needsUpdate = true;
       }
 
       dropInst.visible = quality !== "eco";
@@ -340,11 +207,7 @@ export function buildTerrainHangouts(
           const angle = (Math.PI * 2 * d) / 8;
           const rad = phase * 0.64;
           const arcY = 1.18 + Math.sin(phase * Math.PI) * 0.36 - phase * 0.9;
-          dummy.position.set(
-            Math.cos(angle) * rad,
-            Math.max(0.22, arcY),
-            Math.sin(angle) * rad,
-          );
+          dummy.position.set(Math.cos(angle) * rad, Math.max(0.22, arcY), Math.sin(angle) * rad);
           dummy.rotation.set(0, 0, 0);
           dummy.scale.setScalar(1 - phase * 0.35);
           dummy.updateMatrix();
@@ -365,7 +228,7 @@ export function buildTerrainHangouts(
   }
 
   return {
-    campfireLight,
+    campfireLight: camp.campfireLight,
     interactables,
     triggerPondSplash: () => {
       splashAge = 0;

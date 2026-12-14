@@ -106,13 +106,20 @@ export const CAMPFIRE_POS = { x: 1600, y: 1525 } as const;
 export const CAMPFIRE_SEAT = { x: 1600, y: 1460 } as const;
 export const CAMPFIRE_UNSEAT = { x: 1600, y: 1420 } as const;
 export const JEEPNEY_TERMINAL_POS = { x: 1180, y: 1280 } as const;
-export const BASKETBALL_COURT_POS = { x: 2020, y: 1236 } as const;
-export const BASKETBALL_HOOP_POS = { x: 2020, y: 1116 } as const;
+export const BASKETBALL_COURT_POS = { x: 2020, y: 1244 } as const;
+export const BASKETBALL_HOOP_POS = { x: 2020, y: 1106 } as const;
 export const SHOP_CENTERS = {
-  gym: { x: 370, y: 380 },
-  "seven-evelyn": { x: 2830, y: 380 },
-  jabili: { x: 600, y: 1280 },
-  starsbak: { x: 2600, y: 1280 },
+  gym: { x: 400, y: 405 },
+  "seven-evelyn": { x: 2800, y: 405 },
+  jabili: { x: 604, y: 1272 },
+  starsbak: { x: 2600, y: 1272 },
+} as const;
+
+export const SHOP_EXTERIOR_SCALES = {
+  gym: { x: 1.32, y: 1.14, z: 1.28 },
+  "seven-evelyn": { x: 1.32, y: 1.14, z: 1.28 },
+  jabili: { x: 1.24, y: 1.14, z: 1.24 },
+  starsbak: { x: 1.24, y: 1.14, z: 1.24 },
 } as const;
 
 // Two-Lane Right-Hand-Traffic Asphalt Ring Road & Inner Connector Coordinates
@@ -169,7 +176,7 @@ export const MOTO_BAY_STALLS: ReadonlyArray<{
   { id: "bike-nmax", model: "nmax", wx: 1248, wy: 1455, rotY: 0, bayLabel: "Bayan Moto Bay" },
   { id: "bike-sport", model: "sportsbike", wx: 1316, wy: 1455, rotY: 0, bayLabel: "Bayan Moto Bay" },
   { id: "bike-staff-click", model: "click160", wx: 856, wy: 595, rotY: 0, bayLabel: "Staff Parking" },
-  { id: "bike-sev-aerox", model: "aerox", wx: 2700, wy: 605, rotY: 0, bayLabel: "Seven Evelyn Curb" },
+  { id: "bike-sev-aerox", model: "aerox", wx: 2642, wy: 625, rotY: 0, bayLabel: "Seven Evelyn Curb" },
 ];
 
 export interface JeepneyRouteStop {

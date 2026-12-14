@@ -1,8 +1,94 @@
 import type * as THREE from "three";
 import type { BasketballLivePose } from "@/lib/world/basketball/kuroko-types";
 import { buildBasketballBotRig } from "@/lib/world/outdoors/district-basketball-bot";
+import { makeCanvasTexture } from "@/lib/world/three-textures";
 
 const MAX_BALL_TRAIL = 14;
+
+/** Procedural NBA Streetball half-court acrylic deck texture aligned with kuroko-styles.ts. */
+export function createCourtTexture(
+  three: typeof THREE,
+  anisotropy: number,
+): THREE.CanvasTexture {
+  return makeCanvasTexture(
+    three,
+    512,
+    512,
+    (ctx) => {
+      ctx.fillStyle = "#18212F";
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.fillStyle = "#1F6878";
+      ctx.fillRect(24, 22, 464, 468);
+      ctx.fillStyle = "rgba(255,255,255,0.036)";
+      for (let x = 24; x < 488; x += 29) ctx.fillRect(x, 22, 14, 468);
+      ctx.fillStyle = "#D45735";
+      ctx.fillRect(168, 22, 176, 200);
+      ctx.fillStyle = "rgba(15,23,42,0.22)";
+      ctx.beginPath();
+      ctx.arc(256, 222, 68, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#F8FAFC";
+      ctx.lineWidth = 7;
+      ctx.strokeRect(24, 22, 464, 468);
+      ctx.strokeRect(168, 22, 176, 200);
+      for (const ty of [82, 118, 154, 190]) {
+        ctx.beginPath();
+        ctx.moveTo(156, ty);
+        ctx.lineTo(168, ty);
+        ctx.moveTo(344, ty);
+        ctx.lineTo(356, ty);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(256, 222, 72, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(62, 22);
+      ctx.lineTo(62, 152);
+      ctx.arc(256, 144, 194, Math.PI - 0.04, 0.04, true);
+      ctx.lineTo(450, 22);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(256, 64, 42, 0, Math.PI);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(256, 490, 74, Math.PI, Math.PI * 2);
+      ctx.stroke();
+    },
+    { anisotropy },
+  );
+}
+
+/** Procedural pebbled NBA leather basketball texture with crisp black seams. */
+export function createBasketballTexture(three: typeof THREE): THREE.CanvasTexture {
+  return makeCanvasTexture(three, 256, 128, (ctx) => {
+    ctx.fillStyle = "#EA580C";
+    ctx.fillRect(0, 0, 256, 128);
+    ctx.fillStyle = "rgba(124,45,18,0.22)";
+    for (let y = 4; y < 128; y += 8) {
+      for (let x = 4; x < 256; x += 8) ctx.fillRect(x, y, 2, 2);
+    }
+    ctx.strokeStyle = "#111827";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, 64);
+    ctx.lineTo(256, 64);
+    ctx.moveTo(64, 0);
+    ctx.lineTo(64, 128);
+    ctx.moveTo(192, 0);
+    ctx.lineTo(192, 128);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 64, 46, -Math.PI * 0.45, Math.PI * 0.45);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(128, 64, 46, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(256, 64, 46, Math.PI * 0.55, Math.PI * 1.45);
+    ctx.stroke();
+  });
+}
 
 interface TrailSample {
   x: number;
@@ -132,12 +218,12 @@ export function buildBasketballCourtFx(
     depthWrite: false,
   });
   const clearArcRing = new three.Mesh(
-    new three.RingGeometry(1.98, 2.1, 44, 1, 0, Math.PI),
+    new three.RingGeometry(2.58, 2.72, 48, 1, 0, Math.PI),
     clearArcMat,
   );
   clearArcRing.rotation.x = -Math.PI / 2;
   clearArcRing.rotation.z = Math.PI;
-  clearArcRing.position.set(courtX, 0.043, courtZ - 1.37);
+  clearArcRing.position.set(courtX, 0.043, courtZ - 1.72);
   clearArcRing.visible = false;
   parent.add(clearArcRing);
 

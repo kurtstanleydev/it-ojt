@@ -8,7 +8,7 @@ import {
   addStorefrontBay,
   type ShopBuildContext,
 } from "@/lib/world/exteriors/shop-exterior-kit";
-import { SHOP_CENTERS } from "@/lib/world/layout";
+import { SHOP_CENTERS, SHOP_EXTERIOR_SCALES } from "@/lib/world/layout";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import { createShopSignTexture } from "@/lib/world/three-textures";
 import { makeFrontSignBox } from "@/lib/world/three-utils";
@@ -34,8 +34,18 @@ export function buildSevenEvelynExterior(ctx: ShopBuildContext): void {
 
   const sevX = to3dX(SHOP_CENTERS["seven-evelyn"].x);
   const sevZ = to3dZ(SHOP_CENTERS["seven-evelyn"].y);
+  const sc = SHOP_EXTERIOR_SCALES["seven-evelyn"];
   const seven = new three.Group();
   seven.position.set(sevX, 0, sevZ);
+  seven.scale.set(sc.x, sc.y, sc.z);
+  const sevBal = new three.Group();
+  sevBal.position.set(sevX, 0, sevZ);
+  sevBal.scale.set(sc.x, sc.y, sc.z);
+  balancedDetailGroup.add(sevBal);
+  const sevHigh = new three.Group();
+  sevHigh.position.set(sevX, 0, sevZ);
+  sevHigh.scale.set(sc.x, sc.y, sc.z);
+  highDetailGroup.add(sevHigh);
 
   const sevConcreteMat = new three.MeshLambertMaterial({ color: "#E2E8F0" });
   const sevKickMat = new three.MeshLambertMaterial({ color: "#475569" });
@@ -102,8 +112,8 @@ export function buildSevenEvelynExterior(ctx: ShopBuildContext): void {
   const ledMat = new three.MeshBasicMaterial({ color: "#F0FDFF" });
   for (const lz of [2.36, 2.6]) {
     const strip = new three.Mesh(new three.BoxGeometry(5.6, 0.045, 0.075), ledMat);
-    strip.position.set(sevX, 2.69, sevZ + lz);
-    highDetailGroup.add(strip);
+    strip.position.set(0, 2.69, lz);
+    sevHigh.add(strip);
   }
 
   // Panoramic Storefront Glass with Bright Stocked Aisles, Chillers & PH Promo Decals!
@@ -221,16 +231,16 @@ export function buildSevenEvelynExterior(ctx: ShopBuildContext): void {
     bol.castShadow = true;
     seven.add(bol);
     const st = new three.Mesh(bolStripeGeo, kit.whiteMat);
-    st.position.set(sevX + bx, 0.56, sevZ + 2.88);
-    highDetailGroup.add(st);
+    st.position.set(bx, 0.56, 2.88);
+    sevHigh.add(st);
   }
 
   // Rooftop Commercial AC Split Units & Vent Box (Balanced/High)
   for (const rx of [-1.6, 1.4]) {
     const ac = new three.Mesh(new three.BoxGeometry(0.95, 0.52, 0.78), sevConcreteMat);
-    ac.position.set(sevX + rx, 4.24, sevZ - 0.8);
+    ac.position.set(rx, 4.24, -0.8);
     ac.castShadow = true;
-    balancedDetailGroup.add(ac);
+    sevBal.add(ac);
   }
 
   addBush(three, seven, kit, 3.05, 1.9, sevOrangeMat);
@@ -242,12 +252,12 @@ export function buildSevenEvelynExterior(ctx: ShopBuildContext): void {
     "zone",
     "interactId",
     "seven-evelyn",
-    6.4,
-    4.9,
-    5.4,
+    6.4 * sc.x,
+    4.9 * sc.y,
+    5.4 * sc.z,
     sevX,
-    2.45,
-    sevZ + 0.3,
+    2.45 * sc.y,
+    sevZ + 0.3 * sc.z,
   );
   parent.add(sevProxy);
   interactables.push(sevProxy);

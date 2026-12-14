@@ -4,7 +4,7 @@ import {
   addStorefrontBay,
   type ShopBuildContext,
 } from "@/lib/world/exteriors/shop-exterior-kit";
-import { SHOP_CENTERS } from "@/lib/world/layout";
+import { SHOP_CENTERS, SHOP_EXTERIOR_SCALES } from "@/lib/world/layout";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import {
   createCircularEmblemTexture,
@@ -33,8 +33,14 @@ export function buildMobyGymExterior(ctx: ShopBuildContext): void {
 
   const gymX = to3dX(SHOP_CENTERS.gym.x);
   const gymZ = to3dZ(SHOP_CENTERS.gym.y);
+  const sc = SHOP_EXTERIOR_SCALES.gym;
   const gym = new three.Group();
   gym.position.set(gymX, 0, gymZ);
+  gym.scale.set(sc.x, sc.y, sc.z);
+  const gymHigh = new three.Group();
+  gymHigh.position.set(gymX, 0, gymZ);
+  gymHigh.scale.set(sc.x, sc.y, sc.z);
+  highDetailGroup.add(gymHigh);
 
   const gymRoofMat = new three.MeshLambertMaterial({ color: "#1A2230" });
   const gymConcreteMat = new three.MeshLambertMaterial({ color: "#CBD5E1" });
@@ -219,22 +225,22 @@ export function buildMobyGymExterior(ctx: ShopBuildContext): void {
   gym.add(pullBar);
 
   const bagChain = new three.Mesh(new three.CylinderGeometry(0.015, 0.015, 0.36, 6), kit.chromeMat);
-  bagChain.position.set(gymX + 1.95, 1.72, gymZ + 2.74);
-  highDetailGroup.add(bagChain);
+  bagChain.position.set(1.95, 1.72, 2.74);
+  gymHigh.add(bagChain);
   const punchBag = new three.Mesh(
     new three.CapsuleGeometry(0.16, 0.62, 6, 10),
     new three.MeshLambertMaterial({ color: "#DC2626" }),
   );
-  punchBag.position.set(gymX + 1.95, 1.18, gymZ + 2.74);
+  punchBag.position.set(1.95, 1.18, 2.74);
   punchBag.castShadow = true;
-  highDetailGroup.add(punchBag);
+  gymHigh.add(punchBag);
 
   const gymNeon = new three.Mesh(
     new three.BoxGeometry(5.68, 0.075, 0.075),
     new three.MeshBasicMaterial({ color: "#FB923C" }),
   );
-  gymNeon.position.set(gymX, 3.04, gymZ + 2.66);
-  highDetailGroup.add(gymNeon);
+  gymNeon.position.set(0, 3.04, 2.66);
+  gymHigh.add(gymNeon);
 
   // Rooftop Industrial AC Condenser Unit with Spinning 4-Blade Fan!
   const hvacBox = new three.Mesh(new three.BoxGeometry(1.18, 0.56, 1.18), gymConcreteMat);
@@ -266,12 +272,12 @@ export function buildMobyGymExterior(ctx: ShopBuildContext): void {
     "zone",
     "interactId",
     "gym",
-    6.4,
-    5.0,
-    5.4,
+    6.4 * sc.x,
+    5.0 * sc.y,
+    5.4 * sc.z,
     gymX,
-    2.5,
-    gymZ + 0.3,
+    2.5 * sc.y,
+    gymZ + 0.3 * sc.z,
   );
   parent.add(gymProxy);
   interactables.push(gymProxy);

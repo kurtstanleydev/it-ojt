@@ -10,7 +10,7 @@ import {
   addStorefrontBay,
   type ShopBuildContext,
 } from "@/lib/world/exteriors/shop-exterior-kit";
-import { SHOP_CENTERS } from "@/lib/world/layout";
+import { SHOP_CENTERS, SHOP_EXTERIOR_SCALES } from "@/lib/world/layout";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import {
   createCircularEmblemTexture,
@@ -41,8 +41,18 @@ export function buildJabiliExterior(ctx: ShopBuildContext): void {
 
   const jabX = to3dX(SHOP_CENTERS.jabili.x);
   const jabZ = to3dZ(SHOP_CENTERS.jabili.y);
+  const sc = SHOP_EXTERIOR_SCALES.jabili;
   const jabili = new three.Group();
   jabili.position.set(jabX, 0, jabZ);
+  jabili.scale.set(sc.x, sc.y, sc.z);
+  const jabBal = new three.Group();
+  jabBal.position.set(jabX, 0, jabZ);
+  jabBal.scale.set(sc.x, sc.y, sc.z);
+  balancedDetailGroup.add(jabBal);
+  const jabHigh = new three.Group();
+  jabHigh.position.set(jabX, 0, jabZ);
+  jabHigh.scale.set(sc.x, sc.y, sc.z);
+  highDetailGroup.add(jabHigh);
 
   const jabRedMat = new three.MeshLambertMaterial({ color: "#E31837" });
   const jabDeepRedMat = new three.MeshLambertMaterial({ color: "#B91C1C" });
@@ -214,18 +224,18 @@ export function buildJabiliExterior(ctx: ShopBuildContext): void {
     new three.BoxGeometry(4.8, 0.05, 0.08),
     new three.MeshBasicMaterial({ color: "#FEF08A" }),
   );
-  jabUnderLed.position.set(jabX, 2.28, jabZ + 2.55);
-  highDetailGroup.add(jabUnderLed);
+  jabUnderLed.position.set(0, 2.28, 2.55);
+  jabHigh.add(jabUnderLed);
   for (const sx of [-1.25, 1.25]) {
     const spotArm = new three.Mesh(new three.BoxGeometry(0.06, 0.06, 0.54), kit.darkTrimMat);
-    spotArm.position.set(jabX + sx, 4.02, jabZ + 2.8);
-    highDetailGroup.add(spotArm);
+    spotArm.position.set(sx, 4.02, 2.8);
+    jabHigh.add(spotArm);
     const lampHead = new three.Mesh(
       new three.SphereGeometry(0.095, 7, 6),
       new three.MeshBasicMaterial({ color: "#FEF08A" }),
     );
-    lampHead.position.set(jabX + sx, 3.96, jabZ + 3.04);
-    highDetailGroup.add(lampHead);
+    lampHead.position.set(sx, 3.96, 3.04);
+    jabHigh.add(lampHead);
   }
 
   // Iconic Tall PH Jollibee Roadside Pylon Signpost (double-sided vertical graphic + planter base)
@@ -308,7 +318,7 @@ export function buildJabiliExterior(ctx: ShopBuildContext): void {
     anisotropy,
   });
   const dtBoardGroup = new three.Group();
-  dtBoardGroup.position.set(jabX - 3.9, 0, jabZ + 0.95);
+  dtBoardGroup.position.set(-3.9, 0, 0.95);
   dtBoardGroup.rotation.y = Math.PI * 0.12;
   const dtBoard = makeFrontSignBox(three, 1.44, 0.96, 0.16, dtMenuTex, jabRedMat, 0.4);
   dtBoard.position.set(0, 1.46, 0);
@@ -319,7 +329,7 @@ export function buildJabiliExterior(ctx: ShopBuildContext): void {
   const dtBoardLeg = new three.Mesh(new three.CylinderGeometry(0.07, 0.09, 1.0, 8), jabDeepRedMat);
   dtBoardLeg.position.set(0, 0.5, 0);
   dtBoardGroup.add(dtBoardLeg);
-  balancedDetailGroup.add(dtBoardGroup);
+  jabBal.add(dtBoardGroup);
 
   // Branded Crimson Fast-Food "THANK YOU" Flap Trash Bin
   const jabTrash = new three.Mesh(new three.BoxGeometry(0.54, 0.88, 0.48), jabRedMat);
@@ -358,12 +368,12 @@ export function buildJabiliExterior(ctx: ShopBuildContext): void {
     "zone",
     "interactId",
     "jabili",
-    7.4,
-    5.4,
-    5.8,
-    jabX + 0.3,
-    2.7,
-    jabZ + 0.4,
+    7.4 * sc.x,
+    5.4 * sc.y,
+    5.8 * sc.z,
+    jabX + 0.3 * sc.x,
+    2.7 * sc.y,
+    jabZ + 0.4 * sc.z,
   );
   parent.add(jabProxy);
   interactables.push(jabProxy);

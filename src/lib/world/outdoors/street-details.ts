@@ -218,6 +218,9 @@ export function buildStreetDetails(
   bulbInst.instanceMatrix.needsUpdate = true;
   lampCapInst.instanceMatrix.needsUpdate = true;
   glowPoolInst.instanceMatrix.needsUpdate = true;
+  for (const inst of [lampBaseInst, postInst, bulbInst, lampCapInst, glowPoolInst]) {
+    inst.frustumCulled = false;
+  }
   parent.add(lampBaseInst, postInst, bulbInst, lampCapInst, glowPoolInst);
 
   let mailboxHasUnread = false;

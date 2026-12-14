@@ -5,7 +5,7 @@ import {
   addStorefrontBay,
   type ShopBuildContext,
 } from "@/lib/world/exteriors/shop-exterior-kit";
-import { SHOP_CENTERS } from "@/lib/world/layout";
+import { SHOP_CENTERS, SHOP_EXTERIOR_SCALES } from "@/lib/world/layout";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import {
   createChalkboardTexture,
@@ -35,8 +35,18 @@ export function buildStarsbakExterior(ctx: ShopBuildContext): void {
 
   const sbX = to3dX(SHOP_CENTERS.starsbak.x);
   const sbZ = to3dZ(SHOP_CENTERS.starsbak.y);
+  const sc = SHOP_EXTERIOR_SCALES.starsbak;
   const starsbak = new three.Group();
   starsbak.position.set(sbX, 0, sbZ);
+  starsbak.scale.set(sc.x, sc.y, sc.z);
+  const sbBal = new three.Group();
+  sbBal.position.set(sbX, 0, sbZ);
+  sbBal.scale.set(sc.x, sc.y, sc.z);
+  balancedDetailGroup.add(sbBal);
+  const sbHigh = new three.Group();
+  sbHigh.position.set(sbX, 0, sbZ);
+  sbHigh.scale.set(sc.x, sc.y, sc.z);
+  highDetailGroup.add(sbHigh);
 
   const sbGreenMat = new three.MeshLambertMaterial({ color: "#00704A" });
   const sbDarkGreenMat = new three.MeshLambertMaterial({ color: "#0B4635" });
@@ -88,9 +98,9 @@ export function buildStarsbakExterior(ctx: ShopBuildContext): void {
   const finGeo = new three.BoxGeometry(0.11, 2.72, 0.22);
   for (let f = 0; f < 6; f += 1) {
     const fin = new three.Mesh(finGeo, kit.cedarSlatMat);
-    fin.position.set(sbX + 3.04, 1.54, sbZ - 1.6 + f * 0.64);
+    fin.position.set(3.04, 1.54, -1.6 + f * 0.64);
     fin.castShadow = true;
-    balancedDetailGroup.add(fin);
+    sbBal.add(fin);
   }
 
   // Signature Warm Cedar Timber Cladding Fascia + Floating Deep Cantilevered Pavilion Roof!
@@ -190,7 +200,7 @@ export function buildStarsbakExterior(ctx: ShopBuildContext): void {
 
   // Cute Parked Mint Café Bicycle on West Sidewalk (local (-3.65, 0.55) -> exact hitbox)
   const bike = new three.Group();
-  bike.position.set(sbX - 3.65, 0, sbZ + 0.55);
+  bike.position.set(-3.65, 0, 0.55);
   bike.rotation.y = 0.25;
   const wheelGeo = new three.TorusGeometry(0.28, 0.045, 7, 16);
   const bikeMintMat = new three.MeshLambertMaterial({ color: "#34D399" });
@@ -212,7 +222,7 @@ export function buildStarsbakExterior(ctx: ShopBuildContext): void {
   const bikeBasket = new three.Mesh(new three.BoxGeometry(0.26, 0.2, 0.22), kit.coirMat);
   bikeBasket.position.set(0, 0.74, 0.52);
   bike.add(bikeBasket);
-  balancedDetailGroup.add(bike);
+  sbBal.add(bike);
 
   // Cedar Planter Troughs Flanking Entrance (local (-1.25, 2.52) & (1.72, 2.52))
   for (const px of [-1.25, 1.72]) {
@@ -230,15 +240,15 @@ export function buildStarsbakExterior(ctx: ShopBuildContext): void {
 
   // High-tier Warm Edison Patio Catenary String Lights + Recessed Soffit Downlights
   const sbWire = new three.Mesh(new three.BoxGeometry(5.6, 0.025, 0.025), sbCharcoalMat);
-  sbWire.position.set(sbX, 2.7, sbZ + 3.02);
-  highDetailGroup.add(sbWire);
+  sbWire.position.set(0, 2.7, 3.02);
+  sbHigh.add(sbWire);
   const sbStringMat = new three.MeshBasicMaterial({ color: "#FFE8A3" });
   const sbBulbGeo = new three.SphereGeometry(0.082, 7, 6);
   for (let i = 0; i < 7; i += 1) {
-    const bx = sbX - 2.55 + i * 0.85;
+    const bx = -2.55 + i * 0.85;
     const bulb = new three.Mesh(sbBulbGeo, sbStringMat);
-    bulb.position.set(bx, 2.63 - Math.sin((i / 6) * Math.PI) * 0.16, sbZ + 3.02);
-    highDetailGroup.add(bulb);
+    bulb.position.set(bx, 2.63 - Math.sin((i / 6) * Math.PI) * 0.16, 3.02);
+    sbHigh.add(bulb);
   }
 
   addPatioTable(three, starsbak, kit, -2.55, 3.25, sbGreenMat, kit.whiteMat, {
@@ -263,12 +273,12 @@ export function buildStarsbakExterior(ctx: ShopBuildContext): void {
     "zone",
     "interactId",
     "starsbak",
-    7.0,
-    4.9,
-    5.8,
+    7.0 * sc.x,
+    4.9 * sc.y,
+    5.8 * sc.z,
     sbX,
-    2.45,
-    sbZ + 0.35,
+    2.45 * sc.y,
+    sbZ + 0.35 * sc.z,
   );
   parent.add(sbProxy);
   interactables.push(sbProxy);

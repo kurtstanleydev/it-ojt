@@ -21,6 +21,7 @@ import {
   OUTDOOR_WORLD_BOUNDS,
   POSTE_COORDS,
   SHOP_CENTERS,
+  SHOP_EXTERIOR_SCALES,
   SHOP_INTERIOR_BOUNDS,
   SHOP_INTERIOR_WORLD_BOUNDS,
   STUDIO_OX,
@@ -71,6 +72,10 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
   const sev = SHOP_CENTERS["seven-evelyn"];
   const jab = SHOP_CENTERS.jabili;
   const sb = SHOP_CENTERS.starsbak;
+  const gSc = SHOP_EXTERIOR_SCALES.gym;
+  const sSc = SHOP_EXTERIOR_SCALES["seven-evelyn"];
+  const jSc = SHOP_EXTERIOR_SCALES.jabili;
+  const bSc = SHOP_EXTERIOR_SCALES.starsbak;
 
   const hitboxes: WorldHitbox[] = [
     // OJT Studio Cottage exterior walls & wide central south doorway (x: 1500..1700)
@@ -126,9 +131,9 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     // West-Center Block: Bayan Commuter Waiting Shed & Dispatch Island Board
     aabbFromCenter(JEEPNEY_TERMINAL_POS.x, 1088, 120, 46),
     aabbFromCenter(JEEPNEY_TERMINAL_POS.x, 1235, 124, 54),
-    // East-Center Block: Half-Court Basketball Hoop Stanchion & Spectator Bleacher Bench
-    aabbFromCenter(BASKETBALL_HOOP_POS.x, BASKETBALL_HOOP_POS.y, 22, 16),
-    aabbFromCenter(BASKETBALL_COURT_POS.x, BASKETBALL_COURT_POS.y + 180, 92, 20),
+    // East-Center Block: Widened Half-Court Basketball Hoop Stanchion & Spectator Bleacher Bench
+    aabbFromCenter(BASKETBALL_HOOP_POS.x, BASKETBALL_HOOP_POS.y, 24, 18),
+    aabbFromCenter(BASKETBALL_COURT_POS.x, BASKETBALL_COURT_POS.y + 188, 128, 22),
     // NW Staff Parking (Parked Compact Sedan + Municipal Power Transformer) & NE 24/7 Guardhouse
     aabbFromRect(752, 548, 76, 94),
     aabbFromRect(765, 490, 50, 28),
@@ -140,39 +145,39 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     aabbFromCenter(2700, 2046, 68, 20),
     circleHitbox(800, 2048, 10),
     circleHitbox(2400, 2048, 10),
-    // Moby Gym (exact pad + Dumbbell Rack + Pull-Up Rig + Bushes)
-    aabbFromCenter(gym.x, gym.y, 244, 196),
-    aabbFromCenter(gym.x - 73, gym.y + 110, 52, 22),
-    aabbFromCenter(gym.x + 78, gym.y + 110, 48, 14),
-    circleHitbox(gym.x - 122, gym.y + 76, 18),
-    circleHitbox(gym.x + 122, gym.y + 76, 18),
-    // Seven Evelyn (exact pad + Yellow Bench + Giant Big Gulp + Bollards + Bush)
-    aabbFromCenter(sev.x, sev.y, 244, 196),
-    aabbFromCenter(sev.x - 62, sev.y + 110, 72, 22),
-    circleHitbox(sev.x + 74, sev.y + 108, 14),
-    circleHitbox(sev.x - 29, sev.y + 115, 6),
-    circleHitbox(sev.x + 29, sev.y + 115, 6),
-    circleHitbox(sev.x + 122, sev.y + 76, 18),
-    // Jabili (exact stone base + Bee Mascot + Patio Tables + Trash Bin + Pylon + Drive-Thru + Bush)
-    aabbFromCenter(jab.x, jab.y, 264, 208),
-    circleHitbox(jab.x - 54, jab.y + 118, 22),
-    circleHitbox(jab.x - 106, jab.y + 130, 26),
-    circleHitbox(jab.x + 94, jab.y + 130, 26),
-    aabbFromCenter(jab.x + 50, jab.y + 107, 24, 20),
-    aabbFromCenter(jab.x + 142, jab.y + 88, 32, 32),
-    circleHitbox(jab.x - 168, jab.y - 50, 8),
-    aabbFromCenter(jab.x - 156, jab.y + 38, 52, 16),
-    circleHitbox(jab.x - 138, jab.y + 72, 18),
-    // Starsbak (exact deck + Patio Tables + Chalkboard + Cedar Planters + Mint Bike + Bushes)
-    aabbFromCenter(sb.x, sb.y, 268, 212),
-    circleHitbox(sb.x - 102, sb.y + 130, 26),
-    circleHitbox(sb.x + 102, sb.y + 130, 26),
-    aabbFromCenter(sb.x + 43, sb.y + 117, 24, 16),
-    aabbFromCenter(sb.x - 50, sb.y + 101, 34, 18),
-    aabbFromCenter(sb.x + 69, sb.y + 101, 34, 18),
-    aabbFromCenter(sb.x - 146, sb.y + 22, 22, 54),
-    circleHitbox(sb.x - 136, sb.y + 72, 18),
-    circleHitbox(sb.x + 136, sb.y + 72, 18),
+    // Moby Gym (widened 1:1 pad + Dumbbell Rack + Pull-Up Rig + Bushes)
+    aabbFromCenter(gym.x, gym.y, Math.round(244 * gSc.x), Math.round(196 * gSc.z)),
+    aabbFromCenter(gym.x - Math.round(73 * gSc.x), gym.y + Math.round(110 * gSc.z), Math.round(52 * gSc.x), Math.round(22 * gSc.z)),
+    aabbFromCenter(gym.x + Math.round(78 * gSc.x), gym.y + Math.round(110 * gSc.z), Math.round(48 * gSc.x), Math.round(14 * gSc.z)),
+    circleHitbox(gym.x - Math.round(122 * gSc.x), gym.y + Math.round(76 * gSc.z), Math.round(18 * gSc.x)),
+    circleHitbox(gym.x + Math.round(122 * gSc.x), gym.y + Math.round(76 * gSc.z), Math.round(18 * gSc.x)),
+    // Seven Evelyn (widened 1:1 pad + Yellow Bench + Giant Big Gulp + Bollards + Bush)
+    aabbFromCenter(sev.x, sev.y, Math.round(244 * sSc.x), Math.round(196 * sSc.z)),
+    aabbFromCenter(sev.x - Math.round(62 * sSc.x), sev.y + Math.round(110 * sSc.z), Math.round(72 * sSc.x), Math.round(22 * sSc.z)),
+    circleHitbox(sev.x + Math.round(74 * sSc.x), sev.y + Math.round(108 * sSc.z), Math.round(14 * sSc.x)),
+    circleHitbox(sev.x - Math.round(29 * sSc.x), sev.y + Math.round(115 * sSc.z), 7),
+    circleHitbox(sev.x + Math.round(29 * sSc.x), sev.y + Math.round(115 * sSc.z), 7),
+    circleHitbox(sev.x + Math.round(122 * sSc.x), sev.y + Math.round(76 * sSc.z), Math.round(18 * sSc.x)),
+    // Jabili (widened 1:1 stone base + Bee Mascot + Patio Tables + Trash Bin + Pylon + Drive-Thru + Bush)
+    aabbFromCenter(jab.x, jab.y, Math.round(264 * jSc.x), Math.round(208 * jSc.z)),
+    circleHitbox(jab.x - Math.round(54 * jSc.x), jab.y + Math.round(118 * jSc.z), Math.round(22 * jSc.x)),
+    circleHitbox(jab.x - Math.round(106 * jSc.x), jab.y + Math.round(130 * jSc.z), Math.round(26 * jSc.x)),
+    circleHitbox(jab.x + Math.round(94 * jSc.x), jab.y + Math.round(130 * jSc.z), Math.round(26 * jSc.x)),
+    aabbFromCenter(jab.x + Math.round(50 * jSc.x), jab.y + Math.round(107 * jSc.z), Math.round(24 * jSc.x), Math.round(20 * jSc.z)),
+    aabbFromCenter(jab.x + Math.round(142 * jSc.x), jab.y + Math.round(88 * jSc.z), Math.round(32 * jSc.x), Math.round(32 * jSc.z)),
+    circleHitbox(jab.x - Math.round(168 * jSc.x), jab.y - Math.round(50 * jSc.z), 9),
+    aabbFromCenter(jab.x - Math.round(156 * jSc.x), jab.y + Math.round(38 * jSc.z), Math.round(52 * jSc.x), Math.round(16 * jSc.z)),
+    circleHitbox(jab.x - Math.round(138 * jSc.x), jab.y + Math.round(72 * jSc.z), Math.round(18 * jSc.x)),
+    // Starsbak (widened 1:1 deck + Patio Tables + Chalkboard + Cedar Planters + Mint Bike + Bushes)
+    aabbFromCenter(sb.x, sb.y, Math.round(268 * bSc.x), Math.round(212 * bSc.z)),
+    circleHitbox(sb.x - Math.round(102 * bSc.x), sb.y + Math.round(130 * bSc.z), Math.round(26 * bSc.x)),
+    circleHitbox(sb.x + Math.round(102 * bSc.x), sb.y + Math.round(130 * bSc.z), Math.round(26 * bSc.x)),
+    aabbFromCenter(sb.x + Math.round(43 * bSc.x), sb.y + Math.round(117 * bSc.z), Math.round(24 * bSc.x), Math.round(16 * bSc.z)),
+    aabbFromCenter(sb.x - Math.round(50 * bSc.x), sb.y + Math.round(101 * bSc.z), Math.round(34 * bSc.x), Math.round(18 * bSc.z)),
+    aabbFromCenter(sb.x + Math.round(69 * bSc.x), sb.y + Math.round(101 * bSc.z), Math.round(34 * bSc.x), Math.round(18 * bSc.z)),
+    aabbFromCenter(sb.x - Math.round(146 * bSc.x), sb.y + Math.round(22 * bSc.z), Math.round(22 * bSc.x), Math.round(54 * bSc.z)),
+    circleHitbox(sb.x - Math.round(136 * bSc.x), sb.y + Math.round(72 * bSc.z), Math.round(18 * bSc.x)),
+    circleHitbox(sb.x + Math.round(136 * bSc.x), sb.y + Math.round(72 * bSc.z), Math.round(18 * bSc.x)),
   ];
 
   for (const desk of desks) {

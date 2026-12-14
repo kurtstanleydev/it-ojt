@@ -143,25 +143,25 @@ export const WorldMiniMap = memo(function WorldMiniMap({
         <rect x="700" y="490" width="200" height="200" rx="16" className="fill-slate-400/55" />
         <rect x="2466" y="561" width="68" height="68" rx="12" className="fill-blue-600/80" />
 
-        {/* Four Town Shops */}
-        <rect x={gym.x - 122} y={gym.y - 98} width="244" height="196" rx="22" className="fill-amber-500/85" />
-        <text x={gym.x} y={gym.y + 28} textAnchor="middle" className="fill-white font-mono text-[84px] font-bold">GYM</text>
+        {/* Four Widened Town Shops */}
+        <rect x={gym.x - 161} y={gym.y - 125} width="322" height="251" rx="26" className="fill-amber-500/85" />
+        <text x={gym.x} y={gym.y + 30} textAnchor="middle" className="fill-white font-mono text-[88px] font-bold">GYM</text>
 
-        <rect x={sev.x - 122} y={sev.y - 98} width="244" height="196" rx="22" className="fill-orange-500/85" />
-        <text x={sev.x} y={sev.y + 28} textAnchor="middle" className="fill-white font-mono text-[84px] font-bold">7-EV</text>
+        <rect x={sev.x - 161} y={sev.y - 125} width="322" height="251" rx="26" className="fill-orange-500/85" />
+        <text x={sev.x} y={sev.y + 30} textAnchor="middle" className="fill-white font-mono text-[88px] font-bold">7-EV</text>
 
-        <rect x={jab.x - 132} y={jab.y - 104} width="264" height="208" rx="22" className="fill-red-600/85" />
-        <text x={jab.x} y={jab.y + 28} textAnchor="middle" className="fill-white font-mono text-[84px] font-bold">JAB</text>
+        <rect x={jab.x - 164} y={jab.y - 129} width="328" height="258" rx="26" className="fill-red-600/85" />
+        <text x={jab.x} y={jab.y + 30} textAnchor="middle" className="fill-white font-mono text-[88px] font-bold">JAB</text>
 
-        <rect x={sb.x - 134} y={sb.y - 106} width="268" height="212" rx="22" className="fill-emerald-700/85" />
-        <text x={sb.x} y={sb.y + 28} textAnchor="middle" className="fill-white font-mono text-[84px] font-bold">SBX</text>
+        <rect x={sb.x - 166} y={sb.y - 132} width="332" height="263" rx="26" className="fill-emerald-700/85" />
+        <text x={sb.x} y={sb.y + 30} textAnchor="middle" className="fill-white font-mono text-[88px] font-bold">SBX</text>
 
-        {/* Bayan Terminal + Moto Bay & East Half-Court */}
+        {/* Bayan Terminal + Moto Bay & Widened East Half-Court */}
         <rect x="1015" y="1030" width="330" height="510" rx="24" className="fill-blue-600/75" />
         <text x={JEEPNEY_TERMINAL_POS.x} y="1285" textAnchor="middle" className="fill-white font-mono text-[76px] font-bold">BAYAN</text>
 
-        <rect x="1910" y="1111" width="220" height="250" rx="22" className="fill-amber-700/75" />
-        <text x={BASKETBALL_COURT_POS.x} y="1260" textAnchor="middle" className="fill-white font-mono text-[68px] font-bold">COURT</text>
+        <rect x={BASKETBALL_COURT_POS.x - 156} y={BASKETBALL_COURT_POS.y - 148} width="312" height="296" rx="24" className="fill-amber-700/75" />
+        <text x={BASKETBALL_COURT_POS.x} y={BASKETBALL_COURT_POS.y + 24} textAnchor="middle" className="fill-white font-mono text-[74px] font-bold">COURT</text>
 
         {/* Wishing Pond & Campfire Park */}
         <circle cx={WISHING_POND_POS.x} cy={WISHING_POND_POS.y} r="74" className="fill-sky-500/85" />

@@ -11,20 +11,20 @@ export const BASKETBALL_SHOT_CLOCK_SEC = 14;
 export const BASKETBALL_ZONE_DURATION_SEC = 12;
 export const BASKETBALL_SWEET_CENTER = 0.74;
 
-/** Playable half-court bounds in 3D meters relative to BASKETBALL_COURT_POS. */
-export const COURT_MIN_DX = -2.42;
-export const COURT_MAX_DX = 2.42;
-export const COURT_MIN_DZ = -1.78;
-export const COURT_MAX_DZ = 2.74;
+/** Widened playable half-court bounds in 3D meters relative to BASKETBALL_COURT_POS (7.8m x 7.4m). */
+export const COURT_MIN_DX = -3.45;
+export const COURT_MAX_DX = 3.45;
+export const COURT_MIN_DZ = -2.32;
+export const COURT_MAX_DZ = 3.12;
 /** Rim center Z offset in 3D meters relative to BASKETBALL_COURT_POS. */
-export const COURT_RIM_DZ = -2.1;
+export const COURT_RIM_DZ = -2.55;
 /** Top-of-key check-ball coordinates. */
-export const CHECK_BALL_DZ = 1.68;
+export const CHECK_BALL_DZ = 2.02;
 
-/** 3-point arc geometry matching createCourtTexture in district-basketball.ts. */
-const ARC_CENTER_DZ = -1.37;
-const ARC_RADIUS = 2.04;
-const CORNER_THREE_DX = 2.04;
+/** 3-point arc geometry matching widened createCourtTexture in district-basketball.ts. */
+const ARC_CENTER_DZ = -1.72;
+const ARC_RADIUS = 2.65;
+const CORNER_THREE_DX = 2.85;
 
 export interface CourtZoneReading {
   readonly zoneLabel: BasketballZoneLabel;
@@ -39,7 +39,7 @@ export function classifyCourtPosition(dx: number, dz: number): CourtZoneReading 
   const distToArc = Math.hypot(dx, dz - ARC_CENTER_DZ);
   const isThree =
     Math.abs(dx) >= CORNER_THREE_DX || (dz > ARC_CENTER_DZ - 0.1 && distToArc >= ARC_RADIUS);
-  const isPaint = !isThree && Math.abs(dx) <= 0.98 && dz <= -0.32;
+  const isPaint = !isThree && Math.abs(dx) <= 1.25 && dz <= -0.32;
   const zoneLabel: BasketballZoneLabel = isThree
     ? "3PT"
     : isPaint

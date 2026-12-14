@@ -147,37 +147,37 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
     id: "basketball-court",
     label: "Half-Court Basketball",
     shortHint: "Miracle Shootout & Zone",
-    rect: { x: BASKETBALL_COURT_POS.x - 110, y: BASKETBALL_COURT_POS.y - 125, w: 220, h: 250 },
-    interactPoint: { x: BASKETBALL_COURT_POS.x, y: BASKETBALL_COURT_POS.y + 20 },
+    rect: { x: BASKETBALL_COURT_POS.x - 156, y: BASKETBALL_COURT_POS.y - 148, w: 312, h: 296 },
+    interactPoint: { x: BASKETBALL_COURT_POS.x, y: BASKETBALL_COURT_POS.y + 26 },
   },
-  // 4 Iconic Neighborhood Landmarks (Spacious corner quadrants with generous lawns & avenues!)
+  // 4 Widened Iconic Neighborhood Landmarks (scaled to fit the expanded 3200 x 2200 island!)
   {
     id: "gym",
     label: "Enter Moby Gym",
     shortHint: "Step Inside & Train",
-    rect: { x: SHOP_CENTERS.gym.x - 122, y: SHOP_CENTERS.gym.y - 98, w: 244, h: 196 },
-    interactPoint: { x: SHOP_CENTERS.gym.x, y: SHOP_CENTERS.gym.y + 128 },
+    rect: { x: SHOP_CENTERS.gym.x - 161, y: SHOP_CENTERS.gym.y - 125, w: 322, h: 251 },
+    interactPoint: { x: SHOP_CENTERS.gym.x, y: SHOP_CENTERS.gym.y + 168 },
   },
   {
     id: "seven-evelyn",
     label: "Enter Seven Evelyn",
     shortHint: "Step Inside 24/7",
-    rect: { x: SHOP_CENTERS["seven-evelyn"].x - 122, y: SHOP_CENTERS["seven-evelyn"].y - 98, w: 244, h: 196 },
-    interactPoint: { x: SHOP_CENTERS["seven-evelyn"].x, y: SHOP_CENTERS["seven-evelyn"].y + 136 },
+    rect: { x: SHOP_CENTERS["seven-evelyn"].x - 161, y: SHOP_CENTERS["seven-evelyn"].y - 125, w: 322, h: 251 },
+    interactPoint: { x: SHOP_CENTERS["seven-evelyn"].x, y: SHOP_CENTERS["seven-evelyn"].y + 174 },
   },
   {
     id: "jabili",
     label: "Enter Jabili",
     shortHint: "Step Inside & Order",
-    rect: { x: SHOP_CENTERS.jabili.x - 132, y: SHOP_CENTERS.jabili.y - 104, w: 264, h: 208 },
-    interactPoint: { x: SHOP_CENTERS.jabili.x, y: SHOP_CENTERS.jabili.y + 134 },
+    rect: { x: SHOP_CENTERS.jabili.x - 164, y: SHOP_CENTERS.jabili.y - 129, w: 328, h: 258 },
+    interactPoint: { x: SHOP_CENTERS.jabili.x, y: SHOP_CENTERS.jabili.y + 168 },
   },
   {
     id: "starsbak",
     label: "Enter Starsbak",
     shortHint: "Step Inside Cafe",
-    rect: { x: SHOP_CENTERS.starsbak.x - 134, y: SHOP_CENTERS.starsbak.y - 106, w: 268, h: 212 },
-    interactPoint: { x: SHOP_CENTERS.starsbak.x, y: SHOP_CENTERS.starsbak.y + 132 },
+    rect: { x: SHOP_CENTERS.starsbak.x - 166, y: SHOP_CENTERS.starsbak.y - 132, w: 332, h: 263 },
+    interactPoint: { x: SHOP_CENTERS.starsbak.x, y: SHOP_CENTERS.starsbak.y + 166 },
   },
 ];
 
@@ -231,7 +231,7 @@ export function buildDeskSlots(
 }
 
 export interface NearbyInteractable {
-  kind: "zone" | "desk" | "bike" | "jeepney";
+  kind: "zone" | "desk" | "bike" | "jeepney" | "npc";
   id: string;
   label: string;
   hint: string;

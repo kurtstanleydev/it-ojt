@@ -56,9 +56,24 @@ export function buildStreetTrafficSigns(
   anisotropy: number,
 ): StreetTrafficSignsHandles {
   // 1. Road Markings: Double Yellow Centerlines + White Edge Lines + Stop Bars + Crosswalks + MC Lane Stripe
-  const yellowMat = new three.MeshLambertMaterial({ color: "#FACC15" });
-  const whiteMat = new three.MeshLambertMaterial({ color: "#F8FAFC" });
-  const mcGreenMat = new three.MeshLambertMaterial({ color: "#16A34A" });
+  const yellowMat = new three.MeshLambertMaterial({
+    color: "#FACC15",
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
+  });
+  const whiteMat = new three.MeshLambertMaterial({
+    color: "#F8FAFC",
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
+  });
+  const mcGreenMat = new three.MeshLambertMaterial({
+    color: "#16A34A",
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
+  });
 
   // Double solid yellow centerline spans (2 parallel stripes separated by 0.14m along every highway!)
   const doubleYellowSpans: Array<{ x: number; z: number; w: number; d: number }> = [];
@@ -94,12 +109,13 @@ export function buildStreetTrafficSigns(
   pushVLine(ROAD_LANES.eastInnerCenter, 990, 1650);
 
   const yellowInst = new three.InstancedMesh(
-    new three.BoxGeometry(1, 0.01, 1),
+    new three.BoxGeometry(1, 0.02, 1),
     yellowMat,
     doubleYellowSpans.length,
   );
+  yellowInst.frustumCulled = false;
   doubleYellowSpans.forEach((s, idx) => {
-    dummy.position.set(s.x, 0.032, s.z);
+    dummy.position.set(s.x, 0.036, s.z);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.set(s.w, 1, s.d);
     dummy.updateMatrix();
@@ -120,12 +136,13 @@ export function buildStreetTrafficSigns(
     { x: to3dX(2595), z: to3dZ(1828), w: 10.6, d: 0.14 },
   ];
   const mcInst = new three.InstancedMesh(
-    new three.BoxGeometry(1, 0.01, 1),
+    new three.BoxGeometry(1, 0.02, 1),
     mcGreenMat,
     mcSpans.length,
   );
+  mcInst.frustumCulled = false;
   mcSpans.forEach((s, idx) => {
-    dummy.position.set(s.x, 0.031, s.z);
+    dummy.position.set(s.x, 0.035, s.z);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.set(s.w, 1, s.d);
     dummy.updateMatrix();
@@ -168,12 +185,13 @@ export function buildStreetTrafficSigns(
     }
   }
   const whiteInst = new three.InstancedMesh(
-    new three.BoxGeometry(1, 0.012, 1),
+    new three.BoxGeometry(1, 0.02, 1),
     whiteMat,
     whiteStripes.length,
   );
+  whiteInst.frustumCulled = false;
   whiteStripes.forEach((s, idx) => {
-    dummy.position.set(s.x, 0.032, s.z);
+    dummy.position.set(s.x, 0.036, s.z);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.set(s.w, 1, s.d);
     dummy.updateMatrix();
@@ -188,6 +206,9 @@ export function buildStreetTrafficSigns(
     map: arrowTex,
     transparent: true,
     depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -5,
+    polygonOffsetUnits: -5,
   });
   const arrowSpecs: ReadonlyArray<[number, number, number]> = [
     // North Ring Westbound (arrow pointing West -> -X -> rotZ = +PI/2 when plane rotated -PI/2 on X)
@@ -218,8 +239,9 @@ export function buildStreetTrafficSigns(
     arrowMat,
     arrowSpecs.length,
   );
+  arrowInst.frustumCulled = false;
   arrowSpecs.forEach(([ax, ay, rotZ], idx) => {
-    dummy.position.set(to3dX(ax), 0.034, to3dZ(ay));
+    dummy.position.set(to3dX(ax), 0.044, to3dZ(ay));
     dummy.rotation.set(-Math.PI / 2, 0, rotZ);
     dummy.scale.setScalar(1);
     dummy.updateMatrix();
@@ -315,6 +337,7 @@ export function buildStreetTrafficSigns(
     TRAFFIC_SIGN_SPECS.length,
   );
   signPostInst.castShadow = true;
+  signPostInst.frustumCulled = false;
 
   const signTexCache = new Map<RoadSignKind, THREE.MeshBasicMaterial>();
   const getSignFaceMat = (kind: RoadSignKind) => {

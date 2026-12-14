@@ -254,6 +254,8 @@ export function buildCampusAndWaterfrontDistrict(
   });
   bollardBodyInst.instanceMatrix.needsUpdate = true;
   bollardLampInst.instanceMatrix.needsUpdate = true;
+  bollardBodyInst.frustumCulled = false;
+  bollardLampInst.frustumCulled = false;
   balancedGroup.add(bollardBodyInst, bollardLampInst);
 
   // Roadside Municipal Fire Hydrants (InstancedMesh!)
@@ -276,6 +278,7 @@ export function buildCampusAndWaterfrontDistrict(
     hydrantInst.setMatrixAt(idx, dummy.matrix);
   });
   hydrantInst.instanceMatrix.needsUpdate = true;
+  hydrantInst.frustumCulled = false;
   highGroup.add(hydrantInst);
 
   // 4. NORTH STUDIO REAR UTILITY YARD (2 Spinning Exterior AC Condensers behind OJT Studio)

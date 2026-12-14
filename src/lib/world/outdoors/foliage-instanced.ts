@@ -179,6 +179,9 @@ export function buildInstancedFoliage(
   if (canopyInst.instanceColor) canopyInst.instanceColor.needsUpdate = true;
   fruitInst.instanceMatrix.needsUpdate = true;
   if (fruitInst.instanceColor) fruitInst.instanceColor.needsUpdate = true;
+  for (const inst of [trunkInst, branchInst, treeAoInst, canopyInst, fruitInst]) {
+    inst.frustumCulled = false;
+  }
   parent.add(trunkInst, branchInst, treeAoInst, canopyInst, fruitInst);
 
   // 5. Lush Multi-Petal ACNH Flower Beds (36 vibrant blooms in 3 draw calls!)
@@ -246,6 +249,9 @@ export function buildInstancedFoliage(
   centerInst.instanceMatrix.needsUpdate = true;
   flowerPetalInst.instanceMatrix.needsUpdate = true;
   if (flowerPetalInst.instanceColor) flowerPetalInst.instanceColor.needsUpdate = true;
+  stemInst.frustumCulled = false;
+  centerInst.frustumCulled = false;
+  flowerPetalInst.frustumCulled = false;
   parent.add(stemInst, centerInst, flowerPetalInst);
 
   // 5b. White ACNH Garden Picket Fences + Coastal Perimeter Shrubs
@@ -288,6 +294,8 @@ export function buildInstancedFoliage(
     fenceRailInst.setMatrixAt(idx, dummy.matrix);
   });
   fenceRailInst.instanceMatrix.needsUpdate = true;
+  fencePostInst.frustumCulled = false;
+  fenceRailInst.frustumCulled = false;
   parent.add(fencePostInst, fenceRailInst);
 
   const coastBushes: ReadonlyArray<[number, number, number]> = [
@@ -309,5 +317,6 @@ export function buildInstancedFoliage(
     coastBushInst.setMatrixAt(idx, dummy.matrix);
   });
   coastBushInst.instanceMatrix.needsUpdate = true;
+  coastBushInst.frustumCulled = false;
   parent.add(coastBushInst);
 }

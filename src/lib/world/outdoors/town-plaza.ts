@@ -87,8 +87,8 @@ export function buildTownPlaza(
   const asphaltMat = new three.MeshLambertMaterial({
     map: asphaltTex,
     polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
   });
   const asphaltMesh = new three.Mesh(
     buildMergedSurfaceGeometry(three, asphaltRects, 0.024, 0.42),
@@ -116,8 +116,8 @@ export function buildTownPlaza(
   const cobbleMat = new three.MeshLambertMaterial({
     map: cobbleTex,
     polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
   });
   const cobbleMesh = new three.Mesh(
     buildMergedSurfaceGeometry(three, cobbleRects, 0.025, 0.55),
@@ -168,6 +168,7 @@ export function buildTownPlaza(
   ];
   const curbInst = new three.InstancedMesh(new three.BoxGeometry(1, 0.065, 1), curbMat, curbSpans.length);
   curbInst.receiveShadow = true;
+  curbInst.frustumCulled = false;
   curbSpans.forEach((c, idx) => {
     dummy.position.set(c.x, 0.032, c.z);
     dummy.rotation.set(0, 0, 0);
@@ -222,6 +223,7 @@ export function buildTownPlaza(
     new three.MeshLambertMaterial({ color: "#FFFFFF" }),
     hillSpecs.length,
   );
+  hillInst.frustumCulled = false;
   hillSpecs.forEach(([hx, hz, hr, hh, colHex], idx) => {
     dummy.position.set(hx, -1.65, hz);
     dummy.rotation.set(0, 0, 0);
@@ -326,6 +328,11 @@ export function buildTownPlaza(
   winInst.instanceMatrix.needsUpdate = true;
   spireInst.instanceMatrix.needsUpdate = true;
   beaconInst.instanceMatrix.needsUpdate = true;
+  towerInst.frustumCulled = false;
+  crownInst.frustumCulled = false;
+  winInst.frustumCulled = false;
+  spireInst.frustumCulled = false;
+  beaconInst.frustumCulled = false;
   parent.add(towerInst, crownInst, winInst, spireInst, beaconInst);
 
   return {

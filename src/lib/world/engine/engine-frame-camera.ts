@@ -87,10 +87,10 @@ export function stepCamera(
     }
 
     if (bPose.camView === "broadcast") {
-      // NBA TV Landscape Sideline View: full court spans wide left-to-right, hoop cleanly on right!
-      const camX = courtX3d + (isDunk ? 5.85 : 6.75) + focusX * 0.2 + shakeX;
-      const camY = (isDunk ? 3.25 : isHighArc ? 4.35 : bPose.inZone ? 3.65 : 3.88) + shakeY;
-      const camZ = courtZ3d + 1.05 + focusZ * 0.26;
+      // NBA TV Landscape Sideline View framed cleanly around the widened 7.8m x 7.4m half-court!
+      const camX = courtX3d + (isDunk ? 6.6 : 7.85) + focusX * 0.22 + shakeX;
+      const camY = (isDunk ? 3.55 : isHighArc ? 4.75 : bPose.inZone ? 4.05 : 4.35) + shakeY;
+      const camZ = courtZ3d + 1.25 + focusZ * 0.26;
       camera.position.lerp(
         desiredTargetScratch.set(camX, camY, camZ),
         Math.min(1, dt * 7.2),
@@ -98,13 +98,13 @@ export function stepCamera(
       desiredTargetScratch.set(
         courtX3d - 0.15 + focusX * 0.22,
         isDunk ? 1.55 : isHighArc ? 1.85 : 1.02,
-        courtZ3d - 0.55 + focusZ * 0.24,
+        courtZ3d - 0.65 + focusZ * 0.24,
       );
     } else {
       // Classic Behind-the-Back NBA 2K Half-Court View
       const camX = courtX3d + focusX * 0.42 + shakeX;
-      const camY = (isDunk ? 3.55 : isHighArc ? 4.9 : bPose.inZone ? 4.35 : 4.65) + shakeY;
-      const camZ = courtZ3d + (isDunk ? 4.65 : 5.65) + Math.max(0, focusZ) * 0.34;
+      const camY = (isDunk ? 3.85 : isHighArc ? 5.25 : bPose.inZone ? 4.75 : 5.1) + shakeY;
+      const camZ = courtZ3d + (isDunk ? 5.35 : 6.65) + Math.max(0, focusZ) * 0.34;
       camera.position.lerp(
         desiredTargetScratch.set(camX, camY, camZ),
         Math.min(1, dt * 7.5),

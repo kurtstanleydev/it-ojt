@@ -5,10 +5,13 @@ import type {
   KurokoShotKind,
 } from "@/lib/world/basketball/kuroko-types";
 import { BASKETBALL_COURT_POS, BASKETBALL_HOOP_POS } from "@/lib/world/layout";
-import { buildBasketballCourtFx } from "@/lib/world/outdoors/district-basketball-fx";
+import {
+  buildBasketballCourtFx,
+  createBasketballTexture,
+  createCourtTexture,
+} from "@/lib/world/outdoors/district-basketball-fx";
 import type { DistrictMaterials } from "@/lib/world/outdoors/district-shared";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
-import { makeCanvasTexture } from "@/lib/world/three-textures";
 import type { HitProxyKit } from "@/lib/world/three-utils";
 
 export interface BasketballDistrictHandles {
@@ -23,103 +26,6 @@ export interface BasketballDistrictHandles {
   launchKurokoShot: (shot: BasketballShotLaunch) => void;
 }
 
-function createCourtTexture(three: typeof THREE, anisotropy: number): THREE.CanvasTexture {
-  return makeCanvasTexture(
-    three,
-    512,
-    512,
-    (ctx) => {
-      // NBA Streetball Arena Deck — rich charcoal apron, deep teal court, terracotta key
-      ctx.fillStyle = "#18212F";
-      ctx.fillRect(0, 0, 512, 512);
-      ctx.fillStyle = "#1F6878";
-      ctx.fillRect(24, 22, 464, 468);
-      // Subtle court wood/acrylic slat planks
-      ctx.fillStyle = "rgba(255,255,255,0.036)";
-      for (let x = 24; x < 488; x += 29) {
-        ctx.fillRect(x, 22, 14, 468);
-      }
-      // Painted Lane
-      ctx.fillStyle = "#D45735";
-      ctx.fillRect(168, 22, 176, 200);
-      // Center court emblem disc
-      ctx.fillStyle = "rgba(15,23,42,0.22)";
-      ctx.beginPath();
-      ctx.arc(256, 222, 68, 0, Math.PI * 2);
-      ctx.fill();
-      // Crisp white NBA court markings
-      ctx.strokeStyle = "#F8FAFC";
-      ctx.lineWidth = 7;
-      ctx.strokeRect(24, 22, 464, 468);
-      ctx.strokeRect(168, 22, 176, 200);
-      // Lane hash ticks
-      for (const ty of [82, 118, 154, 190]) {
-        ctx.beginPath();
-        ctx.moveTo(156, ty);
-        ctx.lineTo(168, ty);
-        ctx.moveTo(344, ty);
-        ctx.lineTo(356, ty);
-        ctx.stroke();
-      }
-      // Free-throw circle
-      ctx.beginPath();
-      ctx.arc(256, 222, 72, 0, Math.PI * 2);
-      ctx.stroke();
-      // 3-Point Arc (matches classifyCourtPosition in kuroko-styles.ts)
-      ctx.beginPath();
-      ctx.moveTo(62, 22);
-      ctx.lineTo(62, 152);
-      ctx.arc(256, 144, 194, Math.PI - 0.04, 0.04, true);
-      ctx.lineTo(450, 22);
-      ctx.stroke();
-      // Restricted dunk arc under rim
-      ctx.beginPath();
-      ctx.arc(256, 64, 42, 0, Math.PI);
-      ctx.stroke();
-      // Top half-court circle
-      ctx.beginPath();
-      ctx.arc(256, 490, 74, Math.PI, Math.PI * 2);
-      ctx.stroke();
-    },
-    { anisotropy },
-  );
-}
-
-/** Procedural pebbled NBA leather basketball texture with crisp black seams so backspin reads clearly. */
-function createBasketballTexture(three: typeof THREE): THREE.CanvasTexture {
-  return makeCanvasTexture(three, 256, 128, (ctx) => {
-    ctx.fillStyle = "#EA580C";
-    ctx.fillRect(0, 0, 256, 128);
-    ctx.fillStyle = "rgba(124,45,18,0.22)";
-    for (let y = 4; y < 128; y += 8) {
-      for (let x = 4; x < 256; x += 8) {
-        ctx.fillRect(x, y, 2, 2);
-      }
-    }
-    ctx.strokeStyle = "#111827";
-    ctx.lineWidth = 4;
-    // Equatorial seam + vertical ribs
-    ctx.beginPath();
-    ctx.moveTo(0, 64);
-    ctx.lineTo(256, 64);
-    ctx.moveTo(64, 0);
-    ctx.lineTo(64, 128);
-    ctx.moveTo(192, 0);
-    ctx.lineTo(192, 128);
-    ctx.stroke();
-    // Side curves
-    ctx.beginPath();
-    ctx.arc(0, 64, 46, -Math.PI * 0.45, Math.PI * 0.45);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(128, 64, 46, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(256, 64, 46, Math.PI * 0.55, Math.PI * 1.45);
-    ctx.stroke();
-  });
-}
-
 export function buildBasketballDistrict(
   three: typeof THREE,
   parent: THREE.Object3D,
@@ -132,7 +38,7 @@ export function buildBasketballDistrict(
   const courtX = to3dX(BASKETBALL_COURT_POS.x);
   const courtZ = to3dZ(BASKETBALL_COURT_POS.y);
   const courtTex = createCourtTexture(three, anisotropy);
-  const courtPad = new three.Mesh(new three.BoxGeometry(5.5, 0.032, 6.25), [
+  const courtPad = new three.Mesh(new three.BoxGeometry(7.8, 0.036, 7.4), [
     concreteMat,
     concreteMat,
     new three.MeshLambertMaterial({ map: courtTex }),
@@ -140,10 +46,21 @@ export function buildBasketballDistrict(
     concreteMat,
     concreteMat,
   ]);
-  courtPad.position.set(courtX, 0.016, courtZ);
+  courtPad.position.set(courtX, 0.018, courtZ);
   courtPad.receiveShadow = true;
   courtPad.userData.isFloor = true;
   parent.add(courtPad);
+
+  // Barangay Court Overhead Floodlight Poles & Perimeter Backstop Rails
+  for (const fx of [-3.68, 3.68]) {
+    const fPole = new three.Mesh(new three.CylinderGeometry(0.055, 0.075, 4.35, 7), darkIronMat);
+    fPole.position.set(courtX + fx, 2.18, courtZ - 3.35);
+    parent.add(fPole);
+    const fHead = new three.Mesh(new three.BoxGeometry(0.46, 0.16, 0.24), whiteMat);
+    fHead.position.set(courtX + fx * 0.94, 4.35, courtZ - 3.22);
+    fHead.rotation.x = 0.45;
+    parent.add(fHead);
+  }
 
   const hoopZ = to3dZ(BASKETBALL_HOOP_POS.y);
   const hoopGroup = new three.Group();
@@ -235,17 +152,17 @@ export function buildBasketballDistrict(
   let netRippleTimer = 0;
 
   const bleacher = new three.Group();
-  bleacher.position.set(courtX, 0, to3dZ(BASKETBALL_COURT_POS.y + 180));
+  bleacher.position.set(courtX, 0, to3dZ(BASKETBALL_COURT_POS.y + 188));
   for (const [by, bz] of [
     [0.32, -0.14],
     [0.62, 0.18],
   ] as const) {
-    const plank = new three.Mesh(new three.BoxGeometry(2.26, 0.08, 0.28), woodMat);
+    const plank = new three.Mesh(new three.BoxGeometry(3.15, 0.08, 0.28), woodMat);
     plank.position.set(0, by, bz);
     plank.castShadow = true;
     bleacher.add(plank);
   }
-  for (const bx of [-0.95, 0.95]) {
+  for (const bx of [-1.35, 0, 1.35]) {
     const frame = new three.Mesh(new three.BoxGeometry(0.08, 0.62, 0.58), darkIronMat);
     frame.position.set(bx, 0.31, 0.02);
     bleacher.add(frame);

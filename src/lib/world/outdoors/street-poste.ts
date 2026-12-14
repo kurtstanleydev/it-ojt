@@ -232,6 +232,22 @@ export function buildStreetPostes(
   napBoxInst.instanceMatrix.needsUpdate = true;
   transformerInst.instanceMatrix.needsUpdate = true;
 
+  for (const inst of [
+    shaftInst,
+    bandYellowInst,
+    bandBlackInst,
+    crossArmInst,
+    insulatorInst,
+    lampArmInst,
+    lampHeadInst,
+    lampLensInst,
+    glowPoolInst,
+    napBoxInst,
+    transformerInst,
+  ]) {
+    inst.frustumCulled = false;
+  }
+
   parent.add(
     shaftInst,
     bandYellowInst,
