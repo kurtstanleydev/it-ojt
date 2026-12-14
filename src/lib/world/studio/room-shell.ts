@@ -7,6 +7,10 @@ import {
   STUDIO_OX,
 } from "@/lib/world/layout";
 import {
+  PLAYROOM_ARCH_NORTH_Y,
+  PLAYROOM_ARCH_SOUTH_Y,
+} from "@/lib/world/studio/playroom-layout";
+import {
   SCALE_3D,
   to3dX,
   to3dZ,
@@ -112,12 +116,19 @@ export function buildRoomShell(
   const baseBoardW = new three.Mesh(new three.BoxGeometry(0.05, 0.12, officeD - 0.08), darkWoodMat);
   baseBoardW.position.set(westX + 0.025, fY + 0.06, centerZ + 0.04);
   parent.add(baseBoardW);
-  const chairRailE = new three.Mesh(new three.BoxGeometry(0.06, 0.08, officeD - 0.08), woodTrimMat);
-  chairRailE.position.set(eastX - 0.03, fY + 0.98, centerZ + 0.04);
-  parent.add(chairRailE);
-  const baseBoardE = new three.Mesh(new three.BoxGeometry(0.05, 0.12, officeD - 0.08), darkWoodMat);
-  baseBoardE.position.set(eastX - 0.025, fY + 0.06, centerZ + 0.04);
-  parent.add(baseBoardE);
+  for (const [y1, y2] of [
+    [OFFICE_TOP, PLAYROOM_ARCH_NORTH_Y],
+    [PLAYROOM_ARCH_SOUTH_Y, OFFICE_BOTTOM],
+  ] as const) {
+    const segD = (y2 - y1) * SCALE_3D;
+    const segZ = to3dZ((y1 + y2) * 0.5);
+    const chairRailE = new three.Mesh(new three.BoxGeometry(0.06, 0.08, segD), woodTrimMat);
+    chairRailE.position.set(eastX - 0.03, fY + 0.98, segZ);
+    parent.add(chairRailE);
+    const baseBoardE = new three.Mesh(new three.BoxGeometry(0.05, 0.12, segD), darkWoodMat);
+    baseBoardE.position.set(eastX - 0.025, fY + 0.06, segZ);
+    parent.add(baseBoardE);
+  }
 
   const northTop = new three.Mesh(new three.BoxGeometry(northW, 0.62, 0.36), creamWallMat);
   northTop.position.set(northMidX, fY + wallH - 0.31, northZ - 0.18);
@@ -291,8 +302,8 @@ export function buildRoomShell(
   parent.add(westUpper);
 
   // Full Windowed East Cottage Wall split cleanly around the open Playroom Archway (y: 340..465)
-  const archNorthY = 340;
-  const archSouthY = 465;
+  const archNorthY = PLAYROOM_ARCH_NORTH_Y;
+  const archSouthY = PLAYROOM_ARCH_SOUTH_Y;
   for (const [y1, y2] of [
     [OFFICE_TOP, archNorthY],
     [archSouthY, OFFICE_BOTTOM],

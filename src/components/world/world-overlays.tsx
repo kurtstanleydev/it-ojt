@@ -5,11 +5,13 @@ import dynamic from "next/dynamic";
 import type { WorldMenuTab } from "@/components/world/world-roster-drawer";
 import { WorldMiniMap } from "@/components/world/world-minimap";
 import { WorldMobileControls } from "@/components/world/world-mobile-controls";
+import type { FullCourtLiveFrame } from "@/lib/world/basketball/fullcourt-types";
 import type {
   BasketballLivePose,
   BasketballMatchResult,
   BasketballShotLaunch,
 } from "@/lib/world/basketball/kuroko-types";
+import type { BoxingLivePose } from "@/lib/world/games/boxing-sim";
 import type { GymMinigameResult } from "@/lib/world/gym-minigames";
 import type { NearbyInteractable } from "@/lib/world/layout";
 import type {
@@ -130,9 +132,11 @@ interface WorldViewportControlsProps {
   onGymPoseUpdate: (pose: GymWorkoutLiveState) => void;
   onGymMinigameComplete: (result: GymMinigameResult) => void;
   onExitGymMinigame: () => void;
+  onBoxingPoseUpdate: (pose: BoxingLivePose | null) => void;
   onBoxingComplete: (summary: string) => void;
   onExitBoxing: () => void;
   onBasketballPoseUpdate: (pose: BasketballLivePose) => void;
+  onFullCourtFrame: (frame: FullCourtLiveFrame | null) => void;
   onBasketballLaunchShot: (shot: BasketballShotLaunch) => void;
   onBasketballCallout: (text: string) => void;
   onBasketballComplete: (result: BasketballMatchResult) => void;
@@ -190,9 +194,11 @@ export function WorldViewportControls({
   onGymPoseUpdate,
   onGymMinigameComplete,
   onExitGymMinigame,
+  onBoxingPoseUpdate,
   onBoxingComplete,
   onExitBoxing,
   onBasketballPoseUpdate,
+  onFullCourtFrame,
   onBasketballLaunchShot,
   onBasketballCallout,
   onBasketballComplete,
@@ -207,7 +213,7 @@ export function WorldViewportControls({
         onWalkToPoint={onWalkToPoint}
       />
 
-      {!activeBasketball ? (
+      {!activeBasketball && !activeBoxing ? (
         <div className="absolute bottom-3 left-3 z-20 hidden items-center gap-0.5 rounded-full border border-border/90 bg-surface/95 p-0.5 shadow-[var(--shadow-popover)] md:flex">
           <button
             type="button"
@@ -279,8 +285,10 @@ export function WorldViewportControls({
         <WorldBoxingHud
           currentUserId={currentUserId}
           currentUserName={currentUserName}
+          selfStyle={selfStyle}
           sendWorldEvent={sendWorldEvent}
           subscribeWorldEvent={subscribeWorldEvent}
+          onBoxingPoseUpdate={onBoxingPoseUpdate}
           onPoseUpdate={onGymPoseUpdate}
           onComplete={onBoxingComplete}
           onExit={onExitBoxing}
@@ -293,6 +301,7 @@ export function WorldViewportControls({
           currentUserName={currentUserName}
           sendWorldEvent={sendWorldEvent}
           subscribeWorldEvent={subscribeWorldEvent}
+          onFullCourtFrame={onFullCourtFrame}
           onPoseUpdate={onBasketballPoseUpdate}
           onLaunchShot={onBasketballLaunchShot}
           onCallout={onBasketballCallout}

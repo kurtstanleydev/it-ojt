@@ -171,7 +171,15 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
       else startInteriorWalk(ctx, st.interactX, st.interactZ, st);
     },
     setGymWorkoutPose(pose: GymWorkoutLiveState | null) { ctx.activeWorkoutPose = pose; },
-    finishGymWorkout() { stopActiveWorkout(ctx, true); },
+    setBoxingPose(pose) {
+      ctx.activeBoxingPose = pose;
+      ctx.activeInterior?.applyBoxingPose?.(pose);
+    },
+    finishGymWorkout() {
+      ctx.activeBoxingPose = null;
+      ctx.activeInterior?.applyBoxingPose?.(null);
+      stopActiveWorkout(ctx, true);
+    },
     setStoreVisual(visual: StoreLiveVisualState | null) {
       ctx.activeStoreVisual = visual;
       if (visual && visual.actionSeq !== ctx.lastStoreActionSeq) {
@@ -281,6 +289,14 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
       ctx.activeBasketballPose = pose;
       ctx.outdoors.syncBasketballMode(pose);
     },
+    setFullCourtFrame(frame) {
+      ctx.activeFullCourtFrame = frame;
+      ctx.outdoors.syncFullCourtFrame(frame);
+      if (frame && frame.cameraShakeSeq > ctx.lastFullCourtShakeSeq) {
+        ctx.lastFullCourtShakeSeq = frame.cameraShakeSeq;
+        ctx.basketballCameraShake = Math.max(ctx.basketballCameraShake, frame.cameraShakePower);
+      }
+    },
     launchKurokoShot(shot: BasketballShotLaunch) {
       if (ctx.activeInterior) return;
       ctx.outdoors.launchKurokoShot(shot);
@@ -292,8 +308,10 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
     },
     finishBasketballMatch() {
       ctx.activeBasketballPose = null;
+      ctx.activeFullCourtFrame = null;
       ctx.basketballCameraShake = 0;
       ctx.outdoors.syncBasketballMode(null);
+      ctx.outdoors.syncFullCourtFrame(null);
     },
     mountMotorcycle(bikeId: string) { if (ctx.activeInterior) exitShop(ctx); mountMotorcycle(ctx, bikeId); },
     boardJeepney(dest: WorldZoneId | "cruise", summonToStopId?: WorldZoneId) {

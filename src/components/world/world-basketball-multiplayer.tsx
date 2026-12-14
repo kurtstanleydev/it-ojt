@@ -1,431 +1,343 @@
 "use client";
 
-import { Play, RotateCcw, Send, ShieldAlert, Trophy, Users, X } from "lucide-react";
+import { Play, RotateCcw, Trophy, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { applyFullCourtSync, createFullCourtMatch, packFullCourtSync, snapshotFullCourtFrame, stepFullCourtMatch } from "@/lib/world/basketball/fullcourt-sim";
+import type { FullCourtFormat, FullCourtInput, FullCourtLiveFrame, FullCourtPackedSync, FullCourtRosterSpec, FullCourtTeam } from "@/lib/world/basketball/fullcourt-types";
 import type { BasketballShotLaunch } from "@/lib/world/basketball/kuroko-types";
-import {
-  attemptHoopsSteal,
-  createHoopsLobby,
-  joinHoopsTeam,
-  maxPlayersPerTeam,
-  passHoopsBall,
-  resolveHoopsShot,
-  startHoopsMultiplayerMatch,
-  type HoopsFormat,
-  type HoopsMultiplayerState,
-  type HoopsTeam,
-} from "@/lib/world/basketball/multiplayer-hoops";
 import { playBasketballSfx } from "@/lib/world/sfx-basketball";
 
 const HOOPS_TOPIC = "world_hoops";
-const FORMATS: readonly HoopsFormat[] = ["1v1", "2v2", "3v3"];
+const FORMATS: readonly FullCourtFormat[] = ["1v1", "2v2", "3v3"];
 
-interface WorldBasketballMultiplayerProps {
-  currentUserId: string;
-  currentUserName: string;
-  sendWorldEvent: (topic: string, data: Record<string, unknown>) => void;
-  subscribeWorldEvent: (
-    topic: string,
-    handler: (data: Record<string, unknown>) => void,
-  ) => () => void;
-  onLaunchShot: (shot: BasketballShotLaunch) => void;
-  onCallout: (text: string) => void;
-  onExit: () => void;
+export function formatCourtClock(sec: number): string {
+  const s = Math.max(0, Math.ceil(sec));
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 
-export function WorldBasketballMultiplayer({
-  currentUserId,
-  currentUserName,
-  sendWorldEvent,
-  subscribeWorldEvent,
-  onLaunchShot,
-  onCallout,
-  onExit,
-}: WorldBasketballMultiplayerProps) {
-  const [game, setGame] = useState<HoopsMultiplayerState>(() =>
-    createHoopsLobby(currentUserId, currentUserName, "2v2"),
-  );
-  const [meter, setMeter] = useState(0.5);
-  const meterRef = useRef(0.5);
-  const gameRef = useRef(game);
-  const lastShotSeqRef = useRef(0);
+/** Shared NBA Live Mobile Thumbstick + Curved Shot Meter + 3 Circular Tactile Action Buttons. */
+export function FullCourtControlsOverlay({
+  frame, onStickChange, onShootDown, onShootUp, onPassOrSwitch, onDriveDown, onDriveUp,
+}: {
+  frame: FullCourtLiveFrame;
+  onStickChange: (mx: number, mz: number) => void;
+  onShootDown: () => void; onShootUp: () => void;
+  onPassOrSwitch: () => void; onDriveDown: () => void; onDriveUp: () => void;
+}) {
+  const padRef = useRef<HTMLDivElement | null>(null);
+  const knobRef = useRef<HTMLDivElement | null>(null);
+  const ptrRef = useRef<number | null>(null);
+  const onOffense = frame.possessionTeam === null || frame.possessionTeam === frame.localTeam;
+  const ctrl = frame.players.find((p) => p.id === frame.controlledPlayerId);
+  const arcLen = 132;
 
-  useEffect(() => {
-    gameRef.current = game;
-    if (game.lastShot && game.lastShot.seq !== lastShotSeqRef.current) {
-      lastShotSeqRef.current = game.lastShot.seq;
-      onLaunchShot(game.lastShot);
-      playBasketballSfx(game.lastShot.made ? (game.lastShot.perfect ? "dunk" : "swish") : "clank");
-    }
-    if (game.callout) onCallout(game.callout);
-  }, [game, onCallout, onLaunchShot]);
-
-  const isHost = game.hostId === currentUserId;
-  const me = game.roster.find((p) => p.id === currentUserId) ?? null;
-  const holder = game.roster.find((p) => p.id === game.possessionUserId) ?? null;
-  const iHaveBall = game.status === "playing" && game.possessionUserId === currentUserId;
-  const iAmDefending = Boolean(
-    game.status === "playing" && me && holder && me.team !== holder.team,
-  );
-  const teammates = me ? game.roster.filter((p) => p.team === me.team && p.id !== me.id) : [];
-
-  const pushState = useCallback(
-    (next: HoopsMultiplayerState) => {
-      setGame(next);
-      sendWorldEvent(HOOPS_TOPIC, { kind: "state", state: next });
-    },
-    [sendWorldEvent],
-  );
-
-  // Live shooting timing bar when current player holds the rock
-  useEffect(() => {
-    if (!iHaveBall) return;
-    let raf = 0;
-    const t0 = performance.now();
-    function loop(now: number) {
-      const v = 0.5 + Math.sin(((now - t0) / 1000) * 4.4) * 0.48;
-      meterRef.current = v;
-      setMeter(v);
-      raf = window.requestAnimationFrame(loop);
-    }
-    raf = window.requestAnimationFrame(loop);
-    return () => window.cancelAnimationFrame(raf);
-  }, [iHaveBall]);
-
-  // Realtime sync over multiplexed world_hoops topic
-  useEffect(() => {
-    const unsub = subscribeWorldEvent(HOOPS_TOPIC, (data) => {
-      const kind = data.kind;
-      if (kind === "state" && data.state && typeof data.state === "object") {
-        const incoming = data.state as HoopsMultiplayerState;
-        setGame((prev) =>
-          prev.matchId === incoming.matchId && incoming.seq < prev.seq ? prev : incoming,
-        );
-      } else if (kind === "request_sync") {
-        if (gameRef.current.hostId === currentUserId) {
-          sendWorldEvent(HOOPS_TOPIC, { kind: "state", state: gameRef.current });
-        }
-      } else if (kind === "join" && gameRef.current.hostId === currentUserId) {
-        const next = joinHoopsTeam(
-          gameRef.current,
-          String(data.userId ?? ""),
-          String(data.name ?? "Hooper"),
-          data.team === "red" ? "red" : "blue",
-        );
-        pushState(next);
-      } else if (kind === "action" && gameRef.current.hostId === currentUserId) {
-        const actorId = String(data.actorId ?? "");
-        const act = data.act;
-        if (act === "pass") {
-          pushState(passHoopsBall(gameRef.current, actorId, data.toId ? String(data.toId) : undefined));
-        } else if (act === "steal") {
-          pushState(attemptHoopsSteal(gameRef.current, actorId));
-        } else if (act === "shoot") {
-          const pts = data.points === 3 ? 3 : 2;
-          pushState(resolveHoopsShot(gameRef.current, actorId, pts, Boolean(data.perfect)));
-        }
-      }
-    });
-    sendWorldEvent(HOOPS_TOPIC, { kind: "request_sync" });
-    return unsub;
-  }, [currentUserId, pushState, sendWorldEvent, subscribeWorldEvent]);
-
-  // Host drives bots when a bot has possession in 1v1 / 2v2 / 3v3
-  useEffect(() => {
-    if (!isHost || game.status !== "playing") return;
-    const active = game.roster.find((p) => p.id === game.possessionUserId);
-    if (!active?.isBot) return;
-    const id = window.setTimeout(() => {
-      const cur = gameRef.current;
-      const bot = cur.roster.find((p) => p.id === cur.possessionUserId);
-      if (!bot?.isBot || cur.status !== "playing") return;
-      const allies = cur.roster.filter((p) => p.team === bot.team && p.id !== bot.id);
-      if (allies.length > 0 && Math.random() < 0.42) {
-        const humanAlly = allies.find((a) => !a.isBot) ?? allies[0]!;
-        pushState(passHoopsBall(cur, bot.id, humanAlly.id));
-      } else {
-        const pts: 2 | 3 = Math.random() < 0.35 ? 3 : 2;
-        pushState(resolveHoopsShot(cur, bot.id, pts, Math.random() < 0.25));
-      }
-    }, 1550);
-    return () => window.clearTimeout(id);
-  }, [game.possessionUserId, game.roster, game.seq, game.status, isHost, pushState]);
-
-  const handleJoin = (team: HoopsTeam) => {
-    if (isHost) {
-      pushState(joinHoopsTeam(gameRef.current, currentUserId, currentUserName, team));
-    } else {
-      sendWorldEvent(HOOPS_TOPIC, {
-        kind: "join",
-        userId: currentUserId,
-        name: currentUserName,
-        team,
-      });
-    }
+  const updateStick = (cx: number, cy: number) => {
+    const pad = padRef.current; if (!pad) return;
+    const r = pad.getBoundingClientRect(); const maxR = r.width * 0.36;
+    const rx = cx - (r.left + r.width / 2); const ry = cy - (r.top + r.height / 2);
+    const d = Math.hypot(rx, ry); const cl = Math.min(d, maxR);
+    const nx = d > 0.01 ? (rx / d) * (cl / maxR) : 0; const nz = d > 0.01 ? (ry / d) * (cl / maxR) : 0;
+    if (knobRef.current) knobRef.current.style.transform = `translate3d(${nx * maxR}px, ${nz * maxR}px, 0)`;
+    onStickChange(nx, nz);
   };
-
-  const handleShoot = useCallback(
-    (points: 2 | 3) => {
-      if (!iHaveBall) return;
-      const perfect = Math.abs(meterRef.current - 0.5) <= 0.14;
-      if (isHost) {
-        pushState(resolveHoopsShot(gameRef.current, currentUserId, points, perfect));
-      } else {
-        sendWorldEvent(HOOPS_TOPIC, {
-          kind: "action",
-          actorId: currentUserId,
-          act: "shoot",
-          points,
-          perfect,
-        });
-      }
-    },
-    [currentUserId, iHaveBall, isHost, pushState, sendWorldEvent],
-  );
-
-  const handlePass = useCallback(() => {
-    if (!iHaveBall) return;
-    if (isHost) {
-      pushState(passHoopsBall(gameRef.current, currentUserId));
-    } else {
-      sendWorldEvent(HOOPS_TOPIC, { kind: "action", actorId: currentUserId, act: "pass" });
-    }
-  }, [currentUserId, iHaveBall, isHost, pushState, sendWorldEvent]);
-
-  const handleSteal = useCallback(() => {
-    if (!iAmDefending) return;
-    if (isHost) {
-      pushState(attemptHoopsSteal(gameRef.current, currentUserId));
-    } else {
-      sendWorldEvent(HOOPS_TOPIC, { kind: "action", actorId: currentUserId, act: "steal" });
-    }
-  }, [currentUserId, iAmDefending, isHost, pushState, sendWorldEvent]);
-
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") { e.preventDefault(); onExit(); return; }
-      if (e.repeat) return;
-      const k = e.key.toLowerCase();
-      if (e.key === " " && iHaveBall) { e.preventDefault(); handleShoot(2); }
-      else if (k === "e" && iHaveBall) { e.preventDefault(); handleShoot(3); }
-      else if (k === "q" && iHaveBall) { e.preventDefault(); handlePass(); }
-      else if (k === "q" && iAmDefending) { e.preventDefault(); handleSteal(); }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [handlePass, handleShoot, handleSteal, iAmDefending, iHaveBall, onExit]);
-
-  const cap = maxPlayersPerTeam(game.format);
-  const bluePlayers = game.roster.filter((p) => p.team === "blue");
-  const redPlayers = game.roster.filter((p) => p.team === "red");
+  const resetStick = () => { ptrRef.current = null; if (knobRef.current) knobRef.current.style.transform = "translate3d(0,0,0)"; onStickChange(0, 0); };
 
   return (
     <>
-      {/* Top Broadcast Full-Court Scorebug */}
-      <div className="pointer-events-none absolute top-14 right-2.5 left-2.5 z-30 flex justify-center">
-        <div className="pointer-events-auto w-full max-w-xl rounded-xl border border-white/15 bg-[#090D14]/92 px-3 py-2 text-white shadow-xl backdrop-blur-md">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 font-mono text-xs font-black">
-              <span className="rounded bg-sky-500/20 px-2 py-0.5 text-sky-400">
-                BLUE {game.blueScore}
-              </span>
-              <span className="text-white/40">—</span>
-              <span className="rounded bg-rose-500/20 px-2 py-0.5 text-rose-400">
-                RED {game.redScore}
-              </span>
-              <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white/80">
-                {game.format.toUpperCase()} · TO {game.targetScore}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              {holder && game.status === "playing" ? (
-                <span className="hidden rounded-full bg-amber-400/20 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300 sm:inline">
-                  BALL: {holder.name}
-                </span>
-              ) : null}
-              <button
-                type="button"
-                onClick={onExit}
-                aria-label="Leave basketball court"
-                className="inline-flex h-6 w-6 items-center justify-center rounded-md text-white/70 hover:bg-white/10 hover:text-white"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
+      {frame.callout ? (
+        <div className="pointer-events-none absolute top-16 left-1/2 z-30 -translate-x-1/2">
+          <div className={`rounded-md border-l-4 bg-[#090D16]/90 px-3.5 py-1 font-mono text-xs font-black tracking-widest text-white uppercase shadow-xl backdrop-blur-sm ${
+            frame.callout.tone === "gold" ? "border-amber-400 text-amber-300" : frame.callout.tone === "green" ? "border-emerald-400 text-emerald-300"
+              : frame.callout.tone === "blue" ? "border-sky-400" : "border-rose-500"
+          }`}>{frame.callout.text}</div>
+        </div>
+      ) : null}
+
+      {frame.charging || frame.gradeTimer > 0 ? (
+        <div className="pointer-events-none absolute top-1/2 right-6 z-30 flex -translate-y-1/2 flex-col items-center gap-1">
+          <span className={`rounded-full border bg-[#090D16]/92 px-2.5 py-0.5 font-mono text-[10px] font-black uppercase ${
+            !frame.charging && frame.lastGrade === "GREEN" ? "border-emerald-400 text-emerald-400"
+              : !frame.charging && frame.lastGrade === "GOOD" ? "border-sky-400 text-sky-300"
+              : !frame.charging && frame.lastGrade ? "border-rose-400 text-rose-400" : "border-white/25 text-white"
+          }`}>{!frame.charging && frame.lastGrade ? (frame.lastGrade === "GREEN" ? "GREEN!" : frame.lastGrade) : frame.canDunk ? "DUNK" : `${frame.shotPoints}PT`}</span>
+          <svg viewBox="0 0 64 148" className="h-36 w-16 drop-shadow-lg" aria-hidden="true">
+            <path d="M 16 136 Q 52 74 16 12" fill="none" stroke="rgba(9,13,22,0.85)" strokeWidth="14" strokeLinecap="round" />
+            <path d="M 16 136 Q 52 74 16 12" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="8" strokeLinecap="round" />
+            <path d="M 16 136 Q 52 74 16 12" fill="none" stroke="#22C55E" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${(frame.sweetMax - frame.sweetMin) * arcLen} ${arcLen}`} strokeDashoffset={`${-frame.sweetMin * arcLen}`} />
+            <path d="M 16 136 Q 52 74 16 12" fill="none" stroke="#38BDF8" strokeWidth="6" strokeLinecap="round" strokeDasharray={`${Math.max(0, Math.min(1, frame.shotMeter)) * arcLen} ${arcLen}`} />
+          </svg>
+        </div>
+      ) : null}
+
+      <div className="pointer-events-none absolute bottom-4 left-4 z-30 flex flex-col items-center gap-1.5">
+        {ctrl ? (
+          <div className="flex items-center gap-1.5 rounded-full bg-[#090D16]/78 px-2 py-0.5 backdrop-blur-sm">
+            <span className="font-mono text-[9px] font-bold text-white/80">{ctrl.name} #{ctrl.jersey}</span>
+            <div className="h-1.5 w-12 overflow-hidden rounded-full bg-white/15">
+              <div className="h-full rounded-full bg-sky-400 transition-[width] duration-75" style={{ width: `${Math.round(ctrl.stamina)}%` }} />
             </div>
           </div>
-          <p className="mt-1.5 truncate font-mono text-[10.5px] text-white/80">
-            {game.callout}
-          </p>
+        ) : null}
+        <div
+          ref={padRef}
+          onPointerDown={(e) => { ptrRef.current = e.pointerId; e.currentTarget.setPointerCapture(e.pointerId); updateStick(e.clientX, e.clientY); }}
+          onPointerMove={(e) => { if (ptrRef.current === e.pointerId) updateStick(e.clientX, e.clientY); }}
+          onPointerUp={resetStick} onPointerCancel={resetStick}
+          className="pointer-events-auto relative flex h-28 w-28 items-center justify-center rounded-full border-2 border-white/35 bg-white/15 shadow-2xl backdrop-blur-[2px] [touch-action:none]"
+        >
+          <div className="pointer-events-none absolute inset-2.5 rounded-full border border-white/25" />
+          <div ref={knobRef} className="h-12 w-12 rounded-full border-2 border-white/60 bg-gradient-to-b from-slate-200/80 to-slate-600/85 shadow-inner" />
         </div>
       </div>
 
-      {/* Bottom Interactive Dock */}
-      <div className="pointer-events-none absolute right-2.5 bottom-3 left-2.5 z-30 flex justify-center">
-        <div className="pointer-events-auto w-full max-w-xl rounded-xl border border-border bg-surface/96 p-3 text-foreground shadow-[var(--shadow-popover)]">
-          {game.status === "lobby" ? (
-            <div className="space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex items-center gap-1 rounded-full bg-subtle p-0.5">
-                  {FORMATS.map((fmt) => (
-                    <button
-                      key={fmt}
-                      type="button"
-                      disabled={!isHost}
-                      onClick={() => pushState(createHoopsLobby(currentUserId, currentUserName, fmt))}
-                      className={`rounded-full px-2.5 py-1 font-mono text-[10.5px] font-bold uppercase ${
-                        game.format === fmt
-                          ? "bg-primary text-primary-foreground"
-                          : "text-muted-foreground hover:text-foreground disabled:opacity-60"
-                      }`}
-                    >
-                      {fmt}
-                    </button>
-                  ))}
-                </div>
-                {isHost ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => pushState(startHoopsMultiplayerMatch(gameRef.current))}
-                    className="h-8 gap-1.5"
-                  >
-                    <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                    Tip-Off (Auto-Fill Bots)
-                  </Button>
-                ) : (
-                  <span className="font-mono text-[10px] text-muted-foreground">
-                    Host starts Tip-Off
-                  </span>
-                )}
-              </div>
+      <div className="pointer-events-none absolute right-4 bottom-4 z-30 flex flex-col items-end gap-2.5 select-none">
+        <button type="button" onPointerDown={onShootDown} onPointerUp={onShootUp} onPointerLeave={onShootUp} onPointerCancel={onShootUp}
+          className="pointer-events-auto flex h-20 w-20 flex-col items-center justify-center rounded-full border-[3px] border-sky-300/85 bg-gradient-to-b from-slate-700/90 to-slate-950/92 text-white shadow-2xl ring-2 ring-black/45 active:scale-95 [touch-action:manipulation]">
+          <span className="font-mono text-[10px] font-black tracking-wider text-sky-200">{onOffense ? (frame.canDunk ? "DUNK" : "SHOOT") : "BLOCK"}</span>
+          <svg viewBox="0 0 36 32" className="mt-0.5 h-7 w-8 stroke-white" fill="none" strokeWidth="2.1" aria-hidden="true">
+            <rect x="4" y="3" width="28" height="17" rx="2" /><rect x="13" y="10" width="10" height="7" />
+            <ellipse cx="18" cy="21" rx="6.5" ry="2.2" stroke="#F97316" /><path d="M12.5 22 L15 29 M18 23 L18 29 M23.5 22 L21 29" strokeOpacity="0.85" />
+          </svg>
+          <span className="font-mono text-[8px] text-white/55">SPC</span>
+        </button>
+        <div className="flex items-center gap-3">
+          <button type="button" onPointerDown={onPassOrSwitch}
+            className="pointer-events-auto flex h-[68px] w-[68px] flex-col items-center justify-center rounded-full border-[2.5px] border-sky-200/75 bg-gradient-to-b from-slate-700/88 to-slate-950/92 text-white shadow-xl ring-2 ring-black/45 active:scale-95 [touch-action:manipulation]">
+            <span className="font-mono text-[9.5px] font-black tracking-wider">{onOffense ? "PASS" : "SWITCH"}</span>
+            <svg viewBox="0 0 32 26" className="mt-0.5 h-5 w-6 stroke-white" fill="none" strokeWidth="2" aria-hidden="true">
+              <circle cx="15" cy="11" r="7" /><path d="M5 20 Q15 25 26 17 M22 14 L27 17 L23 22" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="font-mono text-[8px] text-white/55">Q</span>
+          </button>
+          <button type="button" onPointerDown={onDriveDown} onPointerUp={onDriveUp} onPointerLeave={onDriveUp} onPointerCancel={onDriveUp}
+            className="pointer-events-auto flex h-[68px] w-[68px] flex-col items-center justify-center rounded-full border-[2.5px] border-amber-300/80 bg-gradient-to-b from-slate-700/88 to-slate-950/92 text-white shadow-xl ring-2 ring-black/45 active:scale-95 [touch-action:manipulation]">
+            <span className="font-mono text-[9.5px] font-black tracking-wider text-amber-200">{onOffense ? "DRIVE" : "STEAL"}</span>
+            <svg viewBox="0 0 32 24" className="mt-0.5 h-5 w-6 stroke-white" fill="none" strokeWidth="2" aria-hidden="true">
+              <path d="M4 16 L11 16 L17 7 L25 14 L27 18 L9 18 Z" strokeLinejoin="round" /><path d="M3 10 H10 M2 13 H8" strokeLinecap="round" />
+            </svg>
+            <span className="font-mono text-[8px] text-white/55">SHIFT</span>
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
 
-              <div className="grid grid-cols-2 gap-2">
-                {(
-                  [
-                    { team: "blue" as const, list: bluePlayers, tone: "border-sky-500/35 bg-sky-500/5" },
-                    { team: "red" as const, list: redPlayers, tone: "border-rose-500/35 bg-rose-500/5" },
-                  ]
-                ).map(({ team, list, tone }) => (
-                  <div key={team} className={`rounded-lg border p-2 ${tone}`}>
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-[10.5px] font-bold uppercase">
-                        Team {team} ({list.length}/{cap})
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleJoin(team)}
-                        disabled={me?.team === team || list.length >= cap}
-                        className="rounded bg-surface px-2 py-0.5 font-mono text-[10px] font-semibold hover:bg-subtle disabled:opacity-45"
-                      >
-                        {me?.team === team ? "Joined" : "Join"}
-                      </button>
-                    </div>
-                    <div className="mt-1.5 space-y-0.5 text-[11px]">
-                      {list.map((p) => (
-                        <p key={p.id} className="truncate font-medium">
-                          {p.name}
-                        </p>
-                      ))}
-                      {list.length < cap ? (
-                        <p className="text-[10px] text-muted-foreground">
-                          +{cap - list.length} Bot slot{cap - list.length > 1 ? "s" : ""} if open
-                        </p>
-                      ) : null}
-                    </div>
-                  </div>
+interface LobbyState {
+  matchId: string; hostId: string; format: FullCourtFormat;
+  status: "lobby" | "playing"; roster: FullCourtRosterSpec[]; seq: number;
+}
+
+interface WorldBasketballMultiplayerProps {
+  currentUserId: string; currentUserName: string;
+  sendWorldEvent: (topic: string, data: Record<string, unknown>) => void;
+  subscribeWorldEvent: (topic: string, handler: (data: Record<string, unknown>) => void) => () => void;
+  onLaunchShot: (shot: BasketballShotLaunch) => void;
+  onFullCourtFrame?: (frame: FullCourtLiveFrame | null) => void;
+  onCallout: (text: string) => void; onExit: () => void; onSwitchSolo?: () => void;
+}
+
+export function WorldBasketballMultiplayer({
+  currentUserId, currentUserName, sendWorldEvent, subscribeWorldEvent,
+  onFullCourtFrame, onCallout, onExit, onSwitchSolo,
+}: WorldBasketballMultiplayerProps) {
+  const [lobby, setLobby] = useState<LobbyState>(() => ({
+    matchId: `fc-${Date.now().toString(36)}`, hostId: currentUserId, format: "2v2", status: "lobby",
+    roster: [{ id: currentUserId, name: currentUserName, team: "blue", isBot: false, jersey: 15 }], seq: 1,
+  }));
+  const lobbyRef = useRef(lobby);
+  const simRef = useRef(createFullCourtMatch("2v2", "online", currentUserId, currentUserName));
+  const [frame, setFrame] = useState<FullCourtLiveFrame>(() => snapshotFullCourtFrame(createFullCourtMatch("2v2", "online", currentUserId, currentUserName)));
+  const remoteInputsRef = useRef<Record<string, FullCourtInput>>({});
+  const keysRef = useRef<Set<string>>(new Set());
+  const stickRef = useRef({ mx: 0, mz: 0 });
+  const btnRef = useRef({ shoot: false, drive: false, pass: false, steal: false, block: false });
+  const frameCbRef = useRef(onFullCourtFrame);
+  const calloutCbRef = useRef(onCallout);
+
+  useEffect(() => { lobbyRef.current = lobby; frameCbRef.current = onFullCourtFrame; calloutCbRef.current = onCallout; }, [lobby, onCallout, onFullCourtFrame]);
+  useEffect(() => () => frameCbRef.current?.(null), []);
+
+  const isHost = lobby.hostId === currentUserId;
+  const cap = lobby.format === "3v3" ? 3 : lobby.format === "2v2" ? 2 : 1;
+  const pushLobby = useCallback((next: LobbyState) => { setLobby(next); sendWorldEvent(HOOPS_TOPIC, { kind: "fc_lobby", lobby: next }); }, [sendWorldEvent]);
+
+  const startOnlineSim = useCallback((nextLobby: LobbyState) => {
+    simRef.current = createFullCourtMatch(nextLobby.format, "online", currentUserId, currentUserName, nextLobby.roster, Date.now() & 0xffffff);
+    const snap = snapshotFullCourtFrame(simRef.current);
+    setFrame(snap); frameCbRef.current?.(snap); playBasketballSfx("whistle");
+  }, [currentUserId, currentUserName]);
+
+  const readLocalInput = useCallback((): FullCourtInput => {
+    const k = keysRef.current; let mx = stickRef.current.mx; let mz = stickRef.current.mz;
+    if (k.has("a") || k.has("arrowleft")) mx -= 1; if (k.has("d") || k.has("arrowright")) mx += 1;
+    if (k.has("w") || k.has("arrowup")) mz -= 1; if (k.has("s") || k.has("arrowdown")) mz += 1;
+    const inp: FullCourtInput = {
+      moveX: mx, moveZ: mz, drive: k.has("shift") || btnRef.current.drive, shootHeld: k.has(" ") || btnRef.current.shoot,
+      passPressed: btnRef.current.pass, stealPressed: btnRef.current.steal, blockPressed: btnRef.current.block, switchPressed: false,
+    };
+    btnRef.current.pass = false; btnRef.current.steal = false; btnRef.current.block = false;
+    return inp;
+  }, []);
+
+  useEffect(() => {
+    const unsub = subscribeWorldEvent(HOOPS_TOPIC, (data) => {
+      const kind = data.kind;
+      if (kind === "fc_lobby" && data.lobby && typeof data.lobby === "object") {
+        const inc = data.lobby as LobbyState;
+        setLobby((prev) => {
+          if (prev.matchId === inc.matchId && inc.seq < prev.seq) return prev;
+          if (inc.status === "playing" && prev.status !== "playing") startOnlineSim(inc);
+          return inc;
+        });
+      } else if (kind === "fc_request_sync" && lobbyRef.current.hostId === currentUserId) {
+        sendWorldEvent(HOOPS_TOPIC, { kind: "fc_lobby", lobby: lobbyRef.current });
+      } else if (kind === "fc_join" && lobbyRef.current.hostId === currentUserId) {
+        const cur = lobbyRef.current; if (cur.status !== "lobby") return;
+        const uid = String(data.userId ?? ""); const name = String(data.name ?? "Hooper");
+        const team: FullCourtTeam = data.team === "red" ? "red" : "blue";
+        const c = cur.format === "3v3" ? 3 : cur.format === "2v2" ? 2 : 1;
+        if (cur.roster.filter((r) => r.team === team && r.id !== uid).length >= c) return;
+        const roster = cur.roster.some((r) => r.id === uid)
+          ? cur.roster.map((r) => (r.id === uid ? { ...r, team } : r))
+          : [...cur.roster, { id: uid, name, team, isBot: false, jersey: 10 + cur.roster.length * 4 }];
+        pushLobby({ ...cur, roster, seq: cur.seq + 1 });
+      } else if (kind === "fc_input" && lobbyRef.current.hostId === currentUserId) {
+        const uid = String(data.userId ?? "");
+        if (uid && data.input && typeof data.input === "object") remoteInputsRef.current[uid] = data.input as FullCourtInput;
+      } else if (kind === "fc_sync" && lobbyRef.current.hostId !== currentUserId && data.sync && typeof data.sync === "object") {
+        applyFullCourtSync(simRef.current, data.sync as FullCourtPackedSync, currentUserId);
+        const snap = snapshotFullCourtFrame(simRef.current); setFrame(snap); frameCbRef.current?.(snap);
+      }
+    });
+    sendWorldEvent(HOOPS_TOPIC, { kind: "fc_request_sync" });
+    return unsub;
+  }, [currentUserId, pushLobby, sendWorldEvent, startOnlineSim, subscribeWorldEvent]);
+
+  useEffect(() => {
+    if (lobby.status !== "playing") return;
+    let raf = 0; let lastMs = performance.now(); let syncAcc = 0; let uiAcc = 0;
+    function tick(now: number) {
+      const dt = Math.min(0.05, (now - lastMs) / 1000); lastMs = now;
+      const localInp = readLocalInput(); syncAcc += dt; uiAcc += dt;
+      if (lobbyRef.current.hostId === currentUserId) {
+        const res = stepFullCourtMatch(simRef.current, dt, { ...remoteInputsRef.current, [currentUserId]: localInp });
+        if (res.sfx) playBasketballSfx(res.sfx);
+        if (simRef.current.callout) calloutCbRef.current(simRef.current.callout.text);
+        const snap = snapshotFullCourtFrame(simRef.current); frameCbRef.current?.(snap);
+        if (uiAcc >= 0.032) { uiAcc = 0; setFrame(snap); }
+        if (syncAcc >= 0.066) { syncAcc = 0; sendWorldEvent(HOOPS_TOPIC, { kind: "fc_sync", sync: packFullCourtSync(simRef.current) }); }
+      } else if (syncAcc >= 0.066 || localInp.passPressed || localInp.blockPressed || localInp.stealPressed) {
+        syncAcc = 0; sendWorldEvent(HOOPS_TOPIC, { kind: "fc_input", userId: currentUserId, input: localInp });
+      }
+      raf = window.requestAnimationFrame(tick);
+    }
+    raf = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(raf);
+  }, [currentUserId, lobby.status, readLocalInput, sendWorldEvent]);
+
+  useEffect(() => {
+    function onDown(e: KeyboardEvent) {
+      if (e.key === "Escape") { e.preventDefault(); onExit(); return; }
+      const k = e.key.toLowerCase();
+      if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift", " "].includes(k)) {
+        if (k === " " || k.startsWith("arrow")) e.preventDefault();
+        keysRef.current.add(k);
+        if (k === " " && !e.repeat) btnRef.current.block = true;
+        if (k === "shift" && !e.repeat) btnRef.current.steal = true;
+      } else if (!e.repeat && k === "q") btnRef.current.pass = true;
+      else if (!e.repeat && k === "e") { btnRef.current.steal = true; btnRef.current.drive = true; }
+    }
+    function onUp(e: KeyboardEvent) { const k = e.key.toLowerCase(); keysRef.current.delete(k); if (k === "e") btnRef.current.drive = false; }
+    window.addEventListener("keydown", onDown); window.addEventListener("keyup", onUp);
+    return () => { window.removeEventListener("keydown", onDown); window.removeEventListener("keyup", onUp); };
+  }, [onExit]);
+
+  const joinTeam = (team: FullCourtTeam) => {
+    if (isHost) {
+      const roster = lobby.roster.some((r) => r.id === currentUserId)
+        ? lobby.roster.map((r) => (r.id === currentUserId ? { ...r, team } : r))
+        : [...lobby.roster, { id: currentUserId, name: currentUserName, team, isBot: false, jersey: 15 }];
+      pushLobby({ ...lobby, roster, seq: lobby.seq + 1 });
+    } else sendWorldEvent(HOOPS_TOPIC, { kind: "fc_join", userId: currentUserId, name: currentUserName, team });
+  };
+
+  return (
+    <>
+      <div className="pointer-events-none absolute top-2.5 right-3 left-3 z-40 flex justify-center">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-lg border border-white/20 bg-[#0A0F1C]/92 px-2.5 py-1.5 text-white shadow-2xl backdrop-blur-md">
+          <span className="rounded bg-gradient-to-r from-rose-600 to-amber-500 px-1.5 py-0.5 font-mono text-[10px] font-black italic">OJT LIVE</span>
+          <span className="rounded bg-blue-700 px-2 py-0.5 font-mono text-xs font-black tabular-nums">BLU {frame.blueScore}</span>
+          <span className="rounded bg-red-700 px-2 py-0.5 font-mono text-xs font-black tabular-nums">RED {frame.redScore}</span>
+          <span className="font-mono text-[11px] font-bold tabular-nums">Q{frame.quarter} {formatCourtClock(frame.clockSec)}</span>
+          <span className="rounded bg-red-600 px-1.5 py-0.5 font-mono text-[10.5px] font-black tabular-nums">:{String(Math.ceil(frame.shotClockSec)).padStart(2, "0")}</span>
+          <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-sky-300">ONLINE {lobby.format}</span>
+          {onSwitchSolo ? <button type="button" onClick={onSwitchSolo} className="rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-white/80 hover:bg-white/20 hover:text-white">Solo</button> : null}
+          <button type="button" onClick={onExit} aria-label="Leave court" className="inline-flex h-6 w-6 items-center justify-center rounded text-white/70 hover:bg-white/15 hover:text-white"><X className="h-3.5 w-3.5" /></button>
+        </div>
+      </div>
+
+      {lobby.status === "lobby" ? (
+        <div className="pointer-events-none absolute inset-x-3 bottom-4 z-30 flex justify-center">
+          <div className="pointer-events-auto w-full max-w-md rounded-xl border border-white/15 bg-[#0A0F1C]/94 p-3.5 text-white shadow-2xl backdrop-blur-md">
+            <div className="flex items-center justify-between gap-2">
+              <div className="inline-flex rounded-full bg-white/10 p-0.5">
+                {FORMATS.map((fmt) => (
+                  <button key={fmt} type="button" disabled={!isHost} onClick={() => pushLobby({ ...lobby, format: fmt, seq: lobby.seq + 1 })}
+                    className={`rounded-full px-2.5 py-1 font-mono text-[10px] font-bold uppercase ${lobby.format === fmt ? "bg-sky-500 text-white" : "text-white/70 hover:text-white"}`}>{fmt}</button>
                 ))}
               </div>
-            </div>
-          ) : game.status === "finished" ? (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-semibold">
-                <Trophy className="h-4 w-4 text-amber-500" aria-hidden="true" />
-                <span>
-                  Team {game.winnerTeam === "blue" ? "Blue" : "Red"} Wins {game.blueScore}–{game.redScore}!
-                </span>
-              </div>
-              <div className="flex gap-1.5">
-                {isHost ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => pushState(createHoopsLobby(currentUserId, currentUserName, game.format))}
-                    className="h-8 gap-1"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    Run It Back
-                  </Button>
-                ) : null}
-                <Button type="button" size="sm" variant="outline" onClick={onExit} className="h-8">
-                  Leave Court
+              {isHost ? (
+                <Button type="button" size="sm" onClick={() => { const st: LobbyState = { ...lobby, status: "playing", seq: lobby.seq + 1 }; pushLobby(st); startOnlineSim(st); }}
+                  className="h-8 gap-1.5 bg-sky-500 font-mono text-xs font-bold text-white hover:bg-sky-400">
+                  <Play className="h-3.5 w-3.5" aria-hidden="true" /> Tip-Off
                 </Button>
-              </div>
+              ) : <span className="font-mono text-[10px] text-white/65">Waiting for host</span>}
             </div>
-          ) : iHaveBall ? (
-            <div className="space-y-2">
-              <div className="relative h-4 w-full overflow-hidden rounded-full border border-border bg-canvas">
-                <div className="absolute top-0 bottom-0 left-[36%] w-[28%] bg-emerald-500/35" />
-                <div
-                  className="absolute top-0.5 bottom-0.5 w-2.5 -translate-x-1/2 rounded-full bg-primary"
-                  style={{ left: `${meter * 100}%` }}
-                />
-              </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => handleShoot(2)}
-                  className="h-9 font-mono text-[11px] font-bold"
-                >
-                  2PT / DUNK (SPC)
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => handleShoot(3)}
-                  className="h-9 font-mono text-[11px] font-bold"
-                >
-                  3PT ARC (E)
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={teammates.length === 0}
-                  onClick={handlePass}
-                  className="h-9 gap-1 font-mono text-[11px] font-bold"
-                >
-                  <Send className="h-3 w-3" aria-hidden="true" />
-                  PASS (Q)
-                </Button>
-              </div>
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              {(["blue", "red"] as const).map((team) => {
+                const list = lobby.roster.filter((p) => p.team === team);
+                return (
+                  <div key={team} className={`rounded-lg border p-2 ${team === "blue" ? "border-sky-400/40 bg-blue-950/50" : "border-rose-400/40 bg-red-950/50"}`}>
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-[10px] font-black uppercase">{team} ({list.length}/{cap})</span>
+                      <button type="button" onClick={() => joinTeam(team)} disabled={list.some((p) => p.id === currentUserId) || list.length >= cap}
+                        className="rounded bg-white/15 px-2 py-0.5 font-mono text-[10px] font-bold hover:bg-white/25 disabled:opacity-45">{list.some((p) => p.id === currentUserId) ? "In" : "Join"}</button>
+                    </div>
+                    <div className="mt-1 space-y-0.5 text-[11px]">
+                      {list.map((p) => <p key={p.id} className="truncate font-medium">{p.name}</p>)}
+                      {list.length < cap ? <p className="font-mono text-[9.5px] text-white/55">+{cap - list.length} Bot fill</p> : null}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-          ) : iAmDefending ? (
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
-                <Users className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                Guarding {holder?.name ?? "opponent"}...
-              </span>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={handleSteal}
-                className="h-8 gap-1.5 font-mono text-xs font-bold"
-              >
-                <ShieldAlert className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
-                SWIPE STEAL (Q)
-              </Button>
-            </div>
-          ) : (
-            <p className="text-center font-mono text-[11px] text-muted-foreground">
-              {holder ? `${holder.name} has possession — watch the full-court play!` : "Live Full-Court Run"}
-            </p>
-          )}
+          </div>
         </div>
-      </div>
+      ) : frame.finished ? (
+        <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center bg-black/45 p-4">
+          <div className="pointer-events-auto w-full max-w-sm rounded-xl border border-white/20 bg-[#0A0F1C]/95 p-4 text-white shadow-2xl">
+            <div className="flex items-center gap-2 font-mono text-sm font-black">
+              <Trophy className="h-4 w-4 text-amber-400" aria-hidden="true" /> {frame.blueScore >= frame.redScore ? "BLUE" : "RED"} WINS {frame.blueScore}–{frame.redScore}
+            </div>
+            <div className="mt-3 flex gap-2">
+              {isHost ? <Button type="button" size="sm" onClick={() => pushLobby({ ...lobby, status: "lobby", seq: lobby.seq + 1 })} className="h-8 flex-1 gap-1 bg-sky-500 text-white hover:bg-sky-400"><RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Rematch</Button> : null}
+              <Button type="button" size="sm" variant="outline" onClick={onExit} className="h-8 flex-1">Leave</Button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <FullCourtControlsOverlay
+          frame={frame}
+          onStickChange={(mx, mz) => { stickRef.current = { mx, mz }; }}
+          onShootDown={() => { btnRef.current.shoot = true; btnRef.current.block = true; }}
+          onShootUp={() => { btnRef.current.shoot = false; }}
+          onPassOrSwitch={() => { btnRef.current.pass = true; }}
+          onDriveDown={() => { btnRef.current.drive = true; btnRef.current.steal = true; }}
+          onDriveUp={() => { btnRef.current.drive = false; }}
+        />
+      )}
     </>
   );
 }

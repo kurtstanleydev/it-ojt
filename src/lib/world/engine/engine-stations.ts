@@ -233,16 +233,6 @@ export function actOnInteriorStation(
     }
     if (station.experienceAction === "gym-boxing-ring") {
       ctx.activeWorkoutStation = station;
-      ctx.activeWorkoutPose = {
-        kind: "boxing-bag",
-        phase: 0,
-        intensity: 0.2,
-        side: 0,
-        impactSeq: 0,
-        trackProgress: 0,
-      };
-      ctx.lastWorkoutImpactSeq = 0;
-      mountWorkoutHandProps(ctx, "gloves");
     }
     ctx.state.onStoreStationAction?.(station.experienceAction, station.label);
     return;
@@ -315,7 +305,7 @@ export async function enterShop(ctx: EngineContext, shopId: WorldShopZoneId) {
   ctx.interiorExitLockedUntilMs = performance.now() + 950;
   ctx.interiorExitTriggered = false;
   ctx.keeperChatText = built.meta.greeting;
-  ctx.keeperChatExpiresAt = Date.now() + 6500;
+  ctx.keeperChatExpiresAt = Date.now() + 2800;
 
   ctx.orbit.yaw = 0;
   ctx.orbit.targetYaw = 0;

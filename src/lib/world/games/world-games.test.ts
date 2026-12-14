@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyFullCourtSync,
+  createFullCourtMatch,
+  EMPTY_FC_INPUT,
+  packFullCourtSync,
+  snapshotFullCourtFrame,
+  stepFullCourtMatch,
+} from "@/lib/world/basketball/fullcourt-sim";
+import {
   attemptHoopsSteal,
   createHoopsLobby,
   joinHoopsTeam,
@@ -15,6 +23,15 @@ import {
   stepBoxingTick,
 } from "@/lib/world/games/boxing-engine";
 import {
+  createBoxingSim,
+  joinBoxingSimRed,
+  setBoxingSimGuard,
+  setBoxingSimMoveDir,
+  snapshotBoxingPose,
+  stepBoxingSim,
+  triggerBoxingSimMove,
+} from "@/lib/world/games/boxing-sim";
+import {
   applyTttMove,
   chooseBotTttMove,
   createTttState,
@@ -29,6 +46,7 @@ import {
   playUnoCard,
   startUnoMatch,
 } from "@/lib/world/games/uno-engine";
+import { buildPlayroomHitboxes } from "@/lib/world/studio/playroom-layout";
 
 describe("Playroom UNO engine", () => {
   it("runs a full lobby, seat join, bot fill, legal play/draw, and bot move cleanly", () => {
@@ -150,5 +168,83 @@ describe("Full-Court Multiplayer Basketball engine", () => {
     const stolen = attemptHoopsSteal(scored, "u1", () => 0.1);
     expect(stolen.possessionUserId).toBe("u1");
     expect(stolen.roster.find((p) => p.id === "u1")?.steals).toBe(1);
+  });
+});
+
+describe("Stick N Move 60fps Boxing Sim", () => {
+  it("supports footwork separation, telegraphed strikes, impact sparks, guard chip, and PvP join", () => {
+    let sim = createBoxingSim({ hostId: "u1", hostName: "Kurt", mode: "pvp" });
+    expect(sim.status).toBe("lobby");
+    sim = joinBoxingSimRed(sim, "u2", "Mika");
+    expect(sim.status).toBe("fighting");
+
+    // Both fighters step toward center -> never clip closer than 0.78m
+    sim = setBoxingSimMoveDir(sim, "blue", 1);
+    sim = setBoxingSimMoveDir(sim, "red", -1);
+    for (let i = 0; i < 20; i += 1) sim = stepBoxingSim(sim, 0.05);
+    expect(sim.red.ringX - sim.blue.ringX).toBeGreaterThanOrEqual(0.77);
+
+    // Blue lands a clean jab -> deals damage, raises special & triggers impactSeq
+    sim = setBoxingSimGuard(sim, "red", false);
+    sim = triggerBoxingSimMove(sim, "blue", "jab");
+    for (let i = 0; i < 6; i += 1) sim = stepBoxingSim(sim, 0.04);
+    expect(sim.red.hp).toBeLessThan(100);
+    expect(sim.blue.special).toBeGreaterThan(0);
+    expect(sim.impactSeq).toBeGreaterThan(0);
+
+    const pose = snapshotBoxingPose(sim);
+    expect(pose.active).toBe(true);
+    expect(pose.deckY).toBeGreaterThan(0.3);
+  });
+});
+
+describe("NBA Live Mobile 60fps Full-Court Basketball Sim", () => {
+  it("runs 3v3 full-court movement, 3D flying pass + teammate switch, shot flight, and online sync", () => {
+    const sim = createFullCourtMatch("3v3", "solo", "u1", "Kurt");
+    expect(sim.players).toHaveLength(6);
+    expect(sim.ball.kind).toBe("held");
+
+    // Step forward with joystick + trigger pass to open teammate
+    stepFullCourtMatch(sim, 0.05, {
+      [sim.controlledPlayerId]: { ...EMPTY_FC_INPUT, moveX: 1, passPressed: true },
+    });
+    expect(sim.ball.kind).toBe("pass");
+
+    // Advance pass flight until teammate catches & takes local control
+    for (let i = 0; i < 14; i += 1) {
+      stepFullCourtMatch(sim, 0.04, {});
+      if (sim.ball.kind === "held") break;
+    }
+    expect(sim.ball.kind).toBe("held");
+    expect(sim.controlledPlayerId).not.toBe("u1");
+
+    // Hold shoot to charge meter then release to launch 3D shot arc
+    for (let i = 0; i < 12; i += 1) {
+      stepFullCourtMatch(sim, 0.04, {
+        [sim.controlledPlayerId]: { ...EMPTY_FC_INPUT, shootHeld: true },
+      });
+    }
+    stepFullCourtMatch(sim, 0.04, {
+      [sim.controlledPlayerId]: { ...EMPTY_FC_INPUT, shootHeld: false },
+    });
+    expect(sim.ball.kind).toBe("shot");
+
+    const frame = snapshotFullCourtFrame(sim);
+    expect(frame.active).toBe(true);
+    expect(frame.players).toHaveLength(6);
+
+    // Compact online sync packs and applies cleanly on a peer
+    const peer = createFullCourtMatch("3v3", "online", "u2", "Mika");
+    const packed = packFullCourtSync(sim);
+    applyFullCourtSync(peer, packed, "u2");
+    expect(peer.seq).toBe(sim.seq);
+    expect(peer.ball.kind).toBe("shot");
+  });
+});
+
+describe("Playroom 1:1 hitbox builder", () => {
+  it("builds all 14 aligned playroom & credenza hitboxes", () => {
+    const boxes = buildPlayroomHitboxes();
+    expect(boxes).toHaveLength(14);
   });
 });

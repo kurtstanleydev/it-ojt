@@ -1,9 +1,11 @@
 import type { RefObject } from "react";
 import type * as THREE from "three";
+import type { FullCourtLiveFrame } from "@/lib/world/basketball/fullcourt-types";
 import type {
   BasketballLivePose,
   BasketballShotLaunch,
 } from "@/lib/world/basketball/kuroko-types";
+import type { BoxingLivePose } from "@/lib/world/games/boxing-sim";
 import type {
   LabelAnchorData,
   WorldLabelProjector,
@@ -74,6 +76,7 @@ export interface World3DHandle {
   exitShop: () => void;
   walkToInteriorStation: (stationId: string) => void;
   setGymWorkoutPose: (pose: GymWorkoutLiveState | null) => void;
+  setBoxingPose: (pose: BoxingLivePose | null) => void;
   finishGymWorkout: () => void;
   setStoreVisual: (visual: StoreLiveVisualState | null) => void;
   jump: () => void;
@@ -89,6 +92,7 @@ export interface World3DHandle {
   teleportToZone: (zoneId: string) => void;
   shootBasketball: () => { made: boolean; points: 2 | 3; streak: number };
   setBasketballPose: (pose: BasketballLivePose | null) => void;
+  setFullCourtFrame: (frame: FullCourtLiveFrame | null) => void;
   launchKurokoShot: (shot: BasketballShotLaunch) => void;
   finishBasketballMatch: () => void;
   mountMotorcycle: (bikeId: string) => void;
@@ -299,11 +303,14 @@ export interface EngineContext {
 
   activeWorkoutStation: ShopInteriorStation | null;
   activeWorkoutPose: GymWorkoutLiveState | null;
+  activeBoxingPose: BoxingLivePose | null;
   lastWorkoutImpactSeq: number;
   workoutLeftProp: THREE.Group | null;
   workoutRightProp: THREE.Group | null;
 
   activeBasketballPose: BasketballLivePose | null;
+  activeFullCourtFrame: FullCourtLiveFrame | null;
+  lastFullCourtShakeSeq: number;
   lastBasketballAnkleSeq: number;
   lastBasketballZoneSeq: number;
   lastBasketballDunkSeq: number;

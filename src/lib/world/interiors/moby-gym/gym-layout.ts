@@ -5,14 +5,26 @@ import {
   type WorldHitbox,
 } from "@/lib/world/hitboxes";
 import { FLAGSHIP_CAMERA_CONFIG } from "@/lib/world/interiors/shop-shell";
+import type { ShopInteriorBounds } from "@/lib/world/layout";
 import type { ShopInteriorStation } from "@/lib/world/three-shop-interiors";
+
+export const MOBY_GYM_EXPANDED_BOUNDS: ShopInteriorBounds = {
+  minX: -8.65,
+  maxX: 15.25,
+  minZ: -6.15,
+  maxZ: 6.35,
+  spawnX: 0,
+  spawnZ: 4.85,
+  exitMinX: -1.45,
+  exitMaxX: 1.45,
+  exitThresholdZ: 6.02,
+};
 
 export const MOBY_GYM_META = {
   shopId: "gym" as const,
   title: "Moby Gym",
   keeperName: "Coach Marcus",
-  greeting:
-    "Welcome to Moby Gym! Hit the squat rack, sprint the turf, or grab a shake at the bar!",
+  greeting: "Welcome to Moby Gym! Weights, turf, and the East Boxing Arena are open.",
 };
 
 export const MOBY_GYM_CAMERA_CONFIG = FLAGSHIP_CAMERA_CONFIG;
@@ -48,12 +60,16 @@ export function buildMobyGymLayoutData(): {
     aabbFromCenter(6.55, -4.55, 2.4, 0.56),
     circleHitbox(8.55, -4.65, 0.38),
     circleHitbox(4.05, -6.15, 0.36),
-    // East Boxing Ring (center 4.35, -0.75), Boxing Bag, 3 Treadmills, Air Bike & Rower
-    aabbFromCenter(4.35, -0.75, 2.75, 2.75),
+    // East Wall Boxing Bag, 3 Treadmills, Air Bike & Rower
     circleHitbox(7.85, -1.75, 0.34),
     aabbFromRect(6.55, -0.58, 2.35, 3.86),
     aabbFromCenter(7.65, 4.65, 1.35, 0.72),
     aabbFromCenter(4.85, 4.25, 0.68, 2.15),
+    // East Boxing Pavilion Steel-and-Glass Partition Wall (x = 9.25, open central archway z: -2.2..2.2)
+    aabbFromRect(9.1, -6.5, 0.3, 4.3),
+    aabbFromRect(9.1, 2.2, 0.3, 4.3),
+    // East Boxing Pavilion Championship Ring (3.8m x 3.8m centered at 12.5, -0.35)
+    aabbFromCenter(12.5, -0.35, 3.88, 3.88),
     // South NFC Entry Turnstile Pillars
     aabbFromCenter(-1.85, 5.45, 0.36, 0.65),
     aabbFromCenter(1.85, 5.45, 0.36, 0.65),
@@ -124,13 +140,13 @@ export function buildMobyGymLayoutData(): {
       experienceAction: "gym-boxing-ring",
       label: "Championship Boxing Ring",
       hint: "1v1 PvP or vs Bot",
-      interactX: 2.35,
-      interactZ: -0.75,
-      actionX: 3.7,
-      actionZ: -0.75,
+      interactX: 9.95,
+      interactZ: -0.35,
+      actionX: 11.75,
+      actionZ: -0.35,
       actionYaw: Math.PI * 0.5,
-      unseatX: 2.35,
-      unseatZ: -0.75,
+      unseatX: 9.95,
+      unseatZ: -0.35,
     },
     {
       id: "gym-boxing-bag",

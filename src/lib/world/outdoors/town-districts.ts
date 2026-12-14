@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import type { FullCourtLiveFrame } from "@/lib/world/basketball/fullcourt-types";
 import type {
   BasketballLivePose,
   BasketballShotLaunch,
@@ -51,6 +52,7 @@ export interface TownDistrictsHandles {
     streak: number;
   };
   syncBasketballMode: (pose: BasketballLivePose | null) => void;
+  syncFullCourtFrame: (frame: FullCourtLiveFrame | null) => void;
   launchKurokoShot: (shot: BasketballShotLaunch) => void;
 }
 
@@ -149,6 +151,7 @@ export function buildTownDistricts(
     alightJeepney: traffic.alightJeepney,
     shootBasketball: basketball.shootBasketball,
     syncBasketballMode: basketball.syncBasketballMode,
+    syncFullCourtFrame: basketball.syncFullCourtFrame,
     launchKurokoShot: basketball.launchKurokoShot,
   };
 }

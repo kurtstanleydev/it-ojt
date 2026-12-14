@@ -120,8 +120,8 @@ export function buildTownNpcs(
 
   const npcById = new Map<TownNpcId, LiveTownNpc>(npcs.map((n) => [n.spec.id, n]));
   let scriptCursor = 0;
-  let nextConvoSec = 4.5;
-  let nextMonologueSec = 3.2;
+  let nextConvoSec = 20;
+  let nextMonologueSec = 15;
 
   function speakNow(
     npc: LiveTownNpc,
@@ -195,13 +195,13 @@ export function buildTownNpcs(
     // 1. Scheduled multi-turn NPC-to-NPC neighborhood conversations
     nextConvoSec -= dt;
     if (nextConvoSec <= 0) {
-      nextConvoSec = 13 + (scriptCursor % 4) * 2.5;
+      nextConvoSec = 48 + (scriptCursor % 4) * 8;
       const sc = NPC_CONVERSATION_SCRIPTS[scriptCursor % NPC_CONVERSATION_SCRIPTS.length]!;
       scriptCursor += 1;
       const a = npcById.get(sc.speakerA);
       const b = npcById.get(sc.speakerB);
       if (a && b && wallNowMs > a.chatUntilMs && wallNowMs > b.chatUntilMs) {
-        speakNow(a, sc.lineA, wallNowMs, 4200, "wave", b.wx, b.wy);
+        speakNow(a, sc.lineA, wallNowMs, 3400, "wave", b.wx, b.wy);
         b.pendingSpeech = {
           text: sc.lineB,
           emote: "cheer",
@@ -224,12 +224,12 @@ export function buildTownNpcs(
     // 2. Ambient random wide monologues across the island
     nextMonologueSec -= dt;
     if (nextMonologueSec <= 0) {
-      nextMonologueSec = 6.5 + (scriptCursor % 3) * 1.8;
+      nextMonologueSec = 30 + (scriptCursor % 3) * 7;
       const npc = npcs[scriptCursor % npcs.length]!;
       scriptCursor += 1;
       if (wallNowMs > npc.chatUntilMs && !npc.pendingSpeech) {
         const line = npc.spec.ambientLines[scriptCursor % npc.spec.ambientLines.length]!;
-        speakNow(npc, line, wallNowMs, 4200);
+        speakNow(npc, line, wallNowMs, 3400);
       }
     }
 
@@ -300,9 +300,9 @@ export function buildTownNpcs(
         const z3 = to3dZ(n.wy);
         const dist = Math.hypot(x3 - playerX3d, z3 - playerZ3d);
         const hasSpeech = Boolean(n.chatText && wallNowMs < n.chatUntilMs);
-        // Always project speaking NPCs within 34m and quiet nearby NPCs within 16m so screen stays clean
-        if (!hasSpeech && dist > 16) continue;
-        if (hasSpeech && dist > 36) continue;
+        // Project speaking NPCs within 16m and quiet nearby NPCs within 11m so screen stays clean
+        if (!hasSpeech && dist > 11) continue;
+        if (hasSpeech && dist > 16) continue;
         out.push({
           id: `npc-${n.spec.id}`,
           worldX: x3,

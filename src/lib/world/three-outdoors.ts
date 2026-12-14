@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import type { FullCourtLiveFrame } from "@/lib/world/basketball/fullcourt-types";
 import type {
   BasketballLivePose,
   BasketballShotLaunch,
@@ -35,6 +36,7 @@ export interface ThreeOutdoorsHandles {
     streak: number;
   };
   syncBasketballMode: (pose: BasketballLivePose | null) => void;
+  syncFullCourtFrame: (frame: FullCourtLiveFrame | null) => void;
   launchKurokoShot: (shot: BasketballShotLaunch) => void;
   getRideableBikes: () => readonly RideableBikeEntry[];
   getRoamingMotoObstacles: () => readonly RoamingMotoColliderSnapshot[];
@@ -179,6 +181,7 @@ export function buildThreeIslandOutdoors(
     triggerPondSplash: hangouts.triggerPondSplash,
     shootBasketball: districts.shootBasketball,
     syncBasketballMode: districts.syncBasketballMode,
+    syncFullCourtFrame: districts.syncFullCourtFrame,
     launchKurokoShot: districts.launchKurokoShot,
     getRideableBikes: districts.getRideableBikes,
     getRoamingMotoObstacles: districts.getRoamingMotoObstacles,

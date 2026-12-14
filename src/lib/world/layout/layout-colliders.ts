@@ -8,6 +8,11 @@ import {
 } from "@/lib/world/hitboxes";
 import type { WorldDeskSlot, WorldRect } from "@/lib/world/types";
 import {
+  buildPlayroomHitboxes,
+  PLAYROOM_ARCH_NORTH_Y,
+  PLAYROOM_ARCH_SOUTH_Y,
+} from "@/lib/world/studio/playroom-layout";
+import {
   AVATAR_RADIUS,
   BASKETBALL_COURT_POS,
   BASKETBALL_HOOP_POS,
@@ -23,10 +28,6 @@ import {
   OUTDOOR_WORLD_BOUNDS,
   OUTER_LAMP_COORDS,
   PETRO_STATION_POS,
-  PLAYROOM_BOTTOM,
-  PLAYROOM_LEFT,
-  PLAYROOM_RIGHT,
-  PLAYROOM_TOP,
   POSTE_COORDS,
   SHOP_CENTERS,
   SHOP_EXTERIOR_SCALES,
@@ -37,8 +38,6 @@ import {
   toInteriorWorldBounds,
   TRAFFIC_SIGN_SPECS,
   TRAFFIC_SIGNAL_COORDS,
-  TTT_TABLE_POS,
-  UNO_TABLE_POS,
   WISHING_POND_POS,
   WORLD_MAX_X,
   WORLD_MAX_Y,
@@ -94,16 +93,12 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     // + East Studio archway into the attached Playroom Wing (y: 340..465 open!)
     aabbFromRect(OFFICE_LEFT - 12, OFFICE_TOP - 16, OFFICE_RIGHT - OFFICE_LEFT + 24, 18),
     aabbFromRect(OFFICE_LEFT - 14, OFFICE_TOP, 18, OFFICE_BOTTOM - OFFICE_TOP),
-    aabbFromRect(OFFICE_RIGHT - 2, OFFICE_TOP, 16, 340 - OFFICE_TOP),
-    aabbFromRect(OFFICE_RIGHT - 2, 465, 16, OFFICE_BOTTOM - 465),
+    aabbFromRect(OFFICE_RIGHT - 2, OFFICE_TOP, 16, PLAYROOM_ARCH_NORTH_Y - OFFICE_TOP),
+    aabbFromRect(OFFICE_RIGHT - 2, PLAYROOM_ARCH_SOUTH_Y, 16, OFFICE_BOTTOM - PLAYROOM_ARCH_SOUTH_Y),
     aabbFromRect(OFFICE_LEFT, OFFICE_BOTTOM - 6, 420, 16),
     aabbFromRect(1000 + ox, OFFICE_BOTTOM - 6, OFFICE_RIGHT - (1000 + ox), 16),
-    // Attached Playroom Wing perimeter walls & UNO / Tic-Tac-Toe tables
-    aabbFromRect(PLAYROOM_LEFT, PLAYROOM_TOP - 12, PLAYROOM_RIGHT - PLAYROOM_LEFT + 12, 16),
-    aabbFromRect(PLAYROOM_RIGHT - 4, PLAYROOM_TOP, 16, PLAYROOM_BOTTOM - PLAYROOM_TOP),
-    aabbFromRect(PLAYROOM_LEFT, PLAYROOM_BOTTOM - 4, PLAYROOM_RIGHT - PLAYROOM_LEFT + 12, 16),
-    circleHitbox(UNO_TABLE_POS.x, UNO_TABLE_POS.y, 44),
-    aabbFromCenter(TTT_TABLE_POS.x, TTT_TABLE_POS.y, 64, 64),
+    // Attached Playroom Wing 1:1 perimeter walls, UNO/TTT tables + chairs, arcade, beanbag & Studio credenza
+    ...buildPlayroomHitboxes(),
     // Interior studio furniture (Server Room, Bookshelf, L-Shaped Pantry, Break Lounge, Plants, Umbrella Stand)
     aabbFromRect(1224 + ox, 114 + oy, 190, 148),
     aabbFromRect(384 + ox, 342 + oy, 26, 64),

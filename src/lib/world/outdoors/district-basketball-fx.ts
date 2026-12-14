@@ -5,69 +5,164 @@ import { makeCanvasTexture } from "@/lib/world/three-textures";
 
 const MAX_BALL_TRAIL = 14;
 
-/** Procedural Full-Court 2-Hoop NBA Streetball acrylic deck texture (North & South keys + 3PT arcs). */
+/** Procedural Pro Hardwood NBA Arena court texture inspired by NBA Live Mobile (golden maple planks, gold keys, royal blue trim & OJT ARENA logo). */
 export function createCourtTexture(
   three: typeof THREE,
   anisotropy: number,
 ): THREE.CanvasTexture {
   return makeCanvasTexture(
     three,
-    512,
-    768,
+    1024,
+    1536,
     (ctx) => {
-      ctx.fillStyle = "#18212F";
-      ctx.fillRect(0, 0, 512, 768);
-      ctx.fillStyle = "#1F6878";
-      ctx.fillRect(24, 22, 464, 724);
-      ctx.fillStyle = "rgba(255,255,255,0.036)";
-      for (let x = 24; x < 488; x += 29) ctx.fillRect(x, 22, 14, 724);
+      // Championship Gold baseline & sideline apron
+      ctx.fillStyle = "#EAB32E";
+      ctx.fillRect(0, 0, 1024, 1536);
 
-      // North & South Painted Keys
-      ctx.fillStyle = "#D45735";
-      ctx.fillRect(172, 22, 168, 178);
-      ctx.fillRect(172, 568, 168, 178);
+      // Deep Royal Blue outer arena perimeter stripe
+      ctx.strokeStyle = "#1E3A8A";
+      ctx.lineWidth = 14;
+      ctx.strokeRect(10, 10, 1004, 1516);
 
-      // Center Court Circle
-      ctx.fillStyle = "rgba(15,23,42,0.28)";
+      // Playable hardwood maple floor
+      const px = 54;
+      const py = 54;
+      const pw = 916;
+      const ph = 1428;
+      ctx.fillStyle = "#DFA663";
+      ctx.fillRect(px, py, pw, ph);
+
+      // Staggered varnished maple hardwood planks
+      const plankW = 24;
+      const tones = ["#E5B272", "#DAA05C", "#E2AC6B", "#D59853", "#E9B97D"];
+      let col = 0;
+      for (let x = px; x < px + pw; x += plankW) {
+        const w = Math.min(plankW, px + pw - x);
+        let y = py + ((col * 47) % 110) - 110;
+        let seg = col;
+        while (y < py + ph) {
+          const segH = 120 + ((seg * 37) % 90);
+          const y0 = Math.max(py, y);
+          const y1 = Math.min(py + ph, y + segH);
+          if (y1 > y0) {
+            ctx.fillStyle = tones[(col + seg) % tones.length]!;
+            ctx.fillRect(x, y0, w, y1 - y0);
+            ctx.fillStyle = "rgba(120, 68, 22, 0.14)";
+            ctx.fillRect(x, y0, w, 1.5);
+          }
+          y += segH;
+          seg += 1;
+        }
+        ctx.fillStyle = "rgba(120, 68, 22, 0.12)";
+        ctx.fillRect(x, py, 1.5, ph);
+        col += 1;
+      }
+
+      // Subtle glossy arena overhead light sheen
+      const sheen = ctx.createRadialGradient(512, 768, 80, 512, 768, 740);
+      sheen.addColorStop(0, "rgba(255, 248, 220, 0.14)");
+      sheen.addColorStop(1, "rgba(120, 60, 10, 0.08)");
+      ctx.fillStyle = sheen;
+      ctx.fillRect(px, py, pw, ph);
+
+      // North & South Painted Keys (NBA Gold with Royal Blue framing)
+      const keyX = 344;
+      const keyW = 336;
+      const keyH = 356;
+      ctx.fillStyle = "#F5BA2E";
+      ctx.fillRect(keyX, py, keyW, keyH);
+      ctx.fillRect(keyX, py + ph - keyH, keyW, keyH);
+
+      // Center Court Medallion ("OJT ARENA")
+      ctx.fillStyle = "#1D4ED8";
       ctx.beginPath();
-      ctx.arc(256, 384, 68, 0, Math.PI * 2);
+      ctx.arc(512, 768, 134, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = "#F5BA2E";
+      ctx.beginPath();
+      ctx.arc(512, 768, 114, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#1E3A8A";
+      ctx.beginPath();
+      ctx.arc(512, 768, 96, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#F8FAFC";
+      ctx.font = "900 44px 'Plus Jakarta Sans', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("OJT", 512, 748);
+      ctx.fillStyle = "#FACC15";
+      ctx.font = "800 26px 'JetBrains Mono', monospace";
+      ctx.fillText("ARENA", 512, 792);
 
-      ctx.strokeStyle = "#F8FAFC";
-      ctx.lineWidth = 6;
-      ctx.strokeRect(24, 22, 464, 724);
-      // Half-court dividing line & jump circle
+      // Crisp Royal Blue Court Lines
+      ctx.strokeStyle = "#1D4ED8";
+      ctx.lineWidth = 10;
+      ctx.strokeRect(px, py, pw, ph);
+
+      // Half-court line & jump circle ring
       ctx.beginPath();
-      ctx.moveTo(24, 384);
-      ctx.lineTo(488, 384);
+      ctx.moveTo(px, 768);
+      ctx.lineTo(px + pw, 768);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(256, 384, 68, 0, Math.PI * 2);
+      ctx.arc(512, 768, 134, 0, Math.PI * 2);
       ctx.stroke();
 
-      // North Key, FT Circle & 3PT Arc
-      ctx.strokeRect(172, 22, 168, 178);
+      // North Key, FT Circle, Restricted Arc, Hash Marks & 3PT Arc
+      ctx.strokeRect(keyX, py, keyW, keyH);
       ctx.beginPath();
-      ctx.arc(256, 200, 58, 0, Math.PI * 2);
+      ctx.arc(512, py + keyH, 116, 0, Math.PI * 2);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(58, 22);
-      ctx.lineTo(58, 134);
-      ctx.arc(256, 134, 198, Math.PI, 0, true);
-      ctx.lineTo(454, 22);
+      ctx.arc(512, 268, 72, 0, Math.PI, false);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(118, py);
+      ctx.lineTo(118, 270);
+      ctx.arc(512, 270, 394, Math.PI, 0, true);
+      ctx.lineTo(906, py);
       ctx.stroke();
 
-      // South Key, FT Circle & 3PT Arc
-      ctx.strokeRect(172, 568, 168, 178);
+      // South Key, FT Circle, Restricted Arc, Hash Marks & 3PT Arc
+      ctx.strokeRect(keyX, py + ph - keyH, keyW, keyH);
       ctx.beginPath();
-      ctx.arc(256, 568, 58, 0, Math.PI * 2);
+      ctx.arc(512, py + ph - keyH, 116, 0, Math.PI * 2);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(58, 746);
-      ctx.lineTo(58, 634);
-      ctx.arc(256, 634, 198, Math.PI, 0, false);
-      ctx.lineTo(454, 746);
+      ctx.arc(512, 1268, 72, Math.PI, 0, false);
       ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(118, py + ph);
+      ctx.lineTo(118, 1266);
+      ctx.arc(512, 1266, 394, Math.PI, 0, false);
+      ctx.lineTo(906, py + ph);
+      ctx.stroke();
+
+      // Paint Lane Rebound Hash Ticks
+      ctx.lineWidth = 7;
+      for (const offset of [135, 195, 255, 310]) {
+        for (const side of [keyX - 18, keyX + keyW]) {
+          ctx.beginPath();
+          ctx.moveTo(side, py + offset);
+          ctx.lineTo(side + 18, py + offset);
+          ctx.moveTo(side, py + ph - offset);
+          ctx.lineTo(side + 18, py + ph - offset);
+          ctx.stroke();
+        }
+      }
+
+      // Bold Baseline Apron Branding (like NBA Live Mobile Golden State baseline!)
+      ctx.fillStyle = "#1E3A8A";
+      ctx.font = "900 32px 'Plus Jakarta Sans', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("OJT  CHAMPS  ARENA", 512, 30);
+      ctx.save();
+      ctx.translate(512, 1506);
+      ctx.rotate(Math.PI);
+      ctx.fillText("OJT  CHAMPS  ARENA", 0, 0);
+      ctx.restore();
     },
     { anisotropy },
   );

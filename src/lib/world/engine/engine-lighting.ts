@@ -136,7 +136,7 @@ export function applyInteriorLighting(
   // Tighten shadow frustum dynamically to match shop interior room dimensions!
   const span = interior.cameraConfig.shadowSpan;
   sunLight.shadow.camera.left = -span;
-  sunLight.shadow.camera.right = span;
+  sunLight.shadow.camera.right = interior.shopId === "gym" ? Math.max(span, 18) : span;
   sunLight.shadow.camera.top = span;
   sunLight.shadow.camera.bottom = -span;
   sunLight.shadow.camera.far = interior.cameraConfig.shadowFar;
@@ -146,6 +146,7 @@ export function applyInteriorLighting(
 
 export function teardownInterior(ctx: EngineContext) {
   stopActiveWorkout(ctx, false);
+  ctx.activeBoxingPose = null;
   clearStoreCarryProp(ctx);
   clearTableFoodProps(ctx);
   ctx.activeStoreVisual = null;

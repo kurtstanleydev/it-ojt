@@ -20,10 +20,12 @@ import type { WorldMenuTab } from "@/components/world/world-roster-drawer";
 import { WorldShopInteriorHud } from "@/components/world/world-shop-interior-hud";
 import { WorldStoreOverlay } from "@/components/world/world-store-overlay";
 import { WorldVehicleHud } from "@/components/world/world-vehicle-hud";
+import type { FullCourtLiveFrame } from "@/lib/world/basketball/fullcourt-types";
 import type {
   BasketballLivePose,
   BasketballShotLaunch,
 } from "@/lib/world/basketball/kuroko-types";
+import type { BoxingLivePose } from "@/lib/world/games/boxing-sim";
 import { buildDeskSlots, STUDIO_OX, STUDIO_OY, type NearbyInteractable } from "@/lib/world/layout";
 import { playWorldChime } from "@/lib/world/sfx";
 import type {
@@ -188,12 +190,14 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   }, [exitShopWithTransition]);
 
   const handleGymPoseUpdate = useCallback((pose: GymWorkoutLiveState) => canvasHandleRef.current?.setGymWorkoutPose(pose), []);
+  const handleBoxingPoseUpdate = useCallback((pose: BoxingLivePose | null) => canvasHandleRef.current?.setBoxingPose(pose), []);
   const handleExitGymMinigame = useCallback(() => { setActiveGymMinigame(null); canvasHandleRef.current?.finishGymWorkout(); }, []);
   const handleStartBoxing = useCallback(() => { setActivePanel(null); setActiveGymMinigame(null); setActiveBoxing(true); }, []);
-  const handleExitBoxing = useCallback(() => { setActiveBoxing(false); canvasHandleRef.current?.finishGymWorkout(); }, []);
+  const handleExitBoxing = useCallback(() => { setActiveBoxing(false); canvasHandleRef.current?.setBoxingPose(null); canvasHandleRef.current?.finishGymWorkout(); }, []);
   const handleBoxingComplete = useCallback((summary: string) => { logSelf("shop", summary); canvasHandleRef.current?.emote("cheer"); }, [logSelf]);
   const handleStartBasketball = useCallback(() => { setActivePanel(null); setDrawerOpen(false); setActiveBasketball(true); }, []);
   const handleBasketballPoseUpdate = useCallback((pose: BasketballLivePose) => canvasHandleRef.current?.setBasketballPose(pose), []);
+  const handleFullCourtFrame = useCallback((frame: FullCourtLiveFrame | null) => canvasHandleRef.current?.setFullCourtFrame(frame), []);
   const handleBasketballLaunchShot = useCallback((shot: BasketballShotLaunch) => canvasHandleRef.current?.launchKurokoShot(shot), []);
   const handleBasketballCallout = useCallback((text: string) => canvasHandleRef.current?.say(text), []);
   const handleExitBasketball = useCallback(() => { setActiveBasketball(false); canvasHandleRef.current?.finishBasketballMatch(); }, []);
@@ -349,16 +353,18 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onRegisterHandle={registerHandle}
       />
 
-      <WorldShopInteriorHud
-        activeShop={activeShop} transitionPhase={session.shopTransition.phase}
-        transitionTarget={session.shopTransition.targetId}
-        transitionLabel={session.shopTransition.label} onOpenCounter={actions.handleOpenCounter}
-        onExitShop={handleRequestExitShop}
-      />
+      {!activeBoxing ? (
+        <WorldShopInteriorHud
+          activeShop={activeShop} transitionPhase={session.shopTransition.phase}
+          transitionTarget={session.shopTransition.targetId}
+          transitionLabel={session.shopTransition.label} onOpenCounter={actions.handleOpenCounter}
+          onExitShop={handleRequestExitShop}
+        />
+      ) : null}
 
       <WorldStoreOverlay store={storeExp} firstName={currentUser.firstName} onWalkToStation={handleWalkInterior} onStandUp={handleToggleSit} />
 
-      {!activeBasketball ? (
+      {!activeBasketball && !activeBoxing ? (
         <WorldFloatingTopHud
           onlineCount={realtime.onlineCount} fpsReadout={session.renderSettings.showFps ? fpsReadout : null}
           skyMood={skyMood} cameraMode={cameraMode} soundscape={soundscape}
@@ -406,8 +412,8 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onOpenOnboarding={onboarding.reopen}
         onGymPoseUpdate={handleGymPoseUpdate} onGymMinigameComplete={actions.handleGymMinigameComplete}
         onExitGymMinigame={handleExitGymMinigame}
-        onBoxingComplete={handleBoxingComplete} onExitBoxing={handleExitBoxing}
-        onBasketballPoseUpdate={handleBasketballPoseUpdate}
+        onBoxingPoseUpdate={handleBoxingPoseUpdate} onBoxingComplete={handleBoxingComplete} onExitBoxing={handleExitBoxing}
+        onBasketballPoseUpdate={handleBasketballPoseUpdate} onFullCourtFrame={handleFullCourtFrame}
         onBasketballLaunchShot={handleBasketballLaunchShot}
         onBasketballCallout={handleBasketballCallout}
         onBasketballComplete={actions.handleBasketballComplete}

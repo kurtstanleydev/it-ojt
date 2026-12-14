@@ -1,15 +1,18 @@
 import type * as THREE from "three";
+import type { BoxingLivePose } from "@/lib/world/games/boxing-sim";
 import { SpatialHitboxGrid } from "@/lib/world/hitboxes";
-import {
-  MOBY_GYM_INTERIOR_BOUNDS,
-  toInteriorWorldBounds,
-} from "@/lib/world/layout";
+import { toInteriorWorldBounds } from "@/lib/world/layout";
 import { animateShopKeeper } from "@/lib/world/interiors/shop-shell";
-import { buildGymBoxingRing } from "@/lib/world/interiors/moby-gym/gym-boxing-ring";
+import { buildGymBoxingArena3d } from "@/lib/world/interiors/moby-gym/gym-boxing-arena-3d";
+import {
+  buildGymBoxingRing,
+  GYM_BOXING_RING_CENTER,
+} from "@/lib/world/interiors/moby-gym/gym-boxing-ring";
 import { buildGymLockersAndCardio } from "@/lib/world/interiors/moby-gym/gym-cardio-machines";
 import {
   buildMobyGymLayoutData,
   MOBY_GYM_CAMERA_CONFIG,
+  MOBY_GYM_EXPANDED_BOUNDS,
   MOBY_GYM_META,
 } from "@/lib/world/interiors/moby-gym/gym-layout";
 import {
@@ -26,7 +29,17 @@ import type {
   WorldGraphicsQuality,
 } from "@/lib/world/types";
 
-export { buildMobyGymLayoutData, MOBY_GYM_CAMERA_CONFIG, MOBY_GYM_META };
+export {
+  buildMobyGymLayoutData,
+  GYM_BOXING_RING_CENTER,
+  MOBY_GYM_CAMERA_CONFIG,
+  MOBY_GYM_EXPANDED_BOUNDS,
+  MOBY_GYM_META,
+};
+
+export type BuiltMobyGymInterior = BuiltShopInterior & {
+  applyBoxingPose: (pose: BoxingLivePose | null) => void;
+};
 
 /**
  * Expanded, fully outfitted modern-industrial Moby Gym interior (18.4m x 13.6m):
@@ -38,7 +51,7 @@ export function buildMobyGymInterior(
   three: typeof THREE,
   avatarKit: AvatarSharedKit,
   anisotropy: number,
-): BuiltShopInterior {
+): BuiltMobyGymInterior {
   const { hitboxes, stations } = buildMobyGymLayoutData();
   const ctx = createGymShellContext(three, anisotropy);
   const { root, balancedGroup, highGroup, floorMesh, interactables } = ctx;
@@ -66,17 +79,26 @@ export function buildMobyGymInterior(
   } = buildGymLockersAndCardio(ctx);
   const spinFans = buildGymOverhead(ctx);
   buildGymBoxingRing(ctx);
+  const boxingArena = buildGymBoxingArena3d(three, root);
 
   const hitboxGrid = new SpatialHitboxGrid(
     hitboxes,
-    toInteriorWorldBounds(MOBY_GYM_INTERIOR_BOUNDS),
+    toInteriorWorldBounds(MOBY_GYM_EXPANDED_BOUNDS),
     2.0,
   );
 
   let activeQuality: WorldGraphicsQuality = "balanced";
+  let activeBoxingPose: BoxingLivePose | null = null;
   let bagSwingAngle = 0;
   let bagSwingVel = 0;
   let lastImpactSeq = 0;
+
+  function applyBoxingPose(pose: BoxingLivePose | null) {
+    activeBoxingPose = pose;
+    if (!pose || !pose.active) {
+      boxingArena.updateBoxingPose(null, 0, 0, false);
+    }
+  }
 
   function setQuality(quality: WorldGraphicsQuality) {
     activeQuality = quality;
@@ -182,6 +204,7 @@ export function buildMobyGymInterior(
     reducedMotion: boolean,
   ) {
     animateShopKeeper(keeperRig, keeperPos, playerX, playerZ, nowSec, dt, reducedMotion);
+    boxingArena.updateBoxingPose(activeBoxingPose, dt, nowSec, reducedMotion);
 
     // Spring-damper physics on the heavy punching bag (recoils realistically on punches!)
     if (!reducedMotion) {
@@ -201,6 +224,7 @@ export function buildMobyGymInterior(
   }
 
   function dispose() {
+    boxingArena.dispose();
     keeperRig.dispose();
     disposeObject3DTree(three, root);
   }
@@ -208,7 +232,7 @@ export function buildMobyGymInterior(
   return {
     shopId: "gym",
     meta: MOBY_GYM_META,
-    bounds: MOBY_GYM_INTERIOR_BOUNDS,
+    bounds: MOBY_GYM_EXPANDED_BOUNDS,
     cameraConfig: MOBY_GYM_CAMERA_CONFIG,
     root,
     floorMesh,
@@ -229,6 +253,7 @@ export function buildMobyGymInterior(
     sunIntensity: 1.38,
     setQuality,
     applyWorkoutPose,
+    applyBoxingPose,
     animate,
     dispose,
   };

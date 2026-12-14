@@ -96,7 +96,7 @@ export function WorldShopPanel({
             Coach Marcus
           </p>
           <p className="mt-0.5 text-xs text-foreground">
-            Ready to train, {firstName}? Grab a shake here or pick any machine to play its workout mini-game!
+            Ready to train, {firstName}? Hit the weights, step into the East Boxing Arena, or grab a shake.
           </p>
         </div>
 
@@ -117,7 +117,7 @@ export function WorldShopPanel({
                     Championship Boxing Ring
                   </p>
                   <p className="font-mono text-[10px] text-muted-foreground">
-                    1v1 Online PvP or Spar vs Coach Tyson Bot
+                    East Arena · 1v1 PvP or Coach Tyson Bot
                   </p>
                 </div>
               </div>

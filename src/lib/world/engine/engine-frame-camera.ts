@@ -25,7 +25,9 @@ export function stepCamera(
 
   // Damped 3D Camera — supports Wii-Style Gym Action Camera, Close-Up Item Showcase, Interior Diorama, Orbit, Follow, Close & First-Person!
   const damp = Math.min(1, dt * 10);
-  const bPose = !ctx.activeInterior ? ctx.activeBasketballPose : null;
+  const fcPose = !ctx.activeInterior ? ctx.activeFullCourtFrame : null;
+  const bPose = !ctx.activeInterior && !fcPose?.active ? ctx.activeBasketballPose : null;
+  const boxPose = ctx.activeInterior ? ctx.activeBoxingPose : null;
   const v = !ctx.activeInterior ? ctx.activeVehicle : null;
   const motoFovBoost =
     v?.kind === "motorcycle"
@@ -33,18 +35,26 @@ export function stepCamera(
       : v?.kind === "jeepney"
         ? 4
         : 0;
-  const targetFov = bPose
-    ? bPose.inZone
-      ? 49
-      : bPose.phase === "dunk"
-        ? 47
-        : 44
-    : ctx.activeShowcase || ctx.activeWorkoutStation
-      ? 46
-      : isFirstPerson
-        ? 64 + motoFovBoost
-        : 42 + motoFovBoost;
+  const targetFov = fcPose?.active
+    ? fcPose.ball.kind === "shot" && fcPose.ball.shotKind === "dunk"
+      ? 47
+      : 45
+    : boxPose?.active
+      ? 42
+      : bPose
+        ? bPose.inZone
+          ? 49
+          : bPose.phase === "dunk"
+            ? 47
+            : 44
+        : ctx.activeShowcase || ctx.activeWorkoutStation
+          ? 46
+          : isFirstPerson
+            ? 64 + motoFovBoost
+            : 42 + motoFovBoost;
   const targetNear =
+    fcPose?.active ||
+    boxPose?.active ||
     bPose ||
     ctx.activeShowcase ||
     ctx.activeWorkoutStation ||
@@ -61,7 +71,68 @@ export function stepCamera(
     camera.updateProjectionMatrix();
   }
 
-  if (bPose) {
+  if (fcPose?.active) {
+    // EA Sports / NBA Live Mobile East Sideline Broadcast Camera (North Hoop RIGHT, South Hoop LEFT!)
+    camera.up.set(0, 1, 0);
+    const courtX3d = to3dX(BASKETBALL_COURT_POS.x);
+    const courtZ3d = to3dZ(BASKETBALL_COURT_POS.y);
+    const focusZ = Math.max(-2.1, Math.min(5.2, fcPose.cameraFocusDz));
+    const isDunk = fcPose.ball.kind === "shot" && fcPose.ball.shotKind === "dunk";
+
+    let shakeX = 0;
+    let shakeY = 0;
+    if (ctx.basketballCameraShake > 0) {
+      ctx.basketballCameraShake = Math.max(0, ctx.basketballCameraShake - dt);
+      if (!reducedMotion) {
+        const amp = ctx.basketballCameraShake * 0.28;
+        shakeX = Math.sin(nowMs * 0.068) * amp;
+        shakeY = Math.cos(nowMs * 0.084) * amp * 0.7;
+      }
+    }
+
+    camera.position.lerp(
+      desiredTargetScratch.set(
+        courtX3d + (isDunk ? 7.8 : 9.4) + shakeX,
+        (isDunk ? 4.2 : 5.3) + shakeY,
+        courtZ3d + focusZ * 0.78 + 0.35,
+      ),
+      Math.min(1, dt * 6.5),
+    );
+    desiredTargetScratch.set(
+      courtX3d - 0.35 + fcPose.cameraFocusDx * 0.18,
+      isDunk ? 1.45 : 0.95,
+      courtZ3d + focusZ * 0.85,
+    );
+    orbit.lookAt.lerp(desiredTargetScratch, Math.min(1, dt * 8.5));
+    camera.lookAt(orbit.lookAt);
+  } else if (boxPose?.active) {
+    // Stick N Move Side-View Broadcast Ring Camera (Blue left facing right, Red right facing left!)
+    camera.up.set(0, 1, 0);
+    const midX = (boxPose.blue.ringX + boxPose.red.ringX) * 0.5;
+    const amp = reducedMotion ? 0 : boxPose.cameraShake * 0.24;
+    const shakeX = Math.sin(nowMs * 0.075) * amp;
+    const shakeY = Math.cos(nowMs * 0.092) * amp * 0.7;
+    const isDramatic =
+      boxPose.blue.activeMove === "special" ||
+      boxPose.red.activeMove === "special" ||
+      boxPose.blue.phase === "ko" ||
+      boxPose.red.phase === "ko";
+    camera.position.lerp(
+      desiredTargetScratch.set(
+        boxPose.ringCenterX + midX * 0.38 + shakeX,
+        boxPose.deckY + (isDramatic ? 1.18 : 1.28) + shakeY,
+        boxPose.ringCenterZ + (isDramatic ? 3.85 : 4.35),
+      ),
+      Math.min(1, dt * 8),
+    );
+    desiredTargetScratch.set(
+      boxPose.ringCenterX + midX * 0.45,
+      boxPose.deckY + 0.96,
+      boxPose.ringCenterZ,
+    );
+    orbit.lookAt.lerp(desiredTargetScratch, Math.min(1, dt * 10));
+    camera.lookAt(orbit.lookAt);
+  } else if (bPose) {
     camera.up.set(0, 1, 0);
     // True NBA Landscape Broadcast (default) + 2K Behind Camera tracking the live ball action!
     const courtX3d = to3dX(BASKETBALL_COURT_POS.x);

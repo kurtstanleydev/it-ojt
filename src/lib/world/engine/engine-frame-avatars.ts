@@ -92,13 +92,16 @@ export function stepAvatarsAndAmbient(
     ? 0
     : getGroundElevation(selfAvatar.x, selfAvatar.y);
   ctx.selfGroundY += (targetSelfGroundY - ctx.selfGroundY) * Math.min(1, dt * 18);
+  const hideSelfForGame =
+    Boolean(ctx.activeInterior && ctx.activeBoxingPose?.active) ||
+    Boolean(!ctx.activeInterior && ctx.activeFullCourtFrame?.active);
   const hideSelfForFpv =
     isFirstPerson &&
     !ctx.activeShowcase &&
     !ctx.activeWorkoutStation &&
     !ctx.activeBasketballPose &&
     !ctx.activeStoreVisual?.isPhotoOpMode;
-  selfRig.root.visible = !hideSelfForFpv;
+  selfRig.root.visible = !hideSelfForFpv && !hideSelfForGame;
   const playerWorldX = ctx.activeInterior ? interiorPlayer.x : to3dX(selfAvatar.x);
   const playerWorldZ = ctx.activeInterior ? interiorPlayer.z : to3dZ(selfAvatar.y);
   const playerYaw = ctx.activeInterior ? interiorPlayer.yaw : selfAvatar.yaw;
@@ -191,7 +194,11 @@ export function stepAvatarsAndAmbient(
     reducedMotion,
   });
 
-  if (!hideSelfForFpv && !ctx.activeBasketballPose?.active) {
+  const suppressHudLabels =
+    Boolean(ctx.activeBasketballPose?.active) ||
+    Boolean(ctx.activeFullCourtFrame?.active) ||
+    Boolean(ctx.activeBoxingPose?.active);
+  if (!hideSelfForFpv && !hideSelfForGame && !suppressHudLabels) {
     const liveSelf = ctx.state.memberById.get(currentUser.id);
     labelAnchorsScratch.push({
       id: currentUser.id,
@@ -219,22 +226,24 @@ export function stepAvatarsAndAmbient(
       interiorPlayer.z,
       reducedMotion,
     );
-    labelAnchorsScratch.push({
-      id: `keeper-${ctx.activeInterior.shopId}`,
-      worldX: ctx.activeInterior.keeperPos.x,
-      worldY: 1.82,
-      worldZ: ctx.activeInterior.keeperPos.z,
-      firstName: ctx.activeInterior.keeperName,
-      avatarUrl: null,
-      isSelf: false,
-      isOnline: true,
-      isClockedIn: true,
-      chatText:
-        ctx.keeperChatText && wallNowMs < ctx.keeperChatExpiresAt
-          ? ctx.keeperChatText
-          : null,
-      emote: null,
-    });
+    if (!ctx.activeBoxingPose?.active) {
+      labelAnchorsScratch.push({
+        id: `keeper-${ctx.activeInterior.shopId}`,
+        worldX: ctx.activeInterior.keeperPos.x,
+        worldY: 1.82,
+        worldZ: ctx.activeInterior.keeperPos.z,
+        firstName: ctx.activeInterior.keeperName,
+        avatarUrl: null,
+        isSelf: false,
+        isOnline: true,
+        isClockedIn: true,
+        chatText:
+          ctx.keeperChatText && wallNowMs < ctx.keeperChatExpiresAt
+            ? ctx.keeperChatText
+            : null,
+        emote: null,
+      });
+    }
     for (const [id, rig] of avatarRigs.entries()) {
       if (id !== currentUser.id) rig.root.visible = false;
     }
@@ -342,6 +351,7 @@ export function stepAvatarsAndAmbient(
     }
 
     outdoors.syncBasketballMode(ctx.activeBasketballPose);
+    outdoors.syncFullCourtFrame(ctx.activeFullCourtFrame);
     updateDynamicSunShadow(ctx, playerWorldX, playerWorldZ);
     const { arrivedStop, drama } = outdoors.animate(
       nowSec,
@@ -356,7 +366,7 @@ export function stepAvatarsAndAmbient(
       handleJeepneyArrival(ctx, arrivedStop);
     }
     ctx.townNpcs.animate(nowSec, dt, wallNowMs, reducedMotion, drama);
-    if (!ctx.activeBasketballPose?.active) {
+    if (!suppressHudLabels) {
       ctx.townNpcs.appendLabels(labelAnchorsScratch, wallNowMs, playerWorldX, playerWorldZ);
       outdoors.appendTrafficLabels(labelAnchorsScratch, wallNowMs);
     }

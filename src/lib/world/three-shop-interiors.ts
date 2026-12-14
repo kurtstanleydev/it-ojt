@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import type { BoxingLivePose } from "@/lib/world/games/boxing-sim";
 import type { SpatialHitboxGrid, WorldHitbox } from "@/lib/world/hitboxes";
 import type { ShopInteriorBounds } from "@/lib/world/layout";
 import type { AvatarSharedKit, ThreeAvatarRig } from "@/lib/world/three-avatar";
@@ -72,6 +73,7 @@ export interface BuiltShopInterior {
     dt: number,
   ) => { overridePlayerPos?: { x: number; z: number } } | void;
   applyStoreVisual?: (visual: StoreLiveVisualState | null, dt: number) => void;
+  applyBoxingPose?: (pose: BoxingLivePose | null) => void;
   animate: (
     nowSec: number,
     dt: number,

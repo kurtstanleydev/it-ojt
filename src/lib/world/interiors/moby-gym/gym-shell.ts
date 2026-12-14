@@ -13,13 +13,19 @@ import {
 import {
   createCharcoalBrickTexture,
   createGymTimerTexture,
+  createShopFloorTileTexture,
 } from "@/lib/world/three-interior-textures";
+import { makeCanvasTexture } from "@/lib/world/textures/texture-helpers";
 import {
   createCedarSlatTexture,
   createCircularEmblemTexture,
   createShopBoardTexture,
 } from "@/lib/world/three-textures";
 import { makeFrontSignBox as makeFrontPanel } from "@/lib/world/three-utils";
+
+const PAVILION_EAST_X = 15.9;
+const DIVIDER_X = 9.25;
+const ARCH_HALF_Z = 2.2;
 
 export interface GymMaterials {
   brickWallMat: THREE.MeshLambertMaterial;
@@ -67,15 +73,10 @@ export interface GymReceptionHandles {
   keeperRig: ThreeAvatarRig;
 }
 
-function createGymMaterials(
-  three: typeof THREE,
-  anisotropy: number,
-): GymMaterials {
+function createGymMaterials(three: typeof THREE, anisotropy: number): GymMaterials {
   return {
     // Shared PBR-lite industrial materials (Lambert + selective Standard -> locked 60/120 FPS!)
-    brickWallMat: new three.MeshLambertMaterial({
-      map: createCharcoalBrickTexture(three, anisotropy),
-    }),
+    brickWallMat: new three.MeshLambertMaterial({ map: createCharcoalBrickTexture(three, anisotropy) }),
     wainscotMat: new three.MeshLambertMaterial({ color: "#151C28" }),
     steelDarkMat: new three.MeshLambertMaterial({ color: "#18212F" }),
     slateMat: new three.MeshLambertMaterial({ color: "#273345" }),
@@ -84,9 +85,7 @@ function createGymMaterials(
     orangeBrightMat: new three.MeshBasicMaterial({ color: "#FB923C" }),
     whiteMat: new three.MeshLambertMaterial({ color: "#F8FAFC" }),
     oakMat: new three.MeshLambertMaterial({ color: "#C69060" }),
-    cedarMat: new three.MeshLambertMaterial({
-      map: createCedarSlatTexture(three, anisotropy),
-    }),
+    cedarMat: new three.MeshLambertMaterial({ map: createCedarSlatTexture(three, anisotropy) }),
     redPlateMat: new three.MeshLambertMaterial({ color: "#DC2626" }),
     bluePlateMat: new three.MeshLambertMaterial({ color: "#2563EB" }),
     tealMat: new three.MeshLambertMaterial({ color: "#0D9488" }),
@@ -94,17 +93,9 @@ function createGymMaterials(
     screenGlowMat: new three.MeshBasicMaterial({ color: "#38BDF8" }),
     greenLedMat: new three.MeshBasicMaterial({ color: "#4ADE80" }),
     ledWhiteMat: new three.MeshBasicMaterial({ color: "#F8FAFC" }),
-    chromeMat: new three.MeshStandardMaterial({
-      color: "#E2E8F0",
-      metalness: 0.72,
-      roughness: 0.22,
-    }),
+    chromeMat: new three.MeshStandardMaterial({ color: "#E2E8F0", metalness: 0.72, roughness: 0.22 }),
     mirrorMat: new three.MeshStandardMaterial({
-      color: "#CFE8F7",
-      emissive: "#0284C7",
-      emissiveIntensity: 0.14,
-      metalness: 0.82,
-      roughness: 0.1,
+      color: "#CFE8F7", emissive: "#0284C7", emissiveIntensity: 0.14, metalness: 0.82, roughness: 0.1,
     }),
   };
 }
@@ -139,35 +130,133 @@ export function createGymShellContext(
   unitCableGeo.translate(0, 0, 0.5);
 
   // 1 & 2. Shared Flagship Floor, Cutaway Brick Walls, Portal & EXIT Mat
-  const { root, balancedGroup, highGroup, floorMesh, interactables, makeProxy } =
-    createFlagshipShopShell(three, {
-      floorVariant: "gym",
-      floorEdgeMat: steelDarkMat,
-      wallH,
-      wallMat: brickWallMat,
-      wainscotMat,
-      trimMat: orangeMat,
-      trimY: 0.98,
-      sillMat: wainscotMat,
-      portalColMat: orangeMat,
-      portalHeaderMat: orangeMat,
-      exitAccentHex: "#F97316",
-      anisotropy,
-    });
+  const {
+    root,
+    balancedGroup,
+    highGroup,
+    floorMesh: baseFloorMesh,
+    interactables,
+    makeProxy,
+  } = createFlagshipShopShell(three, {
+    floorVariant: "gym",
+    floorEdgeMat: steelDarkMat,
+    wallH,
+    wallMat: brickWallMat,
+    wainscotMat,
+    trimMat: orangeMat,
+    trimY: 0.98,
+    sillMat: wainscotMat,
+    portalColMat: orangeMat,
+    portalHeaderMat: orangeMat,
+    exitAccentHex: "#F97316",
+    anisotropy,
+  });
+
+  // Remove flagship East wall/wainscot/trim at x ≈ +9.2 so the East Boxing Pavilion opens seamlessly
+  for (const child of [...root.children]) {
+    if (child instanceof three.Mesh && child.position.x > halfW - 0.12 && Math.abs(child.position.z) < 0.01) {
+      root.remove(child);
+    }
+  }
+
+  const addBox = (
+    w: number, h: number, d: number, mat: THREE.Material,
+    x: number, y: number, z: number, receiveShadow = false,
+  ) => {
+    const m = new three.Mesh(new three.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    if (receiveShadow) m.receiveShadow = true;
+    root.add(m);
+    return m;
+  };
+
+  // Replace base floor with ONE continuous deck (-9.2..15.9) so click-to-walk works across both wings!
+  const totalW = halfW + PAVILION_EAST_X;
+  const totalCenterX = (PAVILION_EAST_X - halfW) * 0.5;
+  root.remove(baseFloorMesh);
+  baseFloorMesh.geometry.dispose();
+  if (Array.isArray(baseFloorMesh.material)) {
+    const topMat = baseFloorMesh.material[2];
+    if (topMat && "map" in topMat && topMat.map) (topMat.map as THREE.Texture).dispose();
+    topMat?.dispose();
+  }
+  const expandedFloorTex = createShopFloorTileTexture(three, "gym", anisotropy, 12.3, 6.5);
+  const floorMesh = new three.Mesh(new three.BoxGeometry(totalW, 0.2, roomD), [
+    steelDarkMat, steelDarkMat, new three.MeshLambertMaterial({ map: expandedFloorTex }),
+    steelDarkMat, steelDarkMat, steelDarkMat,
+  ]);
+  floorMesh.position.set(totalCenterX, -0.1, 0);
+  floorMesh.receiveShadow = true;
+  floorMesh.userData.isFloor = true;
+  root.add(floorMesh);
+
+  // East Boxing Pavilion Envelope (x: 9.2..15.9): North/East brick walls, trim & low South cutaway sill
+  const pavW = PAVILION_EAST_X - halfW;
+  const pavCenterX = (halfW + PAVILION_EAST_X) * 0.5;
+  addBox(pavW + 0.28, wallH, 0.28, brickWallMat, pavCenterX + 0.14, wallH * 0.5, -halfD - 0.14, true);
+  addBox(pavW, 0.96, 0.08, wainscotMat, pavCenterX, 0.48, -halfD + 0.04);
+  addBox(pavW, 0.1, 0.12, orangeMat, pavCenterX, 0.98, -halfD + 0.06);
+  addBox(0.28, wallH, roomD, brickWallMat, PAVILION_EAST_X + 0.14, wallH * 0.5, 0, true);
+  addBox(0.08, 0.96, roomD - 0.06, wainscotMat, PAVILION_EAST_X - 0.04, 0.48, 0);
+  addBox(0.12, 0.1, roomD - 0.06, orangeMat, PAVILION_EAST_X - 0.06, 0.98, 0);
+  addBox(pavW, 0.26, 0.24, wainscotMat, pavCenterX, 0.13, halfD + 0.06);
+
+  // Matte-Black Steel + Frosted-Glass Partition Wall at x = 9.25 with Wide Central Archway (z: -2.2..2.2)
+  const glassMat = new three.MeshStandardMaterial({
+    color: "#BAE6FD", transparent: true, opacity: 0.24, roughness: 0.24, metalness: 0.15,
+  });
+  const segLen = halfD - ARCH_HALF_Z;
+  const partGeos = {
+    base: new three.BoxGeometry(0.24, 0.96, segLen),
+    trim: new three.BoxGeometry(0.28, 0.07, segLen),
+    glass: new three.BoxGeometry(0.07, 2.18, segLen - 0.24),
+    top: new three.BoxGeometry(0.24, 0.22, segLen),
+    mullion: new three.BoxGeometry(0.18, wallH, 0.18),
+  };
+  for (const side of [-1, 1] as const) {
+    const segZ = side * (ARCH_HALF_Z + segLen * 0.5);
+    const items: ReadonlyArray<[THREE.BufferGeometry, THREE.Material, number, number]> = [
+      [partGeos.base, steelDarkMat, 0.48, segZ],
+      [partGeos.trim, orangeMat, 0.98, segZ],
+      [partGeos.glass, glassMat, 2.08, segZ],
+      [partGeos.top, steelDarkMat, 3.24, segZ],
+      [partGeos.mullion, steelDarkMat, wallH * 0.5, side * ARCH_HALF_Z],
+      [partGeos.mullion, steelDarkMat, wallH * 0.5, segZ],
+    ];
+    for (const [geo, mat, y, z] of items) {
+      const m = new three.Mesh(geo, mat);
+      m.position.set(DIVIDER_X, y, z);
+      root.add(m);
+    }
+  }
+  addBox(0.28, 0.86, ARCH_HALF_Z * 2 + 0.28, steelDarkMat, DIVIDER_X, 3.62, 0);
+
+  const arenaBannerTex = makeCanvasTexture(three, 512, 112, (ctx) => {
+    ctx.fillStyle = "#0F172A";
+    ctx.fillRect(0, 0, 512, 112);
+    ctx.strokeStyle = "#F97316";
+    ctx.lineWidth = 8;
+    ctx.strokeRect(5, 5, 502, 102);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#FACC15";
+    ctx.font = "900 44px ui-sans-serif, system-ui, sans-serif";
+    ctx.fillText("BOXING ARENA", 256, 48);
+    ctx.fillStyle = "#38BDF8";
+    ctx.font = "800 18px ui-monospace, SFMono-Regular, monospace";
+    ctx.fillText("1V1 CHAMPIONSHIP RING · STICK N MOVE", 256, 86);
+  }, { anisotropy });
+  const bannerBox = makeFrontPanel(three, 3.9, 0.72, 0.14, arenaBannerTex, orangeMat, 0.42);
+  bannerBox.rotation.y = -Math.PI * 0.5;
+  bannerBox.position.set(DIVIDER_X - 0.18, 3.58, 0);
+  root.add(bannerBox);
 
   // Structural Industrial Steel Wall Columns & NFC Turnstile Pillars (shared geometries!)
   const colGeo = new three.BoxGeometry(0.28, wallH, 0.28);
-  for (const cx of [-4.1, 4.1]) {
+  for (const [cx, cz] of [[-4.1, -halfD + 0.1], [4.1, -halfD + 0.1], [12.5, -halfD + 0.1], [-halfW + 0.1, -2.8], [-halfW + 0.1, 3.2], [PAVILION_EAST_X - 0.1, -2.8], [PAVILION_EAST_X - 0.1, 3.2]] as const) {
     const c = new three.Mesh(colGeo, steelDarkMat);
-    c.position.set(cx, wallH * 0.5, -halfD + 0.1);
+    c.position.set(cx, wallH * 0.5, cz);
     root.add(c);
-  }
-  for (const cz of [-2.8, 3.2]) {
-    for (const side of [-1, 1] as const) {
-      const c = new three.Mesh(colGeo, steelDarkMat);
-      c.position.set(side * (halfW - 0.1), wallH * 0.5, cz);
-      root.add(c);
-    }
   }
   const turnGeo = new three.BoxGeometry(0.28, 0.95, 0.58);
   const tapGeo = new three.BoxGeometry(0.16, 0.04, 0.18);
@@ -175,66 +264,28 @@ export function createGymShellContext(
     const turnBody = new three.Mesh(turnGeo, slateMat);
     turnBody.position.set(side * 1.85, 0.475, 5.45);
     turnBody.castShadow = true;
-    root.add(turnBody);
     const tapPad = new three.Mesh(tapGeo, greenLedMat);
     tapPad.position.set(side * 1.85, 0.97, 5.56);
-    root.add(tapPad);
+    root.add(turnBody, tapPad);
   }
 
-  // Twin Bright Warm-Neutral Gym Ceiling Key Lights (crisp illumination across all 18.4m!)
-  const keyLightL = new three.PointLight("#FFF6E8", 2.2, 34, 0.95);
-  keyLightL.position.set(-4.4, 3.75, -0.4);
-  const keyLightR = new three.PointLight("#FFF6E8", 2.2, 34, 0.95);
-  keyLightR.position.set(4.4, 3.75, -0.4);
-  root.add(keyLightL, keyLightR);
+  // Warm-Neutral Gym Ceiling Key Lights across Main Gym + East Boxing Pavilion
+  for (const [lx, ly, lz, dist, inten] of [[-4.4, 3.75, -0.4, 34, 2.2], [4.4, 3.75, -0.4, 34, 2.2], [12.5, 3.85, -0.35, 22, 2.1]] as const) {
+    const light = new three.PointLight("#FFF6E8", inten, dist, 0.95);
+    light.position.set(lx, ly, lz);
+    root.add(light);
+  }
 
   return {
-    three,
-    anisotropy,
-    roomW,
-    roomD,
-    wallH,
-    halfW,
-    halfD,
-    dummy,
-    mats,
-    unitCableGeo,
-    root,
-    balancedGroup,
-    highGroup,
-    floorMesh,
-    interactables,
-    makeProxy,
+    three, anisotropy, roomW, roomD, wallH, halfW, halfD, dummy, mats,
+    unitCableGeo, root, balancedGroup, highGroup, floorMesh, interactables, makeProxy,
   };
 }
 
-/**
- * North-Center Reception & Protein Juice Bar + Coach Marcus + Moby Emblem + HIIT Timer.
- */
-export function buildGymReception(
-  ctx: GymBuildContext,
-  avatarKit: AvatarSharedKit,
-): GymReceptionHandles {
-  const {
-    three,
-    anisotropy,
-    halfD,
-    mats,
-    root,
-    balancedGroup,
-    interactables,
-    makeProxy,
-  } = ctx;
-  const {
-    steelDarkMat,
-    slateMat,
-    orangeMat,
-    whiteMat,
-    cedarMat,
-    redPlateMat,
-    bluePlateMat,
-    screenGlowMat,
-  } = mats;
+/** North-Center Reception & Protein Juice Bar + Coach Marcus + Moby Emblem + HIIT Timer. */
+export function buildGymReception(ctx: GymBuildContext, avatarKit: AvatarSharedKit): GymReceptionHandles {
+  const { three, anisotropy, halfD, mats, root, balancedGroup, interactables, makeProxy } = ctx;
+  const { steelDarkMat, slateMat, orangeMat, whiteMat, cedarMat, redPlateMat, bluePlateMat, screenGlowMat } = mats;
 
   // 3. NORTH-CENTER: Reception & Protein Juice Bar + Coach Marcus + Moby Emblem + HIIT Timer
   const keeperPos = { x: 0, z: -5.85 };
@@ -340,15 +391,17 @@ export function buildGymReception(
  * Orange Neon Wall Strips & Twin Spinning HVLS Ceiling Fans.
  */
 export function buildGymOverhead(ctx: GymBuildContext): THREE.Object3D[] {
-  const { three, roomW, halfW, halfD, balancedGroup, highGroup, mats } = ctx;
+  const { three, halfW, halfD, balancedGroup, highGroup, mats } = ctx;
   const { steelDarkMat, slateMat, orangeMat, orangeBrightMat, ledWhiteMat } = mats;
   const spinFans: THREE.Object3D[] = [];
+  const totalW = halfW + PAVILION_EAST_X;
+  const totalCenterX = (PAVILION_EAST_X - halfW) * 0.5;
 
-  // 10. OVERHEAD INDUSTRIAL ARCHITECTURE (Steel Roof Trusses, Linear LED Bars, Neon & Twin HVLS Fans!)
-  const trussGeo = new three.BoxGeometry(roomW, 0.22, 0.22);
+  // 10. OVERHEAD INDUSTRIAL ARCHITECTURE (Full-span Steel Roof Trusses, LED Bars, Neon & Twin HVLS Fans!)
+  const trussGeo = new three.BoxGeometry(totalW, 0.22, 0.22);
   for (const tz of [-3.6, 0.2, 3.8]) {
     const truss = new three.Mesh(trussGeo, steelDarkMat);
-    truss.position.set(0, 3.92, tz);
+    truss.position.set(totalCenterX, 3.92, tz);
     balancedGroup.add(truss);
   }
   const ledBarGeo = new three.BoxGeometry(4.8, 0.07, 0.18);
@@ -357,19 +410,23 @@ export function buildGymOverhead(ctx: GymBuildContext): THREE.Object3D[] {
     [4.5, -2.0],
     [-4.5, 2.2],
     [4.5, 2.2],
+    [12.5, -2.4],
+    [12.5, 2.0],
   ] as const) {
     const bar = new three.Mesh(ledBarGeo, ledWhiteMat);
     bar.position.set(lx, 3.74, lz);
     highGroup.add(bar);
   }
-  // High-tier glowing orange neon strips framing the West mirror & North/East walls!
+  // High-tier glowing orange neon strips framing West mirror, North wall & East Arena wall!
   const neonW = new three.Mesh(new three.BoxGeometry(0.08, 0.08, 5.56), orangeBrightMat);
   neonW.position.set(-halfW + 0.14, 3.42, 0.5);
   const neonN = new three.Mesh(new three.BoxGeometry(10.5, 0.08, 0.08), orangeBrightMat);
   neonN.position.set(0, 3.68, -halfD + 0.14);
+  const neonPavN = new three.Mesh(new three.BoxGeometry(5.2, 0.08, 0.08), orangeBrightMat);
+  neonPavN.position.set(12.5, 3.42, -halfD + 0.14);
   const neonE = new three.Mesh(new three.BoxGeometry(0.08, 0.08, 5.4), orangeBrightMat);
-  neonE.position.set(halfW - 0.14, 3.42, 1.2);
-  highGroup.add(neonW, neonN, neonE);
+  neonE.position.set(PAVILION_EAST_X - 0.14, 3.42, -0.2);
+  highGroup.add(neonW, neonN, neonPavN, neonE);
 
   // Twin Spinning Industrial HVLS Ceiling Fans (High tier)
   const fanBladeGeo = new three.BoxGeometry(3.1, 0.04, 0.24);
