@@ -267,11 +267,22 @@ export function useWorldActions(options: UseWorldActionsOptions) {
   }
 
   const handleShuttleRide = useCallback(
-    (zoneId: WorldZoneId, label: string) => {
-      canvasHandleRef.current?.teleportToZone(zoneId);
-      canvasHandleRef.current?.say(`Para po! Arrived at ${label}`);
-      logSelf("shop", `rode OJT Jeepney to ${label}`);
-      playWorldChime(780);
+    (zoneId: WorldZoneId | "cruise", label: string) => {
+      canvasHandleRef.current?.boardJeepney(zoneId, "jeepney-stop");
+      logSelf(
+        "shop",
+        zoneId === "cruise"
+          ? "boarded the BAYAN Jeepney ring cruise"
+          : `boarded BAYAN Jeepney to ${label}`,
+      );
+    },
+    [canvasHandleRef, logSelf],
+  );
+
+  const handleMountBike = useCallback(
+    (bikeId: string, label: string) => {
+      canvasHandleRef.current?.mountMotorcycle(bikeId);
+      logSelf("shop", `took ${label} out for a ride`);
     },
     [canvasHandleRef, logSelf],
   );
@@ -292,5 +303,6 @@ export function useWorldActions(options: UseWorldActionsOptions) {
     handleTossCoin,
     handleShopAction,
     handleShuttleRide,
+    handleMountBike,
   };
 }

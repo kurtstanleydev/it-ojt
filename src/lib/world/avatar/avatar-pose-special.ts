@@ -246,6 +246,58 @@ export function applyShowcasePose(
   }
 }
 
+export function applyVehicleRidePose(
+  parts: AvatarRigParts,
+  pose: {
+    kind: "motorcycle-scooter" | "motorcycle-sport" | "jeepney-passenger";
+    lean: number;
+    speedNorm: number;
+  },
+  nowSec: number,
+  reducedMotion: boolean,
+): void {
+  const { bodyGroup, headGroup, leftLegPivot, rightLegPivot, leftArmPivot, rightArmPivot } = parts;
+  const vib = reducedMotion ? 0 : Math.sin(nowSec * 22) * 0.008 * pose.speedNorm;
+
+  if (pose.kind === "jeepney-passenger") {
+    setAvatarFaceExpression(parts, "happy");
+    bodyGroup.position.set(0, -0.06 + vib, 0);
+    bodyGroup.rotation.set(0, 0, reducedMotion ? 0 : Math.sin(nowSec * 3.2) * 0.03 * pose.speedNorm);
+    leftLegPivot.rotation.x = -Math.PI * 0.44;
+    rightLegPivot.rotation.x = -Math.PI * 0.44;
+    // Right hand holds overhead chrome "kapitan" handrail, left rests on lap
+    rightArmPivot.rotation.x = -2.35;
+    rightArmPivot.rotation.z = -0.18;
+    leftArmPivot.rotation.x = -0.48;
+    leftArmPivot.rotation.z = 0.12;
+    headGroup.rotation.y = reducedMotion ? 0 : Math.sin(nowSec * 0.9) * 0.24;
+    return;
+  }
+
+  const isSport = pose.kind === "motorcycle-sport";
+  setAvatarFaceExpression(parts, pose.speedNorm > 0.45 ? "focus" : "happy");
+  bodyGroup.position.set(0, (isSport ? 0.36 : 0.3) + vib, isSport ? -0.18 : -0.16);
+  bodyGroup.rotation.x = isSport ? 0.42 : 0.14;
+  bodyGroup.rotation.z = pose.lean * 0.85;
+
+  // Straddling legs firmly over scooter floorboards or tucked on sport rearsets
+  leftLegPivot.rotation.x = isSport ? -0.62 : -0.95;
+  rightLegPivot.rotation.x = isSport ? -0.62 : -0.95;
+  leftLegPivot.rotation.z = 0.26;
+  rightLegPivot.rotation.z = -0.26;
+
+  // Both hands gripping motorcycle handlebars
+  leftArmPivot.rotation.x = isSport ? -1.42 : -1.16;
+  rightArmPivot.rotation.x = isSport ? -1.42 : -1.16;
+  leftArmPivot.rotation.z = -0.16;
+  rightArmPivot.rotation.z = 0.16;
+
+  // Counter-tilt head slightly so eyes stay level looking into the turn!
+  headGroup.rotation.x = isSport ? -0.26 : -0.06;
+  headGroup.rotation.y = -pose.lean * 0.45;
+  headGroup.rotation.z = -pose.lean * 0.35;
+}
+
 export function applyEmotePose(
   parts: AvatarRigParts,
   emote: WorldEmoteId,

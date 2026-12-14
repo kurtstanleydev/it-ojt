@@ -12,6 +12,10 @@ import type {
   buildWorldHitboxGrid,
   NearbyInteractable,
 } from "@/lib/world/layout";
+import type {
+  MotorcycleModelId,
+} from "@/lib/world/outdoors/street-motorcycles";
+import type { RideableBikeEntry } from "@/lib/world/outdoors/vehicle-traffic";
 import type { PathPoint2D, WorldPathfinder } from "@/lib/world/pathfinding";
 import type { getSkyPalette } from "@/lib/world/sky";
 import type {
@@ -47,6 +51,8 @@ import type {
   WorldShowcaseAnim,
   WorldShowcasePropId,
   WorldSkyMood,
+  WorldVehicleHudState,
+  WorldZoneId,
 } from "@/lib/world/types";
 
 export const MAX_TRAIL_PIPS = 28;
@@ -76,6 +82,11 @@ export interface World3DHandle {
   setBasketballPose: (pose: BasketballLivePose | null) => void;
   launchKurokoShot: (shot: BasketballShotLaunch) => void;
   finishBasketballMatch: () => void;
+  mountMotorcycle: (bikeId: string) => void;
+  boardJeepney: (dest: WorldZoneId | "cruise", summonToStopId?: WorldZoneId) => void;
+  setJeepneyDestination: (dest: WorldZoneId | "cruise") => void;
+  dismountVehicle: () => void;
+  honkVehicle: () => void;
   spawnCoffeeSteamBurst: () => void;
   triggerPondSplash: () => void;
   triggerNearbyInteract: () => void;
@@ -115,6 +126,7 @@ export interface World3DEngineState {
   onNearbyChange: (nearby: NearbyInteractable | null) => void;
   onInteract: (target: NearbyInteractable) => void;
   onSittingChange: (sitting: boolean) => void;
+  onVehicleChange?: (vehicle: WorldVehicleHudState | null) => void;
   onPlayerPosChange?: (pos: { x: number; y: number }) => void;
 }
 
@@ -158,6 +170,21 @@ export interface ActiveShowcase {
   startMs: number;
   durationMs: number;
 }
+
+export type ActiveVehicleState =
+  | {
+      kind: "motorcycle";
+      bikeId: string;
+      model: MotorcycleModelId;
+      entry: RideableBikeEntry;
+      speed: number;
+      steerLean: number;
+      braking: boolean;
+    }
+  | {
+      kind: "jeepney";
+      destinationId: WorldZoneId | "cruise" | null;
+    };
 
 export interface PointerDragState {
   pointerId: number;
@@ -268,6 +295,9 @@ export interface EngineContext {
   lastBasketballBlockSeq: number;
   lastBasketballStealSeq: number;
   basketballCameraShake: number;
+
+  activeVehicle: ActiveVehicleState | null;
+  lastVehicleHudMs: number;
 
   activeStoreVisual: StoreLiveVisualState | null;
   storeCarryMesh: THREE.Group | null;

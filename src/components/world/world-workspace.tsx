@@ -17,6 +17,7 @@ import { WorldActiveModal, WorldViewportControls } from "@/components/world/worl
 import type { WorldMenuTab } from "@/components/world/world-roster-drawer";
 import { WorldShopInteriorHud } from "@/components/world/world-shop-interior-hud";
 import { WorldStoreOverlay } from "@/components/world/world-store-overlay";
+import { WorldVehicleHud } from "@/components/world/world-vehicle-hud";
 import type {
   BasketballLivePose,
   BasketballShotLaunch,
@@ -36,6 +37,7 @@ import type {
   WorldShopInteriorInfo,
   WorldSkyMood,
   WorldSoundscape,
+  WorldVehicleHudState,
   WorldZoneId,
 } from "@/lib/world/types";
 
@@ -78,6 +80,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const [activeShop, setActiveShop] = useState<WorldShopInteriorInfo | null>(null);
   const [activeGymMinigame, setActiveGymMinigame] = useState<GymMinigameId | null>(null);
   const [activeBasketball, setActiveBasketball] = useState(false);
+  const [activeVehicle, setActiveVehicle] = useState<WorldVehicleHudState | null>(null);
   const [nearby, setNearby] = useState<NearbyInteractable | null>(null);
   const [isSitting, setIsSitting] = useState(false);
   const [chatDraft, setChatDraft] = useState("");
@@ -332,6 +335,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onInteriorSeatChange={storeExp.handleInteriorSeatChange}
         onBroadcastMove={realtime.broadcastMove} onNearbyChange={setNearby}
         onInteract={actions.handleInteract} onSittingChange={setIsSitting}
+        onVehicleChange={setActiveVehicle}
         onPlayerPosChange={setPlayerPos} onRegisterHandle={registerHandle}
       />
 
@@ -389,6 +393,15 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onExitBasketball={handleExitBasketball} onCloseDrawer={closeDrawer}
       />
 
+      {activeVehicle && !activeShop && !anyOverlayOpen ? (
+        <WorldVehicleHud
+          vehicle={activeVehicle}
+          onSelectJeepStop={(dest) => canvasHandleRef.current?.setJeepneyDestination(dest)}
+          onHonk={() => canvasHandleRef.current?.honkVehicle()}
+          onDismount={() => canvasHandleRef.current?.dismountVehicle()}
+        />
+      ) : null}
+
       {!activeGymMinigame && !activeBasketball && !storeExp.isPhotoOpMode ? (
         <WorldFloatingBottomHud
           chatDraft={chatDraft} chatInputRef={chatInputRef} isSitting={isSitting}
@@ -412,7 +425,8 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
           realtime.broadcastChat("Toasting marshmallows!");
         }}
         onEnableCampfireAudio={() => setSoundscape("campfire")}
-        onTossCoin={actions.handleTossCoin} onShuttleRide={actions.handleShuttleRide} onShopAction={actions.handleShopAction}
+        onTossCoin={actions.handleTossCoin} onShuttleRide={actions.handleShuttleRide}
+        onMountBike={actions.handleMountBike} onShopAction={actions.handleShopAction}
         onWalkToInteriorStation={handleWalkInterior}
         onWaveAt={(member) => { actions.handleTriggerEmote("wave"); canvasHandleRef.current?.say(`Hey ${member.firstName}!`); realtime.broadcastChat(`Hey ${member.firstName}!`); }}
         onWalkToDesk={handleWalkToDesk} onDailyLogUpdated={actions.handleDailyLogUpdated}

@@ -26,6 +26,9 @@ export function stepCamera(
   // Damped 3D Camera — supports Wii-Style Gym Action Camera, Close-Up Item Showcase, Interior Diorama, Orbit, Follow, Close & First-Person!
   const damp = Math.min(1, dt * 10);
   const bPose = !ctx.activeInterior ? ctx.activeBasketballPose : null;
+  const v = !ctx.activeInterior ? ctx.activeVehicle : null;
+  const motoFovBoost =
+    v?.kind === "motorcycle" ? Math.min(6, Math.abs(v.speed) / 115) : v?.kind === "jeepney" ? 4 : 0;
   const targetFov = bPose
     ? bPose.inZone
       ? 49
@@ -35,8 +38,8 @@ export function stepCamera(
     : ctx.activeShowcase || ctx.activeWorkoutStation
       ? 46
       : isFirstPerson
-        ? 64
-        : 42;
+        ? 64 + motoFovBoost
+        : 42 + motoFovBoost;
   const targetNear =
     bPose ||
     ctx.activeShowcase ||
@@ -187,7 +190,9 @@ export function stepCamera(
     const modeDist =
       ctx.state.cameraMode === "close"
         ? Math.min(orbit.targetDistance, 7.6)
-        : orbit.targetDistance;
+        : v?.kind === "jeepney"
+          ? Math.max(orbit.targetDistance, 14.5)
+          : orbit.targetDistance;
     orbit.distance += (modeDist - orbit.distance) * zoomDamp;
 
     if (ctx.state.cameraMode === "orbit") {

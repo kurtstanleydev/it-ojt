@@ -424,6 +424,51 @@ export function playCameraShutterSfx(): void {
   src.stop(now + 0.075);
 }
 
+/** Iconic Filipino motorcycle beep-beep or Sarao Jeepney musical horn SFX! */
+export function playVehicleHornSfx(kind: "moto" | "jeep"): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  if (kind === "moto") {
+    for (const delay of [0, 0.13]) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(520, now + delay);
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(1040, now + delay);
+      gain.gain.setValueAtTime(0.045, now + delay);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + 0.095);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + delay);
+      osc.stop(now + delay + 0.105);
+    }
+    return;
+  }
+  // Classic Sarao Jeepney 4-note airhorn fanfare ("Pot-pot!")
+  const notes: ReadonlyArray<[number, number, number]> = [
+    [392.0, 0.0, 0.11],
+    [493.88, 0.11, 0.11],
+    [587.33, 0.22, 0.16],
+    [493.88, 0.39, 0.2],
+  ];
+  for (const [freq, delay, dur] of notes) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(freq, now + delay);
+    gain.gain.setValueAtTime(0.065, now + delay);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now + delay);
+    osc.stop(now + delay + dur + 0.02);
+  }
+}
+
 /** Releases AudioContext & cached noise buffer when leaving /world to reclaim RAM & audio thread. */
 export function releaseWorldAudio(): void {
   activeSoundscape?.stop();

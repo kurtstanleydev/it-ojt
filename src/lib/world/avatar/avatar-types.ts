@@ -93,6 +93,11 @@ export interface AvatarPoseOptions {
   showcaseTime?: number;
   workoutPose?: GymWorkoutLiveState | null;
   basketballPose?: BasketballLivePose | null;
+  vehiclePose?: {
+    kind: "motorcycle-scooter" | "motorcycle-sport" | "jeepney-passenger";
+    lean: number;
+    speedNorm: number;
+  } | null;
   carryKind?: StoreCarryKind | null;
   storeAction?: StoreRoleplayAction | null;
   storeActionTime?: number;

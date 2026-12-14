@@ -69,7 +69,8 @@ interface WorldActiveModalProps {
   onToastMarshmallow: () => void;
   onEnableCampfireAudio: () => void;
   onTossCoin: (fortune: string) => void;
-  onShuttleRide: (zoneId: WorldZoneId, label: string) => void;
+  onShuttleRide: (zoneId: WorldZoneId | "cruise", label: string) => void;
+  onMountBike: (bikeId: string, label: string) => void;
   onShopAction: (payload: WorldShopActionPayload) => void;
   onWalkToInteriorStation: (stationId: string) => void;
   onWaveAt: (member: WorldMemberSnapshot) => void;
@@ -105,6 +106,7 @@ export function WorldActiveModal({
   onEnableCampfireAudio,
   onTossCoin,
   onShuttleRide,
+  onMountBike,
   onShopAction,
   onWalkToInteriorStation,
   onWaveAt,
@@ -204,6 +206,7 @@ export function WorldActiveModal({
         onEnableCampfireAudio={onEnableCampfireAudio}
         onTossCoin={onTossCoin}
         onShuttleRide={onShuttleRide}
+        onMountBike={onMountBike}
         onClose={onClose}
       />
     );

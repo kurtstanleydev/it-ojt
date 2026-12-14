@@ -3,6 +3,7 @@ import {
   applyEmotePose,
   applyShowcasePose,
   applyStoreActionPose,
+  applyVehicleRidePose,
   applyWorkoutPose,
   setAvatarFaceExpression,
 } from "@/lib/world/avatar/avatar-pose-special";
@@ -104,6 +105,12 @@ export function updateAvatarPose(
   // 1b. Kuroko Half-Court Basketball Poses & Zone Eye Lightning
   if (poseOpts.basketballPose) {
     applyBasketballPose(parts, poseOpts.basketballPose, poseOpts.nowSec, poseOpts.reducedMotion);
+    return;
+  }
+
+  // 1c. Live Motorcycle Riding & Bayan Jeepney Passenger Poses
+  if (poseOpts.vehiclePose) {
+    applyVehicleRidePose(parts, poseOpts.vehiclePose, poseOpts.nowSec, poseOpts.reducedMotion);
     return;
   }
 

@@ -14,6 +14,12 @@ import {
   unseatInteriorPlayer,
   unseatOutdoorPlayer,
 } from "@/lib/world/engine/engine-stations";
+import {
+  boardJeepney,
+  findNearestVehicleInteractable,
+  mountMotorcycle,
+  stepActiveVehicleSim,
+} from "@/lib/world/engine/engine-vehicles";
 import type { EngineContext } from "@/lib/world/engine/engine-types";
 import {
   findNearestInteractable,
@@ -154,11 +160,13 @@ export function stepSimulation(
       const dy = curWp.y - selfAvatar.y;
       const dist = Math.hypot(dx, dy);
       const isFinal = oTarget.index === oTarget.waypoints.length - 1;
-      if (isFinal && dist <= 10) {
+      if (isFinal && dist <= (ctx.activeVehicle ? 22 : 10)) {
         const pending = oTarget.thenInteract;
         cancelWalkTargets(ctx);
         if (pending) {
-          if (pending.kind === "zone" && pending.id === "lounge") sitOnLounge(ctx);
+          if (pending.kind === "bike") mountMotorcycle(ctx, pending.id);
+          else if (pending.kind === "jeepney") boardJeepney(ctx, "cruise");
+          else if (pending.kind === "zone" && pending.id === "lounge") sitOnLounge(ctx);
           else ctx.state.onInteract(pending);
         }
       } else if (dist > 1e-4) {
@@ -308,6 +316,8 @@ export function stepSimulation(
     }
   } else if (ctx.activeBasketballPose) {
     stepBasketballCourtAvatar(ctx);
+  } else if (stepActiveVehicleSim(ctx, dt, nowMs, vx, vy, mag)) {
+    // Active motorcycle or live Bayan Jeepney handled movement & HUD sync!
   } else {
     if (mag > 0.01) {
       ctx.arrivalEndMs = 0;
@@ -408,12 +418,17 @@ export function stepSimulation(
       });
     }
 
-    const nearest = findNearestInteractable(
+    const stationNearest = findNearestInteractable(
       selfAvatar.x,
       selfAvatar.y,
       ctx.state.desks,
       ctx.state.memberById,
     );
+    const vehicleNearest = findNearestVehicleInteractable(ctx);
+    const nearest =
+      vehicleNearest && (!stationNearest || vehicleNearest.dist < stationNearest.dist)
+        ? vehicleNearest
+        : stationNearest;
     ctx.currentNearby = nearest;
     const nearbyKey = nearest ? `${nearest.kind}:${nearest.id}` : "";
     if (nearbyKey !== ctx.lastNearbyKey) {

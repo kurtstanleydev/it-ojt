@@ -134,7 +134,7 @@ export function createInitialEngineContext(
 
   const currentSky = getSkyPalette(initialState.skyMood);
   const sceneBgColor = new three.Color(currentSky.sceneBg);
-  const sceneFog = new three.Fog(currentSky.fogColor, 62, 152);
+  const sceneFog = new three.Fog(currentSky.fogColor, 86, 215);
   scene.background = sceneBgColor;
   scene.fog = sceneFog;
 
@@ -216,6 +216,8 @@ export function createInitialEngineContext(
     lastBasketballBlockSeq: 0,
     lastBasketballStealSeq: 0,
     basketballCameraShake: 0,
+    activeVehicle: null,
+    lastVehicleHudMs: 0,
     activeStoreVisual: null,
     storeCarryMesh: null,
     storeCarryKey: "",

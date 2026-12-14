@@ -7,6 +7,11 @@ import {
   triggerJump,
   triggerNearbyInteract,
 } from "@/lib/world/engine/engine-stations";
+import {
+  dismountVehicle,
+  honkActiveVehicle,
+  mountMotorcycle,
+} from "@/lib/world/engine/engine-vehicles";
 import type { EngineContext } from "@/lib/world/engine/engine-types";
 import {
   AVATAR_RADIUS,
@@ -162,7 +167,10 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
       if (first?.userData.interactKind === "desk") {
         ctx.hoveredDeskId = String(first.userData.interactId);
         ctx.renderer.domElement.style.cursor = "pointer";
-      } else if (first?.userData.interactKind === "zone") {
+      } else if (
+        first?.userData.interactKind === "zone" ||
+        first?.userData.interactKind === "bike"
+      ) {
         ctx.hoveredDeskId = null;
         ctx.renderer.domElement.style.cursor = "pointer";
       } else {
@@ -219,6 +227,27 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
 
     const objHits = ctx.raycaster.intersectObjects(ctx.allHitProxies, false);
     const hitObj = objHits[0]?.object;
+
+    if (hitObj?.userData.interactKind === "bike") {
+      const bikeId = String(hitObj.userData.interactId);
+      const bike = ctx.outdoors.getRideableBikes().find((b) => b.id === bikeId && !b.claimed);
+      if (bike) {
+        const target: NearbyInteractable = {
+          kind: "bike",
+          id: bike.id,
+          label: `Ride ${bike.displayName}`,
+          hint: "Rideable",
+          dist: 0,
+        };
+        const dist = Math.hypot(ctx.selfAvatar.x - bike.wx, ctx.selfAvatar.y - bike.wy);
+        if (dist < 110) {
+          mountMotorcycle(ctx, bike.id);
+        } else {
+          startOutdoorWalk(ctx, bike.wx, bike.wy, target);
+        }
+        return;
+      }
+    }
 
     if (hitObj?.userData.interactKind === "zone") {
       const zone = WORLD_ZONES.find(
@@ -319,10 +348,21 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
     if (ctx.state.isModalOpen || isEditableElement(e.target)) return;
     if (e.key === " ") {
       e.preventDefault();
-      triggerJump(ctx);
+      if (ctx.activeVehicle) honkActiveVehicle(ctx);
+      else triggerJump(ctx);
       return;
     }
     const key = e.key.toLowerCase();
+    if ((key === "f" || key === "p") && ctx.activeVehicle) {
+      e.preventDefault();
+      dismountVehicle(ctx);
+      return;
+    }
+    if (key === "h" && ctx.activeVehicle) {
+      e.preventDefault();
+      honkActiveVehicle(ctx);
+      return;
+    }
     if (key === "e" && ctx.currentNearby) {
       e.preventDefault();
       triggerNearbyInteract(ctx);

@@ -308,6 +308,17 @@ export interface WorldInteractZone {
   interactPoint: { x: number; y: number };
 }
 
+export interface WorldVehicleHudState {
+  kind: "motorcycle" | "jeepney";
+  label: string;
+  sublabel: string;
+  speedKph: number;
+  modelId?: "pcx" | "aerox" | "click160" | "nmax" | "sportsbike";
+  jeepDestinationId?: WorldZoneId | "cruise" | null;
+  jeepDestinationLabel?: string | null;
+  jeepDistanceRemainingM?: number;
+}
+
 export type WorldActivePanel =
   | { kind: "desk"; memberId: string }
   | { kind: "expedition" }

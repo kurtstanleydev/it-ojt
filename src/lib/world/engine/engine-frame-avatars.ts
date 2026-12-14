@@ -6,6 +6,8 @@ import {
   syncTableFoodProps,
 } from "@/lib/world/engine/engine-props";
 import type { EngineContext } from "@/lib/world/engine/engine-types";
+import { handleJeepneyArrival } from "@/lib/world/engine/engine-vehicles";
+import { MOTORCYCLE_MODEL_SPECS } from "@/lib/world/outdoors/street-motorcycles";
 import {
   getGroundElevation,
   getMemberAccentColor,
@@ -129,7 +131,29 @@ export function stepAvatarsAndAmbient(
   const playerTurnRate = Math.max(-1, Math.min(1, yawDelta / Math.max(0.008, dt) / 6));
   ctx.prevPlayerYaw = playerYaw;
 
-  selfRig.root.position.set(playerWorldX, effectiveGroundY, playerWorldZ);
+  const activeVehicle = !ctx.activeInterior ? ctx.activeVehicle : null;
+  const vehicleSeatYOffset = activeVehicle?.kind === "jeepney" ? 0.56 : 0;
+  const vehiclePose = activeVehicle
+    ? activeVehicle.kind === "jeepney"
+      ? {
+          kind: "jeepney-passenger" as const,
+          lean: 0,
+          speedNorm: ctx.outdoors.getJeepneyState().moving ? 0.7 : 0,
+        }
+      : {
+          kind:
+            MOTORCYCLE_MODEL_SPECS[activeVehicle.model].stance === "sport"
+              ? ("motorcycle-sport" as const)
+              : ("motorcycle-scooter" as const),
+          lean: activeVehicle.steerLean,
+          speedNorm: Math.min(
+            1,
+            Math.abs(activeVehicle.speed) / MOTORCYCLE_MODEL_SPECS[activeVehicle.model].topSpeed,
+          ),
+        }
+    : null;
+
+  selfRig.root.position.set(playerWorldX, effectiveGroundY + vehicleSeatYOffset, playerWorldZ);
   selfRig.root.rotation.y = hideSelfForFpv ? ctx.fpCam.yaw : playerYaw;
   selfRig.updatePose({
     isMoving: selfAvatar.isMoving,
@@ -150,6 +174,7 @@ export function stepAvatarsAndAmbient(
     showcaseTime: showcaseSec,
     workoutPose: ctx.activeWorkoutPose,
     basketballPose: !ctx.activeInterior ? ctx.activeBasketballPose : null,
+    vehiclePose,
     carryKind: activeCarry,
     storeAction: ctx.activeStoreVisual?.activeAction ?? null,
     storeActionTime: storeActionSec,
@@ -356,14 +381,18 @@ export function stepAvatarsAndAmbient(
     }
 
     outdoors.syncBasketballMode(ctx.activeBasketballPose);
-    outdoors.animate(
+    const arrivedStop = outdoors.animate(
       nowSec,
       dt,
       ctx.currentSky.isNight,
       reducedMotion,
       playerWorldX,
       playerWorldZ,
+      Boolean(ctx.activeVehicle),
     );
+    if (arrivedStop) {
+      handleJeepneyArrival(ctx, arrivedStop);
+    }
   }
 
   vfx.update(dt, reducedMotion);

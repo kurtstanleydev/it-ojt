@@ -1,20 +1,16 @@
 "use client";
 
-import { Bus, Coins, Flame, MapPin, Sparkles, Volume2, X } from "lucide-react";
+import { Bike, Bus, Coins, Flame, MapPin, Sparkles, Volume2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { pickOjtFortune } from "@/lib/world/layout";
+import {
+  JEEPNEY_ROUTE_STOPS,
+  MOTO_BAY_STALLS,
+  pickOjtFortune,
+} from "@/lib/world/layout";
+import { MOTORCYCLE_MODEL_SPECS } from "@/lib/world/outdoors/motorcycle-profiles";
 import type { WorldSoundscape, WorldZoneId } from "@/lib/world/types";
 
-const JEEPNEY_STOPS: ReadonlyArray<{ id: WorldZoneId; label: string; district: string }> = [
-  { id: "mailbox", label: "OJT Studio Porch", district: "North Campus" },
-  { id: "jabili", label: "Jabili", district: "SW Boulevard" },
-  { id: "starsbak", label: "Starsbak", district: "SE Boulevard" },
-  { id: "seven-evelyn", label: "Seven Evelyn", district: "NE Corner" },
-  { id: "gym", label: "Moby Gym", district: "NW Corner" },
-  { id: "basketball-court", label: "Half-Court Park", district: "East Block" },
-  { id: "fountain", label: "Wishing Plaza", district: "Town Center" },
-  { id: "campfire", label: "Campfire Park", district: "South Meadow" },
-];
+const SHOWCASE_BIKES = MOTO_BAY_STALLS.slice(0, 5);
 
 interface WorldOutdoorStationPanelProps {
   mode: "campfire" | "fountain" | "jeepney-stop";
@@ -24,7 +20,8 @@ interface WorldOutdoorStationPanelProps {
   onToastMarshmallow: () => void;
   onEnableCampfireAudio: () => void;
   onTossCoin: (fortune: string) => void;
-  onShuttleRide?: (zoneId: WorldZoneId, label: string) => void;
+  onShuttleRide?: (zoneId: WorldZoneId | "cruise", label: string) => void;
+  onMountBike?: (bikeId: string, label: string) => void;
   onClose: () => void;
 }
 
@@ -37,6 +34,7 @@ export function WorldOutdoorStationPanel({
   onEnableCampfireAudio,
   onTossCoin,
   onShuttleRide,
+  onMountBike,
   onClose,
 }: WorldOutdoorStationPanelProps) {
   function handleWish() {
@@ -127,14 +125,21 @@ export function WorldOutdoorStationPanel({
           </div>
         ) : mode === "jeepney-stop" ? (
           <div className="space-y-3 p-4">
-            <div className="flex items-center justify-between rounded-lg border border-border bg-canvas px-3 py-2 font-mono text-[11px]">
-              <span className="font-semibold text-foreground">ROUTE 486H · FREE OJT SHUTTLE</span>
-              <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                BOARDING
-              </span>
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-canvas px-3 py-2 font-mono text-[11px]">
+              <span className="font-semibold text-foreground">BAYAN RING · LIVE JEEPNEY</span>
+              <button
+                type="button"
+                onClick={() => {
+                  onShuttleRide?.("cruise", "Island Ring Cruise");
+                  onClose();
+                }}
+                className="rounded bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-slate-950 hover:bg-amber-400"
+              >
+                Cruise Loop
+              </button>
             </div>
             <div className="grid grid-cols-2 gap-1.5">
-              {JEEPNEY_STOPS.map((stop) => (
+              {JEEPNEY_ROUTE_STOPS.map((stop) => (
                 <button
                   key={stop.id}
                   type="button"
@@ -156,6 +161,32 @@ export function WorldOutdoorStationPanel({
                 </button>
               ))}
             </div>
+            {onMountBike ? (
+              <div className="border-t border-border pt-2.5">
+                <div className="mb-1.5 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase text-muted-foreground">
+                  <Bike className="h-3 w-3 text-primary" aria-hidden="true" />
+                  <span>Bayan Moto Bay · Ride a Bike</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {SHOWCASE_BIKES.map((stall) => {
+                    const spec = MOTORCYCLE_MODEL_SPECS[stall.model];
+                    return (
+                      <button
+                        key={stall.id}
+                        type="button"
+                        onClick={() => {
+                          onMountBike(stall.id, spec.displayName);
+                          onClose();
+                        }}
+                        className="rounded-md border border-border bg-canvas px-2 py-1 font-mono text-[10.5px] font-medium text-foreground hover:border-primary/50 hover:bg-subtle"
+                      >
+                        {spec.badgeText}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
           </div>
         ) : (
           <div className="space-y-3.5 p-4">

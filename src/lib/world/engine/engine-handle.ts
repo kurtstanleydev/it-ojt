@@ -29,6 +29,13 @@ import {
   unseatInteriorPlayer,
   unseatOutdoorPlayer,
 } from "@/lib/world/engine/engine-stations";
+import {
+  boardJeepney,
+  dismountVehicle,
+  honkActiveVehicle,
+  mountMotorcycle,
+  setJeepneyDestination,
+} from "@/lib/world/engine/engine-vehicles";
 import type {
   EngineContext,
   World3DEngineState,
@@ -63,6 +70,7 @@ import type {
   WorldShopZoneId,
   WorldShowcaseAnim,
   WorldShowcasePropId,
+  WorldZoneId,
 } from "@/lib/world/types";
 
 export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
@@ -205,6 +213,7 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
       startOutdoorWalk(ctx, cx, cy);
     },
     teleportToZone(zoneId: string) {
+      if (ctx.activeVehicle) dismountVehicle(ctx);
       if (ctx.activeInterior) exitShop(ctx);
       if (ctx.selfAvatar.sittingAtDeskUserId || ctx.selfAvatar.sittingSpot) {
         unseatOutdoorPlayer(ctx);
@@ -265,6 +274,23 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
       ctx.activeBasketballPose = null;
       ctx.basketballCameraShake = 0;
       ctx.outdoors.syncBasketballMode(null);
+    },
+    mountMotorcycle(bikeId: string) {
+      if (ctx.activeInterior) exitShop(ctx);
+      mountMotorcycle(ctx, bikeId);
+    },
+    boardJeepney(dest: WorldZoneId | "cruise", summonToStopId?: WorldZoneId) {
+      if (ctx.activeInterior) exitShop(ctx);
+      boardJeepney(ctx, dest, summonToStopId);
+    },
+    setJeepneyDestination(dest: WorldZoneId | "cruise") {
+      setJeepneyDestination(ctx, dest);
+    },
+    dismountVehicle() {
+      dismountVehicle(ctx);
+    },
+    honkVehicle() {
+      honkActiveVehicle(ctx);
     },
     spawnCoffeeSteamBurst() {
       ctx.room.spawnSteam(8);

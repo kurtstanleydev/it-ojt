@@ -19,6 +19,11 @@ import {
 } from "@/lib/world/engine/engine-props";
 import type { EngineContext } from "@/lib/world/engine/engine-types";
 import {
+  boardJeepney,
+  dismountVehicle,
+  mountMotorcycle,
+} from "@/lib/world/engine/engine-vehicles";
+import {
   CAMPFIRE_SEAT,
   CAMPFIRE_UNSEAT,
   getGroundElevation,
@@ -259,6 +264,7 @@ export function actOnInteriorStation(
 }
 
 export async function enterShop(ctx: EngineContext, shopId: WorldShopZoneId) {
+  if (ctx.activeVehicle) dismountVehicle(ctx);
   const token = ++ctx.interiorLoadToken;
   endShowcase(ctx);
   cancelWalkTargets(ctx);
@@ -362,6 +368,7 @@ export function exitShop(ctx: EngineContext) {
 }
 
 export function toggleSitAtMyDesk(ctx: EngineContext) {
+  if (ctx.activeVehicle) dismountVehicle(ctx);
   if (ctx.activeInterior) {
     if (ctx.interiorPlayer.seatedStation) {
       unseatInteriorPlayer(ctx);
@@ -384,6 +391,7 @@ export function toggleSitAtMyDesk(ctx: EngineContext) {
 }
 
 export function sitOnLounge(ctx: EngineContext) {
+  if (ctx.activeVehicle) dismountVehicle(ctx);
   if (ctx.activeInterior) exitShop(ctx);
   cancelWalkTargets(ctx);
   if (ctx.selfAvatar.sittingSpot === "lounge") {
@@ -398,6 +406,7 @@ export function sitOnLounge(ctx: EngineContext) {
 }
 
 export function sitAtCampfire(ctx: EngineContext) {
+  if (ctx.activeVehicle) dismountVehicle(ctx);
   if (ctx.activeInterior) exitShop(ctx);
   cancelWalkTargets(ctx);
   if (ctx.selfAvatar.sittingSpot === "campfire") {
@@ -419,6 +428,14 @@ export function triggerNearbyInteract(ctx: EngineContext) {
     return;
   }
   if (!nearby) return;
+  if (nearby.kind === "bike") {
+    mountMotorcycle(ctx, nearby.id);
+    return;
+  }
+  if (nearby.kind === "jeepney") {
+    boardJeepney(ctx, "cruise");
+    return;
+  }
   if (nearby.kind === "zone" && nearby.id === "lounge") {
     sitOnLounge(ctx);
     return;
