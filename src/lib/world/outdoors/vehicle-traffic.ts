@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 import type { LabelAnchorData } from "@/lib/world/label-projector";
-import { JEEPNEY_ROUTE_STOPS, type JeepneyRouteStop } from "@/lib/world/layout";
+import { JEEPNEY_ROUTE_STOPS, OUTDOOR_WORLD_BOUNDS, type JeepneyRouteStop } from "@/lib/world/layout";
 import {
   buildRideableBikes,
   type RideableBikeEntry,
@@ -8,6 +8,8 @@ import {
 import {
   buildLoopSignalStopMarkers,
   buildRoadLoopPath,
+  EXPRESS_OUTER_CCW_LOOP,
+  EXPRESS_OUTER_CW_LOOP,
   findLoopDistanceForWorldPoint,
   INNER_DISTRICT_CW_LOOP,
   OUTER_RING_CCW_LOOP,
@@ -41,6 +43,8 @@ import type { WorldGraphicsQuality, WorldZoneId } from "@/lib/world/types";
 
 export {
   buildRoadLoopPath,
+  EXPRESS_OUTER_CCW_LOOP,
+  EXPRESS_OUTER_CW_LOOP,
   findLoopDistanceForWorldPoint,
   INNER_DISTRICT_CW_LOOP,
   OUTER_RING_CCW_LOOP,
@@ -55,6 +59,14 @@ export {
   type SignalStopMarker,
   type TrafficDramaEvent,
 };
+
+export interface RoamingMotoColliderSnapshot {
+  readonly id: string;
+  readonly wx: number;
+  readonly wy: number;
+  readonly yaw: number;
+  readonly isKamote: boolean;
+}
 
 export interface RoamingJeepRig {
   readonly group: THREE.Group;
@@ -92,6 +104,7 @@ export interface TrafficHandles {
   appendTrafficLabels: (out: LabelAnchorData[], nowMs: number) => void;
   reactToPlayerHorn: (playerX3d: number, playerZ3d: number) => void;
   getRideableBikes: () => readonly RideableBikeEntry[];
+  getRoamingMotoObstacles: () => readonly RoamingMotoColliderSnapshot[];
   claimMotorcycle: (bikeId: string) => RideableBikeEntry | null;
   parkMotorcycle: (bikeId: string, wx: number, wy: number, yaw: number) => void;
   getJeepneyState: () => JeepneyLiveState;
@@ -111,7 +124,9 @@ export function buildTownTraffic(
   const loopCcw = buildRoadLoopPath(OUTER_RING_CCW_LOOP);
   const loopCw = buildRoadLoopPath(OUTER_RING_CW_LOOP);
   const loopInner = buildRoadLoopPath(INNER_DISTRICT_CW_LOOP);
-  const loops = [loopCcw, loopCw, loopInner] as const;
+  const loopExpressCcw = buildRoadLoopPath(EXPRESS_OUTER_CCW_LOOP);
+  const loopExpressCw = buildRoadLoopPath(EXPRESS_OUTER_CW_LOOP);
+  const loops = [loopCcw, loopCw, loopInner, loopExpressCcw, loopExpressCw] as const;
   const stopMarkersByLoop = buildLoopSignalStopMarkers(loopCcw, loopCw, loopInner);
   const nwEnforcerX3d = to3dX(1032);
   const nwEnforcerZ3d = to3dZ(1002);
@@ -129,8 +144,10 @@ export function buildTownTraffic(
   let baseTailIntensity = 0.45;
   let baseHeadIntensity = 0.45;
 
-  // 1. 7 Roaming Sculpted PH Motorcycles: 5 Lawful TNVS/Civilian + 2 Erratic Kamote Riders!
+  // 1. 10 Roaming Sculpted PH Motorcycles across Downtown & Coastal Expressway!
   const roamingMotos = buildRoamingMotoFleet(three, parent, balancedGroup, loops, anisotropy);
+  const roamingObstacleBuf: Array<{ id: string; wx: number; wy: number; yaw: number; isKamote: boolean }> =
+    roamingMotos.map((m) => ({ id: m.id, wx: 0, wy: 0, yaw: 0, isKamote: m.isKamote }));
 
   // 2. 7 Rideable Parked Motorcycles (5 Signature Models in Bayan Moto Bay + 2 Curbside)
   const bikes = buildRideableBikes(three, parent, proxyKit, anisotropy);
@@ -411,6 +428,16 @@ export function buildTownTraffic(
       );
     },
     getRideableBikes: bikes.getRideableBikes,
+    getRoamingMotoObstacles() {
+      for (let i = 0; i < roamingMotos.length; i += 1) {
+        const m = roamingMotos[i]!;
+        const slot = roamingObstacleBuf[i]!;
+        slot.wx = from3dX(m.lastX3d);
+        slot.wy = from3dZ(m.lastZ3d);
+        slot.yaw = m.lastYaw;
+      }
+      return roamingObstacleBuf;
+    },
     claimMotorcycle: (bikeId) => bikes.claimMotorcycle(bikeId, baseHeadIntensity, baseTailIntensity),
     parkMotorcycle: bikes.parkMotorcycle,
     getJeepneyState: buildJeepState,
@@ -461,8 +488,8 @@ export function buildTownTraffic(
       const curbX3 = jeepX3 - Math.cos(jeepYaw) * 2.15;
       const curbZ3 = jeepZ3 + Math.sin(jeepYaw) * 2.15;
       return {
-        wx: Math.max(90, Math.min(3110, from3dX(curbX3))),
-        wy: Math.max(100, Math.min(2110, from3dZ(curbZ3))),
+        wx: Math.max(OUTDOOR_WORLD_BOUNDS.minX + 12, Math.min(OUTDOOR_WORLD_BOUNDS.maxX - 12, from3dX(curbX3))),
+        wy: Math.max(OUTDOOR_WORLD_BOUNDS.minY + 12, Math.min(OUTDOOR_WORLD_BOUNDS.maxY - 12, from3dZ(curbZ3))),
       };
     },
   };

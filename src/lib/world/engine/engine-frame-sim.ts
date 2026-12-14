@@ -22,6 +22,7 @@ import {
 } from "@/lib/world/engine/engine-vehicles";
 import type { EngineContext } from "@/lib/world/engine/engine-types";
 import {
+  AVATAR_RADIUS,
   findNearestInteractable,
   getGroundElevation,
   isOnInteriorExitMat,
@@ -32,6 +33,7 @@ import {
   type NearbyInteractable,
 } from "@/lib/world/layout";
 import { SCALE_3D, to3dX, to3dZ } from "@/lib/world/three-room";
+import { resolveWalkingVehicleCollisions } from "@/lib/world/vehicles/vehicle-hitboxes";
 
 export function stepSimulation(
   ctx: EngineContext,
@@ -328,12 +330,20 @@ export function stepSimulation(
         unseatOutdoorPlayer(ctx);
       }
       const speed = WALK_SPEED * (sprinting ? SPRINT_MULTIPLIER : 1);
-      const moved = resolveAvatarMovement(
+      const movedStatic = resolveAvatarMovement(
         selfAvatar.x,
         selfAvatar.y,
         (vx / mag) * speed * dt,
         (vy / mag) * speed * dt,
         ctx.hitboxGrid,
+      );
+      const moved = resolveWalkingVehicleCollisions(
+        movedStatic.x,
+        movedStatic.y,
+        AVATAR_RADIUS,
+        ctx.outdoors.getRideableBikes(),
+        ctx.outdoors.getRoamingMotoObstacles(),
+        ctx.outdoors.getJeepneyState(),
       );
       const movedDist = Math.hypot(moved.x - selfAvatar.x, moved.y - selfAvatar.y);
       selfAvatar.x = moved.x;

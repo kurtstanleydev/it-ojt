@@ -11,14 +11,18 @@ import {
   AVATAR_RADIUS,
   BASKETBALL_COURT_POS,
   BASKETBALL_HOOP_POS,
+  BIKER_TAMBAYAN_POS,
   CAMPFIRE_POS,
   CAMPFIRE_SEAT,
+  DRIFT_ARENA_POS,
   JEEPNEY_TERMINAL_POS,
   OFFICE_BOTTOM,
   OFFICE_LEFT,
   OFFICE_RIGHT,
   OFFICE_TOP,
   OUTDOOR_WORLD_BOUNDS,
+  OUTER_LAMP_COORDS,
+  PETRO_STATION_POS,
   POSTE_COORDS,
   SHOP_CENTERS,
   SHOP_EXTERIOR_SCALES,
@@ -30,8 +34,10 @@ import {
   TRAFFIC_SIGN_SPECS,
   TRAFFIC_SIGNAL_COORDS,
   WISHING_POND_POS,
-  WORLD_HEIGHT,
-  WORLD_WIDTH,
+  WORLD_MAX_X,
+  WORLD_MAX_Y,
+  WORLD_MIN_X,
+  WORLD_MIN_Y,
   type ShopInteriorBounds,
 } from "./layout-anchors";
 
@@ -203,6 +209,25 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     aabbFromCenter(sb.x - Math.round(146 * bSc.x), sb.y + Math.round(22 * bSc.z), Math.round(22 * bSc.x), Math.round(54 * bSc.z)),
     circleHitbox(sb.x - Math.round(136 * bSc.x), sb.y + Math.round(72 * bSc.z), Math.round(18 * bSc.x)),
     circleHitbox(sb.x + Math.round(136 * bSc.x), sb.y + Math.round(72 * bSc.z), Math.round(18 * bSc.x)),
+    // Outer Coastal Expressway Solar Lamps (22 poles)
+    ...OUTER_LAMP_COORDS.map((p) => circleHitbox(p.x, p.y, 8)),
+    // North Petro-OJT 24/7 Gas & Pit Stop Station (convenience kiosk, 2 fuel pump islands, 4 canopy columns, price totem)
+    aabbFromCenter(PETRO_STATION_POS.x, PETRO_STATION_POS.y + 115, 220, 88),
+    aabbFromCenter(PETRO_STATION_POS.x - 105, PETRO_STATION_POS.y - 45, 72, 26),
+    aabbFromCenter(PETRO_STATION_POS.x + 105, PETRO_STATION_POS.y - 45, 72, 26),
+    circleHitbox(PETRO_STATION_POS.x - 172, PETRO_STATION_POS.y - 98, 12),
+    circleHitbox(PETRO_STATION_POS.x + 172, PETRO_STATION_POS.y - 98, 12),
+    circleHitbox(PETRO_STATION_POS.x - 172, PETRO_STATION_POS.y + 10, 12),
+    circleHitbox(PETRO_STATION_POS.x + 172, PETRO_STATION_POS.y + 10, 12),
+    aabbFromCenter(PETRO_STATION_POS.x - 245, PETRO_STATION_POS.y - 125, 36, 22),
+    // West Motorpark Drift Arena (spectator stands & outer corner tire walls framing wide open skidpad)
+    aabbFromCenter(DRIFT_ARENA_POS.x, DRIFT_ARENA_POS.y - 315, 290, 44),
+    aabbFromCenter(DRIFT_ARENA_POS.x, DRIFT_ARENA_POS.y + 315, 290, 44),
+    aabbFromCenter(DRIFT_ARENA_POS.x - 365, DRIFT_ARENA_POS.y, 26, 280),
+    // East Biker Tambayan & Moto Cafe Strip (2 shaded gazebos & espresso cart)
+    aabbFromCenter(BIKER_TAMBAYAN_POS.x - 125, BIKER_TAMBAYAN_POS.y - 150, 130, 108),
+    aabbFromCenter(BIKER_TAMBAYAN_POS.x + 125, BIKER_TAMBAYAN_POS.y - 150, 130, 108),
+    aabbFromCenter(BIKER_TAMBAYAN_POS.x, BIKER_TAMBAYAN_POS.y + 170, 180, 74),
   ];
 
   for (const desk of desks) {
@@ -211,12 +236,12 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
   return hitboxes;
 }
 
-/** Pre-baked uniform spatial hash grid (128px cells -> O(1) broadphase collision checks!). */
+/** Pre-baked uniform spatial hash grid (140px cells -> O(1) broadphase collision checks across 6000x4000!). */
 export function buildWorldHitboxGrid(desks: readonly WorldDeskSlot[]): SpatialHitboxGrid {
   return new SpatialHitboxGrid(
     buildWorldHitboxes(desks),
-    { minX: 0, maxX: WORLD_WIDTH, minY: 0, maxY: WORLD_HEIGHT },
-    128,
+    { minX: WORLD_MIN_X, maxX: WORLD_MAX_X, minY: WORLD_MIN_Y, maxY: WORLD_MAX_Y },
+    140,
   );
 }
 

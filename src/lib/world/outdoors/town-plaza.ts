@@ -212,15 +212,15 @@ export function buildTownPlaza(
 
   // 5. Layered Distant Rolling Tropical Neighbor Islands + Misty Mountain Ridge!
   const hillSpecs: ReadonlyArray<[number, number, number, number, string]> = [
-    [-76, -58, 25, 6.8, "#69B375"],
-    [-28, -68, 30, 8.8, "#5FA86D"],
-    [32, -66, 28, 7.8, "#65B072"],
-    [78, -54, 24, 6.2, "#6BB578"],
-    [-86, 14, 22, 5.6, "#69B375"],
-    [86, 20, 23, 5.8, "#65B072"],
-    [-56, -88, 38, 13.5, "#5B948F"],
-    [10, -92, 42, 15.2, "#548C8A"],
-    [62, -84, 36, 12.4, "#5E9892"],
+    [-112, -92, 32, 9.2, "#69B375"],
+    [-42, -104, 38, 11.4, "#5FA86D"],
+    [46, -102, 36, 10.2, "#65B072"],
+    [114, -88, 30, 8.6, "#6BB578"],
+    [-124, 18, 28, 7.6, "#69B375"],
+    [124, 24, 29, 7.8, "#65B072"],
+    [-82, -134, 48, 17.5, "#5B948F"],
+    [14, -140, 54, 19.6, "#548C8A"],
+    [92, -128, 46, 16.4, "#5E9892"],
   ];
   const hillInst = new three.InstancedMesh(
     new three.SphereGeometry(1, 14, 9),
@@ -240,18 +240,18 @@ export function buildTownPlaza(
   if (hillInst.instanceColor) hillInst.instanceColor.needsUpdate = true;
   parent.add(hillInst);
 
-  // 6. Expanded Stylized Manila / BGC Horizon Skyline pushed cleanly behind the wider island
+  // 6. Expanded Stylized Manila / BGC Horizon Skyline pushed cleanly behind the North Coastal Expressway
   const towers: ReadonlyArray<{ x: number; z: number; w: number; h: number; spire?: boolean; tint: string }> = [
-    { x: -40.5, z: -50.5, w: 3.4, h: 7.8, tint: "#485C80" },
-    { x: -32.0, z: -52.5, w: 3.9, h: 10.6, tint: "#3E5073" },
-    { x: -23.2, z: -49.0, w: 3.6, h: 9.2, tint: "#4B6084" },
-    { x: -14.5, z: -51.8, w: 4.2, h: 13.5, spire: true, tint: "#37496B" },
-    { x: -5.5, z: -49.5, w: 3.5, h: 8.8, tint: "#495D82" },
-    { x: 3.8, z: -53.0, w: 4.6, h: 14.8, spire: true, tint: "#354668" },
-    { x: 12.2, z: -50.0, w: 3.7, h: 11.0, tint: "#44587C" },
-    { x: 20.8, z: -51.8, w: 4.0, h: 12.2, spire: true, tint: "#3B4D70" },
-    { x: 29.4, z: -49.0, w: 3.5, h: 9.2, tint: "#4A5E82" },
-    { x: 37.8, z: -51.0, w: 3.3, h: 7.6, tint: "#415477" },
+    { x: -64.5, z: -84.5, w: 4.4, h: 10.8, tint: "#485C80" },
+    { x: -50.0, z: -87.5, w: 4.9, h: 14.2, tint: "#3E5073" },
+    { x: -35.2, z: -83.0, w: 4.6, h: 12.4, tint: "#4B6084" },
+    { x: -20.5, z: -86.8, w: 5.2, h: 17.5, spire: true, tint: "#37496B" },
+    { x: -6.5, z: -83.5, w: 4.5, h: 11.8, tint: "#495D82" },
+    { x: 6.8, z: -88.0, w: 5.6, h: 19.2, spire: true, tint: "#354668" },
+    { x: 20.2, z: -84.0, w: 4.7, h: 14.6, tint: "#44587C" },
+    { x: 34.8, z: -86.8, w: 5.0, h: 16.0, spire: true, tint: "#3B4D70" },
+    { x: 49.4, z: -83.0, w: 4.5, h: 12.4, tint: "#4A5E82" },
+    { x: 63.8, z: -85.5, w: 4.3, h: 10.4, tint: "#415477" },
   ];
   const towerInst = new three.InstancedMesh(
     new three.BoxGeometry(1, 1, 2.4),

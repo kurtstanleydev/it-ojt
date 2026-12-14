@@ -15,35 +15,40 @@ export function buildInstancedFoliage(
   dummy: THREE.Object3D,
   anisotropy: number,
 ): void {
-  // 4. Branched ACNH Fruit & Leaf Trees (InstancedMesh — still 5 draw calls for all 22 lush perimeter trees!)
+  // 4. Branched ACNH Fruit & Leaf Trees (InstancedMesh — 5 draw calls for all 26 perimeter cliff & campus trees!)
   const treeCoords: ReadonlyArray<{ x: number; z: number; scale: number; fruit: boolean }> = [
-    // West cliff tree line (cleanly outside West Perimeter Highway x = -35m)
-    { x: -44.2, z: -28.0, scale: 1.18, fruit: true },
-    { x: -44.8, z: -15.0, scale: 1.08, fruit: false },
-    { x: -44.6, z: -2.0, scale: 1.12, fruit: true },
-    { x: -44.8, z: 11.5, scale: 1.06, fruit: false },
-    { x: -43.5, z: 25.5, scale: 1.1, fruit: true },
-    // East cliff tree line
-    { x: 44.2, z: -28.0, scale: 1.15, fruit: true },
-    { x: 44.8, z: -15.0, scale: 1.05, fruit: false },
-    { x: 44.6, z: -2.0, scale: 1.1, fruit: true },
-    { x: 44.8, z: 11.5, scale: 1.08, fruit: false },
-    { x: 43.5, z: 25.5, scale: 1.06, fruit: true },
-    // North meadow backdrop trees
-    { x: -31.0, z: -31.8, scale: 1.16, fruit: false },
-    { x: -16.5, z: -32.2, scale: 1.08, fruit: true },
-    { x: 0.0, z: -32.4, scale: 1.12, fruit: false },
-    { x: 16.5, z: -32.2, scale: 1.1, fruit: true },
-    { x: 31.0, z: -31.8, scale: 1.14, fruit: false },
-    // South coastal lawn flanking trees (clear of South Ring Hwy & Waterfront Boardwalks)
-    { x: -34.5, z: 31.8, scale: 1.08, fruit: true },
-    { x: -14.5, z: 32.0, scale: 1.04, fruit: false },
-    { x: 14.5, z: 32.0, scale: 1.06, fruit: true },
-    { x: 34.5, z: 31.8, scale: 1.1, fruit: false },
-    // Scenic interior campus grove accents (cleanly in wide NW/NE lawn margins)
+    // West cliff tree line (outside West Sunset Expressway x = -67m)
+    { x: -77.5, z: -44.0, scale: 1.22, fruit: true },
+    { x: -78.0, z: -24.0, scale: 1.12, fruit: false },
+    { x: -77.8, z: -4.0, scale: 1.16, fruit: true },
+    { x: -78.0, z: 16.0, scale: 1.1, fruit: false },
+    { x: -77.2, z: 36.0, scale: 1.14, fruit: true },
+    // East cliff tree line (outside East Marina Expressway x = +67m)
+    { x: 77.5, z: -44.0, scale: 1.2, fruit: true },
+    { x: 78.0, z: -24.0, scale: 1.1, fruit: false },
+    { x: 77.8, z: -4.0, scale: 1.14, fruit: true },
+    { x: 78.0, z: 16.0, scale: 1.12, fruit: false },
+    { x: 77.2, z: 36.0, scale: 1.1, fruit: true },
+    // North meadow backdrop trees (outside North Coastal Expressway z = -43m)
+    { x: -58.0, z: -51.5, scale: 1.2, fruit: false },
+    { x: -32.0, z: -52.2, scale: 1.12, fruit: true },
+    { x: -6.0, z: -52.4, scale: 1.16, fruit: false },
+    { x: 20.0, z: -52.2, scale: 1.14, fruit: true },
+    { x: 46.0, z: -51.8, scale: 1.18, fruit: false },
+    { x: 66.0, z: -51.2, scale: 1.14, fruit: true },
+    // South coastal cliff trees (outside South Baywalk Expressway z = +43m)
+    { x: -58.0, z: 51.8, scale: 1.12, fruit: true },
+    { x: -28.0, z: 52.2, scale: 1.08, fruit: false },
+    { x: 0.0, z: 52.4, scale: 1.12, fruit: true },
+    { x: 28.0, z: 52.2, scale: 1.1, fruit: false },
+    { x: 58.0, z: 51.8, scale: 1.14, fruit: true },
+    // Scenic interior campus grove accents (cleanly matched to layout-colliders!)
     { x: -24.5, z: -22.5, scale: 1.0, fruit: true },
     { x: 24.5, z: -22.5, scale: 1.02, fruit: false },
-    { x: 0.0, z: 32.4, scale: 1.08, fruit: true },
+    // Outer park grove clusters (West Sunset Park & East Coastal Overlook)
+    { x: -54.0, z: -24.0, scale: 1.1, fruit: true },
+    { x: 54.0, z: -24.0, scale: 1.12, fruit: false },
+    { x: 54.0, z: 26.0, scale: 1.08, fruit: true },
   ];
 
   const barkTex = createBarkTexture(three, anisotropy);
@@ -299,9 +304,9 @@ export function buildInstancedFoliage(
   parent.add(fencePostInst, fenceRailInst);
 
   const coastBushes: ReadonlyArray<[number, number, number]> = [
-    [-46.5, -33.2, 1.2], [-35.0, -33.8, 1.0], [35.0, -33.8, 1.05], [46.5, -33.2, 1.18],
-    [-46.8, 33.2, 1.15], [-32.5, 34.0, 1.0], [32.5, 34.0, 1.0], [46.8, 33.2, 1.2],
-    [-47.2, 0.5, 1.1], [47.2, 0.5, 1.1], [-47.0, -16.0, 1.0], [47.0, -16.0, 1.0],
+    [-79.5, -53.2, 1.25], [-55.0, -53.8, 1.08], [55.0, -53.8, 1.1], [79.5, -53.2, 1.22],
+    [-79.8, 53.2, 1.2], [-52.5, 54.0, 1.06], [52.5, 54.0, 1.06], [79.8, 53.2, 1.24],
+    [-80.2, 0.5, 1.15], [80.2, 0.5, 1.15], [-80.0, -24.0, 1.08], [80.0, -24.0, 1.08],
   ];
   const coastBushInst = new three.InstancedMesh(
     new three.SphereGeometry(0.66, 10, 8),

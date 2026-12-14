@@ -1,4 +1,4 @@
-import { ROAD_LANES } from "@/lib/world/layout";
+import { EXPRESS_LANES, ROAD_LANES } from "@/lib/world/layout";
 import { getIntersectionSignalPhase } from "@/lib/world/outdoors/street-traffic-signs";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 
@@ -53,6 +53,22 @@ export const INNER_DISTRICT_CW_LOOP: readonly RoadWaypoint[] = [
   { wx: ROAD_LANES.eastInnerSouthX, wy: ROAD_LANES.northEastboundY },
   { wx: ROAD_LANES.eastInnerSouthX, wy: ROAD_LANES.southWestboundY },
   { wx: ROAD_LANES.westInnerNorthX, wy: ROAD_LANES.southWestboundY },
+];
+
+/** Outer Coastal Expressway Loop (CCW right-hand lane — 130m N/S top-speed straights!). */
+export const EXPRESS_OUTER_CCW_LOOP: readonly RoadWaypoint[] = [
+  { wx: EXPRESS_LANES.eastNorthboundX, wy: EXPRESS_LANES.northWestboundY },
+  { wx: EXPRESS_LANES.westSouthboundX, wy: EXPRESS_LANES.northWestboundY },
+  { wx: EXPRESS_LANES.westSouthboundX, wy: EXPRESS_LANES.southEastboundY },
+  { wx: EXPRESS_LANES.eastNorthboundX, wy: EXPRESS_LANES.southEastboundY },
+];
+
+/** Outer Coastal Expressway Opposing Loop (CW right-hand lane). */
+export const EXPRESS_OUTER_CW_LOOP: readonly RoadWaypoint[] = [
+  { wx: EXPRESS_LANES.westNorthboundX, wy: EXPRESS_LANES.northEastboundY },
+  { wx: EXPRESS_LANES.eastSouthboundX, wy: EXPRESS_LANES.northEastboundY },
+  { wx: EXPRESS_LANES.eastSouthboundX, wy: EXPRESS_LANES.southWestboundY },
+  { wx: EXPRESS_LANES.westNorthboundX, wy: EXPRESS_LANES.southWestboundY },
 ];
 
 /** Canonical exported town loop (alias of primary Bayan Jeepney Ring Highway). */
@@ -212,5 +228,7 @@ export function buildLoopSignalStopMarkers(
       { dist: findLoopDistanceForWorldPoint(loopInner, 1006, ROAD_LANES.southWestboundY), axis: "ew" },
       { dist: findLoopDistanceForWorldPoint(loopInner, ROAD_LANES.westInnerNorthX, 982), axis: "ns" },
     ],
+    [],
+    [],
   ];
 }

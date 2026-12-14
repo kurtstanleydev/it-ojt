@@ -73,7 +73,7 @@ export function createInitialEngineContext(
   const outdoorPathfinder = new WorldPathfinder(
     hitboxGrid,
     OUTDOOR_WORLD_BOUNDS,
-    20,
+    28,
     AVATAR_RADIUS,
   );
 
@@ -137,7 +137,7 @@ export function createInitialEngineContext(
 
   const currentSky = getSkyPalette(initialState.skyMood);
   const sceneBgColor = new three.Color(currentSky.sceneBg);
-  const sceneFog = new three.Fog(currentSky.fogColor, 86, 215);
+  const sceneFog = new three.Fog(currentSky.fogColor, 96, 255);
   scene.background = sceneBgColor;
   scene.fog = sceneFog;
 
@@ -272,5 +272,11 @@ export function createInitialEngineContext(
     framePlayerZ: to3dZ(selfAvatar.y),
     frameGroundY: selfGroundY,
     frameShowcaseSec: 0,
+    lastShadowAnchorX: 0,
+    lastShadowAnchorZ: 0,
+    virtualThrottle: 0,
+    virtualBrake: 0,
+    virtualDrift: 0,
+    virtualSteer: 0,
   };
 }

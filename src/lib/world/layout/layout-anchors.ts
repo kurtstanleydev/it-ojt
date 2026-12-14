@@ -80,9 +80,14 @@ export function isOnInteriorExitMat(
   );
 }
 
-// Expanded Spacious PH Island Town with 2-Lane Right-Hand Asphalt Ring Road (3200 x 2200 -> 80m x 55m!)
-export const WORLD_WIDTH = 3200;
-export const WORLD_HEIGHT = 2200;
+// Massively Expanded PH Coastal Island & Expressway World (6000 x 4000 -> 150m x 100m!)
+// Downtown OJT Town Core stays centered on (1600, 1100) while outer bounds expand symmetrically.
+export const WORLD_MIN_X = -1400;
+export const WORLD_MAX_X = 4600;
+export const WORLD_MIN_Y = -900;
+export const WORLD_MAX_Y = 3100;
+export const WORLD_WIDTH = WORLD_MAX_X - WORLD_MIN_X;
+export const WORLD_HEIGHT = WORLD_MAX_Y - WORLD_MIN_Y;
 
 // Uniform studio origin offset keeping the 7-OJT cottage interior & 1:1 hitboxes locked together
 export const STUDIO_OX = 700; // shifts cottage center x=900 -> x=1600
@@ -101,6 +106,7 @@ export const SPRINT_MULTIPLIER = 1.55;
 
 // Single source of truth for major outdoor landmark anchors (shared by 3D builders, hitboxes & engine)
 export const TOWN_CENTER_X = 1600;
+export const TOWN_CENTER_Y = 1100;
 export const WISHING_POND_POS = { x: 1600, y: 1150 } as const;
 export const CAMPFIRE_POS = { x: 1600, y: 1525 } as const;
 export const CAMPFIRE_SEAT = { x: 1600, y: 1460 } as const;
@@ -108,6 +114,46 @@ export const CAMPFIRE_UNSEAT = { x: 1600, y: 1420 } as const;
 export const JEEPNEY_TERMINAL_POS = { x: 1180, y: 1280 } as const;
 export const BASKETBALL_COURT_POS = { x: 2020, y: 1244 } as const;
 export const BASKETBALL_HOOP_POS = { x: 2020, y: 1106 } as const;
+export const PETRO_STATION_POS = { x: 1600, y: -170 } as const;
+export const DRIFT_ARENA_POS = { x: -420, y: 1320 } as const;
+export const BIKER_TAMBAYAN_POS = { x: 3680, y: 1320 } as const;
+
+// Outer Coastal Expressway 2-Lane Highway Coordinates (130m N/S straights for 115-145 KPH top speed!)
+export const EXPRESS_LANES = {
+  northTop: -620,
+  northCenter: -540,
+  northBottom: -460,
+  northWestboundY: -580,
+  northEastboundY: -500,
+
+  southTop: 2640,
+  southCenter: 2720,
+  southBottom: 2800,
+  southWestboundY: 2680,
+  southEastboundY: 2760,
+
+  westLeft: -1080,
+  westCenter: -1000,
+  westRight: -920,
+  westSouthboundX: -1040,
+  westNorthboundX: -960,
+
+  eastLeft: 4120,
+  eastCenter: 4200,
+  eastRight: 4280,
+  eastSouthboundX: 4160,
+  eastNorthboundX: 4240,
+
+  nwLinkLeft: -120,
+  nwLinkCenter: -40,
+  nwLinkRight: 40,
+  neLinkLeft: 3160,
+  neLinkCenter: 3240,
+  neLinkRight: 3320,
+  southBridgeLeft: 1520,
+  southBridgeCenter: 1600,
+  southBridgeRight: 1680,
+} as const;
 export const SHOP_CENTERS = {
   gym: { x: 400, y: 405 },
   "seven-evelyn": { x: 2800, y: 405 },
@@ -371,9 +417,63 @@ export const TRAFFIC_SIGN_SPECS: ReadonlyArray<{
   { kind: "ped-xing", x: 2470, y: 1862, rotY: Math.PI },
 ];
 
+/** Outer Coastal Expressway solar lamp & utility pole anchors (1:1 shared with colliders). */
+export const OUTER_LAMP_COORDS: ReadonlyArray<{ readonly x: number; readonly y: number }> = [
+  { x: -720, y: -650 },
+  { x: -160, y: -650 },
+  { x: 440, y: -650 },
+  { x: 1040, y: -650 },
+  { x: 2160, y: -650 },
+  { x: 2760, y: -650 },
+  { x: 3360, y: -650 },
+  { x: 3920, y: -650 },
+  { x: -720, y: 2830 },
+  { x: -120, y: 2830 },
+  { x: 480, y: 2830 },
+  { x: 1080, y: 2830 },
+  { x: 2120, y: 2830 },
+  { x: 2720, y: 2830 },
+  { x: 3320, y: 2830 },
+  { x: 3920, y: 2830 },
+  { x: -1110, y: 120 },
+  { x: -1110, y: 1320 },
+  { x: -1110, y: 2240 },
+  { x: 4310, y: 120 },
+  { x: 4310, y: 1320 },
+  { x: 4310, y: 2240 },
+];
+
 export const OUTDOOR_WORLD_BOUNDS: WorldBounds2D = {
-  minX: WALL_THICKNESS + AVATAR_RADIUS,
-  maxX: WORLD_WIDTH - WALL_THICKNESS - AVATAR_RADIUS,
-  minY: WALL_TOP + AVATAR_RADIUS,
-  maxY: WORLD_HEIGHT - WALL_THICKNESS - AVATAR_RADIUS,
+  minX: WORLD_MIN_X + WALL_THICKNESS + AVATAR_RADIUS,
+  maxX: WORLD_MAX_X - WALL_THICKNESS - AVATAR_RADIUS,
+  minY: WORLD_MIN_Y + WALL_TOP + AVATAR_RADIUS,
+  maxY: WORLD_MAX_Y - WALL_THICKNESS - AVATAR_RADIUS,
 };
+
+/** Returns the human-readable OJT Island district / highway name for MiniMap & NMAX Garmin TFT. */
+export function getWorldDistrictName(x: number, y: number): string {
+  if (x >= OFFICE_LEFT && x <= OFFICE_RIGHT && y >= OFFICE_TOP && y <= OFFICE_BOTTOM) return "OJT Studio";
+  if (Math.abs(x - PETRO_STATION_POS.x) <= 280 && Math.abs(y - PETRO_STATION_POS.y) <= 200) {
+    return "Petro-OJT 24/7";
+  }
+  if (x >= -860 && x <= 40 && y >= 980 && y <= 1660) return "Motorpark Drift";
+  if (x >= 3320 && x <= 4060 && y >= 980 && y <= 1660) return "Biker Tambayan";
+  if (y <= -420) return "North Coastal Expwy";
+  if (y >= 2600) return "South Baywalk Expwy";
+  if (x <= -880) return "West Sunset Blvd";
+  if (x >= 4080) return "East Marina Ave";
+  if (x >= 680 && x <= 920 && y >= 470 && y <= 710) return "Staff Parking";
+  if (x >= 2420 && x <= 2580 && y >= 520 && y <= 680) return "Security Gate";
+  if (y >= 1910 && y < 2600) return "Seaside Boardwalk";
+  if (y >= ROAD_LANES.northRingTop && y <= ROAD_LANES.northRingBottom) return "North Ring Hwy";
+  if (y >= ROAD_LANES.southRingTop && y <= ROAD_LANES.southRingBottom) return "South Ring Hwy";
+  if (x >= 180 && x < 620 && y >= 100 && y < 740) return "Moby Gym";
+  if (x > 2580 && x <= 3060 && y >= 100 && y < 740) return "Seven Evelyn";
+  if (x >= 360 && x <= 840 && y >= 960 && y <= 1680) return "Jabili";
+  if (x >= 2360 && x <= 2840 && y >= 960 && y <= 1680) return "Starsbak";
+  if (x >= 980 && x <= 1380 && y >= 960 && y <= 1680) return "Bayan Terminal";
+  if (x >= 1820 && x <= 2220 && y >= 960 && y <= 1680) return "Half-Court";
+  if (x >= 1380 && x <= 1820 && y >= 1380 && y <= 1680) return "Campfire Park";
+  if (x >= 1380 && x <= 1820 && y >= 960 && y < 1380) return "Wishing Plaza";
+  return "Coastal Ring";
+}

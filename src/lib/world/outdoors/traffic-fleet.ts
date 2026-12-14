@@ -16,7 +16,7 @@ export interface RoamingMotoAgent {
   readonly riderName: string;
   readonly isKamote: boolean;
   readonly rig: BuiltMotorcycle;
-  readonly loopIdx: 0 | 1 | 2;
+  readonly loopIdx: 0 | 1 | 2 | 3 | 4;
   distance: number;
   currentSpeed: number;
   readonly cruiseSpeed: number;
@@ -24,6 +24,7 @@ export interface RoamingMotoAgent {
   readonly highOnly: boolean;
   lastX3d: number;
   lastZ3d: number;
+  lastYaw: number;
   conflictHoldSec: number;
   speechText: string | null;
   speechUntilMs: number;
@@ -31,15 +32,15 @@ export interface RoamingMotoAgent {
   pendingReplyAtMs: number;
 }
 
-/** Spawns 7 sculpted PH roaming motorcycles: 5 lawful TNVS/civilian + 2 erratic Kamote riders. */
+/** Spawns 10 sculpted PH roaming motorcycles across downtown & the Outer Coastal Expressway! */
 export function buildRoamingMotoFleet(
   three: typeof THREE,
   parent: THREE.Object3D,
   balancedGroup: THREE.Group,
-  loops: readonly [PrecomputedRoadLoop, PrecomputedRoadLoop, PrecomputedRoadLoop],
+  loops: readonly PrecomputedRoadLoop[],
   anisotropy: number,
 ): RoamingMotoAgent[] {
-  const lawfulSpecs = generateRandomMotorcycleFleet(5);
+  const lawfulSpecs = generateRandomMotorcycleFleet(7);
   const allSpecs = [
     lawfulSpecs[0]!,
     createKamoteMotorcycleSpec(0),
@@ -48,21 +49,37 @@ export function buildRoamingMotoFleet(
     createKamoteMotorcycleSpec(1),
     lawfulSpecs[3]!,
     lawfulSpecs[4]!,
+    lawfulSpecs[5]!,
+    lawfulSpecs[6]!,
+    createKamoteMotorcycleSpec(2),
   ];
-  const roamingLoopAssign: readonly (0 | 1 | 2)[] = [0, 0, 1, 1, 1, 2, 2];
+  const roamingLoopAssign: readonly (0 | 1 | 2 | 3 | 4)[] = [0, 0, 1, 1, 1, 2, 2, 3, 4, 3];
 
   return allSpecs.map((spec, idx) => {
     const isKamote = spec.rider === "kamote";
     const rig = buildMotorcycleMesh(three, spec, true, anisotropy);
-    const highOnly = !isKamote && idx >= 5;
+    const highOnly = !isKamote && (idx === 5 || idx === 6);
     (highOnly ? balancedGroup : parent).add(rig.group);
     const loopIdx = roamingLoopAssign[idx]!;
     const lp = loops[loopIdx]!;
-    const speed = isKamote ? 8.4 : spec.model === "sportsbike" ? 7.3 : 5.6 + (idx % 3) * 0.42;
+    const isExpress = loopIdx >= 3;
+    const speed = isExpress
+      ? isKamote
+        ? 13.5
+        : spec.model === "sportsbike"
+          ? 12.2
+          : 9.8
+      : isKamote
+        ? 8.4
+        : spec.model === "sportsbike"
+          ? 7.3
+          : 5.6 + (idx % 3) * 0.42;
     const riderName = isKamote
       ? idx === 1
         ? "Kamote Boy"
-        : "Kamote Jun"
+        : idx === 4
+          ? "Kamote Jun"
+          : "Kamote Express"
       : spec.rider === "move-it"
         ? "Move It Rider"
         : spec.rider === "joyride"
@@ -76,13 +93,14 @@ export function buildRoamingMotoFleet(
       isKamote,
       rig,
       loopIdx,
-      distance: ((idx * 0.34 + 0.14) % 1) * lp.totalLength,
+      distance: ((idx * 0.31 + 0.14) % 1) * lp.totalLength,
       currentSpeed: speed,
       cruiseSpeed: speed,
-      baseLaneOffset: loopIdx === 0 ? 0.3 : -0.28,
+      baseLaneOffset: loopIdx === 0 || loopIdx === 3 ? 0.3 : -0.28,
       highOnly,
       lastX3d: 0,
       lastZ3d: 0,
+      lastYaw: 0,
       conflictHoldSec: 0,
       speechText: null,
       speechUntilMs: 0,
@@ -95,7 +113,7 @@ export function buildRoamingMotoFleet(
 /** Updates a roaming motorcycle mesh position, erratic Kamote lane weaving, banking lean & tire spin. */
 export function syncRoamingMotoPose(
   m: RoamingMotoAgent,
-  loops: readonly [PrecomputedRoadLoop, PrecomputedRoadLoop, PrecomputedRoadLoop],
+  loops: readonly PrecomputedRoadLoop[],
   sample: RoadSample,
   nowSec: number,
   dt: number,
@@ -109,6 +127,7 @@ export function syncRoamingMotoPose(
   const laneOff = m.baseLaneOffset + weave;
   m.lastX3d = sample.x + Math.cos(sample.yaw) * laneOff;
   m.lastZ3d = sample.z - Math.sin(sample.yaw) * laneOff;
+  m.lastYaw = sample.yaw;
   m.rig.group.position.set(m.lastX3d, 0, m.lastZ3d);
   m.rig.group.rotation.y = sample.yaw;
   m.rig.taillightMat.emissiveIntensity = braking ? 2.5 : baseTailIntensity;

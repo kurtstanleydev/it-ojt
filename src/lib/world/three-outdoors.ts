@@ -8,6 +8,7 @@ import type { JeepneyRouteStop } from "@/lib/world/layout";
 import type {
   JeepneyLiveState,
   RideableBikeEntry,
+  RoamingMotoColliderSnapshot,
   TrafficDramaEvent,
 } from "@/lib/world/outdoors/vehicle-traffic";
 import { buildCoastalLandmarks } from "@/lib/world/outdoors/coastal-landmarks";
@@ -36,6 +37,7 @@ export interface ThreeOutdoorsHandles {
   syncBasketballMode: (pose: BasketballLivePose | null) => void;
   launchKurokoShot: (shot: BasketballShotLaunch) => void;
   getRideableBikes: () => readonly RideableBikeEntry[];
+  getRoamingMotoObstacles: () => readonly RoamingMotoColliderSnapshot[];
   claimMotorcycle: (bikeId: string) => RideableBikeEntry | null;
   parkMotorcycle: (bikeId: string, wx: number, wy: number, yaw: number) => void;
   getJeepneyState: () => JeepneyLiveState;
@@ -179,6 +181,7 @@ export function buildThreeIslandOutdoors(
     syncBasketballMode: districts.syncBasketballMode,
     launchKurokoShot: districts.launchKurokoShot,
     getRideableBikes: districts.getRideableBikes,
+    getRoamingMotoObstacles: districts.getRoamingMotoObstacles,
     claimMotorcycle: districts.claimMotorcycle,
     parkMotorcycle: districts.parkMotorcycle,
     getJeepneyState: districts.getJeepneyState,

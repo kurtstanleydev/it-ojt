@@ -27,11 +27,10 @@ import {
   CAMPFIRE_SEAT,
   CAMPFIRE_UNSEAT,
   getGroundElevation,
+  OUTDOOR_WORLD_BOUNDS,
   STUDIO_LOUNGE_SEAT,
   STUDIO_LOUNGE_UNSEAT,
   toInteriorWorldBounds,
-  WALL_THICKNESS,
-  WORLD_HEIGHT,
   WORLD_ZONES,
   type NearbyInteractable,
 } from "@/lib/world/layout";
@@ -340,7 +339,7 @@ export function exitShop(ctx: EngineContext) {
   if (zone) {
     ctx.selfAvatar.x = zone.interactPoint.x;
     ctx.selfAvatar.y = Math.min(
-      WORLD_HEIGHT - WALL_THICKNESS - 20,
+      OUTDOOR_WORLD_BOUNDS.maxY - 6,
       zone.interactPoint.y + 8,
     );
     ctx.selfAvatar.yaw = 0;

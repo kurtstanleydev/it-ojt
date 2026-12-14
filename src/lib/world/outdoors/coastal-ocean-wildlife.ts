@@ -62,7 +62,7 @@ export function buildCoastalOceanWildlife(
   const cliffLowerMat = new three.MeshLambertMaterial({ color: "#8C603B" });
   const turfLipMat = new three.MeshLambertMaterial({ color: "#68B55B" });
 
-  const groundMesh = new three.Mesh(new three.BoxGeometry(98, 1.0, 74), [
+  const groundMesh = new three.Mesh(new three.BoxGeometry(164, 1.0, 114), [
     cliffEarthMat,
     cliffEarthMat,
     new three.MeshLambertMaterial({ map: grassTex }),
@@ -76,19 +76,19 @@ export function buildCoastalOceanWildlife(
   parent.add(groundMesh);
 
   // Subtle rounded grass turf overhang collar around cliff top (adds ACNH silhouette richness)
-  const turfCollar = new three.Mesh(new three.BoxGeometry(98.5, 0.22, 74.5), turfLipMat);
+  const turfCollar = new three.Mesh(new three.BoxGeometry(164.6, 0.22, 114.6), turfLipMat);
   turfCollar.position.set(0, -0.14, 0.5);
   parent.add(turfCollar);
 
   // Lower rocky earthen bluff terrace stepping down onto the sandy beach
-  const bluffTerrace = new three.Mesh(new three.BoxGeometry(99.6, 0.44, 75.6), cliffLowerMat);
+  const bluffTerrace = new three.Mesh(new three.BoxGeometry(166.2, 0.44, 116.2), cliffLowerMat);
   bluffTerrace.position.set(0, -0.78, 0.5);
   parent.add(bluffTerrace);
 
   // Wide Golden Sandy Beach Shelf + Shallow Turquoise Lagoon Collar + Animated Seafoam + Deep Ocean
   const sandTex = createBeachSandTexture(three, anisotropy);
   const sandRim = new three.Mesh(
-    new three.BoxGeometry(104.0, 0.82, 80.0),
+    new three.BoxGeometry(173.0, 0.82, 123.0),
     new three.MeshLambertMaterial({ map: sandTex }),
   );
   sandRim.position.set(0, -1.24, 0.5);
@@ -96,7 +96,7 @@ export function buildCoastalOceanWildlife(
   parent.add(sandRim);
 
   const seaFoam = new three.Mesh(
-    new three.BoxGeometry(105.8, 0.14, 81.8),
+    new three.BoxGeometry(175.4, 0.14, 125.4),
     new three.MeshBasicMaterial({
       color: "#E8FAFF",
       transparent: true,
@@ -121,7 +121,7 @@ export function buildCoastalOceanWildlife(
     { mipmaps: false },
   );
   const shallowLagoon = new three.Mesh(
-    new three.PlaneGeometry(128, 104),
+    new three.PlaneGeometry(208, 158),
     new three.MeshBasicMaterial({
       map: lagoonTex,
       transparent: true,
@@ -138,7 +138,7 @@ export function buildCoastalOceanWildlife(
   const oceanWaterTex = createWaterRippleTexture(three, anisotropy);
   const oceanBumpTex = createWaterBumpTexture(three, anisotropy);
   const ocean = new three.Mesh(
-    new three.PlaneGeometry(420, 420),
+    new three.PlaneGeometry(660, 660),
     new three.MeshStandardMaterial({
       map: oceanWaterTex,
       bumpMap: oceanBumpTex,
@@ -170,24 +170,26 @@ export function buildCoastalOceanWildlife(
   oceanShimmer.position.set(16, -1.39, -54);
   balancedGroup.add(oceanShimmer);
 
-  // 2. Instanced Curved Tropical Coconut Palm Trees (16 coastal palms -> still 3 draw calls!)
+  // 2. Instanced Curved Tropical Coconut Palm Trees (18 coastal palms along the expanded sandy beaches!)
   const palmSpecs: ReadonlyArray<{ x: number; z: number; yaw: number; scale: number; yBase: number }> = [
-    { x: -50.2, z: 28.5, yaw: 0.4, scale: 1.08, yBase: -0.82 },
-    { x: -46.0, z: 38.6, yaw: 1.1, scale: 1.14, yBase: -0.82 },
-    { x: -29.0, z: 38.8, yaw: 1.5, scale: 1.02, yBase: -0.82 },
-    { x: -13.5, z: 39.0, yaw: 1.4, scale: 1.06, yBase: -0.82 },
-    { x: 1.0, z: 39.0, yaw: 1.7, scale: 1.04, yBase: -0.82 },
-    { x: 15.2, z: 38.8, yaw: 1.9, scale: 1.1, yBase: -0.82 },
-    { x: 42.5, z: 38.4, yaw: 2.3, scale: 1.12, yBase: -0.82 },
-    { x: 50.4, z: 26.0, yaw: 2.7, scale: 1.04, yBase: -0.82 },
-    { x: 50.4, z: 8.0, yaw: 3.0, scale: 1.02, yBase: -0.82 },
-    { x: 50.4, z: -12.0, yaw: 3.3, scale: 1.06, yBase: -0.82 },
-    { x: 49.8, z: -30.0, yaw: 3.9, scale: 1.08, yBase: -0.82 },
-    { x: 34.0, z: -37.8, yaw: 4.5, scale: 1.0, yBase: -0.82 },
-    { x: -34.0, z: -37.8, yaw: -1.3, scale: 1.02, yBase: -0.82 },
-    { x: -49.8, z: -30.0, yaw: -0.5, scale: 1.08, yBase: -0.82 },
-    { x: -50.4, z: -11.5, yaw: -0.1, scale: 1.02, yBase: -0.82 },
-    { x: -50.4, z: 8.5, yaw: 0.2, scale: 1.04, yBase: -0.82 },
+    { x: -84.2, z: 46.5, yaw: 0.4, scale: 1.12, yBase: -0.82 },
+    { x: -74.0, z: 59.6, yaw: 1.1, scale: 1.16, yBase: -0.82 },
+    { x: -46.0, z: 59.8, yaw: 1.5, scale: 1.06, yBase: -0.82 },
+    { x: -18.5, z: 60.0, yaw: 1.4, scale: 1.08, yBase: -0.82 },
+    { x: 4.0, z: 60.0, yaw: 1.7, scale: 1.06, yBase: -0.82 },
+    { x: 26.2, z: 59.8, yaw: 1.9, scale: 1.12, yBase: -0.82 },
+    { x: 66.5, z: 59.4, yaw: 2.3, scale: 1.14, yBase: -0.82 },
+    { x: 84.4, z: 42.0, yaw: 2.7, scale: 1.08, yBase: -0.82 },
+    { x: 84.4, z: 12.0, yaw: 3.0, scale: 1.04, yBase: -0.82 },
+    { x: 84.4, z: -18.0, yaw: 3.3, scale: 1.08, yBase: -0.82 },
+    { x: 83.8, z: -48.0, yaw: 3.9, scale: 1.1, yBase: -0.82 },
+    { x: 54.0, z: -58.8, yaw: 4.5, scale: 1.04, yBase: -0.82 },
+    { x: 18.0, z: -59.0, yaw: 4.7, scale: 1.04, yBase: -0.82 },
+    { x: -18.0, z: -59.0, yaw: -1.5, scale: 1.04, yBase: -0.82 },
+    { x: -54.0, z: -58.8, yaw: -1.3, scale: 1.06, yBase: -0.82 },
+    { x: -83.8, z: -48.0, yaw: -0.5, scale: 1.1, yBase: -0.82 },
+    { x: -84.4, z: -16.5, yaw: -0.1, scale: 1.06, yBase: -0.82 },
+    { x: -84.4, z: 14.5, yaw: 0.2, scale: 1.08, yBase: -0.82 },
   ];
 
   const palmBarkMat = new three.MeshLambertMaterial({
@@ -266,6 +268,9 @@ export function buildCoastalOceanWildlife(
   palmTrunkInst.instanceMatrix.needsUpdate = true;
   palmFrondInst.instanceMatrix.needsUpdate = true;
   coconutInst.instanceMatrix.needsUpdate = true;
+  palmTrunkInst.frustumCulled = false;
+  palmFrondInst.frustumCulled = false;
+  coconutInst.frustumCulled = false;
   parent.add(palmTrunkInst, palmFrondInst, coconutInst);
 
   // 7. Three Soaring Coastal Seagulls with Articulated Flapping Wings (Balanced/High)

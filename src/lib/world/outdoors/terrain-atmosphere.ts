@@ -29,7 +29,7 @@ export function buildTerrainAtmosphere(
 ): TerrainAtmosphereHandles {
   // 9. Sky Dome, Sun/Moon, Fluffy Multi-Puff Clouds, Fireflies, Petals & Butterflies!
   const skyDomeMat = new three.MeshBasicMaterial({ side: three.BackSide, fog: false });
-  const skyDome = new three.Mesh(new three.SphereGeometry(168, 18, 12), skyDomeMat);
+  const skyDome = new three.Mesh(new three.SphereGeometry(250, 18, 12), skyDomeMat);
   parent.add(skyDome);
 
   const celestialOrbMat = new three.MeshBasicMaterial({ color: "#FFF7C2", fog: false });
@@ -53,11 +53,11 @@ export function buildTerrainAtmosphere(
   parent.add(celestialHalo);
 
   const cloudMat = new three.MeshLambertMaterial({ color: "#FFFFFF" });
-  const cloudBases = Array.from({ length: 6 }, (_, c) => ({
-    x: -56 + c * 22,
-    y: 17.5 + (c % 2) * 2.5,
-    z: -40 - (c % 3) * 7.0,
-    speed: 0.4 + c * 0.08,
+  const cloudBases = Array.from({ length: 8 }, (_, c) => ({
+    x: -96 + c * 28,
+    y: 22.5 + (c % 2) * 3.0,
+    z: -68 - (c % 3) * 10.0,
+    speed: 0.42 + c * 0.07,
   }));
   const cloudPuffs: ReadonlyArray<[number, number, number]> = [
     [-1.25, -0.05, 0.95],
@@ -200,10 +200,10 @@ export function buildTerrainAtmosphere(
             ? "#FFE8D4"
             : "#FFFFFF",
     );
-    const orbX = sky.sunPos[0] * 2.8;
-    const orbY = Math.max(18, sky.sunPos[1] * 1.6);
-    celestialOrb.position.set(orbX, orbY, -84);
-    celestialHalo.position.set(orbX, orbY, -83.5);
+    const orbX = sky.sunPos[0] * 3.6;
+    const orbY = Math.max(24, sky.sunPos[1] * 2.1);
+    celestialOrb.position.set(orbX, orbY, -126);
+    celestialHalo.position.set(orbX, orbY, -125.4);
     celestialHaloMat.opacity = sky.isNight ? 0.58 : sky.phase === "uwian" ? 0.88 : 0.78;
   }
 
@@ -217,7 +217,7 @@ export function buildTerrainAtmosphere(
     if (!reducedMotion) {
       for (const c of cloudBases) {
         c.x += c.speed * dt;
-        if (c.x > 74) c.x = -74;
+        if (c.x > 118) c.x = -118;
       }
       syncClouds();
     }

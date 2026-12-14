@@ -80,7 +80,7 @@ export function startThreeOfficeEngine(
   renderer.setSize(viewW, viewH, false);
 
   // Near=0.8 (4x depth buffer precision vs 0.2 -> completely eliminates Z-fighting!)
-  const camera = new three.PerspectiveCamera(42, viewW / viewH, 0.8, 235);
+  const camera = new three.PerspectiveCamera(42, viewW / viewH, 0.8, 320);
 
   // 2. Cozy Luminous ACNH Lighting Rig + Opposite Rim/Fill Light for Crisp 3D Separation
   const ambientLight = new three.AmbientLight("#FFFDF7", 0.42);
@@ -95,14 +95,15 @@ export function startThreeOfficeEngine(
   sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   sunLight.shadow.radius = 2.4;
   sunLight.shadow.camera.near = 2;
-  sunLight.shadow.camera.far = 136;
-  sunLight.shadow.camera.left = -58;
-  sunLight.shadow.camera.right = 58;
+  sunLight.shadow.camera.far = 148;
+  sunLight.shadow.camera.left = -44;
+  sunLight.shadow.camera.right = 44;
   sunLight.shadow.camera.top = 44;
   sunLight.shadow.camera.bottom = -44;
   sunLight.shadow.bias = -0.0012;
   sunLight.shadow.normalBias = 0.02;
   scene.add(sunLight);
+  scene.add(sunLight.target);
 
   const rimLight = new three.DirectionalLight("#B8E6FF", 0.54);
   rimLight.position.set(-14, 12, 16);

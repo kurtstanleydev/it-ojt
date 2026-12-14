@@ -1,22 +1,22 @@
 import type * as THREE from "three";
-import { WORLD_HEIGHT, WORLD_WIDTH } from "@/lib/world/layout";
+import { TOWN_CENTER_X, TOWN_CENTER_Y } from "@/lib/world/layout";
 
 export const SCALE_3D = 0.025;
 
 export function to3dX(wx: number): number {
-  return (wx - WORLD_WIDTH * 0.5) * SCALE_3D;
+  return (wx - TOWN_CENTER_X) * SCALE_3D;
 }
 
 export function to3dZ(wy: number): number {
-  return (wy - WORLD_HEIGHT * 0.5) * SCALE_3D;
+  return (wy - TOWN_CENTER_Y) * SCALE_3D;
 }
 
 export function from3dX(x: number): number {
-  return x / SCALE_3D + WORLD_WIDTH * 0.5;
+  return x / SCALE_3D + TOWN_CENTER_X;
 }
 
 export function from3dZ(z: number): number {
-  return z / SCALE_3D + WORLD_HEIGHT * 0.5;
+  return z / SCALE_3D + TOWN_CENTER_Y;
 }
 
 export interface SteamPuffSlot {

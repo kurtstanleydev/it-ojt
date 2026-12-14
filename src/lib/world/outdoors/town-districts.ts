@@ -9,12 +9,14 @@ import { buildBasketballDistrict } from "@/lib/world/outdoors/district-basketbal
 import { buildCampusAndWaterfrontDistrict } from "@/lib/world/outdoors/district-campus-waterfront";
 import { buildJeepneyDistrict } from "@/lib/world/outdoors/district-jeepney";
 import { createDistrictMaterials } from "@/lib/world/outdoors/district-shared";
+import { buildOuterExpansionDistrict } from "@/lib/world/outdoors/outer-expansion";
 import { buildStreetPostes } from "@/lib/world/outdoors/street-poste";
 import { buildStreetTrafficSigns } from "@/lib/world/outdoors/street-traffic-signs";
 import {
   buildTownTraffic,
   type JeepneyLiveState,
   type RideableBikeEntry,
+  type RoamingMotoColliderSnapshot,
   type TrafficDramaEvent,
 } from "@/lib/world/outdoors/vehicle-traffic";
 import type { SkyPalette } from "@/lib/world/sky";
@@ -36,6 +38,7 @@ export interface TownDistrictsHandles {
   appendTrafficLabels: (out: LabelAnchorData[], nowMs: number) => void;
   reactToPlayerHorn: (playerX3d: number, playerZ3d: number) => void;
   getRideableBikes: () => readonly RideableBikeEntry[];
+  getRoamingMotoObstacles: () => readonly RoamingMotoColliderSnapshot[];
   claimMotorcycle: (bikeId: string) => RideableBikeEntry | null;
   parkMotorcycle: (bikeId: string, wx: number, wy: number, yaw: number) => void;
   getJeepneyState: () => JeepneyLiveState;
@@ -87,13 +90,16 @@ export function buildTownDistricts(
     mats,
     anisotropy,
   );
+  const outerExpansion = buildOuterExpansionDistrict(three, parent, dummy, mats, anisotropy);
 
   function applySky(sky: SkyPalette) {
     postes.applySky(sky);
     traffic.applySky(sky);
     campusWaterfront.applySky(sky);
+    outerExpansion.applySky(sky);
   }
 
+  let lodAccumSec = 0.2;
   function animate(
     nowSec: number,
     dt: number,
@@ -115,6 +121,11 @@ export function buildTownDistricts(
     );
     campusWaterfront.animate(nowSec, dt, quality, reducedMotion, playerX3d, playerZ3d);
     basketball.animate(nowSec, dt, reducedMotion);
+    lodAccumSec += dt;
+    if (lodAccumSec >= 0.14) {
+      lodAccumSec = 0;
+      outerExpansion.updateDistanceLod(playerX3d, playerZ3d, quality);
+    }
     return trafficRes;
   }
 
@@ -129,6 +140,7 @@ export function buildTownDistricts(
     appendTrafficLabels: traffic.appendTrafficLabels,
     reactToPlayerHorn: traffic.reactToPlayerHorn,
     getRideableBikes: traffic.getRideableBikes,
+    getRoamingMotoObstacles: traffic.getRoamingMotoObstacles,
     claimMotorcycle: traffic.claimMotorcycle,
     parkMotorcycle: traffic.parkMotorcycle,
     getJeepneyState: traffic.getJeepneyState,
