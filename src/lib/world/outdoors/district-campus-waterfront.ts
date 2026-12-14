@@ -21,24 +21,12 @@ export interface CampusWaterfrontHandles {
   ) => void;
 }
 
-function setTrafficSignalPhase(
-  r: THREE.MeshStandardMaterial,
-  a: THREE.MeshStandardMaterial,
-  g: THREE.MeshStandardMaterial,
-  t: number,
-): void {
-  g.emissiveIntensity = t < 7.5 ? 2.2 : 0.08;
-  a.emissiveIntensity = t >= 7.5 && t < 9.5 ? 2.2 : 0.08;
-  r.emissiveIntensity = t >= 9.5 ? 2.2 : 0.08;
-}
-
 /**
  * Builds the perimeter campus, street infrastructure & south waterfront zones:
- * - Cycling 3-color intersection traffic signals & instanced fire hydrants
  * - NW Staff Parking Bay (paved stalls, parked silver sedan, municipal transformer)
  * - NE 24/7 Campus Security Guardhouse with auto-raising boom barrier
  * - South Seaside Waterfront Boardwalks with viewing benches, coastal telescopes & solar bollards
- * - North Studio Rear Utility Yard (2 spinning AC condenser units + trimmed hedges)
+ * - Roadside Fire Hydrants & North Studio Rear Utility Yard (AC condensers + trimmed hedges)
  */
 export function buildCampusAndWaterfrontDistrict(
   three: typeof THREE,
@@ -62,81 +50,24 @@ export function buildCampusAndWaterfrontDistrict(
     jeepGoldMat,
   } = mats;
 
-  // 1. Working Cycling 3-Color Traffic Signals at Main Boulevard Intersections (534, 750) & (1266, 750)
-  const makeLensMat = (color: string) =>
-    new three.MeshStandardMaterial({
-      color,
-      emissive: color,
-      emissiveIntensity: 0.12,
-      roughness: 0.25,
-    });
-  const sigRedA = makeLensMat("#EF4444");
-  const sigAmberA = makeLensMat("#F59E0B");
-  const sigGreenA = makeLensMat("#22C55E");
-  const sigRedB = makeLensMat("#EF4444");
-  const sigAmberB = makeLensMat("#F59E0B");
-  const sigGreenB = makeLensMat("#22C55E");
-
-  const signalSpecs: ReadonlyArray<
-    [
-      number,
-      number,
-      number,
-      THREE.MeshStandardMaterial,
-      THREE.MeshStandardMaterial,
-      THREE.MeshStandardMaterial,
-    ]
-  > = [
-    [662, 854, -1, sigRedA, sigAmberA, sigGreenA],
-    [1938, 854, 1, sigRedB, sigAmberB, sigGreenB],
-  ];
-  for (const [sx, sz, armDir, rMat, aMat, gMat] of signalSpecs) {
-    const sg = new three.Group();
-    sg.position.set(to3dX(sx), 0, to3dZ(sz));
-    const pole = new three.Mesh(new three.CylinderGeometry(0.075, 0.095, 3.35, 8), darkIronMat);
-    pole.position.y = 1.675;
-    pole.castShadow = true;
-    sg.add(pole);
-    const arm = new three.Mesh(new three.BoxGeometry(1.15, 0.09, 0.09), darkIronMat);
-    arm.position.set(armDir * 0.56, 3.22, 0);
-    sg.add(arm);
-    const box = new three.Mesh(new three.BoxGeometry(0.32, 0.78, 0.24), darkIronMat);
-    box.position.set(armDir * 0.96, 2.9, 0);
-    sg.add(box);
-    const lensGeo = new three.SphereGeometry(0.078, 8, 7);
-    const lenses: ReadonlyArray<[number, THREE.MeshStandardMaterial]> = [
-      [3.12, rMat],
-      [2.9, aMat],
-      [2.68, gMat],
-    ];
-    for (const [ly, mat] of lenses) {
-      for (const fz of [-0.12, 0.12]) {
-        const lens = new three.Mesh(lensGeo, mat);
-        lens.position.set(armDir * 0.96, ly, fz);
-        sg.add(lens);
-      }
-    }
-    parent.add(sg);
-  }
-
-  // 4. NW STAFF PARKING BAY (500..690, 460..640): Concrete Apron, Parked Silver Sedan & Utility Box
-  const parkApron = new three.Mesh(new three.BoxGeometry(4.75, 0.028, 4.65), concreteMat);
-  parkApron.position.set(to3dX(595), 0.014, to3dZ(564));
+  // 1. NW STAFF PARKING BAY (700..900, 490..690): Concrete Apron, Parked Silver Sedan & Utility Box
+  const parkApron = new three.Mesh(new three.BoxGeometry(5.2, 0.028, 4.9), concreteMat);
+  parkApron.position.set(to3dX(800), 0.014, to3dZ(595));
   parkApron.receiveShadow = true;
   parkApron.userData.isFloor = true;
   parent.add(parkApron);
-  for (const px of [548, 632, 682]) {
-    const line = new three.Mesh(new three.BoxGeometry(0.08, 0.01, 2.9), whiteMat);
-    line.position.set(to3dX(px), 0.032, to3dZ(564));
+  for (const px of [744, 832, 888]) {
+    const line = new three.Mesh(new three.BoxGeometry(0.08, 0.01, 2.95), whiteMat);
+    line.position.set(to3dX(px), 0.032, to3dZ(595));
     parent.add(line);
   }
   const wheelStop = new three.Mesh(new three.BoxGeometry(1.5, 0.1, 0.14), jeepGoldMat);
-  wheelStop.position.set(to3dX(590), 0.05, to3dZ(514));
+  wheelStop.position.set(to3dX(790), 0.05, to3dZ(546));
   parent.add(wheelStop);
 
-  // Parked Compact Silver Sedan (552..628, 514..608)
+  // Parked Compact Silver Sedan (752..828, 548..642)
   const car = new three.Group();
-  car.position.set(to3dX(590), 0, to3dZ(561));
+  car.position.set(to3dX(790), 0, to3dZ(595));
   const carPaintMat = new three.MeshStandardMaterial({ color: "#CBD5E1", roughness: 0.25, metalness: 0.55 });
   const carLower = new three.Mesh(new three.BoxGeometry(1.52, 0.56, 2.3), carPaintMat);
   carLower.position.y = 0.46;
@@ -163,18 +94,18 @@ export function buildCampusAndWaterfrontDistrict(
   }
   parent.add(car);
 
-  // Green Municipal Power Transformer Box (565..615, 456..484)
+  // Green Municipal Power Transformer Box (765..815, 490..518)
   const xform = new three.Mesh(
     new three.BoxGeometry(1.2, 0.94, 0.68),
     new three.MeshStandardMaterial({ color: "#15803D", roughness: 0.55, metalness: 0.2 }),
   );
-  xform.position.set(to3dX(590), 0.47, to3dZ(470));
+  xform.position.set(to3dX(790), 0.47, to3dZ(504));
   xform.castShadow = true;
   parent.add(xform);
 
-  // 5. NE 24/7 CAMPUS SECURITY GUARDHOUSE (2182..2250, 534..602) with Auto-Raising Boom Barrier!
-  const guardX = to3dX(2216);
-  const guardZ = to3dZ(568);
+  // 2. NE 24/7 CAMPUS SECURITY GUARDHOUSE (2466..2534, 561..629) with Auto-Raising Boom Barrier!
+  const guardX = to3dX(2500);
+  const guardZ = to3dZ(595);
   const guard = new three.Group();
   guard.position.set(guardX, 0, guardZ);
   const gPad = new three.Mesh(new three.BoxGeometry(2.15, 0.04, 2.25), concreteMat);
@@ -215,7 +146,6 @@ export function buildCampusAndWaterfrontDistrict(
   gSign.position.set(0, 2.16, 0.84);
   guard.add(gSign);
 
-  // Animated Red-and-White Boom Barrier Arm extending east toward Seven Evelyn avenue
   const barrierPivot = new three.Group();
   barrierPivot.position.set(0.92, 0.92, 0.62);
   const bArm = new three.Mesh(new three.BoxGeometry(1.45, 0.08, 0.07), whiteMat);
@@ -229,39 +159,39 @@ export function buildCampusAndWaterfrontDistrict(
   guard.add(barrierPivot);
   parent.add(guard);
 
-  // 6. SOUTH SEASIDE WATERFRONT BOARDWALKS, BENCHES, TELESCOPES & SOLAR BOLLARDS (y: 1612..1716)
+  // 3. SOUTH SEASIDE WATERFRONT BOARDWALKS (south of South Ring Highway: y: 1954..2076!)
   for (const [bx1, bx2] of [
-    [200, 1060],
-    [1540, 2400],
+    [240, 1440],
+    [1760, 2960],
   ] as const) {
     const bw = (bx2 - bx1) * 0.025;
     const bcx = to3dX((bx1 + bx2) * 0.5);
-    const deck = new three.Mesh(new three.BoxGeometry(bw, 0.045, 2.2), deckWoodMat);
-    deck.position.set(bcx, 0.022, to3dZ(1656));
+    const deck = new three.Mesh(new three.BoxGeometry(bw, 0.045, 2.45), deckWoodMat);
+    deck.position.set(bcx, 0.022, to3dZ(2010));
     deck.receiveShadow = true;
     deck.userData.isFloor = true;
     parent.add(deck);
 
-    // Continuous white nautical balustrade railing along southern cliff edge (y = 1712)
+    // Continuous white nautical balustrade railing along southern cliff edge (y = 2076)
     const railTop = new three.Mesh(new three.BoxGeometry(bw, 0.07, 0.08), whiteMat);
-    railTop.position.set(bcx, 0.74, to3dZ(1712));
+    railTop.position.set(bcx, 0.74, to3dZ(2076));
     parent.add(railTop);
     const railMid = new three.Mesh(new three.BoxGeometry(bw, 0.05, 0.06), whiteMat);
-    railMid.position.set(bcx, 0.42, to3dZ(1712));
+    railMid.position.set(bcx, 0.42, to3dZ(2076));
     parent.add(railMid);
-    const postCount = 8;
+    const postCount = 10;
     for (let i = 0; i <= postCount; i += 1) {
       const px = to3dX(bx1 + ((bx2 - bx1) * i) / postCount);
       const rPost = new three.Mesh(new three.BoxGeometry(0.09, 0.78, 0.09), whiteMat);
-      rPost.position.set(px, 0.39, to3dZ(1712));
+      rPost.position.set(px, 0.39, to3dZ(2076));
       parent.add(rPost);
     }
   }
 
   // 4 Seaside Viewing Benches facing South toward the bay
-  for (const bx of [420, 840, 1760, 2180]) {
+  for (const bx of [500, 1100, 2100, 2700]) {
     const sb = new three.Group();
-    sb.position.set(to3dX(bx), 0.04, to3dZ(1692));
+    sb.position.set(to3dX(bx), 0.04, to3dZ(2046));
     const seat = new three.Mesh(new three.BoxGeometry(1.66, 0.08, 0.46), woodMat);
     seat.position.y = 0.42;
     seat.castShadow = true;
@@ -277,11 +207,11 @@ export function buildCampusAndWaterfrontDistrict(
     parent.add(sb);
   }
 
-  // 2 Brass Coastal Viewing Binoculars / Telescopes (630, 1694) & (1970, 1694)
+  // 2 Brass Coastal Viewing Binoculars / Telescopes
   const brassMat = new three.MeshStandardMaterial({ color: "#EAB308", roughness: 0.26, metalness: 0.78 });
-  for (const tx of [630, 1970]) {
+  for (const tx of [800, 2400]) {
     const tg = new three.Group();
-    tg.position.set(to3dX(tx), 0.04, to3dZ(1694));
+    tg.position.set(to3dX(tx), 0.04, to3dZ(2048));
     const stand = new three.Mesh(new three.CylinderGeometry(0.055, 0.085, 1.15, 8), darkIronMat);
     stand.position.y = 0.575;
     tg.add(stand);
@@ -293,7 +223,7 @@ export function buildCampusAndWaterfrontDistrict(
   }
 
   // 12 Glowing Solar Bollard Path Lights along the Waterfront Boardwalk (InstancedMesh!)
-  const bollardXs = [240, 400, 560, 720, 880, 1030, 1570, 1720, 1880, 2040, 2200, 2360];
+  const bollardXs = [280, 480, 700, 920, 1140, 1380, 1820, 2060, 2280, 2500, 2720, 2920];
   const bollardBodyInst = new three.InstancedMesh(
     new three.CylinderGeometry(0.06, 0.07, 0.52, 8),
     darkIronMat,
@@ -312,7 +242,7 @@ export function buildCampusAndWaterfrontDistrict(
   );
   bollardXs.forEach((bx, idx) => {
     const x3 = to3dX(bx);
-    const z3 = to3dZ(1614);
+    const z3 = to3dZ(1962);
     dummy.position.set(x3, 0.28, z3);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.setScalar(1);
@@ -326,12 +256,12 @@ export function buildCampusAndWaterfrontDistrict(
   bollardLampInst.instanceMatrix.needsUpdate = true;
   balancedGroup.add(bollardBodyInst, bollardLampInst);
 
-  // Roadside Municipal Street Details: Red Fire Hydrants (InstancedMesh!)
+  // Roadside Municipal Fire Hydrants (InstancedMesh!)
   const hydrantSpots: ReadonlyArray<[number, number]> = [
-    [548, 852],
-    [2052, 852],
-    [548, 1366],
-    [2052, 1366],
+    [822, 980],
+    [2378, 980],
+    [822, 1660],
+    [2378, 1660],
   ];
   const hydrantInst = new three.InstancedMesh(
     new three.CylinderGeometry(0.09, 0.11, 0.48, 8),
@@ -348,7 +278,7 @@ export function buildCampusAndWaterfrontDistrict(
   hydrantInst.instanceMatrix.needsUpdate = true;
   highGroup.add(hydrantInst);
 
-  // 7. NORTH STUDIO REAR UTILITY YARD (2 Spinning Exterior AC Condensers behind OJT Studio)
+  // 4. NORTH STUDIO REAR UTILITY YARD (2 Spinning Exterior AC Condensers behind OJT Studio)
   const acFanBlades: THREE.Object3D[] = [];
   for (const ax of [852 + STUDIO_OX, 904 + STUDIO_OX]) {
     const acUnit = new three.Group();
@@ -368,12 +298,11 @@ export function buildCampusAndWaterfrontDistrict(
     acFanBlades.push(fanPivot);
     balancedGroup.add(acUnit);
   }
-  // Trimmed hedges flanking the Guardhouse & Campus Lawns
   for (const [hx, hz, w] of [
-    [2172, 616, 0.85],
-    [2258, 616, 0.85],
-    [480, 650, 1.2],
-    [720, 650, 1.2],
+    [2456, 646, 0.85],
+    [2544, 646, 0.85],
+    [680, 695, 1.2],
+    [940, 695, 1.2],
   ] as const) {
     const hedge = new three.Mesh(new three.BoxGeometry(w, 0.48, 0.48), hedgeMat);
     hedge.position.set(to3dX(hx), 0.24, to3dZ(hz));
@@ -388,25 +317,19 @@ export function buildCampusAndWaterfrontDistrict(
   }
 
   function animate(
-    nowSec: number,
+    _nowSec: number,
     dt: number,
     quality: WorldGraphicsQuality,
     reducedMotion: boolean,
     playerX3d: number,
     playerZ3d: number,
   ) {
-    // 1. Live 18-second Traffic Light Cycle (Phase A: 0-8s Green, 8-10s Amber, 10-18s Red; Phase B offset!)
-    const cycle = nowSec % 18;
-    setTrafficSignalPhase(sigRedA, sigAmberA, sigGreenA, cycle);
-    setTrafficSignalPhase(sigRedB, sigAmberB, sigGreenB, (cycle + 9) % 18);
-
-    // 2. Guardhouse Boom Barrier automatically raises when player approaches!
+    // Guardhouse Boom Barrier automatically raises when player approaches!
     const distGuard = Math.hypot(playerX3d - (guardX + 1.4), playerZ3d - (guardZ + 0.6));
     const targetBarrier = distGuard < 3.4 ? 1.25 : 0;
     barrierAngle += (targetBarrier - barrierAngle) * Math.min(1, dt * 6);
     barrierPivot.rotation.z = barrierAngle;
 
-    // 3. Exterior Studio AC Condenser Exhaust Fans
     if (!reducedMotion && quality !== "eco") {
       for (const f of acFanBlades) f.rotation.z -= dt * 7.5;
     }

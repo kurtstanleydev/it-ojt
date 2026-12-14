@@ -1,26 +1,25 @@
 import type * as THREE from "three";
-import { makeCanvasTexture } from "@/lib/world/three-textures";
+import { buildModelSculptedBody } from "@/lib/world/outdoors/motorcycle-profiles";
+import {
+  createBikeBadgeTexture,
+  createPhPlateTexture,
+  createRiderVestTexture,
+  createShowcaseMotorcycleSpec,
+  generateRandomMotorcycleFleet,
+  MOTORCYCLE_MODEL_SPECS,
+  type MotorcycleModelId,
+  type MotorcycleRiderBrand,
+  type MotorcycleSpawnSpec,
+} from "@/lib/world/outdoors/motorcycle-specs";
 
-export type MotorcycleModelId =
-  | "pcx"
-  | "aerox"
-  | "click160"
-  | "nmax"
-  | "sportsbike";
-
-export type MotorcycleRiderBrand =
-  | "move-it"
-  | "joyride"
-  | "angkas"
-  | "civilian";
-
-export interface MotorcycleSpawnSpec {
-  readonly model: MotorcycleModelId;
-  readonly rider: MotorcycleRiderBrand;
-  readonly bodyColor: string;
-  readonly accentColor: string;
-  readonly hasTopBox: boolean;
-}
+export {
+  createShowcaseMotorcycleSpec,
+  generateRandomMotorcycleFleet,
+  MOTORCYCLE_MODEL_SPECS,
+  type MotorcycleModelId,
+  type MotorcycleRiderBrand,
+  type MotorcycleSpawnSpec,
+};
 
 export interface BuiltMotorcycle {
   readonly group: THREE.Group;
@@ -32,144 +31,8 @@ export interface BuiltMotorcycle {
   readonly spec: MotorcycleSpawnSpec;
 }
 
-const MODEL_PALETTES: Record<
-  MotorcycleModelId,
-  ReadonlyArray<{ body: string; accent: string }>
-> = {
-  pcx: [
-    { body: "#F8FAFC", accent: "#CBD5E1" }, // Pearl Jasmine White
-    { body: "#1E293B", accent: "#94A3B8" }, // Matte Galaxy Black
-    { body: "#881337", accent: "#E2E8F0" }, // Matte Burgundy Red
-  ],
-  aerox: [
-    { body: "#1D4ED8", accent: "#FACC15" }, // Racing Blue / Neon Yellow
-    { body: "#18181B", accent: "#22D3EE" }, // Matte Black / Cyan
-    { body: "#DC2626", accent: "#F8FAFC" }, // Sport Red / White
-  ],
-  click160: [
-    { body: "#B91C1C", accent: "#1F2937" }, // Matte Passion Red
-    { body: "#475569", accent: "#F97316" }, // Matte Gunmetal
-    { body: "#111827", accent: "#E2E8F0" }, // Matte Stealth Black
-  ],
-  nmax: [
-    { body: "#1E3A8A", accent: "#CBD5E1" }, // Matte Dark Blue + Silver Boomerang
-    { body: "#334155", accent: "#E2E8F0" }, // Matte Dark Gray
-    { body: "#065F46", accent: "#D1D5DB" }, // Matte Emerald
-  ],
-  sportsbike: [
-    { body: "#16A34A", accent: "#111827" }, // Ninja Lime Green
-    { body: "#DC2626", accent: "#F8FAFC" }, // CBR Crimson
-    { body: "#2563EB", accent: "#F8FAFC" }, // R15 Racing Blue
-  ],
-};
-
-const ALL_MODELS: readonly MotorcycleModelId[] = [
-  "pcx",
-  "aerox",
-  "click160",
-  "nmax",
-  "sportsbike",
-];
-
-const RIDER_POOL: readonly MotorcycleRiderBrand[] = [
-  "move-it",
-  "joyride",
-  "angkas",
-  "move-it",
-  "joyride",
-  "angkas",
-  "civilian",
-  "civilian",
-];
-
 /**
- * Generates a randomized Philippine motorcycle fleet mixing Honda PCX, Yamaha Aerox,
- * Honda Click 160, Yamaha NMAX, and Sportsbikes, with Move It, JoyRide, Angkas,
- * and civilian riders. Accepts an optional RNG for deterministic tests.
- */
-export function generateRandomMotorcycleFleet(
-  count: number,
-  rng: () => number = Math.random,
-): MotorcycleSpawnSpec[] {
-  // Shuffle all 5 iconic models first so every model is guaranteed representation when count >= 5
-  const shuffledModels = [...ALL_MODELS];
-  for (let i = shuffledModels.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(rng() * (i + 1));
-    const tmp = shuffledModels[i]!;
-    shuffledModels[i] = shuffledModels[j]!;
-    shuffledModels[j] = tmp;
-  }
-
-  // Guarantee at least one Move It, JoyRide, and Angkas rider in roaming fleets
-  const guaranteedRiders: MotorcycleRiderBrand[] = [
-    "move-it",
-    "joyride",
-    "angkas",
-  ];
-  const fleet: MotorcycleSpawnSpec[] = [];
-  for (let i = 0; i < count; i += 1) {
-    const model =
-      i < shuffledModels.length
-        ? shuffledModels[i]!
-        : ALL_MODELS[Math.floor(rng() * ALL_MODELS.length)]!;
-    const palettes = MODEL_PALETTES[model];
-    const pal = palettes[Math.floor(rng() * palettes.length)]!;
-    const rider: MotorcycleRiderBrand =
-      model === "sportsbike"
-        ? rng() < 0.35
-          ? "move-it"
-          : "civilian"
-        : i < guaranteedRiders.length
-          ? guaranteedRiders[i]!
-          : RIDER_POOL[Math.floor(rng() * RIDER_POOL.length)]!;
-    const hasTopBox =
-      model !== "sportsbike" &&
-      (rider === "joyride" || (rider !== "civilian" && rng() < 0.45));
-    fleet.push({
-      model,
-      rider,
-      bodyColor: pal.body,
-      accentColor: pal.accent,
-      hasTopBox,
-    });
-  }
-  return fleet;
-}
-
-function createRiderVestTexture(
-  three: typeof THREE,
-  brand: Exclude<MotorcycleRiderBrand, "civilian">,
-  anisotropy: number,
-): THREE.CanvasTexture {
-  const palette =
-    brand === "move-it"
-      ? { bg: "#DC2626", stripe: "#111827", text: "#FFFFFF", label: "MOVE IT" }
-      : brand === "joyride"
-        ? { bg: "#1D4ED8", stripe: "#FACC15", text: "#FACC15", label: "JOYRIDE" }
-        : { bg: "#00A8E8", stripe: "#FACC15", text: "#FFFFFF", label: "ANGKAS" };
-
-  return makeCanvasTexture(
-    three,
-    128,
-    96,
-    (ctx) => {
-      ctx.fillStyle = palette.bg;
-      ctx.fillRect(0, 0, 128, 96);
-      ctx.fillStyle = palette.stripe;
-      ctx.fillRect(0, 10, 128, 12);
-      ctx.fillRect(0, 74, 128, 12);
-      ctx.fillStyle = palette.text;
-      ctx.font = "900 22px ui-sans-serif, system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(palette.label, 64, 48);
-    },
-    { anisotropy },
-  );
-}
-
-/**
- * Builds an articulated 3D Philippine motorcycle (+ optional seated TNVS/civilian rider).
+ * Builds an unmistakable, sculpted 3D Philippine motorcycle (+ optional seated TNVS/civilian rider).
  * Oriented with forward along `+Z` so `group.rotation.y = Math.atan2(dx, dz)` steers cleanly.
  */
 export function buildMotorcycleMesh(
@@ -178,200 +41,227 @@ export function buildMotorcycleMesh(
   includeRider: boolean,
   anisotropy: number,
 ): BuiltMotorcycle {
+  const info = MOTORCYCLE_MODEL_SPECS[spec.model];
   const group = new three.Group();
   const bodyPivot = new three.Group();
   group.add(bodyPivot);
 
   const bodyMat = new three.MeshStandardMaterial({
     color: spec.bodyColor,
-    roughness: 0.3,
-    metalness: 0.35,
+    roughness: 0.24,
+    metalness: 0.38,
   });
   const accentMat = new three.MeshStandardMaterial({
     color: spec.accentColor,
-    roughness: 0.35,
-    metalness: 0.45,
+    roughness: 0.28,
+    metalness: 0.52,
+  });
+  const rimMat = new three.MeshStandardMaterial({
+    color: spec.rimColor,
+    roughness: 0.25,
+    metalness: 0.72,
   });
   const darkMat = new three.MeshLambertMaterial({ color: "#18181B" });
+  const tireMat = new three.MeshLambertMaterial({ color: "#111318" });
   const seatMat = new three.MeshLambertMaterial({ color: "#27272A" });
   const chromeMat = new three.MeshStandardMaterial({
     color: "#E2E8F0",
-    roughness: 0.2,
+    roughness: 0.18,
+    metalness: 0.85,
+  });
+  const goldForkMat = new three.MeshStandardMaterial({
+    color: "#EAB308",
+    roughness: 0.24,
     metalness: 0.8,
+  });
+  const caliperMat = new three.MeshStandardMaterial({
+    color: "#DC2626",
+    roughness: 0.32,
+    metalness: 0.45,
   });
   const glassMat = new three.MeshStandardMaterial({
     color: "#0F172A",
-    roughness: 0.12,
-    metalness: 0.35,
+    roughness: 0.1,
+    metalness: 0.4,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.68,
   });
   const headlightMat = new three.MeshStandardMaterial({
     color: "#FFFBEB",
     emissive: "#FEF08A",
-    emissiveIntensity: 0.4,
-    roughness: 0.18,
+    emissiveIntensity: 0.45,
+    roughness: 0.15,
   });
   const taillightMat = new three.MeshStandardMaterial({
     color: "#EF4444",
     emissive: "#DC2626",
     emissiveIntensity: 0.45,
-    roughness: 0.22,
+    roughness: 0.2,
   });
 
   const isSport = spec.model === "sportsbike";
-  const isMaxi = spec.model === "pcx" || spec.model === "nmax";
-  const wheelR = isSport ? 0.25 : 0.21;
-  const wheelW = isSport ? 0.13 : 0.11;
-  const wheelBaseHalf = isMaxi ? 0.56 : isSport ? 0.58 : 0.5;
+  const wheelR = info.wheelRadius;
+  const tireTube = info.tireTube;
+  const wb = info.wheelbaseHalf;
 
-  // Spinning wheel pivots (forward +Z -> spin around local X)
-  const makeWheel = (zPos: number): THREE.Group => {
+  const makeWheel = (zPos: number, isFront: boolean): THREE.Group => {
     const pivot = new three.Group();
     pivot.position.set(0, wheelR, zPos);
+
     const tire = new three.Mesh(
-      new three.CylinderGeometry(wheelR, wheelR, wheelW, 12),
+      new three.TorusGeometry(wheelR - tireTube * 0.5, tireTube, 10, 20),
+      tireMat,
+    );
+    tire.rotation.y = Math.PI / 2;
+    tire.castShadow = true;
+    pivot.add(tire);
+
+    const rimRing = new three.Mesh(
+      new three.TorusGeometry(wheelR - tireTube * 1.15, 0.022, 6, 16),
+      rimMat,
+    );
+    rimRing.rotation.y = Math.PI / 2;
+    pivot.add(rimRing);
+
+    const hub = new three.Mesh(
+      new three.CylinderGeometry(0.055, 0.055, tireTube * 1.65, 8),
       darkMat,
     );
-    tire.rotation.z = Math.PI / 2;
-    pivot.add(tire);
-    const rim = new three.Mesh(
-      new three.CylinderGeometry(wheelR * 0.56, wheelR * 0.56, wheelW + 0.015, 8),
-      spec.model === "aerox" ? accentMat : chromeMat,
-    );
-    rim.rotation.z = Math.PI / 2;
-    pivot.add(rim);
+    hub.rotation.z = Math.PI / 2;
+    pivot.add(hub);
+
+    const spokeGeo = new three.BoxGeometry(0.026, (wheelR - tireTube) * 1.85, 0.032);
+    for (let s = 0; s < 3; s += 1) {
+      const sp = new three.Mesh(spokeGeo, rimMat);
+      sp.rotation.x = (Math.PI * s) / 3;
+      pivot.add(sp);
+    }
+
+    const discR = isFront ? wheelR * 0.58 : wheelR * 0.44;
+    const discOffsets = isFront && isSport ? [-0.072, 0.072] : [0.068];
+    for (const dx of discOffsets) {
+      const disc = new three.Mesh(
+        new three.CylinderGeometry(discR, discR, 0.012, 12),
+        chromeMat,
+      );
+      disc.rotation.z = Math.PI / 2;
+      disc.position.x = dx;
+      pivot.add(disc);
+    }
     group.add(pivot);
     return pivot;
   };
-  const frontWheel = makeWheel(wheelBaseHalf);
-  const rearWheel = makeWheel(-wheelBaseHalf);
+  const frontWheel = makeWheel(wb, true);
+  const rearWheel = makeWheel(-wb, false);
 
-  // Lower chassis / underbelly + exhaust muffler
-  const chassis = new three.Mesh(
-    new three.BoxGeometry(0.28, 0.2, wheelBaseHalf * 1.65),
-    darkMat,
+  // Angled Twin Telescopic / USD Front Forks, Brake Caliper & Mudguard
+  const forkMat = isSport || spec.model === "aerox" ? goldForkMat : chromeMat;
+  for (const fx of [-0.105, 0.105]) {
+    const fork = new three.Mesh(new three.CylinderGeometry(0.024, 0.022, 0.68, 8), forkMat);
+    fork.position.set(fx, 0.58, wb - 0.11);
+    fork.rotation.x = -0.34;
+    bodyPivot.add(fork);
+  }
+  const caliper = new three.Mesh(new three.BoxGeometry(0.045, 0.09, 0.07), caliperMat);
+  caliper.position.set(0.085, wheelR + 0.08, wb - 0.08);
+  bodyPivot.add(caliper);
+
+  const frontFender = new three.Mesh(
+    new three.CylinderGeometry(wheelR + 0.04, wheelR + 0.04, 0.15, 10, 1, true, -0.5, 1.4),
+    bodyMat,
   );
-  chassis.position.set(0, wheelR + 0.06, 0);
-  bodyPivot.add(chassis);
+  frontFender.rotation.z = Math.PI / 2;
+  frontFender.position.set(0, wheelR, wb);
+  bodyPivot.add(frontFender);
 
-  const exhaust = new three.Mesh(
-    new three.CylinderGeometry(0.045, 0.055, 0.48, 7),
-    chromeMat,
-  );
-  exhaust.rotation.x = Math.PI / 2 - (isSport ? 0.28 : 0.14);
-  exhaust.position.set(0.2, wheelR + 0.12, -0.34);
-  bodyPivot.add(exhaust);
-
-  if (isSport) {
-    // Supersport full aerodynamic fairing, sculpted fuel tank, upswept tail & bubble screen
-    const fairing = new three.Mesh(new three.BoxGeometry(0.38, 0.44, 0.72), bodyMat);
-    fairing.position.set(0, 0.54, 0.26);
-    fairing.castShadow = true;
-    bodyPivot.add(fairing);
-    const tank = new three.Mesh(new three.BoxGeometry(0.34, 0.26, 0.46), bodyMat);
-    tank.position.set(0, 0.76, 0.12);
-    bodyPivot.add(tank);
-    const tail = new three.Mesh(new three.BoxGeometry(0.28, 0.2, 0.54), accentMat);
-    tail.position.set(0, 0.74, -0.42);
-    tail.rotation.x = -0.22;
-    bodyPivot.add(tail);
-    const bubble = new three.Mesh(new three.BoxGeometry(0.3, 0.26, 0.22), glassMat);
-    bubble.position.set(0, 0.88, 0.52);
-    bubble.rotation.x = 0.62;
-    bodyPivot.add(bubble);
-    const seat = new three.Mesh(new three.BoxGeometry(0.26, 0.09, 0.46), seatMat);
-    seat.position.set(0, 0.68, -0.22);
-    bodyPivot.add(seat);
-  } else {
-    // Scooter silhouette tailored per model (PCX / Aerox / Click 160 / NMAX)
-    const frontShieldH = isMaxi ? 0.58 : 0.52;
-    const frontShield = new three.Mesh(
-      new three.BoxGeometry(isMaxi ? 0.4 : 0.35, frontShieldH, 0.34),
+  // Sculpted Model-Specific Extruded Bodywork + Side Model Emblems
+  bodyPivot.add(
+    buildModelSculptedBody(
+      three,
+      spec.model,
       bodyMat,
-    );
-    frontShield.position.set(0, 0.54, wheelBaseHalf - 0.1);
-    frontShield.rotation.x = -0.24;
-    frontShield.castShadow = true;
-    bodyPivot.add(frontShield);
-
-    // Rear sculpted body cowl + seat
-    const rearBody = new three.Mesh(
-      new three.BoxGeometry(isMaxi ? 0.38 : 0.33, 0.34, 0.76),
-      bodyMat,
-    );
-    rearBody.position.set(0, 0.5, -0.22);
-    rearBody.castShadow = true;
-    bodyPivot.add(rearBody);
-
-    const seat = new three.Mesh(
-      new three.BoxGeometry(isMaxi ? 0.32 : 0.28, 0.12, 0.68),
+      accentMat,
+      darkMat,
       seatMat,
-    );
-    seat.position.set(0, 0.69, -0.2);
-    bodyPivot.add(seat);
+      glassMat,
+      chromeMat,
+      headlightMat,
+    ),
+  );
 
-    // Model-distinctive signature parts
-    if (isMaxi) {
-      // Tall smoked touring windscreen (PCX & NMAX hallmark)
-      const screen = new three.Mesh(
-        new three.BoxGeometry(0.34, 0.32, 0.05),
-        glassMat,
-      );
-      screen.position.set(0, 0.96, wheelBaseHalf - 0.14);
-      screen.rotation.x = -0.45;
-      bodyPivot.add(screen);
-    }
-    if (spec.model === "nmax") {
-      // NMAX signature metallic silver side boomerang trim
-      for (const sx of [-0.2, 0.2]) {
-        const boom = new three.Mesh(new three.BoxGeometry(0.04, 0.14, 0.58), accentMat);
-        boom.position.set(sx, 0.52, -0.05);
-        boom.rotation.x = 0.22;
-        bodyPivot.add(boom);
-      }
-    } else if (spec.model === "aerox") {
-      // Aerox twin gold rear shock reservoirs + sharp angular nose stripe
-      const goldMat = new three.MeshStandardMaterial({
-        color: "#FACC15",
-        roughness: 0.25,
-        metalness: 0.75,
-      });
-      for (const sx of [-0.15, 0.15]) {
-        const shock = new three.Mesh(new three.CylinderGeometry(0.028, 0.028, 0.3, 6), goldMat);
-        shock.position.set(sx, 0.38, -0.44);
-        shock.rotation.x = 0.32;
-        bodyPivot.add(shock);
-      }
-      const noseAccent = new three.Mesh(new three.BoxGeometry(0.36, 0.14, 0.22), accentMat);
-      noseAccent.position.set(0, 0.64, wheelBaseHalf - 0.02);
-      bodyPivot.add(noseAccent);
-    } else if (spec.model === "click160") {
-      // Honda Click 160 flat commuter step-through footboard + rear grab rail
-      const footboard = new three.Mesh(new three.BoxGeometry(0.34, 0.06, 0.42), darkMat);
-      footboard.position.set(0, 0.31, 0.14);
-      bodyPivot.add(footboard);
-      const grab = new three.Mesh(new three.BoxGeometry(0.3, 0.04, 0.18), accentMat);
-      grab.position.set(0, 0.72, -0.58);
-      bodyPivot.add(grab);
-    }
+  const badgeTex = createBikeBadgeTexture(three, spec.model, spec.accentColor, anisotropy);
+  const badgeMat = new three.MeshBasicMaterial({ map: badgeTex });
+  const badgeGeo = new three.PlaneGeometry(0.42, 0.12);
+  const badgeOffsetX = info.bodyWidth * 0.5 + 0.012;
+  const badgeZ = isSport ? 0.24 : -0.34;
+  for (const dir of [-1, 1]) {
+    const badge = new three.Mesh(badgeGeo, badgeMat);
+    badge.position.set(dir * badgeOffsetX, 0.62, badgeZ);
+    badge.rotation.y = dir * (Math.PI / 2);
+    bodyPivot.add(badge);
   }
 
-  // Handlebars, headlight & taillight
-  const bars = new three.Mesh(new three.CylinderGeometry(0.022, 0.022, 0.58, 6), chromeMat);
-  bars.rotation.z = Math.PI / 2;
-  bars.position.set(0, isSport ? 0.82 : 0.88, wheelBaseHalf - 0.22);
-  bodyPivot.add(bars);
+  // Rear Swingarm, Exhaust Muffler, Taillight & PH LTO License Plate
+  const swingarm = new three.Mesh(new three.BoxGeometry(0.24, 0.1, 0.56), darkMat);
+  swingarm.position.set(0, wheelR + 0.05, -wb * 0.52);
+  bodyPivot.add(swingarm);
 
-  const headlight = new three.Mesh(new three.BoxGeometry(0.24, 0.11, 0.06), headlightMat);
-  headlight.position.set(0, 0.64, wheelBaseHalf + 0.06);
-  bodyPivot.add(headlight);
+  const muffler = new three.Mesh(new three.CylinderGeometry(0.056, 0.068, 0.58, 8), darkMat);
+  muffler.rotation.x = Math.PI / 2 - (isSport ? 0.34 : 0.18);
+  muffler.position.set(0.22, wheelR + 0.14, -0.42);
+  bodyPivot.add(muffler);
+  const mufflerTip = new three.Mesh(new three.CylinderGeometry(0.048, 0.056, 0.09, 8), chromeMat);
+  mufflerTip.rotation.x = muffler.rotation.x;
+  mufflerTip.position.set(0.22, wheelR + (isSport ? 0.24 : 0.19), -0.71);
+  bodyPivot.add(mufflerTip);
 
-  const taillight = new three.Mesh(new three.BoxGeometry(0.22, 0.08, 0.05), taillightMat);
-  taillight.position.set(0, 0.62, -wheelBaseHalf - 0.04);
+  const taillight = new three.Mesh(new three.BoxGeometry(0.26, 0.09, 0.06), taillightMat);
+  taillight.position.set(0, isSport ? 0.88 : 0.72, -wb - 0.16);
   bodyPivot.add(taillight);
 
-  // Optional TNVS rear top box (JoyRide blue/yellow or Move It red or black commuter box)
+  const plateHolder = new three.Mesh(new three.BoxGeometry(0.06, 0.28, 0.04), darkMat);
+  plateHolder.position.set(0, isSport ? 0.72 : 0.54, -wb - 0.18);
+  plateHolder.rotation.x = 0.38;
+  bodyPivot.add(plateHolder);
+  const plateMesh = new three.Mesh(
+    new three.PlaneGeometry(0.22, 0.13),
+    new three.MeshBasicMaterial({ map: createPhPlateTexture(three, spec.plateCode, anisotropy) }),
+  );
+  plateMesh.position.set(0, isSport ? 0.66 : 0.5, -wb - 0.24);
+  plateMesh.rotation.y = Math.PI;
+  plateMesh.rotation.x = -0.34;
+  bodyPivot.add(plateMesh);
+
+  // Handlebars, Grips, Digital Dash & Side Mirrors
+  const barW = isSport ? 0.56 : 0.66;
+  const bar = new three.Mesh(
+    new three.CylinderGeometry(0.02, 0.02, barW, 7),
+    isSport ? darkMat : chromeMat,
+  );
+  bar.rotation.z = Math.PI / 2;
+  bar.position.set(0, info.barY, info.barZ);
+  bodyPivot.add(bar);
+  for (const dir of [-1, 1]) {
+    const grip = new three.Mesh(new three.CylinderGeometry(0.028, 0.028, 0.14, 7), darkMat);
+    grip.rotation.z = Math.PI / 2;
+    grip.position.set(dir * (barW * 0.44), info.barY, info.barZ);
+    bodyPivot.add(grip);
+    const stalk = new three.Mesh(new three.CylinderGeometry(0.01, 0.01, 0.18, 6), darkMat);
+    stalk.position.set(dir * 0.24, info.barY + 0.09, info.barZ + 0.04);
+    stalk.rotation.z = -dir * 0.35;
+    bodyPivot.add(stalk);
+    const mirror = new three.Mesh(new three.BoxGeometry(0.11, 0.065, 0.03), darkMat);
+    mirror.position.set(dir * 0.29, info.barY + 0.18, info.barZ + 0.04);
+    bodyPivot.add(mirror);
+  }
+  const dash = new three.Mesh(
+    new three.BoxGeometry(0.16, 0.08, 0.04),
+    new three.MeshBasicMaterial({ color: "#38BDF8" }),
+  );
+  dash.position.set(0, info.barY + 0.04, info.barZ + 0.09);
+  dash.rotation.x = -0.5;
+  bodyPivot.add(dash);
+
   if (spec.hasTopBox) {
     const boxColor =
       spec.rider === "joyride"
@@ -382,15 +272,14 @@ export function buildMotorcycleMesh(
             ? "#00A8E8"
             : "#27272A";
     const box = new three.Mesh(
-      new three.BoxGeometry(0.36, 0.32, 0.36),
+      new three.BoxGeometry(0.42, 0.36, 0.4),
       new three.MeshLambertMaterial({ color: boxColor }),
     );
-    box.position.set(0, 0.9, -wheelBaseHalf - 0.06);
+    box.position.set(0, 1.0, -wb - 0.12);
     box.castShadow = true;
     bodyPivot.add(box);
   }
 
-  // Optional Seated Rider (Move It / JoyRide / Angkas / Civilian)
   if (includeRider) {
     const riderGroup = new three.Group();
     const vestColor =
@@ -403,7 +292,7 @@ export function buildMotorcycleMesh(
             : "#334155";
     const helmetColor =
       spec.rider === "move-it"
-        ? "#B91C1C"
+        ? "#DC2626"
         : spec.rider === "joyride"
           ? "#FACC15"
           : spec.rider === "angkas"
@@ -414,19 +303,17 @@ export function buildMotorcycleMesh(
     const jeansMat = new three.MeshLambertMaterial({ color: "#1E293B" });
     const helmetMat = new three.MeshStandardMaterial({
       color: helmetColor,
-      roughness: 0.25,
-      metalness: 0.2,
+      roughness: 0.22,
+      metalness: 0.25,
     });
 
-    // Legs & boots seated astride the bike
-    for (const lx of [-0.14, 0.14]) {
-      const leg = new three.Mesh(new three.BoxGeometry(0.11, 0.38, 0.18), jeansMat);
-      leg.position.set(lx, 0.56, 0.04);
-      leg.rotation.x = isSport ? -0.45 : 0.25;
+    for (const lx of [-0.19, 0.19]) {
+      const leg = new three.Mesh(new three.CapsuleGeometry(0.068, 0.34, 4, 7), jeansMat);
+      leg.position.set(lx, info.seatY - 0.16, info.seatZ + (isSport ? 0.08 : 0.26));
+      leg.rotation.x = isSport ? -0.58 : 0.35;
       riderGroup.add(leg);
     }
 
-    // Torso (with branded TNVS back jacket graphic for Move It / JoyRide / Angkas!)
     const torsoMats: THREE.Material | THREE.Material[] =
       spec.rider === "civilian"
         ? vestMat
@@ -440,28 +327,26 @@ export function buildMotorcycleMesh(
               map: createRiderVestTexture(three, spec.rider, anisotropy),
             }),
           ];
-    const torso = new three.Mesh(new three.BoxGeometry(0.34, 0.44, 0.22), torsoMats);
-    torso.position.set(0, isSport ? 0.94 : 0.98, -0.14);
-    torso.rotation.x = isSport ? 0.46 : 0.14;
+    const torso = new three.Mesh(new three.BoxGeometry(0.38, 0.48, 0.24), torsoMats);
+    torso.position.set(0, info.seatY + 0.3, info.seatZ + (isSport ? 0.08 : 0));
+    torso.rotation.x = isSport ? 0.56 : 0.16;
     torso.castShadow = true;
     riderGroup.add(torso);
 
-    // Arms reaching forward to grips
-    for (const ax of [-0.21, 0.21]) {
-      const arm = new three.Mesh(new three.BoxGeometry(0.09, 0.09, 0.44), vestMat);
-      arm.position.set(ax, isSport ? 0.9 : 0.96, 0.1);
-      arm.rotation.x = 0.24;
+    for (const ax of [-0.24, 0.24]) {
+      const arm = new three.Mesh(new three.CapsuleGeometry(0.052, 0.42, 4, 7), vestMat);
+      arm.position.set(ax, info.seatY + 0.3, info.barZ - 0.24);
+      arm.rotation.x = Math.PI * 0.5 + (isSport ? 0.24 : 0.12);
       riderGroup.add(arm);
     }
 
-    // Helmet + dark visor
-    const helmet = new three.Mesh(new three.SphereGeometry(0.165, 10, 8), helmetMat);
-    helmet.position.set(0, isSport ? 1.24 : 1.32, isSport ? -0.01 : -0.1);
+    const helmet = new three.Mesh(new three.SphereGeometry(0.18, 12, 10), helmetMat);
+    helmet.position.set(0, info.seatY + (isSport ? 0.62 : 0.72), info.seatZ + (isSport ? 0.24 : 0.06));
     helmet.castShadow = true;
     riderGroup.add(helmet);
 
-    const visor = new three.Mesh(new three.BoxGeometry(0.24, 0.085, 0.1), darkMat);
-    visor.position.set(0, isSport ? 1.24 : 1.32, isSport ? 0.11 : 0.02);
+    const visor = new three.Mesh(new three.BoxGeometry(0.26, 0.095, 0.12), darkMat);
+    visor.position.set(0, info.seatY + (isSport ? 0.62 : 0.72), info.seatZ + (isSport ? 0.36 : 0.18));
     riderGroup.add(visor);
 
     bodyPivot.add(riderGroup);

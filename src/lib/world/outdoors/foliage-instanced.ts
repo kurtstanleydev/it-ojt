@@ -17,33 +17,33 @@ export function buildInstancedFoliage(
 ): void {
   // 4. Branched ACNH Fruit & Leaf Trees (InstancedMesh — still 5 draw calls for all 22 lush perimeter trees!)
   const treeCoords: ReadonlyArray<{ x: number; z: number; scale: number; fruit: boolean }> = [
-    // West cliff tree line
-    { x: -35.2, z: -22.5, scale: 1.18, fruit: true },
-    { x: -35.8, z: -12.0, scale: 1.08, fruit: false },
-    { x: -35.6, z: -1.5, scale: 1.12, fruit: true },
-    { x: -35.8, z: 9.5, scale: 1.06, fruit: false },
-    { x: -34.5, z: 21.0, scale: 1.1, fruit: true },
+    // West cliff tree line (cleanly outside West Perimeter Highway x = -35m)
+    { x: -44.2, z: -28.0, scale: 1.18, fruit: true },
+    { x: -44.8, z: -15.0, scale: 1.08, fruit: false },
+    { x: -44.6, z: -2.0, scale: 1.12, fruit: true },
+    { x: -44.8, z: 11.5, scale: 1.06, fruit: false },
+    { x: -43.5, z: 25.5, scale: 1.1, fruit: true },
     // East cliff tree line
-    { x: 35.2, z: -22.5, scale: 1.15, fruit: true },
-    { x: 35.8, z: -12.0, scale: 1.05, fruit: false },
-    { x: 35.6, z: -1.5, scale: 1.1, fruit: true },
-    { x: 35.8, z: 9.5, scale: 1.08, fruit: false },
-    { x: 34.5, z: 21.0, scale: 1.06, fruit: true },
+    { x: 44.2, z: -28.0, scale: 1.15, fruit: true },
+    { x: 44.8, z: -15.0, scale: 1.05, fruit: false },
+    { x: 44.6, z: -2.0, scale: 1.1, fruit: true },
+    { x: 44.8, z: 11.5, scale: 1.08, fruit: false },
+    { x: 43.5, z: 25.5, scale: 1.06, fruit: true },
     // North meadow backdrop trees
-    { x: -25.0, z: -25.2, scale: 1.16, fruit: false },
-    { x: -13.5, z: -25.5, scale: 1.08, fruit: true },
-    { x: 0.0, z: -25.6, scale: 1.12, fruit: false },
-    { x: 13.5, z: -25.5, scale: 1.1, fruit: true },
-    { x: 25.0, z: -25.2, scale: 1.14, fruit: false },
-    // South coastal lawn flanking trees (clear of boardwalks & campfire)
-    { x: -25.5, z: 24.5, scale: 1.08, fruit: true },
-    { x: -11.5, z: 24.8, scale: 1.04, fruit: false },
-    { x: 11.5, z: 24.8, scale: 1.06, fruit: true },
-    { x: 25.5, z: 24.5, scale: 1.1, fruit: false },
-    // Scenic interior campus grove accents (cleanly in wide lawn margins)
-    { x: -17.5, z: -18.5, scale: 1.0, fruit: true },
-    { x: 17.5, z: -18.5, scale: 1.02, fruit: false },
-    { x: 0.0, z: 25.2, scale: 1.08, fruit: true },
+    { x: -31.0, z: -31.8, scale: 1.16, fruit: false },
+    { x: -16.5, z: -32.2, scale: 1.08, fruit: true },
+    { x: 0.0, z: -32.4, scale: 1.12, fruit: false },
+    { x: 16.5, z: -32.2, scale: 1.1, fruit: true },
+    { x: 31.0, z: -31.8, scale: 1.14, fruit: false },
+    // South coastal lawn flanking trees (clear of South Ring Hwy & Waterfront Boardwalks)
+    { x: -34.5, z: 31.8, scale: 1.08, fruit: true },
+    { x: -14.5, z: 32.0, scale: 1.04, fruit: false },
+    { x: 14.5, z: 32.0, scale: 1.06, fruit: true },
+    { x: 34.5, z: 31.8, scale: 1.1, fruit: false },
+    // Scenic interior campus grove accents (cleanly in wide NW/NE lawn margins)
+    { x: -24.5, z: -22.5, scale: 1.0, fruit: true },
+    { x: 24.5, z: -22.5, scale: 1.02, fruit: false },
+    { x: 0.0, z: 32.4, scale: 1.08, fruit: true },
   ];
 
   const barkTex = createBarkTexture(three, anisotropy);
@@ -183,14 +183,14 @@ export function buildInstancedFoliage(
 
   // 5. Lush Multi-Petal ACNH Flower Beds (36 vibrant blooms in 3 draw calls!)
   const flowerSpots: ReadonlyArray<[number, number]> = [
-    [1020, 672], [1048, 684], [1074, 670], [1526, 672], [1552, 684], [1580, 670],
-    [1040, 1290], [1068, 1308], [1532, 1290], [1560, 1308],
-    [685, 920], [705, 950], [690, 1180], [1895, 920], [1915, 950], [1900, 1180],
-    [435, 520], [460, 545], [2060, 520], [2088, 545],
-    [1140, 1570], [1172, 1585], [1428, 1570], [1460, 1585],
-    [740, 1320], [770, 1336], [1830, 1320], [1860, 1336],
-    [475, 910], [500, 935], [2100, 910], [2125, 935],
-    [520, 1545], [552, 1558], [2048, 1545], [2080, 1558],
+    [1310, 725], [1340, 738], [1368, 722], [1832, 725], [1860, 738], [1890, 722],
+    [1415, 1385], [1445, 1405], [1755, 1385], [1785, 1405],
+    [1010, 1020], [1030, 1048], [1015, 1360], [2190, 1020], [2170, 1048], [2185, 1360],
+    [560, 560], [588, 586], [2612, 560], [2640, 586],
+    [1440, 1605], [1472, 1620], [1728, 1605], [1760, 1620],
+    [1040, 1580], [1072, 1595], [2128, 1580], [2160, 1595],
+    [435, 1030], [460, 1055], [2740, 1030], [2765, 1055],
+    [440, 1900], [472, 1912], [2728, 1900], [2760, 1912],
   ];
   const flowerPalette = [
     new three.Color("#FB7185"),
@@ -291,9 +291,9 @@ export function buildInstancedFoliage(
   parent.add(fencePostInst, fenceRailInst);
 
   const coastBushes: ReadonlyArray<[number, number, number]> = [
-    [-37.5, -26.8, 1.2], [-29.0, -27.2, 1.0], [29.0, -27.2, 1.05], [37.5, -26.8, 1.18],
-    [-37.8, 26.2, 1.15], [-26.5, 27.0, 1.0], [26.5, 27.0, 1.0], [37.8, 26.2, 1.2],
-    [-38.2, 0.5, 1.1], [38.2, 0.5, 1.1], [-38.0, -13.0, 1.0], [38.0, -13.0, 1.0],
+    [-46.5, -33.2, 1.2], [-35.0, -33.8, 1.0], [35.0, -33.8, 1.05], [46.5, -33.2, 1.18],
+    [-46.8, 33.2, 1.15], [-32.5, 34.0, 1.0], [32.5, 34.0, 1.0], [46.8, 33.2, 1.2],
+    [-47.2, 0.5, 1.1], [47.2, 0.5, 1.1], [-47.0, -16.0, 1.0], [47.0, -16.0, 1.0],
   ];
   const coastBushInst = new three.InstancedMesh(
     new three.SphereGeometry(0.66, 10, 8),

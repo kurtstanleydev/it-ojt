@@ -3,15 +3,21 @@ import type {
   BasketballLivePose,
   BasketballShotLaunch,
 } from "@/lib/world/basketball/kuroko-types";
+import type { JeepneyRouteStop } from "@/lib/world/layout";
 import { buildBasketballDistrict } from "@/lib/world/outdoors/district-basketball";
 import { buildCampusAndWaterfrontDistrict } from "@/lib/world/outdoors/district-campus-waterfront";
 import { buildJeepneyDistrict } from "@/lib/world/outdoors/district-jeepney";
 import { createDistrictMaterials } from "@/lib/world/outdoors/district-shared";
 import { buildStreetPostes } from "@/lib/world/outdoors/street-poste";
-import { buildTownTraffic } from "@/lib/world/outdoors/vehicle-traffic";
+import { buildStreetTrafficSigns } from "@/lib/world/outdoors/street-traffic-signs";
+import {
+  buildTownTraffic,
+  type JeepneyLiveState,
+  type RideableBikeEntry,
+} from "@/lib/world/outdoors/vehicle-traffic";
 import type { SkyPalette } from "@/lib/world/sky";
 import { createHitProxyKit } from "@/lib/world/three-utils";
-import type { WorldGraphicsQuality } from "@/lib/world/types";
+import type { WorldGraphicsQuality, WorldZoneId } from "@/lib/world/types";
 
 export interface TownDistrictsHandles {
   interactables: THREE.Object3D[];
@@ -23,7 +29,15 @@ export interface TownDistrictsHandles {
     reducedMotion: boolean,
     playerX3d: number,
     playerZ3d: number,
-  ) => void;
+    ignorePlayerYield?: boolean,
+  ) => JeepneyRouteStop | null;
+  getRideableBikes: () => readonly RideableBikeEntry[];
+  claimMotorcycle: (bikeId: string) => RideableBikeEntry | null;
+  parkMotorcycle: (bikeId: string, wx: number, wy: number, yaw: number) => void;
+  getJeepneyState: () => JeepneyLiveState;
+  boardJeepney: (dest: WorldZoneId | "cruise", summonToStopId?: WorldZoneId) => JeepneyLiveState;
+  setJeepneyDestination: (dest: WorldZoneId | "cruise") => JeepneyLiveState;
+  alightJeepney: () => { wx: number; wy: number };
   shootBasketball: (fromX3d: number, fromZ3d: number) => {
     made: boolean;
     points: 2 | 3;
@@ -34,13 +48,8 @@ export interface TownDistrictsHandles {
 }
 
 /**
- * Builds the realistic, functioning Philippine town districts filling out the island:
- * - Cycling 3-color intersection traffic signals, fire hydrants & Meralco utility poles ("poste")
- * - Roaming "BAYAN" Sarao Jeepney + randomized PH motorcycles (PCX, Aerox, Click 160, NMAX,
- *   Sportsbike) with Move It, JoyRide, Angkas & civilian riders
- * - West Block: Covered Bayan Jeepney Waiting Shed, Dispatch Island & Motorcycle Rack
- * - East Block: Playable PH Barangay Half-Court Basketball Park with live Kuroko 1v1 gameplay
- * - NW Staff Parking Bay, NE 24/7 Campus Security Guardhouse & South Waterfront Boardwalks
+ * Builds the functioning Philippine town districts, road-law traffic network,
+ * rideable motorcycle showcase bay, and live boardable "BAYAN" Sarao Jeepney!
  */
 export function buildTownDistricts(
   three: typeof THREE,
@@ -55,7 +64,15 @@ export function buildTownDistricts(
 
   const jeepney = buildJeepneyDistrict(three, parent, balancedGroup, proxyKit, mats, anisotropy);
   const postes = buildStreetPostes(three, parent, balancedGroup, dummy);
-  const traffic = buildTownTraffic(three, parent, balancedGroup, jeepney.jeepRig, anisotropy);
+  const signs = buildStreetTrafficSigns(three, parent, balancedGroup, dummy, anisotropy);
+  const traffic = buildTownTraffic(
+    three,
+    parent,
+    balancedGroup,
+    jeepney.jeepRig,
+    proxyKit,
+    anisotropy,
+  );
   const basketball = buildBasketballDistrict(three, parent, proxyKit, mats, anisotropy);
   const campusWaterfront = buildCampusAndWaterfrontDistrict(
     three,
@@ -80,16 +97,38 @@ export function buildTownDistricts(
     reducedMotion: boolean,
     playerX3d: number,
     playerZ3d: number,
-  ) {
-    traffic.animate(nowSec, dt, quality, reducedMotion, playerX3d, playerZ3d);
+    ignorePlayerYield = false,
+  ): JeepneyRouteStop | null {
+    signs.animate(nowSec);
+    const arrivedStop = traffic.animate(
+      nowSec,
+      dt,
+      quality,
+      reducedMotion,
+      playerX3d,
+      playerZ3d,
+      ignorePlayerYield,
+    );
     campusWaterfront.animate(nowSec, dt, quality, reducedMotion, playerX3d, playerZ3d);
     basketball.animate(nowSec, dt, reducedMotion);
+    return arrivedStop;
   }
 
   return {
-    interactables: [...jeepney.interactables, ...basketball.interactables],
+    interactables: [
+      ...jeepney.interactables,
+      ...traffic.interactables,
+      ...basketball.interactables,
+    ],
     applySky,
     animate,
+    getRideableBikes: traffic.getRideableBikes,
+    claimMotorcycle: traffic.claimMotorcycle,
+    parkMotorcycle: traffic.parkMotorcycle,
+    getJeepneyState: traffic.getJeepneyState,
+    boardJeepney: traffic.boardJeepney,
+    setJeepneyDestination: traffic.setJeepneyDestination,
+    alightJeepney: traffic.alightJeepney,
     shootBasketball: basketball.shootBasketball,
     syncBasketballMode: basketball.syncBasketballMode,
     launchKurokoShot: basketball.launchKurokoShot,

@@ -3,6 +3,11 @@ import type {
   BasketballLivePose,
   BasketballShotLaunch,
 } from "@/lib/world/basketball/kuroko-types";
+import type { JeepneyRouteStop } from "@/lib/world/layout";
+import type {
+  JeepneyLiveState,
+  RideableBikeEntry,
+} from "@/lib/world/outdoors/vehicle-traffic";
 import { buildCoastalLandmarks } from "@/lib/world/outdoors/coastal-landmarks";
 import { buildInstancedFoliage } from "@/lib/world/outdoors/foliage-instanced";
 import { buildStreetDetails } from "@/lib/world/outdoors/street-details";
@@ -12,7 +17,7 @@ import { buildTownDistricts } from "@/lib/world/outdoors/town-districts";
 import { buildTownPlaza } from "@/lib/world/outdoors/town-plaza";
 import type { SkyPalette } from "@/lib/world/sky";
 import { createHitProxyKit } from "@/lib/world/three-utils";
-import type { WorldGraphicsQuality } from "@/lib/world/types";
+import type { WorldGraphicsQuality, WorldZoneId } from "@/lib/world/types";
 
 export interface ThreeOutdoorsHandles {
   groundMesh: THREE.Mesh;
@@ -28,6 +33,13 @@ export interface ThreeOutdoorsHandles {
   };
   syncBasketballMode: (pose: BasketballLivePose | null) => void;
   launchKurokoShot: (shot: BasketballShotLaunch) => void;
+  getRideableBikes: () => readonly RideableBikeEntry[];
+  claimMotorcycle: (bikeId: string) => RideableBikeEntry | null;
+  parkMotorcycle: (bikeId: string, wx: number, wy: number, yaw: number) => void;
+  getJeepneyState: () => JeepneyLiveState;
+  boardJeepney: (dest: WorldZoneId | "cruise", summonToStopId?: WorldZoneId) => JeepneyLiveState;
+  setJeepneyDestination: (dest: WorldZoneId | "cruise") => JeepneyLiveState;
+  alightJeepney: () => { wx: number; wy: number };
   setMailboxUnread: (hasUnread: boolean) => void;
   setQuality: (quality: WorldGraphicsQuality) => void;
   applySky: (sky: SkyPalette) => void;
@@ -38,7 +50,8 @@ export interface ThreeOutdoorsHandles {
     reducedMotion: boolean,
     playerX3d: number,
     playerZ3d: number,
-  ) => void;
+    ignorePlayerYield?: boolean,
+  ) => JeepneyRouteStop | null;
 }
 
 export function buildThreeIslandOutdoors(
@@ -112,8 +125,17 @@ export function buildThreeIslandOutdoors(
     reducedMotion: boolean,
     playerX3d: number,
     playerZ3d: number,
-  ) {
-    districts.animate(nowSec, dt, activeQuality, reducedMotion, playerX3d, playerZ3d);
+    ignorePlayerYield = false,
+  ): JeepneyRouteStop | null {
+    const arrivedStop = districts.animate(
+      nowSec,
+      dt,
+      activeQuality,
+      reducedMotion,
+      playerX3d,
+      playerZ3d,
+      ignorePlayerYield,
+    );
     hangouts.animate(nowSec, dt, isNight, activeQuality, reducedMotion);
 
     if (isNight) {
@@ -129,7 +151,7 @@ export function buildThreeIslandOutdoors(
       coastal.bangkaBoat.rotation.z = Math.sin(nowSec * 1.4) * 0.04;
 
       coastal.sailBoat.position.x += dt * 0.5;
-      if (coastal.sailBoat.position.x > 58) coastal.sailBoat.position.x = -58;
+      if (coastal.sailBoat.position.x > 68) coastal.sailBoat.position.x = -68;
       coastal.sailBoat.position.y = -1.24 + Math.sin(nowSec * 1.5) * 0.05;
 
       if (coastal.lighthouseBeaconPivot.visible) {
@@ -139,6 +161,7 @@ export function buildThreeIslandOutdoors(
 
     atmosphere.animate(nowSec, dt, isNight, activeQuality, reducedMotion);
     street.animate(nowSec, reducedMotion);
+    return arrivedStop;
   }
 
   return {
@@ -151,6 +174,13 @@ export function buildThreeIslandOutdoors(
     shootBasketball: districts.shootBasketball,
     syncBasketballMode: districts.syncBasketballMode,
     launchKurokoShot: districts.launchKurokoShot,
+    getRideableBikes: districts.getRideableBikes,
+    claimMotorcycle: districts.claimMotorcycle,
+    parkMotorcycle: districts.parkMotorcycle,
+    getJeepneyState: districts.getJeepneyState,
+    boardJeepney: districts.boardJeepney,
+    setJeepneyDestination: districts.setJeepneyDestination,
+    alightJeepney: districts.alightJeepney,
     setMailboxUnread: street.setMailboxUnread,
     setQuality,
     applySky,

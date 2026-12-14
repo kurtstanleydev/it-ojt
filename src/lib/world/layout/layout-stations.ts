@@ -139,16 +139,16 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
   {
     id: "jeepney-stop",
     label: "Bayan Jeepney Terminal",
-    shortHint: "Bayan Loop · Shuttle",
-    rect: { x: 760, y: 936, w: 170, h: 224 },
-    interactPoint: { x: JEEPNEY_TERMINAL_POS.x, y: 1030 },
+    shortHint: "Board Bayan Jeep & Moto Bay",
+    rect: { x: JEEPNEY_TERMINAL_POS.x - 165, y: 1030, w: 330, h: 480 },
+    interactPoint: { x: JEEPNEY_TERMINAL_POS.x, y: 1156 },
   },
   {
     id: "basketball-court",
     label: "Half-Court Basketball",
     shortHint: "Miracle Shootout & Zone",
-    rect: { x: 1645, y: 961, w: 220, h: 250 },
-    interactPoint: { x: BASKETBALL_COURT_POS.x, y: 1106 },
+    rect: { x: BASKETBALL_COURT_POS.x - 110, y: BASKETBALL_COURT_POS.y - 125, w: 220, h: 250 },
+    interactPoint: { x: BASKETBALL_COURT_POS.x, y: BASKETBALL_COURT_POS.y + 20 },
   },
   // 4 Iconic Neighborhood Landmarks (Spacious corner quadrants with generous lawns & avenues!)
   {
@@ -231,7 +231,7 @@ export function buildDeskSlots(
 }
 
 export interface NearbyInteractable {
-  kind: "zone" | "desk";
+  kind: "zone" | "desk" | "bike" | "jeepney";
   id: string;
   label: string;
   hint: string;

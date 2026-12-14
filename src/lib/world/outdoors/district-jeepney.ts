@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import { JEEPNEY_TERMINAL_POS } from "@/lib/world/layout";
+import { JEEPNEY_TERMINAL_POS, MOTO_BAY_STALLS } from "@/lib/world/layout";
 import {
   createMiniSignTexture,
   type DistrictMaterials,
@@ -23,7 +23,6 @@ function createBayanPlacardTexture(
     256,
     96,
     (ctx) => {
-      // Iconic Philippine Jeepney yellow/red windshield route placard reading "BAYAN"
       ctx.fillStyle = "#FACC15";
       ctx.fillRect(0, 0, 256, 96);
       ctx.strokeStyle = "#DC2626";
@@ -40,10 +39,9 @@ function createBayanPlacardTexture(
 }
 
 /**
- * Builds the West Block commuter hub & the roaming handcrafted Philippine Sarao Jeepney:
- * - Concrete terminal pad, covered OJT waiting shed & Bayan Loading Bay Dispatch Island
- * - Articulated "BAYAN" Sarao Jeepney oriented with `+Z` forward for smooth boulevard roaming
- * - Motorcycle/bike rack hoops & raycast hit proxy
+ * Builds the expanded West-Center Bayan Transit Hub + 5-Bike Moto Showcase Bay
+ * and the upgraded open-interior Philippine "BAYAN" Sarao Jeepney with visible
+ * twin interior passenger benches where the player sits while riding!
  */
 export function buildJeepneyDistrict(
   three: typeof THREE,
@@ -58,6 +56,7 @@ export function buildJeepneyDistrict(
     darkIronMat,
     chromeMat,
     woodMat,
+    whiteMat,
     concreteMat,
     tireMat,
     glassMat,
@@ -66,16 +65,18 @@ export function buildJeepneyDistrict(
     jeepGoldMat,
   } = mats;
 
-  // 1. Concrete Terminal Pad (650..1040, 840..1360)
-  const termPad = new three.Mesh(new three.BoxGeometry(6.75, 0.03, 8.75), concreteMat);
-  termPad.position.set(to3dX(JEEPNEY_TERMINAL_POS.x), 0.015, to3dZ(JEEPNEY_TERMINAL_POS.y));
+  const tx = JEEPNEY_TERMINAL_POS.x;
+
+  // 1. Spacious Concrete Bayan Terminal & 5-Bike Moto Bay Pad (1015..1345, 1030..1580)
+  const termPad = new three.Mesh(new three.BoxGeometry(8.3, 0.032, 13.8), concreteMat);
+  termPad.position.set(to3dX(tx), 0.016, to3dZ(1305));
   termPad.receiveShadow = true;
   termPad.userData.isFloor = true;
   parent.add(termPad);
 
-  // 2. Covered Waiting Shed (785..905, 940..986)
+  // 2. Covered OJT Waiting Shed at (1180, 1088)
   const shed = new three.Group();
-  shed.position.set(to3dX(845), 0, to3dZ(963));
+  shed.position.set(to3dX(tx), 0, to3dZ(1088));
   const shedRoofMat = new three.MeshStandardMaterial({
     color: "#1D4ED8",
     roughness: 0.45,
@@ -112,19 +113,19 @@ export function buildJeepneyDistrict(
   const shedSignTex = createMiniSignTexture(
     three,
     "BAYAN TERMINAL",
-    "JEEPNEY STOP · FARE ₱13",
+    "JEEPNEY STOP · PRESS E TO RIDE",
     "#1E3A8A",
     "#FACC15",
     anisotropy,
   );
-  const shedSign = makeFrontSignBox(three, 2.35, 0.46, 0.08, shedSignTex, darkIronMat, 0.32);
+  const shedSign = makeFrontSignBox(three, 2.55, 0.48, 0.08, shedSignTex, darkIronMat, 0.32);
   shedSign.position.set(0, 2.38, 0.56);
   shed.add(shedSign);
   parent.add(shed);
 
-  // 3. Bayan Loading Bay Dispatch Island at (845, 1110) — aligns 1:1 with terminal bay hitbox!
+  // 3. Bayan Dispatch Island Board at (1180, 1235)
   const bayIsland = new three.Group();
-  bayIsland.position.set(to3dX(845), 0, to3dZ(1110));
+  bayIsland.position.set(to3dX(tx), 0, to3dZ(1235));
   const islandCurb = new three.Mesh(new three.BoxGeometry(2.95, 0.16, 1.15), jeepGoldMat);
   islandCurb.position.y = 0.08;
   islandCurb.receiveShadow = true;
@@ -140,152 +141,217 @@ export function buildJeepneyDistrict(
   }
   const dispatchTex = createMiniSignTexture(
     three,
-    "BAYAN ROUTE",
-    "NEXT JEEP ROAMING LOOP",
+    "BAYAN RING LOOP",
+    "BOARD LIVE JEEP OR RIDE BIKES",
     "#B91C1C",
     "#FACC15",
     anisotropy,
   );
-  const dispatchBoard = makeFrontSignBox(three, 2.25, 0.56, 0.1, dispatchTex, darkIronMat, 0.3);
+  const dispatchBoard = makeFrontSignBox(three, 2.35, 0.56, 0.1, dispatchTex, darkIronMat, 0.3);
   dispatchBoard.position.set(0, 1.54, 0);
   bayIsland.add(dispatchBoard);
   parent.add(bayIsland);
 
-  // 4. Roaming Handcrafted Philippine Sarao Jeepney with prominent "BAYAN" Signboards!
+  // 4. Painted 5-Bike Showcase Moto Bay Stalls (PCX, Aerox, Click 160, NMAX, Sportsbike!)
+  const motoBayStalls = MOTO_BAY_STALLS.slice(0, 5);
+  for (const stall of motoBayStalls) {
+    const line = new three.Mesh(new three.BoxGeometry(0.06, 0.01, 2.25), whiteMat);
+    line.position.set(to3dX(stall.wx - 34), 0.036, to3dZ(stall.wy));
+    balancedGroup.add(line);
+  }
+  const endLine = new three.Mesh(new three.BoxGeometry(0.06, 0.01, 2.25), whiteMat);
+  endLine.position.set(to3dX(1350), 0.036, to3dZ(1455));
+  balancedGroup.add(endLine);
+
+  const bayHeaderLine = new three.Mesh(new three.BoxGeometry(8.0, 0.012, 0.14), jeepGoldMat);
+  bayHeaderLine.position.set(to3dX(tx), 0.036, to3dZ(1408));
+  parent.add(bayHeaderLine);
+
+  // 5. Upgraded Open-Bench Roaming Philippine "BAYAN" Sarao Jeepney!
+  // Internal model faces -X; bodyPivot rotates +PI/2 around Y so forward aligns with +Z!
   const jeep = new three.Group();
   const bodyPivot = new three.Group();
-  // Rotate internal -X model by +PI/2 so forward aligns with +Z for road steering
   bodyPivot.rotation.y = Math.PI / 2;
   jeep.add(bodyPivot);
 
   const jeepHeadlightMat = new three.MeshStandardMaterial({
     color: "#FFFBEB",
     emissive: "#FDE047",
-    emissiveIntensity: 0.35,
-    roughness: 0.2,
+    emissiveIntensity: 0.4,
+    roughness: 0.18,
   });
   const jeepTaillightMat = new three.MeshStandardMaterial({
     color: "#EF4444",
     emissive: "#DC2626",
     emissiveIntensity: 0.4,
-    roughness: 0.22,
+    roughness: 0.2,
   });
+  const vinylBenchMat = new three.MeshLambertMaterial({ color: "#7F1D1D" });
+  const floorMat = new three.MeshLambertMaterial({ color: "#334155" });
 
-  const jCabin = new three.Mesh(new three.BoxGeometry(2.15, 0.78, 1.32), jeepBlueMat);
-  jCabin.position.set(0.32, 0.72, 0);
-  jCabin.castShadow = true;
-  bodyPivot.add(jCabin);
-  const jHood = new three.Mesh(new three.BoxGeometry(0.95, 0.62, 1.18), jeepRedMat);
-  jHood.position.set(-1.12, 0.64, 0);
+  // Open passenger bay floor + rear boarding steel step plate
+  const jFloor = new three.Mesh(new three.BoxGeometry(2.85, 0.14, 1.56), floorMat);
+  jFloor.position.set(0.5, 0.42, 0);
+  jFloor.castShadow = true;
+  bodyPivot.add(jFloor);
+  const jRearStep = new three.Mesh(new three.BoxGeometry(0.32, 0.07, 1.06), chromeMat);
+  jRearStep.position.set(2.04, 0.34, 0);
+  bodyPivot.add(jRearStep);
+
+  // Sculpted Left & Right Lower Side Panels (open in the middle so interior benches & seated player are clearly visible!)
+  for (const sz of [-0.74, 0.74]) {
+    const sideWall = new three.Mesh(new three.BoxGeometry(2.86, 0.68, 0.1), jeepBlueMat);
+    sideWall.position.set(0.5, 0.8, sz);
+    sideWall.castShadow = true;
+    bodyPivot.add(sideWall);
+
+    const sideGoldStripe = new three.Mesh(new three.BoxGeometry(2.88, 0.14, 0.12), jeepGoldMat);
+    sideGoldStripe.position.set(0.5, 0.82, sz);
+    bodyPivot.add(sideGoldStripe);
+
+    // Padded Interior Side Passenger Benches (facing inward!)
+    const bench = new three.Mesh(new three.BoxGeometry(2.35, 0.14, 0.36), vinylBenchMat);
+    bench.position.set(0.68, 0.66, sz * 0.66);
+    bodyPivot.add(bench);
+    const backRest = new three.Mesh(new three.BoxGeometry(2.35, 0.28, 0.08), vinylBenchMat);
+    backRest.position.set(0.68, 0.86, sz * 0.88);
+    bodyPivot.add(backRest);
+  }
+
+  // Front Cab Partition + Long Classic Sarao Stainless/Red Hood
+  const cabBulkhead = new three.Mesh(new three.BoxGeometry(0.14, 0.74, 1.54), jeepBlueMat);
+  cabBulkhead.position.set(-0.92, 0.82, 0);
+  bodyPivot.add(cabBulkhead);
+
+  const jHood = new three.Mesh(new three.BoxGeometry(1.18, 0.72, 1.38), jeepRedMat);
+  jHood.position.set(-1.54, 0.76, 0);
   jHood.castShadow = true;
   bodyPivot.add(jHood);
-  const jStripe = new three.Mesh(new three.BoxGeometry(2.96, 0.14, 1.35), jeepGoldMat);
-  jStripe.position.set(-0.08, 0.72, 0);
-  bodyPivot.add(jStripe);
-  const jRoof = new three.Mesh(new three.BoxGeometry(2.32, 0.1, 1.38), chromeMat);
-  jRoof.position.set(0.24, 1.66, 0);
+  const jHoodStripe = new three.Mesh(new three.BoxGeometry(1.2, 0.14, 1.42), jeepGoldMat);
+  jHoodStripe.position.set(-1.54, 0.82, 0);
+  bodyPivot.add(jHoodStripe);
+
+  // Stainless Roof + Overhead Chrome Grab Rails ("Kapitan") + Roof Luggage Rack
+  const jRoof = new three.Mesh(new three.BoxGeometry(3.04, 0.12, 1.62), chromeMat);
+  jRoof.position.set(0.46, 1.94, 0);
   jRoof.castShadow = true;
   bodyPivot.add(jRoof);
-  // Roof stainless handrail + overhead Bayan top banner
-  const jRack = new three.Mesh(new three.BoxGeometry(1.9, 0.1, 1.12), chromeMat);
-  jRack.position.set(0.32, 1.76, 0);
+  const jRack = new three.Mesh(new three.BoxGeometry(2.45, 0.1, 1.28), chromeMat);
+  jRack.position.set(0.52, 2.04, 0);
   bodyPivot.add(jRack);
+  for (const rz of [-0.32, 0.32]) {
+    const grabBar = new three.Mesh(new three.CylinderGeometry(0.02, 0.02, 2.3, 6), chromeMat);
+    grabBar.rotation.z = Math.PI / 2;
+    grabBar.position.set(0.65, 1.82, rz);
+    bodyPivot.add(grabBar);
+  }
 
+  // Open-Window Stainless Roof Pillars (leaving crisp panoramic side windows)
   for (const [px, pz] of [
-    [-0.78, -0.6],
-    [-0.78, 0.6],
-    [0.25, -0.6],
-    [0.25, 0.6],
-    [1.32, -0.6],
-    [1.32, 0.6],
+    [-0.94, -0.72],
+    [-0.94, 0.72],
+    [-0.12, -0.72],
+    [-0.12, 0.72],
+    [0.86, -0.72],
+    [0.86, 0.72],
+    [1.86, -0.72],
+    [1.86, 0.72],
   ] as const) {
-    const p = new three.Mesh(new three.CylinderGeometry(0.032, 0.032, 0.56, 6), chromeMat);
-    p.position.set(px, 1.38, pz);
+    const p = new three.Mesh(new three.CylinderGeometry(0.036, 0.036, 0.78, 6), chromeMat);
+    p.position.set(px, 1.52, pz);
     bodyPivot.add(p);
   }
-  const jWindshield = new three.Mesh(new three.BoxGeometry(0.06, 0.48, 1.14), glassMat);
-  jWindshield.position.set(-0.74, 1.34, 0);
+
+  // Slanted Windshield + Steering Wheel + Driver Silhouette
+  const jWindshield = new three.Mesh(new three.BoxGeometry(0.06, 0.62, 1.38), glassMat);
+  jWindshield.position.set(-0.92, 1.54, 0);
   jWindshield.rotation.z = 0.12;
   bodyPivot.add(jWindshield);
 
-  // Driver silhouette behind windshield
+  const steeringWheel = new three.Mesh(new three.TorusGeometry(0.16, 0.022, 6, 12), darkIronMat);
+  steeringWheel.rotation.y = Math.PI / 2;
+  steeringWheel.rotation.x = 0.45;
+  steeringWheel.position.set(-0.74, 1.18, -0.34);
+  bodyPivot.add(steeringWheel);
+
   const driverHead = new three.Mesh(
-    new three.SphereGeometry(0.14, 8, 7),
+    new three.SphereGeometry(0.16, 9, 8),
     new three.MeshLambertMaterial({ color: "#E6B89C" }),
   );
-  driverHead.position.set(-0.36, 1.38, -0.26);
+  driverHead.position.set(-0.48, 1.54, -0.34);
   bodyPivot.add(driverHead);
   const driverTorso = new three.Mesh(
-    new three.BoxGeometry(0.24, 0.34, 0.32),
+    new three.BoxGeometry(0.28, 0.42, 0.36),
     new three.MeshLambertMaterial({ color: "#F8FAFC" }),
   );
-  driverTorso.position.set(-0.36, 1.12, -0.26);
+  driverTorso.position.set(-0.48, 1.24, -0.34);
   bodyPivot.add(driverTorso);
 
-  // Iconic "BAYAN" Front Windshield Destination Signboard (facing -X forward!)
+  // Iconic "BAYAN" Front Windshield Destination Signboard + Illuminated Roof Lightbox
   const bayanPlacardTex = createBayanPlacardTexture(three, anisotropy);
-  const frontPlacard = makeFrontSignBox(three, 0.86, 0.3, 0.06, bayanPlacardTex, chromeMat, 0.42);
+  const frontPlacard = makeFrontSignBox(three, 0.94, 0.32, 0.06, bayanPlacardTex, chromeMat, 0.44);
   frontPlacard.rotation.y = -Math.PI / 2;
-  frontPlacard.position.set(-0.82, 1.24, 0.12);
+  frontPlacard.position.set(-0.98, 1.36, 0.18);
   bodyPivot.add(frontPlacard);
 
-  // Overhead Illuminated "BAYAN" Roof Signboard above windshield
-  const roofPlacard = makeFrontSignBox(three, 1.06, 0.28, 0.1, bayanPlacardTex, jeepRedMat, 0.48);
+  const roofPlacard = makeFrontSignBox(three, 1.24, 0.32, 0.12, bayanPlacardTex, jeepRedMat, 0.52);
   roofPlacard.rotation.y = -Math.PI / 2;
-  roofPlacard.position.set(-0.88, 1.82, 0);
+  roofPlacard.position.set(-1.04, 2.1, 0);
   bodyPivot.add(roofPlacard);
 
-  // Side Route Boards on BOTH flanks reading "BAYAN"
+  // Dual Flank Side Route Boards reading "BAYAN"
   const jRouteTex = createMiniSignTexture(
     three,
     "BAYAN",
-    "STUDIO · JABILI · 7-EVELYN",
+    "STUDIO · JABILI · 7-EVELYN · STARSBAK",
     "#1E293B",
     "#FACC15",
     anisotropy,
   );
-  const jRouteRight = makeFrontSignBox(three, 1.62, 0.3, 0.05, jRouteTex, chromeMat, 0.28);
-  jRouteRight.position.set(0.32, 1.06, 0.68);
+  const jRouteRight = makeFrontSignBox(three, 2.2, 0.32, 0.05, jRouteTex, chromeMat, 0.28);
+  jRouteRight.position.set(0.5, 1.12, 0.78);
   bodyPivot.add(jRouteRight);
-  const jRouteLeft = makeFrontSignBox(three, 1.62, 0.3, 0.05, jRouteTex, chromeMat, 0.28);
+  const jRouteLeft = makeFrontSignBox(three, 2.2, 0.32, 0.05, jRouteTex, chromeMat, 0.28);
   jRouteLeft.rotation.y = Math.PI;
-  jRouteLeft.position.set(0.32, 1.06, -0.68);
+  jRouteLeft.position.set(0.5, 1.12, -0.78);
   bodyPivot.add(jRouteLeft);
 
-  // Chrome grille, bumper, twin hood horses, headlights & rear brake taillights
-  const jGrille = new three.Mesh(new three.BoxGeometry(0.08, 0.42, 0.94), chromeMat);
-  jGrille.position.set(-1.6, 0.62, 0);
+  // Chrome Bullbar Bumper, Slatted Sarao Grille, Twin Hood Horses, Quad Headlights & Brake Lights!
+  const jGrille = new three.Mesh(new three.BoxGeometry(0.08, 0.48, 1.08), chromeMat);
+  jGrille.position.set(-2.13, 0.72, 0);
   bodyPivot.add(jGrille);
-  const jBumper = new three.Mesh(new three.BoxGeometry(0.18, 0.16, 1.34), chromeMat);
-  jBumper.position.set(-1.64, 0.34, 0);
+  const jBumper = new three.Mesh(new three.BoxGeometry(0.22, 0.18, 1.56), chromeMat);
+  jBumper.position.set(-2.18, 0.4, 0);
   bodyPivot.add(jBumper);
-  for (const hz of [-0.14, 0.14]) {
-    const horse = new three.Mesh(new three.BoxGeometry(0.16, 0.18, 0.045), chromeMat);
-    horse.position.set(-1.32, 1.04, hz);
+  for (const hz of [-0.18, 0.18]) {
+    const horse = new three.Mesh(new three.BoxGeometry(0.2, 0.22, 0.055), chromeMat);
+    horse.position.set(-1.78, 1.22, hz);
     bodyPivot.add(horse);
   }
-  for (const hz of [-0.42, 0.42]) {
-    const hl = new three.Mesh(new three.CylinderGeometry(0.09, 0.09, 0.08, 10), jeepHeadlightMat);
+  for (const hz of [-0.5, -0.34, 0.34, 0.5]) {
+    const hl = new three.Mesh(new three.CylinderGeometry(0.082, 0.082, 0.08, 10), jeepHeadlightMat);
     hl.rotation.z = Math.PI / 2;
-    hl.position.set(-1.61, 0.66, hz);
+    hl.position.set(-2.14, 0.74, hz);
     bodyPivot.add(hl);
-    const tl = new three.Mesh(new three.BoxGeometry(0.06, 0.12, 0.2), jeepTaillightMat);
-    tl.position.set(1.41, 0.66, hz);
+  }
+  for (const hz of [-0.56, 0.56]) {
+    const tl = new three.Mesh(new three.BoxGeometry(0.07, 0.16, 0.24), jeepTaillightMat);
+    tl.position.set(1.94, 0.72, hz);
     bodyPivot.add(tl);
   }
 
-  // 4 Spinning Rubber Tires + Chrome Hubcaps (wrapped in clean spin pivots)
-  const wheelGeo = new three.CylinderGeometry(0.28, 0.28, 0.2, 14);
-  const hubGeo = new three.CylinderGeometry(0.14, 0.14, 0.22, 10);
+  // 4 Spinning Heavy-Duty Rubber Tires + Deep Chrome Hubcaps
+  const wheelGeo = new three.CylinderGeometry(0.34, 0.34, 0.24, 16);
+  const hubGeo = new three.CylinderGeometry(0.18, 0.18, 0.26, 10);
   const wheels: THREE.Group[] = [];
   for (const [wx, wz] of [
-    [-1.08, -0.64],
-    [-1.08, 0.64],
-    [0.92, -0.64],
-    [0.92, 0.64],
+    [-1.44, -0.76],
+    [-1.44, 0.76],
+    [1.18, -0.76],
+    [1.18, 0.76],
   ] as const) {
     const wPivot = new three.Group();
-    wPivot.position.set(wx, 0.28, wz);
+    wPivot.position.set(wx, 0.34, wz);
     const w = new three.Mesh(wheelGeo, tireMat);
     w.rotation.x = Math.PI / 2;
     wPivot.add(w);
@@ -297,26 +363,17 @@ export function buildJeepneyDistrict(
   }
   parent.add(jeep);
 
-  // 5. Motorcycle & Bike Rack Hoops (790..900, 1214..1240) — randomized bikes park here via vehicle-traffic!
-  const rackX = to3dX(845);
-  const rackZ = to3dZ(1227);
-  for (const rx of [-0.92, -0.32, 0.28, 0.88]) {
-    const hoop = new three.Mesh(new three.TorusGeometry(0.26, 0.025, 6, 12, Math.PI), chromeMat);
-    hoop.position.set(rackX + rx, 0.26, rackZ);
-    balancedGroup.add(hoop);
-  }
-
   const jeepProxy = proxyKit.create(
     "interactKind",
     "zone",
     "interactId",
     "jeepney-stop",
-    4.2,
+    4.6,
     2.2,
-    5.6,
-    to3dX(JEEPNEY_TERMINAL_POS.x),
+    5.4,
+    to3dX(tx),
     1.1,
-    to3dZ(1055),
+    to3dZ(1160),
   );
   parent.add(jeepProxy);
 

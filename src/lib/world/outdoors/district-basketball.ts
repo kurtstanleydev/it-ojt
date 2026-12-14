@@ -235,7 +235,7 @@ export function buildBasketballDistrict(
   let netRippleTimer = 0;
 
   const bleacher = new three.Group();
-  bleacher.position.set(courtX, 0, to3dZ(1266));
+  bleacher.position.set(courtX, 0, to3dZ(BASKETBALL_COURT_POS.y + 180));
   for (const [by, bz] of [
     [0.32, -0.14],
     [0.62, 0.18],

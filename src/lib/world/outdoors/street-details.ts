@@ -47,8 +47,8 @@ export function buildStreetDetails(
   const benchSlatGeo = new three.BoxGeometry(1.78, 0.16, 0.07);
   const benchArmGeo = new three.BoxGeometry(0.08, 0.07, 0.5);
   for (const [bx, bz, rot] of [
-    [to3dX(1115), to3dZ(WISHING_POND_POS.y), Math.PI / 2],
-    [to3dX(1485), to3dZ(WISHING_POND_POS.y), -Math.PI / 2],
+    [to3dX(WISHING_POND_POS.x - 185), to3dZ(WISHING_POND_POS.y), Math.PI / 2],
+    [to3dX(WISHING_POND_POS.x + 185), to3dZ(WISHING_POND_POS.y), -Math.PI / 2],
   ] as const) {
     const bg = new three.Group();
     bg.position.set(bx, 0, bz);
@@ -129,18 +129,18 @@ export function buildStreetDetails(
 
   // 6. Ornate Cast-Iron Vintage Street Lamps (5 InstancedMeshes for all 12 lamps!)
   const lanternCoords: ReadonlyArray<[number, number]> = [
-    [to3dX(460), to3dZ(724)],
-    [to3dX(760), to3dZ(724)],
-    [to3dX(1080), to3dZ(724)],
-    [to3dX(1520), to3dZ(724)],
-    [to3dX(1840), to3dZ(724)],
-    [to3dX(2140), to3dZ(724)],
-    [to3dX(460), to3dZ(1364)],
-    [to3dX(760), to3dZ(1364)],
-    [to3dX(1055), to3dZ(1364)],
-    [to3dX(1545), to3dZ(1364)],
-    [to3dX(1840), to3dZ(1364)],
-    [to3dX(2140), to3dZ(1364)],
+    [to3dX(640), to3dZ(774)],
+    [to3dX(1120), to3dZ(774)],
+    [to3dX(1400), to3dZ(774)],
+    [to3dX(1800), to3dZ(774)],
+    [to3dX(2080), to3dZ(774)],
+    [to3dX(2560), to3dZ(774)],
+    [to3dX(640), to3dZ(1660)],
+    [to3dX(1340), to3dZ(1660)],
+    [to3dX(1440), to3dZ(1660)],
+    [to3dX(1760), to3dZ(1660)],
+    [to3dX(1860), to3dZ(1660)],
+    [to3dX(2560), to3dZ(1660)],
   ];
   const lampBaseInst = new three.InstancedMesh(
     new three.CylinderGeometry(0.14, 0.2, 0.32, 8),

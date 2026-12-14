@@ -10,7 +10,9 @@ import {
   OFFICE_LEFT,
   OFFICE_RIGHT,
   OFFICE_TOP,
+  ROAD_LANES,
   SHOP_CENTERS,
+  TOWN_CENTER_X,
   WISHING_POND_POS,
   WORLD_HEIGHT,
   WORLD_WIDTH,
@@ -24,18 +26,20 @@ interface WorldMiniMapProps {
 
 function getDistrictLabel(x: number, y: number): string {
   if (x >= OFFICE_LEFT && x <= OFFICE_RIGHT && y >= OFFICE_TOP && y <= OFFICE_BOTTOM) return "OJT Studio";
-  if (x >= 470 && x <= 740 && y >= 430 && y <= 670) return "Staff Parking";
-  if (x >= 2110 && x <= 2285 && y >= 480 && y <= 660) return "Security Gate";
-  if (y >= 1560) return "Seaside Walk";
-  if (x < 480 && y < 650) return "Moby Gym";
-  if (x > 2120 && y < 650) return "Seven Evelyn";
-  if (x < 560 && y >= 840 && y <= 1380) return "Jabili";
-  if (x > 2040 && y >= 840 && y <= 1380) return "Starsbak";
-  if (x >= 650 && x <= 1040 && y >= 840 && y <= 1360) return "Jeepney Stop";
-  if (x >= 1560 && x <= 1950 && y >= 840 && y <= 1360) return "Half-Court";
-  if (x >= 1090 && x <= 1510 && y >= 1330 && y <= 1580) return "Campfire Park";
-  if (x >= 1040 && x <= 1560 && y >= 840 && y <= 1330) return "Wishing Plaza";
-  return "Town Avenue";
+  if (x >= 680 && x <= 920 && y >= 470 && y <= 710) return "Staff Parking";
+  if (x >= 2420 && x <= 2580 && y >= 520 && y <= 680) return "Security Gate";
+  if (y >= 1910) return "Seaside Walk";
+  if (y >= ROAD_LANES.northRingTop && y <= ROAD_LANES.northRingBottom) return "North Ring Hwy";
+  if (y >= ROAD_LANES.southRingTop && y <= ROAD_LANES.southRingBottom) return "South Ring Hwy";
+  if (x < 620 && y < 740) return "Moby Gym";
+  if (x > 2580 && y < 740) return "Seven Evelyn";
+  if (x >= 360 && x <= 840 && y >= 960 && y <= 1680) return "Jabili";
+  if (x >= 2360 && x <= 2840 && y >= 960 && y <= 1680) return "Starsbak";
+  if (x >= 980 && x <= 1380 && y >= 960 && y <= 1680) return "Bayan Terminal";
+  if (x >= 1820 && x <= 2220 && y >= 960 && y <= 1680) return "Half-Court";
+  if (x >= 1380 && x <= 1820 && y >= 1380 && y <= 1680) return "Campfire Park";
+  if (x >= 1380 && x <= 1820 && y >= 960 && y < 1380) return "Wishing Plaza";
+  return "Ring Highway";
 }
 
 export const WorldMiniMap = memo(function WorldMiniMap({
@@ -76,7 +80,7 @@ export const WorldMiniMap = memo(function WorldMiniMap({
   }
 
   return (
-    <div className="absolute bottom-12 left-3 z-20 hidden w-[218px] overflow-hidden rounded-lg border border-border/90 bg-surface/95 shadow-[var(--shadow-popover)] md:block">
+    <div className="absolute bottom-12 left-3 z-20 hidden w-[224px] overflow-hidden rounded-lg border border-border/90 bg-surface/95 shadow-[var(--shadow-popover)] md:block">
       <div className="flex items-center justify-between gap-2 border-b border-border/80 px-2.5 py-1">
         <span className="flex min-w-0 items-center gap-1.5 font-mono text-[10px] font-semibold tracking-tight text-foreground">
           <MapIcon className="h-3 w-3 shrink-0 text-primary" aria-hidden="true" />
@@ -96,24 +100,30 @@ export const WorldMiniMap = memo(function WorldMiniMap({
         viewBox={`0 0 ${WORLD_WIDTH} ${WORLD_HEIGHT}`}
         onClick={handleMapClick}
         aria-label="Interactive OJT Island map. Click anywhere to walk there."
-        className="block h-[152px] w-full cursor-crosshair bg-sky-500/15 select-none"
+        className="block h-[154px] w-full cursor-crosshair bg-sky-500/15 select-none"
       >
         {/* Island Grass Footprint */}
-        <rect x="44" y="54" width="2512" height="1732" rx="64" className="fill-emerald-600/25 stroke-emerald-700/40" strokeWidth="18" />
+        <rect x="44" y="54" width={WORLD_WIDTH - 88} height={WORLD_HEIGHT - 108} rx="72" className="fill-emerald-600/25 stroke-emerald-700/40" strokeWidth="22" />
 
-        {/* Paved Road & Grand Plaza Network */}
-        <rect x="210" y="440" width="100" height="300" className="fill-slate-500/45" />
-        <rect x="2290" y="440" width="100" height="300" className="fill-slate-500/45" />
-        <rect x="200" y="740" width="2200" height="100" rx="10" className="fill-slate-500/45" />
-        <rect x="200" y="1380" width="890" height="100" rx="10" className="fill-slate-500/45" />
-        <rect x="1510" y="1380" width="890" height="100" rx="10" className="fill-slate-500/45" />
-        <rect x="560" y="840" width="90" height="540" className="fill-slate-500/45" />
-        <rect x="1950" y="840" width="90" height="540" className="fill-slate-500/45" />
-        <rect x="1080" y="840" width="440" height="400" rx="34" className="fill-amber-400/25" />
+        {/* 2-Lane Asphalt Ring Highway & Inner Connectors */}
+        <rect x={ROAD_LANES.westPerimLeft} y={ROAD_LANES.northRingTop} width={ROAD_LANES.eastPerimRight - ROAD_LANES.westPerimLeft} height="160" rx="14" className="fill-slate-700/75" />
+        <rect x={ROAD_LANES.westPerimLeft} y={ROAD_LANES.southRingTop} width={ROAD_LANES.eastPerimRight - ROAD_LANES.westPerimLeft} height="160" rx="14" className="fill-slate-700/75" />
+        <rect x={ROAD_LANES.westPerimLeft} y={ROAD_LANES.northRingBottom} width="160" height={ROAD_LANES.southRingTop - ROAD_LANES.northRingBottom} className="fill-slate-700/75" />
+        <rect x={ROAD_LANES.eastPerimLeft} y={ROAD_LANES.northRingBottom} width="160" height={ROAD_LANES.southRingTop - ROAD_LANES.northRingBottom} className="fill-slate-700/75" />
+        <rect x={ROAD_LANES.westInnerLeft} y={ROAD_LANES.northRingBottom} width="140" height={ROAD_LANES.southRingTop - ROAD_LANES.northRingBottom} className="fill-slate-700/70" />
+        <rect x={ROAD_LANES.eastInnerLeft} y={ROAD_LANES.northRingBottom} width="140" height={ROAD_LANES.southRingTop - ROAD_LANES.northRingBottom} className="fill-slate-700/70" />
+        {/* Yellow Road Centerline Hints */}
+        <line x1="280" y1={ROAD_LANES.northRingCenter} x2="2920" y2={ROAD_LANES.northRingCenter} className="stroke-amber-400/80" strokeWidth="14" strokeDasharray="60 40" />
+        <line x1="280" y1={ROAD_LANES.southRingCenter} x2="2920" y2={ROAD_LANES.southRingCenter} className="stroke-amber-400/80" strokeWidth="14" strokeDasharray="60 40" />
+
+        {/* Cobblestone Shop Drives & Grand Plaza */}
+        <rect x="310" y="480" width="120" height="320" className="fill-amber-400/35" />
+        <rect x="2770" y="480" width="120" height="320" className="fill-amber-400/35" />
+        <rect x="1380" y="960" width="440" height="400" rx="34" className="fill-amber-400/30" />
 
         {/* South Seaside Waterfront Boardwalks */}
-        <rect x="200" y="1612" width="860" height="88" rx="12" className="fill-amber-600/45" />
-        <rect x="1540" y="1612" width="860" height="88" rx="12" className="fill-amber-600/45" />
+        <rect x="240" y="1960" width="1200" height="104" rx="14" className="fill-amber-600/45" />
+        <rect x="1760" y="1960" width="1200" height="104" rx="14" className="fill-amber-600/45" />
 
         {/* OJT Studio Cottage */}
         <rect
@@ -123,43 +133,43 @@ export const WorldMiniMap = memo(function WorldMiniMap({
           height={OFFICE_BOTTOM - OFFICE_TOP}
           rx="28"
           className="fill-surface stroke-border"
-          strokeWidth="22"
+          strokeWidth="24"
         />
-        <text x="1300" y="420" textAnchor="middle" className="fill-foreground font-mono text-[105px] font-bold">
+        <text x={TOWN_CENTER_X} y="430" textAnchor="middle" className="fill-foreground font-mono text-[115px] font-bold">
           OJT STUDIO
         </text>
 
         {/* Staff Parking & NE Security Gate */}
-        <rect x="500" y="460" width="190" height="180" rx="16" className="fill-slate-400/55" />
-        <rect x="2182" y="534" width="68" height="68" rx="12" className="fill-blue-600/80" />
+        <rect x="700" y="490" width="200" height="200" rx="16" className="fill-slate-400/55" />
+        <rect x="2466" y="561" width="68" height="68" rx="12" className="fill-blue-600/80" />
 
         {/* Four Town Shops */}
         <rect x={gym.x - 122} y={gym.y - 98} width="244" height="196" rx="22" className="fill-amber-500/85" />
-        <text x={gym.x} y={gym.y + 26} textAnchor="middle" className="fill-white font-mono text-[76px] font-bold">GYM</text>
+        <text x={gym.x} y={gym.y + 28} textAnchor="middle" className="fill-white font-mono text-[84px] font-bold">GYM</text>
 
         <rect x={sev.x - 122} y={sev.y - 98} width="244" height="196" rx="22" className="fill-orange-500/85" />
-        <text x={sev.x} y={sev.y + 26} textAnchor="middle" className="fill-white font-mono text-[76px] font-bold">7-EV</text>
+        <text x={sev.x} y={sev.y + 28} textAnchor="middle" className="fill-white font-mono text-[84px] font-bold">7-EV</text>
 
         <rect x={jab.x - 132} y={jab.y - 104} width="264" height="208" rx="22" className="fill-red-600/85" />
-        <text x={jab.x} y={jab.y + 26} textAnchor="middle" className="fill-white font-mono text-[76px] font-bold">JAB</text>
+        <text x={jab.x} y={jab.y + 28} textAnchor="middle" className="fill-white font-mono text-[84px] font-bold">JAB</text>
 
         <rect x={sb.x - 134} y={sb.y - 106} width="268" height="212" rx="22" className="fill-emerald-700/85" />
-        <text x={sb.x} y={sb.y + 26} textAnchor="middle" className="fill-white font-mono text-[76px] font-bold">SBX</text>
+        <text x={sb.x} y={sb.y + 28} textAnchor="middle" className="fill-white font-mono text-[84px] font-bold">SBX</text>
 
-        {/* West Transit Terminal & East Half-Court */}
-        <rect x="710" y="925" width="270" height="350" rx="20" className="fill-blue-600/75" />
-        <text x={JEEPNEY_TERMINAL_POS.x} y="1125" textAnchor="middle" className="fill-white font-mono text-[68px] font-bold">JEEP</text>
+        {/* Bayan Terminal + Moto Bay & East Half-Court */}
+        <rect x="1015" y="1030" width="330" height="510" rx="24" className="fill-blue-600/75" />
+        <text x={JEEPNEY_TERMINAL_POS.x} y="1285" textAnchor="middle" className="fill-white font-mono text-[76px] font-bold">BAYAN</text>
 
-        <rect x="1645" y="961" width="220" height="250" rx="20" className="fill-amber-700/75" />
-        <text x={BASKETBALL_COURT_POS.x} y="1110" textAnchor="middle" className="fill-white font-mono text-[62px] font-bold">COURT</text>
+        <rect x="1910" y="1111" width="220" height="250" rx="22" className="fill-amber-700/75" />
+        <text x={BASKETBALL_COURT_POS.x} y="1260" textAnchor="middle" className="fill-white font-mono text-[68px] font-bold">COURT</text>
 
         {/* Wishing Pond & Campfire Park */}
         <circle cx={WISHING_POND_POS.x} cy={WISHING_POND_POS.y} r="74" className="fill-sky-500/85" />
         <circle cx={CAMPFIRE_POS.x} cy={CAMPFIRE_POS.y} r="54" className="fill-orange-500/90" />
 
         {/* Live Self Position Marker */}
-        <circle cx={playerPos.x} cy={playerPos.y} r="76" className="fill-primary/25" />
-        <circle cx={playerPos.x} cy={playerPos.y} r="38" className="fill-primary stroke-white" strokeWidth="16" />
+        <circle cx={playerPos.x} cy={playerPos.y} r="88" className="fill-primary/25" />
+        <circle cx={playerPos.x} cy={playerPos.y} r="44" className="fill-primary stroke-white" strokeWidth="18" />
       </svg>
     </div>
   );
