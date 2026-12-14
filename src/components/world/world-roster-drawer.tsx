@@ -3,6 +3,7 @@
 import {
   Compass,
   MessageSquare,
+  Monitor,
   Palette,
   SlidersHorizontal,
   Users,
@@ -67,6 +68,7 @@ export interface WorldRosterDrawerProps {
   onOpenPanel: (panel: WorldActivePanel) => void;
   onToggleFocusTimer: () => void;
   onSnapPostcard: () => void;
+  onOpenOnboarding?: () => void;
   onClose: () => void;
 }
 
@@ -98,6 +100,7 @@ export function WorldRosterDrawer({
   onOpenPanel,
   onToggleFocusTimer,
   onSnapPostcard,
+  onOpenOnboarding,
   onClose,
 }: WorldRosterDrawerProps) {
   const onlineCount = onlineUserIds.length;
@@ -141,15 +144,31 @@ export function WorldRosterDrawer({
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close island menu"
-            title="Close (Esc)"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            {onOpenOnboarding ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenOnboarding();
+                }}
+                title="Change desk or open avatar setup"
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-canvas px-2 font-mono text-[10.5px] font-semibold text-foreground hover:bg-subtle"
+              >
+                <Monitor className="h-3 w-3 text-primary" aria-hidden="true" />
+                <span>Desk</span>
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close island menu"
+              title="Close (Esc)"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         {/* 5-Tab Swiss Segmented Rail */}

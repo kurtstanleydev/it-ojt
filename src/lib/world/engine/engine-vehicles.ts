@@ -10,6 +10,7 @@ import {
 } from "@/lib/world/audio/moto-audio-engine";
 import { cancelWalkTargets, spawnDust } from "@/lib/world/engine/engine-path-trail";
 import { endShowcase } from "@/lib/world/engine/engine-props";
+import { broadcastCurrentMove } from "@/lib/world/engine/engine-remote-avatars";
 import { unseatOutdoorPlayer } from "@/lib/world/engine/engine-stations";
 import type { ActiveVehicleState, EngineContext } from "@/lib/world/engine/engine-types";
 import {
@@ -87,6 +88,7 @@ export function mountMotorcycle(ctx: EngineContext, bikeId: string): boolean {
   playMotoStarterSfx(claimed.model === "pcx" || claimed.model === "click160");
   spawnDust(ctx, claimed.wx, claimed.wy, 4);
   emitVehicleHudState(ctx, true);
+  broadcastCurrentMove(ctx, true);
   return true;
 }
 
@@ -116,6 +118,7 @@ export function boardJeepney(
   ctx.selfAvatar.chatExpiresAt = Date.now() + 4200;
   playVehicleHornSfx("jeep");
   emitVehicleHudState(ctx, true);
+  broadcastCurrentMove(ctx, true);
 }
 
 export function setJeepneyDestination(ctx: EngineContext, dest: WorldZoneId | "cruise"): void {
@@ -165,6 +168,7 @@ export function dismountVehicle(
     playWorldChime(560);
     spawnDust(ctx, safe.x, safe.y, 4);
     emitVehicleHudState(ctx, true);
+    broadcastCurrentMove(ctx, true);
     return;
   }
 
@@ -179,6 +183,7 @@ export function dismountVehicle(
   playWorldChime(780);
   spawnDust(ctx, safe.x, safe.y, 5);
   emitVehicleHudState(ctx, true);
+  broadcastCurrentMove(ctx, true);
 }
 
 export function handleJeepneyArrival(ctx: EngineContext, stop: JeepneyRouteStop): void {
@@ -276,6 +281,7 @@ export function stepActiveVehicleSim(
       ctx.state.onPlayerPosChange({ x: selfAvatar.x, y: selfAvatar.y });
     }
     emitVehicleHudState(ctx);
+    broadcastCurrentMove(ctx, false);
     return true;
   }
 
@@ -392,22 +398,25 @@ export function stepActiveVehicleSim(
         spawnDust(ctx, selfAvatar.x, selfAvatar.y, d.isDrifting ? 2 : 1);
       }
     }
-    ctx.state.onBroadcastMove({
-      x: selfAvatar.x,
-      y: selfAvatar.y,
-      facing:
-        Math.abs(Math.sin(selfAvatar.yaw)) > Math.abs(Math.cos(selfAvatar.yaw))
-          ? Math.sin(selfAvatar.yaw) > 0
-            ? "right"
-            : "left"
-          : Math.cos(selfAvatar.yaw) > 0
-            ? "down"
-            : "up",
-      sittingAtDeskUserId: null,
-      sittingSpot: null,
-    });
+    selfAvatar.facing =
+      Math.abs(Math.sin(selfAvatar.yaw)) > Math.abs(Math.cos(selfAvatar.yaw))
+        ? Math.sin(selfAvatar.yaw) > 0
+          ? "right"
+          : "left"
+        : Math.cos(selfAvatar.yaw) > 0
+          ? "down"
+          : "up";
+    broadcastCurrentMove(
+      ctx,
+      false,
+      Math.sin(travelYaw) * worldSpd,
+      Math.cos(travelYaw) * worldSpd,
+    );
   } else {
-    selfAvatar.isMoving = false;
+    if (selfAvatar.isMoving) {
+      selfAvatar.isMoving = false;
+      broadcastCurrentMove(ctx, true);
+    }
   }
 
   // Petro-OJT 24/7 Gas Station Auto-Refuel when pulling slowly into fuel pumps!

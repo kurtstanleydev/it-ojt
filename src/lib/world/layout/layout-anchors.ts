@@ -93,11 +93,17 @@ export const WORLD_HEIGHT = WORLD_MAX_Y - WORLD_MIN_Y;
 export const STUDIO_OX = 700; // shifts cottage center x=900 -> x=1600
 export const STUDIO_OY = 60; // shifts cottage top y=110 -> y=170 (spacious north garden)
 
-// Centered North OJT Studio Cottage footprint (1040 x 484)
+// Centered North OJT Studio Cottage footprint (1040 x 484) + Attached East Playroom Wing (280 x 400)
 export const OFFICE_LEFT = 380 + STUDIO_OX;
 export const OFFICE_RIGHT = 1420 + STUDIO_OX;
 export const OFFICE_TOP = 110 + STUDIO_OY;
 export const OFFICE_BOTTOM = 594 + STUDIO_OY;
+export const PLAYROOM_LEFT = OFFICE_RIGHT;
+export const PLAYROOM_RIGHT = OFFICE_RIGHT + 280;
+export const PLAYROOM_TOP = OFFICE_TOP + 30;
+export const PLAYROOM_BOTTOM = OFFICE_BOTTOM - 54;
+export const UNO_TABLE_POS = { x: PLAYROOM_LEFT + 132, y: PLAYROOM_TOP + 112 } as const;
+export const TTT_TABLE_POS = { x: PLAYROOM_LEFT + 132, y: PLAYROOM_BOTTOM - 104 } as const;
 export const WALL_TOP = 64;
 export const WALL_THICKNESS = 48;
 export const AVATAR_RADIUS = 15;
@@ -328,10 +334,14 @@ export const PORCH_FLOOR_Y = 0.06;
 
 export function getGroundElevation(wx: number, wy: number): number {
   if (
-    wx >= OFFICE_LEFT &&
-    wx <= OFFICE_RIGHT &&
-    wy >= OFFICE_TOP &&
-    wy <= OFFICE_BOTTOM
+    (wx >= OFFICE_LEFT &&
+      wx <= OFFICE_RIGHT &&
+      wy >= OFFICE_TOP &&
+      wy <= OFFICE_BOTTOM) ||
+    (wx >= PLAYROOM_LEFT &&
+      wx <= PLAYROOM_RIGHT &&
+      wy >= PLAYROOM_TOP &&
+      wy <= PLAYROOM_BOTTOM)
   ) {
     return OFFICE_FLOOR_Y;
   }
@@ -453,6 +463,7 @@ export const OUTDOOR_WORLD_BOUNDS: WorldBounds2D = {
 /** Returns the human-readable OJT Island district / highway name for MiniMap & NMAX Garmin TFT. */
 export function getWorldDistrictName(x: number, y: number): string {
   if (x >= OFFICE_LEFT && x <= OFFICE_RIGHT && y >= OFFICE_TOP && y <= OFFICE_BOTTOM) return "OJT Studio";
+  if (x >= PLAYROOM_LEFT && x <= PLAYROOM_RIGHT && y >= PLAYROOM_TOP && y <= PLAYROOM_BOTTOM) return "Studio Playroom";
   if (Math.abs(x - PETRO_STATION_POS.x) <= 280 && Math.abs(y - PETRO_STATION_POS.y) <= 200) {
     return "Petro-OJT 24/7";
   }

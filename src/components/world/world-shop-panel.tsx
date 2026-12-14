@@ -1,6 +1,6 @@
 "use client";
 
-import { Dumbbell, Play, X } from "lucide-react";
+import { Dumbbell, Play, Swords, X } from "lucide-react";
 import { getShopMinigames } from "@/lib/world/gym-minigames";
 import type {
   WorldEmoteId,
@@ -101,6 +101,30 @@ export function WorldShopPanel({
         </div>
 
         <div className="max-h-[70dvh] space-y-3 overflow-y-auto p-3.5">
+          {shopId === "gym" && onWalkToStation ? (
+            <button
+              type="button"
+              onClick={() => {
+                onWalkToStation("gym-boxing-ring");
+                onClose();
+              }}
+              className="flex w-full items-center justify-between gap-2 rounded-lg border border-rose-500/35 bg-rose-500/8 px-3 py-2.5 text-left transition-colors hover:border-rose-500/60 hover:bg-rose-500/15"
+            >
+              <div className="flex items-center gap-2">
+                <Swords className="h-4 w-4 shrink-0 text-rose-500" aria-hidden="true" />
+                <div>
+                  <p className="text-xs font-semibold text-foreground">
+                    Championship Boxing Ring
+                  </p>
+                  <p className="font-mono text-[10px] text-muted-foreground">
+                    1v1 Online PvP or Spar vs Coach Tyson Bot
+                  </p>
+                </div>
+              </div>
+              <Play className="h-3.5 w-3.5 shrink-0 text-rose-500" aria-hidden="true" />
+            </button>
+          ) : null}
+
           {shopMinigames.length > 0 && onWalkToStation ? (
             <div className="space-y-1.5">
               <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">

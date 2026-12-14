@@ -129,4 +129,35 @@ describe("user UI preferences contract", () => {
       worldStyle: style,
     });
   });
+
+  it("validates, parses, and merges extended 3D avatar customization traits, desk index, and onboarding timestamp", () => {
+    const richStyle = {
+      shirtColor: "#14B8A6",
+      skinColor: "#4A2C1D",
+      accessory: "beanie" as const,
+      eyewear: "shades" as const,
+      hairStyle: "twin-buns" as const,
+      hairColor: "#241913",
+      bodyBuild: "chubby" as const,
+      heightPreset: "short" as const,
+      posture: "hunchback" as const,
+      chinStyle: "crooked-left" as const,
+      genderStyle: "feminine" as const,
+      outfitStyle: "dress" as const,
+      mobility: "wheelchair" as const,
+    };
+    const payload = {
+      worldStyle: richStyle,
+      worldDeskIndex: 5,
+      worldOnboardedAt: "2026-12-14T08:00:00.000Z",
+    };
+    expect(uiPreferencesPatchSchema.safeParse(payload).success).toBe(true);
+    expect(parseUserUiPreferences(payload)).toEqual(payload);
+    expect(
+      parseUserUiPreferences({
+        worldDeskIndex: 99,
+        worldOnboardedAt: "not-a-date",
+      }),
+    ).toEqual({});
+  });
 });

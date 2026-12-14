@@ -5,7 +5,7 @@ import { makeCanvasTexture } from "@/lib/world/three-textures";
 
 const MAX_BALL_TRAIL = 14;
 
-/** Procedural NBA Streetball half-court acrylic deck texture aligned with kuroko-styles.ts. */
+/** Procedural Full-Court 2-Hoop NBA Streetball acrylic deck texture (North & South keys + 3PT arcs). */
 export function createCourtTexture(
   three: typeof THREE,
   anisotropy: number,
@@ -13,46 +13,60 @@ export function createCourtTexture(
   return makeCanvasTexture(
     three,
     512,
-    512,
+    768,
     (ctx) => {
       ctx.fillStyle = "#18212F";
-      ctx.fillRect(0, 0, 512, 512);
+      ctx.fillRect(0, 0, 512, 768);
       ctx.fillStyle = "#1F6878";
-      ctx.fillRect(24, 22, 464, 468);
+      ctx.fillRect(24, 22, 464, 724);
       ctx.fillStyle = "rgba(255,255,255,0.036)";
-      for (let x = 24; x < 488; x += 29) ctx.fillRect(x, 22, 14, 468);
+      for (let x = 24; x < 488; x += 29) ctx.fillRect(x, 22, 14, 724);
+
+      // North & South Painted Keys
       ctx.fillStyle = "#D45735";
-      ctx.fillRect(168, 22, 176, 200);
-      ctx.fillStyle = "rgba(15,23,42,0.22)";
+      ctx.fillRect(172, 22, 168, 178);
+      ctx.fillRect(172, 568, 168, 178);
+
+      // Center Court Circle
+      ctx.fillStyle = "rgba(15,23,42,0.28)";
       ctx.beginPath();
-      ctx.arc(256, 222, 68, 0, Math.PI * 2);
+      ctx.arc(256, 384, 68, 0, Math.PI * 2);
       ctx.fill();
+
       ctx.strokeStyle = "#F8FAFC";
-      ctx.lineWidth = 7;
-      ctx.strokeRect(24, 22, 464, 468);
-      ctx.strokeRect(168, 22, 176, 200);
-      for (const ty of [82, 118, 154, 190]) {
-        ctx.beginPath();
-        ctx.moveTo(156, ty);
-        ctx.lineTo(168, ty);
-        ctx.moveTo(344, ty);
-        ctx.lineTo(356, ty);
-        ctx.stroke();
-      }
+      ctx.lineWidth = 6;
+      ctx.strokeRect(24, 22, 464, 724);
+      // Half-court dividing line & jump circle
       ctx.beginPath();
-      ctx.arc(256, 222, 72, 0, Math.PI * 2);
+      ctx.moveTo(24, 384);
+      ctx.lineTo(488, 384);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(62, 22);
-      ctx.lineTo(62, 152);
-      ctx.arc(256, 144, 194, Math.PI - 0.04, 0.04, true);
-      ctx.lineTo(450, 22);
+      ctx.arc(256, 384, 68, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // North Key, FT Circle & 3PT Arc
+      ctx.strokeRect(172, 22, 168, 178);
+      ctx.beginPath();
+      ctx.arc(256, 200, 58, 0, Math.PI * 2);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(256, 64, 42, 0, Math.PI);
+      ctx.moveTo(58, 22);
+      ctx.lineTo(58, 134);
+      ctx.arc(256, 134, 198, Math.PI, 0, true);
+      ctx.lineTo(454, 22);
+      ctx.stroke();
+
+      // South Key, FT Circle & 3PT Arc
+      ctx.strokeRect(172, 568, 168, 178);
+      ctx.beginPath();
+      ctx.arc(256, 568, 58, 0, Math.PI * 2);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(256, 490, 74, Math.PI, Math.PI * 2);
+      ctx.moveTo(58, 746);
+      ctx.lineTo(58, 634);
+      ctx.arc(256, 634, 198, Math.PI, 0, false);
+      ctx.lineTo(454, 746);
       ctx.stroke();
     },
     { anisotropy },

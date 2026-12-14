@@ -15,7 +15,7 @@ import {
   JabiliMenuView,
   JabiliWelcomeView,
 } from "@/components/world/world-jabili-menu-views";
-import { StoreModalShell } from "@/components/world/world-store-ui";
+import { KioskStepBar, StoreModalShell } from "@/components/world/world-store-ui";
 import {
   computeCartTotal,
   getCatalogByShop,
@@ -34,6 +34,14 @@ export type JabiliModalMode =
   | "jabili-kitchen";
 
 type KioskStep = "welcome" | "menu" | "customize" | "review" | "payment" | "receipt";
+
+const JABILI_STEPS: ReadonlyArray<{ id: KioskStep; label: string }> = [
+  { id: "welcome", label: "Dining" },
+  { id: "menu", label: "Menu" },
+  { id: "review", label: "Order" },
+  { id: "payment", label: "Pay" },
+  { id: "receipt", label: "Claim" },
+];
 
 interface WorldJabiliModalProps {
   mode: JabiliModalMode;
@@ -194,6 +202,16 @@ export function WorldJabiliModal({
         </div>
       </header>
 
+      <KioskStepBar
+        steps={JABILI_STEPS}
+        activeStep={step === "customize" ? "menu" : step}
+        accentClass="bg-[#E31837] text-white"
+        doneClass="bg-[#FFB81C] text-zinc-950"
+        onSelectStep={(nextStep) => {
+          if (nextStep !== "receipt") setStep(nextStep);
+        }}
+      />
+
       {session.pendingOrder && isOrderReady && step !== "receipt" ? (
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-emerald-500/30 bg-emerald-500/12 px-4 py-2">
           <div className="flex items-center gap-2 text-xs font-bold text-emerald-700 dark:text-emerald-400">
@@ -257,6 +275,7 @@ export function WorldJabiliModal({
             setSelectedItem(item);
             setStep("customize");
           }}
+          onQuickAdd={(item) => addEntryToCart({ itemId: item.id, qty: 1 })}
           onClearCart={() => setCart([])}
           onViewOrder={() => setStep("review")}
         />

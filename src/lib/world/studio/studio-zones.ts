@@ -6,6 +6,7 @@ import {
   type SteamPuffSlot,
 } from "@/lib/world/studio/room-types";
 import { buildPantryZone, type ZoneLayoutHelpers } from "@/lib/world/studio/zone-pantry";
+import { buildPlayroomWing } from "@/lib/world/studio/zone-playroom";
 import {
   buildCredenzaAndLoungeZone,
   buildServerRoomZone,
@@ -134,7 +135,7 @@ export function buildStudioZones(
   standupRug.receiveShadow = true;
   parent.add(standupRug);
 
-  // 2. NE Server Room, 3. SW Pantry & Espresso Bar, 4-5. Mid-East Credenza & SE Lounge
+  // 2. NE Server Room, 3. SW Pantry & Espresso Bar, 4-5. Credenza, SE Lounge & Attached East Playroom Wing
   const server = buildServerRoomZone(three, parent, balancedDetailGroup, mats, ctx, anisotropy);
   const pantry = buildPantryZone(three, parent, balancedDetailGroup, mats, ctx);
   const lounge = buildCredenzaAndLoungeZone(
@@ -145,12 +146,18 @@ export function buildStudioZones(
     ctx,
     anisotropy,
   );
+  const playroom = buildPlayroomWing(three, parent, balancedDetailGroup, mats, anisotropy);
 
   return {
     serverLeds: [...server.serverLeds, ...lounge.serverLeds],
     reviewBeacon: server.reviewBeacon,
     steamPool: pantry.steamPool,
-    interactables: [...server.interactables, ...pantry.interactables, ...lounge.interactables],
+    interactables: [
+      ...server.interactables,
+      ...pantry.interactables,
+      ...lounge.interactables,
+      ...playroom.interactables,
+    ],
     spawnSteam: pantry.spawnSteam,
   };
 }

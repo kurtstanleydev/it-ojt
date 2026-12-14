@@ -1,6 +1,8 @@
 "use client";
 
+import { Bot, Users } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { WorldBasketballMultiplayer } from "@/components/world/world-basketball-multiplayer";
 import { BasketballScorebug } from "@/components/world/world-basketball-scorebug";
 import {
   BasketballResultCard,
@@ -34,6 +36,13 @@ import type {
 import { playBasketballSfx } from "@/lib/world/sfx-basketball";
 
 interface WorldBasketballHudProps {
+  currentUserId: string;
+  currentUserName: string;
+  sendWorldEvent: (topic: string, data: Record<string, unknown>) => void;
+  subscribeWorldEvent: (
+    topic: string,
+    handler: (data: Record<string, unknown>) => void,
+  ) => () => void;
   onPoseUpdate: (pose: BasketballLivePose) => void;
   onLaunchShot: (shot: BasketballShotLaunch) => void;
   onCallout: (text: string) => void;
@@ -42,12 +51,17 @@ interface WorldBasketballHudProps {
 }
 
 export function WorldBasketballHud({
+  currentUserId,
+  currentUserName,
+  sendWorldEvent,
+  subscribeWorldEvent,
   onPoseUpdate,
   onLaunchShot,
   onCallout,
   onComplete,
   onExit,
 }: WorldBasketballHudProps) {
+  const [courtMode, setCourtMode] = useState<"solo" | "multiplayer">("solo");
   const simRef = useRef(createBasketballMatchState("kuroko"));
   const camViewRef = useRef<BasketballCamView>("broadcast");
   const keysRef = useRef<Set<string>>(new Set());
@@ -146,6 +160,7 @@ export function WorldBasketballHud({
   }, []);
 
   useEffect(() => {
+    if (courtMode !== "solo") return;
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -215,6 +230,7 @@ export function WorldBasketballHud({
       window.removeEventListener("blur", clearKeys);
     };
   }, [
+    courtMode,
     handleCrossoverOrSteal,
     handleEnterZone,
     handlePrimaryDown,
@@ -226,6 +242,7 @@ export function WorldBasketballHud({
   ]);
 
   useEffect(() => {
+    if (courtMode !== "solo") return;
     simRef.current.rngState = (Date.now() & 0xffffff) >>> 0;
     let rafId = 0;
     let lastMs = performance.now();
@@ -247,14 +264,55 @@ export function WorldBasketballHud({
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [applyOutcome, readMoveInput]);
+  }, [applyOutcome, courtMode, readMoveInput]);
 
   const spec = KUROKO_STYLES[display.styleId];
   const botBall = display.possession === "bot" || display.possession === "check-bot";
 
   return (
     <>
-      <BasketballScorebug
+      <div className="pointer-events-none absolute top-2.5 right-3 left-3 z-40 flex justify-center">
+        <div className="pointer-events-auto inline-flex items-center gap-0.5 rounded-full border border-white/15 bg-[#090D14]/88 p-0.5 shadow-lg backdrop-blur-md">
+          <button
+            type="button"
+            onClick={() => setCourtMode("solo")}
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10px] font-bold transition-colors ${
+              courtMode === "solo"
+                ? "bg-primary text-primary-foreground"
+                : "text-white/70 hover:text-white"
+            }`}
+          >
+            <Bot className="h-3 w-3" aria-hidden="true" />
+            Solo vs Bot
+          </button>
+          <button
+            type="button"
+            onClick={() => setCourtMode("multiplayer")}
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10px] font-bold transition-colors ${
+              courtMode === "multiplayer"
+                ? "bg-primary text-primary-foreground"
+                : "text-white/70 hover:text-white"
+            }`}
+          >
+            <Users className="h-3 w-3" aria-hidden="true" />
+            Multiplayer 1v1–3v3
+          </button>
+        </div>
+      </div>
+
+      {courtMode === "multiplayer" ? (
+        <WorldBasketballMultiplayer
+          currentUserId={currentUserId}
+          currentUserName={currentUserName}
+          sendWorldEvent={sendWorldEvent}
+          subscribeWorldEvent={subscribeWorldEvent}
+          onLaunchShot={onLaunchShot}
+          onCallout={onCallout}
+          onExit={onExit}
+        />
+      ) : (
+        <>
+          <BasketballScorebug
         display={display}
         onCycleStyle={handleCycleStyle}
         onToggleCam={handleToggleCam}
@@ -380,6 +438,8 @@ export function WorldBasketballHud({
           />
         </div>
       ) : null}
+        </>
+      )}
     </>
   );
 }

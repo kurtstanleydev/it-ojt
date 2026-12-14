@@ -114,6 +114,10 @@ import {
   TOWN_NPC_SPECS,
 } from "@/lib/world/npc/town-npc-dialogs";
 import { WorldPathfinder } from "@/lib/world/pathfinding";
+import {
+  applyRemoteMovePayload,
+  reconcilePresenceState,
+} from "@/lib/world/realtime-helpers";
 import { getSkyPalette, resolveSkyPhaseFromHour } from "@/lib/world/sky";
 import { getRimLightParams } from "@/lib/world/three-graphics";
 import {
@@ -191,11 +195,18 @@ describe("world desk tiers & layout", () => {
     expect(computeDeskTier(510, 486)).toBe(4);
   });
 
-  it("provisions at least 4 desks for small cohorts and maps members cleanly", () => {
+  it("provisions at least 8 desks for small cohorts and honors preferredDeskIndex cleanly", () => {
     const solo = buildDeskSlots([makeMember("u1", 100)]);
-    expect(solo).toHaveLength(4);
+    expect(solo).toHaveLength(8);
     expect(solo[0]?.memberId).toBe("u1");
     expect(solo[1]?.memberId).toBeNull();
+
+    const customDesk = buildDeskSlots([
+      { ...makeMember("u1", 100), preferredDeskIndex: 4 },
+      makeMember("u2", 80),
+    ]);
+    expect(customDesk[4]?.memberId).toBe("u1");
+    expect(customDesk[0]?.memberId).toBe("u2");
 
     const fullTeam = buildDeskSlots(
       Array.from({ length: 10 }, (_, idx) => makeMember(`u${idx}`, idx * 50)),
@@ -329,10 +340,17 @@ describe("world Manila sky phases", () => {
     const steppedOut = resolveAvatarMovement(TOWN_CENTER_X, 575 + STUDIO_OY, 0, 35, colliders);
     expect(steppedOut.y).toBe(610 + STUDIO_OY);
 
-    // All 4 town landmarks and utility zones exist in WORLD_ZONES
+    // East Studio archway (y: 340..465) lets players walk directly into the attached Playroom Wing!
+    const intoPlayroom = resolveAvatarMovement(2090, 400, 60, 0, colliders);
+    expect(intoPlayroom.x).toBe(2150);
+    expect(getGroundElevation(2200, 400)).toBe(OFFICE_FLOOR_Y);
+
+    // All town landmarks, Playroom game tables, and utility zones exist in WORLD_ZONES
     const ids = new Set(WORLD_ZONES.map((z) => z.id));
     expect(ids.has("whiteboard")).toBe(true);
     expect(ids.has("mailbox")).toBe(true);
+    expect(ids.has("playroom-uno")).toBe(true);
+    expect(ids.has("playroom-ttt")).toBe(true);
     expect(ids.has("gym")).toBe(true);
     expect(ids.has("jabili")).toBe(true);
     expect(ids.has("starsbak")).toBe(true);
@@ -372,8 +390,9 @@ describe("world Manila sky phases", () => {
       2.0,
     );
 
-    // Spawn point & all 12 interactive stations (9 workout machines + seat + counter + exit) must be collision-free!
-    expect(stations).toHaveLength(12);
+    // Spawn point & all 13 interactive stations (9 workouts + Boxing Ring + seat + counter + exit) must be collision-free!
+    expect(stations).toHaveLength(13);
+    expect(stations.some((s) => s.id === "gym-boxing-ring")).toBe(true);
     const workoutStations = stations.filter((s) => s.kind === "workout");
     expect(workoutStations).toHaveLength(GYM_MINIGAME_LIST.length);
     expect(stations.some((s) => s.label === "Barbell Bench Press")).toBe(true);
@@ -876,7 +895,7 @@ describe("world Manila sky phases", () => {
   it("organizes the 7-OJT studio symmetrically with clear entrance, cross-aisle, north promenade, and lounge paths", () => {
     const sevenTeam = Array.from({ length: 7 }, (_, i) => makeMember(`ojt${i + 1}`, (i + 1) * 60));
     const desks = buildDeskSlots(sevenTeam);
-    expect(desks).toHaveLength(7);
+    expect(desks).toHaveLength(8);
 
     // North Engineering Row (3 desks) & Front Twin Pods (2 West + 2 East) are bilaterally symmetric around studio axis
     const studioAxisX = 876 + STUDIO_OX;
@@ -1226,7 +1245,8 @@ describe("world Manila sky phases", () => {
     // 5. Newly added static prop hitboxes block clipping cleanly across the whole map
     const grid = buildWorldHitboxGrid(buildDeskSlots([makeMember("u1", 120)]));
     expect(grid.overlapsCircle(CAMPFIRE_POS.x - 90, CAMPFIRE_POS.y - 78, 4)).toBe(true); // Campfire lantern post
-    expect(grid.overlapsCircle(BASKETBALL_COURT_POS.x - 147, BASKETBALL_COURT_POS.y - 134, 4)).toBe(true); // Floodlight pole
+    expect(grid.overlapsCircle(BASKETBALL_COURT_POS.x - 162, BASKETBALL_COURT_POS.y - 174, 4)).toBe(true); // NW Floodlight pole
+    expect(grid.overlapsCircle(BASKETBALL_COURT_POS.x, BASKETBALL_COURT_POS.y + 278, 4)).toBe(true); // South Championship Hoop
     expect(grid.overlapsCircle(822, 980, 4)).toBe(true); // Roadside fire hydrant
     expect(grid.overlapsCircle(620, 200, 6)).toBe(true); // Scenic NW campus grove tree
     expect(grid.overlapsCircle(2580, 200, 6)).toBe(true); // Scenic NE campus grove tree
@@ -1328,5 +1348,106 @@ describe("world Manila sky phases", () => {
       nowMs: 1200,
     });
     expect(chop.decelPop).toBe(true);
+  });
+
+  it("syncs remote player jumps, shop interiors, and vehicles cleanly via realtime helpers", () => {
+    const remoteMap = new Map();
+    const { onlineIds, joinedIds } = reconcilePresenceState({
+      state: {
+        "user-2": [
+          {
+            userId: "user-2",
+            fullName: "Juan Dela Cruz",
+            firstName: "Juan",
+            x: 1200,
+            y: 900,
+            facing: "down",
+          },
+        ],
+      },
+      currentUserId: "user-1",
+      remoteMap,
+      memberById: new Map(),
+      onActivity: () => {},
+    });
+    expect(onlineIds).toContain("user-2");
+    expect(joinedIds).toEqual(["user-2"]);
+
+    const peer = remoteMap.get("user-2")!;
+    const jumpRes = applyRemoteMovePayload(
+      peer,
+      {
+        x: 1220,
+        y: 910,
+        facing: "right",
+        yaw: 1.57,
+        jumpSeq: 1,
+        jumpVy: 5.6,
+        isSprinting: true,
+        sittingAtDeskUserId: null,
+        sittingSpot: null,
+      },
+      1000,
+    );
+    expect(jumpRes.triggeredJump).toBe(true);
+    expect(peer.jumpVy).toBe(5.6);
+    expect(peer.jumpSeq).toBe(1);
+    expect(peer.isSprinting).toBe(true);
+
+    // Duplicate jumpSeq should not double-trigger jump
+    const dupRes = applyRemoteMovePayload(
+      peer,
+      {
+        x: 1240,
+        y: 910,
+        facing: "right",
+        jumpSeq: 1,
+        sittingAtDeskUserId: null,
+        sittingSpot: null,
+      },
+      1080,
+    );
+    expect(dupRes.triggeredJump).toBe(false);
+
+    // Entering a shop snaps interior coordinates and updates activeShopId
+    applyRemoteMovePayload(
+      peer,
+      {
+        x: 1240,
+        y: 910,
+        facing: "up",
+        activeShopId: "gym",
+        interiorX: 1.2,
+        interiorZ: 4.5,
+        interiorSeated: false,
+        sittingAtDeskUserId: null,
+        sittingSpot: null,
+      },
+      1200,
+    );
+    expect(peer.activeShopId).toBe("gym");
+    expect(peer.interiorX).toBe(1.2);
+    expect(peer.interiorZ).toBe(4.5);
+
+    // Exiting shop & mounting motorcycle syncs vehicle state
+    applyRemoteMovePayload(
+      peer,
+      {
+        x: 1600,
+        y: 900,
+        facing: "right",
+        activeShopId: null,
+        vehicleKind: "motorcycle-sport",
+        vehicleModel: "sportsbike",
+        vehicleLean: 0.25,
+        vehicleSpeedNorm: 0.8,
+        sittingAtDeskUserId: null,
+        sittingSpot: null,
+      },
+      1400,
+    );
+    expect(peer.activeShopId).toBeNull();
+    expect(peer.vehicleKind).toBe("motorcycle-sport");
+    expect(peer.vehicleModel).toBe("sportsbike");
   });
 });

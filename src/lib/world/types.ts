@@ -1,4 +1,16 @@
 import type { NotificationsPayload } from "@/lib/notifications/notification-helpers";
+import type {
+  SavedWorldAccessory,
+  SavedWorldBodyBuild,
+  SavedWorldChinStyle,
+  SavedWorldEyewear,
+  SavedWorldGender,
+  SavedWorldHairStyle,
+  SavedWorldHeight,
+  SavedWorldMobility,
+  SavedWorldOutfit,
+  SavedWorldPosture,
+} from "@/lib/preferences/constants";
 import type { DailyLogStatus, ProfileRole } from "@/types/database.types";
 
 export type WorldSkyMood = "live" | "dawn" | "day" | "uwian" | "night";
@@ -64,7 +76,8 @@ export type StoreStationActionId =
   | "starsbak-pickup"
   | "starsbak-pastry"
   | "starsbak-condiment"
-  | "starsbak-merch";
+  | "starsbak-merch"
+  | "gym-boxing-ring";
 
 export type StoreCarryKind =
   | "jabili-tray"
@@ -135,15 +148,7 @@ export type WorldEmoteId =
   | "dance"
   | "stretch";
 
-export type WorldAccessoryId =
-  | "none"
-  | "headphones"
-  | "cap"
-  | "glasses"
-  | "sunhat"
-  | "beanie"
-  | "sprout"
-  | "crown";
+export type WorldAccessoryId = SavedWorldAccessory;
 
 export type WorldShopZoneId = "gym" | "starsbak" | "jabili" | "seven-evelyn";
 
@@ -166,6 +171,8 @@ export type WorldZoneId =
   | "fountain"
   | "jeepney-stop"
   | "basketball-court"
+  | "playroom-uno"
+  | "playroom-ttt"
   | WorldShopZoneId;
 
 export interface WorldMemberSnapshot {
@@ -187,6 +194,8 @@ export interface WorldMemberSnapshot {
   todayRenderedHours: number;
   todaySummary: string;
   loggedDaysCount: number;
+  preferredDeskIndex?: number | null;
+  worldStyle?: WorldAvatarStyle | null;
 }
 
 export interface WorldPolaroidItem {
@@ -233,6 +242,8 @@ export interface WorldInitialData {
   currentUserId: string;
   isAdmin: boolean;
   initialWorldStyle: WorldAvatarStyle | null;
+  initialDeskIndex: number | null;
+  worldOnboardedAt: string | null;
   members: WorldMemberSnapshot[];
   polaroids: WorldPolaroidItem[];
   corkboardPosts: WorldCorkboardPost[];
@@ -249,10 +260,34 @@ export interface WorldActivityEntry {
   timestampMs: number;
 }
 
+export type WorldVehicleRideKind =
+  | "motorcycle-scooter"
+  | "motorcycle-sport"
+  | "jeepney-passenger";
+
+export type WorldMotorcycleModelId =
+  | "pcx"
+  | "aerox"
+  | "click160"
+  | "nmax"
+  | "sportsbike";
+
 export interface WorldAvatarStyle {
   shirtColor: string;
   skinColor: string;
   accessory: WorldAccessoryId;
+  pantsColor?: string;
+  hairColor?: string;
+  hairStyle?: SavedWorldHairStyle;
+  bodyBuild?: SavedWorldBodyBuild;
+  heightPreset?: SavedWorldHeight;
+  posture?: SavedWorldPosture;
+  chinStyle?: SavedWorldChinStyle;
+  genderStyle?: SavedWorldGender;
+  outfitStyle?: SavedWorldOutfit;
+  mobility?: SavedWorldMobility;
+  eyewear?: SavedWorldEyewear;
+  hideBackpack?: boolean;
 }
 
 export interface WorldAvatarState {
@@ -264,12 +299,28 @@ export interface WorldAvatarState {
   y: number;
   targetX: number;
   targetY: number;
+  vx: number;
+  vy: number;
+  lastNetMs: number;
   facing: "left" | "right" | "up" | "down";
   yaw: number;
+  targetYaw: number;
   jumpY: number;
   jumpVy: number;
+  jumpSeq: number;
+  landingSquash: number;
   sittingAtDeskUserId: string | null;
   sittingSpot: "lounge" | "campfire" | null;
+  activeShopId: WorldShopZoneId | null;
+  interiorX: number;
+  interiorZ: number;
+  targetInteriorX: number;
+  targetInteriorZ: number;
+  interiorSeated: boolean;
+  vehicleKind: WorldVehicleRideKind | null;
+  vehicleModel: WorldMotorcycleModelId | null;
+  vehicleLean: number;
+  vehicleSpeedNorm: number;
   chatText: string | null;
   chatExpiresAt: number;
   emote: WorldEmoteId | null;
@@ -359,5 +410,7 @@ export type WorldActivePanel =
   | { kind: "campfire" }
   | { kind: "fountain" }
   | { kind: "jeepney-stop" }
+  | { kind: "playroom-uno" }
+  | { kind: "playroom-ttt" }
   | { kind: WorldShopZoneId }
   | null;

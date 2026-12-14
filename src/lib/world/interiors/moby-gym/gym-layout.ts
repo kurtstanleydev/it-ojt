@@ -48,7 +48,8 @@ export function buildMobyGymLayoutData(): {
     aabbFromCenter(6.55, -4.55, 2.4, 0.56),
     circleHitbox(8.55, -4.65, 0.38),
     circleHitbox(4.05, -6.15, 0.36),
-    // East Boxing Bag, 3 Treadmills, Assault Air Bike & Concept2 Rower
+    // East Boxing Ring (center 4.35, -0.75), Boxing Bag, 3 Treadmills, Air Bike & Rower
+    aabbFromCenter(4.35, -0.75, 2.75, 2.75),
     circleHitbox(7.85, -1.75, 0.34),
     aabbFromRect(6.55, -0.58, 2.35, 3.86),
     aabbFromCenter(7.65, 4.65, 1.35, 0.72),
@@ -116,6 +117,20 @@ export function buildMobyGymLayoutData(): {
       actionYaw: -Math.PI * 0.5,
       unseatX: -4.95,
       unseatZ: 1.55,
+    },
+    {
+      id: "gym-boxing-ring",
+      kind: "experience",
+      experienceAction: "gym-boxing-ring",
+      label: "Championship Boxing Ring",
+      hint: "1v1 PvP or vs Bot",
+      interactX: 2.35,
+      interactZ: -0.75,
+      actionX: 3.7,
+      actionZ: -0.75,
+      actionYaw: Math.PI * 0.5,
+      unseatX: 2.35,
+      unseatZ: -0.75,
     },
     {
       id: "gym-boxing-bag",

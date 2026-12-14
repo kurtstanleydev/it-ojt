@@ -1,370 +1,343 @@
 "use client";
 
+import { Check, Shuffle } from "lucide-react";
+import { useState } from "react";
+import { WorldAvatarPreview3D } from "@/components/world/world-avatar-preview-3d";
 import {
-  Check,
-  Crown,
-  Glasses,
-  HardHat,
-  Headphones,
-  Shuffle,
-  Snowflake,
-  Sprout,
-  Sun,
-  User,
-} from "lucide-react";
-import type { WorldAccessoryId, WorldAvatarStyle } from "@/lib/world/types";
+  ACCESSORY_OPTIONS,
+  AVATAR_HAIR_SWATCHES,
+  AVATAR_PANTS_SWATCHES,
+  AVATAR_QUICK_PRESETS,
+  AVATAR_SHIRT_SWATCHES,
+  AVATAR_SKIN_SWATCHES,
+  BODY_BUILD_OPTIONS,
+  CHIN_OPTIONS,
+  EYEWEAR_OPTIONS,
+  GENDER_OPTIONS,
+  HAIR_STYLE_OPTIONS,
+  HEIGHT_OPTIONS,
+  MOBILITY_OPTIONS,
+  OUTFIT_OPTIONS,
+  POSTURE_OPTIONS,
+  resolveAvatarStyle,
+} from "@/lib/world/avatar/avatar-style-catalog";
+import type { WorldAvatarStyle } from "@/lib/world/types";
 import { cn } from "@/lib/utils";
 
-const SKIN_SWATCHES: ReadonlyArray<{ hex: string; name: string }> = [
-  { hex: "#FBE3D3", name: "Porcelain" },
-  { hex: "#F5D0B5", name: "Warm Sand" },
-  { hex: "#DDA982", name: "Honey" },
-  { hex: "#9E6B47", name: "Chestnut" },
+type StyleSubTab = "body" | "face" | "hair" | "fit";
+
+const SUB_TABS: ReadonlyArray<{ id: StyleSubTab; label: string }> = [
+  { id: "body", label: "Body" },
+  { id: "face", label: "Face" },
+  { id: "hair", label: "Hair" },
+  { id: "fit", label: "Fit" },
 ];
 
-const SHIRT_SWATCHES: ReadonlyArray<{ hex: string; name: string }> = [
-  { hex: "#5B8DEF", name: "Cobalt" },
-  { hex: "#47B881", name: "Mint" },
-  { hex: "#F59E56", name: "Apricot" },
-  { hex: "#9F7AEA", name: "Lavender" },
-  { hex: "#EC6B99", name: "Rose" },
-  { hex: "#38B2AC", name: "Teal" },
-  { hex: "#E96B56", name: "Coral" },
-  { hex: "#F2C94C", name: "Sunflower" },
-  { hex: "#5E8B7E", name: "Sage" },
-  { hex: "#334155", name: "Slate" },
-];
-
-const ACCESSORIES: ReadonlyArray<{
-  id: WorldAccessoryId;
+function SwatchGrid({
+  label,
+  swatches,
+  value,
+  darkCheck = false,
+  onSelect,
+}: {
   label: string;
-  icon: typeof User;
-}> = [
-  { id: "none", label: "Classic Hair", icon: User },
-  { id: "headphones", label: "Headphones", icon: Headphones },
-  { id: "cap", label: "Baseball Cap", icon: HardHat },
-  { id: "glasses", label: "Glasses", icon: Glasses },
-  { id: "sunhat", label: "Sun Hat", icon: Sun },
-  { id: "beanie", label: "Knit Beanie", icon: Snowflake },
-  { id: "sprout", label: "Leaf Sprout", icon: Sprout },
-  { id: "crown", label: "486h Crown", icon: Crown },
-];
-
-function AvatarStylePreview({ style }: { style: WorldAvatarStyle }) {
-  const showHair =
-    style.accessory === "none" ||
-    style.accessory === "glasses" ||
-    style.accessory === "sprout" ||
-    style.accessory === "crown" ||
-    style.accessory === "headphones";
-
+  swatches: ReadonlyArray<{ hex: string; name: string }>;
+  value: string;
+  darkCheck?: boolean;
+  onSelect: (hex: string) => void;
+}) {
   return (
-    <svg
-      viewBox="0 0 88 88"
-      className="h-14 w-14 shrink-0 overflow-visible"
-      aria-hidden="true"
-    >
-      {/* Sweater body */}
-      <path
-        d="M20 84 C20 66, 30 58, 44 58 C58 58, 68 66, 68 84 Z"
-        fill={style.shirtColor}
-      />
-      {/* White collar */}
-      <ellipse cx="44" cy="60" rx="10" ry="3.5" fill="#FFFDF7" />
-      {/* Blue OJT lanyard */}
-      <path
-        d="M36 60 L44 74 L52 60"
-        fill="none"
-        stroke="#2563EB"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect x="40" y="72" width="8" height="10" rx="1.5" fill="#FFFFFF" />
-      <rect x="41.5" y="74" width="5" height="3.5" rx="0.8" fill="#38BDF8" />
+    <section className="space-y-1.5">
+      <p className="px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+        {label}
+      </p>
+      <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-8">
+        {swatches.map(({ hex, name }) => {
+          const selected = value.toLowerCase() === hex.toLowerCase();
+          return (
+            <button
+              key={hex}
+              type="button"
+              aria-label={`${label}: ${name}`}
+              aria-pressed={selected}
+              title={name}
+              onClick={() => onSelect(hex)}
+              style={{ backgroundColor: hex }}
+              className={cn(
+                "flex h-8 items-center justify-center rounded-lg border transition-transform duration-150 active:scale-[0.94]",
+                selected
+                  ? "border-foreground ring-2 ring-foreground/30 ring-offset-1 ring-offset-surface"
+                  : "border-black/15 opacity-90 hover:opacity-100",
+              )}
+            >
+              {selected ? (
+                <Check
+                  className={cn(
+                    "h-3.5 w-3.5",
+                    darkCheck
+                      ? "text-zinc-900 drop-shadow-[0_1px_1px_rgba(255,255,255,0.75)]"
+                      : "text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]",
+                  )}
+                  strokeWidth={2.7}
+                  aria-hidden="true"
+                />
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
-      {/* Ears */}
-      <circle cx="24" cy="43" r="4.5" fill={style.skinColor} />
-      <circle cx="64" cy="43" r="4.5" fill={style.skinColor} />
-
-      {/* Head */}
-      <circle cx="44" cy="42" r="20" fill={style.skinColor} />
-
-      {/* Hair crown & bangs */}
-      {showHair ? (
-        <g fill="#3B2F2F">
-          <path d="M24 39 C24 24, 33 19, 44 19 C55 19, 64 24, 64 39 C61 31, 55 28, 44 28 C33 28, 27 31, 24 39 Z" />
-          <ellipse cx="34" cy="29" rx="5.5" ry="3.5" />
-          <ellipse cx="44" cy="28" rx="6" ry="3.8" />
-          <ellipse cx="54" cy="29" rx="5.5" ry="3.5" />
-        </g>
-      ) : null}
-
-      {/* Eyes, blush & smile */}
-      <circle cx="37" cy="43" r="2.7" fill="#1E1B18" />
-      <circle cx="51" cy="43" r="2.7" fill="#1E1B18" />
-      <circle cx="36.2" cy="42.1" r="0.9" fill="#FFFFFF" />
-      <circle cx="50.2" cy="42.1" r="0.9" fill="#FFFFFF" />
-      <ellipse cx="32" cy="47.5" rx="3.2" ry="1.8" fill="#FB92A8" opacity="0.65" />
-      <ellipse cx="56" cy="47.5" rx="3.2" ry="1.8" fill="#FB92A8" opacity="0.65" />
-      <path
-        d="M40.5 49 Q44 52 47.5 49"
-        fill="none"
-        stroke="#3B2F2F"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-      />
-
-      {/* Accessories matched to three-avatar.ts */}
-      {style.accessory === "headphones" ? (
-        <g>
-          <path
-            d="M22 41 C22 21, 66 21, 66 41"
-            fill="none"
-            stroke="#1E293B"
-            strokeWidth="4.2"
-            strokeLinecap="round"
-          />
-          <rect x="17.5" y="36" width="6.5" height="13" rx="3" fill="#60A5FA" stroke="#334155" strokeWidth="1.5" />
-          <rect x="64" y="36" width="6.5" height="13" rx="3" fill="#60A5FA" stroke="#334155" strokeWidth="1.5" />
-          <path d="M21 48 Q28 53 35 52" fill="none" stroke="#1E293B" strokeWidth="1.8" strokeLinecap="round" />
-        </g>
-      ) : null}
-
-      {style.accessory === "cap" ? (
-        <g>
-          <path d="M23 36 C23 20, 65 20, 65 36 Z" fill="#3B82F6" />
-          <circle cx="44" cy="20" r="2.4" fill="#FFFDF7" />
-          <rect x="39" y="25" width="10" height="5.5" rx="1.2" fill="#FFFDF7" />
-          <path d="M22 35 Q44 41 66 35 Q44 31 22 35 Z" fill="#1D4ED8" />
-        </g>
-      ) : null}
-
-      {style.accessory === "glasses" ? (
-        <g>
-          <circle cx="37" cy="43" r="5.6" fill="#E0F2FE" fillOpacity="0.35" stroke="#292524" strokeWidth="1.8" />
-          <circle cx="51" cy="43" r="5.6" fill="#E0F2FE" fillOpacity="0.35" stroke="#292524" strokeWidth="1.8" />
-          <line x1="42.6" y1="43" x2="45.4" y2="43" stroke="#292524" strokeWidth="1.8" />
-        </g>
-      ) : null}
-
-      {style.accessory === "sunhat" ? (
-        <g>
-          <ellipse cx="44" cy="31" rx="28" ry="6" fill="#F3D28B" stroke="#E5BA68" strokeWidth="1.4" />
-          <path d="M28 30 L31 18 C36 16, 52 16, 57 18 L60 30 Z" fill="#F3D28B" />
-          <rect x="29" y="25.5" width="30" height="4.2" rx="1.5" fill="#FB7185" />
-          <circle cx="58.5" cy="27.5" r="2.6" fill="#FB7185" />
-        </g>
-      ) : null}
-
-      {style.accessory === "beanie" ? (
-        <g>
-          <circle cx="44" cy="14.5" r="5.2" fill="#FFFDF7" />
-          <path d="M23 35 C23 18, 65 18, 65 35 Z" fill="#E07A5F" />
-          <rect x="22" y="30" width="44" height="6.5" rx="3.2" fill="#F2CC8F" />
-        </g>
-      ) : null}
-
-      {style.accessory === "sprout" ? (
-        <g>
-          <line x1="44" y1="21" x2="44" y2="10" stroke="#16A34A" strokeWidth="2.6" strokeLinecap="round" />
-          <ellipse cx="37" cy="11" rx="7" ry="3.4" transform="rotate(-24 37 11)" fill="#4ADE80" />
-          <ellipse cx="51" cy="11" rx="7" ry="3.4" transform="rotate(24 51 11)" fill="#4ADE80" />
-          <circle cx="44" cy="9.5" r="2.2" fill="#FEF08A" />
-        </g>
-      ) : null}
-
-      {style.accessory === "crown" ? (
-        <g>
-          <path d="M32 23 C34 15, 54 15, 56 23 Z" fill="#BE123C" />
-          <path d="M30 25 L32 14 L39 20 L44 12 L49 20 L56 14 L58 25 Z" fill="#FACC15" stroke="#EAB308" strokeWidth="1" />
-          <circle cx="36" cy="21.5" r="1.7" fill="#FB7185" />
-          <circle cx="44" cy="20.5" r="1.9" fill="#38BDF8" />
-          <circle cx="52" cy="21.5" r="1.7" fill="#34D399" />
-        </g>
-      ) : null}
-    </svg>
+function OptionChips<T extends string>({
+  label,
+  options,
+  value,
+  cols = 2,
+  onSelect,
+}: {
+  label: string;
+  options: ReadonlyArray<{ id: T; label: string }>;
+  value: T;
+  cols?: 2 | 3;
+  onSelect: (id: T) => void;
+}) {
+  return (
+    <section className="space-y-1.5">
+      <p className="px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+        {label}
+      </p>
+      <div className={cn("grid gap-1.5", cols === 3 ? "grid-cols-3" : "grid-cols-2")}>
+        {options.map((opt) => {
+          const selected = value === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => onSelect(opt.id)}
+              className={cn(
+                "flex h-8 items-center justify-between gap-1.5 rounded-lg border px-2.5 text-left text-[11.5px] font-medium transition-colors active:scale-[0.97]",
+                selected
+                  ? "border-primary bg-primary/12 text-primary"
+                  : "border-border bg-canvas text-foreground hover:bg-subtle",
+              )}
+            >
+              <span className="truncate">{opt.label}</span>
+              {selected ? <Check className="h-3 w-3 shrink-0" aria-hidden="true" /> : null}
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
 interface WorldMenuStyleTabProps {
   selfStyle: WorldAvatarStyle;
   onChangeStyle: (next: WorldAvatarStyle) => void;
+  previewHeightClass?: string;
 }
 
 export function WorldMenuStyleTab({
   selfStyle,
   onChangeStyle,
+  previewHeightClass = "h-40",
 }: WorldMenuStyleTabProps) {
-  const activeAccessory =
-    ACCESSORIES.find((a) => a.id === selfStyle.accessory) ?? ACCESSORIES[0]!;
-  const activeShirt =
-    SHIRT_SWATCHES.find((s) => s.hex.toLowerCase() === selfStyle.shirtColor.toLowerCase())
-      ?.name ?? "Custom";
+  const [subTab, setSubTab] = useState<StyleSubTab>("body");
+  const resolved = resolveAvatarStyle(selfStyle);
+
+  function patchStyle(patch: Partial<WorldAvatarStyle>) {
+    onChangeStyle({ ...resolved, ...patch });
+  }
 
   function handleRandomize() {
-    const nextSkin =
-      SKIN_SWATCHES[Math.floor(Math.random() * SKIN_SWATCHES.length)]!.hex;
-    const nextShirt =
-      SHIRT_SWATCHES[Math.floor(Math.random() * SHIRT_SWATCHES.length)]!.hex;
-    const nextAccessory =
-      ACCESSORIES[Math.floor(Math.random() * ACCESSORIES.length)]!.id;
+    const pick = <T,>(arr: readonly T[]): T =>
+      arr[Math.floor(Math.random() * arr.length)]!;
     onChangeStyle({
-      skinColor: nextSkin,
-      shirtColor: nextShirt,
-      accessory: nextAccessory,
+      skinColor: pick(AVATAR_SKIN_SWATCHES).hex,
+      shirtColor: pick(AVATAR_SHIRT_SWATCHES).hex,
+      pantsColor: pick(AVATAR_PANTS_SWATCHES).hex,
+      hairColor: pick(AVATAR_HAIR_SWATCHES).hex,
+      hairStyle: pick(HAIR_STYLE_OPTIONS).id,
+      bodyBuild: pick(BODY_BUILD_OPTIONS).id,
+      heightPreset: pick(HEIGHT_OPTIONS).id,
+      posture: pick(POSTURE_OPTIONS).id,
+      chinStyle: pick(CHIN_OPTIONS).id,
+      genderStyle: pick(GENDER_OPTIONS).id,
+      outfitStyle: pick(OUTFIT_OPTIONS).id,
+      mobility: Math.random() < 0.2 ? "wheelchair" : "standing",
+      eyewear: pick(EYEWEAR_OPTIONS).id,
+      accessory: pick(ACCESSORY_OPTIONS).id,
+      hideBackpack: Math.random() < 0.35,
     });
   }
 
   return (
-    <div className="space-y-4">
-      {/* Live Avatar Preview Card */}
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-canvas p-2.5">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/70 bg-subtle/70">
-            <AvatarStylePreview style={selfStyle} />
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-foreground">
-              {activeAccessory.label}
-            </p>
-            <p className="mt-0.5 flex items-center gap-1.5 font-mono text-[10.5px] text-muted-foreground">
-              <span
-                className="h-2.5 w-2.5 rounded-full border border-black/15"
-                style={{ backgroundColor: selfStyle.shirtColor }}
-              />
-              <span className="truncate">{activeShirt}</span>
-            </p>
-          </div>
-        </div>
+    <div className="space-y-3">
+      {/* Live Interactive 3D Avatar Turntable + Quick Presets */}
+      <WorldAvatarPreview3D style={resolved} heightClass={previewHeightClass} />
 
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
         <button
           type="button"
           onClick={handleRandomize}
-          aria-label="Randomize look"
-          title="Randomize look"
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 font-mono text-[11px] font-medium text-foreground transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.96] motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2.5 font-mono text-[10.5px] font-semibold text-primary active:scale-95"
         >
-          <Shuffle className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-          <span>Shuffle</span>
+          <Shuffle className="h-3 w-3" aria-hidden="true" />
+          Shuffle
         </button>
+        {AVATAR_QUICK_PRESETS.map((preset) => (
+          <button
+            key={preset.id}
+            type="button"
+            onClick={() => patchStyle(preset.style)}
+            className="inline-flex h-7 shrink-0 items-center rounded-full border border-border bg-canvas px-2.5 font-mono text-[10.5px] font-medium text-foreground hover:bg-subtle active:scale-95"
+          >
+            {preset.label}
+          </button>
+        ))}
       </div>
 
-      {/* Skin Tone */}
-      <section className="space-y-2">
-        <p className="px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Skin Tone
-        </p>
-        <div className="grid grid-cols-4 gap-2">
-          {SKIN_SWATCHES.map(({ hex, name }) => {
-            const selected =
-              selfStyle.skinColor.toLowerCase() === hex.toLowerCase();
-            return (
-              <button
-                key={hex}
-                type="button"
-                aria-label={`Skin tone: ${name}`}
-                aria-pressed={selected}
-                title={name}
-                onClick={() => onChangeStyle({ ...selfStyle, skinColor: hex })}
-                style={{ backgroundColor: hex }}
-                className={cn(
-                  "flex h-9 items-center justify-center rounded-lg border transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  selected
-                    ? "border-foreground ring-2 ring-foreground/25 ring-offset-2 ring-offset-surface"
-                    : "border-black/15 opacity-90 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-100",
-                )}
-              >
-                {selected ? (
-                  <Check
-                    className="h-3.5 w-3.5 text-zinc-900 drop-shadow-[0_1px_1px_rgba(255,255,255,0.65)]"
-                    strokeWidth={2.5}
-                    aria-hidden="true"
-                  />
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
-      </section>
+      {/* Category Sub-Tabs */}
+      <div className="grid grid-cols-4 gap-1 rounded-lg bg-subtle/80 p-1">
+        {SUB_TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setSubTab(t.id)}
+            className={cn(
+              "h-7 rounded-md font-mono text-[11px] font-semibold transition-colors",
+              subTab === t.id
+                ? "seg-active text-foreground"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
 
-      {/* Cozy Sweater */}
-      <section className="space-y-2">
-        <p className="px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Sweater
-        </p>
-        <div className="grid grid-cols-5 gap-2">
-          {SHIRT_SWATCHES.map(({ hex, name }) => {
-            const selected =
-              selfStyle.shirtColor.toLowerCase() === hex.toLowerCase();
-            return (
-              <button
-                key={hex}
-                type="button"
-                aria-label={`Sweater color: ${name}`}
-                aria-pressed={selected}
-                title={name}
-                onClick={() => onChangeStyle({ ...selfStyle, shirtColor: hex })}
-                style={{ backgroundColor: hex }}
-                className={cn(
-                  "flex h-9 items-center justify-center rounded-lg border border-black/10 transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  selected
-                    ? "ring-2 ring-foreground ring-offset-2 ring-offset-surface"
-                    : "opacity-85 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-100",
-                )}
-              >
-                {selected ? (
-                  <Check
-                    className="h-3.5 w-3.5 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
-                    strokeWidth={2.6}
-                    aria-hidden="true"
-                  />
-                ) : null}
-              </button>
-            );
-          })}
+      {subTab === "body" ? (
+        <div className="space-y-3">
+          <SwatchGrid
+            label="Skin Tone"
+            swatches={AVATAR_SKIN_SWATCHES}
+            value={resolved.skinColor}
+            onSelect={(skinColor) => patchStyle({ skinColor })}
+          />
+          <OptionChips
+            label="Body Build"
+            options={BODY_BUILD_OPTIONS}
+            value={resolved.bodyBuild}
+            onSelect={(bodyBuild) => patchStyle({ bodyBuild })}
+          />
+          <OptionChips
+            label="Height"
+            options={HEIGHT_OPTIONS}
+            value={resolved.heightPreset}
+            cols={3}
+            onSelect={(heightPreset) => patchStyle({ heightPreset })}
+          />
+          <OptionChips
+            label="Posture"
+            options={POSTURE_OPTIONS}
+            value={resolved.posture}
+            cols={3}
+            onSelect={(posture) => patchStyle({ posture })}
+          />
+          <OptionChips
+            label="Mobility"
+            options={MOBILITY_OPTIONS}
+            value={resolved.mobility}
+            onSelect={(mobility) => patchStyle({ mobility })}
+          />
         </div>
-      </section>
+      ) : null}
 
-      {/* 3D Hat & Accessory */}
-      <section className="space-y-2">
-        <p className="px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Hat &amp; Accessory
-        </p>
-        <div className="grid grid-cols-2 gap-1.5">
-          {ACCESSORIES.map(({ id, label, icon: Icon }) => {
-            const selected = selfStyle.accessory === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => onChangeStyle({ ...selfStyle, accessory: id })}
-                className={cn(
-                  "flex h-9 items-center justify-between gap-2 rounded-lg border px-2.5 text-left text-xs font-medium transition-[transform,background-color,border-color,color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  selected
-                    ? "border-primary bg-primary/12 text-primary"
-                    : "border-border bg-canvas text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle",
-                )}
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <Icon
-                    className={cn(
-                      "h-3.5 w-3.5 shrink-0",
-                      selected ? "text-primary" : "text-muted-foreground",
-                    )}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{label}</span>
-                </span>
-                {selected ? (
-                  <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
-                ) : null}
-              </button>
-            );
-          })}
+      {subTab === "face" ? (
+        <div className="space-y-3">
+          <OptionChips
+            label="Style / Expression"
+            options={GENDER_OPTIONS}
+            value={resolved.genderStyle}
+            cols={3}
+            onSelect={(genderStyle) => patchStyle({ genderStyle })}
+          />
+          <OptionChips
+            label="Jaw & Chin Shape"
+            options={CHIN_OPTIONS}
+            value={resolved.chinStyle}
+            onSelect={(chinStyle) => patchStyle({ chinStyle })}
+          />
+          <OptionChips
+            label="Eyewear"
+            options={EYEWEAR_OPTIONS}
+            value={resolved.eyewear}
+            cols={3}
+            onSelect={(eyewear) => patchStyle({ eyewear })}
+          />
         </div>
-      </section>
+      ) : null}
+
+      {subTab === "hair" ? (
+        <div className="space-y-3">
+          <OptionChips
+            label="Hairstyle"
+            options={HAIR_STYLE_OPTIONS}
+            value={resolved.hairStyle}
+            cols={3}
+            onSelect={(hairStyle) => patchStyle({ hairStyle })}
+          />
+          <SwatchGrid
+            label="Hair Color"
+            swatches={AVATAR_HAIR_SWATCHES}
+            value={resolved.hairColor}
+            onSelect={(hairColor) => patchStyle({ hairColor })}
+          />
+        </div>
+      ) : null}
+
+      {subTab === "fit" ? (
+        <div className="space-y-3">
+          <OptionChips
+            label="Outfit Top"
+            options={OUTFIT_OPTIONS}
+            value={resolved.outfitStyle}
+            cols={3}
+            onSelect={(outfitStyle) => patchStyle({ outfitStyle })}
+          />
+          <SwatchGrid
+            label="Top Color"
+            swatches={AVATAR_SHIRT_SWATCHES}
+            value={resolved.shirtColor}
+            onSelect={(shirtColor) => patchStyle({ shirtColor })}
+          />
+          <SwatchGrid
+            label="Pants / Skirt Color"
+            swatches={AVATAR_PANTS_SWATCHES}
+            value={resolved.pantsColor}
+            onSelect={(pantsColor) => patchStyle({ pantsColor })}
+          />
+          <OptionChips
+            label="Hat & Headgear"
+            options={ACCESSORY_OPTIONS}
+            value={resolved.accessory}
+            onSelect={(accessory) => patchStyle({ accessory })}
+          />
+          <button
+            type="button"
+            onClick={() => patchStyle({ hideBackpack: !resolved.hideBackpack })}
+            className="flex h-8 w-full items-center justify-between rounded-lg border border-border bg-canvas px-3 text-xs font-medium text-foreground hover:bg-subtle"
+          >
+            <span>OJT Backpack</span>
+            <span className="font-mono text-[10.5px] font-semibold text-primary">
+              {resolved.hideBackpack ? "Hidden" : "Equipped"}
+            </span>
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -60,7 +60,7 @@ export function WorldMobileControls({
 
   return (
     <>
-      {/* Bottom-Left Compact Virtual Thumbstick (Mobile Only) */}
+      {/* Bottom-Left Compact Virtual Thumbstick (Mobile & Touch Landscape) */}
       <div
         role="group"
         aria-label="Movement thumbstick"
@@ -68,18 +68,18 @@ export function WorldMobileControls({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        className="absolute bottom-3 left-3 z-20 flex h-[74px] w-[74px] touch-none items-center justify-center rounded-full border border-border/90 bg-surface/80 shadow-[var(--shadow-popover)] md:hidden"
+        className="absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-20 flex h-[68px] w-[68px] touch-none items-center justify-center rounded-full border border-border/90 bg-surface/82 shadow-[var(--shadow-popover)] sm:h-[74px] sm:w-[74px] [@media(hover:hover)_and_(pointer:fine)]:hidden"
       >
         <span
           aria-hidden="true"
           style={{
             transform: `translate3d(${knob.x.toFixed(1)}px, ${knob.y.toFixed(1)}px, 0)`,
           }}
-          className="h-8 w-8 rounded-full border border-primary/40 bg-primary/85 shadow-sm"
+          className="h-7 w-7 rounded-full border border-primary/40 bg-primary/85 shadow-sm sm:h-8 sm:w-8"
         />
       </div>
 
-      {/* Bottom-Right Tactile Jump Button (Mobile Only) */}
+      {/* Bottom-Right Tactile Jump Button (Mobile & Touch Landscape) */}
       <button
         type="button"
         onPointerDown={(e) => {
@@ -87,7 +87,7 @@ export function WorldMobileControls({
           onJump();
         }}
         aria-label="Jump"
-        className="absolute right-3 bottom-3 z-20 flex h-11 w-11 touch-none items-center justify-center rounded-full border border-border/90 bg-surface/95 text-primary shadow-[var(--shadow-popover)] active:scale-95 md:hidden"
+        className="absolute right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex h-11 w-11 touch-none items-center justify-center rounded-full border border-border/90 bg-surface/95 text-primary shadow-[var(--shadow-popover)] active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hidden"
       >
         <ArrowUp className="h-4.5 w-4.5" aria-hidden="true" />
       </button>

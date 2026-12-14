@@ -4,6 +4,15 @@ import {
   SAVED_TIMELINE_SCOPES,
   SAVED_TIMELINE_VIEWS,
   SAVED_WORLD_ACCESSORIES,
+  SAVED_WORLD_BODY_BUILDS,
+  SAVED_WORLD_CHIN_STYLES,
+  SAVED_WORLD_EYEWEAR,
+  SAVED_WORLD_GENDERS,
+  SAVED_WORLD_HAIR_STYLES,
+  SAVED_WORLD_HEIGHTS,
+  SAVED_WORLD_MOBILITY,
+  SAVED_WORLD_OUTFITS,
+  SAVED_WORLD_POSTURES,
   type SavedWorldStyle,
   type UiPreferencesPatch,
   type UserUiPreferences,
@@ -23,6 +32,18 @@ const savedWorldStyleSchema = z
     shirtColor: z.string().regex(HEX_COLOR_REGEX, "Invalid shirt color."),
     skinColor: z.string().regex(HEX_COLOR_REGEX, "Invalid skin color."),
     accessory: z.enum(SAVED_WORLD_ACCESSORIES),
+    pantsColor: z.string().regex(HEX_COLOR_REGEX).optional(),
+    hairColor: z.string().regex(HEX_COLOR_REGEX).optional(),
+    hairStyle: z.enum(SAVED_WORLD_HAIR_STYLES).optional(),
+    bodyBuild: z.enum(SAVED_WORLD_BODY_BUILDS).optional(),
+    heightPreset: z.enum(SAVED_WORLD_HEIGHTS).optional(),
+    posture: z.enum(SAVED_WORLD_POSTURES).optional(),
+    chinStyle: z.enum(SAVED_WORLD_CHIN_STYLES).optional(),
+    genderStyle: z.enum(SAVED_WORLD_GENDERS).optional(),
+    outfitStyle: z.enum(SAVED_WORLD_OUTFITS).optional(),
+    mobility: z.enum(SAVED_WORLD_MOBILITY).optional(),
+    eyewear: z.enum(SAVED_WORLD_EYEWEAR).optional(),
+    hideBackpack: z.boolean().optional(),
   })
   .strict();
 
@@ -50,6 +71,11 @@ export const uiPreferencesPatchSchema = z
       .optional(),
     browserNotifications: z.boolean().optional(),
     worldStyle: savedWorldStyleSchema.optional(),
+    worldDeskIndex: z.number().int().min(0).max(11).optional(),
+    worldOnboardedAt: z
+      .string()
+      .refine(isValidIsoTimestamp, "Invalid worldOnboardedAt timestamp.")
+      .optional(),
   })
   .strict()
   .refine(
@@ -61,7 +87,9 @@ export const uiPreferencesPatchSchema = z
       data.notificationsReadAt !== undefined ||
       data.tutorialCompletedAt !== undefined ||
       data.browserNotifications !== undefined ||
-      data.worldStyle !== undefined,
+      data.worldStyle !== undefined ||
+      data.worldDeskIndex !== undefined ||
+      data.worldOnboardedAt !== undefined,
     "Provide at least one preference to update.",
   );
 
@@ -72,6 +100,36 @@ function isOneOf<T extends string>(
   return typeof value === "string" && (allowed as readonly string[]).includes(value);
 }
 
+export function parseSavedWorldStyle(raw: unknown): SavedWorldStyle | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const ws = raw as Record<string, unknown>;
+  if (
+    !isHexColor(ws.shirtColor) ||
+    !isHexColor(ws.skinColor) ||
+    !isOneOf(ws.accessory, SAVED_WORLD_ACCESSORIES)
+  ) {
+    return undefined;
+  }
+  const style: SavedWorldStyle = {
+    shirtColor: ws.shirtColor,
+    skinColor: ws.skinColor,
+    accessory: ws.accessory,
+  };
+  if (isHexColor(ws.pantsColor)) style.pantsColor = ws.pantsColor;
+  if (isHexColor(ws.hairColor)) style.hairColor = ws.hairColor;
+  if (isOneOf(ws.hairStyle, SAVED_WORLD_HAIR_STYLES)) style.hairStyle = ws.hairStyle;
+  if (isOneOf(ws.bodyBuild, SAVED_WORLD_BODY_BUILDS)) style.bodyBuild = ws.bodyBuild;
+  if (isOneOf(ws.heightPreset, SAVED_WORLD_HEIGHTS)) style.heightPreset = ws.heightPreset;
+  if (isOneOf(ws.posture, SAVED_WORLD_POSTURES)) style.posture = ws.posture;
+  if (isOneOf(ws.chinStyle, SAVED_WORLD_CHIN_STYLES)) style.chinStyle = ws.chinStyle;
+  if (isOneOf(ws.genderStyle, SAVED_WORLD_GENDERS)) style.genderStyle = ws.genderStyle;
+  if (isOneOf(ws.outfitStyle, SAVED_WORLD_OUTFITS)) style.outfitStyle = ws.outfitStyle;
+  if (isOneOf(ws.mobility, SAVED_WORLD_MOBILITY)) style.mobility = ws.mobility;
+  if (isOneOf(ws.eyewear, SAVED_WORLD_EYEWEAR)) style.eyewear = ws.eyewear;
+  if (typeof ws.hideBackpack === "boolean") style.hideBackpack = ws.hideBackpack;
+  return style;
+}
+
 export function parseUserUiPreferences(raw: unknown): UserUiPreferences {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return {};
@@ -80,9 +138,7 @@ export function parseUserUiPreferences(raw: unknown): UserUiPreferences {
   const record = raw as Record<string, unknown>;
   const prefs: UserUiPreferences = {};
 
-  if (isOneOf(record.theme, SAVED_THEMES)) {
-    prefs.theme = record.theme;
-  }
+  if (isOneOf(record.theme, SAVED_THEMES)) prefs.theme = record.theme;
   if (typeof record.sidebarCollapsed === "boolean") {
     prefs.sidebarCollapsed = record.sidebarCollapsed;
   }
@@ -101,24 +157,20 @@ export function parseUserUiPreferences(raw: unknown): UserUiPreferences {
   if (typeof record.browserNotifications === "boolean") {
     prefs.browserNotifications = record.browserNotifications;
   }
+  const parsedStyle = parseSavedWorldStyle(record.worldStyle);
+  if (parsedStyle) {
+    prefs.worldStyle = parsedStyle;
+  }
   if (
-    record.worldStyle &&
-    typeof record.worldStyle === "object" &&
-    !Array.isArray(record.worldStyle)
+    typeof record.worldDeskIndex === "number" &&
+    Number.isInteger(record.worldDeskIndex) &&
+    record.worldDeskIndex >= 0 &&
+    record.worldDeskIndex <= 11
   ) {
-    const ws = record.worldStyle as Record<string, unknown>;
-    if (
-      isHexColor(ws.shirtColor) &&
-      isHexColor(ws.skinColor) &&
-      isOneOf(ws.accessory, SAVED_WORLD_ACCESSORIES)
-    ) {
-      const style: SavedWorldStyle = {
-        shirtColor: ws.shirtColor,
-        skinColor: ws.skinColor,
-        accessory: ws.accessory,
-      };
-      prefs.worldStyle = style;
-    }
+    prefs.worldDeskIndex = record.worldDeskIndex;
+  }
+  if (isValidIsoTimestamp(record.worldOnboardedAt)) {
+    prefs.worldOnboardedAt = record.worldOnboardedAt;
   }
 
   return prefs;
@@ -129,18 +181,10 @@ export function mergeUserUiPreferences(
   patch: UiPreferencesPatch,
 ): UserUiPreferences {
   const next: UserUiPreferences = { ...current };
-  if (patch.theme !== undefined) {
-    next.theme = patch.theme;
-  }
-  if (patch.sidebarCollapsed !== undefined) {
-    next.sidebarCollapsed = patch.sidebarCollapsed;
-  }
-  if (patch.timelineView !== undefined) {
-    next.timelineView = patch.timelineView;
-  }
-  if (patch.timelineScope !== undefined) {
-    next.timelineScope = patch.timelineScope;
-  }
+  if (patch.theme !== undefined) next.theme = patch.theme;
+  if (patch.sidebarCollapsed !== undefined) next.sidebarCollapsed = patch.sidebarCollapsed;
+  if (patch.timelineView !== undefined) next.timelineView = patch.timelineView;
+  if (patch.timelineScope !== undefined) next.timelineScope = patch.timelineScope;
   if (patch.notificationsReadAt !== undefined) {
     next.notificationsReadAt = patch.notificationsReadAt;
   }
@@ -150,8 +194,10 @@ export function mergeUserUiPreferences(
   if (patch.browserNotifications !== undefined) {
     next.browserNotifications = patch.browserNotifications;
   }
-  if (patch.worldStyle !== undefined) {
-    next.worldStyle = patch.worldStyle;
+  if (patch.worldStyle !== undefined) next.worldStyle = patch.worldStyle;
+  if (patch.worldDeskIndex !== undefined) next.worldDeskIndex = patch.worldDeskIndex;
+  if (patch.worldOnboardedAt !== undefined) {
+    next.worldOnboardedAt = patch.worldOnboardedAt;
   }
   return next;
 }

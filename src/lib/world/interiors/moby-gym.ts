@@ -5,6 +5,7 @@ import {
   toInteriorWorldBounds,
 } from "@/lib/world/layout";
 import { animateShopKeeper } from "@/lib/world/interiors/shop-shell";
+import { buildGymBoxingRing } from "@/lib/world/interiors/moby-gym/gym-boxing-ring";
 import { buildGymLockersAndCardio } from "@/lib/world/interiors/moby-gym/gym-cardio-machines";
 import {
   buildMobyGymLayoutData,
@@ -64,6 +65,7 @@ export function buildMobyGymInterior(
     rowChain,
   } = buildGymLockersAndCardio(ctx);
   const spinFans = buildGymOverhead(ctx);
+  buildGymBoxingRing(ctx);
 
   const hitboxGrid = new SpatialHitboxGrid(
     hitboxes,

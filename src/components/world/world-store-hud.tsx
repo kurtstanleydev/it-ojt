@@ -57,11 +57,16 @@ export function WorldStoreHud({
 
   return (
     <>
-      {/* Compact Top-Right Store Status Pill (Wallet + Live Queue / Basket / Next Step) */}
-      <div className="pointer-events-none absolute top-[5.5rem] right-2.5 z-20 flex flex-col items-end gap-1.5 md:top-12">
-        <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-border/90 bg-surface/96 px-2.5 py-1 font-mono text-[10.5px] font-semibold text-foreground shadow-[var(--shadow-popover)] tabular-nums">
+      {/* Unified Top-Right Store Status & Live Queue Dock */}
+      <div className="pointer-events-none absolute top-[5.25rem] right-[max(0.625rem,env(safe-area-inset-right))] z-20 flex max-w-[230px] flex-col items-end gap-1.5 sm:top-12">
+        <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-border/90 bg-surface/96 px-3 py-1 font-mono text-[10.5px] font-semibold text-foreground shadow-[var(--shadow-popover)] tabular-nums">
           <Wallet className="h-3 w-3 text-primary" aria-hidden="true" />
           <span>₱{session.walletBalance.toLocaleString()}</span>
+          {session.carriedItems.length > 0 ? (
+            <span className="rounded-full bg-primary/14 px-1.5 py-0.25 text-[9.5px] font-bold text-primary">
+              {session.carriedItems.length} item{session.carriedItems.length === 1 ? "" : "s"}
+            </span>
+          ) : null}
         </div>
 
         {session.shopId === "jabili" && session.pendingOrder ? (
@@ -248,7 +253,7 @@ export function WorldStoreHud({
         session.hasEmptyTray ||
         session.shopId === "starsbak" ||
         (session.shopId === "seven-evelyn" && basketQty > 0)) ? (
-        <div className="pointer-events-none absolute right-2.5 bottom-[5.5rem] left-2.5 z-20 flex justify-center md:bottom-14">
+        <div className="pointer-events-none absolute right-14 bottom-[4.75rem] left-14 z-20 flex justify-center sm:right-2.5 sm:bottom-14 sm:left-2.5">
           <div className="pointer-events-auto flex w-full max-w-lg flex-col gap-2 rounded-xl border border-border bg-surface/96 p-2.5 text-foreground shadow-[var(--shadow-popover)]">
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">

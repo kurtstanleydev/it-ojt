@@ -129,6 +129,18 @@ export function WorldSevenCliqqKiosk({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          {session.cliqqSlips.length + session.basket.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                onWalkToStation("shop-counter");
+                onClose();
+              }}
+              className="inline-flex h-7 items-center gap-1 rounded-full bg-[#F48120] px-2.5 font-mono text-[10.5px] font-bold text-white active:scale-[0.95]"
+            >
+              <span>Pay ({session.cliqqSlips.length + session.basket.reduce((s, b) => s + b.qty, 0)})</span>
+            </button>
+          ) : null}
           {step !== "home" ? (
             <button
               type="button"
@@ -154,7 +166,7 @@ export function WorldSevenCliqqKiosk({
         </div>
       </header>
 
-      {/* Authentic 5-Step CLiQQ Kiosk Progress Ribbon */}
+      {/* Authentic 5-Step CLiQQ Kiosk Progress Ribbon (completed steps jump back!) */}
       <div className="grid shrink-0 grid-cols-5 border-b border-border bg-subtle/60 px-3 py-1.5 font-mono text-[9.5px]">
         {CLIQQ_STEP_LABELS.map((s) => {
           const curIdx = CLIQQ_STEP_LABELS.findIndex((x) => x.id === step);
@@ -162,15 +174,18 @@ export function WorldSevenCliqqKiosk({
           const active = itemIdx === curIdx;
           const done = itemIdx < curIdx;
           return (
-            <div
+            <button
               key={s.id}
+              type="button"
+              disabled={!done}
+              onClick={() => done && setStep(s.id)}
               className={cn(
-                "flex items-center justify-center gap-1 font-bold",
+                "flex items-center justify-center gap-1 rounded py-0.5 font-bold transition-colors",
                 active
                   ? "text-[#008163]"
                   : done
-                    ? "text-foreground/75"
-                    : "text-muted-foreground/55",
+                    ? "text-foreground/75 hover:bg-subtle"
+                    : "cursor-default text-muted-foreground/55",
               )}
             >
               <span
@@ -186,7 +201,7 @@ export function WorldSevenCliqqKiosk({
                 {s.num}
               </span>
               <span className="hidden sm:inline">{s.label}</span>
-            </div>
+            </button>
           );
         })}
       </div>

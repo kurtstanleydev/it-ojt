@@ -1,4 +1,6 @@
 import type * as THREE from "three";
+import type { BuiltWheelchairRig } from "@/lib/world/avatar/avatar-custom-meshes";
+import type { ResolvedWorldAvatarStyle } from "@/lib/world/avatar/avatar-style-catalog";
 import type { BasketballLivePose } from "@/lib/world/basketball/kuroko-types";
 import type {
   GymWorkoutLiveState,
@@ -140,6 +142,10 @@ export interface AvatarRigParts {
   rightArmPivot: THREE.Group;
   headGroup: THREE.Group;
   accessoryGroup: THREE.Group;
+  bodyFeatureGroup: THREE.Group;
+  wheelchairMount: THREE.Group;
+  wheelchair: BuiltWheelchairRig | null;
+  resolvedStyle: ResolvedWorldAvatarStyle;
   leftEye: THREE.Mesh;
   rightEye: THREE.Mesh;
   leftCatch: THREE.Mesh;
@@ -161,6 +167,7 @@ export interface AvatarRigParts {
   lanyardCardGroup: THREE.Group | null;
   shirtMat: THREE.MeshStandardMaterial;
   skinMat: THREE.MeshStandardMaterial;
+  pantsMat: THREE.MeshStandardMaterial;
   ownedMats: THREE.Material[];
   ownedGeos: THREE.BufferGeometry[];
 }

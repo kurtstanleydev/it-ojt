@@ -10,17 +10,78 @@ export const SAVED_WORLD_ACCESSORIES = [
   "beanie",
   "sprout",
   "crown",
+  "ribbon",
+  "bandana",
 ] as const;
+
+export const SAVED_WORLD_HAIR_STYLES = [
+  "classic",
+  "long",
+  "ponytail",
+  "twin-buns",
+  "bob",
+  "afro",
+  "spiky",
+  "buzz",
+  "bald",
+] as const;
+
+export const SAVED_WORLD_BODY_BUILDS = [
+  "slim",
+  "regular",
+  "athletic",
+  "chubby",
+] as const;
+
+export const SAVED_WORLD_HEIGHTS = ["short", "regular", "tall"] as const;
+export const SAVED_WORLD_POSTURES = ["upright", "slouch", "hunchback"] as const;
+export const SAVED_WORLD_CHIN_STYLES = [
+  "normal",
+  "long",
+  "crooked-left",
+  "crooked-right",
+] as const;
+export const SAVED_WORLD_GENDERS = ["unisex", "feminine", "masculine"] as const;
+export const SAVED_WORLD_OUTFITS = [
+  "sweater",
+  "hoodie",
+  "polo",
+  "dress",
+  "jersey",
+] as const;
+export const SAVED_WORLD_MOBILITY = ["standing", "wheelchair"] as const;
+export const SAVED_WORLD_EYEWEAR = ["none", "glasses", "shades"] as const;
 
 export type SavedTheme = (typeof SAVED_THEMES)[number];
 export type SavedTimelineView = (typeof SAVED_TIMELINE_VIEWS)[number];
 export type SavedTimelineScope = (typeof SAVED_TIMELINE_SCOPES)[number];
 export type SavedWorldAccessory = (typeof SAVED_WORLD_ACCESSORIES)[number];
+export type SavedWorldHairStyle = (typeof SAVED_WORLD_HAIR_STYLES)[number];
+export type SavedWorldBodyBuild = (typeof SAVED_WORLD_BODY_BUILDS)[number];
+export type SavedWorldHeight = (typeof SAVED_WORLD_HEIGHTS)[number];
+export type SavedWorldPosture = (typeof SAVED_WORLD_POSTURES)[number];
+export type SavedWorldChinStyle = (typeof SAVED_WORLD_CHIN_STYLES)[number];
+export type SavedWorldGender = (typeof SAVED_WORLD_GENDERS)[number];
+export type SavedWorldOutfit = (typeof SAVED_WORLD_OUTFITS)[number];
+export type SavedWorldMobility = (typeof SAVED_WORLD_MOBILITY)[number];
+export type SavedWorldEyewear = (typeof SAVED_WORLD_EYEWEAR)[number];
 
 export interface SavedWorldStyle {
   shirtColor: string;
   skinColor: string;
   accessory: SavedWorldAccessory;
+  pantsColor?: string;
+  hairColor?: string;
+  hairStyle?: SavedWorldHairStyle;
+  bodyBuild?: SavedWorldBodyBuild;
+  heightPreset?: SavedWorldHeight;
+  posture?: SavedWorldPosture;
+  chinStyle?: SavedWorldChinStyle;
+  genderStyle?: SavedWorldGender;
+  outfitStyle?: SavedWorldOutfit;
+  mobility?: SavedWorldMobility;
+  eyewear?: SavedWorldEyewear;
+  hideBackpack?: boolean;
 }
 
 export interface UserUiPreferences {
@@ -32,6 +93,8 @@ export interface UserUiPreferences {
   tutorialCompletedAt?: string;
   browserNotifications?: boolean;
   worldStyle?: SavedWorldStyle;
+  worldDeskIndex?: number;
+  worldOnboardedAt?: string;
 }
 
 export type UiPreferencesPatch = Partial<UserUiPreferences>;

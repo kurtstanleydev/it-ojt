@@ -6,6 +6,7 @@ import {
   syncStoreCarryProp,
   syncTableFoodProps,
 } from "@/lib/world/engine/engine-props";
+import { stepRemoteAvatars } from "@/lib/world/engine/engine-remote-avatars";
 import type { EngineContext } from "@/lib/world/engine/engine-types";
 import { handleJeepneyArrival } from "@/lib/world/engine/engine-vehicles";
 import { MOTORCYCLE_MODEL_SPECS } from "@/lib/world/outdoors/street-motorcycles";
@@ -101,7 +102,11 @@ export function stepAvatarsAndAmbient(
   const playerWorldX = ctx.activeInterior ? interiorPlayer.x : to3dX(selfAvatar.x);
   const playerWorldZ = ctx.activeInterior ? interiorPlayer.z : to3dZ(selfAvatar.y);
   const playerYaw = ctx.activeInterior ? interiorPlayer.yaw : selfAvatar.yaw;
-  const effectiveGroundY = ctx.activeInterior ? 0 : ctx.selfGroundY;
+  const effectiveGroundY = ctx.activeInterior
+    ? ctx.activeWorkoutStation?.id === "gym-boxing-ring"
+      ? 0.38
+      : 0
+    : ctx.selfGroundY;
 
   ctx.framePlayerX = playerWorldX;
   ctx.framePlayerZ = playerWorldZ;
@@ -233,75 +238,28 @@ export function stepAvatarsAndAmbient(
     for (const [id, rig] of avatarRigs.entries()) {
       if (id !== currentUser.id) rig.root.visible = false;
     }
+    stepRemoteAvatars(ctx, dt, nowMs, nowSec, wallNowMs, playerWorldX, playerWorldZ);
   } else {
     for (const [id, rig] of avatarRigs.entries()) {
       if (id !== currentUser.id) rig.root.visible = true;
     }
 
-    for (const remote of ctx.remoteAvatarsRef.current.values()) {
-      activeRigIdsScratch.add(remote.userId);
-      const dx = remote.targetX - remote.x;
-      const dy = remote.targetY - remote.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist > 0.8) {
-        const factor = Math.min(1, dt * 11);
-        remote.x += dx * factor;
-        remote.y += dy * factor;
-        remote.isMoving = dist > 2.5;
-        remote.walkPhase += dt * 12.5;
-        remote.yaw = Math.atan2(dx, dy);
-      } else {
-        remote.isMoving = false;
-      }
-
-      const remoteEmote =
-        remote.emote && wallNowMs < remote.emoteExpiresAt ? remote.emote : null;
-      const remoteGroundY = getGroundElevation(remote.x, remote.y);
-      const rig = getOrCreateRig(ctx, remote.userId, remote.style);
-      rig.root.position.set(to3dX(remote.x), remoteGroundY, to3dZ(remote.y));
-      rig.root.rotation.y = remote.sittingAtDeskUserId ? Math.PI : remote.yaw;
-      rig.updatePose({
-        isMoving: remote.isMoving,
-        isSprinting: false,
-        walkPhase: remote.walkPhase,
-        jumpY: 0,
-        isSittingDesk: Boolean(remote.sittingAtDeskUserId),
-        isSittingSpot: remote.sittingSpot,
-        activeEmote: remoteEmote,
-        nowSec,
-        dt,
-        reducedMotion,
-      });
-
-      const snap = ctx.state.memberById.get(remote.userId);
-      labelAnchorsScratch.push({
-        id: remote.userId,
-        worldX: rig.root.position.x,
-        worldY: remoteGroundY + 1.82,
-        worldZ: rig.root.position.z,
-        firstName: remote.firstName,
-        avatarUrl: remote.avatarUrl,
-        isSelf: false,
-        isOnline: true,
-        isClockedIn: snap?.shiftStatus === "clocked_in",
-        chatText:
-          remote.chatText && wallNowMs < remote.chatExpiresAt
-            ? remote.chatText
-            : null,
-        emote: remoteEmote,
-      });
-    }
+    stepRemoteAvatars(ctx, dt, nowMs, nowSec, wallNowMs, playerWorldX, playerWorldZ);
 
     for (const desk of ctx.state.desks) {
       if (!desk.memberId || activeRigIdsScratch.has(desk.memberId)) continue;
       const m = ctx.state.memberById.get(desk.memberId);
       if (!m || m.shiftStatus !== "clocked_in") continue;
       activeRigIdsScratch.add(m.id);
-      const rig = getOrCreateRig(ctx, m.id, {
-        shirtColor: getMemberAccentColor(m.id),
-        skinColor: "#F5D0B5",
-        accessory: m.percentComplete >= 100 ? "crown" : "headphones",
-      });
+      const rig = getOrCreateRig(
+        ctx,
+        m.id,
+        m.worldStyle ?? {
+          shirtColor: getMemberAccentColor(m.id),
+          skinColor: "#F5D0B5",
+          accessory: m.percentComplete >= 100 ? "crown" : "headphones",
+        },
+      );
       rig.root.position.set(to3dX(desk.seatX), OFFICE_FLOOR_Y, to3dZ(desk.seatY));
       rig.root.rotation.y = Math.PI;
       rig.updatePose({

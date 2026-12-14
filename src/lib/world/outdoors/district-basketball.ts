@@ -38,7 +38,8 @@ export function buildBasketballDistrict(
   const courtX = to3dX(BASKETBALL_COURT_POS.x);
   const courtZ = to3dZ(BASKETBALL_COURT_POS.y);
   const courtTex = createCourtTexture(three, anisotropy);
-  const courtPad = new three.Mesh(new three.BoxGeometry(7.8, 0.036, 7.4), [
+  // Expanded Full-Court 2-Hoop NBA Arena (8.6m wide x 12.2m long for 1v1, 2v2 & 3v3!)
+  const courtPad = new three.Mesh(new three.BoxGeometry(8.6, 0.036, 12.2), [
     concreteMat,
     concreteMat,
     new three.MeshLambertMaterial({ map: courtTex }),
@@ -46,20 +47,22 @@ export function buildBasketballDistrict(
     concreteMat,
     concreteMat,
   ]);
-  courtPad.position.set(courtX, 0.018, courtZ);
+  courtPad.position.set(courtX, 0.018, courtZ + 1.4);
   courtPad.receiveShadow = true;
   courtPad.userData.isFloor = true;
   parent.add(courtPad);
 
-  // Barangay Court Overhead Floodlight Poles & Perimeter Backstop Rails
-  for (const fx of [-3.68, 3.68]) {
-    const fPole = new three.Mesh(new three.CylinderGeometry(0.055, 0.075, 4.35, 7), darkIronMat);
-    fPole.position.set(courtX + fx, 2.18, courtZ - 3.35);
-    parent.add(fPole);
-    const fHead = new three.Mesh(new three.BoxGeometry(0.46, 0.16, 0.24), whiteMat);
-    fHead.position.set(courtX + fx * 0.94, 4.35, courtZ - 3.22);
-    fHead.rotation.x = 0.45;
-    parent.add(fHead);
+  // 4-Corner Barangay Stadium Floodlight Poles
+  for (const fx of [-4.05, 4.05]) {
+    for (const fz of [-4.35, 7.15]) {
+      const fPole = new three.Mesh(new three.CylinderGeometry(0.055, 0.075, 4.45, 7), darkIronMat);
+      fPole.position.set(courtX + fx, 2.22, courtZ + fz);
+      parent.add(fPole);
+      const fHead = new three.Mesh(new three.BoxGeometry(0.46, 0.16, 0.24), whiteMat);
+      fHead.position.set(courtX + fx * 0.94, 4.42, courtZ + fz + (fz < 0 ? 0.14 : -0.14));
+      fHead.rotation.x = fz < 0 ? 0.45 : -0.45;
+      parent.add(fHead);
+    }
   }
 
   const hoopZ = to3dZ(BASKETBALL_HOOP_POS.y);
@@ -110,6 +113,12 @@ export function buildBasketballDistrict(
   hoopGroup.add(rimPivot);
   parent.add(hoopGroup);
 
+  // Matching South Championship Hoop facing North for Full-Court 2v2 / 3v3 multiplayer!
+  const southHoop = hoopGroup.clone();
+  southHoop.position.set(courtX, 0, courtZ + 6.95);
+  southHoop.rotation.y = Math.PI;
+  parent.add(southHoop);
+
   const ballHomeX = courtX + 0.55;
   const ballHomeZ = courtZ + 0.32;
   const rimWorldX = courtX;
@@ -152,7 +161,8 @@ export function buildBasketballDistrict(
   let netRippleTimer = 0;
 
   const bleacher = new three.Group();
-  bleacher.position.set(courtX, 0, to3dZ(BASKETBALL_COURT_POS.y + 188));
+  bleacher.position.set(courtX - 4.55, 0, courtZ + 1.4);
+  bleacher.rotation.y = Math.PI * 0.5;
   for (const [by, bz] of [
     [0.32, -0.14],
     [0.62, 0.18],

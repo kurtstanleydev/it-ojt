@@ -47,6 +47,14 @@ const WorldWhiteboardPanel = dynamic(
   () => import("@/components/world/world-whiteboard-panel").then((m) => m.WorldWhiteboardPanel),
   { ssr: false },
 );
+const WorldUnoModal = dynamic(
+  () => import("@/components/world/world-uno-modal").then((m) => m.WorldUnoModal),
+  { ssr: false },
+);
+const WorldTttModal = dynamic(
+  () => import("@/components/world/world-ttt-modal").then((m) => m.WorldTttModal),
+  { ssr: false },
+);
 
 interface WorldActiveModalProps {
   activePanel: WorldActivePanel;
@@ -81,6 +89,11 @@ interface WorldActiveModalProps {
   onReflectionSaved: (next: WorldWeeklyReflectionDraft) => void;
   onNotificationsUpdated: (next: NotificationsPayload) => void;
   onBrewCoffee: () => void;
+  sendWorldEvent: (topic: string, data: Record<string, unknown>, allowSolo?: boolean) => void;
+  subscribeWorldEvent: (
+    topic: string,
+    handler: (payload: Record<string, unknown>) => void,
+  ) => () => void;
   onClose: () => void;
 }
 
@@ -117,6 +130,8 @@ export function WorldActiveModal({
   onReflectionSaved,
   onNotificationsUpdated,
   onBrewCoffee,
+  sendWorldEvent,
+  subscribeWorldEvent,
   onClose,
 }: WorldActiveModalProps) {
   if (!activePanel) return null;
@@ -207,6 +222,30 @@ export function WorldActiveModal({
         onTossCoin={onTossCoin}
         onShuttleRide={onShuttleRide}
         onMountBike={onMountBike}
+        onClose={onClose}
+      />
+    );
+  }
+
+  if (activePanel.kind === "playroom-uno") {
+    return (
+      <WorldUnoModal
+        currentUserId={currentUserId}
+        currentUserName={currentUserFirstName}
+        sendWorldEvent={sendWorldEvent}
+        subscribeWorldEvent={subscribeWorldEvent}
+        onClose={onClose}
+      />
+    );
+  }
+
+  if (activePanel.kind === "playroom-ttt") {
+    return (
+      <WorldTttModal
+        currentUserId={currentUserId}
+        currentUserName={currentUserFirstName}
+        sendWorldEvent={sendWorldEvent}
+        subscribeWorldEvent={subscribeWorldEvent}
         onClose={onClose}
       />
     );

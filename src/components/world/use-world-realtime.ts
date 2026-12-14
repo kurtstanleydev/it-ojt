@@ -2,11 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  makeWorldActivityId,
-  reconcilePresenceState,
-  type WorldMovePayload,
-  type WorldPresenceMeta,
-} from "@/lib/world/realtime-helpers";
+  attachWorldChannelListeners,
+  quantizeMovePayload,
+  type RealtimeChannelLike,
+  type WorldChannelCallbacks,
+  type WorldCustomEventHandler,
+  type WorldSelfLiveSnapshot,
+  type WorldShiftBroadcast,
+} from "@/lib/world/realtime-channel-bind";
+import type { WorldMovePayload } from "@/lib/world/realtime-helpers";
 import type {
   WorldActivityEntry,
   WorldAvatarState,
@@ -16,28 +20,7 @@ import type {
   WorldMemberSnapshot,
 } from "@/lib/world/types";
 
-export interface WorldShiftBroadcast {
-  userId: string;
-  authorName: string;
-  timeIn: string | null;
-  timeOut: string | null;
-  breakMinutes: number;
-  renderedHours: number;
-  summary: string;
-  actionLabel: string;
-}
-
-interface RealtimeChannelLike {
-  on: (...args: never[]) => RealtimeChannelLike;
-  subscribe: (cb: (status: string) => void) => RealtimeChannelLike;
-  track: (payload: Record<string, unknown>) => Promise<unknown>;
-  send: (payload: {
-    type: "broadcast";
-    event: string;
-    payload: Record<string, unknown>;
-  }) => Promise<unknown>;
-  presenceState: <T = WorldPresenceMeta>() => Record<string, T[]>;
-}
+export type { WorldCustomEventHandler, WorldSelfLiveSnapshot, WorldShiftBroadcast };
 
 interface UseWorldRealtimeOptions {
   currentUser: WorldMemberSnapshot;
@@ -45,6 +28,7 @@ interface UseWorldRealtimeOptions {
   selfStyle: WorldAvatarStyle;
   memberById: ReadonlyMap<string, WorldMemberSnapshot>;
   getLocalSyncPayload: () => { coffeeCups: number };
+  getSelfLiveSnapshot?: () => WorldSelfLiveSnapshot | null;
   onRemoteCorkPost: (post: WorldCorkboardPost) => void;
   onRemoteCorkDelete: (postId: string) => void;
   onRemoteShiftUpdate: (payload: WorldShiftBroadcast) => void;
@@ -69,10 +53,14 @@ export interface WorldRealtimeApi {
   broadcastCoffeeBrew: () => void;
   broadcastWish: (fortune: string) => void;
   broadcastShopAction: (text: string) => void;
+  sendWorldEvent: (event: string, payload: Record<string, unknown>, allowSolo?: boolean) => void;
+  subscribeWorldEvent: (event: string, handler: WorldCustomEventHandler) => () => void;
 }
 
 const CHANNEL_NAME = "ojt-world:acnh-island-v1";
-const MOVE_THROTTLE_MS = 110;
+const MOVE_THROTTLE_MS = 65;
+const TRACK_REFRESH_MIN_MS = 4_000;
+const RECONNECT_DELAYS_MS = [1800, 3500, 7000, 12_000, 20_000] as const;
 
 export function useWorldRealtime({
   currentUser,
@@ -80,6 +68,7 @@ export function useWorldRealtime({
   selfStyle,
   memberById,
   getLocalSyncPayload,
+  getSelfLiveSnapshot,
   onRemoteCorkPost,
   onRemoteCorkDelete,
   onRemoteShiftUpdate,
@@ -88,18 +77,26 @@ export function useWorldRealtime({
   onSyncStateReceived,
   onActivity,
 }: UseWorldRealtimeOptions): WorldRealtimeApi {
-  const [connectionState, setConnectionState] = useState<
-    "connecting" | "live" | "solo"
-  >("connecting");
+  const [connectionState, setConnectionState] = useState<"connecting" | "live" | "solo">("connecting");
   const [onlineUserIds, setOnlineUserIds] = useState<string[]>([currentUser.id]);
 
   const remoteAvatarsRef = useRef<Map<string, WorldAvatarState>>(new Map());
   const channelRef = useRef<RealtimeChannelLike | null>(null);
   const lastMoveSentRef = useRef(0);
   const lastMoveSigRef = useRef("");
+  const lastTrackMsRef = useRef(0);
+  const lastTrackedShopRef = useRef<string | null>(null);
+  const initialPosRef = useRef(initialPos);
   const styleRef = useRef(selfStyle);
-  const callbacksRef = useRef({
+  const userInfoRef = useRef({
+    fullName: currentUser.fullName,
+    firstName: currentUser.firstName,
+    avatarUrl: currentUser.avatarUrl,
+  });
+  const customListenersRef = useRef<Map<string, Set<WorldCustomEventHandler>>>(new Map());
+  const callbacksRef = useRef<WorldChannelCallbacks>({
     getLocalSyncPayload,
+    getSelfLiveSnapshot,
     onRemoteCorkPost,
     onRemoteCorkDelete,
     onRemoteShiftUpdate,
@@ -115,8 +112,17 @@ export function useWorldRealtime({
   }, [selfStyle]);
 
   useEffect(() => {
+    userInfoRef.current = {
+      fullName: currentUser.fullName,
+      firstName: currentUser.firstName,
+      avatarUrl: currentUser.avatarUrl,
+    };
+  }, [currentUser.fullName, currentUser.firstName, currentUser.avatarUrl]);
+
+  useEffect(() => {
     callbacksRef.current = {
       getLocalSyncPayload,
+      getSelfLiveSnapshot,
       onRemoteCorkPost,
       onRemoteCorkDelete,
       onRemoteShiftUpdate,
@@ -128,6 +134,7 @@ export function useWorldRealtime({
     };
   }, [
     getLocalSyncPayload,
+    getSelfLiveSnapshot,
     onRemoteCorkPost,
     onRemoteCorkDelete,
     onRemoteShiftUpdate,
@@ -138,11 +145,53 @@ export function useWorldRealtime({
     memberById,
   ]);
 
+  const buildTrackPayload = useCallback((): Record<string, unknown> => {
+    const live = callbacksRef.current.getSelfLiveSnapshot?.();
+    const info = userInfoRef.current;
+    return {
+      userId: currentUser.id,
+      fullName: info.fullName,
+      firstName: info.firstName,
+      avatarUrl: info.avatarUrl,
+      x: Math.round(live?.x ?? initialPosRef.current.x),
+      y: Math.round(live?.y ?? initialPosRef.current.y),
+      facing: live?.facing ?? "down",
+      yaw: typeof live?.yaw === "number" ? Math.round(live.yaw * 100) / 100 : 0,
+      sittingAtDeskUserId: live?.sittingAtDeskUserId ?? null,
+      sittingSpot: live?.sittingSpot ?? null,
+      activeShopId: live?.activeShopId ?? null,
+      interiorX: live?.interiorX ?? 0,
+      interiorZ: live?.interiorZ ?? 5.2,
+      interiorSeated: Boolean(live?.interiorSeated),
+      vehicleKind: live?.vehicleKind ?? null,
+      vehicleModel: live?.vehicleModel ?? null,
+      style: live?.style ?? styleRef.current,
+    };
+  }, [currentUser.id]);
+
   useEffect(() => {
     let cancelled = false;
     let cleanupChannel: (() => void) | null = null;
+    let reconnectTimer: number | null = null;
+    let syncReplyTimer: number | null = null;
+    let attempt = 0;
+
+    function clearTimers() {
+      if (reconnectTimer !== null) {
+        window.clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      if (syncReplyTimer !== null) {
+        window.clearTimeout(syncReplyTimer);
+        syncReplyTimer = null;
+      }
+    }
 
     async function connect() {
+      clearTimers();
+      cleanupChannel?.();
+      cleanupChannel = null;
+
       try {
         const { createClient } = await import("@/lib/supabase/client");
         if (cancelled) return;
@@ -154,179 +203,63 @@ export function useWorldRealtime({
           },
         });
 
-        channel
-          .on("presence", { event: "sync" }, () => {
-            const ids = reconcilePresenceState({
-              state: channel.presenceState<WorldPresenceMeta>(),
-              currentUserId: currentUser.id,
-              remoteMap: remoteAvatarsRef.current,
-              memberById: callbacksRef.current.memberById,
-              onActivity: callbacksRef.current.onActivity,
-            });
-            setOnlineUserIds(ids);
-          })
-          .on("broadcast", { event: "move" }, ({ payload }) => {
-            const p = payload as Partial<WorldMovePayload> | null;
-            if (!p?.userId || p.userId === currentUser.id) return;
-            const target = remoteAvatarsRef.current.get(p.userId);
-            if (!target) return;
-            if (typeof p.x === "number") target.targetX = p.x;
-            if (typeof p.y === "number") target.targetY = p.y;
-            if (p.facing) target.facing = p.facing;
-            target.sittingAtDeskUserId = p.sittingAtDeskUserId ?? null;
-            target.sittingSpot = p.sittingSpot ?? null;
-          })
-          .on("broadcast", { event: "style" }, ({ payload }) => {
-            const p = payload as { userId?: string; style?: WorldAvatarStyle } | null;
-            if (!p?.userId || !p.style || p.userId === currentUser.id) return;
-            const target = remoteAvatarsRef.current.get(p.userId);
-            if (target) target.style = p.style;
-          })
-          .on("broadcast", { event: "chat" }, ({ payload }) => {
-            const p = payload as { userId?: string; text?: string } | null;
-            if (!p?.userId || !p.text || p.userId === currentUser.id) return;
-            const target = remoteAvatarsRef.current.get(p.userId);
-            if (!target) return;
-            const cleaned = p.text.slice(0, 120);
-            target.chatText = cleaned;
-            target.chatExpiresAt = Date.now() + 6500;
-            callbacksRef.current.onActivity({
-              id: makeWorldActivityId(),
-              authorName: target.firstName,
-              text: cleaned,
-              kind: "chat",
-              timestampMs: Date.now(),
-            });
-          })
-          .on("broadcast", { event: "emote" }, ({ payload }) => {
-            const p = payload as { userId?: string; emote?: WorldEmoteId } | null;
-            if (!p?.userId || !p.emote || p.userId === currentUser.id) return;
-            const target = remoteAvatarsRef.current.get(p.userId);
-            if (!target) return;
-            target.emote = p.emote;
-            target.emoteExpiresAt = Date.now() + 3600;
-          })
-          .on("broadcast", { event: "cork_post" }, ({ payload }) => {
-            const post = payload as Partial<WorldCorkboardPost> | null;
-            if (!post?.id || !post.body || !post.authorId) return;
-            const clean: WorldCorkboardPost = {
-              id: post.id,
-              authorId: post.authorId,
-              authorName: post.authorName ?? "Intern",
-              body: post.body.slice(0, 280),
-              postedAt: post.postedAt ?? new Date().toISOString(),
-            };
-            callbacksRef.current.onRemoteCorkPost(clean);
-            callbacksRef.current.onActivity({
-              id: makeWorldActivityId(),
-              authorName: clean.authorName,
-              text: `posted "${clean.body.slice(0, 42)}"`,
-              kind: "note",
-              timestampMs: Date.now(),
-            });
-          })
-          .on("broadcast", { event: "cork_delete" }, ({ payload }) => {
-            const data = payload as { id?: string } | null;
-            if (data?.id) callbacksRef.current.onRemoteCorkDelete(data.id);
-          })
-          .on("broadcast", { event: "shift_update" }, ({ payload }) => {
-            const p = payload as Partial<WorldShiftBroadcast> | null;
-            if (!p?.userId || p.userId === currentUser.id) return;
-            const clean: WorldShiftBroadcast = {
-              userId: p.userId,
-              authorName: p.authorName ?? "Teammate",
-              timeIn: typeof p.timeIn === "string" ? p.timeIn : null,
-              timeOut: typeof p.timeOut === "string" ? p.timeOut : null,
-              breakMinutes: typeof p.breakMinutes === "number" ? p.breakMinutes : 60,
-              renderedHours: typeof p.renderedHours === "number" ? p.renderedHours : 0,
-              summary: typeof p.summary === "string" ? p.summary.slice(0, 500) : "",
-              actionLabel: typeof p.actionLabel === "string" ? p.actionLabel.slice(0, 80) : "updated shift log",
-            };
-            callbacksRef.current.onRemoteShiftUpdate(clean);
-            callbacksRef.current.onActivity({
-              id: makeWorldActivityId(),
-              authorName: clean.authorName,
-              text: clean.actionLabel,
-              kind: "note",
-              timestampMs: Date.now(),
-            });
-          })
-          .on("broadcast", { event: "coffee" }, ({ payload }) => {
-            const by = (payload as { byName?: string } | null)?.byName ?? "Teammate";
-            callbacksRef.current.onRemoteCoffeeBrew(by);
-            callbacksRef.current.onActivity({
-              id: makeWorldActivityId(),
-              authorName: by,
-              text: "brewed a fresh espresso",
-              kind: "coffee",
-              timestampMs: Date.now(),
-            });
-          })
-          .on("broadcast", { event: "wish" }, ({ payload }) => {
-            const by = (payload as { byName?: string } | null)?.byName ?? "Teammate";
-            callbacksRef.current.onRemoteWish(by);
-            callbacksRef.current.onActivity({
-              id: makeWorldActivityId(),
-              authorName: by,
-              text: "tossed a coin in the wishing pond",
-              kind: "wish",
-              timestampMs: Date.now(),
-            });
-          })
-          .on("broadcast", { event: "shop" }, ({ payload }) => {
-            const p = payload as { byName?: string; text?: string } | null;
-            if (!p?.text) return;
-            callbacksRef.current.onActivity({
-              id: makeWorldActivityId(),
-              authorName: p.byName ?? "Teammate",
-              text: p.text.slice(0, 120),
-              kind: "shop",
-              timestampMs: Date.now(),
-            });
-          })
-          .on("broadcast", { event: "sync_req" }, () => {
-            const snap = callbacksRef.current.getLocalSyncPayload();
-            if (snap.coffeeCups > 3) {
-              void channel.send({
-                type: "broadcast",
-                event: "sync_res",
-                payload: snap as unknown as Record<string, unknown>,
-              });
-            }
-          })
-          .on("broadcast", { event: "sync_res" }, ({ payload }) => {
-            const data = payload as { coffeeCups?: number } | null;
-            if (data && typeof data.coffeeCups === "number") {
-              callbacksRef.current.onSyncStateReceived({
-                coffeeCups: data.coffeeCups,
-              });
-            }
-          })
-          .subscribe((status) => {
+        const schedulePeerStateReply = () => {
+          if (syncReplyTimer !== null) return;
+          const jitter = 50 + Math.floor(Math.random() * 200);
+          syncReplyTimer = window.setTimeout(() => {
+            syncReplyTimer = null;
             if (cancelled) return;
-            if (status === "SUBSCRIBED") {
-              setConnectionState("live");
-              void channel.track({
-                userId: currentUser.id,
-                fullName: currentUser.fullName,
-                firstName: currentUser.firstName,
-                avatarUrl: currentUser.avatarUrl,
-                x: initialPos.x,
-                y: initialPos.y,
-                facing: "down",
-                sittingAtDeskUserId: null,
-                sittingSpot: null,
-                style: styleRef.current,
-              });
-              void channel.send({
-                type: "broadcast",
-                event: "sync_req",
-                payload: { from: currentUser.id },
-              });
-            } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-              setConnectionState("solo");
+            const live = callbacksRef.current.getSelfLiveSnapshot?.();
+            if (!live) return;
+            void channel.send({
+              type: "broadcast",
+              event: "peer_state",
+              payload: {
+                ...quantizeMovePayload(currentUser.id, live),
+                style: live.style,
+              },
+            });
+          }, jitter);
+        };
+
+        attachWorldChannelListeners({
+          channel: channel as unknown as RealtimeChannelLike,
+          currentUserId: currentUser.id,
+          remoteMap: remoteAvatarsRef.current,
+          callbacksRef,
+          customListenersRef,
+          setOnlineUserIds,
+          schedulePeerStateReply,
+        });
+
+        channel.subscribe((status) => {
+          if (cancelled) return;
+          if (status === "SUBSCRIBED") {
+            attempt = 0;
+            setConnectionState("live");
+            lastTrackMsRef.current = performance.now();
+            void channel.track(buildTrackPayload());
+            void channel.send({
+              type: "broadcast",
+              event: "sync_req",
+              payload: { from: currentUser.id },
+            });
+          } else if (
+            status === "CHANNEL_ERROR" ||
+            status === "TIMED_OUT" ||
+            status === "CLOSED"
+          ) {
+            setConnectionState("solo");
+            const delay = RECONNECT_DELAYS_MS[attempt];
+            if (delay !== undefined && reconnectTimer === null) {
+              attempt += 1;
+              reconnectTimer = window.setTimeout(() => {
+                reconnectTimer = null;
+                if (!cancelled) void connect();
+              }, delay);
             }
-          });
+          }
+        });
 
         channelRef.current = channel as unknown as RealtimeChannelLike;
         cleanupChannel = () => {
@@ -338,25 +271,41 @@ export function useWorldRealtime({
       }
     }
 
+    const handleOnline = () => {
+      if (!cancelled && !channelRef.current) {
+        attempt = 0;
+        void connect();
+      }
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible" && channelRef.current) {
+        void channelRef.current.track(buildTrackPayload());
+        void channelRef.current.send({
+          type: "broadcast",
+          event: "sync_req",
+          payload: { from: currentUser.id },
+        });
+      }
+    };
+
+    window.addEventListener("online", handleOnline);
+    document.addEventListener("visibilitychange", handleVisibility);
     void connect();
+
     return () => {
       cancelled = true;
+      clearTimers();
+      window.removeEventListener("online", handleOnline);
+      document.removeEventListener("visibilitychange", handleVisibility);
       cleanupChannel?.();
     };
-  }, [
-    currentUser.id,
-    currentUser.fullName,
-    currentUser.firstName,
-    currentUser.avatarUrl,
-    initialPos.x,
-    initialPos.y,
-  ]);
+  }, [currentUser.id, buildTrackPayload]);
 
   const sendEvent = useCallback(
-    (event: string, payload: Record<string, unknown>) => {
+    (event: string, payload: Record<string, unknown>, allowSolo = false) => {
       const ch = channelRef.current;
-      // Zero WebSocket egress when exploring solo (no remote peers subscribed)
-      if (!ch || remoteAvatarsRef.current.size === 0) return;
+      if (!ch) return;
+      if (!allowSolo && remoteAvatarsRef.current.size === 0) return;
       void ch.send({ type: "broadcast", event, payload });
     },
     [],
@@ -364,18 +313,70 @@ export function useWorldRealtime({
 
   const broadcastMove = useCallback(
     (payload: Omit<WorldMovePayload, "userId">) => {
+      const now = performance.now();
+      const shopKey = payload.activeShopId ?? "";
+      if (
+        channelRef.current &&
+        (shopKey !== lastTrackedShopRef.current ||
+          (payload.immediate && now - lastTrackMsRef.current > TRACK_REFRESH_MIN_MS))
+      ) {
+        lastTrackedShopRef.current = shopKey;
+        lastTrackMsRef.current = now;
+        void channelRef.current.track(buildTrackPayload());
+      }
+
       if (remoteAvatarsRef.current.size === 0) return;
+
       const rx = Math.round(payload.x);
       const ry = Math.round(payload.y);
-      const sig = `${rx},${ry},${payload.facing},${payload.sittingAtDeskUserId ?? ""},${payload.sittingSpot ?? ""}`;
-      if (sig === lastMoveSigRef.current) return;
-      const now = performance.now();
-      if (now - lastMoveSentRef.current < MOVE_THROTTLE_MS) return;
+      const ix = payload.activeShopId ? Math.round((payload.interiorX ?? 0) * 20) : 0;
+      const iz = payload.activeShopId ? Math.round((payload.interiorZ ?? 0) * 20) : 0;
+      const yw = Math.round((payload.yaw ?? 0) * 20);
+      const sig = `${rx},${ry},${ix},${iz},${yw},${payload.jumpSeq ?? 0},${payload.isSprinting ? 1 : 0},${payload.sittingAtDeskUserId ?? ""},${payload.sittingSpot ?? ""},${shopKey},${payload.interiorSeated ? 1 : 0},${payload.vehicleKind ?? ""},${payload.vehicleModel ?? ""}`;
+      if (!payload.immediate && sig === lastMoveSigRef.current) return;
+      if (!payload.immediate && now - lastMoveSentRef.current < MOVE_THROTTLE_MS) return;
       lastMoveSentRef.current = now;
       lastMoveSigRef.current = sig;
-      sendEvent("move", { userId: currentUser.id, ...payload, x: rx, y: ry });
+      sendEvent("move", quantizeMovePayload(currentUser.id, payload));
     },
-    [currentUser.id, sendEvent],
+    [currentUser.id, sendEvent, buildTrackPayload],
+  );
+
+  const broadcastStyle = useCallback(
+    (style: WorldAvatarStyle) => {
+      styleRef.current = style;
+      if (channelRef.current) {
+        lastTrackMsRef.current = performance.now();
+        void channelRef.current.track(buildTrackPayload());
+      }
+      sendEvent("style", { userId: currentUser.id, style });
+    },
+    [currentUser.id, sendEvent, buildTrackPayload],
+  );
+
+  const sendWorldEvent = useCallback(
+    (topic: string, data: Record<string, unknown>, allowSolo = false) => {
+      sendEvent("world_game", { topic, data }, allowSolo);
+    },
+    [sendEvent],
+  );
+
+  const subscribeWorldEvent = useCallback(
+    (topic: string, handler: WorldCustomEventHandler) => {
+      let set = customListenersRef.current.get(topic);
+      if (!set) {
+        set = new Set();
+        customListenersRef.current.set(topic, set);
+      }
+      set.add(handler);
+      return () => {
+        const cur = customListenersRef.current.get(topic);
+        if (!cur) return;
+        cur.delete(handler);
+        if (cur.size === 0) customListenersRef.current.delete(topic);
+      };
+    },
+    [],
   );
 
   return {
@@ -389,18 +390,12 @@ export function useWorldRealtime({
       [currentUser.id, sendEvent],
     ),
     broadcastEmote: useCallback(
-      (emote: WorldEmoteId) =>
-        sendEvent("emote", { userId: currentUser.id, emote }),
+      (emote: WorldEmoteId) => sendEvent("emote", { userId: currentUser.id, emote }),
       [currentUser.id, sendEvent],
     ),
-    broadcastStyle: useCallback(
-      (style: WorldAvatarStyle) =>
-        sendEvent("style", { userId: currentUser.id, style }),
-      [currentUser.id, sendEvent],
-    ),
+    broadcastStyle,
     broadcastCorkPost: useCallback(
-      (post: WorldCorkboardPost) =>
-        sendEvent("cork_post", post as unknown as Record<string, unknown>),
+      (post: WorldCorkboardPost) => sendEvent("cork_post", post as unknown as Record<string, unknown>),
       [sendEvent],
     ),
     broadcastCorkDelete: useCallback(
@@ -417,14 +412,14 @@ export function useWorldRealtime({
       [currentUser.firstName, sendEvent],
     ),
     broadcastWish: useCallback(
-      (fortune: string) =>
-        sendEvent("wish", { byName: currentUser.firstName, fortune }),
+      (fortune: string) => sendEvent("wish", { byName: currentUser.firstName, fortune }),
       [currentUser.firstName, sendEvent],
     ),
     broadcastShopAction: useCallback(
-      (text: string) =>
-        sendEvent("shop", { byName: currentUser.firstName, text }),
+      (text: string) => sendEvent("shop", { byName: currentUser.firstName, text }),
       [currentUser.firstName, sendEvent],
     ),
+    sendWorldEvent,
+    subscribeWorldEvent,
   };
 }

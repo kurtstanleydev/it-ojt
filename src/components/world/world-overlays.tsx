@@ -32,6 +32,10 @@ const WorldGymMinigameHud = dynamic(
   () => import("@/components/world/world-gym-minigame-hud").then((m) => m.WorldGymMinigameHud),
   { ssr: false },
 );
+const WorldBoxingHud = dynamic(
+  () => import("@/components/world/world-boxing-hud").then((m) => m.WorldBoxingHud),
+  { ssr: false },
+);
 const WorldBasketballHud = dynamic(
   () => import("@/components/world/world-basketball-hud").then((m) => m.WorldBasketballHud),
   { ssr: false },
@@ -51,6 +55,8 @@ const PANEL_ZONES = new Set([
   "campfire",
   "fountain",
   "jeepney-stop",
+  "playroom-uno",
+  "playroom-ttt",
   "gym",
   "starsbak",
   "jabili",
@@ -80,10 +86,17 @@ interface WorldViewportControlsProps {
   hideMobileControls: boolean;
   hideMiniMap?: boolean;
   activeGymMinigame: GymMinigameId | null;
+  activeBoxing: boolean;
   activeBasketball: boolean;
   members: readonly WorldMemberSnapshot[];
   onlineUserIds: readonly string[];
   currentUserId: string;
+  currentUserName: string;
+  sendWorldEvent: (topic: string, data: Record<string, unknown>) => void;
+  subscribeWorldEvent: (
+    topic: string,
+    handler: (data: Record<string, unknown>) => void,
+  ) => () => void;
   isAdmin: boolean;
   unreadNotificationsCount: number;
   pendingReviewCount: number;
@@ -113,9 +126,12 @@ interface WorldViewportControlsProps {
   onOpenPanel: (panel: WorldActivePanel) => void;
   onToggleFocusTimer: () => void;
   onSnapPostcard: () => void;
+  onOpenOnboarding?: () => void;
   onGymPoseUpdate: (pose: GymWorkoutLiveState) => void;
   onGymMinigameComplete: (result: GymMinigameResult) => void;
   onExitGymMinigame: () => void;
+  onBoxingComplete: (summary: string) => void;
+  onExitBoxing: () => void;
   onBasketballPoseUpdate: (pose: BasketballLivePose) => void;
   onBasketballLaunchShot: (shot: BasketballShotLaunch) => void;
   onBasketballCallout: (text: string) => void;
@@ -133,10 +149,14 @@ export function WorldViewportControls({
   hideMobileControls,
   hideMiniMap,
   activeGymMinigame,
+  activeBoxing,
   activeBasketball,
   members,
   onlineUserIds,
   currentUserId,
+  currentUserName,
+  sendWorldEvent,
+  subscribeWorldEvent,
   isAdmin,
   unreadNotificationsCount,
   pendingReviewCount,
@@ -166,9 +186,12 @@ export function WorldViewportControls({
   onOpenPanel,
   onToggleFocusTimer,
   onSnapPostcard,
+  onOpenOnboarding,
   onGymPoseUpdate,
   onGymMinigameComplete,
   onExitGymMinigame,
+  onBoxingComplete,
+  onExitBoxing,
   onBasketballPoseUpdate,
   onBasketballLaunchShot,
   onBasketballCallout,
@@ -252,8 +275,24 @@ export function WorldViewportControls({
         />
       ) : null}
 
+      {activeBoxing ? (
+        <WorldBoxingHud
+          currentUserId={currentUserId}
+          currentUserName={currentUserName}
+          sendWorldEvent={sendWorldEvent}
+          subscribeWorldEvent={subscribeWorldEvent}
+          onPoseUpdate={onGymPoseUpdate}
+          onComplete={onBoxingComplete}
+          onExit={onExitBoxing}
+        />
+      ) : null}
+
       {activeBasketball ? (
         <WorldBasketballHud
+          currentUserId={currentUserId}
+          currentUserName={currentUserName}
+          sendWorldEvent={sendWorldEvent}
+          subscribeWorldEvent={subscribeWorldEvent}
           onPoseUpdate={onBasketballPoseUpdate}
           onLaunchShot={onBasketballLaunchShot}
           onCallout={onBasketballCallout}
@@ -291,6 +330,7 @@ export function WorldViewportControls({
           onOpenPanel={onOpenPanel}
           onToggleFocusTimer={onToggleFocusTimer}
           onSnapPostcard={onSnapPostcard}
+          onOpenOnboarding={onOpenOnboarding}
           onClose={onCloseDrawer}
         />
       ) : null}

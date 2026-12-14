@@ -8,6 +8,7 @@ import {
   syncOutdoorPathTrail,
 } from "@/lib/world/engine/engine-path-trail";
 import { endShowcase } from "@/lib/world/engine/engine-props";
+import { broadcastCurrentMove } from "@/lib/world/engine/engine-remote-avatars";
 import {
   actOnInteriorStation,
   sitOnLounge,
@@ -243,6 +244,15 @@ export function stepSimulation(
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
           interiorPlayer.yaw += diff * Math.min(1, dt * 14);
+          selfAvatar.facing =
+            Math.abs(vx) > Math.abs(vy)
+              ? vx > 0
+                ? "right"
+                : "left"
+              : vy > 0
+                ? "down"
+                : "up";
+          broadcastCurrentMove(ctx, false, (vx / mag) * speed3d, (vy / mag) * speed3d);
           if (
             nowMs > ctx.interiorExitLockedUntilMs &&
             !ctx.interiorExitTriggered &&
@@ -288,8 +298,9 @@ export function stepSimulation(
             }
           }
         }
-      } else {
+      } else if (selfAvatar.isMoving) {
         selfAvatar.isMoving = false;
+        broadcastCurrentMove(ctx, true);
       }
     }
 
@@ -385,13 +396,7 @@ export function stepSimulation(
             : vy > 0
               ? "down"
               : "up";
-        ctx.state.onBroadcastMove({
-          x: selfAvatar.x,
-          y: selfAvatar.y,
-          facing: selfAvatar.facing,
-          sittingAtDeskUserId: null,
-          sittingSpot: null,
-        });
+        broadcastCurrentMove(ctx, false, (vx / mag) * speed, (vy / mag) * speed);
       } else if (ctx.walkTarget) {
         ctx.walkStuckSec += dt;
         if (ctx.walkStuckSec > 0.28) {
@@ -421,13 +426,7 @@ export function stepSimulation(
       }
     } else if (selfAvatar.isMoving) {
       selfAvatar.isMoving = false;
-      ctx.state.onBroadcastMove({
-        x: selfAvatar.x,
-        y: selfAvatar.y,
-        facing: selfAvatar.facing,
-        sittingAtDeskUserId: selfAvatar.sittingAtDeskUserId,
-        sittingSpot: selfAvatar.sittingSpot,
-      });
+      broadcastCurrentMove(ctx, true);
     }
 
     const stationNearest = findNearestInteractable(

@@ -1,6 +1,15 @@
 import type * as THREE from "three";
 import { updateAvatarPose } from "@/lib/world/avatar/avatar-animation";
+import {
+  buildAvatarBodyFeatures,
+  buildAvatarHeadFeatures,
+  buildWheelchairRig,
+} from "@/lib/world/avatar/avatar-custom-meshes";
 import { buildAvatarRigParts } from "@/lib/world/avatar/avatar-rig-builder";
+import {
+  avatarStyleMeshKey,
+  resolveAvatarStyle,
+} from "@/lib/world/avatar/avatar-style-catalog";
 import type {
   AvatarAnimState,
   AvatarPoseOptions,
@@ -8,9 +17,8 @@ import type {
   CreateAvatarRigOptions,
   ThreeAvatarRig,
 } from "@/lib/world/avatar/avatar-types";
-import { buildAvatarAccessory } from "@/lib/world/avatar-accessories";
 import { disposeObject3DTree } from "@/lib/world/three-utils";
-import type { WorldAccessoryId, WorldAvatarStyle } from "@/lib/world/types";
+import type { WorldAvatarStyle } from "@/lib/world/types";
 
 export { createAvatarSharedKit } from "@/lib/world/avatar/avatar-kit";
 export type {
@@ -34,15 +42,39 @@ export function createThreeAvatarRig(
     moveBlend: 0,
     smoothTurnLean: 0,
   };
-  let currentAccessory: WorldAccessoryId = style.accessory;
+  let currentMeshKey = avatarStyleMeshKey(parts.resolvedStyle);
 
   function applyStyle(nextStyle: WorldAvatarStyle) {
-    parts.shirtMat.color.set(nextStyle.shirtColor);
-    parts.skinMat.color.set(nextStyle.skinColor);
-    if (nextStyle.accessory !== currentAccessory) {
+    const resolved = resolveAvatarStyle(nextStyle);
+    parts.resolvedStyle = resolved;
+    parts.shirtMat.color.set(resolved.shirtColor);
+    parts.skinMat.color.set(resolved.skinColor);
+    parts.pantsMat.color.set(resolved.pantsColor);
+
+    const nextKey = avatarStyleMeshKey(resolved);
+    if (nextKey !== currentMeshKey) {
+      currentMeshKey = nextKey;
+
       disposeObject3DTree(three, parts.accessoryGroup);
-      parts.accessoryGroup.add(buildAvatarAccessory(three, nextStyle.accessory));
-      currentAccessory = nextStyle.accessory;
+      parts.accessoryGroup.add(
+        buildAvatarHeadFeatures(three, resolved, parts.skinMat),
+      );
+
+      disposeObject3DTree(three, parts.bodyFeatureGroup);
+      parts.bodyFeatureGroup.add(
+        buildAvatarBodyFeatures(three, resolved, parts.shirtMat, parts.pantsMat),
+      );
+
+      if (resolved.mobility === "wheelchair") {
+        if (!parts.wheelchair) {
+          const wc = buildWheelchairRig(three);
+          parts.wheelchairMount.add(wc.group);
+          parts.wheelchair = wc;
+        }
+      } else if (parts.wheelchair) {
+        disposeObject3DTree(three, parts.wheelchairMount);
+        parts.wheelchair = null;
+      }
     }
   }
 
@@ -52,6 +84,8 @@ export function createThreeAvatarRig(
 
   function dispose() {
     disposeObject3DTree(three, parts.accessoryGroup);
+    disposeObject3DTree(three, parts.bodyFeatureGroup);
+    disposeObject3DTree(three, parts.wheelchairMount);
     for (const m of parts.ownedMats) m.dispose();
     for (const g of parts.ownedGeos) g.dispose();
   }

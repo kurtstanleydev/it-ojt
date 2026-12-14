@@ -188,45 +188,40 @@ export function buildCredenzaAndLoungeZone(
   const serverLeds: StudioZonesHandles["serverLeds"] = [];
   const interactables: THREE.Object3D[] = [];
 
-  // Mid-East IT Print & Supply Credenza (x: 1354..1412, y: 304..396)
+  // Compact IT Print & Supply Credenza tucked north of the Playroom archway (x: 1354..1412, y: 266..312)
   const credX = to3dX(1383);
-  const credZ = to3dZ(350);
-  const credBody = new three.Mesh(new three.BoxGeometry(1.32, 0.78, 2.22), mats.woodTrimMat);
+  const credZ = to3dZ(288);
+  const credBody = new three.Mesh(new three.BoxGeometry(1.1, 0.78, 1.08), mats.woodTrimMat);
   credBody.position.set(credX, fY + 0.39, credZ);
   credBody.castShadow = true;
   credBody.receiveShadow = true;
   parent.add(credBody);
-  const credTop = new three.Mesh(new three.BoxGeometry(1.4, 0.07, 2.28), counterTopMat);
+  const credTop = new three.Mesh(new three.BoxGeometry(1.18, 0.07, 1.14), counterTopMat);
   credTop.position.set(credX, fY + 0.81, credZ);
   credTop.castShadow = true;
   parent.add(credTop);
-  for (const dz of [-0.55, 0.55]) {
-    const door = new three.Mesh(new three.BoxGeometry(0.04, 0.62, 0.96), mats.darkWoodMat);
-    door.position.set(credX - 0.67, fY + 0.4, credZ + dz);
-    parent.add(door);
-  }
   // Office Laser Printer facing West (-x)
   const printerBody = new three.Mesh(
     new three.BoxGeometry(0.68, 0.42, 0.78),
     new three.MeshLambertMaterial({ color: "#F1F5F9" }),
   );
-  printerBody.position.set(credX + 0.04, fY + 1.05, credZ - 0.46);
+  printerBody.position.set(credX + 0.04, fY + 1.05, credZ);
   printerBody.castShadow = true;
   parent.add(printerBody);
   const printerLid = new three.Mesh(new three.BoxGeometry(0.64, 0.06, 0.74), darkTrimMat);
-  printerLid.position.set(credX + 0.04, fY + 1.28, credZ - 0.46);
+  printerLid.position.set(credX + 0.04, fY + 1.28, credZ);
   parent.add(printerLid);
   const paperTray = new three.Mesh(
     new three.BoxGeometry(0.24, 0.03, 0.42),
     new three.MeshLambertMaterial({ color: "#FFFFFF" }),
   );
-  paperTray.position.set(credX - 0.38, fY + 0.96, credZ - 0.46);
+  paperTray.position.set(credX - 0.38, fY + 0.96, credZ);
   parent.add(paperTray);
   const printerLed = new three.Mesh(
     new three.BoxGeometry(0.04, 0.04, 0.08),
     new three.MeshBasicMaterial({ color: "#4ADE80" }),
   );
-  printerLed.position.set(credX - 0.31, fY + 1.18, credZ - 0.22);
+  printerLed.position.set(credX - 0.31, fY + 1.18, credZ + 0.2);
   parent.add(printerLed);
   serverLeds.push({ mesh: printerLed, phase: 1.9, speed: 1.8 });
 

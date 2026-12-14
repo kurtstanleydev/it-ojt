@@ -1,47 +1,28 @@
 "use client";
 
-import {
-  CheckCircle2,
-  Coffee,
-  Croissant,
-  Plus,
-  ShoppingBag,
-  X,
-} from "lucide-react";
+import { CheckCircle2, Coffee, Croissant, Plus, ShoppingBag, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  StarsbakCondimentModal,
-  StarsbakReviewView,
-  StarsbakTrackerView,
-} from "@/components/world/world-starsbak-checkout-views";
+import { StarsbakCondimentModal, StarsbakReviewView, StarsbakTrackerView } from "@/components/world/world-starsbak-checkout-views";
 import { StarsbakCustomizeView } from "@/components/world/world-starsbak-customize-view";
+import { KioskStepBar, StoreModalShell, StoreProductImage } from "@/components/world/world-store-ui";
 import {
-  StoreModalShell,
-  StoreProductImage,
-} from "@/components/world/world-store-ui";
-import {
-  computeCartTotal,
-  getCatalogByShop,
-  misspellStarsbakName,
-  STARSBAK_LOGO_IMAGE,
-  STARSBAK_MERCH_ITEMS,
-  type StarsbakCategory,
-  type StoreCartEntry,
-  type StoreCatalogItem,
-  type StoreDiningMode,
-  type StoreSessionState,
+  computeCartTotal, getCatalogByShop, misspellStarsbakName, STARSBAK_LOGO_IMAGE, STARSBAK_MERCH_ITEMS,
+  type StarsbakCategory, type StoreCartEntry, type StoreCatalogItem, type StoreDiningMode, type StoreSessionState,
 } from "@/lib/world/store-experience";
 import { cn } from "@/lib/utils";
 
-export type StarsbakModalMode =
-  | "starsbak-counter"
-  | "starsbak-pastry"
-  | "starsbak-condiment"
-  | "starsbak-merch";
+export type StarsbakModalMode = "starsbak-counter" | "starsbak-pastry" | "starsbak-condiment" | "starsbak-merch";
 
 type StarsbakStep = "menu" | "customize" | "review" | "tracker";
 type MenuTab = "all" | StarsbakCategory | "merch";
+
+const STARSBAK_STEPS: ReadonlyArray<{ id: StarsbakStep; label: string }> = [
+  { id: "menu", label: "Menu" },
+  { id: "customize", label: "Customize" },
+  { id: "review", label: "Order" },
+  { id: "tracker", label: "Hand-Off" },
+];
 
 interface WorldStarsbakModalProps {
   mode: StarsbakModalMode;
@@ -211,6 +192,16 @@ export function WorldStarsbakModal({
         </div>
       </header>
 
+      <KioskStepBar
+        steps={STARSBAK_STEPS}
+        activeStep={step}
+        accentClass="bg-[#00704A] text-white"
+        doneClass="bg-[#1E3932] text-white"
+        onSelectStep={(nextStep) => {
+          if (nextStep === "menu" || nextStep === "review") setStep(nextStep);
+        }}
+      />
+
       {session.pendingOrder && isOrderReady && step !== "tracker" ? (
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-emerald-500/30 bg-[#D4E9E2]/60 px-4 py-2 text-[#1E3932] dark:bg-emerald-500/15 dark:text-emerald-300">
           <div className="flex items-center gap-2 text-xs font-bold">
@@ -257,20 +248,20 @@ export function WorldStarsbakModal({
                 ))}
               </div>
 
-              <div className="hidden shrink-0 gap-1 sm:flex">
+              <div className="flex shrink-0 gap-1">
                 {(["dine-in", "take-out"] as const).map((m) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => setDiningMode(m)}
                     className={cn(
-                      "rounded-full px-2.5 py-1 font-mono text-[10px] font-bold uppercase",
+                      "rounded-full px-2 py-1 font-mono text-[9.5px] font-bold uppercase sm:px-2.5 sm:text-[10px]",
                       diningMode === m
                         ? "bg-[#1E3932] text-white"
                         : "bg-subtle text-muted-foreground",
                     )}
                   >
-                    {m === "dine-in" ? "For Here" : "To Go"}
+                    {m === "dine-in" ? "Here" : "To Go"}
                   </button>
                 ))}
               </div>
@@ -357,16 +348,18 @@ export function WorldStarsbakModal({
                     .filter((e) => e.itemId === item.id)
                     .reduce((sum, e) => sum + e.qty, 0);
                   return (
-                    <button
+                    <div
                       key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedItem(item);
-                        setStep("customize");
-                      }}
-                      className="group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-canvas text-left transition-[transform,border-color] duration-150 active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:border-[#00704A]/60"
+                      className="group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-canvas text-left transition-[transform,border-color] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:border-[#00704A]/60"
                     >
-                      <div className="relative flex aspect-square w-full items-center justify-center bg-[#F2F0EB] p-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedItem(item);
+                          setStep("customize");
+                        }}
+                        className="relative flex aspect-[4/3] w-full items-center justify-center bg-[#F2F0EB] p-2.5 sm:aspect-square sm:p-3"
+                      >
                         <StoreProductImage
                           src={item.image}
                           alt={item.name}
@@ -383,22 +376,35 @@ export function WorldStarsbakModal({
                             {qty}
                           </span>
                         ) : null}
-                      </div>
+                      </button>
 
                       <div className="flex flex-1 flex-col justify-between p-2.5">
-                        <p className="line-clamp-2 text-xs font-bold leading-snug text-foreground">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedItem(item);
+                            setStep("customize");
+                          }}
+                          className="line-clamp-2 text-left text-xs font-bold leading-snug text-foreground hover:text-[#00704A]"
+                        >
                           {item.name}
-                        </p>
-                        <div className="mt-2 flex items-center justify-between">
+                        </button>
+                        <div className="mt-2 flex items-center justify-between gap-1.5">
                           <span className="font-mono text-xs font-bold text-[#00704A] dark:text-emerald-400 tabular-nums">
                             from ₱{item.price}
                           </span>
-                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#00704A] text-white">
+                          <button
+                            type="button"
+                            onClick={() => addEntryToCart({ itemId: item.id, qty: 1 })}
+                            aria-label={`Quick add ${item.shortName}`}
+                            title="Quick add 1 to order"
+                            className="flex h-7 w-7 items-center justify-center rounded-full bg-[#00704A] text-white transition-transform active:scale-90 hover:bg-[#005a3b]"
+                          >
                             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                          </span>
+                          </button>
                         </div>
                       </div>
-                    </button>
+                    </div>
                   );
                 })}
               </div>

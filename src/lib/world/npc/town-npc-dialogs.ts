@@ -142,10 +142,10 @@ export const TOWN_NPC_SPECS: readonly TownNpcSpec[] = [
   {
     id: "coach-rico",
     name: "Coach Rico",
-    roleTitle: "Half-Court Streetball Scout",
-    homeWx: 1848,
-    homeWy: 1296,
-    patrolRadiusPx: 34,
+    roleTitle: "Full-Court Streetball Scout",
+    homeWx: 1874,
+    homeWy: 1412,
+    patrolRadiusPx: 30,
     baseYaw: 1.4,
     style: { shirtColor: "#1D4ED8", skinColor: "#BE825E", accessory: "cap" },
     ambientLines: [

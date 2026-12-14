@@ -1,5 +1,11 @@
 import type { EngineContext } from "@/lib/world/engine/engine-types";
 import {
+  buildMotorcycleMesh,
+  createShowcaseMotorcycleSpec,
+  type BuiltMotorcycle,
+  type MotorcycleModelId,
+} from "@/lib/world/outdoors/street-motorcycles";
+import {
   createThreeAvatarRig,
   type ThreeAvatarRig,
 } from "@/lib/world/three-avatar";
@@ -358,6 +364,40 @@ export function mountWorkoutHandProps(
   ctx.workoutRightProp = buildProp();
   rig.leftHandMount.add(ctx.workoutLeftProp);
   rig.rightHandMount.add(ctx.workoutRightProp);
+}
+
+export function getOrCreateRemoteBikeMesh(
+  ctx: EngineContext,
+  userId: string,
+  model: MotorcycleModelId,
+): BuiltMotorcycle {
+  const existing = ctx.remoteBikeMeshes.get(userId);
+  if (existing && existing.model === model) {
+    existing.built.group.visible = true;
+    return existing.built;
+  }
+  if (existing) {
+    ctx.outdoorRoot.remove(existing.built.group);
+    disposeObject3DTree(ctx.three, existing.built.group);
+    ctx.remoteBikeMeshes.delete(userId);
+  }
+  const built = buildMotorcycleMesh(
+    ctx.three,
+    createShowcaseMotorcycleSpec(model),
+    false,
+    ctx.maxAniso,
+  );
+  ctx.outdoorRoot.add(built.group);
+  ctx.remoteBikeMeshes.set(userId, { model, built });
+  return built;
+}
+
+export function clearRemoteBikeMesh(ctx: EngineContext, userId: string): void {
+  const existing = ctx.remoteBikeMeshes.get(userId);
+  if (!existing) return;
+  ctx.outdoorRoot.remove(existing.built.group);
+  disposeObject3DTree(ctx.three, existing.built.group);
+  ctx.remoteBikeMeshes.delete(userId);
 }
 
 export function stopActiveWorkout(ctx: EngineContext, unseat = true) {

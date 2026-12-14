@@ -8,10 +8,11 @@ import type { WorldAccessoryId } from "@/lib/world/types";
 export function buildAvatarAccessory(
   three: typeof THREE,
   accessory: WorldAccessoryId,
+  skipBaseHair = false,
 ): THREE.Group {
   const g = new three.Group();
 
-  if (accessory !== "beanie" && accessory !== "sunhat") {
+  if (!skipBaseHair && accessory !== "beanie" && accessory !== "sunhat") {
     const hairMat = new three.MeshStandardMaterial({
       color: "#362928",
       roughness: 0.62,
@@ -253,6 +254,38 @@ export function buildAvatarAccessory(
     );
     bud.position.y = 0.54;
     g.add(bud);
+    return g;
+  }
+
+  if (accessory === "ribbon") {
+    const ribMat = new three.MeshStandardMaterial({ color: "#F43F5E", roughness: 0.55 });
+    const knot = new three.Mesh(new three.SphereGeometry(0.055, 8, 6), ribMat);
+    knot.position.set(0.18, 0.31, 0.08);
+    g.add(knot);
+    const loopGeo = new three.SphereGeometry(0.095, 9, 7);
+    for (const dir of [-1, 1]) {
+      const loop = new three.Mesh(loopGeo, ribMat);
+      loop.scale.set(1.25, 0.65, 0.45);
+      loop.position.set(0.18 + dir * 0.1, 0.33, 0.08);
+      loop.rotation.z = dir * -0.25;
+      g.add(loop);
+    }
+    return g;
+  }
+
+  if (accessory === "bandana") {
+    const bandMat = new three.MeshStandardMaterial({ color: "#DC2626", roughness: 0.72 });
+    const wrap = new three.Mesh(new three.TorusGeometry(0.325, 0.045, 7, 18), bandMat);
+    wrap.rotation.x = Math.PI * 0.5;
+    wrap.position.set(0, 0.14, 0.01);
+    g.add(wrap);
+    for (const dir of [-1, 1]) {
+      const tail = new three.Mesh(new three.BoxGeometry(0.06, 0.18, 0.02), bandMat);
+      tail.position.set(dir * 0.06, 0.04, -0.34);
+      tail.rotation.z = dir * 0.3;
+      tail.rotation.x = 0.25;
+      g.add(tail);
+    }
     return g;
   }
 

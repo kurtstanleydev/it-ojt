@@ -158,6 +158,7 @@ export function useWorldSessionEffects(options: {
   onRequestExitShop: () => void;
   onEmote: (emote: WorldEmoteId) => void;
   onToggleFirstPerson: () => void;
+  onToggleFullView?: () => void;
   onFocusComplete: () => void;
 }) {
   const {
@@ -177,6 +178,7 @@ export function useWorldSessionEffects(options: {
     onRequestExitShop,
     onEmote,
     onToggleFirstPerson,
+    onToggleFullView,
     onFocusComplete,
   } = options;
 
@@ -254,6 +256,7 @@ export function useWorldSessionEffects(options: {
             const parsed = JSON.parse(raw) as Partial<WorldAvatarStyle>;
             if (parsed.shirtColor && parsed.accessory) {
               setSelfStyle({
+                ...parsed,
                 shirtColor: parsed.shirtColor,
                 skinColor: parsed.skinColor ?? "#F5D0B5",
                 accessory: parsed.accessory,
@@ -354,6 +357,11 @@ export function useWorldSessionEffects(options: {
         onToggleDrawer();
         return;
       }
+      if (event.key.toLowerCase() === "f" && onToggleFullView) {
+        event.preventDefault();
+        onToggleFullView();
+        return;
+      }
       const emote = WORLD_EMOTES.find((e) => e.keyNum === event.key);
       if (emote) {
         event.preventDefault();
@@ -375,6 +383,7 @@ export function useWorldSessionEffects(options: {
     onRequestExitShop,
     onToggleDrawer,
     onToggleFirstPerson,
+    onToggleFullView,
   ]);
 
   const saveStyle = useCallback((next: WorldAvatarStyle) => {

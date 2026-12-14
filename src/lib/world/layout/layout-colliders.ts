@@ -23,6 +23,10 @@ import {
   OUTDOOR_WORLD_BOUNDS,
   OUTER_LAMP_COORDS,
   PETRO_STATION_POS,
+  PLAYROOM_BOTTOM,
+  PLAYROOM_LEFT,
+  PLAYROOM_RIGHT,
+  PLAYROOM_TOP,
   POSTE_COORDS,
   SHOP_CENTERS,
   SHOP_EXTERIOR_SCALES,
@@ -33,6 +37,8 @@ import {
   toInteriorWorldBounds,
   TRAFFIC_SIGN_SPECS,
   TRAFFIC_SIGNAL_COORDS,
+  TTT_TABLE_POS,
+  UNO_TABLE_POS,
   WISHING_POND_POS,
   WORLD_MAX_X,
   WORLD_MAX_Y,
@@ -85,17 +91,24 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
 
   const hitboxes: WorldHitbox[] = [
     // OJT Studio Cottage exterior walls & wide central south doorway (x: 1500..1700)
+    // + East Studio archway into the attached Playroom Wing (y: 340..465 open!)
     aabbFromRect(OFFICE_LEFT - 12, OFFICE_TOP - 16, OFFICE_RIGHT - OFFICE_LEFT + 24, 18),
     aabbFromRect(OFFICE_LEFT - 14, OFFICE_TOP, 18, OFFICE_BOTTOM - OFFICE_TOP),
-    aabbFromRect(OFFICE_RIGHT - 2, OFFICE_TOP, 16, OFFICE_BOTTOM - OFFICE_TOP),
+    aabbFromRect(OFFICE_RIGHT - 2, OFFICE_TOP, 16, 340 - OFFICE_TOP),
+    aabbFromRect(OFFICE_RIGHT - 2, 465, 16, OFFICE_BOTTOM - 465),
     aabbFromRect(OFFICE_LEFT, OFFICE_BOTTOM - 6, 420, 16),
     aabbFromRect(1000 + ox, OFFICE_BOTTOM - 6, OFFICE_RIGHT - (1000 + ox), 16),
-    // Interior studio furniture (Server Room, Bookshelf, L-Shaped Pantry, Print Credenza, Break Lounge, Plants, Umbrella Stand)
+    // Attached Playroom Wing perimeter walls & UNO / Tic-Tac-Toe tables
+    aabbFromRect(PLAYROOM_LEFT, PLAYROOM_TOP - 12, PLAYROOM_RIGHT - PLAYROOM_LEFT + 12, 16),
+    aabbFromRect(PLAYROOM_RIGHT - 4, PLAYROOM_TOP, 16, PLAYROOM_BOTTOM - PLAYROOM_TOP),
+    aabbFromRect(PLAYROOM_LEFT, PLAYROOM_BOTTOM - 4, PLAYROOM_RIGHT - PLAYROOM_LEFT + 12, 16),
+    circleHitbox(UNO_TABLE_POS.x, UNO_TABLE_POS.y, 44),
+    aabbFromCenter(TTT_TABLE_POS.x, TTT_TABLE_POS.y, 64, 64),
+    // Interior studio furniture (Server Room, Bookshelf, L-Shaped Pantry, Break Lounge, Plants, Umbrella Stand)
     aabbFromRect(1224 + ox, 114 + oy, 190, 148),
     aabbFromRect(384 + ox, 342 + oy, 26, 64),
     aabbFromRect(384 + ox, 476 + oy, 60, 112),
     aabbFromRect(444 + ox, 530 + oy, 156, 58),
-    aabbFromRect(1354 + ox, 304 + oy, 58, 92),
     aabbFromRect(1230 + ox, 454 + oy, 148, 38),
     aabbFromRect(1254 + ox, 540 + oy, 100, 32),
     circleHitbox(1394 + ox, 468 + oy, 10),
@@ -141,11 +154,14 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     // West-Center Block: Bayan Commuter Waiting Shed & Dispatch Island Board
     aabbFromCenter(JEEPNEY_TERMINAL_POS.x, 1088, 120, 46),
     aabbFromCenter(JEEPNEY_TERMINAL_POS.x, 1235, 124, 54),
-    // East-Center Block: Widened Half-Court Basketball Hoop Stanchion, Floodlight Poles & Spectator Bleacher Bench
+    // East-Center Block: Full-Court 2-Hoop Basketball Arena (North/South Hoops, 4 Floodlights & West Bleacher)
     aabbFromCenter(BASKETBALL_HOOP_POS.x, BASKETBALL_HOOP_POS.y, 24, 18),
-    circleHitbox(BASKETBALL_COURT_POS.x - 147, BASKETBALL_COURT_POS.y - 134, 8),
-    circleHitbox(BASKETBALL_COURT_POS.x + 147, BASKETBALL_COURT_POS.y - 134, 8),
-    aabbFromCenter(BASKETBALL_COURT_POS.x, BASKETBALL_COURT_POS.y + 188, 128, 22),
+    aabbFromCenter(BASKETBALL_COURT_POS.x, BASKETBALL_COURT_POS.y + 278, 24, 18),
+    circleHitbox(BASKETBALL_COURT_POS.x - 162, BASKETBALL_COURT_POS.y - 174, 8),
+    circleHitbox(BASKETBALL_COURT_POS.x + 162, BASKETBALL_COURT_POS.y - 174, 8),
+    circleHitbox(BASKETBALL_COURT_POS.x - 162, BASKETBALL_COURT_POS.y + 286, 8),
+    circleHitbox(BASKETBALL_COURT_POS.x + 162, BASKETBALL_COURT_POS.y + 286, 8),
+    aabbFromCenter(BASKETBALL_COURT_POS.x - 182, BASKETBALL_COURT_POS.y + 56, 26, 128),
     // NW Staff Parking (Parked Compact Sedan, Municipal Power Transformer, Wheel Stop, Hedges), NE Guardhouse & Rear Studio AC Units
     aabbFromRect(752, 548, 76, 94),
     aabbFromRect(765, 490, 50, 28),

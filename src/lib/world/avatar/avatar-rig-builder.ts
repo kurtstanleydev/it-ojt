@@ -1,10 +1,15 @@
 import type * as THREE from "three";
+import {
+  buildAvatarBodyFeatures,
+  buildAvatarHeadFeatures,
+  buildWheelchairRig,
+} from "@/lib/world/avatar/avatar-custom-meshes";
+import { resolveAvatarStyle } from "@/lib/world/avatar/avatar-style-catalog";
 import type {
   AvatarRigParts,
   AvatarSharedKit,
   CreateAvatarRigOptions,
 } from "@/lib/world/avatar/avatar-types";
-import { buildAvatarAccessory } from "@/lib/world/avatar-accessories";
 import type { WorldAvatarStyle } from "@/lib/world/types";
 
 export function buildAvatarRigParts(
@@ -13,9 +18,12 @@ export function buildAvatarRigParts(
   style: WorldAvatarStyle,
   opts?: CreateAvatarRigOptions,
 ): AvatarRigParts {
+  const resolvedStyle = resolveAvatarStyle(style);
   const root = new three.Group();
   const bodyGroup = new three.Group();
   root.add(bodyGroup);
+  const wheelchairMount = new three.Group();
+  root.add(wheelchairMount);
 
   const showcaseMount = new three.Group();
   showcaseMount.position.set(0, 1.54, 0.28);
@@ -33,23 +41,28 @@ export function buildAvatarRigParts(
   root.add(contactShadow);
 
   const shirtMat = new three.MeshStandardMaterial({
-    color: style.shirtColor,
+    color: resolvedStyle.shirtColor,
     roughness: 0.76,
     metalness: 0.04,
   });
   const skinMat = new three.MeshStandardMaterial({
-    color: style.skinColor,
+    color: resolvedStyle.skinColor,
     roughness: 0.68,
     metalness: 0.02,
   });
-  const ownedMats: THREE.Material[] = [shirtMat, skinMat, contactShadowMat];
+  const pantsMat = new three.MeshStandardMaterial({
+    color: resolvedStyle.pantsColor,
+    roughness: 0.8,
+    metalness: 0.03,
+  });
+  const ownedMats: THREE.Material[] = [shirtMat, skinMat, pantsMat, contactShadowMat];
   const ownedGeos: THREE.BufferGeometry[] = [];
 
   // Chunky Rounded ACNH Legs + Rolled Pants Cuffs + Detailed Sneakers
   function makeLeg(xOffset: number): THREE.Group {
     const pivot = new three.Group();
     pivot.position.set(xOffset, 0.34, 0);
-    const leg = new three.Mesh(kit.legGeo, kit.pantsMat);
+    const leg = new three.Mesh(kit.legGeo, pantsMat);
     leg.position.y = -0.14;
     pivot.add(leg);
     const cuff = new three.Mesh(kit.cuffGeo, kit.pantsCuffMat);
@@ -331,8 +344,20 @@ export function buildAvatarRigParts(
   zoneAuraGroup.visible = false;
   root.add(zoneAuraGroup);
 
+  const bodyFeatureGroup = new three.Group();
+  bodyFeatureGroup.add(
+    buildAvatarBodyFeatures(three, resolvedStyle, shirtMat, pantsMat),
+  );
+  bodyGroup.add(bodyFeatureGroup);
+
+  const wheelchair =
+    resolvedStyle.mobility === "wheelchair" ? buildWheelchairRig(three) : null;
+  if (wheelchair) {
+    wheelchairMount.add(wheelchair.group);
+  }
+
   const accessoryGroup = new three.Group();
-  accessoryGroup.add(buildAvatarAccessory(three, style.accessory));
+  accessoryGroup.add(buildAvatarHeadFeatures(three, resolvedStyle, skinMat));
   headGroup.add(accessoryGroup);
   bodyGroup.add(headGroup);
 
@@ -351,6 +376,10 @@ export function buildAvatarRigParts(
     rightArmPivot,
     headGroup,
     accessoryGroup,
+    bodyFeatureGroup,
+    wheelchairMount,
+    wheelchair,
+    resolvedStyle,
     leftEye,
     rightEye,
     leftCatch,
@@ -372,6 +401,7 @@ export function buildAvatarRigParts(
     lanyardCardGroup,
     shirtMat,
     skinMat,
+    pantsMat,
     ownedMats,
     ownedGeos,
   };

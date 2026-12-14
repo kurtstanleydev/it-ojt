@@ -17,6 +17,10 @@ import {
   stopActiveWorkout,
 } from "@/lib/world/engine/engine-props";
 import {
+  broadcastCurrentMove,
+  buildCurrentMovePayload,
+} from "@/lib/world/engine/engine-remote-avatars";
+import {
   actOnInteriorStation,
   enterShop,
   exitShop,
@@ -153,37 +157,21 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
         durationMs: 2700,
       };
     },
-    preloadShop(shopId: WorldShopZoneId) {
-      preloadShopInterior(shopId);
-    },
-    enterShop(shopId: WorldShopZoneId) {
-      return enterShop(ctx, shopId);
-    },
-    exitShop() {
-      exitShop(ctx);
-    },
+    preloadShop(shopId: WorldShopZoneId) { preloadShopInterior(shopId); },
+    enterShop(shopId: WorldShopZoneId) { return enterShop(ctx, shopId); },
+    exitShop() { exitShop(ctx); },
     walkToInteriorStation(stationId: string) {
       if (!ctx.activeInterior) return;
       stopActiveWorkout(ctx, true);
       if (ctx.interiorPlayer.seatedStation) unseatInteriorPlayer(ctx);
       const st = ctx.activeInterior.stations.find((s) => s.id === stationId);
       if (!st) return;
-      const dist = Math.hypot(
-        ctx.interiorPlayer.x - st.interactX,
-        ctx.interiorPlayer.z - st.interactZ,
-      );
-      if (dist < 1.35) {
-        actOnInteriorStation(ctx, st);
-      } else {
-        startInteriorWalk(ctx, st.interactX, st.interactZ, st);
-      }
+      const dist = Math.hypot(ctx.interiorPlayer.x - st.interactX, ctx.interiorPlayer.z - st.interactZ);
+      if (dist < 1.35) actOnInteriorStation(ctx, st);
+      else startInteriorWalk(ctx, st.interactX, st.interactZ, st);
     },
-    setGymWorkoutPose(pose: GymWorkoutLiveState | null) {
-      ctx.activeWorkoutPose = pose;
-    },
-    finishGymWorkout() {
-      stopActiveWorkout(ctx, true);
-    },
+    setGymWorkoutPose(pose: GymWorkoutLiveState | null) { ctx.activeWorkoutPose = pose; },
+    finishGymWorkout() { stopActiveWorkout(ctx, true); },
     setStoreVisual(visual: StoreLiveVisualState | null) {
       ctx.activeStoreVisual = visual;
       if (visual && visual.actionSeq !== ctx.lastStoreActionSeq) {
@@ -191,15 +179,11 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
         ctx.storeActionStartMs = performance.now();
       }
     },
-    jump() {
-      triggerJump(ctx);
-    },
+    jump() { triggerJump(ctx); },
     setVirtualMove(dx: number, dy: number) {
       ctx.virtualMove.x = dx;
       ctx.virtualMove.y = dy;
-      if (Math.hypot(dx, dy) > 0.05) {
-        cancelWalkTargets(ctx);
-      }
+      if (Math.hypot(dx, dy) > 0.05) cancelWalkTargets(ctx);
     },
     setMotoControl(patch) {
       if (patch.throttle !== undefined) ctx.virtualThrottle = patch.throttle;
@@ -208,20 +192,33 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
       if (patch.steer !== undefined) ctx.virtualSteer = patch.steer;
       cancelWalkTargets(ctx);
     },
-    toggleSitAtMyDesk() {
-      toggleSitAtMyDesk(ctx);
-    },
-    sitOnLounge() {
-      sitOnLounge(ctx);
-    },
-    sitAtCampfire() {
-      sitAtCampfire(ctx);
-    },
+    toggleSitAtMyDesk() { toggleSitAtMyDesk(ctx); },
+    sitOnLounge() { sitOnLounge(ctx); },
+    sitAtCampfire() { sitAtCampfire(ctx); },
     focusMemberDesk(memberId: string) {
       if (ctx.activeInterior) exitShop(ctx);
       const desk = ctx.state.desks.find((d) => d.memberId === memberId);
       if (!desk) return;
       startOutdoorWalk(ctx, desk.interactX, desk.interactY);
+    },
+    spawnAtDeskIndex(deskIndex: number) {
+      if (ctx.activeInterior) exitShop(ctx);
+      if (ctx.activeVehicle) dismountVehicle(ctx);
+      const desk = ctx.state.desks.find((d) => d.index === deskIndex) ?? ctx.state.desks[0];
+      if (!desk) return;
+      cancelWalkTargets(ctx);
+      ctx.selfAvatar.x = desk.interactX;
+      ctx.selfAvatar.y = desk.interactY;
+      ctx.selfAvatar.yaw = 0;
+      ctx.selfAvatar.facing = "down";
+      ctx.selfAvatar.sittingAtDeskUserId = null;
+      ctx.selfAvatar.sittingSpot = null;
+      ctx.arrivalEndMs = ctx.reducedMotion ? 0 : performance.now() + 1400;
+      ctx.orbit.targetYaw = 0.22;
+      ctx.orbit.targetPitch = 0.66;
+      ctx.orbit.targetDistance = ctx.defaultDist;
+      spawnDust(ctx, ctx.selfAvatar.x, ctx.selfAvatar.y, 5);
+      broadcastCurrentMove(ctx, true);
     },
     walkToZone(zoneId: string) {
       if (ctx.activeInterior) exitShop(ctx);
@@ -264,13 +261,7 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
       ctx.lastReportedPosX = ctx.selfAvatar.x;
       ctx.lastReportedPosY = ctx.selfAvatar.y;
       ctx.state.onPlayerPosChange?.({ x: ctx.selfAvatar.x, y: ctx.selfAvatar.y });
-      ctx.state.onBroadcastMove({
-        x: ctx.selfAvatar.x,
-        y: ctx.selfAvatar.y,
-        facing: "down",
-        sittingAtDeskUserId: null,
-        sittingSpot: null,
-      });
+      broadcastCurrentMove(ctx, true);
     },
     shootBasketball() {
       if (ctx.activeInterior) return { made: false, points: 2 as const, streak: 0 };
@@ -304,47 +295,22 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
       ctx.basketballCameraShake = 0;
       ctx.outdoors.syncBasketballMode(null);
     },
-    mountMotorcycle(bikeId: string) {
-      if (ctx.activeInterior) exitShop(ctx);
-      mountMotorcycle(ctx, bikeId);
-    },
+    mountMotorcycle(bikeId: string) { if (ctx.activeInterior) exitShop(ctx); mountMotorcycle(ctx, bikeId); },
     boardJeepney(dest: WorldZoneId | "cruise", summonToStopId?: WorldZoneId) {
       if (ctx.activeInterior) exitShop(ctx);
       boardJeepney(ctx, dest, summonToStopId);
     },
-    setJeepneyDestination(dest: WorldZoneId | "cruise") {
-      setJeepneyDestination(ctx, dest);
-    },
-    dismountVehicle() {
-      dismountVehicle(ctx);
-    },
-    honkVehicle() {
-      honkActiveVehicle(ctx);
-    },
-    shiftVehicleGear(delta) {
-      shiftActiveMotorcycleGear(ctx, delta);
-    },
-    toggleVehicleShiftAssist() {
-      toggleActiveMotorcycleShiftAssist(ctx);
-    },
-    toggleVehicleFeature() {
-      toggleActiveMotorcycleFeature(ctx);
-    },
-    toggleVehicleSignal(dir) {
-      toggleActiveMotorcycleSignal(ctx, dir);
-    },
-    toggleVehicleHighBeam() {
-      toggleActiveMotorcycleHighBeam(ctx);
-    },
-    spawnCoffeeSteamBurst() {
-      ctx.room.spawnSteam(8);
-    },
-    triggerPondSplash() {
-      ctx.outdoors.triggerPondSplash();
-    },
-    triggerNearbyInteract() {
-      triggerNearbyInteract(ctx);
-    },
+    setJeepneyDestination(dest: WorldZoneId | "cruise") { setJeepneyDestination(ctx, dest); },
+    dismountVehicle() { dismountVehicle(ctx); },
+    honkVehicle() { honkActiveVehicle(ctx); },
+    shiftVehicleGear(delta) { shiftActiveMotorcycleGear(ctx, delta); },
+    toggleVehicleShiftAssist() { toggleActiveMotorcycleShiftAssist(ctx); },
+    toggleVehicleFeature() { toggleActiveMotorcycleFeature(ctx); },
+    toggleVehicleSignal(dir) { toggleActiveMotorcycleSignal(ctx, dir); },
+    toggleVehicleHighBeam() { toggleActiveMotorcycleHighBeam(ctx); },
+    spawnCoffeeSteamBurst() { ctx.room.spawnSteam(8); },
+    triggerPondSplash() { ctx.outdoors.triggerPondSplash(); },
+    triggerNearbyInteract() { triggerNearbyInteract(ctx); },
     zoomBy(delta: number) {
       ctx.arrivalEndMs = 0;
       const maxD = ctx.activeInterior ? ctx.activeInterior.cameraConfig.maxDist : 56;
@@ -402,6 +368,12 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
         out.width = 0;
         out.height = 0;
       }
+    },
+    getLiveBroadcastSnapshot() {
+      return {
+        ...buildCurrentMovePayload(ctx, false),
+        style: ctx.state.selfStyle,
+      };
     },
   };
   return handle;
@@ -481,6 +453,10 @@ export function destroyEngine(
   stopMotoAudio();
   for (const rig of ctx.avatarRigs.values()) rig.dispose();
   ctx.avatarRigs.clear();
+  for (const entry of ctx.remoteBikeMeshes.values()) {
+    disposeObject3DTree(ctx.three, entry.built.group);
+  }
+  ctx.remoteBikeMeshes.clear();
   ctx.avatarKit.dispose();
 
   // Deduplicated exhaustive VRAM sweep (handles Mesh + InstancedMesh + emissiveMap!)

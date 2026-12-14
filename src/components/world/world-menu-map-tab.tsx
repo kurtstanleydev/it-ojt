@@ -11,6 +11,8 @@ import {
   Cpu,
   Dumbbell,
   Flame,
+  Gamepad2,
+  Grid3x3,
   Mail,
   MapPin,
   Pin,
@@ -92,6 +94,18 @@ const HANGOUT_SPOTS: ReadonlyArray<{
     label: "Break Lounge",
     icon: Armchair,
     tint: "text-violet-600 dark:text-violet-400",
+  },
+  {
+    id: "playroom-uno",
+    label: "UNO Table",
+    icon: Gamepad2,
+    tint: "text-emerald-600 dark:text-emerald-400",
+  },
+  {
+    id: "playroom-ttt",
+    label: "Tic-Tac-Toe",
+    icon: Grid3x3,
+    tint: "text-rose-600 dark:text-rose-400",
   },
   {
     id: "fountain",

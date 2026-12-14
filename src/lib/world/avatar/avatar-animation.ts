@@ -66,15 +66,54 @@ export function updateAvatarPose(
   contactShadowMat.opacity = 0.9 * jumpFactor;
 
   // Reset base pose & toggle zero-idle emote props off by default
+  const rs = parts.resolvedStyle;
+  const heightScale =
+    rs.heightPreset === "short" ? 0.78 : rs.heightPreset === "tall" ? 1.15 : 1.0;
+  const buildWidth =
+    rs.bodyBuild === "slim"
+      ? 0.78
+      : rs.bodyBuild === "athletic"
+        ? 1.1
+        : rs.bodyBuild === "chubby"
+          ? 1.36
+          : 1.0;
+  const buildDepth =
+    rs.bodyBuild === "slim"
+      ? 0.82
+      : rs.bodyBuild === "chubby"
+        ? 1.32
+        : 1.0;
+  const armSpreadX = 0.275 * Math.max(0.84, Math.min(1.24, buildWidth));
+  const posturePitch =
+    rs.posture === "hunchback" ? 0.34 : rs.posture === "slouch" ? 0.15 : 0;
+  const headForwardZ =
+    rs.posture === "hunchback" ? 0.14 : rs.posture === "slouch" ? 0.05 : 0;
+  const headDropY = rs.posture === "hunchback" ? -0.055 : 0;
+  const isWheelchair = rs.mobility === "wheelchair" && Boolean(parts.wheelchair);
+
   bodyGroup.position.set(0, 0, 0);
-  bodyGroup.rotation.set(0, 0, 0);
-  bodyGroup.scale.set(1, 1, 1);
-  torso.scale.y = 1;
-  headGroup.position.set(0, 1.135, 0);
-  headGroup.rotation.set(0, 0, 0);
+  bodyGroup.rotation.set(posturePitch, 0, 0);
+  bodyGroup.scale.set(1, heightScale, 1);
+  torso.scale.set(buildWidth, 1, buildDepth);
+  parts.bodyFeatureGroup.scale.set(buildWidth, 1, buildDepth);
+  headGroup.position.set(0, 1.135 + headDropY, headForwardZ);
+  headGroup.rotation.set(-posturePitch * 0.65, 0, 0);
+  parts.smile.position.x =
+    rs.chinStyle === "crooked-left"
+      ? -0.035
+      : rs.chinStyle === "crooked-right"
+        ? 0.035
+        : 0;
+  parts.smile.rotation.z =
+    Math.PI +
+    (rs.chinStyle === "crooked-left"
+      ? 0.28
+      : rs.chinStyle === "crooked-right"
+        ? -0.28
+        : 0);
   accessoryGroup.rotation.set(0, 0, 0);
-  leftArmPivot.position.set(-0.275, 0.76, 0);
-  rightArmPivot.position.set(0.275, 0.76, 0);
+  leftArmPivot.position.set(-armSpreadX, 0.76, 0);
+  rightArmPivot.position.set(armSpreadX, 0.76, 0);
   leftArmPivot.rotation.set(0, 0, 0);
   rightArmPivot.rotation.set(0, 0, 0);
   leftLegPivot.rotation.set(0, 0, 0);
@@ -85,8 +124,16 @@ export function updateAvatarPose(
   zoneAuraGroup.visible = false;
   setAvatarFaceExpression(parts, "neutral");
 
+  if (parts.wheelchair) {
+    parts.wheelchair.group.visible =
+      isWheelchair && !poseOpts.vehiclePose && !poseOpts.workoutPose;
+    parts.wheelchair.group.position.y = poseOpts.jumpY;
+  }
+
   if (packGroupRef) {
     packGroupRef.visible =
+      !rs.hideBackpack &&
+      !isWheelchair &&
       poseOpts.workoutPose?.kind !== "squat-bench" &&
       poseOpts.workoutPose?.kind !== "incline-db-press";
     packGroupRef.position.y = 0.59;
@@ -183,8 +230,29 @@ export function updateAvatarPose(
     return;
   }
 
-  // 5. Spring-Blended Walk / Sprint + Banking Turns + Jump Squash-and-Stretch + Living Idle
-  if (!poseOpts.reducedMotion) {
+  // 5. Spring-Blended Walk / Sprint (or Wheelchair Push & Spin) + Banking Turns + Living Idle
+  if (isWheelchair && parts.wheelchair) {
+    const moveBlend = state.moveBlend;
+    const breath = poseOpts.reducedMotion ? 0 : Math.sin(poseOpts.nowSec * 2.2 + state.blinkOffset);
+    bodyGroup.position.set(0, 0.17 + poseOpts.jumpY, 0.03);
+    bodyGroup.rotation.x = posturePitch + 0.06 * moveBlend;
+    leftLegPivot.rotation.x = -Math.PI * 0.44;
+    rightLegPivot.rotation.x = -Math.PI * 0.44;
+    const pushStroke = poseOpts.reducedMotion ? 0 : Math.sin(poseOpts.walkPhase) * 0.52 * moveBlend;
+    leftArmPivot.rotation.x = -0.32 + pushStroke;
+    rightArmPivot.rotation.x = -0.32 + pushStroke;
+    leftArmPivot.rotation.z = 0.22;
+    rightArmPivot.rotation.z = -0.22;
+    torso.scale.set(buildWidth, 1 + breath * 0.016, buildDepth);
+    headGroup.position.set(0, 1.135 + headDropY + breath * 0.012, headForwardZ);
+    if (!poseOpts.reducedMotion && poseOpts.isMoving) {
+      const wheelSpin = dt * (poseOpts.isSprinting ? 11.5 : 7.5);
+      parts.wheelchair.leftWheel.rotation.x += wheelSpin;
+      parts.wheelchair.rightWheel.rotation.x += wheelSpin;
+      parts.wheelchair.leftCaster.rotation.x += wheelSpin * 2.6;
+      parts.wheelchair.rightCaster.rotation.x += wheelSpin * 2.6;
+    }
+  } else if (!poseOpts.reducedMotion) {
     const moveBlend = state.moveBlend;
     const smoothTurnLean = state.smoothTurnLean;
     const amp = poseOpts.isSprinting ? 0.84 : 0.62;
@@ -195,7 +263,7 @@ export function updateAvatarPose(
     const idleWeight = 1 - moveBlend;
 
     bodyGroup.position.y = stepBounce + poseOpts.jumpY;
-    bodyGroup.rotation.x = (poseOpts.isSprinting ? 0.15 : 0.06) * moveBlend;
+    bodyGroup.rotation.x = posturePitch + (poseOpts.isSprinting ? 0.15 : 0.06) * moveBlend;
     bodyGroup.rotation.z =
       -smoothTurnLean * 0.22 * moveBlend + Math.sin(poseOpts.walkPhase) * 0.045 * moveBlend;
 
@@ -203,12 +271,12 @@ export function updateAvatarPose(
     const squash = Math.max(0, Math.min(1, poseOpts.landingSquash ?? 0));
     const airStretch =
       poseOpts.jumpY > 0.03 ? Math.max(-0.08, Math.min(0.14, (poseOpts.jumpVy ?? 0) * 0.024)) : 0;
-    const sy = 1 + airStretch - squash * 0.17;
-    const sxz = 1 / Math.sqrt(Math.max(0.7, sy));
+    const sy = (1 + airStretch - squash * 0.17) * heightScale;
+    const sxz = 1 / Math.sqrt(Math.max(0.7, 1 + airStretch - squash * 0.17));
     bodyGroup.scale.set(sxz, sy, sxz);
 
-    torso.scale.y = 1 + breath * 0.018 * idleWeight;
-    headGroup.position.y = 1.135 + breath * 0.014 * idleWeight;
+    torso.scale.set(buildWidth, 1 + breath * 0.018 * idleWeight, buildDepth);
+    headGroup.position.set(0, 1.135 + headDropY + breath * 0.014 * idleWeight, headForwardZ);
     // Curious periodic idle look-around + slight look into turns while running
     const idleLook = Math.sin(poseOpts.nowSec * 0.62 + state.blinkOffset * 2.1);
     headGroup.rotation.y =

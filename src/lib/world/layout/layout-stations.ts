@@ -12,6 +12,8 @@ import {
   STUDIO_LOUNGE_UNSEAT,
   STUDIO_OX,
   STUDIO_OY,
+  TTT_TABLE_POS,
+  UNO_TABLE_POS,
   WISHING_POND_POS,
 } from "./layout-anchors";
 
@@ -121,6 +123,20 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
     rect: { x: 1214 + STUDIO_OX, y: 454 + STUDIO_OY, w: 194, h: 130 },
     interactPoint: { x: STUDIO_LOUNGE_UNSEAT.x, y: STUDIO_LOUNGE_UNSEAT.y },
   },
+  {
+    id: "playroom-uno",
+    label: "UNO Card Table",
+    shortHint: "2–4P Multiplayer & Bot",
+    rect: { x: UNO_TABLE_POS.x - 56, y: UNO_TABLE_POS.y - 56, w: 112, h: 112 },
+    interactPoint: { x: UNO_TABLE_POS.x - 66, y: UNO_TABLE_POS.y + 42 },
+  },
+  {
+    id: "playroom-ttt",
+    label: "Tic-Tac-Toe Table",
+    shortHint: "PvP & Infinity Bot",
+    rect: { x: TTT_TABLE_POS.x - 52, y: TTT_TABLE_POS.y - 52, w: 104, h: 104 },
+    interactPoint: { x: TTT_TABLE_POS.x - 66, y: TTT_TABLE_POS.y - 26 },
+  },
   // Central Island Grand Plaza, Transit & Park Districts
   {
     id: "fountain",
@@ -145,10 +161,10 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
   },
   {
     id: "basketball-court",
-    label: "Half-Court Basketball",
-    shortHint: "Miracle Shootout & Zone",
-    rect: { x: BASKETBALL_COURT_POS.x - 156, y: BASKETBALL_COURT_POS.y - 148, w: 312, h: 296 },
-    interactPoint: { x: BASKETBALL_COURT_POS.x, y: BASKETBALL_COURT_POS.y + 26 },
+    label: "Full-Court Basketball",
+    shortHint: "1v1–3v3 PvP & Kuroko Bot",
+    rect: { x: BASKETBALL_COURT_POS.x - 172, y: BASKETBALL_COURT_POS.y - 176, w: 344, h: 488 },
+    interactPoint: { x: BASKETBALL_COURT_POS.x, y: BASKETBALL_COURT_POS.y + 56 },
   },
   // 4 Widened Iconic Neighborhood Landmarks (scaled to fit the expanded 3200 x 2200 island!)
   {
@@ -208,15 +224,50 @@ export const DESK_H = 54;
 export function buildDeskSlots(
   members: readonly WorldMemberSnapshot[],
 ): WorldDeskSlot[] {
-  const count = Math.min(DESK_POSITIONS.length, Math.max(4, members.length));
-  const slots: WorldDeskSlot[] = [];
+  const maxPreferred = members.reduce((maxIdx, m) => {
+    const idx = m.preferredDeskIndex;
+    return typeof idx === "number" && idx >= 0 && idx < DESK_POSITIONS.length
+      ? Math.max(maxIdx, idx + 1)
+      : maxIdx;
+  }, 0);
+  const count = Math.min(
+    DESK_POSITIONS.length,
+    Math.max(8, members.length, maxPreferred),
+  );
+  const assigned: Array<string | null> = Array.from({ length: count }, () => null);
+  const unassignedMembers: WorldMemberSnapshot[] = [];
 
+  // Pass 1: Honor each member's explicit chosen desk slot first (no collisions).
+  for (const member of members) {
+    const pref = member.preferredDeskIndex;
+    if (
+      typeof pref === "number" &&
+      Number.isInteger(pref) &&
+      pref >= 0 &&
+      pref < count &&
+      assigned[pref] === null
+    ) {
+      assigned[pref] = member.id;
+    } else {
+      unassignedMembers.push(member);
+    }
+  }
+
+  // Pass 2: Place remaining members into the earliest available desks.
+  let nextSlot = 0;
+  for (const member of unassignedMembers) {
+    while (nextSlot < count && assigned[nextSlot] !== null) nextSlot += 1;
+    if (nextSlot >= count) break;
+    assigned[nextSlot] = member.id;
+    nextSlot += 1;
+  }
+
+  const slots: WorldDeskSlot[] = [];
   for (let i = 0; i < count; i += 1) {
     const pos = DESK_POSITIONS[i]!;
-    const member = members[i] ?? null;
     slots.push({
       index: i,
-      memberId: member?.id ?? null,
+      memberId: assigned[i] ?? null,
       x: pos.x,
       y: pos.y,
       w: DESK_W,

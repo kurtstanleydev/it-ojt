@@ -221,6 +221,23 @@ export function stepCamera(
       playerWorldZ + Math.cos(fpCam.yaw) * cosP * 6,
     );
     camera.lookAt(desiredTargetScratch);
+  } else if (ctx.state.isOnboarding && !ctx.activeInterior) {
+    camera.up.set(0, 1, 0);
+    if (!reducedMotion) {
+      orbit.targetYaw += dt * 0.16;
+    }
+    orbit.yaw += (orbit.targetYaw - orbit.yaw) * Math.min(1, dt * 4);
+    orbit.pitch += (0.58 - orbit.pitch) * Math.min(1, dt * 4);
+    orbit.distance += (27 - orbit.distance) * Math.min(1, dt * 3.5);
+    desiredTargetScratch.set(playerWorldX, effectiveGroundY + 1.4, playerWorldZ);
+    orbit.lookAt.lerp(desiredTargetScratch, Math.min(1, dt * 5));
+    const horiz = Math.cos(orbit.pitch) * orbit.distance;
+    camera.position.set(
+      orbit.lookAt.x + Math.sin(orbit.yaw) * horiz,
+      orbit.lookAt.y + Math.sin(orbit.pitch) * orbit.distance,
+      orbit.lookAt.z + Math.cos(orbit.yaw) * horiz,
+    );
+    camera.lookAt(orbit.lookAt);
   } else {
     camera.up.set(0, 1, 0);
     // Smooth chase camera alignment behind active motorcycle while cruising forward (zero camera fighting!)

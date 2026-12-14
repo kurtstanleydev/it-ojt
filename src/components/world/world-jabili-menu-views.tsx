@@ -1,6 +1,7 @@
 "use client";
 
-import { Plus, ShoppingBag, UtensilsCrossed } from "lucide-react";
+import { Plus, Search, ShoppingBag, UtensilsCrossed } from "lucide-react";
+import { useState } from "react";
 import { StoreProductImage } from "@/components/world/world-store-ui";
 import {
   JABILI_HERO_IMAGE,
@@ -31,7 +32,7 @@ export function JabiliWelcomeView({
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <div className="relative h-48 w-full shrink-0 overflow-hidden bg-[#E31837] sm:h-56">
+      <div className="relative h-32 w-full shrink-0 overflow-hidden bg-[#E31837] sm:h-48">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={JABILI_HERO_IMAGE}
@@ -104,6 +105,7 @@ export function JabiliMenuView({
   cartTotal,
   onSelectCategory,
   onSelectItem,
+  onQuickAdd,
   onClearCart,
   onViewOrder,
 }: {
@@ -114,15 +116,26 @@ export function JabiliMenuView({
   cartTotal: number;
   onSelectCategory: (cat: "all" | JabiliCategory) => void;
   onSelectItem: (item: StoreCatalogItem) => void;
+  onQuickAdd: (item: StoreCatalogItem) => void;
   onClearCart: () => void;
   onViewOrder: () => void;
 }) {
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase();
+  const filteredItems = needle
+    ? items.filter(
+        (it) =>
+          it.name.toLowerCase().includes(needle) ||
+          it.shortName.toLowerCase().includes(needle),
+      )
+    : items;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
         <nav
           aria-label="Jabili menu categories"
-          className="flex shrink-0 gap-1.5 overflow-x-auto border-b border-border bg-subtle/40 p-2 sm:w-[134px] sm:flex-col sm:overflow-y-auto sm:border-r sm:border-b-0 sm:p-2"
+          className="flex shrink-0 gap-1.5 overflow-x-auto border-b border-border bg-subtle/40 p-2 sm:w-[138px] sm:flex-col sm:overflow-y-auto sm:border-r sm:border-b-0 sm:p-2"
         >
           {JABILI_CATEGORIES.map((cat) => {
             const active = category === cat.id;
@@ -151,20 +164,32 @@ export function JabiliMenuView({
           })}
         </nav>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+        <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-3.5">
+          <div className="relative mb-2.5">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search Chickenjoy, Spaghetti, Pie..."
+              className="h-8 w-full rounded-lg border border-border bg-canvas pr-3 pl-8 text-xs text-foreground placeholder:text-muted-foreground/75 focus:outline-none focus:ring-2 focus:ring-[#E31837]"
+            />
+          </div>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-            {items.map((item) => {
+            {filteredItems.map((item) => {
               const inBagQty = cart
                 .filter((e) => e.itemId === item.id)
                 .reduce((sum, e) => sum + e.qty, 0);
               return (
-                <button
+                <div
                   key={item.id}
-                  type="button"
-                  onClick={() => onSelectItem(item)}
-                  className="group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-canvas text-left transition-[transform,border-color] duration-150 active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:border-[#E31837]/50"
+                  className="group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-canvas text-left transition-[transform,border-color] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:border-[#E31837]/50"
                 >
-                  <div className="relative aspect-square w-full overflow-hidden bg-white">
+                  <button
+                    type="button"
+                    onClick={() => onSelectItem(item)}
+                    className="relative aspect-[4/3] w-full overflow-hidden bg-white text-left sm:aspect-square"
+                  >
                     <StoreProductImage
                       src={item.image}
                       alt={item.name}
@@ -180,22 +205,32 @@ export function JabiliMenuView({
                         {inBagQty}
                       </span>
                     ) : null}
-                  </div>
+                  </button>
 
                   <div className="flex flex-1 flex-col justify-between p-2.5">
-                    <p className="line-clamp-2 text-xs font-bold leading-snug text-foreground">
+                    <button
+                      type="button"
+                      onClick={() => onSelectItem(item)}
+                      className="line-clamp-2 text-left text-xs font-bold leading-snug text-foreground hover:text-[#E31837]"
+                    >
                       {item.name}
-                    </p>
-                    <div className="mt-2 flex items-center justify-between">
+                    </button>
+                    <div className="mt-2 flex items-center justify-between gap-1.5">
                       <span className="font-mono text-xs font-extrabold text-[#E31837] tabular-nums">
                         ₱{item.price}
                       </span>
-                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#E31837] text-white">
+                      <button
+                        type="button"
+                        onClick={() => onQuickAdd(item)}
+                        aria-label={`Quick add ${item.shortName}`}
+                        title="Quick add 1 to tray"
+                        className="flex h-7 w-7 items-center justify-center rounded-full bg-[#E31837] text-white transition-transform active:scale-90 hover:bg-[#c81530]"
+                      >
                         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                      </span>
+                      </button>
                     </div>
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>

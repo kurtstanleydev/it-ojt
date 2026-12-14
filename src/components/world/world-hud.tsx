@@ -10,13 +10,16 @@ import {
   Flame,
   Hand,
   HelpCircle,
+  Maximize2,
   Menu,
   MessageCircle,
+  Minimize2,
   Moon,
   Music,
   Music2,
   PartyPopper,
   Radio,
+  RotateCw,
   Send,
   Smile,
   Sparkles,
@@ -91,10 +94,15 @@ interface WorldFloatingTopHudProps {
   focusSecondsLeft: number | null;
   drawerOpen: boolean;
   hasUnreadActivity: boolean;
+  isFullView: boolean;
+  isLandscapeMode: boolean;
+  isCompactLandscape?: boolean;
   onCycleSkyMood: () => void;
   onCycleCamera: () => void;
   onCycleSoundscape: () => void;
   onToggleFocusTimer: () => void;
+  onToggleFullView: () => void;
+  onToggleLandscapeView: () => void;
   onOpenTeam: () => void;
   onToggleDrawer: () => void;
 }
@@ -108,10 +116,15 @@ export function WorldFloatingTopHud({
   focusSecondsLeft,
   drawerOpen,
   hasUnreadActivity,
+  isFullView,
+  isLandscapeMode,
+  isCompactLandscape = false,
   onCycleSkyMood,
   onCycleCamera,
   onCycleSoundscape,
   onToggleFocusTimer,
+  onToggleFullView,
+  onToggleLandscapeView,
   onOpenTeam,
   onToggleDrawer,
 }: WorldFloatingTopHudProps) {
@@ -127,7 +140,14 @@ export function WorldFloatingTopHud({
             : Clock;
 
   return (
-    <div className="pointer-events-none absolute top-2.5 right-2.5 left-2.5 z-20 flex items-center justify-between gap-2">
+    <div
+      className={cn(
+        "pointer-events-none absolute right-2.5 left-2.5 z-20 flex items-center justify-between gap-2",
+        isCompactLandscape
+          ? "top-1.5 right-[max(0.5rem,env(safe-area-inset-right))] left-[max(0.5rem,env(safe-area-inset-left))]"
+          : "top-2.5",
+      )}
+    >
       {/* Top-Left Minimal Status Chip */}
       <div className="pointer-events-auto flex items-center gap-1.5">
         <button
@@ -213,6 +233,42 @@ export function WorldFloatingTopHud({
             <Music2 className="h-3.5 w-3.5" aria-hidden="true" />
           ) : (
             <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleLandscapeView}
+          aria-pressed={isLandscapeMode}
+          title={isLandscapeMode ? "Exit landscape view" : "Landscape wide view"}
+          aria-label={isLandscapeMode ? "Exit landscape view" : "Switch to landscape wide view"}
+          className={cn(
+            "inline-flex h-7 w-7 items-center justify-center rounded-full transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] motion-reduce:active:scale-100 md:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            isLandscapeMode
+              ? "bg-primary/15 text-primary"
+              : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+          )}
+        >
+          <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleFullView}
+          aria-pressed={isFullView}
+          title={isFullView ? "Exit full view (F)" : "Full view (F)"}
+          aria-label={isFullView ? "Exit full view" : "Enter full view"}
+          className={cn(
+            "inline-flex h-7 w-7 items-center justify-center rounded-full transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            isFullView
+              ? "bg-primary/15 text-primary"
+              : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+          )}
+        >
+          {isFullView ? (
+            <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : (
+            <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
           )}
         </button>
 

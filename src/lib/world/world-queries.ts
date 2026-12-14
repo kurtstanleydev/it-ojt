@@ -99,6 +99,7 @@ export async function getWorldInitialData(params: {
   const [
     settings,
     rawMembers,
+    memberPrefsRes,
     allLogs,
     todayDetails,
     approvedDocsRes,
@@ -111,6 +112,10 @@ export async function getWorldInitialData(params: {
   ] = await Promise.all([
     getPublicWorkspaceSettings(),
     getWorkspaceMembers(),
+    supabase
+      .from("profiles")
+      .select("id, ui_preferences")
+      .then((res) => (res.error ? [] : (res.data ?? []))),
     fetchAllTeamLogs(),
     fetchTodayDetails(),
     supabase
@@ -188,6 +193,20 @@ export async function getWorldInitialData(params: {
   });
 
   const defaultBreak = settings.default_break_minutes ?? 60;
+  const prefsByUser = new Map<
+    string,
+    {
+      worldStyle?: ReturnType<typeof parseUserUiPreferences>["worldStyle"];
+      worldDeskIndex?: number;
+    }
+  >();
+  for (const row of memberPrefsRes) {
+    const parsed = parseUserUiPreferences(row.ui_preferences);
+    prefsByUser.set(row.id, {
+      worldStyle: parsed.worldStyle,
+      worldDeskIndex: parsed.worldDeskIndex,
+    });
+  }
 
   const members: WorldMemberSnapshot[] = sortedMembers.map((m) => {
     const totalRendered = Number((hoursByUser.get(m.id) ?? 0).toFixed(2));
@@ -206,6 +225,7 @@ export async function getWorldInitialData(params: {
 
     const firstName = m.full_name.trim().split(/\s+/)[0] ?? "Intern";
     const todayDayStatus = normalizeDayStatus(todayDetail?.day_status);
+    const mPrefs = prefsByUser.get(m.id);
 
     return {
       id: m.id,
@@ -226,6 +246,8 @@ export async function getWorldInitialData(params: {
       todayRenderedHours: todayDetail?.rendered_hours ?? 0,
       todaySummary: todayDetail?.summary?.trim() ?? "",
       loggedDaysCount: daysByUser.get(m.id) ?? 0,
+      preferredDeskIndex: mPrefs?.worldDeskIndex ?? null,
+      worldStyle: mPrefs?.worldStyle ?? null,
     };
   });
 
@@ -283,6 +305,8 @@ export async function getWorldInitialData(params: {
     currentUserId,
     isAdmin,
     initialWorldStyle: parsedPrefs.worldStyle ?? null,
+    initialDeskIndex: parsedPrefs.worldDeskIndex ?? null,
+    worldOnboardedAt: parsedPrefs.worldOnboardedAt ?? null,
     members,
     polaroids,
     corkboardPosts,

@@ -35,6 +35,7 @@ import {
   type NearbyInteractable,
 } from "@/lib/world/layout";
 import { WorldPathfinder } from "@/lib/world/pathfinding";
+import { broadcastCurrentMove } from "@/lib/world/engine/engine-remote-avatars";
 import { playJumpBoing } from "@/lib/world/sfx";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import {
@@ -51,13 +52,7 @@ export function setSitting(
   ctx.selfAvatar.sittingAtDeskUserId = deskUserId;
   ctx.selfAvatar.sittingSpot = spot;
   ctx.state.onSittingChange(Boolean(deskUserId || spot));
-  ctx.state.onBroadcastMove({
-    x: ctx.selfAvatar.x,
-    y: ctx.selfAvatar.y,
-    facing: ctx.selfAvatar.facing,
-    sittingAtDeskUserId: deskUserId,
-    sittingSpot: spot,
-  });
+  broadcastCurrentMove(ctx, true);
 }
 
 export function unseatInteriorPlayer(ctx: EngineContext) {
@@ -71,6 +66,7 @@ export function unseatInteriorPlayer(ctx: EngineContext) {
   clearTableFoodProps(ctx);
   ctx.state.onInteriorSeatChange?.(null);
   ctx.state.onSittingChange(false);
+  broadcastCurrentMove(ctx, true);
 }
 
 export function unseatOutdoorPlayer(ctx: EngineContext) {
@@ -107,12 +103,14 @@ export function triggerJump(ctx: EngineContext) {
     unseatOutdoorPlayer(ctx);
   }
   ctx.selfAvatar.jumpVy = 5.6;
+  ctx.selfAvatar.jumpSeq += 1;
   if (ctx.activeInterior) {
     spawnDust3d(ctx, ctx.interiorPlayer.x, 0.06, ctx.interiorPlayer.z, 4);
   } else {
     spawnDust(ctx, ctx.selfAvatar.x, ctx.selfAvatar.y, 4);
   }
   playJumpBoing();
+  broadcastCurrentMove(ctx, true);
 }
 
 export function startOutdoorWalk(
@@ -233,6 +231,19 @@ export function actOnInteriorStation(
       ctx.interiorPlayer.z = station.actionZ;
       ctx.interiorPlayer.yaw = station.actionYaw ?? 0;
     }
+    if (station.experienceAction === "gym-boxing-ring") {
+      ctx.activeWorkoutStation = station;
+      ctx.activeWorkoutPose = {
+        kind: "boxing-bag",
+        phase: 0,
+        intensity: 0.2,
+        side: 0,
+        impactSeq: 0,
+        trackProgress: 0,
+      };
+      ctx.lastWorkoutImpactSeq = 0;
+      mountWorkoutHandProps(ctx, "gloves");
+    }
     ctx.state.onStoreStationAction?.(station.experienceAction, station.label);
     return;
   }
@@ -250,6 +261,7 @@ export function actOnInteriorStation(
       ctx.interiorPlayer.seatedStation = station;
       ctx.state.onInteriorSeatChange?.(station.id);
       ctx.state.onSittingChange(true);
+      broadcastCurrentMove(ctx, true);
     }
     return;
   }
@@ -323,6 +335,7 @@ export async function enterShop(ctx: EngineContext, shopId: WorldShopZoneId) {
   applyInteriorLighting(ctx, built);
   ctx.lastNearbyKey = "";
   ctx.state.onShopInteriorChange?.(built.meta);
+  broadcastCurrentMove(ctx, true);
 }
 
 export function exitShop(ctx: EngineContext) {
@@ -364,6 +377,7 @@ export function exitShop(ctx: EngineContext) {
   applySkyMood(ctx, ctx.state.skyMood);
   ctx.lastNearbyKey = "";
   ctx.state.onShopInteriorChange?.(null);
+  broadcastCurrentMove(ctx, true);
 }
 
 export function toggleSitAtMyDesk(ctx: EngineContext) {

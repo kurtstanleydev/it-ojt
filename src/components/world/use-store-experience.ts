@@ -34,6 +34,7 @@ export type ActiveStoreModal =
 export function useStoreExperience(options: {
   activeShop: WorldShopInteriorInfo | null;
   canvasHandleRef: React.RefObject<WorldCanvasHandle | null>;
+  onStartBoxingRing?: () => void;
   onBroadcastChat: (text: string) => void;
   onBroadcastEmote: (emote: WorldEmoteId) => void;
   onBroadcastShopAction: (text: string) => void;
@@ -42,6 +43,7 @@ export function useStoreExperience(options: {
   const {
     activeShop,
     canvasHandleRef,
+    onStartBoxingRing,
     onBroadcastChat,
     onBroadcastEmote,
     onBroadcastShopAction,
@@ -276,9 +278,13 @@ export function useStoreExperience(options: {
         }
         return;
       }
+      if (action === "gym-boxing-ring") {
+        onStartBoxingRing?.();
+        return;
+      }
       setActiveModal(action);
     },
-    [canvasHandleRef, handleClaimOrder, handleClaygoReturn, triggerTransientAction],
+    [canvasHandleRef, handleClaimOrder, handleClaygoReturn, onStartBoxingRing, triggerTransientAction],
   );
 
   const handleOpenShopCounter = useCallback(() => {

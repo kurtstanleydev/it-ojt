@@ -1,6 +1,6 @@
 "use client";
 
-import { Minus, Plus, X, type LucideIcon } from "lucide-react";
+import { Check, Minus, Plus, X, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -31,15 +31,15 @@ export function StoreModalShell({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/58 p-0 backdrop-blur-[2px] sm:items-center sm:p-3.5"
       onClick={onClose}
     >
       <div
         className={cn(
           "flex w-full flex-col overflow-hidden border border-border bg-surface text-foreground shadow-[var(--shadow-popover)]",
           size === "kiosk"
-            ? "h-[90dvh] rounded-t-2xl sm:h-[min(86dvh,720px)] sm:max-w-[780px] sm:rounded-2xl"
-            : "max-h-[86dvh] max-w-md rounded-t-2xl sm:rounded-xl",
+            ? "h-[94dvh] rounded-t-2xl sm:h-[min(90dvh,740px)] sm:max-w-[860px] sm:rounded-2xl"
+            : "max-h-[90dvh] max-w-md rounded-t-2xl sm:rounded-xl",
           className,
         )}
         onClick={(e) => e.stopPropagation()}
@@ -67,6 +67,58 @@ export function StoreModalShell({
         ) : null}
         {children}
       </div>
+    </div>
+  );
+}
+
+export function KioskStepBar<T extends string>({
+  steps,
+  activeStep,
+  accentClass = "bg-primary text-primary-foreground",
+  doneClass = "bg-foreground/80 text-background",
+  onSelectStep,
+}: {
+  steps: ReadonlyArray<{ id: T; label: string }>;
+  activeStep: T;
+  accentClass?: string;
+  doneClass?: string;
+  onSelectStep?: (step: T) => void;
+}) {
+  const activeIdx = steps.findIndex((s) => s.id === activeStep);
+  return (
+    <div className="flex shrink-0 items-center justify-between gap-1 border-b border-border bg-subtle/60 px-3 py-1.5 font-mono text-[10px]">
+      {steps.map((s, idx) => {
+        const isActive = idx === activeIdx;
+        const isDone = idx < activeIdx;
+        const canClick = Boolean(onSelectStep && isDone);
+        return (
+          <button
+            key={s.id}
+            type="button"
+            disabled={!canClick}
+            onClick={() => canClick && onSelectStep?.(s.id)}
+            className={cn(
+              "flex flex-1 items-center justify-center gap-1 rounded-md py-0.5 font-bold transition-colors",
+              isActive
+                ? "text-foreground"
+                : isDone
+                  ? "text-foreground/75 hover:bg-subtle"
+                  : "text-muted-foreground/55",
+              !canClick && "cursor-default",
+            )}
+          >
+            <span
+              className={cn(
+                "flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[8.5px] tabular-nums",
+                isActive ? accentClass : isDone ? doneClass : "bg-border text-muted-foreground",
+              )}
+            >
+              {isDone ? <Check className="h-2.5 w-2.5" aria-hidden="true" /> : idx + 1}
+            </span>
+            <span className="hidden truncate sm:inline">{s.label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

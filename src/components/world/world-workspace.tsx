@@ -1,10 +1,12 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useTheme } from "next-themes";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStoreExperience } from "@/components/world/use-store-experience";
 import { useWorldActions } from "@/components/world/use-world-actions";
 import { useWorldRealtime, type WorldShiftBroadcast } from "@/components/world/use-world-realtime";
+import { useWorldOnboarding, useWorldViewport } from "@/components/world/use-world-viewport";
 import {
   applyShiftUpdateToMembers,
   createFallbackWorldMember,
@@ -45,6 +47,11 @@ const SKY_ORDER: readonly WorldSkyMood[] = ["live", "dawn", "day", "uwian", "nig
 const CAMERA_ORDER: readonly WorldCameraMode[] = ["follow", "close", "first-person", "orbit"];
 const SOUND_ORDER: readonly WorldSoundscape[] = ["off", "rain", "campfire", "lofi"];
 
+const WorldOnboardingOverlay = dynamic(
+  () => import("@/components/world/world-onboarding-overlay").then((m) => m.WorldOnboardingOverlay),
+  { ssr: false },
+);
+
 interface WorldWorkspaceProps {
   initialData: WorldInitialData;
 }
@@ -79,6 +86,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const [activePanel, setActivePanel] = useState<WorldActivePanel>(null);
   const [activeShop, setActiveShop] = useState<WorldShopInteriorInfo | null>(null);
   const [activeGymMinigame, setActiveGymMinigame] = useState<GymMinigameId | null>(null);
+  const [activeBoxing, setActiveBoxing] = useState(false);
   const [activeBasketball, setActiveBasketball] = useState(false);
   const [activeVehicle, setActiveVehicle] = useState<WorldVehicleHudState | null>(null);
   const [nearby, setNearby] = useState<NearbyInteractable | null>(null);
@@ -90,11 +98,13 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const [playerPos, setPlayerPos] = useState(initialSpawn);
   const [activity, setActivity] = useState<WorldActivityEntry[]>([]);
 
+  const worldRootRef = useRef<HTMLDivElement | null>(null);
   const canvasHandleRef = useRef<WorldCanvasHandle | null>(null);
   const chatInputRef = useRef<HTMLInputElement | null>(null);
   const coffeeRef = useRef(coffeeCups);
   const drawerOpenRef = useRef(drawerOpen);
   const menuTabRef = useRef(menuTab);
+  const viewport = useWorldViewport(worldRootRef);
 
   useEffect(() => {
     coffeeRef.current = coffeeCups;
@@ -120,54 +130,28 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
     [currentUser.firstName, pushActivity],
   );
 
-  const handleRemoteCorkPost = useCallback((post: WorldCorkboardPost) => {
-    setCorkboardPosts((prev) => (prev.some((p) => p.id === post.id) ? prev : [post, ...prev].slice(0, 12)));
-  }, []);
-  const handleRemoteCorkDelete = useCallback((postId: string) => {
-    setCorkboardPosts((prev) => prev.filter((p) => p.id !== postId));
-  }, []);
-  const handleRemoteShiftUpdate = useCallback((payload: WorldShiftBroadcast) => {
-    setMembers((prev) => applyShiftUpdateToMembers(prev, payload.userId, payload));
-  }, []);
-  const handleRemoteCoffeeBrew = useCallback(() => {
-    setCoffeeCups((c) => c + 1);
-    canvasHandleRef.current?.spawnCoffeeSteamBurst();
-  }, []);
-  const handleRemoteWish = useCallback(() => {
-    setWishCount((w) => w + 1);
-    canvasHandleRef.current?.triggerPondSplash();
-  }, []);
-  const handleSyncStateReceived = useCallback((payload: { coffeeCups: number }) => {
-    if (payload.coffeeCups > coffeeRef.current) setCoffeeCups(payload.coffeeCups);
-  }, []);
+  const handleRemoteCorkPost = useCallback((post: WorldCorkboardPost) => setCorkboardPosts((prev) => (prev.some((p) => p.id === post.id) ? prev : [post, ...prev].slice(0, 12))), []);
+  const handleRemoteCorkDelete = useCallback((postId: string) => setCorkboardPosts((prev) => prev.filter((p) => p.id !== postId)), []);
+  const handleRemoteShiftUpdate = useCallback((payload: WorldShiftBroadcast) => setMembers((prev) => applyShiftUpdateToMembers(prev, payload.userId, payload)), []);
+  const handleRemoteCoffeeBrew = useCallback(() => { setCoffeeCups((c) => c + 1); canvasHandleRef.current?.spawnCoffeeSteamBurst(); }, []);
+  const handleRemoteWish = useCallback(() => { setWishCount((w) => w + 1); canvasHandleRef.current?.triggerPondSplash(); }, []);
+  const handleSyncStateReceived = useCallback((payload: { coffeeCups: number }) => { if (payload.coffeeCups > coffeeRef.current) setCoffeeCups(payload.coffeeCups); }, []);
   const getLocalSyncPayload = useCallback(() => ({ coffeeCups: coffeeRef.current }), []);
+  const getSelfLiveSnapshot = useCallback(() => canvasHandleRef.current?.getLiveBroadcastSnapshot() ?? null, []);
 
   const emoteBridgeRef = useRef<(emote: WorldEmoteId) => void>(() => {});
   const closePanel = useCallback(() => setActivePanel(null), []);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
-  const handleChangeMenuTab = useCallback((tab: WorldMenuTab) => {
-    setMenuTab(tab);
-    if (tab === "log") setHasUnreadActivity(false);
-  }, []);
-  const handleToggleDrawer = useCallback(() => {
-    setDrawerOpen((prev) => {
-      if (!prev && menuTabRef.current === "log") setHasUnreadActivity(false);
-      return !prev;
-    });
-  }, []);
+  const handleChangeMenuTab = useCallback((tab: WorldMenuTab) => { setMenuTab(tab); if (tab === "log") setHasUnreadActivity(false); }, []);
+  const handleToggleDrawer = useCallback(() => setDrawerOpen((prev) => { if (!prev && menuTabRef.current === "log") setHasUnreadActivity(false); return !prev; }), []);
   const handleOpenTeamTab = useCallback(() => {
     if (drawerOpenRef.current && menuTabRef.current === "team") { setDrawerOpen(false); return; }
     setMenuTab("team");
     setDrawerOpen(true);
   }, []);
-  const handleFocusComplete = useCallback(() => {
-    canvasHandleRef.current?.emote("cheer");
-    canvasHandleRef.current?.say("Focus sprint complete!");
-  }, []);
+  const handleFocusComplete = useCallback(() => { canvasHandleRef.current?.emote("cheer"); canvasHandleRef.current?.say("Focus sprint complete!"); }, []);
   const handleShortcutEmote = useCallback((emote: WorldEmoteId) => emoteBridgeRef.current(emote), []);
-  const handleToggleFirstPerson = useCallback(() => {
-    setCameraMode((prev) => (prev === "first-person" ? "follow" : "first-person"));
-  }, []);
+  const handleToggleFirstPerson = useCallback(() => setCameraMode((prev) => (prev === "first-person" ? "follow" : "first-person")), []);
 
   const exitShopBridgeRef = useRef<() => void>(() => {});
   const handleExitShopBridge = useCallback(() => exitShopBridgeRef.current(), []);
@@ -180,7 +164,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
     soundscape,
     activePanel,
     activeShop,
-    activeMinigame: activeGymMinigame !== null || activeBasketball,
+    activeMinigame: activeGymMinigame !== null || activeBoxing || activeBasketball,
     drawerOpenRef,
     storeOverlayRef,
     chatInputRef,
@@ -190,6 +174,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
     onRequestExitShop: handleExitShopBridge,
     onEmote: handleShortcutEmote,
     onToggleFirstPerson: handleToggleFirstPerson,
+    onToggleFullView: viewport.toggleFullView,
     onFocusComplete: handleFocusComplete,
   });
 
@@ -198,35 +183,20 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const handleRequestExitShop = useCallback(() => {
     setActivePanel(null);
     setActiveGymMinigame(null);
+    setActiveBoxing(false);
     exitShopWithTransition(() => canvasHandleRef.current?.exitShop());
   }, [exitShopWithTransition]);
 
-  const handleGymPoseUpdate = useCallback((pose: GymWorkoutLiveState) => {
-    canvasHandleRef.current?.setGymWorkoutPose(pose);
-  }, []);
-  const handleExitGymMinigame = useCallback(() => {
-    setActiveGymMinigame(null);
-    canvasHandleRef.current?.finishGymWorkout();
-  }, []);
-
-  const handleStartBasketball = useCallback(() => {
-    setActivePanel(null);
-    setDrawerOpen(false);
-    setActiveBasketball(true);
-  }, []);
-  const handleBasketballPoseUpdate = useCallback((pose: BasketballLivePose) => {
-    canvasHandleRef.current?.setBasketballPose(pose);
-  }, []);
-  const handleBasketballLaunchShot = useCallback((shot: BasketballShotLaunch) => {
-    canvasHandleRef.current?.launchKurokoShot(shot);
-  }, []);
-  const handleBasketballCallout = useCallback((text: string) => {
-    canvasHandleRef.current?.say(text);
-  }, []);
-  const handleExitBasketball = useCallback(() => {
-    setActiveBasketball(false);
-    canvasHandleRef.current?.finishBasketballMatch();
-  }, []);
+  const handleGymPoseUpdate = useCallback((pose: GymWorkoutLiveState) => canvasHandleRef.current?.setGymWorkoutPose(pose), []);
+  const handleExitGymMinigame = useCallback(() => { setActiveGymMinigame(null); canvasHandleRef.current?.finishGymWorkout(); }, []);
+  const handleStartBoxing = useCallback(() => { setActivePanel(null); setActiveGymMinigame(null); setActiveBoxing(true); }, []);
+  const handleExitBoxing = useCallback(() => { setActiveBoxing(false); canvasHandleRef.current?.finishGymWorkout(); }, []);
+  const handleBoxingComplete = useCallback((summary: string) => { logSelf("shop", summary); canvasHandleRef.current?.emote("cheer"); }, [logSelf]);
+  const handleStartBasketball = useCallback(() => { setActivePanel(null); setDrawerOpen(false); setActiveBasketball(true); }, []);
+  const handleBasketballPoseUpdate = useCallback((pose: BasketballLivePose) => canvasHandleRef.current?.setBasketballPose(pose), []);
+  const handleBasketballLaunchShot = useCallback((shot: BasketballShotLaunch) => canvasHandleRef.current?.launchKurokoShot(shot), []);
+  const handleBasketballCallout = useCallback((text: string) => canvasHandleRef.current?.say(text), []);
+  const handleExitBasketball = useCallback(() => { setActiveBasketball(false); canvasHandleRef.current?.finishBasketballMatch(); }, []);
 
   useEffect(() => {
     exitShopBridgeRef.current = handleRequestExitShop;
@@ -238,6 +208,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
     selfStyle: session.selfStyle,
     memberById,
     getLocalSyncPayload,
+    getSelfLiveSnapshot,
     onRemoteCorkPost: handleRemoteCorkPost,
     onRemoteCorkDelete: handleRemoteCorkDelete,
     onRemoteShiftUpdate: handleRemoteShiftUpdate,
@@ -250,6 +221,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const storeExp = useStoreExperience({
     activeShop,
     canvasHandleRef,
+    onStartBoxingRing: handleStartBoxing,
     onBroadcastChat: realtime.broadcastChat,
     onBroadcastEmote: realtime.broadcastEmote,
     onBroadcastShopAction: realtime.broadcastShopAction,
@@ -314,19 +286,56 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
       ? canvasHandleRef.current?.toggleSitAtMyDesk()
       : runOutdoors((h) => h.toggleSitAtMyDesk());
   const handleWalkInterior = useCallback((stationId: string) => canvasHandleRef.current?.walkToInteriorStation(stationId), []);
+  const handleFinishOnboardingSpawn = useCallback((deskIndex: number) => {
+    canvasHandleRef.current?.spawnAtDeskIndex(deskIndex);
+    canvasHandleRef.current?.emote("wave");
+  }, []);
+
+  const onboarding = useWorldOnboarding({
+    userId: currentUser.id,
+    initialOnboardedAt: initialData.worldOnboardedAt,
+    desks,
+    selfStyle: session.selfStyle,
+    setMembers,
+    sendWorldEvent: realtime.sendWorldEvent,
+    subscribeWorldEvent: realtime.subscribeWorldEvent,
+    onFinishSpawn: handleFinishOnboardingSpawn,
+  });
+
   const anyOverlayOpen =
+    onboarding.open ||
     activePanel !== null ||
     activeGymMinigame !== null ||
+    activeBoxing ||
     activeBasketball ||
     isStoreBusy;
 
   return (
-    <div className="relative h-[calc(100dvh-9.2rem)] min-h-[460px] w-full overflow-hidden rounded-xl border border-border bg-surface md:h-[calc(100dvh-2.25rem)]">
+    <div
+      ref={worldRootRef}
+      className={
+        viewport.isFullView
+          ? "fixed inset-0 z-50 h-[100dvh] w-[100dvw] overflow-hidden bg-surface"
+          : "relative h-[calc(100dvh-9.2rem)] min-h-[460px] w-full overflow-hidden rounded-xl border border-border bg-surface md:h-[calc(100dvh-2.25rem)]"
+      }
+    >
+      {viewport.showRotateHint ? (
+        <div className="pointer-events-none absolute top-14 right-3 left-3 z-40 flex justify-center">
+          <button
+            type="button"
+            onClick={viewport.dismissRotateHint}
+            className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-primary/40 bg-surface/96 px-3.5 py-1.5 font-mono text-[11px] font-semibold text-foreground shadow-[var(--shadow-popover)]"
+          >
+            <span>Rotate device sideways for full landscape view</span>
+            <span className="text-muted-foreground">×</span>
+          </button>
+        </div>
+      ) : null}
       <WorldOfficeCanvas
         currentUser={currentUser} members={members} desks={desks} memberById={memberById}
         corkboardCount={corkboardPosts.length} unreadNotificationsCount={notifications.unreadCount}
         pendingReviewCount={stats.pendingReviewCount} isAdmin={initialData.isAdmin}
-        isModalOpen={anyOverlayOpen} skyMood={skyMood} cameraMode={cameraMode}
+        isModalOpen={anyOverlayOpen} isOnboarding={onboarding.open} skyMood={skyMood} cameraMode={cameraMode}
         renderSettings={session.renderSettings} isDarkUi={isDarkUi} selfStyle={session.selfStyle}
         remoteAvatarsRef={realtime.remoteAvatarsRef} initialSpawn={initialSpawn}
         onFpsSample={setFpsReadout} onShopInteriorChange={setActiveShop}
@@ -355,10 +364,14 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
           skyMood={skyMood} cameraMode={cameraMode} soundscape={soundscape}
           focusSecondsLeft={session.focusSecondsLeft} drawerOpen={drawerOpen}
           hasUnreadActivity={hasUnreadActivity || notifications.unreadCount > 0 || (initialData.isAdmin && stats.pendingReviewCount > 0)}
+          isFullView={viewport.isFullView} isLandscapeMode={viewport.isLandscapeMode}
+          isCompactLandscape={viewport.isCompactLandscape}
           onCycleSkyMood={() => setSkyMood(SKY_ORDER[(SKY_ORDER.indexOf(skyMood) + 1) % SKY_ORDER.length]!)}
           onCycleCamera={() => setCameraMode(CAMERA_ORDER[(CAMERA_ORDER.indexOf(cameraMode) + 1) % CAMERA_ORDER.length]!)}
           onCycleSoundscape={() => setSoundscape(SOUND_ORDER[(SOUND_ORDER.indexOf(soundscape) + 1) % SOUND_ORDER.length]!)}
           onToggleFocusTimer={actions.handleToggleFocusTimer}
+          onToggleFullView={viewport.toggleFullView}
+          onToggleLandscapeView={viewport.toggleLandscapeView}
           onOpenTeam={handleOpenTeamTab}
           onToggleDrawer={handleToggleDrawer}
         />
@@ -369,8 +382,11 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         drawerOpen={drawerOpen} menuTab={menuTab}
         hideMobileControls={anyOverlayOpen || activeVehicle?.kind === "motorcycle"}
         hideMiniMap={anyOverlayOpen}
-        activeGymMinigame={activeGymMinigame} activeBasketball={activeBasketball} members={members} onlineUserIds={realtime.onlineUserIds}
-        currentUserId={currentUser.id} isAdmin={initialData.isAdmin}
+        activeGymMinigame={activeGymMinigame} activeBoxing={activeBoxing} activeBasketball={activeBasketball}
+        members={members} onlineUserIds={realtime.onlineUserIds}
+        currentUserId={currentUser.id} currentUserName={currentUser.firstName}
+        sendWorldEvent={realtime.sendWorldEvent} subscribeWorldEvent={realtime.subscribeWorldEvent}
+        isAdmin={initialData.isAdmin}
         unreadNotificationsCount={notifications.unreadCount} pendingReviewCount={stats.pendingReviewCount}
         hasUnreadActivity={hasUnreadActivity} clockText={session.clockText}
         focusSecondsLeft={session.focusSecondsLeft} skyMood={skyMood} cameraMode={cameraMode}
@@ -387,8 +403,10 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onWalkToDesk={handleWalkToDesk} onWalkToZone={handleWalkToZone} onWalkToPoint={handleWalkToPoint}
         onOpenPanel={setActivePanel} onToggleFocusTimer={actions.handleToggleFocusTimer}
         onSnapPostcard={() => canvasHandleRef.current?.capturePostcard(initialData.workspaceName)}
+        onOpenOnboarding={onboarding.reopen}
         onGymPoseUpdate={handleGymPoseUpdate} onGymMinigameComplete={actions.handleGymMinigameComplete}
         onExitGymMinigame={handleExitGymMinigame}
+        onBoxingComplete={handleBoxingComplete} onExitBoxing={handleExitBoxing}
         onBasketballPoseUpdate={handleBasketballPoseUpdate}
         onBasketballLaunchShot={handleBasketballLaunchShot}
         onBasketballCallout={handleBasketballCallout}
@@ -413,7 +431,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         />
       ) : null}
 
-      {!activeGymMinigame && !activeBasketball && !storeExp.isPhotoOpMode && !(activeVehicle?.kind === "motorcycle" && cameraMode === "first-person") ? (
+      {!activeGymMinigame && !activeBoxing && !activeBasketball && !storeExp.isPhotoOpMode && !(activeVehicle?.kind === "motorcycle" && cameraMode === "first-person") ? (
         <div className={activeVehicle?.kind === "motorcycle" ? "hidden md:block" : undefined}>
           <WorldFloatingBottomHud
             chatDraft={chatDraft} chatInputRef={chatInputRef} isSitting={isSitting}
@@ -421,6 +439,21 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
             onEmote={actions.handleTriggerEmote} onToggleSit={handleToggleSit}
           />
         </div>
+      ) : null}
+
+      {onboarding.open ? (
+        <WorldOnboardingOverlay
+          workspaceName={initialData.workspaceName}
+          currentUserId={currentUser.id}
+          desks={desks}
+          memberById={memberById}
+          selectedDeskIndex={onboarding.selectedDeskIndex}
+          selfStyle={session.selfStyle}
+          isFirstVisit={onboarding.isFirstVisit}
+          onSelectDesk={onboarding.selectDesk}
+          onChangeStyle={actions.handleChangeStyle}
+          onComplete={onboarding.complete}
+        />
       ) : null}
 
       <WorldActiveModal
@@ -445,7 +478,9 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onWalkToDesk={handleWalkToDesk} onDailyLogUpdated={actions.handleDailyLogUpdated}
         onPostCreated={actions.handleCorkPostCreated} onPostDeleted={actions.handleCorkPostDeleted}
         onReflectionSaved={(next) => { setWeeklyReflection(next); logSelf("note", "saved weekly reflection"); playWorldChime(740); }}
-        onNotificationsUpdated={setNotifications} onBrewCoffee={actions.handleBrewCoffee} onClose={closePanel}
+        onNotificationsUpdated={setNotifications} onBrewCoffee={actions.handleBrewCoffee}
+        sendWorldEvent={realtime.sendWorldEvent} subscribeWorldEvent={realtime.subscribeWorldEvent}
+        onClose={closePanel}
       />
     </div>
   );

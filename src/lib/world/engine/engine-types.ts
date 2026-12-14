@@ -14,8 +14,10 @@ import type {
 } from "@/lib/world/layout";
 import type { TownNpcsHandles } from "@/lib/world/npc/town-npcs";
 import type {
+  BuiltMotorcycle,
   MotorcycleModelId,
 } from "@/lib/world/outdoors/street-motorcycles";
+import type { WorldMovePayload } from "@/lib/world/realtime-helpers";
 import type { RideableBikeEntry } from "@/lib/world/outdoors/vehicle-traffic";
 import type { PathPoint2D, WorldPathfinder } from "@/lib/world/pathfinding";
 import type { getSkyPalette } from "@/lib/world/sky";
@@ -81,6 +83,7 @@ export interface World3DHandle {
   sitOnLounge: () => void;
   sitAtCampfire: () => void;
   focusMemberDesk: (memberId: string) => void;
+  spawnAtDeskIndex: (deskIndex: number) => void;
   walkToZone: (zoneId: string) => void;
   walkToPoint: (wx: number, wy: number) => void;
   teleportToZone: (zoneId: string) => void;
@@ -104,6 +107,9 @@ export interface World3DHandle {
   zoomBy: (delta: number) => void;
   resetCamera: () => void;
   capturePostcard: (title: string) => void;
+  getLiveBroadcastSnapshot: () => Omit<WorldMovePayload, "userId"> & {
+    style: WorldAvatarStyle;
+  };
 }
 
 export interface World3DEngineState {
@@ -115,6 +121,7 @@ export interface World3DEngineState {
   pendingReviewCount: number;
   isAdmin: boolean;
   isModalOpen: boolean;
+  isOnboarding?: boolean;
   skyMood: WorldSkyMood;
   cameraMode: WorldCameraMode;
   renderSettings: WorldRenderSettings;
@@ -127,13 +134,7 @@ export interface World3DEngineState {
   onStartGymMinigame?: (minigameId: GymMinigameId) => void;
   onStoreStationAction?: (action: StoreStationActionId, stationLabel: string) => void;
   onInteriorSeatChange?: (stationId: string | null) => void;
-  onBroadcastMove: (payload: {
-    x: number;
-    y: number;
-    facing: WorldAvatarState["facing"];
-    sittingAtDeskUserId: string | null;
-    sittingSpot: "lounge" | "campfire" | null;
-  }) => void;
+  onBroadcastMove: (payload: Omit<WorldMovePayload, "userId">) => void;
   onNearbyChange: (nearby: NearbyInteractable | null) => void;
   onInteract: (target: NearbyInteractable) => void;
   onSittingChange: (sitting: boolean) => void;
@@ -244,6 +245,7 @@ export interface EngineContext {
   readonly avatarKit: ReturnType<typeof createAvatarSharedKit>;
   readonly townNpcs: TownNpcsHandles;
   readonly avatarRigs: Map<string, ThreeAvatarRig>;
+  readonly remoteBikeMeshes: Map<string, { model: MotorcycleModelId; built: BuiltMotorcycle }>;
   readonly selfAvatar: WorldAvatarState;
 
   readonly orbit: {

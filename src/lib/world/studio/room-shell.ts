@@ -290,12 +290,21 @@ export function buildRoomShell(
   westUpper.castShadow = true;
   parent.add(westUpper);
 
-  // Full Windowed East Cottage Wall (supports ceiling beams + roof eave while keeping Server Room & Lounge visible!)
-  const eastLower = new three.Mesh(new three.BoxGeometry(0.32, 0.96, officeD), sageTrimMat);
-  eastLower.position.set(eastX + 0.16, fY + 0.48, centerZ);
-  eastLower.castShadow = true;
-  eastLower.receiveShadow = true;
-  parent.add(eastLower);
+  // Full Windowed East Cottage Wall split cleanly around the open Playroom Archway (y: 340..465)
+  const archNorthY = 340;
+  const archSouthY = 465;
+  for (const [y1, y2] of [
+    [OFFICE_TOP, archNorthY],
+    [archSouthY, OFFICE_BOTTOM],
+  ] as const) {
+    const segD = (y2 - y1) * SCALE_3D;
+    const segZ = to3dZ((y1 + y2) * 0.5);
+    const eastLowerSeg = new three.Mesh(new three.BoxGeometry(0.32, 0.96, segD), sageTrimMat);
+    eastLowerSeg.position.set(eastX + 0.16, fY + 0.48, segZ);
+    eastLowerSeg.castShadow = true;
+    eastLowerSeg.receiveShadow = true;
+    parent.add(eastLowerSeg);
+  }
   const eastTop = new three.Mesh(new three.BoxGeometry(0.32, 0.62, officeD), creamWallMat);
   eastTop.position.set(eastX + 0.16, fY + wallH - 0.31, centerZ);
   eastTop.castShadow = true;
@@ -303,7 +312,8 @@ export function buildRoomShell(
 
   const eastPillars: Array<[number, number]> = [
     [OFFICE_TOP, OFFICE_TOP + 36],
-    [OFFICE_TOP + 216, OFFICE_TOP + 264],
+    [archNorthY - 24, archNorthY],
+    [archSouthY, archSouthY + 24],
     [OFFICE_BOTTOM - 36, OFFICE_BOTTOM],
   ];
   for (const [y1, y2] of eastPillars) {
@@ -316,10 +326,10 @@ export function buildRoomShell(
   }
 
   const eastWindowSpans: Array<[number, number]> = [
-    [OFFICE_TOP + 36, OFFICE_TOP + 216],
-    [OFFICE_TOP + 264, OFFICE_BOTTOM - 36],
+    [OFFICE_TOP + 36, archNorthY - 24],
+    [archSouthY + 24, OFFICE_BOTTOM - 36],
   ];
-  eastWindowSpans.forEach(([y1, y2], wIdx) => {
+  eastWindowSpans.forEach(([y1, y2]) => {
     const wd = (y2 - y1) * SCALE_3D;
     const cz = to3dZ((y1 + y2) * 0.5);
     const glass = new three.Mesh(new three.PlaneGeometry(wd, 1.94), glassMat);
@@ -336,18 +346,6 @@ export function buildRoomShell(
     const sill = new three.Mesh(new three.BoxGeometry(0.5, 0.1, wd + 0.22), woodTrimMat);
     sill.position.set(eastX + 0.16, fY + 0.98, cz);
     parent.add(sill);
-
-    const planter = new three.Mesh(new three.BoxGeometry(0.36, 0.26, wd * 0.72), darkWoodMat);
-    planter.position.set(eastX + 0.52, fY + 0.84, cz);
-    balancedDetailGroup.add(planter);
-    const hedge = new three.Mesh(new three.BoxGeometry(0.28, 0.22, wd * 0.66), flowerBoxLeafMat);
-    hedge.position.set(eastX + 0.52, fY + 1.06, cz);
-    balancedDetailGroup.add(hedge);
-    for (const b of [-1, 0, 1]) {
-      const bloom = new three.Mesh(bloomGeo, bloomMats[(wIdx + b + 3) % bloomMats.length]!);
-      bloom.position.set(eastX + 0.54, fY + 1.2, cz + b * 0.9);
-      balancedDetailGroup.add(bloom);
-    }
   });
 
   // Cutaway South porch rails + South Doorway Archway with Stone Plinths, Gable Trim & Fairy Lights
