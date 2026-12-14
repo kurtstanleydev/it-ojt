@@ -1,11 +1,18 @@
-const STATIC_CACHE = "it-ojt-static-v2";
+const STATIC_CACHE = "it-ojt-static-v3";
 const MEDIA_CACHE = "it-ojt-media-v1";
 const ACTIVE_CACHES = new Set([STATIC_CACHE, MEDIA_CACHE]);
 const MAX_MEDIA_ENTRIES = 300;
 const OFFLINE_URL = "/offline";
 const PRECACHE_URLS = [OFFLINE_URL, "/icon.svg", "/manifest.webmanifest"];
+const IS_LOCALHOST =
+  self.location.hostname === "localhost" ||
+  self.location.hostname === "127.0.0.1" ||
+  self.location.hostname === "[::1]";
 
 function isStaticAssetPath(pathname) {
+  if (IS_LOCALHOST && pathname.startsWith("/_next/")) {
+    return false;
+  }
   return (
     pathname.startsWith("/_next/static/") ||
     pathname.startsWith("/images/") ||
@@ -88,6 +95,7 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
+  if (IS_LOCALHOST) return;
   const { request } = event;
   if (request.method !== "GET") return;
 

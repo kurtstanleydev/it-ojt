@@ -64,7 +64,7 @@ export function startThreeOfficeEngine(
   });
   renderer.setPixelRatio(initPixelRatio);
   renderer.shadowMap.enabled = !initLow;
-  renderer.shadowMap.type = three.PCFSoftShadowMap;
+  renderer.shadowMap.type = three.PCFShadowMap;
   // Static shadow baking: buildings/trees/desks cast crisp soft shadows with 0% per-frame shadow pass!
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;

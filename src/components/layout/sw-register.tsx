@@ -38,20 +38,40 @@ export function ServiceWorkerRegister() {
     document.addEventListener("visibilitychange", handleVisibility);
 
     let cleanupLoad: (() => void) | undefined;
-    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
-      const register = () => {
-        navigator.serviceWorker
-          .register("/sw.js", { scope: "/", updateViaCache: "none" })
-          .catch(() => {
-            // Non-blocking PWA registration.
-          });
-      };
+    if ("serviceWorker" in navigator) {
+      if (process.env.NODE_ENV === "production") {
+        const register = () => {
+          navigator.serviceWorker
+            .register("/sw.js", { scope: "/", updateViaCache: "none" })
+            .catch(() => {
+              // Non-blocking PWA registration.
+            });
+        };
 
-      if (document.readyState === "complete") {
-        register();
+        if (document.readyState === "complete") {
+          register();
+        } else {
+          window.addEventListener("load", register, { once: true });
+          cleanupLoad = () => window.removeEventListener("load", register);
+        }
       } else {
-        window.addEventListener("load", register, { once: true });
-        cleanupLoad = () => window.removeEventListener("load", register);
+        // Unregister stale local service workers & dev chunk caches so Turbopack HMR never loads stale factories.
+        navigator.serviceWorker
+          .getRegistrations()
+          .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+          .catch(() => {});
+        if ("caches" in window) {
+          caches
+            .keys()
+            .then((keys) =>
+              Promise.all(
+                keys
+                  .filter((k) => k.startsWith("it-ojt-static-"))
+                  .map((k) => caches.delete(k)),
+              ),
+            )
+            .catch(() => {});
+        }
       }
     }
 

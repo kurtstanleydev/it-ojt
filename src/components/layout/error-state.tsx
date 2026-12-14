@@ -24,6 +24,24 @@ function getErrorDigest(error: unknown): string | null {
   return null;
 }
 
+function isStaleChunkError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const msg =
+    "message" in error && typeof (error as { message?: unknown }).message === "string"
+      ? (error as { message: string }).message
+      : "";
+  const name =
+    "name" in error && typeof (error as { name?: unknown }).name === "string"
+      ? (error as { name: string }).name
+      : "";
+  return (
+    name === "ChunkLoadError" ||
+    msg.includes("ChunkLoadError") ||
+    msg.includes("module factory is not available") ||
+    msg.includes("Loading chunk")
+  );
+}
+
 export function ErrorState({
   error,
   retry,
@@ -34,6 +52,15 @@ export function ErrorState({
   }, [error]);
 
   const digest = getErrorDigest(error);
+  const staleChunk = isStaleChunkError(error);
+
+  function handleRetry() {
+    if (staleChunk && typeof window !== "undefined") {
+      window.location.reload();
+      return;
+    }
+    retry();
+  }
 
   return (
     <div
@@ -69,7 +96,7 @@ export function ErrorState({
         ) : null}
 
         <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
-          <Button type="button" size="sm" onClick={() => retry()}>
+          <Button type="button" size="sm" onClick={handleRetry}>
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             Try again
           </Button>
