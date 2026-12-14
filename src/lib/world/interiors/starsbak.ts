@@ -25,6 +25,7 @@ import {
 import type { AvatarSharedKit } from "@/lib/world/three-avatar";
 import type { BuiltShopInterior } from "@/lib/world/three-shop-interiors";
 import { disposeObject3DTree } from "@/lib/world/three-utils";
+import { isLowQuality } from "@/lib/world/graphics-profile";
 import type {
   StoreLiveVisualState,
   WorldGraphicsQuality,
@@ -127,7 +128,7 @@ export function buildStarsbakInterior(
   }
 
   function setQuality(quality: WorldGraphicsQuality) {
-    balancedGroup.visible = quality !== "eco";
+    balancedGroup.visible = !isLowQuality(quality);
     highGroup.visible = quality === "high";
   }
 

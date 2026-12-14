@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import { CAMPFIRE_POS } from "@/lib/world/layout";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import { createSoftRadialTexture } from "@/lib/world/three-textures";
@@ -239,10 +240,13 @@ export function buildCampfireHangout(
     campfireLight,
     interactables: [campProxy],
     setQuality(quality) {
-      sparkInst.visible = quality !== "eco";
-      smokeInst.visible = quality !== "eco";
+      const low = isLowQuality(quality);
+      sparkInst.visible = !low;
+      smokeInst.visible = !low;
     },
     animate(nowSec, isNight, quality, reducedMotion) {
+      const potato = isPotatoQuality(quality);
+      if (potato) return;
       const fireFlicker = Math.sin(nowSec * 9.5) * 0.25 + Math.sin(nowSec * 15.2) * 0.1;
       campfireLight.intensity = (isNight ? 2.7 : 1.25) + fireFlicker;
       coalMat.emissiveIntensity = 1.35 + Math.sin(nowSec * 4.5) * 0.35;
@@ -261,7 +265,7 @@ export function buildCampfireHangout(
         fl.mesh.rotation.x = wave2 * 0.14;
       }
 
-      if (!reducedMotion && quality !== "eco") {
+      if (!reducedMotion && !isLowQuality(quality)) {
         for (let s = 0; s < 10; s += 1) {
           const ph = (nowSec * 0.68 + s / 10) % 1;
           const sa = s * 1.9 + nowSec * 1.45;

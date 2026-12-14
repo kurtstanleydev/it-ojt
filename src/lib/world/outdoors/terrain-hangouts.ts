@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { isLowQuality } from "@/lib/world/graphics-profile";
 import { WISHING_POND_POS } from "@/lib/world/layout";
 import { buildCampfireHangout } from "@/lib/world/outdoors/terrain-campfire";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
@@ -172,7 +173,8 @@ export function buildTerrainHangouts(
   let splashAge = 2;
 
   function setQuality(quality: WorldGraphicsQuality) {
-    koiGroup.visible = quality !== "eco";
+    koiGroup.visible = !isLowQuality(quality);
+    dropInst.visible = !isLowQuality(quality);
     camp.setQuality(quality);
   }
 
@@ -185,8 +187,9 @@ export function buildTerrainHangouts(
   ) {
     camp.animate(nowSec, isNight, quality, reducedMotion);
 
+    const low = isLowQuality(quality);
     if (!reducedMotion) {
-      if (quality !== "eco") {
+      if (!low) {
         for (let idx = 0; idx < koiFish.length; idx += 1) {
           const fish = koiFish[idx];
           if (!fish) continue;
@@ -200,7 +203,7 @@ export function buildTerrainHangouts(
         }
       }
 
-      dropInst.visible = quality !== "eco";
+      dropInst.visible = !low;
       if (dropInst.visible) {
         for (let d = 0; d < 8; d += 1) {
           const phase = (nowSec * 1.15 + d / 8) % 1;

@@ -1,7 +1,13 @@
 import type * as THREE from "three";
+import { isPotatoQuality } from "@/lib/world/graphics-profile";
 import { STUDIO_OX, STUDIO_OY } from "@/lib/world/layout";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import { createBarkTexture, createSoftRadialTexture } from "@/lib/world/three-textures";
+import type { WorldGraphicsQuality } from "@/lib/world/types";
+
+export interface InstancedFoliageHandles {
+  setQuality: (quality: WorldGraphicsQuality) => void;
+}
 
 /**
  * Builds instanced outdoor foliage & garden borders:
@@ -14,7 +20,7 @@ export function buildInstancedFoliage(
   parent: THREE.Object3D,
   dummy: THREE.Object3D,
   anisotropy: number,
-): void {
+): InstancedFoliageHandles {
   // 4. Branched ACNH Fruit & Leaf Trees (InstancedMesh — 5 draw calls for all 26 perimeter cliff & campus trees!)
   const treeCoords: ReadonlyArray<{ x: number; z: number; scale: number; fruit: boolean }> = [
     // West cliff tree line (outside West Sunset Expressway x = -67m)
@@ -324,4 +330,17 @@ export function buildInstancedFoliage(
   coastBushInst.instanceMatrix.needsUpdate = true;
   coastBushInst.frustumCulled = false;
   parent.add(coastBushInst);
+
+  return {
+    setQuality(quality: WorldGraphicsQuality) {
+      const showDecor = !isPotatoQuality(quality);
+      branchInst.visible = showDecor;
+      treeAoInst.visible = showDecor;
+      fruitInst.visible = showDecor;
+      stemInst.visible = showDecor;
+      centerInst.visible = showDecor;
+      flowerPetalInst.visible = showDecor;
+      coastBushInst.visible = showDecor;
+    },
+  };
 }

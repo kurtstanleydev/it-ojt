@@ -16,6 +16,7 @@ import {
   getMemberAccentColor,
   OFFICE_FLOOR_Y,
 } from "@/lib/world/layout";
+import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import type { WorldShowcasePropId } from "@/lib/world/types";
 
@@ -305,14 +306,17 @@ export function stepAvatarsAndAmbient(
       }
     }
 
-    for (const led of room.serverLeds) {
-      led.mesh.visible = Math.sin(nowSec * led.speed + led.phase) > -0.25;
+    const potato = isPotatoQuality(ctx.activeQuality);
+    if (!potato) {
+      for (const led of room.serverLeds) {
+        led.mesh.visible = Math.sin(nowSec * led.speed + led.phase) > -0.25;
+      }
     }
-    if (room.reviewBeacon.visible && !reducedMotion) {
+    if (room.reviewBeacon.visible && !reducedMotion && !potato) {
       const pulse = 0.85 + Math.sin(nowSec * 5.2) * 0.25;
       room.reviewBeacon.scale.setScalar(pulse);
     }
-    if (!reducedMotion) {
+    if (!reducedMotion && !potato) {
       for (const trophy of desks3d.trophies) {
         trophy.rotation.y = nowSec * 1.4;
         trophy.position.y = 0.38 + Math.sin(nowSec * 3) * 0.04;
@@ -321,7 +325,7 @@ export function stepAvatarsAndAmbient(
         bee.rotation.y = Math.sin(nowSec * 1.8) * 0.2;
         bee.position.y = 0.16 + Math.abs(Math.sin(nowSec * 3.2)) * 0.04;
       }
-      if (ctx.activeQuality !== "eco") {
+      if (!isLowQuality(ctx.activeQuality)) {
         room.ceilingFanPivot.rotation.y += dt * 1.15;
         for (const fan of shops.gymFanBlades) {
           fan.rotation.y += dt * 4.5;
@@ -329,25 +333,34 @@ export function stepAvatarsAndAmbient(
       }
     }
 
-    ctx.steamAcc += dt;
-    if (ctx.steamAcc >= 0.85) {
-      ctx.steamAcc = 0;
-      room.spawnSteam(1);
-    }
-    for (const s of room.steamPool) {
-      if (!s.active) continue;
-      s.age += dt;
-      if (s.age >= s.maxAge) {
-        s.active = false;
-        s.mesh.visible = false;
-        continue;
+    if (!potato) {
+      ctx.steamAcc += dt;
+      if (ctx.steamAcc >= 0.85) {
+        ctx.steamAcc = 0;
+        room.spawnSteam(1);
       }
-      s.mesh.position.y += 0.55 * dt;
-      s.mesh.position.x += s.vx * dt;
-      s.mesh.position.z += s.vz * dt;
-      const t = s.age / s.maxAge;
-      s.mesh.scale.setScalar(1 + t * 1.25);
-      (s.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.48;
+      for (const s of room.steamPool) {
+        if (!s.active) continue;
+        s.age += dt;
+        if (s.age >= s.maxAge) {
+          s.active = false;
+          s.mesh.visible = false;
+          continue;
+        }
+        s.mesh.position.y += 0.55 * dt;
+        s.mesh.position.x += s.vx * dt;
+        s.mesh.position.z += s.vz * dt;
+        const t = s.age / s.maxAge;
+        s.mesh.scale.setScalar(1 + t * 1.25);
+        (s.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.48;
+      }
+    } else {
+      for (const s of room.steamPool) {
+        if (s.active) {
+          s.active = false;
+          s.mesh.visible = false;
+        }
+      }
     }
 
     outdoors.syncBasketballMode(ctx.activeBasketballPose);

@@ -109,6 +109,8 @@ export function buildAvatarRigParts(
   bodyGroup.add(collar);
 
   let lanyardCardGroup: THREE.Group | null = null;
+  let pocketMesh: THREE.Mesh | null = null;
+  let lanyardStrapMesh: THREE.Mesh | null = null;
   if (opts?.apronColor) {
     const apronMat = new three.MeshStandardMaterial({ color: opts.apronColor, roughness: 0.75 });
     const apronGeo = new three.CylinderGeometry(
@@ -130,11 +132,13 @@ export function buildAvatarRigParts(
     const pocket = new three.Mesh(kit.pocketGeo, shirtMat);
     pocket.position.set(0, 0.45, 0.24);
     bodyGroup.add(pocket);
+    pocketMesh = pocket;
 
     const strap = new three.Mesh(kit.lanyardStrapGeo, kit.lanyardStrapMat);
     strap.position.set(0, 0.78, 0.12);
     strap.rotation.set(Math.PI * 0.72, 0, 0);
     bodyGroup.add(strap);
+    lanyardStrapMesh = strap;
 
     lanyardCardGroup = new three.Group();
     lanyardCardGroup.position.set(0, 0.66, 0.258);
@@ -370,6 +374,10 @@ export function buildAvatarRigParts(
     contactShadow,
     contactShadowMat,
     torso,
+    hem,
+    collar,
+    pocketMesh,
+    lanyardStrapMesh,
     leftLegPivot,
     rightLegPivot,
     leftArmPivot,

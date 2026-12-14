@@ -56,6 +56,7 @@ export function avatarStyleMeshKey(style: ResolvedWorldAvatarStyle): string {
     style.hairStyle,
     style.hairColor,
     style.chinStyle,
+    style.chinStyle === "long" ? style.skinColor : "",
     style.genderStyle,
     style.outfitStyle,
     style.mobility,
@@ -216,6 +217,37 @@ export const ACCESSORY_OPTIONS: ReadonlyArray<{
   { id: "crown", label: "486h Crown" },
   { id: "glasses", label: "Classic Specs" },
 ];
+
+/** Headgear options for the Style editor (eyewear lives cleanly in the Face tab). */
+export const HAT_ACCESSORY_OPTIONS = ACCESSORY_OPTIONS.filter(
+  (opt) => opt.id !== "glasses",
+);
+
+/** Returns true when a 6-digit hex color is light enough to require a dark checkmark. */
+export function isLightHexColor(hex: string): boolean {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return lum > 0.66;
+}
+
+/** Normalizes legacy `accessory: "glasses"` into the layered eyewear slot for editing. */
+export function normalizeStyleForEditor(
+  style: WorldAvatarStyle,
+): ResolvedWorldAvatarStyle {
+  const resolved = resolveAvatarStyle(style);
+  if (resolved.accessory === "glasses") {
+    return {
+      ...resolved,
+      accessory: "none",
+      eyewear: resolved.eyewear === "none" ? "glasses" : resolved.eyewear,
+    };
+  }
+  return resolved;
+}
 
 export const AVATAR_QUICK_PRESETS: ReadonlyArray<{
   id: string;

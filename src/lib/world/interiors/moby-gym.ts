@@ -24,6 +24,7 @@ import { buildGymWeightsAndTurf } from "@/lib/world/interiors/moby-gym/gym-weigh
 import type { AvatarSharedKit } from "@/lib/world/three-avatar";
 import { disposeObject3DTree } from "@/lib/world/three-utils";
 import type { BuiltShopInterior } from "@/lib/world/three-shop-interiors";
+import { isLowQuality } from "@/lib/world/graphics-profile";
 import type {
   GymWorkoutLiveState,
   WorldGraphicsQuality,
@@ -102,7 +103,7 @@ export function buildMobyGymInterior(
 
   function setQuality(quality: WorldGraphicsQuality) {
     activeQuality = quality;
-    balancedGroup.visible = quality !== "eco";
+    balancedGroup.visible = !isLowQuality(quality);
     highGroup.visible = quality === "high";
   }
 
@@ -214,7 +215,7 @@ export function buildMobyGymInterior(
       const idleSway = activeQuality === "high" ? Math.sin(nowSec * 1.9) * 0.035 : 0;
       bagPivot.rotation.z = bagSwingAngle + idleSway;
 
-      if (activeQuality !== "eco") {
+      if (!isLowQuality(activeQuality)) {
         airWheel.rotation.z -= dt * 2.2;
       }
       if (activeQuality === "high") {

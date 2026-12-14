@@ -12,6 +12,7 @@ import type {
   RoamingMotoColliderSnapshot,
   TrafficDramaEvent,
 } from "@/lib/world/outdoors/vehicle-traffic";
+import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import { buildCoastalLandmarks } from "@/lib/world/outdoors/coastal-landmarks";
 import { buildInstancedFoliage } from "@/lib/world/outdoors/foliage-instanced";
 import { buildStreetDetails } from "@/lib/world/outdoors/street-details";
@@ -88,7 +89,7 @@ export function buildThreeIslandOutdoors(
   interactables.push(...street.interactables);
 
   // 4-5b. Instanced Fruit/Leaf Trees, Flower Beds, Picket Fences & Coastal Shrubs
-  buildInstancedFoliage(three, parent, dummy, anisotropy);
+  const foliage = buildInstancedFoliage(three, parent, dummy, anisotropy);
 
   // 7-8. Baroque Wishing Pond Fountain (with Koi) & South Park Campfire Hangout
   const hangouts = buildTerrainHangouts(three, parent, balancedGroup, dummy, proxyKit);
@@ -102,10 +103,12 @@ export function buildThreeIslandOutdoors(
 
   function setQuality(quality: WorldGraphicsQuality) {
     activeQuality = quality;
-    balancedGroup.visible = quality !== "eco";
+    const low = isLowQuality(quality);
+    balancedGroup.visible = !low;
     highGroup.visible = quality === "high";
+    foliage.setQuality(quality);
     hangouts.setQuality(quality);
-    coastal.lighthouseBeaconPivot.visible = quality !== "eco" && lastPhaseIsEveningOrNight;
+    coastal.lighthouseBeaconPivot.visible = !low && lastPhaseIsEveningOrNight;
     atmosphere.setQuality(quality);
   }
 
@@ -121,7 +124,7 @@ export function buildThreeIslandOutdoors(
         ? 1.2
         : 0.35;
     coastal.lighthouseBeamMat.opacity = sky.isNight ? 0.24 : sky.phase === "uwian" ? 0.13 : 0;
-    coastal.lighthouseBeaconPivot.visible = activeQuality !== "eco" && lastPhaseIsEveningOrNight;
+    coastal.lighthouseBeaconPivot.visible = !isLowQuality(activeQuality) && lastPhaseIsEveningOrNight;
     coastal.applyCoastSky(sky);
     districts.applySky(sky);
   }
@@ -152,7 +155,7 @@ export function buildThreeIslandOutdoors(
       plaza.skylineBeaconMat.opacity = 0;
     }
 
-    if (!reducedMotion && activeQuality !== "eco") {
+    if (!reducedMotion && !isLowQuality(activeQuality)) {
       coastal.animateCoast(nowSec, dt, activeQuality, reducedMotion);
       coastal.seaFoam.position.y = -1.33 + Math.sin(nowSec * 1.4) * 0.025;
       coastal.bangkaBoat.position.y = -1.26 + Math.sin(nowSec * 1.8) * 0.06;
@@ -168,7 +171,9 @@ export function buildThreeIslandOutdoors(
     }
 
     atmosphere.animate(nowSec, dt, isNight, activeQuality, reducedMotion);
-    street.animate(nowSec, reducedMotion);
+    if (!isPotatoQuality(activeQuality)) {
+      street.animate(nowSec, reducedMotion);
+    }
     return trafficRes;
   }
 

@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import type { SkyPalette } from "@/lib/world/sky";
 import { createSkyDomeTexture, createSoftRadialTexture } from "@/lib/world/three-textures";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
@@ -168,14 +169,18 @@ export function buildTerrainAtmosphere(
   syncClouds();
 
   function setQuality(quality: WorldGraphicsQuality) {
-    const targetCount =
-      quality === "eco"
+    const potato = isPotatoQuality(quality);
+    const targetCount = potato
+      ? 0
+      : quality === "eco"
         ? Math.min(8, ambientCount)
         : quality === "high"
           ? ambientCount
           : Math.min(14, ambientCount);
     fireflyInst.count = targetCount;
     petalInst.count = targetCount;
+    cloudInst.visible = !potato;
+    celestialHalo.visible = !potato;
   }
 
   let lastSkyKey = "";
@@ -214,7 +219,9 @@ export function buildTerrainAtmosphere(
     quality: WorldGraphicsQuality,
     reducedMotion: boolean,
   ) {
-    if (!reducedMotion) {
+    const low = isLowQuality(quality);
+    const potato = isPotatoQuality(quality);
+    if (!reducedMotion && !potato) {
       for (const c of cloudBases) {
         c.x += c.speed * dt;
         if (c.x > 118) c.x = -118;
@@ -222,7 +229,7 @@ export function buildTerrainAtmosphere(
       syncClouds();
     }
 
-    fireflyInst.visible = isNight && quality !== "eco";
+    fireflyInst.visible = isNight && !low;
     if (fireflyInst.visible) {
       const count = fireflyInst.count;
       for (let i = 0; i < count; i += 1) {
@@ -242,7 +249,7 @@ export function buildTerrainAtmosphere(
       fireflyInst.instanceMatrix.needsUpdate = true;
     }
 
-    const showPetals = !isNight && !reducedMotion && quality !== "eco";
+    const showPetals = !isNight && !reducedMotion && !low;
     petalInst.visible = showPetals;
     if (showPetals) {
       const count = petalInst.count;

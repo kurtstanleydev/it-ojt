@@ -1,28 +1,29 @@
 "use client";
 
 import {
-  Activity,
-  ClipboardList,
+  Check,
   Clock,
   CloudRain,
-  Coffee,
+  Cpu,
   Eye,
   Flame,
-  MessageCircle,
+  Maximize2,
+  Minimize2,
   Moon,
   Music2,
-  Smile,
-  Sparkles,
-  Store,
+  RotateCw,
   Sun,
   Sunrise,
   Sunset,
-  UserPlus,
   Video,
   VolumeX,
 } from "lucide-react";
+import {
+  buildAutoRenderSettings,
+  WORLD_QUALITY_TIERS,
+  type DetectedGraphicsProfile,
+} from "@/lib/world/graphics-profile";
 import type {
-  WorldActivityEntry,
   WorldCameraMode,
   WorldRenderSettings,
   WorldSkyMood,
@@ -30,105 +31,7 @@ import type {
 } from "@/lib/world/types";
 import { cn } from "@/lib/utils";
 
-const ACTIVITY_META: Record<
-  WorldActivityEntry["kind"],
-  { icon: typeof MessageCircle; tint: string }
-> = {
-  chat: { icon: MessageCircle, tint: "bg-primary/12 text-primary" },
-  join: {
-    icon: UserPlus,
-    tint: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
-  },
-  coffee: {
-    icon: Coffee,
-    tint: "bg-amber-500/14 text-amber-700 dark:text-amber-400",
-  },
-  emote: {
-    icon: Smile,
-    tint: "bg-violet-500/12 text-violet-700 dark:text-violet-400",
-  },
-  note: {
-    icon: ClipboardList,
-    tint: "bg-sky-500/12 text-sky-700 dark:text-sky-400",
-  },
-  wish: {
-    icon: Sparkles,
-    tint: "bg-cyan-500/12 text-cyan-700 dark:text-cyan-400",
-  },
-  shop: {
-    icon: Store,
-    tint: "bg-orange-500/12 text-orange-700 dark:text-orange-400",
-  },
-};
-
-function formatManilaShortTime(timestampMs: number): string {
-  try {
-    return new Intl.DateTimeFormat("en-PH", {
-      timeZone: "Asia/Manila",
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true,
-    }).format(new Date(timestampMs));
-  } catch {
-    return "";
-  }
-}
-
-export function WorldMenuLogTab({
-  activity,
-}: {
-  activity: readonly WorldActivityEntry[];
-}) {
-  if (activity.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-canvas px-4 py-10 text-center">
-        <Activity
-          className="h-5 w-5 text-muted-foreground/60"
-          aria-hidden="true"
-        />
-        <p className="mt-2 text-xs font-medium text-foreground">
-          No room updates yet
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-1.5">
-      {activity.map((item) => {
-        const meta = ACTIVITY_META[item.kind] ?? ACTIVITY_META.chat;
-        const Icon = meta.icon;
-        const timeLabel = formatManilaShortTime(item.timestampMs);
-        return (
-          <div
-            key={item.id}
-            className="flex items-start gap-2.5 rounded-lg border border-border/80 bg-canvas px-2.5 py-2"
-          >
-            <span
-              className={cn(
-                "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md",
-                meta.tint,
-              )}
-            >
-              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs leading-snug text-foreground">
-                <span className="font-semibold">{item.authorName}</span>{" "}
-                <span className="text-muted-foreground">{item.text}</span>
-              </p>
-              {timeLabel ? (
-                <p className="mt-0.5 font-mono text-[10px] text-muted-foreground/80 tabular-nums">
-                  {timeLabel}
-                </p>
-              ) : null}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
+export { WorldMenuLogTab } from "@/components/world/world-menu-log-tab";
 
 const SKY_OPTIONS: ReadonlyArray<{
   id: WorldSkyMood;
@@ -165,13 +68,13 @@ const SOUND_OPTIONS: ReadonlyArray<{
 ];
 
 const KEYBOARD_HINTS: ReadonlyArray<{ keys: string; label: string }> = [
-  { keys: "WASD", label: "Walk" },
+  { keys: "WASD", label: "Walk / Ride" },
   { keys: "Shift", label: "Sprint" },
-  { keys: "Space", label: "Jump" },
+  { keys: "Space", label: "Jump / Drift" },
   { keys: "E", label: "Interact" },
   { keys: "V", label: "1st Person" },
+  { keys: "F", label: "Full / Park" },
   { keys: "/", label: "Chat" },
-  { keys: "1–8", label: "Emotes" },
   { keys: "M", label: "Menu" },
 ];
 
@@ -180,10 +83,15 @@ interface WorldMenuPrefsTabProps {
   cameraMode: WorldCameraMode;
   soundscape: WorldSoundscape;
   renderSettings: WorldRenderSettings;
+  detectedGraphics?: DetectedGraphicsProfile | null;
+  isFullView?: boolean;
+  isLandscapeMode?: boolean;
   onSelectSkyMood: (next: WorldSkyMood) => void;
   onSelectCamera: (next: WorldCameraMode) => void;
   onSelectSoundscape: (next: WorldSoundscape) => void;
   onChangeRenderSettings: (next: WorldRenderSettings) => void;
+  onToggleFullView?: () => void;
+  onToggleLandscapeView?: () => void;
 }
 
 export function WorldMenuPrefsTab({
@@ -191,141 +99,146 @@ export function WorldMenuPrefsTab({
   cameraMode,
   soundscape,
   renderSettings,
+  detectedGraphics = null,
+  isFullView = false,
+  isLandscapeMode = false,
   onSelectSkyMood,
   onSelectCamera,
   onSelectSoundscape,
   onChangeRenderSettings,
+  onToggleFullView,
+  onToggleLandscapeView,
 }: WorldMenuPrefsTabProps) {
+  const autoEnabled = Boolean(renderSettings.autoQuality);
+
+  function handleToggleAuto() {
+    if (!autoEnabled && detectedGraphics) {
+      onChangeRenderSettings(
+        buildAutoRenderSettings(detectedGraphics, renderSettings.showFps),
+      );
+      return;
+    }
+    onChangeRenderSettings({
+      ...renderSettings,
+      autoQuality: !autoEnabled,
+    });
+  }
+
   return (
     <div className="space-y-4">
-      {/* Sky */}
-      <section className="space-y-1.5">
-        <p className="px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Sky
-        </p>
-        <div className="grid grid-cols-5 gap-1 rounded-lg bg-subtle/80 p-1">
-          {SKY_OPTIONS.map(({ id, label, icon: Icon }) => {
-            const active = skyMood === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onSelectSkyMood(id)}
-                className={cn(
-                  "flex flex-col items-center justify-center gap-0.5 rounded-md py-1.5 font-mono text-[10px] font-medium transition-[transform,color] duration-150 ease-[var(--ease-out)] active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  active
-                    ? "seg-active font-semibold"
-                    : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
-                )}
-              >
-                <Icon
-                  className={cn("h-3.5 w-3.5", active ? "text-primary" : "")}
-                  aria-hidden="true"
-                />
-                <span>{label}</span>
-              </button>
-            );
-          })}
+      {/* Graphics & Device Performance (Top Priority!) */}
+      <section className="space-y-2">
+        <div className="flex items-center justify-between px-0.5">
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Graphics & Performance
+          </p>
+          {detectedGraphics ? (
+            <span className="truncate font-mono text-[10px] text-muted-foreground">
+              {detectedGraphics.gpuLabel}
+            </span>
+          ) : null}
         </div>
-      </section>
 
-      {/* Camera */}
-      <section className="space-y-1.5">
-        <p className="px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Camera
-        </p>
-        <div className="grid grid-cols-4 gap-1 rounded-lg bg-subtle/80 p-1">
-          {CAMERA_OPTIONS.map(({ id, label }) => {
-            const active = cameraMode === id;
+        {/* Auto-Detect Graphics Toggle */}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={autoEnabled}
+          onClick={handleToggleAuto}
+          className="flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-canvas px-3 py-2 text-left transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle"
+        >
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+              <Cpu className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              <span>Auto-Detect Hardware</span>
+            </p>
+            {detectedGraphics ? (
+              <p className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground">
+                Recommended:{" "}
+                {WORLD_QUALITY_TIERS.find((t) => t.id === detectedGraphics.quality)
+                  ?.label ?? "Balanced"}{" "}
+                ({detectedGraphics.fpsCap} FPS)
+              </p>
+            ) : null}
+          </div>
+          <span
+            aria-hidden="true"
+            className={cn(
+              "inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors duration-150",
+              autoEnabled
+                ? "bg-primary"
+                : "bg-subtle ring-1 ring-inset ring-border",
+            )}
+          >
+            <span
+              className={cn(
+                "h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ease-[var(--ease-out)]",
+                autoEnabled ? "translate-x-4" : "translate-x-0",
+              )}
+            />
+          </span>
+        </button>
+
+        {/* 4-Tier Quality Selector Cards (Potato | Eco | Balanced | High) */}
+        <div className="grid grid-cols-2 gap-1.5">
+          {WORLD_QUALITY_TIERS.map((tier) => {
+            const active = renderSettings.quality === tier.id;
+            const isRec = detectedGraphics?.quality === tier.id;
             return (
               <button
-                key={id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onSelectCamera(id)}
-                className={cn(
-                  "h-8 rounded-md font-mono text-[10.5px] font-medium transition-[transform,color] duration-150 ease-[var(--ease-out)] active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  active
-                    ? "seg-active font-semibold"
-                    : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
-                )}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Ambient Audio */}
-      <section className="space-y-1.5">
-        <p className="px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Soundscape
-        </p>
-        <div className="grid grid-cols-4 gap-1 rounded-lg bg-subtle/80 p-1">
-          {SOUND_OPTIONS.map(({ id, label, icon: Icon }) => {
-            const active = soundscape === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onSelectSoundscape(id)}
-                className={cn(
-                  "flex h-8 items-center justify-center gap-1 rounded-md font-mono text-[10.5px] font-medium transition-[transform,color] duration-150 ease-[var(--ease-out)] active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  active
-                    ? "seg-active font-semibold"
-                    : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
-                )}
-              >
-                <Icon
-                  className={cn("h-3 w-3 shrink-0", active ? "text-primary" : "")}
-                  aria-hidden="true"
-                />
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Graphics & Frame Rate */}
-      <section className="space-y-2 border-t border-border/80 pt-3.5">
-        <p className="px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Performance
-        </p>
-
-        <div className="grid grid-cols-3 gap-1 rounded-lg bg-subtle/80 p-1">
-          {(
-            [
-              { id: "eco", label: "Eco" },
-              { id: "balanced", label: "Balanced" },
-              { id: "high", label: "High" },
-            ] as const
-          ).map(({ id, label }) => {
-            const active = renderSettings.quality === id;
-            return (
-              <button
-                key={id}
+                key={tier.id}
                 type="button"
                 aria-pressed={active}
                 onClick={() =>
-                  onChangeRenderSettings({ ...renderSettings, quality: id })
+                  onChangeRenderSettings({
+                    ...renderSettings,
+                    quality: tier.id,
+                    fpsCap:
+                      tier.id === "potato"
+                        ? 30
+                        : renderSettings.fpsCap === 30 && tier.id !== "eco"
+                          ? 60
+                          : renderSettings.fpsCap,
+                    autoQuality: false,
+                  })
                 }
                 className={cn(
-                  "h-8 rounded-md font-mono text-[10.5px] font-medium transition-[transform,color] duration-150 ease-[var(--ease-out)] active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "flex flex-col rounded-lg border p-2 text-left transition-colors active:scale-[0.98]",
                   active
-                    ? "seg-active font-semibold"
-                    : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+                    ? "border-primary bg-primary/10"
+                    : "border-border bg-canvas [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle",
                 )}
               >
-                {label}
+                <div className="flex items-center justify-between gap-1">
+                  <span
+                    className={cn(
+                      "text-xs font-semibold",
+                      active ? "text-primary" : "text-foreground",
+                    )}
+                  >
+                    {tier.label}
+                  </span>
+                  {active ? (
+                    <Check className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  ) : isRec ? (
+                    <span className="rounded bg-subtle px-1 py-0.5 font-mono text-[8.5px] font-semibold text-muted-foreground">
+                      Best
+                    </span>
+                  ) : (
+                    <span className="font-mono text-[9px] text-muted-foreground">
+                      {tier.shortTag}
+                    </span>
+                  )}
+                </div>
+                <span className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-muted-foreground">
+                  {tier.summary}
+                </span>
               </button>
             );
           })}
         </div>
 
+        {/* FPS Cap + Live FPS Counter */}
         <div className="grid grid-cols-3 gap-1 rounded-lg bg-subtle/80 p-1">
           {([30, 60, 120] as const).map((cap) => {
             const active = renderSettings.fpsCap === cap;
@@ -338,7 +251,7 @@ export function WorldMenuPrefsTab({
                   onChangeRenderSettings({ ...renderSettings, fpsCap: cap })
                 }
                 className={cn(
-                  "h-8 rounded-md font-mono text-[10.5px] font-medium tabular-nums transition-[transform,color] duration-150 ease-[var(--ease-out)] active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "h-8 rounded-md font-mono text-[10.5px] font-medium tabular-nums transition-[transform,color] duration-150 active:scale-[0.96]",
                   active
                     ? "seg-active font-semibold"
                     : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
@@ -360,14 +273,16 @@ export function WorldMenuPrefsTab({
               showFps: !renderSettings.showFps,
             })
           }
-          className="flex h-10 w-full items-center justify-between rounded-lg border border-border bg-canvas px-3 text-xs font-medium text-foreground transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex h-9 w-full items-center justify-between rounded-lg border border-border bg-canvas px-3 text-xs font-medium text-foreground transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle"
         >
           <span>FPS Counter</span>
           <span
             aria-hidden="true"
             className={cn(
               "inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors duration-150",
-              renderSettings.showFps ? "bg-primary" : "bg-subtle ring-1 ring-inset ring-border",
+              renderSettings.showFps
+                ? "bg-primary"
+                : "bg-subtle ring-1 ring-inset ring-border",
             )}
           >
             <span
@@ -380,8 +295,147 @@ export function WorldMenuPrefsTab({
         </button>
       </section>
 
-      {/* Desktop Keyboard Shortcuts Reference */}
-      <section className="hidden space-y-1.5 border-t border-border/80 pt-3.5 sm:block">
+      {/* Display & Viewport */}
+      {onToggleFullView || onToggleLandscapeView ? (
+        <section className="space-y-1.5 border-t border-border/80 pt-3">
+          <p className="px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Display
+          </p>
+          <div className="grid grid-cols-2 gap-1.5">
+            {onToggleFullView ? (
+              <button
+                type="button"
+                aria-pressed={isFullView}
+                onClick={onToggleFullView}
+                className={cn(
+                  "flex h-9 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors active:scale-[0.97]",
+                  isFullView
+                    ? "border-primary bg-primary/12 text-primary"
+                    : "border-border bg-canvas text-foreground hover:bg-subtle",
+                )}
+              >
+                {isFullView ? (
+                  <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{isFullView ? "Exit Full View" : "Full View"}</span>
+              </button>
+            ) : null}
+            {onToggleLandscapeView ? (
+              <button
+                type="button"
+                aria-pressed={isLandscapeMode}
+                onClick={onToggleLandscapeView}
+                className={cn(
+                  "flex h-9 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors active:scale-[0.97]",
+                  isLandscapeMode
+                    ? "border-primary bg-primary/12 text-primary"
+                    : "border-border bg-canvas text-foreground hover:bg-subtle",
+                )}
+              >
+                <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Landscape</span>
+              </button>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      {/* Sky, Camera & Soundscape */}
+      <section className="space-y-3 border-t border-border/80 pt-3">
+        <div className="space-y-1.5">
+          <p className="px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Sky
+          </p>
+          <div className="grid grid-cols-5 gap-1 rounded-lg bg-subtle/80 p-1">
+            {SKY_OPTIONS.map(({ id, label, icon: Icon }) => {
+              const active = skyMood === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onSelectSkyMood(id)}
+                  className={cn(
+                    "flex flex-col items-center justify-center gap-0.5 rounded-md py-1.5 font-mono text-[10px] font-medium transition-[transform,color] duration-150 active:scale-[0.96]",
+                    active
+                      ? "seg-active font-semibold"
+                      : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+                  )}
+                >
+                  <Icon
+                    className={cn("h-3.5 w-3.5", active ? "text-primary" : "")}
+                    aria-hidden="true"
+                  />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <p className="px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Camera
+          </p>
+          <div className="grid grid-cols-4 gap-1 rounded-lg bg-subtle/80 p-1">
+            {CAMERA_OPTIONS.map(({ id, label }) => {
+              const active = cameraMode === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onSelectCamera(id)}
+                  className={cn(
+                    "h-8 rounded-md font-mono text-[10.5px] font-medium transition-[transform,color] duration-150 active:scale-[0.96]",
+                    active
+                      ? "seg-active font-semibold"
+                      : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+                  )}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <p className="px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Soundscape
+          </p>
+          <div className="grid grid-cols-4 gap-1 rounded-lg bg-subtle/80 p-1">
+            {SOUND_OPTIONS.map(({ id, label, icon: Icon }) => {
+              const active = soundscape === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onSelectSoundscape(id)}
+                  className={cn(
+                    "flex h-8 items-center justify-center gap-1 rounded-md font-mono text-[10.5px] font-medium transition-[transform,color] duration-150 active:scale-[0.96]",
+                    active
+                      ? "seg-active font-semibold"
+                      : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+                  )}
+                >
+                  <Icon
+                    className={cn("h-3 w-3 shrink-0", active ? "text-primary" : "")}
+                    aria-hidden="true"
+                  />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Desktop Keyboard Shortcuts */}
+      <section className="hidden space-y-1.5 border-t border-border/80 pt-3 sm:block">
         <p className="px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
           Controls
         </p>

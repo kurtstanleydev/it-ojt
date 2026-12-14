@@ -136,6 +136,10 @@ export interface AvatarRigParts {
   contactShadow: THREE.Mesh;
   contactShadowMat: THREE.MeshBasicMaterial;
   torso: THREE.Mesh;
+  hem: THREE.Mesh;
+  collar: THREE.Mesh;
+  pocketMesh: THREE.Mesh | null;
+  lanyardStrapMesh: THREE.Mesh | null;
   leftLegPivot: THREE.Group;
   rightLegPivot: THREE.Group;
   leftArmPivot: THREE.Group;

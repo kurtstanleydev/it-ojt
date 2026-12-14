@@ -11,16 +11,26 @@ import {
   Cpu,
   Dumbbell,
   Flame,
+  Fuel,
   Gamepad2,
   Grid3x3,
   Mail,
   MapPin,
+  Monitor,
   Pin,
   Sparkles,
   Store,
+  Swords,
   Timer,
+  Trees,
   UtensilsCrossed,
+  Zap,
 } from "lucide-react";
+import {
+  BIKER_TAMBAYAN_POS,
+  DRIFT_ARENA_POS,
+  PETRO_STATION_POS,
+} from "@/lib/world/layout";
 import {
   JABILI_LOGO_IMAGE,
   STARSBAK_LOGO_IMAGE,
@@ -36,7 +46,9 @@ interface WorldMenuMapTabProps {
   focusSecondsLeft: number | null;
   onWalkToDesk: (memberId: string) => void;
   onWalkToZone: (zoneId: WorldZoneId) => void;
+  onWalkToPoint?: (wx: number, wy: number) => void;
   onOpenPanel: (panel: WorldActivePanel) => void;
+  onOpenOnboarding?: () => void;
   onToggleFocusTimer: () => void;
   onSnapPostcard: () => void;
   onClose: () => void;
@@ -77,6 +89,38 @@ const TOWN_SHOPS: ReadonlyArray<{
   },
 ];
 
+const GAMES_AND_SPORTS: ReadonlyArray<{
+  id: WorldZoneId;
+  label: string;
+  icon: typeof Gamepad2;
+  tint: string;
+}> = [
+  {
+    id: "playroom-uno",
+    label: "UNO Table",
+    icon: Gamepad2,
+    tint: "text-emerald-600 dark:text-emerald-400",
+  },
+  {
+    id: "playroom-ttt",
+    label: "Tic-Tac-Toe",
+    icon: Grid3x3,
+    tint: "text-rose-600 dark:text-rose-400",
+  },
+  {
+    id: "basketball-court",
+    label: "Basketball Court",
+    icon: CircleDot,
+    tint: "text-amber-600 dark:text-amber-400",
+  },
+  {
+    id: "gym",
+    label: "Boxing Ring",
+    icon: Swords,
+    tint: "text-red-600 dark:text-red-400",
+  },
+];
+
 const HANGOUT_SPOTS: ReadonlyArray<{
   id: WorldZoneId;
   label: string;
@@ -96,18 +140,6 @@ const HANGOUT_SPOTS: ReadonlyArray<{
     tint: "text-violet-600 dark:text-violet-400",
   },
   {
-    id: "playroom-uno",
-    label: "UNO Table",
-    icon: Gamepad2,
-    tint: "text-emerald-600 dark:text-emerald-400",
-  },
-  {
-    id: "playroom-ttt",
-    label: "Tic-Tac-Toe",
-    icon: Grid3x3,
-    tint: "text-rose-600 dark:text-rose-400",
-  },
-  {
     id: "fountain",
     label: "Wishing Pond",
     icon: Sparkles,
@@ -125,11 +157,39 @@ const HANGOUT_SPOTS: ReadonlyArray<{
     icon: Bus,
     tint: "text-blue-600 dark:text-blue-400",
   },
+];
+
+const RIDER_LANDMARKS: ReadonlyArray<{
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  icon: typeof Fuel;
+  tint: string;
+}> = [
   {
-    id: "basketball-court",
-    label: "Half-Court",
-    icon: CircleDot,
-    tint: "text-amber-600 dark:text-amber-400",
+    id: "petro",
+    label: "Petro-OJT 24/7",
+    x: PETRO_STATION_POS.x,
+    y: PETRO_STATION_POS.y - 45,
+    icon: Fuel,
+    tint: "text-blue-600 dark:text-blue-400",
+  },
+  {
+    id: "drift",
+    label: "Drift Arena",
+    x: DRIFT_ARENA_POS.x,
+    y: DRIFT_ARENA_POS.y,
+    icon: Zap,
+    tint: "text-orange-600 dark:text-orange-400",
+  },
+  {
+    id: "tambayan",
+    label: "Biker Tambayan",
+    x: BIKER_TAMBAYAN_POS.x,
+    y: BIKER_TAMBAYAN_POS.y,
+    icon: Trees,
+    tint: "text-emerald-600 dark:text-emerald-400",
   },
 ];
 
@@ -147,7 +207,9 @@ export function WorldMenuMapTab({
   focusSecondsLeft,
   onWalkToDesk,
   onWalkToZone,
+  onWalkToPoint,
   onOpenPanel,
+  onOpenOnboarding,
   onToggleFocusTimer,
   onSnapPostcard,
   onClose,
@@ -200,60 +262,104 @@ export function WorldMenuMapTab({
 
   return (
     <div className="space-y-4">
-      {/* Quick Actions Strip */}
-      <div className="grid grid-cols-3 gap-1.5">
-        <button
-          type="button"
-          onClick={() => {
-            onWalkToDesk(currentUserId);
-            onClose();
-          }}
-          className="flex h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-canvas px-2 text-xs font-medium text-foreground transition-[transform,background-color,border-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-          <span className="truncate">My Desk</span>
-        </button>
+      {/* Primary Actions Strip */}
+      <div className="space-y-1.5">
+        <div className="grid grid-cols-3 gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              onWalkToDesk(currentUserId);
+              onClose();
+            }}
+            className="flex h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-canvas px-2 text-xs font-medium text-foreground transition-[transform,background-color] duration-150 active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle"
+          >
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+            <span className="truncate">My Desk</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            onToggleFocusTimer();
-            onClose();
-          }}
-          aria-pressed={focusActive}
-          className={cn(
-            "flex h-10 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition-[transform,background-color,border-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            focusActive
-              ? "border-emerald-500/45 bg-emerald-500/12 font-mono text-[11px] font-semibold text-emerald-700 tabular-nums dark:text-emerald-300"
-              : "border-border bg-canvas text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle",
-          )}
-        >
-          <Timer
+          <button
+            type="button"
+            onClick={() => {
+              onToggleFocusTimer();
+              onClose();
+            }}
+            aria-pressed={focusActive}
             className={cn(
-              "h-3.5 w-3.5 shrink-0",
-              focusActive ? "text-emerald-600 dark:text-emerald-400" : "text-primary",
+              "flex h-10 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition-[transform,background-color] duration-150 active:scale-[0.97]",
+              focusActive
+                ? "border-emerald-500/45 bg-emerald-500/12 font-mono text-[11px] font-semibold text-emerald-700 tabular-nums dark:text-emerald-300"
+                : "border-border bg-canvas text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle",
             )}
-            aria-hidden="true"
-          />
-          <span className="truncate">
-            {focusActive ? formatTimerCompact(focusSecondsLeft) : "Focus"}
-          </span>
-        </button>
+          >
+            <Timer
+              className={cn(
+                "h-3.5 w-3.5 shrink-0",
+                focusActive ? "text-emerald-600 dark:text-emerald-400" : "text-primary",
+              )}
+              aria-hidden="true"
+            />
+            <span className="truncate">
+              {focusActive ? formatTimerCompact(focusSecondsLeft) : "Focus"}
+            </span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            onSnapPostcard();
-            onClose();
-          }}
-          className="flex h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-canvas px-2 text-xs font-medium text-foreground transition-[transform,background-color,border-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Camera className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-          <span className="truncate">Postcard</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => {
+              onSnapPostcard();
+              onClose();
+            }}
+            className="flex h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-canvas px-2 text-xs font-medium text-foreground transition-[transform,background-color] duration-150 active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle"
+          >
+            <Camera className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+            <span className="truncate">Postcard</span>
+          </button>
+        </div>
+
+        {onOpenOnboarding ? (
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenOnboarding();
+            }}
+            className="flex h-9 w-full items-center justify-between rounded-lg border border-border bg-canvas px-3 text-xs font-medium text-foreground transition-colors active:scale-[0.98] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle"
+          >
+            <span className="flex items-center gap-2">
+              <Monitor className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              <span>Pick Studio Desk & Arrival Setup</span>
+            </span>
+            <span className="font-mono text-[10px] text-muted-foreground">Open</span>
+          </button>
+        ) : null}
       </div>
 
-      {/* Neighborhood Shops */}
+      {/* Games & Multiplayer Sports */}
+      <section className="space-y-1.5">
+        <p className="px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          Play & Sports
+        </p>
+        <div className="grid grid-cols-2 gap-1.5">
+          {GAMES_AND_SPORTS.map(({ id, label, icon: Icon, tint }) => (
+            <button
+              key={`${id}-${label}`}
+              type="button"
+              onClick={() => {
+                onWalkToZone(id);
+                onClose();
+              }}
+              className="flex h-10 items-center gap-2 rounded-lg border border-border bg-canvas px-2.5 text-left transition-[transform,background-color] duration-150 active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle"
+            >
+              <Icon className={cn("h-3.5 w-3.5 shrink-0", tint)} aria-hidden="true" />
+              <span className="truncate text-xs font-medium text-foreground">
+                {label}
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Town Shops */}
       <section className="space-y-1.5">
         <p className="px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
           Town Shops
@@ -267,21 +373,21 @@ export function WorldMenuMapTab({
                 onWalkToZone(id);
                 onClose();
               }}
-              className="group flex h-11 items-center gap-2.5 rounded-lg border border-border bg-canvas px-2.5 text-left transition-[transform,background-color,border-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/20 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex h-11 items-center gap-2.5 rounded-lg border border-border bg-canvas px-2.5 text-left transition-[transform,background-color] duration-150 active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle"
             >
               {logo ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
                   src={logo}
                   alt=""
-                  width={28}
-                  height={28}
-                  className="h-7 w-7 shrink-0 rounded-full"
+                  width={26}
+                  height={26}
+                  className="h-6.5 w-6.5 shrink-0 rounded-full"
                 />
               ) : (
                 <span
                   className={cn(
-                    "flex h-7 w-7 shrink-0 items-center justify-center rounded-md",
+                    "flex h-6.5 w-6.5 shrink-0 items-center justify-center rounded-md",
                     tint,
                   )}
                 >
@@ -296,7 +402,7 @@ export function WorldMenuMapTab({
         </div>
       </section>
 
-      {/* Office Stations (Open Panels) */}
+      {/* Office Stations */}
       <section className="space-y-1.5">
         <p className="px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
           Office Stations
@@ -311,17 +417,14 @@ export function WorldMenuMapTab({
                 onClose();
               }}
               className={cn(
-                "flex h-9 items-center justify-between gap-2 rounded-lg border border-border bg-canvas px-2.5 text-left transition-[transform,background-color,border-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "flex h-9 items-center justify-between gap-2 rounded-lg border border-border bg-canvas px-2.5 text-left transition-[transform,background-color] duration-150 active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle",
                 idx === officeStations.length - 1 && officeStations.length % 2 === 1
                   ? "col-span-2"
                   : "",
               )}
             >
               <span className="flex min-w-0 items-center gap-2">
-                <Icon
-                  className="h-3.5 w-3.5 shrink-0 text-primary"
-                  aria-hidden="true"
-                />
+                <Icon className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
                 <span className="truncate text-xs font-medium text-foreground">
                   {label}
                 </span>
@@ -336,10 +439,10 @@ export function WorldMenuMapTab({
         </div>
       </section>
 
-      {/* Hangouts & Commons */}
+      {/* Hangouts & Ride Spots */}
       <section className="space-y-1.5">
         <p className="px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Hangouts
+          Island Spots
         </p>
         <div className="grid grid-cols-2 gap-1.5">
           {HANGOUT_SPOTS.map(({ id, label, icon: Icon, tint }) => (
@@ -350,7 +453,7 @@ export function WorldMenuMapTab({
                 onWalkToZone(id);
                 onClose();
               }}
-              className="flex h-9 items-center gap-2 rounded-lg border border-border bg-canvas px-2.5 text-left transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex h-9 items-center gap-2 rounded-lg border border-border bg-canvas px-2.5 text-left transition-[transform,background-color] duration-150 active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle"
             >
               <Icon className={cn("h-3.5 w-3.5 shrink-0", tint)} aria-hidden="true" />
               <span className="truncate text-xs font-medium text-foreground">
@@ -358,6 +461,24 @@ export function WorldMenuMapTab({
               </span>
             </button>
           ))}
+          {onWalkToPoint
+            ? RIDER_LANDMARKS.map(({ id, label, x, y, icon: Icon, tint }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    onWalkToPoint(x, y);
+                    onClose();
+                  }}
+                  className="flex h-9 items-center gap-2 rounded-lg border border-border bg-canvas px-2.5 text-left transition-[transform,background-color] duration-150 active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle"
+                >
+                  <Icon className={cn("h-3.5 w-3.5 shrink-0", tint)} aria-hidden="true" />
+                  <span className="truncate text-xs font-medium text-foreground">
+                    {label}
+                  </span>
+                </button>
+              ))
+            : null}
         </div>
       </section>
     </div>

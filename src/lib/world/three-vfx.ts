@@ -1,5 +1,6 @@
 import type * as THREE from "three";
-import type { WorldEmoteId } from "@/lib/world/types";
+import { isPotatoQuality } from "@/lib/world/graphics-profile";
+import type { WorldEmoteId, WorldGraphicsQuality } from "@/lib/world/types";
 
 interface ParticleSlot {
   active: boolean;
@@ -31,6 +32,7 @@ export interface WorldVfxSystem {
   spawnDust: (x: number, y: number, z: number, count?: number, spread?: number) => void;
   spawnLandingRing: (x: number, y: number, z: number, colorHex?: string) => void;
   spawnEmoteBurst: (x: number, y: number, z: number, emote: WorldEmoteId) => void;
+  setQuality: (quality: WorldGraphicsQuality) => void;
   update: (dt: number, reducedMotion: boolean) => void;
   dispose: () => void;
 }
@@ -186,7 +188,22 @@ export function createWorldVfxSystem(
     };
   });
 
+  let potatoMode = false;
+
+  function setQuality(quality: WorldGraphicsQuality) {
+    potatoMode = isPotatoQuality(quality);
+    if (potatoMode) {
+      dustInst.count = 0;
+      for (const s of dustSlots) s.active = false;
+      for (const r of ringSlots) {
+        r.active = false;
+        r.mesh.visible = false;
+      }
+    }
+  }
+
   function spawnDust(x: number, y: number, z: number, count = 3, spread = 0.9) {
+    if (potatoMode) return;
     let spawned = 0;
     for (let i = 0; i < MAX_DUST && spawned < count; i += 1) {
       const s = dustSlots[i]!;
@@ -211,6 +228,7 @@ export function createWorldVfxSystem(
   }
 
   function spawnLandingRing(x: number, y: number, z: number, colorHex = "#FFFDF7") {
+    if (potatoMode) return;
     const slot = ringSlots.find((r) => !r.active) ?? ringSlots[0]!;
     slot.active = true;
     slot.age = 0;
@@ -226,11 +244,12 @@ export function createWorldVfxSystem(
 
   function spawnEmoteBurst(x: number, y: number, z: number, emote: WorldEmoteId) {
     const cfg = EMOTE_BURST_PALETTES[emote];
+    const targetCount = potatoMode ? Math.min(4, cfg.count) : cfg.count;
     let spawned = 0;
-    for (let i = 0; i < MAX_SPARK && spawned < cfg.count; i += 1) {
+    for (let i = 0; i < MAX_SPARK && spawned < targetCount; i += 1) {
       const s = sparkSlots[i]!;
       if (s.active) continue;
-      const angle = (Math.PI * 2 * spawned) / cfg.count + Math.random() * 0.45;
+      const angle = (Math.PI * 2 * spawned) / targetCount + Math.random() * 0.45;
       const spd = (0.45 + Math.random() * 0.55) * cfg.spread;
       s.active = true;
       s.age = 0;
@@ -333,6 +352,7 @@ export function createWorldVfxSystem(
     spawnDust,
     spawnLandingRing,
     spawnEmoteBurst,
+    setQuality,
     update,
     dispose,
   };

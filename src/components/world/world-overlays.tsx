@@ -12,6 +12,7 @@ import type {
   BasketballShotLaunch,
 } from "@/lib/world/basketball/kuroko-types";
 import type { BoxingLivePose } from "@/lib/world/games/boxing-sim";
+import type { DetectedGraphicsProfile } from "@/lib/world/graphics-profile";
 import type { GymMinigameResult } from "@/lib/world/gym-minigames";
 import type { NearbyInteractable } from "@/lib/world/layout";
 import type {
@@ -110,6 +111,10 @@ interface WorldViewportControlsProps {
   soundscape: WorldSoundscape;
   selfStyle: WorldAvatarStyle;
   renderSettings: WorldRenderSettings;
+  detectedGraphics?: DetectedGraphicsProfile | null;
+  isFullView?: boolean;
+  isLandscapeMode?: boolean;
+  isCompactLandscape?: boolean;
   activity: readonly WorldActivityEntry[];
   onChangeMenuTab: (tab: WorldMenuTab) => void;
   onSelectSkyMood: (next: WorldSkyMood) => void;
@@ -122,6 +127,8 @@ interface WorldViewportControlsProps {
   onTriggerNearby: () => void;
   onChangeStyle: (next: WorldAvatarStyle) => void;
   onChangeRenderSettings: (next: WorldRenderSettings) => void;
+  onToggleFullView?: () => void;
+  onToggleLandscapeView?: () => void;
   onWalkToDesk: (memberId: string) => void;
   onWalkToZone: (zoneId: WorldZoneId) => void;
   onWalkToPoint: (wx: number, wy: number) => void;
@@ -172,6 +179,10 @@ export function WorldViewportControls({
   soundscape,
   selfStyle,
   renderSettings,
+  detectedGraphics,
+  isFullView,
+  isLandscapeMode,
+  isCompactLandscape,
   activity,
   onChangeMenuTab,
   onSelectSkyMood,
@@ -184,6 +195,8 @@ export function WorldViewportControls({
   onTriggerNearby,
   onChangeStyle,
   onChangeRenderSettings,
+  onToggleFullView,
+  onToggleLandscapeView,
   onWalkToDesk,
   onWalkToZone,
   onWalkToPoint,
@@ -209,11 +222,11 @@ export function WorldViewportControls({
     <>
       <WorldMiniMap
         playerPos={playerPos}
-        hidden={isInShop || (hideMiniMap ?? hideMobileControls)}
+        hidden={isInShop || Boolean(isCompactLandscape) || (hideMiniMap ?? hideMobileControls)}
         onWalkToPoint={onWalkToPoint}
       />
 
-      {!activeBasketball && !activeBoxing ? (
+      {!activeBasketball && !activeBoxing && !isCompactLandscape ? (
         <div className="absolute bottom-3 left-3 z-20 hidden items-center gap-0.5 rounded-full border border-border/90 bg-surface/95 p-0.5 shadow-[var(--shadow-popover)] md:flex">
           <button
             type="button"
@@ -328,14 +341,21 @@ export function WorldViewportControls({
           soundscape={soundscape}
           selfStyle={selfStyle}
           renderSettings={renderSettings}
+          detectedGraphics={detectedGraphics}
+          isFullView={isFullView}
+          isLandscapeMode={isLandscapeMode}
+          isCompactLandscape={isCompactLandscape}
           activity={activity}
           onSelectSkyMood={onSelectSkyMood}
           onSelectCamera={onSelectCamera}
           onSelectSoundscape={onSelectSoundscape}
           onChangeStyle={onChangeStyle}
           onChangeRenderSettings={onChangeRenderSettings}
+          onToggleFullView={onToggleFullView}
+          onToggleLandscapeView={onToggleLandscapeView}
           onWalkToDesk={onWalkToDesk}
           onWalkToZone={onWalkToZone}
+          onWalkToPoint={onWalkToPoint}
           onOpenPanel={onOpenPanel}
           onToggleFocusTimer={onToggleFocusTimer}
           onSnapPostcard={onSnapPostcard}

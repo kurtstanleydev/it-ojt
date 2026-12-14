@@ -7,6 +7,7 @@ import {
 import type { SkyPalette } from "@/lib/world/sky";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import { makeFrontSignBox } from "@/lib/world/three-utils";
+import { isLowQuality } from "@/lib/world/graphics-profile";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 
 export interface CampusWaterfrontHandles {
@@ -333,7 +334,7 @@ export function buildCampusAndWaterfrontDistrict(
     barrierAngle += (targetBarrier - barrierAngle) * Math.min(1, dt * 6);
     barrierPivot.rotation.z = barrierAngle;
 
-    if (!reducedMotion && quality !== "eco") {
+    if (!reducedMotion && !isLowQuality(quality)) {
       for (const f of acFanBlades) f.rotation.z -= dt * 7.5;
     }
   }

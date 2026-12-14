@@ -26,6 +26,7 @@ import {
 import type { AvatarSharedKit } from "@/lib/world/three-avatar";
 import type { BuiltShopInterior } from "@/lib/world/three-shop-interiors";
 import { disposeObject3DTree } from "@/lib/world/three-utils";
+import { isLowQuality } from "@/lib/world/graphics-profile";
 import type {
   StoreLiveVisualState,
   WorldGraphicsQuality,
@@ -130,7 +131,7 @@ export function buildSevenEvelynInterior(
 
   function setQuality(quality: WorldGraphicsQuality) {
     activeQuality = quality;
-    balancedGroup.visible = quality !== "eco";
+    balancedGroup.visible = !isLowQuality(quality);
     highGroup.visible = quality === "high";
   }
 
@@ -199,7 +200,7 @@ export function buildSevenEvelynInterior(
   ) {
     animateShopKeeper(keeperRig, keeperPos, playerX, playerZ, nowSec, dt, reducedMotion);
 
-    if (!reducedMotion && activeQuality !== "eco") {
+    if (!reducedMotion && !isLowQuality(activeQuality)) {
       for (const p of augerSpins) p.rotation.y += dt * 1.4;
       for (const dog of hotdogRollers) dog.rotation.x += dt * 0.9;
       steamerLid.position.y = 1.84 + Math.sin(nowSec * 1.8) * 0.008;

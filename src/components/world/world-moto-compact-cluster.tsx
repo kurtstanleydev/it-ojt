@@ -1,0 +1,285 @@
+"use client";
+
+import { ChevronDown, ChevronUp, Flame, Gauge, Maximize2, Minimize2 } from "lucide-react";
+import {
+  FuelPumpIcon,
+  HighBeamIcon,
+  TurnArrowIcon,
+} from "@/components/world/moto-clusters/cluster-icons";
+import { SteppedTachBar } from "@/components/world/moto-clusters/yamaha-r15-cluster";
+import type { WorldVehicleHudState } from "@/lib/world/types";
+
+const BIKE_SHORT_NAMES: Record<NonNullable<WorldVehicleHudState["modelId"]>, string> = {
+  pcx: "PCX 160",
+  aerox: "AEROX 155",
+  click160: "CLICK 160",
+  nmax: "NMAX TURBO",
+  sportsbike: "YZF-R15M",
+};
+
+/**
+ * Sleek bottom-right desktop cockpit gauge (~264px wide, ~74px tall).
+ * Keeps the entire center road unobstructed while preserving live RPM, gear,
+ * VVA/shift-light, signals, fuel, and 1-click expansion to the full OEM cluster.
+ */
+export function CompactMotoGaugeCard({
+  vehicle,
+  expanded,
+  onToggleExpand,
+  onShiftGear,
+}: {
+  vehicle: WorldVehicleHudState;
+  expanded: boolean;
+  onToggleExpand: () => void;
+  onShiftGear: (delta: 1 | -1) => void;
+}) {
+  const leftOn =
+    (vehicle.turnSignal === "left" || vehicle.turnSignal === "hazard") &&
+    Boolean(vehicle.signalBlinkOn);
+  const rightOn =
+    (vehicle.turnSignal === "right" || vehicle.turnSignal === "hazard") &&
+    Boolean(vehicle.signalBlinkOn);
+  const isManual = vehicle.transmission === "manual-6";
+  const isYecvt = vehicle.transmission === "yecvt";
+  const rpm = vehicle.rpm ?? 1600;
+  const redline = vehicle.redlineRpm ?? 9500;
+  const fuelPct = vehicle.fuelPct ?? 86;
+  const fuelSegs = Math.max(1, Math.round((fuelPct / 100) * 5));
+  const gear = vehicle.gear ?? 1;
+  const bikeTag = vehicle.modelId ? BIKE_SHORT_NAMES[vehicle.modelId] : "MOTO";
+  const accentColor =
+    vehicle.modelId === "sportsbike"
+      ? vehicle.rideMode === "TRACK"
+        ? "bg-amber-300"
+        : "bg-white"
+      : vehicle.modelId === "nmax"
+        ? vehicle.rideMode === "S-MODE"
+          ? "bg-amber-400"
+          : "bg-sky-400"
+        : "bg-cyan-300";
+
+  return (
+    <div className="w-[268px] overflow-hidden rounded-2xl border border-zinc-600/75 bg-zinc-950/92 px-3 py-2 text-white shadow-xl backdrop-blur-sm">
+      {/* Top Status & Indicator Row */}
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <TurnArrowIcon dir="left" active={leftOn} />
+          <span className="font-mono text-[9px] font-bold tracking-wider text-zinc-400">
+            {bikeTag}
+          </span>
+          {vehicle.vvaActive ? (
+            <span className="rounded bg-amber-400 px-1 py-[0.5px] font-mono text-[8px] font-black text-zinc-950">
+              VVA
+            </span>
+          ) : null}
+          {vehicle.issStandby ? (
+            <span className="animate-pulse rounded bg-emerald-500/25 px-1 py-[0.5px] font-mono text-[8px] font-bold text-emerald-300">
+              IDLE
+            </span>
+          ) : null}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <HighBeamIcon active={Boolean(vehicle.highBeam)} />
+          <TurnArrowIcon dir="right" active={rightOn} />
+          <button
+            type="button"
+            onClick={onToggleExpand}
+            aria-label={expanded ? "Compact gauge" : "Expand full OEM cluster"}
+            title={expanded ? "Compact gauge" : "Full OEM Cluster"}
+            className="inline-flex h-5 w-5 items-center justify-center rounded-md border border-zinc-700/90 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white"
+          >
+            {expanded ? (
+              <Minimize2 className="h-2.5 w-2.5" aria-hidden="true" />
+            ) : (
+              <Maximize2 className="h-2.5 w-2.5" aria-hidden="true" />
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* Live Stepped Tachometer Strip */}
+      <SteppedTachBar
+        rpm={rpm}
+        minRpm={0}
+        maxRpm={redline}
+        segments={18}
+        redFromIdx={15}
+        activeColor={accentColor}
+      />
+
+      {/* Main Speed + Gear + Fuel Telemetry Row */}
+      <div className="mt-1.5 flex items-center justify-between gap-2">
+        {/* Gear / Y-Shift Readout + Quick Shift Paddles */}
+        <div className="flex items-center gap-1">
+          <div
+            className={`flex h-9 w-9 flex-col items-center justify-center rounded-lg border font-mono leading-none ${
+              vehicle.shiftLight
+                ? "border-red-400 bg-red-500/20 text-red-300"
+                : "border-zinc-700 bg-zinc-900 text-white"
+            }`}
+          >
+            <span className="text-[7px] font-bold text-zinc-400">
+              {isManual ? "GEAR" : isYecvt ? "Y-SH" : "CVT"}
+            </span>
+            <span className="text-base font-black tabular-nums">
+              {isManual
+                ? gear === 0
+                  ? "N"
+                  : gear
+                : isYecvt
+                  ? vehicle.yShiftLevel ?? 0
+                  : "D"}
+            </span>
+          </div>
+          {isManual || isYecvt ? (
+            <div className="flex flex-col gap-0.5">
+              <button
+                type="button"
+                onClick={() => onShiftGear(1)}
+                title={isManual ? "Upshift (E)" : "Relax Y-Shift (E)"}
+                aria-label={isManual ? "Upshift" : "Relax Y-Shift"}
+                className="flex h-4 w-5 items-center justify-center rounded border border-zinc-700 bg-zinc-900 text-sky-300 hover:bg-zinc-800"
+              >
+                <ChevronUp className="h-3 w-3" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onShiftGear(-1)}
+                title={isManual ? "Downshift (Q)" : "Y-Shift Boost (Q)"}
+                aria-label={isManual ? "Downshift" : "Y-Shift Boost"}
+                className="flex h-4 w-5 items-center justify-center rounded border border-zinc-700 bg-zinc-900 text-amber-300 hover:bg-zinc-800"
+              >
+                <ChevronDown className="h-3 w-3" aria-hidden="true" />
+              </button>
+            </div>
+          ) : null}
+        </div>
+
+        {/* Speedometer */}
+        <div className="flex flex-col items-center leading-none">
+          <span className="font-mono text-[28px] font-black tracking-tight text-white tabular-nums">
+            {Math.abs(Math.round(vehicle.speedKph))}
+          </span>
+          <span className="font-mono text-[8px] font-semibold tracking-wider text-zinc-400">
+            km/h · {vehicle.rideMode ?? (vehicle.issEnabled ? "ISS" : "ECO")}
+          </span>
+        </div>
+
+        {/* Fuel & Trip */}
+        <div className="flex flex-col items-end gap-1 font-mono text-[8px] tabular-nums">
+          <div className="flex items-center gap-1">
+            <FuelPumpIcon className="h-2.5 w-2.5 text-zinc-400" />
+            <div className="flex gap-[2px]">
+              {Array.from({ length: 5 }, (_, i) => (
+                <span
+                  key={i}
+                  className={`h-1.5 w-1.5 rounded-[1px] ${
+                    i < fuelSegs
+                      ? fuelPct < 20 && i === 0
+                        ? "animate-pulse bg-red-400"
+                        : "bg-sky-300"
+                      : "bg-zinc-800"
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+          <span className="text-zinc-400">
+            {(vehicle.tripKm ?? 1.4).toFixed(1)} km
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Ultra-slim mobile top telemetry pill (`h-9`).
+ * Fits comfortably in mobile portrait and landscape without touching the road
+ * or colliding with thumb pedals. Tap to preview the full OEM cluster on demand.
+ */
+export function MobileMotoTopPill({
+  vehicle,
+  clusterOpen,
+  onToggleCluster,
+}: {
+  vehicle: WorldVehicleHudState;
+  clusterOpen: boolean;
+  onToggleCluster: () => void;
+}) {
+  const isManual = vehicle.transmission === "manual-6";
+  const isYecvt = vehicle.transmission === "yecvt";
+  const gear = vehicle.gear ?? 1;
+  const rpm = vehicle.rpm ?? 1600;
+  const redline = vehicle.redlineRpm ?? 9500;
+  const rpmPct = Math.max(4, Math.min(100, Math.round((rpm / Math.max(1, redline)) * 100)));
+  const isRedline = rpmPct > 84;
+  const leftOn =
+    (vehicle.turnSignal === "left" || vehicle.turnSignal === "hazard") &&
+    Boolean(vehicle.signalBlinkOn);
+  const rightOn =
+    (vehicle.turnSignal === "right" || vehicle.turnSignal === "hazard") &&
+    Boolean(vehicle.signalBlinkOn);
+
+  return (
+    <button
+      type="button"
+      onClick={onToggleCluster}
+      aria-expanded={clusterOpen}
+      aria-label="Toggle motorcycle gauge cluster"
+      className="pointer-events-auto inline-flex h-9 items-center gap-2 rounded-full border border-zinc-600/80 bg-zinc-950/92 px-3 text-white shadow-lg backdrop-blur-sm active:scale-[0.97]"
+    >
+      {leftOn ? <TurnArrowIcon dir="left" active /> : null}
+
+      <span
+        className={`inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1 font-mono text-[10px] font-black tabular-nums ${
+          vehicle.shiftLight
+            ? "bg-red-500 text-white"
+            : "bg-zinc-800 text-sky-300"
+        }`}
+      >
+        {isManual
+          ? gear === 0
+            ? "N"
+            : `G${gear}`
+          : isYecvt
+            ? `Y${vehicle.yShiftLevel ?? 0}`
+            : "D"}
+      </span>
+
+      <div className="flex items-baseline gap-1 leading-none">
+        <span className="font-mono text-base font-black tracking-tight tabular-nums">
+          {Math.abs(Math.round(vehicle.speedKph))}
+        </span>
+        <span className="font-mono text-[8.5px] font-semibold text-zinc-400">
+          km/h
+        </span>
+      </div>
+
+      {/* Live Micro RPM Progress Bar */}
+      <div className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-zinc-800 xs:block sm:block">
+        <div
+          className={`h-full transition-[width] duration-75 ${
+            isRedline ? "bg-red-500" : vehicle.vvaActive ? "bg-amber-300" : "bg-sky-400"
+          }`}
+          style={{ width: `${rpmPct}%` }}
+        />
+      </div>
+
+      {vehicle.isDrifting ? (
+        <span className="inline-flex items-center gap-0.5 rounded-full bg-orange-500 px-1.5 py-0.5 font-mono text-[8.5px] font-black text-white">
+          <Flame className="h-2.5 w-2.5" aria-hidden="true" />
+          DRIFT
+        </span>
+      ) : (
+        <Gauge
+          className={`h-3.5 w-3.5 ${clusterOpen ? "text-sky-400" : "text-zinc-400"}`}
+          aria-hidden="true"
+        />
+      )}
+
+      {rightOn ? <TurnArrowIcon dir="right" active /> : null}
+    </button>
+  );
+}

@@ -20,6 +20,7 @@ import {
 import type { AvatarSharedKit } from "@/lib/world/three-avatar";
 import { disposeObject3DTree } from "@/lib/world/three-utils";
 import type { BuiltShopInterior } from "@/lib/world/three-shop-interiors";
+import { isLowQuality } from "@/lib/world/graphics-profile";
 import type {
   StoreLiveVisualState,
   WorldGraphicsQuality,
@@ -80,7 +81,7 @@ export function buildJabiliInterior(
 
   function setQuality(quality: WorldGraphicsQuality) {
     activeQuality = quality;
-    balancedGroup.visible = quality !== "eco";
+    balancedGroup.visible = !isLowQuality(quality);
     highGroup.visible = quality === "high";
   }
 
@@ -144,7 +145,7 @@ export function buildJabiliInterior(
   ) {
     animateShopKeeper(keeperRig, keeperPos, playerX, playerZ, nowSec, dt, reducedMotion);
 
-    if (!reducedMotion && activeQuality !== "eco") {
+    if (!reducedMotion && !isLowQuality(activeQuality)) {
       // Gentle living open-kitchen ambiance (warm fry basket simmer + swaying balloons!)
       fryBasketGroup.position.y = 1.16 + Math.sin(nowSec * 2.2) * 0.015;
       pattyLeft.position.y = 1.13 + Math.abs(Math.sin(nowSec * 1.9)) * 0.012;

@@ -1,28 +1,38 @@
 "use client";
 
 import { RotateCw } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ThreeAvatarRig } from "@/lib/world/three-avatar";
 import type { WorldAvatarStyle } from "@/lib/world/types";
 
 interface WorldAvatarPreview3DProps {
   style: WorldAvatarStyle;
   heightClass?: string;
+  lowPower?: boolean;
 }
 
 /**
  * Lightweight, drag-to-spin live 3D Three.js Avatar Turntable Studio.
- * Lazy-loads Three.js and disposes its WebGL context cleanly on unmount.
+ * Auto-frames tall hats/wheelchairs cleanly, supports Front/Back quick views,
+ * throttles in low-power / Potato mode, and disposes its WebGL context on unmount.
  */
 export function WorldAvatarPreview3D({
   style,
-  heightClass = "h-44",
+  heightClass = "h-40",
+  lowPower = false,
 }: WorldAvatarPreview3DProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const styleRef = useRef(style);
   const rigRef = useRef<ThreeAvatarRig | null>(null);
-  const yawRef = useRef(0.32);
+  const yawRef = useRef(0.28);
+  const targetYawRef = useRef<number | null>(null);
   const dragRef = useRef<{ id: number; lastX: number } | null>(null);
+  const [autoSpin, setAutoSpin] = useState(true);
+  const autoSpinRef = useRef(true);
+
+  useEffect(() => {
+    autoSpinRef.current = autoSpin;
+  }, [autoSpin]);
 
   useEffect(() => {
     styleRef.current = style;
@@ -45,11 +55,13 @@ export function WorldAvatarPreview3D({
       if (cancelled || !host) return;
 
       const renderer = new three.WebGLRenderer({
-        antialias: true,
+        antialias: !lowPower,
         alpha: true,
         powerPreference: "low-power",
       });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(
+        lowPower ? 0.75 : Math.min(window.devicePixelRatio || 1, 1.75),
+      );
       renderer.outputColorSpace = three.SRGBColorSpace;
       const rect = host.getBoundingClientRect();
       const w = Math.max(120, Math.round(rect.width));
@@ -62,19 +74,20 @@ export function WorldAvatarPreview3D({
 
       const scene = new three.Scene();
       const camera = new three.PerspectiveCamera(34, w / h, 0.1, 20);
-      camera.position.set(0, 1.08, 3.05);
-      camera.lookAt(0, 0.78, 0);
+      camera.position.set(0, 1.12, 3.25);
+      camera.lookAt(0, 0.82, 0);
 
-      scene.add(new three.HemisphereLight("#FFFFFF", "#CBD5E1", 1.55));
+      scene.add(new three.HemisphereLight("#FFFFFF", "#CBD5E1", 1.6));
       const key = new three.DirectionalLight("#FFF8EE", 1.35);
       key.position.set(2.4, 3.6, 2.8);
       scene.add(key);
-      const rim = new three.DirectionalLight("#93C5FD", 0.75);
-      rim.position.set(-2.2, 2.0, -2.4);
-      scene.add(rim);
+      if (!lowPower) {
+        const rim = new three.DirectionalLight("#93C5FD", 0.72);
+        rim.position.set(-2.2, 2.0, -2.4);
+        scene.add(rim);
+      }
 
-      // Subtle Swiss studio turntable plinth
-      const plinthGeo = new three.CylinderGeometry(0.68, 0.74, 0.08, 28);
+      const plinthGeo = new three.CylinderGeometry(0.7, 0.76, 0.08, lowPower ? 16 : 28);
       const plinthMat = new three.MeshStandardMaterial({
         color: "#E2E8F0",
         roughness: 0.72,
@@ -101,19 +114,51 @@ export function WorldAvatarPreview3D({
       ro.observe(host);
 
       let prevMs = performance.now();
+      let lastDrawMs = 0;
+      const minFrameMs = lowPower ? 42 : 16;
+
       const tick = (nowMs: number) => {
         if (cancelled) return;
         rafId = window.requestAnimationFrame(tick);
-        const dt = Math.min(0.05, Math.max(0.004, (nowMs - prevMs) / 1000));
+        if (document.visibilityState === "hidden") return;
+        if (nowMs - lastDrawMs < minFrameMs) return;
+        lastDrawMs = nowMs;
+
+        const dt = Math.min(0.05, Math.max(0.008, (nowMs - prevMs) / 1000));
         prevMs = nowMs;
-        if (!dragRef.current) {
-          yawRef.current += dt * 0.48;
+
+        const st = styleRef.current;
+        const hasTallHat =
+          st.accessory === "crown" ||
+          st.accessory === "sprout" ||
+          st.accessory === "sunhat" ||
+          st.hairStyle === "afro";
+        const isTall = st.heightPreset === "tall";
+        const isWheelchair = st.mobility === "wheelchair";
+        const targetZ = (isTall ? 3.55 : isWheelchair ? 3.45 : 3.15) + (hasTallHat ? 0.34 : 0);
+        const targetLookY = isTall ? 0.96 : isWheelchair ? 0.88 : 0.82;
+        camera.position.z += (targetZ - camera.position.z) * Math.min(1, dt * 8);
+        camera.position.y += (targetLookY + 0.28 - camera.position.y) * Math.min(1, dt * 8);
+        camera.lookAt(0, targetLookY, 0);
+
+        if (targetYawRef.current !== null) {
+          let diff = targetYawRef.current - yawRef.current;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          yawRef.current += diff * Math.min(1, dt * 11);
+          if (Math.abs(diff) < 0.015) {
+            yawRef.current = targetYawRef.current;
+            targetYawRef.current = null;
+          }
+        } else if (!dragRef.current && autoSpinRef.current) {
+          yawRef.current += dt * 0.42;
         }
+
         rig.root.rotation.y = yawRef.current;
         rig.updatePose({
-          isMoving: styleRef.current.mobility === "wheelchair",
+          isMoving: isWheelchair,
           isSprinting: false,
-          walkPhase: (nowMs / 1000) * 3.2,
+          walkPhase: (nowMs / 1000) * 3.0,
           jumpY: 0,
           isSittingDesk: false,
           isSittingSpot: null,
@@ -144,12 +189,19 @@ export function WorldAvatarPreview3D({
       cancelled = true;
       cleanup?.();
     };
-  }, []);
+  }, [lowPower]);
+
+  function snapAngle(angle: number) {
+    setAutoSpin(false);
+    targetYawRef.current = angle;
+  }
 
   return (
     <div
       className={`relative w-full overflow-hidden rounded-xl border border-border bg-subtle/60 ${heightClass}`}
       onPointerDown={(e) => {
+        if ((e.target as HTMLElement).closest("button")) return;
+        targetYawRef.current = null;
         dragRef.current = { id: e.pointerId, lastX: e.clientX };
         e.currentTarget.setPointerCapture(e.pointerId);
       }}
@@ -167,10 +219,46 @@ export function WorldAvatarPreview3D({
       }}
     >
       <div ref={hostRef} className="h-full w-full cursor-grab active:cursor-grabbing" />
-      <span className="pointer-events-none absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full border border-border/80 bg-surface/90 px-2 py-0.5 font-mono text-[9.5px] font-medium text-muted-foreground">
-        <RotateCw className="h-2.5 w-2.5" aria-hidden="true" />
-        Drag 360°
-      </span>
+      <div className="absolute right-1.5 bottom-1.5 left-1.5 flex items-center justify-between gap-1">
+        <div className="flex items-center gap-1 rounded-full border border-border/80 bg-surface/92 p-0.5">
+          <button
+            type="button"
+            onClick={() => snapAngle(0)}
+            className="rounded-full px-2 py-0.5 font-mono text-[9.5px] font-semibold text-foreground hover:bg-subtle"
+          >
+            Front
+          </button>
+          <button
+            type="button"
+            onClick={() => snapAngle(Math.PI * 0.5)}
+            className="rounded-full px-2 py-0.5 font-mono text-[9.5px] font-semibold text-foreground hover:bg-subtle"
+          >
+            Side
+          </button>
+          <button
+            type="button"
+            onClick={() => snapAngle(Math.PI)}
+            className="rounded-full px-2 py-0.5 font-mono text-[9.5px] font-semibold text-foreground hover:bg-subtle"
+          >
+            Back
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setAutoSpin((v) => !v)}
+          aria-pressed={autoSpin}
+          title={autoSpin ? "Pause turntable spin" : "Resume turntable spin"}
+          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-medium transition-colors ${
+            autoSpin
+              ? "border-primary/40 bg-surface/92 text-primary"
+              : "border-border/80 bg-surface/92 text-muted-foreground"
+          }`}
+        >
+          <RotateCw className="h-2.5 w-2.5" aria-hidden="true" />
+          <span>360°</span>
+        </button>
+      </div>
     </div>
   );
 }

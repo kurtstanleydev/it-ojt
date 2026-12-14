@@ -24,6 +24,7 @@ import type {
   World3DEngineState,
   World3DHandle,
 } from "@/lib/world/engine/engine-types";
+import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import { buildThreeDesks } from "@/lib/world/three-desks";
 import { createProceduralEnvCache } from "@/lib/world/three-graphics";
 import { buildThreeIslandOutdoors } from "@/lib/world/three-outdoors";
@@ -45,9 +46,12 @@ export function startThreeOfficeEngine(
     window.matchMedia("(pointer: coarse)").matches;
 
   const initQuality = initialState.renderSettings.quality;
+  const initPotato = isPotatoQuality(initQuality);
+  const initLow = isLowQuality(initQuality);
   const initDpr = window.devicePixelRatio || 1;
-  const initPixelRatio =
-    initQuality === "eco"
+  const initPixelRatio = initPotato
+    ? Math.min(initDpr, 0.6)
+    : initQuality === "eco"
       ? 0.75
       : initQuality === "high"
         ? Math.min(Math.max(initDpr, 1.25), 1.5)
@@ -55,23 +59,27 @@ export function startThreeOfficeEngine(
 
   // 1. High-Throughput WebGL Renderer (baked static shadows + exact initial quality -> zero throwaway shadow map!)
   const renderer = new three.WebGLRenderer({
-    antialias: !isCompactDevice || initDpr <= 1.5,
-    powerPreference: "high-performance",
+    antialias: !initPotato && (!isCompactDevice || initDpr <= 1.5),
+    powerPreference: initPotato ? "low-power" : "high-performance",
   });
   renderer.setPixelRatio(initPixelRatio);
-  renderer.shadowMap.enabled = initQuality !== "eco";
+  renderer.shadowMap.enabled = !initLow;
   renderer.shadowMap.type = three.PCFSoftShadowMap;
   // Static shadow baking: buildings/trees/desks cast crisp soft shadows with 0% per-frame shadow pass!
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
-  renderer.toneMapping = three.ACESFilmicToneMapping;
+  renderer.toneMapping = initPotato
+    ? three.NoToneMapping
+    : three.ACESFilmicToneMapping;
   renderer.domElement.className = "block h-full w-full touch-none";
   container.appendChild(renderer.domElement);
 
-  const maxAniso = Math.min(
-    isCompactDevice ? 4 : 8,
-    renderer.capabilities.getMaxAnisotropy(),
-  );
+  const maxAniso = initPotato
+    ? 1
+    : Math.min(
+        isCompactDevice ? 4 : 8,
+        renderer.capabilities.getMaxAnisotropy(),
+      );
 
   const scene = new three.Scene();
   const envCache = createProceduralEnvCache(three, renderer, scene);
@@ -90,7 +98,7 @@ export function startThreeOfficeEngine(
   scene.add(hemiLight);
 
   const sunLight = new three.DirectionalLight("#FFF9E6", 1.75);
-  sunLight.castShadow = initQuality !== "eco";
+  sunLight.castShadow = !initLow;
   const shadowRes = initQuality === "high" ? 2048 : 1024;
   sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   sunLight.shadow.radius = 2.4;
@@ -220,10 +228,13 @@ export function startThreeOfficeEngine(
     const nowSec = nowMs / 1000;
     const wallNowMs = Date.now();
 
-    if (ctx.state.renderSettings.showFps && ctx.state.onFpsSample) {
+    const trackFps =
+      Boolean(ctx.state.onFpsSample) &&
+      (ctx.state.renderSettings.showFps || Boolean(ctx.state.renderSettings.autoQuality));
+    if (trackFps && ctx.state.onFpsSample) {
       ctx.fpsFrameCount += 1;
       const elapsed = nowMs - ctx.fpsWindowStartMs;
-      if (elapsed >= 450) {
+      if (elapsed >= 500) {
         ctx.state.onFpsSample(Math.round((ctx.fpsFrameCount * 1000) / elapsed));
         ctx.fpsFrameCount = 0;
         ctx.fpsWindowStartMs = nowMs;
@@ -247,13 +258,16 @@ export function startThreeOfficeEngine(
       ctx.notifiedReady = true;
       ctx.state.onReady?.();
     }
-    ctx.projector.sync(
-      ctx.three,
-      ctx.camera,
-      ctx.viewW,
-      ctx.viewH,
-      ctx.labelAnchorsScratch,
-    );
+    ctx.frameCounter += 1;
+    if (!isPotatoQuality(ctx.activeQuality) || ctx.frameCounter % 2 === 0) {
+      ctx.projector.sync(
+        ctx.three,
+        ctx.camera,
+        ctx.viewW,
+        ctx.viewH,
+        ctx.labelAnchorsScratch,
+      );
+    }
 
     ctx.rafId = window.requestAnimationFrame(frame);
   }

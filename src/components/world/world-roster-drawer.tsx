@@ -2,17 +2,25 @@
 
 import {
   Compass,
+  Cpu,
   MessageSquare,
-  Monitor,
   Palette,
   SlidersHorizontal,
   Users,
   X,
 } from "lucide-react";
-import { WorldMenuLogTab, WorldMenuPrefsTab } from "@/components/world/world-menu-log-prefs-tabs";
+import {
+  WorldMenuLogTab,
+  WorldMenuPrefsTab,
+} from "@/components/world/world-menu-log-prefs-tabs";
 import { WorldMenuMapTab } from "@/components/world/world-menu-map-tab";
 import { WorldMenuStyleTab } from "@/components/world/world-menu-style-tab";
 import { WorldMenuTeamTab } from "@/components/world/world-menu-team-tab";
+import {
+  isLowQuality,
+  WORLD_QUALITY_TIERS,
+  type DetectedGraphicsProfile,
+} from "@/lib/world/graphics-profile";
 import type {
   WorldActivePanel,
   WorldActivityEntry,
@@ -33,11 +41,11 @@ const MENU_TABS: ReadonlyArray<{
   label: string;
   icon: typeof Compass;
 }> = [
-  { id: "map", label: "Map", icon: Compass },
+  { id: "map", label: "Explore", icon: Compass },
   { id: "team", label: "Team", icon: Users },
-  { id: "style", label: "Style", icon: Palette },
+  { id: "style", label: "Avatar", icon: Palette },
   { id: "log", label: "Log", icon: MessageSquare },
-  { id: "prefs", label: "Prefs", icon: SlidersHorizontal },
+  { id: "prefs", label: "Settings", icon: SlidersHorizontal },
 ];
 
 export interface WorldRosterDrawerProps {
@@ -57,14 +65,21 @@ export interface WorldRosterDrawerProps {
   soundscape: WorldSoundscape;
   selfStyle: WorldAvatarStyle;
   renderSettings: WorldRenderSettings;
+  detectedGraphics?: DetectedGraphicsProfile | null;
+  isFullView?: boolean;
+  isLandscapeMode?: boolean;
+  isCompactLandscape?: boolean;
   activity: readonly WorldActivityEntry[];
   onSelectSkyMood: (next: WorldSkyMood) => void;
   onSelectCamera: (next: WorldCameraMode) => void;
   onSelectSoundscape: (next: WorldSoundscape) => void;
   onChangeStyle: (next: WorldAvatarStyle) => void;
   onChangeRenderSettings: (next: WorldRenderSettings) => void;
+  onToggleFullView?: () => void;
+  onToggleLandscapeView?: () => void;
   onWalkToDesk: (memberId: string) => void;
   onWalkToZone: (zoneId: WorldZoneId) => void;
+  onWalkToPoint?: (wx: number, wy: number) => void;
   onOpenPanel: (panel: WorldActivePanel) => void;
   onToggleFocusTimer: () => void;
   onSnapPostcard: () => void;
@@ -89,14 +104,21 @@ export function WorldRosterDrawer({
   soundscape,
   selfStyle,
   renderSettings,
+  detectedGraphics = null,
+  isFullView = false,
+  isLandscapeMode = false,
+  isCompactLandscape = false,
   activity,
   onSelectSkyMood,
   onSelectCamera,
   onSelectSoundscape,
   onChangeStyle,
   onChangeRenderSettings,
+  onToggleFullView,
+  onToggleLandscapeView,
   onWalkToDesk,
   onWalkToZone,
+  onWalkToPoint,
   onOpenPanel,
   onToggleFocusTimer,
   onSnapPostcard,
@@ -106,30 +128,47 @@ export function WorldRosterDrawer({
   const onlineCount = onlineUserIds.length;
   const mapAlertCount =
     unreadNotificationsCount + (isAdmin ? pendingReviewCount : 0);
+  const activeTierLabel =
+    WORLD_QUALITY_TIERS.find((t) => t.id === renderSettings.quality)?.label ??
+    "Balanced";
+  const isStyleTab = activeTab === "style";
 
   return (
     <>
-      {/* Mobile tap-outside scrim (desktop stays unobstructed so 3D canvas stays live) */}
+      {/* Tap-outside backdrop on mobile portrait & compact landscape */}
       <div
         aria-hidden="true"
         onClick={onClose}
-        className="mobile-sheet-backdrop absolute inset-0 z-30 bg-black/28 sm:hidden"
+        className={cn(
+          "mobile-sheet-backdrop absolute inset-0 z-30 bg-black/32",
+          isCompactLandscape ? "block" : "sm:hidden",
+        )}
       />
 
       <aside
         aria-label="OJT Island menu"
-        className="world-menu-panel absolute inset-x-0 bottom-0 z-40 flex max-h-[82%] flex-col overflow-hidden rounded-t-2xl border-t border-border bg-surface text-foreground shadow-[var(--shadow-popover)] sm:top-12 sm:right-2.5 sm:bottom-3 sm:left-auto sm:max-h-none sm:w-[348px] sm:rounded-xl sm:border"
+        className={cn(
+          "world-menu-panel absolute z-40 flex flex-col overflow-hidden bg-surface text-foreground shadow-[var(--shadow-popover)]",
+          isCompactLandscape
+            ? "top-1.5 right-[max(0.4rem,env(safe-area-inset-right))] bottom-1.5 w-[min(92vw,520px)] rounded-xl border border-border"
+            : cn(
+                "inset-x-0 bottom-0 h-[84dvh] max-h-[650px] rounded-t-2xl border-t border-border pb-[env(safe-area-inset-bottom)] sm:top-12 sm:right-2.5 sm:bottom-3 sm:left-auto sm:h-auto sm:max-h-none sm:rounded-xl sm:border sm:pb-0",
+                isStyleTab ? "sm:w-[412px]" : "sm:w-[372px]",
+              ),
+        )}
       >
-        {/* Mobile Sheet Grab Indicator */}
-        <div
-          aria-hidden="true"
-          className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-border sm:hidden"
-        />
+        {/* Mobile Portrait Grab Bar */}
+        {!isCompactLandscape ? (
+          <div
+            aria-hidden="true"
+            className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-border sm:hidden"
+          />
+        ) : null}
 
-        {/* Header */}
-        <div className="flex items-center justify-between gap-2 px-3.5 pt-2.5 pb-2">
+        {/* Clean Single-Row Header */}
+        <div className="flex shrink-0 items-center justify-between gap-2 px-3.5 pt-2.5 pb-2">
           <div className="min-w-0">
-            <h2 className="truncate text-[13px] font-semibold leading-tight tracking-[-0.015em] text-foreground">
+            <h2 className="truncate text-[13.5px] font-semibold leading-tight tracking-[-0.015em] text-foreground">
               OJT Island
             </h2>
             <p className="mt-0.5 flex items-center gap-1.5 font-mono text-[10.5px] text-muted-foreground tabular-nums">
@@ -144,35 +183,36 @@ export function WorldRosterDrawer({
             </p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1">
-            {onOpenOnboarding ? (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenOnboarding();
-                }}
-                title="Change desk or open avatar setup"
-                className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-canvas px-2 font-mono text-[10.5px] font-semibold text-foreground hover:bg-subtle"
-              >
-                <Monitor className="h-3 w-3 text-primary" aria-hidden="true" />
-                <span>Desk</span>
-              </button>
-            ) : null}
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onChangeTab("prefs")}
+              title="Graphics & performance settings"
+              className={cn(
+                "inline-flex h-7 items-center gap-1 rounded-full border px-2 font-mono text-[10px] font-semibold transition-colors",
+                renderSettings.quality === "potato"
+                  ? "border-amber-500/45 bg-amber-500/12 text-amber-700 dark:text-amber-300"
+                  : "border-border bg-canvas text-muted-foreground hover:bg-subtle hover:text-foreground",
+              )}
+            >
+              <Cpu className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>{activeTierLabel}</span>
+            </button>
+
             <button
               type="button"
               onClick={onClose}
               aria-label="Close island menu"
               title="Close (Esc)"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        {/* 5-Tab Swiss Segmented Rail */}
-        <div className="border-b border-border px-3 pb-2.5">
+        {/* Clean 5-Section Segmented Rail */}
+        <div className="shrink-0 border-b border-border px-3 pb-2">
           <div
             role="tablist"
             aria-label="Island menu sections"
@@ -183,8 +223,7 @@ export function WorldRosterDrawer({
               const showAlertDot =
                 (id === "map" && mapAlertCount > 0 && !selected) ||
                 (id === "log" && hasUnreadActivity && !selected);
-              const alertTone =
-                id === "map" ? "bg-amber-500" : "bg-primary";
+              const alertTone = id === "map" ? "bg-amber-500" : "bg-primary";
 
               return (
                 <button
@@ -194,7 +233,8 @@ export function WorldRosterDrawer({
                   aria-selected={selected}
                   onClick={() => onChangeTab(id)}
                   className={cn(
-                    "relative flex h-11 flex-col items-center justify-center gap-0.5 rounded-md text-[10.5px] leading-none transition-[transform,color] duration-150 ease-[var(--ease-out)] active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "relative flex items-center justify-center gap-0.5 rounded-md text-[10px] leading-none transition-[transform,color] duration-150 ease-[var(--ease-out)] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    isCompactLandscape ? "h-8 flex-row gap-1" : "h-10 flex-col sm:h-9",
                     selected
                       ? "seg-active font-semibold text-foreground"
                       : "font-medium text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
@@ -212,7 +252,7 @@ export function WorldRosterDrawer({
                     <span
                       aria-hidden="true"
                       className={cn(
-                        "absolute top-1.5 right-2 h-1.5 w-1.5 rounded-full",
+                        "absolute top-1 right-1.5 h-1.5 w-1.5 rounded-full",
                         alertTone,
                       )}
                     />
@@ -223,10 +263,15 @@ export function WorldRosterDrawer({
           </div>
         </div>
 
-        {/* Scrollable Tab Body */}
+        {/* Tab Body (Style tab keeps 3D preview pinned; other tabs scroll cleanly!) */}
         <div
           role="tabpanel"
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 pb-4"
+          className={cn(
+            "min-h-0 flex-1 p-3",
+            isStyleTab
+              ? "flex flex-col overflow-hidden"
+              : "overflow-y-auto overscroll-contain pb-4",
+          )}
         >
           {activeTab === "map" ? (
             <WorldMenuMapTab
@@ -237,7 +282,9 @@ export function WorldRosterDrawer({
               focusSecondsLeft={focusSecondsLeft}
               onWalkToDesk={onWalkToDesk}
               onWalkToZone={onWalkToZone}
+              onWalkToPoint={onWalkToPoint}
               onOpenPanel={onOpenPanel}
+              onOpenOnboarding={onOpenOnboarding}
               onToggleFocusTimer={onToggleFocusTimer}
               onSnapPostcard={onSnapPostcard}
               onClose={onClose}
@@ -258,12 +305,13 @@ export function WorldRosterDrawer({
             <WorldMenuStyleTab
               selfStyle={selfStyle}
               onChangeStyle={onChangeStyle}
+              layout={isCompactLandscape ? "split" : "stacked"}
+              previewHeightClass="h-36 sm:h-40"
+              lowPowerPreview={isLowQuality(renderSettings.quality)}
             />
           ) : null}
 
-          {activeTab === "log" ? (
-            <WorldMenuLogTab activity={activity} />
-          ) : null}
+          {activeTab === "log" ? <WorldMenuLogTab activity={activity} /> : null}
 
           {activeTab === "prefs" ? (
             <WorldMenuPrefsTab
@@ -271,10 +319,15 @@ export function WorldRosterDrawer({
               cameraMode={cameraMode}
               soundscape={soundscape}
               renderSettings={renderSettings}
+              detectedGraphics={detectedGraphics}
+              isFullView={isFullView}
+              isLandscapeMode={isLandscapeMode}
               onSelectSkyMood={onSelectSkyMood}
               onSelectCamera={onSelectCamera}
               onSelectSoundscape={onSelectSoundscape}
               onChangeRenderSettings={onChangeRenderSettings}
+              onToggleFullView={onToggleFullView}
+              onToggleLandscapeView={onToggleLandscapeView}
             />
           ) : null}
         </div>

@@ -2,7 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { WORLD_EMOTES } from "@/components/world/world-hud";
-import { computeDeskTier, getMemberAccentColor } from "@/lib/world/layout";
+import {
+  detectDeviceGraphicsProfile,
+  resolveStoredRenderSettings,
+  stepDownGraphicsQuality,
+  WORLD_RENDER_STORAGE_KEY,
+  type DetectedGraphicsProfile,
+} from "@/lib/world/graphics-profile";
+import { getMemberAccentColor } from "@/lib/world/layout";
 import {
   playShopDoorChime,
   playWorldChime,
@@ -14,14 +21,17 @@ import type {
   WorldActivePanel,
   WorldAvatarStyle,
   WorldEmoteId,
-  WorldMemberSnapshot,
   WorldRenderSettings,
-  WorldShiftStatus,
   WorldShopInteriorInfo,
   WorldShopZoneId,
   WorldSoundscape,
-  WorldWorkspaceStats,
 } from "@/lib/world/types";
+
+export {
+  applyShiftUpdateToMembers,
+  createFallbackWorldMember,
+  deriveWorldStats,
+} from "@/lib/world/member-state-helpers";
 
 const SHOP_ENTER_LABELS: Record<WorldShopZoneId, string> = {
   jabili: "Entering Jabili...",
@@ -30,115 +40,12 @@ const SHOP_ENTER_LABELS: Record<WorldShopZoneId, string> = {
   gym: "Entering Moby Gym...",
 };
 
-export function createFallbackWorldMember(userId: string): WorldMemberSnapshot {
-  return {
-    id: userId,
-    fullName: "Intern",
-    firstName: "Intern",
-    avatarUrl: null,
-    headline: "",
-    role: "member",
-    totalRenderedHours: 0,
-    requiredHours: 486,
-    percentComplete: 0,
-    deskTier: 0,
-    shiftStatus: "offline",
-    todayTimeIn: null,
-    todayTimeOut: null,
-    todayBreakMinutes: 60,
-    todayDayStatus: "regular",
-    todayRenderedHours: 0,
-    todaySummary: "",
-    loggedDaysCount: 0,
-  };
-}
-
-export function applyShiftUpdateToMembers(
-  members: readonly WorldMemberSnapshot[],
-  userId: string,
-  update: {
-    timeIn: string | null;
-    timeOut: string | null;
-    breakMinutes: number;
-    renderedHours: number;
-    summary: string;
-  },
-): WorldMemberSnapshot[] {
-  return members.map((member) => {
-    if (member.id !== userId) return member;
-    const deltaHours = update.renderedHours - member.todayRenderedHours;
-    const totalRenderedHours = Math.max(
-      0,
-      Number((member.totalRenderedHours + deltaHours).toFixed(2)),
-    );
-    const percentComplete =
-      member.requiredHours > 0
-        ? Math.min(100, (totalRenderedHours / member.requiredHours) * 100)
-        : 0;
-    const shiftStatus: WorldShiftStatus = update.timeIn
-      ? update.timeOut
-        ? "completed"
-        : "clocked_in"
-      : "offline";
-    const hadLogToday =
-      member.todayTimeIn !== null ||
-      member.todayTimeOut !== null ||
-      member.todayRenderedHours > 0 ||
-      member.todaySummary.length > 0;
-    const hasLogToday =
-      update.timeIn !== null ||
-      update.timeOut !== null ||
-      update.renderedHours > 0 ||
-      update.summary.length > 0;
-    const loggedDaysCount = Math.max(
-      0,
-      member.loggedDaysCount + (hasLogToday ? 1 : 0) - (hadLogToday ? 1 : 0),
-    );
-    return {
-      ...member,
-      totalRenderedHours,
-      percentComplete,
-      deskTier: computeDeskTier(totalRenderedHours, member.requiredHours),
-      shiftStatus,
-      todayTimeIn: update.timeIn,
-      todayTimeOut: update.timeOut,
-      todayBreakMinutes: update.breakMinutes,
-      todayRenderedHours: update.renderedHours,
-      todaySummary: update.summary,
-      loggedDaysCount,
-    };
-  });
-}
-
-export function deriveWorldStats(
-  baseStats: WorldWorkspaceStats,
-  members: readonly WorldMemberSnapshot[],
-): WorldWorkspaceStats {
-  let totalTeamHours = 0;
-  let clockedInTodayCount = 0;
-  let completedTodayCount = 0;
-  let graduatedCount = 0;
-  for (const m of members) {
-    totalTeamHours += m.totalRenderedHours;
-    if (m.shiftStatus === "clocked_in") clockedInTodayCount += 1;
-    else if (m.shiftStatus === "completed") completedTodayCount += 1;
-    if (m.percentComplete >= 100) graduatedCount += 1;
-  }
-  return {
-    ...baseStats,
-    totalTeamHours: Number(totalTeamHours.toFixed(1)),
-    clockedInTodayCount,
-    completedTodayCount,
-    graduatedCount,
-  };
-}
-
 const STYLE_STORAGE_KEY = "it-ojt:world-style-v2";
-const RENDER_STORAGE_KEY = "it-ojt:world-render-v1";
 const DEFAULT_RENDER_SETTINGS: WorldRenderSettings = {
   fpsCap: 60,
   quality: "balanced",
   showFps: false,
+  autoQuality: true,
 };
 
 export function useWorldSessionEffects(options: {
@@ -149,6 +56,7 @@ export function useWorldSessionEffects(options: {
   activePanel: WorldActivePanel;
   activeShop: WorldShopInteriorInfo | null;
   activeMinigame: boolean;
+  isRidingVehicle?: boolean;
   drawerOpenRef: React.RefObject<boolean>;
   storeOverlayRef: React.RefObject<boolean>;
   chatInputRef: React.RefObject<HTMLInputElement | null>;
@@ -169,6 +77,7 @@ export function useWorldSessionEffects(options: {
     activePanel,
     activeShop,
     activeMinigame,
+    isRidingVehicle = false,
     drawerOpenRef,
     storeOverlayRef,
     chatInputRef,
@@ -246,9 +155,23 @@ export function useWorldSessionEffects(options: {
   const [renderSettings, setRenderSettings] = useState<WorldRenderSettings>(
     DEFAULT_RENDER_SETTINGS,
   );
+  const [detectedGraphics, setDetectedGraphics] =
+    useState<DetectedGraphicsProfile | null>(null);
+  const [graphicsReady, setGraphicsReady] = useState(false);
+  const [autoDowngradeNotice, setAutoDowngradeNotice] = useState<string | null>(
+    null,
+  );
+  const lowFpsStreakRef = useRef(0);
+  const renderSettingsRef = useRef(renderSettings);
+
+  useEffect(() => {
+    renderSettingsRef.current = renderSettings;
+  }, [renderSettings]);
 
   useEffect(() => {
     const id = window.requestAnimationFrame(() => {
+      const profile = detectDeviceGraphicsProfile();
+      setDetectedGraphics(profile);
       try {
         if (!initialWorldStyle) {
           const raw = window.localStorage.getItem(STYLE_STORAGE_KEY);
@@ -264,22 +187,11 @@ export function useWorldSessionEffects(options: {
             }
           }
         }
-        const rawRender = window.localStorage.getItem(RENDER_STORAGE_KEY);
-        if (rawRender) {
-          const r = JSON.parse(rawRender) as Partial<WorldRenderSettings>;
-          setRenderSettings({
-            fpsCap:
-              r.fpsCap === 30 || r.fpsCap === 120 ? r.fpsCap : 60,
-            quality:
-              r.quality === "eco" || r.quality === "high"
-                ? r.quality
-                : "balanced",
-            showFps: Boolean(r.showFps),
-          });
-        }
       } catch {
-        // Ignore storage errors.
+        // Ignore style storage errors.
       }
+      setRenderSettings(resolveStoredRenderSettings(profile));
+      setGraphicsReady(true);
     });
     return () => window.cancelAnimationFrame(id);
   }, [initialWorldStyle]);
@@ -357,7 +269,7 @@ export function useWorldSessionEffects(options: {
         onToggleDrawer();
         return;
       }
-      if (event.key.toLowerCase() === "f" && onToggleFullView) {
+      if (event.key.toLowerCase() === "f" && onToggleFullView && !isRidingVehicle) {
         event.preventDefault();
         onToggleFullView();
         return;
@@ -374,6 +286,7 @@ export function useWorldSessionEffects(options: {
     activeMinigame,
     activePanel,
     activeShop,
+    isRidingVehicle,
     chatInputRef,
     drawerOpenRef,
     storeOverlayRef,
@@ -401,13 +314,57 @@ export function useWorldSessionEffects(options: {
   }, []);
 
   const saveRenderSettings = useCallback((next: WorldRenderSettings) => {
+    lowFpsStreakRef.current = 0;
+    setAutoDowngradeNotice(null);
     setRenderSettings(next);
     try {
-      window.localStorage.setItem(RENDER_STORAGE_KEY, JSON.stringify(next));
+      window.localStorage.setItem(WORLD_RENDER_STORAGE_KEY, JSON.stringify(next));
     } catch {
       // Ignore storage errors.
     }
   }, []);
+
+  const handleEngineFpsSample = useCallback(
+    (fps: number, onUpdateReadout: (val: number) => void) => {
+      const cur = renderSettingsRef.current;
+      if (cur.showFps) onUpdateReadout(fps);
+      if (!cur.autoQuality) {
+        lowFpsStreakRef.current = 0;
+        return;
+      }
+      if (fps > 0 && fps < 22) {
+        lowFpsStreakRef.current += 1;
+        if (lowFpsStreakRef.current >= 8) {
+          lowFpsStreakRef.current = 0;
+          const nextQuality = stepDownGraphicsQuality(cur.quality);
+          if (nextQuality) {
+            const nextSettings: WorldRenderSettings = {
+              ...cur,
+              quality: nextQuality,
+              fpsCap: nextQuality === "potato" ? 30 : cur.fpsCap,
+              autoQuality: true,
+            };
+            setRenderSettings(nextSettings);
+            const label =
+              nextQuality === "potato"
+                ? "Potato Mode"
+                : nextQuality === "eco"
+                  ? "Eco Mode"
+                  : "Balanced Mode";
+            setAutoDowngradeNotice(`Switched to ${label} for smoother FPS`);
+          }
+        }
+      } else {
+        lowFpsStreakRef.current = 0;
+      }
+    },
+    [],
+  );
+
+  const dismissAutoDowngradeNotice = useCallback(
+    () => setAutoDowngradeNotice(null),
+    [],
+  );
 
   const enterShopWithTransition = useCallback(
     (
@@ -435,6 +392,11 @@ export function useWorldSessionEffects(options: {
     saveStyle,
     renderSettings,
     saveRenderSettings,
+    detectedGraphics,
+    graphicsReady,
+    autoDowngradeNotice,
+    dismissAutoDowngradeNotice,
+    handleEngineFpsSample,
     shopTransition,
     enterShopWithTransition,
     exitShopWithTransition,

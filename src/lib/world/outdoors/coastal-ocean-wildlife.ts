@@ -9,6 +9,7 @@ import {
   createWaterRippleTexture,
   makeCanvasTexture,
 } from "@/lib/world/three-textures";
+import { isLowQuality } from "@/lib/world/graphics-profile";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 
 export interface CoastalOceanWildlifeHandles {
@@ -335,7 +336,7 @@ export function buildCoastalOceanWildlife(
     quality: WorldGraphicsQuality,
     reducedMotion: boolean,
   ) {
-    if (reducedMotion || quality === "eco") return;
+    if (reducedMotion || isLowQuality(quality)) return;
     oceanWaterTex.offset.x = (oceanWaterTex.offset.x + dt * 0.032) % 1;
     oceanWaterTex.offset.y = (oceanWaterTex.offset.y + dt * 0.014) % 1;
     oceanBumpTex.offset.x = (oceanBumpTex.offset.x - dt * 0.024) % 1;

@@ -34,11 +34,16 @@ import {
 import {
   buildRoamingMotoFleet,
   syncRoamingMotoPose,
+  syncRoamingMotoVisibility,
+  type JeepneyLiveState,
+  type RoamingJeepRig,
+  type RoamingMotoColliderSnapshot,
 } from "@/lib/world/outdoors/traffic-fleet";
 import { playEnforcerWhistleSfx, playVehicleHornSfx } from "@/lib/world/sfx";
 import type { SkyPalette } from "@/lib/world/sky";
 import { from3dX, from3dZ, to3dX, to3dZ } from "@/lib/world/three-room";
 import type { HitProxyKit } from "@/lib/world/three-utils";
+import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import type { WorldGraphicsQuality, WorldZoneId } from "@/lib/world/types";
 
 export {
@@ -52,42 +57,16 @@ export {
   sampleRoadLoop,
   shouldHoldAtSignalStop,
   TOWN_ROAD_LOOP,
+  type JeepneyLiveState,
   type PrecomputedRoadLoop,
   type RideableBikeEntry,
   type RoadSample,
   type RoadWaypoint,
+  type RoamingJeepRig,
+  type RoamingMotoColliderSnapshot,
   type SignalStopMarker,
   type TrafficDramaEvent,
 };
-
-export interface RoamingMotoColliderSnapshot {
-  readonly id: string;
-  readonly wx: number;
-  readonly wy: number;
-  readonly yaw: number;
-  readonly isKamote: boolean;
-}
-
-export interface RoamingJeepRig {
-  readonly group: THREE.Group;
-  readonly bodyPivot: THREE.Group;
-  readonly wheels: readonly THREE.Group[];
-  readonly headlightMat: THREE.MeshStandardMaterial;
-  readonly taillightMat: THREE.MeshStandardMaterial;
-}
-
-export interface JeepneyLiveState {
-  readonly x3d: number;
-  readonly z3d: number;
-  readonly wx: number;
-  readonly wy: number;
-  readonly yaw: number;
-  readonly moving: boolean;
-  readonly carryingPlayer: boolean;
-  readonly destinationId: WorldZoneId | "cruise" | null;
-  readonly destinationLabel: string | null;
-  readonly distanceRemainingM: number;
-}
 
 export interface TrafficHandles {
   interactables: THREE.Object3D[];
@@ -170,6 +149,8 @@ export function buildTownTraffic(
   let conflictCooldownSec = 6;
   let ambientChatterSec = 5;
   let dramaCounter = 1;
+  let lastQuality: WorldGraphicsQuality = "balanced";
+  const EMPTY_OBSTACLES: readonly RoamingMotoColliderSnapshot[] = [];
 
   const setJeepSpeech = (line: string, untilMs: number) => {
     jeepSpeech = line;
@@ -301,10 +282,17 @@ export function buildTownTraffic(
     }
     syncJeep(nowSec, safeDt, jeepSpeed, mustStop || jeepSpeed < desiredJeepSpeed - 0.5);
 
-    // 2. Lawful Riders + Kamote Riders + Live Street Conflicts
+    // 2. Lawful Riders + Kamote Riders + Live Street Conflicts (paused & hidden in Potato Mode!)
+    const low = isLowQuality(quality);
+    const potato = isPotatoQuality(quality);
+    if (quality !== lastQuality) {
+      lastQuality = quality;
+      syncRoamingMotoVisibility(roamingMotos, quality);
+    }
+    if (potato) return { arrivedStop, drama };
     for (let i = 0; i < roamingMotos.length; i += 1) {
       const m = roamingMotos[i]!;
-      if (m.highOnly && quality === "eco") continue;
+      if (m.highOnly && low) continue;
       if (m.pendingReplyText && nowMs >= m.pendingReplyAtMs) {
         m.speechText = m.pendingReplyText;
         m.speechUntilMs = nowMs + 3600;
@@ -369,7 +357,7 @@ export function buildTownTraffic(
         for (let j = 0; j < roamingMotos.length; j += 1) {
           if (i === j) continue;
           const other = roamingMotos[j]!;
-          if (other.loopIdx !== m.loopIdx || (other.highOnly && quality === "eco")) continue;
+          if (other.loopIdx !== m.loopIdx || (other.highOnly && low)) continue;
           const gap = ((other.distance - m.distance) % lp.totalLength + lp.totalLength) % lp.totalLength;
           if (gap > 0.1 && gap < 3.8) {
             blockedAhead = true;
@@ -429,6 +417,7 @@ export function buildTownTraffic(
     },
     getRideableBikes: bikes.getRideableBikes,
     getRoamingMotoObstacles() {
+      if (isPotatoQuality(lastQuality)) return EMPTY_OBSTACLES;
       for (let i = 0; i < roamingMotos.length; i += 1) {
         const m = roamingMotos[i]!;
         const slot = roamingObstacleBuf[i]!;

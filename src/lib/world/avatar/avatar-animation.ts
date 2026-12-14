@@ -23,6 +23,10 @@ export function updateAvatarPose(
     contactShadow,
     contactShadowMat,
     torso,
+    hem,
+    collar,
+    pocketMesh,
+    lanyardStrapMesh,
     headGroup,
     accessoryGroup,
     leftArmPivot,
@@ -96,8 +100,27 @@ export function updateAvatarPose(
   bodyGroup.scale.set(1, heightScale, 1);
   torso.scale.set(buildWidth, 1, buildDepth);
   parts.bodyFeatureGroup.scale.set(buildWidth, 1, buildDepth);
+  hem.scale.set(buildWidth, buildDepth, 1);
+  collar.scale.set(0.55 + buildWidth * 0.45, 0.55 + buildDepth * 0.45, 1);
+  if (pocketMesh) {
+    pocketMesh.visible =
+      rs.outfitStyle === "sweater" || rs.outfitStyle === "hoodie";
+    pocketMesh.position.z = 0.24 * buildDepth;
+  }
+  if (lanyardStrapMesh) {
+    lanyardStrapMesh.scale.set(0.55 + buildWidth * 0.45, 1, buildDepth);
+  }
+  // Keep head round & proportional across Maliit / Regular / Matangkad heights!
+  headGroup.scale.set(1, 1 / heightScale, 1);
   headGroup.position.set(0, 1.135 + headDropY, headForwardZ);
   headGroup.rotation.set(-posturePitch * 0.65, 0, 0);
+  const skirtMesh = parts.bodyFeatureGroup.getObjectByName("avatar-dress-skirt");
+  if (skirtMesh) {
+    const seatedSkirt =
+      isWheelchair || Boolean(poseOpts.isSittingDesk || poseOpts.isSittingSpot);
+    skirtMesh.rotation.x = seatedSkirt ? -0.3 : 0;
+    skirtMesh.position.set(0, seatedSkirt ? 0.31 : 0.29, seatedSkirt ? 0.065 : 0);
+  }
   parts.smile.position.x =
     rs.chinStyle === "crooked-left"
       ? -0.035
@@ -128,6 +151,11 @@ export function updateAvatarPose(
     parts.wheelchair.group.visible =
       isWheelchair && !poseOpts.vehiclePose && !poseOpts.workoutPose;
     parts.wheelchair.group.position.y = poseOpts.jumpY;
+    parts.wheelchairMount.scale.set(
+      Math.max(1, buildWidth * 0.94),
+      1,
+      Math.max(1, buildDepth * 0.94),
+    );
   }
 
   if (packGroupRef) {
@@ -136,10 +164,15 @@ export function updateAvatarPose(
       !isWheelchair &&
       poseOpts.workoutPose?.kind !== "squat-bench" &&
       poseOpts.workoutPose?.kind !== "incline-db-press";
-    packGroupRef.position.y = 0.59;
+    packGroupRef.position.set(
+      0,
+      0.59,
+      -0.26 * buildDepth - (rs.posture === "hunchback" ? 0.08 : 0),
+    );
     packGroupRef.rotation.set(0, 0, 0);
   }
   if (lanyardCardGroup) {
+    lanyardCardGroup.position.z = 0.258 * buildDepth;
     lanyardCardGroup.rotation.set(0, 0, 0);
   }
 
@@ -234,8 +267,9 @@ export function updateAvatarPose(
   if (isWheelchair && parts.wheelchair) {
     const moveBlend = state.moveBlend;
     const breath = poseOpts.reducedMotion ? 0 : Math.sin(poseOpts.nowSec * 2.2 + state.blinkOffset);
-    bodyGroup.position.set(0, 0.17 + poseOpts.jumpY, 0.03);
-    bodyGroup.rotation.x = posturePitch + 0.06 * moveBlend;
+    const seatBodyY = 0.42 - 0.25 * heightScale;
+    bodyGroup.position.set(0, seatBodyY + poseOpts.jumpY, 0.03);
+    bodyGroup.rotation.x = posturePitch * 0.65 + 0.06 * moveBlend;
     leftLegPivot.rotation.x = -Math.PI * 0.44;
     rightLegPivot.rotation.x = -Math.PI * 0.44;
     const pushStroke = poseOpts.reducedMotion ? 0 : Math.sin(poseOpts.walkPhase) * 0.52 * moveBlend;
@@ -274,6 +308,7 @@ export function updateAvatarPose(
     const sy = (1 + airStretch - squash * 0.17) * heightScale;
     const sxz = 1 / Math.sqrt(Math.max(0.7, 1 + airStretch - squash * 0.17));
     bodyGroup.scale.set(sxz, sy, sxz);
+    headGroup.scale.set(1, 1 / heightScale, 1);
 
     torso.scale.set(buildWidth, 1 + breath * 0.018 * idleWeight, buildDepth);
     headGroup.position.set(0, 1.135 + headDropY + breath * 0.014 * idleWeight, headForwardZ);
@@ -285,8 +320,10 @@ export function updateAvatarPose(
       smoothTurnLean * 0.28 * moveBlend;
     headGroup.rotation.z = Math.sin(poseOpts.nowSec * 1.15 + state.blinkOffset) * 0.04 * idleWeight;
 
-    leftLegPivot.rotation.x = swing;
-    rightLegPivot.rotation.x = -swing;
+    // Counter-pitch legs when Kuba/Slouch so sneakers stay firmly grounded!
+    const legGroundComp = -posturePitch * 0.85;
+    leftLegPivot.rotation.x = swing + legGroundComp;
+    rightLegPivot.rotation.x = -swing + legGroundComp;
     leftArmPivot.rotation.x = -swing * 0.88;
     rightArmPivot.rotation.x = swing * 0.88;
     leftArmPivot.rotation.z = 0.05 * idleWeight;

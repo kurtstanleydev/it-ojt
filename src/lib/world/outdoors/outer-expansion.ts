@@ -12,6 +12,7 @@ import type { SkyPalette } from "@/lib/world/sky";
 import { createAsphaltRoadTexture } from "@/lib/world/textures/road-sign-textures";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import { makeFrontSignBox } from "@/lib/world/three-utils";
+import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 
 interface SpatialLodChunk {
@@ -435,10 +436,12 @@ export function buildOuterExpansionDistrict(
   }
 
   function updateDistanceLod(camX: number, camZ: number, quality: WorldGraphicsQuality) {
-    const qualityMult = quality === "eco" ? 0.62 : quality === "balanced" ? 0.88 : 1.15;
+    const potato = isPotatoQuality(quality);
+    const low = isLowQuality(quality);
+    const qualityMult = potato ? 0.44 : quality === "eco" ? 0.62 : quality === "balanced" ? 0.88 : 1.15;
     for (let i = 0; i < chunks.length; i += 1) {
       const ch = chunks[i]!;
-      if (ch.minQuality === "balanced" && quality === "eco") {
+      if (ch.minQuality === "balanced" && low) {
         ch.group.visible = false;
         continue;
       }

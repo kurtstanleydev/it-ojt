@@ -281,6 +281,7 @@ export function createInitialEngineContext(
     rafId: 0,
     prevMs: bootNowMs,
     lastClockSyncMs: 0,
+    frameCounter: 0,
     fpsFrameCount: 0,
     fpsWindowStartMs: bootNowMs,
     lastRenderMs: bootNowMs,

@@ -2,13 +2,10 @@ import type * as THREE from "three";
 import type { ResolvedWorldAvatarStyle } from "@/lib/world/avatar/avatar-style-catalog";
 import { buildAvatarAccessory } from "@/lib/world/avatar-accessories";
 
-export interface BuiltWheelchairRig {
-  group: THREE.Group;
-  leftWheel: THREE.Group;
-  rightWheel: THREE.Group;
-  leftCaster: THREE.Mesh;
-  rightCaster: THREE.Mesh;
-}
+export {
+  buildWheelchairRig,
+  type BuiltWheelchairRig,
+} from "@/lib/world/avatar/avatar-wheelchair";
 
 /**
  * Builds sculpted 3D hair meshes across 9 styles (including feminine long/ponytail/twin-buns/bob,
@@ -19,8 +16,11 @@ export function buildAvatarHairGroup(
   style: ResolvedWorldAvatarStyle,
 ): THREE.Group {
   const g = new three.Group();
-  const coveredByHat = style.accessory === "beanie" || style.accessory === "sunhat";
-  if (style.hairStyle === "bald" || (coveredByHat && style.hairStyle === "classic")) {
+  const hatCoversCrown =
+    style.accessory === "beanie" ||
+    style.accessory === "sunhat" ||
+    style.accessory === "cap";
+  if (style.hairStyle === "bald" || (hatCoversCrown && style.hairStyle === "classic")) {
     return g;
   }
 
@@ -49,15 +49,20 @@ export function buildAvatarHairGroup(
   }
 
   if (style.hairStyle === "afro") {
-    const puff = new three.Mesh(new three.SphereGeometry(0.45, 16, 12), hairMat);
-    puff.position.set(0, 0.14, -0.06);
+    const tuckedUnderTightHat =
+      style.accessory === "cap" ||
+      style.accessory === "beanie" ||
+      style.accessory === "bandana";
+    const afroScale = tuckedUnderTightHat ? 0.84 : 1.0;
+    const puff = new three.Mesh(new three.SphereGeometry(0.44 * afroScale, 16, 12), hairMat);
+    puff.position.set(0, tuckedUnderTightHat ? 0.08 : 0.14, -0.06);
     g.add(puff);
     for (const [ax, ay, az, r] of [
-      [-0.28, 0.14, -0.02, 0.21],
-      [0.28, 0.14, -0.02, 0.21],
-      [0, 0.34, -0.05, 0.23],
-      [-0.18, 0.28, 0.1, 0.16],
-      [0.18, 0.28, 0.1, 0.16],
+      [-0.28, tuckedUnderTightHat ? 0.05 : 0.14, -0.02, 0.21 * afroScale],
+      [0.28, tuckedUnderTightHat ? 0.05 : 0.14, -0.02, 0.21 * afroScale],
+      [0, tuckedUnderTightHat ? 0.21 : 0.34, -0.05, 0.22 * afroScale],
+      [-0.18, tuckedUnderTightHat ? 0.14 : 0.28, 0.09, 0.15 * afroScale],
+      [0.18, tuckedUnderTightHat ? 0.14 : 0.28, 0.09, 0.15 * afroScale],
     ] as const) {
       const curl = new three.Mesh(new three.SphereGeometry(r, 10, 8), hairMat);
       curl.position.set(ax, ay, az);
@@ -67,7 +72,7 @@ export function buildAvatarHairGroup(
   }
 
   // Base hair dome for classic / long / ponytail / twin-buns / bob / spiky
-  if (!coveredByHat) {
+  if (!hatCoversCrown) {
     const dome = new three.Mesh(
       new three.SphereGeometry(0.344, 18, 13, 0, Math.PI * 2, 0, Math.PI * 0.5),
       hairMat,
@@ -97,7 +102,7 @@ export function buildAvatarHairGroup(
     g.add(tuft);
   }
 
-  if (style.hairStyle === "spiky" && !coveredByHat) {
+  if (style.hairStyle === "spiky" && !hatCoversCrown) {
     const spikeGeo = new three.ConeGeometry(0.085, 0.26, 6);
     for (const [sx, sy, sz, rx, rz] of [
       [0, 0.38, 0.06, 0.28, 0],
@@ -149,15 +154,16 @@ export function buildAvatarHairGroup(
     tail.rotation.x = 0.28;
     g.add(tail);
   } else if (style.hairStyle === "twin-buns") {
-    const bunGeo = new three.SphereGeometry(0.145, 12, 10);
+    const lowBuns = hatCoversCrown || style.accessory === "headphones";
+    const bunGeo = new three.SphereGeometry(lowBuns ? 0.125 : 0.145, 12, 10);
     const ringMat = new three.MeshStandardMaterial({ color: "#FB7185", roughness: 0.5 });
-    const ringGeo = new three.TorusGeometry(0.11, 0.02, 6, 12);
+    const ringGeo = new three.TorusGeometry(lowBuns ? 0.095 : 0.11, 0.02, 6, 12);
     for (const dir of [-1, 1]) {
       const bun = new three.Mesh(bunGeo, hairMat);
-      bun.position.set(dir * 0.31, 0.24, -0.04);
+      bun.position.set(dir * (lowBuns ? 0.3 : 0.31), lowBuns ? 0.06 : 0.24, lowBuns ? -0.1 : -0.04);
       g.add(bun);
       const band = new three.Mesh(ringGeo, ringMat);
-      band.position.set(dir * 0.28, 0.22, -0.04);
+      band.position.set(dir * (lowBuns ? 0.27 : 0.28), lowBuns ? 0.05 : 0.22, lowBuns ? -0.1 : -0.04);
       band.rotation.y = Math.PI * 0.5;
       g.add(band);
     }
@@ -200,15 +206,31 @@ export function buildAvatarHeadFeatures(
 ): THREE.Group {
   const g = new three.Group();
 
-  // 1. Hair + Hat Accessory (layered cleanly!)
+  // 1. Hair + Hat Accessory (layered cleanly without afro/hat clipping!)
   g.add(buildAvatarHairGroup(three, style));
   if (style.accessory !== "none") {
-    const acc = buildAvatarAccessory(three, style.accessory, true);
-    g.add(acc);
+    // Avoid doubling specs when eyewear is explicitly active
+    if (!(style.accessory === "glasses" && style.eyewear !== "none")) {
+      const acc = buildAvatarAccessory(three, style.accessory, true);
+      if (style.hairStyle === "afro") {
+        if (
+          style.accessory === "crown" ||
+          style.accessory === "sprout" ||
+          style.accessory === "ribbon" ||
+          style.accessory === "sunhat"
+        ) {
+          acc.position.y += 0.16;
+        } else if (style.accessory === "headphones") {
+          acc.scale.set(1.18, 1.14, 1.14);
+          acc.position.y += 0.04;
+        }
+      }
+      g.add(acc);
+    }
   }
 
   // 2. Layered Eyewear (separate from hat!)
-  if (style.eyewear !== "none" && style.accessory !== "glasses") {
+  if (style.eyewear !== "none") {
     const isShades = style.eyewear === "shades";
     const frameMat = new three.MeshStandardMaterial({
       color: isShades ? "#0F172A" : "#292524",
@@ -244,10 +266,11 @@ export function buildAvatarHeadFeatures(
     jaw.position.set(0, -0.26, 0.19);
     jaw.rotation.x = -0.32;
     g.add(jaw);
-    // Subtle cleft detail for unmistakable Gigachad / Mahaba Baba silhouette!
+    // Skin-adaptive cleft shade so it reads cleanly from Porcelain to Deep Ebony!
+    const cleftCol = skinMat.color.clone().multiplyScalar(0.58);
     const cleft = new three.Mesh(
       new three.BoxGeometry(0.014, 0.055, 0.02),
-      new three.MeshStandardMaterial({ color: "#1E1B18", transparent: true, opacity: 0.22 }),
+      new three.MeshStandardMaterial({ color: cleftCol, roughness: 0.78 }),
     );
     cleft.position.set(0, -0.33, 0.285);
     g.add(cleft);
@@ -260,7 +283,20 @@ export function buildAvatarHeadFeatures(
     g.add(jaw);
   }
 
-  // 4. Gender Presentation Details (Feminine winged lashes + lipstick / Masculine goatee)
+  // 4. Gender Presentation Details (chin-aligned feminine lashes/lips & masculine goatee)
+  const chinOffX =
+    style.chinStyle === "crooked-left"
+      ? -0.035
+      : style.chinStyle === "crooked-right"
+        ? 0.035
+        : 0;
+  const chinRotZ =
+    style.chinStyle === "crooked-left"
+      ? 0.28
+      : style.chinStyle === "crooked-right"
+        ? -0.28
+        : 0;
+
   if (style.genderStyle === "feminine") {
     const lashMat = new three.MeshStandardMaterial({ color: "#1E1B18", roughness: 0.4 });
     const lashGeo = new three.BoxGeometry(0.055, 0.016, 0.018);
@@ -276,17 +312,29 @@ export function buildAvatarHeadFeatures(
       g.add(lash2);
     }
     const lips = new three.Mesh(
-      new three.SphereGeometry(0.036, 8, 6),
-      new three.MeshStandardMaterial({ color: "#FB7185", roughness: 0.45 }),
+      new three.SphereGeometry(0.034, 8, 6),
+      new three.MeshStandardMaterial({ color: "#F43F5E", roughness: 0.42 }),
     );
-    lips.scale.set(1.35, 0.52, 0.42);
-    lips.position.set(0, -0.102, 0.312);
+    lips.name = "avatar-fem-lips";
+    lips.scale.set(1.32, 0.48, 0.38);
+    lips.position.set(chinOffX, -0.102, 0.308);
+    lips.rotation.z = chinRotZ;
     g.add(lips);
   } else if (style.genderStyle === "masculine") {
     const beardMat = new three.MeshStandardMaterial({ color: style.hairColor, roughness: 0.85 });
     const goatee = new three.Mesh(new three.SphereGeometry(0.055, 8, 6), beardMat);
-    goatee.scale.set(1.25, 0.72, 0.45);
-    goatee.position.set(0, -0.155, 0.295);
+    if (style.chinStyle === "long") {
+      goatee.scale.set(1.22, 1.05, 0.48);
+      goatee.position.set(0, -0.23, 0.268);
+    } else if (style.chinStyle === "crooked-left" || style.chinStyle === "crooked-right") {
+      const dir = style.chinStyle === "crooked-left" ? -1 : 1;
+      goatee.scale.set(1.25, 0.72, 0.45);
+      goatee.position.set(dir * 0.082, -0.185, 0.275);
+      goatee.rotation.z = dir * 0.3;
+    } else {
+      goatee.scale.set(1.25, 0.72, 0.45);
+      goatee.position.set(0, -0.155, 0.295);
+    }
     g.add(goatee);
   }
 
@@ -319,8 +367,20 @@ export function buildAvatarBodyFeatures(
       new three.CylinderGeometry(0.275, 0.38, 0.27, 16),
       pantsMat,
     );
+    skirt.name = "avatar-dress-skirt";
     skirt.position.set(0, 0.29, 0);
     g.add(skirt);
+  } else if (style.outfitStyle === "polo") {
+    const trimMat = new three.MeshStandardMaterial({ color: "#F8FAFC", roughness: 0.65 });
+    for (const dir of [-1, 1]) {
+      const lapel = new three.Mesh(new three.BoxGeometry(0.09, 0.05, 0.035), trimMat);
+      lapel.position.set(dir * 0.075, 0.805, 0.17);
+      lapel.rotation.set(0.22, dir * -0.32, dir * -0.25);
+      g.add(lapel);
+    }
+    const placket = new three.Mesh(new three.BoxGeometry(0.048, 0.14, 0.025), trimMat);
+    placket.position.set(0, 0.73, 0.215);
+    g.add(placket);
   } else if (style.outfitStyle === "hoodie") {
     const hood = new three.Mesh(new three.TorusGeometry(0.22, 0.075, 8, 16), shirtMat);
     hood.rotation.x = Math.PI * 0.45;
@@ -340,98 +400,4 @@ export function buildAvatarBodyFeatures(
   }
 
   return g;
-}
-
-/**
- * Builds an articulated 3D rolling wheelchair (frame, padded seat/backrest, armrests,
- * footrests, front casters, and spinning spoked rear drive wheels with chrome push-rims).
- */
-export function buildWheelchairRig(three: typeof THREE): BuiltWheelchairRig {
-  const group = new three.Group();
-  const chromeMat = new three.MeshStandardMaterial({
-    color: "#CBD5E1",
-    metalness: 0.78,
-    roughness: 0.22,
-  });
-  const frameMat = new three.MeshStandardMaterial({
-    color: "#1E293B",
-    metalness: 0.45,
-    roughness: 0.35,
-  });
-  const seatMat = new three.MeshStandardMaterial({ color: "#0F172A", roughness: 0.82 });
-  const tireMat = new three.MeshStandardMaterial({ color: "#18181B", roughness: 0.9 });
-  const accentMat = new three.MeshStandardMaterial({ color: "#2563EB", roughness: 0.4 });
-
-  // Seat cushion & upright backrest
-  const seat = new three.Mesh(new three.BoxGeometry(0.56, 0.07, 0.5), seatMat);
-  seat.position.set(0, 0.42, 0.02);
-  group.add(seat);
-
-  const back = new three.Mesh(new three.BoxGeometry(0.54, 0.48, 0.06), seatMat);
-  back.position.set(0, 0.68, -0.22);
-  back.rotation.x = -0.1;
-  group.add(back);
-
-  // Side frame rails, armrests, push handles & footrests
-  for (const dir of [-1, 1]) {
-    const post = new three.Mesh(new three.CylinderGeometry(0.02, 0.02, 0.62, 8), frameMat);
-    post.position.set(dir * 0.27, 0.66, -0.23);
-    group.add(post);
-
-    const handle = new three.Mesh(new three.CylinderGeometry(0.024, 0.024, 0.14, 8), accentMat);
-    handle.rotation.x = Math.PI * 0.5;
-    handle.position.set(dir * 0.27, 0.95, -0.31);
-    group.add(handle);
-
-    const arm = new three.Mesh(new three.BoxGeometry(0.055, 0.045, 0.42), seatMat);
-    arm.position.set(dir * 0.29, 0.64, -0.02);
-    group.add(arm);
-
-    const legRail = new three.Mesh(new three.CylinderGeometry(0.018, 0.018, 0.36, 7), chromeMat);
-    legRail.position.set(dir * 0.24, 0.28, 0.28);
-    legRail.rotation.x = 0.25;
-    group.add(legRail);
-
-    const footPad = new three.Mesh(new three.BoxGeometry(0.14, 0.025, 0.14), frameMat);
-    footPad.position.set(dir * 0.16, 0.12, 0.36);
-    group.add(footPad);
-  }
-
-  // Spinning spoked large rear drive wheels
-  function makeBigWheel(xOffset: number): THREE.Group {
-    const wg = new three.Group();
-    wg.position.set(xOffset, 0.34, -0.06);
-    const tire = new three.Mesh(new three.TorusGeometry(0.32, 0.032, 8, 22), tireMat);
-    tire.rotation.y = Math.PI * 0.5;
-    wg.add(tire);
-    const pushRim = new three.Mesh(new three.TorusGeometry(0.25, 0.014, 6, 18), chromeMat);
-    pushRim.rotation.y = Math.PI * 0.5;
-    pushRim.position.x = xOffset < 0 ? -0.03 : 0.03;
-    wg.add(pushRim);
-    const hub = new three.Mesh(new three.CylinderGeometry(0.045, 0.045, 0.05, 10), accentMat);
-    hub.rotation.z = Math.PI * 0.5;
-    wg.add(hub);
-    const spokeGeo = new three.CylinderGeometry(0.008, 0.008, 0.6, 5);
-    for (let s = 0; s < 4; s += 1) {
-      const spoke = new three.Mesh(spokeGeo, chromeMat);
-      spoke.rotation.x = (s * Math.PI) / 4;
-      wg.add(spoke);
-    }
-    return wg;
-  }
-
-  const leftWheel = makeBigWheel(-0.35);
-  const rightWheel = makeBigWheel(0.35);
-  group.add(leftWheel, rightWheel);
-
-  // Small front caster wheels
-  const casterGeo = new three.CylinderGeometry(0.085, 0.085, 0.038, 12);
-  casterGeo.rotateZ(Math.PI * 0.5);
-  const leftCaster = new three.Mesh(casterGeo, tireMat);
-  leftCaster.position.set(-0.24, 0.085, 0.28);
-  const rightCaster = new three.Mesh(casterGeo, tireMat);
-  rightCaster.position.set(0.24, 0.085, 0.28);
-  group.add(leftCaster, rightCaster);
-
-  return { group, leftWheel, rightWheel, leftCaster, rightCaster };
 }

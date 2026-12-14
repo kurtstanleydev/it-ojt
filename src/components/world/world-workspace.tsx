@@ -167,6 +167,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
     activePanel,
     activeShop,
     activeMinigame: activeGymMinigame !== null || activeBoxing || activeBasketball,
+    isRidingVehicle: activeVehicle !== null,
     drawerOpenRef,
     storeOverlayRef,
     chatInputRef,
@@ -180,7 +181,8 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
     onFocusComplete: handleFocusComplete,
   });
 
-  const { enterShopWithTransition, exitShopWithTransition } = session;
+  const { enterShopWithTransition, exitShopWithTransition, handleEngineFpsSample } = session;
+  const onFpsSample = useCallback((fps: number) => handleEngineFpsSample(fps, setFpsReadout), [handleEngineFpsSample]);
 
   const handleRequestExitShop = useCallback(() => {
     setActivePanel(null);
@@ -323,14 +325,14 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
           : "relative h-[calc(100dvh-9.2rem)] min-h-[460px] w-full overflow-hidden rounded-xl border border-border bg-surface md:h-[calc(100dvh-2.25rem)]"
       }
     >
-      {viewport.showRotateHint ? (
+      {viewport.showRotateHint || session.autoDowngradeNotice ? (
         <div className="pointer-events-none absolute top-14 right-3 left-3 z-40 flex justify-center">
           <button
             type="button"
-            onClick={viewport.dismissRotateHint}
+            onClick={session.autoDowngradeNotice ? session.dismissAutoDowngradeNotice : viewport.dismissRotateHint}
             className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-primary/40 bg-surface/96 px-3.5 py-1.5 font-mono text-[11px] font-semibold text-foreground shadow-[var(--shadow-popover)]"
           >
-            <span>Rotate device sideways for full landscape view</span>
+            <span>{session.autoDowngradeNotice ?? "Rotate device sideways for full landscape view"}</span>
             <span className="text-muted-foreground">×</span>
           </button>
         </div>
@@ -342,7 +344,8 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         isModalOpen={anyOverlayOpen} isOnboarding={onboarding.open} skyMood={skyMood} cameraMode={cameraMode}
         renderSettings={session.renderSettings} isDarkUi={isDarkUi} selfStyle={session.selfStyle}
         remoteAvatarsRef={realtime.remoteAvatarsRef} initialSpawn={initialSpawn}
-        onFpsSample={setFpsReadout} onShopInteriorChange={setActiveShop}
+        graphicsReady={session.graphicsReady} detectedGraphics={session.detectedGraphics}
+        onFpsSample={onFpsSample} onShopInteriorChange={setActiveShop}
         onRequestExitShop={handleRequestExitShop} onStartGymMinigame={setActiveGymMinigame}
         onStoreStationAction={storeExp.handleStationAction}
         onInteriorSeatChange={storeExp.handleInteriorSeatChange}
@@ -397,7 +400,9 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         hasUnreadActivity={hasUnreadActivity} clockText={session.clockText}
         focusSecondsLeft={session.focusSecondsLeft} skyMood={skyMood} cameraMode={cameraMode}
         soundscape={soundscape} selfStyle={session.selfStyle}
-        renderSettings={session.renderSettings} activity={activity}
+        renderSettings={session.renderSettings} detectedGraphics={session.detectedGraphics}
+        isFullView={viewport.isFullView} isLandscapeMode={viewport.isLandscapeMode}
+        isCompactLandscape={viewport.isCompactLandscape} activity={activity}
         onChangeMenuTab={handleChangeMenuTab} onSelectSkyMood={setSkyMood}
         onSelectCamera={setCameraMode} onSelectSoundscape={setSoundscape}
         onZoom={(delta) => canvasHandleRef.current?.zoomBy(delta)}
@@ -406,6 +411,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onVirtualMove={(dx, dy) => canvasHandleRef.current?.setVirtualMove(dx, dy)}
         onTriggerNearby={() => canvasHandleRef.current?.triggerNearbyInteract()}
         onChangeStyle={actions.handleChangeStyle} onChangeRenderSettings={session.saveRenderSettings}
+        onToggleFullView={viewport.toggleFullView} onToggleLandscapeView={viewport.toggleLandscapeView}
         onWalkToDesk={handleWalkToDesk} onWalkToZone={handleWalkToZone} onWalkToPoint={handleWalkToPoint}
         onOpenPanel={setActivePanel} onToggleFocusTimer={actions.handleToggleFocusTimer}
         onSnapPostcard={() => canvasHandleRef.current?.capturePostcard(initialData.workspaceName)}
@@ -422,8 +428,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
 
       {activeVehicle && !activeShop && !anyOverlayOpen ? (
         <WorldVehicleHud
-          vehicle={activeVehicle}
-          cameraMode={cameraMode}
+          vehicle={activeVehicle} cameraMode={cameraMode} isCompactLandscape={viewport.isCompactLandscape}
           onSelectJeepStop={(dest) => canvasHandleRef.current?.setJeepneyDestination(dest)}
           onHonk={() => canvasHandleRef.current?.honkVehicle()}
           onDismount={() => canvasHandleRef.current?.dismountVehicle()}
@@ -437,7 +442,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         />
       ) : null}
 
-      {!activeGymMinigame && !activeBoxing && !activeBasketball && !storeExp.isPhotoOpMode && !(activeVehicle?.kind === "motorcycle" && cameraMode === "first-person") ? (
+      {!activeGymMinigame && !activeBoxing && !activeBasketball && !storeExp.isPhotoOpMode && !(activeVehicle?.kind === "motorcycle" && (cameraMode === "first-person" || viewport.isCompactLandscape)) ? (
         <div className={activeVehicle?.kind === "motorcycle" ? "hidden md:block" : undefined}>
           <WorldFloatingBottomHud
             chatDraft={chatDraft} chatInputRef={chatInputRef} isSitting={isSitting}
@@ -449,15 +454,12 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
 
       {onboarding.open ? (
         <WorldOnboardingOverlay
-          workspaceName={initialData.workspaceName}
-          currentUserId={currentUser.id}
-          desks={desks}
-          memberById={memberById}
-          selectedDeskIndex={onboarding.selectedDeskIndex}
-          selfStyle={session.selfStyle}
-          isFirstVisit={onboarding.isFirstVisit}
-          onSelectDesk={onboarding.selectDesk}
-          onChangeStyle={actions.handleChangeStyle}
+          workspaceName={initialData.workspaceName} currentUserId={currentUser.id}
+          desks={desks} memberById={memberById} selectedDeskIndex={onboarding.selectedDeskIndex}
+          selfStyle={session.selfStyle} renderSettings={session.renderSettings}
+          detectedGraphics={session.detectedGraphics} isCompactLandscape={viewport.isCompactLandscape}
+          isFirstVisit={onboarding.isFirstVisit} onSelectDesk={onboarding.selectDesk}
+          onChangeStyle={actions.handleChangeStyle} onChangeRenderSettings={session.saveRenderSettings}
           onComplete={onboarding.complete}
         />
       ) : null}
@@ -469,13 +471,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         notifications={notifications} onlineCount={realtime.onlineCount} coffeeCups={coffeeCups}
         wishCount={wishCount} soundscape={soundscape} onToggleSit={handleToggleSit}
         onSitCampfire={() => canvasHandleRef.current?.sitAtCampfire()}
-        onToastMarshmallow={() => {
-          setActivePanel(null);
-          canvasHandleRef.current?.playItemShowcase("marshmallow", "present");
-          canvasHandleRef.current?.say("Toasting marshmallows!");
-          realtime.broadcastEmote("cheer");
-          realtime.broadcastChat("Toasting marshmallows!");
-        }}
+        onToastMarshmallow={() => { setActivePanel(null); canvasHandleRef.current?.playItemShowcase("marshmallow", "present"); canvasHandleRef.current?.say("Toasting marshmallows!"); realtime.broadcastEmote("cheer"); realtime.broadcastChat("Toasting marshmallows!"); }}
         onEnableCampfireAudio={() => setSoundscape("campfire")}
         onTossCoin={actions.handleTossCoin} onShuttleRide={actions.handleShuttleRide}
         onMountBike={actions.handleMountBike} onShopAction={actions.handleShopAction}

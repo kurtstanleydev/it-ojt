@@ -17,11 +17,12 @@ export type WorldSkyMood = "live" | "dawn" | "day" | "uwian" | "night";
 export type ResolvedSkyPhase = Exclude<WorldSkyMood, "live">;
 export type WorldCameraMode = "orbit" | "follow" | "close" | "first-person";
 export type WorldFpsCap = 30 | 60 | 120;
-export type WorldGraphicsQuality = "eco" | "balanced" | "high";
+export type WorldGraphicsQuality = "potato" | "eco" | "balanced" | "high";
 export interface WorldRenderSettings {
   fpsCap: WorldFpsCap;
   quality: WorldGraphicsQuality;
   showFps: boolean;
+  autoQuality?: boolean;
 }
 export type WorldShiftStatus = "clocked_in" | "completed" | "offline";
 export type WorldSoundscape = "off" | "rain" | "campfire" | "lofi";

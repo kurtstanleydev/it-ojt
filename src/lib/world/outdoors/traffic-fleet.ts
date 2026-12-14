@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import {
   sampleRoadLoop,
   type PrecomputedRoadLoop,
@@ -10,6 +11,36 @@ import {
   generateRandomMotorcycleFleet,
   type BuiltMotorcycle,
 } from "@/lib/world/outdoors/street-motorcycles";
+import type { WorldGraphicsQuality, WorldZoneId } from "@/lib/world/types";
+
+export interface RoamingMotoColliderSnapshot {
+  readonly id: string;
+  readonly wx: number;
+  readonly wy: number;
+  readonly yaw: number;
+  readonly isKamote: boolean;
+}
+
+export interface RoamingJeepRig {
+  readonly group: THREE.Group;
+  readonly bodyPivot: THREE.Group;
+  readonly wheels: readonly THREE.Group[];
+  readonly headlightMat: THREE.MeshStandardMaterial;
+  readonly taillightMat: THREE.MeshStandardMaterial;
+}
+
+export interface JeepneyLiveState {
+  readonly x3d: number;
+  readonly z3d: number;
+  readonly wx: number;
+  readonly wy: number;
+  readonly yaw: number;
+  readonly moving: boolean;
+  readonly carryingPlayer: boolean;
+  readonly destinationId: WorldZoneId | "cruise" | null;
+  readonly destinationLabel: string | null;
+  readonly distanceRemainingM: number;
+}
 
 export interface RoamingMotoAgent {
   readonly id: string;
@@ -142,5 +173,18 @@ export function syncRoamingMotoPose(
     const spin = dt * speed * 3.8;
     m.rig.frontWheel.rotation.x += spin;
     m.rig.rearWheel.rotation.x += spin;
+  }
+}
+
+/** Shows/hides roaming AI traffic bikes cleanly across Potato, Eco, Balanced, and High tiers. */
+export function syncRoamingMotoVisibility(
+  motos: readonly RoamingMotoAgent[],
+  quality: WorldGraphicsQuality,
+): void {
+  const potato = isPotatoQuality(quality);
+  const low = isLowQuality(quality);
+  for (let i = 0; i < motos.length; i += 1) {
+    const m = motos[i]!;
+    m.rig.group.visible = !potato && !(m.highOnly && low);
   }
 }

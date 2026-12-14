@@ -187,10 +187,10 @@ export function WorldFloatingTopHud({
           onClick={onCycleSkyMood}
           title={`Sky: ${SKY_LABELS[skyMood]}`}
           aria-label={`Sky mode: ${SKY_LABELS[skyMood]}`}
-          className="inline-flex h-7 items-center gap-1 rounded-full px-2 font-mono text-[10.5px] font-medium text-foreground transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="hidden h-7 items-center gap-1 rounded-full px-2 font-mono text-[10.5px] font-medium text-foreground transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 sm:inline-flex [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <SkyIcon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-          <span className="hidden sm:inline">{SKY_LABELS[skyMood]}</span>
+          <span>{SKY_LABELS[skyMood]}</span>
         </button>
 
         <button
@@ -219,7 +219,7 @@ export function WorldFloatingTopHud({
           title={`Sound: ${SOUNDSCAPE_LABELS[soundscape]}`}
           aria-label={`Soundscape: ${SOUNDSCAPE_LABELS[soundscape]}`}
           className={cn(
-            "inline-flex h-7 w-7 items-center justify-center rounded-full transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "hidden h-7 w-7 items-center justify-center rounded-full transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] motion-reduce:active:scale-100 sm:inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             soundscape !== "off"
               ? "bg-primary/15 text-primary"
               : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
@@ -333,7 +333,7 @@ export function WorldFloatingBottomHud({
   }
 
   return (
-    <div className="pointer-events-none absolute right-2.5 bottom-3 left-2.5 z-20 flex flex-col items-center gap-1.5">
+    <div className="pointer-events-none absolute right-2.5 bottom-[max(0.65rem,env(safe-area-inset-bottom))] left-2.5 z-20 flex flex-col items-center gap-1.5">
       {/* Pop-up Emote Tray (null when closed; lifted cleanly above mobile thumbstick) */}
       {emotesOpen ? (
         <div className="pointer-events-auto relative z-30 mb-8 flex items-center gap-1 rounded-full border border-border/90 bg-surface/96 p-1 shadow-[var(--shadow-popover)] md:mb-0">

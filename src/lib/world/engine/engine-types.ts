@@ -365,6 +365,7 @@ export interface EngineContext {
   rafId: number;
   prevMs: number;
   lastClockSyncMs: number;
+  frameCounter: number;
   fpsFrameCount: number;
   fpsWindowStartMs: number;
   lastRenderMs: number;
