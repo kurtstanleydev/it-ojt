@@ -36,6 +36,14 @@ interface WorldSevenCliqqKioskProps {
   onClose: () => void;
 }
 
+const CLIQQ_STEP_LABELS: ReadonlyArray<{ id: CliqqStep; num: number; label: string }> = [
+  { id: "home", num: 1, label: "Service" },
+  { id: "provider", num: 2, label: "Provider" },
+  { id: "input", num: 3, label: "Details" },
+  { id: "confirm", num: 4, label: "Confirm" },
+  { id: "slip", num: 5, label: "Slip" },
+];
+
 export function WorldSevenCliqqKiosk({
   session,
   onAddBasket,
@@ -97,19 +105,25 @@ export function WorldSevenCliqqKiosk({
         <div className="bg-[#EE2526]" />
       </div>
 
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-surface px-4 py-2.5">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-[#0C1915] px-4 py-2.5 text-white">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="inline-flex h-7 items-center rounded-md bg-[#008163] px-2 font-mono text-xs font-black tracking-tight text-white">
+          <span className="inline-flex h-7 items-center rounded-md bg-[#008163] px-2.5 font-mono text-xs font-black tracking-tight text-white shadow-xs">
             CLiQQ
           </span>
           <div className="min-w-0">
-            <h2 className="truncate text-sm font-bold text-foreground">
-              Seven Evelyn Self-Service Kiosk
-            </h2>
-            <p className="font-mono text-[10px] text-muted-foreground">
+            <div className="flex items-center gap-1.5">
+              <h2 className="truncate text-sm font-extrabold text-white">
+                Seven Evelyn Kiosk
+              </h2>
+              <span className="hidden rounded bg-[#F48120] px-1.5 py-0.5 font-mono text-[9px] font-black text-white sm:inline">
+                7-REWARDS
+              </span>
+            </div>
+            <p className="font-mono text-[10px] text-emerald-300/90">
+              BRANCH #0486 ·{" "}
               {step === "home"
-                ? "Select a service to print a payment barcode"
-                : `${service}${provider ? ` / ${provider.name}` : ""}`}
+                ? "TAP A SERVICE TO PRINT BARCODE"
+                : `${service.toUpperCase()}${provider ? ` / ${provider.name.toUpperCase()}` : ""}`}
             </p>
           </div>
         </div>
@@ -120,25 +134,62 @@ export function WorldSevenCliqqKiosk({
               type="button"
               onClick={() => setStep("home")}
               aria-label="CLiQQ Home"
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-canvas px-2.5 font-mono text-[11px] font-semibold text-foreground active:scale-[0.95]"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/15 bg-white/10 px-2.5 font-mono text-[11px] font-semibold text-white active:scale-[0.95] hover:bg-white/15"
             >
-              <Home className="h-3.5 w-3.5 text-[#008163]" aria-hidden="true" />
+              <Home className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
               <span className="hidden sm:inline">Home</span>
             </button>
           ) : null}
-          <span className="rounded-full bg-subtle px-2.5 py-1 font-mono text-[10.5px] font-bold tabular-nums">
+          <span className="rounded-full bg-white/10 px-2.5 py-1 font-mono text-[10.5px] font-bold text-amber-300 tabular-nums">
             ₱{session.walletBalance.toLocaleString()}
           </span>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close CLiQQ Kiosk"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-subtle hover:text-foreground"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-300 hover:bg-white/10 hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
       </header>
+
+      {/* Authentic 5-Step CLiQQ Kiosk Progress Ribbon */}
+      <div className="grid shrink-0 grid-cols-5 border-b border-border bg-subtle/60 px-3 py-1.5 font-mono text-[9.5px]">
+        {CLIQQ_STEP_LABELS.map((s) => {
+          const curIdx = CLIQQ_STEP_LABELS.findIndex((x) => x.id === step);
+          const itemIdx = s.num - 1;
+          const active = itemIdx === curIdx;
+          const done = itemIdx < curIdx;
+          return (
+            <div
+              key={s.id}
+              className={cn(
+                "flex items-center justify-center gap-1 font-bold",
+                active
+                  ? "text-[#008163]"
+                  : done
+                    ? "text-foreground/75"
+                    : "text-muted-foreground/55",
+              )}
+            >
+              <span
+                className={cn(
+                  "flex h-4 w-4 items-center justify-center rounded-full text-[8.5px]",
+                  active
+                    ? "bg-[#008163] text-white"
+                    : done
+                      ? "bg-[#F48120] text-white"
+                      : "bg-border text-muted-foreground",
+                )}
+              >
+                {s.num}
+              </span>
+              <span className="hidden sm:inline">{s.label}</span>
+            </div>
+          );
+        })}
+      </div>
 
       {step === "home" ? (
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">

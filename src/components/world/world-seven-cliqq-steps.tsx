@@ -8,6 +8,7 @@ import {
   Printer,
   ShoppingBasket,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 import type {
   CliqqProvider,
   PrintedSlipMeta,
@@ -232,49 +233,70 @@ export function CliqqSlipView({
   onNewSlip: () => void;
   onWalkToCounter: () => void;
 }) {
+  const [printing, setPrinting] = useState(true);
+
+  useEffect(() => {
+    const id = window.setTimeout(() => setPrinting(false), 420);
+    return () => window.clearTimeout(id);
+  }, [refCode]);
+
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-between overflow-y-auto bg-subtle/40 p-4 sm:p-5">
-      <div className="w-full max-w-sm rounded-2xl border border-border bg-white p-5 text-zinc-900 shadow-md">
-        <div className="text-center">
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
-            <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-            BARCODE SLIP PRINTED
-          </span>
-          <p className="mt-2 font-mono text-xs font-black tracking-widest text-zinc-800">
-            7-ELEVEN · CLiQQ KIOSK
-          </p>
+      {/* Hardware Thermal Printer Slot Housing */}
+      <div className="w-full max-w-sm">
+        <div className="mx-auto flex h-5 w-4/5 items-center justify-center rounded-t-lg border border-b-0 border-zinc-700 bg-zinc-900 px-3">
+          <span className="h-1.5 w-full rounded-full bg-black" />
         </div>
-
-        <div className="mt-3 space-y-1.5 border-y border-dashed border-zinc-300 py-3 font-mono text-[11px]">
-          <div className="flex justify-between">
-            <span className="text-zinc-500">REF NO.</span>
-            <span className="font-bold">{refCode}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-zinc-500">SERVICE</span>
-            <span className="font-bold">{printedMeta.service}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-zinc-500">PROVIDER</span>
-            <span className="font-bold">{printedMeta.providerName}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-zinc-500">ACCOUNT</span>
-            <span className="font-bold tabular-nums">{printedMeta.account}</span>
-          </div>
-          <div className="flex justify-between pt-1.5 text-sm font-black text-[#EE2526]">
-            <span>PAY AT COUNTER</span>
-            <span className="tabular-nums">
-              ₱{printedMeta.amount.toLocaleString()}
+        <div
+          className={cn(
+            "rounded-b-2xl border border-border bg-white p-5 text-zinc-900 shadow-md transition-[transform,opacity] duration-300 ease-[var(--ease-out)]",
+            printing ? "-translate-y-4 opacity-50" : "translate-y-0 opacity-100",
+          )}
+        >
+          <div className="text-center">
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
+              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+              {printing ? "PRINTING THERMAL SLIP..." : "BARCODE SLIP PRINTED"}
             </span>
+            <p className="mt-2 font-mono text-xs font-black tracking-widest text-zinc-800">
+              7-ELEVEN · CLiQQ KIOSK
+            </p>
+            <p className="font-mono text-[9.5px] text-zinc-500">
+              STORE #0486 · OJT ISLAND BRANCH
+            </p>
           </div>
-        </div>
 
-        <div className="mt-3 flex flex-col items-center">
-          <StoreBarcodeGraphic code={refCode} />
-          <p className="mt-1 font-mono text-[10px] text-zinc-500">
-            Valid for 2 hours · Present slip to cashier
-          </p>
+          <div className="mt-3 space-y-1.5 border-y border-dashed border-zinc-300 py-3 font-mono text-[11px]">
+            <div className="flex justify-between">
+              <span className="text-zinc-500">REF NO.</span>
+              <span className="font-bold">{refCode}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-zinc-500">SERVICE</span>
+              <span className="font-bold">{printedMeta.service}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-zinc-500">PROVIDER</span>
+              <span className="font-bold">{printedMeta.providerName}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-zinc-500">ACCOUNT</span>
+              <span className="font-bold tabular-nums">{printedMeta.account}</span>
+            </div>
+            <div className="flex justify-between pt-1.5 text-sm font-black text-[#EE2526]">
+              <span>PAY AT COUNTER</span>
+              <span className="tabular-nums">
+                ₱{printedMeta.amount.toLocaleString()}
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-col items-center">
+            <StoreBarcodeGraphic code={refCode} />
+            <p className="mt-1 font-mono text-[10px] text-zinc-500">
+              Valid for 24 hours · Present slip to Kuya Jun
+            </p>
+          </div>
         </div>
       </div>
 

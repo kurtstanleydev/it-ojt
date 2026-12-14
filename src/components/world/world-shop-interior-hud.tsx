@@ -1,11 +1,16 @@
 "use client";
 
 import { ArrowLeft, Coffee, Dumbbell, Store, UtensilsCrossed } from "lucide-react";
+import {
+  WorldShopTransition,
+  type ShopTransitionTarget,
+} from "@/components/world/world-shop-transition";
 import type { WorldShopInteriorInfo } from "@/lib/world/types";
 
 interface WorldShopInteriorHudProps {
   activeShop: WorldShopInteriorInfo | null;
   transitionPhase: "idle" | "closing" | "opening";
+  transitionTarget: ShopTransitionTarget;
   transitionLabel: string;
   onOpenCounter: () => void;
   onExitShop: () => void;
@@ -14,6 +19,7 @@ interface WorldShopInteriorHudProps {
 export function WorldShopInteriorHud({
   activeShop,
   transitionPhase,
+  transitionTarget,
   transitionLabel,
   onOpenCounter,
   onExitShop,
@@ -63,26 +69,11 @@ export function WorldShopInteriorHud({
         </div>
       ) : null}
 
-      {/* Animal Crossing Circular Iris Wipe Doorway Curtain (unmounts cleanly when idle!) */}
-      {transitionPhase !== "idle" ? (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center overflow-hidden"
-        >
-          <div
-            className={`world-iris-circle flex h-[160vmax] w-[160vmax] items-center justify-center rounded-full bg-foreground ${
-              transitionPhase === "closing"
-                ? "scale-100 opacity-100"
-                : "scale-0 opacity-0"
-            }`}
-          />
-          {transitionPhase === "closing" && transitionLabel ? (
-            <span className="absolute rounded-full bg-surface px-3.5 py-1.5 font-mono text-xs font-semibold text-foreground shadow-[var(--shadow-popover)]">
-              {transitionLabel}
-            </span>
-          ) : null}
-        </div>
-      ) : null}
+      <WorldShopTransition
+        phase={transitionPhase}
+        targetId={transitionTarget}
+        label={transitionLabel}
+      />
     </>
   );
 }

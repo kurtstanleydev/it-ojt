@@ -77,6 +77,7 @@ import {
   OFFICE_TOP,
   OUTDOOR_WORLD_BOUNDS,
   pickOjtFortune,
+  POSTE_COORDS,
   resolveAvatarMovement,
   resolveInteriorMovement,
   SEVEN_EVELYN_INTERIOR_BOUNDS,
@@ -97,6 +98,12 @@ import {
 import { WorldPathfinder } from "@/lib/world/pathfinding";
 import { getSkyPalette, resolveSkyPhaseFromHour } from "@/lib/world/sky";
 import { getRimLightParams } from "@/lib/world/three-graphics";
+import { generateRandomMotorcycleFleet } from "@/lib/world/outdoors/street-motorcycles";
+import {
+  buildRoadLoopPath,
+  sampleRoadLoop,
+  TOWN_ROAD_LOOP,
+} from "@/lib/world/outdoors/vehicle-traffic";
 import { from3dX, from3dZ, to3dX, to3dZ } from "@/lib/world/three-room";
 import type { WorldMemberSnapshot } from "@/lib/world/types";
 
@@ -960,5 +967,58 @@ describe("world Manila sky phases", () => {
       const end = iPath[iPath.length - 1]!;
       expect(Math.hypot(end.x - st.interactX, end.y - st.interactZ)).toBeLessThan(0.1);
     }
+  });
+
+  it("validates roaming Bayan jeepney road loop, Meralco utility postes, and randomized PH motorcycle fleet", () => {
+    const desks = buildDeskSlots([makeMember("u1", 120)]);
+    const grid = buildWorldHitboxGrid(desks);
+
+    // 1. All 12 Meralco utility poles ("poste") have solid 1:1 colliders & keep every zone interactPoint clear
+    expect(POSTE_COORDS).toHaveLength(12);
+    for (const p of POSTE_COORDS) {
+      expect(grid.overlapsCircle(p.x, p.y, 4), `Poste (${p.x},${p.y}) missing collider`).toBe(true);
+    }
+    for (const zone of WORLD_ZONES) {
+      expect(
+        grid.overlapsCircle(zone.interactPoint.x, zone.interactPoint.y, AVATAR_RADIUS),
+        `Poste overlaps zone ${zone.id} interactPoint`,
+      ).toBe(false);
+    }
+
+    // 2. Bayan Jeepney & Motorcycle closed road loop stays cleanly inside world bounds & avoids obstacles
+    const loop = buildRoadLoopPath(TOWN_ROAD_LOOP);
+    expect(loop.totalLength).toBeGreaterThan(150);
+    const sample = { x: 0, z: 0, yaw: 0, turnRate: 0, segmentIndex: 0 };
+    for (let i = 0; i < 64; i += 1) {
+      sampleRoadLoop(loop, (loop.totalLength * i) / 64, sample);
+      const wx = from3dX(sample.x);
+      const wy = from3dZ(sample.z);
+      expect(wx).toBeGreaterThan(OUTDOOR_WORLD_BOUNDS.minX);
+      expect(wx).toBeLessThan(OUTDOOR_WORLD_BOUNDS.maxX);
+      expect(wy).toBeGreaterThan(OUTDOOR_WORLD_BOUNDS.minY);
+      expect(wy).toBeLessThan(OUTDOOR_WORLD_BOUNDS.maxY);
+      // Never clips into Wishing Pond or Campfire Meadow
+      expect(Math.hypot(wx - WISHING_POND_POS.x, wy - WISHING_POND_POS.y)).toBeGreaterThan(100);
+      expect(Math.hypot(wx - 1300, wy - 1460)).toBeGreaterThan(100);
+    }
+
+    // 3. Randomized Philippine motorcycle fleet spans all 5 models + Move It / JoyRide / Angkas riders
+    let seed = 42;
+    const seededRng = () => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    };
+    const fleet = generateRandomMotorcycleFleet(6, seededRng);
+    expect(fleet).toHaveLength(6);
+    const models = new Set(fleet.map((f) => f.model));
+    expect(models.has("pcx")).toBe(true);
+    expect(models.has("aerox")).toBe(true);
+    expect(models.has("click160")).toBe(true);
+    expect(models.has("nmax")).toBe(true);
+    expect(models.has("sportsbike")).toBe(true);
+    const riders = new Set(fleet.map((f) => f.rider));
+    expect(riders.has("move-it")).toBe(true);
+    expect(riders.has("joyride")).toBe(true);
+    expect(riders.has("angkas")).toBe(true);
   });
 });

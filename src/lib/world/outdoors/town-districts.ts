@@ -7,6 +7,8 @@ import { buildBasketballDistrict } from "@/lib/world/outdoors/district-basketbal
 import { buildCampusAndWaterfrontDistrict } from "@/lib/world/outdoors/district-campus-waterfront";
 import { buildJeepneyDistrict } from "@/lib/world/outdoors/district-jeepney";
 import { createDistrictMaterials } from "@/lib/world/outdoors/district-shared";
+import { buildStreetPostes } from "@/lib/world/outdoors/street-poste";
+import { buildTownTraffic } from "@/lib/world/outdoors/vehicle-traffic";
 import type { SkyPalette } from "@/lib/world/sky";
 import { createHitProxyKit } from "@/lib/world/three-utils";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
@@ -33,13 +35,12 @@ export interface TownDistrictsHandles {
 
 /**
  * Builds the realistic, functioning Philippine town districts filling out the island:
- * - Cycling 3-color intersection traffic signals, fire hydrants & segregated recycling bins
- * - West Block: Covered OJT Jeepney Waiting Shed, handcrafted PH Sarao Jeepney & Scooter Rack
- * - East Block: Playable PH Barangay Half-Court Basketball Park with live shot physics
- * - NW Staff Parking Bay (paved stalls, parked silver sedan, municipal transformer)
- * - NE 24/7 Campus Security Guardhouse with auto-raising boom barrier
- * - South Seaside Waterfront Boardwalks with viewing benches, coastal telescopes & solar bollards
- * - North Studio Rear Utility Yard (2 spinning AC condenser units + stepping path)
+ * - Cycling 3-color intersection traffic signals, fire hydrants & Meralco utility poles ("poste")
+ * - Roaming "BAYAN" Sarao Jeepney + randomized PH motorcycles (PCX, Aerox, Click 160, NMAX,
+ *   Sportsbike) with Move It, JoyRide, Angkas & civilian riders
+ * - West Block: Covered Bayan Jeepney Waiting Shed, Dispatch Island & Motorcycle Rack
+ * - East Block: Playable PH Barangay Half-Court Basketball Park with live Kuroko 1v1 gameplay
+ * - NW Staff Parking Bay, NE 24/7 Campus Security Guardhouse & South Waterfront Boardwalks
  */
 export function buildTownDistricts(
   three: typeof THREE,
@@ -53,6 +54,8 @@ export function buildTownDistricts(
   const mats = createDistrictMaterials(three);
 
   const jeepney = buildJeepneyDistrict(three, parent, balancedGroup, proxyKit, mats, anisotropy);
+  const postes = buildStreetPostes(three, parent, balancedGroup, dummy);
+  const traffic = buildTownTraffic(three, parent, balancedGroup, jeepney.jeepRig, anisotropy);
   const basketball = buildBasketballDistrict(three, parent, proxyKit, mats, anisotropy);
   const campusWaterfront = buildCampusAndWaterfrontDistrict(
     three,
@@ -65,7 +68,8 @@ export function buildTownDistricts(
   );
 
   function applySky(sky: SkyPalette) {
-    jeepney.applySky(sky);
+    postes.applySky(sky);
+    traffic.applySky(sky);
     campusWaterfront.applySky(sky);
   }
 
@@ -77,6 +81,7 @@ export function buildTownDistricts(
     playerX3d: number,
     playerZ3d: number,
   ) {
+    traffic.animate(nowSec, dt, quality, reducedMotion, playerX3d, playerZ3d);
     campusWaterfront.animate(nowSec, dt, quality, reducedMotion, playerX3d, playerZ3d);
     basketball.animate(nowSec, dt, reducedMotion);
   }

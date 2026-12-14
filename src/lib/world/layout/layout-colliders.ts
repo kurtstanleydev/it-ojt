@@ -17,6 +17,7 @@ import {
   OFFICE_RIGHT,
   OFFICE_TOP,
   OUTDOOR_WORLD_BOUNDS,
+  POSTE_COORDS,
   SHOP_CENTERS,
   SHOP_INTERIOR_BOUNDS,
   SHOP_INTERIOR_WORLD_BOUNDS,
@@ -101,7 +102,7 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     aabbFromCenter(CAMPFIRE_SEAT.x, CAMPFIRE_SEAT.y, 76, 18),
     circleHitbox(1238, 1446, 14),
     circleHitbox(1362, 1446, 14),
-    // 12 Ornate Vintage Street Lamps + 2 Cycling Traffic Signal Poles
+    // 12 Ornate Vintage Street Lamps + 2 Cycling Traffic Signal Poles + 12 Meralco Utility Poles ("Poste")
     circleHitbox(460, 724, 9),
     circleHitbox(760, 724, 9),
     circleHitbox(1080, 724, 9),
@@ -116,6 +117,7 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     circleHitbox(2140, 1364, 9),
     circleHitbox(662, 854, 8),
     circleHitbox(1938, 854, 8),
+    ...POSTE_COORDS.map((p) => circleHitbox(p.x, p.y, 7)),
     // West Block: OJT Commuter Waiting Shed, Parked PH Jeepney & Scooter/Bike Rack
     aabbFromRect(785, 940, 120, 46),
     aabbFromRect(780, 1080, 130, 60),

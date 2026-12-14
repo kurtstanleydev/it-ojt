@@ -768,10 +768,84 @@
     animation: world-plane-spin 3.4s linear infinite;
   }
 
-  /* Animal Crossing circular iris doorway wipe (compositor-only opacity + scale!) */
-  .world-iris-circle {
-    transition: transform 250ms cubic-bezier(0.4, 0, 0.2, 1), opacity 220ms ease;
+  /* Branded shop door shutter & loading transitions (compositor-only transform + opacity!) */
+  .shop-door-panel {
+    transition:
+      transform 310ms cubic-bezier(0.32, 0.72, 0, 1),
+      opacity 240ms ease;
     will-change: transform, opacity;
+  }
+
+  .shop-door-left-in {
+    @starting-style {
+      transform: translateX(-100%);
+      opacity: 0.4;
+    }
+  }
+
+  .shop-door-right-in {
+    @starting-style {
+      transform: translateX(100%);
+      opacity: 0.4;
+    }
+  }
+
+  .shop-door-top-in {
+    @starting-style {
+      transform: translateY(-100%);
+      opacity: 0.4;
+    }
+  }
+
+  .shop-door-bottom-in {
+    @starting-style {
+      transform: translateY(100%);
+      opacity: 0.4;
+    }
+  }
+
+  .shop-emblem-pop {
+    animation: shop-emblem-pop 340ms var(--ease-out) both;
+  }
+
+  .shop-loader-bar {
+    animation: shop-loader-slide 780ms ease-in-out infinite;
+  }
+
+  .shop-steam-rise {
+    animation: shop-steam-rise 1.4s ease-in-out infinite;
+  }
+
+  @keyframes shop-emblem-pop {
+    from {
+      opacity: 0;
+      transform: scale(0.92) translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+  }
+
+  @keyframes shop-loader-slide {
+    0% {
+      transform: translateX(-110%);
+    }
+    100% {
+      transform: translateX(220%);
+    }
+  }
+
+  @keyframes shop-steam-rise {
+    0%,
+    100% {
+      opacity: 0.45;
+      transform: translateY(2px);
+    }
+    50% {
+      opacity: 1;
+      transform: translateY(-3px);
+    }
   }
 
   /* Responsive /world menu: bottom sheet on mobile, origin-top-right command drawer on >= sm */
@@ -862,8 +936,24 @@
       animation: none;
     }
 
-    .world-iris-circle {
-      transition-duration: 0ms;
+    .shop-door-panel {
+      transition: opacity 140ms ease;
+    }
+
+    .shop-door-left-in,
+    .shop-door-right-in,
+    .shop-door-top-in,
+    .shop-door-bottom-in {
+      @starting-style {
+        transform: none;
+        opacity: 0;
+      }
+    }
+
+    .shop-emblem-pop,
+    .shop-loader-bar,
+    .shop-steam-rise {
+      animation: none;
     }
   }
 }

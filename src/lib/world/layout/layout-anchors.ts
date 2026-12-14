@@ -144,6 +144,30 @@ export function getGroundElevation(wx: number, wy: number): number {
 export const STUDIO_LOUNGE_SEAT = { x: 1304 + STUDIO_OX, y: 478 + STUDIO_OY } as const;
 export const STUDIO_LOUNGE_UNSEAT = { x: 1304 + STUDIO_OX, y: 516 + STUDIO_OY } as const;
 
+/**
+ * Single source of truth for Philippine concrete utility poles ("poste") lining
+ * the North and South Boulevard verges — shared 1:1 by `street-poste.ts` & `layout-colliders.ts`.
+ */
+export const POSTE_COORDS: ReadonlyArray<{
+  readonly x: number;
+  readonly y: number;
+  readonly armDirZ: -1 | 1;
+  readonly hasTransformer?: boolean;
+}> = [
+  { x: 340, y: 856, armDirZ: -1, hasTransformer: true },
+  { x: 524, y: 856, armDirZ: -1 },
+  { x: 1040, y: 856, armDirZ: -1 },
+  { x: 1560, y: 856, armDirZ: -1, hasTransformer: true },
+  { x: 2076, y: 856, armDirZ: -1 },
+  { x: 2360, y: 856, armDirZ: -1 },
+  { x: 340, y: 1496, armDirZ: -1 },
+  { x: 680, y: 1496, armDirZ: -1, hasTransformer: true },
+  { x: 1040, y: 1496, armDirZ: -1 },
+  { x: 1560, y: 1496, armDirZ: -1 },
+  { x: 1920, y: 1496, armDirZ: -1, hasTransformer: true },
+  { x: 2360, y: 1496, armDirZ: -1 },
+];
+
 export const OUTDOOR_WORLD_BOUNDS: WorldBounds2D = {
   minX: WALL_THICKNESS + AVATAR_RADIUS,
   maxX: WORLD_WIDTH - WALL_THICKNESS - AVATAR_RADIUS,

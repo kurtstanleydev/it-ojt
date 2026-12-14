@@ -337,6 +337,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
 
       <WorldShopInteriorHud
         activeShop={activeShop} transitionPhase={session.shopTransition.phase}
+        transitionTarget={session.shopTransition.targetId}
         transitionLabel={session.shopTransition.label} onOpenCounter={actions.handleOpenCounter}
         onExitShop={handleRequestExitShop}
       />

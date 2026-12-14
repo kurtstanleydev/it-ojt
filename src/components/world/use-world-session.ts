@@ -182,8 +182,9 @@ export function useWorldSessionEffects(options: {
 
   const [shopTransition, setShopTransition] = useState<{
     phase: "idle" | "closing" | "opening";
+    targetId: WorldShopZoneId | "island";
     label: string;
-  }>({ phase: "idle", label: "" });
+  }>({ phase: "idle", targetId: "island", label: "" });
   const transitionBusyRef = useRef(false);
   const transitionTimersRef = useRef<number[]>([]);
 
@@ -198,6 +199,7 @@ export function useWorldSessionEffects(options: {
 
   const runShopDoorTransition = useCallback(
     (
+      targetId: WorldShopZoneId | "island",
       label: string,
       entering: boolean,
       swapScene: () => Promise<void> | void,
@@ -205,19 +207,23 @@ export function useWorldSessionEffects(options: {
     ) => {
       if (transitionBusyRef.current) return;
       transitionBusyRef.current = true;
-      playShopDoorChime(entering);
+      playShopDoorChime(entering, targetId === "island" ? undefined : targetId);
       preload?.();
-      setShopTransition({ phase: "closing", label });
+      setShopTransition({ phase: "closing", targetId, label });
       const t1 = window.setTimeout(() => {
-        void Promise.resolve(swapScene()).finally(() => {
-          setShopTransition({ phase: "opening", label });
+        const minBeat = new Promise<void>((resolve) => {
+          const beatId = window.setTimeout(resolve, 260);
+          transitionTimersRef.current.push(beatId);
+        });
+        void Promise.all([Promise.resolve(swapScene()), minBeat]).finally(() => {
+          setShopTransition({ phase: "opening", targetId, label });
           const t2 = window.setTimeout(() => {
-            setShopTransition({ phase: "idle", label: "" });
+            setShopTransition({ phase: "idle", targetId: "island", label: "" });
             transitionBusyRef.current = false;
-          }, 280);
+          }, 340);
           transitionTimersRef.current.push(t2);
         });
-      }, 260);
+      }, 300);
       transitionTimersRef.current.push(t1);
     },
     [],
@@ -400,14 +406,14 @@ export function useWorldSessionEffects(options: {
       swapScene: () => Promise<void> | void,
       preload?: () => void,
     ) => {
-      runShopDoorTransition(SHOP_ENTER_LABELS[shopId], true, swapScene, preload);
+      runShopDoorTransition(shopId, SHOP_ENTER_LABELS[shopId], true, swapScene, preload);
     },
     [runShopDoorTransition],
   );
 
   const exitShopWithTransition = useCallback(
     (swapScene: () => void) => {
-      runShopDoorTransition("Back to OJT Island...", false, swapScene);
+      runShopDoorTransition("island", "Back to OJT Island...", false, swapScene);
     },
     [runShopDoorTransition],
   );

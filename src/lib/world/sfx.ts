@@ -56,26 +56,36 @@ export function playWorldChime(pitch = 660): void {
   osc.stop(now + 0.17);
 }
 
-/** Cozy Animal Crossing shop doorway bell chime (entering / exiting a shop interior!). */
-export function playShopDoorChime(entering = true): void {
+/** Brand-tailored shop doorway bell chime (including iconic 7-Eleven 2-tone door chime!). */
+export function playShopDoorChime(
+  entering = true,
+  shopId?: "jabili" | "starsbak" | "seven-evelyn" | "gym",
+): void {
   const ctx = getCtx();
   if (!ctx) return;
   const now = ctx.currentTime;
-  const notes = entering
-    ? [783.99, 987.77, 1174.66] // G5 -> B5 -> D6 cheerful welcome bell!
-    : [987.77, 783.99]; // B5 -> G5 soft goodbye chime
+  const notes = !entering
+    ? [987.77, 783.99]
+    : shopId === "seven-evelyn"
+      ? [932.33, 698.46, 587.33] // Iconic PH 7-Eleven convenience store door chime!
+      : shopId === "gym"
+        ? [392.0, 523.25, 783.99]
+        : shopId === "starsbak"
+          ? [659.25, 880.0, 1046.5]
+          : [783.99, 987.77, 1174.66];
+  const spacing = shopId === "seven-evelyn" ? 0.11 : 0.065;
   notes.forEach((freq, idx) => {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    osc.type = "triangle";
-    const t = now + idx * 0.065;
+    osc.type = shopId === "seven-evelyn" ? "sine" : "triangle";
+    const t = now + idx * spacing;
     osc.frequency.setValueAtTime(freq, t);
-    gain.gain.setValueAtTime(0.055, t);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+    gain.gain.setValueAtTime(0.06, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(t);
-    osc.stop(t + 0.25);
+    osc.stop(t + 0.3);
   });
 }
 

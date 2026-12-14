@@ -138,8 +138,8 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
   },
   {
     id: "jeepney-stop",
-    label: "OJT Jeepney Terminal",
-    shortHint: "Shuttle Fast-Travel",
+    label: "Bayan Jeepney Terminal",
+    shortHint: "Bayan Loop · Shuttle",
     rect: { x: 760, y: 936, w: 170, h: 224 },
     interactPoint: { x: JEEPNEY_TERMINAL_POS.x, y: 1030 },
   },

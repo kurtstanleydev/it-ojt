@@ -9,9 +9,10 @@ import {
   Snowflake,
   Store,
 } from "lucide-react";
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { WorldSevenAtmModal } from "@/components/world/world-seven-atm-modal";
 import { WorldSevenCliqqKiosk } from "@/components/world/world-seven-cliqq-kiosk";
+import { WorldSevenFountainView } from "@/components/world/world-seven-fountain-view";
 import {
   WorldSevenServiceViews,
   type SevenServiceMode,
@@ -24,13 +25,10 @@ import {
 import {
   computeCartTotal,
   getCatalogByShop,
-  getStoreCatalogItem,
-  SLURPEE_FLAVORS,
   type SevenShelfZone,
   type StoreCliqqSlip,
   type StoreSessionState,
 } from "@/lib/world/store-experience";
-import { cn } from "@/lib/utils";
 
 export type SevenModalMode =
   | "sev-aisle"
@@ -84,8 +82,6 @@ export function WorldSevenModal({
   onWalkToStation,
   onClose,
 }: WorldSevenModalProps) {
-  const [flavorId, setFlavorId] = useState<(typeof SLURPEE_FLAVORS)[number]["id"]>("blue-razz");
-
   // Full 1:1 7-Eleven Philippines CLiQQ Self-Service Kiosk
   if (mode === "sev-cliqq") {
     return (
@@ -109,6 +105,28 @@ export function WorldSevenModal({
     );
   }
 
+  // Full 1:1 7-Eleven Philippines BancNet ATM Machine Hardware Interface
+  if (mode === "sev-atm") {
+    return (
+      <StoreModalShell
+        title="Seven Evelyn 24/7 Bank ATM"
+        icon={Banknote}
+        iconClassName="text-[#008163]"
+        walletBalance={session.walletBalance}
+        onClose={onClose}
+        size="kiosk"
+        hideHeader
+        className="sm:h-auto sm:max-h-[90dvh] sm:max-w-[540px]"
+      >
+        <WorldSevenAtmModal
+          walletBalance={session.walletBalance}
+          onWithdrawAtm={onWithdrawAtm}
+          onClose={onClose}
+        />
+      </StoreModalShell>
+    );
+  }
+
   const basketCount = session.basket.reduce((acc, e) => acc + e.qty, 0);
   const checkoutTotal = computeCartTotal(session.basket, session.cliqqSlips);
 
@@ -118,12 +136,10 @@ export function WorldSevenModal({
       : mode === "sev-citycafe"
         ? "City Café Espresso Bar"
         : mode === "sev-microwave"
-          ? "Busog Meal Microwave"
-          : mode === "sev-atm"
-            ? "24/7 Bank ATM"
-            : mode === "sev-checkout"
-              ? "Checkout · Kuya Jun"
-              : SHELF_META[mode].title;
+          ? "7-Eleven Microwave Station"
+          : mode === "sev-checkout"
+            ? "POS Checkout · Kuya Jun"
+            : SHELF_META[mode].title;
 
   const Icon =
     mode === "sev-slurpee"
@@ -132,9 +148,7 @@ export function WorldSevenModal({
         ? Coffee
         : mode === "sev-microwave"
           ? Flame
-          : mode === "sev-atm"
-            ? Banknote
-            : Store;
+          : Store;
 
   const isShelfMode =
     mode === "sev-aisle" ||
@@ -142,15 +156,8 @@ export function WorldSevenModal({
     mode === "sev-chiller" ||
     mode === "sev-siopao";
 
-  const isServiceMode =
-    mode === "sev-microwave" ||
-    mode === "sev-atm" ||
-    mode === "sev-checkout";
-
-  const slurpeeItem = getStoreCatalogItem("sev-slurpee-cup");
-  const bigGulpItem = getStoreCatalogItem("sev-biggulp");
-  const activeFlavor =
-    SLURPEE_FLAVORS.find((f) => f.id === flavorId) ?? SLURPEE_FLAVORS[0];
+  const isFountainMode = mode === "sev-slurpee" || mode === "sev-citycafe";
+  const isServiceMode = mode === "sev-microwave" || mode === "sev-checkout";
 
   return (
     <StoreModalShell
@@ -244,137 +251,14 @@ export function WorldSevenModal({
           </>
         ) : null}
 
-        {mode === "sev-slurpee" ? (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-2.5">
-              {slurpeeItem ? (
-                <div className="flex flex-col overflow-hidden rounded-xl border-2 border-[#008163]/40 bg-canvas">
-                  <div className="relative aspect-square w-full bg-white">
-                    <StoreProductImage
-                      src={slurpeeItem.image}
-                      alt={slurpeeItem.name}
-                      priority
-                      className="h-full w-full"
-                    />
-                    <span
-                      className="absolute right-2 bottom-2 rounded-full px-2 py-0.5 font-mono text-[9.5px] font-bold text-white shadow-sm"
-                      style={{ backgroundColor: activeFlavor.hex }}
-                    >
-                      {activeFlavor.label}
-                    </span>
-                  </div>
-                  <div className="p-2.5">
-                    <p className="text-xs font-bold">{slurpeeItem.name}</p>
-                    <p className="font-mono text-xs font-extrabold text-[#008163] tabular-nums">
-                      ₱{slurpeeItem.price}
-                    </p>
-                  </div>
-                </div>
-              ) : null}
-
-              {bigGulpItem ? (
-                <div className="flex flex-col overflow-hidden rounded-xl border border-border bg-canvas">
-                  <StoreProductImage
-                    src={bigGulpItem.image}
-                    alt={bigGulpItem.name}
-                    priority
-                    className="aspect-square w-full"
-                  />
-                  <div className="p-2.5">
-                    <p className="text-xs font-bold">{bigGulpItem.name}</p>
-                    <p className="font-mono text-xs font-extrabold text-[#F48120] tabular-nums">
-                      ₱{bigGulpItem.price}
-                    </p>
-                  </div>
-                </div>
-              ) : null}
-            </div>
-
-            <div className="grid grid-cols-2 gap-1.5">
-              {SLURPEE_FLAVORS.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setFlavorId(f.id)}
-                  className={cn(
-                    "flex items-center gap-2 rounded-xl border-2 px-3 py-2 text-xs font-semibold transition-colors",
-                    flavorId === f.id
-                      ? "border-[#008163] bg-[#008163]/10 text-foreground"
-                      : "border-border bg-canvas hover:bg-subtle",
-                  )}
-                >
-                  <span
-                    className="h-3.5 w-3.5 shrink-0 rounded-full ring-1 ring-black/15"
-                    style={{ backgroundColor: f.hex }}
-                  />
-                  <span className="truncate">{f.label}</span>
-                </button>
-              ))}
-            </div>
-
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                className="h-10 flex-1 bg-[#008163] font-mono text-xs font-bold text-white hover:bg-[#008163]/90"
-                onClick={() => {
-                  onDispenseSlurpee(activeFlavor.label, activeFlavor.hex);
-                  onClose();
-                }}
-              >
-                Dispense Slurpee · ₱45
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="h-10 font-mono text-xs font-bold"
-                onClick={() => {
-                  onAddBasket("sev-biggulp");
-                  onClose();
-                }}
-              >
-                + Big Gulp · ₱45
-              </Button>
-            </div>
-          </div>
-        ) : null}
-
-        {mode === "sev-citycafe" ? (
-          <div className="grid grid-cols-2 gap-2.5">
-            {getCatalogByShop("seven-evelyn", "citycafe").map((drink) => (
-              <div
-                key={drink.id}
-                className="group flex flex-col overflow-hidden rounded-xl border border-border bg-canvas"
-              >
-                <StoreProductImage
-                  src={drink.image}
-                  alt={drink.name}
-                  priority
-                  className="aspect-square w-full"
-                />
-                <div className="flex flex-1 flex-col justify-between p-2.5">
-                  <div>
-                    <p className="line-clamp-2 text-xs font-bold leading-snug">
-                      {drink.name}
-                    </p>
-                    <p className="mt-0.5 font-mono text-xs font-extrabold text-[#F48120] tabular-nums">
-                      ₱{drink.price}
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="mt-2.5 h-8 w-full bg-[#008163] font-mono text-[11px] font-bold text-white hover:bg-[#008163]/90"
-                    onClick={() => {
-                      onBrewCityCafe(drink.id);
-                      onClose();
-                    }}
-                  >
-                    Brew Cup
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
+        {isFountainMode ? (
+          <WorldSevenFountainView
+            mode={mode}
+            onDispenseSlurpee={onDispenseSlurpee}
+            onAddBigGulp={() => onAddBasket("sev-biggulp")}
+            onBrewCityCafe={onBrewCityCafe}
+            onClose={onClose}
+          />
         ) : null}
 
         {isServiceMode ? (
