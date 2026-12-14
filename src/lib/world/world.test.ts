@@ -62,13 +62,16 @@ import {
 import {
   AVATAR_RADIUS,
   BASKETBALL_COURT_POS,
+  BIKER_TAMBAYAN_POS,
   buildDeskSlots,
   buildStaticColliders,
   buildWorldHitboxGrid,
   CAMPFIRE_POS,
   computeDeskTier,
+  DRIFT_ARENA_POS,
   findNearestInteractable,
   getGroundElevation,
+  getWorldDistrictName,
   GROUND_Y,
   isOnInteriorExitMat,
   isShopZoneId,
@@ -80,6 +83,8 @@ import {
   OFFICE_FLOOR_Y,
   OFFICE_TOP,
   OUTDOOR_WORLD_BOUNDS,
+  OUTER_LAMP_COORDS,
+  PETRO_STATION_POS,
   pickOjtFortune,
   POSTE_COORDS,
   resolveAvatarMovement,
@@ -123,6 +128,8 @@ import {
 } from "@/lib/world/outdoors/traffic-conflicts";
 import {
   buildRoadLoopPath,
+  EXPRESS_OUTER_CCW_LOOP,
+  EXPRESS_OUTER_CW_LOOP,
   INNER_DISTRICT_CW_LOOP,
   OUTER_RING_CCW_LOOP,
   OUTER_RING_CW_LOOP,
@@ -142,6 +149,10 @@ import {
   toggleMotoShiftAssist,
   toggleMotoSignal,
 } from "@/lib/world/vehicles/motorcycle-physics";
+import {
+  resolveRidingMotorcycleCollisions,
+  resolveWalkingVehicleCollisions,
+} from "@/lib/world/vehicles/vehicle-hitboxes";
 
 function makeMember(
   id: string,
@@ -303,8 +314,8 @@ describe("world Manila sky phases", () => {
   });
 
   it("round-trips 2D logical coordinates to 3D meters cleanly, walks out to plaza, and computes ground height", () => {
-    expect(WORLD_WIDTH).toBe(3200);
-    expect(WORLD_HEIGHT).toBe(2200);
+    expect(WORLD_WIDTH).toBe(6000);
+    expect(WORLD_HEIGHT).toBe(4000);
     expect(from3dX(to3dX(TOWN_CENTER_X))).toBeCloseTo(TOWN_CENTER_X, 4);
     expect(from3dZ(to3dZ(920))).toBeCloseTo(920, 4);
     expect(pickOjtFortune(0).length).toBeGreaterThan(10);
@@ -1221,5 +1232,101 @@ describe("world Manila sky phases", () => {
     expect(grid.overlapsCircle(2580, 200, 6)).toBe(true); // Scenic NE campus grove tree
     expect(grid.overlapsCircle(700, 1962, 4)).toBe(true); // Waterfront solar bollard
     expect(grid.overlapsCircle(800, 2074, 4)).toBe(true); // Southern cliff balustrade railing
+  });
+
+  it("validates 3.4x expanded Coastal Expressway map, oriented motorcycle/jeepney hitboxes, and SPACEBAR handbrake drifting", () => {
+    const grid = buildWorldHitboxGrid(buildDeskSlots([makeMember("u1", 120)]));
+
+    // 1. Expanded 6000x4000 island dimensions, expressway loops & new outer landmarks
+    expect(WORLD_WIDTH).toBe(6000);
+    expect(WORLD_HEIGHT).toBe(4000);
+    expect(OUTER_LAMP_COORDS.length).toBeGreaterThanOrEqual(20);
+    for (const lamp of OUTER_LAMP_COORDS) {
+      expect(grid.overlapsCircle(lamp.x, lamp.y, 4)).toBe(true);
+    }
+    expect(grid.overlapsCircle(PETRO_STATION_POS.x, PETRO_STATION_POS.y + 115, 6)).toBe(true); // Petro-OJT kiosk
+    expect(grid.overlapsCircle(DRIFT_ARENA_POS.x, DRIFT_ARENA_POS.y, 18)).toBe(false); // Wide open drift skidpad
+    expect(grid.overlapsCircle(BIKER_TAMBAYAN_POS.x - 125, BIKER_TAMBAYAN_POS.y - 150, 6)).toBe(true); // Gazebo
+    expect(getWorldDistrictName(PETRO_STATION_POS.x, PETRO_STATION_POS.y)).toBe("Petro-OJT 24/7");
+    expect(getWorldDistrictName(DRIFT_ARENA_POS.x, DRIFT_ARENA_POS.y)).toBe("Motorpark Drift");
+    expect(getWorldDistrictName(BIKER_TAMBAYAN_POS.x, BIKER_TAMBAYAN_POS.y)).toBe("Biker Tambayan");
+
+    for (const waypoints of [EXPRESS_OUTER_CCW_LOOP, EXPRESS_OUTER_CW_LOOP]) {
+      const loop = buildRoadLoopPath(waypoints);
+      expect(loop.totalLength).toBeGreaterThan(360);
+      const sample = { x: 0, z: 0, yaw: 0, turnRate: 0, segmentIndex: 0 };
+      for (let i = 0; i < 64; i += 1) {
+        sampleRoadLoop(loop, (loop.totalLength * i) / 64, sample);
+        const wx = from3dX(sample.x);
+        const wy = from3dZ(sample.z);
+        expect(wx).toBeGreaterThan(OUTDOOR_WORLD_BOUNDS.minX);
+        expect(wx).toBeLessThan(OUTDOOR_WORLD_BOUNDS.maxX);
+        expect(wy).toBeGreaterThan(OUTDOOR_WORLD_BOUNDS.minY);
+        expect(wy).toBeLessThan(OUTDOOR_WORLD_BOUNDS.maxY);
+        expect(grid.overlapsCircle(wx, wy, AVATAR_RADIUS)).toBe(false);
+      }
+    }
+
+    // 2. Oriented Motorcycle & Jeepney hitboxes solidly block walking avatars AND riding motorcycles!
+    const parked = [{ id: "bike-1", wx: 1600, wy: -540, yaw: 0, claimed: false }];
+    const roaming = [{ id: "ai-1", wx: 1750, wy: -540, yaw: Math.PI / 2, isKamote: true }];
+    const jeep = { wx: 1950, wy: -540, yaw: Math.PI / 2, carryingPlayer: false };
+
+    const walkIntoParked = resolveWalkingVehicleCollisions(1600, -540, AVATAR_RADIUS, parked, roaming, jeep);
+    expect(walkIntoParked.bumped).toBe(true);
+    expect(Math.hypot(walkIntoParked.x - 1600, walkIntoParked.y - -540)).toBeGreaterThan(20);
+
+    const walkIntoRoaming = resolveWalkingVehicleCollisions(1750, -540, AVATAR_RADIUS, parked, roaming, jeep);
+    expect(walkIntoRoaming.bumped).toBe(true);
+
+    const walkIntoJeep = resolveWalkingVehicleCollisions(1950, -540, AVATAR_RADIUS, parked, roaming, jeep);
+    expect(walkIntoJeep.bumped).toBe(true);
+
+    const rideIntoKamote = resolveRidingMotorcycleCollisions(
+      1735,
+      -540,
+      20,
+      0,
+      Math.PI / 2,
+      "player-bike",
+      grid,
+      parked,
+      roaming,
+      jeep,
+    );
+    expect(rideIntoKamote.hitVehicle).toBe(true);
+    expect(rideIntoKamote.hitKamote).toBe(true);
+
+    // 3. SPACEBAR Handbrake Drift Physics: counter-steers, kicks tail slip angle, triggers TCS & decel pop!
+    const r15 = createInitialMotoDrivetrain("sportsbike");
+    r15.gear = 2;
+    r15.speedKph = 62;
+    r15.rpm = 9200;
+    for (let i = 0; i < 18; i += 1) {
+      stepMotoDrivetrain(r15, {
+        throttle: 0.7,
+        brake: 0,
+        driftBrake: 1,
+        steer: 1,
+        dt: 0.04,
+        nowMs: i * 40,
+      });
+    }
+    expect(r15.isDrifting).toBe(true);
+    expect(r15.driftAngle).toBeGreaterThan(0.2);
+    expect(r15.driftIntensity).toBeGreaterThan(0.5);
+    expect(r15.tcsIntervening).toBe(true);
+    expect(r15.steerAngle).toBeLessThan(0); // Authentic counter-steer into the left slide!
+
+    // Chopping throttle from high RPM emits exhaust decel pop
+    const chop = stepMotoDrivetrain(r15, {
+      throttle: 0,
+      brake: 0,
+      driftBrake: 0,
+      steer: 0,
+      dt: 0.04,
+      nowMs: 1200,
+    });
+    expect(chop.decelPop).toBe(true);
   });
 });

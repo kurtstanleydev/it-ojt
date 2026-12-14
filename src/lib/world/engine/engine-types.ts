@@ -76,6 +76,7 @@ export interface World3DHandle {
   setStoreVisual: (visual: StoreLiveVisualState | null) => void;
   jump: () => void;
   setVirtualMove: (dx: number, dy: number) => void;
+  setMotoControl: (patch: { throttle?: number; brake?: number; drift?: number; steer?: number }) => void;
   toggleSitAtMyDesk: () => void;
   sitOnLounge: () => void;
   sitAtCampfire: () => void;
@@ -138,6 +139,7 @@ export interface World3DEngineState {
   onSittingChange: (sitting: boolean) => void;
   onVehicleChange?: (vehicle: WorldVehicleHudState | null) => void;
   onPlayerPosChange?: (pos: { x: number; y: number }) => void;
+  onToggleFirstPerson?: () => void;
 }
 
 export interface World3DEngineInstance {
@@ -367,4 +369,10 @@ export interface EngineContext {
   framePlayerZ: number;
   frameGroundY: number;
   frameShowcaseSec: number;
+  lastShadowAnchorX: number;
+  lastShadowAnchorZ: number;
+  virtualThrottle: number;
+  virtualBrake: number;
+  virtualDrift: number;
+  virtualSteer: number;
 }

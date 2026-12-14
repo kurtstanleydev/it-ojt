@@ -336,7 +336,8 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onBroadcastMove={realtime.broadcastMove} onNearbyChange={setNearby}
         onInteract={actions.handleInteract} onSittingChange={setIsSitting}
         onVehicleChange={setActiveVehicle}
-        onPlayerPosChange={setPlayerPos} onRegisterHandle={registerHandle}
+        onPlayerPosChange={setPlayerPos} onToggleFirstPerson={handleToggleFirstPerson}
+        onRegisterHandle={registerHandle}
       />
 
       <WorldShopInteriorHud
@@ -365,7 +366,9 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
 
       <WorldViewportControls
         nearby={nearby} playerPos={playerPos} isInShop={activeShop !== null}
-        drawerOpen={drawerOpen} menuTab={menuTab} hideMobileControls={anyOverlayOpen}
+        drawerOpen={drawerOpen} menuTab={menuTab}
+        hideMobileControls={anyOverlayOpen || activeVehicle?.kind === "motorcycle"}
+        hideMiniMap={anyOverlayOpen}
         activeGymMinigame={activeGymMinigame} activeBasketball={activeBasketball} members={members} onlineUserIds={realtime.onlineUserIds}
         currentUserId={currentUser.id} isAdmin={initialData.isAdmin}
         unreadNotificationsCount={notifications.unreadCount} pendingReviewCount={stats.pendingReviewCount}
@@ -396,6 +399,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
       {activeVehicle && !activeShop && !anyOverlayOpen ? (
         <WorldVehicleHud
           vehicle={activeVehicle}
+          cameraMode={cameraMode}
           onSelectJeepStop={(dest) => canvasHandleRef.current?.setJeepneyDestination(dest)}
           onHonk={() => canvasHandleRef.current?.honkVehicle()}
           onDismount={() => canvasHandleRef.current?.dismountVehicle()}
@@ -404,15 +408,19 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
           onToggleFeature={() => canvasHandleRef.current?.toggleVehicleFeature()}
           onToggleSignal={(dir) => canvasHandleRef.current?.toggleVehicleSignal(dir)}
           onToggleHighBeam={() => canvasHandleRef.current?.toggleVehicleHighBeam()}
+          onTogglePov={handleToggleFirstPerson}
+          onMotoControl={(patch) => canvasHandleRef.current?.setMotoControl(patch)}
         />
       ) : null}
 
-      {!activeGymMinigame && !activeBasketball && !storeExp.isPhotoOpMode ? (
-        <WorldFloatingBottomHud
-          chatDraft={chatDraft} chatInputRef={chatInputRef} isSitting={isSitting}
-          onChatChange={setChatDraft} onChatSubmit={actions.handleSendChat}
-          onEmote={actions.handleTriggerEmote} onToggleSit={handleToggleSit}
-        />
+      {!activeGymMinigame && !activeBasketball && !storeExp.isPhotoOpMode && !(activeVehicle?.kind === "motorcycle" && cameraMode === "first-person") ? (
+        <div className={activeVehicle?.kind === "motorcycle" ? "hidden md:block" : undefined}>
+          <WorldFloatingBottomHud
+            chatDraft={chatDraft} chatInputRef={chatInputRef} isSitting={isSitting}
+            onChatChange={setChatDraft} onChatSubmit={actions.handleSendChat}
+            onEmote={actions.handleTriggerEmote} onToggleSit={handleToggleSit}
+          />
+        </div>
       ) : null}
 
       <WorldActiveModal

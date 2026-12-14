@@ -19,11 +19,7 @@ import {
 } from "@/lib/world/engine/engine-vehicles";
 import type { EngineContext } from "@/lib/world/engine/engine-types";
 import {
-  AVATAR_RADIUS,
-  WALL_THICKNESS,
-  WALL_TOP,
-  WORLD_HEIGHT,
-  WORLD_WIDTH,
+  OUTDOOR_WORLD_BOUNDS,
   WORLD_ZONES,
   type NearbyInteractable,
 } from "@/lib/world/layout";
@@ -44,6 +40,10 @@ export function clearTransientInputs(ctx: EngineContext) {
   ctx.keys.clear();
   ctx.virtualMove.x = 0;
   ctx.virtualMove.y = 0;
+  ctx.virtualThrottle = 0;
+  ctx.virtualBrake = 0;
+  ctx.virtualDrift = 0;
+  ctx.virtualSteer = 0;
   ctx.activePointers.clear();
   ctx.dragState = null;
   ctx.renderer.domElement.style.cursor = "grab";
@@ -343,16 +343,19 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
       }
     }
 
+    // Do not hijack motorcycle steering with accidental floor click-to-walk!
+    if (ctx.activeVehicle?.kind === "motorcycle") return;
+
     const floorHits = ctx.raycaster.intersectObjects(ctx.floorTargets, false);
     const pt = floorHits[0]?.point;
     if (pt) {
       const wx = Math.max(
-        WALL_THICKNESS + AVATAR_RADIUS,
-        Math.min(WORLD_WIDTH - WALL_THICKNESS - AVATAR_RADIUS, from3dX(pt.x)),
+        OUTDOOR_WORLD_BOUNDS.minX,
+        Math.min(OUTDOOR_WORLD_BOUNDS.maxX, from3dX(pt.x)),
       );
       const wy = Math.max(
-        WALL_TOP + AVATAR_RADIUS,
-        Math.min(WORLD_HEIGHT - WALL_THICKNESS - AVATAR_RADIUS, from3dZ(pt.z)),
+        OUTDOOR_WORLD_BOUNDS.minY,
+        Math.min(OUTDOOR_WORLD_BOUNDS.maxY, from3dZ(pt.z)),
       );
       startOutdoorWalk(ctx, wx, wy);
     }
@@ -375,8 +378,15 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
     if (ctx.state.isModalOpen || isEditableElement(e.target)) return;
     if (e.key === " ") {
       e.preventDefault();
-      if (ctx.activeVehicle) honkActiveVehicle(ctx);
-      else triggerJump(ctx);
+      if (ctx.activeVehicle?.kind === "motorcycle") {
+        // SPACE = Rear Brake / Handbrake DRIFT! (Held continuously until keyup)
+        cancelWalkTargets(ctx);
+        ctx.keys.add(" ");
+      } else if (ctx.activeVehicle?.kind === "jeepney") {
+        honkActiveVehicle(ctx);
+      } else {
+        triggerJump(ctx);
+      }
       return;
     }
     const key = e.key.toLowerCase();
@@ -391,6 +401,11 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
       return;
     }
     if (ctx.activeVehicle?.kind === "motorcycle") {
+      if (key === "v") {
+        e.preventDefault();
+        ctx.state.onToggleFirstPerson?.();
+        return;
+      }
       if (key === "e") {
         e.preventDefault();
         shiftActiveMotorcycleGear(ctx, 1);

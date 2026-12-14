@@ -48,6 +48,7 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
   onSittingChange,
   onVehicleChange,
   onPlayerPosChange,
+  onToggleFirstPerson,
 }: WorldOfficeCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const labelsHostRef = useRef<HTMLDivElement | null>(null);
@@ -108,6 +109,7 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
     onSittingChange,
     onVehicleChange,
     onPlayerPosChange,
+    onToggleFirstPerson,
   });
 
   useEffect(() => {
@@ -138,6 +140,7 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
       onSittingChange,
       onVehicleChange,
       onPlayerPosChange,
+      onToggleFirstPerson,
     };
     latestStateRef.current = nextState;
     engineRef.current?.updateState(nextState);
@@ -168,6 +171,7 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
     onSittingChange,
     onVehicleChange,
     onPlayerPosChange,
+    onToggleFirstPerson,
   ]);
 
   useEffect(() => {

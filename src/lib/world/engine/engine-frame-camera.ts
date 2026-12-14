@@ -62,6 +62,7 @@ export function stepCamera(
   }
 
   if (bPose) {
+    camera.up.set(0, 1, 0);
     // True NBA Landscape Broadcast (default) + 2K Behind Camera tracking the live ball action!
     const courtX3d = to3dX(BASKETBALL_COURT_POS.x);
     const courtZ3d = to3dZ(BASKETBALL_COURT_POS.y);
@@ -163,7 +164,43 @@ export function stepCamera(
     );
     orbit.lookAt.lerp(desiredTargetScratch, Math.min(1, dt * 10));
     camera.lookAt(orbit.lookAt);
+  } else if (isFirstPerson && v?.kind === "motorcycle") {
+    // True First-Person Helmet Cockpit POV looking right over the articulated 3D handlebars & windscreen!
+    const bikeYaw = selfAvatar.yaw + v.drivetrain.driftAngle * 0.45;
+    if (!ctx.dragState) {
+      let yDiff = bikeYaw - fpCam.targetYaw;
+      while (yDiff > Math.PI) yDiff -= Math.PI * 2;
+      while (yDiff < -Math.PI) yDiff += Math.PI * 2;
+      const alignRate = Math.min(1, dt * (v.drivetrain.speedKph > 3 ? 9.5 : 5.5));
+      fpCam.targetYaw += yDiff * alignRate;
+      const desiredPitch = -0.075 - v.drivetrain.pitchAngle * 0.45;
+      fpCam.targetPitch += (desiredPitch - fpCam.targetPitch) * Math.min(1, dt * 6);
+    }
+    fpCam.yaw += (fpCam.targetYaw - fpCam.yaw) * Math.min(1, dt * 16);
+    fpCam.pitch += (fpCam.targetPitch - fpCam.pitch) * Math.min(1, dt * 16);
+
+    const isSport = v.model === "sportsbike";
+    const seatFwd = isSport ? -0.08 : -0.14;
+    const eyeY =
+      effectiveGroundY +
+      (isSport ? 1.24 : 1.35) +
+      (reducedMotion ? 0 : Math.sin(nowMs * 0.025) * 0.006 * Math.min(1, Math.abs(v.drivetrain.speedKph) / 80));
+    const camX = playerWorldX + Math.sin(bikeYaw) * seatFwd;
+    const camZ = playerWorldZ + Math.cos(bikeYaw) * seatFwd;
+    const cosP = Math.cos(fpCam.pitch);
+
+    // Subtle natural helmet banking roll into corners!
+    const bankRoll = reducedMotion ? 0 : v.drivetrain.leanAngle * 0.42;
+    camera.up.set(Math.sin(bankRoll) * Math.cos(fpCam.yaw), Math.cos(bankRoll), -Math.sin(bankRoll) * Math.sin(fpCam.yaw));
+    camera.position.set(camX, eyeY, camZ);
+    desiredTargetScratch.set(
+      camX + Math.sin(fpCam.yaw) * cosP * 10,
+      eyeY + Math.sin(fpCam.pitch) * 10,
+      camZ + Math.cos(fpCam.yaw) * cosP * 10,
+    );
+    camera.lookAt(desiredTargetScratch);
   } else if (isFirstPerson) {
+    camera.up.set(0, 1, 0);
     fpCam.yaw += (fpCam.targetYaw - fpCam.yaw) * Math.min(1, dt * 14);
     fpCam.pitch += (fpCam.targetPitch - fpCam.pitch) * Math.min(1, dt * 14);
     const isSeated = ctx.activeInterior
@@ -185,6 +222,7 @@ export function stepCamera(
     );
     camera.lookAt(desiredTargetScratch);
   } else {
+    camera.up.set(0, 1, 0);
     // Smooth chase camera alignment behind active motorcycle while cruising forward (zero camera fighting!)
     if (
       v?.kind === "motorcycle" &&

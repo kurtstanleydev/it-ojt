@@ -53,10 +53,6 @@ import {
   buildWorldHitboxGrid,
   getGroundElevation,
   OUTDOOR_WORLD_BOUNDS,
-  WALL_THICKNESS,
-  WALL_TOP,
-  WORLD_HEIGHT,
-  WORLD_WIDTH,
   WORLD_ZONES,
 } from "@/lib/world/layout";
 import { generateNpcReplyToMessage } from "@/lib/world/npc/town-npc-dialogs";
@@ -205,6 +201,13 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
         cancelWalkTargets(ctx);
       }
     },
+    setMotoControl(patch) {
+      if (patch.throttle !== undefined) ctx.virtualThrottle = patch.throttle;
+      if (patch.brake !== undefined) ctx.virtualBrake = patch.brake;
+      if (patch.drift !== undefined) ctx.virtualDrift = patch.drift;
+      if (patch.steer !== undefined) ctx.virtualSteer = patch.steer;
+      cancelWalkTargets(ctx);
+    },
     toggleSitAtMyDesk() {
       toggleSitAtMyDesk(ctx);
     },
@@ -229,12 +232,12 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
     walkToPoint(wx: number, wy: number) {
       if (ctx.activeInterior) exitShop(ctx);
       const cx = Math.max(
-        WALL_THICKNESS + 18,
-        Math.min(WORLD_WIDTH - WALL_THICKNESS - 18, wx),
+        OUTDOOR_WORLD_BOUNDS.minX + 6,
+        Math.min(OUTDOOR_WORLD_BOUNDS.maxX - 6, wx),
       );
       const cy = Math.max(
-        WALL_TOP + 20,
-        Math.min(WORLD_HEIGHT - WALL_THICKNESS - 14, wy),
+        OUTDOOR_WORLD_BOUNDS.minY + 6,
+        Math.min(OUTDOOR_WORLD_BOUNDS.maxY - 6, wy),
       );
       startOutdoorWalk(ctx, cx, cy);
     },
@@ -424,7 +427,7 @@ export function updateEngineState(ctx: EngineContext, next: World3DEngineState) 
     ctx.outdoorPathfinder = new WorldPathfinder(
       ctx.hitboxGrid,
       OUTDOOR_WORLD_BOUNDS,
-      20,
+      28,
       AVATAR_RADIUS,
     );
   }

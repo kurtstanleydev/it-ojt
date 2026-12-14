@@ -4,6 +4,7 @@ import {
 } from "@/lib/world/audio/moto-audio-engine";
 import { spawnDust } from "@/lib/world/engine/engine-path-trail";
 import type { EngineContext } from "@/lib/world/engine/engine-types";
+import { getWorldDistrictName } from "@/lib/world/layout";
 import { MOTORCYCLE_MODEL_SPECS } from "@/lib/world/outdoors/street-motorcycles";
 import { playWorldChime } from "@/lib/world/sfx";
 import type { WorldVehicleHudState } from "@/lib/world/types";
@@ -44,13 +45,21 @@ export function buildVehicleHudState(ctx: EngineContext): WorldVehicleHudState |
       issEnabled: d.issEnabled,
       issStandby: d.issStandby,
       tcsEnabled: d.tcsEnabled,
+      tcsIntervening: d.tcsIntervening,
       rideMode: d.rideMode,
       yShiftLevel: d.yShiftLevel,
       fuelPct: d.fuelPct,
       tripKm: d.tripKm,
+      odoKm: d.odoKm,
       kmPerL: d.kmPerL,
       batteryV: d.batteryV,
+      throttlePct: Math.round(d.throttle * 100),
+      leanDeg: Math.round(Math.abs((d.leanAngle * 180) / Math.PI)),
       braking: d.braking,
+      isDrifting: d.isDrifting,
+      lapSec: d.lapSec,
+      bestLapSec: d.bestLapSec,
+      districtName: getWorldDistrictName(ctx.selfAvatar.x, ctx.selfAvatar.y),
     };
   }
   const j = ctx.outdoors.getJeepneyState();

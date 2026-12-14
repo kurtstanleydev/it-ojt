@@ -78,6 +78,7 @@ interface WorldViewportControlsProps {
   drawerOpen: boolean;
   menuTab: WorldMenuTab;
   hideMobileControls: boolean;
+  hideMiniMap?: boolean;
   activeGymMinigame: GymMinigameId | null;
   activeBasketball: boolean;
   members: readonly WorldMemberSnapshot[];
@@ -130,6 +131,7 @@ export function WorldViewportControls({
   drawerOpen,
   menuTab,
   hideMobileControls,
+  hideMiniMap,
   activeGymMinigame,
   activeBasketball,
   members,
@@ -178,7 +180,7 @@ export function WorldViewportControls({
     <>
       <WorldMiniMap
         playerPos={playerPos}
-        hidden={isInShop || hideMobileControls}
+        hidden={isInShop || (hideMiniMap ?? hideMobileControls)}
         onWalkToPoint={onWalkToPoint}
       />
 

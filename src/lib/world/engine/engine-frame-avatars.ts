@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { updateDynamicSunShadow } from "@/lib/world/engine/engine-lighting";
 import {
   endShowcase,
   getOrCreateRig,
@@ -383,6 +384,7 @@ export function stepAvatarsAndAmbient(
     }
 
     outdoors.syncBasketballMode(ctx.activeBasketballPose);
+    updateDynamicSunShadow(ctx, playerWorldX, playerWorldZ);
     const { arrivedStop, drama } = outdoors.animate(
       nowSec,
       dt,

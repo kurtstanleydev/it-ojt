@@ -1,4 +1,6 @@
 import {
+  playMotoDecelPopSfx,
+  playMotoHornSfx,
   playMotoShiftPopSfx,
   playMotoStarterSfx,
   playSignalTickSfx,
@@ -20,6 +22,7 @@ import {
 } from "@/lib/world/engine/engine-vehicle-hud";
 import {
   AVATAR_RADIUS,
+  PETRO_STATION_POS,
   resolveAvatarMovement,
   type JeepneyRouteStop,
   type NearbyInteractable,
@@ -33,6 +36,7 @@ import {
   MOTO_DRIVETRAIN_SPECS,
   stepMotoDrivetrain,
 } from "@/lib/world/vehicles/motorcycle-physics";
+import { resolveRidingMotorcycleCollisions } from "@/lib/world/vehicles/vehicle-hitboxes";
 
 export {
   emitVehicleHudState,
@@ -60,11 +64,15 @@ export function mountMotorcycle(ctx: EngineContext, bikeId: string): boolean {
   ctx.selfAvatar.y = claimed.wy;
   ctx.selfAvatar.yaw = claimed.yaw;
   ctx.selfAvatar.isMoving = false;
+  ctx.fpCam.yaw = claimed.yaw;
+  ctx.fpCam.targetYaw = claimed.yaw;
+  ctx.fpCam.pitch = -0.05;
+  ctx.fpCam.targetPitch = -0.05;
   ctx.selfAvatar.chatText =
     claimed.model === "sportsbike"
-      ? "R15M started! E/Q to shift 6-speed!"
-      : `Riding ${claimed.displayName}!`;
-  ctx.selfAvatar.chatExpiresAt = Date.now() + 3800;
+      ? "R15M started! WASD drive, SPACE drift, E/Q shift, V POV!"
+      : `Riding ${claimed.displayName}! SPACE to drift-brake, V for POV!`;
+  ctx.selfAvatar.chatExpiresAt = Date.now() + 4000;
 
   const active: ActiveVehicleState = {
     kind: "motorcycle",
@@ -134,6 +142,10 @@ export function dismountVehicle(
   if (!v) return;
   cancelWalkTargets(ctx);
   stopMotoAudio();
+  ctx.virtualThrottle = 0;
+  ctx.virtualBrake = 0;
+  ctx.virtualDrift = 0;
+  ctx.virtualSteer = 0;
 
   if (v.kind === "motorcycle") {
     const bikeX = ctx.selfAvatar.x;
@@ -141,8 +153,8 @@ export function dismountVehicle(
     const bikeYaw = ctx.selfAvatar.yaw;
     ctx.outdoors.parkMotorcycle(v.bikeId, bikeX, bikeY, bikeYaw);
 
-    const sideDx = Math.cos(bikeYaw) * 34;
-    const sideDy = -Math.sin(bikeYaw) * 34;
+    const sideDx = Math.cos(bikeYaw) * 44;
+    const sideDy = -Math.sin(bikeYaw) * 44;
     const safe = resolveAvatarMovement(bikeX, bikeY, sideDx, sideDy, ctx.hitboxGrid);
     ctx.selfAvatar.x = safe.x;
     ctx.selfAvatar.y = safe.y;
@@ -182,7 +194,7 @@ export function honkActiveVehicle(ctx: EngineContext): void {
   const v = ctx.activeVehicle;
   if (!v) return;
   if (v.kind === "motorcycle") {
-    playVehicleHornSfx("moto");
+    playMotoHornSfx(v.model);
     ctx.selfAvatar.chatText = "Beep beep!";
   } else {
     playVehicleHornSfx("jeep");
@@ -201,7 +213,7 @@ export function findNearestVehicleInteractable(ctx: EngineContext): NearbyIntera
   for (const bike of ctx.outdoors.getRideableBikes()) {
     if (bike.claimed) continue;
     const d = Math.hypot(px - bike.wx, py - bike.wy);
-    if (d <= 84 && (!best || d < best.dist)) {
+    if (d <= 92 && (!best || d < best.dist)) {
       best = {
         kind: "bike",
         id: bike.id,
@@ -214,7 +226,7 @@ export function findNearestVehicleInteractable(ctx: EngineContext): NearbyIntera
 
   const jeep = ctx.outdoors.getJeepneyState();
   const jd = Math.hypot(px - jeep.wx, py - jeep.wy);
-  if (jd <= 148 && (!best || jd < best.dist)) {
+  if (jd <= 152 && (!best || jd < best.dist)) {
     best = {
       kind: "jeepney",
       id: "bayan-jeepney",
@@ -227,8 +239,8 @@ export function findNearestVehicleInteractable(ctx: EngineContext): NearbyIntera
 }
 
 /**
- * Steps realistic motorcycle throttle/brake/handlebar steering, 6-speed/CVT/YECVT drivetrain,
- * dynamic vehicle bump hitboxes, 3D fork steering, suspension pitch & engine synth audio!
+ * Steps realistic motorcycle controls (WASD + SPACE handbrake drift + mobile pedals),
+ * oriented 2-circle vehicle hitboxes, Petro-OJT auto-refuel, 3D visuals & acoustic engine synth!
  */
 export function stepActiveVehicleSim(
   ctx: EngineContext,
@@ -268,11 +280,14 @@ export function stepActiveVehicleSim(
   }
 
   const k = ctx.keys;
-  let throttle = k.has("w") || k.has("arrowup") ? 1 : 0;
-  let brake = k.has("s") || k.has("arrowdown") ? 1 : 0;
-  let steer = (k.has("a") || k.has("arrowleft") ? 1 : 0) - (k.has("d") || k.has("arrowright") ? 1 : 0);
+  let throttle = Math.max(k.has("w") || k.has("arrowup") ? 1 : 0, ctx.virtualThrottle);
+  let brake = Math.max(k.has("s") || k.has("arrowdown") ? 1 : 0, ctx.virtualBrake);
+  const driftBrake = Math.max(k.has(" ") ? 1 : 0, ctx.virtualDrift);
+  const keySteer = (k.has("a") || k.has("arrowleft") ? 1 : 0) - (k.has("d") || k.has("arrowright") ? 1 : 0);
+  let steer = Math.max(-1, Math.min(1, keySteer + ctx.virtualSteer));
 
-  if (throttle === 0 && brake === 0 && steer === 0 && mag > 0.08) {
+  // Fallback for minimap click-to-drive only if no keyboard/pedal input is pressed
+  if (throttle === 0 && brake === 0 && driftBrake === 0 && Math.abs(steer) < 0.05 && ctx.walkTarget && mag > 0.08) {
     const desiredYaw = Math.atan2(vx, vy);
     let diff = desiredYaw - selfAvatar.yaw;
     while (diff > Math.PI) diff -= Math.PI * 2;
@@ -283,13 +298,15 @@ export function stepActiveVehicleSim(
   }
 
   const d = v.drivetrain;
-  const stepRes = stepMotoDrivetrain(d, { throttle, brake, steer, dt, nowMs, yawDeltaRad: 0 });
+  const prevX = selfAvatar.x;
+  const stepRes = stepMotoDrivetrain(d, { throttle, brake, driftBrake, steer, dt, nowMs, yawDeltaRad: 0 });
 
   if (stepRes.issWokeUp) playMotoStarterSfx(true);
   if (stepRes.autoShifted && d.speedKph > 15) {
     playMotoShiftPopSfx(true);
     spawnDust(ctx, selfAvatar.x, selfAvatar.y, 1);
   }
+  if (stepRes.decelPop) playMotoDecelPopSfx();
   if (stepRes.hardBraking && nowMs - v.lastSkidMs > 380) {
     v.lastSkidMs = nowMs;
     playTireSkidSfx();
@@ -312,47 +329,67 @@ export function stepActiveVehicleSim(
 
   const worldSpd = stepRes.worldSpeedPx;
   if (Math.abs(worldSpd) > 2) {
-    const moveDx = Math.sin(selfAvatar.yaw) * worldSpd * dt;
-    const moveDy = Math.cos(selfAvatar.yaw) * worldSpd * dt;
-    const moved = resolveAvatarMovement(selfAvatar.x, selfAvatar.y, moveDx, moveDy, ctx.hitboxGrid);
+    // Drift slip angle slides travel vector sideways while chassis counter-steers!
+    const travelYaw = selfAvatar.yaw - d.driftAngle * 0.62;
+    const moveDx = Math.sin(travelYaw) * worldSpd * dt;
+    const moveDy = Math.cos(travelYaw) * worldSpd * dt;
 
-    // Dynamic vehicle-to-vehicle bump collision against unclaimed parked bikes & live Bayan Jeepney!
-    let nextX = moved.x;
-    let nextY = moved.y;
-    let bumpedVehicle = false;
-    for (const other of ctx.outdoors.getRideableBikes()) {
-      if (other.claimed || other.id === v.bikeId) continue;
-      const dist = Math.hypot(nextX - other.wx, nextY - other.wy);
-      if (dist < 44 && dist > 0.1) {
-        const push = (44 - dist) / dist;
-        nextX += (nextX - other.wx) * push;
-        nextY += (nextY - other.wy) * push;
-        bumpedVehicle = true;
-      }
-    }
-    const jeep = ctx.outdoors.getJeepneyState();
-    const jDist = Math.hypot(nextX - jeep.wx, nextY - jeep.wy);
-    if (jDist < 74 && jDist > 0.1) {
-      const push = (74 - jDist) / jDist;
-      nextX += (nextX - jeep.wx) * push;
-      nextY += (nextY - jeep.wy) * push;
-      bumpedVehicle = true;
-    }
+    const coll = resolveRidingMotorcycleCollisions(
+      selfAvatar.x,
+      selfAvatar.y,
+      moveDx,
+      moveDy,
+      selfAvatar.yaw,
+      v.bikeId,
+      ctx.hitboxGrid,
+      ctx.outdoors.getRideableBikes(),
+      ctx.outdoors.getRoamingMotoObstacles(),
+      ctx.outdoors.getJeepneyState(),
+    );
 
-    const movedDist = Math.hypot(nextX - selfAvatar.x, nextY - selfAvatar.y);
-    selfAvatar.x = nextX;
-    selfAvatar.y = nextY;
+    const movedDist = Math.hypot(coll.x - selfAvatar.x, coll.y - selfAvatar.y);
+    selfAvatar.x = coll.x;
+    selfAvatar.y = coll.y;
     selfAvatar.isMoving = movedDist > 0.35;
-    if (bumpedVehicle || movedDist < Math.abs(worldSpd) * dt * 0.35) d.speedKph *= 0.48;
+
+    if (coll.hitVehicle || coll.hitWorld) {
+      const impactDrop = coll.hitVehicle ? 0.56 : 0.72;
+      if (d.speedKph > 24 && nowMs - v.lastSkidMs > 450) {
+        v.lastSkidMs = nowMs;
+        playTireSkidSfx();
+        spawnDust(ctx, selfAvatar.x, selfAvatar.y, 3);
+        if (coll.hitVehicle) {
+          ctx.outdoors.reactToPlayerHorn(to3dX(selfAvatar.x), to3dZ(selfAvatar.y));
+        }
+      }
+      d.speedKph *= impactDrop;
+    }
+
+    // Track Mode Lap Trigger when crossing Petro-OJT North Expressway line (x=1600, y < -420)
+    if (
+      d.rideMode === "TRACK" &&
+      selfAvatar.y < -420 &&
+      ((prevX < 1600 && selfAvatar.x >= 1600) || (prevX > 1600 && selfAvatar.x <= 1600)) &&
+      d.lapSec > 10
+    ) {
+      if (d.bestLapSec === null || d.lapSec < d.bestLapSec) {
+        d.bestLapSec = d.lapSec;
+      }
+      ctx.selfAvatar.chatText = `Lap ${d.lapSec.toFixed(1)}s! Best ${d.bestLapSec.toFixed(1)}s`;
+      ctx.selfAvatar.chatExpiresAt = Date.now() + 3400;
+      d.lapSec = 0;
+      playWorldChime(880);
+    }
 
     const spin = dt * worldSpd * SCALE_3D * 4.2;
     v.entry.rig.frontWheel.rotation.x += spin;
     v.entry.rig.rearWheel.rotation.x += spin;
-    if (d.speedKph > 48) {
+    if (d.isDrifting || d.speedKph > 52) {
       ctx.sprintDustAcc += dt;
-      if (ctx.sprintDustAcc > 0.12) {
+      const interval = d.isDrifting ? 0.045 : 0.12;
+      if (ctx.sprintDustAcc > interval) {
         ctx.sprintDustAcc = 0;
-        spawnDust(ctx, selfAvatar.x, selfAvatar.y, 1);
+        spawnDust(ctx, selfAvatar.x, selfAvatar.y, d.isDrifting ? 2 : 1);
       }
     }
     ctx.state.onBroadcastMove({
@@ -373,6 +410,18 @@ export function stepActiveVehicleSim(
     selfAvatar.isMoving = false;
   }
 
+  // Petro-OJT 24/7 Gas Station Auto-Refuel when pulling slowly into fuel pumps!
+  if (
+    d.fuelPct < 96 &&
+    Math.abs(d.speedKph) < 18 &&
+    Math.hypot(selfAvatar.x - PETRO_STATION_POS.x, selfAvatar.y - (PETRO_STATION_POS.y - 45)) < 175
+  ) {
+    d.fuelPct = 100;
+    ctx.selfAvatar.chatText = "Full tank 100% at Petro-OJT!";
+    ctx.selfAvatar.chatExpiresAt = Date.now() + 3200;
+    playWorldChime(820);
+  }
+
   const bx = to3dX(selfAvatar.x);
   const bz = to3dZ(selfAvatar.y);
   v.entry.wx = selfAvatar.x;
@@ -380,7 +429,7 @@ export function stepActiveVehicleSim(
   v.entry.yaw = selfAvatar.yaw;
   const rig = v.entry.rig;
   rig.group.position.set(bx, 0, bz);
-  rig.group.rotation.y = selfAvatar.yaw;
+  rig.group.rotation.y = selfAvatar.yaw + d.driftAngle * 0.45;
   rig.frontForkPivot.rotation.y = d.steerAngle;
   rig.bodyPivot.rotation.z = d.leanAngle;
   rig.bodyPivot.rotation.x = -d.pitchAngle;
@@ -390,7 +439,7 @@ export function stepActiveVehicleSim(
       : !ctx.reducedMotion && !d.issStandby
         ? Math.sin(nowMs * 0.04) * 0.003
         : 0;
-  rig.taillightMat.emissiveIntensity = d.braking ? 3.2 : 0.65;
+  rig.taillightMat.emissiveIntensity = d.braking ? 3.4 : 0.65;
   rig.headlightMat.emissiveIntensity = d.highBeam ? 3.6 : ctx.currentSky.isNight ? 2.2 : 1.1;
   const showBeam = d.highBeam || ctx.currentSky.isNight || ctx.currentSky.phase === "uwian";
   rig.headlightBeamMesh.visible = showBeam;
@@ -408,9 +457,12 @@ export function stepActiveVehicleSim(
     model: v.model,
     rpm: d.rpm,
     redlineRpm: dtSpec.redlineRpm,
+    speedKph: d.speedKph,
     throttle: d.throttle,
     vvaActive: d.vvaActive,
     issStandby: d.issStandby,
+    yShiftLevel: d.yShiftLevel,
+    driftIntensity: d.driftIntensity,
   });
 
   ctx.currentNearby = null;
