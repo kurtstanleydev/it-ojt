@@ -102,7 +102,7 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     circleHitbox(1042 + ox, 634 + oy, 14),
     aabbFromRect(412 + ox, 630 + oy, 286, 12),
     aabbFromRect(1102 + ox, 630 + oy, 286, 12),
-    // Central Grand Plaza Benches, Town Signpost, Circular Wishing Pond & Campfire Pit/Stumps/Log Bench
+    // Central Grand Plaza Benches, Town Signpost, Circular Wishing Pond & Campfire Pit/Stumps/Log Bench + 4 Lantern Posts
     aabbFromCenter(WISHING_POND_POS.x - 185, WISHING_POND_POS.y, 24, 72),
     aabbFromCenter(WISHING_POND_POS.x + 185, WISHING_POND_POS.y, 24, 72),
     circleHitbox(1406, 1012, 12),
@@ -111,6 +111,10 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     aabbFromCenter(CAMPFIRE_SEAT.x, CAMPFIRE_SEAT.y, 76, 18),
     circleHitbox(CAMPFIRE_POS.x - 62, CAMPFIRE_POS.y - 14, 14),
     circleHitbox(CAMPFIRE_POS.x + 62, CAMPFIRE_POS.y - 14, 14),
+    circleHitbox(CAMPFIRE_POS.x - 90, CAMPFIRE_POS.y - 78, 7),
+    circleHitbox(CAMPFIRE_POS.x + 90, CAMPFIRE_POS.y - 78, 7),
+    circleHitbox(CAMPFIRE_POS.x - 90, CAMPFIRE_POS.y + 58, 7),
+    circleHitbox(CAMPFIRE_POS.x + 90, CAMPFIRE_POS.y + 58, 7),
     // 12 Ornate Vintage Street Lamps along Grand Plaza & North/South Verges
     circleHitbox(640, 774, 9),
     circleHitbox(1120, 774, 9),
@@ -131,20 +135,41 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     // West-Center Block: Bayan Commuter Waiting Shed & Dispatch Island Board
     aabbFromCenter(JEEPNEY_TERMINAL_POS.x, 1088, 120, 46),
     aabbFromCenter(JEEPNEY_TERMINAL_POS.x, 1235, 124, 54),
-    // East-Center Block: Widened Half-Court Basketball Hoop Stanchion & Spectator Bleacher Bench
+    // East-Center Block: Widened Half-Court Basketball Hoop Stanchion, Floodlight Poles & Spectator Bleacher Bench
     aabbFromCenter(BASKETBALL_HOOP_POS.x, BASKETBALL_HOOP_POS.y, 24, 18),
+    circleHitbox(BASKETBALL_COURT_POS.x - 147, BASKETBALL_COURT_POS.y - 134, 8),
+    circleHitbox(BASKETBALL_COURT_POS.x + 147, BASKETBALL_COURT_POS.y - 134, 8),
     aabbFromCenter(BASKETBALL_COURT_POS.x, BASKETBALL_COURT_POS.y + 188, 128, 22),
-    // NW Staff Parking (Parked Compact Sedan + Municipal Power Transformer) & NE 24/7 Guardhouse
+    // NW Staff Parking (Parked Compact Sedan, Municipal Power Transformer, Wheel Stop, Hedges), NE Guardhouse & Rear Studio AC Units
     aabbFromRect(752, 548, 76, 94),
     aabbFromRect(765, 490, 50, 28),
+    aabbFromCenter(790, 546, 60, 8),
     aabbFromCenter(2500, 595, 68, 68),
-    // South Seaside Waterfront Boardwalk Viewing Benches & Coastal Telescopes (south of South Ring Hwy!)
+    aabbFromCenter(2456, 646, 34, 20),
+    aabbFromCenter(2544, 646, 34, 20),
+    aabbFromCenter(680, 695, 48, 20),
+    aabbFromCenter(940, 695, 48, 20),
+    aabbFromCenter(852 + ox, 90 + oy, 34, 18),
+    aabbFromCenter(904 + ox, 90 + oy, 34, 18),
+    // Roadside Municipal Fire Hydrants & Scenic Campus Grove Trees inside Walkable Perimeter
+    circleHitbox(822, 980, 8),
+    circleHitbox(2378, 980, 8),
+    circleHitbox(822, 1660, 8),
+    circleHitbox(2378, 1660, 8),
+    circleHitbox(620, 200, 18),
+    circleHitbox(2580, 200, 18),
+    // South Seaside Waterfront Boardwalk Viewing Benches, Telescopes, Solar Bollards & Southern Cliff Railings
     aabbFromCenter(500, 2046, 68, 20),
     aabbFromCenter(1100, 2046, 68, 20),
     aabbFromCenter(2100, 2046, 68, 20),
     aabbFromCenter(2700, 2046, 68, 20),
     circleHitbox(800, 2048, 10),
     circleHitbox(2400, 2048, 10),
+    aabbFromRect(240, 2070, 1200, 12),
+    aabbFromRect(1760, 2070, 1200, 12),
+    ...[280, 480, 700, 920, 1140, 1380, 1820, 2060, 2280, 2500, 2720, 2920].map((bx) =>
+      circleHitbox(bx, 1962, 6),
+    ),
     // Moby Gym (widened 1:1 pad + Dumbbell Rack + Pull-Up Rig + Bushes)
     aabbFromCenter(gym.x, gym.y, Math.round(244 * gSc.x), Math.round(196 * gSc.z)),
     aabbFromCenter(gym.x - Math.round(73 * gSc.x), gym.y + Math.round(110 * gSc.z), Math.round(52 * gSc.x), Math.round(22 * gSc.z)),

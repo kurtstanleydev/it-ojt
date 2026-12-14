@@ -49,9 +49,10 @@ export function buildTerrainAtmosphere(
     depthWrite: false,
     fog: false,
   });
-  const celestialHalo = new three.Mesh(new three.PlaneGeometry(20, 20), celestialHaloMat);
+  const celestialHalo = new three.Mesh(new three.PlaneGeometry(24, 24), celestialHaloMat);
   parent.add(celestialHalo);
 
+  const cloudMat = new three.MeshLambertMaterial({ color: "#FFFFFF" });
   const cloudBases = Array.from({ length: 6 }, (_, c) => ({
     x: -56 + c * 22,
     y: 17.5 + (c % 2) * 2.5,
@@ -66,9 +67,10 @@ export function buildTerrainAtmosphere(
   ];
   const cloudInst = new three.InstancedMesh(
     new three.SphereGeometry(1, 10, 8),
-    new three.MeshLambertMaterial({ color: "#FFFFFF" }),
+    cloudMat,
     cloudBases.length * cloudPuffs.length,
   );
+  cloudInst.frustumCulled = false;
   parent.add(cloudInst);
 
   const ambientCount = isCompactDevice ? 12 : 20;
@@ -86,6 +88,7 @@ export function buildTerrainAtmosphere(
     new three.MeshBasicMaterial({ color: "#FDE047" }),
     ambientCount,
   );
+  fireflyInst.frustumCulled = false;
   fireflyInst.visible = false;
   parent.add(fireflyInst);
 
@@ -116,6 +119,7 @@ export function buildTerrainAtmosphere(
     petalInst.setColorAt(i, i % 2 === 0 ? pinkCol : creamCol);
   }
   if (petalInst.instanceColor) petalInst.instanceColor.needsUpdate = true;
+  petalInst.frustumCulled = false;
   parent.add(petalInst);
 
   const butterflyCount = 6;
@@ -143,6 +147,7 @@ export function buildTerrainAtmosphere(
     if (col) butterflyInst.setColorAt(i, col);
   }
   if (butterflyInst.instanceColor) butterflyInst.instanceColor.needsUpdate = true;
+  butterflyInst.frustumCulled = false;
   butterflyInst.visible = false;
   parent.add(butterflyInst);
 
@@ -183,12 +188,23 @@ export function buildTerrainAtmosphere(
       skyDomeMat.needsUpdate = true;
     }
 
-    celestialOrbMat.color.set(sky.isNight ? "#F8FAFC" : "#FEF08A");
+    celestialOrbMat.color.set(
+      sky.isNight ? "#F8FAFC" : sky.phase === "uwian" ? "#FDBA74" : "#FEF08A",
+    );
+    cloudMat.color.set(
+      sky.isNight
+        ? "#6478A8"
+        : sky.phase === "uwian"
+          ? "#FFCEB4"
+          : sky.phase === "dawn"
+            ? "#FFE8D4"
+            : "#FFFFFF",
+    );
     const orbX = sky.sunPos[0] * 2.8;
     const orbY = Math.max(18, sky.sunPos[1] * 1.6);
     celestialOrb.position.set(orbX, orbY, -84);
     celestialHalo.position.set(orbX, orbY, -83.5);
-    celestialHaloMat.opacity = sky.isNight ? 0.55 : 0.75;
+    celestialHaloMat.opacity = sky.isNight ? 0.58 : sky.phase === "uwian" ? 0.88 : 0.78;
   }
 
   function animate(

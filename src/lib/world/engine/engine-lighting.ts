@@ -6,6 +6,7 @@ import {
   stopActiveWorkout,
 } from "@/lib/world/engine/engine-props";
 import type { EngineContext } from "@/lib/world/engine/engine-types";
+import { setWorldSoundtrackSkyPhase } from "@/lib/world/sfx";
 import { getManilaClockParts, getSkyPalette } from "@/lib/world/sky";
 import { getRimLightParams } from "@/lib/world/three-graphics";
 import type { BuiltShopInterior } from "@/lib/world/three-shop-interiors";
@@ -79,8 +80,8 @@ export function applyRenderQuality(
     });
   }
 
-  sceneFog.near = quality === "eco" ? 48 : quality === "high" ? 74 : 62;
-  sceneFog.far = quality === "eco" ? 118 : quality === "high" ? 175 : 152;
+  sceneFog.near = quality === "eco" ? 64 : quality === "high" ? 96 : 82;
+  sceneFog.far = quality === "eco" ? 156 : quality === "high" ? 235 : 205;
   const showBalancedDetails = quality !== "eco";
   const showHighDetails = quality === "high";
   room.balancedDetailGroup.visible = showBalancedDetails;
@@ -172,6 +173,7 @@ export function applySkyMood(ctx: EngineContext, mood: WorldSkyMood) {
   } = ctx;
   const sky = getSkyPalette(mood);
   ctx.currentSky = sky;
+  setWorldSoundtrackSkyPhase(sky.phase);
   sceneBgColor.set(sky.sceneBg);
   sceneFog.color.set(sky.fogColor);
   const highBoost = ctx.activeQuality === "high" ? 0.06 : 0;
@@ -190,11 +192,11 @@ export function applySkyMood(ctx: EngineContext, mood: WorldSkyMood) {
     ctx.activeQuality === "eco" ? rim.intensity * 0.5 : rim.intensity;
   rimLight.position.set(rim.position[0], rim.position[1], rim.position[2]);
   envCache.applyOutdoorSky(sky, ctx.activeQuality !== "eco");
-  sunLight.shadow.camera.left = -38;
-  sunLight.shadow.camera.right = 38;
-  sunLight.shadow.camera.top = 30;
-  sunLight.shadow.camera.bottom = -30;
-  sunLight.shadow.camera.far = 96;
+  sunLight.shadow.camera.left = -58;
+  sunLight.shadow.camera.right = 58;
+  sunLight.shadow.camera.top = 44;
+  sunLight.shadow.camera.bottom = -44;
+  sunLight.shadow.camera.far = 136;
   sunLight.shadow.camera.updateProjectionMatrix();
 
   room.studioLight.intensity = Math.max(0.45, sky.pendantIntensity * 1.1);

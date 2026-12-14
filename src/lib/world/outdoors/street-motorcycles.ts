@@ -1,3 +1,4 @@
+import { createSoftRadialTexture } from "@/lib/world/three-textures";
 import type * as THREE from "three";
 import { buildModelSculptedBody } from "@/lib/world/outdoors/motorcycle-profiles";
 import {
@@ -26,10 +27,15 @@ export {
 export interface BuiltMotorcycle {
   readonly group: THREE.Group;
   readonly bodyPivot: THREE.Group;
+  readonly frontForkPivot: THREE.Group;
   readonly frontWheel: THREE.Group;
   readonly rearWheel: THREE.Group;
   readonly headlightMat: THREE.MeshStandardMaterial;
   readonly taillightMat: THREE.MeshStandardMaterial;
+  readonly leftSignalMat: THREE.MeshStandardMaterial;
+  readonly rightSignalMat: THREE.MeshStandardMaterial;
+  readonly headlightBeamMat: THREE.MeshBasicMaterial;
+  readonly headlightBeamMesh: THREE.Mesh;
   readonly spec: MotorcycleSpawnSpec;
 }
 
@@ -50,41 +56,41 @@ export function buildMotorcycleMesh(
 
   const bodyMat = new three.MeshStandardMaterial({
     color: spec.bodyColor,
-    roughness: 0.24,
-    metalness: 0.38,
+    roughness: 0.18,
+    metalness: 0.48,
   });
   const accentMat = new three.MeshStandardMaterial({
     color: spec.accentColor,
-    roughness: 0.28,
-    metalness: 0.52,
+    roughness: 0.22,
+    metalness: 0.58,
   });
   const rimMat = new three.MeshStandardMaterial({
     color: spec.rimColor,
-    roughness: 0.25,
-    metalness: 0.72,
+    roughness: 0.22,
+    metalness: 0.78,
   });
-  const darkMat = new three.MeshLambertMaterial({ color: "#18181B" });
-  const tireMat = new three.MeshLambertMaterial({ color: "#111318" });
-  const seatMat = new three.MeshLambertMaterial({ color: "#27272A" });
+  const darkMat = new three.MeshStandardMaterial({ color: "#18181B", roughness: 0.62, metalness: 0.24 });
+  const tireMat = new three.MeshStandardMaterial({ color: "#111318", roughness: 0.9, metalness: 0.04 });
+  const seatMat = new three.MeshStandardMaterial({ color: "#27272A", roughness: 0.78, metalness: 0.06 });
   const chromeMat = new three.MeshStandardMaterial({
     color: "#E2E8F0",
-    roughness: 0.18,
-    metalness: 0.85,
+    roughness: 0.14,
+    metalness: 0.9,
   });
   const goldForkMat = new three.MeshStandardMaterial({
     color: "#EAB308",
-    roughness: 0.24,
-    metalness: 0.8,
+    roughness: 0.2,
+    metalness: 0.85,
   });
   const caliperMat = new three.MeshStandardMaterial({
     color: "#DC2626",
-    roughness: 0.32,
-    metalness: 0.45,
+    roughness: 0.28,
+    metalness: 0.52,
   });
   const glassMat = new three.MeshStandardMaterial({
     color: "#0F172A",
-    roughness: 0.1,
-    metalness: 0.4,
+    roughness: 0.08,
+    metalness: 0.45,
     transparent: true,
     opacity: 0.68,
   });
@@ -92,14 +98,53 @@ export function buildMotorcycleMesh(
     color: "#FFFBEB",
     emissive: "#FEF08A",
     emissiveIntensity: 0.45,
-    roughness: 0.15,
+    roughness: 0.12,
   });
   const taillightMat = new three.MeshStandardMaterial({
     color: "#EF4444",
     emissive: "#DC2626",
     emissiveIntensity: 0.45,
-    roughness: 0.2,
+    roughness: 0.18,
   });
+  const leftSignalMat = new three.MeshStandardMaterial({
+    color: "#F59E0B",
+    emissive: "#F59E0B",
+    emissiveIntensity: 0.12,
+    roughness: 0.25,
+  });
+  const rightSignalMat = new three.MeshStandardMaterial({
+    color: "#F59E0B",
+    emissive: "#F59E0B",
+    emissiveIntensity: 0.12,
+    roughness: 0.25,
+  });
+
+  // Grounded soft contact shadow under every parked & roaming motorcycle
+  const shadowPlane = new three.Mesh(
+    new three.PlaneGeometry(1.15, 2.35),
+    new three.MeshBasicMaterial({
+      map: createSoftRadialTexture(three, "rgba(10, 14, 22, 0.56)", "rgba(10, 14, 22, 0)"),
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  shadowPlane.rotation.x = -Math.PI / 2;
+  shadowPlane.position.y = 0.038;
+  group.add(shadowPlane);
+
+  // Dynamic headlight road projection beam (scales up on High Beam or Dusk/Night!)
+  const headlightBeamMat = new three.MeshBasicMaterial({
+    map: createSoftRadialTexture(three, "rgba(255, 250, 210, 0.52)", "rgba(255, 250, 210, 0)"),
+    transparent: true,
+    opacity: 0,
+    blending: three.AdditiveBlending,
+    depthWrite: false,
+  });
+  const headlightBeamMesh = new three.Mesh(new three.PlaneGeometry(2.6, 5.4), headlightBeamMat);
+  headlightBeamMesh.rotation.x = -Math.PI / 2;
+  headlightBeamMesh.position.set(0, 0.046, info.wheelbaseHalf + 2.85);
+  headlightBeamMesh.visible = false;
+  group.add(headlightBeamMesh);
 
   const isSport = spec.model === "sportsbike";
   const wheelR = info.wheelRadius;
@@ -150,31 +195,38 @@ export function buildMotorcycleMesh(
       disc.position.x = dx;
       pivot.add(disc);
     }
-    group.add(pivot);
     return pivot;
   };
-  const frontWheel = makeWheel(wb, true);
-  const rearWheel = makeWheel(-wb, false);
 
-  // Angled Twin Telescopic / USD Front Forks, Brake Caliper & Mudguard
+  // Articulated Front Steering Assembly (turns handlebars, forks, fender & front wheel together!)
+  const frontForkPivot = new three.Group();
+  frontForkPivot.position.set(0, 0, info.barZ);
+  bodyPivot.add(frontForkPivot);
+
+  const frontWheel = makeWheel(wb - info.barZ, true);
+  frontForkPivot.add(frontWheel);
+  const rearWheel = makeWheel(-wb, false);
+  bodyPivot.add(rearWheel);
+
+  // Angled Twin Telescopic / USD Front Forks, Brake Caliper & Mudguard (inside frontForkPivot!)
   const forkMat = isSport || spec.model === "aerox" ? goldForkMat : chromeMat;
   for (const fx of [-0.105, 0.105]) {
     const fork = new three.Mesh(new three.CylinderGeometry(0.024, 0.022, 0.68, 8), forkMat);
-    fork.position.set(fx, 0.58, wb - 0.11);
+    fork.position.set(fx, 0.58, wb - info.barZ - 0.11);
     fork.rotation.x = -0.34;
-    bodyPivot.add(fork);
+    frontForkPivot.add(fork);
   }
   const caliper = new three.Mesh(new three.BoxGeometry(0.045, 0.09, 0.07), caliperMat);
-  caliper.position.set(0.085, wheelR + 0.08, wb - 0.08);
-  bodyPivot.add(caliper);
+  caliper.position.set(0.085, wheelR + 0.08, wb - info.barZ - 0.08);
+  frontForkPivot.add(caliper);
 
   const frontFender = new three.Mesh(
     new three.CylinderGeometry(wheelR + 0.04, wheelR + 0.04, 0.15, 10, 1, true, -0.5, 1.4),
     bodyMat,
   );
   frontFender.rotation.z = Math.PI / 2;
-  frontFender.position.set(0, wheelR, wb);
-  bodyPivot.add(frontFender);
+  frontFender.position.set(0, wheelR, wb - info.barZ);
+  frontForkPivot.add(frontFender);
 
   // Sculpted Model-Specific Extruded Bodywork + Side Model Emblems
   bodyPivot.add(
@@ -234,35 +286,49 @@ export function buildMotorcycleMesh(
   plateMesh.rotation.x = -0.34;
   bodyPivot.add(plateMesh);
 
-  // Handlebars, Grips, Digital Dash & Side Mirrors
+  // Working Front & Rear Left/Right Amber Turn Signal LEDs!
+  const sigGeo = new three.BoxGeometry(0.06, 0.045, 0.055);
+  for (const [sx, mat] of [
+    [info.bodyWidth * 0.52, leftSignalMat],
+    [-info.bodyWidth * 0.52, rightSignalMat],
+  ] as const) {
+    const frontSig = new three.Mesh(sigGeo, mat);
+    frontSig.position.set(sx, 0.72, wb - 0.02);
+    bodyPivot.add(frontSig);
+    const rearSig = new three.Mesh(sigGeo, mat);
+    rearSig.position.set(sx * 0.78, isSport ? 0.84 : 0.7, -wb - 0.16);
+    bodyPivot.add(rearSig);
+  }
+
+  // Articulated Handlebars, Grips, Digital Dash & Side Mirrors (rotate with frontForkPivot!)
   const barW = isSport ? 0.56 : 0.66;
   const bar = new three.Mesh(
     new three.CylinderGeometry(0.02, 0.02, barW, 7),
     isSport ? darkMat : chromeMat,
   );
   bar.rotation.z = Math.PI / 2;
-  bar.position.set(0, info.barY, info.barZ);
-  bodyPivot.add(bar);
+  bar.position.set(0, info.barY, 0);
+  frontForkPivot.add(bar);
   for (const dir of [-1, 1]) {
     const grip = new three.Mesh(new three.CylinderGeometry(0.028, 0.028, 0.14, 7), darkMat);
     grip.rotation.z = Math.PI / 2;
-    grip.position.set(dir * (barW * 0.44), info.barY, info.barZ);
-    bodyPivot.add(grip);
+    grip.position.set(dir * (barW * 0.44), info.barY, 0);
+    frontForkPivot.add(grip);
     const stalk = new three.Mesh(new three.CylinderGeometry(0.01, 0.01, 0.18, 6), darkMat);
-    stalk.position.set(dir * 0.24, info.barY + 0.09, info.barZ + 0.04);
+    stalk.position.set(dir * 0.24, info.barY + 0.09, 0.04);
     stalk.rotation.z = -dir * 0.35;
-    bodyPivot.add(stalk);
+    frontForkPivot.add(stalk);
     const mirror = new three.Mesh(new three.BoxGeometry(0.11, 0.065, 0.03), darkMat);
-    mirror.position.set(dir * 0.29, info.barY + 0.18, info.barZ + 0.04);
-    bodyPivot.add(mirror);
+    mirror.position.set(dir * 0.29, info.barY + 0.18, 0.04);
+    frontForkPivot.add(mirror);
   }
   const dash = new three.Mesh(
     new three.BoxGeometry(0.16, 0.08, 0.04),
-    new three.MeshBasicMaterial({ color: "#38BDF8" }),
+    new three.MeshBasicMaterial({ color: isSport ? "#F8FAFC" : "#38BDF8" }),
   );
-  dash.position.set(0, info.barY + 0.04, info.barZ + 0.09);
+  dash.position.set(0, info.barY + 0.04, 0.09);
   dash.rotation.x = -0.5;
-  bodyPivot.add(dash);
+  frontForkPivot.add(dash);
 
   if (spec.hasTopBox) {
     const boxColor =
@@ -380,10 +446,15 @@ export function buildMotorcycleMesh(
   return {
     group,
     bodyPivot,
+    frontForkPivot,
     frontWheel,
     rearWheel,
     headlightMat,
     taillightMat,
+    leftSignalMat,
+    rightSignalMat,
+    headlightBeamMat,
+    headlightBeamMesh,
     spec,
   };
 }

@@ -12,28 +12,28 @@ export interface RimLightParams {
 
 const PHASE_RIM_PARAMS: Record<ResolvedSkyPhase, RimLightParams> = {
   dawn: {
-    color: "#FFB997",
-    intensity: 0.62,
+    color: "#FFB38A",
+    intensity: 0.72,
     position: [18, 9, 14],
-    envIntensity: 0.56,
+    envIntensity: 0.64,
   },
   day: {
-    color: "#B8E6FF",
-    intensity: 0.54,
+    color: "#B4E4FF",
+    intensity: 0.62,
     position: [-14, 12, 16],
-    envIntensity: 0.54,
-  },
-  uwian: {
-    color: "#FF9F6E",
-    intensity: 0.78,
-    position: [-18, 8, 12],
     envIntensity: 0.62,
   },
+  uwian: {
+    color: "#FF925E",
+    intensity: 0.88,
+    position: [-18, 8, 12],
+    envIntensity: 0.72,
+  },
   night: {
-    color: "#7FB2FF",
-    intensity: 0.66,
+    color: "#7FB6FF",
+    intensity: 0.74,
     position: [-12, 11, 15],
-    envIntensity: 0.44,
+    envIntensity: 0.54,
   },
 };
 
@@ -98,7 +98,7 @@ export function createProceduralEnvCache(
     const domeMat = new three.MeshBasicMaterial({ map: skyTex, side: three.BackSide });
     envScene.add(new three.Mesh(domeGeo, domeMat));
 
-    const sunGeo = new three.SphereGeometry(2.6, 10, 8);
+    const sunGeo = new three.SphereGeometry(3.2, 12, 10);
     const sunMat = new three.MeshBasicMaterial({ color: sunHex });
     const sunOrb = new three.Mesh(sunGeo, sunMat);
     const mag = Math.hypot(sunPos[0], sunPos[1], sunPos[2]) || 1;
@@ -109,12 +109,17 @@ export function createProceduralEnvCache(
     );
     envScene.add(sunOrb);
 
-    const warmPanelGeo = new three.PlaneGeometry(10, 10);
-    const warmPanelMat = new three.MeshBasicMaterial({ color: "#FFF5E0", side: three.DoubleSide });
+    // Overhead crisp sky specular panel + warm side fill panel for realistic clearcoat motorcycle & chrome reflections
+    const warmPanelGeo = new three.PlaneGeometry(12, 12);
+    const warmPanelMat = new three.MeshBasicMaterial({ color: "#FFF7E6", side: three.DoubleSide });
     const bouncePanel = new three.Mesh(warmPanelGeo, warmPanelMat);
-    bouncePanel.position.set(-8, 6, 8);
+    bouncePanel.position.set(-8, 7, 9);
     bouncePanel.lookAt(0, 0, 0);
     envScene.add(bouncePanel);
+    const overheadPanel = new three.Mesh(warmPanelGeo, warmPanelMat);
+    overheadPanel.position.set(2, 15, 2);
+    overheadPanel.rotation.x = Math.PI / 2;
+    envScene.add(overheadPanel);
 
     const rt = pmrem.fromScene(envScene, 0.04);
     domeGeo.dispose();

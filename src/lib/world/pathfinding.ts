@@ -54,7 +54,7 @@ export class WorldPathfinder {
     this.bounds = bounds;
     this.cellSize = Math.max(0.15, cellSize);
     this.agentRadius = agentRadius;
-    this.losMargin = this.cellSize * 0.08;
+    this.losMargin = this.cellSize * 0.06;
     this.cols = Math.max(1, Math.ceil((bounds.maxX - bounds.minX) / this.cellSize));
     this.rows = Math.max(1, Math.ceil((bounds.maxY - bounds.minY) / this.cellSize));
     this.totalCells = this.cols * this.rows;
@@ -73,8 +73,8 @@ export class WorldPathfinder {
 
   private bakeNavGrid(): void {
     const { cols, rows, bounds, cellSize, agentRadius, grid, nav } = this;
-    // Slight bake inflation prevents A* from grazing sharp collider seams
-    const bakeRadius = agentRadius + cellSize * 0.06;
+    // Bake inflation strictly exceeds losMargin so adjacent A* cells never graze collider seams
+    const bakeRadius = agentRadius + cellSize * 0.1;
 
     for (let r = 0; r < rows; r += 1) {
       const cy = bounds.minY + (r + 0.5) * cellSize;

@@ -95,11 +95,11 @@ export function startThreeOfficeEngine(
   sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   sunLight.shadow.radius = 2.4;
   sunLight.shadow.camera.near = 2;
-  sunLight.shadow.camera.far = 120;
-  sunLight.shadow.camera.left = -48;
-  sunLight.shadow.camera.right = 48;
-  sunLight.shadow.camera.top = 38;
-  sunLight.shadow.camera.bottom = -38;
+  sunLight.shadow.camera.far = 136;
+  sunLight.shadow.camera.left = -58;
+  sunLight.shadow.camera.right = 58;
+  sunLight.shadow.camera.top = 44;
+  sunLight.shadow.camera.bottom = -44;
   sunLight.shadow.bias = -0.0012;
   sunLight.shadow.normalBias = 0.02;
   scene.add(sunLight);

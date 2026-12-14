@@ -84,8 +84,10 @@ export function buildTownPlaza(
     { x1: ROAD_LANES.eastInnerLeft, z1: ROAD_LANES.northRingBottom, x2: ROAD_LANES.eastInnerRight, z2: ROAD_LANES.southRingTop },
   ];
   const asphaltTex = createAsphaltRoadTexture(three, anisotropy);
-  const asphaltMat = new three.MeshLambertMaterial({
+  const asphaltMat = new three.MeshStandardMaterial({
     map: asphaltTex,
+    roughness: 0.88,
+    metalness: 0.04,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
@@ -113,8 +115,10 @@ export function buildTownPlaza(
     { x1: 2520, z1: 1420, x2: 2680, z2: ROAD_LANES.southRingTop },
   ];
   const cobbleTex = createCobblestoneTexture(three, anisotropy);
-  const cobbleMat = new three.MeshLambertMaterial({
+  const cobbleMat = new three.MeshStandardMaterial({
     map: cobbleTex,
+    roughness: 0.84,
+    metalness: 0.04,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,

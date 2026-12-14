@@ -47,25 +47,30 @@ export function createCloverMeadowTexture(
     size,
     size,
     (ctx) => {
-      ctx.fillStyle = "#76C267";
+      ctx.fillStyle = "#6FBD60";
       ctx.fillRect(0, 0, size, size);
-      for (let i = 0; i < 36; i += 1) {
-        const r = 34 + (i % 4) * 14;
+      // Subtle sun-mowed park turf bands for architectural lawn richness
+      for (let b = 0; b < 8; b += 1) {
+        ctx.fillStyle = b % 2 === 0 ? "rgba(255, 255, 232, 0.045)" : "rgba(44, 108, 46, 0.045)";
+        ctx.fillRect(b * 64, 0, 64, size);
+      }
+      for (let i = 0; i < 48; i += 1) {
+        const r = 30 + (i % 4) * 14;
         ctx.fillStyle =
-          i % 2 === 0 ? "rgba(96, 178, 86, 0.24)" : "rgba(150, 218, 122, 0.22)";
+          i % 2 === 0 ? "rgba(86, 168, 76, 0.24)" : "rgba(154, 222, 126, 0.24)";
         drawWrapped(size, (i * 151 + 37) % size, (i * 109 + 53) % size, r + 2, (ox, oy) => {
           ctx.beginPath();
           ctx.arc(ox, oy, r, 0, Math.PI * 2);
           ctx.fill();
         });
       }
-      for (let i = 0; i < 56; i += 1) {
+      for (let i = 0; i < 84; i += 1) {
         const rot = (i % 6) * 0.45;
         ctx.fillStyle =
-          i % 3 === 0 ? "rgba(82, 158, 72, 0.26)" : "rgba(168, 226, 138, 0.28)";
+          i % 3 === 0 ? "rgba(74, 148, 66, 0.28)" : "rgba(174, 232, 144, 0.28)";
         drawWrapped(size, (i * 89 + 29) % size, (i * 131 + 17) % size, 10, (ox, oy) => {
           ctx.beginPath();
-          ctx.ellipse(ox, oy, 6.5, 4, rot, 0, Math.PI * 2);
+          ctx.ellipse(ox, oy, 6.5, 3.6, rot, 0, Math.PI * 2);
           ctx.fill();
         });
       }
@@ -152,21 +157,49 @@ export function createSkyDomeTexture(
 ): THREE.CanvasTexture {
   return makeCanvasTexture(
     three,
-    128,
     256,
+    512,
     (ctx) => {
-      const grad = ctx.createLinearGradient(0, 0, 0, 256);
+      const grad = ctx.createLinearGradient(0, 0, 0, 512);
       grad.addColorStop(0, skyTop);
-      grad.addColorStop(0.58, skyHorizon);
+      grad.addColorStop(0.42, skyTop);
+      grad.addColorStop(0.56, skyHorizon);
       grad.addColorStop(1, skyHorizon);
       ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 128, 256);
+      ctx.fillRect(0, 0, 256, 512);
+      // Soft atmospheric horizon scattering glow band
+      const band = ctx.createLinearGradient(0, 210, 0, 310);
+      band.addColorStop(0, "rgba(255,255,255,0)");
+      band.addColorStop(0.5, isNight ? "rgba(147,197,253,0.14)" : "rgba(255,248,220,0.28)");
+      band.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = band;
+      ctx.fillRect(0, 210, 256, 100);
       if (isNight) {
-        for (let i = 0; i < 84; i += 1) {
-          ctx.fillStyle =
-            i % 4 === 0 ? "rgba(254, 240, 138, 0.9)" : "rgba(255, 255, 255, 0.82)";
+        // Subtle diagonal Milky Way stardust veil
+        ctx.fillStyle = "rgba(186, 214, 255, 0.06)";
+        for (let b = 0; b < 14; b += 1) {
           ctx.beginPath();
-          ctx.arc((i * 29 + 11) % 126, (i * 19 + 5) % 124, i % 5 === 0 ? 1.5 : 0.95, 0, Math.PI * 2);
+          ctx.ellipse(b * 20, 48 + b * 12, 34, 14, 0.55, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        for (let i = 0; i < 140; i += 1) {
+          ctx.fillStyle =
+            i % 5 === 0
+              ? "rgba(254, 240, 138, 0.94)"
+              : i % 3 === 0
+                ? "rgba(191, 219, 254, 0.88)"
+                : "rgba(255, 255, 255, 0.84)";
+          const r = i % 11 === 0 ? 2.0 : i % 4 === 0 ? 1.35 : 0.85;
+          ctx.beginPath();
+          ctx.arc((i * 53 + 17) % 252, (i * 37 + 9) % 235, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        // High-altitude painted cirrus cloud streaks for daytime sky depth
+        ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+        for (let c = 0; c < 12; c += 1) {
+          ctx.beginPath();
+          ctx.ellipse((c * 67 + 24) % 256, 118 + (c % 5) * 24, 38 + (c % 3) * 14, 4.5, 0.04, 0, Math.PI * 2);
           ctx.fill();
         }
       }

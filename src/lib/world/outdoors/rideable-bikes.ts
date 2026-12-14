@@ -109,8 +109,12 @@ export function buildRideableBikes(
       bike.rig.group.rotation.y = yaw;
       bike.rig.bodyPivot.rotation.set(0, 0, 0);
       bike.rig.bodyPivot.position.y = 0;
+      bike.rig.frontForkPivot.rotation.set(0, 0, 0);
       bike.rig.headlightMat.emissiveIntensity = 0.14;
       bike.rig.taillightMat.emissiveIntensity = 0.16;
+      bike.rig.leftSignalMat.emissiveIntensity = 0.12;
+      bike.rig.rightSignalMat.emissiveIntensity = 0.12;
+      bike.rig.headlightBeamMesh.visible = false;
       bike.proxy.position.set(x3, 0.68, z3);
       bike.proxy.visible = true;
     },

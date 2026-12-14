@@ -6,7 +6,7 @@ import {
 } from "@/lib/world/outdoors/district-shared";
 import type { RoamingJeepRig } from "@/lib/world/outdoors/vehicle-traffic";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
-import { makeCanvasTexture } from "@/lib/world/three-textures";
+import { createSoftRadialTexture, makeCanvasTexture } from "@/lib/world/three-textures";
 import { type HitProxyKit, makeFrontSignBox } from "@/lib/world/three-utils";
 
 export interface JeepneyDistrictHandles {
@@ -174,6 +174,19 @@ export function buildJeepneyDistrict(
   bodyPivot.rotation.y = Math.PI / 2;
   jeep.add(bodyPivot);
 
+  // Grounded soft contact shadow under the BAYAN Sarao Jeepney
+  const jeepShadow = new three.Mesh(
+    new three.PlaneGeometry(2.35, 5.15),
+    new three.MeshBasicMaterial({
+      map: createSoftRadialTexture(three, "rgba(10, 14, 22, 0.6)", "rgba(10, 14, 22, 0)"),
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  jeepShadow.rotation.x = -Math.PI / 2;
+  jeepShadow.position.y = 0.039;
+  jeep.add(jeepShadow);
+
   const jeepHeadlightMat = new three.MeshStandardMaterial({
     color: "#FFFBEB",
     emissive: "#FDE047",
@@ -245,6 +258,13 @@ export function buildJeepneyDistrict(
     grabBar.position.set(0.65, 1.82, rz);
     bodyPivot.add(grabBar);
   }
+  // Warm interior passenger ceiling light strip (glows warmly inside the cabin!)
+  const cabinLightStrip = new three.Mesh(
+    new three.BoxGeometry(2.05, 0.04, 0.14),
+    jeepHeadlightMat,
+  );
+  cabinLightStrip.position.set(0.65, 1.86, 0);
+  bodyPivot.add(cabinLightStrip);
 
   // Open-Window Stainless Roof Pillars (leaving crisp panoramic side windows)
   for (const [px, pz] of [
@@ -324,9 +344,19 @@ export function buildJeepneyDistrict(
   jBumper.position.set(-2.18, 0.4, 0);
   bodyPivot.add(jBumper);
   for (const hz of [-0.18, 0.18]) {
+    const pedestal = new three.Mesh(new three.BoxGeometry(0.24, 0.06, 0.08), jeepGoldMat);
+    pedestal.position.set(-1.78, 1.13, hz);
+    bodyPivot.add(pedestal);
     const horse = new three.Mesh(new three.BoxGeometry(0.2, 0.22, 0.055), chromeMat);
-    horse.position.set(-1.78, 1.22, hz);
+    horse.position.set(-1.78, 1.24, hz);
     bodyPivot.add(horse);
+  }
+  // Stainless front bumper fog lamps + mudguard arches
+  for (const fz of [-0.62, 0.62]) {
+    const fog = new three.Mesh(new three.CylinderGeometry(0.06, 0.06, 0.07, 8), jeepGoldMat);
+    fog.rotation.z = Math.PI / 2;
+    fog.position.set(-2.26, 0.44, fz);
+    bodyPivot.add(fog);
   }
   for (const hz of [-0.5, -0.34, 0.34, 0.5]) {
     const hl = new three.Mesh(new three.CylinderGeometry(0.082, 0.082, 0.08, 10), jeepHeadlightMat);

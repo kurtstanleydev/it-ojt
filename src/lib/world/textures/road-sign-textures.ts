@@ -2,30 +2,54 @@ import type * as THREE from "three";
 import type { RoadSignKind } from "@/lib/world/layout";
 import { makeCanvasTexture } from "@/lib/world/three-textures";
 
-/** Realistic dark Philippine asphalt texture with subtle mineral aggregate grain. */
+/** Realistic weathered Philippine asphalt texture with mineral aggregate, tire tracks & subtle tar seams. */
 export function createAsphaltRoadTexture(
   three: typeof THREE,
   anisotropy: number,
 ): THREE.CanvasTexture {
   return makeCanvasTexture(
     three,
-    256,
-    256,
+    512,
+    512,
     (ctx) => {
-      ctx.fillStyle = "#363B44";
-      ctx.fillRect(0, 0, 256, 256);
-      // Subtle aggregate speckles (deterministic pattern -> crisp anti-aliased asphalt!)
-      for (let i = 0; i < 1600; i += 1) {
-        const x = (i * 73 + 19) % 256;
-        const y = (i * 137 + 41) % 256;
-        const shade = i % 3 === 0 ? "#474E5A" : i % 3 === 1 ? "#2B2F37" : "#525A66";
-        ctx.fillStyle = shade;
-        ctx.fillRect(x, y, 2, 2);
+      ctx.fillStyle = "#31363F";
+      ctx.fillRect(0, 0, 512, 512);
+      // Fine multi-tone crushed basalt aggregate grain
+      for (let i = 0; i < 4200; i += 1) {
+        const x = (i * 131 + 29) % 512;
+        const y = (i * 257 + 71) % 512;
+        ctx.fillStyle =
+          i % 4 === 0
+            ? "#444B57"
+            : i % 4 === 1
+              ? "#252930"
+              : i % 4 === 2
+                ? "#525B68"
+                : "#3A404B";
+        ctx.fillRect(x, y, i % 5 === 0 ? 3 : 2, 2);
       }
-      // Subtle tire wear sheen bands
-      ctx.fillStyle = "rgba(255,255,255,0.028)";
-      ctx.fillRect(0, 44, 256, 32);
-      ctx.fillRect(0, 178, 256, 32);
+      // Realistic polished dual tire wear tracks along lanes
+      const g1 = ctx.createLinearGradient(0, 56, 0, 168);
+      g1.addColorStop(0, "rgba(255,255,255,0)");
+      g1.addColorStop(0.5, "rgba(255,255,255,0.045)");
+      g1.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = g1;
+      ctx.fillRect(0, 56, 512, 112);
+
+      const g2 = ctx.createLinearGradient(0, 326, 0, 438);
+      g2.addColorStop(0, "rgba(255,255,255,0)");
+      g2.addColorStop(0.5, "rgba(255,255,255,0.045)");
+      g2.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = g2;
+      ctx.fillRect(0, 326, 512, 112);
+
+      // Subtle bitumen expansion joint seam
+      ctx.strokeStyle = "rgba(15,18,24,0.34)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 256);
+      ctx.lineTo(512, 256);
+      ctx.stroke();
     },
     { repeatX: 1, repeatY: 1, anisotropy },
   );
