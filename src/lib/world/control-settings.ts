@@ -43,11 +43,11 @@ export const DEFAULT_CONTROL_SLOT_POSITIONS: Record<
 > = {
   stick: { id: "stick", label: "Analog Stick", group: "foot", xPct: 12, yPct: 84 },
   jump: { id: "jump", label: "Jump", group: "foot", xPct: 89, yPct: 85 },
-  motoSteer: { id: "motoSteer", label: "Steer", group: "moto", xPct: 16, yPct: 85 },
+  motoSteer: { id: "motoSteer", label: "Steer", group: "moto", xPct: 16, yPct: 86 },
   motoGear: { id: "motoGear", label: "D / N / R & Gear", group: "moto", xPct: 16, yPct: 68 },
-  motoBrake: { id: "motoBrake", label: "Brake", group: "moto", xPct: 64, yPct: 85 },
-  motoDrift: { id: "motoDrift", label: "Drift", group: "moto", xPct: 77, yPct: 85 },
-  motoGas: { id: "motoGas", label: "Gas", group: "moto", xPct: 90, yPct: 85 },
+  motoBrake: { id: "motoBrake", label: "Brake", group: "moto", xPct: 76, yPct: 86 },
+  motoDrift: { id: "motoDrift", label: "Drift", group: "moto", xPct: 76, yPct: 68 },
+  motoGas: { id: "motoGas", label: "Gas", group: "moto", xPct: 91, yPct: 80 },
 };
 
 export function clampSlotOffset(val: number): number {

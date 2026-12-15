@@ -5,18 +5,22 @@ import {
   ArrowRight,
   ArrowUp,
   Check,
-  Flame,
   Gamepad2,
   GripHorizontal,
   Lock,
   Move,
-  Octagon,
   RotateCcw,
   Save,
   Unlock,
   X,
 } from "lucide-react";
 import { useRef, useState } from "react";
+import {
+  BrakeRotorIcon,
+  DriftSlideIcon,
+  SteerChevronIcon,
+  ThrottleChevronIcon,
+} from "@/components/world/world-moto-pedal-icons";
 import {
   clampSlotOffset,
   DEFAULT_CONTROL_SLOT_POSITIONS,
@@ -92,11 +96,11 @@ function SlotPreviewBadge({
           </div>
         ) : (
           <>
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-zinc-800">
-              <ArrowLeft className="h-4 w-4" />
+            <span className="flex h-11 w-12 items-center justify-center rounded-l-xl rounded-r-md border border-zinc-700 bg-zinc-900">
+              <SteerChevronIcon dir="left" className="h-5 w-5" />
             </span>
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-zinc-800">
-              <ArrowRight className="h-4 w-4" />
+            <span className="flex h-11 w-12 items-center justify-center rounded-l-md rounded-r-xl border border-zinc-700 bg-zinc-900">
+              <SteerChevronIcon dir="right" className="h-5 w-5" />
             </span>
           </>
         )}
@@ -108,23 +112,24 @@ function SlotPreviewBadge({
   }
   if (slotId === "motoBrake") {
     return (
-      <div className="flex h-14 w-13 flex-col items-center justify-center rounded-2xl border-2 border-rose-300 bg-rose-600/92 font-mono text-[9px] font-black text-white shadow-lg">
-        <Octagon className="h-3.5 w-3.5" />
+      <div className="flex h-15 w-15 flex-col items-center justify-center gap-0.5 rounded-full border-2 border-rose-500/80 bg-zinc-950/92 font-mono text-[8.5px] font-black text-rose-200 shadow-lg">
+        <BrakeRotorIcon className="h-5 w-5 text-rose-400" />
         <span>BRAKE</span>
       </div>
     );
   }
   if (slotId === "motoDrift") {
     return (
-      <div className="flex h-14 w-13 flex-col items-center justify-center rounded-2xl border-2 border-orange-300 bg-orange-600/92 font-mono text-[9px] font-black text-white shadow-lg">
-        <Flame className="h-3.5 w-3.5" />
+      <div className="flex h-11 w-15 flex-col items-center justify-center gap-0.5 rounded-t-2xl rounded-b-xl border border-amber-500/75 bg-zinc-950/92 font-mono text-[8.5px] font-black text-amber-200 shadow-lg">
+        <DriftSlideIcon className="h-3.5 w-3.5 text-amber-400" />
         <span>DRIFT</span>
       </div>
     );
   }
   return (
-    <div className="flex h-14 w-15 flex-col items-center justify-center rounded-2xl border-2 border-emerald-300 bg-emerald-600/92 font-mono text-[9.5px] font-black text-white shadow-lg">
-      <ArrowUp className="h-4 w-4" />
+    <div className="flex h-[104px] w-14 flex-col items-center justify-between rounded-2xl border-2 border-emerald-500/80 bg-zinc-950/92 py-2.5 font-mono text-[9px] font-black text-emerald-100 shadow-lg">
+      <span className="h-[3px] w-6 rounded-full bg-emerald-400/80" />
+      <ThrottleChevronIcon className="h-6 w-5 text-emerald-400" />
       <span>GAS</span>
     </div>
   );

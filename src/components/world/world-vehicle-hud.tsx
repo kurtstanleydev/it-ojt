@@ -25,6 +25,7 @@ import {
 } from "@/components/world/moto-clusters/yamaha-clusters";
 import {
   CompactMotoGaugeCard,
+  MobileBottomCockpitCluster,
   MobileMotoTopPill,
 } from "@/components/world/world-moto-compact-cluster";
 import {
@@ -199,7 +200,7 @@ export function WorldVehicleHud({
           </div>
         </div>
 
-        {/* 2. MOBILE PORTRAIT & COMPACT LANDSCAPE HUD (Top Telemetry Pill + Corner Thumb Pads = 85%+ Open Road!) */}
+        {/* 2. MOBILE PORTRAIT & COMPACT LANDSCAPE HUD (Machined Ergonomic Cockpit = 85%+ Open Road!) */}
         <div className={useMobileLayout ? "block" : "[@media(hover:hover)_and_(pointer:fine)]:hidden"}>
           <div
             className={`pointer-events-none absolute right-2 left-2 z-30 flex flex-col items-center gap-1.5 ${
@@ -207,16 +208,18 @@ export function WorldVehicleHud({
             }`}
           >
             <div className="flex items-center gap-1.5">
-              <MobileMotoTopPill
-                vehicle={vehicle}
-                clusterOpen={mobileClusterOpen}
-                onToggleCluster={() => {
-                  setControlsOpen(false);
-                  setMobileClusterOpen((prev) => !prev);
-                }}
-              />
+              {!isCompactLandscape ? (
+                <MobileMotoTopPill
+                  vehicle={vehicle}
+                  clusterOpen={mobileClusterOpen}
+                  onToggleCluster={() => {
+                    setControlsOpen(false);
+                    setMobileClusterOpen((prev) => !prev);
+                  }}
+                />
+              ) : null}
 
-              <div className={cn("pointer-events-auto flex items-center gap-1 rounded-full border border-zinc-600/80 bg-zinc-950/92 p-0.5 text-white", uiFx.cardShadows && "shadow-lg", uiFx.backdropBlur && "backdrop-blur-sm")}>
+              <div className={cn("pointer-events-auto flex items-center gap-1 rounded-full border border-zinc-700/85 bg-zinc-950/92 p-0.5 text-white", uiFx.cardShadows && "shadow-lg", uiFx.backdropBlur && "backdrop-blur-sm")}>
                 <button
                   type="button"
                   onClick={onTogglePov}
@@ -289,6 +292,19 @@ export function WorldVehicleHud({
               </div>
             ) : null}
           </div>
+
+          {isCompactLandscape ? (
+            <div className="pointer-events-none absolute right-0 bottom-[max(0.45rem,env(safe-area-inset-bottom))] left-0 z-30 flex justify-center">
+              <MobileBottomCockpitCluster
+                vehicle={vehicle}
+                clusterOpen={mobileClusterOpen}
+                onToggleCluster={() => {
+                  setControlsOpen(false);
+                  setMobileClusterOpen((prev) => !prev);
+                }}
+              />
+            </div>
+          ) : null}
 
           <MobileMotoThumbPads
             vehicle={vehicle}

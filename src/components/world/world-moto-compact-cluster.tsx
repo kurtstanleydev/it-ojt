@@ -338,3 +338,113 @@ export function MobileMotoTopPill({
     </button>
   );
 }
+
+/**
+ * Low-profile bottom-center docked cockpit gauge for landscape / touch gameplay.
+ * Leaves the entire upper road & horizon unobstructed while giving a curved LED
+ * tach strip, crisp tabular KM/H, machined GEAR indicator, and live lean balance bar.
+ */
+export function MobileBottomCockpitCluster({
+  vehicle,
+  clusterOpen,
+  onToggleCluster,
+}: {
+  vehicle: WorldVehicleHudState;
+  clusterOpen: boolean;
+  onToggleCluster: () => void;
+}) {
+  const isManual = vehicle.transmission === "manual-6";
+  const isYecvt = vehicle.transmission === "yecvt";
+  const gear = vehicle.gear ?? 1;
+  const rpm = vehicle.rpm ?? 1600;
+  const redline = vehicle.redlineRpm ?? 9500;
+  const leanDeg = Math.max(-35, Math.min(35, vehicle.leanDeg ?? 0));
+  const leanPct = 50 + (leanDeg / 35) * 42;
+  const leftOn =
+    (vehicle.turnSignal === "left" || vehicle.turnSignal === "hazard") &&
+    Boolean(vehicle.signalBlinkOn);
+  const rightOn =
+    (vehicle.turnSignal === "right" || vehicle.turnSignal === "hazard") &&
+    Boolean(vehicle.signalBlinkOn);
+  const gearText =
+    vehicle.driveMode === "R"
+      ? "R"
+      : vehicle.driveMode === "N"
+        ? "N"
+        : isManual
+          ? gear === 0
+            ? "N"
+            : String(gear)
+          : isYecvt
+            ? `Y${vehicle.yShiftLevel ?? 0}`
+            : "D";
+
+  return (
+    <button
+      type="button"
+      onClick={onToggleCluster}
+      aria-expanded={clusterOpen}
+      aria-label="Toggle full motorcycle cockpit cluster"
+      className="pointer-events-auto flex w-[210px] flex-col gap-1 rounded-t-2xl rounded-b-xl border border-zinc-700/85 bg-zinc-950/90 px-2.5 py-1.5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_10px_24px_rgba(0,0,0,0.5)] active:scale-[0.98]"
+    >
+      {/* Stepped LED Tachometer Arc Bar */}
+      <SteppedTachBar
+        rpm={rpm}
+        minRpm={0}
+        maxRpm={redline}
+        segments={14}
+        redFromIdx={11}
+        activeColor={vehicle.vvaActive ? "bg-amber-300" : "bg-sky-400"}
+      />
+
+      {/* Core Cockpit Row: Signals + Giant Speed + Machined Gear Box */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1">
+          <TurnArrowIcon dir="left" active={leftOn} />
+          <HighBeamIcon active={Boolean(vehicle.highBeam)} />
+        </div>
+
+        <div className="flex items-baseline gap-1 leading-none">
+          <span className="font-mono text-[22px] font-black tracking-tight tabular-nums">
+            {Math.abs(Math.round(vehicle.speedKph))}
+          </span>
+          <span className="font-mono text-[8px] font-bold tracking-wider text-zinc-400 uppercase">
+            km/h
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1">
+          <span
+            className={`inline-flex h-6 min-w-6 items-center justify-center rounded-md border px-1 font-mono text-[11px] font-black tabular-nums ${
+              vehicle.driveMode === "R"
+                ? "border-rose-400/70 bg-rose-500/25 text-rose-200"
+                : vehicle.driveMode === "N"
+                  ? "border-amber-400/70 bg-amber-400/20 text-amber-300"
+                  : vehicle.shiftLight
+                    ? "border-red-400 bg-red-500/30 text-red-200"
+                    : "border-zinc-700 bg-zinc-900 text-sky-300"
+            }`}
+          >
+            {gearText}
+          </span>
+          <TurnArrowIcon dir="right" active={rightOn} />
+        </div>
+      </div>
+
+      {/* Subtle Chassis Lean Balance Track */}
+      <div className="relative h-1 w-full overflow-hidden rounded-full bg-zinc-800/90">
+        <span
+          aria-hidden="true"
+          className="absolute top-0 left-1/2 h-full w-px -translate-x-1/2 bg-zinc-600"
+        />
+        <span
+          aria-hidden="true"
+          style={{ left: `${leanPct}%` }}
+          className={`absolute top-0 h-full w-3 -translate-x-1/2 rounded-full transition-[left] duration-75 ${
+            vehicle.isDrifting ? "bg-amber-400" : "bg-sky-400"
+          }`}
+        />
+      </div>
+    </button>
+  );
+}
