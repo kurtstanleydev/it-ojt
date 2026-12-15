@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import type { SavedWorldChinStyle } from "@/lib/preferences/constants";
 import type { BuiltWheelchairRig } from "@/lib/world/avatar/avatar-custom-meshes";
 import type { ResolvedWorldAvatarStyle } from "@/lib/world/avatar/avatar-style-catalog";
 import type { BasketballLivePose } from "@/lib/world/basketball/kuroko-types";
@@ -40,6 +41,7 @@ export interface AvatarSharedKit {
   armCuffGeo: THREE.CylinderGeometry;
   handGeo: THREE.SphereGeometry;
   headGeo: THREE.SphereGeometry;
+  headGeos: Record<SavedWorldChinStyle, THREE.BufferGeometry>;
   earGeo: THREE.SphereGeometry;
   eyeGeo: THREE.SphereGeometry;
   catchlightGeo: THREE.SphereGeometry;
@@ -156,6 +158,7 @@ export interface AvatarRigParts {
   leftArmCuffMesh: THREE.Mesh | null;
   rightArmCuffMesh: THREE.Mesh | null;
   headGroup: THREE.Group;
+  head: THREE.Mesh;
   accessoryGroup: THREE.Group;
   bodyFeatureGroup: THREE.Group;
   wheelchairMount: THREE.Group;

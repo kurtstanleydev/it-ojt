@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, HelpCircle, Play, Shield, Swords, Trophy, Users, X, Zap } from "lucide-react";
+import { Bot, GraduationCap, Play, Shield, Swords, Trophy, Users, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BasketballStyleIcon } from "@/components/world/world-basketball-style-bar";
 import type { FullCourtFormat } from "@/lib/world/basketball/fullcourt-types";
@@ -61,10 +61,10 @@ export function BoxingPreMatchSetup({
               <button
                 type="button"
                 onClick={onOpenTutorial}
-                className="inline-flex h-7 items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2.5 font-mono text-[10px] font-bold text-sky-200 hover:bg-white/20 hover:text-white"
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-emerald-300/35 bg-emerald-500/18 px-2.5 font-mono text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/30 hover:text-white"
               >
-                <HelpCircle className="h-3 w-3" aria-hidden="true" />
-                Tutorial
+                <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
+                Practice
               </button>
             ) : null}
             <span className="rounded-full border border-white/15 bg-white/8 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase text-white/75">
@@ -245,10 +245,10 @@ export function BasketballPreMatchSetup({
               <button
                 type="button"
                 onClick={onOpenTutorial}
-                className="inline-flex h-7 items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2.5 font-mono text-[10px] font-bold text-sky-200 hover:bg-white/20 hover:text-white"
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-emerald-300/35 bg-emerald-500/18 px-2.5 font-mono text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/30 hover:text-white"
               >
-                <HelpCircle className="h-3 w-3" aria-hidden="true" />
-                Tutorial
+                <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
+                Practice
               </button>
             ) : null}
             <span className="rounded-full border border-white/15 bg-white/8 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase text-white/75">

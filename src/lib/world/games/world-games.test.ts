@@ -57,6 +57,8 @@ import {
   startUnoMatch,
 } from "@/lib/world/games/uno-engine";
 import {
+  advancePracticeDrill,
+  createPracticeState,
   MINIGAME_TUTORIALS,
   setMinigameTutorialAutoShow,
   shouldAutoShowMinigameTutorial,
@@ -357,10 +359,24 @@ describe("Mini-game first-time tutorial catalog & controls guide", () => {
       expect(spec.title.length).toBeGreaterThan(4);
       expect(spec.rules.length).toBeGreaterThanOrEqual(3);
       expect(spec.controls.length).toBeGreaterThanOrEqual(3);
+      expect(spec.drills.length).toBeGreaterThanOrEqual(1);
       for (const ctrl of spec.controls) {
         expect(ctrl.keys.length).toBeGreaterThan(0);
         expect(ctrl.touch.length).toBeGreaterThan(0);
       }
+      // Step through every live interactive drill cleanly until allDone === true
+      let st = createPracticeState(id, true);
+      expect(st.allDone).toBe(false);
+      // Unrelated action must not advance
+      const ignored = advancePracticeDrill(st, "unrelated-action");
+      expect(ignored.next).toBe(st);
+      for (const drill of spec.drills) {
+        for (let r = 0; r < drill.targetCount; r += 1) {
+          const res = advancePracticeDrill(st, drill.id);
+          st = res.next;
+        }
+      }
+      expect(st.allDone).toBe(true);
     }
     // Safe SSR / Node fallback defaults to showing first-time tutorial
     expect(shouldAutoShowMinigameTutorial("basketball-kuroko")).toBe(true);

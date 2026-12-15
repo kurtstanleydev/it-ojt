@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BoxingActiveHud } from "@/components/world/world-boxing-controls";
 import { BoxingPreMatchSetup } from "@/components/world/world-minigame-setup";
-import { useMinigameTutorial, WorldMinigameTutorialModal } from "@/components/world/world-minigame-tutorial";
+import { useMinigamePractice, WorldPracticeOverlays } from "@/components/world/world-minigame-tutorial";
 import {
   createBoxingSim, joinBoxingSimRed, setBoxingSimGuard, setBoxingSimMoveDir, snapshotBoxingPose,
   startNextBoxingSimRound, stepBoxingClientVisuals, stepBoxingSim, triggerBoxingSimMove,
@@ -53,22 +53,23 @@ export function WorldBoxingHud({
   onExit,
 }: WorldBoxingHudProps) {
   const uiFx = getWorldUiFxProfile(graphicsQuality);
-  const tutorial = useMinigameTutorial("boxing");
-  const tutorialOpenRef = useRef(false);
+  const practice = useMinigamePractice("boxing");
+  const { practiceRef, recordAction } = practice;
   const [inSetup, setInSetup] = useState(true);
   const [setupMode, setSetupMode] = useState<"bot" | "pvp">("bot");
   const [setupDiff, setSetupDiff] = useState<BoxingBotDifficulty>("pro");
   const [setupRounds, setSetupRounds] = useState<1 | 2>(2);
   const [pendingPvp, setPendingPvp] = useState<BoxingSimState | null>(null);
-  const [snap, setSnap] = useState<BoxingSimState>(() =>
-    createBoxingSim({
-      hostId: currentUserId,
-      hostName: currentUserName,
-      mode: "bot",
-      hostSkinHex: selfStyle?.skinColor,
-      hostHairHex: selfStyle?.hairColor,
-    }),
+  const makeSim = useCallback(
+    (mode: "bot" | "pvp", difficulty: BoxingBotDifficulty, roundsToWin: 1 | 2) =>
+      createBoxingSim({
+        hostId: currentUserId, hostName: currentUserName, mode, difficulty, roundsToWin,
+        hostSkinHex: selfStyle?.skinColor, hostHairHex: selfStyle?.hairColor,
+      }),
+    [currentUserId, currentUserName, selfStyle?.hairColor, selfStyle?.skinColor],
   );
+
+  const [snap, setSnap] = useState<BoxingSimState>(() => makeSim("bot", "pro", 2));
   const simRef = useRef<BoxingSimState>(snap);
   const inSetupRef = useRef(inSetup);
   const [flashBadge, setFlashBadge] = useState<string | null>(null);
@@ -89,8 +90,7 @@ export function WorldBoxingHud({
 
   useEffect(() => {
     inSetupRef.current = inSetup;
-    tutorialOpenRef.current = tutorial.tutorialOpen;
-  }, [inSetup, tutorial.tutorialOpen]);
+  }, [inSetup]);
 
   const syncHudNow = useCallback(() => setSnap(simRef.current), []);
 
@@ -144,15 +144,7 @@ export function WorldBoxingHud({
         if (cur.mode !== "pvp" || (msgMatchId && msgMatchId !== cur.matchId)) return;
         const leftId = typeof data.userId === "string" ? data.userId : "";
         if (leftId === cur.hostId || leftId === cur.red.id) {
-          const fresh = createBoxingSim({
-            hostId: currentUserId,
-            hostName: currentUserName,
-            mode: "pvp",
-            difficulty: cur.difficulty,
-            roundsToWin: cur.roundsToWin,
-            hostSkinHex: selfStyle?.skinColor,
-            hostHairHex: selfStyle?.hairColor,
-          });
+          const fresh = makeSim("pvp", cur.difficulty, cur.roundsToWin);
           fresh.callout = "OPPONENT LEFT · OPEN RING";
           simRef.current = fresh;
           syncHudNow();
@@ -199,7 +191,7 @@ export function WorldBoxingHud({
         }
       }
     });
-  }, [broadcastState, currentUserId, currentUserName, selfStyle?.hairColor, selfStyle?.skinColor, sendJoinPacket, sendWorldEvent, showFlash, subscribeWorldEvent, syncHudNow]);
+  }, [broadcastState, currentUserId, makeSim, sendJoinPacket, sendWorldEvent, showFlash, subscribeWorldEvent, syncHudNow]);
 
   const applyMoveDir = useCallback(
     (dir: -1 | 0 | 1) => {
@@ -207,13 +199,14 @@ export function WorldBoxingHud({
       const corner: BoxingSimCorner | null =
         cur.blue.id === currentUserId ? "blue" : cur.red.id === currentUserId ? "red" : null;
       if (!corner) return;
+      if (dir !== 0) recordAction("move");
       simRef.current = setBoxingSimMoveDir(cur, corner, dir);
       if (cur.mode === "pvp" && cur.hostId !== currentUserId) {
         sendWorldEvent(BOXING_TOPIC, { kind: "moveDir", matchId: cur.matchId, corner, dir });
       }
       setSnap(simRef.current);
     },
-    [currentUserId, sendWorldEvent],
+    [currentUserId, recordAction, sendWorldEvent],
   );
 
   const performMove = useCallback(
@@ -226,6 +219,9 @@ export function WorldBoxingHud({
       const mine = corner === "blue" ? cur.blue : cur.red;
       const resolved: BoxingSimMove = move === "special" && mine.special < 100 ? "hook" : move;
       if (resolved === "dodge") playGymCueSfx("step");
+      if (resolved === "jab" || resolved === "cross" || resolved === "hook") recordAction("punch");
+      else if (resolved === "dodge" || (resolved === "block" && guardActive)) recordAction("defend");
+      else if (resolved === "special") recordAction("special");
 
       if (cur.mode === "pvp" && cur.hostId !== currentUserId) {
         const predicted =
@@ -249,7 +245,7 @@ export function WorldBoxingHud({
         syncHudNow();
       }
     },
-    [broadcastState, currentUserId, sendWorldEvent, syncHudNow],
+    [broadcastState, currentUserId, recordAction, sendWorldEvent, syncHudNow],
   );
 
   useEffect(() => {
@@ -263,13 +259,20 @@ export function WorldBoxingHud({
       const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastMs) / 1000));
       lastMs = nowMs;
       const prev = simRef.current;
-      if (inSetupRef.current || (tutorialOpenRef.current && prev.mode === "bot")) {
+      if (inSetupRef.current) {
         onBoxingPoseUpdate?.(snapshotBoxingPose(prev, true));
         rafId = window.requestAnimationFrame(tick);
         return;
       }
       const isHostOrBot = prev.mode === "bot" || prev.hostId === currentUserId;
       const next = isHostOrBot ? stepBoxingSim(prev, dt) : stepBoxingClientVisuals(prev, dt);
+      const pState = practiceRef.current;
+      if (pState && next.mode === "bot") {
+        next.roundTimeLeftSec = 99;
+        next.blue.hp = Math.max(next.blue.hp, 65);
+        next.red.hp = Math.max(next.red.hp, 55);
+        if (!pState.allDone && pState.stepIndex === 3) next.blue.special = 100;
+      }
       simRef.current = next;
       onBoxingPoseUpdate?.(snapshotBoxingPose(next, true));
 
@@ -326,7 +329,7 @@ export function WorldBoxingHud({
       }
       onBoxingPoseUpdate?.(null);
     };
-  }, [currentUserId, onBoxingPoseUpdate, onComplete, onPoseUpdate, sendWorldEvent, showFlash, syncHudNow]);
+  }, [currentUserId, onBoxingPoseUpdate, onComplete, onPoseUpdate, practiceRef, sendWorldEvent, showFlash, syncHudNow]);
 
   useEffect(() => {
     const syncDir = () =>
@@ -339,7 +342,7 @@ export function WorldBoxingHud({
       );
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.preventDefault(); onExit(); return; }
-      if (inSetupRef.current || tutorialOpenRef.current) return;
+      if (inSetupRef.current) return;
       const k = e.key.toLowerCase();
       if (k === "a" || e.key === "ArrowLeft") { e.preventDefault(); if (!heldKeysRef.current.left) { heldKeysRef.current.left = true; syncDir(); } return; }
       if (k === "d" || e.key === "ArrowRight") { e.preventDefault(); if (!heldKeysRef.current.right) { heldKeysRef.current.right = true; syncDir(); } return; }
@@ -360,20 +363,26 @@ export function WorldBoxingHud({
     return () => { window.removeEventListener("keydown", onKeyDown); window.removeEventListener("keyup", onKeyUp); };
   }, [applyMoveDir, onExit, performMove]);
 
-  function handleStartFromSetup() {
-    const fresh = createBoxingSim({
-      hostId: currentUserId,
-      hostName: currentUserName,
-      mode: setupMode,
-      difficulty: setupDiff,
-      roundsToWin: setupRounds,
-      hostSkinHex: selfStyle?.skinColor,
-      hostHairHex: selfStyle?.hairColor,
-    });
+  function startLivePractice() {
+    simRef.current = makeSim("bot", "sparring", 1);
+    setPendingPvp(null);
+    setInSetup(false);
+    practice.startPractice("boxing");
+    playGymCueSfx("perfect");
+    syncHudNow();
+  }
+
+  function handleFinishPractice(showNext: boolean) {
+    practice.finishPractice(showNext);
+    handleStartFromSetup(true);
+  }
+
+  function handleStartFromSetup(skipAutoPractice = false) {
+    const startAsPractice = !skipAutoPractice && setupMode === "bot" && practice.triggerIfFirstTime("boxing");
+    const fresh = makeSim(setupMode, startAsPractice ? "sparring" : setupDiff, setupRounds);
     simRef.current = fresh;
     setPendingPvp(null);
     setInSetup(false);
-    tutorial.triggerIfFirstTime("boxing");
     playGymCueSfx("perfect");
     syncHudNow();
     if (setupMode === "pvp") {
@@ -408,15 +417,7 @@ export function WorldBoxingHud({
     if (cur.mode === "pvp" && nextMode === "bot") {
       sendWorldEvent(BOXING_TOPIC, { kind: "leave", matchId: cur.matchId, userId: currentUserId });
     }
-    const fresh = createBoxingSim({
-      hostId: currentUserId,
-      hostName: currentUserName,
-      mode: nextMode,
-      difficulty: setupDiff,
-      roundsToWin: setupRounds,
-      hostSkinHex: selfStyle?.skinColor,
-      hostHairHex: selfStyle?.hairColor,
-    });
+    const fresh = makeSim(nextMode, setupDiff, setupRounds);
     simRef.current = fresh;
     syncHudNow();
     if (nextMode === "pvp") {
@@ -446,9 +447,17 @@ export function WorldBoxingHud({
   const myCorner: BoxingSimCorner | null =
     snap.blue.id === currentUserId ? "blue" : snap.red.id === currentUserId ? "red" : null;
 
-  const tutorialModal = tutorial.tutorialId ? (
-    <WorldMinigameTutorialModal tutorialId={tutorial.tutorialId} isFirstTime={tutorial.isFirstTimeAuto} uiFx={uiFx} onClose={tutorial.closeTutorial} />
-  ) : null;
+  const practiceOverlays = (
+    <WorldPracticeOverlays
+      practice={practice.practice}
+      controlsModalId={practice.controlsModalId}
+      uiFx={uiFx}
+      onFinish={handleFinishPractice}
+      onReplay={practice.replayPractice}
+      onOpenControls={practice.openControlsSheet}
+      onCloseControls={practice.closeControlsSheet}
+    />
+  );
 
   if (inSetup) {
     return (
@@ -457,10 +466,10 @@ export function WorldBoxingHud({
           mode={setupMode} difficulty={setupDiff} roundsToWin={setupRounds}
           pendingPvpHost={pendingPvp ? pendingPvp.blue.name : null} uiFx={uiFx}
           onSelectMode={setSetupMode} onSelectDifficulty={setSetupDiff} onSelectRounds={setSetupRounds}
-          onJoinPendingPvp={handleJoinPendingPvp} onOpenTutorial={() => tutorial.openTutorial("boxing")}
-          onStart={handleStartFromSetup} onExit={onExit}
+          onJoinPendingPvp={handleJoinPendingPvp} onOpenTutorial={startLivePractice}
+          onStart={() => handleStartFromSetup()} onExit={onExit}
         />
-        {tutorialModal}
+        {practiceOverlays}
       </>
     );
   }
@@ -472,9 +481,11 @@ export function WorldBoxingHud({
         flashBadge={flashBadge} uiFx={uiFx}
         onApplyMoveDir={applyMoveDir} onPerformMove={performMove} onJoinRed={handleJoinRed}
         onSparBot={() => switchMode("bot")} onNextRound={handleNextRound}
-        onOpenSetup={handleOpenSetup} onOpenTutorial={() => tutorial.openTutorial("boxing")} onExit={onExit}
+        onOpenSetup={() => { practice.finishPractice(false); handleOpenSetup(); }}
+        onOpenTutorial={snap.mode === "pvp" ? () => practice.openControlsSheet("boxing") : startLivePractice}
+        onExit={onExit}
       />
-      {tutorialModal}
+      {practiceOverlays}
     </>
   );
 }

@@ -168,6 +168,7 @@ import {
   resolveControlSlotCoords,
 } from "@/lib/world/control-settings";
 import { createCurvedTorsoGeometry } from "@/lib/world/avatar/avatar-body-meshes";
+import { createAllSculptedHeadGeos } from "@/lib/world/avatar/avatar-head-sculpt";
 import { turnedProfile } from "@/lib/world/model-geometry";
 import * as THREE from "three";
 import {
@@ -1640,5 +1641,65 @@ describe("world Manila sky phases", () => {
     expect(norm.customLayout?.stick).toEqual({ dxPct: 40, dyPct: -40 });
     const mirroredStick = resolveControlSlotCoords("stick", { ...norm, customLayout: {} });
     expect(mirroredStick.xPct).toBe(88);
+  });
+
+  it("sculpts vertex-deformed 3D head geometries for all 5 chin styles without altering the upper face", () => {
+    const baseHead = new THREE.SphereGeometry(0.325, 30, 22);
+    const geos = createAllSculptedHeadGeos(baseHead);
+    expect(geos.normal).toBe(baseHead);
+
+    const basePos = baseHead.attributes.position!;
+    for (const style of ["crooked-left", "crooked-right", "long", "square"] as const) {
+      const pos = geos[style].attributes.position!;
+      let maxUpperDelta = 0;
+      for (let i = 0; i < basePos.count; i += 1) {
+        if (basePos.getY(i) >= 0) {
+          maxUpperDelta = Math.max(
+            maxUpperDelta,
+            Math.abs(pos.getX(i) - basePos.getX(i)),
+            Math.abs(pos.getY(i) - basePos.getY(i)),
+            Math.abs(pos.getZ(i) - basePos.getZ(i)),
+          );
+        }
+      }
+      expect(maxUpperDelta, `Upper head shifted for ${style}`).toBe(0);
+    }
+
+    // Tabingi right shifts lower jaw +X while Tabingi left mirrors symmetrically -X
+    let rightShiftAvg = 0;
+    let leftShiftAvg = 0;
+    let chinSamples = 0;
+    const rPos = geos["crooked-right"].attributes.position!;
+    const lPos = geos["crooked-left"].attributes.position!;
+    for (let i = 0; i < basePos.count; i += 1) {
+      if (basePos.getY(i) < -0.18 && basePos.getZ(i) > 0.08) {
+        rightShiftAvg += rPos.getX(i) - basePos.getX(i);
+        leftShiftAvg += lPos.getX(i) - basePos.getX(i);
+        chinSamples += 1;
+      }
+    }
+    expect(chinSamples).toBeGreaterThan(10);
+    expect(rightShiftAvg / chinSamples).toBeGreaterThan(0.05);
+    expect(leftShiftAvg / chinSamples).toBeLessThan(-0.05);
+
+    // Mahaba Baba extends lower front chin cleanly downward
+    const longPos = geos.long.attributes.position!;
+    let minLongY = 0;
+    for (let i = 0; i < longPos.count; i += 1) {
+      minLongY = Math.min(minLongY, longPos.getY(i));
+    }
+    expect(minLongY).toBeLessThan(-0.4);
+
+    // Panga broadens mandibular jaw angles laterally
+    const sqPos = geos.square.attributes.position!;
+    let maxJawOut = 0;
+    for (let i = 0; i < basePos.count; i += 1) {
+      if (basePos.getY(i) < -0.14 && basePos.getY(i) > -0.26 && Math.abs(basePos.getX(i)) > 0.14) {
+        maxJawOut = Math.max(maxJawOut, Math.abs(sqPos.getX(i)) - Math.abs(basePos.getX(i)));
+      }
+    }
+    expect(maxJawOut).toBeGreaterThan(0.03);
+
+    for (const g of Object.values(geos)) g.dispose();
   });
 });

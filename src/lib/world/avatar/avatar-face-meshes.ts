@@ -168,54 +168,18 @@ export function buildAvatarFaceDetails(
     }
   }
 
-  // 3. Organic Chin / Jaw Sculpting (Mahaba Baba, Tabingi Kaliwa/Kanan, rounded Panga)
-  if (style.chinStyle === "long") {
-    const jaw = new three.Mesh(new three.CapsuleGeometry(0.092, 0.16, 10, 14), skinMat);
-    jaw.scale.set(1.06, 1, 0.86);
-    jaw.position.set(0, -0.238, 0.175);
-    jaw.rotation.x = -0.24;
-    g.add(jaw);
-    const cleftCol = skinMat.color.clone().multiplyScalar(0.62);
-    const cleft = new three.Mesh(
-      new three.CapsuleGeometry(0.0065, 0.036, 4, 6),
-      new three.MeshStandardMaterial({ color: cleftCol, roughness: 0.76 }),
-    );
-    cleft.position.set(0, -0.302, 0.262);
-    g.add(cleft);
-  } else if (style.chinStyle === "crooked-left" || style.chinStyle === "crooked-right") {
-    const dir = style.chinStyle === "crooked-left" ? -1 : 1;
-    const jaw = new three.Mesh(new three.SphereGeometry(0.135, 14, 11), skinMat);
-    jaw.scale.set(1.18, 0.96, 0.92);
-    jaw.position.set(dir * 0.112, -0.205, 0.175);
-    jaw.rotation.z = dir * 0.36;
-    g.add(jaw);
-  } else if (style.chinStyle === "square") {
-    const jawBar = new three.Mesh(new three.CapsuleGeometry(0.086, 0.155, 10, 14), skinMat);
-    jawBar.rotation.z = Math.PI * 0.5;
-    jawBar.scale.set(1, 1, 0.92);
-    jawBar.position.set(0, -0.192, 0.162);
-    g.add(jawBar);
-    const cornerGeo = new three.CapsuleGeometry(0.072, 0.085, 8, 12);
-    for (const dir of [-1, 1]) {
-      const cheekJaw = new three.Mesh(cornerGeo, skinMat);
-      cheekJaw.position.set(dir * 0.125, -0.145, 0.135);
-      cheekJaw.rotation.set(0.18, 0, dir * 0.24);
-      g.add(cheekJaw);
-    }
-  }
-
-  // 4. Feminine Curved Lashes & Sculpted Cupid's-Bow Lips
+  // 3. Feminine Curved Lashes & Rosy Lower-Lip Arc (chin geometry itself is sculpted via avatar-head-sculpt.ts!)
   const chinOffX =
     style.chinStyle === "crooked-left"
-      ? -0.035
+      ? -0.024
       : style.chinStyle === "crooked-right"
-        ? 0.035
+        ? 0.024
         : 0;
   const chinRotZ =
     style.chinStyle === "crooked-left"
-      ? 0.28
+      ? 0.18
       : style.chinStyle === "crooked-right"
-        ? -0.28
+        ? -0.18
         : 0;
 
   if (style.genderStyle === "feminine") {
@@ -233,12 +197,15 @@ export function buildAvatarFaceDetails(
       g.add(wing);
     }
     if (style.faceExtra !== "mask") {
-      const lipMat = new three.MeshStandardMaterial({ color: "#F43F5E", roughness: 0.34 });
-      const lips = new three.Mesh(new three.SphereGeometry(0.033, 10, 8), lipMat);
+      const lipMat = new three.MeshStandardMaterial({ color: "#E15B78", roughness: 0.38 });
+      const lips = new three.Mesh(
+        new three.TorusGeometry(0.044, 0.0095, 6, 14, Math.PI * 0.76),
+        lipMat,
+      );
       lips.name = "avatar-fem-lips";
-      lips.scale.set(1.36, 0.5, 0.36);
-      lips.position.set(chinOffX, -0.102, 0.309);
-      lips.rotation.z = chinRotZ;
+      lips.scale.set(0.92, 0.72, 0.56);
+      lips.position.set(chinOffX, -0.112, 0.312);
+      lips.rotation.z = Math.PI + Math.PI * 0.12 + chinRotZ;
       g.add(lips);
     }
   }
@@ -276,23 +243,27 @@ export function buildAvatarFaceDetails(
       const goatee = new three.Mesh(new three.CapsuleGeometry(0.036, 0.046, 6, 10), beardMat);
       goatee.rotation.z = Math.PI * 0.5 + chinRotZ;
       if (style.chinStyle === "long") {
-        goatee.scale.set(1.05, 0.95, 0.42);
-        goatee.position.set(0, -0.215, 0.256);
+        goatee.scale.set(1.02, 0.95, 0.42);
+        goatee.position.set(0, -0.238, 0.304);
       } else {
-        goatee.scale.set(1.05, 0.85, 0.42);
-        goatee.position.set(chinOffX * 1.8, -0.17, 0.282);
+        goatee.scale.set(1.04, 0.85, 0.42);
+        goatee.position.set(chinOffX * 2.1, -0.178, 0.288);
       }
       g.add(goatee);
       const soul = new three.Mesh(new three.SphereGeometry(0.02, 8, 6), beardMat);
       soul.scale.set(0.85, 1.15, 0.35);
-      soul.position.set(chinOffX, -0.132, 0.304);
+      soul.position.set(chinOffX * 1.25, -0.132, 0.312);
       g.add(soul);
     } else if (style.facialHair === "full-beard") {
       // Sculpted organic jawline beard built from contoured soft tufts (leaves mouth open!)
       const chinBase = new three.Mesh(new three.CapsuleGeometry(0.088, 0.135, 8, 12), beardMat);
-      chinBase.rotation.z = Math.PI * 0.5;
+      chinBase.rotation.z = Math.PI * 0.5 + chinRotZ * 0.7;
       chinBase.scale.set(1.04, 1, 0.72);
-      chinBase.position.set(chinOffX, -0.208, 0.195);
+      chinBase.position.set(
+        chinOffX * 2.0,
+        style.chinStyle === "long" ? -0.245 : -0.208,
+        style.chinStyle === "long" ? 0.215 : 0.198,
+      );
       g.add(chinBase);
       const jawTuftGeo = new three.SphereGeometry(0.088, 10, 8);
       for (const dir of [-1, 1]) {

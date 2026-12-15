@@ -61,6 +61,10 @@ export function createThreeAvatarRig(
     if (parts.torso.geometry !== targetTorsoGeo) {
       parts.torso.geometry = targetTorsoGeo;
     }
+    const targetHeadGeo = parts.kit.headGeos[resolved.chinStyle];
+    if (parts.head.geometry !== targetHeadGeo) {
+      parts.head.geometry = targetHeadGeo;
+    }
 
     const isSando = resolved.outfitStyle === "sando";
     if (parts.leftSleeveMesh) {

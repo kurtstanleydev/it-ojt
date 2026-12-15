@@ -3,7 +3,7 @@
 import { Bot, Infinity as InfinityIcon, Play, RotateCcw, SlidersHorizontal, Trophy, Users, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { MinigameTutorialButton, useMinigameTutorial, WorldMinigameTutorialModal } from "@/components/world/world-minigame-tutorial";
+import { MinigameTutorialButton, useMinigamePractice, WorldPracticeOverlays } from "@/components/world/world-minigame-tutorial";
 import {
   applyTttMove, chooseBotTttMove, createTttState, resetTttRound,
   type TttMark, type TttMode, type TttState,
@@ -45,7 +45,7 @@ export function WorldTttModal({
   onClose,
 }: WorldTttModalProps) {
   const uiFx = getWorldUiFxProfile(graphicsQuality);
-  const tutorial = useMinigameTutorial("ttt");
+  const practice = useMinigamePractice("ttt");
   const [phase, setPhase] = useState<"setup" | "playing">("setup");
   const [setupVsBot, setSetupVsBot] = useState(true);
   const [setupMode, setSetupMode] = useState<TttMode>("classic");
@@ -137,35 +137,38 @@ export function WorldTttModal({
     }
   }, [currentUserId, sendWorldEvent]);
 
-  // Bot auto-response only while actively playing (and not reading tutorial)
+  // Bot auto-response while actively playing (including live practice drills!)
   useEffect(() => {
-    if (phase !== "playing" || !game.vsBot || game.winner !== null || game.turn !== "O" || tutorial.tutorialOpen) return;
+    if (phase !== "playing" || !game.vsBot || game.winner !== null || game.turn !== "O") return;
     const timer = window.setTimeout(() => {
       const idx = chooseBotTttMove(gameRef.current);
       if (idx >= 0) { playWorldChime(520); setGame((prev) => applyTttMove(prev, idx, "O")); }
     }, uiFx.microMotion ? 420 : 280);
     return () => window.clearTimeout(timer);
-  }, [phase, game.vsBot, game.turn, game.winner, game.seq, uiFx.microMotion, tutorial.tutorialOpen]);
+  }, [phase, game.vsBot, game.turn, game.winner, game.seq, uiFx.microMotion]);
 
-  const myMark: TttMark | null =
-    game.playerXId === currentUserId
-      ? "X"
-      : game.playerOId === currentUserId
-        ? "O"
-        : null;
-  const canPlay =
-    phase === "playing" &&
-    game.winner === null &&
-    myMark !== null &&
-    game.turn === myMark &&
-    (game.vsBot || Boolean(game.playerOId));
+  const myMark: TttMark | null = game.playerXId === currentUserId ? "X" : game.playerOId === currentUserId ? "O" : null;
+  const canPlay = phase === "playing" && game.winner === null && myMark !== null && game.turn === myMark && (game.vsBot || Boolean(game.playerOId));
 
-  function handleStartMatch() {
+  function handleStartPractice() {
+    const demo = createTttState({ playerXId: currentUserId, playerXName: currentUserName, vsBot: true, mode: setupMode });
+    playWorldChime(660);
+    setGame(demo);
+    setPhase("playing");
+    practice.startPractice("ttt");
+  }
+
+  function handleFinishPractice(showNext: boolean) {
+    practice.finishPractice(showNext);
+    handleStartMatch(true);
+  }
+
+  function handleStartMatch(skipAutoPractice = false) {
     const fresh = createTttState({ playerXId: currentUserId, playerXName: currentUserName, vsBot: setupVsBot, mode: setupMode });
     playWorldChime(660);
     setGame(fresh);
     setPhase("playing");
-    tutorial.triggerIfFirstTime("ttt");
+    if (!skipAutoPractice && setupVsBot) practice.triggerIfFirstTime("ttt");
     if (!setupVsBot) {
       sendWorldEvent("playroom_ttt", { type: "ping_pvp", from: currentUserId });
       sendWorldEvent("playroom_ttt", { type: "state", state: fresh });
@@ -189,6 +192,7 @@ export function WorldTttModal({
   function handleCellClick(cellIdx: number) {
     if (!canPlay || !myMark || game.board[cellIdx] !== null) return;
     playWorldChime(myMark === "X" ? 720 : 620);
+    practice.recordAction("place");
     if (game.vsBot || game.playerXId === currentUserId) {
       broadcastState(applyTttMove(game, cellIdx, myMark));
     } else {
@@ -197,12 +201,7 @@ export function WorldTttModal({
   }
 
   function handleJoinAsO() {
-    sendWorldEvent("playroom_ttt", {
-      type: "join_pvp",
-      matchId: game.matchId,
-      userId: currentUserId,
-      name: currentUserName,
-    });
+    sendWorldEvent("playroom_ttt", { type: "join_pvp", matchId: game.matchId, userId: currentUserId, name: currentUserName });
   }
 
   function handleRematch() {
@@ -212,11 +211,7 @@ export function WorldTttModal({
 
   const fadingCellIdx =
     game.mode === "infinity" && game.winner === null
-      ? game.turn === "X" && game.xQueue.length >= 3
-        ? game.xQueue[0]
-        : game.turn === "O" && game.oQueue.length >= 3
-          ? game.oQueue[0]
-          : -1
+      ? game.turn === "X" && game.xQueue.length >= 3 ? game.xQueue[0] : game.turn === "O" && game.oQueue.length >= 3 ? game.oQueue[0] : -1
       : -1;
 
   return (
@@ -246,7 +241,11 @@ export function WorldTttModal({
             </p>
           </div>
           <div className="flex items-center gap-1.5">
-            <MinigameTutorialButton dark={false} onClick={() => tutorial.openTutorial("ttt")} label="Guide" />
+            <MinigameTutorialButton
+              dark={false}
+              onClick={!game.vsBot && phase === "playing" ? () => practice.openControlsSheet("ttt") : handleStartPractice}
+              label="Practice"
+            />
             {phase === "playing" ? (
               <button
                 type="button"
@@ -270,6 +269,12 @@ export function WorldTttModal({
             </button>
           </div>
         </header>
+
+        <WorldPracticeOverlays
+          practice={practice.practice} controlsModalId={practice.controlsModalId} uiFx={uiFx} placement="inline"
+          onFinish={handleFinishPractice} onReplay={practice.replayPractice}
+          onOpenControls={practice.openControlsSheet} onCloseControls={practice.closeControlsSheet}
+        />
 
         {phase === "setup" ? (
           <div className="space-y-3.5 overflow-y-auto p-4 [@media(max-height:520px)]:space-y-2.5 [@media(max-height:520px)]:p-3">
@@ -360,7 +365,7 @@ export function WorldTttModal({
               <Button type="button" size="sm" variant="outline" onClick={onClose} className="h-9">
                 Cancel
               </Button>
-              <Button type="button" size="sm" onClick={handleStartMatch} className="h-9 gap-1.5 px-4">
+              <Button type="button" size="sm" onClick={() => handleStartMatch()} className="h-9 gap-1.5 px-4">
                 <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                 {setupVsBot ? "Start Match" : "Open PvP Table"}
               </Button>
@@ -405,34 +410,16 @@ export function WorldTttModal({
             {/* Scorebug & Status (right column in compact landscape!) */}
             <div className="order-1 space-y-3 [@media(max-height:520px)]:order-2 [@media(max-height:520px)]:space-y-2.5">
               <div className="grid grid-cols-3 gap-2 text-center font-mono text-xs">
-                <div
-                  className={cn(
-                    "rounded-xl border px-2 py-1.5",
-                    game.turn === "X" && !game.winner
-                      ? "border-red-500/50 bg-red-500/10"
-                      : "border-border bg-canvas",
-                  )}
-                >
-                  <p className="truncate text-[10px] font-semibold text-red-500">
-                    X · {game.playerXName}
-                  </p>
+                <div className={cn("rounded-xl border px-2 py-1.5", game.turn === "X" && !game.winner ? "border-red-500/50 bg-red-500/10" : "border-border bg-canvas")}>
+                  <p className="truncate text-[10px] font-semibold text-red-500">X · {game.playerXName}</p>
                   <p className="text-base font-black tabular-nums">{game.xScore}</p>
                 </div>
                 <div className="rounded-xl border border-border bg-canvas px-2 py-1.5">
                   <p className="text-[10px] text-muted-foreground">Draws</p>
                   <p className="text-base font-black tabular-nums">{game.draws}</p>
                 </div>
-                <div
-                  className={cn(
-                    "rounded-xl border px-2 py-1.5",
-                    game.turn === "O" && !game.winner
-                      ? "border-blue-500/50 bg-blue-500/10"
-                      : "border-border bg-canvas",
-                  )}
-                >
-                  <p className="truncate text-[10px] font-semibold text-blue-500">
-                    O · {game.playerOName}
-                  </p>
+                <div className={cn("rounded-xl border px-2 py-1.5", game.turn === "O" && !game.winner ? "border-blue-500/50 bg-blue-500/10" : "border-border bg-canvas")}>
+                  <p className="truncate text-[10px] font-semibold text-blue-500">O · {game.playerOName}</p>
                   <p className="text-base font-black tabular-nums">{game.oScore}</p>
                 </div>
               </div>
@@ -474,9 +461,6 @@ export function WorldTttModal({
             </div>
           </div>
         )}
-        {tutorial.tutorialId ? (
-          <WorldMinigameTutorialModal tutorialId={tutorial.tutorialId} isFirstTime={tutorial.isFirstTimeAuto} uiFx={uiFx} onClose={tutorial.closeTutorial} />
-        ) : null}
       </div>
     </div>
   );

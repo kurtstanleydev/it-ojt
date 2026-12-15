@@ -135,19 +135,23 @@ export function updateAvatarPose(
     skirtMesh.rotation.x = seatedSkirt ? -0.3 : 0;
     skirtMesh.position.set(0, seatedSkirt ? 0.31 : 0.29, seatedSkirt ? 0.065 : 0);
   }
-  parts.smile.position.x =
+  const mouthOffX =
     rs.chinStyle === "crooked-left"
-      ? -0.035
+      ? -0.024
       : rs.chinStyle === "crooked-right"
-        ? 0.035
+        ? 0.024
         : 0;
-  parts.smile.rotation.z =
-    Math.PI +
-    (rs.chinStyle === "crooked-left"
-      ? 0.28
+  const mouthRotZ =
+    rs.chinStyle === "crooked-left"
+      ? 0.18
       : rs.chinStyle === "crooked-right"
-        ? -0.28
-        : 0);
+        ? -0.18
+        : 0;
+  parts.smile.position.x = mouthOffX;
+  parts.smile.rotation.z = Math.PI + mouthRotZ;
+  parts.openMouth.position.x = mouthOffX;
+  parts.focusMouth.position.x = mouthOffX;
+  parts.focusMouth.rotation.z = mouthRotZ;
   accessoryGroup.rotation.set(0, 0, 0);
   leftArmPivot.position.set(-armSpreadX, armShoulderY, armForwardZ);
   rightArmPivot.position.set(armSpreadX, armShoulderY, armForwardZ);

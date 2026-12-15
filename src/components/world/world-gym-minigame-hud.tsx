@@ -1,12 +1,9 @@
 "use client";
 
-import { Award, Dumbbell, HelpCircle, RotateCcw, X } from "lucide-react";
+import { Award, Dumbbell, GraduationCap, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  useMinigameTutorial,
-  WorldMinigameTutorialModal,
-} from "@/components/world/world-minigame-tutorial";
+import { useMinigamePractice, WorldPracticeOverlays } from "@/components/world/world-minigame-tutorial";
 import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
 import {
   applyGymAction,
@@ -43,10 +40,9 @@ export function WorldGymMinigameHud({
   onExit,
 }: WorldGymMinigameHudProps) {
   const uiFx = getWorldUiFxProfile(graphicsQuality);
-  const tutorial = useMinigameTutorial("gym");
-  const { triggerIfFirstTime } = tutorial;
-  const tutorialOpenRef = useRef(false);
-  useEffect(() => { tutorialOpenRef.current = tutorial.tutorialOpen; }, [tutorial.tutorialOpen]);
+  const practice = useMinigamePractice("gym");
+  const { practiceRef, triggerIfFirstTime, recordAction } = practice;
+  const lastPracticeProgRef = useRef(0);
   useEffect(() => {
     const id = window.requestAnimationFrame(() => {
       triggerIfFirstTime("gym");
@@ -69,11 +65,21 @@ export function WorldGymMinigameHud({
 
   const applyOutcome = useCallback((outcome: GymSimOutcome) => {
     if (outcome.sfx) playGymCueSfx(outcome.sfx);
+    if (practiceRef.current !== null) {
+      if (simRef.current.done) simRef.current.done = false;
+      const snapProg = snapshotGymDisplay(simRef.current).progress;
+      const stepThreshold = spec.mechanic === "pace-keep" || spec.mechanic === "balance-hold" ? 15 : 1;
+      if (snapProg >= lastPracticeProgRef.current + stepThreshold) {
+        lastPracticeProgRef.current = snapProg;
+        recordAction("rep");
+      }
+      return;
+    }
     if (outcome.finished) {
       setResult(outcome.finished);
       completeCbRef.current(outcome.finished);
     }
-  }, []);
+  }, [practiceRef, recordAction, spec.mechanic]);
 
   const triggerAction = useCallback(
     (act: "left" | "right" | "space") => applyOutcome(applyGymAction(simRef.current, act)),
@@ -87,9 +93,20 @@ export function WorldGymMinigameHud({
 
   const resetGame = useCallback(() => {
     simRef.current = createGymSimState(minigameId);
+    lastPracticeProgRef.current = 0;
     setResult(null);
     setDisplay(snapshotGymDisplay(simRef.current));
   }, [minigameId]);
+
+  const handleStartPractice = useCallback(() => {
+    resetGame();
+    practice.startPractice("gym");
+  }, [practice, resetGame]);
+
+  const handleFinishPractice = useCallback((showNext: boolean) => {
+    practice.finishPractice(showNext);
+    resetGame();
+  }, [practice, resetGame]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -98,7 +115,7 @@ export function WorldGymMinigameHud({
         onExit();
         return;
       }
-      if (tutorialOpenRef.current || simRef.current.done) return;
+      if (simRef.current.done) return;
       const k = e.key.toLowerCase();
       if (spec.mechanic === "hold-release" && (e.key === " " || k === "w")) {
         e.preventDefault();
@@ -141,8 +158,23 @@ export function WorldGymMinigameHud({
       const dt = Math.min(0.05, (nowMs - lastMs) / 1000);
       lastMs = nowMs;
       const s = simRef.current;
-      if (!s.done && !tutorialOpenRef.current) {
-        applyOutcome(stepGymSim(s, dt));
+      const practicing = practiceRef.current !== null;
+      if (!s.done) {
+        const savedElapsed = s.elapsed;
+        const outcome = stepGymSim(s, dt);
+        if (practicing) {
+          s.elapsed = savedElapsed;
+          if (s.done) s.done = false;
+          const snapProg = snapshotGymDisplay(s).progress;
+          const stepThreshold = spec.mechanic === "pace-keep" || spec.mechanic === "balance-hold" ? 15 : 1;
+          if (snapProg >= lastPracticeProgRef.current + stepThreshold) {
+            lastPracticeProgRef.current = snapProg;
+            recordAction("rep");
+          }
+          if (outcome.sfx) playGymCueSfx(outcome.sfx);
+        } else {
+          applyOutcome(outcome);
+        }
         poseCbRef.current(snapshotGymPose(s));
         uiAcc += dt;
         if (uiAcc >= 0.032) {
@@ -155,7 +187,7 @@ export function WorldGymMinigameHud({
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [applyOutcome]);
+  }, [applyOutcome, practiceRef, recordAction, spec.mechanic]);
 
   const isMeterMechanic =
     spec.mechanic === "timing-reps" ||
@@ -164,7 +196,17 @@ export function WorldGymMinigameHud({
     spec.mechanic === "balance-hold";
 
   return (
-    <div className="pointer-events-none absolute right-[max(0.625rem,env(safe-area-inset-right))] bottom-[max(0.65rem,env(safe-area-inset-bottom))] left-[max(0.625rem,env(safe-area-inset-left))] z-30 flex justify-center [@media(max-height:520px)]:bottom-[max(0.35rem,env(safe-area-inset-bottom))]">
+    <>
+      <WorldPracticeOverlays
+        practice={practice.practice}
+        controlsModalId={practice.controlsModalId}
+        uiFx={uiFx}
+        onFinish={handleFinishPractice}
+        onReplay={() => { resetGame(); practice.replayPractice(); }}
+        onOpenControls={practice.openControlsSheet}
+        onCloseControls={practice.closeControlsSheet}
+      />
+      <div className="pointer-events-none absolute right-[max(0.625rem,env(safe-area-inset-right))] bottom-[max(0.65rem,env(safe-area-inset-bottom))] left-[max(0.625rem,env(safe-area-inset-left))] z-30 flex justify-center [@media(max-height:520px)]:bottom-[max(0.35rem,env(safe-area-inset-bottom))]">
       <div className="pointer-events-auto w-full max-w-md rounded-xl border border-border bg-surface/96 p-3 text-foreground shadow-[var(--shadow-popover)] [@media(max-height:520px)]:max-w-lg [@media(max-height:520px)]:p-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
@@ -184,12 +226,12 @@ export function WorldGymMinigameHud({
             ) : null}
             <button
               type="button"
-              onClick={() => tutorial.openTutorial("gym")}
-              title="How to play & controls"
-              aria-label="Open workout guide"
-              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-subtle hover:text-foreground"
+              onClick={handleStartPractice}
+              title="Interactive practice demo"
+              aria-label="Start interactive workout practice"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-emerald-500 hover:bg-subtle hover:text-emerald-400"
             >
-              <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -379,14 +421,7 @@ export function WorldGymMinigameHud({
           </div>
         )}
       </div>
-      {tutorial.tutorialId ? (
-        <WorldMinigameTutorialModal
-          tutorialId={tutorial.tutorialId}
-          isFirstTime={tutorial.isFirstTimeAuto}
-          uiFx={uiFx}
-          onClose={tutorial.closeTutorial}
-        />
-      ) : null}
     </div>
+    </>
   );
 }

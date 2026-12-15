@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import { createCurvedTorsoGeometry } from "@/lib/world/avatar/avatar-body-meshes";
+import { createAllSculptedHeadGeos } from "@/lib/world/avatar/avatar-head-sculpt";
 import type { AvatarSharedKit } from "@/lib/world/avatar/avatar-types";
 import { softBox, turnedProfile } from "@/lib/world/model-geometry";
 import { createSoftRadialTexture } from "@/lib/world/three-textures";
@@ -21,6 +22,8 @@ export function createAvatarSharedKit(three: typeof THREE): AvatarSharedKit {
   ]);
   const slouchTorsoGeo = createCurvedTorsoGeometry(torsoGeo, 0.44);
   const kubaTorsoGeo = createCurvedTorsoGeometry(torsoGeo, 1.0);
+  const headGeo = new three.SphereGeometry(0.325, 30, 22);
+  const headGeos = createAllSculptedHeadGeos(headGeo);
 
   const kit: AvatarSharedKit = {
     legGeo: new three.CapsuleGeometry(0.086, 0.15, 6, 12),
@@ -49,7 +52,8 @@ export function createAvatarSharedKit(three: typeof THREE): AvatarSharedKit {
     armGeo: new three.CapsuleGeometry(0.076, 0.17, 6, 12),
     armCuffGeo: new three.CylinderGeometry(0.084, 0.082, 0.045, 12),
     handGeo: new three.SphereGeometry(0.078, 10, 9),
-    headGeo: new three.SphereGeometry(0.325, 26, 18),
+    headGeo,
+    headGeos,
     earGeo: new three.SphereGeometry(0.07, 12, 9),
     eyeGeo: new three.SphereGeometry(0.046, 14, 10),
     catchlightGeo: new three.SphereGeometry(0.016, 7, 6),
@@ -98,6 +102,9 @@ export function createAvatarSharedKit(three: typeof THREE): AvatarSharedKit {
       opacity: 0.85,
     }),
     dispose() {
+      for (const geo of Object.values(headGeos)) {
+        if (geo !== headGeo) geo.dispose();
+      }
       const entries = Object.values(kit) as unknown[];
       for (const item of entries) {
         if (item && typeof item === "object" && "dispose" in item && typeof item.dispose === "function") {

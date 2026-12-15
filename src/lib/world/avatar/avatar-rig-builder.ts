@@ -250,10 +250,10 @@ export function buildAvatarRigParts(
   emoteCoffeeCup.visible = false;
   rightHandMount.add(emoteCoffeeCup);
 
-  // Expressive ACNH Villager Head with Articulated Brows, Dynamic Mouth & Focus Halo
+  // Expressive ACNH Villager Head with Sculpted Chin Geometry, Articulated Brows & Dynamic Mouth
   const headGroup = new three.Group();
   headGroup.position.y = 1.135;
-  const head = new three.Mesh(kit.headGeo, skinMat);
+  const head = new three.Mesh(kit.headGeos[resolvedStyle.chinStyle], skinMat);
   head.scale.set(1.04, 0.98, 0.98);
   headGroup.add(head);
 
@@ -431,7 +431,10 @@ export function buildAvatarRigParts(
     focusHalo,
     zoneEyeGroup,
   ]);
-  if (!opts?.staticStyle) headLiveRoots.add(accessoryGroup);
+  if (!opts?.staticStyle) {
+    headLiveRoots.add(head);
+    headLiveRoots.add(accessoryGroup);
+  }
   optimizeStaticSubtree(three, headGroup, { ...rigOpt, liveRoots: headLiveRoots });
 
   return {
@@ -458,6 +461,7 @@ export function buildAvatarRigParts(
     leftArmCuffMesh,
     rightArmCuffMesh,
     headGroup,
+    head,
     accessoryGroup,
     bodyFeatureGroup,
     wheelchairMount,
