@@ -18,6 +18,7 @@ export interface StudioZonesHandles {
   serverLeds: Array<{ mesh: THREE.Mesh; phase: number; speed: number }>;
   reviewBeacon: THREE.Mesh;
   steamPool: SteamPuffSlot[];
+  playroomLight: THREE.PointLight;
   interactables: THREE.Object3D[];
   spawnSteam: (count: number) => void;
 }
@@ -152,6 +153,7 @@ export function buildStudioZones(
     serverLeds: [...server.serverLeds, ...lounge.serverLeds],
     reviewBeacon: server.reviewBeacon,
     steamPool: pantry.steamPool,
+    playroomLight: playroom.playroomLight,
     interactables: [
       ...server.interactables,
       ...pantry.interactables,

@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import type { SevenEvelynBuildContext } from "@/lib/world/interiors/seven-evelyn/seven-shell";
+import { softBox, turnedProfile } from "@/lib/world/model-geometry";
 import {
   createSevenChillerTexture,
   createSevenCliqqTexture,
@@ -20,8 +21,8 @@ export function buildSevenEvelynAisles(ctx: SevenEvelynBuildContext): SevenAisle
   const { three, anisotropy, root, balancedGroup, highGroup, interactables, makeProxy, mats, dummy } = ctx;
 
   // 6. WEST WING: 2 Double-Sided Retail Snack Gondolas with 48 Instanced Snack Packs (1 draw call!)
-  const gondolaGeo = new three.BoxGeometry(1.04, 1.68, 3.8);
-  const gondolaCapGeo = new three.BoxGeometry(1.08, 0.1, 3.86);
+  const gondolaGeo = softBox(three, 1.04, 1.68, 3.8, 0.04);
+  const gondolaCapGeo = softBox(three, 1.1, 0.11, 3.88, 0.03);
   for (const gx of [-6.6, -3.55]) {
     const rack = new three.Mesh(gondolaGeo, mats.whiteMat);
     rack.position.set(gx, 0.84, -0.15);
@@ -65,11 +66,11 @@ export function buildSevenEvelynAisles(ctx: SevenEvelynBuildContext): SevenAisle
   interactables.push(snacksProxyA, snacksProxyB);
 
   // 7. SOUTH-WEST: CLiQQ Self-Service Kiosk (-8.2, 3.75) + 24/7 Bank ATM (-8.2, 5.15) facing East!
-  const cliqqBody = new three.Mesh(new three.BoxGeometry(0.76, 1.88, 0.86), mats.sevGreen);
+  const cliqqBody = new three.Mesh(softBox(three, 0.76, 1.88, 0.86, 0.04), mats.sevGreen);
   cliqqBody.position.set(-8.2, 0.94, 3.75);
   cliqqBody.castShadow = true;
   root.add(cliqqBody);
-  const cliqqHeader = new three.Mesh(new three.BoxGeometry(0.8, 0.22, 0.9), mats.sevOrange);
+  const cliqqHeader = new three.Mesh(softBox(three, 0.8, 0.22, 0.9, 0.035), mats.sevOrange);
   cliqqHeader.position.set(-8.2, 1.82, 3.75);
   root.add(cliqqHeader);
   const cliqqTex = createSevenCliqqTexture(three, anisotropy);
@@ -118,11 +119,11 @@ export function buildSevenEvelynAisles(ctx: SevenEvelynBuildContext): SevenAisle
   interactables.push(atmProxy);
 
   // 8. CENTER-EAST: Fresh Grab-and-Go Ready-to-Eat Island (2.45, -0.15) with 16 Instanced Busog Meals!
-  const islandBase = new three.Mesh(new three.BoxGeometry(1.64, 0.96, 2.38), mats.darkMat);
+  const islandBase = new three.Mesh(softBox(three, 1.64, 0.96, 2.38, 0.045), mats.darkMat);
   islandBase.position.set(2.45, 0.48, -0.15);
   islandBase.castShadow = true;
   root.add(islandBase);
-  const islandRim = new three.Mesh(new three.BoxGeometry(1.7, 0.1, 2.44), mats.sevGreen);
+  const islandRim = new three.Mesh(softBox(three, 1.72, 0.11, 2.46, 0.03), mats.sevGreen);
   islandRim.position.set(2.45, 0.98, -0.15);
   root.add(islandRim);
   const mealInst = new three.InstancedMesh(
@@ -180,7 +181,7 @@ export function buildSevenEvelynAisles(ctx: SevenEvelynBuildContext): SevenAisle
   interactables.push(chillerProxy);
 
   // 10. SOUTH-EAST: Communal Oak Study/Dining Table + Window Bar + CLAYGO Station (3 Sittable Seats!)
-  const commTable = new three.Mesh(new three.BoxGeometry(2.36, 0.09, 0.98), mats.oakMat);
+  const commTable = new three.Mesh(softBox(three, 2.38, 0.095, 1.0, 0.032), mats.oakMat);
   commTable.position.set(4.55, 0.74, 3.65);
   commTable.castShadow = true;
   root.add(commTable);
@@ -193,33 +194,46 @@ export function buildSevenEvelynAisles(ctx: SevenEvelynBuildContext): SevenAisle
   chargeStrip.position.set(4.55, 0.8, 3.65);
   balancedGroup.add(chargeStrip);
 
-  const stoolGeo = new three.CylinderGeometry(0.27, 0.24, 0.44, 12);
+  const stoolStemGeo = turnedProfile(three, [
+    [0.15, 0], [0.14, 0.03], [0.05, 0.08], [0.045, 0.38], [0.09, 0.4],
+  ], 12);
+  const stoolCushionGeo = turnedProfile(three, [
+    [0.24, 0], [0.27, 0.03], [0.27, 0.075], [0.23, 0.105], [0, 0.11],
+  ], 14);
   for (const [sx, sz, id] of [
     [4.55, 2.74, "sev-table-north"],
     [4.55, 4.56, "sev-table-south"],
   ] as const) {
-    const stool = new three.Mesh(stoolGeo, mats.sevOrange);
-    stool.position.set(sx, 0.22, sz);
+    const stem = new three.Mesh(stoolStemGeo, mats.darkMat);
+    stem.position.set(sx, 0, sz);
+    const stool = new three.Mesh(stoolCushionGeo, mats.sevOrange);
+    stool.position.set(sx, 0.38, sz);
     stool.castShadow = true;
-    root.add(stool);
+    root.add(stem, stool);
     const sProxy = makeProxy("seat", id, 1.4, 1.0, 1.1, sx, 0.5, sz);
     root.add(sProxy);
     interactables.push(sProxy);
   }
 
   // East Window High Dining Bar (8.35, 4.35) + Twin Bar Stools
-  const winBar = new three.Mesh(new three.BoxGeometry(0.84, 0.08, 2.38), mats.oakMat);
+  const winBar = new three.Mesh(softBox(three, 0.86, 0.09, 2.4, 0.03), mats.oakMat);
   winBar.position.set(8.35, 0.82, 4.35);
   winBar.castShadow = true;
   root.add(winBar);
   const winBarLeg = new three.Mesh(new three.BoxGeometry(0.16, 0.8, 2.1), mats.darkMat);
   winBarLeg.position.set(8.56, 0.4, 4.35);
   root.add(winBarLeg);
+  const highStemGeo = turnedProfile(three, [
+    [0.14, 0], [0.13, 0.03], [0.045, 0.08], [0.04, 0.48], [0.08, 0.5],
+  ], 12);
   for (const sz of [3.85, 4.85]) {
-    const barStool = new three.Mesh(new three.CylinderGeometry(0.24, 0.2, 0.5, 12), mats.sevGreen);
-    barStool.position.set(7.42, 0.25, sz);
+    const bStem = new three.Mesh(highStemGeo, mats.darkMat);
+    bStem.position.set(7.42, 0, sz);
+    const barStool = new three.Mesh(stoolCushionGeo, mats.sevGreen);
+    barStool.scale.setScalar(0.9);
+    barStool.position.set(7.42, 0.46, sz);
     barStool.castShadow = true;
-    root.add(barStool);
+    root.add(bStem, barStool);
   }
   const winBarProxy = makeProxy("seat", "sev-window-bar", 1.5, 1.1, 2.3, 7.65, 0.55, 4.35);
   root.add(winBarProxy);

@@ -3,9 +3,11 @@ import type { FullCourtLiveFrame } from "@/lib/world/basketball/fullcourt-types"
 import type { BasketballLivePose, BasketballShotLaunch, KurokoShotKind } from "@/lib/world/basketball/kuroko-types";
 import { isPotatoQuality } from "@/lib/world/graphics-profile";
 import { BASKETBALL_COURT_POS, BASKETBALL_HOOP_POS } from "@/lib/world/layout";
+import { softBox } from "@/lib/world/model-geometry";
 import { buildBasketballCourtFx, createBasketballTexture, createCourtTexture } from "@/lib/world/outdoors/district-basketball-fx";
 import { buildBasketballTeamPool } from "@/lib/world/outdoors/district-basketball-team";
 import type { DistrictMaterials } from "@/lib/world/outdoors/district-shared";
+import { makeCanvasTexture } from "@/lib/world/textures/texture-helpers";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import type { HitProxyKit } from "@/lib/world/three-utils";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
@@ -24,27 +26,86 @@ export interface BasketballDistrictHandles {
   launchKurokoShot: (shot: BasketballShotLaunch) => void;
 }
 
+function createShotClockTexture(three: typeof THREE, anisotropy: number): THREE.CanvasTexture {
+  return makeCanvasTexture(three, 128, 80, (ctx) => {
+    ctx.fillStyle = "#090D16";
+    ctx.fillRect(0, 0, 128, 80);
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(3, 3, 122, 74);
+    ctx.fillStyle = "#EF4444";
+    ctx.font = "900 48px ui-monospace, SFMono-Regular, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("24", 64, 44);
+  }, { anisotropy });
+}
+
 function buildChampionshipHoop(
   three: typeof THREE, mats: DistrictMaterials, padMat: THREE.Material,
   boardMat: THREE.Material, rimMat: THREE.Material, netMat: THREE.Material,
+  shotClockMat: THREE.Material,
 ) {
-  const { darkIronMat, whiteMat, jeepRedMat } = mats;
+  const { darkIronMat, whiteMat } = mats;
   const group = new three.Group();
-  const hPole = new three.Mesh(new three.BoxGeometry(0.18, 3.0, 0.18), darkIronMat);
-  hPole.position.y = 1.5; hPole.castShadow = true;
-  const hPad = new three.Mesh(new three.BoxGeometry(0.24, 1.15, 0.24), padMat); hPad.position.y = 0.62;
-  const hArm = new three.Mesh(new three.BoxGeometry(0.14, 0.14, 0.65), darkIronMat); hArm.position.set(0, 2.86, 0.3);
-  const backboard = new three.Mesh(new three.BoxGeometry(1.48, 0.96, 0.05), boardMat); backboard.position.set(0, 2.86, 0.62);
-  const boardFrame = new three.Mesh(new three.BoxGeometry(1.52, 0.06, 0.07), whiteMat); boardFrame.position.set(0, 2.4, 0.62);
-  const shooterBox = new three.Mesh(new three.BoxGeometry(0.46, 0.36, 0.06), jeepRedMat); shooterBox.position.set(0, 2.66, 0.63);
-  group.add(hPole, hPad, hArm, backboard, boardFrame, shooterBox);
+
+  // Weighted NBA Hydraulic Base Plinth + Front Tapered Protective Padding
+  const basePlinth = new three.Mesh(softBox(three, 0.72, 0.56, 1.05, 0.05), padMat);
+  basePlinth.position.set(0, 0.28, -0.34);
+  basePlinth.castShadow = true;
+  const hPole = new three.Mesh(softBox(three, 0.2, 2.75, 0.22, 0.028), darkIronMat);
+  hPole.position.set(0, 1.54, -0.14);
+  hPole.castShadow = true;
+  const hPad = new three.Mesh(softBox(three, 0.34, 1.38, 0.34, 0.055), padMat);
+  hPad.position.set(0, 0.88, -0.02);
+  hPad.castShadow = true;
+  // Diagonal Cantilevered Hydraulic Boom + Rear Brace Strut
+  const boom = new three.Mesh(softBox(three, 0.16, 0.16, 0.92, 0.02), darkIronMat);
+  boom.position.set(0, 2.78, 0.22);
+  boom.rotation.x = 0.16;
+  const brace = new three.Mesh(new three.CylinderGeometry(0.036, 0.036, 1.02, 7), darkIronMat);
+  brace.position.set(0, 2.34, 0.18);
+  brace.rotation.x = -0.68;
+
+  // Tempered Glass Backboard + 4-Sided Aluminum Perimeter Frame + Crisp Hollow Shooter's Box
+  const backboard = new three.Mesh(new three.BoxGeometry(1.52, 0.98, 0.045), boardMat);
+  backboard.position.set(0, 2.86, 0.62);
+  const fTop = new three.Mesh(new three.BoxGeometry(1.58, 0.055, 0.075), whiteMat);
+  fTop.position.set(0, 3.35, 0.62);
+  const fBot = new three.Mesh(new three.BoxGeometry(1.58, 0.07, 0.085), padMat);
+  fBot.position.set(0, 2.37, 0.62);
+  const fSideGeo = new three.BoxGeometry(0.055, 0.98, 0.075);
+  const fLeft = new three.Mesh(fSideGeo, whiteMat); fLeft.position.set(-0.76, 2.86, 0.62);
+  const fRight = new three.Mesh(fSideGeo, whiteMat); fRight.position.set(0.76, 2.86, 0.62);
+  // Crisp white outline shooter's square behind the rim
+  const sqTop = new three.Mesh(new three.BoxGeometry(0.48, 0.032, 0.015), whiteMat);
+  sqTop.position.set(0, 2.85, 0.648);
+  const sqBot = new three.Mesh(new three.BoxGeometry(0.48, 0.032, 0.015), whiteMat);
+  sqBot.position.set(0, 2.49, 0.648);
+  const sqSideGeo = new three.BoxGeometry(0.032, 0.36, 0.015);
+  const sqL = new three.Mesh(sqSideGeo, whiteMat); sqL.position.set(-0.224, 2.67, 0.648);
+  const sqR = new three.Mesh(sqSideGeo, whiteMat); sqR.position.set(0.224, 2.67, 0.648);
+
+  // Overhead Digital "24" Shot Clock Unit mounted atop backboard
+  const clockStand = new three.Mesh(new three.BoxGeometry(0.08, 0.2, 0.08), darkIronMat);
+  clockStand.position.set(0, 3.45, 0.58);
+  const clockHousing = new three.Mesh(softBox(three, 0.5, 0.32, 0.16, 0.025), darkIronMat);
+  clockHousing.position.set(0, 3.68, 0.58);
+  const clockFace = new three.Mesh(new three.PlaneGeometry(0.42, 0.25), shotClockMat);
+  clockFace.position.set(0, 3.68, 0.665);
+  group.add(
+    basePlinth, hPole, hPad, boom, brace, backboard, fTop, fBot, fLeft, fRight,
+    sqTop, sqBot, sqL, sqR, clockStand, clockHousing, clockFace,
+  );
 
   const rimPivot = new three.Group(); rimPivot.position.set(0, 2.48, 0.66);
-  const rim = new three.Mesh(new three.TorusGeometry(0.24, 0.025, 8, 18), rimMat);
+  const flange = new three.Mesh(new three.BoxGeometry(0.14, 0.1, 0.06), rimMat);
+  flange.position.set(0, -0.02, 0.01);
+  const rim = new three.Mesh(new three.TorusGeometry(0.24, 0.024, 9, 20), rimMat);
   rim.rotation.x = Math.PI / 2; rim.position.set(0, 0, 0.24);
-  const net = new three.Mesh(new three.CylinderGeometry(0.22, 0.14, 0.38, 10, 1, true), netMat);
-  net.position.set(0, -0.2, 0.24);
-  rimPivot.add(rim, net);
+  const net = new three.Mesh(new three.CylinderGeometry(0.225, 0.135, 0.4, 14, 4, true), netMat);
+  net.position.set(0, -0.21, 0.24);
+  rimPivot.add(flange, rim, net);
   group.add(rimPivot);
   return { group, rimPivot, net };
 }
@@ -82,28 +143,55 @@ export function buildBasketballDistrict(
   courtPad.userData.isFloor = true;
   parent.add(courtPad);
 
-  for (const fx of [-4.05, 4.05]) {
-    for (const fz of [-4.35, 7.15]) {
-      const fPole = new three.Mesh(new three.CylinderGeometry(0.055, 0.075, 4.45, 7), darkIronMat);
-      fPole.position.set(courtX + fx, 2.22, courtZ + fz);
-      const fHead = new three.Mesh(new three.BoxGeometry(0.46, 0.16, 0.24), whiteMat);
-      fHead.position.set(courtX + fx * 0.94, 4.42, courtZ + fz + (fz < 0 ? 0.14 : -0.14));
-      fHead.rotation.x = fz < 0 ? 0.45 : -0.45;
-      parent.add(fPole, fHead);
+  // Sculpted Stadium LED Floodlight Towers (angled multi-panel lamp banks + glare hoods)
+  const floodLensMat = new three.MeshStandardMaterial({
+    color: "#FFFDF5", emissive: "#FEF3C7", emissiveIntensity: 0.72, roughness: 0.2,
+  });
+  const floodPoleGeo = new three.CylinderGeometry(0.055, 0.095, 4.6, 8);
+  const floodBaseGeo = new three.CylinderGeometry(0.16, 0.19, 0.28, 8);
+  const floodBarGeo = new three.BoxGeometry(0.82, 0.08, 0.08);
+  const floodHoodGeo = softBox(three, 0.34, 0.14, 0.24, 0.02);
+  const floodLensGeo = new three.PlaneGeometry(0.28, 0.16);
+  for (const fx of [-4.12, 4.12]) {
+    for (const fz of [-4.45, 7.25]) {
+      const fBase = new three.Mesh(floodBaseGeo, concreteMat);
+      fBase.position.set(courtX + fx, 0.14, courtZ + fz);
+      const fPole = new three.Mesh(floodPoleGeo, darkIronMat);
+      fPole.position.set(courtX + fx, 2.3, courtZ + fz);
+      fPole.castShadow = true;
+      const headGroup = new three.Group();
+      headGroup.position.set(courtX + fx * 0.94, 4.58, courtZ + fz + (fz < 0 ? 0.18 : -0.18));
+      headGroup.rotation.y = fx < 0 ? 0.32 : -0.32;
+      headGroup.rotation.x = fz < 0 ? 0.48 : -0.48;
+      const bar = new three.Mesh(floodBarGeo, darkIronMat);
+      headGroup.add(bar);
+      for (const ox of [-0.22, 0.22]) {
+        const hood = new three.Mesh(floodHoodGeo, darkIronMat);
+        hood.position.set(ox, 0.04, 0.02);
+        const lens = new three.Mesh(floodLensGeo, floodLensMat);
+        lens.rotation.x = Math.PI * 0.5;
+        lens.position.set(ox, -0.035, 0.04);
+        headGroup.add(hood, lens);
+      }
+      parent.add(fBase, fPole, headGroup);
     }
   }
 
-  const boardMat = new three.MeshStandardMaterial({ color: "#F8FAFC", transparent: true, opacity: 0.72, roughness: 0.12, metalness: 0.15 });
+  const boardMat = new three.MeshStandardMaterial({ color: "#F8FAFC", transparent: true, opacity: 0.62, roughness: 0.1, metalness: 0.18 });
   const rimMat = new three.MeshStandardMaterial({ color: "#F97316", roughness: 0.3, metalness: 0.5 });
   const netMat = new three.MeshBasicMaterial({ color: "#FFFDF9", wireframe: true });
+  const shotClockTex = createShotClockTexture(three, anisotropy);
+  const shotClockMat = new three.MeshStandardMaterial({
+    map: shotClockTex, emissive: "#EF4444", emissiveMap: shotClockTex, emissiveIntensity: 0.55, roughness: 0.28,
+  });
 
   // Independent North & South Championship Hoops (both rims flex & nets ripple)
   const hoopZ = to3dZ(BASKETBALL_HOOP_POS.y);
-  const northHoop = buildChampionshipHoop(three, mats, jeepBlueMat, boardMat, rimMat, netMat);
+  const northHoop = buildChampionshipHoop(three, mats, jeepBlueMat, boardMat, rimMat, netMat, shotClockMat);
   northHoop.group.position.set(courtX, 0, hoopZ);
   parent.add(northHoop.group);
 
-  const southHoop = buildChampionshipHoop(three, mats, jeepRedMat, boardMat, rimMat, netMat);
+  const southHoop = buildChampionshipHoop(three, mats, jeepRedMat, boardMat, rimMat, netMat, shotClockMat);
   southHoop.group.position.set(courtX, 0, courtZ + 6.95);
   southHoop.group.rotation.y = Math.PI;
   parent.add(southHoop.group);
@@ -139,15 +227,38 @@ export function buildBasketballDistrict(
   let southFlexT = 0; let southFlexPow = 0; let southNetT = 0;
 
   const bleacher = new three.Group();
-  bleacher.position.set(courtX - 4.55, 0, courtZ + 1.4);
+  bleacher.position.set(courtX - 4.65, 0, courtZ + 1.4);
   bleacher.rotation.y = Math.PI * 0.5;
-  for (const [by, bz] of [[0.32, -0.14], [0.62, 0.18]] as const) {
-    const plank = new three.Mesh(new three.BoxGeometry(3.15, 0.08, 0.28), woodMat);
-    plank.position.set(0, by, bz); plank.castShadow = true; bleacher.add(plank);
+  const plankGeo = softBox(three, 3.4, 0.09, 0.3, 0.025);
+  for (const [by, bz] of [[0.34, -0.16], [0.66, 0.18]] as const) {
+    const plank = new three.Mesh(plankGeo, woodMat);
+    plank.position.set(0, by, bz); plank.castShadow = true; plank.receiveShadow = true; bleacher.add(plank);
   }
-  for (const bx of [-1.35, 0, 1.35]) {
-    const frame = new three.Mesh(new three.BoxGeometry(0.08, 0.62, 0.58), darkIronMat);
-    frame.position.set(bx, 0.31, 0.02); bleacher.add(frame);
+  const backRail = new three.Mesh(new three.BoxGeometry(3.4, 0.06, 0.05), darkIronMat);
+  backRail.position.set(0, 1.04, 0.34);
+  bleacher.add(backRail);
+  for (const bx of [-1.45, 0, 1.45]) {
+    const frame = new three.Mesh(new three.BoxGeometry(0.08, 0.66, 0.62), darkIronMat);
+    frame.position.set(bx, 0.33, 0.02);
+    const post = new three.Mesh(new three.BoxGeometry(0.05, 0.42, 0.05), darkIronMat);
+    post.position.set(bx, 0.85, 0.34);
+    bleacher.add(frame, post);
+  }
+  // Sideline Team Cooler & Rolling 3-Ball Practice Rack beside bench
+  const coolerBody = new three.Mesh(new three.CylinderGeometry(0.18, 0.16, 0.38, 12), rimMat);
+  coolerBody.position.set(2.15, 0.19, -0.05);
+  coolerBody.castShadow = true;
+  const coolerLid = new three.Mesh(new three.CylinderGeometry(0.19, 0.19, 0.06, 12), whiteMat);
+  coolerLid.position.set(2.15, 0.41, -0.05);
+  bleacher.add(coolerBody, coolerLid);
+  const rackStand = new three.Mesh(new three.BoxGeometry(0.84, 0.56, 0.28), darkIronMat);
+  rackStand.position.set(-2.25, 0.28, -0.05);
+  bleacher.add(rackStand);
+  const rackBallGeo = new three.SphereGeometry(0.12, 10, 8);
+  for (const rx of [-2.52, -2.25, -1.98]) {
+    const rb = new three.Mesh(rackBallGeo, ballMat);
+    rb.position.set(rx, 0.66, -0.05);
+    bleacher.add(rb);
   }
   parent.add(bleacher);
 

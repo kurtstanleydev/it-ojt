@@ -1,6 +1,9 @@
 import type * as THREE from "three";
 import type { GymBuildContext } from "@/lib/world/interiors/moby-gym/gym-shell";
+import { softBox } from "@/lib/world/model-geometry";
 import { makeCanvasTexture } from "@/lib/world/textures/texture-helpers";
+import { createSoftRadialTexture } from "@/lib/world/three-textures";
+import { makeFrontSignBox as makeFrontPanel } from "@/lib/world/three-utils";
 
 export const GYM_BOXING_RING_CENTER = { x: 12.5, z: -0.35, deckY: 0.42 } as const;
 
@@ -167,16 +170,73 @@ export function buildGymBoxingRing(ctx: GymBuildContext): void {
   });
 
   // 2-Step West Entry Staircase leading into the ring from interactX = 9.95
-  const stepLow = new three.Mesh(new three.BoxGeometry(0.32, 0.16, 0.92), steelDarkMat);
+  const stepLow = new three.Mesh(softBox(three, 0.34, 0.16, 0.94, 0.02), steelDarkMat);
   stepLow.position.set(cx - half - 0.34, 0.08, cz);
-  const stepHigh = new three.Mesh(new three.BoxGeometry(0.28, 0.3, 0.92), steelDarkMat);
+  const stepHigh = new three.Mesh(softBox(three, 0.3, 0.3, 0.94, 0.02), steelDarkMat);
   stepHigh.position.set(cx - half - 0.14, 0.15, cz);
   const stepTrim = new three.Mesh(new three.BoxGeometry(0.04, 0.04, 0.92), orangeMat);
   stepTrim.position.set(cx - half - 0.49, 0.15, cz);
   root.add(stepLow, stepHigh, stepTrim);
 
-  // Overhead Rectangular Arena Lighting Truss Rig + Warm Downlight
-  const rigY = 3.42;
+  // Fight-Night North Pavilion Wall Backdrop Banner + Corner Ring Stools & Water Bottles
+  const backdropTex = makeCanvasTexture(three, 512, 176, (c) => {
+    const g = c.createLinearGradient(0, 0, 512, 176);
+    g.addColorStop(0, "#0F172A");
+    g.addColorStop(0.5, "#1E293B");
+    g.addColorStop(1, "#0F172A");
+    c.fillStyle = g;
+    c.fillRect(0, 0, 512, 176);
+    c.fillStyle = "#1D4ED8";
+    c.fillRect(0, 0, 18, 176);
+    c.fillStyle = "#DC2626";
+    c.fillRect(494, 0, 18, 176);
+    c.strokeStyle = "#FACC15";
+    c.lineWidth = 6;
+    c.strokeRect(22, 10, 468, 156);
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillStyle = "#FACC15";
+    c.font = "900 40px ui-sans-serif, system-ui, sans-serif";
+    c.fillText("MOBY FIGHT NIGHT", 256, 68);
+    c.fillStyle = "#E2E8F0";
+    c.font = "800 20px ui-monospace, SFMono-Regular, monospace";
+    c.fillText("BLUE CORNER   VS   RED CORNER", 256, 122);
+  }, { anisotropy });
+  const backdropBanner = makeFrontPanel(three, 4.8, 1.56, 0.12, backdropTex, steelDarkMat, 0.36);
+  backdropBanner.position.set(cx, 2.38, -ctx.halfD + 0.14);
+  root.add(backdropBanner);
+
+  // Corner Ring Stools & Hydration Bottles tucked cleanly behind NW/NE ring corners
+  const stoolSeatGeo = new three.CylinderGeometry(0.2, 0.2, 0.06, 12);
+  const stoolLegGeo = new three.CylinderGeometry(0.022, 0.022, 0.42, 6);
+  const bottleGeo = new three.CylinderGeometry(0.042, 0.042, 0.18, 8);
+  for (const [sx, sz, mat] of [
+    [cx - half - 0.55, cz - 1.55, bluePlateMat],
+    [cx + half + 0.55, cz - 1.55, redPlateMat],
+  ] as const) {
+    const seat = new three.Mesh(stoolSeatGeo, mat);
+    seat.position.set(sx, 0.44, sz);
+    const leg = new three.Mesh(stoolLegGeo, steelDarkMat);
+    leg.position.set(sx, 0.22, sz);
+    const bottle = new three.Mesh(bottleGeo, whiteMat);
+    bottle.position.set(sx, 0.56, sz);
+    balancedGroup.add(seat, leg, bottle);
+  }
+
+  // Dramatic Golden Ring Spotlight Pool on Canvas (Balanced/High)
+  const ringGlowTex = createSoftRadialTexture(three, "rgba(255, 240, 200, 0.34)", "rgba(255, 240, 200, 0)");
+  const ringSpotPool = new three.Mesh(
+    new three.PlaneGeometry(3.2, 3.2),
+    new three.MeshBasicMaterial({
+      map: ringGlowTex, transparent: true, opacity: 0.72, depthWrite: false, blending: three.AdditiveBlending,
+    }),
+  );
+  ringSpotPool.rotation.x = -Math.PI * 0.5;
+  ringSpotPool.position.set(cx, deckH + 0.008, cz);
+  balancedGroup.add(ringSpotPool);
+
+  // Overhead Rectangular Arena Lighting Truss Rig + Warm Downlight (raised cleanly above side-view camera)
+  const rigY = 3.58;
   const rigSpan = 3.6;
   const rigHalf = rigSpan * 0.5;
   const rigBeamX = new three.BoxGeometry(rigSpan + 0.16, 0.14, 0.14);

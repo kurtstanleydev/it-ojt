@@ -16,9 +16,8 @@ const WIRE_SPANS: ReadonlyArray<readonly [number, number]> = [
   [8, 9],
   [9, 10],
   [10, 11],
-  // Cross-island feeder lines along West & East Connector blocks
+  // Cross-island feeder line along West Connector block (East court side runs underground)
   [1, 7],
-  [4, 10],
 ];
 
 export interface StreetPosteHandles {

@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import type { SevenEvelynBuildContext } from "@/lib/world/interiors/seven-evelyn/seven-shell";
+import { softBox } from "@/lib/world/model-geometry";
 import {
   createThreeAvatarRig,
   type AvatarSharedKit,
@@ -52,11 +53,11 @@ export function buildSevenEvelynCounterBar(
   keeperRig.root.position.set(keeperPos.x, 0, keeperPos.z);
   root.add(keeperRig.root);
 
-  const counterBase = new three.Mesh(new three.BoxGeometry(6.2, 0.98, 1.02), mats.whiteMat);
+  const counterBase = new three.Mesh(softBox(three, 6.2, 0.98, 1.02, 0.035), mats.whiteMat);
   counterBase.position.set(0, 0.49, -4.95);
   counterBase.castShadow = true;
   root.add(counterBase);
-  const counterTop = new three.Mesh(new three.BoxGeometry(6.36, 0.1, 1.16), mats.sevGreen);
+  const counterTop = new three.Mesh(softBox(three, 6.38, 0.11, 1.18, 0.03), mats.sevGreen);
   counterTop.position.set(0, 1.03, -4.95);
   root.add(counterTop);
   const counterStripe = new three.Mesh(new three.BoxGeometry(6.24, 0.12, 1.05), mats.sevOrange);

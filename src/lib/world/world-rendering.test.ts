@@ -1,8 +1,15 @@
 import * as three from "three";
-import { describe, expect, it } from "vitest";
-import { softBox } from "@/lib/world/model-geometry";
+import { afterEach, describe, expect, it } from "vitest";
+import { softBox, turnedProfile } from "@/lib/world/model-geometry";
 import { islandRidge, lagoonGeometry, palmLeaf, palmTrunk } from "@/lib/world/outdoors/island-geometry";
+import { buildInstancedFoliage } from "@/lib/world/outdoors/foliage-instanced";
+import { buildThreeOfficeRoom } from "@/lib/world/three-room";
 import { batchDeskFurniture } from "@/lib/world/studio/desk-batches";
+import { createAvatarSharedKit } from "@/lib/world/three-avatar";
+import { buildJabiliInterior } from "@/lib/world/interiors/jabili";
+import { buildSevenEvelynInterior } from "@/lib/world/interiors/seven-evelyn";
+import { buildStarsbakInterior } from "@/lib/world/interiors/starsbak";
+import { buildMobyGymInterior } from "@/lib/world/interiors/moby-gym";
 import { disposeObject3DTree, makeFaceBox } from "@/lib/world/three-utils";
 
 describe("island geometry", () => {
@@ -86,4 +93,109 @@ it("batches nested furniture while preserving live screen updates and clickable 
   batch.addEventListener("dispose", () => { disposed = true; });
   disposeObject3DTree(three, root);
   expect(disposed).toBe(true);
+});
+
+describe("phase 2 diorama sightlines, lighting & court clearance", () => {
+  const originalDoc = globalThis.document;
+
+  function stubMinimalCanvasDocument() {
+    (globalThis as unknown as { document: unknown }).document = {
+      createElement: () => ({ width: 0, height: 0, getContext: () => null }),
+    };
+  }
+
+  afterEach(() => {
+    (globalThis as unknown as { document: unknown }).document = originalDoc;
+  });
+
+  it("keeps turned furniture profiles finite and positive-height", () => {
+    const geo = turnedProfile(three, [
+      [0.14, 0], [0.13, 0.03], [0.048, 0.08], [0.042, 0.4], [0.08, 0.42],
+    ], 12);
+    geo.computeBoundingBox();
+    expect(geo.boundingBox!.min.y).toBeCloseTo(0);
+    expect(geo.boundingBox!.max.y).toBeCloseTo(0.42);
+    const pos = geo.getAttribute("position");
+    expect(Array.from(pos.array).every(Number.isFinite)).toBe(true);
+    geo.dispose();
+  });
+
+  it("wires Playroom night lighting and 5 instanced Studio+Playroom pendant pools", () => {
+    stubMinimalCanvasDocument();
+    const parent = new three.Group();
+    const room = buildThreeOfficeRoom(three, parent, [], false, 4);
+    expect(room.playroomLight).toBeInstanceOf(three.PointLight);
+    expect(room.playroomLight.position.x).toBeGreaterThan(12);
+    expect(room.pendantPools.count).toBe(5);
+    disposeObject3DTree(three, parent);
+  });
+
+  it("keeps all 4 flagship shop interiors free of mid-room sightline-blocking rafters", () => {
+    stubMinimalCanvasDocument();
+    const kit = createAvatarSharedKit(three);
+    const builders = [
+      buildJabiliInterior,
+      buildSevenEvelynInterior,
+      buildStarsbakInterior,
+      buildMobyGymInterior,
+    ];
+    const box = new three.Box3();
+    const size = new three.Vector3();
+    const center = new three.Vector3();
+    for (const build of builders) {
+      const built = build(three, kit, 4);
+      built.root.updateMatrixWorld(true);
+      built.root.traverse((obj) => {
+        if (!(obj instanceof three.Mesh)) return;
+        if (obj.userData.isFloor) return;
+        box.setFromObject(obj);
+        box.getSize(size);
+        box.getCenter(center);
+        const isWideOverheadBeam = size.x > 8 && size.y < 0.4 && center.y > 3.5;
+        if (isWideOverheadBeam) {
+          // Wide ceiling beams/soffits must stay pinned to the North perimeter wall, not mid-room!
+          expect(center.z).toBeLessThan(-5.5);
+        }
+      });
+      if (built.shopId === "gym") {
+        // Ensure zero vertical steel pillar slices through the center of the Fight Night banner at x=12.5
+        let blocksBannerCenter = false;
+        built.root.traverse((obj) => {
+          if (!(obj instanceof three.Mesh)) return;
+          if (Math.abs(obj.position.x - 12.5) < 0.25 && obj.position.z < -6.3) {
+            box.setFromObject(obj);
+            box.getSize(size);
+            if (size.x < 0.5 && size.y > 3.5) blocksBannerCenter = true;
+          }
+        });
+        expect(blocksBannerCenter).toBe(false);
+      }
+      built.dispose();
+    }
+    kit.dispose();
+  });
+
+  it("keeps outdoor flower stems outside the expanded basketball court footprint", () => {
+    stubMinimalCanvasDocument();
+    const parent = new three.Group();
+    const dummy = new three.Object3D();
+    buildInstancedFoliage(three, parent, dummy, 4);
+    const mat4 = new three.Matrix4();
+    const pos = new three.Vector3();
+    const stemInst = parent.children.find(
+      (c): c is three.InstancedMesh =>
+        c instanceof three.InstancedMesh &&
+        c.geometry instanceof three.CylinderGeometry &&
+        c.count >= 30,
+    );
+    expect(stemInst).toBeDefined();
+    for (let i = 0; i < stemInst!.count; i += 1) {
+      stemInst!.getMatrixAt(i, mat4);
+      pos.setFromMatrixPosition(mat4);
+      const insideCourt =
+        pos.x >= 6.2 && pos.x <= 14.8 && pos.z >= -3.6 && pos.z <= 8.6;
+      expect(insideCourt).toBe(false);
+    }
+    disposeObject3DTree(three, parent);
+  });
 });

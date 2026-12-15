@@ -16,6 +16,7 @@ import {
   createShopFloorTileTexture,
 } from "@/lib/world/three-interior-textures";
 import { makeCanvasTexture } from "@/lib/world/textures/texture-helpers";
+import { softBox } from "@/lib/world/model-geometry";
 import {
   createCedarSlatTexture,
   createCircularEmblemTexture,
@@ -251,9 +252,9 @@ export function createGymShellContext(
   bannerBox.position.set(DIVIDER_X - 0.18, 3.58, 0);
   root.add(bannerBox);
 
-  // Structural Industrial Steel Wall Columns & NFC Turnstile Pillars (shared geometries!)
+  // Structural Industrial Steel Wall Columns & NFC Turnstile Pillars (flanking Fight Night banner!)
   const colGeo = new three.BoxGeometry(0.28, wallH, 0.28);
-  for (const [cx, cz] of [[-4.1, -halfD + 0.1], [4.1, -halfD + 0.1], [12.5, -halfD + 0.1], [-halfW + 0.1, -2.8], [-halfW + 0.1, 3.2], [PAVILION_EAST_X - 0.1, -2.8], [PAVILION_EAST_X - 0.1, 3.2]] as const) {
+  for (const [cx, cz] of [[-4.1, -halfD + 0.1], [4.1, -halfD + 0.1], [9.85, -halfD + 0.1], [15.15, -halfD + 0.1], [-halfW + 0.1, -2.8], [-halfW + 0.1, 3.2], [PAVILION_EAST_X - 0.1, -2.8], [PAVILION_EAST_X - 0.1, 3.2]] as const) {
     const c = new three.Mesh(colGeo, steelDarkMat);
     c.position.set(cx, wallH * 0.5, cz);
     root.add(c);
@@ -298,11 +299,11 @@ export function buildGymReception(ctx: GymBuildContext, avatarKit: AvatarSharedK
   keeperRig.root.position.set(keeperPos.x, 0, keeperPos.z);
   root.add(keeperRig.root);
 
-  const barBase = new three.Mesh(new three.BoxGeometry(5.4, 1.02, 0.96), cedarMat);
+  const barBase = new three.Mesh(softBox(three, 5.4, 1.02, 0.96, 0.04), cedarMat);
   barBase.position.set(0, 0.51, -4.95);
   barBase.castShadow = true;
   root.add(barBase);
-  const barTop = new three.Mesh(new three.BoxGeometry(5.58, 0.1, 1.12), steelDarkMat);
+  const barTop = new three.Mesh(softBox(three, 5.6, 0.11, 1.14, 0.03), steelDarkMat);
   barTop.position.set(0, 1.06, -4.95);
   root.add(barTop);
   const barKick = new three.Mesh(new three.BoxGeometry(5.46, 0.14, 1.0), orangeMat);
@@ -397,50 +398,48 @@ export function buildGymOverhead(ctx: GymBuildContext): THREE.Object3D[] {
   const totalW = halfW + PAVILION_EAST_X;
   const totalCenterX = (PAVILION_EAST_X - halfW) * 0.5;
 
-  // 10. OVERHEAD INDUSTRIAL ARCHITECTURE (Full-span Steel Roof Trusses, LED Bars, Neon & Twin HVLS Fans!)
-  const trussGeo = new three.BoxGeometry(totalW, 0.22, 0.22);
-  for (const tz of [-3.6, 0.2, 3.8]) {
-    const truss = new three.Mesh(trussGeo, steelDarkMat);
-    truss.position.set(totalCenterX, 3.92, tz);
-    balancedGroup.add(truss);
-  }
-  const ledBarGeo = new three.BoxGeometry(4.8, 0.07, 0.18);
-  for (const [lx, lz] of [
-    [-4.5, -2.0],
-    [4.5, -2.0],
-    [-4.5, 2.2],
-    [4.5, 2.2],
-    [12.5, -2.4],
-    [12.5, 2.0],
-  ] as const) {
-    const bar = new three.Mesh(ledBarGeo, ledWhiteMat);
-    bar.position.set(lx, 3.74, lz);
-    highGroup.add(bar);
-  }
-  // High-tier glowing orange neon strips framing West mirror, North wall & East Arena wall!
+  // 10. OVERHEAD INDUSTRIAL ARCHITECTURE (Sightline-clear perimeter steel bulkheads, wall-wash LEDs & neon)
+  const northBulkhead = new three.Mesh(new three.BoxGeometry(totalW, 0.24, 0.42), steelDarkMat);
+  northBulkhead.position.set(totalCenterX, 3.96, -halfD + 0.22);
+  const westBulkhead = new three.Mesh(new three.BoxGeometry(0.42, 0.24, ctx.roomD - 0.2), steelDarkMat);
+  westBulkhead.position.set(-halfW + 0.22, 3.96, 0);
+  const eastBulkhead = new three.Mesh(new three.BoxGeometry(0.42, 0.24, ctx.roomD - 0.2), steelDarkMat);
+  eastBulkhead.position.set(PAVILION_EAST_X - 0.22, 3.96, 0);
+  balancedGroup.add(northBulkhead, westBulkhead, eastBulkhead);
+
+  // Recessed perimeter LED coves flush along North/West/East bulkheads (zero mid-room camera clutter!)
+  const ledN = new three.Mesh(new three.BoxGeometry(10.2, 0.06, 0.14), ledWhiteMat);
+  ledN.position.set(0, 3.82, -halfD + 0.34);
+  const ledPavN = new three.Mesh(new three.BoxGeometry(4.8, 0.06, 0.14), ledWhiteMat);
+  ledPavN.position.set(12.5, 3.82, -halfD + 0.34);
+  const ledW = new three.Mesh(new three.BoxGeometry(0.14, 0.06, 8.6), ledWhiteMat);
+  ledW.position.set(-halfW + 0.34, 3.82, 0.2);
+  const ledE = new three.Mesh(new three.BoxGeometry(0.14, 0.06, 8.6), ledWhiteMat);
+  ledE.position.set(PAVILION_EAST_X - 0.34, 3.82, 0.2);
+  highGroup.add(ledN, ledPavN, ledW, ledE);
+
+  // High-tier glowing orange neon strips framing West mirror, North wall & East Arena wall
   const neonW = new three.Mesh(new three.BoxGeometry(0.08, 0.08, 5.56), orangeBrightMat);
   neonW.position.set(-halfW + 0.14, 3.42, 0.5);
   const neonN = new three.Mesh(new three.BoxGeometry(10.5, 0.08, 0.08), orangeBrightMat);
   neonN.position.set(0, 3.68, -halfD + 0.14);
   const neonPavN = new three.Mesh(new three.BoxGeometry(5.2, 0.08, 0.08), orangeBrightMat);
-  neonPavN.position.set(12.5, 3.42, -halfD + 0.14);
+  neonPavN.position.set(12.5, 3.48, -halfD + 0.14);
   const neonE = new three.Mesh(new three.BoxGeometry(0.08, 0.08, 5.4), orangeBrightMat);
   neonE.position.set(PAVILION_EAST_X - 0.14, 3.42, -0.2);
   highGroup.add(neonW, neonN, neonPavN, neonE);
 
-  // Twin Spinning Industrial HVLS Ceiling Fans (High tier)
-  const fanBladeGeo = new three.BoxGeometry(3.1, 0.04, 0.24);
-  for (const fx of [-3.6, 3.6]) {
-    const hub = new three.Group();
-    hub.position.set(fx, 3.65, 0.2);
-    const b1 = new three.Mesh(fanBladeGeo, slateMat);
-    const b2 = new three.Mesh(fanBladeGeo, slateMat);
-    b2.rotation.y = Math.PI / 2;
-    const cap = new three.Mesh(new three.CylinderGeometry(0.18, 0.18, 0.12, 10), orangeMat);
-    hub.add(b1, b2, cap);
-    highGroup.add(hub);
-    spinFans.push(hub);
-  }
+  // Industrial HVLS Ceiling Fan tucked cleanly over South Turf Entrance (clear of lockers & signs)
+  const fanBladeGeo = new three.BoxGeometry(2.3, 0.035, 0.2);
+  const hub = new three.Group();
+  hub.position.set(-1.2, 3.98, 4.6);
+  const b1 = new three.Mesh(fanBladeGeo, slateMat);
+  const b2 = new three.Mesh(fanBladeGeo, slateMat);
+  b2.rotation.y = Math.PI / 2;
+  const cap = new three.Mesh(new three.CylinderGeometry(0.16, 0.16, 0.12, 10), orangeMat);
+  hub.add(b1, b2, cap);
+  highGroup.add(hub);
+  spinFans.push(hub);
 
   return spinFans;
 }

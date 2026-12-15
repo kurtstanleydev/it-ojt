@@ -1,4 +1,5 @@
 import type { StarsbakBuildContext } from "@/lib/world/interiors/starsbak/starsbak-shell-bar";
+import { softBox, turnedProfile } from "@/lib/world/model-geometry";
 import { createStarsbakMuralTexture } from "@/lib/world/three-interior-textures";
 import { makeFrontSignBox as makeFrontPanel } from "@/lib/world/three-utils";
 
@@ -14,25 +15,30 @@ export function buildStarsbakSeatingAndMerch(ctx: StarsbakBuildContext): void {
   // =========================================================================
   // 3. NORTH-WEST MERCH & WHOLE-BEAN WALL SHELF + NORTH-EAST ROASTER CORNER
   // =========================================================================
-  const shelfFrame = new three.Mesh(new three.BoxGeometry(3.45, 2.45, 0.56), mats.ironMat);
-  shelfFrame.position.set(-7.0, 1.225, -6.15);
+  const shelfFrame = new three.Mesh(new three.BoxGeometry(3.45, 2.45, 0.12), mats.walnutMat);
+  shelfFrame.position.set(-7.0, 1.225, -6.36);
   shelfFrame.castShadow = true;
   root.add(shelfFrame);
-  for (const sy of [0.62, 1.24, 1.86]) {
-    const plank = new three.Mesh(new three.BoxGeometry(3.32, 0.06, 0.52), mats.liveOakMat);
+  for (const sx of [-8.7, -5.3]) {
+    const post = new three.Mesh(new three.BoxGeometry(0.1, 2.48, 0.54), mats.ironMat);
+    post.position.set(sx, 1.24, -6.12);
+    root.add(post);
+  }
+  for (const sy of [0.62, 1.24, 1.86, 2.44]) {
+    const plank = new three.Mesh(new three.BoxGeometry(3.38, 0.06, 0.52), mats.liveOakMat);
     plank.position.set(-7.0, sy, -6.12);
     root.add(plank);
   }
-  // 12 Instanced Collectible Tumblers & Whole-Bean Bags (1 draw call!)
-  const tumblerGeo = new three.CylinderGeometry(0.075, 0.062, 0.26, 10);
+  // 12 Instanced Collectible Tumblers & Whole-Bean Bags standing clearly on open shelves (1 draw call!)
+  const tumblerGeo = new three.CylinderGeometry(0.08, 0.066, 0.28, 10);
   const tumblerMat = new three.MeshLambertMaterial({ color: "#FFFFFF" });
   const tumblerInst = new three.InstancedMesh(tumblerGeo, tumblerMat, 12);
   const tmpCol = new three.Color();
-  const tumblerPalette = ["#00704A", "#D4A359", "#1E293B", "#F8FAFC", "#0F766E", "#B45309"];
+  const tumblerPalette = ["#00704A", "#D4A359", "#F8FAFC", "#0F766E", "#F59E0B", "#E2E8F0"];
   for (let i = 0; i < 12; i += 1) {
     const row = Math.floor(i / 4);
     const colIdx = i % 4;
-    tmpDummy.position.set(-8.15 + colIdx * 0.76, 0.78 + row * 0.62, -6.06);
+    tmpDummy.position.set(-8.15 + colIdx * 0.76, 0.79 + row * 0.62, -6.02);
     tmpDummy.rotation.set(0, 0, 0);
     tmpDummy.scale.setScalar(1);
     tmpDummy.updateMatrix();
@@ -64,24 +70,35 @@ export function buildStarsbakSeatingAndMerch(ctx: StarsbakBuildContext): void {
   // =========================================================================
   // 4. CENTER LIVE-EDGE TIMBER COMMUNITY COWORKING TABLE (2 SITTABLE SEATS)
   // =========================================================================
-  const commTop = new three.Mesh(new three.BoxGeometry(4.0, 0.1, 1.26), mats.liveOakMat);
+  const commTop = new three.Mesh(softBox(three, 4.02, 0.11, 1.28, 0.04), mats.liveOakMat);
   commTop.position.set(0, 0.73, 0.45);
   commTop.castShadow = true;
   commTop.receiveShadow = true;
   root.add(commTop);
-  // Centered Brass Pop-Up Power & USB Outlet Strip along table spine
+  // Centered Brass Pop-Up Power & USB Outlet Strip + Reserve Ceramic Coffee Mugs
   const powerStrip = new three.Mesh(new three.BoxGeometry(2.2, 0.025, 0.14), mats.brassMat);
   powerStrip.position.set(0, 0.79, 0.45);
+  const mugGeo = new three.CylinderGeometry(0.055, 0.048, 0.12, 10);
+  for (const [mx, mz] of [[-0.9, 0.12], [0.78, 0.76]] as const) {
+    const mug = new three.Mesh(mugGeo, mats.whiteMat);
+    mug.position.set(mx, 0.84, mz);
+    balancedGroup.add(mug);
+  }
   balancedGroup.add(powerStrip);
-  // 4 Café Wooden Stools (2 North, 2 South — shared geometries!)
-  const commLegGeo = new three.BoxGeometry(0.14, 0.72, 1.02);
+  // 4 Sculpted Café Wooden Stools w/ Brass Footrest Rings (2 North, 2 South)
+  const commLegGeo = softBox(three, 0.14, 0.72, 1.02, 0.025);
   for (const lx of [-1.55, 1.55]) {
     const leg = new three.Mesh(commLegGeo, mats.ironMat);
     leg.position.set(lx, 0.36, 0.45);
     root.add(leg);
   }
-  const stoolSeatGeo = new three.CylinderGeometry(0.24, 0.22, 0.07, 12);
-  const stoolStemGeo = new three.CylinderGeometry(0.05, 0.14, 0.44, 8);
+  const stoolSeatGeo = turnedProfile(three, [
+    [0.21, 0], [0.24, 0.028], [0.24, 0.068], [0.2, 0.095], [0, 0.1],
+  ], 14);
+  const stoolStemGeo = turnedProfile(three, [
+    [0.14, 0], [0.13, 0.03], [0.048, 0.08], [0.042, 0.4], [0.08, 0.42],
+  ], 12);
+  const stoolFootGeo = new three.TorusGeometry(0.125, 0.013, 6, 14);
   for (const [sx, sz] of [
     [-0.65, -0.68],
     [0.85, -0.68],
@@ -89,11 +106,14 @@ export function buildStarsbakSeatingAndMerch(ctx: StarsbakBuildContext): void {
     [0.65, 1.58],
   ] as const) {
     const seat = new three.Mesh(stoolSeatGeo, mats.walnutMat);
-    seat.position.set(sx, 0.46, sz);
-    root.add(seat);
+    seat.position.set(sx, 0.41, sz);
+    seat.castShadow = true;
     const stem = new three.Mesh(stoolStemGeo, mats.ironMat);
-    stem.position.set(sx, 0.22, sz);
-    root.add(stem);
+    stem.position.set(sx, 0, sz);
+    const ring = new three.Mesh(stoolFootGeo, mats.brassMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(sx, 0.16, sz);
+    root.add(seat, stem, ring);
   }
   const commNorthProxy = makeProxy("seat", "starsbak-community-north", 1.8, 1.1, 1.1, -0.65, 0.55, -0.45);
   const commSouthProxy = makeProxy("seat", "starsbak-community-south", 1.8, 1.1, 1.1, 0.65, 0.55, 1.35);
@@ -110,16 +130,19 @@ export function buildStarsbakSeatingAndMerch(ctx: StarsbakBuildContext): void {
   root.add(westMural);
 
   const rugGeo = new three.BoxGeometry(3.2, 0.02, 2.45);
-  const coffeeTblGeo = new three.BoxGeometry(1.36, 0.08, 0.78);
+  const coffeeTblGeo = softBox(three, 1.38, 0.085, 0.8, 0.032);
   const coffeeLegGeo = new three.BoxGeometry(0.08, 0.5, 0.64);
-  const sofaSeatGeo = new three.BoxGeometry(2.1, 0.42, 0.86);
-  const sofaBackGeo = new three.BoxGeometry(2.1, 0.72, 0.22);
+  const sofaSeatGeo = softBox(three, 2.1, 0.42, 0.88, 0.065);
+  const sofaBackGeo = softBox(three, 2.12, 0.72, 0.24, 0.065);
+  const sofaArmGeo = softBox(three, 0.2, 0.54, 0.88, 0.055);
+  const pillowGeo = softBox(three, 0.34, 0.28, 0.12, 0.048);
   for (const [loungeId, tableZ, sofaZ, backZ, cushionMat] of [
     ["starsbak-lounge-north", -1.65, -2.55, -3.02, mats.sbForestMat],
     ["starsbak-lounge-south", 2.35, 3.25, 3.72, mats.leatherMat],
   ] as const) {
     const rug = new three.Mesh(rugGeo, mats.creamRugMat);
     rug.position.set(-6.8, 0.01, (tableZ + sofaZ) * 0.5);
+    rug.receiveShadow = true;
     root.add(rug);
     const tbl = new three.Mesh(coffeeTblGeo, mats.walnutMat);
     tbl.position.set(-6.8, 0.52, tableZ);
@@ -133,10 +156,19 @@ export function buildStarsbakSeatingAndMerch(ctx: StarsbakBuildContext): void {
     const sofaSeat = new three.Mesh(sofaSeatGeo, cushionMat);
     sofaSeat.position.set(-6.8, 0.21, sofaZ);
     sofaSeat.castShadow = true;
-    root.add(sofaSeat);
     const sofaBack = new three.Mesh(sofaBackGeo, cushionMat);
     sofaBack.position.set(-6.8, 0.64, backZ);
-    root.add(sofaBack);
+    sofaBack.castShadow = true;
+    root.add(sofaSeat, sofaBack);
+    for (const ax of [-7.78, -5.82]) {
+      const arm = new three.Mesh(sofaArmGeo, cushionMat);
+      arm.position.set(ax, 0.34, sofaZ);
+      root.add(arm);
+    }
+    const pillow = new three.Mesh(pillowGeo, mats.creamRugMat);
+    pillow.position.set(-7.35, 0.54, sofaZ + (tableZ > sofaZ ? -0.22 : 0.22));
+    pillow.rotation.z = 0.18;
+    balancedGroup.add(pillow);
     const proxy = makeProxy("seat", loungeId, 2.2, 1.15, 1.9, -6.8, 0.58, (tableZ + sofaZ) * 0.5);
     root.add(proxy);
     interactables.push(proxy);
@@ -153,11 +185,11 @@ export function buildStarsbakSeatingAndMerch(ctx: StarsbakBuildContext): void {
   // =========================================================================
   // 6. EAST WALL: SELF-SERVE CONDIMENT & CLAYGO BAR + SUNLIT WINDOW COFFEE BAR
   // =========================================================================
-  const condBody = new three.Mesh(new three.BoxGeometry(0.84, 0.96, 2.68), mats.walnutMat);
+  const condBody = new three.Mesh(softBox(three, 0.84, 0.96, 2.68, 0.035), mats.walnutMat);
   condBody.position.set(8.15, 0.48, -1.2);
   condBody.castShadow = true;
   root.add(condBody);
-  const condTop = new three.Mesh(new three.BoxGeometry(0.92, 0.08, 2.74), mats.quartzMat);
+  const condTop = new three.Mesh(softBox(three, 0.94, 0.09, 2.76, 0.03), mats.quartzMat);
   condTop.position.set(8.15, 1.0, -1.2);
   root.add(condTop);
   const carafeGeo = new three.CylinderGeometry(0.09, 0.1, 0.32, 10);

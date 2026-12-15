@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import type { JabiliBuildContext } from "@/lib/world/interiors/jabili/jabili-shell";
+import { softBox } from "@/lib/world/model-geometry";
 import {
   createJabiliKioskTexture,
   createJabiliMuralTexture,
@@ -44,7 +45,7 @@ export function buildJabiliKioskAndDining(
   } = mats;
 
   // 6. CENTER-WEST: Twin Touchscreen Self-Order Kiosks (-2.65, 1.15)
-  const kioskBase = new three.Mesh(new three.BoxGeometry(1.62, 0.16, 0.64), darkMat);
+  const kioskBase = new three.Mesh(softBox(three, 1.64, 0.16, 0.66, 0.03), darkMat);
   kioskBase.position.set(-2.65, 0.08, 1.15);
   root.add(kioskBase);
   const kioskTex = createJabiliKioskTexture(three, anisotropy);
@@ -55,12 +56,14 @@ export function buildJabiliKioskAndDining(
     emissiveIntensity: 0.36,
     roughness: 0.28,
   });
+  const kioskBodyGeo = softBox(three, 0.66, 1.72, 0.34, 0.045);
+  const kioskFrameGeo = softBox(three, 0.58, 0.94, 0.06, 0.02);
   for (const kx of [-3.08, -2.22]) {
-    const body = new three.Mesh(new three.BoxGeometry(0.66, 1.72, 0.34), redMat);
+    const body = new three.Mesh(kioskBodyGeo, redMat);
     body.position.set(kx, 0.98, 1.15);
     body.castShadow = true;
     root.add(body);
-    const frame = new three.Mesh(new three.BoxGeometry(0.58, 0.94, 0.06), whiteMat);
+    const frame = new three.Mesh(kioskFrameGeo, whiteMat);
     frame.position.set(kx, 1.28, 1.33);
     root.add(frame);
     const screen = new three.Mesh(new three.PlaneGeometry(0.52, 0.86), kioskScreenMat);
@@ -89,11 +92,11 @@ export function buildJabiliKioskAndDining(
   interactables.push(kioskProxy);
 
   // 7. CENTER-EAST: Unlimited Gravy & Condiment Island (2.65, 1.15)
-  const condBase = new three.Mesh(new three.BoxGeometry(1.66, 0.92, 0.72), whiteMat);
+  const condBase = new three.Mesh(softBox(three, 1.66, 0.92, 0.72, 0.04), whiteMat);
   condBase.position.set(2.65, 0.46, 1.15);
   condBase.castShadow = true;
   root.add(condBase);
-  const condTop = new three.Mesh(new three.BoxGeometry(1.74, 0.08, 0.78), oakMat);
+  const condTop = new three.Mesh(softBox(three, 1.76, 0.09, 0.8, 0.03), oakMat);
   condTop.position.set(2.65, 0.96, 1.15);
   root.add(condTop);
   const condStripe = new three.Mesh(new three.BoxGeometry(1.68, 0.12, 0.74), redMat);
@@ -145,11 +148,11 @@ export function buildJabiliKioskAndDining(
   interactables.push(gravyProxy);
 
   // 8. WEST WING: 2 Double-Sided Family Dining Booths + SW Tropical Banquette + Flagship Mural
-  const boothTableGeo = new three.BoxGeometry(1.78, 0.08, 0.94);
+  const boothTableGeo = softBox(three, 1.8, 0.09, 0.96, 0.035);
   const boothLegGeo = new three.BoxGeometry(0.24, 0.72, 0.42);
-  const boothSeatGeo = new three.BoxGeometry(1.82, 0.42, 0.54);
-  const boothBackGeo = new three.BoxGeometry(1.86, 0.78, 0.18);
-  const boothCapGeo = new three.BoxGeometry(1.9, 0.08, 0.22);
+  const boothSeatGeo = softBox(three, 1.82, 0.42, 0.56, 0.055);
+  const boothBackGeo = softBox(three, 1.86, 0.78, 0.2, 0.055);
+  const boothCapGeo = softBox(three, 1.9, 0.08, 0.24, 0.025);
 
   for (const [bz, boothId] of [
     [-1.35, "jabili-booth-1"],
@@ -197,11 +200,11 @@ export function buildJabiliKioskAndDining(
   }
 
   // SW Tropical Corner Banquette & Round Bistro Table (-7.95, 4.75)
-  const swBench = new three.Mesh(new three.BoxGeometry(0.56, 0.42, 1.55), redMat);
+  const swBench = new three.Mesh(softBox(three, 0.58, 0.42, 1.56, 0.055), redMat);
   swBench.position.set(-8.12, 0.21, 4.75);
   swBench.castShadow = true;
   root.add(swBench);
-  const swBack = new three.Mesh(new three.BoxGeometry(0.18, 0.72, 1.55), yellowMat);
+  const swBack = new three.Mesh(softBox(three, 0.2, 0.72, 1.56, 0.05), yellowMat);
   swBack.position.set(-8.48, 0.68, 4.75);
   root.add(swBack);
   const swTable = new three.Mesh(new three.CylinderGeometry(0.5, 0.5, 0.07, 16), oakMat);

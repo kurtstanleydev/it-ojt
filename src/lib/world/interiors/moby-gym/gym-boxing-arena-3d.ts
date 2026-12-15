@@ -2,6 +2,7 @@ import type * as THREE from "three";
 import type { BoxingLivePose, BoxingSimFighter } from "@/lib/world/games/boxing-sim";
 import { isPotatoQuality } from "@/lib/world/graphics-profile";
 import { GYM_BOXING_RING_CENTER } from "@/lib/world/interiors/moby-gym/gym-boxing-ring";
+import { softBox } from "@/lib/world/model-geometry";
 import { disposeObject3DTree } from "@/lib/world/three-utils";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 
@@ -40,18 +41,25 @@ const easeOutCubic = (t: number) => 1 - (1 - clamp01(t)) ** 3;
 
 interface BoxerSharedKit {
   whiteMat: THREE.MeshStandardMaterial;
+  goldMat: THREE.MeshStandardMaterial;
+  scleraMat: THREE.MeshBasicMaterial;
   eyeMat: THREE.MeshBasicMaterial;
+  mouthMat: THREE.MeshBasicMaterial;
   shadowMat: THREE.MeshBasicMaterial;
   gloveGeo: THREE.SphereGeometry;
   thumbGeo: THREE.SphereGeometry;
   cuffGeo: THREE.CylinderGeometry;
+  shoulderGeo: THREE.SphereGeometry;
   armGeo: THREE.CapsuleGeometry;
   legGeo: THREE.CapsuleGeometry;
-  bootGeo: THREE.BoxGeometry;
-  soleGeo: THREE.BoxGeometry;
+  bootGeo: THREE.BufferGeometry;
+  soleGeo: THREE.BufferGeometry;
   bootCuffGeo: THREE.CylinderGeometry;
+  scleraGeo: THREE.SphereGeometry;
   eyeGeo: THREE.SphereGeometry;
   browGeo: THREE.BoxGeometry;
+  mouthGeo: THREE.BoxGeometry;
+  hairLockGeo: THREE.BufferGeometry;
 }
 
 function buildBoxerRig(three: typeof THREE, corner: "blue" | "red", kit: BoxerSharedKit): BoxerRig {
@@ -76,12 +84,14 @@ function buildBoxerRig(three: typeof THREE, corner: "blue" | "red", kit: BoxerSh
   pelvis.position.set(0, 0.58, 0);
   root.add(pelvis);
 
-  const shortsBody = new three.Mesh(new three.CylinderGeometry(0.18, 0.21, 0.22, 12), shortsMat);
+  const shortsBody = new three.Mesh(new three.CylinderGeometry(0.185, 0.218, 0.23, 14), shortsMat);
   shortsBody.position.y = -0.02;
   shortsBody.castShadow = true;
-  const waistband = new three.Mesh(new three.CylinderGeometry(0.186, 0.186, 0.065, 12), kit.whiteMat);
-  waistband.position.y = 0.075;
-  pelvis.add(shortsBody, waistband);
+  const waistband = new three.Mesh(new three.CylinderGeometry(0.19, 0.19, 0.068, 14), kit.whiteMat);
+  waistband.position.y = 0.08;
+  const beltPatch = new three.Mesh(new three.BoxGeometry(0.11, 0.056, 0.04), kit.goldMat);
+  beltPatch.position.set(0, 0.08, 0.178);
+  pelvis.add(shortsBody, waistband, beltPatch);
 
   const makeLeg = (xOff: number, zOff: number) => {
     const legPivot = new three.Group();
@@ -108,41 +118,72 @@ function buildBoxerRig(three: typeof THREE, corner: "blue" | "red", kit: BoxerSh
   const torso = new three.Group();
   torso.position.set(0, 0.09, 0);
   pelvis.add(torso);
-  const chest = new three.Mesh(new three.CylinderGeometry(0.215, 0.165, 0.44, 12), skinMat);
+  const chest = new three.Mesh(new three.CylinderGeometry(0.225, 0.162, 0.44, 14), skinMat);
   chest.position.y = 0.22;
-  chest.scale.set(1.12, 1, 0.78);
+  chest.scale.set(1.14, 1, 0.8);
   chest.castShadow = true;
-  const neck = new three.Mesh(new three.CylinderGeometry(0.065, 0.078, 0.1, 8), skinMat);
+  const pecGeo = new three.SphereGeometry(0.095, 10, 8);
+  for (const s of [-1, 1] as const) {
+    const pec = new three.Mesh(pecGeo, skinMat);
+    pec.scale.set(1.05, 0.78, 0.62);
+    pec.position.set(s * 0.095, 0.31, 0.128);
+    torso.add(pec);
+  }
+  const neck = new three.Mesh(new three.CylinderGeometry(0.066, 0.082, 0.11, 10), skinMat);
   neck.position.y = 0.47;
   torso.add(chest, neck);
 
   const head = new three.Group();
-  head.position.set(0, 0.58, 0.02);
+  head.position.set(0, 0.585, 0.02);
   torso.add(head);
-  const cranium = new three.Mesh(new three.SphereGeometry(0.165, 14, 12), skinMat);
-  cranium.scale.set(0.95, 1.04, 1.0);
+  const cranium = new three.Mesh(new three.SphereGeometry(0.168, 16, 14), skinMat);
+  cranium.scale.set(0.96, 1.05, 1.0);
   cranium.castShadow = true;
-  head.add(cranium);
+  const nose = new three.Mesh(new three.SphereGeometry(0.024, 8, 6), skinMat);
+  nose.scale.set(0.85, 1.0, 1.2);
+  nose.position.set(0, -0.004, 0.168);
+  const mouth = new three.Mesh(kit.mouthGeo, kit.mouthMat);
+  mouth.position.set(0, -0.062, 0.156);
+  head.add(cranium, nose, mouth);
   for (const s of [-1, 1] as const) {
+    const sclera = new three.Mesh(kit.scleraGeo, kit.scleraMat);
+    sclera.scale.set(1.0, 1.12, 0.65);
+    sclera.position.set(s * 0.056, 0.024, 0.148);
     const eye = new three.Mesh(kit.eyeGeo, kit.eyeMat);
-    eye.position.set(s * 0.058, 0.022, 0.145);
-    const brow = new three.Mesh(kit.browGeo, kit.eyeMat);
-    brow.position.set(s * 0.058, 0.058, 0.148);
+    eye.position.set(s * 0.056, 0.024, 0.162);
+    const brow = new three.Mesh(kit.browGeo, hairMat);
+    brow.position.set(s * 0.056, 0.064, 0.156);
     brow.rotation.z = s * 0.24;
-    head.add(eye, brow);
+    const ear = new three.Mesh(kit.scleraGeo, skinMat);
+    ear.scale.set(0.65, 1.25, 0.8);
+    ear.position.set(s * 0.158, 0.005, 0);
+    head.add(sclera, eye, brow, ear);
   }
+  // Sculpted smooth athletic swept hair + sleek white-trimmed boxer headband
   const hairCap = new three.Mesh(
-    new three.SphereGeometry(0.174, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat,
+    new three.SphereGeometry(0.178, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat,
   );
-  hairCap.position.set(0, 0.02, -0.01);
-  const hairSpike = new three.Mesh(new three.ConeGeometry(0.085, 0.18, 7), hairMat);
-  hairSpike.position.set(0, 0.21, 0.04);
-  hairSpike.rotation.x = 0.26;
-  head.add(hairCap, hairSpike);
+  hairCap.position.set(0, 0.022, -0.012);
+  const hairCrown = new three.Mesh(kit.hairLockGeo, hairMat);
+  hairCrown.scale.set(1.08, 0.72, 1.38);
+  hairCrown.position.set(0, 0.155, 0.028);
+  hairCrown.rotation.x = -0.18;
+  const hairSweep = new three.Mesh(kit.hairLockGeo, hairMat);
+  hairSweep.scale.set(0.88, 0.58, 1.25);
+  hairSweep.position.set(0, 0.138, -0.055);
+  hairSweep.rotation.x = 0.24;
+  const headband = new three.Mesh(
+    new three.CylinderGeometry(0.175, 0.175, 0.032, 16, 1, true),
+    kit.whiteMat,
+  );
+  headband.position.set(0, 0.072, 0);
+  head.add(hairCap, hairCrown, hairSweep, headband);
 
   const makeArm = (s: 1 | -1) => {
     const shoulder = new three.Group();
-    shoulder.position.set(s * 0.26, 0.4, s > 0 ? 0.04 : -0.03);
+    shoulder.position.set(s * 0.265, 0.4, s > 0 ? 0.04 : -0.03);
+    const deltoid = new three.Mesh(kit.shoulderGeo, skinMat);
+    deltoid.scale.set(1.05, 0.95, 0.95);
     const upper = new three.Mesh(kit.armGeo, skinMat);
     upper.position.y = -0.11;
     upper.castShadow = true;
@@ -154,13 +195,13 @@ function buildBoxerRig(three: typeof THREE, corner: "blue" | "red", kit: BoxerSh
     const cuff = new three.Mesh(kit.cuffGeo, kit.whiteMat);
     cuff.position.y = -0.21;
     const glove = new three.Mesh(kit.gloveGeo, gloveMat);
-    glove.scale.set(1.06, 1.0, 1.24);
+    glove.scale.set(1.08, 1.0, 1.26);
     glove.position.set(0, -0.31, 0.02);
     glove.castShadow = true;
     const thumb = new three.Mesh(kit.thumbGeo, gloveMat);
-    thumb.position.set(-s * 0.08, -0.29, 0.06);
+    thumb.position.set(-s * 0.082, -0.29, 0.062);
     elbow.add(fore, cuff, glove, thumb);
-    shoulder.add(upper, elbow);
+    shoulder.add(deltoid, upper, elbow);
     return { shoulder, elbow };
   };
   const left = makeArm(1);
@@ -253,24 +294,31 @@ export function buildGymBoxingArena3d(three: typeof THREE, root: THREE.Group): G
 
   const kit: BoxerSharedKit = {
     whiteMat: new three.MeshStandardMaterial({ color: "#F8FAFC", roughness: 0.45 }),
+    goldMat: new three.MeshStandardMaterial({ color: "#FACC15", roughness: 0.3, metalness: 0.55 }),
+    scleraMat: new three.MeshBasicMaterial({ color: "#FFFFFF" }),
     eyeMat: new three.MeshBasicMaterial({ color: "#0F172A" }),
+    mouthMat: new three.MeshBasicMaterial({ color: "#F1F5F9" }),
     shadowMat: new three.MeshBasicMaterial({ color: "#020617", transparent: true, opacity: 0.38, depthWrite: false }),
-    gloveGeo: new three.SphereGeometry(0.118, 12, 10),
-    thumbGeo: new three.SphereGeometry(0.052, 8, 6),
-    cuffGeo: new three.CylinderGeometry(0.068, 0.068, 0.06, 10),
-    armGeo: new three.CapsuleGeometry(0.056, 0.14, 5, 8),
-    legGeo: new three.CapsuleGeometry(0.062, 0.24, 5, 8),
-    bootGeo: new three.BoxGeometry(0.13, 0.13, 0.23),
-    soleGeo: new three.BoxGeometry(0.135, 0.03, 0.25),
-    bootCuffGeo: new three.CylinderGeometry(0.068, 0.072, 0.04, 8),
-    eyeGeo: new three.SphereGeometry(0.022, 6, 6),
-    browGeo: new three.BoxGeometry(0.055, 0.015, 0.02),
+    gloveGeo: new three.SphereGeometry(0.122, 14, 12),
+    thumbGeo: new three.SphereGeometry(0.054, 8, 6),
+    cuffGeo: new three.CylinderGeometry(0.07, 0.07, 0.065, 10),
+    shoulderGeo: new three.SphereGeometry(0.072, 10, 8),
+    armGeo: new three.CapsuleGeometry(0.058, 0.14, 5, 8),
+    legGeo: new three.CapsuleGeometry(0.064, 0.24, 5, 8),
+    bootGeo: softBox(three, 0.132, 0.135, 0.238, 0.032),
+    soleGeo: softBox(three, 0.138, 0.032, 0.254, 0.012),
+    bootCuffGeo: new three.CylinderGeometry(0.07, 0.074, 0.044, 10),
+    scleraGeo: new three.SphereGeometry(0.026, 8, 6),
+    eyeGeo: new three.SphereGeometry(0.015, 7, 6),
+    browGeo: new three.BoxGeometry(0.056, 0.016, 0.02),
+    mouthGeo: new three.BoxGeometry(0.062, 0.018, 0.014),
+    hairLockGeo: new three.SphereGeometry(0.095, 12, 10),
   };
   const blueRig = buildBoxerRig(three, "blue", kit);
   const redRig = buildBoxerRig(three, "red", kit);
   arenaGroup.add(blueRig.root, redRig.root);
 
-  // Pooled Zero-GC Hit Spark Starburst + Expanding Shockwave Ring + Speed Streaks
+  // Pooled Zero-GC Hit Spark Starburst + Expanding Shockwave Ring + Tapered Radial Streaks
   const sparkGroup = new three.Group();
   sparkGroup.visible = false;
   arenaGroup.add(sparkGroup);
@@ -278,25 +326,26 @@ export function buildGymBoxingArena3d(three: typeof THREE, root: THREE.Group): G
   const coreMat = new three.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false });
   const spikeMat = new three.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.95, depthWrite: false });
   const ringMat = new three.MeshBasicMaterial({ color: 0xfef08a, side: three.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false });
-  const coreMesh = new three.Mesh(new three.IcosahedronGeometry(0.14, 1), coreMat);
-  const shockRing = new three.Mesh(new three.RingGeometry(0.16, 0.25, 22), ringMat);
+  const coreMesh = new three.Mesh(new three.SphereGeometry(0.125, 10, 8), coreMat);
+  const shockRing = new three.Mesh(new three.RingGeometry(0.15, 0.22, 24), ringMat);
   sparkGroup.add(coreMesh, shockRing);
 
-  const spikeGeo = new three.ConeGeometry(0.045, 0.38, 5);
-  spikeGeo.translate(0, 0.19, 0);
+  const spikeGeo = new three.ConeGeometry(0.032, 0.36, 4);
+  spikeGeo.translate(0, 0.2, 0);
   const spikes: THREE.Mesh[] = [];
-  for (let i = 0; i < 10; i += 1) {
+  for (let i = 0; i < 8; i += 1) {
     const spike = new three.Mesh(spikeGeo, spikeMat);
-    spike.rotation.set(i % 2 === 0 ? 0.35 : -0.35, 0, (i / 10) * Math.PI * 2);
+    spike.rotation.set(i % 2 === 0 ? 0.2 : -0.2, 0, (i / 8) * Math.PI * 2);
     sparkGroup.add(spike);
     spikes.push(spike);
   }
-  const streakGeo = new three.BoxGeometry(0.55, 0.022, 0.022);
+  const streakGeo = new three.ConeGeometry(0.014, 0.32, 4);
+  streakGeo.rotateZ(-Math.PI * 0.5);
+  streakGeo.translate(0.24, 0, 0);
   const streaks: THREE.Mesh[] = [];
-  for (let i = 0; i < 4; i += 1) {
+  for (let i = 0; i < 6; i += 1) {
     const st = new three.Mesh(streakGeo, coreMat);
-    st.position.set(0, (i - 1.5) * 0.08, 0.06);
-    st.rotation.z = (i - 1.5) * 0.16;
+    st.rotation.z = (i / 6) * Math.PI * 2 + 0.35;
     sparkGroup.add(st);
     streaks.push(st);
   }

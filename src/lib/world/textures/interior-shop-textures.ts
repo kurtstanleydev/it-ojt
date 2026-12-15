@@ -15,15 +15,15 @@ export function createShopFloorTileTexture(
     size,
     (ctx) => {
       if (variant === "jabili") {
-        ctx.fillStyle = "#FFF8EC";
+        ctx.fillStyle = "#E5D0B8";
         ctx.fillRect(0, 0, size, size);
         for (let r = 0; r < 4; r += 1) {
           for (let c = 0; c < 4; c += 1) {
-            ctx.fillStyle = (r + c) % 2 === 0 ? "#FFF8EC" : "#FDE8D8";
+            ctx.fillStyle = (r + c) % 2 === 0 ? "#EFE0CE" : "#E5CEB4";
             ctx.fillRect(c * 64 + 2, r * 64 + 2, 60, 60);
           }
         }
-        ctx.strokeStyle = "rgba(180, 120, 90, 0.16)";
+        ctx.strokeStyle = "rgba(130, 82, 54, 0.24)";
         ctx.lineWidth = 2;
         for (let i = 0; i <= 4; i += 1) {
           ctx.beginPath();
@@ -46,17 +46,17 @@ export function createShopFloorTileTexture(
           ctx.fillRect((r * 84 + 36) % size, y, 2, 32);
         }
       } else if (variant === "seven-evelyn") {
-        ctx.fillStyle = "#E8EEF2";
+        ctx.fillStyle = "#B8C5D1";
         ctx.fillRect(0, 0, size, size);
         for (let r = 0; r < 4; r += 1) {
           for (let c = 0; c < 4; c += 1) {
-            ctx.fillStyle = (r + c) % 2 === 0 ? "#F4F7F9" : "#ECF2F5";
-            ctx.fillRect(c * 64 + 1, r * 64 + 1, 62, 62);
+            ctx.fillStyle = (r + c) % 2 === 0 ? "#D6E0E9" : "#CBD7E2";
+            ctx.fillRect(c * 64 + 1.5, r * 64 + 1.5, 61, 61);
           }
         }
-        const flecks = ["#94A3B8", "#38BDF8", "#F97316", "#10B981"];
-        ctx.globalAlpha = 0.22;
-        for (let i = 0; i < 64; i += 1) {
+        const flecks = ["#64748B", "#0EA5E9", "#F97316", "#10B981"];
+        ctx.globalAlpha = 0.3;
+        for (let i = 0; i < 72; i += 1) {
           ctx.fillStyle = flecks[i % flecks.length]!;
           ctx.fillRect((i * 43 + 7) % size, (i * 67 + 13) % size, 3, 3);
         }
@@ -184,16 +184,18 @@ export function createBrickWallTexture(
     256,
     256,
     (ctx) => {
-      ctx.fillStyle = "#D6C4B2";
+      ctx.fillStyle = "#5F4B3E";
       ctx.fillRect(0, 0, 256, 256);
-      const tones = ["#9A4F3C", "#8A4333", "#A75A45", "#7E3C2D"];
+      const tones = ["#7B4333", "#6E3A2C", "#864C39", "#643427"];
       for (let r = 0; r < 8; r += 1) {
         const shift = r % 2 === 0 ? 0 : 32;
         for (let c = -1; c <= 4; c += 1) {
           ctx.fillStyle = tones[Math.abs(r * 3 + c * 5) % tones.length]!;
           ctx.beginPath();
-          ctx.roundRect(c * 64 + shift + 3, r * 32 + 3, 58, 26, 4);
+          ctx.roundRect(c * 64 + shift + 2.5, r * 32 + 2.5, 59, 27, 3);
           ctx.fill();
+          ctx.fillStyle = "rgba(255, 228, 200, 0.05)";
+          ctx.fillRect(c * 64 + shift + 5, r * 32 + 4, 52, 4);
         }
       }
     },

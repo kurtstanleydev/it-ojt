@@ -13,7 +13,9 @@ import {
   createCedarSlatTexture,
   createCircularEmblemTexture,
   createShopBoardTexture,
+  createSoftRadialTexture,
 } from "@/lib/world/three-textures";
+import { softBox, turnedProfile } from "@/lib/world/model-geometry";
 import { makeFrontSignBox as makeFrontPanel } from "@/lib/world/three-utils";
 
 export interface StarsbakMaterials {
@@ -121,12 +123,12 @@ export function buildStarsbakBarSpine(
 ): StarsbakBarRefs {
   const { three, anisotropy, halfD, root, balancedGroup, interactables, makeProxy, mats } = ctx;
 
-  const counterBody = new three.Mesh(new three.BoxGeometry(9.8, 1.02, 1.04), mats.cedarMat);
+  const counterBody = new three.Mesh(softBox(three, 9.8, 1.02, 1.04, 0.04), mats.cedarMat);
   counterBody.position.set(0.3, 0.51, -4.96);
   counterBody.castShadow = true;
   counterBody.receiveShadow = true;
   root.add(counterBody);
-  const counterTop = new three.Mesh(new three.BoxGeometry(9.96, 0.1, 1.2), mats.graniteMat);
+  const counterTop = new three.Mesh(softBox(three, 9.98, 0.11, 1.22, 0.03), mats.graniteMat);
   counterTop.position.set(0.3, 1.07, -4.96);
   root.add(counterTop);
   const brassFootRail = new three.Mesh(new three.CylinderGeometry(0.03, 0.03, 9.6, 8), mats.brassMat);
@@ -288,47 +290,64 @@ export function buildStarsbakBarSpine(
   };
 }
 
-/** Builds ceiling timber beams, brass pendants, instanced Edison bulbs, and warm café point lights. */
+/** Builds sightline-clear perimeter walnut soffits, brass pendants, warm floor pools & café lighting. */
 export function buildStarsbakCeilingAndLights(ctx: StarsbakBuildContext): void {
-  const { three, roomW, wallH, root, balancedGroup, highGroup, mats, tmpDummy } = ctx;
+  const { three, roomW, roomD, halfW, halfD, wallH, root, balancedGroup, highGroup, mats, tmpDummy } = ctx;
 
-  const beamGeo = new three.BoxGeometry(roomW - 0.4, 0.24, 0.26);
-  for (const bz of [-3.2, 0.45, 3.8]) {
-    const beam = new three.Mesh(beamGeo, mats.walnutMat);
-    beam.position.set(0, wallH - 0.14, bz);
-    balancedGroup.add(beam);
-  }
-  const cordGeo = new three.CylinderGeometry(0.015, 0.015, 1.15, 6);
-  const domeGeo = new three.ConeGeometry(0.24, 0.22, 12);
-  const bulbGeo = new three.SphereGeometry(0.075, 7, 6);
+  // Perimeter dark-walnut beams flush along North, West, and East walls (100% open diorama sightline!)
+  const beamN = new three.Mesh(new three.BoxGeometry(roomW, 0.26, 0.44), mats.walnutMat);
+  beamN.position.set(0, wallH - 0.13, -halfD + 0.22);
+  const beamW = new three.Mesh(new three.BoxGeometry(0.44, 0.26, roomD - 0.2), mats.walnutMat);
+  beamW.position.set(-halfW + 0.22, wallH - 0.13, 0);
+  const beamE = new three.Mesh(new three.BoxGeometry(0.44, 0.26, roomD - 0.2), mats.walnutMat);
+  beamE.position.set(halfW - 0.22, wallH - 0.13, 0);
+  balancedGroup.add(beamN, beamW, beamE);
+
+  // Sculpted Turned-Profile Brass Café Dome Pendants tucked cleanly along outer wings (bar & menu 100% clear!)
+  const cordGeo = new three.CylinderGeometry(0.015, 0.015, 0.62, 6);
+  const domeGeo = turnedProfile(three, [
+    [0.3, -0.1], [0.31, -0.06], [0.24, 0.02], [0.13, 0.09], [0.06, 0.14], [0, 0.14],
+  ], 16);
+  const bulbGeo = new three.SphereGeometry(0.08, 8, 7);
   const pendantPositions: ReadonlyArray<[number, number]> = [
-    [-2.4, -4.9],
-    [0.3, -4.9],
-    [3.2, -4.9],
-    [-1.1, 0.45],
-    [1.1, 0.45],
+    [-6.8, -1.65],
+    [-6.8, 2.35],
+    [-3.7, 0.45],
+    [3.7, 0.45],
+    [7.2, 2.95],
   ];
+  const poolTex = createSoftRadialTexture(three, "rgba(255, 200, 120, 0.28)", "rgba(255, 200, 120, 0)");
+  const poolMat = new three.MeshBasicMaterial({
+    map: poolTex, transparent: true, depthWrite: false, blending: three.AdditiveBlending,
+  });
+  const poolGeo = new three.PlaneGeometry(3.8, 3.8);
   for (const [px, pz] of pendantPositions) {
     const cord = new three.Mesh(cordGeo, mats.ironMat);
-    cord.position.set(px, 3.85, pz);
-    balancedGroup.add(cord);
+    cord.position.set(px, wallH - 0.34, pz);
     const dome = new three.Mesh(domeGeo, mats.brassMat);
-    dome.position.set(px, 3.24, pz);
-    balancedGroup.add(dome);
+    dome.position.set(px, wallH - 0.66, pz);
+    const pool = new three.Mesh(poolGeo, poolMat);
+    pool.rotation.x = -Math.PI * 0.5;
+    pool.position.set(px, 0.018, pz);
+    balancedGroup.add(cord, dome, pool);
   }
+  const centerPool = new three.Mesh(new three.PlaneGeometry(4.6, 2.8), poolMat);
+  centerPool.rotation.x = -Math.PI * 0.5;
+  centerPool.position.set(0, 0.018, 0.45);
+  balancedGroup.add(centerPool);
 
-  // 16 Instanced Warm Edison & Pendant Bulbs in 1 single draw call (High tier!)
-  const bulbInst = new three.InstancedMesh(bulbGeo, mats.warmGlowMat, 16);
+  // Instanced Warm Edison & Perimeter Wall Bulbs (1 draw call, High tier)
+  const bulbInst = new three.InstancedMesh(bulbGeo, mats.warmGlowMat, 14);
   let bIdx = 0;
   for (const [px, pz] of pendantPositions) {
-    tmpDummy.position.set(px, 3.12, pz);
+    tmpDummy.position.set(px, wallH - 0.74, pz);
     tmpDummy.rotation.set(0, 0, 0);
     tmpDummy.scale.setScalar(1);
     tmpDummy.updateMatrix();
     bulbInst.setMatrixAt(bIdx++, tmpDummy.matrix);
   }
-  for (let i = 0; i < 11; i += 1) {
-    tmpDummy.position.set(-7.2 + i * 1.44, 3.72 - Math.sin((i / 10) * Math.PI) * 0.28, -1.6);
+  for (let i = 0; i < 9; i += 1) {
+    tmpDummy.position.set(-7.2 + i * 1.8, wallH - 0.34, -halfD + 0.38);
     tmpDummy.updateMatrix();
     bulbInst.setMatrixAt(bIdx++, tmpDummy.matrix);
   }
@@ -336,10 +355,10 @@ export function buildStarsbakCeilingAndLights(ctx: StarsbakBuildContext): void {
   highGroup.add(bulbInst);
 
   // Warm Layered Café Point Lights
-  const mainLight = new three.PointLight("#FFE1B0", 1.75, 28, 1.05);
+  const mainLight = new three.PointLight("#FFE1B0", 1.72, 28, 1.05);
   mainLight.position.set(0, 4.05, 0.2);
   root.add(mainLight);
-  const barLight = new three.PointLight("#FFD28A", 1.35, 18, 1.1);
+  const barLight = new three.PointLight("#FFD28A", 1.4, 18, 1.1);
   barLight.position.set(0.5, 3.4, -4.5);
   root.add(barLight);
 }

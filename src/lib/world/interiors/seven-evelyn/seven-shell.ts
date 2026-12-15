@@ -139,42 +139,32 @@ export function buildSevenEvelynShellDecor(ctx: SevenEvelynBuildContext): void {
     root.add(easLed);
   }
 
-  // Twin Bright Crisp 24/7 Convenience Store Ceiling Lights
-  const keyLightL = new three.PointLight("#F4FDFF", 2.25, 34, 0.95);
+  // Twin Crisp Balanced 24/7 Convenience Store Ceiling Lights (prevents floor washout!)
+  const keyLightL = new three.PointLight("#F0FBFF", 1.15, 30, 1.1);
   keyLightL.position.set(-4.4, 3.75, -0.3);
-  const keyLightR = new three.PointLight("#F4FDFF", 2.25, 34, 0.95);
+  const keyLightR = new three.PointLight("#F0FBFF", 1.15, 30, 1.1);
   keyLightR.position.set(4.4, 3.75, -0.3);
   root.add(keyLightL, keyLightR);
 }
 
-/** Overhead flagship architecture: instanced oak baffles + high-tier linear cool LED strips. */
+/** Overhead flagship architecture: sightline-clear perimeter oak soffits + recessed wall-wash LEDs. */
 export function buildSevenEvelynCeiling(ctx: SevenEvelynBuildContext): void {
-  const { three, balancedGroup, highGroup, mats, dummy } = ctx;
+  const { three, roomW, roomD, halfW, halfD, balancedGroup, highGroup, mats } = ctx;
 
-  const baffleInst = new three.InstancedMesh(
-    new three.BoxGeometry(17.6, 0.14, 0.16),
-    mats.oakMat,
-    6,
-  );
-  for (let b = 0; b < 6; b += 1) {
-    dummy.position.set(0, 3.88, -4.4 + b * 1.9);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.setScalar(1);
-    dummy.updateMatrix();
-    baffleInst.setMatrixAt(b, dummy.matrix);
-  }
-  baffleInst.instanceMatrix.needsUpdate = true;
-  balancedGroup.add(baffleInst);
+  const soffitN = new three.Mesh(new three.BoxGeometry(roomW, 0.2, 0.42), mats.oakMat);
+  soffitN.position.set(0, 3.98, -halfD + 0.21);
+  const soffitW = new three.Mesh(new three.BoxGeometry(0.42, 0.2, roomD - 0.2), mats.oakMat);
+  soffitW.position.set(-halfW + 0.21, 3.98, 0);
+  const soffitE = new three.Mesh(new three.BoxGeometry(0.42, 0.2, roomD - 0.2), mats.oakMat);
+  soffitE.position.set(halfW - 0.21, 3.98, 0);
+  balancedGroup.add(soffitN, soffitW, soffitE);
 
-  const ledGeo = new three.BoxGeometry(5.2, 0.07, 0.2);
-  for (const [lx, lz] of [
-    [-4.6, -2.1],
-    [4.6, -2.1],
-    [-4.6, 2.0],
-    [4.6, 2.0],
-  ] as const) {
-    const tube = new three.Mesh(ledGeo, mats.ledCoolMat);
-    tube.position.set(lx, 3.74, lz);
-    highGroup.add(tube);
-  }
+  // Recessed cool-white perimeter LED coves flush along walls (zero mid-room sign obstruction)
+  const ledN = new three.Mesh(new three.BoxGeometry(14.8, 0.06, 0.14), mats.ledCoolMat);
+  ledN.position.set(0, 3.84, -halfD + 0.34);
+  const ledW = new three.Mesh(new three.BoxGeometry(0.14, 0.06, 9.6), mats.ledCoolMat);
+  ledW.position.set(-halfW + 0.34, 3.84, 0.2);
+  const ledE = new three.Mesh(new three.BoxGeometry(0.14, 0.06, 9.6), mats.ledCoolMat);
+  ledE.position.set(halfW - 0.34, 3.84, 0.2);
+  highGroup.add(ledN, ledW, ledE);
 }

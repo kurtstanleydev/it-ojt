@@ -51,6 +51,7 @@ export function applyRenderQuality(
     : three.ACESFilmicToneMapping;
   rimLight.visible = !potato;
   room.studioLight.visible = !potato;
+  room.playroomLight.visible = !potato;
   outdoors.campfireLight.visible = !potato;
 
   const prevShadows = renderer.shadowMap.enabled;
@@ -243,6 +244,7 @@ export function applySkyMood(ctx: EngineContext, mood: WorldSkyMood) {
   sunLight.shadow.camera.updateProjectionMatrix();
 
   room.studioLight.intensity = Math.max(0.65, sky.pendantIntensity * 2.65);
+  room.playroomLight.intensity = Math.max(0.55, sky.pendantIntensity * 2.45);
   room.pendantPools.visible = !low && sky.phase !== "day";
   room.pendantPools.material.opacity = sky.isNight
     ? (ctx.activeQuality === "high" ? 0.68 : 0.5)

@@ -1,8 +1,9 @@
 import type * as THREE from "three";
-import { WORLD_ZONES } from "@/lib/world/layout";
+import { TTT_TABLE_POS, UNO_TABLE_POS, WORLD_ZONES } from "@/lib/world/layout";
 import { turnedProfile } from "@/lib/world/model-geometry";
 import {
   to3dX,
+  to3dZ,
   type RoomGeometryBounds,
   type RoomShellMaterials,
   type ThreeRoomHandles,
@@ -243,18 +244,27 @@ export function buildRoomDecor(
     [sX(699), sZ(365)],
     [sX(1053), sZ(365)],
   ] as const;
+  const poolCoords = [
+    ...pendants,
+    [to3dX(UNO_TABLE_POS.x), to3dZ(UNO_TABLE_POS.y)],
+    [to3dX(TTT_TABLE_POS.x), to3dZ(TTT_TABLE_POS.y)],
+  ] as const;
   const pendantPools = new three.InstancedMesh(
     new three.PlaneGeometry(7.4, 5.8),
     new three.MeshBasicMaterial({
       map: createSoftRadialTexture(three, "rgba(255,166,65,0.68)", "rgba(255,166,65,0)"),
       transparent: true, depthWrite: false, blending: three.AdditiveBlending, toneMapped: false,
     }),
-    pendants.length,
+    poolCoords.length,
   );
   const stamp = new three.Matrix4().makeRotationX(-Math.PI / 2);
   balancedDetailGroup.add(pendantPools);
-  for (const [index, [px, pz]] of pendants.entries()) {
+  for (const [index, [px, pz]] of poolCoords.entries()) {
     pendantPools.setMatrixAt(index, stamp.setPosition(px, fY + 0.023, pz));
+  }
+  pendantPools.instanceMatrix.needsUpdate = true;
+  pendantPools.frustumCulled = false;
+  for (const [px, pz] of pendants) {
     const rod = new three.Mesh(rodGeo, darkWoodMat);
     rod.position.set(px, fY + wallH + 0.14, pz);
     parent.add(rod);

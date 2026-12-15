@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import type { JabiliBuildContext } from "@/lib/world/interiors/jabili/jabili-shell";
+import { softBox } from "@/lib/world/model-geometry";
 import {
   createThreeAvatarRig,
   type AvatarSharedKit,
@@ -73,11 +74,11 @@ export function buildJabiliCounterAndKitchen(
   keeperRig.root.position.set(keeperPos.x, 0, keeperPos.z);
   root.add(keeperRig.root);
 
-  const counterBase = new three.Mesh(new three.BoxGeometry(6.2, 1.0, 1.0), redMat);
+  const counterBase = new three.Mesh(softBox(three, 6.2, 1.0, 1.0, 0.04), redMat);
   counterBase.position.set(0, 0.5, -4.95);
   counterBase.castShadow = true;
   root.add(counterBase);
-  const counterTop = new three.Mesh(new three.BoxGeometry(6.38, 0.1, 1.16), whiteMat);
+  const counterTop = new three.Mesh(softBox(three, 6.4, 0.11, 1.18, 0.03), whiteMat);
   counterTop.position.set(0, 1.05, -4.95);
   root.add(counterTop);
   const counterRibbon = new three.Mesh(new three.BoxGeometry(6.28, 0.14, 1.04), yellowMat);

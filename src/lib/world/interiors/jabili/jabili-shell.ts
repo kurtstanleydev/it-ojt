@@ -8,7 +8,9 @@ import {
 import {
   createCedarSlatTexture,
   createPlasterWallTexture,
+  createSoftRadialTexture,
 } from "@/lib/world/three-textures";
+import { turnedProfile } from "@/lib/world/model-geometry";
 
 export interface JabiliMaterials {
   wallMat: THREE.MeshLambertMaterial;
@@ -218,10 +220,10 @@ export function createJabiliShellContext(
     addTropicalPlanter(root, side * 2.35, 5.55);
   }
 
-  // Twin Bright Appetizing Warm-Cream Restaurant Ceiling Lights
-  const keyLightL = new three.PointLight("#FFF6E6", 2.1, 34, 0.95);
+  // Twin Balanced Warm-Cream Restaurant Ceiling Lights (grounded contrast without floor blowout)
+  const keyLightL = new three.PointLight("#FFF3DC", 1.45, 30, 1.05);
   keyLightL.position.set(-4.4, 3.75, -0.3);
-  const keyLightR = new three.PointLight("#FFF6E6", 2.1, 34, 0.95);
+  const keyLightR = new three.PointLight("#FFF3DC", 1.45, 30, 1.05);
   keyLightR.position.set(4.4, 3.75, -0.3);
   root.add(keyLightL, keyLightR);
 
@@ -246,56 +248,58 @@ export function createJabiliShellContext(
 }
 
 /**
- * Overhead Modern-Tropical Architecture: Instanced Oak Ceiling Baffles,
- * Crimson Architectural Dome Pendants, Golden LED Cove Strips & Party Pennant Bunting.
+ * Overhead Modern-Tropical Architecture: Sightline-Clear Perimeter Oak Soffits,
+ * Sculpted Crimson Dome Pendants over dining wings, Warm Floor Pools & Party Pennants.
  */
 export function buildJabiliOverhead(ctx: JabiliBuildContext): void {
-  const { three, dummy, halfW, halfD, balancedGroup, highGroup, mats } = ctx;
+  const { three, halfW, halfD, roomW, roomD, balancedGroup, highGroup, mats } = ctx;
   const { oakMat, darkMat, redMat, yellowMat, warmBulbMat, ledGoldMat } = mats;
 
-  // 11. OVERHEAD MODERN-TROPICAL ARCHITECTURE (Instanced Oak Ceiling Baffles, Crimson Pendants & LED Cove)
-  const baffleInst = new three.InstancedMesh(
-    new three.BoxGeometry(17.6, 0.16, 0.18),
-    oakMat,
-    6,
-  );
-  for (let b = 0; b < 6; b += 1) {
-    dummy.position.set(0, 3.88, -4.4 + b * 1.9);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.setScalar(1);
-    dummy.updateMatrix();
-    baffleInst.setMatrixAt(b, dummy.matrix);
-  }
-  baffleInst.instanceMatrix.needsUpdate = true;
-  balancedGroup.add(baffleInst);
+  // Perimeter Modern-Tropical Oak Ceiling Soffits along North/West/East walls (zero mid-room camera clutter!)
+  const soffitN = new three.Mesh(new three.BoxGeometry(roomW, 0.22, 0.44), oakMat);
+  soffitN.position.set(0, 3.96, -halfD + 0.22);
+  const soffitW = new three.Mesh(new three.BoxGeometry(0.44, 0.22, roomD - 0.2), oakMat);
+  soffitW.position.set(-halfW + 0.22, 3.96, 0);
+  const soffitE = new three.Mesh(new three.BoxGeometry(0.44, 0.22, roomD - 0.2), oakMat);
+  soffitE.position.set(halfW - 0.22, 3.96, 0);
+  balancedGroup.add(soffitN, soffitW, soffitE);
 
-  // High-tier Crimson Architectural Dome Pendants over Counter, Booths & Party Table!
-  const rodGeo = new three.CylinderGeometry(0.024, 0.024, 0.85, 6);
-  const shadeGeo = new three.ConeGeometry(0.42, 0.28, 14);
-  const bulbGeo = new three.SphereGeometry(0.13, 8, 7);
+  // Sculpted Turned-Profile Crimson Architectural Dome Pendants tucked cleanly over dining & side zones
+  const rodGeo = new three.CylinderGeometry(0.022, 0.022, 0.72, 7);
+  const shadeGeo = turnedProfile(three, [
+    [0.42, -0.14], [0.43, -0.09], [0.35, -0.01], [0.2, 0.08], [0.09, 0.14], [0, 0.14],
+  ], 16);
+  const bulbGeo = new three.SphereGeometry(0.12, 8, 7);
+  const poolTex = createSoftRadialTexture(three, "rgba(255, 224, 155, 0.24)", "rgba(255, 224, 155, 0)");
+  const poolMat = new three.MeshBasicMaterial({
+    map: poolTex, transparent: true, depthWrite: false, blending: three.AdditiveBlending,
+  });
+  const poolGeo = new three.PlaneGeometry(3.4, 3.4);
   for (const [lx, lz] of [
-    [-2.0, -4.95],
-    [2.0, -4.95],
     [-7.4, -1.35],
     [-7.4, 1.85],
     [7.25, -1.15],
     [6.85, 2.85],
   ] as const) {
     const rod = new three.Mesh(rodGeo, darkMat);
-    rod.position.set(lx, 3.55, lz);
+    rod.position.set(lx, 3.68, lz);
     const shade = new three.Mesh(shadeGeo, redMat);
-    shade.position.set(lx, 3.12, lz);
+    shade.position.set(lx, 3.3, lz);
     const bulb = new three.Mesh(bulbGeo, warmBulbMat);
-    bulb.position.set(lx, 2.98, lz);
+    bulb.position.set(lx, 3.16, lz);
+    const pool = new three.Mesh(poolGeo, poolMat);
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(lx, 0.018, lz);
     highGroup.add(rod, shade, bulb);
+    balancedGroup.add(pool);
   }
   // Golden LED wall-wash strips + Party Zone festive pennant bunting (High tier)
   const ledN = new three.Mesh(new three.BoxGeometry(11.6, 0.07, 0.07), ledGoldMat);
-  ledN.position.set(0, 3.68, -halfD + 0.14);
+  ledN.position.set(0, 3.74, -halfD + 0.14);
   const ledW = new three.Mesh(new three.BoxGeometry(0.07, 0.07, 6.2), ledGoldMat);
-  ledW.position.set(-halfW + 0.14, 3.55, 0.4);
+  ledW.position.set(-halfW + 0.14, 3.62, 0.4);
   const ledE = new three.Mesh(new three.BoxGeometry(0.07, 0.07, 6.2), ledGoldMat);
-  ledE.position.set(halfW - 0.14, 3.55, 0.4);
+  ledE.position.set(halfW - 0.14, 3.62, 0.4);
   highGroup.add(ledN, ledW, ledE);
 
   const pennantGeo = new three.ConeGeometry(0.16, 0.28, 3);
