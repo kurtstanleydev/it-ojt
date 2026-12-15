@@ -2,15 +2,12 @@
 
 import {
   Compass,
-  Cpu,
-  Gamepad2,
   MessageSquare,
   Palette,
   SlidersHorizontal,
   Users,
   X,
 } from "lucide-react";
-import { useState } from "react";
 import {
   WorldMenuLogTab,
   WorldMenuPrefsTab,
@@ -24,7 +21,6 @@ import type { WorldControlSettings } from "@/lib/world/control-settings";
 import {
   getWorldUiFxProfile,
   isLowQuality,
-  WORLD_QUALITY_TIERS,
   type DetectedGraphicsProfile,
 } from "@/lib/world/graphics-profile";
 import { TOWN_CENTER_X, TOWN_CENTER_Y } from "@/lib/world/layout";
@@ -58,6 +54,7 @@ const MENU_TABS: ReadonlyArray<{
 
 export interface WorldRosterDrawerProps {
   activeTab: WorldMenuTab;
+  initialSettingsTab?: WorldSettingsSubTab;
   onChangeTab: (tab: WorldMenuTab) => void;
   playerPos?: { x: number; y: number };
   avatarMarkers?: readonly MinimapAvatarMarker[];
@@ -108,6 +105,7 @@ export interface WorldRosterDrawerProps {
 
 export function WorldRosterDrawer({
   activeTab,
+  initialSettingsTab = "graphics",
   onChangeTab,
   playerPos = { x: TOWN_CENTER_X, y: TOWN_CENTER_Y },
   avatarMarkers,
@@ -155,14 +153,11 @@ export function WorldRosterDrawer({
   onOpenOnboarding,
   onClose,
 }: WorldRosterDrawerProps) {
-  const [prefsSubTab, setPrefsSubTab] = useState<WorldSettingsSubTab>("graphics");
   const onlineCount = onlineUserIds.length;
   const mapAlertCount = unreadNotificationsCount + (isAdmin ? pendingReviewCount : 0);
-  const activeTierLabel = WORLD_QUALITY_TIERS.find((t) => t.id === renderSettings.quality)?.label ?? "Balanced";
   const activeMeta = MENU_TABS.find((t) => t.id === activeTab) ?? MENU_TABS[0]!;
   const uiFx = getWorldUiFxProfile(renderSettings.quality);
   const isStyleTab = activeTab === "style";
-  function openSettingsSection(section: WorldSettingsSubTab) { setPrefsSubTab(section); onChangeTab("prefs"); }
 
   return (
     <div
@@ -250,17 +245,6 @@ export function WorldRosterDrawer({
                 })}
               </div>
             </div>
-
-            <div className="space-y-1.5 border-t border-border/80 pt-3">
-              <button type="button" onClick={() => openSettingsSection("graphics")} className={cn("flex h-8 w-full items-center justify-between rounded-lg border px-2.5 font-mono text-[10.5px] font-medium transition-colors", renderSettings.quality === "potato" ? "border-amber-500/45 bg-amber-500/12 text-amber-700 dark:text-amber-300" : "border-border bg-canvas text-muted-foreground hover:bg-subtle hover:text-foreground")}>
-                <span className="inline-flex items-center gap-1.5"><Cpu className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>Graphics</span></span>
-                <span className="font-semibold text-foreground">{activeTierLabel}</span>
-              </button>
-              <button type="button" onClick={() => openSettingsSection("controls")} className="flex h-8 w-full items-center justify-between rounded-lg border border-border bg-canvas px-2.5 font-mono text-[10.5px] font-medium text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground">
-                <span className="inline-flex items-center gap-1.5"><Gamepad2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>Stick</span></span>
-                <span className="font-semibold text-foreground">{controlSettings?.analogLocked === false ? "Floating" : "Locked"}</span>
-              </button>
-            </div>
           </nav>
         ) : null}
 
@@ -327,22 +311,6 @@ export function WorldRosterDrawer({
             ) : null}
 
             <div className="flex shrink-0 items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => openSettingsSection("graphics")}
-                title="Graphics settings"
-                className={cn(
-                  "inline-flex h-7 items-center gap-1 rounded-full border px-2 font-mono text-[10px] font-semibold transition-colors",
-                  isCompactLandscape ? "" : "md:hidden",
-                  renderSettings.quality === "potato"
-                    ? "border-amber-500/45 bg-amber-500/12 text-amber-700 dark:text-amber-300"
-                    : "border-border bg-canvas text-muted-foreground hover:bg-subtle hover:text-foreground",
-                )}
-              >
-                <Cpu className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span>{activeTierLabel}</span>
-              </button>
-
               <button
                 type="button"
                 onClick={onClose}
@@ -454,8 +422,8 @@ export function WorldRosterDrawer({
 
             {activeTab === "prefs" ? (
               <WorldMenuPrefsTab
-                key={prefsSubTab}
-                initialSubTab={prefsSubTab}
+                key={initialSettingsTab}
+                initialSubTab={initialSettingsTab}
                 skyMood={skyMood}
                 cameraMode={cameraMode}
                 soundscape={soundscape}

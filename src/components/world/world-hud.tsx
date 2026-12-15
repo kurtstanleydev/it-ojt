@@ -21,7 +21,6 @@ import {
   PartyPopper,
   Radio,
   RotateCw,
-  Send,
   Smile,
   Sparkles,
   Sun,
@@ -33,7 +32,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { memo, useState, type FormEvent } from "react";
+import { memo, useState } from "react";
 import type {
   WorldCameraMode,
   WorldEmoteId,
@@ -327,38 +326,29 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
 });
 
 interface WorldFloatingBottomHudProps {
-  chatInputRef: React.RefObject<HTMLInputElement | null>;
   isSitting: boolean;
-  onSendChat: (text: string) => void;
+  mobileChatOpen?: boolean;
+  unreadChatCount?: number;
+  onToggleMobileChat?: () => void;
   onEmote: (emote: WorldEmoteId) => void;
   onToggleSit: () => void;
 }
 
 export const WorldFloatingBottomHud = memo(function WorldFloatingBottomHud({
-  chatInputRef,
   isSitting,
-  onSendChat,
+  mobileChatOpen = false,
+  unreadChatCount = 0,
+  onToggleMobileChat,
   onEmote,
   onToggleSit,
 }: WorldFloatingBottomHudProps) {
-  const [chatDraft, setChatDraft] = useState("");
   const [emotesOpen, setEmotesOpen] = useState(false);
-  const [mobileChatOpen, setMobileChatOpen] = useState(false);
-
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    const cleaned = chatDraft.trim();
-    if (!cleaned) return;
-    onSendChat(cleaned);
-    setChatDraft("");
-    setMobileChatOpen(false);
-  }
 
   return (
     <div className="pointer-events-none absolute right-2.5 bottom-[max(0.65rem,env(safe-area-inset-bottom))] left-2.5 z-20 flex flex-col items-center gap-1.5">
-      {/* Pop-up Emote Tray (null when closed; wraps cleanly on narrow 320-375px screens) */}
+      {/* Pop-up Emote Tray */}
       {emotesOpen ? (
-        <div className="pointer-events-auto relative z-30 mb-1 flex max-w-[min(22rem,calc(100vw-1.5rem))] flex-wrap items-center justify-center gap-1 rounded-2xl border border-border/90 bg-surface/96 p-1 shadow-[var(--shadow-popover)] sm:rounded-full [@media(hover:hover)_and_(pointer:fine)]:mb-0">
+        <div className="pointer-events-auto relative z-30 mb-1 flex max-w-[min(22rem,calc(100vw-1.5rem))] flex-wrap items-center justify-center gap-1 rounded-2xl border border-border/85 bg-surface/96 p-1 shadow-[var(--shadow-popover)] sm:rounded-full [@media(hover:hover)_and_(pointer:fine)]:mb-0">
           {WORLD_EMOTES.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
@@ -369,7 +359,7 @@ export const WorldFloatingBottomHud = memo(function WorldFloatingBottomHud({
               }}
               aria-label={label}
               title={label}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-foreground transition-colors hover:bg-subtle hover:text-primary"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-foreground transition-[transform,colors] duration-150 ease-[var(--ease-out)] active:scale-95 hover:bg-subtle hover:text-primary"
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -377,95 +367,47 @@ export const WorldFloatingBottomHud = memo(function WorldFloatingBottomHud({
         </div>
       ) : null}
 
-      {/* Mobile On-Demand Chat Input (null unless tapped; stays cleanly above bottom pill) */}
-      {mobileChatOpen ? (
-        <form
-          onSubmit={handleSubmit}
-          className="pointer-events-auto relative z-30 mb-1 flex w-full max-w-[min(20rem,calc(100vw-1.5rem))] items-center gap-1 rounded-full border border-border bg-surface/96 p-1 shadow-[var(--shadow-popover)] [@media(hover:hover)_and_(pointer:fine)]:hidden"
-        >
-          <input
-            autoFocus
-            type="text"
-            maxLength={120}
-            value={chatDraft}
-            onChange={(e) => setChatDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setMobileChatOpen(false);
-            }}
-            placeholder="Say something…"
-            className="h-7 min-w-0 flex-1 bg-transparent px-2.5 text-xs text-foreground placeholder:text-muted-foreground/75 focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={!chatDraft.trim()}
-            aria-label="Send message"
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-40"
-          >
-            <Send className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
+      {/* Minimal Bottom-Center Action Dock (Zero Duplicate Desktop Chat Input) */}
+      <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-border/85 bg-surface/92 p-1 shadow-[var(--shadow-popover)]">
+        {/* Unified Mobile Chat Button (with Unread Badge) */}
+        {onToggleMobileChat ? (
           <button
             type="button"
-            onClick={() => setMobileChatOpen(false)}
-            aria-label="Close chat"
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-subtle"
+            onClick={() => {
+              setEmotesOpen(false);
+              onToggleMobileChat();
+            }}
+            aria-expanded={mobileChatOpen}
+            aria-label={mobileChatOpen ? "Close team chat" : "Open team chat"}
+            className={cn(
+              "relative inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-[transform,colors] duration-150 ease-[var(--ease-out)] active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hidden",
+              mobileChatOpen
+                ? "bg-primary text-primary-foreground"
+                : "text-foreground hover:bg-subtle",
+            )}
           >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
+            <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Chat</span>
+            {unreadChatCount > 0 && !mobileChatOpen ? (
+              <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1 font-mono text-[9.5px] font-semibold text-primary-foreground tabular-nums">
+                {unreadChatCount > 9 ? "9+" : unreadChatCount}
+              </span>
+            ) : null}
           </button>
-        </form>
-      ) : null}
-
-      {/* Compact Main Floating Pill */}
-      <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-border/90 bg-surface/95 p-1 shadow-[var(--shadow-popover)]">
-        {/* Desktop inline compact chat input */}
-        <form onSubmit={handleSubmit} className="hidden items-center gap-1 [@media(hover:hover)_and_(pointer:fine)]:flex">
-          <input
-            ref={chatInputRef}
-            type="text"
-            maxLength={120}
-            value={chatDraft}
-            onChange={(e) => setChatDraft(e.target.value)}
-            placeholder="Say something…"
-            className="h-7 w-48 bg-transparent px-2.5 text-xs text-foreground placeholder:text-muted-foreground/75 focus:w-64 focus:outline-none lg:w-56"
-          />
-          <button
-            type="submit"
-            disabled={!chatDraft.trim()}
-            aria-label="Send message"
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity disabled:opacity-40"
-          >
-            <Send className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </form>
-
-        {/* Mobile Chat Toggle Button */}
-        <button
-          type="button"
-          onClick={() => {
-            setEmotesOpen(false);
-            setMobileChatOpen((prev) => !prev);
-          }}
-          aria-label="Chat"
-          className={cn(
-            "inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors [@media(hover:hover)_and_(pointer:fine)]:hidden",
-            mobileChatOpen
-              ? "bg-primary text-primary-foreground"
-              : "text-foreground hover:bg-subtle",
-          )}
-        >
-          <MessageCircle className="h-4 w-4" aria-hidden="true" />
-        </button>
+        ) : null}
 
         {/* Emotes Toggle */}
         <button
           type="button"
           onClick={() => {
-            setMobileChatOpen(false);
+            if (mobileChatOpen) onToggleMobileChat?.();
             setEmotesOpen((prev) => !prev);
           }}
+          aria-expanded={emotesOpen}
           aria-label="Reactions"
-          title="Reactions (1–6)"
+          title="Reactions (1–8)"
           className={cn(
-            "inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors md:h-7 md:w-7",
+            "inline-flex h-8 w-8 items-center justify-center rounded-full transition-[transform,colors] duration-150 ease-[var(--ease-out)] active:scale-95 md:h-7 md:w-7",
             emotesOpen
               ? "bg-primary/15 text-primary"
               : "text-muted-foreground hover:bg-subtle hover:text-foreground",
@@ -481,7 +423,7 @@ export const WorldFloatingBottomHud = memo(function WorldFloatingBottomHud({
           aria-label={isSitting ? "Stand up" : "Sit at my desk"}
           title={isSitting ? "Stand up" : "Sit at my desk"}
           className={cn(
-            "inline-flex h-8 items-center gap-1 rounded-full px-2.5 font-mono text-[11px] font-medium transition-colors md:h-7",
+            "inline-flex h-8 items-center gap-1 rounded-full px-2.5 font-mono text-[11px] font-medium transition-[transform,colors] duration-150 ease-[var(--ease-out)] active:scale-95 md:h-7",
             isSitting
               ? "bg-primary/15 text-primary"
               : "text-foreground hover:bg-subtle",

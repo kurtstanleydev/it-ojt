@@ -4,6 +4,12 @@ import { isPotatoQuality } from "@/lib/world/graphics-profile";
 import { aabbFromCenter, circleHitbox, type WorldHitbox } from "@/lib/world/hitboxes";
 import { softBox } from "@/lib/world/model-geometry";
 import { createMiniSignTexture, type DistrictMaterials } from "@/lib/world/outdoors/district-shared";
+import {
+  addKartCircuitGrandstandAndPitProps,
+  buildSculptedGoKartMesh,
+  makeBoostPadTexture,
+  type BuiltGoKartRig,
+} from "@/lib/world/outdoors/karting-models";
 import type { RoadWaypoint } from "@/lib/world/outdoors/road-loops";
 import type { SkyPalette } from "@/lib/world/sky";
 import { from3dX, from3dZ, SCALE_3D, to3dX, to3dZ } from "@/lib/world/three-room";
@@ -12,19 +18,23 @@ import type { HitProxyKit } from "@/lib/world/three-utils";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
 
-export const KARTING_TRACK_POS = { x: -1200, y: 1780 } as const;
-export const KARTING_PIT_POS = { x: -652, y: 1780 } as const;
-export const KARTING_TRACK_HALF_WIDTH = 100;
+export type { BuiltGoKartRig } from "@/lib/world/outdoors/karting-models";
+export { buildSculptedGoKartMesh } from "@/lib/world/outdoors/karting-models";
 
-/** 14-point CCW sweeping chicane loop cleanly inside West Meadow (`x: -1720..-720, y: 1290..2270`). */
+// Widened West Meadow Grand Prix Circuit (7.0m wide asphalt, filling x:-1765..-700, y:1225..2345!)
+export const KARTING_TRACK_POS = { x: -1240, y: 1780 } as const;
+export const KARTING_PIT_POS = { x: -644, y: 1780 } as const;
+export const KARTING_TRACK_HALF_WIDTH = 140;
+
+/** 16-point wide CCW Grand Prix loop cleanly filling West Meadow with sweeping corners & drift chicane. */
 export const KARTING_TRACK_WAYPOINTS: readonly RoadWaypoint[] = [
-  { wx: -820, wy: 1780 }, { wx: -820, wy: 1525 }, { wx: -915, wy: 1410 }, { wx: -1140, wy: 1390 },
-  { wx: -1410, wy: 1405 }, { wx: -1580, wy: 1495 }, { wx: -1600, wy: 1645 }, { wx: -1460, wy: 1765 },
-  { wx: -1465, wy: 1875 }, { wx: -1590, wy: 1995 }, { wx: -1545, wy: 2135 }, { wx: -1345, wy: 2180 },
-  { wx: -1020, wy: 2175 }, { wx: -840, wy: 2055 },
+  { wx: -840, wy: 1780 }, { wx: -840, wy: 1510 }, { wx: -955, wy: 1380 }, { wx: -1180, wy: 1365 },
+  { wx: -1440, wy: 1370 }, { wx: -1615, wy: 1475 }, { wx: -1625, wy: 1645 }, { wx: -1475, wy: 1775 },
+  { wx: -1480, wy: 1895 }, { wx: -1620, wy: 2025 }, { wx: -1580, wy: 2165 }, { wx: -1385, wy: 2205 },
+  { wx: -1120, wy: 2205 }, { wx: -925, wy: 2180 }, { wx: -845, wy: 2045 }, { wx: -840, wy: 1920 },
 ] as const;
 
-/** Shared 84-point Catmull-Rom spline used 1:1 by BOTH the 3D asphalt ribbon AND `kart-physics.ts`! */
+/** Shared 96-point Catmull-Rom spline used 1:1 by BOTH the 3D asphalt ribbon AND `kart-physics.ts`! */
 export function buildKartSplineWaypoints(): readonly RoadWaypoint[] {
   const wp = KARTING_TRACK_WAYPOINTS;
   const n = wp.length;
@@ -45,38 +55,52 @@ export function buildKartSplineWaypoints(): readonly RoadWaypoint[] {
 
 export const KARTING_SPLINE_WAYPOINTS: readonly RoadWaypoint[] = buildKartSplineWaypoints();
 
-const GANTRY_LEGS: readonly (readonly [number, number])[] = [[-938, 1780], [-702, 1780]];
-const PIT_CENTER_WX = -562;
-const PIT_POSTS: readonly (readonly [number, number])[] = [[-600, 1650], [-520, 1650], [-600, 1910], [-520, 1910]];
-const FLOODLIGHTS: readonly (readonly [number, number])[] = [[-1710, 1300], [-670, 1300], [-1710, 2260], [-670, 2260]];
+export interface KartBoostPadSpec {
+  readonly x: number;
+  readonly z: number;
+  readonly yaw: number;
+}
+
+function buildKartBoostPads(): readonly KartBoostPadSpec[] {
+  const pts = KARTING_SPLINE_WAYPOINTS;
+  const count = pts.length;
+  return [21, 71].map((idx) => {
+    const prev = pts[(idx - 1 + count) % count]!;
+    const cur = pts[idx % count]!;
+    const nxt = pts[(idx + 1) % count]!;
+    const dx = to3dX(nxt.wx) - to3dX(prev.wx);
+    const dz = to3dZ(nxt.wy) - to3dZ(prev.wy);
+    return { x: to3dX(cur.wx), z: to3dZ(cur.wy), yaw: Math.atan2(dx, dz) };
+  });
+}
+
+export const KARTING_BOOST_PADS: readonly KartBoostPadSpec[] = buildKartBoostPads();
+
+const GANTRY_LEGS: readonly (readonly [number, number])[] = [[-996, 1780], [-684, 1780]];
+const PIT_CENTER_WX = -558;
+const PIT_POSTS: readonly (readonly [number, number])[] = [[-598, 1645], [-518, 1645], [-598, 1915], [-518, 1915]];
+const INFIELD_STAND_POS = { wx: -1205, wy: 1625 } as const;
+const FLOODLIGHTS: readonly (readonly [number, number])[] = [[-1785, 1245], [-660, 1245], [-1785, 2325], [-660, 2325]];
 
 function computeOuterTireBarriers(): readonly (readonly [number, number, boolean])[] {
   const pts = KARTING_SPLINE_WAYPOINTS;
   const count = pts.length;
   const out: Array<readonly [number, number, boolean]> = [];
-  const barrierOffsetM = KARTING_TRACK_HALF_WIDTH * SCALE_3D + 0.92;
+  const barrierOffsetM = KARTING_TRACK_HALF_WIDTH * SCALE_3D + 0.72;
   let lastPlaced = -4;
   for (let i = 0; i < count; i += 1) {
     if (i - lastPlaced < 3) continue;
-    const prev = pts[(i - 1 + count) % count]!;
-    const cur = pts[i]!;
-    const nxt = pts[(i + 1) % count]!;
+    const [prev, cur, nxt] = [pts[(i - 1 + count) % count]!, pts[i]!, pts[(i + 1) % count]!];
     const [dx1, dz1] = [to3dX(cur.wx) - to3dX(prev.wx), to3dZ(cur.wy) - to3dZ(prev.wy)];
     const [dx2, dz2] = [to3dX(nxt.wx) - to3dX(cur.wx), to3dZ(nxt.wy) - to3dZ(cur.wy)];
     const cross = dx1 * dz2 - dz1 * dx2;
     const turn = Math.abs(cross) / ((Math.hypot(dx1, dz1) || 1) * (Math.hypot(dx2, dz2) || 1));
-    if (turn < 0.05) continue;
-    // Place strictly on the OUTER side of left-hand CCW turns (cross < 0 -> right vector `(dz, -dx)` points outward!)
-    if (cross >= 0) continue;
-    const tx = dx1 + dx2;
-    const tz = dz1 + dz2;
+    if (turn < 0.045 || cross >= 0) continue;
+    const [tx, tz] = [dx1 + dx2, dz1 + dz2];
     const tLen = Math.hypot(tx, tz) || 1;
-    const outX = to3dX(cur.wx) + (-tz / tLen) * barrierOffsetM;
-    const outZ = to3dZ(cur.wy) + (tx / tLen) * barrierOffsetM;
-    const wx = Math.round(from3dX(outX));
-    const wy = Math.round(from3dZ(outZ));
-    // Keep pit lane, gantry & West Perim road clear
-    if (wx > -680 || wx < -1760 || wy < 1245 || wy > 2320) continue;
+    const wx = Math.round(from3dX(to3dX(cur.wx) + (-tz / tLen) * barrierOffsetM));
+    const wy = Math.round(from3dZ(to3dZ(cur.wy) + (tx / tLen) * barrierOffsetM));
+    if (wx > -680 || wx < -1795 || wy < 1210 || wy > 2352) continue;
     out.push([wx, wy, out.length % 2 === 0]);
     lastPlaced = i;
   }
@@ -84,15 +108,6 @@ function computeOuterTireBarriers(): readonly (readonly [number, number, boolean
 }
 
 const TIRE_BARRIERS = computeOuterTireBarriers();
-
-export interface BuiltGoKartRig {
-  readonly group: THREE.Group;
-  readonly bodyPivot: THREE.Group;
-  readonly frontWheels: readonly THREE.Group[];
-  readonly rearWheels: readonly THREE.Group[];
-  readonly boostGlowMat: THREE.MeshStandardMaterial;
-  readonly setBoostIntensity: (t: number, stage?: 0 | 1 | 2) => void;
-}
 
 export interface KartingCircuitHandles {
   interactables: THREE.Object3D[];
@@ -102,34 +117,16 @@ export interface KartingCircuitHandles {
   getPlayerKartRig: () => BuiltGoKartRig;
 }
 
-/** 1:1 colliders for outer tire barriers, gantry legs, pit posts, parked pit karts & floodlights. */
+/** 1:1 colliders for outer tire barriers, gantry legs, pit bay, grandstand & floodlights. */
 export function buildKartingTrackHitboxes(): WorldHitbox[] {
   const out: WorldHitbox[] = [];
-  for (const [wx, wy] of TIRE_BARRIERS) out.push(circleHitbox(wx, wy, 15));
+  for (const [wx, wy] of TIRE_BARRIERS) out.push(circleHitbox(wx, wy, 14));
   for (const [gx, gy] of GANTRY_LEGS) out.push(circleHitbox(gx, gy, 11));
   for (const [px, py] of PIT_POSTS) out.push(circleHitbox(px, py, 9));
   for (const [fx, fy] of FLOODLIGHTS) out.push(circleHitbox(fx, fy, 11));
-  out.push(aabbFromCenter(PIT_CENTER_WX, 1780, 74, 212));
+  out.push(aabbFromCenter(PIT_CENTER_WX, 1780, 82, 240));
+  out.push(aabbFromCenter(INFIELD_STAND_POS.wx - 24, INFIELD_STAND_POS.wy, 98, 256));
   return out;
-}
-
-function place(parent: THREE.Object3D, mesh: THREE.Mesh, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, cast = false) {
-  mesh.position.set(x, y, z);
-  if (rx) mesh.rotation.x = rx;
-  if (ry) mesh.rotation.y = ry;
-  if (rz) mesh.rotation.z = rz;
-  if (cast) mesh.castShadow = true;
-  parent.add(mesh);
-  return mesh;
-}
-
-function makeNumberTex(three: typeof THREE, num: string, accent: string, anisotropy: number) {
-  return makeCanvasTexture(three, 128, 96, (ctx) => {
-    ctx.fillStyle = "#F8FAFC"; ctx.fillRect(0, 0, 128, 96);
-    ctx.strokeStyle = accent; ctx.lineWidth = 10; ctx.strokeRect(5, 5, 118, 86);
-    ctx.fillStyle = "#0F172A"; ctx.font = "900 58px ui-monospace, SFMono-Regular, monospace";
-    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(num, 64, 52, 108);
-  }, { anisotropy });
 }
 
 function makeTrackTex(three: typeof THREE, anisotropy: number) {
@@ -139,11 +136,10 @@ function makeTrackTex(three: typeof THREE, anisotropy: number) {
       ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.035)" : "rgba(0,0,0,0.08)";
       ctx.fillRect((i * 73) % 256, (i * 137) % 256, 3, 3);
     }
-    ctx.fillStyle = "rgba(15,18,24,0.24)"; ctx.fillRect(72, 0, 28, 256); ctx.fillRect(156, 0, 28, 256);
-    ctx.fillStyle = "#F1F5F9"; ctx.fillRect(4, 0, 8, 256); ctx.fillRect(244, 0, 8, 256);
+    ctx.fillStyle = "rgba(15,18,24,0.22)"; ctx.fillRect(66, 0, 30, 256); ctx.fillRect(160, 0, 30, 256);
+    ctx.fillStyle = "#F1F5F9"; ctx.fillRect(4, 0, 7, 256); ctx.fillRect(245, 0, 7, 256);
   }, { anisotropy });
-  tex.wrapS = three.ClampToEdgeWrapping;
-  tex.wrapT = three.RepeatWrapping;
+  tex.wrapS = three.ClampToEdgeWrapping; tex.wrapT = three.RepeatWrapping;
   return tex;
 }
 
@@ -158,127 +154,26 @@ function makeCheckeredTex(three: typeof THREE, anisotropy: number) {
   }, { anisotropy });
 }
 
-/** Sculpted low-slung 3D racing Go-Kart rig oriented forward along `+Z` (`<= 12` draws per kart). */
-export function buildSculptedGoKartMesh(
-  three: typeof THREE, bodyHex: string, accentHex: string, numberText: string,
-  includeDriver: boolean, anisotropy: number, sharedShadowTex?: THREE.CanvasTexture,
-): BuiltGoKartRig {
-  const group = new three.Group();
-  const bodyPivot = new three.Group();
-  group.add(bodyPivot);
-
-  const shadowTex = sharedShadowTex ?? createSoftRadialTexture(three, "rgba(10,14,22,0.56)", "rgba(10,14,22,0)");
-  place(group, new three.Mesh(new three.PlaneGeometry(1.38, 1.98), new three.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })), 0, 0.038, 0, -Math.PI / 2);
-
-  const bodyMat = new three.MeshStandardMaterial({ color: bodyHex, roughness: 0.2, metalness: 0.5 });
-  const accentMat = new three.MeshStandardMaterial({ color: accentHex, roughness: 0.2, metalness: 0.5 });
-  const alloyMat = new three.MeshStandardMaterial({ color: "#CBD5E1", roughness: 0.2, metalness: 0.8 });
-  const darkMat = new three.MeshLambertMaterial({ color: "#18181B" });
-  const gunMat = new three.MeshLambertMaterial({ color: "#334155" });
-  const seatMat = new three.MeshLambertMaterial({ color: "#27272A" });
-  const boostGlowMat = new three.MeshStandardMaterial({ color: "#38BDF8", emissive: "#38BDF8", emissiveIntensity: 0.12, roughness: 0.2, metalness: 0.25 });
-
-  // Chassis pan, wrap-around bumpers, sidepods, nose cone & front number plate
-  place(bodyPivot, new three.Mesh(softBox(three, 0.72, 0.09, 1.48, 0.025), darkMat), 0, 0.145, 0, 0, 0, 0, true);
-  place(bodyPivot, new three.Mesh(softBox(three, 1.06, 0.13, 0.14, 0.045), darkMat), 0, 0.16, 0.76);
-  place(bodyPivot, new three.Mesh(softBox(three, 1.12, 0.14, 0.14, 0.045), darkMat), 0, 0.17, -0.78);
-  const podGeo = softBox(three, 0.22, 0.2, 0.86, 0.055);
-  const stripeGeo = new three.BoxGeometry(0.032, 0.06, 0.72);
-  for (const sx of [-0.42, 0.42]) {
-    place(bodyPivot, new three.Mesh(podGeo, bodyMat), sx, 0.22, -0.02, 0, 0, 0, true);
-    place(bodyPivot, new three.Mesh(stripeGeo, accentMat), sx + Math.sign(sx) * 0.1, 0.24, -0.02);
-  }
-  place(bodyPivot, new three.Mesh(softBox(three, 0.48, 0.22, 0.58, 0.06), bodyMat), 0, 0.26, 0.46, 0.24, 0, 0, true);
-  place(bodyPivot, new three.Mesh(softBox(three, 0.9, 0.06, 0.18, 0.02), accentMat), 0, 0.19, 0.68);
-  place(bodyPivot, new three.Mesh(new three.PlaneGeometry(0.3, 0.22), new three.MeshLambertMaterial({ map: makeNumberTex(three, numberText, accentHex, anisotropy) })), 0, 0.368, 0.54, -Math.PI * 0.34);
-
-  // Engine cowling, twin exhausts, rear wing w/ endplates, boost bar, seat & steering wheel
-  place(bodyPivot, new three.Mesh(softBox(three, 0.34, 0.24, 0.3, 0.035), alloyMat), 0.2, 0.28, -0.44);
-  place(bodyPivot, new three.Mesh(softBox(three, 0.62, 0.18, 0.36, 0.045), bodyMat), 0, 0.29, -0.56);
-  const strutGeo = new three.BoxGeometry(0.05, 0.24, 0.12);
-  const endplateGeo = new three.BoxGeometry(0.035, 0.16, 0.26);
-  const pipeGeo = new three.CylinderGeometry(0.035, 0.042, 0.24, 8);
-  for (const s of [-1, 1]) {
-    place(bodyPivot, new three.Mesh(strutGeo, gunMat), s * 0.28, 0.44, -0.66);
-    place(bodyPivot, new three.Mesh(endplateGeo, bodyMat), s * 0.48, 0.56, -0.68);
-    place(bodyPivot, new three.Mesh(pipeGeo, alloyMat), s * 0.14, 0.24, -0.78, Math.PI / 2);
-  }
-  place(bodyPivot, new three.Mesh(softBox(three, 0.96, 0.05, 0.22, 0.018), accentMat), 0, 0.56, -0.68, -0.14);
-  place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.48, 0.08, 0.075), boostGlowMat), 0, 0.24, -0.84);
-  place(bodyPivot, new three.Mesh(softBox(three, 0.42, 0.38, 0.12, 0.04), seatMat), 0, 0.35, -0.26, -0.22);
-  place(bodyPivot, new three.Mesh(softBox(three, 0.42, 0.09, 0.38, 0.03), seatMat), 0, 0.21, -0.08);
-  place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.024, 0.028, 0.46, 7), gunMat), 0, 0.36, 0.28, -0.68);
-  place(bodyPivot, new three.Mesh(new three.TorusGeometry(0.11, 0.022, 6, 12), darkMat), 0, 0.5, 0.16, 0.55);
-
-  if (includeDriver) {
-    const suitMat = new three.MeshLambertMaterial({ color: bodyHex });
-    const stripeMat = new three.MeshLambertMaterial({ color: accentHex });
-    const visorMat = new three.MeshStandardMaterial({ color: "#0F172A", roughness: 0.2, metalness: 0.8 });
-    place(bodyPivot, new three.Mesh(softBox(three, 0.36, 0.36, 0.24, 0.06), suitMat), 0, 0.46, -0.14, -0.16);
-    place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.08, 0.34, 0.255), stripeMat), 0, 0.46, -0.14, -0.16);
-    const armGeo = new three.CylinderGeometry(0.042, 0.038, 0.32, 7);
-    for (const s of [-1, 1]) place(bodyPivot, new three.Mesh(armGeo, suitMat), s * 0.18, 0.49, 0.02, Math.PI * 0.42, 0, -s * 0.24);
-    place(bodyPivot, new three.Mesh(new three.SphereGeometry(0.18, 12, 10), accentMat), 0, 0.79, -0.14, 0, 0, 0, true);
-    place(bodyPivot, new three.Mesh(new three.TorusGeometry(0.172, 0.022, 6, 14, Math.PI), suitMat), 0, 0.795, -0.14, 0, Math.PI / 2);
-    place(bodyPivot, new three.Mesh(softBox(three, 0.26, 0.095, 0.12, 0.025), visorMat), 0, 0.79, 0.0);
-  }
-
-  const rimMat = new three.MeshLambertMaterial({ color: "#CBD5E1" });
-  const hubMat = new three.MeshLambertMaterial({ color: "#334155" });
-  const buildWheel = (r: number, w: number, x: number, z: number): THREE.Group => {
-    const pivot = new three.Group();
-    pivot.position.set(x, r, z);
-    place(pivot, new three.Mesh(new three.CylinderGeometry(r, r, w, 12), darkMat), 0, 0, 0, 0, 0, Math.PI / 2);
-    place(pivot, new three.Mesh(new three.CylinderGeometry(r * 0.56, r * 0.56, w + 0.016, 10), rimMat), 0, 0, 0, 0, 0, Math.PI / 2);
-    place(pivot, new three.Mesh(new three.CylinderGeometry(r * 0.24, r * 0.24, w + 0.026, 8), hubMat), 0, 0, 0, 0, 0, Math.PI / 2);
-    optimizeStaticSubtree(three, pivot, { mergeVertexColors: true, keepRootDynamic: true, freezeMatrices: false, disposeReplaced: true });
-    group.add(pivot);
-    return pivot;
-  };
-  const frontWheels = [buildWheel(0.155, 0.16, -0.53, 0.48), buildWheel(0.155, 0.16, 0.53, 0.48)];
-  const rearWheels = [buildWheel(0.175, 0.22, -0.57, -0.48), buildWheel(0.175, 0.22, 0.57, -0.48)];
-
-  optimizeStaticSubtree(three, bodyPivot, {
-    liveMaterials: new Set<THREE.Material>([boostGlowMat]),
-    mergeVertexColors: true, keepRootDynamic: true, freezeMatrices: false, disposeReplaced: true,
-  });
-
-  const setBoostIntensity = (t: number, stage?: 0 | 1 | 2) => {
-    const c = Math.max(0, Math.min(1, t));
-    const hex = stage === 2 || (stage === undefined && c > 0.65) ? 0xf97316 : 0x38bdf8;
-    boostGlowMat.color.setHex(hex);
-    boostGlowMat.emissive.setHex(hex);
-    boostGlowMat.emissiveIntensity = 0.12 + c * 2.4;
-  };
-  return { group, bodyPivot, frontWheels, rearWheels, boostGlowMat, setBoostIntensity };
-}
-
 function buildRibbonAndCurbs(three: typeof THREE, anisotropy: number) {
   const ring = KARTING_SPLINE_WAYPOINTS.map((p) => ({ x: to3dX(p.wx), z: to3dZ(p.wy) }));
   const count = ring.length;
   const halfW = KARTING_TRACK_HALF_WIDTH * SCALE_3D;
-  const rxA = new Float32Array(count);
-  const rzA = new Float32Array(count);
-  const turnA = new Float32Array(count);
-  const arcA = new Float32Array(count + 1);
+  const rxA = new Float32Array(count); const rzA = new Float32Array(count);
+  const turnA = new Float32Array(count); const arcA = new Float32Array(count + 1);
   for (let i = 0; i < count; i += 1) {
     const [prev, cur, nxt] = [ring[(i - 1 + count) % count]!, ring[i]!, ring[(i + 1) % count]!];
     const [dx1, dz1, dx2, dz2] = [cur.x - prev.x, cur.z - prev.z, nxt.x - cur.x, nxt.z - cur.z];
     const tLen = Math.hypot(dx1 + dx2, dz1 + dz2) || 1;
-    rxA[i] = -(dz1 + dz2) / tLen;
-    rzA[i] = (dx1 + dx2) / tLen;
+    rxA[i] = -(dz1 + dz2) / tLen; rzA[i] = (dx1 + dx2) / tLen;
     turnA[i] = Math.abs((dx1 * dz2 - dz1 * dx2) / ((Math.hypot(dx1, dz1) || 1) * (Math.hypot(dx2, dz2) || 1)));
     arcA[i + 1] = arcA[i]! + Math.hypot(dx2, dz2);
   }
 
   const pos: number[] = []; const norm: number[] = []; const uvs: number[] = []; const idx: number[] = [];
   for (let i = 0; i <= count; i += 1) {
-    const k = i % count;
-    const p = ring[k]!;
-    const v = arcA[i]! * 0.34;
+    const k = i % count; const p = ring[k]!; const v = arcA[i]! * 0.3;
     pos.push(p.x - rxA[k]! * halfW, 0.032, p.z - rzA[k]! * halfW, p.x + rxA[k]! * halfW, 0.032, p.z + rzA[k]! * halfW);
-    norm.push(0, 1, 0, 0, 1, 0);
-    uvs.push(0, v, 1, v);
+    norm.push(0, 1, 0, 0, 1, 0); uvs.push(0, v, 1, v);
     if (i < count) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
   }
 
@@ -286,11 +181,11 @@ function buildRibbonAndCurbs(three: typeof THREE, anisotropy: number) {
   let cv = 0;
   for (let i = 0; i < count; i += 1) {
     const nxt = (i + 1) % count;
-    if (Math.max(turnA[i]!, turnA[nxt]!) < 0.048) continue;
+    if (Math.max(turnA[i]!, turnA[nxt]!) < 0.044) continue;
     const [p0, p1] = [ring[i]!, ring[nxt]!];
     const [cr, cg, cb] = i % 2 === 0 ? [0.86, 0.15, 0.15] : [0.97, 0.98, 0.99];
     for (const s of [-1, 1] as const) {
-      const a0 = halfW * s; const b0 = (halfW + 0.38) * s;
+      const a0 = halfW * s; const b0 = (halfW + 0.42) * s;
       cPos.push(
         p0.x + rxA[i]! * a0, 0.038, p0.z + rzA[i]! * a0, p0.x + rxA[i]! * b0, 0.038, p0.z + rzA[i]! * b0,
         p1.x + rxA[nxt]! * a0, 0.038, p1.z + rzA[nxt]! * a0, p1.x + rxA[nxt]! * b0, 0.038, p1.z + rzA[nxt]! * b0,
@@ -319,7 +214,9 @@ function buildRibbonAndCurbs(three: typeof THREE, anisotropy: number) {
   return { trackMesh, curbMesh };
 }
 
-/** Builds the West Meadow Go-Kart Circuit, Start/Finish gantry, tire barriers, Pit Bay & live race rigs. */
+const SPARK_COUNT = 12;
+
+/** Builds the widened West Meadow Go-Kart Circuit, 5-light F1 gantry, boost pads, grandstand, Pit Bay & live race rigs. */
 export function buildKartingCircuit(
   three: typeof THREE, parent: THREE.Object3D, mats: DistrictMaterials, proxyKit: HitProxyKit, anisotropy: number,
 ): KartingCircuitHandles {
@@ -331,43 +228,72 @@ export function buildKartingCircuit(
   const { trackMesh, curbMesh } = buildRibbonAndCurbs(three, anisotropy);
   staticGroup.add(trackMesh, curbMesh);
 
-  // Start/Finish checkered strip, overhead gantry & 3 sequential F1 countdown lights
+  // Start/Finish checkered strip, painted staggered F1 starting grid boxes & 5-light overhead truss gantry
   const sfX = to3dX(KARTING_TRACK_WAYPOINTS[0]!.wx);
   const sfZ = to3dZ(KARTING_TRACK_WAYPOINTS[0]!.wy);
-  place(staticGroup, new three.Mesh(
-    new three.PlaneGeometry(KARTING_TRACK_HALF_WIDTH * 2 * SCALE_3D, 0.92),
+  const sfPlane = new three.Mesh(
+    new three.PlaneGeometry(KARTING_TRACK_HALF_WIDTH * 2 * SCALE_3D, 1.04),
     new three.MeshLambertMaterial({ map: makeCheckeredTex(three, anisotropy), polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
-  ), sfX, 0.041, sfZ, -Math.PI / 2);
+  );
+  sfPlane.rotation.x = -Math.PI / 2; sfPlane.position.set(sfX, 0.041, sfZ);
+  staticGroup.add(sfPlane);
 
-  const startLightMats = [0, 1, 2].map(
-    () => new three.MeshStandardMaterial({ color: "#EF4444", emissive: "#EF4444", emissiveIntensity: 0.35, roughness: 0.25 }),
+  const gridLineMat = new three.MeshLambertMaterial({ color: "#F8FAFC", polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  for (const [gxOff, gzOff] of [[-1.35, 1.85], [1.35, 3.35], [-0.55, 4.85]] as const) {
+    const bar = new three.Mesh(new three.PlaneGeometry(1.5, 0.14), gridLineMat);
+    bar.rotation.x = -Math.PI / 2; bar.position.set(sfX + gxOff, 0.041, sfZ + gzOff);
+    staticGroup.add(bar);
+  }
+
+  // 2 Glowing Asphalt Turbo Boost Chevron Pads (1:1 aligned with `KARTING_BOOST_PADS`!)
+  const padTex = makeBoostPadTexture(three, anisotropy);
+  const boostPadMat = new three.MeshStandardMaterial({
+    map: padTex, emissive: "#38BDF8", emissiveMap: padTex, emissiveIntensity: 0.72, roughness: 0.35,
+    polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+  });
+  for (const pad of KARTING_BOOST_PADS) {
+    const padMesh = new three.Mesh(new three.PlaneGeometry(2.3, 4.2), boostPadMat);
+    padMesh.rotation.order = "YXZ";
+    padMesh.rotation.y = pad.yaw;
+    padMesh.rotation.x = -Math.PI / 2;
+    padMesh.position.set(pad.x, 0.043, pad.z);
+    staticGroup.add(padMesh);
+  }
+
+  const startLightMats = [0, 1, 2, 3, 4].map(
+    () => new three.MeshStandardMaterial({ color: "#EF4444", emissive: "#EF4444", emissiveIntensity: 0.3, roughness: 0.25 }),
   );
   for (const [lx, ly] of GANTRY_LEGS) {
-    place(staticGroup, new three.Mesh(new three.CylinderGeometry(0.11, 0.13, 3.4, 8), mats.darkIronMat), to3dX(lx), 1.7, to3dZ(ly), 0, 0, 0, true);
+    const leg = new three.Mesh(new three.CylinderGeometry(0.12, 0.14, 3.8, 8), mats.darkIronMat);
+    leg.position.set(to3dX(lx), 1.9, to3dZ(ly)); leg.castShadow = true;
+    staticGroup.add(leg);
   }
   const gantrySpan = (GANTRY_LEGS[1]![0] - GANTRY_LEGS[0]![0]) * SCALE_3D;
-  place(staticGroup, new three.Mesh(new three.BoxGeometry(gantrySpan + 0.3, 0.22, 0.24), mats.jeepRedMat), sfX, 3.32, sfZ);
-  place(staticGroup, new three.Mesh(new three.BoxGeometry(4.6, 0.84, 0.18), mats.darkIronMat), sfX, 3.92, sfZ);
-  const gTex = createMiniSignTexture(three, "OJT KARTING CIRCUIT", "3-LAP GRAND PRIX", "#0F172A", "#EF4444", anisotropy);
-  const gFace = new three.MeshStandardMaterial({ map: gTex, emissive: "#FFFFFF", emissiveMap: gTex, emissiveIntensity: 0.34, roughness: 0.35 });
-  place(staticGroup, new three.Mesh(new three.PlaneGeometry(4.48, 0.74), gFace), sfX, 3.92, sfZ + 0.095);
-  place(staticGroup, new three.Mesh(new three.PlaneGeometry(4.48, 0.74), gFace), sfX, 3.92, sfZ - 0.095, 0, Math.PI);
-  ([-0.68, 0, 0.68] as const).forEach((ox, idx) => {
-    place(staticGroup, new three.Mesh(new three.SphereGeometry(0.115, 8, 8), startLightMats[idx]!), sfX + ox, 3.06, sfZ + 0.14);
+  const beam = new three.Mesh(new three.BoxGeometry(gantrySpan + 0.35, 0.24, 0.28), mats.jeepRedMat);
+  beam.position.set(sfX, 3.72, sfZ);
+  const boardBack = new three.Mesh(new three.BoxGeometry(5.6, 0.92, 0.2), mats.darkIronMat);
+  boardBack.position.set(sfX, 4.34, sfZ);
+  const gTex = createMiniSignTexture(three, "OJT GRAND PRIX CIRCUIT", "7M WIDE TRACK · 3 LAPS · TURBO PADS", "#0F172A", "#EF4444", anisotropy);
+  const gFace = new three.MeshStandardMaterial({ map: gTex, emissive: "#FFFFFF", emissiveMap: gTex, emissiveIntensity: 0.36, roughness: 0.35 });
+  const gFront = new three.Mesh(new three.PlaneGeometry(5.46, 0.8), gFace); gFront.position.set(sfX, 4.34, sfZ + 0.105);
+  const gBack = new three.Mesh(new three.PlaneGeometry(5.46, 0.8), gFace); gBack.position.set(sfX, 4.34, sfZ - 0.105); gBack.rotation.y = Math.PI;
+  staticGroup.add(beam, boardBack, gFront, gBack);
+  ([-1.2, -0.6, 0, 0.6, 1.2] as const).forEach((ox, idx) => {
+    const lamp = new three.Mesh(new three.SphereGeometry(0.115, 8, 8), startLightMats[idx]!);
+    lamp.position.set(sfX + ox, 3.42, sfZ + 0.16);
+    staticGroup.add(lamp);
   });
 
-  // Instanced Red/White Outer Tire-Stack Barriers (1 draw call, strictly outside outer spline edge!)
+  // Instanced Red/White Outer Tire-Stack Barriers (1 draw call)
   const tireInst = new three.InstancedMesh(new three.CylinderGeometry(0.35, 0.37, 0.29, 10), new three.MeshLambertMaterial({ color: "#FFFFFF" }), TIRE_BARRIERS.length * 2);
   tireInst.frustumCulled = false; tireInst.receiveShadow = true;
   const dummy = new three.Object3D();
-  const redCol = new three.Color("#DC2626");
-  const whiteCol = new three.Color("#F8FAFC");
+  const redCol = new three.Color("#DC2626"); const whiteCol = new three.Color("#F8FAFC");
   let ti = 0;
   for (const [wx, wy, isRed] of TIRE_BARRIERS) {
     for (let layer = 0; layer < 2; layer += 1) {
       dummy.position.set(to3dX(wx), 0.145 + layer * 0.28, to3dZ(wy));
-      dummy.rotation.set(0, layer * 0.6, 0);
-      dummy.updateMatrix();
+      dummy.rotation.set(0, layer * 0.6, 0); dummy.updateMatrix();
       tireInst.setMatrixAt(ti, dummy.matrix);
       tireInst.setColorAt(ti, (layer === 0 ? isRed : !isRed) ? redCol : whiteCol);
       ti += 1;
@@ -377,42 +303,51 @@ export function buildKartingCircuit(
   if (tireInst.instanceColor) tireInst.instanceColor.needsUpdate = true;
   kartGroup.add(tireInst);
 
-  // Cleanly Separated Motorsport Pit Bay Canopy (2.0m clear east of gantry leg!) + 4 Night Floodlights
-  const pitCx = to3dX(PIT_CENTER_WX);
-  const pitCz = to3dZ(1780);
-  const pitPad = place(staticGroup, new three.Mesh(new three.BoxGeometry(2.45, 0.04, 7.0), mats.concreteMat), pitCx, 0.02, pitCz);
-  pitPad.receiveShadow = true;
-  place(staticGroup, new three.Mesh(new three.BoxGeometry(2.25, 0.14, 7.0), mats.whiteMat), pitCx, 2.52, pitCz, 0, 0, -0.05, true);
-  place(staticGroup, new three.Mesh(new three.BoxGeometry(0.09, 0.26, 7.04), mats.jeepRedMat), pitCx - 1.12, 2.46, pitCz);
-  const pTex = createMiniSignTexture(three, "PIT BAY GARAGE", "CLICK TO RACE · 3 LAPS", "#0F172A", "#F59E0B", anisotropy);
-  place(staticGroup, new three.Mesh(new three.PlaneGeometry(3.2, 0.56), new three.MeshStandardMaterial({ map: pTex, emissive: "#FFFFFF", emissiveMap: pTex, emissiveIntensity: 0.34, roughness: 0.35 })), pitCx - 1.18, 2.48, pitCz, 0, -Math.PI / 2);
-  for (const [px, py] of PIT_POSTS) place(staticGroup, new three.Mesh(new three.CylinderGeometry(0.065, 0.075, 2.5, 7), mats.steelMat), to3dX(px), 1.25, to3dZ(py));
+  // Separated Pit Bay Garage, Infield Grandstand & 4 Night Floodlights
+  const pitCx = to3dX(PIT_CENTER_WX); const pitCz = to3dZ(1780);
+  const pitPad = new three.Mesh(new three.BoxGeometry(2.55, 0.04, 7.6), mats.concreteMat);
+  pitPad.position.set(pitCx, 0.02, pitCz); pitPad.receiveShadow = true;
+  const pitRoof = new three.Mesh(new three.BoxGeometry(2.35, 0.14, 7.6), mats.whiteMat);
+  pitRoof.position.set(pitCx, 2.54, pitCz); pitRoof.rotation.z = -0.05; pitRoof.castShadow = true;
+  const pitTrim = new three.Mesh(new three.BoxGeometry(0.09, 0.26, 7.64), mats.jeepRedMat);
+  pitTrim.position.set(pitCx - 1.16, 2.48, pitCz);
+  const pTex = createMiniSignTexture(three, "PIT BAY GARAGE", "CLICK TO RACE · 3-LAP GP", "#0F172A", "#F59E0B", anisotropy);
+  const pitSign = new three.Mesh(new three.PlaneGeometry(3.4, 0.56), new three.MeshStandardMaterial({ map: pTex, emissive: "#FFFFFF", emissiveMap: pTex, emissiveIntensity: 0.34, roughness: 0.35 }));
+  pitSign.position.set(pitCx - 1.22, 2.5, pitCz); pitSign.rotation.y = -Math.PI / 2;
+  staticGroup.add(pitPad, pitRoof, pitTrim, pitSign);
+  for (const [px, py] of PIT_POSTS) {
+    const post = new three.Mesh(new three.CylinderGeometry(0.065, 0.075, 2.52, 7), mats.steelMat);
+    post.position.set(to3dX(px), 1.26, to3dZ(py));
+    staticGroup.add(post);
+  }
+  addKartCircuitGrandstandAndPitProps(three, staticGroup, mats, to3dX(INFIELD_STAND_POS.wx), to3dZ(INFIELD_STAND_POS.wy), pitCx, pitCz);
 
   const floodLensMat = new three.MeshStandardMaterial({ color: "#FFFDF5", emissive: "#FEF3C7", emissiveIntensity: 0.45, roughness: 0.2 });
   for (const [fx, fy] of FLOODLIGHTS) {
     const [fpx, fpz] = [to3dX(fx), to3dZ(fy)];
-    place(staticGroup, new three.Mesh(new three.CylinderGeometry(0.06, 0.1, 4.5, 7), mats.darkIronMat), fpx, 2.25, fpz);
-    place(staticGroup, new three.Mesh(softBox(three, 0.65, 0.16, 0.28, 0.02), mats.darkIronMat), fpx, 4.52, fpz);
-    place(staticGroup, new three.Mesh(new three.PlaneGeometry(0.54, 0.2), floodLensMat), fpx, 4.43, fpz, Math.PI / 2);
+    const fPole = new three.Mesh(new three.CylinderGeometry(0.065, 0.105, 4.9, 7), mats.darkIronMat); fPole.position.set(fpx, 2.45, fpz);
+    const fHead = new three.Mesh(softBox(three, 0.72, 0.16, 0.28, 0.02), mats.darkIronMat); fHead.position.set(fpx, 4.92, fpz);
+    const fLens = new three.Mesh(new three.PlaneGeometry(0.6, 0.2), floodLensMat); fLens.position.set(fpx, 4.83, fpz); fLens.rotation.x = Math.PI / 2;
+    staticGroup.add(fPole, fHead, fLens);
   }
 
   optimizeStaticSubtree(three, staticGroup, {
-    liveMaterials: new Set<THREE.Material>([floodLensMat, ...startLightMats]),
+    liveMaterials: new Set<THREE.Material>([floodLensMat, boostPadMat, ...startLightMats]),
     mergeVertexColors: true, keepRootDynamic: true, disposeReplaced: false,
   });
 
-  // 3 Parked Pit Display Karts + 3 Active Race Karts (hidden mutually so zero duplicates)
-  const sharedShadow = createSoftRadialTexture(three, "rgba(10,14,22,0.56)", "rgba(10,14,22,0)");
+  // 3 Parked Pit Display Karts + 3 Live Race Karts + Pooled Drift Sparks (0 idle draws during exploration)
+  const sharedShadow = createSoftRadialTexture(three, "rgba(10,14,22,0.58)", "rgba(10,14,22,0)");
   const pitDisplayGroup = new three.Group();
   const raceKartsGroup = new three.Group();
   raceKartsGroup.visible = false;
   kartGroup.add(pitDisplayGroup, raceKartsGroup);
 
   for (const [body, accent, num, wy] of [
-    ["#EF4444", "#FFFFFF", "01", 1700], ["#2563EB", "#38BDF8", "07", 1780], ["#F59E0B", "#111827", "12", 1860],
+    ["#EF4444", "#FFFFFF", "01", 1695], ["#2563EB", "#38BDF8", "07", 1780], ["#F59E0B", "#111827", "12", 1865],
   ] as const) {
     const parked = buildSculptedGoKartMesh(three, body, accent, num, false, anisotropy, sharedShadow);
-    parked.group.position.set(pitCx - 0.04, 0.04, to3dZ(wy));
+    parked.group.position.set(pitCx - 0.06, 0.04, to3dZ(wy));
     parked.group.rotation.y = -Math.PI / 2;
     pitDisplayGroup.add(parked.group);
   }
@@ -421,19 +356,32 @@ export function buildKartingCircuit(
     buildSculptedGoKartMesh(three, "#2563EB", "#38BDF8", "07", true, anisotropy, sharedShadow),
     buildSculptedGoKartMesh(three, "#F59E0B", "#111827", "12", true, anisotropy, sharedShadow),
   ];
-  raceKartsGroup.add(playerRig.group, rivalRigs[0]!.group, rivalRigs[1]!.group);
+  const sparkMat = new three.MeshBasicMaterial({ color: "#38BDF8", transparent: true, opacity: 0.9 });
+  const sparkInst = new three.InstancedMesh(new three.BoxGeometry(0.055, 0.055, 0.24), sparkMat, SPARK_COUNT);
+  sparkInst.frustumCulled = false; sparkInst.visible = false;
+  raceKartsGroup.add(playerRig.group, rivalRigs[0]!.group, rivalRigs[1]!.group, sparkInst);
 
-  const pitProxy = proxyKit.create("interactKind", "zone", "interactId", "karting-court", 3.4, 2.6, 6.8, pitCx, 1.3, pitCz);
+  const pitProxy = proxyKit.create("interactKind", "zone", "interactId", "karting-court", 3.6, 2.6, 7.4, pitCx, 1.3, pitCz);
   kartGroup.add(pitProxy);
 
-  const trackCx = to3dX(KARTING_TRACK_POS.x);
-  const trackCz = to3dZ(KARTING_TRACK_POS.y);
-  const radiusSq = 155 * 155;
+  const trackCx = to3dX(KARTING_TRACK_POS.x); const trackCz = to3dZ(KARTING_TRACK_POS.y);
+  const radiusSq = 165 * 165;
   let raceActive = false;
+  let cachedQuality: WorldGraphicsQuality = "balanced";
 
-  const poseRig = (rig: BuiltGoKartRig, x: number, z: number, yaw: number, steer: number, spin: number, boost: number, stage: 0 | 1 | 2) => {
-    rig.group.position.set(x, 0.03, z);
+  const poseRig = (
+    rig: BuiltGoKartRig, x: number, y: number, z: number, yaw: number, steer: number,
+    spin: number, roll: number, pitch: number, boost: number, stage: 0 | 1 | 2 | 3,
+  ) => {
+    rig.group.position.set(x, 0.03 + y, z);
     rig.group.rotation.y = yaw;
+    rig.bodyPivot.rotation.z = roll;
+    rig.bodyPivot.rotation.x = pitch;
+    rig.steerWheelPivot.rotation.z = -steer * 1.45;
+    if (rig.driverHeadPivot) {
+      rig.driverHeadPivot.rotation.y = steer * 0.55;
+      rig.driverHeadPivot.rotation.z = -steer * 0.26;
+    }
     for (let i = 0; i < rig.frontWheels.length; i += 1) { rig.frontWheels[i]!.rotation.y = steer; rig.frontWheels[i]!.rotation.x = spin; }
     for (let i = 0; i < rig.rearWheels.length; i += 1) rig.rearWheels[i]!.rotation.x = spin;
     rig.setBoostIntensity(boost, stage);
@@ -441,35 +389,63 @@ export function buildKartingCircuit(
 
   return {
     interactables: [pitProxy],
-    applySky(sky) { floodLensMat.emissiveIntensity = sky.isNight ? 2.6 : sky.phase === "uwian" ? 1.45 : 0.35; },
+    applySky(sky) {
+      floodLensMat.emissiveIntensity = sky.isNight ? 2.6 : sky.phase === "uwian" ? 1.45 : 0.35;
+      boostPadMat.emissiveIntensity = sky.isNight ? 1.35 : 0.72;
+    },
     updateDistanceLod(camX, camZ, quality) {
+      cachedQuality = quality;
       if (raceActive) { kartGroup.visible = true; return; }
-      const mult = isPotatoQuality(quality) ? 0.72 : quality === "eco" ? 0.85 : 1.05;
-      const dx = camX - trackCx; const dz = camZ - trackCz;
-      kartGroup.visible = dx * dx + dz * dz <= radiusSq * mult * mult;
+      const mult = isPotatoQuality(quality) ? 0.72 : quality === "eco" ? 0.85 : 1.08;
+      kartGroup.visible = (camX - trackCx) ** 2 + (camZ - trackCz) ** 2 <= radiusSq * mult * mult;
     },
     syncKartRaceFrame(frame) {
       if (!frame) {
-        raceActive = false; raceKartsGroup.visible = false; pitDisplayGroup.visible = true;
-        for (const m of startLightMats) { m.color.setHex(0xef4444); m.emissive.setHex(0xef4444); m.emissiveIntensity = 0.35; }
+        raceActive = false; raceKartsGroup.visible = false; pitDisplayGroup.visible = true; sparkInst.visible = false;
+        for (const m of startLightMats) { m.color.setHex(0xef4444); m.emissive.setHex(0xef4444); m.emissiveIntensity = 0.3; }
         return;
       }
       raceActive = true; kartGroup.visible = true; pitDisplayGroup.visible = false; raceKartsGroup.visible = true;
       if (frame.status === "countdown") {
-        const litCount = frame.countdownSec <= 1 ? 3 : frame.countdownSec <= 2 ? 2 : 1;
-        for (let i = 0; i < 3; i += 1) {
+        const lit = frame.countdownSec <= 0.6 ? 5 : frame.countdownSec <= 1.2 ? 4 : frame.countdownSec <= 1.8 ? 3 : frame.countdownSec <= 2.4 ? 2 : 1;
+        for (let i = 0; i < 5; i += 1) {
           const m = startLightMats[i]!;
           m.color.setHex(0xef4444); m.emissive.setHex(0xef4444);
-          m.emissiveIntensity = i < litCount ? 2.5 : 0.2;
+          m.emissiveIntensity = i < lit ? 2.6 : 0.2;
         }
       } else {
-        for (const m of startLightMats) { m.color.setHex(0x22c55e); m.emissive.setHex(0x22c55e); m.emissiveIntensity = 2.0; }
+        for (const m of startLightMats) { m.color.setHex(0x22c55e); m.emissive.setHex(0x22c55e); m.emissiveIntensity = 2.1; }
       }
-      const boostT = frame.boostActive ? 1 : frame.turboStage > 0 ? 0.55 + frame.driftCharge * 0.35 : frame.driftCharge * 0.4;
-      poseRig(playerRig, frame.player.x, frame.player.z, frame.player.visualYaw, frame.player.steerAngle, frame.player.wheelSpin, boostT, frame.turboStage);
+      const boostT = frame.boostActive ? 1 : frame.turboStage > 0 ? 0.52 + frame.driftCharge * 0.42 : frame.driftCharge * 0.38;
+      poseRig(
+        playerRig, frame.player.x, frame.player.hopY, frame.player.z, frame.player.visualYaw,
+        frame.player.steerAngle, frame.player.wheelSpin, frame.player.bodyRoll, frame.player.bodyPitch, boostT, frame.turboStage,
+      );
       for (let i = 0; i < rivalRigs.length; i += 1) {
         const rv = frame.rivals[i];
-        if (rv) poseRig(rivalRigs[i]!, rv.x, rv.z, rv.visualYaw, rv.steerAngle, rv.wheelSpin, rv.boostActive ? 0.85 : 0, 1);
+        if (rv) poseRig(rivalRigs[i]!, rv.x, rv.hopY, rv.z, rv.visualYaw, rv.steerAngle, rv.wheelSpin, rv.bodyRoll, rv.bodyPitch, rv.boostActive ? 0.9 : 0, 1);
+      }
+
+      // Dynamic Rear-Tire Drift Sparks (zero-GC pooled InstancedMesh, off on Potato!)
+      const showSparks = !isPotatoQuality(cachedQuality) && frame.isDrifting && frame.driftCharge > 0.14;
+      sparkInst.visible = showSparks;
+      if (showSparks) {
+        sparkMat.color.setHex(frame.turboStage === 3 ? 0xc084fc : frame.turboStage === 2 ? 0xf97316 : frame.turboStage === 1 ? 0x38bdf8 : 0xfef08a);
+        const now = performance.now() * 0.018;
+        const sinY = Math.sin(frame.player.visualYaw); const cosY = Math.cos(frame.player.visualYaw);
+        for (let i = 0; i < SPARK_COUNT; i += 1) {
+          const side = i % 2 === 0 ? -0.58 : 0.58;
+          const phase = (now + i * 0.73) % 1;
+          const lx = side + Math.sin(i * 4.1) * phase * 0.35;
+          const lz = -0.62 - phase * 1.15;
+          const ly = 0.08 + phase * (0.28 + frame.turboStage * 0.1);
+          dummy.position.set(frame.player.x + lx * cosY + lz * sinY, ly, frame.player.z - lx * sinY + lz * cosY);
+          dummy.rotation.set(-0.25, frame.player.visualYaw + (i % 2 === 0 ? -0.18 : 0.18), 0);
+          dummy.scale.setScalar(Math.max(0.1, (1 - phase) * (0.7 + frame.turboStage * 0.25)));
+          dummy.updateMatrix();
+          sparkInst.setMatrixAt(i, dummy.matrix);
+        }
+        sparkInst.instanceMatrix.needsUpdate = true;
       }
     },
     getPlayerKartRig: () => playerRig,

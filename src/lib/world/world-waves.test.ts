@@ -544,25 +544,35 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
     expect(sawNetFault).toBe(false);
     const badSnap = snapshotRacquetFrame(bad, undefined, "opponent");
     expect(badSnap.perspective).toBe("opponent");
-    expect(Math.abs(badSnap.playerX - badSnap.courtCenterX)).toBeLessThan(4);
-    expect(Math.abs(badSnap.playerZ - badSnap.courtCenterZ)).toBeLessThan(8);
+    expect(Math.abs(badSnap.playerX - badSnap.courtCenterX)).toBeLessThan(5.2);
+    expect(Math.abs(badSnap.playerZ - badSnap.courtCenterZ)).toBeLessThan(9.5);
 
-    // Pickleball: volleying inside the 2.13m Kitchen NVZ before bounce calls a Kitchen fault!
+    // Badminton jump smash triggers vertical leap & sweet-spot timing grade
+    const smashSim = createRacquetMatch("badminton", "bot", "casual");
+    smashSim.phase = "rally"; smashSim.lastHitter = "opponent";
+    smashSim.ballX = 0; smashSim.ballY = 1.65; smashSim.ballZ = 3.2;
+    smashSim.playerX = 0; smashSim.playerZ = 3.4;
+    triggerRacquetShot(smashSim, "smash", 200);
+    stepRacquetMatch(smashSim, { moveX: 0, moveZ: 0 }, 0.02, 220);
+    expect(smashSim.playerJumpY).toBeGreaterThan(0);
+    expect(smashSim.timingGrade).toBe("perfect");
+
+    // Pickleball: volleying inside the widened 2.75m Kitchen NVZ before bounce calls a Kitchen fault!
     const pick = createRacquetMatch("pickleball", "bot", "casual");
     pick.phase = "rally";
     pick.lastHitter = "opponent";
     pick.bouncesOnSide = 0;
     pick.ballX = 0;
     pick.ballY = 1.05;
-    pick.ballZ = 1.4;
+    pick.ballZ = 1.8;
     pick.playerX = 0;
-    pick.playerZ = 1.4;
+    pick.playerZ = 1.8;
     triggerRacquetShot(pick, "smash", 500);
     stepRacquetMatch(pick, { moveX: 0, moveZ: 0 }, 0.016, 516);
     expect(pick.lastCue).toBe("kitchen_fault");
 
-    // Go-Kart: 84-pt spline alignment (1:1 visual/physics) + clear pit entry + countdown -> racing -> drift boost
-    expect(KARTING_SPLINE_WAYPOINTS.length).toBe(84);
+    // Go-Kart: widened 96-pt spline (1:1 visual/physics) + clear pit entry + start boost + hop-drift -> 3-stage turbo!
+    expect(KARTING_SPLINE_WAYPOINTS.length).toBe(96);
     const pitGrid = buildWorldHitboxGrid([]);
     const pitCheck = { x: 0, y: 0 };
     pitGrid.resolveCircleMoveInto(pitCheck, KARTING_PIT_POS.x, KARTING_PIT_POS.y, 0, 0, 15, { minX: -2600, maxX: 5800, minY: -1500, maxY: 4300 }, 2);
@@ -572,13 +582,17 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
     expect(kart.status).toBe("countdown");
     for (let i = 0; i < 190; i += 1) stepKartRace(kart, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, i * 20);
     expect(kart.status).toBe("racing");
-    expect(kart.speedKph).toBeGreaterThan(25);
+    expect(kart.speedKph).toBeGreaterThan(45);
     expect(kart.offTrack).toBe(false);
-    // Hold drift + steer to charge Stage 1+ mini-turbo, then release drift
-    for (let i = 0; i < 65; i += 1) stepKartRace(kart, { throttle: 1, brake: 0, drift: 1, steer: 0.9 }, 0.02, 4000 + i * 20);
-    expect(kart.driftCharge).toBeGreaterThan(0.35);
-    stepKartRace(kart, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, 5400);
-    expect(kart.boostTimer).toBeGreaterThan(0);
+    // Initiate hop-drift & charge up to Stage 3 Ultra Turbo, then release!
+    stepKartRace(kart, { throttle: 1, brake: 0, drift: 1, steer: 0.9 }, 0.02, 3900);
+    expect(kart.isDrifting).toBe(true);
+    expect(kart.hopY).toBeGreaterThan(0);
+    for (let i = 0; i < 80; i += 1) stepKartRace(kart, { throttle: 1, brake: 0, drift: 1, steer: 0.9 }, 0.02, 4000 + i * 20);
+    expect(kart.turboStage).toBe(3);
+    stepKartRace(kart, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, 5700);
+    expect(kart.boostTimer).toBeGreaterThan(1.5);
+    expect(kart.boostPeakKph).toBeGreaterThanOrEqual(120);
   });
 
   it("keeps Pandesal vendor, Sports Courts, Karting Circuit, and new food showcase props within draw-call budgets", () => {

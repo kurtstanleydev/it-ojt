@@ -253,26 +253,26 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
     rect: { x: EMPANADA_CART_POS.x - 36, y: EMPANADA_CART_POS.y - 26, w: 72, h: 52 },
     interactPoint: { x: EMPANADA_CART_POS.x, y: EMPANADA_CART_POS.y + 46 },
   },
-  // Outer Island Sports & Racing Venues (Badminton, Pickleball, Karting)
+  // Outer Island Sports & Racing Venues (Widened Badminton, Pickleball & Grand Prix Karting)
   {
     id: "badminton-court",
-    label: "OJT Badminton Court",
-    shortHint: "Smash & Drop · Bot & 1v1 PvP",
-    rect: { x: BADMINTON_COURT_POS.x - 200, y: BADMINTON_COURT_POS.y - 304, w: 400, h: 608 },
+    label: "OJT Badminton Arena",
+    shortHint: "Pro Court · Smash & Drop",
+    rect: { x: BADMINTON_COURT_POS.x - 328, y: BADMINTON_COURT_POS.y - 460, w: 656, h: 920 },
     interactPoint: { x: BADMINTON_INTERACT_POS.x, y: BADMINTON_INTERACT_POS.y },
   },
   {
     id: "pickleball-court",
     label: "OJT Pickleball Club",
-    shortHint: "Dink & Drive · Bot & 1v1 PvP",
-    rect: { x: PICKLEBALL_COURT_POS.x - 192, y: PICKLEBALL_COURT_POS.y - 272, w: 384, h: 544 },
+    shortHint: "Resort Court · Kitchen Rules",
+    rect: { x: PICKLEBALL_COURT_POS.x - 328, y: PICKLEBALL_COURT_POS.y - 392, w: 656, h: 784 },
     interactPoint: { x: PICKLEBALL_INTERACT_POS.x, y: PICKLEBALL_INTERACT_POS.y },
   },
   {
     id: "karting-court",
     label: "OJT Karting Circuit",
-    shortHint: "3-Lap Grand Prix · Drift Boost",
-    rect: { x: KARTING_TRACK_POS.x - 520, y: KARTING_TRACK_POS.y - 440, w: 1040, h: 880 },
+    shortHint: "7m GP Track · 3-Lap Race",
+    rect: { x: KARTING_TRACK_POS.x - 560, y: KARTING_TRACK_POS.y - 560, w: 1120, h: 1120 },
     interactPoint: { x: KARTING_PIT_POS.x, y: KARTING_PIT_POS.y },
   },
 ];

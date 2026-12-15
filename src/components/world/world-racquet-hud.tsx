@@ -185,10 +185,10 @@ export function WorldRacquetHud({
           const ownPoint = isHost ? sim.lastCue === "point_player" : sim.lastCue === "point_opponent";
           const oppPoint = isHost ? sim.lastCue === "point_opponent" : sim.lastCue === "point_player";
           if (sim.lastCue === "kitchen_fault") { playGymCueSfx("miss"); triggerWorldHaptic("bump"); showFlash(glam ? "Kitchen fault, mare! Dink muna!" : "Kitchen fault!"); }
-          else if (sim.lastCue === "smash") { playGymCueSfx("punch"); triggerWorldHaptic("heavy"); showFlash(glam ? "Pak! Smash energy!" : "SMASH!"); }
-          else if (sim.lastCue === "drop") { playGymCueSfx("good"); triggerWorldHaptic("tap"); if (glam) showFlash(GLAM_DINK[sim.cueSeq % GLAM_DINK.length]!); }
+          else if (sim.lastCue === "smash") { playGymCueSfx("punch"); triggerWorldHaptic("heavy"); showFlash(glam ? "Pak! Smash energy!" : sim.callout || "SMASH!"); }
+          else if (sim.lastCue === "drop") { playGymCueSfx("good"); triggerWorldHaptic("tap"); if (glam) showFlash(GLAM_DINK[sim.cueSeq % GLAM_DINK.length]!); else if (sim.timingGrade === "perfect") showFlash("PERFECT DROP!"); }
           else if (sim.lastCue === "serve") { playGymCueSfx("good"); if (glam) showFlash(GLAM_SERVE[sim.cueSeq % GLAM_SERVE.length]!); }
-          else if (sim.lastCue === "drive" || sim.lastCue === "lob") { playGymCueSfx("step"); triggerWorldHaptic("tap"); }
+          else if (sim.lastCue === "drive" || sim.lastCue === "lob") { playGymCueSfx(sim.timingGrade === "perfect" ? "perfect" : "step"); triggerWorldHaptic("tap"); if (sim.timingGrade === "perfect") showFlash("PERFECT!"); }
           else if (ownPoint) { playGymCueSfx("perfect"); triggerWorldHaptic("swish"); showFlash(glam ? GLAM_WIN[sim.cueSeq % GLAM_WIN.length]! : sim.callout); }
           else if (oppPoint || sim.lastCue === "net") { playGymCueSfx("miss"); showFlash(sim.callout); }
         }
@@ -386,7 +386,7 @@ export function WorldRacquetHud({
             </div>
           </div>
 
-          {/* Touch-only left court joystick + right 4-shot arc */}
+          {/* Touch-only left court joystick + ergonomic thumb-arc 4-shot cluster */}
           <div className="pointer-events-none absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-30 select-none [@media(hover:hover)_and_(pointer:fine)]:hidden">
             <div
               ref={padRef} role="group" aria-label="Court movement pad" style={{ touchAction: "none" }}
@@ -395,20 +395,29 @@ export function WorldRacquetHud({
               onPointerUp={(e) => { if (padPtrRef.current === e.pointerId) resetPad(); }}
               onPointerCancel={resetPad}
               onLostPointerCapture={resetPad}
-              className={cn("pointer-events-auto relative flex h-26 w-26 items-center justify-center rounded-full border-2 border-white/30 bg-slate-950/78 font-mono text-[9.5px] font-bold text-white/55 [@media(max-height:520px)]:h-21 [@media(max-height:520px)]:w-21", uiFx.backdropBlur && "backdrop-blur-sm")}
+              className={cn("pointer-events-auto relative flex h-28 w-28 items-center justify-center rounded-full border-2 bg-slate-950/78 [@media(max-height:520px)]:h-22 [@media(max-height:520px)]:w-22", hud.inSweetSpot ? "border-emerald-400/75" : "border-white/30", uiFx.backdropBlur && "backdrop-blur-sm")}
             >
+              <span aria-hidden="true" className="pointer-events-none absolute inset-x-3 h-px bg-white/12" />
+              <span aria-hidden="true" className="pointer-events-none absolute inset-y-3 w-px bg-white/12" />
               <span
                 aria-hidden="true"
-                className="pointer-events-none h-9 w-9 rounded-full border border-white/45 bg-white/25 shadow-md"
-                style={{ transform: `translate(${Math.round(padKnob.x * 26)}px, ${Math.round(padKnob.z * 26)}px)` }}
+                className="pointer-events-none h-10 w-10 rounded-full border border-white/55 bg-white/28 shadow-md [@media(max-height:520px)]:h-8 [@media(max-height:520px)]:w-8"
+                style={{ transform: `translate(${Math.round(padKnob.x * 28)}px, ${Math.round(padKnob.z * 28)}px)` }}
               />
             </div>
           </div>
-          <div className="pointer-events-none absolute right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-2 items-end gap-1.5 select-none [@media(hover:hover)_and_(pointer:fine)]:hidden">
-            <button type="button" style={{ touchAction: "manipulation" }} onPointerDown={(e) => { e.preventDefault(); fireShot("lob"); }} className="pointer-events-auto flex h-12 w-12 flex-col items-center justify-center rounded-full border-2 border-amber-300/80 bg-slate-950/88 font-mono text-amber-200 active:scale-95 [@media(max-height:520px)]:h-11 [@media(max-height:520px)]:w-11"><span className="text-[9.5px] font-black">{isBadminton ? "CLEAR" : "LOB"}</span></button>
-            <button type="button" style={{ touchAction: "manipulation" }} onPointerDown={(e) => { e.preventDefault(); fireShot("drop"); }} className="pointer-events-auto flex h-12 w-12 flex-col items-center justify-center rounded-full border-2 border-emerald-300/80 bg-slate-950/88 font-mono text-emerald-200 active:scale-95 [@media(max-height:520px)]:h-11 [@media(max-height:520px)]:w-11"><span className="text-[9.5px] font-black">{isBadminton ? "DROP" : "DINK"}</span></button>
-            <button type="button" style={{ touchAction: "manipulation" }} onPointerDown={(e) => { e.preventDefault(); fireShot("drive"); }} className="pointer-events-auto flex h-14 w-14 flex-col items-center justify-center rounded-full border-2 border-sky-300/85 bg-slate-950/88 font-mono text-sky-200 active:scale-95 [@media(max-height:520px)]:h-12 [@media(max-height:520px)]:w-12"><span className="text-[10px] font-black">DRIVE</span></button>
-            <button type="button" style={{ touchAction: "manipulation" }} onPointerDown={(e) => { e.preventDefault(); fireShot("smash"); }} className="pointer-events-auto flex h-15 w-15 flex-col items-center justify-center rounded-full border-2 border-rose-400 bg-rose-600/92 font-mono text-white active:scale-95 [@media(max-height:520px)]:h-13 [@media(max-height:520px)]:w-13"><Flame className="h-3.5 w-3.5" aria-hidden="true" /><span className="text-[9.5px] font-black leading-none">SMASH</span></button>
+          <div className="pointer-events-none absolute right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex items-end gap-2 select-none [@media(hover:hover)_and_(pointer:fine)]:hidden">
+            <div className="flex flex-col items-end gap-1.5">
+              <div className="flex items-center gap-1.5">
+                <button type="button" style={{ touchAction: "manipulation" }} onPointerDown={(e) => { e.preventDefault(); fireShot("lob"); }} className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full border-2 border-amber-300/80 bg-slate-950/88 font-mono text-[9.5px] font-black text-amber-200 shadow-lg active:scale-95 [@media(max-height:520px)]:h-11 [@media(max-height:520px)]:w-11">{isBadminton ? "CLEAR" : "LOB"}</button>
+                <button type="button" style={{ touchAction: "manipulation" }} onPointerDown={(e) => { e.preventDefault(); fireShot("drop"); }} className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full border-2 border-emerald-300/80 bg-slate-950/88 font-mono text-[9.5px] font-black text-emerald-200 shadow-lg active:scale-95 [@media(max-height:520px)]:h-11 [@media(max-height:520px)]:w-11">{isBadminton ? "DROP" : "DINK"}</button>
+              </div>
+              <button type="button" style={{ touchAction: "manipulation" }} onPointerDown={(e) => { e.preventDefault(); fireShot("drive"); }} className={cn("pointer-events-auto flex h-14 w-24 items-center justify-center rounded-2xl border-2 bg-slate-950/90 font-mono text-[11px] font-black shadow-lg active:scale-95 [@media(max-height:520px)]:h-12 [@media(max-height:520px)]:w-22", hud.inSweetSpot ? "border-emerald-300 text-emerald-200" : "border-sky-300/85 text-sky-200")}>DRIVE</button>
+            </div>
+            <button type="button" style={{ touchAction: "manipulation" }} onPointerDown={(e) => { e.preventDefault(); fireShot("smash"); }} className={cn("pointer-events-auto flex h-[110px] w-16 flex-col items-center justify-center gap-1 rounded-2xl border-2 font-mono text-white shadow-xl active:scale-95 [@media(max-height:520px)]:h-[96px] [@media(max-height:520px)]:w-14", hud.inSweetSpot ? "border-amber-300 bg-rose-500 shadow-[0_0_16px_rgba(244,63,94,0.6)]" : "border-rose-400 bg-rose-600/92")}>
+              <Flame className="h-4.5 w-4.5" aria-hidden="true" />
+              <span className="text-[10px] font-black leading-none">SMASH</span>
+            </button>
           </div>
         </>
       )}

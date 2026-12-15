@@ -290,6 +290,9 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
         if (ctx.selfAvatar.sittingAtDeskUserId || ctx.selfAvatar.sittingSpot) unseatOutdoorPlayer(ctx);
         cancelWalkTargets(ctx);
       }
+      if (!frame?.active && ctx.activeRacquetFrame?.active) {
+        ctx.selfAvatar.jumpY = 0;
+      }
       ctx.activeRacquetFrame = frame;
       ctx.outdoors.syncRacquetFrame(frame);
     },

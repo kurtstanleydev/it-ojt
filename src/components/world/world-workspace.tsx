@@ -16,6 +16,7 @@ import {
   useWorldSessionEffects,
 } from "@/components/world/use-world-session";
 import { WorldFloatingBottomHud, WorldFloatingTopHud } from "@/components/world/world-hud";
+import { countUnreadChatEntries } from "@/components/world/world-live-chatbox";
 import { WorldOfficeCanvas, type WorldCanvasHandle } from "@/components/world/world-office-canvas";
 import { WorldActiveModal, WorldViewportControls } from "@/components/world/world-overlays";
 import type { WorldMenuTab } from "@/components/world/world-roster-drawer";
@@ -76,6 +77,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [controlsEditorOpen, setControlsEditorOpen] = useState(false);
   const [menuTab, setMenuTab] = useState<WorldMenuTab>("map");
+  const [settingsSubTab, setSettingsSubTab] = useState<"graphics" | "display" | "controls" | "shortcuts">("graphics");
   const [hasUnreadActivity, setHasUnreadActivity] = useState(false);
   const [activePanel, setActivePanel] = useState<WorldActivePanel>(null);
   const [activeShop, setActiveShop] = useState<WorldShopInteriorInfo | null>(null);
@@ -93,6 +95,8 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const [fpsReadout, setFpsReadout] = useState<number | null>(null);
   const [playerPos, setPlayerPos] = useState(initialSpawn);
   const [activity, setActivity] = useState<WorldActivityEntry[]>([]);
+  const [mobileChatOpen, setMobileChatOpen] = useState(false);
+  const [mobileChatSeenId, setMobileChatSeenId] = useState<string | null>(null);
 
   const worldRootRef = useRef<HTMLDivElement | null>(null);
   const canvasHandleRef = useRef<WorldCanvasHandle | null>(null);
@@ -250,6 +254,8 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
     onFinishSpawn: handleFinishOnboardingSpawn,
   });
 
+  const handleMobileChatOpenChange = useCallback((open: boolean) => { setMobileChatOpen(open); setMobileChatSeenId(activity[0]?.id ?? null); }, [activity]);
+  const unreadMobileChat = mobileChatOpen ? 0 : countUnreadChatEntries(activity, mobileChatSeenId, currentUser.firstName);
   const isMontageActive = Boolean(motoMontage?.active);
   const isKartRacing = activeKartFrame !== null;
   const anyOverlayOpen = onboarding.open || drawerOpen || controlsEditorOpen || activePanel !== null || activeGymMinigame !== null || activeBoxing || activeBasketball || activeRacquet !== null || extras.kartPaused || isStoreBusy;
@@ -359,9 +365,14 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
 
       <WorldViewportControls
         nearby={nearby} playerPos={playerPos} avatarMarkers={extras.avatarMarkers} onlineChatMembers={extras.onlineChatMembers} isInShop={activeShop !== null}
-        drawerOpen={drawerOpen} menuTab={menuTab}
-        hideMobileControls={anyOverlayOpen || isMontageActive || isKartRacing || activeVehicle?.kind === "motorcycle"}
+        drawerOpen={drawerOpen} menuTab={menuTab} initialSettingsTab={settingsSubTab}
+        hideMobileControls={anyOverlayOpen || mobileChatOpen || isMontageActive || isKartRacing || activeVehicle?.kind === "motorcycle"}
         hideMiniMap={anyOverlayOpen || isMontageActive || isKartRacing}
+        hideCameraControls={activeVehicle?.kind === "motorcycle"}
+        chatInputRef={chatInputRef}
+        mobileChatOpen={mobileChatOpen && !anyOverlayOpen && !isMontageActive && !isKartRacing && activeVehicle?.kind !== "motorcycle"}
+        onMobileChatOpenChange={handleMobileChatOpenChange}
+        onOpenFullMap={handleOpenMapTab}
         activeGymMinigame={activeGymMinigame} activeBoxing={activeBoxing} activeBasketball={activeBasketball}
         activeRacquet={activeRacquet} activeKartFrame={activeKartFrame} kartPaused={extras.kartPaused}
         members={members} onlineUserIds={realtime.onlineUserIds}
@@ -388,8 +399,8 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onChangeStyle={actions.handleChangeStyle} onChangeRenderSettings={session.previewRenderSettings}
         onSaveRenderSettings={() => session.saveRenderSettings()} onRevertRenderSettings={session.revertRenderSettings}
         onChangeControlSettings={controls.saveControlSettings} onResetControlSettings={controls.resetControlSettings}
-        onOpenControlsEditor={() => { setDrawerOpen(false); setControlsEditorOpen(true); }}
-        onCloseControlsEditor={() => { setControlsEditorOpen(false); setMenuTab("prefs"); setDrawerOpen(true); }}
+        onOpenControlsEditor={() => { setSettingsSubTab("controls"); setDrawerOpen(false); setControlsEditorOpen(true); }}
+        onCloseControlsEditor={() => { setControlsEditorOpen(false); setSettingsSubTab("controls"); setMenuTab("prefs"); setDrawerOpen(true); }}
         onToggleFullView={viewport.toggleFullView} onToggleLandscapeView={viewport.toggleLandscapeView}
         onWalkToDesk={handleWalkToDesk} onWalkToZone={handleWalkToZone} onWalkToPoint={handleWalkToPoint}
         onOpenPanel={setActivePanel} onToggleFocusTimer={actions.handleToggleFocusTimer}
@@ -440,8 +451,10 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
       {!anyOverlayOpen && !isMontageActive && !isKartRacing && !(activeVehicle?.kind === "motorcycle" && (cameraMode === "first-person" || viewport.isCompactLandscape)) ? (
         <div className={activeVehicle?.kind === "motorcycle" ? "hidden [@media(hover:hover)_and_(pointer:fine)]:block" : undefined}>
           <WorldFloatingBottomHud
-            chatInputRef={chatInputRef} isSitting={isSitting}
-            onSendChat={actions.handleSendChat}
+            isSitting={isSitting}
+            mobileChatOpen={mobileChatOpen}
+            unreadChatCount={unreadMobileChat}
+            onToggleMobileChat={() => handleMobileChatOpenChange(!mobileChatOpen)}
             onEmote={actions.handleTriggerEmote} onToggleSit={handleToggleSit}
           />
         </div>

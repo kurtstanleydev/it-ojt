@@ -1,10 +1,11 @@
 "use client";
 
 import { AlertTriangle, Flag, Pause, RotateCcw, Trophy } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { MinigameMatchMenu } from "@/components/world/world-minigame-pause";
 import { BrakeRotorIcon, DriftSlideIcon, SteerChevronIcon, ThrottleChevronIcon } from "@/components/world/world-moto-pedal-icons";
 import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
+import { KARTING_SPLINE_WAYPOINTS } from "@/lib/world/outdoors/karting-track";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
 import { cn } from "@/lib/utils";
@@ -35,28 +36,38 @@ function fmtTime(sec: number): string {
 }
 
 export function WorldKartHud({
-  frame,
-  paused,
-  isCompactLandscape = false,
-  graphicsQuality = "balanced",
-  onSetPaused,
-  onRestart,
-  onExit,
-  onKartControl,
+  frame, paused, isCompactLandscape = false, graphicsQuality = "balanced",
+  onSetPaused, onRestart, onExit, onKartControl,
 }: WorldKartHudProps) {
   const uiFx = getWorldUiFxProfile(graphicsQuality);
+  const [autoGas, setAutoGas] = useState(false);
+  const autoGasRef = useRef(false);
   const [pressed, setPressed] = useState({ left: false, right: false, brake: false, drift: false, gas: false });
   const pressedRef = useRef({ left: false, right: false, brake: false, drift: false, gas: false });
 
+  const trackSvgPath = useMemo(() => {
+    const pts = KARTING_SPLINE_WAYPOINTS;
+    if (pts.length === 0) return "";
+    return `${pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.wx.toFixed(0)},${p.wy.toFixed(0)}`).join(" ")} Z`;
+  }, []);
+
   const emitControls = useCallback(() => {
     const p = pressedRef.current;
+    const throttle = p.brake ? 0 : (p.gas || autoGasRef.current ? 1 : 0);
     onKartControl({
       steer: (p.left ? 1 : 0) - (p.right ? 1 : 0),
-      throttle: p.gas ? 1 : 0,
+      throttle,
       brake: p.brake ? 1 : 0,
       drift: p.drift ? 1 : 0,
     });
   }, [onKartControl]);
+
+  const toggleAutoGas = useCallback(() => {
+    const next = !autoGasRef.current;
+    autoGasRef.current = next;
+    setAutoGas(next);
+    emitControls();
+  }, [emitControls]);
 
   const setKeyState = useCallback(
     (key: keyof typeof pressedRef.current, active: boolean) => {
@@ -68,7 +79,6 @@ export function WorldKartHud({
     [emitControls],
   );
 
-  // Release stuck touch controls on pause/unmount/blur & support Escape to pause!
   useEffect(() => {
     const clearAll = () => {
       pressedRef.current = { left: false, right: false, brake: false, drift: false, gas: false };
@@ -76,10 +86,7 @@ export function WorldKartHud({
       onKartControl({ throttle: 0, brake: 0, drift: 0, steer: 0 });
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onSetPaused(!paused);
-      }
+      if (e.key === "Escape") { e.preventDefault(); onSetPaused(!paused); }
     };
     window.addEventListener("blur", clearAll);
     window.addEventListener("keydown", onKeyDown);
@@ -97,10 +104,7 @@ export function WorldKartHud({
         try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
         setKeyState(key, true);
       },
-      onPointerUp: (e: PointerEvent<HTMLButtonElement>) => {
-        e.stopPropagation();
-        setKeyState(key, false);
-      },
+      onPointerUp: (e: PointerEvent<HTMLButtonElement>) => { e.stopPropagation(); setKeyState(key, false); },
       onPointerCancel: () => setKeyState(key, false),
       onLostPointerCapture: () => setKeyState(key, false),
     };
@@ -113,14 +117,17 @@ export function WorldKartHud({
   const showGo = frame.status === "racing" && frame.totalRaceSec < 0.85;
   const turboPct = frame.boostActive ? 100 : Math.round(frame.driftCharge * 100);
   const turboTone =
-    frame.boostActive || frame.turboStage === 2 ? "bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.75)]"
-      : frame.turboStage === 1 ? "bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.65)]" : "bg-zinc-400";
-  const wingCls = isCompactLandscape ? "h-[52px] w-[60px]" : "h-[58px] w-[66px]";
+    frame.turboStage === 3 || (frame.boostActive && frame.speedKph >= 114)
+      ? "bg-purple-400 shadow-[0_0_12px_rgba(192,132,252,0.85)]"
+      : frame.boostActive || frame.turboStage === 2
+        ? "bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.75)]"
+        : frame.turboStage === 1 ? "bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.65)]" : "bg-zinc-400";
+  const wingCls = isCompactLandscape ? "h-[54px] w-[64px]" : "h-[62px] w-[70px]";
   const placeLabel = frame.position === 1 ? "1ST PLACE" : frame.position === 2 ? "2ND PLACE" : "3RD PLACE";
 
   return (
     <div className="pointer-events-none absolute inset-0 z-30 select-none">
-      {/* Top Bar: POS, LAP, Tabular Timer + Best Lap, Pause */}
+      {/* Top Bar: POS, LAP, Timer + Pause */}
       <div className="pointer-events-auto absolute top-2.5 right-3 left-3 flex items-center justify-between gap-2">
         <div className={cn("flex items-center gap-2 rounded-xl border border-zinc-700/85 bg-zinc-950/90 px-2.5 py-1.5 text-zinc-100 shadow-lg", uiFx.backdropBlur && "backdrop-blur-xs")}>
           <span className={cn("rounded-lg border px-2 py-0.5 font-mono text-xs font-black tabular-nums", posTone)}>POS {frame.position}/3</span>
@@ -131,18 +138,43 @@ export function WorldKartHud({
             {frame.bestLapSec !== null ? <span className="hidden text-[10px] font-semibold text-emerald-300 sm:inline">BEST {fmtTime(frame.bestLapSec)}</span> : null}
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => onSetPaused(!paused)}
-          aria-label="Pause Go-Kart race"
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-700/85 bg-zinc-950/90 px-3 font-mono text-[11px] font-bold tracking-wider uppercase text-zinc-100 shadow-md hover:border-zinc-500 active:scale-95"
-        >
-          <Pause className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
-          <span className="hidden sm:inline">Pause</span>
-        </button>
+        <div className="flex items-center gap-1.5">
+          {/* Touch-only Auto-Gas toggle for comfortable one-thumb drift racing */}
+          <button
+            type="button"
+            onClick={toggleAutoGas}
+            aria-pressed={autoGas}
+            className={cn(
+              "inline-flex h-9 items-center rounded-xl border px-2.5 font-mono text-[10.5px] font-bold tracking-wider uppercase shadow-md active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hidden",
+              autoGas ? "border-emerald-400/80 bg-emerald-500/25 text-emerald-200" : "border-zinc-700/85 bg-zinc-950/90 text-zinc-300",
+            )}
+          >
+            Auto-Gas
+          </button>
+          <button
+            type="button"
+            onClick={() => onSetPaused(!paused)}
+            aria-label="Pause Go-Kart race"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-700/85 bg-zinc-950/90 px-3 font-mono text-[11px] font-bold tracking-wider uppercase text-zinc-100 shadow-md hover:border-zinc-500 active:scale-95"
+          >
+            <Pause className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+            <span className="hidden sm:inline">Pause</span>
+          </button>
+        </div>
       </div>
 
-      {/* Countdown / GO! & Wrong Way */}
+      {/* Live Mini-Circuit Track Radar (Top-Right Below Pause) */}
+      <div className="absolute top-14 right-3 hidden overflow-hidden rounded-xl border border-zinc-700/80 bg-zinc-950/82 p-1.5 shadow-lg sm:block">
+        <svg viewBox="-1760 1240 1060 1090" className="h-[78px] w-[78px]" aria-hidden="true">
+          <path d={trackSvgPath} fill="none" stroke="rgba(148,163,184,0.45)" strokeWidth="110" strokeLinejoin="round" />
+          <path d={trackSvgPath} fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="18" strokeLinejoin="round" />
+          <circle cx={frame.rivals[0].wx} cy={frame.rivals[0].wy} r="58" fill="#38BDF8" stroke="#0F172A" strokeWidth="18" />
+          <circle cx={frame.rivals[1].wx} cy={frame.rivals[1].wy} r="58" fill="#F59E0B" stroke="#0F172A" strokeWidth="18" />
+          <circle cx={frame.player.wx} cy={frame.player.wy} r="72" fill="#EF4444" stroke="#FFFFFF" strokeWidth="22" />
+        </svg>
+      </div>
+
+      {/* Countdown / GO! & Event Callouts (BOOST START / ULTRA TURBO / FINAL LAP / WRONG WAY) */}
       {!paused && (frame.status === "countdown" || showGo) ? (
         <div className="absolute inset-0 flex items-center justify-center">
           <div className={cn("rounded-2xl border bg-zinc-950/92 px-7 py-3 font-mono text-5xl font-black tabular-nums shadow-2xl", showGo ? "border-emerald-400/80 text-emerald-400" : "border-amber-400/75 text-amber-300")}>
@@ -151,12 +183,18 @@ export function WorldKartHud({
         </div>
       ) : null}
 
-      {!paused && frame.wrongWay ? (
+      {!paused && (frame.wrongWay || frame.eventBanner) ? (
         <div className="absolute top-28 left-1/2 -translate-x-1/2 sm:top-16">
-          <div className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/85 bg-rose-950/92 px-3.5 py-1.5 font-mono text-xs font-black tracking-[0.16em] text-rose-100 shadow-lg">
-            <AlertTriangle className="h-4 w-4 text-rose-400" aria-hidden="true" />
-            <span>WRONG WAY</span>
-          </div>
+          {frame.wrongWay ? (
+            <div className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/85 bg-rose-950/92 px-3.5 py-1.5 font-mono text-xs font-black tracking-[0.16em] text-rose-100 shadow-lg">
+              <AlertTriangle className="h-4 w-4 text-rose-400" aria-hidden="true" />
+              <span>WRONG WAY</span>
+            </div>
+          ) : (
+            <div className="inline-flex items-center rounded-xl border border-amber-400/80 bg-zinc-950/92 px-3.5 py-1 font-mono text-xs font-black tracking-[0.14em] text-amber-300 shadow-lg">
+              {frame.eventBanner}
+            </div>
+          )}
         </div>
       ) : null}
 
@@ -184,13 +222,13 @@ export function WorldKartHud({
         </div>
       ) : null}
 
-      {/* Gunmetal Speedometer + Turbo Charge Bar (top-docked on narrow portrait so zero pedal overlap; bottom-center on landscape & desktop!) */}
+      {/* Gunmetal Speedometer + 3-Stage Turbo Bar */}
       <div className={cn("absolute left-1/2 -translate-x-1/2 flex flex-col items-center gap-1", isCompactLandscape ? "bottom-2.5" : "top-14 sm:top-auto sm:bottom-3")}>
-        <div className="flex w-[156px] flex-col gap-1 rounded-2xl border border-zinc-700/85 bg-zinc-950/92 px-3 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_10px_22px_rgba(0,0,0,0.5)]">
+        <div className="flex w-[166px] flex-col gap-1 rounded-2xl border border-zinc-700/85 bg-zinc-950/92 px-3 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_10px_22px_rgba(0,0,0,0.5)]">
           <div className="flex items-baseline justify-between font-mono tabular-nums">
             <span className="text-2xl leading-none font-black text-white">{frame.speedKph}</span>
-            <span className={cn("text-[9.5px] font-black tracking-widest uppercase", frame.boostActive ? "text-amber-300" : frame.turboStage === 2 ? "text-amber-400" : frame.turboStage === 1 ? "text-sky-300" : "text-zinc-400")}>
-              {frame.boostActive ? "TURBO" : frame.isDrifting ? "DRIFT" : "KPH"}
+            <span className={cn("text-[9.5px] font-black tracking-widest uppercase", frame.turboStage === 3 ? "text-purple-300" : frame.boostActive || frame.turboStage === 2 ? "text-amber-300" : frame.turboStage === 1 || frame.drafting ? "text-sky-300" : "text-zinc-400")}>
+              {frame.boostActive ? "TURBO" : frame.turboStage === 3 ? "ULTRA" : frame.isDrifting ? "DRIFT" : frame.drafting ? "DRAFT" : "KPH"}
             </span>
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
@@ -198,7 +236,7 @@ export function WorldKartHud({
           </div>
         </div>
         <span className="hidden rounded-full border border-zinc-700/75 bg-zinc-950/85 px-2.5 py-0.5 font-mono text-[9.5px] font-semibold text-zinc-300 [@media(hover:hover)_and_(pointer:fine)]:inline-block">
-          WASD Drive · Space Drift · Esc Pause
+          WASD Drive · Space Hop-Drift · Esc Pause
         </span>
       </div>
 
@@ -216,7 +254,7 @@ export function WorldKartHud({
 
           <div className="pointer-events-auto flex items-end gap-2">
             <div className="flex flex-col items-center gap-1.5">
-              <button type="button" aria-label="Drift turbo" {...bindHold("drift")} className={cn("flex touch-none flex-col items-center justify-center gap-0.5 rounded-t-2xl rounded-b-xl border bg-zinc-950/90 font-mono text-[8.5px] font-black tracking-wider shadow-lg transition-transform duration-75", isCompactLandscape ? "h-[42px] w-[54px]" : "h-[46px] w-[62px]", pressed.drift ? "scale-[0.94] border-amber-400 bg-amber-500/28 text-amber-100" : "border-amber-500/55 text-amber-200")}>
+              <button type="button" aria-label="Hop drift turbo" {...bindHold("drift")} className={cn("flex touch-none flex-col items-center justify-center gap-0.5 rounded-t-2xl rounded-b-xl border bg-zinc-950/90 font-mono text-[8.5px] font-black tracking-wider shadow-lg transition-transform duration-75", isCompactLandscape ? "h-[46px] w-[58px]" : "h-[50px] w-[66px]", pressed.drift ? "scale-[0.94] border-amber-400 bg-amber-500/28 text-amber-100" : "border-amber-500/55 text-amber-200")}>
                 <DriftSlideIcon className="h-3.5 w-3.5 text-amber-400" />
                 <span className="leading-none">DRIFT</span>
               </button>
@@ -225,9 +263,9 @@ export function WorldKartHud({
                 <span className="leading-none">BRAKE</span>
               </button>
             </div>
-            <button type="button" aria-label="Throttle gas" {...bindHold("gas")} className={cn("flex touch-none flex-col items-center justify-between rounded-2xl border-2 bg-zinc-950/92 py-2.5 font-mono text-[9.5px] font-black tracking-wider shadow-lg transition-transform duration-75", isCompactLandscape ? "h-[100px] w-[52px]" : "h-[114px] w-[60px]", pressed.gas ? "scale-[0.96] border-emerald-400 bg-emerald-500/26 text-white" : "border-emerald-500/70 text-emerald-100")}>
+            <button type="button" aria-label="Throttle gas" {...bindHold("gas")} className={cn("flex touch-none flex-col items-center justify-between rounded-2xl border-2 bg-zinc-950/92 py-2.5 font-mono text-[9.5px] font-black tracking-wider shadow-lg transition-transform duration-75", isCompactLandscape ? "h-[104px] w-[54px]" : "h-[118px] w-[62px]", pressed.gas || autoGas ? "scale-[0.96] border-emerald-400 bg-emerald-500/26 text-white" : "border-emerald-500/70 text-emerald-100")}>
               <ThrottleChevronIcon className="h-6 w-5 text-emerald-400" />
-              <span className="leading-none">GAS</span>
+              <span className="leading-none">{autoGas ? "AUTO" : "GAS"}</span>
             </button>
           </div>
         </div>

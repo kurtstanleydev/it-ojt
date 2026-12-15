@@ -2,12 +2,14 @@
 
 import { ArrowUp, Minus, Plus, RotateCcw } from "lucide-react";
 import dynamic from "next/dynamic";
+import type { RefObject } from "react";
 import type { KartTouchControlPatch } from "@/components/world/world-kart-hud";
 import { WorldLiveChatbox } from "@/components/world/world-live-chatbox";
 import type { MinimapAvatarMarker } from "@/components/world/world-minimap-avatars";
 import { WorldMiniMap } from "@/components/world/world-minimap";
 import { WorldMobileControls } from "@/components/world/world-mobile-controls";
 import type { WorldMenuTab } from "@/components/world/world-roster-drawer";
+import type { WorldSettingsSubTab } from "@/components/world/world-menu-log-prefs-tabs";
 import { isMaleAvatarStyle } from "@/lib/world/avatar/avatar-pickleball-glam";
 import type { FullCourtLiveFrame } from "@/lib/world/basketball/fullcourt-types";
 import type {
@@ -107,8 +109,14 @@ interface WorldViewportControlsProps {
   isInShop: boolean;
   drawerOpen: boolean;
   menuTab: WorldMenuTab;
+  initialSettingsTab?: WorldSettingsSubTab;
   hideMobileControls: boolean;
   hideMiniMap?: boolean;
+  hideCameraControls?: boolean;
+  chatInputRef?: RefObject<HTMLInputElement | null>;
+  mobileChatOpen?: boolean;
+  onMobileChatOpenChange?: (open: boolean) => void;
+  onOpenFullMap?: () => void;
   activeGymMinigame: GymMinigameId | null;
   activeBoxing: boolean;
   activeBasketball: boolean;
@@ -197,7 +205,9 @@ interface WorldViewportControlsProps {
 
 export function WorldViewportControls({
   nearby, playerPos, avatarMarkers, onlineChatMembers, isInShop, drawerOpen, menuTab,
-  hideMobileControls, hideMiniMap, activeGymMinigame, activeBoxing, activeBasketball,
+  initialSettingsTab = "graphics",
+  hideMobileControls, hideMiniMap, hideCameraControls = false, chatInputRef, mobileChatOpen = false,
+  onMobileChatOpenChange, onOpenFullMap, activeGymMinigame, activeBoxing, activeBasketball,
   activeRacquet = null, activeKartFrame = null, kartPaused = false,
   members, onlineUserIds, currentUserId, currentUserName, sendWorldEvent, subscribeWorldEvent,
   isAdmin, unreadNotificationsCount, pendingReviewCount, hasUnreadActivity, clockText,
@@ -220,54 +230,45 @@ export function WorldViewportControls({
   const hideMap = isInShop || Boolean(isCompactLandscape) || Boolean(hideMiniMap ?? hideMobileControls);
   return (
     <>
-      {!isCompactLandscape && (!hideChat || !hideMap) ? (
-        <div className="pointer-events-none absolute bottom-12 left-3 z-20 hidden flex-col items-start gap-2 md:flex">
-          {onSendChat && !hideChat ? (
-            <div className="pointer-events-auto">
-              <WorldLiveChatbox
-                activity={activity}
-                onlineMembers={onlineChatMembers ?? []}
-                currentUserName={currentUserName}
-                variant="desktop"
-                isCompactLandscape={isCompactLandscape}
-                onSendChat={onSendChat}
-                onWalkToMember={onWalkToMember}
-              />
-            </div>
-          ) : null}
-          {!hideMap ? (
-            <div className="pointer-events-auto">
-              <WorldMiniMap
-                playerPos={playerPos}
-                avatarMarkers={avatarMarkers}
-                hidden={false}
-                inline
-                onWalkToPoint={onWalkToPoint}
-              />
-            </div>
-          ) : null}
+      {/* Top-Right Architectural Radar Mini-Map (Cleanly Separated From Chat & Vehicle HUD) */}
+      {!hideMap ? (
+        <div className="pointer-events-auto absolute top-[50px] right-3 z-20 hidden md:block">
+          <WorldMiniMap
+            playerPos={playerPos}
+            avatarMarkers={avatarMarkers}
+            hidden={false}
+            graphicsQuality={renderSettings.quality}
+            onWalkToPoint={onWalkToPoint}
+            onOpenFullMap={onOpenFullMap}
+          />
         </div>
       ) : null}
 
+      {/* Unified Bottom-Left Ambient Live Chat (Desktop) + Controlled Mobile Sheet */}
       {onSendChat && !hideChat ? (
         <WorldLiveChatbox
           activity={activity}
           onlineMembers={onlineChatMembers ?? []}
           currentUserName={currentUserName}
-          variant="mobile"
+          chatInputRef={chatInputRef}
+          graphicsQuality={renderSettings.quality}
           isCompactLandscape={isCompactLandscape}
+          mobileOpen={mobileChatOpen}
+          onMobileOpenChange={onMobileChatOpenChange}
           onSendChat={onSendChat}
           onWalkToMember={onWalkToMember}
         />
       ) : null}
 
-      {!inMinigame && !isCompactLandscape && !hideMiniMap ? (
-        <div className="absolute bottom-3 left-3 z-20 hidden items-center gap-0.5 rounded-full border border-border/90 bg-surface/95 p-0.5 shadow-[var(--shadow-popover)] [@media(hover:hover)_and_(pointer:fine)]:flex">
+      {/* Bottom-Right Quiet Camera Utility Pill (Yields to Motorcycle HUD When Riding) */}
+      {!inMinigame && !isCompactLandscape && !hideMiniMap && !hideCameraControls ? (
+        <div className="absolute right-3 bottom-3 z-20 hidden items-center gap-0.5 rounded-full border border-border/85 bg-surface/92 p-0.5 shadow-[var(--shadow-popover)] [@media(hover:hover)_and_(pointer:fine)]:flex">
           <button
             type="button"
             onClick={() => onZoom(-4.5)}
             aria-label="Zoom in"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-subtle hover:text-foreground"
+            title="Zoom in"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
@@ -275,7 +276,8 @@ export function WorldViewportControls({
             type="button"
             onClick={() => onZoom(4.5)}
             aria-label="Zoom out"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-subtle hover:text-foreground"
+            title="Zoom out"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground"
           >
             <Minus className="h-3.5 w-3.5" />
           </button>
@@ -284,7 +286,7 @@ export function WorldViewportControls({
             onClick={onResetCamera}
             aria-label="Reset camera"
             title="Reset camera"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-subtle hover:text-foreground"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground"
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
@@ -293,7 +295,7 @@ export function WorldViewportControls({
             onClick={onJump}
             aria-label="Hop (Space)"
             title="Hop (Space)"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-primary hover:bg-subtle"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-primary transition-colors hover:bg-subtle"
           >
             <ArrowUp className="h-3.5 w-3.5" />
           </button>
@@ -400,6 +402,7 @@ export function WorldViewportControls({
       {drawerOpen ? (
         <WorldRosterDrawer
           activeTab={menuTab}
+          initialSettingsTab={initialSettingsTab}
           onChangeTab={onChangeMenuTab}
           playerPos={playerPos}
           avatarMarkers={avatarMarkers}

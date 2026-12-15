@@ -60,7 +60,7 @@ export function buildInstancedFoliage(
     // Outer park grove clusters (West Sunset Meadow & East Coastal Overlook)
     { x: -74.0, z: -34.0, scale: 1.12, fruit: true },
     { x: 74.0, z: -34.0, scale: 1.14, fruit: false },
-    { x: 74.0, z: 42.0, scale: 1.1, fruit: true },
+    { x: 82.0, z: 42.0, scale: 1.1, fruit: true },
   ];
 
   const barkTex = sharedBarkTex ?? createBarkTexture(three, anisotropy);

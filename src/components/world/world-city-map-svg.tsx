@@ -29,7 +29,7 @@ import {
   WORLD_MIN_Y,
   WORLD_WIDTH,
 } from "@/lib/world/layout";
-import { KARTING_TRACK_POS } from "@/lib/world/outdoors/karting-track";
+import { KARTING_SPLINE_WAYPOINTS, KARTING_TRACK_POS } from "@/lib/world/outdoors/karting-track";
 import {
   BADMINTON_COURT_POS,
   PICKLEBALL_COURT_POS,
@@ -43,6 +43,8 @@ interface WorldCityMapSvgProps {
   detailed?: boolean;
   className?: string;
 }
+
+const KART_MAP_PATH = `${KARTING_SPLINE_WAYPOINTS.map((p, i) => `${i === 0 ? "M" : "L"}${p.wx.toFixed(0)},${p.wy.toFixed(0)}`).join(" ")} Z`;
 
 export function WorldCityMapSvg({
   playerPos,
@@ -75,70 +77,109 @@ export function WorldCityMapSvg({
       onClick={handleClick}
       aria-label="Interactive OJT City map. Click anywhere to walk there."
       className={cn(
-        "block w-full cursor-crosshair bg-sky-500/15 select-none",
+        "block w-full cursor-crosshair bg-[#E4EDF2] select-none dark:bg-[#10161D]",
         className,
       )}
     >
-      {/* Expanded 210m x 145m Island Grass Footprint */}
+      {/* Muted Architectural Island Landmass */}
       <rect
-        x={WORLD_MIN_X + 90}
-        y={WORLD_MIN_Y + 90}
-        width={WORLD_WIDTH - 180}
-        height={WORLD_HEIGHT - 180}
-        rx="160"
-        className="fill-emerald-600/25 stroke-emerald-700/40"
-        strokeWidth="44"
+        x={WORLD_MIN_X + 110}
+        y={WORLD_MIN_Y + 110}
+        width={WORLD_WIDTH - 220}
+        height={WORLD_HEIGHT - 220}
+        rx="180"
+        className="fill-[#ECF1EC] stroke-[#CFD9D2] dark:fill-[#171E1C] dark:stroke-[#24302C]"
+        strokeWidth="36"
       />
 
-      {/* Wide Outer Coastal Expressway Loop (7.5m) + Feeder Connectors (6.5m) */}
-      <rect x={ex.westLeft} y={ex.northTop} width={ex.eastRight - ex.westLeft} height={expressW} rx="28" className="fill-slate-700/82" />
-      <rect x={ex.westLeft} y={ex.southTop} width={ex.eastRight - ex.westLeft} height={expressW} rx="28" className="fill-slate-700/82" />
-      <rect x={ex.westLeft} y={ex.northBottom} width={expressW} height={ex.southTop - ex.northBottom} className="fill-slate-700/82" />
-      <rect x={ex.eastLeft} y={ex.northBottom} width={expressW} height={ex.southTop - ex.northBottom} className="fill-slate-700/82" />
-      <rect x={ex.westRight} y={rl.northRingTop} width={ex.eastLeft - ex.westRight} height={blvdW} className="fill-slate-700/78" />
-      <rect x={ex.westRight} y={rl.southRingTop} width={ex.eastLeft - ex.westRight} height={blvdW} className="fill-slate-700/78" />
-      <rect x={ex.nwLinkLeft} y={ex.northBottom} width={ex.nwLinkRight - ex.nwLinkLeft} height={rl.northRingTop - ex.northBottom} className="fill-slate-700/78" />
-      <rect x={ex.neLinkLeft} y={ex.northBottom} width={ex.neLinkRight - ex.neLinkLeft} height={rl.northRingTop - ex.northBottom} className="fill-slate-700/78" />
-      <rect x={ex.southBridgeLeft} y={rl.southRingBottom} width={ex.southBridgeRight - ex.southBridgeLeft} height={ex.southTop - rl.southRingBottom} className="fill-slate-700/78" />
+      {/* Quiet Park / Coastal Meadow Tints */}
+      <rect
+        x={BIKER_TAMBAYAN_POS.x - 310}
+        y={BIKER_TAMBAYAN_POS.y - 240}
+        width="620"
+        height="480"
+        rx="56"
+        className="fill-[#DCE7DD] dark:fill-[#1D2923]"
+      />
 
-      {/* Downtown Boulevards (6.5m) & Inner Cross-Avenues (5.5m) */}
-      <rect x={rl.westPerimLeft} y={rl.northRingBottom} width={blvdW} height={rl.southRingTop - rl.northRingBottom} className="fill-slate-700/78" />
-      <rect x={rl.eastPerimLeft} y={rl.northRingBottom} width={blvdW} height={rl.southRingTop - rl.northRingBottom} className="fill-slate-700/78" />
-      <rect x={rl.westInnerLeft} y={rl.northRingBottom} width={innerW} height={rl.southRingTop - rl.northRingBottom} className="fill-slate-700/74" />
-      <rect x={rl.eastInnerLeft} y={rl.northRingBottom} width={innerW} height={rl.southRingTop - rl.northRingBottom} className="fill-slate-700/74" />
+      {/* Road Network (Outer Coastal Loop + Downtown Boulevards + Inner Avenues) */}
+      <g className="fill-[#D5DCE3] dark:fill-[#262C34]">
+        <rect x={ex.westLeft} y={ex.northTop} width={ex.eastRight - ex.westLeft} height={expressW} rx="24" />
+        <rect x={ex.westLeft} y={ex.southTop} width={ex.eastRight - ex.westLeft} height={expressW} rx="24" />
+        <rect x={ex.westLeft} y={ex.northBottom} width={expressW} height={ex.southTop - ex.northBottom} />
+        <rect x={ex.eastLeft} y={ex.northBottom} width={expressW} height={ex.southTop - ex.northBottom} />
+        <rect x={ex.westRight} y={rl.northRingTop} width={ex.eastLeft - ex.westRight} height={blvdW} />
+        <rect x={ex.westRight} y={rl.southRingTop} width={ex.eastLeft - ex.westRight} height={blvdW} />
+        <rect x={ex.nwLinkLeft} y={ex.northBottom} width={ex.nwLinkRight - ex.nwLinkLeft} height={rl.northRingTop - ex.northBottom} />
+        <rect x={ex.neLinkLeft} y={ex.northBottom} width={ex.neLinkRight - ex.neLinkLeft} height={rl.northRingTop - ex.northBottom} />
+        <rect x={ex.southBridgeLeft} y={rl.southRingBottom} width={ex.southBridgeRight - ex.southBridgeLeft} height={ex.southTop - rl.southRingBottom} />
+        <rect x={rl.westPerimLeft} y={rl.northRingBottom} width={blvdW} height={rl.southRingTop - rl.northRingBottom} />
+        <rect x={rl.eastPerimLeft} y={rl.northRingBottom} width={blvdW} height={rl.southRingTop - rl.northRingBottom} />
+        <rect x={rl.westInnerLeft} y={rl.northRingBottom} width={innerW} height={rl.southRingTop - rl.northRingBottom} />
+        <rect x={rl.eastInnerLeft} y={rl.northRingBottom} width={innerW} height={rl.southRingTop - rl.northRingBottom} />
+      </g>
 
-      {/* Yellow Expressway & Boulevard Centerlines */}
-      <line x1={ex.westCenter} y1={ex.northCenter} x2={ex.eastCenter} y2={ex.northCenter} className="stroke-amber-400/80" strokeWidth="26" strokeDasharray="120 80" />
-      <line x1={ex.westCenter} y1={ex.southCenter} x2={ex.eastCenter} y2={ex.southCenter} className="stroke-amber-400/80" strokeWidth="26" strokeDasharray="120 80" />
-      <line x1={rl.westPerimCenter} y1={rl.northRingCenter} x2={rl.eastPerimCenter} y2={rl.northRingCenter} className="stroke-amber-300/70" strokeWidth="20" />
-      <line x1={rl.westPerimCenter} y1={rl.southRingCenter} x2={rl.eastPerimCenter} y2={rl.southRingCenter} className="stroke-amber-300/70" strokeWidth="20" />
+      {/* Hairline Road Centerlines */}
+      <g className="stroke-white/65 dark:stroke-white/12" strokeWidth="14">
+        <line x1={ex.westCenter} y1={ex.northCenter} x2={ex.eastCenter} y2={ex.northCenter} />
+        <line x1={ex.westCenter} y1={ex.southCenter} x2={ex.eastCenter} y2={ex.southCenter} />
+        <line x1={rl.westPerimCenter} y1={rl.northRingCenter} x2={rl.eastPerimCenter} y2={rl.northRingCenter} />
+        <line x1={rl.westPerimCenter} y1={rl.southRingCenter} x2={rl.eastPerimCenter} y2={rl.southRingCenter} />
+      </g>
 
-      {/* Outer Expansion Landmarks */}
-      <rect x={PETRO_STATION_POS.x - 280} y={PETRO_STATION_POS.y - 160} width="560" height="320" rx="38" className="fill-blue-700/85" />
-      <text x={PETRO_STATION_POS.x} y={PETRO_STATION_POS.y + 42} textAnchor="middle" className="fill-amber-300 font-mono text-[145px] font-bold">PETRO</text>
+      {/* Outer Circuit & Widened Sports Footprints (1:1 Matched to 3D Arenas!) */}
+      <path
+        d={KART_MAP_PATH}
+        fill="none"
+        className="stroke-[#B7C2CE] dark:stroke-[#2F3744]"
+        strokeWidth="260"
+        strokeLinejoin="round"
+      />
+      <path
+        d={KART_MAP_PATH}
+        fill="none"
+        className="stroke-white/55 dark:stroke-white/12"
+        strokeWidth="18"
+        strokeLinejoin="round"
+      />
 
-      <rect x={BIKER_TAMBAYAN_POS.x - 310} y={BIKER_TAMBAYAN_POS.y - 240} width="620" height="480" rx="44" className="fill-emerald-700/78" />
-      <text x={BIKER_TAMBAYAN_POS.x} y={BIKER_TAMBAYAN_POS.y + 48} textAnchor="middle" className="fill-amber-200 font-mono text-[130px] font-bold">TAMBAYAN</text>
+      <rect
+        x={BADMINTON_COURT_POS.x - 328}
+        y={BADMINTON_COURT_POS.y - 460}
+        width="656"
+        height="920"
+        rx="44"
+        className="fill-[#79B491] stroke-white/75 dark:fill-[#26533D] dark:stroke-white/25"
+        strokeWidth="22"
+      />
+      <rect
+        x={PICKLEBALL_COURT_POS.x - 328}
+        y={PICKLEBALL_COURT_POS.y - 392}
+        width="656"
+        height="784"
+        rx="44"
+        className="fill-[#7FAAD0] stroke-white/75 dark:fill-[#294A68] dark:stroke-white/25"
+        strokeWidth="22"
+      />
+      <rect
+        x={PETRO_STATION_POS.x - 270}
+        y={PETRO_STATION_POS.y - 150}
+        width="540"
+        height="300"
+        rx="36"
+        className="fill-[#D6DFEB] stroke-[#9EB4CE] dark:fill-[#252D3A] dark:stroke-[#3B495E]"
+        strokeWidth="20"
+      />
 
-      {/* West Meadow Karting Circuit, NW Badminton Court & SE Pickleball Club */}
-      <rect x={KARTING_TRACK_POS.x - 460} y={KARTING_TRACK_POS.y - 380} width="920" height="760" rx="90" className="fill-slate-800/85 stroke-red-500/85" strokeWidth="34" />
-      <text x={KARTING_TRACK_POS.x} y={KARTING_TRACK_POS.y + 52} textAnchor="middle" className="fill-amber-300 font-mono text-[145px] font-bold">KARTING</text>
-
-      <rect x={BADMINTON_COURT_POS.x - 210} y={BADMINTON_COURT_POS.y - 310} width="420" height="620" rx="34" className="fill-emerald-600/85 stroke-white/80" strokeWidth="22" />
-      <text x={BADMINTON_COURT_POS.x} y={BADMINTON_COURT_POS.y + 42} textAnchor="middle" className="fill-white font-mono text-[105px] font-bold">BADMIN</text>
-
-      <rect x={PICKLEBALL_COURT_POS.x - 205} y={PICKLEBALL_COURT_POS.y - 280} width="410" height="560" rx="34" className="fill-sky-600/85 stroke-pink-400/90" strokeWidth="24" />
-      <text x={PICKLEBALL_COURT_POS.x} y={PICKLEBALL_COURT_POS.y + 42} textAnchor="middle" className="fill-pink-100 font-mono text-[102px] font-bold">PICKLE</text>
-
-      {/* OJT Studio Cottage + Playroom Wing */}
+      {/* OJT Studio + Playroom Wing */}
       <rect
         x={OFFICE_LEFT}
         y={OFFICE_TOP}
         width={OFFICE_RIGHT - OFFICE_LEFT}
         height={OFFICE_BOTTOM - OFFICE_TOP}
-        rx="34"
-        className="fill-surface stroke-border"
-        strokeWidth="34"
+        rx="36"
+        className="fill-white stroke-[#CBD5E1] dark:fill-[#22242A] dark:stroke-[#3A3E48]"
+        strokeWidth="28"
       />
       <rect
         x={PLAYROOM_LEFT}
@@ -146,33 +187,37 @@ export function WorldCityMapSvg({
         width={PLAYROOM_RIGHT - PLAYROOM_LEFT}
         height={PLAYROOM_BOTTOM - PLAYROOM_TOP}
         rx="28"
-        className="fill-violet-500/25 stroke-violet-500/60"
-        strokeWidth="26"
+        className="fill-[#ECEBF7] stroke-[#C7C4E6] dark:fill-[#28273A] dark:stroke-[#454363]"
+        strokeWidth="22"
       />
-      <text x={TOWN_CENTER_X} y="448" textAnchor="middle" className="fill-foreground font-mono text-[155px] font-bold">
-        STUDIO
-      </text>
 
-      {/* Four Flagship Town Shops */}
-      <rect x={gym.x - 165} y={gym.y - 128} width="330" height="256" rx="30" className="fill-amber-500/85" />
-      <rect x={sev.x - 165} y={sev.y - 128} width="330" height="256" rx="30" className="fill-orange-500/85" />
-      <rect x={jab.x - 170} y={jab.y - 134} width="340" height="268" rx="30" className="fill-red-600/85" />
-      <rect x={sb.x - 170} y={sb.y - 134} width="340" height="268" rx="30" className="fill-emerald-700/85" />
+      {/* Four Town Shops — Muted Tonal Footprints */}
+      <rect x={gym.x - 165} y={gym.y - 128} width="330" height="256" rx="30" className="fill-[#E5C58A] stroke-[#C9A25B] dark:fill-[#4C3F28] dark:stroke-[#78613A]" strokeWidth="18" />
+      <rect x={sev.x - 165} y={sev.y - 128} width="330" height="256" rx="30" className="fill-[#E7B596] stroke-[#C98F6A] dark:fill-[#4D3427] dark:stroke-[#7A513C]" strokeWidth="18" />
+      <rect x={jab.x - 170} y={jab.y - 134} width="340" height="268" rx="30" className="fill-[#E5A4A4] stroke-[#C77979] dark:fill-[#4F292B] dark:stroke-[#7E4043]" strokeWidth="18" />
+      <rect x={sb.x - 170} y={sb.y - 134} width="340" height="268" rx="30" className="fill-[#9DC7B1] stroke-[#6FA189] dark:fill-[#224234] dark:stroke-[#386B55]" strokeWidth="18" />
 
       {/* Bayan Terminal, Full-Court Basketball, Wishing Pond & Campfire */}
-      <rect x={JEEPNEY_TERMINAL_POS.x - 185} y="1320" width="370" height="860" rx="30" className="fill-blue-600/75" />
-      <rect x={BASKETBALL_COURT_POS.x - 172} y={BASKETBALL_COURT_POS.y - 180} width="344" height="480" rx="30" className="fill-amber-700/78" />
-      <circle cx={WISHING_POND_POS.x} cy={WISHING_POND_POS.y} r="96" className="fill-sky-500/88" />
-      <circle cx={CAMPFIRE_POS.x} cy={CAMPFIRE_POS.y} r="72" className="fill-orange-500/90" />
+      <rect x={JEEPNEY_TERMINAL_POS.x - 185} y="1320" width="370" height="860" rx="30" className="fill-[#B7CBE0] stroke-[#8FAAC7] dark:fill-[#243447] dark:stroke-[#3A526E]" strokeWidth="18" />
+      <rect x={BASKETBALL_COURT_POS.x - 172} y={BASKETBALL_COURT_POS.y - 180} width="344" height="480" rx="30" className="fill-[#D6B08E] stroke-[#B78962] dark:fill-[#493626] dark:stroke-[#73543A]" strokeWidth="18" />
+      <circle cx={WISHING_POND_POS.x} cy={WISHING_POND_POS.y} r="94" className="fill-[#8AC2DC] stroke-white/75 dark:fill-[#2B5D75] dark:stroke-white/25" strokeWidth="18" />
+      <circle cx={CAMPFIRE_POS.x} cy={CAMPFIRE_POS.y} r="68" className="fill-[#DF9E74] dark:fill-[#7A4B2E]" />
 
+      {/* Architectural Labels — Detailed Explore Map Only (Zero Text Soup on Compact Mini-Map) */}
       {detailed ? (
-        <g className="pointer-events-none font-mono font-bold">
-          <text x={gym.x} y={gym.y + 42} textAnchor="middle" className="fill-white text-[115px]">GYM</text>
-          <text x={sev.x} y={sev.y + 42} textAnchor="middle" className="fill-white text-[105px]">7-EV</text>
-          <text x={jab.x} y={jab.y + 44} textAnchor="middle" className="fill-white text-[115px]">JABILI</text>
-          <text x={sb.x} y={sb.y + 44} textAnchor="middle" className="fill-white text-[98px]">STARSBAK</text>
-          <text x={JEEPNEY_TERMINAL_POS.x} y="1780" textAnchor="middle" className="fill-white text-[95px]">BAYAN</text>
-          <text x={BASKETBALL_COURT_POS.x} y={BASKETBALL_COURT_POS.y + 92} textAnchor="middle" className="fill-white text-[95px]">COURT</text>
+        <g className="pointer-events-none font-sans font-semibold tracking-wide fill-slate-700/90 dark:fill-zinc-200/90">
+          <text x={TOWN_CENTER_X} y="446" textAnchor="middle" fontSize="148">STUDIO</text>
+          <text x={PETRO_STATION_POS.x} y={PETRO_STATION_POS.y + 40} textAnchor="middle" fontSize="118">PETRO</text>
+          <text x={BIKER_TAMBAYAN_POS.x} y={BIKER_TAMBAYAN_POS.y + 42} textAnchor="middle" fontSize="108">TAMBAYAN</text>
+          <text x={KARTING_TRACK_POS.x} y={KARTING_TRACK_POS.y + 42} textAnchor="middle" fontSize="118">KARTING</text>
+          <text x={BADMINTON_COURT_POS.x} y={BADMINTON_COURT_POS.y + 34} textAnchor="middle" fontSize="86" className="fill-white">BADMINTON</text>
+          <text x={PICKLEBALL_COURT_POS.x} y={PICKLEBALL_COURT_POS.y + 34} textAnchor="middle" fontSize="84" className="fill-white">PICKLEBALL</text>
+          <text x={gym.x} y={gym.y + 36} textAnchor="middle" fontSize="102">GYM</text>
+          <text x={sev.x} y={sev.y + 36} textAnchor="middle" fontSize="96">7-EV</text>
+          <text x={jab.x} y={jab.y + 38} textAnchor="middle" fontSize="100">JABILI</text>
+          <text x={sb.x} y={sb.y + 36} textAnchor="middle" fontSize="86">STARSBAK</text>
+          <text x={JEEPNEY_TERMINAL_POS.x} y="1780" textAnchor="middle" fontSize="92">BAYAN</text>
+          <text x={BASKETBALL_COURT_POS.x} y={BASKETBALL_COURT_POS.y + 88} textAnchor="middle" fontSize="92">COURT</text>
         </g>
       ) : null}
 

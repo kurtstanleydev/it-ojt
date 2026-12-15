@@ -1,15 +1,6 @@
 "use client";
 
-import {
-  Check,
-  Gamepad2,
-  Hand,
-  Lock,
-  Move,
-  RotateCcw,
-  SlidersHorizontal,
-  Unlock,
-} from "lucide-react";
+import { Check, Move, RotateCcw } from "lucide-react";
 import {
   hasCustomControlOffsets,
   type WorldControlSettings,
@@ -30,26 +21,6 @@ const OPACITY_PRESETS = [
   { val: 0.92, label: "92%" },
   { val: 1, label: "100%" },
 ] as const;
-
-const FOOT_KEYBINDS: ReadonlyArray<{ keys: string; label: string }> = [
-  { keys: "WASD", label: "Walk" },
-  { keys: "Shift", label: "Sprint" },
-  { keys: "Space", label: "Jump" },
-  { keys: "E", label: "Interact" },
-  { keys: "V / F", label: "1st Person / Full" },
-  { keys: "/ / M", label: "Chat / Menu" },
-];
-
-const MOTO_KEYBINDS: ReadonlyArray<{ keys: string; label: string }> = [
-  { keys: "W / ↑", label: "Gas (Throttle)" },
-  { keys: "S / ↓", label: "Brake (ABS Stop)" },
-  { keys: "Space", label: "Drift Handbrake" },
-  { keys: "N / R", label: "Neutral / Reverse" },
-  { keys: "Q / E", label: "Shift Gear / Y-Shift" },
-  { keys: "Z / C / L", label: "Signals / High Beam" },
-  { keys: "X / H", label: "Ride Mode / Horn" },
-  { keys: "F", label: "Park Motorcycle" },
-];
 
 interface WorldMenuControlsSectionProps {
   controlSettings: WorldControlSettings;
@@ -73,262 +44,217 @@ export function WorldMenuControlsSection({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-      {/* Left Column: Touch, Analog Stick & Layout Customization */}
-      <div className="space-y-3.5">
-        <div className="flex items-center justify-between px-0.5">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Analog Stick &amp; Touch HUD
+    <div className="max-w-xl divide-y divide-border/70">
+      {/* Row 1: Analog Stick Behavior */}
+      <div className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-1">
+        <div className="min-w-0">
+          <p className="text-[13px] font-medium text-foreground">Analog stick</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {controlSettings.analogLocked
+              ? "Fixed in place on screen."
+              : "Centers wherever your thumb touches."}
           </p>
+        </div>
+        <div
+          role="group"
+          aria-label="Analog stick mode"
+          className="grid w-full grid-cols-2 gap-1 rounded-lg bg-subtle/85 p-1 sm:w-[192px]"
+        >
+          {[
+            { locked: true, label: "Locked" },
+            { locked: false, label: "Floating" },
+          ].map((opt) => {
+            const active = controlSettings.analogLocked === opt.locked;
+            return (
+              <button
+                key={opt.label}
+                type="button"
+                aria-pressed={active}
+                onClick={() => patch({ analogLocked: opt.locked })}
+                className={cn(
+                  "h-9 rounded-md text-xs transition-[transform,color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] sm:h-7",
+                  active
+                    ? "seg-active font-semibold text-foreground"
+                    : "font-medium text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+                )}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Row 2: Motorcycle Steering */}
+      <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+        <p className="text-[13px] font-medium text-foreground">
+          Motorcycle steering
+        </p>
+        <div
+          role="group"
+          aria-label="Motorcycle steering style"
+          className="grid w-full grid-cols-2 gap-1 rounded-lg bg-subtle/85 p-1 sm:w-[192px]"
+        >
+          {(["buttons", "analog"] as const).map((mode: WorldMotoSteerMode) => {
+            const active = controlSettings.motoSteerMode === mode;
+            return (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={active}
+                onClick={() => patch({ motoSteerMode: mode })}
+                className={cn(
+                  "h-9 rounded-md text-xs transition-[transform,color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] sm:h-7",
+                  active
+                    ? "seg-active font-semibold text-foreground"
+                    : "font-medium text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+                )}
+              >
+                {mode === "buttons" ? "Arrows" : "Analog"}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Row 3: Handedness */}
+      <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+        <p className="text-[13px] font-medium text-foreground">Handedness</p>
+        <div
+          role="group"
+          aria-label="Control handedness"
+          className="grid w-full grid-cols-2 gap-1 rounded-lg bg-subtle/85 p-1 sm:w-[192px]"
+        >
+          {[
+            { val: false, label: "Standard" },
+            { val: true, label: "Left-handed" },
+          ].map((opt) => {
+            const active = controlSettings.leftHanded === opt.val;
+            return (
+              <button
+                key={opt.label}
+                type="button"
+                aria-pressed={active}
+                onClick={() => patch({ leftHanded: opt.val })}
+                className={cn(
+                  "h-9 rounded-md text-xs transition-[transform,color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] sm:h-7",
+                  active
+                    ? "seg-active font-semibold text-foreground"
+                    : "font-medium text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+                )}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Row 4: Button Size */}
+      <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+        <p className="text-[13px] font-medium text-foreground">Button size</p>
+        <div
+          role="group"
+          aria-label="Touch button size"
+          className="grid w-full grid-cols-4 gap-0.5 rounded-lg bg-subtle/85 p-1 sm:w-[228px]"
+        >
+          {SCALE_PRESETS.map((p) => {
+            const active = Math.abs(controlSettings.buttonScale - p.val) < 0.03;
+            return (
+              <button
+                key={p.label}
+                type="button"
+                aria-pressed={active}
+                onClick={() => patch({ buttonScale: p.val })}
+                className={cn(
+                  "h-9 rounded-md font-mono text-[10.5px] tabular-nums transition-[transform,color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] sm:h-7",
+                  active
+                    ? "seg-active font-semibold text-foreground"
+                    : "font-medium text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+                )}
+              >
+                {p.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Row 5: HUD Opacity */}
+      <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+        <p className="text-[13px] font-medium text-foreground">Opacity</p>
+        <div
+          role="group"
+          aria-label="Touch HUD opacity"
+          className="grid w-full grid-cols-4 gap-0.5 rounded-lg bg-subtle/85 p-1 sm:w-[228px]"
+        >
+          {OPACITY_PRESETS.map((p) => {
+            const active = Math.abs(controlSettings.controlOpacity - p.val) < 0.05;
+            return (
+              <button
+                key={p.label}
+                type="button"
+                aria-pressed={active}
+                onClick={() => patch({ controlOpacity: p.val })}
+                className={cn(
+                  "h-9 rounded-md font-mono text-[10.5px] tabular-nums transition-[transform,color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] sm:h-7",
+                  active
+                    ? "seg-active font-semibold text-foreground"
+                    : "font-medium text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+                )}
+              >
+                {p.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Row 6: Layout Editor */}
+      {onOpenLayoutEditor ? (
+        <div className="flex items-center justify-between gap-4 py-3.5">
+          <div className="min-w-0">
+            <p className="text-[13px] font-medium text-foreground">
+              Button placement
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {customActive ? "Custom positions saved." : "Default touch layout."}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenLayoutEditor}
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-canvas px-3 text-xs font-medium text-foreground transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] hover:bg-subtle"
+          >
+            <Move className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            <span>Edit layout</span>
+          </button>
+        </div>
+      ) : null}
+
+      {/* Footer Row: Sync Status + Reset */}
+      <div className="flex items-center justify-between gap-3 pt-4">
+        <span className="text-xs text-muted-foreground">
           {controlSaveStatus === "saved" ? (
-            <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-              <Check className="h-3 w-3" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400">
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
               Saved
             </span>
-          ) : null}
-        </div>
-
-        {/* Analog Stick Mode: Locked (Fixed) vs Floating */}
-        <div className="space-y-1.5">
-          <p className="px-0.5 text-[11px] font-medium text-foreground">
-            Analog Stick Mode
-          </p>
-          <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              aria-pressed={controlSettings.analogLocked}
-              onClick={() => patch({ analogLocked: true })}
-              className={cn(
-                "flex flex-col gap-0.5 rounded-lg border p-2.5 text-left transition-colors active:scale-[0.98]",
-                controlSettings.analogLocked
-                  ? "border-primary bg-primary/10"
-                  : "border-border bg-canvas hover:bg-subtle",
-              )}
-            >
-              <span
-                className={cn(
-                  "flex items-center gap-1.5 text-xs font-semibold",
-                  controlSettings.analogLocked ? "text-primary" : "text-foreground",
-                )}
-              >
-                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                Locked Stick
-              </span>
-              <span className="text-[10px] leading-snug text-muted-foreground">
-                Fixed in one spot so it never shifts under your thumb.
-              </span>
-            </button>
-
-            <button
-              type="button"
-              aria-pressed={!controlSettings.analogLocked}
-              onClick={() => patch({ analogLocked: false })}
-              className={cn(
-                "flex flex-col gap-0.5 rounded-lg border p-2.5 text-left transition-colors active:scale-[0.98]",
-                !controlSettings.analogLocked
-                  ? "border-primary bg-primary/10"
-                  : "border-border bg-canvas hover:bg-subtle",
-              )}
-            >
-              <span
-                className={cn(
-                  "flex items-center gap-1.5 text-xs font-semibold",
-                  !controlSettings.analogLocked ? "text-primary" : "text-foreground",
-                )}
-              >
-                <Unlock className="h-3.5 w-3.5" aria-hidden="true" />
-                Floating Stick
-              </span>
-              <span className="text-[10px] leading-snug text-muted-foreground">
-                Centers wherever your thumb touches the movement side.
-              </span>
-            </button>
-          </div>
-        </div>
-
-        {/* Interactive Layout Customizer Launch Card */}
-        {onOpenLayoutEditor ? (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/35 bg-primary/8 p-3">
-            <div className="min-w-0">
-              <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                <Move className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                <span>Customize Controls Layout</span>
-              </p>
-              <p className="mt-0.5 text-[10.5px] text-muted-foreground">
-                {customActive
-                  ? "Custom button positions active (On Foot & Moto)"
-                  : "Drag stick, jump, D/N/R, brake, drift & gas anywhere"}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onOpenLayoutEditor}
-              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-primary px-3 font-mono text-[10.5px] font-semibold text-primary-foreground hover:opacity-90 active:scale-95"
-            >
-              <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
-              <span>Edit HUD</span>
-            </button>
-          </div>
-        ) : null}
-
-        {/* Motorcycle Steering Style + Handedness */}
-        <div className="grid grid-cols-2 gap-2">
-          <div className="space-y-1">
-            <p className="px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Moto Steering
-            </p>
-            <div className="grid grid-cols-2 gap-1 rounded-lg bg-subtle/80 p-1">
-              {(["buttons", "analog"] as const).map((m: WorldMotoSteerMode) => (
-                <button
-                  key={m}
-                  type="button"
-                  aria-pressed={controlSettings.motoSteerMode === m}
-                  onClick={() => patch({ motoSteerMode: m })}
-                  className={cn(
-                    "h-7 rounded-md font-mono text-[10.5px] font-medium transition-colors",
-                    controlSettings.motoSteerMode === m
-                      ? "seg-active font-semibold"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {m === "buttons" ? "Arrows" : "Analog"}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <p className="px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Handedness
-            </p>
-            <div className="grid grid-cols-2 gap-1 rounded-lg bg-subtle/80 p-1">
-              {[
-                { val: false, label: "Standard" },
-                { val: true, label: "Lefty" },
-              ].map((opt) => (
-                <button
-                  key={opt.label}
-                  type="button"
-                  aria-pressed={controlSettings.leftHanded === opt.val}
-                  onClick={() => patch({ leftHanded: opt.val })}
-                  className={cn(
-                    "inline-flex h-7 items-center justify-center gap-1 rounded-md font-mono text-[10.5px] font-medium transition-colors",
-                    controlSettings.leftHanded === opt.val
-                      ? "seg-active font-semibold"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  <Hand className="h-3 w-3" aria-hidden="true" />
-                  <span>{opt.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Button Scale & Opacity */}
-        <div className="grid grid-cols-2 gap-2">
-          <div className="space-y-1">
-            <p className="px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Button Size
-            </p>
-            <div className="grid grid-cols-4 gap-0.5 rounded-lg bg-subtle/80 p-1">
-              {SCALE_PRESETS.map((p) => {
-                const active = Math.abs(controlSettings.buttonScale - p.val) < 0.03;
-                return (
-                  <button
-                    key={p.label}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => patch({ buttonScale: p.val })}
-                    className={cn(
-                      "h-7 rounded-md font-mono text-[9.5px] font-medium tabular-nums",
-                      active ? "seg-active font-semibold" : "text-muted-foreground",
-                    )}
-                  >
-                    {p.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <p className="px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Opacity
-            </p>
-            <div className="grid grid-cols-4 gap-0.5 rounded-lg bg-subtle/80 p-1">
-              {OPACITY_PRESETS.map((p) => {
-                const active = Math.abs(controlSettings.controlOpacity - p.val) < 0.05;
-                return (
-                  <button
-                    key={p.label}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => patch({ controlOpacity: p.val })}
-                    className={cn(
-                      "h-7 rounded-md font-mono text-[9.5px] font-medium tabular-nums",
-                      active ? "seg-active font-semibold" : "text-muted-foreground",
-                    )}
-                  >
-                    {p.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+          ) : controlSaveStatus === "saving" ? (
+            "Saving…"
+          ) : (
+            "Applies immediately"
+          )}
+        </span>
 
         <button
           type="button"
           onClick={onResetControlSettings}
-          className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-canvas font-mono text-[10.5px] font-medium text-muted-foreground hover:bg-subtle hover:text-foreground active:scale-[0.98]"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-canvas px-3 text-xs font-medium text-muted-foreground transition-colors active:scale-[0.97] hover:bg-subtle hover:text-foreground"
         >
-          <RotateCcw className="h-3 w-3" aria-hidden="true" />
-          <span>Reset Controls to Default</span>
+          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Reset defaults</span>
         </button>
-      </div>
-
-      {/* Right Column: Clean Categorized Controls Guide (On Foot vs Motorcycle) */}
-      <div className="space-y-3.5">
-        <section className="space-y-1.5">
-          <p className="flex items-center gap-1.5 px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            <Gamepad2 className="h-3 w-3 text-primary" aria-hidden="true" />
-            <span>Motorcycle Controls</span>
-          </p>
-          <div className="grid grid-cols-2 gap-1.5">
-            {MOTO_KEYBINDS.map(({ keys, label }) => (
-              <div
-                key={keys}
-                className="flex items-center justify-between gap-1 rounded-lg border border-border/80 bg-canvas px-2.5 py-1.5"
-              >
-                <span className="truncate text-[11px] text-muted-foreground">{label}</span>
-                <kbd className="shrink-0 rounded border border-border bg-subtle px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-foreground">
-                  {keys}
-                </kbd>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="space-y-1.5 border-t border-border/80 pt-3">
-          <p className="px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            On-Foot &amp; Hub Shortcuts
-          </p>
-          <div className="grid grid-cols-2 gap-1.5">
-            {FOOT_KEYBINDS.map(({ keys, label }) => (
-              <div
-                key={keys}
-                className="flex items-center justify-between gap-1 rounded-lg border border-border/80 bg-canvas px-2.5 py-1.5"
-              >
-                <span className="truncate text-[11px] text-muted-foreground">{label}</span>
-                <kbd className="shrink-0 rounded border border-border bg-subtle px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-foreground">
-                  {keys}
-                </kbd>
-              </div>
-            ))}
-          </div>
-        </section>
       </div>
     </div>
   );

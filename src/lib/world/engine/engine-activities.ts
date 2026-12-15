@@ -103,6 +103,7 @@ export function stepActiveKartRaceSim(ctx: EngineContext, dt: number, nowMs: num
   KART_INPUT_SCRATCH.steer = Math.max(-1, Math.min(1, keySteer + ctx.kartTouch.steer));
 
   const prevBoost = st.boostTimer > 0;
+  const prevDrifting = st.isDrifting;
   const prevLap = st.lap;
   const prevStatus = st.status;
   const prevCountTick = Math.ceil(st.countdownSec);
@@ -127,10 +128,14 @@ export function stepActiveKartRaceSim(ctx: EngineContext, dt: number, nowMs: num
     playWorldChime(990);
     triggerWorldHaptic("bump", ctx.reducedMotion);
   }
+  if (!prevDrifting && st.isDrifting) {
+    playWorldChime(520);
+    triggerWorldHaptic("tap", ctx.reducedMotion);
+  }
   if (!prevBoost && st.boostTimer > 0) {
-    playWorldChime(920);
-    triggerWorldHaptic("bump", ctx.reducedMotion);
-    spawnDust(ctx, frame.player.wx, frame.player.wy, 3);
+    playWorldChime(st.boostPeakKph >= 118 ? 1080 : 920);
+    triggerWorldHaptic("heavy", ctx.reducedMotion);
+    spawnDust(ctx, frame.player.wx, frame.player.wy, 4);
   }
   if (st.lap > prevLap) playWorldChime(880);
   if (prevStatus !== "finished" && st.status === "finished") playWorldChime(1046);
@@ -164,6 +169,7 @@ export function stepActiveRacquetSim(ctx: EngineContext, dt: number): boolean {
   ctx.selfAvatar.x = targetWx;
   ctx.selfAvatar.y = targetWy;
   ctx.selfAvatar.yaw = isGuest ? 0 : Math.PI;
+  ctx.selfAvatar.jumpY = isGuest ? frame.opponentJumpY : frame.playerJumpY;
   const moving = movedDist > 0.35;
   ctx.selfAvatar.isMoving = moving;
   if (moving) ctx.selfAvatar.walkPhase += dt * 13.5;
@@ -179,7 +185,9 @@ export function applyActivityCamera(ctx: EngineContext, dt: number): boolean {
   const { camera, orbit, desiredTargetScratch } = ctx;
   if (!ctx.activeInterior && ctx.activeKartFrame) {
     const p = ctx.activeKartFrame.player;
-    const boostFov = ctx.activeKartFrame.boostActive ? 58 : 46 + (Math.abs(p.speedKph) / 108) * 7;
+    const isPortrait = camera.aspect < 0.95;
+    const baseFov = isPortrait ? 54 : 46;
+    const boostFov = ctx.activeKartFrame.boostActive ? baseFov + 14 : baseFov + (Math.abs(p.speedKph) / 115) * 7.5;
     if (Math.abs(camera.fov - boostFov) > 0.15 || Math.abs(camera.near - 0.25) > 0.02) {
       camera.fov += (boostFov - camera.fov) * Math.min(1, dt * 10);
       camera.near = 0.25;
@@ -188,10 +196,12 @@ export function applyActivityCamera(ctx: EngineContext, dt: number): boolean {
     camera.up.set(0, 1, 0);
     const x3 = to3dX(p.wx);
     const z3 = to3dZ(p.wy);
-    const back = ctx.activeKartFrame.boostActive ? 5.9 : 5.2;
-    desiredTargetScratch.set(x3 - Math.sin(p.yaw) * back, 2.55, z3 - Math.cos(p.yaw) * back);
+    // Smooth drift slip-angle camera lag lets you watch the kart slide & sparks fly around corners!
+    const camYaw = p.yaw + (p.visualYaw - p.yaw) * 0.28;
+    const back = (ctx.activeKartFrame.boostActive ? 6.3 : 5.5) * (isPortrait ? 1.15 : 1.0);
+    desiredTargetScratch.set(x3 - Math.sin(camYaw) * back, isPortrait ? 3.1 : 2.65, z3 - Math.cos(camYaw) * back);
     camera.position.lerp(desiredTargetScratch, Math.min(1, dt * 9.5));
-    desiredTargetScratch.set(x3 + Math.sin(p.yaw) * 3.2, 0.72, z3 + Math.cos(p.yaw) * 3.2);
+    desiredTargetScratch.set(x3 + Math.sin(p.yaw) * 3.8, 0.78, z3 + Math.cos(p.yaw) * 3.8);
     orbit.lookAt.lerp(desiredTargetScratch, Math.min(1, dt * 11));
     camera.lookAt(orbit.lookAt);
     return true;
@@ -201,18 +211,23 @@ export function applyActivityCamera(ctx: EngineContext, dt: number): boolean {
     const r = ctx.activeRacquetFrame;
     const isGuest = r.perspective === "opponent";
     const sideSign = isGuest ? -1 : 1;
-    // Subtract `courtCenterX` to get court-local offsets so camera stays strictly centered on the court!
+    const isPortrait = camera.aspect < 0.95;
+    const isBadminton = r.sport === "badminton";
+    const targetFov = isPortrait ? 56 : 47;
     const localSelfX = (isGuest ? r.opponentX : r.playerX) - r.courtCenterX;
     const localBallX = r.ballX - r.courtCenterX;
-    if (Math.abs(camera.fov - 46) > 0.15 || Math.abs(camera.near - 0.25) > 0.02) {
-      camera.fov += (46 - camera.fov) * Math.min(1, dt * 8);
+    if (Math.abs(camera.fov - targetFov) > 0.15 || Math.abs(camera.near - 0.25) > 0.02) {
+      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 8);
       camera.near = 0.25;
       camera.updateProjectionMatrix();
     }
     camera.up.set(0, 1, 0);
-    desiredTargetScratch.set(r.courtCenterX + localSelfX * 0.35, 5.25, r.courtCenterZ + sideSign * 9.4);
+    // Aspect-aware broadcast camera frames the entire widened 9.2m court cleanly on both desktop & portrait mobile!
+    const distZ = (isBadminton ? 12.6 : 11.4) * (isPortrait ? 1.24 : 1.0);
+    const camY = (isBadminton ? 6.75 : 6.15) * (isPortrait ? 1.16 : 1.0);
+    desiredTargetScratch.set(r.courtCenterX + localSelfX * 0.32, camY, r.courtCenterZ + sideSign * distZ);
     camera.position.lerp(desiredTargetScratch, Math.min(1, dt * 7.5));
-    desiredTargetScratch.set(r.courtCenterX + localBallX * 0.24, 0.95, r.courtCenterZ - sideSign * 0.65);
+    desiredTargetScratch.set(r.courtCenterX + localBallX * 0.22, 1.05, r.courtCenterZ - sideSign * 0.8);
     orbit.lookAt.lerp(desiredTargetScratch, Math.min(1, dt * 9));
     camera.lookAt(orbit.lookAt);
     return true;

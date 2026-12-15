@@ -394,9 +394,9 @@ export function getWorldDistrictName(x: number, y: number): string {
   if (Math.abs(x - PETRO_STATION_POS.x) <= 320 && Math.abs(y - PETRO_STATION_POS.y) <= 240) {
     return "Petro-OJT 24/7";
   }
-  if (x >= -1760 && x <= -520 && y >= 1220 && y <= 2340) return "Karting Circuit";
-  if (x >= -1620 && x <= -1060 && y >= 0 && y <= 740) return "Badminton Court";
-  if (x >= 3900 && x <= 4440 && y >= 2800 && y <= 3460) return "Pickleball Club";
+  if (x >= -1800 && x <= -500 && y >= 1200 && y <= 2365) return "Karting Circuit";
+  if (x >= -1700 && x <= -1000 && y >= -200 && y <= 810) return "Badminton Arena";
+  if (x >= 3900 && x <= 4640 && y >= 2690 && y <= 3510) return "Pickleball Club";
   if (x >= 3720 && x <= 4960 && y >= 1220 && y <= 2340) return "Biker Tambayan";
   if (y <= -700) return "North Coastal Expwy";
   if (y >= 3480) return "South Baywalk Expwy";
