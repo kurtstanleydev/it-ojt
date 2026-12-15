@@ -10,6 +10,7 @@ import { buildBasketballDistrict } from "@/lib/world/outdoors/district-basketbal
 import { buildCampusAndWaterfrontDistrict } from "@/lib/world/outdoors/district-campus-waterfront";
 import { buildJeepneyDistrict } from "@/lib/world/outdoors/district-jeepney";
 import { createDistrictMaterials } from "@/lib/world/outdoors/district-shared";
+import { createVehicleSharedTextureCache } from "@/lib/world/outdoors/jeepney-builder";
 import { buildOuterExpansionDistrict } from "@/lib/world/outdoors/outer-expansion";
 import { buildPhUrbanRoadProps } from "@/lib/world/outdoors/ph-urban-road-props";
 import { buildStreetPostes } from "@/lib/world/outdoors/street-poste";
@@ -72,8 +73,9 @@ export function buildTownDistricts(
   const proxyKit = createHitProxyKit(three);
   const dummy = new three.Object3D();
   const mats = createDistrictMaterials(three);
+  const vehicleTexCache = createVehicleSharedTextureCache(three, anisotropy);
 
-  const jeepney = buildJeepneyDistrict(three, parent, balancedGroup, proxyKit, mats, anisotropy);
+  const jeepney = buildJeepneyDistrict(three, parent, balancedGroup, proxyKit, mats, anisotropy, vehicleTexCache);
   const postes = buildStreetPostes(three, parent, balancedGroup, dummy, anisotropy);
   const signs = buildStreetTrafficSigns(three, parent, balancedGroup, dummy, anisotropy);
   buildPhUrbanRoadProps(three, parent, balancedGroup, dummy, anisotropy);
@@ -85,6 +87,7 @@ export function buildTownDistricts(
     mats,
     proxyKit,
     anisotropy,
+    vehicleTexCache,
   );
   const basketball = buildBasketballDistrict(three, parent, proxyKit, mats, anisotropy);
   const campusWaterfront = buildCampusAndWaterfrontDistrict(

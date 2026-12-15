@@ -1,38 +1,143 @@
 import type * as THREE from "three";
-import { ROAD_LANES } from "@/lib/world/layout";
+import { ROAD_LANES } from "@/lib/world/layout/layout-anchors";
+import { softBox, turnedProfile } from "@/lib/world/model-geometry";
 import {
-  createPhStreetSignTexture,
-  type PhWallSignKind,
+  PH_STREET_SIGN_SPECS,
+  type PhStreetSignSpec,
+} from "@/lib/world/outdoors/filipino-acnh-anchors";
+import {
+  createPhStreetSignAtlasTexture,
+  createSpeedHumpChevronTexture,
+  createStormDrainGrateTexture,
+  PH_SIGN_UV_RECTS,
 } from "@/lib/world/outdoors/ph-street-textures";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
-import { makeFrontSignBox } from "@/lib/world/three-utils";
 
-export interface PhStreetSignSpec {
-  readonly kind: PhWallSignKind;
-  readonly x: number;
-  readonly y: number;
-  readonly rotY: number;
+export { PH_STREET_SIGN_SPECS, type PhStreetSignSpec };
+
+/** Builds a smooth unit parabolic crowned speed-hump mesh (ridge along X, arch across Z). */
+function createParabolicHumpGeometry(three: typeof THREE): THREE.BufferGeometry {
+  const segs = 6;
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let i = 0; i <= segs; i += 1) {
+    const t = i / segs;
+    const z = t - 0.5;
+    const y = Math.sin(t * Math.PI) * 0.095;
+    const dyDz = Math.cos(t * Math.PI) * Math.PI * 0.095;
+    const ny = 1 / Math.hypot(1, dyDz);
+    const nz = -dyDz * ny;
+
+    // Left end (x = -0.5) & Right end (x = +0.5)
+    positions.push(-0.5, y, z, 0.5, y, z);
+    normals.push(0, ny, nz, 0, ny, nz);
+    uvs.push(0, t, 1, t);
+  }
+  for (let i = 0; i < segs; i += 1) {
+    const a = i * 2;
+    const b = a + 1;
+    const c = a + 2;
+    const d = a + 3;
+    indices.push(a, c, b, b, c, d);
+  }
+  const geo = new three.BufferGeometry();
+  geo.setAttribute("position", new three.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("normal", new three.Float32BufferAttribute(normals, 3));
+  geo.setAttribute("uv", new three.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  return geo;
 }
 
-/** Authentic Philippine barangay & street sign coordinates (shared 1:1 with colliders). */
-export const PH_STREET_SIGN_SPECS: readonly PhStreetSignSpec[] = [
-  { kind: "bawal-umihi", x: 2710, y: 886, rotY: 0 },
-  { kind: "bawal-umihi", x: -130, y: 2348, rotY: 0 },
-  { kind: "bawal-basura", x: 1006, y: 2672, rotY: Math.PI },
-  { kind: "bawal-basura", x: 2194, y: 2672, rotY: Math.PI },
-  { kind: "tow-away", x: 505, y: 886, rotY: 0 },
-  { kind: "tow-away", x: 2695, y: 2348, rotY: 0 },
-  { kind: "vulcanizing", x: 665, y: 650, rotY: 0 },
-  { kind: "humps-ahead", x: 648, y: 1440, rotY: Math.PI / 2 },
-  { kind: "humps-ahead", x: 2552, y: 2060, rotY: -Math.PI / 2 },
-];
+/** Merges all 9 PH street sign front faces into 1 single UV-atlased BufferGeometry! */
+function buildMergedStreetSignFacesGeometry(
+  three: typeof THREE,
+  specs: readonly PhStreetSignSpec[],
+): THREE.BufferGeometry {
+  const basePlane = new three.PlaneGeometry(0.86, 0.58);
+  const srcPos = basePlane.getAttribute("position")!;
+  const srcNorm = basePlane.getAttribute("normal")!;
+  const srcUv = basePlane.getAttribute("uv")!;
+  const srcIdx = basePlane.getIndex()!;
+
+  const vPer = srcPos.count;
+  const iPer = srcIdx.count;
+  const positions = new Float32Array(vPer * specs.length * 3);
+  const normals = new Float32Array(vPer * specs.length * 3);
+  const uvs = new Float32Array(vPer * specs.length * 2);
+  const indices = new Uint16Array(iPer * specs.length);
+
+  const mat4 = new three.Matrix4();
+  const normMat = new three.Matrix3();
+  const euler = new three.Euler();
+  const quat = new three.Quaternion();
+  const posObj = new three.Vector3();
+  const scaleOne = new three.Vector3(1, 1, 1);
+  const v = new three.Vector3();
+  const n = new three.Vector3();
+
+  for (let idx = 0; idx < specs.length; idx += 1) {
+    const sp = specs[idx]!;
+    const rect = PH_SIGN_UV_RECTS[sp.kind];
+    const u0 = rect.u0 + 0.002;
+    const u1 = rect.u1 - 0.002;
+    const v0 = rect.v0 + 0.002;
+    const v1 = rect.v1 - 0.002;
+
+    const sx = to3dX(sp.x);
+    const sz = to3dZ(sp.y);
+    // Mount sign proud in front of the 0.036m-radius galvanized pole so the pole never pierces the face!
+    const offZ = 0.088;
+    posObj.set(sx + Math.sin(sp.rotY) * offZ, 1.84, sz + Math.cos(sp.rotY) * offZ);
+    euler.set(0, sp.rotY, 0);
+    quat.setFromEuler(euler);
+    mat4.compose(posObj, quat, scaleOne);
+    normMat.getNormalMatrix(mat4);
+
+    const vOff = idx * vPer;
+    for (let i = 0; i < vPer; i += 1) {
+      v.fromBufferAttribute(srcPos, i).applyMatrix4(mat4);
+      const p3 = (vOff + i) * 3;
+      positions[p3] = v.x;
+      positions[p3 + 1] = v.y;
+      positions[p3 + 2] = v.z;
+
+      n.fromBufferAttribute(srcNorm, i).applyMatrix3(normMat).normalize();
+      normals[p3] = n.x;
+      normals[p3 + 1] = n.y;
+      normals[p3 + 2] = n.z;
+
+      const p2 = (vOff + i) * 2;
+      uvs[p2] = u0 + srcUv.getX(i) * (u1 - u0);
+      uvs[p2 + 1] = v0 + srcUv.getY(i) * (v1 - v0);
+    }
+
+    const iOff = idx * iPer;
+    for (let i = 0; i < iPer; i += 1) {
+      indices[iOff + i] = srcIdx.getX(i) + vOff;
+    }
+  }
+
+  basePlane.dispose();
+  const merged = new three.BufferGeometry();
+  merged.setAttribute("position", new three.BufferAttribute(positions, 3));
+  merged.setAttribute("normal", new three.BufferAttribute(normals, 3));
+  merged.setAttribute("uv", new three.BufferAttribute(uvs, 2));
+  merged.setIndex(new three.BufferAttribute(indices, 1));
+  merged.computeBoundingSphere();
+  return merged;
+}
 
 /**
- * Builds Manila-style urban sidewalk & road details:
- * - Alternating Yellow & Black painted "No Parking" MMDA sidewalk curb blocks (2 InstancedMeshes)
- * - Cast-iron concrete storm-drain grates along boulevard gutters (`balancedGroup`)
- * - Raised asphalt speed humps ("HUMPS") with yellow chevron stripes (2 InstancedMeshes)
- * - 9 authentic Philippine street & barangay notices on galvanized poles
+ * Builds Manila-style urban sidewalk & road details with ultra-low draw calls:
+ * - Chamfered alternating Yellow & Black painted MMDA sidewalk curbs (2 InstancedMeshes)
+ * - Textured slotted cast-iron boulevard storm-drain grates (1 InstancedMesh on `balancedGroup`)
+ * - Smooth crowned parabolic speed humps with baked yellow chevrons (1 InstancedMesh!)
+ * - 9 PH street signs w/ turned concrete-footed poles, beveled steel frames & 1-draw atlas (3 draws total, down from 19!)
  */
 export function buildPhUrbanRoadProps(
   three: typeof THREE,
@@ -41,14 +146,14 @@ export function buildPhUrbanRoadProps(
   dummy: THREE.Object3D,
   anisotropy: number,
 ): void {
-  // 1. Alternating Yellow & Black Painted Concrete Curbs along North & South City Boulevards
+  // 1. Chamfered Alternating Yellow & Black Painted Concrete Curbs
   const curbYellowMat = new three.MeshLambertMaterial({ color: "#FACC15" });
   const curbBlackMat = new three.MeshLambertMaterial({ color: "#18181B" });
   const yellowCurbs: Array<{ x: number; z: number; len: number }> = [];
   const blackCurbs: Array<{ x: number; z: number; len: number }> = [];
 
   const addPaintedCurbRun = (xStart: number, xEnd: number, yWorld: number) => {
-    const segPx = 56; // 1.4m alternating yellow/black paint bands
+    const segPx = 56;
     let toggle = true;
     for (let x = xStart; x < xEnd - 12; x += segPx) {
       const x2 = Math.min(xEnd, x + segPx);
@@ -63,23 +168,20 @@ export function buildPhUrbanRoadProps(
     }
   };
 
-  // North Blvd north curb (clear of Gym, Studio & Seven Evelyn drives)
   addPaintedCurbRun(-450, -78, 918);
   addPaintedCurbRun(118, 1482, 918);
   addPaintedCurbRun(1718, 3162, 918);
   addPaintedCurbRun(3358, 3650, 918);
-  // North Blvd south curb (mid-blocks)
   addPaintedCurbRun(-190, 670, 1182);
   addPaintedCurbRun(910, 1372, 1182);
   addPaintedCurbRun(1828, 2290, 1182);
   addPaintedCurbRun(2530, 3390, 1182);
-  // South Blvd north & south curbs
   addPaintedCurbRun(910, 1512, 2378);
   addPaintedCurbRun(1688, 2290, 2378);
   addPaintedCurbRun(-450, 1462, 2642);
   addPaintedCurbRun(1738, 3650, 2642);
 
-  const curbGeo = new three.BoxGeometry(1, 0.018, 0.29);
+  const curbGeo = softBox(three, 1, 0.042, 0.3, 0.012);
   const yCurbInst = new three.InstancedMesh(curbGeo, curbYellowMat, yellowCurbs.length);
   const bCurbInst = new three.InstancedMesh(curbGeo, curbBlackMat, blackCurbs.length);
   yCurbInst.frustumCulled = false;
@@ -102,14 +204,16 @@ export function buildPhUrbanRoadProps(
   bCurbInst.instanceMatrix.needsUpdate = true;
   parent.add(yCurbInst, bCurbInst);
 
-  // 2. Boulevard Storm-Drain Grates flush in concrete gutters (Balanced/High only)
+  // 2. Textured Cast-Iron Boulevard Storm-Drain Grates (Balanced/High only)
   const grateCoords: Array<[number, number]> = [];
   for (const gx of [-80, 420, 1100, 2100, 2780, 3280]) {
     grateCoords.push([gx, 932], [gx, 1168], [gx, 2392], [gx, 2628]);
   }
-  const grateMat = new three.MeshLambertMaterial({ color: "#334155" });
+  const grateMat = new three.MeshLambertMaterial({
+    map: createStormDrainGrateTexture(three, anisotropy),
+  });
   const grateInst = new three.InstancedMesh(
-    new three.BoxGeometry(0.76, 0.025, 0.42),
+    new three.BoxGeometry(0.8, 0.025, 0.44),
     grateMat,
     grateCoords.length,
   );
@@ -124,95 +228,93 @@ export function buildPhUrbanRoadProps(
   grateInst.instanceMatrix.needsUpdate = true;
   balancedGroup.add(grateInst);
 
-  // 3. Raised Asphalt Speed Humps ("HUMPS") w/ Yellow Warning Stripes (2 draw calls!)
+  // 3. Smooth Crowned Parabolic Speed Humps w/ Baked Yellow Chevrons (1 draw call total!)
   const humps: ReadonlyArray<{ x: number; y: number; w: number; d: number; horiz: boolean }> = [
-    { x: ROAD_LANES.westInnerCenter, y: 1480, w: 5.3, d: 0.72, horiz: true },
-    { x: ROAD_LANES.westInnerCenter, y: 2080, w: 5.3, d: 0.72, horiz: true },
-    { x: ROAD_LANES.eastInnerCenter, y: 1480, w: 5.3, d: 0.72, horiz: true },
-    { x: ROAD_LANES.eastInnerCenter, y: 2080, w: 5.3, d: 0.72, horiz: true },
-    { x: 1340, y: ROAD_LANES.northRingCenter, w: 0.72, d: 6.3, horiz: false },
-    { x: 1860, y: ROAD_LANES.northRingCenter, w: 0.72, d: 6.3, horiz: false },
+    { x: ROAD_LANES.westInnerCenter, y: 1480, w: 5.3, d: 0.78, horiz: true },
+    { x: ROAD_LANES.westInnerCenter, y: 2080, w: 5.3, d: 0.78, horiz: true },
+    { x: ROAD_LANES.eastInnerCenter, y: 1480, w: 5.3, d: 0.78, horiz: true },
+    { x: ROAD_LANES.eastInnerCenter, y: 2080, w: 5.3, d: 0.78, horiz: true },
+    { x: 1340, y: ROAD_LANES.northRingCenter, w: 0.78, d: 6.3, horiz: false },
+    { x: 1860, y: ROAD_LANES.northRingCenter, w: 0.78, d: 6.3, horiz: false },
   ];
-  const humpBodyMat = new three.MeshLambertMaterial({ color: "#1E293B" });
+  const humpMat = new three.MeshLambertMaterial({
+    map: createSpeedHumpChevronTexture(three, anisotropy),
+  });
   const humpInst = new three.InstancedMesh(
-    new three.BoxGeometry(1, 0.08, 1),
-    humpBodyMat,
+    createParabolicHumpGeometry(three),
+    humpMat,
     humps.length,
   );
   humpInst.frustumCulled = false;
   humpInst.receiveShadow = true;
-  const stripePositions: Array<{ x: number; z: number; w: number; d: number }> = [];
   humps.forEach((h, i) => {
-    const hx = to3dX(h.x);
-    const hz = to3dZ(h.y);
-    dummy.position.set(hx, 0.04, hz);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(h.w, 1, h.d);
+    dummy.position.set(to3dX(h.x), 0.015, to3dZ(h.y));
+    if (h.horiz) {
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(h.w, 1, h.d);
+    } else {
+      dummy.rotation.set(0, Math.PI / 2, 0);
+      dummy.scale.set(h.d, 1, h.w);
+    }
     dummy.updateMatrix();
     humpInst.setMatrixAt(i, dummy.matrix);
-    const count = h.horiz ? 6 : 7;
-    for (let s = 0; s < count; s += 1) {
-      const frac = -0.4 + (0.8 * s) / (count - 1);
-      if (h.horiz) {
-        stripePositions.push({ x: hx + frac * h.w, z: hz, w: 0.34, d: h.d * 0.96 });
-      } else {
-        stripePositions.push({ x: hx, z: hz + frac * h.d, w: h.w * 0.96, d: 0.34 });
-      }
-    }
   });
   humpInst.instanceMatrix.needsUpdate = true;
-  const humpStripeInst = new three.InstancedMesh(
-    new three.BoxGeometry(1, 0.015, 1),
-    curbYellowMat,
-    stripePositions.length,
-  );
-  humpStripeInst.frustumCulled = false;
-  stripePositions.forEach((sp, i) => {
-    dummy.position.set(sp.x, 0.084, sp.z);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(sp.w, 1, sp.d);
-    dummy.updateMatrix();
-    humpStripeInst.setMatrixAt(i, dummy.matrix);
-  });
-  humpStripeInst.instanceMatrix.needsUpdate = true;
-  parent.add(humpInst, humpStripeInst);
+  parent.add(humpInst);
 
-  // 4. Authentic Philippine Street & Barangay Notices ("BAWAL UMIHI", "TOW-AWAY", "VULCANIZING", "HUMPS AHEAD")
+  // 4. 9 PH Street & Barangay Notices (1 pole InstancedMesh + 1 frame InstancedMesh + 1 atlased face mesh = 3 draws!)
   const poleMat = new three.MeshStandardMaterial({ color: "#94A3B8", roughness: 0.4, metalness: 0.6 });
   const signBackMat = new three.MeshLambertMaterial({ color: "#475569" });
-  const texCache = new Map<PhWallSignKind, THREE.CanvasTexture>();
-  const getTex = (kind: PhWallSignKind) => {
-    let t = texCache.get(kind);
-    if (!t) {
-      t = createPhStreetSignTexture(three, kind, anisotropy);
-      texCache.set(kind, t);
-    }
-    return t;
-  };
-
-  const poleInst = new three.InstancedMesh(
-    new three.CylinderGeometry(0.036, 0.044, 2.05, 7),
-    poleMat,
-    PH_STREET_SIGN_SPECS.length,
+  const footedPoleGeo = turnedProfile(
+    three,
+    [
+      [0.11, 0], [0.1, 0.14], [0.065, 0.18], [0.044, 0.2],
+      [0.036, 2.08], [0.048, 2.1], [0.042, 2.13], [0.01, 2.14],
+    ],
+    8,
   );
+  const poleInst = new three.InstancedMesh(footedPoleGeo, poleMat, PH_STREET_SIGN_SPECS.length);
   poleInst.castShadow = true;
   poleInst.frustumCulled = false;
+
+  const backplateInst = new three.InstancedMesh(
+    softBox(three, 0.9, 0.62, 0.048, 0.012),
+    signBackMat,
+    PH_STREET_SIGN_SPECS.length,
+  );
+  backplateInst.castShadow = true;
+  backplateInst.frustumCulled = false;
 
   PH_STREET_SIGN_SPECS.forEach((spec, idx) => {
     const sx = to3dX(spec.x);
     const sz = to3dZ(spec.y);
-    dummy.position.set(sx, 1.025, sz);
+    dummy.position.set(sx, 0, sz);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.setScalar(1);
     dummy.updateMatrix();
     poleInst.setMatrixAt(idx, dummy.matrix);
 
-    const board = makeFrontSignBox(three, 0.88, 0.6, 0.05, getTex(spec.kind), signBackMat, 0.14);
-    board.position.set(sx, 1.84, sz);
-    board.rotation.y = spec.rotY;
-    board.castShadow = true;
-    parent.add(board);
+    dummy.position.set(sx + Math.sin(spec.rotY) * 0.06, 1.84, sz + Math.cos(spec.rotY) * 0.06);
+    dummy.rotation.set(0, spec.rotY, 0);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    backplateInst.setMatrixAt(idx, dummy.matrix);
   });
   poleInst.instanceMatrix.needsUpdate = true;
-  parent.add(poleInst);
+  backplateInst.instanceMatrix.needsUpdate = true;
+
+  const signAtlasTex = createPhStreetSignAtlasTexture(three, anisotropy);
+  const mergedSignFaces = new three.Mesh(
+    buildMergedStreetSignFacesGeometry(three, PH_STREET_SIGN_SPECS),
+    new three.MeshStandardMaterial({
+      map: signAtlasTex,
+      emissive: "#FFFFFF",
+      emissiveMap: signAtlasTex,
+      emissiveIntensity: 0.14,
+      roughness: 0.4,
+    }),
+  );
+  mergedSignFaces.matrixAutoUpdate = false;
+  mergedSignFaces.updateMatrix();
+  parent.add(poleInst, backplateInst, mergedSignFaces);
 }

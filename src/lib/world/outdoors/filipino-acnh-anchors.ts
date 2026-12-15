@@ -1,5 +1,25 @@
 import { aabbFromCenter, circleHitbox, type WorldHitbox } from "@/lib/world/hitboxes";
-import { PH_STREET_SIGN_SPECS } from "@/lib/world/outdoors/ph-urban-road-props";
+import type { PhWallSignKind } from "@/lib/world/outdoors/ph-street-prop-textures";
+
+export interface PhStreetSignSpec {
+  readonly kind: PhWallSignKind;
+  readonly x: number;
+  readonly y: number;
+  readonly rotY: number;
+}
+
+/** Authentic Philippine barangay & street sign coordinates (shared 1:1 with colliders). */
+export const PH_STREET_SIGN_SPECS: readonly PhStreetSignSpec[] = [
+  { kind: "bawal-umihi", x: 2710, y: 886, rotY: 0 },
+  { kind: "bawal-umihi", x: -130, y: 2348, rotY: 0 },
+  { kind: "bawal-basura", x: 1006, y: 2672, rotY: Math.PI },
+  { kind: "bawal-basura", x: 2194, y: 2672, rotY: Math.PI },
+  { kind: "tow-away", x: 505, y: 886, rotY: 0 },
+  { kind: "tow-away", x: 2695, y: 2348, rotY: 0 },
+  { kind: "vulcanizing", x: 665, y: 650, rotY: 0 },
+  { kind: "humps-ahead", x: 648, y: 1440, rotY: Math.PI / 2 },
+  { kind: "humps-ahead", x: 2552, y: 2060, rotY: -Math.PI / 2 },
+];
 
 export interface TropicalBlossomTreeSpec {
   readonly x: number;

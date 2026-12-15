@@ -25,9 +25,14 @@ import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { createDistrictMaterials } from "@/lib/world/outdoors/district-shared";
 import {
   buildPhilippineJeepneyRig,
+  createVehicleSharedTextureCache,
   JEEPNEY_LIVERIES,
 } from "@/lib/world/outdoors/jeepney-builder";
+import { createCurvedWindscreenGeometry } from "@/lib/world/outdoors/motorcycle-parts";
 import { createShowcaseMotorcycleSpec } from "@/lib/world/outdoors/motorcycle-specs";
+import { buildPhUrbanRoadProps } from "@/lib/world/outdoors/ph-urban-road-props";
+import { buildMotorcycleMesh } from "@/lib/world/outdoors/street-motorcycles";
+import { buildStreetPostes } from "@/lib/world/outdoors/street-poste";
 import { buildTricycleMesh } from "@/lib/world/outdoors/street-tricycles";
 import { buildTownTraffic } from "@/lib/world/outdoors/vehicle-traffic";
 import { createHitProxyKit, disposeObject3DTree, makeFaceBox } from "@/lib/world/three-utils";
@@ -538,5 +543,75 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
     expect(spriteMatDisposed).toBe(true);
 
     kit.dispose();
+  });
+
+  it("keeps sculpted Jeepney, Motorcycles, Tricycle, Postes & Road Props within strict draw-call and geometry invariants", () => {
+    stubMinimalCanvasDocument();
+    const countDrawCalls = (root: three.Object3D): number => {
+      let draws = 0;
+      root.traverse((obj) => {
+        if (!obj.visible) return;
+        if (obj instanceof three.Mesh || obj instanceof three.LineSegments) {
+          if (Array.isArray(obj.material)) draws += obj.material.length;
+          else if (obj.material.visible) draws += 1;
+        }
+      });
+      return draws;
+    };
+
+    // 1. Curved motorcycle windscreen bulges cleanly forward (+Z) with finite vertices
+    const screenGeo = createCurvedWindscreenGeometry(three, 0.36, 0.42, 0.09);
+    screenGeo.computeBoundingBox();
+    expect(screenGeo.boundingBox!.max.z).toBeGreaterThan(0.06);
+    expect(Array.from(screenGeo.getAttribute("position").array).every(Number.isFinite)).toBe(true);
+    screenGeo.dispose();
+
+    // 2. Shared vehicle texture cache + sculpted Jeepney draw-call budget (skin-switchable & static AI)
+    const mats = createDistrictMaterials(three);
+    const texCache = createVehicleSharedTextureCache(three, 4);
+    const liveJeep = buildPhilippineJeepneyRig(three, mats, "bayan-blue", 4, true, texCache);
+    const aiJeep = buildPhilippineJeepneyRig(three, mats, "patok-chrome", 4, false, texCache);
+    // Single-material atlased/shared signs keep Jeepney draw calls strictly below legacy 27-29 draws
+    expect(countDrawCalls(liveJeep.group)).toBeLessThanOrEqual(21);
+    expect(countDrawCalls(aiJeep.group)).toBeLessThanOrEqual(19);
+    // Live skin switch updates cache and livery without error
+    liveJeep.applyLivery?.("fiesta-gold");
+    expect(liveJeep.getLiveryId?.()).toBe("fiesta-gold");
+    expect(texCache.sideArtByLivery.has("fiesta-gold")).toBe(true);
+
+    // 3. Sculpted PH Motorcycles + TODA Tricycle draw-call budgets (quantized PBR + optimized pivots)
+    const pcx = buildMotorcycleMesh(three, createShowcaseMotorcycleSpec("pcx", 0), false, 4, texCache);
+    const sport = buildMotorcycleMesh(three, createShowcaseMotorcycleSpec("sportsbike", 0), true, 4, texCache);
+    const trike = buildTricycleMesh(three, createShowcaseMotorcycleSpec("tricycle", 0), true, 4, texCache);
+    expect(countDrawCalls(pcx.group)).toBeLessThanOrEqual(21);
+    expect(countDrawCalls(sport.group)).toBeLessThanOrEqual(20);
+    expect(countDrawCalls(trike.group)).toBeLessThanOrEqual(21);
+    expect(trike.rearWheel.children.length).toBeGreaterThanOrEqual(2);
+
+    // 4. Road props (parabolic 1-draw humps + 3-draw atlased signs) & Postes (1-draw atlased flyers)
+    const roadParent = new three.Group();
+    const roadBalanced = new three.Group();
+    const dummy = new three.Object3D();
+    buildPhUrbanRoadProps(three, roadParent, roadBalanced, dummy, 4);
+    // Curbs (2) + Parabolic humps (1) + Footed poles (1) + Sign backplates (1) + Atlased sign faces (1) = 6 draws!
+    expect(countDrawCalls(roadParent)).toBe(6);
+    // Storm-drain grates = 1 draw on balancedGroup
+    expect(countDrawCalls(roadBalanced)).toBe(1);
+
+    const posteParent = new three.Group();
+    const posteBalanced = new three.Group();
+    buildStreetPostes(three, posteParent, posteBalanced, dummy, 4);
+    // Balanced poste details: transformer (1) + napBox (1) + cableCoils (1) + 1-draw atlased flyers (1) + wires (1) = 5 draws!
+    expect(countDrawCalls(posteBalanced)).toBe(5);
+
+    disposeObject3DTree(three, liveJeep.group);
+    disposeObject3DTree(three, aiJeep.group);
+    disposeObject3DTree(three, pcx.group);
+    disposeObject3DTree(three, sport.group);
+    disposeObject3DTree(three, trike.group);
+    disposeObject3DTree(three, roadParent);
+    disposeObject3DTree(three, roadBalanced);
+    disposeObject3DTree(three, posteParent);
+    disposeObject3DTree(three, posteBalanced);
   });
 });

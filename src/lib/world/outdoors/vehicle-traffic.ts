@@ -16,7 +16,10 @@ import {
   triggerStreetConflict, triggerTrafficHornReaction, type TrafficDramaEvent,
 } from "@/lib/world/outdoors/traffic-conflicts";
 import type { DistrictMaterials } from "@/lib/world/outdoors/district-shared";
-import { JEEPNEY_LIVERIES } from "@/lib/world/outdoors/jeepney-builder";
+import {
+  JEEPNEY_LIVERIES,
+  type VehicleSharedTextureCache,
+} from "@/lib/world/outdoors/jeepney-builder";
 import {
   applyExtraJeepneysSky, buildExtraRoamingJeepneys, buildRoamingMotoFleet, stepExtraRoamingJeepneys,
   syncExtraJeepneysVisibility, syncRoamingMotoPose, syncRoamingMotoVisibility,
@@ -69,6 +72,7 @@ export function buildTownTraffic(
   mats: DistrictMaterials,
   proxyKit: HitProxyKit,
   anisotropy: number,
+  texCache?: VehicleSharedTextureCache,
 ): TrafficHandles {
   const loopCcw = buildRoadLoopPath(OUTER_RING_CCW_LOOP);
   const loopCw = buildRoadLoopPath(OUTER_RING_CW_LOOP);
@@ -94,14 +98,14 @@ export function buildTownTraffic(
   let baseHeadIntensity = 0.45;
 
   // 1. Roaming Sculpted PH Motorcycles, TODA Tricycles & Extra Multi-Skin PH Jeepneys!
-  const roamingMotos = buildRoamingMotoFleet(three, parent, balancedGroup, loops, anisotropy);
-  const extraJeeps = buildExtraRoamingJeepneys(three, parent, balancedGroup, mats, loops, anisotropy);
+  const roamingMotos = buildRoamingMotoFleet(three, parent, balancedGroup, loops, anisotropy, texCache);
+  const extraJeeps = buildExtraRoamingJeepneys(three, parent, balancedGroup, mats, loops, anisotropy, texCache);
   const roamingObstacleBuf: Array<{ id: string; wx: number; wy: number; yaw: number; isKamote: boolean }> =
     roamingMotos.map((m) => ({ id: m.id, wx: 0, wy: 0, yaw: 0, isKamote: m.isKamote }));
   const roamingActiveObstacleBuf: RoamingMotoColliderSnapshot[] = [];
 
   // 2. 7 Rideable Parked Motorcycles (5 Signature Models in Bayan Moto Bay + 2 Curbside)
-  const bikes = buildRideableBikes(three, parent, proxyKit, anisotropy);
+  const bikes = buildRideableBikes(three, parent, proxyKit, anisotropy, texCache);
 
   // 3. Live Bayan Jeepney & Street Conflict State
   let jeepDist = terminalLoopDist;

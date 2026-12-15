@@ -5,7 +5,10 @@ import {
   createMiniSignTexture,
   type DistrictMaterials,
 } from "@/lib/world/outdoors/district-shared";
-import { buildPhilippineJeepneyRig } from "@/lib/world/outdoors/jeepney-builder";
+import {
+  buildPhilippineJeepneyRig,
+  type VehicleSharedTextureCache,
+} from "@/lib/world/outdoors/jeepney-builder";
 import { createShowcaseMotorcycleSpec } from "@/lib/world/outdoors/motorcycle-specs";
 import { buildTricycleMesh } from "@/lib/world/outdoors/street-tricycles";
 import type { RoamingJeepRig } from "@/lib/world/outdoors/vehicle-traffic";
@@ -35,6 +38,7 @@ export function buildJeepneyDistrict(
   proxyKit: HitProxyKit,
   mats: DistrictMaterials,
   anisotropy: number,
+  texCache?: VehicleSharedTextureCache,
 ): JeepneyDistrictHandles {
   const {
     steelMat,
@@ -197,8 +201,8 @@ export function buildJeepneyDistrict(
   parent.add(todaDivider);
   const todaSignGroup = new three.Group();
   todaSignGroup.position.set(to3dX(1130), 0, to3dZ(2082));
-  const todaPost = new three.Mesh(new three.CylinderGeometry(0.05, 0.06, 2.05, 8), darkIronMat);
-  todaPost.position.y = 1.02;
+  const todaPost = new three.Mesh(new three.CylinderGeometry(0.05, 0.06, 1.78, 8), darkIronMat);
+  todaPost.position.y = 0.89;
   todaPost.castShadow = true;
   const todaSignTex = createMiniSignTexture(
     three,
@@ -220,6 +224,7 @@ export function buildJeepneyDistrict(
     { ...createShowcaseMotorcycleSpec("tricycle", 1), plateCode: "TODA 08" },
     false,
     anisotropy,
+    texCache,
   );
   reserveTrike.group.position.set(to3dX(1220), 0, to3dZ(2138));
   reserveTrike.group.rotation.y = -Math.PI / 2;
@@ -228,7 +233,7 @@ export function buildJeepneyDistrict(
   parent.add(reserveTrike.group);
 
   // 5. Upgraded Open-Bench Multi-Skin Roaming Philippine "BAYAN" Sarao Jeepney!
-  const jeepRig = buildPhilippineJeepneyRig(three, mats, "bayan-blue", anisotropy, true);
+  const jeepRig = buildPhilippineJeepneyRig(three, mats, "bayan-blue", anisotropy, true, texCache);
   parent.add(jeepRig.group);
 
   const jeepProxy = proxyKit.create(

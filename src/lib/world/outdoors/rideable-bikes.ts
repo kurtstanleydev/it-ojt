@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import { MOTO_BAY_STALLS } from "@/lib/world/layout";
+import type { VehicleSharedTextureCache } from "@/lib/world/outdoors/jeepney-builder";
 import {
   buildMotorcycleMesh,
   createShowcaseMotorcycleSpec,
@@ -43,6 +44,7 @@ export function buildRideableBikes(
   parent: THREE.Object3D,
   proxyKit: HitProxyKit,
   anisotropy: number,
+  texCache?: VehicleSharedTextureCache,
 ): RideableBikesHandles {
   const interactables: THREE.Object3D[] = [];
   const rideableBikes: RideableBikeEntry[] = MOTO_BAY_STALLS.map((stall, idx) => {
@@ -50,7 +52,7 @@ export function buildRideableBikes(
       stall.model,
       stall.model === "tricycle" ? 0 : idx >= 5 ? 1 : 0,
     );
-    const rig = buildMotorcycleMesh(three, spec, false, anisotropy);
+    const rig = buildMotorcycleMesh(three, spec, false, anisotropy, texCache);
     const x3 = to3dX(stall.wx);
     const z3 = to3dZ(stall.wy);
     rig.group.position.set(x3, 0, z3);

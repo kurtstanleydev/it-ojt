@@ -4,6 +4,7 @@ import type { DistrictMaterials } from "@/lib/world/outdoors/district-shared";
 import {
   buildPhilippineJeepneyRig,
   type JeepneyLiveryId,
+  type VehicleSharedTextureCache,
 } from "@/lib/world/outdoors/jeepney-builder";
 import {
   sampleRoadLoop,
@@ -88,6 +89,7 @@ export function buildRoamingMotoFleet(
   balancedGroup: THREE.Group,
   loops: readonly PrecomputedRoadLoop[],
   anisotropy: number,
+  texCache?: VehicleSharedTextureCache,
 ): RoamingMotoAgent[] {
   const lawfulSpecs = generateRandomMotorcycleFleet(7);
   const allSpecs = [
@@ -109,7 +111,7 @@ export function buildRoamingMotoFleet(
   return allSpecs.map((spec, idx) => {
     const isKamote = spec.rider === "kamote";
     const isTrike = spec.model === "tricycle";
-    const rig = buildMotorcycleMesh(three, spec, true, anisotropy);
+    const rig = buildMotorcycleMesh(three, spec, true, anisotropy, texCache);
     const highOnly = isTrike || (!isKamote && (idx === 5 || idx === 6));
     (highOnly ? balancedGroup : parent).add(rig.group);
     const loopIdx = roamingLoopAssign[idx]!;
@@ -227,6 +229,7 @@ export function buildExtraRoamingJeepneys(
   mats: DistrictMaterials,
   loops: readonly PrecomputedRoadLoop[],
   anisotropy: number,
+  texCache?: VehicleSharedTextureCache,
 ): ExtraRoamingJeepAgent[] {
   const configs: ReadonlyArray<{
     livery: JeepneyLiveryId;
@@ -240,7 +243,7 @@ export function buildExtraRoamingJeepneys(
     { livery: "fiesta-gold", loopIdx: 4, frac: 0.64, speed: 8.2, balancedOnly: true },
   ];
   return configs.map((cfg) => {
-    const rig = buildPhilippineJeepneyRig(three, mats, cfg.livery, anisotropy, false);
+    const rig = buildPhilippineJeepneyRig(three, mats, cfg.livery, anisotropy, false, texCache);
     (cfg.balancedOnly ? balancedGroup : parent).add(rig.group);
     const lp = loops[cfg.loopIdx]!;
     return {

@@ -1,6 +1,7 @@
 import type * as THREE from "three";
 import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
+import { softBox, turnedProfile } from "@/lib/world/model-geometry";
 import {
   BARANGAY_ARCH_POS,
   BARANGAY_TRASH_DRUMS,
@@ -10,7 +11,7 @@ import { createBarangayArchSignTexture } from "@/lib/world/outdoors/ph-street-te
 import { buildPhStreetVendors } from "@/lib/world/outdoors/ph-street-vendors";
 import type { SkyPalette } from "@/lib/world/sky";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
-import { makeFrontSignBox, type HitProxyKit } from "@/lib/world/three-utils";
+import type { HitProxyKit } from "@/lib/world/three-utils";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 
 export interface FilipinoAcnhVillageHandles {
@@ -20,11 +21,37 @@ export interface FilipinoAcnhVillageHandles {
   animate: (nowSec: number, quality: WorldGraphicsQuality, reducedMotion: boolean) => void;
 }
 
+/** Creates an authentic 5-point Philippine Capiz Parol star extrusion centered at origin. */
+function createParolStarGeometry(three: typeof THREE, outerR: number, innerR: number): THREE.BufferGeometry {
+  const shape = new three.Shape();
+  for (let i = 0; i < 10; i += 1) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const a = (i * Math.PI) / 5 + Math.PI / 2;
+    const x = Math.cos(a) * r;
+    const y = Math.sin(a) * r;
+    if (i === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  shape.closePath();
+  const geo = new three.ExtrudeGeometry(shape, {
+    depth: 0.06,
+    bevelEnabled: true,
+    bevelSegments: 1,
+    bevelSize: 0.012,
+    bevelThickness: 0.015,
+    steps: 1,
+  });
+  geo.translate(0, 0, -0.03);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 /**
- * Builds the authentic Philippine Urban Streetscape & Barangay environment:
- * - Modern Painted Concrete PH Barangay Welcome Archway ("BRGY. OJT ISLAND") w/ hanging Parols
+ * Builds the sculpted Philippine Urban Streetscape & Barangay environment:
+ * - Architectural Painted Concrete PH Barangay Welcome Archway w/ diagonal corbels, 3D sun medallion,
+ *   double-sided civic signage & 5-point extruded Capiz Parols
  * - Aling Nena's Sari-Sari Store, Piso WiFi Vendo, Fishball/Kwek-Kwek Cart, Taho & Sorbetes Carts
- * - Bayside Concrete Waiting Shed, Coastal Tambayan & Blue 55-Gallon Barangay Trash Drums
+ * - Bayside Concrete Waiting Shed, Coastal Tambayan & Ribbed 55-Gallon Barangay Trash Drums
  * - Tropical Narra/Banaba/Mango trees, Banana clusters & Fiesta Banderitas
  */
 export function buildFilipinoAcnhVillage(
@@ -40,6 +67,7 @@ export function buildFilipinoAcnhVillage(
 
   const concreteCreamMat = new three.MeshLambertMaterial({ color: "#F8FAFC" });
   const cobaltMat = new three.MeshLambertMaterial({ color: "#1E3A8A" });
+  const redAccentMat = new three.MeshLambertMaterial({ color: "#DC2626" });
   const goldTrimMat = new three.MeshLambertMaterial({ color: "#FACC15" });
   const bumperBlackMat = new three.MeshLambertMaterial({ color: "#18181B" });
   const bambooMat = new three.MeshLambertMaterial({ color: "#CFA45E" });
@@ -58,23 +86,23 @@ export function buildFilipinoAcnhVillage(
     roughness: 0.25,
   });
 
+  // 5-Point Extruded Philippine Capiz Parols (shared geometry across both arch parols!)
   const parolPivots: THREE.Group[] = [];
-  const starGeo = new three.OctahedronGeometry(0.22, 0);
-  const tailGeo = new three.BoxGeometry(0.05, 0.22, 0.02);
+  const starOuterGeo = createParolStarGeometry(three, 0.25, 0.11);
+  const starInnerGeo = createParolStarGeometry(three, 0.15, 0.07);
+  const tailGeo = new three.BoxGeometry(0.055, 0.24, 0.02);
   const addParol = (target: THREE.Object3D, x: number, y: number, z: number, scale = 1) => {
     const pivot = new three.Group();
     pivot.position.set(x, y, z);
     pivot.scale.setScalar(scale);
-    const ring = new three.Mesh(new three.TorusGeometry(0.26, 0.026, 6, 14), bambooMat);
-    const starA = new three.Mesh(starGeo, parolGlowMat);
-    starA.scale.set(1, 1, 0.32);
-    const starB = new three.Mesh(starGeo, parolRedMat);
-    starB.rotation.z = Math.PI / 4;
-    starB.scale.set(0.86, 0.86, 0.26);
-    for (const tx of [-0.08, 0.08]) {
+    const ring = new three.Mesh(new three.TorusGeometry(0.28, 0.024, 6, 16), bambooMat);
+    const starA = new three.Mesh(starOuterGeo, parolGlowMat);
+    const starB = new three.Mesh(starInnerGeo, parolRedMat);
+    starB.position.z = 0.01;
+    for (const tx of [-0.09, 0.09]) {
       const tail = new three.Mesh(tailGeo, parolRedMat);
-      tail.position.set(tx, -0.32, 0);
-      tail.rotation.z = tx < 0 ? 0.14 : -0.14;
+      tail.position.set(tx, -0.34, 0);
+      tail.rotation.z = tx < 0 ? 0.15 : -0.15;
       pivot.add(tail);
     }
     pivot.add(ring, starA, starB);
@@ -82,7 +110,7 @@ export function buildFilipinoAcnhVillage(
     parolPivots.push(pivot);
   };
 
-  // 1. MODERN PAINTED CONCRETE PH BARANGAY WELCOME ARCHWAY
+  // 1. ARCHITECTURAL PAINTED CONCRETE PH BARANGAY WELCOME ARCHWAY
   const archGroup = new three.Group();
   const archZ = to3dZ(BARANGAY_ARCH_POS.y);
   const archLeftX = to3dX(BARANGAY_ARCH_POS.leftX);
@@ -90,79 +118,124 @@ export function buildFilipinoAcnhVillage(
   const archCx = to3dX(BARANGAY_ARCH_POS.centerX);
   const archSpanW = archRightX - archLeftX;
 
-  for (const px of [archLeftX, archRightX] as const) {
-    const basePlinth = new three.Mesh(new three.BoxGeometry(0.76, 0.42, 0.76), cobaltMat);
-    basePlinth.position.set(px, 0.21, archZ);
+  for (const [idx, px] of ([archLeftX, archRightX] as const).entries()) {
+    const inward = idx === 0 ? 1 : -1;
+    // Stepped concrete pedestal + wheel-guard bumper + striped safety collar
+    const basePlinth = new three.Mesh(softBox(three, 0.84, 0.36, 0.84, 0.03), cobaltMat);
+    basePlinth.position.set(px, 0.18, archZ);
     basePlinth.castShadow = true;
-    const hazardStripe = new three.Mesh(new three.BoxGeometry(0.78, 0.14, 0.78), goldTrimMat);
-    hazardStripe.position.set(px, 0.46, archZ);
-    const hazardBand = new three.Mesh(new three.BoxGeometry(0.79, 0.06, 0.79), bumperBlackMat);
-    hazardBand.position.set(px, 0.46, archZ);
-    const pillar = new three.Mesh(new three.BoxGeometry(0.56, 3.05, 0.56), concreteCreamMat);
-    pillar.position.set(px, 2.02, archZ);
+    const midPlinth = new three.Mesh(softBox(three, 0.74, 0.24, 0.74, 0.024), goldTrimMat);
+    midPlinth.position.set(px, 0.48, archZ);
+    const hazardBand = new three.Mesh(new three.BoxGeometry(0.76, 0.08, 0.76), bumperBlackMat);
+    hazardBand.position.set(px, 0.48, archZ);
+
+    // Fluted cream concrete pillar shaft + blue pilaster strips
+    const pillar = new three.Mesh(softBox(three, 0.56, 2.98, 0.56, 0.028), concreteCreamMat);
+    pillar.position.set(px, 2.04, archZ);
     pillar.castShadow = true;
-    const cap = new three.Mesh(new three.BoxGeometry(0.74, 0.18, 0.74), cobaltMat);
-    cap.position.set(px, 3.58, archZ);
-    const goldFinial = new three.Mesh(new three.SphereGeometry(0.16, 10, 8), goldTrimMat);
-    goldFinial.position.set(px, 3.8, archZ);
-    archGroup.add(basePlinth, hazardStripe, hazardBand, pillar, cap, goldFinial);
+    const pilaster = new three.Mesh(new three.BoxGeometry(0.16, 2.7, 0.6), cobaltMat);
+    pilaster.position.set(px, 2.04, archZ);
+
+    // Sculpted stepped capital + gold finial orb
+    const cap = new three.Mesh(softBox(three, 0.78, 0.2, 0.78, 0.025), cobaltMat);
+    cap.position.set(px, 3.6, archZ);
+    const goldFinial = new three.Mesh(new three.SphereGeometry(0.165, 10, 8), goldTrimMat);
+    goldFinial.position.set(px, 3.84, archZ);
+
+    // Diagonal civic arch corbel haunch bridging pillar seamlessly into overhead beam!
+    const corbel = new three.Mesh(softBox(three, 0.85, 0.26, 0.44, 0.024), cobaltMat);
+    corbel.position.set(px + inward * 0.56, 3.16, archZ);
+    corbel.rotation.z = inward * 0.56;
+    const corbelTrim = new three.Mesh(new three.BoxGeometry(0.82, 0.07, 0.48), goldTrimMat);
+    corbelTrim.position.set(px + inward * 0.56, 3.05, archZ);
+    corbelTrim.rotation.z = inward * 0.56;
+
+    archGroup.add(basePlinth, midPlinth, hazardBand, pillar, pilaster, cap, goldFinial, corbel, corbelTrim);
   }
 
-  const archBeam = new three.Mesh(new three.BoxGeometry(archSpanW + 0.85, 0.78, 0.48), cobaltMat);
+  // Overhead beam + stepped Art-Deco civic pediment crown + 3D Sun Medallion
+  const archBeam = new three.Mesh(softBox(three, archSpanW + 0.9, 0.84, 0.52, 0.03), cobaltMat);
   archBeam.position.set(archCx, 3.68, archZ);
   archBeam.castShadow = true;
-  const archCrown = new three.Mesh(new three.BoxGeometry(archSpanW * 0.62, 0.28, 0.54), concreteCreamMat);
-  archCrown.position.set(archCx, 4.18, archZ);
-  const archGoldTop = new three.Mesh(new three.BoxGeometry(archSpanW + 0.92, 0.09, 0.54), goldTrimMat);
-  archGoldTop.position.set(archCx, 4.08, archZ);
-  const archSign = makeFrontSignBox(
-    three,
-    5.4,
-    0.88,
-    0.12,
-    createBarangayArchSignTexture(three, anisotropy),
-    cobaltMat,
-    0.26,
+  const archGoldTop = new three.Mesh(softBox(three, archSpanW + 0.98, 0.1, 0.58, 0.018), goldTrimMat);
+  archGoldTop.position.set(archCx, 4.13, archZ);
+  const archCrown = new three.Mesh(softBox(three, archSpanW * 0.58, 0.3, 0.54, 0.024), concreteCreamMat);
+  archCrown.position.set(archCx, 4.3, archZ);
+  const archCrownCap = new three.Mesh(softBox(three, archSpanW * 0.34, 0.18, 0.56, 0.02), redAccentMat);
+  archCrownCap.position.set(archCx, 4.5, archZ);
+  const sunMedallion = new three.Mesh(new three.CylinderGeometry(0.32, 0.32, 0.14, 14), goldTrimMat);
+  sunMedallion.rotation.x = Math.PI / 2;
+  sunMedallion.position.set(archCx, 4.52, archZ);
+  const sunCore = new three.Mesh(new three.CylinderGeometry(0.22, 0.22, 0.16, 12), cobaltMat);
+  sunCore.rotation.x = Math.PI / 2;
+  sunCore.position.set(archCx, 4.52, archZ);
+
+  // Double-sided single-draw illuminated arch headers (front + rear exit sign!)
+  const frontArchTex = createBarangayArchSignTexture(three, anisotropy, "front");
+  const frontArchFace = new three.Mesh(
+    new three.PlaneGeometry(5.5, 0.84),
+    new three.MeshStandardMaterial({
+      map: frontArchTex,
+      emissive: "#FFFFFF",
+      emissiveMap: frontArchTex,
+      emissiveIntensity: 0.26,
+      roughness: 0.38,
+    }),
   );
-  archSign.position.set(archCx, 3.68, archZ + 0.26);
-  archGroup.add(archBeam, archCrown, archGoldTop, archSign);
-  addParol(villageRoot, archLeftX + 0.85, 2.95, archZ + 0.12, 0.82);
-  addParol(villageRoot, archRightX - 0.85, 2.95, archZ + 0.12, 0.82);
+  frontArchFace.position.set(archCx, 3.68, archZ + 0.27);
+
+  const backArchTex = createBarangayArchSignTexture(three, anisotropy, "back");
+  const backArchFace = new three.Mesh(
+    new three.PlaneGeometry(5.5, 0.84),
+    new three.MeshStandardMaterial({
+      map: backArchTex,
+      emissive: "#FFFFFF",
+      emissiveMap: backArchTex,
+      emissiveIntensity: 0.22,
+      roughness: 0.38,
+    }),
+  );
+  backArchFace.rotation.y = Math.PI;
+  backArchFace.position.set(archCx, 3.68, archZ - 0.27);
+
+  archGroup.add(archBeam, archGoldTop, archCrown, archCrownCap, sunMedallion, sunCore, frontArchFace, backArchFace);
+  addParol(villageRoot, archLeftX + 1.02, 2.86, archZ + 0.12, 0.84);
+  addParol(villageRoot, archRightX - 1.02, 2.86, archZ + 0.12, 0.84);
   villageRoot.add(archGroup);
 
-  // 2. AUTHENTIC PH NEIGHBORHOOD VENDORS, SARI-SARI STORE, PISO WIFI & BAYSIDE SHED
+  // 2. SCULPTED PH NEIGHBORHOOD VENDORS, SARI-SARI STORE, PISO WIFI, CARTS & BAYSIDE SHED
   const vendors = buildPhStreetVendors(three, villageRoot, proxyKit, anisotropy);
 
-  // 3. INSTANCED BLUE 55-GALLON BARANGAY TRASH DRUMS (1 draw call!)
+  // 3. INSTANCED RIBBED 55-GALLON BARANGAY TRASH DRUMS (turnedProfile w/ rolling hoops + dark liner!)
   const drumMat = new three.MeshLambertMaterial({ color: "#1D4ED8" });
-  const drumRimMat = new three.MeshLambertMaterial({ color: "#1E293B" });
-  const drumInst = new three.InstancedMesh(
-    new three.CylinderGeometry(0.24, 0.24, 0.74, 10),
-    drumMat,
-    BARANGAY_TRASH_DRUMS.length,
+  const drumRimMat = new three.MeshLambertMaterial({ color: "#111827" });
+  const ribbedDrumGeo = turnedProfile(
+    three,
+    [
+      [0.22, 0], [0.245, 0.02], [0.238, 0.21], [0.256, 0.235], [0.238, 0.26],
+      [0.238, 0.49], [0.256, 0.515], [0.238, 0.54], [0.245, 0.72], [0.254, 0.745],
+      [0.22, 0.745], [0.215, 0.66],
+    ],
+    12,
   );
+  const drumInst = new three.InstancedMesh(ribbedDrumGeo, drumMat, BARANGAY_TRASH_DRUMS.length);
   drumInst.castShadow = true;
   const drumRimInst = new three.InstancedMesh(
-    new three.TorusGeometry(0.245, 0.025, 5, 10),
+    new three.CylinderGeometry(0.215, 0.215, 0.04, 12),
     drumRimMat,
-    BARANGAY_TRASH_DRUMS.length * 2,
+    BARANGAY_TRASH_DRUMS.length,
   );
-  let rIdx = 0;
   BARANGAY_TRASH_DRUMS.forEach((d, idx) => {
     const dx = to3dX(d.x);
     const dz = to3dZ(d.y);
-    dummy.position.set(dx, 0.37, dz);
+    dummy.position.set(dx, 0, dz);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.setScalar(1);
     dummy.updateMatrix();
     drumInst.setMatrixAt(idx, dummy.matrix);
-    for (const ry of [0.24, 0.52]) {
-      dummy.position.set(dx, ry, dz);
-      dummy.rotation.set(Math.PI / 2, 0, 0);
-      dummy.updateMatrix();
-      drumRimInst.setMatrixAt(rIdx, dummy.matrix);
-      rIdx += 1;
-    }
+    dummy.position.set(dx, 0.69, dz);
+    dummy.updateMatrix();
+    drumRimInst.setMatrixAt(idx, dummy.matrix);
   });
   dummy.rotation.set(0, 0, 0);
   drumInst.instanceMatrix.needsUpdate = true;
