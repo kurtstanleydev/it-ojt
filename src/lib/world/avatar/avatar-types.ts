@@ -110,6 +110,8 @@ export interface AvatarPoseOptions {
   storeAction?: StoreRoleplayAction | null;
   storeActionTime?: number;
   activeActivity?: WorldAvatarActivity | null;
+  /** Live non-destructive Pickleball court glam & "kumekembot" mode for male avatars. */
+  pickleballGlam?: boolean;
   nowSec: number;
   dt?: number;
   reducedMotion: boolean;
@@ -181,6 +183,8 @@ export interface AvatarRigParts {
   zoneAuraMat: THREE.MeshBasicMaterial;
   packGroupRef: THREE.Group | null;
   lanyardCardGroup: THREE.Group | null;
+  pickleballGlamSkirt: THREE.Group | null;
+  pickleballGlamBow: THREE.Group | null;
   staticTorsoBatched?: boolean;
   shirtMat: THREE.MeshStandardMaterial;
   skinMat: THREE.MeshStandardMaterial;

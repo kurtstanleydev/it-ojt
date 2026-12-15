@@ -1,4 +1,9 @@
 import type * as THREE from "three";
+import {
+  findNearbyPandesalInteractable,
+  stepActiveKartRaceSim,
+  stepActiveRacquetSim,
+} from "@/lib/world/engine/engine-activities";
 import { stepBasketballCourtAvatar } from "@/lib/world/engine/engine-basketball";
 import {
   cancelWalkTargets,
@@ -331,6 +336,8 @@ export function stepSimulation(
     }
   } else if (ctx.activeBasketballPose) {
     stepBasketballCourtAvatar(ctx);
+  } else if (stepActiveKartRaceSim(ctx, dt, nowMs) || stepActiveRacquetSim(ctx, dt)) {
+    // Active Go-Kart race or Badminton/Pickleball match owns outdoor position!
   } else if (stepActiveVehicleSim(ctx, dt, nowMs, vx, vy, mag)) {
     // Active motorcycle or live Bayan Jeepney handled movement & HUD sync!
   } else {
@@ -444,21 +451,14 @@ export function stepSimulation(
       }
     }
 
-    const stationNearest = findNearestInteractable(
-      selfAvatar.x,
-      selfAvatar.y,
-      ctx.state.desks,
-      ctx.state.memberById,
-    );
+    const stationNearest = findNearestInteractable(selfAvatar.x, selfAvatar.y, ctx.state.desks, ctx.state.memberById);
     const vehicleNearest = findNearestVehicleInteractable(ctx);
+    const pandesalNearest = findNearbyPandesalInteractable(ctx);
     const npcNearest = ctx.townNpcs.findNearestNpc(selfAvatar.x, selfAvatar.y);
     let nearest = stationNearest;
-    if (vehicleNearest && (!nearest || vehicleNearest.dist < nearest.dist)) {
-      nearest = vehicleNearest;
-    }
-    if (npcNearest && (!nearest || npcNearest.dist < nearest.dist)) {
-      nearest = npcNearest;
-    }
+    if (vehicleNearest && (!nearest || vehicleNearest.dist < nearest.dist)) nearest = vehicleNearest;
+    if (pandesalNearest && (!nearest || pandesalNearest.dist < nearest.dist)) nearest = pandesalNearest;
+    if (npcNearest && (!nearest || npcNearest.dist < nearest.dist)) nearest = npcNearest;
     ctx.currentNearby = nearest;
     const nearbyKey = nearest ? `${nearest.kind}:${nearest.id}` : "";
     if (nearbyKey !== ctx.lastNearbyKey) {

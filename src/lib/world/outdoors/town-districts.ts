@@ -5,6 +5,7 @@ import type {
   BasketballLivePose,
   BasketballShotLaunch,
 } from "@/lib/world/basketball/kuroko-types";
+import type { RacquetLiveFrame } from "@/lib/world/games/racquet-sim";
 import type { LabelAnchorData } from "@/lib/world/label-projector";
 import type { JeepneyRouteStop } from "@/lib/world/layout";
 import { buildBasketballDistrict } from "@/lib/world/outdoors/district-basketball";
@@ -12,8 +13,11 @@ import { buildCampusAndWaterfrontDistrict } from "@/lib/world/outdoors/district-
 import { buildJeepneyDistrict } from "@/lib/world/outdoors/district-jeepney";
 import { createDistrictMaterials } from "@/lib/world/outdoors/district-shared";
 import { createVehicleSharedTextureCache } from "@/lib/world/outdoors/jeepney-builder";
+import { buildKartingCircuit } from "@/lib/world/outdoors/karting-track";
 import { buildOuterExpansionDistrict } from "@/lib/world/outdoors/outer-expansion";
+import { buildPandesalVendor } from "@/lib/world/outdoors/pandesal-vendor";
 import { buildPhUrbanRoadProps } from "@/lib/world/outdoors/ph-urban-road-props";
+import { buildOutdoorSportsCourts } from "@/lib/world/outdoors/sports-courts";
 import { buildStreetPostes } from "@/lib/world/outdoors/street-poste";
 import { buildStreetTrafficSigns } from "@/lib/world/outdoors/street-traffic-signs";
 import {
@@ -25,6 +29,7 @@ import {
 } from "@/lib/world/outdoors/vehicle-traffic";
 import type { SkyPalette } from "@/lib/world/sky";
 import { createHitProxyKit } from "@/lib/world/three-utils";
+import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
 import type { JeepObstaclePose } from "@/lib/world/vehicles/vehicle-hitboxes";
 import type { WorldGraphicsQuality, WorldZoneId } from "@/lib/world/types";
 
@@ -62,6 +67,9 @@ export interface TownDistrictsHandles {
   syncBasketballMode: (pose: BasketballLivePose | null) => void;
   syncFullCourtFrame: (frame: FullCourtLiveFrame | null) => void;
   launchKurokoShot: (shot: BasketballShotLaunch) => void;
+  syncRacquetFrame: (frame: RacquetLiveFrame | null) => void;
+  syncKartRaceFrame: (frame: KartRaceLiveFrame | null) => void;
+  getPandesalVendorPose: () => { x3d: number; z3d: number; wx: number; wy: number; yaw: number; moving: boolean };
 }
 
 /**
@@ -107,6 +115,19 @@ export function buildTownDistricts(
     anisotropy,
   );
   const outerExpansion = buildOuterExpansionDistrict(three, parent, dummy, mats, anisotropy, shaderUniforms, sharedAsphaltTex);
+  const pandesal = buildPandesalVendor(three, parent, proxyKit, anisotropy);
+  const sportsCourts = buildOutdoorSportsCourts(three, parent, mats, proxyKit, anisotropy);
+  const karting = buildKartingCircuit(three, parent, mats, proxyKit, anisotropy);
+  const roamingMotoScratch: RoamingMotoColliderSnapshot[] = [];
+  const pandesalObstacleScratch = {
+    id: "pandesal-vendor",
+    wx: 0,
+    wy: 0,
+    yaw: 0,
+    isKamote: false,
+    isTricycle: true,
+    sidecarOffsetX: -14,
+  };
 
   function applySky(sky: SkyPalette) {
     jeepney.applySky(sky);
@@ -114,6 +135,9 @@ export function buildTownDistricts(
     traffic.applySky(sky);
     campusWaterfront.applySky(sky);
     outerExpansion.applySky(sky);
+    pandesal.applySky(sky);
+    sportsCourts.applySky(sky);
+    karting.applySky(sky);
   }
 
   let lodAccumSec = 0.2;
@@ -138,10 +162,13 @@ export function buildTownDistricts(
     );
     campusWaterfront.animate(nowSec, dt, quality, reducedMotion, playerX3d, playerZ3d);
     basketball.animate(nowSec, dt, reducedMotion, quality);
+    pandesal.animate(nowSec, dt, quality, reducedMotion, playerX3d, playerZ3d, ignorePlayerYield);
     lodAccumSec += dt;
     if (lodAccumSec >= 0.14) {
       lodAccumSec = 0;
       outerExpansion.updateDistanceLod(playerX3d, playerZ3d, quality);
+      sportsCourts.updateDistanceLod(playerX3d, playerZ3d, quality);
+      karting.updateDistanceLod(playerX3d, playerZ3d, quality);
     }
     return trafficRes;
   }
@@ -151,15 +178,34 @@ export function buildTownDistricts(
       ...jeepney.interactables,
       ...traffic.interactables,
       ...basketball.interactables,
+      ...pandesal.interactables,
+      ...sportsCourts.interactables,
+      ...karting.interactables,
     ],
     outerRoadMat: outerExpansion.outerRoadMat,
-    setQuality: traffic.setQuality,
+    setQuality(quality) {
+      traffic.setQuality(quality);
+      pandesal.setQuality(quality);
+    },
     applySky,
     animate,
-    appendTrafficLabels: traffic.appendTrafficLabels,
+    appendTrafficLabels(out, nowMs) {
+      traffic.appendTrafficLabels(out, nowMs);
+      pandesal.appendLabel(out, nowMs);
+    },
     reactToPlayerHorn: traffic.reactToPlayerHorn,
     getRideableBikes: traffic.getRideableBikes,
-    getRoamingMotoObstacles: traffic.getRoamingMotoObstacles,
+    getRoamingMotoObstacles() {
+      const base = traffic.getRoamingMotoObstacles();
+      roamingMotoScratch.length = 0;
+      for (let i = 0; i < base.length; i++) roamingMotoScratch.push(base[i]!);
+      const p = pandesal.getPose();
+      pandesalObstacleScratch.wx = p.wx;
+      pandesalObstacleScratch.wy = p.wy;
+      pandesalObstacleScratch.yaw = p.yaw;
+      roamingMotoScratch.push(pandesalObstacleScratch);
+      return roamingMotoScratch;
+    },
     getExtraJeepObstacles: traffic.getExtraJeepObstacles,
     claimMotorcycle: traffic.claimMotorcycle,
     parkMotorcycle: traffic.parkMotorcycle,
@@ -172,5 +218,8 @@ export function buildTownDistricts(
     syncBasketballMode: basketball.syncBasketballMode,
     syncFullCourtFrame: basketball.syncFullCourtFrame,
     launchKurokoShot: basketball.launchKurokoShot,
+    syncRacquetFrame: sportsCourts.syncRacquetFrame,
+    syncKartRaceFrame: karting.syncKartRaceFrame,
+    getPandesalVendorPose: pandesal.getPose,
   };
 }

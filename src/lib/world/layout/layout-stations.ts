@@ -4,12 +4,20 @@ import type {
   WorldMemberSnapshot,
 } from "@/lib/world/types";
 import {
+  EMPANADA_CART_POS,
   FISHBALL_CART_POS,
   PISO_WIFI_POS,
   SARI_SARI_POS,
   SORBETES_CART_POS,
   TAHO_CART_POS,
 } from "@/lib/world/outdoors/filipino-acnh-anchors";
+import { KARTING_PIT_POS, KARTING_TRACK_POS } from "@/lib/world/outdoors/karting-track";
+import {
+  BADMINTON_COURT_POS,
+  BADMINTON_INTERACT_POS,
+  PICKLEBALL_COURT_POS,
+  PICKLEBALL_INTERACT_POS,
+} from "@/lib/world/outdoors/sports-courts";
 import {
   BASKETBALL_COURT_POS,
   CAMPFIRE_POS,
@@ -233,10 +241,39 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
   },
   {
     id: "sorbetes-cart",
-    label: "Sorbetes Cart",
+    label: "Torbetet Cart",
     shortHint: "Cheese · Ube · Mango Cone",
     rect: { x: SORBETES_CART_POS.x - 36, y: SORBETES_CART_POS.y - 26, w: 72, h: 52 },
     interactPoint: { x: SORBETES_CART_POS.x, y: SORBETES_CART_POS.y + 46 },
+  },
+  {
+    id: "empanada-cart",
+    label: "Ilocos Empanada Cart",
+    shortHint: "Crispy Orange · Sukang Iloko",
+    rect: { x: EMPANADA_CART_POS.x - 36, y: EMPANADA_CART_POS.y - 26, w: 72, h: 52 },
+    interactPoint: { x: EMPANADA_CART_POS.x, y: EMPANADA_CART_POS.y + 46 },
+  },
+  // Outer Island Sports & Racing Venues (Badminton, Pickleball, Karting)
+  {
+    id: "badminton-court",
+    label: "OJT Badminton Court",
+    shortHint: "Smash & Drop · Bot & 1v1 PvP",
+    rect: { x: BADMINTON_COURT_POS.x - 200, y: BADMINTON_COURT_POS.y - 304, w: 400, h: 608 },
+    interactPoint: { x: BADMINTON_INTERACT_POS.x, y: BADMINTON_INTERACT_POS.y },
+  },
+  {
+    id: "pickleball-court",
+    label: "OJT Pickleball Club",
+    shortHint: "Dink & Drive · Bot & 1v1 PvP",
+    rect: { x: PICKLEBALL_COURT_POS.x - 192, y: PICKLEBALL_COURT_POS.y - 272, w: 384, h: 544 },
+    interactPoint: { x: PICKLEBALL_INTERACT_POS.x, y: PICKLEBALL_INTERACT_POS.y },
+  },
+  {
+    id: "karting-court",
+    label: "OJT Karting Circuit",
+    shortHint: "3-Lap Grand Prix · Drift Boost",
+    rect: { x: KARTING_TRACK_POS.x - 520, y: KARTING_TRACK_POS.y - 440, w: 1040, h: 880 },
+    interactPoint: { x: KARTING_PIT_POS.x, y: KARTING_PIT_POS.y },
   },
 ];
 

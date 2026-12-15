@@ -51,6 +51,8 @@ interface UseWorldActionsOptions {
   setCorkboardPosts: Dispatch<SetStateAction<WorldCorkboardPost[]>>;
   setActivePanel: Dispatch<SetStateAction<WorldActivePanel>>;
   onStartBasketball: () => void;
+  onStartRacquet: (sport: "badminton" | "pickleball") => void;
+  onStartKarting: () => void;
   setCoffeeCups: Dispatch<SetStateAction<number>>;
   setWishCount: Dispatch<SetStateAction<number>>;
   handleOpenShopCounter: () => boolean;
@@ -71,7 +73,7 @@ const PH_STREET_INTERACTIONS: Partial<
     WorldZoneId,
     {
       lines: readonly string[];
-      prop?: "hotdog" | "coke-float" | "iced-coffee" | "slurpee";
+      prop?: "hotdog" | "coke-float" | "iced-coffee" | "slurpee" | "ilocos-empanada" | "malunggay-pandesal";
       anim?: "present" | "sip";
       emote?: WorldEmoteId;
       activity: string;
@@ -123,13 +125,33 @@ const PH_STREET_INTERACTIONS: Partial<
   },
   "sorbetes-cart": {
     lines: [
-      "Dirty ice cream! Cheese, Ube & Mango sa sugar cone!",
-      "Kuya, ₱20 Sorbetes — puno hanggang taas!",
+      "Torbetet! Cheese, Ube & Mango sa sugar cone!",
+      "Kuya, ₱20 Torbetet — puno hanggang taas!",
     ],
     prop: "slurpee",
     anim: "sip",
-    activity: "grabbed a cone from the Sorbetes cart",
+    activity: "grabbed a cone from the Torbetet cart",
     freq: 820,
+  },
+  "empanada-cart": {
+    lines: [
+      "Crispy orange Ilocos Empanada! Extra Sukang Iloko, Manang!",
+      "Mainit-init na Ilocos Empanada w/ longganisa at itlog!",
+    ],
+    prop: "ilocos-empanada",
+    anim: "present",
+    activity: "grabbed a crispy Ilocos Empanada",
+    freq: 740,
+  },
+  "pandesal-cart": {
+    lines: [
+      "Init! Init! Mainit na Malunggay Pandesal — ₱20 isang supot!",
+      "Bagong hango na Malunggay Pandesal straight from the rolling bike!",
+    ],
+    prop: "malunggay-pandesal",
+    anim: "present",
+    activity: "bought hot Malunggay Pandesal from the roaming vendor",
+    freq: 860,
   },
 };
 
@@ -148,6 +170,8 @@ export function useWorldActions(options: UseWorldActionsOptions) {
     setCorkboardPosts,
     setActivePanel,
     onStartBasketball,
+    onStartRacquet,
+    onStartKarting,
     setCoffeeCups,
     setWishCount,
     handleOpenShopCounter,
@@ -227,6 +251,16 @@ export function useWorldActions(options: UseWorldActionsOptions) {
         playWorldChime(780);
         return;
       }
+      if (!activeShop && target.kind === "zone" && (target.id === "badminton-court" || target.id === "pickleball-court")) {
+        onStartRacquet(target.id === "badminton-court" ? "badminton" : "pickleball");
+        playWorldChime(820);
+        return;
+      }
+      if (!activeShop && target.kind === "zone" && target.id === "karting-court") {
+        onStartKarting();
+        playWorldChime(880);
+        return;
+      }
       if (!activeShop && target.kind === "zone" && isShopZoneId(target.id)) {
         const shopId = target.id;
         enterShopWithTransition(
@@ -257,6 +291,8 @@ export function useWorldActions(options: UseWorldActionsOptions) {
       handleOpenShopCounter,
       logSelf,
       onStartBasketball,
+      onStartKarting,
+      onStartRacquet,
       setActivePanel,
     ],
   );
@@ -330,6 +366,20 @@ export function useWorldActions(options: UseWorldActionsOptions) {
     playCoffeeBrewSfx();
   }
 
+  function handleBrewMatcha() {
+    setCoffeeCups((c) => c + 1);
+    setActivePanel(null);
+    canvasHandleRef.current?.spawnCoffeeSteamBurst();
+    canvasHandleRef.current?.playItemShowcase("matcha-frappe", "sip");
+    const line = "Studio Damo Matcha! 100% bagong tabas na damo!";
+    canvasHandleRef.current?.say(line);
+    broadcastCoffeeBrew();
+    broadcastEmote("coffee");
+    broadcastChat(line);
+    logSelf("coffee", "brewed a cup of Studio Damo Matcha");
+    playCoffeeBrewSfx();
+  }
+
   function handleTossCoin(fortune: string) {
     setWishCount((w) => w + 1);
     setActivePanel(null);
@@ -387,6 +437,7 @@ export function useWorldActions(options: UseWorldActionsOptions) {
     handleCorkPostCreated,
     handleCorkPostDeleted,
     handleBrewCoffee,
+    handleBrewMatcha,
     handleTossCoin,
     handleShopAction,
     handleShuttleRide,

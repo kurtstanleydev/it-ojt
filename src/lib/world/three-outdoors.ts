@@ -8,6 +8,7 @@ import type {
   BasketballLivePose,
   BasketballShotLaunch,
 } from "@/lib/world/basketball/kuroko-types";
+import type { RacquetLiveFrame } from "@/lib/world/games/racquet-sim";
 import type { LabelAnchorData } from "@/lib/world/label-projector";
 import type { JeepneyRouteStop } from "@/lib/world/layout";
 import type {
@@ -30,6 +31,7 @@ import { buildWeatherSystem } from "@/lib/world/outdoors/weather-system";
 import type { SkyPalette } from "@/lib/world/sky";
 import { createBarkTexture } from "@/lib/world/three-textures";
 import { createHitProxyKit } from "@/lib/world/three-utils";
+import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
 import type { JeepObstaclePose } from "@/lib/world/vehicles/vehicle-hitboxes";
 import type { WorldGraphicsQuality, WorldZoneId } from "@/lib/world/types";
 
@@ -48,6 +50,9 @@ export interface ThreeOutdoorsHandles {
   syncBasketballMode: (pose: BasketballLivePose | null) => void;
   syncFullCourtFrame: (frame: FullCourtLiveFrame | null) => void;
   launchKurokoShot: (shot: BasketballShotLaunch) => void;
+  syncRacquetFrame: (frame: RacquetLiveFrame | null) => void;
+  syncKartRaceFrame: (frame: KartRaceLiveFrame | null) => void;
+  getPandesalVendorPose: () => { x3d: number; z3d: number; wx: number; wy: number; yaw: number; moving: boolean };
   getRideableBikes: () => readonly RideableBikeEntry[];
   getRoamingMotoObstacles: () => readonly RoamingMotoColliderSnapshot[];
   getExtraJeepObstacles: () => readonly JeepObstaclePose[];
@@ -229,6 +234,9 @@ export function buildThreeIslandOutdoors(
     syncBasketballMode: districts.syncBasketballMode,
     syncFullCourtFrame: districts.syncFullCourtFrame,
     launchKurokoShot: districts.launchKurokoShot,
+    syncRacquetFrame: districts.syncRacquetFrame,
+    syncKartRaceFrame: districts.syncKartRaceFrame,
+    getPandesalVendorPose: districts.getPandesalVendorPose,
     getRideableBikes: districts.getRideableBikes,
     getRoamingMotoObstacles: districts.getRoamingMotoObstacles,
     getExtraJeepObstacles: districts.getExtraJeepObstacles,

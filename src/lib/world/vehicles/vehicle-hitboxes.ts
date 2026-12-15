@@ -41,6 +41,8 @@ export interface VehicleObstaclePose {
   readonly isKamote?: boolean;
   readonly model?: string;
   readonly isTricycle?: boolean;
+  /** Optional custom right-hand sidecar offset in world px (defaults to `TRICYCLE_SIDECAR_OFFSET_X`). */
+  readonly sidecarOffsetX?: number;
 }
 
 export interface JeepObstaclePose {
@@ -91,8 +93,9 @@ function pushCircleOutOfBikeOrTrike(
   );
   if (v.isTricycle || v.model === "tricycle") {
     // Local +X = driver left, -X = driver right -> world right-sidecar offset: (lx*cos, -lx*sin)
-    const scWx = v.wx + TRICYCLE_SIDECAR_OFFSET_X * Math.cos(v.yaw);
-    const scWy = v.wy - TRICYCLE_SIDECAR_OFFSET_X * Math.sin(v.yaw);
+    const scOff = v.sidecarOffsetX ?? TRICYCLE_SIDECAR_OFFSET_X;
+    const scWx = v.wx + scOff * Math.cos(v.yaw);
+    const scWy = v.wy - scOff * Math.sin(v.yaw);
     if (
       pushCircleOutOfVehicleCapsule(
         pos, r, scWx, scWy, v.yaw, TRICYCLE_SIDECAR_HALF_LEN, TRICYCLE_SIDECAR_RADIUS,

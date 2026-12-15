@@ -5,6 +5,7 @@ import {
   Coffee,
   Cpu,
   FileText,
+  Leaf,
   Radio,
   ShieldAlert,
   X,
@@ -25,6 +26,7 @@ interface WorldTelemetryPanelProps {
   onlineCount: number;
   coffeeCups: number;
   onBrewCoffee: () => void;
+  onBrewMatcha?: () => void;
   onClose: () => void;
 }
 
@@ -43,6 +45,7 @@ export function WorldTelemetryPanel({
   onlineCount,
   coffeeCups,
   onBrewCoffee,
+  onBrewMatcha,
   onClose,
 }: WorldTelemetryPanelProps) {
   const clock = getManilaClockParts();
@@ -215,15 +218,18 @@ export function WorldTelemetryPanel({
                   {coffeeCups}
                 </p>
               </div>
-              <Button
-                type="button"
-                size="sm"
-                onClick={onBrewCoffee}
-                className="h-9"
-              >
-                <Coffee className="h-4 w-4" aria-hidden="true" />
-                Brew Espresso
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="button" size="sm" onClick={onBrewCoffee} className="h-9">
+                  <Coffee className="h-4 w-4" aria-hidden="true" />
+                  Brew Espresso
+                </Button>
+                {onBrewMatcha ? (
+                  <Button type="button" variant="outline" size="sm" onClick={onBrewMatcha} className="h-9 border-emerald-500/45 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300">
+                    <Leaf className="h-4 w-4" aria-hidden="true" />
+                    Damo Matcha
+                  </Button>
+                ) : null}
+              </div>
             </div>
 
             <p className="font-mono text-xs text-muted-foreground">

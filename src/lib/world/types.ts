@@ -48,7 +48,9 @@ export type WorldShowcasePropId =
   | "dumbbell"
   | "protein-shake"
   | "marshmallow"
-  | "gold-coin";
+  | "gold-coin"
+  | "ilocos-empanada"
+  | "malunggay-pandesal";
 
 export type WorldShowcaseAnim = "present" | "sip" | "lift";
 
@@ -184,6 +186,11 @@ export type WorldZoneId =
   | "fishball-cart"
   | "taho-cart"
   | "sorbetes-cart"
+  | "empanada-cart"
+  | "pandesal-cart"
+  | "badminton-court"
+  | "pickleball-court"
+  | "karting-court"
   | WorldShopZoneId;
 
 export interface WorldMemberSnapshot {
@@ -292,7 +299,10 @@ export type WorldAvatarActivity =
   | "basketball"
   | "boxing"
   | "workout"
-  | "kiosk";
+  | "kiosk"
+  | "badminton"
+  | "pickleball"
+  | "karting";
 
 export interface WorldAvatarStyle {
   shirtColor: string;

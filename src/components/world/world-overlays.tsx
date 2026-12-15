@@ -2,20 +2,26 @@
 
 import { ArrowUp, Minus, Plus, RotateCcw } from "lucide-react";
 import dynamic from "next/dynamic";
-import type { WorldMenuTab } from "@/components/world/world-roster-drawer";
+import type { KartTouchControlPatch } from "@/components/world/world-kart-hud";
+import { WorldLiveChatbox } from "@/components/world/world-live-chatbox";
+import type { MinimapAvatarMarker } from "@/components/world/world-minimap-avatars";
 import { WorldMiniMap } from "@/components/world/world-minimap";
 import { WorldMobileControls } from "@/components/world/world-mobile-controls";
+import type { WorldMenuTab } from "@/components/world/world-roster-drawer";
+import { isMaleAvatarStyle } from "@/lib/world/avatar/avatar-pickleball-glam";
 import type { FullCourtLiveFrame } from "@/lib/world/basketball/fullcourt-types";
 import type {
   BasketballLivePose,
   BasketballMatchResult,
   BasketballShotLaunch,
 } from "@/lib/world/basketball/kuroko-types";
-import type { BoxingLivePose } from "@/lib/world/games/boxing-sim";
 import type { WorldControlSettings } from "@/lib/world/control-settings";
+import type { BoxingLivePose } from "@/lib/world/games/boxing-sim";
+import type { RacquetLiveFrame, RacquetSport } from "@/lib/world/games/racquet-sim";
 import type { DetectedGraphicsProfile } from "@/lib/world/graphics-profile";
 import type { GymMinigameResult } from "@/lib/world/gym-minigames";
 import type { NearbyInteractable } from "@/lib/world/layout";
+import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
 import type {
   GymMinigameId,
   GymWorkoutLiveState,
@@ -50,6 +56,14 @@ const WorldRosterDrawer = dynamic(
 );
 const WorldControlsEditor = dynamic(
   () => import("@/components/world/world-controls-editor").then((m) => m.WorldControlsEditor),
+  { ssr: false },
+);
+const WorldRacquetHud = dynamic(
+  () => import("@/components/world/world-racquet-hud").then((m) => m.WorldRacquetHud),
+  { ssr: false },
+);
+const WorldKartHud = dynamic(
+  () => import("@/components/world/world-kart-hud").then((m) => m.WorldKartHud),
   { ssr: false },
 );
 
@@ -88,6 +102,8 @@ export function resolveInteractPanel(
 interface WorldViewportControlsProps {
   nearby: NearbyInteractable | null;
   playerPos: { x: number; y: number };
+  avatarMarkers?: readonly MinimapAvatarMarker[];
+  onlineChatMembers?: ReadonlyArray<{ id: string; firstName: string; x?: number; y?: number }>;
   isInShop: boolean;
   drawerOpen: boolean;
   menuTab: WorldMenuTab;
@@ -96,6 +112,9 @@ interface WorldViewportControlsProps {
   activeGymMinigame: GymMinigameId | null;
   activeBoxing: boolean;
   activeBasketball: boolean;
+  activeRacquet?: RacquetSport | null;
+  activeKartFrame?: KartRaceLiveFrame | null;
+  kartPaused?: boolean;
   members: readonly WorldMemberSnapshot[];
   onlineUserIds: readonly string[];
   currentUserId: string;
@@ -164,96 +183,85 @@ interface WorldViewportControlsProps {
   onBasketballCallout: (text: string) => void;
   onBasketballComplete: (result: BasketballMatchResult) => void;
   onExitBasketball: () => void;
+  onRacquetFrame?: (frame: RacquetLiveFrame | null) => void;
+  onRacquetComplete?: (summary: string) => void;
+  onExitRacquet?: () => void;
+  onSetKartPaused?: (paused: boolean) => void;
+  onKartRestart?: () => void;
+  onKartExit?: () => void;
+  onKartControl?: (patch: KartTouchControlPatch) => void;
+  onSendChat?: (text: string) => void;
+  onWalkToMember?: (memberId: string) => void;
   onCloseDrawer: () => void;
 }
 
 export function WorldViewportControls({
-  nearby,
-  playerPos,
-  isInShop,
-  drawerOpen,
-  menuTab,
-  hideMobileControls,
-  hideMiniMap,
-  activeGymMinigame,
-  activeBoxing,
-  activeBasketball,
-  members,
-  onlineUserIds,
-  currentUserId,
-  currentUserName,
-  sendWorldEvent,
-  subscribeWorldEvent,
-  isAdmin,
-  unreadNotificationsCount,
-  pendingReviewCount,
-  hasUnreadActivity,
-  clockText,
-  focusSecondsLeft,
-  skyMood,
-  cameraMode,
-  soundscape,
-  selfStyle,
-  renderSettings,
-  controlSettings,
-  controlSaveStatus,
-  controlsEditorOpen = false,
-  hasUnsavedRenderChanges,
-  renderSaveStatus,
-  detectedGraphics,
-  isFullView,
-  isLandscapeMode,
-  isCompactLandscape,
-  activity,
-  onChangeMenuTab,
-  onSelectSkyMood,
-  onSelectCamera,
-  onSelectSoundscape,
-  onZoom,
-  onResetCamera,
-  onJump,
-  onVirtualMove,
-  onTriggerNearby,
-  onChangeStyle,
-  onChangeRenderSettings,
-  onSaveRenderSettings,
-  onRevertRenderSettings,
-  onChangeControlSettings,
-  onResetControlSettings,
-  onOpenControlsEditor,
-  onCloseControlsEditor,
-  onToggleFullView,
-  onToggleLandscapeView,
-  onWalkToDesk,
-  onWalkToZone,
-  onWalkToPoint,
-  onOpenPanel,
-  onToggleFocusTimer,
-  onSnapPostcard,
-  onOpenOnboarding,
-  onGymPoseUpdate,
-  onGymMinigameComplete,
-  onExitGymMinigame,
-  onBoxingPoseUpdate,
-  onBoxingComplete,
-  onExitBoxing,
-  onBasketballPoseUpdate,
-  onFullCourtFrame,
-  onBasketballLaunchShot,
-  onBasketballCallout,
-  onBasketballComplete,
-  onExitBasketball,
-  onCloseDrawer,
+  nearby, playerPos, avatarMarkers, onlineChatMembers, isInShop, drawerOpen, menuTab,
+  hideMobileControls, hideMiniMap, activeGymMinigame, activeBoxing, activeBasketball,
+  activeRacquet = null, activeKartFrame = null, kartPaused = false,
+  members, onlineUserIds, currentUserId, currentUserName, sendWorldEvent, subscribeWorldEvent,
+  isAdmin, unreadNotificationsCount, pendingReviewCount, hasUnreadActivity, clockText,
+  focusSecondsLeft, skyMood, cameraMode, soundscape, selfStyle, renderSettings, controlSettings,
+  controlSaveStatus, controlsEditorOpen = false, hasUnsavedRenderChanges, renderSaveStatus,
+  detectedGraphics, isFullView, isLandscapeMode, isCompactLandscape, activity,
+  onChangeMenuTab, onSelectSkyMood, onSelectCamera, onSelectSoundscape, onZoom, onResetCamera,
+  onJump, onVirtualMove, onTriggerNearby, onChangeStyle, onChangeRenderSettings,
+  onSaveRenderSettings, onRevertRenderSettings, onChangeControlSettings, onResetControlSettings,
+  onOpenControlsEditor, onCloseControlsEditor, onToggleFullView, onToggleLandscapeView,
+  onWalkToDesk, onWalkToZone, onWalkToPoint, onOpenPanel, onToggleFocusTimer, onSnapPostcard,
+  onOpenOnboarding, onGymPoseUpdate, onGymMinigameComplete, onExitGymMinigame,
+  onBoxingPoseUpdate, onBoxingComplete, onExitBoxing, onBasketballPoseUpdate, onFullCourtFrame,
+  onBasketballLaunchShot, onBasketballCallout, onBasketballComplete, onExitBasketball,
+  onRacquetFrame, onRacquetComplete, onExitRacquet, onSetKartPaused, onKartRestart,
+  onKartExit, onKartControl, onSendChat, onWalkToMember, onCloseDrawer,
 }: WorldViewportControlsProps) {
+  const inMinigame = activeBasketball || activeBoxing || activeRacquet !== null || activeKartFrame !== null;
+  const hideChat = Boolean(hideMiniMap ?? hideMobileControls) || inMinigame;
+  const hideMap = isInShop || Boolean(isCompactLandscape) || Boolean(hideMiniMap ?? hideMobileControls);
   return (
     <>
-      <WorldMiniMap
-        playerPos={playerPos}
-        hidden={isInShop || Boolean(isCompactLandscape) || (hideMiniMap ?? hideMobileControls)}
-        onWalkToPoint={onWalkToPoint}
-      />
+      {!isCompactLandscape && (!hideChat || !hideMap) ? (
+        <div className="pointer-events-none absolute bottom-12 left-3 z-20 hidden flex-col items-start gap-2 md:flex">
+          {onSendChat && !hideChat ? (
+            <div className="pointer-events-auto">
+              <WorldLiveChatbox
+                activity={activity}
+                onlineMembers={onlineChatMembers ?? []}
+                currentUserName={currentUserName}
+                variant="desktop"
+                isCompactLandscape={isCompactLandscape}
+                onSendChat={onSendChat}
+                onWalkToMember={onWalkToMember}
+              />
+            </div>
+          ) : null}
+          {!hideMap ? (
+            <div className="pointer-events-auto">
+              <WorldMiniMap
+                playerPos={playerPos}
+                avatarMarkers={avatarMarkers}
+                hidden={false}
+                inline
+                onWalkToPoint={onWalkToPoint}
+              />
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
-      {!activeBasketball && !activeBoxing && !isCompactLandscape && !hideMiniMap ? (
+      {onSendChat && !hideChat ? (
+        <WorldLiveChatbox
+          activity={activity}
+          onlineMembers={onlineChatMembers ?? []}
+          currentUserName={currentUserName}
+          variant="mobile"
+          isCompactLandscape={isCompactLandscape}
+          onSendChat={onSendChat}
+          onWalkToMember={onWalkToMember}
+        />
+      ) : null}
+
+      {!inMinigame && !isCompactLandscape && !hideMiniMap ? (
         <div className="absolute bottom-3 left-3 z-20 hidden items-center gap-0.5 rounded-full border border-border/90 bg-surface/95 p-0.5 shadow-[var(--shadow-popover)] [@media(hover:hover)_and_(pointer:fine)]:flex">
           <button
             type="button"
@@ -360,11 +368,41 @@ export function WorldViewportControls({
         />
       ) : null}
 
+      {activeRacquet && onExitRacquet ? (
+        <WorldRacquetHud
+          key={activeRacquet}
+          sport={activeRacquet}
+          currentUserId={currentUserId}
+          currentUserName={currentUserName}
+          isMaleAvatar={isMaleAvatarStyle(selfStyle)}
+          graphicsQuality={renderSettings.quality}
+          sendWorldEvent={sendWorldEvent}
+          subscribeWorldEvent={subscribeWorldEvent}
+          onFrameUpdate={onRacquetFrame}
+          onComplete={onRacquetComplete}
+          onExit={onExitRacquet}
+        />
+      ) : null}
+
+      {activeKartFrame && onSetKartPaused && onKartRestart && onKartExit && onKartControl ? (
+        <WorldKartHud
+          frame={activeKartFrame}
+          paused={kartPaused}
+          isCompactLandscape={isCompactLandscape}
+          graphicsQuality={renderSettings.quality}
+          onSetPaused={onSetKartPaused}
+          onRestart={onKartRestart}
+          onExit={onKartExit}
+          onKartControl={onKartControl}
+        />
+      ) : null}
+
       {drawerOpen ? (
         <WorldRosterDrawer
           activeTab={menuTab}
           onChangeTab={onChangeMenuTab}
           playerPos={playerPos}
+          avatarMarkers={avatarMarkers}
           members={members}
           onlineUserIds={onlineUserIds}
           currentUserId={currentUserId}

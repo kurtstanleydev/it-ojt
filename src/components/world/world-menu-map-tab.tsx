@@ -10,6 +10,7 @@ import {
   Compass,
   Cpu,
   Dumbbell,
+  Flag,
   Flame,
   Fuel,
   Gamepad2,
@@ -27,6 +28,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { WorldCityMapSvg } from "@/components/world/world-city-map-svg";
+import type { MinimapAvatarMarker } from "@/components/world/world-minimap-avatars";
 import {
   BIKER_TAMBAYAN_POS,
   getWorldDistrictName,
@@ -68,6 +70,9 @@ const EXPLORE_DESTINATIONS: readonly DestinationSpec[] = [
   { id: "playroom-uno", label: "UNO Table", subtitle: "Studio Playroom", category: "play", icon: Gamepad2, tint: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400", action: { kind: "zone", zoneId: "playroom-uno" } },
   { id: "playroom-ttt", label: "Tic-Tac-Toe", subtitle: "Studio Playroom", category: "play", icon: Grid3x3, tint: "bg-rose-500/12 text-rose-600 dark:text-rose-400", action: { kind: "zone", zoneId: "playroom-ttt" } },
   { id: "basketball-court", label: "Basketball Court", subtitle: "1v1–3v3 & Kuroko", category: "play", icon: CircleDot, tint: "bg-amber-500/12 text-amber-700 dark:text-amber-400", action: { kind: "zone", zoneId: "basketball-court" } },
+  { id: "badminton-court", label: "Badminton Court", subtitle: "NW Meadow · Bot & PvP", category: "play", icon: Sparkles, tint: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400", action: { kind: "zone", zoneId: "badminton-court" } },
+  { id: "pickleball-court", label: "Pickleball Club", subtitle: "SE Meadow · Kitchen Rules", category: "play", icon: Sparkles, tint: "bg-pink-500/12 text-pink-600 dark:text-pink-400", action: { kind: "zone", zoneId: "pickleball-court" } },
+  { id: "karting-court", label: "Karting Circuit", subtitle: "West Meadow · 3-Lap GP", category: "play", icon: Flag, tint: "bg-red-500/12 text-red-600 dark:text-red-400", action: { kind: "zone", zoneId: "karting-court" } },
   { id: "boxing-ring", label: "Boxing Ring", subtitle: "Inside Moby Gym", category: "play", icon: Swords, tint: "bg-red-500/12 text-red-600 dark:text-red-400", action: { kind: "zone", zoneId: "gym" } },
   { id: "jabili", label: "Jabili", subtitle: "SW Boulevard", category: "shops", icon: UtensilsCrossed, logo: JABILI_LOGO_IMAGE, tint: "bg-red-500/12 text-red-600 dark:text-red-400", action: { kind: "zone", zoneId: "jabili" } },
   { id: "starsbak", label: "Starsbak", subtitle: "SE District", category: "shops", icon: Coffee, logo: STARSBAK_LOGO_IMAGE, tint: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400", action: { kind: "zone", zoneId: "starsbak" } },
@@ -84,11 +89,14 @@ const EXPLORE_DESTINATIONS: readonly DestinationSpec[] = [
   { id: "coffee-bar", label: "Office Pantry", subtitle: "OJT Studio", category: "spots", icon: Coffee, tint: "bg-amber-500/12 text-amber-700 dark:text-amber-400", action: { kind: "zone", zoneId: "coffee-bar" } },
   { id: "lounge", label: "Break Lounge", subtitle: "OJT Studio", category: "spots", icon: Armchair, tint: "bg-violet-500/12 text-violet-600 dark:text-violet-400", action: { kind: "zone", zoneId: "lounge" } },
   { id: "petro", label: "Petro-OJT 24/7", subtitle: "North Expressway", category: "spots", icon: Fuel, tint: "bg-blue-500/12 text-blue-600 dark:text-blue-400", action: { kind: "point", x: PETRO_STATION_POS.x, y: PETRO_STATION_POS.y - 45 } },
+  { id: "empanada", label: "Ilocos Empanada", subtitle: "North Blvd Promenade", category: "spots", icon: UtensilsCrossed, tint: "bg-orange-500/12 text-orange-600 dark:text-orange-400", action: { kind: "zone", zoneId: "empanada-cart" } },
+  { id: "torbetet", label: "Torbetet Cart", subtitle: "Campfire Park", category: "spots", icon: Sparkles, tint: "bg-sky-500/12 text-sky-600 dark:text-sky-400", action: { kind: "zone", zoneId: "sorbetes-cart" } },
   { id: "tambayan", label: "Biker Tambayan", subtitle: "East Marina", category: "spots", icon: Trees, tint: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400", action: { kind: "point", x: BIKER_TAMBAYAN_POS.x, y: BIKER_TAMBAYAN_POS.y } },
 ];
 
 interface WorldMenuMapTabProps {
   playerPos: { x: number; y: number };
+  avatarMarkers?: readonly MinimapAvatarMarker[];
   currentUserId: string;
   isAdmin: boolean;
   unreadNotificationsCount: number;
@@ -113,6 +121,7 @@ function formatTimerCompact(seconds: number): string {
 
 export function WorldMenuMapTab({
   playerPos,
+  avatarMarkers,
   currentUserId,
   isAdmin,
   unreadNotificationsCount,
@@ -179,6 +188,7 @@ export function WorldMenuMapTab({
           </div>
           <WorldCityMapSvg
             playerPos={playerPos}
+            avatarMarkers={avatarMarkers}
             detailed
             onSelectPoint={(wx, wy) => goPoint(wx, wy)}
             className={isCompactLandscape ? "h-[168px]" : "h-[200px] sm:h-[250px] lg:h-[290px]"}

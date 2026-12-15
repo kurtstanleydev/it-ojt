@@ -5,6 +5,7 @@ import {
   buildAvatarHeadFeatures,
   buildWheelchairRig,
 } from "@/lib/world/avatar/avatar-custom-meshes";
+import { buildPickleballGlamOverlay } from "@/lib/world/avatar/avatar-pickleball-glam";
 import { resolveAvatarStyle } from "@/lib/world/avatar/avatar-style-catalog";
 import type {
   AvatarRigParts,
@@ -393,6 +394,16 @@ export function buildAvatarRigParts(
   const accessoryGroup = new three.Group();
   accessoryGroup.add(buildAvatarHeadFeatures(three, resolvedStyle, skinMat));
   headGroup.add(accessoryGroup);
+
+  let pickleballGlamSkirt: THREE.Group | null = null;
+  let pickleballGlamBow: THREE.Group | null = null;
+  if (!opts?.staticStyle) {
+    const glam = buildPickleballGlamOverlay(three, ownedGeos, ownedMats);
+    pickleballGlamSkirt = glam.skirtGroup;
+    pickleballGlamBow = glam.bowGroup;
+    bodyGroup.add(pickleballGlamSkirt);
+    headGroup.add(pickleballGlamBow);
+  }
   bodyGroup.add(headGroup);
 
   // Batch static sub-parts inside each articulated avatar limb (keeps shared kit intact & tracks owned disposables!)
@@ -435,6 +446,7 @@ export function buildAvatarRigParts(
   if (!opts?.staticStyle) {
     headLiveRoots.add(head);
     headLiveRoots.add(accessoryGroup);
+    if (pickleballGlamBow) headLiveRoots.add(pickleballGlamBow);
   }
   optimizeStaticSubtree(three, headGroup, { ...rigOpt, liveRoots: headLiveRoots });
   let staticTorsoBatched = false;
@@ -474,7 +486,7 @@ export function buildAvatarRigParts(
     resolvedStyle, eyesGroup, eyeCatchlights, leftBrow, rightBrow,
     smile, openMouth, focusMouth, emoteCoffeeCup, focusHalo,
     zoneEyeGroup, zoneAuraGroup, zoneFxMat, zoneAuraMat,
-    packGroupRef, lanyardCardGroup, staticTorsoBatched,
+    packGroupRef, lanyardCardGroup, pickleballGlamSkirt, pickleballGlamBow, staticTorsoBatched,
     shirtMat, skinMat, pantsMat, shoeMat, ownedMats, ownedGeos,
   };
 }

@@ -132,9 +132,10 @@ export function buildTownPlaza(
     { x1: 3170, z1: 580, x2: 3350, z2: ROAD_LANES.northRingTop },
     // Studio Front Entry Walk connecting porch to North City Blvd crosswalk
     { x1: 1490, z1: 718, x2: 1710, z2: ROAD_LANES.northRingTop },
-    // Piso WiFi, Staff Parking & Aling Nena's Sari-Sari Store cobblestone sidewalk aprons
+    // Piso WiFi, Staff Parking, Ilocos Empanada Cart & Aling Nena's Sari-Sari Store cobblestone sidewalk aprons
     { x1: 354, z1: 774, x2: 482, z2: 866 },
     { x1: 690, z1: 720, x2: 870, z2: 866 },
+    { x1: 2266, z1: 760, x2: 2374, z2: 866 },
     { x1: 2418, z1: 778, x2: 2570, z2: 866 },
     // Central Grand Wishing Plaza + Cross-Block Links to Terminal & Court + Campfire Promenade
     { x1: 1380, z1: ROAD_LANES.northRingBottom, x2: 1820, z2: 1820 },

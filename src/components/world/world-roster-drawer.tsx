@@ -17,6 +17,7 @@ import {
   type WorldSettingsSubTab,
 } from "@/components/world/world-menu-log-prefs-tabs";
 import { WorldMenuMapTab } from "@/components/world/world-menu-map-tab";
+import type { MinimapAvatarMarker } from "@/components/world/world-minimap-avatars";
 import { WorldMenuStyleTab } from "@/components/world/world-menu-style-tab";
 import { WorldMenuTeamTab } from "@/components/world/world-menu-team-tab";
 import type { WorldControlSettings } from "@/lib/world/control-settings";
@@ -59,6 +60,7 @@ export interface WorldRosterDrawerProps {
   activeTab: WorldMenuTab;
   onChangeTab: (tab: WorldMenuTab) => void;
   playerPos?: { x: number; y: number };
+  avatarMarkers?: readonly MinimapAvatarMarker[];
   members: readonly WorldMemberSnapshot[];
   onlineUserIds: readonly string[];
   currentUserId: string;
@@ -108,6 +110,7 @@ export function WorldRosterDrawer({
   activeTab,
   onChangeTab,
   playerPos = { x: TOWN_CENTER_X, y: TOWN_CENTER_Y },
+  avatarMarkers,
   members,
   onlineUserIds,
   currentUserId,
@@ -409,6 +412,7 @@ export function WorldRosterDrawer({
             {activeTab === "map" ? (
               <WorldMenuMapTab
                 playerPos={playerPos}
+                avatarMarkers={avatarMarkers}
                 currentUserId={currentUserId}
                 isAdmin={isAdmin}
                 unreadNotificationsCount={unreadNotificationsCount}

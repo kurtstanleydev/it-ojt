@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { stepPickleballGlamSelf, updatePandesalSpatialAudioTick } from "@/lib/world/engine/engine-activities";
 import { updateDynamicSunShadow } from "@/lib/world/engine/engine-lighting";
 import { endShowcase, getOrCreateRig, syncStoreCarryProp, syncTableFoodProps } from "@/lib/world/engine/engine-props";
 import { stepRemoteAvatars } from "@/lib/world/engine/engine-remote-avatars";
@@ -77,7 +78,9 @@ export function stepAvatarsAndAmbient(
   ctx.selfGroundY += (targetSelfGroundY - ctx.selfGroundY) * Math.min(1, dt * 18);
   const hideSelfForGame =
     Boolean(ctx.activeInterior && ctx.activeBoxingPose?.active) ||
-    Boolean(!ctx.activeInterior && ctx.activeFullCourtFrame?.active);
+    Boolean(!ctx.activeInterior && ctx.activeFullCourtFrame?.active) ||
+    Boolean(!ctx.activeInterior && ctx.activeKartFrame);
+  const pickleballGlamSelf = stepPickleballGlamSelf(ctx);
   const hideSelfForFpv =
     (isFirstPerson &&
       !ctx.activeShowcase &&
@@ -215,6 +218,7 @@ export function stepAvatarsAndAmbient(
     storeAction: ctx.activeStoreVisual?.activeAction ?? null,
     storeActionTime: storeActionSec,
     activeActivity: ctx.state.selfActivity ?? null,
+    pickleballGlam: pickleballGlamSelf,
     nowSec,
     dt,
     reducedMotion,
@@ -224,6 +228,8 @@ export function stepAvatarsAndAmbient(
     Boolean(ctx.activeBasketballPose?.active) ||
     Boolean(ctx.activeFullCourtFrame?.active) ||
     Boolean(ctx.activeBoxingPose?.active) ||
+    Boolean(ctx.activeRacquetFrame?.active) ||
+    Boolean(ctx.activeKartFrame) ||
     Boolean(ctx.motoMontage);
   if (!hideSelfForFpv && !hideSelfForGame && !suppressHudLabels) {
     const liveSelf = ctx.state.memberById.get(currentUser.id);
@@ -248,13 +254,15 @@ export function stepAvatarsAndAmbient(
   if (ctx.activeInterior) {
     if (nowMs - ctx.lastSpatialAudioMs >= 100) {
       ctx.lastSpatialAudioMs = nowMs;
+      const audioYaw = isFirstPerson ? ctx.fpCam.yaw + Math.PI : ctx.orbit.yaw;
       updateWorldSpatialAmbience({
         listenerX3d: playerWorldX,
         listenerZ3d: playerWorldZ,
-        listenerYaw: isFirstPerson ? ctx.fpCam.yaw : ctx.orbit.yaw,
+        listenerYaw: audioYaw,
         isInterior: true,
         isRidingVehicle: false,
       });
+      updatePandesalSpatialAudioTick(ctx, playerWorldX, playerWorldZ, audioYaw);
     }
     ctx.activeInterior.animate(
       nowSec,
@@ -410,7 +418,7 @@ export function stepAvatarsAndAmbient(
     outdoors.syncBasketballMode(ctx.activeBasketballPose);
     outdoors.syncFullCourtFrame(ctx.activeFullCourtFrame);
     updateDynamicSunShadow(ctx, playerWorldX, playerWorldZ, nowMs);
-    const listenerYaw = isFirstPerson ? ctx.fpCam.yaw : ctx.orbit.yaw;
+    const listenerYaw = isFirstPerson ? ctx.fpCam.yaw + Math.PI : ctx.orbit.yaw;
     const { arrivedStop, drama } = outdoors.animate(
       nowSec, dt, ctx.currentSky.isNight, reducedMotion,
       playerWorldX, playerWorldZ, Boolean(ctx.activeVehicle), listenerYaw, false,
@@ -424,10 +432,18 @@ export function stepAvatarsAndAmbient(
         isInterior: false, isRidingVehicle: Boolean(ctx.activeVehicle),
         traffic: { x3d: jeep.x3d, z3d: jeep.z3d, vx3d: Math.sin(jeep.yaw) * 7.5, vz3d: Math.cos(jeep.yaw) * 7.5, moving: jeep.moving },
       });
+      updatePandesalSpatialAudioTick(ctx, playerWorldX, playerWorldZ, listenerYaw);
     }
     ctx.townNpcs.animate(nowSec, dt, wallNowMs, reducedMotion, drama, playerWorldX, playerWorldZ, ctx.activeQuality);
     // Post-traffic pushout ensures moving vehicles/NPCs never clip into a player on the frame they advance
-    if (!ctx.activeVehicle && !ctx.activeBasketballPose && !selfAvatar.sittingAtDeskUserId && !selfAvatar.sittingSpot) {
+    if (
+      !ctx.activeVehicle &&
+      !ctx.activeBasketballPose &&
+      !ctx.activeKartFrame &&
+      !ctx.activeRacquetFrame?.active &&
+      !selfAvatar.sittingAtDeskUserId &&
+      !selfAvatar.sittingSpot
+    ) {
       const postVeh = resolveWalkingVehicleCollisions(
         selfAvatar.x, selfAvatar.y, AVATAR_RADIUS,
         outdoors.getRideableBikes(), outdoors.getRoamingMotoObstacles(),

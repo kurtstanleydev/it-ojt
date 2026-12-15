@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStoreExperience } from "@/components/world/use-store-experience";
 import { useWorldActions } from "@/components/world/use-world-actions";
 import { useWorldControlSettings } from "@/components/world/use-world-control-settings";
+import { useWorldExtras } from "@/components/world/use-world-extras";
 import { useWorldRealtime, type WorldShiftBroadcast } from "@/components/world/use-world-realtime";
 import { useWorldOnboarding, useWorldViewport } from "@/components/world/use-world-viewport";
 import {
@@ -26,6 +27,8 @@ import type {
   BasketballShotLaunch,
 } from "@/lib/world/basketball/kuroko-types";
 import { snapshotBoxingPose, type BoxingLivePose, type BoxingSimState } from "@/lib/world/games/boxing-sim";
+import type { RacquetSport } from "@/lib/world/games/racquet-sim";
+import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
 import { buildDeskSlots, STUDIO_OX, STUDIO_OY, type NearbyInteractable } from "@/lib/world/layout";
 import { playWorldChime } from "@/lib/world/sfx";
 import type {
@@ -79,6 +82,8 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const [activeGymMinigame, setActiveGymMinigame] = useState<GymMinigameId | null>(null);
   const [activeBoxing, setActiveBoxing] = useState(false);
   const [activeBasketball, setActiveBasketball] = useState(false);
+  const [activeRacquet, setActiveRacquet] = useState<RacquetSport | null>(null);
+  const [activeKartFrame, setActiveKartFrame] = useState<KartRaceLiveFrame | null>(null);
   const [activeVehicle, setActiveVehicle] = useState<WorldVehicleHudState | null>(null);
   const [motoMontage, setMotoMontage] = useState<WorldMotoMontageState | null>(null);
   const [nearby, setNearby] = useState<NearbyInteractable | null>(null);
@@ -158,26 +163,14 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const storeOverlayRef = useRef(false);
 
   const session = useWorldSessionEffects({
-    userId: currentUser.id,
-    graduated: currentUser.percentComplete >= 100,
-    initialWorldStyle: initialData.initialWorldStyle,
-    initialWorldRenderSettings: initialData.initialWorldRenderSettings,
-    soundscape,
-    activePanel,
-    activeShop,
-    activeMinigame: activeGymMinigame !== null || activeBoxing || activeBasketball,
-    isRidingVehicle: activeVehicle !== null,
-    drawerOpenRef,
-    storeOverlayRef,
-    chatInputRef,
-    onClosePanel: closePanel,
-    onCloseDrawer: closeDrawer,
-    onToggleDrawer: handleToggleDrawer,
-    onRequestExitShop: handleExitShopBridge,
-    onEmote: handleShortcutEmote,
-    onToggleFirstPerson: handleToggleFirstPerson,
-    onToggleFullView: viewport.toggleFullView,
-    onFocusComplete: handleFocusComplete,
+    userId: currentUser.id, graduated: currentUser.percentComplete >= 100,
+    initialWorldStyle: initialData.initialWorldStyle, initialWorldRenderSettings: initialData.initialWorldRenderSettings,
+    soundscape, activePanel, activeShop,
+    activeMinigame: activeGymMinigame !== null || activeBoxing || activeBasketball || activeRacquet !== null || activeKartFrame !== null,
+    isRidingVehicle: activeVehicle !== null, drawerOpenRef, storeOverlayRef, chatInputRef,
+    onClosePanel: closePanel, onCloseDrawer: closeDrawer, onToggleDrawer: handleToggleDrawer,
+    onRequestExitShop: handleExitShopBridge, onEmote: handleShortcutEmote,
+    onToggleFirstPerson: handleToggleFirstPerson, onToggleFullView: viewport.toggleFullView, onFocusComplete: handleFocusComplete,
   });
 
   const { enterShopWithTransition, exitShopWithTransition, handleEngineFpsSample } = session;
@@ -203,43 +196,39 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   useEffect(() => { exitShopBridgeRef.current = handleRequestExitShop; }, [handleRequestExitShop]);
 
   const realtime = useWorldRealtime({
-    currentUser,
-    initialPos: initialSpawn,
-    selfStyle: session.selfStyle,
-    memberById,
-    getLocalSyncPayload,
-    getSelfLiveSnapshot,
-    onRemoteCorkPost: handleRemoteCorkPost,
-    onRemoteCorkDelete: handleRemoteCorkDelete,
-    onRemoteShiftUpdate: handleRemoteShiftUpdate,
-    onRemoteCoffeeBrew: handleRemoteCoffeeBrew,
-    onRemoteWish: handleRemoteWish,
-    onSyncStateReceived: handleSyncStateReceived,
-    onActivity: pushActivity,
+    currentUser, initialPos: initialSpawn, selfStyle: session.selfStyle, memberById,
+    getLocalSyncPayload, getSelfLiveSnapshot,
+    onRemoteCorkPost: handleRemoteCorkPost, onRemoteCorkDelete: handleRemoteCorkDelete,
+    onRemoteShiftUpdate: handleRemoteShiftUpdate, onRemoteCoffeeBrew: handleRemoteCoffeeBrew,
+    onRemoteWish: handleRemoteWish, onSyncStateReceived: handleSyncStateReceived, onActivity: pushActivity,
   });
 
   const storeExp = useStoreExperience({
-    activeShop,
-    canvasHandleRef,
-    onStartBoxingRing: handleStartBoxing,
-    onBroadcastChat: realtime.broadcastChat,
-    onBroadcastEmote: realtime.broadcastEmote,
-    onBroadcastShopAction: realtime.broadcastShopAction,
-    onLogSelf: logSelf,
+    activeShop, canvasHandleRef, onStartBoxingRing: handleStartBoxing,
+    onBroadcastChat: realtime.broadcastChat, onBroadcastEmote: realtime.broadcastEmote,
+    onBroadcastShopAction: realtime.broadcastShopAction, onLogSelf: logSelf,
   });
   const isStoreBusy = storeExp.activeModal !== null || storeExp.isPhotoOpMode;
   useEffect(() => { storeOverlayRef.current = isStoreBusy; }, [isStoreBusy]);
+
+  const extras = useWorldExtras({
+    currentUser, playerPos, selfStyle: session.selfStyle, memberById,
+    onlineUserIds: realtime.onlineUserIds, remoteAvatarsRef: realtime.remoteAvatarsRef,
+    shopPeersVersion: realtime.shopPeersVersion, activeShop, drawerOpen,
+    canvasHandleRef, setActivePanel, setDrawerOpen, setActiveRacquet, setActiveKartFrame, logSelf,
+  });
 
   const actions = useWorldActions({
     currentUser, activeShop, soundscape, chatInputRef, canvasHandleRef,
     focusSecondsLeft: session.focusSecondsLeft, setFocusSecondsLeft: session.setFocusSecondsLeft,
     saveStyle: session.saveStyle, enterShopWithTransition, setMembers, setCorkboardPosts, setActivePanel,
-    onStartBasketball: handleStartBasketball, setCoffeeCups, setWishCount,
-    handleOpenShopCounter: storeExp.handleOpenShopCounter, broadcastChat: realtime.broadcastChat,
-    broadcastEmote: realtime.broadcastEmote, broadcastStyle: realtime.broadcastStyle,
-    broadcastShopAction: realtime.broadcastShopAction, broadcastShiftUpdate: realtime.broadcastShiftUpdate,
-    broadcastCorkPost: realtime.broadcastCorkPost, broadcastCorkDelete: realtime.broadcastCorkDelete,
-    broadcastCoffeeBrew: realtime.broadcastCoffeeBrew, broadcastWish: realtime.broadcastWish, logSelf,
+    onStartBasketball: handleStartBasketball, onStartRacquet: extras.handleStartRacquet, onStartKarting: extras.handleStartKarting,
+    setCoffeeCups, setWishCount, handleOpenShopCounter: storeExp.handleOpenShopCounter,
+    broadcastChat: realtime.broadcastChat, broadcastEmote: realtime.broadcastEmote,
+    broadcastStyle: realtime.broadcastStyle, broadcastShopAction: realtime.broadcastShopAction,
+    broadcastShiftUpdate: realtime.broadcastShiftUpdate, broadcastCorkPost: realtime.broadcastCorkPost,
+    broadcastCorkDelete: realtime.broadcastCorkDelete, broadcastCoffeeBrew: realtime.broadcastCoffeeBrew,
+    broadcastWish: realtime.broadcastWish, logSelf,
   });
 
   useEffect(() => { emoteBridgeRef.current = actions.handleTriggerEmote; }, [actions.handleTriggerEmote]);
@@ -256,20 +245,16 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const handleFinishOnboardingSpawn = useCallback((deskIndex: number) => { canvasHandleRef.current?.spawnAtDeskIndex(deskIndex); canvasHandleRef.current?.emote("wave"); }, []);
 
   const onboarding = useWorldOnboarding({
-    userId: currentUser.id,
-    initialOnboardedAt: initialData.worldOnboardedAt,
-    desks,
-    selfStyle: session.selfStyle,
-    setMembers,
-    sendWorldEvent: realtime.sendWorldEvent,
-    subscribeWorldEvent: realtime.subscribeWorldEvent,
+    userId: currentUser.id, initialOnboardedAt: initialData.worldOnboardedAt, desks, selfStyle: session.selfStyle,
+    setMembers, sendWorldEvent: realtime.sendWorldEvent, subscribeWorldEvent: realtime.subscribeWorldEvent,
     onFinishSpawn: handleFinishOnboardingSpawn,
   });
 
   const isMontageActive = Boolean(motoMontage?.active);
-  const anyOverlayOpen = onboarding.open || drawerOpen || controlsEditorOpen || activePanel !== null || activeGymMinigame !== null || activeBoxing || activeBasketball || isStoreBusy;
+  const isKartRacing = activeKartFrame !== null;
+  const anyOverlayOpen = onboarding.open || drawerOpen || controlsEditorOpen || activePanel !== null || activeGymMinigame !== null || activeBoxing || activeBasketball || activeRacquet !== null || extras.kartPaused || isStoreBusy;
   const isBackgroundOccluded = drawerOpen || onboarding.open || activePanel?.kind === "playroom-uno" || activePanel?.kind === "playroom-ttt";
-  const selfActivity: WorldAvatarActivity | null = activeBoxing ? "boxing" : activeGymMinigame ? "workout" : activeBasketball ? "basketball" : activePanel?.kind === "playroom-uno" ? "uno" : activePanel?.kind === "playroom-ttt" ? "ttt" : storeExp.activeModal ? "kiosk" : null;
+  const selfActivity: WorldAvatarActivity | null = activeBoxing ? "boxing" : activeGymMinigame ? "workout" : activeBasketball ? "basketball" : activeRacquet ?? (isKartRacing ? "karting" : activePanel?.kind === "playroom-uno" ? "uno" : activePanel?.kind === "playroom-ttt" ? "ttt" : storeExp.activeModal ? "kiosk" : null);
   const shopMateNames = useMemo(() => {
     if (!activeShop) return [];
     void realtime.shopPeersVersion;
@@ -278,7 +263,6 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
     return names;
   }, [activeShop, realtime.remoteAvatarsRef, realtime.shopPeersVersion]);
 
-  // Live Moby Gym spectator view: teammates inside Moby Gym see active PvP boxing matches in the 3D ring!
   const { subscribeWorldEvent } = realtime;
   useEffect(() => {
     if (activeShop?.shopId !== "gym" || activeBoxing) return;
@@ -288,8 +272,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
       if (data.kind === "leave") {
         const leaveMatchId = typeof data.matchId === "string" ? data.matchId : null;
         if (!leaveMatchId || !spectatedMatchId || leaveMatchId === spectatedMatchId) {
-          spectatedMatchId = null;
-          canvasHandleRef.current?.setBoxingPose(null);
+          spectatedMatchId = null; canvasHandleRef.current?.setBoxingPose(null);
         }
         return;
       }
@@ -342,7 +325,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onStoreStationAction={storeExp.handleStationAction} onInteriorSeatChange={storeExp.handleInteriorSeatChange}
         onBroadcastMove={realtime.broadcastMove} onNearbyChange={setNearby}
         onInteract={actions.handleInteract} onSittingChange={setIsSitting}
-        onVehicleChange={setActiveVehicle} onMotoMontageChange={setMotoMontage} onPlayerPosChange={handlePlayerPosChange}
+        onVehicleChange={setActiveVehicle} onMotoMontageChange={setMotoMontage} onKartRaceChange={setActiveKartFrame} onPlayerPosChange={handlePlayerPosChange}
         onToggleFirstPerson={handleToggleFirstPerson} onRegisterHandle={registerHandle}
       />
 
@@ -357,7 +340,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
 
       <WorldStoreOverlay store={storeExp} firstName={currentUser.firstName} graphicsQuality={session.renderSettings.quality} onWalkToStation={handleWalkInterior} onStandUp={handleToggleSit} />
 
-      {!activeBasketball && !activeBoxing && !isMontageActive ? (
+      {!activeBasketball && !activeBoxing && !activeRacquet && !isKartRacing && !isMontageActive ? (
         <WorldFloatingTopHud
           onlineCount={realtime.onlineCount} fpsReadout={session.renderSettings.showFps ? fpsReadout : null}
           skyMood={skyMood} cameraMode={cameraMode} soundscape={soundscape}
@@ -375,11 +358,12 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
       ) : null}
 
       <WorldViewportControls
-        nearby={nearby} playerPos={playerPos} isInShop={activeShop !== null}
+        nearby={nearby} playerPos={playerPos} avatarMarkers={extras.avatarMarkers} onlineChatMembers={extras.onlineChatMembers} isInShop={activeShop !== null}
         drawerOpen={drawerOpen} menuTab={menuTab}
-        hideMobileControls={anyOverlayOpen || isMontageActive || activeVehicle?.kind === "motorcycle"}
-        hideMiniMap={anyOverlayOpen || isMontageActive}
+        hideMobileControls={anyOverlayOpen || isMontageActive || isKartRacing || activeVehicle?.kind === "motorcycle"}
+        hideMiniMap={anyOverlayOpen || isMontageActive || isKartRacing}
         activeGymMinigame={activeGymMinigame} activeBoxing={activeBoxing} activeBasketball={activeBasketball}
+        activeRacquet={activeRacquet} activeKartFrame={activeKartFrame} kartPaused={extras.kartPaused}
         members={members} onlineUserIds={realtime.onlineUserIds}
         currentUserId={currentUser.id} currentUserName={currentUser.firstName}
         sendWorldEvent={realtime.sendWorldEvent} subscribeWorldEvent={realtime.subscribeWorldEvent}
@@ -418,7 +402,11 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onBasketballLaunchShot={handleBasketballLaunchShot}
         onBasketballCallout={handleBasketballCallout}
         onBasketballComplete={actions.handleBasketballComplete}
-        onExitBasketball={handleExitBasketball} onCloseDrawer={closeDrawer}
+        onExitBasketball={handleExitBasketball} onRacquetFrame={extras.handleRacquetFrame}
+        onRacquetComplete={extras.handleRacquetComplete} onExitRacquet={extras.handleExitRacquet}
+        onSetKartPaused={extras.setKartPaused} onKartRestart={extras.handleRestartKarting}
+        onKartExit={extras.handleExitKarting} onKartControl={extras.handleKartControl}
+        onSendChat={actions.handleSendChat} onWalkToMember={extras.handleWalkToMember} onCloseDrawer={closeDrawer}
       />
 
       {activeVehicle && !activeShop && !anyOverlayOpen && !isMontageActive ? (
@@ -449,7 +437,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         />
       ) : null}
 
-      {!anyOverlayOpen && !isMontageActive && !(activeVehicle?.kind === "motorcycle" && (cameraMode === "first-person" || viewport.isCompactLandscape)) ? (
+      {!anyOverlayOpen && !isMontageActive && !isKartRacing && !(activeVehicle?.kind === "motorcycle" && (cameraMode === "first-person" || viewport.isCompactLandscape)) ? (
         <div className={activeVehicle?.kind === "motorcycle" ? "hidden [@media(hover:hover)_and_(pointer:fine)]:block" : undefined}>
           <WorldFloatingBottomHud
             chatInputRef={chatInputRef} isSitting={isSitting}
@@ -488,7 +476,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onPostCreated={actions.handleCorkPostCreated} onPostDeleted={actions.handleCorkPostDeleted}
         onReflectionSaved={(next) => { setWeeklyReflection(next); logSelf("note", "saved weekly reflection"); playWorldChime(740); }}
         onNotificationsUpdated={setNotifications} onBrewCoffee={actions.handleBrewCoffee}
-        onPlayroomWin={handlePlayroomWin}
+        onBrewMatcha={actions.handleBrewMatcha} onPlayroomWin={handlePlayroomWin}
         sendWorldEvent={realtime.sendWorldEvent} subscribeWorldEvent={realtime.subscribeWorldEvent}
         onClose={closePanel}
       />

@@ -1,3 +1,4 @@
+import { applyActivityCamera } from "@/lib/world/engine/engine-activities";
 import type { EngineContext } from "@/lib/world/engine/engine-types";
 import { GYM_MINIGAME_SPECS } from "@/lib/world/gym-minigames";
 import { BASKETBALL_COURT_POS } from "@/lib/world/layout";
@@ -38,6 +39,7 @@ export function stepCamera(
   const bPose = !ctx.activeInterior && !fcPose?.active ? ctx.activeBasketballPose : null;
   const boxPose = ctx.activeInterior ? ctx.activeBoxingPose : null;
   const v = !ctx.activeInterior ? ctx.activeVehicle : null;
+  if (applyActivityCamera(ctx, dt)) return;
   if (ctx.motoMontage && v?.kind === "motorcycle") {
     montagePoseScratch.x3d = playerWorldX;
     montagePoseScratch.y3d = v.humpState.elevationY;

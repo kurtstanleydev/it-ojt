@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { buildPhFoodShowcaseProp } from "@/lib/world/ph-food-showcase-props";
 import { disposeObject3DTree } from "@/lib/world/three-utils";
 import type { WorldShowcasePropId } from "@/lib/world/types";
 
@@ -182,42 +183,25 @@ export function buildShowcaseProp(
     straw.position.set(0.06, 0.48, 0);
     straw.rotation.z = -0.18;
     item.add(straw);
-  } else if (propId === "iced-coffee" || propId === "matcha-frappe") {
-    const drinkMat = new three.MeshLambertMaterial({
-      color: propId === "matcha-frappe" ? "#65A30D" : "#B47B49",
-    });
-    const cup = new three.Mesh(new three.CylinderGeometry(0.155, 0.112, 0.34, 16), drinkMat);
+  } else if (propId === "iced-coffee") {
+    const cup = new three.Mesh(new three.CylinderGeometry(0.155, 0.112, 0.34, 16), new three.MeshLambertMaterial({ color: "#B47B49" }));
     cup.position.y = 0.18;
-    item.add(cup);
-    const sleeve = new three.Mesh(
-      new three.CylinderGeometry(0.148, 0.132, 0.12, 16),
-      new three.MeshLambertMaterial({ color: "#D6B28D" }),
-    );
+    const sleeve = new three.Mesh(new three.CylinderGeometry(0.148, 0.132, 0.12, 16), new three.MeshLambertMaterial({ color: "#D6B28D" }));
     sleeve.position.y = 0.19;
-    item.add(sleeve);
     const lidRim = new three.Mesh(new three.TorusGeometry(0.156, 0.018, 7, 16), whiteMat);
     lidRim.rotation.x = Math.PI / 2;
     lidRim.position.y = 0.35;
-    item.add(lidRim);
-    const foam = new three.Mesh(
-      new three.SphereGeometry(0.152, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.5),
-      creamMat,
-    );
+    const foam = new three.Mesh(new three.SphereGeometry(0.152, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.5), creamMat);
     foam.position.y = 0.345;
-    item.add(foam);
-    if (propId === "matcha-frappe") {
-      const swirl = new three.Mesh(new three.ConeGeometry(0.085, 0.12, 10), whiteMat);
-      swirl.position.y = 0.49;
-      item.add(swirl);
-    }
     const logoDot = new three.Mesh(new three.CylinderGeometry(0.056, 0.056, 0.02, 14), greenMat);
     logoDot.rotation.x = Math.PI / 2;
     logoDot.position.set(0, 0.2, 0.145);
-    item.add(logoDot);
     const straw = new three.Mesh(new three.CylinderGeometry(0.018, 0.018, 0.26, 7), greenMat);
     straw.position.set(0.035, 0.5, 0);
     straw.rotation.z = -0.14;
-    item.add(straw);
+    item.add(cup, sleeve, lidRim, foam, logoDot, straw);
+  } else if (propId === "matcha-frappe" || propId === "ilocos-empanada" || propId === "malunggay-pandesal") {
+    buildPhFoodShowcaseProp(three, item, propId, { whiteMat, creamMat, redMat, goldenMat, greenMat, lettuceMat });
   } else if (propId === "espresso") {
     const saucer = new three.Mesh(new three.CylinderGeometry(0.22, 0.16, 0.032, 16), whiteMat);
     saucer.position.y = 0.02;

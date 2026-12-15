@@ -4,6 +4,7 @@ import { createMiniSignTexture } from "@/lib/world/outdoors/district-shared";
 import {
   BAYSIDE_SHED_POS,
   BAYSIDE_TAMBAYAN_POS,
+  EMPANADA_CART_POS,
   FISHBALL_CART_POS,
   SORBETES_CART_POS,
   TAHO_CART_POS,
@@ -202,7 +203,7 @@ export function buildPhStreetCartsAndSheds(
   villageRoot.add(fb);
   addZoneProxy("fishball-cart", to3dX(FISHBALL_CART_POS.x), 1.0, to3dZ(FISHBALL_CART_POS.y), 1.8, 2.2, 1.3);
 
-  // 2. SORBETES ("DIRTY ICE CREAM") CARRETA CART
+  // 2. TORBETET ("DIRTY ICE CREAM") CARRETA CART
   const sorb = new three.Group();
   sorb.position.set(to3dX(SORBETES_CART_POS.x), 0, to3dZ(SORBETES_CART_POS.y));
   const cartBodyMat = new three.MeshLambertMaterial({ color: "#38BDF8" });
@@ -240,7 +241,7 @@ export function buildPhStreetCartsAndSheds(
   addStripedBeachUmbrella(three, sorb, 1.74, 1.46, 1.18, cartPinkMat, yellowMat, steelMat);
   const cartSign = makeFrontSignBox(
     three, 1.28, 0.3, 0.06,
-    createMiniSignTexture(three, "SORBETES & HALO-HALO", "CHEESE · UBE · MANGO", "#0284C7", "#FEF08A", anisotropy),
+    createMiniSignTexture(three, "TORBETET & HALO-HALO", "CHEESE · UBE · MANGO", "#0284C7", "#FEF08A", anisotropy),
     darkMetalMat, 0.22,
   );
   cartSign.position.set(0, 0.72, 0.465);
@@ -386,4 +387,83 @@ export function buildPhStreetCartsAndSheds(
   addMonoblockChair(bayTambayan, 0, -0.78, 0, whitePlasticMat);
   bayTambayan.add(bayPad, bayTable, iceBox, iceLid);
   villageRoot.add(bayTambayan);
+
+  // 6. ILOCOS EMPANADA STREET CART (Downtown Promenade facing North City Blvd)
+  const emp = new three.Group();
+  emp.position.set(to3dX(EMPANADA_CART_POS.x), 0, to3dZ(EMPANADA_CART_POS.y));
+  const empWoodMat = new three.MeshLambertMaterial({ color: "#C2410C" });
+  const empBody = new three.Mesh(softBox(three, 1.48, 0.68, 0.88, 0.025), empWoodMat);
+  empBody.position.set(0, 0.72, 0);
+  empBody.castShadow = true;
+  const empCounter = new three.Mesh(softBox(three, 1.56, 0.075, 0.96, 0.018), steelMat);
+  empCounter.position.set(0, 1.09, 0);
+  const empShelf = new three.Mesh(new three.BoxGeometry(1.36, 0.05, 0.78), woodMat);
+  empShelf.position.set(0, 0.28, 0);
+  for (const hz of [-0.32, 0.32]) {
+    const handle = new three.Mesh(new three.CylinderGeometry(0.022, 0.026, 0.44, 6), woodMat);
+    handle.rotation.z = Math.PI / 2;
+    handle.position.set(0.9, 0.94, hz);
+    emp.add(handle);
+  }
+  // Sizzling flat frying pan w/ golden oil
+  const flatPan = new three.Mesh(new three.CylinderGeometry(0.24, 0.22, 0.05, 14), darkMetalMat);
+  flatPan.position.set(-0.44, 1.15, -0.04);
+  const panOil = new three.Mesh(new three.CircleGeometry(0.2, 12), yellowMat);
+  panOil.rotation.x = -Math.PI / 2;
+  panOil.position.set(-0.44, 1.178, -0.04);
+  // Clear glass food warmer showcasing 5 plump crispy orange half-moon Ilocos Empanadas!
+  const empTray = new three.Mesh(softBox(three, 0.56, 0.04, 0.36, 0.01), steelMat);
+  empTray.position.set(0.04, 1.145, -0.04);
+  const empWarmer = new three.Mesh(new three.BoxGeometry(0.6, 0.26, 0.4), glassCaseMat);
+  empWarmer.position.set(0.04, 1.28, -0.04);
+  const empShape = new three.Shape();
+  empShape.moveTo(-0.085, 0);
+  empShape.absarc(0, 0, 0.085, Math.PI, 0, true);
+  empShape.closePath();
+  const halfMoonGeo = new three.ExtrudeGeometry(empShape, {
+    depth: 0.032,
+    bevelEnabled: true,
+    bevelThickness: 0.012,
+    bevelSize: 0.01,
+    bevelSegments: 2,
+    curveSegments: 10,
+  });
+  halfMoonGeo.center();
+  for (let e = 0; e < 5; e += 1) {
+    const pie = new three.Mesh(halfMoonGeo, orangeMat);
+    pie.rotation.set(-0.22, (e - 2) * 0.24, 0.08);
+    pie.position.set(-0.15 + e * 0.095, 1.21, -0.09 + (e % 2) * 0.11);
+    emp.add(pie);
+  }
+  // Shredded green papaya/cabbage prep bowl + dark glass Sukang Iloko bottle w/ red cap
+  const bowl = new three.Mesh(new three.CylinderGeometry(0.11, 0.075, 0.1, 10), whitePlasticMat);
+  bowl.position.set(0.52, 1.18, -0.14);
+  const papaya = new three.Mesh(new three.SphereGeometry(0.095, 9, 7), greenMat);
+  papaya.scale.set(1, 0.55, 1);
+  papaya.position.set(0.52, 1.23, -0.14);
+  const sukaMat = new three.MeshLambertMaterial({ color: "#29150A" });
+  const sukaBottle = new three.Mesh(new three.CylinderGeometry(0.042, 0.046, 0.2, 9), sukaMat);
+  sukaBottle.position.set(0.54, 1.23, 0.18);
+  const sukaNeck = new three.Mesh(new three.CylinderGeometry(0.02, 0.036, 0.08, 8), sukaMat);
+  sukaNeck.position.set(0.54, 1.36, 0.18);
+  const sukaCap = new three.Mesh(new three.CylinderGeometry(0.023, 0.023, 0.032, 8), redPlasticMat);
+  sukaCap.position.set(0.54, 1.41, 0.18);
+  for (const wx of [-0.54, 0.54]) {
+    for (const wz of [-0.47, 0.47]) {
+      addSpokedCartWheel(three, emp, wx, 0.26, wz, 0.26, darkMetalMat, steelMat);
+    }
+  }
+  addStripedBeachUmbrella(three, emp, 1.78, 1.5, 1.24, orangeMat, whitePlasticMat, steelMat);
+  const empSign = makeFrontSignBox(
+    three, 1.38, 0.34, 0.06,
+    createMiniSignTexture(three, "ILOCOS EMPANADA", "SUKANG ILOKO · LONGGANISA · ₱55", "#C2410C", "#FEF08A", anisotropy),
+    darkMetalMat, 0.22,
+  );
+  empSign.position.set(0, 0.72, 0.465);
+  emp.add(
+    empBody, empCounter, empShelf, flatPan, panOil, empTray, empWarmer,
+    bowl, papaya, sukaBottle, sukaNeck, sukaCap, empSign,
+  );
+  villageRoot.add(emp);
+  addZoneProxy("empanada-cart", to3dX(EMPANADA_CART_POS.x), 1.0, to3dZ(EMPANADA_CART_POS.y), 1.8, 2.2, 1.3);
 }

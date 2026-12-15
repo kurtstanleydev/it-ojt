@@ -91,6 +91,7 @@ interface WorldActiveModalProps {
   onReflectionSaved: (next: WorldWeeklyReflectionDraft) => void;
   onNotificationsUpdated: (next: NotificationsPayload) => void;
   onBrewCoffee: () => void;
+  onBrewMatcha?: () => void;
   onPlayroomWin?: (game: "uno" | "ttt") => void;
   sendWorldEvent: (topic: string, data: Record<string, unknown>, allowSolo?: boolean) => void;
   subscribeWorldEvent: (
@@ -134,6 +135,7 @@ export function WorldActiveModal({
   onReflectionSaved,
   onNotificationsUpdated,
   onBrewCoffee,
+  onBrewMatcha,
   onPlayroomWin,
   sendWorldEvent,
   subscribeWorldEvent,
@@ -286,6 +288,7 @@ export function WorldActiveModal({
       onlineCount={onlineCount}
       coffeeCups={coffeeCups}
       onBrewCoffee={onBrewCoffee}
+      onBrewMatcha={onBrewMatcha}
       onClose={onClose}
     />
   );

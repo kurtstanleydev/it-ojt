@@ -1,0 +1,250 @@
+"use client";
+
+import { AlertTriangle, Flag, Pause, RotateCcw, Trophy } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { MinigameMatchMenu } from "@/components/world/world-minigame-pause";
+import { BrakeRotorIcon, DriftSlideIcon, SteerChevronIcon, ThrottleChevronIcon } from "@/components/world/world-moto-pedal-icons";
+import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
+import type { WorldGraphicsQuality } from "@/lib/world/types";
+import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
+import { cn } from "@/lib/utils";
+
+export interface KartTouchControlPatch {
+  throttle?: number;
+  brake?: number;
+  drift?: number;
+  steer?: number;
+}
+
+export interface WorldKartHudProps {
+  frame: KartRaceLiveFrame;
+  paused: boolean;
+  isCompactLandscape?: boolean;
+  graphicsQuality?: WorldGraphicsQuality;
+  onSetPaused: (paused: boolean) => void;
+  onRestart: () => void;
+  onExit: () => void;
+  onKartControl: (patch: KartTouchControlPatch) => void;
+}
+
+function fmtTime(sec: number): string {
+  const s = Math.max(0, sec);
+  const m = Math.floor(s / 60);
+  const rem = s - m * 60;
+  return m > 0 ? `${m}:${rem < 10 ? "0" : ""}${rem.toFixed(2)}` : `${rem.toFixed(2)}s`;
+}
+
+export function WorldKartHud({
+  frame,
+  paused,
+  isCompactLandscape = false,
+  graphicsQuality = "balanced",
+  onSetPaused,
+  onRestart,
+  onExit,
+  onKartControl,
+}: WorldKartHudProps) {
+  const uiFx = getWorldUiFxProfile(graphicsQuality);
+  const [pressed, setPressed] = useState({ left: false, right: false, brake: false, drift: false, gas: false });
+  const pressedRef = useRef({ left: false, right: false, brake: false, drift: false, gas: false });
+
+  const emitControls = useCallback(() => {
+    const p = pressedRef.current;
+    onKartControl({
+      steer: (p.left ? 1 : 0) - (p.right ? 1 : 0),
+      throttle: p.gas ? 1 : 0,
+      brake: p.brake ? 1 : 0,
+      drift: p.drift ? 1 : 0,
+    });
+  }, [onKartControl]);
+
+  const setKeyState = useCallback(
+    (key: keyof typeof pressedRef.current, active: boolean) => {
+      if (pressedRef.current[key] === active) return;
+      pressedRef.current[key] = active;
+      setPressed({ ...pressedRef.current });
+      emitControls();
+    },
+    [emitControls],
+  );
+
+  // Release stuck touch controls on pause/unmount/blur & support Escape to pause!
+  useEffect(() => {
+    const clearAll = () => {
+      pressedRef.current = { left: false, right: false, brake: false, drift: false, gas: false };
+      setPressed({ left: false, right: false, brake: false, drift: false, gas: false });
+      onKartControl({ throttle: 0, brake: 0, drift: 0, steer: 0 });
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onSetPaused(!paused);
+      }
+    };
+    window.addEventListener("blur", clearAll);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("blur", clearAll);
+      window.removeEventListener("keydown", onKeyDown);
+      onKartControl({ throttle: 0, brake: 0, drift: 0, steer: 0 });
+    };
+  }, [onKartControl, onSetPaused, paused]);
+
+  function bindHold(key: keyof typeof pressedRef.current) {
+    return {
+      onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
+        e.stopPropagation();
+        try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+        setKeyState(key, true);
+      },
+      onPointerUp: (e: PointerEvent<HTMLButtonElement>) => {
+        e.stopPropagation();
+        setKeyState(key, false);
+      },
+      onPointerCancel: () => setKeyState(key, false),
+      onLostPointerCapture: () => setKeyState(key, false),
+    };
+  }
+
+  const posTone =
+    frame.position === 1 ? "border-amber-400/75 bg-amber-500/20 text-amber-200"
+      : frame.position === 2 ? "border-slate-300/60 bg-slate-400/15 text-slate-100"
+        : "border-orange-500/60 bg-orange-600/18 text-orange-200";
+  const showGo = frame.status === "racing" && frame.totalRaceSec < 0.85;
+  const turboPct = frame.boostActive ? 100 : Math.round(frame.driftCharge * 100);
+  const turboTone =
+    frame.boostActive || frame.turboStage === 2 ? "bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.75)]"
+      : frame.turboStage === 1 ? "bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.65)]" : "bg-zinc-400";
+  const wingCls = isCompactLandscape ? "h-[52px] w-[60px]" : "h-[58px] w-[66px]";
+  const placeLabel = frame.position === 1 ? "1ST PLACE" : frame.position === 2 ? "2ND PLACE" : "3RD PLACE";
+
+  return (
+    <div className="pointer-events-none absolute inset-0 z-30 select-none">
+      {/* Top Bar: POS, LAP, Tabular Timer + Best Lap, Pause */}
+      <div className="pointer-events-auto absolute top-2.5 right-3 left-3 flex items-center justify-between gap-2">
+        <div className={cn("flex items-center gap-2 rounded-xl border border-zinc-700/85 bg-zinc-950/90 px-2.5 py-1.5 text-zinc-100 shadow-lg", uiFx.backdropBlur && "backdrop-blur-xs")}>
+          <span className={cn("rounded-lg border px-2 py-0.5 font-mono text-xs font-black tabular-nums", posTone)}>POS {frame.position}/3</span>
+          <span className="font-mono text-xs font-extrabold tracking-wide text-zinc-200 tabular-nums">LAP {frame.lap}/{frame.totalLaps}</span>
+          <span aria-hidden="true" className="h-3.5 w-[1px] bg-zinc-700" />
+          <div className="flex items-baseline gap-2 font-mono tabular-nums">
+            <span className="text-xs font-bold text-white">{fmtTime(frame.totalRaceSec)}</span>
+            {frame.bestLapSec !== null ? <span className="hidden text-[10px] font-semibold text-emerald-300 sm:inline">BEST {fmtTime(frame.bestLapSec)}</span> : null}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => onSetPaused(!paused)}
+          aria-label="Pause Go-Kart race"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-700/85 bg-zinc-950/90 px-3 font-mono text-[11px] font-bold tracking-wider uppercase text-zinc-100 shadow-md hover:border-zinc-500 active:scale-95"
+        >
+          <Pause className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+          <span className="hidden sm:inline">Pause</span>
+        </button>
+      </div>
+
+      {/* Countdown / GO! & Wrong Way */}
+      {!paused && (frame.status === "countdown" || showGo) ? (
+        <div className="absolute inset-0 flex items-center justify-center">
+          <div className={cn("rounded-2xl border bg-zinc-950/92 px-7 py-3 font-mono text-5xl font-black tabular-nums shadow-2xl", showGo ? "border-emerald-400/80 text-emerald-400" : "border-amber-400/75 text-amber-300")}>
+            {showGo ? "GO!" : Math.max(1, Math.ceil(frame.countdownSec))}
+          </div>
+        </div>
+      ) : null}
+
+      {!paused && frame.wrongWay ? (
+        <div className="absolute top-28 left-1/2 -translate-x-1/2 sm:top-16">
+          <div className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/85 bg-rose-950/92 px-3.5 py-1.5 font-mono text-xs font-black tracking-[0.16em] text-rose-100 shadow-lg">
+            <AlertTriangle className="h-4 w-4 text-rose-400" aria-hidden="true" />
+            <span>WRONG WAY</span>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Checkered Finish Podium Card */}
+      {frame.status === "finished" && !paused ? (
+        <div className={cn("pointer-events-auto absolute inset-0 z-40 flex items-center justify-center p-4", uiFx.scrimClass)}>
+          <div className="w-full max-w-[310px] space-y-3.5 rounded-2xl border border-zinc-700 bg-zinc-950/96 p-5 text-center text-white shadow-2xl">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-amber-400/50 bg-amber-500/15 text-amber-300">
+              {frame.position === 1 ? <Trophy className="h-6 w-6" aria-hidden="true" /> : <Flag className="h-5 w-5" aria-hidden="true" />}
+            </div>
+            <div>
+              <p className="font-mono text-[10px] font-bold tracking-[0.2em] uppercase text-zinc-400">OJT KARTING GP · FINISH</p>
+              <p className="mt-1 font-mono text-lg font-black tabular-nums text-white">{placeLabel} · {fmtTime(frame.totalRaceSec)}</p>
+              {frame.bestLapSec !== null ? <p className="mt-0.5 font-mono text-[11px] font-semibold text-emerald-300 tabular-nums">Best Lap {fmtTime(frame.bestLapSec)}</p> : null}
+            </div>
+            <div className="flex gap-2">
+              <button type="button" onClick={onRestart} className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-sky-500 font-mono text-xs font-black uppercase text-white hover:bg-sky-400 active:scale-95">
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />Race Again
+              </button>
+              <button type="button" onClick={onExit} className="inline-flex h-10 flex-1 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-900 font-mono text-xs font-bold uppercase text-zinc-200 hover:bg-zinc-800 active:scale-95">
+                Exit
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Gunmetal Speedometer + Turbo Charge Bar (top-docked on narrow portrait so zero pedal overlap; bottom-center on landscape & desktop!) */}
+      <div className={cn("absolute left-1/2 -translate-x-1/2 flex flex-col items-center gap-1", isCompactLandscape ? "bottom-2.5" : "top-14 sm:top-auto sm:bottom-3")}>
+        <div className="flex w-[156px] flex-col gap-1 rounded-2xl border border-zinc-700/85 bg-zinc-950/92 px-3 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_10px_22px_rgba(0,0,0,0.5)]">
+          <div className="flex items-baseline justify-between font-mono tabular-nums">
+            <span className="text-2xl leading-none font-black text-white">{frame.speedKph}</span>
+            <span className={cn("text-[9.5px] font-black tracking-widest uppercase", frame.boostActive ? "text-amber-300" : frame.turboStage === 2 ? "text-amber-400" : frame.turboStage === 1 ? "text-sky-300" : "text-zinc-400")}>
+              {frame.boostActive ? "TURBO" : frame.isDrifting ? "DRIFT" : "KPH"}
+            </span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+            <div className={cn("h-full rounded-full transition-[width] duration-75", turboTone)} style={{ width: `${turboPct}%` }} />
+          </div>
+        </div>
+        <span className="hidden rounded-full border border-zinc-700/75 bg-zinc-950/85 px-2.5 py-0.5 font-mono text-[9.5px] font-semibold text-zinc-300 [@media(hover:hover)_and_(pointer:fine)]:inline-block">
+          WASD Drive · Space Drift · Esc Pause
+        </span>
+      </div>
+
+      {/* Mobile / Compact-Landscape Machined Gunmetal Touch Controls */}
+      {!paused && frame.status !== "finished" ? (
+        <div className={cn("pointer-events-none absolute inset-x-3 bottom-3 items-end justify-between", isCompactLandscape ? "flex" : "flex [@media(hover:hover)_and_(pointer:fine)]:hidden")}>
+          <div className="pointer-events-auto flex items-center gap-1.5">
+            <button type="button" aria-label="Steer left" {...bindHold("left")} className={cn("flex touch-none items-center justify-center rounded-l-2xl rounded-r-lg border bg-zinc-950/90 text-zinc-100 shadow-lg transition-transform duration-75", wingCls, pressed.left ? "scale-[0.95] border-sky-400 bg-sky-500/22 text-sky-200" : "border-zinc-700/85")}>
+              <SteerChevronIcon dir="left" className="h-6 w-6" />
+            </button>
+            <button type="button" aria-label="Steer right" {...bindHold("right")} className={cn("flex touch-none items-center justify-center rounded-l-lg rounded-r-2xl border bg-zinc-950/90 text-zinc-100 shadow-lg transition-transform duration-75", wingCls, pressed.right ? "scale-[0.95] border-sky-400 bg-sky-500/22 text-sky-200" : "border-zinc-700/85")}>
+              <SteerChevronIcon dir="right" className="h-6 w-6" />
+            </button>
+          </div>
+
+          <div className="pointer-events-auto flex items-end gap-2">
+            <div className="flex flex-col items-center gap-1.5">
+              <button type="button" aria-label="Drift turbo" {...bindHold("drift")} className={cn("flex touch-none flex-col items-center justify-center gap-0.5 rounded-t-2xl rounded-b-xl border bg-zinc-950/90 font-mono text-[8.5px] font-black tracking-wider shadow-lg transition-transform duration-75", isCompactLandscape ? "h-[42px] w-[54px]" : "h-[46px] w-[62px]", pressed.drift ? "scale-[0.94] border-amber-400 bg-amber-500/28 text-amber-100" : "border-amber-500/55 text-amber-200")}>
+                <DriftSlideIcon className="h-3.5 w-3.5 text-amber-400" />
+                <span className="leading-none">DRIFT</span>
+              </button>
+              <button type="button" aria-label="Brake" {...bindHold("brake")} className={cn("flex touch-none flex-col items-center justify-center gap-0.5 rounded-full border-2 bg-zinc-950/92 font-mono text-[8.5px] font-black tracking-wider shadow-lg transition-transform duration-75", isCompactLandscape ? "h-[54px] w-[54px]" : "h-[62px] w-[62px]", pressed.brake ? "scale-[0.94] border-rose-400 bg-rose-600/32 text-rose-100" : "border-rose-500/65 text-rose-200")}>
+                <BrakeRotorIcon className="h-5 w-5 text-rose-400" />
+                <span className="leading-none">BRAKE</span>
+              </button>
+            </div>
+            <button type="button" aria-label="Throttle gas" {...bindHold("gas")} className={cn("flex touch-none flex-col items-center justify-between rounded-2xl border-2 bg-zinc-950/92 py-2.5 font-mono text-[9.5px] font-black tracking-wider shadow-lg transition-transform duration-75", isCompactLandscape ? "h-[100px] w-[52px]" : "h-[114px] w-[60px]", pressed.gas ? "scale-[0.96] border-emerald-400 bg-emerald-500/26 text-white" : "border-emerald-500/70 text-emerald-100")}>
+              <ThrottleChevronIcon className="h-6 w-5 text-emerald-400" />
+              <span className="leading-none">GAS</span>
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {paused ? (
+        <MinigameMatchMenu
+          title="OJT KARTING GP"
+          subtitle={`Lap ${frame.lap}/${frame.totalLaps} · Pos ${frame.position}/3`}
+          uiFx={uiFx}
+          onResume={() => onSetPaused(false)}
+          onOpenTutorial={() => { onSetPaused(false); onRestart(); }}
+          tutorialLabel="Restart Race"
+          onExit={onExit}
+          exitLabel="Exit Circuit"
+        />
+      ) : null}
+    </div>
+  );
+}

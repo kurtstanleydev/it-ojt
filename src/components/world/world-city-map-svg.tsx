@@ -2,6 +2,10 @@
 
 import type { MouseEvent } from "react";
 import {
+  WorldCityMapAvatarPins,
+  type MinimapAvatarMarker,
+} from "@/components/world/world-minimap-avatars";
+import {
   BASKETBALL_COURT_POS,
   BIKER_TAMBAYAN_POS,
   CAMPFIRE_POS,
@@ -25,10 +29,16 @@ import {
   WORLD_MIN_Y,
   WORLD_WIDTH,
 } from "@/lib/world/layout";
+import { KARTING_TRACK_POS } from "@/lib/world/outdoors/karting-track";
+import {
+  BADMINTON_COURT_POS,
+  PICKLEBALL_COURT_POS,
+} from "@/lib/world/outdoors/sports-courts";
 import { cn } from "@/lib/utils";
 
 interface WorldCityMapSvgProps {
   playerPos: { x: number; y: number };
+  avatarMarkers?: readonly MinimapAvatarMarker[];
   onSelectPoint: (wx: number, wy: number) => void;
   detailed?: boolean;
   className?: string;
@@ -36,6 +46,7 @@ interface WorldCityMapSvgProps {
 
 export function WorldCityMapSvg({
   playerPos,
+  avatarMarkers,
   onSelectPoint,
   detailed = false,
   className,
@@ -109,6 +120,16 @@ export function WorldCityMapSvg({
       <rect x={BIKER_TAMBAYAN_POS.x - 310} y={BIKER_TAMBAYAN_POS.y - 240} width="620" height="480" rx="44" className="fill-emerald-700/78" />
       <text x={BIKER_TAMBAYAN_POS.x} y={BIKER_TAMBAYAN_POS.y + 48} textAnchor="middle" className="fill-amber-200 font-mono text-[130px] font-bold">TAMBAYAN</text>
 
+      {/* West Meadow Karting Circuit, NW Badminton Court & SE Pickleball Club */}
+      <rect x={KARTING_TRACK_POS.x - 460} y={KARTING_TRACK_POS.y - 380} width="920" height="760" rx="90" className="fill-slate-800/85 stroke-red-500/85" strokeWidth="34" />
+      <text x={KARTING_TRACK_POS.x} y={KARTING_TRACK_POS.y + 52} textAnchor="middle" className="fill-amber-300 font-mono text-[145px] font-bold">KARTING</text>
+
+      <rect x={BADMINTON_COURT_POS.x - 210} y={BADMINTON_COURT_POS.y - 310} width="420" height="620" rx="34" className="fill-emerald-600/85 stroke-white/80" strokeWidth="22" />
+      <text x={BADMINTON_COURT_POS.x} y={BADMINTON_COURT_POS.y + 42} textAnchor="middle" className="fill-white font-mono text-[105px] font-bold">BADMIN</text>
+
+      <rect x={PICKLEBALL_COURT_POS.x - 205} y={PICKLEBALL_COURT_POS.y - 280} width="410" height="560" rx="34" className="fill-sky-600/85 stroke-pink-400/90" strokeWidth="24" />
+      <text x={PICKLEBALL_COURT_POS.x} y={PICKLEBALL_COURT_POS.y + 42} textAnchor="middle" className="fill-pink-100 font-mono text-[102px] font-bold">PICKLE</text>
+
       {/* OJT Studio Cottage + Playroom Wing */}
       <rect
         x={OFFICE_LEFT}
@@ -155,9 +176,19 @@ export function WorldCityMapSvg({
         </g>
       ) : null}
 
-      {/* Live Self Position Marker */}
-      <circle cx={playerPos.x} cy={playerPos.y} r="195" className="fill-primary/25" />
-      <circle cx={playerPos.x} cy={playerPos.y} r="96" className="fill-primary stroke-white" strokeWidth="34" />
+      {/* Live Avatar Icon Pins (self + online teammates) */}
+      {avatarMarkers && avatarMarkers.length > 0 ? (
+        <WorldCityMapAvatarPins
+          markers={avatarMarkers}
+          detailed={detailed}
+          onSelectMember={onSelectPoint}
+        />
+      ) : (
+        <>
+          <circle cx={playerPos.x} cy={playerPos.y} r="195" className="fill-primary/25" />
+          <circle cx={playerPos.x} cy={playerPos.y} r="96" className="fill-primary stroke-white" strokeWidth="34" />
+        </>
+      )}
     </svg>
   );
 }

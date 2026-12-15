@@ -1,4 +1,5 @@
 import { stopMotoAudio } from "@/lib/world/audio/moto-audio-engine";
+import { stopPandesalAudio } from "@/lib/world/audio/pandesal-audio";
 import { clearTransientInputs } from "@/lib/world/engine/engine-input";
 import {
   applyInteriorLighting,
@@ -6,34 +7,18 @@ import {
   applySkyMood,
   teardownInterior,
 } from "@/lib/world/engine/engine-lighting";
+import { cancelWalkTargets, placeRipple, spawnDust } from "@/lib/world/engine/engine-path-trail";
+import { endShowcase, getOrCreateRig, stopActiveWorkout } from "@/lib/world/engine/engine-props";
+import { broadcastCurrentMove, buildCurrentMovePayload } from "@/lib/world/engine/engine-remote-avatars";
 import {
-  cancelWalkTargets,
-  placeRipple,
-  spawnDust,
-} from "@/lib/world/engine/engine-path-trail";
-import {
-  endShowcase,
-  getOrCreateRig,
-  stopActiveWorkout,
-} from "@/lib/world/engine/engine-props";
-import {
-  broadcastCurrentMove,
-  buildCurrentMovePayload,
-} from "@/lib/world/engine/engine-remote-avatars";
-import {
-  actOnInteriorStation,
-  enterShop,
-  exitShop,
-  sitAtCampfire,
-  sitOnLounge,
-  startInteriorWalk,
-  startOutdoorWalk,
-  toggleSitAtMyDesk,
-  triggerJump,
-  triggerNearbyInteract,
-  unseatInteriorPlayer,
-  unseatOutdoorPlayer,
+  actOnInteriorStation, enterShop, exitShop, sitAtCampfire, sitOnLounge, startInteriorWalk,
+  startOutdoorWalk, toggleSitAtMyDesk, triggerJump, triggerNearbyInteract, unseatInteriorPlayer, unseatOutdoorPlayer,
 } from "@/lib/world/engine/engine-stations";
+import {
+  restartKartRace,
+  startKartRace,
+  stopKartRace,
+} from "@/lib/world/engine/engine-activities";
 import {
   nextMotoMontageShot,
   stopMotoMontage,
@@ -52,12 +37,7 @@ import type {
   World3DHandle,
 } from "@/lib/world/engine/engine-types";
 import {
-  AVATAR_RADIUS,
-  BASKETBALL_HOOP_POS,
-  buildWorldHitboxGrid,
-  getGroundElevation,
-  OUTDOOR_WORLD_BOUNDS,
-  WORLD_ZONES,
+  AVATAR_RADIUS, BASKETBALL_HOOP_POS, buildWorldHitboxGrid, getGroundElevation, OUTDOOR_WORLD_BOUNDS, WORLD_ZONES,
 } from "@/lib/world/layout";
 import { generateNpcReplyToMessage } from "@/lib/world/npc/town-npc-dialogs";
 import { WorldPathfinder } from "@/lib/world/pathfinding";
@@ -66,18 +46,10 @@ import { to3dX, to3dZ } from "@/lib/world/three-room";
 import { preloadShopInterior } from "@/lib/world/three-shop-interiors";
 import { buildShowcaseProp } from "@/lib/world/three-showcase-props";
 import { disposeObject3DTree } from "@/lib/world/three-utils";
+import type { BasketballLivePose, BasketballShotLaunch } from "@/lib/world/basketball/kuroko-types";
 import type {
-  BasketballLivePose,
-  BasketballShotLaunch,
-} from "@/lib/world/basketball/kuroko-types";
-import type {
-  GymWorkoutLiveState,
-  StoreLiveVisualState,
-  WorldEmoteId,
-  WorldShopZoneId,
-  WorldShowcaseAnim,
-  WorldShowcasePropId,
-  WorldZoneId,
+  GymWorkoutLiveState, StoreLiveVisualState, WorldEmoteId, WorldShopZoneId,
+  WorldShowcaseAnim, WorldShowcasePropId, WorldZoneId,
 } from "@/lib/world/types";
 
 export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
@@ -312,6 +284,24 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
       ctx.outdoors.syncBasketballMode(null); ctx.outdoors.syncFullCourtFrame(null);
       broadcastCurrentMove(ctx, true);
     },
+    setRacquetFrame(frame) {
+      if (frame?.active && !ctx.activeRacquetFrame?.active) {
+        if (ctx.activeVehicle) dismountVehicle(ctx);
+        if (ctx.selfAvatar.sittingAtDeskUserId || ctx.selfAvatar.sittingSpot) unseatOutdoorPlayer(ctx);
+        cancelWalkTargets(ctx);
+      }
+      ctx.activeRacquetFrame = frame;
+      ctx.outdoors.syncRacquetFrame(frame);
+    },
+    startKartRace() { if (ctx.activeInterior) exitShop(ctx); startKartRace(ctx); },
+    restartKartRace() { restartKartRace(ctx); },
+    stopKartRace() { stopKartRace(ctx); },
+    setKartControl(patch) {
+      if (patch.throttle !== undefined) ctx.kartTouch.throttle = patch.throttle;
+      if (patch.brake !== undefined) ctx.kartTouch.brake = patch.brake;
+      if (patch.drift !== undefined) ctx.kartTouch.drift = patch.drift;
+      if (patch.steer !== undefined) ctx.kartTouch.steer = patch.steer;
+    },
     mountMotorcycle(bikeId: string) { if (ctx.activeInterior) exitShop(ctx); mountMotorcycle(ctx, bikeId); },
     boardJeepney(dest: WorldZoneId | "cruise", summonToStopId?: WorldZoneId) {
       if (ctx.activeInterior) exitShop(ctx);
@@ -470,8 +460,10 @@ export function destroyEngine(
   ctx.envCache.dispose();
   ctx.vfx.dispose();
   ctx.townNpcs.dispose();
+  stopKartRace(ctx);
   stopMotoMontage(ctx, false);
   stopMotoAudio();
+  stopPandesalAudio();
   for (const rig of ctx.avatarRigs.values()) rig.dispose();
   ctx.avatarRigs.clear();
   for (const entry of ctx.remoteBikeMeshes.values()) {

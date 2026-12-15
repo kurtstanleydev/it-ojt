@@ -8,6 +8,8 @@ import {
 } from "@/lib/world/hitboxes";
 import type { WorldDeskSlot, WorldRect } from "@/lib/world/types";
 import { buildFilipinoAcnhHitboxes } from "@/lib/world/outdoors/filipino-acnh-anchors";
+import { buildKartingTrackHitboxes } from "@/lib/world/outdoors/karting-track";
+import { buildSportsCourtHitboxes } from "@/lib/world/outdoors/sports-courts";
 import {
   buildPlayroomHitboxes,
   PLAYROOM_ARCH_NORTH_Y,
@@ -234,8 +236,10 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     aabbFromCenter(BIKER_TAMBAYAN_POS.x - 125, BIKER_TAMBAYAN_POS.y - 150, 130, 108),
     aabbFromCenter(BIKER_TAMBAYAN_POS.x + 125, BIKER_TAMBAYAN_POS.y - 150, 130, 108),
     aabbFromCenter(BIKER_TAMBAYAN_POS.x, BIKER_TAMBAYAN_POS.y + 170, 180, 74),
-    // Philippine Urban Streetscape (Sari-Sari Store, Piso WiFi, Street Carts, Bayside Shed & Tambayan, Trash Drums, Signs, Banderitas & Blossom Trees)
+    // Philippine Urban Streetscape, Sports Courts (Badminton + Pickleball) & West Meadow Karting Circuit
     ...buildFilipinoAcnhHitboxes(),
+    ...buildSportsCourtHitboxes(),
+    ...buildKartingTrackHitboxes(),
   ];
 
   for (const desk of desks) {

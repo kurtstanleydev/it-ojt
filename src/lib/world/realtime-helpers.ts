@@ -57,7 +57,7 @@ export interface WorldPresenceMeta {
 }
 
 const VALID_SHOPS = new Set<string>(["gym", "starsbak", "jabili", "seven-evelyn"]);
-const VALID_ACTIVITIES = new Set<string>(["uno", "ttt", "basketball", "boxing", "workout", "kiosk"]);
+const VALID_ACTIVITIES = new Set<string>(["uno", "ttt", "basketball", "boxing", "workout", "kiosk", "badminton", "pickleball", "karting"]);
 const VALID_VEHICLES = new Set<string>([
   "motorcycle-scooter",
   "motorcycle-sport",

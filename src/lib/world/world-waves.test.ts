@@ -1,7 +1,12 @@
 import * as three from "three";
 import { afterEach, describe, expect, it } from "vitest";
+import { computePandesalAudioMix } from "@/lib/world/audio/pandesal-audio";
 import { computeSpatialAmbienceMix } from "@/lib/world/audio/spatial-ambience";
 import { detectWorldSurface } from "@/lib/world/audio/surface-audio";
+import {
+  buildPickleballGlamOverlay,
+  isMaleAvatarStyle,
+} from "@/lib/world/avatar/avatar-pickleball-glam";
 import {
   createBasketballMatchState,
   stepBasketballMatch,
@@ -42,6 +47,32 @@ import {
   SPEED_HUMP_SPECS,
   WISHING_POND_POS,
 } from "@/lib/world/layout";
+import {
+  createRacquetMatch,
+  snapshotRacquetFrame,
+  stepRacquetMatch,
+  triggerRacquetShot,
+} from "@/lib/world/games/racquet-sim";
+import { createDistrictMaterials } from "@/lib/world/outdoors/district-shared";
+import {
+  buildKartingCircuit,
+  buildSculptedGoKartMesh,
+  KARTING_PIT_POS,
+  KARTING_SPLINE_WAYPOINTS,
+} from "@/lib/world/outdoors/karting-track";
+import { buildPandesalVendor } from "@/lib/world/outdoors/pandesal-vendor";
+import {
+  BADMINTON_COURT_POS,
+  buildOutdoorSportsCourts,
+  isInsidePickleballCourt,
+  PICKLEBALL_COURT_POS,
+} from "@/lib/world/outdoors/sports-courts";
+import { buildShowcaseProp } from "@/lib/world/three-showcase-props";
+import { createHitProxyKit } from "@/lib/world/three-utils";
+import {
+  createKartRaceState,
+  stepKartRace,
+} from "@/lib/world/vehicles/kart-physics";
 import {
   createHumpSuspensionState,
   stepVehicleHumpSuspension,
@@ -467,5 +498,125 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
     }
     expect(cutFired).toBe(true);
     expect(state.shotIndex).toBe((startIdx + 1) % MOTO_MONTAGE_SHOTS.length);
+  });
+
+  it("computes spatial Malunggay Pandesal audio mix with distance rolloff, air lowpass, stereo pan, and indoor/mute gating", () => {
+    const closeRight = computePandesalAudioMix(0, 0, 0, 5, 0, false);
+    const midRight = computePandesalAudioMix(0, 0, 0, 22, 0, false);
+    expect(closeRight.gain).toBeGreaterThan(0.05);
+    expect(closeRight.gain).toBeGreaterThan(midRight.gain);
+    expect(closeRight.cutoffHz).toBeGreaterThan(midRight.cutoffHz);
+    expect(closeRight.pan).toBeGreaterThan(0.3);
+
+    const far = computePandesalAudioMix(0, 0, 0, 40, 0, false);
+    expect(far.gain).toBe(0);
+
+    const indoors = computePandesalAudioMix(0, 0, 0, 2, 0, true);
+    expect(indoors.gain).toBe(0);
+  });
+
+  it("triggers Pickleball auto-glam only for male-styled avatars inside the SE Meadow Pickleball court", () => {
+    expect(isMaleAvatarStyle({ genderStyle: "masculine" })).toBe(true);
+    expect(isMaleAvatarStyle({ genderStyle: "unisex" })).toBe(true);
+    expect(isMaleAvatarStyle({ genderStyle: "feminine" })).toBe(false);
+
+    expect(isInsidePickleballCourt(PICKLEBALL_COURT_POS.x, PICKLEBALL_COURT_POS.y)).toBe(true);
+    expect(isInsidePickleballCourt(BADMINTON_COURT_POS.x, BADMINTON_COURT_POS.y)).toBe(false);
+
+    const ownedGeos: three.BufferGeometry[] = [];
+    const ownedMats: three.Material[] = [];
+    const overlay = buildPickleballGlamOverlay(three, ownedGeos, ownedMats);
+    expect(overlay.skirtGroup.visible).toBe(false);
+    expect(overlay.bowGroup.visible).toBe(false);
+    disposeObject3DTree(three, overlay.skirtGroup);
+    disposeObject3DTree(three, overlay.bowGroup);
+  });
+
+  it("simulates Badminton shuttlecock rallies (net-clearing drops/serves), Pickleball Kitchen NVZ faults, and 1:1 spline Go-Kart races", () => {
+    // Badminton: player serves & hits drops cleanly over the 1.55m net (zero false net faults!)
+    const bad = createRacquetMatch("badminton", "bot", "casual");
+    triggerRacquetShot(bad, "drop", 100);
+    let sawNetFault = false;
+    for (let i = 0; i < 45; i += 1) {
+      stepRacquetMatch(bad, { moveX: 0, moveZ: 0 }, 0.025, 100 + i * 25);
+      if (bad.lastCue === "net") sawNetFault = true;
+    }
+    expect(sawNetFault).toBe(false);
+    const badSnap = snapshotRacquetFrame(bad, undefined, "opponent");
+    expect(badSnap.perspective).toBe("opponent");
+    expect(Math.abs(badSnap.playerX - badSnap.courtCenterX)).toBeLessThan(4);
+    expect(Math.abs(badSnap.playerZ - badSnap.courtCenterZ)).toBeLessThan(8);
+
+    // Pickleball: volleying inside the 2.13m Kitchen NVZ before bounce calls a Kitchen fault!
+    const pick = createRacquetMatch("pickleball", "bot", "casual");
+    pick.phase = "rally";
+    pick.lastHitter = "opponent";
+    pick.bouncesOnSide = 0;
+    pick.ballX = 0;
+    pick.ballY = 1.05;
+    pick.ballZ = 1.4;
+    pick.playerX = 0;
+    pick.playerZ = 1.4;
+    triggerRacquetShot(pick, "smash", 500);
+    stepRacquetMatch(pick, { moveX: 0, moveZ: 0 }, 0.016, 516);
+    expect(pick.lastCue).toBe("kitchen_fault");
+
+    // Go-Kart: 84-pt spline alignment (1:1 visual/physics) + clear pit entry + countdown -> racing -> drift boost
+    expect(KARTING_SPLINE_WAYPOINTS.length).toBe(84);
+    const pitGrid = buildWorldHitboxGrid([]);
+    const pitCheck = { x: 0, y: 0 };
+    pitGrid.resolveCircleMoveInto(pitCheck, KARTING_PIT_POS.x, KARTING_PIT_POS.y, 0, 0, 15, { minX: -2600, maxX: 5800, minY: -1500, maxY: 4300 }, 2);
+    expect(Math.hypot(pitCheck.x - KARTING_PIT_POS.x, pitCheck.y - KARTING_PIT_POS.y)).toBeLessThan(1);
+
+    const kart = createKartRaceState();
+    expect(kart.status).toBe("countdown");
+    for (let i = 0; i < 190; i += 1) stepKartRace(kart, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, i * 20);
+    expect(kart.status).toBe("racing");
+    expect(kart.speedKph).toBeGreaterThan(25);
+    expect(kart.offTrack).toBe(false);
+    // Hold drift + steer to charge Stage 1+ mini-turbo, then release drift
+    for (let i = 0; i < 65; i += 1) stepKartRace(kart, { throttle: 1, brake: 0, drift: 1, steer: 0.9 }, 0.02, 4000 + i * 20);
+    expect(kart.driftCharge).toBeGreaterThan(0.35);
+    stepKartRace(kart, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, 5400);
+    expect(kart.boostTimer).toBeGreaterThan(0);
+  });
+
+  it("keeps Pandesal vendor, Sports Courts, Karting Circuit, and new food showcase props within draw-call budgets", () => {
+    stubCanvasDoc();
+    const parent = new three.Group();
+    const mats = createDistrictMaterials(three);
+    const proxyKit = createHitProxyKit(three);
+
+    const pandesalParent = new three.Group();
+    const pandesal = buildPandesalVendor(three, pandesalParent, proxyKit, 4);
+    let pandesalDraws = 0;
+    pandesalParent.traverse((o) => { if ((o as three.Mesh).isMesh) pandesalDraws += 1; });
+    expect(pandesalDraws).toBeLessThanOrEqual(16);
+    pandesal.animate(1.0, 0.016, "high", false, 0, 0, false);
+
+    const kartMesh = buildSculptedGoKartMesh(three, "#DC2626", "#FEF08A", "01", true, 4);
+    let kartDraws = 0;
+    kartMesh.group.traverse((o) => { if ((o as three.Mesh).isMesh) kartDraws += 1; });
+    expect(kartDraws).toBeLessThanOrEqual(14);
+
+    const sports = buildOutdoorSportsCourts(three, parent, mats, proxyKit, 4);
+    const karting = buildKartingCircuit(three, parent, mats, proxyKit, 4);
+    expect(sports.interactables.length).toBeGreaterThanOrEqual(2);
+    expect(karting.interactables.length).toBeGreaterThanOrEqual(1);
+
+    // Matcha Damo meme cup, Ilocos Empanada, and Malunggay Pandesal props build cleanly
+    const matcha = buildShowcaseProp(three, "matcha-frappe");
+    const empanada = buildShowcaseProp(three, "ilocos-empanada");
+    const pandesalBag = buildShowcaseProp(three, "malunggay-pandesal");
+    expect(matcha.group.children[0]!.children.length).toBeGreaterThan(8);
+    expect(empanada.group.children[0]!.children.length).toBeGreaterThan(2);
+    expect(pandesalBag.group.children[0]!.children.length).toBeGreaterThan(2);
+
+    disposeObject3DTree(three, pandesalParent);
+    disposeObject3DTree(three, kartMesh.group);
+    disposeObject3DTree(three, parent);
+    matcha.dispose();
+    empanada.dispose();
+    pandesalBag.dispose();
   });
 });

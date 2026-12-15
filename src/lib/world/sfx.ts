@@ -1,4 +1,5 @@
 import { releaseMotoAudioContext } from "@/lib/world/audio/moto-audio-engine";
+import { stopPandesalAudio } from "@/lib/world/audio/pandesal-audio";
 import {
   applySpatialAmbienceAudio,
   computeSpatialAmbienceMix,
@@ -484,6 +485,7 @@ export function updateWorldSpatialAmbience(input: SpatialAmbienceInput): void {
 export function releaseWorldAudio(): void {
   stopWorldSoundtrack();
   stopSpatialAmbienceAudio();
+  stopPandesalAudio();
   releaseMotoAudioContext();
   noiseBuf = null;
   if (audioCtx && audioCtx.state !== "closed") {

@@ -1,4 +1,5 @@
 import { applyBasketballPose } from "@/lib/world/avatar/avatar-pose-basketball";
+import { applyPickleballKembotPose } from "@/lib/world/avatar/avatar-pickleball-glam";
 import {
   applyActivityPose,
   applyEmotePose,
@@ -403,6 +404,26 @@ export function updateAvatarPose(
   // 6b. Live Activity Poses (UNO, Tic-Tac-Toe, Vertical Kiosk, Remote Mini-Games)
   if (!poseOpts.isMoving && poseOpts.activeActivity) {
     applyActivityPose(parts, poseOpts.activeActivity, poseOpts.nowSec, poseOpts.reducedMotion);
+  }
+
+  // 6c. Live Non-Destructive Pickleball Male-Avatar Glam + "Kumekembot" Strut
+  const glamOn = Boolean(poseOpts.pickleballGlam);
+  if (parts.pickleballGlamSkirt) {
+    parts.pickleballGlamSkirt.visible = glamOn;
+    if (glamOn) parts.pickleballGlamSkirt.scale.set(buildWidth * 1.05, 1, buildDepth * 1.05);
+  }
+  if (parts.pickleballGlamBow) parts.pickleballGlamBow.visible = glamOn;
+  if (glamOn) {
+    if (pocketMesh) pocketMesh.visible = false;
+    if (lanyardCardGroup) lanyardCardGroup.visible = false;
+    if (lanyardStrapMesh) lanyardStrapMesh.visible = false;
+  } else {
+    if (lanyardCardGroup) lanyardCardGroup.visible = true;
+    if (lanyardStrapMesh) lanyardStrapMesh.visible = true;
+  }
+  if (glamOn && !poseOpts.vehiclePose && !poseOpts.workoutPose && !poseOpts.basketballPose) {
+    applyPickleballKembotPose(parts, poseOpts.nowSec, poseOpts.walkPhase, poseOpts.isMoving, poseOpts.reducedMotion);
+    setAvatarFaceExpression(parts, "happy");
   }
 
   // 7. All 8 Expressive Choreographed Emotes & Actions!

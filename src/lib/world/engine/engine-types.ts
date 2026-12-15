@@ -10,6 +10,7 @@ import type {
   BasketballShotLaunch,
 } from "@/lib/world/basketball/kuroko-types";
 import type { BoxingLivePose } from "@/lib/world/games/boxing-sim";
+import type { RacquetLiveFrame } from "@/lib/world/games/racquet-sim";
 import type {
   LabelAnchorData,
   WorldLabelProjector,
@@ -52,6 +53,7 @@ import type {
   MotoTurnSignal,
 } from "@/lib/world/vehicles/motorcycle-physics";
 import type { VehicleHumpSuspensionState } from "@/lib/world/vehicles/speed-hump-physics";
+import type { KartRaceLiveFrame, KartRaceState } from "@/lib/world/vehicles/kart-physics";
 import type {
   GymMinigameId,
   GymWorkoutLiveState,
@@ -108,6 +110,11 @@ export interface World3DHandle {
   setFullCourtFrame: (frame: FullCourtLiveFrame | null) => void;
   launchKurokoShot: (shot: BasketballShotLaunch) => void;
   finishBasketballMatch: () => void;
+  setRacquetFrame: (frame: RacquetLiveFrame | null) => void;
+  startKartRace: () => void;
+  restartKartRace: () => void;
+  stopKartRace: () => void;
+  setKartControl: (patch: { throttle?: number; brake?: number; drift?: number; steer?: number }) => void;
   mountMotorcycle: (bikeId: string) => void;
   boardJeepney: (dest: WorldZoneId | "cruise", summonToStopId?: WorldZoneId) => void;
   setJeepneyDestination: (dest: WorldZoneId | "cruise") => void;
@@ -169,6 +176,7 @@ export interface World3DEngineState {
   onSittingChange: (sitting: boolean) => void;
   onVehicleChange?: (vehicle: WorldVehicleHudState | null) => void;
   onMotoMontageChange?: (montage: WorldMotoMontageState | null) => void;
+  onKartRaceChange?: (kart: KartRaceLiveFrame | null) => void;
   onPlayerPosChange?: (pos: { x: number; y: number }) => void;
   onToggleFirstPerson?: () => void;
 }
@@ -351,6 +359,12 @@ export interface EngineContext {
   lastVehicleHudMs: number;
   motoMontage: MotoMontageRuntimeState | null;
   readonly montageCamScratch: MotoMontageCameraOut;
+  activeRacquetFrame: RacquetLiveFrame | null;
+  activeKartRace: KartRaceState | null;
+  activeKartFrame: KartRaceLiveFrame | null;
+  lastKartHudMs: number;
+  kartTouch: { throttle: number; brake: number; drift: number; steer: number };
+  wasPickleballGlam: boolean;
 
   activeStoreVisual: StoreLiveVisualState | null;
   storeCarryMesh: THREE.Group | null;

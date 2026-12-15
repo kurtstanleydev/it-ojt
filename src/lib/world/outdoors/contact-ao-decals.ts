@@ -19,6 +19,7 @@ import {
 import {
   BAYSIDE_SHED_POS,
   BAYSIDE_TAMBAYAN_POS,
+  EMPANADA_CART_POS,
   FISHBALL_CART_POS,
   PISO_WIFI_POS,
   SARI_SARI_POS,
@@ -91,6 +92,7 @@ export function buildOutdoorContactAoSpecs(): ContactAoSpec[] {
     { x3d: to3dX(SORBETES_CART_POS.x), z3d: to3dZ(SORBETES_CART_POS.y), w: 2.35, d: 1.85 },
     { x3d: to3dX(FISHBALL_CART_POS.x), z3d: to3dZ(FISHBALL_CART_POS.y), w: 2.55, d: 1.95 },
     { x3d: to3dX(TAHO_CART_POS.x), z3d: to3dZ(TAHO_CART_POS.y), w: 1.9, d: 1.25, y: 0.044 },
+    { x3d: to3dX(EMPANADA_CART_POS.x), z3d: to3dZ(EMPANADA_CART_POS.y), w: 2.3, d: 1.7 },
     { x3d: to3dX(BAYSIDE_SHED_POS.x), z3d: to3dZ(BAYSIDE_SHED_POS.y), w: 4.55, d: 3.1 },
     { x3d: to3dX(BAYSIDE_TAMBAYAN_POS.x), z3d: to3dZ(BAYSIDE_TAMBAYAN_POS.y), w: 4.2, d: 3.2 },
 

@@ -245,6 +245,9 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
       return;
     }
 
+    // Do not hijack active mini-games (Go-Kart / Racquet) with canvas click-to-walk!
+    if (ctx.activeKartRace || ctx.activeRacquetFrame?.active) return;
+
     const objHits = ctx.raycaster.intersectObjects(ctx.allHitProxies, false);
     const hitObj = objHits[0]?.object;
 
@@ -291,7 +294,22 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
     }
 
     if (hitObj?.userData.interactKind === "zone") {
-      const zone = WORLD_ZONES.find((z) => z.id === String(hitObj.userData.interactId));
+      const zoneId = String(hitObj.userData.interactId);
+      if (zoneId === "pandesal-cart") {
+        const pose = ctx.outdoors.getPandesalVendorPose();
+        const target: NearbyInteractable = {
+          kind: "zone",
+          id: "pandesal-cart",
+          label: "Buy Malunggay Pandesal",
+          hint: "Mainit! ₱2 lang!",
+          dist: 0,
+        };
+        const dist = Math.hypot(ctx.selfAvatar.x - pose.wx, ctx.selfAvatar.y - pose.wy);
+        if (dist < 165) ctx.state.onInteract(target);
+        else startOutdoorWalk(ctx, pose.wx, pose.wy, target);
+        return;
+      }
+      const zone = WORLD_ZONES.find((z) => z.id === zoneId);
       if (zone) {
         const target: NearbyInteractable = { kind: "zone", id: zone.id, label: zone.label, hint: zone.shortHint, dist: 0 };
         const dist = Math.hypot(ctx.selfAvatar.x - zone.interactPoint.x, ctx.selfAvatar.y - zone.interactPoint.y);
@@ -357,8 +375,8 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
     if (ctx.state.isModalOpen || isEditableElement(e.target)) return;
     if (e.key === " ") {
       e.preventDefault();
-      if (ctx.activeVehicle?.kind === "motorcycle") {
-        // SPACE = Rear Brake / Handbrake DRIFT! (Held continuously until keyup)
+      if (ctx.activeVehicle?.kind === "motorcycle" || ctx.activeKartRace) {
+        // SPACE = Rear Brake / Handbrake DRIFT (Motorcycle & Go-Kart)!
         cancelWalkTargets(ctx);
         ctx.keys.add(" ");
       } else if (ctx.activeVehicle?.kind === "jeepney") {
@@ -381,41 +399,13 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
     }
     if (ctx.activeVehicle?.kind === "motorcycle") {
       // Note: `V` First-Person POV toggle is handled uniformly by useWorldSessionEffects so it never double-toggles.
-      if (key === "e") {
-        e.preventDefault();
-        shiftActiveMotorcycleGear(ctx, 1);
-        return;
-      }
-      if (key === "q") {
-        e.preventDefault();
-        shiftActiveMotorcycleGear(ctx, -1);
-        return;
-      }
-      if (key === "z") {
-        e.preventDefault();
-        toggleActiveMotorcycleSignal(ctx, "left");
-        return;
-      }
-      if (key === "c") {
-        e.preventDefault();
-        toggleActiveMotorcycleSignal(ctx, "right");
-        return;
-      }
-      if (key === "l") {
-        e.preventDefault();
-        toggleActiveMotorcycleHighBeam(ctx);
-        return;
-      }
-      if (key === "x") {
-        e.preventDefault();
-        toggleActiveMotorcycleFeature(ctx);
-        return;
-      }
-      if (key === "g") {
-        e.preventDefault();
-        toggleActiveMotorcycleShiftAssist(ctx);
-        return;
-      }
+      if (key === "e") { e.preventDefault(); shiftActiveMotorcycleGear(ctx, 1); return; }
+      if (key === "q") { e.preventDefault(); shiftActiveMotorcycleGear(ctx, -1); return; }
+      if (key === "z") { e.preventDefault(); toggleActiveMotorcycleSignal(ctx, "left"); return; }
+      if (key === "c") { e.preventDefault(); toggleActiveMotorcycleSignal(ctx, "right"); return; }
+      if (key === "l") { e.preventDefault(); toggleActiveMotorcycleHighBeam(ctx); return; }
+      if (key === "x") { e.preventDefault(); toggleActiveMotorcycleFeature(ctx); return; }
+      if (key === "g") { e.preventDefault(); toggleActiveMotorcycleShiftAssist(ctx); return; }
       if (key === "n") {
         if (ctx.motoMontage) return;
         e.preventDefault();

@@ -1,0 +1,185 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import type { MinimapAvatarMarker } from "@/components/world/world-minimap-avatars";
+import type { KartTouchControlPatch } from "@/components/world/world-kart-hud";
+import type { WorldCanvasHandle } from "@/components/world/world-office-canvas";
+import type { RacquetLiveFrame, RacquetSport } from "@/lib/world/games/racquet-sim";
+import type {
+  WorldActivePanel,
+  WorldActivityEntry,
+  WorldAvatarState,
+  WorldAvatarStyle,
+  WorldMemberSnapshot,
+  WorldShopInteriorInfo,
+} from "@/lib/world/types";
+import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
+
+interface UseWorldExtrasOptions {
+  currentUser: WorldMemberSnapshot;
+  playerPos: { x: number; y: number };
+  selfStyle: WorldAvatarStyle;
+  memberById: ReadonlyMap<string, WorldMemberSnapshot>;
+  onlineUserIds: readonly string[];
+  remoteAvatarsRef: RefObject<Map<string, WorldAvatarState>>;
+  shopPeersVersion: number;
+  activeShop: WorldShopInteriorInfo | null;
+  drawerOpen: boolean;
+  canvasHandleRef: RefObject<WorldCanvasHandle | null>;
+  setActivePanel: (panel: WorldActivePanel) => void;
+  setDrawerOpen: (open: boolean) => void;
+  setActiveRacquet: Dispatch<SetStateAction<RacquetSport | null>>;
+  setActiveKartFrame: Dispatch<SetStateAction<KartRaceLiveFrame | null>>;
+  logSelf: (kind: WorldActivityEntry["kind"], text: string) => void;
+}
+
+export function useWorldExtras({
+  currentUser,
+  playerPos,
+  selfStyle,
+  memberById,
+  onlineUserIds,
+  remoteAvatarsRef,
+  shopPeersVersion,
+  activeShop,
+  drawerOpen,
+  canvasHandleRef,
+  setActivePanel,
+  setDrawerOpen,
+  setActiveRacquet,
+  setActiveKartFrame,
+  logSelf,
+}: UseWorldExtrasOptions) {
+  const [kartPaused, setKartPaused] = useState(false);
+  const [remoteMarkers, setRemoteMarkers] = useState<readonly MinimapAvatarMarker[]>([]);
+
+  // Snapshot live remote teammate positions outside render for minimap & City Map avatar pins.
+  useEffect(() => {
+    const syncRemote = () => {
+      const next: MinimapAvatarMarker[] = [];
+      for (const r of remoteAvatarsRef.current.values()) {
+        if (r.userId === currentUser.id) continue;
+        const member = memberById.get(r.userId);
+        next.push({
+          id: r.userId,
+          firstName: r.firstName,
+          avatarUrl: member?.avatarUrl ?? null,
+          shirtColor: r.style.shirtColor,
+          x: r.x,
+          y: r.y,
+          isSelf: false,
+        });
+      }
+      setRemoteMarkers(next);
+    };
+    const initId = window.setTimeout(syncRemote, 0);
+    if (onlineUserIds.length <= 1 || (activeShop && !drawerOpen)) {
+      return () => window.clearTimeout(initId);
+    }
+    const id = window.setInterval(syncRemote, 1200);
+    return () => {
+      window.clearTimeout(initId);
+      window.clearInterval(id);
+    };
+  }, [currentUser.id, memberById, onlineUserIds.length, remoteAvatarsRef, shopPeersVersion, activeShop, drawerOpen]);
+
+  const avatarMarkers = useMemo<readonly MinimapAvatarMarker[]>(
+    () => [
+      {
+        id: currentUser.id,
+        firstName: currentUser.firstName,
+        avatarUrl: currentUser.avatarUrl,
+        shirtColor: selfStyle.shirtColor,
+        x: playerPos.x,
+        y: playerPos.y,
+        isSelf: true,
+      },
+      ...remoteMarkers,
+    ],
+    [currentUser, selfStyle.shirtColor, playerPos.x, playerPos.y, remoteMarkers],
+  );
+
+  const onlineChatMembers = useMemo(
+    () => avatarMarkers.map((m) => ({ id: m.id, firstName: m.firstName, x: m.x, y: m.y })),
+    [avatarMarkers],
+  );
+
+  const handleWalkToMember = useCallback(
+    (memberId: string) => {
+      const remote = remoteAvatarsRef.current.get(memberId);
+      if (remote) {
+        canvasHandleRef.current?.walkToPoint(remote.x, remote.y);
+      } else {
+        canvasHandleRef.current?.focusMemberDesk(memberId);
+      }
+    },
+    [canvasHandleRef, remoteAvatarsRef],
+  );
+
+  const handleStartRacquet = useCallback(
+    (sport: RacquetSport) => {
+      setActivePanel(null);
+      setDrawerOpen(false);
+      setActiveRacquet(sport);
+    },
+    [setActivePanel, setActiveRacquet, setDrawerOpen],
+  );
+
+  const handleRacquetFrame = useCallback(
+    (frame: RacquetLiveFrame | null) => canvasHandleRef.current?.setRacquetFrame(frame),
+    [canvasHandleRef],
+  );
+
+  const handleRacquetComplete = useCallback(
+    (summary: string) => {
+      logSelf("shop", summary);
+      canvasHandleRef.current?.emote("cheer");
+    },
+    [canvasHandleRef, logSelf],
+  );
+
+  const handleExitRacquet = useCallback(() => {
+    setActiveRacquet(null);
+    canvasHandleRef.current?.setRacquetFrame(null);
+  }, [canvasHandleRef, setActiveRacquet]);
+
+  const handleStartKarting = useCallback(() => {
+    setActivePanel(null);
+    setDrawerOpen(false);
+    setKartPaused(false);
+    canvasHandleRef.current?.startKartRace();
+    logSelf("shop", "lined up on the West Meadow Karting Circuit");
+  }, [canvasHandleRef, logSelf, setActivePanel, setDrawerOpen]);
+
+  const handleRestartKarting = useCallback(() => {
+    setKartPaused(false);
+    canvasHandleRef.current?.restartKartRace();
+  }, [canvasHandleRef]);
+
+  const handleExitKarting = useCallback(() => {
+    setKartPaused(false);
+    setActiveKartFrame(null);
+    canvasHandleRef.current?.stopKartRace();
+  }, [canvasHandleRef, setActiveKartFrame]);
+
+  const handleKartControl = useCallback(
+    (patch: KartTouchControlPatch) => canvasHandleRef.current?.setKartControl(patch),
+    [canvasHandleRef],
+  );
+
+  return {
+    kartPaused,
+    setKartPaused,
+    avatarMarkers,
+    onlineChatMembers,
+    handleWalkToMember,
+    handleStartRacquet,
+    handleRacquetFrame,
+    handleRacquetComplete,
+    handleExitRacquet,
+    handleStartKarting,
+    handleRestartKarting,
+    handleExitKarting,
+    handleKartControl,
+  };
+}

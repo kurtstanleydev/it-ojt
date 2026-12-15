@@ -1,3 +1,4 @@
+import { isMaleAvatarStyle } from "@/lib/world/avatar/avatar-pickleball-glam";
 import { spawnDust, spawnDust3d } from "@/lib/world/engine/engine-path-trail";
 import {
   clearRemoteBikeMesh,
@@ -7,6 +8,7 @@ import {
 import type { EngineContext } from "@/lib/world/engine/engine-types";
 import { getGroundElevation } from "@/lib/world/layout";
 import { MOTORCYCLE_MODEL_SPECS } from "@/lib/world/outdoors/street-motorcycles";
+import { isInsidePickleballCourt } from "@/lib/world/outdoors/sports-courts";
 import type { WorldMovePayload } from "@/lib/world/realtime-helpers";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import type { WorldAvatarState, WorldVehicleRideKind } from "@/lib/world/types";
@@ -285,6 +287,11 @@ export function stepRemoteAvatars(
         : remote.sittingSpot,
       activeEmote: remoteEmote,
       activeActivity: remote.activeActivity ?? null,
+      pickleballGlam:
+        !activeShopId &&
+        !remote.vehicleKind &&
+        isMaleAvatarStyle(remote.style) &&
+        (isInsidePickleballCourt(remote.x, remote.y) || remote.activeActivity === "pickleball"),
       vehiclePose:
         !activeShopId && remote.vehicleKind
           ? {

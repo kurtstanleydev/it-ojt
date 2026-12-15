@@ -43,7 +43,8 @@ export interface BanderitaSpanSpec {
 /**
  * Single source of truth for Philippine Urban Streetscape landmarks:
  * - OJT Piso WiFi 5G + Tambayan (NW boulevard frontage) & Aling Nena's Sari-Sari Store (NE boulevard frontage)
- * - Fishball/Kwek-Kwek Cart & Sorbetes Cart (Campfire Promenade pads), Manong's Taho (Bayan Terminal NE pad)
+ * - Fishball/Kwek-Kwek Cart & Torbetet Cart (Campfire Promenade pads), Manong's Taho (Bayan Terminal NE pad),
+ *   & Ilocos Empanada Cart (Downtown Promenade facing North City Blvd)
  * - Bayside Waiting Shed & Coastal Monoblock Tambayan (South Baywalk Expressway promenade)
  * - Wishing Plaza Fiesta Banderitas & Golden Narra / Pink Banaba / Mango Blossom Trees
  * Shared 1:1 by `filipino-acnh-village.ts`, `ph-street-vendors.ts`, `ph-street-carts.ts`, and `layout-colliders.ts`.
@@ -54,8 +55,10 @@ export const BAYSIDE_SHED_POS = { x: 1180, y: 3420 } as const;
 export const BAYSIDE_TAMBAYAN_POS = { x: 2020, y: 3420 } as const;
 
 export const SORBETES_CART_POS = { x: 1408, y: 2146 } as const;
+export const TORBETET_CART_POS = SORBETES_CART_POS;
 export const FISHBALL_CART_POS = { x: 1792, y: 2146 } as const;
 export const TAHO_CART_POS = { x: 1262, y: 1378 } as const;
+export const EMPANADA_CART_POS = { x: 2320, y: 794 } as const;
 
 export const PHILIPPINE_BLOSSOM_TREES: readonly TropicalBlossomTreeSpec[] = [
   // North campus lawns behind Piso WiFi & Sari-Sari Store + Studio flanking accents
@@ -107,10 +110,11 @@ export function buildFilipinoAcnhHitboxes(): WorldHitbox[] {
     // Bayside Waiting Shed & Coastal Monoblock Tambayan
     aabbFromCenter(BAYSIDE_SHED_POS.x, BAYSIDE_SHED_POS.y, 138, 92),
     aabbFromCenter(BAYSIDE_TAMBAYAN_POS.x, BAYSIDE_TAMBAYAN_POS.y, 126, 94),
-    // Street Vendors: Sorbetes Cart, Fishball/Kwek-Kwek Cart & Taho Vendor Station
+    // Street Vendors: Torbetet Cart, Fishball/Kwek-Kwek Cart, Taho Vendor Station & Ilocos Empanada Cart
     aabbFromCenter(SORBETES_CART_POS.x, SORBETES_CART_POS.y, 64, 44),
     aabbFromCenter(FISHBALL_CART_POS.x, FISHBALL_CART_POS.y, 66, 46),
     aabbFromCenter(TAHO_CART_POS.x, TAHO_CART_POS.y, 54, 30),
+    aabbFromCenter(EMPANADA_CART_POS.x, EMPANADA_CART_POS.y, 68, 46),
     // Blue 55-gallon Trash Drums & Authentic PH Street Sign Poles
     ...BARANGAY_TRASH_DRUMS.map((d) => circleHitbox(d.x, d.y, 10)),
     ...PH_STREET_SIGN_SPECS.map((s) => circleHitbox(s.x, s.y, 6)),
