@@ -215,7 +215,7 @@ function drawPhStreetSignTile(
     ctx.fillRect(0, 0, w, 48);
     ctx.fillStyle = "#FFFFFF";
     ctx.font = "900 22px ui-sans-serif, system-ui, sans-serif";
-    ctx.fillText("BRGY. ORDINANCE", cx, 24, w - 20);
+    ctx.fillText("ISLAND ORDINANCE", cx, 24, w - 20);
     ctx.fillStyle = "#DC2626";
     ctx.font = "900 24px ui-sans-serif, system-ui, sans-serif";
     ctx.fillText("BAWAL MAGTAPON", cx, 88, w - 22);

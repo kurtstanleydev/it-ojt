@@ -4,16 +4,23 @@ import { softBox, turnedProfile } from "@/lib/world/model-geometry";
 import { islandRidge, lagoonGeometry, palmLeaf, palmTrunk } from "@/lib/world/outdoors/island-geometry";
 import { buildInstancedFoliage } from "@/lib/world/outdoors/foliage-instanced";
 import {
-  BANANA_PLANT_CLUSTERS,
-  BARANGAY_ARCH_POS,
   buildFilipinoAcnhHitboxes,
+  PH_STREET_SIGN_SPECS,
+  TAHO_CART_POS,
 } from "@/lib/world/outdoors/filipino-acnh-anchors";
 import { buildFilipinoAcnhVillage } from "@/lib/world/outdoors/filipino-acnh-village";
 import { WorldLabelProjector, type LabelAnchorData } from "@/lib/world/label-projector";
 import { buildTownNpcs } from "@/lib/world/npc/town-npcs";
 import { resolveCircleHitboxes } from "@/lib/world/hitboxes";
 import { getSkyPalette } from "@/lib/world/sky";
-import { BASKETBALL_COURT_POS, OFFICE_TOP, OUTDOOR_WORLD_BOUNDS } from "@/lib/world/layout";
+import {
+  BASKETBALL_COURT_POS,
+  OFFICE_TOP,
+  OUTDOOR_WORLD_BOUNDS,
+  POSTE_COORDS,
+  TRAFFIC_SIGN_SPECS,
+  VINTAGE_LAMP_COORDS,
+} from "@/lib/world/layout";
 import { buildThreeOfficeRoom, to3dX, to3dZ } from "@/lib/world/three-room";
 import { batchDeskFurniture } from "@/lib/world/studio/desk-batches";
 import { createAvatarSharedKit, createThreeAvatarRig } from "@/lib/world/three-avatar";
@@ -463,7 +470,7 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
     disposeObject3DTree(three, parent);
   });
 
-  it("builds the Philippine Urban Streetscape with clear Concrete Barangay Arch, 5 street vendors, and valid 1:1 hitboxes", () => {
+  it("builds the organized Philippine Urban Streetscape with unobstructed Studio promenade, 5 street vendors, readable signs, and valid 1:1 hitboxes", () => {
     stubMinimalCanvasDocument();
     const parent = new three.Group();
     const balancedGroup = new three.Group();
@@ -484,24 +491,47 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
 
     const boxes = buildFilipinoAcnhHitboxes();
     expect(boxes.length).toBeGreaterThanOrEqual(30);
-    // Walking straight through center of Barangay Welcome Archway stays 100% unobstructed
+    // Studio Front Entry Walk (x=1600, y=720..880) stays 100% unobstructed (Barangay Arch removed!)
     const walk = resolveCircleHitboxes(
-      BARANGAY_ARCH_POS.centerX,
-      BARANGAY_ARCH_POS.y - 40,
+      1600,
+      730,
       0,
-      80,
+      140,
       15,
       boxes,
       OUTDOOR_WORLD_BOUNDS,
     );
-    expect(walk.x).toBeCloseTo(BARANGAY_ARCH_POS.centerX, 1);
-    expect(walk.y).toBeCloseTo(BARANGAY_ARCH_POS.y + 40, 1);
+    expect(walk.x).toBeCloseTo(1600, 1);
+    expect(walk.y).toBeCloseTo(870, 1);
 
-    // Banana clusters must never obstruct Seven Evelyn's main driveway (x: 3170..3350, y: 580..920)
-    for (const cluster of BANANA_PLANT_CLUSTERS) {
-      const blocksDriveway =
-        cluster.x >= 3170 && cluster.x <= 3350 && cluster.y >= 580 && cluster.y <= 920;
-      expect(blocksDriveway).toBe(false);
+    // Every single-sided PH street sign faces cleanly toward camera/street (never backwards rotY ~ PI) & stays outside Staff Parking
+    for (const sign of PH_STREET_SIGN_SPECS) {
+      expect(Math.abs(sign.rotY)).toBeLessThanOrEqual(Math.PI * 0.55);
+      const insideParking = sign.x >= 630 && sign.x <= 930 && sign.y >= 430 && sign.y <= 730;
+      expect(insideParking).toBe(false);
+    }
+
+    // Manong's Taho sits strictly inside the Bayan Terminal concrete pad (940..1320, 1320..2200)
+    expect(TAHO_CART_POS.x).toBeGreaterThan(970);
+    expect(TAHO_CART_POS.x).toBeLessThan(1290);
+    expect(TAHO_CART_POS.y).toBeGreaterThan(1340);
+    expect(TAHO_CART_POS.y).toBeLessThan(2180);
+
+    // Reorganized lights & signs never crowd each other (< 60px apart)
+    const streetPoles = [
+      ...POSTE_COORDS.map((p) => ({ x: p.x, y: p.y })),
+      ...VINTAGE_LAMP_COORDS.map((l) => ({ x: l.x, y: l.y })),
+      ...TRAFFIC_SIGN_SPECS.map((s) => ({ x: s.x, y: s.y })),
+      ...PH_STREET_SIGN_SPECS.map((s) => ({ x: s.x, y: s.y })),
+    ];
+    for (let i = 0; i < streetPoles.length; i += 1) {
+      for (let j = i + 1; j < streetPoles.length; j += 1) {
+        const d = Math.hypot(
+          streetPoles[i]!.x - streetPoles[j]!.x,
+          streetPoles[i]!.y - streetPoles[j]!.y,
+        );
+        expect(d).toBeGreaterThanOrEqual(60);
+      }
     }
 
     disposeObject3DTree(three, parent);

@@ -40,6 +40,7 @@ import {
   toInteriorWorldBounds,
   TRAFFIC_SIGN_SPECS,
   TRAFFIC_SIGNAL_COORDS,
+  VINTAGE_LAMP_COORDS,
   WISHING_POND_POS,
   WORLD_MAX_X,
   WORLD_MAX_Y,
@@ -131,19 +132,8 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     circleHitbox(CAMPFIRE_POS.x + 90, CAMPFIRE_POS.y - 78, 7),
     circleHitbox(CAMPFIRE_POS.x - 90, CAMPFIRE_POS.y + 58, 7),
     circleHitbox(CAMPFIRE_POS.x + 90, CAMPFIRE_POS.y + 58, 7),
-    // 12 Ornate Vintage Street Lamps along Grand Plaza & North/South Boulevard Verges
-    circleHitbox(340, 882, 9),
-    circleHitbox(1080, 882, 9),
-    circleHitbox(1410, 882, 9),
-    circleHitbox(1790, 882, 9),
-    circleHitbox(2120, 882, 9),
-    circleHitbox(2860, 882, 9),
-    circleHitbox(380, 2348, 9),
-    circleHitbox(1320, 2348, 9),
-    circleHitbox(1440, 2348, 9),
-    circleHitbox(1760, 2348, 9),
-    circleHitbox(1880, 2348, 9),
-    circleHitbox(2820, 2348, 9),
+    // 12 Ornate Vintage Park Lanterns (1:1 shared with `street-details.ts`)
+    ...VINTAGE_LAMP_COORDS.map((l) => circleHitbox(l.x, l.y, 9)),
     // 4 Cycling Traffic Signal Poles, 12 LTO Road Signs & 12 Meralco Utility Poles ("Poste")
     ...TRAFFIC_SIGNAL_COORDS.map((s) => circleHitbox(s.x, s.y, 8)),
     ...TRAFFIC_SIGN_SPECS.map((s) => circleHitbox(s.x, s.y, 6)),
@@ -249,7 +239,7 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     aabbFromCenter(BIKER_TAMBAYAN_POS.x - 125, BIKER_TAMBAYAN_POS.y - 150, 130, 108),
     aabbFromCenter(BIKER_TAMBAYAN_POS.x + 125, BIKER_TAMBAYAN_POS.y - 150, 130, 108),
     aabbFromCenter(BIKER_TAMBAYAN_POS.x, BIKER_TAMBAYAN_POS.y + 170, 180, 74),
-    // Philippine Animal Crossing Barangay (Welcome Archway pillars, 4 Bahay Kubos, Sorbetes Cart, Papag, Banderita poles & Blossom/Banana trees)
+    // Philippine Urban Streetscape (Sari-Sari Store, Piso WiFi, Street Carts, Bayside Shed & Tambayan, Trash Drums, Signs, Banderitas & Blossom Trees)
     ...buildFilipinoAcnhHitboxes(),
   ];
 

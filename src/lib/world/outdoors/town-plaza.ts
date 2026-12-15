@@ -119,12 +119,24 @@ export function buildTownPlaza(
     { x1: 3170, z1: 580, x2: 3350, z2: ROAD_LANES.northRingTop },
     // Studio Front Entry Walk connecting porch to North City Blvd crosswalk
     { x1: 1490, z1: 718, x2: 1710, z2: ROAD_LANES.northRingTop },
+    // Piso WiFi, Staff Parking & Aling Nena's Sari-Sari Store cobblestone sidewalk aprons
+    { x1: 354, z1: 774, x2: 482, z2: 866 },
+    { x1: 690, z1: 720, x2: 870, z2: 866 },
+    { x1: 2418, z1: 778, x2: 2570, z2: 866 },
     // Central Grand Wishing Plaza + Cross-Block Links to Terminal & Court + Campfire Promenade
     { x1: 1380, z1: ROAD_LANES.northRingBottom, x2: 1820, z2: 1820 },
     { x1: 1320, z1: 1480, x2: 1380, z2: 1560 },
     { x1: 1820, z1: 1480, x2: 1888, z2: 1560 },
     { x1: 1520, z1: 1820, x2: 1680, z2: 1930 },
     { x1: 1520, z1: 2170, x2: 1680, z2: 2326 },
+    // Sorbetes & Fishball street-food cart stone pads linked cleanly to Campfire South Walk
+    { x1: 1366, z1: 2110, x2: 1452, z2: 2212 },
+    { x1: 1452, z1: 2170, x2: 1520, z2: 2212 },
+    { x1: 1748, z1: 2110, x2: 1836, z2: 2212 },
+    { x1: 1680, z1: 2170, x2: 1748, z2: 2212 },
+    // Bayside Waiting Shed & Coastal Tambayan aprons tying into South Baywalk Expressway
+    { x1: 1110, z1: 3465, x2: 1250, z2: EXPRESS_LANES.southTop },
+    { x1: 1954, z1: 3468, x2: 2086, z2: EXPRESS_LANES.southTop },
     // South Curbside Pedestrian Aprons connecting Jabili & Starsbak fronts to South City Blvd
     { x1: 150, z1: 1840, x2: 330, z2: ROAD_LANES.southRingTop },
     { x1: 2870, z1: 1840, x2: 3050, z2: ROAD_LANES.southRingTop },
@@ -188,11 +200,13 @@ export function buildTownPlaza(
     { x: to3dX(800), z: to3dZ(918), w: 34.5, d: 0.28 },
     { x: to3dX(2440), z: to3dZ(918), w: 36.5, d: 0.28 },
     { x: to3dX(3505), z: to3dZ(918), w: 7.75, d: 0.28 },
-    // North City Blvd south curbs framing mid-town blocks (clear of Wishing Plaza & inner connectors)
-    { x: to3dX(240), z: to3dZ(1182), w: 21.9, d: 0.28 },
+    // North City Blvd south curbs (broken cleanly around Gym & 7-Evelyn crosswalks, Plaza & inner avenues)
+    { x: to3dX(-133), z: to3dZ(1182), w: 3.25, d: 0.28 },
+    { x: to3dX(393), z: to3dZ(1182), w: 14.25, d: 0.28 },
     { x: to3dX(1140), z: to3dZ(1182), w: 11.9, d: 0.28 },
     { x: to3dX(2060), z: to3dZ(1182), w: 11.9, d: 0.28 },
-    { x: to3dX(2960), z: to3dZ(1182), w: 21.9, d: 0.28 },
+    { x: to3dX(2847), z: to3dZ(1182), w: 16.25, d: 0.28 },
+    { x: to3dX(3373), z: to3dZ(1182), w: 1.25, d: 0.28 },
     // South City Blvd north curbs (clear of Jabili Drive, South Bridge crosswalk & Starsbak Drive)
     { x: to3dX(-24), z: to3dZ(2378), w: 8.7, d: 0.28 },
     { x: to3dX(504), z: to3dZ(2378), w: 8.7, d: 0.28 },
@@ -200,9 +214,11 @@ export function buildTownPlaza(
     { x: to3dX(1989), z: to3dZ(2378), w: 15.45, d: 0.28 },
     { x: to3dX(2696), z: to3dZ(2378), w: 8.7, d: 0.28 },
     { x: to3dX(3224), z: to3dZ(2378), w: 8.7, d: 0.28 },
-    // South City Blvd south curbs (clear of South Bridge at 1470..1730)
-    { x: to3dX(505), z: to3dZ(2642), w: 48.25, d: 0.28 },
-    { x: to3dX(2695), z: to3dZ(2642), w: 48.25, d: 0.28 },
+    // South City Blvd south curbs (broken cleanly around Jabili, South Bridge & Starsbak crosswalks)
+    { x: to3dX(-154), z: to3dZ(2642), w: 15.3, d: 0.28 },
+    { x: to3dX(899), z: to3dZ(2642), w: 28.55, d: 0.28 },
+    { x: to3dX(2301), z: to3dZ(2642), w: 28.55, d: 0.28 },
+    { x: to3dX(3354), z: to3dZ(2642), w: 15.3, d: 0.28 },
     // West & East Perimeter outer curbs (split cleanly around Drift Arena & Biker Tambayan driveways)
     { x: to3dX(-462), z: to3dZ(1440), w: 0.28, d: 13.0 },
     { x: to3dX(-462), z: to3dZ(2120), w: 0.28, d: 13.0 },
@@ -215,9 +231,11 @@ export function buildTownPlaza(
     { x: to3dX(2298), z: to3dZ(1780), w: 0.26, d: 30.0 },
     { x: to3dX(2522), z: to3dZ(1780), w: 0.26, d: 30.0 },
     { x: to3dX(3398), z: to3dZ(1780), w: 0.26, d: 30.0 },
-    // Grand Plaza left & right stone borders
-    { x: to3dX(1378), z: to3dZ(1500), w: 0.24, d: 16.0 },
-    { x: to3dX(1822), z: to3dZ(1500), w: 0.24, d: 16.0 },
+    // Grand Plaza left & right stone borders (broken cleanly around Terminal & Court walkways at y=1480..1560)
+    { x: to3dX(1378), z: to3dZ(1356), w: 0.24, d: 6.1 },
+    { x: to3dX(1378), z: to3dZ(1691), w: 0.24, d: 6.45 },
+    { x: to3dX(1822), z: to3dZ(1356), w: 0.24, d: 6.1 },
+    { x: to3dX(1822), z: to3dZ(1691), w: 0.24, d: 6.45 },
   ];
   const curbInst = new three.InstancedMesh(new three.BoxGeometry(1, 0.065, 1), curbMat, curbSpans.length);
   curbInst.receiveShadow = true;

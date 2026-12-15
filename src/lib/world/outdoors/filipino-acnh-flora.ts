@@ -1,74 +1,11 @@
 import type * as THREE from "three";
 import {
-  BANANA_PLANT_CLUSTERS,
   FIESTA_BANDERITA_SPANS,
   FIESTA_POLE_COORDS,
   PHILIPPINE_BLOSSOM_TREES,
 } from "@/lib/world/outdoors/filipino-acnh-anchors";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
-import { createBarkTexture, makeCanvasTexture } from "@/lib/world/three-textures";
-
-export function createSawaliWallTexture(three: typeof THREE, anisotropy: number): THREE.CanvasTexture {
-  return makeCanvasTexture(three, 128, 128, (ctx) => {
-    ctx.fillStyle = "#D6B07C";
-    ctx.fillRect(0, 0, 128, 128);
-    // Warm herringbone bamboo sawali weave
-    for (let y = 0; y < 128; y += 16) {
-      for (let x = 0; x < 128; x += 16) {
-        ctx.fillStyle = ((x + y) / 16) % 2 === 0 ? "#DFBE8E" : "#C49A64";
-        ctx.fillRect(x + 1, y + 1, 14, 14);
-        ctx.strokeStyle = "rgba(110, 70, 32, 0.24)";
-        ctx.lineWidth = 1;
-        ctx.strokeRect(x + 0.5, y + 0.5, 15, 15);
-      }
-    }
-  }, { repeatX: 2, repeatY: 1, anisotropy });
-}
-
-export function createNipaThatchTexture(three: typeof THREE, anisotropy: number): THREE.CanvasTexture {
-  return makeCanvasTexture(three, 128, 128, (ctx) => {
-    ctx.fillStyle = "#B68646";
-    ctx.fillRect(0, 0, 128, 128);
-    for (let row = 0; row < 8; row += 1) {
-      const y = row * 16;
-      ctx.fillStyle = row % 2 === 0 ? "#C89855" : "#A6773B";
-      ctx.fillRect(0, y, 128, 14);
-      ctx.fillStyle = "rgba(78, 48, 18, 0.28)";
-      ctx.fillRect(0, y + 14, 128, 2);
-      for (let s = 0; s < 128; s += 8) {
-        ctx.fillStyle = s % 16 === 0 ? "rgba(255, 232, 178, 0.22)" : "rgba(74, 46, 16, 0.16)";
-        ctx.fillRect(s, y + 2, 2, 11);
-      }
-    }
-  }, { repeatX: 2, repeatY: 2, anisotropy });
-}
-
-export function createCapizWindowTexture(three: typeof THREE, anisotropy: number): THREE.CanvasTexture {
-  return makeCanvasTexture(three, 128, 96, (ctx) => {
-    ctx.fillStyle = "#FFF7DF";
-    ctx.fillRect(0, 0, 128, 96);
-    for (let r = 0; r < 3; r += 1) {
-      for (let c = 0; c < 4; c += 1) {
-        ctx.fillStyle = (r + c) % 2 === 0 ? "#FFF9E8" : "#F5E7C6";
-        ctx.fillRect(c * 32 + 3, r * 32 + 3, 26, 26);
-      }
-    }
-    ctx.strokeStyle = "#7C4D2B";
-    ctx.lineWidth = 4;
-    for (let c = 0; c <= 4; c += 1) {
-      ctx.beginPath();
-      ctx.moveTo(c * 32, 0);
-      ctx.lineTo(c * 32, 96);
-      ctx.stroke();
-    }
-    for (let r = 0; r <= 3; r += 1) {
-      ctx.beginPath();
-      ctx.moveTo(0, r * 32);
-      ctx.lineTo(128, r * 32);
-      ctx.stroke();
-    }
-  }, { anisotropy });
-}
+import { createBarkTexture } from "@/lib/world/three-textures";
 
 export interface SteppingStoneSpec {
   readonly x: number;
@@ -81,11 +18,10 @@ export interface FilipinoAcnhFloraHandles {
 }
 
 /**
- * Builds instanced Philippine tropical foliage & festive street dressing:
+ * Builds instanced Philippine tropical foliage & festive plaza dressing:
  * - Optional stepping-stone paths (skipped when empty)
  * - Golden Narra, Pink Banaba & Mango Blossom Trees (2 InstancedMeshes)
- * - Tropical Banana ("Saging") plants with arching fronds (2 InstancedMeshes)
- * - Fiesta Banderitas bamboo poles + strung colorful pennant flags (2 InstancedMeshes + 1 LineSegments)
+ * - Wishing Plaza Fiesta Banderitas bamboo poles + strung colorful pennant flags
  */
 export function buildFilipinoAcnhFlora(
   three: typeof THREE,
@@ -175,55 +111,7 @@ export function buildFilipinoAcnhFlora(
   blossomCanopyInst.computeBoundingSphere();
   parent.add(blossomTrunkInst, blossomCanopyInst);
 
-  // 3. Philippine Banana Plants ("Saging") with arching tropical fronds
-  const bCount = BANANA_PLANT_CLUSTERS.length;
-  const bananaStemInst = new three.InstancedMesh(
-    new three.CylinderGeometry(0.11, 0.16, 1.38, 8),
-    new three.MeshLambertMaterial({ color: "#65A30D" }),
-    bCount,
-  );
-  bananaStemInst.castShadow = true;
-  const bananaFrondsPerPlant = 6;
-  const bananaLeafInst = new three.InstancedMesh(
-    new three.BoxGeometry(0.34, 0.035, 1.28),
-    new three.MeshLambertMaterial({ color: "#FFFFFF" }),
-    bCount * bananaFrondsPerPlant,
-  );
-  const bLeafA = new three.Color("#4CAF50");
-  const bLeafB = new three.Color("#66BB6A");
-  let blIdx = 0;
-  BANANA_PLANT_CLUSTERS.forEach((b, idx) => {
-    const x3 = to3dX(b.x);
-    const z3 = to3dZ(b.y);
-    dummy.position.set(x3, 0.69 * b.scale, z3);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.setScalar(b.scale);
-    dummy.updateMatrix();
-    bananaStemInst.setMatrixAt(idx, dummy.matrix);
-    for (let f = 0; f < bananaFrondsPerPlant; f += 1) {
-      const ang = (Math.PI * 2 * f) / bananaFrondsPerPlant + idx * 0.5;
-      dummy.position.set(
-        x3 + Math.sin(ang) * 0.55 * b.scale,
-        (1.36 + (f % 2) * 0.14) * b.scale,
-        z3 + Math.cos(ang) * 0.55 * b.scale,
-      );
-      dummy.rotation.set(0.32 + (f % 2) * 0.14, ang, 0, "YXZ");
-      dummy.scale.setScalar(b.scale);
-      dummy.updateMatrix();
-      bananaLeafInst.setMatrixAt(blIdx, dummy.matrix);
-      bananaLeafInst.setColorAt(blIdx, f % 2 === 0 ? bLeafA : bLeafB);
-      blIdx += 1;
-    }
-  });
-  dummy.rotation.set(0, 0, 0, "XYZ");
-  bananaStemInst.instanceMatrix.needsUpdate = true;
-  bananaLeafInst.instanceMatrix.needsUpdate = true;
-  if (bananaLeafInst.instanceColor) bananaLeafInst.instanceColor.needsUpdate = true;
-  bananaStemInst.computeBoundingSphere();
-  bananaLeafInst.computeBoundingSphere();
-  parent.add(bananaStemInst, bananaLeafInst);
-
-  // 4. Fiesta Banderitas (bamboo posts + overhead string + colorful triangular pennants)
+  // 3. Wishing Plaza Fiesta Banderitas (bamboo posts + overhead string + colorful triangular pennants)
   const poleInst = new three.InstancedMesh(
     new three.CylinderGeometry(0.065, 0.085, 3.65, 7),
     bambooMat,

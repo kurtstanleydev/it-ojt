@@ -364,98 +364,14 @@ export function getGroundElevation(wx: number, wy: number): number {
 export const STUDIO_LOUNGE_SEAT = { x: 1304 + STUDIO_OX, y: 478 + STUDIO_OY } as const;
 export const STUDIO_LOUNGE_UNSEAT = { x: 1304 + STUDIO_OX, y: 516 + STUDIO_OY } as const;
 
-/**
- * Single source of truth for 12 Philippine concrete utility poles ("poste") lining
- * the North and South Ring Highway verges — shared 1:1 by `street-poste.ts` & `layout-colliders.ts`.
- */
-export const POSTE_COORDS: ReadonlyArray<{
-  readonly x: number;
-  readonly y: number;
-  readonly armDirZ: -1 | 1;
-  readonly hasTransformer?: boolean;
-}> = [
-  { x: 145, y: 888, armDirZ: 1, hasTransformer: true },
-  { x: 630, y: 888, armDirZ: 1 },
-  { x: 1260, y: 888, armDirZ: 1 },
-  { x: 1940, y: 888, armDirZ: 1, hasTransformer: true },
-  { x: 2570, y: 888, armDirZ: 1 },
-  { x: 3055, y: 888, armDirZ: 1 },
-  { x: 145, y: 2672, armDirZ: -1 },
-  { x: 630, y: 2672, armDirZ: -1, hasTransformer: true },
-  { x: 1260, y: 2672, armDirZ: -1 },
-  { x: 1940, y: 2672, armDirZ: -1 },
-  { x: 2570, y: 2672, armDirZ: -1, hasTransformer: true },
-  { x: 3055, y: 2672, armDirZ: -1 },
-];
-
-/** 4 synchronized intersection traffic light poles at the major 4-way boulevard junctions. */
-export const TRAFFIC_SIGNAL_COORDS: ReadonlyArray<{
-  readonly x: number;
-  readonly y: number;
-  readonly armDirX: -1 | 1;
-  readonly armDirZ: -1 | 1;
-}> = [
-  { x: 924, y: 892, armDirX: -1, armDirZ: 1 },
-  { x: 2276, y: 892, armDirX: 1, armDirZ: 1 },
-  { x: 924, y: 2668, armDirX: -1, armDirZ: -1 },
-  { x: 2276, y: 2668, armDirX: 1, armDirZ: -1 },
-];
-
-export type RoadSignKind =
-  | "stop"
-  | "ped-xing"
-  | "speed-30"
-  | "keep-right"
-  | "puj-loading"
-  | "mc-lane"
-  | "no-parking";
-
-/** Authentic Philippine LTO/DPWH roadside traffic signs placed on sidewalks outside road lanes. */
-export const TRAFFIC_SIGN_SPECS: ReadonlyArray<{
-  readonly kind: RoadSignKind;
-  readonly x: number;
-  readonly y: number;
-  readonly rotY: number;
-}> = [
-  { kind: "ped-xing", x: 1476, y: 888, rotY: 0 },
-  { kind: "ped-xing", x: 1724, y: 1212, rotY: Math.PI },
-  { kind: "speed-30", x: 460, y: 1210, rotY: Math.PI / 2 },
-  { kind: "keep-right", x: 2820, y: 890, rotY: -Math.PI / 2 },
-  { kind: "mc-lane", x: 1960, y: 1210, rotY: Math.PI / 2 },
-  { kind: "mc-lane", x: 1440, y: 2670, rotY: -Math.PI / 2 },
-  { kind: "puj-loading", x: 1054, y: 2348, rotY: 0 },
-  { kind: "puj-loading", x: 1350, y: 888, rotY: 0 },
-  { kind: "stop", x: -168, y: 1212, rotY: Math.PI },
-  { kind: "stop", x: 3368, y: 2348, rotY: 0 },
-  { kind: "no-parking", x: 560, y: 2348, rotY: 0 },
-  { kind: "ped-xing", x: 2790, y: 2670, rotY: Math.PI },
-];
-
-/** Outer Coastal Expressway solar lamp & utility pole anchors (1:1 shared with colliders). */
-export const OUTER_LAMP_COORDS: ReadonlyArray<{ readonly x: number; readonly y: number }> = [
-  { x: -1680, y: -1100 },
-  { x: -880, y: -1100 },
-  { x: -80, y: -1100 },
-  { x: 760, y: -1100 },
-  { x: 2440, y: -1100 },
-  { x: 3280, y: -1100 },
-  { x: 4080, y: -1100 },
-  { x: 4880, y: -1100 },
-  { x: -1680, y: 3880 },
-  { x: -880, y: 3880 },
-  { x: -80, y: 3880 },
-  { x: 760, y: 3880 },
-  { x: 2440, y: 3880 },
-  { x: 3280, y: 3880 },
-  { x: 4080, y: 3880 },
-  { x: 4880, y: 3880 },
-  { x: -2160, y: 180 },
-  { x: -2160, y: 1780 },
-  { x: -2160, y: 3080 },
-  { x: 5360, y: 180 },
-  { x: 5360, y: 1780 },
-  { x: 5360, y: 3080 },
-];
+export {
+  OUTER_LAMP_COORDS,
+  POSTE_COORDS,
+  TRAFFIC_SIGN_SPECS,
+  TRAFFIC_SIGNAL_COORDS,
+  VINTAGE_LAMP_COORDS,
+  type RoadSignKind,
+} from "./layout-street-anchors";
 
 export const OUTDOOR_WORLD_BOUNDS: WorldBounds2D = {
   minX: WORLD_MIN_X + WALL_THICKNESS + AVATAR_RADIUS,

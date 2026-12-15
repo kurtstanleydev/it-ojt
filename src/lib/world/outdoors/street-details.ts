@@ -4,6 +4,7 @@ import {
   PORCH_FLOOR_Y,
   STUDIO_OX,
   STUDIO_OY,
+  VINTAGE_LAMP_COORDS,
   WISHING_POND_POS,
 } from "@/lib/world/layout";
 import { softBox, turnedProfile } from "@/lib/world/model-geometry";
@@ -137,21 +138,11 @@ export function buildStreetDetails(
   parent.add(mailboxProxy);
   interactables.push(mailboxProxy);
 
-  // 6. Ornate Cast-Iron Vintage Street Lamps (5 InstancedMeshes for all 12 lamps!)
-  const lanternCoords: ReadonlyArray<[number, number]> = [
-    [to3dX(340), to3dZ(882)],
-    [to3dX(1080), to3dZ(882)],
-    [to3dX(1410), to3dZ(882)],
-    [to3dX(1790), to3dZ(882)],
-    [to3dX(2120), to3dZ(882)],
-    [to3dX(2860), to3dZ(882)],
-    [to3dX(380), to3dZ(2348)],
-    [to3dX(1320), to3dZ(2348)],
-    [to3dX(1440), to3dZ(2348)],
-    [to3dX(1760), to3dZ(2348)],
-    [to3dX(1880), to3dZ(2348)],
-    [to3dX(2820), to3dZ(2348)],
-  ];
+  // 6. Ornate Cast-Iron Vintage Park Lanterns (5 InstancedMeshes, 1:1 shared with `layout-colliders.ts`)
+  const lanternCoords: ReadonlyArray<[number, number]> = VINTAGE_LAMP_COORDS.map((l) => [
+    to3dX(l.x),
+    to3dZ(l.y),
+  ]);
   const lampBaseInst = new three.InstancedMesh(
     turnedProfile(three, [
       [0.205, -0.16], [0.205, -0.08], [0.145, -0.06], [0.12, 0.12], [0.096, 0.16],

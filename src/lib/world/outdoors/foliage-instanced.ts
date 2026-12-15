@@ -210,16 +210,24 @@ export function buildInstancedFoliage(
   }
   parent.add(trunkInst, branchInst, treeAoInst, canopyInst, fruitInst);
 
-  // 5. Lush Multi-Petal ACNH Flower Beds (36 vibrant blooms clear of all boulevards & courts!)
+  // 5. Lush Multi-Petal ACNH Flower Beds (36 vibrant blooms clear of all boulevards, trees, lamps & courts!)
   const flowerSpots: ReadonlyArray<[number, number]> = [
-    [1300, 748], [1335, 764], [1370, 745], [1830, 748], [1865, 764], [1900, 745],
-    [1415, 1855], [1448, 1875], [1752, 1855], [1785, 1875],
-    [942, 1272], [970, 1295], [952, 2248], [2258, 1272], [2230, 1295], [2248, 2248],
-    [240, 760], [275, 784], [2925, 760], [2960, 784],
-    [1435, 2240], [1470, 2262], [1730, 2240], [1765, 2262],
-    [1010, 2268], [1045, 2285], [2155, 2268], [2190, 2285],
+    // Studio Front Garden (symmetric 3+3 clusters south of picket fences)
+    [1260, 756], [1295, 774], [1330, 754], [1870, 754], [1905, 774], [1940, 756],
+    // Campfire North Entry Garden (clear of blossom trees & vintage park lanterns)
+    [1442, 1848], [1470, 1898], [1730, 1898], [1758, 1848],
+    // Terminal & Court North/South Lawn Borders (clear of Officer Marco & court apron)
+    [1035, 1268], [1065, 1286], [968, 2248], [2165, 1268], [2135, 1286], [2232, 2248],
+    // North Campus West & East Lawn Accents (clear of Piso WiFi, Guardhouse & 7-Evelyn)
+    [296, 774], [326, 796], [2925, 766], [2960, 788],
+    // Campfire South Promenade Garden
+    [1472, 2248], [1498, 2270], [1702, 2270], [1728, 2248],
+    // Bayan Moto Bay & Basketball Court South Lawn Borders
+    [1020, 2268], [1054, 2284], [2146, 2284], [2180, 2268],
+    // Jabili & Starsbak North Meadow Beds
     [40, 1340], [72, 1365], [3128, 1340], [3160, 1365],
-    [80, 2720], [116, 2736], [3084, 2720], [3120, 2736],
+    // South Boardwalk Entry Gardens
+    [80, 2734], [116, 2750], [3084, 2734], [3120, 2750],
   ];
   const flowerPalette = [
     new three.Color("#F43F5E"),
@@ -280,10 +288,14 @@ export function buildInstancedFoliage(
   flowerPetalInst.computeBoundingSphere();
   parent.add(stemInst, centerInst, flowerPetalInst);
 
-  // Low ornamental foliage along Wishing Plaza stone borders & Studio fence.
+  // Low ornamental foliage along Wishing Plaza stone borders (clear of y=1480..1560 walkways!) & Studio fence.
   const borders: [number, number][] = [];
   for (const side of [-1, 1]) {
-    for (let n = -7; n <= 7; n++) borders.push([side * 5.92, to3dZ(1500) + n * 0.92]);
+    for (let n = -7; n <= 7; n++) {
+      const wy = 1500 + n * 36.8;
+      if (wy >= 1465 && wy <= 1575) continue;
+      borders.push([side * 5.92, to3dZ(wy)]);
+    }
     for (let n = 0; n < 16; n++) borders.push([side * (5.38 + n * 0.46), to3dZ(714)]);
   }
   const groundLeaves = new three.InstancedMesh(

@@ -172,14 +172,25 @@ export function buildPhUrbanRoadProps(
   addPaintedCurbRun(118, 1482, 918);
   addPaintedCurbRun(1718, 3162, 918);
   addPaintedCurbRun(3358, 3650, 918);
-  addPaintedCurbRun(-190, 670, 1182);
+  // North City Blvd south curbs (cleanly broken around Moby Gym & Seven Evelyn crosswalks!)
+  addPaintedCurbRun(-190, -68, 1182);
+  addPaintedCurbRun(108, 670, 1182);
   addPaintedCurbRun(910, 1372, 1182);
   addPaintedCurbRun(1828, 2290, 1182);
-  addPaintedCurbRun(2530, 3390, 1182);
+  addPaintedCurbRun(2530, 3172, 1182);
+  addPaintedCurbRun(3348, 3390, 1182);
+  // South City Blvd north curbs (matching sandstone curb runs, clear of Jabili, Bridge & Starsbak drives!)
+  addPaintedCurbRun(-190, 142, 2378);
+  addPaintedCurbRun(338, 670, 2378);
   addPaintedCurbRun(910, 1512, 2378);
   addPaintedCurbRun(1688, 2290, 2378);
-  addPaintedCurbRun(-450, 1462, 2642);
-  addPaintedCurbRun(1738, 3650, 2642);
+  addPaintedCurbRun(2530, 2862, 2378);
+  addPaintedCurbRun(3058, 3390, 2378);
+  // South City Blvd south curbs (cleanly broken around Jabili, South Bridge & Starsbak crosswalks!)
+  addPaintedCurbRun(-450, 152, 2642);
+  addPaintedCurbRun(328, 1462, 2642);
+  addPaintedCurbRun(1738, 2872, 2642);
+  addPaintedCurbRun(3048, 3650, 2642);
 
   const curbGeo = softBox(three, 1, 0.042, 0.3, 0.012);
   const yCurbInst = new three.InstancedMesh(curbGeo, curbYellowMat, yellowCurbs.length);
@@ -204,9 +215,9 @@ export function buildPhUrbanRoadProps(
   bCurbInst.instanceMatrix.needsUpdate = true;
   parent.add(yCurbInst, bCurbInst);
 
-  // 2. Textured Cast-Iron Boulevard Storm-Drain Grates (Balanced/High only)
+  // 2. Textured Cast-Iron Boulevard Storm-Drain Grates (Balanced/High, clear of all crosswalks!)
   const grateCoords: Array<[number, number]> = [];
-  for (const gx of [-80, 420, 1100, 2100, 2780, 3280]) {
+  for (const gx of [120, 480, 1120, 2080, 2720, 3080]) {
     grateCoords.push([gx, 932], [gx, 1168], [gx, 2392], [gx, 2628]);
   }
   const grateMat = new three.MeshLambertMaterial({

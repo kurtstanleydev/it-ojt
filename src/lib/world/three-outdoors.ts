@@ -93,7 +93,7 @@ export function buildThreeIslandOutdoors(
   // 4-5b. Instanced Fruit/Leaf Trees, Flower Beds, Picket Fences & Coastal Shrubs
   const foliage = buildInstancedFoliage(three, parent, dummy, anisotropy);
 
-  // 6. Philippine Urban Streetscape (Concrete Barangay Arch, Sari-Sari Store, Piso WiFi, Street Food Carts, Trash Drums & Flora)
+  // 6. Philippine Urban Streetscape (Sari-Sari Store, Piso WiFi, Street Food Carts, Bayside Shed, Trash Drums & Flora)
   const village = buildFilipinoAcnhVillage(three, parent, balancedGroup, dummy, proxyKit, anisotropy);
   interactables.push(...village.interactables);
 

@@ -104,6 +104,7 @@ import {
   TOWN_CENTER_X,
   TRAFFIC_SIGN_SPECS,
   TRAFFIC_SIGNAL_COORDS,
+  VINTAGE_LAMP_COORDS,
   WISHING_POND_POS,
   WORLD_HEIGHT,
   WORLD_WIDTH,
@@ -1073,12 +1074,16 @@ describe("world Manila sky phases", () => {
     const desks = buildDeskSlots([makeMember("u1", 120)]);
     const grid = buildWorldHitboxGrid(desks);
 
-    // 1. All 12 Meralco postes, 4 traffic signals, and 12 LTO road signs have solid 1:1 colliders & keep zones clear
+    // 1. All 12 Meralco postes, 12 vintage lamps, 4 traffic signals, and 12 LTO road signs have solid 1:1 colliders & keep zones clear
     expect(POSTE_COORDS).toHaveLength(12);
+    expect(VINTAGE_LAMP_COORDS).toHaveLength(12);
     expect(TRAFFIC_SIGNAL_COORDS).toHaveLength(4);
     expect(TRAFFIC_SIGN_SPECS).toHaveLength(12);
     for (const p of POSTE_COORDS) {
       expect(grid.overlapsCircle(p.x, p.y, 4), `Poste (${p.x},${p.y}) missing collider`).toBe(true);
+    }
+    for (const l of VINTAGE_LAMP_COORDS) {
+      expect(grid.overlapsCircle(l.x, l.y, 4), `Vintage lamp (${l.x},${l.y}) missing collider`).toBe(true);
     }
     for (const s of TRAFFIC_SIGNAL_COORDS) {
       expect(grid.overlapsCircle(s.x, s.y, 4), `Signal (${s.x},${s.y}) missing collider`).toBe(true);

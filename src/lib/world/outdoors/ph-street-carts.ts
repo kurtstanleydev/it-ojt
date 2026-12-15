@@ -248,9 +248,9 @@ export function buildPhStreetCartsAndSheds(
   villageRoot.add(sorb);
   addZoneProxy("sorbetes-cart", to3dX(SORBETES_CART_POS.x), 1.0, to3dZ(SORBETES_CART_POS.y), 1.7, 2.2, 1.2);
 
-  // 3. MANONG'S TAHO VENDOR STATION (turned ribbed buckets, half-open tofu lid, bowed pingga & cups!)
+  // 3. MANONG'S TAHO VENDOR STATION (flush atop Bayan Terminal NE concrete pad y=0.036m)
   const taho = new three.Group();
-  taho.position.set(to3dX(TAHO_CART_POS.x), 0, to3dZ(TAHO_CART_POS.y));
+  taho.position.set(to3dX(TAHO_CART_POS.x), 0.036, to3dZ(TAHO_CART_POS.y));
   const tahoBucketGeo = turnedProfile(
     three,
     [
@@ -312,48 +312,47 @@ export function buildPhStreetCartsAndSheds(
   villageRoot.add(taho);
   addZoneProxy("taho-cart", to3dX(TAHO_CART_POS.x), 0.6, to3dZ(TAHO_CART_POS.y), 1.4, 1.2, 0.9);
 
-  // 4. BAYSIDE CONCRETE WAITING SHED (grounded front columns, striped bumpers, pedestal bench!)
+  // 4. BAYSIDE CONCRETE WAITING SHED (facing South toward South Baywalk Expressway & camera!)
   const shed = new three.Group();
   shed.position.set(to3dX(BAYSIDE_SHED_POS.x), 0, to3dZ(BAYSIDE_SHED_POS.y));
   const shedPad = new three.Mesh(softBox(three, 3.44, 0.1, 2.24, 0.02), concreteMat);
   shedPad.position.y = 0.05;
   shedPad.receiveShadow = true;
   const shedBack = new three.Mesh(softBox(three, 3.12, 2.12, 0.18, 0.025), new three.MeshLambertMaterial({ color: "#DBEAFE" }));
-  shedBack.position.set(0, 1.12, 0.82);
+  shedBack.position.set(0, 1.12, -0.82);
   shedBack.castShadow = true;
   const shedStripe = new three.Mesh(new three.BoxGeometry(3.16, 0.16, 0.2), bluePlasticMat);
-  shedStripe.position.set(0, 0.86, 0.82);
-  // Two sturdy front concrete/steel columns with yellow safety bands (fixes floating roof!)
+  shedStripe.position.set(0, 0.86, -0.82);
+  // Two sturdy front concrete/steel columns with yellow safety bands facing South (+Z)
   for (const sx of [-1.42, 1.42]) {
     const col = new three.Mesh(new three.CylinderGeometry(0.072, 0.085, 2.18, 8), concreteMat);
-    col.position.set(sx, 1.12, -0.82);
+    col.position.set(sx, 1.12, 0.82);
     col.castShadow = true;
     const band = new three.Mesh(new three.CylinderGeometry(0.082, 0.085, 0.28, 8), yellowMat);
-    band.position.set(sx, 0.68, -0.82);
+    band.position.set(sx, 0.68, 0.82);
     // Side low windbreak half-wall tying column to rear wall
     const wing = new three.Mesh(softBox(three, 0.12, 0.86, 1.56, 0.02), concreteMat);
     wing.position.set(sx, 0.52, 0);
     shed.add(col, band, wing);
   }
   const shedRoof = new three.Mesh(softBox(three, 3.56, 0.12, 2.48, 0.02), yeroRoofMat);
-  shedRoof.position.set(0, 2.26, 0.04);
-  shedRoof.rotation.x = -0.09;
+  shedRoof.position.set(0, 2.26, -0.04);
+  shedRoof.rotation.x = 0.09;
   shedRoof.castShadow = true;
-  // Grounded pedestal concrete bench
+  // Grounded pedestal concrete bench facing South
   const shedBench = new three.Mesh(softBox(three, 2.6, 0.11, 0.52, 0.02), concreteMat);
-  shedBench.position.set(0, 0.48, 0.44);
+  shedBench.position.set(0, 0.48, -0.44);
   for (const bx of [-0.96, 0.96]) {
     const ped = new three.Mesh(softBox(three, 0.2, 0.4, 0.42, 0.02), bluePlasticMat);
-    ped.position.set(bx, 0.24, 0.44);
+    ped.position.set(bx, 0.24, -0.44);
     shed.add(ped);
   }
   const shedSign = makeFrontSignBox(
     three, 2.6, 0.42, 0.08,
-    createMiniSignTexture(three, "BRGY. WAITING SHED", "BAYSIDE STOP · BAWAL MAGKALAT", "#1E40AF", "#FEF08A", anisotropy),
+    createMiniSignTexture(three, "BAYSIDE WAITING SHED", "BAYWALK STOP · BAWAL MAGKALAT", "#1E40AF", "#FEF08A", anisotropy),
     darkMetalMat, 0.22,
   );
-  shedSign.position.set(0, 2.28, -1.2);
-  shedSign.rotation.y = Math.PI;
+  shedSign.position.set(0, 2.28, 1.2);
   shed.add(shedPad, shedBack, shedStripe, shedRoof, shedBench, shedSign);
   villageRoot.add(shed);
 
