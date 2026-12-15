@@ -3,14 +3,10 @@
 import { Bot, Infinity as InfinityIcon, Play, RotateCcw, SlidersHorizontal, Trophy, Users, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { MinigameTutorialButton, useMinigameTutorial, WorldMinigameTutorialModal } from "@/components/world/world-minigame-tutorial";
 import {
-  applyTttMove,
-  chooseBotTttMove,
-  createTttState,
-  resetTttRound,
-  type TttMark,
-  type TttMode,
-  type TttState,
+  applyTttMove, chooseBotTttMove, createTttState, resetTttRound,
+  type TttMark, type TttMode, type TttState,
 } from "@/lib/world/games/ttt-engine";
 import { shouldAdoptRemoteLobby, type ComparableLobbyMeta } from "@/lib/world/games/multiplayer-sync";
 import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
@@ -49,6 +45,7 @@ export function WorldTttModal({
   onClose,
 }: WorldTttModalProps) {
   const uiFx = getWorldUiFxProfile(graphicsQuality);
+  const tutorial = useMinigameTutorial("ttt");
   const [phase, setPhase] = useState<"setup" | "playing">("setup");
   const [setupVsBot, setSetupVsBot] = useState(true);
   const [setupMode, setSetupMode] = useState<TttMode>("classic");
@@ -140,18 +137,15 @@ export function WorldTttModal({
     }
   }, [currentUserId, sendWorldEvent]);
 
-  // Bot auto-response only while actively playing
+  // Bot auto-response only while actively playing (and not reading tutorial)
   useEffect(() => {
-    if (phase !== "playing" || !game.vsBot || game.winner !== null || game.turn !== "O") return;
+    if (phase !== "playing" || !game.vsBot || game.winner !== null || game.turn !== "O" || tutorial.tutorialOpen) return;
     const timer = window.setTimeout(() => {
       const idx = chooseBotTttMove(gameRef.current);
-      if (idx >= 0) {
-        playWorldChime(520);
-        setGame((prev) => applyTttMove(prev, idx, "O"));
-      }
+      if (idx >= 0) { playWorldChime(520); setGame((prev) => applyTttMove(prev, idx, "O")); }
     }, uiFx.microMotion ? 420 : 280);
     return () => window.clearTimeout(timer);
-  }, [phase, game.vsBot, game.turn, game.winner, game.seq, uiFx.microMotion]);
+  }, [phase, game.vsBot, game.turn, game.winner, game.seq, uiFx.microMotion, tutorial.tutorialOpen]);
 
   const myMark: TttMark | null =
     game.playerXId === currentUserId
@@ -167,15 +161,11 @@ export function WorldTttModal({
     (game.vsBot || Boolean(game.playerOId));
 
   function handleStartMatch() {
-    const fresh = createTttState({
-      playerXId: currentUserId,
-      playerXName: currentUserName,
-      vsBot: setupVsBot,
-      mode: setupMode,
-    });
+    const fresh = createTttState({ playerXId: currentUserId, playerXName: currentUserName, vsBot: setupVsBot, mode: setupMode });
     playWorldChime(660);
     setGame(fresh);
     setPhase("playing");
+    tutorial.triggerIfFirstTime("ttt");
     if (!setupVsBot) {
       sendWorldEvent("playroom_ttt", { type: "ping_pvp", from: currentUserId });
       sendWorldEvent("playroom_ttt", { type: "state", state: fresh });
@@ -256,6 +246,7 @@ export function WorldTttModal({
             </p>
           </div>
           <div className="flex items-center gap-1.5">
+            <MinigameTutorialButton dark={false} onClick={() => tutorial.openTutorial("ttt")} label="Guide" />
             {phase === "playing" ? (
               <button
                 type="button"
@@ -483,6 +474,9 @@ export function WorldTttModal({
             </div>
           </div>
         )}
+        {tutorial.tutorialId ? (
+          <WorldMinigameTutorialModal tutorialId={tutorial.tutorialId} isFirstTime={tutorial.isFirstTimeAuto} uiFx={uiFx} onClose={tutorial.closeTutorial} />
+        ) : null}
       </div>
     </div>
   );

@@ -11,6 +11,7 @@ import {
   type UnoFxState, type UnoSetupMode,
 } from "@/components/world/world-uno-fx";
 import { UnoBottomHandTray, UnoFinishedOverlay, UnoPreMatchSetup } from "@/components/world/world-uno-setup";
+import { MinigameTutorialButton, useMinigameTutorial, WorldMinigameTutorialModal } from "@/components/world/world-minigame-tutorial";
 import {
   addUnoSeat, callUnoOrCatch, canPlayUnoCard, chooseBotUnoMove, createUnoLobby, drawUnoCard,
   leaveUnoPlayer, playUnoCard, removeUnoSeat, startUnoMatch,
@@ -42,6 +43,7 @@ export function WorldUnoModal({
   onClose,
 }: WorldUnoModalProps) {
   const uiFx = getWorldUiFxProfile(graphicsQuality);
+  const tutorial = useMinigameTutorial("uno");
   const [setupMode, setSetupMode] = useState<UnoSetupMode>("solo");
   const [soloSeats, setSoloSeats] = useState<2 | 3 | 4>(4);
   const [handSize, setHandSize] = useState<5 | 7>(7);
@@ -146,7 +148,7 @@ export function WorldUnoModal({
   const currentActor = match.players[match.currentTurnIdx] ?? null;
 
   useEffect(() => {
-    if (match.status !== "playing" || !isHost || !currentActor?.isBot) return;
+    if (match.status !== "playing" || !isHost || !currentActor?.isBot || tutorial.tutorialOpen) return;
     const delayMs = uiFx.cardFlightAnim ? 820 : 620;
     const timer = window.setTimeout(() => {
       const cur = matchRef.current;
@@ -159,7 +161,7 @@ export function WorldUnoModal({
       );
     }, delayMs);
     return () => window.clearTimeout(timer);
-  }, [match.status, match.turnSeq, isHost, currentActor, broadcastState, uiFx.cardFlightAnim]);
+  }, [match.status, match.turnSeq, isHost, currentActor, broadcastState, uiFx.cardFlightAnim, tutorial.tutorialOpen]);
 
   const selfIdx = match.players.findIndex((p) => p.id === currentUserId);
   const selfPlayer = selfIdx >= 0 ? (match.players[selfIdx] ?? null) : null;
@@ -239,6 +241,7 @@ export function WorldUnoModal({
     playWorldChime(660);
     const base = setupMode === "solo" ? createUnoLobby(currentUserId, currentUserName) : match;
     broadcastState(startUnoMatch(base, Math.random, { handSize, targetSeats: setupMode === "solo" ? soloSeats : 2 }));
+    tutorial.triggerIfFirstTime("uno");
   }
 
   function handleCardClick(card: UnoCard) {
@@ -329,6 +332,7 @@ export function WorldUnoModal({
                 Setup
               </button>
             ) : null}
+            <MinigameTutorialButton onClick={() => tutorial.openTutorial("uno")} label="Guide" />
             <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/45 px-2.5 py-1 font-mono text-[10.5px] font-bold text-emerald-100">
               {setupMode === "online" && humanCount > 1 ? <Users className="h-3 w-3 text-emerald-300" aria-hidden="true" /> : <Bot className="h-3 w-3 text-amber-300" aria-hidden="true" />}
               {setupMode === "online" ? `Online · ${match.players.length}/4` : `Solo · ${match.status === "lobby" ? soloSeats : match.players.length}P`}
@@ -468,14 +472,10 @@ export function WorldUnoModal({
         {pendingWildCardId ? <UnoWildColorWheel uiFx={uiFx} onSelect={handleConfirmWild} onCancel={() => setPendingWildCardId(null)} /> : null}
 
         {match.status === "finished" ? (
-          <UnoFinishedOverlay
-            match={match}
-            isHost={isHost}
-            uiFx={uiFx}
-            onPlayAgain={handleDealMatch}
-            onBackToSetup={handleBackToSetup}
-            onClose={onClose}
-          />
+          <UnoFinishedOverlay match={match} isHost={isHost} uiFx={uiFx} onPlayAgain={handleDealMatch} onBackToSetup={handleBackToSetup} onClose={onClose} />
+        ) : null}
+        {tutorial.tutorialId ? (
+          <WorldMinigameTutorialModal tutorialId={tutorial.tutorialId} isFirstTime={tutorial.isFirstTimeAuto} uiFx={uiFx} onClose={tutorial.closeTutorial} />
         ) : null}
       </div>
     </div>

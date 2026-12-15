@@ -7,12 +7,14 @@ import {
   Shuffle,
   Smile,
   Sparkles,
+  Undo2,
   User,
 } from "lucide-react";
 import { useState } from "react";
 import { WorldAvatarPreview3D } from "@/components/world/world-avatar-preview-3d";
 import {
   AvatarOptionChips,
+  AvatarPresetCard,
   AvatarSwatchGrid,
 } from "@/components/world/world-avatar-style-controls";
 import {
@@ -72,21 +74,36 @@ export function WorldMenuStyleTab({
   lowPowerPreview = false,
 }: WorldMenuStyleTabProps) {
   const [subTab, setSubTab] = useState<StyleSubTab>("body");
+  const [history, setHistory] = useState<WorldAvatarStyle[]>([]);
   const resolved = normalizeStyleForEditor(selfStyle);
+  const autoFocusMode: "full" | "face" =
+    subTab === "face" || subTab === "hair" ? "face" : "full";
+
+  function commitStyle(next: WorldAvatarStyle) {
+    setHistory((prev) => [...prev.slice(-11), resolved]);
+    onChangeStyle(next);
+  }
 
   function patchStyle(patch: Partial<WorldAvatarStyle>) {
     const next: WorldAvatarStyle = { ...resolved, ...patch };
     if (patch.backItem !== undefined) {
       next.hideBackpack = patch.backItem === "none";
     }
-    onChangeStyle(next);
+    commitStyle(next);
+  }
+
+  function handleUndo() {
+    const prevStyle = history[history.length - 1];
+    if (!prevStyle) return;
+    setHistory((prev) => prev.slice(0, -1));
+    onChangeStyle(prevStyle);
   }
 
   function handleRandomize() {
     const pick = <T,>(arr: readonly T[]): T =>
       arr[Math.floor(Math.random() * arr.length)]!;
     const backItem = pick(BACK_ITEM_OPTIONS).id;
-    onChangeStyle({
+    commitStyle({
       skinColor: pick(AVATAR_SKIN_SWATCHES).hex,
       shirtColor: pick(AVATAR_SHIRT_SWATCHES).hex,
       pantsColor: pick(AVATAR_PANTS_SWATCHES).hex,
@@ -112,7 +129,7 @@ export function WorldMenuStyleTab({
   }
 
   function handleReset() {
-    onChangeStyle({
+    commitStyle({
       shirtColor: resolved.shirtColor,
       skinColor: "#F5D0B5",
       pantsColor: "#334155",
@@ -137,6 +154,10 @@ export function WorldMenuStyleTab({
     });
   }
 
+  const buildLabel = BODY_BUILD_OPTIONS.find((o) => o.id === resolved.bodyBuild)?.label ?? "Sakto";
+  const postureLabel = POSTURE_OPTIONS.find((o) => o.id === resolved.posture)?.label ?? "Tuwid";
+  const outfitLabel = OUTFIT_OPTIONS.find((o) => o.id === resolved.outfitStyle)?.label ?? "Sweater";
+
   const previewColumn = (
     <div
       className={cn(
@@ -150,30 +171,55 @@ export function WorldMenuStyleTab({
     >
       <WorldAvatarPreview3D
         style={resolved}
+        focusMode={autoFocusMode}
         heightClass={
           layout === "split"
             ? "h-44 sm:h-52"
             : layout === "responsive"
-              ? "h-36 md:h-[304px]"
+              ? "h-36 md:h-[296px]"
               : previewHeightClass
         }
         lowPower={lowPowerPreview}
       />
 
-      <div className="grid grid-cols-2 gap-1.5">
+      {/* Compact Active Build Summary Strip */}
+      <div className="hidden flex-wrap items-center gap-1 px-0.5 md:flex">
+        {[buildLabel, postureLabel, outfitLabel, resolved.mobility === "wheelchair" ? "Wheelchair" : null]
+          .filter(Boolean)
+          .map((tag) => (
+            <span
+              key={tag}
+              className="rounded-md border border-border/80 bg-canvas px-1.5 py-0.5 font-mono text-[9.5px] font-medium text-muted-foreground"
+            >
+              {tag}
+            </span>
+          ))}
+      </div>
+
+      <div className="flex items-center gap-1.5">
         <button
           type="button"
           onClick={handleRandomize}
-          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-2.5 font-mono text-[10.5px] font-semibold text-primary hover:bg-primary/15 active:scale-[0.97]"
+          className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-2 font-mono text-[10.5px] font-semibold text-primary hover:bg-primary/15 active:scale-[0.97]"
         >
           <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Randomize</span>
+          <span>Random</span>
+        </button>
+        <button
+          type="button"
+          disabled={history.length === 0}
+          onClick={handleUndo}
+          title="Undo last change"
+          aria-label="Undo last avatar change"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-canvas text-muted-foreground hover:bg-subtle hover:text-foreground disabled:opacity-40"
+        >
+          <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
         <button
           type="button"
           onClick={handleReset}
           title="Reset avatar to default"
-          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-border bg-canvas px-2.5 font-mono text-[10.5px] font-medium text-muted-foreground hover:bg-subtle hover:text-foreground active:scale-[0.97]"
+          className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-border bg-canvas px-2.5 font-mono text-[10.5px] font-medium text-muted-foreground hover:bg-subtle hover:text-foreground active:scale-[0.97]"
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Reset</span>
@@ -219,19 +265,13 @@ export function WorldMenuStyleTab({
             </p>
             <div className="grid grid-cols-2 gap-2">
               {AVATAR_QUICK_PRESETS.map((preset) => (
-                <button
+                <AvatarPresetCard
                   key={preset.id}
-                  type="button"
-                  onClick={() => patchStyle(preset.style)}
-                  className="flex flex-col items-start rounded-xl border border-border bg-canvas p-2.5 text-left transition-colors hover:border-primary/50 hover:bg-subtle active:scale-[0.98]"
-                >
-                  <span className="text-xs font-semibold text-foreground">
-                    {preset.label}
-                  </span>
-                  <span className="mt-0.5 text-[10.5px] text-muted-foreground">
-                    {preset.caption}
-                  </span>
-                </button>
+                  label={preset.label}
+                  caption={preset.caption}
+                  style={preset.style}
+                  onSelect={() => patchStyle(preset.style)}
+                />
               ))}
             </div>
           </section>

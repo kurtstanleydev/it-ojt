@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Flame, X } from "lucide-react";
+import { Camera, Flame, HelpCircle, X, Zap } from "lucide-react";
 import { BasketballStyleIcon } from "@/components/world/world-basketball-style-bar";
 import { KUROKO_STYLES } from "@/lib/world/basketball/kuroko-styles";
 import type { BasketballHudDisplay } from "@/lib/world/basketball/kuroko-types";
@@ -15,12 +15,14 @@ export function BasketballScorebug({
   uiFx = DEFAULT_UI_FX,
   onCycleStyle,
   onToggleCam,
+  onOpenTutorial,
   onExit,
 }: {
   display: BasketballHudDisplay;
   uiFx?: WorldUiFxProfile;
   onCycleStyle: () => void;
   onToggleCam: () => void;
+  onOpenTutorial?: () => void;
   onExit: () => void;
 }) {
   const spec = KUROKO_STYLES[display.styleId];
@@ -131,6 +133,19 @@ export function BasketballScorebug({
           {display.camView === "broadcast" ? "TV" : "2K"}
         </button>
 
+        {onOpenTutorial ? (
+          <button
+            type="button"
+            onClick={onOpenTutorial}
+            title="How to play & controls"
+            aria-label="Open basketball tutorial"
+            className="inline-flex h-6 items-center gap-1 rounded-full border border-white/14 bg-white/10 px-2 font-mono text-[9.5px] font-bold text-sky-200 hover:bg-white/20 hover:text-white"
+          >
+            <HelpCircle className="h-3 w-3" aria-hidden="true" />
+            <span className="hidden sm:inline">Guide</span>
+          </button>
+        ) : null}
+
         <button
           type="button"
           onClick={onExit}
@@ -139,6 +154,111 @@ export function BasketballScorebug({
           className="inline-flex h-6 w-6 items-center justify-center rounded-full text-white/65 hover:bg-white/14 hover:text-white"
         >
           <X className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Desktop / Laptop context-aware Kuroko 1v1 action bar & live keycap legend.
+ * Sits cleanly in the bottom-right corner opposite BasketballStyleDock so
+ * players always see their exact offense/defense keys and can also click actions.
+ */
+export function BasketballDesktopActionBar({
+  display,
+  accentHex,
+  uiFx = DEFAULT_UI_FX,
+  onCrossoverOrSteal,
+  onPumpFake,
+  onPrimaryDown,
+  onPrimaryUp,
+  onEnterZone,
+}: {
+  display: BasketballHudDisplay;
+  accentHex: string;
+  uiFx?: WorldUiFxProfile;
+  onCrossoverOrSteal: () => void;
+  onPumpFake: () => void;
+  onPrimaryDown: () => void;
+  onPrimaryUp: () => void;
+  onEnterZone: () => void;
+}) {
+  const onDefense = display.possession === "bot" || display.possession === "check-bot";
+  const onLoose = display.possession === "loose";
+  const zoneReady = !display.inZone && display.zoneGauge >= 100;
+  const primaryLabel = onLoose
+    ? "REBOUND"
+    : onDefense
+      ? "BLOCK"
+      : display.charging
+        ? "RELEASE!"
+        : display.canDunk
+          ? "DUNK"
+          : "SHOOT";
+
+  return (
+    <div className="pointer-events-auto flex flex-col items-end gap-1.5 select-none">
+      {/* Compact Movement + Camera Key Strip */}
+      <div className={cn("flex items-center gap-2 rounded-full border border-white/14 px-2.5 py-0.5 font-mono text-[9.5px] text-white/80", uiFx.hudPillClass)}>
+        <span><kbd className="font-black text-white">WASD</kbd> Move</span>
+        <span className="text-white/30">·</span>
+        <span><kbd className="font-black text-white">SHIFT</kbd> Sprint</span>
+        <span className="text-white/30">·</span>
+        <span><kbd className="font-black text-white">C</kbd> Cam</span>
+      </div>
+
+      {/* Tactile Context-Aware Action Keys */}
+      <div className={cn("flex items-center gap-1.5 rounded-2xl border border-white/15 p-1.5", uiFx.hudPillClass)}>
+        {zoneReady ? (
+          <button
+            type="button"
+            onClick={onEnterZone}
+            style={{ backgroundColor: accentHex }}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 font-mono text-[10px] font-black text-white shadow-md active:scale-95"
+          >
+            <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>ZONE</span>
+            <kbd className="rounded bg-black/30 px-1 py-0.5 text-[9px]">Z</kbd>
+          </button>
+        ) : null}
+
+        {!onDefense && !onLoose ? (
+          <button
+            type="button"
+            disabled={display.charging || display.shotLocked || display.actionCooldown > 0}
+            onPointerDown={onPumpFake}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-2.5 font-mono text-[10px] font-bold text-white hover:bg-white/18 active:scale-95 disabled:opacity-40"
+          >
+            <span>FAKE</span>
+            <kbd className="rounded bg-black/40 px-1.5 py-0.5 text-[9px] text-sky-200">E</kbd>
+          </button>
+        ) : null}
+
+        <button
+          type="button"
+          disabled={display.charging || display.shotLocked}
+          onPointerDown={onCrossoverOrSteal}
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-amber-300/35 bg-amber-500/15 px-2.5 font-mono text-[10px] font-black text-amber-200 hover:bg-amber-500/25 active:scale-95 disabled:opacity-40"
+        >
+          <span>{onDefense ? "STEAL" : "CROSS"}</span>
+          <kbd className="rounded bg-black/40 px-1.5 py-0.5 text-[9px] text-amber-300">Q</kbd>
+        </button>
+
+        <button
+          type="button"
+          disabled={display.shotLocked}
+          onPointerDown={onPrimaryDown}
+          onPointerUp={onPrimaryUp}
+          onPointerLeave={onPrimaryUp}
+          onPointerCancel={onPrimaryUp}
+          style={{ backgroundColor: onDefense ? "#0284C7" : accentHex }}
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/45 px-3 font-mono text-[10.5px] font-black text-white shadow-md hover:brightness-110 active:scale-95 disabled:opacity-40"
+        >
+          <span>{primaryLabel}</span>
+          <kbd className="rounded bg-black/35 px-1.5 py-0.5 text-[9px]">
+            {onDefense || onLoose ? "SPC" : "HOLD SPC"}
+          </kbd>
         </button>
       </div>
     </div>

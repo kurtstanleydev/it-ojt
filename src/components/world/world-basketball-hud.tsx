@@ -4,9 +4,14 @@ import { Award, Pause, Play, RotateCcw, SlidersHorizontal, X } from "lucide-reac
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatCourtClock, FullCourtControlsOverlay, WorldBasketballMultiplayer } from "@/components/world/world-basketball-multiplayer";
-import { BasketballScorebug } from "@/components/world/world-basketball-scorebug";
+import { BasketballDesktopActionBar, BasketballScorebug } from "@/components/world/world-basketball-scorebug";
 import { BasketballResultCard, BasketballShotMeter, BasketballStyleDock, BasketballTouchControls } from "@/components/world/world-basketball-style-bar";
 import { BasketballPreMatchSetup, type BasketballLaunchChoice } from "@/components/world/world-minigame-setup";
+import {
+  MinigameTutorialButton,
+  useMinigameTutorial,
+  WorldMinigameTutorialModal,
+} from "@/components/world/world-minigame-tutorial";
 import { createFullCourtMatch, snapshotFullCourtFrame, stepFullCourtMatch } from "@/lib/world/basketball/fullcourt-sim";
 import type { FullCourtFormat, FullCourtInput, FullCourtLiveFrame, FullCourtMatchResult } from "@/lib/world/basketball/fullcourt-types";
 import {
@@ -46,6 +51,10 @@ export function WorldBasketballHud({
   onPoseUpdate, onLaunchShot, onFullCourtFrame, onCallout, onComplete, onExit,
 }: WorldBasketballHudProps) {
   const uiFx = getWorldUiFxProfile(graphicsQuality);
+  const tutorial = useMinigameTutorial("basketball-fullcourt");
+  const { triggerIfFirstTime } = tutorial;
+  const tutorialOpenRef = useRef(false);
+  useEffect(() => { tutorialOpenRef.current = tutorial.tutorialOpen; }, [tutorial.tutorialOpen]);
   const [hudMode, setHudMode] = useState<"setup" | "fullcourt" | "online" | "kuroko">("setup");
   const [setupChoice, setSetupChoice] = useState<BasketballLaunchChoice>("fullcourt");
   const [format, setFormat] = useState<FullCourtFormat>("3v3");
@@ -107,16 +116,19 @@ export function WorldBasketballHud({
     if (setupChoice === "fullcourt") {
       resetFullCourt(format);
       setHudMode("fullcourt");
+      triggerIfFirstTime("basketball-fullcourt");
     } else if (setupChoice === "online") {
       setHudMode("online");
+      triggerIfFirstTime("basketball-fullcourt");
     } else {
       kSimRef.current = createBasketballMatchState(setupStyle, Date.now() & 0xffffff, camViewRef.current);
       setKResult(null);
       setKDisplay(snapshotBasketballDisplay(kSimRef.current));
       playBasketballSfx("whistle");
       setHudMode("kuroko");
+      triggerIfFirstTime("basketball-kuroko");
     }
-  }, [format, resetFullCourt, setupChoice, setupStyle]);
+  }, [format, resetFullCourt, setupChoice, setupStyle, triggerIfFirstTime]);
 
   const togglePause = useCallback(() => {
     fcSimRef.current.paused = !fcSimRef.current.paused;
@@ -160,6 +172,11 @@ export function WorldBasketballHud({
       };
       fcBtnRef.current.pass = false; fcBtnRef.current.steal = false; fcBtnRef.current.block = false; fcBtnRef.current.sw = false;
       const sim = fcSimRef.current;
+      if (tutorialOpenRef.current) {
+        fcFrameCbRef.current?.(snapshotFullCourtFrame(sim));
+        raf = window.requestAnimationFrame(tick);
+        return;
+      }
       const outcome = stepFullCourtMatch(sim, dt, { [sim.controlledPlayerId]: inp });
       if (outcome.sfx) playBasketballSfx(outcome.sfx);
       if (sim.callout && sim.callout.seq !== lastCalloutSeq) { lastCalloutSeq = sim.callout.seq; calloutCbRef.current(sim.callout.text); }
@@ -196,7 +213,7 @@ export function WorldBasketballHud({
     if (hudMode !== "kuroko") return;
     function onDown(e: KeyboardEvent) {
       if (e.key === "Escape") { e.preventDefault(); onExit(); return; }
-      if (kSimRef.current.done) return;
+      if (tutorialOpenRef.current || kSimRef.current.done) return;
       const k = e.key.toLowerCase();
       if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift"].includes(k)) {
         if (k.startsWith("arrow")) e.preventDefault(); fcKeysRef.current.add(k); return;
@@ -223,7 +240,9 @@ export function WorldBasketballHud({
     let raf = 0; let lastMs = performance.now(); let uiAcc = 0;
     function tick(now: number) {
       const dt = Math.min(0.05, (now - lastMs) / 1000); lastMs = now;
-      applyKOutcome(stepBasketballMatch(kSimRef.current, dt, readKInput()));
+      if (!tutorialOpenRef.current) {
+        applyKOutcome(stepBasketballMatch(kSimRef.current, dt, readKInput()));
+      }
       poseCbRef.current(snapshotBasketballPose(kSimRef.current));
       uiAcc += dt; if (uiAcc >= 0.032) { uiAcc = 0; setKDisplay(snapshotBasketballDisplay(kSimRef.current)); }
       raf = window.requestAnimationFrame(tick);
@@ -232,31 +251,50 @@ export function WorldBasketballHud({
     return () => window.cancelAnimationFrame(raf);
   }, [applyKOutcome, hudMode, readKInput]);
 
+  const tutorialModal = tutorial.tutorialId ? (
+    <WorldMinigameTutorialModal
+      tutorialId={tutorial.tutorialId}
+      isFirstTime={tutorial.isFirstTimeAuto}
+      uiFx={uiFx}
+      onClose={tutorial.closeTutorial}
+    />
+  ) : null;
+
   if (hudMode === "setup") {
     return (
-      <BasketballPreMatchSetup
-        choice={setupChoice}
-        format={format}
-        kurokoStyle={setupStyle}
-        uiFx={uiFx}
-        onSelectChoice={setSetupChoice}
-        onSelectFormat={setFormat}
-        onSelectKurokoStyle={setSetupStyle}
-        onStart={handleLaunchFromSetup}
-        onExit={onExit}
-      />
+      <>
+        <BasketballPreMatchSetup
+          choice={setupChoice}
+          format={format}
+          kurokoStyle={setupStyle}
+          uiFx={uiFx}
+          onSelectChoice={setSetupChoice}
+          onSelectFormat={setFormat}
+          onSelectKurokoStyle={setSetupStyle}
+          onOpenTutorial={() =>
+            tutorial.openTutorial(setupChoice === "kuroko" ? "basketball-kuroko" : "basketball-fullcourt")
+          }
+          onStart={handleLaunchFromSetup}
+          onExit={onExit}
+        />
+        {tutorialModal}
+      </>
     );
   }
 
   if (hudMode === "online") {
     return (
-      <WorldBasketballMultiplayer
-        currentUserId={currentUserId} currentUserName={currentUserName}
-        initialFormat={format} uiFx={uiFx}
-        sendWorldEvent={sendWorldEvent} subscribeWorldEvent={subscribeWorldEvent}
-        onLaunchShot={onLaunchShot} onFullCourtFrame={onFullCourtFrame}
-        onCallout={onCallout} onExit={onExit} onOpenSetup={() => setHudMode("setup")}
-      />
+      <>
+        <WorldBasketballMultiplayer
+          currentUserId={currentUserId} currentUserName={currentUserName}
+          initialFormat={format} uiFx={uiFx}
+          sendWorldEvent={sendWorldEvent} subscribeWorldEvent={subscribeWorldEvent}
+          onLaunchShot={onLaunchShot} onFullCourtFrame={onFullCourtFrame}
+          onCallout={onCallout} onExit={onExit} onOpenSetup={() => setHudMode("setup")}
+          onOpenTutorial={() => tutorial.openTutorial("basketball-fullcourt")}
+        />
+        {tutorialModal}
+      </>
     );
   }
 
@@ -275,13 +313,22 @@ export function WorldBasketballHud({
           display={kDisplay} uiFx={uiFx}
           onCycleStyle={() => handleKStyle(KUROKO_STYLE_ORDER[(KUROKO_STYLE_ORDER.indexOf(kSimRef.current.styleId) + 1) % KUROKO_STYLE_ORDER.length]!)}
           onToggleCam={() => { camViewRef.current = camViewRef.current === "broadcast" ? "2k" : "broadcast"; kSimRef.current.camView = camViewRef.current; setKDisplay(snapshotBasketballDisplay(kSimRef.current)); }}
+          onOpenTutorial={() => tutorial.openTutorial("basketball-kuroko")}
           onExit={onExit}
         />
         {!kResult ? <BasketballShotMeter display={kDisplay} accentHex={spec.accentHex} uiFx={uiFx} /> : null}
         {!kResult ? (
-          <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-30 hidden items-end justify-between [@media(hover:hover)_and_(pointer:fine)]:flex">
+          <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-30 hidden items-end justify-between gap-3 [@media(hover:hover)_and_(pointer:fine)]:flex">
             <BasketballStyleDock display={kDisplay} accentHex={spec.accentHex} uiFx={uiFx} onSelectStyle={handleKStyle}
               onEnterZone={() => { applyKOutcome(activateBasketballZone(kSimRef.current)); setKDisplay(snapshotBasketballDisplay(kSimRef.current)); }} />
+            <BasketballDesktopActionBar
+              display={kDisplay} accentHex={spec.accentHex} uiFx={uiFx}
+              onCrossoverOrSteal={() => { applyKOutcome(triggerBasketballCrossover(kSimRef.current, readKInput())); setKDisplay(snapshotBasketballDisplay(kSimRef.current)); }}
+              onPumpFake={() => { applyKOutcome(triggerBasketballPumpFake(kSimRef.current)); setKDisplay(snapshotBasketballDisplay(kSimRef.current)); }}
+              onPrimaryDown={() => { applyKOutcome(startBasketballCharge(kSimRef.current)); setKDisplay(snapshotBasketballDisplay(kSimRef.current)); }}
+              onPrimaryUp={() => { applyKOutcome(releaseBasketballShot(kSimRef.current)); setKDisplay(snapshotBasketballDisplay(kSimRef.current)); }}
+              onEnterZone={() => { applyKOutcome(activateBasketballZone(kSimRef.current)); setKDisplay(snapshotBasketballDisplay(kSimRef.current)); }}
+            />
           </div>
         ) : null}
         {!kResult ? (
@@ -302,6 +349,7 @@ export function WorldBasketballHud({
               onExit={onExit} />
           </div>
         ) : null}
+        {tutorialModal}
       </>
     );
   }
@@ -327,6 +375,7 @@ export function WorldBasketballHud({
             className="inline-flex items-center gap-1 rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] font-bold text-white/85 hover:bg-sky-500/80 hover:text-white">
             <SlidersHorizontal className="h-3 w-3" aria-hidden="true" /> Mode
           </button>
+          <MinigameTutorialButton compact onClick={() => tutorial.openTutorial("basketball-fullcourt")} />
           <button type="button" onClick={togglePause} aria-label={fcFrame.paused ? "Resume match" : "Pause match"}
             className="inline-flex h-6 w-6 items-center justify-center rounded bg-white/10 text-white/85 hover:bg-white/20">
             {fcFrame.paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
@@ -385,6 +434,7 @@ export function WorldBasketballHud({
           </div>
         </div>
       )}
+      {tutorialModal}
     </>
   );
 }

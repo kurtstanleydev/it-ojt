@@ -322,6 +322,7 @@ export function WorldViewportControls({
         <WorldGymMinigameHud
           key={activeGymMinigame}
           minigameId={activeGymMinigame}
+          graphicsQuality={renderSettings.quality}
           onPoseUpdate={onGymPoseUpdate}
           onComplete={onGymMinigameComplete}
           onExit={onExitGymMinigame}

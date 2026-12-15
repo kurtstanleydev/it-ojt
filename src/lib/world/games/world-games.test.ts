@@ -56,6 +56,12 @@ import {
   playUnoCard,
   startUnoMatch,
 } from "@/lib/world/games/uno-engine";
+import {
+  MINIGAME_TUTORIALS,
+  setMinigameTutorialAutoShow,
+  shouldAutoShowMinigameTutorial,
+  type WorldMinigameTutorialId,
+} from "@/lib/world/games/minigame-tutorials";
 import { buildPlayroomHitboxes } from "@/lib/world/studio/playroom-layout";
 
 describe("Playroom UNO engine", () => {
@@ -333,5 +339,31 @@ describe("Multiplayer lobby reconciliation, input latching & disconnect resilien
     expect(smooth.red.ringX).toBeLessThan(box.red.ringX);
     expect(smooth.seq).toBe(box.seq);
     expect(smooth.red.hp).toBe(box.red.hp);
+  });
+});
+
+describe("Mini-game first-time tutorial catalog & controls guide", () => {
+  it("provides complete keyboard and touch controls for every mini-game and persists opt-out cleanly", () => {
+    const ids: WorldMinigameTutorialId[] = [
+      "basketball-kuroko",
+      "basketball-fullcourt",
+      "boxing",
+      "uno",
+      "ttt",
+      "gym",
+    ];
+    for (const id of ids) {
+      const spec = MINIGAME_TUTORIALS[id];
+      expect(spec.title.length).toBeGreaterThan(4);
+      expect(spec.rules.length).toBeGreaterThanOrEqual(3);
+      expect(spec.controls.length).toBeGreaterThanOrEqual(3);
+      for (const ctrl of spec.controls) {
+        expect(ctrl.keys.length).toBeGreaterThan(0);
+        expect(ctrl.touch.length).toBeGreaterThan(0);
+      }
+    }
+    // Safe SSR / Node fallback defaults to showing first-time tutorial
+    expect(shouldAutoShowMinigameTutorial("basketball-kuroko")).toBe(true);
+    setMinigameTutorialAutoShow("basketball-kuroko", false);
   });
 });

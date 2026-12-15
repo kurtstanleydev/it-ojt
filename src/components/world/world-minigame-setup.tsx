@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, Play, Shield, Swords, Trophy, Users, X, Zap } from "lucide-react";
+import { Bot, HelpCircle, Play, Shield, Swords, Trophy, Users, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BasketballStyleIcon } from "@/components/world/world-basketball-style-bar";
 import type { FullCourtFormat } from "@/lib/world/basketball/fullcourt-types";
@@ -26,6 +26,7 @@ export function BoxingPreMatchSetup({
   onSelectDifficulty,
   onSelectRounds,
   onJoinPendingPvp,
+  onOpenTutorial,
   onStart,
   onExit,
 }: {
@@ -38,6 +39,7 @@ export function BoxingPreMatchSetup({
   onSelectDifficulty: (next: BoxingBotDifficulty) => void;
   onSelectRounds: (next: 1 | 2) => void;
   onJoinPendingPvp: () => void;
+  onOpenTutorial?: () => void;
   onStart: () => void;
   onExit: () => void;
 }) {
@@ -55,6 +57,16 @@ export function BoxingPreMatchSetup({
             </div>
           </div>
           <div className="flex items-center gap-1.5">
+            {onOpenTutorial ? (
+              <button
+                type="button"
+                onClick={onOpenTutorial}
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2.5 font-mono text-[10px] font-bold text-sky-200 hover:bg-white/20 hover:text-white"
+              >
+                <HelpCircle className="h-3 w-3" aria-hidden="true" />
+                Tutorial
+              </button>
+            ) : null}
             <span className="rounded-full border border-white/15 bg-white/8 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase text-white/75">
               {uiFx.quality}
             </span>
@@ -203,6 +215,7 @@ export function BasketballPreMatchSetup({
   onSelectChoice,
   onSelectFormat,
   onSelectKurokoStyle,
+  onOpenTutorial,
   onStart,
   onExit,
 }: {
@@ -213,6 +226,7 @@ export function BasketballPreMatchSetup({
   onSelectChoice: (next: BasketballLaunchChoice) => void;
   onSelectFormat: (next: FullCourtFormat) => void;
   onSelectKurokoStyle: (next: KurokoStyleId) => void;
+  onOpenTutorial?: () => void;
   onStart: () => void;
   onExit: () => void;
 }) {
@@ -227,6 +241,16 @@ export function BasketballPreMatchSetup({
             <h2 className="mt-1 text-sm font-black tracking-tight uppercase">Choose Court Mode</h2>
           </div>
           <div className="flex items-center gap-1.5">
+            {onOpenTutorial ? (
+              <button
+                type="button"
+                onClick={onOpenTutorial}
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2.5 font-mono text-[10px] font-bold text-sky-200 hover:bg-white/20 hover:text-white"
+              >
+                <HelpCircle className="h-3 w-3" aria-hidden="true" />
+                Tutorial
+              </button>
+            ) : null}
             <span className="rounded-full border border-white/15 bg-white/8 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase text-white/75">
               {uiFx.quality}
             </span>

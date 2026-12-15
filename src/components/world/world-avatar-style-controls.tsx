@@ -2,6 +2,7 @@
 
 import { Check, Pipette } from "lucide-react";
 import { isLightHexColor } from "@/lib/world/avatar/avatar-style-catalog";
+import type { WorldAvatarStyle } from "@/lib/world/types";
 import { cn } from "@/lib/utils";
 
 export function AvatarSwatchGrid({
@@ -23,13 +24,18 @@ export function AvatarSwatchGrid({
   const customActive = allowCustom && !matched;
 
   return (
-    <section className="space-y-1.5">
-      <div className="flex items-center justify-between px-0.5">
+    <section className="space-y-2 rounded-xl border border-border/75 bg-canvas/85 p-2.5">
+      <div className="flex items-center justify-between gap-2 px-0.5">
         <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
           {label}
         </p>
-        <span className="font-mono text-[10px] text-muted-foreground/90">
-          {matched?.name ?? (customActive ? value.toUpperCase() : "")}
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-subtle px-2 py-0.5 font-mono text-[9.5px] font-medium text-foreground">
+          <span
+            aria-hidden="true"
+            className="h-2 w-2 rounded-full border border-black/20 dark:border-white/20"
+            style={{ backgroundColor: value }}
+          />
+          {matched?.name ?? (customActive ? value.toUpperCase() : "Custom")}
         </span>
       </div>
       <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-8">
@@ -72,7 +78,7 @@ export function AvatarSwatchGrid({
           <label
             title={`Custom ${label}`}
             className={cn(
-              "relative flex h-9 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-canvas text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground sm:h-8",
+              "relative flex h-9 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-surface text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground sm:h-8",
               customActive && "border-solid border-primary ring-2 ring-primary ring-offset-1 ring-offset-surface",
             )}
             style={customActive ? { backgroundColor: value } : undefined}
@@ -115,11 +121,20 @@ export function AvatarOptionChips<T extends string>({
   cols?: 2 | 3;
   onSelect: (id: T) => void;
 }) {
+  const activeLabel = options.find((o) => o.id === value)?.label;
+
   return (
-    <section className="space-y-1.5">
-      <p className="px-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-        {label}
-      </p>
+    <section className="space-y-2 rounded-xl border border-border/75 bg-canvas/85 p-2.5">
+      <div className="flex items-center justify-between gap-2 px-0.5">
+        <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          {label}
+        </p>
+        {activeLabel ? (
+          <span className="truncate font-mono text-[9.5px] font-medium text-primary">
+            {activeLabel}
+          </span>
+        ) : null}
+      </div>
       <div
         className={cn(
           "grid gap-1.5",
@@ -137,8 +152,8 @@ export function AvatarOptionChips<T extends string>({
               className={cn(
                 "flex min-h-9 items-center justify-between gap-1 rounded-lg border px-2.5 py-1.5 text-left text-[11.5px] leading-tight font-medium transition-colors active:scale-[0.97] sm:min-h-8",
                 selected
-                  ? "border-primary bg-primary/12 text-primary"
-                  : "border-border bg-canvas text-foreground hover:bg-subtle",
+                  ? "border-primary bg-primary/12 text-primary font-semibold"
+                  : "border-border/80 bg-surface text-foreground hover:bg-subtle",
               )}
             >
               <span className="line-clamp-2">{opt.label}</span>
@@ -150,5 +165,48 @@ export function AvatarOptionChips<T extends string>({
         })}
       </div>
     </section>
+  );
+}
+
+export function AvatarPresetCard({
+  label,
+  caption,
+  style,
+  onSelect,
+}: {
+  label: string;
+  caption: string;
+  style: Partial<WorldAvatarStyle>;
+  onSelect: () => void;
+}) {
+  const dots = [
+    style.shirtColor ?? "#5B8DEF",
+    style.pantsColor ?? "#334155",
+    style.hairColor ?? "#362928",
+  ];
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className="flex flex-col items-start gap-1.5 rounded-xl border border-border/80 bg-canvas p-2.5 text-left transition-colors hover:border-primary/55 hover:bg-subtle active:scale-[0.98]"
+    >
+      <div className="flex w-full items-center justify-between gap-2">
+        <span className="truncate text-xs font-semibold text-foreground">
+          {label}
+        </span>
+        <span className="flex shrink-0 items-center gap-0.5" aria-hidden="true">
+          {dots.map((hex, i) => (
+            <span
+              key={i}
+              className="h-2.5 w-2.5 rounded-full border border-black/15 dark:border-white/20"
+              style={{ backgroundColor: hex }}
+            />
+          ))}
+        </span>
+      </div>
+      <span className="text-[10.5px] leading-snug text-muted-foreground">
+        {caption}
+      </span>
+    </button>
   );
 }

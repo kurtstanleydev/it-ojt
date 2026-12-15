@@ -1,6 +1,6 @@
 "use client";
 
-import { RotateCcw, Shield, SlidersHorizontal, Swords, Wind, X, Zap } from "lucide-react";
+import { HelpCircle, RotateCcw, Shield, SlidersHorizontal, Swords, Wind, X, Zap } from "lucide-react";
 import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import type {
@@ -83,6 +83,7 @@ export function BoxingActiveHud({
   onSparBot,
   onNextRound,
   onOpenSetup,
+  onOpenTutorial,
   onExit,
 }: {
   snap: BoxingSimState;
@@ -96,6 +97,7 @@ export function BoxingActiveHud({
   onSparBot: () => void;
   onNextRound: () => void;
   onOpenSetup: () => void;
+  onOpenTutorial?: () => void;
   onExit: () => void;
 }) {
   const padRef = useRef<HTMLDivElement | null>(null);
@@ -124,14 +126,27 @@ export function BoxingActiveHud({
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
-            <button
-              type="button"
-              onClick={onOpenSetup}
-              className="inline-flex items-center gap-1 rounded-full bg-white/12 px-2 py-0.5 font-mono text-[9px] font-bold text-white/85 hover:bg-white/20"
-            >
-              <SlidersHorizontal className="h-2.5 w-2.5" aria-hidden="true" />
-              Mode
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={onOpenSetup}
+                className="inline-flex items-center gap-1 rounded-full bg-white/12 px-2 py-0.5 font-mono text-[9px] font-bold text-white/85 hover:bg-white/20"
+              >
+                <SlidersHorizontal className="h-2.5 w-2.5" aria-hidden="true" />
+                Mode
+              </button>
+              {onOpenTutorial ? (
+                <button
+                  type="button"
+                  onClick={onOpenTutorial}
+                  title="How to play & controls"
+                  aria-label="Open boxing tutorial"
+                  className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/12 text-sky-200 hover:bg-white/20 hover:text-white"
+                >
+                  <HelpCircle className="h-3 w-3" aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
           </div>
           <FighterBar corner="red" name={snap.red.name} hp={snap.red.hp} special={snap.red.special} rounds={snap.red.roundsWon} maxRounds={snap.roundsToWin} />
         </div>
@@ -212,8 +227,9 @@ export function BoxingActiveHud({
           <div className="pointer-events-none absolute right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex flex-col items-end gap-2 select-none [@media(max-height:520px)]:bottom-[max(0.45rem,env(safe-area-inset-bottom))] [@media(max-height:520px)]:gap-1.5">
             <div className="pointer-events-auto flex items-center gap-2 [@media(max-height:520px)]:gap-1.5">
               <button type="button" style={{ touchAction: "manipulation" }} onPointerDown={() => onPerformMove("dodge")} className={cn("flex h-12 w-12 flex-col items-center justify-center rounded-full border border-white/30 bg-slate-950/82 text-white active:scale-95 [@media(max-height:520px)]:h-10 [@media(max-height:520px)]:w-10", uiFx.backdropBlur && "bg-slate-950/70 backdrop-blur-sm")}>
-                <Wind className="h-4 w-4 text-sky-300 [@media(max-height:520px)]:h-3.5 [@media(max-height:520px)]:w-3.5" aria-hidden="true" />
-                <span className="font-mono text-[8.5px] font-bold">SLIP</span>
+                <Wind className="h-3.5 w-3.5 text-sky-300 [@media(max-height:520px)]:h-3 [@media(max-height:520px)]:w-3" aria-hidden="true" />
+                <span className="font-mono text-[8px] font-bold leading-none">SLIP</span>
+                <span className="font-mono text-[7.5px] leading-none text-white/65 [@media(max-height:520px)]:hidden">W</span>
               </button>
               <button
                 type="button"
@@ -227,8 +243,9 @@ export function BoxingActiveHud({
                     : "border-white/25 bg-slate-950/80 text-white/65",
                 )}
               >
-                <Zap className="h-5 w-5 [@media(max-height:520px)]:h-4 [@media(max-height:520px)]:w-4" aria-hidden="true" />
-                <span className="font-mono text-[8px] font-black">SPC</span>
+                <Zap className="h-4 w-4 [@media(max-height:520px)]:h-3.5 [@media(max-height:520px)]:w-3.5" aria-hidden="true" />
+                <span className="font-mono text-[7.5px] font-black leading-none">SUPER</span>
+                <span className="font-mono text-[7px] leading-none opacity-75 [@media(max-height:520px)]:hidden">SPC</span>
               </button>
             </div>
             <div className="pointer-events-auto flex items-center gap-2 [@media(max-height:520px)]:gap-1.5">
@@ -242,8 +259,9 @@ export function BoxingActiveHud({
                   mine.guarding ? "border-cyan-300 bg-cyan-500/35 text-white" : "border-white/30 bg-slate-950/80 text-white",
                 )}
               >
-                <Shield className="h-4 w-4 text-cyan-300 [@media(max-height:520px)]:h-3.5 [@media(max-height:520px)]:w-3.5" aria-hidden="true" />
-                <span className="font-mono text-[8px] font-bold">GRD</span>
+                <Shield className="h-3.5 w-3.5 text-cyan-300 [@media(max-height:520px)]:h-3 [@media(max-height:520px)]:w-3" aria-hidden="true" />
+                <span className="font-mono text-[8px] font-bold leading-none">GRD</span>
+                <span className="font-mono text-[7.5px] leading-none text-white/65 [@media(max-height:520px)]:hidden">S</span>
               </button>
               {PUNCH_BTNS.map((b) => (
                 <button key={b.move} type="button" style={{ touchAction: "manipulation" }} onPointerDown={() => onPerformMove(b.move)} className={cn("flex flex-col items-center justify-center rounded-full border-2 active:scale-95", uiFx.backdropBlur && "backdrop-blur-sm", b.cls)}>

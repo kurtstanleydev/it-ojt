@@ -1,6 +1,7 @@
 import type * as THREE from "three";
 import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import type { ResolvedWorldAvatarStyle } from "@/lib/world/avatar/avatar-style-catalog";
+import { softBox } from "@/lib/world/model-geometry";
 
 /**
  * Generates a seamless, organically curved kyphotic torso geometry from the base
@@ -77,44 +78,59 @@ export function buildAvatarBodyFeatures(
     g.add(skirt);
   } else if (style.outfitStyle === "polo") {
     const trimMat = new three.MeshStandardMaterial({ color: "#F8FAFC", roughness: 0.65 });
+    const btnMat = new three.MeshStandardMaterial({ color: "#94A3B8", roughness: 0.45 });
+    const lapelGeo = softBox(three, 0.095, 0.048, 0.032, 0.012);
     for (const dir of [-1, 1]) {
-      const lapel = new three.Mesh(new three.BoxGeometry(0.09, 0.05, 0.035), trimMat);
-      lapel.position.set(dir * 0.075, 0.805 + postureY, 0.17 + postureZ);
-      lapel.rotation.set(0.22, dir * -0.32, dir * -0.25);
+      const lapel = new three.Mesh(lapelGeo, trimMat);
+      lapel.position.set(dir * 0.075, 0.806 + postureY, 0.172 + postureZ);
+      lapel.rotation.set(0.24, dir * -0.34, dir * -0.26);
       g.add(lapel);
     }
-    const placket = new three.Mesh(new three.BoxGeometry(0.048, 0.14, 0.025), trimMat);
-    placket.position.set(0, 0.73 + postureY, 0.215 + postureZ * 0.7);
+    const placket = new three.Mesh(softBox(three, 0.048, 0.14, 0.022, 0.008), trimMat);
+    placket.position.set(0, 0.728 + postureY, 0.222 + postureZ * 0.65);
+    placket.rotation.x = -0.12;
     g.add(placket);
+    for (const by of [0.76, 0.705]) {
+      const b = new three.Mesh(new three.SphereGeometry(0.011, 6, 5), btnMat);
+      b.position.set(0, by + postureY, 0.236 + postureZ * 0.65);
+      g.add(b);
+    }
   } else if (style.outfitStyle === "barong") {
-    const embroMat = new three.MeshStandardMaterial({ color: "#FEF3C7", roughness: 0.58 });
-    const goldMat = new three.MeshStandardMaterial({ color: "#F59E0B", roughness: 0.4, metalness: 0.25 });
-    const collarBand = new three.Mesh(new three.CylinderGeometry(0.16, 0.18, 0.07, 16), embroMat);
-    collarBand.position.set(0, 0.825 + postureY, postureZ);
+    const embroMat = new three.MeshStandardMaterial({ color: "#FEF3C7", roughness: 0.56 });
+    const goldMat = new three.MeshStandardMaterial({ color: "#F59E0B", roughness: 0.36, metalness: 0.3 });
+    const collarBand = new three.Mesh(new three.CylinderGeometry(0.162, 0.184, 0.072, 20), embroMat);
+    collarBand.position.set(0, 0.822 + postureY, postureZ);
     g.add(collarBand);
-    const panel = new three.Mesh(new three.BoxGeometry(0.145, 0.28, 0.022), embroMat);
-    panel.position.set(0, 0.64 + postureY * 0.6, 0.238 + postureZ * 0.55);
-    panel.rotation.x = -0.14;
+    // Curved chest embroidery panel conforming smoothly to the pear torso!
+    const panel = new three.Mesh(
+      new three.CylinderGeometry(0.236, 0.272, 0.28, 16, 1, true, -0.34, 0.68),
+      embroMat,
+    );
+    panel.position.set(0, 0.635 + postureY * 0.5, postureZ * 0.4);
     g.add(panel);
-    for (const by of [0.73, 0.65, 0.57]) {
-      const btn = new three.Mesh(new three.SphereGeometry(0.014, 6, 5), goldMat);
-      btn.position.set(0, by + postureY * 0.6, 0.252 + postureZ * 0.55);
+    for (const by of [0.73, 0.655, 0.58]) {
+      const btn = new three.Mesh(new three.SphereGeometry(0.013, 7, 6), goldMat);
+      btn.position.set(0, by + postureY * 0.5, 0.258 + postureZ * 0.5);
       g.add(btn);
     }
   } else if (style.outfitStyle === "jacket") {
-    const zipMat = new three.MeshStandardMaterial({ color: "#E2E8F0", roughness: 0.32, metalness: 0.55 });
-    const trimMat = new three.MeshStandardMaterial({ color: "#F8FAFC", roughness: 0.7 });
-    const zipper = new three.Mesh(new three.BoxGeometry(0.028, 0.42, 0.024), zipMat);
-    zipper.position.set(0, 0.58 + postureY * 0.5, 0.258 + postureZ * 0.45);
-    zipper.rotation.x = -0.12;
+    const zipMat = new three.MeshStandardMaterial({ color: "#E2E8F0", roughness: 0.3, metalness: 0.58 });
+    const trimMat = new three.MeshStandardMaterial({ color: "#F8FAFC", roughness: 0.68 });
+    const zipper = new three.Mesh(new three.CapsuleGeometry(0.012, 0.38, 4, 8), zipMat);
+    zipper.position.set(0, 0.58 + postureY * 0.5, 0.264 + postureZ * 0.42);
+    zipper.rotation.x = -0.13;
     g.add(zipper);
     const standCollar = new three.Mesh(
-      new three.TorusGeometry(0.19, 0.044, 8, 18),
+      new three.TorusGeometry(0.19, 0.044, 8, 20),
       trimMat,
     );
     standCollar.rotation.x = Math.PI * 0.5;
-    standCollar.position.set(0, 0.82 + postureY, postureZ);
+    standCollar.position.set(0, 0.818 + postureY, postureZ);
     g.add(standCollar);
+    const varsityHem = new three.Mesh(new three.TorusGeometry(0.282, 0.022, 6, 20), trimMat);
+    varsityHem.rotation.x = Math.PI * 0.5;
+    varsityHem.position.set(0, 0.382, 0);
+    g.add(varsityHem);
   } else if (style.outfitStyle === "hoodie") {
     const hood = new three.Mesh(new three.TorusGeometry(0.205, 0.064, 8, 16), shirtMat);
     hood.rotation.x = Math.PI * 0.46;
@@ -139,18 +155,23 @@ export function buildAvatarBodyFeatures(
     g.add(neckTrim);
   }
 
-  // Back Gear Options (Sling Bag / Dev Wings; OJT Backpack uses rig's animated packGroupRef)
+  // Back Gear Options (Contoured Sling Bag / Dev Wings; OJT Backpack uses rig's animated packGroupRef)
   if (style.backItem === "sling" && style.mobility !== "wheelchair") {
-    const bagMat = new three.MeshStandardMaterial({ color: "#0F172A", roughness: 0.68 });
-    const strapMat = new three.MeshStandardMaterial({ color: "#38BDF8", roughness: 0.55 });
-    const sling = new three.Mesh(new three.BoxGeometry(0.22, 0.3, 0.11), bagMat);
-    sling.position.set(0.05, 0.58, -0.255 - (style.posture === "hunchback" ? 0.09 : 0));
-    sling.rotation.z = -0.35;
+    const bagMat = new three.MeshStandardMaterial({ color: "#0F172A", roughness: 0.64 });
+    const strapMat = new three.MeshStandardMaterial({ color: "#38BDF8", roughness: 0.5 });
+    const buckleMat = new three.MeshStandardMaterial({ color: "#CBD5E1", roughness: 0.3, metalness: 0.65 });
+    const sling = new three.Mesh(softBox(three, 0.23, 0.31, 0.115, 0.04), bagMat);
+    sling.position.set(0.05, 0.58, -0.26 - (style.posture === "hunchback" ? 0.08 : 0));
+    sling.rotation.z = -0.34;
     g.add(sling);
-    const crossStrap = new three.Mesh(new three.TorusGeometry(0.275, 0.024, 6, 18), strapMat);
+    const crossStrap = new three.Mesh(new three.TorusGeometry(0.278, 0.022, 6, 20), strapMat);
     crossStrap.position.set(0, 0.6, postureZ * 0.2);
     crossStrap.rotation.set(0.12, 0.2, 0.68);
     g.add(crossStrap);
+    const buckle = new three.Mesh(softBox(three, 0.045, 0.055, 0.025, 0.008), buckleMat);
+    buckle.position.set(-0.08, 0.66, 0.245 + postureZ * 0.3);
+    buckle.rotation.z = 0.68;
+    g.add(buckle);
   } else if (style.backItem === "wings" && style.mobility !== "wheelchair") {
     const wingMat = new three.MeshStandardMaterial({
       color: "#F8FAFC",

@@ -47,7 +47,7 @@ export interface AvatarSharedKit {
   browGeo: THREE.CapsuleGeometry;
   smileGeo: THREE.TorusGeometry;
   openMouthGeo: THREE.SphereGeometry;
-  focusMouthGeo: THREE.BoxGeometry;
+  focusMouthGeo: THREE.CapsuleGeometry;
   cheekGeo: THREE.SphereGeometry;
   noseGeo: THREE.SphereGeometry;
   coffeeCupGeo: THREE.CylinderGeometry;

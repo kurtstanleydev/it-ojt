@@ -1,6 +1,6 @@
 "use client";
 
-import { Play, RotateCcw, SlidersHorizontal, Trophy, X } from "lucide-react";
+import { HelpCircle, Play, RotateCcw, SlidersHorizontal, Trophy, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { applyFullCourtSync, createFullCourtMatch, handoffFullCourtPlayerToBot, packFullCourtSync, snapshotFullCourtFrame, stepFullCourtClientVisuals, stepFullCourtMatch } from "@/lib/world/basketball/fullcourt-sim";
@@ -101,6 +101,7 @@ export function FullCourtControlsOverlay({
         >
           <div className="pointer-events-none absolute inset-2.5 rounded-full border border-white/25" />
           <div ref={knobRef} className="h-12 w-12 rounded-full border-2 border-white/60 bg-gradient-to-b from-slate-200/80 to-slate-600/85 [@media(max-height:520px)]:h-9 [@media(max-height:520px)]:w-9" />
+          <span className="pointer-events-none absolute bottom-1.5 hidden font-mono text-[8.5px] font-black text-white/75 [@media(hover:hover)_and_(pointer:fine)]:block">WASD</span>
         </div>
       </div>
 
@@ -150,13 +151,13 @@ interface WorldBasketballMultiplayerProps {
   subscribeWorldEvent: (topic: string, handler: (data: Record<string, unknown>) => void) => () => void;
   onLaunchShot: (shot: BasketballShotLaunch) => void;
   onFullCourtFrame?: (frame: FullCourtLiveFrame | null) => void;
-  onCallout: (text: string) => void; onExit: () => void; onOpenSetup?: () => void;
+  onCallout: (text: string) => void; onExit: () => void; onOpenSetup?: () => void; onOpenTutorial?: () => void;
 }
 
 export function WorldBasketballMultiplayer({
   currentUserId, currentUserName, initialFormat = "2v2", uiFx = DEFAULT_UI_FX,
   sendWorldEvent, subscribeWorldEvent,
-  onFullCourtFrame, onCallout, onExit, onOpenSetup,
+  onFullCourtFrame, onCallout, onExit, onOpenSetup, onOpenTutorial,
 }: WorldBasketballMultiplayerProps) {
   const [lobby, setLobby] = useState<LobbyState>(() => ({
     matchId: `fc-${Date.now().toString(36)}`, hostId: currentUserId, format: initialFormat, status: "lobby",
@@ -349,6 +350,11 @@ export function WorldBasketballMultiplayer({
             <button type="button" onClick={onOpenSetup} className="inline-flex items-center gap-1 rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-white/85 hover:bg-white/20 hover:text-white">
               <SlidersHorizontal className="h-2.5 w-2.5" aria-hidden="true" />
               Mode
+            </button>
+          ) : null}
+          {onOpenTutorial ? (
+            <button type="button" onClick={onOpenTutorial} title="How to play & controls" aria-label="Open basketball tutorial" className="inline-flex h-6 w-6 items-center justify-center rounded bg-white/10 text-sky-200 hover:bg-white/20 hover:text-white">
+              <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           ) : null}
           <button type="button" onClick={onExit} aria-label="Leave court" className="inline-flex h-6 w-6 items-center justify-center rounded text-white/70 hover:bg-white/15 hover:text-white"><X className="h-3.5 w-3.5" /></button>

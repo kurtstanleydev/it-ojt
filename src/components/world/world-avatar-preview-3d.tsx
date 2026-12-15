@@ -1,6 +1,6 @@
 "use client";
 
-import { RotateCw } from "lucide-react";
+import { RotateCw, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ThreeAvatarRig } from "@/lib/world/three-avatar";
 import type { WorldAvatarStyle } from "@/lib/world/types";
@@ -9,17 +9,20 @@ interface WorldAvatarPreview3DProps {
   style: WorldAvatarStyle;
   heightClass?: string;
   lowPower?: boolean;
+  /** Automatically frames Face close-up when editing Mukha/Buhok or Full Body otherwise. */
+  focusMode?: "full" | "face";
 }
 
 /**
  * Lightweight, drag-to-spin live 3D Three.js Avatar Turntable Studio.
- * Auto-frames tall hats/wheelchairs cleanly, supports Front/Back quick views,
+ * Auto-frames face close-up vs full body, supports Front/Side/Back quick views,
  * throttles in low-power / Potato mode, and disposes its WebGL context on unmount.
  */
 export function WorldAvatarPreview3D({
   style,
   heightClass = "h-40",
   lowPower = false,
+  focusMode = "full",
 }: WorldAvatarPreview3DProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const styleRef = useRef(style);
@@ -29,8 +32,18 @@ export function WorldAvatarPreview3D({
   const dragRef = useRef<{ id: number; lastX: number } | null>(null);
   const [autoSpin, setAutoSpin] = useState(true);
   const autoSpinRef = useRef(true);
-  const [previewPose, setPreviewPose] = useState<"idle" | "walk" | "wave">("idle");
-  const previewPoseRef = useRef<"idle" | "walk" | "wave">("idle");
+  const [previewPose, setPreviewPose] = useState<"idle" | "walk" | "wave" | "hop">("idle");
+  const previewPoseRef = useRef<"idle" | "walk" | "wave" | "hop">("idle");
+  const [zoomOverride, setZoomOverride] = useState<"auto" | "face" | "full">("auto");
+  const effectiveFocus: "full" | "face" = zoomOverride === "auto" ? focusMode : zoomOverride;
+  const focusRef = useRef<"full" | "face">(effectiveFocus);
+
+  useEffect(() => {
+    focusRef.current = effectiveFocus;
+    if (effectiveFocus === "face") {
+      targetYawRef.current = 0.14;
+    }
+  }, [effectiveFocus]);
 
   useEffect(() => {
     autoSpinRef.current = autoSpin;
@@ -63,6 +76,7 @@ export function WorldAvatarPreview3D({
       const renderer = new three.WebGLRenderer({
         antialias: !lowPower,
         alpha: true,
+        stencil: false,
         powerPreference: "low-power",
       });
       renderer.setPixelRatio(
@@ -140,11 +154,18 @@ export function WorldAvatarPreview3D({
           st.accessory === "sunhat" ||
           st.hairStyle === "afro";
         const isTall = st.heightPreset === "tall";
+        const isShort = st.heightPreset === "short";
         const isWheelchair = st.mobility === "wheelchair";
-        const targetZ = (isTall ? 3.55 : isWheelchair ? 3.45 : 3.15) + (hasTallHat ? 0.34 : 0);
-        const targetLookY = isTall ? 0.96 : isWheelchair ? 0.88 : 0.82;
+        const isFaceZoom = focusRef.current === "face";
+        const heightMult = isShort ? 0.78 : isTall ? 1.15 : 1.0;
+        const faceLookY = (isWheelchair ? 1.02 : 1.12) * heightMult + (st.posture === "hunchback" ? -0.04 : 0);
+        const targetZ = isFaceZoom
+          ? 1.9 + (hasTallHat ? 0.2 : 0)
+          : (isTall ? 3.55 : isWheelchair ? 3.45 : 3.15) + (hasTallHat ? 0.34 : 0);
+        const targetLookY = isFaceZoom ? faceLookY : isTall ? 0.96 : isWheelchair ? 0.88 : 0.82;
+        const targetCamY = isFaceZoom ? faceLookY + 0.08 : targetLookY + 0.28;
         camera.position.z += (targetZ - camera.position.z) * Math.min(1, dt * 8);
-        camera.position.y += (targetLookY + 0.28 - camera.position.y) * Math.min(1, dt * 8);
+        camera.position.y += (targetCamY - camera.position.y) * Math.min(1, dt * 8);
         camera.lookAt(0, targetLookY, 0);
 
         if (targetYawRef.current !== null) {
@@ -157,16 +178,18 @@ export function WorldAvatarPreview3D({
             targetYawRef.current = null;
           }
         } else if (!dragRef.current && autoSpinRef.current) {
-          yawRef.current += dt * 0.42;
+          yawRef.current += dt * (isFaceZoom ? 0.22 : 0.42);
         }
 
         rig.root.rotation.y = yawRef.current;
         const pose = previewPoseRef.current;
+        const hopPhase = pose === "hop" ? Math.abs(Math.sin((nowMs / 1000) * 4.5)) : 0;
         rig.updatePose({
           isMoving: pose === "walk" || isWheelchair,
           isSprinting: false,
           walkPhase: (nowMs / 1000) * 5.2,
-          jumpY: 0,
+          jumpY: hopPhase * 0.36,
+          jumpVy: pose === "hop" ? Math.cos((nowMs / 1000) * 4.5) * 4 : 0,
           isSittingDesk: false,
           isSittingSpot: null,
           activeEmote: pose === "wave" ? "wave" : null,
@@ -205,12 +228,24 @@ export function WorldAvatarPreview3D({
 
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-xl border border-border bg-subtle/60 ${heightClass}`}
+      className={`relative w-full overflow-hidden rounded-xl border border-border bg-subtle/65 ${heightClass}`}
+      style={
+        lowPower
+          ? undefined
+          : {
+              backgroundImage:
+                "radial-gradient(circle at 50% 34%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 68%)",
+            }
+      }
       onPointerDown={(e) => {
         if ((e.target as HTMLElement).closest("button")) return;
         targetYawRef.current = null;
         dragRef.current = { id: e.pointerId, lastX: e.clientX };
-        e.currentTarget.setPointerCapture(e.pointerId);
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // Ignore detached pointers.
+        }
       }}
       onPointerMove={(e) => {
         if (!dragRef.current || dragRef.current.id !== e.pointerId) return;
@@ -226,26 +261,53 @@ export function WorldAvatarPreview3D({
       }}
     >
       <div ref={hostRef} className="h-full w-full cursor-grab active:cursor-grabbing" />
+
+      {/* Top-Right Face / Full Camera Framing Pill */}
+      <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
+        <button
+          type="button"
+          onClick={() =>
+            setZoomOverride((cur) => {
+              const active = cur === "auto" ? focusMode : cur;
+              return active === "face" ? "full" : "face";
+            })
+          }
+          title={effectiveFocus === "face" ? "Zoom out to full body" : "Zoom in on face"}
+          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-semibold transition-colors ${
+            effectiveFocus === "face"
+              ? "border-primary/45 bg-surface/94 text-primary"
+              : "border-border/80 bg-surface/92 text-foreground hover:bg-subtle"
+          }`}
+        >
+          {effectiveFocus === "face" ? (
+            <ZoomOut className="h-2.5 w-2.5" aria-hidden="true" />
+          ) : (
+            <ZoomIn className="h-2.5 w-2.5" aria-hidden="true" />
+          )}
+          <span>{effectiveFocus === "face" ? "Full" : "Face"}</span>
+        </button>
+      </div>
+
       <div className="absolute right-1.5 bottom-1.5 left-1.5 flex items-center justify-between gap-1">
-        <div className="flex items-center gap-1 rounded-full border border-border/80 bg-surface/92 p-0.5">
+        <div className="flex items-center gap-0.5 rounded-full border border-border/80 bg-surface/92 p-0.5">
           <button
             type="button"
             onClick={() => snapAngle(0)}
-            className="rounded-full px-2 py-0.5 font-mono text-[9.5px] font-semibold text-foreground hover:bg-subtle"
+            className="rounded-full px-1.5 py-0.5 font-mono text-[9px] font-semibold text-foreground hover:bg-subtle"
           >
             Front
           </button>
           <button
             type="button"
             onClick={() => snapAngle(Math.PI * 0.5)}
-            className="rounded-full px-2 py-0.5 font-mono text-[9.5px] font-semibold text-foreground hover:bg-subtle"
+            className="rounded-full px-1.5 py-0.5 font-mono text-[9px] font-semibold text-foreground hover:bg-subtle"
           >
             Side
           </button>
           <button
             type="button"
             onClick={() => snapAngle(Math.PI)}
-            className="rounded-full px-2 py-0.5 font-mono text-[9.5px] font-semibold text-foreground hover:bg-subtle"
+            className="rounded-full px-1.5 py-0.5 font-mono text-[9px] font-semibold text-foreground hover:bg-subtle"
           >
             Back
           </button>
@@ -255,23 +317,31 @@ export function WorldAvatarPreview3D({
           <button
             type="button"
             onClick={() =>
-              setPreviewPose((p) => (p === "idle" ? "walk" : p === "walk" ? "wave" : "idle"))
+              setPreviewPose((p) =>
+                p === "idle" ? "walk" : p === "walk" ? "wave" : p === "wave" ? "hop" : "idle",
+              )
             }
             title="Test avatar animation pose"
-            className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-medium transition-colors ${
+            className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[9px] font-semibold transition-colors ${
               previewPose !== "idle"
                 ? "border-primary/40 bg-surface/92 text-primary"
                 : "border-border/80 bg-surface/92 text-muted-foreground"
             }`}
           >
-            {previewPose === "walk" ? "Walk" : previewPose === "wave" ? "Wave" : "Pose"}
+            {previewPose === "walk"
+              ? "Walk"
+              : previewPose === "wave"
+                ? "Wave"
+                : previewPose === "hop"
+                  ? "Hop"
+                  : "Pose"}
           </button>
           <button
             type="button"
             onClick={() => setAutoSpin((v) => !v)}
             aria-pressed={autoSpin}
             title={autoSpin ? "Pause turntable spin" : "Resume turntable spin"}
-            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-medium transition-colors ${
+            className={`inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 font-mono text-[9px] font-semibold transition-colors ${
               autoSpin
                 ? "border-primary/40 bg-surface/92 text-primary"
                 : "border-border/80 bg-surface/92 text-muted-foreground"

@@ -1,8 +1,13 @@
 "use client";
 
-import { Award, Dumbbell, RotateCcw, X } from "lucide-react";
+import { Award, Dumbbell, HelpCircle, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import {
+  useMinigameTutorial,
+  WorldMinigameTutorialModal,
+} from "@/components/world/world-minigame-tutorial";
+import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
 import {
   applyGymAction,
   createGymSimState,
@@ -16,10 +21,15 @@ import {
   type GymSimOutcome,
 } from "@/lib/world/gym-minigames";
 import { playGymCueSfx } from "@/lib/world/sfx";
-import type { GymMinigameId, GymWorkoutLiveState } from "@/lib/world/types";
+import type {
+  GymMinigameId,
+  GymWorkoutLiveState,
+  WorldGraphicsQuality,
+} from "@/lib/world/types";
 
 interface WorldGymMinigameHudProps {
   minigameId: GymMinigameId;
+  graphicsQuality?: WorldGraphicsQuality;
   onPoseUpdate: (pose: GymWorkoutLiveState) => void;
   onComplete: (result: GymMinigameResult) => void;
   onExit: () => void;
@@ -27,10 +37,22 @@ interface WorldGymMinigameHudProps {
 
 export function WorldGymMinigameHud({
   minigameId,
+  graphicsQuality = "balanced",
   onPoseUpdate,
   onComplete,
   onExit,
 }: WorldGymMinigameHudProps) {
+  const uiFx = getWorldUiFxProfile(graphicsQuality);
+  const tutorial = useMinigameTutorial("gym");
+  const { triggerIfFirstTime } = tutorial;
+  const tutorialOpenRef = useRef(false);
+  useEffect(() => { tutorialOpenRef.current = tutorial.tutorialOpen; }, [tutorial.tutorialOpen]);
+  useEffect(() => {
+    const id = window.requestAnimationFrame(() => {
+      triggerIfFirstTime("gym");
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [triggerIfFirstTime]);
   const spec = GYM_MINIGAME_SPECS[minigameId];
   const simRef = useRef(createGymSimState(minigameId));
   const [result, setResult] = useState<GymMinigameResult | null>(null);
@@ -76,7 +98,7 @@ export function WorldGymMinigameHud({
         onExit();
         return;
       }
-      if (simRef.current.done) return;
+      if (tutorialOpenRef.current || simRef.current.done) return;
       const k = e.key.toLowerCase();
       if (spec.mechanic === "hold-release" && (e.key === " " || k === "w")) {
         e.preventDefault();
@@ -119,7 +141,7 @@ export function WorldGymMinigameHud({
       const dt = Math.min(0.05, (nowMs - lastMs) / 1000);
       lastMs = nowMs;
       const s = simRef.current;
-      if (!s.done) {
+      if (!s.done && !tutorialOpenRef.current) {
         applyOutcome(stepGymSim(s, dt));
         poseCbRef.current(snapshotGymPose(s));
         uiAcc += dt;
@@ -160,6 +182,15 @@ export function WorldGymMinigameHud({
                 {display.timeLeft.toFixed(1)}s
               </span>
             ) : null}
+            <button
+              type="button"
+              onClick={() => tutorial.openTutorial("gym")}
+              title="How to play & controls"
+              aria-label="Open workout guide"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-subtle hover:text-foreground"
+            >
+              <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
             <button
               type="button"
               onClick={onExit}
@@ -348,6 +379,14 @@ export function WorldGymMinigameHud({
           </div>
         )}
       </div>
+      {tutorial.tutorialId ? (
+        <WorldMinigameTutorialModal
+          tutorialId={tutorial.tutorialId}
+          isFirstTime={tutorial.isFirstTimeAuto}
+          uiFx={uiFx}
+          onClose={tutorial.closeTutorial}
+        />
+      ) : null}
     </div>
   );
 }

@@ -74,18 +74,19 @@ export function buildAvatarHairGroup(
     g.add(dome);
   }
 
-  // Front bangs: parted curtains for "curtains", classic swept fringe for others
+  // Front bangs: sleek face-hugging center-parted curtains (/ \) for "curtains", swept fringe for others
   if (style.hairStyle === "curtains") {
-    const lockGeo = new three.CapsuleGeometry(0.072, 0.19, 6, 8);
+    const lockGeo = new three.CapsuleGeometry(0.058, 0.165, 6, 10);
     for (const dir of [-1, 1]) {
       const sweep = new three.Mesh(lockGeo, hairMat);
-      sweep.position.set(dir * 0.145, 0.145, 0.235);
-      sweep.rotation.set(-0.24, dir * 0.32, dir * -0.42);
+      sweep.scale.set(0.95, 0.96, 0.55);
+      sweep.position.set(dir * 0.125, 0.195, 0.215);
+      sweep.rotation.set(-0.36, dir * 0.36, dir * 0.62);
       g.add(sweep);
       const temple = new three.Mesh(lockGeo, hairMat);
-      temple.scale.set(0.84, 0.88, 0.85);
-      temple.position.set(dir * 0.245, 0.06, 0.15);
-      temple.rotation.set(-0.1, 0, dir * -0.14);
+      temple.scale.set(0.76, 0.88, 0.58);
+      temple.position.set(dir * 0.258, 0.068, 0.142);
+      temple.rotation.set(-0.08, dir * 0.24, dir * 0.12);
       g.add(temple);
     }
   } else {
@@ -105,46 +106,58 @@ export function buildAvatarHairGroup(
   }
 
   if (style.hairStyle === "spiky" && !hatCoversCrown) {
-    const spikeGeo = new three.ConeGeometry(0.085, 0.26, 6);
-    for (const [sx, sy, sz, rx, rz] of [
-      [0, 0.38, 0.06, 0.28, 0],
-      [-0.17, 0.34, 0.04, 0.2, 0.52],
-      [0.17, 0.34, 0.04, 0.2, -0.52],
-      [-0.12, 0.35, -0.14, -0.45, 0.35],
-      [0.12, 0.35, -0.14, -0.45, -0.35],
+    // Sleek tapered anime-style swept tufts (smooth 8-sided tapered tips — neither blocky nor knobby!)
+    const tuftGeo = new three.CylinderGeometry(0.01, 0.068, 0.22, 8);
+    for (const [sx, sy, sz, rx, rz, scaleY] of [
+      [0, 0.35, 0.08, 0.36, 0, 1.12],
+      [-0.14, 0.33, 0.05, 0.26, 0.52, 1.04],
+      [0.14, 0.33, 0.05, 0.26, -0.52, 1.04],
+      [-0.22, 0.25, -0.02, 0.12, 0.82, 0.94],
+      [0.22, 0.25, -0.02, 0.12, -0.82, 0.94],
+      [-0.1, 0.33, -0.13, -0.48, 0.34, 1.02],
+      [0.1, 0.33, -0.13, -0.48, -0.34, 1.02],
     ] as const) {
-      const sp = new three.Mesh(spikeGeo, hairMat);
+      const sp = new three.Mesh(tuftGeo, hairMat);
+      sp.scale.set(1, scaleY, 0.84);
       sp.position.set(sx, sy, sz);
       sp.rotation.set(rx, 0, rz);
       g.add(sp);
     }
   } else if (style.hairStyle === "long") {
-    const curtain = new three.Mesh(
-      new three.CylinderGeometry(0.32, 0.37, 0.62, 14, 1, false, Math.PI * 0.55, Math.PI * 0.9),
-      hairMat,
-    );
-    curtain.position.set(0, -0.18, -0.05);
-    g.add(curtain);
-    for (const sx of [-0.27, 0.27]) {
-      const lock = new three.Mesh(new three.CapsuleGeometry(0.065, 0.44, 6, 8), hairMat);
-      lock.position.set(sx, -0.1, 0.07);
-      lock.rotation.z = sx < 0 ? 0.12 : -0.12;
+    // Thick overlapping sculpted back hair locks (real 3D volume, zero paper-thin cylinder seams!)
+    const backLockGeo = new three.CapsuleGeometry(0.115, 0.44, 6, 10);
+    for (const [bx, bz, rz] of [
+      [0, -0.25, 0],
+      [-0.14, -0.22, 0.08],
+      [0.14, -0.22, -0.08],
+      [-0.24, -0.12, 0.12],
+      [0.24, -0.12, -0.12],
+    ] as const) {
+      const bl = new three.Mesh(backLockGeo, hairMat);
+      bl.position.set(bx, -0.16, bz);
+      bl.rotation.z = rz;
+      g.add(bl);
+    }
+    for (const sx of [-0.275, 0.275]) {
+      const lock = new three.Mesh(new three.CapsuleGeometry(0.066, 0.42, 6, 10), hairMat);
+      lock.position.set(sx, -0.1, 0.065);
+      lock.rotation.z = sx < 0 ? 0.1 : -0.1;
       g.add(lock);
     }
   } else if (style.hairStyle === "mullet") {
-    const backFlair = new three.Mesh(
-      new three.CylinderGeometry(0.28, 0.36, 0.46, 12, 1, false, Math.PI * 0.62, Math.PI * 0.76),
-      hairMat,
-    );
-    backFlair.position.set(0, -0.14, -0.08);
-    backFlair.rotation.x = 0.16;
-    g.add(backFlair);
-    const tailGeo = new three.ConeGeometry(0.09, 0.24, 6);
-    for (const tx of [-0.14, 0, 0.14]) {
-      const tip = new three.Mesh(tailGeo, hairMat);
-      tip.position.set(tx, -0.32, -0.25);
-      tip.rotation.x = Math.PI + 0.32;
-      g.add(tip);
+    // Thick sculpted layered mullet back locks (zero paper-thin edges!)
+    const backLockGeo = new three.CapsuleGeometry(0.1, 0.34, 6, 10);
+    for (const [bx, bz, rx, rz] of [
+      [0, -0.25, 0.18, 0],
+      [-0.13, -0.22, 0.16, 0.14],
+      [0.13, -0.22, 0.16, -0.14],
+      [-0.22, -0.15, 0.1, 0.2],
+      [0.22, -0.15, 0.1, -0.2],
+    ] as const) {
+      const bl = new three.Mesh(backLockGeo, hairMat);
+      bl.position.set(bx, -0.14, bz);
+      bl.rotation.set(rx, 0, rz);
+      g.add(bl);
     }
   } else if (style.hairStyle === "braids") {
     const tieMat = new three.MeshStandardMaterial({ color: "#F43F5E", roughness: 0.5 });
@@ -168,15 +181,22 @@ export function buildAvatarHairGroup(
       g.add(tip);
     }
   } else if (style.hairStyle === "bob") {
-    const bobBack = new three.Mesh(
-      new three.CylinderGeometry(0.33, 0.36, 0.32, 14, 1, false, Math.PI * 0.45, Math.PI * 1.1),
-      hairMat,
-    );
-    bobBack.position.set(0, -0.06, -0.03);
-    g.add(bobBack);
+    const bobLockGeo = new three.CapsuleGeometry(0.11, 0.22, 6, 10);
+    for (const [bx, bz, rz] of [
+      [0, -0.24, 0],
+      [-0.15, -0.21, 0.1],
+      [0.15, -0.21, -0.1],
+      [-0.26, -0.1, 0.14],
+      [0.26, -0.1, -0.14],
+    ] as const) {
+      const bl = new three.Mesh(bobLockGeo, hairMat);
+      bl.position.set(bx, -0.06, bz);
+      bl.rotation.z = rz;
+      g.add(bl);
+    }
     for (const sx of [-0.29, 0.29]) {
-      const cheekLock = new three.Mesh(new three.CapsuleGeometry(0.065, 0.2, 6, 8), hairMat);
-      cheekLock.position.set(sx, -0.02, 0.09);
+      const cheekLock = new three.Mesh(new three.CapsuleGeometry(0.066, 0.2, 6, 10), hairMat);
+      cheekLock.position.set(sx, -0.02, 0.085);
       cheekLock.rotation.z = sx < 0 ? -0.12 : 0.12;
       g.add(cheekLock);
     }
