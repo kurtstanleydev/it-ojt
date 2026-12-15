@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import { WORLD_ZONES } from "@/lib/world/layout";
+import { turnedProfile } from "@/lib/world/model-geometry";
 import {
   to3dX,
   type RoomGeometryBounds,
@@ -9,6 +10,7 @@ import {
 } from "@/lib/world/studio/room-types";
 import {
   createExpeditionMapTexture,
+  createSoftRadialTexture,
   createShopSignTexture,
   createWhiteboardTexture,
 } from "@/lib/world/three-textures";
@@ -22,6 +24,7 @@ export interface RoomDecorResult {
   clockHourHand: THREE.Object3D;
   clockMinuteHand: THREE.Object3D;
   studioLight: THREE.PointLight;
+  pendantPools: ThreeRoomHandles["pendantPools"];
   pendantBulbMat: THREE.MeshStandardMaterial;
   corkNoteGroup: THREE.Group;
   syncCorkCount: (count: number) => void;
@@ -226,18 +229,36 @@ export function buildRoomDecor(
     roughness: 0.3,
   });
   const rodGeo = new three.CylinderGeometry(0.026, 0.026, 0.56, 7);
-  const shadeGeo = new three.ConeGeometry(0.48, 0.32, 16);
+  const shadeGeo = turnedProfile(three, [
+    [0.47, -0.15], [0.48, -0.115], [0.425, -0.035], [0.27, 0.074],
+    [0.126, 0.119], [0.11, 0.19], [0, 0.19],
+  ]);
+  const shadeMat = new three.MeshStandardMaterial({
+    color: "#A54A32", roughness: 0.39, metalness: 0.21, side: three.DoubleSide,
+  });
   const shadeTrimGeo = new three.TorusGeometry(0.47, 0.022, 7, 18);
   const globeGeo = new three.SphereGeometry(0.18, 10, 8);
-  for (const [px, pz] of [
+  const pendants = [
     [sX(876), sZ(224)],
     [sX(699), sZ(365)],
     [sX(1053), sZ(365)],
-  ] as const) {
+  ] as const;
+  const pendantPools = new three.InstancedMesh(
+    new three.PlaneGeometry(7.4, 5.8),
+    new three.MeshBasicMaterial({
+      map: createSoftRadialTexture(three, "rgba(255,166,65,0.68)", "rgba(255,166,65,0)"),
+      transparent: true, depthWrite: false, blending: three.AdditiveBlending, toneMapped: false,
+    }),
+    pendants.length,
+  );
+  const stamp = new three.Matrix4().makeRotationX(-Math.PI / 2);
+  balancedDetailGroup.add(pendantPools);
+  for (const [index, [px, pz]] of pendants.entries()) {
+    pendantPools.setMatrixAt(index, stamp.setPosition(px, fY + 0.023, pz));
     const rod = new three.Mesh(rodGeo, darkWoodMat);
     rod.position.set(px, fY + wallH + 0.14, pz);
     parent.add(rod);
-    const shade = new three.Mesh(shadeGeo, terracottaMat);
+    const shade = new three.Mesh(shadeGeo, shadeMat);
     shade.position.set(px, 3.68, pz);
     parent.add(shade);
     const trim = new three.Mesh(shadeTrimGeo, brassMat);
@@ -419,6 +440,7 @@ export function buildRoomDecor(
     clockHourHand,
     clockMinuteHand,
     studioLight,
+    pendantPools,
     pendantBulbMat,
     corkNoteGroup,
     syncCorkCount,

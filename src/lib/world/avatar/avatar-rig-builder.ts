@@ -69,17 +69,18 @@ export function buildAvatarRigParts(
     cuff.position.y = -0.21;
     pivot.add(cuff);
     const shoe = new three.Mesh(kit.shoeGeo, kit.shoeMat);
-    shoe.scale.set(1, 0.72, 1.28);
+    shoe.scale.set(1, 0.79, 1.29);
     shoe.position.set(0, -0.265, 0.035);
     pivot.add(shoe);
     const toeCap = new three.Mesh(kit.toeCapGeo, kit.soleMat);
-    toeCap.scale.set(1, 0.62, 0.9);
-    toeCap.position.set(0, -0.285, 0.11);
+    toeCap.scale.set(1.12, 0.56, 0.84);
+    toeCap.position.set(0, -0.28, 0.119);
     pivot.add(toeCap);
     const lace = new three.Mesh(kit.laceGeo, kit.soleMat);
-    lace.position.set(0, -0.215, 0.072);
+    lace.position.set(0, -0.193, 0.077);
     pivot.add(lace);
     const sole = new three.Mesh(kit.soleGeo, kit.soleMat);
+    sole.scale.z = 1.42;
     sole.position.set(0, -0.324, 0.038);
     pivot.add(sole);
     return pivot;
@@ -130,7 +131,8 @@ export function buildAvatarRigParts(
     bodyGroup.add(apron);
   } else {
     const pocket = new three.Mesh(kit.pocketGeo, shirtMat);
-    pocket.position.set(0, 0.45, 0.24);
+    pocket.position.set(0, 0.45, 0.276);
+    pocket.rotation.x = -0.21;
     bodyGroup.add(pocket);
     pocketMesh = pocket;
 
@@ -159,18 +161,17 @@ export function buildAvatarRigParts(
     const packGroup = new three.Group();
     packGroup.position.set(0, 0.59, -0.26);
     packGroup.add(new three.Mesh(kit.packGeo, kit.packMat));
-    const packTop = new three.Mesh(kit.packTopGeo, kit.packMat);
-    packTop.rotation.z = Math.PI / 2;
-    packTop.position.y = 0.17;
+    const packTop = new three.Mesh(kit.packTopGeo, kit.packTrimMat);
+    packTop.position.y = 0.185;
     packGroup.add(packTop);
     const pocket = new three.Mesh(kit.packPocketGeo, kit.packTrimMat);
     pocket.position.set(0, -0.08, -0.09);
     packGroup.add(pocket);
     const zip = new three.Mesh(kit.packZipGeo, kit.zipMat);
-    zip.position.set(0, -0.02, -0.12);
+    zip.position.set(0, -0.029, -0.131);
     packGroup.add(zip);
     const pin = new three.Mesh(kit.packPinGeo, kit.pinMat);
-    pin.position.set(0.08, 0.08, -0.085);
+    pin.position.set(0.084, 0.086, -0.089);
     packGroup.add(pin);
     for (const sx of [-0.13, 0.13]) {
       const s = new three.Mesh(kit.packStrapGeo, kit.packTrimMat);
@@ -188,11 +189,12 @@ export function buildAvatarRigParts(
     pivot.position.set(dir * 0.275, 0.76, 0);
     const arm = new three.Mesh(kit.armGeo, shirtMat);
     arm.position.y = -0.12;
-    arm.rotation.z = -dir * 0.2;
+    arm.rotation.z = dir * 0.2;
+    arm.position.x = dir * 0.016;
     pivot.add(arm);
     const cuff = new three.Mesh(kit.armCuffGeo, kit.collarMat);
     cuff.position.set(dir * 0.032, -0.2, 0);
-    cuff.rotation.z = -dir * 0.2;
+    cuff.rotation.z = dir * 0.2;
     pivot.add(cuff);
     const hand = new three.Mesh(kit.handGeo, skinMat);
     hand.position.set(dir * 0.044, -0.25, 0);
@@ -289,13 +291,15 @@ export function buildAvatarRigParts(
 
   for (const cx of [-0.185, 0.185]) {
     const cheek = new three.Mesh(kit.cheekGeo, kit.blushMat);
-    cheek.scale.set(1.12, 0.68, 0.35);
-    cheek.position.set(cx, -0.056, 0.275);
+    cheek.scale.set(1.17, 0.58, 0.125);
+    cheek.rotation.set(0.18, Math.sign(cx) * 0.58, 0, "YXZ");
+    cheek.position.set(cx, -0.056, 0.262);
     headGroup.add(cheek);
   }
 
-  const nose = new three.Mesh(kit.noseGeo, kit.noseMat);
+  const nose = new three.Mesh(kit.noseGeo, skinMat);
   nose.position.set(0, -0.022, 0.322);
+  nose.scale.set(0.91, 0.74, 0.77);
   headGroup.add(nose);
 
   // Orbiting Zen Focus Halo (hidden unless activeEmote === "focus")

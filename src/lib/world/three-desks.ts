@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import { OFFICE_FLOOR_Y } from "@/lib/world/layout";
+import { batchDeskFurniture, deskContactShadows } from "@/lib/world/studio/desk-batches";
 import {
   createDeskSharedKit,
   getDeskScreenMaterial,
@@ -39,19 +40,27 @@ export function buildThreeDesks(
   parent.add(balancedDetailGroup, highDetailGroup);
 
   const kit = createDeskSharedKit(three);
+  const furniture = new three.Group();
+  const live = new Set<THREE.Object3D>();
+  if (desks.length) balancedDetailGroup.add(deskContactShadows(three, desks));
 
   for (const desk of desks) {
     const member = desk.memberId ? (memberById.get(desk.memberId) ?? null) : null;
     const built = buildDeskWorkstation(
       three,
       kit,
-      parent,
+      furniture,
       balancedDetailGroup,
       highDetailGroup,
       desk,
       member,
     );
-    if (built.trophyStar) trophies.push(built.trophyStar);
+    live.add(built.statusBar);
+    for (const screen of built.deskScreens) live.add(screen);
+    if (built.trophyStar) {
+      live.add(built.trophyStar);
+      trophies.push(built.trophyStar);
+    }
     if (member) {
       screenMeshesByMember.set(member.id, built.deskScreens);
       statusBarByMember.set(member.id, built.statusBar);
@@ -93,8 +102,10 @@ export function buildThreeDesks(
       blade.rotation.z = b * 0.06;
       bridge.add(blade);
     }
-    parent.add(bridge);
+    furniture.add(bridge);
   }
+  batchDeskFurniture(three, furniture, live);
+  parent.add(furniture);
 
   function updateDeskStatus(memberId: string, shiftStatus: WorldShiftStatus) {
     const meshes = screenMeshesByMember.get(memberId);

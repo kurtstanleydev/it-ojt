@@ -111,6 +111,7 @@ export function buildThreeOfficeRoom(
     clockHourHand: decor.clockHourHand,
     clockMinuteHand: decor.clockMinuteHand,
     studioLight: decor.studioLight,
+    pendantPools: decor.pendantPools,
     pendantBulbMat: decor.pendantBulbMat,
     windowSpillMat: shell.windowSpillMat,
     fairyBulbMat: shell.fairyBulbMat,

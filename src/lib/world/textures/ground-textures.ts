@@ -47,7 +47,7 @@ export function createCloverMeadowTexture(
     size,
     size,
     (ctx) => {
-      ctx.fillStyle = "#6FBD60";
+      ctx.fillStyle = "#57A568";
       ctx.fillRect(0, 0, size, size);
       // Subtle sun-mowed park turf bands for architectural lawn richness
       for (let b = 0; b < 8; b += 1) {
@@ -57,7 +57,7 @@ export function createCloverMeadowTexture(
       for (let i = 0; i < 48; i += 1) {
         const r = 30 + (i % 4) * 14;
         ctx.fillStyle =
-          i % 2 === 0 ? "rgba(86, 168, 76, 0.24)" : "rgba(154, 222, 126, 0.24)";
+          i % 2 === 0 ? "rgba(30, 106, 78, 0.16)" : "rgba(167, 212, 104, 0.18)";
         drawWrapped(size, (i * 151 + 37) % size, (i * 109 + 53) % size, r + 2, (ox, oy) => {
           ctx.beginPath();
           ctx.arc(ox, oy, r, 0, Math.PI * 2);
@@ -84,7 +84,7 @@ export function createCloverMeadowTexture(
         });
       }
     },
-    { repeatX: 11, repeatY: 8, anisotropy },
+    { repeatX: 20, repeatY: 14, anisotropy },
   );
 }
 
@@ -140,7 +140,8 @@ export function createSoftRadialTexture(
     (ctx) => {
       const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 31);
       grad.addColorStop(0, innerColor);
-      grad.addColorStop(0.55, innerColor.replace(/[\d.]+\)$/, "0.38)"));
+      // Preserve the source alpha so faint glows never form a bright ring.
+      grad.addColorStop(0.5, innerColor.replace(/[\d.]+\)$/, (alpha) => `${parseFloat(alpha) * 0.37})`));
       grad.addColorStop(1, outerColor);
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 64, 64);
@@ -157,49 +158,24 @@ export function createSkyDomeTexture(
 ): THREE.CanvasTexture {
   return makeCanvasTexture(
     three,
-    256,
+    1024,
     512,
     (ctx) => {
       const grad = ctx.createLinearGradient(0, 0, 0, 512);
       grad.addColorStop(0, skyTop);
-      grad.addColorStop(0.42, skyTop);
-      grad.addColorStop(0.56, skyHorizon);
+      grad.addColorStop(0.26, skyTop);
+      grad.addColorStop(0.5, skyHorizon);
       grad.addColorStop(1, skyHorizon);
       ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 256, 512);
-      // Soft atmospheric horizon scattering glow band
-      const band = ctx.createLinearGradient(0, 210, 0, 310);
-      band.addColorStop(0, "rgba(255,255,255,0)");
-      band.addColorStop(0.5, isNight ? "rgba(147,197,253,0.14)" : "rgba(255,248,220,0.28)");
-      band.addColorStop(1, "rgba(255,255,255,0)");
-      ctx.fillStyle = band;
-      ctx.fillRect(0, 210, 256, 100);
-      if (isNight) {
-        // Subtle diagonal Milky Way stardust veil
-        ctx.fillStyle = "rgba(186, 214, 255, 0.06)";
-        for (let b = 0; b < 14; b += 1) {
+      ctx.fillRect(0, 0, 1024, 512);
+      if (isNight) return;
+      ctx.fillStyle = "rgba(255,253,235,0.075)";
+      for (let i = 0; i < 38; i++) {
+        const x = 4 + ((i * 467 + 19) % 1016);
+        const y = 30 + ((i * 97 + i * i * 0.21) % 201);
+        for (const dx of [-1024, 0, 1024]) {
           ctx.beginPath();
-          ctx.ellipse(b * 20, 48 + b * 12, 34, 14, 0.55, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        for (let i = 0; i < 140; i += 1) {
-          ctx.fillStyle =
-            i % 5 === 0
-              ? "rgba(254, 240, 138, 0.94)"
-              : i % 3 === 0
-                ? "rgba(191, 219, 254, 0.88)"
-                : "rgba(255, 255, 255, 0.84)";
-          const r = i % 11 === 0 ? 2.0 : i % 4 === 0 ? 1.35 : 0.85;
-          ctx.beginPath();
-          ctx.arc((i * 53 + 17) % 252, (i * 37 + 9) % 235, r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      } else {
-        // High-altitude painted cirrus cloud streaks for daytime sky depth
-        ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
-        for (let c = 0; c < 12; c += 1) {
-          ctx.beginPath();
-          ctx.ellipse((c * 67 + 24) % 256, 118 + (c % 5) * 24, 38 + (c % 3) * 14, 4.5, 0.04, 0, Math.PI * 2);
+          ctx.ellipse(x + dx, y, 22 + (i % 6) * 8, 1.4 + i % 3, -0.04, 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -304,22 +280,19 @@ export function createWaterRippleTexture(
     size,
     size,
     (ctx) => {
-      ctx.fillStyle = "#48B5E6";
+      ctx.fillStyle = "#D9EFF4";
       ctx.fillRect(0, 0, size, size);
-      for (let i = 0; i < 28; i += 1) {
-        const rx = 18 + (i % 4) * 8;
-        const ry = 5 + (i % 3) * 2;
-        ctx.strokeStyle =
-          i % 3 === 0 ? "rgba(224, 248, 255, 0.42)" : "rgba(186, 236, 255, 0.28)";
-        ctx.lineWidth = 2.5;
-        drawWrapped(size, (i * 83 + 19) % size, (i * 61 + 37) % size, rx + 4, (ox, oy) => {
+      for (let i = 0; i < 72; i++) {
+        const rx = 3 + i % 12;
+        ctx.fillStyle = i % 3 ? "rgba(255,255,255,0.83)" : "rgba(57,124,168,0.26)";
+        drawWrapped(size, (i * 83 + i * i * 7) % size, (i * 61 + 37) % size, rx + 4, (x, y) => {
           ctx.beginPath();
-          ctx.ellipse(ox, oy, rx, ry, 0, 0, Math.PI * 2);
-          ctx.stroke();
+          ctx.ellipse(x, y, rx, 0.9 + i % 3 * 0.5, Math.sin(i) * 0.12, 0, Math.PI * 2);
+          ctx.fill();
         });
       }
     },
-    { repeatX: 24, repeatY: 24, anisotropy },
+    { repeatX: 38, repeatY: 38, anisotropy },
   );
 }
 

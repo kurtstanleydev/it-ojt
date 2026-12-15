@@ -18,6 +18,7 @@ import {
   type RoomShellMaterials,
 } from "@/lib/world/studio/room-types";
 import {
+  makeCanvasTexture,
   createHoneyOakTexture,
   createPlasterWallTexture,
   createRoofShingleTexture,
@@ -254,6 +255,19 @@ export function buildRoomShell(
 
   // Warm sunlit / moonlit window light-spill quads across the north promenade
   const windowSpillMat = new three.MeshBasicMaterial({
+    map: makeCanvasTexture(three, 128, 128, (ctx) => {
+      const falloff = ctx.createLinearGradient(0, 0, 0, 128);
+      falloff.addColorStop(0, "rgba(255,255,255,0)");
+      falloff.addColorStop(0.16, "#fff");
+      falloff.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = falloff;
+      ctx.filter = "blur(3px)";
+      ctx.transform(1, 0, -0.15, 1, 20, 0);
+      for (const x of [4, 56]) {
+        ctx.fillRect(x, 4, 46, 42);
+        ctx.fillRect(x, 52, 46, 74);
+      }
+    }, { mipmaps: false }),
     color: "#FFF4CC",
     transparent: true,
     opacity: 0.15,
@@ -263,9 +277,9 @@ export function buildRoomShell(
   for (const [x1, x2] of windowSpans) {
     const ww = (x2 - x1) * SCALE_3D;
     const cx = to3dX((x1 + x2) * 0.5);
-    const spill = new three.Mesh(new three.PlaneGeometry(ww * 0.9, 2.3), windowSpillMat);
+    const spill = new three.Mesh(new three.PlaneGeometry(ww * 1.15, 3.25), windowSpillMat);
     spill.rotation.x = -Math.PI / 2;
-    spill.position.set(cx, fY + 0.028, northZ + 1.25);
+    spill.position.set(cx, fY + 0.028, northZ + 1.68);
     parent.add(spill);
   }
 

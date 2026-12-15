@@ -5,6 +5,7 @@ import {
   STUDIO_OY,
   WISHING_POND_POS,
 } from "@/lib/world/layout";
+import { softBox, turnedProfile } from "@/lib/world/model-geometry";
 import type { SkyPalette } from "@/lib/world/sky";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import { createSoftRadialTexture } from "@/lib/world/three-textures";
@@ -42,9 +43,9 @@ export function buildStreetDetails(
   // 3. Upgraded Slatted Park Benches + Interactive Animal Crossing Studio Mailbox
   const benchMat = new three.MeshLambertMaterial({ color: "#A97449" });
   const ironMat = new three.MeshLambertMaterial({ color: "#273345" });
-  const benchLegGeo = new three.BoxGeometry(0.1, 0.44, 0.52);
-  const benchSeatGeo = new three.BoxGeometry(1.78, 0.08, 0.52);
-  const benchSlatGeo = new three.BoxGeometry(1.78, 0.16, 0.07);
+  const benchLegGeo = new three.BoxGeometry(0.095, 0.55, 0.475);
+  const benchSeatGeo = softBox(three, 1.78, 0.08, 0.52, 0.032);
+  const benchSlatGeo = softBox(three, 1.78, 0.16, 0.07, 0.028);
   const benchArmGeo = new three.BoxGeometry(0.08, 0.07, 0.5);
   for (const [bx, bz, rot] of [
     [to3dX(WISHING_POND_POS.x - 185), to3dZ(WISHING_POND_POS.y), Math.PI / 2],
@@ -55,7 +56,7 @@ export function buildStreetDetails(
     bg.rotation.y = rot;
     for (const lx of [-0.76, 0.76]) {
       const leg = new three.Mesh(benchLegGeo, ironMat);
-      leg.position.set(lx, 0.22, 0);
+      leg.position.set(lx, 0.275, 0);
       leg.castShadow = true;
       bg.add(leg);
       const arm = new three.Mesh(benchArmGeo, ironMat);
@@ -143,7 +144,9 @@ export function buildStreetDetails(
     [to3dX(2560), to3dZ(1660)],
   ];
   const lampBaseInst = new three.InstancedMesh(
-    new three.CylinderGeometry(0.14, 0.2, 0.32, 8),
+    turnedProfile(three, [
+      [0.205, -0.16], [0.205, -0.08], [0.145, -0.06], [0.12, 0.12], [0.096, 0.16],
+    ], 8),
     ironMat,
     lanternCoords.length,
   );
@@ -166,7 +169,10 @@ export function buildStreetDetails(
     lanternCoords.length,
   );
   const lampCapInst = new three.InstancedMesh(
-    new three.ConeGeometry(0.29, 0.22, 6),
+    turnedProfile(three, [
+      [0.15, -0.12], [0.3, -0.12], [0.3, -0.085], [0.116, 0.032],
+      [0.042, 0.074], [0.05, 0.13], [0, 0.21],
+    ], 6),
     ironMat,
     lanternCoords.length,
   );

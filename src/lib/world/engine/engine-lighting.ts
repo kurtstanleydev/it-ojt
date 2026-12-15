@@ -58,6 +58,10 @@ export function applyRenderQuality(
   sunLight.castShadow = castShadows;
   renderer.shadowMap.enabled = castShadows;
 
+  if (!castShadows && sunLight.shadow.map) {
+    sunLight.shadow.map.dispose();
+    sunLight.shadow.map = null;
+  }
   if (castShadows) {
     const targetShadowSize = quality === "high" ? 2048 : 1024;
     if (sunLight.shadow.mapSize.width !== targetShadowSize) {
@@ -102,10 +106,12 @@ export function applyRenderQuality(
     });
   }
 
-  sceneFog.near = potato ? 42 : quality === "eco" ? 72 : quality === "high" ? 116 : 96;
-  sceneFog.far = potato ? 115 : quality === "eco" ? 195 : quality === "high" ? 310 : 255;
+  // Start aerial perspective beyond the playable foreground, including on High.
+  sceneFog.near = potato ? 26 : quality === "eco" ? 32 : quality === "high" ? 46 : 38;
+  sceneFog.far = potato ? 112 : quality === "eco" ? 158 : quality === "high" ? 220 : 188;
   ctx.camera.far = potato ? 130 : quality === "eco" ? 215 : quality === "high" ? 335 : 275;
   ctx.camera.updateProjectionMatrix();
+  outdoors.skyDome.scale.setScalar(ctx.camera.far * 0.98);
   const showBalancedDetails = !low;
   const showHighDetails = quality === "high";
   room.balancedDetailGroup.visible = showBalancedDetails;
@@ -159,6 +165,9 @@ export function applyInteriorLighting(
     !low,
   );
   // Tighten shadow frustum dynamically to match shop interior room dimensions!
+  sunLight.shadow.radius = 2;
+  sunLight.shadow.bias = -0.0006;
+  sunLight.shadow.normalBias = 0.014;
   const span = interior.cameraConfig.shadowSpan;
   sunLight.shadow.camera.left = -span;
   sunLight.shadow.camera.right = interior.shopId === "gym" ? Math.max(span, 18) : span;
@@ -208,26 +217,24 @@ export function applySkyMood(ctx: EngineContext, mood: WorldSkyMood) {
   sceneFog.color.set(sky.fogColor);
   const potato = isPotatoQuality(ctx.activeQuality);
   const low = isLowQuality(ctx.activeQuality);
-  const highBoost = ctx.activeQuality === "high" ? 0.06 : 0;
-  renderer.toneMappingExposure = sky.exposure + highBoost;
+  renderer.toneMappingExposure = sky.exposure;
   ambientLight.color.set(sky.ambientColor);
   ambientLight.intensity = sky.ambientIntensity + (potato ? 0.2 : 0);
   hemiLight.color.set(sky.hemiSkyColor);
   hemiLight.groundColor.set(sky.hemiGroundColor);
   hemiLight.intensity =
-    sky.hemiIntensity + (ctx.activeQuality === "high" ? 0.1 : potato ? 0.24 : 0);
+    sky.hemiIntensity + (potato ? 0.44 : low ? 0.28 : 0);
   sunLight.color.set(sky.sunColor);
   sunLight.intensity = sky.sunIntensity;
-  const anchorX = ctx.lastShadowAnchorX;
-  const anchorZ = ctx.lastShadowAnchorZ;
-  sunLight.position.set(anchorX + sky.sunPos[0], sky.sunPos[1], anchorZ + sky.sunPos[2]);
-  sunLight.target.position.set(anchorX, 0, anchorZ);
-  sunLight.target.updateMatrixWorld();
+  alignOutdoorSun(ctx);
   const rim = getRimLightParams(sky.phase);
   rimLight.color.set(rim.color);
   rimLight.intensity = low ? rim.intensity * 0.5 : rim.intensity;
   rimLight.position.set(rim.position[0], rim.position[1], rim.position[2]);
   envCache.applyOutdoorSky(sky, !low);
+  sunLight.shadow.radius = ctx.activeQuality === "high" ? 2.2 : 1.5;
+  sunLight.shadow.bias = -0.00032;
+  sunLight.shadow.normalBias = 0.032;
   sunLight.shadow.camera.left = -44;
   sunLight.shadow.camera.right = 44;
   sunLight.shadow.camera.top = 44;
@@ -235,7 +242,11 @@ export function applySkyMood(ctx: EngineContext, mood: WorldSkyMood) {
   sunLight.shadow.camera.far = 148;
   sunLight.shadow.camera.updateProjectionMatrix();
 
-  room.studioLight.intensity = Math.max(0.45, sky.pendantIntensity * 1.1);
+  room.studioLight.intensity = Math.max(0.65, sky.pendantIntensity * 2.65);
+  room.pendantPools.visible = !low && sky.phase !== "day";
+  room.pendantPools.material.opacity = sky.isNight
+    ? (ctx.activeQuality === "high" ? 0.68 : 0.5)
+    : 0.24;
   room.pendantBulbMat.emissiveIntensity = sky.isNight
     ? 1.7
     : Math.max(0.35, sky.pendantIntensity);
@@ -280,10 +291,22 @@ export function applySkyMood(ctx: EngineContext, mood: WorldSkyMood) {
 }
 
 export function syncAnalogClock(ctx: EngineContext) {
+  if (ctx.state.skyMood === "live" && !ctx.activeInterior &&
+      ctx.currentSky.phase !== getSkyPalette("live").phase) {
+    applySkyMood(ctx, "live");
+  }
   const clk = getManilaClockParts();
   ctx.room.clockMinuteHand.rotation.z = -(clk.minute / 60) * Math.PI * 2;
   ctx.room.clockHourHand.rotation.z =
     -(((clk.hour24 % 12) + clk.minute / 60) / 12) * Math.PI * 2;
+}
+
+// Keep the entire shadow volume in front of the light, even at low sun angles.
+function alignOutdoorSun(ctx: EngineContext) {
+  const { sunLight, lastShadowAnchorX: x, lastShadowAnchorZ: z } = ctx;
+  sunLight.target.position.set(x, 0, z);
+  sunLight.target.updateMatrixWorld();
+  sunLight.position.set(...ctx.currentSky.sunPos).setLength(72).add(sunLight.target.position);
 }
 
 /**
@@ -300,9 +323,6 @@ export function updateDynamicSunShadow(ctx: EngineContext, playerX3d: number, pl
   const snapZ = Math.round(playerZ3d / 4) * 4;
   ctx.lastShadowAnchorX = snapX;
   ctx.lastShadowAnchorZ = snapZ;
-  const sp = ctx.currentSky.sunPos;
-  ctx.sunLight.position.set(snapX + sp[0], sp[1], snapZ + sp[2]);
-  ctx.sunLight.target.position.set(snapX, 0, snapZ);
-  ctx.sunLight.target.updateMatrixWorld();
+  alignOutdoorSun(ctx);
   ctx.renderer.shadowMap.needsUpdate = true;
 }

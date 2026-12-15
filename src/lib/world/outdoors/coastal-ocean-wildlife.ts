@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { lagoonGeometry, palmLeaf, palmTrunk } from "@/lib/world/outdoors/island-geometry";
 import type { SkyPalette } from "@/lib/world/sky";
 import { createWaterBumpTexture } from "@/lib/world/three-graphics";
 import {
@@ -32,6 +33,7 @@ interface PalmFrondMeta {
   yaw: number;
   scale: number;
   phase: number;
+  pitch: number;
 }
 
 interface CoastalSeagull {
@@ -96,59 +98,37 @@ export function buildCoastalOceanWildlife(
   sandRim.receiveShadow = true;
   parent.add(sandRim);
 
+  // Narrow lace of wash, with gaps so the shoreline is not a solid white border.
+  const foamTex = makeCanvasTexture(three, 256, 32, (ctx) => {
+    for (let x = 0; x < 256; x++) {
+      const t = x * Math.PI / 128;
+      const h = 14 + 5 * Math.sin(t * 3) + 3 * Math.cos(t * 7);
+      ctx.fillStyle = "rgba(242,255,247,0.48)";
+      ctx.fillRect(x, 31 - h, 1, h);
+      ctx.fillStyle = "rgba(255,255,255,0.96)";
+      ctx.fillRect(x, 30 - h, 1, 4);
+    }
+  }, { repeatX: 1, repeatY: 1 });
   const seaFoam = new three.Mesh(
-    new three.BoxGeometry(175.4, 0.14, 125.4),
-    new three.MeshBasicMaterial({
-      color: "#E8FAFF",
-      transparent: true,
-      opacity: 0.72,
-    }),
+    lagoonGeometry(three, true),
+    new three.MeshBasicMaterial({ map: foamTex, transparent: true, opacity: 0.68, depthWrite: false }),
   );
-  seaFoam.position.set(0, -1.33, 0.5);
+  seaFoam.position.y = -1.33;
   parent.add(seaFoam);
-
-  const lagoonTex = makeCanvasTexture(
-    three,
-    128,
-    128,
-    (ctx) => {
-      ctx.filter = "blur(9px)";
-      ctx.fillStyle = "rgba(94, 213, 238, 0.72)";
-      ctx.beginPath();
-      ctx.roundRect(14, 14, 100, 100, 24);
-      ctx.fill();
-      ctx.filter = "none";
-    },
-    { mipmaps: false },
-  );
-  const shallowLagoon = new three.Mesh(
-    new three.PlaneGeometry(208, 158),
-    new three.MeshBasicMaterial({
-      map: lagoonTex,
-      transparent: true,
-      opacity: 0.78,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-    }),
-  );
-  shallowLagoon.rotation.x = -Math.PI / 2;
-  shallowLagoon.position.set(0, -1.36, 0.5);
-  parent.add(shallowLagoon);
 
   const oceanWaterTex = createWaterRippleTexture(three, anisotropy);
   const oceanBumpTex = createWaterBumpTexture(three, anisotropy);
   const ocean = new three.Mesh(
-    new three.PlaneGeometry(660, 660),
+    lagoonGeometry(three, false),
     new three.MeshStandardMaterial({
       map: oceanWaterTex,
+      vertexColors: true,
       bumpMap: oceanBumpTex,
       bumpScale: 0.09,
-      roughness: 0.24,
-      metalness: 0.16,
+      roughness: 0.32,
+      metalness: 0.06,
     }),
   );
-  ocean.rotation.x = -Math.PI / 2;
   ocean.position.y = -1.42;
   parent.add(ocean);
 
@@ -197,13 +177,12 @@ export function buildCoastalOceanWildlife(
     map: createBarkTexture(three, anisotropy),
     color: "#B68C63",
   });
-  const palmSegGeo = new three.CylinderGeometry(0.16, 0.21, 1.08, 7);
-  const palmTrunkInst = new three.InstancedMesh(palmSegGeo, palmBarkMat, palmSpecs.length * 4);
+  const palmTrunkInst = new three.InstancedMesh(palmTrunk(three), palmBarkMat, palmSpecs.length);
   palmTrunkInst.castShadow = true;
-
-  const palmFrondGeo = new three.BoxGeometry(0.38, 0.06, 1.75);
-  const palmFrondMat = new three.MeshLambertMaterial({ color: "#4CAF50" });
-  const palmFrondInst = new three.InstancedMesh(palmFrondGeo, palmFrondMat, palmSpecs.length * 6);
+  const fronds = 9;
+  const palmFrondMat = new three.MeshLambertMaterial({ vertexColors: true, side: three.DoubleSide });
+  const palmFrondInst = new three.InstancedMesh(palmLeaf(three), palmFrondMat, palmSpecs.length * fronds);
+  const frondColor = new three.Color();
   palmFrondInst.castShadow = true;
 
   const coconutGeo = new three.SphereGeometry(0.16, 7, 6);
@@ -212,33 +191,19 @@ export function buildCoastalOceanWildlife(
 
   const palmFrondMeta: PalmFrondMeta[] = [];
 
-  let segIdx = 0;
   let frondIdx = 0;
   let nutIdx = 0;
   palmSpecs.forEach((p, pIdx) => {
     const dxDir = Math.cos(p.yaw);
     const dzDir = Math.sin(p.yaw);
-    let topX = p.x;
-    let topY = p.yBase;
-    let topZ = p.z;
-    for (let s = 0; s < 4; s += 1) {
-      const lean = (s + 0.5) * 0.22 * p.scale;
-      const sx = p.x + dxDir * lean * (s * 0.42);
-      const sy = p.yBase + (s + 0.5) * 0.92 * p.scale;
-      const sz = p.z + dzDir * lean * (s * 0.42);
-      const shrink = 1 - s * 0.14;
-      dummy.position.set(sx, sy, sz);
-      dummy.rotation.set(dzDir * (0.08 + s * 0.07), 0, -dxDir * (0.08 + s * 0.07));
-      dummy.scale.set(p.scale * shrink, p.scale, p.scale * shrink);
-      dummy.updateMatrix();
-      palmTrunkInst.setMatrixAt(segIdx, dummy.matrix);
-      segIdx += 1;
-      if (s === 3) {
-        topX = sx + dxDir * 0.22 * p.scale;
-        topY = sy + 0.46 * p.scale;
-        topZ = sz + dzDir * 0.22 * p.scale;
-      }
-    }
+    const topX = p.x + dxDir * 1.18 * p.scale;
+    const topY = p.yBase + 3.68 * p.scale;
+    const topZ = p.z + dzDir * 1.18 * p.scale;
+    dummy.position.set(p.x, p.yBase, p.z);
+    dummy.rotation.set(0, -p.yaw, 0);
+    dummy.scale.setScalar(p.scale);
+    dummy.updateMatrix();
+    palmTrunkInst.setMatrixAt(pIdx, dummy.matrix);
     for (let c = 0; c < 3; c += 1) {
       const ca = (Math.PI * 2 * c) / 3 + p.yaw;
       dummy.position.set(
@@ -252,20 +217,21 @@ export function buildCoastalOceanWildlife(
       coconutInst.setMatrixAt(nutIdx, dummy.matrix);
       nutIdx += 1;
     }
-    for (let f = 0; f < 6; f += 1) {
-      const fa = (Math.PI * 2 * f) / 6 + p.yaw;
-      const fx = topX + Math.sin(fa) * 0.82 * p.scale;
-      const fy = topY + 0.08 * p.scale;
-      const fz = topZ + Math.cos(fa) * 0.82 * p.scale;
-      palmFrondMeta.push({ x: fx, y: fy, z: fz, yaw: fa, scale: p.scale, phase: pIdx * 0.7 + f * 0.45 });
-      dummy.position.set(fx, fy, fz);
-      dummy.rotation.set(0.32, fa, 0);
-      dummy.scale.set(p.scale, p.scale, p.scale);
+    for (let f = 0; f < fronds; f++) {
+      const pitch = f % 3 === 0 ? -0.51 : 0.04 + 0.16 * (f % 2);
+      const scale = p.scale * (f % 3 === 0 ? 0.76 : 1);
+      const yaw = Math.PI * 2 * f / fronds + p.yaw;
+      palmFrondMeta.push({ x: topX, y: topY, z: topZ, yaw, pitch, scale, phase: pIdx * 0.7 + f * 0.45 });
+      dummy.position.set(topX, topY, topZ);
+      dummy.rotation.set(pitch, yaw, 0, "YXZ");
+      dummy.scale.setScalar(scale);
       dummy.updateMatrix();
       palmFrondInst.setMatrixAt(frondIdx, dummy.matrix);
-      frondIdx += 1;
+      frondColor.set(f % 3 === 0 ? "#83BB49" : f % 2 ? "#267E4A" : "#419954");
+      palmFrondInst.setColorAt(frondIdx++, frondColor);
     }
   });
+  dummy.rotation.set(0, 0, 0, "XYZ");
   palmTrunkInst.instanceMatrix.needsUpdate = true;
   palmFrondInst.instanceMatrix.needsUpdate = true;
   coconutInst.instanceMatrix.needsUpdate = true;
@@ -327,7 +293,10 @@ export function buildCoastalOceanWildlife(
             : "#FFFDF5",
     );
     oceanShimmerMat.opacity = sky.isNight ? 0.22 : sky.phase === "uwian" ? 0.44 : 0.3;
-    oceanShimmer.position.x = sky.sunPos[0] * 1.45;
+    const azimuth = Math.atan2(sky.sunPos[0], sky.sunPos[2]);
+    oceanShimmer.position.set(Math.sin(azimuth) * 118, -1.39, Math.cos(azimuth) * 118);
+    oceanShimmer.rotation.set(-Math.PI / 2, azimuth, 0, "YXZ");
+    seaFoam.material.opacity = sky.isNight ? 0.23 : 0.65;
   }
 
   function animateCoast(
@@ -337,6 +306,7 @@ export function buildCoastalOceanWildlife(
     reducedMotion: boolean,
   ) {
     if (reducedMotion || isLowQuality(quality)) return;
+    foamTex.offset.x = (foamTex.offset.x + dt * 0.028) % 1;
     oceanWaterTex.offset.x = (oceanWaterTex.offset.x + dt * 0.032) % 1;
     oceanWaterTex.offset.y = (oceanWaterTex.offset.y + dt * 0.014) % 1;
     oceanBumpTex.offset.x = (oceanBumpTex.offset.x - dt * 0.024) % 1;
@@ -348,13 +318,15 @@ export function buildCoastalOceanWildlife(
       const m = palmFrondMeta[i];
       if (!m) continue;
       const sway = Math.sin(nowSec * 1.65 + m.phase) * 0.085;
-      dummy.position.set(m.x, m.y + sway * 0.18, m.z);
-      dummy.rotation.set(0.32 + sway, m.yaw, sway * 0.45);
+      dummy.position.set(m.x, m.y, m.z);
+      dummy.rotation.set(m.pitch + sway, m.yaw, sway * 0.45, "YXZ");
       dummy.scale.setScalar(m.scale);
       dummy.updateMatrix();
       palmFrondInst.setMatrixAt(i, dummy.matrix);
     }
     palmFrondInst.instanceMatrix.needsUpdate = true;
+
+    dummy.rotation.set(0, 0, 0, "XYZ");
 
     // Soaring coastal seagulls gliding & flapping over the tropical lagoon
     for (const g of gulls) {

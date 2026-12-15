@@ -26,15 +26,7 @@ export function buildAvatarHairGroup(
 
   const hairMat = new three.MeshStandardMaterial({
     color: style.hairColor,
-    roughness: 0.62,
-    metalness: 0.05,
-  });
-  const sheenMat = new three.MeshStandardMaterial({
-    color: style.hairColor,
-    emissive: style.hairColor,
-    emissiveIntensity: 0.12,
-    roughness: 0.36,
-    metalness: 0.1,
+    roughness: 0.49,
   });
 
   if (style.hairStyle === "buzz") {
@@ -81,24 +73,21 @@ export function buildAvatarHairGroup(
     dome.rotation.x = -0.32;
     g.add(dome);
 
-    const sheen = new three.Mesh(
-      new three.TorusGeometry(0.24, 0.028, 6, 16, Math.PI * 0.72),
-      sheenMat,
-    );
-    sheen.position.set(0, 0.23, 0.03);
-    sheen.rotation.set(-0.6, 0, Math.PI * 0.14);
-    g.add(sheen);
+    // The highlight follows the actual hair surface through the material.
+    dome.scale.set(1.035, 1, 1.02);
   }
 
   const bangGeo = new three.SphereGeometry(0.095, 10, 8);
-  for (const [bx, by, bz, sx] of [
-    [-0.145, 0.22, 0.22, 1.1],
-    [0.0, 0.24, 0.235, 1.2],
-    [0.145, 0.215, 0.215, 1.08],
+  for (const [x, y, z, length, tilt] of [
+    [-0.201, 0.162, 0.18, 1.23, 0.83],
+    [-0.068, 0.211, 0.235, 1.54, 0.41],
+    [0.071, 0.195, 0.248, 1.25, 0.48],
+    [0.199, 0.158, 0.185, 1.25, -0.92],
   ] as const) {
     const tuft = new three.Mesh(bangGeo, hairMat);
-    tuft.scale.set(sx, 0.62, 0.64);
-    tuft.position.set(bx, by, bz);
+    tuft.scale.set(length, 0.75, 0.8);
+    tuft.rotation.set(-0.44, x * 2.2, tilt, "YXZ");
+    tuft.position.set(x, y, z);
     g.add(tuft);
   }
 

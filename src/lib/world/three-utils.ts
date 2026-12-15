@@ -74,16 +74,19 @@ export function makeFaceBox(
   frameMat: THREE.Material,
   faceIndex: 0 | 2 | 4 = 4,
 ): THREE.Mesh {
-  const mats: THREE.Material[] = [
-    frameMat,
-    frameMat,
-    frameMat,
-    frameMat,
-    frameMat,
-    frameMat,
-  ];
-  mats[faceIndex] = faceMat;
-  return new three.Mesh(new three.BoxGeometry(w, h, d), mats);
+  // Keep the sign's own UVs, but submit all five frame faces in one draw.
+  const geometry = new three.BoxGeometry(w, h, d);
+  const index = geometry.getIndex()!;
+  const front = faceIndex * 6;
+  for (let i = 0; i < 6; i++) {
+    const saved = index.getX(i);
+    index.setX(i, index.getX(front + i));
+    index.setX(front + i, saved);
+  }
+  geometry.clearGroups();
+  geometry.addGroup(0, 6, 0);
+  geometry.addGroup(6, 30, 1);
+  return new three.Mesh(geometry, [faceMat, frameMat]);
 }
 
 /** Backlit front-facing sign box using a 6-face material array. */
@@ -117,12 +120,14 @@ export function disposeObject3DTree(
   const texs = new Set<THREE.Texture>();
 
   root.traverse((obj) => {
-    if (obj instanceof three.Mesh) {
+    if (obj instanceof three.Mesh || obj instanceof three.Points) {
+      if (obj instanceof three.InstancedMesh) obj.dispose();
       geos.add(obj.geometry);
       const list = Array.isArray(obj.material) ? obj.material : [obj.material];
       for (const m of list) {
         mats.add(m);
         if ("map" in m && m.map instanceof three.Texture) texs.add(m.map);
+        if ("bumpMap" in m && m.bumpMap instanceof three.Texture) texs.add(m.bumpMap);
         if ("emissiveMap" in m && m.emissiveMap instanceof three.Texture) {
           texs.add(m.emissiveMap);
         }

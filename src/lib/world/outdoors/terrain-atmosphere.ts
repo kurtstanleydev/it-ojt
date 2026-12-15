@@ -29,13 +29,29 @@ export function buildTerrainAtmosphere(
   isCompactDevice: boolean,
 ): TerrainAtmosphereHandles {
   // 9. Sky Dome, Sun/Moon, Fluffy Multi-Puff Clouds, Fireflies, Petals & Butterflies!
-  const skyDomeMat = new three.MeshBasicMaterial({ side: three.BackSide, fog: false });
-  const skyDome = new three.Mesh(new three.SphereGeometry(250, 18, 12), skyDomeMat);
+  const skyDomeMat = new three.MeshBasicMaterial({ side: three.BackSide, fog: false, toneMapped: false, depthWrite: false });
+  const skyDome = new three.Mesh(new three.SphereGeometry(1, 32, 20), skyDomeMat);
+  skyDome.renderOrder = -100;
   parent.add(skyDome);
 
-  const celestialOrbMat = new three.MeshBasicMaterial({ color: "#FFF7C2", fog: false });
-  const celestialOrb = new three.Mesh(new three.SphereGeometry(3.4, 14, 14), celestialOrbMat);
-  parent.add(celestialOrb);
+  // Static points stay sharp at any FOV without allocating a large star texture.
+  const starGeo = new three.BufferGeometry();
+  const stars = new Float32Array(1200 * 3);
+  for (let i = 0; i < stars.length / 3; i++) {
+    const elevation = 0.052 + ((i * 659) % 1200) * 0.00072;
+    const azimuth = i * 2.39996 + Math.sin(i * 13.7) * 0.26;
+    const radius = Math.sqrt(0.94 ** 2 - elevation ** 2);
+    stars.set([radius * Math.cos(azimuth), elevation, radius * Math.sin(azimuth)], i * 3);
+  }
+  starGeo.setAttribute("position", new three.BufferAttribute(stars, 3));
+  const starField = new three.Points(starGeo, new three.PointsMaterial({
+    sizeAttenuation: false, size: 1.2, color: "#DAE9FF", toneMapped: false, fog: false,
+  }));
+  skyDome.add(starField);
+
+  const celestialOrbMat = new three.MeshBasicMaterial({ color: "#FFF7C2", fog: false, toneMapped: false });
+  const celestialOrb = new three.Mesh(new three.SphereGeometry(0.028, 24, 16), celestialOrbMat);
+  skyDome.add(celestialOrb);
 
   const haloTex = createSoftRadialTexture(
     three,
@@ -50,21 +66,21 @@ export function buildTerrainAtmosphere(
     depthWrite: false,
     fog: false,
   });
-  const celestialHalo = new three.Mesh(new three.PlaneGeometry(24, 24), celestialHaloMat);
-  parent.add(celestialHalo);
+  const celestialHalo = new three.Mesh(new three.PlaneGeometry(0.42, 0.42), celestialHaloMat);
+  skyDome.add(celestialHalo);
 
   const cloudMat = new three.MeshLambertMaterial({ color: "#FFFFFF" });
-  const cloudBases = Array.from({ length: 8 }, (_, c) => ({
-    x: -96 + c * 28,
-    y: 22.5 + (c % 2) * 3.0,
-    z: -68 - (c % 3) * 10.0,
-    speed: 0.42 + c * 0.07,
+  // Distribute broad, flattened cumulus banks around the island.
+  const cloudBases = Array.from({ length: 14 }, (_, c) => ({
+    x: -116 + ((c * 89) % 232),
+    y: 15 + ((c * 17) % 14),
+    z: (c % 2 ? -1 : 1) * (76 + (c % 4) * 9),
+    size: 1.6 + (c % 4) * 0.45,
+    speed: 0.28 + (c % 5) * 0.06,
   }));
   const cloudPuffs: ReadonlyArray<[number, number, number]> = [
-    [-1.25, -0.05, 0.95],
-    [-0.35, 0.38, 1.38],
-    [0.65, 0.22, 1.2],
-    [1.45, -0.05, 0.92],
+    [-2.3, 0, 0.65], [-1.32, 0.16, 1.13], [-0.38, 0.58, 1.34],
+    [0.96, 0.29, 1.08], [2.12, 0.06, 0.84],
   ];
   const cloudInst = new three.InstancedMesh(
     new three.SphereGeometry(1, 10, 8),
@@ -156,9 +172,9 @@ export function buildTerrainAtmosphere(
     let idx = 0;
     for (const c of cloudBases) {
       for (const [ox, oy, r] of cloudPuffs) {
-        dummy.position.set(c.x + ox, c.y + oy, c.z);
+        dummy.position.set(c.x + ox * c.size, c.y + oy * c.size, c.z);
         dummy.rotation.set(0, 0, 0);
-        dummy.scale.setScalar(r);
+        dummy.scale.set(r * c.size * (1.1 + 0.22 * Math.sin(c.z)), r * c.size * (0.53 + oy * 0.37), r * c.size);
         dummy.updateMatrix();
         cloudInst.setMatrixAt(idx, dummy.matrix);
         idx += 1;
@@ -179,8 +195,10 @@ export function buildTerrainAtmosphere(
           : Math.min(14, ambientCount);
     fireflyInst.count = targetCount;
     petalInst.count = targetCount;
+    starGeo.setDrawRange(0, potato ? 240 : quality === "eco" ? 450 : quality === "balanced" ? 800 : 1200);
     cloudInst.visible = !potato;
-    celestialHalo.visible = !potato;
+    cloudInst.count = (quality === "high" ? 14 : quality === "balanced" ? 10 : 6) * cloudPuffs.length;
+    celestialHalo.visible = !isLowQuality(quality);
   }
 
   let lastSkyKey = "";
@@ -193,8 +211,9 @@ export function buildTerrainAtmosphere(
       skyDomeMat.needsUpdate = true;
     }
 
+    starField.visible = sky.isNight;
     celestialOrbMat.color.set(
-      sky.isNight ? "#F8FAFC" : sky.phase === "uwian" ? "#FDBA74" : "#FEF08A",
+      sky.isNight ? "#F8FAFC" : sky.phase === "uwian" ? "#FFF1BE" : "#FFFADD",
     );
     cloudMat.color.set(
       sky.isNight
@@ -205,11 +224,13 @@ export function buildTerrainAtmosphere(
             ? "#FFE8D4"
             : "#FFFFFF",
     );
-    const orbX = sky.sunPos[0] * 3.6;
-    const orbY = Math.max(24, sky.sunPos[1] * 2.1);
-    celestialOrb.position.set(orbX, orbY, -126);
-    celestialHalo.position.set(orbX, orbY, -125.4);
-    celestialHaloMat.opacity = sky.isNight ? 0.58 : sky.phase === "uwian" ? 0.88 : 0.78;
+    celestialOrb.position.set(...sky.sunPos).setLength(0.91);
+    celestialHalo.position.copy(celestialOrb.position);
+    celestialHalo.quaternion.setFromUnitVectors(
+      new three.Vector3(0, 0, 1), celestialOrb.position.clone().normalize().negate(),
+    );
+    celestialHaloMat.color.set(sky.sunColor);
+    celestialHaloMat.opacity = sky.isNight ? 0.36 : sky.phase === "uwian" ? 0.78 : 0.55;
   }
 
   function animate(
@@ -229,7 +250,7 @@ export function buildTerrainAtmosphere(
       syncClouds();
     }
 
-    fireflyInst.visible = isNight && !low;
+    fireflyInst.visible = isNight && !low && !reducedMotion;
     if (fireflyInst.visible) {
       const count = fireflyInst.count;
       for (let i = 0; i < count; i += 1) {

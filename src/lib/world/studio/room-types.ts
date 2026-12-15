@@ -36,6 +36,7 @@ export interface ThreeRoomHandles {
   clockHourHand: THREE.Object3D;
   clockMinuteHand: THREE.Object3D;
   studioLight: THREE.PointLight;
+  pendantPools: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   pendantBulbMat: THREE.MeshStandardMaterial;
   windowSpillMat: THREE.MeshBasicMaterial;
   fairyBulbMat: THREE.MeshStandardMaterial;

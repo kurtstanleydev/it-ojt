@@ -104,13 +104,18 @@ export function buildCoastalParkFeatures(
   lighthouseBeaconPivot.position.set(0, lhY + 0.68, 0);
   const lighthouseBeamMat = new three.MeshBasicMaterial({
     color: "#FEF08A",
+    vertexColors: true,
     transparent: true,
     opacity: 0,
     blending: three.AdditiveBlending,
     depthWrite: false,
     side: three.DoubleSide,
   });
-  const beamGeo = new three.ConeGeometry(1.85, 14.5, 12, 1, true);
+  const beamGeo = new three.ConeGeometry(1.85, 14.5, 12, 8, true);
+  const uv = beamGeo.getAttribute("uv");
+  const fade = new three.Float32BufferAttribute(new Float32Array(uv.count * 4), 4);
+  for (let i = 0; i < uv.count; i++) fade.setXYZW(i, 1, 1, 1, uv.getY(i) ** 1.6);
+  beamGeo.setAttribute("color", fade);
   for (const dir of [-1, 1]) {
     const beam = new three.Mesh(beamGeo, lighthouseBeamMat);
     beam.rotation.z = dir * (Math.PI / 2);

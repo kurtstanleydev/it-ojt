@@ -4,9 +4,10 @@ import {
   createSignpostPlankTexture,
 } from "@/lib/world/exteriors/exterior-textures";
 import { ROAD_LANES, TOWN_CENTER_X, WISHING_POND_POS } from "@/lib/world/layout";
+import { islandRidge } from "@/lib/world/outdoors/island-geometry";
 import { createAsphaltRoadTexture } from "@/lib/world/textures/road-sign-textures";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
-import { createCobblestoneTexture } from "@/lib/world/three-textures";
+import { createCobblestoneTexture, makeCanvasTexture } from "@/lib/world/three-textures";
 import { makeFrontSignBox } from "@/lib/world/three-utils";
 
 export interface TownPlazaHandles {
@@ -212,6 +213,10 @@ export function buildTownPlaza(
 
   // 5. Layered Distant Rolling Tropical Neighbor Islands + Misty Mountain Ridge!
   const hillSpecs: ReadonlyArray<[number, number, number, number, string]> = [
+    [-89, 151, 37, 11.6, "#488F83"],
+    [-36, 171, 37, 13.2, "#558E93"],
+    [58, 159, 48, 11.8, "#649B88"],
+    [112, 112, 28, 9.6, "#609E78"],
     [-112, -92, 32, 9.2, "#69B375"],
     [-42, -104, 38, 11.4, "#5FA86D"],
     [46, -102, 36, 10.2, "#65B072"],
@@ -223,14 +228,14 @@ export function buildTownPlaza(
     [92, -128, 46, 16.4, "#5E9892"],
   ];
   const hillInst = new three.InstancedMesh(
-    new three.SphereGeometry(1, 14, 9),
-    new three.MeshLambertMaterial({ color: "#FFFFFF" }),
+    islandRidge(three),
+    new three.MeshLambertMaterial({ vertexColors: true }),
     hillSpecs.length,
   );
   hillInst.frustumCulled = false;
   hillSpecs.forEach(([hx, hz, hr, hh, colHex], idx) => {
     dummy.position.set(hx, -1.65, hz);
-    dummy.rotation.set(0, 0, 0);
+    dummy.rotation.set(0, idx * 2.21, 0);
     dummy.scale.set(hr * 1.2, hh, hr * 0.85);
     dummy.updateMatrix();
     hillInst.setMatrixAt(idx, dummy.matrix);
@@ -264,14 +269,24 @@ export function buildTownPlaza(
     towers.length,
   );
   const skylineWinMat = new three.MeshBasicMaterial({
-    color: "#FEF08A",
+    map: makeCanvasTexture(three, 128, 384, (ctx) => {
+      for (let row = 0; row < 32; row++) {
+        for (let col = 0; col < 10; col++) {
+          const seed = (row * 31 + col * 7 + row * col * 3) % 17;
+          if (seed < 6) continue;
+          ctx.fillStyle = seed < 10 ? "#8ABCE5" : seed < 14 ? "#FFCC83" : "#FFF4C5";
+          ctx.fillRect(5 + col * 12, 4 + row * 12, 8, 7);
+        }
+      }
+    }),
+    depthWrite: false,
     transparent: true,
     opacity: 0.45,
   });
   const winInst = new three.InstancedMesh(
-    new three.BoxGeometry(1, 0.28, 0.08),
+    new three.PlaneGeometry(1, 1),
     skylineWinMat,
-    towers.length * 4,
+    towers.length,
   );
 
   const spireTowers = towers.filter((t) => t.spire);
@@ -291,7 +306,6 @@ export function buildTownPlaza(
     spireTowers.length,
   );
 
-  let wIdx = 0;
   let sIdx = 0;
   towers.forEach((t, idx) => {
     dummy.position.set(t.x, t.h * 0.5 - 2.2, t.z);
@@ -306,14 +320,10 @@ export function buildTownPlaza(
     dummy.updateMatrix();
     crownInst.setMatrixAt(idx, dummy.matrix);
 
-    for (let row = 0; row < 4; row += 1) {
-      const wy = 0.6 + row * ((t.h - 2.6) / 4);
-      dummy.position.set(t.x, wy, t.z + 1.25);
-      dummy.scale.set(t.w * 0.64, 1, 1);
-      dummy.updateMatrix();
-      winInst.setMatrixAt(wIdx, dummy.matrix);
-      wIdx += 1;
-    }
+    dummy.position.set(t.x, t.h * 0.5 - 2.2, t.z + 1.215);
+    dummy.scale.set(t.w * 0.97, t.h * 0.97, 1);
+    dummy.updateMatrix();
+    winInst.setMatrixAt(idx, dummy.matrix);
 
     if (t.spire) {
       dummy.position.set(t.x, t.h - 0.35, t.z);

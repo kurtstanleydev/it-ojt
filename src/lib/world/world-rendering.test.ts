@@ -1,0 +1,89 @@
+import * as three from "three";
+import { describe, expect, it } from "vitest";
+import { softBox } from "@/lib/world/model-geometry";
+import { islandRidge, lagoonGeometry, palmLeaf, palmTrunk } from "@/lib/world/outdoors/island-geometry";
+import { batchDeskFurniture } from "@/lib/world/studio/desk-batches";
+import { disposeObject3DTree, makeFaceBox } from "@/lib/world/three-utils";
+
+describe("island geometry", () => {
+  it("keeps rounded furniture inside its original footprint and preserves flat faces", () => {
+    const geo = softBox(three, 2.76, 0.085, 1.26, 0.041);
+    geo.computeBoundingBox();
+    const size = geo.boundingBox!.getSize(new three.Vector3());
+    expect(size.x).toBeCloseTo(2.76);
+    expect(size.y).toBeCloseTo(0.085);
+    expect(size.z).toBeCloseTo(1.26);
+    const normal = geo.getAttribute("normal");
+    expect(Array.from(normal.array).every(Number.isFinite)).toBe(true);
+    expect(Array.from(normal.array)).toContain(1);
+  });
+
+  it("keeps the lagoon and foam facing upward, outside the walkable island", () => {
+    for (const foam of [false, true]) {
+      const geo = lagoonGeometry(three, foam);
+      const positions = geo.getAttribute("position");
+      const normals = geo.getAttribute("normal");
+      for (let i = 0; i < positions.count; i++) {
+        expect(normals.getY(i)).toBeCloseTo(1);
+        expect(Math.abs(positions.getX(i)) > 82 || Math.abs(positions.getZ(i)) > 57).toBe(true);
+      }
+    }
+  });
+
+  it("generates finite surfaces with a frond pivot at the palm crown", () => {
+    for (const geo of [palmTrunk(three), palmLeaf(three), islandRidge(three)]) {
+      for (const attr of Object.values(geo.attributes)) {
+        expect(Array.from(attr.array).every(Number.isFinite)).toBe(true);
+      }
+    }
+    const leaf = palmLeaf(three).getAttribute("position");
+    expect([leaf.getX(1), leaf.getY(1), leaf.getZ(1)]).toEqual([0, 0, 0]);
+  });
+
+  it.each([0, 2, 4] as const)("retains the artwork on face %i in two draws", (face) => {
+    const sign = makeFaceBox(three, 2, 1, 0.1, new three.MeshBasicMaterial(), new three.MeshBasicMaterial(), face);
+    const geo = sign.geometry;
+    expect(geo.groups.map((g) => g.count)).toEqual([6, 30]);
+    const normals = geo.getAttribute("normal");
+    const index = geo.getIndex()!;
+    for (let i = 0; i < 6; i++) {
+      const n = new three.Vector3().fromBufferAttribute(normals, index.getX(i));
+      expect(n.getComponent(face / 2)).toEqual(1);
+    }
+  });
+});
+
+it("batches nested furniture while preserving live screen updates and clickable proxies", () => {
+  const root = new three.Group();
+  root.position.set(11, 0, 3);
+  const desk = new three.Group();
+  desk.position.set(1, 0.1, -4);
+  desk.rotation.y = Math.PI / 2;
+  root.add(desk);
+  const geo = new three.BoxGeometry();
+  const mat = new three.MeshLambertMaterial();
+  const parts = [0, 1, 2].map((i) => {
+    const mesh = new three.Mesh(geo, mat);
+    mesh.position.x = i;
+    mesh.castShadow = true;
+    desk.add(mesh);
+    return mesh;
+  });
+  const proxy = new three.Mesh(geo, new three.MeshBasicMaterial({ visible: false }));
+  desk.add(proxy);
+  const screen = parts[2]!;
+  const expected = parts[1]!.getWorldPosition(new three.Vector3());
+  batchDeskFurniture(three, root, new Set([screen]));
+  const batch = root.children.find((child) => child instanceof three.InstancedMesh)!;
+  expect(batch.count).toBe(2);
+  expect(batch.castShadow).toBe(true);
+  const local = new three.Matrix4();
+  batch.getMatrixAt(1, local);
+  expect(root.localToWorld(new three.Vector3().setFromMatrixPosition(local)).distanceTo(expected)).toBeLessThan(1e-6);
+  expect(screen.parent).toBe(desk);
+  expect(proxy.parent).toBe(desk);
+  let disposed = false;
+  batch.addEventListener("dispose", () => { disposed = true; });
+  disposeObject3DTree(three, root);
+  expect(disposed).toBe(true);
+});

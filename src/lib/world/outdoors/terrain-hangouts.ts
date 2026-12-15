@@ -1,6 +1,8 @@
 import type * as THREE from "three";
 import { isLowQuality } from "@/lib/world/graphics-profile";
 import { WISHING_POND_POS } from "@/lib/world/layout";
+import { turnedProfile } from "@/lib/world/model-geometry";
+import { createSoftRadialTexture } from "@/lib/world/three-textures";
 import { buildCampfireHangout } from "@/lib/world/outdoors/terrain-campfire";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import type { HitProxyKit } from "@/lib/world/three-utils";
@@ -40,10 +42,12 @@ export function buildTerrainHangouts(
   const pondZ = to3dZ(WISHING_POND_POS.y);
   pondGroup.position.set(pondX, 0, pondZ);
 
-  const stoneMat = new three.MeshLambertMaterial({ color: "#E5DFD5" });
-  const stoneTrimMat = new three.MeshLambertMaterial({ color: "#D6CFC4" });
-  const pondRim = new three.Mesh(new three.TorusGeometry(1.6, 0.25, 10, 28), stoneMat);
-  pondRim.rotation.x = Math.PI / 2;
+  const stoneMat = new three.MeshLambertMaterial({ color: "#D5B995" });
+  const stoneTrimMat = new three.MeshLambertMaterial({ color: "#F1DFBD" });
+  const pondRim = new three.Mesh(turnedProfile(three, [
+    [1.42, -0.2], [1.84, -0.2], [1.84, -0.09], [1.74, -0.066],
+    [1.71, 0.086], [1.785, 0.13], [1.785, 0.17], [1.42, 0.17], [1.42, -0.2],
+  ], 36), stoneMat);
   pondRim.position.y = 0.2;
   pondRim.castShadow = true;
   pondGroup.add(pondRim);
@@ -51,32 +55,51 @@ export function buildTerrainHangouts(
   pondCoping.rotation.x = Math.PI / 2;
   pondCoping.position.y = 0.36;
   pondGroup.add(pondCoping);
+  const apron = new three.Mesh(
+    new three.PlaneGeometry(5.4, 5.4),
+    new three.MeshBasicMaterial({
+      map: createSoftRadialTexture(three, "rgba(45,31,27,0.72)", "rgba(45,31,27,0)"),
+      transparent: true, depthWrite: false, toneMapped: false,
+    }),
+  );
+  apron.rotation.x = -Math.PI / 2;
+  apron.position.y = 0.038;
+  apron.renderOrder = 1;
+  pondGroup.add(apron);
 
   const pondWater = new three.Mesh(
     new three.CylinderGeometry(1.5, 1.5, 0.14, 28),
     new three.MeshStandardMaterial({
-      color: "#38BDF8",
+      color: "#109FAF",
       emissive: "#0284C7",
-      emissiveIntensity: 0.25,
+      emissiveIntensity: 0.12,
       roughness: 0.16,
       metalness: 0.14,
     }),
   );
   pondWater.position.y = 0.14;
+  pondWater.receiveShadow = true;
   pondGroup.add(pondWater);
 
-  const fBase = new three.Mesh(new three.CylinderGeometry(0.26, 0.42, 0.56, 14), stoneMat);
+  const fBase = new three.Mesh(turnedProfile(three, [
+    [0.44, -0.28], [0.44, -0.135], [0.29, -0.09], [0.19, 0.08], [0.26, 0.23], [0.43, 0.28],
+  ], 20), stoneMat);
   fBase.position.y = 0.4;
   fBase.castShadow = true;
   pondGroup.add(fBase);
-  const fLowerBowl = new three.Mesh(new three.CylinderGeometry(0.68, 0.32, 0.2, 16), stoneMat);
+  const bowl = turnedProfile(three, [
+    [0.17, -0.16], [0.42, -0.105], [0.56, -0.05], [0.62, 0.042],
+    [0.69, 0.062], [0.69, 0.12], [0.608, 0.12], [0.55, 0.044], [0, 0.044],
+  ], 24);
+  const fLowerBowl = new three.Mesh(bowl, stoneTrimMat);
   fLowerBowl.position.y = 0.72;
   fLowerBowl.castShadow = true;
   pondGroup.add(fLowerBowl);
   const fUpperStem = new three.Mesh(new three.CylinderGeometry(0.14, 0.2, 0.38, 12), stoneTrimMat);
   fUpperStem.position.y = 0.96;
   pondGroup.add(fUpperStem);
-  const fUpperBowl = new three.Mesh(new three.CylinderGeometry(0.36, 0.16, 0.14, 14), stoneMat);
+  const fUpperBowl = new three.Mesh(bowl, stoneTrimMat);
+  fUpperBowl.scale.set(0.54, 0.68, 0.54);
   fUpperBowl.position.y = 1.15;
   pondGroup.add(fUpperBowl);
   const fSpire = new three.Mesh(
@@ -85,6 +108,36 @@ export function buildTerrainHangouts(
   );
   fSpire.position.y = 1.3;
   pondGroup.add(fSpire);
+
+  // Shared curved jets leave the lip and land in the pool, clear of the central stem.
+  const jetPath = new three.QuadraticBezierCurve3(
+    new three.Vector3(0.56, 0.82, 0),
+    new three.Vector3(0.92, 1.19, 0),
+    new three.Vector3(1.18, 0.185, 0),
+  );
+  const streams = new three.InstancedMesh(
+    new three.TubeGeometry(jetPath, 10, 0.023, 5, false),
+    new three.MeshStandardMaterial({
+      color: "#8AE7F5", roughness: 0.18, transparent: true, opacity: 0.81, depthWrite: false,
+    }), 8,
+  );
+  const ripples = new three.InstancedMesh(
+    new three.RingGeometry(0.117, 0.14, 16),
+    new three.MeshBasicMaterial({ color: "#DDFBFF", transparent: true, opacity: 0.67, depthWrite: false }), 8,
+  );
+  for (let i = 0; i < 8; i++) {
+    const angle = (i % 4) * Math.PI / 2 + (i < 4 ? 0 : Math.PI / 4);
+    dummy.position.set(0, 0, 0);
+    dummy.scale.setScalar(1);
+    dummy.rotation.set(0, angle, 0);
+    dummy.updateMatrix();
+    streams.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(Math.cos(angle) * 1.18, 0.218, -Math.sin(angle) * 1.18);
+    dummy.rotation.set(-Math.PI / 2, 0, 0);
+    dummy.updateMatrix();
+    ripples.setMatrixAt(i, dummy.matrix);
+  }
+  pondGroup.add(streams, ripples);
 
   const padMat = new three.MeshLambertMaterial({ color: "#22C55E" });
   for (const [px, pz, r] of [
@@ -173,6 +226,10 @@ export function buildTerrainHangouts(
   let splashAge = 2;
 
   function setQuality(quality: WorldGraphicsQuality) {
+    apron.visible = quality !== "potato";
+    streams.visible = !isLowQuality(quality);
+    streams.count = quality === "high" ? 8 : 4;
+    ripples.visible = quality === "high";
     koiGroup.visible = !isLowQuality(quality);
     dropInst.visible = !isLowQuality(quality);
     camp.setQuality(quality);
@@ -188,7 +245,9 @@ export function buildTerrainHangouts(
     camp.animate(nowSec, isNight, quality, reducedMotion);
 
     const low = isLowQuality(quality);
+    dropInst.visible = !low && !reducedMotion;
     if (!reducedMotion) {
+      if (ripples.visible) ripples.material.opacity = 0.52 + Math.sin(nowSec * 4.6) * 0.25;
       if (!low) {
         for (let idx = 0; idx < koiFish.length; idx += 1) {
           const fish = koiFish[idx];
@@ -203,13 +262,12 @@ export function buildTerrainHangouts(
         }
       }
 
-      dropInst.visible = !low;
       if (dropInst.visible) {
         for (let d = 0; d < 8; d += 1) {
           const phase = (nowSec * 1.15 + d / 8) % 1;
           const angle = (Math.PI * 2 * d) / 8;
-          const rad = phase * 0.64;
-          const arcY = 1.18 + Math.sin(phase * Math.PI) * 0.36 - phase * 0.9;
+          const rad = 0.27 + phase * 0.36;
+          const arcY = 1.22 + Math.sin(phase * Math.PI) * 0.16 - phase * 0.42;
           dummy.position.set(Math.cos(angle) * rad, Math.max(0.22, arcY), Math.sin(angle) * rad);
           dummy.rotation.set(0, 0, 0);
           dummy.scale.setScalar(1 - phase * 0.35);

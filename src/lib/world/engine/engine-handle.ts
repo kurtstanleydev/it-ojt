@@ -465,6 +465,7 @@ export function destroyEngine(
 
   endShowcase(ctx);
   teardownInterior(ctx);
+  ctx.sunLight.shadow.dispose();
   ctx.envCache.dispose();
   ctx.vfx.dispose();
   ctx.townNpcs.dispose();

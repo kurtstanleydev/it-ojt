@@ -18,7 +18,7 @@ export interface AvatarSharedKit {
   soleGeo: THREE.CylinderGeometry;
   toeCapGeo: THREE.SphereGeometry;
   laceGeo: THREE.BoxGeometry;
-  torsoGeo: THREE.CylinderGeometry;
+  torsoGeo: THREE.LatheGeometry;
   neckGeo: THREE.CylinderGeometry;
   hemGeo: THREE.TorusGeometry;
   collarGeo: THREE.TorusGeometry;
@@ -28,7 +28,7 @@ export interface AvatarSharedKit {
   lanyardCardGeo: THREE.BoxGeometry;
   lanyardPhotoGeo: THREE.BoxGeometry;
   packGeo: THREE.BoxGeometry;
-  packTopGeo: THREE.CylinderGeometry;
+  packTopGeo: THREE.TorusGeometry;
   packPocketGeo: THREE.BoxGeometry;
   packZipGeo: THREE.BoxGeometry;
   packPinGeo: THREE.SphereGeometry;
@@ -41,7 +41,7 @@ export interface AvatarSharedKit {
   eyeGeo: THREE.SphereGeometry;
   catchlightGeo: THREE.SphereGeometry;
   subCatchGeo: THREE.SphereGeometry;
-  browGeo: THREE.BoxGeometry;
+  browGeo: THREE.CapsuleGeometry;
   smileGeo: THREE.TorusGeometry;
   openMouthGeo: THREE.SphereGeometry;
   focusMouthGeo: THREE.BoxGeometry;
@@ -72,7 +72,6 @@ export interface AvatarSharedKit {
   browMat: THREE.MeshStandardMaterial;
   catchlightMat: THREE.MeshBasicMaterial;
   blushMat: THREE.MeshStandardMaterial;
-  noseMat: THREE.MeshStandardMaterial;
   openMouthMat: THREE.MeshStandardMaterial;
   coffeeLiquidMat: THREE.MeshStandardMaterial;
   coffeeStrawMat: THREE.MeshStandardMaterial;

@@ -105,7 +105,8 @@ export function updateAvatarPose(
   if (pocketMesh) {
     pocketMesh.visible =
       rs.outfitStyle === "sweater" || rs.outfitStyle === "hoodie";
-    pocketMesh.position.z = 0.24 * buildDepth;
+    pocketMesh.position.z = 0.276 * buildDepth;
+    pocketMesh.scale.set(buildWidth, 1, buildDepth);
   }
   if (lanyardStrapMesh) {
     lanyardStrapMesh.scale.set(0.55 + buildWidth * 0.45, 1, buildDepth);
@@ -172,7 +173,7 @@ export function updateAvatarPose(
     packGroupRef.rotation.set(0, 0, 0);
   }
   if (lanyardCardGroup) {
-    lanyardCardGroup.position.z = 0.258 * buildDepth;
+    lanyardCardGroup.position.z = 0.274 * buildDepth;
     lanyardCardGroup.rotation.set(0, 0, 0);
   }
 

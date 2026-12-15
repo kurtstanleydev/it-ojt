@@ -253,6 +253,7 @@ export function startThreeOfficeEngine(
     stepAvatarsAndAmbient(ctx, dt, nowMs, nowSec, wallNowMs, isFirstPerson);
     stepCamera(ctx, dt, nowMs, isFirstPerson);
 
+    if (!ctx.activeInterior) outdoors.skyDome.position.copy(camera.position);
     ctx.renderer.render(ctx.scene, ctx.camera);
     if (!ctx.notifiedReady) {
       ctx.notifiedReady = true;

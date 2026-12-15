@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import { isPotatoQuality } from "@/lib/world/graphics-profile";
+import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import { STUDIO_OX, STUDIO_OY } from "@/lib/world/layout";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import { createBarkTexture, createSoftRadialTexture } from "@/lib/world/three-textures";
@@ -95,9 +95,22 @@ export function buildInstancedFoliage(
     [0, 2.3, -0.76, 0.95, false],
     [0, 2.22, 0.72, 0.84, false],
   ];
+  const canopy = new three.IcosahedronGeometry(1, 1);
+  const vertices = canopy.getAttribute("position");
+  const shades: number[] = [];
+  for (let i = 0; i < vertices.count; i++) {
+    const x = vertices.getX(i);
+    const y = vertices.getY(i);
+    const z = vertices.getZ(i);
+    const r = 1 + Math.sin(x * 8 + y * 5) * Math.cos(z * 7) * 0.095;
+    vertices.setXYZ(i, x * r, y * r, z * r);
+    const light = (1 + y) * 0.5;
+    shades.push(0.25 + light * 0.86, 0.4 + light * 0.68, 0.68 + light * 0.24);
+  }
+  canopy.setAttribute("color", new three.Float32BufferAttribute(shades, 3));
   const canopyInst = new three.InstancedMesh(
-    new three.SphereGeometry(1, 11, 9),
-    new three.MeshLambertMaterial({ color: "#FFFFFF" }),
+    canopy,
+    new three.MeshLambertMaterial({ vertexColors: true }),
     treeCoords.length * puffOffsets.length,
   );
   canopyInst.castShadow = true;
@@ -161,7 +174,9 @@ export function buildInstancedFoliage(
     if (col && hiCol) {
       for (const [ox, oy, oz, r, isCrown] of puffOffsets) {
         dummy.position.set(t.x + ox * t.scale, oy * t.scale, t.z + oz * t.scale);
-        dummy.scale.setScalar(r * t.scale);
+        const size = r * t.scale;
+        dummy.rotation.set(0, puffIdx * 1.8, 0);
+        dummy.scale.set(size * 1.12, size * (isCrown ? 1.04 : 0.93), size);
         dummy.updateMatrix();
         canopyInst.setMatrixAt(puffIdx, dummy.matrix);
         canopyInst.setColorAt(puffIdx, isCrown ? hiCol : col);
@@ -219,12 +234,12 @@ export function buildInstancedFoliage(
     flowerSpots.length,
   );
   const centerInst = new three.InstancedMesh(
-    new three.SphereGeometry(0.075, 7, 6),
+    new three.SphereGeometry(0.075, 6, 4),
     new three.MeshLambertMaterial({ color: "#FACC15" }),
     flowerSpots.length,
   );
   const flowerPetalInst = new three.InstancedMesh(
-    new three.SphereGeometry(0.068, 6, 5),
+    new three.IcosahedronGeometry(0.074, 0),
     new three.MeshLambertMaterial({ color: "#FFFFFF" }),
     flowerSpots.length * 5,
   );
@@ -264,6 +279,40 @@ export function buildInstancedFoliage(
   centerInst.frustumCulled = false;
   flowerPetalInst.frustumCulled = false;
   parent.add(stemInst, centerInst, flowerPetalInst);
+
+  // Low ornamental foliage along existing borders. Nothing extends into the
+  // studio entrance, bench seats, road, or marked walking routes.
+  const borders: [number, number][] = [];
+  for (const side of [-1, 1]) {
+    for (let n = -7; n <= 7; n++) borders.push([side * 5.92, 1.25 + n * 0.48]);
+    for (let n = 0; n < 16; n++) borders.push([side * (5.38 + n * 0.46), to3dZ(714)]);
+  }
+  const groundLeaves = new three.InstancedMesh(
+    new three.IcosahedronGeometry(1, 0),
+    new three.MeshLambertMaterial({ color: "#FFFFFF" }),
+    borders.length * 6,
+  );
+  const leafColor = new three.Color();
+  borders.forEach(([x, z], clump) => {
+    for (let j = 0; j < 6; j++) {
+      const angle = j * 2.4 + clump;
+      const length = 0.18 + 0.09 * Math.cos(clump * 3.4 + j * 6.7);
+      const spread = Math.sin(0.42 + j * 0.17) * length;
+      dummy.position.set(x + Math.sin(angle) * spread, length * 0.59, z + Math.cos(angle) * spread);
+      dummy.rotation.set(0.42 + j * 0.17, angle, 0, "YXZ");
+      dummy.scale.set(0.103, length, 0.068);
+      dummy.updateMatrix();
+      // Fill each layer across all beds before the next, for scalable density.
+      const index = j * borders.length + clump;
+      groundLeaves.setMatrixAt(index, dummy.matrix);
+      groundLeaves.setColorAt(index, leafColor.set(j === 0 && clump % 3 === 0
+        ? (clump % 2 ? "#F8AF50" : "#FA6D68")
+        : j % 2 ? "#258363" : "#87BB49"));
+    }
+  });
+  dummy.rotation.set(0, 0, 0, "XYZ");
+  groundLeaves.receiveShadow = true;
+  parent.add(groundLeaves);
 
   // 5b. White ACNH Garden Picket Fences + Coastal Perimeter Shrubs
   const fencePostXs = [
@@ -334,8 +383,13 @@ export function buildInstancedFoliage(
   return {
     setQuality(quality: WorldGraphicsQuality) {
       const showDecor = !isPotatoQuality(quality);
+      groundLeaves.visible = !isLowQuality(quality);
+      groundLeaves.count = (quality === "high" ? 6 : 4) * borders.length;
       branchInst.visible = showDecor;
       treeAoInst.visible = showDecor;
+      flowerPetalInst.count = quality === "high" ? fpIdx : (isLowQuality(quality) ? 14 : 26) * 5;
+      stemInst.count = flowerPetalInst.count / 5;
+      centerInst.count = stemInst.count;
       fruitInst.visible = showDecor;
       stemInst.visible = showDecor;
       centerInst.visible = showDecor;

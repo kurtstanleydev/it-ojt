@@ -149,10 +149,10 @@ export function buildThreeIslandOutdoors(
     );
     hangouts.animate(nowSec, dt, isNight, activeQuality, reducedMotion);
 
-    if (isNight) {
+    if (isNight && !reducedMotion && !isLowQuality(activeQuality)) {
       plaza.skylineBeaconMat.opacity = 0.35 + 0.65 * Math.abs(Math.sin(nowSec * 2.6));
     } else {
-      plaza.skylineBeaconMat.opacity = 0;
+      plaza.skylineBeaconMat.opacity = isNight ? 0.68 : 0;
     }
 
     if (!reducedMotion && !isLowQuality(activeQuality)) {

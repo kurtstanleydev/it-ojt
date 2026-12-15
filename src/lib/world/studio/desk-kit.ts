@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { softBox } from "@/lib/world/model-geometry";
 import { createCodeScreenTexture } from "@/lib/world/three-textures";
 import { createHitProxyKit, type HitProxyKit } from "@/lib/world/three-utils";
 import type { WorldShiftStatus } from "@/lib/world/types";
@@ -152,7 +153,7 @@ export function createDeskSharedKit(three: typeof THREE): DeskSharedKit {
     statusActiveMat: new three.MeshBasicMaterial({ color: "#22C55E" }),
     statusDoneMat: new three.MeshBasicMaterial({ color: "#38BDF8" }),
     statusOffMat: new three.MeshLambertMaterial({ color: "#64748B" }),
-    topGeo: new three.BoxGeometry(2.76, 0.085, 1.26),
+    topGeo: softBox(three, 2.76, 0.085, 1.26, 0.041),
     apronGeo: new three.BoxGeometry(2.58, 0.06, 1.08),
     privacyPanelGeo: new three.BoxGeometry(2.68, 0.38, 0.048),
     privacyClipGeo: new three.BoxGeometry(0.08, 0.09, 0.09),
@@ -168,19 +169,19 @@ export function createDeskSharedKit(three: typeof THREE): DeskSharedKit {
     starArmGeo: new three.BoxGeometry(0.56, 0.045, 0.065),
     wheelGeo: new three.CylinderGeometry(0.036, 0.036, 0.035, 8),
     seatGeo: new three.CylinderGeometry(0.36, 0.34, 0.1, 16),
-    backGeo: new three.BoxGeometry(0.62, 0.56, 0.1),
-    headrestGeo: new three.BoxGeometry(0.4, 0.17, 0.09),
-    lumbarGeo: new three.BoxGeometry(0.54, 0.16, 0.12),
+    backGeo: softBox(three, 0.62, 0.56, 0.1, 0.041),
+    headrestGeo: softBox(three, 0.4, 0.17, 0.09, 0.041),
+    lumbarGeo: softBox(three, 0.54, 0.16, 0.12, 0.041),
     chairArmPostGeo: new three.BoxGeometry(0.055, 0.18, 0.055),
     chairArmPadGeo: new three.BoxGeometry(0.085, 0.04, 0.38),
     lapBaseGeo: new three.BoxGeometry(0.76, 0.035, 0.52),
-    lapLidGeo: new three.BoxGeometry(0.76, 0.48, 0.032),
+    lapLidGeo: softBox(three, 0.76, 0.48, 0.032, 0.041),
     lapScrGeo: new three.PlaneGeometry(0.68, 0.4),
     standBaseGeo: new three.CylinderGeometry(0.22, 0.25, 0.03, 12),
     standNeckGeo: new three.CylinderGeometry(0.04, 0.05, 0.34, 8),
-    mon1Geo: new three.BoxGeometry(1.22, 0.68, 0.055),
+    mon1Geo: softBox(three, 1.22, 0.68, 0.055, 0.041),
     scr1Geo: new three.PlaneGeometry(1.12, 0.6),
-    mon2Geo: new three.BoxGeometry(1.06, 0.64, 0.052),
+    mon2Geo: softBox(three, 1.06, 0.64, 0.052, 0.041),
     scr2Geo: new three.PlaneGeometry(0.98, 0.56),
     uwCenterGeo: new three.BoxGeometry(0.86, 0.62, 0.052),
     uwCenterScrGeo: new three.PlaneGeometry(0.8, 0.55),
