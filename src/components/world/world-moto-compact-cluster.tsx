@@ -18,6 +18,7 @@ const BIKE_SHORT_NAMES: Record<NonNullable<WorldVehicleHudState["modelId"]>, str
   click160: "CLICK 160",
   nmax: "NMAX TURBO",
   sportsbike: "YZF-R15M",
+  tricycle: "OJT-TODA 125",
 };
 
 /**

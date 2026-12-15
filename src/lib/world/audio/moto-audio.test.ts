@@ -25,15 +25,17 @@ const ALL_MODELS: readonly MotorcycleModelId[] = [
   "aerox",
   "nmax",
   "sportsbike",
+  "tricycle",
 ];
 
 describe("Realistic Motorcycle Drivetrain & Acoustic DSP", () => {
-  it("maps accurate starter hardware across all 5 Philippine motorcycles (ACG, SMG, Geared)", () => {
+  it("maps accurate starter hardware across all Philippine motorcycles & TODA tricycle (ACG, SMG, Geared)", () => {
     expect(MOTO_DRIVETRAIN_SPECS.pcx.starterType).toBe("acg");
     expect(MOTO_DRIVETRAIN_SPECS.click160.starterType).toBe("acg");
     expect(MOTO_DRIVETRAIN_SPECS.aerox.starterType).toBe("smg");
     expect(MOTO_DRIVETRAIN_SPECS.nmax.starterType).toBe("smg");
     expect(MOTO_DRIVETRAIN_SPECS.sportsbike.starterType).toBe("geared");
+    expect(MOTO_DRIVETRAIN_SPECS.tricycle.starterType).toBe("geared");
   });
 
   it("models CVT variator stall plateau and centrifugal clutch decouple on coast-down", () => {

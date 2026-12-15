@@ -4,6 +4,13 @@ import type {
   WorldMemberSnapshot,
 } from "@/lib/world/types";
 import {
+  FISHBALL_CART_POS,
+  PISO_WIFI_POS,
+  SARI_SARI_POS,
+  SORBETES_CART_POS,
+  TAHO_CART_POS,
+} from "@/lib/world/outdoors/filipino-acnh-anchors";
+import {
   BASKETBALL_COURT_POS,
   CAMPFIRE_POS,
   CAMPFIRE_UNSEAT,
@@ -194,6 +201,42 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
     shortHint: "Step Inside Cafe",
     rect: { x: SHOP_CENTERS.starsbak.x - 166, y: SHOP_CENTERS.starsbak.y - 132, w: 332, h: 263 },
     interactPoint: { x: SHOP_CENTERS.starsbak.x, y: SHOP_CENTERS.starsbak.y + 166 },
+  },
+  // Authentic Philippine Street Vendors & Neighborhood Tambayan (1-tap lightweight interactions!)
+  {
+    id: "sari-sari",
+    label: "Aling Nena's Sari-Sari",
+    shortHint: "Pabili ng Softdrinks & Merienda",
+    rect: { x: SARI_SARI_POS.x - 76, y: SARI_SARI_POS.y - 58, w: 164, h: 120 },
+    interactPoint: { x: SARI_SARI_POS.x, y: SARI_SARI_POS.y + 84 },
+  },
+  {
+    id: "piso-wifi",
+    label: "OJT Piso WiFi 5G",
+    shortHint: "Insert ₱5 Coin · 1 Hr Browse",
+    rect: { x: PISO_WIFI_POS.x - 66, y: PISO_WIFI_POS.y - 52, w: 132, h: 106 },
+    interactPoint: { x: PISO_WIFI_POS.x, y: PISO_WIFI_POS.y + 78 },
+  },
+  {
+    id: "fishball-cart",
+    label: "Fishball & Kwek-Kwek Cart",
+    shortHint: "Tusok-Tusok · Sweet & Spicy",
+    rect: { x: FISHBALL_CART_POS.x - 36, y: FISHBALL_CART_POS.y - 26, w: 72, h: 52 },
+    interactPoint: { x: FISHBALL_CART_POS.x, y: FISHBALL_CART_POS.y + 46 },
+  },
+  {
+    id: "taho-cart",
+    label: "Manong's Taho",
+    shortHint: "Mainit · Extra Arnibal & Sago",
+    rect: { x: TAHO_CART_POS.x - 30, y: TAHO_CART_POS.y - 18, w: 60, h: 36 },
+    interactPoint: { x: TAHO_CART_POS.x, y: TAHO_CART_POS.y + 38 },
+  },
+  {
+    id: "sorbetes-cart",
+    label: "Sorbetes Cart",
+    shortHint: "Cheese · Ube · Mango Cone",
+    rect: { x: SORBETES_CART_POS.x - 36, y: SORBETES_CART_POS.y - 26, w: 72, h: 52 },
+    interactPoint: { x: SORBETES_CART_POS.x, y: SORBETES_CART_POS.y + 46 },
   },
 ];
 

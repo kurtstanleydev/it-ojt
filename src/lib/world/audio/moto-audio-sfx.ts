@@ -282,24 +282,30 @@ export function playMotoHornSfx(model: MotorcycleModelId): void {
   const ctx = ensureMotoAudioCtx();
   if (!ctx) return;
   const now = ctx.currentTime;
-  const freqs = model === "sportsbike" ? [415, 520] : [435];
-  for (const f of freqs) {
-    const osc = ctx.createOscillator();
-    const bp = ctx.createBiquadFilter();
-    const g = ctx.createGain();
-    osc.type = "sawtooth";
-    osc.frequency.setValueAtTime(f, now);
-    bp.type = "bandpass";
-    bp.frequency.value = f * 2.2;
-    bp.Q.value = 1.6;
-    g.gain.setValueAtTime(0.048, now);
-    g.gain.setValueAtTime(0.048, now + 0.16);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
-    osc.connect(bp);
-    bp.connect(g);
-    g.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.23);
+  const isTrike = model === "tricycle";
+  const freqs = model === "sportsbike" ? [415, 520] : isTrike ? [490, 620] : [435];
+  const bursts = isTrike ? [0, 0.16] : [0];
+  for (const offset of bursts) {
+    const t0 = now + offset;
+    const dur = isTrike ? 0.11 : 0.22;
+    for (const f of freqs) {
+      const osc = ctx.createOscillator();
+      const bp = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(f, t0);
+      bp.type = "bandpass";
+      bp.frequency.value = f * 2.2;
+      bp.Q.value = 1.6;
+      g.gain.setValueAtTime(0.048, t0);
+      g.gain.setValueAtTime(0.048, t0 + dur * 0.72);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(bp);
+      bp.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.01);
+    }
   }
 }
 

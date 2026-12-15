@@ -1,5 +1,10 @@
 import type * as THREE from "three";
 import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
+import type { DistrictMaterials } from "@/lib/world/outdoors/district-shared";
+import {
+  buildPhilippineJeepneyRig,
+  type JeepneyLiveryId,
+} from "@/lib/world/outdoors/jeepney-builder";
 import {
   sampleRoadLoop,
   type PrecomputedRoadLoop,
@@ -8,6 +13,7 @@ import {
 import {
   buildMotorcycleMesh,
   createKamoteMotorcycleSpec,
+  createShowcaseMotorcycleSpec,
   generateRandomMotorcycleFleet,
   type BuiltMotorcycle,
 } from "@/lib/world/outdoors/street-motorcycles";
@@ -27,6 +33,9 @@ export interface RoamingJeepRig {
   readonly wheels: readonly THREE.Group[];
   readonly headlightMat: THREE.MeshStandardMaterial;
   readonly taillightMat: THREE.MeshStandardMaterial;
+  readonly getLiveryId?: () => JeepneyLiveryId;
+  readonly getLiveryLabel?: () => string;
+  readonly applyLivery?: (id: JeepneyLiveryId) => void;
 }
 
 export interface JeepneyLiveState {
@@ -40,6 +49,15 @@ export interface JeepneyLiveState {
   readonly destinationId: WorldZoneId | "cruise" | null;
   readonly destinationLabel: string | null;
   readonly distanceRemainingM: number;
+  readonly liveryLabel: string;
+}
+
+export interface ExtraRoamingJeepAgent {
+  readonly rig: RoamingJeepRig;
+  readonly loopIdx: 1 | 3 | 4;
+  distance: number;
+  readonly cruiseSpeed: number;
+  readonly balancedOnly: boolean;
 }
 
 export interface RoamingMotoAgent {
@@ -83,41 +101,50 @@ export function buildRoamingMotoFleet(
     lawfulSpecs[5]!,
     lawfulSpecs[6]!,
     createKamoteMotorcycleSpec(2),
+    { ...createShowcaseMotorcycleSpec("tricycle", 0), plateCode: "TODA 12" },
+    { ...createShowcaseMotorcycleSpec("tricycle", 2), plateCode: "TODA 24" },
   ];
-  const roamingLoopAssign: readonly (0 | 1 | 2 | 3 | 4)[] = [0, 0, 1, 1, 1, 2, 2, 3, 4, 3];
+  const roamingLoopAssign: readonly (0 | 1 | 2 | 3 | 4)[] = [0, 0, 1, 1, 1, 2, 2, 3, 4, 3, 2, 1];
 
   return allSpecs.map((spec, idx) => {
     const isKamote = spec.rider === "kamote";
+    const isTrike = spec.model === "tricycle";
     const rig = buildMotorcycleMesh(three, spec, true, anisotropy);
-    const highOnly = !isKamote && (idx === 5 || idx === 6);
+    const highOnly = isTrike || (!isKamote && (idx === 5 || idx === 6));
     (highOnly ? balancedGroup : parent).add(rig.group);
     const loopIdx = roamingLoopAssign[idx]!;
     const lp = loops[loopIdx]!;
     const isExpress = loopIdx >= 3;
-    const speed = isExpress
-      ? isKamote
-        ? 13.5
-        : spec.model === "sportsbike"
-          ? 12.2
-          : 9.8
+    const speed = isTrike
+      ? 4.6
+      : isExpress
+        ? isKamote
+          ? 13.5
+          : spec.model === "sportsbike"
+            ? 12.2
+            : 9.8
+        : isKamote
+          ? 8.4
+          : spec.model === "sportsbike"
+            ? 7.3
+            : 5.6 + (idx % 3) * 0.42;
+    const riderName = isTrike
+      ? idx === 10
+        ? "TODA #12"
+        : "TODA #24"
       : isKamote
-        ? 8.4
-        : spec.model === "sportsbike"
-          ? 7.3
-          : 5.6 + (idx % 3) * 0.42;
-    const riderName = isKamote
-      ? idx === 1
-        ? "Kamote Boy"
-        : idx === 4
-          ? "Kamote Jun"
-          : "Kamote Express"
-      : spec.rider === "move-it"
-        ? "Move It Rider"
-        : spec.rider === "joyride"
-          ? "JoyRide Rider"
-          : spec.rider === "angkas"
-            ? "Angkas Rider"
-            : "Biker";
+        ? idx === 1
+          ? "Kamote Boy"
+          : idx === 4
+            ? "Kamote Jun"
+            : "Kamote Express"
+        : spec.rider === "move-it"
+          ? "Move It Rider"
+          : spec.rider === "joyride"
+            ? "JoyRide Rider"
+            : spec.rider === "angkas"
+              ? "Angkas Rider"
+              : "Biker";
     return {
       id: `traffic-moto-${idx}`,
       riderName,
@@ -163,9 +190,12 @@ export function syncRoamingMotoPose(
   m.rig.group.rotation.y = sample.yaw;
   m.rig.taillightMat.emissiveIntensity = braking ? 2.5 : baseTailIntensity;
   const moving = speed > 0.25;
+  const isTrike = m.rig.spec.model === "tricycle";
   const weaveLean = m.isKamote && moving ? Math.cos(nowSec * 3.1 + m.distance * 0.22) * 0.18 : 0;
   const targetLean = moving
-    ? Math.max(-0.34, Math.min(0.34, -sample.turnRate * 0.18 + weaveLean))
+    ? isTrike
+      ? Math.max(-0.04, Math.min(0.04, -sample.turnRate * 0.03))
+      : Math.max(-0.34, Math.min(0.34, -sample.turnRate * 0.18 + weaveLean))
     : 0;
   m.rig.bodyPivot.rotation.z += (targetLean - m.rig.bodyPivot.rotation.z) * Math.min(1, dt * 8);
   if (moving) {
@@ -186,5 +216,85 @@ export function syncRoamingMotoVisibility(
   for (let i = 0; i < motos.length; i += 1) {
     const m = motos[i]!;
     m.rig.group.visible = !potato && !(m.highOnly && low);
+  }
+}
+
+/** Spawns 3 extra iconic PH multi-skin Jeepneys cruising CW Boulevard & Outer Expressways! */
+export function buildExtraRoamingJeepneys(
+  three: typeof THREE,
+  parent: THREE.Object3D,
+  balancedGroup: THREE.Group,
+  mats: DistrictMaterials,
+  loops: readonly PrecomputedRoadLoop[],
+  anisotropy: number,
+): ExtraRoamingJeepAgent[] {
+  const configs: ReadonlyArray<{
+    livery: JeepneyLiveryId;
+    loopIdx: 1 | 3 | 4;
+    frac: number;
+    speed: number;
+    balancedOnly: boolean;
+  }> = [
+    { livery: "patok-chrome", loopIdx: 1, frac: 0.36, speed: 6.4, balancedOnly: false },
+    { livery: "sarao-classic", loopIdx: 3, frac: 0.18, speed: 8.6, balancedOnly: true },
+    { livery: "fiesta-gold", loopIdx: 4, frac: 0.64, speed: 8.2, balancedOnly: true },
+  ];
+  return configs.map((cfg) => {
+    const rig = buildPhilippineJeepneyRig(three, mats, cfg.livery, anisotropy, false);
+    (cfg.balancedOnly ? balancedGroup : parent).add(rig.group);
+    const lp = loops[cfg.loopIdx]!;
+    return {
+      rig,
+      loopIdx: cfg.loopIdx,
+      distance: cfg.frac * lp.totalLength,
+      cruiseSpeed: cfg.speed,
+      balancedOnly: cfg.balancedOnly,
+    };
+  });
+}
+
+export function syncExtraJeepneysVisibility(
+  jeeps: readonly ExtraRoamingJeepAgent[],
+  quality: WorldGraphicsQuality,
+): void {
+  const potato = isPotatoQuality(quality);
+  const low = isLowQuality(quality);
+  for (let i = 0; i < jeeps.length; i += 1) {
+    const j = jeeps[i]!;
+    j.rig.group.visible = !potato && !(j.balancedOnly && low);
+  }
+}
+
+export function applyExtraJeepneysSky(
+  jeeps: readonly ExtraRoamingJeepAgent[],
+  headIntensity: number,
+  tailIntensity: number,
+): void {
+  for (let i = 0; i < jeeps.length; i += 1) {
+    const j = jeeps[i]!;
+    j.rig.headlightMat.emissiveIntensity = headIntensity;
+    j.rig.taillightMat.emissiveIntensity = tailIntensity;
+  }
+}
+
+export function stepExtraRoamingJeepneys(
+  jeeps: readonly ExtraRoamingJeepAgent[],
+  loops: readonly PrecomputedRoadLoop[],
+  sample: RoadSample,
+  nowSec: number,
+  dt: number,
+  low: boolean,
+): void {
+  for (let i = 0; i < jeeps.length; i += 1) {
+    const j = jeeps[i]!;
+    if (j.balancedOnly && low) continue;
+    const lp = loops[j.loopIdx]!;
+    j.distance = (j.distance + dt * j.cruiseSpeed) % lp.totalLength;
+    sampleRoadLoop(lp, j.distance, sample);
+    j.rig.group.position.set(sample.x, 0, sample.z);
+    j.rig.group.rotation.y = sample.yaw;
+    j.rig.bodyPivot.position.y = Math.abs(Math.sin(nowSec * 13 + i * 2.1)) * 0.016;
+    const spin = dt * j.cruiseSpeed * 2.8;
+    for (let w = 0; w < j.rig.wheels.length; w += 1) j.rig.wheels[w]!.rotation.z += spin;
   }
 }

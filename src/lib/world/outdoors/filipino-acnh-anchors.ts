@@ -1,14 +1,5 @@
 import { aabbFromCenter, circleHitbox, type WorldHitbox } from "@/lib/world/hitboxes";
-
-export interface BahayKuboSpec {
-  readonly id: string;
-  readonly name: string;
-  readonly x: number;
-  readonly y: number;
-  readonly rotY: number;
-  readonly trimColor: string;
-  readonly flowerColor: string;
-}
+import { PH_STREET_SIGN_SPECS } from "@/lib/world/outdoors/ph-urban-road-props";
 
 export interface TropicalBlossomTreeSpec {
   readonly x: number;
@@ -33,12 +24,13 @@ export interface BanderitaSpanSpec {
 }
 
 /**
- * Single source of truth for Philippine Animal Crossing Barangay landmarks:
- * - Barangay Welcome Archway framing the Studio-to-Plaza north promenade
- * - 4 cozy Bahay Kubo nipa cottages tucked in open green lawns
- * - Sorbetes ("Dirty Ice Cream") & Halo-Halo cart + Bamboo Papag rest nook by Campfire Meadow
- * - Fiesta Banderitas spans, Golden Narra / Pink Banaba / Mango trees & Banana (Saging) clusters
- * Shared 1:1 by `filipino-acnh-village.ts` (3D meshes) and `layout-colliders.ts` (hitboxes).
+ * Single source of truth for Philippine Urban Streetscape & Barangay landmarks:
+ * - Modern Painted Concrete PH Barangay Welcome Archway framing Studio-to-Plaza promenade
+ * - Aling Nena's Sari-Sari Store (East lawn), Piso WiFi / Tambayan (West lawn)
+ * - Fishball/Kwek-Kwek Cart, Sorbetes Cart & Manong's Taho Vendor Station
+ * - Bayside Concrete Waiting Shed & Coastal Monoblock Tambayan
+ * - Fiesta Banderitas spans, Golden Narra / Pink Banaba / Mango trees & Banana clusters
+ * Shared 1:1 by `filipino-acnh-village.ts`, `ph-street-vendors.ts`, and `layout-colliders.ts`.
  */
 export const BARANGAY_ARCH_POS = {
   y: 774,
@@ -47,52 +39,19 @@ export const BARANGAY_ARCH_POS = {
   centerX: 1600,
 } as const;
 
-export const BAHAY_KUBO_SPECS: readonly BahayKuboSpec[] = [
-  {
-    id: "kubo-west-garden",
-    name: "Kubo ni Juan",
-    x: 492,
-    y: 560,
-    rotY: 0,
-    trimColor: "#D97706",
-    flowerColor: "#F43F5E",
-  },
-  {
-    id: "kubo-east-garden",
-    name: "Kubo ni Maria",
-    x: 2624,
-    y: 416,
-    rotY: 0,
-    trimColor: "#0D9488",
-    flowerColor: "#EC4899",
-  },
-  {
-    id: "kubo-sw-bay",
-    name: "Kubo sa Baybayin",
-    x: 1050,
-    y: 3190,
-    rotY: Math.PI,
-    trimColor: "#EA580C",
-    flowerColor: "#FACC15",
-  },
-  {
-    id: "kubo-se-bay",
-    name: "Kubo sa Dalampasigan",
-    x: 2150,
-    y: 3190,
-    rotY: Math.PI,
-    trimColor: "#2563EB",
-    flowerColor: "#FB7185",
-  },
-];
+export const PISO_WIFI_POS = { x: 492, y: 560 } as const;
+export const SARI_SARI_POS = { x: 2624, y: 416 } as const;
+export const BAYSIDE_SHED_POS = { x: 1050, y: 3190 } as const;
+export const BAYSIDE_TAMBAYAN_POS = { x: 2150, y: 3190 } as const;
 
 export const SORBETES_CART_POS = { x: 1418, y: 2040 } as const;
-export const BAMBOO_PAPAG_POS = { x: 1782, y: 2040 } as const;
+export const FISHBALL_CART_POS = { x: 1782, y: 2040 } as const;
+export const TAHO_CART_POS = { x: 1316, y: 1356 } as const;
 
 export const PHILIPPINE_BLOSSOM_TREES: readonly TropicalBlossomTreeSpec[] = [
   // Flanking Studio north & garden lawns
   { x: 356, y: 690, scale: 1.02, kind: "narra" },
-  { x: 2510, y: 640, scale: 0.98, kind: "banaba" },
+  { x: 2435, y: 685, scale: 0.94, kind: "banaba" },
   { x: 1035, y: 760, scale: 0.94, kind: "mango" },
   { x: 2165, y: 760, scale: 0.94, kind: "narra" },
   // Flanking Campfire & Plaza south corners (clear of flower beds & paths!)
@@ -122,48 +81,55 @@ export const BANANA_PLANT_CLUSTERS: readonly BananaClusterSpec[] = [
 
 /** High-clearance fiesta banderita pole coordinates (shared 1:1 with colliders). */
 export const FIESTA_POLE_COORDS: ReadonlyArray<{ readonly x: number; readonly y: number }> = [
-  // Grand Wishing Plaza west & east perimeter fiesta poles
   { x: 1378, y: 1272 },
   { x: 1378, y: 1772 },
   { x: 1822, y: 1272 },
   { x: 1822, y: 1772 },
-  // Studio front garden west & east outer fiesta poles (connecting to Barangay Arch!)
   { x: 1126, y: 774 },
   { x: 2074, y: 774 },
 ];
 
 export const FIESTA_BANDERITA_SPANS: readonly BanderitaSpanSpec[] = [
-  // Grand Wishing Plaza framing spans (high along perimeter edges, clear of fountain center!)
   { ax: 1378, ay: 1272, bx: 1822, by: 1272, sag: 0.42, flags: 15 },
   { ax: 1378, ay: 1772, bx: 1822, by: 1772, sag: 0.42, flags: 15 },
   { ax: 1378, ay: 1272, bx: 1378, by: 1772, sag: 0.48, flags: 17 },
   { ax: 1822, ay: 1272, bx: 1822, by: 1772, sag: 0.48, flags: 17 },
-  // Studio Garden festive bunting flanking the Barangay Welcome Arch
   { ax: 1126, ay: 774, bx: 1456, by: 774, sag: 0.36, flags: 12 },
   { ax: 1744, ay: 774, bx: 2074, by: 774, sag: 0.36, flags: 12 },
 ];
 
-/** Exact 1:1 outdoor collision hitboxes for all Philippine Animal Crossing landmarks. */
+/** Blue 55-gallon Barangay Trash Drums placed along downtown boulevard sidewalks (1:1 collider matched). */
+export const BARANGAY_TRASH_DRUMS: ReadonlyArray<{ readonly x: number; readonly y: number }> = [
+  { x: 1204, y: 886 },
+  { x: 1996, y: 886 },
+  { x: 1330, y: 1212 },
+  { x: 1870, y: 1212 },
+  { x: 1240, y: 2350 },
+  { x: 1960, y: 2350 },
+];
+
+/** Exact 1:1 outdoor collision hitboxes for all Philippine urban streetscape & barangay landmarks. */
 export function buildFilipinoAcnhHitboxes(): WorldHitbox[] {
-  const boxes: WorldHitbox[] = [
-    // Barangay Welcome Archway side stone/bamboo pillars + flanking hibiscus pots (center 1490..1710 stays 100% open!)
-    circleHitbox(BARANGAY_ARCH_POS.leftX, BARANGAY_ARCH_POS.y, 14),
-    circleHitbox(BARANGAY_ARCH_POS.leftX - 18, BARANGAY_ARCH_POS.y, 10),
-    circleHitbox(BARANGAY_ARCH_POS.rightX, BARANGAY_ARCH_POS.y, 14),
-    circleHitbox(BARANGAY_ARCH_POS.rightX + 18, BARANGAY_ARCH_POS.y, 10),
-    // Sorbetes ("Dirty Ice Cream") Cart & Bamboo Papag Nook beside Campfire Meadow
+  return [
+    // Modern Concrete Barangay Welcome Arch pillars (center 1490..1710 stays 100% open!)
+    circleHitbox(BARANGAY_ARCH_POS.leftX, BARANGAY_ARCH_POS.y, 16),
+    circleHitbox(BARANGAY_ARCH_POS.rightX, BARANGAY_ARCH_POS.y, 16),
+    // Aling Nena's Sari-Sari Store & Piso WiFi / Tambayan (replacing North Bahay Kubos)
+    aabbFromCenter(SARI_SARI_POS.x + 8, SARI_SARI_POS.y, 152, 114),
+    aabbFromCenter(PISO_WIFI_POS.x, PISO_WIFI_POS.y, 128, 102),
+    // Bayside Concrete Waiting Shed & Coastal Tambayan (replacing South Bahay Kubos)
+    aabbFromCenter(BAYSIDE_SHED_POS.x, BAYSIDE_SHED_POS.y, 138, 92),
+    aabbFromCenter(BAYSIDE_TAMBAYAN_POS.x, BAYSIDE_TAMBAYAN_POS.y, 126, 94),
+    // Street Vendors: Sorbetes Cart, Fishball/Kwek-Kwek Cart & Taho Vendor Station
     aabbFromCenter(SORBETES_CART_POS.x, SORBETES_CART_POS.y, 64, 44),
-    aabbFromCenter(BAMBOO_PAPAG_POS.x, BAMBOO_PAPAG_POS.y, 68, 52),
-    // 4 Bahay Kubo nipa cottages (1:1 matched to rendered stilts, deck & front bamboo steps)
-    ...BAHAY_KUBO_SPECS.map((k) =>
-      aabbFromCenter(k.x, k.y + (k.rotY === 0 ? 7 : -7), 136, 132),
-    ),
-    // Fiesta Banderita timber posts
+    aabbFromCenter(FISHBALL_CART_POS.x, FISHBALL_CART_POS.y, 66, 46),
+    aabbFromCenter(TAHO_CART_POS.x, TAHO_CART_POS.y, 54, 30),
+    // Blue Barangay 55-gallon Trash Drums & Authentic PH Street/Barangay Sign Poles
+    ...BARANGAY_TRASH_DRUMS.map((d) => circleHitbox(d.x, d.y, 10)),
+    ...PH_STREET_SIGN_SPECS.map((s) => circleHitbox(s.x, s.y, 6)),
+    // Fiesta Banderita posts, Blossom trees & Banana clusters
     ...FIESTA_POLE_COORDS.map((p) => circleHitbox(p.x, p.y, 6)),
-    // Philippine Narra / Banaba / Mango blossoming trees (exact trunk circles)
     ...PHILIPPINE_BLOSSOM_TREES.map((t) => circleHitbox(t.x, t.y, Math.round(14 * t.scale))),
-    // Banana (Saging) plant trunks
     ...BANANA_PLANT_CLUSTERS.map((b) => circleHitbox(b.x, b.y, 10)),
   ];
-  return boxes;
 }

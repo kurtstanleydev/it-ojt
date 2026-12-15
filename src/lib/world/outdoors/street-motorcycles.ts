@@ -2,6 +2,7 @@ import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { createSoftRadialTexture } from "@/lib/world/three-textures";
 import type * as THREE from "three";
 import { buildModelSculptedBody } from "@/lib/world/outdoors/motorcycle-profiles";
+import { buildTricycleMesh } from "@/lib/world/outdoors/street-tricycles";
 import {
   createBikeBadgeTexture,
   createKamoteMotorcycleSpec,
@@ -50,6 +51,9 @@ export function buildMotorcycleMesh(
   includeRider: boolean,
   anisotropy: number,
 ): BuiltMotorcycle {
+  if (spec.model === "tricycle") {
+    return buildTricycleMesh(three, spec, includeRider, anisotropy);
+  }
   const info = MOTORCYCLE_MODEL_SPECS[spec.model];
   const group = new three.Group();
   const bodyPivot = new three.Group();

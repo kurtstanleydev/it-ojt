@@ -77,12 +77,12 @@ export interface SteppingStoneSpec {
 }
 
 export interface FilipinoAcnhFloraHandles {
-  stoneInst: THREE.InstancedMesh;
+  stoneInst: THREE.InstancedMesh | null;
 }
 
 /**
- * Builds instanced Philippine Animal Crossing foliage & festive street dressing:
- * - Garden stepping-stone paths (1 InstancedMesh)
+ * Builds instanced Philippine tropical foliage & festive street dressing:
+ * - Optional stepping-stone paths (skipped when empty)
  * - Golden Narra, Pink Banaba & Mango Blossom Trees (2 InstancedMeshes)
  * - Tropical Banana ("Saging") plants with arching fronds (2 InstancedMeshes)
  * - Fiesta Banderitas bamboo poles + strung colorful pennant flags (2 InstancedMeshes + 1 LineSegments)
@@ -97,23 +97,26 @@ export function buildFilipinoAcnhFlora(
   stoneBaseMat: THREE.Material,
   stepStones: readonly SteppingStoneSpec[],
 ): FilipinoAcnhFloraHandles {
-  // 1. Stepping-stone garden paths
-  const stoneInst = new three.InstancedMesh(
-    new three.CylinderGeometry(1, 1.06, 0.05, 10),
-    stoneBaseMat,
-    stepStones.length,
-  );
-  stoneInst.receiveShadow = true;
-  stepStones.forEach((st, idx) => {
-    dummy.position.set(st.x, 0.024, st.z);
-    dummy.rotation.set(0, idx * 0.7, 0);
-    dummy.scale.set(st.s * 1.15, 1, st.s * 0.85);
-    dummy.updateMatrix();
-    stoneInst.setMatrixAt(idx, dummy.matrix);
-  });
-  stoneInst.instanceMatrix.needsUpdate = true;
-  stoneInst.computeBoundingSphere();
-  parent.add(stoneInst);
+  // 1. Optional stepping-stone paths
+  let stoneInst: THREE.InstancedMesh | null = null;
+  if (stepStones.length > 0) {
+    stoneInst = new three.InstancedMesh(
+      new three.CylinderGeometry(1, 1.06, 0.05, 10),
+      stoneBaseMat,
+      stepStones.length,
+    );
+    stoneInst.receiveShadow = true;
+    stepStones.forEach((st, idx) => {
+      dummy.position.set(st.x, 0.024, st.z);
+      dummy.rotation.set(0, idx * 0.7, 0);
+      dummy.scale.set(st.s * 1.15, 1, st.s * 0.85);
+      dummy.updateMatrix();
+      stoneInst!.setMatrixAt(idx, dummy.matrix);
+    });
+    stoneInst.instanceMatrix.needsUpdate = true;
+    stoneInst.computeBoundingSphere();
+    parent.add(stoneInst);
+  }
 
   // 2. Philippine Blossom Trees (Golden Narra, Pink Banaba & Lush Mango)
   const barkMat = new three.MeshLambertMaterial({ map: createBarkTexture(three, anisotropy) });

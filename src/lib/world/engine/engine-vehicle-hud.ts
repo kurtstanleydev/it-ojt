@@ -80,6 +80,7 @@ export function buildVehicleHudState(ctx: EngineContext): WorldVehicleHudState |
     jeepDestinationId: j.destinationId,
     jeepDestinationLabel: j.destinationLabel,
     jeepDistanceRemainingM: j.distanceRemainingM,
+    jeepLiveryLabel: j.liveryLabel,
   };
 }
 
@@ -88,7 +89,7 @@ const lastVehicleHudSig = new WeakMap<EngineContext, string>();
 function vehicleHudSignature(state: ReturnType<typeof buildVehicleHudState>): string {
   if (!state) return "none";
   if (state.kind === "jeepney") {
-    return `j|${state.speedKph}|${state.jeepDestinationId ?? ""}|${state.jeepDistanceRemainingM ?? 0}`;
+    return `j|${state.speedKph}|${state.jeepDestinationId ?? ""}|${state.jeepDistanceRemainingM ?? 0}|${state.jeepLiveryLabel ?? ""}`;
   }
   return `m|${state.modelId}|${state.speedKph}|${state.rpm}|${state.gear}|${state.driveMode}|${state.autoShift ? 1 : 0}|${state.rideMode ?? ""}|${state.yShiftLevel ?? 0}|${state.vvaActive ? 1 : 0}|${state.shiftLight ? 1 : 0}|${state.turnSignal ?? ""}|${state.signalBlinkOn ? 1 : 0}|${state.issStandby ? 1 : 0}|${state.tcsIntervening ? 1 : 0}|${state.isDrifting ? 1 : 0}|${state.highBeam ? 1 : 0}|${state.braking ? 1 : 0}|${state.districtName ?? ""}`;
 }
@@ -209,5 +210,13 @@ export function toggleActiveMotorcycleHighBeam(ctx: EngineContext): void {
   if (v?.kind !== "motorcycle") return;
   toggleMotoHighBeam(v.drivetrain);
   playWorldChime(v.drivetrain.highBeam ? 860 : 620);
+  emitVehicleHudState(ctx, true);
+}
+
+export function cycleActiveJeepneyLivery(ctx: EngineContext): void {
+  const next = ctx.outdoors.cycleJeepneyLivery();
+  ctx.selfAvatar.chatText = `Bagong jeep skin: ${next.liveryLabel}!`;
+  ctx.selfAvatar.chatExpiresAt = Date.now() + 2600;
+  playWorldChime(780);
   emitVehicleHudState(ctx, true);
 }

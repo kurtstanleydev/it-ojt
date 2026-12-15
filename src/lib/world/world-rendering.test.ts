@@ -22,6 +22,13 @@ import { buildSevenEvelynInterior } from "@/lib/world/interiors/seven-evelyn";
 import { buildStarsbakInterior } from "@/lib/world/interiors/starsbak";
 import { buildMobyGymInterior } from "@/lib/world/interiors/moby-gym";
 import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
+import { createDistrictMaterials } from "@/lib/world/outdoors/district-shared";
+import {
+  buildPhilippineJeepneyRig,
+  JEEPNEY_LIVERIES,
+} from "@/lib/world/outdoors/jeepney-builder";
+import { createShowcaseMotorcycleSpec } from "@/lib/world/outdoors/motorcycle-specs";
+import { buildTricycleMesh } from "@/lib/world/outdoors/street-tricycles";
 import { buildTownTraffic } from "@/lib/world/outdoors/vehicle-traffic";
 import { createHitProxyKit, disposeObject3DTree, makeFaceBox } from "@/lib/world/three-utils";
 
@@ -280,27 +287,35 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
     liveMat.dispose();
   });
 
-  it("omits hidden highOnly roaming motorcycles from collision obstacles in eco and potato modes", () => {
+  it("omits hidden highOnly roaming motorcycles & TODA tricycles from collision obstacles in eco and potato modes", () => {
     stubMinimalCanvasDocument();
     const parent = new three.Group();
     const balancedGroup = new three.Group();
-    const jeepRig = {
-      group: new three.Group(),
-      bodyPivot: new three.Group(),
-      wheels: [] as three.Group[],
-      headlightMat: new three.MeshStandardMaterial(),
-      taillightMat: new three.MeshStandardMaterial(),
-    };
-    const traffic = buildTownTraffic(three, parent, balancedGroup, jeepRig, createHitProxyKit(three), 1);
+    const mats = createDistrictMaterials(three);
+    const jeepRig = buildPhilippineJeepneyRig(three, mats, "bayan-blue", 1, true);
+    parent.add(jeepRig.group);
+    const traffic = buildTownTraffic(three, parent, balancedGroup, jeepRig, mats, createHitProxyKit(three), 1);
 
     traffic.animate(1, 0.016, "high", false, 0, 0);
-    expect(traffic.getRoamingMotoObstacles().length).toBe(10);
+    expect(traffic.getRoamingMotoObstacles().length).toBe(12);
 
     traffic.animate(1.1, 0.016, "eco", false, 0, 0);
     expect(traffic.getRoamingMotoObstacles().length).toBe(8);
 
     traffic.animate(1.2, 0.016, "potato", false, 0, 0);
     expect(traffic.getRoamingMotoObstacles().length).toBe(0);
+
+    // Live Jeepney livery switcher cycles cleanly across all 4 PH skins without throwing
+    const seen = new Set<string>([traffic.getJeepneyState().liveryLabel]);
+    for (let i = 0; i < JEEPNEY_LIVERIES.length; i += 1) {
+      seen.add(traffic.cycleJeepneyLivery().liveryLabel);
+    }
+    expect(seen.size).toBe(JEEPNEY_LIVERIES.length);
+
+    // Sculpted PH TODA Tricycle builds cleanly with sidecar & synced 3rd wheel
+    const trike = buildTricycleMesh(three, createShowcaseMotorcycleSpec("tricycle", 0), true, 1);
+    expect(trike.rearWheel.children.length).toBeGreaterThanOrEqual(2);
+    disposeObject3DTree(three, trike.group);
 
     disposeObject3DTree(three, parent);
     disposeObject3DTree(three, balancedGroup);
@@ -443,12 +458,17 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
     disposeObject3DTree(three, parent);
   });
 
-  it("builds the Philippine Animal Crossing village with clear Barangay Arch promenade and valid 1:1 hitboxes", () => {
+  it("builds the Philippine Urban Streetscape with clear Concrete Barangay Arch, 5 street vendors, and valid 1:1 hitboxes", () => {
     stubMinimalCanvasDocument();
     const parent = new three.Group();
     const balancedGroup = new three.Group();
     const dummy = new three.Object3D();
-    const village = buildFilipinoAcnhVillage(three, parent, balancedGroup, dummy, 4);
+    const village = buildFilipinoAcnhVillage(three, parent, balancedGroup, dummy, createHitProxyKit(three), 4);
+
+    const vendorIds = new Set(village.interactables.map((o) => String(o.userData.interactId)));
+    expect(vendorIds).toEqual(
+      new Set(["sari-sari", "piso-wifi", "fishball-cart", "taho-cart", "sorbetes-cart"]),
+    );
 
     village.applySky(getSkyPalette("day"));
     village.applySky(getSkyPalette("night"));

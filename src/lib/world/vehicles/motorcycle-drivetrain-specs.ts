@@ -139,6 +139,28 @@ export const MOTO_DRIVETRAIN_SPECS: Record<MotorcycleModelId, MotoDrivetrainSpec
     hasAbs: true,
     defaultMode: "STREET",
   },
+  tricycle: {
+    model: "tricycle",
+    transmission: "cvt",
+    starterType: "geared",
+    displacementCc: 125,
+    maxKph: 78,
+    idleRpm: 1350,
+    engageRpm: 2400,
+    cvtStallRpm: 4600,
+    cvtOverdriveKph: 58,
+    clutchDisengageKph: 14,
+    vvaRpm: null,
+    shiftLightRpm: null,
+    redlineRpm: 8500,
+    accelKphPerSec: 21,
+    brakeKphPerSec: 58,
+    gearMaxKph: [],
+    hasIss: false,
+    hasTcs: false,
+    hasAbs: false,
+    defaultMode: "ECO",
+  },
 };
 
 export interface MotorcycleDrivetrainState {
@@ -206,6 +228,7 @@ export function createInitialMotoDrivetrain(
     click160: 5642,
     nmax: 1482,
     sportsbike: 2394,
+    tricycle: 18420,
   };
   return {
     model,

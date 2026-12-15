@@ -8,6 +8,7 @@ import {
   Flame,
   LogOut,
   MapPin,
+  Palette,
   SlidersHorizontal,
   Volume2,
 } from "lucide-react";
@@ -49,6 +50,7 @@ interface WorldVehicleHudProps extends MotoControlCallbacks {
   graphicsQuality?: WorldGraphicsQuality;
   controlSettings?: WorldControlSettings;
   onSelectJeepStop: (dest: WorldZoneId | "cruise") => void;
+  onCycleJeepLivery?: () => void;
 }
 
 function FullOemCluster({
@@ -61,7 +63,7 @@ function FullOemCluster({
   if (vehicle.modelId === "pcx") {
     return <HondaPcxCluster vehicle={vehicle} compact={compact} />;
   }
-  if (vehicle.modelId === "click160") {
+  if (vehicle.modelId === "click160" || vehicle.modelId === "tricycle") {
     return <HondaClickCluster vehicle={vehicle} compact={compact} />;
   }
   if (vehicle.modelId === "aerox") {
@@ -80,6 +82,7 @@ export function WorldVehicleHud({
   graphicsQuality = "balanced",
   controlSettings,
   onSelectJeepStop,
+  onCycleJeepLivery,
   onHonk,
   onDismount,
   onSetDriveMode,
@@ -316,6 +319,18 @@ export function WorldVehicleHud({
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
+            {onCycleJeepLivery ? (
+              <button
+                type="button"
+                onClick={onCycleJeepLivery}
+                aria-label="Change jeepney skin"
+                title={`Livery: ${vehicle.jeepLiveryLabel ?? "Bayan Blue"} (click to switch)`}
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-canvas px-2 font-mono text-[10.5px] font-medium text-foreground hover:bg-subtle"
+              >
+                <Palette className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                <span className="hidden sm:inline">{vehicle.jeepLiveryLabel ?? "Skin"}</span>
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => setJeepStopsOpen((v) => !v)}

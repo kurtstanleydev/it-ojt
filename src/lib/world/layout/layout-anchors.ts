@@ -216,10 +216,10 @@ export const ROAD_LANES = {
   eastInnerNorthX: 2465,
 } as const;
 
-// 5-Bike Showcase Moto Bay stalls inside Bayan Terminal + 2 perimeter curbside bikes
+// 5-Bike Showcase Moto Bay stalls + 2 perimeter curbside bikes + OJT-TODA Rideable Tricycle!
 export const MOTO_BAY_STALLS: ReadonlyArray<{
   readonly id: string;
-  readonly model: "pcx" | "aerox" | "click160" | "nmax" | "sportsbike";
+  readonly model: "pcx" | "aerox" | "click160" | "nmax" | "sportsbike" | "tricycle";
   readonly wx: number;
   readonly wy: number;
   readonly rotY: number;
@@ -232,6 +232,7 @@ export const MOTO_BAY_STALLS: ReadonlyArray<{
   { id: "bike-sport", model: "sportsbike", wx: 1278, wy: 2000, rotY: 0, bayLabel: "Bayan Moto Bay" },
   { id: "bike-staff-click", model: "click160", wx: 842, wy: 580, rotY: 0, bayLabel: "Staff Parking" },
   { id: "bike-sev-aerox", model: "aerox", wx: 3040, wy: 640, rotY: 0, bayLabel: "Seven Evelyn Curb" },
+  { id: "toda-trike-1", model: "tricycle", wx: 1030, wy: 2138, rotY: Math.PI / 2, bayLabel: "OJT-TODA Terminal" },
 ];
 
 export interface JeepneyRouteStop {

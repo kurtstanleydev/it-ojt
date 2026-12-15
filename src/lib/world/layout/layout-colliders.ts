@@ -148,9 +148,11 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     ...TRAFFIC_SIGNAL_COORDS.map((s) => circleHitbox(s.x, s.y, 8)),
     ...TRAFFIC_SIGN_SPECS.map((s) => circleHitbox(s.x, s.y, 6)),
     ...POSTE_COORDS.map((p) => circleHitbox(p.x, p.y, 7)),
-    // West-Center Block: Bayan Commuter Waiting Shed & Dispatch Island Board
+    // West-Center Block: Bayan Commuter Waiting Shed, Dispatch Board & OJT-TODA Reserve Bay
     aabbFromCenter(JEEPNEY_TERMINAL_POS.x, 1440, 118, 46),
     aabbFromCenter(JEEPNEY_TERMINAL_POS.x, 1660, 124, 54),
+    circleHitbox(1130, 2082, 8),
+    aabbFromCenter(1220, 2138, 92, 66),
     // East-Center Block: Full-Court 2-Hoop Basketball Arena (exact 1:1 Plinths, 4 Floodlights, Bleacher, Cooler & Ball Rack)
     aabbFromCenter(BASKETBALL_HOOP_POS.x, BASKETBALL_HOOP_POS.y - 14, 30, 42),
     aabbFromCenter(BASKETBALL_COURT_POS.x, BASKETBALL_COURT_POS.y + 292, 30, 42),

@@ -1,8 +1,9 @@
 "use client";
 
-import { Bot, Infinity as InfinityIcon, Play, RotateCcw, SlidersHorizontal, Trophy, Users, X } from "lucide-react";
+import { Bot, Infinity as InfinityIcon, Menu, Play, RotateCcw, Trophy, Users, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { MinigameMatchMenu } from "@/components/world/world-minigame-pause";
 import { MinigameTutorialButton, useMinigamePractice, WorldPracticeOverlays } from "@/components/world/world-minigame-tutorial";
 import { TttWinBanner, TttWinLineOverlay } from "@/components/world/world-win-celebration";
 import {
@@ -50,6 +51,7 @@ export function WorldTttModal({
   const uiFx = getWorldUiFxProfile(graphicsQuality);
   const practice = useMinigamePractice("ttt");
   const [phase, setPhase] = useState<"setup" | "playing">("setup");
+  const [menuOpen, setMenuOpen] = useState(false);
   const [setupVsBot, setSetupVsBot] = useState(true);
   const [setupMode, setSetupMode] = useState<TttMode>("classic");
   const [openPvpHost, setOpenPvpHost] = useState<TttState | null>(null);
@@ -236,24 +238,23 @@ export function WorldTttModal({
             </p>
           </div>
           <div className="flex items-center gap-1.5">
-            <MinigameTutorialButton
-              dark={false}
-              onClick={!game.vsBot && phase === "playing" ? () => practice.openControlsSheet("ttt") : handleStartPractice}
-              label="Practice"
-            />
-            {phase === "playing" ? (
+            {phase === "setup" ? (
+              <MinigameTutorialButton
+                dark={false}
+                onClick={handleStartPractice}
+                label="Practice"
+              />
+            ) : (
               <button
                 type="button"
-                onClick={() => {
-                  if (!game.vsBot) sendWorldEvent("playroom_ttt", { type: "leave", matchId: game.matchId, userId: currentUserId });
-                  setPhase("setup");
-                }}
-                className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-surface px-2 font-mono text-[10px] font-semibold text-muted-foreground hover:bg-subtle hover:text-foreground"
+                onClick={() => setMenuOpen(true)}
+                aria-label="Open Tic-Tac-Toe menu"
+                title="Match menu"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-subtle hover:text-foreground"
               >
-                <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
-                Mode
+                <Menu className="h-4 w-4" aria-hidden="true" />
               </button>
-            ) : null}
+            )}
             <button
               type="button"
               onClick={onClose}
@@ -264,6 +265,23 @@ export function WorldTttModal({
             </button>
           </div>
         </header>
+
+        {menuOpen && phase === "playing" ? (
+          <MinigameMatchMenu
+            title="TIC-TAC-TOE"
+            subtitle={game.mode === "infinity" ? "Infinity 3-Piece" : "Classic 3×3"}
+            uiFx={uiFx}
+            onResume={() => setMenuOpen(false)}
+            onChangeMode={() => {
+              if (!game.vsBot) sendWorldEvent("playroom_ttt", { type: "leave", matchId: game.matchId, userId: currentUserId });
+              setPhase("setup");
+            }}
+            onOpenTutorial={!game.vsBot ? () => practice.openControlsSheet("ttt") : handleStartPractice}
+            tutorialLabel={!game.vsBot ? "Rules & Controls" : "Practice & Controls"}
+            onExit={onClose}
+            exitLabel="Leave Table"
+          />
+        ) : null}
 
         <WorldPracticeOverlays
           practice={practice.practice} controlsModalId={practice.controlsModalId} uiFx={uiFx} placement="inline"

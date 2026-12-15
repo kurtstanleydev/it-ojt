@@ -6,38 +6,21 @@ import {
   type RideableBikeEntry,
 } from "@/lib/world/outdoors/rideable-bikes";
 import {
-  buildLoopSignalStopMarkers,
-  buildRoadLoopPath,
-  EXPRESS_OUTER_CCW_LOOP,
-  EXPRESS_OUTER_CW_LOOP,
-  findLoopDistanceForWorldPoint,
-  INNER_DISTRICT_CW_LOOP,
-  OUTER_RING_CCW_LOOP,
-  OUTER_RING_CW_LOOP,
-  sampleRoadLoop,
-  shouldHoldAtSignalStop,
-  TOWN_ROAD_LOOP,
-  type PrecomputedRoadLoop,
-  type RoadSample,
-  type RoadWaypoint,
-  type SignalStopMarker,
+  buildLoopSignalStopMarkers, buildRoadLoopPath, EXPRESS_OUTER_CCW_LOOP, EXPRESS_OUTER_CW_LOOP,
+  findLoopDistanceForWorldPoint, INNER_DISTRICT_CW_LOOP, OUTER_RING_CCW_LOOP, OUTER_RING_CW_LOOP,
+  sampleRoadLoop, shouldHoldAtSignalStop, TOWN_ROAD_LOOP,
+  type PrecomputedRoadLoop, type RoadSample, type RoadWaypoint, type SignalStopMarker,
 } from "@/lib/world/outdoors/road-loops";
 import {
-  AMBIENT_JEEP_CALLS,
-  AMBIENT_LAWFUL_RIDER_LINES,
-  appendActiveTrafficLabels,
-  KAMOTE_RED_LIGHT_TAUNTS,
-  triggerStreetConflict,
-  triggerTrafficHornReaction,
-  type TrafficDramaEvent,
+  AMBIENT_JEEP_CALLS, AMBIENT_LAWFUL_RIDER_LINES, appendActiveTrafficLabels, KAMOTE_RED_LIGHT_TAUNTS,
+  triggerStreetConflict, triggerTrafficHornReaction, type TrafficDramaEvent,
 } from "@/lib/world/outdoors/traffic-conflicts";
+import type { DistrictMaterials } from "@/lib/world/outdoors/district-shared";
+import { JEEPNEY_LIVERIES } from "@/lib/world/outdoors/jeepney-builder";
 import {
-  buildRoamingMotoFleet,
-  syncRoamingMotoPose,
-  syncRoamingMotoVisibility,
-  type JeepneyLiveState,
-  type RoamingJeepRig,
-  type RoamingMotoColliderSnapshot,
+  applyExtraJeepneysSky, buildExtraRoamingJeepneys, buildRoamingMotoFleet, stepExtraRoamingJeepneys,
+  syncExtraJeepneysVisibility, syncRoamingMotoPose, syncRoamingMotoVisibility,
+  type JeepneyLiveState, type RoamingJeepRig, type RoamingMotoColliderSnapshot,
 } from "@/lib/world/outdoors/traffic-fleet";
 import { playEnforcerWhistleSfx, playVehicleHornSfx } from "@/lib/world/sfx";
 import type { SkyPalette } from "@/lib/world/sky";
@@ -47,25 +30,10 @@ import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import type { WorldGraphicsQuality, WorldZoneId } from "@/lib/world/types";
 
 export {
-  buildRoadLoopPath,
-  EXPRESS_OUTER_CCW_LOOP,
-  EXPRESS_OUTER_CW_LOOP,
-  findLoopDistanceForWorldPoint,
-  INNER_DISTRICT_CW_LOOP,
-  OUTER_RING_CCW_LOOP,
-  OUTER_RING_CW_LOOP,
-  sampleRoadLoop,
-  shouldHoldAtSignalStop,
-  TOWN_ROAD_LOOP,
-  type JeepneyLiveState,
-  type PrecomputedRoadLoop,
-  type RideableBikeEntry,
-  type RoadSample,
-  type RoadWaypoint,
-  type RoamingJeepRig,
-  type RoamingMotoColliderSnapshot,
-  type SignalStopMarker,
-  type TrafficDramaEvent,
+  buildRoadLoopPath, EXPRESS_OUTER_CCW_LOOP, EXPRESS_OUTER_CW_LOOP, findLoopDistanceForWorldPoint,
+  INNER_DISTRICT_CW_LOOP, OUTER_RING_CCW_LOOP, OUTER_RING_CW_LOOP, sampleRoadLoop, shouldHoldAtSignalStop,
+  TOWN_ROAD_LOOP, type JeepneyLiveState, type PrecomputedRoadLoop, type RideableBikeEntry, type RoadSample,
+  type RoadWaypoint, type RoamingJeepRig, type RoamingMotoColliderSnapshot, type SignalStopMarker, type TrafficDramaEvent,
 };
 
 export interface TrafficHandles {
@@ -89,6 +57,7 @@ export interface TrafficHandles {
   getJeepneyState: () => JeepneyLiveState;
   boardJeepney: (dest: WorldZoneId | "cruise", summonToStopId?: WorldZoneId) => JeepneyLiveState;
   setJeepneyDestination: (dest: WorldZoneId | "cruise") => JeepneyLiveState;
+  cycleJeepneyLivery: () => JeepneyLiveState;
   alightJeepney: () => { wx: number; wy: number };
 }
 
@@ -97,6 +66,7 @@ export function buildTownTraffic(
   parent: THREE.Object3D,
   balancedGroup: THREE.Group,
   jeepRig: RoamingJeepRig,
+  mats: DistrictMaterials,
   proxyKit: HitProxyKit,
   anisotropy: number,
 ): TrafficHandles {
@@ -123,8 +93,9 @@ export function buildTownTraffic(
   let baseTailIntensity = 0.45;
   let baseHeadIntensity = 0.45;
 
-  // 1. 10 Roaming Sculpted PH Motorcycles across Downtown & Coastal Expressway!
+  // 1. Roaming Sculpted PH Motorcycles, TODA Tricycles & Extra Multi-Skin PH Jeepneys!
   const roamingMotos = buildRoamingMotoFleet(three, parent, balancedGroup, loops, anisotropy);
+  const extraJeeps = buildExtraRoamingJeepneys(three, parent, balancedGroup, mats, loops, anisotropy);
   const roamingObstacleBuf: Array<{ id: string; wx: number; wy: number; yaw: number; isKamote: boolean }> =
     roamingMotos.map((m) => ({ id: m.id, wx: 0, wy: 0, yaw: 0, isKamote: m.isKamote }));
   const roamingActiveObstacleBuf: RoamingMotoColliderSnapshot[] = [];
@@ -176,11 +147,12 @@ export function buildTownTraffic(
   };
 
   syncJeep(0, 0, 0, false);
+  stepExtraRoamingJeepneys(extraJeeps, loops, sample, 0, 0, false);
   for (const m of roamingMotos) syncRoamingMotoPose(m, loops, sample, 0, 0, 0, false, baseTailIntensity);
 
   const jeepStateScratch: { -readonly [K in keyof JeepneyLiveState]: JeepneyLiveState[K] } = {
     x3d: 0, z3d: 0, wx: 0, wy: 0, yaw: 0, moving: false,
-    carryingPlayer: false, destinationId: null, destinationLabel: null, distanceRemainingM: 0,
+    carryingPlayer: false, destinationId: null, destinationLabel: null, distanceRemainingM: 0, liveryLabel: "Bayan Blue",
   };
 
   function buildJeepState(): JeepneyLiveState {
@@ -194,6 +166,7 @@ export function buildTownTraffic(
     jeepStateScratch.destinationId = jeepDestId;
     jeepStateScratch.destinationLabel = jeepDestId === "cruise" ? "Island Ring Cruise" : (jeepDestStop?.label ?? null);
     jeepStateScratch.distanceRemainingM = Math.round(rem);
+    jeepStateScratch.liveryLabel = jeepRig.getLiveryLabel?.() ?? "Bayan Blue";
     return jeepStateScratch;
   }
 
@@ -202,6 +175,7 @@ export function buildTownTraffic(
     baseTailIntensity = sky.isNight ? 1.65 : sky.phase === "uwian" ? 0.95 : 0.4;
     jeepRig.headlightMat.emissiveIntensity = baseHeadIntensity;
     jeepRig.taillightMat.emissiveIntensity = baseTailIntensity;
+    applyExtraJeepneysSky(extraJeeps, baseHeadIntensity, baseTailIntensity);
     for (const m of roamingMotos) {
       m.rig.headlightMat.emissiveIntensity = baseHeadIntensity;
       m.rig.taillightMat.emissiveIntensity = baseTailIntensity;
@@ -223,6 +197,7 @@ export function buildTownTraffic(
     if (quality !== lastQuality) {
       lastQuality = quality;
       syncRoamingMotoVisibility(roamingMotos, quality);
+      syncExtraJeepneysVisibility(extraJeeps, quality);
     }
     if (reducedMotion && !jeepCarryingPlayer) return { arrivedStop: null, drama: null };
     const safeDt = Math.min(dt, 0.08);
@@ -289,8 +264,9 @@ export function buildTownTraffic(
     }
     syncJeep(nowSec, safeDt, jeepSpeed, mustStop || jeepSpeed < desiredJeepSpeed - 0.5);
 
-    // 2. Lawful Riders + Kamote Riders + Live Street Conflicts (paused & hidden in Potato Mode!)
+    // 2. Extra Multi-Skin Jeepneys, Lawful/Kamote Riders & TODA Tricycles (hidden on Potato!)
     if (potato) return { arrivedStop, drama };
+    stepExtraRoamingJeepneys(extraJeeps, loops, sample, nowSec, safeDt, low);
     for (let i = 0; i < roamingMotos.length; i += 1) {
       const m = roamingMotos[i]!;
       if (m.highOnly && low) continue;
@@ -463,6 +439,14 @@ export function buildTownTraffic(
         jeepDestStop = entry?.stop ?? null;
         jeepDestDist = entry?.dist ?? 0;
       }
+      return buildJeepState();
+    },
+    cycleJeepneyLivery() {
+      const curId = jeepRig.getLiveryId?.() ?? "bayan-blue";
+      const idx = JEEPNEY_LIVERIES.findIndex((l) => l.id === curId);
+      const next = JEEPNEY_LIVERIES[(idx + 1) % JEEPNEY_LIVERIES.length]!;
+      jeepRig.applyLivery?.(next.id);
+      setJeepSpeech(`Bagong pintura: ${next.label}!`, Date.now() + 2800);
       return buildJeepState();
     },
     alightJeepney() {

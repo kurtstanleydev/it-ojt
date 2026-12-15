@@ -11,6 +11,7 @@ import { broadcastCurrentMove } from "@/lib/world/engine/engine-remote-avatars";
 import { unseatOutdoorPlayer } from "@/lib/world/engine/engine-stations";
 import type { ActiveVehicleState, EngineContext } from "@/lib/world/engine/engine-types";
 import {
+  cycleActiveJeepneyLivery,
   emitVehicleHudState,
   setActiveMotorcycleDriveMode,
   shiftActiveMotorcycleGear,
@@ -39,6 +40,7 @@ import {
 import { resolveRidingMotorcycleCollisions } from "@/lib/world/vehicles/vehicle-hitboxes";
 
 export {
+  cycleActiveJeepneyLivery,
   emitVehicleHudState,
   setActiveMotorcycleDriveMode,
   shiftActiveMotorcycleGear,
@@ -72,7 +74,9 @@ export function mountMotorcycle(ctx: EngineContext, bikeId: string): boolean {
   ctx.selfAvatar.chatText =
     claimed.model === "sportsbike"
       ? "R15M started! WASD drive, SPACE drift, E/Q shift, V POV!"
-      : `Riding ${claimed.displayName}! SPACE to drift-brake, V for POV!`;
+      : claimed.model === "tricycle"
+        ? "Sakay na! OJT-TODA 125! WASD drive, H Pot-Pot horn, V POV!"
+        : `Riding ${claimed.displayName}! SPACE to drift-brake, V for POV!`;
   ctx.selfAvatar.chatExpiresAt = Date.now() + 4000;
 
   const active: ActiveVehicleState = {
@@ -200,7 +204,7 @@ export function honkActiveVehicle(ctx: EngineContext): void {
   if (!v) return;
   if (v.kind === "motorcycle") {
     playMotoHornSfx(v.model);
-    ctx.selfAvatar.chatText = "Beep beep!";
+    ctx.selfAvatar.chatText = v.model === "tricycle" ? "Pot-pot! Special trip!" : "Beep beep!";
   } else {
     playVehicleHornSfx("jeep");
     ctx.selfAvatar.chatText = "Pot-pot! Bayan Jeepney!";
@@ -433,7 +437,7 @@ export function stepActiveVehicleSim(
   rig.group.position.set(bx, 0, bz);
   rig.group.rotation.y = selfAvatar.yaw + d.driftAngle * 0.45;
   rig.frontForkPivot.rotation.y = d.steerAngle;
-  rig.bodyPivot.rotation.z = d.leanAngle;
+  rig.bodyPivot.rotation.z = v.model === "tricycle" ? d.leanAngle * 0.14 : d.leanAngle;
   rig.bodyPivot.rotation.x = -d.pitchAngle;
   rig.bodyPivot.position.y =
     !ctx.reducedMotion && Math.abs(d.speedKph) > 3

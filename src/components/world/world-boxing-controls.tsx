@@ -1,8 +1,9 @@
 "use client";
 
-import { HelpCircle, RotateCcw, Shield, SlidersHorizontal, Swords, Wind, X, Zap } from "lucide-react";
-import { useRef } from "react";
+import { Menu, RotateCcw, Shield, Swords, Wind, X, Zap } from "lucide-react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { MinigameMatchMenu } from "@/components/world/world-minigame-pause";
 import { BoxingWinShowcase } from "@/components/world/world-win-celebration";
 import type {
   BoxingSimCorner,
@@ -103,6 +104,7 @@ export function BoxingActiveHud({
 }) {
   const padRef = useRef<HTMLDivElement | null>(null);
   const padPointerRef = useRef<number | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const mine = myCorner === "red" ? snap.red : snap.blue;
   const specialReady = mine.special >= 100;
 
@@ -119,39 +121,38 @@ export function BoxingActiveHud({
       <div className="pointer-events-none absolute top-3 right-[max(0.625rem,env(safe-area-inset-right))] left-[max(0.625rem,env(safe-area-inset-left))] z-30 flex justify-center [@media(max-height:520px)]:top-1.5">
         <div className={cn("pointer-events-auto flex w-full max-w-2xl items-center gap-1.5 rounded-xl border border-white/15 px-2 py-1.5 text-white [@media(max-height:520px)]:py-1", uiFx.hudPillClass)}>
           <FighterBar corner="blue" name={snap.blue.name} hp={snap.blue.hp} special={snap.blue.special} rounds={snap.blue.roundsWon} maxRounds={snap.roundsToWin} />
-          <div className="flex shrink-0 flex-col items-center gap-1 px-1">
-            <div className="flex items-center gap-1">
-              <span className="rounded bg-amber-400/20 px-1.5 py-0.5 font-mono text-[10px] font-black text-amber-300">R{snap.round}</span>
-              <span className="w-6 text-center font-mono text-xs font-black tabular-nums">{Math.ceil(snap.roundTimeLeftSec)}</span>
-              <button type="button" onClick={onExit} aria-label="Leave boxing ring" className="inline-flex h-5 w-5 items-center justify-center rounded bg-white/10 text-white/80 hover:bg-white/20 hover:text-white">
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={onOpenSetup}
-                className="inline-flex items-center gap-1 rounded-full bg-white/12 px-2 py-0.5 font-mono text-[9px] font-bold text-white/85 hover:bg-white/20"
-              >
-                <SlidersHorizontal className="h-2.5 w-2.5" aria-hidden="true" />
-                Mode
-              </button>
-              {onOpenTutorial ? (
-                <button
-                  type="button"
-                  onClick={onOpenTutorial}
-                  title="How to play & controls"
-                  aria-label="Open boxing tutorial"
-                  className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/12 text-sky-200 hover:bg-white/20 hover:text-white"
-                >
-                  <HelpCircle className="h-3 w-3" aria-hidden="true" />
-                </button>
-              ) : null}
-            </div>
+          <div className="flex shrink-0 items-center gap-1 px-1">
+            <span className="rounded bg-amber-400/20 px-1.5 py-0.5 font-mono text-[10px] font-black text-amber-300">R{snap.round}</span>
+            <span className="w-6 text-center font-mono text-xs font-black tabular-nums">{Math.ceil(snap.roundTimeLeftSec)}</span>
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Open boxing menu"
+              title="Match menu"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/12 text-white/85 hover:bg-white/20 hover:text-white"
+            >
+              <Menu className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+            <button type="button" onClick={onExit} aria-label="Leave boxing ring" title="Leave ring (Esc)" className="inline-flex h-6 w-6 items-center justify-center rounded-full text-white/75 hover:bg-white/20 hover:text-white">
+              <X className="h-3.5 w-3.5" />
+            </button>
           </div>
           <FighterBar corner="red" name={snap.red.name} hp={snap.red.hp} special={snap.red.special} rounds={snap.red.roundsWon} maxRounds={snap.roundsToWin} />
         </div>
       </div>
+
+      {menuOpen ? (
+        <MinigameMatchMenu
+          title="BOXING BOUT"
+          subtitle={`Round ${snap.round} · ${snap.mode === "pvp" ? "Online 1v1" : "Solo vs Bot"}`}
+          uiFx={uiFx}
+          onResume={() => setMenuOpen(false)}
+          onChangeMode={onOpenSetup}
+          onOpenTutorial={onOpenTutorial}
+          onExit={onExit}
+          exitLabel="Leave Ring"
+        />
+      ) : null}
 
       {mine.combo >= 2 && snap.status === "fighting" ? (
         <div className="pointer-events-none absolute top-28 left-[max(1rem,env(safe-area-inset-left))] z-30 select-none sm:top-32 [@media(max-height:520px)]:top-16">

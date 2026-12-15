@@ -63,10 +63,10 @@ export function createMiniSignTexture(
       ctx.font = "900 26px ui-sans-serif, system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(title, 128, 40);
+      ctx.fillText(title, 128, 40, 236);
       ctx.fillStyle = "#E2E8F0";
       ctx.font = "700 15px ui-monospace, SFMono-Regular, monospace";
-      ctx.fillText(subtitle, 128, 68);
+      ctx.fillText(subtitle, 128, 68, 236);
     },
     { anisotropy },
   );

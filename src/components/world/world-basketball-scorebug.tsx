@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Flame, HelpCircle, X, Zap } from "lucide-react";
+import { Camera, Flame, Menu, X, Zap } from "lucide-react";
 import { BasketballStyleIcon } from "@/components/world/world-basketball-style-bar";
 import { KUROKO_STYLES } from "@/lib/world/basketball/kuroko-styles";
 import type { BasketballHudDisplay } from "@/lib/world/basketball/kuroko-types";
@@ -15,14 +15,14 @@ export function BasketballScorebug({
   uiFx = DEFAULT_UI_FX,
   onCycleStyle,
   onToggleCam,
-  onOpenTutorial,
+  onOpenMenu,
   onExit,
 }: {
   display: BasketballHudDisplay;
   uiFx?: WorldUiFxProfile;
   onCycleStyle: () => void;
   onToggleCam: () => void;
-  onOpenTutorial?: () => void;
+  onOpenMenu?: () => void;
   onExit: () => void;
 }) {
   const spec = KUROKO_STYLES[display.styleId];
@@ -133,16 +133,15 @@ export function BasketballScorebug({
           {display.camView === "broadcast" ? "TV" : "2K"}
         </button>
 
-        {onOpenTutorial ? (
+        {onOpenMenu ? (
           <button
             type="button"
-            onClick={onOpenTutorial}
-            title="How to play & controls"
-            aria-label="Open basketball tutorial"
-            className="inline-flex h-6 items-center gap-1 rounded-full border border-white/14 bg-white/10 px-2 font-mono text-[9.5px] font-bold text-sky-200 hover:bg-white/20 hover:text-white"
+            onClick={onOpenMenu}
+            title="Match menu"
+            aria-label="Open match menu"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-white/85 hover:bg-white/20 hover:text-white"
           >
-            <HelpCircle className="h-3 w-3" aria-hidden="true" />
-            <span className="hidden sm:inline">Guide</span>
+            <Menu className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         ) : null}
 

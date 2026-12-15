@@ -66,6 +66,73 @@ interface UseWorldActionsOptions {
   logSelf: (kind: WorldActivityEntry["kind"], text: string) => void;
 }
 
+const PH_STREET_INTERACTIONS: Partial<
+  Record<
+    WorldZoneId,
+    {
+      lines: readonly string[];
+      prop?: "hotdog" | "coke-float" | "iced-coffee" | "slurpee";
+      anim?: "present" | "sip";
+      emote?: WorldEmoteId;
+      activity: string;
+      freq: number;
+    }
+  >
+> = {
+  "fishball-cart": {
+    lines: [
+      "Manong, ₱20 fishball + kwek-kwek, sweet & spicy sauce!",
+      "Bawal double dip! Sarap ng tusok-tusok!",
+      "Kwek-kwek + kikiam muna bago mag-commit!",
+    ],
+    prop: "hotdog",
+    anim: "present",
+    activity: "grabbed street-side fishball & kwek-kwek",
+    freq: 760,
+  },
+  "sari-sari": {
+    lines: [
+      "Pabili po! Ice-cold softdrink sa plastic na may straw!",
+      "Ate Nena, isang malamig na Coke at SkyFlakes!",
+      "Merienda break sa Sari-Sari Store!",
+    ],
+    prop: "coke-float",
+    anim: "sip",
+    activity: "stopped by Aling Nena's Sari-Sari Store",
+    freq: 700,
+  },
+  "piso-wifi": {
+    lines: [
+      "Nag-hulog ng ₱5 sa Piso WiFi — 1 hour unli browse!",
+      "Connected to OJT_PISOWIFI_5G! Pause time later!",
+      "Insert coin: 15 mins Piso WiFi activated!",
+    ],
+    emote: "focus",
+    activity: "connected to OJT Piso WiFi 5G",
+    freq: 920,
+  },
+  "taho-cart": {
+    lines: [
+      "Tahooo! Extra arnibal at sago, Manong!",
+      "Mainit-init na Taho bago mag-standup!",
+    ],
+    prop: "iced-coffee",
+    anim: "sip",
+    activity: "grabbed warm morning Taho",
+    freq: 680,
+  },
+  "sorbetes-cart": {
+    lines: [
+      "Dirty ice cream! Cheese, Ube & Mango sa sugar cone!",
+      "Kuya, ₱20 Sorbetes — puno hanggang taas!",
+    ],
+    prop: "slurpee",
+    anim: "sip",
+    activity: "grabbed a cone from the Sorbetes cart",
+    freq: 820,
+  },
+};
+
 export function useWorldActions(options: UseWorldActionsOptions) {
   const {
     currentUser,
@@ -135,6 +202,26 @@ export function useWorldActions(options: UseWorldActionsOptions) {
 
   const handleInteract = useCallback(
     (target: NearbyInteractable) => {
+      if (!activeShop && target.kind === "zone") {
+        const streetHit = PH_STREET_INTERACTIONS[target.id as WorldZoneId];
+        if (streetHit) {
+          const line =
+            streetHit.lines[Math.floor(Date.now() / 1000) % streetHit.lines.length] ??
+            streetHit.lines[0]!;
+          canvasHandleRef.current?.say(line, false);
+          if (streetHit.prop && streetHit.anim) {
+            canvasHandleRef.current?.playItemShowcase(streetHit.prop, streetHit.anim);
+          } else if (streetHit.emote) {
+            canvasHandleRef.current?.emote(streetHit.emote);
+            broadcastEmote(streetHit.emote);
+          }
+          broadcastChat(line);
+          broadcastShopAction(streetHit.activity);
+          logSelf("shop", streetHit.activity);
+          playWorldChime(streetHit.freq);
+          return;
+        }
+      }
       if (!activeShop && target.kind === "zone" && target.id === "basketball-court") {
         onStartBasketball();
         playWorldChime(780);
@@ -162,9 +249,13 @@ export function useWorldActions(options: UseWorldActionsOptions) {
     },
     [
       activeShop,
+      broadcastChat,
+      broadcastEmote,
+      broadcastShopAction,
       canvasHandleRef,
       enterShopWithTransition,
       handleOpenShopCounter,
+      logSelf,
       onStartBasketball,
       setActivePanel,
     ],

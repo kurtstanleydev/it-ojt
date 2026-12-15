@@ -46,7 +46,10 @@ export function buildRideableBikes(
 ): RideableBikesHandles {
   const interactables: THREE.Object3D[] = [];
   const rideableBikes: RideableBikeEntry[] = MOTO_BAY_STALLS.map((stall, idx) => {
-    const spec = createShowcaseMotorcycleSpec(stall.model, idx >= 5 ? 1 : 0);
+    const spec = createShowcaseMotorcycleSpec(
+      stall.model,
+      stall.model === "tricycle" ? 0 : idx >= 5 ? 1 : 0,
+    );
     const rig = buildMotorcycleMesh(three, spec, false, anisotropy);
     const x3 = to3dX(stall.wx);
     const z3 = to3dZ(stall.wy);
@@ -56,16 +59,17 @@ export function buildRideableBikes(
     rig.taillightMat.emissiveIntensity = 0.16;
     parent.add(rig.group);
 
+    const isTrike = stall.model === "tricycle";
     const proxy = proxyKit.create(
       "interactKind",
       "bike",
       "interactId",
       stall.id,
-      1.35,
-      1.35,
-      2.15,
+      isTrike ? 2.25 : 1.35,
+      isTrike ? 1.75 : 1.35,
+      isTrike ? 2.35 : 2.15,
       x3,
-      0.68,
+      isTrike ? 0.88 : 0.68,
       z3,
     );
     parent.add(proxy);

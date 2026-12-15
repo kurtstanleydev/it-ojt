@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, Clock, SlidersHorizontal, Users, X } from "lucide-react";
+import { Clock, Menu, X } from "lucide-react";
 import type { CSSProperties } from "react";
 import { MinigameTutorialButton } from "@/components/world/world-minigame-tutorial";
 import { UNO_CARD_PALETTE, UnoCardBack } from "@/components/world/world-uno-card";
@@ -302,24 +302,16 @@ export function UnoTableHeader({
   elapsedSec,
   lastAction,
   status,
-  setupMode,
-  soloSeats,
-  playersCount,
-  humanCount,
   uiFx,
-  onBackToSetup,
+  onOpenMenu,
   onPractice,
   onClose,
 }: {
   elapsedSec: number;
   lastAction: string;
   status: UnoMatchState["status"];
-  setupMode: UnoSetupMode;
-  soloSeats: 2 | 3 | 4;
-  playersCount: number;
-  humanCount: number;
   uiFx: WorldUiFxProfile;
-  onBackToSetup: () => void;
+  onOpenMenu: () => void;
   onPractice: () => void;
   onClose: () => void;
 }) {
@@ -333,21 +325,19 @@ export function UnoTableHeader({
         <span className="hidden max-w-[300px] truncate rounded-full bg-black/40 px-3 py-1 font-mono text-[11px] text-emerald-100/90 sm:inline-block">{lastAction}</span>
       </div>
       <div className="flex items-center gap-1.5">
-        {status !== "lobby" ? (
+        {status === "lobby" ? (
+          <MinigameTutorialButton onClick={onPractice} label="Practice" />
+        ) : (
           <button
             type="button"
-            onClick={onBackToSetup}
-            className="inline-flex h-7 items-center gap-1 rounded-full border border-white/20 bg-black/45 px-2.5 font-mono text-[10px] font-bold text-white/90 hover:bg-white/15"
+            onClick={onOpenMenu}
+            aria-label="Open UNO table menu"
+            title="Table menu"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/45 text-white transition-colors hover:bg-white/15"
           >
-            <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
-            Setup
+            <Menu className="h-4 w-4" aria-hidden="true" />
           </button>
-        ) : null}
-        <MinigameTutorialButton onClick={onPractice} label="Practice" />
-        <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/45 px-2.5 py-1 font-mono text-[10.5px] font-bold text-emerald-100">
-          {setupMode === "online" && humanCount > 1 ? <Users className="h-3 w-3 text-emerald-300" aria-hidden="true" /> : <Bot className="h-3 w-3 text-amber-300" aria-hidden="true" />}
-          {setupMode === "online" ? `Online · ${playersCount}/4` : `Solo · ${status === "lobby" ? soloSeats : playersCount}P`}
-        </span>
+        )}
         <button type="button" onClick={onClose} aria-label="Leave UNO table" className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/45 text-white transition-colors hover:bg-red-600/80">
           <X className="h-4 w-4" aria-hidden="true" />
         </button>

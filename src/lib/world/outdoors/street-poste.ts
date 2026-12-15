@@ -1,5 +1,9 @@
 import type * as THREE from "three";
 import { POSTE_COORDS } from "@/lib/world/layout";
+import {
+  createPosteFlyerTexture,
+  type PosteFlyerKind,
+} from "@/lib/world/outdoors/ph-street-textures";
 import type { SkyPalette } from "@/lib/world/sky";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import { createSoftRadialTexture } from "@/lib/world/three-textures";
@@ -35,6 +39,7 @@ export function buildStreetPostes(
   parent: THREE.Object3D,
   balancedGroup: THREE.Group,
   dummy: THREE.Object3D,
+  anisotropy = 4,
 ): StreetPosteHandles {
   const count = POSTE_COORDS.length;
   const concreteMat = new three.MeshLambertMaterial({ color: "#9EA7B3" });
@@ -260,11 +265,93 @@ export function buildStreetPostes(
   );
   balancedGroup.add(transformerInst, napBoxInst);
 
-  // 5. Merged High-Clearance Overhead Power Utility Catenaries (1 draw call!)
+  // 4b. Authentic Philippine Poste Flyers ("POSO NEGRO", "TUBERO", "BEDSPACER", "BAWAL MAGDIKIT")
+  //     + Tangled Black Fiber/Telecom Cable Coils around NAP boxes (Balanced/High only!)
+  const flyerKinds: readonly PosteFlyerKind[] = ["poso-negro", "tubero", "bedspacer", "bawal-dikit"];
+  const flyerGeo = new three.CylinderGeometry(
+    0.162,
+    0.167,
+    0.46,
+    10,
+    1,
+    true,
+    -Math.PI * 0.42,
+    Math.PI * 0.84,
+  );
+  const flyerBuckets: Record<PosteFlyerKind, Array<{ x: number; y: number; z: number; ry: number; rz: number }>> = {
+    "poso-negro": [],
+    tubero: [],
+    bedspacer: [],
+    "bawal-dikit": [],
+  };
+  const cableCoilInst = new three.InstancedMesh(
+    new three.TorusGeometry(0.18, 0.022, 8, 16),
+    hazardBlackMat,
+    count * 2,
+  );
+  cableCoilInst.frustumCulled = false;
+  let coilIdx = 0;
+
+  POSTE_COORDS.forEach((p, idx) => {
+    const px = to3dX(p.x);
+    const pz = to3dZ(p.y);
+    const kFront = flyerKinds[idx % flyerKinds.length]!;
+    const kSide = flyerKinds[(idx + 1) % flyerKinds.length]!;
+    flyerBuckets[kFront].push({
+      x: px,
+      y: 1.72 + (idx % 3) * 0.08,
+      z: pz,
+      ry: p.armDirZ > 0 ? 0 : Math.PI,
+      rz: ((idx % 2) * 2 - 1) * 0.045,
+    });
+    flyerBuckets[kSide].push({
+      x: px,
+      y: 1.32 + ((idx + 1) % 2) * 0.09,
+      z: pz,
+      ry: (p.armDirZ > 0 ? 0.65 : Math.PI - 0.65) + (idx % 3) * 0.14,
+      rz: ((idx % 2) * -2 + 1) * 0.055,
+    });
+
+    // Tangled black fiber-optic reserve coils tucked beside the NAP box
+    for (let c = 0; c < 2; c += 1) {
+      dummy.position.set(px + (c === 0 ? 0.16 : -0.14), 3.16 + c * 0.1, pz + (c === 0 ? 0.08 : -0.06));
+      dummy.rotation.set(0.18 * (c === 0 ? 1 : -1), c * 0.85 + idx * 0.4, 0.14);
+      dummy.scale.setScalar(0.86 + c * 0.2);
+      dummy.updateMatrix();
+      cableCoilInst.setMatrixAt(coilIdx, dummy.matrix);
+      coilIdx += 1;
+    }
+  });
+  cableCoilInst.instanceMatrix.needsUpdate = true;
+  balancedGroup.add(cableCoilInst);
+
+  for (const kind of flyerKinds) {
+    const items = flyerBuckets[kind];
+    if (items.length === 0) continue;
+    const fMat = new three.MeshLambertMaterial({
+      map: createPosteFlyerTexture(three, kind, anisotropy),
+      side: three.DoubleSide,
+    });
+    const fInst = new three.InstancedMesh(flyerGeo, fMat, items.length);
+    fInst.frustumCulled = false;
+    items.forEach((it, i) => {
+      dummy.position.set(it.x, it.y, it.z);
+      dummy.rotation.set(0, it.ry, it.rz);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      fInst.setMatrixAt(i, dummy.matrix);
+    });
+    fInst.instanceMatrix.needsUpdate = true;
+    balancedGroup.add(fInst);
+  }
+
+  // 5. Merged High-Clearance Overhead Power + Sagging Black Telecom Spaghetti Catenaries (1 draw call!)
   const wirePositions: number[] = [];
   const wireLines: ReadonlyArray<{ yBase: number; zOff: number; sag: number }> = [
     { yBase: 5.04, zOff: -0.48, sag: 0.22 },
     { yBase: 5.04, zOff: 0.48, sag: 0.22 },
+    { yBase: 3.36, zOff: 0.14, sag: 0.46 },
+    { yBase: 3.16, zOff: -0.1, sag: 0.54 },
   ];
   const segments = 8;
   for (const [aIdx, bIdx] of WIRE_SPANS) {

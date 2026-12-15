@@ -1123,12 +1123,12 @@ describe("world Manila sky phases", () => {
     expect(shouldHoldAtSignalStop(18.5, 100, stopMarkers, 12.0)).toBe(true); // EW RED at t=12s -> HOLD!
     expect(shouldHoldAtSignalStop(18.5, 100, stopMarkers, 3.0)).toBe(false); // EW GREEN at t=3s -> GO!
 
-    // 4. All 5 sculpted motorcycle specs, all 7 rideable bay stalls, and all 9 Bayan Jeepney stops are valid & unobstructed
-    for (const id of ["pcx", "aerox", "click160", "nmax", "sportsbike"] as const) {
+    // 4. All 6 sculpted vehicle specs (5 bikes + TODA Tricycle), all 8 rideable stalls, and all 9 Bayan Jeepney stops are valid & unobstructed
+    for (const id of ["pcx", "aerox", "click160", "nmax", "sportsbike", "tricycle"] as const) {
       expect(MOTORCYCLE_MODEL_SPECS[id].displayName.length).toBeGreaterThan(4);
       expect(MOTORCYCLE_MODEL_SPECS[id].topSpeed).toBeGreaterThan(500);
     }
-    expect(MOTO_BAY_STALLS).toHaveLength(7);
+    expect(MOTO_BAY_STALLS).toHaveLength(8);
     for (const stall of MOTO_BAY_STALLS) {
       expect(
         grid.overlapsCircle(stall.wx, stall.wy, AVATAR_RADIUS),
@@ -1221,7 +1221,8 @@ describe("world Manila sky phases", () => {
   });
 
   it("simulates realistic motorcycle speeds, R15 6-speed manual shifter, NMAX Y-Shift, PCX ISS, and newly added prop hitboxes", () => {
-    // 1. Real-life top speed ladder & specs across all 5 Philippine motorcycles
+    // 1. Real-life top speed ladder & specs across all 5 Philippine motorcycles + TODA Tricycle
+    expect(MOTO_DRIVETRAIN_SPECS.tricycle.maxKph).toBe(78);
     expect(MOTO_DRIVETRAIN_SPECS.click160.maxKph).toBe(115);
     expect(MOTO_DRIVETRAIN_SPECS.pcx.maxKph).toBe(118);
     expect(MOTO_DRIVETRAIN_SPECS.nmax.maxKph).toBe(122);

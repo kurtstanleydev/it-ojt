@@ -47,6 +47,7 @@ export interface ThreeOutdoorsHandles {
   getJeepneyState: () => JeepneyLiveState;
   boardJeepney: (dest: WorldZoneId | "cruise", summonToStopId?: WorldZoneId) => JeepneyLiveState;
   setJeepneyDestination: (dest: WorldZoneId | "cruise") => JeepneyLiveState;
+  cycleJeepneyLivery: () => JeepneyLiveState;
   alightJeepney: () => { wx: number; wy: number };
   setMailboxUnread: (hasUnread: boolean) => void;
   setQuality: (quality: WorldGraphicsQuality) => void;
@@ -92,8 +93,9 @@ export function buildThreeIslandOutdoors(
   // 4-5b. Instanced Fruit/Leaf Trees, Flower Beds, Picket Fences & Coastal Shrubs
   const foliage = buildInstancedFoliage(three, parent, dummy, anisotropy);
 
-  // 6. Philippine Animal Crossing Barangay (Welcome Arch, Bahay Kubos, Sorbetes Cart, Papag, Fiesta Banderitas & Flora)
-  const village = buildFilipinoAcnhVillage(three, parent, balancedGroup, dummy, anisotropy);
+  // 6. Philippine Urban Streetscape (Concrete Barangay Arch, Sari-Sari Store, Piso WiFi, Street Food Carts, Trash Drums & Flora)
+  const village = buildFilipinoAcnhVillage(three, parent, balancedGroup, dummy, proxyKit, anisotropy);
+  interactables.push(...village.interactables);
 
   // 7-8. Baroque Wishing Pond Fountain (with Koi) & South Park Campfire Hangout
   const hangouts = buildTerrainHangouts(three, parent, balancedGroup, dummy, proxyKit);
@@ -202,6 +204,7 @@ export function buildThreeIslandOutdoors(
     getJeepneyState: districts.getJeepneyState,
     boardJeepney: districts.boardJeepney,
     setJeepneyDestination: districts.setJeepneyDestination,
+    cycleJeepneyLivery: districts.cycleJeepneyLivery,
     alightJeepney: districts.alightJeepney,
     setMailboxUnread: street.setMailboxUnread,
     setQuality,

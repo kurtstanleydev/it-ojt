@@ -179,6 +179,11 @@ export type WorldZoneId =
   | "basketball-court"
   | "playroom-uno"
   | "playroom-ttt"
+  | "sari-sari"
+  | "piso-wifi"
+  | "fishball-cart"
+  | "taho-cart"
+  | "sorbetes-cart"
   | WorldShopZoneId;
 
 export interface WorldMemberSnapshot {
@@ -278,7 +283,8 @@ export type WorldMotorcycleModelId =
   | "aerox"
   | "click160"
   | "nmax"
-  | "sportsbike";
+  | "sportsbike"
+  | "tricycle";
 
 export type WorldAvatarActivity =
   | "uno"
@@ -387,7 +393,7 @@ export interface WorldVehicleHudState {
   label: string;
   sublabel: string;
   speedKph: number;
-  modelId?: "pcx" | "aerox" | "click160" | "nmax" | "sportsbike";
+  modelId?: WorldMotorcycleModelId;
   rpm?: number;
   redlineRpm?: number;
   maxKph?: number;
@@ -421,6 +427,7 @@ export interface WorldVehicleHudState {
   jeepDestinationId?: WorldZoneId | "cruise" | null;
   jeepDestinationLabel?: string | null;
   jeepDistanceRemainingM?: number;
+  jeepLiveryLabel?: string;
 }
 
 export type WorldActivePanel =

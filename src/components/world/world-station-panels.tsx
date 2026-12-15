@@ -10,7 +10,9 @@ import {
 import { MOTORCYCLE_MODEL_SPECS } from "@/lib/world/outdoors/motorcycle-profiles";
 import type { WorldSoundscape, WorldZoneId } from "@/lib/world/types";
 
-const SHOWCASE_BIKES = MOTO_BAY_STALLS.slice(0, 5);
+const SHOWCASE_BIKES = MOTO_BAY_STALLS.filter(
+  (s) => s.bayLabel === "Bayan Moto Bay" || s.bayLabel === "OJT-TODA Terminal",
+);
 
 interface WorldOutdoorStationPanelProps {
   mode: "campfire" | "fountain" | "jeepney-stop";

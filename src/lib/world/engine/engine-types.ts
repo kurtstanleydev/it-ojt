@@ -100,6 +100,7 @@ export interface World3DHandle {
   mountMotorcycle: (bikeId: string) => void;
   boardJeepney: (dest: WorldZoneId | "cruise", summonToStopId?: WorldZoneId) => void;
   setJeepneyDestination: (dest: WorldZoneId | "cruise") => void;
+  cycleJeepneyLivery: () => void;
   dismountVehicle: () => void;
   honkVehicle: () => void;
   setVehicleDriveMode: (mode: MotoDriveMode) => void;

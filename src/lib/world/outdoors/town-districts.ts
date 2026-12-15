@@ -11,6 +11,7 @@ import { buildCampusAndWaterfrontDistrict } from "@/lib/world/outdoors/district-
 import { buildJeepneyDistrict } from "@/lib/world/outdoors/district-jeepney";
 import { createDistrictMaterials } from "@/lib/world/outdoors/district-shared";
 import { buildOuterExpansionDistrict } from "@/lib/world/outdoors/outer-expansion";
+import { buildPhUrbanRoadProps } from "@/lib/world/outdoors/ph-urban-road-props";
 import { buildStreetPostes } from "@/lib/world/outdoors/street-poste";
 import { buildStreetTrafficSigns } from "@/lib/world/outdoors/street-traffic-signs";
 import {
@@ -45,6 +46,7 @@ export interface TownDistrictsHandles {
   getJeepneyState: () => JeepneyLiveState;
   boardJeepney: (dest: WorldZoneId | "cruise", summonToStopId?: WorldZoneId) => JeepneyLiveState;
   setJeepneyDestination: (dest: WorldZoneId | "cruise") => JeepneyLiveState;
+  cycleJeepneyLivery: () => JeepneyLiveState;
   alightJeepney: () => { wx: number; wy: number };
   shootBasketball: (fromX3d: number, fromZ3d: number) => {
     made: boolean;
@@ -72,13 +74,15 @@ export function buildTownDistricts(
   const mats = createDistrictMaterials(three);
 
   const jeepney = buildJeepneyDistrict(three, parent, balancedGroup, proxyKit, mats, anisotropy);
-  const postes = buildStreetPostes(three, parent, balancedGroup, dummy);
+  const postes = buildStreetPostes(three, parent, balancedGroup, dummy, anisotropy);
   const signs = buildStreetTrafficSigns(three, parent, balancedGroup, dummy, anisotropy);
+  buildPhUrbanRoadProps(three, parent, balancedGroup, dummy, anisotropy);
   const traffic = buildTownTraffic(
     three,
     parent,
     balancedGroup,
     jeepney.jeepRig,
+    mats,
     proxyKit,
     anisotropy,
   );
@@ -149,6 +153,7 @@ export function buildTownDistricts(
     getJeepneyState: traffic.getJeepneyState,
     boardJeepney: traffic.boardJeepney,
     setJeepneyDestination: traffic.setJeepneyDestination,
+    cycleJeepneyLivery: traffic.cycleJeepneyLivery,
     alightJeepney: traffic.alightJeepney,
     shootBasketball: basketball.shootBasketball,
     syncBasketballMode: basketball.syncBasketballMode,

@@ -1,11 +1,8 @@
 "use client";
 
-import { Cpu, Plane } from "lucide-react";
+import { Plane } from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import {
-  WORLD_QUALITY_TIERS,
-  type DetectedGraphicsProfile,
-} from "@/lib/world/graphics-profile";
+import type { DetectedGraphicsProfile } from "@/lib/world/graphics-profile";
 import type {
   World3DEngineInstance,
   World3DEngineState,
@@ -29,7 +26,6 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
   remoteAvatarsRef,
   initialSpawn,
   graphicsReady = true,
-  detectedGraphics = null,
   onRegisterHandle,
   members,
   desks,
@@ -294,25 +290,11 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
             <div className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3.5 py-1.5 font-mono text-[11px] font-medium text-foreground shadow-sm">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
               <span>
-                {!graphicsReady
-                  ? "Checking device graphics..."
-                  : arrivalPhase === "fading"
-                    ? "Welcome to OJT Island!"
-                    : "Flying to OJT Island..."}
+                {arrivalPhase === "fading"
+                  ? "Welcome to OJT Island!"
+                  : "Flying to OJT Island..."}
               </span>
             </div>
-            {graphicsReady ? (
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-surface/90 px-2.5 py-1 font-mono text-[10px] text-muted-foreground">
-                <Cpu className="h-3 w-3 text-primary" aria-hidden="true" />
-                <span>
-                  {renderSettings.autoQuality ? "Auto · " : ""}
-                  {WORLD_QUALITY_TIERS.find((t) => t.id === renderSettings.quality)
-                    ?.label ?? "Balanced"}{" "}
-                  · {renderSettings.fpsCap} FPS
-                  {detectedGraphics ? ` · ${detectedGraphics.gpuLabel}` : ""}
-                </span>
-              </div>
-            ) : null}
           </div>
         </div>
       ) : null}

@@ -6,7 +6,8 @@ export type MotorcycleModelId =
   | "aerox"
   | "click160"
   | "nmax"
-  | "sportsbike";
+  | "sportsbike"
+  | "tricycle";
 
 export type MotorcycleRiderBrand =
   | "move-it"
@@ -19,7 +20,7 @@ export interface MotorcycleModelSpec {
   readonly id: MotorcycleModelId;
   readonly displayName: string;
   readonly badgeText: string;
-  readonly category: "Maxi-Scooter" | "Sport Scooter" | "Commuter" | "Supersport";
+  readonly category: "Maxi-Scooter" | "Sport Scooter" | "Commuter" | "Supersport" | "TODA Tricycle";
   readonly stance: "scooter" | "sport";
   readonly topSpeed: number;
   readonly accel: number;
@@ -155,6 +156,28 @@ export const MOTORCYCLE_MODEL_SPECS: Record<MotorcycleModelId, MotorcycleModelSp
       { body: "#DC2626", accent: "#F8FAFC", rim: "#18181B" },
     ],
   },
+  tricycle: {
+    id: "tricycle",
+    displayName: "OJT-TODA Tricycle 125",
+    badgeText: "OJT-TODA",
+    category: "TODA Tricycle",
+    stance: "scooter",
+    topSpeed: 520,
+    accel: 610,
+    wheelbaseHalf: 0.62,
+    wheelRadius: 0.24,
+    tireTube: 0.068,
+    seatY: 0.76,
+    seatZ: -0.26,
+    barY: 0.98,
+    barZ: 0.52,
+    bodyWidth: 1.24,
+    palettes: [
+      { body: "#DC2626", accent: "#FACC15", rim: "#E2E8F0" },
+      { body: "#1D4ED8", accent: "#FACC15", rim: "#E2E8F0" },
+      { body: "#15803D", accent: "#F8FAFC", rim: "#E2E8F0" },
+    ],
+  },
 };
 
 const ALL_MODELS: readonly MotorcycleModelId[] = [
@@ -188,6 +211,7 @@ export function createShowcaseMotorcycleSpec(
     click160: "CLK 160",
     nmax: "NMX 155",
     sportsbike: "R15 486",
+    tricycle: "TODA 07",
   };
   return {
     model,

@@ -1,13 +1,14 @@
 "use client";
 
-import { Pause, Play, RotateCcw, SlidersHorizontal, X } from "lucide-react";
+import { Pause, Play, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatCourtClock, FullCourtControlsOverlay, WorldBasketballMultiplayer } from "@/components/world/world-basketball-multiplayer";
 import { BasketballDesktopActionBar, BasketballScorebug } from "@/components/world/world-basketball-scorebug";
 import { BasketballResultCard, BasketballShotMeter, BasketballStyleDock, BasketballTouchControls } from "@/components/world/world-basketball-style-bar";
+import { MinigameMatchMenu } from "@/components/world/world-minigame-pause";
 import { BasketballPreMatchSetup, type BasketballLaunchChoice } from "@/components/world/world-minigame-setup";
-import { MinigameTutorialButton, useMinigamePractice, WorldPracticeOverlays } from "@/components/world/world-minigame-tutorial";
+import { useMinigamePractice, WorldPracticeOverlays } from "@/components/world/world-minigame-tutorial";
 import { BasketballWinHero } from "@/components/world/world-win-celebration";
 import { createFullCourtMatch, snapshotFullCourtFrame, stepFullCourtMatch } from "@/lib/world/basketball/fullcourt-sim";
 import type { FullCourtFormat, FullCourtInput, FullCourtLiveFrame, FullCourtMatchResult } from "@/lib/world/basketball/fullcourt-types";
@@ -27,7 +28,11 @@ import { playBasketballSfx } from "@/lib/world/sfx-basketball";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 import { cn } from "@/lib/utils";
 
-const FC_FORMATS: readonly FullCourtFormat[] = ["1v1", "2v2", "3v3"];
+const FC_FORMAT_OPTIONS = [
+  { id: "1v1" as const, label: "1v1" },
+  { id: "2v2" as const, label: "2v2" },
+  { id: "3v3" as const, label: "3v3" },
+];
 
 export interface WorldBasketballHudProps {
   currentUserId: string;
@@ -70,6 +75,7 @@ export function WorldBasketballHud({
   const camViewRef = useRef<BasketballCamView>("broadcast");
   const kStickRef = useRef({ moveX: 0, moveZ: 0, sprint: false });
   const [kResult, setKResult] = useState<BasketballMatchResult | null>(null);
+  const [kMenuOpen, setKMenuOpen] = useState(false);
   const [kDisplay, setKDisplay] = useState<BasketballHudDisplay>(() => snapshotBasketballDisplay(initK));
 
   const poseCbRef = useRef(onPoseUpdate);
@@ -354,20 +360,25 @@ export function WorldBasketballHud({
     const spec = KUROKO_STYLES[kDisplay.styleId];
     return (
       <>
-        <div className="pointer-events-none absolute top-2.5 left-[max(0.75rem,env(safe-area-inset-left))] z-40 [@media(max-height:520px)]:top-1.5">
-          <button type="button" onClick={() => { practice.finishPractice(false); setHudMode("setup"); }}
-            className={cn("pointer-events-auto inline-flex items-center gap-1 rounded-full border border-white/20 bg-[#0A0F1C]/92 px-3 py-1 font-mono text-[10px] font-bold text-sky-300 hover:bg-[#131C30]", uiFx.cardShadows && "shadow-lg")}>
-            <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
-            Mode
-          </button>
-        </div>
         <BasketballScorebug
           display={kDisplay} uiFx={uiFx}
           onCycleStyle={() => handleKStyle(KUROKO_STYLE_ORDER[(KUROKO_STYLE_ORDER.indexOf(kSimRef.current.styleId) + 1) % KUROKO_STYLE_ORDER.length]!)}
           onToggleCam={() => { camViewRef.current = camViewRef.current === "broadcast" ? "2k" : "broadcast"; kSimRef.current.camView = camViewRef.current; setKDisplay(snapshotBasketballDisplay(kSimRef.current)); }}
-          onOpenTutorial={() => handleStartPractice("kuroko")}
+          onOpenMenu={() => setKMenuOpen(true)}
           onExit={onExit}
         />
+        {kMenuOpen && !kResult ? (
+          <MinigameMatchMenu
+            title="KUROKO 1V1"
+            subtitle={spec.title}
+            uiFx={uiFx}
+            onResume={() => setKMenuOpen(false)}
+            onChangeMode={() => { practice.finishPractice(false); setHudMode("setup"); }}
+            onOpenTutorial={() => handleStartPractice("kuroko")}
+            onExit={onExit}
+            exitLabel="Leave Court"
+          />
+        ) : null}
         {!kResult ? <BasketballShotMeter display={kDisplay} accentHex={spec.accentHex} uiFx={uiFx} /> : null}
         {!kResult ? (
           <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-30 hidden items-end justify-between gap-3 [@media(hover:hover)_and_(pointer:fine)]:flex">
@@ -409,43 +420,32 @@ export function WorldBasketballHud({
   return (
     <>
       <div className="pointer-events-none absolute top-2.5 right-2.5 left-2.5 z-40 flex justify-center [@media(max-height:520px)]:top-1.5">
-        <div className={cn("pointer-events-auto flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto rounded-lg border border-white/20 bg-[#0A0F1C]/95 px-2.5 py-1.5 text-white [scrollbar-width:none] [@media(max-height:520px)]:px-2 [@media(max-height:520px)]:py-1", uiFx.backdropBlur && "bg-gradient-to-b from-[#131B2E]/95 to-[#080C16]/95 backdrop-blur-md", uiFx.cardShadows && "shadow-2xl")}>
-          <span className="hidden shrink-0 rounded bg-gradient-to-r from-red-600 to-amber-500 px-2 py-0.5 font-mono text-[10px] font-black italic sm:inline-flex">OJT HOOPS</span>
-          <div className="flex items-center overflow-hidden rounded border border-white/15 font-mono text-xs font-black tabular-nums">
-            <span className="bg-[#1D4ED8] px-2 py-0.5 text-white">BLU {fcFrame.blueScore}</span>
-            <span className="bg-[#B91C1C] px-2 py-0.5 text-amber-100">RED {fcFrame.redScore}</span>
+        <div className={cn("pointer-events-auto flex max-w-full flex-nowrap items-center gap-1.5 rounded-full border border-white/18 bg-[#0A0F1C]/95 px-2.5 py-1.5 text-white [@media(max-height:520px)]:px-2 [@media(max-height:520px)]:py-1", uiFx.backdropBlur && "bg-gradient-to-b from-[#131B2E]/95 to-[#080C16]/95 backdrop-blur-md", uiFx.cardShadows && "shadow-2xl")}>
+          <div className="flex items-center overflow-hidden rounded-full border border-white/15 font-mono text-xs font-black tabular-nums">
+            <span className="bg-[#1D4ED8] px-2.5 py-0.5 text-white">BLU {fcFrame.blueScore}</span>
+            <span className="bg-[#B91C1C] px-2.5 py-0.5 text-amber-100">RED {fcFrame.redScore}</span>
           </div>
           <span className="px-1 font-mono text-[11px] font-extrabold tabular-nums">Q{fcFrame.quarter} {formatCourtClock(fcFrame.clockSec)}</span>
-          <span className="rounded bg-red-600 px-1.5 py-0.5 font-mono text-[11px] font-black tabular-nums">:{String(Math.ceil(fcFrame.shotClockSec)).padStart(2, "0")}</span>
-          <div className="inline-flex items-center rounded bg-white/10 p-0.5">
-            {FC_FORMATS.map((fmt) => (
-              <button key={fmt} type="button" onClick={() => resetFullCourt(fmt)}
-                className={`rounded px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase transition-colors ${format === fmt ? "bg-sky-500 text-white" : "text-white/65 hover:text-white"}`}>{fmt}</button>
-            ))}
-          </div>
-          <button type="button" onClick={() => { practice.finishPractice(false); setHudMode("setup"); }}
-            className="inline-flex items-center gap-1 rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] font-bold text-white/85 hover:bg-sky-500/80 hover:text-white">
-            <SlidersHorizontal className="h-3 w-3" aria-hidden="true" /> Mode
-          </button>
-          <MinigameTutorialButton compact onClick={() => handleStartPractice("fullcourt")} />
-          <button type="button" onClick={togglePause} aria-label={fcFrame.paused ? "Resume match" : "Pause match"}
-            className="inline-flex h-6 w-6 items-center justify-center rounded bg-white/10 text-white/85 hover:bg-white/20">
+          <span className="rounded-full bg-red-600 px-2 py-0.5 font-mono text-[11px] font-black tabular-nums">:{String(Math.ceil(fcFrame.shotClockSec)).padStart(2, "0")}</span>
+          <span className="h-4 w-px bg-white/15" />
+          <button type="button" onClick={togglePause} aria-label={fcFrame.paused ? "Resume match" : "Pause & match menu"} title="Pause & menu"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-white/85 hover:bg-white/20">
             {fcFrame.paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
           </button>
-          <button type="button" onClick={onExit} aria-label="Leave basketball court"
-            className="inline-flex h-6 w-6 items-center justify-center rounded text-white/70 hover:bg-white/15 hover:text-white">
+          <button type="button" onClick={onExit} aria-label="Leave basketball court" title="Leave court (Esc)"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-white/70 hover:bg-white/15 hover:text-white">
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
 
       {fcFrame.paused && !fcResult ? (
-        <div className={cn("pointer-events-none absolute inset-0 z-30 flex items-center justify-center", uiFx.scrimClass)}>
-          <div className={cn("pointer-events-auto flex items-center gap-3 rounded-xl border border-white/20 px-4 py-2.5 text-white", uiFx.panelSurfaceClass)}>
-            <span className="font-mono text-xs font-black tracking-widest uppercase">PAUSED</span>
-            <Button type="button" size="sm" onClick={togglePause} className="h-7 bg-sky-500 font-mono text-[11px] font-bold text-white hover:bg-sky-400">Resume</Button>
-          </div>
-        </div>
+        <MinigameMatchMenu
+          title="PAUSED" subtitle={`Full-Court · ${format.toUpperCase()}`} uiFx={uiFx}
+          formats={FC_FORMAT_OPTIONS} activeFormat={format} onSelectFormat={resetFullCourt}
+          onResume={togglePause} onChangeMode={() => { practice.finishPractice(false); setHudMode("setup"); }}
+          onOpenTutorial={() => handleStartPractice("fullcourt")} onExit={onExit} exitLabel="Leave Court"
+        />
       ) : null}
 
       {!fcResult ? (

@@ -9,6 +9,7 @@ import {
   pickNextUnoBotName, toUnoLobbyMeta, UnoDrawPileButton, UnoTableFxOverlay, UnoTableHeader,
   type UnoFxState, type UnoSetupMode,
 } from "@/components/world/world-uno-fx";
+import { MinigameMatchMenu } from "@/components/world/world-minigame-pause";
 import { UnoBottomHandTray, UnoFinishedOverlay, UnoPreMatchSetup } from "@/components/world/world-uno-setup";
 import { useMinigamePractice, WorldPracticeOverlays } from "@/components/world/world-minigame-tutorial";
 import {
@@ -43,6 +44,7 @@ export function WorldUnoModal({
   const [setupMode, setSetupMode] = useState<UnoSetupMode>("solo");
   const [soloSeats, setSoloSeats] = useState<2 | 3 | 4>(4);
   const [handSize, setHandSize] = useState<5 | 7>(7);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [match, setMatch] = useState<UnoMatchState>(() => createUnoLobby(currentUserId, currentUserName));
   const [openOnlineMatch, setOpenOnlineMatch] = useState<UnoMatchState | null>(null);
   const [fx, setFx] = useState<UnoFxState>(EMPTY_UNO_FX);
@@ -378,18 +380,21 @@ export function WorldUnoModal({
         </div>
 
         <UnoTableHeader
-          elapsedSec={elapsedSec}
-          lastAction={match.lastAction}
-          status={match.status}
-          setupMode={setupMode}
-          soloSeats={soloSeats}
-          playersCount={match.players.length}
-          humanCount={humanCount}
-          uiFx={uiFx}
-          onBackToSetup={handleBackToSetup}
+          elapsedSec={elapsedSec} lastAction={match.lastAction} status={match.status} uiFx={uiFx}
+          onOpenMenu={() => setMenuOpen(true)}
           onPractice={setupMode === "online" && match.status === "playing" ? () => practice.openControlsSheet("uno") : handleStartPractice}
           onClose={onClose}
         />
+
+        {menuOpen && match.status !== "lobby" ? (
+          <MinigameMatchMenu
+            title="UNO TABLE" subtitle={setupMode === "online" ? `Online · ${humanCount}/${match.players.length}` : `Solo · ${match.players.length}P`}
+            uiFx={uiFx} onResume={() => setMenuOpen(false)} onChangeMode={handleBackToSetup}
+            onOpenTutorial={setupMode === "online" ? () => practice.openControlsSheet("uno") : handleStartPractice}
+            tutorialLabel={setupMode === "online" ? "Rules & Controls" : "Practice & Controls"}
+            onExit={onClose} exitLabel="Leave Table"
+          />
+        ) : null}
 
         {/* Main Tabletop */}
         <WorldPracticeOverlays
@@ -411,15 +416,8 @@ export function WorldUnoModal({
             <>
               <UnoTableFxOverlay fx={fx} uiFx={uiFx} isFinished={match.status === "finished"} />
 
-              {/* Upper Row: Draw Pile + Top Opponent */}
               <div className="relative z-10 flex min-h-[78px] items-start justify-center sm:min-h-[92px] [@media(max-height:520px)]:min-h-[52px]">
-                <UnoDrawPileButton
-                  isMyTurn={isMyTurn}
-                  hasPlayableCard={hasPlayableCard}
-                  drawCount={match.drawPile.length}
-                  uiFx={uiFx}
-                  onDraw={handleDraw}
-                />
+                <UnoDrawPileButton isMyTurn={isMyTurn} hasPlayableCard={hasPlayableCard} drawCount={match.drawPile.length} uiFx={uiFx} onDraw={handleDraw} />
                 {renderSeat(topOpp, "top")}
               </div>
 

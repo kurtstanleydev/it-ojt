@@ -36,6 +36,7 @@ import {
 } from "@/lib/world/engine/engine-stations";
 import {
   boardJeepney,
+  cycleActiveJeepneyLivery,
   dismountVehicle,
   honkActiveVehicle,
   mountMotorcycle,
@@ -319,6 +320,7 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
       boardJeepney(ctx, dest, summonToStopId);
     },
     setJeepneyDestination(dest: WorldZoneId | "cruise") { setJeepneyDestination(ctx, dest); },
+    cycleJeepneyLivery() { cycleActiveJeepneyLivery(ctx); },
     dismountVehicle() { dismountVehicle(ctx); },
     honkVehicle() { honkActiveVehicle(ctx); },
     setVehicleDriveMode(mode) { setActiveMotorcycleDriveMode(ctx, mode); },

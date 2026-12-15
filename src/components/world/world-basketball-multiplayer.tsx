@@ -1,8 +1,9 @@
 "use client";
 
-import { HelpCircle, Play, RotateCcw, SlidersHorizontal, X } from "lucide-react";
+import { Menu, Play, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { MinigameMatchMenu } from "@/components/world/world-minigame-pause";
 import { BasketballWinHero } from "@/components/world/world-win-celebration";
 import { applyFullCourtSync, createFullCourtMatch, handoffFullCourtPlayerToBot, packFullCourtSync, snapshotFullCourtFrame, stepFullCourtClientVisuals, stepFullCourtMatch } from "@/lib/world/basketball/fullcourt-sim";
 import type { FullCourtFormat, FullCourtInput, FullCourtLiveFrame, FullCourtPackedSync, FullCourtRosterSpec, FullCourtTeam } from "@/lib/world/basketball/fullcourt-types";
@@ -359,6 +360,7 @@ export function WorldBasketballMultiplayer({
     return () => { window.removeEventListener("keydown", onDown); window.removeEventListener("keyup", onUp); window.removeEventListener("blur", clearKeys); };
   }, [onExit]);
 
+  const [menuOpen, setMenuOpen] = useState(false);
   const joinTeam = (team: FullCourtTeam) => {
     if (isHost) {
       const roster = lobby.roster.some((r) => r.id === currentUserId)
@@ -371,27 +373,34 @@ export function WorldBasketballMultiplayer({
   return (
     <>
       <div className="pointer-events-none absolute top-2.5 right-3 left-3 z-40 flex justify-center [@media(max-height:520px)]:top-1.5">
-        <div className={cn("pointer-events-auto flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto rounded-lg border border-white/20 px-2.5 py-1.5 text-white [scrollbar-width:none] [@media(max-height:520px)]:px-2 [@media(max-height:520px)]:py-1", uiFx.hudPillClass)}>
-          <span className="rounded bg-gradient-to-r from-rose-600 to-amber-500 px-1.5 py-0.5 font-mono text-[10px] font-black italic">OJT LIVE</span>
-          <span className="rounded bg-blue-700 px-2 py-0.5 font-mono text-xs font-black tabular-nums">BLU {frame.blueScore}</span>
-          <span className="rounded bg-red-700 px-2 py-0.5 font-mono text-xs font-black tabular-nums">RED {frame.redScore}</span>
-          <span className="font-mono text-[11px] font-bold tabular-nums">Q{frame.quarter} {formatCourtClock(frame.clockSec)}</span>
-          <span className="rounded bg-red-600 px-1.5 py-0.5 font-mono text-[10.5px] font-black tabular-nums">:{String(Math.ceil(frame.shotClockSec)).padStart(2, "0")}</span>
-          <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-sky-300">ONLINE {lobby.format}</span>
-          {onOpenSetup ? (
-            <button type="button" onClick={onOpenSetup} className="inline-flex items-center gap-1 rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-white/85 hover:bg-white/20 hover:text-white">
-              <SlidersHorizontal className="h-2.5 w-2.5" aria-hidden="true" />
-              Mode
-            </button>
-          ) : null}
-          {onOpenTutorial ? (
-            <button type="button" onClick={onOpenTutorial} title="How to play & controls" aria-label="Open basketball tutorial" className="inline-flex h-6 w-6 items-center justify-center rounded bg-white/10 text-sky-200 hover:bg-white/20 hover:text-white">
-              <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          ) : null}
-          <button type="button" onClick={onExit} aria-label="Leave court" className="inline-flex h-6 w-6 items-center justify-center rounded text-white/70 hover:bg-white/15 hover:text-white"><X className="h-3.5 w-3.5" /></button>
+        <div className={cn("pointer-events-auto flex max-w-full flex-nowrap items-center gap-1.5 rounded-full border border-white/18 px-2.5 py-1.5 text-white [@media(max-height:520px)]:px-2 [@media(max-height:520px)]:py-1", uiFx.hudPillClass)}>
+          <div className="flex items-center overflow-hidden rounded-full border border-white/15 font-mono text-xs font-black tabular-nums">
+            <span className="bg-blue-700 px-2.5 py-0.5 text-white">BLU {frame.blueScore}</span>
+            <span className="bg-red-700 px-2.5 py-0.5 text-amber-100">RED {frame.redScore}</span>
+          </div>
+          <span className="px-1 font-mono text-[11px] font-bold tabular-nums">Q{frame.quarter} {formatCourtClock(frame.clockSec)}</span>
+          <span className="rounded-full bg-red-600 px-2 py-0.5 font-mono text-[10.5px] font-black tabular-nums">:{String(Math.ceil(frame.shotClockSec)).padStart(2, "0")}</span>
+          <span className="h-4 w-px bg-white/15" />
+          <button type="button" onClick={() => setMenuOpen(true)} aria-label="Open match menu" title="Match menu" className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-white/85 hover:bg-white/20 hover:text-white">
+            <Menu className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+          <button type="button" onClick={onExit} aria-label="Leave court" title="Leave court (Esc)" className="inline-flex h-6 w-6 items-center justify-center rounded-full text-white/70 hover:bg-white/15 hover:text-white"><X className="h-3.5 w-3.5" /></button>
         </div>
       </div>
+
+      {menuOpen && !frame.finished ? (
+        <MinigameMatchMenu
+          title="ONLINE HOOPS"
+          subtitle={`Online · ${lobby.format.toUpperCase()}`}
+          uiFx={uiFx}
+          onResume={() => setMenuOpen(false)}
+          onChangeMode={onOpenSetup}
+          onOpenTutorial={onOpenTutorial}
+          tutorialLabel="Controls & Guide"
+          onExit={onExit}
+          exitLabel="Leave Court"
+        />
+      ) : null}
 
       {lobby.status === "lobby" ? (
         <div className="pointer-events-none absolute inset-x-3 bottom-4 z-30 flex justify-center">

@@ -69,6 +69,7 @@ const VALID_MOTO_MODELS = new Set<string>([
   "click160",
   "nmax",
   "sportsbike",
+  "tricycle",
 ]);
 
 function parseShopId(val: unknown): WorldShopZoneId | null {

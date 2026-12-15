@@ -429,6 +429,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
           vehicle={activeVehicle} cameraMode={cameraMode} isCompactLandscape={viewport.isCompactLandscape}
           graphicsQuality={session.renderSettings.quality} controlSettings={controls.controlSettings}
           onSelectJeepStop={(dest) => canvasHandleRef.current?.setJeepneyDestination(dest)}
+          onCycleJeepLivery={() => canvasHandleRef.current?.cycleJeepneyLivery()}
           onHonk={() => canvasHandleRef.current?.honkVehicle()} onDismount={() => canvasHandleRef.current?.dismountVehicle()}
           onSetDriveMode={(mode) => canvasHandleRef.current?.setVehicleDriveMode(mode)}
           onShiftGear={(delta) => canvasHandleRef.current?.shiftVehicleGear(delta)}
