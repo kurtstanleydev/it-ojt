@@ -62,10 +62,17 @@ describe("island geometry", () => {
       const geo = lagoonGeometry(three, foam);
       const positions = geo.getAttribute("position");
       const normals = geo.getAttribute("normal");
+      let allUp = true;
+      let allOutside = true;
       for (let i = 0; i < positions.count; i++) {
-        expect(normals.getY(i)).toBeCloseTo(1);
-        expect(Math.abs(positions.getX(i)) > 82 || Math.abs(positions.getZ(i)) > 57).toBe(true);
+        if (Math.abs(normals.getY(i) - 1) > 1e-5) allUp = false;
+        if (!(Math.abs(positions.getX(i)) > 82 || Math.abs(positions.getZ(i)) > 57)) {
+          allOutside = false;
+        }
       }
+      expect(allUp).toBe(true);
+      expect(allOutside).toBe(true);
+      geo.dispose();
     }
   });
 
@@ -152,17 +159,35 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
     geo.dispose();
   });
 
-  it("wires Playroom night lighting and 5 instanced Studio+Playroom pendant pools", () => {
+  it("wires Playroom night lighting, 5 Studio+Playroom pendant pools, and keeps mid-room clear of ceiling beams", () => {
     stubMinimalCanvasDocument();
     const parent = new three.Group();
     const room = buildThreeOfficeRoom(three, parent, [], false, 4);
     expect(room.playroomLight).toBeInstanceOf(three.PointLight);
     expect(room.playroomLight.position.x).toBeGreaterThan(12);
     expect(room.pendantPools.count).toBe(5);
+
+    parent.updateMatrixWorld(true);
+    const box = new three.Box3();
+    const size = new three.Vector3();
+    const center = new three.Vector3();
+    const northWallZ = to3dZ(OFFICE_TOP);
+    let midRoomBeamCount = 0;
+    parent.traverse((obj) => {
+      if (!(obj instanceof three.Mesh) || obj.userData.isFloor) return;
+      box.setFromObject(obj);
+      box.getSize(size);
+      box.getCenter(center);
+      // Any wide horizontal beam hovering above 3.4m away from the North perimeter wall blocks camera sightlines
+      if (size.x > 8 && size.y < 0.45 && center.y > 3.4 && center.z > northWallZ + 1.0) {
+        midRoomBeamCount += 1;
+      }
+    });
+    expect(midRoomBeamCount).toBe(0);
     disposeObject3DTree(three, parent);
   });
 
-  it("keeps all 4 flagship shop interiors free of mid-room sightline-blocking rafters", () => {
+  it("keeps all 4 flagship shop interiors free of mid-room rafters and keeps 3D kiosks at human-scale proportions", () => {
     stubMinimalCanvasDocument();
     const kit = createAvatarSharedKit(three);
     const builders = [
@@ -189,7 +214,19 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
           expect(center.z).toBeLessThan(-5.5);
         }
       });
-      if (built.shopId === "gym") {
+      if (built.shopId === "jabili") {
+        const jabKiosk = built.interactables.find((o) => o.userData.interiorId === "jabili-kiosk-station");
+        expect(jabKiosk).toBeDefined();
+        box.setFromObject(jabKiosk!);
+        box.getSize(size);
+        expect(size.y).toBeLessThanOrEqual(1.75);
+      } else if (built.shopId === "seven-evelyn") {
+        const cliqq = built.interactables.find((o) => o.userData.interiorId === "sev-cliqq-station");
+        expect(cliqq).toBeDefined();
+        box.setFromObject(cliqq!);
+        box.getSize(size);
+        expect(size.y).toBeLessThanOrEqual(1.75);
+      } else if (built.shopId === "gym") {
         // Ensure zero vertical steel pillar slices through the center of the Fight Night banner at x=12.5
         let blocksBannerCenter = false;
         built.root.traverse((obj) => {
@@ -333,59 +370,6 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
     disposeObject3DTree(three, balancedGroup);
     jeepRig.headlightMat.dispose();
     jeepRig.taillightMat.dispose();
-  });
-
-  it("keeps 3D Jabili & Seven Evelyn vertical kiosks at human-scale proportions", () => {
-    stubMinimalCanvasDocument();
-    const kit = createAvatarSharedKit(three);
-    const jab = buildJabiliInterior(three, kit, 4);
-    const sev = buildSevenEvelynInterior(three, kit, 4);
-    const box = new three.Box3();
-    const size = new three.Vector3();
-
-    // Verify Jabili kiosk proxy height is human-scale (<= 1.75m, not towering 1.9m+)
-    const jabKiosk = jab.interactables.find((o) => o.userData.interiorId === "jabili-kiosk-station");
-    expect(jabKiosk).toBeDefined();
-    box.setFromObject(jabKiosk!);
-    box.getSize(size);
-    expect(size.y).toBeLessThanOrEqual(1.75);
-
-    // Verify Seven Evelyn CLiQQ kiosk proxy height is sleek human-scale (<= 1.75m)
-    const cliqq = sev.interactables.find((o) => o.userData.interiorId === "sev-cliqq-station");
-    expect(cliqq).toBeDefined();
-    box.setFromObject(cliqq!);
-    box.getSize(size);
-    expect(size.y).toBeLessThanOrEqual(1.75);
-
-    jab.dispose();
-    sev.dispose();
-    kit.dispose();
-  });
-
-  it("keeps the OJT Studio interior completely clear of overhead mid-room wood ceiling beams", () => {
-    stubMinimalCanvasDocument();
-    const parent = new three.Group();
-    buildThreeOfficeRoom(three, parent, [], false, 4);
-    parent.updateMatrixWorld(true);
-    const box = new three.Box3();
-    const size = new three.Vector3();
-    const center = new three.Vector3();
-    const northWallZ = to3dZ(OFFICE_TOP);
-    let midRoomBeamCount = 0;
-
-    parent.traverse((obj) => {
-      if (!(obj instanceof three.Mesh)) return;
-      if (obj.userData.isFloor) return;
-      box.setFromObject(obj);
-      box.getSize(size);
-      box.getCenter(center);
-      // Any wide horizontal beam hovering above 3.4m away from the North perimeter wall blocks camera sightlines
-      if (size.x > 8 && size.y < 0.45 && center.y > 3.4 && center.z > northWallZ + 1.0) {
-        midRoomBeamCount += 1;
-      }
-    });
-    expect(midRoomBeamCount).toBe(0);
-    disposeObject3DTree(three, parent);
   });
 
   it("omits the green online presence dot on NPC nameplates while preserving it for real teammates", () => {

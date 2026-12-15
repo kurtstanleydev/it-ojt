@@ -204,6 +204,14 @@ function makeMember(
   };
 }
 
+let cachedDefaultWorldGrid: ReturnType<typeof buildWorldHitboxGrid> | null = null;
+function getDefaultWorldGrid() {
+  if (!cachedDefaultWorldGrid) {
+    cachedDefaultWorldGrid = buildWorldHitboxGrid(buildDeskSlots([makeMember("u1", 120)]));
+  }
+  return cachedDefaultWorldGrid;
+}
+
 describe("world desk tiers & layout", () => {
   it("computes progressive desk gear tiers from rendered hours", () => {
     expect(computeDeskTier(0, 486)).toBe(0);
@@ -902,8 +910,7 @@ describe("world Manila sky phases", () => {
   });
 
   it("keeps all 4 flagship shopfront avenues, studio porch exit, and boulevard crossings unobstructed", () => {
-    const desks = buildDeskSlots([makeMember("u1", 120)]);
-    const grid = buildWorldHitboxGrid(desks);
+    const grid = getDefaultWorldGrid();
 
     // Every shop approach point on its cobblestone avenue & interact point must be clear
     for (const shopId of ["gym", "seven-evelyn", "jabili", "starsbak"] as const) {
@@ -976,8 +983,7 @@ describe("world Manila sky phases", () => {
   });
 
   it("keeps realistic town districts (Jeepney Terminal, Half-Court, Parking, Guardhouse, Seaside Boardwalks) navigable and 1:1 collision-safe", () => {
-    const desks = buildDeskSlots([makeMember("u1", 120)]);
-    const grid = buildWorldHitboxGrid(desks);
+    const grid = getDefaultWorldGrid();
 
     // Jeepney Stop & Basketball Half-Court exist in WORLD_ZONES with clear interactPoints
     for (const zoneId of ["jeepney-stop", "basketball-court"] as const) {
@@ -1071,8 +1077,7 @@ describe("world Manila sky phases", () => {
   });
 
   it("validates 2-lane right-hand road loops, traffic signals, LTO signs, rideable motorcycles, and Bayan Jeepney stops", () => {
-    const desks = buildDeskSlots([makeMember("u1", 120)]);
-    const grid = buildWorldHitboxGrid(desks);
+    const grid = getDefaultWorldGrid();
 
     // 1. All 12 Meralco postes, 12 vintage lamps, 4 traffic signals, and 12 LTO road signs have solid 1:1 colliders & keep zones clear
     expect(POSTE_COORDS).toHaveLength(12);
@@ -1169,8 +1174,7 @@ describe("world Manila sky phases", () => {
   });
 
   it("validates widened shops, living town NPCs, wide dialogs, contextual replies, and kamote street conflicts", () => {
-    const desks = buildDeskSlots([makeMember("u1", 120)]);
-    const grid = buildWorldHitboxGrid(desks);
+    const grid = getDefaultWorldGrid();
 
     // 1. All 4 widened flagship shops have explicit proportional exterior scales (> 1.2x width)
     for (const shopId of ["gym", "seven-evelyn", "jabili", "starsbak"] as const) {
@@ -1283,7 +1287,7 @@ describe("world Manila sky phases", () => {
     expect(nmax.yShiftLevel).toBe(1);
 
     // 5. Newly added static prop hitboxes block clipping cleanly across the whole map
-    const grid = buildWorldHitboxGrid(buildDeskSlots([makeMember("u1", 120)]));
+    const grid = getDefaultWorldGrid();
     expect(grid.overlapsCircle(CAMPFIRE_POS.x - 90, CAMPFIRE_POS.y - 78, 4)).toBe(true); // Campfire lantern post
     expect(grid.overlapsCircle(BASKETBALL_COURT_POS.x - 162, BASKETBALL_COURT_POS.y - 174, 4)).toBe(true); // NW Floodlight pole
     expect(grid.overlapsCircle(BASKETBALL_COURT_POS.x, BASKETBALL_COURT_POS.y + 278, 4)).toBe(true); // South Championship Hoop
@@ -1295,7 +1299,7 @@ describe("world Manila sky phases", () => {
   });
 
   it("validates expanded 8400x5800 urban city blueprint, wide boulevards, oriented vehicle hitboxes, and SPACEBAR handbrake drifting", () => {
-    const grid = buildWorldHitboxGrid(buildDeskSlots([makeMember("u1", 120)]));
+    const grid = getDefaultWorldGrid();
 
     // 1. Expanded 8400x5800 island dimensions, wide boulevards & expressway widths, and outer landmarks
     expect(WORLD_WIDTH).toBe(8400);
@@ -1550,7 +1554,7 @@ describe("world Manila sky phases", () => {
   });
 
   it("enforces zero-GC resolveCircleMoveInto, expressway guardrails, calibrated vehicle capsules, and sideline hitboxes", () => {
-    const grid = buildWorldHitboxGrid(buildDeskSlots([makeMember("u1", 100)]));
+    const grid = getDefaultWorldGrid();
     // Zero-GC resolveCircleMoveInto matches resolveCircleMove identically
     const out = { x: 0, y: 0 };
     const allocRes = grid.resolveCircleMove(1600, EXPRESS_LANES.northTop + 10, 0, -60, AVATAR_RADIUS, OUTDOOR_WORLD_BOUNDS);

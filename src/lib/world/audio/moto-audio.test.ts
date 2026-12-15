@@ -159,16 +159,18 @@ describe("Realistic Motorcycle Drivetrain & Acoustic DSP", () => {
     for (const model of ALL_MODELS) {
       const ir = createExhaustCanisterIrSamples(model, 48000);
       expect(ir.length).toBeGreaterThan(1000);
+      let allFinite = true;
       let energy = 0;
       let sum = 0;
       let maxAbs = 0;
       for (let i = 0; i < ir.length; i += 1) {
         const s = ir[i]!;
-        expect(Number.isFinite(s)).toBe(true);
+        if (!Number.isFinite(s)) allFinite = false;
         sum += s;
         energy += s * s;
         if (Math.abs(s) > maxAbs) maxAbs = Math.abs(s);
       }
+      expect(allFinite).toBe(true);
       expect(energy).toBeGreaterThan(0.5);
       expect(energy).toBeLessThanOrEqual(0.8);
       expect(Math.abs(sum / ir.length)).toBeLessThan(0.001);

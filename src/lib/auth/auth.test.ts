@@ -18,15 +18,29 @@ import { getPublicOrigin } from "./callback-service";
 import { verifyInviteSchema } from "@/lib/validators/auth";
 
 describe("invite code hashing and verification", () => {
-  it("hashes with salted scrypt and verifies matching codes", () => {
-    const hashA = hashInviteCode("OJT-TEAM-2026");
-    const hashB = hashInviteCode("OJT-TEAM-2026");
+  it("hashes with salted scrypt (sync & async) and verifies matching codes", async () => {
+    const [hashA, hashB] = await Promise.all([
+      hashInviteCodeAsync("OJT-TEAM-2026"),
+      hashInviteCodeAsync("OJT-TEAM-2026"),
+    ]);
+    const syncHash = hashInviteCode("OJT-TEAM-2026");
 
     expect(hashA.startsWith("scrypt$")).toBe(true);
+    expect(syncHash.startsWith("scrypt$")).toBe(true);
     expect(hashA).not.toBe(hashB);
-    expect(verifyInviteCode("OJT-TEAM-2026", hashA)).toBe(true);
-    expect(verifyInviteCode("  OJT-TEAM-2026  ", hashA)).toBe(true);
-    expect(verifyInviteCode("WRONG-CODE", hashA)).toBe(false);
+    expect(syncHash).not.toBe(hashA);
+
+    const [asyncMatch, asyncTrimmed, asyncWrong] = await Promise.all([
+      verifyInviteCodeAsync("OJT-TEAM-2026", hashA),
+      verifyInviteCodeAsync("  OJT-TEAM-2026  ", hashA),
+      verifyInviteCodeAsync("WRONG-CODE", hashA),
+    ]);
+    expect(asyncMatch).toBe(true);
+    expect(asyncTrimmed).toBe(true);
+    expect(asyncWrong).toBe(false);
+
+    expect(verifyInviteCode("  OJT-TEAM-2026  ", syncHash)).toBe(true);
+    expect(verifyInviteCode("WRONG-CODE", syncHash)).toBe(false);
   });
 
   it("supports legacy SHA-256 hex digest verification", () => {
@@ -39,9 +53,10 @@ describe("invite code hashing and verification", () => {
   });
 
   it("returns false safely on malformed stored hashes or empty input", () => {
+    const wellFormedDummyHash = `scrypt$00112233445566778899aabbccddeeff$${"00".repeat(64)}`;
     expect(verifyInviteCode("OJT-TEAM-2026", "scrypt$bad")).toBe(false);
     expect(verifyInviteCode("OJT-TEAM-2026", "not-a-hash")).toBe(false);
-    expect(verifyInviteCode("   ", hashInviteCode("OJT-TEAM-2026"))).toBe(false);
+    expect(verifyInviteCode("   ", wellFormedDummyHash)).toBe(false);
   });
 
   it("verifies plaintext bootstrap secrets in constant time", () => {
@@ -49,13 +64,6 @@ describe("invite code hashing and verification", () => {
     expect(verifyPlaintextSecret("  BOOT-CODE-123 ", "BOOT-CODE-123")).toBe(true);
     expect(verifyPlaintextSecret("BOOT-CODE-999", "BOOT-CODE-123")).toBe(false);
     expect(verifyPlaintextSecret("", "BOOT-CODE-123")).toBe(false);
-  });
-
-  it("hashes and verifies invite codes asynchronously without blocking", async () => {
-    const hash = await hashInviteCodeAsync("OJT-ASYNC-2026");
-    expect(hash.startsWith("scrypt$")).toBe(true);
-    expect(await verifyInviteCodeAsync("OJT-ASYNC-2026", hash)).toBe(true);
-    expect(await verifyInviteCodeAsync("WRONG", hash)).toBe(false);
   });
 
   it("masks invite codes cleanly for admin preview across formats", () => {
