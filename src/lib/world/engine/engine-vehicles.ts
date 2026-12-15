@@ -29,6 +29,7 @@ import {
   type NearbyInteractable,
 } from "@/lib/world/layout";
 import { MOTORCYCLE_MODEL_SPECS } from "@/lib/world/outdoors/street-motorcycles";
+import { triggerWorldHaptic } from "@/lib/world/game-feel";
 import { playVehicleHornSfx, playWorldChime } from "@/lib/world/sfx";
 import { from3dX, from3dZ, SCALE_3D, to3dX, to3dZ } from "@/lib/world/three-room";
 import type { WorldZoneId } from "@/lib/world/types";
@@ -210,6 +211,7 @@ export function honkActiveVehicle(ctx: EngineContext): void {
     ctx.selfAvatar.chatText = "Pot-pot! Bayan Jeepney!";
   }
   ctx.selfAvatar.chatExpiresAt = Date.now() + 2200;
+  triggerWorldHaptic("horn", ctx.reducedMotion);
   ctx.outdoors.reactToPlayerHorn(to3dX(ctx.selfAvatar.x), to3dZ(ctx.selfAvatar.y));
 }
 
@@ -360,10 +362,10 @@ export function stepActiveVehicleSim(
       if (d.speedKph > 24 && nowMs - v.lastSkidMs > 450) {
         v.lastSkidMs = nowMs;
         playTireSkidSfx();
+        triggerWorldHaptic("bump", ctx.reducedMotion);
+        ctx.vehicleBumpShake = Math.max(ctx.vehicleBumpShake, coll.hitVehicle ? 0.24 : 0.16);
         spawnDust(ctx, selfAvatar.x, selfAvatar.y, 3);
-        if (coll.hitVehicle) {
-          ctx.outdoors.reactToPlayerHorn(to3dX(selfAvatar.x), to3dZ(selfAvatar.y));
-        }
+        if (coll.hitVehicle) ctx.outdoors.reactToPlayerHorn(to3dX(selfAvatar.x), to3dZ(selfAvatar.y));
       }
       d.speedKph *= impactDrop;
     }

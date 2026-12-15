@@ -22,6 +22,7 @@ import {
   stepActiveVehicleSim,
 } from "@/lib/world/engine/engine-vehicles";
 import type { EngineContext } from "@/lib/world/engine/engine-types";
+import { triggerWorldHaptic } from "@/lib/world/game-feel";
 import {
   AVATAR_RADIUS,
   findNearestInteractable,
@@ -33,6 +34,7 @@ import {
   WALK_SPEED,
   type NearbyInteractable,
 } from "@/lib/world/layout";
+import { playWorldFootstep } from "@/lib/world/sfx";
 import { SCALE_3D, to3dX, to3dZ } from "@/lib/world/three-room";
 import { resolveWalkingVehicleCollisions } from "@/lib/world/vehicles/vehicle-hitboxes";
 
@@ -51,22 +53,15 @@ export function stepSimulation(
     selfAvatar.jumpY += selfAvatar.jumpVy * dt;
     selfAvatar.jumpVy -= 18 * dt;
     if (selfAvatar.jumpY <= 0) {
-      selfAvatar.jumpY = 0;
-      selfAvatar.jumpVy = 0;
-      ctx.selfLandingSquash = 1;
+      selfAvatar.jumpY = 0; selfAvatar.jumpVy = 0; ctx.selfLandingSquash = 1;
+      triggerWorldHaptic("land", ctx.reducedMotion);
       if (ctx.activeInterior) {
         spawnDust3d(ctx, interiorPlayer.x, 0.06, interiorPlayer.z, 4);
-        if (!ctx.reducedMotion) {
-          ctx.vfx.spawnLandingRing(interiorPlayer.x, 0, interiorPlayer.z);
-        }
+        if (!ctx.reducedMotion) ctx.vfx.spawnLandingRing(interiorPlayer.x, 0, interiorPlayer.z);
       } else {
         spawnDust(ctx, selfAvatar.x, selfAvatar.y, 4);
         if (!ctx.reducedMotion) {
-          ctx.vfx.spawnLandingRing(
-            to3dX(selfAvatar.x),
-            getGroundElevation(selfAvatar.x, selfAvatar.y),
-            to3dZ(selfAvatar.y),
-          );
+          ctx.vfx.spawnLandingRing(to3dX(selfAvatar.x), getGroundElevation(selfAvatar.x, selfAvatar.y), to3dZ(selfAvatar.y));
         }
       }
     }
@@ -239,6 +234,11 @@ export function stepSimulation(
             }
           }
           selfAvatar.walkPhase += dt * (sprinting ? 17 : 12.5);
+          const stepIdx = Math.floor(selfAvatar.walkPhase / Math.PI);
+          if (stepIdx !== ctx.lastStepCount) {
+            ctx.lastStepCount = stepIdx;
+            playWorldFootstep(selfAvatar.x, selfAvatar.y, activeInterior.shopId, sprinting, 0, stepIdx);
+          }
           const desiredYaw = Math.atan2(vx, vy);
           let diff = desiredYaw - interiorPlayer.yaw;
           while (diff > Math.PI) diff -= Math.PI * 2;
@@ -376,6 +376,11 @@ export function stepSimulation(
           }
         }
         selfAvatar.walkPhase += dt * (sprinting ? 17 : 12.5);
+        const stepIdx = Math.floor(selfAvatar.walkPhase / Math.PI);
+        if (stepIdx !== ctx.lastStepCount) {
+          ctx.lastStepCount = stepIdx;
+          playWorldFootstep(selfAvatar.x, selfAvatar.y, null, sprinting, ctx.outdoors.getWetness(), stepIdx);
+        }
         if (sprinting) {
           ctx.sprintDustAcc += dt;
           if (ctx.sprintDustAcc > 0.16) {

@@ -1,3 +1,8 @@
+import {
+  computeEffectivePixelRatio,
+  getDrsScale,
+  resetDrsState,
+} from "@/lib/world/engine/dynamic-resolution";
 import { clearPathTrail } from "@/lib/world/engine/engine-path-trail";
 import {
   clearStoreCarryProp,
@@ -7,7 +12,13 @@ import {
 import type { EngineContext } from "@/lib/world/engine/engine-types";
 import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import { setWorldSoundtrackSkyPhase } from "@/lib/world/sfx";
-import { getManilaClockParts, getSkyPalette } from "@/lib/world/sky";
+import {
+  applyRainSkyModulation,
+  getManilaClockParts,
+  getSkyPalette,
+  lerpSkyPalette,
+  type SkyPalette,
+} from "@/lib/world/sky";
 import { getRimLightParams } from "@/lib/world/three-graphics";
 import type { BuiltShopInterior } from "@/lib/world/three-shop-interiors";
 import type { WorldGraphicsQuality, WorldSkyMood } from "@/lib/world/types";
@@ -32,13 +43,8 @@ export function applyRenderQuality(
   const potato = isPotatoQuality(quality);
   const low = isLowQuality(quality);
   const dpr = window.devicePixelRatio || 1;
-  const targetRatio = potato
-    ? Math.min(dpr, 0.6)
-    : quality === "eco"
-      ? 0.75
-      : quality === "high"
-        ? Math.min(Math.max(dpr, 1.25), 1.5)
-        : Math.min(dpr, 1.0);
+  resetDrsState(ctx.drsState);
+  const targetRatio = computeEffectivePixelRatio(quality, dpr, getDrsScale(ctx.drsState));
   if (!isBoot && Math.abs(renderer.getPixelRatio() - targetRatio) > 0.01) {
     renderer.setPixelRatio(targetRatio);
     renderer.setSize(ctx.viewW, ctx.viewH, false);
@@ -168,10 +174,11 @@ export function teardownInterior(ctx: EngineContext) {
   ctx.state.onInteriorSeatChange?.(null);
 }
 
-export function applySkyMood(
+function applyResolvedSkyPalette(
   ctx: EngineContext,
-  mood: WorldSkyMood,
+  rawSky: SkyPalette,
   deferEnv = false,
+  rebuildEnvAndShadows = true,
 ) {
   const {
     sceneBgColor,
@@ -187,13 +194,21 @@ export function applySkyMood(
     shops,
     outdoors,
   } = ctx;
-  const sky = getSkyPalette(mood);
+  const wetness = outdoors.getWetness();
+  const sky = applyRainSkyModulation(rawSky, wetness);
   ctx.currentSky = sky;
+  ctx.lastWeatherSkyWetness = wetness;
   setWorldSoundtrackSkyPhase(sky.phase);
   sceneBgColor.set(sky.sceneBg);
   sceneFog.color.set(sky.fogColor);
   const potato = isPotatoQuality(ctx.activeQuality);
   const low = isLowQuality(ctx.activeQuality);
+  // Subtle overcast rain fog tightening without obscuring gameplay sightlines
+  const baseFogNear = potato ? 52 : ctx.activeQuality === "eco" ? 58 : ctx.activeQuality === "high" ? 74 : 66;
+  const baseFogFar = potato ? 205 : ctx.activeQuality === "eco" ? 245 : ctx.activeQuality === "high" ? 330 : 285;
+  sceneFog.near = baseFogNear * (1 - wetness * 0.24);
+  sceneFog.far = baseFogFar * (1 - wetness * 0.22);
+
   renderer.toneMappingExposure = sky.exposure;
   ambientLight.color.set(sky.ambientColor);
   ambientLight.intensity = sky.ambientIntensity + (potato ? 0.08 : 0);
@@ -208,16 +223,18 @@ export function applySkyMood(
   rimLight.color.set(rim.color);
   rimLight.intensity = potato ? 0 : low ? rim.intensity * 0.55 : rim.intensity;
   rimLight.position.set(rim.position[0], rim.position[1], rim.position[2]);
-  envCache.applyOutdoorSky(sky, !low, deferEnv);
-  sunLight.shadow.radius = ctx.activeQuality === "high" ? 2.2 : 1.5;
-  sunLight.shadow.bias = -0.00032;
-  sunLight.shadow.normalBias = 0.032;
-  sunLight.shadow.camera.left = -44;
-  sunLight.shadow.camera.right = 44;
-  sunLight.shadow.camera.top = 44;
-  sunLight.shadow.camera.bottom = -44;
-  sunLight.shadow.camera.far = 148;
-  sunLight.shadow.camera.updateProjectionMatrix();
+  if (rebuildEnvAndShadows) {
+    envCache.applyOutdoorSky(sky, !low, deferEnv);
+    sunLight.shadow.radius = ctx.activeQuality === "high" ? 2.2 : 1.5;
+    sunLight.shadow.bias = -0.00032;
+    sunLight.shadow.normalBias = 0.032;
+    sunLight.shadow.camera.left = -44;
+    sunLight.shadow.camera.right = 44;
+    sunLight.shadow.camera.top = 44;
+    sunLight.shadow.camera.bottom = -44;
+    sunLight.shadow.camera.far = 148;
+    sunLight.shadow.camera.updateProjectionMatrix();
+  }
 
   room.studioLight.intensity =
     potato || sky.phase === "day" ? 0 : Math.max(0.55, sky.pendantIntensity * 2.2);
@@ -275,14 +292,56 @@ export function applySkyMood(
     mat.opacity = poolOpacity;
   }
   outdoors.applySky(sky);
-  // Re-bake static shadow map once when sun angle changes
-  renderer.shadowMap.needsUpdate = true;
+  if (rebuildEnvAndShadows) {
+    // Re-bake static shadow map once when sun angle settles
+    renderer.shadowMap.needsUpdate = true;
+  }
+}
+
+export function applySkyMood(
+  ctx: EngineContext,
+  mood: WorldSkyMood,
+  deferEnv = false,
+  animate = false,
+) {
+  const target = getSkyPalette(mood);
+  ctx.baseSkyTarget = target;
+  if (animate && !ctx.reducedMotion && !isPotatoQuality(ctx.activeQuality) && !ctx.activeInterior) {
+    ctx.skyTransition = { from: ctx.currentSky, to: target, t: 0 };
+    return;
+  }
+  ctx.skyTransition = null;
+  applyResolvedSkyPalette(ctx, target, deferEnv, true);
+}
+
+/** Smoothly steps interactive sky mood crossfades & monsoon overcast sky modulation. */
+export function stepSkyAndWeatherLighting(ctx: EngineContext, dt: number): void {
+  if (ctx.activeInterior) return;
+  if (ctx.skyTransition) {
+    ctx.skyTransition.t = Math.min(1, ctx.skyTransition.t + dt * 1.55);
+    const t = ctx.skyTransition.t;
+    const smooth = t * t * (3 - 2 * t);
+    const blended = lerpSkyPalette(ctx.skyTransition.from, ctx.skyTransition.to, smooth);
+    const done = t >= 1;
+    if (done) ctx.skyTransition = null;
+    applyResolvedSkyPalette(ctx, blended, true, done);
+    return;
+  }
+  const wetness = ctx.outdoors.getWetness();
+  if (Math.abs(wetness - ctx.lastWeatherSkyWetness) >= 0.04) {
+    applyResolvedSkyPalette(ctx, ctx.baseSkyTarget, true, false);
+  }
 }
 
 export function syncAnalogClock(ctx: EngineContext) {
-  if (ctx.state.skyMood === "live" && !ctx.activeInterior &&
-      ctx.currentSky.phase !== getSkyPalette("live").phase) {
-    applySkyMood(ctx, "live");
+  if (ctx.state.skyMood === "live" && !ctx.activeInterior) {
+    const live = getSkyPalette("live");
+    if (
+      live.phase !== ctx.baseSkyTarget.phase ||
+      Math.abs(live.sunPos[1] - ctx.baseSkyTarget.sunPos[1]) > 0.35
+    ) {
+      applySkyMood(ctx, "live", true, true);
+    }
   }
   const clk = getManilaClockParts();
   ctx.room.clockMinuteHand.rotation.z = -(clk.minute / 60) * Math.PI * 2;

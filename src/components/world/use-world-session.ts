@@ -16,6 +16,7 @@ import {
   playWorldChime,
   releaseWorldAudio,
   setWorldSoundscape,
+  setWorldSoundtrackDuck,
 } from "@/lib/world/sfx";
 import { getManilaClockParts } from "@/lib/world/sky";
 import type {
@@ -161,16 +162,11 @@ export function useWorldSessionEffects(options: {
   const [savedRenderSettings, setSavedRenderSettings] = useState<WorldRenderSettings>(
     DEFAULT_RENDER_SETTINGS,
   );
-  const [renderSaveStatus, setRenderSaveStatus] = useState<
-    "idle" | "saving" | "saved"
-  >("idle");
+  const [renderSaveStatus, setRenderSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
   const saveFeedbackTimerRef = useRef<number | null>(null);
-  const [detectedGraphics, setDetectedGraphics] =
-    useState<DetectedGraphicsProfile | null>(null);
+  const [detectedGraphics, setDetectedGraphics] = useState<DetectedGraphicsProfile | null>(null);
   const [graphicsReady, setGraphicsReady] = useState(false);
-  const [autoDowngradeNotice, setAutoDowngradeNotice] = useState<string | null>(
-    null,
-  );
+  const [autoDowngradeNotice, setAutoDowngradeNotice] = useState<string | null>(null);
   const lowFpsStreakRef = useRef(0);
   const renderSettingsRef = useRef(renderSettings);
 
@@ -231,6 +227,10 @@ export function useWorldSessionEffects(options: {
     setWorldSoundscape(soundscape);
     return () => setWorldSoundscape("off");
   }, [soundscape]);
+
+  useEffect(() => {
+    setWorldSoundtrackDuck(activeMinigame || isRidingVehicle);
+  }, [activeMinigame, isRidingVehicle]);
 
   const isFocusing = focusSecondsLeft !== null;
   const focusSecondsRef = useRef<number | null>(focusSecondsLeft);

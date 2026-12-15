@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
+import { isLowQuality } from "@/lib/world/graphics-profile";
 import {
   PORCH_FLOOR_Y,
   STUDIO_OX,
@@ -12,10 +13,12 @@ import type { SkyPalette } from "@/lib/world/sky";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import { createSoftRadialTexture } from "@/lib/world/three-textures";
 import type { HitProxyKit } from "@/lib/world/three-utils";
+import type { WorldGraphicsQuality } from "@/lib/world/types";
 
 export interface StreetDetailsHandles {
   interactables: THREE.Object3D[];
   setMailboxUnread: (hasUnread: boolean) => void;
+  setQuality: (quality: WorldGraphicsQuality) => void;
   applySky: (sky: SkyPalette) => void;
   animate: (nowSec: number, reducedMotion: boolean) => void;
 }
@@ -194,6 +197,17 @@ export function buildStreetDetails(
     lampGlowPoolMat,
     lanternCoords.length,
   );
+  // Fake selective emissive bloom halo around lantern bulbs (1 draw, balanced/high only, preserves MSAA)
+  const bulbHaloMat = new three.MeshBasicMaterial({
+    map: warmGlowTex,
+    transparent: true,
+    opacity: 0,
+    blending: three.AdditiveBlending,
+    depthWrite: false,
+    side: three.DoubleSide,
+  });
+  const bulbHaloGeo = new three.PlaneGeometry(1.34, 1.34);
+  const bulbHaloInst = new three.InstancedMesh(bulbHaloGeo, bulbHaloMat, lanternCoords.length * 2);
 
   lanternCoords.forEach(([lx, lz], idx) => {
     dummy.position.set(lx, 0.16, lz);
@@ -218,23 +232,39 @@ export function buildStreetDetails(
     dummy.rotation.set(-Math.PI / 2, 0, 0);
     dummy.updateMatrix();
     glowPoolInst.setMatrixAt(idx, dummy.matrix);
+
+    dummy.position.set(lx, 2.4, lz);
+    dummy.rotation.set(0, Math.PI * 0.25, 0);
+    dummy.updateMatrix();
+    bulbHaloInst.setMatrixAt(idx * 2, dummy.matrix);
+    dummy.rotation.set(0, -Math.PI * 0.25, 0);
+    dummy.updateMatrix();
+    bulbHaloInst.setMatrixAt(idx * 2 + 1, dummy.matrix);
   });
+  dummy.rotation.set(0, 0, 0);
   lampBaseInst.instanceMatrix.needsUpdate = true;
   postInst.instanceMatrix.needsUpdate = true;
   bulbInst.instanceMatrix.needsUpdate = true;
   lampCapInst.instanceMatrix.needsUpdate = true;
   glowPoolInst.instanceMatrix.needsUpdate = true;
-  for (const inst of [lampBaseInst, postInst, bulbInst, lampCapInst, glowPoolInst]) {
+  bulbHaloInst.instanceMatrix.needsUpdate = true;
+  for (const inst of [lampBaseInst, postInst, bulbInst, lampCapInst, glowPoolInst, bulbHaloInst]) {
     inst.frustumCulled = false;
   }
-  parent.add(lampBaseInst, postInst, bulbInst, lampCapInst, glowPoolInst);
+  parent.add(lampBaseInst, postInst, bulbInst, lampCapInst, glowPoolInst, bulbHaloInst);
 
   let mailboxHasUnread = false;
+  let halosEnabled = true;
 
   function setMailboxUnread(hasUnread: boolean) {
     mailboxHasUnread = hasUnread;
     mailboxFlagPivot.rotation.x = hasUnread ? 0 : -Math.PI * 0.5;
     mailboxAlertOrb.visible = hasUnread;
+  }
+
+  function setQuality(quality: WorldGraphicsQuality) {
+    halosEnabled = !isLowQuality(quality);
+    bulbHaloInst.visible = halosEnabled && bulbHaloMat.opacity > 0.01;
   }
 
   function applySky(sky: SkyPalette) {
@@ -243,6 +273,8 @@ export function buildStreetDetails(
       : Math.max(0.2, sky.lanternIntensity);
     lampGlowPoolMat.opacity = sky.isNight ? 0.62 : sky.phase === "uwian" ? 0.34 : 0;
     glowPoolInst.visible = lampGlowPoolMat.opacity > 0.01;
+    bulbHaloMat.opacity = sky.isNight ? 0.48 : sky.phase === "uwian" ? 0.24 : 0;
+    bulbHaloInst.visible = halosEnabled && bulbHaloMat.opacity > 0.01;
   }
 
   function animate(nowSec: number, reducedMotion: boolean) {
@@ -255,6 +287,7 @@ export function buildStreetDetails(
   return {
     interactables,
     setMailboxUnread,
+    setQuality,
     applySky,
     animate,
   };

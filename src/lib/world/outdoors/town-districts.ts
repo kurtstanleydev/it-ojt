@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import type { WorldShaderUniforms } from "@/lib/world/engine/world-shaders";
 import type { FullCourtLiveFrame } from "@/lib/world/basketball/fullcourt-types";
 import type {
   BasketballLivePose,
@@ -28,6 +29,7 @@ import type { WorldGraphicsQuality, WorldZoneId } from "@/lib/world/types";
 
 export interface TownDistrictsHandles {
   interactables: THREE.Object3D[];
+  outerRoadMat: THREE.MeshStandardMaterial;
   applySky: (sky: SkyPalette) => void;
   animate: (
     nowSec: number,
@@ -69,6 +71,7 @@ export function buildTownDistricts(
   balancedGroup: THREE.Group,
   highGroup: THREE.Group,
   anisotropy: number,
+  shaderUniforms?: WorldShaderUniforms,
 ): TownDistrictsHandles {
   const proxyKit = createHitProxyKit(three);
   const dummy = new three.Object3D();
@@ -99,7 +102,7 @@ export function buildTownDistricts(
     mats,
     anisotropy,
   );
-  const outerExpansion = buildOuterExpansionDistrict(three, parent, dummy, mats, anisotropy);
+  const outerExpansion = buildOuterExpansionDistrict(three, parent, dummy, mats, anisotropy, shaderUniforms);
 
   function applySky(sky: SkyPalette) {
     jeepney.applySky(sky);
@@ -145,6 +148,7 @@ export function buildTownDistricts(
       ...traffic.interactables,
       ...basketball.interactables,
     ],
+    outerRoadMat: outerExpansion.outerRoadMat,
     applySky,
     animate,
     appendTrafficLabels: traffic.appendTrafficLabels,

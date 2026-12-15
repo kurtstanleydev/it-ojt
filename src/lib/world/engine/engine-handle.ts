@@ -395,6 +395,7 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
 
 export function updateEngineState(ctx: EngineContext, next: World3DEngineState) {
   const prevMood = ctx.state.skyMood;
+  const prevSoundscape = ctx.state.soundscape;
   const prevQuality = ctx.state.renderSettings.quality;
   const prevCorkCount = ctx.state.corkboardCount;
   const prevUnread = ctx.state.unreadNotificationsCount;
@@ -407,6 +408,7 @@ export function updateEngineState(ctx: EngineContext, next: World3DEngineState) 
   ctx.state = next;
   ctx.selfAvatar.style = next.selfStyle;
 
+  if (next.soundscape !== prevSoundscape) ctx.outdoors.setRaining(next.soundscape === "rain");
   if (next.isModalOpen && !wasModalOpen) clearTransientInputs(ctx);
   if (wasOccluded && !next.isBackgroundOccluded) ctx.lastRenderMs = 0;
   if ((next.selfActivity ?? null) !== prevActivity) broadcastCurrentMove(ctx, true);
@@ -415,20 +417,12 @@ export function updateEngineState(ctx: EngineContext, next: World3DEngineState) 
     ctx.outdoorPathfinder = new WorldPathfinder(ctx.hitboxGrid, OUTDOOR_WORLD_BOUNDS, 28, AVATAR_RADIUS);
   }
   if (next.members !== prevMembers) {
-    for (const m of next.members) {
-      ctx.desks3d.updateDeskStatus(m.id, m.shiftStatus);
-    }
+    for (const m of next.members) ctx.desks3d.updateDeskStatus(m.id, m.shiftStatus);
   }
-  if (next.unreadNotificationsCount !== prevUnread) {
-    ctx.outdoors.setMailboxUnread(next.unreadNotificationsCount > 0);
-  }
-  if (next.pendingReviewCount !== prevPending) {
-    ctx.room.reviewBeacon.visible = next.isAdmin && next.pendingReviewCount > 0;
-  }
+  if (next.unreadNotificationsCount !== prevUnread) ctx.outdoors.setMailboxUnread(next.unreadNotificationsCount > 0);
+  if (next.pendingReviewCount !== prevPending) ctx.room.reviewBeacon.visible = next.isAdmin && next.pendingReviewCount > 0;
   if (next.renderSettings.quality !== prevQuality) {
-    if (ctx.pendingQualityRafId !== 0) {
-      window.cancelAnimationFrame(ctx.pendingQualityRafId);
-    }
+    if (ctx.pendingQualityRafId !== 0) window.cancelAnimationFrame(ctx.pendingQualityRafId);
     const targetQuality = next.renderSettings.quality;
     const targetMood = next.skyMood;
     ctx.pendingQualityRafId = window.requestAnimationFrame(() => {
@@ -440,11 +434,9 @@ export function updateEngineState(ctx: EngineContext, next: World3DEngineState) 
     });
   } else if (next.skyMood !== prevMood) {
     if (ctx.activeInterior) ctx.currentSky = getSkyPalette(next.skyMood);
-    else applySkyMood(ctx, next.skyMood, true);
+    else applySkyMood(ctx, next.skyMood, true, true);
   }
-  if (next.corkboardCount !== prevCorkCount) {
-    ctx.room.syncCorkCount(next.corkboardCount);
-  }
+  if (next.corkboardCount !== prevCorkCount) ctx.room.syncCorkCount(next.corkboardCount);
 }
 
 export function destroyEngine(

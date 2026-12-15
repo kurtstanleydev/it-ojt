@@ -2,18 +2,30 @@ import type { ResolvedSkyPhase, WorldSoundscape } from "@/lib/world/types";
 
 interface ActiveTrackHandle {
   readonly mode: WorldSoundscape;
+  readonly ctx: AudioContext;
+  readonly masterGain: GainNode;
   stop: () => void;
 }
 
 let activeTrack: ActiveTrackHandle | null = null;
 let currentPhase: ResolvedSkyPhase = "day";
+let isDucked = false;
 
 export function setSoundtrackSkyPhase(phase: ResolvedSkyPhase): void {
   currentPhase = phase;
 }
 
+/** Smoothly ducks ambient soundtrack by ~-5 dB during vehicle rides & active mini-games. */
+export function setSoundtrackDuck(ducked: boolean): void {
+  isDucked = ducked;
+  if (!activeTrack) return;
+  const now = activeTrack.ctx.currentTime;
+  activeTrack.masterGain.gain.setTargetAtTime(ducked ? 0.54 : 1.0, now, 0.22);
+}
+
 function playRhodesChord(
   ctx: AudioContext,
+  dest: AudioNode,
   notes: readonly number[],
   now: number,
   dur: number,
@@ -42,7 +54,7 @@ function playRhodesChord(
     body.connect(g);
     tine.connect(tineGain);
     tineGain.connect(g);
-    g.connect(ctx.destination);
+    g.connect(dest);
     body.start(now + stagger);
     tine.start(now + stagger);
     body.stop(now + stagger + dur + 0.05);
@@ -50,7 +62,7 @@ function playRhodesChord(
   }
 }
 
-function playBassPluck(ctx: AudioContext, freq: number, now: number, dur: number): void {
+function playBassPluck(ctx: AudioContext, dest: AudioNode, freq: number, now: number, dur: number): void {
   const osc = ctx.createOscillator();
   const g = ctx.createGain();
   osc.type = "triangle";
@@ -59,13 +71,14 @@ function playBassPluck(ctx: AudioContext, freq: number, now: number, dur: number
   g.gain.linearRampToValueAtTime(0.028, now + 0.025);
   g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
   osc.connect(g);
-  g.connect(ctx.destination);
+  g.connect(dest);
   osc.start(now);
   osc.stop(now + dur + 0.04);
 }
 
 function playSoftBrush(
   ctx: AudioContext,
+  dest: AudioNode,
   noise: AudioBuffer,
   now: number,
   highpassHz: number,
@@ -83,7 +96,7 @@ function playSoftBrush(
   g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
   src.connect(f);
   f.connect(g);
-  g.connect(ctx.destination);
+  g.connect(dest);
   src.start(now);
   src.stop(now + dur + 0.02);
 }
@@ -102,6 +115,10 @@ export function startWorldSoundtrack(
   if (activeTrack?.mode === mode) return;
   stopWorldSoundtrack();
   if (mode === "off") return;
+
+  const masterGain = ctx.createGain();
+  masterGain.gain.value = isDucked ? 0.54 : 1.0;
+  masterGain.connect(ctx.destination);
 
   const bedSrc = ctx.createBufferSource();
   bedSrc.buffer = noise;
@@ -133,7 +150,7 @@ export function startWorldSoundtrack(
         g.gain.setValueAtTime(0.012, now);
         g.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
         osc.connect(g);
-        g.connect(ctx.destination);
+        g.connect(masterGain);
         osc.start(now);
         osc.stop(now + 0.08);
       }, 1450),
@@ -151,7 +168,7 @@ export function startWorldSoundtrack(
         if (ctx.state !== "running") return;
         const now = ctx.currentTime;
         if (Math.random() < 0.6) {
-          playSoftBrush(ctx, noise, now, 2600 + Math.random() * 1400, 0.026, 0.035);
+          playSoftBrush(ctx, masterGain, noise, now, 2600 + Math.random() * 1400, 0.026, 0.035);
         } else {
           for (const d of [0, 0.07, 0.14]) {
             const osc = ctx.createOscillator();
@@ -161,7 +178,7 @@ export function startWorldSoundtrack(
             g.gain.setValueAtTime(0.006, now + d);
             g.gain.exponentialRampToValueAtTime(0.0001, now + d + 0.042);
             osc.connect(g);
-            g.connect(ctx.destination);
+            g.connect(masterGain);
             osc.start(now + d);
             osc.stop(now + d + 0.05);
           }
@@ -197,17 +214,17 @@ export function startWorldSoundtrack(
       const isUwian = currentPhase === "uwian";
 
       if (beatInBar === 0) {
-        playRhodesChord(ctx, bar.chord, now, 2.7, isNight ? 0.011 : isUwian ? 0.014 : 0.013);
-        playBassPluck(ctx, bar.bass, now, 0.9);
+        playRhodesChord(ctx, masterGain, bar.chord, now, 2.7, isNight ? 0.011 : isUwian ? 0.014 : 0.013);
+        playBassPluck(ctx, masterGain, bar.bass, now, 0.9);
       } else if (beatInBar === 1) {
-        playSoftBrush(ctx, noise, now, 3200, 0.011, 0.06);
+        playSoftBrush(ctx, masterGain, noise, now, 3200, 0.011, 0.06);
       } else if (beatInBar === 2) {
-        playBassPluck(ctx, bar.bass * 1.5, now, 0.6);
+        playBassPluck(ctx, masterGain, bar.bass * 1.5, now, 0.6);
         if (!isNight || step % 8 === 2) {
-          playRhodesChord(ctx, [bar.melody], now + 0.08, 0.9, 0.009);
+          playRhodesChord(ctx, masterGain, [bar.melody], now + 0.08, 0.9, 0.009);
         }
       } else {
-        playSoftBrush(ctx, noise, now, 2100, 0.015, 0.085);
+        playSoftBrush(ctx, masterGain, noise, now, 2100, 0.015, 0.085);
       }
       step += 1;
     };
@@ -220,12 +237,14 @@ export function startWorldSoundtrack(
   waveDepth.connect(bedGain.gain);
   bedSrc.connect(bedFilter);
   bedFilter.connect(bedGain);
-  bedGain.connect(ctx.destination);
+  bedGain.connect(masterGain);
   bedSrc.start();
   waveLfo.start();
 
   activeTrack = {
     mode,
+    ctx,
+    masterGain,
     stop() {
       for (const id of intervals) window.clearInterval(id);
       try {
@@ -236,6 +255,7 @@ export function startWorldSoundtrack(
         waveDepth.disconnect();
         bedFilter.disconnect();
         bedGain.disconnect();
+        masterGain.disconnect();
       } catch {
         // Ignore already-stopped nodes.
       }

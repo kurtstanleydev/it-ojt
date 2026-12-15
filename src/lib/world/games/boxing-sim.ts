@@ -15,6 +15,7 @@ export interface BoxingSimFighter {
   activeMove: BoxingSimMove | null; hitApplied: boolean; guarding: boolean;
   combo: number; roundsWon: number; hurtDir: number;
   skinHex: string; hairHex: string; counterReady: boolean; comboTimer: number;
+  bufferedMove?: BoxingSimMove | null; bufferedMoveTimer?: number;
 }
 
 export interface BoxingLivePose {
@@ -77,7 +78,7 @@ function makeFighter(
     hitApplied: false, guarding: false, combo: 0, roundsWon, hurtDir: 0,
     skinHex: skinHex ?? (corner === "blue" ? "#E5B68F" : "#D59C74"),
     hairHex: hairHex ?? (corner === "blue" ? "#2563EB" : "#DC2626"),
-    counterReady: false, comboTimer: 0,
+    counterReady: false, comboTimer: 0, bufferedMove: null, bufferedMoveTimer: 0,
   };
 }
 
@@ -171,13 +172,8 @@ function startMoveInPlace(state: BoxingSimState, f: BoxingSimFighter, move: Boxi
   if (f.phase !== "idle" && f.phase !== "block") return false;
   if (move === "dodge") {
     if (f.stamina < 10) return false;
-    f.stamina = Math.max(0, f.stamina - 10);
-    f.guarding = false;
-    f.phase = "slip";
-    f.activeMove = "dodge";
-    f.phaseTimer = SLIP_DUR;
-    f.phaseDur = SLIP_DUR;
-    f.hitApplied = false;
+    f.stamina = Math.max(0, f.stamina - 10); f.guarding = false;
+    f.phase = "slip"; f.activeMove = "dodge"; f.phaseTimer = SLIP_DUR; f.phaseDur = SLIP_DUR; f.hitApplied = false;
     return true;
   }
   if (move === "special" && f.special < 100) return false;
@@ -185,12 +181,8 @@ function startMoveInPlace(state: BoxingSimState, f: BoxingSimFighter, move: Boxi
   if (f.stamina < spec.stamina) return false;
   f.stamina = Math.max(0, f.stamina - spec.stamina);
   if (move === "special") f.special = 0;
-  f.guarding = false;
-  f.phase = "windup";
-  f.activeMove = move;
-  f.phaseTimer = spec.windup;
-  f.phaseDur = spec.windup;
-  f.hitApplied = false;
+  f.guarding = false; f.phase = "windup"; f.activeMove = move;
+  f.phaseTimer = spec.windup; f.phaseDur = spec.windup; f.hitApplied = false;
   return true;
 }
 
@@ -200,7 +192,17 @@ export function triggerBoxingSimMove(
   if (state.status !== "fighting") return state;
   const next = cloneState(state);
   const f = corner === "blue" ? next.blue : next.red;
-  if (!startMoveInPlace(next, f, move)) return state;
+  if (!startMoveInPlace(next, f, move)) {
+    // 150ms input buffer so presses near the end of recovery/hurt fire cleanly on frame 1
+    if (move !== "block" && f.phase !== "ko" && f.phase !== "victory") {
+      f.bufferedMove = move;
+      f.bufferedMoveTimer = 0.15;
+      return next;
+    }
+    return state;
+  }
+  f.bufferedMove = null;
+  f.bufferedMoveTimer = 0;
   next.seq += 1;
   return next;
 }
@@ -209,11 +211,7 @@ function recordImpact(
   state: BoxingSimState, x: number, y: number, z: number,
   kind: BoxingImpactKind, shake: number, hitstop: number, callout?: string,
 ): void {
-  state.impactSeq += 1;
-  state.impactX = x;
-  state.impactY = y;
-  state.impactZ = z;
-  state.impactKind = kind;
+  state.impactSeq += 1; state.impactX = x; state.impactY = y; state.impactZ = z; state.impactKind = kind;
   state.cameraShake = Math.max(state.cameraShake, shake);
   state.hitstopSec = Math.max(state.hitstopSec, hitstop);
   if (callout) { state.callout = callout; state.calloutSeq += 1; }
@@ -311,6 +309,10 @@ function resolveStrike(state: BoxingSimState, atk: BoxingSimFighter, def: Boxing
 }
 
 function advanceFighter(state: BoxingSimState, f: BoxingSimFighter, opp: BoxingSimFighter, dt: number): void {
+  if (f.bufferedMoveTimer && f.bufferedMoveTimer > 0) {
+    f.bufferedMoveTimer = Math.max(0, f.bufferedMoveTimer - dt);
+    if (f.bufferedMoveTimer <= 0) f.bufferedMove = null;
+  }
   if (f.combo > 0) {
     f.comboTimer -= dt;
     if (f.comboTimer <= 0) { f.combo = 0; f.comboTimer = 0; }
@@ -343,6 +345,12 @@ function advanceFighter(state: BoxingSimState, f: BoxingSimFighter, opp: BoxingS
     f.activeMove = f.guarding ? "block" : null;
     f.phaseTimer = 0;
     f.phaseDur = 0;
+    if (f.bufferedMove && (f.bufferedMoveTimer ?? 0) > 0) {
+      const queued = f.bufferedMove;
+      f.bufferedMove = null;
+      f.bufferedMoveTimer = 0;
+      if (startMoveInPlace(state, f, queued)) state.seq += 1;
+    }
   }
 }
 

@@ -1,4 +1,4 @@
-import { stepBasketballMatch } from "@/lib/world/basketball/kuroko-sim-step";
+import { stepBasketballMatch as stepBasketballMatchRaw } from "@/lib/world/basketball/kuroko-sim-step";
 import {
   canTriggerDunk,
   clampBasketballValue,
@@ -34,7 +34,6 @@ export {
   finishBasketballMatch,
   snapshotBasketballDisplay,
   snapshotBasketballPose,
-  stepBasketballMatch,
   type BasketballActionOutcome,
   type BasketballSimState,
 };
@@ -58,7 +57,8 @@ export function createBasketballMatchState(
     isSprinting: false, isClamping: false, stamina: 100, dribbleStepAcc: 0,
     lastCourtMoveX: 0, lastCourtMoveZ: 0, crossoverCooldown: 0, crossoverTimer: 0,
     crossoverDir: 0, crossoverBurstVx: 0, crossoverBurstVz: 0, pumpFakeTimer: 0,
-    playerStealTimer: 0, playerBlockTimer: 0, actionCooldown: 0, charging: false,
+    playerStealTimer: 0, playerBlockTimer: 0, actionCooldown: 0,
+    bufferedAction: null, bufferedActionTimer: 0, charging: false,
     meter: 0, meterDir: 1, shotLockSec: 0, shotLockDur: 0.8,
     activeReleaseKind: "dribble", lastReleaseGrade: null, releaseGradeTimer: 0,
     greenFlashSec: 0, streak: 0, bestStreak: 0, makes: 0, attempts: 0,
@@ -101,8 +101,20 @@ export function triggerBasketballCrossover(
     state.pendingShot ||
     state.crossoverCooldown > 0
   ) {
+    if (
+      state.possession === "player" &&
+      !state.charging &&
+      !state.pendingShot &&
+      state.crossoverCooldown > 0 &&
+      state.crossoverCooldown <= 0.18
+    ) {
+      state.bufferedAction = "crossover";
+      state.bufferedActionTimer = 0.15;
+    }
     return {};
   }
+  state.bufferedAction = null;
+  state.bufferedActionTimer = 0;
   state.started = true;
   const spec = KUROKO_STYLES[state.styleId];
 
@@ -164,8 +176,21 @@ export function triggerBasketballPumpFake(state: BasketballSimState): Basketball
     state.pendingShot ||
     state.actionCooldown > 0
   ) {
+    if (
+      !state.done &&
+      state.possession === "player" &&
+      !state.charging &&
+      !state.pendingShot &&
+      state.actionCooldown > 0 &&
+      state.actionCooldown <= 0.18
+    ) {
+      state.bufferedAction = "pump-fake";
+      state.bufferedActionTimer = 0.15;
+    }
     return {};
   }
+  state.bufferedAction = null;
+  state.bufferedActionTimer = 0;
   state.started = true;
   state.pumpFakeTimer = 0.32;
   state.actionCooldown = 0.72;
@@ -187,8 +212,14 @@ export function triggerBasketballPumpFake(state: BasketballSimState): Basketball
 
 export function triggerBasketballSteal(state: BasketballSimState): BasketballActionOutcome {
   if (state.done || state.possession !== "bot" || state.pendingShot || state.actionCooldown > 0) {
+    if (!state.done && state.possession === "bot" && !state.pendingShot && state.actionCooldown > 0 && state.actionCooldown <= 0.18) {
+      state.bufferedAction = "crossover";
+      state.bufferedActionTimer = 0.15;
+    }
     return {};
   }
+  state.bufferedAction = null;
+  state.bufferedActionTimer = 0;
   state.started = true;
   state.playerStealTimer = 0.34;
   state.actionCooldown = state.inZone ? 0.52 : 0.82;
@@ -396,4 +427,40 @@ export function releaseBasketballShot(state: BasketballSimState): BasketballActi
   };
 
   return { shot };
+}
+
+/**
+ * Steps the 1v1 simulation and automatically flushes any 150ms buffered crossover,
+ * pump-fake, or steal input on the exact frame cooldown clears.
+ */
+export function stepBasketballMatch(
+  state: BasketballSimState,
+  dt: number,
+  input?: BasketballMoveInput,
+): BasketballActionOutcome {
+  if (state.bufferedActionTimer && state.bufferedActionTimer > 0) {
+    state.bufferedActionTimer = Math.max(0, state.bufferedActionTimer - dt);
+    if (state.bufferedActionTimer <= 0) state.bufferedAction = null;
+  }
+  const outcome = stepBasketballMatchRaw(state, dt, input);
+  if (!state.done && state.bufferedAction && (state.bufferedActionTimer ?? 0) > 0) {
+    const queued = state.bufferedAction;
+    if (queued === "crossover") {
+      const canCross = state.possession === "player" ? state.crossoverCooldown <= 0 : state.actionCooldown <= 0;
+      if (canCross && !state.charging && !state.pendingShot && state.shotLockSec <= 0) {
+        state.bufferedAction = null;
+        state.bufferedActionTimer = 0;
+        const bufferedRes = triggerBasketballCrossover(state, input);
+        if (bufferedRes.sfx || bufferedRes.callout) {
+          return { ...outcome, sfx: outcome.sfx ?? bufferedRes.sfx, callout: outcome.callout ?? bufferedRes.callout };
+        }
+      }
+    } else if (queued === "pump-fake" && state.possession === "player" && state.actionCooldown <= 0 && !state.charging && !state.pendingShot && state.shotLockSec <= 0) {
+      state.bufferedAction = null;
+      state.bufferedActionTimer = 0;
+      const bufferedRes = triggerBasketballPumpFake(state);
+      if (bufferedRes.sfx) return { ...outcome, sfx: outcome.sfx ?? bufferedRes.sfx };
+    }
+  }
+  return outcome;
 }

@@ -1,5 +1,9 @@
 import type * as THREE from "three";
 import {
+  attachFoliageWindShader,
+  type WorldShaderUniforms,
+} from "@/lib/world/engine/world-shaders";
+import {
   FIESTA_BANDERITA_SPANS,
   FIESTA_POLE_COORDS,
   PHILIPPINE_BLOSSOM_TREES,
@@ -32,6 +36,7 @@ export function buildFilipinoAcnhFlora(
   bambooMat: THREE.Material,
   stoneBaseMat: THREE.Material,
   stepStones: readonly SteppingStoneSpec[],
+  shaderUniforms?: WorldShaderUniforms,
 ): FilipinoAcnhFloraHandles {
   // 1. Optional stepping-stone paths
   let stoneInst: THREE.InstancedMesh | null = null;
@@ -69,9 +74,15 @@ export function buildFilipinoAcnhFlora(
     [0.78, 2.25, 0.3, 0.92],
     [0, 2.28, -0.7, 0.94],
   ];
+  const blossomCanopyMat = new three.MeshLambertMaterial({ color: "#FFFFFF" });
+  if (shaderUniforms) {
+    attachFoliageWindShader(blossomCanopyMat, shaderUniforms, {
+      amp: 0.08, freq: 1.4, baseOffset: -0.75, span: 1.85, backlight: 0.13, keySuffix: "blossom",
+    });
+  }
   const blossomCanopyInst = new three.InstancedMesh(
     new three.IcosahedronGeometry(1, 1),
-    new three.MeshLambertMaterial({ color: "#FFFFFF" }),
+    blossomCanopyMat,
     tCount * canopyOffsets.length,
   );
   blossomCanopyInst.castShadow = true;
@@ -130,9 +141,15 @@ export function buildFilipinoAcnhFlora(
   parent.add(poleInst);
 
   const totalFlags = FIESTA_BANDERITA_SPANS.reduce((acc, s) => acc + s.flags, 0);
+  const flagMat = new three.MeshLambertMaterial({ color: "#FFFFFF" });
+  if (shaderUniforms) {
+    attachFoliageWindShader(flagMat, shaderUniforms, {
+      amp: 0.055, freq: 2.75, baseOffset: -0.17, span: 0.34, backlight: 0.06, keySuffix: "banderita",
+    });
+  }
   const flagInst = new three.InstancedMesh(
     new three.ConeGeometry(0.18, 0.34, 3),
-    new three.MeshLambertMaterial({ color: "#FFFFFF" }),
+    flagMat,
     totalFlags,
   );
   const fiestaPalette = [

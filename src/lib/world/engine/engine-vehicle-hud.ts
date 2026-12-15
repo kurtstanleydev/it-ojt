@@ -9,6 +9,7 @@ import {
 } from "@/lib/world/audio/moto-audio-engine";
 import { spawnDust } from "@/lib/world/engine/engine-path-trail";
 import type { EngineContext } from "@/lib/world/engine/engine-types";
+import { triggerWorldHaptic } from "@/lib/world/game-feel";
 import { getWorldDistrictName } from "@/lib/world/layout";
 import { MOTORCYCLE_MODEL_SPECS } from "@/lib/world/outdoors/street-motorcycles";
 import { playWorldChime } from "@/lib/world/sfx";
@@ -149,6 +150,7 @@ export function syncActiveMotorcycleAudio(
   if (stepRes.issWokeUp) playMotoStarterSfx(dtSpec.starterType);
   if (stepRes.autoShifted && d.speedKph > 15) {
     playMotoShiftPopSfx(true, v.model);
+    triggerWorldHaptic("shift", ctx.reducedMotion);
     spawnDust(ctx, ctx.selfAvatar.x, ctx.selfAvatar.y, 1);
   }
   if (stepRes.decelPop) playMotoDecelPopSfx(v.model);

@@ -15,8 +15,10 @@ import {
   getGroundElevation,
   getMemberAccentColor,
   OFFICE_FLOOR_Y,
+  WORLD_ZONES,
 } from "@/lib/world/layout";
 import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
+import { updateWorldSpatialAmbience } from "@/lib/world/sfx";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import type { WorldShowcasePropId } from "@/lib/world/types";
 
@@ -165,6 +167,42 @@ export function stepAvatarsAndAmbient(
         }
     : null;
 
+  // Subtle head look-at toward nearby NPC, shopkeeper, or interactable station (zero allocations!)
+  let lookTargetYaw: number | null = null;
+  if (!activeVehicle && !ctx.activeWorkoutStation && !ctx.activeBasketballPose) {
+    let lookDx = 0;
+    let lookDz = 0;
+    let hasLook = false;
+    if (ctx.activeInterior) {
+      lookDx = ctx.activeInterior.keeperPos.x - playerWorldX;
+      lookDz = ctx.activeInterior.keeperPos.z - playerWorldZ;
+      hasLook = lookDx * lookDx + lookDz * lookDz <= 4.6 * 4.6;
+    } else if (ctx.currentNearby) {
+      const nb = ctx.currentNearby;
+      if (nb.kind === "npc") {
+        const proxy = ctx.townNpcs.interactables.find((o) => o.userData.interactId === nb.id);
+        if (proxy) {
+          lookDx = proxy.position.x - playerWorldX;
+          lookDz = proxy.position.z - playerWorldZ;
+          hasLook = true;
+        }
+      } else if (nb.kind === "zone") {
+        const zone = WORLD_ZONES.find((z) => z.id === nb.id);
+        if (zone) {
+          lookDx = to3dX(zone.interactPoint.x) - playerWorldX;
+          lookDz = to3dZ(zone.interactPoint.y) - playerWorldZ;
+          hasLook = lookDx * lookDx + lookDz * lookDz <= 4.5 * 4.5;
+        }
+      }
+    }
+    if (hasLook && lookDx * lookDx + lookDz * lookDz > 0.08) {
+      let relYaw = Math.atan2(lookDx, lookDz) - playerYaw;
+      while (relYaw > Math.PI) relYaw -= Math.PI * 2;
+      while (relYaw < -Math.PI) relYaw += Math.PI * 2;
+      if (Math.abs(relYaw) < 1.35) lookTargetYaw = relYaw;
+    }
+  }
+
   selfRig.root.position.set(playerWorldX, effectiveGroundY + vehicleSeatYOffset, playerWorldZ);
   selfRig.root.rotation.y = hideSelfForFpv ? ctx.fpCam.yaw : playerYaw;
   selfRig.updatePose({
@@ -175,6 +213,7 @@ export function stepAvatarsAndAmbient(
     jumpVy: selfAvatar.jumpVy,
     landingSquash: ctx.selfLandingSquash,
     turnRate: playerTurnRate,
+    lookTargetYaw,
     isSittingDesk: !ctx.activeInterior && Boolean(selfAvatar.sittingAtDeskUserId),
     isSittingSpot: ctx.activeInterior
       ? interiorPlayer.seatedStation
@@ -221,6 +260,16 @@ export function stepAvatarsAndAmbient(
   }
 
   if (ctx.activeInterior) {
+    if (nowMs - ctx.lastSpatialAudioMs >= 100) {
+      ctx.lastSpatialAudioMs = nowMs;
+      updateWorldSpatialAmbience({
+        listenerX3d: playerWorldX,
+        listenerZ3d: playerWorldZ,
+        listenerYaw: isFirstPerson ? ctx.fpCam.yaw : ctx.orbit.yaw,
+        isInterior: true,
+        isRidingVehicle: false,
+      });
+    }
     ctx.activeInterior.animate(
       nowSec,
       dt,
@@ -375,6 +424,7 @@ export function stepAvatarsAndAmbient(
     outdoors.syncBasketballMode(ctx.activeBasketballPose);
     outdoors.syncFullCourtFrame(ctx.activeFullCourtFrame);
     updateDynamicSunShadow(ctx, playerWorldX, playerWorldZ);
+    const listenerYaw = isFirstPerson ? ctx.fpCam.yaw : ctx.orbit.yaw;
     const { arrivedStop, drama } = outdoors.animate(
       nowSec,
       dt,
@@ -383,9 +433,29 @@ export function stepAvatarsAndAmbient(
       playerWorldX,
       playerWorldZ,
       Boolean(ctx.activeVehicle),
+      listenerYaw,
+      false,
     );
     if (arrivedStop) {
       handleJeepneyArrival(ctx, arrivedStop);
+    }
+    if (nowMs - ctx.lastSpatialAudioMs >= 100) {
+      ctx.lastSpatialAudioMs = nowMs;
+      const jeep = outdoors.getJeepneyState();
+      updateWorldSpatialAmbience({
+        listenerX3d: playerWorldX,
+        listenerZ3d: playerWorldZ,
+        listenerYaw,
+        isInterior: false,
+        isRidingVehicle: Boolean(ctx.activeVehicle),
+        traffic: {
+          x3d: jeep.x3d,
+          z3d: jeep.z3d,
+          vx3d: Math.sin(jeep.yaw) * 7.5,
+          vz3d: Math.cos(jeep.yaw) * 7.5,
+          moving: jeep.moving,
+        },
+      });
     }
     ctx.townNpcs.animate(nowSec, dt, wallNowMs, reducedMotion, drama, playerWorldX, playerWorldZ);
     if (!suppressHudLabels) {

@@ -123,7 +123,8 @@ function isVertexColorBakeable(
     if (mat.emissiveIntensity > 0 && (mat.emissive.r > 0 || mat.emissive.g > 0 || mat.emissive.b > 0)) {
       return null;
     }
-    const r = Math.round(mat.roughness * 5) / 5;
+    // Clamp minimum roughness >= 0.18 on static merged metallic buckets for specular anti-aliasing
+    const r = Math.max(0.18, Math.round(mat.roughness * 5) / 5);
     const mt = Math.round(mat.metalness * 4) / 4;
     return {
       kind: "standard",

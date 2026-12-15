@@ -1,4 +1,8 @@
 import type * as THREE from "three";
+import {
+  createWorldShaderUniforms,
+  syncWorldShaderSkyUniforms,
+} from "@/lib/world/engine/world-shaders";
 import type { FullCourtLiveFrame } from "@/lib/world/basketball/fullcourt-types";
 import type {
   BasketballLivePose,
@@ -14,6 +18,7 @@ import type {
 } from "@/lib/world/outdoors/vehicle-traffic";
 import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import { buildCoastalLandmarks } from "@/lib/world/outdoors/coastal-landmarks";
+import { buildOutdoorContactAo } from "@/lib/world/outdoors/contact-ao-decals";
 import { buildFilipinoAcnhVillage } from "@/lib/world/outdoors/filipino-acnh-village";
 import { buildInstancedFoliage } from "@/lib/world/outdoors/foliage-instanced";
 import { buildStreetDetails } from "@/lib/world/outdoors/street-details";
@@ -21,6 +26,7 @@ import { buildTerrainAtmosphere } from "@/lib/world/outdoors/terrain-atmosphere"
 import { buildTerrainHangouts } from "@/lib/world/outdoors/terrain-hangouts";
 import { buildTownDistricts } from "@/lib/world/outdoors/town-districts";
 import { buildTownPlaza } from "@/lib/world/outdoors/town-plaza";
+import { buildWeatherSystem } from "@/lib/world/outdoors/weather-system";
 import type { SkyPalette } from "@/lib/world/sky";
 import { createHitProxyKit } from "@/lib/world/three-utils";
 import type { WorldGraphicsQuality, WorldZoneId } from "@/lib/world/types";
@@ -51,6 +57,8 @@ export interface ThreeOutdoorsHandles {
   alightJeepney: () => { wx: number; wy: number };
   setMailboxUnread: (hasUnread: boolean) => void;
   setQuality: (quality: WorldGraphicsQuality) => void;
+  setRaining: (raining: boolean) => void;
+  getWetness: () => number;
   applySky: (sky: SkyPalette) => void;
   animate: (
     nowSec: number,
@@ -60,6 +68,8 @@ export interface ThreeOutdoorsHandles {
     playerX3d: number,
     playerZ3d: number,
     ignorePlayerYield?: boolean,
+    cameraYaw?: number,
+    isInterior?: boolean,
   ) => { arrivedStop: JeepneyRouteStop | null; drama: TrafficDramaEvent | null };
   appendTrafficLabels: (out: LabelAnchorData[], nowMs: number) => void;
   reactToPlayerHorn: (playerX3d: number, playerZ3d: number) => void;
@@ -77,13 +87,14 @@ export function buildThreeIslandOutdoors(
   const balancedGroup = new three.Group();
   const highGroup = new three.Group();
   parent.add(balancedGroup, highGroup);
+  const shaderUniforms = createWorldShaderUniforms(three);
 
   // 1. Layered Tropical Coastline, Curved Coconut Palms, Offshore Lighthouse, Pier & Bangka!
-  const coastal = buildCoastalLandmarks(three, parent, balancedGroup, highGroup, anisotropy);
+  const coastal = buildCoastalLandmarks(three, parent, balancedGroup, highGroup, anisotropy, shaderUniforms);
 
   // 2. Town Boulevards, Curbs, Crosswalks, Compass Plaza, Manila Skyline & Districts!
-  const plaza = buildTownPlaza(three, parent, balancedGroup, anisotropy);
-  const districts = buildTownDistricts(three, parent, balancedGroup, highGroup, anisotropy);
+  const plaza = buildTownPlaza(three, parent, balancedGroup, anisotropy, shaderUniforms);
+  const districts = buildTownDistricts(three, parent, balancedGroup, highGroup, anisotropy, shaderUniforms);
   interactables.push(...districts.interactables);
 
   // 3. Front Porch, Park Benches, Studio Mailbox & Ornate Vintage Street Lamps
@@ -91,18 +102,25 @@ export function buildThreeIslandOutdoors(
   interactables.push(...street.interactables);
 
   // 4-5b. Instanced Fruit/Leaf Trees, Flower Beds, Picket Fences & Coastal Shrubs
-  const foliage = buildInstancedFoliage(three, parent, dummy, anisotropy);
+  const foliage = buildInstancedFoliage(three, parent, dummy, anisotropy, shaderUniforms);
 
   // 6. Philippine Urban Streetscape (Sari-Sari Store, Piso WiFi, Street Food Carts, Bayside Shed, Trash Drums & Flora)
-  const village = buildFilipinoAcnhVillage(three, parent, balancedGroup, dummy, proxyKit, anisotropy);
+  const village = buildFilipinoAcnhVillage(three, parent, balancedGroup, dummy, proxyKit, anisotropy, shaderUniforms);
   interactables.push(...village.interactables);
+
+  // 6b. Baked Contact AO grounding buildings, shops, vendors, carts & shelters (+1 draw across all 4 tiers!)
+  const contactAo = buildOutdoorContactAo(three, parent, dummy);
 
   // 7-8. Baroque Wishing Pond Fountain (with Koi) & South Park Campfire Hangout
   const hangouts = buildTerrainHangouts(three, parent, balancedGroup, dummy, proxyKit);
   interactables.push(...hangouts.interactables);
 
-  // 9. Sky Dome, Sun/Moon, Clouds, Fireflies, Petals & Butterflies
+  // 9. Sky Dome, Sun/Moon, Clouds, Fireflies, Petals & Butterflies + Monsoon Rain/Wet-Surface System
   const atmosphere = buildTerrainAtmosphere(three, parent, dummy, isCompactDevice);
+  const weather = buildWeatherSystem(three, parent, shaderUniforms);
+  weather.registerWetMaterial({ material: plaza.asphaltMat, dryRoughness: 0.88, wetRoughness: 0.24, dryMetalness: 0.04, wetMetalness: 0.14 });
+  weather.registerWetMaterial({ material: plaza.cobbleMat, dryRoughness: 0.84, wetRoughness: 0.32, dryMetalness: 0.04, wetMetalness: 0.1 });
+  weather.registerWetMaterial({ material: districts.outerRoadMat, dryRoughness: 0.87, wetRoughness: 0.24, dryMetalness: 0.04, wetMetalness: 0.14 });
 
   let activeQuality: WorldGraphicsQuality = isCompactDevice ? "eco" : "balanced";
   let lastPhaseIsEveningOrNight = false;
@@ -114,12 +132,16 @@ export function buildThreeIslandOutdoors(
     highGroup.visible = quality === "high";
     foliage.setQuality(quality);
     village.setQuality(quality);
+    contactAo.setQuality(quality);
+    street.setQuality(quality);
     hangouts.setQuality(quality);
     coastal.lighthouseBeaconPivot.visible = !low && lastPhaseIsEveningOrNight;
     atmosphere.setQuality(quality);
+    weather.setQuality(quality);
   }
 
   function applySky(sky: SkyPalette) {
+    syncWorldShaderSkyUniforms(shaderUniforms, sky);
     atmosphere.applySky(sky);
     street.applySky(sky);
     plaza.skylineWinMat.opacity = sky.litWindowAlpha;
@@ -145,7 +167,12 @@ export function buildThreeIslandOutdoors(
     playerX3d: number,
     playerZ3d: number,
     ignorePlayerYield = false,
+    cameraYaw = 0,
+    isInterior = false,
   ): { arrivedStop: JeepneyRouteStop | null; drama: TrafficDramaEvent | null } {
+    shaderUniforms.uOjtTime.value = nowSec;
+    shaderUniforms.uOjtCloudOffset.value = (nowSec * 0.42) % 260;
+    weather.animate(nowSec, dt, playerX3d, playerZ3d, cameraYaw, activeQuality, reducedMotion, isInterior);
     const trafficRes = districts.animate(
       nowSec,
       dt,
@@ -208,6 +235,8 @@ export function buildThreeIslandOutdoors(
     alightJeepney: districts.alightJeepney,
     setMailboxUnread: street.setMailboxUnread,
     setQuality,
+    setRaining: weather.setRaining,
+    getWetness: weather.getWetness,
     applySky,
     animate,
     appendTrafficLabels: districts.appendTrafficLabels,

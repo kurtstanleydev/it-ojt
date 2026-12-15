@@ -335,12 +335,18 @@ export function updateAvatarPose(
 
     torso.scale.set(buildWidth, 1 + breath * 0.018 * idleWeight, buildDepth);
     headGroup.position.set(0, 1.135 + headDropY + breath * 0.014 * idleWeight, headForwardZ);
-    // Curious periodic idle look-around + slight look into turns while running
+    // Curious periodic idle look-around + smooth head look-at toward nearby NPCs/stations
     const idleLook = Math.sin(poseOpts.nowSec * 0.62 + state.blinkOffset * 2.1);
-    headGroup.rotation.y =
+    const defaultHeadYaw =
       (idleLook > 0.45 ? (idleLook - 0.45) * 0.55 : idleLook < -0.45 ? (idleLook + 0.45) * 0.55 : 0) *
         idleWeight -
       smoothTurnLean * 0.28 * moveBlend;
+    const rawTargetLook =
+      poseOpts.lookTargetYaw !== undefined && poseOpts.lookTargetYaw !== null
+        ? Math.max(-0.62, Math.min(0.62, poseOpts.lookTargetYaw))
+        : defaultHeadYaw;
+    state.smoothLookYaw += (rawTargetLook - state.smoothLookYaw) * Math.min(1, dt * 8.5);
+    headGroup.rotation.y = state.smoothLookYaw;
     headGroup.rotation.z = Math.sin(poseOpts.nowSec * 1.15 + state.blinkOffset) * 0.04 * idleWeight;
 
     // Counter-pitch legs when Kuba/Yuko so sneakers stay firmly grounded!
@@ -352,15 +358,22 @@ export function updateAvatarPose(
     leftArmPivot.rotation.z = (isKuba ? -0.05 : 0.05) * idleWeight;
     rightArmPivot.rotation.z = (isKuba ? 0.05 : -0.05) * idleWeight;
 
-    // Secondary bounce on backpack, lanyard ID card & head accessories
+    // Critically-damped spring follow-through on backpack & lanyard ID card
+    const targetPackY = stepBounce * 0.72 - Math.max(-0.08, Math.min(0.08, (poseOpts.jumpVy ?? 0) * 0.014));
+    state.packBounceVy += ((targetPackY - state.packBounceY) * 140 - state.packBounceVy * 18) * dt;
+    state.packBounceY = Math.max(-0.08, Math.min(0.09, state.packBounceY + state.packBounceVy * dt));
+    const targetLanyard = smoothTurnLean * 0.26 * moveBlend + Math.sin(poseOpts.walkPhase) * 0.06 * moveBlend;
+    state.lanyardSwingVel += ((targetLanyard - state.lanyardSwing) * 110 - state.lanyardSwingVel * 14) * dt;
+    state.lanyardSwing = Math.max(-0.36, Math.min(0.36, state.lanyardSwing + state.lanyardSwingVel * dt));
+
     if (packGroupRef) {
-      packGroupRef.position.y = (isKuba ? 0.625 : 0.59) + stepBounce * 0.55;
+      packGroupRef.position.y = (isKuba ? 0.625 : 0.59) + state.packBounceY;
       packGroupRef.rotation.x =
         (isKuba ? 0.22 : isSlouch ? 0.09 : 0) - 0.08 * moveBlend - (poseOpts.jumpVy ?? 0) * 0.02;
     }
     if (lanyardCardGroup) {
       lanyardCardGroup.rotation.x = -0.14 * moveBlend - Math.abs(swing) * 0.16;
-      lanyardCardGroup.rotation.z = smoothTurnLean * 0.22 * moveBlend;
+      lanyardCardGroup.rotation.z = state.lanyardSwing;
     }
     accessoryGroup.rotation.z =
       Math.sin(poseOpts.walkPhase) * 0.05 * moveBlend +

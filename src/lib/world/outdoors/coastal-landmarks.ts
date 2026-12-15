@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import type { WorldShaderUniforms } from "@/lib/world/engine/world-shaders";
 import { buildCoastalOceanWildlife } from "@/lib/world/outdoors/coastal-ocean-wildlife";
 import { buildCoastalParkFeatures } from "@/lib/world/outdoors/coastal-park-features";
 import type { SkyPalette } from "@/lib/world/sky";
@@ -37,6 +38,7 @@ export function buildCoastalLandmarks(
   balancedGroup: THREE.Group,
   highGroup: THREE.Group,
   anisotropy: number,
+  shaderUniforms?: WorldShaderUniforms,
 ): CoastalLandmarksHandles {
   const dummy = new three.Object3D();
 
@@ -46,6 +48,7 @@ export function buildCoastalLandmarks(
     balancedGroup,
     dummy,
     anisotropy,
+    shaderUniforms,
   );
   const parkFeatures = buildCoastalParkFeatures(
     three,

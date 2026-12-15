@@ -10,6 +10,7 @@ import {
   type BoxingBotDifficulty, type BoxingLivePose, type BoxingSimCorner, type BoxingSimMove, type BoxingSimState,
 } from "@/lib/world/games/boxing-sim";
 import { shouldAdoptRemoteLobby, type ComparableLobbyMeta } from "@/lib/world/games/multiplayer-sync";
+import { triggerWorldHaptic } from "@/lib/world/game-feel";
 import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
 import { playGameWinFanfare, playGymCueSfx } from "@/lib/world/sfx";
 import type { GymWorkoutLiveState, WorldAvatarStyle, WorldGraphicsQuality } from "@/lib/world/types";
@@ -275,6 +276,9 @@ export function WorldBoxingHud({
 
       if (next.impactSeq !== lastImpactSeqRef.current) {
         lastImpactSeqRef.current = next.impactSeq;
+        triggerWorldHaptic(
+          next.impactKind === "ko" ? "ko" : next.impactKind === "special" || next.impactKind === "counter" ? "heavy" : next.impactKind === "block" ? "tap" : "hit",
+        );
         playGymCueSfx(
           next.impactKind === "ko"
             ? "fanfare"

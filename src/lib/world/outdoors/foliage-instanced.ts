@@ -1,4 +1,8 @@
 import type * as THREE from "three";
+import {
+  attachFoliageWindShader,
+  type WorldShaderUniforms,
+} from "@/lib/world/engine/world-shaders";
 import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import { STUDIO_OX, STUDIO_OY } from "@/lib/world/layout";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
@@ -20,6 +24,7 @@ export function buildInstancedFoliage(
   parent: THREE.Object3D,
   dummy: THREE.Object3D,
   anisotropy: number,
+  shaderUniforms?: WorldShaderUniforms,
 ): InstancedFoliageHandles {
   // 4. Branched ACNH Fruit & Leaf Trees (InstancedMesh — 5 draw calls for all 26 perimeter cliff & campus trees!)
   const treeCoords: ReadonlyArray<{ x: number; z: number; scale: number; fruit: boolean }> = [
@@ -108,9 +113,20 @@ export function buildInstancedFoliage(
     shades.push(0.25 + light * 0.86, 0.4 + light * 0.68, 0.68 + light * 0.24);
   }
   canopy.setAttribute("color", new three.Float32BufferAttribute(shades, 3));
+  const canopyMat = new three.MeshLambertMaterial({ vertexColors: true });
+  if (shaderUniforms) {
+    attachFoliageWindShader(canopyMat, shaderUniforms, {
+      amp: 0.075,
+      freq: 1.35,
+      baseOffset: -0.75,
+      span: 1.85,
+      backlight: 0.12,
+      keySuffix: "canopy",
+    });
+  }
   const canopyInst = new three.InstancedMesh(
     canopy,
-    new three.MeshLambertMaterial({ vertexColors: true }),
+    canopyMat,
     treeCoords.length * puffOffsets.length,
   );
   canopyInst.castShadow = true;
@@ -236,19 +252,33 @@ export function buildInstancedFoliage(
     new three.Color("#EC4899"),
     new three.Color("#38BDF8"),
   ];
+  const flowerStemMat = new three.MeshLambertMaterial({ color: "#22C55E" });
+  const flowerCenterMat = new three.MeshLambertMaterial({ color: "#FACC15" });
+  const flowerPetalMat = new three.MeshLambertMaterial({ color: "#FFFFFF" });
+  if (shaderUniforms) {
+    attachFoliageWindShader(flowerStemMat, shaderUniforms, {
+      amp: 0.035, freq: 2.15, baseOffset: -0.14, span: 0.28, backlight: 0, keySuffix: "fstem",
+    });
+    attachFoliageWindShader(flowerCenterMat, shaderUniforms, {
+      amp: 0.038, freq: 2.15, baseOffset: -0.12, span: 0.2, backlight: 0.06, keySuffix: "fctr",
+    });
+    attachFoliageWindShader(flowerPetalMat, shaderUniforms, {
+      amp: 0.038, freq: 2.15, baseOffset: -0.12, span: 0.2, backlight: 0.09, keySuffix: "fpet",
+    });
+  }
   const stemInst = new three.InstancedMesh(
     new three.CylinderGeometry(0.028, 0.028, 0.28, 6),
-    new three.MeshLambertMaterial({ color: "#22C55E" }),
+    flowerStemMat,
     flowerSpots.length,
   );
   const centerInst = new three.InstancedMesh(
     new three.SphereGeometry(0.075, 6, 4),
-    new three.MeshLambertMaterial({ color: "#FACC15" }),
+    flowerCenterMat,
     flowerSpots.length,
   );
   const flowerPetalInst = new three.InstancedMesh(
     new three.IcosahedronGeometry(0.074, 0),
-    new three.MeshLambertMaterial({ color: "#FFFFFF" }),
+    flowerPetalMat,
     flowerSpots.length * 5,
   );
   let fpIdx = 0;
@@ -298,9 +328,15 @@ export function buildInstancedFoliage(
     }
     for (let n = 0; n < 16; n++) borders.push([side * (5.38 + n * 0.46), to3dZ(714)]);
   }
+  const groundLeavesMat = new three.MeshLambertMaterial({ color: "#FFFFFF" });
+  if (shaderUniforms) {
+    attachFoliageWindShader(groundLeavesMat, shaderUniforms, {
+      amp: 0.048, freq: 1.9, baseOffset: -0.25, span: 0.6, backlight: 0.09, keySuffix: "gleaf",
+    });
+  }
   const groundLeaves = new three.InstancedMesh(
     new three.IcosahedronGeometry(1, 0),
-    new three.MeshLambertMaterial({ color: "#FFFFFF" }),
+    groundLeavesMat,
     borders.length * 6,
   );
   const leafColor = new three.Color();
@@ -377,9 +413,15 @@ export function buildInstancedFoliage(
     [-108.8, 82.8, 1.24], [-68.5, 83.4, 1.1], [68.5, 83.4, 1.1], [108.8, 82.8, 1.26],
     [-109.2, 8.0, 1.18], [109.2, 8.0, 1.18], [-109.0, -28.0, 1.12], [109.0, -28.0, 1.12],
   ];
+  const coastBushMat = new three.MeshLambertMaterial({ color: "#4DA85A" });
+  if (shaderUniforms) {
+    attachFoliageWindShader(coastBushMat, shaderUniforms, {
+      amp: 0.055, freq: 1.45, baseOffset: -0.45, span: 1.15, backlight: 0.1, keySuffix: "bush",
+    });
+  }
   const coastBushInst = new three.InstancedMesh(
     new three.SphereGeometry(0.66, 10, 8),
-    new three.MeshLambertMaterial({ color: "#4DA85A" }),
+    coastBushMat,
     coastBushes.length,
   );
   coastBushes.forEach(([bx, bz, s], idx) => {

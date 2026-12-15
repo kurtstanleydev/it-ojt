@@ -88,7 +88,7 @@ function formatTimer(seconds: number): string {
 
 interface WorldFloatingTopHudProps {
   onlineCount: number;
-  fpsReadout: number | null;
+  fpsReadout: string | number | null;
   skyMood: WorldSkyMood;
   cameraMode: WorldCameraMode;
   soundscape: WorldSoundscape;
@@ -184,7 +184,7 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
 
         {fpsReadout !== null ? (
           <span className="inline-flex h-8 items-center rounded-full border border-border/90 bg-surface/95 px-2.5 font-mono text-[10.5px] font-semibold text-muted-foreground tabular-nums shadow-[var(--shadow-popover)]">
-            {fpsReadout} FPS
+            {typeof fpsReadout === "number" ? `${fpsReadout} FPS` : fpsReadout}
           </span>
         ) : null}
 

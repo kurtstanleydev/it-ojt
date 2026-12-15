@@ -1,13 +1,27 @@
 import { releaseMotoAudioContext } from "@/lib/world/audio/moto-audio-engine";
 import {
+  applySpatialAmbienceAudio,
+  computeSpatialAmbienceMix,
+  stopSpatialAmbienceAudio,
+  type SpatialAmbienceInput,
+} from "@/lib/world/audio/spatial-ambience";
+import {
+  detectWorldSurface,
+  playSurfaceFootstepAudio,
+} from "@/lib/world/audio/surface-audio";
+import {
+  setSoundtrackDuck,
   setSoundtrackSkyPhase,
   startWorldSoundtrack,
   stopWorldSoundtrack,
 } from "@/lib/world/audio/world-soundtrack";
 import { releaseBasketballAudio } from "@/lib/world/sfx-basketball";
-import type { WorldSoundscape } from "@/lib/world/types";
+import type { WorldShopZoneId, WorldSoundscape } from "@/lib/world/types";
 
-export { setSoundtrackSkyPhase as setWorldSoundtrackSkyPhase };
+export {
+  setSoundtrackDuck as setWorldSoundtrackDuck,
+  setSoundtrackSkyPhase as setWorldSoundtrackSkyPhase,
+};
 
 let audioCtx: AudioContext | null = null;
 let noiseBuf: AudioBuffer | null = null;
@@ -446,8 +460,30 @@ export function playGameWinFanfare(game: WorldWinGameKind): void {
   for (const [f, d, dur] of gymNotes) scheduleTone(ctx, "triangle", f, null, now + d, dur, 0.064);
 }
 
+/** Surface-aware procedural footsteps (silent until Web Audio is unlocked by user gesture). */
+export function playWorldFootstep(
+  wx: number,
+  wy: number,
+  activeShopId: WorldShopZoneId | null,
+  sprinting: boolean,
+  wetness: number,
+  stepParity: number,
+): void {
+  if (!audioCtx || audioCtx.state !== "running") return;
+  const surface = detectWorldSurface(wx, wy, activeShopId);
+  playSurfaceFootstepAudio(audioCtx, getNoise(audioCtx), surface, sprinting, wetness, stepParity);
+}
+
+/** Updates spatial fountain, campfire, coastline surf & passing traffic Doppler audio (~10Hz). */
+export function updateWorldSpatialAmbience(input: SpatialAmbienceInput): void {
+  if (!audioCtx || audioCtx.state !== "running") return;
+  const mix = computeSpatialAmbienceMix(input);
+  applySpatialAmbienceAudio(audioCtx, getNoise(audioCtx), mix);
+}
+
 export function releaseWorldAudio(): void {
   stopWorldSoundtrack();
+  stopSpatialAmbienceAudio();
   releaseMotoAudioContext();
   noiseBuf = null;
   if (audioCtx && audioCtx.state !== "closed") {

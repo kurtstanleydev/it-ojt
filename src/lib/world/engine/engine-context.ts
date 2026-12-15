@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { createDrsState } from "@/lib/world/engine/dynamic-resolution";
 import { createPathTrailAndRipple } from "@/lib/world/engine/engine-path-trail";
 import type {
   EngineContext,
@@ -266,6 +267,10 @@ export function createInitialEngineContext(
     notifiedReady: false,
     wasFirstPerson: initialState.cameraMode === "first-person",
     currentSky,
+    baseSkyTarget: currentSky,
+    skyTransition: null,
+    lastWeatherSkyWetness: 0,
+    drsState: createDrsState(),
     activeQuality: initialState.renderSettings.quality,
     pinchStartDist: 0,
     pinchStartZoom: defaultDist,
@@ -299,6 +304,9 @@ export function createInitialEngineContext(
     frameShowcaseSec: 0,
     lastShadowAnchorX: 0,
     lastShadowAnchorZ: 0,
+    lastStepCount: 0,
+    lastSpatialAudioMs: 0,
+    vehicleBumpShake: 0,
     virtualThrottle: 0,
     virtualBrake: 0,
     virtualDrift: 0,

@@ -63,17 +63,33 @@ export function buildPhilippineJeepneyRig(
   jeepShadow.position.y = 0.039;
   jeep.add(jeepShadow);
 
-  // Quantized PBR materials so optimizeStaticSubtree collapses static trim cleanly
-  const bodyMat = new three.MeshStandardMaterial({
-    color: currentLivery.bodyHex,
-    roughness: currentLivery.id === "patok-chrome" ? 0.2 : 0.4,
-    metalness: currentLivery.id === "patok-chrome" ? 0.75 : 0.25,
-  });
-  const hoodMat = new three.MeshStandardMaterial({
-    color: currentLivery.hoodHex,
-    roughness: 0.2,
-    metalness: 0.25,
-  });
+  // Quantized PBR materials (hero rideable BAYAN Jeepney gets glossy clearcoat at 0 extra draws!)
+  const bodyMat = allowSkinSwitch
+    ? new three.MeshPhysicalMaterial({
+        color: currentLivery.bodyHex,
+        roughness: currentLivery.id === "patok-chrome" ? 0.2 : 0.38,
+        metalness: currentLivery.id === "patok-chrome" ? 0.75 : 0.25,
+        clearcoat: 0.55,
+        clearcoatRoughness: 0.22,
+      })
+    : new three.MeshStandardMaterial({
+        color: currentLivery.bodyHex,
+        roughness: currentLivery.id === "patok-chrome" ? 0.2 : 0.4,
+        metalness: currentLivery.id === "patok-chrome" ? 0.75 : 0.25,
+      });
+  const hoodMat = allowSkinSwitch
+    ? new three.MeshPhysicalMaterial({
+        color: currentLivery.hoodHex,
+        roughness: 0.22,
+        metalness: 0.25,
+        clearcoat: 0.62,
+        clearcoatRoughness: 0.18,
+      })
+    : new three.MeshStandardMaterial({
+        color: currentLivery.hoodHex,
+        roughness: 0.2,
+        metalness: 0.25,
+      });
   const stripeMat = new three.MeshStandardMaterial({
     color: currentLivery.stripeHex,
     roughness: 0.2,

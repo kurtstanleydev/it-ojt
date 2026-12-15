@@ -1,4 +1,10 @@
 import type * as THREE from "three";
+import {
+  attachFoliageWindShader,
+  attachGroundMacroShader,
+  attachLagoonWaterShader,
+  type WorldShaderUniforms,
+} from "@/lib/world/engine/world-shaders";
 import { lagoonGeometry, palmLeaf, palmTrunk } from "@/lib/world/outdoors/island-geometry";
 import type { SkyPalette } from "@/lib/world/sky";
 import { createWaterBumpTexture } from "@/lib/world/three-graphics";
@@ -26,16 +32,6 @@ export interface CoastalOceanWildlifeHandles {
   ) => void;
 }
 
-interface PalmFrondMeta {
-  x: number;
-  y: number;
-  z: number;
-  yaw: number;
-  scale: number;
-  phase: number;
-  pitch: number;
-}
-
 interface CoastalSeagull {
   root: THREE.Group;
   leftWing: THREE.Group;
@@ -58,6 +54,7 @@ export function buildCoastalOceanWildlife(
   balancedGroup: THREE.Group,
   dummy: THREE.Object3D,
   anisotropy: number,
+  shaderUniforms?: WorldShaderUniforms,
 ): CoastalOceanWildlifeHandles {
   // 1. Layered Island Base: Clover Meadow Top + Overhanging Turf Lip + Terracotta Cliff + Sand Cove + Ocean
   const grassTex = createCloverMeadowTexture(three, anisotropy);
@@ -65,11 +62,19 @@ export function buildCoastalOceanWildlife(
   const cliffEarthMat = new three.MeshLambertMaterial({ color: "#A47449" });
   const cliffLowerMat = new three.MeshLambertMaterial({ color: "#8C603B" });
   const turfLipMat = new three.MeshLambertMaterial({ color: "#79C966" });
+  const grassTopMat = new three.MeshLambertMaterial({ map: grassTex });
+  if (shaderUniforms) {
+    attachGroundMacroShader(grassTopMat, shaderUniforms, {
+      kind: "grass",
+      wetDarken: 0.14,
+      cloudStrength: 0.085,
+    });
+  }
 
   const groundMesh = new three.Mesh(new three.BoxGeometry(222, 1.0, 158), [
     cliffEarthMat,
     cliffEarthMat,
-    new three.MeshLambertMaterial({ map: grassTex }),
+    grassTopMat,
     cliffEarthMat,
     cliffEarthMat,
     cliffEarthMat,
@@ -120,17 +125,18 @@ export function buildCoastalOceanWildlife(
 
   const oceanWaterTex = createWaterRippleTexture(three, anisotropy);
   const oceanBumpTex = createWaterBumpTexture(three, anisotropy);
-  const ocean = new three.Mesh(
-    lagoonGeometry(three, false),
-    new three.MeshStandardMaterial({
-      map: oceanWaterTex,
-      vertexColors: true,
-      bumpMap: oceanBumpTex,
-      bumpScale: 0.09,
-      roughness: 0.32,
-      metalness: 0.06,
-    }),
-  );
+  const oceanMat = new three.MeshStandardMaterial({
+    map: oceanWaterTex,
+    vertexColors: true,
+    bumpMap: oceanBumpTex,
+    bumpScale: 0.09,
+    roughness: 0.32,
+    metalness: 0.06,
+  });
+  if (shaderUniforms) {
+    attachLagoonWaterShader(oceanMat, shaderUniforms);
+  }
+  const ocean = new three.Mesh(lagoonGeometry(three, false), oceanMat);
   ocean.position.y = -1.42;
   parent.add(ocean);
 
@@ -182,14 +188,22 @@ export function buildCoastalOceanWildlife(
   const palmTrunkInst = new three.InstancedMesh(palmTrunk(three), palmBarkMat, palmSpecs.length);
   const fronds = 9;
   const palmFrondMat = new three.MeshLambertMaterial({ vertexColors: true, side: three.DoubleSide });
+  if (shaderUniforms) {
+    attachFoliageWindShader(palmFrondMat, shaderUniforms, {
+      amp: 0.14,
+      freq: 1.55,
+      radialAxis: "z",
+      span: 2.15,
+      backlight: 0.12,
+      keySuffix: "palm",
+    });
+  }
   const palmFrondInst = new three.InstancedMesh(palmLeaf(three), palmFrondMat, palmSpecs.length * fronds);
   const frondColor = new three.Color();
 
   const coconutGeo = new three.SphereGeometry(0.16, 7, 6);
   const coconutMat = new three.MeshLambertMaterial({ color: "#6D4C2F" });
   const coconutInst = new three.InstancedMesh(coconutGeo, coconutMat, palmSpecs.length * 3);
-
-  const palmFrondMeta: PalmFrondMeta[] = [];
 
   let frondIdx = 0;
   let nutIdx = 0;
@@ -221,7 +235,6 @@ export function buildCoastalOceanWildlife(
       const pitch = f % 3 === 0 ? -0.51 : 0.04 + 0.16 * (f % 2);
       const scale = p.scale * (f % 3 === 0 ? 0.76 : 1);
       const yaw = Math.PI * 2 * f / fronds + p.yaw;
-      palmFrondMeta.push({ x: topX, y: topY, z: topZ, yaw, pitch, scale, phase: pIdx * 0.7 + f * 0.45 });
       dummy.position.set(topX, topY, topZ);
       dummy.rotation.set(pitch, yaw, 0, "YXZ");
       dummy.scale.setScalar(scale);
@@ -312,21 +325,6 @@ export function buildCoastalOceanWildlife(
     oceanBumpTex.offset.x = (oceanBumpTex.offset.x - dt * 0.024) % 1;
     oceanBumpTex.offset.y = (oceanBumpTex.offset.y + dt * 0.018) % 1;
     oceanShimmer.scale.x = 1 + Math.sin(nowSec * 1.8) * 0.1;
-
-    // Gentle tropical breeze swaying all coconut palm crowns
-    for (let i = 0; i < palmFrondMeta.length; i += 1) {
-      const m = palmFrondMeta[i];
-      if (!m) continue;
-      const sway = Math.sin(nowSec * 1.65 + m.phase) * 0.085;
-      dummy.position.set(m.x, m.y, m.z);
-      dummy.rotation.set(m.pitch + sway, m.yaw, sway * 0.45, "YXZ");
-      dummy.scale.setScalar(m.scale);
-      dummy.updateMatrix();
-      palmFrondInst.setMatrixAt(i, dummy.matrix);
-    }
-    palmFrondInst.instanceMatrix.needsUpdate = true;
-
-    dummy.rotation.set(0, 0, 0, "XYZ");
 
     // Soaring coastal seagulls gliding & flapping over the tropical lagoon
     for (const g of gulls) {

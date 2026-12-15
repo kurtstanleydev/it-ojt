@@ -92,6 +92,8 @@ export interface AvatarPoseOptions {
   jumpVy?: number;
   landingSquash?: number;
   turnRate?: number;
+  /** Optional relative local yaw (radians) toward a nearby NPC/interactable for subtle head look-at. */
+  lookTargetYaw?: number | null;
   isSittingDesk: boolean;
   isSittingSpot: "lounge" | "campfire" | null;
   activeEmote: WorldEmoteId | null;
@@ -191,4 +193,9 @@ export interface AvatarAnimState {
   readonly blinkOffset: number;
   moveBlend: number;
   smoothTurnLean: number;
+  smoothLookYaw: number;
+  packBounceY: number;
+  packBounceVy: number;
+  lanyardSwing: number;
+  lanyardSwingVel: number;
 }

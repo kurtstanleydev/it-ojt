@@ -24,6 +24,9 @@ export function stepCamera(
   } = ctx;
 
   // Damped 3D Camera — supports Wii-Style Gym Action Camera, Close-Up Item Showcase, Interior Diorama, Orbit, Follow, Close & First-Person!
+  if (ctx.vehicleBumpShake > 0) {
+    ctx.vehicleBumpShake = Math.max(0, ctx.vehicleBumpShake - dt * 1.8);
+  }
   const damp = Math.min(1, dt * 10);
   const fcPose = !ctx.activeInterior ? ctx.activeFullCourtFrame : null;
   const bPose = !ctx.activeInterior && !fcPose?.active ? ctx.activeBasketballPose : null;
@@ -252,9 +255,14 @@ export function stepCamera(
 
     const isSport = v.model === "sportsbike";
     const seatFwd = isSport ? -0.08 : -0.14;
+    const bumpY =
+      !reducedMotion && ctx.vehicleBumpShake > 0
+        ? Math.sin(nowMs * 0.082) * ctx.vehicleBumpShake * 0.22
+        : 0;
     const eyeY =
       effectiveGroundY +
       (isSport ? 1.24 : 1.35) +
+      bumpY +
       (reducedMotion ? 0 : Math.sin(nowMs * 0.025) * 0.006 * Math.min(1, Math.abs(v.drivetrain.speedKph) / 80));
     const camX = playerWorldX + Math.sin(bikeYaw) * seatFwd;
     const camZ = playerWorldZ + Math.cos(bikeYaw) * seatFwd;
@@ -302,10 +310,14 @@ export function stepCamera(
     orbit.distance += (27 - orbit.distance) * Math.min(1, dt * 3.5);
     desiredTargetScratch.set(playerWorldX, effectiveGroundY + 1.4, playerWorldZ);
     orbit.lookAt.lerp(desiredTargetScratch, Math.min(1, dt * 5));
+    const bumpY =
+      !reducedMotion && ctx.vehicleBumpShake > 0
+        ? Math.sin(nowMs * 0.082) * ctx.vehicleBumpShake * 0.28
+        : 0;
     const horiz = Math.cos(orbit.pitch) * orbit.distance;
     camera.position.set(
       orbit.lookAt.x + Math.sin(orbit.yaw) * horiz,
-      orbit.lookAt.y + Math.sin(orbit.pitch) * orbit.distance,
+      orbit.lookAt.y + Math.sin(orbit.pitch) * orbit.distance + bumpY,
       orbit.lookAt.z + Math.cos(orbit.yaw) * horiz,
     );
     camera.lookAt(orbit.lookAt);
@@ -360,10 +372,14 @@ export function stepCamera(
     }
     orbit.lookAt.lerp(desiredTargetScratch, damp);
 
+    const bumpY =
+      !reducedMotion && ctx.vehicleBumpShake > 0
+        ? Math.sin(nowMs * 0.082) * ctx.vehicleBumpShake * 0.28
+        : 0;
     const horiz = Math.cos(orbit.pitch) * orbit.distance;
     camera.position.set(
       orbit.lookAt.x + Math.sin(orbit.yaw) * horiz,
-      orbit.lookAt.y + Math.sin(orbit.pitch) * orbit.distance,
+      orbit.lookAt.y + Math.sin(orbit.pitch) * orbit.distance + bumpY,
       orbit.lookAt.z + Math.cos(orbit.yaw) * horiz,
     );
     camera.lookAt(orbit.lookAt);

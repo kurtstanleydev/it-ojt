@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
+import type { WorldShaderUniforms } from "@/lib/world/engine/world-shaders";
 import { isPotatoQuality } from "@/lib/world/graphics-profile";
 import { turnedProfile } from "@/lib/world/model-geometry";
 import { BARANGAY_TRASH_DRUMS } from "@/lib/world/outdoors/filipino-acnh-anchors";
@@ -31,6 +32,7 @@ export function buildFilipinoAcnhVillage(
   dummy: THREE.Object3D,
   proxyKit: HitProxyKit,
   anisotropy: number,
+  shaderUniforms?: WorldShaderUniforms,
 ): FilipinoAcnhVillageHandles {
   const villageRoot = new three.Group();
   parent.add(villageRoot);
@@ -99,6 +101,7 @@ export function buildFilipinoAcnhVillage(
     bambooMat,
     stoneBaseMat,
     [],
+    shaderUniforms,
   );
 
   return {

@@ -1,5 +1,9 @@
 import type * as THREE from "three";
 import {
+  attachGroundMacroShader,
+  type WorldShaderUniforms,
+} from "@/lib/world/engine/world-shaders";
+import {
   createPlazaMedallionTexture,
   createSignpostPlankTexture,
 } from "@/lib/world/exteriors/exterior-textures";
@@ -19,6 +23,8 @@ import { makeFrontSignBox } from "@/lib/world/three-utils";
 export interface TownPlazaHandles {
   skylineWinMat: THREE.MeshBasicMaterial;
   skylineBeaconMat: THREE.MeshBasicMaterial;
+  asphaltMat: THREE.MeshStandardMaterial;
+  cobbleMat: THREE.MeshStandardMaterial;
 }
 
 function buildMergedSurfaceGeometry(
@@ -74,6 +80,7 @@ export function buildTownPlaza(
   parent: THREE.Object3D,
   _balancedGroup: THREE.Group,
   anisotropy: number,
+  shaderUniforms?: WorldShaderUniforms,
 ): TownPlazaHandles {
   const dummy = new three.Object3D();
 
@@ -104,6 +111,14 @@ export function buildTownPlaza(
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   });
+  if (shaderUniforms) {
+    attachGroundMacroShader(asphaltMat, shaderUniforms, {
+      kind: "asphalt",
+      wetDarken: 0.24,
+      cloudStrength: 0.065,
+      puddleBoost: 0.52,
+    });
+  }
   const asphaltMesh = new three.Mesh(
     buildMergedSurfaceGeometry(three, asphaltRects, 0.024, 0.42),
     asphaltMat,
@@ -167,6 +182,14 @@ export function buildTownPlaza(
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   });
+  if (shaderUniforms) {
+    attachGroundMacroShader(cobbleMat, shaderUniforms, {
+      kind: "cobble",
+      wetDarken: 0.18,
+      cloudStrength: 0.065,
+      puddleBoost: 0.36,
+    });
+  }
   const cobbleMesh = new three.Mesh(
     buildMergedSurfaceGeometry(three, cobbleRects, 0.025, 0.55),
     cobbleMat,
@@ -418,5 +441,7 @@ export function buildTownPlaza(
   return {
     skylineWinMat,
     skylineBeaconMat,
+    asphaltMat,
+    cobbleMat,
   };
 }

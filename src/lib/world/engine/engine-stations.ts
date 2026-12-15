@@ -37,6 +37,7 @@ import {
 import { WorldPathfinder } from "@/lib/world/pathfinding";
 import { computeShopSpawnOffset } from "@/lib/world/realtime-helpers";
 import { broadcastCurrentMove } from "@/lib/world/engine/engine-remote-avatars";
+import { triggerWorldHaptic } from "@/lib/world/game-feel";
 import { playJumpBoing } from "@/lib/world/sfx";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import {
@@ -111,6 +112,7 @@ export function triggerJump(ctx: EngineContext) {
     spawnDust(ctx, ctx.selfAvatar.x, ctx.selfAvatar.y, 4);
   }
   playJumpBoing();
+  triggerWorldHaptic("jump", ctx.reducedMotion);
   broadcastCurrentMove(ctx, true);
 }
 
@@ -330,6 +332,14 @@ export async function enterShop(ctx: EngineContext, shopId: WorldShopZoneId) {
   ctx.fpCam.targetPitch = -0.02;
 
   applyInteriorLighting(ctx, built);
+  if (typeof ctx.renderer.compileAsync === "function") {
+    await Promise.race([
+      ctx.renderer.compileAsync(ctx.scene, ctx.camera).catch(() => {}),
+      new Promise<void>((resolve) => {
+        window.setTimeout(resolve, 220);
+      }),
+    ]);
+  }
   ctx.lastNearbyKey = "";
   ctx.state.onShopInteriorChange?.(built.meta);
   broadcastCurrentMove(ctx, true);

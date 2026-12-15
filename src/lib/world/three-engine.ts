@@ -1,4 +1,9 @@
 import type * as THREE from "three";
+import {
+  computeEffectivePixelRatio,
+  getDrsScale,
+  stepDrsController,
+} from "@/lib/world/engine/dynamic-resolution";
 import { createInitialEngineContext } from "@/lib/world/engine/engine-context";
 import { stepAvatarsAndAmbient } from "@/lib/world/engine/engine-frame-avatars";
 import { stepCamera } from "@/lib/world/engine/engine-frame-camera";
@@ -15,6 +20,7 @@ import {
 import {
   applyRenderQuality,
   applySkyMood,
+  stepSkyAndWeatherLighting,
   syncAnalogClock,
 } from "@/lib/world/engine/engine-lighting";
 import { getOrCreateRig } from "@/lib/world/engine/engine-props";
@@ -49,13 +55,7 @@ export function startThreeOfficeEngine(
   const initPotato = isPotatoQuality(initQuality);
   const initLow = isLowQuality(initQuality);
   const initDpr = window.devicePixelRatio || 1;
-  const initPixelRatio = initPotato
-    ? Math.min(initDpr, 0.6)
-    : initQuality === "eco"
-      ? 0.75
-      : initQuality === "high"
-        ? Math.min(Math.max(initDpr, 1.25), 1.5)
-        : Math.min(initDpr, 1.0);
+  const initPixelRatio = computeEffectivePixelRatio(initQuality, initDpr, 1.0);
 
   // 1. High-Throughput WebGL Renderer (stencil off saves mobile TBDR tile RAM; baked static shadows!)
   const renderer = new three.WebGLRenderer({
@@ -69,7 +69,7 @@ export function startThreeOfficeEngine(
   // Static shadow baking: buildings/trees/desks cast crisp soft shadows with 0% per-frame shadow pass!
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
-  renderer.toneMapping = three.ACESFilmicToneMapping;
+  renderer.toneMapping = three.AgXToneMapping;
   renderer.domElement.className = "block h-full w-full touch-none";
   container.appendChild(renderer.domElement);
 
@@ -183,9 +183,15 @@ export function startThreeOfficeEngine(
   });
 
   getOrCreateRig(ctx, currentUser.id, initialState.selfStyle);
+  outdoors.setRaining(initialState.soundscape === "rain");
   applyRenderQuality(ctx, initialState.renderSettings.quality, true);
   applySkyMood(ctx, initialState.skyMood);
   syncAnalogClock(ctx);
+
+  // Asynchronous PSO / WebGL shader warmup behind the arrival curtain (prevents first-turn stutters)
+  if (typeof renderer.compileAsync === "function") {
+    void renderer.compileAsync(scene, camera).catch(() => {});
+  }
 
   const handle = createWorld3DHandle(ctx);
   const detachInputs = attachEngineInputs(ctx);
@@ -237,13 +243,42 @@ export function startThreeOfficeEngine(
 
     const trackFps =
       !occluded &&
-      Boolean(ctx.state.onFpsSample) &&
+      (Boolean(ctx.state.onFpsSample) ||
+        Boolean(ctx.state.onPerfSample) ||
+        Boolean(ctx.state.renderSettings.autoQuality)) &&
       (ctx.state.renderSettings.showFps || Boolean(ctx.state.renderSettings.autoQuality));
-    if (trackFps && ctx.state.onFpsSample) {
+    if (trackFps) {
       ctx.fpsFrameCount += 1;
       const elapsed = nowMs - ctx.fpsWindowStartMs;
       if (elapsed >= 500) {
-        ctx.state.onFpsSample(Math.round((ctx.fpsFrameCount * 1000) / elapsed));
+        const fps = Math.round((ctx.fpsFrameCount * 1000) / elapsed);
+        if (
+          stepDrsController(
+            ctx.drsState,
+            fps,
+            elapsed / 1000,
+            ctx.activeQuality,
+            ctx.state.renderSettings.fpsCap,
+            Boolean(ctx.state.renderSettings.autoQuality),
+          )
+        ) {
+          const nextRatio = computeEffectivePixelRatio(
+            ctx.activeQuality,
+            window.devicePixelRatio || 1,
+            getDrsScale(ctx.drsState),
+          );
+          if (Math.abs(ctx.renderer.getPixelRatio() - nextRatio) > 0.01) {
+            ctx.renderer.setPixelRatio(nextRatio);
+            ctx.renderer.setSize(ctx.viewW, ctx.viewH, false);
+          }
+        }
+        ctx.state.onFpsSample?.(fps);
+        ctx.state.onPerfSample?.({
+          fps,
+          calls: ctx.renderer.info.render.calls,
+          triangles: ctx.renderer.info.render.triangles,
+          drsScale: getDrsScale(ctx.drsState),
+        });
         ctx.fpsFrameCount = 0;
         ctx.fpsWindowStartMs = nowMs;
       }
@@ -257,6 +292,7 @@ export function startThreeOfficeEngine(
       ctx.lastClockSyncMs = wallNowMs;
     }
 
+    stepSkyAndWeatherLighting(ctx, dt);
     const isFirstPerson = stepSimulation(ctx, dt, nowMs);
     stepAvatarsAndAmbient(ctx, dt, nowMs, nowSec, wallNowMs, isFirstPerson);
     stepCamera(ctx, dt, nowMs, isFirstPerson);

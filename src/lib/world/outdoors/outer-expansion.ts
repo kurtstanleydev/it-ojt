@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
+import { attachGroundMacroShader, type WorldShaderUniforms } from "@/lib/world/engine/world-shaders";
 import {
   BIKER_TAMBAYAN_POS, DRIFT_ARENA_POS, EXPRESS_LANES,
   OUTER_LAMP_COORDS, PETRO_STATION_POS, ROAD_LANES,
@@ -22,6 +23,7 @@ interface SpatialLodChunk {
 }
 
 export interface OuterExpansionHandles {
+  outerRoadMat: THREE.MeshStandardMaterial;
   applySky: (sky: SkyPalette) => void;
   updateDistanceLod: (camX: number, camZ: number, quality: WorldGraphicsQuality) => void;
 }
@@ -62,11 +64,8 @@ function buildMergedAsphaltGeo(
  * lamps, and spatial distance-LOD chunks for sustained 60-120 FPS performance.
  */
 export function buildOuterExpansionDistrict(
-  three: typeof THREE,
-  parent: THREE.Object3D,
-  dummy: THREE.Object3D,
-  mats: DistrictMaterials,
-  anisotropy: number,
+  three: typeof THREE, parent: THREE.Object3D, dummy: THREE.Object3D,
+  mats: DistrictMaterials, anisotropy: number, shaderUniforms?: WorldShaderUniforms,
 ): OuterExpansionHandles {
   const chunks: SpatialLodChunk[] = [];
   const ex = EXPRESS_LANES;
@@ -96,17 +95,17 @@ export function buildOuterExpansionDistrict(
     { x1: BIKER_TAMBAYAN_POS.x - 310, z1: BIKER_TAMBAYAN_POS.y - 125, x2: BIKER_TAMBAYAN_POS.x + 310, z2: BIKER_TAMBAYAN_POS.y + 155 },
   ];
 
-  const roadMesh = new three.Mesh(
-    buildMergedAsphaltGeo(three, outerRoadRects, 0.023, 0.42),
-    new three.MeshStandardMaterial({
-      map: createAsphaltRoadTexture(three, anisotropy),
-      roughness: 0.87,
-      metalness: 0.04,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
-    }),
-  );
+  const outerRoadMat = new three.MeshStandardMaterial({
+    map: createAsphaltRoadTexture(three, anisotropy),
+    roughness: 0.87, metalness: 0.04,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+  });
+  if (shaderUniforms) {
+    attachGroundMacroShader(outerRoadMat, shaderUniforms, {
+      kind: "asphalt", wetDarken: 0.24, cloudStrength: 0.065, puddleBoost: 0.52,
+    });
+  }
+  const roadMesh = new three.Mesh(buildMergedAsphaltGeo(three, outerRoadRects, 0.023, 0.42), outerRoadMat);
   roadMesh.receiveShadow = true;
   roadMesh.userData.isFloor = true;
   parent.add(roadMesh);
@@ -492,5 +491,5 @@ export function buildOuterExpansionDistrict(
     }
   }
 
-  return { applySky, updateDistanceLod };
+  return { outerRoadMat, applySky, updateDistanceLod };
 }

@@ -22,6 +22,7 @@ import type {
   BasketballCamView, BasketballHudDisplay, BasketballLivePose, BasketballMatchResult,
   BasketballMoveInput, BasketballShotLaunch, KurokoStyleId,
 } from "@/lib/world/basketball/kuroko-types";
+import { triggerWorldHaptic } from "@/lib/world/game-feel";
 import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
 import { playGameWinFanfare } from "@/lib/world/sfx";
 import { playBasketballSfx } from "@/lib/world/sfx-basketball";
@@ -219,7 +220,7 @@ export function WorldBasketballHud({
       const prevBallKind = sim.ball.kind;
       const outcome = stepFullCourtMatch(sim, dt, { [sim.controlledPlayerId]: inp });
       if (practicingFc && sim.ball.kind === "shot" && prevBallKind !== "shot") recordAction("shoot");
-      if (outcome.sfx) playBasketballSfx(outcome.sfx);
+      if (outcome.sfx) { playBasketballSfx(outcome.sfx); if (outcome.sfx === "dunk" || outcome.sfx === "swish" || outcome.sfx === "block") triggerWorldHaptic(outcome.sfx === "dunk" ? "dunk" : outcome.sfx === "swish" ? "swish" : "hit"); }
       if (sim.callout && sim.callout.seq !== lastCalloutSeq) { lastCalloutSeq = sim.callout.seq; calloutCbRef.current(sim.callout.text); }
       if (outcome.finished && !practicingFc) {
         setFcResult(outcome.finished);
@@ -248,7 +249,8 @@ export function WorldBasketballHud({
   }, []);
 
   const applyKOutcome = useCallback((o: BasketballActionOutcome) => {
-    if (o.sfx) playBasketballSfx(o.sfx); if (o.shot) shotCbRef.current(o.shot);
+    if (o.sfx) { playBasketballSfx(o.sfx); if (o.sfx === "dunk" || o.sfx === "swish" || o.sfx === "ankle-break" || o.sfx === "block") triggerWorldHaptic(o.sfx === "dunk" ? "dunk" : o.sfx === "swish" ? "swish" : "heavy"); }
+    if (o.shot) shotCbRef.current(o.shot);
     if (o.callout) calloutCbRef.current(o.callout);
     if (o.finished && practiceIdRef.current !== "basketball-kuroko") {
       setKResult(o.finished);

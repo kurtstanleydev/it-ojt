@@ -1,5 +1,9 @@
 import type { RefObject } from "react";
 import type * as THREE from "three";
+import type {
+  DrsState,
+  WorldPerfTelemetry,
+} from "@/lib/world/engine/dynamic-resolution";
 import type { FullCourtLiveFrame } from "@/lib/world/basketball/fullcourt-types";
 import type {
   BasketballLivePose,
@@ -62,6 +66,7 @@ import type {
   WorldShowcaseAnim,
   WorldShowcasePropId,
   WorldSkyMood,
+  WorldSoundscape,
   WorldVehicleHudState,
   WorldZoneId,
 } from "@/lib/world/types";
@@ -132,12 +137,14 @@ export interface World3DEngineState {
   isBackgroundOccluded?: boolean;
   isOnboarding?: boolean;
   skyMood: WorldSkyMood;
+  soundscape?: WorldSoundscape;
   cameraMode: WorldCameraMode;
   renderSettings: WorldRenderSettings;
   isDarkUi: boolean;
   selfStyle: WorldAvatarStyle;
   selfActivity?: WorldAvatarActivity | null;
   onFpsSample?: (fps: number) => void;
+  onPerfSample?: (telemetry: WorldPerfTelemetry) => void;
   onReady?: () => void;
   onShopInteriorChange?: (info: WorldShopInteriorInfo | null) => void;
   onRequestExitShop?: () => void;
@@ -355,6 +362,14 @@ export interface EngineContext {
   notifiedReady: boolean;
   wasFirstPerson: boolean;
   currentSky: ReturnType<typeof getSkyPalette>;
+  baseSkyTarget: ReturnType<typeof getSkyPalette>;
+  skyTransition: {
+    from: ReturnType<typeof getSkyPalette>;
+    to: ReturnType<typeof getSkyPalette>;
+    t: number;
+  } | null;
+  lastWeatherSkyWetness: number;
+  drsState: DrsState;
   activeQuality: WorldGraphicsQuality;
 
   pinchStartDist: number;
@@ -392,6 +407,9 @@ export interface EngineContext {
   frameShowcaseSec: number;
   lastShadowAnchorX: number;
   lastShadowAnchorZ: number;
+  lastStepCount: number;
+  lastSpatialAudioMs: number;
+  vehicleBumpShake: number;
   virtualThrottle: number;
   virtualBrake: number;
   virtualDrift: number;

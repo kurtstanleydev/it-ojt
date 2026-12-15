@@ -70,6 +70,8 @@ export interface BasketballSimState {
   playerStealTimer: number;
   playerBlockTimer: number;
   actionCooldown: number;
+  bufferedAction?: "crossover" | "pump-fake" | null;
+  bufferedActionTimer?: number;
   charging: boolean;
   meter: number;
   meterDir: 1 | -1;

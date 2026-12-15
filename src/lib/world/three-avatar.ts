@@ -41,6 +41,11 @@ export function createThreeAvatarRig(
     blinkOffset: (avatarSeedCounter++ * 1.37) % 3.8,
     moveBlend: 0,
     smoothTurnLean: 0,
+    smoothLookYaw: 0,
+    packBounceY: 0,
+    packBounceVy: 0,
+    lanyardSwing: 0,
+    lanyardSwingVel: 0,
   };
   const protectedMats = new Set<THREE.Material>([
     parts.skinMat,
