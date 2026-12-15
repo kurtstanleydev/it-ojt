@@ -1,12 +1,9 @@
 import {
-  playMotoDecelPopSfx,
   playMotoHornSfx,
-  playMotoShiftPopSfx,
   playMotoStarterSfx,
   playSignalTickSfx,
   playTireSkidSfx,
   stopMotoAudio,
-  updateMotoAudio,
 } from "@/lib/world/audio/moto-audio-engine";
 import { cancelWalkTargets, spawnDust } from "@/lib/world/engine/engine-path-trail";
 import { endShowcase } from "@/lib/world/engine/engine-props";
@@ -17,6 +14,7 @@ import {
   emitVehicleHudState,
   setActiveMotorcycleDriveMode,
   shiftActiveMotorcycleGear,
+  syncActiveMotorcycleAudio,
   toggleActiveMotorcycleFeature,
   toggleActiveMotorcycleHighBeam,
   toggleActiveMotorcycleShiftAssist,
@@ -87,7 +85,7 @@ export function mountMotorcycle(ctx: EngineContext, bikeId: string): boolean {
     lastSkidMs: 0,
   };
   ctx.activeVehicle = active;
-  playMotoStarterSfx(claimed.model === "pcx" || claimed.model === "click160");
+  playMotoStarterSfx(MOTO_DRIVETRAIN_SPECS[claimed.model].starterType);
   spawnDust(ctx, claimed.wx, claimed.wy, 4);
   emitVehicleHudState(ctx, true);
   broadcastCurrentMove(ctx, true);
@@ -308,13 +306,6 @@ export function stepActiveVehicleSim(
   const d = v.drivetrain;
   const prevX = selfAvatar.x;
   const stepRes = stepMotoDrivetrain(d, { throttle, brake, driftBrake, steer, dt, nowMs, yawDeltaRad: 0 });
-
-  if (stepRes.issWokeUp) playMotoStarterSfx(true);
-  if (stepRes.autoShifted && d.speedKph > 15) {
-    playMotoShiftPopSfx(true);
-    spawnDust(ctx, selfAvatar.x, selfAvatar.y, 1);
-  }
-  if (stepRes.decelPop) playMotoDecelPopSfx();
   if (stepRes.hardBraking && nowMs - v.lastSkidMs > 380) {
     v.lastSkidMs = nowMs;
     playTireSkidSfx();
@@ -463,18 +454,7 @@ export function stepActiveVehicleSim(
   rig.leftSignalMat.emissiveIntensity = leftLit ? 3.2 : 0.1;
   rig.rightSignalMat.emissiveIntensity = rightLit ? 3.2 : 0.1;
 
-  const dtSpec = MOTO_DRIVETRAIN_SPECS[v.model];
-  updateMotoAudio({
-    model: v.model,
-    rpm: d.rpm,
-    redlineRpm: dtSpec.redlineRpm,
-    speedKph: d.speedKph,
-    throttle: d.throttle,
-    vvaActive: d.vvaActive,
-    issStandby: d.issStandby,
-    yShiftLevel: d.yShiftLevel,
-    driftIntensity: d.driftIntensity,
-  });
+  syncActiveMotorcycleAudio(ctx, stepRes);
 
   ctx.currentNearby = null;
   if (ctx.lastNearbyKey !== "") {

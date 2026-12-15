@@ -3,14 +3,19 @@ import type { MotorcycleModelId } from "@/lib/world/outdoors/motorcycle-specs";
 export type MotoTurnSignal = "off" | "left" | "right" | "hazard";
 export type MotoRideMode = "T-MODE" | "S-MODE" | "STREET" | "TRACK" | "ECO";
 export type MotoDriveMode = "D" | "N" | "R";
+export type MotoStarterType = "acg" | "smg" | "geared";
 
 export interface MotoDrivetrainSpec {
   readonly model: MotorcycleModelId;
   readonly transmission: "cvt" | "yecvt" | "manual-6";
+  readonly starterType: MotoStarterType;
   readonly displacementCc: number;
   readonly maxKph: number;
   readonly idleRpm: number;
   readonly engageRpm: number;
+  readonly cvtStallRpm: number;
+  readonly cvtOverdriveKph: number;
+  readonly clutchDisengageKph: number;
   readonly vvaRpm: number | null;
   readonly shiftLightRpm: number | null;
   readonly redlineRpm: number;
@@ -27,10 +32,14 @@ export const MOTO_DRIVETRAIN_SPECS: Record<MotorcycleModelId, MotoDrivetrainSpec
   pcx: {
     model: "pcx",
     transmission: "cvt",
+    starterType: "acg",
     displacementCc: 157,
     maxKph: 118,
     idleRpm: 1650,
     engageRpm: 2900,
+    cvtStallRpm: 5600,
+    cvtOverdriveKph: 80,
+    clutchDisengageKph: 18,
     vvaRpm: null,
     shiftLightRpm: null,
     redlineRpm: 9000,
@@ -45,10 +54,14 @@ export const MOTO_DRIVETRAIN_SPECS: Record<MotorcycleModelId, MotoDrivetrainSpec
   aerox: {
     model: "aerox",
     transmission: "cvt",
+    starterType: "smg",
     displacementCc: 155,
     maxKph: 124,
     idleRpm: 1700,
     engageRpm: 3200,
+    cvtStallRpm: 6650,
+    cvtOverdriveKph: 84,
+    clutchDisengageKph: 21,
     vvaRpm: 6000,
     shiftLightRpm: null,
     redlineRpm: 9500,
@@ -63,10 +76,14 @@ export const MOTO_DRIVETRAIN_SPECS: Record<MotorcycleModelId, MotoDrivetrainSpec
   click160: {
     model: "click160",
     transmission: "cvt",
+    starterType: "acg",
     displacementCc: 157,
     maxKph: 115,
     idleRpm: 1650,
     engageRpm: 3000,
+    cvtStallRpm: 5950,
+    cvtOverdriveKph: 76,
+    clutchDisengageKph: 19,
     vvaRpm: null,
     shiftLightRpm: null,
     redlineRpm: 9000,
@@ -81,10 +98,14 @@ export const MOTO_DRIVETRAIN_SPECS: Record<MotorcycleModelId, MotoDrivetrainSpec
   nmax: {
     model: "nmax",
     transmission: "yecvt",
+    starterType: "smg",
     displacementCc: 155,
     maxKph: 122,
     idleRpm: 1650,
     engageRpm: 2950,
+    cvtStallRpm: 5400,
+    cvtOverdriveKph: 82,
+    clutchDisengageKph: 17,
     vvaRpm: 6000,
     shiftLightRpm: null,
     redlineRpm: 9500,
@@ -99,10 +120,14 @@ export const MOTO_DRIVETRAIN_SPECS: Record<MotorcycleModelId, MotoDrivetrainSpec
   sportsbike: {
     model: "sportsbike",
     transmission: "manual-6",
+    starterType: "geared",
     displacementCc: 155,
     maxKph: 145,
     idleRpm: 1500,
     engageRpm: 2600,
+    cvtStallRpm: 0,
+    cvtOverdriveKph: 0,
+    clutchDisengageKph: 0,
     vvaRpm: 7400,
     shiftLightRpm: 10200,
     redlineRpm: 11500,
@@ -155,6 +180,20 @@ export interface MotorcycleDrivetrainState {
   lapSec: number;
   bestLapSec: number | null;
   lastShiftMs: number;
+  /** Signed acoustic/mechanical engine load (-1 = overrun engine braking, 0 = idle/coast, +1 = WOT). */
+  engineLoad: number;
+  /** Centrifugal/manual clutch coupling (0 = open/free-rev, 1 = fully locked to rear wheel). */
+  clutchEngaged: number;
+  /** Continuous CVT/YECVT pulley ratio (2.45 low gear -> 0.84 overdrive). */
+  variatorRatio: number;
+  /** YECVT electric actuator motor activity (0..1) during ratio changes and Y-Shift steps. */
+  yecvtActuatorSpeed: number;
+  /** Remaining seconds of ECU quickshifter ignition cut on full-throttle manual upshifts. */
+  ignitionCutSec: number;
+  /** True during hard ECU fuel/ignition-cut pulses at redline. */
+  revLimiterCut: boolean;
+  /** Remaining seconds of realistic post-startup RPM flare settling down to idle. */
+  starterFlareSec: number;
 }
 
 export function createInitialMotoDrivetrain(
@@ -207,6 +246,13 @@ export function createInitialMotoDrivetrain(
     lapSec: 0,
     bestLapSec: null,
     lastShiftMs: 0,
+    engineLoad: 0,
+    clutchEngaged: spec.transmission === "manual-6" ? 1 : 0,
+    variatorRatio: 2.45,
+    yecvtActuatorSpeed: 0,
+    ignitionCutSec: 0,
+    revLimiterCut: false,
+    starterFlareSec: spec.starterType === "geared" ? 0.55 : 0.34,
   };
 }
 
@@ -273,7 +319,12 @@ export function shiftMotoGear(
       const cap = spec.gearMaxKph[next] ?? spec.maxKph;
       const ratio = Math.min(1, Math.max(0, state.speedKph) / cap);
       state.rpm = Math.max(spec.idleRpm, spec.engageRpm + ratio * (spec.redlineRpm - spec.engageRpm));
-      if (delta === -1) state.rpm = Math.min(spec.redlineRpm - 250, state.rpm + 1450);
+      if (delta === -1) {
+        state.rpm = Math.min(spec.redlineRpm - 250, state.rpm + 1450);
+      } else if (state.speedKph > 16 && state.throttle > 0.22) {
+        // Real R15M Quickshifter cuts ignition for ~68ms during full-throttle upshifts
+        state.ignitionCutSec = 0.068;
+      }
     } else {
       state.rpm = spec.idleRpm;
     }
@@ -286,6 +337,7 @@ export function shiftMotoGear(
     if (nextLevel === state.yShiftLevel) return { shifted: false, pop: false, callout: null };
     state.yShiftLevel = nextLevel;
     state.lastShiftMs = nowMs;
+    state.yecvtActuatorSpeed = Math.min(1, Math.max(state.yecvtActuatorSpeed, 0.92));
     return {
       shifted: true,
       pop: nextLevel > 0 && state.speedKph > 12,
@@ -310,6 +362,7 @@ export function toggleMotoFeature(state: MotorcycleDrivetrainState): string {
   }
   if (state.model === "nmax") {
     state.rideMode = state.rideMode === "T-MODE" ? "S-MODE" : "T-MODE";
+    state.yecvtActuatorSpeed = 0.85;
     return `NMAX ${state.rideMode}`;
   }
   if (spec.hasIss) {

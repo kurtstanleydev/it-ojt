@@ -12,6 +12,7 @@ import {
   type MotoDrivetrainSpec,
   type MotorcycleDrivetrainState,
   type MotoRideMode,
+  type MotoStarterType,
   type MotoTurnSignal,
 } from "@/lib/world/vehicles/motorcycle-drivetrain-specs";
 
@@ -29,6 +30,7 @@ export {
   type MotoDrivetrainSpec,
   type MotorcycleDrivetrainState,
   type MotoRideMode,
+  type MotoStarterType,
   type MotoTurnSignal,
 };
 
@@ -39,6 +41,8 @@ export interface MotoStepResult {
   readonly issWokeUp: boolean;
   readonly hardBraking: boolean;
   readonly decelPop: boolean;
+  readonly vvaJustEngaged: boolean;
+  readonly clutchClack: boolean;
 }
 
 /**
@@ -75,16 +79,28 @@ export function stepMotoDrivetrain(
   let issWokeUp = false;
   let autoShifted = false;
   const decelPop =
-    prevThrottle > 0.55 &&
+    prevThrottle > 0.52 &&
     throttle < 0.08 &&
-    state.rpm > spec.redlineRpm * 0.62 &&
-    (state.model === "sportsbike" || state.model === "aerox");
+    state.rpm > spec.redlineRpm * 0.58 &&
+    (state.model === "sportsbike" ||
+      state.model === "aerox" ||
+      (state.model === "nmax" && (state.rideMode === "S-MODE" || state.yShiftLevel > 0)));
+
+  if (state.ignitionCutSec > 0) {
+    state.ignitionCutSec = Math.max(0, state.ignitionCutSec - dt);
+  }
+  if (state.starterFlareSec > 0) {
+    state.starterFlareSec = Math.max(0, state.starterFlareSec - dt);
+  }
 
   if (spec.hasIss && state.issEnabled && Math.abs(state.speedKph) < 0.6 && throttle < 0.05) {
     state.stoppedSec += dt;
     if (state.stoppedSec >= 2.6) state.issStandby = true;
   } else {
-    if (state.issStandby && throttle >= 0.05) issWokeUp = true;
+    if (state.issStandby && throttle >= 0.05) {
+      issWokeUp = true;
+      state.starterFlareSec = 0.24;
+    }
     state.stoppedSec = 0;
     state.issStandby = false;
   }
@@ -134,8 +150,8 @@ export function stepMotoDrivetrain(
 
   if (isNeutral) {
     // Neutral (N): free-rev engine without sending drive torque to the rear wheel!
-    const targetN = spec.idleRpm + throttle * (spec.redlineRpm - spec.idleRpm - 480);
-    state.rpm += (targetN - state.rpm) * Math.min(1, dt * 13);
+    const targetN = spec.idleRpm + throttle * (spec.redlineRpm - spec.idleRpm - 380);
+    state.rpm += (targetN - state.rpm) * Math.min(1, dt * (throttle > 0.08 ? 16 : 9));
     accelKph = state.speedKph > 0.2 ? -(4.2 + aeroDrag * 0.5) : 0;
   } else if (isReverse) {
     // Reverse (R): smooth reverse-assist walk-back using Gas pedal (up to -9.5 km/h)
@@ -201,22 +217,60 @@ export function stepMotoDrivetrain(
     }
   }
 
+  const prevClutchEngaged = state.clutchEngaged;
+  const prevVariatorRatio = state.variatorRatio;
+  state.revLimiterCut = false;
+
+  const flareRpm =
+    state.starterFlareSec > 0 && !state.issStandby
+      ? (spec.starterType === "geared" ? 950 : 480) * (state.starterFlareSec / 0.55)
+      : 0;
+
   if (state.issStandby) {
     state.rpm += (0 - state.rpm) * Math.min(1, dt * 12);
+    state.clutchEngaged = 0;
+    state.engineLoad = 0;
+    state.yecvtActuatorSpeed = 0;
   } else if (isNeutral) {
-    // Already updated in Neutral free-rev branch above
+    // Neutral free-rev: crisp throttle load, rapid overrun drop when letting off gas
+    const neutralHitLimiter = state.rpm >= spec.redlineRpm - 450 && throttle > 0.85;
+    if (neutralHitLimiter) {
+      state.revLimiterCut = Math.floor(input.nowMs / 34) % 2 === 0;
+    }
+    state.clutchEngaged = 0;
+    state.engineLoad = throttle > 0.08 ? throttle * 0.68 : state.rpm > spec.idleRpm + 700 ? -0.35 : 0;
+    state.yecvtActuatorSpeed = Math.max(0, state.yecvtActuatorSpeed - dt * 3.5);
   } else if (isReverse) {
     const revTarget = spec.idleRpm + throttle * 1550;
     state.rpm += (revTarget - state.rpm) * Math.min(1, dt * 10);
+    state.clutchEngaged = throttle > 0.05 ? 0.55 : 0;
+    state.engineLoad = throttle * 0.35;
+    state.yecvtActuatorSpeed = Math.max(0, state.yecvtActuatorSpeed - dt * 3.5);
   } else if (spec.transmission === "manual-6") {
+    state.clutchEngaged = state.gear > 0 ? 1 : 0;
+    state.yecvtActuatorSpeed = 0;
     if (state.gear > 0) {
       const cap = spec.gearMaxKph[state.gear] ?? spec.maxKph;
       const gRatio = Math.max(0, Math.min(1.02, state.speedKph / cap));
       const baseRpm = spec.idleRpm + gRatio * (spec.redlineRpm - spec.idleRpm);
-      const loadRpm = throttle * (1 - gRatio) * 1100 + (canDrift && throttle > 0.2 ? 950 : 0);
-      const limiterJitter = gRatio >= 0.99 && throttle > 0.2 ? Math.sin(input.nowMs * 0.09) * 320 : 0;
-      const targetRpm = Math.min(spec.redlineRpm, baseRpm + loadRpm + limiterJitter);
-      state.rpm += (targetRpm - state.rpm) * Math.min(1, dt * 13);
+      const loadRpm = throttle * (1 - gRatio) * 950 + (canDrift && throttle > 0.2 ? 950 : 0);
+      const atLimiter = gRatio >= 0.985 && throttle > 0.2;
+      if (atLimiter) {
+        // Authentic 15 Hz hard ECU fuel/ignition-cut bounce on Yamaha R15M
+        state.revLimiterCut = Math.floor(input.nowMs / 33) % 2 === 0;
+      }
+      const limiterDrop = state.revLimiterCut ? -260 : 0;
+      const targetRpm = Math.min(spec.redlineRpm, baseRpm + loadRpm + flareRpm + limiterDrop);
+      state.rpm += (targetRpm - state.rpm) * Math.min(1, dt * 14);
+
+      if (throttle > 0.08) {
+        state.engineLoad = Math.min(1, 0.2 + throttle * 0.8);
+      } else if (state.speedKph > 10 && state.rpm > spec.idleRpm + 850) {
+        // Strong closed-throttle 6-speed overrun / slipper-clutch engine braking
+        state.engineLoad = -Math.min(1, ((state.rpm - spec.idleRpm) / (spec.redlineRpm - spec.idleRpm)) * 1.15);
+      } else {
+        state.engineLoad = 0;
+      }
 
       if (state.autoShift && input.nowMs - state.lastShiftMs > 280) {
         if (state.rpm >= (spec.shiftLightRpm ?? 10200) && state.gear < 6 && throttle > 0.35) {
@@ -229,19 +283,95 @@ export function stepMotoDrivetrain(
       }
     }
   } else {
-    const cvtBase =
-      throttle > 0.05
-        ? spec.engageRpm +
-          throttle * (spec.redlineRpm * 0.62 - spec.engageRpm) +
-          speedRatio * (spec.redlineRpm * 0.36) +
-          state.yShiftLevel * 620 +
-          (canDrift ? 550 : 0)
-        : spec.idleRpm + speedRatio * 2600;
-    const clampedRpm = Math.min(spec.redlineRpm, Math.max(spec.idleRpm, cvtBase));
-    state.rpm += (clampedRpm - state.rpm) * Math.min(1, dt * 8.5);
+    // True V-Belt CVT (PCX/Click/Aerox) & Electronic YECVT (NMAX Turbo):
+    // 1. Centrifugal clutch locks above engageRpm under gas, decouples cleanly below clutchDisengageKph on coast
+    const isYecvt = spec.transmission === "yecvt";
+    const disengageKph = isYecvt && state.yShiftLevel > 0 ? spec.clutchDisengageKph * 0.6 : spec.clutchDisengageKph;
+    const clutchTarget =
+      throttle > 0.06
+        ? Math.min(1, 0.35 + throttle * 0.65)
+        : state.speedKph > disengageKph
+          ? isYecvt
+            ? Math.min(1, 0.72 + state.yShiftLevel * 0.09)
+            : 0.62
+          : 0;
+    state.clutchEngaged += (clutchTarget - state.clutchEngaged) * Math.min(1, dt * 9);
+
+    // 2. Variator pulley ratio shifts smoothly from low (2.45) to overdrive (0.84) as speed approaches cvtOverdriveKph
+    const overdriveNorm = Math.min(1, Math.max(0, state.speedKph) / Math.max(40, spec.cvtOverdriveKph));
+    const yShiftOffset = isYecvt ? state.yShiftLevel * 0.24 : 0;
+    const sModeOffset = isYecvt && state.rideMode === "S-MODE" ? 0.16 : 0;
+    const targetVariator = Math.max(
+      0.84,
+      Math.min(2.45, 2.45 - overdriveNorm * 1.61 + yShiftOffset + sModeOffset + (canDrift ? 0.18 : 0)),
+    );
+    const variatorRate = isYecvt ? 7.5 : 4.8;
+    state.variatorRatio += (targetVariator - state.variatorRatio) * Math.min(1, dt * variatorRate);
+
+    if (isYecvt) {
+      const ratioVelocity = Math.abs(state.variatorRatio - prevVariatorRatio) / Math.max(0.005, dt);
+      const instantActuator = Math.min(1, ratioVelocity * 0.9);
+      state.yecvtActuatorSpeed = Math.max(
+        instantActuator,
+        state.yecvtActuatorSpeed - dt * 2.6,
+      );
+    } else {
+      state.yecvtActuatorSpeed = 0;
+    }
+
+    // 3. Realistic CVT "rubber-band" RPM: jumps to stall plateau on gas, holds while variator shifts, climbs past overdrive
+    let targetCvtRpm: number;
+    if (throttle > 0.05) {
+      const modeBias = isYecvt && state.rideMode === "S-MODE" ? 1050 : 0;
+      const yShiftRpm = isYecvt ? state.yShiftLevel * 650 : 0;
+      const stallTarget =
+        spec.engageRpm +
+        Math.pow(throttle, 0.78) * (spec.cvtStallRpm + modeBias - spec.engageRpm);
+      const overdriveClimb =
+        Math.max(0, state.speedKph - spec.cvtOverdriveKph * 0.75) /
+        Math.max(15, spec.maxKph - spec.cvtOverdriveKph * 0.75);
+      const topEndRpm = overdriveClimb * (spec.redlineRpm - spec.cvtStallRpm - 250);
+      const driftSlipRpm = canDrift ? 550 : 0;
+      targetCvtRpm = stallTarget + topEndRpm + yShiftRpm + driftSlipRpm + flareRpm;
+    } else if (state.clutchEngaged > 0.25 && state.speedKph > disengageKph) {
+      // Closed-throttle overrun while centrifugal clutch is still locked (stronger with NMAX Y-Shift!)
+      const yBrakeRpm = isYecvt ? state.yShiftLevel * 850 + (state.rideMode === "S-MODE" ? 420 : 0) : 0;
+      targetCvtRpm = spec.engageRpm * 0.82 + speedRatio * 2900 + yBrakeRpm;
+    } else {
+      // Centrifugal clutch disengaged -> engine drops cleanly to smooth idle!
+      targetCvtRpm = spec.idleRpm + flareRpm;
+    }
+
+    const clampedRpm = Math.min(spec.redlineRpm, Math.max(spec.idleRpm, targetCvtRpm));
+    if (clampedRpm >= spec.redlineRpm - 90 && throttle > 0.5) {
+      state.revLimiterCut = Math.floor(input.nowMs / 42) % 2 === 0;
+    }
+    const rpmLerp = throttle > 0.08 ? 10.5 : 6.2;
+    state.rpm += (clampedRpm - state.rpm) * Math.min(1, dt * rpmLerp);
+
+    if (throttle > 0.08) {
+      state.engineLoad = Math.min(1, 0.18 + throttle * 0.82);
+    } else if (state.clutchEngaged > 0.25 && state.speedKph > disengageKph) {
+      const yFactor = isYecvt ? 0.45 + state.yShiftLevel * 0.18 : 0.35;
+      state.engineLoad = -Math.min(1, speedRatio * yFactor + (isYecvt ? state.yShiftLevel * 0.14 : 0));
+    } else {
+      state.engineLoad = 0;
+    }
   }
 
-  state.vvaActive = spec.vvaRpm !== null && state.rpm >= spec.vvaRpm && !state.issStandby;
+  const prevVva = state.vvaActive;
+  if (spec.vvaRpm !== null && !state.issStandby) {
+    // 250 RPM hysteresis avoids VVA chattering right on the 6,000 / 7,400 RPM cam switch point
+    state.vvaActive = prevVva ? state.rpm >= spec.vvaRpm - 250 : state.rpm >= spec.vvaRpm;
+  } else {
+    state.vvaActive = false;
+  }
+  const vvaJustEngaged = !prevVva && state.vvaActive;
+  const clutchClack =
+    spec.transmission !== "manual-6" &&
+    !isNeutral &&
+    ((prevClutchEngaged < 0.22 && state.clutchEngaged >= 0.22) ||
+      (prevClutchEngaged >= 0.22 && state.clutchEngaged < 0.22 && state.speedKph > 4));
   state.shiftLight =
     spec.shiftLightRpm !== null &&
     state.rpm >= spec.shiftLightRpm &&
@@ -308,5 +438,7 @@ export function stepMotoDrivetrain(
     issWokeUp,
     hardBraking,
     decelPop,
+    vvaJustEngaged,
+    clutchClack,
   };
 }

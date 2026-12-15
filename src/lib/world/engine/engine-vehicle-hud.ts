@@ -1,6 +1,11 @@
 import {
+  playMotoClutchClackSfx,
+  playMotoDecelPopSfx,
   playMotoShiftPopSfx,
+  playMotoStarterSfx,
+  playMotoVvaClickSfx,
   playSignalTickSfx,
+  updateMotoAudio,
 } from "@/lib/world/audio/moto-audio-engine";
 import { spawnDust } from "@/lib/world/engine/engine-path-trail";
 import type { EngineContext } from "@/lib/world/engine/engine-types";
@@ -17,6 +22,7 @@ import {
   toggleMotoShiftAssist,
   toggleMotoSignal,
   type MotoDriveMode,
+  type MotoStepResult,
   type MotoTurnSignal,
 } from "@/lib/world/vehicles/motorcycle-physics";
 
@@ -105,13 +111,52 @@ export function shiftActiveMotorcycleGear(ctx: EngineContext, delta: 1 | -1): vo
   if (v?.kind !== "motorcycle") return;
   const res = shiftMotoGear(v.drivetrain, delta, Date.now());
   if (!res.shifted) return;
-  if (res.pop) {
-    playMotoShiftPopSfx(delta > 0);
-    spawnDust(ctx, ctx.selfAvatar.x, ctx.selfAvatar.y, 2);
+  if (res.pop || v.model === "nmax") {
+    playMotoShiftPopSfx(delta > 0, v.model);
+    if (res.pop) spawnDust(ctx, ctx.selfAvatar.x, ctx.selfAvatar.y, 2);
   } else {
-    playWorldChime(delta > 0 ? 760 : 540);
+    playMotoShiftPopSfx(delta > 0, v.model);
   }
   emitVehicleHudState(ctx, true);
+}
+
+/** Feeds drivetrain physics telemetry & one-shot mechanical events into the Web Audio motorcycle engine. */
+export function syncActiveMotorcycleAudio(
+  ctx: EngineContext,
+  stepRes: MotoStepResult,
+): void {
+  const v = ctx.activeVehicle;
+  if (v?.kind !== "motorcycle") return;
+  const d = v.drivetrain;
+  const dtSpec = MOTO_DRIVETRAIN_SPECS[v.model];
+  const isFirstPerson = ctx.state.cameraMode === "first-person";
+
+  if (stepRes.issWokeUp) playMotoStarterSfx(dtSpec.starterType);
+  if (stepRes.autoShifted && d.speedKph > 15) {
+    playMotoShiftPopSfx(true, v.model);
+    spawnDust(ctx, ctx.selfAvatar.x, ctx.selfAvatar.y, 1);
+  }
+  if (stepRes.decelPop) playMotoDecelPopSfx(v.model);
+  if (stepRes.vvaJustEngaged && isFirstPerson) playMotoVvaClickSfx();
+  if (stepRes.clutchClack) playMotoClutchClackSfx();
+
+  updateMotoAudio({
+    model: v.model,
+    rpm: d.rpm,
+    redlineRpm: dtSpec.redlineRpm,
+    speedKph: d.speedKph,
+    throttle: d.throttle,
+    vvaActive: d.vvaActive,
+    issStandby: d.issStandby,
+    yShiftLevel: d.yShiftLevel,
+    driftIntensity: d.driftIntensity,
+    engineLoad: d.engineLoad,
+    clutchEngaged: d.clutchEngaged,
+    yecvtActuatorSpeed: d.yecvtActuatorSpeed,
+    ignitionCut: d.ignitionCutSec > 0 || d.revLimiterCut,
+    isFirstPerson,
+    quality: ctx.activeQuality,
+  });
 }
 
 export function toggleActiveMotorcycleShiftAssist(ctx: EngineContext): void {

@@ -1,75 +1,41 @@
 import {
-  ACOUSTIC_PROFILES,
+  buildLiveMotoSynth,
+  resolveMotoAudioTier,
+  setMotoWorkletParam,
+  type LiveMotoSynth,
+} from "@/lib/world/audio/moto-audio-graph";
+import { ACOUSTIC_PROFILES } from "@/lib/world/audio/moto-audio-profiles";
+import {
   closeMotoAudioCtx,
   ensureMotoAudioCtx,
-  getMotoNoiseBuffer,
+  playMotoClutchClackSfx,
   playMotoDecelPopSfx,
   playMotoHornSfx,
   playMotoShiftPopSfx,
   playMotoStarterSfx,
+  playMotoVvaClickSfx,
   playSignalTickSfx,
   playTireSkidSfx,
 } from "@/lib/world/audio/moto-audio-sfx";
+import {
+  ensureMotoWorkletLoaded,
+  isMotoWorkletReady,
+} from "@/lib/world/audio/moto-audio-worklet";
 import type { MotorcycleModelId } from "@/lib/world/outdoors/motorcycle-specs";
+import type { WorldGraphicsQuality } from "@/lib/world/types";
 
 export {
+  playMotoClutchClackSfx,
   playMotoDecelPopSfx,
   playMotoHornSfx,
   playMotoShiftPopSfx,
   playMotoStarterSfx,
+  playMotoVvaClickSfx,
   playSignalTickSfx,
   playTireSkidSfx,
 };
 
-interface LiveMotoSynth {
-  ctx: AudioContext;
-  model: MotorcycleModelId;
-  combustionOsc: OscillatorNode;
-  subPulseOsc: OscillatorNode;
-  thumpLfo: OscillatorNode;
-  thumpDepth: GainNode;
-  thumpGate: GainNode;
-  cvtOsc: OscillatorNode;
-  cvtGain: GainNode;
-  intakeNoise: AudioBufferSourceNode;
-  intakeFilter: BiquadFilterNode;
-  intakeGain: GainNode;
-  driftNoise: AudioBufferSourceNode;
-  driftBp1: BiquadFilterNode;
-  driftBp2: BiquadFilterNode;
-  driftGain: GainNode;
-  driveGain: GainNode;
-  shaper: WaveShaperNode;
-  formant1: BiquadFilterNode;
-  formant2: BiquadFilterNode;
-  lowpass: BiquadFilterNode;
-  masterGain: GainNode;
-}
-
-let synth: LiveMotoSynth | null = null;
-
-function makeAsymmetricExhaustCurve(drive: number): Float32Array<ArrayBuffer> {
-  const n = 512;
-  const curve = new Float32Array(new ArrayBuffer(n * 4));
-  for (let i = 0; i < n; i += 1) {
-    const x = (i * 2) / (n - 1) - 1;
-    curve[i] = Math.tanh((x + 0.14 * x * x) * drive);
-  }
-  return curve;
-}
-
-function buildCombustionWave(ctx: AudioContext, harmonics: readonly number[]): PeriodicWave {
-  const real = new Float32Array(harmonics.length + 1);
-  const imag = new Float32Array(harmonics.length + 1);
-  for (let i = 0; i < harmonics.length; i += 1) {
-    real[i + 1] = harmonics[i]! * 0.65;
-    imag[i + 1] = harmonics[i]! * 0.75;
-  }
-  return ctx.createPeriodicWave(real, imag, { disableNormalization: false });
-}
-
-/** Starts or updates continuous physically-inspired 4-stroke single-cylinder motorcycle audio + drift screech. */
-export function updateMotoAudio(params: {
+export interface MotoAudioUpdateParams {
   model: MotorcycleModelId;
   rpm: number;
   redlineRpm: number;
@@ -79,8 +45,22 @@ export function updateMotoAudio(params: {
   issStandby: boolean;
   yShiftLevel?: number;
   driftIntensity?: number;
+  engineLoad?: number;
+  clutchEngaged?: number;
+  yecvtActuatorSpeed?: number;
+  ignitionCut?: boolean;
+  isFirstPerson?: boolean;
+  quality?: WorldGraphicsQuality;
   muted?: boolean;
-}): void {
+}
+
+let synth: LiveMotoSynth | null = null;
+
+/**
+ * Starts or updates continuous physically modeled 4-stroke motorcycle audio
+ * (AudioWorklet combustion + digital exhaust waveguide + canister IR + transmission & POV layers).
+ */
+export function updateMotoAudio(params: MotoAudioUpdateParams): void {
   if (params.muted) {
     stopMotoAudio();
     return;
@@ -89,212 +69,180 @@ export function updateMotoAudio(params: {
   if (!ctx) return;
 
   const prof = ACOUSTIC_PROFILES[params.model];
+  const tierKey = resolveMotoAudioTier(params.quality);
 
-  if (!synth || synth.ctx !== ctx || synth.model !== params.model) {
+  if (tierKey !== "potato" && !isMotoWorkletReady(ctx)) {
+    void ensureMotoWorkletLoaded(ctx);
+  }
+  const workletNowReady = tierKey !== "potato" && isMotoWorkletReady(ctx);
+
+  if (
+    !synth ||
+    synth.ctx !== ctx ||
+    synth.model !== params.model ||
+    synth.tierKey !== tierKey ||
+    (workletNowReady && !synth.usingWorklet)
+  ) {
     stopMotoAudio();
-    const noiseBuf = getMotoNoiseBuffer(ctx);
-
-    const combustionOsc = ctx.createOscillator();
-    combustionOsc.setPeriodicWave(buildCombustionWave(ctx, prof.harmonics));
-
-    const subPulseOsc = ctx.createOscillator();
-    subPulseOsc.type = "triangle";
-
-    const thumpLfo = ctx.createOscillator();
-    thumpLfo.type = "sine";
-    const thumpDepth = ctx.createGain();
-    const thumpGate = ctx.createGain();
-    thumpGate.gain.value = 0.78;
-    thumpDepth.gain.value = 0.24;
-
-    const driveGain = ctx.createGain();
-    driveGain.gain.value = 0.65;
-    const shaper = ctx.createWaveShaper();
-    shaper.curve = makeAsymmetricExhaustCurve(prof.driveAmount);
-    shaper.oversample = "2x";
-
-    const formant1 = ctx.createBiquadFilter();
-    formant1.type = "peaking";
-    formant1.frequency.value = prof.formant1Hz;
-    formant1.Q.value = prof.formant1Q;
-    formant1.gain.value = 8.5;
-
-    const formant2 = ctx.createBiquadFilter();
-    formant2.type = "peaking";
-    formant2.frequency.value = prof.formant2Hz;
-    formant2.Q.value = prof.formant2Q;
-    formant2.gain.value = 5.5;
-
-    const lowpass = ctx.createBiquadFilter();
-    lowpass.type = "lowpass";
-    lowpass.Q.value = 1.1;
-
-    const cvtOsc = ctx.createOscillator();
-    cvtOsc.type = "sine";
-    const cvtGain = ctx.createGain();
-    cvtGain.gain.value = 0.0001;
-
-    const intakeNoise = ctx.createBufferSource();
-    intakeNoise.buffer = noiseBuf;
-    intakeNoise.loop = true;
-    const intakeFilter = ctx.createBiquadFilter();
-    intakeFilter.type = "bandpass";
-    intakeFilter.frequency.value = prof.intakeHz;
-    intakeFilter.Q.value = 1.6;
-    const intakeGain = ctx.createGain();
-    intakeGain.gain.value = 0.0001;
-
-    const driftNoise = ctx.createBufferSource();
-    driftNoise.buffer = noiseBuf;
-    driftNoise.loop = true;
-    const driftBp1 = ctx.createBiquadFilter();
-    driftBp1.type = "bandpass";
-    driftBp1.frequency.value = 1040;
-    driftBp1.Q.value = 9.5;
-    const driftBp2 = ctx.createBiquadFilter();
-    driftBp2.type = "bandpass";
-    driftBp2.frequency.value = 1880;
-    driftBp2.Q.value = 11.0;
-    const driftGain = ctx.createGain();
-    driftGain.gain.value = 0.0001;
-
-    const masterGain = ctx.createGain();
-    masterGain.gain.value = 0.0001;
-
-    combustionOsc.connect(thumpGate);
-    subPulseOsc.connect(thumpGate);
-    thumpLfo.connect(thumpDepth);
-    thumpDepth.connect(thumpGate.gain);
-
-    thumpGate.connect(driveGain);
-    driveGain.connect(shaper);
-    shaper.connect(formant1);
-    formant1.connect(formant2);
-    formant2.connect(lowpass);
-    lowpass.connect(masterGain);
-
-    cvtOsc.connect(cvtGain);
-    cvtGain.connect(masterGain);
-
-    intakeNoise.connect(intakeFilter);
-    intakeFilter.connect(intakeGain);
-    intakeGain.connect(masterGain);
-
-    masterGain.connect(ctx.destination);
-
-    driftNoise.connect(driftBp1);
-    driftNoise.connect(driftBp2);
-    driftBp1.connect(driftGain);
-    driftBp2.connect(driftGain);
-    driftGain.connect(ctx.destination);
-
-    combustionOsc.start();
-    subPulseOsc.start();
-    thumpLfo.start();
-    cvtOsc.start();
-    intakeNoise.start();
-    driftNoise.start();
-
-    synth = {
-      ctx,
-      model: params.model,
-      combustionOsc,
-      subPulseOsc,
-      thumpLfo,
-      thumpDepth,
-      thumpGate,
-      cvtOsc,
-      cvtGain,
-      intakeNoise,
-      intakeFilter,
-      intakeGain,
-      driftNoise,
-      driftBp1,
-      driftBp2,
-      driftGain,
-      driveGain,
-      shaper,
-      formant1,
-      formant2,
-      lowpass,
-      masterGain,
-    };
+    synth = buildLiveMotoSynth(ctx, params.model, prof, tierKey);
   }
 
   const now = ctx.currentTime;
   const drift = Math.max(0, Math.min(1, params.driftIntensity ?? 0));
+  const absKph = Math.abs(params.speedKph);
+  const speedNorm = Math.min(1, absKph / 135);
+  const isFp = Boolean(params.isFirstPerson);
 
-  const screechVol = drift > 0.14 && params.speedKph > 16 ? drift * 0.085 : 0.0001;
-  synth.driftBp1.frequency.setTargetAtTime(940 + params.speedKph * 3.4, now, 0.04);
-  synth.driftBp2.frequency.setTargetAtTime(1740 + params.speedKph * 5.2, now, 0.04);
+  const screechVol = drift > 0.14 && absKph > 16 ? drift * 0.085 : 0.0001;
+  synth.driftBp1.frequency.setTargetAtTime(940 + absKph * 3.4, now, 0.04);
+  synth.driftBp2.frequency.setTargetAtTime(1740 + absKph * 5.2, now, 0.04);
   synth.driftGain.gain.setTargetAtTime(screechVol, now, 0.035);
+
+  if (synth.windGain && synth.windFilter) {
+    const windVol = isFp && absKph > 18 ? Math.min(0.055, speedNorm * speedNorm * 0.062) : 0.0001;
+    synth.windFilter.frequency.setTargetAtTime(240 + speedNorm * 680, now, 0.06);
+    synth.windGain.gain.setTargetAtTime(windVol, now, 0.06);
+  }
 
   if (params.issStandby || params.rpm < 350) {
     synth.masterGain.gain.setTargetAtTime(0.0001, now, 0.06);
-    synth.cvtGain.gain.setTargetAtTime(0.0001, now, 0.05);
+    synth.gearWhineGain.gain.setTargetAtTime(0.0001, now, 0.05);
+    synth.mechGain.gain.setTargetAtTime(0.0001, now, 0.05);
     synth.intakeGain.gain.setTargetAtTime(0.0001, now, 0.05);
+    if (synth.servoGain) synth.servoGain.gain.setTargetAtTime(0.0001, now, 0.05);
     return;
   }
 
   const rpmNorm = Math.max(0, Math.min(1, params.rpm / Math.max(1000, params.redlineRpm)));
-  const firingHz = Math.max(11, params.rpm / 120);
-  const coreHz = firingHz * 2.0;
+  const engineLoad = params.engineLoad ?? (params.throttle > 0.08 ? params.throttle : 0);
+  const posLoad = Math.max(0, engineLoad);
+  const overrun = Math.max(0, -engineLoad);
+  const vva = params.vvaActive ? 1 : 0;
+  const yShift = params.yShiftLevel ?? 0;
+  const actuator = Math.max(0, Math.min(1, params.yecvtActuatorSpeed ?? 0));
+  const cut = params.ignitionCut ? 1 : 0;
 
-  synth.combustionOsc.frequency.setTargetAtTime(coreHz, now, 0.025);
-  synth.subPulseOsc.frequency.setTargetAtTime(Math.max(26, firingHz), now, 0.025);
-  synth.thumpLfo.frequency.setTargetAtTime(firingHz, now, 0.025);
-  synth.thumpDepth.gain.setTargetAtTime(0.36 - rpmNorm * 0.24, now, 0.04);
+  if (synth.workletNode) {
+    const wn = synth.workletNode;
+    setMotoWorkletParam(wn, "rpm", params.rpm, now, 0.018);
+    setMotoWorkletParam(wn, "throttle", params.throttle, now, 0.025);
+    setMotoWorkletParam(wn, "engineLoad", engineLoad, now, 0.03);
+    setMotoWorkletParam(wn, "vvaBlend", vva, now, 0.045);
+    setMotoWorkletParam(wn, "ignitionCut", cut, now, 0.004);
+    setMotoWorkletParam(
+      wn,
+      "pulseSharpness",
+      prof.pulseSharpness + vva * prof.vvaPulseBoost,
+      now,
+      0.045,
+    );
+  } else if (synth.fallback) {
+    const firingHz = Math.max(11, params.rpm / 120);
+    synth.fallback.combustionOsc.frequency.setTargetAtTime(firingHz, now, 0.022);
+    synth.fallback.subPulseOsc.frequency.setTargetAtTime(Math.max(24, firingHz * 2), now, 0.022);
+    synth.fallback.thumpLfo.frequency.setTargetAtTime(firingHz, now, 0.022);
+    synth.fallback.thumpDepth.gain.setTargetAtTime(0.38 - rpmNorm * 0.24, now, 0.04);
+    const drive = cut ? 0.05 : 0.48 + posLoad * 0.92 + vva * 0.3;
+    synth.fallback.driveGain.gain.setTargetAtTime(drive, now, 0.02);
+  }
 
-  synth.driveGain.gain.setTargetAtTime(
-    0.55 + params.throttle * 0.95 + (params.vvaActive ? 0.35 : 0),
-    now,
-    0.03,
-  );
+  // Exhaust lowpass opens dramatically with RPM, positive load & VVA cam engagement
   const cutoff =
     prof.lowpassBase +
     rpmNorm * prof.lowpassSpan +
-    params.throttle * (prof.lowpassSpan * 0.45) +
-    (params.vvaActive ? 460 : 0);
-  synth.lowpass.frequency.setTargetAtTime(cutoff, now, 0.035);
+    posLoad * (prof.lowpassSpan * 0.42) +
+    vva * prof.vvaCutoffBoost -
+    overrun * 140;
+  synth.lowpass.frequency.setTargetAtTime(Math.max(190, cutoff), now, 0.035);
 
-  const yShift = params.yShiftLevel ?? 0;
-  const speedNorm = Math.min(1, Math.abs(params.speedKph) / 130);
-  synth.cvtOsc.frequency.setTargetAtTime(
-    prof.cvtBaseHz + speedNorm * 1150 + yShift * 260,
+  // POV balance: 1st-person cockpit hears more intake & mechanical whine; 3rd-person hears fuller rear exhaust
+  const mechPovMult = isFp ? 1.32 : 0.95;
+  const intakePovMult = isFp ? 1.45 : 0.92;
+  const exhaustPovMult = isFp ? 0.88 : 1.04;
+
+  // Transmission gear whine layer
+  const isManual = prof.transmissionKind === "manual-6";
+  const gearHz = isManual
+    ? prof.gearWhineBaseHz + rpmNorm * prof.gearWhineSpanHz
+    : prof.gearWhineBaseHz + speedNorm * prof.gearWhineSpanHz + yShift * 190;
+  const gearActive = isManual ? 0.25 + rpmNorm * 0.75 : speedNorm > 0.025 ? 0.22 + speedNorm * 0.78 : 0;
+  const gearVol =
+    gearActive > 0
+      ? prof.gearWhineGain * gearActive * (1 + overrun * 0.45 + yShift * 0.18) * mechPovMult
+      : 0.0001;
+  synth.gearWhineOsc.frequency.setTargetAtTime(gearHz, now, 0.035);
+  synth.gearWhineFilter.frequency.setTargetAtTime(gearHz * 1.15, now, 0.035);
+  synth.gearWhineGain.gain.setTargetAtTime(Math.max(0.0001, gearVol), now, 0.045);
+
+  // YECVT brushless electric actuator servo whine (NMAX 155 Turbo / Tech MAX)
+  if (synth.servoOsc && synth.servoHarmOsc && synth.servoGain) {
+    const servoHz = 980 + speedNorm * 680 + yShift * 260 + actuator * 520;
+    const servoVol =
+      prof.servoWhineGain *
+      (actuator * 0.95 + (speedNorm > 0.04 ? (0.14 + yShift * 0.16) * speedNorm : 0)) *
+      mechPovMult;
+    synth.servoOsc.frequency.setTargetAtTime(servoHz, now, 0.03);
+    synth.servoHarmOsc.frequency.setTargetAtTime(servoHz * 1.5, now, 0.03);
+    synth.servoGain.gain.setTargetAtTime(Math.max(0.0001, servoVol), now, 0.035);
+  }
+
+  // V-belt/fan whir (CVT/YECVT) vs roller chain/sprocket whir (R15M)
+  const mechFreq = isManual
+    ? prof.beltOrChainHz + speedNorm * 1150
+    : prof.beltOrChainHz + rpmNorm * 520;
+  const mechActive = isManual
+    ? speedNorm > 0.03
+      ? speedNorm * (0.45 + (1 - posLoad) * 0.35)
+      : 0
+    : 0.18 + rpmNorm * 0.65 + (params.clutchEngaged ?? 0) * 0.25;
+  synth.mechFilter.frequency.setTargetAtTime(mechFreq, now, 0.04);
+  synth.mechGain.gain.setTargetAtTime(
+    Math.max(0.0001, prof.beltOrChainGain * mechActive * mechPovMult),
     now,
-    0.04,
-  );
-  synth.cvtGain.gain.setTargetAtTime(
-    speedNorm > 0.03 ? prof.cvtWhineGain * (0.25 + speedNorm * 0.75 + yShift * 0.2) : 0.0001,
-    now,
-    0.05,
+    0.045,
   );
 
+  // Airbox intake induction howl
   synth.intakeFilter.frequency.setTargetAtTime(
-    prof.intakeHz + rpmNorm * 950 + (params.vvaActive ? 420 : 0),
+    prof.intakeHz + rpmNorm * 980 + vva * 440,
     now,
     0.04,
   );
   const intakeVol =
     prof.intakeGain *
-    (0.15 + params.throttle * 0.85) *
-    (params.vvaActive ? 1.85 : 0.45 + rpmNorm * 0.5);
+    (0.12 + params.throttle * 0.88) *
+    (vva ? prof.vvaIntakeBoost : 0.42 + rpmNorm * 0.52) *
+    intakePovMult;
   synth.intakeGain.gain.setTargetAtTime(Math.max(0.0001, intakeVol), now, 0.04);
 
-  const vol = prof.baseVol * (0.62 + params.throttle * 0.65 + rpmNorm * 0.48);
-  synth.masterGain.gain.setTargetAtTime(vol, now, 0.04);
+  const vol =
+    prof.baseVol *
+    (0.58 + posLoad * 0.56 + overrun * 0.26 + rpmNorm * 0.44 + vva * 0.12) *
+    exhaustPovMult;
+  synth.masterGain.gain.setTargetAtTime(vol, now, 0.035);
 }
 
 export function stopMotoAudio(): void {
   if (!synth) return;
   try {
-    synth.combustionOsc.stop();
-    synth.subPulseOsc.stop();
-    synth.thumpLfo.stop();
-    synth.cvtOsc.stop();
+    if (synth.workletNode) synth.workletNode.disconnect();
+    if (synth.fallback) {
+      synth.fallback.combustionOsc.stop();
+      synth.fallback.subPulseOsc.stop();
+      synth.fallback.thumpLfo.stop();
+    }
+    synth.gearWhineOsc.stop();
+    if (synth.servoOsc) synth.servoOsc.stop();
+    if (synth.servoHarmOsc) synth.servoHarmOsc.stop();
+    synth.mechNoise.stop();
     synth.intakeNoise.stop();
+    if (synth.windNoise) {
+      synth.windNoise.stop();
+      synth.windGain?.disconnect();
+    }
     synth.driftNoise.stop();
     synth.masterGain.disconnect();
+    synth.safetyLimiter.disconnect();
     synth.driftGain.disconnect();
   } catch {
     // Ignore already-stopped nodes.
