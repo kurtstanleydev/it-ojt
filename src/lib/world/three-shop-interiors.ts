@@ -33,6 +33,21 @@ export interface ShopInteriorStation {
   actionYaw?: number;
   unseatX?: number;
   unseatZ?: number;
+  /** Optional XZ arena bounds so large stations (e.g. Boxing Ring) trigger cleanly from any side. */
+  interactBounds?: { minX: number; maxX: number; minZ: number; maxZ: number; padding?: number };
+}
+
+/** Distance from interior player `(x, z)` to a station (`<= limit` triggers interact prompt). */
+export function getInteriorStationDistance(
+  x: number,
+  z: number,
+  st: ShopInteriorStation,
+): { dist: number; limit: number } {
+  const b = st.interactBounds;
+  if (!b) return { dist: Math.hypot(x - st.interactX, z - st.interactZ), limit: 2.25 };
+  const dx = x < b.minX ? b.minX - x : x > b.maxX ? x - b.maxX : 0;
+  const dz = z < b.minZ ? b.minZ - z : z > b.maxZ ? z - b.maxZ : 0;
+  return { dist: Math.hypot(dx, dz), limit: b.padding ?? 1.85 };
 }
 
 export interface ShopInteriorCameraConfig {

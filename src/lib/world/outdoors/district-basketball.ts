@@ -278,7 +278,7 @@ export function buildBasketballDistrict(
     disposeReplaced: false,
   });
 
-  const courtProxy = proxyKit.create("interactKind", "zone", "interactId", "basketball-court", 5.2, 2.6, 5.8, courtX, 1.3, courtZ);
+  const courtProxy = proxyKit.create("interactKind", "zone", "interactId", "basketball-court", 8.2, 2.6, 11.4, courtX, 1.3, courtZ + 1.4);
   parent.add(courtProxy);
 
   function syncBasketballMode(pose: BasketballLivePose | null) {

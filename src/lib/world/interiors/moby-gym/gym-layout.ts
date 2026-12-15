@@ -148,6 +148,7 @@ export function buildMobyGymLayoutData(): {
       actionYaw: Math.PI * 0.5,
       unseatX: 9.95,
       unseatZ: -0.35,
+      interactBounds: { minX: 10.2, maxX: 14.8, minZ: -2.6, maxZ: 1.9, padding: 1.85 },
     },
     {
       id: "gym-boxing-bag",

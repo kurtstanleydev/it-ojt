@@ -83,6 +83,7 @@ export {
   EXPEDITION_MILESTONES,
   findNearestInteractable,
   getMemberAccentColor,
+  getZoneInteractDistance,
   OJT_FORTUNES,
   pickOjtFortune,
   WORLD_ZONES,

@@ -361,8 +361,9 @@ export function buildKartingCircuit(
   sparkInst.frustumCulled = false; sparkInst.visible = false;
   raceKartsGroup.add(playerRig.group, rivalRigs[0]!.group, rivalRigs[1]!.group, sparkInst);
 
-  const pitProxy = proxyKit.create("interactKind", "zone", "interactId", "karting-court", 3.6, 2.6, 7.4, pitCx, 1.3, pitCz);
-  kartGroup.add(pitProxy);
+  const pitProxy = proxyKit.create("interactKind", "zone", "interactId", "karting-court", 4.2, 2.7, 7.8, pitCx, 1.35, pitCz);
+  const gantryProxy = proxyKit.create("interactKind", "zone", "interactId", "karting-court", 7.4, 4.6, 2.2, sfX, 2.3, sfZ);
+  kartGroup.add(pitProxy, gantryProxy);
 
   const trackCx = to3dX(KARTING_TRACK_POS.x); const trackCz = to3dZ(KARTING_TRACK_POS.y);
   const radiusSq = 165 * 165;
@@ -388,7 +389,7 @@ export function buildKartingCircuit(
   };
 
   return {
-    interactables: [pitProxy],
+    interactables: [pitProxy, gantryProxy],
     applySky(sky) {
       floodLensMat.emissiveIntensity = sky.isNight ? 2.6 : sky.phase === "uwian" ? 1.45 : 0.35;
       boostPadMat.emissiveIntensity = sky.isNight ? 1.35 : 0.72;

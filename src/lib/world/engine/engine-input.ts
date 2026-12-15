@@ -20,11 +20,13 @@ import {
 } from "@/lib/world/engine/engine-vehicles";
 import type { EngineContext } from "@/lib/world/engine/engine-types";
 import {
+  getZoneInteractDistance,
   OUTDOOR_WORLD_BOUNDS,
   WORLD_ZONES,
   type NearbyInteractable,
 } from "@/lib/world/layout";
 import { from3dX, from3dZ } from "@/lib/world/three-room";
+import { getInteriorStationDistance } from "@/lib/world/three-shop-interiors";
 
 export function isEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -222,11 +224,12 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
       if (typeof hitStationId === "string") {
         const st = ctx.activeInterior.stations.find((s) => s.id === hitStationId);
         if (st) {
-          const dist = Math.hypot(
-            ctx.interiorPlayer.x - st.interactX,
-            ctx.interiorPlayer.z - st.interactZ,
+          const { dist, limit } = getInteriorStationDistance(
+            ctx.interiorPlayer.x,
+            ctx.interiorPlayer.z,
+            st,
           );
-          if (dist < 2.55) {
+          if (dist <= limit + 0.3) {
             actOnInteriorStation(ctx, st);
           } else {
             startInteriorWalk(ctx, st.interactX, st.interactZ, st);
@@ -312,8 +315,11 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
       const zone = WORLD_ZONES.find((z) => z.id === zoneId);
       if (zone) {
         const target: NearbyInteractable = { kind: "zone", id: zone.id, label: zone.label, hint: zone.shortHint, dist: 0 };
-        const dist = Math.hypot(ctx.selfAvatar.x - zone.interactPoint.x, ctx.selfAvatar.y - zone.interactPoint.y);
-        if (dist < 135 && ctx.outdoorPathfinder.hasClearLine(ctx.selfAvatar.x, ctx.selfAvatar.y, zone.interactPoint.x, zone.interactPoint.y)) {
+        const { dist, limit } = getZoneInteractDistance(ctx.selfAvatar.x, ctx.selfAvatar.y, zone, 135);
+        const directOk = zone.interactPadding !== undefined
+          ? dist <= limit + 35
+          : dist < limit && ctx.outdoorPathfinder.hasClearLine(ctx.selfAvatar.x, ctx.selfAvatar.y, zone.interactPoint.x, zone.interactPoint.y);
+        if (directOk) {
           if (zone.id === "lounge") sitOnLounge(ctx);
           else ctx.state.onInteract(target);
         } else {

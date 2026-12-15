@@ -396,6 +396,8 @@ export interface WorldInteractZone {
   shortHint: string;
   rect: WorldRect;
   interactPoint: { x: number; y: number };
+  /** When set, proximity triggers from the zone's `rect` perimeter (+ padding px) instead of only `interactPoint`. */
+  interactPadding?: number;
 }
 
 export interface WorldVehicleHudState {

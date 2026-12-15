@@ -41,6 +41,7 @@ import {
 } from "@/lib/world/layout";
 import { playWorldFootstep } from "@/lib/world/sfx";
 import { SCALE_3D, to3dX, to3dZ } from "@/lib/world/three-room";
+import { getInteriorStationDistance } from "@/lib/world/three-shop-interiors";
 import { resolveWalkingVehicleCollisions } from "@/lib/world/vehicles/vehicle-hitboxes";
 
 export function stepSimulation(
@@ -313,11 +314,8 @@ export function stepSimulation(
     let nearestSt: NearbyInteractable | null = null;
     if (!ctx.activeWorkoutStation && !ctx.activeStoreVisual?.isPhotoOpMode) {
       for (const st of activeInterior.stations) {
-        const d = Math.hypot(
-          interiorPlayer.x - st.interactX,
-          interiorPlayer.z - st.interactZ,
-        );
-        if (d <= 2.25 && (!nearestSt || d < nearestSt.dist)) {
+        const { dist: d, limit } = getInteriorStationDistance(interiorPlayer.x, interiorPlayer.z, st);
+        if (d <= limit && (!nearestSt || d < nearestSt.dist)) {
           nearestSt = {
             kind: "zone",
             id: st.id,

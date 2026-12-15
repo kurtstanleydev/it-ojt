@@ -37,7 +37,9 @@ import {
   triggerBoxingSimMove,
 } from "@/lib/world/games/boxing-sim";
 import {
+  BASKETBALL_COURT_POS,
   CAMPFIRE_POS,
+  findNearestInteractable,
   getGroundElevation,
   OFFICE_LEFT,
   OFFICE_TOP,
@@ -45,8 +47,12 @@ import {
   sampleSpeedHumpAt,
   SPEED_HUMP_PEAK_M,
   SPEED_HUMP_SPECS,
+  TTT_TABLE_POS,
+  UNO_TABLE_POS,
   WISHING_POND_POS,
 } from "@/lib/world/layout";
+import { buildMobyGymLayoutData } from "@/lib/world/interiors/moby-gym/gym-layout";
+import { getInteriorStationDistance } from "@/lib/world/three-shop-interiors";
 import {
   createRacquetMatch,
   snapshotRacquetFrame,
@@ -632,5 +638,35 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
     matcha.dispose();
     empanada.dispose();
     pandesalBag.dispose();
+  });
+
+  it("triggers minigame interact prompts across full court/pit perimeters and all sides", () => {
+    const emptyMap = new Map();
+    // Karting: standing right outside east face of Pit Bay (facing karts from boulevard) & on track,
+    // while keeping the southbound boulevard lane (-395) free of false triggers!
+    expect(findNearestInteractable(-495, 1780, [], emptyMap)?.id).toBe("karting-court");
+    expect(findNearestInteractable(-840, 1510, [], emptyMap)?.id).toBe("karting-court");
+    expect(findNearestInteractable(ROAD_LANES.westSouthboundX, 1780, [], emptyMap)).toBeNull();
+
+    // Badminton & Pickleball: center court and all 4 outer sides trigger immediately
+    expect(findNearestInteractable(BADMINTON_COURT_POS.x, BADMINTON_COURT_POS.y, [], emptyMap)?.id).toBe("badminton-court");
+    expect(findNearestInteractable(BADMINTON_COURT_POS.x + 390, BADMINTON_COURT_POS.y, [], emptyMap)?.id).toBe("badminton-court");
+    expect(findNearestInteractable(PICKLEBALL_COURT_POS.x, PICKLEBALL_COURT_POS.y, [], emptyMap)?.id).toBe("pickleball-court");
+    expect(findNearestInteractable(PICKLEBALL_COURT_POS.x, PICKLEBALL_COURT_POS.y - 450, [], emptyMap)?.id).toBe("pickleball-court");
+
+    // Basketball: north hoop, center court & south baseline all trigger cleanly
+    expect(findNearestInteractable(BASKETBALL_COURT_POS.x, BASKETBALL_COURT_POS.y - 190, [], emptyMap)?.id).toBe("basketball-court");
+    expect(findNearestInteractable(BASKETBALL_COURT_POS.x, BASKETBALL_COURT_POS.y + 320, [], emptyMap)?.id).toBe("basketball-court");
+
+    // Playroom UNO & Tic-Tac-Toe: approaching from opposite east side still triggers nearest table
+    expect(findNearestInteractable(UNO_TABLE_POS.x + 85, UNO_TABLE_POS.y, [], emptyMap)?.id).toBe("playroom-uno");
+    expect(findNearestInteractable(TTT_TABLE_POS.x + 85, TTT_TABLE_POS.y, [], emptyMap)?.id).toBe("playroom-ttt");
+
+    // Moby Gym Boxing Ring: triggers around north, south & west ropes (distinct from Heavy Bag)
+    const gymRing = buildMobyGymLayoutData().stations.find((s) => s.id === "gym-boxing-ring")!;
+    const northRing = getInteriorStationDistance(12.5, -3.4, gymRing);
+    const southRing = getInteriorStationDistance(12.5, 2.8, gymRing);
+    expect(northRing.dist).toBeLessThanOrEqual(northRing.limit);
+    expect(southRing.dist).toBeLessThanOrEqual(southRing.limit);
   });
 });

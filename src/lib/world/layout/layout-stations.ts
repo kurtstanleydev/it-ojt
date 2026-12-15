@@ -144,6 +144,7 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
     shortHint: "2–4P Multiplayer & Bot",
     rect: { x: UNO_TABLE_POS.x - 56, y: UNO_TABLE_POS.y - 56, w: 112, h: 112 },
     interactPoint: { x: UNO_TABLE_POS.x - 66, y: UNO_TABLE_POS.y + 42 },
+    interactPadding: 96,
   },
   {
     id: "playroom-ttt",
@@ -151,6 +152,7 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
     shortHint: "PvP & Infinity Bot",
     rect: { x: TTT_TABLE_POS.x - 52, y: TTT_TABLE_POS.y - 52, w: 104, h: 104 },
     interactPoint: { x: TTT_TABLE_POS.x - 66, y: TTT_TABLE_POS.y - 26 },
+    interactPadding: 96,
   },
   // Central Island Grand Plaza, Transit & Park Districts
   {
@@ -180,6 +182,7 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
     shortHint: "1v1–3v3 PvP & Kuroko Bot",
     rect: { x: BASKETBALL_COURT_POS.x - 172, y: BASKETBALL_COURT_POS.y - 176, w: 344, h: 488 },
     interactPoint: { x: BASKETBALL_COURT_POS.x, y: BASKETBALL_COURT_POS.y + 56 },
+    interactPadding: 96,
   },
   // 4 Widened Iconic Neighborhood Landmarks (scaled to fit the expanded 3200 x 2200 island!)
   {
@@ -260,6 +263,7 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
     shortHint: "Pro Court · Smash & Drop",
     rect: { x: BADMINTON_COURT_POS.x - 328, y: BADMINTON_COURT_POS.y - 460, w: 656, h: 920 },
     interactPoint: { x: BADMINTON_INTERACT_POS.x, y: BADMINTON_INTERACT_POS.y },
+    interactPadding: 110,
   },
   {
     id: "pickleball-court",
@@ -267,13 +271,15 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
     shortHint: "Resort Court · Kitchen Rules",
     rect: { x: PICKLEBALL_COURT_POS.x - 328, y: PICKLEBALL_COURT_POS.y - 392, w: 656, h: 784 },
     interactPoint: { x: PICKLEBALL_INTERACT_POS.x, y: PICKLEBALL_INTERACT_POS.y },
+    interactPadding: 100,
   },
   {
     id: "karting-court",
     label: "OJT Karting Circuit",
     shortHint: "7m GP Track · 3-Lap Race",
-    rect: { x: KARTING_TRACK_POS.x - 560, y: KARTING_TRACK_POS.y - 560, w: 1120, h: 1120 },
+    rect: { x: KARTING_TRACK_POS.x - 560, y: KARTING_TRACK_POS.y - 560, w: 1295, h: 1120 },
     interactPoint: { x: KARTING_PIT_POS.x, y: KARTING_PIT_POS.y },
+    interactPadding: 80,
   },
 ];
 
@@ -369,6 +375,24 @@ export interface NearbyInteractable {
   dist: number;
 }
 
+export function getZoneInteractDistance(
+  x: number,
+  y: number,
+  zone: WorldInteractZone,
+  defaultLimit = 104,
+): { dist: number; limit: number } {
+  if (zone.interactPadding !== undefined) {
+    const r = zone.rect;
+    const dx = x < r.x ? r.x - x : x > r.x + r.w ? x - (r.x + r.w) : 0;
+    const dy = y < r.y ? r.y - y : y > r.y + r.h ? y - (r.y + r.h) : 0;
+    return { dist: Math.hypot(dx, dy), limit: zone.interactPadding };
+  }
+  return {
+    dist: Math.hypot(x - zone.interactPoint.x, y - zone.interactPoint.y),
+    limit: defaultLimit,
+  };
+}
+
 export function findNearestInteractable(
   x: number,
   y: number,
@@ -379,11 +403,8 @@ export function findNearestInteractable(
   let best: NearbyInteractable | null = null;
 
   for (const zone of WORLD_ZONES) {
-    const dist = Math.hypot(
-      x - zone.interactPoint.x,
-      y - zone.interactPoint.y,
-    );
-    if (dist <= maxDistance && (!best || dist < best.dist)) {
+    const { dist, limit } = getZoneInteractDistance(x, y, zone, maxDistance);
+    if (dist <= limit && (!best || dist < best.dist)) {
       best = {
         kind: "zone",
         id: zone.id,
