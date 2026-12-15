@@ -1,5 +1,6 @@
 import {
   playMotoHornSfx,
+  playMotoHumpThumpSfx,
   playMotoStarterSfx,
   playSignalTickSfx,
   playTireSkidSfx,
@@ -39,6 +40,10 @@ import {
   stepMotoDrivetrain,
 } from "@/lib/world/vehicles/motorcycle-physics";
 import { resolveRidingMotorcycleCollisions } from "@/lib/world/vehicles/vehicle-hitboxes";
+import {
+  createHumpSuspensionState,
+  stepVehicleHumpSuspension,
+} from "@/lib/world/vehicles/speed-hump-physics";
 
 export {
   cycleActiveJeepneyLivery,
@@ -86,6 +91,7 @@ export function mountMotorcycle(ctx: EngineContext, bikeId: string): boolean {
     model: claimed.model,
     entry: claimed,
     drivetrain,
+    humpState: createHumpSuspensionState(),
     prevSignalBlink: false,
     lastSkidMs: 0,
   };
@@ -340,16 +346,9 @@ export function stepActiveVehicleSim(
     const moveDy = Math.cos(travelYaw) * worldSpd * dt;
 
     const coll = resolveRidingMotorcycleCollisions(
-      selfAvatar.x,
-      selfAvatar.y,
-      moveDx,
-      moveDy,
-      selfAvatar.yaw,
-      v.bikeId,
-      ctx.hitboxGrid,
-      ctx.outdoors.getRideableBikes(),
-      ctx.outdoors.getRoamingMotoObstacles(),
-      ctx.outdoors.getJeepneyState(),
+      selfAvatar.x, selfAvatar.y, moveDx, moveDy, selfAvatar.yaw, v.bikeId,
+      ctx.hitboxGrid, ctx.outdoors.getRideableBikes(),
+      ctx.outdoors.getRoamingMotoObstacles(), ctx.outdoors.getJeepneyState(),
     );
 
     const movedDist = Math.hypot(coll.x - selfAvatar.x, coll.y - selfAvatar.y);
@@ -397,20 +396,10 @@ export function stepActiveVehicleSim(
         spawnDust(ctx, selfAvatar.x, selfAvatar.y, d.isDrifting ? 2 : 1);
       }
     }
-    selfAvatar.facing =
-      Math.abs(Math.sin(selfAvatar.yaw)) > Math.abs(Math.cos(selfAvatar.yaw))
-        ? Math.sin(selfAvatar.yaw) > 0
-          ? "right"
-          : "left"
-        : Math.cos(selfAvatar.yaw) > 0
-          ? "down"
-          : "up";
-    broadcastCurrentMove(
-      ctx,
-      false,
-      Math.sin(travelYaw) * worldSpd,
-      Math.cos(travelYaw) * worldSpd,
-    );
+    const sinY = Math.sin(selfAvatar.yaw);
+    const cosY = Math.cos(selfAvatar.yaw);
+    selfAvatar.facing = Math.abs(sinY) > Math.abs(cosY) ? (sinY > 0 ? "right" : "left") : cosY > 0 ? "down" : "up";
+    broadcastCurrentMove(ctx, false, Math.sin(travelYaw) * worldSpd, Math.cos(travelYaw) * worldSpd);
   } else {
     if (selfAvatar.isMoving) {
       selfAvatar.isMoving = false;
@@ -430,17 +419,29 @@ export function stepActiveVehicleSim(
     playWorldChime(820);
   }
 
+  const humpRes = stepVehicleHumpSuspension(
+    v.humpState, selfAvatar.x, selfAvatar.y, selfAvatar.yaw, d.speedKph, dt, nowMs,
+    v.model === "tricycle" ? 26 : 22,
+  );
+  if (humpRes.speedScrubMult < 0.999) d.speedKph *= humpRes.speedScrubMult;
+  if (humpRes.frontHit || humpRes.rearHit) {
+    playMotoHumpThumpSfx(humpRes.impactIntensity, humpRes.rearHit && !humpRes.frontHit);
+    triggerWorldHaptic(humpRes.impactIntensity > 0.42 ? "bump" : "tap", ctx.reducedMotion);
+    if (humpRes.impactIntensity > 0.35) {
+      ctx.vehicleBumpShake = Math.max(ctx.vehicleBumpShake, humpRes.impactIntensity * 0.2);
+      spawnDust(ctx, selfAvatar.x, selfAvatar.y, 1);
+    }
+  }
+
   const bx = to3dX(selfAvatar.x);
   const bz = to3dZ(selfAvatar.y);
-  v.entry.wx = selfAvatar.x;
-  v.entry.wy = selfAvatar.y;
-  v.entry.yaw = selfAvatar.yaw;
+  v.entry.wx = selfAvatar.x; v.entry.wy = selfAvatar.y; v.entry.yaw = selfAvatar.yaw;
   const rig = v.entry.rig;
-  rig.group.position.set(bx, 0, bz);
+  rig.group.position.set(bx, humpRes.elevationY, bz);
   rig.group.rotation.y = selfAvatar.yaw + d.driftAngle * 0.45;
   rig.frontForkPivot.rotation.y = d.steerAngle;
   rig.bodyPivot.rotation.z = v.model === "tricycle" ? d.leanAngle * 0.14 : d.leanAngle;
-  rig.bodyPivot.rotation.x = -d.pitchAngle;
+  rig.bodyPivot.rotation.x = -d.pitchAngle - humpRes.pitchRad;
   rig.bodyPivot.position.y =
     !ctx.reducedMotion && Math.abs(d.speedKph) > 3
       ? Math.abs(Math.sin(nowMs * 0.025)) * (0.008 + (Math.abs(d.speedKph) / 145) * 0.01)

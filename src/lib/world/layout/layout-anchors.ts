@@ -1,3 +1,4 @@
+import { sampleSpeedHumpElevation } from "@/lib/world/layout/layout-street-anchors";
 import type { WorldBounds2D } from "@/lib/world/hitboxes";
 import type { WorldShopZoneId, WorldZoneId } from "@/lib/world/types";
 
@@ -358,7 +359,8 @@ export function getGroundElevation(wx: number, wy: number): number {
   ) {
     return PORCH_FLOOR_Y;
   }
-  return GROUND_Y;
+  const humpY = sampleSpeedHumpElevation(wx, wy);
+  return humpY > 0 ? GROUND_Y + humpY : GROUND_Y;
 }
 
 export const STUDIO_LOUNGE_SEAT = { x: 1304 + STUDIO_OX, y: 478 + STUDIO_OY } as const;
@@ -367,10 +369,16 @@ export const STUDIO_LOUNGE_UNSEAT = { x: 1304 + STUDIO_OX, y: 516 + STUDIO_OY } 
 export {
   OUTER_LAMP_COORDS,
   POSTE_COORDS,
+  sampleSpeedHumpAt,
+  sampleSpeedHumpElevation,
+  SPEED_HUMP_PEAK_M,
+  SPEED_HUMP_SPECS,
   TRAFFIC_SIGN_SPECS,
   TRAFFIC_SIGNAL_COORDS,
   VINTAGE_LAMP_COORDS,
   type RoadSignKind,
+  type SpeedHumpSample,
+  type SpeedHumpSpec,
 } from "./layout-street-anchors";
 
 export const OUTDOOR_WORLD_BOUNDS: WorldBounds2D = {

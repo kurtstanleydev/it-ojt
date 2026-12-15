@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import { ROAD_LANES } from "@/lib/world/layout/layout-anchors";
+import { SPEED_HUMP_SPECS } from "@/lib/world/layout/layout-street-anchors";
 import { softBox, turnedProfile } from "@/lib/world/model-geometry";
 import {
   PH_STREET_SIGN_SPECS,
@@ -239,15 +239,8 @@ export function buildPhUrbanRoadProps(
   grateInst.instanceMatrix.needsUpdate = true;
   balancedGroup.add(grateInst);
 
-  // 3. Smooth Crowned Parabolic Speed Humps w/ Baked Yellow Chevrons (1 draw call total!)
-  const humps: ReadonlyArray<{ x: number; y: number; w: number; d: number; horiz: boolean }> = [
-    { x: ROAD_LANES.westInnerCenter, y: 1480, w: 5.3, d: 0.78, horiz: true },
-    { x: ROAD_LANES.westInnerCenter, y: 2080, w: 5.3, d: 0.78, horiz: true },
-    { x: ROAD_LANES.eastInnerCenter, y: 1480, w: 5.3, d: 0.78, horiz: true },
-    { x: ROAD_LANES.eastInnerCenter, y: 2080, w: 5.3, d: 0.78, horiz: true },
-    { x: 1340, y: ROAD_LANES.northRingCenter, w: 0.78, d: 6.3, horiz: false },
-    { x: 1860, y: ROAD_LANES.northRingCenter, w: 0.78, d: 6.3, horiz: false },
-  ];
+  // 3. Smooth Crowned Parabolic Speed Humps w/ Baked Yellow Chevrons (1 draw call total, 1:1 shared with physics!)
+  const humps = SPEED_HUMP_SPECS;
   const humpMat = new three.MeshLambertMaterial({
     map: createSpeedHumpChevronTexture(three, anisotropy),
   });

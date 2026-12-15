@@ -1,6 +1,11 @@
 import type * as THREE from "three";
 import type { LabelAnchorData } from "@/lib/world/label-projector";
-import { JEEPNEY_ROUTE_STOPS, OUTDOOR_WORLD_BOUNDS, type JeepneyRouteStop } from "@/lib/world/layout";
+import {
+  JEEPNEY_ROUTE_STOPS,
+  OUTDOOR_WORLD_BOUNDS,
+  sampleSpeedHumpElevation,
+  type JeepneyRouteStop,
+} from "@/lib/world/layout";
 import {
   buildRideableBikes,
   type RideableBikeEntry,
@@ -118,6 +123,7 @@ export function buildTownTraffic(
   let jeepDestDist = 0;
   let jeepX3 = 0;
   let jeepZ3 = 0;
+  let jeepY3 = 0;
   let jeepYaw = 0;
   let jeepMoving = false;
   let jeepSpeech: string | null = null;
@@ -139,8 +145,14 @@ export function buildTownTraffic(
     jeepZ3 = sample.z;
     jeepYaw = sample.yaw;
     jeepMoving = speed > 0.25;
-    jeepRig.group.position.set(sample.x, 0, sample.z);
+    const jWx = from3dX(sample.x);
+    const jWy = from3dZ(sample.z);
+    const fH = sampleSpeedHumpElevation(jWx + Math.sin(sample.yaw) * 54, jWy + Math.cos(sample.yaw) * 54);
+    const rH = sampleSpeedHumpElevation(jWx - Math.sin(sample.yaw) * 54, jWy - Math.cos(sample.yaw) * 54);
+    jeepY3 = (fH + rH) * 0.5;
+    jeepRig.group.position.set(sample.x, jeepY3, sample.z);
     jeepRig.group.rotation.y = sample.yaw;
+    jeepRig.bodyPivot.rotation.z = -Math.atan2(fH - rH, 2.7);
     jeepRig.taillightMat.emissiveIntensity = braking ? 2.6 : baseTailIntensity;
     if (jeepMoving) {
       jeepRig.bodyPivot.position.y = Math.abs(Math.sin(nowSec * 14)) * 0.018;
@@ -156,7 +168,7 @@ export function buildTownTraffic(
 
   const jeepStateScratch: { -readonly [K in keyof JeepneyLiveState]: JeepneyLiveState[K] } = {
     x3d: 0, z3d: 0, wx: 0, wy: 0, yaw: 0, moving: false,
-    carryingPlayer: false, destinationId: null, destinationLabel: null, distanceRemainingM: 0, liveryLabel: "Bayan Blue",
+    carryingPlayer: false, destinationId: null, destinationLabel: null, distanceRemainingM: 0, liveryLabel: "Bayan Blue", elevationY: 0,
   };
 
   function buildJeepState(): JeepneyLiveState {
@@ -171,6 +183,7 @@ export function buildTownTraffic(
     jeepStateScratch.destinationLabel = jeepDestId === "cruise" ? "Island Ring Cruise" : (jeepDestStop?.label ?? null);
     jeepStateScratch.distanceRemainingM = Math.round(rem);
     jeepStateScratch.liveryLabel = jeepRig.getLiveryLabel?.() ?? "Bayan Blue";
+    jeepStateScratch.elevationY = jeepY3;
     return jeepStateScratch;
   }
 

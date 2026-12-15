@@ -28,6 +28,7 @@ import { buildTownDistricts } from "@/lib/world/outdoors/town-districts";
 import { buildTownPlaza } from "@/lib/world/outdoors/town-plaza";
 import { buildWeatherSystem } from "@/lib/world/outdoors/weather-system";
 import type { SkyPalette } from "@/lib/world/sky";
+import { createBarkTexture } from "@/lib/world/three-textures";
 import { createHitProxyKit } from "@/lib/world/three-utils";
 import type { WorldGraphicsQuality, WorldZoneId } from "@/lib/world/types";
 
@@ -88,13 +89,14 @@ export function buildThreeIslandOutdoors(
   const highGroup = new three.Group();
   parent.add(balancedGroup, highGroup);
   const shaderUniforms = createWorldShaderUniforms(three);
+  const sharedBarkTex = createBarkTexture(three, anisotropy);
 
   // 1. Layered Tropical Coastline, Curved Coconut Palms, Offshore Lighthouse, Pier & Bangka!
-  const coastal = buildCoastalLandmarks(three, parent, balancedGroup, highGroup, anisotropy, shaderUniforms);
+  const coastal = buildCoastalLandmarks(three, parent, balancedGroup, highGroup, anisotropy, shaderUniforms, sharedBarkTex);
 
   // 2. Town Boulevards, Curbs, Crosswalks, Compass Plaza, Manila Skyline & Districts!
   const plaza = buildTownPlaza(three, parent, balancedGroup, anisotropy, shaderUniforms);
-  const districts = buildTownDistricts(three, parent, balancedGroup, highGroup, anisotropy, shaderUniforms);
+  const districts = buildTownDistricts(three, parent, balancedGroup, highGroup, anisotropy, shaderUniforms, plaza.asphaltTex);
   interactables.push(...districts.interactables);
 
   // 3. Front Porch, Park Benches, Studio Mailbox & Ornate Vintage Street Lamps
@@ -102,10 +104,10 @@ export function buildThreeIslandOutdoors(
   interactables.push(...street.interactables);
 
   // 4-5b. Instanced Fruit/Leaf Trees, Flower Beds, Picket Fences & Coastal Shrubs
-  const foliage = buildInstancedFoliage(three, parent, dummy, anisotropy, shaderUniforms);
+  const foliage = buildInstancedFoliage(three, parent, dummy, anisotropy, shaderUniforms, sharedBarkTex);
 
   // 6. Philippine Urban Streetscape (Sari-Sari Store, Piso WiFi, Street Food Carts, Bayside Shed, Trash Drums & Flora)
-  const village = buildFilipinoAcnhVillage(three, parent, balancedGroup, dummy, proxyKit, anisotropy, shaderUniforms);
+  const village = buildFilipinoAcnhVillage(three, parent, balancedGroup, dummy, proxyKit, anisotropy, shaderUniforms, sharedBarkTex);
   interactables.push(...village.interactables);
 
   // 6b. Baked Contact AO grounding buildings, shops, vendors, carts & shelters (+1 draw across all 4 tiers!)

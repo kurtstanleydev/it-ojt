@@ -117,3 +117,94 @@ export const OUTER_LAMP_COORDS: ReadonlyArray<{ readonly x: number; readonly y: 
   { x: 5360, y: 1780 },
   { x: 5360, y: 3080 },
 ];
+
+export interface SpeedHumpSpec {
+  readonly x: number;
+  readonly y: number;
+  /** Length across the road (meters) when `horiz === true`; hump arch width when `horiz === false`. */
+  readonly w: number;
+  /** Hump arch width (meters) when `horiz === true`; length across the road when `horiz === false`. */
+  readonly d: number;
+  readonly horiz: boolean;
+}
+
+export const SPEED_HUMP_PEAK_M = 0.095;
+const WORLD_PX_PER_M = 40;
+
+/**
+ * 6 crowned parabolic speed humps across inner avenues & flanking the North Blvd studio crosswalk.
+ * Shared 1:1 between 3D instanced meshes (`ph-urban-road-props.ts`) and ground/suspension physics.
+ */
+export const SPEED_HUMP_SPECS: readonly SpeedHumpSpec[] = [
+  { x: 790, y: 1480, w: 5.3, d: 0.78, horiz: true },
+  { x: 790, y: 2080, w: 5.3, d: 0.78, horiz: true },
+  { x: 2410, y: 1480, w: 5.3, d: 0.78, horiz: true },
+  { x: 2410, y: 2080, w: 5.3, d: 0.78, horiz: true },
+  { x: 1340, y: 1050, w: 0.78, d: 6.3, horiz: false },
+  { x: 1860, y: 1050, w: 0.78, d: 6.3, horiz: false },
+];
+
+export interface SpeedHumpSample {
+  heightM: number;
+  humpIndex: number;
+}
+
+const NO_HUMP_SAMPLE: Readonly<SpeedHumpSample> = { heightM: 0, humpIndex: -1 };
+
+/**
+ * Evaluates exact parabolic speed-hump elevation (meters) into `out` with zero allocations.
+ * Matches `createParabolicHumpGeometry` 1:1 (`sin(t * PI) * 0.095`).
+ */
+export function sampleSpeedHumpInto(wx: number, wy: number, out: SpeedHumpSample): SpeedHumpSample {
+  for (let i = 0; i < SPEED_HUMP_SPECS.length; i += 1) {
+    const h = SPEED_HUMP_SPECS[i]!;
+    const halfX = h.w * WORLD_PX_PER_M * 0.5;
+    const dx = wx - h.x;
+    if (dx < -halfX || dx > halfX) continue;
+    const halfY = h.d * WORLD_PX_PER_M * 0.5;
+    const dy = wy - h.y;
+    if (dy < -halfY || dy > halfY) continue;
+    const crossNorm = h.horiz ? (dy / halfY + 1) * 0.5 : (dx / halfX + 1) * 0.5;
+    out.heightM = Math.sin(crossNorm * Math.PI) * SPEED_HUMP_PEAK_M;
+    out.humpIndex = i;
+    return out;
+  }
+  out.heightM = 0;
+  out.humpIndex = -1;
+  return out;
+}
+
+/** Evaluates exact parabolic speed-hump elevation & index at world `(wx, wy)`. */
+export function sampleSpeedHumpAt(wx: number, wy: number): Readonly<SpeedHumpSample> {
+  for (let i = 0; i < SPEED_HUMP_SPECS.length; i += 1) {
+    const h = SPEED_HUMP_SPECS[i]!;
+    const halfX = h.w * WORLD_PX_PER_M * 0.5;
+    const dx = wx - h.x;
+    if (dx < -halfX || dx > halfX) continue;
+    const halfY = h.d * WORLD_PX_PER_M * 0.5;
+    const dy = wy - h.y;
+    if (dy < -halfY || dy > halfY) continue;
+    const crossNorm = h.horiz ? (dy / halfY + 1) * 0.5 : (dx / halfX + 1) * 0.5;
+    return {
+      heightM: Math.sin(crossNorm * Math.PI) * SPEED_HUMP_PEAK_M,
+      humpIndex: i,
+    };
+  }
+  return NO_HUMP_SAMPLE;
+}
+
+/** Zero-allocation scalar speed-hump elevation query for per-frame walking & traffic paths. */
+export function sampleSpeedHumpElevation(wx: number, wy: number): number {
+  for (let i = 0; i < SPEED_HUMP_SPECS.length; i += 1) {
+    const h = SPEED_HUMP_SPECS[i]!;
+    const halfX = h.w * WORLD_PX_PER_M * 0.5;
+    const dx = wx - h.x;
+    if (dx < -halfX || dx > halfX) continue;
+    const halfY = h.d * WORLD_PX_PER_M * 0.5;
+    const dy = wy - h.y;
+    if (dy < -halfY || dy > halfY) continue;
+    const crossNorm = h.horiz ? (dy / halfY + 1) * 0.5 : (dx / halfX + 1) * 0.5;
+    return Math.sin(crossNorm * Math.PI) * SPEED_HUMP_PEAK_M;
+  }
+  return 0;
+}

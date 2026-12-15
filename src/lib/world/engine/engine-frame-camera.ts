@@ -247,8 +247,8 @@ export function stepCamera(
       while (yDiff < -Math.PI) yDiff += Math.PI * 2;
       const alignRate = Math.min(1, dt * (v.drivetrain.speedKph > 3 ? 9.5 : 5.5));
       fpCam.targetYaw += yDiff * alignRate;
-      const desiredPitch = -0.075 - v.drivetrain.pitchAngle * 0.45;
-      fpCam.targetPitch += (desiredPitch - fpCam.targetPitch) * Math.min(1, dt * 6);
+      const desiredPitch = -0.075 - v.drivetrain.pitchAngle * 0.45 + v.humpState.pitchRad * 0.65;
+      fpCam.targetPitch += (desiredPitch - fpCam.targetPitch) * Math.min(1, dt * 8);
     }
     fpCam.yaw += (fpCam.targetYaw - fpCam.yaw) * Math.min(1, dt * 16);
     fpCam.pitch += (fpCam.targetPitch - fpCam.pitch) * Math.min(1, dt * 16);
@@ -338,9 +338,24 @@ export function stepCamera(
       orbit.targetYaw += yDiff * alignRate;
     }
 
+    if (!ctx.notifiedReady && !ctx.activeInterior) {
+      // Hold poised at arrival vantage while warming shaders, shadows & LOD behind the arrival curtain
+      desiredTargetScratch.set(playerWorldX, effectiveGroundY + 1.05, playerWorldZ);
+      orbit.lookAt.copy(desiredTargetScratch);
+      const horiz = Math.cos(orbit.pitch) * orbit.distance;
+      camera.position.set(
+        orbit.lookAt.x + Math.sin(orbit.yaw) * horiz,
+        orbit.lookAt.y + Math.sin(orbit.pitch) * orbit.distance,
+        orbit.lookAt.z + Math.cos(orbit.yaw) * horiz,
+      );
+      camera.lookAt(orbit.lookAt);
+      return;
+    }
+
     const isArriving = !ctx.activeInterior && ctx.arrivalEndMs > nowMs;
+    const arrivalDur = Math.max(1, ctx.arrivalEndMs - ctx.arrivalStartMs);
     const zoomDamp = isArriving
-      ? Math.min(1, dt * (2.6 + ((nowMs - ctx.arrivalStartMs) / 1650) * 3.5))
+      ? Math.min(1, dt * (2.8 + ((nowMs - ctx.arrivalStartMs) / arrivalDur) * 3.6))
       : Math.min(1, dt * 12);
     orbit.yaw += (orbit.targetYaw - orbit.yaw) * (isArriving ? zoomDamp : damp);
     orbit.pitch += (orbit.targetPitch - orbit.pitch) * (isArriving ? zoomDamp : damp);

@@ -8,6 +8,11 @@ import {
   triggerBasketballCrossover,
 } from "@/lib/world/basketball/kuroko-engine";
 import {
+  beginWarmupRender,
+  createBootWarmupState,
+  stepBootWarmup,
+} from "@/lib/world/engine/boot-warmup";
+import {
   computeEffectivePixelRatio,
   createDrsState,
   getDrsScale,
@@ -28,11 +33,19 @@ import {
 } from "@/lib/world/games/boxing-sim";
 import {
   CAMPFIRE_POS,
+  getGroundElevation,
   OFFICE_LEFT,
   OFFICE_TOP,
   ROAD_LANES,
+  sampleSpeedHumpAt,
+  SPEED_HUMP_PEAK_M,
+  SPEED_HUMP_SPECS,
   WISHING_POND_POS,
 } from "@/lib/world/layout";
+import {
+  createHumpSuspensionState,
+  stepVehicleHumpSuspension,
+} from "@/lib/world/vehicles/speed-hump-physics";
 import { buildOutdoorContactAo } from "@/lib/world/outdoors/contact-ao-decals";
 import { buildWeatherSystem } from "@/lib/world/outdoors/weather-system";
 import {
@@ -270,5 +283,63 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
     const out2 = stepBasketballMatch(court, 0.05);
     expect(out2.sfx === "crossover" || out2.sfx === "ankle-break").toBe(true);
     expect(court.bufferedAction).toBeNull();
+  });
+
+  it("samples parabolic speed humps 1:1 with ground elevation and simulates 2-axle suspension & speed calming", () => {
+    const horizHump = SPEED_HUMP_SPECS[0]!;
+    const vertHump = SPEED_HUMP_SPECS[4]!;
+
+    // Exact parabolic crown at center, 0 outside bounds, mirrored by walking ground elevation
+    expect(sampleSpeedHumpAt(horizHump.x, horizHump.y)).toEqual({ heightM: SPEED_HUMP_PEAK_M, humpIndex: 0 });
+    expect(sampleSpeedHumpAt(vertHump.x, vertHump.y)).toEqual({ heightM: SPEED_HUMP_PEAK_M, humpIndex: 4 });
+    expect(getGroundElevation(horizHump.x, horizHump.y)).toBeCloseTo(SPEED_HUMP_PEAK_M, 4);
+    expect(sampleSpeedHumpAt(horizHump.x, horizHump.y + 80).humpIndex).toBe(-1);
+
+    // Slow crossing (18 kph): lifts & pitches cleanly with zero harsh speed scrub
+    const slowState = createHumpSuspensionState();
+    const slowFront = stepVehicleHumpSuspension(slowState, horizHump.x, horizHump.y - 22, 0, 18, 0.016, 100, 22);
+    expect(slowFront.frontHit).toBe(true);
+    expect(slowFront.rearHit).toBe(false);
+    expect(slowFront.elevationY).toBeGreaterThan(0.04);
+    expect(slowFront.pitchRad).toBeGreaterThan(0);
+    expect(slowFront.speedScrubMult).toBe(1);
+
+    // Fast crossing (70 kph): front axle hits -> scrubs excess speed & kicks spring hop; rear axle dips nose
+    const fastState = createHumpSuspensionState();
+    const fastFront = stepVehicleHumpSuspension(fastState, horizHump.x, horizHump.y - 22, 0, 70, 0.016, 200, 22);
+    expect(fastFront.frontHit).toBe(true);
+    expect(fastFront.speedScrubMult).toBeLessThan(0.9);
+    expect(fastState.bounceVy).toBeGreaterThan(0.5);
+
+    const fastRear = stepVehicleHumpSuspension(fastState, horizHump.x, horizHump.y + 22, 0, 60, 0.016, 232, 22);
+    expect(fastRear.rearHit).toBe(true);
+    expect(fastRear.frontHit).toBe(false);
+    expect(fastRear.pitchRad).toBeLessThan(0.05);
+  });
+
+  it("gates honest boot GPU warmup behind compile + consecutive smooth frames with slow-hardware ceiling", () => {
+    const fast = createBootWarmupState(100);
+    expect(fast.phase).toBe("compiling");
+    expect(stepBootWarmup(fast, 120)).toBe(false);
+
+    beginWarmupRender(fast, 300);
+    // Frame 1 (shadow bake) & slow Frame 2 (180ms GPU flush stall) stay warming
+    expect(stepBootWarmup(fast, 316)).toBe(false);
+    expect(stepBootWarmup(fast, 496)).toBe(false);
+    expect(fast.smoothStreak).toBe(0);
+    // Frame 3 (16ms smooth) -> streak 1; Frame 4 (17ms smooth) -> streak 2 -> ready!
+    expect(stepBootWarmup(fast, 512)).toBe(false);
+    expect(fast.smoothStreak).toBe(1);
+    expect(stepBootWarmup(fast, 529)).toBe(true);
+    expect(fast.phase).toBe("ready");
+    expect(stepBootWarmup(fast, 545)).toBe(false);
+
+    // Slow GPU / SwiftShader (~90ms/frame) never hangs: transitions cleanly at hard ceiling
+    const slow = createBootWarmupState(0);
+    beginWarmupRender(slow, 100);
+    expect(stepBootWarmup(slow, 200)).toBe(false);
+    expect(stepBootWarmup(slow, 600)).toBe(false);
+    expect(stepBootWarmup(slow, 1300)).toBe(true);
+    expect(slow.phase).toBe("ready");
   });
 });

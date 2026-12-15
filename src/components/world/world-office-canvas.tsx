@@ -63,7 +63,6 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const labelsHostRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<World3DEngineInstance | null>(null);
-  const mountMsRef = useRef<number>(0);
   const arrivalTimersRef = useRef<number[]>([]);
   const [webglError, setWebglError] = useState(false);
   // "entering" -> "fading" -> "done" (unmounts overlay completely to null!)
@@ -72,13 +71,12 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
   );
 
   const handleEngineReady = useCallback(() => {
-    const elapsed = performance.now() - mountMsRef.current;
-    const minHold = Math.max(0, 580 - elapsed);
+    // Engine already warmed shaders, shadows & VRAM behind the curtain — brief settle before fade
     const t1 = window.setTimeout(() => {
       setArrivalPhase("fading");
       const t2 = window.setTimeout(() => setArrivalPhase("done"), 420);
       arrivalTimersRef.current.push(t2);
-    }, minHold);
+    }, 80);
     arrivalTimersRef.current.push(t1);
   }, []);
 
@@ -204,12 +202,12 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
 
   useEffect(() => {
     if (!graphicsReady) return;
-    mountMsRef.current = performance.now();
     const container = containerRef.current;
     const labelsHost = labelsHostRef.current;
     if (!container || !labelsHost) return;
 
     let cancelled = false;
+    let bootRafId = 0;
 
     async function boot() {
       try {
@@ -217,6 +215,13 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
           import("three"),
           import("@/lib/world/three-engine"),
         ]);
+        // Yield 1 animation frame so the arrival curtain paints smoothly before synchronous scene build
+        await new Promise<void>((resolve) => {
+          bootRafId = window.requestAnimationFrame(() => {
+            bootRafId = 0;
+            resolve();
+          });
+        });
         if (cancelled || !container || !labelsHost) return;
 
         const instance = engineMod.startThreeOfficeEngine({
@@ -243,6 +248,7 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
 
     return () => {
       cancelled = true;
+      if (bootRafId !== 0) window.cancelAnimationFrame(bootRafId);
       onRegisterHandle(null);
       engineRef.current?.destroy();
       engineRef.current = null;

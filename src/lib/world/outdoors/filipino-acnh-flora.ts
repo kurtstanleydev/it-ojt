@@ -37,6 +37,7 @@ export function buildFilipinoAcnhFlora(
   stoneBaseMat: THREE.Material,
   stepStones: readonly SteppingStoneSpec[],
   shaderUniforms?: WorldShaderUniforms,
+  sharedBarkTex?: THREE.CanvasTexture,
 ): FilipinoAcnhFloraHandles {
   // 1. Optional stepping-stone paths
   let stoneInst: THREE.InstancedMesh | null = null;
@@ -60,7 +61,7 @@ export function buildFilipinoAcnhFlora(
   }
 
   // 2. Philippine Blossom Trees (Golden Narra, Pink Banaba & Lush Mango)
-  const barkMat = new three.MeshLambertMaterial({ map: createBarkTexture(three, anisotropy) });
+  const barkMat = new three.MeshLambertMaterial({ map: sharedBarkTex ?? createBarkTexture(three, anisotropy) });
   const tCount = PHILIPPINE_BLOSSOM_TREES.length;
   const blossomTrunkInst = new three.InstancedMesh(
     new three.CylinderGeometry(0.22, 0.38, 1.9, 10),

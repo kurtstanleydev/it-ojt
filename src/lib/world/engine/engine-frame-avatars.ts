@@ -145,7 +145,11 @@ export function stepAvatarsAndAmbient(
   ctx.prevPlayerYaw = playerYaw;
 
   const activeVehicle = !ctx.activeInterior ? ctx.activeVehicle : null;
-  const vehicleSeatYOffset = activeVehicle?.kind === "jeepney" ? 0.56 : 0;
+  const vehicleSeatYOffset = activeVehicle
+    ? activeVehicle.kind === "jeepney"
+      ? 0.56 + (ctx.outdoors.getJeepneyState().elevationY ?? 0)
+      : activeVehicle.humpState.elevationY
+    : 0;
   const vehiclePose = activeVehicle
     ? activeVehicle.kind === "jeepney"
       ? {

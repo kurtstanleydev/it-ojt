@@ -55,6 +55,7 @@ export function buildCoastalOceanWildlife(
   dummy: THREE.Object3D,
   anisotropy: number,
   shaderUniforms?: WorldShaderUniforms,
+  sharedBarkTex?: THREE.CanvasTexture,
 ): CoastalOceanWildlifeHandles {
   // 1. Layered Island Base: Clover Meadow Top + Overhanging Turf Lip + Terracotta Cliff + Sand Cove + Ocean
   const grassTex = createCloverMeadowTexture(three, anisotropy);
@@ -182,7 +183,7 @@ export function buildCoastalOceanWildlife(
   ];
 
   const palmBarkMat = new three.MeshLambertMaterial({
-    map: createBarkTexture(three, anisotropy),
+    map: sharedBarkTex ?? createBarkTexture(three, anisotropy),
     color: "#B68C63",
   });
   const palmTrunkInst = new three.InstancedMesh(palmTrunk(three), palmBarkMat, palmSpecs.length);

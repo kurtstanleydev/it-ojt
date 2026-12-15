@@ -25,6 +25,7 @@ export function buildInstancedFoliage(
   dummy: THREE.Object3D,
   anisotropy: number,
   shaderUniforms?: WorldShaderUniforms,
+  sharedBarkTex?: THREE.CanvasTexture,
 ): InstancedFoliageHandles {
   // 4. Branched ACNH Fruit & Leaf Trees (InstancedMesh — 5 draw calls for all 26 perimeter cliff & campus trees!)
   const treeCoords: ReadonlyArray<{ x: number; z: number; scale: number; fruit: boolean }> = [
@@ -62,7 +63,7 @@ export function buildInstancedFoliage(
     { x: 74.0, z: 42.0, scale: 1.1, fruit: true },
   ];
 
-  const barkTex = createBarkTexture(three, anisotropy);
+  const barkTex = sharedBarkTex ?? createBarkTexture(three, anisotropy);
   const barkMat = new three.MeshLambertMaterial({ map: barkTex });
   const trunkInst = new three.InstancedMesh(
     new three.CylinderGeometry(0.24, 0.44, 1.98, 11),

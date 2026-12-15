@@ -34,12 +34,16 @@ export {
   PORCH_FLOOR_Y,
   POSTE_COORDS,
   ROAD_LANES,
+  sampleSpeedHumpAt,
+  sampleSpeedHumpElevation,
   SEVEN_EVELYN_INTERIOR_BOUNDS,
   SHOP_CENTERS,
   SHOP_EXTERIOR_SCALES,
   SHOP_INTERIOR_BOUNDS,
   SHOP_INTERIOR_WORLD_BOUNDS,
   SHOP_ZONE_IDS,
+  SPEED_HUMP_PEAK_M,
+  SPEED_HUMP_SPECS,
   SPRINT_MULTIPLIER,
   STARSBAK_INTERIOR_BOUNDS,
   STUDIO_LOUNGE_SEAT,
@@ -67,6 +71,8 @@ export {
   type JeepneyRouteStop,
   type RoadSignKind,
   type ShopInteriorBounds,
+  type SpeedHumpSample,
+  type SpeedHumpSpec,
 } from "./layout/layout-anchors";
 
 export {

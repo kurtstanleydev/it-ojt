@@ -33,6 +33,7 @@ export function buildFilipinoAcnhVillage(
   proxyKit: HitProxyKit,
   anisotropy: number,
   shaderUniforms?: WorldShaderUniforms,
+  sharedBarkTex?: THREE.CanvasTexture,
 ): FilipinoAcnhVillageHandles {
   const villageRoot = new three.Group();
   parent.add(villageRoot);
@@ -102,6 +103,7 @@ export function buildFilipinoAcnhVillage(
     stoneBaseMat,
     [],
     shaderUniforms,
+    sharedBarkTex,
   );
 
   return {

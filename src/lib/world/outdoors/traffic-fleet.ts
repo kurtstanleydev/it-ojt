@@ -51,6 +51,7 @@ export interface JeepneyLiveState {
   readonly destinationLabel: string | null;
   readonly distanceRemainingM: number;
   readonly liveryLabel: string;
+  readonly elevationY?: number;
 }
 
 export interface ExtraRoamingJeepAgent {

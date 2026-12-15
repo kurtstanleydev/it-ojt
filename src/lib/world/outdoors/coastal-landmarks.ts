@@ -39,6 +39,7 @@ export function buildCoastalLandmarks(
   highGroup: THREE.Group,
   anisotropy: number,
   shaderUniforms?: WorldShaderUniforms,
+  sharedBarkTex?: THREE.CanvasTexture,
 ): CoastalLandmarksHandles {
   const dummy = new three.Object3D();
 
@@ -49,6 +50,7 @@ export function buildCoastalLandmarks(
     dummy,
     anisotropy,
     shaderUniforms,
+    sharedBarkTex,
   );
   const parkFeatures = buildCoastalParkFeatures(
     three,

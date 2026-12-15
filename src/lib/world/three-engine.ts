@@ -1,5 +1,11 @@
 import type * as THREE from "three";
 import {
+  beginWarmupRender,
+  BOOT_COMPILE_TIMEOUT_MS,
+  createBootWarmupState,
+  stepBootWarmup,
+} from "@/lib/world/engine/boot-warmup";
+import {
   computeEffectivePixelRatio,
   getDrsScale,
   stepDrsController,
@@ -188,13 +194,10 @@ export function startThreeOfficeEngine(
   applySkyMood(ctx, initialState.skyMood);
   syncAnalogClock(ctx);
 
-  // Asynchronous PSO / WebGL shader warmup behind the arrival curtain (prevents first-turn stutters)
-  if (typeof renderer.compileAsync === "function") {
-    void renderer.compileAsync(scene, camera).catch(() => {});
-  }
-
   const handle = createWorld3DHandle(ctx);
   const detachInputs = attachEngineInputs(ctx);
+  const warmup = createBootWarmupState(performance.now());
+  let compileTimerId = 0;
 
   function frame(nowMs: number) {
     if (document.visibilityState === "hidden" || !ctx.isViewportVisible) {
@@ -224,10 +227,12 @@ export function startThreeOfficeEngine(
       }
     }
 
+    const isWarming = warmup.phase === "warming";
+
     // Throttle background island GPU loop when occluded by full-page modals / secondary Avatar Studio WebGL
     const occluded = Boolean(ctx.state.isBackgroundOccluded);
     const targetFps = occluded ? 5 : ctx.state.renderSettings.fpsCap;
-    if (occluded || targetFps < ctx.measuredRawHz - 6) {
+    if (!isWarming && (occluded || targetFps < ctx.measuredRawHz - 6)) {
       const minInterval = occluded ? 200 : (1000 / targetFps) * 0.84;
       if (nowMs - ctx.lastRenderMs < minInterval) {
         ctx.rafId = window.requestAnimationFrame(frame);
@@ -241,7 +246,9 @@ export function startThreeOfficeEngine(
     const nowSec = nowMs / 1000;
     const wallNowMs = Date.now();
 
+    // Only measure gameplay FPS / DRS after honest GPU warmup behind the loading curtain completes
     const trackFps =
+      !isWarming &&
       !occluded &&
       (Boolean(ctx.state.onFpsSample) ||
         Boolean(ctx.state.onPerfSample) ||
@@ -299,12 +306,30 @@ export function startThreeOfficeEngine(
 
     if (!ctx.activeInterior) outdoors.skyDome.position.copy(camera.position);
     ctx.renderer.render(ctx.scene, ctx.camera);
-    if (!ctx.notifiedReady) {
-      ctx.notifiedReady = true;
-      ctx.state.onReady?.();
+
+    if (isWarming && stepBootWarmup(warmup, nowMs)) {
+      // GPU shaders, static shadows, VRAM textures & outer LOD are warm -> start arrival swoop & real FPS window cleanly
+      ctx.arrivalStartMs = nowMs;
+      ctx.arrivalEndMs = ctx.reducedMotion ? 0 : nowMs + 1250;
+      if (!ctx.reducedMotion) {
+        ctx.orbit.distance = 27;
+        ctx.orbit.pitch = 0.9;
+        ctx.orbit.yaw = -0.25;
+        ctx.selfAvatar.emote = "wave";
+        ctx.selfAvatar.emoteExpiresAt = Date.now() + 2400;
+      }
+      ctx.prevMs = nowMs;
+      ctx.fpsFrameCount = 0;
+      ctx.fpsWindowStartMs = nowMs;
+      ctx.drsState.cooldownSec = 2.5;
+      if (!ctx.notifiedReady) {
+        ctx.notifiedReady = true;
+        ctx.state.onReady?.();
+      }
     }
+
     ctx.frameCounter += 1;
-    if (!isPotatoQuality(ctx.activeQuality) || ctx.frameCounter % 2 === 0) {
+    if (!isWarming && (!isPotatoQuality(ctx.activeQuality) || ctx.frameCounter % 2 === 0)) {
       ctx.projector.sync(
         ctx.three,
         ctx.camera,
@@ -315,6 +340,22 @@ export function startThreeOfficeEngine(
     }
 
     ctx.rafId = window.requestAnimationFrame(frame);
+  }
+
+  function startWarmupLoop() {
+    if (ctx.isDestroyed || warmup.phase !== "compiling") return;
+    if (compileTimerId !== 0) {
+      window.clearTimeout(compileTimerId);
+      compileTimerId = 0;
+    }
+    const nowMs = performance.now();
+    beginWarmupRender(warmup, nowMs);
+    ctx.prevMs = nowMs;
+    ctx.lastRenderMs = nowMs;
+    ctx.lastRawRafMs = nowMs;
+    if (document.visibilityState === "visible" && ctx.isViewportVisible && ctx.rafId === 0) {
+      ctx.rafId = window.requestAnimationFrame(frame);
+    }
   }
 
   const resizeObserver = new ResizeObserver((entries) => {
@@ -335,6 +376,7 @@ export function startThreeOfficeEngine(
     if (
       ctx.isViewportVisible &&
       document.visibilityState === "visible" &&
+      warmup.phase !== "compiling" &&
       ctx.rafId === 0
     ) {
       ctx.prevMs = performance.now();
@@ -351,6 +393,7 @@ export function startThreeOfficeEngine(
     if (
       document.visibilityState === "visible" &&
       ctx.isViewportVisible &&
+      warmup.phase !== "compiling" &&
       ctx.rafId === 0
     ) {
       ctx.prevMs = performance.now();
@@ -359,7 +402,17 @@ export function startThreeOfficeEngine(
   }
   document.addEventListener("visibilitychange", handleVisibilityChange);
 
-  ctx.rafId = window.requestAnimationFrame(frame);
+  // Position camera at initial arrival vantage, then use off-thread WebGL shader compile when supported
+  stepCamera(ctx, 0, performance.now(), false);
+  const canParallelCompile =
+    typeof renderer.compileAsync === "function" &&
+    renderer.extensions.has("KHR_parallel_shader_compile");
+  if (canParallelCompile) {
+    compileTimerId = window.setTimeout(startWarmupLoop, BOOT_COMPILE_TIMEOUT_MS);
+    void renderer.compileAsync(scene, camera).then(startWarmupLoop, startWarmupLoop);
+  } else {
+    startWarmupLoop();
+  }
 
   return {
     handle,
@@ -367,6 +420,10 @@ export function startThreeOfficeEngine(
       updateEngineState(ctx, next);
     },
     destroy() {
+      if (compileTimerId !== 0) {
+        window.clearTimeout(compileTimerId);
+        compileTimerId = 0;
+      }
       destroyEngine(ctx, {
         detachInputs,
         resizeObserver,

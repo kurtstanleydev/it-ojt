@@ -24,6 +24,7 @@ export interface TownPlazaHandles {
   skylineWinMat: THREE.MeshBasicMaterial;
   skylineBeaconMat: THREE.MeshBasicMaterial;
   asphaltMat: THREE.MeshStandardMaterial;
+  asphaltTex: THREE.CanvasTexture;
   cobbleMat: THREE.MeshStandardMaterial;
 }
 
@@ -442,6 +443,7 @@ export function buildTownPlaza(
     skylineWinMat,
     skylineBeaconMat,
     asphaltMat,
+    asphaltTex,
     cobbleMat,
   };
 }

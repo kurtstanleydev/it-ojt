@@ -345,3 +345,39 @@ export function playTireSkidSfx(): void {
   noise.start(now);
   noise.stop(now + 0.18);
 }
+
+/** Realistic tire & suspension thump ("ba-dump") when front/rear axles roll over a speed hump. */
+export function playMotoHumpThumpSfx(intensity = 0.6, isRearAxle = false): void {
+  const ctx = ensureMotoAudioCtx();
+  if (!ctx || ctx.state !== "running") return;
+  const now = ctx.currentTime;
+  const amp = Math.max(0.025, Math.min(0.11, 0.03 + intensity * 0.075));
+  const baseHz = isRearAxle ? 92 : 114;
+
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = "triangle";
+  osc.frequency.setValueAtTime(baseHz + intensity * 26, now);
+  osc.frequency.exponentialRampToValueAtTime(38, now + 0.085);
+  g.gain.setValueAtTime(amp, now);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
+  osc.connect(g);
+  g.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.105);
+
+  const noise = ctx.createBufferSource();
+  noise.buffer = getMotoNoiseBuffer(ctx);
+  const lp = ctx.createBiquadFilter();
+  lp.type = "bandpass";
+  lp.frequency.setValueAtTime(isRearAxle ? 340 : 460, now);
+  lp.Q.value = 1.4;
+  const ng = ctx.createGain();
+  ng.gain.setValueAtTime(amp * 0.55, now);
+  ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+  noise.connect(lp);
+  lp.connect(ng);
+  ng.connect(ctx.destination);
+  noise.start(now);
+  noise.stop(now + 0.075);
+}

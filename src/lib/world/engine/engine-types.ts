@@ -47,6 +47,7 @@ import type {
   MotorcycleDrivetrainState,
   MotoTurnSignal,
 } from "@/lib/world/vehicles/motorcycle-physics";
+import type { VehicleHumpSuspensionState } from "@/lib/world/vehicles/speed-hump-physics";
 import type {
   GymMinigameId,
   GymWorkoutLiveState,
@@ -209,6 +210,7 @@ export type ActiveVehicleState =
       model: MotorcycleModelId;
       entry: RideableBikeEntry;
       drivetrain: MotorcycleDrivetrainState;
+      humpState: VehicleHumpSuspensionState;
       prevSignalBlink: boolean;
       lastSkidMs: number;
     }
@@ -237,7 +239,7 @@ export interface EngineContext {
   readonly bootedPotato: boolean;
   readonly maxAniso: number;
   readonly defaultDist: number;
-  readonly arrivalStartMs: number;
+  arrivalStartMs: number;
 
   readonly renderer: THREE.WebGLRenderer;
   readonly scene: THREE.Scene;

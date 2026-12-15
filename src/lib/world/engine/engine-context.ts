@@ -143,13 +143,12 @@ export function createInitialEngineContext(
     ),
   };
   const arrivalStartMs = performance.now();
-  const arrivalEndMs = reducedMotion ? 0 : arrivalStartMs + 1650;
+  const arrivalEndMs = 0;
   if (!reducedMotion) {
-    orbit.distance = 44;
-    orbit.pitch = 1.08;
-    orbit.yaw = -0.35;
-    selfAvatar.emote = "wave";
-    selfAvatar.emoteExpiresAt = Date.now() + 2600;
+    // Compact arrival vantage keeps far outer-expressway chunks outside the initial swoop frustum
+    orbit.distance = 27;
+    orbit.pitch = 0.9;
+    orbit.yaw = -0.25;
   }
 
   const currentSky = getSkyPalette(initialState.skyMood);

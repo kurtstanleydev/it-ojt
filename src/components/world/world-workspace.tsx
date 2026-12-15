@@ -89,7 +89,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const [isSitting, setIsSitting] = useState(false);
   const [coffeeCups, setCoffeeCups] = useState(3);
   const [wishCount, setWishCount] = useState(2);
-  const [fpsReadout, setFpsReadout] = useState<string | null>(null);
+  const [fpsReadout, setFpsReadout] = useState<number | null>(null);
   const [playerPos, setPlayerPos] = useState(initialSpawn);
   const [activity, setActivity] = useState<WorldActivityEntry[]>([]);
 
@@ -185,15 +185,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   });
 
   const { enterShopWithTransition, exitShopWithTransition, handleEngineFpsSample } = session;
-  const onFpsSample = useCallback((fps: number) => handleEngineFpsSample(fps, (v) => setFpsReadout(`${v} FPS`)), [handleEngineFpsSample]);
-  const onPerfSample = useCallback(
-    (stats: { fps: number; calls: number; triangles: number; drsScale: number }) => {
-      if (!session.renderSettings.showFps) return;
-      const drsTag = stats.drsScale < 0.99 ? ` · ${Math.round(stats.drsScale * 100)}%` : "";
-      setFpsReadout(`${stats.fps} FPS · ${stats.calls}dc${drsTag}`);
-    },
-    [session.renderSettings.showFps],
-  );
+  const onFpsSample = useCallback((fps: number) => handleEngineFpsSample(fps, setFpsReadout), [handleEngineFpsSample]);
 
   const handleRequestExitShop = useCallback(() => {
     setActivePanel(null); setActiveGymMinigame(null); setActiveBoxing(false);
@@ -348,7 +340,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         renderSettings={session.renderSettings} isDarkUi={isDarkUi} selfStyle={session.selfStyle} selfActivity={selfActivity}
         remoteAvatarsRef={realtime.remoteAvatarsRef} initialSpawn={initialSpawn}
         graphicsReady={session.graphicsReady} detectedGraphics={session.detectedGraphics}
-        onFpsSample={onFpsSample} onPerfSample={onPerfSample} onShopInteriorChange={setActiveShop}
+        onFpsSample={onFpsSample} onShopInteriorChange={setActiveShop}
         onRequestExitShop={handleRequestExitShop} onRequestPeerSync={realtime.requestPeerSync} onStartGymMinigame={setActiveGymMinigame}
         onStoreStationAction={storeExp.handleStationAction} onInteriorSeatChange={storeExp.handleInteriorSeatChange}
         onBroadcastMove={realtime.broadcastMove} onNearbyChange={setNearby}

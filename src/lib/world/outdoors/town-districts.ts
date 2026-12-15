@@ -72,6 +72,7 @@ export function buildTownDistricts(
   highGroup: THREE.Group,
   anisotropy: number,
   shaderUniforms?: WorldShaderUniforms,
+  sharedAsphaltTex?: THREE.CanvasTexture,
 ): TownDistrictsHandles {
   const proxyKit = createHitProxyKit(three);
   const dummy = new three.Object3D();
@@ -102,7 +103,7 @@ export function buildTownDistricts(
     mats,
     anisotropy,
   );
-  const outerExpansion = buildOuterExpansionDistrict(three, parent, dummy, mats, anisotropy, shaderUniforms);
+  const outerExpansion = buildOuterExpansionDistrict(three, parent, dummy, mats, anisotropy, shaderUniforms, sharedAsphaltTex);
 
   function applySky(sky: SkyPalette) {
     jeepney.applySky(sky);

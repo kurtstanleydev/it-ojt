@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import { MOTO_BAY_STALLS } from "@/lib/world/layout";
+import { MOTO_BAY_STALLS, sampleSpeedHumpElevation } from "@/lib/world/layout";
 import type { VehicleSharedTextureCache } from "@/lib/world/outdoors/jeepney-builder";
 import {
   buildMotorcycleMesh,
@@ -110,8 +110,9 @@ export function buildRideableBikes(
       bike.wy = wy;
       bike.yaw = yaw;
       const x3 = to3dX(wx);
+      const y3 = sampleSpeedHumpElevation(wx, wy);
       const z3 = to3dZ(wy);
-      bike.rig.group.position.set(x3, 0, z3);
+      bike.rig.group.position.set(x3, y3, z3);
       bike.rig.group.rotation.y = yaw;
       bike.rig.bodyPivot.rotation.set(0, 0, 0);
       bike.rig.bodyPivot.position.y = 0;
@@ -121,7 +122,7 @@ export function buildRideableBikes(
       bike.rig.leftSignalMat.emissiveIntensity = 0.12;
       bike.rig.rightSignalMat.emissiveIntensity = 0.12;
       bike.rig.headlightBeamMesh.visible = false;
-      bike.proxy.position.set(x3, 0.68, z3);
+      bike.proxy.position.set(x3, (bike.model === "tricycle" ? 0.88 : 0.68) + y3, z3);
       bike.proxy.visible = true;
     },
     applySky(headIntensity, tailIntensity) {
