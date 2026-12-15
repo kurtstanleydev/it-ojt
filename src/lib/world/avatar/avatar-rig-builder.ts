@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import {
   buildAvatarBodyFeatures,
   buildAvatarHeadFeatures,
@@ -242,27 +243,28 @@ export function buildAvatarRigParts(
     headGroup.add(ear);
   }
 
-  const leftEye = new three.Mesh(kit.eyeGeo, kit.eyeMat);
-  leftEye.scale.set(0.86, 1.32, 0.6);
-  leftEye.position.set(-0.112, 0.01, 0.305);
-  headGroup.add(leftEye);
-  const leftCatch = new three.Mesh(kit.catchlightGeo, kit.catchlightMat);
-  leftCatch.position.set(-0.096, 0.038, 0.332);
-  headGroup.add(leftCatch);
-  const leftSubCatch = new three.Mesh(kit.subCatchGeo, kit.catchlightMat);
-  leftSubCatch.position.set(-0.125, -0.014, 0.33);
-  headGroup.add(leftSubCatch);
+  const eyesGroup = new three.Group();
+  eyesGroup.position.set(0, 0.01, 0);
+  for (const ex of [-0.112, 0.112]) {
+    const eye = new three.Mesh(kit.eyeGeo, kit.eyeMat);
+    eye.scale.set(0.86, 1.32, 0.6);
+    eye.position.set(ex, 0, 0.305);
+    eyesGroup.add(eye);
+  }
+  headGroup.add(eyesGroup);
 
-  const rightEye = new three.Mesh(kit.eyeGeo, kit.eyeMat);
-  rightEye.scale.set(0.86, 1.32, 0.6);
-  rightEye.position.set(0.112, 0.01, 0.305);
-  headGroup.add(rightEye);
-  const rightCatch = new three.Mesh(kit.catchlightGeo, kit.catchlightMat);
-  rightCatch.position.set(0.128, 0.038, 0.332);
-  headGroup.add(rightCatch);
-  const rightSubCatch = new three.Mesh(kit.subCatchGeo, kit.catchlightMat);
-  rightSubCatch.position.set(0.098, -0.014, 0.33);
-  headGroup.add(rightSubCatch);
+  const eyeCatchlights = new three.Group();
+  for (const [cx, cy, cz, geo] of [
+    [-0.096, 0.038, 0.332, kit.catchlightGeo],
+    [-0.125, -0.014, 0.33, kit.subCatchGeo],
+    [0.128, 0.038, 0.332, kit.catchlightGeo],
+    [0.098, -0.014, 0.33, kit.subCatchGeo],
+  ] as const) {
+    const dot = new three.Mesh(geo, kit.catchlightMat);
+    dot.position.set(cx, cy, cz);
+    eyeCatchlights.add(dot);
+  }
+  headGroup.add(eyeCatchlights);
 
   const leftBrow = new three.Mesh(kit.browGeo, kit.browMat);
   leftBrow.position.set(-0.112, 0.105, 0.295);
@@ -369,6 +371,46 @@ export function buildAvatarRigParts(
   headGroup.add(accessoryGroup);
   bodyGroup.add(headGroup);
 
+  // Batch static sub-parts inside each articulated avatar limb (keeps shared kit intact & tracks owned disposables!)
+  const rigOpt = {
+    liveMaterials: opts?.staticStyle
+      ? new Set<THREE.Material>()
+      : new Set<THREE.Material>([shirtMat, skinMat, pantsMat]),
+    keepRootDynamic: true,
+    disposeReplaced: false,
+    outCreatedGeos: ownedGeos,
+    outCreatedMats: ownedMats,
+  };
+  optimizeStaticSubtree(three, eyesGroup, rigOpt);
+  optimizeStaticSubtree(three, eyeCatchlights, rigOpt);
+  optimizeStaticSubtree(three, leftLegPivot, rigOpt);
+  optimizeStaticSubtree(three, rightLegPivot, rigOpt);
+  if (opts?.staticStyle) {
+    optimizeStaticSubtree(three, leftArmPivot, {
+      ...rigOpt,
+      liveRoots: new Set<THREE.Object3D>([leftHandMount]),
+    });
+    optimizeStaticSubtree(three, rightArmPivot, {
+      ...rigOpt,
+      liveRoots: new Set<THREE.Object3D>([rightHandMount, emoteCoffeeCup]),
+    });
+  }
+  if (packGroupRef) optimizeStaticSubtree(three, packGroupRef, rigOpt);
+  if (lanyardCardGroup) optimizeStaticSubtree(three, lanyardCardGroup, rigOpt);
+  const headLiveRoots = new Set<THREE.Object3D>([
+    eyesGroup,
+    eyeCatchlights,
+    leftBrow,
+    rightBrow,
+    smile,
+    openMouth,
+    focusMouth,
+    focusHalo,
+    zoneEyeGroup,
+  ]);
+  if (!opts?.staticStyle) headLiveRoots.add(accessoryGroup);
+  optimizeStaticSubtree(three, headGroup, { ...rigOpt, liveRoots: headLiveRoots });
+
   return {
     root,
     bodyGroup,
@@ -392,12 +434,8 @@ export function buildAvatarRigParts(
     wheelchairMount,
     wheelchair,
     resolvedStyle,
-    leftEye,
-    rightEye,
-    leftCatch,
-    rightCatch,
-    leftSubCatch,
-    rightSubCatch,
+    eyesGroup,
+    eyeCatchlights,
     leftBrow,
     rightBrow,
     smile,

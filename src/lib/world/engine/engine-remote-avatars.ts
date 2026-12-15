@@ -133,7 +133,8 @@ export function stepRemoteAvatars(
   playerWorldZ: number,
 ): void {
   const activeShopId = ctx.activeInterior?.shopId ?? null;
-  const activeRemoteBikeIds = new Set<string>();
+  const activeRemoteBikeIds = ctx.activeRemoteBikeIdsScratch;
+  activeRemoteBikeIds.clear();
 
   for (const remote of ctx.remoteAvatarsRef.current.values()) {
     const sameRealm = (remote.activeShopId ?? null) === activeShopId;
@@ -279,7 +280,7 @@ export function stepRemoteAvatars(
     }
   }
 
-  for (const bikeUserId of Array.from(ctx.remoteBikeMeshes.keys())) {
+  for (const bikeUserId of ctx.remoteBikeMeshes.keys()) {
     if (!activeRemoteBikeIds.has(bikeUserId)) {
       clearRemoteBikeMesh(ctx, bikeUserId);
     }

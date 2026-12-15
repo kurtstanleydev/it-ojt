@@ -1,3 +1,4 @@
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { createSoftRadialTexture } from "@/lib/world/three-textures";
 import type * as THREE from "three";
 import { buildModelSculptedBody } from "@/lib/world/outdoors/motorcycle-profiles";
@@ -441,6 +442,39 @@ export function buildMotorcycleMesh(
     }
 
     bodyPivot.add(riderGroup);
+  }
+
+  // Collapse ~60 static sub-meshes per bike down to ~10 rigid draws while preserving
+  // steering fork, spinning wheels, dynamic headlight/taillight/turn-signal materials & rider!
+  const liveMats = new Set<THREE.Material>([
+    headlightMat,
+    taillightMat,
+    leftSignalMat,
+    rightSignalMat,
+  ]);
+  const bikeOpt = {
+    liveMaterials: liveMats,
+    keepRootDynamic: true,
+    disposeReplaced: true,
+    ownerRootForDispose: group,
+  };
+  optimizeStaticSubtree(three, frontWheel, bikeOpt);
+  optimizeStaticSubtree(three, rearWheel, bikeOpt);
+  if (includeRider) {
+    // Roaming AI bikes never steer frontForkPivot independently; merge fork+bars right into bodyPivot!
+    optimizeStaticSubtree(three, bodyPivot, {
+      ...bikeOpt,
+      liveRoots: new Set<THREE.Object3D>([frontWheel, rearWheel]),
+    });
+  } else {
+    optimizeStaticSubtree(three, frontForkPivot, {
+      ...bikeOpt,
+      liveRoots: new Set<THREE.Object3D>([frontWheel]),
+    });
+    optimizeStaticSubtree(three, bodyPivot, {
+      ...bikeOpt,
+      liveRoots: new Set<THREE.Object3D>([frontForkPivot, rearWheel]),
+    });
   }
 
   return {

@@ -115,21 +115,21 @@ export function applyInteriorLighting(
   sceneFog.color.set(interior.fogColor);
   const potato = isPotatoQuality(ctx.activeQuality);
   const low = isLowQuality(ctx.activeQuality);
-  const highBoost = ctx.activeQuality === "high" ? 0.06 : 0;
-  renderer.toneMappingExposure = 1.04 + highBoost;
+  const highBoost = ctx.activeQuality === "high" ? 0.04 : 0;
+  renderer.toneMappingExposure = 0.9 + highBoost;
   ambientLight.color.set(interior.ambientHex);
-  ambientLight.intensity = interior.ambientIntensity + (potato ? 0.22 : 0);
+  ambientLight.intensity = interior.ambientIntensity + (potato ? 0.1 : 0);
   hemiLight.color.set(interior.hemiSkyHex);
   hemiLight.groundColor.set(interior.hemiGroundHex);
   hemiLight.intensity =
-    interior.hemiIntensity + (ctx.activeQuality === "high" ? 0.1 : potato ? 0.25 : 0);
+    interior.hemiIntensity + (ctx.activeQuality === "high" ? 0.06 : potato ? 0.12 : 0);
   sunLight.color.set("#FFFDF7");
   sunLight.intensity = interior.sunIntensity;
   sunLight.position.set(6, 16, 10);
   sunLight.target.position.set(0, 0, 0);
   sunLight.target.updateMatrixWorld();
   rimLight.color.set("#FFE8C8");
-  rimLight.intensity = potato ? 0 : low ? 0.28 : 0.46;
+  rimLight.intensity = potato ? 0 : low ? 0.18 : 0.32;
   rimLight.position.set(-8, 10, -8);
   envCache.applyInterior(
     interior.hemiSkyHex,
@@ -196,11 +196,11 @@ export function applySkyMood(
   const low = isLowQuality(ctx.activeQuality);
   renderer.toneMappingExposure = sky.exposure;
   ambientLight.color.set(sky.ambientColor);
-  ambientLight.intensity = sky.ambientIntensity + (potato ? 0.2 : 0);
+  ambientLight.intensity = sky.ambientIntensity + (potato ? 0.08 : 0);
   hemiLight.color.set(sky.hemiSkyColor);
   hemiLight.groundColor.set(sky.hemiGroundColor);
   hemiLight.intensity =
-    sky.hemiIntensity + (potato ? 0.44 : low ? 0.28 : 0);
+    sky.hemiIntensity + (potato ? 0.16 : low ? 0.1 : 0);
   sunLight.color.set(sky.sunColor);
   sunLight.intensity = sky.sunIntensity;
   alignOutdoorSun(ctx);
@@ -219,8 +219,10 @@ export function applySkyMood(
   sunLight.shadow.camera.far = 148;
   sunLight.shadow.camera.updateProjectionMatrix();
 
-  room.studioLight.intensity = potato ? 0 : Math.max(0.65, sky.pendantIntensity * 2.65);
-  room.playroomLight.intensity = potato ? 0 : Math.max(0.55, sky.pendantIntensity * 2.45);
+  room.studioLight.intensity =
+    potato || sky.phase === "day" ? 0 : Math.max(0.55, sky.pendantIntensity * 2.2);
+  room.playroomLight.intensity =
+    potato || sky.phase === "day" ? 0 : Math.max(0.45, sky.pendantIntensity * 2.05);
   if (potato) outdoors.campfireLight.intensity = 0;
   room.pendantPools.visible = sky.phase !== "day";
   room.pendantPools.material.opacity = sky.isNight

@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 
 export interface BuiltWheelchairRig {
   group: THREE.Group;
@@ -94,6 +95,14 @@ export function buildWheelchairRig(three: typeof THREE): BuiltWheelchairRig {
   const rightCaster = new three.Mesh(casterGeo, tireMat);
   rightCaster.position.set(0.24, 0.085, 0.28);
   group.add(leftCaster, rightCaster);
+
+  const wcOpt = { keepRootDynamic: true, disposeReplaced: true, ownerRootForDispose: group };
+  optimizeStaticSubtree(three, leftWheel, wcOpt);
+  optimizeStaticSubtree(three, rightWheel, wcOpt);
+  optimizeStaticSubtree(three, group, {
+    ...wcOpt,
+    liveRoots: new Set<THREE.Object3D>([leftWheel, rightWheel, leftCaster, rightCaster]),
+  });
 
   return { group, leftWheel, rightWheel, leftCaster, rightCaster };
 }

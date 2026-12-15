@@ -378,7 +378,7 @@ export function stepAvatarsAndAmbient(
     if (arrivedStop) {
       handleJeepneyArrival(ctx, arrivedStop);
     }
-    ctx.townNpcs.animate(nowSec, dt, wallNowMs, reducedMotion, drama);
+    ctx.townNpcs.animate(nowSec, dt, wallNowMs, reducedMotion, drama, playerWorldX, playerWorldZ);
     if (!suppressHudLabels) {
       ctx.townNpcs.appendLabels(labelAnchorsScratch, wallNowMs, playerWorldX, playerWorldZ);
       outdoors.appendTrafficLabels(labelAnchorsScratch, wallNowMs);

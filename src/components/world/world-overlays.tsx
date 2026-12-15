@@ -234,7 +234,7 @@ export function WorldViewportControls({
         onWalkToPoint={onWalkToPoint}
       />
 
-      {!activeBasketball && !activeBoxing && !isCompactLandscape ? (
+      {!activeBasketball && !activeBoxing && !isCompactLandscape && !hideMiniMap ? (
         <div className="absolute bottom-3 left-3 z-20 hidden items-center gap-0.5 rounded-full border border-border/90 bg-surface/95 p-0.5 shadow-[var(--shadow-popover)] [@media(hover:hover)_and_(pointer:fine)]:flex">
           <button
             type="button"
@@ -278,16 +278,19 @@ export function WorldViewportControls({
       ) : null}
 
       {nearby && !hideMobileControls ? (
-        <div className="pointer-events-none absolute right-3 bottom-[5.5rem] left-3 z-20 flex justify-center md:bottom-14 [@media(max-height:540px)_and_(orientation:landscape)]:bottom-[3.6rem]">
+        <div className="pointer-events-none absolute right-3 bottom-[4.35rem] left-3 z-20 flex justify-center md:bottom-14 [@media(max-height:540px)_and_(orientation:landscape)]:bottom-[3.4rem]">
           <button
             type="button"
             onClick={onTriggerNearby}
-            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-surface/96 px-3 py-1 font-mono text-[11px] font-semibold text-foreground shadow-[var(--shadow-popover)] hover:bg-subtle"
+            className="pointer-events-auto inline-flex max-w-[min(17rem,calc(100vw-8.5rem))] items-center gap-1.5 rounded-full border border-primary/40 bg-surface/96 px-3 py-1.5 font-mono text-[11px] font-semibold text-foreground shadow-[var(--shadow-popover)] active:scale-95 hover:bg-subtle md:py-1"
           >
-            <span className="rounded-full bg-primary px-1.5 py-0.5 text-[9.5px] text-primary-foreground">
+            <span className="hidden rounded-full bg-primary px-1.5 py-0.5 text-[9.5px] text-primary-foreground [@media(hover:hover)_and_(pointer:fine)]:inline-flex">
               E
             </span>
-            <span>{nearby.label}</span>
+            <span className="inline-flex rounded-full bg-primary/15 px-1.5 py-0.5 text-[9.5px] text-primary [@media(hover:hover)_and_(pointer:fine)]:hidden">
+              Tap
+            </span>
+            <span className="truncate">{nearby.label}</span>
           </button>
         </div>
       ) : null}

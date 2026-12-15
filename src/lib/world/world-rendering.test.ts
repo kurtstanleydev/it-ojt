@@ -11,7 +11,9 @@ import { buildJabiliInterior } from "@/lib/world/interiors/jabili";
 import { buildSevenEvelynInterior } from "@/lib/world/interiors/seven-evelyn";
 import { buildStarsbakInterior } from "@/lib/world/interiors/starsbak";
 import { buildMobyGymInterior } from "@/lib/world/interiors/moby-gym";
-import { disposeObject3DTree, makeFaceBox } from "@/lib/world/three-utils";
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
+import { buildTownTraffic } from "@/lib/world/outdoors/vehicle-traffic";
+import { createHitProxyKit, disposeObject3DTree, makeFaceBox } from "@/lib/world/three-utils";
 
 describe("island geometry", () => {
   it("keeps rounded furniture inside its original footprint and preserves flat faces", () => {
@@ -200,5 +202,99 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
       expect(insideCourt).toBe(false);
     }
     disposeObject3DTree(three, parent);
+  });
+
+  it("losslessly merges static meshes with vertex colors while protecting live, named, floor, and hidden nodes", () => {
+    const root = new three.Group();
+    const boxGeo = new three.BoxGeometry(1, 2, 1);
+    const matA = new three.MeshLambertMaterial({ color: "#E11D2E" });
+    const matB = new three.MeshLambertMaterial({ color: "#2563EB" });
+    const liveMat = new three.MeshStandardMaterial({ color: "#FACC15", emissive: "#FACC15", emissiveIntensity: 0.5 });
+
+    const m1 = new three.Mesh(boxGeo, matA);
+    m1.position.set(2, 1, 0);
+    m1.castShadow = true;
+    const m2 = new three.Mesh(boxGeo, matB);
+    m2.position.set(5, 1, 0);
+    m2.castShadow = true;
+    const liveNode = new three.Mesh(boxGeo, matA);
+    liveNode.position.set(8, 1, 0);
+    const namedMesh = new three.Mesh(boxGeo, matB);
+    namedMesh.name = "avatar-dress-skirt";
+    namedMesh.position.set(11, 1, 0);
+    const hiddenMesh = new three.Mesh(boxGeo, matA);
+    hiddenMesh.visible = false;
+    const floorMesh = new three.Mesh(boxGeo, matA);
+    floorMesh.userData.isFloor = true;
+    const liveMatMesh = new three.Mesh(boxGeo, liveMat);
+    liveMatMesh.position.set(14, 1, 0);
+
+    root.add(m1, m2, liveNode, namedMesh, hiddenMesh, floorMesh, liveMatMesh);
+    const stats = optimizeStaticSubtree(three, root, {
+      liveRoots: new Set<three.Object3D>([liveNode]),
+      liveMaterials: new Set<three.Material>([liveMat]),
+      keepRootDynamic: true,
+      disposeReplaced: false,
+    });
+
+    expect(stats.meshesMerged).toBe(2);
+    expect(stats.mergedBatches).toBe(1);
+    expect(root.matrixAutoUpdate).toBe(true);
+    expect(liveNode.parent).toBe(root);
+    expect(liveNode.matrixAutoUpdate).toBe(true);
+    expect(namedMesh.parent).toBe(root);
+    expect(namedMesh.matrixAutoUpdate).toBe(true);
+    expect(hiddenMesh.parent).toBe(root);
+    expect(hiddenMesh.matrixAutoUpdate).toBe(true);
+    expect(floorMesh.parent).toBe(root);
+    expect(liveMatMesh.parent).toBe(root);
+
+    const merged = root.children.find(
+      (c): c is three.Mesh =>
+        c instanceof three.Mesh &&
+        !Array.isArray(c.material) &&
+        c.material.vertexColors === true,
+    );
+    expect(merged).toBeDefined();
+    expect(merged!.castShadow).toBe(true);
+    expect(merged!.matrixAutoUpdate).toBe(false);
+    const bb = new three.Box3().setFromObject(merged!);
+    expect(bb.min.x).toBeCloseTo(1.5, 4);
+    expect(bb.max.x).toBeCloseTo(5.5, 4);
+    expect(bb.max.y).toBeCloseTo(2.0, 4);
+
+    disposeObject3DTree(three, root);
+    boxGeo.dispose();
+    matA.dispose();
+    matB.dispose();
+    liveMat.dispose();
+  });
+
+  it("omits hidden highOnly roaming motorcycles from collision obstacles in eco and potato modes", () => {
+    stubMinimalCanvasDocument();
+    const parent = new three.Group();
+    const balancedGroup = new three.Group();
+    const jeepRig = {
+      group: new three.Group(),
+      bodyPivot: new three.Group(),
+      wheels: [] as three.Group[],
+      headlightMat: new three.MeshStandardMaterial(),
+      taillightMat: new three.MeshStandardMaterial(),
+    };
+    const traffic = buildTownTraffic(three, parent, balancedGroup, jeepRig, createHitProxyKit(three), 1);
+
+    traffic.animate(1, 0.016, "high", false, 0, 0);
+    expect(traffic.getRoamingMotoObstacles().length).toBe(10);
+
+    traffic.animate(1.1, 0.016, "eco", false, 0, 0);
+    expect(traffic.getRoamingMotoObstacles().length).toBe(8);
+
+    traffic.animate(1.2, 0.016, "potato", false, 0, 0);
+    expect(traffic.getRoamingMotoObstacles().length).toBe(0);
+
+    disposeObject3DTree(three, parent);
+    disposeObject3DTree(three, balancedGroup);
+    jeepRig.headlightMat.dispose();
+    jeepRig.taillightMat.dispose();
   });
 });

@@ -13,27 +13,27 @@ export interface RimLightParams {
 const PHASE_RIM_PARAMS: Record<ResolvedSkyPhase, RimLightParams> = {
   dawn: {
     color: "#FFB38A",
-    intensity: 0.48,
+    intensity: 0.3,
     position: [18, 9, 14],
-    envIntensity: 0.4,
+    envIntensity: 0.28,
   },
   day: {
     color: "#B4E4FF",
-    intensity: 0.43,
+    intensity: 0.24,
     position: [-14, 12, 16],
-    envIntensity: 0.37,
+    envIntensity: 0.26,
   },
   uwian: {
     color: "#FF925E",
-    intensity: 0.52,
+    intensity: 0.34,
     position: [-18, 8, 12],
-    envIntensity: 0.39,
+    envIntensity: 0.28,
   },
   night: {
     color: "#7FB6FF",
-    intensity: 0.42,
+    intensity: 0.22,
     position: [-12, 11, 15],
-    envIntensity: 0.36,
+    envIntensity: 0.2,
   },
 };
 
@@ -115,7 +115,7 @@ export function createProceduralEnvCache(
 
     const sunGeo = new three.SphereGeometry(1.55, 12, 10);
     const sunMat = new three.MeshBasicMaterial({ color: sunHex });
-    sunMat.color.multiplyScalar(4.5);
+    sunMat.color.multiplyScalar(2.8);
     const sunOrb = new three.Mesh(sunGeo, sunMat);
     const mag = Math.hypot(sunPos[0], sunPos[1], sunPos[2]) || 1;
     sunOrb.position.set(
@@ -128,7 +128,7 @@ export function createProceduralEnvCache(
     // Overhead crisp sky specular panel + warm side fill panel for realistic clearcoat motorcycle & chrome reflections
     const warmPanelGeo = new three.PlaneGeometry(10, 4);
     const warmPanelMat = new three.MeshBasicMaterial({ color: "#FFF7E6", side: three.DoubleSide });
-    warmPanelMat.color.multiplyScalar(1.6);
+    warmPanelMat.color.multiplyScalar(1.05);
     const bouncePanel = new three.Mesh(warmPanelGeo, warmPanelMat);
     bouncePanel.position.set(-8, 7, 9);
     bouncePanel.lookAt(0, 0, 0);
@@ -219,7 +219,7 @@ export function createProceduralEnvCache(
       const key = `int:${skyHex}:${groundHex}`;
       applyOrDeferBuild(
         key,
-        0.52,
+        0.34,
         () => getOrBuild(key, skyHex, "#FFF8EC", groundHex, "#FFF5DC", [6, 14, 8]),
         deferIfUncached,
       );

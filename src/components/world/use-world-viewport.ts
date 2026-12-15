@@ -147,7 +147,9 @@ export function useWorldViewport(
     if (typeof document === "undefined") return;
     const handleFsChange = () => {
       if (!document.fullscreenElement) {
+        setIsFullView(false);
         setIsLandscapeMode(false);
+        setRotateHintWanted(false);
         const ori = (
           window.screen as Screen & { orientation?: ScreenOrientationLockable }
         )?.orientation;

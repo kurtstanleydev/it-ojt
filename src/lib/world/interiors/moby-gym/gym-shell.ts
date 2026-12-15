@@ -270,12 +270,10 @@ export function createGymShellContext(
     root.add(turnBody, tapPad);
   }
 
-  // Warm-Neutral Gym Ceiling Key Lights across Main Gym + East Boxing Pavilion
-  for (const [lx, ly, lz, dist, inten] of [[-4.4, 3.75, -0.4, 34, 2.2], [4.4, 3.75, -0.4, 34, 2.2], [12.5, 3.85, -0.35, 22, 2.1]] as const) {
-    const light = new three.PointLight("#FFF6E8", inten, dist, 0.95);
-    light.position.set(lx, ly, lz);
-    root.add(light);
-  }
+  // Single wide-throw main gym ceiling key light (East Boxing Ring has its own ringDownlight -> 2 PointLights total!)
+  const mainGymLight = new three.PointLight("#FFF6E8", 2.85, 36, 0.88);
+  mainGymLight.position.set(0, 3.9, 0.2);
+  root.add(mainGymLight);
 
   return {
     three, anisotropy, roomW, roomD, wallH, halfW, halfD, dummy, mats,
@@ -294,7 +292,7 @@ export function buildGymReception(ctx: GymBuildContext, avatarKit: AvatarSharedK
     three,
     avatarKit,
     { shirtColor: "#F97316", skinColor: "#DDA982", accessory: "headphones" },
-    { apronColor: "#1E293B", hideBackpack: true },
+    { apronColor: "#1E293B", hideBackpack: true, staticStyle: true },
   );
   keeperRig.root.position.set(keeperPos.x, 0, keeperPos.z);
   root.add(keeperRig.root);

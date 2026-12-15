@@ -469,7 +469,13 @@ export function stepSimulation(
       const mat = ring.material as THREE.MeshBasicMaterial;
       const active =
         ctx.hoveredDeskId === id || (nearest?.kind === "desk" && nearest.id === id);
-      mat.opacity += ((active ? 0.78 : 0) - mat.opacity) * Math.min(1, dt * 12);
+      const target = active ? 0.78 : 0;
+      if (Math.abs(target - mat.opacity) > 0.002) {
+        mat.opacity += (target - mat.opacity) * Math.min(1, dt * 12);
+      } else {
+        mat.opacity = target;
+      }
+      ring.visible = mat.opacity > 0.01;
     }
   }
 

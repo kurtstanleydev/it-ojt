@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import type { ResolvedWorldAvatarStyle } from "@/lib/world/avatar/avatar-style-catalog";
 import { buildAvatarAccessory } from "@/lib/world/avatar-accessories";
 
@@ -327,6 +328,11 @@ export function buildAvatarHeadFeatures(
     g.add(goatee);
   }
 
+  optimizeStaticSubtree(three, g, {
+    liveMaterials: new Set<THREE.Material>([skinMat]),
+    keepRootDynamic: true,
+    disposeReplaced: true,
+  });
   return g;
 }
 
@@ -388,5 +394,10 @@ export function buildAvatarBodyFeatures(
     g.add(band);
   }
 
+  optimizeStaticSubtree(three, g, {
+    liveMaterials: new Set<THREE.Material>([shirtMat, pantsMat]),
+    keepRootDynamic: true,
+    disposeReplaced: true,
+  });
   return g;
 }

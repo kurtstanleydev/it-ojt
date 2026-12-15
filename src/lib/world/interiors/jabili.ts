@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { SpatialHitboxGrid } from "@/lib/world/hitboxes";
 import {
   JABILI_INTERIOR_BOUNDS,
@@ -66,6 +67,32 @@ export function buildJabiliInterior(
     buildJabiliMascotAndParty(ctx);
 
   buildJabiliOverhead(ctx);
+
+  const jabLive = new Set<THREE.Object3D>([
+    balancedGroup,
+    highGroup,
+    keeperRig.root,
+    readyClaimTray,
+    fryBasketGroup,
+    pattyLeft,
+    pattyRight,
+    kioskReceipt,
+    gravyPumpPlunger,
+    gravyStream,
+    gravyFill,
+    mascotGroup,
+    balloonCluster,
+    ...interactables,
+  ]);
+  const jabOpt = {
+    liveRoots: jabLive,
+    liveMaterials: new Set<THREE.Material>([kioskPulseMat]),
+    disposeReplaced: true,
+    ownerRootForDispose: root,
+  };
+  optimizeStaticSubtree(three, root, jabOpt);
+  optimizeStaticSubtree(three, balancedGroup, { ...jabOpt, chunkSize: 6, keepRootDynamic: true });
+  optimizeStaticSubtree(three, highGroup, { ...jabOpt, chunkSize: 6, keepRootDynamic: true });
 
   const hitboxGrid = new SpatialHitboxGrid(
     hitboxes,
@@ -181,11 +208,11 @@ export function buildJabiliInterior(
     sceneBg: "#2E1918",
     fogColor: "#2E1918",
     ambientHex: "#FFF4E4",
-    ambientIntensity: 0.62,
+    ambientIntensity: 0.28,
     hemiSkyHex: "#FFF5E6",
     hemiGroundHex: "#C78B6A",
-    hemiIntensity: 0.8,
-    sunIntensity: 0.96,
+    hemiIntensity: 0.4,
+    sunIntensity: 0.56,
     setQuality,
     applyStoreVisual,
     animate,

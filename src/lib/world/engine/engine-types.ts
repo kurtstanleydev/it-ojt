@@ -125,6 +125,7 @@ export interface World3DEngineState {
   pendingReviewCount: number;
   isAdmin: boolean;
   isModalOpen: boolean;
+  isBackgroundOccluded?: boolean;
   isOnboarding?: boolean;
   skyMood: WorldSkyMood;
   cameraMode: WorldCameraMode;
@@ -271,6 +272,7 @@ export interface EngineContext {
 
   readonly desiredTargetScratch: THREE.Vector3;
   readonly activeRigIdsScratch: Set<string>;
+  readonly activeRemoteBikeIdsScratch: Set<string>;
   readonly labelAnchorsScratch: LabelAnchorData[];
   readonly sceneBgColor: THREE.Color;
   readonly sceneFog: THREE.Fog;
@@ -375,6 +377,7 @@ export interface EngineContext {
   measuredRawHz: number;
   rawTickSamples: number;
   rawTickSumMs: number;
+  rawMinTickMs: number;
 
   // Per-frame scratch scalars shared between avatar pass & camera pass (zero allocs)
   framePlayerX: number;

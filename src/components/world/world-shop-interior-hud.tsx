@@ -5,10 +5,12 @@ import {
   WorldShopTransition,
   type ShopTransitionTarget,
 } from "@/components/world/world-shop-transition";
-import type { WorldShopInteriorInfo } from "@/lib/world/types";
+import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
+import type { WorldGraphicsQuality, WorldShopInteriorInfo } from "@/lib/world/types";
 
 interface WorldShopInteriorHudProps {
   activeShop: WorldShopInteriorInfo | null;
+  graphicsQuality?: WorldGraphicsQuality;
   transitionPhase: "idle" | "closing" | "opening";
   transitionTarget: ShopTransitionTarget;
   transitionLabel: string;
@@ -18,12 +20,14 @@ interface WorldShopInteriorHudProps {
 
 export function WorldShopInteriorHud({
   activeShop,
+  graphicsQuality = "balanced",
   transitionPhase,
   transitionTarget,
   transitionLabel,
   onOpenCounter,
   onExitShop,
 }: WorldShopInteriorHudProps) {
+  const uiFx = getWorldUiFxProfile(graphicsQuality);
   const Icon =
     activeShop?.shopId === "jabili"
       ? UtensilsCrossed
@@ -37,8 +41,8 @@ export function WorldShopInteriorHud({
     <>
       {/* Inside-Shop Floating Bar (compact top-center dock, safe in portrait & landscape) */}
       {activeShop ? (
-        <div className="pointer-events-none absolute top-11 right-2.5 left-2.5 z-20 flex justify-center sm:top-2.5 [@media(max-height:540px)]:top-1.5">
-          <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-border/90 bg-surface/96 p-0.5 shadow-[var(--shadow-popover)] backdrop-blur-xs">
+        <div className="pointer-events-none absolute top-11 right-2.5 left-2.5 z-20 flex justify-center sm:top-2.5 [@media(max-height:540px)]:top-10 [@media(max-height:540px)_and_(min-width:780px)]:top-1.5">
+          <div className={`pointer-events-auto flex items-center gap-1 rounded-full border border-border/90 bg-surface/96 p-0.5 ${uiFx.cardShadows ? "shadow-[var(--shadow-popover)]" : ""} ${uiFx.backdropBlur ? "backdrop-blur-xs" : ""}`}>
             <button
               type="button"
               onClick={onExitShop}

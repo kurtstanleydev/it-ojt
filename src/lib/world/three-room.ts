@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import {
   OFFICE_BOTTOM,
   OFFICE_FLOOR_Y,
@@ -64,13 +65,15 @@ export function buildThreeOfficeRoom(
     sZ: (wy: number) => to3dZ(wy + STUDIO_OY),
   };
 
+  const roomRoot = new three.Group();
+  parent.add(roomRoot);
   const balancedDetailGroup = new three.Group();
   const highDetailGroup = new three.Group();
-  parent.add(balancedDetailGroup, highDetailGroup);
+  roomRoot.add(balancedDetailGroup, highDetailGroup);
 
   const shell = buildRoomShell(
     three,
-    parent,
+    roomRoot,
     balancedDetailGroup,
     highDetailGroup,
     bounds,
@@ -80,7 +83,7 @@ export function buildThreeOfficeRoom(
 
   const decor = buildRoomDecor(
     three,
-    parent,
+    roomRoot,
     balancedDetailGroup,
     bounds,
     shell.mats,
@@ -91,7 +94,7 @@ export function buildThreeOfficeRoom(
 
   const zones = buildStudioZones(
     three,
-    parent,
+    roomRoot,
     balancedDetailGroup,
     {
       woodTrimMat: shell.mats.woodTrimMat,
@@ -102,6 +105,33 @@ export function buildThreeOfficeRoom(
     },
     anisotropy,
   );
+
+  const liveRoots = new Set<THREE.Object3D>([
+    balancedDetailGroup,
+    highDetailGroup,
+    decor.corkNoteGroup,
+    decor.ceilingFanPivot,
+    decor.clockHourHand,
+    decor.clockMinuteHand,
+    zones.reviewBeacon,
+    decor.studioLight,
+    zones.playroomLight,
+    decor.pendantPools,
+    ...decor.serverLeds.map((l) => l.mesh),
+    ...zones.serverLeds.map((l) => l.mesh),
+    ...zones.steamPool.map((s) => s.mesh),
+    ...decor.interactables,
+    ...zones.interactables,
+  ]);
+  const liveMaterials = new Set<THREE.Material>([
+    decor.pendantBulbMat,
+    shell.windowSpillMat,
+    shell.fairyBulbMat,
+  ]);
+  const roomOpt = { liveRoots, liveMaterials, disposeReplaced: true, ownerRootForDispose: roomRoot };
+  optimizeStaticSubtree(three, roomRoot, roomOpt);
+  optimizeStaticSubtree(three, balancedDetailGroup, { ...roomOpt, keepRootDynamic: true });
+  optimizeStaticSubtree(three, highDetailGroup, { ...roomOpt, keepRootDynamic: true });
 
   return {
     serverLeds: [...decor.serverLeds, ...zones.serverLeds],

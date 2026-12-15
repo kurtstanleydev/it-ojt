@@ -406,12 +406,12 @@ export function updateEngineState(ctx: EngineContext, next: World3DEngineState) 
   const prevDesks = ctx.state.desks;
   const prevMembers = ctx.state.members;
   const wasModalOpen = ctx.state.isModalOpen;
+  const wasOccluded = Boolean(ctx.state.isBackgroundOccluded);
   ctx.state = next;
   ctx.selfAvatar.style = next.selfStyle;
 
-  if (next.isModalOpen && !wasModalOpen) {
-    clearTransientInputs(ctx);
-  }
+  if (next.isModalOpen && !wasModalOpen) clearTransientInputs(ctx);
+  if (wasOccluded && !next.isBackgroundOccluded) ctx.lastRenderMs = 0;
   if (next.desks !== prevDesks) {
     ctx.hitboxGrid = buildWorldHitboxGrid(next.desks);
     ctx.outdoorPathfinder = new WorldPathfinder(

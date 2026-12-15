@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { buildJabiliExterior } from "@/lib/world/exteriors/jabili-exterior";
 import { buildMobyGymExterior } from "@/lib/world/exteriors/moby-gym-exterior";
 import { buildSevenEvelynExterior } from "@/lib/world/exteriors/seven-evelyn-exterior";
@@ -36,13 +37,15 @@ export function buildThreeTownShops(
   const shopGlowPoolMats: THREE.MeshBasicMaterial[] = [];
   const mascotBees: THREE.Object3D[] = [];
   const gymFanBlades: THREE.Object3D[] = [];
+  const shopsRoot = new three.Group();
+  parent.add(shopsRoot);
   const balancedDetailGroup = new three.Group();
   const highDetailGroup = new three.Group();
-  parent.add(balancedDetailGroup, highDetailGroup);
+  shopsRoot.add(balancedDetailGroup, highDetailGroup);
 
   const ctx: ShopBuildContext = {
     three,
-    parent,
+    parent: shopsRoot,
     anisotropy,
     kit,
     proxyKit,
@@ -82,6 +85,28 @@ export function buildThreeTownShops(
   buildStarsbakExterior(ctx);
   buildSevenEvelynExterior(ctx);
   buildMobyGymExterior(ctx);
+
+  const liveRoots = new Set<THREE.Object3D>([
+    balancedDetailGroup,
+    highDetailGroup,
+    ...mascotBees,
+    ...gymFanBlades,
+    ...interactables,
+  ]);
+  const liveMaterials = new Set<THREE.Material>([
+    ...shopWindowMats,
+    ...shopGlowPoolMats,
+  ]);
+  const shopOpt = {
+    liveRoots,
+    liveMaterials,
+    chunkSize: 28,
+    disposeReplaced: true,
+    ownerRootForDispose: shopsRoot,
+  };
+  optimizeStaticSubtree(three, shopsRoot, shopOpt);
+  optimizeStaticSubtree(three, balancedDetailGroup, { ...shopOpt, keepRootDynamic: true });
+  optimizeStaticSubtree(three, highDetailGroup, { ...shopOpt, keepRootDynamic: true });
 
   return {
     interactables,

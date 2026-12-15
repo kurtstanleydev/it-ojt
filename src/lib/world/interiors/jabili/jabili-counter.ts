@@ -69,7 +69,7 @@ export function buildJabiliCounterAndKitchen(
     three,
     avatarKit,
     { shirtColor: "#E11D2E", skinColor: "#F5D0B5", accessory: "cap" },
-    { apronColor: "#FACC15", hideBackpack: true },
+    { apronColor: "#FACC15", hideBackpack: true, staticStyle: true },
   );
   keeperRig.root.position.set(keeperPos.x, 0, keeperPos.z);
   root.add(keeperRig.root);

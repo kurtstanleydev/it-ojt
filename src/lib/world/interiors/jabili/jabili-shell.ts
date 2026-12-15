@@ -221,9 +221,9 @@ export function createJabiliShellContext(
   }
 
   // Twin Balanced Warm-Cream Restaurant Ceiling Lights (grounded contrast without floor blowout)
-  const keyLightL = new three.PointLight("#FFF3DC", 1.45, 30, 1.05);
+  const keyLightL = new three.PointLight("#FFF3DC", 0.82, 28, 1.15);
   keyLightL.position.set(-4.4, 3.75, -0.3);
-  const keyLightR = new three.PointLight("#FFF3DC", 1.45, 30, 1.05);
+  const keyLightR = new three.PointLight("#FFF3DC", 0.82, 28, 1.15);
   keyLightR.position.set(4.4, 3.75, -0.3);
   root.add(keyLightL, keyLightR);
 

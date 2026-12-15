@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { SpatialHitboxGrid } from "@/lib/world/hitboxes";
 import {
   animateShopKeeper,
@@ -105,6 +106,20 @@ export function buildStarsbakInterior(
   buildStarsbakSeatingAndMerch(ctx);
   buildStarsbakCeilingAndLights(ctx);
 
+  const sbLive = new Set<THREE.Object3D>([
+    balancedGroup,
+    highGroup,
+    keeperRig.root,
+    espressoStream,
+    espressoSteam,
+    readyPickupTray,
+    ...interactables,
+  ]);
+  const sbOpt = { liveRoots: sbLive, disposeReplaced: true, ownerRootForDispose: root };
+  optimizeStaticSubtree(three, root, sbOpt);
+  optimizeStaticSubtree(three, balancedGroup, { ...sbOpt, chunkSize: 6, keepRootDynamic: true });
+  optimizeStaticSubtree(three, highGroup, { ...sbOpt, chunkSize: 6, keepRootDynamic: true });
+
   let brewingActive = false;
   let readyOrderActive = false;
   let brewSec = 0;
@@ -179,11 +194,11 @@ export function buildStarsbakInterior(
     sceneBg: "#1B1512",
     fogColor: "#1B1512",
     ambientHex: "#FFEAD2",
-    ambientIntensity: 0.68,
+    ambientIntensity: 0.62,
     hemiSkyHex: "#FFE9CC",
     hemiGroundHex: "#6D4C37",
-    hemiIntensity: 0.96,
-    sunIntensity: 0.98,
+    hemiIntensity: 0.88,
+    sunIntensity: 0.9,
     setQuality,
     applyStoreVisual,
     animate,

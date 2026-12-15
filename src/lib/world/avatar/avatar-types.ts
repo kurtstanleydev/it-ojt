@@ -122,6 +122,8 @@ export interface CreateAvatarRigOptions {
   /** Shopkeeper NPCs skip backpack & intern lanyard and wear a shop apron/accent! */
   apronColor?: string;
   hideBackpack?: boolean;
+  /** Immutable NPC/shopkeeper style: allows lossless vertex-color limb batching for 3x fewer draws! */
+  staticStyle?: boolean;
 }
 
 export type AvatarFaceExpression = "neutral" | "happy" | "focus" | "worried" | "sip";
@@ -149,12 +151,8 @@ export interface AvatarRigParts {
   wheelchairMount: THREE.Group;
   wheelchair: BuiltWheelchairRig | null;
   resolvedStyle: ResolvedWorldAvatarStyle;
-  leftEye: THREE.Mesh;
-  rightEye: THREE.Mesh;
-  leftCatch: THREE.Mesh;
-  rightCatch: THREE.Mesh;
-  leftSubCatch: THREE.Mesh;
-  rightSubCatch: THREE.Mesh;
+  eyesGroup: THREE.Group;
+  eyeCatchlights: THREE.Group;
   leftBrow: THREE.Mesh;
   rightBrow: THREE.Mesh;
   smile: THREE.Mesh;

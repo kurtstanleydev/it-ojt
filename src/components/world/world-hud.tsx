@@ -10,6 +10,7 @@ import {
   Flame,
   Hand,
   HelpCircle,
+  Map as MapIcon,
   Maximize2,
   Menu,
   MessageCircle,
@@ -32,7 +33,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { memo, useState, type FormEvent } from "react";
 import type {
   WorldCameraMode,
   WorldEmoteId,
@@ -93,6 +94,7 @@ interface WorldFloatingTopHudProps {
   soundscape: WorldSoundscape;
   focusSecondsLeft: number | null;
   drawerOpen: boolean;
+  isInShop?: boolean;
   hasUnreadActivity: boolean;
   isFullView: boolean;
   isLandscapeMode: boolean;
@@ -103,11 +105,12 @@ interface WorldFloatingTopHudProps {
   onToggleFocusTimer: () => void;
   onToggleFullView: () => void;
   onToggleLandscapeView: () => void;
+  onOpenMap?: () => void;
   onOpenTeam: () => void;
   onToggleDrawer: () => void;
 }
 
-export function WorldFloatingTopHud({
+export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
   onlineCount,
   fpsReadout,
   skyMood,
@@ -115,6 +118,7 @@ export function WorldFloatingTopHud({
   soundscape,
   focusSecondsLeft,
   drawerOpen,
+  isInShop = false,
   hasUnreadActivity,
   isFullView,
   isLandscapeMode,
@@ -125,6 +129,7 @@ export function WorldFloatingTopHud({
   onToggleFocusTimer,
   onToggleFullView,
   onToggleLandscapeView,
+  onOpenMap,
   onOpenTeam,
   onToggleDrawer,
 }: WorldFloatingTopHudProps) {
@@ -160,6 +165,22 @@ export function WorldFloatingTopHud({
           <Radio className="h-3 w-3 text-emerald-500" aria-hidden="true" />
           <span className="tabular-nums">{onlineCount}</span>
         </button>
+
+        {!isInShop && onOpenMap ? (
+          <button
+            type="button"
+            onClick={onOpenMap}
+            title="Open city map"
+            aria-label="Open city map"
+            className={cn(
+              "inline-flex h-8 items-center gap-1 rounded-full border border-border/90 bg-surface/95 px-2.5 font-mono text-[10.5px] font-semibold text-foreground shadow-[var(--shadow-popover)] transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              isCompactLandscape ? "" : "md:hidden",
+            )}
+          >
+            <MapIcon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            <span>Map</span>
+          </button>
+        ) : null}
 
         {fpsReadout !== null ? (
           <span className="inline-flex h-8 items-center rounded-full border border-border/90 bg-surface/95 px-2.5 font-mono text-[10.5px] font-semibold text-muted-foreground tabular-nums shadow-[var(--shadow-popover)]">
@@ -303,7 +324,7 @@ export function WorldFloatingTopHud({
       </div>
     </div>
   );
-}
+});
 
 interface WorldFloatingBottomHudProps {
   chatDraft: string;
@@ -315,7 +336,7 @@ interface WorldFloatingBottomHudProps {
   onToggleSit: () => void;
 }
 
-export function WorldFloatingBottomHud({
+export const WorldFloatingBottomHud = memo(function WorldFloatingBottomHud({
   chatDraft,
   chatInputRef,
   isSitting,
@@ -334,9 +355,9 @@ export function WorldFloatingBottomHud({
 
   return (
     <div className="pointer-events-none absolute right-2.5 bottom-[max(0.65rem,env(safe-area-inset-bottom))] left-2.5 z-20 flex flex-col items-center gap-1.5">
-      {/* Pop-up Emote Tray (null when closed; lifted cleanly above mobile thumbstick) */}
+      {/* Pop-up Emote Tray (null when closed; wraps cleanly on narrow 320-375px screens) */}
       {emotesOpen ? (
-        <div className="pointer-events-auto relative z-30 mb-8 flex items-center gap-1 rounded-full border border-border/90 bg-surface/96 p-1 shadow-[var(--shadow-popover)] [@media(max-height:540px)]:mb-1 [@media(hover:hover)_and_(pointer:fine)]:mb-0">
+        <div className="pointer-events-auto relative z-30 mb-1 flex max-w-[min(22rem,calc(100vw-1.5rem))] flex-wrap items-center justify-center gap-1 rounded-2xl border border-border/90 bg-surface/96 p-1 shadow-[var(--shadow-popover)] sm:rounded-full [@media(hover:hover)_and_(pointer:fine)]:mb-0">
           {WORLD_EMOTES.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
@@ -355,11 +376,11 @@ export function WorldFloatingBottomHud({
         </div>
       ) : null}
 
-      {/* Mobile On-Demand Chat Input (null unless tapped; clears mobile thumbstick) */}
+      {/* Mobile On-Demand Chat Input (null unless tapped; stays cleanly above bottom pill) */}
       {mobileChatOpen ? (
         <form
           onSubmit={handleSubmit}
-          className="pointer-events-auto relative z-30 mb-8 flex w-full max-w-xs items-center gap-1 rounded-full border border-border bg-surface/96 p-1 shadow-[var(--shadow-popover)] [@media(max-height:540px)]:mb-1 [@media(hover:hover)_and_(pointer:fine)]:hidden"
+          className="pointer-events-auto relative z-30 mb-1 flex w-full max-w-[min(20rem,calc(100vw-1.5rem))] items-center gap-1 rounded-full border border-border bg-surface/96 p-1 shadow-[var(--shadow-popover)] [@media(hover:hover)_and_(pointer:fine)]:hidden"
         >
           <input
             autoFocus
@@ -473,4 +494,4 @@ export function WorldFloatingBottomHud({
       </div>
     </div>
   );
-}
+});

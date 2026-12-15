@@ -29,20 +29,9 @@ import type { BoxingLivePose } from "@/lib/world/games/boxing-sim";
 import { buildDeskSlots, STUDIO_OX, STUDIO_OY, type NearbyInteractable } from "@/lib/world/layout";
 import { playWorldChime } from "@/lib/world/sfx";
 import type {
-  GymMinigameId,
-  GymWorkoutLiveState,
-  WorldActivePanel,
-  WorldActivityEntry,
-  WorldCameraMode,
-  WorldCorkboardPost,
-  WorldEmoteId,
-  WorldInitialData,
-  WorldMemberSnapshot,
-  WorldShopInteriorInfo,
-  WorldSkyMood,
-  WorldSoundscape,
-  WorldVehicleHudState,
-  WorldZoneId,
+  GymMinigameId, GymWorkoutLiveState, WorldActivePanel, WorldActivityEntry, WorldCameraMode,
+  WorldCorkboardPost, WorldEmoteId, WorldInitialData, WorldMemberSnapshot, WorldShopInteriorInfo,
+  WorldSkyMood, WorldSoundscape, WorldVehicleHudState, WorldZoneId,
 } from "@/lib/world/types";
 
 const SKY_ORDER: readonly WorldSkyMood[] = ["live", "dawn", "day", "uwian", "night"];
@@ -106,13 +95,22 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const coffeeRef = useRef(coffeeCups);
   const drawerOpenRef = useRef(drawerOpen);
   const menuTabRef = useRef(menuTab);
+  const activeShopRef = useRef(activeShop);
+  const playerPosRef = useRef(initialSpawn);
   const viewport = useWorldViewport(worldRootRef);
 
   useEffect(() => {
     coffeeRef.current = coffeeCups;
     drawerOpenRef.current = drawerOpen;
     menuTabRef.current = menuTab;
-  }, [coffeeCups, drawerOpen, menuTab]);
+    activeShopRef.current = activeShop;
+  }, [coffeeCups, drawerOpen, menuTab, activeShop]);
+
+  const handlePlayerPosChange = useCallback((pos: { x: number; y: number }) => {
+    playerPosRef.current = pos;
+    const miniMapVisible = !activeShopRef.current && typeof window !== "undefined" && window.innerWidth >= 768 && window.innerHeight > 540;
+    if (drawerOpenRef.current || miniMapVisible) setPlayerPos(pos);
+  }, []);
 
   const registerHandle = useCallback((handle: WorldCanvasHandle | null) => {
     canvasHandleRef.current = handle;
@@ -145,9 +143,21 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const closePanel = useCallback(() => setActivePanel(null), []);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const handleChangeMenuTab = useCallback((tab: WorldMenuTab) => { setMenuTab(tab); if (tab === "log") setHasUnreadActivity(false); }, []);
-  const handleToggleDrawer = useCallback(() => setDrawerOpen((prev) => { if (!prev && menuTabRef.current === "log") setHasUnreadActivity(false); return !prev; }), []);
+  const handleToggleDrawer = useCallback(() => setDrawerOpen((prev) => {
+    if (!prev) {
+      setPlayerPos(playerPosRef.current);
+      if (menuTabRef.current === "log") setHasUnreadActivity(false);
+    }
+    return !prev;
+  }), []);
+  const handleOpenMapTab = useCallback(() => {
+    setPlayerPos(playerPosRef.current);
+    setMenuTab("map");
+    setDrawerOpen(true);
+  }, []);
   const handleOpenTeamTab = useCallback(() => {
     if (drawerOpenRef.current && menuTabRef.current === "team") { setDrawerOpen(false); return; }
+    setPlayerPos(playerPosRef.current);
     setMenuTab("team");
     setDrawerOpen(true);
   }, []);
@@ -238,34 +248,15 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   useEffect(() => { storeOverlayRef.current = isStoreBusy; }, [isStoreBusy]);
 
   const actions = useWorldActions({
-    currentUser,
-    activeShop,
-    soundscape,
-    chatDraft,
-    setChatDraft,
-    chatInputRef,
-    canvasHandleRef,
-    focusSecondsLeft: session.focusSecondsLeft,
-    setFocusSecondsLeft: session.setFocusSecondsLeft,
-    saveStyle: session.saveStyle,
-    enterShopWithTransition,
-    setMembers,
-    setCorkboardPosts,
-    setActivePanel,
-    onStartBasketball: handleStartBasketball,
-    setCoffeeCups,
-    setWishCount,
-    handleOpenShopCounter: storeExp.handleOpenShopCounter,
-    broadcastChat: realtime.broadcastChat,
-    broadcastEmote: realtime.broadcastEmote,
-    broadcastStyle: realtime.broadcastStyle,
-    broadcastShopAction: realtime.broadcastShopAction,
-    broadcastShiftUpdate: realtime.broadcastShiftUpdate,
-    broadcastCorkPost: realtime.broadcastCorkPost,
-    broadcastCorkDelete: realtime.broadcastCorkDelete,
-    broadcastCoffeeBrew: realtime.broadcastCoffeeBrew,
-    broadcastWish: realtime.broadcastWish,
-    logSelf,
+    currentUser, activeShop, soundscape, chatDraft, setChatDraft, chatInputRef, canvasHandleRef,
+    focusSecondsLeft: session.focusSecondsLeft, setFocusSecondsLeft: session.setFocusSecondsLeft,
+    saveStyle: session.saveStyle, enterShopWithTransition, setMembers, setCorkboardPosts, setActivePanel,
+    onStartBasketball: handleStartBasketball, setCoffeeCups, setWishCount,
+    handleOpenShopCounter: storeExp.handleOpenShopCounter, broadcastChat: realtime.broadcastChat,
+    broadcastEmote: realtime.broadcastEmote, broadcastStyle: realtime.broadcastStyle,
+    broadcastShopAction: realtime.broadcastShopAction, broadcastShiftUpdate: realtime.broadcastShiftUpdate,
+    broadcastCorkPost: realtime.broadcastCorkPost, broadcastCorkDelete: realtime.broadcastCorkDelete,
+    broadcastCoffeeBrew: realtime.broadcastCoffeeBrew, broadcastWish: realtime.broadcastWish, logSelf,
   });
 
   useEffect(() => {
@@ -309,13 +300,8 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
     onFinishSpawn: handleFinishOnboardingSpawn,
   });
 
-  const anyOverlayOpen =
-    onboarding.open ||
-    activePanel !== null ||
-    activeGymMinigame !== null ||
-    activeBoxing ||
-    activeBasketball ||
-    isStoreBusy;
+  const anyOverlayOpen = onboarding.open || drawerOpen || activePanel !== null || activeGymMinigame !== null || activeBoxing || activeBasketball || isStoreBusy;
+  const isBackgroundOccluded = drawerOpen || onboarding.open || activePanel?.kind === "playroom-uno" || activePanel?.kind === "playroom-ttt";
 
   return (
     <div
@@ -347,25 +333,23 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         currentUser={currentUser} members={members} desks={desks} memberById={memberById}
         corkboardCount={corkboardPosts.length} unreadNotificationsCount={notifications.unreadCount}
         pendingReviewCount={stats.pendingReviewCount} isAdmin={initialData.isAdmin}
-        isModalOpen={anyOverlayOpen} isOnboarding={onboarding.open} skyMood={skyMood} cameraMode={cameraMode}
+        isModalOpen={anyOverlayOpen} isBackgroundOccluded={isBackgroundOccluded} isOnboarding={onboarding.open} skyMood={skyMood} cameraMode={cameraMode}
         renderSettings={session.renderSettings} isDarkUi={isDarkUi} selfStyle={session.selfStyle}
         remoteAvatarsRef={realtime.remoteAvatarsRef} initialSpawn={initialSpawn}
         graphicsReady={session.graphicsReady} detectedGraphics={session.detectedGraphics}
         onFpsSample={onFpsSample} onShopInteriorChange={setActiveShop}
         onRequestExitShop={handleRequestExitShop} onStartGymMinigame={setActiveGymMinigame}
-        onStoreStationAction={storeExp.handleStationAction}
-        onInteriorSeatChange={storeExp.handleInteriorSeatChange}
+        onStoreStationAction={storeExp.handleStationAction} onInteriorSeatChange={storeExp.handleInteriorSeatChange}
         onBroadcastMove={realtime.broadcastMove} onNearbyChange={setNearby}
         onInteract={actions.handleInteract} onSittingChange={setIsSitting}
-        onVehicleChange={setActiveVehicle}
-        onPlayerPosChange={setPlayerPos} onToggleFirstPerson={handleToggleFirstPerson}
-        onRegisterHandle={registerHandle}
+        onVehicleChange={setActiveVehicle} onPlayerPosChange={handlePlayerPosChange}
+        onToggleFirstPerson={handleToggleFirstPerson} onRegisterHandle={registerHandle}
       />
 
       {!activeBoxing ? (
         <WorldShopInteriorHud
-          activeShop={activeShop} transitionPhase={session.shopTransition.phase}
-          transitionTarget={session.shopTransition.targetId}
+          activeShop={activeShop} graphicsQuality={session.renderSettings.quality}
+          transitionPhase={session.shopTransition.phase} transitionTarget={session.shopTransition.targetId}
           transitionLabel={session.shopTransition.label} onOpenCounter={actions.handleOpenCounter}
           onExitShop={handleRequestExitShop}
         />
@@ -377,18 +361,16 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         <WorldFloatingTopHud
           onlineCount={realtime.onlineCount} fpsReadout={session.renderSettings.showFps ? fpsReadout : null}
           skyMood={skyMood} cameraMode={cameraMode} soundscape={soundscape}
-          focusSecondsLeft={session.focusSecondsLeft} drawerOpen={drawerOpen}
+          focusSecondsLeft={session.focusSecondsLeft} drawerOpen={drawerOpen} isInShop={activeShop !== null}
           hasUnreadActivity={hasUnreadActivity || notifications.unreadCount > 0 || (initialData.isAdmin && stats.pendingReviewCount > 0)}
           isFullView={viewport.isFullView} isLandscapeMode={viewport.isLandscapeMode}
           isCompactLandscape={viewport.isCompactLandscape}
           onCycleSkyMood={() => setSkyMood(SKY_ORDER[(SKY_ORDER.indexOf(skyMood) + 1) % SKY_ORDER.length]!)}
           onCycleCamera={() => setCameraMode(CAMERA_ORDER[(CAMERA_ORDER.indexOf(cameraMode) + 1) % CAMERA_ORDER.length]!)}
           onCycleSoundscape={() => setSoundscape(SOUND_ORDER[(SOUND_ORDER.indexOf(soundscape) + 1) % SOUND_ORDER.length]!)}
-          onToggleFocusTimer={actions.handleToggleFocusTimer}
-          onToggleFullView={viewport.toggleFullView}
-          onToggleLandscapeView={viewport.toggleLandscapeView}
-          onOpenTeam={handleOpenTeamTab}
-          onToggleDrawer={handleToggleDrawer}
+          onToggleFocusTimer={actions.handleToggleFocusTimer} onToggleFullView={viewport.toggleFullView}
+          onToggleLandscapeView={viewport.toggleLandscapeView} onOpenMap={handleOpenMapTab}
+          onOpenTeam={handleOpenTeamTab} onToggleDrawer={handleToggleDrawer}
         />
       ) : null}
 
@@ -438,20 +420,18 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         <WorldVehicleHud
           vehicle={activeVehicle} cameraMode={cameraMode} isCompactLandscape={viewport.isCompactLandscape}
           onSelectJeepStop={(dest) => canvasHandleRef.current?.setJeepneyDestination(dest)}
-          onHonk={() => canvasHandleRef.current?.honkVehicle()}
-          onDismount={() => canvasHandleRef.current?.dismountVehicle()}
+          onHonk={() => canvasHandleRef.current?.honkVehicle()} onDismount={() => canvasHandleRef.current?.dismountVehicle()}
           onShiftGear={(delta) => canvasHandleRef.current?.shiftVehicleGear(delta)}
           onToggleShiftAssist={() => canvasHandleRef.current?.toggleVehicleShiftAssist()}
           onToggleFeature={() => canvasHandleRef.current?.toggleVehicleFeature()}
           onToggleSignal={(dir) => canvasHandleRef.current?.toggleVehicleSignal(dir)}
           onToggleHighBeam={() => canvasHandleRef.current?.toggleVehicleHighBeam()}
-          onTogglePov={handleToggleFirstPerson}
-          onMotoControl={(patch) => canvasHandleRef.current?.setMotoControl(patch)}
+          onTogglePov={handleToggleFirstPerson} onMotoControl={(patch) => canvasHandleRef.current?.setMotoControl(patch)}
         />
       ) : null}
 
-      {!activeGymMinigame && !activeBoxing && !activeBasketball && !storeExp.isPhotoOpMode && !(activeVehicle?.kind === "motorcycle" && (cameraMode === "first-person" || viewport.isCompactLandscape)) ? (
-        <div className={activeVehicle?.kind === "motorcycle" ? "hidden md:block" : undefined}>
+      {!anyOverlayOpen && !(activeVehicle?.kind === "motorcycle" && (cameraMode === "first-person" || viewport.isCompactLandscape)) ? (
+        <div className={activeVehicle?.kind === "motorcycle" ? "hidden [@media(hover:hover)_and_(pointer:fine)]:block" : undefined}>
           <WorldFloatingBottomHud
             chatDraft={chatDraft} chatInputRef={chatInputRef} isSitting={isSitting}
             onChatChange={setChatDraft} onChatSubmit={actions.handleSendChat}

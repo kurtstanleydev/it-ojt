@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { JEEPNEY_TERMINAL_POS, MOTO_BAY_STALLS } from "@/lib/world/layout";
 import {
   createMiniSignTexture,
@@ -157,6 +158,10 @@ export function buildJeepneyDistrict(
   shedGlowPool.position.set(0, 0.044, 0.15);
   shed.add(shedGlowPool);
   parent.add(shed);
+  optimizeStaticSubtree(three, shed, {
+    liveMaterials: new Set<THREE.Material>([shedLightMat, shedGlowMat]),
+    disposeReplaced: false,
+  });
 
   // 3. Bayan Dispatch Island Board at (1130, 1660)
   const bayIsland = new three.Group();
@@ -186,6 +191,7 @@ export function buildJeepneyDistrict(
   dispatchBoard.position.set(0, 1.54, 0);
   bayIsland.add(dispatchBoard);
   parent.add(bayIsland);
+  optimizeStaticSubtree(three, bayIsland, { disposeReplaced: false });
 
   // 4. Painted 5-Bike Showcase Moto Bay Stalls (1 InstancedMesh across all tiers!)
   const motoBayStalls = MOTO_BAY_STALLS.slice(0, 5);
@@ -436,6 +442,12 @@ export function buildJeepneyDistrict(
     wheels.push(wPivot);
   }
   parent.add(jeep);
+  optimizeStaticSubtree(three, bodyPivot, {
+    liveRoots: new Set<THREE.Object3D>(wheels),
+    liveMaterials: new Set<THREE.Material>([jeepHeadlightMat, jeepTaillightMat]),
+    keepRootDynamic: true,
+    disposeReplaced: false,
+  });
 
   const jeepProxy = proxyKit.create(
     "interactKind",

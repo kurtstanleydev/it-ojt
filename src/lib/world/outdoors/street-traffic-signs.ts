@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import {
   ROAD_LANES,
   TRAFFIC_SIGN_SPECS,
@@ -263,6 +264,8 @@ export function buildStreetTrafficSigns(
   const nsAmber = makeLensMat("#F59E0B");
   const nsGreen = makeLensMat("#22C55E");
 
+  const signsRoot = new three.Group();
+  parent.add(signsRoot);
   const lensGeo = new three.SphereGeometry(0.082, 8, 7);
   for (const sig of TRAFFIC_SIGNAL_COORDS) {
     const sg = new three.Group();
@@ -310,7 +313,7 @@ export function buildStreetTrafficSigns(
         sg.add(lens);
       }
     }
-    parent.add(sg);
+    signsRoot.add(sg);
   }
 
   // 3. Authentic Philippine LTO/DPWH Roadside Traffic Signs (cached textures per kind!)
@@ -338,7 +341,7 @@ export function buildStreetTrafficSigns(
     if (!mat) {
       mat = new three.MeshBasicMaterial({
         map: createRoadSignTexture(three, kind, anisotropy),
-        transparent: true,
+        transparent: false,
         alphaTest: 0.2,
       });
       signTexCache.set(kind, mat);
@@ -383,10 +386,15 @@ export function buildStreetTrafficSigns(
           : signBackRectGeo;
     const backing = new three.Mesh(backGeo, signBackMat);
     plateGroup.add(backing);
-    parent.add(plateGroup);
+    signsRoot.add(plateGroup);
   });
   signPostInst.instanceMatrix.needsUpdate = true;
   parent.add(signPostInst);
+  optimizeStaticSubtree(three, signsRoot, {
+    liveMaterials: new Set<THREE.Material>([ewRed, ewAmber, ewGreen, nsRed, nsAmber, nsGreen]),
+    chunkSize: 0,
+    disposeReplaced: false,
+  });
 
   function animate(nowSec: number) {
     const ew = getIntersectionSignalPhase(nowSec, "ew");

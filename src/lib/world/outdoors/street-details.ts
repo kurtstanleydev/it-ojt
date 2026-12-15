@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import {
   PORCH_FLOOR_Y,
   STUDIO_OX,
@@ -47,6 +48,7 @@ export function buildStreetDetails(
   const benchSeatGeo = softBox(three, 1.78, 0.08, 0.52, 0.032);
   const benchSlatGeo = softBox(three, 1.78, 0.16, 0.07, 0.028);
   const benchArmGeo = new three.BoxGeometry(0.08, 0.07, 0.5);
+  const benchesGroup = new three.Group();
   for (const [bx, bz, rot] of [
     [to3dX(WISHING_POND_POS.x - 185), to3dZ(WISHING_POND_POS.y), Math.PI / 2],
     [to3dX(WISHING_POND_POS.x + 185), to3dZ(WISHING_POND_POS.y), -Math.PI / 2],
@@ -73,8 +75,10 @@ export function buildStreetDetails(
       slat.castShadow = true;
       bg.add(slat);
     }
-    parent.add(bg);
+    benchesGroup.add(bg);
   }
+  parent.add(benchesGroup);
+  optimizeStaticSubtree(three, benchesGroup, { disposeReplaced: false });
 
   const mailboxX = to3dX(1042 + STUDIO_OX);
   const mailboxZ = to3dZ(634 + STUDIO_OY);
@@ -112,6 +116,11 @@ export function buildStreetDetails(
   mailboxAlertOrb.visible = false;
   mailbox.add(mailboxAlertOrb);
   parent.add(mailbox);
+  optimizeStaticSubtree(three, mailbox, {
+    liveRoots: new Set<THREE.Object3D>([mailboxFlagPivot, mailboxAlertOrb]),
+    disposeReplaced: true,
+    ownerRootForDispose: mailbox,
+  });
 
   const mailboxProxy = proxyKit.create(
     "interactKind",

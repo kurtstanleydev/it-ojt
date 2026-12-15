@@ -33,12 +33,8 @@ export function updateAvatarPose(
     rightArmPivot,
     leftLegPivot,
     rightLegPivot,
-    leftEye,
-    rightEye,
-    leftCatch,
-    rightCatch,
-    leftSubCatch,
-    rightSubCatch,
+    eyesGroup,
+    eyeCatchlights,
     emoteCoffeeCup,
     focusHalo,
     zoneEyeGroup,
@@ -57,13 +53,9 @@ export function updateAvatarPose(
   const blinkCycle = (poseOpts.nowSec + state.blinkOffset) % 4.1;
   const isBlinking =
     blinkCycle > 3.96 || (blinkCycle > 3.74 && blinkCycle < 3.84 && state.blinkOffset > 2.1);
-  const eyeScaleY = isBlinking ? 0.14 : 1.32;
-  leftEye.scale.y = eyeScaleY;
-  rightEye.scale.y = eyeScaleY;
-  leftCatch.visible = !isBlinking;
-  rightCatch.visible = !isBlinking;
-  leftSubCatch.visible = !isBlinking;
-  rightSubCatch.visible = !isBlinking;
+  const eyeScaleY = isBlinking ? 0.11 : 1.0;
+  eyesGroup.scale.y = eyeScaleY;
+  eyeCatchlights.visible = !isBlinking;
 
   const jumpFactor = Math.max(0.42, 1 - poseOpts.jumpY * 0.36);
   contactShadow.scale.setScalar(jumpFactor);

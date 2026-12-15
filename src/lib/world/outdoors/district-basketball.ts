@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import type { FullCourtLiveFrame } from "@/lib/world/basketball/fullcourt-types";
 import type { BasketballLivePose, BasketballShotLaunch, KurokoShotKind } from "@/lib/world/basketball/kuroko-types";
 import { isPotatoQuality } from "@/lib/world/graphics-profile";
@@ -152,6 +153,7 @@ export function buildBasketballDistrict(
   const floodBarGeo = new three.BoxGeometry(0.82, 0.08, 0.08);
   const floodHoodGeo = softBox(three, 0.34, 0.14, 0.24, 0.02);
   const floodLensGeo = new three.PlaneGeometry(0.28, 0.16);
+  const floodGroup = new three.Group();
   for (const fx of [-4.12, 4.12]) {
     for (const fz of [-4.45, 7.25]) {
       const fBase = new three.Mesh(floodBaseGeo, concreteMat);
@@ -173,9 +175,11 @@ export function buildBasketballDistrict(
         lens.position.set(ox, -0.035, 0.04);
         headGroup.add(hood, lens);
       }
-      parent.add(fBase, fPole, headGroup);
+      floodGroup.add(fBase, fPole, headGroup);
     }
   }
+  parent.add(floodGroup);
+  optimizeStaticSubtree(three, floodGroup, { disposeReplaced: false });
 
   const boardMat = new three.MeshStandardMaterial({ color: "#F8FAFC", transparent: true, opacity: 0.62, roughness: 0.1, metalness: 0.18 });
   const rimMat = new three.MeshStandardMaterial({ color: "#F97316", roughness: 0.3, metalness: 0.5 });
@@ -190,11 +194,19 @@ export function buildBasketballDistrict(
   const northHoop = buildChampionshipHoop(three, mats, jeepBlueMat, boardMat, rimMat, netMat, shotClockMat);
   northHoop.group.position.set(courtX, 0, hoopZ);
   parent.add(northHoop.group);
+  optimizeStaticSubtree(three, northHoop.group, {
+    liveRoots: new Set<THREE.Object3D>([northHoop.rimPivot]),
+    disposeReplaced: false,
+  });
 
   const southHoop = buildChampionshipHoop(three, mats, jeepRedMat, boardMat, rimMat, netMat, shotClockMat);
   southHoop.group.position.set(courtX, 0, courtZ + 6.95);
   southHoop.group.rotation.y = Math.PI;
   parent.add(southHoop.group);
+  optimizeStaticSubtree(three, southHoop.group, {
+    liveRoots: new Set<THREE.Object3D>([southHoop.rimPivot]),
+    disposeReplaced: false,
+  });
 
   const ballHomeX = courtX + 0.55;
   const ballHomeZ = courtZ + 0.32;
@@ -261,6 +273,10 @@ export function buildBasketballDistrict(
     bleacher.add(rb);
   }
   parent.add(bleacher);
+  optimizeStaticSubtree(three, bleacher, {
+    liveMaterials: new Set<THREE.Material>([ballMat]),
+    disposeReplaced: false,
+  });
 
   const courtProxy = proxyKit.create("interactKind", "zone", "interactId", "basketball-court", 5.2, 2.6, 5.8, courtX, 1.3, courtZ);
   parent.add(courtProxy);

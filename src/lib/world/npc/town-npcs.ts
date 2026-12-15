@@ -34,6 +34,7 @@ interface LiveTownNpc {
   chatUntilMs: number;
   emote: WorldEmoteId | null;
   emoteUntilMs: number;
+  poseCooldownSec: number;
   pendingSpeech: {
     text: string;
     emote: WorldEmoteId | null;
@@ -51,6 +52,8 @@ export interface TownNpcsHandles {
     wallNowMs: number,
     reducedMotion: boolean,
     drama: TrafficDramaEvent | null,
+    playerX3d?: number,
+    playerZ3d?: number,
   ) => void;
   appendLabels: (
     out: LabelAnchorData[],
@@ -86,7 +89,10 @@ export function buildTownNpcs(
   const proxyGeo = new three.BoxGeometry(1.1, 1.8, 1.1);
 
   const npcs: LiveTownNpc[] = TOWN_NPC_SPECS.map((spec, idx) => {
-    const rig = createThreeAvatarRig(three, avatarKit, spec.style, { hideBackpack: true });
+    const rig = createThreeAvatarRig(three, avatarKit, spec.style, {
+      hideBackpack: true,
+      staticStyle: true,
+    });
     rig.root.position.set(to3dX(spec.homeWx), 0, to3dZ(spec.homeWy));
     rig.root.rotation.y = spec.baseYaw;
     parent.add(rig.root);
@@ -114,6 +120,7 @@ export function buildTownNpcs(
       chatUntilMs: 0,
       emote: null,
       emoteUntilMs: 0,
+      poseCooldownSec: 0,
       pendingSpeech: null,
     };
   });
@@ -189,6 +196,8 @@ export function buildTownNpcs(
     wallNowMs: number,
     reducedMotion: boolean,
     drama: TrafficDramaEvent | null,
+    playerX3d?: number,
+    playerZ3d?: number,
   ) {
     if (drama) handleDramaReaction(drama, wallNowMs);
 
@@ -275,6 +284,17 @@ export function buildTownNpcs(
       n.rig.root.position.set(x3, 0, z3);
       n.rig.root.rotation.y = n.yaw;
       n.proxy.position.set(x3, 0.9, z3);
+      const farFromPlayer =
+        playerX3d !== undefined &&
+        playerZ3d !== undefined &&
+        (x3 - playerX3d) * (x3 - playerX3d) + (z3 - playerZ3d) * (z3 - playerZ3d) > 52 * 52;
+      if (farFromPlayer) {
+        n.poseCooldownSec -= dt;
+        if (n.poseCooldownSec > 0) continue;
+        n.poseCooldownSec = 0.16;
+      } else {
+        n.poseCooldownSec = 0;
+      }
       const liveEmote = n.emote && wallNowMs < n.emoteUntilMs ? n.emote : null;
       n.rig.updatePose({
         isMoving: n.isMoving,

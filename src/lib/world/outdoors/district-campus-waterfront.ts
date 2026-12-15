@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { STUDIO_OX, STUDIO_OY } from "@/lib/world/layout";
 import {
   createMiniSignTexture,
@@ -52,6 +53,8 @@ export function buildCampusAndWaterfrontDistrict(
     jeepGoldMat,
   } = mats;
 
+  const campusRoot = new three.Group();
+  parent.add(campusRoot);
   // 1. NW STAFF PARKING BAY (640..920, 440..720): Textured Concrete Apron, Parked Sedan & Utility Box
   const parkApronTex = createConcretePaverPadTexture(three, anisotropy);
   parkApronTex.repeat.set(2, 2);
@@ -62,15 +65,15 @@ export function buildCampusAndWaterfrontDistrict(
   parkApron.position.set(to3dX(780), 0.015, to3dZ(580));
   parkApron.receiveShadow = true;
   parkApron.userData.isFloor = true;
-  parent.add(parkApron);
+  campusRoot.add(parkApron);
   for (const px of [692, 788, 884]) {
     const line = new three.Mesh(new three.BoxGeometry(0.08, 0.01, 3.15), whiteMat);
     line.position.set(to3dX(px), 0.032, to3dZ(580));
-    parent.add(line);
+    campusRoot.add(line);
   }
   const wheelStop = new three.Mesh(new three.BoxGeometry(1.5, 0.1, 0.14), jeepGoldMat);
   wheelStop.position.set(to3dX(740), 0.05, to3dZ(528));
-  parent.add(wheelStop);
+  campusRoot.add(wheelStop);
 
   // Parked Compact Silver Sedan (702..778, 533..627)
   const car = new three.Group();
@@ -99,7 +102,7 @@ export function buildCampusAndWaterfrontDistrict(
     cw.position.set(wx, 0.24, wz);
     car.add(cw);
   }
-  parent.add(car);
+  campusRoot.add(car);
 
   // Green Municipal Power Transformer Box (715..765, 452..480)
   const xform = new three.Mesh(
@@ -108,7 +111,7 @@ export function buildCampusAndWaterfrontDistrict(
   );
   xform.position.set(to3dX(740), 0.47, to3dZ(466));
   xform.castShadow = true;
-  parent.add(xform);
+  campusRoot.add(xform);
 
   // 2. NE 24/7 CAMPUS SECURITY GUARDHOUSE (2726..2794, 626..694) with Auto-Raising Boom Barrier!
   const guardX = to3dX(2760);
@@ -164,7 +167,7 @@ export function buildCampusAndWaterfrontDistrict(
     barrierPivot.add(bStripe);
   }
   guard.add(barrierPivot);
-  parent.add(guard);
+  campusRoot.add(guard);
 
   // 3. SOUTH SEASIDE WATERFRONT BOARDWALKS (instanced posts & rails -> saves 24 draw calls!)
   const bwSpans: ReadonlyArray<[number, number]> = [
@@ -226,7 +229,7 @@ export function buildCampusAndWaterfrontDistrict(
       leg.position.set(lx, 0.21, 0);
       sb.add(leg);
     }
-    parent.add(sb);
+    campusRoot.add(sb);
   }
 
   // 2 Brass Coastal Viewing Binoculars / Telescopes
@@ -241,8 +244,15 @@ export function buildCampusAndWaterfrontDistrict(
     scope.rotation.x = Math.PI / 2 + 0.14;
     scope.position.set(0, 1.2, 0.04);
     tg.add(scope);
-    parent.add(tg);
+    campusRoot.add(tg);
   }
+  optimizeStaticSubtree(three, campusRoot, {
+    liveRoots: new Set<THREE.Object3D>([barrierPivot]),
+    liveMaterials: new Set<THREE.Material>([guardWinMat]),
+    chunkSize: 32,
+    disposeReplaced: false,
+  });
+  optimizeStaticSubtree(three, barrierPivot, { keepRootDynamic: true, disposeReplaced: false });
 
   // 12 Glowing Solar Bollard Path Lights along the Waterfront Boardwalk (InstancedMesh!)
   const bollardXs = [-240, 80, 400, 720, 1040, 1320, 1880, 2160, 2480, 2800, 3120, 3440];

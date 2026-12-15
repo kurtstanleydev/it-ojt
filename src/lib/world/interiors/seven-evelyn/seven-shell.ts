@@ -140,9 +140,9 @@ export function buildSevenEvelynShellDecor(ctx: SevenEvelynBuildContext): void {
   }
 
   // Twin Crisp Balanced 24/7 Convenience Store Ceiling Lights (prevents floor washout!)
-  const keyLightL = new three.PointLight("#F0FBFF", 1.15, 30, 1.1);
+  const keyLightL = new three.PointLight("#F0FBFF", 0.78, 28, 1.15);
   keyLightL.position.set(-4.4, 3.75, -0.3);
-  const keyLightR = new three.PointLight("#F0FBFF", 1.15, 30, 1.1);
+  const keyLightR = new three.PointLight("#F0FBFF", 0.78, 28, 1.15);
   keyLightR.position.set(4.4, 3.75, -0.3);
   root.add(keyLightL, keyLightR);
 }

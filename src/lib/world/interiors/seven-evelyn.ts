@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { SpatialHitboxGrid } from "@/lib/world/hitboxes";
 import { buildSevenEvelynAisles } from "@/lib/world/interiors/seven-evelyn/seven-aisles";
 import { buildSevenEvelynCounterBar } from "@/lib/world/interiors/seven-evelyn/seven-counter-bar";
@@ -116,6 +117,39 @@ export function buildSevenEvelynInterior(
   const { cliqqPulseMat, cliqqSlip } = buildSevenEvelynAisles(ctx);
   buildSevenEvelynCeiling(ctx);
 
+  const sevLive = new Set<THREE.Object3D>([
+    balancedGroup,
+    highGroup,
+    keeperRig.root,
+    ...augerSpins,
+    ...hotdogRollers,
+    steamerLid,
+    activeSiopao,
+    scanItem,
+    slurpeeLever,
+    slurpeeStream,
+    slurpeeSwirl,
+    cafeFoam,
+    cafePressureBar,
+    cliqqSlip,
+    ...interactables,
+  ]);
+  const sevOpt = {
+    liveRoots: sevLive,
+    liveMaterials: new Set<THREE.Material>([
+      scanLaserMat,
+      slurpeeStreamMat,
+      slurpeeSwirlMat,
+      microWinMat,
+      cliqqPulseMat,
+    ]),
+    disposeReplaced: true,
+    ownerRootForDispose: root,
+  };
+  optimizeStaticSubtree(three, root, sevOpt);
+  optimizeStaticSubtree(three, balancedGroup, { ...sevOpt, chunkSize: 6, keepRootDynamic: true });
+  optimizeStaticSubtree(three, highGroup, { ...sevOpt, chunkSize: 6, keepRootDynamic: true });
+
   const hitboxGrid = new SpatialHitboxGrid(
     hitboxes,
     toInteriorWorldBounds(SEVEN_EVELYN_INTERIOR_BOUNDS),
@@ -230,11 +264,11 @@ export function buildSevenEvelynInterior(
     sceneBg: "#152329",
     fogColor: "#152329",
     ambientHex: "#ECF8FC",
-    ambientIntensity: 0.64,
+    ambientIntensity: 0.28,
     hemiSkyHex: "#E8FAFF",
     hemiGroundHex: "#94A3B8",
-    hemiIntensity: 0.82,
-    sunIntensity: 0.96,
+    hemiIntensity: 0.4,
+    sunIntensity: 0.56,
     setQuality,
     applyStoreVisual,
     animate,

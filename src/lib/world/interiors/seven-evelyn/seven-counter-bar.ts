@@ -48,7 +48,7 @@ export function buildSevenEvelynCounterBar(
     three,
     avatarKit,
     { shirtColor: "#F97316", skinColor: "#DDA982", accessory: "cap" },
-    { apronColor: "#008163", hideBackpack: true },
+    { apronColor: "#008163", hideBackpack: true, staticStyle: true },
   );
   keeperRig.root.position.set(keeperPos.x, 0, keeperPos.z);
   root.add(keeperRig.root);

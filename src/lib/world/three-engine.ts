@@ -57,9 +57,10 @@ export function startThreeOfficeEngine(
         ? Math.min(Math.max(initDpr, 1.25), 1.5)
         : Math.min(initDpr, 1.0);
 
-  // 1. High-Throughput WebGL Renderer (baked static shadows + exact initial quality -> zero throwaway shadow map!)
+  // 1. High-Throughput WebGL Renderer (stencil off saves mobile TBDR tile RAM; baked static shadows!)
   const renderer = new three.WebGLRenderer({
     antialias: !initPotato && (!isCompactDevice || initDpr <= 1.5),
+    stencil: false,
     powerPreference: initPotato ? "low-power" : "high-performance",
   });
   renderer.setPixelRatio(initPixelRatio);
@@ -195,25 +196,33 @@ export function startThreeOfficeEngine(
       return;
     }
 
-    // Detect display's real native refresh rate (60Hz / 120Hz / 144Hz / 240Hz)
+    // Track real native display refresh via 2nd-fastest rAF delta (immune to slow frames & timer jitter!)
     const rawDelta = nowMs - ctx.lastRawRafMs;
     ctx.lastRawRafMs = nowMs;
-    if (rawDelta > 2 && rawDelta < 40) {
-      ctx.rawTickSumMs += rawDelta;
+    if (rawDelta > 2.5 && rawDelta < 22) {
+      if (rawDelta < ctx.rawMinTickMs) {
+        ctx.rawTickSumMs = ctx.rawMinTickMs;
+        ctx.rawMinTickMs = rawDelta;
+      } else if (rawDelta < ctx.rawTickSumMs) {
+        ctx.rawTickSumMs = rawDelta;
+      }
       ctx.rawTickSamples += 1;
       if (ctx.rawTickSamples >= 12) {
-        ctx.measuredRawHz = Math.round(
-          1000 / (ctx.rawTickSumMs / ctx.rawTickSamples),
-        );
-        ctx.rawTickSumMs = 0;
+        const bestMs = ctx.rawTickSumMs < 40 ? ctx.rawTickSumMs : ctx.rawMinTickMs;
+        if (bestMs > 2.5 && bestMs < 22) {
+          ctx.measuredRawHz = Math.max(60, Math.min(240, Math.round(1000 / bestMs)));
+        }
         ctx.rawTickSamples = 0;
+        ctx.rawMinTickMs = 100;
+        ctx.rawTickSumMs = 100;
       }
     }
 
-    // ONLY skip rAF frames when requested cap is strictly below display's native refresh!
-    const targetFps = ctx.state.renderSettings.fpsCap;
-    if (targetFps < ctx.measuredRawHz - 6) {
-      const minInterval = (1000 / targetFps) * 0.84;
+    // Throttle background island GPU loop when occluded by full-page modals / secondary Avatar Studio WebGL
+    const occluded = Boolean(ctx.state.isBackgroundOccluded);
+    const targetFps = occluded ? 5 : ctx.state.renderSettings.fpsCap;
+    if (occluded || targetFps < ctx.measuredRawHz - 6) {
+      const minInterval = occluded ? 200 : (1000 / targetFps) * 0.84;
       if (nowMs - ctx.lastRenderMs < minInterval) {
         ctx.rafId = window.requestAnimationFrame(frame);
         return;

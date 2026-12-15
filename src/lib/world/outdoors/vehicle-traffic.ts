@@ -127,6 +127,7 @@ export function buildTownTraffic(
   const roamingMotos = buildRoamingMotoFleet(three, parent, balancedGroup, loops, anisotropy);
   const roamingObstacleBuf: Array<{ id: string; wx: number; wy: number; yaw: number; isKamote: boolean }> =
     roamingMotos.map((m) => ({ id: m.id, wx: 0, wy: 0, yaw: 0, isKamote: m.isKamote }));
+  const roamingActiveObstacleBuf: RoamingMotoColliderSnapshot[] = [];
 
   // 2. 7 Rideable Parked Motorcycles (5 Signature Models in Bayan Moto Bay + 2 Curbside)
   const bikes = buildRideableBikes(three, parent, proxyKit, anisotropy);
@@ -177,23 +178,23 @@ export function buildTownTraffic(
   syncJeep(0, 0, 0, false);
   for (const m of roamingMotos) syncRoamingMotoPose(m, loops, sample, 0, 0, 0, false, baseTailIntensity);
 
+  const jeepStateScratch: { -readonly [K in keyof JeepneyLiveState]: JeepneyLiveState[K] } = {
+    x3d: 0, z3d: 0, wx: 0, wy: 0, yaw: 0, moving: false,
+    carryingPlayer: false, destinationId: null, destinationLabel: null, distanceRemainingM: 0,
+  };
+
   function buildJeepState(): JeepneyLiveState {
-    const rem =
-      jeepCarryingPlayer && jeepDestStop
-        ? ((jeepDestDist - jeepDist) % loopCcw.totalLength + loopCcw.totalLength) % loopCcw.totalLength
-        : 0;
-    return {
-      x3d: jeepX3,
-      z3d: jeepZ3,
-      wx: from3dX(jeepX3),
-      wy: from3dZ(jeepZ3),
-      yaw: jeepYaw,
-      moving: jeepMoving,
-      carryingPlayer: jeepCarryingPlayer,
-      destinationId: jeepDestId,
-      destinationLabel: jeepDestId === "cruise" ? "Island Ring Cruise" : (jeepDestStop?.label ?? null),
-      distanceRemainingM: Math.round(rem),
-    };
+    const rem = jeepCarryingPlayer && jeepDestStop
+      ? ((jeepDestDist - jeepDist) % loopCcw.totalLength + loopCcw.totalLength) % loopCcw.totalLength
+      : 0;
+    jeepStateScratch.x3d = jeepX3; jeepStateScratch.z3d = jeepZ3;
+    jeepStateScratch.wx = from3dX(jeepX3); jeepStateScratch.wy = from3dZ(jeepZ3);
+    jeepStateScratch.yaw = jeepYaw; jeepStateScratch.moving = jeepMoving;
+    jeepStateScratch.carryingPlayer = jeepCarryingPlayer;
+    jeepStateScratch.destinationId = jeepDestId;
+    jeepStateScratch.destinationLabel = jeepDestId === "cruise" ? "Island Ring Cruise" : (jeepDestStop?.label ?? null);
+    jeepStateScratch.distanceRemainingM = Math.round(rem);
+    return jeepStateScratch;
   }
 
   function applySky(sky: SkyPalette) {
@@ -316,16 +317,8 @@ export function buildTownTraffic(
         if (nearEnforcer && conflictCooldownSec <= 0 && !drama) {
           conflictCooldownSec = 17;
           drama = triggerStreetConflict(
-            "enforcer-bust",
-            dramaCounter++,
-            nowMs,
-            sample.x,
-            sample.z,
-            m,
-            null,
-            setJeepSpeech,
-            playEnforcerWhistleSfx,
-            Math.hypot(playerX3d - sample.x, playerZ3d - sample.z) < 26,
+            "enforcer-bust", dramaCounter++, nowMs, sample.x, sample.z, m, null,
+            setJeepSpeech, playEnforcerWhistleSfx, Math.hypot(playerX3d - sample.x, playerZ3d - sample.z) < 26,
           );
         }
       }
@@ -418,14 +411,18 @@ export function buildTownTraffic(
     getRideableBikes: bikes.getRideableBikes,
     getRoamingMotoObstacles() {
       if (isPotatoQuality(lastQuality)) return EMPTY_OBSTACLES;
+      const low = isLowQuality(lastQuality);
+      roamingActiveObstacleBuf.length = 0;
       for (let i = 0; i < roamingMotos.length; i += 1) {
         const m = roamingMotos[i]!;
+        if (m.highOnly && low) continue;
         const slot = roamingObstacleBuf[i]!;
         slot.wx = from3dX(m.lastX3d);
         slot.wy = from3dZ(m.lastZ3d);
         slot.yaw = m.lastYaw;
+        roamingActiveObstacleBuf.push(slot);
       }
-      return roamingObstacleBuf;
+      return roamingActiveObstacleBuf;
     },
     claimMotorcycle: (bikeId) => bikes.claimMotorcycle(bikeId, baseHeadIntensity, baseTailIntensity),
     parkMotorcycle: bikes.parkMotorcycle,

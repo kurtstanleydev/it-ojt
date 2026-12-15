@@ -1,11 +1,8 @@
 import type * as THREE from "three";
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import {
-  BIKER_TAMBAYAN_POS,
-  DRIFT_ARENA_POS,
-  EXPRESS_LANES,
-  OUTER_LAMP_COORDS,
-  PETRO_STATION_POS,
-  ROAD_LANES,
+  BIKER_TAMBAYAN_POS, DRIFT_ARENA_POS, EXPRESS_LANES,
+  OUTER_LAMP_COORDS, PETRO_STATION_POS, ROAD_LANES,
 } from "@/lib/world/layout";
 import { createMiniSignTexture, type DistrictMaterials } from "@/lib/world/outdoors/district-shared";
 import type { SkyPalette } from "@/lib/world/sky";
@@ -292,25 +289,17 @@ export function buildOuterExpansionDistrict(
   storeTrim.position.set(px3, 2.25, to3dZ(PETRO_STATION_POS.y + 115));
   petroGroup.add(storeTrim);
   const petroSign = makeFrontSignBox(
-    three,
-    4.6,
-    0.72,
-    0.1,
+    three, 4.6, 0.72, 0.1,
     createMiniSignTexture(three, "PETRO-OJT 24/7", "RIDE IN TO REFUEL · 100 OCTANE", "#1E3A8A", "#FACC15", anisotropy),
-    mats.darkIronMat,
-    0.45,
+    mats.darkIronMat, 0.45,
   );
   petroSign.position.set(px3, 3.92, pz3 - 3.4);
   petroSign.rotation.y = Math.PI;
   petroGroup.add(petroSign);
   const priceTotem = makeFrontSignBox(
-    three,
-    0.9,
-    2.6,
-    0.34,
+    three, 0.9, 2.6, 0.34,
     createMiniSignTexture(three, "PETRO 24/7", "XCS 68.50 · BLAZE 72.90", "#991B1B", "#FEF08A", anisotropy),
-    mats.darkIronMat,
-    0.4,
+    mats.darkIronMat, 0.4,
   );
   priceTotem.position.set(to3dX(PETRO_STATION_POS.x - 245), 1.4, to3dZ(PETRO_STATION_POS.y - 125));
   petroGroup.add(priceTotem);
@@ -469,6 +458,15 @@ export function buildOuterExpansionDistrict(
   }
   parent.add(gantryGroup);
   chunks.push({ group: gantryGroup, cx: 0, cz: 7.5, radiusSq: 245 * 245, minQuality: "balanced" });
+
+  const outerOpt = {
+    liveMaterials: new Set<THREE.Material>([lampLensMat, canopyGlowMat, cafeWinMat]),
+    keepRootDynamic: true,
+    disposeReplaced: false,
+  };
+  for (const grp of [petroGroup, driftGroup, tambayanGroup, gantryGroup]) {
+    optimizeStaticSubtree(three, grp, outerOpt);
+  }
 
   function applySky(sky: SkyPalette) {
     lampLensMat.emissiveIntensity = sky.isNight ? 2.4 : sky.phase === "uwian" ? 1.35 : 0.2;

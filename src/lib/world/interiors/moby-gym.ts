@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import type { BoxingLivePose } from "@/lib/world/games/boxing-sim";
 import { SpatialHitboxGrid } from "@/lib/world/hitboxes";
 import { toInteriorWorldBounds } from "@/lib/world/layout";
@@ -81,6 +82,32 @@ export function buildMobyGymInterior(
   const spinFans = buildGymOverhead(ctx);
   buildGymBoxingRing(ctx);
   const boxingArena = buildGymBoxingArena3d(three, root);
+
+  const gymLive = new Set<THREE.Object3D>([
+    balancedGroup,
+    highGroup,
+    keeperRig.root,
+    olyBarGroup,
+    ...cableStacks,
+    ...cablePulleys,
+    cableLineL,
+    cableLineR,
+    sledGroup,
+    bagPivot,
+    ...tmBeltStripes,
+    airWheel,
+    rowAccent,
+    rowSeat,
+    rowHandle,
+    rowChain,
+    ...spinFans,
+    boxingArena.group,
+    ...interactables,
+  ]);
+  const gymOpt = { liveRoots: gymLive, disposeReplaced: true, ownerRootForDispose: root };
+  optimizeStaticSubtree(three, root, gymOpt);
+  optimizeStaticSubtree(three, balancedGroup, { ...gymOpt, chunkSize: 6, keepRootDynamic: true });
+  optimizeStaticSubtree(three, highGroup, { ...gymOpt, chunkSize: 6, keepRootDynamic: true });
 
   const hitboxGrid = new SpatialHitboxGrid(
     hitboxes,
@@ -247,11 +274,11 @@ export function buildMobyGymInterior(
     sceneBg: "#151E2E",
     fogColor: "#151E2E",
     ambientHex: "#F1F5F9",
-    ambientIntensity: 0.92,
+    ambientIntensity: 0.86,
     hemiSkyHex: "#E0F2FE",
     hemiGroundHex: "#475569",
-    hemiIntensity: 1.18,
-    sunIntensity: 1.25,
+    hemiIntensity: 1.12,
+    sunIntensity: 1.15,
     setQuality,
     applyWorkoutPose,
     applyBoxingPose,

@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import { WISHING_POND_POS } from "@/lib/world/layout";
 import { turnedProfile } from "@/lib/world/model-geometry";
@@ -215,6 +216,20 @@ export function buildTerrainHangouts(
   );
   pondGroup.add(dropInst);
   parent.add(pondGroup);
+  optimizeStaticSubtree(three, pondGroup, {
+    liveRoots: new Set<THREE.Object3D>([
+      koiGroup,
+      pondSplashRing,
+      dropInst,
+      streams,
+      ripples,
+      apron,
+      pondNightGlow,
+    ]),
+    liveMaterials: new Set<THREE.Material>([pondWaterMat, pondNightGlowMat]),
+    disposeReplaced: true,
+    ownerRootForDispose: pondGroup,
+  });
 
   const pondProxy = proxyKit.create(
     "interactKind",

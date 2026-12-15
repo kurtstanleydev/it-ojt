@@ -26,6 +26,7 @@ interface BoxerRig {
 }
 
 export interface GymBoxingArena3dHandle {
+  group: THREE.Group;
   updateBoxingPose: (
     pose: BoxingLivePose | null,
     dt: number,
@@ -428,5 +429,5 @@ export function buildGymBoxingArena3d(three: typeof THREE, root: THREE.Group): G
     root.remove(arenaGroup);
   }
 
-  return { updateBoxingPose, dispose };
+  return { group: arenaGroup, updateBoxingPose, dispose };
 }

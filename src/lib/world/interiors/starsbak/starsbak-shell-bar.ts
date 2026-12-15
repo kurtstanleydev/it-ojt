@@ -142,7 +142,7 @@ export function buildStarsbakBarSpine(
     three,
     avatarKit,
     { shirtColor: "#1E293B", skinColor: "#F5D0B5", accessory: "glasses" },
-    { apronColor: "#00704A", hideBackpack: true },
+    { apronColor: "#00704A", hideBackpack: true, staticStyle: true },
   );
   keeperRig.root.position.set(keeperPos.x, 0, keeperPos.z);
   root.add(keeperRig.root);

@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 
 export interface CoastalParkFeaturesHandles {
   bangkaBoat: THREE.Group;
@@ -124,6 +125,11 @@ export function buildCoastalParkFeatures(
   }
   lhGroup.add(lighthouseBeaconPivot);
   parent.add(lhGroup);
+  optimizeStaticSubtree(three, lhGroup, {
+    liveRoots: new Set<THREE.Object3D>([lighthouseBeaconPivot]),
+    liveMaterials: new Set<THREE.Material>([lighthouseLanternMat]),
+    disposeReplaced: false,
+  });
 
   // 4. Upgraded Wooden Seaside Pier + Crates + Life Ring + Moored Philippine Bangka!
   const pierWoodMat = new three.MeshLambertMaterial({ color: "#C28D5A" });
@@ -198,6 +204,7 @@ export function buildCoastalParkFeatures(
   pierLanternCap.position.set(1.12, 1.08, 5.3);
   pierGroup.add(pierLanternCap);
   parent.add(pierGroup);
+  optimizeStaticSubtree(three, pierGroup, { disposeReplaced: false });
 
   // Moored Philippine Bangka (Colorful Painted Outrigger Boat with Twin Bamboo Katig!)
   const bangkaBoat = new three.Group();
@@ -235,6 +242,7 @@ export function buildCoastalParkFeatures(
     bangkaBoat.add(katig);
   }
   parent.add(bangkaBoat);
+  optimizeStaticSubtree(three, bangkaBoat, { keepRootDynamic: true, disposeReplaced: false });
 
   // Distant Gliding Sailboat Along Far Sea Horizon (Balanced/High)
   const sailBoat = new three.Group();
@@ -252,6 +260,7 @@ export function buildCoastalParkFeatures(
   sailCanvas.scale.set(1.0, 1.0, 0.16);
   sailBoat.add(sailCanvas);
   balancedGroup.add(sailBoat);
+  optimizeStaticSubtree(three, sailBoat, { keepRootDynamic: true, disposeReplaced: false });
 
   // 5. Upgraded Tropical Beach Lounge Cove (Umbrella, Twin Sun Loungers, Towels, Cooler, Beach Ball)
   const beachSpot = new three.Group();
@@ -310,6 +319,7 @@ export function buildCoastalParkFeatures(
   beachBall.position.set(2.1, 0.24, 0.8);
   beachSpot.add(beachBall);
   balancedGroup.add(beachSpot);
+  optimizeStaticSubtree(three, beachSpot, { disposeReplaced: false });
 
   // High-tier Shoreline Boulders & Colorful Starfish!
   const shoreRockGeo = new three.DodecahedronGeometry(0.58, 0);

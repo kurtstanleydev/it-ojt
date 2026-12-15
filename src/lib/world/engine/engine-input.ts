@@ -58,7 +58,11 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
 
   function onPointerDown(e: PointerEvent) {
     ctx.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    ctx.renderer.domElement.setPointerCapture(e.pointerId);
+    try {
+      ctx.renderer.domElement.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic or detached pointers.
+    }
 
     if (ctx.activePointers.size === 2) {
       const pts = Array.from(ctx.activePointers.values());
@@ -188,6 +192,15 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
 
   function onPointerUp(e: PointerEvent) {
     ctx.activePointers.delete(e.pointerId);
+    if (ctx.activePointers.size < 2) ctx.pinchStartDist = 0;
+    if (ctx.activePointers.size === 1 && !ctx.dragState) {
+      const rem = ctx.activePointers.entries().next().value;
+      if (rem) {
+        const [remId, pt] = rem;
+        ctx.dragState = { pointerId: remId, startX: pt.x, startY: pt.y, lastX: pt.x, lastY: pt.y, dragged: true };
+      }
+      return;
+    }
     if (!ctx.dragState || ctx.dragState.pointerId !== e.pointerId) return;
     const wasClick = !ctx.dragState.dragged;
     ctx.dragState = null;
@@ -277,30 +290,11 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
     }
 
     if (hitObj?.userData.interactKind === "zone") {
-      const zone = WORLD_ZONES.find(
-        (z) => z.id === String(hitObj.userData.interactId),
-      );
+      const zone = WORLD_ZONES.find((z) => z.id === String(hitObj.userData.interactId));
       if (zone) {
-        const target: NearbyInteractable = {
-          kind: "zone",
-          id: zone.id,
-          label: zone.label,
-          hint: zone.shortHint,
-          dist: 0,
-        };
-        const dist = Math.hypot(
-          ctx.selfAvatar.x - zone.interactPoint.x,
-          ctx.selfAvatar.y - zone.interactPoint.y,
-        );
-        if (
-          dist < 135 &&
-          ctx.outdoorPathfinder.hasClearLine(
-            ctx.selfAvatar.x,
-            ctx.selfAvatar.y,
-            zone.interactPoint.x,
-            zone.interactPoint.y,
-          )
-        ) {
+        const target: NearbyInteractable = { kind: "zone", id: zone.id, label: zone.label, hint: zone.shortHint, dist: 0 };
+        const dist = Math.hypot(ctx.selfAvatar.x - zone.interactPoint.x, ctx.selfAvatar.y - zone.interactPoint.y);
+        if (dist < 135 && ctx.outdoorPathfinder.hasClearLine(ctx.selfAvatar.x, ctx.selfAvatar.y, zone.interactPoint.x, zone.interactPoint.y)) {
           if (zone.id === "lounge") sitOnLounge(ctx);
           else ctx.state.onInteract(target);
         } else {
@@ -316,25 +310,11 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
       const member = ctx.state.memberById.get(memberId);
       if (desk && member) {
         const target: NearbyInteractable = {
-          kind: "desk",
-          id: member.id,
-          label: `${member.firstName}'s Desk`,
-          hint: `${member.totalRenderedHours.toFixed(1)}h / ${member.requiredHours}h`,
-          dist: 0,
+          kind: "desk", id: member.id, label: `${member.firstName}'s Desk`,
+          hint: `${member.totalRenderedHours.toFixed(1)}h / ${member.requiredHours}h`, dist: 0,
         };
-        const dist = Math.hypot(
-          ctx.selfAvatar.x - desk.interactX,
-          ctx.selfAvatar.y - desk.interactY,
-        );
-        if (
-          dist < 135 &&
-          ctx.outdoorPathfinder.hasClearLine(
-            ctx.selfAvatar.x,
-            ctx.selfAvatar.y,
-            desk.interactX,
-            desk.interactY,
-          )
-        ) {
+        const dist = Math.hypot(ctx.selfAvatar.x - desk.interactX, ctx.selfAvatar.y - desk.interactY);
+        if (dist < 135 && ctx.outdoorPathfinder.hasClearLine(ctx.selfAvatar.x, ctx.selfAvatar.y, desk.interactX, desk.interactY)) {
           ctx.state.onInteract(target);
         } else {
           startOutdoorWalk(ctx, desk.interactX, desk.interactY, target);
@@ -362,16 +342,13 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
   }
 
   function onWheel(e: WheelEvent) {
+    if (ctx.state.isModalOpen) return;
     e.preventDefault();
     ctx.arrivalEndMs = 0;
     const maxD = ctx.activeInterior ? ctx.activeInterior.cameraConfig.maxDist : 56;
     const minD = ctx.activeInterior ? ctx.activeInterior.cameraConfig.minDist : 5;
     const step = Math.max(1.0, ctx.orbit.targetDistance * 0.14);
-    const dir = e.deltaY > 0 ? 1 : -1;
-    ctx.orbit.targetDistance = Math.max(
-      minD,
-      Math.min(maxD, ctx.orbit.targetDistance + dir * step),
-    );
+    ctx.orbit.targetDistance = Math.max(minD, Math.min(maxD, ctx.orbit.targetDistance + (e.deltaY > 0 ? 1 : -1) * step));
   }
 
   function onKeyDown(e: KeyboardEvent) {

@@ -320,7 +320,10 @@ describe("world Manila sky phases", () => {
     expect(night.isNight).toBe(true);
     expect(night.pendantIntensity).toBeGreaterThan(day.pendantIntensity);
     expect(night.lanternIntensity).toBeGreaterThan(day.lanternIntensity);
-    expect(night.ambientIntensity).toBeGreaterThanOrEqual(0.5);
+    expect(night.ambientIntensity).toBeGreaterThanOrEqual(0.2);
+    expect(night.ambientIntensity).toBeLessThan(0.45);
+    expect(night.exposure).toBeLessThanOrEqual(1.0);
+    expect(day.exposure).toBeLessThanOrEqual(0.9);
     expect(day.isNight).toBe(false);
     expect(getSkyPalette("uwian").label).toContain("Sunset");
   });
@@ -933,9 +936,10 @@ describe("world Manila sky phases", () => {
   it("provides tuned rim light & IBL environment intensity across all 4 Manila sky phases", () => {
     for (const phase of ["dawn", "day", "uwian", "night"] as const) {
       const rim = getRimLightParams(phase);
-      expect(rim.intensity).toBeGreaterThan(0.4);
-      expect(rim.envIntensity).toBeGreaterThan(0.35);
-      expect(rim.envIntensity).toBeLessThanOrEqual(0.8);
+      expect(rim.intensity).toBeGreaterThanOrEqual(0.2);
+      expect(rim.intensity).toBeLessThanOrEqual(0.45);
+      expect(rim.envIntensity).toBeGreaterThanOrEqual(0.18);
+      expect(rim.envIntensity).toBeLessThanOrEqual(0.45);
       expect(rim.position).toHaveLength(3);
     }
     expect(getRimLightParams("uwian").intensity).toBeGreaterThan(getRimLightParams("day").intensity);

@@ -261,11 +261,11 @@ export function WorldRosterDrawer({
           {/* Clean Top Bar (Desktop Heading + Mobile Navigation Header) */}
           <header
             className={cn(
-              "flex shrink-0 items-center justify-between gap-3 border-b border-border",
-              isCompactLandscape ? "px-3 py-1.5" : "px-4 py-3 md:px-6 md:py-4",
+              "flex shrink-0 items-center justify-between gap-2 border-b border-border",
+              isCompactLandscape ? "px-2.5 py-1.5" : "px-4 py-3 md:px-6 md:py-4",
             )}
           >
-            <div className="min-w-0">
+            <div className={cn("min-w-0", isCompactLandscape ? "hidden min-[740px]:block" : "")}>
               <h2
                 className={cn(
                   "truncate font-semibold tracking-[-0.02em] text-foreground",
@@ -287,12 +287,12 @@ export function WorldRosterDrawer({
               </p>
             </div>
 
-            {/* Compact Landscape Inline Tab Switcher */}
+            {/* Compact Landscape Scroll-Safe Inline Tab Switcher */}
             {isCompactLandscape ? (
               <div
                 role="tablist"
                 aria-label="Island hub sections"
-                className="flex items-center gap-1 rounded-lg bg-subtle/80 p-0.5"
+                className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto rounded-lg bg-subtle/80 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               >
                 {MENU_TABS.map(({ id, label, icon: Icon }) => {
                   const selected = activeTab === id;
@@ -304,7 +304,7 @@ export function WorldRosterDrawer({
                       aria-selected={selected}
                       onClick={() => onChangeTab(id)}
                       className={cn(
-                        "inline-flex h-7 items-center gap-1 rounded-md px-2 text-[10.5px] transition-colors",
+                        "inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[10.5px] transition-colors",
                         selected
                           ? "seg-active font-semibold text-foreground"
                           : "font-medium text-muted-foreground hover:text-foreground",
@@ -318,13 +318,14 @@ export function WorldRosterDrawer({
               </div>
             ) : null}
 
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => onChangeTab("prefs")}
                 title="Graphics settings"
                 className={cn(
-                  "inline-flex h-7 items-center gap-1 rounded-full border px-2.5 font-mono text-[10px] font-semibold transition-colors md:hidden",
+                  "inline-flex h-7 items-center gap-1 rounded-full border px-2 font-mono text-[10px] font-semibold transition-colors",
+                  isCompactLandscape ? "" : "md:hidden",
                   renderSettings.quality === "potato"
                     ? "border-amber-500/45 bg-amber-500/12 text-amber-700 dark:text-amber-300"
                     : "border-border bg-canvas text-muted-foreground hover:bg-subtle hover:text-foreground",

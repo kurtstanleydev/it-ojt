@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { OFFICE_FLOOR_Y } from "@/lib/world/layout";
 import { batchDeskFurniture, deskContactShadows } from "@/lib/world/studio/desk-batches";
 import {
@@ -104,8 +105,18 @@ export function buildThreeDesks(
     }
     furniture.add(bridge);
   }
+  for (const ring of highlightRings.values()) live.add(ring);
   batchDeskFurniture(three, furniture, live);
   parent.add(furniture);
+  const deskOpt = {
+    liveRoots: live,
+    liveMaterials: new Set<THREE.Material>([kit.lampShadeMat]),
+    keepRootDynamic: true,
+    disposeReplaced: false,
+  };
+  optimizeStaticSubtree(three, furniture, { ...deskOpt, mergeVertexColors: false });
+  optimizeStaticSubtree(three, balancedDetailGroup, deskOpt);
+  optimizeStaticSubtree(three, highDetailGroup, deskOpt);
 
   function updateDeskStatus(memberId: string, shiftStatus: WorldShiftStatus) {
     const meshes = screenMeshesByMember.get(memberId);

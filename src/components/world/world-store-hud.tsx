@@ -58,7 +58,7 @@ export function WorldStoreHud({
   return (
     <>
       {/* Unified Top-Right Store Status & Live Queue Dock */}
-      <div className="pointer-events-none absolute top-[5.25rem] right-[max(0.625rem,env(safe-area-inset-right))] z-20 flex max-w-[230px] flex-col items-end gap-1.5 sm:top-12 [@media(max-height:540px)]:top-10">
+      <div className="pointer-events-none absolute top-[5.25rem] right-[max(0.625rem,env(safe-area-inset-right))] z-20 flex max-w-[230px] flex-col items-end gap-1.5 sm:top-12 [@media(max-height:540px)]:top-11">
         <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-border/90 bg-surface/96 px-3 py-1 font-mono text-[10.5px] font-semibold text-foreground shadow-[var(--shadow-popover)] tabular-nums">
           <Wallet className="h-3 w-3 text-primary" aria-hidden="true" />
           <span>₱{session.walletBalance.toLocaleString()}</span>
