@@ -30,6 +30,7 @@ import {
 } from "@/lib/world/three-room";
 import type { buildThreeTownShops } from "@/lib/world/three-town-shops";
 import { createWorldVfxSystem } from "@/lib/world/three-vfx";
+import { createMotoMontageCameraOut } from "@/lib/world/vehicles/moto-montage";
 import type { WorldAvatarState } from "@/lib/world/types";
 
 export interface EngineSceneDeps {
@@ -244,6 +245,8 @@ export function createInitialEngineContext(
     basketballCameraShake: 0,
     activeVehicle: null,
     lastVehicleHudMs: 0,
+    motoMontage: null,
+    montageCamScratch: createMotoMontageCameraOut(),
     activeStoreVisual: null,
     storeCarryMesh: null,
     storeCarryKey: "",
@@ -303,6 +306,7 @@ export function createInitialEngineContext(
     frameShowcaseSec: 0,
     lastShadowAnchorX: 0,
     lastShadowAnchorZ: 0,
+    lastShadowBakeMs: 0,
     lastStepCount: 0,
     lastSpatialAudioMs: 0,
     vehicleBumpShake: 0,

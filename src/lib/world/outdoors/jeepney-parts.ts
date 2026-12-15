@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { softBox, turnedProfile } from "@/lib/world/model-geometry";
 
 /** Extrudes a 2D `[x, y]` silhouette along Z centered at `Z = 0` (Jeepney native axes). */
@@ -306,7 +307,7 @@ export function buildJeepneyFrontAndRoof(
   }
 }
 
-/** Builds 4 spinning deep-dish chrome Jeepney wheels (chunky torus tire + turned chrome dish). */
+/** Builds 2 spinning front/rear deep-dish chrome Jeepney axle assemblies (4 wheels -> 4 draws total!). */
 export function buildJeepneyWheels(
   three: typeof THREE,
   bodyPivot: THREE.Group,
@@ -323,17 +324,22 @@ export function buildJeepneyWheels(
     ],
     12,
   );
-  const wheels: THREE.Group[] = [];
-  for (const [wx, wz] of [[-1.44, -0.76], [-1.44, 0.76], [1.18, -0.76], [1.18, 0.76]] as const) {
-    const wPivot = new three.Group();
-    wPivot.position.set(wx, 0.34, wz);
-    const tire = new three.Mesh(tireGeo, tireMat);
-    wPivot.add(tire);
-    const rim = new three.Mesh(dishRimGeo, chromeMat);
-    rim.rotation.x = wz > 0 ? Math.PI / 2 : -Math.PI / 2;
-    wPivot.add(rim);
-    bodyPivot.add(wPivot);
-    wheels.push(wPivot);
+  const axles: THREE.Group[] = [];
+  for (const wx of [-1.44, 1.18] as const) {
+    const axlePivot = new three.Group();
+    axlePivot.position.set(wx, 0.34, 0);
+    for (const wz of [-0.76, 0.76] as const) {
+      const tire = new three.Mesh(tireGeo, tireMat);
+      tire.position.z = wz;
+      axlePivot.add(tire);
+      const rim = new three.Mesh(dishRimGeo, chromeMat);
+      rim.position.z = wz;
+      rim.rotation.x = wz > 0 ? Math.PI / 2 : -Math.PI / 2;
+      axlePivot.add(rim);
+    }
+    optimizeStaticSubtree(three, axlePivot, { keepRootDynamic: true, disposeReplaced: false });
+    bodyPivot.add(axlePivot);
+    axles.push(axlePivot);
   }
-  return wheels;
+  return axles;
 }

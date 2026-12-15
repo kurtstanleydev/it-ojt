@@ -228,11 +228,11 @@ function applyResolvedSkyPalette(
     sunLight.shadow.radius = ctx.activeQuality === "high" ? 2.2 : 1.5;
     sunLight.shadow.bias = -0.00032;
     sunLight.shadow.normalBias = 0.032;
-    sunLight.shadow.camera.left = -44;
-    sunLight.shadow.camera.right = 44;
-    sunLight.shadow.camera.top = 44;
-    sunLight.shadow.camera.bottom = -44;
-    sunLight.shadow.camera.far = 148;
+    sunLight.shadow.camera.left = -52;
+    sunLight.shadow.camera.right = 52;
+    sunLight.shadow.camera.top = 52;
+    sunLight.shadow.camera.bottom = -52;
+    sunLight.shadow.camera.far = 156;
     sunLight.shadow.camera.updateProjectionMatrix();
   }
 
@@ -359,18 +359,25 @@ function alignOutdoorSun(ctx: EngineContext) {
 
 /**
  * Dynamic player-following local shadow frustum (texel-snapped to 4m grid):
- * keeps shadows razor-sharp across the 150m x 100m expanded island while ONLY
- * rebaking the shadow map when the player travels > 12m (0% per-frame cost!).
+ * keeps shadows razor-sharp across the expanded island while ONLY rebaking when
+ * the player travels > 20m (with a 750ms cooldown so high-speed rides never stutter!).
  */
-export function updateDynamicSunShadow(ctx: EngineContext, playerX3d: number, playerZ3d: number) {
+export function updateDynamicSunShadow(
+  ctx: EngineContext,
+  playerX3d: number,
+  playerZ3d: number,
+  nowMs = performance.now(),
+) {
   if (ctx.activeInterior || isLowQuality(ctx.activeQuality)) return;
   const dx = playerX3d - ctx.lastShadowAnchorX;
   const dz = playerZ3d - ctx.lastShadowAnchorZ;
-  if (dx * dx + dz * dz < 144) return;
+  if (dx * dx + dz * dz < 400) return;
+  if (nowMs - ctx.lastShadowBakeMs < 750) return;
   const snapX = Math.round(playerX3d / 4) * 4;
   const snapZ = Math.round(playerZ3d / 4) * 4;
   ctx.lastShadowAnchorX = snapX;
   ctx.lastShadowAnchorZ = snapZ;
+  ctx.lastShadowBakeMs = nowMs;
   alignOutdoorSun(ctx);
   ctx.renderer.shadowMap.needsUpdate = true;
 }

@@ -57,7 +57,7 @@ export function buildInstancedFoliage(
     // Scenic interior campus grove accents (1:1 matched to layout-colliders at 460/2740, y=260!)
     { x: -28.5, z: -21.0, scale: 1.04, fruit: true },
     { x: 28.5, z: -21.0, scale: 1.06, fruit: false },
-    // Outer park grove clusters (West Motorpark & East Coastal Overlook)
+    // Outer park grove clusters (West Sunset Meadow & East Coastal Overlook)
     { x: -74.0, z: -34.0, scale: 1.12, fruit: true },
     { x: 74.0, z: -34.0, scale: 1.14, fruit: false },
     { x: 74.0, z: 42.0, scale: 1.1, fruit: true },

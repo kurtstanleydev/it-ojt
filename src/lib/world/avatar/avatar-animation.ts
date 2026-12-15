@@ -106,19 +106,21 @@ export function updateAvatarPose(
   bodyGroup.position.set(0, 0, 0);
   bodyGroup.rotation.set(posturePitch, 0, 0);
   bodyGroup.scale.set(1, heightScale, 1);
-  torso.scale.set(buildWidth, 1, buildDepth);
-  parts.bodyFeatureGroup.scale.set(buildWidth, 1, buildDepth);
-  hem.scale.set(buildWidth, buildDepth, 1);
-  collar.scale.set(0.55 + buildWidth * 0.45, 0.55 + buildDepth * 0.45, 1);
-  collar.position.set(0, isKuba ? 0.796 : isSlouch ? 0.808 : 0.815, isKuba ? 0.086 * buildDepth : isSlouch ? 0.036 * buildDepth : 0);
-  collar.rotation.x = Math.PI / 2 + (isKuba ? 0.2 : isSlouch ? 0.08 : 0);
-  neck.position.set(0, isKuba ? 0.838 : isSlouch ? 0.846 : 0.85, neckForwardZ);
-  neck.rotation.x = isKuba ? 0.3 : isSlouch ? 0.12 : 0;
-  if (pocketMesh) {
-    pocketMesh.visible =
-      rs.outfitStyle === "sweater" || rs.outfitStyle === "hoodie";
-    pocketMesh.position.z = 0.276 * buildDepth;
-    pocketMesh.scale.set(buildWidth, 1, buildDepth);
+  if (!parts.staticTorsoBatched) {
+    torso.scale.set(buildWidth, 1, buildDepth);
+    parts.bodyFeatureGroup.scale.set(buildWidth, 1, buildDepth);
+    hem.scale.set(buildWidth, buildDepth, 1);
+    collar.scale.set(0.55 + buildWidth * 0.45, 0.55 + buildDepth * 0.45, 1);
+    collar.position.set(0, isKuba ? 0.796 : isSlouch ? 0.808 : 0.815, isKuba ? 0.086 * buildDepth : isSlouch ? 0.036 * buildDepth : 0);
+    collar.rotation.x = Math.PI / 2 + (isKuba ? 0.2 : isSlouch ? 0.08 : 0);
+    neck.position.set(0, isKuba ? 0.838 : isSlouch ? 0.846 : 0.85, neckForwardZ);
+    neck.rotation.x = isKuba ? 0.3 : isSlouch ? 0.12 : 0;
+    if (pocketMesh) {
+      pocketMesh.visible =
+        rs.outfitStyle === "sweater" || rs.outfitStyle === "hoodie";
+      pocketMesh.position.z = 0.276 * buildDepth;
+      pocketMesh.scale.set(buildWidth, 1, buildDepth);
+    }
   }
   if (lanyardStrapMesh) {
     lanyardStrapMesh.scale.set(0.55 + buildWidth * 0.45, 1, buildDepth);

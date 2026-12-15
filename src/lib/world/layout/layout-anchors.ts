@@ -125,7 +125,6 @@ export const JEEPNEY_TERMINAL_POS = { x: 1130, y: 1740 } as const;
 export const BASKETBALL_COURT_POS = { x: 2070, y: 1730 } as const;
 export const BASKETBALL_HOOP_POS = { x: 2070, y: 1592 } as const;
 export const PETRO_STATION_POS = { x: 1600, y: -360 } as const;
-export const DRIFT_ARENA_POS = { x: -1140, y: 1780 } as const;
 export const BIKER_TAMBAYAN_POS = { x: 4340, y: 1780 } as const;
 
 // Wide 2-Lane Outer Coastal Expressway (300px = 7.5m wide, 186m N/S straights for 115-145 KPH!)
@@ -395,7 +394,6 @@ export function getWorldDistrictName(x: number, y: number): string {
   if (Math.abs(x - PETRO_STATION_POS.x) <= 320 && Math.abs(y - PETRO_STATION_POS.y) <= 240) {
     return "Petro-OJT 24/7";
   }
-  if (x >= -1760 && x <= -520 && y >= 1220 && y <= 2340) return "Motorpark Drift";
   if (x >= 3720 && x <= 4960 && y >= 1220 && y <= 2340) return "Biker Tambayan";
   if (y <= -700) return "North Coastal Expwy";
   if (y >= 3480) return "South Baywalk Expwy";

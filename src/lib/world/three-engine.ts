@@ -14,6 +14,7 @@ import { createInitialEngineContext } from "@/lib/world/engine/engine-context";
 import { stepAvatarsAndAmbient } from "@/lib/world/engine/engine-frame-avatars";
 import { stepCamera } from "@/lib/world/engine/engine-frame-camera";
 import { stepSimulation } from "@/lib/world/engine/engine-frame-sim";
+import { stepMotoMontageSim } from "@/lib/world/engine/engine-moto-montage";
 import {
   createWorld3DHandle,
   destroyEngine,
@@ -108,11 +109,11 @@ export function startThreeOfficeEngine(
   sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   sunLight.shadow.radius = 2.4;
   sunLight.shadow.camera.near = 2;
-  sunLight.shadow.camera.far = 148;
-  sunLight.shadow.camera.left = -44;
-  sunLight.shadow.camera.right = 44;
-  sunLight.shadow.camera.top = 44;
-  sunLight.shadow.camera.bottom = -44;
+  sunLight.shadow.camera.far = 156;
+  sunLight.shadow.camera.left = -52;
+  sunLight.shadow.camera.right = 52;
+  sunLight.shadow.camera.top = 52;
+  sunLight.shadow.camera.bottom = -52;
   sunLight.shadow.bias = -0.0012;
   sunLight.shadow.normalBias = 0.02;
   scene.add(sunLight);
@@ -300,8 +301,12 @@ export function startThreeOfficeEngine(
     }
 
     stepSkyAndWeatherLighting(ctx, dt);
-    const isFirstPerson = stepSimulation(ctx, dt, nowMs);
-    stepAvatarsAndAmbient(ctx, dt, nowMs, nowSec, wallNowMs, isFirstPerson);
+    const montageStep = ctx.motoMontage ? stepMotoMontageSim(ctx, dt, nowMs) : null;
+    const simDt = montageStep ? montageStep.simDt : dt;
+    const isFirstPerson = montageStep?.handledAutoCruise
+      ? false
+      : stepSimulation(ctx, simDt, nowMs);
+    stepAvatarsAndAmbient(ctx, simDt, nowMs, nowSec, wallNowMs, isFirstPerson);
     stepCamera(ctx, dt, nowMs, isFirstPerson);
 
     if (!ctx.activeInterior) outdoors.skyDome.position.copy(camera.position);

@@ -173,6 +173,7 @@ export function buildTerrainAtmosphere(
   parent.add(butterflyInst);
 
   let activeCloudBases = cloudBases.length;
+  let cloudSyncAcc = 0;
   function syncClouds() {
     let idx = 0;
     for (let bi = 0; bi < activeCloudBases; bi += 1) {
@@ -257,7 +258,11 @@ export function buildTerrainAtmosphere(
         c.x += c.speed * dt;
         if (c.x > 130) c.x = -130;
       }
-      syncClouds();
+      cloudSyncAcc += dt;
+      if (cloudSyncAcc >= 0.065) {
+        cloudSyncAcc = 0;
+        syncClouds();
+      }
     }
 
     fireflyInst.visible = isNight && !low && !reducedMotion;

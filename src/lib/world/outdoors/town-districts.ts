@@ -31,6 +31,7 @@ import type { WorldGraphicsQuality, WorldZoneId } from "@/lib/world/types";
 export interface TownDistrictsHandles {
   interactables: THREE.Object3D[];
   outerRoadMat: THREE.MeshStandardMaterial;
+  setQuality: (quality: WorldGraphicsQuality) => void;
   applySky: (sky: SkyPalette) => void;
   animate: (
     nowSec: number,
@@ -152,6 +153,7 @@ export function buildTownDistricts(
       ...basketball.interactables,
     ],
     outerRoadMat: outerExpansion.outerRoadMat,
+    setQuality: traffic.setQuality,
     applySky,
     animate,
     appendTrafficLabels: traffic.appendTrafficLabels,

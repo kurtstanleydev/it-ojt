@@ -1,11 +1,8 @@
 import {
-  playMotoHornSfx,
-  playMotoHumpThumpSfx,
-  playMotoStarterSfx,
-  playSignalTickSfx,
-  playTireSkidSfx,
-  stopMotoAudio,
+  playMotoHornSfx, playMotoHumpThumpSfx, playMotoStarterSfx,
+  playSignalTickSfx, playTireSkidSfx, stopMotoAudio,
 } from "@/lib/world/audio/moto-audio-engine";
+import { stopMotoMontage } from "@/lib/world/engine/engine-moto-montage";
 import { cancelWalkTargets, spawnDust } from "@/lib/world/engine/engine-path-trail";
 import { endShowcase } from "@/lib/world/engine/engine-props";
 import { broadcastCurrentMove } from "@/lib/world/engine/engine-remote-avatars";
@@ -154,12 +151,10 @@ export function dismountVehicle(
 ): void {
   const v = ctx.activeVehicle;
   if (!v) return;
+  stopMotoMontage(ctx, false);
   cancelWalkTargets(ctx);
   stopMotoAudio();
-  ctx.virtualThrottle = 0;
-  ctx.virtualBrake = 0;
-  ctx.virtualDrift = 0;
-  ctx.virtualSteer = 0;
+  ctx.virtualThrottle = 0; ctx.virtualBrake = 0; ctx.virtualDrift = 0; ctx.virtualSteer = 0;
 
   if (v.kind === "motorcycle") {
     const bikeX = ctx.selfAvatar.x;
@@ -406,6 +401,13 @@ export function stepActiveVehicleSim(
     selfAvatar.facing = Math.abs(sinY) > Math.abs(cosY) ? (sinY > 0 ? "right" : "left") : cosY > 0 ? "down" : "up";
     broadcastCurrentMove(ctx, false, Math.sin(travelYaw) * worldSpd, Math.cos(travelYaw) * worldSpd);
   } else {
+    const push = resolveRidingMotorcycleCollisions(
+      selfAvatar.x, selfAvatar.y, 0, 0, selfAvatar.yaw, v.bikeId,
+      ctx.hitboxGrid, ctx.outdoors.getRideableBikes(), ctx.outdoors.getRoamingMotoObstacles(),
+      ctx.outdoors.getJeepneyState(), ctx.outdoors.getExtraJeepObstacles(),
+      ctx.townNpcs.getNpcObstacles(), v.model === "tricycle",
+    );
+    if (push.hitVehicle) { selfAvatar.x = push.x; selfAvatar.y = push.y; }
     if (selfAvatar.isMoving) {
       selfAvatar.isMoving = false;
       broadcastCurrentMove(ctx, true);

@@ -62,6 +62,7 @@ export function buildSculptedMotoWheel(
   rimMat: THREE.Material,
   darkAlloyMat: THREE.Material,
   alloyMat: THREE.Material,
+  castTireShadow = true,
 ): THREE.Group {
   const pivot = new three.Group();
   pivot.position.set(0, wheelR, zPos);
@@ -72,7 +73,7 @@ export function buildSculptedMotoWheel(
     tireMat,
   );
   tire.rotation.y = Math.PI / 2;
-  tire.castShadow = true;
+  tire.castShadow = castTireShadow;
   pivot.add(tire);
 
   const rimInnerR = wheelR - tubeR * 1.92;

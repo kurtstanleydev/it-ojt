@@ -137,7 +137,7 @@ export function buildTricycleMesh(
   headlightBeamMesh.rotation.x = -Math.PI / 2;
   headlightBeamMesh.position.set(-0.15, 0.045, 3.2);
   headlightBeamMesh.visible = false;
-  bodyPivot.add(headlightBeamMesh);
+  if (!includeRider) bodyPivot.add(headlightBeamMesh);
 
   // 1. MOTORCYCLE LEFT CHASSIS (Honda TMX / Barako 125 at x = 0; +X = driver left, -X = driver right!)
   const makeSpokedWheel = (offsetX = 0) => {
@@ -416,9 +416,9 @@ export function buildTricycleMesh(
     bodyPivot.add(torso, head, cap, brim);
   }
 
-  const liveMats = new Set<THREE.Material>([
-    headlightMat, taillightMat, leftSignalMat, rightSignalMat, headlightBeamMat,
-  ]);
+  const liveMats = includeRider
+    ? new Set<THREE.Material>([headlightMat, taillightMat])
+    : new Set<THREE.Material>([headlightMat, taillightMat, leftSignalMat, rightSignalMat, headlightBeamMat]);
   const optCfg = {
     liveMaterials: liveMats,
     keepRootDynamic: true,

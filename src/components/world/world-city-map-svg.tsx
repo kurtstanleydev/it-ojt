@@ -5,7 +5,6 @@ import {
   BASKETBALL_COURT_POS,
   BIKER_TAMBAYAN_POS,
   CAMPFIRE_POS,
-  DRIFT_ARENA_POS,
   EXPRESS_LANES,
   JEEPNEY_TERMINAL_POS,
   OFFICE_BOTTOM,
@@ -106,9 +105,6 @@ export function WorldCityMapSvg({
       {/* Outer Expansion Landmarks */}
       <rect x={PETRO_STATION_POS.x - 280} y={PETRO_STATION_POS.y - 160} width="560" height="320" rx="38" className="fill-blue-700/85" />
       <text x={PETRO_STATION_POS.x} y={PETRO_STATION_POS.y + 42} textAnchor="middle" className="fill-amber-300 font-mono text-[145px] font-bold">PETRO</text>
-
-      <rect x={DRIFT_ARENA_POS.x - 420} y={DRIFT_ARENA_POS.y - 340} width="840" height="680" rx="44" className="fill-slate-600/80 stroke-orange-500/80" strokeWidth="30" />
-      <text x={DRIFT_ARENA_POS.x} y={DRIFT_ARENA_POS.y + 52} textAnchor="middle" className="fill-orange-300 font-mono text-[165px] font-bold">DRIFT</text>
 
       <rect x={BIKER_TAMBAYAN_POS.x - 310} y={BIKER_TAMBAYAN_POS.y - 240} width="620" height="480" rx="44" className="fill-emerald-700/78" />
       <text x={BIKER_TAMBAYAN_POS.x} y={BIKER_TAMBAYAN_POS.y + 48} textAnchor="middle" className="fill-amber-200 font-mono text-[130px] font-bold">TAMBAYAN</text>

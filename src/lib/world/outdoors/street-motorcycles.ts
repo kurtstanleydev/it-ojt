@@ -170,7 +170,7 @@ export function buildMotorcycleMesh(
   headlightBeamMesh.rotation.x = -Math.PI / 2;
   headlightBeamMesh.position.set(0, 0.046, info.wheelbaseHalf + 2.85);
   headlightBeamMesh.visible = false;
-  group.add(headlightBeamMesh);
+  if (!includeRider) group.add(headlightBeamMesh);
 
   const isSport = spec.model === "sportsbike";
   const wheelR = info.wheelRadius;
@@ -184,13 +184,13 @@ export function buildMotorcycleMesh(
 
   const frontWheel = buildSculptedMotoWheel(
     three, wb - info.barZ, wheelR, tireTube, true, isSport,
-    tireMat, rimMat, darkAlloyMat, alloyMat,
+    tireMat, rimMat, darkAlloyMat, alloyMat, !includeRider,
   );
   frontForkPivot.add(frontWheel);
 
   const rearWheel = buildSculptedMotoWheel(
     three, -wb, wheelR, tireTube, false, isSport,
-    tireMat, rimMat, darkAlloyMat, alloyMat,
+    tireMat, rimMat, darkAlloyMat, alloyMat, !includeRider,
   );
   bodyPivot.add(rearWheel);
 
@@ -301,12 +301,9 @@ export function buildMotorcycleMesh(
     bodyPivot.add(buildSeatedMotoRider(three, spec, info, isSport, darkMat, anisotropy));
   }
 
-  const liveMats = new Set<THREE.Material>([
-    headlightMat,
-    taillightMat,
-    leftSignalMat,
-    rightSignalMat,
-  ]);
+  const liveMats = includeRider
+    ? new Set<THREE.Material>([headlightMat, taillightMat])
+    : new Set<THREE.Material>([headlightMat, taillightMat, leftSignalMat, rightSignalMat]);
   const bikeOpt = {
     liveMaterials: liveMats,
     keepRootDynamic: true,

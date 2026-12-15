@@ -20,7 +20,6 @@ import {
   BIKER_TAMBAYAN_POS,
   CAMPFIRE_POS,
   CAMPFIRE_SEAT,
-  DRIFT_ARENA_POS,
   EXPRESS_LANES,
   JEEPNEY_TERMINAL_POS,
   OFFICE_BOTTOM,
@@ -231,10 +230,6 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     circleHitbox(PETRO_STATION_POS.x - 172, PETRO_STATION_POS.y + 10, 12),
     circleHitbox(PETRO_STATION_POS.x + 172, PETRO_STATION_POS.y + 10, 12),
     aabbFromCenter(PETRO_STATION_POS.x - 245, PETRO_STATION_POS.y - 125, 36, 22),
-    // West Motorpark Drift Arena (spectator stands & outer corner tire walls framing wide open skidpad)
-    aabbFromCenter(DRIFT_ARENA_POS.x, DRIFT_ARENA_POS.y - 315, 290, 44),
-    aabbFromCenter(DRIFT_ARENA_POS.x, DRIFT_ARENA_POS.y + 315, 290, 44),
-    aabbFromCenter(DRIFT_ARENA_POS.x - 365, DRIFT_ARENA_POS.y, 26, 280),
     // East Biker Tambayan & Moto Cafe Strip (2 shaded gazebos & espresso cart)
     aabbFromCenter(BIKER_TAMBAYAN_POS.x - 125, BIKER_TAMBAYAN_POS.y - 150, 130, 108),
     aabbFromCenter(BIKER_TAMBAYAN_POS.x + 125, BIKER_TAMBAYAN_POS.y - 150, 130, 108),

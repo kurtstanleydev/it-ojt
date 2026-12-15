@@ -2,6 +2,12 @@ import type { EngineContext } from "@/lib/world/engine/engine-types";
 import { GYM_MINIGAME_SPECS } from "@/lib/world/gym-minigames";
 import { BASKETBALL_COURT_POS } from "@/lib/world/layout";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
+import { computeMontageCameraPoseInto } from "@/lib/world/vehicles/moto-montage";
+import { MOTO_DRIVETRAIN_SPECS } from "@/lib/world/vehicles/motorcycle-physics";
+
+const montagePoseScratch = {
+  x3d: 0, y3d: 0, z3d: 0, yaw: 0, lean: 0, speedKph: 0, maxKph: 120, isSport: false,
+};
 
 export function stepCamera(
   ctx: EngineContext,
@@ -32,6 +38,28 @@ export function stepCamera(
   const bPose = !ctx.activeInterior && !fcPose?.active ? ctx.activeBasketballPose : null;
   const boxPose = ctx.activeInterior ? ctx.activeBoxingPose : null;
   const v = !ctx.activeInterior ? ctx.activeVehicle : null;
+  if (ctx.motoMontage && v?.kind === "motorcycle") {
+    montagePoseScratch.x3d = playerWorldX;
+    montagePoseScratch.y3d = v.humpState.elevationY;
+    montagePoseScratch.z3d = playerWorldZ;
+    montagePoseScratch.yaw = selfAvatar.yaw + v.drivetrain.driftAngle * 0.45;
+    montagePoseScratch.lean = v.drivetrain.leanAngle;
+    montagePoseScratch.speedKph = v.drivetrain.speedKph;
+    montagePoseScratch.maxKph = MOTO_DRIVETRAIN_SPECS[v.model].maxKph;
+    montagePoseScratch.isSport = v.model === "sportsbike";
+    const cam = ctx.montageCamScratch;
+    computeMontageCameraPoseInto(cam, ctx.motoMontage, montagePoseScratch, reducedMotion);
+    if (Math.abs(camera.fov - cam.fov) > 0.12 || Math.abs(camera.near - 0.2) > 0.02) {
+      camera.fov += (cam.fov - camera.fov) * Math.min(1, dt * 14);
+      camera.near = 0.2;
+      camera.updateProjectionMatrix();
+    }
+    camera.up.set(cam.upX, cam.upY, cam.upZ);
+    camera.position.set(cam.camX, cam.camY, cam.camZ);
+    desiredTargetScratch.set(cam.lookX, cam.lookY, cam.lookZ);
+    camera.lookAt(desiredTargetScratch);
+    return;
+  }
   const motoFovBoost =
     v?.kind === "motorcycle"
       ? Math.min(11, (Math.abs(v.drivetrain.speedKph) / 145) * 11.5)

@@ -1,15 +1,7 @@
 import type * as THREE from "three";
 import type { LabelAnchorData } from "@/lib/world/label-projector";
-import {
-  JEEPNEY_ROUTE_STOPS,
-  OUTDOOR_WORLD_BOUNDS,
-  sampleSpeedHumpElevation,
-  type JeepneyRouteStop,
-} from "@/lib/world/layout";
-import {
-  buildRideableBikes,
-  type RideableBikeEntry,
-} from "@/lib/world/outdoors/rideable-bikes";
+import { JEEPNEY_ROUTE_STOPS, OUTDOOR_WORLD_BOUNDS, sampleSpeedHumpElevation, type JeepneyRouteStop } from "@/lib/world/layout";
+import { buildRideableBikes, type RideableBikeEntry } from "@/lib/world/outdoors/rideable-bikes";
 import {
   buildLoopSignalStopMarkers, buildRoadLoopPath, EXPRESS_OUTER_CCW_LOOP, EXPRESS_OUTER_CW_LOOP,
   findLoopDistanceForWorldPoint, INNER_DISTRICT_CW_LOOP, OUTER_RING_CCW_LOOP, OUTER_RING_CW_LOOP,
@@ -21,10 +13,7 @@ import {
   triggerStreetConflict, triggerTrafficHornReaction, type TrafficDramaEvent,
 } from "@/lib/world/outdoors/traffic-conflicts";
 import type { DistrictMaterials } from "@/lib/world/outdoors/district-shared";
-import {
-  JEEPNEY_LIVERIES,
-  type VehicleSharedTextureCache,
-} from "@/lib/world/outdoors/jeepney-builder";
+import { JEEPNEY_LIVERIES, type VehicleSharedTextureCache } from "@/lib/world/outdoors/jeepney-builder";
 import {
   applyExtraJeepneysSky, buildExtraRoamingJeepneys, buildRoamingMotoFleet, stepExtraRoamingJeepneys,
   syncExtraJeepneysVisibility, syncRoamingMotoPose, syncRoamingMotoVisibility,
@@ -47,6 +36,7 @@ export {
 
 export interface TrafficHandles {
   interactables: THREE.Object3D[];
+  setQuality: (quality: WorldGraphicsQuality) => void;
   applySky: (sky: SkyPalette) => void;
   animate: (
     nowSec: number,
@@ -247,7 +237,7 @@ export function buildTownTraffic(
     // 1. BAYAN Jeepney
     sampleRoadLoop(loopCcw, jeepDist, sample);
     const yieldForPlayer =
-      !jeepCarryingPlayer && !ignorePlayerYield && Math.hypot(sample.x - playerX3d, sample.z - playerZ3d) < 3.5;
+      !jeepCarryingPlayer && !ignorePlayerYield && Math.hypot(sample.x - playerX3d, sample.z - playerZ3d) < 4.8;
     const holdRed = shouldHoldAtSignalStop(jeepDist, loopCcw.totalLength, stopMarkersByLoop[0]!, nowSec);
 
     const targetCruise = jeepCarryingPlayer ? 8.8 : 5.4;
@@ -287,9 +277,14 @@ export function buildTownTraffic(
     }
     syncJeep(nowSec, safeDt, jeepSpeed, mustStop || jeepSpeed < desiredJeepSpeed - 0.5);
 
-    // 2. Extra Multi-Skin Jeepneys, Lawful/Kamote Riders & TODA Tricycles (hidden on Potato!)
+    // 2. Extra Multi-Skin Jeepneys, Lawful/Kamote Riders & TODA Tricycles (hidden on Potato; fog-distance culled!)
     if (potato) return { arrivedStop, drama };
-    stepExtraRoamingJeepneys(extraJeeps, loops, sample, nowSec, safeDt, low, playerX3d, playerZ3d, ignorePlayerYield, baseTailIntensity);
+    const trafficCullR = quality === "high" ? 108 : low ? 74 : 88;
+    const trafficCullSq = trafficCullR * trafficCullR;
+    stepExtraRoamingJeepneys(
+      extraJeeps, loops, sample, nowSec, safeDt, low, playerX3d, playerZ3d,
+      ignorePlayerYield, baseTailIntensity, stopMarkersByLoop, trafficCullSq,
+    );
     for (let i = 0; i < roamingMotos.length; i += 1) {
       const m = roamingMotos[i]!;
       if (m.highOnly && low) continue;
@@ -331,16 +326,8 @@ export function buildTownTraffic(
             conflictCooldownSec = 18;
             jeepStopTimer = Math.max(jeepStopTimer, 3.6);
             drama = triggerStreetConflict(
-              "jeep-clash",
-              dramaCounter++,
-              nowMs,
-              sample.x,
-              sample.z,
-              m,
-              null,
-              setJeepSpeech,
-              () => playVehicleHornSfx("jeep"),
-              Math.hypot(playerX3d - sample.x, playerZ3d - sample.z) < 24,
+              "jeep-clash", dramaCounter++, nowMs, sample.x, sample.z, m, null,
+              setJeepSpeech, () => playVehicleHornSfx("jeep"), Math.hypot(playerX3d - sample.x, playerZ3d - sample.z) < 24,
             );
           }
         }
@@ -356,16 +343,8 @@ export function buildTownTraffic(
             if (m.isKamote && !other.isKamote && conflictCooldownSec <= 0 && !drama) {
               conflictCooldownSec = 16;
               drama = triggerStreetConflict(
-                "rider-clash",
-                dramaCounter++,
-                nowMs,
-                sample.x,
-                sample.z,
-                m,
-                other,
-                setJeepSpeech,
-                () => playVehicleHornSfx("moto"),
-                Math.hypot(playerX3d - sample.x, playerZ3d - sample.z) < 22,
+                "rider-clash", dramaCounter++, nowMs, sample.x, sample.z, m, other,
+                setJeepSpeech, () => playVehicleHornSfx("moto"), Math.hypot(playerX3d - sample.x, playerZ3d - sample.z) < 22,
               );
             }
             break;
@@ -379,7 +358,10 @@ export function buildTownTraffic(
       if (m.currentSpeed > 0.05) {
         m.distance = (m.distance + safeDt * m.currentSpeed) % lp.totalLength;
       }
-      syncRoamingMotoPose(m, loops, sample, nowSec, safeDt, m.currentSpeed, stopNow, baseTailIntensity);
+      syncRoamingMotoPose(
+        m, loops, sample, nowSec, safeDt, m.currentSpeed, stopNow, baseTailIntensity,
+        trafficCullSq, playerX3d, playerZ3d,
+      );
     }
 
     return { arrivedStop, drama };
@@ -387,25 +369,19 @@ export function buildTownTraffic(
 
   return {
     interactables: bikes.interactables,
+    setQuality(quality) {
+      if (quality === lastQuality) return;
+      lastQuality = quality;
+      syncRoamingMotoVisibility(roamingMotos, quality);
+      syncExtraJeepneysVisibility(extraJeeps, quality);
+    },
     applySky,
     animate,
     appendTrafficLabels(out, nowMs) {
-      appendActiveTrafficLabels(
-        out,
-        nowMs,
-        { speech: jeepSpeech, untilMs: jeepSpeechUntilMs, x3d: jeepX3, z3d: jeepZ3 },
-        roamingMotos,
-      );
+      appendActiveTrafficLabels(out, nowMs, { speech: jeepSpeech, untilMs: jeepSpeechUntilMs, x3d: jeepX3, z3d: jeepZ3 }, roamingMotos);
     },
     reactToPlayerHorn(playerX3d, playerZ3d) {
-      triggerTrafficHornReaction(
-        playerX3d,
-        playerZ3d,
-        roamingMotos,
-        { x3d: jeepX3, z3d: jeepZ3 },
-        dramaCounter++,
-        setJeepSpeech,
-      );
+      triggerTrafficHornReaction(playerX3d, playerZ3d, roamingMotos, { x3d: jeepX3, z3d: jeepZ3 }, dramaCounter++, setJeepSpeech);
     },
     getRideableBikes: bikes.getRideableBikes,
     getRoamingMotoObstacles() {

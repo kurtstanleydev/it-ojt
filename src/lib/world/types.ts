@@ -430,6 +430,22 @@ export interface WorldVehicleHudState {
   jeepLiveryLabel?: string;
 }
 
+export interface WorldMotoMontageState {
+  active: boolean;
+  bikeLabel: string;
+  shotCode: string;
+  shotLabel: string;
+  shotIndex: number;
+  shotCount: number;
+  timeScale: number;
+  cutFlash: number;
+  beatPulse: number;
+  autoCruise: boolean;
+  muted: boolean;
+  speedKph: number;
+  cutSeq: number;
+}
+
 export type WorldActivePanel =
   | { kind: "desk"; memberId: string }
   | { kind: "expedition" }

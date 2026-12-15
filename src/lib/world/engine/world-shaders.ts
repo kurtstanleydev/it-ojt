@@ -187,12 +187,12 @@ varying vec3 vOjtWorldPos;`,
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
-float ojtM1 = sin( vOjtWorldPos.x * 0.072 + cos( vOjtWorldPos.z * 0.061 ) * 1.35 ) * cos( vOjtWorldPos.z * 0.079 - sin( vOjtWorldPos.x * 0.047 ) * 1.15 );
-float ojtM2 = sin( vOjtWorldPos.x * 0.19 - vOjtWorldPos.z * 0.16 ) * 0.5;
+float ojtM1 = sin( vOjtWorldPos.x * 0.072 + vOjtWorldPos.z * 0.053 ) * cos( vOjtWorldPos.z * 0.079 - vOjtWorldPos.x * 0.041 );
+float ojtM2 = sin( vOjtWorldPos.x * 0.18 - vOjtWorldPos.z * 0.15 ) * 0.45;
 float ojtMacro = ojtM1 * 0.65 + ojtM2 * 0.35;
 ${macroTintSnippet}
-float ojtCloudWave = sin( ( vOjtWorldPos.x - uOjtCloudOffset ) * 0.038 + vOjtWorldPos.z * 0.017 ) * cos( vOjtWorldPos.z * 0.032 - ( vOjtWorldPos.x - uOjtCloudOffset ) * 0.013 );
-float ojtCloudMask = smoothstep( 0.22, 0.86, ojtCloudWave );
+float ojtCx = vOjtWorldPos.x - uOjtCloudOffset;
+float ojtCloudMask = smoothstep( 0.22, 0.86, sin( ojtCx * 0.038 + vOjtWorldPos.z * 0.017 ) * cos( vOjtWorldPos.z * 0.032 - ojtCx * 0.013 ) );
 diffuseColor.rgb *= ( 1.0 - ojtCloudMask * ${cloudStr} * ( 1.0 - uOjtWetness ) );
 diffuseColor.rgb *= mix( 1.0, ${wetMin}, uOjtWetness );`,
       );
@@ -202,7 +202,7 @@ diffuseColor.rgb *= mix( 1.0, ${wetMin}, uOjtWetness );`,
         "#include <roughnessmap_fragment>",
         `#include <roughnessmap_fragment>
 if ( uOjtWetness > 0.01 ) {
-  float ojtPuddleNoise = sin( vOjtWorldPos.x * 0.27 + sin( vOjtWorldPos.z * 0.19 ) * 1.4 ) * cos( vOjtWorldPos.z * 0.24 - cos( vOjtWorldPos.x * 0.18 ) * 1.3 );
+  float ojtPuddleNoise = sin( vOjtWorldPos.x * 0.27 + vOjtWorldPos.z * 0.19 ) * cos( vOjtWorldPos.z * 0.24 - vOjtWorldPos.x * 0.18 );
   float ojtPuddle = smoothstep( 0.12, 0.68, ojtPuddleNoise );
   roughnessFactor = clamp( roughnessFactor - ojtPuddle * uOjtWetness * ${puddleBoost}, 0.14, 1.0 );
 }`,

@@ -30,22 +30,17 @@ import { buildDeskSlots, STUDIO_OX, STUDIO_OY, type NearbyInteractable } from "@
 import { playWorldChime } from "@/lib/world/sfx";
 import type {
   GymMinigameId, GymWorkoutLiveState, WorldActivePanel, WorldActivityEntry, WorldAvatarActivity, WorldCameraMode,
-  WorldCorkboardPost, WorldEmoteId, WorldInitialData, WorldMemberSnapshot, WorldShopInteriorInfo,
-  WorldSkyMood, WorldSoundscape, WorldVehicleHudState, WorldZoneId,
+  WorldCorkboardPost, WorldEmoteId, WorldInitialData, WorldMemberSnapshot, WorldMotoMontageState,
+  WorldShopInteriorInfo, WorldSkyMood, WorldSoundscape, WorldVehicleHudState, WorldZoneId,
 } from "@/lib/world/types";
 
 const SKY_ORDER: readonly WorldSkyMood[] = ["live", "dawn", "day", "uwian", "night"];
 const CAMERA_ORDER: readonly WorldCameraMode[] = ["follow", "close", "first-person", "orbit"];
 const SOUND_ORDER: readonly WorldSoundscape[] = ["off", "rain", "campfire", "lofi"];
 
-const WorldOnboardingOverlay = dynamic(
-  () => import("@/components/world/world-onboarding-overlay").then((m) => m.WorldOnboardingOverlay),
-  { ssr: false },
-);
-const WorldVehicleHud = dynamic(
-  () => import("@/components/world/world-vehicle-hud").then((m) => m.WorldVehicleHud),
-  { ssr: false },
-);
+const WorldOnboardingOverlay = dynamic(() => import("@/components/world/world-onboarding-overlay").then((m) => m.WorldOnboardingOverlay), { ssr: false });
+const WorldVehicleHud = dynamic(() => import("@/components/world/world-vehicle-hud").then((m) => m.WorldVehicleHud), { ssr: false });
+const WorldMotoMontageOverlay = dynamic(() => import("@/components/world/world-moto-montage-overlay").then((m) => m.WorldMotoMontageOverlay), { ssr: false });
 
 interface WorldWorkspaceProps {
   initialData: WorldInitialData;
@@ -85,6 +80,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const [activeBoxing, setActiveBoxing] = useState(false);
   const [activeBasketball, setActiveBasketball] = useState(false);
   const [activeVehicle, setActiveVehicle] = useState<WorldVehicleHudState | null>(null);
+  const [motoMontage, setMotoMontage] = useState<WorldMotoMontageState | null>(null);
   const [nearby, setNearby] = useState<NearbyInteractable | null>(null);
   const [isSitting, setIsSitting] = useState(false);
   const [coffeeCups, setCoffeeCups] = useState(3);
@@ -270,6 +266,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
     onFinishSpawn: handleFinishOnboardingSpawn,
   });
 
+  const isMontageActive = Boolean(motoMontage?.active);
   const anyOverlayOpen = onboarding.open || drawerOpen || controlsEditorOpen || activePanel !== null || activeGymMinigame !== null || activeBoxing || activeBasketball || isStoreBusy;
   const isBackgroundOccluded = drawerOpen || onboarding.open || activePanel?.kind === "playroom-uno" || activePanel?.kind === "playroom-ttt";
   const selfActivity: WorldAvatarActivity | null = activeBoxing ? "boxing" : activeGymMinigame ? "workout" : activeBasketball ? "basketball" : activePanel?.kind === "playroom-uno" ? "uno" : activePanel?.kind === "playroom-ttt" ? "ttt" : storeExp.activeModal ? "kiosk" : null;
@@ -345,7 +342,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onStoreStationAction={storeExp.handleStationAction} onInteriorSeatChange={storeExp.handleInteriorSeatChange}
         onBroadcastMove={realtime.broadcastMove} onNearbyChange={setNearby}
         onInteract={actions.handleInteract} onSittingChange={setIsSitting}
-        onVehicleChange={setActiveVehicle} onPlayerPosChange={handlePlayerPosChange}
+        onVehicleChange={setActiveVehicle} onMotoMontageChange={setMotoMontage} onPlayerPosChange={handlePlayerPosChange}
         onToggleFirstPerson={handleToggleFirstPerson} onRegisterHandle={registerHandle}
       />
 
@@ -360,7 +357,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
 
       <WorldStoreOverlay store={storeExp} firstName={currentUser.firstName} graphicsQuality={session.renderSettings.quality} onWalkToStation={handleWalkInterior} onStandUp={handleToggleSit} />
 
-      {!activeBasketball && !activeBoxing ? (
+      {!activeBasketball && !activeBoxing && !isMontageActive ? (
         <WorldFloatingTopHud
           onlineCount={realtime.onlineCount} fpsReadout={session.renderSettings.showFps ? fpsReadout : null}
           skyMood={skyMood} cameraMode={cameraMode} soundscape={soundscape}
@@ -380,8 +377,8 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
       <WorldViewportControls
         nearby={nearby} playerPos={playerPos} isInShop={activeShop !== null}
         drawerOpen={drawerOpen} menuTab={menuTab}
-        hideMobileControls={anyOverlayOpen || activeVehicle?.kind === "motorcycle"}
-        hideMiniMap={anyOverlayOpen}
+        hideMobileControls={anyOverlayOpen || isMontageActive || activeVehicle?.kind === "motorcycle"}
+        hideMiniMap={anyOverlayOpen || isMontageActive}
         activeGymMinigame={activeGymMinigame} activeBoxing={activeBoxing} activeBasketball={activeBasketball}
         members={members} onlineUserIds={realtime.onlineUserIds}
         currentUserId={currentUser.id} currentUserName={currentUser.firstName}
@@ -424,7 +421,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onExitBasketball={handleExitBasketball} onCloseDrawer={closeDrawer}
       />
 
-      {activeVehicle && !activeShop && !anyOverlayOpen ? (
+      {activeVehicle && !activeShop && !anyOverlayOpen && !isMontageActive ? (
         <WorldVehicleHud
           vehicle={activeVehicle} cameraMode={cameraMode} isCompactLandscape={viewport.isCompactLandscape}
           graphicsQuality={session.renderSettings.quality} controlSettings={controls.controlSettings}
@@ -437,11 +434,22 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
           onToggleFeature={() => canvasHandleRef.current?.toggleVehicleFeature()}
           onToggleSignal={(dir) => canvasHandleRef.current?.toggleVehicleSignal(dir)}
           onToggleHighBeam={() => canvasHandleRef.current?.toggleVehicleHighBeam()}
-          onTogglePov={handleToggleFirstPerson} onMotoControl={(patch) => canvasHandleRef.current?.setMotoControl(patch)}
+          onTogglePov={handleToggleFirstPerson} onToggleMontage={() => canvasHandleRef.current?.toggleMotoMontage()}
+          onMotoControl={(patch) => canvasHandleRef.current?.setMotoControl(patch)}
         />
       ) : null}
 
-      {!anyOverlayOpen && !(activeVehicle?.kind === "motorcycle" && (cameraMode === "first-person" || viewport.isCompactLandscape)) ? (
+      {motoMontage?.active ? (
+        <WorldMotoMontageOverlay
+          montage={motoMontage} graphicsQuality={session.renderSettings.quality} isCompactLandscape={viewport.isCompactLandscape}
+          getCanvasElement={() => canvasHandleRef.current?.getCanvasElement() ?? null}
+          onNextCut={() => canvasHandleRef.current?.nextMotoMontageShot()}
+          onToggleMute={() => canvasHandleRef.current?.toggleMotoMontageMute()}
+          onExit={() => canvasHandleRef.current?.stopMotoMontage()}
+        />
+      ) : null}
+
+      {!anyOverlayOpen && !isMontageActive && !(activeVehicle?.kind === "motorcycle" && (cameraMode === "first-person" || viewport.isCompactLandscape)) ? (
         <div className={activeVehicle?.kind === "motorcycle" ? "hidden [@media(hover:hover)_and_(pointer:fine)]:block" : undefined}>
           <WorldFloatingBottomHud
             chatInputRef={chatInputRef} isSitting={isSitting}

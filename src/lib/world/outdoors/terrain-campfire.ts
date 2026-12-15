@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import { CAMPFIRE_POS } from "@/lib/world/layout";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
@@ -124,12 +125,11 @@ export function buildCampfireHangout(
   const splitLogGeo = new three.CylinderGeometry(0.068, 0.09, 0.92, 8);
   for (let l = 0; l < 6; l += 1) {
     const la = (Math.PI * 2 * l) / 6 + 0.18;
-    const log = new three.Mesh(splitLogGeo, [logMat, charMat, logMat]);
+    const log = new three.Mesh(splitLogGeo, logMat);
     log.position.set(Math.cos(la) * 0.24, 0.28, Math.sin(la) * 0.24);
     log.rotation.order = "YXZ";
     log.rotation.y = -la + Math.PI / 2;
     log.rotation.x = 0.72;
-    log.castShadow = true;
     campGroup.add(log);
   }
 
@@ -174,13 +174,13 @@ export function buildCampfireHangout(
   logBench.castShadow = true;
   campGroup.add(logBench);
   for (const sx of [-1.55, 1.55]) {
-    const stump = new three.Mesh(
-      new three.CylinderGeometry(0.28, 0.34, 0.42, 12),
-      [logMat, stumpTopMat, logMat],
-    );
+    const stump = new three.Mesh(new three.CylinderGeometry(0.28, 0.34, 0.42, 12), logMat);
     stump.position.set(sx, 0.21, -0.35);
     stump.castShadow = true;
     campGroup.add(stump);
+    const stumpTop = new three.Mesh(new three.CylinderGeometry(0.26, 0.26, 0.02, 12), stumpTopMat);
+    stumpTop.position.set(sx, 0.425, -0.35);
+    campGroup.add(stumpTop);
   }
 
   const guitar = new three.Group();
@@ -237,6 +237,17 @@ export function buildCampfireHangout(
   parent.add(campPostInst);
   balancedGroup.add(campBulbInst);
   parent.add(campGroup);
+  optimizeStaticSubtree(three, campGroup, {
+    liveRoots: new Set<THREE.Object3D>([
+      clearing,
+      pitRockInst,
+      coalInst,
+      sparkInst,
+      smokeInst,
+      ...flameTongues.map((f) => f.mesh),
+    ]),
+    disposeReplaced: false,
+  });
 
   const campfireLight = new three.PointLight("#FF9E44", 1.8, 16, 1.25);
   campfireLight.position.set(campX, 1.05, campZ);

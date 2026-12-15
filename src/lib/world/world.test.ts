@@ -68,7 +68,6 @@ import {
   buildWorldHitboxGrid,
   CAMPFIRE_POS,
   computeDeskTier,
-  DRIFT_ARENA_POS,
   EXPRESS_LANES,
   findNearestInteractable,
   getGroundElevation,
@@ -1315,10 +1314,9 @@ describe("world Manila sky phases", () => {
       expect(grid.overlapsCircle(lamp.x, lamp.y, 4)).toBe(true);
     }
     expect(grid.overlapsCircle(PETRO_STATION_POS.x, PETRO_STATION_POS.y + 115, 6)).toBe(true); // Petro-OJT kiosk
-    expect(grid.overlapsCircle(DRIFT_ARENA_POS.x, DRIFT_ARENA_POS.y, 18)).toBe(false); // Wide open drift skidpad
+    expect(grid.overlapsCircle(-1140, 1780, 18)).toBe(false); // West Meadow open after Motorpark Drift removal
     expect(grid.overlapsCircle(BIKER_TAMBAYAN_POS.x - 125, BIKER_TAMBAYAN_POS.y - 150, 6)).toBe(true); // Gazebo
     expect(getWorldDistrictName(PETRO_STATION_POS.x, PETRO_STATION_POS.y)).toBe("Petro-OJT 24/7");
-    expect(getWorldDistrictName(DRIFT_ARENA_POS.x, DRIFT_ARENA_POS.y)).toBe("Motorpark Drift");
     expect(getWorldDistrictName(BIKER_TAMBAYAN_POS.x, BIKER_TAMBAYAN_POS.y)).toBe("Biker Tambayan");
 
     for (const waypoints of [EXPRESS_OUTER_CCW_LOOP, EXPRESS_OUTER_CW_LOOP]) {

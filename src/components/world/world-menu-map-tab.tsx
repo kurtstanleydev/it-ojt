@@ -24,13 +24,11 @@ import {
   Timer,
   Trees,
   UtensilsCrossed,
-  Zap,
 } from "lucide-react";
 import { useState } from "react";
 import { WorldCityMapSvg } from "@/components/world/world-city-map-svg";
 import {
   BIKER_TAMBAYAN_POS,
-  DRIFT_ARENA_POS,
   getWorldDistrictName,
   PETRO_STATION_POS,
 } from "@/lib/world/layout";
@@ -86,7 +84,6 @@ const EXPLORE_DESTINATIONS: readonly DestinationSpec[] = [
   { id: "coffee-bar", label: "Office Pantry", subtitle: "OJT Studio", category: "spots", icon: Coffee, tint: "bg-amber-500/12 text-amber-700 dark:text-amber-400", action: { kind: "zone", zoneId: "coffee-bar" } },
   { id: "lounge", label: "Break Lounge", subtitle: "OJT Studio", category: "spots", icon: Armchair, tint: "bg-violet-500/12 text-violet-600 dark:text-violet-400", action: { kind: "zone", zoneId: "lounge" } },
   { id: "petro", label: "Petro-OJT 24/7", subtitle: "North Expressway", category: "spots", icon: Fuel, tint: "bg-blue-500/12 text-blue-600 dark:text-blue-400", action: { kind: "point", x: PETRO_STATION_POS.x, y: PETRO_STATION_POS.y - 45 } },
-  { id: "drift", label: "Motorpark Drift", subtitle: "West Expressway", category: "spots", icon: Zap, tint: "bg-orange-500/12 text-orange-600 dark:text-orange-400", action: { kind: "point", x: DRIFT_ARENA_POS.x, y: DRIFT_ARENA_POS.y } },
   { id: "tambayan", label: "Biker Tambayan", subtitle: "East Marina", category: "spots", icon: Trees, tint: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400", action: { kind: "point", x: BIKER_TAMBAYAN_POS.x, y: BIKER_TAMBAYAN_POS.y } },
 ];
 

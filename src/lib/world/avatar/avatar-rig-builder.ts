@@ -43,22 +43,23 @@ export function buildAvatarRigParts(
 
   const shirtMat = new three.MeshStandardMaterial({
     color: resolvedStyle.shirtColor,
-    roughness: 0.76,
-    metalness: 0.04,
+    roughness: 0.78,
+    metalness: 0,
   });
   const skinMat = new three.MeshStandardMaterial({
     color: resolvedStyle.skinColor,
-    roughness: 0.68,
-    metalness: 0.02,
+    roughness: 0.78,
+    metalness: 0,
   });
   const pantsMat = new three.MeshStandardMaterial({
     color: resolvedStyle.pantsColor,
-    roughness: 0.8,
-    metalness: 0.03,
+    roughness: 0.78,
+    metalness: 0,
   });
   const shoeMat = new three.MeshStandardMaterial({
     color: resolvedStyle.shoeColor,
-    roughness: 0.55,
+    roughness: 0.78,
+    metalness: 0,
   });
   const ownedMats: THREE.Material[] = [shirtMat, skinMat, pantsMat, shoeMat, contactShadowMat];
   const ownedGeos: THREE.BufferGeometry[] = [];
@@ -436,57 +437,44 @@ export function buildAvatarRigParts(
     headLiveRoots.add(accessoryGroup);
   }
   optimizeStaticSubtree(three, headGroup, { ...rigOpt, liveRoots: headLiveRoots });
+  let staticTorsoBatched = false;
+  if (opts?.staticStyle) {
+    const bw = resolvedStyle.bodyBuild === "slim" ? 0.78 : resolvedStyle.bodyBuild === "athletic" ? 1.1 : resolvedStyle.bodyBuild === "buff" ? 1.24 : resolvedStyle.bodyBuild === "chubby" ? 1.36 : 1;
+    const bd = resolvedStyle.bodyBuild === "slim" ? 0.82 : resolvedStyle.bodyBuild === "buff" ? 1.14 : resolvedStyle.bodyBuild === "chubby" ? 1.32 : 1;
+    const isKuba = resolvedStyle.posture === "hunchback";
+    const isSlouch = resolvedStyle.posture === "slouch";
+    torso.scale.set(bw, 1, bd);
+    bodyFeatureGroup.scale.set(bw, 1, bd);
+    hem.scale.set(bw, bd, 1);
+    collar.scale.set(0.55 + bw * 0.45, 0.55 + bd * 0.45, 1);
+    collar.position.set(0, isKuba ? 0.796 : isSlouch ? 0.808 : 0.815, isKuba ? 0.086 * bd : isSlouch ? 0.036 * bd : 0);
+    collar.rotation.x = Math.PI / 2 + (isKuba ? 0.2 : isSlouch ? 0.08 : 0);
+    neck.position.set(0, isKuba ? 0.838 : isSlouch ? 0.846 : 0.85, (isKuba ? 0.105 : isSlouch ? 0.044 : 0) * bd);
+    neck.rotation.x = isKuba ? 0.3 : isSlouch ? 0.12 : 0;
+    if (pocketMesh) {
+      pocketMesh.visible = resolvedStyle.outfitStyle === "sweater" || resolvedStyle.outfitStyle === "hoodie";
+      pocketMesh.position.z = 0.276 * bd;
+    }
+    const bodyLive = new Set<THREE.Object3D>([
+      showcaseMount, leftLegPivot, rightLegPivot, leftArmPivot, rightArmPivot, headGroup,
+      ...(packGroupRef ? [packGroupRef] : []),
+      ...(lanyardCardGroup ? [lanyardCardGroup] : []),
+    ]);
+    optimizeStaticSubtree(three, bodyGroup, { ...rigOpt, liveRoots: bodyLive });
+    staticTorsoBatched = true;
+  }
 
   return {
-    root,
-    bodyGroup,
-    showcaseMount,
-    leftHandMount,
-    rightHandMount,
-    contactShadow,
-    contactShadowMat,
-    kit,
-    torso,
-    neck,
-    hem,
-    collar,
-    pocketMesh,
-    lanyardStrapMesh,
-    leftLegPivot,
-    rightLegPivot,
-    leftArmPivot,
-    rightArmPivot,
-    leftSleeveMesh,
-    rightSleeveMesh,
-    leftArmCuffMesh,
-    rightArmCuffMesh,
-    headGroup,
-    head,
-    accessoryGroup,
-    bodyFeatureGroup,
-    wheelchairMount,
-    wheelchair,
-    resolvedStyle,
-    eyesGroup,
-    eyeCatchlights,
-    leftBrow,
-    rightBrow,
-    smile,
-    openMouth,
-    focusMouth,
-    emoteCoffeeCup,
-    focusHalo,
-    zoneEyeGroup,
-    zoneAuraGroup,
-    zoneFxMat,
-    zoneAuraMat,
-    packGroupRef,
-    lanyardCardGroup,
-    shirtMat,
-    skinMat,
-    pantsMat,
-    shoeMat,
-    ownedMats,
-    ownedGeos,
+    root, bodyGroup, showcaseMount, leftHandMount, rightHandMount,
+    contactShadow, contactShadowMat, kit, torso, neck, hem, collar,
+    pocketMesh, lanyardStrapMesh, leftLegPivot, rightLegPivot,
+    leftArmPivot, rightArmPivot, leftSleeveMesh, rightSleeveMesh,
+    leftArmCuffMesh, rightArmCuffMesh, headGroup, head,
+    accessoryGroup, bodyFeatureGroup, wheelchairMount, wheelchair,
+    resolvedStyle, eyesGroup, eyeCatchlights, leftBrow, rightBrow,
+    smile, openMouth, focusMouth, emoteCoffeeCup, focusHalo,
+    zoneEyeGroup, zoneAuraGroup, zoneFxMat, zoneAuraMat,
+    packGroupRef, lanyardCardGroup, staticTorsoBatched,
+    shirtMat, skinMat, pantsMat, shoeMat, ownedMats, ownedGeos,
   };
 }

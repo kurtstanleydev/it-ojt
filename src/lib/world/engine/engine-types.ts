@@ -43,6 +43,10 @@ import type { BuiltShowcaseProp } from "@/lib/world/three-showcase-props";
 import type { buildThreeTownShops } from "@/lib/world/three-town-shops";
 import type { createWorldVfxSystem } from "@/lib/world/three-vfx";
 import type {
+  MotoMontageCameraOut,
+  MotoMontageRuntimeState,
+} from "@/lib/world/vehicles/moto-montage";
+import type {
   MotoDriveMode,
   MotorcycleDrivetrainState,
   MotoTurnSignal,
@@ -61,6 +65,7 @@ import type {
   WorldEmoteId,
   WorldGraphicsQuality,
   WorldMemberSnapshot,
+  WorldMotoMontageState,
   WorldRenderSettings,
   WorldShopInteriorInfo,
   WorldShopZoneId,
@@ -115,6 +120,11 @@ export interface World3DHandle {
   toggleVehicleFeature: () => void;
   toggleVehicleSignal: (dir: Exclude<MotoTurnSignal, "off">) => void;
   toggleVehicleHighBeam: () => void;
+  toggleMotoMontage: () => void;
+  nextMotoMontageShot: () => void;
+  toggleMotoMontageMute: () => void;
+  stopMotoMontage: () => void;
+  getCanvasElement: () => HTMLCanvasElement | null;
   spawnCoffeeSteamBurst: () => void;
   triggerPondSplash: () => void;
   triggerNearbyInteract: () => void;
@@ -158,6 +168,7 @@ export interface World3DEngineState {
   onInteract: (target: NearbyInteractable) => void;
   onSittingChange: (sitting: boolean) => void;
   onVehicleChange?: (vehicle: WorldVehicleHudState | null) => void;
+  onMotoMontageChange?: (montage: WorldMotoMontageState | null) => void;
   onPlayerPosChange?: (pos: { x: number; y: number }) => void;
   onToggleFirstPerson?: () => void;
 }
@@ -338,6 +349,8 @@ export interface EngineContext {
 
   activeVehicle: ActiveVehicleState | null;
   lastVehicleHudMs: number;
+  motoMontage: MotoMontageRuntimeState | null;
+  readonly montageCamScratch: MotoMontageCameraOut;
 
   activeStoreVisual: StoreLiveVisualState | null;
   storeCarryMesh: THREE.Group | null;
@@ -409,6 +422,7 @@ export interface EngineContext {
   frameShowcaseSec: number;
   lastShadowAnchorX: number;
   lastShadowAnchorZ: number;
+  lastShadowBakeMs: number;
   lastStepCount: number;
   lastSpatialAudioMs: number;
   vehicleBumpShake: number;

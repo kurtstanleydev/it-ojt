@@ -16,7 +16,7 @@ import {
   type ThreeAvatarRig,
 } from "@/lib/world/three-avatar";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
-import type { ResolvedSkyPhase, WorldEmoteId } from "@/lib/world/types";
+import type { ResolvedSkyPhase, WorldEmoteId, WorldGraphicsQuality } from "@/lib/world/types";
 
 interface LiveTownNpc {
   readonly spec: TownNpcSpec;
@@ -54,6 +54,7 @@ export interface TownNpcsHandles {
     drama: TrafficDramaEvent | null,
     playerX3d?: number,
     playerZ3d?: number,
+    quality?: WorldGraphicsQuality,
   ) => void;
   appendLabels: (
     out: LabelAnchorData[],
@@ -200,8 +201,11 @@ export function buildTownNpcs(
     drama: TrafficDramaEvent | null,
     playerX3d?: number,
     playerZ3d?: number,
+    quality: WorldGraphicsQuality = "balanced",
   ) {
     if (drama) handleDramaReaction(drama, wallNowMs);
+    const cullR = quality === "high" ? 78 : quality === "balanced" ? 64 : 50;
+    const cullSq = cullR * cullR;
 
     // 1. Scheduled multi-turn NPC-to-NPC neighborhood conversations
     nextConvoSec -= dt;
@@ -283,14 +287,17 @@ export function buildTownNpcs(
 
       const x3 = to3dX(n.wx);
       const z3 = to3dZ(n.wy);
+      const distSq =
+        playerX3d !== undefined && playerZ3d !== undefined
+          ? (x3 - playerX3d) * (x3 - playerX3d) + (z3 - playerZ3d) * (z3 - playerZ3d)
+          : 0;
+      const visible = distSq <= cullSq;
+      n.rig.root.visible = visible;
+      if (!visible) continue;
       n.rig.root.position.set(x3, 0, z3);
       n.rig.root.rotation.y = n.yaw;
       n.proxy.position.set(x3, 0.9, z3);
-      const farFromPlayer =
-        playerX3d !== undefined &&
-        playerZ3d !== undefined &&
-        (x3 - playerX3d) * (x3 - playerX3d) + (z3 - playerZ3d) * (z3 - playerZ3d) > 52 * 52;
-      if (farFromPlayer) {
+      if (distSq > 40 * 40) {
         n.poseCooldownSec -= dt;
         if (n.poseCooldownSec > 0) continue;
         n.poseCooldownSec = 0.16;

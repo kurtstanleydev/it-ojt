@@ -35,17 +35,15 @@ import {
   unseatOutdoorPlayer,
 } from "@/lib/world/engine/engine-stations";
 import {
-  boardJeepney,
-  cycleActiveJeepneyLivery,
-  dismountVehicle,
-  honkActiveVehicle,
-  mountMotorcycle,
-  setActiveMotorcycleDriveMode,
-  setJeepneyDestination,
-  shiftActiveMotorcycleGear,
-  toggleActiveMotorcycleFeature,
-  toggleActiveMotorcycleHighBeam,
-  toggleActiveMotorcycleShiftAssist,
+  nextMotoMontageShot,
+  stopMotoMontage,
+  toggleMotoMontage,
+  toggleMotoMontageMute,
+} from "@/lib/world/engine/engine-moto-montage";
+import {
+  boardJeepney, cycleActiveJeepneyLivery, dismountVehicle, honkActiveVehicle, mountMotorcycle,
+  setActiveMotorcycleDriveMode, setJeepneyDestination, shiftActiveMotorcycleGear,
+  toggleActiveMotorcycleFeature, toggleActiveMotorcycleHighBeam, toggleActiveMotorcycleShiftAssist,
   toggleActiveMotorcycleSignal,
 } from "@/lib/world/engine/engine-vehicles";
 import type {
@@ -329,6 +327,11 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
     toggleVehicleFeature() { toggleActiveMotorcycleFeature(ctx); },
     toggleVehicleSignal(dir) { toggleActiveMotorcycleSignal(ctx, dir); },
     toggleVehicleHighBeam() { toggleActiveMotorcycleHighBeam(ctx); },
+    toggleMotoMontage() { toggleMotoMontage(ctx); },
+    nextMotoMontageShot() { nextMotoMontageShot(ctx); },
+    toggleMotoMontageMute() { toggleMotoMontageMute(ctx); },
+    stopMotoMontage() { stopMotoMontage(ctx, true); },
+    getCanvasElement() { return ctx.isDestroyed ? null : ctx.renderer.domElement; },
     spawnCoffeeSteamBurst() { ctx.room.spawnSteam(8); },
     triggerPondSplash() { ctx.outdoors.triggerPondSplash(); },
     triggerNearbyInteract() { triggerNearbyInteract(ctx); },
@@ -467,6 +470,7 @@ export function destroyEngine(
   ctx.envCache.dispose();
   ctx.vfx.dispose();
   ctx.townNpcs.dispose();
+  stopMotoMontage(ctx, false);
   stopMotoAudio();
   for (const rig of ctx.avatarRigs.values()) rig.dispose();
   ctx.avatarRigs.clear();

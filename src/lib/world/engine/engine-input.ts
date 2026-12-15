@@ -417,6 +417,7 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
         return;
       }
       if (key === "n") {
+        if (ctx.motoMontage) return;
         e.preventDefault();
         setActiveMotorcycleDriveMode(ctx, ctx.activeVehicle.drivetrain.driveMode === "N" ? "D" : "N");
         return;

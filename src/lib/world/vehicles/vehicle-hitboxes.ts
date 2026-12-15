@@ -11,6 +11,9 @@ export const TRICYCLE_SIDECAR_HALF_LEN = 26;
 export const TRICYCLE_SIDECAR_RADIUS = 18;
 export const JEEP_CAPSULE_HALF_LEN = 54;
 export const JEEP_CAPSULE_RADIUS = 33;
+export const JEEP_OBB_HALF_WIDTH = 35; // 0.875m half-width (body 0.79m + mirrors/arches)
+export const JEEP_OBB_BACK_LEN = 86; // 2.15m rear bumper + rear step plate
+export const JEEP_OBB_FRONT_LEN = 94; // 2.35m front hood + bullbar
 export const NPC_COLLISION_RADIUS = 13;
 
 interface LocalProbe {
@@ -146,6 +149,60 @@ export function pushCircleOutOfVehicleCapsule(
 }
 
 /**
+ * Exact Oriented Bounding Box (OBB) collision solver for boxy Philippine Jeepneys:
+ * transforms circle center into local frame (forward = `(sinY, cosY)`, left = `(cosY, -sinY)`),
+ * clamps against `[-halfW, +halfW] x [-backLen, +frontLen]`, and ejects cleanly along the shortest axis.
+ */
+export function pushCircleOutOfOrientedBox(
+  pos: { x: number; y: number },
+  r: number,
+  vx: number,
+  vy: number,
+  vYaw: number,
+  halfW: number,
+  backLen: number,
+  frontLen: number,
+): boolean {
+  const relX = pos.x - vx;
+  const relY = pos.y - vy;
+  const maxReach = Math.hypot(halfW, Math.max(backLen, frontLen)) + r;
+  if (relX * relX + relY * relY >= maxReach * maxReach) return false;
+  const sinY = Math.sin(vYaw);
+  const cosY = Math.cos(vYaw);
+  const localZ = relX * sinY + relY * cosY;
+  const localX = relX * cosY - relY * sinY;
+  const clampedX = Math.max(-halfW, Math.min(halfW, localX));
+  const clampedZ = Math.max(-backLen, Math.min(frontLen, localZ));
+  const dx = localX - clampedX;
+  const dz = localZ - clampedZ;
+  const dSq = dx * dx + dz * dz;
+  if (dSq >= r * r) return false;
+
+  let pushLx = 0;
+  let pushLz = 0;
+  if (dSq < 1e-6) {
+    // Center is inside the Jeepney body -> eject out the nearest side/end face
+    const toPosX = halfW - localX;
+    const toNegX = localX + halfW;
+    const toFront = frontLen - localZ;
+    const toBack = localZ + backLen;
+    const minPen = Math.min(toPosX, toNegX, toFront, toBack);
+    if (minPen === toPosX) pushLx = toPosX + r;
+    else if (minPen === toNegX) pushLx = -(toNegX + r);
+    else if (minPen === toFront) pushLz = toFront + r;
+    else pushLz = -(toBack + r);
+  } else {
+    const d = Math.sqrt(dSq);
+    const push = r - d;
+    pushLx = (dx / d) * push;
+    pushLz = (dz / d) * push;
+  }
+  pos.x += pushLx * cosY + pushLz * sinY;
+  pos.y += -pushLx * sinY + pushLz * cosY;
+  return true;
+}
+
+/**
  * Resolves solid collisions between a walking/standing avatar and ALL live vehicles
  * (unclaimed parked bikes/tricycles, roaming AI bikes/tricycles, BAYAN + extra roaming Jeepneys)
  * plus moving Town NPCs.
@@ -175,8 +232,8 @@ export function resolveWalkingVehicleCollisions(
 
   if (
     !jeep.carryingPlayer &&
-    pushCircleOutOfVehicleCapsule(
-      pos, avatarRadius, jeep.wx, jeep.wy, jeep.yaw, JEEP_CAPSULE_HALF_LEN, JEEP_CAPSULE_RADIUS,
+    pushCircleOutOfOrientedBox(
+      pos, avatarRadius, jeep.wx, jeep.wy, jeep.yaw, JEEP_OBB_HALF_WIDTH, JEEP_OBB_BACK_LEN, JEEP_OBB_FRONT_LEN,
     )
   ) {
     bumped = true;
@@ -185,8 +242,8 @@ export function resolveWalkingVehicleCollisions(
   for (let i = 0; i < extraJeeps.length; i += 1) {
     const ej = extraJeeps[i]!;
     if (
-      pushCircleOutOfVehicleCapsule(
-        pos, avatarRadius, ej.wx, ej.wy, ej.yaw, JEEP_CAPSULE_HALF_LEN, JEEP_CAPSULE_RADIUS,
+      pushCircleOutOfOrientedBox(
+        pos, avatarRadius, ej.wx, ej.wy, ej.yaw, JEEP_OBB_HALF_WIDTH, JEEP_OBB_BACK_LEN, JEEP_OBB_FRONT_LEN,
       )
     ) {
       bumped = true;
@@ -285,8 +342,8 @@ export function resolveRidingMotorcycleCollisions(
 
       if (
         !jeep.carryingPlayer &&
-        pushCircleOutOfVehicleCapsule(
-          probe, pr.radius, jeep.wx, jeep.wy, jeep.yaw, JEEP_CAPSULE_HALF_LEN, JEEP_CAPSULE_RADIUS,
+        pushCircleOutOfOrientedBox(
+          probe, pr.radius, jeep.wx, jeep.wy, jeep.yaw, JEEP_OBB_HALF_WIDTH, JEEP_OBB_BACK_LEN, JEEP_OBB_FRONT_LEN,
         )
       ) {
         hitVehicle = true;
@@ -295,8 +352,8 @@ export function resolveRidingMotorcycleCollisions(
       for (let i = 0; i < extraJeeps.length; i += 1) {
         const ej = extraJeeps[i]!;
         if (
-          pushCircleOutOfVehicleCapsule(
-            probe, pr.radius, ej.wx, ej.wy, ej.yaw, JEEP_CAPSULE_HALF_LEN, JEEP_CAPSULE_RADIUS,
+          pushCircleOutOfOrientedBox(
+            probe, pr.radius, ej.wx, ej.wy, ej.yaw, JEEP_OBB_HALF_WIDTH, JEEP_OBB_BACK_LEN, JEEP_OBB_FRONT_LEN,
           )
         ) {
           hitVehicle = true;

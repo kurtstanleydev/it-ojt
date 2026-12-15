@@ -134,6 +134,7 @@ export function buildThreeIslandOutdoors(
     const low = isLowQuality(quality);
     balancedGroup.visible = !low;
     highGroup.visible = quality === "high";
+    districts.setQuality(quality);
     foliage.setQuality(quality);
     village.setQuality(quality);
     contactAo.setQuality(quality);

@@ -344,11 +344,14 @@ export function stepSimulation(
       const movedStatic = resolveAvatarMovement(
         selfAvatar.x, selfAvatar.y, (vx / mag) * speed * dt, (vy / mag) * speed * dt, ctx.hitboxGrid,
       );
-      const moved = resolveWalkingVehicleCollisions(
+      const movedVeh = resolveWalkingVehicleCollisions(
         movedStatic.x, movedStatic.y, AVATAR_RADIUS,
         ctx.outdoors.getRideableBikes(), ctx.outdoors.getRoamingMotoObstacles(),
         ctx.outdoors.getJeepneyState(), ctx.outdoors.getExtraJeepObstacles(), ctx.townNpcs.getNpcObstacles(),
       );
+      const moved = movedVeh.bumped
+        ? resolveAvatarMovement(movedVeh.x, movedVeh.y, 0, 0, ctx.hitboxGrid)
+        : movedVeh;
       const movedDist = Math.hypot(moved.x - selfAvatar.x, moved.y - selfAvatar.y);
       selfAvatar.x = moved.x;
       selfAvatar.y = moved.y;

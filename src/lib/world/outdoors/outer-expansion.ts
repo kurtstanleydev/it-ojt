@@ -2,7 +2,7 @@ import type * as THREE from "three";
 import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { attachGroundMacroShader, type WorldShaderUniforms } from "@/lib/world/engine/world-shaders";
 import {
-  BIKER_TAMBAYAN_POS, DRIFT_ARENA_POS, EXPRESS_LANES,
+  BIKER_TAMBAYAN_POS, EXPRESS_LANES,
   OUTER_LAMP_COORDS, PETRO_STATION_POS, ROAD_LANES,
 } from "@/lib/world/layout";
 import { createMiniSignTexture, type DistrictMaterials } from "@/lib/world/outdoors/district-shared";
@@ -60,7 +60,7 @@ function buildMergedAsphaltGeo(
 
 /**
  * Builds the 3.4x expanded Coastal Expressway loop, Petro-OJT 24/7 Gas Station,
- * West Motorpark Drift Arena, East Biker Tambayan strip, instanced highway guardrails &
+ * East Biker Tambayan strip, instanced highway guardrails &
  * lamps, and spatial distance-LOD chunks for sustained 60-120 FPS performance.
  */
 export function buildOuterExpansionDistrict(
@@ -70,7 +70,7 @@ export function buildOuterExpansionDistrict(
   const chunks: SpatialLodChunk[] = [];
   const ex = EXPRESS_LANES;
 
-  // 1. Merged 1-Draw-Call Outer Coastal Expressway, 7 Feeder Connectors, Drift Pad & Petro Apron!
+  // 1. Merged 1-Draw-Call Outer Coastal Expressway, 7 Feeder Connectors & Petro/Tambayan Aprons!
   const outerRoadRects = [
     // North & South 130m Coastal Expressways
     { x1: ex.westLeft, z1: ex.northTop, x2: ex.eastRight, z2: ex.northBottom },
@@ -89,8 +89,6 @@ export function buildOuterExpansionDistrict(
     { x1: ex.southBridgeLeft, z1: ROAD_LANES.southRingBottom, x2: ex.southBridgeRight, z2: ex.southTop },
     // Petro-OJT 24/7 Fuel Station Drive-Through Apron
     { x1: PETRO_STATION_POS.x - 280, z1: ex.northBottom, x2: PETRO_STATION_POS.x + 280, z2: PETRO_STATION_POS.y + 115 },
-    // West Motorpark Drift Arena Open Asphalt Skidpad (840 x 680 unobstructed drift zone!)
-    { x1: DRIFT_ARENA_POS.x - 420, z1: DRIFT_ARENA_POS.y - 340, x2: DRIFT_ARENA_POS.x + 420, z2: DRIFT_ARENA_POS.y + 340 },
     // East Biker Tambayan Asphalt Parking Apron
     { x1: BIKER_TAMBAYAN_POS.x - 310, z1: BIKER_TAMBAYAN_POS.y - 125, x2: BIKER_TAMBAYAN_POS.x + 310, z2: BIKER_TAMBAYAN_POS.y + 155 },
   ];
@@ -110,15 +108,9 @@ export function buildOuterExpansionDistrict(
   roadMesh.userData.isFloor = true;
   parent.add(roadMesh);
 
-  // 2. Instanced Double-Yellow Centerlines & White Drift Apex Markings (2 draw calls total!)
+  // 2. Instanced Double-Yellow Centerlines (1 draw call total!)
   const yellowMat = new three.MeshLambertMaterial({
     color: "#FACC15",
-    polygonOffset: true,
-    polygonOffsetFactor: -4,
-    polygonOffsetUnits: -4,
-  });
-  const whitePaintMat = new three.MeshLambertMaterial({
-    color: "#F8FAFC",
     polygonOffset: true,
     polygonOffsetFactor: -4,
     polygonOffsetUnits: -4,
@@ -305,60 +297,7 @@ export function buildOuterExpansionDistrict(
   parent.add(petroGroup);
   chunks.push({ group: petroGroup, cx: px3, cz: pz3, radiusSq: 155 * 155, minQuality: "eco" });
 
-  // 6. CHUNK B: West Motorpark Drift Arena (painted figure-8 drift rings, stands, tire walls & cones)
-  const driftGroup = new three.Group();
-  const dx3 = to3dX(DRIFT_ARENA_POS.x);
-  const dz3 = to3dZ(DRIFT_ARENA_POS.y);
-  for (const rOff of [-3.6, 3.6]) {
-    const apexRing = new three.Mesh(new three.RingGeometry(2.3, 2.55, 28), whitePaintMat);
-    apexRing.rotation.x = -Math.PI / 2;
-    apexRing.position.set(dx3 + rOff, 0.04, dz3);
-    driftGroup.add(apexRing);
-  }
-  const standMat = new three.MeshLambertMaterial({ color: "#334155" });
-  for (const syOff of [-315, 315]) {
-    const stand = new three.Mesh(new three.BoxGeometry(7.2, 1.35, 1.05), standMat);
-    stand.position.set(dx3, 0.68, to3dZ(DRIFT_ARENA_POS.y + syOff));
-    stand.castShadow = true;
-    driftGroup.add(stand);
-  }
-  const tireWall = new three.Mesh(new three.BoxGeometry(0.62, 0.72, 6.8), mats.tireMat);
-  tireWall.position.set(to3dX(DRIFT_ARENA_POS.x - 365), 0.36, dz3);
-  driftGroup.add(tireWall);
-  const driftSign = makeFrontSignBox(
-    three,
-    4.6,
-    0.66,
-    0.1,
-    createMiniSignTexture(three, "OJT MOTORPARK DRIFT", "HOLD SPACE + STEER TO SLIDE", "#0F172A", "#F97316", anisotropy),
-    mats.darkIronMat,
-    0.42,
-  );
-  driftSign.position.set(dx3, 2.3, to3dZ(DRIFT_ARENA_POS.y - 315));
-  driftGroup.add(driftSign);
-  // Instanced bright orange drift cones (1 draw call!)
-  const coneSpots: ReadonlyArray<[number, number]> = [
-    [-3.6, 0], [3.6, 0], [-6.8, -4.4], [6.8, -4.4], [-6.8, 4.4], [6.8, 4.4], [0, -4.8], [0, 4.8],
-  ];
-  const coneInst = new three.InstancedMesh(
-    new three.ConeGeometry(0.18, 0.48, 7),
-    new three.MeshLambertMaterial({ color: "#F97316" }),
-    coneSpots.length,
-  );
-  coneSpots.forEach(([ox, oz], idx) => {
-    dummy.position.set(dx3 + ox, 0.24, dz3 + oz);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.setScalar(1);
-    dummy.updateMatrix();
-    coneInst.setMatrixAt(idx, dummy.matrix);
-  });
-  coneInst.instanceMatrix.needsUpdate = true;
-  coneInst.frustumCulled = false;
-  driftGroup.add(coneInst);
-  parent.add(driftGroup);
-  chunks.push({ group: driftGroup, cx: dx3, cz: dz3, radiusSq: 150 * 150, minQuality: "eco" });
-
-  // 7. CHUNK C: East Biker Tambayan & Moto Cafe Strip
+  // 6. CHUNK B: East Biker Tambayan & Moto Cafe Strip
   const tambayanGroup = new three.Group();
   const tx3 = to3dX(BIKER_TAMBAYAN_POS.x);
   const tz3 = to3dZ(BIKER_TAMBAYAN_POS.y);
@@ -428,7 +367,7 @@ export function buildOuterExpansionDistrict(
   for (const [gx, gy, title, sub] of [
     [220, ex.northCenter, "NORTH COASTAL EXPWY", "120 KPH · PETRO-OJT AHEAD"],
     [2980, ex.northCenter, "OJT EXPRESSWAY", "EAST MARINA · BIKER TAMBAYAN"],
-    [420, ex.southCenter, "BAYWALK EXPRESSWAY", "WEST MOTORPARK DRIFT ->"],
+    [420, ex.southCenter, "BAYWALK EXPRESSWAY", "WEST COASTAL LOOP · OJT BAY"],
     [2780, ex.southCenter, "SEASIDE COASTAL HWY", "BAYAN RING · OPEN THROTTLE"],
   ] as const) {
     const gg = new three.Group();
@@ -463,7 +402,7 @@ export function buildOuterExpansionDistrict(
     keepRootDynamic: true,
     disposeReplaced: false,
   };
-  for (const grp of [petroGroup, driftGroup, tambayanGroup, gantryGroup]) {
+  for (const grp of [petroGroup, tambayanGroup, gantryGroup]) {
     optimizeStaticSubtree(three, grp, outerOpt);
   }
 

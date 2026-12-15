@@ -2,6 +2,7 @@
 
 import {
   Eye,
+  Film,
   Lightbulb,
   LogOut,
   Settings2,
@@ -25,6 +26,7 @@ export interface MotoControlCallbacks {
   onToggleSignal: (dir: "left" | "right" | "hazard") => void;
   onToggleHighBeam: () => void;
   onTogglePov: () => void;
+  onToggleMontage?: () => void;
   onMotoControl: (patch: {
     throttle?: number;
     brake?: number;
@@ -188,6 +190,7 @@ export function DesktopMotoActionRow({
   backdropBlur = true,
   onToggleControls,
   onTogglePov,
+  onToggleMontage,
   onToggleFeature,
   onHonk,
   onDismount,
@@ -198,6 +201,7 @@ export function DesktopMotoActionRow({
   backdropBlur?: boolean;
   onToggleControls: () => void;
   onTogglePov: () => void;
+  onToggleMontage?: () => void;
   onToggleFeature: () => void;
   onHonk: () => void;
   onDismount: () => void;
@@ -218,6 +222,19 @@ export function DesktopMotoActionRow({
         <Eye className="h-3 w-3" aria-hidden="true" />
         <span>{isPov ? "POV" : "3RD"}</span>
       </button>
+
+      {onToggleMontage ? (
+        <button
+          type="button"
+          onClick={onToggleMontage}
+          title="Cinema Motorcycle Montage Edit"
+          aria-label="Play motorcycle montage edit"
+          className="inline-flex h-7 items-center gap-1 rounded-lg border border-amber-400/60 bg-amber-500/18 px-2 font-mono text-[10px] font-bold text-amber-200 transition-colors hover:bg-amber-500/28"
+        >
+          <Film className="h-3 w-3 text-amber-400" aria-hidden="true" />
+          <span>Montage</span>
+        </button>
+      ) : null}
 
       <button
         type="button"

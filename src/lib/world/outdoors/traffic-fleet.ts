@@ -9,8 +9,10 @@ import {
 } from "@/lib/world/outdoors/jeepney-builder";
 import {
   sampleRoadLoop,
+  shouldHoldAtSignalStop,
   type PrecomputedRoadLoop,
   type RoadSample,
+  type SignalStopMarker,
 } from "@/lib/world/outdoors/road-loops";
 import {
   buildMotorcycleMesh,
@@ -188,6 +190,9 @@ export function syncRoamingMotoPose(
   speed: number,
   braking: boolean,
   baseTailIntensity: number,
+  cullDistSq = Number.POSITIVE_INFINITY,
+  playerX3d = 0,
+  playerZ3d = 0,
 ): void {
   const lp = loops[m.loopIdx]!;
   sampleRoadLoop(lp, m.distance, sample);
@@ -196,6 +201,11 @@ export function syncRoamingMotoPose(
   m.lastX3d = sample.x + Math.cos(sample.yaw) * laneOff;
   m.lastZ3d = sample.z - Math.sin(sample.yaw) * laneOff;
   m.lastYaw = sample.yaw;
+  const dx = m.lastX3d - playerX3d;
+  const dz = m.lastZ3d - playerZ3d;
+  const inRange = dx * dx + dz * dz <= cullDistSq;
+  m.rig.group.visible = inRange;
+  if (!inRange) return;
   const humpY = sampleSpeedHumpElevation(from3dX(m.lastX3d), from3dZ(m.lastZ3d));
   m.rig.group.position.set(m.lastX3d, humpY, m.lastZ3d);
   m.rig.group.rotation.y = sample.yaw;
@@ -304,6 +314,8 @@ export function stepExtraRoamingJeepneys(
   playerZ3d = 9999,
   ignorePlayerYield = true,
   baseTailIntensity = 0.45,
+  stopMarkersByLoop?: readonly (readonly SignalStopMarker[])[],
+  cullDistSq = Number.POSITIVE_INFINITY,
 ): void {
   for (let i = 0; i < jeeps.length; i += 1) {
     const j = jeeps[i]!;
@@ -311,9 +323,12 @@ export function stepExtraRoamingJeepneys(
     const lp = loops[j.loopIdx]!;
     sampleRoadLoop(lp, j.distance, sample);
     const yieldPlayer =
-      !ignorePlayerYield && Math.hypot(sample.x - playerX3d, sample.z - playerZ3d) < 3.6;
-    const targetSpeed = yieldPlayer ? 0 : j.cruiseSpeed;
-    j.currentSpeed += (targetSpeed - j.currentSpeed) * Math.min(1, dt * (yieldPlayer ? 7.5 : 3.5));
+      !ignorePlayerYield && Math.hypot(sample.x - playerX3d, sample.z - playerZ3d) < 4.8;
+    const stops = stopMarkersByLoop?.[j.loopIdx];
+    const holdRed = stops ? shouldHoldAtSignalStop(j.distance, lp.totalLength, stops, nowSec) : false;
+    const mustStop = yieldPlayer || holdRed;
+    const targetSpeed = mustStop ? 0 : j.cruiseSpeed;
+    j.currentSpeed += (targetSpeed - j.currentSpeed) * Math.min(1, dt * (mustStop ? 8.2 : 3.5));
     if (j.currentSpeed > 0.05) {
       j.distance = (j.distance + dt * j.currentSpeed) % lp.totalLength;
       sampleRoadLoop(lp, j.distance, sample);
@@ -321,6 +336,11 @@ export function stepExtraRoamingJeepneys(
     j.lastX3d = sample.x;
     j.lastZ3d = sample.z;
     j.lastYaw = sample.yaw;
+    const dx = sample.x - playerX3d;
+    const dz = sample.z - playerZ3d;
+    const inRange = dx * dx + dz * dz <= cullDistSq;
+    j.rig.group.visible = inRange;
+    if (!inRange) continue;
     const jWx = from3dX(sample.x);
     const jWy = from3dZ(sample.z);
     const fH = sampleSpeedHumpElevation(jWx + Math.sin(sample.yaw) * 54, jWy + Math.cos(sample.yaw) * 54);
@@ -328,7 +348,7 @@ export function stepExtraRoamingJeepneys(
     j.rig.group.position.set(sample.x, (fH + rH) * 0.5, sample.z);
     j.rig.group.rotation.y = sample.yaw;
     j.rig.bodyPivot.rotation.z = -Math.atan2(fH - rH, 2.7);
-    j.rig.taillightMat.emissiveIntensity = yieldPlayer ? 2.5 : baseTailIntensity;
+    j.rig.taillightMat.emissiveIntensity = mustStop ? 2.5 : baseTailIntensity;
     j.rig.bodyPivot.position.y =
       j.currentSpeed > 0.25 ? Math.abs(Math.sin(nowSec * 13 + i * 2.1)) * 0.016 : Math.sin(nowSec * 9) * 0.005;
     const spin = dt * j.currentSpeed * 2.8;

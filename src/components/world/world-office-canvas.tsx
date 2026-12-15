@@ -57,6 +57,7 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
   onInteract,
   onSittingChange,
   onVehicleChange,
+  onMotoMontageChange,
   onPlayerPosChange,
   onToggleFirstPerson,
 }: WorldOfficeCanvasProps) {
@@ -122,6 +123,7 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
     onInteract,
     onSittingChange,
     onVehicleChange,
+    onMotoMontageChange,
     onPlayerPosChange,
     onToggleFirstPerson,
   });
@@ -159,6 +161,7 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
       onInteract,
       onSittingChange,
       onVehicleChange,
+      onMotoMontageChange,
       onPlayerPosChange,
       onToggleFirstPerson,
     };
@@ -196,6 +199,7 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
     onInteract,
     onSittingChange,
     onVehicleChange,
+    onMotoMontageChange,
     onPlayerPosChange,
     onToggleFirstPerson,
   ]);

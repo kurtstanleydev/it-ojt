@@ -181,6 +181,7 @@ export interface AvatarRigParts {
   zoneAuraMat: THREE.MeshBasicMaterial;
   packGroupRef: THREE.Group | null;
   lanyardCardGroup: THREE.Group | null;
+  staticTorsoBatched?: boolean;
   shirtMat: THREE.MeshStandardMaterial;
   skinMat: THREE.MeshStandardMaterial;
   pantsMat: THREE.MeshStandardMaterial;

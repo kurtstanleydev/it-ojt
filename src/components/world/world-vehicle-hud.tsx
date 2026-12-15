@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronUp,
   Eye,
+  Film,
   Flame,
   LogOut,
   MapPin,
@@ -92,6 +93,7 @@ export function WorldVehicleHud({
   onToggleSignal,
   onToggleHighBeam,
   onTogglePov,
+  onToggleMontage,
   onMotoControl,
 }: WorldVehicleHudProps) {
   const [expandedDesktopCluster, setExpandedDesktopCluster] = useState(false);
@@ -188,6 +190,7 @@ export function WorldVehicleHud({
                 backdropBlur={uiFx.backdropBlur}
                 onToggleControls={() => setControlsOpen((prev) => !prev)}
                 onTogglePov={onTogglePov}
+                onToggleMontage={onToggleMontage}
                 onToggleFeature={onToggleFeature}
                 onHonk={onHonk}
                 onDismount={onDismount}
@@ -225,6 +228,19 @@ export function WorldVehicleHud({
                   <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{isPov ? "POV" : "3RD"}</span>
                 </button>
+
+                {onToggleMontage ? (
+                  <button
+                    type="button"
+                    onClick={onToggleMontage}
+                    aria-label="Play motorcycle montage edit"
+                    title="Montage Edit"
+                    className="inline-flex h-8 items-center gap-1 rounded-full bg-amber-500/22 px-2 font-mono text-[10px] font-bold text-amber-200 active:scale-95"
+                  >
+                    <Film className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                    <span className="hidden xs:inline sm:inline">Edit</span>
+                  </button>
+                ) : null}
 
                 <button
                   type="button"

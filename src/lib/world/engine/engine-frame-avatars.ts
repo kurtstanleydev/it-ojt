@@ -1,22 +1,14 @@
 import type * as THREE from "three";
 import { updateDynamicSunShadow } from "@/lib/world/engine/engine-lighting";
-import {
-  endShowcase,
-  getOrCreateRig,
-  syncStoreCarryProp,
-  syncTableFoodProps,
-} from "@/lib/world/engine/engine-props";
+import { endShowcase, getOrCreateRig, syncStoreCarryProp, syncTableFoodProps } from "@/lib/world/engine/engine-props";
 import { stepRemoteAvatars } from "@/lib/world/engine/engine-remote-avatars";
 import type { EngineContext } from "@/lib/world/engine/engine-types";
 import { handleJeepneyArrival } from "@/lib/world/engine/engine-vehicles";
 import { MOTORCYCLE_MODEL_SPECS } from "@/lib/world/outdoors/street-motorcycles";
 import { MOTO_DRIVETRAIN_SPECS } from "@/lib/world/vehicles/motorcycle-physics";
-import {
-  getGroundElevation,
-  getMemberAccentColor,
-  OFFICE_FLOOR_Y,
-  WORLD_ZONES,
-} from "@/lib/world/layout";
+import { AVATAR_RADIUS, getGroundElevation, getMemberAccentColor, OFFICE_FLOOR_Y, resolveAvatarMovement, WORLD_ZONES } from "@/lib/world/layout";
+import { resolveWalkingVehicleCollisions } from "@/lib/world/vehicles/vehicle-hitboxes";
+import { MOTO_MONTAGE_SHOTS } from "@/lib/world/vehicles/moto-montage";
 import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import { updateWorldSpatialAmbience } from "@/lib/world/sfx";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
@@ -33,20 +25,8 @@ export function stepAvatarsAndAmbient(
   isFirstPerson: boolean,
 ) {
   const {
-    currentUser,
-    selfAvatar,
-    interiorPlayer,
-    activeRigIdsScratch,
-    labelAnchorsScratch,
-    avatarRigs,
-    room,
-    desks3d,
-    shops,
-    outdoors,
-    vfx,
-    rippleMesh,
-    rippleMat,
-    reducedMotion,
+    currentUser, selfAvatar, interiorPlayer, activeRigIdsScratch, labelAnchorsScratch,
+    avatarRigs, room, desks3d, shops, outdoors, vfx, rippleMesh, rippleMat, reducedMotion,
   } = ctx;
 
   activeRigIdsScratch.clear();
@@ -99,11 +79,12 @@ export function stepAvatarsAndAmbient(
     Boolean(ctx.activeInterior && ctx.activeBoxingPose?.active) ||
     Boolean(!ctx.activeInterior && ctx.activeFullCourtFrame?.active);
   const hideSelfForFpv =
-    isFirstPerson &&
-    !ctx.activeShowcase &&
-    !ctx.activeWorkoutStation &&
-    !ctx.activeBasketballPose &&
-    !ctx.activeStoreVisual?.isPhotoOpMode;
+    (isFirstPerson &&
+      !ctx.activeShowcase &&
+      !ctx.activeWorkoutStation &&
+      !ctx.activeBasketballPose &&
+      !ctx.activeStoreVisual?.isPhotoOpMode) ||
+    Boolean(ctx.motoMontage && MOTO_MONTAGE_SHOTS[ctx.motoMontage.shotIndex]?.hideRider);
   selfRig.root.visible = !hideSelfForFpv && !hideSelfForGame;
   const playerWorldX = ctx.activeInterior ? interiorPlayer.x : to3dX(selfAvatar.x);
   const playerWorldZ = ctx.activeInterior ? interiorPlayer.z : to3dZ(selfAvatar.y);
@@ -242,7 +223,8 @@ export function stepAvatarsAndAmbient(
   const suppressHudLabels =
     Boolean(ctx.activeBasketballPose?.active) ||
     Boolean(ctx.activeFullCourtFrame?.active) ||
-    Boolean(ctx.activeBoxingPose?.active);
+    Boolean(ctx.activeBoxingPose?.active) ||
+    Boolean(ctx.motoMontage);
   if (!hideSelfForFpv && !hideSelfForGame && !suppressHudLabels) {
     const liveSelf = ctx.state.memberById.get(currentUser.id);
     labelAnchorsScratch.push({
@@ -427,41 +409,38 @@ export function stepAvatarsAndAmbient(
 
     outdoors.syncBasketballMode(ctx.activeBasketballPose);
     outdoors.syncFullCourtFrame(ctx.activeFullCourtFrame);
-    updateDynamicSunShadow(ctx, playerWorldX, playerWorldZ);
+    updateDynamicSunShadow(ctx, playerWorldX, playerWorldZ, nowMs);
     const listenerYaw = isFirstPerson ? ctx.fpCam.yaw : ctx.orbit.yaw;
     const { arrivedStop, drama } = outdoors.animate(
-      nowSec,
-      dt,
-      ctx.currentSky.isNight,
-      reducedMotion,
-      playerWorldX,
-      playerWorldZ,
-      Boolean(ctx.activeVehicle),
-      listenerYaw,
-      false,
+      nowSec, dt, ctx.currentSky.isNight, reducedMotion,
+      playerWorldX, playerWorldZ, Boolean(ctx.activeVehicle), listenerYaw, false,
     );
-    if (arrivedStop) {
-      handleJeepneyArrival(ctx, arrivedStop);
-    }
+    if (arrivedStop) handleJeepneyArrival(ctx, arrivedStop);
     if (nowMs - ctx.lastSpatialAudioMs >= 100) {
       ctx.lastSpatialAudioMs = nowMs;
       const jeep = outdoors.getJeepneyState();
       updateWorldSpatialAmbience({
-        listenerX3d: playerWorldX,
-        listenerZ3d: playerWorldZ,
-        listenerYaw,
-        isInterior: false,
-        isRidingVehicle: Boolean(ctx.activeVehicle),
-        traffic: {
-          x3d: jeep.x3d,
-          z3d: jeep.z3d,
-          vx3d: Math.sin(jeep.yaw) * 7.5,
-          vz3d: Math.cos(jeep.yaw) * 7.5,
-          moving: jeep.moving,
-        },
+        listenerX3d: playerWorldX, listenerZ3d: playerWorldZ, listenerYaw,
+        isInterior: false, isRidingVehicle: Boolean(ctx.activeVehicle),
+        traffic: { x3d: jeep.x3d, z3d: jeep.z3d, vx3d: Math.sin(jeep.yaw) * 7.5, vz3d: Math.cos(jeep.yaw) * 7.5, moving: jeep.moving },
       });
     }
-    ctx.townNpcs.animate(nowSec, dt, wallNowMs, reducedMotion, drama, playerWorldX, playerWorldZ);
+    ctx.townNpcs.animate(nowSec, dt, wallNowMs, reducedMotion, drama, playerWorldX, playerWorldZ, ctx.activeQuality);
+    // Post-traffic pushout ensures moving vehicles/NPCs never clip into a player on the frame they advance
+    if (!ctx.activeVehicle && !ctx.activeBasketballPose && !selfAvatar.sittingAtDeskUserId && !selfAvatar.sittingSpot) {
+      const postVeh = resolveWalkingVehicleCollisions(
+        selfAvatar.x, selfAvatar.y, AVATAR_RADIUS,
+        outdoors.getRideableBikes(), outdoors.getRoamingMotoObstacles(),
+        outdoors.getJeepneyState(), outdoors.getExtraJeepObstacles(), ctx.townNpcs.getNpcObstacles(),
+      );
+      if (postVeh.bumped) {
+        const safe = resolveAvatarMovement(postVeh.x, postVeh.y, 0, 0, ctx.hitboxGrid);
+        selfAvatar.x = safe.x; selfAvatar.y = safe.y;
+        const nx3 = to3dX(safe.x); const nz3 = to3dZ(safe.y);
+        ctx.framePlayerX = nx3; ctx.framePlayerZ = nz3;
+        selfRig.root.position.set(nx3, effectiveGroundY, nz3);
+      }
+    }
     if (!suppressHudLabels) {
       ctx.townNpcs.appendLabels(labelAnchorsScratch, wallNowMs, playerWorldX, playerWorldZ);
       outdoors.appendTrafficLabels(labelAnchorsScratch, wallNowMs);

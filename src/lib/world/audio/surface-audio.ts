@@ -1,7 +1,6 @@
 import {
   BASKETBALL_COURT_POS,
   BIKER_TAMBAYAN_POS,
-  DRIFT_ARENA_POS,
   EXPRESS_LANES,
   OFFICE_BOTTOM,
   OFFICE_LEFT,
@@ -55,13 +54,12 @@ export function detectWorldSurface(
     inBox(wx, wy, ROAD_LANES.westInnerLeft, ROAD_LANES.northRingBottom, ROAD_LANES.westInnerRight, ROAD_LANES.southRingTop) ||
     inBox(wx, wy, ROAD_LANES.eastInnerLeft, ROAD_LANES.northRingBottom, ROAD_LANES.eastInnerRight, ROAD_LANES.southRingTop);
 
-  // Outer Coastal Expressway, Drift Arena, Biker Tambayan & Petro-OJT apron
+  // Outer Coastal Expressway, Biker Tambayan & Petro-OJT apron
   const onExpressRoad =
     inBox(wx, wy, EXPRESS_LANES.westLeft, EXPRESS_LANES.northTop, EXPRESS_LANES.eastRight, EXPRESS_LANES.northBottom) ||
     inBox(wx, wy, EXPRESS_LANES.westLeft, EXPRESS_LANES.southTop, EXPRESS_LANES.eastRight, EXPRESS_LANES.southBottom) ||
     inBox(wx, wy, EXPRESS_LANES.westLeft, EXPRESS_LANES.northBottom, EXPRESS_LANES.westRight, EXPRESS_LANES.southTop) ||
     inBox(wx, wy, EXPRESS_LANES.eastLeft, EXPRESS_LANES.northBottom, EXPRESS_LANES.eastRight, EXPRESS_LANES.southTop) ||
-    inBox(wx, wy, DRIFT_ARENA_POS.x - 420, DRIFT_ARENA_POS.y - 340, DRIFT_ARENA_POS.x + 420, DRIFT_ARENA_POS.y + 340) ||
     inBox(wx, wy, BIKER_TAMBAYAN_POS.x - 310, BIKER_TAMBAYAN_POS.y - 125, BIKER_TAMBAYAN_POS.x + 310, BIKER_TAMBAYAN_POS.y + 155) ||
     inBox(wx, wy, PETRO_STATION_POS.x - 280, EXPRESS_LANES.northBottom, PETRO_STATION_POS.x + 280, PETRO_STATION_POS.y + 115);
 

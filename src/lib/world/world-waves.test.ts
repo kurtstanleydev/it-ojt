@@ -47,10 +47,24 @@ import {
   stepVehicleHumpSuspension,
 } from "@/lib/world/vehicles/speed-hump-physics";
 import {
+  JEEP_OBB_BACK_LEN,
+  JEEP_OBB_FRONT_LEN,
+  JEEP_OBB_HALF_WIDTH,
+  pushCircleOutOfOrientedBox,
   resolveRidingMotorcycleCollisions,
   resolveWalkingVehicleCollisions,
   TRICYCLE_SIDECAR_OFFSET_X,
 } from "@/lib/world/vehicles/vehicle-hitboxes";
+import {
+  computeMontageCameraPoseInto,
+  createMotoMontageCameraOut,
+  createMotoMontageState,
+  evaluateMontageVelocityScale,
+  MOTO_MONTAGE_BEAT_SEC,
+  MOTO_MONTAGE_SHOTS,
+  skipMotoMontageShot,
+  stepMotoMontage,
+} from "@/lib/world/vehicles/moto-montage";
 import { buildWorldHitboxGrid } from "@/lib/world/layout";
 import { createShowcaseMotorcycleSpec } from "@/lib/world/outdoors/street-motorcycles";
 import { buildTricycleMesh } from "@/lib/world/outdoors/street-tricycles";
@@ -392,5 +406,66 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
       [{ wx: 1645, wy: 1480, yaw: 0 }], [], true,
     );
     expect(rideHit.hitVehicle).toBe(true);
+  });
+
+  it("enforces exact oriented bounding box (OBB) hitboxes across full Jeepney footprint & stopped riders", () => {
+    const pos = { x: 1600, y: 1500 };
+    // Center of a Jeepney facing east (yaw = PI/2) must eject completely outside half-width + avatar radius
+    const hit = pushCircleOutOfOrientedBox(pos, 15, 1600, 1500, Math.PI / 2, JEEP_OBB_HALF_WIDTH, JEEP_OBB_BACK_LEN, JEEP_OBB_FRONT_LEN);
+    expect(hit).toBe(true);
+    expect(Math.abs(pos.y - 1500)).toBeGreaterThanOrEqual(JEEP_OBB_HALF_WIDTH + 14.5);
+
+    // Front bullbar corner & rear passenger step of extra patok-chrome Jeepney both block walking avatars
+    const idleJeep = { wx: -9999, wy: -9999, yaw: 0 };
+    const patok = [{ wx: 1600, wy: 1500, yaw: 0 }];
+    const frontCorner = resolveWalkingVehicleCollisions(1600 + 30, 1500 + 90, 15, [], [], idleJeep, patok, []);
+    const rearStep = resolveWalkingVehicleCollisions(1600, 1500 - 82, 15, [], [], idleJeep, patok, []);
+    expect(frontCorner.bumped).toBe(true);
+    expect(rearStep.bumped).toBe(true);
+
+    // Stationary rider (dx=0, dy=0) still gets pushed cleanly out of an approaching Jeepney OBB
+    const grid = buildWorldHitboxGrid([]);
+    const stoppedPush = resolveRidingMotorcycleCollisions(
+      1600, 1500, 0, 0, 0, "yamaha-r15", grid, [], [], idleJeep, patok, [], false,
+    );
+    expect(stoppedPush.hitVehicle).toBe(true);
+    expect(Math.hypot(stoppedPush.x - 1600, stoppedPush.y - 1500)).toBeGreaterThan(30);
+  });
+
+  it("sequences beat-synced Motorcycle Montage Edit shots, velocity speed ramps, and finite zero-GC camera rigs", () => {
+    // Velocity ramp: fast post-cut slam -> slow-mo hero glide -> aggressive pre-cut whip ramp
+    const entry = evaluateMontageVelocityScale(0.01, false);
+    const mid = evaluateMontageVelocityScale(0.45, false);
+    const exit = evaluateMontageVelocityScale(0.99, false);
+    expect(entry).toBeGreaterThan(1.4);
+    expect(mid).toBeLessThan(0.45);
+    expect(exit).toBeGreaterThan(2.0);
+    expect(evaluateMontageVelocityScale(0.45, true)).toBe(1);
+
+    const pose = { x3d: 12, y3d: 0.04, z3d: -8, yaw: 0.65, lean: 0.22, speedKph: 92, maxKph: 145, isSport: true };
+    const state = createMotoMontageState("Yamaha YZF-R15M", true, null, pose, 40, 96);
+    const camOut = createMotoMontageCameraOut();
+
+    // Every one of the 6 montage shots produces finite camera vectors, positive FOV & orthonormal up vector
+    for (let i = 0; i < MOTO_MONTAGE_SHOTS.length; i += 1) {
+      computeMontageCameraPoseInto(camOut, state, pose, false);
+      expect(Number.isFinite(camOut.camX) && Number.isFinite(camOut.camY) && Number.isFinite(camOut.camZ)).toBe(true);
+      expect(Number.isFinite(camOut.upX) && Number.isFinite(camOut.upY) && Number.isFinite(camOut.upZ)).toBe(true);
+      expect(Math.hypot(camOut.upX, camOut.upY, camOut.upZ)).toBeCloseTo(1, 3);
+      expect(camOut.fov).toBeGreaterThanOrEqual(38);
+      expect(camOut.fov).toBeLessThanOrEqual(90);
+      expect(camOut.hideRider).toBe(MOTO_MONTAGE_SHOTS[i]!.id === "cockpit-pov");
+      skipMotoMontageShot(state, pose, false);
+    }
+
+    // Automatic cut fires cleanly after 4 beats (1 bar at 128 BPM)
+    const startIdx = state.shotIndex;
+    let cutFired = false;
+    const totalBarSec = MOTO_MONTAGE_BEAT_SEC * 4 + 0.08;
+    for (let t = 0; t < totalBarSec; t += 0.04) {
+      if (stepMotoMontage(state, 0.04, pose, false).didCut) cutFired = true;
+    }
+    expect(cutFired).toBe(true);
+    expect(state.shotIndex).toBe((startIdx + 1) % MOTO_MONTAGE_SHOTS.length);
   });
 });
