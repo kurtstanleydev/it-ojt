@@ -11,6 +11,7 @@ import {
   dismountVehicle,
   honkActiveVehicle,
   mountMotorcycle,
+  setActiveMotorcycleDriveMode,
   shiftActiveMotorcycleGear,
   toggleActiveMotorcycleFeature,
   toggleActiveMotorcycleHighBeam,
@@ -416,6 +417,16 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
       if (key === "g") {
         e.preventDefault();
         toggleActiveMotorcycleShiftAssist(ctx);
+        return;
+      }
+      if (key === "n") {
+        e.preventDefault();
+        setActiveMotorcycleDriveMode(ctx, ctx.activeVehicle.drivetrain.driveMode === "N" ? "D" : "N");
+        return;
+      }
+      if (key === "r") {
+        e.preventDefault();
+        setActiveMotorcycleDriveMode(ctx, ctx.activeVehicle.drivetrain.driveMode === "R" ? "D" : "R");
         return;
       }
     }

@@ -1,9 +1,14 @@
 import type { NotificationsPayload } from "@/lib/notifications/notification-helpers";
 import type {
   SavedWorldAccessory,
+  SavedWorldBackItem,
   SavedWorldBodyBuild,
   SavedWorldChinStyle,
+  SavedWorldControlSettings,
+  SavedWorldEyeStyle,
   SavedWorldEyewear,
+  SavedWorldFaceExtra,
+  SavedWorldFacialHair,
   SavedWorldGender,
   SavedWorldHairStyle,
   SavedWorldHeight,
@@ -244,6 +249,7 @@ export interface WorldInitialData {
   isAdmin: boolean;
   initialWorldStyle: WorldAvatarStyle | null;
   initialWorldRenderSettings?: WorldRenderSettings | null;
+  initialWorldControlSettings?: SavedWorldControlSettings | null;
   initialDeskIndex: number | null;
   worldOnboardedAt: string | null;
   members: WorldMemberSnapshot[];
@@ -288,6 +294,8 @@ export interface WorldAvatarStyle {
   accessory: WorldAccessoryId;
   pantsColor?: string;
   hairColor?: string;
+  shoeColor?: string;
+  wheelchairColor?: string;
   hairStyle?: SavedWorldHairStyle;
   bodyBuild?: SavedWorldBodyBuild;
   heightPreset?: SavedWorldHeight;
@@ -297,6 +305,10 @@ export interface WorldAvatarStyle {
   outfitStyle?: SavedWorldOutfit;
   mobility?: SavedWorldMobility;
   eyewear?: SavedWorldEyewear;
+  eyeStyle?: SavedWorldEyeStyle;
+  facialHair?: SavedWorldFacialHair;
+  faceExtra?: SavedWorldFaceExtra;
+  backItem?: SavedWorldBackItem;
   hideBackpack?: boolean;
 }
 
@@ -380,6 +392,7 @@ export interface WorldVehicleHudState {
   redlineRpm?: number;
   maxKph?: number;
   gear?: number;
+  driveMode?: "D" | "N" | "R";
   transmission?: "cvt" | "yecvt" | "manual-6";
   autoShift?: boolean;
   vvaActive?: boolean;

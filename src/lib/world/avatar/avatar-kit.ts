@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { createCurvedTorsoGeometry } from "@/lib/world/avatar/avatar-body-meshes";
 import type { AvatarSharedKit } from "@/lib/world/avatar/avatar-types";
 import { softBox, turnedProfile } from "@/lib/world/model-geometry";
 import { createSoftRadialTexture } from "@/lib/world/three-textures";
@@ -10,6 +11,17 @@ export function createAvatarSharedKit(three: typeof THREE): AvatarSharedKit {
     "rgba(18, 36, 20, 0)",
   );
 
+  // Smooth 19-ring lathe profile (identical Tuwid silhouette, clean vertex density for Yuko/Kuba curve!)
+  const torsoGeo = turnedProfile(three, [
+    [0, -0.24], [0.254, -0.24], [0.293, -0.213], [0.289, -0.178],
+    [0.279, -0.14], [0.269, -0.098], [0.258, -0.055], [0.248, -0.012],
+    [0.239, 0.03], [0.237, 0.064], [0.236, 0.095], [0.234, 0.125],
+    [0.232, 0.154], [0.226, 0.18], [0.217, 0.202], [0.197, 0.221],
+    [0.166, 0.236], [0.095, 0.239], [0, 0.24],
+  ]);
+  const slouchTorsoGeo = createCurvedTorsoGeometry(torsoGeo, 0.44);
+  const kubaTorsoGeo = createCurvedTorsoGeometry(torsoGeo, 1.0);
+
   const kit: AvatarSharedKit = {
     legGeo: new three.CapsuleGeometry(0.086, 0.15, 6, 12),
     cuffGeo: new three.CylinderGeometry(0.095, 0.095, 0.045, 12),
@@ -17,10 +29,9 @@ export function createAvatarSharedKit(three: typeof THREE): AvatarSharedKit {
     soleGeo: new three.CylinderGeometry(0.092, 0.096, 0.03, 12),
     toeCapGeo: new three.SphereGeometry(0.068, 9, 7),
     laceGeo: new three.BoxGeometry(0.068, 0.014, 0.022),
-    torsoGeo: turnedProfile(three, [
-      [0, -0.24], [0.254, -0.24], [0.293, -0.213], [0.279, -0.14],
-      [0.239, 0.03], [0.232, 0.154], [0.217, 0.202], [0.166, 0.236], [0, 0.24],
-    ]),
+    torsoGeo,
+    slouchTorsoGeo,
+    kubaTorsoGeo,
     neckGeo: new three.CylinderGeometry(0.092, 0.115, 0.14, 12),
     hemGeo: new three.TorusGeometry(0.278, 0.036, 8, 18),
     collarGeo: new three.TorusGeometry(0.185, 0.042, 8, 18),

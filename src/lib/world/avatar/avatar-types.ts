@@ -20,6 +20,8 @@ export interface AvatarSharedKit {
   toeCapGeo: THREE.SphereGeometry;
   laceGeo: THREE.BoxGeometry;
   torsoGeo: THREE.LatheGeometry;
+  slouchTorsoGeo: THREE.BufferGeometry;
+  kubaTorsoGeo: THREE.BufferGeometry;
   neckGeo: THREE.CylinderGeometry;
   hemGeo: THREE.TorusGeometry;
   collarGeo: THREE.TorusGeometry;
@@ -138,7 +140,9 @@ export interface AvatarRigParts {
   rightHandMount: THREE.Group;
   contactShadow: THREE.Mesh;
   contactShadowMat: THREE.MeshBasicMaterial;
+  kit: AvatarSharedKit;
   torso: THREE.Mesh;
+  neck: THREE.Mesh;
   hem: THREE.Mesh;
   collar: THREE.Mesh;
   pocketMesh: THREE.Mesh | null;
@@ -147,6 +151,10 @@ export interface AvatarRigParts {
   rightLegPivot: THREE.Group;
   leftArmPivot: THREE.Group;
   rightArmPivot: THREE.Group;
+  leftSleeveMesh: THREE.Mesh | null;
+  rightSleeveMesh: THREE.Mesh | null;
+  leftArmCuffMesh: THREE.Mesh | null;
+  rightArmCuffMesh: THREE.Mesh | null;
   headGroup: THREE.Group;
   accessoryGroup: THREE.Group;
   bodyFeatureGroup: THREE.Group;
@@ -171,6 +179,7 @@ export interface AvatarRigParts {
   shirtMat: THREE.MeshStandardMaterial;
   skinMat: THREE.MeshStandardMaterial;
   pantsMat: THREE.MeshStandardMaterial;
+  shoeMat: THREE.MeshStandardMaterial;
   ownedMats: THREE.Material[];
   ownedGeos: THREE.BufferGeometry[];
 }

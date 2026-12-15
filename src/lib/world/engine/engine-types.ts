@@ -39,6 +39,7 @@ import type { BuiltShowcaseProp } from "@/lib/world/three-showcase-props";
 import type { buildThreeTownShops } from "@/lib/world/three-town-shops";
 import type { createWorldVfxSystem } from "@/lib/world/three-vfx";
 import type {
+  MotoDriveMode,
   MotorcycleDrivetrainState,
   MotoTurnSignal,
 } from "@/lib/world/vehicles/motorcycle-physics";
@@ -101,6 +102,7 @@ export interface World3DHandle {
   setJeepneyDestination: (dest: WorldZoneId | "cruise") => void;
   dismountVehicle: () => void;
   honkVehicle: () => void;
+  setVehicleDriveMode: (mode: MotoDriveMode) => void;
   shiftVehicleGear: (delta: 1 | -1) => void;
   toggleVehicleShiftAssist: () => void;
   toggleVehicleFeature: () => void;

@@ -24,6 +24,7 @@ export function updateAvatarPose(
     contactShadow,
     contactShadowMat,
     torso,
+    neck,
     hem,
     collar,
     pocketMesh,
@@ -54,8 +55,11 @@ export function updateAvatarPose(
   const blinkCycle = (poseOpts.nowSec + state.blinkOffset) % 4.1;
   const isBlinking =
     blinkCycle > 3.96 || (blinkCycle > 3.74 && blinkCycle < 3.84 && state.blinkOffset > 2.1);
-  const eyeScaleY = isBlinking ? 0.11 : 1.0;
-  eyesGroup.scale.y = eyeScaleY;
+  const rs = parts.resolvedStyle;
+  const eyeStyleScaleY =
+    rs.eyeStyle === "sharp" ? 0.72 : rs.eyeStyle === "sparkle" ? 1.18 : 1.0;
+  const eyeStyleScaleX = rs.eyeStyle === "sparkle" ? 1.14 : 1.0;
+  eyesGroup.scale.set(eyeStyleScaleX, isBlinking ? 0.11 : eyeStyleScaleY, 1);
   eyeCatchlights.visible = !isBlinking;
 
   const jumpFactor = Math.max(0.42, 1 - poseOpts.jumpY * 0.36);
@@ -63,7 +67,6 @@ export function updateAvatarPose(
   contactShadowMat.opacity = 0.9 * jumpFactor;
 
   // Reset base pose & toggle zero-idle emote props off by default
-  const rs = parts.resolvedStyle;
   const heightScale =
     rs.heightPreset === "short" ? 0.78 : rs.heightPreset === "tall" ? 1.15 : 1.0;
   const buildWidth =
@@ -71,21 +74,33 @@ export function updateAvatarPose(
       ? 0.78
       : rs.bodyBuild === "athletic"
         ? 1.1
-        : rs.bodyBuild === "chubby"
-          ? 1.36
-          : 1.0;
+        : rs.bodyBuild === "buff"
+          ? 1.24
+          : rs.bodyBuild === "chubby"
+            ? 1.36
+            : 1.0;
   const buildDepth =
     rs.bodyBuild === "slim"
       ? 0.82
-      : rs.bodyBuild === "chubby"
-        ? 1.32
-        : 1.0;
-  const armSpreadX = 0.275 * Math.max(0.84, Math.min(1.24, buildWidth));
-  const posturePitch =
-    rs.posture === "hunchback" ? 0.34 : rs.posture === "slouch" ? 0.15 : 0;
-  const headForwardZ =
-    rs.posture === "hunchback" ? 0.14 : rs.posture === "slouch" ? 0.05 : 0;
-  const headDropY = rs.posture === "hunchback" ? -0.055 : 0;
+      : rs.bodyBuild === "buff"
+        ? 1.14
+        : rs.bodyBuild === "chubby"
+          ? 1.32
+          : 1.0;
+  const isKuba = rs.posture === "hunchback";
+  const isSlouch = rs.posture === "slouch";
+  const armSpreadX =
+    0.275 *
+    Math.max(0.84, Math.min(1.26, buildWidth)) *
+    (isKuba ? 0.96 : rs.bodyBuild === "buff" ? 1.06 : 1);
+  // Subtle pelvic lean only; the curved kyphotic torso mesh carries the organic Kuba arch!
+  const posturePitch = isKuba ? 0.08 : isSlouch ? 0.035 : 0;
+  const neckForwardZ = (isKuba ? 0.105 : isSlouch ? 0.044 : 0) * buildDepth;
+  const headForwardZ = (isKuba ? 0.168 : isSlouch ? 0.068 : 0) * buildDepth;
+  const headDropY = isKuba ? -0.05 : isSlouch ? -0.018 : 0;
+  const armForwardZ = (isKuba ? 0.062 : isSlouch ? 0.026 : 0) * buildDepth;
+  const armShoulderY = isKuba ? 0.744 : isSlouch ? 0.754 : 0.76;
+  const armPosturePitch = isKuba ? 0.14 : isSlouch ? 0.055 : 0;
   const isWheelchair = rs.mobility === "wheelchair" && Boolean(parts.wheelchair);
 
   bodyGroup.position.set(0, 0, 0);
@@ -95,6 +110,10 @@ export function updateAvatarPose(
   parts.bodyFeatureGroup.scale.set(buildWidth, 1, buildDepth);
   hem.scale.set(buildWidth, buildDepth, 1);
   collar.scale.set(0.55 + buildWidth * 0.45, 0.55 + buildDepth * 0.45, 1);
+  collar.position.set(0, isKuba ? 0.796 : isSlouch ? 0.808 : 0.815, isKuba ? 0.086 * buildDepth : isSlouch ? 0.036 * buildDepth : 0);
+  collar.rotation.x = Math.PI / 2 + (isKuba ? 0.2 : isSlouch ? 0.08 : 0);
+  neck.position.set(0, isKuba ? 0.838 : isSlouch ? 0.846 : 0.85, neckForwardZ);
+  neck.rotation.x = isKuba ? 0.3 : isSlouch ? 0.12 : 0;
   if (pocketMesh) {
     pocketMesh.visible =
       rs.outfitStyle === "sweater" || rs.outfitStyle === "hoodie";
@@ -103,11 +122,12 @@ export function updateAvatarPose(
   }
   if (lanyardStrapMesh) {
     lanyardStrapMesh.scale.set(0.55 + buildWidth * 0.45, 1, buildDepth);
+    lanyardStrapMesh.position.set(0, isKuba ? 0.76 : 0.78, 0.12 * buildDepth + neckForwardZ * 0.5);
   }
-  // Keep head round & proportional across Maliit / Regular / Matangkad heights!
+  // Keep head round & proportional across Maliit / Katamtaman / Matangkad heights!
   headGroup.scale.set(1, 1 / heightScale, 1);
   headGroup.position.set(0, 1.135 + headDropY, headForwardZ);
-  headGroup.rotation.set(-posturePitch * 0.65, 0, 0);
+  headGroup.rotation.set(isKuba ? -0.05 : -posturePitch * 0.5, 0, 0);
   const skirtMesh = parts.bodyFeatureGroup.getObjectByName("avatar-dress-skirt");
   if (skirtMesh) {
     const seatedSkirt =
@@ -129,10 +149,10 @@ export function updateAvatarPose(
         ? -0.28
         : 0);
   accessoryGroup.rotation.set(0, 0, 0);
-  leftArmPivot.position.set(-armSpreadX, 0.76, 0);
-  rightArmPivot.position.set(armSpreadX, 0.76, 0);
-  leftArmPivot.rotation.set(0, 0, 0);
-  rightArmPivot.rotation.set(0, 0, 0);
+  leftArmPivot.position.set(-armSpreadX, armShoulderY, armForwardZ);
+  rightArmPivot.position.set(armSpreadX, armShoulderY, armForwardZ);
+  leftArmPivot.rotation.set(armPosturePitch, 0, 0);
+  rightArmPivot.rotation.set(armPosturePitch, 0, 0);
   leftLegPivot.rotation.set(0, 0, 0);
   rightLegPivot.rotation.set(0, 0, 0);
   emoteCoffeeCup.visible = false;
@@ -140,6 +160,11 @@ export function updateAvatarPose(
   zoneEyeGroup.visible = false;
   zoneAuraGroup.visible = false;
   setAvatarFaceExpression(parts, "neutral");
+  if (rs.faceExtra === "mask") {
+    parts.smile.visible = false;
+    parts.openMouth.visible = false;
+    parts.focusMouth.visible = false;
+  }
 
   if (parts.wheelchair) {
     parts.wheelchair.group.visible =
@@ -154,19 +179,19 @@ export function updateAvatarPose(
 
   if (packGroupRef) {
     packGroupRef.visible =
-      !rs.hideBackpack &&
+      rs.backItem === "backpack" &&
       !isWheelchair &&
       poseOpts.workoutPose?.kind !== "squat-bench" &&
       poseOpts.workoutPose?.kind !== "incline-db-press";
     packGroupRef.position.set(
       0,
-      0.59,
-      -0.26 * buildDepth - (rs.posture === "hunchback" ? 0.08 : 0),
+      isKuba ? 0.625 : 0.59,
+      -0.26 * buildDepth - (isKuba ? 0.075 : isSlouch ? 0.025 : 0),
     );
-    packGroupRef.rotation.set(0, 0, 0);
+    packGroupRef.rotation.set(isKuba ? 0.22 : isSlouch ? 0.09 : 0, 0, 0);
   }
   if (lanyardCardGroup) {
-    lanyardCardGroup.position.z = 0.274 * buildDepth;
+    lanyardCardGroup.position.z = 0.274 * buildDepth + (isKuba ? 0.015 : 0);
     lanyardCardGroup.rotation.set(0, 0, 0);
   }
 
@@ -314,19 +339,20 @@ export function updateAvatarPose(
       smoothTurnLean * 0.28 * moveBlend;
     headGroup.rotation.z = Math.sin(poseOpts.nowSec * 1.15 + state.blinkOffset) * 0.04 * idleWeight;
 
-    // Counter-pitch legs when Kuba/Slouch so sneakers stay firmly grounded!
-    const legGroundComp = -posturePitch * 0.85;
+    // Counter-pitch legs when Kuba/Yuko so sneakers stay firmly grounded!
+    const legGroundComp = -posturePitch * 0.9;
     leftLegPivot.rotation.x = swing + legGroundComp;
     rightLegPivot.rotation.x = -swing + legGroundComp;
-    leftArmPivot.rotation.x = -swing * 0.88;
-    rightArmPivot.rotation.x = swing * 0.88;
-    leftArmPivot.rotation.z = 0.05 * idleWeight;
-    rightArmPivot.rotation.z = -0.05 * idleWeight;
+    leftArmPivot.rotation.x = -swing * 0.88 + armPosturePitch;
+    rightArmPivot.rotation.x = swing * 0.88 + armPosturePitch;
+    leftArmPivot.rotation.z = (isKuba ? -0.05 : 0.05) * idleWeight;
+    rightArmPivot.rotation.z = (isKuba ? 0.05 : -0.05) * idleWeight;
 
     // Secondary bounce on backpack, lanyard ID card & head accessories
     if (packGroupRef) {
-      packGroupRef.position.y = 0.59 + stepBounce * 0.55;
-      packGroupRef.rotation.x = -0.08 * moveBlend - (poseOpts.jumpVy ?? 0) * 0.02;
+      packGroupRef.position.y = (isKuba ? 0.625 : 0.59) + stepBounce * 0.55;
+      packGroupRef.rotation.x =
+        (isKuba ? 0.22 : isSlouch ? 0.09 : 0) - 0.08 * moveBlend - (poseOpts.jumpVy ?? 0) * 0.02;
     }
     if (lanyardCardGroup) {
       lanyardCardGroup.rotation.x = -0.14 * moveBlend - Math.abs(swing) * 0.16;

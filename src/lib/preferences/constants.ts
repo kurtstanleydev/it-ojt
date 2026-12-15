@@ -12,6 +12,8 @@ export const SAVED_WORLD_ACCESSORIES = [
   "crown",
   "ribbon",
   "bandana",
+  "bucket-hat",
+  "cat-ears",
 ] as const;
 
 export const SAVED_WORLD_HAIR_STYLES = [
@@ -24,6 +26,9 @@ export const SAVED_WORLD_HAIR_STYLES = [
   "spiky",
   "buzz",
   "bald",
+  "curtains",
+  "mullet",
+  "braids",
 ] as const;
 
 export const SAVED_WORLD_BODY_BUILDS = [
@@ -31,6 +36,7 @@ export const SAVED_WORLD_BODY_BUILDS = [
   "regular",
   "athletic",
   "chubby",
+  "buff",
 ] as const;
 
 export const SAVED_WORLD_HEIGHTS = ["short", "regular", "tall"] as const;
@@ -40,6 +46,7 @@ export const SAVED_WORLD_CHIN_STYLES = [
   "long",
   "crooked-left",
   "crooked-right",
+  "square",
 ] as const;
 export const SAVED_WORLD_GENDERS = ["unisex", "feminine", "masculine"] as const;
 export const SAVED_WORLD_OUTFITS = [
@@ -48,9 +55,53 @@ export const SAVED_WORLD_OUTFITS = [
   "polo",
   "dress",
   "jersey",
+  "barong",
+  "jacket",
+  "sando",
 ] as const;
 export const SAVED_WORLD_MOBILITY = ["standing", "wheelchair"] as const;
-export const SAVED_WORLD_EYEWEAR = ["none", "glasses", "shades"] as const;
+export const SAVED_WORLD_EYEWEAR = [
+  "none",
+  "glasses",
+  "shades",
+  "square",
+  "visor",
+] as const;
+export const SAVED_WORLD_EYE_STYLES = [
+  "classic",
+  "sleepy",
+  "sparkle",
+  "sharp",
+] as const;
+export const SAVED_WORLD_FACIAL_HAIR = [
+  "none",
+  "stubble",
+  "mustache",
+  "goatee",
+  "full-beard",
+] as const;
+export const SAVED_WORLD_FACE_EXTRAS = [
+  "none",
+  "mask",
+  "bandaid",
+  "blush-heavy",
+] as const;
+export const SAVED_WORLD_BACK_ITEMS = [
+  "backpack",
+  "sling",
+  "wings",
+  "none",
+] as const;
+export const SAVED_WORLD_MOTO_STEER_MODES = ["buttons", "analog"] as const;
+export const SAVED_WORLD_CONTROL_SLOTS = [
+  "stick",
+  "jump",
+  "motoSteer",
+  "motoGear",
+  "motoBrake",
+  "motoDrift",
+  "motoGas",
+] as const;
 export const SAVED_WORLD_GRAPHICS_QUALITIES = [
   "potato",
   "eco",
@@ -72,9 +123,30 @@ export type SavedWorldGender = (typeof SAVED_WORLD_GENDERS)[number];
 export type SavedWorldOutfit = (typeof SAVED_WORLD_OUTFITS)[number];
 export type SavedWorldMobility = (typeof SAVED_WORLD_MOBILITY)[number];
 export type SavedWorldEyewear = (typeof SAVED_WORLD_EYEWEAR)[number];
+export type SavedWorldEyeStyle = (typeof SAVED_WORLD_EYE_STYLES)[number];
+export type SavedWorldFacialHair = (typeof SAVED_WORLD_FACIAL_HAIR)[number];
+export type SavedWorldFaceExtra = (typeof SAVED_WORLD_FACE_EXTRAS)[number];
+export type SavedWorldBackItem = (typeof SAVED_WORLD_BACK_ITEMS)[number];
+export type SavedWorldMotoSteerMode =
+  (typeof SAVED_WORLD_MOTO_STEER_MODES)[number];
+export type SavedWorldControlSlot = (typeof SAVED_WORLD_CONTROL_SLOTS)[number];
 export type SavedWorldGraphicsQuality =
   (typeof SAVED_WORLD_GRAPHICS_QUALITIES)[number];
 export type SavedWorldFpsCap = (typeof SAVED_WORLD_FPS_CAPS)[number];
+
+export interface SavedWorldControlSlotLayout {
+  dxPct: number;
+  dyPct: number;
+}
+
+export interface SavedWorldControlSettings {
+  analogLocked: boolean;
+  buttonScale: number;
+  controlOpacity: number;
+  leftHanded: boolean;
+  motoSteerMode: SavedWorldMotoSteerMode;
+  customLayout?: Partial<Record<SavedWorldControlSlot, SavedWorldControlSlotLayout>>;
+}
 
 export interface SavedWorldRenderSettings {
   quality: SavedWorldGraphicsQuality;
@@ -89,6 +161,8 @@ export interface SavedWorldStyle {
   accessory: SavedWorldAccessory;
   pantsColor?: string;
   hairColor?: string;
+  shoeColor?: string;
+  wheelchairColor?: string;
   hairStyle?: SavedWorldHairStyle;
   bodyBuild?: SavedWorldBodyBuild;
   heightPreset?: SavedWorldHeight;
@@ -98,6 +172,10 @@ export interface SavedWorldStyle {
   outfitStyle?: SavedWorldOutfit;
   mobility?: SavedWorldMobility;
   eyewear?: SavedWorldEyewear;
+  eyeStyle?: SavedWorldEyeStyle;
+  facialHair?: SavedWorldFacialHair;
+  faceExtra?: SavedWorldFaceExtra;
+  backItem?: SavedWorldBackItem;
   hideBackpack?: boolean;
 }
 
@@ -111,6 +189,7 @@ export interface UserUiPreferences {
   browserNotifications?: boolean;
   worldStyle?: SavedWorldStyle;
   worldRenderSettings?: SavedWorldRenderSettings;
+  worldControlSettings?: SavedWorldControlSettings;
   worldDeskIndex?: number;
   worldOnboardedAt?: string;
 }

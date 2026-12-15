@@ -12,6 +12,7 @@ import type {
   BasketballShotLaunch,
 } from "@/lib/world/basketball/kuroko-types";
 import type { BoxingLivePose } from "@/lib/world/games/boxing-sim";
+import type { WorldControlSettings } from "@/lib/world/control-settings";
 import type { DetectedGraphicsProfile } from "@/lib/world/graphics-profile";
 import type { GymMinigameResult } from "@/lib/world/gym-minigames";
 import type { NearbyInteractable } from "@/lib/world/layout";
@@ -45,6 +46,10 @@ const WorldBasketballHud = dynamic(
 );
 const WorldRosterDrawer = dynamic(
   () => import("@/components/world/world-roster-drawer").then((m) => m.WorldRosterDrawer),
+  { ssr: false },
+);
+const WorldControlsEditor = dynamic(
+  () => import("@/components/world/world-controls-editor").then((m) => m.WorldControlsEditor),
   { ssr: false },
 );
 
@@ -111,6 +116,9 @@ interface WorldViewportControlsProps {
   soundscape: WorldSoundscape;
   selfStyle: WorldAvatarStyle;
   renderSettings: WorldRenderSettings;
+  controlSettings?: WorldControlSettings;
+  controlSaveStatus?: "idle" | "saving" | "saved";
+  controlsEditorOpen?: boolean;
   hasUnsavedRenderChanges?: boolean;
   renderSaveStatus?: "idle" | "saving" | "saved";
   detectedGraphics?: DetectedGraphicsProfile | null;
@@ -131,6 +139,10 @@ interface WorldViewportControlsProps {
   onChangeRenderSettings: (next: WorldRenderSettings) => void;
   onSaveRenderSettings?: () => void;
   onRevertRenderSettings?: () => void;
+  onChangeControlSettings?: (next: WorldControlSettings) => void;
+  onResetControlSettings?: () => void;
+  onOpenControlsEditor?: () => void;
+  onCloseControlsEditor?: () => void;
   onToggleFullView?: () => void;
   onToggleLandscapeView?: () => void;
   onWalkToDesk: (memberId: string) => void;
@@ -183,6 +195,9 @@ export function WorldViewportControls({
   soundscape,
   selfStyle,
   renderSettings,
+  controlSettings,
+  controlSaveStatus,
+  controlsEditorOpen = false,
   hasUnsavedRenderChanges,
   renderSaveStatus,
   detectedGraphics,
@@ -203,6 +218,10 @@ export function WorldViewportControls({
   onChangeRenderSettings,
   onSaveRenderSettings,
   onRevertRenderSettings,
+  onChangeControlSettings,
+  onResetControlSettings,
+  onOpenControlsEditor,
+  onCloseControlsEditor,
   onToggleFullView,
   onToggleLandscapeView,
   onWalkToDesk,
@@ -274,7 +293,11 @@ export function WorldViewportControls({
       ) : null}
 
       {!hideMobileControls ? (
-        <WorldMobileControls onMove={onVirtualMove} onJump={onJump} />
+        <WorldMobileControls
+          onMove={onVirtualMove}
+          onJump={onJump}
+          controlSettings={controlSettings}
+        />
       ) : null}
 
       {nearby && !hideMobileControls ? (
@@ -355,6 +378,8 @@ export function WorldViewportControls({
           soundscape={soundscape}
           selfStyle={selfStyle}
           renderSettings={renderSettings}
+          controlSettings={controlSettings}
+          controlSaveStatus={controlSaveStatus}
           hasUnsavedRenderChanges={hasUnsavedRenderChanges}
           renderSaveStatus={renderSaveStatus}
           detectedGraphics={detectedGraphics}
@@ -369,6 +394,9 @@ export function WorldViewportControls({
           onChangeRenderSettings={onChangeRenderSettings}
           onSaveRenderSettings={onSaveRenderSettings}
           onRevertRenderSettings={onRevertRenderSettings}
+          onChangeControlSettings={onChangeControlSettings}
+          onResetControlSettings={onResetControlSettings}
+          onOpenControlsEditor={onOpenControlsEditor}
           onToggleFullView={onToggleFullView}
           onToggleLandscapeView={onToggleLandscapeView}
           onWalkToDesk={onWalkToDesk}
@@ -379,6 +407,17 @@ export function WorldViewportControls({
           onSnapPostcard={onSnapPostcard}
           onOpenOnboarding={onOpenOnboarding}
           onClose={onCloseDrawer}
+        />
+      ) : null}
+
+      {controlsEditorOpen && controlSettings && onChangeControlSettings && onCloseControlsEditor ? (
+        <WorldControlsEditor
+          settings={controlSettings}
+          onSave={(next) => {
+            onChangeControlSettings(next);
+            onCloseControlsEditor();
+          }}
+          onCancel={onCloseControlsEditor}
         />
       ) : null}
     </>

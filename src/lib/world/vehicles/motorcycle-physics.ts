@@ -2,11 +2,13 @@ import {
   createInitialMotoDrivetrain,
   kphToWorldPxPerSec,
   MOTO_DRIVETRAIN_SPECS,
+  setMotoDriveMode,
   shiftMotoGear,
   toggleMotoFeature,
   toggleMotoHighBeam,
   toggleMotoShiftAssist,
   toggleMotoSignal,
+  type MotoDriveMode,
   type MotoDrivetrainSpec,
   type MotorcycleDrivetrainState,
   type MotoRideMode,
@@ -17,11 +19,13 @@ export {
   createInitialMotoDrivetrain,
   kphToWorldPxPerSec,
   MOTO_DRIVETRAIN_SPECS,
+  setMotoDriveMode,
   shiftMotoGear,
   toggleMotoFeature,
   toggleMotoHighBeam,
   toggleMotoShiftAssist,
   toggleMotoSignal,
+  type MotoDriveMode,
   type MotoDrivetrainSpec,
   type MotorcycleDrivetrainState,
   type MotoRideMode,
@@ -85,16 +89,16 @@ export function stepMotoDrivetrain(
     state.issStandby = false;
   }
 
-  if (spec.transmission === "manual-6" && state.gear === 0 && throttle > 0.1 && state.autoShift) {
-    state.gear = 1;
-    autoShifted = true;
-  }
+  const isNeutral = state.driveMode === "N" || (spec.transmission === "manual-6" && state.gear === 0 && state.driveMode !== "R");
+  const isReverse = state.driveMode === "R";
 
   const absBefore = Math.abs(state.speedKph);
   const canDrift =
+    !isNeutral &&
+    !isReverse &&
     driftBrake > 0.15 &&
-    state.speedKph > 20 &&
-    (Math.abs(state.smoothedSteer) > 0.16 || Math.abs(state.driftAngle) > 0.14);
+    state.speedKph > 18 &&
+    (Math.abs(state.smoothedSteer) > 0.14 || Math.abs(state.driftAngle) > 0.12);
   const wasDrifting = state.isDrifting;
   state.isDrifting = canDrift;
 
@@ -128,24 +132,35 @@ export function stepMotoDrivetrain(
   const aeroDrag = 3.0 + speedRatio * speedRatio * 17.5;
   const driftExitMult = state.driftExitBoostSec > 0 ? 1.18 : 1.0;
 
-  if (throttle > 0.02) {
+  if (isNeutral) {
+    // Neutral (N): free-rev engine without sending drive torque to the rear wheel!
+    const targetN = spec.idleRpm + throttle * (spec.redlineRpm - spec.idleRpm - 480);
+    state.rpm += (targetN - state.rpm) * Math.min(1, dt * 13);
+    accelKph = state.speedKph > 0.2 ? -(4.2 + aeroDrag * 0.5) : 0;
+  } else if (isReverse) {
+    // Reverse (R): smooth reverse-assist walk-back using Gas pedal (up to -9.5 km/h)
+    if (throttle > 0.05 && brake < 0.1) {
+      state.speedKph = Math.max(-9.5, state.speedKph - throttle * 20 * dt);
+    } else if (state.speedKph < 0) {
+      const stopRate = brake > 0.05 ? 46 * brake : 24;
+      state.speedKph = Math.min(0, state.speedKph + stopRate * dt);
+    } else if (state.speedKph > 0) {
+      state.speedKph = Math.max(0, state.speedKph - 42 * dt);
+    }
+    accelKph = 0;
+  } else if (throttle > 0.02) {
     if (spec.transmission === "manual-6") {
-      if (state.gear === 0) {
-        const targetN = spec.idleRpm + throttle * (spec.redlineRpm - spec.idleRpm - 550);
-        state.rpm += (targetN - state.rpm) * Math.min(1, dt * 12);
-      } else {
-        const gearTop = spec.gearMaxKph[state.gear] ?? spec.maxKph;
-        const prevTop = state.gear > 1 ? (spec.gearMaxKph[state.gear - 1] ?? 0) * 0.68 : 0;
-        const gearSpan = Math.max(18, gearTop - prevTop);
-        const gearNorm = Math.max(0, Math.min(1.06, (state.speedKph - prevTop) / gearSpan));
-        const powerBand = 0.74 + Math.sin(Math.min(1, gearNorm) * Math.PI) * 0.42;
-        const vvaBoost = state.vvaActive ? 1.15 : 1.0;
-        const gearLeverage = 1.48 - state.gear * 0.11;
-        accelKph =
-          state.speedKph >= gearTop - 0.5
-            ? -2
-            : throttle * spec.accelKphPerSec * gearLeverage * powerBand * vvaBoost * driftExitMult - aeroDrag;
-      }
+      const gearTop = spec.gearMaxKph[state.gear] ?? spec.maxKph;
+      const prevTop = state.gear > 1 ? (spec.gearMaxKph[state.gear - 1] ?? 0) * 0.68 : 0;
+      const gearSpan = Math.max(18, gearTop - prevTop);
+      const gearNorm = Math.max(0, Math.min(1.06, (state.speedKph - prevTop) / gearSpan));
+      const powerBand = 0.74 + Math.sin(Math.min(1, gearNorm) * Math.PI) * 0.42;
+      const vvaBoost = state.vvaActive ? 1.15 : 1.0;
+      const gearLeverage = 1.48 - state.gear * 0.11;
+      accelKph =
+        state.speedKph >= gearTop - 0.5
+          ? -2
+          : throttle * spec.accelKphPerSec * gearLeverage * powerBand * vvaBoost * driftExitMult - aeroDrag;
     } else {
       const modeMult = state.rideMode === "S-MODE" ? 1.12 : state.rideMode === "T-MODE" ? 0.94 : 1.0;
       const yShiftBoost = spec.transmission === "yecvt" ? 1 + state.yShiftLevel * 0.08 : 1.0;
@@ -165,30 +180,34 @@ export function stepMotoDrivetrain(
     accelKph = state.speedKph > 0.2 ? -(engineBrake + aeroDrag * 0.6) : 0;
   }
 
-  const effectiveBrake = canDrift ? Math.max(brake, 0.34) : Math.max(brake, driftBrake * 1.35);
+  // Pure Brake (ABS stop) vs Pure Drift (rear slip scrub — lighter speed bleed while drifting!)
+  const driftScrub = canDrift ? 0.22 : driftBrake * 0.85;
+  const effectiveBrake = Math.max(brake, driftScrub);
   const hardBraking =
-    (brake > 0.4 && absBefore > 26) || (driftBrake > 0.4 && !canDrift && absBefore > 20);
-  state.braking = (brake > 0.08 || driftBrake > 0.08) && state.speedKph > 0.5;
+    (brake > 0.4 && absBefore > 24) || (driftBrake > 0.4 && !canDrift && absBefore > 22);
+  state.braking = (brake > 0.08 || driftBrake > 0.08) && absBefore > 0.5;
 
-  if (effectiveBrake > 0.05) {
-    if (state.speedKph > 0.4) {
+  if (!isReverse) {
+    if (effectiveBrake > 0.05 && state.speedKph > 0.2) {
       accelKph -= effectiveBrake * spec.brakeKphPerSec;
-    } else if (brake > 0.05 && throttle < 0.05) {
-      state.speedKph = Math.max(-7.5, state.speedKph - brake * 18 * dt);
-      accelKph = 0;
+    } else if (state.speedKph < 0) {
+      state.speedKph = Math.min(0, state.speedKph + 30 * dt);
     }
-  } else if (state.speedKph < 0) {
-    state.speedKph = Math.min(0, state.speedKph + 26 * dt);
-  }
 
-  if (state.speedKph >= 0) {
-    const prevKph = state.speedKph;
-    state.speedKph = Math.max(0, Math.min(spec.maxKph, state.speedKph + accelKph * dt));
-    if (prevKph > 0 && state.speedKph < 0.15 && throttle < 0.05) state.speedKph = 0;
+    if (state.speedKph >= 0) {
+      const prevKph = state.speedKph;
+      state.speedKph = Math.max(0, Math.min(spec.maxKph, state.speedKph + accelKph * dt));
+      if (prevKph > 0 && state.speedKph < 0.15 && throttle < 0.05) state.speedKph = 0;
+    }
   }
 
   if (state.issStandby) {
     state.rpm += (0 - state.rpm) * Math.min(1, dt * 12);
+  } else if (isNeutral) {
+    // Already updated in Neutral free-rev branch above
+  } else if (isReverse) {
+    const revTarget = spec.idleRpm + throttle * 1550;
+    state.rpm += (revTarget - state.rpm) * Math.min(1, dt * 10);
   } else if (spec.transmission === "manual-6") {
     if (state.gear > 0) {
       const cap = spec.gearMaxKph[state.gear] ?? spec.maxKph;

@@ -1,8 +1,12 @@
 import type {
   SavedWorldAccessory,
+  SavedWorldBackItem,
   SavedWorldBodyBuild,
   SavedWorldChinStyle,
+  SavedWorldEyeStyle,
   SavedWorldEyewear,
+  SavedWorldFaceExtra,
+  SavedWorldFacialHair,
   SavedWorldGender,
   SavedWorldHairStyle,
   SavedWorldHeight,
@@ -17,6 +21,8 @@ export interface ResolvedWorldAvatarStyle {
   skinColor: string;
   pantsColor: string;
   hairColor: string;
+  shoeColor: string;
+  wheelchairColor: string;
   accessory: SavedWorldAccessory;
   hairStyle: SavedWorldHairStyle;
   bodyBuild: SavedWorldBodyBuild;
@@ -27,15 +33,23 @@ export interface ResolvedWorldAvatarStyle {
   outfitStyle: SavedWorldOutfit;
   mobility: SavedWorldMobility;
   eyewear: SavedWorldEyewear;
+  eyeStyle: SavedWorldEyeStyle;
+  facialHair: SavedWorldFacialHair;
+  faceExtra: SavedWorldFaceExtra;
+  backItem: SavedWorldBackItem;
   hideBackpack: boolean;
 }
 
 export function resolveAvatarStyle(style: WorldAvatarStyle): ResolvedWorldAvatarStyle {
+  const backItem: SavedWorldBackItem =
+    style.backItem ?? (style.hideBackpack ? "none" : "backpack");
   return {
     shirtColor: style.shirtColor || "#5B8DEF",
     skinColor: style.skinColor || "#F5D0B5",
     pantsColor: style.pantsColor ?? "#334155",
     hairColor: style.hairColor ?? "#362928",
+    shoeColor: style.shoeColor ?? "#334362",
+    wheelchairColor: style.wheelchairColor ?? "#2563EB",
     accessory: style.accessory ?? "none",
     hairStyle: style.hairStyle ?? "classic",
     bodyBuild: style.bodyBuild ?? "regular",
@@ -46,7 +60,11 @@ export function resolveAvatarStyle(style: WorldAvatarStyle): ResolvedWorldAvatar
     outfitStyle: style.outfitStyle ?? "sweater",
     mobility: style.mobility ?? "standing",
     eyewear: style.eyewear ?? "none",
-    hideBackpack: Boolean(style.hideBackpack),
+    eyeStyle: style.eyeStyle ?? "classic",
+    facialHair: style.facialHair ?? "none",
+    faceExtra: style.faceExtra ?? "none",
+    backItem,
+    hideBackpack: backItem === "none",
   };
 }
 
@@ -56,35 +74,41 @@ export function avatarStyleMeshKey(style: ResolvedWorldAvatarStyle): string {
     style.hairStyle,
     style.hairColor,
     style.chinStyle,
-    style.chinStyle === "long" ? style.skinColor : "",
+    style.chinStyle === "long" || style.chinStyle === "square" ? style.skinColor : "",
     style.genderStyle,
     style.outfitStyle,
     style.mobility,
+    style.mobility === "wheelchair" ? style.wheelchairColor : "",
     style.eyewear,
+    style.eyeStyle,
+    style.facialHair,
+    style.faceExtra,
     style.posture,
-    style.hideBackpack ? "1" : "0",
+    style.backItem,
   ].join("|");
 }
 
 export const AVATAR_SKIN_SWATCHES: ReadonlyArray<{ hex: string; name: string }> = [
-  { hex: "#FDE8D8", name: "Fair / Porcelain" },
-  { hex: "#F5D0B5", name: "Warm Sand" },
-  { hex: "#E5B58F", name: "Light Morena" },
-  { hex: "#DDA982", name: "Honey Tan" },
+  { hex: "#FDE8D8", name: "Maputi" },
+  { hex: "#F5D0B5", name: "Tisoy / Tisay" },
+  { hex: "#E5B58F", name: "Mestisahin" },
+  { hex: "#DDA982", name: "Light Moreno" },
   { hex: "#B87D52", name: "Kayumanggi" },
-  { hex: "#8D5524", name: "Chestnut" },
-  { hex: "#5C3824", name: "Deep Espresso" },
-  { hex: "#2D1B14", name: "Dark / Ebony" },
+  { hex: "#8D5524", name: "Moreno" },
+  { hex: "#5C3824", name: "Maitim" },
+  { hex: "#2D1B14", name: "Pinakamaitim" },
 ];
 
 export const AVATAR_HAIR_SWATCHES: ReadonlyArray<{ hex: string; name: string }> = [
-  { hex: "#1F1918", name: "Jet Black" },
+  { hex: "#1F1918", name: "Itim" },
   { hex: "#362928", name: "Dark Brown" },
   { hex: "#7C4A2B", name: "Chestnut" },
+  { hex: "#A16207", name: "Golden Brown" },
   { hex: "#D4A359", name: "Blonde" },
-  { hex: "#B91C1C", name: "Crimson" },
-  { hex: "#2563EB", name: "Cobalt" },
-  { hex: "#EC4899", name: "Sakura Pink" },
+  { hex: "#B91C1C", name: "Pula" },
+  { hex: "#2563EB", name: "Asul" },
+  { hex: "#EC4899", name: "Pink" },
+  { hex: "#7C3AED", name: "Violet" },
   { hex: "#E2E8F0", name: "Silver" },
 ];
 
@@ -96,67 +120,120 @@ export const AVATAR_SHIRT_SWATCHES: ReadonlyArray<{ hex: string; name: string }>
   { hex: "#EC6B99", name: "Rose" },
   { hex: "#38B2AC", name: "Teal" },
   { hex: "#E96B56", name: "Coral" },
-  { hex: "#F2C94C", name: "Sunflower" },
-  { hex: "#1E293B", name: "Obsidian" },
-  { hex: "#F8FAFC", name: "Crisp White" },
+  { hex: "#F2C94C", name: "Dilaw" },
+  { hex: "#1E293B", name: "Itim" },
+  { hex: "#F8FAFC", name: "Puti" },
 ];
 
 export const AVATAR_PANTS_SWATCHES: ReadonlyArray<{ hex: string; name: string }> = [
   { hex: "#334155", name: "Slate" },
-  { hex: "#1E3A8A", name: "Indigo Denim" },
-  { hex: "#111827", name: "Jet Black" },
+  { hex: "#1E3A8A", name: "Maong" },
+  { hex: "#111827", name: "Itim" },
   { hex: "#78716C", name: "Khaki" },
-  { hex: "#7F1D1D", name: "Burgundy" },
-  { hex: "#065F46", name: "Pine" },
+  { hex: "#7F1D1D", name: "Maroon" },
+  { hex: "#065F46", name: "Berde" },
   { hex: "#BE185D", name: "Berry" },
   { hex: "#CBD5E1", name: "Cream" },
+];
+
+export const AVATAR_SHOE_SWATCHES: ReadonlyArray<{ hex: string; name: string }> = [
+  { hex: "#334362", name: "Navy" },
+  { hex: "#F8FAFC", name: "Puti" },
+  { hex: "#18181B", name: "Itim" },
+  { hex: "#DC2626", name: "Pula" },
+  { hex: "#2563EB", name: "Asul" },
+  { hex: "#10B981", name: "Mint" },
+  { hex: "#D97706", name: "Gum Tan" },
+  { hex: "#EC4899", name: "Pink" },
+];
+
+export const AVATAR_WHEELCHAIR_SWATCHES: ReadonlyArray<{ hex: string; name: string }> = [
+  { hex: "#2563EB", name: "Cobalt" },
+  { hex: "#DC2626", name: "Pula" },
+  { hex: "#10B981", name: "Emerald" },
+  { hex: "#F59E0B", name: "Ginto" },
+  { hex: "#EC4899", name: "Pink" },
+  { hex: "#94A3B8", name: "Chrome" },
 ];
 
 export const BODY_BUILD_OPTIONS: ReadonlyArray<{
   id: SavedWorldBodyBuild;
   label: string;
 }> = [
-  { id: "slim", label: "Slim · Mapayat" },
-  { id: "regular", label: "Classic" },
-  { id: "athletic", label: "Athletic · Batak" },
-  { id: "chubby", label: "Chubby · Mataba" },
+  { id: "slim", label: "Mapayat" },
+  { id: "regular", label: "Sakto Lang" },
+  { id: "athletic", label: "Batak" },
+  { id: "buff", label: "Macho" },
+  { id: "chubby", label: "Mataba" },
 ];
 
 export const HEIGHT_OPTIONS: ReadonlyArray<{
   id: SavedWorldHeight;
   label: string;
 }> = [
-  { id: "short", label: "Short · Maliit" },
-  { id: "regular", label: "Average" },
-  { id: "tall", label: "Tall · Matangkad" },
+  { id: "short", label: "Maliit" },
+  { id: "regular", label: "Katamtaman" },
+  { id: "tall", label: "Matangkad" },
 ];
 
 export const POSTURE_OPTIONS: ReadonlyArray<{
   id: SavedWorldPosture;
   label: string;
 }> = [
-  { id: "upright", label: "Upright" },
-  { id: "slouch", label: "Gamer Slouch" },
-  { id: "hunchback", label: "Hunch · Kuba" },
+  { id: "upright", label: "Tuwid" },
+  { id: "slouch", label: "Yuko" },
+  { id: "hunchback", label: "Kuba" },
 ];
 
 export const CHIN_OPTIONS: ReadonlyArray<{
   id: SavedWorldChinStyle;
   label: string;
 }> = [
-  { id: "normal", label: "Classic Chin" },
-  { id: "long", label: "Long · Mahaba Baba" },
-  { id: "crooked-left", label: "Crooked L · Tabingi" },
-  { id: "crooked-right", label: "Crooked R · Tabingi" },
+  { id: "normal", label: "Normal" },
+  { id: "long", label: "Mahaba Baba" },
+  { id: "crooked-left", label: "Tabingi (Kaliwa)" },
+  { id: "crooked-right", label: "Tabingi (Kanan)" },
+  { id: "square", label: "Panga" },
 ];
 
 export const GENDER_OPTIONS: ReadonlyArray<{
   id: SavedWorldGender;
   label: string;
 }> = [
-  { id: "unisex", label: "Unisex" },
-  { id: "feminine", label: "Feminine · Babae" },
-  { id: "masculine", label: "Masculine · Lalaki" },
+  { id: "unisex", label: "Neutral" },
+  { id: "feminine", label: "Babae" },
+  { id: "masculine", label: "Lalaki" },
+];
+
+export const EYE_STYLE_OPTIONS: ReadonlyArray<{
+  id: SavedWorldEyeStyle;
+  label: string;
+}> = [
+  { id: "classic", label: "Normal" },
+  { id: "sleepy", label: "Antok / Puyat" },
+  { id: "sparkle", label: "Malaki / Cute" },
+  { id: "sharp", label: "Seryoso" },
+];
+
+export const FACIAL_HAIR_OPTIONS: ReadonlyArray<{
+  id: SavedWorldFacialHair;
+  label: string;
+}> = [
+  { id: "none", label: "Wala" },
+  { id: "stubble", label: "Konting Balbas" },
+  { id: "mustache", label: "Bigote" },
+  { id: "goatee", label: "Goatee" },
+  { id: "full-beard", label: "Makapal" },
+];
+
+export const FACE_EXTRA_OPTIONS: ReadonlyArray<{
+  id: SavedWorldFaceExtra;
+  label: string;
+}> = [
+  { id: "none", label: "Wala" },
+  { id: "mask", label: "Face Mask" },
+  { id: "bandaid", label: "Band-Aid" },
+  { id: "blush-heavy", label: "Rosy Cheeks" },
 ];
 
 export const HAIR_STYLE_OPTIONS: ReadonlyArray<{
@@ -164,56 +241,76 @@ export const HAIR_STYLE_OPTIONS: ReadonlyArray<{
   label: string;
 }> = [
   { id: "classic", label: "Classic" },
-  { id: "long", label: "Long Flowing" },
-  { id: "ponytail", label: "High Ponytail" },
-  { id: "twin-buns", label: "Twin Buns" },
-  { id: "bob", label: "Cute Bob" },
-  { id: "afro", label: "Curly / Afro" },
-  { id: "spiky", label: "Anime Spiky" },
-  { id: "buzz", label: "Clean Buzz" },
-  { id: "bald", label: "Bald · Kalbo" },
+  { id: "curtains", label: "Hati sa Gitna" },
+  { id: "long", label: "Mahaba" },
+  { id: "ponytail", label: "Nakapusod" },
+  { id: "twin-buns", label: "Dalawang Pusod" },
+  { id: "braids", label: "Tirintas" },
+  { id: "bob", label: "Maikling Bob" },
+  { id: "mullet", label: "Mullet" },
+  { id: "afro", label: "Kulot / Afro" },
+  { id: "spiky", label: "Tutusok" },
+  { id: "buzz", label: "Semi-Kalbo" },
+  { id: "bald", label: "Kalbo" },
 ];
 
 export const OUTFIT_OPTIONS: ReadonlyArray<{
   id: SavedWorldOutfit;
   label: string;
 }> = [
-  { id: "sweater", label: "Cozy Sweater" },
-  { id: "hoodie", label: "Street Hoodie" },
+  { id: "sweater", label: "Sweater" },
+  { id: "hoodie", label: "Hoodie" },
   { id: "polo", label: "OJT Polo" },
-  { id: "dress", label: "Skirt & Top" },
-  { id: "jersey", label: "Hoops Jersey" },
+  { id: "barong", label: "Barong" },
+  { id: "jacket", label: "Varsity Jacket" },
+  { id: "dress", label: "Palda / Dress" },
+  { id: "jersey", label: "Jersey" },
+  { id: "sando", label: "Sando" },
 ];
 
 export const EYEWEAR_OPTIONS: ReadonlyArray<{
   id: SavedWorldEyewear;
   label: string;
 }> = [
-  { id: "none", label: "No Eyewear" },
-  { id: "glasses", label: "Round Glasses" },
-  { id: "shades", label: "Cool Shades" },
+  { id: "none", label: "Wala" },
+  { id: "glasses", label: "Bilog" },
+  { id: "square", label: "Kwadrado" },
+  { id: "shades", label: "Shades" },
+  { id: "visor", label: "Cyber Visor" },
 ];
 
 export const MOBILITY_OPTIONS: ReadonlyArray<{
   id: SavedWorldMobility;
   label: string;
 }> = [
-  { id: "standing", label: "On Foot" },
-  { id: "wheelchair", label: "Wheelchair" },
+  { id: "standing", label: "Naglalakad" },
+  { id: "wheelchair", label: "Naka-Wheelchair" },
+];
+
+export const BACK_ITEM_OPTIONS: ReadonlyArray<{
+  id: SavedWorldBackItem;
+  label: string;
+}> = [
+  { id: "backpack", label: "OJT Backpack" },
+  { id: "sling", label: "Sling Bag" },
+  { id: "wings", label: "Dev Wings" },
+  { id: "none", label: "Wala" },
 ];
 
 export const ACCESSORY_OPTIONS: ReadonlyArray<{
   id: SavedWorldAccessory;
   label: string;
 }> = [
-  { id: "none", label: "No Hat" },
+  { id: "none", label: "Wala" },
   { id: "headphones", label: "Headphones" },
-  { id: "cap", label: "Baseball Cap" },
+  { id: "cap", label: "Cap" },
+  { id: "bucket-hat", label: "Bucket Hat" },
   { id: "sunhat", label: "Sun Hat" },
-  { id: "beanie", label: "Knit Beanie" },
-  { id: "sprout", label: "Leaf Sprout" },
-  { id: "ribbon", label: "Cute Ribbon" },
-  { id: "bandana", label: "Street Bandana" },
+  { id: "beanie", label: "Beanie" },
+  { id: "sprout", label: "Dahon" },
+  { id: "ribbon", label: "Ribbon" },
+  { id: "bandana", label: "Bandana" },
+  { id: "cat-ears", label: "Cat Ears" },
   { id: "crown", label: "486h Crown" },
   { id: "glasses", label: "Classic Specs" },
 ];
@@ -252,75 +349,111 @@ export function normalizeStyleForEditor(
 export const AVATAR_QUICK_PRESETS: ReadonlyArray<{
   id: string;
   label: string;
+  caption: string;
   style: Partial<WorldAvatarStyle>;
 }> = [
   {
+    id: "kuba-dev",
+    label: "Kuba Dev",
+    caption: "Puyat · Hoodie · Kuba",
+    style: {
+      posture: "hunchback",
+      bodyBuild: "slim",
+      eyeStyle: "sleepy",
+      eyewear: "square",
+      hairStyle: "curtains",
+      outfitStyle: "hoodie",
+      shirtColor: "#1E293B",
+      accessory: "headphones",
+      backItem: "backpack",
+      faceExtra: "none",
+      mobility: "standing",
+    },
+  },
+  {
     id: "babae-chic",
     label: "Babae Chic",
+    caption: "Mahaba · Palda · Ribbon",
     style: {
       genderStyle: "feminine",
       hairStyle: "long",
       hairColor: "#362928",
+      eyeStyle: "sparkle",
       outfitStyle: "dress",
       shirtColor: "#EC6B99",
       pantsColor: "#1E293B",
+      shoeColor: "#F8FAFC",
       accessory: "ribbon",
       posture: "upright",
       chinStyle: "normal",
       bodyBuild: "regular",
       heightPreset: "regular",
-      mobility: "standing",
-    },
-  },
-  {
-    id: "kuba-dev",
-    label: "Kuba Dev",
-    style: {
-      posture: "hunchback",
-      bodyBuild: "slim",
-      eyewear: "glasses",
-      hairStyle: "spiky",
-      outfitStyle: "hoodie",
-      shirtColor: "#1E293B",
-      accessory: "headphones",
+      facialHair: "none",
+      faceExtra: "blush-heavy",
       mobility: "standing",
     },
   },
   {
     id: "gigachad",
     label: "Mahaba Baba",
+    caption: "Macho · Matangkad · Shades",
     style: {
       genderStyle: "masculine",
       chinStyle: "long",
-      bodyBuild: "athletic",
+      bodyBuild: "buff",
       heightPreset: "tall",
       posture: "upright",
+      eyeStyle: "sharp",
       eyewear: "shades",
+      facialHair: "goatee",
       outfitStyle: "jersey",
       shirtColor: "#2563EB",
+      shoeColor: "#DC2626",
       mobility: "standing",
     },
   },
   {
     id: "smol-bean",
     label: "Maliit Cute",
+    caption: "Maliit · Mataba · Dahon",
     style: {
       heightPreset: "short",
       bodyBuild: "chubby",
       hairStyle: "twin-buns",
+      eyeStyle: "sparkle",
       shirtColor: "#F2C94C",
       accessory: "sprout",
+      faceExtra: "blush-heavy",
       posture: "upright",
       chinStyle: "normal",
       mobility: "standing",
     },
   },
   {
+    id: "commuter-ojt",
+    label: "Commuter OJT",
+    caption: "Barong / Polo · Face Mask",
+    style: {
+      outfitStyle: "polo",
+      shirtColor: "#F8FAFC",
+      pantsColor: "#1E3A8A",
+      hairStyle: "mullet",
+      faceExtra: "mask",
+      eyewear: "glasses",
+      backItem: "sling",
+      accessory: "bucket-hat",
+      posture: "upright",
+      mobility: "standing",
+    },
+  },
+  {
     id: "wheelchair-pro",
-    label: "Wheelchair Pro",
+    label: "Naka-Wheelchair",
+    caption: "Wheelchair · Varsity · Cap",
     style: {
       mobility: "wheelchair",
-      outfitStyle: "polo",
+      wheelchairColor: "#2563EB",
+      outfitStyle: "jacket",
       shirtColor: "#38B2AC",
       accessory: "cap",
       posture: "upright",

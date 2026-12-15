@@ -289,6 +289,44 @@ export function buildAvatarAccessory(
     return g;
   }
 
+  if (accessory === "bucket-hat") {
+    const hatMat = new three.MeshStandardMaterial({ color: "#334155", roughness: 0.82 });
+    const bandMat = new three.MeshStandardMaterial({ color: "#F8FAFC", roughness: 0.7 });
+    const crown = new three.Mesh(new three.CylinderGeometry(0.28, 0.34, 0.22, 16), hatMat);
+    crown.position.y = 0.28;
+    g.add(crown);
+    const brim = new three.Mesh(new three.CylinderGeometry(0.35, 0.48, 0.09, 18), hatMat);
+    brim.position.y = 0.16;
+    g.add(brim);
+    const strip = new three.Mesh(new three.CylinderGeometry(0.335, 0.345, 0.035, 16), bandMat);
+    strip.position.y = 0.21;
+    g.add(strip);
+    return g;
+  }
+
+  if (accessory === "cat-ears") {
+    const bandMat = new three.MeshStandardMaterial({ color: "#1E293B", roughness: 0.5 });
+    const innerMat = new three.MeshStandardMaterial({ color: "#FDA4AF", roughness: 0.65 });
+    const band = new three.Mesh(new three.TorusGeometry(0.335, 0.026, 7, 18, Math.PI), bandMat);
+    band.position.y = 0.05;
+    g.add(band);
+    const outerGeo = new three.ConeGeometry(0.11, 0.22, 4);
+    const innerGeo = new three.ConeGeometry(0.065, 0.14, 4);
+    for (const dir of [-1, 1]) {
+      const ear = new three.Mesh(outerGeo, bandMat);
+      ear.position.set(dir * 0.2, 0.38, 0.02);
+      ear.rotation.z = -dir * 0.24;
+      ear.rotation.y = Math.PI * 0.25;
+      g.add(ear);
+      const inner = new three.Mesh(innerGeo, innerMat);
+      inner.position.set(dir * 0.195, 0.37, 0.055);
+      inner.rotation.z = -dir * 0.24;
+      inner.rotation.y = Math.PI * 0.25;
+      g.add(inner);
+    }
+    return g;
+  }
+
   // 486h Royal Jeweled Golden Crown!
   const crownMat = new three.MeshStandardMaterial({
     color: "#FACC15",

@@ -1,12 +1,7 @@
 "use client";
 
 import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
   Eye,
-  Flame,
   Lightbulb,
   LogOut,
   Settings2,
@@ -14,12 +9,15 @@ import {
   TriangleAlert,
   Volume2,
 } from "lucide-react";
-import type { PointerEvent } from "react";
 import type { WorldCameraMode, WorldVehicleHudState } from "@/lib/world/types";
+import type { MotoDriveMode } from "@/lib/world/vehicles/motorcycle-physics";
+
+export { MobileMotoThumbPads } from "@/components/world/world-moto-thumb-pads";
 
 export interface MotoControlCallbacks {
   onHonk: () => void;
   onDismount: () => void;
+  onSetDriveMode: (mode: MotoDriveMode) => void;
   onShiftGear: (delta: 1 | -1) => void;
   onToggleShiftAssist: () => void;
   onToggleFeature: () => void;
@@ -170,7 +168,7 @@ export function MotoSwitchgearPopover({
 
       {showKeybinds ? (
         <div className="border-t border-zinc-800 pt-1.5 font-mono text-[9px] leading-relaxed text-zinc-400">
-          WASD Drive · SPACE Drift · Q/E Shift · Z/C Signal · L Beam · V POV · F Park
+          W Gas · S Brake · SPACE Drift · N Neutral · R Reverse · Q/E Shift · Z/C Signal · L Beam · V POV · F Park
         </div>
       ) : null}
     </div>
@@ -261,133 +259,6 @@ export function DesktopMotoActionRow({
         <LogOut className="h-3 w-3" aria-hidden="true" />
         <span>Park</span>
       </button>
-    </div>
-  );
-}
-
-/**
- * Multi-touch pointer-captured mobile pedals & corner steer pads.
- * Uses setPointerCapture so thumbs never drop gas/steering if they drift slightly!
- */
-export function MobileMotoThumbPads({
-  vehicle,
-  isCompactLandscape,
-  onShiftGear,
-  onHonk,
-  onMotoControl,
-}: {
-  vehicle: WorldVehicleHudState;
-  isCompactLandscape: boolean;
-  onShiftGear: (delta: 1 | -1) => void;
-  onHonk: () => void;
-  onMotoControl: MotoControlCallbacks["onMotoControl"];
-}) {
-  const isManual = vehicle.transmission === "manual-6";
-  const isYecvt = vehicle.transmission === "yecvt";
-
-  function bindHold(
-    downPatch: Parameters<MotoControlCallbacks["onMotoControl"]>[0],
-    upPatch: Parameters<MotoControlCallbacks["onMotoControl"]>[0],
-  ) {
-    return {
-      onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
-        e.stopPropagation();
-        try {
-          e.currentTarget.setPointerCapture(e.pointerId);
-        } catch {
-          // Ignore unsupported capture.
-        }
-        onMotoControl(downPatch);
-      },
-      onPointerUp: (e: PointerEvent<HTMLButtonElement>) => {
-        e.stopPropagation();
-        onMotoControl(upPatch);
-      },
-      onPointerCancel: () => onMotoControl(upPatch),
-    };
-  }
-
-  const steerSize = isCompactLandscape ? "h-12 w-12" : "h-14 w-14";
-  const pedalHeight = isCompactLandscape ? "h-12" : "h-14";
-
-  return (
-    <div className="pointer-events-none absolute right-[max(0.65rem,env(safe-area-inset-right))] bottom-[max(0.65rem,env(safe-area-inset-bottom))] left-[max(0.65rem,env(safe-area-inset-left))] z-30 flex items-end justify-between">
-      {/* Bottom-Left Steering */}
-      <div className="pointer-events-auto flex items-center gap-2">
-        <button
-          type="button"
-          aria-label="Steer left"
-          {...bindHold({ steer: 1 }, { steer: 0 })}
-          className={`flex ${steerSize} touch-none items-center justify-center rounded-2xl border border-zinc-600/80 bg-zinc-950/85 text-white shadow-lg backdrop-blur-sm active:scale-95 active:bg-primary`}
-        >
-          <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          aria-label="Steer right"
-          {...bindHold({ steer: -1 }, { steer: 0 })}
-          className={`flex ${steerSize} touch-none items-center justify-center rounded-2xl border border-zinc-600/80 bg-zinc-950/85 text-white shadow-lg backdrop-blur-sm active:scale-95 active:bg-primary`}
-        >
-          <ArrowRight className="h-5 w-5" aria-hidden="true" />
-        </button>
-      </div>
-
-      {/* Bottom-Right Shift / Horn Mini-Row + Drift & Gas Pedals */}
-      <div className="pointer-events-auto flex flex-col items-end gap-1.5">
-        <div className="flex items-center gap-1.5">
-          {isManual || isYecvt ? (
-            <>
-              <button
-                type="button"
-                onClick={() => onShiftGear(-1)}
-                aria-label={isManual ? "Downshift" : "Y-Shift boost"}
-                className="flex h-8 items-center gap-0.5 rounded-xl border border-amber-400/60 bg-zinc-950/88 px-2 font-mono text-[10px] font-bold text-amber-300 shadow active:scale-95"
-              >
-                <ArrowDown className="h-3 w-3" aria-hidden="true" />
-                <span>{isManual ? "DN" : "Y+"}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onShiftGear(1)}
-                aria-label={isManual ? "Upshift" : "Relax Y-Shift"}
-                className="flex h-8 items-center gap-0.5 rounded-xl border border-sky-400/60 bg-zinc-950/88 px-2 font-mono text-[10px] font-bold text-sky-300 shadow active:scale-95"
-              >
-                <ArrowUp className="h-3 w-3" aria-hidden="true" />
-                <span>{isManual ? "UP" : "Y-"}</span>
-              </button>
-            </>
-          ) : null}
-          <button
-            type="button"
-            onClick={onHonk}
-            aria-label="Honk horn"
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-zinc-600/80 bg-zinc-950/88 text-sky-400 shadow active:scale-95"
-          >
-            <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            aria-label="Drift and Brake"
-            {...bindHold({ drift: 1, brake: 0.45 }, { drift: 0, brake: 0 })}
-            className={`flex ${pedalHeight} w-14 touch-none flex-col items-center justify-center rounded-2xl border border-orange-400/75 bg-orange-600/90 font-mono text-[9.5px] font-black text-white shadow-lg active:scale-95`}
-          >
-            <Flame className="h-4 w-4" aria-hidden="true" />
-            <span>DRIFT</span>
-          </button>
-          <button
-            type="button"
-            aria-label="Throttle Gas"
-            {...bindHold({ throttle: 1 }, { throttle: 0 })}
-            className={`flex ${pedalHeight} w-16 touch-none flex-col items-center justify-center rounded-2xl border border-emerald-400/75 bg-emerald-600/90 font-mono text-[9.5px] font-black text-white shadow-lg active:scale-95`}
-          >
-            <ArrowUp className="h-4 w-4" aria-hidden="true" />
-            <span>GAS</span>
-          </button>
-        </div>
-      </div>
     </div>
   );
 }

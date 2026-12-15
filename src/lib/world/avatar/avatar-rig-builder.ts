@@ -56,7 +56,11 @@ export function buildAvatarRigParts(
     roughness: 0.8,
     metalness: 0.03,
   });
-  const ownedMats: THREE.Material[] = [shirtMat, skinMat, pantsMat, contactShadowMat];
+  const shoeMat = new three.MeshStandardMaterial({
+    color: resolvedStyle.shoeColor,
+    roughness: 0.55,
+  });
+  const ownedMats: THREE.Material[] = [shirtMat, skinMat, pantsMat, shoeMat, contactShadowMat];
   const ownedGeos: THREE.BufferGeometry[] = [];
 
   // Chunky Rounded ACNH Legs + Rolled Pants Cuffs + Detailed Sneakers
@@ -69,7 +73,7 @@ export function buildAvatarRigParts(
     const cuff = new three.Mesh(kit.cuffGeo, kit.pantsCuffMat);
     cuff.position.y = -0.21;
     pivot.add(cuff);
-    const shoe = new three.Mesh(kit.shoeGeo, kit.shoeMat);
+    const shoe = new three.Mesh(kit.shoeGeo, shoeMat);
     shoe.scale.set(1, 0.79, 1.29);
     shoe.position.set(0, -0.265, 0.035);
     pivot.add(shoe);
@@ -91,8 +95,14 @@ export function buildAvatarRigParts(
   const rightLegPivot = makeLeg(0.112);
   bodyGroup.add(leftLegPivot, rightLegPivot);
 
-  // Plump Pear-Shaped Sweater Torso + Neck Bridge + Ribbed Hem + Collar + Front Pocket
-  const torso = new three.Mesh(kit.torsoGeo, shirtMat);
+  // Plump Pear-Shaped (or organically curved Kuba/Yuko) Torso + Neck + Hem + Collar
+  const initialTorsoGeo =
+    resolvedStyle.posture === "hunchback"
+      ? kit.kubaTorsoGeo
+      : resolvedStyle.posture === "slouch"
+        ? kit.slouchTorsoGeo
+        : kit.torsoGeo;
+  const torso = new three.Mesh(initialTorsoGeo, shirtMat);
   torso.position.y = 0.58;
   bodyGroup.add(torso);
 
@@ -185,10 +195,16 @@ export function buildAvatarRigParts(
   }
 
   // Stubby ACNH Arms with Sweater Cuffs, Rounded Hands & Exact Hand Prop Mounts
-  function makeArm(dir: -1 | 1): { pivot: THREE.Group; handMount: THREE.Group } {
+  function makeArm(dir: -1 | 1): {
+    pivot: THREE.Group;
+    handMount: THREE.Group;
+    sleeve: THREE.Mesh;
+    cuff: THREE.Mesh;
+  } {
     const pivot = new three.Group();
     pivot.position.set(dir * 0.275, 0.76, 0);
-    const arm = new three.Mesh(kit.armGeo, shirtMat);
+    const isSando = resolvedStyle.outfitStyle === "sando";
+    const arm = new three.Mesh(kit.armGeo, isSando ? skinMat : shirtMat);
     arm.position.y = -0.12;
     arm.rotation.z = dir * 0.2;
     arm.position.x = dir * 0.016;
@@ -196,6 +212,7 @@ export function buildAvatarRigParts(
     const cuff = new three.Mesh(kit.armCuffGeo, kit.collarMat);
     cuff.position.set(dir * 0.032, -0.2, 0);
     cuff.rotation.z = dir * 0.2;
+    cuff.visible = !isSando;
     pivot.add(cuff);
     const hand = new three.Mesh(kit.handGeo, skinMat);
     hand.position.set(dir * 0.044, -0.25, 0);
@@ -203,7 +220,7 @@ export function buildAvatarRigParts(
     const handMount = new three.Group();
     handMount.position.set(dir * 0.044, -0.25, 0);
     pivot.add(handMount);
-    return { pivot, handMount };
+    return { pivot, handMount, sleeve: arm, cuff };
   }
 
   const leftArm = makeArm(-1);
@@ -212,6 +229,10 @@ export function buildAvatarRigParts(
   const rightArmPivot = rightArm.pivot;
   const leftHandMount = leftArm.handMount;
   const rightHandMount = rightArm.handMount;
+  const leftSleeveMesh = opts?.staticStyle ? null : leftArm.sleeve;
+  const rightSleeveMesh = opts?.staticStyle ? null : rightArm.sleeve;
+  const leftArmCuffMesh = opts?.staticStyle ? null : leftArm.cuff;
+  const rightArmCuffMesh = opts?.staticStyle ? null : rightArm.cuff;
   bodyGroup.add(leftArmPivot, rightArmPivot);
 
   // Built-in Zero-Idle-Cost Emote Coffee Cup (only visible during "coffee" emote!)
@@ -361,7 +382,9 @@ export function buildAvatarRigParts(
   bodyGroup.add(bodyFeatureGroup);
 
   const wheelchair =
-    resolvedStyle.mobility === "wheelchair" ? buildWheelchairRig(three) : null;
+    resolvedStyle.mobility === "wheelchair"
+      ? buildWheelchairRig(three, resolvedStyle.wheelchairColor)
+      : null;
   if (wheelchair) {
     wheelchairMount.add(wheelchair.group);
   }
@@ -375,7 +398,7 @@ export function buildAvatarRigParts(
   const rigOpt = {
     liveMaterials: opts?.staticStyle
       ? new Set<THREE.Material>()
-      : new Set<THREE.Material>([shirtMat, skinMat, pantsMat]),
+      : new Set<THREE.Material>([shirtMat, skinMat, pantsMat, shoeMat]),
     keepRootDynamic: true,
     disposeReplaced: false,
     outCreatedGeos: ownedGeos,
@@ -419,7 +442,9 @@ export function buildAvatarRigParts(
     rightHandMount,
     contactShadow,
     contactShadowMat,
+    kit,
     torso,
+    neck,
     hem,
     collar,
     pocketMesh,
@@ -428,6 +453,10 @@ export function buildAvatarRigParts(
     rightLegPivot,
     leftArmPivot,
     rightArmPivot,
+    leftSleeveMesh,
+    rightSleeveMesh,
+    leftArmCuffMesh,
+    rightArmCuffMesh,
     headGroup,
     accessoryGroup,
     bodyFeatureGroup,
@@ -452,6 +481,7 @@ export function buildAvatarRigParts(
     shirtMat,
     skinMat,
     pantsMat,
+    shoeMat,
     ownedMats,
     ownedGeos,
   };

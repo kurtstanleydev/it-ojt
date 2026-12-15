@@ -10,11 +10,13 @@ import { playWorldChime } from "@/lib/world/sfx";
 import type { WorldVehicleHudState } from "@/lib/world/types";
 import {
   MOTO_DRIVETRAIN_SPECS,
+  setMotoDriveMode,
   shiftMotoGear,
   toggleMotoFeature,
   toggleMotoHighBeam,
   toggleMotoShiftAssist,
   toggleMotoSignal,
+  type MotoDriveMode,
   type MotoTurnSignal,
 } from "@/lib/world/vehicles/motorcycle-physics";
 
@@ -35,6 +37,7 @@ export function buildVehicleHudState(ctx: EngineContext): WorldVehicleHudState |
       redlineRpm: dtSpec.redlineRpm,
       maxKph: dtSpec.maxKph,
       gear: d.gear,
+      driveMode: d.driveMode,
       transmission: dtSpec.transmission,
       autoShift: d.autoShift,
       vvaActive: d.vvaActive,
@@ -79,6 +82,22 @@ export function emitVehicleHudState(ctx: EngineContext, force = false): void {
   if (!force && now - ctx.lastVehicleHudMs < 75) return;
   ctx.lastVehicleHudMs = now;
   ctx.state.onVehicleChange?.(buildVehicleHudState(ctx));
+}
+
+export function setActiveMotorcycleDriveMode(
+  ctx: EngineContext,
+  mode: MotoDriveMode,
+): void {
+  const v = ctx.activeVehicle;
+  if (v?.kind !== "motorcycle") return;
+  const res = setMotoDriveMode(v.drivetrain, mode, Date.now());
+  if (res.callout) {
+    ctx.selfAvatar.chatText = res.callout;
+    ctx.selfAvatar.chatExpiresAt = Date.now() + 2000;
+  }
+  if (!res.changed) return;
+  playWorldChime(mode === "D" ? 760 : mode === "N" ? 640 : 520);
+  emitVehicleHudState(ctx, true);
 }
 
 export function shiftActiveMotorcycleGear(ctx: EngineContext, delta: 1 | -1): void {

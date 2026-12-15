@@ -155,6 +155,7 @@ import type { WorldMemberSnapshot } from "@/lib/world/types";
 import {
   createInitialMotoDrivetrain,
   MOTO_DRIVETRAIN_SPECS,
+  setMotoDriveMode,
   shiftMotoGear,
   stepMotoDrivetrain,
   toggleMotoFeature,
@@ -162,6 +163,13 @@ import {
   toggleMotoShiftAssist,
   toggleMotoSignal,
 } from "@/lib/world/vehicles/motorcycle-physics";
+import {
+  normalizeWorldControlSettings,
+  resolveControlSlotCoords,
+} from "@/lib/world/control-settings";
+import { createCurvedTorsoGeometry } from "@/lib/world/avatar/avatar-body-meshes";
+import { turnedProfile } from "@/lib/world/model-geometry";
+import * as THREE from "three";
 import {
   resolveRidingMotorcycleCollisions,
   resolveWalkingVehicleCollisions,
@@ -1542,5 +1550,95 @@ describe("world Manila sky phases", () => {
     expect(MOTO_CAPSULE_RADIUS).toBe(13);
     expect(JEEP_CAPSULE_HALF_LEN).toBe(54);
     expect(JEEP_CAPSULE_RADIUS).toBe(33);
+  });
+
+  it("separates motorcycle Drive/Neutral/Reverse modes and Brake vs Drift physics cleanly", () => {
+    const pcx = createInitialMotoDrivetrain("pcx");
+    expect(pcx.driveMode).toBe("D");
+
+    // 1. Neutral (N): free-revs RPM on throttle without moving forward
+    expect(setMotoDriveMode(pcx, "N").changed).toBe(true);
+    for (let i = 0; i < 15; i += 1) {
+      stepMotoDrivetrain(pcx, { throttle: 1, brake: 0, driftBrake: 0, steer: 0, dt: 0.04, nowMs: i * 40 });
+    }
+    expect(pcx.speedKph).toBe(0);
+    expect(pcx.rpm).toBeGreaterThan(5500);
+
+    // 2. Reverse (R): Gas backs up smoothly; Brake stops cleanly
+    expect(setMotoDriveMode(pcx, "R").changed).toBe(true);
+    for (let i = 0; i < 12; i += 1) {
+      stepMotoDrivetrain(pcx, { throttle: 1, brake: 0, driftBrake: 0, steer: 0, dt: 0.04, nowMs: 1000 + i * 40 });
+    }
+    expect(pcx.speedKph).toBeLessThan(-4);
+    for (let i = 0; i < 12; i += 1) {
+      stepMotoDrivetrain(pcx, { throttle: 0, brake: 1, driftBrake: 0, steer: 0, dt: 0.04, nowMs: 2000 + i * 40 });
+    }
+    expect(pcx.speedKph).toBe(0);
+
+    // 3. Drive (D): Pure Brake stops at 0 without reversing or drifting; Reverse blocked at speed
+    expect(setMotoDriveMode(pcx, "D").changed).toBe(true);
+    pcx.speedKph = 50;
+    expect(setMotoDriveMode(pcx, "R").changed).toBe(false);
+    stepMotoDrivetrain(pcx, { throttle: 0, brake: 1, driftBrake: 0, steer: 1, dt: 0.05, nowMs: 3000 });
+    expect(pcx.isDrifting).toBe(false);
+    expect(pcx.braking).toBe(true);
+    for (let i = 0; i < 40; i += 1) {
+      stepMotoDrivetrain(pcx, { throttle: 0, brake: 1, driftBrake: 0, steer: 0, dt: 0.05, nowMs: 3100 + i * 50 });
+    }
+    expect(pcx.speedKph).toBe(0);
+
+    // 4. Separate Drift input initiates drift slide while pure Brake did not
+    pcx.speedKph = 52;
+    for (let i = 0; i < 12; i += 1) {
+      stepMotoDrivetrain(pcx, { throttle: 0.7, brake: 0, driftBrake: 1, steer: 1, dt: 0.04, nowMs: 6000 + i * 40 });
+    }
+    expect(pcx.isDrifting).toBe(true);
+  });
+
+  it("sculpts organic Kuba curved torso geometry and normalizes custom control layouts", () => {
+    const baseTorso = turnedProfile(THREE, [
+      [0, -0.24], [0.254, -0.24], [0.293, -0.213], [0.279, -0.14],
+      [0.258, -0.055], [0.239, 0.03], [0.236, 0.095], [0.232, 0.154],
+      [0.217, 0.202], [0.166, 0.236], [0, 0.24],
+    ]);
+    const kubaTorso = createCurvedTorsoGeometry(baseTorso, 1.0);
+    const basePos = baseTorso.attributes.position!;
+    const kubaPos = kubaTorso.attributes.position!;
+    let maxBackArchDelta = 0;
+    let maxCollarForwardDelta = 0;
+    let maxWaistDelta = 0;
+    for (let i = 0; i < basePos.count; i += 1) {
+      const y = basePos.getY(i);
+      const dz = kubaPos.getZ(i) - basePos.getZ(i);
+      if (y <= -0.239) maxWaistDelta = Math.max(maxWaistDelta, Math.abs(dz));
+      if (y > -0.1 && y < 0.14 && basePos.getZ(i) < -0.15) {
+        maxBackArchDelta = Math.max(maxBackArchDelta, -dz);
+      }
+      if (y > 0.2) {
+        maxCollarForwardDelta = Math.max(maxCollarForwardDelta, dz);
+      }
+    }
+    // Waist stays anchored to hips/hem while mid-back curves outward and collar leans forward
+    expect(maxWaistDelta).toBeLessThan(0.002);
+    expect(maxBackArchDelta).toBeGreaterThan(0.045);
+    expect(maxCollarForwardDelta).toBeGreaterThan(0.07);
+    baseTorso.dispose();
+    kubaTorso.dispose();
+
+    // Custom controls normalization + left-handed mirroring & clamping
+    const norm = normalizeWorldControlSettings({
+      analogLocked: false,
+      buttonScale: 1.8,
+      controlOpacity: 0.1,
+      leftHanded: true,
+      motoSteerMode: "analog",
+      customLayout: { stick: { dxPct: 99, dyPct: -99 } },
+    });
+    expect(norm.analogLocked).toBe(false);
+    expect(norm.buttonScale).toBe(1.3);
+    expect(norm.controlOpacity).toBe(0.45);
+    expect(norm.customLayout?.stick).toEqual({ dxPct: 40, dyPct: -40 });
+    const mirroredStick = resolveControlSlotCoords("stick", { ...norm, customLayout: {} });
+    expect(mirroredStick.xPct).toBe(88);
   });
 });

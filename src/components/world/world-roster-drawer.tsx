@@ -3,19 +3,23 @@
 import {
   Compass,
   Cpu,
+  Gamepad2,
   MessageSquare,
   Palette,
   SlidersHorizontal,
   Users,
   X,
 } from "lucide-react";
+import { useState } from "react";
 import {
   WorldMenuLogTab,
   WorldMenuPrefsTab,
+  type WorldSettingsSubTab,
 } from "@/components/world/world-menu-log-prefs-tabs";
 import { WorldMenuMapTab } from "@/components/world/world-menu-map-tab";
 import { WorldMenuStyleTab } from "@/components/world/world-menu-style-tab";
 import { WorldMenuTeamTab } from "@/components/world/world-menu-team-tab";
+import type { WorldControlSettings } from "@/lib/world/control-settings";
 import {
   getWorldUiFxProfile,
   isLowQuality,
@@ -69,6 +73,8 @@ export interface WorldRosterDrawerProps {
   soundscape: WorldSoundscape;
   selfStyle: WorldAvatarStyle;
   renderSettings: WorldRenderSettings;
+  controlSettings?: WorldControlSettings;
+  controlSaveStatus?: "idle" | "saving" | "saved";
   hasUnsavedRenderChanges?: boolean;
   renderSaveStatus?: "idle" | "saving" | "saved";
   detectedGraphics?: DetectedGraphicsProfile | null;
@@ -83,6 +89,9 @@ export interface WorldRosterDrawerProps {
   onChangeRenderSettings: (next: WorldRenderSettings) => void;
   onSaveRenderSettings?: () => void;
   onRevertRenderSettings?: () => void;
+  onChangeControlSettings?: (next: WorldControlSettings) => void;
+  onResetControlSettings?: () => void;
+  onOpenControlsEditor?: () => void;
   onToggleFullView?: () => void;
   onToggleLandscapeView?: () => void;
   onWalkToDesk: (memberId: string) => void;
@@ -113,6 +122,8 @@ export function WorldRosterDrawer({
   soundscape,
   selfStyle,
   renderSettings,
+  controlSettings,
+  controlSaveStatus = "idle",
   hasUnsavedRenderChanges = false,
   renderSaveStatus = "idle",
   detectedGraphics = null,
@@ -127,6 +138,9 @@ export function WorldRosterDrawer({
   onChangeRenderSettings,
   onSaveRenderSettings,
   onRevertRenderSettings,
+  onChangeControlSettings,
+  onResetControlSettings,
+  onOpenControlsEditor,
   onToggleFullView,
   onToggleLandscapeView,
   onWalkToDesk,
@@ -138,15 +152,14 @@ export function WorldRosterDrawer({
   onOpenOnboarding,
   onClose,
 }: WorldRosterDrawerProps) {
+  const [prefsSubTab, setPrefsSubTab] = useState<WorldSettingsSubTab>("graphics");
   const onlineCount = onlineUserIds.length;
-  const mapAlertCount =
-    unreadNotificationsCount + (isAdmin ? pendingReviewCount : 0);
-  const activeTierLabel =
-    WORLD_QUALITY_TIERS.find((t) => t.id === renderSettings.quality)?.label ??
-    "Balanced";
+  const mapAlertCount = unreadNotificationsCount + (isAdmin ? pendingReviewCount : 0);
+  const activeTierLabel = WORLD_QUALITY_TIERS.find((t) => t.id === renderSettings.quality)?.label ?? "Balanced";
   const activeMeta = MENU_TABS.find((t) => t.id === activeTab) ?? MENU_TABS[0]!;
   const uiFx = getWorldUiFxProfile(renderSettings.quality);
   const isStyleTab = activeTab === "style";
+  function openSettingsSection(section: WorldSettingsSubTab) { setPrefsSubTab(section); onChangeTab("prefs"); }
 
   return (
     <div
@@ -235,22 +248,14 @@ export function WorldRosterDrawer({
               </div>
             </div>
 
-            <div className="space-y-2 border-t border-border/80 pt-3">
-              <button
-                type="button"
-                onClick={() => onChangeTab("prefs")}
-                className={cn(
-                  "flex h-9 w-full items-center justify-between rounded-lg border px-2.5 font-mono text-[11px] font-medium transition-colors",
-                  renderSettings.quality === "potato"
-                    ? "border-amber-500/45 bg-amber-500/12 text-amber-700 dark:text-amber-300"
-                    : "border-border bg-canvas text-muted-foreground hover:bg-subtle hover:text-foreground",
-                )}
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <Cpu className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Graphics</span>
-                </span>
+            <div className="space-y-1.5 border-t border-border/80 pt-3">
+              <button type="button" onClick={() => openSettingsSection("graphics")} className={cn("flex h-8 w-full items-center justify-between rounded-lg border px-2.5 font-mono text-[10.5px] font-medium transition-colors", renderSettings.quality === "potato" ? "border-amber-500/45 bg-amber-500/12 text-amber-700 dark:text-amber-300" : "border-border bg-canvas text-muted-foreground hover:bg-subtle hover:text-foreground")}>
+                <span className="inline-flex items-center gap-1.5"><Cpu className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>Graphics</span></span>
                 <span className="font-semibold text-foreground">{activeTierLabel}</span>
+              </button>
+              <button type="button" onClick={() => openSettingsSection("controls")} className="flex h-8 w-full items-center justify-between rounded-lg border border-border bg-canvas px-2.5 font-mono text-[10.5px] font-medium text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground">
+                <span className="inline-flex items-center gap-1.5"><Gamepad2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>Stick</span></span>
+                <span className="font-semibold text-foreground">{controlSettings?.analogLocked === false ? "Floating" : "Locked"}</span>
               </button>
             </div>
           </nav>
@@ -445,10 +450,14 @@ export function WorldRosterDrawer({
 
             {activeTab === "prefs" ? (
               <WorldMenuPrefsTab
+                key={prefsSubTab}
+                initialSubTab={prefsSubTab}
                 skyMood={skyMood}
                 cameraMode={cameraMode}
                 soundscape={soundscape}
                 renderSettings={renderSettings}
+                controlSettings={controlSettings}
+                controlSaveStatus={controlSaveStatus}
                 hasUnsavedRenderChanges={hasUnsavedRenderChanges}
                 renderSaveStatus={renderSaveStatus}
                 detectedGraphics={detectedGraphics}
@@ -460,8 +469,12 @@ export function WorldRosterDrawer({
                 onChangeRenderSettings={onChangeRenderSettings}
                 onSaveRenderSettings={onSaveRenderSettings}
                 onRevertRenderSettings={onRevertRenderSettings}
+                onChangeControlSettings={onChangeControlSettings}
+                onResetControlSettings={onResetControlSettings}
+                onOpenControlsEditor={onOpenControlsEditor}
                 onToggleFullView={onToggleFullView}
                 onToggleLandscapeView={onToggleLandscapeView}
+                onOpenOnboarding={onOpenOnboarding ? () => { onClose(); onOpenOnboarding(); } : undefined}
               />
             ) : null}
           </div>

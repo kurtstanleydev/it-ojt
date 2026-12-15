@@ -15,11 +15,12 @@ export function setAvatarFaceExpression(
   mode: AvatarFaceExpression,
 ): void {
   const { smile, openMouth, focusMouth, leftBrow, rightBrow, accessoryGroup } = parts;
-  smile.visible = mode === "neutral" || mode === "sip";
-  openMouth.visible = mode === "happy";
-  focusMouth.visible = mode === "focus" || mode === "worried";
+  const masked = parts.resolvedStyle.faceExtra === "mask";
+  smile.visible = !masked && (mode === "neutral" || mode === "sip");
+  openMouth.visible = !masked && mode === "happy";
+  focusMouth.visible = !masked && (mode === "focus" || mode === "worried");
   const femLips = accessoryGroup.getObjectByName("avatar-fem-lips");
-  if (femLips) femLips.visible = mode === "neutral" || mode === "sip";
+  if (femLips) femLips.visible = !masked && (mode === "neutral" || mode === "sip");
   if (mode === "happy") {
     leftBrow.position.y = 0.128;
     rightBrow.position.y = 0.128;

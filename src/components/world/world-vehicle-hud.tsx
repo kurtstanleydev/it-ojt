@@ -32,6 +32,7 @@ import {
   type MotoControlCallbacks,
 } from "@/components/world/world-moto-controls";
 import { JEEPNEY_ROUTE_STOPS } from "@/lib/world/layout";
+import type { WorldControlSettings } from "@/lib/world/control-settings";
 import type {
   WorldCameraMode,
   WorldVehicleHudState,
@@ -42,6 +43,7 @@ interface WorldVehicleHudProps extends MotoControlCallbacks {
   vehicle: WorldVehicleHudState;
   cameraMode: WorldCameraMode;
   isCompactLandscape?: boolean;
+  controlSettings?: WorldControlSettings;
   onSelectJeepStop: (dest: WorldZoneId | "cruise") => void;
 }
 
@@ -71,9 +73,11 @@ export function WorldVehicleHud({
   vehicle,
   cameraMode,
   isCompactLandscape = false,
+  controlSettings,
   onSelectJeepStop,
   onHonk,
   onDismount,
+  onSetDriveMode,
   onShiftGear,
   onToggleShiftAssist,
   onToggleFeature,
@@ -159,6 +163,7 @@ export function WorldVehicleHud({
                     vehicle={vehicle}
                     expanded={expandedDesktopCluster}
                     onToggleExpand={() => setExpandedDesktopCluster(true)}
+                    onSetDriveMode={onSetDriveMode}
                     onShiftGear={onShiftGear}
                   />
                 )}
@@ -260,6 +265,8 @@ export function WorldVehicleHud({
           <MobileMotoThumbPads
             vehicle={vehicle}
             isCompactLandscape={isCompactLandscape}
+            controlSettings={controlSettings}
+            onSetDriveMode={onSetDriveMode}
             onShiftGear={onShiftGear}
             onHonk={onHonk}
             onMotoControl={onMotoControl}

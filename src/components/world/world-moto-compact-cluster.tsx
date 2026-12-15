@@ -8,6 +8,9 @@ import {
 } from "@/components/world/moto-clusters/cluster-icons";
 import { SteppedTachBar } from "@/components/world/moto-clusters/yamaha-r15-cluster";
 import type { WorldVehicleHudState } from "@/lib/world/types";
+import type { MotoDriveMode } from "@/lib/world/vehicles/motorcycle-physics";
+
+const DRIVE_MODES: readonly MotoDriveMode[] = ["D", "N", "R"];
 
 const BIKE_SHORT_NAMES: Record<NonNullable<WorldVehicleHudState["modelId"]>, string> = {
   pcx: "PCX 160",
@@ -26,11 +29,13 @@ export function CompactMotoGaugeCard({
   vehicle,
   expanded,
   onToggleExpand,
+  onSetDriveMode,
   onShiftGear,
 }: {
   vehicle: WorldVehicleHudState;
   expanded: boolean;
   onToggleExpand: () => void;
+  onSetDriveMode: (mode: MotoDriveMode) => void;
   onShiftGear: (delta: 1 | -1) => void;
 }) {
   const leftOn =
@@ -46,6 +51,7 @@ export function CompactMotoGaugeCard({
   const fuelPct = vehicle.fuelPct ?? 86;
   const fuelSegs = Math.max(1, Math.round((fuelPct / 100) * 5));
   const gear = vehicle.gear ?? 1;
+  const driveMode: MotoDriveMode = vehicle.driveMode ?? "D";
   const bikeTag = vehicle.modelId ? BIKE_SHORT_NAMES[vehicle.modelId] : "MOTO";
   const accentColor =
     vehicle.modelId === "sportsbike"
@@ -123,13 +129,17 @@ export function CompactMotoGaugeCard({
               {isManual ? "GEAR" : isYecvt ? "Y-SH" : "CVT"}
             </span>
             <span className="text-base font-black tabular-nums">
-              {isManual
-                ? gear === 0
+              {driveMode === "R"
+                ? "R"
+                : driveMode === "N"
                   ? "N"
-                  : gear
-                : isYecvt
-                  ? vehicle.yShiftLevel ?? 0
-                  : "D"}
+                  : isManual
+                    ? gear === 0
+                      ? "N"
+                      : gear
+                    : isYecvt
+                      ? vehicle.yShiftLevel ?? 0
+                      : "D"}
             </span>
           </div>
           {isManual || isYecvt ? (
@@ -190,6 +200,42 @@ export function CompactMotoGaugeCard({
           </span>
         </div>
       </div>
+
+      {/* Dedicated Desktop Drive / Neutral / Reverse Selector */}
+      <div className="mt-1.5 flex items-center justify-between gap-1.5 border-t border-zinc-800/90 pt-1.5">
+        <div
+          role="group"
+          aria-label="Drive mode selector"
+          className="flex items-center gap-0.5 rounded-lg bg-zinc-900 p-0.5"
+        >
+          {DRIVE_MODES.map((m) => {
+            const active = driveMode === m;
+            return (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={active}
+                title={m === "D" ? "Drive" : m === "N" ? "Neutral (N)" : "Reverse (R)"}
+                onClick={() => onSetDriveMode(m)}
+                className={`h-5 w-6 rounded font-mono text-[9.5px] font-black transition-colors ${
+                  active
+                    ? m === "R"
+                      ? "bg-rose-500 text-white"
+                      : m === "N"
+                        ? "bg-amber-400 text-zinc-950"
+                        : "bg-emerald-500 text-white"
+                    : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+                }`}
+              >
+                {m}
+              </button>
+            );
+          })}
+        </div>
+        <span className="font-mono text-[8.5px] text-zinc-400">
+          S Brake · SPACE Drift · N/R
+        </span>
+      </div>
     </div>
   );
 }
@@ -234,18 +280,26 @@ export function MobileMotoTopPill({
 
       <span
         className={`inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1 font-mono text-[10px] font-black tabular-nums ${
-          vehicle.shiftLight
-            ? "bg-red-500 text-white"
-            : "bg-zinc-800 text-sky-300"
+          vehicle.driveMode === "R"
+            ? "bg-rose-500 text-white"
+            : vehicle.driveMode === "N"
+              ? "bg-amber-400 text-zinc-950"
+              : vehicle.shiftLight
+                ? "bg-red-500 text-white"
+                : "bg-zinc-800 text-sky-300"
         }`}
       >
-        {isManual
-          ? gear === 0
+        {vehicle.driveMode === "R"
+          ? "R"
+          : vehicle.driveMode === "N"
             ? "N"
-            : `G${gear}`
-          : isYecvt
-            ? `Y${vehicle.yShiftLevel ?? 0}`
-            : "D"}
+            : isManual
+              ? gear === 0
+                ? "N"
+                : `G${gear}`
+              : isYecvt
+                ? `Y${vehicle.yShiftLevel ?? 0}`
+                : "D"}
       </span>
 
       <div className="flex items-baseline gap-1 leading-none">

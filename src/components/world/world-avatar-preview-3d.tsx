@@ -29,10 +29,16 @@ export function WorldAvatarPreview3D({
   const dragRef = useRef<{ id: number; lastX: number } | null>(null);
   const [autoSpin, setAutoSpin] = useState(true);
   const autoSpinRef = useRef(true);
+  const [previewPose, setPreviewPose] = useState<"idle" | "walk" | "wave">("idle");
+  const previewPoseRef = useRef<"idle" | "walk" | "wave">("idle");
 
   useEffect(() => {
     autoSpinRef.current = autoSpin;
   }, [autoSpin]);
+
+  useEffect(() => {
+    previewPoseRef.current = previewPose;
+  }, [previewPose]);
 
   useEffect(() => {
     styleRef.current = style;
@@ -155,14 +161,15 @@ export function WorldAvatarPreview3D({
         }
 
         rig.root.rotation.y = yawRef.current;
+        const pose = previewPoseRef.current;
         rig.updatePose({
-          isMoving: isWheelchair,
+          isMoving: pose === "walk" || isWheelchair,
           isSprinting: false,
-          walkPhase: (nowMs / 1000) * 3.0,
+          walkPhase: (nowMs / 1000) * 5.2,
           jumpY: 0,
           isSittingDesk: false,
           isSittingSpot: null,
-          activeEmote: null,
+          activeEmote: pose === "wave" ? "wave" : null,
           nowSec: nowMs / 1000,
           dt,
           reducedMotion: false,
@@ -244,20 +251,36 @@ export function WorldAvatarPreview3D({
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setAutoSpin((v) => !v)}
-          aria-pressed={autoSpin}
-          title={autoSpin ? "Pause turntable spin" : "Resume turntable spin"}
-          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-medium transition-colors ${
-            autoSpin
-              ? "border-primary/40 bg-surface/92 text-primary"
-              : "border-border/80 bg-surface/92 text-muted-foreground"
-          }`}
-        >
-          <RotateCw className="h-2.5 w-2.5" aria-hidden="true" />
-          <span>360°</span>
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() =>
+              setPreviewPose((p) => (p === "idle" ? "walk" : p === "walk" ? "wave" : "idle"))
+            }
+            title="Test avatar animation pose"
+            className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-medium transition-colors ${
+              previewPose !== "idle"
+                ? "border-primary/40 bg-surface/92 text-primary"
+                : "border-border/80 bg-surface/92 text-muted-foreground"
+            }`}
+          >
+            {previewPose === "walk" ? "Walk" : previewPose === "wave" ? "Wave" : "Pose"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setAutoSpin((v) => !v)}
+            aria-pressed={autoSpin}
+            title={autoSpin ? "Pause turntable spin" : "Resume turntable spin"}
+            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-medium transition-colors ${
+              autoSpin
+                ? "border-primary/40 bg-surface/92 text-primary"
+                : "border-border/80 bg-surface/92 text-muted-foreground"
+            }`}
+          >
+            <RotateCw className="h-2.5 w-2.5" aria-hidden="true" />
+            <span>360°</span>
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -15,6 +15,7 @@ import { unseatOutdoorPlayer } from "@/lib/world/engine/engine-stations";
 import type { ActiveVehicleState, EngineContext } from "@/lib/world/engine/engine-types";
 import {
   emitVehicleHudState,
+  setActiveMotorcycleDriveMode,
   shiftActiveMotorcycleGear,
   toggleActiveMotorcycleFeature,
   toggleActiveMotorcycleHighBeam,
@@ -41,6 +42,7 @@ import { resolveRidingMotorcycleCollisions } from "@/lib/world/vehicles/vehicle-
 
 export {
   emitVehicleHudState,
+  setActiveMotorcycleDriveMode,
   shiftActiveMotorcycleGear,
   toggleActiveMotorcycleFeature,
   toggleActiveMotorcycleHighBeam,

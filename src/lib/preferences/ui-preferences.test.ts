@@ -177,4 +177,49 @@ describe("user UI preferences contract", () => {
       }),
     ).toEqual({});
   });
+
+  it("validates, parses, and merges worldControlSettings and expanded Tagalog avatar traits", () => {
+    const payload = {
+      worldStyle: {
+        shirtColor: "#1E293B",
+        skinColor: "#B87D52",
+        shoeColor: "#DC2626",
+        wheelchairColor: "#10B981",
+        accessory: "bucket-hat" as const,
+        hairStyle: "curtains" as const,
+        bodyBuild: "buff" as const,
+        chinStyle: "square" as const,
+        outfitStyle: "barong" as const,
+        eyewear: "visor" as const,
+        eyeStyle: "sleepy" as const,
+        facialHair: "mustache" as const,
+        faceExtra: "mask" as const,
+        backItem: "wings" as const,
+      },
+      worldControlSettings: {
+        analogLocked: false,
+        buttonScale: 1.15,
+        controlOpacity: 0.85,
+        leftHanded: true,
+        motoSteerMode: "analog" as const,
+        customLayout: {
+          stick: { dxPct: 6, dyPct: -4 },
+          motoBrake: { dxPct: -5, dyPct: 2 },
+        },
+      },
+    };
+    expect(uiPreferencesPatchSchema.safeParse(payload).success).toBe(true);
+    expect(parseUserUiPreferences(payload)).toEqual(payload);
+    expect(
+      uiPreferencesPatchSchema.safeParse({
+        worldControlSettings: {
+          analogLocked: true,
+          buttonScale: 4,
+          controlOpacity: 0.9,
+          leftHanded: false,
+          motoSteerMode: "buttons",
+        },
+      }).success,
+    ).toBe(false);
+  });
 });

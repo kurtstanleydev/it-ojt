@@ -13,7 +13,10 @@ export interface BuiltWheelchairRig {
  * Builds an articulated 3D rolling wheelchair (frame, padded seat/backrest, armrests,
  * footrests, front casters, and spinning spoked rear drive wheels with chrome push-rims).
  */
-export function buildWheelchairRig(three: typeof THREE): BuiltWheelchairRig {
+export function buildWheelchairRig(
+  three: typeof THREE,
+  accentColor = "#2563EB",
+): BuiltWheelchairRig {
   const group = new three.Group();
   const chromeMat = new three.MeshStandardMaterial({
     color: "#CBD5E1",
@@ -27,7 +30,7 @@ export function buildWheelchairRig(three: typeof THREE): BuiltWheelchairRig {
   });
   const seatMat = new three.MeshStandardMaterial({ color: "#0F172A", roughness: 0.82 });
   const tireMat = new three.MeshStandardMaterial({ color: "#18181B", roughness: 0.9 });
-  const accentMat = new three.MeshStandardMaterial({ color: "#2563EB", roughness: 0.4 });
+  const accentMat = new three.MeshStandardMaterial({ color: accentColor, roughness: 0.4 });
 
   const seat = new three.Mesh(new three.BoxGeometry(0.56, 0.07, 0.5), seatMat);
   seat.position.set(0, 0.42, 0.02);

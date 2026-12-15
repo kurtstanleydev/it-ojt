@@ -50,6 +50,27 @@ export function createThreeAvatarRig(
     parts.shirtMat.color.set(resolved.shirtColor);
     parts.skinMat.color.set(resolved.skinColor);
     parts.pantsMat.color.set(resolved.pantsColor);
+    parts.shoeMat.color.set(resolved.shoeColor);
+
+    const targetTorsoGeo =
+      resolved.posture === "hunchback"
+        ? parts.kit.kubaTorsoGeo
+        : resolved.posture === "slouch"
+          ? parts.kit.slouchTorsoGeo
+          : parts.kit.torsoGeo;
+    if (parts.torso.geometry !== targetTorsoGeo) {
+      parts.torso.geometry = targetTorsoGeo;
+    }
+
+    const isSando = resolved.outfitStyle === "sando";
+    if (parts.leftSleeveMesh) {
+      parts.leftSleeveMesh.material = isSando ? parts.skinMat : parts.shirtMat;
+    }
+    if (parts.rightSleeveMesh) {
+      parts.rightSleeveMesh.material = isSando ? parts.skinMat : parts.shirtMat;
+    }
+    if (parts.leftArmCuffMesh) parts.leftArmCuffMesh.visible = !isSando;
+    if (parts.rightArmCuffMesh) parts.rightArmCuffMesh.visible = !isSando;
 
     const nextKey = avatarStyleMeshKey(resolved);
     if (nextKey !== currentMeshKey) {
@@ -65,14 +86,12 @@ export function createThreeAvatarRig(
         buildAvatarBodyFeatures(three, resolved, parts.shirtMat, parts.pantsMat),
       );
 
+      disposeObject3DTree(three, parts.wheelchairMount);
       if (resolved.mobility === "wheelchair") {
-        if (!parts.wheelchair) {
-          const wc = buildWheelchairRig(three);
-          parts.wheelchairMount.add(wc.group);
-          parts.wheelchair = wc;
-        }
-      } else if (parts.wheelchair) {
-        disposeObject3DTree(three, parts.wheelchairMount);
+        const wc = buildWheelchairRig(three, resolved.wheelchairColor);
+        parts.wheelchairMount.add(wc.group);
+        parts.wheelchair = wc;
+      } else {
         parts.wheelchair = null;
       }
     }

@@ -2,6 +2,7 @@ import type { MotorcycleModelId } from "@/lib/world/outdoors/motorcycle-specs";
 
 export type MotoTurnSignal = "off" | "left" | "right" | "hazard";
 export type MotoRideMode = "T-MODE" | "S-MODE" | "STREET" | "TRACK" | "ECO";
+export type MotoDriveMode = "D" | "N" | "R";
 
 export interface MotoDrivetrainSpec {
   readonly model: MotorcycleModelId;
@@ -120,6 +121,7 @@ export interface MotorcycleDrivetrainState {
   speedKph: number;
   rpm: number;
   gear: number;
+  driveMode: MotoDriveMode;
   autoShift: boolean;
   yShiftLevel: 0 | 1 | 2 | 3;
   rideMode: MotoRideMode;
@@ -171,6 +173,7 @@ export function createInitialMotoDrivetrain(
     speedKph: 0,
     rpm: spec.idleRpm,
     gear: 1,
+    driveMode: "D",
     autoShift: spec.transmission !== "manual-6",
     yShiftLevel: 0,
     rideMode: spec.defaultMode,
@@ -211,6 +214,40 @@ export function kphToWorldPxPerSec(kph: number): number {
   return kph * 6.8;
 }
 
+export function setMotoDriveMode(
+  state: MotorcycleDrivetrainState,
+  mode: MotoDriveMode,
+  nowMs = Date.now(),
+): { changed: boolean; callout: string | null } {
+  if (state.driveMode === mode) return { changed: false, callout: null };
+  const spec = MOTO_DRIVETRAIN_SPECS[state.model];
+  if (mode === "R" && state.speedKph > 8) {
+    return { changed: false, callout: "Slow down first for Reverse (R)" };
+  }
+  if (mode === "D" && state.speedKph < -8) {
+    return { changed: false, callout: "Stop first before shifting Drive (D)" };
+  }
+  state.driveMode = mode;
+  state.lastShiftMs = nowMs;
+  if (mode === "N") {
+    if (spec.transmission === "manual-6") state.gear = 0;
+    state.isDrifting = false;
+    return { changed: true, callout: "Neutral (N) · Free Rev" };
+  }
+  if (mode === "R") {
+    if (spec.transmission === "manual-6") state.gear = 0;
+    state.isDrifting = false;
+    state.speedKph = Math.min(0, state.speedKph);
+    return { changed: true, callout: "Reverse (R)" };
+  }
+  if (spec.transmission === "manual-6" && state.gear === 0) state.gear = 1;
+  state.speedKph = Math.max(0, state.speedKph);
+  return {
+    changed: true,
+    callout: spec.transmission === "manual-6" ? `Drive · Gear ${state.gear}` : "Drive (D)",
+  };
+}
+
 export function shiftMotoGear(
   state: MotorcycleDrivetrainState,
   delta: 1 | -1,
@@ -218,10 +255,19 @@ export function shiftMotoGear(
 ): { shifted: boolean; pop: boolean; callout: string | null } {
   const spec = MOTO_DRIVETRAIN_SPECS[state.model];
   if (spec.transmission === "manual-6") {
+    if (state.driveMode === "R" && delta === 1) {
+      const res = setMotoDriveMode(state, "N", nowMs);
+      return { shifted: res.changed, pop: false, callout: res.callout };
+    }
+    if (state.driveMode === "N" && delta === -1 && Math.abs(state.speedKph) <= 8) {
+      const res = setMotoDriveMode(state, "R", nowMs);
+      return { shifted: res.changed, pop: false, callout: res.callout };
+    }
     const minGear = state.speedKph < 4 ? 0 : 1;
     const next = Math.max(minGear, Math.min(6, state.gear + delta));
     if (next === state.gear) return { shifted: false, pop: false, callout: null };
     state.gear = next;
+    state.driveMode = next === 0 ? "N" : "D";
     state.lastShiftMs = nowMs;
     if (next > 0) {
       const cap = spec.gearMaxKph[next] ?? spec.maxKph;

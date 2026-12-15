@@ -4,17 +4,26 @@ import {
   SAVED_TIMELINE_SCOPES,
   SAVED_TIMELINE_VIEWS,
   SAVED_WORLD_ACCESSORIES,
+  SAVED_WORLD_BACK_ITEMS,
   SAVED_WORLD_BODY_BUILDS,
   SAVED_WORLD_CHIN_STYLES,
+  SAVED_WORLD_CONTROL_SLOTS,
+  SAVED_WORLD_EYE_STYLES,
   SAVED_WORLD_EYEWEAR,
+  SAVED_WORLD_FACE_EXTRAS,
+  SAVED_WORLD_FACIAL_HAIR,
   SAVED_WORLD_FPS_CAPS,
   SAVED_WORLD_GENDERS,
   SAVED_WORLD_GRAPHICS_QUALITIES,
   SAVED_WORLD_HAIR_STYLES,
   SAVED_WORLD_HEIGHTS,
   SAVED_WORLD_MOBILITY,
+  SAVED_WORLD_MOTO_STEER_MODES,
   SAVED_WORLD_OUTFITS,
   SAVED_WORLD_POSTURES,
+  type SavedWorldControlSettings,
+  type SavedWorldControlSlot,
+  type SavedWorldControlSlotLayout,
   type SavedWorldFpsCap,
   type SavedWorldRenderSettings,
   type SavedWorldStyle,
@@ -38,6 +47,8 @@ const savedWorldStyleSchema = z
     accessory: z.enum(SAVED_WORLD_ACCESSORIES),
     pantsColor: z.string().regex(HEX_COLOR_REGEX).optional(),
     hairColor: z.string().regex(HEX_COLOR_REGEX).optional(),
+    shoeColor: z.string().regex(HEX_COLOR_REGEX).optional(),
+    wheelchairColor: z.string().regex(HEX_COLOR_REGEX).optional(),
     hairStyle: z.enum(SAVED_WORLD_HAIR_STYLES).optional(),
     bodyBuild: z.enum(SAVED_WORLD_BODY_BUILDS).optional(),
     heightPreset: z.enum(SAVED_WORLD_HEIGHTS).optional(),
@@ -47,7 +58,40 @@ const savedWorldStyleSchema = z
     outfitStyle: z.enum(SAVED_WORLD_OUTFITS).optional(),
     mobility: z.enum(SAVED_WORLD_MOBILITY).optional(),
     eyewear: z.enum(SAVED_WORLD_EYEWEAR).optional(),
+    eyeStyle: z.enum(SAVED_WORLD_EYE_STYLES).optional(),
+    facialHair: z.enum(SAVED_WORLD_FACIAL_HAIR).optional(),
+    faceExtra: z.enum(SAVED_WORLD_FACE_EXTRAS).optional(),
+    backItem: z.enum(SAVED_WORLD_BACK_ITEMS).optional(),
     hideBackpack: z.boolean().optional(),
+  })
+  .strict();
+
+const savedWorldControlSlotSchema = z
+  .object({
+    dxPct: z.number().min(-40).max(40),
+    dyPct: z.number().min(-40).max(40),
+  })
+  .strict();
+
+const savedWorldControlSettingsSchema = z
+  .object({
+    analogLocked: z.boolean(),
+    buttonScale: z.number().min(0.8).max(1.3),
+    controlOpacity: z.number().min(0.45).max(1),
+    leftHanded: z.boolean(),
+    motoSteerMode: z.enum(SAVED_WORLD_MOTO_STEER_MODES),
+    customLayout: z
+      .object({
+        stick: savedWorldControlSlotSchema.optional(),
+        jump: savedWorldControlSlotSchema.optional(),
+        motoSteer: savedWorldControlSlotSchema.optional(),
+        motoGear: savedWorldControlSlotSchema.optional(),
+        motoBrake: savedWorldControlSlotSchema.optional(),
+        motoDrift: savedWorldControlSlotSchema.optional(),
+        motoGas: savedWorldControlSlotSchema.optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -85,6 +129,7 @@ export const uiPreferencesPatchSchema = z
     browserNotifications: z.boolean().optional(),
     worldStyle: savedWorldStyleSchema.optional(),
     worldRenderSettings: savedWorldRenderSettingsSchema.optional(),
+    worldControlSettings: savedWorldControlSettingsSchema.optional(),
     worldDeskIndex: z.number().int().min(0).max(11).optional(),
     worldOnboardedAt: z
       .string()
@@ -103,6 +148,7 @@ export const uiPreferencesPatchSchema = z
       data.browserNotifications !== undefined ||
       data.worldStyle !== undefined ||
       data.worldRenderSettings !== undefined ||
+      data.worldControlSettings !== undefined ||
       data.worldDeskIndex !== undefined ||
       data.worldOnboardedAt !== undefined,
     "Provide at least one preference to update.",
@@ -132,6 +178,8 @@ export function parseSavedWorldStyle(raw: unknown): SavedWorldStyle | undefined 
   };
   if (isHexColor(ws.pantsColor)) style.pantsColor = ws.pantsColor;
   if (isHexColor(ws.hairColor)) style.hairColor = ws.hairColor;
+  if (isHexColor(ws.shoeColor)) style.shoeColor = ws.shoeColor;
+  if (isHexColor(ws.wheelchairColor)) style.wheelchairColor = ws.wheelchairColor;
   if (isOneOf(ws.hairStyle, SAVED_WORLD_HAIR_STYLES)) style.hairStyle = ws.hairStyle;
   if (isOneOf(ws.bodyBuild, SAVED_WORLD_BODY_BUILDS)) style.bodyBuild = ws.bodyBuild;
   if (isOneOf(ws.heightPreset, SAVED_WORLD_HEIGHTS)) style.heightPreset = ws.heightPreset;
@@ -141,8 +189,60 @@ export function parseSavedWorldStyle(raw: unknown): SavedWorldStyle | undefined 
   if (isOneOf(ws.outfitStyle, SAVED_WORLD_OUTFITS)) style.outfitStyle = ws.outfitStyle;
   if (isOneOf(ws.mobility, SAVED_WORLD_MOBILITY)) style.mobility = ws.mobility;
   if (isOneOf(ws.eyewear, SAVED_WORLD_EYEWEAR)) style.eyewear = ws.eyewear;
+  if (isOneOf(ws.eyeStyle, SAVED_WORLD_EYE_STYLES)) style.eyeStyle = ws.eyeStyle;
+  if (isOneOf(ws.facialHair, SAVED_WORLD_FACIAL_HAIR)) style.facialHair = ws.facialHair;
+  if (isOneOf(ws.faceExtra, SAVED_WORLD_FACE_EXTRAS)) style.faceExtra = ws.faceExtra;
+  if (isOneOf(ws.backItem, SAVED_WORLD_BACK_ITEMS)) style.backItem = ws.backItem;
   if (typeof ws.hideBackpack === "boolean") style.hideBackpack = ws.hideBackpack;
   return style;
+}
+
+export function parseSavedWorldControlSettings(
+  raw: unknown,
+): SavedWorldControlSettings | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const c = raw as Record<string, unknown>;
+  if (typeof c.analogLocked !== "boolean") return undefined;
+  const buttonScale =
+    typeof c.buttonScale === "number" && Number.isFinite(c.buttonScale)
+      ? Math.max(0.8, Math.min(1.3, c.buttonScale))
+      : 1;
+  const controlOpacity =
+    typeof c.controlOpacity === "number" && Number.isFinite(c.controlOpacity)
+      ? Math.max(0.45, Math.min(1, c.controlOpacity))
+      : 0.92;
+  const motoSteerMode = isOneOf(c.motoSteerMode, SAVED_WORLD_MOTO_STEER_MODES)
+    ? c.motoSteerMode
+    : "buttons";
+  const out: SavedWorldControlSettings = {
+    analogLocked: c.analogLocked,
+    buttonScale,
+    controlOpacity,
+    leftHanded: typeof c.leftHanded === "boolean" ? c.leftHanded : false,
+    motoSteerMode,
+  };
+  if (c.customLayout && typeof c.customLayout === "object" && !Array.isArray(c.customLayout)) {
+    const rawLayout = c.customLayout as Record<string, unknown>;
+    const clean: Partial<Record<SavedWorldControlSlot, SavedWorldControlSlotLayout>> = {};
+    for (const key of SAVED_WORLD_CONTROL_SLOTS) {
+      const entry = rawLayout[key];
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+      const e = entry as Record<string, unknown>;
+      if (
+        typeof e.dxPct === "number" &&
+        Number.isFinite(e.dxPct) &&
+        typeof e.dyPct === "number" &&
+        Number.isFinite(e.dyPct)
+      ) {
+        clean[key] = {
+          dxPct: Math.max(-40, Math.min(40, e.dxPct)),
+          dyPct: Math.max(-40, Math.min(40, e.dyPct)),
+        };
+      }
+    }
+    if (Object.keys(clean).length > 0) out.customLayout = clean;
+  }
+  return out;
 }
 
 export function parseSavedWorldRenderSettings(
@@ -199,6 +299,10 @@ export function parseUserUiPreferences(raw: unknown): UserUiPreferences {
   if (parsedRender) {
     prefs.worldRenderSettings = parsedRender;
   }
+  const parsedControls = parseSavedWorldControlSettings(record.worldControlSettings);
+  if (parsedControls) {
+    prefs.worldControlSettings = parsedControls;
+  }
   if (
     typeof record.worldDeskIndex === "number" &&
     Number.isInteger(record.worldDeskIndex) &&
@@ -235,6 +339,9 @@ export function mergeUserUiPreferences(
   if (patch.worldStyle !== undefined) next.worldStyle = patch.worldStyle;
   if (patch.worldRenderSettings !== undefined) {
     next.worldRenderSettings = patch.worldRenderSettings;
+  }
+  if (patch.worldControlSettings !== undefined) {
+    next.worldControlSettings = patch.worldControlSettings;
   }
   if (patch.worldDeskIndex !== undefined) next.worldDeskIndex = patch.worldDeskIndex;
   if (patch.worldOnboardedAt !== undefined) {

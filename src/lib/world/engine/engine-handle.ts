@@ -39,6 +39,7 @@ import {
   dismountVehicle,
   honkActiveVehicle,
   mountMotorcycle,
+  setActiveMotorcycleDriveMode,
   setJeepneyDestination,
   shiftActiveMotorcycleGear,
   toggleActiveMotorcycleFeature,
@@ -320,6 +321,7 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
     setJeepneyDestination(dest: WorldZoneId | "cruise") { setJeepneyDestination(ctx, dest); },
     dismountVehicle() { dismountVehicle(ctx); },
     honkVehicle() { honkActiveVehicle(ctx); },
+    setVehicleDriveMode(mode) { setActiveMotorcycleDriveMode(ctx, mode); },
     shiftVehicleGear(delta) { shiftActiveMotorcycleGear(ctx, delta); },
     toggleVehicleShiftAssist() { toggleActiveMotorcycleShiftAssist(ctx); },
     toggleVehicleFeature() { toggleActiveMotorcycleFeature(ctx); },
@@ -372,19 +374,12 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
         canvasCtx.fillText(`${title} · OJT World 3D`, pad, out.height - 20);
         canvasCtx.fillStyle = "#64748B";
         canvasCtx.textAlign = "right";
-        canvasCtx.fillText(
-          getManilaClockParts().formatted,
-          out.width - pad,
-          out.height - 20,
-        );
+        canvasCtx.fillText(getManilaClockParts().formatted, out.width - pad, out.height - 20);
         const link = document.createElement("a");
         link.download = "ojt-world-postcard.png";
         link.href = out.toDataURL("image/png");
         link.click();
-      } finally {
-        out.width = 0;
-        out.height = 0;
-      }
+      } finally { out.width = 0; out.height = 0; }
     },
     getLiveBroadcastSnapshot() {
       return {
