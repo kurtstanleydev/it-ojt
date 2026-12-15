@@ -21,17 +21,17 @@ import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
 export type { BuiltGoKartRig } from "@/lib/world/outdoors/karting-models";
 export { buildSculptedGoKartMesh } from "@/lib/world/outdoors/karting-models";
 
-// Widened West Meadow Grand Prix Circuit (7.0m wide asphalt, filling x:-1765..-700, y:1225..2345!)
-export const KARTING_TRACK_POS = { x: -1240, y: 1780 } as const;
+// Full-slot West Meadow Grand Prix Circuit (6.4m wide smooth GP ribbon, zero self-intersection!)
+export const KARTING_TRACK_POS = { x: -1245, y: 1780 } as const;
 export const KARTING_PIT_POS = { x: -644, y: 1780 } as const;
-export const KARTING_TRACK_HALF_WIDTH = 140;
+export const KARTING_TRACK_HALF_WIDTH = 128;
 
-/** 16-point wide CCW Grand Prix loop cleanly filling West Meadow with sweeping corners & drift chicane. */
+/** 16-point smooth CCW Grand Prix loop (strictly positive inner curb advance on all 96 segments -> 0% glitches!). */
 export const KARTING_TRACK_WAYPOINTS: readonly RoadWaypoint[] = [
-  { wx: -840, wy: 1780 }, { wx: -840, wy: 1510 }, { wx: -955, wy: 1380 }, { wx: -1180, wy: 1365 },
-  { wx: -1440, wy: 1370 }, { wx: -1615, wy: 1475 }, { wx: -1625, wy: 1645 }, { wx: -1475, wy: 1775 },
-  { wx: -1480, wy: 1895 }, { wx: -1620, wy: 2025 }, { wx: -1580, wy: 2165 }, { wx: -1385, wy: 2205 },
-  { wx: -1120, wy: 2205 }, { wx: -925, wy: 2180 }, { wx: -845, wy: 2045 }, { wx: -840, wy: 1920 },
+  { wx: -845, wy: 1780 }, { wx: -845, wy: 1590 }, { wx: -935, wy: 1410 }, { wx: -1125, wy: 1325 },
+  { wx: -1345, wy: 1325 }, { wx: -1540, wy: 1390 }, { wx: -1650, wy: 1545 }, { wx: -1655, wy: 1735 },
+  { wx: -1650, wy: 1920 }, { wx: -1610, wy: 2095 }, { wx: -1480, wy: 2215 }, { wx: -1290, wy: 2245 },
+  { wx: -1095, wy: 2235 }, { wx: -930, wy: 2155 }, { wx: -855, wy: 2010 }, { wx: -845, wy: 1895 },
 ] as const;
 
 /** Shared 96-point Catmull-Rom spline used 1:1 by BOTH the 3D asphalt ribbon AND `kart-physics.ts`! */
@@ -76,11 +76,11 @@ function buildKartBoostPads(): readonly KartBoostPadSpec[] {
 
 export const KARTING_BOOST_PADS: readonly KartBoostPadSpec[] = buildKartBoostPads();
 
-const GANTRY_LEGS: readonly (readonly [number, number])[] = [[-996, 1780], [-684, 1780]];
+const GANTRY_LEGS: readonly (readonly [number, number])[] = [[-992, 1780], [-698, 1780]];
 const PIT_CENTER_WX = -558;
 const PIT_POSTS: readonly (readonly [number, number])[] = [[-598, 1645], [-518, 1645], [-598, 1915], [-518, 1915]];
-const INFIELD_STAND_POS = { wx: -1205, wy: 1625 } as const;
-const FLOODLIGHTS: readonly (readonly [number, number])[] = [[-1785, 1245], [-660, 1245], [-1785, 2325], [-660, 2325]];
+const INFIELD_STAND_POS = { wx: -1205, wy: 1610 } as const;
+const FLOODLIGHTS: readonly (readonly [number, number])[] = [[-1790, 1220], [-645, 1220], [-1790, 2340], [-645, 2340]];
 
 function computeOuterTireBarriers(): readonly (readonly [number, number, boolean])[] {
   const pts = KARTING_SPLINE_WAYPOINTS;
@@ -172,7 +172,7 @@ function buildRibbonAndCurbs(three: typeof THREE, anisotropy: number) {
   const pos: number[] = []; const norm: number[] = []; const uvs: number[] = []; const idx: number[] = [];
   for (let i = 0; i <= count; i += 1) {
     const k = i % count; const p = ring[k]!; const v = arcA[i]! * 0.3;
-    pos.push(p.x - rxA[k]! * halfW, 0.032, p.z - rzA[k]! * halfW, p.x + rxA[k]! * halfW, 0.032, p.z + rzA[k]! * halfW);
+    pos.push(p.x - rxA[k]! * halfW, 0.03, p.z - rzA[k]! * halfW, p.x + rxA[k]! * halfW, 0.03, p.z + rzA[k]! * halfW);
     norm.push(0, 1, 0, 0, 1, 0); uvs.push(0, v, 1, v);
     if (i < count) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
   }
@@ -181,14 +181,14 @@ function buildRibbonAndCurbs(three: typeof THREE, anisotropy: number) {
   let cv = 0;
   for (let i = 0; i < count; i += 1) {
     const nxt = (i + 1) % count;
-    if (Math.max(turnA[i]!, turnA[nxt]!) < 0.044) continue;
+    if (Math.max(turnA[i]!, turnA[nxt]!) < 0.036) continue;
     const [p0, p1] = [ring[i]!, ring[nxt]!];
     const [cr, cg, cb] = i % 2 === 0 ? [0.86, 0.15, 0.15] : [0.97, 0.98, 0.99];
     for (const s of [-1, 1] as const) {
-      const a0 = halfW * s; const b0 = (halfW + 0.42) * s;
+      const a0 = (halfW + 0.02) * s; const b0 = (halfW + 0.4) * s;
       cPos.push(
-        p0.x + rxA[i]! * a0, 0.038, p0.z + rzA[i]! * a0, p0.x + rxA[i]! * b0, 0.038, p0.z + rzA[i]! * b0,
-        p1.x + rxA[nxt]! * a0, 0.038, p1.z + rzA[nxt]! * a0, p1.x + rxA[nxt]! * b0, 0.038, p1.z + rzA[nxt]! * b0,
+        p0.x + rxA[i]! * a0, 0.036, p0.z + rzA[i]! * a0, p0.x + rxA[i]! * b0, 0.036, p0.z + rzA[i]! * b0,
+        p1.x + rxA[nxt]! * a0, 0.036, p1.z + rzA[nxt]! * a0, p1.x + rxA[nxt]! * b0, 0.036, p1.z + rzA[nxt]! * b0,
       );
       for (let v = 0; v < 4; v += 1) { cNorm.push(0, 1, 0); cCol.push(cr, cg, cb); }
       cIdx.push(...(s > 0 ? [cv, cv + 1, cv + 2, cv + 1, cv + 3, cv + 2] : [cv, cv + 2, cv + 1, cv + 1, cv + 2, cv + 3]));
@@ -201,7 +201,7 @@ function buildRibbonAndCurbs(three: typeof THREE, anisotropy: number) {
   trackGeo.setAttribute("normal", new three.Float32BufferAttribute(norm, 3));
   trackGeo.setAttribute("uv", new three.Float32BufferAttribute(uvs, 2));
   trackGeo.setIndex(idx);
-  const trackMesh = new three.Mesh(trackGeo, new three.MeshStandardMaterial({ map: makeTrackTex(three, anisotropy), roughness: 0.85, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  const trackMesh = new three.Mesh(trackGeo, new three.MeshStandardMaterial({ map: makeTrackTex(three, anisotropy), roughness: 0.85, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   trackMesh.receiveShadow = true; trackMesh.userData.isFloor = true;
 
   const curbGeo = new three.BufferGeometry();
@@ -209,7 +209,7 @@ function buildRibbonAndCurbs(three: typeof THREE, anisotropy: number) {
   curbGeo.setAttribute("normal", new three.Float32BufferAttribute(cNorm, 3));
   curbGeo.setAttribute("color", new three.Float32BufferAttribute(cCol, 3));
   curbGeo.setIndex(cIdx);
-  const curbMesh = new three.Mesh(curbGeo, new three.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const curbMesh = new three.Mesh(curbGeo, new three.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
   curbMesh.receiveShadow = true;
   return { trackMesh, curbMesh };
 }
@@ -233,15 +233,15 @@ export function buildKartingCircuit(
   const sfZ = to3dZ(KARTING_TRACK_WAYPOINTS[0]!.wy);
   const sfPlane = new three.Mesh(
     new three.PlaneGeometry(KARTING_TRACK_HALF_WIDTH * 2 * SCALE_3D, 1.04),
-    new three.MeshLambertMaterial({ map: makeCheckeredTex(three, anisotropy), polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
+    new three.MeshLambertMaterial({ map: makeCheckeredTex(three, anisotropy), polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
   );
-  sfPlane.rotation.x = -Math.PI / 2; sfPlane.position.set(sfX, 0.041, sfZ);
+  sfPlane.rotation.x = -Math.PI / 2; sfPlane.position.set(sfX, 0.042, sfZ);
   staticGroup.add(sfPlane);
 
-  const gridLineMat = new three.MeshLambertMaterial({ color: "#F8FAFC", polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  const gridLineMat = new three.MeshLambertMaterial({ color: "#F8FAFC", polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   for (const [gxOff, gzOff] of [[-1.35, 1.85], [1.35, 3.35], [-0.55, 4.85]] as const) {
     const bar = new three.Mesh(new three.PlaneGeometry(1.5, 0.14), gridLineMat);
-    bar.rotation.x = -Math.PI / 2; bar.position.set(sfX + gxOff, 0.041, sfZ + gzOff);
+    bar.rotation.x = -Math.PI / 2; bar.position.set(sfX + gxOff, 0.042, sfZ + gzOff);
     staticGroup.add(bar);
   }
 
@@ -249,14 +249,14 @@ export function buildKartingCircuit(
   const padTex = makeBoostPadTexture(three, anisotropy);
   const boostPadMat = new three.MeshStandardMaterial({
     map: padTex, emissive: "#38BDF8", emissiveMap: padTex, emissiveIntensity: 0.72, roughness: 0.35,
-    polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
   });
   for (const pad of KARTING_BOOST_PADS) {
     const padMesh = new three.Mesh(new three.PlaneGeometry(2.3, 4.2), boostPadMat);
     padMesh.rotation.order = "YXZ";
     padMesh.rotation.y = pad.yaw;
     padMesh.rotation.x = -Math.PI / 2;
-    padMesh.position.set(pad.x, 0.043, pad.z);
+    padMesh.position.set(pad.x, 0.044, pad.z);
     staticGroup.add(padMesh);
   }
 
@@ -273,7 +273,7 @@ export function buildKartingCircuit(
   beam.position.set(sfX, 3.72, sfZ);
   const boardBack = new three.Mesh(new three.BoxGeometry(5.6, 0.92, 0.2), mats.darkIronMat);
   boardBack.position.set(sfX, 4.34, sfZ);
-  const gTex = createMiniSignTexture(three, "OJT GRAND PRIX CIRCUIT", "7M WIDE TRACK · 3 LAPS · TURBO PADS", "#0F172A", "#EF4444", anisotropy);
+  const gTex = createMiniSignTexture(three, "OJT GRAND PRIX CIRCUIT", "6.4M GP TRACK · 3 LAPS · TURBO PADS", "#0F172A", "#EF4444", anisotropy);
   const gFace = new three.MeshStandardMaterial({ map: gTex, emissive: "#FFFFFF", emissiveMap: gTex, emissiveIntensity: 0.36, roughness: 0.35 });
   const gFront = new three.Mesh(new three.PlaneGeometry(5.46, 0.8), gFace); gFront.position.set(sfX, 4.34, sfZ + 0.105);
   const gBack = new three.Mesh(new three.PlaneGeometry(5.46, 0.8), gFace); gBack.position.set(sfX, 4.34, sfZ - 0.105); gBack.rotation.y = Math.PI;

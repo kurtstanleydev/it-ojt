@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowLeft,
   Compass,
   MessageSquare,
   Palette,
@@ -8,6 +9,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import {
   WorldMenuLogTab,
   WorldMenuPrefsTab,
@@ -311,6 +313,17 @@ export function WorldRosterDrawer({
             ) : null}
 
             <div className="flex shrink-0 items-center gap-1.5">
+              {isCompactLandscape ? (
+                <Link
+                  href="/"
+                  aria-label="Back to workspace"
+                  title="Back to workspace"
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-border/80 bg-canvas px-2 font-mono text-[10.5px] font-medium text-muted-foreground transition-colors active:scale-95 hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Logs</span>
+                </Link>
+              ) : null}
               <button
                 type="button"
                 onClick={onClose}

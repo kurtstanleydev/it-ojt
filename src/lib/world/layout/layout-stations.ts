@@ -276,7 +276,7 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
   {
     id: "karting-court",
     label: "OJT Karting Circuit",
-    shortHint: "7m GP Track · 3-Lap Race",
+    shortHint: "GP Track · 3-Lap Race",
     rect: { x: KARTING_TRACK_POS.x - 560, y: KARTING_TRACK_POS.y - 560, w: 1295, h: 1120 },
     interactPoint: { x: KARTING_PIT_POS.x, y: KARTING_PIT_POS.y },
     interactPadding: 80,

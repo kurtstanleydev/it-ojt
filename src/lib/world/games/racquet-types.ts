@@ -1,0 +1,273 @@
+import type { InputBuffer } from "@/lib/world/game-feel";
+
+export type RacquetSport = "badminton" | "pickleball";
+export type RacquetMatchMode = "practice" | "bot" | "pvp";
+export type RacquetDifficulty = "casual" | "pro";
+export type RacquetShotKind = "drive" | "drop" | "lob" | "smash";
+export type RacquetSide = "player" | "opponent";
+export type RacquetStatus = "lobby" | "playing" | "finished";
+export type RacquetTimingGrade = "none" | "early" | "good" | "perfect";
+export type BadmintonSpiritId = "curve" | "frost" | "slam";
+export type RacquetSpinKind = "flat" | "topspin" | "slice" | "curve";
+
+export type RacquetCueKind =
+  | "none" | "serve" | "drive" | "drop" | "lob" | "smash"
+  | "wall_bounce" | "dash" | "spirit" | "awaken" | "popup"
+  | "kitchen_fault" | "bounce" | "net" | "point_player" | "point_opponent";
+
+export interface RacquetInput {
+  moveX: number;
+  moveZ: number;
+  shot?: RacquetShotKind | null;
+  /** 0..1 held power-swing charge level (Racket Rivals Power Swing). */
+  charge?: number;
+}
+
+export interface RacquetLiveFrame {
+  active: boolean;
+  sport: RacquetSport;
+  /** Which side the local player controls ("player" = south host/solo, "opponent" = north PvP guest). */
+  perspective: RacquetSide;
+  courtCenterX: number;
+  courtCenterZ: number;
+  playerX: number;
+  playerZ: number;
+  opponentX: number;
+  opponentZ: number;
+  ballX: number;
+  ballY: number;
+  ballZ: number;
+  ballVx: number;
+  ballVy: number;
+  ballVz: number;
+  targetX: number;
+  targetZ: number;
+  playerSwing: number;
+  opponentSwing: number;
+  playerJumpY: number;
+  opponentJumpY: number;
+  playerSwingKind: RacquetShotKind;
+  opponentSwingKind: RacquetShotKind;
+  playerSideHand: -1 | 1;
+  inSweetSpot: boolean;
+  timingGrade: RacquetTimingGrade;
+  impactSeq: number;
+  wallBounceSeq: number;
+  /** Racket Rivals Rally Tension (0..100) scaling shuttle speed & 3D trail heat. */
+  tension: number;
+  /** Awakening gauge (0..100) & active golden overdrive timer (seconds). */
+  awakening: number;
+  awakenTimer: number;
+  spirit: BadmintonSpiritId;
+  spiritCooldown: number;
+  spiritArmed: boolean;
+  dashCooldown: number;
+  playerDashT: number;
+  opponentSlowTimer: number;
+  spinKind: RacquetSpinKind;
+  /** Pickleball Rivals overhead put-away pop-up opportunity flag. */
+  popUpReady: boolean;
+  playerScore: number;
+  opponentScore: number;
+  targetScore: number;
+  serving: RacquetSide;
+  rallyCount: number;
+  callout: string;
+  status: RacquetStatus;
+  winner: RacquetSide | null;
+}
+
+export interface RacquetNetSnapshot
+  extends Omit<RacquetLiveFrame, "active" | "perspective" | "courtCenterX" | "courtCenterZ" | "inSweetSpot" | "popUpReady"> {
+  phase: "serve" | "rally" | "point_pause";
+  phaseTimer: number;
+  cueSeq: number;
+  lastCue: RacquetCueKind;
+  seq: number;
+}
+
+export interface SportSpec {
+  readonly cx2d: number;
+  readonly cy2d: number;
+  readonly halfW: number;
+  readonly wallX: number;
+  readonly halfL: number;
+  readonly netH: number;
+  readonly dragXZ: number;
+  readonly dragY: number;
+  readonly gravity: number;
+  readonly allowBounce: boolean;
+  readonly allowWallBounce: boolean;
+  readonly bounceRestitution: number;
+  readonly kitchenZ: number;
+  readonly strikeR: number;
+  readonly lungeR: number;
+  readonly speed: number;
+  readonly targetScore: number;
+}
+
+// 1:1 matched to widened NW Badminton Arena (9.2m x 17.6m + glass walls @ +-5.0m) & SE Pickleball Club (9.2m x 15.6m)
+export const RACQUET_SPORT_SPECS: Record<RacquetSport, SportSpec> = {
+  badminton: {
+    cx2d: -1350, cy2d: 290, halfW: 4.6, wallX: 4.95, halfL: 8.8, netH: 1.55,
+    dragXZ: 1.12, dragY: 0.92, gravity: 7.4, allowBounce: false, allowWallBounce: true,
+    bounceRestitution: 0, kitchenZ: 0, strikeR: 2.4, lungeR: 3.3, speed: 8.9, targetScore: 7,
+  },
+  pickleball: {
+    cx2d: 4280, cy2d: 3100, halfW: 4.6, wallX: 5.5, halfL: 7.8, netH: 0.92,
+    dragXZ: 0.2, dragY: 0.13, gravity: 9.8, allowBounce: true, allowWallBounce: false,
+    bounceRestitution: 0.72, kitchenZ: 2.75, strikeR: 2.3, lungeR: 3.05, speed: 8.2, targetScore: 7,
+  },
+};
+
+export interface BadmintonSpiritMeta {
+  readonly id: BadmintonSpiritId;
+  readonly name: string;
+  readonly shortTag: string;
+  readonly desc: string;
+  readonly colorHex: string;
+}
+
+export const BADMINTON_SPIRITS: readonly BadmintonSpiritMeta[] = [
+  { id: "curve", name: "Zephyr Curve", shortTag: "CURVE", desc: "Bends shuttle sharply mid-air", colorHex: "#38BDF8" },
+  { id: "frost", name: "Frost Freeze", shortTag: "FROST", desc: "Chills rival speed for 2.4s", colorHex: "#818CF8" },
+  { id: "slam", name: "Thunder Slam", shortTag: "SLAM", desc: "Blistering meteor smash + tension", colorHex: "#F59E0B" },
+] as const;
+
+export interface RacquetMatchState extends RacquetNetSnapshot {
+  mode: RacquetMatchMode;
+  difficulty: RacquetDifficulty;
+  courtCenterX: number;
+  courtCenterZ: number;
+  lastHitter: RacquetSide | null;
+  bouncesOnSide: number;
+  ballCurveX: number;
+  ballMagnusY: number;
+  rngState: number;
+  oppMoveX: number;
+  oppMoveZ: number;
+  playerJumpT: number;
+  opponentJumpT: number;
+  playerDashVx: number;
+  playerDashVz: number;
+  oppDashCooldown: number;
+  playerBuffer: InputBuffer<{ shot: RacquetShotKind; charge: number }>;
+  opponentBuffer: InputBuffer<{ shot: RacquetShotKind; charge: number }>;
+}
+
+export const clampVal = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
+
+export function predictRacquetLanding(s: RacquetMatchState, spec: SportSpec): void {
+  let x = s.ballX, y = s.ballY, z = s.ballZ, vx = s.ballVx, vy = s.ballVy, vz = s.ballVz;
+  const dt = 0.04, dXZ = Math.exp(-spec.dragXZ * dt), dY = Math.exp(-spec.dragY * dt);
+  for (let i = 0; i < 110; i += 1) {
+    vx = (vx + s.ballCurveX * dt) * dXZ;
+    vz *= dXZ;
+    vy = vy * dY - (spec.gravity + s.ballMagnusY) * dt;
+    x += vx * dt; y += vy * dt; z += vz * dt;
+    if (spec.allowWallBounce && Math.abs(x) > spec.wallX) {
+      x = Math.sign(x) * spec.wallX;
+      vx = -vx * 0.94;
+    }
+    if (y <= 0.08) break;
+  }
+  s.targetX = clampVal(x, -spec.halfW - 0.6, spec.halfW + 0.6);
+  s.targetZ = clampVal(z, -spec.halfL - 0.6, spec.halfL + 0.6);
+}
+
+/** Analytically solves damped ballistic velocities guaranteeing net clearance at `z = 0`. */
+export function solveRacquetArc(
+  s: RacquetMatchState, spec: SportSpec, aimX: number, aimZ: number, baseFlightT: number, minNetClearY: number,
+): void {
+  const totalDz = Math.abs(aimZ - s.ballZ);
+  const netFrac = totalDz > 0.1 ? clampVal(Math.abs(s.ballZ) / totalDz, 0.12, 0.9) : 0.5;
+  const effG = spec.gravity + s.ballMagnusY;
+  let t = baseFlightT, vx = 0, vy = 0, vz = 0;
+
+  for (let attempt = 0; attempt < 14; attempt += 1) {
+    const expXZ = Math.exp(-spec.dragXZ * t);
+    const fXZ = spec.dragXZ > 0.01 ? (1 - expXZ) / spec.dragXZ : t;
+    const fY = spec.dragY > 0.01 ? (1 - Math.exp(-spec.dragY * t)) / spec.dragY : t;
+    const gDrop = spec.dragY > 0.01 ? (effG / spec.dragY) * (t - fY) : 0.5 * effG * t * t;
+    const curveShift = 0.5 * s.ballCurveX * t * t * 0.65;
+    vx = (aimX - curveShift - s.ballX) / Math.max(0.18, fXZ);
+    vz = (aimZ - s.ballZ) / Math.max(0.18, fXZ);
+    vy = (0.08 - s.ballY + gDrop) / Math.max(0.18, fY);
+
+    const tNet = spec.dragXZ > 0.01
+      ? -Math.log(Math.max(0.04, 1 - netFrac * (1 - expXZ))) / spec.dragXZ
+      : netFrac * t;
+    const fYNet = spec.dragY > 0.01 ? (1 - Math.exp(-spec.dragY * tNet)) / spec.dragY : tNet;
+    const gDropNet = spec.dragY > 0.01 ? (effG / spec.dragY) * (tNet - fYNet) : 0.5 * effG * tNet * tNet;
+    if (s.ballY + vy * fYNet - gDropNet >= minNetClearY) break;
+    t += 0.11;
+  }
+  s.ballVx = vx; s.ballVy = vy; s.ballVz = vz;
+  predictRacquetLanding(s, spec);
+}
+
+export function isRacquetInSweetSpot(s: RacquetMatchState, spec: SportSpec, side: RacquetSide): boolean {
+  if (s.phase !== "rally" || s.lastHitter === side) return false;
+  if (side === "player" ? s.ballZ <= 0 : s.ballZ >= 0) return false;
+  const dx = s.ballX - (side === "player" ? s.playerX : s.opponentX);
+  const dz = s.ballZ - (side === "player" ? s.playerZ : s.opponentZ);
+  return dx * dx + dz * dz <= spec.strikeR * spec.strikeR && s.ballY <= 2.95;
+}
+
+export function snapshotRacquetFrame(
+  state: RacquetMatchState, out?: RacquetLiveFrame, perspective: RacquetSide = "player",
+): RacquetLiveFrame {
+  const t = out ?? ({} as RacquetLiveFrame);
+  const cx = state.courtCenterX, cz = state.courtCenterZ;
+  const spec = RACQUET_SPORT_SPECS[state.sport];
+  t.active = true; t.sport = state.sport; t.perspective = perspective;
+  t.courtCenterX = cx; t.courtCenterZ = cz;
+  t.playerX = cx + state.playerX; t.playerZ = cz + state.playerZ;
+  t.opponentX = cx + state.opponentX; t.opponentZ = cz + state.opponentZ;
+  t.ballX = cx + state.ballX; t.ballY = state.ballY; t.ballZ = cz + state.ballZ;
+  t.ballVx = state.ballVx; t.ballVy = state.ballVy; t.ballVz = state.ballVz;
+  t.targetX = cx + state.targetX; t.targetZ = cz + state.targetZ;
+  t.playerSwing = state.playerSwing; t.opponentSwing = state.opponentSwing;
+  t.playerJumpY = state.playerJumpY; t.opponentJumpY = state.opponentJumpY;
+  t.playerSwingKind = state.playerSwingKind; t.opponentSwingKind = state.opponentSwingKind;
+  t.playerSideHand = state.playerSideHand;
+  t.inSweetSpot = isRacquetInSweetSpot(state, spec, perspective);
+  t.timingGrade = state.timingGrade; t.impactSeq = state.impactSeq; t.wallBounceSeq = state.wallBounceSeq;
+  t.tension = state.tension; t.awakening = state.awakening; t.awakenTimer = state.awakenTimer;
+  t.spirit = state.spirit; t.spiritCooldown = state.spiritCooldown; t.spiritArmed = state.spiritArmed;
+  t.dashCooldown = state.dashCooldown; t.playerDashT = state.playerDashT;
+  t.opponentSlowTimer = state.opponentSlowTimer; t.spinKind = state.spinKind;
+  t.popUpReady =
+    state.sport === "pickleball" &&
+    state.phase === "rally" &&
+    state.lastHitter !== perspective &&
+    state.ballY >= 1.35 &&
+    (perspective === "player" ? state.ballZ > spec.kitchenZ : state.ballZ < -spec.kitchenZ);
+  t.playerScore = state.playerScore; t.opponentScore = state.opponentScore;
+  t.targetScore = state.targetScore; t.serving = state.serving;
+  t.rallyCount = state.rallyCount; t.callout = state.callout;
+  t.status = state.status; t.winner = state.winner;
+  return t;
+}
+
+export function exportRacquetNetSnapshot(s: RacquetMatchState): RacquetNetSnapshot {
+  return {
+    sport: s.sport, status: s.status, winner: s.winner, phase: s.phase, phaseTimer: s.phaseTimer,
+    playerX: s.playerX, playerZ: s.playerZ, opponentX: s.opponentX, opponentZ: s.opponentZ,
+    ballX: s.ballX, ballY: s.ballY, ballZ: s.ballZ, ballVx: s.ballVx, ballVy: s.ballVy, ballVz: s.ballVz,
+    targetX: s.targetX, targetZ: s.targetZ, playerSwing: s.playerSwing, opponentSwing: s.opponentSwing,
+    playerJumpY: s.playerJumpY, opponentJumpY: s.opponentJumpY,
+    playerSwingKind: s.playerSwingKind, opponentSwingKind: s.opponentSwingKind,
+    playerSideHand: s.playerSideHand, timingGrade: s.timingGrade, impactSeq: s.impactSeq, wallBounceSeq: s.wallBounceSeq,
+    tension: s.tension, awakening: s.awakening, awakenTimer: s.awakenTimer,
+    spirit: s.spirit, spiritCooldown: s.spiritCooldown, spiritArmed: s.spiritArmed,
+    dashCooldown: s.dashCooldown, playerDashT: s.playerDashT, opponentSlowTimer: s.opponentSlowTimer, spinKind: s.spinKind,
+    playerScore: s.playerScore, opponentScore: s.opponentScore, targetScore: s.targetScore,
+    serving: s.serving, rallyCount: s.rallyCount, callout: s.callout,
+    cueSeq: s.cueSeq, lastCue: s.lastCue, seq: s.seq,
+  };
+}
+
+export function applyRacquetNetSnapshot(s: RacquetMatchState, n: RacquetNetSnapshot): void {
+  Object.assign(s, n);
+}

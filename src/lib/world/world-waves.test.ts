@@ -57,7 +57,10 @@ import {
   createRacquetMatch,
   snapshotRacquetFrame,
   stepRacquetMatch,
+  triggerRacquetAwaken,
+  triggerRacquetDash,
   triggerRacquetShot,
+  triggerRacquetSpirit,
 } from "@/lib/world/games/racquet-sim";
 import { createDistrictMaterials } from "@/lib/world/outdoors/district-shared";
 import {
@@ -65,6 +68,7 @@ import {
   buildSculptedGoKartMesh,
   KARTING_PIT_POS,
   KARTING_SPLINE_WAYPOINTS,
+  KARTING_TRACK_HALF_WIDTH,
 } from "@/lib/world/outdoors/karting-track";
 import { buildPandesalVendor } from "@/lib/world/outdoors/pandesal-vendor";
 import {
@@ -113,7 +117,7 @@ import {
   lerpHexColor,
   resolveContinuousLiveSkyPalette,
 } from "@/lib/world/sky";
-import { to3dX, to3dZ } from "@/lib/world/three-room";
+import { SCALE_3D, to3dX, to3dZ } from "@/lib/world/three-room";
 import { disposeObject3DTree } from "@/lib/world/three-utils";
 
 describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel)", () => {
@@ -668,5 +672,66 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
     const southRing = getInteriorStationDistance(12.5, 2.8, gymRing);
     expect(northRing.dist).toBeLessThanOrEqual(northRing.limit);
     expect(southRing.dist).toBeLessThanOrEqual(southRing.limit);
+  });
+
+  it("guarantees zero Karting track/curb self-intersection and verifies Racket Rivals & Pickleball Rivals mechanics", () => {
+    // 1. Strict geometric non-self-intersection check across ALL 96 spline segments (track + outer curb = halfW + 0.40m)
+    const ring = KARTING_SPLINE_WAYPOINTS.map((p) => ({ x: to3dX(p.wx), z: to3dZ(p.wy) }));
+    const count = ring.length;
+    const maxOffset = KARTING_TRACK_HALF_WIDTH * SCALE_3D + 0.4;
+    const rx: number[] = [];
+    const rz: number[] = [];
+    for (let i = 0; i < count; i += 1) {
+      const [prev, nxt] = [ring[(i - 1 + count) % count]!, ring[(i + 1) % count]!];
+      const dx = nxt.x - prev.x;
+      const dz = nxt.z - prev.z;
+      const len = Math.hypot(dx, dz) || 1;
+      rx.push(-dz / len);
+      rz.push(dx / len);
+    }
+    for (let i = 0; i < count; i += 1) {
+      const nxt = (i + 1) % count;
+      const cdx = ring[nxt]!.x - ring[i]!.x;
+      const cdz = ring[nxt]!.z - ring[i]!.z;
+      for (const s of [-1, 1] as const) {
+        const edx = (ring[nxt]!.x + rx[nxt]! * maxOffset * s) - (ring[i]!.x + rx[i]! * maxOffset * s);
+        const edz = (ring[nxt]!.z + rz[nxt]! * maxOffset * s) - (ring[i]!.z + rz[i]! * maxOffset * s);
+        expect(edx * cdx + edz * cdz).toBeGreaterThan(0);
+      }
+    }
+
+    // 2. Racket Rivals (Badminton): Glass side-wall bounce, Tension, Dive Dash, Frost Spirit & Awakening!
+    const badm = createRacquetMatch("badminton", "bot", "casual", "frost");
+    badm.phase = "rally"; badm.lastHitter = "player";
+    badm.ballX = 4.9; badm.ballY = 1.6; badm.ballZ = -1.5; badm.ballVx = 8.5; badm.ballVy = 1.0; badm.ballVz = -5.0;
+    stepRacquetMatch(badm, { moveX: 0, moveZ: 0 }, 0.02, 100);
+    expect(badm.wallBounceSeq).toBe(1);
+    expect(badm.ballVx).toBeLessThan(0);
+    expect(badm.tension).toBeGreaterThan(0);
+
+    triggerRacquetDash(badm, 1, 0, "player");
+    expect(badm.playerDashT).toBeGreaterThan(0);
+    expect(badm.dashCooldown).toBeGreaterThan(1.0);
+
+    triggerRacquetSpirit(badm);
+    expect(badm.spiritArmed).toBe(true);
+    badm.lastHitter = "opponent"; badm.ballX = badm.playerX; badm.ballY = 1.4; badm.ballZ = badm.playerZ;
+    triggerRacquetShot(badm, "drive", 200, "player", 0.8);
+    stepRacquetMatch(badm, { moveX: 0, moveZ: 0 }, 0.02, 220);
+    expect(badm.opponentSlowTimer).toBeGreaterThan(2.0);
+
+    badm.awakening = 100;
+    triggerRacquetAwaken(badm);
+    expect(badm.awakenTimer).toBeGreaterThan(5.0);
+
+    // 3. Pickleball Rivals: Topspin vs Backspin Slice Dink bounce & Overhead Pop-Up flag!
+    const pb = createRacquetMatch("pickleball", "bot", "casual");
+    pb.phase = "rally"; pb.lastHitter = "opponent"; pb.bouncesOnSide = 1;
+    pb.ballX = 0; pb.ballY = 1.65; pb.ballZ = 4.2;
+    expect(snapshotRacquetFrame(pb).popUpReady).toBe(true);
+    pb.playerX = 0; pb.playerZ = 4.2;
+    triggerRacquetShot(pb, "drop", 300, "player");
+    stepRacquetMatch(pb, { moveX: 0, moveZ: 0 }, 0.02, 320);
+    expect(pb.spinKind).toBe("slice");
   });
 });

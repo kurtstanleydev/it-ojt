@@ -303,7 +303,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
       className={
         viewport.isFullView
           ? "world-viewport fixed inset-0 z-50 h-[100dvh] w-[100dvw] overflow-hidden bg-surface"
-          : "world-viewport relative h-[calc(100dvh-9.2rem)] min-h-[360px] w-full overflow-hidden rounded-xl border border-border bg-surface md:h-[calc(100dvh-2.25rem)] [@media(max-height:540px)_and_(orientation:landscape)]:h-[calc(100dvh-3.05rem)] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[240px]"
+          : "world-viewport relative h-[calc(100dvh-7.75rem)] min-h-[360px] w-full overflow-hidden bg-surface md:h-[100dvh] [@media(max-height:540px)_and_(orientation:landscape)]:h-[100dvh] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[240px]"
       }
     >
       {viewport.showRotateHint || session.autoDowngradeNotice ? (

@@ -206,11 +206,28 @@ export function buildSculptedGoKartMesh(
   return { group, bodyPivot, frontWheels, rearWheels, steerWheelPivot, driverHeadPivot, boostGlowMat, flamePair, setBoostIntensity };
 }
 
-/** Infield spectator grandstand bleacher + checkered flags + Pit Bay tool chest & tire rack. */
+/** Infield grandstand bleacher + winner's podium + cohesive Pit Lane & Paddock concrete apron. */
 export function addKartCircuitGrandstandAndPitProps(
   three: typeof THREE, staticGroup: THREE.Group, mats: DistrictMaterials,
   infieldX: number, infieldZ: number, pitCx: number, pitCz: number,
 ): void {
+  // Cohesive Pit Lane & Paddock Concrete Apron seamlessly bridging Pit Bay, Start Straight & Boulevard
+  const apronMat = new three.MeshLambertMaterial({
+    color: "#3F4652", polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+  });
+  const pitApron = new three.Mesh(new three.PlaneGeometry(6.8, 15.6), apronMat);
+  pitApron.rotation.x = -Math.PI / 2;
+  pitApron.position.set(pitCx - 1.4, 0.022, pitCz);
+  pitApron.receiveShadow = true;
+  pitApron.userData.isFloor = true;
+  const pitStripeMat = new three.MeshLambertMaterial({ color: "#FACC15", polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const pitLine = new three.Mesh(new three.PlaneGeometry(0.14, 14.2), pitStripeMat);
+  pitLine.rotation.x = -Math.PI / 2;
+  pitLine.position.set(pitCx - 2.3, 0.026, pitCz);
+  const pitCurb = new three.Mesh(softBox(three, 0.22, 0.14, 15.6, 0.02), mats.whiteMat);
+  pitCurb.position.set(pitCx + 1.92, 0.07, pitCz);
+  staticGroup.add(pitApron, pitLine, pitCurb);
+
   // 3-Tier Spectator Bleacher facing the East Start/Finish Straight
   const stand = new three.Group();
   stand.position.set(infieldX, 0, infieldZ);
@@ -228,6 +245,14 @@ export function addKartCircuitGrandstandAndPitProps(
   const awning = new three.Mesh(softBox(three, 2.35, 0.1, 6.5, 0.02), mats.jeepRedMat);
   awning.position.set(-0.65, 2.92, 0); awning.rotation.z = -0.14; awning.castShadow = true;
   stand.add(awning);
+
+  // Infield GP Winner's Podium (1st / 2nd / 3rd stepped blocks beside the grandstand)
+  const podMat = new three.MeshLambertMaterial({ color: "#F8FAFC" });
+  const goldMat = new three.MeshLambertMaterial({ color: "#F59E0B" });
+  const p1 = new three.Mesh(softBox(three, 0.88, 0.66, 0.92, 0.02), goldMat); p1.position.set(0.35, 0.33, -4.45);
+  const p2 = new three.Mesh(softBox(three, 0.84, 0.46, 0.84, 0.02), podMat); p2.position.set(0.35, 0.23, -5.36);
+  const p3 = new three.Mesh(softBox(three, 0.84, 0.32, 0.84, 0.02), podMat); p3.position.set(0.35, 0.16, -3.54);
+  stand.add(p1, p2, p3);
   staticGroup.add(stand);
 
   // Pit Bay Red Tool Chest & Spare Slick Tire Stack

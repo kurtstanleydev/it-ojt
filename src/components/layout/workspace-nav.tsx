@@ -228,7 +228,7 @@ export function WorkspaceNav({
           className={cn(
             "mx-auto w-full px-4 py-4 print:max-w-none print:p-0 sm:px-8 sm:py-6",
             pathname === "/world" || pathname.startsWith("/world/")
-              ? "max-w-none px-3 py-3 sm:px-5 sm:py-4 [@media(max-height:540px)_and_(orientation:landscape)]:px-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1"
+              ? "max-w-none p-0 sm:p-0"
               : pathname === "/feed" || pathname.startsWith("/feed/")
                 ? "max-w-none lg:px-8 xl:px-10"
                 : "max-w-[1080px]",

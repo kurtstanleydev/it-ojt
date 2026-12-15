@@ -54,7 +54,7 @@ export const WorldMiniMap = memo(function WorldMiniMap({
   return (
     <div
       className={cn(
-        "group relative w-[208px] overflow-hidden rounded-xl border border-border/80 bg-surface/90",
+        "group relative w-[200px] overflow-hidden rounded-xl border border-border/75 bg-surface/84 transition-opacity duration-150 hover:bg-surface/96",
         uiFx.cardShadows && "shadow-[var(--shadow-popover)]",
       )}
     >

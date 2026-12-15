@@ -132,7 +132,7 @@ export function WorldCityMapSvg({
         d={KART_MAP_PATH}
         fill="none"
         className="stroke-[#B7C2CE] dark:stroke-[#2F3744]"
-        strokeWidth="260"
+        strokeWidth="248"
         strokeLinejoin="round"
       />
       <path
@@ -141,6 +141,24 @@ export function WorldCityMapSvg({
         className="stroke-white/55 dark:stroke-white/12"
         strokeWidth="18"
         strokeLinejoin="round"
+      />
+
+      {/* Full-Slot Sports Complex Decks (1:1 Matched to NW Badminton & SE Pickleball Complexes!) */}
+      <rect
+        x={BADMINTON_COURT_POS.x - 432}
+        y={BADMINTON_COURT_POS.y - 1010}
+        width="864"
+        height="1544"
+        rx="44"
+        className="fill-[#D6DFDB] dark:fill-[#1D262B]"
+      />
+      <rect
+        x={PICKLEBALL_COURT_POS.x - 564}
+        y={PICKLEBALL_COURT_POS.y - 412}
+        width="1248"
+        height="824"
+        rx="44"
+        className="fill-[#D8DFEA] dark:fill-[#1D2430]"
       />
 
       <rect

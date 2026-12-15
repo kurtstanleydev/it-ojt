@@ -127,9 +127,9 @@ export function buildTownPlaza(
 
   // 1b. Warm Cobblestone Pedestrian Grand Plaza, Shop Drives & Urban Boulevard Sidewalks (1 draw call!)
   const cobbleRects = [
-    // North Shop Access Drives (Moby Gym & Seven Evelyn)
-    { x1: -70, z1: 580, x2: 110, z2: ROAD_LANES.northRingTop },
-    { x1: 3170, z1: 580, x2: 3350, z2: ROAD_LANES.northRingTop },
+    // North Shop Full Commercial Plazas (Moby Gym & Seven Evelyn — zero dead grass around buildings!)
+    { x1: -230, z1: 270, x2: 270, z2: ROAD_LANES.northRingTop },
+    { x1: 3010, z1: 270, x2: 3510, z2: ROAD_LANES.northRingTop },
     // Studio Front Entry Walk connecting porch to North City Blvd crosswalk
     { x1: 1490, z1: 718, x2: 1710, z2: ROAD_LANES.northRingTop },
     // Piso WiFi, Staff Parking, Ilocos Empanada Cart & Aling Nena's Sari-Sari Store cobblestone sidewalk aprons
@@ -151,24 +151,24 @@ export function buildTownPlaza(
     // Bayside Waiting Shed & Coastal Tambayan aprons tying into South Baywalk Expressway
     { x1: 1110, z1: 3465, x2: 1250, z2: EXPRESS_LANES.southTop },
     { x1: 1954, z1: 3468, x2: 2086, z2: EXPRESS_LANES.southTop },
-    // South Curbside Pedestrian Aprons connecting Jabili & Starsbak fronts to South City Blvd
-    { x1: 150, z1: 1840, x2: 330, z2: ROAD_LANES.southRingTop },
-    { x1: 2870, z1: 1840, x2: 3050, z2: ROAD_LANES.southRingTop },
+    // South Shop Full Commercial Plazas (Jabili & Starsbak tied cleanly into South City Blvd!)
+    { x1: -10, z1: 1480, x2: 490, z2: ROAD_LANES.southRingTop },
+    { x1: 2710, z1: 1480, x2: 3210, z2: ROAD_LANES.southRingTop },
     // North City Blvd Continuous Urban Pedestrian Sidewalks (north & south verges)
-    { x1: -460, z1: 866, x2: -70, z2: ROAD_LANES.northRingTop },
-    { x1: 110, z1: 866, x2: 1490, z2: ROAD_LANES.northRingTop },
-    { x1: 1710, z1: 866, x2: 3170, z2: ROAD_LANES.northRingTop },
-    { x1: 3350, z1: 866, x2: 3660, z2: ROAD_LANES.northRingTop },
+    { x1: -460, z1: 866, x2: -230, z2: ROAD_LANES.northRingTop },
+    { x1: 270, z1: 866, x2: 1490, z2: ROAD_LANES.northRingTop },
+    { x1: 1710, z1: 866, x2: 3010, z2: ROAD_LANES.northRingTop },
+    { x1: 3510, z1: 866, x2: 3660, z2: ROAD_LANES.northRingTop },
     { x1: -198, z1: ROAD_LANES.northRingBottom, x2: 678, z2: 1234 },
     { x1: 902, z1: ROAD_LANES.northRingBottom, x2: 1380, z2: 1234 },
     { x1: 1820, z1: ROAD_LANES.northRingBottom, x2: 2298, z2: 1234 },
     { x1: 2522, z1: ROAD_LANES.northRingBottom, x2: 3398, z2: 1234 },
     // South City Blvd Continuous Urban Pedestrian Sidewalks (north & south verges)
-    { x1: -198, z1: 2326, x2: 150, z2: ROAD_LANES.southRingTop },
-    { x1: 330, z1: 2326, x2: 678, z2: ROAD_LANES.southRingTop },
+    { x1: -198, z1: 2326, x2: -10, z2: ROAD_LANES.southRingTop },
+    { x1: 490, z1: 2326, x2: 678, z2: ROAD_LANES.southRingTop },
     { x1: 902, z1: 2326, x2: 2298, z2: ROAD_LANES.southRingTop },
-    { x1: 2522, z1: 2326, x2: 2870, z2: ROAD_LANES.southRingTop },
-    { x1: 3050, z1: 2326, x2: 3398, z2: ROAD_LANES.southRingTop },
+    { x1: 2522, z1: 2326, x2: 2710, z2: ROAD_LANES.southRingTop },
+    { x1: 3210, z1: 2326, x2: 3398, z2: ROAD_LANES.southRingTop },
     { x1: -460, z1: ROAD_LANES.southRingBottom, x2: 1470, z2: 2694 },
     { x1: 1730, z1: ROAD_LANES.southRingBottom, x2: 3660, z2: 2694 },
   ];

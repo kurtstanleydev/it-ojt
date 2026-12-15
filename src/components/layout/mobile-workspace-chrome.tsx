@@ -78,7 +78,14 @@ export function MobileWorkspaceHeader({
   isWorldActive = false,
 }: MobileWorkspaceHeaderProps) {
   return (
-    <header className="no-print apple-glass-header sticky top-0 z-30 pt-[env(safe-area-inset-top)] md:hidden [@media(max-height:540px)_and_(orientation:landscape)]:block">
+    <header
+      className={cn(
+        "no-print apple-glass-header sticky top-0 z-30 pt-[env(safe-area-inset-top)] md:hidden",
+        isWorldActive
+          ? "[@media(max-height:540px)_and_(orientation:landscape)]:hidden"
+          : "[@media(max-height:540px)_and_(orientation:landscape)]:block",
+      )}
+    >
       <div className="flex h-12 items-center justify-between gap-2 px-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] [@media(max-height:540px)_and_(orientation:landscape)]:h-10">
         <Link
           href="/"

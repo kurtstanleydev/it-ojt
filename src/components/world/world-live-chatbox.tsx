@@ -51,7 +51,7 @@ export const WorldLiveChatbox = memo(function WorldLiveChatbox({
   onSendChat,
   onWalkToMember,
 }: WorldLiveChatboxProps) {
-  const [desktopCollapsed, setDesktopCollapsed] = useState(false);
+  const [desktopCollapsed, setDesktopCollapsed] = useState(true);
   const [desktopSeenId, setDesktopSeenId] = useState<string | null>(() => activity[0]?.id ?? null);
   const [dimmedForId, setDimmedForId] = useState<string | null>(null);
   const [quickOpen, setQuickOpen] = useState(false);
@@ -218,7 +218,7 @@ export const WorldLiveChatbox = memo(function WorldLiveChatbox({
                 onClick={() => toggleDesktopCollapse(false)}
                 aria-label="Open team chat"
                 className={cn(
-                  "inline-flex h-8 items-center gap-1.5 rounded-full border border-border/80 bg-surface/90 px-3 text-xs font-medium text-foreground transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex h-8 items-center gap-1.5 rounded-full border border-border/75 bg-surface/82 px-2.5 text-xs font-medium text-foreground transition-[transform,background-color,opacity] duration-150 ease-[var(--ease-out)] active:scale-[0.97] hover:bg-surface/96 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   uiFx.cardShadows && "shadow-[var(--shadow-popover)]",
                   uiFx.backdropBlur && "backdrop-blur-sm",
                 )}
@@ -229,7 +229,9 @@ export const WorldLiveChatbox = memo(function WorldLiveChatbox({
                   <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1 font-mono text-[9.5px] font-semibold text-primary-foreground tabular-nums">
                     {desktopUnread > 9 ? "9+" : desktopUnread}
                   </span>
-                ) : null}
+                ) : (
+                  <kbd className="rounded bg-subtle/80 px-1 py-0.5 font-mono text-[9.5px] text-muted-foreground">/</kbd>
+                )}
               </button>
             </>
           ) : (

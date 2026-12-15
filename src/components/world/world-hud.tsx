@@ -21,6 +21,7 @@ import {
   PartyPopper,
   Radio,
   RotateCw,
+  SlidersHorizontal,
   Smile,
   Sparkles,
   Sun,
@@ -132,6 +133,7 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
   onOpenTeam,
   onToggleDrawer,
 }: WorldFloatingTopHudProps) {
+  const [viewOpen, setViewOpen] = useState(false);
   const SkyIcon =
     skyMood === "dawn"
       ? Sunrise
@@ -152,14 +154,14 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
           : "top-2.5",
       )}
     >
-      {/* Top-Left Minimal Status Chip */}
-      <div className="pointer-events-auto flex items-center gap-1.5">
+      {/* Top-Left Unified Quiet Status Capsule */}
+      <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-border/75 bg-surface/82 p-0.5 shadow-[var(--shadow-popover)]">
         <button
           type="button"
           onClick={onOpenTeam}
           title="View team on island"
           aria-label={`${onlineCount} online on island — open team list`}
-          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border/90 bg-surface/95 px-2.5 font-mono text-[11px] font-semibold text-foreground shadow-[var(--shadow-popover)] transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex h-7 items-center gap-1.5 rounded-full px-2 font-mono text-[11px] font-semibold text-foreground transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Radio className="h-3 w-3 text-emerald-500" aria-hidden="true" />
           <span className="tabular-nums">{onlineCount}</span>
@@ -172,55 +174,51 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
             title="Open city map"
             aria-label="Open city map"
             className={cn(
-              "inline-flex h-8 items-center gap-1 rounded-full border border-border/90 bg-surface/95 px-2.5 font-mono text-[10.5px] font-semibold text-foreground shadow-[var(--shadow-popover)] transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "inline-flex h-7 items-center gap-1 rounded-full px-2 font-mono text-[10.5px] font-semibold text-foreground transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               isCompactLandscape ? "" : "md:hidden",
             )}
           >
             <MapIcon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-            <span>Map</span>
+            <span className="hidden min-[420px]:inline">Map</span>
           </button>
         ) : null}
 
         {fpsReadout !== null ? (
-          <span className="inline-flex h-8 items-center rounded-full border border-border/90 bg-surface/95 px-2.5 font-mono text-[10.5px] font-semibold text-muted-foreground tabular-nums shadow-[var(--shadow-popover)]">
-            {typeof fpsReadout === "number" ? `${fpsReadout} FPS` : fpsReadout}
-          </span>
+          <>
+            <span aria-hidden="true" className="h-3.5 w-px bg-border/70" />
+            <span className="inline-flex h-7 items-center px-2 font-mono text-[10.5px] font-medium text-muted-foreground tabular-nums">
+              {typeof fpsReadout === "number" ? `${fpsReadout} FPS` : fpsReadout}
+            </span>
+          </>
         ) : null}
 
         {focusSecondsLeft !== null ? (
-          <button
-            type="button"
-            onClick={onToggleFocusTimer}
-            title="Stop Focus Sprint"
-            className="inline-flex h-8 items-center gap-1 rounded-full border border-emerald-500/40 bg-surface/95 px-2.5 font-mono text-[11px] font-semibold text-emerald-600 tabular-nums shadow-[var(--shadow-popover)] transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 dark:text-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Timer className="h-3 w-3" aria-hidden="true" />
-            {formatTimer(focusSecondsLeft)}
-          </button>
+          <>
+            <span aria-hidden="true" className="h-3.5 w-px bg-border/70" />
+            <button
+              type="button"
+              onClick={onToggleFocusTimer}
+              title="Stop Focus Sprint"
+              className="inline-flex h-7 items-center gap-1 rounded-full px-2 font-mono text-[11px] font-semibold text-emerald-600 tabular-nums transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 dark:text-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Timer className="h-3 w-3" aria-hidden="true" />
+              {formatTimer(focusSecondsLeft)}
+            </button>
+          </>
         ) : null}
       </div>
 
-      {/* Top-Right Compact Action Pill */}
-      <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-border/90 bg-surface/95 p-0.5 shadow-[var(--shadow-popover)]">
+      {/* Top-Right Clean 3-Control Capsule (View Popover · Sound · Menu) */}
+      <div className="pointer-events-auto relative flex items-center gap-0.5 rounded-full border border-border/75 bg-surface/82 p-0.5 shadow-[var(--shadow-popover)]">
         <button
           type="button"
-          onClick={onCycleSkyMood}
-          title={`Sky: ${SKY_LABELS[skyMood]}`}
-          aria-label={`Sky mode: ${SKY_LABELS[skyMood]}`}
-          className="hidden h-7 items-center gap-1 rounded-full px-2 font-mono text-[10.5px] font-medium text-foreground transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 sm:inline-flex [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <SkyIcon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-          <span>{SKY_LABELS[skyMood]}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onCycleCamera}
-          title={`Camera: ${CAMERA_LABELS[cameraMode]} (V for 1st person)`}
-          aria-label={`Camera mode: ${CAMERA_LABELS[cameraMode]}`}
+          onClick={() => setViewOpen((v) => !v)}
+          aria-expanded={viewOpen}
+          aria-label="Quick view controls"
+          title={`View · ${SKY_LABELS[skyMood]} · ${CAMERA_LABELS[cameraMode]}`}
           className={cn(
             "inline-flex h-7 items-center gap-1 rounded-full px-2 font-mono text-[10.5px] font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            cameraMode === "first-person"
+            viewOpen || cameraMode === "first-person" || isFullView
               ? "bg-primary/15 text-primary"
               : "text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle",
           )}
@@ -228,9 +226,9 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
           {cameraMode === "first-person" ? (
             <Eye className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
           ) : (
-            <Video className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            <SlidersHorizontal className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
           )}
-          <span className="hidden sm:inline">{CAMERA_LABELS[cameraMode]}</span>
+          <span className="hidden sm:inline">View</span>
         </button>
 
         <button
@@ -239,7 +237,7 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
           title={`Sound: ${SOUNDSCAPE_LABELS[soundscape]}`}
           aria-label={`Soundscape: ${SOUNDSCAPE_LABELS[soundscape]}`}
           className={cn(
-            "hidden h-7 w-7 items-center justify-center rounded-full transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] motion-reduce:active:scale-100 sm:inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "inline-flex h-7 w-7 items-center justify-center rounded-full transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             soundscape !== "off"
               ? "bg-primary/15 text-primary"
               : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
@@ -256,47 +254,14 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
           )}
         </button>
 
-        <button
-          type="button"
-          onClick={onToggleLandscapeView}
-          aria-pressed={isLandscapeMode}
-          title={isLandscapeMode ? "Exit landscape view" : "Landscape wide view"}
-          aria-label={isLandscapeMode ? "Exit landscape view" : "Switch to landscape wide view"}
-          className={cn(
-            "inline-flex h-7 w-7 items-center justify-center rounded-full transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            isLandscapeMode
-              ? "bg-primary/15 text-primary"
-              : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
-          )}
-        >
-          <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
+        <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-border/75" />
 
         <button
           type="button"
-          onClick={onToggleFullView}
-          aria-pressed={isFullView}
-          title={isFullView ? "Exit full view (F)" : "Full view (F)"}
-          aria-label={isFullView ? "Exit full view" : "Enter full view"}
-          className={cn(
-            "inline-flex h-7 w-7 items-center justify-center rounded-full transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            isFullView
-              ? "bg-primary/15 text-primary"
-              : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
-          )}
-        >
-          {isFullView ? (
-            <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
-          ) : (
-            <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-          )}
-        </button>
-
-        <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-border/80" />
-
-        <button
-          type="button"
-          onClick={onToggleDrawer}
+          onClick={() => {
+            setViewOpen(false);
+            onToggleDrawer();
+          }}
           aria-pressed={drawerOpen}
           aria-label={drawerOpen ? "Close island menu" : "Open island menu"}
           title="Island menu (M)"
@@ -320,6 +285,75 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
             />
           ) : null}
         </button>
+
+        {viewOpen ? (
+          <>
+            <div
+              aria-hidden="true"
+              onClick={() => setViewOpen(false)}
+              className="fixed inset-0 z-20"
+            />
+            <div className="absolute top-9 right-0 z-30 w-44 rounded-xl border border-border/85 bg-surface/96 p-1.5 shadow-[var(--shadow-popover)]">
+              <button
+                type="button"
+                onClick={onCycleSkyMood}
+                className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-xs text-foreground transition-colors hover:bg-subtle"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <SkyIcon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  Sky
+                </span>
+                <span className="font-mono text-[10.5px] text-muted-foreground">{SKY_LABELS[skyMood]}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onCycleCamera}
+                className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-xs text-foreground transition-colors hover:bg-subtle"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  {cameraMode === "first-person" ? (
+                    <Eye className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  ) : (
+                    <Video className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  )}
+                  Camera
+                </span>
+                <span className="font-mono text-[10.5px] text-muted-foreground">{CAMERA_LABELS[cameraMode]}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onToggleFullView();
+                  setViewOpen(false);
+                }}
+                className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-xs text-foreground transition-colors hover:bg-subtle"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  {isFullView ? (
+                    <Minimize2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  ) : (
+                    <Maximize2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  )}
+                  {isFullView ? "Exit Full" : "Full View"}
+                </span>
+                <kbd className="font-mono text-[9.5px] text-muted-foreground">F</kbd>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onToggleLandscapeView();
+                  setViewOpen(false);
+                }}
+                className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-xs text-foreground transition-colors hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hidden"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <RotateCw className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  {isLandscapeMode ? "Exit Wide" : "Wide View"}
+                </span>
+              </button>
+            </div>
+          </>
+        ) : null}
       </div>
     </div>
   );
@@ -368,8 +402,8 @@ export const WorldFloatingBottomHud = memo(function WorldFloatingBottomHud({
       ) : null}
 
       {/* Minimal Bottom-Center Action Dock (Zero Duplicate Desktop Chat Input) */}
-      <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-border/85 bg-surface/92 p-1 shadow-[var(--shadow-popover)]">
-        {/* Unified Mobile Chat Button (with Unread Badge) */}
+      <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-border/75 bg-surface/82 p-0.5 shadow-[var(--shadow-popover)]">
+        {/* Unified Mobile Chat Button (Compact Icon + Unread Dot) */}
         {onToggleMobileChat ? (
           <button
             type="button"
@@ -380,16 +414,15 @@ export const WorldFloatingBottomHud = memo(function WorldFloatingBottomHud({
             aria-expanded={mobileChatOpen}
             aria-label={mobileChatOpen ? "Close team chat" : "Open team chat"}
             className={cn(
-              "relative inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-[transform,colors] duration-150 ease-[var(--ease-out)] active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hidden",
+              "relative inline-flex h-8 w-8 items-center justify-center rounded-full transition-[transform,colors] duration-150 ease-[var(--ease-out)] active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hidden",
               mobileChatOpen
                 ? "bg-primary text-primary-foreground"
                 : "text-foreground hover:bg-subtle",
             )}
           >
             <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Chat</span>
             {unreadChatCount > 0 && !mobileChatOpen ? (
-              <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1 font-mono text-[9.5px] font-semibold text-primary-foreground tabular-nums">
+              <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1 font-mono text-[9px] font-semibold text-primary-foreground tabular-nums">
                 {unreadChatCount > 9 ? "9+" : unreadChatCount}
               </span>
             ) : null}
@@ -423,14 +456,14 @@ export const WorldFloatingBottomHud = memo(function WorldFloatingBottomHud({
           aria-label={isSitting ? "Stand up" : "Sit at my desk"}
           title={isSitting ? "Stand up" : "Sit at my desk"}
           className={cn(
-            "inline-flex h-8 items-center gap-1 rounded-full px-2.5 font-mono text-[11px] font-medium transition-[transform,colors] duration-150 ease-[var(--ease-out)] active:scale-95 md:h-7",
+            "inline-flex h-8 w-8 items-center justify-center gap-1 rounded-full font-mono text-[11px] font-medium transition-[transform,colors] duration-150 ease-[var(--ease-out)] active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:h-7 [@media(hover:hover)_and_(pointer:fine)]:w-auto [@media(hover:hover)_and_(pointer:fine)]:px-2.5",
             isSitting
               ? "bg-primary/15 text-primary"
               : "text-foreground hover:bg-subtle",
           )}
         >
           <Armchair className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="hidden sm:inline">
+          <span className="hidden [@media(hover:hover)_and_(pointer:fine)]:inline">
             {isSitting ? "Stand" : "Desk"}
           </span>
         </button>

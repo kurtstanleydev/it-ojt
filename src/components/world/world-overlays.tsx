@@ -232,7 +232,7 @@ export function WorldViewportControls({
     <>
       {/* Top-Right Architectural Radar Mini-Map (Cleanly Separated From Chat & Vehicle HUD) */}
       {!hideMap ? (
-        <div className="pointer-events-auto absolute top-[50px] right-3 z-20 hidden md:block">
+        <div className="pointer-events-auto absolute top-[46px] right-2.5 z-20 hidden md:block">
           <WorldMiniMap
             playerPos={playerPos}
             avatarMarkers={avatarMarkers}
@@ -262,7 +262,7 @@ export function WorldViewportControls({
 
       {/* Bottom-Right Quiet Camera Utility Pill (Yields to Motorcycle HUD When Riding) */}
       {!inMinigame && !isCompactLandscape && !hideMiniMap && !hideCameraControls ? (
-        <div className="absolute right-3 bottom-3 z-20 hidden items-center gap-0.5 rounded-full border border-border/85 bg-surface/92 p-0.5 shadow-[var(--shadow-popover)] [@media(hover:hover)_and_(pointer:fine)]:flex">
+        <div className="absolute right-2.5 bottom-2.5 z-20 hidden items-center gap-0.5 rounded-full border border-border/75 bg-surface/78 p-0.5 opacity-80 shadow-[var(--shadow-popover)] transition-opacity duration-150 hover:bg-surface/96 hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:flex">
           <button
             type="button"
             onClick={() => onZoom(-4.5)}
