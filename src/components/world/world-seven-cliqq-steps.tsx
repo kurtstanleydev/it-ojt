@@ -52,7 +52,7 @@ export function CliqqInputView({
         </h3>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 sm:grid-cols-2">
+      <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto p-3.5 [@media(max-height:520px)]:grid [@media(max-height:520px)]:grid-cols-2 [@media(max-height:520px)]:gap-3">
         <div className="space-y-3">
           <div>
             <label className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -72,7 +72,7 @@ export function CliqqInputView({
             <p className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-muted-foreground">
               Select Amount / Promo
             </p>
-            <div className="space-y-1.5">
+            <div className="grid grid-cols-2 gap-1.5">
               {provider.presets.map((preset) => {
                 const active = selectedPreset?.label === preset.label;
                 return (
@@ -81,16 +81,16 @@ export function CliqqInputView({
                     type="button"
                     onClick={() => onSelectPreset(preset)}
                     className={cn(
-                      "flex w-full items-center justify-between rounded-xl border-2 px-3 py-2.5 text-left transition-[transform,border-color] active:scale-[0.98]",
+                      "flex flex-col items-start rounded-xl border-2 px-2.5 py-2 text-left transition-[transform,border-color] active:scale-[0.98]",
                       active
                         ? "border-[#008163] bg-[#008163]/10"
                         : "border-border bg-canvas [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle",
                     )}
                   >
-                    <span className="text-xs font-bold text-foreground">
+                    <span className="line-clamp-1 text-[11px] font-bold text-foreground">
                       {preset.label}
                     </span>
-                    <span className="font-mono text-xs font-extrabold text-[#008163] tabular-nums">
+                    <span className="mt-0.5 font-mono text-xs font-extrabold text-[#008163] tabular-nums">
                       ₱{preset.amount}
                     </span>
                   </button>
@@ -100,8 +100,8 @@ export function CliqqInputView({
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-2xl border border-border bg-subtle/50 p-3">
-          <div className="grid grid-cols-3 gap-2">
+        <div className="flex flex-col justify-between rounded-2xl border border-border bg-subtle/50 p-2.5">
+          <div className="grid grid-cols-3 gap-1.5">
             {["1", "2", "3", "4", "5", "6", "7", "8", "9", "CLR", "0", "DEL"].map(
               (key) => (
                 <button
@@ -109,7 +109,7 @@ export function CliqqInputView({
                   type="button"
                   onClick={() => onPressKeypad(key)}
                   className={cn(
-                    "flex h-11 items-center justify-center rounded-xl border border-border bg-canvas font-mono text-sm font-bold text-foreground shadow-xs transition-transform active:scale-[0.94] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface",
+                    "flex h-10 items-center justify-center rounded-xl border border-border bg-canvas font-mono text-sm font-bold text-foreground shadow-xs transition-transform active:scale-[0.94] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface",
                     key === "CLR" ? "text-xs text-[#EE2526]" : "",
                   )}
                 >
@@ -127,7 +127,7 @@ export function CliqqInputView({
             type="button"
             disabled={accountNumber.length < 8 || !selectedPreset}
             onClick={onNext}
-            className="mt-3 inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#008163] font-mono text-xs font-bold uppercase tracking-wide text-white transition-[transform,opacity] active:scale-[0.98] disabled:opacity-40"
+            className="mt-2.5 inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#008163] font-mono text-xs font-bold uppercase tracking-wide text-white transition-[transform,opacity] active:scale-[0.98] disabled:opacity-40"
           >
             Next · Review Details
           </button>

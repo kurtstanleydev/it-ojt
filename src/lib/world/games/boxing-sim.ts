@@ -425,6 +425,41 @@ export function stepBoxingSim(state: BoxingSimState, rawDt: number): BoxingSimSt
   return next;
 }
 
+/**
+ * Smooth 60fps visual extrapolation for non-host PvP clients between 12.5Hz host snapshots.
+ * Advances ring footwork & phase timers locally without altering authoritative HP/rounds/seq.
+ */
+export function stepBoxingClientVisuals(state: BoxingSimState, rawDt: number): BoxingSimState {
+  const dt = Math.min(0.05, Math.max(0, rawDt));
+  if (dt <= 0) return state;
+  const next = cloneState(state);
+  next.cameraShake = Math.max(0, next.cameraShake - dt * 1.45);
+  if (next.status !== "fighting") {
+    if (next.blue.phase === "ko" && next.blue.phaseTimer > 0) next.blue.phaseTimer = Math.max(0, next.blue.phaseTimer - dt);
+    if (next.red.phase === "ko" && next.red.phaseTimer > 0) next.red.phaseTimer = Math.max(0, next.red.phaseTimer - dt);
+    return next;
+  }
+  if (next.hitstopSec > 0) {
+    next.hitstopSec = Math.max(0, next.hitstopSec - dt);
+    return next;
+  }
+  next.roundTimeLeftSec = Math.max(0.1, next.roundTimeLeftSec - dt);
+  for (const f of [next.blue, next.red]) {
+    if (f.phase === "idle" && f.moveDir !== 0) f.ringX += f.moveDir * FOOTWORK_SPEED * dt;
+    else if (f.phase === "block" && f.moveDir !== 0) f.ringX += f.moveDir * GUARD_SPEED * dt;
+    else if (f.phase === "strike") f.ringX += f.facing * 0.35 * dt;
+    if (f.phaseTimer > 0) f.phaseTimer = Math.max(0, f.phaseTimer - dt);
+  }
+  next.blue.ringX = clamp(next.blue.ringX, RING_MIN_X, RING_MAX_X - MIN_SEPARATION);
+  next.red.ringX = clamp(next.red.ringX, RING_MIN_X + MIN_SEPARATION, RING_MAX_X);
+  if (next.red.ringX - next.blue.ringX < MIN_SEPARATION) {
+    const mid = (next.blue.ringX + next.red.ringX) * 0.5;
+    next.blue.ringX = clamp(mid - MIN_SEPARATION * 0.5, RING_MIN_X, RING_MAX_X - MIN_SEPARATION);
+    next.red.ringX = clamp(next.blue.ringX + MIN_SEPARATION, RING_MIN_X + MIN_SEPARATION, RING_MAX_X);
+  }
+  return next;
+}
+
 export function snapshotBoxingPose(state: BoxingSimState, active = true): BoxingLivePose {
   return {
     active, ringCenterX: GYM_BOXING_RING_CENTER.x, ringCenterZ: GYM_BOXING_RING_CENTER.z,

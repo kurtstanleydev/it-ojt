@@ -42,7 +42,9 @@ export interface WorldRealtimeApi {
   connectionState: "connecting" | "live" | "solo";
   onlineCount: number;
   onlineUserIds: string[];
+  shopPeersVersion: number;
   remoteAvatarsRef: React.RefObject<Map<string, WorldAvatarState>>;
+  requestPeerSync: () => void;
   broadcastMove: (payload: Omit<WorldMovePayload, "userId">) => void;
   broadcastChat: (text: string) => void;
   broadcastEmote: (emote: WorldEmoteId) => void;
@@ -59,7 +61,8 @@ export interface WorldRealtimeApi {
 
 const CHANNEL_NAME = "ojt-world:acnh-island-v1";
 const MOVE_THROTTLE_MS = 65;
-const TRACK_REFRESH_MIN_MS = 4_000;
+const TRACK_REFRESH_MIN_MS = 3_500;
+const PRESENCE_HEARTBEAT_MS = 20_000;
 const RECONNECT_DELAYS_MS = [1800, 3500, 7000, 12_000, 20_000] as const;
 
 export function useWorldRealtime({
@@ -79,6 +82,7 @@ export function useWorldRealtime({
 }: UseWorldRealtimeOptions): WorldRealtimeApi {
   const [connectionState, setConnectionState] = useState<"connecting" | "live" | "solo">("connecting");
   const [onlineUserIds, setOnlineUserIds] = useState<string[]>([currentUser.id]);
+  const [shopPeersVersion, setShopPeersVersion] = useState(0);
 
   const remoteAvatarsRef = useRef<Map<string, WorldAvatarState>>(new Map());
   const channelRef = useRef<RealtimeChannelLike | null>(null);
@@ -86,6 +90,7 @@ export function useWorldRealtime({
   const lastMoveSigRef = useRef("");
   const lastTrackMsRef = useRef(0);
   const lastTrackedShopRef = useRef<string | null>(null);
+  const lastTrackedActRef = useRef<string | null>(null);
   const initialPosRef = useRef(initialPos);
   const styleRef = useRef(selfStyle);
   const userInfoRef = useRef({
@@ -161,8 +166,9 @@ export function useWorldRealtime({
       sittingSpot: live?.sittingSpot ?? null,
       activeShopId: live?.activeShopId ?? null,
       interiorX: live?.interiorX ?? 0,
-      interiorZ: live?.interiorZ ?? 5.2,
+      interiorZ: live?.interiorZ ?? 4.85,
       interiorSeated: Boolean(live?.interiorSeated),
+      activeActivity: live?.activeActivity ?? null,
       vehicleKind: live?.vehicleKind ?? null,
       vehicleModel: live?.vehicleModel ?? null,
       style: live?.style ?? styleRef.current,
@@ -229,6 +235,7 @@ export function useWorldRealtime({
           callbacksRef,
           customListenersRef,
           setOnlineUserIds,
+          onPeerRosterMutated: () => setShopPeersVersion((v) => v + 1),
           schedulePeerStateReply,
         });
 
@@ -288,12 +295,20 @@ export function useWorldRealtime({
       }
     };
 
+    const heartbeatId = window.setInterval(() => {
+      if (document.visibilityState === "visible" && channelRef.current) {
+        lastTrackMsRef.current = performance.now();
+        void channelRef.current.track(buildTrackPayload());
+      }
+    }, PRESENCE_HEARTBEAT_MS);
+
     window.addEventListener("online", handleOnline);
     document.addEventListener("visibilitychange", handleVisibility);
     void connect();
 
     return () => {
       cancelled = true;
+      window.clearInterval(heartbeatId);
       clearTimers();
       window.removeEventListener("online", handleOnline);
       document.removeEventListener("visibilitychange", handleVisibility);
@@ -315,32 +330,47 @@ export function useWorldRealtime({
     (payload: Omit<WorldMovePayload, "userId">) => {
       const now = performance.now();
       const shopKey = payload.activeShopId ?? "";
+      const actKey = payload.activeActivity ?? "";
       if (
         channelRef.current &&
         (shopKey !== lastTrackedShopRef.current ||
+          actKey !== lastTrackedActRef.current ||
           (payload.immediate && now - lastTrackMsRef.current > TRACK_REFRESH_MIN_MS))
       ) {
         lastTrackedShopRef.current = shopKey;
+        lastTrackedActRef.current = actKey;
         lastTrackMsRef.current = now;
         void channelRef.current.track(buildTrackPayload());
       }
 
-      if (remoteAvatarsRef.current.size === 0) return;
+      if (!payload.immediate && remoteAvatarsRef.current.size === 0) return;
 
       const rx = Math.round(payload.x);
       const ry = Math.round(payload.y);
       const ix = payload.activeShopId ? Math.round((payload.interiorX ?? 0) * 20) : 0;
       const iz = payload.activeShopId ? Math.round((payload.interiorZ ?? 0) * 20) : 0;
       const yw = Math.round((payload.yaw ?? 0) * 20);
-      const sig = `${rx},${ry},${ix},${iz},${yw},${payload.jumpSeq ?? 0},${payload.isSprinting ? 1 : 0},${payload.sittingAtDeskUserId ?? ""},${payload.sittingSpot ?? ""},${shopKey},${payload.interiorSeated ? 1 : 0},${payload.vehicleKind ?? ""},${payload.vehicleModel ?? ""}`;
+      const sig = `${rx},${ry},${ix},${iz},${yw},${payload.jumpSeq ?? 0},${payload.isSprinting ? 1 : 0},${payload.sittingAtDeskUserId ?? ""},${payload.sittingSpot ?? ""},${shopKey},${payload.interiorSeated ? 1 : 0},${actKey},${payload.vehicleKind ?? ""},${payload.vehicleModel ?? ""}`;
       if (!payload.immediate && sig === lastMoveSigRef.current) return;
       if (!payload.immediate && now - lastMoveSentRef.current < MOVE_THROTTLE_MS) return;
       lastMoveSentRef.current = now;
       lastMoveSigRef.current = sig;
-      sendEvent("move", quantizeMovePayload(currentUser.id, payload));
+      sendEvent("move", quantizeMovePayload(currentUser.id, payload), Boolean(payload.immediate));
     },
     [currentUser.id, sendEvent, buildTrackPayload],
   );
+
+  const requestPeerSync = useCallback(() => {
+    const ch = channelRef.current;
+    if (!ch) return;
+    lastTrackMsRef.current = performance.now();
+    void ch.track(buildTrackPayload());
+    void ch.send({
+      type: "broadcast",
+      event: "sync_req",
+      payload: { from: currentUser.id },
+    });
+  }, [buildTrackPayload, currentUser.id]);
 
   const broadcastStyle = useCallback(
     (style: WorldAvatarStyle) => {
@@ -355,7 +385,7 @@ export function useWorldRealtime({
   );
 
   const sendWorldEvent = useCallback(
-    (topic: string, data: Record<string, unknown>, allowSolo = false) => {
+    (topic: string, data: Record<string, unknown>, allowSolo = true) => {
       sendEvent("world_game", { topic, data }, allowSolo);
     },
     [sendEvent],
@@ -383,7 +413,9 @@ export function useWorldRealtime({
     connectionState,
     onlineCount: onlineUserIds.length,
     onlineUserIds,
+    shopPeersVersion,
     remoteAvatarsRef,
+    requestPeerSync,
     broadcastMove,
     broadcastChat: useCallback(
       (text: string) => sendEvent("chat", { userId: currentUser.id, text }),

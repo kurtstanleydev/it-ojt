@@ -1,5 +1,6 @@
 import { applyBasketballPose } from "@/lib/world/avatar/avatar-pose-basketball";
 import {
+  applyActivityPose,
   applyEmotePose,
   applyShowcasePose,
   applyStoreActionPose,
@@ -352,6 +353,11 @@ export function updateAvatarPose(
   } else if (poseOpts.carryKind === "sev-basket" || poseOpts.carryKind === "sev-bag") {
     rightArmPivot.rotation.x = -0.34;
     rightArmPivot.rotation.z = -0.18;
+  }
+
+  // 6b. Live Activity Poses (UNO, Tic-Tac-Toe, Vertical Kiosk, Remote Mini-Games)
+  if (!poseOpts.isMoving && poseOpts.activeActivity) {
+    applyActivityPose(parts, poseOpts.activeActivity, poseOpts.nowSec, poseOpts.reducedMotion);
   }
 
   // 7. All 8 Expressive Choreographed Emotes & Actions!

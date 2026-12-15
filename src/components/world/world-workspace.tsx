@@ -25,11 +25,11 @@ import type {
   BasketballLivePose,
   BasketballShotLaunch,
 } from "@/lib/world/basketball/kuroko-types";
-import type { BoxingLivePose } from "@/lib/world/games/boxing-sim";
+import { snapshotBoxingPose, type BoxingLivePose, type BoxingSimState } from "@/lib/world/games/boxing-sim";
 import { buildDeskSlots, STUDIO_OX, STUDIO_OY, type NearbyInteractable } from "@/lib/world/layout";
 import { playWorldChime } from "@/lib/world/sfx";
 import type {
-  GymMinigameId, GymWorkoutLiveState, WorldActivePanel, WorldActivityEntry, WorldCameraMode,
+  GymMinigameId, GymWorkoutLiveState, WorldActivePanel, WorldActivityEntry, WorldAvatarActivity, WorldCameraMode,
   WorldCorkboardPost, WorldEmoteId, WorldInitialData, WorldMemberSnapshot, WorldShopInteriorInfo,
   WorldSkyMood, WorldSoundscape, WorldVehicleHudState, WorldZoneId,
 } from "@/lib/world/types";
@@ -144,22 +144,13 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const handleChangeMenuTab = useCallback((tab: WorldMenuTab) => { setMenuTab(tab); if (tab === "log") setHasUnreadActivity(false); }, []);
   const handleToggleDrawer = useCallback(() => setDrawerOpen((prev) => {
-    if (!prev) {
-      setPlayerPos(playerPosRef.current);
-      if (menuTabRef.current === "log") setHasUnreadActivity(false);
-    }
+    if (!prev) { setPlayerPos(playerPosRef.current); if (menuTabRef.current === "log") setHasUnreadActivity(false); }
     return !prev;
   }), []);
-  const handleOpenMapTab = useCallback(() => {
-    setPlayerPos(playerPosRef.current);
-    setMenuTab("map");
-    setDrawerOpen(true);
-  }, []);
+  const handleOpenMapTab = useCallback(() => { setPlayerPos(playerPosRef.current); setMenuTab("map"); setDrawerOpen(true); }, []);
   const handleOpenTeamTab = useCallback(() => {
     if (drawerOpenRef.current && menuTabRef.current === "team") { setDrawerOpen(false); return; }
-    setPlayerPos(playerPosRef.current);
-    setMenuTab("team");
-    setDrawerOpen(true);
+    setPlayerPos(playerPosRef.current); setMenuTab("team"); setDrawerOpen(true);
   }, []);
   const handleFocusComplete = useCallback(() => { canvasHandleRef.current?.emote("cheer"); canvasHandleRef.current?.say("Focus sprint complete!"); }, []);
   const handleShortcutEmote = useCallback((emote: WorldEmoteId) => emoteBridgeRef.current(emote), []);
@@ -302,6 +293,30 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
 
   const anyOverlayOpen = onboarding.open || drawerOpen || activePanel !== null || activeGymMinigame !== null || activeBoxing || activeBasketball || isStoreBusy;
   const isBackgroundOccluded = drawerOpen || onboarding.open || activePanel?.kind === "playroom-uno" || activePanel?.kind === "playroom-ttt";
+  const selfActivity: WorldAvatarActivity | null = activeBoxing ? "boxing" : activeGymMinigame ? "workout" : activeBasketball ? "basketball" : activePanel?.kind === "playroom-uno" ? "uno" : activePanel?.kind === "playroom-ttt" ? "ttt" : storeExp.activeModal ? "kiosk" : null;
+  const shopMateNames = useMemo(() => {
+    if (!activeShop) return [];
+    void realtime.shopPeersVersion;
+    const names: string[] = [];
+    for (const r of realtime.remoteAvatarsRef.current.values()) if (r.activeShopId === activeShop.shopId) names.push(r.firstName);
+    return names;
+  }, [activeShop, realtime.remoteAvatarsRef, realtime.shopPeersVersion]);
+
+  // Live Moby Gym spectator view: teammates inside Moby Gym see active PvP boxing matches in the 3D ring!
+  const { subscribeWorldEvent } = realtime;
+  useEffect(() => {
+    if (activeShop?.shopId !== "gym" || activeBoxing) return;
+    let clearId: number | null = null;
+    const unsub = subscribeWorldEvent("moby_boxing", (data) => {
+      if (data.kind === "leave") { canvasHandleRef.current?.setBoxingPose(null); return; }
+      if (data.kind !== "state" || !data.state || typeof data.state !== "object") return;
+      const st = data.state as BoxingSimState;
+      canvasHandleRef.current?.setBoxingPose(st.status === "lobby" ? null : snapshotBoxingPose(st, true));
+      if (clearId !== null) window.clearTimeout(clearId);
+      clearId = window.setTimeout(() => { canvasHandleRef.current?.setBoxingPose(null); clearId = null; }, 3200);
+    });
+    return () => { unsub(); if (clearId !== null) window.clearTimeout(clearId); canvasHandleRef.current?.setBoxingPose(null); };
+  }, [activeShop?.shopId, activeBoxing, subscribeWorldEvent]);
 
   return (
     <div
@@ -334,11 +349,11 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         corkboardCount={corkboardPosts.length} unreadNotificationsCount={notifications.unreadCount}
         pendingReviewCount={stats.pendingReviewCount} isAdmin={initialData.isAdmin}
         isModalOpen={anyOverlayOpen} isBackgroundOccluded={isBackgroundOccluded} isOnboarding={onboarding.open} skyMood={skyMood} cameraMode={cameraMode}
-        renderSettings={session.renderSettings} isDarkUi={isDarkUi} selfStyle={session.selfStyle}
+        renderSettings={session.renderSettings} isDarkUi={isDarkUi} selfStyle={session.selfStyle} selfActivity={selfActivity}
         remoteAvatarsRef={realtime.remoteAvatarsRef} initialSpawn={initialSpawn}
         graphicsReady={session.graphicsReady} detectedGraphics={session.detectedGraphics}
         onFpsSample={onFpsSample} onShopInteriorChange={setActiveShop}
-        onRequestExitShop={handleRequestExitShop} onStartGymMinigame={setActiveGymMinigame}
+        onRequestExitShop={handleRequestExitShop} onRequestPeerSync={realtime.requestPeerSync} onStartGymMinigame={setActiveGymMinigame}
         onStoreStationAction={storeExp.handleStationAction} onInteriorSeatChange={storeExp.handleInteriorSeatChange}
         onBroadcastMove={realtime.broadcastMove} onNearbyChange={setNearby}
         onInteract={actions.handleInteract} onSittingChange={setIsSitting}
@@ -348,14 +363,14 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
 
       {!activeBoxing ? (
         <WorldShopInteriorHud
-          activeShop={activeShop} graphicsQuality={session.renderSettings.quality}
+          activeShop={activeShop} shopMateNames={shopMateNames} graphicsQuality={session.renderSettings.quality}
           transitionPhase={session.shopTransition.phase} transitionTarget={session.shopTransition.targetId}
           transitionLabel={session.shopTransition.label} onOpenCounter={actions.handleOpenCounter}
           onExitShop={handleRequestExitShop}
         />
       ) : null}
 
-      <WorldStoreOverlay store={storeExp} firstName={currentUser.firstName} onWalkToStation={handleWalkInterior} onStandUp={handleToggleSit} />
+      <WorldStoreOverlay store={storeExp} firstName={currentUser.firstName} graphicsQuality={session.renderSettings.quality} onWalkToStation={handleWalkInterior} onStandUp={handleToggleSit} />
 
       {!activeBasketball && !activeBoxing ? (
         <WorldFloatingTopHud

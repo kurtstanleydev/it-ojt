@@ -10,6 +10,7 @@ import {
   setBoxingSimMoveDir,
   snapshotBoxingPose,
   startNextBoxingSimRound,
+  stepBoxingClientVisuals,
   stepBoxingSim,
   triggerBoxingSimMove,
   type BoxingBotDifficulty,
@@ -18,11 +19,23 @@ import {
   type BoxingSimMove,
   type BoxingSimState,
 } from "@/lib/world/games/boxing-sim";
+import { shouldAdoptRemoteLobby, type ComparableLobbyMeta } from "@/lib/world/games/multiplayer-sync";
 import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
 import { playGymCueSfx } from "@/lib/world/sfx";
 import type { GymWorkoutLiveState, WorldAvatarStyle, WorldGraphicsQuality } from "@/lib/world/types";
 
 const BOXING_TOPIC = "moby_boxing";
+
+function toBoxingLobbyMeta(s: BoxingSimState): ComparableLobbyMeta {
+  const humanCount = (s.blue.id && !s.blue.isBot ? 1 : 0) + (s.red.id && !s.red.isBot ? 1 : 0);
+  return {
+    matchId: s.matchId,
+    hostId: s.hostId,
+    status: s.status === "fighting" ? "playing" : s.status,
+    seq: s.seq,
+    humanCount,
+  };
+}
 
 interface WorldBoxingHudProps {
   currentUserId: string;
@@ -73,6 +86,15 @@ export function WorldBoxingHud({
   const reportedRef = useRef<string | null>(null);
   const heldKeysRef = useRef({ left: false, right: false });
 
+  const sendJoinPacket = useCallback(
+    (matchId: string) =>
+      sendWorldEvent(BOXING_TOPIC, {
+        kind: "join", matchId, userId: currentUserId, name: currentUserName,
+        skinHex: selfStyle?.skinColor, hairHex: selfStyle?.hairColor,
+      }),
+    [currentUserId, currentUserName, selfStyle?.hairColor, selfStyle?.skinColor, sendWorldEvent],
+  );
+
   useEffect(() => {
     inSetupRef.current = inSetup;
   }, [inSetup]);
@@ -99,18 +121,52 @@ export function WorldBoxingHud({
     sendWorldEvent(BOXING_TOPIC, { kind: "request_sync" });
     return subscribeWorldEvent(BOXING_TOPIC, (data) => {
       const cur = simRef.current;
+      const msgMatchId = typeof data.matchId === "string" ? data.matchId : null;
       if (data.kind === "state" && data.state && typeof data.state === "object") {
         const inc = data.state as BoxingSimState;
         if (inc.mode !== "pvp") return;
         if (inSetupRef.current) {
           if (inc.status === "lobby" && inc.hostId !== currentUserId) setPendingPvp(inc);
+          else setPendingPvp((p) => (p?.matchId === inc.matchId ? null : p));
           return;
         }
-        if (cur.mode === "pvp" && cur.matchId === inc.matchId && inc.seq < cur.seq) return;
+        if (cur.mode !== "pvp") return;
+        if (cur.matchId === inc.matchId) {
+          if (cur.hostId === currentUserId || inc.seq < cur.seq) return;
+          simRef.current = inc;
+          syncHudNow();
+          return;
+        }
+        if (!shouldAdoptRemoteLobby(toBoxingLobbyMeta(cur), toBoxingLobbyMeta(inc))) return;
         simRef.current = inc;
         syncHudNow();
+        if (inc.status === "lobby" && inc.hostId !== currentUserId && !inc.red.id) sendJoinPacket(inc.matchId);
       } else if (data.kind === "request_sync" && !inSetupRef.current && cur.mode === "pvp" && cur.hostId === currentUserId) {
         sendWorldEvent(BOXING_TOPIC, { kind: "state", state: cur });
+      } else if (data.kind === "leave") {
+        if (inSetupRef.current) {
+          if (msgMatchId) setPendingPvp((p) => (p?.matchId === msgMatchId ? null : p));
+          return;
+        }
+        if (cur.mode !== "pvp" || (msgMatchId && msgMatchId !== cur.matchId)) return;
+        const leftId = typeof data.userId === "string" ? data.userId : "";
+        if (leftId === cur.hostId || leftId === cur.red.id) {
+          const fresh = createBoxingSim({
+            hostId: currentUserId,
+            hostName: currentUserName,
+            mode: "pvp",
+            difficulty: cur.difficulty,
+            roundsToWin: cur.roundsToWin,
+            hostSkinHex: selfStyle?.skinColor,
+            hostHairHex: selfStyle?.hairColor,
+          });
+          fresh.callout = "OPPONENT LEFT · OPEN RING";
+          simRef.current = fresh;
+          syncHudNow();
+          showFlash("OPPONENT LEFT");
+        }
+      } else if (msgMatchId && msgMatchId !== cur.matchId) {
+        return;
       } else if (data.kind === "join" && !inSetupRef.current && cur.mode === "pvp" && cur.hostId === currentUserId) {
         const next = joinBoxingSimRed(
           cur,
@@ -140,9 +196,17 @@ export function WorldBoxingHud({
       } else if (data.kind === "moveDir" && !inSetupRef.current && cur.mode === "pvp" && cur.hostId === currentUserId) {
         const corner: BoxingSimCorner = data.corner === "red" ? "red" : "blue";
         simRef.current = setBoxingSimMoveDir(cur, corner, data.dir === -1 ? -1 : data.dir === 1 ? 1 : 0);
+      } else if (data.kind === "next_round" && !inSetupRef.current && cur.mode === "pvp" && cur.hostId === currentUserId) {
+        if (cur.status === "round_over" || cur.status === "match_over") {
+          const next = startNextBoxingSimRound(cur);
+          simRef.current = next;
+          broadcastState(next);
+          playGymCueSfx("perfect");
+          syncHudNow();
+        }
       }
     });
-  }, [broadcastState, currentUserId, sendWorldEvent, subscribeWorldEvent, syncHudNow]);
+  }, [broadcastState, currentUserId, currentUserName, selfStyle?.hairColor, selfStyle?.skinColor, sendJoinPacket, sendWorldEvent, showFlash, subscribeWorldEvent, syncHudNow]);
 
   const applyMoveDir = useCallback(
     (dir: -1 | 0 | 1) => {
@@ -152,7 +216,7 @@ export function WorldBoxingHud({
       if (!corner) return;
       simRef.current = setBoxingSimMoveDir(cur, corner, dir);
       if (cur.mode === "pvp" && cur.hostId !== currentUserId) {
-        sendWorldEvent(BOXING_TOPIC, { kind: "moveDir", corner, dir });
+        sendWorldEvent(BOXING_TOPIC, { kind: "moveDir", matchId: cur.matchId, corner, dir });
       }
       setSnap(simRef.current);
     },
@@ -171,7 +235,15 @@ export function WorldBoxingHud({
       if (resolved === "dodge") playGymCueSfx("step");
 
       if (cur.mode === "pvp" && cur.hostId !== currentUserId) {
-        sendWorldEvent(BOXING_TOPIC, { kind: "move", corner, move: resolved, guardActive });
+        const predicted =
+          resolved === "block"
+            ? setBoxingSimGuard(cur, corner, guardActive)
+            : triggerBoxingSimMove(cur, corner, resolved);
+        if (predicted !== cur) {
+          simRef.current = { ...predicted, seq: cur.seq };
+          syncHudNow();
+        }
+        sendWorldEvent(BOXING_TOPIC, { kind: "move", matchId: cur.matchId, corner, move: resolved, guardActive });
         return;
       }
       const next =
@@ -204,7 +276,7 @@ export function WorldBoxingHud({
         return;
       }
       const isHostOrBot = prev.mode === "bot" || prev.hostId === currentUserId;
-      const next = isHostOrBot ? stepBoxingSim(prev, dt) : prev;
+      const next = isHostOrBot ? stepBoxingSim(prev, dt) : stepBoxingClientVisuals(prev, dt);
       simRef.current = next;
       onBoxingPoseUpdate?.(snapshotBoxingPose(next, true));
 
@@ -255,6 +327,10 @@ export function WorldBoxingHud({
     return () => {
       window.cancelAnimationFrame(rafId);
       if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
+      const cur = simRef.current;
+      if (!inSetupRef.current && cur.mode === "pvp" && (cur.blue.id === currentUserId || cur.red.id === currentUserId)) {
+        sendWorldEvent(BOXING_TOPIC, { kind: "leave", matchId: cur.matchId, userId: currentUserId });
+      }
       onBoxingPoseUpdate?.(null);
     };
   }, [currentUserId, onBoxingPoseUpdate, onComplete, onPoseUpdate, sendWorldEvent, showFlash, syncHudNow]);
@@ -319,16 +395,14 @@ export function WorldBoxingHud({
     setPendingPvp(null);
     setInSetup(false);
     syncHudNow();
-    sendWorldEvent(BOXING_TOPIC, {
-      kind: "join",
-      userId: currentUserId,
-      name: currentUserName,
-      skinHex: selfStyle?.skinColor,
-      hairHex: selfStyle?.hairColor,
-    });
+    sendJoinPacket(pendingPvp.matchId);
   }
 
   function handleOpenSetup() {
+    const cur = simRef.current;
+    if (!inSetup && cur.mode === "pvp") {
+      sendWorldEvent(BOXING_TOPIC, { kind: "leave", matchId: cur.matchId, userId: currentUserId });
+    }
     setInSetup(true);
     setSetupMode(snap.mode);
     setSetupDiff(snap.difficulty);
@@ -336,6 +410,10 @@ export function WorldBoxingHud({
   }
 
   function switchMode(nextMode: "bot" | "pvp") {
+    const cur = simRef.current;
+    if (cur.mode === "pvp" && nextMode === "bot") {
+      sendWorldEvent(BOXING_TOPIC, { kind: "leave", matchId: cur.matchId, userId: currentUserId });
+    }
     const fresh = createBoxingSim({
       hostId: currentUserId,
       hostName: currentUserName,
@@ -355,17 +433,16 @@ export function WorldBoxingHud({
 
   function handleJoinRed() {
     if (snap.mode !== "pvp" || snap.status !== "lobby" || snap.hostId === currentUserId) return;
-    sendWorldEvent(BOXING_TOPIC, {
-      kind: "join",
-      userId: currentUserId,
-      name: currentUserName,
-      skinHex: selfStyle?.skinColor,
-      hairHex: selfStyle?.hairColor,
-    });
+    sendJoinPacket(snap.matchId);
   }
 
   function handleNextRound() {
-    const next = startNextBoxingSimRound(simRef.current);
+    const cur = simRef.current;
+    if (cur.mode === "pvp" && cur.hostId !== currentUserId) {
+      sendWorldEvent(BOXING_TOPIC, { kind: "next_round", matchId: cur.matchId });
+      return;
+    }
+    const next = startNextBoxingSimRound(cur);
     simRef.current = next;
     broadcastState(next);
     playGymCueSfx("perfect");

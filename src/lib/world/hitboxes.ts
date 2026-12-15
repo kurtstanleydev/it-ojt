@@ -204,9 +204,72 @@ export class SpatialHitboxGrid {
   }
 
   /**
+   * Zero-allocation variant writing directly into a caller-supplied `{ x, y }` scratch object.
    * Sub-stepped continuous wall-sliding + curved-circle deflection + iterative depenetration.
-   * Zero tunneling through thin walls/fences on lag spikes or sprints, zero corner snagging,
-   * and zero soft-locks when unseating. Runs 1 step (0 extra cost) on normal 60/120 FPS frames.
+   */
+  resolveCircleMoveInto(
+    out: { x: number; y: number },
+    x: number,
+    y: number,
+    dx: number,
+    dy: number,
+    radius: number,
+    bounds: WorldBounds2D,
+    iterations = 3,
+  ): { x: number; y: number } {
+    out.x = x;
+    out.y = y;
+    const moveDist = Math.hypot(dx, dy);
+    const maxStep = Math.max(0.05, radius * 0.45);
+    const steps = Math.max(1, Math.min(16, Math.ceil(moveDist / maxStep)));
+    const stepDx = dx / steps;
+    const stepDy = dy / steps;
+    let collided = false;
+
+    for (let s = 0; s < steps; s += 1) {
+      out.x = Math.max(bounds.minX, Math.min(bounds.maxX, out.x + stepDx));
+      out.y = Math.max(bounds.minY, Math.min(bounds.maxY, out.y + stepDy));
+
+      for (let iter = 0; iter < iterations; iter += 1) {
+        let moved = false;
+        const stamp = this.nextStamp();
+        const pad = radius + 0.01;
+        const c0 = this.clampCol(Math.floor((out.x - pad - this.minX) * this.invCellSize));
+        const c1 = this.clampCol(Math.floor((out.x + pad - this.minX) * this.invCellSize));
+        const r0 = this.clampRow(Math.floor((out.y - pad - this.minY) * this.invCellSize));
+        const r1 = this.clampRow(Math.floor((out.y + pad - this.minY) * this.invCellSize));
+
+        for (let row = r0; row <= r1; row += 1) {
+          const rowOffset = row * this.cols;
+          for (let col = c0; col <= c1; col += 1) {
+            const bucket = this.buckets[rowOffset + col]!;
+            for (let k = 0; k < bucket.length; k += 1) {
+              const idx = bucket[k]!;
+              if (this.visitedStamp[idx] === stamp) continue;
+              this.visitedStamp[idx] = stamp;
+              if (pushCircleOutOfHitbox(out, radius, this.hitboxes[idx]!)) {
+                moved = true;
+                collided = true;
+              }
+            }
+          }
+        }
+
+        out.x = Math.max(bounds.minX, Math.min(bounds.maxX, out.x));
+        out.y = Math.max(bounds.minY, Math.min(bounds.maxY, out.y));
+        if (!moved) break;
+      }
+    }
+
+    if (!collided && steps > 1) {
+      out.x = Math.max(bounds.minX, Math.min(bounds.maxX, x + dx));
+      out.y = Math.max(bounds.minY, Math.min(bounds.maxY, y + dy));
+    }
+    return out;
+  }
+
+  /**
+   * Sub-stepped continuous wall-sliding + curved-circle deflection + iterative depenetration.
    */
   resolveCircleMove(
     x: number,
@@ -217,54 +280,7 @@ export class SpatialHitboxGrid {
     bounds: WorldBounds2D,
     iterations = 3,
   ): { x: number; y: number } {
-    const pos = { x, y };
-    const moveDist = Math.hypot(dx, dy);
-    const maxStep = Math.max(0.05, radius * 0.45);
-    const steps = Math.max(1, Math.min(16, Math.ceil(moveDist / maxStep)));
-    const stepDx = dx / steps;
-    const stepDy = dy / steps;
-    let collided = false;
-
-    for (let s = 0; s < steps; s += 1) {
-      pos.x = Math.max(bounds.minX, Math.min(bounds.maxX, pos.x + stepDx));
-      pos.y = Math.max(bounds.minY, Math.min(bounds.maxY, pos.y + stepDy));
-
-      for (let iter = 0; iter < iterations; iter += 1) {
-        let moved = false;
-        const stamp = this.nextStamp();
-        const pad = radius + 0.01;
-        const c0 = this.clampCol(Math.floor((pos.x - pad - this.minX) * this.invCellSize));
-        const c1 = this.clampCol(Math.floor((pos.x + pad - this.minX) * this.invCellSize));
-        const r0 = this.clampRow(Math.floor((pos.y - pad - this.minY) * this.invCellSize));
-        const r1 = this.clampRow(Math.floor((pos.y + pad - this.minY) * this.invCellSize));
-
-        for (let row = r0; row <= r1; row += 1) {
-          const rowOffset = row * this.cols;
-          for (let col = c0; col <= c1; col += 1) {
-            const bucket = this.buckets[rowOffset + col]!;
-            for (let k = 0; k < bucket.length; k += 1) {
-              const idx = bucket[k]!;
-              if (this.visitedStamp[idx] === stamp) continue;
-              this.visitedStamp[idx] = stamp;
-              if (pushCircleOutOfHitbox(pos, radius, this.hitboxes[idx]!)) {
-                moved = true;
-                collided = true;
-              }
-            }
-          }
-        }
-
-        pos.x = Math.max(bounds.minX, Math.min(bounds.maxX, pos.x));
-        pos.y = Math.max(bounds.minY, Math.min(bounds.maxY, pos.y));
-        if (!moved) break;
-      }
-    }
-
-    if (!collided && steps > 1) {
-      pos.x = Math.max(bounds.minX, Math.min(bounds.maxX, x + dx));
-      pos.y = Math.max(bounds.minY, Math.min(bounds.maxY, y + dy));
-    }
-    return pos;
+    return this.resolveCircleMoveInto({ x, y }, x, y, dx, dy, radius, bounds, iterations);
   }
 }
 

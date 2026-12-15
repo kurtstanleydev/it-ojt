@@ -5,6 +5,7 @@ import type {
 import type {
   GymWorkoutLiveState,
   StoreRoleplayAction,
+  WorldAvatarActivity,
   WorldEmoteId,
   WorldShowcaseAnim,
 } from "@/lib/world/types";
@@ -53,83 +54,93 @@ export function applyWorkoutPose(
   nowSec: number,
   reducedMotion: boolean,
 ): void {
-  const { bodyGroup, leftLegPivot, rightLegPivot, leftArmPivot, rightArmPivot } = parts;
+  const { bodyGroup, headGroup, leftLegPivot, rightLegPivot, leftArmPivot, rightArmPivot } = parts;
   const p = reducedMotion ? 0.5 : w.phase;
   setAvatarFaceExpression(parts, "focus");
   if (w.kind === "squat-bench") {
-    const lift = Math.max(0, Math.min(1, p));
+    const raw = Math.max(0, Math.min(1, p));
+    const lift = raw * raw * (3 - 2 * raw); // Smooth explosive press + lockout pause
     bodyGroup.rotation.x = -Math.PI * 0.5;
-    bodyGroup.position.set(0, 0.77, 0.56);
-    leftLegPivot.rotation.x = Math.PI * 0.48;
-    rightLegPivot.rotation.x = Math.PI * 0.48;
+    bodyGroup.position.set(0, 0.77 + lift * 0.015, 0.56);
+    leftLegPivot.rotation.x = Math.PI * 0.48 - lift * 0.06;
+    rightLegPivot.rotation.x = Math.PI * 0.48 - lift * 0.06;
     leftArmPivot.rotation.x = -Math.PI * 0.5;
     rightArmPivot.rotation.x = -Math.PI * 0.5;
-    leftArmPivot.rotation.z = 0.52 - lift * 0.36;
-    rightArmPivot.rotation.z = -0.52 + lift * 0.36;
-    leftArmPivot.position.z = lift * 0.14;
-    rightArmPivot.position.z = lift * 0.14;
+    leftArmPivot.rotation.z = 0.56 - lift * 0.42;
+    rightArmPivot.rotation.z = -0.56 + lift * 0.42;
+    leftArmPivot.position.z = lift * 0.16;
+    rightArmPivot.position.z = lift * 0.16;
   } else if (w.kind === "incline-db-press") {
-    const lift = Math.max(0, Math.min(1, p));
+    const raw = Math.max(0, Math.min(1, p));
+    const lift = raw * raw * (3 - 2 * raw);
     bodyGroup.rotation.x = -0.52;
     bodyGroup.position.set(0, 0.25, -0.04);
     leftLegPivot.rotation.x = -Math.PI * 0.32;
     rightLegPivot.rotation.x = -Math.PI * 0.32;
-    leftArmPivot.rotation.x = -1.05 - lift * 1.25;
-    rightArmPivot.rotation.x = -1.05 - lift * 1.25;
-    leftArmPivot.rotation.z = 0.56 - lift * 0.42;
-    rightArmPivot.rotation.z = -0.56 + lift * 0.42;
-    leftArmPivot.position.y = 0.76 + lift * 0.08;
-    rightArmPivot.position.y = 0.76 + lift * 0.08;
+    leftArmPivot.rotation.x = -1.05 - lift * 1.28;
+    rightArmPivot.rotation.x = -1.05 - lift * 1.28;
+    leftArmPivot.rotation.z = 0.58 - lift * 0.45;
+    rightArmPivot.rotation.z = -0.58 + lift * 0.45;
+    leftArmPivot.position.y = 0.76 + lift * 0.09;
+    rightArmPivot.position.y = 0.76 + lift * 0.09;
   } else if (w.kind === "dumbbell-curl") {
     bodyGroup.position.set(0, 0.22, 0);
     leftLegPivot.rotation.x = -Math.PI * 0.46;
     rightLegPivot.rotation.x = -Math.PI * 0.46;
-    const curlL = w.side === -1 ? p : w.side === 0 ? p * 0.6 : 0;
-    const curlR = w.side === 1 ? p : w.side === 0 ? p * 0.6 : 0;
-    leftArmPivot.rotation.x = -0.14 - curlL * 1.56;
-    rightArmPivot.rotation.x = -0.14 - curlR * 1.56;
-    leftArmPivot.rotation.z = 0.18 - curlL * 0.08;
-    rightArmPivot.rotation.z = -0.18 + curlR * 0.08;
-    bodyGroup.rotation.y = (curlR - curlL) * 0.14;
+    const sq = Math.pow(Math.max(0, Math.min(1, p)), 0.82);
+    const curlL = w.side === -1 ? sq : w.side === 0 ? sq * 0.65 : 0;
+    const curlR = w.side === 1 ? sq : w.side === 0 ? sq * 0.65 : 0;
+    leftArmPivot.rotation.x = -0.14 - curlL * 1.66;
+    rightArmPivot.rotation.x = -0.14 - curlR * 1.66;
+    leftArmPivot.rotation.z = 0.18 - curlL * 0.1;
+    rightArmPivot.rotation.z = -0.18 + curlR * 0.1;
+    bodyGroup.rotation.y = (curlR - curlL) * 0.18;
+    bodyGroup.rotation.x = -(curlL + curlR) * 0.05;
   } else if (w.kind === "boxing-bag") {
-    const bounce = reducedMotion ? 0 : Math.abs(Math.sin(nowSec * 9)) * 0.045;
+    const bounce = reducedMotion ? 0 : Math.abs(Math.sin(nowSec * 9.5)) * 0.05;
+    const slip = reducedMotion ? 0 : Math.sin(nowSec * 4.8) * 0.1;
     const punch = Math.max(0, Math.min(1, p));
-    bodyGroup.position.set(0, bounce, punch * 0.14);
-    leftLegPivot.rotation.x = -0.2;
-    rightLegPivot.rotation.x = 0.22;
+    bodyGroup.position.set(0, bounce, punch * 0.17);
+    bodyGroup.rotation.z = slip * (1 - punch * 0.7);
+    leftLegPivot.rotation.x = -0.24 - punch * 0.12;
+    rightLegPivot.rotation.x = 0.24 + punch * 0.12;
     const jabL = w.side === -1 || w.side === 0 ? punch : 0;
     const crossR = w.side === 1 || w.side === 0 ? punch : 0;
-    leftArmPivot.rotation.x = -1.16 - jabL * 0.52;
-    rightArmPivot.rotation.x = -1.16 - crossR * 0.52;
-    leftArmPivot.rotation.z = -0.2 + jabL * 0.24;
-    rightArmPivot.rotation.z = 0.2 - crossR * 0.24;
-    bodyGroup.rotation.y = (jabL - crossR) * 0.34;
+    leftArmPivot.rotation.x = -1.16 - jabL * 0.62;
+    rightArmPivot.rotation.x = -1.16 - crossR * 0.62;
+    leftArmPivot.rotation.z = -0.2 + jabL * 0.28;
+    rightArmPivot.rotation.z = 0.2 - crossR * 0.28;
+    bodyGroup.rotation.y = (jabL - crossR) * 0.44;
+    headGroup.rotation.y = -(jabL - crossR) * 0.25;
   } else if (w.kind === "turf-sled") {
-    const stride = Math.sin(p * Math.PI * 2) * (0.48 + w.intensity * 0.42);
-    bodyGroup.position.set(0, Math.abs(Math.sin(p * Math.PI * 2)) * 0.05, 0);
-    bodyGroup.rotation.x = 0.42;
+    const stride = Math.sin(p * Math.PI * 2) * (0.54 + w.intensity * 0.44);
+    bodyGroup.position.set(0, Math.abs(Math.sin(p * Math.PI * 2)) * 0.06, 0);
+    bodyGroup.rotation.x = 0.46 + w.intensity * 0.06;
+    bodyGroup.rotation.y = stride * 0.14;
     leftLegPivot.rotation.x = stride;
     rightLegPivot.rotation.x = -stride;
-    leftArmPivot.rotation.x = -1.55;
-    rightArmPivot.rotation.x = -1.55;
+    leftArmPivot.rotation.x = -1.58;
+    rightArmPivot.rotation.x = -1.58;
     leftArmPivot.rotation.z = 0.08;
     rightArmPivot.rotation.z = -0.08;
   } else if (w.kind === "treadmill-run") {
-    const stride = Math.sin(p * Math.PI * 2) * (0.55 + w.intensity * 0.38);
-    bodyGroup.position.set(0, 0.19 + Math.abs(Math.sin(p * Math.PI * 2)) * 0.075, 0);
-    bodyGroup.rotation.x = 0.12 + w.intensity * 0.1;
+    const stride = Math.sin(p * Math.PI * 2) * (0.58 + w.intensity * 0.4);
+    bodyGroup.position.set(0, 0.19 + Math.abs(Math.sin(p * Math.PI * 2)) * 0.082, 0);
+    bodyGroup.rotation.x = 0.13 + w.intensity * 0.11;
+    bodyGroup.rotation.y = -stride * 0.14;
     leftLegPivot.rotation.x = stride;
     rightLegPivot.rotation.x = -stride;
-    leftArmPivot.rotation.x = -stride * 0.9 - 0.38;
-    rightArmPivot.rotation.x = stride * 0.9 - 0.38;
+    leftArmPivot.rotation.x = -stride * 0.95 - 0.38;
+    rightArmPivot.rotation.x = stride * 0.95 - 0.38;
   } else if (w.kind === "ergo-row") {
     const pull = Math.max(0, Math.min(1, p));
-    bodyGroup.position.set(0, 0.18, 0);
-    bodyGroup.rotation.x = 0.26 - pull * 0.54;
-    leftLegPivot.rotation.x = -1.24 + pull * 0.46;
-    rightLegPivot.rotation.x = -1.24 + pull * 0.46;
-    leftArmPivot.rotation.x = -1.52 + pull * 0.92;
-    rightArmPivot.rotation.x = -1.52 + pull * 0.92;
+    bodyGroup.position.set(0, 0.18, -pull * 0.08);
+    bodyGroup.rotation.x = 0.32 - pull * 0.62;
+    leftLegPivot.rotation.x = -1.28 + pull * 0.54;
+    rightLegPivot.rotation.x = -1.28 + pull * 0.54;
+    leftArmPivot.rotation.x = -1.58 + pull * 1.04;
+    rightArmPivot.rotation.x = -1.58 + pull * 1.04;
+    headGroup.rotation.x = -bodyGroup.rotation.x * 0.5;
   } else if (w.kind === "cable-fly") {
     const sq = Math.max(0, Math.min(1, p));
     bodyGroup.position.set(0, 0.01, 0);
@@ -399,5 +410,66 @@ export function applyEmotePose(
     bodyGroup.rotation.z = twist;
     bodyGroup.rotation.x = -arc * 0.08;
     headGroup.rotation.x = -arc * 0.16;
+  }
+}
+
+/**
+ * Expressive live 3D activity poses broadcast to teammates when playing Playroom UNO,
+ * Tic-Tac-Toe, vertical self-order Kiosks, or viewing remote players in gym/court mini-games.
+ */
+export function applyActivityPose(
+  parts: AvatarRigParts,
+  activity: WorldAvatarActivity,
+  nowSec: number,
+  reducedMotion: boolean,
+): void {
+  const { bodyGroup, headGroup, leftArmPivot, rightArmPivot, leftLegPivot, rightLegPivot } = parts;
+  const wave = reducedMotion ? 0 : Math.sin(nowSec * 3.4);
+  if (activity === "uno") {
+    setAvatarFaceExpression(parts, "happy");
+    const slap = reducedMotion ? 0 : Math.max(0, Math.sin(nowSec * 2.2 - 0.6)) ** 4;
+    bodyGroup.rotation.x = 0.12 + slap * 0.16;
+    bodyGroup.rotation.y = wave * 0.08;
+    leftArmPivot.rotation.set(-1.18, 0, -0.22); // Holding fanned UNO hand
+    rightArmPivot.rotation.set(-0.95 - slap * 0.62, 0, 0.18 - slap * 0.14); // Slapping card on table
+    headGroup.rotation.set(0.18, wave * 0.24, 0);
+  } else if (activity === "ttt") {
+    setAvatarFaceExpression(parts, "focus");
+    const tap = reducedMotion ? 0 : Math.max(0, Math.sin(nowSec * 2.6)) ** 5;
+    bodyGroup.rotation.x = 0.14 + tap * 0.1;
+    leftArmPivot.rotation.set(-1.45, 0, -0.34); // Thinking hand near chin
+    rightArmPivot.rotation.set(-0.82 - tap * 0.58, 0, 0.12); // Tapping board square
+    headGroup.rotation.set(0.2, wave * 0.15, 0.08);
+  } else if (activity === "kiosk") {
+    setAvatarFaceExpression(parts, "neutral");
+    const tap = reducedMotion ? 0 : Math.sin(nowSec * 5.8) * 0.16;
+    bodyGroup.rotation.x = 0.07;
+    rightArmPivot.rotation.set(-1.26 + tap, 0, 0.08); // Tapping vertical touchscreen
+    leftArmPivot.rotation.set(-0.42, 0, 0.12);
+    headGroup.rotation.set(-0.04, Math.sin(nowSec * 1.4) * 0.1, 0);
+  } else if (activity === "boxing") {
+    setAvatarFaceExpression(parts, "focus");
+    const bob = reducedMotion ? 0 : Math.sin(nowSec * 8.5);
+    bodyGroup.position.y += Math.abs(bob) * 0.04;
+    bodyGroup.rotation.set(0.14, bob * 0.22, bob * 0.08);
+    leftArmPivot.rotation.set(-1.32 + bob * 0.25, 0, -0.22);
+    rightArmPivot.rotation.set(-1.32 - bob * 0.25, 0, 0.22);
+    leftLegPivot.rotation.x = -0.18;
+    rightLegPivot.rotation.x = 0.18;
+  } else if (activity === "workout") {
+    setAvatarFaceExpression(parts, "focus");
+    const rep = reducedMotion ? 0.5 : (Math.sin(nowSec * 5.2) + 1) * 0.5;
+    bodyGroup.position.y += rep * 0.05;
+    leftArmPivot.rotation.set(-0.4 - rep * 1.25, 0, 0.16);
+    rightArmPivot.rotation.set(-0.4 - rep * 1.25, 0, -0.16);
+  } else if (activity === "basketball") {
+    setAvatarFaceExpression(parts, "focus");
+    const drib = reducedMotion ? 0 : Math.sin(nowSec * 8.8);
+    bodyGroup.position.y += -0.05 + Math.abs(drib) * 0.03;
+    bodyGroup.rotation.x = 0.14;
+    rightArmPivot.rotation.set(-0.92 + drib * 0.38, 0, -0.16);
+    leftArmPivot.rotation.set(-0.66, 0, 0.44);
+    leftLegPivot.rotation.x = -0.16;
+    rightLegPivot.rotation.x = 0.16;
   }
 }

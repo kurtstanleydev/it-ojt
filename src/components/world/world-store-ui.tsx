@@ -3,6 +3,8 @@
 import { Check, Minus, Plus, X, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
+import type { WorldGraphicsQuality } from "@/lib/world/types";
 import { cn } from "@/lib/utils";
 
 export function StoreModalShell({
@@ -10,6 +12,7 @@ export function StoreModalShell({
   icon: Icon,
   iconClassName,
   walletBalance,
+  graphicsQuality = "balanced",
   onClose,
   size = "md",
   hideHeader = false,
@@ -20,30 +23,45 @@ export function StoreModalShell({
   icon: LucideIcon;
   iconClassName: string;
   walletBalance: number;
+  graphicsQuality?: WorldGraphicsQuality;
   onClose: () => void;
   size?: "md" | "kiosk";
   hideHeader?: boolean;
   className?: string;
   children: ReactNode;
 }) {
+  const uiFx = getWorldUiFxProfile(graphicsQuality);
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/58 p-0 backdrop-blur-[2px] sm:items-center sm:p-3.5 [@media(max-height:520px)]:items-center [@media(max-height:520px)]:p-1.5"
+      className={cn(
+        "fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-3 [@media(max-height:520px)]:items-center [@media(max-height:520px)]:p-1.5",
+        uiFx.scrimClass,
+      )}
       onClick={onClose}
     >
       <div
         className={cn(
-          "flex w-full flex-col overflow-hidden border border-border bg-surface text-foreground shadow-[var(--shadow-popover)]",
+          "flex w-full flex-col overflow-hidden border border-border bg-surface text-foreground",
+          uiFx.cardShadows && "shadow-[var(--shadow-popover)]",
           size === "kiosk"
-            ? "h-[94dvh] rounded-t-2xl sm:h-[min(90dvh,740px)] sm:max-w-[860px] sm:rounded-2xl [@media(max-height:520px)]:h-[96dvh] [@media(max-height:520px)]:max-w-[min(96vw,800px)] [@media(max-height:520px)]:rounded-xl"
+            ? "h-[94dvh] rounded-t-2xl sm:h-[min(93dvh,840px)] sm:max-w-[440px] sm:rounded-[26px] sm:ring-[5px] sm:ring-zinc-900/90 dark:sm:ring-zinc-800 [@media(max-height:520px)]:h-[96dvh] [@media(max-height:520px)]:max-w-[min(92vw,540px)] [@media(max-height:520px)]:rounded-xl [@media(max-height:520px)]:ring-0"
             : "max-h-[90dvh] max-w-md rounded-t-2xl sm:rounded-xl [@media(max-height:520px)]:max-h-[95dvh] [@media(max-height:520px)]:max-w-lg [@media(max-height:520px)]:rounded-xl",
           className,
         )}
         onClick={(e) => e.stopPropagation()}
       >
+        {size === "kiosk" ? (
+          <div
+            aria-hidden="true"
+            className="hidden shrink-0 items-center justify-center gap-1.5 bg-zinc-950 py-1.5 sm:flex [@media(max-height:520px)]:hidden"
+          >
+            <span className="h-1 w-10 rounded-full bg-zinc-700" />
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500/80" />
+          </div>
+        ) : null}
         {!hideHeader ? (
           <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
             <div className="flex min-w-0 items-center gap-2">
@@ -115,7 +133,7 @@ export function KioskStepBar<T extends string>({
             >
               {isDone ? <Check className="h-2.5 w-2.5" aria-hidden="true" /> : idx + 1}
             </span>
-            <span className="hidden truncate sm:inline">{s.label}</span>
+            <span className="truncate text-[9.5px]">{s.label}</span>
           </button>
         );
       })}

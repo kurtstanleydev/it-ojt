@@ -44,9 +44,9 @@ export function buildJabiliKioskAndDining(
     chromeMat,
   } = mats;
 
-  // 6. CENTER-WEST: Twin Touchscreen Self-Order Kiosks (-2.65, 1.15)
-  const kioskBase = new three.Mesh(softBox(three, 1.64, 0.16, 0.66, 0.03), darkMat);
-  kioskBase.position.set(-2.65, 0.08, 1.15);
+  // 6. CENTER-WEST: Twin Human-Scale Vertical Touchscreen Self-Order Kiosks (-2.65, 1.15)
+  const kioskBase = new three.Mesh(softBox(three, 1.6, 0.1, 0.56, 0.028), darkMat);
+  kioskBase.position.set(-2.65, 0.05, 1.15);
   root.add(kioskBase);
   const kioskTex = createJabiliKioskTexture(three, anisotropy);
   const kioskScreenMat = new three.MeshStandardMaterial({
@@ -54,23 +54,30 @@ export function buildJabiliKioskAndDining(
     emissive: "#FFFFFF",
     emissiveMap: kioskTex,
     emissiveIntensity: 0.36,
-    roughness: 0.28,
+    roughness: 0.26,
   });
-  const kioskBodyGeo = softBox(three, 0.66, 1.72, 0.34, 0.045);
-  const kioskFrameGeo = softBox(three, 0.58, 0.94, 0.06, 0.02);
-  for (const kx of [-3.08, -2.22]) {
+  const kioskBodyGeo = softBox(three, 0.54, 1.44, 0.26, 0.04);
+  const kioskBezelGeo = softBox(three, 0.46, 0.8, 0.05, 0.02);
+  const kioskScreenGeo = new three.PlaneGeometry(0.41, 0.73);
+  const kioskCapGeo = softBox(three, 0.56, 0.06, 0.28, 0.02);
+  for (const kx of [-3.06, -2.24]) {
     const body = new three.Mesh(kioskBodyGeo, redMat);
-    body.position.set(kx, 0.98, 1.15);
+    body.position.set(kx, 0.8, 1.15);
     body.castShadow = true;
     root.add(body);
-    const frame = new three.Mesh(kioskFrameGeo, whiteMat);
-    frame.position.set(kx, 1.28, 1.33);
+    const cap = new three.Mesh(kioskCapGeo, yellowMat);
+    cap.position.set(kx, 1.54, 1.15);
+    root.add(cap);
+    const frame = new three.Mesh(kioskBezelGeo, darkMat);
+    frame.position.set(kx, 1.1, 1.29);
+    frame.rotation.x = -0.05;
     root.add(frame);
-    const screen = new three.Mesh(new three.PlaneGeometry(0.52, 0.86), kioskScreenMat);
-    screen.position.set(kx, 1.28, 1.365);
+    const screen = new three.Mesh(kioskScreenGeo, kioskScreenMat);
+    screen.position.set(kx, 1.1, 1.32);
+    screen.rotation.x = -0.05;
     root.add(screen);
-    const tapPad = new three.Mesh(new three.BoxGeometry(0.24, 0.14, 0.08), darkMat);
-    tapPad.position.set(kx, 0.72, 1.34);
+    const tapPad = new three.Mesh(softBox(three, 0.22, 0.11, 0.08, 0.015), darkMat);
+    tapPad.position.set(kx, 0.58, 1.3);
     balancedGroup.add(tapPad);
   }
   // Animated Order Pulse Ring & Popping Receipt during Self-Order Rush!
@@ -79,15 +86,15 @@ export function buildJabiliKioskAndDining(
     transparent: true,
     opacity: 0,
   });
-  const kioskPulse = new three.Mesh(new three.PlaneGeometry(1.44, 0.98), kioskPulseMat);
-  kioskPulse.position.set(-2.65, 1.28, 1.38);
+  const kioskPulse = new three.Mesh(new three.PlaneGeometry(1.36, 0.82), kioskPulseMat);
+  kioskPulse.position.set(-2.65, 1.1, 1.34);
   root.add(kioskPulse);
-  const kioskReceipt = new three.Mesh(new three.BoxGeometry(0.16, 0.22, 0.02), creamMat);
-  kioskReceipt.position.set(-2.22, 0.62, 1.36);
+  const kioskReceipt = new three.Mesh(new three.BoxGeometry(0.14, 0.2, 0.018), creamMat);
+  kioskReceipt.position.set(-2.24, 0.52, 1.32);
   kioskReceipt.visible = false;
   root.add(kioskReceipt);
 
-  const kioskProxy = makeProxy("experience", "jabili-kiosk-station", 1.9, 1.9, 1.2, -2.65, 0.95, 1.15);
+  const kioskProxy = makeProxy("experience", "jabili-kiosk-station", 1.85, 1.65, 1.1, -2.65, 0.82, 1.15);
   root.add(kioskProxy);
   interactables.push(kioskProxy);
 

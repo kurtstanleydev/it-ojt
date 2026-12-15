@@ -6,15 +6,17 @@ import {
   UNO_CARD_PALETTE, UnoCardBack, UnoCardFace, UnoDirectionRing, UnoOpponentSeat, UnoWildColorWheel,
 } from "@/components/world/world-uno-card";
 import {
-  deriveUnoTransitionFx, EMPTY_UNO_FX, UnoTableFxOverlay,
+  deriveUnoTransitionFx, EMPTY_UNO_FX, formatUnoClock, hashUnoCardAngle,
+  pickNextUnoBotName, toUnoLobbyMeta, UnoTableFxOverlay,
   type UnoFxState, type UnoSetupMode,
 } from "@/components/world/world-uno-fx";
 import { UnoBottomHandTray, UnoFinishedOverlay, UnoPreMatchSetup } from "@/components/world/world-uno-setup";
 import {
   addUnoSeat, callUnoOrCatch, canPlayUnoCard, chooseBotUnoMove, createUnoLobby, drawUnoCard,
-  playUnoCard, removeUnoSeat, startUnoMatch,
+  leaveUnoPlayer, playUnoCard, removeUnoSeat, startUnoMatch,
   type UnoCard, type UnoColor, type UnoMatchState, type UnoPlayer,
 } from "@/lib/world/games/uno-engine";
+import { shouldAdoptRemoteLobby } from "@/lib/world/games/multiplayer-sync";
 import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
 import { playWorldChime } from "@/lib/world/sfx";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
@@ -29,24 +31,7 @@ interface WorldUnoModalProps {
   onClose: () => void;
 }
 
-const BOT_NAMES = ["Kuya Bot", "Ate Bot", "Intern Bot"] as const;
 const FELT_BG = "radial-gradient(ellipse at 50% 48%, #158057 0%, #0D5B40 48%, #073828 84%, #05261C 100%)";
-
-function pickNextBotName(players: readonly UnoPlayer[]): string {
-  const taken = new Set(players.map((p) => p.name));
-  return BOT_NAMES.find((n) => !taken.has(n)) ?? `Bot ${players.length + 1}`;
-}
-
-function hashCardAngle(cardId: string, layerIdx: number): number {
-  let h = layerIdx * 17;
-  for (let i = 0; i < cardId.length; i += 1) h = (h * 31 + cardId.charCodeAt(i)) | 0;
-  const tilt = (Math.abs(h) % 21) - 10;
-  return tilt === 0 ? (layerIdx % 2 === 0 ? -5 : 5) : tilt;
-}
-
-function formatClock(totalSec: number): string {
-  return `${String(Math.floor(totalSec / 60)).padStart(2, "0")}:${String(totalSec % 60).padStart(2, "0")}`;
-}
 
 export function WorldUnoModal({
   currentUserId,
@@ -61,6 +46,7 @@ export function WorldUnoModal({
   const [soloSeats, setSoloSeats] = useState<2 | 3 | 4>(4);
   const [handSize, setHandSize] = useState<5 | 7>(7);
   const [match, setMatch] = useState<UnoMatchState>(() => createUnoLobby(currentUserId, currentUserName));
+  const [openOnlineMatch, setOpenOnlineMatch] = useState<UnoMatchState | null>(null);
   const [fx, setFx] = useState<UnoFxState>(EMPTY_UNO_FX);
   const [pendingWildCardId, setPendingWildCardId] = useState<string | null>(null);
   const [clock, setClock] = useState<{ key: string; sec: number }>({ key: "", sec: 0 });
@@ -75,78 +61,77 @@ export function WorldUnoModal({
     setupModeRef.current = setupMode;
   }, [match, fx, setupMode]);
 
-  useEffect(
-    () => () => {
-      if (fxClearTimerRef.current !== null) window.clearTimeout(fxClearTimerRef.current);
-    },
-    [],
-  );
+  useEffect(() => () => {
+    if (fxClearTimerRef.current !== null) window.clearTimeout(fxClearTimerRef.current);
+    const cur = matchRef.current;
+    if (setupModeRef.current === "online" && cur.players.some((p) => p.id === currentUserId && !p.isBot)) {
+      sendWorldEvent("playroom_uno", { type: "leave", matchId: cur.matchId, userId: currentUserId });
+    }
+  }, [currentUserId, sendWorldEvent]);
 
   const clockKey = match.status === "playing" ? `${match.matchId}-${match.players.length}` : "";
   useEffect(() => {
     if (!clockKey) return;
-    const id = window.setInterval(
-      () => setClock((p) => ({ key: clockKey, sec: p.key === clockKey ? p.sec + 1 : 1 })),
-      1000,
-    );
+    const id = window.setInterval(() => setClock((p) => ({ key: clockKey, sec: p.key === clockKey ? p.sec + 1 : 1 })), 1000);
     return () => window.clearInterval(id);
   }, [clockKey]);
   const elapsedSec = clock.key === clockKey ? clock.sec : 0;
 
-  const applyMatchTransition = useCallback(
-    (next: UnoMatchState, broadcastOnline: boolean) => {
-      const prev = matchRef.current;
-      if (next.status === "finished" && prev.status !== "finished") playWorldChime(1040);
-      const nextFx = deriveUnoTransitionFx(prev, next, currentUserId, fxRef.current);
-      matchRef.current = next;
-      fxRef.current = nextFx;
-      setMatch(next);
-      setFx(nextFx);
-      if (fxClearTimerRef.current !== null) window.clearTimeout(fxClearTimerRef.current);
-      if (nextFx.banner || nextFx.shakeSeat || nextFx.drawTo) {
-        const clearSeq = nextFx.seq;
-        fxClearTimerRef.current = window.setTimeout(() => {
-          setFx((cur) =>
-            cur.seq === clearSeq
-              ? { ...cur, banner: null, shakeSeat: null, drawTo: null, drawCount: 0 }
-              : cur,
-          );
-          fxClearTimerRef.current = null;
-        }, 1250);
-      }
-      if (broadcastOnline) {
-        sendWorldEvent("playroom_uno", { type: "state", state: next });
-      }
-    },
-    [currentUserId, sendWorldEvent],
-  );
+  const applyMatchTransition = useCallback((next: UnoMatchState, broadcastOnline: boolean) => {
+    const prev = matchRef.current;
+    if (next.status === "finished" && prev.status !== "finished") playWorldChime(1040);
+    const nextFx = deriveUnoTransitionFx(prev, next, currentUserId, fxRef.current);
+    matchRef.current = next;
+    fxRef.current = nextFx;
+    setMatch(next);
+    setFx(nextFx);
+    if (fxClearTimerRef.current !== null) window.clearTimeout(fxClearTimerRef.current);
+    if (nextFx.banner || nextFx.shakeSeat || nextFx.drawTo) {
+      const clearSeq = nextFx.seq;
+      fxClearTimerRef.current = window.setTimeout(() => {
+        setFx((cur) => (cur.seq === clearSeq ? { ...cur, banner: null, shakeSeat: null, drawTo: null, drawCount: 0 } : cur));
+        fxClearTimerRef.current = null;
+      }, 1250);
+    }
+    if (broadcastOnline) sendWorldEvent("playroom_uno", { type: "state", state: next });
+  }, [currentUserId, sendWorldEvent]);
 
-  const broadcastState = useCallback(
-    (next: UnoMatchState) => applyMatchTransition(next, setupModeRef.current === "online"),
-    [applyMatchTransition],
-  );
+  const broadcastState = useCallback((next: UnoMatchState) => applyMatchTransition(next, setupModeRef.current === "online"), [applyMatchTransition]);
 
-  // Sync live multiplayer table events only while Online Table mode is active
+  // Always listen for open online UNO tables; reconcile deterministically & migrate host on leave.
   useEffect(() => {
-    if (setupMode !== "online") return;
     sendWorldEvent("playroom_uno", { type: "ping", from: currentUserId });
     return subscribeWorldEvent("playroom_uno", (msg) => {
       const kind = msg.type;
       const cur = matchRef.current;
+      const msgMatchId = typeof msg.matchId === "string" ? msg.matchId : null;
+      if (setupModeRef.current !== "online") {
+        if (kind === "state" && msg.state && typeof msg.state === "object") {
+          const inc = msg.state as UnoMatchState;
+          if (inc.status === "lobby" && inc.players.length < 4 && inc.hostId !== currentUserId) setOpenOnlineMatch(inc);
+          else setOpenOnlineMatch((p) => (p?.matchId === inc.matchId ? null : p));
+        } else if (kind === "leave" && msgMatchId) {
+          setOpenOnlineMatch((p) => (p?.matchId === msgMatchId ? null : p));
+        }
+        return;
+      }
       if (kind === "ping" && cur.hostId === currentUserId) {
         sendWorldEvent("playroom_uno", { type: "state", state: cur });
       } else if (kind === "state" && msg.state && typeof msg.state === "object") {
         const inc = msg.state as UnoMatchState;
-        const syncable =
-          inc.turnSeq > cur.turnSeq ||
-          (inc.status !== "lobby" && cur.status === "lobby") ||
-          (inc.status === "lobby" && cur.status === "lobby" && inc.players.length !== cur.players.length);
-        if (syncable) applyMatchTransition(inc, false);
-      } else if (cur.hostId !== currentUserId) return;
-      else if (kind === "join" && typeof msg.userId === "string") {
-        broadcastState(addUnoSeat(cur, { id: msg.userId, name: typeof msg.name === "string" ? msg.name : "Intern", isBot: false }));
+        if (!shouldAdoptRemoteLobby(toUnoLobbyMeta(cur), toUnoLobbyMeta(inc))) return;
+        applyMatchTransition(inc, false);
+        if (inc.status === "lobby" && inc.players.length < 4 && !inc.players.some((p) => p.id === currentUserId)) {
+          sendWorldEvent("playroom_uno", { type: "join", matchId: inc.matchId, userId: currentUserId, name: currentUserName });
+        }
       } else if (kind === "leave" && typeof msg.userId === "string") {
-        broadcastState(removeUnoSeat(cur, msg.userId));
+        if (msgMatchId && msgMatchId !== cur.matchId) return;
+        const next = leaveUnoPlayer(cur, msg.userId);
+        if (next !== cur) applyMatchTransition(next, next.hostId === currentUserId);
+      } else if (cur.hostId !== currentUserId || (msgMatchId && msgMatchId !== cur.matchId)) {
+        return;
+      } else if (kind === "join" && typeof msg.userId === "string") {
+        broadcastState(addUnoSeat(cur, { id: msg.userId, name: typeof msg.name === "string" ? msg.name : "Intern", isBot: false }));
       } else if (kind === "play" && typeof msg.userId === "string" && typeof msg.cardId === "string") {
         broadcastState(playUnoCard(cur, msg.userId, msg.cardId, msg.color as UnoColor | undefined));
       } else if (kind === "draw" && typeof msg.userId === "string") {
@@ -155,7 +140,7 @@ export function WorldUnoModal({
         broadcastState(callUnoOrCatch(cur, msg.userId));
       }
     });
-  }, [applyMatchTransition, broadcastState, currentUserId, sendWorldEvent, setupMode, subscribeWorldEvent]);
+  }, [applyMatchTransition, broadcastState, currentUserId, currentUserName, sendWorldEvent, setupMode, subscribeWorldEvent]);
 
   const isHost = setupMode === "solo" || match.hostId === currentUserId;
   const currentActor = match.players[match.currentTurnIdx] ?? null;
@@ -201,16 +186,35 @@ export function WorldUnoModal({
 
   function sendOrApply(localFn: (cur: UnoMatchState) => UnoMatchState, payload: Record<string, unknown>) {
     if (isHost) broadcastState(localFn(match));
-    else sendWorldEvent("playroom_uno", payload);
+    else sendWorldEvent("playroom_uno", { ...payload, matchId: match.matchId });
   }
 
   function handleSelectSetupMode(nextMode: UnoSetupMode) {
+    if (setupMode === "online" && nextMode === "solo") {
+      sendWorldEvent("playroom_uno", { type: "leave", matchId: match.matchId, userId: currentUserId });
+    }
     setSetupMode(nextMode);
     setPendingWildCardId(null);
     const fresh = createUnoLobby(currentUserId, currentUserName);
     matchRef.current = fresh;
     setMatch(fresh);
     setFx(EMPTY_UNO_FX);
+    if (nextMode === "online") {
+      setOpenOnlineMatch(null);
+      sendWorldEvent("playroom_uno", { type: "ping", from: currentUserId });
+      sendWorldEvent("playroom_uno", { type: "state", state: fresh });
+    }
+  }
+
+  function handleJoinOpenOnline() {
+    if (!openOnlineMatch) return;
+    const target = openOnlineMatch;
+    setOpenOnlineMatch(null);
+    setupModeRef.current = "online";
+    setSetupMode("online");
+    matchRef.current = target;
+    setMatch(target);
+    sendWorldEvent("playroom_uno", { type: "join", matchId: target.matchId, userId: currentUserId, name: currentUserName });
   }
 
   function handleBackToSetup() {
@@ -226,13 +230,7 @@ export function WorldUnoModal({
 
   function handleAddBot() {
     if (!isHost || match.players.length >= 4) return;
-    broadcastState(
-      addUnoSeat(match, {
-        id: `bot-${Date.now().toString(36).slice(-4)}-${match.players.length}`,
-        name: pickNextBotName(match.players),
-        isBot: true,
-      }),
-    );
+    broadcastState(addUnoSeat(match, { id: `bot-${Date.now().toString(36).slice(-4)}-${match.players.length}`, name: pickNextUnoBotName(match.players), isBot: true }));
   }
 
   function handleDealMatch() {
@@ -240,11 +238,7 @@ export function WorldUnoModal({
     setPendingWildCardId(null);
     playWorldChime(660);
     const base = setupMode === "solo" ? createUnoLobby(currentUserId, currentUserName) : match;
-    const dealt = startUnoMatch(base, Math.random, {
-      handSize,
-      targetSeats: setupMode === "solo" ? soloSeats : 2,
-    });
-    broadcastState(dealt);
+    broadcastState(startUnoMatch(base, Math.random, { handSize, targetSeats: setupMode === "solo" ? soloSeats : 2 }));
   }
 
   function handleCardClick(card: UnoCard) {
@@ -320,7 +314,7 @@ export function WorldUnoModal({
           <div className="flex min-w-0 items-center gap-2">
             <div className={cn("inline-flex items-center gap-1.5 rounded-full border border-amber-300/45 bg-black/55 px-2.5 py-1 font-mono text-xs font-black tabular-nums text-amber-200", uiFx.backdropBlur && "backdrop-blur-xs")}>
               <Clock className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
-              <span>{formatClock(elapsedSec)}</span>
+              <span>{formatUnoClock(elapsedSec)}</span>
             </div>
             <span className="hidden max-w-[300px] truncate rounded-full bg-black/40 px-3 py-1 font-mono text-[11px] text-emerald-100/90 sm:inline-block">{match.lastAction}</span>
           </div>
@@ -355,10 +349,12 @@ export function WorldUnoModal({
               handSize={handSize}
               isHost={isHost}
               selfJoined={Boolean(selfPlayer)}
+              openOnlineMatch={openOnlineMatch}
               uiFx={uiFx}
               onSelectMode={handleSelectSetupMode}
               onSelectSoloSeats={setSoloSeats}
               onSelectHandSize={setHandSize}
+              onJoinOpenOnline={handleJoinOpenOnline}
               onJoinTable={() => sendOrApply((c) => addUnoSeat(c, { id: currentUserId, name: currentUserName, isBot: false }), { type: "join", userId: currentUserId, name: currentUserName })}
               onAddBot={handleAddBot}
               onRemoveBot={(id) => broadcastState(removeUnoSeat(match, id))}
@@ -418,7 +414,7 @@ export function WorldUnoModal({
                       const isTop = i === recentDiscards.length - 1;
                       const shiftX = isTop ? 0 : (i - 1) * 7;
                       const shiftY = isTop ? 0 : i === 0 ? 5 : -4;
-                      const rot = hashCardAngle(card.id, i);
+                      const rot = hashUnoCardAngle(card.id, i);
                       const flyThis = isTop && uiFx.cardFlightAnim && fx.playFrom && fx.playCardId === card.id;
                       return (
                         <div

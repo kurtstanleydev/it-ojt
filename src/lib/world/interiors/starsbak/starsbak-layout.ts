@@ -34,12 +34,16 @@ export function buildStarsbakLayoutData(): {
     circleHitbox(7.55, -5.25, 0.85),
     // Center Live-Edge Timber Community Coworking Table
     aabbFromCenter(0, 0.45, 4.1, 1.32),
-    // West Wing North Plush Living-Room Lounge (Coffee Table + Sofa Backrest)
+    // West Wing North Plush Living-Room Lounge (Coffee Table + Sofa Backrest + Armrests)
     aabbFromCenter(-6.8, -1.65, 1.4, 0.82),
     aabbFromCenter(-6.8, -3.02, 2.15, 0.34),
-    // West Wing South Plush Living-Room Lounge (Coffee Table + Sofa Backrest)
+    aabbFromCenter(-7.82, -2.55, 0.24, 0.68),
+    aabbFromCenter(-5.78, -2.55, 0.24, 0.68),
+    // West Wing South Plush Living-Room Lounge (Coffee Table + Sofa Backrest + Armrests)
     aabbFromCenter(-6.8, 2.35, 1.4, 0.82),
     aabbFromCenter(-6.8, 3.72, 2.15, 0.34),
+    aabbFromCenter(-7.82, 3.25, 0.24, 0.68),
+    aabbFromCenter(-5.78, 3.25, 0.24, 0.68),
     // West Corner Brass Floor Lamp & Fiddle-Leaf Fig
     circleHitbox(-8.35, 5.15, 0.42),
     // East Wall North Self-Serve Condiment & Syrup Bar + CLAYGO Chute

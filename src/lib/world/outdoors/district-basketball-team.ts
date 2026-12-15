@@ -11,6 +11,7 @@ const MAX_POOL_PLAYERS = 6;
 interface HooperRig {
   root: THREE.Group;
   body: THREE.Group;
+  headGroup: THREE.Group;
   leftArm: THREE.Group;
   rightArm: THREE.Group;
   leftLeg: THREE.Group;
@@ -37,6 +38,8 @@ interface HooperRig {
   smoothX: number;
   smoothZ: number;
   smoothYaw: number;
+  sBy: number; sBz: number; sBrx: number; sBry: number; sBrz: number; sHeadX: number;
+  sLL: number; sRL: number; sLAx: number; sLAz: number; sRAx: number; sRAz: number;
   initialized: boolean;
 }
 
@@ -111,16 +114,24 @@ function lerpAngle(a: number, b: number, t: number): number {
 }
 
 function poseRig(
-  r: HooperRig,
-  by: number, bz: number, brx: number, bry: number, brz: number,
+  r: HooperRig, dt: number, snap: boolean,
+  by: number, bz: number, brx: number, bry: number, brz: number, headX: number,
   lLeg: number, rLeg: number, lArmX: number, lArmZ: number, rArmX: number, rArmZ: number,
 ) {
-  r.body.position.set(0, by, bz);
-  r.body.rotation.set(brx, bry, brz);
-  r.leftLeg.rotation.x = lLeg;
-  r.rightLeg.rotation.x = rLeg;
-  r.leftArm.rotation.set(lArmX, 0, lArmZ);
-  r.rightArm.rotation.set(rArmX, 0, rArmZ);
+  const k = snap ? 1 : Math.min(1, dt * 20);
+  r.sBy += (by - r.sBy) * k; r.sBz += (bz - r.sBz) * k;
+  r.sBrx += (brx - r.sBrx) * k; r.sBry += (bry - r.sBry) * k; r.sBrz += (brz - r.sBrz) * k;
+  r.sHeadX += (headX - r.sHeadX) * k;
+  r.sLL += (lLeg - r.sLL) * k; r.sRL += (rLeg - r.sRL) * k;
+  r.sLAx += (lArmX - r.sLAx) * k; r.sLAz += (lArmZ - r.sLAz) * k;
+  r.sRAx += (rArmX - r.sRAx) * k; r.sRAz += (rArmZ - r.sRAz) * k;
+  r.body.position.set(0, r.sBy, r.sBz);
+  r.body.rotation.set(r.sBrx, r.sBry, r.sBrz);
+  r.headGroup.rotation.x = r.sHeadX;
+  r.leftLeg.rotation.x = r.sLL;
+  r.rightLeg.rotation.x = r.sRL;
+  r.leftArm.rotation.set(r.sLAx, 0, r.sLAz);
+  r.rightArm.rotation.set(r.sRAx, 0, r.sRAz);
 }
 
 /** Zero-allocation pooled 6-Player Articulated 3D NBA Hooper Renderer. */
@@ -187,29 +198,32 @@ export function buildBasketballTeamPool(
     const torso = new three.Mesh(torsoGeo, jerseyMat); torso.position.y = 0.68; torso.scale.set(1.08, 1, 0.86); torso.castShadow = true;
     const collar = new three.Mesh(collarGeo, trimMat); collar.rotation.x = Math.PI / 2; collar.position.y = 0.92;
     const shorts = new three.Mesh(shortsGeo, shortsMat); shorts.position.y = 0.39; shorts.castShadow = true;
-    const head = new three.Mesh(headGeo, skinMat); head.position.y = 1.12; head.castShadow = true;
-    const hair = new three.Mesh(hairGeo, hairMat); hair.position.set(0, 1.15, -0.018);
+    const headGroup = new three.Group();
+    headGroup.position.set(0, 1.12, 0);
+    const head = new three.Mesh(headGeo, skinMat); head.castShadow = true;
+    const hair = new three.Mesh(hairGeo, hairMat); hair.position.set(0, 0.03, -0.018);
     const hairTuft = new three.Mesh(hairTuftGeo, hairMat);
     hairTuft.scale.set(1.15, 0.62, 1.1);
-    hairTuft.position.set(0, 1.32, 0.03);
-    const headband = new three.Mesh(headbandGeo, trimMat); headband.position.y = 1.18;
-    body.add(torso, collar, shorts, head, hair, hairTuft, headband);
+    hairTuft.position.set(0, 0.2, 0.03);
+    const headband = new three.Mesh(headbandGeo, trimMat); headband.position.y = 0.06;
+    headGroup.add(head, hair, hairTuft, headband);
 
     // Expressive athletic face (white sclera + dark pupils + focused brows + mouth)
     for (const s of [-1, 1] as const) {
       const sclera = new three.Mesh(scleraGeo, scleraMat);
       sclera.scale.set(0.95, 1.12, 0.6);
-      sclera.position.set(s * 0.072, 1.135, 0.198);
+      sclera.position.set(s * 0.072, 0.015, 0.198);
       const pupil = new three.Mesh(pupilGeo, eyeDarkMat);
-      pupil.position.set(s * 0.072, 1.135, 0.215);
+      pupil.position.set(s * 0.072, 0.015, 0.215);
       const brow = new three.Mesh(browGeo, hairMat);
-      brow.position.set(s * 0.072, 1.182, 0.205);
+      brow.position.set(s * 0.072, 0.062, 0.205);
       brow.rotation.z = s * 0.16;
-      body.add(sclera, pupil, brow);
+      headGroup.add(sclera, pupil, brow);
     }
     const mouth = new three.Mesh(mouthGeo, eyeDarkMat);
-    mouth.position.set(0, 1.055, 0.208);
-    body.add(mouth);
+    mouth.position.set(0, -0.065, 0.208);
+    headGroup.add(mouth);
+    body.add(torso, collar, shorts, headGroup);
 
     const leftArm = new three.Group(); leftArm.position.set(-0.255, 0.85, 0);
     const lSh = new three.Mesh(shoulderGeo, skinMat);
@@ -259,59 +273,78 @@ export function buildBasketballTeamPool(
 
     group.add(root);
     rigs.push({
-      root, body, leftArm, rightArm, leftLeg, rightLeg, headband, stunHalo, ringGroup, ringMat,
+      root, body, headGroup, leftArm, rightArm, leftLeg, rightLeg, headband, stunHalo, ringGroup, ringMat,
       chevron, nameSprite, nameMat, nameCanvas, nameTex, jerseyCanvas, jerseyTex,
       jerseyMat, shortsMat, trimMat, shoeMat, skinMat, hairMat,
-      cachedLabelKey: "", cachedJerseyKey: "", smoothX: 0, smoothZ: 0, smoothYaw: 0, initialized: false,
+      cachedLabelKey: "", cachedJerseyKey: "", smoothX: 0, smoothZ: 0, smoothYaw: 0,
+      sBy: 0, sBz: 0, sBrx: 0, sBry: 0, sBrz: 0, sHeadX: 0,
+      sLL: 0, sRL: 0, sLAx: 0, sLAz: 0, sRAx: 0, sRAz: 0, initialized: false,
     });
   }
 
-  function animateHooper(r: HooperRig, p: FullCourtPlayerState, nowSec: number, reducedMotion: boolean): void {
+  function animateHooper(r: HooperRig, p: FullCourtPlayerState, dt: number, nowSec: number, reducedMotion: boolean, snap: boolean): void {
     const spd = Math.min(1.4, Math.hypot(p.vx, p.vz) / 3.5);
     const ap = p.actionProgress;
-    const stride = reducedMotion ? 0 : Math.sin(nowSec * (9.5 + spd * 5.2)) * Math.min(1, spd);
+    const stride = reducedMotion ? 0 : Math.sin(nowSec * (9.8 + spd * 5.4)) * Math.min(1, spd);
+    const latVel = p.vx * Math.cos(p.yaw) - p.vz * Math.sin(p.yaw);
+    const bank = Math.max(-0.26, Math.min(0.26, -latVel * 0.055));
     r.stunHalo.visible = p.action === "stunned";
 
     if (p.action === "stunned") {
-      poseRig(r, -0.22, -0.14, -0.78, 0, 0.24, -0.68, -0.4, -0.4, 0.9, -0.4, -0.9);
-      r.stunHalo.rotation.y = nowSec * 5.5;
+      const flail = reducedMotion ? 0 : Math.sin(nowSec * 14) * 0.22;
+      poseRig(r, dt, snap, -0.24, -0.16, -0.84, flail * 0.5, 0.26, -0.25, -0.72, -0.44, -0.35 + flail, 0.98, -0.35 - flail, -0.98);
+      r.stunHalo.rotation.y = nowSec * 6.2;
     } else if (p.action === "dunk") {
-      const slam = ap > 0.55 ? Math.min(1, (ap - 0.55) * 2.4) : 0;
-      poseRig(r, p.jumpY, 0, 0.24 + slam * 0.22, -0.18, 0, -0.58, 0.48, -0.6, 0.65, -Math.PI * 1.12 + slam * 1.9, -0.14);
+      // 3-Stage Tomahawk Slam: cocked behind head -> violent downward flush -> rim hang recoil
+      const cock = ap < 0.52 ? Math.min(1, ap / 0.35) : 1;
+      const slam = ap > 0.54 ? Math.min(1, (ap - 0.54) * 2.7) : 0;
+      poseRig(
+        r, dt, snap, p.jumpY, slam * 0.08, 0.16 + slam * 0.34, -0.26 * cock + slam * 0.28, -0.08 * cock,
+        slam > 0.4 ? 0.22 : -0.26, -0.68, 0.56, -0.62, 0.72, -Math.PI * 1.24 * cock + slam * 2.15, -0.16,
+      );
     } else if (p.action === "layup") {
-      poseRig(r, p.jumpY, 0, 0.18, -0.2, 0.08, -0.52, 0.42, -0.45, 0.5, -Math.PI * 0.96, -0.15);
+      const ext = Math.sin(Math.min(1, ap) * Math.PI);
+      poseRig(r, dt, snap, p.jumpY, 0.04, 0.2, -0.26 * ext, 0.12 * ext, -0.28, -0.66, 0.46, -0.48, 0.58, -Math.PI * 1.04, -0.14);
     } else if (p.action === "shoot") {
       const air = p.jumpY > 0.05;
-      poseRig(r, air ? p.jumpY : -0.06, 0, air ? -0.08 : 0.12, -0.1, 0, air ? 0.14 : -0.2, air ? -0.16 : 0.2, air ? -Math.PI * 0.78 : -1.55, -0.16, air ? -Math.PI * 0.96 : -1.85, 0.08);
+      const gather = air ? 0 : Math.sin(Math.min(1, ap) * Math.PI);
+      poseRig(
+        r, dt, snap, air ? p.jumpY : -0.1 * gather, 0, air ? -0.1 : 0.16 * gather, -0.14, 0, -0.26,
+        air ? 0.18 : -0.26 * gather, air ? -0.2 : 0.26 * gather,
+        air ? -Math.PI * 0.76 : -1.52, -0.2, air ? -Math.PI * 0.99 : -1.92, 0.06,
+      );
     } else if (p.action === "pass") {
       const t = Math.sin(ap * Math.PI);
-      poseRig(r, -0.04, t * 0.08, 0.2 * t, 0, 0, -0.22 * t, 0.22 * t, -1.35 * t - 0.3, 0.18, -1.35 * t - 0.3, -0.18);
+      poseRig(r, dt, snap, -0.06 * t, t * 0.12, 0.24 * t, 0, 0, -0.06, -0.28 * t, 0.28 * t, -1.48 * t - 0.3, 0.28 * t + 0.1, -1.48 * t - 0.3, -0.28 * t - 0.1);
     } else if (p.action === "crossover") {
       const s = Math.sin(ap * Math.PI);
-      poseRig(r, -0.14 * s, 0, 0.3, p.dribbleHand * 0.36 * s, -p.dribbleHand * 0.32 * s, -0.5 * s, 0.5 * s, -0.75, -0.48 * s, -0.95, 0.48 * s);
+      poseRig(r, dt, snap, -0.18 * s, 0, 0.34 * s + 0.08, p.dribbleHand * 0.44 * s, -p.dribbleHand * 0.38 * s, -0.12, -0.58 * s, 0.58 * s, -0.78, -0.56 * s, -0.98, 0.56 * s);
     } else if (p.action === "block") {
-      poseRig(r, p.jumpY, 0, -0.12, 0, 0, 0.18, -0.18, -Math.PI * 1.02, 0.14, -Math.PI * 1.02, -0.14);
+      poseRig(r, dt, snap, p.jumpY, 0, -0.14, 0, 0, -0.28, 0.24, -0.24, -Math.PI * 1.06, 0.16, -Math.PI * 1.06, -0.16);
     } else if (p.action === "steal") {
       const rc = Math.sin(ap * Math.PI);
-      poseRig(r, -0.08, rc * 0.1, 0.32 * rc, 0.25 * rc, 0, -0.35 * rc, 0.35 * rc, -0.5, 0.55, -1.45 * rc, -0.25);
+      poseRig(r, dt, snap, -0.1 * rc, rc * 0.14, 0.38 * rc, 0.34 * rc, -0.1 * rc, -0.08, -0.44 * rc, 0.44 * rc, -0.42, 0.62, -1.58 * rc - 0.2, -0.28);
     } else if (p.action === "celebrate") {
-      const hop = reducedMotion ? 0.12 : Math.abs(Math.sin(nowSec * 12)) * 0.28;
-      poseRig(r, hop, 0, -0.08, 0, 0, -0.16, 0.16, -Math.PI * 0.88, 0.35, -Math.PI * 0.95, -0.35);
+      const hop = reducedMotion ? 0.12 : Math.abs(Math.sin(nowSec * 11)) * 0.3;
+      const sway = reducedMotion ? 0 : Math.sin(nowSec * 11) * 0.18;
+      poseRig(r, dt, snap, hop, 0, -0.1, sway, -sway * 0.5, -0.18, -0.22, 0.22, -Math.PI * 0.92 + sway, 0.38, -Math.PI * 0.92 - sway, -0.38);
     } else if (p.action === "dribble" || p.action === "drive") {
-      const beat = reducedMotion ? 0.35 : Math.sin(nowSec * (8.8 + spd * 4.8));
-      const dX = -0.88 + beat * 0.38; const dZ = -0.18 * p.dribbleHand;
-      const gX = -0.62; const gZ = 0.48 * p.dribbleHand;
+      const beat = reducedMotion ? 0.35 : Math.sin(nowSec * (9.2 + spd * 5.0));
+      const dX = -0.92 + beat * 0.44; const dZ = -0.18 * p.dribbleHand;
+      const gX = -0.68 - Math.abs(stride) * 0.14; const gZ = 0.56 * p.dribbleHand;
       poseRig(
-        r, -0.05 + Math.abs(stride) * 0.06, 0, p.action === "drive" ? 0.26 : 0.11 + spd * 0.12, 0, 0,
-        spd > 0.08 ? stride * 0.68 : -0.12, spd > 0.08 ? -stride * 0.68 : 0.12,
+        r, dt, snap, -0.06 + Math.abs(stride) * 0.068, 0, p.action === "drive" ? 0.3 : 0.12 + spd * 0.13,
+        -p.dribbleHand * 0.12, bank, -0.08,
+        spd > 0.08 ? stride * 0.72 : -0.14, spd > 0.08 ? -stride * 0.72 : 0.14,
         p.dribbleHand === 1 ? gX : dX, p.dribbleHand === 1 ? gZ : dZ,
         p.dribbleHand === 1 ? dX : gX, p.dribbleHand === 1 ? dZ : gZ,
       );
     } else if (p.action === "defend") {
-      const sh = reducedMotion ? 0 : Math.sin(nowSec * 13) * Math.min(1, spd * 0.9);
-      poseRig(r, -0.1, 0, 0.2, 0, sh * 0.1, sh * 0.48, -sh * 0.48, -0.78, 0.88, -0.78, -0.88);
+      const sh = reducedMotion ? 0 : Math.sin(nowSec * 13.5) * Math.min(1, spd * 0.95 + 0.15);
+      const handWave = reducedMotion ? 0 : Math.sin(nowSec * 7.5) * 0.22;
+      poseRig(r, dt, snap, -0.12 + Math.abs(sh) * 0.03, 0, 0.22, 0, sh * 0.12, -0.06, sh * 0.52, -sh * 0.52, -0.94 + handWave, 0.92, -0.72 - handWave, -0.92);
     } else {
-      poseRig(r, Math.abs(stride) * 0.055, 0, spd * 0.14, 0, 0, stride * 0.62, -stride * 0.62, -stride * 0.48, 0.14, stride * 0.48, -0.14);
+      poseRig(r, dt, snap, Math.abs(stride) * 0.06, 0, spd * 0.15, 0, bank * 0.7, -0.04, stride * 0.66, -stride * 0.66, -stride * 0.52, 0.14, stride * 0.52, -0.14);
     }
   }
 
@@ -327,7 +360,8 @@ export function buildBasketballTeamPool(
       if (!p) { rig.root.visible = false; rig.initialized = false; continue; }
       rig.root.visible = true;
       const wx = courtX + p.dx; const wz = courtZ + p.dz;
-      if (!rig.initialized) { rig.smoothX = wx; rig.smoothZ = wz; rig.smoothYaw = p.yaw; rig.initialized = true; }
+      const wasInit = rig.initialized;
+      if (!wasInit) { rig.smoothX = wx; rig.smoothZ = wz; rig.smoothYaw = p.yaw; rig.initialized = true; }
       else { rig.smoothX += (wx - rig.smoothX) * posLerp; rig.smoothZ += (wz - rig.smoothZ) * posLerp; rig.smoothYaw = lerpAngle(rig.smoothYaw, p.yaw, posLerp); }
       rig.root.position.set(rig.smoothX, 0.036, rig.smoothZ);
       rig.root.rotation.y = rig.smoothYaw;
@@ -362,7 +396,7 @@ export function buildBasketballTeamPool(
         rig.chevron.visible = false; rig.ringGroup.scale.setScalar(1);
       }
       rig.nameSprite.position.y = 1.72 + p.jumpY;
-      animateHooper(rig, p, nowSec, reducedMotion);
+      animateHooper(rig, p, dt, nowSec, reducedMotion, !wasInit || reducedMotion);
     }
   }
 

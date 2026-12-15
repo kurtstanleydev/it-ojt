@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckCircle2, Coffee, Croissant, Plus, ShoppingBag, X } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { StarsbakCondimentModal, StarsbakReviewView, StarsbakTrackerView } from "@/components/world/world-starsbak-checkout-views";
 import { StarsbakCustomizeView } from "@/components/world/world-starsbak-customize-view";
@@ -10,6 +10,7 @@ import {
   computeCartTotal, getCatalogByShop, misspellStarsbakName, STARSBAK_LOGO_IMAGE, STARSBAK_MERCH_ITEMS,
   type StarsbakCategory, type StoreCartEntry, type StoreCatalogItem, type StoreDiningMode, type StoreSessionState,
 } from "@/lib/world/store-experience";
+import type { WorldGraphicsQuality } from "@/lib/world/types";
 import { cn } from "@/lib/utils";
 
 export type StarsbakModalMode = "starsbak-counter" | "starsbak-pastry" | "starsbak-condiment" | "starsbak-merch";
@@ -29,6 +30,7 @@ interface WorldStarsbakModalProps {
   firstName: string;
   session: StoreSessionState;
   isOrderReady: boolean;
+  graphicsQuality?: WorldGraphicsQuality;
   onSubmitOrder: (
     cart: readonly StoreCartEntry[],
     cupName: string,
@@ -55,6 +57,7 @@ export function WorldStarsbakModal({
   firstName,
   session,
   isOrderReady,
+  graphicsQuality = "balanced",
   onSubmitOrder,
   onClaimOrder,
   onToggleCondiment,
@@ -79,6 +82,18 @@ export function WorldStarsbakModal({
   const [cart, setCart] = useState<StoreCartEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
 
+  const items = useMemo(
+    () => (category === "all" ? getCatalogByShop("starsbak") : category === "merch" ? [] : getCatalogByShop("starsbak", category)),
+    [category],
+  );
+  const cartTotal = useMemo(() => computeCartTotal(cart), [cart]);
+  const cartCount = useMemo(() => cart.reduce((acc, e) => acc + e.qty, 0), [cart]);
+  const cartQtyById = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const e of cart) map.set(e.itemId, (map.get(e.itemId) ?? 0) + e.qty);
+    return map;
+  }, [cart]);
+
   if (mode === "starsbak-condiment") {
     return (
       <StarsbakCondimentModal
@@ -89,15 +104,6 @@ export function WorldStarsbakModal({
       />
     );
   }
-
-  const items =
-    category === "all"
-      ? getCatalogByShop("starsbak")
-      : category === "merch"
-        ? []
-        : getCatalogByShop("starsbak", category);
-  const cartTotal = computeCartTotal(cart);
-  const cartCount = cart.reduce((acc, e) => acc + e.qty, 0);
 
   function addEntryToCart(entry: StoreCartEntry) {
     setError(null);
@@ -148,6 +154,7 @@ export function WorldStarsbakModal({
       icon={mode === "starsbak-pastry" ? Croissant : Coffee}
       iconClassName="text-[#00704A]"
       walletBalance={session.walletBalance}
+      graphicsQuality={graphicsQuality}
       onClose={onClose}
       size="kiosk"
       hideHeader
@@ -297,7 +304,7 @@ export function WorldStarsbakModal({
             ) : null}
 
             {category === "merch" ? (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-2.5">
                 {STARSBAK_MERCH_ITEMS.map((m) => {
                   const owned = session.purchasedMerchIds.includes(m.id);
                   return (
@@ -342,11 +349,9 @@ export function WorldStarsbakModal({
                 })}
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-2.5 [@media(max-height:520px)]:grid-cols-3">
                 {items.map((item) => {
-                  const qty = cart
-                    .filter((e) => e.itemId === item.id)
-                    .reduce((sum, e) => sum + e.qty, 0);
+                  const qty = cartQtyById.get(item.id) ?? 0;
                   return (
                     <div
                       key={item.id}

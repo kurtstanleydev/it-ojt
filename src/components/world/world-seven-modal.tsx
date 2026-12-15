@@ -29,6 +29,7 @@ import {
   type StoreCliqqSlip,
   type StoreSessionState,
 } from "@/lib/world/store-experience";
+import type { WorldGraphicsQuality } from "@/lib/world/types";
 
 export type SevenModalMode =
   | "sev-aisle"
@@ -42,6 +43,7 @@ export type SevenModalMode =
 interface WorldSevenModalProps {
   mode: SevenModalMode;
   session: StoreSessionState;
+  graphicsQuality?: WorldGraphicsQuality;
   onAddBasket: (itemId: string, opts?: { note?: string; flavorHex?: string }) => void;
   onRemoveBasket: (itemId: string) => void;
   onDispenseSlurpee: (flavorLabel: string, flavorHex: string) => void;
@@ -71,6 +73,7 @@ const SHELF_META: Record<
 export function WorldSevenModal({
   mode,
   session,
+  graphicsQuality = "balanced",
   onAddBasket,
   onRemoveBasket,
   onDispenseSlurpee,
@@ -90,6 +93,7 @@ export function WorldSevenModal({
         icon={Receipt}
         iconClassName="text-[#008163]"
         walletBalance={session.walletBalance}
+        graphicsQuality={graphicsQuality}
         onClose={onClose}
         size="kiosk"
         hideHeader
@@ -113,10 +117,11 @@ export function WorldSevenModal({
         icon={Banknote}
         iconClassName="text-[#008163]"
         walletBalance={session.walletBalance}
+        graphicsQuality={graphicsQuality}
         onClose={onClose}
         size="kiosk"
         hideHeader
-        className="sm:h-auto sm:max-h-[90dvh] sm:max-w-[540px]"
+        className="sm:h-auto sm:max-h-[90dvh] sm:max-w-[420px]"
       >
         <WorldSevenAtmModal
           walletBalance={session.walletBalance}
@@ -165,6 +170,7 @@ export function WorldSevenModal({
       icon={Icon}
       iconClassName="text-[#F48120]"
       walletBalance={session.walletBalance}
+      graphicsQuality={graphicsQuality}
       onClose={onClose}
       className="sm:max-w-lg"
     >

@@ -117,8 +117,16 @@ import {
 import { WorldPathfinder } from "@/lib/world/pathfinding";
 import {
   applyRemoteMovePayload,
+  computeShopSpawnOffset,
+  createRemoteAvatarFromMove,
   reconcilePresenceState,
 } from "@/lib/world/realtime-helpers";
+import {
+  JEEP_CAPSULE_HALF_LEN,
+  JEEP_CAPSULE_RADIUS,
+  MOTO_CAPSULE_HALF_LEN,
+  MOTO_CAPSULE_RADIUS,
+} from "@/lib/world/vehicles/vehicle-hitboxes";
 import { getSkyPalette, resolveSkyPhaseFromHour } from "@/lib/world/sky";
 import { getRimLightParams } from "@/lib/world/three-graphics";
 import {
@@ -1381,6 +1389,7 @@ describe("world Manila sky phases", () => {
       remoteMap,
       memberById: new Map(),
       onActivity: () => {},
+      nowMs: 3000,
     });
     expect(onlineIds).toContain("user-2");
     expect(joinedIds).toEqual(["user-2"]);
@@ -1461,5 +1470,77 @@ describe("world Manila sky phases", () => {
     expect(peer.activeShopId).toBeNull();
     expect(peer.vehicleKind).toBe("motorcycle-sport");
     expect(peer.vehicleModel).toBe("sportsbike");
+
+    // Existing peer entering a shop via presence:sync reconciles activeShopId & interior coords (shop visibility fix!)
+    reconcilePresenceState({
+      state: {
+        "user-2": [
+          {
+            userId: "user-2",
+            fullName: "Juan Dela Cruz",
+            firstName: "Juan",
+            x: 1600,
+            y: 900,
+            facing: "up",
+            activeShopId: "jabili",
+            interiorX: -0.46,
+            interiorZ: 4.85,
+            activeActivity: "kiosk",
+          },
+        ],
+      },
+      currentUserId: "user-1",
+      remoteMap,
+      memberById: new Map(),
+      onActivity: () => {},
+      nowMs: 3000,
+    });
+    expect(peer.activeShopId).toBe("jabili");
+    expect(peer.interiorX).toBeCloseTo(-0.46, 3);
+    expect(peer.interiorZ).toBeCloseTo(4.85, 3);
+    expect(peer.activeActivity).toBe("kiosk");
+
+    // Out-of-order move/peer_state before presence sync still materializes the peer cleanly
+    const earlyPeer = createRemoteAvatarFromMove(
+      "user-3",
+      {
+        x: 1500,
+        y: 800,
+        facing: "down",
+        activeShopId: "starsbak",
+        interiorX: 0.46,
+        interiorZ: 4.6,
+        activeActivity: "kiosk",
+        sittingAtDeskUserId: null,
+        sittingSpot: null,
+      },
+      new Map(),
+      2000,
+    );
+    expect(earlyPeer.activeShopId).toBe("starsbak");
+    expect(earlyPeer.activeActivity).toBe("kiosk");
+    expect(Math.abs(computeShopSpawnOffset("user-3"))).toBeLessThanOrEqual(1.0);
+  });
+
+  it("enforces zero-GC resolveCircleMoveInto, expressway guardrails, calibrated vehicle capsules, and sideline hitboxes", () => {
+    const grid = buildWorldHitboxGrid(buildDeskSlots([makeMember("u1", 100)]));
+    // Zero-GC resolveCircleMoveInto matches resolveCircleMove identically
+    const out = { x: 0, y: 0 };
+    const allocRes = grid.resolveCircleMove(1600, EXPRESS_LANES.northTop + 10, 0, -60, AVATAR_RADIUS, OUTDOOR_WORLD_BOUNDS);
+    grid.resolveCircleMoveInto(out, 1600, EXPRESS_LANES.northTop + 10, 0, -60, AVATAR_RADIUS, OUTDOOR_WORLD_BOUNDS);
+    expect(out.x).toBeCloseTo(allocRes.x, 4);
+    expect(out.y).toBeCloseTo(allocRes.y, 4);
+    // North expressway guardrail prevents walking off the road edge at northTop - 28
+    expect(out.y).toBeGreaterThan(EXPRESS_LANES.northTop - 28);
+
+    // Basketball sideline cooler (-188, -30) and 3-ball rack (-188, +146) are solid obstacles
+    expect(grid.overlapsCircle(BASKETBALL_COURT_POS.x - 188, BASKETBALL_COURT_POS.y - 30, 6)).toBe(true);
+    expect(grid.overlapsCircle(BASKETBALL_COURT_POS.x - 188, BASKETBALL_COURT_POS.y + 146, 6)).toBe(true);
+
+    // Calibrated 1:1 motorcycle & BAYAN Jeepney capsules
+    expect(MOTO_CAPSULE_HALF_LEN).toBe(25);
+    expect(MOTO_CAPSULE_RADIUS).toBe(13);
+    expect(JEEP_CAPSULE_HALF_LEN).toBe(54);
+    expect(JEEP_CAPSULE_RADIUS).toBe(33);
   });
 });

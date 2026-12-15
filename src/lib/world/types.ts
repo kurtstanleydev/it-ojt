@@ -274,6 +274,14 @@ export type WorldMotorcycleModelId =
   | "nmax"
   | "sportsbike";
 
+export type WorldAvatarActivity =
+  | "uno"
+  | "ttt"
+  | "basketball"
+  | "boxing"
+  | "workout"
+  | "kiosk";
+
 export interface WorldAvatarStyle {
   shirtColor: string;
   skinColor: string;
@@ -319,6 +327,7 @@ export interface WorldAvatarState {
   targetInteriorX: number;
   targetInteriorZ: number;
   interiorSeated: boolean;
+  activeActivity?: WorldAvatarActivity | null;
   vehicleKind: WorldVehicleRideKind | null;
   vehicleModel: WorldMotorcycleModelId | null;
   vehicleLean: number;

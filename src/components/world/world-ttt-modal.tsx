@@ -12,6 +12,7 @@ import {
   type TttMode,
   type TttState,
 } from "@/lib/world/games/ttt-engine";
+import { shouldAdoptRemoteLobby, type ComparableLobbyMeta } from "@/lib/world/games/multiplayer-sync";
 import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
 import { playWorldChime } from "@/lib/world/sfx";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
@@ -27,6 +28,16 @@ interface WorldTttModalProps {
     handler: (payload: Record<string, unknown>) => void,
   ) => () => void;
   onClose: () => void;
+}
+
+function toTttLobbyMeta(s: TttState): ComparableLobbyMeta {
+  return {
+    matchId: s.matchId,
+    hostId: s.playerXId,
+    status: s.playerOId ? "playing" : "lobby",
+    seq: s.seq,
+    humanCount: s.vsBot ? 1 : s.playerOId ? 2 : 1,
+  };
 }
 
 export function WorldTttModal({
@@ -71,15 +82,39 @@ export function WorldTttModal({
     sendWorldEvent("playroom_ttt", { type: "ping_pvp", from: currentUserId });
     return subscribeWorldEvent("playroom_ttt", (msg) => {
       const cur = gameRef.current;
+      const msgMatchId = typeof msg.matchId === "string" ? msg.matchId : null;
       if (msg.type === "state" && msg.state && typeof msg.state === "object") {
         const incoming = msg.state as TttState;
-        if (!incoming.vsBot) {
-          if (phaseRef.current === "setup" && incoming.playerXId !== currentUserId && !incoming.playerOId) {
-            setOpenPvpHost(incoming);
-          } else if (phaseRef.current === "playing" && !cur.vsBot && incoming.seq > cur.seq) {
-            setGame(incoming);
+        if (incoming.vsBot) return;
+        if (phaseRef.current === "setup") {
+          if (incoming.playerXId !== currentUserId && !incoming.playerOId) setOpenPvpHost(incoming);
+          else setOpenPvpHost((p) => (p?.matchId === incoming.matchId ? null : p));
+          return;
+        }
+        if (cur.vsBot) return;
+        if (shouldAdoptRemoteLobby(toTttLobbyMeta(cur), toTttLobbyMeta(incoming))) {
+          setGame(incoming);
+          if (!incoming.playerOId && incoming.playerXId !== currentUserId) {
+            sendWorldEvent("playroom_ttt", {
+              type: "join_pvp",
+              matchId: incoming.matchId,
+              userId: currentUserId,
+              name: currentUserName,
+            });
           }
         }
+      } else if (msg.type === "leave") {
+        if (phaseRef.current === "setup") {
+          if (msgMatchId) setOpenPvpHost((p) => (p?.matchId === msgMatchId ? null : p));
+          return;
+        }
+        if (cur.vsBot || (msgMatchId && msgMatchId !== cur.matchId)) return;
+        const leftId = typeof msg.userId === "string" ? msg.userId : "";
+        if (leftId === cur.playerXId || leftId === cur.playerOId) {
+          setGame(createTttState({ playerXId: currentUserId, playerXName: currentUserName, vsBot: false, mode: cur.mode }));
+        }
+      } else if (msgMatchId && msgMatchId !== cur.matchId) {
+        return;
       } else if (msg.type === "join_pvp" && phaseRef.current === "playing" && !cur.vsBot && cur.playerXId === currentUserId) {
         const uid = typeof msg.userId === "string" ? msg.userId : null;
         const name = typeof msg.name === "string" ? msg.name : "Teammate";
@@ -90,11 +125,20 @@ export function WorldTttModal({
         const cell = typeof msg.cell === "number" ? msg.cell : -1;
         const mark = msg.mark === "X" || msg.mark === "O" ? msg.mark : null;
         if (mark) broadcastState(applyTttMove(cur, cell, mark));
+      } else if (msg.type === "rematch" && phaseRef.current === "playing" && !cur.vsBot && cur.playerXId === currentUserId) {
+        broadcastState(resetTttRound(cur));
       } else if (msg.type === "ping_pvp" && phaseRef.current === "playing" && !cur.vsBot && cur.playerXId === currentUserId) {
         sendWorldEvent("playroom_ttt", { type: "state", state: cur });
       }
     });
-  }, [broadcastState, currentUserId, sendWorldEvent, subscribeWorldEvent]);
+  }, [broadcastState, currentUserId, currentUserName, sendWorldEvent, subscribeWorldEvent]);
+
+  useEffect(() => () => {
+    const cur = gameRef.current;
+    if (phaseRef.current === "playing" && !cur.vsBot) {
+      sendWorldEvent("playroom_ttt", { type: "leave", matchId: cur.matchId, userId: currentUserId });
+    }
+  }, [currentUserId, sendWorldEvent]);
 
   // Bot auto-response only while actively playing
   useEffect(() => {
@@ -146,6 +190,7 @@ export function WorldTttModal({
     setPhase("playing");
     sendWorldEvent("playroom_ttt", {
       type: "join_pvp",
+      matchId: openPvpHost.matchId,
       userId: currentUserId,
       name: currentUserName,
     });
@@ -157,16 +202,22 @@ export function WorldTttModal({
     if (game.vsBot || game.playerXId === currentUserId) {
       broadcastState(applyTttMove(game, cellIdx, myMark));
     } else {
-      sendWorldEvent("playroom_ttt", { type: "move", cell: cellIdx, mark: myMark });
+      sendWorldEvent("playroom_ttt", { type: "move", matchId: game.matchId, cell: cellIdx, mark: myMark });
     }
   }
 
   function handleJoinAsO() {
     sendWorldEvent("playroom_ttt", {
       type: "join_pvp",
+      matchId: game.matchId,
       userId: currentUserId,
       name: currentUserName,
     });
+  }
+
+  function handleRematch() {
+    if (game.vsBot || game.playerXId === currentUserId) broadcastState(resetTttRound(game));
+    else sendWorldEvent("playroom_ttt", { type: "rematch", matchId: game.matchId });
   }
 
   const fadingCellIdx =
@@ -208,7 +259,10 @@ export function WorldTttModal({
             {phase === "playing" ? (
               <button
                 type="button"
-                onClick={() => setPhase("setup")}
+                onClick={() => {
+                  if (!game.vsBot) sendWorldEvent("playroom_ttt", { type: "leave", matchId: game.matchId, userId: currentUserId });
+                  setPhase("setup");
+                }}
                 className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-surface px-2 font-mono text-[10px] font-semibold text-muted-foreground hover:bg-subtle hover:text-foreground"
               >
                 <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
@@ -419,7 +473,7 @@ export function WorldTttModal({
                   type="button"
                   size="sm"
                   variant="outline"
-                  onClick={() => broadcastState(resetTttRound(game))}
+                  onClick={handleRematch}
                   className="h-8 shrink-0 gap-1.5 font-mono text-xs"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />

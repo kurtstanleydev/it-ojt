@@ -65,56 +65,61 @@ export function buildSevenEvelynAisles(ctx: SevenEvelynBuildContext): SevenAisle
   root.add(snacksProxyA, snacksProxyB);
   interactables.push(snacksProxyA, snacksProxyB);
 
-  // 7. SOUTH-WEST: CLiQQ Self-Service Kiosk (-8.2, 3.75) + 24/7 Bank ATM (-8.2, 5.15) facing East!
-  const cliqqBody = new three.Mesh(softBox(three, 0.76, 1.88, 0.86, 0.04), mats.sevGreen);
-  cliqqBody.position.set(-8.2, 0.94, 3.75);
+  // 7. SOUTH-WEST: Slim Vertical CLiQQ Self-Service Kiosk (-8.32, 3.75) + Human-Scale 24/7 ATM (-8.28, 5.15)
+  const cliqqBody = new three.Mesh(softBox(three, 0.48, 1.54, 0.68, 0.038), mats.sevGreen);
+  cliqqBody.position.set(-8.32, 0.77, 3.75);
   cliqqBody.castShadow = true;
   root.add(cliqqBody);
-  const cliqqHeader = new three.Mesh(softBox(three, 0.8, 0.22, 0.9, 0.035), mats.sevOrange);
-  cliqqHeader.position.set(-8.2, 1.82, 3.75);
+  const cliqqHeader = new three.Mesh(softBox(three, 0.52, 0.14, 0.72, 0.03), mats.sevOrange);
+  cliqqHeader.position.set(-8.32, 1.58, 3.75);
   root.add(cliqqHeader);
+  const cliqqBezel = new three.Mesh(softBox(three, 0.05, 0.88, 0.54, 0.018), mats.darkMat);
+  cliqqBezel.position.set(-8.06, 1.06, 3.75);
+  cliqqBezel.rotation.z = 0.05;
+  root.add(cliqqBezel);
   const cliqqTex = createSevenCliqqTexture(three, anisotropy);
   const cliqqScreen = new three.Mesh(
-    new three.PlaneGeometry(0.66, 0.98),
+    new three.PlaneGeometry(0.48, 0.82),
     new three.MeshStandardMaterial({
       map: cliqqTex,
       emissive: "#FFFFFF",
       emissiveMap: cliqqTex,
       emissiveIntensity: 0.36,
-      roughness: 0.28,
+      roughness: 0.26,
     }),
   );
   cliqqScreen.rotation.y = Math.PI / 2;
-  cliqqScreen.position.set(-7.81, 1.24, 3.75);
+  cliqqScreen.rotation.x = 0;
+  cliqqScreen.position.set(-8.03, 1.06, 3.75);
   root.add(cliqqScreen);
   const cliqqPulseMat = new three.MeshBasicMaterial({
     color: "#F97316",
     transparent: true,
     opacity: 0,
   });
-  const cliqqPulse = new three.Mesh(new three.PlaneGeometry(0.72, 1.04), cliqqPulseMat);
+  const cliqqPulse = new three.Mesh(new three.PlaneGeometry(0.54, 0.88), cliqqPulseMat);
   cliqqPulse.rotation.y = Math.PI / 2;
-  cliqqPulse.position.set(-7.79, 1.24, 3.75);
+  cliqqPulse.position.set(-8.01, 1.06, 3.75);
   root.add(cliqqPulse);
-  const cliqqSlip = new three.Mesh(new three.BoxGeometry(0.02, 0.22, 0.16), mats.creamMat);
-  cliqqSlip.position.set(-7.8, 0.65, 3.75);
+  const cliqqSlip = new three.Mesh(new three.BoxGeometry(0.018, 0.2, 0.14), mats.creamMat);
+  cliqqSlip.position.set(-8.04, 0.54, 3.75);
   cliqqSlip.visible = false;
   root.add(cliqqSlip);
 
-  const cliqqProxy = makeProxy("experience", "sev-cliqq-station", 1.3, 2.0, 1.2, -8.0, 1.0, 3.75);
+  const cliqqProxy = makeProxy("experience", "sev-cliqq-station", 1.15, 1.7, 1.05, -8.1, 0.85, 3.75);
   root.add(cliqqProxy);
   interactables.push(cliqqProxy);
 
-  // Recessed 24/7 Bank ATM (-8.2, 5.15)
-  const atmBody = new three.Mesh(new three.BoxGeometry(0.78, 1.94, 0.88), mats.blueMat);
-  atmBody.position.set(-8.2, 0.97, 5.15);
+  // Recessed Human-Scale 24/7 Bank ATM (-8.28, 5.15)
+  const atmBody = new three.Mesh(softBox(three, 0.56, 1.66, 0.76, 0.04), mats.blueMat);
+  atmBody.position.set(-8.28, 0.83, 5.15);
   atmBody.castShadow = true;
   root.add(atmBody);
-  const atmScr = new three.Mesh(new three.PlaneGeometry(0.54, 0.44), mats.cyanGlowMat);
+  const atmScr = new three.Mesh(new three.PlaneGeometry(0.48, 0.4), mats.cyanGlowMat);
   atmScr.rotation.y = Math.PI / 2;
-  atmScr.position.set(-7.8, 1.32, 5.15);
+  atmScr.position.set(-7.99, 1.16, 5.15);
   root.add(atmScr);
-  const atmProxy = makeProxy("experience", "sev-atm-station", 1.3, 2.0, 1.2, -8.0, 1.0, 5.15);
+  const atmProxy = makeProxy("experience", "sev-atm-station", 1.15, 1.75, 1.1, -8.08, 0.88, 5.15);
   root.add(atmProxy);
   interactables.push(atmProxy);
 

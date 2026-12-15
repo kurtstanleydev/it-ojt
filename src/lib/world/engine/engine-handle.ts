@@ -179,6 +179,7 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
       ctx.activeBoxingPose = null;
       ctx.activeInterior?.applyBoxingPose?.(null);
       stopActiveWorkout(ctx, true);
+      broadcastCurrentMove(ctx, true);
     },
     setStoreVisual(visual: StoreLiveVisualState | null) {
       ctx.activeStoreVisual = visual;
@@ -307,11 +308,9 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
       }
     },
     finishBasketballMatch() {
-      ctx.activeBasketballPose = null;
-      ctx.activeFullCourtFrame = null;
-      ctx.basketballCameraShake = 0;
-      ctx.outdoors.syncBasketballMode(null);
-      ctx.outdoors.syncFullCourtFrame(null);
+      ctx.activeBasketballPose = null; ctx.activeFullCourtFrame = null; ctx.basketballCameraShake = 0;
+      ctx.outdoors.syncBasketballMode(null); ctx.outdoors.syncFullCourtFrame(null);
+      broadcastCurrentMove(ctx, true);
     },
     mountMotorcycle(bikeId: string) { if (ctx.activeInterior) exitShop(ctx); mountMotorcycle(ctx, bikeId); },
     boardJeepney(dest: WorldZoneId | "cruise", summonToStopId?: WorldZoneId) {
@@ -405,6 +404,7 @@ export function updateEngineState(ctx: EngineContext, next: World3DEngineState) 
   const prevPending = ctx.state.pendingReviewCount;
   const prevDesks = ctx.state.desks;
   const prevMembers = ctx.state.members;
+  const prevActivity = ctx.state.selfActivity ?? null;
   const wasModalOpen = ctx.state.isModalOpen;
   const wasOccluded = Boolean(ctx.state.isBackgroundOccluded);
   ctx.state = next;
@@ -412,14 +412,10 @@ export function updateEngineState(ctx: EngineContext, next: World3DEngineState) 
 
   if (next.isModalOpen && !wasModalOpen) clearTransientInputs(ctx);
   if (wasOccluded && !next.isBackgroundOccluded) ctx.lastRenderMs = 0;
+  if ((next.selfActivity ?? null) !== prevActivity) broadcastCurrentMove(ctx, true);
   if (next.desks !== prevDesks) {
     ctx.hitboxGrid = buildWorldHitboxGrid(next.desks);
-    ctx.outdoorPathfinder = new WorldPathfinder(
-      ctx.hitboxGrid,
-      OUTDOOR_WORLD_BOUNDS,
-      28,
-      AVATAR_RADIUS,
-    );
+    ctx.outdoorPathfinder = new WorldPathfinder(ctx.hitboxGrid, OUTDOOR_WORLD_BOUNDS, 28, AVATAR_RADIUS);
   }
   if (next.members !== prevMembers) {
     for (const m of next.members) {

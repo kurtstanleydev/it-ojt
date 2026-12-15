@@ -15,10 +15,12 @@ export function UnoPreMatchSetup({
   handSize,
   isHost,
   selfJoined,
+  openOnlineMatch,
   uiFx,
   onSelectMode,
   onSelectSoloSeats,
   onSelectHandSize,
+  onJoinOpenOnline,
   onJoinTable,
   onAddBot,
   onRemoveBot,
@@ -30,10 +32,12 @@ export function UnoPreMatchSetup({
   handSize: 5 | 7;
   isHost: boolean;
   selfJoined: boolean;
+  openOnlineMatch?: UnoMatchState | null;
   uiFx: WorldUiFxProfile;
   onSelectMode: (mode: UnoSetupMode) => void;
   onSelectSoloSeats: (seats: 2 | 3 | 4) => void;
   onSelectHandSize: (size: 5 | 7) => void;
+  onJoinOpenOnline?: () => void;
   onJoinTable: () => void;
   onAddBot: () => void;
   onRemoveBot: (id: string) => void;
@@ -64,6 +68,22 @@ export function UnoPreMatchSetup({
           {uiFx.quality}
         </span>
       </div>
+
+      {setupMode === "solo" && openOnlineMatch && onJoinOpenOnline ? (
+        <div className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-emerald-400/45 bg-emerald-500/15 px-3 py-2">
+          <div className="min-w-0">
+            <p className="font-mono text-[9.5px] font-black tracking-wider text-emerald-300 uppercase">
+              Open Online Table
+            </p>
+            <p className="truncate text-xs font-bold text-white">
+              {openOnlineMatch.players[0]?.name ?? "Teammate"} · {openOnlineMatch.players.length}/4 seated
+            </p>
+          </div>
+          <Button type="button" size="sm" onClick={onJoinOpenOnline} className="h-8 shrink-0 bg-emerald-400 font-black text-zinc-950 hover:bg-emerald-300">
+            Join Seat
+          </Button>
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-white/8 p-1">
         <button

@@ -1,6 +1,7 @@
 import { getMemberAccentColor } from "@/lib/world/layout";
 import type {
   WorldActivityEntry,
+  WorldAvatarActivity,
   WorldAvatarState,
   WorldAvatarStyle,
   WorldMemberSnapshot,
@@ -26,6 +27,7 @@ export interface WorldMovePayload {
   interiorX?: number;
   interiorZ?: number;
   interiorSeated?: boolean;
+  activeActivity?: WorldAvatarActivity | null;
   vehicleKind?: WorldVehicleRideKind | null;
   vehicleModel?: WorldMotorcycleModelId | null;
   vehicleLean?: number;
@@ -48,12 +50,14 @@ export interface WorldPresenceMeta {
   interiorX?: number;
   interiorZ?: number;
   interiorSeated?: boolean;
+  activeActivity?: WorldAvatarActivity | null;
   vehicleKind?: WorldVehicleRideKind | null;
   vehicleModel?: WorldMotorcycleModelId | null;
   style?: Partial<WorldAvatarStyle>;
 }
 
 const VALID_SHOPS = new Set<string>(["gym", "starsbak", "jabili", "seven-evelyn"]);
+const VALID_ACTIVITIES = new Set<string>(["uno", "ttt", "basketball", "boxing", "workout", "kiosk"]);
 const VALID_VEHICLES = new Set<string>([
   "motorcycle-scooter",
   "motorcycle-sport",
@@ -71,6 +75,22 @@ function parseShopId(val: unknown): WorldShopZoneId | null {
   return typeof val === "string" && VALID_SHOPS.has(val)
     ? (val as WorldShopZoneId)
     : null;
+}
+
+function parseActivity(val: unknown): WorldAvatarActivity | null {
+  return typeof val === "string" && VALID_ACTIVITIES.has(val)
+    ? (val as WorldAvatarActivity)
+    : null;
+}
+
+/** Deterministic lateral doorway offset so teammates entering the same shop stand side-by-side. */
+export function computeShopSpawnOffset(userId: string): number {
+  let h = 0;
+  for (let i = 0; i < userId.length; i += 1) {
+    h = (h * 31 + userId.charCodeAt(i)) | 0;
+  }
+  const slots = [-0.92, -0.46, 0, 0.46, 0.92] as const;
+  return slots[Math.abs(h) % slots.length] ?? 0;
 }
 
 function parseVehicleKind(val: unknown): WorldVehicleRideKind | null {
@@ -145,15 +165,27 @@ export function applyRemoteMovePayload(
     if (shopChanged || iDist > 5.0) {
       target.interiorX = payload.interiorX;
     }
+  } else if (shopChanged && nextShop) {
+    const off = computeShopSpawnOffset(target.userId);
+    target.interiorX = off;
+    target.targetInteriorX = off;
   }
   if (typeof payload.interiorZ === "number" && Number.isFinite(payload.interiorZ)) {
     target.targetInteriorZ = payload.interiorZ;
     if (shopChanged || Math.abs(payload.interiorZ - target.interiorZ) > 5.0) {
       target.interiorZ = payload.interiorZ;
     }
+  } else if (shopChanged && nextShop) {
+    target.interiorZ = 4.85;
+    target.targetInteriorZ = 4.85;
   }
   if (typeof payload.interiorSeated === "boolean") {
     target.interiorSeated = payload.interiorSeated;
+  } else if (shopChanged) {
+    target.interiorSeated = false;
+  }
+  if (payload.activeActivity !== undefined) {
+    target.activeActivity = parseActivity(payload.activeActivity);
   }
 
   if (payload.facing) target.facing = payload.facing;
@@ -210,16 +242,94 @@ export function applyRemoteMovePayload(
   return { triggeredJump, snapped };
 }
 
+/**
+ * Bootstraps a missing remote peer when a broadcast `move` / `peer_state` arrives before `presence:sync`
+ * so teammates entering a shop or joining mid-session never get dropped.
+ */
+export function createRemoteAvatarFromMove(
+  userId: string,
+  payload: Partial<WorldMovePayload> & { style?: Partial<WorldAvatarStyle> },
+  memberById: ReadonlyMap<string, WorldMemberSnapshot>,
+  nowMs: number,
+): WorldAvatarState {
+  const known = memberById.get(userId);
+  const px = typeof payload.x === "number" && Number.isFinite(payload.x) ? payload.x : 1576;
+  const py = typeof payload.y === "number" && Number.isFinite(payload.y) ? payload.y : 532;
+  const ix =
+    typeof payload.interiorX === "number" && Number.isFinite(payload.interiorX)
+      ? payload.interiorX
+      : computeShopSpawnOffset(userId);
+  const iz =
+    typeof payload.interiorZ === "number" && Number.isFinite(payload.interiorZ)
+      ? payload.interiorZ
+      : 4.85;
+  const yaw =
+    typeof payload.yaw === "number" && Number.isFinite(payload.yaw)
+      ? payload.yaw
+      : facingToYaw(payload.facing);
+  const style = normalizeAvatarStyle(
+    userId,
+    payload.style ?? known?.worldStyle ?? undefined,
+    Boolean(known && known.percentComplete >= 100),
+  );
+  const avatar: WorldAvatarState = {
+    userId,
+    fullName: known?.fullName ?? "Intern",
+    firstName: known?.firstName ?? "Intern",
+    avatarUrl: known?.avatarUrl ?? null,
+    x: px,
+    y: py,
+    targetX: px,
+    targetY: py,
+    vx: 0,
+    vy: 0,
+    lastNetMs: nowMs,
+    facing: payload.facing ?? "down",
+    yaw,
+    targetYaw: yaw,
+    jumpY: 0,
+    jumpVy: 0,
+    jumpSeq: 0,
+    landingSquash: 0,
+    sittingAtDeskUserId: payload.sittingAtDeskUserId ?? null,
+    sittingSpot: payload.sittingSpot ?? null,
+    activeShopId: parseShopId(payload.activeShopId),
+    interiorX: ix,
+    interiorZ: iz,
+    targetInteriorX: ix,
+    targetInteriorZ: iz,
+    interiorSeated: Boolean(payload.interiorSeated),
+    activeActivity: parseActivity(payload.activeActivity),
+    vehicleKind: parseVehicleKind(payload.vehicleKind),
+    vehicleModel: parseMotoModel(payload.vehicleModel),
+    vehicleLean: 0,
+    vehicleSpeedNorm: 0,
+    chatText: null,
+    chatExpiresAt: 0,
+    emote: null,
+    emoteExpiresAt: 0,
+    isMoving: false,
+    isSprinting: Boolean(payload.isSprinting),
+    walkPhase: 0,
+    style,
+  };
+  applyRemoteMovePayload(avatar, payload, nowMs);
+  return avatar;
+}
+
 export function reconcilePresenceState(options: {
   state: Record<string, WorldPresenceMeta[]>;
   currentUserId: string;
   remoteMap: Map<string, WorldAvatarState>;
   memberById: ReadonlyMap<string, WorldMemberSnapshot>;
   onActivity: (entry: WorldActivityEntry) => void;
-}): { onlineIds: string[]; joinedIds: string[] } {
+  nowMs?: number;
+}): { onlineIds: string[]; joinedIds: string[]; shopChanged: boolean } {
   const { state, currentUserId, remoteMap, memberById, onActivity } = options;
+  const nowMs = options.nowMs ?? (typeof performance !== "undefined" ? performance.now() : 0);
   const activeIds = new Set<string>([currentUserId]);
   const joinedIds: string[] = [];
+  let shopChanged = false;
 
   for (const [key, metas] of Object.entries(state)) {
     activeIds.add(key);
@@ -229,8 +339,8 @@ export function reconcilePresenceState(options: {
     if (!meta) continue;
     const known = memberById.get(key);
     const existing = remoteMap.get(key);
-    const px = typeof meta.x === "number" ? meta.x : 540;
-    const py = typeof meta.y === "number" ? meta.y : 290;
+    const px = typeof meta.x === "number" ? meta.x : 1576;
+    const py = typeof meta.y === "number" ? meta.y : 532;
     const style = normalizeAvatarStyle(
       key,
       meta.style,
@@ -238,11 +348,15 @@ export function reconcilePresenceState(options: {
     );
     const initYaw =
       typeof meta.yaw === "number" ? meta.yaw : facingToYaw(meta.facing);
+    const metaShop = parseShopId(meta.activeShopId);
 
     if (!existing) {
       const firstName = known?.firstName ?? meta.firstName ?? "Intern";
-      const ix = typeof meta.interiorX === "number" ? meta.interiorX : 0;
-      const iz = typeof meta.interiorZ === "number" ? meta.interiorZ : 5.2;
+      const ix =
+        typeof meta.interiorX === "number"
+          ? meta.interiorX
+          : computeShopSpawnOffset(key);
+      const iz = typeof meta.interiorZ === "number" ? meta.interiorZ : 4.85;
       remoteMap.set(key, {
         userId: key,
         fullName: known?.fullName ?? meta.fullName ?? "Intern",
@@ -264,12 +378,13 @@ export function reconcilePresenceState(options: {
         landingSquash: 0,
         sittingAtDeskUserId: meta.sittingAtDeskUserId ?? null,
         sittingSpot: meta.sittingSpot ?? null,
-        activeShopId: parseShopId(meta.activeShopId),
+        activeShopId: metaShop,
         interiorX: ix,
         interiorZ: iz,
         targetInteriorX: ix,
         targetInteriorZ: iz,
         interiorSeated: Boolean(meta.interiorSeated),
+        activeActivity: parseActivity(meta.activeActivity),
         vehicleKind: parseVehicleKind(meta.vehicleKind),
         vehicleModel: parseMotoModel(meta.vehicleModel),
         vehicleLean: 0,
@@ -284,6 +399,7 @@ export function reconcilePresenceState(options: {
         style,
       });
       joinedIds.push(key);
+      if (metaShop) shopChanged = true;
       onActivity({
         id: makeWorldActivityId(),
         authorName: firstName,
@@ -291,13 +407,51 @@ export function reconcilePresenceState(options: {
         kind: "join",
         timestampMs: Date.now(),
       });
-    } else if (meta.style) {
-      existing.style = style;
+    } else {
+      if (meta.style) existing.style = style;
+      // Reconcile shop realm & coordinates from Presence when no fresher broadcast move arrived
+      const netAgeMs = existing.lastNetMs > 0 ? Math.max(0, nowMs - existing.lastNetMs) : 99999;
+      if (meta.activeShopId !== undefined && metaShop !== existing.activeShopId && netAgeMs > 450) {
+        existing.activeShopId = metaShop;
+        shopChanged = true;
+        if (metaShop) {
+          const ix = typeof meta.interiorX === "number" ? meta.interiorX : computeShopSpawnOffset(key);
+          const iz = typeof meta.interiorZ === "number" ? meta.interiorZ : 4.85;
+          existing.interiorX = ix;
+          existing.targetInteriorX = ix;
+          existing.interiorZ = iz;
+          existing.targetInteriorZ = iz;
+          existing.interiorSeated = Boolean(meta.interiorSeated);
+        } else {
+          existing.x = px;
+          existing.targetX = px;
+          existing.y = py;
+          existing.targetY = py;
+          existing.interiorSeated = false;
+        }
+        if (meta.activeActivity !== undefined) {
+          existing.activeActivity = parseActivity(meta.activeActivity);
+        }
+        existing.yaw = initYaw;
+        existing.targetYaw = initYaw;
+      } else if (netAgeMs > 2500) {
+        if (metaShop && typeof meta.interiorX === "number" && typeof meta.interiorZ === "number") {
+          existing.targetInteriorX = meta.interiorX;
+          existing.targetInteriorZ = meta.interiorZ;
+          existing.interiorSeated = Boolean(meta.interiorSeated);
+        }
+        if (meta.activeActivity !== undefined) {
+          existing.activeActivity = parseActivity(meta.activeActivity);
+        }
+      }
     }
   }
 
   for (const id of Array.from(remoteMap.keys())) {
-    if (!activeIds.has(id)) remoteMap.delete(id);
+    if (!activeIds.has(id)) {
+      if (remoteMap.get(id)?.activeShopId) shopChanged = true;
+      remoteMap.delete(id);
+    }
   }
-  return { onlineIds: Array.from(activeIds), joinedIds };
+  return { onlineIds: Array.from(activeIds), joinedIds, shopChanged };
 }

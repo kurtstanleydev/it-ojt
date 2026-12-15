@@ -1,5 +1,6 @@
 import {
   applyRemoteMovePayload,
+  createRemoteAvatarFromMove,
   makeWorldActivityId,
   reconcilePresenceState,
   type WorldMovePayload,
@@ -84,6 +85,7 @@ export function quantizeMovePayload(
   } else {
     out.activeShopId = null;
   }
+  out.activeActivity = payload.activeActivity ?? null;
   if (payload.vehicleKind) {
     out.vehicleKind = payload.vehicleKind;
     if (payload.vehicleModel) out.vehicleModel = payload.vehicleModel;
@@ -104,6 +106,7 @@ export function attachWorldChannelListeners(options: {
   callbacksRef: { current: WorldChannelCallbacks };
   customListenersRef: { current: Map<string, Set<WorldCustomEventHandler>> };
   setOnlineUserIds: (ids: string[]) => void;
+  onPeerRosterMutated?: () => void;
   schedulePeerStateReply: () => void;
 }): void {
   const {
@@ -113,6 +116,7 @@ export function attachWorldChannelListeners(options: {
     callbacksRef,
     customListenersRef,
     setOnlineUserIds,
+    onPeerRosterMutated,
     schedulePeerStateReply,
   } = options;
 
@@ -122,8 +126,13 @@ export function attachWorldChannelListeners(options: {
     cb: (msg: { payload?: unknown }) => void,
   ) => void;
 
+  const syncOnlineFromMap = () => {
+    setOnlineUserIds([currentUserId, ...Array.from(remoteMap.keys())]);
+    onPeerRosterMutated?.();
+  };
+
   on("presence", { event: "sync" }, () => {
-    const { onlineIds, joinedIds } = reconcilePresenceState({
+    const { onlineIds, joinedIds, shopChanged } = reconcilePresenceState({
       state: channel.presenceState<WorldPresenceMeta>(),
       currentUserId,
       remoteMap,
@@ -131,23 +140,41 @@ export function attachWorldChannelListeners(options: {
       onActivity: callbacksRef.current.onActivity,
     });
     setOnlineUserIds(onlineIds);
+    if (shopChanged || joinedIds.length > 0) onPeerRosterMutated?.();
     if (joinedIds.length > 0) schedulePeerStateReply();
   });
 
   on("broadcast", { event: "move" }, ({ payload }) => {
     const p = payload as Partial<WorldMovePayload> | null;
     if (!p?.userId || p.userId === currentUserId) return;
-    const target = remoteMap.get(p.userId);
-    if (target) applyRemoteMovePayload(target, p, performance.now());
+    const nowMs = performance.now();
+    let target = remoteMap.get(p.userId);
+    if (!target) {
+      target = createRemoteAvatarFromMove(p.userId, p, callbacksRef.current.memberById, nowMs);
+      remoteMap.set(p.userId, target);
+      syncOnlineFromMap();
+      return;
+    }
+    const prevShop = target.activeShopId;
+    applyRemoteMovePayload(target, p, nowMs);
+    if (target.activeShopId !== prevShop) onPeerRosterMutated?.();
   });
 
   on("broadcast", { event: "peer_state" }, ({ payload }) => {
     const p = payload as (Partial<WorldMovePayload> & { style?: WorldAvatarStyle }) | null;
     if (!p?.userId || p.userId === currentUserId) return;
-    const target = remoteMap.get(p.userId);
-    if (!target) return;
-    applyRemoteMovePayload(target, p, performance.now());
+    const nowMs = performance.now();
+    let target = remoteMap.get(p.userId);
+    if (!target) {
+      target = createRemoteAvatarFromMove(p.userId, p, callbacksRef.current.memberById, nowMs);
+      remoteMap.set(p.userId, target);
+      syncOnlineFromMap();
+      return;
+    }
+    const prevShop = target.activeShopId;
+    applyRemoteMovePayload(target, p, nowMs);
     if (p.style) target.style = p.style;
+    if (target.activeShopId !== prevShop) onPeerRosterMutated?.();
   });
 
   on("broadcast", { event: "style" }, ({ payload }) => {

@@ -256,7 +256,7 @@ export function JabiliCustomizeView({
             <p className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-muted-foreground">
               Popular Add-Ons
             </p>
-            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-1.5">
               {visibleAddons.map((addon) => {
                 const selected = addons.includes(addon.id);
                 return (

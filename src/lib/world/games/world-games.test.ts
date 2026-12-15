@@ -3,10 +3,18 @@ import {
   applyFullCourtSync,
   createFullCourtMatch,
   EMPTY_FC_INPUT,
+  handoffFullCourtPlayerToBot,
   packFullCourtSync,
   snapshotFullCourtFrame,
+  stepFullCourtClientVisuals,
   stepFullCourtMatch,
 } from "@/lib/world/basketball/fullcourt-sim";
+import {
+  consumeFullCourtLatchedInputs,
+  latchFullCourtInput,
+  pickNextHumanHost,
+  shouldAdoptRemoteLobby,
+} from "@/lib/world/games/multiplayer-sync";
 import {
   attemptHoopsSteal,
   createHoopsLobby,
@@ -28,6 +36,7 @@ import {
   setBoxingSimGuard,
   setBoxingSimMoveDir,
   snapshotBoxingPose,
+  stepBoxingClientVisuals,
   stepBoxingSim,
   triggerBoxingSimMove,
 } from "@/lib/world/games/boxing-sim";
@@ -43,6 +52,7 @@ import {
   chooseBotUnoMove,
   createUnoLobby,
   drawUnoCard,
+  leaveUnoPlayer,
   playUnoCard,
   startUnoMatch,
 } from "@/lib/world/games/uno-engine";
@@ -266,5 +276,62 @@ describe("Playroom 1:1 hitbox builder", () => {
   it("builds all 14 aligned playroom & credenza hitboxes", () => {
     const boxes = buildPlayroomHitboxes();
     expect(boxes).toHaveLength(14);
+  });
+});
+
+describe("Multiplayer lobby reconciliation, input latching & disconnect resilience", () => {
+  it("deterministically resolves simultaneous lobby split-brain and prefers active matches", () => {
+    const lobbyA = { matchId: "m-a", hostId: "u-alpha", status: "lobby" as const, seq: 0, humanCount: 1 };
+    const lobbyB = { matchId: "m-b", hostId: "u-beta", status: "lobby" as const, seq: 0, humanCount: 1 };
+    // Lower hostId deterministically wins 1-player lobby tie
+    expect(shouldAdoptRemoteLobby(lobbyB, lobbyA)).toBe(true);
+    expect(shouldAdoptRemoteLobby(lobbyA, lobbyB)).toBe(false);
+    // Larger human count or active game always wins
+    expect(shouldAdoptRemoteLobby(lobbyA, { ...lobbyB, humanCount: 2 })).toBe(true);
+    expect(shouldAdoptRemoteLobby(lobbyA, { ...lobbyB, status: "playing" })).toBe(true);
+    // Same matchId requires strictly higher seq
+    expect(shouldAdoptRemoteLobby(lobbyA, { ...lobbyA, seq: 1 })).toBe(true);
+    expect(shouldAdoptRemoteLobby({ ...lobbyA, seq: 2 }, { ...lobbyA, seq: 1 })).toBe(false);
+  });
+
+  it("latches edge-triggered basketball actions across ticks and clears once consumed", () => {
+    const first = latchFullCourtInput(undefined, { ...EMPTY_FC_INPUT, moveX: 0.5, passPressed: true });
+    const merged = latchFullCourtInput(first, { ...EMPTY_FC_INPUT, moveX: 1, passPressed: false, stealPressed: true });
+    expect(merged.moveX).toBe(1);
+    expect(merged.passPressed).toBe(true);
+    expect(merged.stealPressed).toBe(true);
+
+    const bucket: Record<string, typeof merged> = { u2: merged };
+    consumeFullCourtLatchedInputs(bucket);
+    expect(bucket.u2?.passPressed).toBe(false);
+    expect(bucket.u2?.stealPressed).toBe(false);
+  });
+
+  it("handles UNO disconnect bot-takeover, Full-Court bot handoff, and 60fps client visual smoothing", () => {
+    let uno = createUnoLobby("u1", "Kurt");
+    uno = addUnoSeat(uno, { id: "u2", name: "Mika", isBot: false });
+    expect(pickNextHumanHost(uno.players, "u1")).toBe("u2");
+    const started = startUnoMatch(uno, () => 0.35);
+    const migrated = leaveUnoPlayer(started, "u1");
+    expect(migrated.hostId).toBe("u2");
+    expect(migrated.players.find((p) => p.id === "u1")?.isBot).toBe(true);
+    expect(migrated.turnSeq).toBeGreaterThan(started.turnSeq);
+
+    const fc = createFullCourtMatch("2v2", "online", "u1", "Kurt");
+    fc.players[1] = { ...fc.players[1]!, id: "u2", name: "Mika", isBot: false };
+    expect(handoffFullCourtPlayerToBot(fc, "u2")).toBe(true);
+    expect(fc.players[1]!.isBot).toBe(true);
+    const beforeX = fc.players[0]!.dx;
+    fc.players[0]!.vx = 2.5;
+    stepFullCourtClientVisuals(fc, 0.04);
+    expect(fc.players[0]!.dx).toBeGreaterThan(beforeX);
+
+    let box = createBoxingSim({ hostId: "u1", hostName: "Kurt", mode: "pvp" });
+    box = joinBoxingSimRed(box, "u2", "Mika");
+    box = setBoxingSimMoveDir(box, "red", -1);
+    const smooth = stepBoxingClientVisuals(box, 0.05);
+    expect(smooth.red.ringX).toBeLessThan(box.red.ringX);
+    expect(smooth.seq).toBe(box.seq);
+    expect(smooth.red.hp).toBe(box.red.hp);
   });
 });

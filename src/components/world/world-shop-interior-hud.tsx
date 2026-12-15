@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Coffee, Dumbbell, Store, UtensilsCrossed } from "lucide-react";
+import { ArrowLeft, Coffee, Dumbbell, Store, Users, UtensilsCrossed } from "lucide-react";
 import {
   WorldShopTransition,
   type ShopTransitionTarget,
@@ -10,6 +10,7 @@ import type { WorldGraphicsQuality, WorldShopInteriorInfo } from "@/lib/world/ty
 
 interface WorldShopInteriorHudProps {
   activeShop: WorldShopInteriorInfo | null;
+  shopMateNames?: readonly string[];
   graphicsQuality?: WorldGraphicsQuality;
   transitionPhase: "idle" | "closing" | "opening";
   transitionTarget: ShopTransitionTarget;
@@ -20,6 +21,7 @@ interface WorldShopInteriorHudProps {
 
 export function WorldShopInteriorHud({
   activeShop,
+  shopMateNames = [],
   graphicsQuality = "balanced",
   transitionPhase,
   transitionTarget,
@@ -36,6 +38,12 @@ export function WorldShopInteriorHud({
         : activeShop?.shopId === "seven-evelyn"
           ? Store
           : Dumbbell;
+  const mateSummary =
+    shopMateNames.length === 1
+      ? shopMateNames[0]
+      : shopMateNames.length > 1
+        ? `${shopMateNames[0]} +${shopMateNames.length - 1}`
+        : null;
 
   return (
     <>
@@ -55,8 +63,18 @@ export function WorldShopInteriorHud({
 
             <span className="inline-flex items-center gap-1.5 px-2 font-mono text-[11px] font-semibold text-foreground">
               <Icon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-              <span className="max-w-[120px] truncate sm:max-w-none">{activeShop.title}</span>
+              <span className="max-w-[110px] truncate sm:max-w-none">{activeShop.title}</span>
             </span>
+
+            {mateSummary ? (
+              <span
+                title={`Inside with: ${shopMateNames.join(", ")}`}
+                className="inline-flex h-6 items-center gap-1 rounded-full bg-emerald-500/15 px-2 font-mono text-[10px] font-bold text-emerald-600 dark:text-emerald-400"
+              >
+                <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span className="max-w-[78px] truncate">{mateSummary}</span>
+              </span>
+            ) : null}
 
             <button
               type="button"

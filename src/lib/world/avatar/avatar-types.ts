@@ -6,6 +6,7 @@ import type {
   GymWorkoutLiveState,
   StoreCarryKind,
   StoreRoleplayAction,
+  WorldAvatarActivity,
   WorldAvatarStyle,
   WorldEmoteId,
   WorldShowcaseAnim,
@@ -102,6 +103,7 @@ export interface AvatarPoseOptions {
   carryKind?: StoreCarryKind | null;
   storeAction?: StoreRoleplayAction | null;
   storeActionTime?: number;
+  activeActivity?: WorldAvatarActivity | null;
   nowSec: number;
   dt?: number;
   reducedMotion: boolean;

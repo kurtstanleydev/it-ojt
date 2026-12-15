@@ -161,34 +161,39 @@ export function applyBasketballPose(
     bodyGroup.rotation.set(pose.isClamping ? 0.26 : 0.16, 0, shuffle * 0.1);
     leftLegPivot.rotation.x = shuffle * 0.48;
     rightLegPivot.rotation.x = -shuffle * 0.48;
-    const spread = pose.isClamping ? 0.96 : 0.72;
-    leftArmPivot.rotation.set(-0.72, 0, spread);
-    rightArmPivot.rotation.set(-0.72, 0, -spread);
-    headGroup.rotation.x = -0.06;
+    const spread = pose.isClamping ? 0.98 : 0.76;
+    const handWave = reducedMotion ? 0 : Math.sin(nowSec * 8.2) * (pose.isClamping ? 0.24 : 0.14);
+    leftArmPivot.rotation.set(-0.84 + handWave, 0, spread);
+    rightArmPivot.rotation.set(-0.72 - handWave, 0, -spread);
+    headGroup.rotation.x = -0.08;
   } else if (pose.phase === "celebrate") {
-    const hop = reducedMotion ? 0 : Math.abs(Math.sin(nowSec * 7.5)) * 0.24;
+    const hop = reducedMotion ? 0 : Math.abs(Math.sin(nowSec * 8.5)) * 0.28;
+    const sway = reducedMotion ? 0 : Math.sin(nowSec * 8.5) * 0.16;
     bodyGroup.position.set(0, hop, 0);
-    bodyGroup.rotation.set(0, 0, 0);
-    leftArmPivot.rotation.set(-Math.PI * 0.92, 0, 0.34);
-    rightArmPivot.rotation.set(-Math.PI * 0.92, 0, -0.34);
+    bodyGroup.rotation.set(-0.08, sway, -sway * 0.45);
+    leftLegPivot.rotation.x = -0.18 * sway;
+    rightLegPivot.rotation.x = 0.18 * sway;
+    leftArmPivot.rotation.set(-Math.PI * 0.94 + sway, 0, 0.36);
+    rightArmPivot.rotation.set(-Math.PI * 0.94 - sway, 0, -0.36);
+    headGroup.rotation.x = -0.18;
   } else {
-    // Fluid 360° NBA stride + active hand pound dribble
+    // Fluid 360° NBA stride + active hand pound dribble + shoulder counter-twist
     const speed = pose.speedRatio;
     const cadence = (pose.inZone ? 11.8 : 8.2) + speed * 5.0;
     const beat = reducedMotion ? 0.4 : Math.sin(nowSec * cadence);
     const stride = reducedMotion ? 0 : Math.sin(nowSec * (9.0 + speed * 5.6)) * Math.min(1, speed);
-    const leanFwd = 0.11 + speed * (pose.isSprinting ? 0.28 : 0.18);
-    const bankZ = Math.max(-0.26, Math.min(0.26, -pose.playerVx * 0.05));
+    const leanFwd = 0.12 + speed * (pose.isSprinting ? 0.3 : 0.2);
+    const bankZ = Math.max(-0.28, Math.min(0.28, -pose.playerVx * 0.055));
 
-    bodyGroup.position.set(0, -0.06 + Math.abs(stride) * 0.075, 0);
-    bodyGroup.rotation.set(leanFwd, 0, bankZ);
-    leftLegPivot.rotation.x = speed > 0.08 ? stride * 0.7 : -0.2;
-    rightLegPivot.rotation.x = speed > 0.08 ? -stride * 0.7 : 0.22;
+    bodyGroup.position.set(0, -0.06 + Math.abs(stride) * 0.08, 0);
+    bodyGroup.rotation.set(leanFwd, -pose.dribbleHand * 0.12, bankZ);
+    leftLegPivot.rotation.x = speed > 0.08 ? stride * 0.74 : -0.2;
+    rightLegPivot.rotation.x = speed > 0.08 ? -stride * 0.74 : 0.22;
 
     const dribbleArm = pose.dribbleHand === 1 ? rightArmPivot : leftArmPivot;
     const guardArm = pose.dribbleHand === 1 ? leftArmPivot : rightArmPivot;
-    dribbleArm.rotation.set(-0.9 + beat * 0.4, 0, -0.18 * pose.dribbleHand);
-    guardArm.rotation.set(-0.66 - stride * 0.25, 0, 0.52 * pose.dribbleHand);
-    headGroup.rotation.x = -0.08;
+    dribbleArm.rotation.set(-0.92 + beat * 0.44, 0, -0.18 * pose.dribbleHand);
+    guardArm.rotation.set(-0.68 - stride * 0.28, 0, 0.56 * pose.dribbleHand);
+    headGroup.rotation.x = -0.1;
   }
 }

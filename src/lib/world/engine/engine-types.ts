@@ -47,6 +47,7 @@ import type {
   GymWorkoutLiveState,
   StoreLiveVisualState,
   StoreStationActionId,
+  WorldAvatarActivity,
   WorldAvatarState,
   WorldAvatarStyle,
   WorldCameraMode,
@@ -132,10 +133,12 @@ export interface World3DEngineState {
   renderSettings: WorldRenderSettings;
   isDarkUi: boolean;
   selfStyle: WorldAvatarStyle;
+  selfActivity?: WorldAvatarActivity | null;
   onFpsSample?: (fps: number) => void;
   onReady?: () => void;
   onShopInteriorChange?: (info: WorldShopInteriorInfo | null) => void;
   onRequestExitShop?: () => void;
+  onRequestPeerSync?: () => void;
   onStartGymMinigame?: (minigameId: GymMinigameId) => void;
   onStoreStationAction?: (action: StoreStationActionId, stationLabel: string) => void;
   onInteriorSeatChange?: (stationId: string | null) => void;

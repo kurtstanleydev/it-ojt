@@ -3,6 +3,7 @@ export type TttCell = TttMark | null;
 export type TttMode = "classic" | "infinity";
 
 export interface TttState {
+  matchId: string;
   mode: TttMode;
   board: TttCell[];
   xQueue: number[];
@@ -56,6 +57,7 @@ export function createTttState(options: {
 }): TttState {
   const vsBot = options.vsBot ?? true;
   return {
+    matchId: `ttt-${Date.now().toString(36)}`,
     mode: options.mode ?? "classic",
     board: Array.from({ length: 9 }, () => null),
     xQueue: [],

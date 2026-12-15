@@ -5,6 +5,7 @@ import type { useStoreExperience } from "@/components/world/use-store-experience
 import type { JabiliModalMode } from "@/components/world/world-jabili-modal";
 import type { SevenModalMode } from "@/components/world/world-seven-modal";
 import type { StarsbakModalMode } from "@/components/world/world-starsbak-modal";
+import type { WorldGraphicsQuality } from "@/lib/world/types";
 
 const WorldStoreHud = dynamic(
   () => import("@/components/world/world-store-hud").then((m) => m.WorldStoreHud),
@@ -43,6 +44,7 @@ const STARSBAK_MODES: ReadonlySet<string> = new Set<StarsbakModalMode>([
 interface WorldStoreOverlayProps {
   store: ReturnType<typeof useStoreExperience>;
   firstName: string;
+  graphicsQuality?: WorldGraphicsQuality;
   onWalkToStation: (stationId: string) => void;
   onStandUp: () => void;
 }
@@ -50,6 +52,7 @@ interface WorldStoreOverlayProps {
 export function WorldStoreOverlay({
   store,
   firstName,
+  graphicsQuality = "balanced",
   onWalkToStation,
   onStandUp,
 }: WorldStoreOverlayProps) {
@@ -82,6 +85,7 @@ export function WorldStoreOverlay({
           mode={activeModal as JabiliModalMode}
           session={session}
           isOrderReady={store.isOrderReady}
+          graphicsQuality={graphicsQuality}
           onSubmitOrder={store.handleSubmitJabiliOrder}
           onClaimOrder={store.handleClaimOrder}
           onPumpGravy={store.handlePumpGravy}
@@ -98,6 +102,7 @@ export function WorldStoreOverlay({
           firstName={firstName}
           session={session}
           isOrderReady={store.isOrderReady}
+          graphicsQuality={graphicsQuality}
           onSubmitOrder={store.handleSubmitStarsbakOrder}
           onClaimOrder={store.handleClaimOrder}
           onToggleCondiment={store.handleToggleStarsbakCondiment}
@@ -112,6 +117,7 @@ export function WorldStoreOverlay({
         <WorldSevenModal
           mode={activeModal as SevenModalMode}
           session={session}
+          graphicsQuality={graphicsQuality}
           onAddBasket={store.handleAddBasket}
           onRemoveBasket={store.handleRemoveBasket}
           onDispenseSlurpee={store.handleDispenseSlurpee}

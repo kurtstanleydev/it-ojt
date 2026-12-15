@@ -190,6 +190,7 @@ export function stepAvatarsAndAmbient(
     carryKind: activeCarry,
     storeAction: ctx.activeStoreVisual?.activeAction ?? null,
     storeActionTime: storeActionSec,
+    activeActivity: ctx.state.selfActivity ?? null,
     nowSec,
     dt,
     reducedMotion,
@@ -249,6 +250,13 @@ export function stepAvatarsAndAmbient(
       if (id !== currentUser.id) rig.root.visible = false;
     }
     stepRemoteAvatars(ctx, dt, nowMs, nowSec, wallNowMs, playerWorldX, playerWorldZ);
+    for (const [id, rig] of avatarRigs.entries()) {
+      if (id !== currentUser.id && !ctx.remoteAvatarsRef.current.has(id)) {
+        ctx.scene.remove(rig.root);
+        rig.dispose();
+        avatarRigs.delete(id);
+      }
+    }
   } else {
     for (const [id, rig] of avatarRigs.entries()) {
       if (id !== currentUser.id) rig.root.visible = true;

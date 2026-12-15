@@ -467,3 +467,31 @@ export function applyFullCourtSync(s: FullCourtSimState, pk: FullCourtPackedSync
     if (pl) Object.assign(pl, { vx: (dx - pl.dx) * 14, vz: (dz - pl.dz) * 14, dx, dz, yaw, jumpY, action, actionProgress: ap, dribbleHand: hand, stamina: stam, points, isUserControlled: pl.id === localUserId });
   }
 }
+
+/** Smoothly advances client-side basketball visuals between 15Hz host snapshots (60fps fluidity!). */
+export function stepFullCourtClientVisuals(s: FullCourtSimState, rawDt: number): void {
+  if (s.paused || s.finished) return;
+  const dt = Math.min(0.05, Math.max(0.001, rawDt));
+  for (const p of s.players) {
+    p.dx = clamp(p.dx + p.vx * dt * 0.42, FC_MIN_DX, FC_MAX_DX);
+    p.dz = clamp(p.dz + p.vz * dt * 0.42, FC_MIN_DZ, FC_MAX_DZ);
+    p.vx *= 0.88;
+    p.vz *= 0.88;
+    if (p.action === "dunk" || p.action === "layup" || p.action === "shoot" || p.action === "block" || p.action === "crossover" || p.action === "pass" || p.action === "steal") {
+      p.actionProgress = clamp(p.actionProgress + dt * 1.9, 0, 1);
+    }
+  }
+  if (s.ball.kind === "loose") {
+    s.ball.y = Math.max(0.16, s.ball.y - 3.2 * dt);
+  }
+}
+
+/** Hands a disconnected human slot seamlessly over to an AI hooper mid-match. */
+export function handoffFullCourtPlayerToBot(s: FullCourtSimState, userId: string): boolean {
+  const pl = s.players.find((x) => x.id === userId && !x.isBot);
+  if (!pl) return false;
+  pl.isBot = true;
+  pl.isUserControlled = false;
+  emitCallout(s, `${pl.name} -> BOT SUB`, pl.team);
+  return true;
+}

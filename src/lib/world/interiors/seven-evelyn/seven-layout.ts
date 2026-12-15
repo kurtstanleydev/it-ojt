@@ -33,9 +33,9 @@ export function buildSevenEvelynLayoutData(): {
     // West Wing Double-Sided Retail Snack & Noodle Gondola Aisles (wide 2.0m+ aisles!)
     aabbFromCenter(-6.6, -0.15, 1.12, 3.88),
     aabbFromCenter(-3.55, -0.15, 1.12, 3.88),
-    // SW CLiQQ Touchscreen Kiosk & 24/7 Bank ATM
-    aabbFromCenter(-8.2, 3.75, 0.85, 0.92),
-    aabbFromCenter(-8.2, 5.15, 0.85, 0.96),
+    // SW Vertical CLiQQ Touchscreen Kiosk & 24/7 Bank ATM (1:1 slimmed footprints)
+    aabbFromCenter(-8.32, 3.75, 0.56, 0.76),
+    aabbFromCenter(-8.28, 5.15, 0.64, 0.84),
     // Center-East Fresh Grab-and-Go Ready-to-Eat Island (wide 4.65m central promenade!)
     aabbFromCenter(2.45, -0.15, 1.72, 2.46),
     // East Wall 6-Bay Illuminated Cold Beverage Chiller Wall

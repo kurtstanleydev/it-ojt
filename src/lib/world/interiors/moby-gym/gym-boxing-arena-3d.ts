@@ -14,8 +14,10 @@ interface BoxerRig {
   head: THREE.Group;
   leftShoulder: THREE.Group;
   leftElbow: THREE.Group;
+  leftGlove: THREE.Mesh;
   rightShoulder: THREE.Group;
   rightElbow: THREE.Group;
+  rightGlove: THREE.Mesh;
   leftLeg: THREE.Group;
   rightLeg: THREE.Group;
   skinMat: THREE.MeshStandardMaterial;
@@ -23,6 +25,14 @@ interface BoxerRig {
   gloveMat: THREE.MeshStandardMaterial;
   lastSkinHex: string;
   lastHairHex: string;
+  smoothX: number;
+  sPy: number; sPrX: number; sPrY: number; sPrZ: number;
+  sTX: number; sTY: number; sTZ: number;
+  sHX: number; sHY: number;
+  sLX: number; sLY: number; sLZ: number; sLEl: number;
+  sRX: number; sRY: number; sRZ: number; sREl: number;
+  sLLX: number; sRLX: number;
+  initialized: boolean;
 }
 
 export interface GymBoxingArena3dHandle {
@@ -203,7 +213,7 @@ function buildBoxerRig(three: typeof THREE, corner: "blue" | "red", kit: BoxerSh
     thumb.position.set(-s * 0.082, -0.29, 0.062);
     elbow.add(fore, cuff, glove, thumb);
     shoulder.add(deltoid, upper, elbow);
-    return { shoulder, elbow };
+    return { shoulder, elbow, glove };
   };
   const left = makeArm(1);
   const right = makeArm(-1);
@@ -211,77 +221,122 @@ function buildBoxerRig(three: typeof THREE, corner: "blue" | "red", kit: BoxerSh
 
   return {
     root, shadow, pelvis, torso, head,
-    leftShoulder: left.shoulder, leftElbow: left.elbow,
-    rightShoulder: right.shoulder, rightElbow: right.elbow,
+    leftShoulder: left.shoulder, leftElbow: left.elbow, leftGlove: left.glove,
+    rightShoulder: right.shoulder, rightElbow: right.elbow, rightGlove: right.glove,
     leftLeg, rightLeg, skinMat, hairMat, gloveMat,
     lastSkinHex: skinHex, lastHairHex: hairHex,
+    smoothX: 0, sPy: 0.58, sPrX: 0, sPrY: 0, sPrZ: 0,
+    sTX: 0.1, sTY: -0.22, sTZ: 0, sHX: -0.05, sHY: 0.2,
+    sLX: -1.08, sLY: 0.16, sLZ: -0.14, sLEl: -1.62,
+    sRX: -1.02, sRY: -0.18, sRZ: 0.18, sREl: -1.82,
+    sLLX: -0.12, sRLX: 0.12, initialized: false,
   };
 }
 
-function animateBoxerRig(rig: BoxerRig, f: BoxingSimFighter, nowSec: number, reducedMotion: boolean): void {
+function animateBoxerRig(rig: BoxerRig, f: BoxingSimFighter, dt: number, nowSec: number, reducedMotion: boolean): void {
   if (f.skinHex !== rig.lastSkinHex) { rig.lastSkinHex = f.skinHex; rig.skinMat.color.set(f.skinHex); }
   if (f.hairHex !== rig.lastHairHex) { rig.lastHairHex = f.hairHex; rig.hairMat.color.set(f.hairHex); }
 
-  rig.root.position.set(GYM_BOXING_RING_CENTER.x + f.ringX, GYM_BOXING_RING_CENTER.deckY, GYM_BOXING_RING_CENTER.z);
+  const targetX = GYM_BOXING_RING_CENTER.x + f.ringX;
+  const posAlpha = !rig.initialized || reducedMotion ? 1 : Math.min(1, dt * 24);
+  rig.smoothX = rig.initialized ? rig.smoothX + (targetX - rig.smoothX) * posAlpha : targetX;
+  rig.root.position.set(rig.smoothX, GYM_BOXING_RING_CENTER.deckY, GYM_BOXING_RING_CENTER.z);
   rig.root.rotation.y = f.facing === 1 ? Math.PI * 0.5 : -Math.PI * 0.5;
 
   const glowing = f.special >= 100 || f.activeMove === "special" || f.counterReady;
   if (glowing) {
     rig.gloveMat.emissive.setHex(f.activeMove === "special" ? 0xf59e0b : 0xfacc15);
-    rig.gloveMat.emissiveIntensity = f.activeMove === "special" ? 0.85 : 0.32 + Math.sin(nowSec * 10) * 0.16;
+    rig.gloveMat.emissiveIntensity = f.activeMove === "special" ? 0.92 : 0.34 + Math.sin(nowSec * 10) * 0.16;
   } else {
     rig.gloveMat.emissiveIntensity = 0;
   }
 
   const p = f.phaseDur > 0 ? clamp01(1 - f.phaseTimer / f.phaseDur) : 0;
-  const bounce = reducedMotion ? 0 : Math.sin(nowSec * 9.5 + (f.corner === "blue" ? 0 : 1.7));
-  const step = f.moveDir !== 0 && !reducedMotion ? Math.sin(nowSec * 16) : 0;
+  const phaseOff = f.corner === "blue" ? 0 : 1.7;
+  const bounce = reducedMotion ? 0 : Math.sin(nowSec * 9.5 + phaseOff);
+  const weave = reducedMotion ? 0 : Math.sin(nowSec * 4.4 + phaseOff);
+  const step = f.moveDir !== 0 && !reducedMotion ? Math.sin(nowSec * 17) : 0;
+  const againstRopes = Math.abs(f.ringX) > 1.16 ? 0.08 * Math.sign(f.ringX) * f.facing : 0;
 
-  let py = 0.58 + bounce * 0.024, prX = 0, prZ = 0;
-  let tX = 0.1, tY = -0.22, tZ = 0, hX = -0.05, hY = 0.2;
-  let lX = -1.08 + bounce * 0.05, lY = 0.16, lZ = -0.14, lEl = -1.62;
-  let rX = -1.02 - bounce * 0.05, rY = -0.18, rZ = 0.18, rEl = -1.82;
-  let llX = -0.12 + step * 0.42, rlX = 0.12 - step * 0.42;
+  let py = 0.58 + Math.abs(bounce) * 0.028, prX = 0, prY = weave * 0.07, prZ = 0;
+  let tX = 0.12 - againstRopes, tY = -0.24 + weave * 0.08, tZ = weave * 0.085, hX = -0.04, hY = 0.22 - weave * 0.06;
+  let lX = -1.12 + bounce * 0.07, lY = 0.18, lZ = -0.15, lEl = -1.66;
+  let rX = -1.04 - bounce * 0.07, rY = -0.2, rZ = 0.2, rEl = -1.86;
+  let llX = -0.14 + step * 0.46, rlX = 0.14 - step * 0.46;
+  let lStretch = 1.26, rStretch = 1.26;
   rig.shadow.visible = true;
 
   if (f.phase === "windup") {
     const e = easeOutCubic(p);
-    if (f.activeMove === "jab") { tY = -0.22 - 0.18 * e; lX = -1.08 + 0.26 * e; lEl = -1.85; }
-    else if (f.activeMove === "cross") { tY = -0.22 - 0.48 * e; rX = -0.82 + 0.45 * e; rEl = -1.95; }
-    else if (f.activeMove === "hook") { py -= 0.05 * e; tY = -0.22 - 0.58 * e; rX = -1.25; rY = -0.95 * e; rZ = 0.92 * e; rEl = -1.15; }
-    else if (f.activeMove === "special") { py -= 0.16 * e; tX = 0.26 * e; tY = -0.55 * e; rX = 0.45 * e; rEl = -1.55; }
+    if (f.activeMove === "jab") { py -= 0.03 * e; tY = -0.24 - 0.22 * e; lX = -1.08 + 0.32 * e; lEl = -1.92; }
+    else if (f.activeMove === "cross") { py -= 0.05 * e; prY = -0.24 * e; tY = -0.24 - 0.54 * e; rX = -0.78 + 0.5 * e; rEl = -2.02; rlX = 0.32 * e; }
+    else if (f.activeMove === "hook") { py -= 0.08 * e; prY = -0.28 * e; tY = -0.24 - 0.66 * e; tZ = -0.16 * e; rX = -1.28; rY = -1.02 * e; rZ = 0.98 * e; rEl = -1.12; }
+    else if (f.activeMove === "special") { py -= 0.2 * e; prY = -0.34 * e; tX = 0.34 * e; tY = -0.64 * e; rX = 0.52 * e; rEl = -1.62; llX = -0.38 * e; rlX = 0.44 * e; }
   } else if (f.phase === "strike") {
     const e = easeOutCubic(p);
-    if (f.activeMove === "jab") { tY = -0.22 + 0.52 * e; tX = 0.18; lX = -1.58; lY = -0.12; lEl = -0.14 * e - 1.2 * (1 - e); }
-    else if (f.activeMove === "cross") { tY = 0.68 * e - 0.35 * (1 - e); tX = 0.24; rX = -1.62; rY = 0.2; rEl = -0.1 * e - 1.2 * (1 - e); lX = -0.95; lEl = -1.95; }
-    else if (f.activeMove === "hook") { tY = 0.82 * e - 0.55 * (1 - e); tX = 0.16; rX = -1.48; rY = -0.9 * (1 - e) + 0.65 * e; rZ = 0.85 * (1 - e) + 0.18 * e; rEl = -1.05; }
-    else if (f.activeMove === "special") { py = 0.58 - 0.12 * (1 - e) + 0.14 * e; tY = 0.85 * e - 0.4 * (1 - e); tX = -0.16 * e; rX = -2.42 * e + 0.3 * (1 - e); rY = 0.18; rEl = -0.45; llX = -0.26; rlX = 0.3; }
+    const snap = Math.sin(e * Math.PI);
+    if (f.activeMove === "jab") {
+      prY = 0.18 * e; tY = -0.22 + 0.6 * e; tX = 0.22; lX = -1.62; lY = -0.14; lEl = -0.08 * e - 1.15 * (1 - e);
+      lStretch = 1.26 + snap * 0.32;
+    } else if (f.activeMove === "cross") {
+      prY = 0.34 * e; tY = 0.76 * e - 0.36 * (1 - e); tX = 0.28; rX = -1.66; rY = 0.22; rEl = -0.06 * e - 1.18 * (1 - e);
+      lX = -0.92; lEl = -2.0; llX = -0.26; rlX = 0.34; rStretch = 1.26 + snap * 0.38;
+    } else if (f.activeMove === "hook") {
+      prY = 0.42 * e; tY = 0.92 * e - 0.58 * (1 - e); tX = 0.18; tZ = 0.18 * e;
+      rX = -1.5; rY = -0.95 * (1 - e) + 0.72 * e; rZ = 0.9 * (1 - e) + 0.16 * e; rEl = -1.02;
+      llX = -0.28; rlX = 0.32; rStretch = 1.26 + snap * 0.42;
+    } else if (f.activeMove === "special") {
+      py = 0.58 - 0.14 * (1 - e) + 0.2 * e; prY = 0.48 * e; tY = 0.94 * e - 0.42 * (1 - e); tX = -0.22 * e;
+      rX = -2.52 * e + 0.32 * (1 - e); rY = 0.2; rEl = -0.35; llX = -0.34; rlX = 0.38;
+      rStretch = 1.26 + snap * 0.52;
+    }
   } else if (f.phase === "recover") {
-    const k = 1 - p; tY = -0.22 + 0.32 * k; rX = -1.02 - 0.35 * k; rEl = -1.82 + 0.7 * k;
+    const k = 1 - p; prY = 0.16 * k; tY = -0.22 + 0.36 * k; rX = -1.02 - 0.38 * k; rEl = -1.82 + 0.75 * k;
   } else if (f.phase === "block") {
-    py -= 0.04; tX = 0.18; tY = -0.05; lX = -1.42; lY = -0.42; lZ = -0.28; lEl = -2.02; rX = -1.42; rY = 0.42; rZ = 0.28; rEl = -2.02;
+    py -= 0.06; tX = 0.22; tY = -0.04; tZ = 0; lX = -1.48; lY = -0.46; lZ = -0.3; lEl = -2.08;
+    rX = -1.48; rY = 0.46; rZ = 0.3; rEl = -2.08; llX = -0.2; rlX = 0.2;
   } else if (f.phase === "slip") {
-    const a = Math.sin(p * Math.PI); py -= 0.22 * a; tX = 0.32 * a; tZ = 0.44 * a; hX = 0.22 * a; llX = -0.45 * a; rlX = 0.45 * a;
+    const a = Math.sin(p * Math.PI); py -= 0.25 * a; prY = -0.22 * a; tX = 0.36 * a; tZ = 0.52 * a; hX = 0.26 * a; llX = -0.52 * a; rlX = 0.52 * a;
   } else if (f.phase === "hurt") {
-    const r = Math.sin(p * Math.PI); tX = -0.36 * r; hX = -0.62 * r; hY = 0.42 * r; lX = -0.55; lZ = -0.65 * r; lEl = -0.95; rX = -0.55; rZ = 0.65 * r; rEl = -0.95;
+    const r = Math.sin(p * Math.PI); const wob = Math.sin(p * Math.PI * 3) * 0.12 * r;
+    py -= 0.07 * r; tX = -0.44 * r; tZ = wob; hX = -0.74 * r; hY = 0.52 * r;
+    lX = -0.48; lZ = -0.76 * r; lEl = -0.88; rX = -0.48; rZ = 0.76 * r; rEl = -0.88; llX = -0.28 * r; rlX = 0.22 * r;
   } else if (f.phase === "ko") {
-    const fall = easeOutCubic(p); py = 0.58 - 0.4 * fall; prX = -Math.PI * 0.48 * fall; prZ = 0.25 * fall; hX = -0.4 * fall;
-    lX = -0.2; lZ = -1.1 * fall; lEl = -0.3; rX = -0.2; rZ = 1.1 * fall; rEl = -0.3; llX = 0.15; rlX = -0.1; rig.shadow.visible = fall < 0.85;
+    const fall = easeOutCubic(p); const bounceMat = p > 0.74 ? Math.sin(((p - 0.74) / 0.26) * Math.PI) * 0.055 : 0;
+    py = 0.58 - 0.42 * fall + bounceMat; prX = -Math.PI * 0.48 * fall; prZ = 0.28 * fall; hX = -0.48 * fall;
+    lX = -0.18; lZ = -1.16 * fall; lEl = -0.28; rX = -0.18; rZ = 1.16 * fall; rEl = -0.28;
+    llX = 0.22 * fall; rlX = -0.16 * fall; rig.shadow.visible = fall < 0.86;
   } else if (f.phase === "victory") {
-    const pump = reducedMotion ? 0 : Math.abs(Math.sin(nowSec * 6.5));
-    py = 0.58 + pump * 0.1; tY = 0; hY = 0; lX = -2.75 - pump * 0.25; lZ = -0.38; lEl = -0.25; rX = -2.75 - pump * 0.25; rZ = 0.38; rEl = -0.25;
+    const pump = reducedMotion ? 0 : Math.abs(Math.sin(nowSec * 7.2));
+    const alt = reducedMotion ? 0 : Math.sin(nowSec * 7.2);
+    py = 0.58 + pump * 0.13; tY = alt * 0.22; tZ = -alt * 0.1; hY = -alt * 0.12;
+    lX = -2.72 - pump * 0.28 + alt * 0.18; lZ = -0.42; lEl = -0.24;
+    rX = -2.72 - pump * 0.28 - alt * 0.18; rZ = 0.42; rEl = -0.24;
+    llX = -0.18 * alt; rlX = 0.18 * alt;
   }
 
-  rig.pelvis.position.y = py;
-  rig.pelvis.rotation.set(prX, 0, prZ);
-  rig.torso.rotation.set(tX, tY, tZ);
-  rig.head.rotation.set(hX, hY, 0);
-  rig.leftShoulder.rotation.set(lX, lY, lZ);
-  rig.leftElbow.rotation.x = lEl;
-  rig.rightShoulder.rotation.set(rX, rY, rZ);
-  rig.rightElbow.rotation.x = rEl;
-  rig.leftLeg.rotation.x = llX;
-  rig.rightLeg.rotation.x = rlX;
+  const rate = f.phase === "strike" || f.phase === "hurt" ? 34 : 20;
+  const k = !rig.initialized || reducedMotion ? 1 : Math.min(1, dt * rate);
+  rig.initialized = true;
+  rig.sPy += (py - rig.sPy) * k; rig.sPrX += (prX - rig.sPrX) * k; rig.sPrY += (prY - rig.sPrY) * k; rig.sPrZ += (prZ - rig.sPrZ) * k;
+  rig.sTX += (tX - rig.sTX) * k; rig.sTY += (tY - rig.sTY) * k; rig.sTZ += (tZ - rig.sTZ) * k;
+  rig.sHX += (hX - rig.sHX) * k; rig.sHY += (hY - rig.sHY) * k;
+  rig.sLX += (lX - rig.sLX) * k; rig.sLY += (lY - rig.sLY) * k; rig.sLZ += (lZ - rig.sLZ) * k; rig.sLEl += (lEl - rig.sLEl) * k;
+  rig.sRX += (rX - rig.sRX) * k; rig.sRY += (rY - rig.sRY) * k; rig.sRZ += (rZ - rig.sRZ) * k; rig.sREl += (rEl - rig.sREl) * k;
+  rig.sLLX += (llX - rig.sLLX) * k; rig.sRLX += (rlX - rig.sRLX) * k;
+
+  rig.pelvis.position.y = rig.sPy;
+  rig.pelvis.rotation.set(rig.sPrX, rig.sPrY, rig.sPrZ);
+  rig.torso.rotation.set(rig.sTX, rig.sTY, rig.sTZ);
+  rig.head.rotation.set(rig.sHX, rig.sHY, 0);
+  rig.leftShoulder.rotation.set(rig.sLX, rig.sLY, rig.sLZ);
+  rig.leftElbow.rotation.x = rig.sLEl;
+  rig.rightShoulder.rotation.set(rig.sRX, rig.sRY, rig.sRZ);
+  rig.rightElbow.rotation.x = rig.sREl;
+  rig.leftLeg.rotation.x = rig.sLLX;
+  rig.rightLeg.rotation.x = rig.sRLX;
+  rig.leftGlove.scale.set(1.08, 1.0, lStretch);
+  rig.rightGlove.scale.set(1.08, 1.0, rStretch);
 }
 
 /**
@@ -366,6 +421,8 @@ export function buildGymBoxingArena3d(three: typeof THREE, root: THREE.Group): G
     if (!pose || !pose.active) {
       arenaGroup.visible = false;
       sparkGroup.visible = false;
+      blueRig.initialized = false;
+      redRig.initialized = false;
       lastImpactSeq = 0;
       sparkTimer = 0;
       return;
@@ -373,8 +430,8 @@ export function buildGymBoxingArena3d(three: typeof THREE, root: THREE.Group): G
     const potato = isPotatoQuality(quality);
     const eco = quality === "eco";
     arenaGroup.visible = true;
-    animateBoxerRig(blueRig, pose.blue, nowSec, reducedMotion || potato);
-    animateBoxerRig(redRig, pose.red, nowSec, reducedMotion || potato);
+    animateBoxerRig(blueRig, pose.blue, dt, nowSec, reducedMotion || potato);
+    animateBoxerRig(redRig, pose.red, dt, nowSec, reducedMotion || potato);
 
     if (pose.impactSeq !== lastImpactSeq) {
       lastImpactSeq = pose.impactSeq;

@@ -42,8 +42,8 @@ export function buildJabiliLayoutData(): {
     // SW Tropical Banquette Bistro Table & Corner Planter
     circleHitbox(-6.95, 4.75, 0.52),
     aabbFromCenter(-8.55, 4.75, 0.48, 1.5),
-    // Center-West Self-Order Kiosk Island
-    aabbFromCenter(-2.65, 1.15, 1.68, 0.68),
+    // Center-West Self-Order Kiosk Island (1:1 with slim twin kiosk base)
+    aabbFromCenter(-2.65, 1.15, 1.64, 0.62),
     // Center-East Unlimited Gravy & Condiment Island
     aabbFromCenter(2.65, 1.15, 1.72, 0.78),
     // East Wing North: Iconic Jabili Bee Mascot Photo-Op Pedestal

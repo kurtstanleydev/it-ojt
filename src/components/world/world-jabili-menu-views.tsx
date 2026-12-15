@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, Search, ShoppingBag, UtensilsCrossed } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { StoreProductImage } from "@/components/world/world-store-ui";
 import {
   JABILI_HERO_IMAGE,
@@ -32,7 +32,7 @@ export function JabiliWelcomeView({
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <div className="relative h-32 w-full shrink-0 overflow-hidden bg-[#E31837] sm:h-48">
+      <div className="relative h-44 w-full shrink-0 overflow-hidden bg-[#E31837] sm:h-52 [@media(max-height:520px)]:h-24">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={JABILI_HERO_IMAGE}
@@ -40,27 +40,27 @@ export function JabiliWelcomeView({
           className="h-full w-full object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#E31837] via-[#E31837]/30 to-transparent" />
-        <div className="absolute inset-x-4 bottom-4 flex items-end gap-3 text-white">
+        <div className="absolute inset-x-4 bottom-3.5 flex items-end gap-3 text-white">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={JABILI_LOGO_IMAGE}
             alt=""
             width={48}
             height={48}
-            className="h-12 w-12 shrink-0 rounded-full ring-2 ring-white/80 shadow-md"
+            className="h-11 w-11 shrink-0 rounded-full ring-2 ring-white/80 shadow-md"
           />
           <div>
-            <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FFB81C]">
+            <p className="font-mono text-[10.5px] font-bold uppercase tracking-widest text-[#FFB81C]">
               Bida ang Saya
             </p>
-            <h3 className="mt-0.5 text-2xl font-black tracking-tight sm:text-3xl">
+            <h3 className="mt-0.5 text-xl font-black tracking-tight sm:text-2xl">
               Where will you eat today?
             </h3>
           </div>
         </div>
       </div>
 
-      <div className="grid flex-1 grid-cols-2 gap-3 p-4 sm:gap-4 sm:p-6">
+      <div className="grid flex-1 grid-cols-2 gap-3 p-4 [@media(max-height:520px)]:p-2.5">
         <button
           type="button"
           onClick={() => onSelectDiningMode("dine-in")}
@@ -121,51 +121,26 @@ export function JabiliMenuView({
   onViewOrder: () => void;
 }) {
   const [query, setQuery] = useState("");
-  const needle = query.trim().toLowerCase();
-  const filteredItems = needle
-    ? items.filter(
-        (it) =>
-          it.name.toLowerCase().includes(needle) ||
-          it.shortName.toLowerCase().includes(needle),
-      )
-    : items;
+  const filteredItems = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return items;
+    return items.filter(
+      (it) =>
+        it.name.toLowerCase().includes(needle) ||
+        it.shortName.toLowerCase().includes(needle),
+    );
+  }, [items, query]);
+  const cartQtyById = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const e of cart) map.set(e.itemId, (map.get(e.itemId) ?? 0) + e.qty);
+    return map;
+  }, [cart]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
-        <nav
-          aria-label="Jabili menu categories"
-          className="flex shrink-0 gap-1.5 overflow-x-auto border-b border-border bg-subtle/40 p-2 sm:w-[138px] sm:flex-col sm:overflow-y-auto sm:border-r sm:border-b-0 sm:p-2"
-        >
-          {JABILI_CATEGORIES.map((cat) => {
-            const active = category === cat.id;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => onSelectCategory(cat.id)}
-                className={cn(
-                  "flex shrink-0 items-center gap-2 rounded-xl border p-1.5 text-left transition-[transform,background-color,border-color] duration-150 active:scale-[0.97] sm:w-full sm:flex-col sm:p-2 sm:text-center",
-                  active
-                    ? "border-[#E31837] bg-[#E31837]/10 text-[#E31837]"
-                    : "border-transparent bg-canvas text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle",
-                )}
-              >
-                <StoreProductImage
-                  src={cat.thumb}
-                  alt={cat.label}
-                  className="h-8 w-8 shrink-0 rounded-lg sm:h-12 sm:w-12"
-                />
-                <span className="text-[11px] font-bold leading-tight">
-                  {cat.label}
-                </span>
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-3.5">
-          <div className="relative mb-2.5">
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="shrink-0 space-y-2 border-b border-border bg-subtle/45 px-3 py-2">
+          <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
@@ -175,11 +150,42 @@ export function JabiliMenuView({
               className="h-8 w-full rounded-lg border border-border bg-canvas pr-3 pl-8 text-xs text-foreground placeholder:text-muted-foreground/75 focus:outline-none focus:ring-2 focus:ring-[#E31837]"
             />
           </div>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+          <nav
+            aria-label="Jabili menu categories"
+            className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
+          >
+            {JABILI_CATEGORIES.map((cat) => {
+              const active = category === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => onSelectCategory(cat.id)}
+                  className={cn(
+                    "flex shrink-0 items-center gap-1.5 rounded-full border py-1 pr-2.5 pl-1 text-left transition-[transform,background-color,border-color] duration-150 active:scale-[0.97]",
+                    active
+                      ? "border-[#E31837] bg-[#E31837]/12 text-[#E31837]"
+                      : "border-border bg-canvas text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle",
+                  )}
+                >
+                  <StoreProductImage
+                    src={cat.thumb}
+                    alt={cat.label}
+                    className="h-6 w-6 shrink-0 rounded-full"
+                  />
+                  <span className="text-[11px] font-bold leading-none">
+                    {cat.label}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto p-3">
+          <div className="grid grid-cols-2 gap-2.5 [@media(max-height:520px)]:grid-cols-3">
             {filteredItems.map((item) => {
-              const inBagQty = cart
-                .filter((e) => e.itemId === item.id)
-                .reduce((sum, e) => sum + e.qty, 0);
+              const inBagQty = cartQtyById.get(item.id) ?? 0;
               return (
                 <div
                   key={item.id}
@@ -188,7 +194,7 @@ export function JabiliMenuView({
                   <button
                     type="button"
                     onClick={() => onSelectItem(item)}
-                    className="relative aspect-[4/3] w-full overflow-hidden bg-white text-left sm:aspect-square"
+                    className="relative aspect-[4/3] w-full overflow-hidden bg-white text-left"
                   >
                     <StoreProductImage
                       src={item.image}

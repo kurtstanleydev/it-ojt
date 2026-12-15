@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckCircle2, UtensilsCrossed, X } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   JabiliPaymentView,
   JabiliReceiptView,
@@ -26,6 +26,7 @@ import {
   type StoreDiningMode,
   type StoreSessionState,
 } from "@/lib/world/store-experience";
+import type { WorldGraphicsQuality } from "@/lib/world/types";
 
 export type JabiliModalMode =
   | "jabili-kiosk"
@@ -47,6 +48,7 @@ interface WorldJabiliModalProps {
   mode: JabiliModalMode;
   session: StoreSessionState;
   isOrderReady: boolean;
+  graphicsQuality?: WorldGraphicsQuality;
   onSubmitOrder: (
     cart: readonly StoreCartEntry[],
     diningMode: StoreDiningMode,
@@ -64,6 +66,7 @@ export function WorldJabiliModal({
   mode,
   session,
   isOrderReady,
+  graphicsQuality = "balanced",
   onSubmitOrder,
   onClaimOrder,
   onPumpGravy,
@@ -81,6 +84,13 @@ export function WorldJabiliModal({
   const [cart, setCart] = useState<StoreCartEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
 
+  const items = useMemo(
+    () => (category === "all" ? getCatalogByShop("jabili") : getCatalogByShop("jabili", category)),
+    [category],
+  );
+  const cartTotal = useMemo(() => computeCartTotal(cart), [cart]);
+  const cartCount = useMemo(() => cart.reduce((acc, e) => acc + e.qty, 0), [cart]);
+
   if (mode === "jabili-gravy" || mode === "jabili-kitchen") {
     return (
       <JabiliSecondaryStations
@@ -95,13 +105,6 @@ export function WorldJabiliModal({
       />
     );
   }
-
-  const items =
-    category === "all"
-      ? getCatalogByShop("jabili")
-      : getCatalogByShop("jabili", category);
-  const cartTotal = computeCartTotal(cart);
-  const cartCount = cart.reduce((acc, e) => acc + e.qty, 0);
 
   function addEntryToCart(entry: StoreCartEntry) {
     setError(null);
@@ -152,6 +155,7 @@ export function WorldJabiliModal({
       icon={UtensilsCrossed}
       iconClassName="text-[#E31837]"
       walletBalance={session.walletBalance}
+      graphicsQuality={graphicsQuality}
       onClose={onClose}
       size="kiosk"
       hideHeader

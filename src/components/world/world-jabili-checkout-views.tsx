@@ -251,7 +251,7 @@ export function JabiliPaymentView({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2">
           {(
             [
               { id: "qr" as const, title: "E-Wallet / QRPh", sub: "GCash · Maya", icon: QrCode },
@@ -267,7 +267,7 @@ export function JabiliPaymentView({
                 aria-pressed={active}
                 onClick={() => setSelected(id)}
                 className={cn(
-                  "flex flex-row items-center gap-3 rounded-2xl border-2 p-3.5 text-left transition-[transform,border-color,background-color] duration-150 active:scale-[0.97] sm:flex-col sm:text-center",
+                  "flex flex-row items-center gap-3 rounded-2xl border-2 p-3 text-left transition-[transform,border-color,background-color] duration-150 active:scale-[0.97]",
                   active
                     ? "border-[#E31837] bg-[#E31837]/8"
                     : "border-border bg-canvas [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle",

@@ -238,25 +238,27 @@ export function buildBasketballBotRig(
       rightArm.rotation.set(-0.9, 0, 0.45 * snap);
       leftArm.rotation.set(-0.7, 0, -0.45 * snap);
     } else if (pose.botPhase === "dribble") {
-      const beat = reducedMotion ? 0.4 : Math.sin(nowSec * (8.2 + speed * 4.5));
-      const stride = reducedMotion ? 0 : Math.sin(nowSec * (9.2 + speed * 5.0)) * Math.min(1, speed);
-      body.position.set(0, -0.06 + Math.abs(stride) * 0.065, 0);
-      body.rotation.set(0.12 + speed * 0.2, 0, 0);
-      leftLeg.rotation.x = speed > 0.08 ? stride * 0.65 : -0.18;
-      rightLeg.rotation.x = speed > 0.08 ? -stride * 0.65 : 0.18;
+      const beat = reducedMotion ? 0.4 : Math.sin(nowSec * (8.4 + speed * 4.8));
+      const stride = reducedMotion ? 0 : Math.sin(nowSec * (9.5 + speed * 5.2)) * Math.min(1, speed);
+      const bank = Math.max(-0.24, Math.min(0.24, -pose.botVx * 0.055));
+      body.position.set(0, -0.06 + Math.abs(stride) * 0.072, 0);
+      body.rotation.set(0.13 + speed * 0.22, -pose.botDribbleHand * 0.12, bank);
+      leftLeg.rotation.x = speed > 0.08 ? stride * 0.7 : -0.18;
+      rightLeg.rotation.x = speed > 0.08 ? -stride * 0.7 : 0.18;
       const dArm = pose.botDribbleHand === 1 ? rightArm : leftArm;
       const gArm = pose.botDribbleHand === 1 ? leftArm : rightArm;
-      dArm.rotation.set(-0.88 + beat * 0.36, 0, -0.18 * pose.botDribbleHand);
-      gArm.rotation.set(-0.62, 0, 0.5 * pose.botDribbleHand);
+      dArm.rotation.set(-0.92 + beat * 0.42, 0, -0.18 * pose.botDribbleHand);
+      gArm.rotation.set(-0.68 - Math.abs(stride) * 0.14, 0, 0.56 * pose.botDribbleHand);
     } else {
-      // Active NBA defensive stance & lateral slide
-      const shuffle = reducedMotion ? 0 : Math.sin(nowSec * 14) * Math.min(1, speed * 0.9);
-      body.position.set(0, -0.09, 0);
-      body.rotation.set(0.18, 0, shuffle * 0.09);
-      leftLeg.rotation.x = shuffle * 0.48;
-      rightLeg.rotation.x = -shuffle * 0.48;
-      leftArm.rotation.set(-0.72, 0, 0.82);
-      rightArm.rotation.set(-0.72, 0, -0.82);
+      // Active NBA defensive stance, lateral slide & active hand-check waves
+      const shuffle = reducedMotion ? 0 : Math.sin(nowSec * 14) * Math.min(1, speed * 0.95 + 0.14);
+      const handWave = reducedMotion ? 0 : Math.sin(nowSec * 7.8) * 0.24;
+      body.position.set(0, -0.11 + Math.abs(shuffle) * 0.03, 0);
+      body.rotation.set(0.21, 0, shuffle * 0.11);
+      leftLeg.rotation.x = shuffle * 0.52;
+      rightLeg.rotation.x = -shuffle * 0.52;
+      leftArm.rotation.set(-0.92 + handWave, 0, 0.92);
+      rightArm.rotation.set(-0.7 - handWave, 0, -0.92);
     }
   }
 

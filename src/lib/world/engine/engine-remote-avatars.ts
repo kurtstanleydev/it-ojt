@@ -63,6 +63,13 @@ export function buildCurrentMovePayload(
     interiorX: ctx.activeInterior ? ctx.interiorPlayer.x : undefined,
     interiorZ: ctx.activeInterior ? ctx.interiorPlayer.z : undefined,
     interiorSeated: ctx.activeInterior ? Boolean(ctx.interiorPlayer.seatedStation) : false,
+    activeActivity: ctx.activeBoxingPose?.active
+      ? "boxing"
+      : ctx.activeWorkoutStation
+        ? "workout"
+        : ctx.activeBasketballPose?.active || ctx.activeFullCourtFrame?.active
+          ? "basketball"
+          : (ctx.state.selfActivity ?? null),
     vehicleKind,
     vehicleModel,
     vehicleLean,
@@ -135,10 +142,22 @@ export function stepRemoteAvatars(
   const activeShopId = ctx.activeInterior?.shopId ?? null;
   const activeRemoteBikeIds = ctx.activeRemoteBikeIdsScratch;
   activeRemoteBikeIds.clear();
+  const boxingBlueId = ctx.activeBoxingPose?.active ? ctx.activeBoxingPose.blue.id : null;
+  const boxingRedId = ctx.activeBoxingPose?.active ? ctx.activeBoxingPose.red.id : null;
+  const fullCourtPlayers = !activeShopId && ctx.activeFullCourtFrame?.active ? ctx.activeFullCourtFrame.players : null;
+  const shopPositions: Array<{ x: number; z: number }> = activeShopId
+    ? [{ x: playerWorldX, z: playerWorldZ }]
+    : [];
 
   for (const remote of ctx.remoteAvatarsRef.current.values()) {
     const sameRealm = (remote.activeShopId ?? null) === activeShopId;
-    if (!sameRealm) {
+    const inActiveBoxing =
+      activeShopId === "gym" &&
+      (remote.userId === boxingBlueId || remote.userId === boxingRedId);
+    const inActiveHoops = Boolean(
+      fullCourtPlayers && fullCourtPlayers.some((fp) => fp.id === remote.userId),
+    );
+    if (!sameRealm || inActiveBoxing || inActiveHoops) {
       const existingRig = ctx.avatarRigs.get(remote.userId);
       if (existingRig) existingRig.root.visible = false;
       continue;
@@ -177,6 +196,25 @@ export function stepRemoteAvatars(
       wx3d = remote.interiorX;
       wy3d = 0;
       wz3d = remote.interiorZ;
+      // Soft visual separation inside shops so standing teammates never overlap into one mesh
+      if (!remote.interiorSeated) {
+        for (let i = 0; i < shopPositions.length; i += 1) {
+          const other = shopPositions[i]!;
+          const sx = wx3d - other.x;
+          const sz = wz3d - other.z;
+          const sd = Math.hypot(sx, sz);
+          if (sd < 0.68) {
+            const push = 0.68 - sd;
+            if (sd > 0.001) {
+              wx3d += (sx / sd) * push;
+              wz3d += (sz / sd) * push;
+            } else {
+              wx3d += 0.68;
+            }
+          }
+        }
+      }
+      shopPositions.push({ x: wx3d, z: wz3d });
     } else {
       const predX = remote.targetX + remote.vx * predictSec;
       const predY = remote.targetY + remote.vy * predictSec;
@@ -246,6 +284,7 @@ export function stepRemoteAvatars(
           : null
         : remote.sittingSpot,
       activeEmote: remoteEmote,
+      activeActivity: remote.activeActivity ?? null,
       vehiclePose:
         !activeShopId && remote.vehicleKind
           ? {

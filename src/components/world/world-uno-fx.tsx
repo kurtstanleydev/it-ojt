@@ -3,8 +3,37 @@
 import type { CSSProperties } from "react";
 import { UNO_CARD_PALETTE, UnoCardBack } from "@/components/world/world-uno-card";
 import type { UnoCard, UnoColor, UnoMatchState, UnoPlayer } from "@/lib/world/games/uno-engine";
+import type { ComparableLobbyMeta } from "@/lib/world/games/multiplayer-sync";
 import type { WorldUiFxProfile } from "@/lib/world/graphics-profile";
 import { cn } from "@/lib/utils";
+
+const UNO_BOT_NAMES = ["Kuya Bot", "Ate Bot", "Intern Bot"] as const;
+
+export function pickNextUnoBotName(players: readonly UnoPlayer[]): string {
+  const taken = new Set(players.map((p) => p.name));
+  return UNO_BOT_NAMES.find((n) => !taken.has(n)) ?? `Bot ${players.length + 1}`;
+}
+
+export function hashUnoCardAngle(cardId: string, layerIdx: number): number {
+  let h = layerIdx * 17;
+  for (let i = 0; i < cardId.length; i += 1) h = (h * 31 + cardId.charCodeAt(i)) | 0;
+  const tilt = (Math.abs(h) % 21) - 10;
+  return tilt === 0 ? (layerIdx % 2 === 0 ? -5 : 5) : tilt;
+}
+
+export function formatUnoClock(totalSec: number): string {
+  return `${String(Math.floor(totalSec / 60)).padStart(2, "0")}:${String(totalSec % 60).padStart(2, "0")}`;
+}
+
+export function toUnoLobbyMeta(s: UnoMatchState): ComparableLobbyMeta {
+  return {
+    matchId: s.matchId,
+    hostId: s.hostId,
+    status: s.status,
+    seq: s.turnSeq,
+    humanCount: s.players.filter((p) => !p.isBot).length,
+  };
+}
 
 export type UnoSeatPos = "bottom" | "left" | "top" | "right";
 export type UnoSetupMode = "solo" | "online";

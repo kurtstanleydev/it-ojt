@@ -35,6 +35,7 @@ import {
   type NearbyInteractable,
 } from "@/lib/world/layout";
 import { WorldPathfinder } from "@/lib/world/pathfinding";
+import { computeShopSpawnOffset } from "@/lib/world/realtime-helpers";
 import { broadcastCurrentMove } from "@/lib/world/engine/engine-remote-avatars";
 import { playJumpBoing } from "@/lib/world/sfx";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
@@ -220,6 +221,7 @@ export function actOnInteriorStation(
       mountWorkoutHandProps(ctx, "gloves");
     }
     ctx.state.onStartGymMinigame?.(station.minigameId);
+    broadcastCurrentMove(ctx, true);
     return;
   }
   if (station.kind === "experience" && station.experienceAction) {
@@ -235,6 +237,7 @@ export function actOnInteriorStation(
       ctx.activeWorkoutStation = station;
     }
     ctx.state.onStoreStationAction?.(station.experienceAction, station.label);
+    broadcastCurrentMove(ctx, true);
     return;
   }
   if (
@@ -297,7 +300,11 @@ export async function enterShop(ctx: EngineContext, shopId: WorldShopZoneId) {
     0.36,
   );
 
-  ctx.interiorPlayer.x = built.bounds.spawnX;
+  const spawnSpread = computeShopSpawnOffset(ctx.currentUser.id);
+  ctx.interiorPlayer.x = Math.max(
+    built.bounds.minX + 1.1,
+    Math.min(built.bounds.maxX - 1.1, built.bounds.spawnX + spawnSpread),
+  );
   ctx.interiorPlayer.z = built.bounds.spawnZ;
   ctx.interiorPlayer.yaw = Math.PI;
   ctx.interiorPlayer.seatedStation = null;
@@ -326,6 +333,7 @@ export async function enterShop(ctx: EngineContext, shopId: WorldShopZoneId) {
   ctx.lastNearbyKey = "";
   ctx.state.onShopInteriorChange?.(built.meta);
   broadcastCurrentMove(ctx, true);
+  ctx.state.onRequestPeerSync?.();
 }
 
 export function exitShop(ctx: EngineContext) {
@@ -368,6 +376,7 @@ export function exitShop(ctx: EngineContext) {
   ctx.lastNearbyKey = "";
   ctx.state.onShopInteriorChange?.(null);
   broadcastCurrentMove(ctx, true);
+  ctx.state.onRequestPeerSync?.();
 }
 
 export function toggleSitAtMyDesk(ctx: EngineContext) {

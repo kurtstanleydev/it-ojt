@@ -297,4 +297,31 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
     jeepRig.headlightMat.dispose();
     jeepRig.taillightMat.dispose();
   });
+
+  it("keeps 3D Jabili & Seven Evelyn vertical kiosks at human-scale proportions", () => {
+    stubMinimalCanvasDocument();
+    const kit = createAvatarSharedKit(three);
+    const jab = buildJabiliInterior(three, kit, 4);
+    const sev = buildSevenEvelynInterior(three, kit, 4);
+    const box = new three.Box3();
+    const size = new three.Vector3();
+
+    // Verify Jabili kiosk proxy height is human-scale (<= 1.75m, not towering 1.9m+)
+    const jabKiosk = jab.interactables.find((o) => o.userData.interiorId === "jabili-kiosk-station");
+    expect(jabKiosk).toBeDefined();
+    box.setFromObject(jabKiosk!);
+    box.getSize(size);
+    expect(size.y).toBeLessThanOrEqual(1.75);
+
+    // Verify Seven Evelyn CLiQQ kiosk proxy height is sleek human-scale (<= 1.75m)
+    const cliqq = sev.interactables.find((o) => o.userData.interiorId === "sev-cliqq-station");
+    expect(cliqq).toBeDefined();
+    box.setFromObject(cliqq!);
+    box.getSize(size);
+    expect(size.y).toBeLessThanOrEqual(1.75);
+
+    jab.dispose();
+    sev.dispose();
+    kit.dispose();
+  });
 });

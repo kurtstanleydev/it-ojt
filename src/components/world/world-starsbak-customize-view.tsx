@@ -246,7 +246,7 @@ export function StarsbakCustomizeView({
               <p className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-muted-foreground">
                 Milk
               </p>
-              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-1.5">
                 {(["Whole", "Soy", "Oat", "Almond"] as const).map((m) => {
                   const active = milk === m;
                   const delta = STARSBAK_MILK_DELTA[m];
@@ -336,7 +336,7 @@ export function StarsbakCustomizeView({
               <p className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-muted-foreground">
                 Toppings &amp; Sweetness
               </p>
-              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-1.5">
                 {STARSBAK_TOPPINGS.map((t) => {
                   const active = toppings.includes(t.id);
                   return (

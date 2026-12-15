@@ -1,12 +1,14 @@
 import type { SpatialHitboxGrid } from "@/lib/world/hitboxes";
 import { OUTDOOR_WORLD_BOUNDS } from "@/lib/world/layout";
 
-export const MOTO_CAPSULE_HALF_LEN = 24;
-export const MOTO_CAPSULE_RADIUS = 17;
-export const JEEP_CAPSULE_HALF_LEN = 46;
-export const JEEP_CAPSULE_RADIUS = 32;
+// Calibrated 1:1 with 3D models at SCALE_3D = 0.025 (1m = 40px):
+// Motorcycles (~1.90m long x 0.65m wide) & BAYAN Jeepney (~4.35m long x 1.65m wide).
+export const MOTO_CAPSULE_HALF_LEN = 25;
+export const MOTO_CAPSULE_RADIUS = 13;
+export const JEEP_CAPSULE_HALF_LEN = 54;
+export const JEEP_CAPSULE_RADIUS = 33;
 
-const MOTO_STATIC_PROBES: readonly number[] = [-22, 22];
+const MOTO_STATIC_PROBES: readonly number[] = [-23, 23];
 
 export interface VehicleObstaclePose {
   readonly id: string;
@@ -38,10 +40,13 @@ export function pushCircleOutOfVehicleCapsule(
   halfLen: number,
   vRadius: number,
 ): boolean {
-  const sinY = Math.sin(vYaw);
-  const cosY = Math.cos(vYaw);
   const relX = pos.x - vx;
   const relY = pos.y - vy;
+  // Fast squared-distance broadphase early-out skips trig calls for distant vehicles.
+  const maxReach = halfLen + vRadius + r;
+  if (relX * relX + relY * relY >= maxReach * maxReach) return false;
+  const sinY = Math.sin(vYaw);
+  const cosY = Math.cos(vYaw);
   // Project onto forward axis (sinY, cosY) and clamp to [-halfLen, +halfLen]
   const proj = Math.max(-halfLen, Math.min(halfLen, relX * sinY + relY * cosY));
   const closestX = vx + sinY * proj;
@@ -164,17 +169,19 @@ export function resolveRidingMotorcycleCollisions(
   let hitVehicle = false;
   let hitKamote = false;
   const probe = { x: 0, y: 0 };
+  const staticOut = { x: 0, y: 0 };
 
   for (let s = 0; s < steps; s += 1) {
     cx += stepDx;
     cy += stepDy;
 
-    // 1. Resolve both Front & Rear wheel/body probes against static world hitboxes!
+    // 1. Resolve both Front & Rear wheel/body probes against static world hitboxes (zero GC)!
     for (let p = 0; p < MOTO_STATIC_PROBES.length; p += 1) {
       const off = MOTO_STATIC_PROBES[p]!;
       const ox = sinY * off;
       const oy = cosY * off;
-      const resolved = hitboxGrid.resolveCircleMove(
+      hitboxGrid.resolveCircleMoveInto(
+        staticOut,
         cx + ox,
         cy + oy,
         0,
@@ -183,8 +190,8 @@ export function resolveRidingMotorcycleCollisions(
         OUTDOOR_WORLD_BOUNDS,
         2,
       );
-      const corrX = resolved.x - (cx + ox);
-      const corrY = resolved.y - (cy + oy);
+      const corrX = staticOut.x - (cx + ox);
+      const corrY = staticOut.y - (cy + oy);
       if (Math.abs(corrX) > 0.02 || Math.abs(corrY) > 0.02) {
         cx += corrX;
         cy += corrY;

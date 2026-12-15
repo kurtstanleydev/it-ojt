@@ -3,9 +3,10 @@
 import { Play, RotateCcw, SlidersHorizontal, Trophy, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { applyFullCourtSync, createFullCourtMatch, packFullCourtSync, snapshotFullCourtFrame, stepFullCourtMatch } from "@/lib/world/basketball/fullcourt-sim";
+import { applyFullCourtSync, createFullCourtMatch, handoffFullCourtPlayerToBot, packFullCourtSync, snapshotFullCourtFrame, stepFullCourtClientVisuals, stepFullCourtMatch } from "@/lib/world/basketball/fullcourt-sim";
 import type { FullCourtFormat, FullCourtInput, FullCourtLiveFrame, FullCourtPackedSync, FullCourtRosterSpec, FullCourtTeam } from "@/lib/world/basketball/fullcourt-types";
 import type { BasketballShotLaunch } from "@/lib/world/basketball/kuroko-types";
+import { consumeFullCourtLatchedInputs, latchFullCourtInput, pickNextHumanHost, shouldAdoptRemoteLobby } from "@/lib/world/games/multiplayer-sync";
 import { getWorldUiFxProfile, type WorldUiFxProfile } from "@/lib/world/graphics-profile";
 import { playBasketballSfx } from "@/lib/world/sfx-basketball";
 import { cn } from "@/lib/utils";
@@ -202,12 +203,19 @@ export function WorldBasketballMultiplayer({
       if (kind === "fc_lobby" && data.lobby && typeof data.lobby === "object") {
         const inc = data.lobby as LobbyState;
         setLobby((prev) => {
-          if (prev.matchId === inc.matchId && inc.seq < prev.seq) return prev;
-          if (inc.status === "playing" && prev.status !== "playing") startOnlineSim(inc);
+          const adopt = shouldAdoptRemoteLobby(
+            { matchId: prev.matchId, hostId: prev.hostId, status: prev.status, seq: prev.seq, humanCount: prev.roster.filter((r) => !r.isBot).length },
+            { matchId: inc.matchId, hostId: inc.hostId, status: inc.status, seq: inc.seq, humanCount: inc.roster.filter((r) => !r.isBot).length },
+          );
+          if (!adopt) return prev;
+          if (inc.status === "playing" && (prev.status !== "playing" || prev.matchId !== inc.matchId)) startOnlineSim(inc);
           return inc;
         });
       } else if (kind === "fc_request_sync" && lobbyRef.current.hostId === currentUserId) {
         sendWorldEvent(HOOPS_TOPIC, { kind: "fc_lobby", lobby: lobbyRef.current });
+        if (lobbyRef.current.status === "playing") {
+          sendWorldEvent(HOOPS_TOPIC, { kind: "fc_sync", matchId: lobbyRef.current.matchId, sync: packFullCourtSync(simRef.current) });
+        }
       } else if (kind === "fc_join" && lobbyRef.current.hostId === currentUserId) {
         const cur = lobbyRef.current; if (cur.status !== "lobby") return;
         const uid = String(data.userId ?? ""); const name = String(data.name ?? "Hooper");
@@ -218,16 +226,59 @@ export function WorldBasketballMultiplayer({
           ? cur.roster.map((r) => (r.id === uid ? { ...r, team } : r))
           : [...cur.roster, { id: uid, name, team, isBot: false, jersey: 10 + cur.roster.length * 4 }];
         pushLobby({ ...cur, roster, seq: cur.seq + 1 });
+      } else if (kind === "fc_leave") {
+        const uid = String(data.userId ?? "");
+        const cur = lobbyRef.current;
+        if (!uid || (data.matchId && data.matchId !== cur.matchId)) return;
+        if (cur.hostId === currentUserId) {
+          delete remoteInputsRef.current[uid];
+          if (cur.status === "lobby") {
+            const roster = cur.roster.filter((r) => r.id !== uid);
+            if (roster.length !== cur.roster.length) pushLobby({ ...cur, roster, seq: cur.seq + 1 });
+          } else {
+            handoffFullCourtPlayerToBot(simRef.current, uid);
+          }
+        } else if (uid === cur.hostId) {
+          const nextHost = pickNextHumanHost(cur.roster, uid);
+          if (nextHost === currentUserId) {
+            const nextRoster = cur.roster.filter((r) => r.id !== uid);
+            handoffFullCourtPlayerToBot(simRef.current, uid);
+            pushLobby({ ...cur, hostId: currentUserId, roster: nextRoster, seq: cur.seq + 1 });
+          }
+        }
       } else if (kind === "fc_input" && lobbyRef.current.hostId === currentUserId) {
         const uid = String(data.userId ?? "");
-        if (uid && data.input && typeof data.input === "object") remoteInputsRef.current[uid] = data.input as FullCourtInput;
+        if (data.matchId && data.matchId !== lobbyRef.current.matchId) return;
+        if (uid && data.input && typeof data.input === "object") {
+          remoteInputsRef.current[uid] = latchFullCourtInput(remoteInputsRef.current[uid], data.input as FullCourtInput);
+        }
       } else if (kind === "fc_sync" && lobbyRef.current.hostId !== currentUserId && data.sync && typeof data.sync === "object") {
-        applyFullCourtSync(simRef.current, data.sync as FullCourtPackedSync, currentUserId);
-        const snap = snapshotFullCourtFrame(simRef.current); setFrame(snap); frameCbRef.current?.(snap);
+        if (data.matchId && data.matchId !== lobbyRef.current.matchId) return;
+        const prevSim = simRef.current;
+        const prevScore = prevSim.blueScore + prevSim.redScore;
+        const prevCalloutSeq = prevSim.callout?.seq ?? 0;
+        const prevRim = prevSim.northRimSeq + prevSim.southRimSeq;
+        const prevFinished = prevSim.finished;
+        applyFullCourtSync(prevSim, data.sync as FullCourtPackedSync, currentUserId);
+        const nextScore = prevSim.blueScore + prevSim.redScore;
+        if (prevSim.finished && !prevFinished) playBasketballSfx("buzzer");
+        else if (nextScore > prevScore) playBasketballSfx(prevSim.callout?.text.includes("DUNK") ? "dunk" : "swish");
+        else if (prevSim.northRimSeq + prevSim.southRimSeq > prevRim) playBasketballSfx("clank");
+        if (prevSim.callout && prevSim.callout.seq !== prevCalloutSeq) {
+          calloutCbRef.current(prevSim.callout.text);
+          if (prevSim.callout.text.includes("BLOCK")) playBasketballSfx("block");
+          else if (prevSim.callout.text.includes("STEAL")) playBasketballSfx("steal");
+          else if (prevSim.callout.text.includes("ANKLE")) playBasketballSfx("ankle-break");
+          else if (prevSim.callout.text.includes("QUARTER") || prevSim.callout.text.includes("CLOCK")) playBasketballSfx("whistle");
+        }
+        const snap = snapshotFullCourtFrame(prevSim); setFrame(snap); frameCbRef.current?.(snap);
       }
     });
     sendWorldEvent(HOOPS_TOPIC, { kind: "fc_request_sync" });
-    return unsub;
+    return () => {
+      unsub();
+      sendWorldEvent(HOOPS_TOPIC, { kind: "fc_leave", matchId: lobbyRef.current.matchId, userId: currentUserId });
+    };
   }, [currentUserId, pushLobby, sendWorldEvent, startOnlineSim, subscribeWorldEvent]);
 
   useEffect(() => {
@@ -238,13 +289,19 @@ export function WorldBasketballMultiplayer({
       const localInp = readLocalInput(); syncAcc += dt; uiAcc += dt;
       if (lobbyRef.current.hostId === currentUserId) {
         const res = stepFullCourtMatch(simRef.current, dt, { ...remoteInputsRef.current, [currentUserId]: localInp });
+        consumeFullCourtLatchedInputs(remoteInputsRef.current);
         if (res.sfx) playBasketballSfx(res.sfx);
         if (simRef.current.callout) calloutCbRef.current(simRef.current.callout.text);
         const snap = snapshotFullCourtFrame(simRef.current); frameCbRef.current?.(snap);
         if (uiAcc >= 0.032) { uiAcc = 0; setFrame(snap); }
-        if (syncAcc >= 0.066) { syncAcc = 0; sendWorldEvent(HOOPS_TOPIC, { kind: "fc_sync", sync: packFullCourtSync(simRef.current) }); }
-      } else if (syncAcc >= 0.066 || localInp.passPressed || localInp.blockPressed || localInp.stealPressed) {
-        syncAcc = 0; sendWorldEvent(HOOPS_TOPIC, { kind: "fc_input", userId: currentUserId, input: localInp });
+        if (syncAcc >= 0.055) { syncAcc = 0; sendWorldEvent(HOOPS_TOPIC, { kind: "fc_sync", matchId: lobbyRef.current.matchId, sync: packFullCourtSync(simRef.current) }); }
+      } else {
+        stepFullCourtClientVisuals(simRef.current, dt);
+        const snap = snapshotFullCourtFrame(simRef.current); frameCbRef.current?.(snap);
+        if (uiAcc >= 0.04) { uiAcc = 0; setFrame(snap); }
+        if (syncAcc >= 0.05 || localInp.passPressed || localInp.blockPressed || localInp.stealPressed) {
+          syncAcc = 0; sendWorldEvent(HOOPS_TOPIC, { kind: "fc_input", matchId: lobbyRef.current.matchId, userId: currentUserId, input: localInp });
+        }
       }
       raf = window.requestAnimationFrame(tick);
     }

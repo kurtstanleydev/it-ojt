@@ -1,3 +1,5 @@
+import { pickNextHumanHost } from "@/lib/world/games/multiplayer-sync";
+
 export type UnoColor = "red" | "yellow" | "green" | "blue";
 export type UnoCardColor = UnoColor | "wild";
 export type UnoValue =
@@ -122,6 +124,7 @@ export function addUnoSeat(
     ...state,
     players: [...state.players, { ...seat, hand: [], saidUno: false }],
     lastAction: `${seat.name} joined the UNO table`,
+    turnSeq: state.turnSeq + 1,
   };
 }
 
@@ -129,12 +132,39 @@ export function removeUnoSeat(state: UnoMatchState, playerId: string): UnoMatchS
   if (state.status !== "lobby") return state;
   const remaining = state.players.filter((p) => p.id !== playerId);
   if (remaining.length === 0) return state;
+  const nextHost = remaining.some((p) => p.id === state.hostId)
+    ? state.hostId
+    : (pickNextHumanHost(remaining, "") ?? remaining[0]!.id);
   return {
     ...state,
-    hostId: remaining.some((p) => p.id === state.hostId)
-      ? state.hostId
-      : remaining[0]!.id,
+    hostId: nextHost,
     players: remaining,
+    turnSeq: state.turnSeq + 1,
+  };
+}
+
+/**
+ * Gracefully handles a human player closing or disconnecting from an online UNO table:
+ * removes them in lobby or hands their seat to an AI bot mid-match and migrates hostId.
+ */
+export function leaveUnoPlayer(state: UnoMatchState, playerId: string): UnoMatchState {
+  if (state.status === "lobby") return removeUnoSeat(state, playerId);
+  const idx = state.players.findIndex((p) => p.id === playerId && !p.isBot);
+  if (idx < 0) return state;
+  const leaving = state.players[idx]!;
+  const nextPlayers = state.players.map((p, i) =>
+    i === idx ? { ...p, isBot: true, name: `${p.name} (Bot)` } : p,
+  );
+  const nextHost =
+    state.hostId === playerId
+      ? (pickNextHumanHost(nextPlayers, playerId) ?? state.hostId)
+      : state.hostId;
+  return {
+    ...state,
+    hostId: nextHost,
+    players: nextPlayers,
+    lastAction: `${leaving.name} left — Bot took over`,
+    turnSeq: state.turnSeq + 1,
   };
 }
 

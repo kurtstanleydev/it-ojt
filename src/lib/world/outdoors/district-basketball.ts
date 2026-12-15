@@ -342,6 +342,9 @@ export function buildBasketballDistrict(
       const bx = courtX + b.x; const by = Math.max(0.155, b.y); const bz = courtZ + b.z;
       ballMat.opacity = 1;
       basketball.position.set(bx, by, bz);
+      // Tactile dribble & floor bounce squash-and-stretch
+      const bounceSq = !reducedMotion && by < 0.23 && (b.kind === "held" || b.kind === "loose") ? (0.23 - by) / 0.075 : 0;
+      basketball.scale.set(1 + bounceSq * 0.16, 1 - bounceSq * 0.22, 1 + bounceSq * 0.16);
       if (b.kind === "shot") {
         const hi = b.shotPerfect || b.shotKind === "dunk" || b.shotKind === "three";
         const hex = b.shotKind === "dunk" ? "#FACC15" : b.shotPerfect ? "#38BDF8" : "#F59E0B";
@@ -391,6 +394,7 @@ export function buildBasketballDistrict(
           by = 1.22 + (rimWorldY - 1.22) * t + Math.sin(t * Math.PI) * (shotKind === "emperor" ? 1.55 : 1.98);
         }
         ballMat.opacity = shotKind === "phantom" && !shotBlocked ? 1 - Math.sin(t * Math.PI) * 0.86 : 1;
+        basketball.scale.set(1, 1, 1);
         basketball.position.set(bx, by, bz);
         basketball.rotation.x -= dt * (shotKind === "formless" ? 19 : 13);
         basketball.rotation.z += dt * (shotKind === "formless" ? 12 : 0);
@@ -441,13 +445,19 @@ export function buildBasketballDistrict(
           const sp = botOwns ? Math.min(1.2, Math.hypot(activePose.botVx, activePose.botVz) / 3.4) : activePose.speedRatio;
           const bounce = reducedMotion ? 0.45 : Math.abs(Math.sin(nowSec * (((botOwns ? activePose.botInZone : activePose.inZone) ? 11.8 : 8.2) + sp * 5)));
           const lead = 0.22 + sp * 0.16;
-          basketball.position.set(ownerX + rightX * (0.34 * hand) + fwdX * lead, 0.155 + bounce * 0.64, ownerZ + rightZ * (0.34 * hand) + fwdZ * lead);
+          const byDrib = 0.155 + bounce * 0.64;
+          const sq = !reducedMotion && bounce < 0.14 ? (0.14 - bounce) / 0.14 : 0;
+          basketball.scale.set(1 + sq * 0.16, 1 - sq * 0.22, 1 + sq * 0.16);
+          basketball.position.set(ownerX + rightX * (0.34 * hand) + fwdX * lead, byDrib, ownerZ + rightZ * (0.34 * hand) + fwdZ * lead);
           basketball.rotation.x += dt * (4 + sp * 9);
         }
       }
     } else if (!reducedMotion) {
       ballMat.opacity = 1; ballMat.emissiveIntensity = 0;
-      basketball.position.set(ballHomeX, 0.155 + Math.abs(Math.sin(nowSec * 2.4)) * 0.06, ballHomeZ);
+      const idleY = 0.155 + Math.abs(Math.sin(nowSec * 2.4)) * 0.06;
+      const sq = idleY < 0.18 ? (0.18 - idleY) / 0.025 : 0;
+      basketball.scale.set(1 + sq * 0.08, 1 - sq * 0.12, 1 + sq * 0.08);
+      basketball.position.set(ballHomeX, idleY, ballHomeZ);
     }
     fx.updateFx(nowSec, dt, fxReduced, activePose, courtX, courtZ);
   }

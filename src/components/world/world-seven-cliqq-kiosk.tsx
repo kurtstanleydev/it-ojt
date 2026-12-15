@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, Home, Search, X } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   CLIQQ_FEATURED_PICKS,
   CLIQQ_SERVICES,
@@ -62,13 +62,26 @@ export function WorldSevenCliqqKiosk({
   } | null>(null);
   const [printedMeta, setPrintedMeta] = useState<PrintedSlipMeta | null>(null);
 
-  const providers = PROVIDERS_BY_SERVICE[service].filter((p) =>
-    p.name.toLowerCase().includes(search.trim().toLowerCase()),
+  const providers = useMemo(
+    () =>
+      PROVIDERS_BY_SERVICE[service].filter((p) =>
+        p.name.toLowerCase().includes(search.trim().toLowerCase()),
+      ),
+    [service, search],
   );
   const latestSlip = session.cliqqSlips[session.cliqqSlips.length - 1] ?? null;
-  const featuredItems = CLIQQ_FEATURED_PICKS.map((id) =>
-    getStoreCatalogItem(id),
-  ).filter((it): it is StoreCatalogItem => it !== null);
+  const featuredItems = useMemo(
+    () =>
+      CLIQQ_FEATURED_PICKS.map((id) => getStoreCatalogItem(id)).filter(
+        (it): it is StoreCatalogItem => it !== null,
+      ),
+    [],
+  );
+  const basketQtyById = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const b of session.basket) map.set(b.itemId, (map.get(b.itemId) ?? 0) + b.qty);
+    return map;
+  }, [session.basket]);
 
   function pressKeypad(key: string) {
     if (key === "CLR") {
@@ -200,15 +213,15 @@ export function WorldSevenCliqqKiosk({
               >
                 {s.num}
               </span>
-              <span className="hidden sm:inline">{s.label}</span>
+              <span className="truncate text-[9px]">{s.label}</span>
             </button>
           );
         })}
       </div>
 
       {step === "home" ? (
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3.5">
+          <div className="grid grid-cols-2 gap-2.5 [@media(max-height:520px)]:grid-cols-4">
             {CLIQQ_SERVICES.map(({ service: svc, title, sub, color, icon: Icon }) => (
               <button
                 key={svc}
@@ -250,11 +263,9 @@ export function WorldSevenCliqqKiosk({
                 Tap to add to basket
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 [@media(max-height:520px)]:grid-cols-4">
               {featuredItems.map((item) => {
-                const qty = session.basket
-                  .filter((b) => b.itemId === item.id)
-                  .reduce((sum, b) => sum + b.qty, 0);
+                const qty = basketQtyById.get(item.id) ?? 0;
                 return (
                   <button
                     key={item.id}
@@ -311,7 +322,7 @@ export function WorldSevenCliqqKiosk({
             </div>
           </div>
 
-          <div className="grid min-h-0 flex-1 grid-cols-1 gap-2.5 overflow-y-auto p-4 sm:grid-cols-2">
+          <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-y-auto p-3.5 [@media(max-height:520px)]:grid-cols-2">
             {providers.map((p) => (
               <button
                 key={p.id}

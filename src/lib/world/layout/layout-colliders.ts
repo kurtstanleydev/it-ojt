@@ -20,6 +20,7 @@ import {
   CAMPFIRE_POS,
   CAMPFIRE_SEAT,
   DRIFT_ARENA_POS,
+  EXPRESS_LANES,
   JEEPNEY_TERMINAL_POS,
   OFFICE_BOTTOM,
   OFFICE_LEFT,
@@ -147,16 +148,18 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     ...TRAFFIC_SIGN_SPECS.map((s) => circleHitbox(s.x, s.y, 6)),
     ...POSTE_COORDS.map((p) => circleHitbox(p.x, p.y, 7)),
     // West-Center Block: Bayan Commuter Waiting Shed & Dispatch Island Board
-    aabbFromCenter(JEEPNEY_TERMINAL_POS.x, 1440, 120, 46),
+    aabbFromCenter(JEEPNEY_TERMINAL_POS.x, 1440, 118, 46),
     aabbFromCenter(JEEPNEY_TERMINAL_POS.x, 1660, 124, 54),
-    // East-Center Block: Full-Court 2-Hoop Basketball Arena (North/South Hoops, 4 Floodlights & West Bleacher)
-    aabbFromCenter(BASKETBALL_HOOP_POS.x, BASKETBALL_HOOP_POS.y, 24, 18),
-    aabbFromCenter(BASKETBALL_COURT_POS.x, BASKETBALL_COURT_POS.y + 278, 24, 18),
-    circleHitbox(BASKETBALL_COURT_POS.x - 162, BASKETBALL_COURT_POS.y - 174, 8),
-    circleHitbox(BASKETBALL_COURT_POS.x + 162, BASKETBALL_COURT_POS.y - 174, 8),
-    circleHitbox(BASKETBALL_COURT_POS.x - 162, BASKETBALL_COURT_POS.y + 286, 8),
-    circleHitbox(BASKETBALL_COURT_POS.x + 162, BASKETBALL_COURT_POS.y + 286, 8),
-    aabbFromCenter(BASKETBALL_COURT_POS.x - 182, BASKETBALL_COURT_POS.y + 56, 26, 128),
+    // East-Center Block: Full-Court 2-Hoop Basketball Arena (exact 1:1 Plinths, 4 Floodlights, Bleacher, Cooler & Ball Rack)
+    aabbFromCenter(BASKETBALL_HOOP_POS.x, BASKETBALL_HOOP_POS.y - 14, 30, 42),
+    aabbFromCenter(BASKETBALL_COURT_POS.x, BASKETBALL_COURT_POS.y + 292, 30, 42),
+    circleHitbox(BASKETBALL_COURT_POS.x - 165, BASKETBALL_COURT_POS.y - 178, 8),
+    circleHitbox(BASKETBALL_COURT_POS.x + 165, BASKETBALL_COURT_POS.y - 178, 8),
+    circleHitbox(BASKETBALL_COURT_POS.x - 165, BASKETBALL_COURT_POS.y + 290, 8),
+    circleHitbox(BASKETBALL_COURT_POS.x + 165, BASKETBALL_COURT_POS.y + 290, 8),
+    aabbFromCenter(BASKETBALL_COURT_POS.x - 185, BASKETBALL_COURT_POS.y + 56, 28, 138),
+    circleHitbox(BASKETBALL_COURT_POS.x - 188, BASKETBALL_COURT_POS.y - 30, 9),
+    aabbFromCenter(BASKETBALL_COURT_POS.x - 188, BASKETBALL_COURT_POS.y + 146, 14, 36),
     // NW Staff Parking (Parked Compact Sedan, Municipal Power Transformer, Wheel Stop, Hedges), NE Guardhouse & Rear Studio AC Units
     aabbFromRect(702, 533, 76, 94),
     aabbFromRect(715, 452, 50, 28),
@@ -220,8 +223,12 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     aabbFromCenter(sb.x - Math.round(146 * bSc.x), sb.y + Math.round(22 * bSc.z), Math.round(22 * bSc.x), Math.round(54 * bSc.z)),
     circleHitbox(sb.x - Math.round(136 * bSc.x), sb.y + Math.round(72 * bSc.z), Math.round(18 * bSc.x)),
     circleHitbox(sb.x + Math.round(136 * bSc.x), sb.y + Math.round(72 * bSc.z), Math.round(18 * bSc.x)),
-    // Outer Coastal Expressway Solar Lamps (22 poles)
+    // Outer Coastal Expressway Solar Lamps (22 poles) & 4 Perimeter Steel W-Beam Guardrails
     ...OUTER_LAMP_COORDS.map((p) => circleHitbox(p.x, p.y, 8)),
+    aabbFromCenter(1600, EXPRESS_LANES.northTop - 28, 7520, 10),
+    aabbFromCenter(1600, EXPRESS_LANES.southBottom + 28, 7520, 10),
+    aabbFromCenter(EXPRESS_LANES.westLeft - 28, 1390, 10, 4960),
+    aabbFromCenter(EXPRESS_LANES.eastRight + 28, 1390, 10, 4960),
     // North Petro-OJT 24/7 Gas & Pit Stop Station (convenience kiosk, 2 fuel pump islands, 4 canopy columns, price totem)
     aabbFromCenter(PETRO_STATION_POS.x, PETRO_STATION_POS.y + 115, 220, 88),
     aabbFromCenter(PETRO_STATION_POS.x - 105, PETRO_STATION_POS.y - 45, 72, 26),
