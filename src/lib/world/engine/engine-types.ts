@@ -220,6 +220,7 @@ export interface EngineContext {
   readonly remoteAvatarsRef: RefObject<Map<string, WorldAvatarState>>;
   readonly reducedMotion: boolean;
   readonly isCompactDevice: boolean;
+  readonly bootedPotato: boolean;
   readonly maxAniso: number;
   readonly defaultDist: number;
   readonly arrivalStartMs: number;
@@ -363,6 +364,7 @@ export interface EngineContext {
 
   isViewportVisible: boolean;
   rafId: number;
+  pendingQualityRafId: number;
   prevMs: number;
   lastClockSyncMs: number;
   frameCounter: number;

@@ -68,14 +68,14 @@ export function WorldMobileControls({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        className="absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-20 flex h-[68px] w-[68px] touch-none items-center justify-center rounded-full border border-border/90 bg-surface/82 shadow-[var(--shadow-popover)] sm:h-[74px] sm:w-[74px] [@media(hover:hover)_and_(pointer:fine)]:hidden"
+        className="absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-20 flex h-[68px] w-[68px] touch-none items-center justify-center rounded-full border border-border/90 bg-surface/82 shadow-[var(--shadow-popover)] sm:h-[74px] sm:w-[74px] [@media(max-height:540px)]:bottom-[max(0.5rem,env(safe-area-inset-bottom))] [@media(max-height:540px)]:h-[60px] [@media(max-height:540px)]:w-[60px] [@media(hover:hover)_and_(pointer:fine)]:hidden"
       >
         <span
           aria-hidden="true"
           style={{
             transform: `translate3d(${knob.x.toFixed(1)}px, ${knob.y.toFixed(1)}px, 0)`,
           }}
-          className="h-7 w-7 rounded-full border border-primary/40 bg-primary/85 shadow-sm sm:h-8 sm:w-8"
+          className="h-7 w-7 rounded-full border border-primary/40 bg-primary/85 shadow-sm sm:h-8 sm:w-8 [@media(max-height:540px)]:h-6 [@media(max-height:540px)]:w-6"
         />
       </div>
 
@@ -87,7 +87,7 @@ export function WorldMobileControls({
           onJump();
         }}
         aria-label="Jump"
-        className="absolute right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex h-11 w-11 touch-none items-center justify-center rounded-full border border-border/90 bg-surface/95 text-primary shadow-[var(--shadow-popover)] active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hidden"
+        className="absolute right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex h-11 w-11 touch-none items-center justify-center rounded-full border border-border/90 bg-surface/95 text-primary shadow-[var(--shadow-popover)] active:scale-95 [@media(max-height:540px)]:bottom-[max(0.5rem,env(safe-area-inset-bottom))] [@media(max-height:540px)]:h-10 [@media(max-height:540px)]:w-10 [@media(hover:hover)_and_(pointer:fine)]:hidden"
       >
         <ArrowUp className="h-4.5 w-4.5" aria-hidden="true" />
       </button>

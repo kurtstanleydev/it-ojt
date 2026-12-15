@@ -68,16 +68,14 @@ export function startThreeOfficeEngine(
   // Static shadow baking: buildings/trees/desks cast crisp soft shadows with 0% per-frame shadow pass!
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
-  renderer.toneMapping = initPotato
-    ? three.NoToneMapping
-    : three.ACESFilmicToneMapping;
+  renderer.toneMapping = three.ACESFilmicToneMapping;
   renderer.domElement.className = "block h-full w-full touch-none";
   container.appendChild(renderer.domElement);
 
   const maxAniso = initPotato
     ? 1
     : Math.min(
-        isCompactDevice ? 4 : 8,
+        isCompactDevice ? 2 : 4,
         renderer.capabilities.getMaxAnisotropy(),
       );
 

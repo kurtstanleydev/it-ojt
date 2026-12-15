@@ -6,6 +6,7 @@ import {
 } from "@/lib/world/outdoors/district-shared";
 import type { SkyPalette } from "@/lib/world/sky";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
+import { createConcretePaverPadTexture } from "@/lib/world/three-textures";
 import { makeFrontSignBox } from "@/lib/world/three-utils";
 import { isLowQuality } from "@/lib/world/graphics-profile";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
@@ -51,9 +52,14 @@ export function buildCampusAndWaterfrontDistrict(
     jeepGoldMat,
   } = mats;
 
-  // 1. NW STAFF PARKING BAY (700..900, 490..690): Concrete Apron, Parked Silver Sedan & Utility Box
-  const parkApron = new three.Mesh(new three.BoxGeometry(5.2, 0.028, 4.9), concreteMat);
-  parkApron.position.set(to3dX(800), 0.014, to3dZ(595));
+  // 1. NW STAFF PARKING BAY (700..900, 490..690): Textured Concrete Apron, Parked Sedan & Utility Box
+  const parkApronTex = createConcretePaverPadTexture(three, anisotropy);
+  parkApronTex.repeat.set(2, 2);
+  const parkApron = new three.Mesh(
+    new three.BoxGeometry(5.2, 0.03, 4.9),
+    new three.MeshStandardMaterial({ map: parkApronTex, roughness: 0.88, metalness: 0.04 }),
+  );
+  parkApron.position.set(to3dX(800), 0.015, to3dZ(595));
   parkApron.receiveShadow = true;
   parkApron.userData.isFloor = true;
   parent.add(parkApron);
@@ -160,11 +166,21 @@ export function buildCampusAndWaterfrontDistrict(
   guard.add(barrierPivot);
   parent.add(guard);
 
-  // 3. SOUTH SEASIDE WATERFRONT BOARDWALKS (south of South Ring Highway: y: 1954..2076!)
-  for (const [bx1, bx2] of [
+  // 3. SOUTH SEASIDE WATERFRONT BOARDWALKS (instanced posts & rails -> saves 24 draw calls!)
+  const bwSpans: ReadonlyArray<[number, number]> = [
     [240, 1440],
     [1760, 2960],
-  ] as const) {
+  ];
+  const postCount = 10;
+  const railBarInst = new three.InstancedMesh(new three.BoxGeometry(1, 0.06, 0.075), whiteMat, bwSpans.length * 2);
+  const railPostInst = new three.InstancedMesh(
+    new three.BoxGeometry(0.09, 0.78, 0.09),
+    whiteMat,
+    bwSpans.length * (postCount + 1),
+  );
+  let barIdx = 0;
+  let postIdx = 0;
+  for (const [bx1, bx2] of bwSpans) {
     const bw = (bx2 - bx1) * 0.025;
     const bcx = to3dX((bx1 + bx2) * 0.5);
     const deck = new three.Mesh(new three.BoxGeometry(bw, 0.045, 2.45), deckWoodMat);
@@ -173,21 +189,26 @@ export function buildCampusAndWaterfrontDistrict(
     deck.userData.isFloor = true;
     parent.add(deck);
 
-    // Continuous white nautical balustrade railing along southern cliff edge (y = 2076)
-    const railTop = new three.Mesh(new three.BoxGeometry(bw, 0.07, 0.08), whiteMat);
-    railTop.position.set(bcx, 0.74, to3dZ(2076));
-    parent.add(railTop);
-    const railMid = new three.Mesh(new three.BoxGeometry(bw, 0.05, 0.06), whiteMat);
-    railMid.position.set(bcx, 0.42, to3dZ(2076));
-    parent.add(railMid);
-    const postCount = 10;
+    for (const ry of [0.74, 0.42]) {
+      dummy.position.set(bcx, ry, to3dZ(2076));
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(bw, 1, 1);
+      dummy.updateMatrix();
+      railBarInst.setMatrixAt(barIdx++, dummy.matrix);
+    }
     for (let i = 0; i <= postCount; i += 1) {
-      const px = to3dX(bx1 + ((bx2 - bx1) * i) / postCount);
-      const rPost = new three.Mesh(new three.BoxGeometry(0.09, 0.78, 0.09), whiteMat);
-      rPost.position.set(px, 0.39, to3dZ(2076));
-      parent.add(rPost);
+      dummy.position.set(to3dX(bx1 + ((bx2 - bx1) * i) / postCount), 0.39, to3dZ(2076));
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      railPostInst.setMatrixAt(postIdx++, dummy.matrix);
     }
   }
+  railBarInst.instanceMatrix.needsUpdate = true;
+  railPostInst.instanceMatrix.needsUpdate = true;
+  railBarInst.frustumCulled = false;
+  railPostInst.frustumCulled = false;
+  parent.add(railBarInst, railPostInst);
 
   // 4 Seaside Viewing Benches facing South toward the bay
   for (const bx of [500, 1100, 2100, 2700]) {

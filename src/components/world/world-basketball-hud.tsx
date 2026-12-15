@@ -264,7 +264,7 @@ export function WorldBasketballHud({
     const spec = KUROKO_STYLES[kDisplay.styleId];
     return (
       <>
-        <div className="pointer-events-none absolute top-2.5 left-3 z-40">
+        <div className="pointer-events-none absolute top-2.5 left-[max(0.75rem,env(safe-area-inset-left))] z-40 [@media(max-height:520px)]:top-1.5">
           <button type="button" onClick={() => setHudMode("setup")}
             className={cn("pointer-events-auto inline-flex items-center gap-1 rounded-full border border-white/20 bg-[#0A0F1C]/92 px-3 py-1 font-mono text-[10px] font-bold text-sky-300 hover:bg-[#131C30]", uiFx.cardShadows && "shadow-lg")}>
             <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
@@ -279,7 +279,7 @@ export function WorldBasketballHud({
         />
         {!kResult ? <BasketballShotMeter display={kDisplay} accentHex={spec.accentHex} uiFx={uiFx} /> : null}
         {!kResult ? (
-          <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-30 hidden items-end justify-between md:flex">
+          <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-30 hidden items-end justify-between [@media(hover:hover)_and_(pointer:fine)]:flex">
             <BasketballStyleDock display={kDisplay} accentHex={spec.accentHex} uiFx={uiFx} onSelectStyle={handleKStyle}
               onEnterZone={() => { applyKOutcome(activateBasketballZone(kSimRef.current)); setKDisplay(snapshotBasketballDisplay(kSimRef.current)); }} />
           </div>
@@ -308,9 +308,9 @@ export function WorldBasketballHud({
 
   return (
     <>
-      <div className="pointer-events-none absolute top-2.5 right-2.5 left-2.5 z-40 flex justify-center">
-        <div className={cn("pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-lg border border-white/20 bg-[#0A0F1C]/95 px-2.5 py-1.5 text-white", uiFx.backdropBlur && "bg-gradient-to-b from-[#131B2E]/95 to-[#080C16]/95 backdrop-blur-md", uiFx.cardShadows && "shadow-2xl")}>
-          <span className="rounded bg-gradient-to-r from-red-600 to-amber-500 px-2 py-0.5 font-mono text-[10px] font-black italic">OJT HOOPS</span>
+      <div className="pointer-events-none absolute top-2.5 right-2.5 left-2.5 z-40 flex justify-center [@media(max-height:520px)]:top-1.5">
+        <div className={cn("pointer-events-auto flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto rounded-lg border border-white/20 bg-[#0A0F1C]/95 px-2.5 py-1.5 text-white [scrollbar-width:none] [@media(max-height:520px)]:px-2 [@media(max-height:520px)]:py-1", uiFx.backdropBlur && "bg-gradient-to-b from-[#131B2E]/95 to-[#080C16]/95 backdrop-blur-md", uiFx.cardShadows && "shadow-2xl")}>
+          <span className="hidden shrink-0 rounded bg-gradient-to-r from-red-600 to-amber-500 px-2 py-0.5 font-mono text-[10px] font-black italic sm:inline-flex">OJT HOOPS</span>
           <div className="flex items-center overflow-hidden rounded border border-white/15 font-mono text-xs font-black tabular-nums">
             <span className="bg-[#1D4ED8] px-2 py-0.5 text-white">BLU {fcFrame.blueScore}</span>
             <span className="bg-[#B91C1C] px-2 py-0.5 text-amber-100">RED {fcFrame.redScore}</span>

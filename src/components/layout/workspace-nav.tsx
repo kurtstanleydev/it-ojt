@@ -173,7 +173,7 @@ export function WorkspaceNav({
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas text-foreground print:block print:h-auto print:min-h-0 print:overflow-visible print:bg-white md:h-dvh md:flex-row md:overflow-hidden">
+    <div className="flex min-h-dvh flex-col bg-canvas text-foreground print:block print:h-auto print:min-h-0 print:overflow-visible print:bg-white md:h-dvh md:flex-row md:overflow-hidden [@media(max-height:540px)_and_(orientation:landscape)]:flex-col">
       <UserPreferencesSync
         userId={userId}
         savedTheme={savedTheme}
@@ -216,12 +216,18 @@ export function WorkspaceNav({
         isWorldActive={isActive("/world")}
       />
 
-      <main className="min-w-0 flex-1 bg-canvas pb-[calc(6.75rem+env(safe-area-inset-bottom))] print:block print:h-auto print:overflow-visible print:bg-white print:p-0 md:h-full md:overflow-y-auto md:pb-0 md:pt-0">
+      <main
+        className={cn(
+          "min-w-0 flex-1 bg-canvas pb-[calc(6.75rem+env(safe-area-inset-bottom))] print:block print:h-auto print:overflow-visible print:bg-white print:p-0 md:h-full md:overflow-y-auto md:pb-0 md:pt-0",
+          isActive("/world") &&
+            "[@media(max-height:540px)_and_(orientation:landscape)]:pb-0",
+        )}
+      >
         <div
           className={cn(
             "mx-auto w-full px-4 py-4 print:max-w-none print:p-0 sm:px-8 sm:py-6",
             pathname === "/world" || pathname.startsWith("/world/")
-              ? "max-w-none px-3 py-3 sm:px-5 sm:py-4"
+              ? "max-w-none px-3 py-3 sm:px-5 sm:py-4 [@media(max-height:540px)_and_(orientation:landscape)]:px-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1"
               : pathname === "/feed" || pathname.startsWith("/feed/")
                 ? "max-w-none lg:px-8 xl:px-10"
                 : "max-w-[1080px]",
@@ -231,7 +237,11 @@ export function WorkspaceNav({
         </div>
       </main>
 
-      <MobileGlassDock activeNavIndex={activeNavIndex} isActive={isActive} />
+      <MobileGlassDock
+        activeNavIndex={activeNavIndex}
+        isActive={isActive}
+        isWorldActive={isActive("/world")}
+      />
     </div>
   );
 }

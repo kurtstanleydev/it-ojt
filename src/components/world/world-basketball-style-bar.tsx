@@ -167,7 +167,7 @@ export function BasketballShotMeter({
         </span>
       )}
 
-      <div className={cn("relative h-44 w-4 overflow-hidden rounded-full border border-white/25 bg-[#0B0E14]/90", uiFx.cardShadows && "shadow-xl")}>
+      <div className={cn("relative h-44 w-4 overflow-hidden rounded-full border border-white/25 bg-[#0B0E14]/90 [@media(max-height:520px)]:h-28", uiFx.cardShadows && "shadow-xl")}>
         <div
           className="absolute right-0 left-0 bg-emerald-400/35"
           style={{
@@ -263,7 +263,7 @@ export function BasketballTouchControls({
           : "SHOOT";
 
   return (
-    <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-30 flex items-end justify-between md:hidden">
+    <div className="pointer-events-none absolute right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.65rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-30 flex items-end justify-between [@media(hover:hover)_and_(pointer:fine)]:hidden">
       <div
         ref={padRef}
         onPointerDown={(e) => {
@@ -277,18 +277,18 @@ export function BasketballTouchControls({
         onPointerUp={resetStick}
         onPointerCancel={resetStick}
         className={cn(
-          "pointer-events-auto relative flex h-24 w-24 items-center justify-center rounded-full border border-white/20 bg-[#0B0E14]/78 [touch-action:none]",
+          "pointer-events-auto relative flex h-24 w-24 items-center justify-center rounded-full border border-white/20 bg-[#0B0E14]/78 [touch-action:none] [@media(max-height:520px)]:h-20 [@media(max-height:520px)]:w-20",
           uiFx.backdropBlur && "bg-[#0B0E14]/65 backdrop-blur-sm",
         )}
       >
         <div
           ref={knobRef}
           style={{ backgroundColor: accentHex }}
-          className="h-9 w-9 rounded-full border-2 border-white/80 opacity-90 shadow-md"
+          className="h-9 w-9 rounded-full border-2 border-white/80 opacity-90 shadow-md [@media(max-height:520px)]:h-8 [@media(max-height:520px)]:w-8"
         />
       </div>
 
-      <div className="pointer-events-auto flex flex-col items-end gap-2">
+      <div className="pointer-events-auto flex flex-col items-end gap-2 [@media(max-height:520px)]:gap-1.5">
         <div className="flex items-center gap-1.5">
           {zoneReady ? (
             <button
@@ -306,18 +306,18 @@ export function BasketballTouchControls({
               type="button"
               disabled={display.charging || display.shotLocked || display.actionCooldown > 0}
               onPointerDown={onPumpFake}
-              className="inline-flex h-9 items-center justify-center rounded-full border border-white/25 bg-[#0B0E14]/82 px-3 font-mono text-[10px] font-bold text-white select-none [touch-action:manipulation] disabled:opacity-45"
+              className="inline-flex h-9 items-center justify-center rounded-full border border-white/25 bg-[#0B0E14]/82 px-3 font-mono text-[10px] font-bold text-white select-none [touch-action:manipulation] [@media(max-height:520px)]:h-8 disabled:opacity-45"
             >
               FAKE
             </button>
           ) : null}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 [@media(max-height:520px)]:gap-1.5">
           <button
             type="button"
             disabled={display.charging || display.shotLocked}
             onPointerDown={onCrossoverOrSteal}
-            className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/25 bg-[#0B0E14]/84 font-mono text-[10px] font-black text-white select-none [touch-action:manipulation] disabled:opacity-45"
+            className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/25 bg-[#0B0E14]/84 font-mono text-[10px] font-black text-white select-none [touch-action:manipulation] [@media(max-height:520px)]:h-11 [@media(max-height:520px)]:w-11 disabled:opacity-45"
           >
             {onDefense ? "STEAL" : "CROSS"}
           </button>
@@ -329,7 +329,7 @@ export function BasketballTouchControls({
             onPointerLeave={onPrimaryUp}
             onPointerCancel={onPrimaryUp}
             style={{ backgroundColor: onDefense ? "#0EA5E9" : accentHex }}
-            className="inline-flex h-16 w-16 items-center justify-center rounded-full border-2 border-white/85 font-mono text-[11px] font-black text-white shadow-xl select-none [touch-action:manipulation] disabled:opacity-45"
+            className="inline-flex h-16 w-16 items-center justify-center rounded-full border-2 border-white/85 font-mono text-[11px] font-black text-white shadow-xl select-none [touch-action:manipulation] [@media(max-height:520px)]:h-14 [@media(max-height:520px)]:w-14 disabled:opacity-45"
           >
             {primaryLabel}
           </button>

@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { softBox } from "@/lib/world/model-geometry";
 import {
   createCorrugatedMetalTexture,
   createStoneCladdingTexture,
@@ -47,7 +48,7 @@ export interface ShopExteriorKit {
   umbrellaFinialGeo: THREE.SphereGeometry;
   chairSeatGeo: THREE.CylinderGeometry;
   chairLegGeo: THREE.CylinderGeometry;
-  chairBackGeo: THREE.BoxGeometry;
+  chairBackGeo: THREE.BufferGeometry;
   cupGeo: THREE.CylinderGeometry;
   glowPoolGeo: THREE.PlaneGeometry;
   matGeo: THREE.BoxGeometry;
@@ -82,13 +83,13 @@ export function createShopExteriorKit(
     tableTopGeo: new three.CylinderGeometry(0.56, 0.56, 0.07, 16),
     tableBaseGeo: new three.CylinderGeometry(0.24, 0.28, 0.08, 12),
     tableLegGeo: new three.CylinderGeometry(0.046, 0.058, 0.64, 8),
-    umbrellaPoleGeo: new three.CylinderGeometry(0.036, 0.036, 1.66, 8),
-    umbrellaCanopyGeo: new three.ConeGeometry(1.14, 0.44, 10),
-    umbrellaValanceGeo: new three.CylinderGeometry(1.13, 1.13, 0.11, 10, 1, true),
-    umbrellaFinialGeo: new three.SphereGeometry(0.068, 7, 6),
-    chairSeatGeo: new three.CylinderGeometry(0.22, 0.2, 0.07, 10),
-    chairLegGeo: new three.CylinderGeometry(0.04, 0.14, 0.38, 8),
-    chairBackGeo: new three.BoxGeometry(0.06, 0.42, 0.36),
+    umbrellaPoleGeo: new three.CylinderGeometry(0.036, 0.036, 1.66, 10),
+    umbrellaCanopyGeo: new three.ConeGeometry(1.16, 0.44, 16),
+    umbrellaValanceGeo: new three.CylinderGeometry(1.15, 1.15, 0.11, 16, 1, true),
+    umbrellaFinialGeo: new three.SphereGeometry(0.068, 9, 8),
+    chairSeatGeo: new three.CylinderGeometry(0.22, 0.2, 0.07, 14),
+    chairLegGeo: new three.CylinderGeometry(0.04, 0.14, 0.38, 10),
+    chairBackGeo: softBox(three, 0.06, 0.42, 0.36, 0.024),
     cupGeo: new three.CylinderGeometry(0.095, 0.075, 0.18, 10),
     glowPoolGeo: new three.PlaneGeometry(5.8, 3.6),
     matGeo: new three.BoxGeometry(1.4, 0.032, 0.68),

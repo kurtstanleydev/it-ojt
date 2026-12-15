@@ -253,8 +253,46 @@
   a,
   button,
   summary,
-  [role="button"] {
+  [role="button"],
+  [role="tab"],
+  [role="switch"],
+  label,
+  nav,
+  header,
+  canvas,
+  svg {
     touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  img {
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
+  }
+
+  .world-viewport,
+  .world-viewport * {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  input,
+  textarea,
+  [contenteditable="true"],
+  .select-text,
+  [data-selectable="true"],
+  .world-viewport input,
+  .world-viewport textarea,
+  .world-viewport [contenteditable="true"],
+  .world-viewport .select-text,
+  .world-viewport [data-selectable="true"] {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
   }
 
   body {

@@ -44,7 +44,7 @@ export function UnoPreMatchSetup({
   return (
     <div
       className={cn(
-        "m-auto max-h-full w-full max-w-[470px] overflow-y-auto rounded-2xl border border-white/20 p-3.5 sm:p-5",
+        "m-auto max-h-full w-full max-w-[470px] overflow-y-auto rounded-2xl border border-white/20 p-3.5 sm:p-5 [@media(max-height:520px)]:max-w-[580px] [@media(max-height:520px)]:p-2.5",
         uiFx.panelSurfaceClass,
       )}
     >
@@ -246,7 +246,7 @@ export function UnoBottomHandTray({
 
   return (
     <div className={cn("relative z-20 flex items-end justify-between gap-2 pt-1", isShaking && uiFx.microMotion && "uno-seat-shake")}>
-      <div className="hidden shrink-0 flex-col items-center gap-1 sm:flex">
+      <div className="hidden shrink-0 flex-col items-center gap-1 sm:flex [@media(max-height:520px)]:hidden">
         <div className={cn("flex h-13 w-13 items-center justify-center rounded-xl border-2 bg-emerald-700 font-mono text-sm font-black text-white", uiFx.cardShadows && "shadow-lg", uiFx.microMotion && "transition-transform", isMyTurn ? "scale-105 border-amber-300 ring-4 ring-amber-400/55" : "border-white/35 opacity-85")}>
           {selfInitials || "YOU"}
         </div>
@@ -255,10 +255,10 @@ export function UnoBottomHandTray({
 
       {selfPlayer ? (
         <div className="flex min-w-0 flex-1 flex-col items-center">
-          <span className="mb-1 rounded-full bg-black/50 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-100">
+          <span className="mb-1 rounded-full bg-black/50 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-100 [@media(max-height:520px)]:mb-0.5 [@media(max-height:520px)]:text-[9px]">
             {isMyTurn ? (hasPlayableCard ? "Your turn — tap a highlighted card" : "No match — tap the Draw Pile") : `${currentActorName}'s turn`}
           </span>
-          <div className="flex max-w-full items-end justify-center overflow-x-auto px-4 pb-1 pt-5 [scrollbar-width:none]">
+          <div className="flex max-w-full items-end justify-center overflow-x-auto px-4 pb-1 pt-5 [scrollbar-width:none] [@media(max-height:520px)]:pt-2 [@media(max-height:520px)]:pb-0">
             {selfPlayer.hand.map((card, idx) => {
               const playable = isMyTurn && canPlayUnoCard(card, topCard, match.activeColor);
               const mid = (selfPlayer.hand.length - 1) / 2;
@@ -305,7 +305,7 @@ export function UnoBottomHandTray({
             type="button"
             onClick={onCallUno}
             className={cn(
-              "inline-flex h-12 items-center gap-1.5 rounded-full border-2 border-amber-200 bg-linear-to-b from-red-500 to-red-700 px-4 font-sans text-xs font-black italic tracking-wide text-amber-200 sm:h-14 sm:px-5 sm:text-sm",
+              "inline-flex h-12 items-center gap-1.5 rounded-full border-2 border-amber-200 bg-linear-to-b from-red-500 to-red-700 px-4 font-sans text-xs font-black italic tracking-wide text-amber-200 sm:h-14 sm:px-5 sm:text-sm [@media(max-height:520px)]:h-9 [@media(max-height:520px)]:px-3 [@media(max-height:520px)]:text-xs",
               uiFx.microMotion && "animate-pulse transition-transform hover:scale-105 active:scale-95",
               uiFx.ambientGlow && "shadow-[0_0_24px_rgba(239,68,68,0.75)]",
             )}

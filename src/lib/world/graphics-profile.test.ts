@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  areRenderSettingsEqual,
   cleanGpuLabel,
   getWorldUiFxProfile,
   isLowQuality,
   isPotatoQuality,
+  normalizeRenderSettings,
   scoreDeviceGraphicsCapabilities,
   stepDownGraphicsQuality,
   WORLD_QUALITY_TIERS,
@@ -161,6 +163,43 @@ describe("device graphics detection & Potato Mode tiers", () => {
     expect(high.celebrationParticles).toBe(true);
     expect(high.fxScale).toBe(1);
     expect(high.flightDurationMs).toBeGreaterThan(eco.flightDurationMs);
+  });
+
+  it("normalizes and compares saved graphics preferences including DB fallback presets", () => {
+    const profile = scoreDeviceGraphicsCapabilities({
+      renderer: "Adreno (TM) 619",
+      vendor: "Qualcomm",
+      isWebGL2: true,
+      maxTextureSize: 8192,
+      hardwareConcurrency: 4,
+      deviceMemoryGb: 4,
+      devicePixelRatio: 2,
+      isCompactTouch: true,
+      prefersReducedMotion: false,
+      saveData: false,
+    });
+    const manual = normalizeRenderSettings(
+      { quality: "potato", fpsCap: 30, showFps: true, autoQuality: false },
+      profile,
+    );
+    expect(manual).toEqual({
+      quality: "potato",
+      fpsCap: 30,
+      showFps: true,
+      autoQuality: false,
+    });
+    const autoSaved = normalizeRenderSettings(
+      { quality: "high", fpsCap: 30, showFps: true, autoQuality: true },
+      profile,
+    );
+    expect(autoSaved).toEqual({
+      quality: profile.quality,
+      fpsCap: 30,
+      showFps: true,
+      autoQuality: true,
+    });
+    expect(areRenderSettingsEqual(manual, { ...manual })).toBe(true);
+    expect(areRenderSettingsEqual(manual, autoSaved)).toBe(false);
   });
 });
 

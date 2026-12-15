@@ -135,7 +135,7 @@ export function DesktopWorkspaceSidebar({
     <aside
       aria-label="Workspace sidebar"
       className={cn(
-        "no-print hidden shrink-0 flex-col justify-between border-r border-border bg-sidebar md:flex md:h-full",
+        "no-print hidden shrink-0 flex-col justify-between border-r border-border bg-sidebar md:flex md:h-full [@media(max-height:540px)_and_(orientation:landscape)]:hidden",
         collapsed ? "w-[56px]" : "w-[220px]",
       )}
     >

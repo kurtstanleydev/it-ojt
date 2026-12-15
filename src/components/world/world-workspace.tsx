@@ -163,6 +163,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
     userId: currentUser.id,
     graduated: currentUser.percentComplete >= 100,
     initialWorldStyle: initialData.initialWorldStyle,
+    initialWorldRenderSettings: initialData.initialWorldRenderSettings,
     soundscape,
     activePanel,
     activeShop,
@@ -319,10 +320,15 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   return (
     <div
       ref={worldRootRef}
+      onContextMenu={(e) => {
+        const t = e.target as HTMLElement | null;
+        if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+        e.preventDefault();
+      }}
       className={
         viewport.isFullView
-          ? "fixed inset-0 z-50 h-[100dvh] w-[100dvw] overflow-hidden bg-surface"
-          : "relative h-[calc(100dvh-9.2rem)] min-h-[460px] w-full overflow-hidden rounded-xl border border-border bg-surface md:h-[calc(100dvh-2.25rem)]"
+          ? "world-viewport fixed inset-0 z-50 h-[100dvh] w-[100dvw] overflow-hidden bg-surface"
+          : "world-viewport relative h-[calc(100dvh-9.2rem)] min-h-[360px] w-full overflow-hidden rounded-xl border border-border bg-surface md:h-[calc(100dvh-2.25rem)] [@media(max-height:540px)_and_(orientation:landscape)]:h-[calc(100dvh-3.05rem)] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[240px]"
       }
     >
       {viewport.showRotateHint || session.autoDowngradeNotice ? (
@@ -400,7 +406,8 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         hasUnreadActivity={hasUnreadActivity} clockText={session.clockText}
         focusSecondsLeft={session.focusSecondsLeft} skyMood={skyMood} cameraMode={cameraMode}
         soundscape={soundscape} selfStyle={session.selfStyle}
-        renderSettings={session.renderSettings} detectedGraphics={session.detectedGraphics}
+        renderSettings={session.renderSettings} hasUnsavedRenderChanges={session.hasUnsavedRenderChanges}
+        renderSaveStatus={session.renderSaveStatus} detectedGraphics={session.detectedGraphics}
         isFullView={viewport.isFullView} isLandscapeMode={viewport.isLandscapeMode}
         isCompactLandscape={viewport.isCompactLandscape} activity={activity}
         onChangeMenuTab={handleChangeMenuTab} onSelectSkyMood={setSkyMood}
@@ -410,7 +417,8 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onJump={() => canvasHandleRef.current?.jump()}
         onVirtualMove={(dx, dy) => canvasHandleRef.current?.setVirtualMove(dx, dy)}
         onTriggerNearby={() => canvasHandleRef.current?.triggerNearbyInteract()}
-        onChangeStyle={actions.handleChangeStyle} onChangeRenderSettings={session.saveRenderSettings}
+        onChangeStyle={actions.handleChangeStyle} onChangeRenderSettings={session.previewRenderSettings}
+        onSaveRenderSettings={() => session.saveRenderSettings()} onRevertRenderSettings={session.revertRenderSettings}
         onToggleFullView={viewport.toggleFullView} onToggleLandscapeView={viewport.toggleLandscapeView}
         onWalkToDesk={handleWalkToDesk} onWalkToZone={handleWalkToZone} onWalkToPoint={handleWalkToPoint}
         onOpenPanel={setActivePanel} onToggleFocusTimer={actions.handleToggleFocusTimer}

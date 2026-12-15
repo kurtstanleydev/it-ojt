@@ -427,37 +427,44 @@ export function buildAutoRenderSettings(
   profile: DetectedGraphicsProfile,
   showFps = false,
 ): WorldRenderSettings {
-  return {
-    quality: profile.quality,
-    fpsCap: profile.fpsCap,
-    showFps,
-    autoQuality: true,
-  };
+  return { quality: profile.quality, fpsCap: profile.fpsCap, showFps, autoQuality: true };
 }
 
 export const WORLD_RENDER_STORAGE_KEY = "it-ojt:world-render-v2";
 const LEGACY_WORLD_RENDER_STORAGE_KEY = "it-ojt:world-render-v1";
 
+export function normalizeRenderSettings(
+  raw: Partial<WorldRenderSettings> | null | undefined,
+  profile: DetectedGraphicsProfile,
+): WorldRenderSettings {
+  if (!raw) return buildAutoRenderSettings(profile, false);
+  const showFps = Boolean(raw.showFps);
+  const hasCap = raw.fpsCap === 30 || raw.fpsCap === 60 || raw.fpsCap === 120;
+  const fpsCap: WorldFpsCap = raw.fpsCap === 30 || raw.fpsCap === 120 ? raw.fpsCap : 60;
+  if (raw.autoQuality === false && isValidGraphicsQuality(raw.quality)) {
+    return { fpsCap, quality: raw.quality, showFps, autoQuality: false };
+  }
+  if (raw.autoQuality === true) {
+    return { quality: profile.quality, fpsCap: hasCap ? (raw.fpsCap as WorldFpsCap) : profile.fpsCap, showFps, autoQuality: true };
+  }
+  return buildAutoRenderSettings(profile, showFps);
+}
+
+export function areRenderSettingsEqual(a: WorldRenderSettings, b: WorldRenderSettings): boolean {
+  return a.quality === b.quality && a.fpsCap === b.fpsCap && a.showFps === b.showFps && Boolean(a.autoQuality) === Boolean(b.autoQuality);
+}
+
 export function resolveStoredRenderSettings(
   profile: DetectedGraphicsProfile,
+  dbSaved?: WorldRenderSettings | null,
 ): WorldRenderSettings {
   try {
     const raw =
       window.localStorage.getItem(WORLD_RENDER_STORAGE_KEY) ??
       window.localStorage.getItem(LEGACY_WORLD_RENDER_STORAGE_KEY);
-    if (!raw) return buildAutoRenderSettings(profile, false);
-    const r = JSON.parse(raw) as Partial<WorldRenderSettings>;
-    const showFps = Boolean(r.showFps);
-    if (r.autoQuality === false && isValidGraphicsQuality(r.quality)) {
-      return {
-        fpsCap: r.fpsCap === 30 || r.fpsCap === 120 ? r.fpsCap : 60,
-        quality: r.quality,
-        showFps,
-        autoQuality: false,
-      };
-    }
-    return buildAutoRenderSettings(profile, showFps);
+    if (raw) return normalizeRenderSettings(JSON.parse(raw) as Partial<WorldRenderSettings>, profile);
   } catch {
-    return buildAutoRenderSettings(profile, false);
+    // Fall through to account-synced DB preference or auto-detect.
   }
+  return dbSaved ? normalizeRenderSettings(dbSaved, profile) : buildAutoRenderSettings(profile, false);
 }

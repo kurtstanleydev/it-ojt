@@ -7,12 +7,16 @@ import {
   SAVED_WORLD_BODY_BUILDS,
   SAVED_WORLD_CHIN_STYLES,
   SAVED_WORLD_EYEWEAR,
+  SAVED_WORLD_FPS_CAPS,
   SAVED_WORLD_GENDERS,
+  SAVED_WORLD_GRAPHICS_QUALITIES,
   SAVED_WORLD_HAIR_STYLES,
   SAVED_WORLD_HEIGHTS,
   SAVED_WORLD_MOBILITY,
   SAVED_WORLD_OUTFITS,
   SAVED_WORLD_POSTURES,
+  type SavedWorldFpsCap,
+  type SavedWorldRenderSettings,
   type SavedWorldStyle,
   type UiPreferencesPatch,
   type UserUiPreferences,
@@ -47,6 +51,15 @@ const savedWorldStyleSchema = z
   })
   .strict();
 
+const savedWorldRenderSettingsSchema = z
+  .object({
+    quality: z.enum(SAVED_WORLD_GRAPHICS_QUALITIES),
+    fpsCap: z.union([z.literal(30), z.literal(60), z.literal(120)]),
+    showFps: z.boolean(),
+    autoQuality: z.boolean(),
+  })
+  .strict();
+
 function isValidIsoTimestamp(value: unknown): value is string {
   return (
     typeof value === "string" &&
@@ -71,6 +84,7 @@ export const uiPreferencesPatchSchema = z
       .optional(),
     browserNotifications: z.boolean().optional(),
     worldStyle: savedWorldStyleSchema.optional(),
+    worldRenderSettings: savedWorldRenderSettingsSchema.optional(),
     worldDeskIndex: z.number().int().min(0).max(11).optional(),
     worldOnboardedAt: z
       .string()
@@ -88,6 +102,7 @@ export const uiPreferencesPatchSchema = z
       data.tutorialCompletedAt !== undefined ||
       data.browserNotifications !== undefined ||
       data.worldStyle !== undefined ||
+      data.worldRenderSettings !== undefined ||
       data.worldDeskIndex !== undefined ||
       data.worldOnboardedAt !== undefined,
     "Provide at least one preference to update.",
@@ -130,6 +145,25 @@ export function parseSavedWorldStyle(raw: unknown): SavedWorldStyle | undefined 
   return style;
 }
 
+export function parseSavedWorldRenderSettings(
+  raw: unknown,
+): SavedWorldRenderSettings | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  if (!isOneOf(r.quality, SAVED_WORLD_GRAPHICS_QUALITIES)) return undefined;
+  const fpsCap =
+    typeof r.fpsCap === "number" &&
+    (SAVED_WORLD_FPS_CAPS as readonly number[]).includes(r.fpsCap)
+      ? (r.fpsCap as SavedWorldFpsCap)
+      : 60;
+  return {
+    quality: r.quality,
+    fpsCap,
+    showFps: typeof r.showFps === "boolean" ? r.showFps : false,
+    autoQuality: typeof r.autoQuality === "boolean" ? r.autoQuality : false,
+  };
+}
+
 export function parseUserUiPreferences(raw: unknown): UserUiPreferences {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return {};
@@ -160,6 +194,10 @@ export function parseUserUiPreferences(raw: unknown): UserUiPreferences {
   const parsedStyle = parseSavedWorldStyle(record.worldStyle);
   if (parsedStyle) {
     prefs.worldStyle = parsedStyle;
+  }
+  const parsedRender = parseSavedWorldRenderSettings(record.worldRenderSettings);
+  if (parsedRender) {
+    prefs.worldRenderSettings = parsedRender;
   }
   if (
     typeof record.worldDeskIndex === "number" &&
@@ -195,6 +233,9 @@ export function mergeUserUiPreferences(
     next.browserNotifications = patch.browserNotifications;
   }
   if (patch.worldStyle !== undefined) next.worldStyle = patch.worldStyle;
+  if (patch.worldRenderSettings !== undefined) {
+    next.worldRenderSettings = patch.worldRenderSettings;
+  }
   if (patch.worldDeskIndex !== undefined) next.worldDeskIndex = patch.worldDeskIndex;
   if (patch.worldOnboardedAt !== undefined) {
     next.worldOnboardedAt = patch.worldOnboardedAt;

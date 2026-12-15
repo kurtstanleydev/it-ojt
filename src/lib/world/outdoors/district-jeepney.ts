@@ -5,13 +5,19 @@ import {
   type DistrictMaterials,
 } from "@/lib/world/outdoors/district-shared";
 import type { RoamingJeepRig } from "@/lib/world/outdoors/vehicle-traffic";
+import type { SkyPalette } from "@/lib/world/sky";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
-import { createSoftRadialTexture, makeCanvasTexture } from "@/lib/world/three-textures";
+import {
+  createConcretePaverPadTexture,
+  createSoftRadialTexture,
+  makeCanvasTexture,
+} from "@/lib/world/three-textures";
 import { type HitProxyKit, makeFrontSignBox } from "@/lib/world/three-utils";
 
 export interface JeepneyDistrictHandles {
   interactables: THREE.Object3D[];
   jeepRig: RoamingJeepRig;
+  applySky: (sky: SkyPalette) => void;
 }
 
 function createBayanPlacardTexture(
@@ -67,12 +73,21 @@ export function buildJeepneyDistrict(
 
   const tx = JEEPNEY_TERMINAL_POS.x;
 
-  // 1. Spacious Concrete Bayan Terminal & 5-Bike Moto Bay Pad (1015..1345, 1030..1580)
-  const termPad = new three.Mesh(new three.BoxGeometry(8.3, 0.032, 13.8), concreteMat);
-  termPad.position.set(to3dX(tx), 0.016, to3dZ(1305));
+  // 1. Spacious Textured Concrete Bayan Terminal & 5-Bike Moto Bay Pad (1015..1345, 1030..1580)
+  const termPadMat = new three.MeshStandardMaterial({
+    map: createConcretePaverPadTexture(three, anisotropy),
+    roughness: 0.88,
+    metalness: 0.04,
+  });
+  const termPad = new three.Mesh(new three.BoxGeometry(8.3, 0.036, 13.8), termPadMat);
+  termPad.position.set(to3dX(tx), 0.018, to3dZ(1305));
   termPad.receiveShadow = true;
   termPad.userData.isFloor = true;
   parent.add(termPad);
+  const padCurb = new three.Mesh(new three.BoxGeometry(8.56, 0.026, 14.06), darkIronMat);
+  padCurb.position.set(to3dX(tx), 0.013, to3dZ(1305));
+  padCurb.receiveShadow = true;
+  parent.add(padCurb);
 
   // 2. Covered OJT Waiting Shed at (1180, 1088)
   const shed = new three.Group();
@@ -121,6 +136,26 @@ export function buildJeepneyDistrict(
   const shedSign = makeFrontSignBox(three, 2.55, 0.48, 0.08, shedSignTex, darkIronMat, 0.32);
   shedSign.position.set(0, 2.38, 0.56);
   shed.add(shedSign);
+  const shedLightMat = new three.MeshStandardMaterial({
+    color: "#FFFBEB",
+    emissive: "#FDE68A",
+    emissiveIntensity: 0.25,
+    roughness: 0.2,
+  });
+  const shedStrip = new three.Mesh(new three.BoxGeometry(2.2, 0.05, 0.14), shedLightMat);
+  shedStrip.position.set(0, 2.02, 0);
+  shed.add(shedStrip);
+  const shedGlowMat = new three.MeshBasicMaterial({
+    map: createSoftRadialTexture(three, "rgba(255, 224, 150, 0.52)", "rgba(255, 224, 150, 0)"),
+    transparent: true,
+    opacity: 0,
+    blending: three.AdditiveBlending,
+    depthWrite: false,
+  });
+  const shedGlowPool = new three.Mesh(new three.PlaneGeometry(4.4, 3.2), shedGlowMat);
+  shedGlowPool.rotation.x = -Math.PI / 2;
+  shedGlowPool.position.set(0, 0.044, 0.15);
+  shed.add(shedGlowPool);
   parent.add(shed);
 
   // 3. Bayan Dispatch Island Board at (1180, 1235)
@@ -152,19 +187,28 @@ export function buildJeepneyDistrict(
   bayIsland.add(dispatchBoard);
   parent.add(bayIsland);
 
-  // 4. Painted 5-Bike Showcase Moto Bay Stalls (PCX, Aerox, Click 160, NMAX, Sportsbike!)
+  // 4. Painted 5-Bike Showcase Moto Bay Stalls (1 InstancedMesh across all tiers!)
   const motoBayStalls = MOTO_BAY_STALLS.slice(0, 5);
-  for (const stall of motoBayStalls) {
-    const line = new three.Mesh(new three.BoxGeometry(0.06, 0.01, 2.25), whiteMat);
-    line.position.set(to3dX(stall.wx - 34), 0.036, to3dZ(stall.wy));
-    balancedGroup.add(line);
-  }
-  const endLine = new three.Mesh(new three.BoxGeometry(0.06, 0.01, 2.25), whiteMat);
-  endLine.position.set(to3dX(1350), 0.036, to3dZ(1455));
-  balancedGroup.add(endLine);
+  const stallLineInst = new three.InstancedMesh(
+    new three.BoxGeometry(0.06, 0.012, 2.25),
+    whiteMat,
+    motoBayStalls.length + 1,
+  );
+  const lineDummy = new three.Object3D();
+  motoBayStalls.forEach((stall, idx) => {
+    lineDummy.position.set(to3dX(stall.wx - 34), 0.04, to3dZ(stall.wy));
+    lineDummy.updateMatrix();
+    stallLineInst.setMatrixAt(idx, lineDummy.matrix);
+  });
+  lineDummy.position.set(to3dX(1350), 0.04, to3dZ(1455));
+  lineDummy.updateMatrix();
+  stallLineInst.setMatrixAt(motoBayStalls.length, lineDummy.matrix);
+  stallLineInst.instanceMatrix.needsUpdate = true;
+  stallLineInst.frustumCulled = false;
+  parent.add(stallLineInst);
 
   const bayHeaderLine = new three.Mesh(new three.BoxGeometry(8.0, 0.012, 0.14), jeepGoldMat);
-  bayHeaderLine.position.set(to3dX(tx), 0.036, to3dZ(1408));
+  bayHeaderLine.position.set(to3dX(tx), 0.04, to3dZ(1408));
   parent.add(bayHeaderLine);
 
   // 5. Upgraded Open-Bench Roaming Philippine "BAYAN" Sarao Jeepney!
@@ -415,6 +459,11 @@ export function buildJeepneyDistrict(
       wheels,
       headlightMat: jeepHeadlightMat,
       taillightMat: jeepTaillightMat,
+    },
+    applySky(sky: SkyPalette) {
+      shedLightMat.emissiveIntensity = sky.isNight ? 2.1 : sky.phase === "uwian" ? 1.15 : 0.22;
+      shedGlowMat.opacity = sky.isNight ? 0.58 : sky.phase === "uwian" ? 0.28 : 0;
+      shedGlowPool.visible = shedGlowMat.opacity > 0.01;
     },
   };
 }

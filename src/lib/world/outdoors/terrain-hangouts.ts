@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import { isLowQuality } from "@/lib/world/graphics-profile";
+import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import { WISHING_POND_POS } from "@/lib/world/layout";
 import { turnedProfile } from "@/lib/world/model-geometry";
 import { createSoftRadialTexture } from "@/lib/world/three-textures";
@@ -67,19 +67,31 @@ export function buildTerrainHangouts(
   apron.renderOrder = 1;
   pondGroup.add(apron);
 
+  const pondWaterMat = new three.MeshStandardMaterial({
+    color: "#109FAF",
+    emissive: "#0284C7",
+    emissiveIntensity: 0.12,
+    roughness: 0.16,
+    metalness: 0.14,
+  });
   const pondWater = new three.Mesh(
     new three.CylinderGeometry(1.5, 1.5, 0.14, 28),
-    new three.MeshStandardMaterial({
-      color: "#109FAF",
-      emissive: "#0284C7",
-      emissiveIntensity: 0.12,
-      roughness: 0.16,
-      metalness: 0.14,
-    }),
+    pondWaterMat,
   );
   pondWater.position.y = 0.14;
   pondWater.receiveShadow = true;
   pondGroup.add(pondWater);
+  const pondNightGlowMat = new three.MeshBasicMaterial({
+    map: createSoftRadialTexture(three, "rgba(56, 224, 245, 0.48)", "rgba(56, 224, 245, 0)"),
+    transparent: true,
+    opacity: 0,
+    blending: three.AdditiveBlending,
+    depthWrite: false,
+  });
+  const pondNightGlow = new three.Mesh(new three.PlaneGeometry(4.4, 4.4), pondNightGlowMat);
+  pondNightGlow.rotation.x = -Math.PI / 2;
+  pondNightGlow.position.y = 0.225;
+  pondGroup.add(pondNightGlow);
 
   const fBase = new three.Mesh(turnedProfile(three, [
     [0.44, -0.28], [0.44, -0.135], [0.29, -0.09], [0.19, 0.08], [0.26, 0.23], [0.43, 0.28],
@@ -226,8 +238,9 @@ export function buildTerrainHangouts(
   let splashAge = 2;
 
   function setQuality(quality: WorldGraphicsQuality) {
-    apron.visible = quality !== "potato";
-    streams.visible = !isLowQuality(quality);
+    const potato = isPotatoQuality(quality);
+    apron.visible = !potato;
+    streams.visible = !potato;
     streams.count = quality === "high" ? 8 : 4;
     ripples.visible = quality === "high";
     koiGroup.visible = !isLowQuality(quality);
@@ -243,6 +256,9 @@ export function buildTerrainHangouts(
     reducedMotion: boolean,
   ) {
     camp.animate(nowSec, isNight, quality, reducedMotion);
+    pondWaterMat.emissiveIntensity = isNight ? 0.52 : 0.12;
+    pondNightGlowMat.opacity = isNight ? (isPotatoQuality(quality) ? 0.38 : 0.62) : 0;
+    pondNightGlow.visible = isNight;
 
     const low = isLowQuality(quality);
     dropInst.visible = !low && !reducedMotion;

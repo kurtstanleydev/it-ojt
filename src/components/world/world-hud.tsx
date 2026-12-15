@@ -243,7 +243,7 @@ export function WorldFloatingTopHud({
           title={isLandscapeMode ? "Exit landscape view" : "Landscape wide view"}
           aria-label={isLandscapeMode ? "Exit landscape view" : "Switch to landscape wide view"}
           className={cn(
-            "inline-flex h-7 w-7 items-center justify-center rounded-full transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] motion-reduce:active:scale-100 md:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "inline-flex h-7 w-7 items-center justify-center rounded-full transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             isLandscapeMode
               ? "bg-primary/15 text-primary"
               : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
@@ -336,7 +336,7 @@ export function WorldFloatingBottomHud({
     <div className="pointer-events-none absolute right-2.5 bottom-[max(0.65rem,env(safe-area-inset-bottom))] left-2.5 z-20 flex flex-col items-center gap-1.5">
       {/* Pop-up Emote Tray (null when closed; lifted cleanly above mobile thumbstick) */}
       {emotesOpen ? (
-        <div className="pointer-events-auto relative z-30 mb-8 flex items-center gap-1 rounded-full border border-border/90 bg-surface/96 p-1 shadow-[var(--shadow-popover)] md:mb-0">
+        <div className="pointer-events-auto relative z-30 mb-8 flex items-center gap-1 rounded-full border border-border/90 bg-surface/96 p-1 shadow-[var(--shadow-popover)] [@media(max-height:540px)]:mb-1 [@media(hover:hover)_and_(pointer:fine)]:mb-0">
           {WORLD_EMOTES.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
@@ -359,7 +359,7 @@ export function WorldFloatingBottomHud({
       {mobileChatOpen ? (
         <form
           onSubmit={handleSubmit}
-          className="pointer-events-auto relative z-30 mb-8 flex w-full max-w-xs items-center gap-1 rounded-full border border-border bg-surface/96 p-1 shadow-[var(--shadow-popover)] md:hidden"
+          className="pointer-events-auto relative z-30 mb-8 flex w-full max-w-xs items-center gap-1 rounded-full border border-border bg-surface/96 p-1 shadow-[var(--shadow-popover)] [@media(max-height:540px)]:mb-1 [@media(hover:hover)_and_(pointer:fine)]:hidden"
         >
           <input
             autoFocus
@@ -395,7 +395,7 @@ export function WorldFloatingBottomHud({
       {/* Compact Main Floating Pill */}
       <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-border/90 bg-surface/95 p-1 shadow-[var(--shadow-popover)]">
         {/* Desktop inline compact chat input */}
-        <form onSubmit={handleSubmit} className="hidden items-center gap-1 md:flex">
+        <form onSubmit={handleSubmit} className="hidden items-center gap-1 [@media(hover:hover)_and_(pointer:fine)]:flex">
           <input
             ref={chatInputRef}
             type="text"
@@ -424,7 +424,7 @@ export function WorldFloatingBottomHud({
           }}
           aria-label="Chat"
           className={cn(
-            "inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors md:hidden",
+            "inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors [@media(hover:hover)_and_(pointer:fine)]:hidden",
             mobileChatOpen
               ? "bg-primary text-primary-foreground"
               : "text-foreground hover:bg-subtle",

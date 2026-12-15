@@ -31,15 +31,15 @@ export function StoreModalShell({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/58 p-0 backdrop-blur-[2px] sm:items-center sm:p-3.5"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/58 p-0 backdrop-blur-[2px] sm:items-center sm:p-3.5 [@media(max-height:520px)]:items-center [@media(max-height:520px)]:p-1.5"
       onClick={onClose}
     >
       <div
         className={cn(
           "flex w-full flex-col overflow-hidden border border-border bg-surface text-foreground shadow-[var(--shadow-popover)]",
           size === "kiosk"
-            ? "h-[94dvh] rounded-t-2xl sm:h-[min(90dvh,740px)] sm:max-w-[860px] sm:rounded-2xl"
-            : "max-h-[90dvh] max-w-md rounded-t-2xl sm:rounded-xl",
+            ? "h-[94dvh] rounded-t-2xl sm:h-[min(90dvh,740px)] sm:max-w-[860px] sm:rounded-2xl [@media(max-height:520px)]:h-[96dvh] [@media(max-height:520px)]:max-w-[min(96vw,800px)] [@media(max-height:520px)]:rounded-xl"
+            : "max-h-[90dvh] max-w-md rounded-t-2xl sm:rounded-xl [@media(max-height:520px)]:max-h-[95dvh] [@media(max-height:520px)]:max-w-lg [@media(max-height:520px)]:rounded-xl",
           className,
         )}
         onClick={(e) => e.stopPropagation()}

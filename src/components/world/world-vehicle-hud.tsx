@@ -94,7 +94,7 @@ export function WorldVehicleHud({
     return (
       <>
         {/* 1. DESKTOP / LAPTOP HUD (Bottom-Right Corner Dock; First-Person POV docks OEM cluster low-center!) */}
-        <div className={useMobileLayout ? "hidden" : "hidden md:block"}>
+        <div className={useMobileLayout ? "hidden" : "hidden [@media(hover:hover)_and_(pointer:fine)]:block"}>
           {isPov ? (
             <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-30 flex items-end justify-center gap-2">
               <div className="pointer-events-auto flex w-full max-w-[390px] flex-col items-center gap-1.5">
@@ -181,7 +181,7 @@ export function WorldVehicleHud({
         </div>
 
         {/* 2. MOBILE PORTRAIT & COMPACT LANDSCAPE HUD (Top Telemetry Pill + Corner Thumb Pads = 85%+ Open Road!) */}
-        <div className={useMobileLayout ? "block" : "md:hidden"}>
+        <div className={useMobileLayout ? "block" : "[@media(hover:hover)_and_(pointer:fine)]:hidden"}>
           <div
             className={`pointer-events-none absolute right-2 left-2 z-30 flex flex-col items-center gap-1.5 ${
               isCompactLandscape ? "top-1.5" : "top-12"

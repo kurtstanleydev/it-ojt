@@ -95,6 +95,7 @@ export function buildTownDistricts(
   const outerExpansion = buildOuterExpansionDistrict(three, parent, dummy, mats, anisotropy);
 
   function applySky(sky: SkyPalette) {
+    jeepney.applySky(sky);
     postes.applySky(sky);
     traffic.applySky(sky);
     campusWaterfront.applySky(sky);

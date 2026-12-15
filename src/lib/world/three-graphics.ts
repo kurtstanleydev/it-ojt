@@ -49,8 +49,13 @@ export function getRimLightParams(phase: ResolvedSkyPhase): RimLightParams {
  * with zero per-frame GPU cost.
  */
 export interface ProceduralEnvCache {
-  applyOutdoorSky: (sky: SkyPalette, enabled: boolean) => void;
-  applyInterior: (skyHex: string, groundHex: string, enabled: boolean) => void;
+  applyOutdoorSky: (sky: SkyPalette, enabled: boolean, deferIfUncached?: boolean) => void;
+  applyInterior: (
+    skyHex: string,
+    groundHex: string,
+    enabled: boolean,
+    deferIfUncached?: boolean,
+  ) => void;
   dispose: () => void;
 }
 
@@ -60,7 +65,17 @@ export function createProceduralEnvCache(
   scene: THREE.Scene,
 ): ProceduralEnvCache {
   let pmrem: THREE.PMREMGenerator | null = null;
+  let disposed = false;
+  let pendingRafId = 0;
+  let requestGen = 0;
   const targets = new Map<string, THREE.WebGLRenderTarget>();
+
+  function cancelPending() {
+    if (pendingRafId !== 0 && typeof window !== "undefined") {
+      window.cancelAnimationFrame(pendingRafId);
+    }
+    pendingRafId = 0;
+  }
 
   function getOrBuild(
     key: string,
@@ -136,41 +151,83 @@ export function createProceduralEnvCache(
     return rt.texture;
   }
 
+  function applyOrDeferBuild(
+    key: string,
+    intensity: number,
+    build: () => THREE.Texture,
+    deferIfUncached: boolean,
+  ) {
+    requestGen += 1;
+    cancelPending();
+    const cached = targets.get(key);
+    if (cached) {
+      scene.environment = cached.texture;
+      scene.environmentIntensity = intensity;
+      return;
+    }
+    if (!deferIfUncached || typeof window === "undefined") {
+      scene.environment = build();
+      scene.environmentIntensity = intensity;
+      return;
+    }
+    const gen = requestGen;
+    pendingRafId = window.requestAnimationFrame(() => {
+      pendingRafId = 0;
+      if (disposed || gen !== requestGen) return;
+      scene.environment = build();
+      scene.environmentIntensity = intensity;
+    });
+  }
+
   return {
-    applyOutdoorSky(sky: SkyPalette, enabled: boolean) {
+    applyOutdoorSky(sky: SkyPalette, enabled: boolean, deferIfUncached = false) {
       if (!enabled) {
+        requestGen += 1;
+        cancelPending();
         scene.environment = null;
         return;
       }
       const key = `sky:${sky.phase}`;
       const rim = getRimLightParams(sky.phase);
-      scene.environment = getOrBuild(
+      applyOrDeferBuild(
         key,
-        sky.skyTop,
-        sky.skyHorizon,
-        sky.hemiGroundColor,
-        sky.sunColor,
-        sky.sunPos,
+        rim.envIntensity,
+        () =>
+          getOrBuild(
+            key,
+            sky.skyTop,
+            sky.skyHorizon,
+            sky.hemiGroundColor,
+            sky.sunColor,
+            sky.sunPos,
+          ),
+        deferIfUncached,
       );
-      scene.environmentIntensity = rim.envIntensity;
     },
-    applyInterior(skyHex: string, groundHex: string, enabled: boolean) {
+    applyInterior(
+      skyHex: string,
+      groundHex: string,
+      enabled: boolean,
+      deferIfUncached = false,
+    ) {
       if (!enabled) {
+        requestGen += 1;
+        cancelPending();
         scene.environment = null;
         return;
       }
       const key = `int:${skyHex}:${groundHex}`;
-      scene.environment = getOrBuild(
+      applyOrDeferBuild(
         key,
-        skyHex,
-        "#FFF8EC",
-        groundHex,
-        "#FFF5DC",
-        [6, 14, 8],
+        0.52,
+        () => getOrBuild(key, skyHex, "#FFF8EC", groundHex, "#FFF5DC", [6, 14, 8]),
+        deferIfUncached,
       );
-      scene.environmentIntensity = 0.52;
     },
     dispose() {
+      disposed = true;
+      requestGen += 1;
+      cancelPending();
       scene.environment = null;
       for (const rt of targets.values()) rt.dispose();
       targets.clear();

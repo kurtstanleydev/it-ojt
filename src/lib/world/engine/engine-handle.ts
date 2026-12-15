@@ -433,12 +433,21 @@ export function updateEngineState(ctx: EngineContext, next: World3DEngineState) 
     ctx.room.reviewBeacon.visible = next.isAdmin && next.pendingReviewCount > 0;
   }
   if (next.renderSettings.quality !== prevQuality) {
-    applyRenderQuality(ctx, next.renderSettings.quality);
-    if (ctx.activeInterior) applyInteriorLighting(ctx, ctx.activeInterior);
-    else applySkyMood(ctx, next.skyMood);
+    if (ctx.pendingQualityRafId !== 0) {
+      window.cancelAnimationFrame(ctx.pendingQualityRafId);
+    }
+    const targetQuality = next.renderSettings.quality;
+    const targetMood = next.skyMood;
+    ctx.pendingQualityRafId = window.requestAnimationFrame(() => {
+      ctx.pendingQualityRafId = 0;
+      if (ctx.isDestroyed) return;
+      applyRenderQuality(ctx, targetQuality);
+      if (ctx.activeInterior) applyInteriorLighting(ctx, ctx.activeInterior, true);
+      else applySkyMood(ctx, targetMood, true);
+    });
   } else if (next.skyMood !== prevMood) {
     if (ctx.activeInterior) ctx.currentSky = getSkyPalette(next.skyMood);
-    else applySkyMood(ctx, next.skyMood);
+    else applySkyMood(ctx, next.skyMood, true);
   }
   if (next.corkboardCount !== prevCorkCount) {
     ctx.room.syncCorkCount(next.corkboardCount);
@@ -457,6 +466,10 @@ export function destroyEngine(
   ctx.isDestroyed = true;
   ctx.interiorLoadToken += 1;
   window.cancelAnimationFrame(ctx.rafId);
+  if (ctx.pendingQualityRafId !== 0) {
+    window.cancelAnimationFrame(ctx.pendingQualityRafId);
+    ctx.pendingQualityRafId = 0;
+  }
   document.removeEventListener("visibilitychange", teardown.handleVisibilityChange);
   teardown.resizeObserver.disconnect();
   teardown.intersectionObserver.disconnect();

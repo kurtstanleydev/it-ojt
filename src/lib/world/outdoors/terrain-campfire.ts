@@ -2,7 +2,10 @@ import type * as THREE from "three";
 import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import { CAMPFIRE_POS } from "@/lib/world/layout";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
-import { createSoftRadialTexture } from "@/lib/world/three-textures";
+import {
+  createFeatheredEarthClearingTexture,
+  createSoftRadialTexture,
+} from "@/lib/world/three-textures";
 import type { HitProxyKit } from "@/lib/world/three-utils";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 
@@ -47,16 +50,18 @@ export function buildCampfireHangout(
   campGroup.position.set(campX, 0, campZ);
 
   const clearing = new three.Mesh(
-    new three.CircleGeometry(2.65, 28),
+    new three.PlaneGeometry(5.6, 5.6),
     new three.MeshLambertMaterial({
-      color: "#8D775F",
+      map: createFeatheredEarthClearingTexture(three, 2),
+      transparent: true,
+      depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1,
     }),
   );
   clearing.rotation.x = -Math.PI / 2;
-  clearing.position.y = 0.016;
+  clearing.position.y = 0.018;
   clearing.receiveShadow = true;
   campGroup.add(clearing);
 
@@ -98,15 +103,18 @@ export function buildCampfireHangout(
     emissiveIntensity: 1.5,
     roughness: 0.7,
   });
-  const coalGeo = new three.DodecahedronGeometry(0.085, 0);
+  const coalInst = new three.InstancedMesh(new three.DodecahedronGeometry(0.085, 0), coalMat, 8);
   for (let c = 0; c < 8; c += 1) {
     const ca = (Math.PI * 2 * c) / 8 + 0.3;
     const cr = 0.16 + (c % 3) * 0.11;
-    const coal = new three.Mesh(coalGeo, coalMat);
-    coal.position.set(Math.cos(ca) * cr, 0.11, Math.sin(ca) * cr);
-    coal.scale.set(1.2, 0.6, 1.0);
-    campGroup.add(coal);
+    dummy.position.set(Math.cos(ca) * cr, 0.11, Math.sin(ca) * cr);
+    dummy.rotation.set(c * 0.4, c * 0.7, 0);
+    dummy.scale.set(1.2, 0.6, 1.0);
+    dummy.updateMatrix();
+    coalInst.setMatrixAt(c, dummy.matrix);
   }
+  coalInst.instanceMatrix.needsUpdate = true;
+  campGroup.add(coalInst);
 
   const logMat = new three.MeshLambertMaterial({ color: "#7C4D2B" });
   const charMat = new three.MeshLambertMaterial({ color: "#1C1917" });
@@ -190,20 +198,38 @@ export function buildCampfireHangout(
 
   const postMat = new three.MeshLambertMaterial({ color: "#6D4C30" });
   const bulbMat = new three.MeshBasicMaterial({ color: "#FEF08A" });
-  for (const [lx, lz] of [
+  const campPostCoords: ReadonlyArray<[number, number]> = [
     [-2.25, -1.95],
     [2.25, -1.95],
     [-2.25, 1.45],
     [2.25, 1.45],
-  ] as const) {
-    const lPost = new three.Mesh(new three.CylinderGeometry(0.05, 0.065, 1.9, 7), postMat);
-    lPost.position.set(campX + lx, 0.95, campZ + lz);
-    lPost.castShadow = true;
-    balancedGroup.add(lPost);
-    const lBulb = new three.Mesh(new three.SphereGeometry(0.09, 7, 6), bulbMat);
-    lBulb.position.set(campX + lx, 1.92, campZ + lz);
-    balancedGroup.add(lBulb);
-  }
+  ];
+  const campPostInst = new three.InstancedMesh(
+    new three.CylinderGeometry(0.05, 0.065, 1.9, 7),
+    postMat,
+    campPostCoords.length,
+  );
+  campPostInst.castShadow = true;
+  const campBulbInst = new three.InstancedMesh(
+    new three.SphereGeometry(0.09, 7, 6),
+    bulbMat,
+    campPostCoords.length,
+  );
+  campPostCoords.forEach(([lx, lz], idx) => {
+    dummy.position.set(campX + lx, 0.95, campZ + lz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    campPostInst.setMatrixAt(idx, dummy.matrix);
+    dummy.position.set(campX + lx, 1.92, campZ + lz);
+    dummy.updateMatrix();
+    campBulbInst.setMatrixAt(idx, dummy.matrix);
+  });
+  campPostInst.instanceMatrix.needsUpdate = true;
+  campBulbInst.instanceMatrix.needsUpdate = true;
+  campPostInst.frustumCulled = false;
+  campBulbInst.frustumCulled = false;
+  balancedGroup.add(campPostInst, campBulbInst);
   parent.add(campGroup);
 
   const campfireLight = new three.PointLight("#FF9E44", 1.8, 16, 1.25);
@@ -211,16 +237,16 @@ export function buildCampfireHangout(
   parent.add(campfireLight);
 
   const campGlowMat = new three.MeshBasicMaterial({
-    map: createSoftRadialTexture(three, "rgba(255, 158, 68, 0.6)", "rgba(255, 158, 68, 0)"),
+    map: createSoftRadialTexture(three, "rgba(255, 158, 68, 0.64)", "rgba(255, 158, 68, 0)"),
     transparent: true,
     opacity: 0.4,
     blending: three.AdditiveBlending,
     depthWrite: false,
   });
-  const campGlowPool = new three.Mesh(new three.PlaneGeometry(5.6, 5.6), campGlowMat);
+  const campGlowPool = new three.Mesh(new three.PlaneGeometry(6.0, 6.0), campGlowMat);
   campGlowPool.rotation.x = -Math.PI / 2;
-  campGlowPool.position.set(campX, 0.03, campZ);
-  balancedGroup.add(campGlowPool);
+  campGlowPool.position.set(campX, 0.032, campZ);
+  parent.add(campGlowPool);
 
   const campProxy = proxyKit.create(
     "interactKind",
@@ -246,7 +272,11 @@ export function buildCampfireHangout(
     },
     animate(nowSec, isNight, quality, reducedMotion) {
       const potato = isPotatoQuality(quality);
-      if (potato) return;
+      if (potato) {
+        campGlowMat.opacity = isNight ? 0.56 : 0.14;
+        coalMat.emissiveIntensity = isNight ? 1.55 : 1.1;
+        return;
+      }
       const fireFlicker = Math.sin(nowSec * 9.5) * 0.25 + Math.sin(nowSec * 15.2) * 0.1;
       campfireLight.intensity = (isNight ? 2.7 : 1.25) + fireFlicker;
       coalMat.emissiveIntensity = 1.35 + Math.sin(nowSec * 4.5) * 0.35;

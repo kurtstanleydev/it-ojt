@@ -65,6 +65,8 @@ export interface WorldRosterDrawerProps {
   soundscape: WorldSoundscape;
   selfStyle: WorldAvatarStyle;
   renderSettings: WorldRenderSettings;
+  hasUnsavedRenderChanges?: boolean;
+  renderSaveStatus?: "idle" | "saving" | "saved";
   detectedGraphics?: DetectedGraphicsProfile | null;
   isFullView?: boolean;
   isLandscapeMode?: boolean;
@@ -75,6 +77,8 @@ export interface WorldRosterDrawerProps {
   onSelectSoundscape: (next: WorldSoundscape) => void;
   onChangeStyle: (next: WorldAvatarStyle) => void;
   onChangeRenderSettings: (next: WorldRenderSettings) => void;
+  onSaveRenderSettings?: () => void;
+  onRevertRenderSettings?: () => void;
   onToggleFullView?: () => void;
   onToggleLandscapeView?: () => void;
   onWalkToDesk: (memberId: string) => void;
@@ -104,6 +108,8 @@ export function WorldRosterDrawer({
   soundscape,
   selfStyle,
   renderSettings,
+  hasUnsavedRenderChanges = false,
+  renderSaveStatus = "idle",
   detectedGraphics = null,
   isFullView = false,
   isLandscapeMode = false,
@@ -114,6 +120,8 @@ export function WorldRosterDrawer({
   onSelectSoundscape,
   onChangeStyle,
   onChangeRenderSettings,
+  onSaveRenderSettings,
+  onRevertRenderSettings,
   onToggleFullView,
   onToggleLandscapeView,
   onWalkToDesk,
@@ -319,6 +327,8 @@ export function WorldRosterDrawer({
               cameraMode={cameraMode}
               soundscape={soundscape}
               renderSettings={renderSettings}
+              hasUnsavedRenderChanges={hasUnsavedRenderChanges}
+              renderSaveStatus={renderSaveStatus}
               detectedGraphics={detectedGraphics}
               isFullView={isFullView}
               isLandscapeMode={isLandscapeMode}
@@ -326,6 +336,8 @@ export function WorldRosterDrawer({
               onSelectCamera={onSelectCamera}
               onSelectSoundscape={onSelectSoundscape}
               onChangeRenderSettings={onChangeRenderSettings}
+              onSaveRenderSettings={onSaveRenderSettings}
+              onRevertRenderSettings={onRevertRenderSettings}
               onToggleFullView={onToggleFullView}
               onToggleLandscapeView={onToggleLandscapeView}
             />

@@ -1,4 +1,3 @@
-import type * as THREE from "three";
 import { clearPathTrail } from "@/lib/world/engine/engine-path-trail";
 import {
   clearStoreCarryProp,
@@ -19,11 +18,9 @@ export function applyRenderQuality(
   isBoot = false,
 ) {
   const {
-    three,
     renderer,
     sunLight,
     rimLight,
-    scene,
     sceneFog,
     room,
     desks3d,
@@ -42,19 +39,24 @@ export function applyRenderQuality(
       : quality === "high"
         ? Math.min(Math.max(dpr, 1.25), 1.5)
         : Math.min(dpr, 1.0);
-  if (!isBoot) {
+  if (!isBoot && Math.abs(renderer.getPixelRatio() - targetRatio) > 0.01) {
     renderer.setPixelRatio(targetRatio);
     renderer.setSize(ctx.viewW, ctx.viewH, false);
   }
-  renderer.toneMapping = potato
-    ? three.NoToneMapping
-    : three.ACESFilmicToneMapping;
-  rimLight.visible = !potato;
-  room.studioLight.visible = !potato;
-  room.playroomLight.visible = !potato;
-  outdoors.campfireLight.visible = !potato;
+  // Keep light count stable on live switches from non-potato so Three.js reuses cached shaders
+  // without compiling new NUM_DIR_LIGHTS / NUM_POINT_LIGHTS programs! On potato boot, disable them outright.
+  const keepLightsHidden = potato && ctx.bootedPotato;
+  rimLight.visible = !keepLightsHidden;
+  room.studioLight.visible = !keepLightsHidden;
+  room.playroomLight.visible = !keepLightsHidden;
+  outdoors.campfireLight.visible = !keepLightsHidden;
+  if (potato) {
+    rimLight.intensity = 0;
+    room.studioLight.intensity = 0;
+    room.playroomLight.intensity = 0;
+    outdoors.campfireLight.intensity = 0;
+  }
 
-  const prevShadows = renderer.shadowMap.enabled;
   const castShadows = !low;
   sunLight.castShadow = castShadows;
   renderer.shadowMap.enabled = castShadows;
@@ -75,42 +77,10 @@ export function applyRenderQuality(
     renderer.shadowMap.needsUpdate = true;
   }
 
-  const targetAniso = potato
-    ? 1
-    : quality === "eco"
-      ? 2
-      : quality === "high"
-        ? ctx.maxAniso
-        : Math.min(4, ctx.maxAniso);
-  const shadowsChanged = !isBoot && prevShadows !== castShadows;
-  if (!isBoot || low || quality === "high") {
-    const seenMats = new Set<THREE.Material>();
-    const seenTexs = new Set<THREE.Texture>();
-    scene.traverse((obj) => {
-      if (obj instanceof three.Mesh) {
-        const list = Array.isArray(obj.material) ? obj.material : [obj.material];
-        for (const m of list) {
-          if (seenMats.has(m)) continue;
-          seenMats.add(m);
-          if (shadowsChanged) m.needsUpdate = true;
-          if ("map" in m && m.map instanceof three.Texture && m.map.generateMipmaps) {
-            if (!seenTexs.has(m.map)) {
-              seenTexs.add(m.map);
-              if (m.map.anisotropy !== targetAniso) {
-                m.map.anisotropy = targetAniso;
-                m.map.needsUpdate = true;
-              }
-            }
-          }
-        }
-      }
-    });
-  }
-
-  // Start aerial perspective beyond the playable foreground, including on High.
-  sceneFog.near = potato ? 26 : quality === "eco" ? 32 : quality === "high" ? 46 : 38;
-  sceneFog.far = potato ? 112 : quality === "eco" ? 158 : quality === "high" ? 220 : 188;
-  ctx.camera.far = potato ? 130 : quality === "eco" ? 215 : quality === "high" ? 335 : 275;
+  // Start aerial perspective cleanly past the active town block across all 4 tiers.
+  sceneFog.near = potato ? 46 : quality === "eco" ? 52 : quality === "high" ? 64 : 58;
+  sceneFog.far = potato ? 176 : quality === "eco" ? 212 : quality === "high" ? 282 : 248;
+  ctx.camera.far = potato ? 205 : quality === "eco" ? 255 : quality === "high" ? 345 : 300;
   ctx.camera.updateProjectionMatrix();
   outdoors.skyDome.scale.setScalar(ctx.camera.far * 0.98);
   const showBalancedDetails = !low;
@@ -129,6 +99,7 @@ export function applyRenderQuality(
 export function applyInteriorLighting(
   ctx: EngineContext,
   interior: BuiltShopInterior,
+  deferEnv = false,
 ) {
   const {
     sceneBgColor,
@@ -158,12 +129,13 @@ export function applyInteriorLighting(
   sunLight.target.position.set(0, 0, 0);
   sunLight.target.updateMatrixWorld();
   rimLight.color.set("#FFE8C8");
-  rimLight.intensity = low ? 0.25 : 0.46;
+  rimLight.intensity = potato ? 0 : low ? 0.28 : 0.46;
   rimLight.position.set(-8, 10, -8);
   envCache.applyInterior(
     interior.hemiSkyHex,
     interior.hemiGroundHex,
     !low,
+    deferEnv,
   );
   // Tighten shadow frustum dynamically to match shop interior room dimensions!
   sunLight.shadow.radius = 2;
@@ -196,7 +168,11 @@ export function teardownInterior(ctx: EngineContext) {
   ctx.state.onInteriorSeatChange?.(null);
 }
 
-export function applySkyMood(ctx: EngineContext, mood: WorldSkyMood) {
+export function applySkyMood(
+  ctx: EngineContext,
+  mood: WorldSkyMood,
+  deferEnv = false,
+) {
   const {
     sceneBgColor,
     sceneFog,
@@ -230,9 +206,9 @@ export function applySkyMood(ctx: EngineContext, mood: WorldSkyMood) {
   alignOutdoorSun(ctx);
   const rim = getRimLightParams(sky.phase);
   rimLight.color.set(rim.color);
-  rimLight.intensity = low ? rim.intensity * 0.5 : rim.intensity;
+  rimLight.intensity = potato ? 0 : low ? rim.intensity * 0.55 : rim.intensity;
   rimLight.position.set(rim.position[0], rim.position[1], rim.position[2]);
-  envCache.applyOutdoorSky(sky, !low);
+  envCache.applyOutdoorSky(sky, !low, deferEnv);
   sunLight.shadow.radius = ctx.activeQuality === "high" ? 2.2 : 1.5;
   sunLight.shadow.bias = -0.00032;
   sunLight.shadow.normalBias = 0.032;
@@ -243,12 +219,21 @@ export function applySkyMood(ctx: EngineContext, mood: WorldSkyMood) {
   sunLight.shadow.camera.far = 148;
   sunLight.shadow.camera.updateProjectionMatrix();
 
-  room.studioLight.intensity = Math.max(0.65, sky.pendantIntensity * 2.65);
-  room.playroomLight.intensity = Math.max(0.55, sky.pendantIntensity * 2.45);
-  room.pendantPools.visible = !low && sky.phase !== "day";
+  room.studioLight.intensity = potato ? 0 : Math.max(0.65, sky.pendantIntensity * 2.65);
+  room.playroomLight.intensity = potato ? 0 : Math.max(0.55, sky.pendantIntensity * 2.45);
+  if (potato) outdoors.campfireLight.intensity = 0;
+  room.pendantPools.visible = sky.phase !== "day";
   room.pendantPools.material.opacity = sky.isNight
-    ? (ctx.activeQuality === "high" ? 0.68 : 0.5)
-    : 0.24;
+    ? (ctx.activeQuality === "high"
+        ? 0.68
+        : ctx.activeQuality === "balanced"
+          ? 0.52
+          : ctx.activeQuality === "eco"
+            ? 0.42
+            : 0.34)
+    : potato
+      ? 0.18
+      : 0.24;
   room.pendantBulbMat.emissiveIntensity = sky.isNight
     ? 1.7
     : Math.max(0.35, sky.pendantIntensity);

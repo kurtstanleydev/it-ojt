@@ -20,10 +20,10 @@ export const UNO_CARD_PALETTE: Record<
 };
 
 const CARD_SIZES = {
-  xs: "h-12 w-8 rounded-[6px] p-[2px]",
-  sm: "h-16 w-11 rounded-[8px] p-[2.5px]",
-  md: "h-24 w-[66px] rounded-[10px] p-[3px] sm:h-28 sm:w-[78px]",
-  lg: "h-[110px] w-[76px] rounded-[11px] p-[3px] sm:h-[130px] sm:w-[90px]",
+  xs: "h-12 w-8 rounded-[6px] p-[2px] [@media(max-height:520px)]:h-8 [@media(max-height:520px)]:w-[22px] [@media(max-height:520px)]:rounded-[4px]",
+  sm: "h-16 w-11 rounded-[8px] p-[2.5px] [@media(max-height:520px)]:h-12 [@media(max-height:520px)]:w-[34px] [@media(max-height:520px)]:rounded-[6px]",
+  md: "h-24 w-[66px] rounded-[10px] p-[3px] sm:h-28 sm:w-[78px] [@media(max-height:520px)]:h-[74px] [@media(max-height:520px)]:w-[52px] [@media(max-height:520px)]:rounded-[8px] [@media(max-height:520px)]:p-[2px]",
+  lg: "h-[110px] w-[76px] rounded-[11px] p-[3px] sm:h-[130px] sm:w-[90px] [@media(max-height:520px)]:h-[74px] [@media(max-height:520px)]:w-[52px] [@media(max-height:520px)]:rounded-[8px] [@media(max-height:520px)]:p-[2px]",
 } as const;
 
 const WILD4_FAN = [
@@ -216,7 +216,7 @@ export function UnoDirectionRing({
         <svg
           viewBox="0 0 260 260"
           className={cn(
-            "h-[208px] w-[208px] sm:h-[260px] sm:w-[260px]",
+            "h-[208px] w-[208px] sm:h-[260px] sm:w-[260px] [@media(max-height:520px)]:h-[132px] [@media(max-height:520px)]:w-[132px]",
             uiFx.ringSpinAnim && "animate-[spin_18s_linear_infinite]",
           )}
           style={uiFx.ambientGlow ? { filter: `drop-shadow(0 0 14px ${pal.glow})` } : undefined}
@@ -264,7 +264,7 @@ export function UnoOpponentSeat({
       <div className="flex flex-col items-center gap-1">
         <div
           className={cn(
-            "relative flex h-10 w-10 items-center justify-center rounded-xl border-2 font-mono text-xs font-black text-white sm:h-12 sm:w-12",
+            "relative flex h-10 w-10 items-center justify-center rounded-xl border-2 font-mono text-xs font-black text-white sm:h-12 sm:w-12 [@media(max-height:520px)]:h-8 [@media(max-height:520px)]:w-8 [@media(max-height:520px)]:rounded-lg",
             uiFx.cardShadows && "shadow-md",
             uiFx.microMotion && "transition-transform duration-150",
             player.isBot ? "bg-indigo-900/90" : "bg-emerald-800/90",

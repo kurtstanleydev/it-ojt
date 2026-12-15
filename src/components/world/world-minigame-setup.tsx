@@ -42,8 +42,8 @@ export function BoxingPreMatchSetup({
   onExit: () => void;
 }) {
   return (
-    <div className={cn("pointer-events-auto absolute inset-0 z-40 flex items-center justify-center p-2.5 sm:p-4", uiFx.scrimClass)}>
-      <div className={cn("w-full max-w-[440px] max-h-[92dvh] overflow-y-auto rounded-2xl border border-white/18 p-4 text-white sm:p-5", uiFx.panelSurfaceClass)}>
+    <div className={cn("pointer-events-auto absolute inset-0 z-40 flex items-center justify-center p-2.5 sm:p-4 [@media(max-height:520px)]:p-1.5", uiFx.scrimClass)}>
+      <div className={cn("w-full max-w-[440px] max-h-[92dvh] overflow-y-auto rounded-2xl border border-white/18 p-4 text-white sm:p-5 [@media(max-height:520px)]:max-w-[580px] [@media(max-height:520px)]:max-h-[96dvh] [@media(max-height:520px)]:p-3", uiFx.panelSurfaceClass)}>
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-300/40 bg-amber-400/15 text-amber-300">
@@ -162,11 +162,11 @@ export function BoxingPreMatchSetup({
           </div>
         </div>
 
-        <p className="mt-2.5 font-mono text-[10px] text-white/55">
+        <p className="mt-2.5 font-mono text-[10px] text-white/55 [@media(max-height:520px)]:hidden">
           Controls: A/D or L/R footwork · J/K/L punch · S guard · W slip · Space special
         </p>
 
-        <div className="mt-3.5 flex items-center justify-end gap-2">
+        <div className="mt-3.5 flex items-center justify-end gap-2 [@media(max-height:520px)]:mt-2.5">
           <Button type="button" size="sm" variant="outline" onClick={onExit} className="h-9 border-white/20 bg-white/8 text-white hover:bg-white/16">
             Cancel
           </Button>
@@ -217,8 +217,8 @@ export function BasketballPreMatchSetup({
   onExit: () => void;
 }) {
   return (
-    <div className={cn("pointer-events-auto absolute inset-0 z-40 flex items-center justify-center p-2.5 sm:p-4", uiFx.scrimClass)}>
-      <div className={cn("w-full max-w-[480px] max-h-[92dvh] overflow-y-auto rounded-2xl border border-white/18 p-4 text-white sm:p-5", uiFx.panelSurfaceClass)}>
+    <div className={cn("pointer-events-auto absolute inset-0 z-40 flex items-center justify-center p-2.5 sm:p-4 [@media(max-height:520px)]:p-1.5", uiFx.scrimClass)}>
+      <div className={cn("w-full max-w-[480px] max-h-[92dvh] overflow-y-auto rounded-2xl border border-white/18 p-4 text-white sm:p-5 [@media(max-height:520px)]:max-w-[580px] [@media(max-height:520px)]:max-h-[96dvh] [@media(max-height:520px)]:p-3", uiFx.panelSurfaceClass)}>
         <div className="flex items-start justify-between gap-2">
           <div>
             <span className="inline-flex rounded bg-gradient-to-r from-red-600 to-amber-500 px-2 py-0.5 font-mono text-[10px] font-black italic text-white">
@@ -329,7 +329,7 @@ export function BasketballPreMatchSetup({
           </div>
         )}
 
-        <div className="mt-3.5 flex items-center justify-end gap-2">
+        <div className="mt-3.5 flex items-center justify-end gap-2 [@media(max-height:520px)]:mt-2.5">
           <Button type="button" size="sm" variant="outline" onClick={onExit} className="h-9 border-white/20 bg-white/8 text-white hover:bg-white/16">
             Leave Court
           </Button>

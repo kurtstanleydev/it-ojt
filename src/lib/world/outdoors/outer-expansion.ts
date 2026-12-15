@@ -11,6 +11,7 @@ import { createMiniSignTexture, type DistrictMaterials } from "@/lib/world/outdo
 import type { SkyPalette } from "@/lib/world/sky";
 import { createAsphaltRoadTexture } from "@/lib/world/textures/road-sign-textures";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
+import { createSoftRadialTexture } from "@/lib/world/three-textures";
 import { makeFrontSignBox } from "@/lib/world/three-utils";
 import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
@@ -188,40 +189,53 @@ export function buildOuterExpansionDistrict(
   railInst.instanceMatrix.needsUpdate = true;
   parent.add(railInst);
 
-  // 4. Instanced Outer Expressway Solar Streetlamps (22 poles, 3 draw calls!)
+  // 4. Instanced Outer Expressway Cantilever Streetlamps + Night Glow Pools (4 draw calls!)
   const lampLensMat = new three.MeshStandardMaterial({
     color: "#FFFBEB",
     emissive: "#FFD27D",
     emissiveIntensity: 0.25,
     roughness: 0.22,
   });
-  const poleInst = new three.InstancedMesh(
-    new three.CylinderGeometry(0.08, 0.12, 4.6, 7),
-    mats.darkIronMat,
-    OUTER_LAMP_COORDS.length,
-  );
-  const headInst = new three.InstancedMesh(
-    new three.BoxGeometry(0.45, 0.12, 0.28),
-    lampLensMat,
-    OUTER_LAMP_COORDS.length,
-  );
+  const outerGlowMat = new three.MeshBasicMaterial({
+    map: createSoftRadialTexture(three, "rgba(255, 224, 150, 0.46)", "rgba(255, 224, 150, 0)"),
+    transparent: true,
+    opacity: 0,
+    blending: three.AdditiveBlending,
+    depthWrite: false,
+  });
+  const nLamps = OUTER_LAMP_COORDS.length;
+  const poleInst = new three.InstancedMesh(new three.CylinderGeometry(0.08, 0.12, 4.6, 8), mats.darkIronMat, nLamps);
+  const armInst = new three.InstancedMesh(new three.BoxGeometry(0.075, 0.075, 1.15), mats.darkIronMat, nLamps);
+  const headInst = new three.InstancedMesh(new three.BoxGeometry(0.42, 0.12, 0.26), lampLensMat, nLamps);
+  const outerGlowInst = new three.InstancedMesh(new three.PlaneGeometry(5.6, 5.6), outerGlowMat, nLamps);
   OUTER_LAMP_COORDS.forEach((p, idx) => {
     const px = to3dX(p.x);
     const pz = to3dZ(p.y);
+    const armAngle = p.y < 0 ? 0 : p.y > 2600 ? Math.PI : p.x < 0 ? Math.PI / 2 : -Math.PI / 2;
+    const dx = Math.sin(armAngle);
+    const dz = Math.cos(armAngle);
     dummy.position.set(px, 2.3, pz);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.setScalar(1);
     dummy.updateMatrix();
     poleInst.setMatrixAt(idx, dummy.matrix);
-    dummy.position.set(px, 4.6, pz);
+    dummy.position.set(px + dx * 0.52, 4.58, pz + dz * 0.52);
+    dummy.rotation.set(0, armAngle, 0);
+    dummy.updateMatrix();
+    armInst.setMatrixAt(idx, dummy.matrix);
+    dummy.position.set(px + dx * 1.05, 4.52, pz + dz * 1.05);
     dummy.updateMatrix();
     headInst.setMatrixAt(idx, dummy.matrix);
+    dummy.position.set(px + dx * 1.15, 0.045, pz + dz * 1.15);
+    dummy.rotation.set(-Math.PI / 2, 0, 0);
+    dummy.updateMatrix();
+    outerGlowInst.setMatrixAt(idx, dummy.matrix);
   });
-  poleInst.instanceMatrix.needsUpdate = true;
-  headInst.instanceMatrix.needsUpdate = true;
-  poleInst.frustumCulled = false;
-  headInst.frustumCulled = false;
-  parent.add(poleInst, headInst);
+  for (const inst of [poleInst, armInst, headInst, outerGlowInst]) {
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+  }
+  parent.add(poleInst, armInst, headInst, outerGlowInst);
 
   // 5. CHUNK A: PETRO-OJT 24/7 Gas & Pit Stop Station (North Expressway)
   const petroGroup = new three.Group();
@@ -360,27 +374,53 @@ export function buildOuterExpansionDistrict(
   const tambayanGroup = new three.Group();
   const tx3 = to3dX(BIKER_TAMBAYAN_POS.x);
   const tz3 = to3dZ(BIKER_TAMBAYAN_POS.y);
+  const gazeboRoofMat = new three.MeshLambertMaterial({ color: "#B45309" });
+  const cafeWinMat = new three.MeshStandardMaterial({
+    color: "#FEF3C7",
+    emissive: "#FBBF24",
+    emissiveIntensity: 0.35,
+    roughness: 0.22,
+  });
   for (const gxOff of [-125, 125]) {
     const gx = to3dX(BIKER_TAMBAYAN_POS.x + gxOff);
     const gz = to3dZ(BIKER_TAMBAYAN_POS.y - 150);
     const deck = new three.Mesh(new three.BoxGeometry(3.2, 0.14, 2.6), mats.deckWoodMat);
     deck.position.set(gx, 0.07, gz);
     tambayanGroup.add(deck);
-    const roof = new three.Mesh(new three.ConeGeometry(2.35, 0.95, 4), mats.jeepRedMat);
+    const eaves = new three.Mesh(new three.BoxGeometry(3.55, 0.1, 2.95), mats.woodMat);
+    eaves.position.set(gx, 2.15, gz);
+    tambayanGroup.add(eaves);
+    const roof = new three.Mesh(new three.ConeGeometry(2.38, 0.88, 4), gazeboRoofMat);
     roof.rotation.y = Math.PI / 4;
-    roof.position.set(gx, 2.55, gz);
+    roof.position.set(gx, 2.62, gz);
     roof.castShadow = true;
     tambayanGroup.add(roof);
+    const lamp = new three.Mesh(new three.SphereGeometry(0.11, 7, 6), lampLensMat);
+    lamp.position.set(gx, 2.02, gz);
+    tambayanGroup.add(lamp);
     for (const [px, pz] of [[-1.3, -1.0], [1.3, -1.0], [-1.3, 1.0], [1.3, 1.0]] as const) {
       const post = new three.Mesh(new three.CylinderGeometry(0.06, 0.07, 2.1, 6), mats.woodMat);
       post.position.set(gx + px, 1.12, gz + pz);
       tambayanGroup.add(post);
     }
   }
+  const cartZ = to3dZ(BIKER_TAMBAYAN_POS.y + 170);
   const cart = new three.Mesh(new three.BoxGeometry(4.4, 2.05, 1.75), mats.woodMat);
-  cart.position.set(tx3, 1.04, to3dZ(BIKER_TAMBAYAN_POS.y + 170));
+  cart.position.set(tx3, 1.04, cartZ);
   cart.castShadow = true;
   tambayanGroup.add(cart);
+  for (const side of [-1, 1] as const) {
+    const win = new three.Mesh(new three.BoxGeometry(3.3, 0.72, 0.08), cafeWinMat);
+    win.position.set(tx3, 1.44, cartZ + side * 0.88);
+    tambayanGroup.add(win);
+    const counter = new three.Mesh(new three.BoxGeometry(3.6, 0.12, 0.38), mats.deckWoodMat);
+    counter.position.set(tx3, 1.02, cartZ + side * 1.0);
+    tambayanGroup.add(counter);
+    const awning = new three.Mesh(new three.BoxGeometry(4.55, 0.11, 0.84), gazeboRoofMat);
+    awning.position.set(tx3, 2.04, cartZ + side * 1.08);
+    awning.rotation.x = -side * 0.22;
+    tambayanGroup.add(awning);
+  }
   const tamSign = makeFrontSignBox(
     three,
     4.2,
@@ -390,10 +430,10 @@ export function buildOuterExpansionDistrict(
     mats.darkIronMat,
     0.42,
   );
-  tamSign.position.set(tx3, 2.42, to3dZ(BIKER_TAMBAYAN_POS.y + 170));
+  tamSign.position.set(tx3, 2.46, cartZ);
   tambayanGroup.add(tamSign);
   parent.add(tambayanGroup);
-  chunks.push({ group: tambayanGroup, cx: tx3, cz: tz3, radiusSq: 112 * 112, minQuality: "eco" });
+  chunks.push({ group: tambayanGroup, cx: tx3, cz: tz3, radiusSq: 118 * 118, minQuality: "eco" });
 
   // 8. Expressway Overhead Highway Gantry Arches (North & South 120 KPH Expressways!)
   const gantryGroup = new three.Group();
@@ -431,14 +471,17 @@ export function buildOuterExpansionDistrict(
   chunks.push({ group: gantryGroup, cx: 0, cz: 0, radiusSq: 185 * 185, minQuality: "balanced" });
 
   function applySky(sky: SkyPalette) {
-    lampLensMat.emissiveIntensity = sky.isNight ? 2.2 : sky.phase === "uwian" ? 1.2 : 0.2;
+    lampLensMat.emissiveIntensity = sky.isNight ? 2.4 : sky.phase === "uwian" ? 1.35 : 0.2;
     canopyGlowMat.emissiveIntensity = sky.isNight ? 1.45 : sky.phase === "uwian" ? 0.95 : 0.42;
+    cafeWinMat.emissiveIntensity = sky.isNight ? 1.5 : sky.phase === "uwian" ? 0.9 : 0.2;
+    outerGlowMat.opacity = sky.isNight ? 0.62 : sky.phase === "uwian" ? 0.28 : 0;
+    outerGlowInst.visible = outerGlowMat.opacity > 0.01;
   }
 
   function updateDistanceLod(camX: number, camZ: number, quality: WorldGraphicsQuality) {
     const potato = isPotatoQuality(quality);
     const low = isLowQuality(quality);
-    const qualityMult = potato ? 0.44 : quality === "eco" ? 0.62 : quality === "balanced" ? 0.88 : 1.15;
+    const qualityMult = potato ? 0.68 : quality === "eco" ? 0.82 : quality === "balanced" ? 0.96 : 1.18;
     for (let i = 0; i < chunks.length; i += 1) {
       const ch = chunks[i]!;
       if (ch.minQuality === "balanced" && low) {

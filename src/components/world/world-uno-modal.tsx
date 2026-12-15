@@ -288,10 +288,10 @@ export function WorldUnoModal({
     ) : null;
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="UNO Card Table" className={cn("fixed inset-0 z-50 flex items-center justify-center p-1.5 sm:p-4", uiFx.scrimClass)} onClick={onClose}>
+    <div role="dialog" aria-modal="true" aria-label="UNO Card Table" className={cn("fixed inset-0 z-50 flex items-center justify-center p-1.5 sm:p-4 [@media(max-height:520px)]:p-1", uiFx.scrimClass)} onClick={onClose}>
       <div
         className={cn(
-          "relative flex h-[min(95dvh,680px)] w-full max-w-[960px] flex-col overflow-hidden rounded-[22px] border-[6px] border-[#4A2B17] bg-[#0B4F37] text-white",
+          "relative flex h-[min(95dvh,680px)] w-full max-w-[960px] flex-col overflow-hidden rounded-[22px] border-[6px] border-[#4A2B17] bg-[#0B4F37] text-white [@media(max-height:520px)]:h-[97dvh] [@media(max-height:520px)]:rounded-xl [@media(max-height:520px)]:border-[3px]",
           uiFx.cardShadows && "shadow-[0_24px_64px_rgba(0,0,0,0.72),inset_0_0_0_2px_rgba(255,215,140,0.18)]",
         )}
         style={{ backgroundImage: uiFx.quality === "potato" ? undefined : FELT_BG }}
@@ -316,7 +316,7 @@ export function WorldUnoModal({
         </div>
 
         {/* Top Bar */}
-        <header className="relative z-20 flex shrink-0 items-center justify-between gap-2 px-3 pt-2.5 sm:px-4 sm:pt-3">
+        <header className="relative z-20 flex shrink-0 items-center justify-between gap-2 px-3 pt-2.5 sm:px-4 sm:pt-3 [@media(max-height:520px)]:px-2.5 [@media(max-height:520px)]:pt-1.5">
           <div className="flex min-w-0 items-center gap-2">
             <div className={cn("inline-flex items-center gap-1.5 rounded-full border border-amber-300/45 bg-black/55 px-2.5 py-1 font-mono text-xs font-black tabular-nums text-amber-200", uiFx.backdropBlur && "backdrop-blur-xs")}>
               <Clock className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
@@ -369,13 +369,13 @@ export function WorldUnoModal({
               <UnoTableFxOverlay fx={fx} uiFx={uiFx} isFinished={match.status === "finished"} />
 
               {/* Upper Row: Draw Pile + Top Opponent */}
-              <div className="relative z-10 flex min-h-[78px] items-start justify-center sm:min-h-[92px]">
-                <div className="absolute left-1 top-1 flex flex-col items-center sm:left-4 sm:top-2">
+              <div className="relative z-10 flex min-h-[78px] items-start justify-center sm:min-h-[92px] [@media(max-height:520px)]:min-h-[52px]">
+                <div className="absolute left-1 top-1 flex flex-col items-center sm:left-4 sm:top-2 [@media(max-height:520px)]:left-2 [@media(max-height:520px)]:top-0">
                   {isMyTurn ? (
                     <span
                       aria-hidden="true"
                       className={cn(
-                        "mb-1 inline-flex h-5 w-5 rounded-sm rotate-45 border border-amber-100 bg-amber-400",
+                        "mb-1 inline-flex h-5 w-5 rounded-sm rotate-45 border border-amber-100 bg-amber-400 [@media(max-height:520px)]:mb-0.5 [@media(max-height:520px)]:h-3.5 [@media(max-height:520px)]:w-3.5",
                         uiFx.microMotion && "animate-bounce",
                         uiFx.ambientGlow && "shadow-[0_0_12px_rgba(250,204,21,0.85)]",
                         !hasPlayableCard && "scale-110",
@@ -410,7 +410,7 @@ export function WorldUnoModal({
                   <div
                     key={uiFx.cardFlightAnim ? `stack-${fx.seq}` : "stack-static"}
                     className={cn(
-                      "relative flex h-[116px] w-[104px] items-center justify-center sm:h-[146px] sm:w-[126px]",
+                      "relative flex h-[116px] w-[104px] items-center justify-center sm:h-[146px] sm:w-[126px] [@media(max-height:520px)]:h-[82px] [@media(max-height:520px)]:w-[74px]",
                       uiFx.cardFlightAnim && fx.playFrom && "uno-discard-land",
                     )}
                   >

@@ -58,7 +58,7 @@ export function WorldStoreHud({
   return (
     <>
       {/* Unified Top-Right Store Status & Live Queue Dock */}
-      <div className="pointer-events-none absolute top-[5.25rem] right-[max(0.625rem,env(safe-area-inset-right))] z-20 flex max-w-[230px] flex-col items-end gap-1.5 sm:top-12">
+      <div className="pointer-events-none absolute top-[5.25rem] right-[max(0.625rem,env(safe-area-inset-right))] z-20 flex max-w-[230px] flex-col items-end gap-1.5 sm:top-12 [@media(max-height:540px)]:top-10">
         <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-border/90 bg-surface/96 px-3 py-1 font-mono text-[10.5px] font-semibold text-foreground shadow-[var(--shadow-popover)] tabular-nums">
           <Wallet className="h-3 w-3 text-primary" aria-hidden="true" />
           <span>₱{session.walletBalance.toLocaleString()}</span>
@@ -253,8 +253,8 @@ export function WorldStoreHud({
         session.hasEmptyTray ||
         session.shopId === "starsbak" ||
         (session.shopId === "seven-evelyn" && basketQty > 0)) ? (
-        <div className="pointer-events-none absolute right-14 bottom-[4.75rem] left-14 z-20 flex justify-center sm:right-2.5 sm:bottom-14 sm:left-2.5">
-          <div className="pointer-events-auto flex w-full max-w-lg flex-col gap-2 rounded-xl border border-border bg-surface/96 p-2.5 text-foreground shadow-[var(--shadow-popover)]">
+        <div className="pointer-events-none absolute right-14 bottom-[4.75rem] left-14 z-20 flex justify-center sm:right-2.5 sm:bottom-14 sm:left-2.5 [@media(max-height:540px)]:right-20 [@media(max-height:540px)]:bottom-11 [@media(max-height:540px)]:left-20">
+          <div className="pointer-events-auto flex w-full max-w-lg flex-col gap-2 rounded-xl border border-border bg-surface/96 p-2.5 text-foreground shadow-[var(--shadow-popover)] [@media(max-height:540px)]:gap-1.5 [@media(max-height:540px)]:p-2">
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
                 <UtensilsCrossed className="h-3.5 w-3.5 text-primary" aria-hidden="true" />

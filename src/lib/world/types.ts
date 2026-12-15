@@ -243,6 +243,7 @@ export interface WorldInitialData {
   currentUserId: string;
   isAdmin: boolean;
   initialWorldStyle: WorldAvatarStyle | null;
+  initialWorldRenderSettings?: WorldRenderSettings | null;
   initialDeskIndex: number | null;
   worldOnboardedAt: string | null;
   members: WorldMemberSnapshot[];

@@ -332,7 +332,7 @@ export function buildStreetTrafficSigns(
     metalness: 0.4,
   });
   const signPostInst = new three.InstancedMesh(
-    new three.CylinderGeometry(0.036, 0.042, 2.18, 7),
+    new three.CylinderGeometry(0.036, 0.042, 1.92, 7),
     signPostMat,
     TRAFFIC_SIGN_SPECS.length,
   );
@@ -354,11 +354,17 @@ export function buildStreetTrafficSigns(
   };
 
   const signFaceGeo = new three.PlaneGeometry(0.68, 0.68);
-  const signBackGeo = new three.BoxGeometry(0.64, 0.64, 0.025);
+  const signBackRectGeo = new three.BoxGeometry(0.64, 0.64, 0.026);
+  const signBackDiscGeo = new three.CylinderGeometry(0.32, 0.32, 0.026, 20);
+  signBackDiscGeo.rotateX(Math.PI / 2);
+  const signBackOctGeo = new three.CylinderGeometry(0.33, 0.33, 0.026, 8);
+  signBackOctGeo.rotateX(Math.PI / 2);
+  signBackOctGeo.rotateZ(Math.PI / 8);
+
   TRAFFIC_SIGN_SPECS.forEach((s, idx) => {
     const sx = to3dX(s.x);
     const sz = to3dZ(s.y);
-    dummy.position.set(sx, 1.09, sz);
+    dummy.position.set(sx, 0.96, sz);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.setScalar(1);
     dummy.updateMatrix();
@@ -368,17 +374,22 @@ export function buildStreetTrafficSigns(
     plateGroup.position.set(sx, 2.02, sz);
     plateGroup.rotation.y = s.rotY;
     const faceMat = getSignFaceMat(s.kind);
+    // Offset sign faces past post radius (0.042m) so the pole never bisects the sign plate!
     const frontFace = new three.Mesh(signFaceGeo, faceMat);
-    frontFace.position.z = 0.02;
+    frontFace.position.z = 0.046;
     plateGroup.add(frontFace);
     const backFace = new three.Mesh(signFaceGeo, faceMat);
     backFace.rotation.y = Math.PI;
-    backFace.position.z = -0.02;
+    backFace.position.z = -0.046;
     plateGroup.add(backFace);
-    if (s.kind !== "stop" && s.kind !== "speed-30" && s.kind !== "no-parking") {
-      const backing = new three.Mesh(signBackGeo, signBackMat);
-      plateGroup.add(backing);
-    }
+    const backGeo =
+      s.kind === "stop"
+        ? signBackOctGeo
+        : s.kind === "speed-30" || s.kind === "no-parking"
+          ? signBackDiscGeo
+          : signBackRectGeo;
+    const backing = new three.Mesh(backGeo, signBackMat);
+    plateGroup.add(backing);
     parent.add(plateGroup);
   });
   signPostInst.instanceMatrix.needsUpdate = true;

@@ -78,8 +78,8 @@ export function MobileWorkspaceHeader({
   isWorldActive = false,
 }: MobileWorkspaceHeaderProps) {
   return (
-    <header className="no-print apple-glass-header sticky top-0 z-30 pt-[env(safe-area-inset-top)] md:hidden">
-      <div className="flex h-12 items-center justify-between gap-2 px-4">
+    <header className="no-print apple-glass-header sticky top-0 z-30 pt-[env(safe-area-inset-top)] md:hidden [@media(max-height:540px)_and_(orientation:landscape)]:block">
+      <div className="flex h-12 items-center justify-between gap-2 px-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] [@media(max-height:540px)_and_(orientation:landscape)]:h-10">
         <Link
           href="/"
           className="flex min-h-9 min-w-0 items-center gap-2 text-foreground transition-opacity duration-150 active:opacity-70"
@@ -202,18 +202,23 @@ function MobileFabIcon({
 interface MobileGlassDockProps {
   activeNavIndex: number;
   isActive: (href: string) => boolean;
+  isWorldActive?: boolean;
 }
 
 export function MobileGlassDock({
   activeNavIndex,
   isActive,
+  isWorldActive = false,
 }: MobileGlassDockProps) {
   const showSidePill = activeNavIndex >= 0 && activeNavIndex !== 2;
 
   return (
     <nav
       aria-label="Mobile workspace navigation"
-      className="no-print pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-5 md:hidden"
+      className={cn(
+        "no-print pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-5 md:hidden [@media(max-height:540px)_and_(orientation:landscape)]:pt-2 [@media(max-height:540px)_and_(orientation:landscape)]:pb-[calc(0.25rem+env(safe-area-inset-bottom))]",
+        isWorldActive && "[@media(max-height:540px)_and_(orientation:landscape)]:hidden",
+      )}
     >
       <div className="apple-glass-dock pointer-events-auto relative mx-auto max-w-[396px] rounded-full px-1.5 py-1.5">
         <div className="relative grid grid-cols-5 items-center">

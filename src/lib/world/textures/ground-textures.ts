@@ -47,44 +47,57 @@ export function createCloverMeadowTexture(
     size,
     size,
     (ctx) => {
-      ctx.fillStyle = "#57A568";
+      ctx.fillStyle = "#56A264";
       ctx.fillRect(0, 0, size, size);
-      // Subtle sun-mowed park turf bands for architectural lawn richness
-      for (let b = 0; b < 8; b += 1) {
-        ctx.fillStyle = b % 2 === 0 ? "rgba(255, 255, 232, 0.045)" : "rgba(44, 108, 46, 0.045)";
-        ctx.fillRect(b * 64, 0, 64, size);
-      }
-      for (let i = 0; i < 48; i += 1) {
-        const r = 30 + (i % 4) * 14;
-        ctx.fillStyle =
-          i % 2 === 0 ? "rgba(30, 106, 78, 0.16)" : "rgba(167, 212, 104, 0.18)";
-        drawWrapped(size, (i * 151 + 37) % size, (i * 109 + 53) % size, r + 2, (ox, oy) => {
+      // Soft radial tonal washes (wrapped seamlessly, zero linear banding or repeating stripes)
+      for (let i = 0; i < 36; i += 1) {
+        const r = 46 + (i % 4) * 20;
+        const cx = (i * 151 + i * i * 7 + 37) % size;
+        const cy = (i * 109 + i * i * 11 + 53) % size;
+        const inner = i % 2 === 0 ? "rgba(154, 214, 102, 0.11)" : "rgba(32, 104, 68, 0.11)";
+        const outer = i % 2 === 0 ? "rgba(154, 214, 102, 0)" : "rgba(32, 104, 68, 0)";
+        drawWrapped(size, cx, cy, r + 2, (ox, oy) => {
+          const grad = ctx.createRadialGradient(ox, oy, 2, ox, oy, r);
+          grad.addColorStop(0, inner);
+          grad.addColorStop(1, outer);
+          ctx.fillStyle = grad;
           ctx.beginPath();
           ctx.arc(ox, oy, r, 0, Math.PI * 2);
           ctx.fill();
         });
       }
-      for (let i = 0; i < 84; i += 1) {
-        const rot = (i % 6) * 0.45;
+      // Fine painterly grass blade tufts & organic clover flecks
+      for (let i = 0; i < 190; i += 1) {
+        const bx = (i * 89 + i * i * 3 + 29) % size;
+        const by = (i * 131 + i * i * 5 + 17) % size;
+        const tilt = ((i % 7) - 3) * 0.24;
         ctx.fillStyle =
-          i % 3 === 0 ? "rgba(74, 148, 66, 0.28)" : "rgba(174, 232, 144, 0.28)";
-        drawWrapped(size, (i * 89 + 29) % size, (i * 131 + 17) % size, 10, (ox, oy) => {
+          i % 3 === 0
+            ? "rgba(42, 118, 62, 0.24)"
+            : i % 3 === 1
+              ? "rgba(166, 224, 126, 0.22)"
+              : "rgba(96, 178, 92, 0.2)";
+        drawWrapped(size, bx, by, 8, (ox, oy) => {
           ctx.beginPath();
-          ctx.ellipse(ox, oy, 6.5, 3.6, rot, 0, Math.PI * 2);
+          ctx.ellipse(ox, oy, 4.4, 1.8, tilt, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(ox + 3.2, oy - 1.5, 3.6, 1.5, tilt + 0.65, 0, Math.PI * 2);
           ctx.fill();
         });
       }
-      for (let i = 0; i < 12; i += 1) {
+      // Subtle scattered wildflower specks
+      for (let i = 0; i < 10; i += 1) {
         ctx.fillStyle =
-          i % 2 === 0 ? "rgba(255, 253, 238, 0.65)" : "rgba(254, 240, 138, 0.6)";
+          i % 2 === 0 ? "rgba(255, 253, 238, 0.52)" : "rgba(254, 240, 138, 0.48)";
         drawWrapped(size, (i * 197 + 61) % size, (i * 163 + 43) % size, 4, (ox, oy) => {
           ctx.beginPath();
-          ctx.arc(ox, oy, 2.2, 0, Math.PI * 2);
+          ctx.arc(ox, oy, 1.9, 0, Math.PI * 2);
           ctx.fill();
         });
       }
     },
-    { repeatX: 20, repeatY: 14, anisotropy },
+    { repeatX: 16, repeatY: 11, anisotropy },
   );
 }
 
@@ -414,4 +427,66 @@ export function createStudioCarpetTexture(
     },
     { anisotropy },
   );
+}
+
+export function createConcretePaverPadTexture(
+  three: typeof THREE,
+  anisotropy = 4,
+): THREE.CanvasTexture {
+  const size = 256;
+  return makeCanvasTexture(three, size, size, (ctx) => {
+    ctx.fillStyle = "#C7CDD6";
+    ctx.fillRect(0, 0, size, size);
+    for (let r = 0; r < 2; r += 1) {
+      for (let c = 0; c < 2; c += 1) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? "#CED4DC" : "#C1C8D2";
+        ctx.fillRect(c * 128 + 2, r * 128 + 2, 124, 124);
+      }
+    }
+    for (let i = 0; i < 240; i += 1) {
+      ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.16)" : "rgba(71,85,105,0.12)";
+      ctx.fillRect((i * 67 + 11) % size, (i * 97 + 19) % size, 2 + (i % 2), 2);
+    }
+    ctx.strokeStyle = "rgba(71, 85, 105, 0.34)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, 128); ctx.lineTo(size, 128);
+    ctx.moveTo(128, 0); ctx.lineTo(128, size);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.24)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 131); ctx.lineTo(size, 131);
+    ctx.moveTo(131, 0); ctx.lineTo(131, size);
+    ctx.stroke();
+  }, { repeatX: 3, repeatY: 5, anisotropy });
+}
+
+export function createFeatheredEarthClearingTexture(
+  three: typeof THREE,
+  anisotropy = 4,
+): THREE.CanvasTexture {
+  const size = 256;
+  return makeCanvasTexture(three, size, size, (ctx) => {
+    ctx.clearRect(0, 0, size, size);
+    const grad = ctx.createRadialGradient(128, 128, 22, 128, 128, 124);
+    grad.addColorStop(0, "rgba(76, 61, 47, 0.96)");
+    grad.addColorStop(0.32, "rgba(136, 109, 82, 0.92)");
+    grad.addColorStop(0.68, "rgba(148, 124, 94, 0.72)");
+    grad.addColorStop(0.88, "rgba(122, 114, 80, 0.24)");
+    grad.addColorStop(1, "rgba(104, 122, 74, 0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 140; i += 1) {
+      const ang = i * 2.39996;
+      const rad = Math.sqrt((i + 0.5) / 140) * 104;
+      const fade = Math.max(0, 1 - rad / 112);
+      ctx.fillStyle = i % 3 === 0
+        ? `rgba(218, 194, 158, ${(0.34 * fade).toFixed(2)})`
+        : `rgba(74, 54, 38, ${(0.28 * fade).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(128 + Math.cos(ang) * rad, 128 + Math.sin(ang) * rad, 1.8 + (i % 3), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }, { anisotropy });
 }

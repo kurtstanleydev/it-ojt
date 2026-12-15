@@ -100,12 +100,14 @@ export function WorldOnboardingOverlay({
     >
       <div
         className={cn(
-          "flex w-full max-w-[640px] flex-col overflow-hidden rounded-2xl border border-border bg-surface text-foreground shadow-[var(--shadow-popover)]",
-          isCompactLandscape ? "h-[95dvh]" : "h-[min(90dvh,680px)]",
+          "flex w-full flex-col overflow-hidden rounded-2xl border border-border bg-surface text-foreground shadow-[var(--shadow-popover)]",
+          isCompactLandscape
+            ? "h-[96dvh] max-w-[740px] rounded-xl"
+            : "h-[min(90dvh,680px)] max-w-[640px]",
         )}
       >
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-canvas px-3.5 py-2.5 sm:px-4">
+        <div className={cn("flex shrink-0 items-center justify-between gap-2 border-b border-border bg-canvas px-3.5 sm:px-4", isCompactLandscape ? "py-1.5" : "py-2.5")}>
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
               <Compass className="h-4 w-4" aria-hidden="true" />
@@ -189,7 +191,7 @@ export function WorldOnboardingOverlay({
           )}
         >
           {step === "desk" ? (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div className={cn("grid gap-2", isCompactLandscape ? "grid-cols-4" : "grid-cols-2 sm:grid-cols-3")}>
               {desks.map((desk) => {
                 const occupant = desk.memberId ? memberById.get(desk.memberId) : null;
                 const isMine = desk.index === selectedDeskIndex;
@@ -250,7 +252,7 @@ export function WorldOnboardingOverlay({
         </div>
 
         {/* Footer */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border bg-canvas px-3.5 py-2.5 sm:px-4">
+        <div className={cn("flex shrink-0 items-center justify-between gap-2 border-t border-border bg-canvas px-3.5 sm:px-4", isCompactLandscape ? "py-1.5" : "py-2.5")}>
           {step === "desk" ? (
             <>
               <button

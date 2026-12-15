@@ -51,6 +51,13 @@ export const SAVED_WORLD_OUTFITS = [
 ] as const;
 export const SAVED_WORLD_MOBILITY = ["standing", "wheelchair"] as const;
 export const SAVED_WORLD_EYEWEAR = ["none", "glasses", "shades"] as const;
+export const SAVED_WORLD_GRAPHICS_QUALITIES = [
+  "potato",
+  "eco",
+  "balanced",
+  "high",
+] as const;
+export const SAVED_WORLD_FPS_CAPS = [30, 60, 120] as const;
 
 export type SavedTheme = (typeof SAVED_THEMES)[number];
 export type SavedTimelineView = (typeof SAVED_TIMELINE_VIEWS)[number];
@@ -65,6 +72,16 @@ export type SavedWorldGender = (typeof SAVED_WORLD_GENDERS)[number];
 export type SavedWorldOutfit = (typeof SAVED_WORLD_OUTFITS)[number];
 export type SavedWorldMobility = (typeof SAVED_WORLD_MOBILITY)[number];
 export type SavedWorldEyewear = (typeof SAVED_WORLD_EYEWEAR)[number];
+export type SavedWorldGraphicsQuality =
+  (typeof SAVED_WORLD_GRAPHICS_QUALITIES)[number];
+export type SavedWorldFpsCap = (typeof SAVED_WORLD_FPS_CAPS)[number];
+
+export interface SavedWorldRenderSettings {
+  quality: SavedWorldGraphicsQuality;
+  fpsCap: SavedWorldFpsCap;
+  showFps: boolean;
+  autoQuality: boolean;
+}
 
 export interface SavedWorldStyle {
   shirtColor: string;
@@ -93,6 +110,7 @@ export interface UserUiPreferences {
   tutorialCompletedAt?: string;
   browserNotifications?: boolean;
   worldStyle?: SavedWorldStyle;
+  worldRenderSettings?: SavedWorldRenderSettings;
   worldDeskIndex?: number;
   worldOnboardedAt?: string;
 }

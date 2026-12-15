@@ -4,20 +4,20 @@ import type { SkyPalette } from "@/lib/world/sky";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import { createSoftRadialTexture } from "@/lib/world/three-textures";
 
-/** Utility pole spans carrying sagging overhead power & telecom wires. */
+/**
+ * Roadside overhead utility spans — central crossings (Studio porch [2,3],
+ * Campfire/Terminal plaza [8,9], and cross-block feeders) run underground
+ * so no wires slice across buildings, signage, or pedestrian plazas.
+ */
 const WIRE_SPANS: ReadonlyArray<readonly [number, number]> = [
   [0, 1],
   [1, 2],
-  [2, 3],
   [3, 4],
   [4, 5],
   [6, 7],
   [7, 8],
-  [8, 9],
   [9, 10],
   [10, 11],
-  // Cross-island feeder line along West Connector block (East court side runs underground)
-  [1, 7],
 ];
 
 export interface StreetPosteHandles {
@@ -260,13 +260,11 @@ export function buildStreetPostes(
   );
   balancedGroup.add(transformerInst, napBoxInst);
 
-  // 5. Merged Sagging Overhead Power & Telecom Utility Catenaries (1 draw call!)
+  // 5. Merged High-Clearance Overhead Power Utility Catenaries (1 draw call!)
   const wirePositions: number[] = [];
   const wireLines: ReadonlyArray<{ yBase: number; zOff: number; sag: number }> = [
-    { yBase: 5.04, zOff: -0.56, sag: 0.42 },
-    { yBase: 5.04, zOff: 0.56, sag: 0.42 },
-    // Lower bundled telecom ("spaghetti") cable bundle characteristic of PH streets
-    { yBase: 3.15, zOff: 0.12, sag: 0.58 },
+    { yBase: 5.04, zOff: -0.48, sag: 0.22 },
+    { yBase: 5.04, zOff: 0.48, sag: 0.22 },
   ];
   const segments = 8;
   for (const [aIdx, bIdx] of WIRE_SPANS) {
@@ -279,7 +277,7 @@ export function buildStreetPostes(
     const dist = Math.hypot(bx - ax, bz - az);
     const isLong = dist > 14;
     for (const line of wireLines) {
-      const sag = line.sag * (isLong ? 1.35 : 0.9);
+      const sag = line.sag * (isLong ? 1.15 : 0.85);
       for (let s = 0; s < segments; s += 1) {
         const t0 = s / segments;
         const t1 = (s + 1) / segments;
@@ -303,17 +301,21 @@ export function buildStreetPostes(
   );
   const wireMesh = new three.LineSegments(
     wireGeo,
-    new three.LineBasicMaterial({ color: "#1E293B" }),
+    new three.LineBasicMaterial({
+      color: "#475569",
+      transparent: true,
+      opacity: 0.56,
+    }),
   );
   balancedGroup.add(wireMesh);
 
   function applySky(sky: SkyPalette) {
     lampLensMat.emissiveIntensity = sky.isNight
-      ? 2.1
+      ? 2.4
       : sky.phase === "uwian"
-        ? 1.15
+        ? 1.35
         : 0.2;
-    glowPoolMat.opacity = sky.isNight ? 0.54 : sky.phase === "uwian" ? 0.28 : 0;
+    glowPoolMat.opacity = sky.isNight ? 0.68 : sky.phase === "uwian" ? 0.34 : 0;
     glowPoolInst.visible = glowPoolMat.opacity > 0.01;
   }
 

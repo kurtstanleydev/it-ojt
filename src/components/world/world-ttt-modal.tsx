@@ -188,12 +188,12 @@ export function WorldTttModal({
     >
       <div
         className={cn(
-          "flex w-full max-w-[420px] max-h-[92dvh] flex-col overflow-hidden rounded-2xl border border-border bg-surface text-foreground",
+          "flex w-full max-w-[420px] max-h-[92dvh] flex-col overflow-hidden rounded-2xl border border-border bg-surface text-foreground [@media(max-height:520px)]:max-w-[580px] [@media(max-height:520px)]:max-h-[96dvh]",
           uiFx.cardShadows && "shadow-[var(--shadow-popover)]",
         )}
         onClick={(e) => e.stopPropagation()}
       >
-        <header className="flex shrink-0 items-center justify-between border-b border-border bg-canvas px-4 py-3">
+        <header className="flex shrink-0 items-center justify-between border-b border-border bg-canvas px-4 py-3 [@media(max-height:520px)]:px-3 [@media(max-height:520px)]:py-2">
           <div>
             <h2 className="text-sm font-bold">Playroom Tic-Tac-Toe</h2>
             <p className="font-mono text-[10.5px] text-muted-foreground">
@@ -227,7 +227,7 @@ export function WorldTttModal({
         </header>
 
         {phase === "setup" ? (
-          <div className="space-y-3.5 overflow-y-auto p-4">
+          <div className="space-y-3.5 overflow-y-auto p-4 [@media(max-height:520px)]:space-y-2.5 [@media(max-height:520px)]:p-3">
             {openPvpHost ? (
               <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2">
                 <div className="min-w-0">
@@ -244,6 +244,7 @@ export function WorldTttModal({
               </div>
             ) : null}
 
+            <div className="space-y-3.5 [@media(max-height:520px)]:grid [@media(max-height:520px)]:grid-cols-2 [@media(max-height:520px)]:gap-2.5 [@media(max-height:520px)]:space-y-0">
             <div>
               <p className="mb-1.5 font-mono text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
                 Opponent
@@ -253,7 +254,7 @@ export function WorldTttModal({
                   type="button"
                   onClick={() => setSetupVsBot(true)}
                   className={cn(
-                    "flex flex-col items-start rounded-xl border p-3 text-left transition-colors",
+                    "flex flex-col items-start rounded-xl border p-3 text-left transition-colors [@media(max-height:520px)]:p-2",
                     setupVsBot ? "border-primary bg-accent-soft text-foreground" : "border-border bg-canvas text-muted-foreground hover:bg-subtle",
                   )}
                 >
@@ -265,7 +266,7 @@ export function WorldTttModal({
                   type="button"
                   onClick={() => setSetupVsBot(false)}
                   className={cn(
-                    "flex flex-col items-start rounded-xl border p-3 text-left transition-colors",
+                    "flex flex-col items-start rounded-xl border p-3 text-left transition-colors [@media(max-height:520px)]:p-2",
                     !setupVsBot ? "border-primary bg-accent-soft text-foreground" : "border-border bg-canvas text-muted-foreground hover:bg-subtle",
                   )}
                 >
@@ -285,7 +286,7 @@ export function WorldTttModal({
                   type="button"
                   onClick={() => setSetupMode("classic")}
                   className={cn(
-                    "flex flex-col items-start rounded-xl border p-3 text-left transition-colors",
+                    "flex flex-col items-start rounded-xl border p-3 text-left transition-colors [@media(max-height:520px)]:p-2",
                     setupMode === "classic" ? "border-primary bg-accent-soft text-foreground" : "border-border bg-canvas text-muted-foreground hover:bg-subtle",
                   )}
                 >
@@ -296,7 +297,7 @@ export function WorldTttModal({
                   type="button"
                   onClick={() => setSetupMode("infinity")}
                   className={cn(
-                    "flex flex-col items-start rounded-xl border p-3 text-left transition-colors",
+                    "flex flex-col items-start rounded-xl border p-3 text-left transition-colors [@media(max-height:520px)]:p-2",
                     setupMode === "infinity" ? "border-primary bg-accent-soft text-foreground" : "border-border bg-canvas text-muted-foreground hover:bg-subtle",
                   )}
                 >
@@ -307,6 +308,7 @@ export function WorldTttModal({
                   <span className="mt-0.5 font-mono text-[10px]">Oldest mark vanishes</span>
                 </button>
               </div>
+            </div>
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-1">
@@ -320,49 +322,9 @@ export function WorldTttModal({
             </div>
           </div>
         ) : (
-          <div className="space-y-3 overflow-y-auto p-4">
-            {/* Scorebug */}
-            <div className="grid grid-cols-3 gap-2 text-center font-mono text-xs">
-              <div
-                className={cn(
-                  "rounded-xl border px-2 py-1.5",
-                  game.turn === "X" && !game.winner
-                    ? "border-red-500/50 bg-red-500/10"
-                    : "border-border bg-canvas",
-                )}
-              >
-                <p className="truncate text-[10px] font-semibold text-red-500">
-                  X · {game.playerXName}
-                </p>
-                <p className="text-base font-black tabular-nums">{game.xScore}</p>
-              </div>
-              <div className="rounded-xl border border-border bg-canvas px-2 py-1.5">
-                <p className="text-[10px] text-muted-foreground">Draws</p>
-                <p className="text-base font-black tabular-nums">{game.draws}</p>
-              </div>
-              <div
-                className={cn(
-                  "rounded-xl border px-2 py-1.5",
-                  game.turn === "O" && !game.winner
-                    ? "border-blue-500/50 bg-blue-500/10"
-                    : "border-border bg-canvas",
-                )}
-              >
-                <p className="truncate text-[10px] font-semibold text-blue-500">
-                  O · {game.playerOName}
-                </p>
-                <p className="text-base font-black tabular-nums">{game.oScore}</p>
-              </div>
-            </div>
-
-            {!game.vsBot && !game.playerOId && game.playerXId !== currentUserId ? (
-              <Button type="button" size="sm" onClick={handleJoinAsO} className="w-full">
-                Join as O vs {game.playerXName}
-              </Button>
-            ) : null}
-
-            {/* 3x3 Board */}
-            <div className="mx-auto grid max-w-[252px] grid-cols-3 gap-2">
+          <div className="space-y-3 overflow-y-auto p-4 [@media(max-height:520px)]:grid [@media(max-height:520px)]:grid-cols-[196px_1fr] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:gap-3.5 [@media(max-height:520px)]:space-y-0 [@media(max-height:520px)]:p-3">
+            {/* 3x3 Board (left column in compact landscape!) */}
+            <div className="order-2 mx-auto grid w-full max-w-[252px] grid-cols-3 gap-2 [@media(max-height:520px)]:order-1 [@media(max-height:520px)]:max-w-[186px] [@media(max-height:520px)]:gap-1.5">
               {game.board.map((cell, idx) => {
                 const isWinCell = game.winLine?.includes(idx) ?? false;
                 const isFading = idx === fadingCellIdx;
@@ -373,7 +335,7 @@ export function WorldTttModal({
                     disabled={!canPlay || cell !== null}
                     onClick={() => handleCellClick(idx)}
                     className={cn(
-                      "flex aspect-square items-center justify-center rounded-xl border-2 font-mono text-3xl font-black",
+                      "flex aspect-square items-center justify-center rounded-xl border-2 font-mono text-3xl font-black [@media(max-height:520px)]:rounded-lg [@media(max-height:520px)]:text-2xl",
                       uiFx.microMotion && "transition-transform active:scale-95",
                       isWinCell
                         ? "border-emerald-500 bg-emerald-500/15"
@@ -395,33 +357,75 @@ export function WorldTttModal({
               })}
             </div>
 
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-mono text-xs font-semibold">
-                {game.winner ? (
-                  <>
-                    <Trophy className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-hidden="true" />
-                    <span className="truncate">
-                      {game.winner === "draw"
-                        ? "It's a Draw!"
-                        : `${game.winner === "X" ? game.playerXName : game.playerOName} Wins!`}
-                    </span>
-                  </>
-                ) : !game.vsBot && !game.playerOId ? (
-                  "Waiting for opponent..."
-                ) : (
-                  `Turn: ${game.turn === "X" ? game.playerXName : game.playerOName}`
-                )}
-              </span>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => broadcastState(resetTttRound(game))}
-                className="h-8 shrink-0 gap-1.5 font-mono text-xs"
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                Rematch
-              </Button>
+            {/* Scorebug & Status (right column in compact landscape!) */}
+            <div className="order-1 space-y-3 [@media(max-height:520px)]:order-2 [@media(max-height:520px)]:space-y-2.5">
+              <div className="grid grid-cols-3 gap-2 text-center font-mono text-xs">
+                <div
+                  className={cn(
+                    "rounded-xl border px-2 py-1.5",
+                    game.turn === "X" && !game.winner
+                      ? "border-red-500/50 bg-red-500/10"
+                      : "border-border bg-canvas",
+                  )}
+                >
+                  <p className="truncate text-[10px] font-semibold text-red-500">
+                    X · {game.playerXName}
+                  </p>
+                  <p className="text-base font-black tabular-nums">{game.xScore}</p>
+                </div>
+                <div className="rounded-xl border border-border bg-canvas px-2 py-1.5">
+                  <p className="text-[10px] text-muted-foreground">Draws</p>
+                  <p className="text-base font-black tabular-nums">{game.draws}</p>
+                </div>
+                <div
+                  className={cn(
+                    "rounded-xl border px-2 py-1.5",
+                    game.turn === "O" && !game.winner
+                      ? "border-blue-500/50 bg-blue-500/10"
+                      : "border-border bg-canvas",
+                  )}
+                >
+                  <p className="truncate text-[10px] font-semibold text-blue-500">
+                    O · {game.playerOName}
+                  </p>
+                  <p className="text-base font-black tabular-nums">{game.oScore}</p>
+                </div>
+              </div>
+
+              {!game.vsBot && !game.playerOId && game.playerXId !== currentUserId ? (
+                <Button type="button" size="sm" onClick={handleJoinAsO} className="w-full">
+                  Join as O vs {game.playerXName}
+                </Button>
+              ) : null}
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-mono text-xs font-semibold">
+                  {game.winner ? (
+                    <>
+                      <Trophy className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-hidden="true" />
+                      <span className="truncate">
+                        {game.winner === "draw"
+                          ? "It's a Draw!"
+                          : `${game.winner === "X" ? game.playerXName : game.playerOName} Wins!`}
+                      </span>
+                    </>
+                  ) : !game.vsBot && !game.playerOId ? (
+                    "Waiting for opponent..."
+                  ) : (
+                    `Turn: ${game.turn === "X" ? game.playerXName : game.playerOName}`
+                  )}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => broadcastState(resetTttRound(game))}
+                  className="h-8 shrink-0 gap-1.5 font-mono text-xs"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Rematch
+                </Button>
+              </div>
             </div>
           </div>
         )}

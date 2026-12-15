@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { WORLD_EMOTES } from "@/components/world/world-hud";
 import {
+  areRenderSettingsEqual,
   detectDeviceGraphicsProfile,
   resolveStoredRenderSettings,
   stepDownGraphicsQuality,
@@ -52,6 +53,7 @@ export function useWorldSessionEffects(options: {
   userId: string;
   graduated: boolean;
   initialWorldStyle: WorldAvatarStyle | null;
+  initialWorldRenderSettings?: WorldRenderSettings | null;
   soundscape: WorldSoundscape;
   activePanel: WorldActivePanel;
   activeShop: WorldShopInteriorInfo | null;
@@ -73,6 +75,7 @@ export function useWorldSessionEffects(options: {
     userId,
     graduated,
     initialWorldStyle,
+    initialWorldRenderSettings = null,
     soundscape,
     activePanel,
     activeShop,
@@ -155,6 +158,13 @@ export function useWorldSessionEffects(options: {
   const [renderSettings, setRenderSettings] = useState<WorldRenderSettings>(
     DEFAULT_RENDER_SETTINGS,
   );
+  const [savedRenderSettings, setSavedRenderSettings] = useState<WorldRenderSettings>(
+    DEFAULT_RENDER_SETTINGS,
+  );
+  const [renderSaveStatus, setRenderSaveStatus] = useState<
+    "idle" | "saving" | "saved"
+  >("idle");
+  const saveFeedbackTimerRef = useRef<number | null>(null);
   const [detectedGraphics, setDetectedGraphics] =
     useState<DetectedGraphicsProfile | null>(null);
   const [graphicsReady, setGraphicsReady] = useState(false);
@@ -167,6 +177,15 @@ export function useWorldSessionEffects(options: {
   useEffect(() => {
     renderSettingsRef.current = renderSettings;
   }, [renderSettings]);
+
+  useEffect(
+    () => () => {
+      if (saveFeedbackTimerRef.current !== null) {
+        window.clearTimeout(saveFeedbackTimerRef.current);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     const id = window.requestAnimationFrame(() => {
@@ -190,11 +209,16 @@ export function useWorldSessionEffects(options: {
       } catch {
         // Ignore style storage errors.
       }
-      setRenderSettings(resolveStoredRenderSettings(profile));
+      const resolved = resolveStoredRenderSettings(
+        profile,
+        initialWorldRenderSettings,
+      );
+      setRenderSettings(resolved);
+      setSavedRenderSettings(resolved);
       setGraphicsReady(true);
     });
     return () => window.cancelAnimationFrame(id);
-  }, [initialWorldStyle]);
+  }, [initialWorldStyle, initialWorldRenderSettings]);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -313,16 +337,61 @@ export function useWorldSessionEffects(options: {
     }).catch(() => {});
   }, []);
 
-  const saveRenderSettings = useCallback((next: WorldRenderSettings) => {
+  const previewRenderSettings = useCallback((next: WorldRenderSettings) => {
     lowFpsStreakRef.current = 0;
     setAutoDowngradeNotice(null);
+    setRenderSaveStatus("idle");
     setRenderSettings(next);
+  }, []);
+
+  const saveRenderSettings = useCallback((nextOverride?: WorldRenderSettings) => {
+    const target = nextOverride ?? renderSettingsRef.current;
+    const normalized: WorldRenderSettings = {
+      quality: target.quality,
+      fpsCap: target.fpsCap,
+      showFps: Boolean(target.showFps),
+      autoQuality: Boolean(target.autoQuality),
+    };
+    lowFpsStreakRef.current = 0;
+    setAutoDowngradeNotice(null);
+    setRenderSettings(normalized);
+    setSavedRenderSettings(normalized);
+    setRenderSaveStatus("saving");
     try {
-      window.localStorage.setItem(WORLD_RENDER_STORAGE_KEY, JSON.stringify(next));
+      window.localStorage.setItem(WORLD_RENDER_STORAGE_KEY, JSON.stringify(normalized));
     } catch {
       // Ignore storage errors.
     }
+    void fetch("/api/profile/preferences", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ worldRenderSettings: normalized }),
+      keepalive: true,
+    })
+      .catch(() => {})
+      .finally(() => {
+        setRenderSaveStatus("saved");
+        if (saveFeedbackTimerRef.current !== null) {
+          window.clearTimeout(saveFeedbackTimerRef.current);
+        }
+        saveFeedbackTimerRef.current = window.setTimeout(() => {
+          setRenderSaveStatus("idle");
+          saveFeedbackTimerRef.current = null;
+        }, 2200);
+      });
   }, []);
+
+  const revertRenderSettings = useCallback(() => {
+    lowFpsStreakRef.current = 0;
+    setAutoDowngradeNotice(null);
+    setRenderSaveStatus("idle");
+    setRenderSettings(savedRenderSettings);
+  }, [savedRenderSettings]);
+
+  const hasUnsavedRenderChanges = !areRenderSettingsEqual(
+    renderSettings,
+    savedRenderSettings,
+  );
 
   const handleEngineFpsSample = useCallback(
     (fps: number, onUpdateReadout: (val: number) => void) => {
@@ -391,7 +460,11 @@ export function useWorldSessionEffects(options: {
     selfStyle,
     saveStyle,
     renderSettings,
+    hasUnsavedRenderChanges,
+    renderSaveStatus,
+    previewRenderSettings,
     saveRenderSettings,
+    revertRenderSettings,
     detectedGraphics,
     graphicsReady,
     autoDowngradeNotice,

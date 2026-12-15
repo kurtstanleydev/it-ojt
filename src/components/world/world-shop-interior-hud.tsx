@@ -37,7 +37,7 @@ export function WorldShopInteriorHud({
     <>
       {/* Inside-Shop Floating Bar (compact top-center dock, safe in portrait & landscape) */}
       {activeShop ? (
-        <div className="pointer-events-none absolute top-11 right-2.5 left-2.5 z-20 flex justify-center sm:top-2.5">
+        <div className="pointer-events-none absolute top-11 right-2.5 left-2.5 z-20 flex justify-center sm:top-2.5 [@media(max-height:540px)]:top-1.5">
           <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-border/90 bg-surface/96 p-0.5 shadow-[var(--shadow-popover)] backdrop-blur-xs">
             <button
               type="button"

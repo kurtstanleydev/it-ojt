@@ -40,8 +40,8 @@ export function BasketballScorebug({
             : display.zoneLabel;
 
   return (
-    <div className="pointer-events-none absolute top-2.5 right-3 left-3 z-30 flex justify-center">
-      <div className={cn("pointer-events-auto flex h-11 items-center gap-2 rounded-full border border-white/14 px-2.5 text-white", uiFx.hudPillClass)}>
+    <div className="pointer-events-none absolute top-2.5 right-3 left-3 z-30 flex justify-center [@media(max-height:520px)]:top-1.5">
+      <div className={cn("pointer-events-auto flex h-11 items-center gap-2 rounded-full border border-white/14 px-2.5 text-white [@media(max-height:520px)]:h-9 [@media(max-height:520px)]:gap-1.5 [@media(max-height:520px)]:px-2", uiFx.hudPillClass)}>
         <div className="flex items-center gap-1.5">
           <button
             type="button"

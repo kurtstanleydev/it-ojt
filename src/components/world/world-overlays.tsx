@@ -111,6 +111,8 @@ interface WorldViewportControlsProps {
   soundscape: WorldSoundscape;
   selfStyle: WorldAvatarStyle;
   renderSettings: WorldRenderSettings;
+  hasUnsavedRenderChanges?: boolean;
+  renderSaveStatus?: "idle" | "saving" | "saved";
   detectedGraphics?: DetectedGraphicsProfile | null;
   isFullView?: boolean;
   isLandscapeMode?: boolean;
@@ -127,6 +129,8 @@ interface WorldViewportControlsProps {
   onTriggerNearby: () => void;
   onChangeStyle: (next: WorldAvatarStyle) => void;
   onChangeRenderSettings: (next: WorldRenderSettings) => void;
+  onSaveRenderSettings?: () => void;
+  onRevertRenderSettings?: () => void;
   onToggleFullView?: () => void;
   onToggleLandscapeView?: () => void;
   onWalkToDesk: (memberId: string) => void;
@@ -179,6 +183,8 @@ export function WorldViewportControls({
   soundscape,
   selfStyle,
   renderSettings,
+  hasUnsavedRenderChanges,
+  renderSaveStatus,
   detectedGraphics,
   isFullView,
   isLandscapeMode,
@@ -195,6 +201,8 @@ export function WorldViewportControls({
   onTriggerNearby,
   onChangeStyle,
   onChangeRenderSettings,
+  onSaveRenderSettings,
+  onRevertRenderSettings,
   onToggleFullView,
   onToggleLandscapeView,
   onWalkToDesk,
@@ -227,7 +235,7 @@ export function WorldViewportControls({
       />
 
       {!activeBasketball && !activeBoxing && !isCompactLandscape ? (
-        <div className="absolute bottom-3 left-3 z-20 hidden items-center gap-0.5 rounded-full border border-border/90 bg-surface/95 p-0.5 shadow-[var(--shadow-popover)] md:flex">
+        <div className="absolute bottom-3 left-3 z-20 hidden items-center gap-0.5 rounded-full border border-border/90 bg-surface/95 p-0.5 shadow-[var(--shadow-popover)] [@media(hover:hover)_and_(pointer:fine)]:flex">
           <button
             type="button"
             onClick={() => onZoom(-4.5)}
@@ -270,7 +278,7 @@ export function WorldViewportControls({
       ) : null}
 
       {nearby && !hideMobileControls ? (
-        <div className="pointer-events-none absolute right-3 bottom-[5.5rem] left-3 z-20 flex justify-center md:bottom-14">
+        <div className="pointer-events-none absolute right-3 bottom-[5.5rem] left-3 z-20 flex justify-center md:bottom-14 [@media(max-height:540px)_and_(orientation:landscape)]:bottom-[3.6rem]">
           <button
             type="button"
             onClick={onTriggerNearby}
@@ -343,6 +351,8 @@ export function WorldViewportControls({
           soundscape={soundscape}
           selfStyle={selfStyle}
           renderSettings={renderSettings}
+          hasUnsavedRenderChanges={hasUnsavedRenderChanges}
+          renderSaveStatus={renderSaveStatus}
           detectedGraphics={detectedGraphics}
           isFullView={isFullView}
           isLandscapeMode={isLandscapeMode}
@@ -353,6 +363,8 @@ export function WorldViewportControls({
           onSelectSoundscape={onSelectSoundscape}
           onChangeStyle={onChangeStyle}
           onChangeRenderSettings={onChangeRenderSettings}
+          onSaveRenderSettings={onSaveRenderSettings}
+          onRevertRenderSettings={onRevertRenderSettings}
           onToggleFullView={onToggleFullView}
           onToggleLandscapeView={onToggleLandscapeView}
           onWalkToDesk={onWalkToDesk}

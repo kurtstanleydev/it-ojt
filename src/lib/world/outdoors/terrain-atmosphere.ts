@@ -195,10 +195,11 @@ export function buildTerrainAtmosphere(
           : Math.min(14, ambientCount);
     fireflyInst.count = targetCount;
     petalInst.count = targetCount;
-    starGeo.setDrawRange(0, potato ? 240 : quality === "eco" ? 450 : quality === "balanced" ? 800 : 1200);
-    cloudInst.visible = !potato;
-    cloudInst.count = (quality === "high" ? 14 : quality === "balanced" ? 10 : 6) * cloudPuffs.length;
-    celestialHalo.visible = !isLowQuality(quality);
+    starGeo.setDrawRange(0, potato ? 280 : quality === "eco" ? 500 : quality === "balanced" ? 850 : 1200);
+    // Keep 4 static distant clouds on Potato (1 draw call, zero per-frame CPU) so skies never feel empty
+    cloudInst.visible = true;
+    cloudInst.count = (potato ? 4 : quality === "eco" ? 7 : quality === "balanced" ? 10 : 14) * cloudPuffs.length;
+    celestialHalo.visible = !potato;
   }
 
   let lastSkyKey = "";

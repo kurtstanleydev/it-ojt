@@ -9,6 +9,8 @@ export {
   createCedarSlatTexture,
   createCloverMeadowTexture,
   createCobblestoneTexture,
+  createConcretePaverPadTexture,
+  createFeatheredEarthClearingTexture,
   createHoneyOakTexture,
   createPlasterWallTexture,
   createRoofShingleTexture,

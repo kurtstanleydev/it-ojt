@@ -305,6 +305,7 @@ export async function getWorldInitialData(params: {
     currentUserId,
     isAdmin,
     initialWorldStyle: parsedPrefs.worldStyle ?? null,
+    initialWorldRenderSettings: parsedPrefs.worldRenderSettings ?? null,
     initialDeskIndex: parsedPrefs.worldDeskIndex ?? null,
     worldOnboardedAt: parsedPrefs.worldOnboardedAt ?? null,
     members,

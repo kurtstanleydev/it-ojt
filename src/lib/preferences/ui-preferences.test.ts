@@ -148,15 +148,32 @@ describe("user UI preferences contract", () => {
     };
     const payload = {
       worldStyle: richStyle,
+      worldRenderSettings: {
+        quality: "potato" as const,
+        fpsCap: 30 as const,
+        showFps: true,
+        autoQuality: false,
+      },
       worldDeskIndex: 5,
       worldOnboardedAt: "2026-12-14T08:00:00.000Z",
     };
     expect(uiPreferencesPatchSchema.safeParse(payload).success).toBe(true);
     expect(parseUserUiPreferences(payload)).toEqual(payload);
     expect(
+      uiPreferencesPatchSchema.safeParse({
+        worldRenderSettings: {
+          quality: "ultra",
+          fpsCap: 60,
+          showFps: false,
+          autoQuality: false,
+        },
+      }).success,
+    ).toBe(false);
+    expect(
       parseUserUiPreferences({
         worldDeskIndex: 99,
         worldOnboardedAt: "not-a-date",
+        worldRenderSettings: { quality: "ultra", fpsCap: 999 },
       }),
     ).toEqual({});
   });
