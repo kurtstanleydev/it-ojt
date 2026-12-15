@@ -1,7 +1,7 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   abortAuthTransition,
@@ -21,6 +21,16 @@ export function GoogleAuthButton({
   onError,
 }: GoogleAuthButtonProps) {
   const [isPending, setIsPending] = useState(false);
+
+  useEffect(() => {
+    function handlePageShow(event: PageTransitionEvent) {
+      if (event.persisted) {
+        setIsPending(false);
+      }
+    }
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
 
   async function handleGoogleAuth() {
     setIsPending(true);

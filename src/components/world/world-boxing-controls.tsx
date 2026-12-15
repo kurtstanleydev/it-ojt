@@ -3,6 +3,7 @@
 import { HelpCircle, RotateCcw, Shield, SlidersHorizontal, Swords, Wind, X, Zap } from "lucide-react";
 import { useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { BoxingWinShowcase } from "@/components/world/world-win-celebration";
 import type {
   BoxingSimCorner,
   BoxingSimMove,
@@ -168,6 +169,21 @@ export function BoxingActiveHud({
         </div>
       ) : null}
 
+      {snap.status === "round_over" || snap.status === "match_over" ? (
+        <BoxingWinShowcase
+          winnerName={(snap.winnerCorner ?? (snap.blue.phase === "victory" ? "blue" : "red")) === "blue" ? snap.blue.name : snap.red.name}
+          roundsScore={`${snap.blue.roundsWon} – ${snap.red.roundsWon}`}
+          isUserWin={
+            myCorner !== null &&
+            (snap.status === "match_over"
+              ? snap.winnerCorner === myCorner
+              : (myCorner === "blue" ? snap.blue.phase === "victory" : snap.red.phase === "victory"))
+          }
+          isMatchOver={snap.status === "match_over"}
+          uiFx={uiFx}
+        />
+      ) : null}
+
       {snap.status !== "fighting" ? (
         <div className="pointer-events-none absolute right-3 bottom-5 left-3 z-30 flex justify-center">
           <div className={cn("pointer-events-auto flex w-full max-w-md flex-wrap items-center justify-between gap-2 rounded-xl border border-white/15 px-3.5 py-2.5 text-white", uiFx.panelSurfaceClass)}>
@@ -251,8 +267,9 @@ export function BoxingActiveHud({
             <div className="pointer-events-auto flex items-center gap-2 [@media(max-height:520px)]:gap-1.5">
               <button
                 type="button" style={{ touchAction: "manipulation" }}
-                onPointerDown={() => onPerformMove("block", true)} onPointerUp={() => onPerformMove("block", false)}
-                onPointerLeave={() => onPerformMove("block", false)} onPointerCancel={() => onPerformMove("block", false)}
+                onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); onPerformMove("block", true); }}
+                onPointerUp={() => onPerformMove("block", false)}
+                onPointerCancel={() => onPerformMove("block", false)}
                 className={cn(
                   "flex h-13 w-13 flex-col items-center justify-center rounded-full border-2 active:scale-95 [@media(max-height:520px)]:h-11 [@media(max-height:520px)]:w-11",
                   uiFx.backdropBlur && "backdrop-blur-sm",

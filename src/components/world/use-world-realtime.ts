@@ -181,6 +181,8 @@ export function useWorldRealtime({
     let reconnectTimer: number | null = null;
     let syncReplyTimer: number | null = null;
     let attempt = 0;
+    let activeGen = 0;
+    let lastVisibilitySyncMs = 0;
 
     function clearTimers() {
       if (reconnectTimer !== null) {
@@ -194,13 +196,14 @@ export function useWorldRealtime({
     }
 
     async function connect() {
+      const gen = ++activeGen;
       clearTimers();
       cleanupChannel?.();
       cleanupChannel = null;
 
       try {
         const { createClient } = await import("@/lib/supabase/client");
-        if (cancelled) return;
+        if (cancelled || gen !== activeGen) return;
         const supabase = createClient();
         const channel = supabase.channel(CHANNEL_NAME, {
           config: {
@@ -214,7 +217,7 @@ export function useWorldRealtime({
           const jitter = 50 + Math.floor(Math.random() * 200);
           syncReplyTimer = window.setTimeout(() => {
             syncReplyTimer = null;
-            if (cancelled) return;
+            if (cancelled || gen !== activeGen) return;
             const live = callbacksRef.current.getSelfLiveSnapshot?.();
             if (!live) return;
             void channel.send({
@@ -240,7 +243,7 @@ export function useWorldRealtime({
         });
 
         channel.subscribe((status) => {
-          if (cancelled) return;
+          if (cancelled || gen !== activeGen) return;
           if (status === "SUBSCRIBED") {
             attempt = 0;
             setConnectionState("live");
@@ -262,19 +265,25 @@ export function useWorldRealtime({
               attempt += 1;
               reconnectTimer = window.setTimeout(() => {
                 reconnectTimer = null;
-                if (!cancelled) void connect();
+                if (!cancelled && gen === activeGen) void connect();
               }, delay);
+            } else if (delay === undefined) {
+              // Retries exhausted: release dead channel so the window "online" event can reconnect cleanly.
+              cleanupChannel?.();
+              cleanupChannel = null;
             }
           }
         });
 
         channelRef.current = channel as unknown as RealtimeChannelLike;
         cleanupChannel = () => {
-          channelRef.current = null;
+          if (channelRef.current === (channel as unknown as RealtimeChannelLike)) {
+            channelRef.current = null;
+          }
           void supabase.removeChannel(channel);
         };
       } catch {
-        if (!cancelled) setConnectionState("solo");
+        if (!cancelled && gen === activeGen) setConnectionState("solo");
       }
     }
 
@@ -286,6 +295,9 @@ export function useWorldRealtime({
     };
     const handleVisibility = () => {
       if (document.visibilityState === "visible" && channelRef.current) {
+        const now = performance.now();
+        if (now - lastVisibilitySyncMs < 5_000) return;
+        lastVisibilitySyncMs = now;
         void channelRef.current.track(buildTrackPayload());
         void channelRef.current.send({
           type: "broadcast",

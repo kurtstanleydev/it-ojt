@@ -88,6 +88,7 @@ export function buildCampfireHangout(
   }
   pitRockInst.instanceMatrix.needsUpdate = true;
   if (pitRockInst.instanceColor) pitRockInst.instanceColor.needsUpdate = true;
+  pitRockInst.computeBoundingSphere();
   campGroup.add(pitRockInst);
 
   const ashMound = new three.Mesh(
@@ -114,6 +115,7 @@ export function buildCampfireHangout(
     coalInst.setMatrixAt(c, dummy.matrix);
   }
   coalInst.instanceMatrix.needsUpdate = true;
+  coalInst.computeBoundingSphere();
   campGroup.add(coalInst);
 
   const logMat = new three.MeshLambertMaterial({ color: "#7C4D2B" });
@@ -155,6 +157,7 @@ export function buildCampfireHangout(
     new three.MeshBasicMaterial({ color: "#FEF08A" }),
     10,
   );
+  sparkInst.frustumCulled = false;
   campGroup.add(sparkInst);
 
   const smokeInst = new three.InstancedMesh(
@@ -162,6 +165,7 @@ export function buildCampfireHangout(
     new three.MeshBasicMaterial({ color: "#E2E8F0", transparent: true, opacity: 0.22, depthWrite: false }),
     4,
   );
+  smokeInst.frustumCulled = false;
   campGroup.add(smokeInst);
 
   const logBench = new three.Mesh(new three.CylinderGeometry(0.24, 0.24, 2.0, 12), logMat);
@@ -227,9 +231,11 @@ export function buildCampfireHangout(
   });
   campPostInst.instanceMatrix.needsUpdate = true;
   campBulbInst.instanceMatrix.needsUpdate = true;
-  campPostInst.frustumCulled = false;
-  campBulbInst.frustumCulled = false;
-  balancedGroup.add(campPostInst, campBulbInst);
+  campPostInst.computeBoundingSphere();
+  campBulbInst.computeBoundingSphere();
+  // Keep collider-backed lantern posts visible across ALL 4 tiers (1:1 collider parity!).
+  parent.add(campPostInst);
+  balancedGroup.add(campBulbInst);
   parent.add(campGroup);
 
   const campfireLight = new three.PointLight("#FF9E44", 1.8, 16, 1.25);

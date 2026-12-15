@@ -189,10 +189,14 @@ const fetchWorkspaceSettingsCached = unstable_cache(
   },
 );
 
-export function invalidateWorkspaceSettingsCache(): void {
-  memorySettingsCache = null;
+export function invalidateWorkspaceSettingsCache(
+  nextValue?: PublicWorkspaceSettings,
+): void {
+  memorySettingsCache = nextValue
+    ? { value: nextValue, expiresAtMs: Date.now() + MEMORY_SETTINGS_TTL_MS }
+    : null;
   try {
-    revalidateTag(WORKSPACE_SETTINGS_CACHE_TAG, "max");
+    revalidateTag(WORKSPACE_SETTINGS_CACHE_TAG, { expire: 0 });
   } catch {
     // No-op outside a Next.js request context (e.g., unit tests).
   }
@@ -255,7 +259,7 @@ export async function updateWorkspaceSettings(
 
   if (updated) {
     const normalized = normalizeSettingsRow(updated);
-    invalidateWorkspaceSettingsCache();
+    invalidateWorkspaceSettingsCache(normalized);
     return { ok: true, settings: normalized };
   }
 
@@ -297,7 +301,7 @@ export async function updateWorkspaceSettings(
     }
 
     const normalized = normalizeSettingsRow(retried);
-    invalidateWorkspaceSettingsCache();
+    invalidateWorkspaceSettingsCache(normalized);
     return { ok: true, settings: normalized };
   }
 
@@ -311,6 +315,6 @@ export async function updateWorkspaceSettings(
   }
 
   const normalized = normalizeSettingsRow(inserted);
-  invalidateWorkspaceSettingsCache();
+  invalidateWorkspaceSettingsCache(normalized);
   return { ok: true, settings: normalized };
 }

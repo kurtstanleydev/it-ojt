@@ -286,9 +286,11 @@ export function buildCampusAndWaterfrontDistrict(
   });
   bollardBodyInst.instanceMatrix.needsUpdate = true;
   bollardLampInst.instanceMatrix.needsUpdate = true;
-  bollardBodyInst.frustumCulled = false;
-  bollardLampInst.frustumCulled = false;
-  balancedGroup.add(bollardBodyInst, bollardLampInst);
+  bollardBodyInst.computeBoundingSphere();
+  bollardLampInst.computeBoundingSphere();
+  // Keep collider-backed bollards visible on ALL 4 tiers (1:1 collider parity).
+  parent.add(bollardBodyInst);
+  balancedGroup.add(bollardLampInst);
 
   // Roadside Municipal Fire Hydrants (InstancedMesh!)
   const hydrantSpots: ReadonlyArray<[number, number]> = [
@@ -310,8 +312,8 @@ export function buildCampusAndWaterfrontDistrict(
     hydrantInst.setMatrixAt(idx, dummy.matrix);
   });
   hydrantInst.instanceMatrix.needsUpdate = true;
-  hydrantInst.frustumCulled = false;
-  highGroup.add(hydrantInst);
+  hydrantInst.computeBoundingSphere();
+  parent.add(hydrantInst);
 
   // 4. NORTH STUDIO REAR UTILITY YARD (2 Spinning Exterior AC Condensers behind OJT Studio)
   const acFanBlades: THREE.Object3D[] = [];
@@ -331,7 +333,7 @@ export function buildCampusAndWaterfrontDistrict(
     }
     acUnit.add(fanPivot);
     acFanBlades.push(fanPivot);
-    balancedGroup.add(acUnit);
+    parent.add(acUnit);
   }
   for (const [hx, hz, w] of [
     [2710, 718, 0.85],
@@ -341,7 +343,7 @@ export function buildCampusAndWaterfrontDistrict(
   ] as const) {
     const hedge = new three.Mesh(new three.BoxGeometry(w, 0.48, 0.48), hedgeMat);
     hedge.position.set(to3dX(hx), 0.24, to3dZ(hz));
-    balancedGroup.add(hedge);
+    parent.add(hedge);
   }
 
   let barrierAngle = 0;

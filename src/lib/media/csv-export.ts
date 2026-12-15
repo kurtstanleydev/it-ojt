@@ -32,6 +32,115 @@ export function escapeCsvCell(
   return safe;
 }
 
+export interface SharedDayCsvInput {
+  date: string;
+  photoCount: number;
+  logs: ReadonlyArray<{
+    user_id: string;
+    authorName?: string;
+    day_status?: string;
+    time_in: string | null;
+    time_out: string | null;
+    break_minutes: number;
+    rendered_hours: number;
+    summary: string;
+  }>;
+  hourBuckets: ReadonlyArray<{
+    photos: ReadonlyArray<{ user_id: string; authorName?: string }>;
+  }>;
+}
+
+export function buildSharedGalleryCsvRows(params: {
+  days: readonly SharedDayCsvInput[];
+  showAuthorColumn: boolean;
+  getWeekLabel: (date: string) => string;
+  getStatusLabel: (status?: string) => string;
+}): CsvDtrRow[] {
+  const { days, showAuthorColumn, getWeekLabel, getStatusLabel } = params;
+  const sortedAsc = [...days].sort((a, b) => a.date.localeCompare(b.date));
+  return sortedAsc.flatMap<CsvDtrRow>((day) => {
+    const ojtWeekLabel = getWeekLabel(day.date);
+    const photosByUser = new Map<string, { authorName: string; count: number }>();
+    for (const bucket of day.hourBuckets) {
+      for (const p of bucket.photos) {
+        const existing = photosByUser.get(p.user_id);
+        if (existing) existing.count += 1;
+        else {
+          photosByUser.set(p.user_id, {
+            authorName: p.authorName ?? "Intern",
+            count: 1,
+          });
+        }
+      }
+    }
+    if (day.logs.length === 0) {
+      if (showAuthorColumn && photosByUser.size > 0) {
+        return [...photosByUser.values()].map((entry) => ({
+          date: day.date,
+          authorName: entry.authorName,
+          ojtWeekLabel,
+          status: "On-site",
+          timeIn: "",
+          timeOut: "",
+          breakMinutes: null,
+          renderedHours: 0,
+          photoCount: entry.count,
+          summary: "",
+        }));
+      }
+      return [
+        {
+          date: day.date,
+          authorName: showAuthorColumn ? "—" : undefined,
+          ojtWeekLabel,
+          status: "On-site",
+          timeIn: "",
+          timeOut: "",
+          breakMinutes: null,
+          renderedHours: 0,
+          photoCount: day.photoCount,
+          summary: "",
+        },
+      ];
+    }
+    const loggedIds = new Set(day.logs.map((l) => l.user_id));
+    const logRows: CsvDtrRow[] = day.logs.map((log, idx) => ({
+      date: day.date,
+      authorName: log.authorName,
+      ojtWeekLabel,
+      status: getStatusLabel(log.day_status),
+      timeIn: log.time_in ? log.time_in.slice(0, 5) : "",
+      timeOut: log.time_out ? log.time_out.slice(0, 5) : "",
+      breakMinutes: log.break_minutes,
+      renderedHours: Number(log.rendered_hours),
+      photoCount: showAuthorColumn
+        ? (photosByUser.get(log.user_id)?.count ?? 0)
+        : idx === 0
+          ? day.photoCount
+          : 0,
+      summary: log.summary,
+    }));
+    if (showAuthorColumn) {
+      for (const [uid, entry] of photosByUser.entries()) {
+        if (loggedIds.has(uid)) continue;
+        logRows.push({
+          date: day.date,
+          authorName: entry.authorName,
+          ojtWeekLabel,
+          status: "On-site",
+          timeIn: "",
+          timeOut: "",
+          breakMinutes: null,
+          renderedHours: 0,
+          photoCount: entry.count,
+          summary: "",
+        });
+      }
+    }
+    return logRows;
+  });
+}
+
 export function buildDtrCsv(input: {
   rows: readonly CsvDtrRow[];
   includeAuthor: boolean;

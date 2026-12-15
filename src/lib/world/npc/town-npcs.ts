@@ -331,8 +331,9 @@ export function buildTownNpcs(
           firstName: n.spec.name,
           avatarUrl: null,
           isSelf: false,
-          isOnline: true,
+          isOnline: false,
           isClockedIn: false,
+          isNpc: true,
           chatText: hasSpeech ? n.chatText : null,
           emote: n.emote && wallNowMs < n.emoteUntilMs ? n.emote : null,
         });

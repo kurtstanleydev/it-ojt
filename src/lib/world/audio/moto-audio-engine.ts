@@ -66,7 +66,7 @@ export function updateMotoAudio(params: MotoAudioUpdateParams): void {
     return;
   }
   const ctx = ensureMotoAudioCtx();
-  if (!ctx) return;
+  if (!ctx || ctx.state !== "running") return;
 
   const prof = ACOUSTIC_PROFILES[params.model];
   const tierKey = resolveMotoAudioTier(params.quality);
@@ -222,32 +222,58 @@ export function updateMotoAudio(params: MotoAudioUpdateParams): void {
   synth.masterGain.gain.setTargetAtTime(vol, now, 0.035);
 }
 
-export function stopMotoAudio(): void {
-  if (!synth) return;
+function safeStop(node: AudioScheduledSourceNode | null | undefined): void {
+  if (!node) return;
   try {
-    if (synth.workletNode) synth.workletNode.disconnect();
-    if (synth.fallback) {
-      synth.fallback.combustionOsc.stop();
-      synth.fallback.subPulseOsc.stop();
-      synth.fallback.thumpLfo.stop();
-    }
-    synth.gearWhineOsc.stop();
-    if (synth.servoOsc) synth.servoOsc.stop();
-    if (synth.servoHarmOsc) synth.servoHarmOsc.stop();
-    synth.mechNoise.stop();
-    synth.intakeNoise.stop();
-    if (synth.windNoise) {
-      synth.windNoise.stop();
-      synth.windGain?.disconnect();
-    }
-    synth.driftNoise.stop();
-    synth.masterGain.disconnect();
-    synth.safetyLimiter.disconnect();
-    synth.driftGain.disconnect();
+    node.stop();
   } catch {
     // Ignore already-stopped nodes.
   }
+  try {
+    node.disconnect();
+  } catch {
+    // Ignore disconnected nodes.
+  }
+}
+
+function safeDisconnect(node: AudioNode | null | undefined): void {
+  if (!node) return;
+  try {
+    node.disconnect();
+  } catch {
+    // Ignore disconnected nodes.
+  }
+}
+
+export function stopMotoAudio(): void {
+  if (!synth) return;
+  const active = synth;
   synth = null;
+
+  if (active.workletNode) {
+    try {
+      active.workletNode.port.postMessage("stop");
+    } catch {
+      // Ignore closed worklet port.
+    }
+    safeDisconnect(active.workletNode);
+  }
+  if (active.fallback) {
+    safeStop(active.fallback.combustionOsc);
+    safeStop(active.fallback.subPulseOsc);
+    safeStop(active.fallback.thumpLfo);
+  }
+  safeStop(active.gearWhineOsc);
+  safeStop(active.servoOsc);
+  safeStop(active.servoHarmOsc);
+  safeStop(active.mechNoise);
+  safeStop(active.intakeNoise);
+  safeStop(active.windNoise);
+  safeDisconnect(active.windGain);
+  safeStop(active.driftNoise);
+  safeDisconnect(active.masterGain);
+  safeDisconnect(active.safetyLimiter);
+  safeDisconnect(active.driftGain);
 }
 
 export function releaseMotoAudioContext(): void {

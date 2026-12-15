@@ -26,7 +26,10 @@ import { getRecentAuditLogs } from "@/lib/workspace/audit-log";
 import { getAdminInviteCodeStatus } from "@/lib/workspace/invite-code-service";
 import { getPublicWorkspaceSettings } from "@/lib/workspace/settings";
 import { getWorkspaceStorageUsage } from "@/lib/workspace/storage-usage";
-import { getTeamProgressOverview } from "@/lib/workspace/team-progress";
+import {
+  buildTeamProgressOverview,
+  fetchTeamProgressRaw,
+} from "@/lib/workspace/team-progress";
 
 export const metadata: Metadata = {
   title: "Settings · IT OJT Documentation",
@@ -70,6 +73,7 @@ export default async function SettingsPage({
     rawPendingCount,
     rawInviteCodeStatus,
     auditLogs,
+    rawTeamProgress,
   ] = await Promise.all([
     searchParams,
     getPublicWorkspaceSettings(),
@@ -90,9 +94,13 @@ export default async function SettingsPage({
     isAdmin ? getPendingReviewCount() : Promise.resolve(0),
     isAdmin ? getAdminInviteCodeStatus() : Promise.resolve(null),
     isAdmin ? getRecentAuditLogs(25) : Promise.resolve([]),
+    isAdmin ? fetchTeamProgressRaw() : Promise.resolve(null),
   ]);
 
-  const teamProgress = isAdmin ? await getTeamProgressOverview(members) : null;
+  const teamProgress =
+    isAdmin && rawTeamProgress
+      ? buildTeamProgressOverview(members, rawTeamProgress)
+      : null;
 
   const inviteCodeStatus = rawInviteCodeStatus
     ? {

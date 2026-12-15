@@ -48,9 +48,15 @@ export function buildAvatarHeadFeatures(
     }
   }
 
-  g.add(buildAvatarFaceDetails(three, style, skinMat));
+  const faceDetails = buildAvatarFaceDetails(three, style, skinMat);
+  g.add(faceDetails);
+
+  const liveRoots = new Set<THREE.Object3D>();
+  const femLips = faceDetails.getObjectByName("avatar-fem-lips");
+  if (femLips) liveRoots.add(femLips);
 
   optimizeStaticSubtree(three, g, {
+    liveRoots,
     liveMaterials: new Set<THREE.Material>([skinMat]),
     keepRootDynamic: true,
     disposeReplaced: true,

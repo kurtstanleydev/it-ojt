@@ -13,6 +13,7 @@ import type { MotorcycleModelId } from "@/lib/world/outdoors/motorcycle-specs";
 import {
   createInitialMotoDrivetrain,
   MOTO_DRIVETRAIN_SPECS,
+  setMotoDriveMode,
   shiftMotoGear,
   stepMotoDrivetrain,
   toggleMotoFeature,
@@ -212,10 +213,24 @@ describe("Realistic Motorcycle Drivetrain & Acoustic DSP", () => {
     expect(Math.abs(cut.sample)).toBeLessThan(Math.abs(loaded.sample) * 0.1);
     expect(overrun.effectiveFeedback).toBeGreaterThan(loaded.effectiveFeedback);
 
-    // AudioWorklet source is syntactically valid JS, registers expected processor name, and avoids bitwise truncation
+    // AudioWorklet source is syntactically valid JS, supports clean "stop" teardown, and avoids bitwise truncation
     const src = buildMotoWorkletSource();
     expect(src).toContain(MOTO_WORKLET_PROCESSOR_NAME);
     expect(src).toContain("Math.floor(readPos)");
+    expect(src).toContain('"stop"');
     expect(() => new Function("AudioWorkletProcessor", "registerProcessor", "sampleRate", src)).not.toThrow();
+
+    // Monotonic performance.now() timestamps keep R15M auto-shift alive after manual shift & D/N/R switches
+    const autoR15 = createInitialMotoDrivetrain("sportsbike");
+    autoR15.autoShift = true;
+    setMotoDriveMode(autoR15, "N", 500);
+    setMotoDriveMode(autoR15, "D", 900);
+    shiftMotoGear(autoR15, 1, 1000);
+    autoR15.gear = 1;
+    autoR15.speedKph = 42;
+    autoR15.rpm = 10900;
+    const res = stepMotoDrivetrain(autoR15, { throttle: 1, brake: 0, steer: 0, dt: 0.04, nowMs: 4200 });
+    expect(res.autoShifted).toBe(true);
+    expect(autoR15.gear).toBe(2);
   });
 });

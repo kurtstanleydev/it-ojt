@@ -64,7 +64,7 @@ export function buildCoastalOceanWildlife(
   grassTex.repeat.set(22, 16);
   const cliffEarthMat = new three.MeshLambertMaterial({ color: "#A47449" });
   const cliffLowerMat = new three.MeshLambertMaterial({ color: "#8C603B" });
-  const turfLipMat = new three.MeshLambertMaterial({ color: "#68B55B" });
+  const turfLipMat = new three.MeshLambertMaterial({ color: "#79C966" });
 
   const groundMesh = new three.Mesh(new three.BoxGeometry(222, 1.0, 158), [
     cliffEarthMat,
@@ -180,12 +180,10 @@ export function buildCoastalOceanWildlife(
     color: "#B68C63",
   });
   const palmTrunkInst = new three.InstancedMesh(palmTrunk(three), palmBarkMat, palmSpecs.length);
-  palmTrunkInst.castShadow = true;
   const fronds = 9;
   const palmFrondMat = new three.MeshLambertMaterial({ vertexColors: true, side: three.DoubleSide });
   const palmFrondInst = new three.InstancedMesh(palmLeaf(three), palmFrondMat, palmSpecs.length * fronds);
   const frondColor = new three.Color();
-  palmFrondInst.castShadow = true;
 
   const coconutGeo = new three.SphereGeometry(0.16, 7, 6);
   const coconutMat = new three.MeshLambertMaterial({ color: "#6D4C2F" });
@@ -237,9 +235,9 @@ export function buildCoastalOceanWildlife(
   palmTrunkInst.instanceMatrix.needsUpdate = true;
   palmFrondInst.instanceMatrix.needsUpdate = true;
   coconutInst.instanceMatrix.needsUpdate = true;
-  palmTrunkInst.frustumCulled = false;
-  palmFrondInst.frustumCulled = false;
-  coconutInst.frustumCulled = false;
+  palmTrunkInst.computeBoundingSphere();
+  palmFrondInst.computeBoundingSphere();
+  coconutInst.computeBoundingSphere();
   parent.add(palmTrunkInst, palmFrondInst, coconutInst);
 
   // 7. Three Soaring Coastal Seagulls with Articulated Flapping Wings (Balanced/High)

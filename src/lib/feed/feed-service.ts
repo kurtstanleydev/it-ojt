@@ -37,9 +37,10 @@ export async function createFeedPostRecord(
   authorName: string,
   authorRole: "admin" | "member",
   input: CreateFeedPostInput,
+  authorAvatarUrl: string | null = null,
 ): Promise<
   | { ok: true; post: FeedPostItem }
-  | { ok: false; status: 403 | 500; error: string }
+  | { ok: false; status: 403 | 409 | 500; error: string }
 > {
   for (const item of input.media) {
     if (!arePairedFeedKeys(userId, item.r2Key, item.thumbR2Key)) {
@@ -95,8 +96,21 @@ export async function createFeedPostRecord(
     if (mediaError || !mediaRows) {
       console.error("Failed to attach feed media:", mediaError?.message);
       await supabase.from("feed_posts").delete().eq("id", postRow.id);
+      if (mediaError?.code === "23505") {
+        return {
+          ok: false,
+          status: 409,
+          error: "One or more uploaded photos were already attached to another post.",
+        };
+      }
       const allKeys = input.media.flatMap((m) => [m.r2Key, m.thumbR2Key]);
-      await deleteR2Objects(allKeys).catch(() => undefined);
+      const cleanup = await deleteR2Objects(allKeys).catch((err) => {
+        console.error("Failed cleaning up feed media after insert error:", err);
+        return null;
+      });
+      if (cleanup && cleanup.errors.length > 0) {
+        console.error("Partial feed media cleanup error:", cleanup.errors);
+      }
       return {
         ok: false,
         status: 500,
@@ -126,6 +140,7 @@ export async function createFeedPostRecord(
       id: postRow.id,
       user_id: postRow.user_id,
       authorName,
+      authorAvatarUrl,
       authorRole,
       body: postRow.body,
       visibility: postRow.visibility,
@@ -152,7 +167,7 @@ export async function updateFeedPostRecord(
   input: UpdateFeedPostInput,
 ): Promise<
   | { ok: true; post: FeedPostItem }
-  | { ok: false; status: 400 | 403 | 404 | 500; error: string }
+  | { ok: false; status: 400 | 403 | 404 | 409 | 500; error: string }
 > {
   const supabase = await createServerSupabaseClient();
 
@@ -287,32 +302,7 @@ export async function updateFeedPostRecord(
     updatedRow = data;
   }
 
-  if (toRemove.length > 0) {
-    const { error: removeError } = await supabase
-      .from("feed_post_media")
-      .delete()
-      .in(
-        "id",
-        toRemove.map((m) => m.id),
-      )
-      .eq("post_id", postId);
-    if (removeError) {
-      console.error("Failed removing feed post media:", removeError.message);
-      return {
-        ok: false,
-        status: 500,
-        error: "Unable to remove selected photos.",
-      };
-    }
-    const keysToDelete = toRemove.flatMap((m) => [m.r2_key, m.thumb_r2_key]);
-    await deleteR2Objects(keysToDelete).catch((err) => {
-      console.error(
-        "Failed deleting removed feed media (cron will sweep):",
-        err,
-      );
-    });
-  }
-
+  // Insert new media BEFORE removing old media so a failed insert never leaves a textless post empty.
   if (addMedia.length > 0) {
     const maxSort = mediaRows.reduce(
       (max, row) => Math.max(max, row.sort_order),
@@ -338,9 +328,52 @@ export async function updateFeedPostRecord(
         "Failed adding media during post edit:",
         insertMediaError.message,
       );
+      if (insertMediaError.code === "23505") {
+        return {
+          ok: false,
+          status: 409,
+          error: "One or more uploaded photos are already attached.",
+        };
+      }
       const keysToClean = addMedia.flatMap((m) => [m.r2Key, m.thumbR2Key]);
-      await deleteR2Objects(keysToClean).catch(() => undefined);
+      const cleanup = await deleteR2Objects(keysToClean).catch((err) => {
+        console.error("Failed cleaning failed edit media:", err);
+        return null;
+      });
+      if (cleanup && cleanup.errors.length > 0) {
+        console.error("Partial failed edit media cleanup errors:", cleanup.errors);
+      }
       return { ok: false, status: 500, error: "Unable to attach new photos." };
+    }
+  }
+
+  if (toRemove.length > 0) {
+    const { error: removeError } = await supabase
+      .from("feed_post_media")
+      .delete()
+      .in(
+        "id",
+        toRemove.map((m) => m.id),
+      )
+      .eq("post_id", postId);
+    if (removeError) {
+      console.error("Failed removing feed post media:", removeError.message);
+      return {
+        ok: false,
+        status: 500,
+        error: "Unable to remove selected photos.",
+      };
+    }
+    const keysToDelete = toRemove.flatMap((m) => [m.r2_key, m.thumb_r2_key]);
+    const delRes = await deleteR2Objects(keysToDelete).catch((err) => {
+      console.error(
+        "Failed deleting removed feed media (cron will sweep):",
+        err,
+      );
+      return null;
+    });
+    if (delRes && delRes.errors.length > 0) {
+      console.error("Partial removed feed media cleanup errors:", delRes.errors);
     }
   }
 
@@ -396,12 +429,16 @@ export async function deleteFeedPostRecord(
     m.thumb_r2_key,
   ]);
   if (keysToRemove.length > 0) {
-    await deleteR2Objects(keysToRemove).catch((err) => {
+    const delRes = await deleteR2Objects(keysToRemove).catch((err) => {
       console.error(
         "Failed cleaning feed media after delete (cron will sweep):",
         err,
       );
+      return null;
     });
+    if (delRes && delRes.errors.length > 0) {
+      console.error("Partial feed delete media cleanup errors:", delRes.errors);
+    }
     invalidateStorageUsageCache();
   }
 

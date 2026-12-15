@@ -89,6 +89,7 @@ export function ReviewRejectSheet({
           <div className="flex items-center gap-3 rounded-xl border border-border bg-subtle/40 p-2.5">
             <div className="h-14 w-16 shrink-0 overflow-hidden rounded-lg bg-subtle ring-1 ring-inset ring-black/6 dark:ring-white/10">
               <PhotoImage
+                photoId={photo.id}
                 src={photo.thumbUrl}
                 alt={photo.caption || `Upload by ${photo.authorName}`}
               />

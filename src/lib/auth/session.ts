@@ -51,8 +51,19 @@ export const getAuthenticatedUser = cache(
       createServerSupabaseClient(),
       getCachedSupabaseJwks(),
     ]);
-    const { data: claimsData, error: authError } =
-      await supabase.auth.getClaims(undefined, jwks ? { jwks } : undefined);
+    let claimsData: { claims?: Record<string, unknown> } | null = null;
+    let authError: unknown = null;
+    try {
+      const res = await supabase.auth.getClaims(
+        undefined,
+        jwks ? { jwks } : undefined,
+      );
+      claimsData = res.data;
+      authError = res.error;
+    } catch (err) {
+      console.error("Failed verifying auth claims:", err);
+      return null;
+    }
 
     const claims = claimsData?.claims;
     if (authError || !claims || typeof claims.sub !== "string" || !claims.sub) {

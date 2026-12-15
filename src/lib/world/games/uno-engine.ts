@@ -1,4 +1,4 @@
-import { pickNextHumanHost } from "@/lib/world/games/multiplayer-sync";
+import { createMatchId, pickNextHumanHost } from "@/lib/world/games/multiplayer-sync";
 
 export type UnoColor = "red" | "yellow" | "green" | "blue";
 export type UnoCardColor = UnoColor | "wild";
@@ -99,7 +99,7 @@ export function createUnoDeck(rng = Math.random): UnoCard[] {
 
 export function createUnoLobby(hostId: string, hostName: string): UnoMatchState {
   return {
-    matchId: `uno-${Date.now().toString(36)}`,
+    matchId: createMatchId("uno"),
     hostId,
     status: "lobby",
     players: [{ id: hostId, name: hostName, isBot: false, hand: [], saidUno: false }],
@@ -281,12 +281,13 @@ export function playUnoCard(
   const topCard = state.discardPile[state.discardPile.length - 1];
   if (!canPlayUnoCard(card, topCard, state.activeColor)) return state;
 
+  const botCalledUno = player.isBot && player.hand.length - 1 === 1 ? rng() < 0.65 : false;
   const nextPlayers = state.players.map((p, idx) =>
     idx === state.currentTurnIdx
       ? {
           ...p,
           hand: p.hand.filter((c) => c.id !== cardId),
-          saidUno: p.hand.length - 1 === 1 ? p.saidUno || p.isBot : false,
+          saidUno: p.hand.length - 1 === 1 ? (p.isBot ? botCalledUno : p.saidUno) : false,
         }
       : { ...p, hand: [...p.hand] },
   );
@@ -342,6 +343,9 @@ export function playUnoCard(
     note = `${actor.name} hit ${nextPlayers[victimIdx]!.name} with +${drawCount}!`;
   }
 
+  if (botCalledUno) {
+    note = `${actor.name} shouted UNO!`;
+  }
   const nextTurnIdx = nextIndex(state.currentTurnIdx, direction, nextPlayers.length, step);
   return {
     ...state,
@@ -392,23 +396,55 @@ export function callUnoOrCatch(
   state: UnoMatchState,
   callerId: string,
   rng = Math.random,
+  targetId?: string,
 ): UnoMatchState {
   if (state.status !== "playing") return state;
   const selfIdx = state.players.findIndex((p) => p.id === callerId);
-  if (selfIdx >= 0 && state.players[selfIdx]!.hand.length <= 2) {
+  const self = selfIdx >= 0 ? state.players[selfIdx] : null;
+
+  const findUncaught = (preferredId?: string) =>
+    state.players.findIndex(
+      (p) =>
+        p.id !== callerId &&
+        (!preferredId || p.id === preferredId) &&
+        p.hand.length === 1 &&
+        !p.saidUno,
+    );
+
+  // Clicking a specific rival's CATCH +2 targets them directly, even when caller has <= 2 cards.
+  const explicitIdx = targetId ? findUncaught(targetId) : -1;
+  if (explicitIdx >= 0) {
+    const res = drawFromPile(state.drawPile, state.discardPile, 2, rng);
+    const nextPlayers = state.players.map((p, idx) =>
+      idx === explicitIdx
+        ? { ...p, hand: [...p.hand, ...res.drawn], saidUno: false }
+        : p,
+    );
+    return {
+      ...state,
+      players: nextPlayers,
+      drawPile: res.drawPile,
+      discardPile: res.discardPile,
+      lastAction: `Caught ${state.players[explicitIdx]!.name} forgetting UNO (+2 cards)!`,
+      turnSeq: state.turnSeq + 1,
+    };
+  }
+
+  // Otherwise protect self first if down to 1-2 cards and not yet safe.
+  if (self && self.hand.length <= 2 && !self.saidUno) {
     const nextPlayers = state.players.map((p, idx) =>
       idx === selfIdx ? { ...p, saidUno: true } : p,
     );
     return {
       ...state,
       players: nextPlayers,
-      lastAction: `${state.players[selfIdx]!.name} shouted UNO!`,
+      lastAction: `${self.name} shouted UNO!`,
       turnSeq: state.turnSeq + 1,
     };
   }
-  const uncaughtIdx = state.players.findIndex(
-    (p) => p.id !== callerId && p.hand.length === 1 && !p.saidUno,
-  );
+
+  // Otherwise catch any opponent with 1 card who forgot to shout UNO.
+  const uncaughtIdx = findUncaught();
   if (uncaughtIdx < 0) return state;
   const res = drawFromPile(state.drawPile, state.discardPile, 2, rng);
   const nextPlayers = state.players.map((p, idx) =>

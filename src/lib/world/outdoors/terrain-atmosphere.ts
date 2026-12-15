@@ -71,13 +71,17 @@ export function buildTerrainAtmosphere(
 
   const cloudMat = new three.MeshLambertMaterial({ color: "#FFFFFF" });
   // Distribute broad, flattened cumulus banks around the expanded island.
-  const cloudBases = Array.from({ length: 14 }, (_, c) => ({
-    x: -148 + ((c * 113) % 296),
-    y: 18 + ((c * 17) % 15),
-    z: (c % 2 ? -1 : 1) * (96 + (c % 4) * 11) + 7.5,
-    size: 1.9 + (c % 4) * 0.5,
-    speed: 0.32 + (c % 5) * 0.07,
-  }));
+  const cloudBases = Array.from({ length: 14 }, (_, c) => {
+    const z = (c % 2 ? -1 : 1) * (96 + (c % 4) * 11) + 7.5;
+    return {
+      x: -130 + ((c * 113) % 260),
+      y: 18 + ((c * 17) % 15),
+      z,
+      xStretch: 1.1 + 0.22 * Math.sin(z),
+      size: 1.9 + (c % 4) * 0.5,
+      speed: 0.32 + (c % 5) * 0.07,
+    };
+  });
   const cloudPuffs: ReadonlyArray<[number, number, number]> = [
     [-2.3, 0, 0.65], [-1.32, 0.16, 1.13], [-0.38, 0.58, 1.34],
     [0.96, 0.29, 1.08], [2.12, 0.06, 0.84],
@@ -168,13 +172,15 @@ export function buildTerrainAtmosphere(
   butterflyInst.visible = false;
   parent.add(butterflyInst);
 
+  let activeCloudBases = cloudBases.length;
   function syncClouds() {
     let idx = 0;
-    for (const c of cloudBases) {
+    for (let bi = 0; bi < activeCloudBases; bi += 1) {
+      const c = cloudBases[bi]!;
       for (const [ox, oy, r] of cloudPuffs) {
         dummy.position.set(c.x + ox * c.size, c.y + oy * c.size, c.z);
         dummy.rotation.set(0, 0, 0);
-        dummy.scale.set(r * c.size * (1.1 + 0.22 * Math.sin(c.z)), r * c.size * (0.53 + oy * 0.37), r * c.size);
+        dummy.scale.set(r * c.size * c.xStretch, r * c.size * (0.53 + oy * 0.37), r * c.size);
         dummy.updateMatrix();
         cloudInst.setMatrixAt(idx, dummy.matrix);
         idx += 1;
@@ -198,7 +204,9 @@ export function buildTerrainAtmosphere(
     starGeo.setDrawRange(0, potato ? 280 : quality === "eco" ? 500 : quality === "balanced" ? 850 : 1200);
     // Keep 4 static distant clouds on Potato (1 draw call, zero per-frame CPU) so skies never feel empty
     cloudInst.visible = true;
-    cloudInst.count = (potato ? 4 : quality === "eco" ? 7 : quality === "balanced" ? 10 : 14) * cloudPuffs.length;
+    activeCloudBases = potato ? 4 : quality === "eco" ? 7 : quality === "balanced" ? 10 : 14;
+    cloudInst.count = activeCloudBases * cloudPuffs.length;
+    syncClouds();
     celestialHalo.visible = !potato;
   }
 
@@ -244,9 +252,10 @@ export function buildTerrainAtmosphere(
     const low = isLowQuality(quality);
     const potato = isPotatoQuality(quality);
     if (!reducedMotion && !potato) {
-      for (const c of cloudBases) {
+      for (let bi = 0; bi < activeCloudBases; bi += 1) {
+        const c = cloudBases[bi]!;
         c.x += c.speed * dt;
-        if (c.x > 118) c.x = -118;
+        if (c.x > 130) c.x = -130;
       }
       syncClouds();
     }

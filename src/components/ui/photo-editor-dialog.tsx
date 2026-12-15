@@ -136,6 +136,7 @@ export function PhotoEditorDialog({
     setTab("crop");
     setReplacedFile(null);
     setEditState(DEFAULT_PHOTO_EDIT_STATE);
+    setDecodedPreview({ forFile: null, bitmap: null, error: "" });
     setExportError("");
   }
 

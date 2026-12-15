@@ -105,6 +105,10 @@ export function AvatarUploader({
       onAvatarChange?.(resolved);
       router.refresh();
     } catch (error) {
+      if (previewBlobRef.current) {
+        URL.revokeObjectURL(previewBlobRef.current);
+        previewBlobRef.current = null;
+      }
       setAvatarUrl(previousUrl);
       setErrorMessage(
         error instanceof Error ? error.message : "Unable to update photo.",
@@ -125,6 +129,10 @@ export function AvatarUploader({
         setErrorMessage(payload.error ?? "Unable to remove photo.");
         setIsBusy(false);
         return;
+      }
+      if (previewBlobRef.current) {
+        URL.revokeObjectURL(previewBlobRef.current);
+        previewBlobRef.current = null;
       }
       setAvatarUrl(null);
       onAvatarChange?.(null);

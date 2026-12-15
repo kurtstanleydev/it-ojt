@@ -11,29 +11,28 @@ import type { DailyLogStatus } from "@/types/database.types";
 
 const PAGE_SIZE = 1000;
 
-export async function getTeamProgressOverview(
-  members: readonly WorkspaceMemberSummary[],
-): Promise<TeamProgressOverview> {
-  const todayManila = getTodayInManila();
-  if (members.length === 0) {
-    return aggregateTeamProgress({
-      todayManila,
-      members: [],
-      logs: [],
-      photos: [],
-    });
-  }
+export interface RawTeamProgressData {
+  todayManila: string;
+  logs: Array<{
+    user_id: string;
+    log_date: string;
+    rendered_hours: number;
+    day_status?: DailyLogStatus;
+  }>;
+  photos: Array<{ user_id: string; status: string }>;
+}
 
+/**
+ * Fetches raw logs & photo status rows without requiring `members` first,
+ * allowing callers (e.g. /settings SSR) to overlap with getWorkspaceMembers().
+ */
+export async function fetchTeamProgressRaw(): Promise<RawTeamProgressData> {
+  const todayManila = getTodayInManila();
   const admin = createAdminSupabaseClient();
 
   async function fetchAllLogs() {
     let useLegacy = false;
-    const rows: Array<{
-      user_id: string;
-      log_date: string;
-      rendered_hours: number;
-      day_status?: DailyLogStatus;
-    }> = [];
+    const rows: RawTeamProgressData["logs"] = [];
 
     for (let from = 0; ; from += PAGE_SIZE) {
       let data: Array<{
@@ -117,11 +116,33 @@ export async function getTeamProgressOverview(
     fetchAllLogs(),
     fetchAllPhotoStatuses(),
   ]);
+  return { todayManila, logs, photos };
+}
 
+export function buildTeamProgressOverview(
+  members: readonly WorkspaceMemberSummary[],
+  raw: RawTeamProgressData,
+): TeamProgressOverview {
   return aggregateTeamProgress({
-    todayManila,
+    todayManila: raw.todayManila,
     members,
-    logs,
-    photos,
+    logs: raw.logs,
+    photos: raw.photos,
   });
+}
+
+export async function getTeamProgressOverview(
+  members: readonly WorkspaceMemberSummary[],
+): Promise<TeamProgressOverview> {
+  const todayManila = getTodayInManila();
+  if (members.length === 0) {
+    return aggregateTeamProgress({
+      todayManila,
+      members: [],
+      logs: [],
+      photos: [],
+    });
+  }
+  const raw = await fetchTeamProgressRaw();
+  return buildTeamProgressOverview(members, raw);
 }

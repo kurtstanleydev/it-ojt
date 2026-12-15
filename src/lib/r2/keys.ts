@@ -8,6 +8,8 @@ const KEY_PARTS_REGEX =
   /^interns\/([0-9a-f-]{36})\/(\d{4}-\d{2})\/(\d{4}-\d{2}-\d{2})\/([0-9a-f-]{36})(_thumb)?\.webp$/i;
 const FEED_KEY_PARTS_REGEX =
   /^feed\/([0-9a-f-]{36})\/(\d{4}-\d{2})\/([0-9a-f-]{36})(_thumb)?\.webp$/i;
+const DOC_KEY_PARTS_REGEX =
+  /^docs\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.pdf$/i;
 
 export interface PhotoObjectKeys {
   r2Key: string;
@@ -146,4 +148,21 @@ export function arePairedFeedKeys(
   }
 
   return r2Key.replace(/\.webp$/i, "_thumb.webp") === thumbR2Key;
+}
+
+export function isOwnedDocumentKey(userId: string, key: string): boolean {
+  if (!UUID_REGEX.test(userId) || key.includes("..")) {
+    return false;
+  }
+  const match = DOC_KEY_PARTS_REGEX.exec(key);
+  if (!match) {
+    return false;
+  }
+  const [, keyUserId, docId] = match;
+  return Boolean(
+    keyUserId &&
+      docId &&
+      keyUserId.toLowerCase() === userId.toLowerCase() &&
+      UUID_REGEX.test(docId),
+  );
 }

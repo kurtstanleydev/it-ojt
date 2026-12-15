@@ -12,7 +12,8 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import {
   advancePracticeDrill,
@@ -100,20 +101,34 @@ export function useMinigamePractice(defaultId: WorldMinigameTutorialId) {
       ? (MINIGAME_TUTORIALS[practice.id].drills[practice.stepIndex] ?? null)
       : null;
 
-  return {
-    practice,
-    practiceRef,
-    isPracticing: practice !== null,
-    currentStepId: currentStep?.id ?? null,
-    controlsModalId,
-    startPractice,
-    triggerIfFirstTime,
-    recordAction,
-    finishPractice,
-    replayPractice,
-    openControlsSheet,
-    closeControlsSheet,
-  };
+  return useMemo(
+    () => ({
+      practice,
+      practiceRef,
+      isPracticing: practice !== null,
+      currentStepId: currentStep?.id ?? null,
+      controlsModalId,
+      startPractice,
+      triggerIfFirstTime,
+      recordAction,
+      finishPractice,
+      replayPractice,
+      openControlsSheet,
+      closeControlsSheet,
+    }),
+    [
+      practice,
+      currentStep?.id,
+      controlsModalId,
+      startPractice,
+      triggerIfFirstTime,
+      recordAction,
+      finishPractice,
+      replayPractice,
+      openControlsSheet,
+      closeControlsSheet,
+    ],
+  );
 }
 
 /** Compact `Practice` button placed inside mini-game setup modals & top HUDs. */
@@ -336,7 +351,7 @@ export function WorldMinigameControlsSheet({
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [onClose]);
 
-  return (
+  const sheet = (
     <div
       role="dialog"
       aria-modal="true"
@@ -419,6 +434,7 @@ export function WorldMinigameControlsSheet({
       </div>
     </div>
   );
+  return typeof document !== "undefined" ? createPortal(sheet, document.body) : sheet;
 }
 
 /** Single-line helper rendering both the live Practice Banner and optional Controls Sheet. */

@@ -103,19 +103,25 @@ export function FeedPostEditForm({
     !isSaving && (body.trim().length > 0 || totalResultingPhotos > 0);
 
   function toggleRemoveExisting(mediaId: string) {
+    if (removedIds.has(mediaId)) {
+      if (totalResultingPhotos >= MAX_FEED_MEDIA_PER_POST) {
+        setErrorMessage(
+          `Maximum of ${MAX_FEED_MEDIA_PER_POST} photos per post.`,
+        );
+        return;
+      }
+      setErrorMessage("");
+      setRemovedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(mediaId);
+        return next;
+      });
+      return;
+    }
+    setErrorMessage("");
     setRemovedIds((prev) => {
       const next = new Set(prev);
-      if (next.has(mediaId)) {
-        if (totalResultingPhotos >= MAX_FEED_MEDIA_PER_POST) {
-          setErrorMessage(
-            `Maximum of ${MAX_FEED_MEDIA_PER_POST} photos per post.`,
-          );
-          return prev;
-        }
-        next.delete(mediaId);
-      } else {
-        next.add(mediaId);
-      }
+      next.add(mediaId);
       return next;
     });
   }

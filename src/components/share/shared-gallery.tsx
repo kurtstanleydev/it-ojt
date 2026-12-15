@@ -12,8 +12,8 @@ import {
 } from "@/lib/daily-log/constants";
 import {
   buildDtrCsv,
+  buildSharedGalleryCsvRows,
   downloadCsvFile,
-  type CsvDtrRow,
 } from "@/lib/media/csv-export";
 import type { SharedDayGroup } from "@/lib/share/share-service";
 import { getOjtWeekNumber, toManilaDateParts } from "@/lib/time";
@@ -84,6 +84,8 @@ export function SharedGallery({
     return [...tags].sort((a, b) => a.localeCompare(b));
   }, [allPhotos]);
 
+  const effectiveTagFilter = viewMode === "timeline" ? tagFilter : "";
+
   const { filteredDays, filteredPhotos, filteredHours } = useMemo(() => {
     const nextDays: SharedDayGroup[] = [];
     const flatPhotos: TimelinePhotoItem[] = [];
@@ -98,11 +100,13 @@ export function SharedGallery({
         .flatMap((b) => b.photos)
         .filter((p) => {
           if (memberFilter && p.user_id !== memberFilter) return false;
-          if (tagFilter && !p.tags.includes(tagFilter)) return false;
+          if (effectiveTagFilter && !p.tags.includes(effectiveTagFilter)) {
+            return false;
+          }
           return true;
         });
 
-      const includeDay = tagFilter
+      const includeDay = effectiveTagFilter
         ? dayPhotos.length > 0
         : logs.length > 0 || dayPhotos.length > 0;
       if (!includeDay) continue;
@@ -128,7 +132,7 @@ export function SharedGallery({
       filteredPhotos: flatPhotos,
       filteredHours: Math.round(hoursSum * 100) / 100,
     };
-  }, [days, memberFilter, tagFilter]);
+  }, [days, memberFilter, effectiveTagFilter]);
 
   const activeIndex = useMemo(() => {
     if (!activePhotoId) return null;
@@ -142,46 +146,15 @@ export function SharedGallery({
     : scopeTitle;
 
   function handleExportCsv() {
-    const sortedAsc = [...filteredDays].sort((a, b) =>
-      a.date.localeCompare(b.date),
-    );
-    const rows: CsvDtrRow[] = sortedAsc.flatMap<CsvDtrRow>((day) => {
-      const ojtWeek = getOjtWeekNumber(subjectOjtStartDate, day.date);
-      const ojtWeekLabel = ojtWeek ? `Week ${ojtWeek}` : "Pre-OJT";
-      if (day.logs.length === 0) {
-        return [
-          {
-            date: day.date,
-            authorName: showAuthorColumn ? "—" : undefined,
-            ojtWeekLabel,
-            status: "On-site",
-            timeIn: "",
-            timeOut: "",
-            breakMinutes: null,
-            renderedHours: 0,
-            photoCount: day.photoCount,
-            summary: "",
-          },
-        ];
-      }
-      return day.logs.map((log, idx) => ({
-        date: day.date,
-        authorName: log.authorName,
-        ojtWeekLabel,
-        status: DAY_STATUS_META[normalizeDayStatus(log.day_status)].label,
-        timeIn: log.time_in ? log.time_in.slice(0, 5) : "",
-        timeOut: log.time_out ? log.time_out.slice(0, 5) : "",
-        breakMinutes: log.break_minutes,
-        renderedHours: Number(log.rendered_hours),
-        photoCount: showAuthorColumn
-          ? day.hourBuckets
-              .flatMap((b) => b.photos)
-              .filter((p) => p.user_id === log.user_id).length
-          : idx === 0
-            ? day.photoCount
-            : 0,
-        summary: log.summary,
-      }));
+    const rows = buildSharedGalleryCsvRows({
+      days: filteredDays,
+      showAuthorColumn,
+      getWeekLabel: (date) => {
+        const w = getOjtWeekNumber(subjectOjtStartDate, date);
+        return w ? `Week ${w}` : "Pre-OJT";
+      },
+      getStatusLabel: (status) =>
+        DAY_STATUS_META[normalizeDayStatus(status)].label,
     });
 
     const slug = shareLabel

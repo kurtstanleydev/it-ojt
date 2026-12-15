@@ -1,9 +1,12 @@
 import "server-only";
 import { isStoredAvatarKey } from "@/lib/photos/avatar-resolver";
-import { deleteR2Objects } from "@/lib/r2/delete";
+import { deleteBucketObjects, deleteR2Objects } from "@/lib/r2/delete";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import type { UpdateWorkspaceMemberInput } from "@/lib/validators/settings";
-import { invalidateStorageUsageCache } from "@/lib/workspace/storage-usage";
+import {
+  DOCS_STORAGE_BUCKET,
+  invalidateStorageUsageCache,
+} from "@/lib/workspace/storage-usage";
 import type { ProfileRole } from "@/types/database.types";
 
 export interface UpdatedWorkspaceMember {
@@ -210,9 +213,14 @@ export async function removeWorkspaceMemberByAdmin(
   const { error: authDeleteError } = await admin.auth.admin.deleteUser(memberId);
   if (authDeleteError) {
     console.error(
-      "Profile removed, but failed deleting Supabase Auth user:",
+      "Profile removed, but failed deleting Supabase Auth user (applying fallback ban):",
       authDeleteError.message,
     );
+    await admin.auth.admin
+      .updateUserById(memberId, { ban_duration: "876000h" })
+      .catch((banErr) =>
+        console.error("Fallback auth user ban failed:", banErr),
+      );
   }
 
   if (storageKeys.length > 0) {
@@ -234,7 +242,10 @@ export async function removeWorkspaceMemberByAdmin(
 
   if (docStorageKeys.length > 0) {
     try {
-      await admin.storage.from("ojt-docs").remove(docStorageKeys);
+      const docRes = await deleteBucketObjects(DOCS_STORAGE_BUCKET, docStorageKeys);
+      if (docRes.errors.length > 0) {
+        console.error("Partial member PDF doc cleanup errors:", docRes.errors);
+      }
     } catch (docStorageErr) {
       console.error("Failed cleaning up member PDF docs (cron will sweep):", docStorageErr);
     }

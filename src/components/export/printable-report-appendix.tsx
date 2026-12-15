@@ -79,6 +79,7 @@ export function PrintableReportAppendix({
                         >
                           <PhotoImage
                             data-report-photo="true"
+                            photoId={photo.id}
                             src={photo.thumbUrl}
                             alt={
                               photo.caption ||

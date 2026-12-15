@@ -33,16 +33,20 @@ import {
 } from "@/components/world/world-moto-controls";
 import { JEEPNEY_ROUTE_STOPS } from "@/lib/world/layout";
 import type { WorldControlSettings } from "@/lib/world/control-settings";
+import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
 import type {
   WorldCameraMode,
+  WorldGraphicsQuality,
   WorldVehicleHudState,
   WorldZoneId,
 } from "@/lib/world/types";
+import { cn } from "@/lib/utils";
 
 interface WorldVehicleHudProps extends MotoControlCallbacks {
   vehicle: WorldVehicleHudState;
   cameraMode: WorldCameraMode;
   isCompactLandscape?: boolean;
+  graphicsQuality?: WorldGraphicsQuality;
   controlSettings?: WorldControlSettings;
   onSelectJeepStop: (dest: WorldZoneId | "cruise") => void;
 }
@@ -73,6 +77,7 @@ export function WorldVehicleHud({
   vehicle,
   cameraMode,
   isCompactLandscape = false,
+  graphicsQuality = "balanced",
   controlSettings,
   onSelectJeepStop,
   onHonk,
@@ -90,6 +95,7 @@ export function WorldVehicleHud({
   const [mobileClusterOpen, setMobileClusterOpen] = useState(false);
   const [controlsOpen, setControlsOpen] = useState(false);
   const [jeepStopsOpen, setJeepStopsOpen] = useState(true);
+  const uiFx = getWorldUiFxProfile(graphicsQuality);
 
   if (vehicle.kind === "motorcycle") {
     const isPov = cameraMode === "first-person";
@@ -128,6 +134,7 @@ export function WorldVehicleHud({
                 <MotoSwitchgearPopover
                   vehicle={vehicle}
                   showKeybinds
+                  backdropBlur={uiFx.backdropBlur}
                   expandedCluster={expandedDesktopCluster}
                   onToggleExpandedCluster={
                     isPov
@@ -175,6 +182,7 @@ export function WorldVehicleHud({
                 vehicle={vehicle}
                 cameraMode={cameraMode}
                 controlsOpen={controlsOpen}
+                backdropBlur={uiFx.backdropBlur}
                 onToggleControls={() => setControlsOpen((prev) => !prev)}
                 onTogglePov={onTogglePov}
                 onToggleFeature={onToggleFeature}
@@ -202,7 +210,7 @@ export function WorldVehicleHud({
                 }}
               />
 
-              <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-zinc-600/80 bg-zinc-950/92 p-0.5 text-white shadow-lg backdrop-blur-sm">
+              <div className={cn("pointer-events-auto flex items-center gap-1 rounded-full border border-zinc-600/80 bg-zinc-950/92 p-0.5 text-white", uiFx.cardShadows && "shadow-lg", uiFx.backdropBlur && "backdrop-blur-sm")}>
                 <button
                   type="button"
                   onClick={onTogglePov}
@@ -252,6 +260,7 @@ export function WorldVehicleHud({
               <div className="pointer-events-auto">
                 <MotoSwitchgearPopover
                   vehicle={vehicle}
+                  backdropBlur={uiFx.backdropBlur}
                   onToggleSignal={onToggleSignal}
                   onToggleHighBeam={onToggleHighBeam}
                   onToggleFeature={onToggleFeature}

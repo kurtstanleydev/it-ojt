@@ -246,30 +246,31 @@ export async function getReportPageData(params: {
   const isSingleSubject = scope === "mine" || Boolean(activeMemberId);
   const isoWeekStart = mode === "week" ? queryBounds.dateFrom : null;
 
-  const [totalHours, weeklyReflection] = await Promise.all([
+  const [totalHours, weeklyReflection, signedThumbs] = await Promise.all([
     progressTargetUserId === subjectProfile.id
       ? Promise.resolve(queriedHours)
-      : getInternTotalRenderedHours(subjectProfile.id),
+      : !queryBounds.dateFrom && !queryBounds.dateTo && isSingleSubject
+        ? Promise.resolve(
+            logRows.reduce((sum, r) => sum + (Number(r.rendered_hours) || 0), 0),
+          )
+        : getInternTotalRenderedHours(subjectProfile.id),
     isSingleSubject && isoWeekStart
       ? getWeeklyReflectionForUser(subjectProfile.id, isoWeekStart)
       : Promise.resolve(null),
+    rawPhotos.length > 0
+      ? presignPhotoReadBatch(rawPhotos.map((p) => p.thumb_r2_key)).catch(
+          (error) => {
+            console.error("Failed to sign report thumbnails:", error);
+            return {} as Record<string, string>;
+          },
+        )
+      : Promise.resolve({} as Record<string, string>),
   ]);
 
   const progress = summarizeOjtProgress(
     totalHours,
     subjectProfile.required_hours,
   );
-
-  let signedThumbs: Record<string, string> = {};
-  if (rawPhotos.length > 0) {
-    try {
-      signedThumbs = await presignPhotoReadBatch(
-        rawPhotos.map((p) => p.thumb_r2_key),
-      );
-    } catch (error) {
-      console.error("Failed to sign report thumbnails:", error);
-    }
-  }
 
   const allPhotos: TimelinePhotoItem[] = rawPhotos.map((row) => ({
     ...row,

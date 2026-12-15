@@ -33,6 +33,8 @@ export function batchDeskFurniture(
       batch.setMatrixAt(index, local.multiplyMatrices(toLocal, mesh.matrixWorld));
       mesh.removeFromParent();
     });
+    batch.instanceMatrix.needsUpdate = true;
+    batch.computeBoundingSphere();
     row.add(batch);
   }
 }
@@ -57,5 +59,7 @@ export function deskContactShadows(three: typeof THREE, desks: readonly WorldDes
     stamp.updateMatrix();
     shadows.setMatrixAt(i * 2 + 1, stamp.matrix);
   });
+  shadows.instanceMatrix.needsUpdate = true;
+  shadows.computeBoundingSphere();
   return shadows;
 }

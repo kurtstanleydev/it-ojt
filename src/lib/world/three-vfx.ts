@@ -297,13 +297,17 @@ export function createWorldVfxSystem(
       dummy.scale.setScalar(Math.max(0.005, scale));
       dummy.updateMatrix();
       inst.setMatrixAt(visibleCount, dummy.matrix);
-      inst.setColorAt(visibleCount, s.color);
+      if (!expandOnFade) {
+        inst.setColorAt(visibleCount, s.color);
+      }
       visibleCount += 1;
     }
     inst.count = visibleCount;
     if (visibleCount > 0) {
       inst.instanceMatrix.needsUpdate = true;
-      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      if (!expandOnFade && inst.instanceColor) {
+        inst.instanceColor.needsUpdate = true;
+      }
     }
   }
 
@@ -337,6 +341,8 @@ export function createWorldVfxSystem(
 
   function dispose() {
     scene.remove(dustInst, sparkInst);
+    dustInst.dispose();
+    sparkInst.dispose();
     dustGeo.dispose();
     dustMat.dispose();
     sparkGeo.dispose();

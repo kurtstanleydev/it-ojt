@@ -3,6 +3,7 @@
 import { Award, Eye, Flame, RotateCcw, Target, Wind, Zap } from "lucide-react";
 import { useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { BasketballWinHero } from "@/components/world/world-win-celebration";
 import { KUROKO_STYLE_ORDER, KUROKO_STYLES } from "@/lib/world/basketball/kuroko-styles";
 import type {
   BasketballHudDisplay,
@@ -324,9 +325,11 @@ export function BasketballTouchControls({
           <button
             type="button"
             disabled={display.shotLocked}
-            onPointerDown={onPrimaryDown}
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              onPrimaryDown();
+            }}
             onPointerUp={onPrimaryUp}
-            onPointerLeave={onPrimaryUp}
             onPointerCancel={onPrimaryUp}
             style={{ backgroundColor: onDefense ? "#0EA5E9" : accentHex }}
             className="inline-flex h-16 w-16 items-center justify-center rounded-full border-2 border-white/85 font-mono text-[11px] font-black text-white shadow-xl select-none [touch-action:manipulation] [@media(max-height:520px)]:h-14 [@media(max-height:520px)]:w-14 disabled:opacity-45"
@@ -343,39 +346,53 @@ export function BasketballTouchControls({
 export function BasketballResultCard({
   result,
   accentHex,
+  uiFx = DEFAULT_UI_FX,
   onPlayAgain,
   onExit,
 }: {
   result: BasketballMatchResult;
   accentHex: string;
+  uiFx?: WorldUiFxProfile;
   onPlayAgain: () => void;
   onExit: () => void;
 }) {
   const won = result.winner === "player";
   return (
     <div className="pointer-events-auto w-full max-w-md rounded-xl border border-border bg-surface/96 p-4 text-foreground shadow-[var(--shadow-popover)]">
-      <div
-        className="flex items-center justify-between rounded-lg border px-3 py-2.5"
-        style={{ borderColor: `${accentHex}66`, backgroundColor: `${accentHex}14` }}
-      >
-        <div className="flex items-center gap-3">
-          <span
-            className="flex h-11 w-11 items-center justify-center rounded-full font-mono text-base font-black text-white"
-            style={{ backgroundColor: won ? accentHex : "#EF4444" }}
-          >
-            {result.rank}
-          </span>
-          <div>
-            <p className="font-mono text-xs font-black tracking-wider uppercase">
-              {won ? "VICTORY" : "DEFEAT"} · {result.score} – {result.botScore}
-            </p>
-            <p className="font-mono text-[10.5px] text-muted-foreground tabular-nums">
-              {result.rankTitle} · {result.makes}/{result.attempts} FG ({result.accuracyPercent}%)
-            </p>
-          </div>
+      {won ? (
+        <div className="mb-2.5 rounded-xl bg-slate-950/92">
+          <BasketballWinHero
+            title={`VICTORY · ${result.score} – ${result.botScore}`}
+            subtitle={`Rank ${result.rank} · ${result.rankTitle} · ${result.makes}/${result.attempts} FG (${result.accuracyPercent}%)`}
+            accentHex={accentHex}
+            isUserWin
+            uiFx={uiFx}
+          />
         </div>
-        <Award className="h-5 w-5 shrink-0 text-amber-500" aria-hidden="true" />
-      </div>
+      ) : (
+        <div
+          className="flex items-center justify-between rounded-lg border px-3 py-2.5"
+          style={{ borderColor: `${accentHex}66`, backgroundColor: `${accentHex}14` }}
+        >
+          <div className="flex items-center gap-3">
+            <span
+              className="flex h-11 w-11 items-center justify-center rounded-full font-mono text-base font-black text-white"
+              style={{ backgroundColor: "#EF4444" }}
+            >
+              {result.rank}
+            </span>
+            <div>
+              <p className="font-mono text-xs font-black tracking-wider uppercase">
+                DEFEAT · {result.score} – {result.botScore}
+              </p>
+              <p className="font-mono text-[10.5px] text-muted-foreground tabular-nums">
+                {result.rankTitle} · {result.makes}/{result.attempts} FG ({result.accuracyPercent}%)
+              </p>
+            </div>
+          </div>
+          <Award className="h-5 w-5 shrink-0 text-amber-500" aria-hidden="true" />
+        </div>
+      )}
 
       <div className="mt-2.5 grid grid-cols-5 gap-1.5 font-mono text-[10px] tabular-nums">
         <div className="rounded-lg border border-border bg-canvas px-1.5 py-1.5 text-center">

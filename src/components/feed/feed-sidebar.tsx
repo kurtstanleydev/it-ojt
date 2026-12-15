@@ -157,6 +157,8 @@ export function FeedSidebar({
                 className="relative aspect-square overflow-hidden rounded-md bg-subtle ring-1 ring-inset ring-black/6 transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:ring-white/10"
               >
                 <PhotoImage
+                  photoId={photo.mediaId}
+                  mediaSource="feed"
                   src={photo.thumbUrl ?? photo.fullUrl}
                   alt={`Recent feed photo by ${photo.authorName}`}
                   loading="lazy"

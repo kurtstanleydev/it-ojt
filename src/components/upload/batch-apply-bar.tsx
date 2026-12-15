@@ -1,7 +1,7 @@
 "use client";
 
 import { Calendar, Check, Copy, Layers, SlidersHorizontal } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { UploadQueueItem } from "@/components/upload/upload-item-card";
@@ -46,6 +46,19 @@ export function UploadBatchPanel({
   }, []);
 
   const count = actionableItems.length;
+  const tagCountsByLower = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of actionableItems) {
+      const seen = new Set<string>();
+      for (const t of item.tags) {
+        const lower = t.toLowerCase();
+        if (seen.has(lower)) continue;
+        seen.add(lower);
+        counts.set(lower, (counts.get(lower) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [actionableItems]);
   if (count === 0) {
     return null;
   }
@@ -130,10 +143,7 @@ export function UploadBatchPanel({
             </span>
             <div className="flex flex-wrap gap-1.5">
               {presets.map((preset) => {
-                const lower = preset.toLowerCase();
-                const matchCount = actionableItems.filter((item) =>
-                  item.tags.some((t) => t.toLowerCase() === lower),
-                ).length;
+                const matchCount = tagCountsByLower.get(preset.toLowerCase()) ?? 0;
                 const allHave = matchCount === count;
                 const someHave = matchCount > 0 && !allHave;
 

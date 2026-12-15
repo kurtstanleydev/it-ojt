@@ -42,6 +42,11 @@ export function createThreeAvatarRig(
     moveBlend: 0,
     smoothTurnLean: 0,
   };
+  const protectedMats = new Set<THREE.Material>([
+    parts.skinMat,
+    parts.shirtMat,
+    parts.pantsMat,
+  ]);
   let currentMeshKey = avatarStyleMeshKey(parts.resolvedStyle);
 
   function applyStyle(nextStyle: WorldAvatarStyle) {
@@ -80,12 +85,12 @@ export function createThreeAvatarRig(
     if (nextKey !== currentMeshKey) {
       currentMeshKey = nextKey;
 
-      disposeObject3DTree(three, parts.accessoryGroup);
+      disposeObject3DTree(three, parts.accessoryGroup, true, protectedMats);
       parts.accessoryGroup.add(
         buildAvatarHeadFeatures(three, resolved, parts.skinMat),
       );
 
-      disposeObject3DTree(three, parts.bodyFeatureGroup);
+      disposeObject3DTree(three, parts.bodyFeatureGroup, true, protectedMats);
       parts.bodyFeatureGroup.add(
         buildAvatarBodyFeatures(three, resolved, parts.shirtMat, parts.pantsMat),
       );
@@ -106,8 +111,10 @@ export function createThreeAvatarRig(
   }
 
   function dispose() {
-    disposeObject3DTree(three, parts.accessoryGroup);
-    disposeObject3DTree(three, parts.bodyFeatureGroup);
+    // Detach BEFORE parent scene disposal so shared kit geometries/materials/shadowTex are never disposed.
+    parts.root.removeFromParent();
+    disposeObject3DTree(three, parts.accessoryGroup, true, protectedMats);
+    disposeObject3DTree(three, parts.bodyFeatureGroup, true, protectedMats);
     disposeObject3DTree(three, parts.wheelchairMount);
     for (const m of parts.ownedMats) m.dispose();
     for (const g of parts.ownedGeos) g.dispose();

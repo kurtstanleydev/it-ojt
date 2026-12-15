@@ -104,14 +104,11 @@ export async function getReviewQueuePageData(
     .order("created_at", { ascending: activeTab === "pending" })
     .limit(MAX_REVIEW_LIST_ITEMS);
 
-  const [members, itemsRes, pendingCountRes, rejectedCountRes, approvedCountRes] =
+  const [members, itemsRes, pendingCount, rejectedCountRes, approvedCountRes] =
     await Promise.all([
       getWorkspaceMembers(),
       itemsQuery,
-      supabase
-        .from("photos")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "pending"),
+      getPendingReviewCount(),
       supabase
         .from("photos")
         .select("id", { count: "exact", head: true })
@@ -167,7 +164,7 @@ export async function getReviewQueuePageData(
   return {
     activeTab,
     counts: {
-      pending: pendingCountRes.count ?? 0,
+      pending: pendingCount,
       rejected: rejectedCountRes.count ?? 0,
       approved: approvedCountRes.count ?? 0,
     },

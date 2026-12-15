@@ -39,9 +39,13 @@ export async function parseJsonWithSchema<S extends ZodTypeAny>(
 }
 
 export function getForwardedClientIp(request: Request): string {
-  return (
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown"
-  );
+  const platformIp =
+    request.headers.get("x-nf-client-connection-ip") ||
+    request.headers.get("x-vercel-forwarded-for") ||
+    request.headers.get("cf-connecting-ip") ||
+    request.headers.get("x-real-ip") ||
+    request.headers.get("x-forwarded-for");
+  return platformIp?.split(",")[0]?.trim() || "unknown";
 }
 
 interface RateLimiterOptions {

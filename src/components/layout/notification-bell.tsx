@@ -29,6 +29,7 @@ import {
 } from "@/lib/notifications/browser-alerts";
 import type { NotificationKind } from "@/lib/notifications/notification-helpers";
 import { persistUserUiPreferences } from "@/lib/preferences/client";
+import { toManilaDateParts } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 export { useWorkspaceNotifications, type WorkspaceNotificationsState };
@@ -42,7 +43,7 @@ function formatRelativeTime(iso: string): string {
   if (hrs < 24) return `${hrs}h`;
   const days = Math.floor(hrs / 24);
   if (days < 14) return `${days}d`;
-  return iso.slice(5, 10);
+  return toManilaDateParts(new Date(iso)).logDate.slice(5, 10);
 }
 
 function NotificationKindIcon({ kind }: { kind: NotificationKind }) {
@@ -273,11 +274,9 @@ export function NotificationBell({
   }, [open]);
 
   function handleToggle() {
-    setOpen((prev) => {
-      const next = !prev;
-      if (next) state.refresh(false);
-      return next;
-    });
+    const next = !open;
+    setOpen(next);
+    if (next) state.refresh(false);
   }
 
   const badgeText = state.unreadCount > 9 ? "9+" : String(state.unreadCount);

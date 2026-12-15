@@ -1,9 +1,11 @@
 "use client";
 
 import { ImageOff } from "lucide-react";
-import { useState, type ImgHTMLAttributes } from "react";
-import { fetchSignedMediaUrls } from "@/lib/media/download-photo";
+import { useEffect, useRef, useState, type ImgHTMLAttributes } from "react";
+import { requestSignedMediaUrl } from "@/lib/media/download-photo";
 import { cn } from "@/lib/utils";
+
+const RESIGN_COOLDOWN_MS = 60_000;
 
 interface PhotoImageProps
   extends Omit<ImgHTMLAttributes<HTMLImageElement>, "onError"> {
@@ -31,7 +33,16 @@ export function PhotoImage({
     forSrc: string;
     url: string;
   } | null>(null);
-  const [retriedSrc, setRetriedSrc] = useState<string | null>(null);
+  const lastRetryAtRef = useRef<{ url: string; atMs: number } | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const srcString = typeof src === "string" ? src : null;
   const activeSrc =
     srcString && recovered?.forSrc === srcString ? recovered.url : srcString;
@@ -47,15 +58,22 @@ export function PhotoImage({
 
   function handleImgError() {
     if (!srcString || !activeSrc) return;
-    if (photoId && retriedSrc !== srcString) {
-      setRetriedSrc(srcString);
-      void fetchSignedMediaUrls([photoId], {
+    const now = Date.now();
+    const last = lastRetryAtRef.current;
+    const withinCooldown =
+      last !== null &&
+      last.url === activeSrc &&
+      now - last.atMs < RESIGN_COOLDOWN_MS;
+
+    if (photoId && !withinCooldown) {
+      lastRetryAtRef.current = { url: activeSrc, atMs: now };
+      void requestSignedMediaUrl(photoId, {
         variant: mediaVariant,
         source: mediaSource,
         shareToken,
       })
-        .then((urls) => {
-          const fresh = urls[photoId];
+        .then((fresh) => {
+          if (!mountedRef.current) return;
           if (fresh && fresh !== activeSrc) {
             setRecovered({ forSrc: srcString, url: fresh });
           } else {
@@ -63,7 +81,9 @@ export function PhotoImage({
           }
         })
         .catch(() => {
-          setFailedSrc(activeSrc);
+          if (mountedRef.current) {
+            setFailedSrc(activeSrc);
+          }
         });
       return;
     }

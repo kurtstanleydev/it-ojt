@@ -3,7 +3,6 @@
 import {
   useCallback,
   type Dispatch,
-  type FormEvent,
   type RefObject,
   type SetStateAction,
 } from "react";
@@ -38,8 +37,6 @@ interface UseWorldActionsOptions {
   currentUser: WorldMemberSnapshot;
   activeShop: WorldShopInteriorInfo | null;
   soundscape: WorldSoundscape;
-  chatDraft: string;
-  setChatDraft: Dispatch<SetStateAction<string>>;
   chatInputRef: RefObject<HTMLInputElement | null>;
   canvasHandleRef: RefObject<WorldCanvasHandle | null>;
   focusSecondsLeft: number | null;
@@ -74,8 +71,6 @@ export function useWorldActions(options: UseWorldActionsOptions) {
     currentUser,
     activeShop,
     soundscape,
-    chatDraft,
-    setChatDraft,
     chatInputRef,
     canvasHandleRef,
     focusSecondsLeft,
@@ -191,17 +186,18 @@ export function useWorldActions(options: UseWorldActionsOptions) {
     broadcastChat("25m focus sprint started!");
   }
 
-  function handleSendChat(event: FormEvent) {
-    event.preventDefault();
-    const cleaned = chatDraft.trim();
-    if (!cleaned) return;
-    canvasHandleRef.current?.say(cleaned, true);
-    broadcastChat(cleaned);
-    logSelf("chat", cleaned);
-    if (soundscape !== "off") playWorldChime(740);
-    setChatDraft("");
-    chatInputRef.current?.blur();
-  }
+  const handleSendChat = useCallback(
+    (text: string) => {
+      const cleaned = text.trim();
+      if (!cleaned) return;
+      canvasHandleRef.current?.say(cleaned, true);
+      broadcastChat(cleaned);
+      logSelf("chat", cleaned);
+      if (soundscape !== "off") playWorldChime(740);
+      chatInputRef.current?.blur();
+    },
+    [broadcastChat, canvasHandleRef, chatInputRef, logSelf, soundscape],
+  );
 
   function handleDailyLogUpdated(payload: DeskLogUpdatePayload) {
     setMembers((prev) => applyShiftUpdateToMembers(prev, currentUser.id, payload));

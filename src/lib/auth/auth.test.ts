@@ -14,6 +14,7 @@ import {
   verifyPlaintextSecret,
 } from "./invite";
 import { sanitizeNextPath } from "./redirects";
+import { getPublicOrigin } from "./callback-service";
 import { verifyInviteSchema } from "@/lib/validators/auth";
 
 describe("invite code hashing and verification", () => {
@@ -98,6 +99,27 @@ describe("sanitizeNextPath (open-redirect protection)", () => {
     expect(sanitizeNextPath("/signup?ref=x")).toBe("/");
     expect(sanitizeNextPath("/auth/callback?code=123")).toBe("/");
     expect(sanitizeNextPath(undefined)).toBe("/");
+  });
+
+  it("rejects spoofed X-Forwarded-Host headers in production while accepting allowlisted hosts", () => {
+    const prevEnv = process.env.NODE_ENV;
+    const prevAppUrl = process.env.NEXT_PUBLIC_APP_URL;
+    try {
+      (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+      process.env.NEXT_PUBLIC_APP_URL = "https://it-ojt.vercel.app";
+
+      const makeReq = (forwardedHost: string) =>
+        ({
+          headers: new Headers({ "x-forwarded-host": forwardedHost }),
+          nextUrl: new URL("https://internal-origin.example/auth/callback"),
+        }) as unknown as import("next/server").NextRequest;
+
+      expect(getPublicOrigin(makeReq("evil.attacker.com"))).toBe("https://internal-origin.example");
+      expect(getPublicOrigin(makeReq("it-ojt.vercel.app"))).toBe("https://it-ojt.vercel.app");
+    } finally {
+      (process.env as Record<string, string | undefined>).NODE_ENV = prevEnv;
+      process.env.NEXT_PUBLIC_APP_URL = prevAppUrl;
+    }
   });
 });
 

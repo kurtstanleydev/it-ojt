@@ -31,6 +31,9 @@ export function UserPreferencesSync({
     if (syncedUserRef.current === userId) {
       return;
     }
+    if (savedTheme === null && !resolvedTheme) {
+      return;
+    }
     syncedUserRef.current = userId;
 
     let previousUserId: string | null = null;

@@ -214,8 +214,23 @@ export async function getFeedPageData(params: {
     .order("id", { ascending: false })
     .limit(safeLimit + 1);
 
-  if (cursor && !Number.isNaN(Date.parse(cursor))) {
-    unpinnedQuery = unpinnedQuery.lt("posted_at", cursor);
+  if (cursor) {
+    const pipeIdx = cursor.indexOf("|");
+    if (pipeIdx > 0) {
+      const ts = cursor.slice(0, pipeIdx);
+      const cursorId = cursor.slice(pipeIdx + 1);
+      const validUuid =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          cursorId,
+        );
+      if (!Number.isNaN(Date.parse(ts)) && validUuid) {
+        unpinnedQuery = unpinnedQuery.or(
+          `posted_at.lt.${ts},and(posted_at.eq.${ts},id.lt.${cursorId})`,
+        );
+      }
+    } else if (!Number.isNaN(Date.parse(cursor))) {
+      unpinnedQuery = unpinnedQuery.lt("posted_at", cursor);
+    }
   }
 
   const pinnedQuery = !cursor
@@ -270,10 +285,9 @@ export async function getFeedPageData(params: {
   const rawUnpinned = (unpinnedRes.data ?? []) as RawFeedPostRow[];
   const hasMore = rawUnpinned.length > safeLimit;
   const pageUnpinned = hasMore ? rawUnpinned.slice(0, safeLimit) : rawUnpinned;
+  const lastRow = pageUnpinned[pageUnpinned.length - 1];
   const nextCursor =
-    hasMore && pageUnpinned.length > 0
-      ? (pageUnpinned[pageUnpinned.length - 1]?.posted_at ?? null)
-      : null;
+    hasMore && lastRow ? `${lastRow.posted_at}|${lastRow.id}` : null;
 
   const rawRecentMedia = sidebarRecentMediaRes?.data ?? [];
   const sidebarKeys = rawRecentMedia.map((m) => m.thumb_r2_key);

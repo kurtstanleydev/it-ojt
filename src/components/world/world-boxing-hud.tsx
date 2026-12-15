@@ -11,7 +11,7 @@ import {
 } from "@/lib/world/games/boxing-sim";
 import { shouldAdoptRemoteLobby, type ComparableLobbyMeta } from "@/lib/world/games/multiplayer-sync";
 import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
-import { playGymCueSfx } from "@/lib/world/sfx";
+import { playGameWinFanfare, playGymCueSfx } from "@/lib/world/sfx";
 import type { GymWorkoutLiveState, WorldAvatarStyle, WorldGraphicsQuality } from "@/lib/world/types";
 
 const BOXING_TOPIC = "moby_boxing";
@@ -168,18 +168,15 @@ export function WorldBoxingHud({
         }
       } else if (data.kind === "move" && !inSetupRef.current && cur.mode === "pvp" && cur.hostId === currentUserId) {
         const corner: BoxingSimCorner = data.corner === "red" ? "red" : "blue";
+        const senderId = typeof data.userId === "string" ? data.userId : "";
+        if (senderId && cur[corner].id && cur[corner].id !== senderId) return;
         const move = data.move as BoxingSimMove;
-        const next =
-          move === "block"
-            ? setBoxingSimGuard(cur, corner, data.guardActive !== false)
-            : triggerBoxingSimMove(cur, corner, move);
-        if (next !== cur) {
-          simRef.current = next;
-          broadcastState(next);
-          syncHudNow();
-        }
+        const next = move === "block" ? setBoxingSimGuard(cur, corner, data.guardActive !== false) : triggerBoxingSimMove(cur, corner, move);
+        if (next !== cur) { simRef.current = next; broadcastState(next); syncHudNow(); }
       } else if (data.kind === "moveDir" && !inSetupRef.current && cur.mode === "pvp" && cur.hostId === currentUserId) {
         const corner: BoxingSimCorner = data.corner === "red" ? "red" : "blue";
+        const senderId = typeof data.userId === "string" ? data.userId : "";
+        if (senderId && cur[corner].id && cur[corner].id !== senderId) return;
         simRef.current = setBoxingSimMoveDir(cur, corner, data.dir === -1 ? -1 : data.dir === 1 ? 1 : 0);
       } else if (data.kind === "next_round" && !inSetupRef.current && cur.mode === "pvp" && cur.hostId === currentUserId) {
         if (cur.status === "round_over" || cur.status === "match_over") {
@@ -202,7 +199,7 @@ export function WorldBoxingHud({
       if (dir !== 0) recordAction("move");
       simRef.current = setBoxingSimMoveDir(cur, corner, dir);
       if (cur.mode === "pvp" && cur.hostId !== currentUserId) {
-        sendWorldEvent(BOXING_TOPIC, { kind: "moveDir", matchId: cur.matchId, corner, dir });
+        sendWorldEvent(BOXING_TOPIC, { kind: "moveDir", matchId: cur.matchId, userId: currentUserId, corner, dir });
       }
       setSnap(simRef.current);
     },
@@ -232,7 +229,7 @@ export function WorldBoxingHud({
           simRef.current = { ...predicted, seq: cur.seq };
           syncHudNow();
         }
-        sendWorldEvent(BOXING_TOPIC, { kind: "move", matchId: cur.matchId, corner, move: resolved, guardActive });
+        sendWorldEvent(BOXING_TOPIC, { kind: "move", matchId: cur.matchId, userId: currentUserId, corner, move: resolved, guardActive });
         return;
       }
       const next =
@@ -300,19 +297,25 @@ export function WorldBoxingHud({
         lastCalloutSeqRef.current = next.calloutSeq;
         if (/COUNTER|GUARD BREAK|SUPER|KO|KNOCKOUT/.test(next.callout)) showFlash(next.callout);
       }
+      if (next.status !== "match_over" && reportedRef.current !== null) reportedRef.current = null;
       if (next.status === "match_over" && reportedRef.current !== `${next.matchId}-${next.round}`) {
         reportedRef.current = `${next.matchId}-${next.round}`;
         const winName = next.winnerCorner === "blue" ? next.blue.name : next.red.name;
-        onComplete(`won a Moby Gym Boxing bout (${winName} ${next.blue.roundsWon}-${next.red.roundsWon})`);
+        const userCorner: BoxingSimCorner | null = next.blue.id === currentUserId ? "blue" : next.red.id === currentUserId ? "red" : null;
+        if (userCorner && next.winnerCorner === userCorner) {
+          playGameWinFanfare("boxing");
+          onComplete(`won a Moby Gym Boxing bout (${winName} ${next.blue.roundsWon}-${next.red.roundsWon})`);
+        }
       }
 
+      const activeBout = next.status === "fighting";
       hudAcc += dt;
       netAcc += dt;
-      if (next.mode === "pvp" && isHostOrBot && (netAcc >= 0.08 || next.status !== prev.status)) {
+      if (next.mode === "pvp" && isHostOrBot && ((activeBout && netAcc >= 0.08) || next.status !== prev.status)) {
         netAcc = 0;
         sendWorldEvent(BOXING_TOPIC, { kind: "state", state: next });
       }
-      if (hudAcc >= 0.06 || next.status !== prev.status || next.seq !== prev.seq) {
+      if ((activeBout && hudAcc >= 0.06) || next.status !== prev.status || next.seq !== prev.seq) {
         hudAcc = 0;
         syncHudNow();
       }
@@ -342,7 +345,7 @@ export function WorldBoxingHud({
       );
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.preventDefault(); onExit(); return; }
-      if (inSetupRef.current) return;
+      if (inSetupRef.current || e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();
       if (k === "a" || e.key === "ArrowLeft") { e.preventDefault(); if (!heldKeysRef.current.left) { heldKeysRef.current.left = true; syncDir(); } return; }
       if (k === "d" || e.key === "ArrowRight") { e.preventDefault(); if (!heldKeysRef.current.right) { heldKeysRef.current.right = true; syncDir(); } return; }
@@ -358,33 +361,26 @@ export function WorldBoxingHud({
       else if (k === "d" || e.key === "ArrowRight") { heldKeysRef.current.right = false; syncDir(); }
       else if (k === "s" || e.key === "ArrowDown") performMove("block", false);
     };
+    const onBlur = () => { heldKeysRef.current.left = false; heldKeysRef.current.right = false; applyMoveDir(0); performMove("block", false); };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
-    return () => { window.removeEventListener("keydown", onKeyDown); window.removeEventListener("keyup", onKeyUp); };
+    window.addEventListener("blur", onBlur);
+    return () => { window.removeEventListener("keydown", onKeyDown); window.removeEventListener("keyup", onKeyUp); window.removeEventListener("blur", onBlur); };
   }, [applyMoveDir, onExit, performMove]);
 
   function startLivePractice() {
     simRef.current = makeSim("bot", "sparring", 1, true);
-    setPendingPvp(null);
-    setInSetup(false);
-    practice.startPractice("boxing");
-    playGymCueSfx("perfect");
-    syncHudNow();
+    inSetupRef.current = false; setPendingPvp(null); setInSetup(false);
+    practice.startPractice("boxing"); playGymCueSfx("perfect"); syncHudNow();
   }
 
-  function handleFinishPractice(showNext: boolean) {
-    practice.finishPractice(showNext);
-    handleStartFromSetup(true);
-  }
+  function handleFinishPractice(showNext: boolean) { practice.finishPractice(showNext); handleStartFromSetup(true); }
 
   function handleStartFromSetup(skipAutoPractice = false) {
     const startAsPractice = !skipAutoPractice && setupMode === "bot" && practice.triggerIfFirstTime("boxing");
     const fresh = makeSim(setupMode, startAsPractice ? "sparring" : setupDiff, setupRounds, startAsPractice);
-    simRef.current = fresh;
-    setPendingPvp(null);
-    setInSetup(false);
-    playGymCueSfx("perfect");
-    syncHudNow();
+    simRef.current = fresh; inSetupRef.current = false;
+    setPendingPvp(null); setInSetup(false); playGymCueSfx("perfect"); syncHudNow();
     if (setupMode === "pvp") {
       sendWorldEvent(BOXING_TOPIC, { kind: "request_sync" });
       sendWorldEvent(BOXING_TOPIC, { kind: "state", state: fresh });
@@ -393,12 +389,9 @@ export function WorldBoxingHud({
 
   function handleJoinPendingPvp() {
     if (!pendingPvp) return;
-    simRef.current = pendingPvp;
-    setSetupMode("pvp");
-    setPendingPvp(null);
-    setInSetup(false);
-    syncHudNow();
-    sendJoinPacket(pendingPvp.matchId);
+    simRef.current = pendingPvp; inSetupRef.current = false;
+    setSetupMode("pvp"); setPendingPvp(null); setInSetup(false);
+    syncHudNow(); sendJoinPacket(pendingPvp.matchId);
   }
 
   function handleOpenSetup() {

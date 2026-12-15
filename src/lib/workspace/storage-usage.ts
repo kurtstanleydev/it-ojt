@@ -7,10 +7,12 @@ export const SUPABASE_FREE_STORAGE_QUOTA_BYTES = 1024 * 1024 * 1024; // 1 GB
 export const DOCS_STORAGE_BUCKET = "ojt-docs";
 const PAGE_SIZE = 1000;
 const STORAGE_USAGE_CACHE_TTL_MS = 5 * 60_000;
+const STORAGE_USAGE_FALLBACK_TTL_MS = 15_000;
 
 let cachedUsage: { data: WorkspaceStorageUsage; expiresAtMs: number } | null =
   null;
 let inFlightUsage: Promise<WorkspaceStorageUsage> | null = null;
+let usageCacheGeneration = 0;
 
 export interface WorkspaceStorageUsage {
   officialBytes: number;
@@ -28,6 +30,7 @@ export interface WorkspaceStorageUsage {
 }
 
 export function invalidateStorageUsageCache(): void {
+  usageCacheGeneration += 1;
   cachedUsage = null;
 }
 
@@ -72,6 +75,7 @@ export async function getWorkspaceStorageUsage(): Promise<WorkspaceStorageUsage>
     return inFlightUsage;
   }
 
+  const startGeneration = usageCacheGeneration;
   inFlightUsage = (async () => {
     const admin = createAdminSupabaseClient();
     const photosBucket = getStorageBucketName();
@@ -111,10 +115,12 @@ export async function getWorkspaceStorageUsage(): Promise<WorkspaceStorageUsage>
         percentUsed,
         isExactStorageAccounting: true,
       };
-      cachedUsage = {
-        data,
-        expiresAtMs: Date.now() + STORAGE_USAGE_CACHE_TTL_MS,
-      };
+      if (usageCacheGeneration === startGeneration) {
+        cachedUsage = {
+          data,
+          expiresAtMs: Date.now() + STORAGE_USAGE_CACHE_TTL_MS,
+        };
+      }
       return data;
     }
 
@@ -143,7 +149,12 @@ export async function getWorkspaceStorageUsage(): Promise<WorkspaceStorageUsage>
       percentUsed,
       isExactStorageAccounting: false,
     };
-    cachedUsage = { data, expiresAtMs: Date.now() + STORAGE_USAGE_CACHE_TTL_MS };
+    if (usageCacheGeneration === startGeneration) {
+      cachedUsage = {
+        data,
+        expiresAtMs: Date.now() + STORAGE_USAGE_FALLBACK_TTL_MS,
+      };
+    }
     return data;
   })().finally(() => {
     inFlightUsage = null;
@@ -235,28 +246,45 @@ export async function pruneOldFeedMedia(
   }
 
   // Delete Postgres rows first so references are revoked immediately, then remove objects.
-  const ids = targets.map((t) => t.id);
-  for (let i = 0; i < ids.length; i += 200) {
-    const chunk = ids.slice(i, i + 200);
+  const deletedTargets: typeof targets = [];
+  let deleteFailed = false;
+  for (let i = 0; i < targets.length; i += 200) {
+    const slice = targets.slice(i, i + 200);
     const { error: deleteErr } = await admin
       .from("feed_post_media")
       .delete()
-      .in("id", chunk);
+      .in(
+        "id",
+        slice.map((t) => t.id),
+      );
     if (deleteErr) {
       console.error("Failed deleting feed_post_media rows:", deleteErr.message);
-      return { ok: false, error: "Unable to prune old feed media." };
+      deleteFailed = true;
+      break;
     }
+    deletedTargets.push(...slice);
   }
 
-  const keys = targets.flatMap((t) => [t.r2_key, t.thumb_r2_key]);
-  const freedBytes = targets.reduce((sum, t) => sum + (Number(t.size_bytes) || 0), 0);
-
-  try {
-    await deleteR2Objects(keys);
-  } catch (err) {
-    console.error("Storage delete failed during feed prune (cron will sweep):", err);
+  if (deletedTargets.length > 0) {
+    const keys = deletedTargets.flatMap((t) => [t.r2_key, t.thumb_r2_key]);
+    try {
+      const delRes = await deleteR2Objects(keys);
+      if (delRes.errors.length > 0) {
+        console.error("Partial storage delete errors during feed prune:", delRes.errors);
+      }
+    } catch (err) {
+      console.error("Storage delete failed during feed prune (cron will sweep):", err);
+    }
+    invalidateStorageUsageCache();
   }
 
-  invalidateStorageUsageCache();
-  return { ok: true, deletedCount: targets.length, freedBytes };
+  if (deleteFailed) {
+    return { ok: false, error: "Unable to prune all old feed media." };
+  }
+
+  const freedBytes = deletedTargets.reduce(
+    (sum, t) => sum + (Number(t.size_bytes) || 0),
+    0,
+  );
+  return { ok: true, deletedCount: deletedTargets.length, freedBytes };
 }

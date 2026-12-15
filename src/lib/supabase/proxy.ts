@@ -94,12 +94,18 @@ export async function updateSession(
   // Local asymmetric JWKS verification (ES256) with module-level JWKS caching
   // avoids a remote Auth/JWKS RTT on every navigation while still refreshing
   // expired tokens automatically.
-  const jwks = await getCachedSupabaseJwks();
-  const { data: claimsData } = await supabase.auth.getClaims(
-    undefined,
-    jwks ? { jwks } : undefined,
-  );
-  const isAuthenticated = Boolean(claimsData?.claims?.sub);
+  let isAuthenticated = false;
+  try {
+    const jwks = await getCachedSupabaseJwks();
+    const { data: claimsData } = await supabase.auth.getClaims(
+      undefined,
+      jwks ? { jwks } : undefined,
+    );
+    isAuthenticated = Boolean(claimsData?.claims?.sub);
+  } catch (err) {
+    console.error("Failed verifying session claims in proxy:", err);
+    isAuthenticated = false;
+  }
 
   if (AUTH_ENTRY_ROUTES.has(pathname)) {
     if (isAuthenticated) {

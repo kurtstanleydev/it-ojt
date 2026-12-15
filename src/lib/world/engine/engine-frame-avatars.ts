@@ -237,8 +237,9 @@ export function stepAvatarsAndAmbient(
         firstName: ctx.activeInterior.keeperName,
         avatarUrl: null,
         isSelf: false,
-        isOnline: true,
-        isClockedIn: true,
+        isOnline: false,
+        isClockedIn: false,
+        isNpc: true,
         chatText:
           ctx.keeperChatText && wallNowMs < ctx.keeperChatExpiresAt
             ? ctx.keeperChatText

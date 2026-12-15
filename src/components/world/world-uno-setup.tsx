@@ -1,9 +1,10 @@
 "use client";
 
-import { Bot, Play, RotateCcw, Sparkles, Trophy, UserMinus, Users, Zap } from "lucide-react";
+import { Bot, Play, RotateCcw, Sparkles, UserMinus, Users, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UnoCardFace } from "@/components/world/world-uno-card";
 import type { UnoSetupMode } from "@/components/world/world-uno-fx";
+import { UnoWinHero } from "@/components/world/world-win-celebration";
 import { canPlayUnoCard, type UnoCard, type UnoMatchState, type UnoPlayer } from "@/lib/world/games/uno-engine";
 import type { WorldUiFxProfile } from "@/lib/world/graphics-profile";
 import { cn } from "@/lib/utils";
@@ -239,6 +240,7 @@ export function UnoBottomHandTray({
   hasPlayableCard,
   canShoutUno,
   hasCatchableOpponent,
+  highlightUnoPractice = false,
   dealSeq,
   isShaking,
   uiFx,
@@ -254,6 +256,7 @@ export function UnoBottomHandTray({
   hasPlayableCard: boolean;
   canShoutUno: boolean;
   hasCatchableOpponent: boolean;
+  highlightUnoPractice?: boolean;
   dealSeq: number;
   isShaking: boolean;
   uiFx: WorldUiFxProfile;
@@ -263,6 +266,8 @@ export function UnoBottomHandTray({
   const selfInitials = currentUserName.split(/\s+/).slice(0, 2).map((s) => s[0]?.toUpperCase() ?? "").join("");
   const handLen = selfPlayer?.hand.length ?? 0;
   const overlapClass = handLen >= 11 ? "-ml-7 sm:-ml-6" : handLen >= 8 ? "-ml-5 sm:-ml-4" : "-ml-3 sm:-ml-2.5";
+  const isUrgentUno = Boolean(canShoutUno && handLen === 1);
+  const unoActiveCta = canShoutUno || hasCatchableOpponent || highlightUnoPractice;
 
   return (
     <div className={cn("relative z-20 flex items-end justify-between gap-2 pt-1", isShaking && uiFx.microMotion && "uno-seat-shake")}>
@@ -278,7 +283,8 @@ export function UnoBottomHandTray({
           <span className="mb-1 rounded-full bg-black/50 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-100 [@media(max-height:520px)]:mb-0.5 [@media(max-height:520px)]:text-[9px]">
             {isMyTurn ? (hasPlayableCard ? "Your turn — tap a highlighted card" : "No match — tap the Draw Pile") : `${currentActorName}'s turn`}
           </span>
-          <div className="flex max-w-full items-end justify-center overflow-x-auto px-4 pb-1 pt-5 [scrollbar-width:none] [@media(max-height:520px)]:pt-2 [@media(max-height:520px)]:pb-0">
+          <div className="w-full overflow-x-auto px-3 pb-1 pt-5 [scrollbar-width:none] [@media(max-height:520px)]:pt-2 [@media(max-height:520px)]:pb-0">
+            <div className="mx-auto flex w-max items-end justify-center px-1">
             {selfPlayer.hand.map((card, idx) => {
               const playable = isMyTurn && canPlayUnoCard(card, topCard, match.activeColor);
               const mid = (selfPlayer.hand.length - 1) / 2;
@@ -313,6 +319,7 @@ export function UnoBottomHandTray({
                 </button>
               );
             })}
+            </div>
           </div>
         </div>
       ) : (
@@ -320,10 +327,11 @@ export function UnoBottomHandTray({
       )}
 
       <div className="flex shrink-0 flex-col items-end justify-end pb-1">
-        {canShoutUno || hasCatchableOpponent ? (
+        {unoActiveCta ? (
           <button
             type="button"
             onClick={onCallUno}
+            title="Shout UNO (U) or Catch a rival who forgot UNO"
             className={cn(
               "inline-flex h-12 items-center gap-1.5 rounded-full border-2 border-amber-200 bg-linear-to-b from-red-500 to-red-700 px-4 font-sans text-xs font-black italic tracking-wide text-amber-200 sm:h-14 sm:px-5 sm:text-sm [@media(max-height:520px)]:h-9 [@media(max-height:520px)]:px-3 [@media(max-height:520px)]:text-xs",
               uiFx.microMotion && "animate-pulse transition-transform hover:scale-105 active:scale-95",
@@ -331,12 +339,20 @@ export function UnoBottomHandTray({
             )}
           >
             <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {canShoutUno ? "UNO!" : "CATCH!"}
+            {isUrgentUno ? "SHOUT UNO!" : canShoutUno ? "UNO!" : hasCatchableOpponent ? "CATCH!" : "UNO!"}
           </button>
         ) : selfPlayer?.saidUno ? (
           <span className="rounded-full border border-amber-300/60 bg-red-600/90 px-3 py-1.5 font-mono text-[10.5px] font-black text-amber-200">UNO SAFE</span>
         ) : (
-          <button type="button" onClick={onCallUno} className="inline-flex h-10 items-center gap-1 rounded-full border border-white/25 bg-black/45 px-3 font-mono text-[10.5px] font-black text-white/75 transition-colors hover:border-amber-300/60 hover:text-amber-200">UNO</button>
+          <button
+            type="button"
+            onClick={onCallUno}
+            title="Activates when you have 1–2 cards left (or to CATCH a rival at 1 card)"
+            className="inline-flex h-10 flex-col items-center justify-center rounded-full border border-white/25 bg-black/45 px-3.5 font-mono leading-none text-white/75 transition-colors hover:border-amber-300/60 hover:text-amber-200 active:scale-95"
+          >
+            <span className="text-[10.5px] font-black">UNO</span>
+            <span className="mt-0.5 text-[8px] font-semibold text-white/50">≤2 cards</span>
+          </button>
         )}
       </div>
     </div>
@@ -345,6 +361,7 @@ export function UnoBottomHandTray({
 
 export function UnoFinishedOverlay({
   match,
+  currentUserId,
   isHost,
   uiFx,
   onPlayAgain,
@@ -352,22 +369,19 @@ export function UnoFinishedOverlay({
   onClose,
 }: {
   match: UnoMatchState;
+  currentUserId: string;
   isHost: boolean;
   uiFx: WorldUiFxProfile;
   onPlayAgain: () => void;
   onBackToSetup: () => void;
   onClose: () => void;
 }) {
+  const winnerName = match.players.find((p) => p.id === match.winnerId)?.name ?? "Player";
+  const isUserWin = match.winnerId === currentUserId;
   return (
-    <div className={cn("absolute inset-0 z-30 flex items-center justify-center", uiFx.scrimClass)}>
-      <div className={cn("flex w-full max-w-[340px] flex-col items-center gap-3 rounded-2xl border border-amber-300/45 p-5 text-center", uiFx.panelSurfaceClass)}>
-        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-400/20 text-amber-300 ring-2 ring-amber-400/50">
-          <Trophy className="h-6 w-6" aria-hidden="true" />
-        </div>
-        <div>
-          <p className="font-mono text-[10.5px] font-bold tracking-widest text-amber-300 uppercase">Match Complete</p>
-          <h3 className="mt-0.5 text-lg font-black text-white">{match.players.find((p) => p.id === match.winnerId)?.name ?? "Player"} Won!</h3>
-        </div>
+    <div className={cn("absolute inset-0 z-30 flex items-center justify-center p-3", uiFx.scrimClass)}>
+      <div className={cn("relative flex w-full max-w-[360px] flex-col items-center gap-3 overflow-hidden rounded-2xl border border-amber-300/45 p-5 text-center", uiFx.panelSurfaceClass)}>
+        <UnoWinHero winnerName={winnerName} isUserWin={isUserWin} uiFx={uiFx} />
         <div className="flex w-full flex-col gap-1 rounded-xl bg-white/5 px-3 py-2 text-xs">
           {match.players.map((p) => (
             <div key={p.id} className="flex items-center justify-between font-mono text-[11px]">

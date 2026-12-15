@@ -164,7 +164,7 @@ export function buildPlayroomTttAndArcade(
   coinDoor.position.set(arcX - arcW * 0.505, fY + 0.52, arcZ);
   const coinSlot = new three.Mesh(new three.BoxGeometry(0.04, 0.05, 0.08), trimNeonMat);
   coinSlot.position.set(arcX - arcW * 0.51, fY + 0.56, arcZ);
-  balancedDetailGroup.add(arcBase, arcUpper, arcDeck, arcScreen, arcMarquee, coinDoor, coinSlot);
+  parent.add(arcBase, arcUpper, arcDeck, arcScreen, arcMarquee, coinDoor, coinSlot);
 
   for (const jz of [-0.14, 0.14]) {
     const stick = new three.Mesh(new three.CylinderGeometry(0.012, 0.012, 0.09, 6), mats.chromeMat);
@@ -193,7 +193,7 @@ export function buildPlayroomTttAndArcade(
   beanBack.scale.set(0.95, 1.05, 0.72);
   beanBack.position.set(beanX + 0.14, fY + 0.44, beanZ);
   beanBack.castShadow = true;
-  balancedDetailGroup.add(bean, beanBack);
+  parent.add(bean, beanBack);
 
   return tttProxy;
 }

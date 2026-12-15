@@ -483,10 +483,13 @@ export function stepFullCourtClientVisuals(s: FullCourtSimState, rawDt: number):
 }
 
 /** Hands a disconnected human slot seamlessly over to an AI hooper mid-match. */
-export function handoffFullCourtPlayerToBot(s: FullCourtSimState, userId: string): boolean {
+export function handoffFullCourtPlayerToBot(s: FullCourtSimState, userId: string, resetInFlightBall = false): boolean {
   const pl = s.players.find((x) => x.id === userId && !x.isBot);
   if (!pl) return false;
   pl.isBot = true; pl.isUserControlled = false;
+  if (resetInFlightBall && (s.ball.kind === "pass" || s.ball.kind === "shot")) {
+    Object.assign(s.ball, { kind: "loose", holderId: null, passTargetId: null, vx: 0, vy: 1.6, vz: 0 });
+  }
   emitCallout(s, `${pl.name} -> BOT SUB`, pl.team);
   return true;
 }

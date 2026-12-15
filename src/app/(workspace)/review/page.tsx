@@ -34,10 +34,7 @@ export default async function ReviewPage({ searchParams }: ReviewPageProps) {
   }
 
   const activeTab = parseStatusTab(params.status);
-  const [{ profile, profileError }, data] = await Promise.all([
-    getAuthUserAndProfile(),
-    getReviewQueuePageData(activeTab),
-  ]);
+  const { profile, profileError } = await getAuthUserAndProfile();
 
   if (profileError) {
     throw new Error(
@@ -52,6 +49,8 @@ export default async function ReviewPage({ searchParams }: ReviewPageProps) {
   if (profile.role !== "admin") {
     redirect("/");
   }
+
+  const data = await getReviewQueuePageData(activeTab);
 
   return <ReviewQueueClient key={activeTab} initialData={data} />;
 }

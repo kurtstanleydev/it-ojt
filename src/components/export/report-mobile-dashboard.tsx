@@ -15,7 +15,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
-  promoteReportImagesToEager,
+  prepareReportImagesForPrint,
   useZipPhotoDownload,
 } from "@/components/export/use-zip-download";
 import { Button } from "@/components/ui/button";
@@ -84,12 +84,11 @@ export function ReportMobileDashboard({
     };
   }, []);
 
-  function handlePrintPdf() {
-    promoteReportImagesToEager();
-    // Flush close synchronously so window.print() stays inside the user gesture on iOS Safari
+  async function handlePrintPdf() {
     flushSync(() => {
       setExportSheetOpen(false);
     });
+    await prepareReportImagesForPrint();
     window.print();
   }
 

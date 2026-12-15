@@ -396,9 +396,14 @@ export function buildStreetTrafficSigns(
     disposeReplaced: false,
   });
 
+  let lastEw: string | null = null;
+  let lastNs: string | null = null;
   function animate(nowSec: number) {
     const ew = getIntersectionSignalPhase(nowSec, "ew");
     const ns = getIntersectionSignalPhase(nowSec, "ns");
+    if (ew === lastEw && ns === lastNs) return;
+    lastEw = ew;
+    lastNs = ns;
     ewGreen.emissiveIntensity = ew === "green" ? 2.4 : 0.08;
     ewAmber.emissiveIntensity = ew === "amber" ? 2.4 : 0.08;
     ewRed.emissiveIntensity = ew === "red" ? 2.4 : 0.08;

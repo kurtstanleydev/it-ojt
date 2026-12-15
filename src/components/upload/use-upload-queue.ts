@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { UploadTagMode } from "@/components/upload/batch-apply-bar";
 import type { UploadQueueItem } from "@/components/upload/upload-item-card";
-import { isHeicFile } from "@/lib/media/compress-webp";
+import { isHeicFile, type CompressedPhotoVariants } from "@/lib/media/compress-webp";
 import {
   executePhotoItemUpload,
   prepareUploadQueueItems,
@@ -89,7 +89,11 @@ export function useUploadQueue(fallbackDate: string | null) {
     );
   }
 
-  function handleReplaceItemFile(id: string, nextFile: File) {
+  function handleReplaceItemFile(
+    id: string,
+    nextFile: File,
+    precompressedVariants?: CompressedPhotoVariants | null,
+  ) {
     const prevUrl = previewUrlsRef.current.get(id);
     if (prevUrl) {
       URL.revokeObjectURL(prevUrl);
@@ -102,8 +106,9 @@ export function useUploadQueue(fallbackDate: string | null) {
     }
     updateItem(id, {
       file: nextFile,
+      precompressedVariants: precompressedVariants ?? null,
       previewUrl: nextUrl,
-      compressedSizeBytes: null,
+      compressedSizeBytes: precompressedVariants?.fullSizeBytes ?? null,
       status: "ready",
       errorMessage: null,
     });

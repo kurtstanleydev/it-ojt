@@ -37,6 +37,9 @@ export function useWorkspaceNotifications(
   const [hasLoaded, setHasLoaded] = useState(false);
   const lastFetchedRef = useRef<number>(0);
   const inFlightRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const epochRef = useRef(0);
+  const mountedRef = useRef(true);
   const etagRef = useRef<string | null>(null);
   const seenIdsRef = useRef<Set<string>>(new Set());
   const initializedRef = useRef(false);
@@ -44,7 +47,7 @@ export function useWorkspaceNotifications(
   const fetchNotifications = useCallback(
     (force = false, staleWindowMs = MANUAL_STALE_AFTER_MS) => {
       const now = Date.now();
-      if (inFlightRef.current) return;
+      if (inFlightRef.current && !force) return;
       if (
         !force &&
         lastFetchedRef.current > 0 &&
@@ -53,14 +56,24 @@ export function useWorkspaceNotifications(
         return;
       }
 
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+      const reqEpoch = epochRef.current;
+
       inFlightRef.current = true;
       setIsLoading(true);
       const headers: HeadersInit = etagRef.current
         ? { "If-None-Match": etagRef.current }
         : {};
 
-      fetch("/api/notifications", { cache: "no-store", headers })
+      fetch("/api/notifications", {
+        cache: "no-store",
+        headers,
+        signal: controller.signal,
+      })
         .then(async (res) => {
+          if (reqEpoch !== epochRef.current || !mountedRef.current) return null;
           const nextEtag = res.headers.get("etag");
           if (nextEtag) etagRef.current = nextEtag;
           if (res.status === 304) {
@@ -70,7 +83,9 @@ export function useWorkspaceNotifications(
           return res.ok ? ((await res.json()) as NotificationsPayload) : null;
         })
         .then((payload) => {
-          if (!payload) return;
+          if (!payload || reqEpoch !== epochRef.current || !mountedRef.current) {
+            return;
+          }
           if (initializedRef.current) {
             for (const item of payload.items) {
               if (item.unread && !seenIdsRef.current.has(item.id)) {
@@ -87,11 +102,16 @@ export function useWorkspaceNotifications(
           lastFetchedRef.current = Date.now();
         })
         .catch(() => {
-          // Non-blocking notification fetch.
+          // Non-blocking notification fetch or intentional abort.
         })
         .finally(() => {
-          inFlightRef.current = false;
-          setIsLoading(false);
+          if (abortRef.current === controller) {
+            inFlightRef.current = false;
+            abortRef.current = null;
+            if (mountedRef.current) {
+              setIsLoading(false);
+            }
+          }
         });
     },
     [],
@@ -105,13 +125,13 @@ export function useWorkspaceNotifications(
   );
 
   useEffect(() => {
+    mountedRef.current = true;
     const timer = window.setTimeout(() => {
       if (document.visibilityState === "visible") {
         fetchNotifications(true);
       }
     }, INITIAL_SETTLE_DELAY_MS);
 
-    // Check every 60s whether the active cadence (3m with browser alerts, 5m idle) has elapsed.
     const interval = window.setInterval(() => {
       if (document.visibilityState !== "visible") return;
       const cadence = readBrowserAlertsEnabled()
@@ -127,6 +147,10 @@ export function useWorkspaceNotifications(
     }
     document.addEventListener("visibilitychange", handleVisibility);
     return () => {
+      mountedRef.current = false;
+      abortRef.current?.abort();
+      abortRef.current = null;
+      inFlightRef.current = false;
       window.clearTimeout(timer);
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", handleVisibility);
@@ -135,7 +159,12 @@ export function useWorkspaceNotifications(
 
   const markAllRead = useCallback(() => {
     const nowIso = new Date().toISOString();
+    epochRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    inFlightRef.current = false;
     etagRef.current = null;
+    setIsLoading(false);
     setUnreadCount(0);
     setItems((prev) => prev.map((item) => ({ ...item, unread: false })));
     persistUserUiPreferences({ notificationsReadAt: nowIso });

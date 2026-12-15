@@ -993,6 +993,49 @@
     65% { opacity: 1; transform: scale(1.12); }
     100% { opacity: 1; transform: scale(1); }
   }
+  @keyframes win-crest-pop {
+    0% { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.55) rotate(-8deg); }
+    58% { opacity: 1; transform: translate3d(0, -4px, 0) scale(1.1) rotate(3deg); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+  }
+  @keyframes win-uno-fan {
+    0% { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.45) rotate(0deg); }
+    68% { opacity: 1; transform: translate3d(var(--win-fx, 0px), calc(var(--win-fy, -8px) - 5px), 0) scale(1.06) rotate(var(--win-fr, 0deg)); }
+    100% { opacity: 1; transform: translate3d(var(--win-fx, 0px), var(--win-fy, -8px), 0) scale(1) rotate(var(--win-fr, 0deg)); }
+  }
+  @keyframes win-belt-drop {
+    0% { opacity: 0; transform: translate3d(0, -46px, 0) scale(1.22); }
+    55% { opacity: 1; transform: translate3d(0, 5px, 0) scale(0.95); }
+    78% { opacity: 1; transform: translate3d(0, -2px, 0) scale(1.03); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  }
+  @keyframes win-shockwave {
+    0% { opacity: 0.85; transform: scale(0.38); }
+    100% { opacity: 0; transform: scale(1.95); }
+  }
+  @keyframes win-ttt-strike {
+    from { stroke-dashoffset: 340; opacity: 0.4; }
+    to { stroke-dashoffset: 0; opacity: 1; }
+  }
+  @keyframes win-ball-swish {
+    0% { opacity: 0; transform: translate3d(0, -28px, 0) scale(0.72) rotate(-120deg); }
+    52% { opacity: 1; transform: translate3d(0, 6px, 0) scale(1.06) rotate(12deg); }
+    76% { opacity: 1; transform: translate3d(0, -3px, 0) scale(0.98) rotate(-4deg); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+  }
+  @keyframes win-star-pop {
+    0% { opacity: 0; transform: scale(0.2) rotate(-35deg); }
+    65% { opacity: 1; transform: scale(1.22) rotate(10deg); }
+    100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  }
+  @keyframes win-ray-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @keyframes win-confetti-burst {
+    0% { opacity: 1; transform: translate3d(0, -16px, 0) scale(0.9) rotate(0deg); }
+    100% { opacity: 0; transform: translate3d(var(--win-cx, 20px), var(--win-cy, 210px), 0) scale(0.85) rotate(480deg); }
+  }
 
   .uno-fly-bottom { animation: uno-fly-bottom var(--uno-dur, 360ms) var(--ease-out) both; }
   .uno-fly-top { animation: uno-fly-top var(--uno-dur, 360ms) var(--ease-out) both; }
@@ -1009,6 +1052,15 @@
   .uno-confetti { animation: uno-confetti-fall 1.65s cubic-bezier(0.22, 0.72, 0.32, 1) forwards; }
   .uno-ring-burst { animation: uno-ring-burst 520ms var(--ease-out) both; }
   .ttt-mark-pop { animation: ttt-mark-pop 220ms var(--ease-out) both; }
+  .win-crest-pop { animation: win-crest-pop 520ms var(--ease-out) both; }
+  .win-uno-fan { animation: win-uno-fan 560ms var(--ease-out) both; }
+  .win-belt-drop { animation: win-belt-drop 580ms var(--ease-out) both; }
+  .win-shockwave { animation: win-shockwave 780ms var(--ease-out) forwards; }
+  .win-ttt-strike { stroke-dasharray: 340; stroke-dashoffset: 340; animation: win-ttt-strike 420ms var(--ease-out) 80ms forwards; }
+  .win-ball-swish { animation: win-ball-swish 560ms var(--ease-out) both; }
+  .win-star-pop { animation: win-star-pop 440ms var(--ease-out) both; }
+  .win-ray-spin { animation: win-ray-spin 16s linear infinite; }
+  .win-confetti-burst { animation: win-confetti-burst 1.75s cubic-bezier(0.22, 0.72, 0.32, 1) forwards; }
 
   @keyframes world-island-bob {
     0%,
@@ -1100,7 +1152,16 @@
     .uno-seat-shake,
     .uno-confetti,
     .uno-ring-burst,
-    .ttt-mark-pop {
+    .ttt-mark-pop,
+    .win-crest-pop,
+    .win-uno-fan,
+    .win-belt-drop,
+    .win-shockwave,
+    .win-ttt-strike,
+    .win-ball-swish,
+    .win-star-pop,
+    .win-ray-spin,
+    .win-confetti-burst {
       animation: none;
     }
   }

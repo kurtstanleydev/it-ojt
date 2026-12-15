@@ -4,13 +4,14 @@ import { Bot, Infinity as InfinityIcon, Play, RotateCcw, SlidersHorizontal, Trop
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { MinigameTutorialButton, useMinigamePractice, WorldPracticeOverlays } from "@/components/world/world-minigame-tutorial";
+import { TttWinBanner, TttWinLineOverlay } from "@/components/world/world-win-celebration";
 import {
   applyTttMove, chooseBotTttMove, createTttState, resetTttRound,
   type TttMark, type TttMode, type TttState,
 } from "@/lib/world/games/ttt-engine";
 import { shouldAdoptRemoteLobby, type ComparableLobbyMeta } from "@/lib/world/games/multiplayer-sync";
 import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
-import { playWorldChime } from "@/lib/world/sfx";
+import { playGameWinFanfare, playWorldChime } from "@/lib/world/sfx";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +24,7 @@ interface WorldTttModalProps {
     topic: string,
     handler: (payload: Record<string, unknown>) => void,
   ) => () => void;
+  onWin?: () => void;
   onClose: () => void;
 }
 
@@ -42,6 +44,7 @@ export function WorldTttModal({
   graphicsQuality = "balanced",
   sendWorldEvent,
   subscribeWorldEvent,
+  onWin,
   onClose,
 }: WorldTttModalProps) {
   const uiFx = getWorldUiFxProfile(graphicsQuality);
@@ -60,20 +63,14 @@ export function WorldTttModal({
   );
   const gameRef = useRef(game);
   const phaseRef = useRef(phase);
-  useEffect(() => {
-    gameRef.current = game;
-    phaseRef.current = phase;
-  }, [game, phase]);
+  const onWinRef = useRef(onWin);
+  useEffect(() => { gameRef.current = game; phaseRef.current = phase; onWinRef.current = onWin; }, [game, phase, onWin]);
 
-  const broadcastState = useCallback(
-    (next: TttState) => {
-      setGame(next);
-      if (!next.vsBot) {
-        sendWorldEvent("playroom_ttt", { type: "state", state: next });
-      }
-    },
-    [sendWorldEvent],
-  );
+  const broadcastState = useCallback((next: TttState) => {
+    gameRef.current = next;
+    setGame(next);
+    if (!next.vsBot) sendWorldEvent("playroom_ttt", { type: "state", state: next });
+  }, [sendWorldEvent]);
 
   useEffect(() => {
     sendWorldEvent("playroom_ttt", { type: "ping_pvp", from: currentUserId });
@@ -108,7 +105,7 @@ export function WorldTttModal({
         if (cur.vsBot || (msgMatchId && msgMatchId !== cur.matchId)) return;
         const leftId = typeof msg.userId === "string" ? msg.userId : "";
         if (leftId === cur.playerXId || leftId === cur.playerOId) {
-          setGame(createTttState({ playerXId: currentUserId, playerXName: currentUserName, vsBot: false, mode: cur.mode }));
+          broadcastState(createTttState({ playerXId: currentUserId, playerXName: currentUserName, vsBot: false, mode: cur.mode }));
         }
       } else if (msgMatchId && msgMatchId !== cur.matchId) {
         return;
@@ -121,7 +118,8 @@ export function WorldTttModal({
       } else if (msg.type === "move" && phaseRef.current === "playing" && !cur.vsBot && cur.playerXId === currentUserId) {
         const cell = typeof msg.cell === "number" ? msg.cell : -1;
         const mark = msg.mark === "X" || msg.mark === "O" ? msg.mark : null;
-        if (mark) broadcastState(applyTttMove(cur, cell, mark));
+        const senderId = typeof msg.userId === "string" ? msg.userId : "";
+        if (mark === "O" && (!senderId || senderId === cur.playerOId)) broadcastState(applyTttMove(cur, cell, mark));
       } else if (msg.type === "rematch" && phaseRef.current === "playing" && !cur.vsBot && cur.playerXId === currentUserId) {
         broadcastState(resetTttRound(cur));
       } else if (msg.type === "ping_pvp" && phaseRef.current === "playing" && !cur.vsBot && cur.playerXId === currentUserId) {
@@ -149,26 +147,29 @@ export function WorldTttModal({
   }, [phase, game.vsBot, game.turn, game.winner, game.seq, uiFx.microMotion, practice.isPracticing]);
 
   const myMark: TttMark | null = game.playerXId === currentUserId ? "X" : game.playerOId === currentUserId ? "O" : null;
+  const isUserWin = Boolean(myMark && game.winner === myMark);
+  const lastWinSeqRef = useRef(-1);
+  useEffect(() => {
+    if (phase === "playing" && isUserWin && !practice.isPracticing && lastWinSeqRef.current !== game.seq) {
+      lastWinSeqRef.current = game.seq;
+      playGameWinFanfare("ttt");
+      onWinRef.current?.();
+    }
+  }, [game.seq, isUserWin, phase, practice.isPracticing]);
   const canPlay = phase === "playing" && game.winner === null && myMark !== null && game.turn === myMark && (game.vsBot || Boolean(game.playerOId));
 
   function handleStartPractice() {
     const demo = createTttState({ playerXId: currentUserId, playerXName: currentUserName, vsBot: true, mode: setupMode });
-    playWorldChime(660);
-    setGame(demo);
-    setPhase("playing");
-    practice.startPractice("ttt");
+    playWorldChime(660); gameRef.current = demo; phaseRef.current = "playing";
+    setGame(demo); setPhase("playing"); practice.startPractice("ttt");
   }
 
-  function handleFinishPractice(showNext: boolean) {
-    practice.finishPractice(showNext);
-    handleStartMatch(true);
-  }
+  function handleFinishPractice(showNext: boolean) { practice.finishPractice(showNext); handleStartMatch(true); }
 
   function handleStartMatch(skipAutoPractice = false) {
     const fresh = createTttState({ playerXId: currentUserId, playerXName: currentUserName, vsBot: setupVsBot, mode: setupMode });
-    playWorldChime(660);
-    setGame(fresh);
-    setPhase("playing");
+    playWorldChime(660); gameRef.current = fresh; phaseRef.current = "playing";
+    setGame(fresh); setPhase("playing");
     if (!skipAutoPractice && setupVsBot) practice.triggerIfFirstTime("ttt");
     if (!setupVsBot) {
       sendWorldEvent("playroom_ttt", { type: "ping_pvp", from: currentUserId });
@@ -178,16 +179,9 @@ export function WorldTttModal({
 
   function handleJoinRemoteFromSetup() {
     if (!openPvpHost) return;
-    setSetupVsBot(false);
-    setSetupMode(openPvpHost.mode);
-    setGame(openPvpHost);
-    setPhase("playing");
-    sendWorldEvent("playroom_ttt", {
-      type: "join_pvp",
-      matchId: openPvpHost.matchId,
-      userId: currentUserId,
-      name: currentUserName,
-    });
+    gameRef.current = openPvpHost; phaseRef.current = "playing";
+    setSetupVsBot(false); setSetupMode(openPvpHost.mode); setGame(openPvpHost); setPhase("playing");
+    sendWorldEvent("playroom_ttt", { type: "join_pvp", matchId: openPvpHost.matchId, userId: currentUserId, name: currentUserName });
   }
 
   function handleCellClick(cellIdx: number) {
@@ -197,7 +191,7 @@ export function WorldTttModal({
     if (game.vsBot || game.playerXId === currentUserId) {
       broadcastState(applyTttMove(game, cellIdx, myMark));
     } else {
-      sendWorldEvent("playroom_ttt", { type: "move", matchId: game.matchId, cell: cellIdx, mark: myMark });
+      sendWorldEvent("playroom_ttt", { type: "move", matchId: game.matchId, userId: currentUserId, cell: cellIdx, mark: myMark });
     }
   }
 
@@ -375,7 +369,8 @@ export function WorldTttModal({
         ) : (
           <div className="space-y-3 overflow-y-auto p-4 [@media(max-height:520px)]:grid [@media(max-height:520px)]:grid-cols-[196px_1fr] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:gap-3.5 [@media(max-height:520px)]:space-y-0 [@media(max-height:520px)]:p-3">
             {/* 3x3 Board (left column in compact landscape!) */}
-            <div className="order-2 mx-auto grid w-full max-w-[252px] grid-cols-3 gap-2 [@media(max-height:520px)]:order-1 [@media(max-height:520px)]:max-w-[186px] [@media(max-height:520px)]:gap-1.5">
+            <div className="relative order-2 mx-auto grid w-full max-w-[252px] grid-cols-3 gap-2 [@media(max-height:520px)]:order-1 [@media(max-height:520px)]:max-w-[186px] [@media(max-height:520px)]:gap-1.5">
+              <TttWinLineOverlay winLine={game.winLine} winnerMark={game.winner} uiFx={uiFx} />
               {game.board.map((cell, idx) => {
                 const isWinCell = game.winLine?.includes(idx) ?? false;
                 const isFading = idx === fadingCellIdx;
@@ -429,6 +424,15 @@ export function WorldTttModal({
                 <Button type="button" size="sm" onClick={handleJoinAsO} className="w-full">
                   Join as O vs {game.playerXName}
                 </Button>
+              ) : null}
+
+              {game.winner === "X" || game.winner === "O" ? (
+                <TttWinBanner
+                  winnerMark={game.winner}
+                  winnerName={game.winner === "X" ? game.playerXName : game.playerOName}
+                  isUserWin={isUserWin}
+                  uiFx={uiFx}
+                />
               ) : null}
 
               <div className="flex items-center justify-between gap-2 pt-1">

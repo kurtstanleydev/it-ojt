@@ -23,13 +23,14 @@ export function ForgotPasswordForm({
   const [cooldown, setCooldown] = useState(0);
   const [errorMessage, setErrorMessage] = useState(initialError);
 
+  const isCoolingDown = cooldown > 0;
   useEffect(() => {
-    if (cooldown <= 0) return;
+    if (!isCoolingDown) return;
     const timer = window.setInterval(() => {
       setCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [cooldown]);
+  }, [isCoolingDown]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

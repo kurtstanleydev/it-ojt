@@ -138,9 +138,9 @@ export function buildInstancedFoliage(
     new three.Color("#58B963"),
   ];
   const fruitColors = [
-    new three.Color("#FB923C"),
-    new three.Color("#F472B6"),
-    new three.Color("#FACC15"),
+    new three.Color("#FBBF24"),
+    new three.Color("#F43F5E"),
+    new three.Color("#A3E635"),
   ];
 
   let puffIdx = 0;
@@ -222,11 +222,11 @@ export function buildInstancedFoliage(
     [80, 2720], [116, 2736], [3084, 2720], [3120, 2736],
   ];
   const flowerPalette = [
-    new three.Color("#FB7185"),
-    new three.Color("#FDE047"),
-    new three.Color("#C084FC"),
-    new three.Color("#60A5FA"),
-    new three.Color("#FDBA74"),
+    new three.Color("#F43F5E"),
+    new three.Color("#FFFDF5"),
+    new three.Color("#FACC15"),
+    new three.Color("#EC4899"),
+    new three.Color("#38BDF8"),
   ];
   const stemInst = new three.InstancedMesh(
     new three.CylinderGeometry(0.028, 0.028, 0.28, 6),
@@ -275,9 +275,9 @@ export function buildInstancedFoliage(
   centerInst.instanceMatrix.needsUpdate = true;
   flowerPetalInst.instanceMatrix.needsUpdate = true;
   if (flowerPetalInst.instanceColor) flowerPetalInst.instanceColor.needsUpdate = true;
-  stemInst.frustumCulled = false;
-  centerInst.frustumCulled = false;
-  flowerPetalInst.frustumCulled = false;
+  stemInst.computeBoundingSphere();
+  centerInst.computeBoundingSphere();
+  flowerPetalInst.computeBoundingSphere();
   parent.add(stemInst, centerInst, flowerPetalInst);
 
   // Low ornamental foliage along Wishing Plaza stone borders & Studio fence.
@@ -310,6 +310,9 @@ export function buildInstancedFoliage(
     }
   });
   dummy.rotation.set(0, 0, 0, "XYZ");
+  groundLeaves.instanceMatrix.needsUpdate = true;
+  if (groundLeaves.instanceColor) groundLeaves.instanceColor.needsUpdate = true;
+  groundLeaves.computeBoundingSphere();
   groundLeaves.receiveShadow = true;
   parent.add(groundLeaves);
 
@@ -353,8 +356,8 @@ export function buildInstancedFoliage(
     fenceRailInst.setMatrixAt(idx, dummy.matrix);
   });
   fenceRailInst.instanceMatrix.needsUpdate = true;
-  fencePostInst.frustumCulled = false;
-  fenceRailInst.frustumCulled = false;
+  fencePostInst.computeBoundingSphere();
+  fenceRailInst.computeBoundingSphere();
   parent.add(fencePostInst, fenceRailInst);
 
   const coastBushes: ReadonlyArray<[number, number, number]> = [
@@ -367,7 +370,6 @@ export function buildInstancedFoliage(
     new three.MeshLambertMaterial({ color: "#4DA85A" }),
     coastBushes.length,
   );
-  coastBushInst.castShadow = true;
   coastBushes.forEach(([bx, bz, s], idx) => {
     dummy.position.set(bx, 0.42 * s, bz);
     dummy.rotation.set(0, 0, 0);
@@ -376,7 +378,7 @@ export function buildInstancedFoliage(
     coastBushInst.setMatrixAt(idx, dummy.matrix);
   });
   coastBushInst.instanceMatrix.needsUpdate = true;
-  coastBushInst.frustumCulled = false;
+  coastBushInst.computeBoundingSphere();
   parent.add(coastBushInst);
 
   return {

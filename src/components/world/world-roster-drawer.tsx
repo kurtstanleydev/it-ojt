@@ -326,7 +326,7 @@ export function WorldRosterDrawer({
             <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => onChangeTab("prefs")}
+                onClick={() => openSettingsSection("graphics")}
                 title="Graphics settings"
                 className={cn(
                   "inline-flex h-7 items-center gap-1 rounded-full border px-2 font-mono text-[10px] font-semibold transition-colors",

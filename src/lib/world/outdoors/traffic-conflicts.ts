@@ -190,8 +190,9 @@ export function appendActiveTrafficLabels(
       firstName: "Manong Driver",
       avatarUrl: null,
       isSelf: false,
-      isOnline: true,
+      isOnline: false,
       isClockedIn: false,
+      isNpc: true,
       chatText: jeep.speech,
       emote: null,
     });
@@ -206,8 +207,9 @@ export function appendActiveTrafficLabels(
         firstName: m.riderName,
         avatarUrl: null,
         isSelf: false,
-        isOnline: !m.isKamote,
+        isOnline: false,
         isClockedIn: false,
+        isNpc: true,
         chatText: m.speechText,
         emote: null,
       });

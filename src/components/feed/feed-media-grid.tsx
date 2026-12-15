@@ -245,6 +245,8 @@ export function FeedMediaGrid({
               className="group relative aspect-[4/3] w-full overflow-hidden bg-subtle text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
               <PhotoImage
+                photoId={item.id}
+                mediaSource="feed"
                 src={item.thumbUrl ?? item.fullUrl}
                 alt={`Photo ${idx + 1} by ${authorName}`}
                 loading="lazy"

@@ -230,12 +230,13 @@ export function startThreeOfficeEngine(
     }
     ctx.lastRenderMs = nowMs;
 
-    const dt = Math.min(0.05, (nowMs - ctx.prevMs) / 1000);
+    const dt = Math.max(0, Math.min(0.05, (nowMs - ctx.prevMs) / 1000));
     ctx.prevMs = nowMs;
     const nowSec = nowMs / 1000;
     const wallNowMs = Date.now();
 
     const trackFps =
+      !occluded &&
       Boolean(ctx.state.onFpsSample) &&
       (ctx.state.renderSettings.showFps || Boolean(ctx.state.renderSettings.autoQuality));
     if (trackFps && ctx.state.onFpsSample) {

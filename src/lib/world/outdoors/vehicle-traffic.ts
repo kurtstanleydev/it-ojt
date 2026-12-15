@@ -218,6 +218,12 @@ export function buildTownTraffic(
     playerZ3d: number,
     ignorePlayerYield = false,
   ): { arrivedStop: JeepneyRouteStop | null; drama: TrafficDramaEvent | null } {
+    const low = isLowQuality(quality);
+    const potato = isPotatoQuality(quality);
+    if (quality !== lastQuality) {
+      lastQuality = quality;
+      syncRoamingMotoVisibility(roamingMotos, quality);
+    }
     if (reducedMotion && !jeepCarryingPlayer) return { arrivedStop: null, drama: null };
     const safeDt = Math.min(dt, 0.08);
     const nowMs = Date.now();
@@ -284,12 +290,6 @@ export function buildTownTraffic(
     syncJeep(nowSec, safeDt, jeepSpeed, mustStop || jeepSpeed < desiredJeepSpeed - 0.5);
 
     // 2. Lawful Riders + Kamote Riders + Live Street Conflicts (paused & hidden in Potato Mode!)
-    const low = isLowQuality(quality);
-    const potato = isPotatoQuality(quality);
-    if (quality !== lastQuality) {
-      lastQuality = quality;
-      syncRoamingMotoVisibility(roamingMotos, quality);
-    }
     if (potato) return { arrivedStop, drama };
     for (let i = 0; i < roamingMotos.length; i += 1) {
       const m = roamingMotos[i]!;

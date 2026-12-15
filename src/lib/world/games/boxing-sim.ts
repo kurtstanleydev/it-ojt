@@ -1,3 +1,4 @@
+import { createMatchId } from "@/lib/world/games/multiplayer-sync";
 import { GYM_BOXING_RING_CENTER } from "@/lib/world/interiors/moby-gym/gym-boxing-ring";
 
 export type BoxingSimCorner = "blue" | "red";
@@ -92,7 +93,7 @@ export function createBoxingSim(options: {
   const practiceMode = Boolean(options.practiceMode);
   const botLabel = practiceMode ? "Training Dummy" : difficulty === "sparring" ? "Rookie Bot" : difficulty === "champ" ? "Champ Tyson" : "Coach Tyson";
   return {
-    matchId: `box-${Date.now().toString(36)}`, hostId: options.hostId, mode: options.mode,
+    matchId: createMatchId("box"), hostId: options.hostId, mode: options.mode,
     difficulty, roundsToWin, practiceMode,
     status: isBot ? "fighting" : "lobby", round: 1, roundTimeLeftSec: ROUND_SEC,
     blue: makeFighter(options.hostId, options.hostName, "blue", false, 0, options.hostSkinHex, options.hostHairHex),

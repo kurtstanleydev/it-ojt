@@ -1,7 +1,7 @@
 import "server-only";
 import { generateShareToken } from "@/lib/share/tokens";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { getWorkspaceMembers } from "@/lib/timeline/queries";
+import { getWorkspaceMembersBasic } from "@/lib/timeline/member-queries";
 import type { CreateShareLinkInput } from "@/lib/validators/settings";
 import type { Database } from "@/types/database.types";
 
@@ -42,7 +42,7 @@ export async function listManageableShareLinks(): Promise<ShareLinkListItem[]> {
         "id, label, scope_type, target_user_id, created_by, date_from, date_to, expires_at, revoked_at, created_at",
       )
       .order("created_at", { ascending: false }),
-    getWorkspaceMembers(),
+    getWorkspaceMembersBasic(),
   ]);
 
   if (linksRes.error) {

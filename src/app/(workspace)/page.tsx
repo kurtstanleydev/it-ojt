@@ -200,11 +200,18 @@ export default async function WorkspaceHomePage({
         : (timelineData?.monthModel?.monthPhotoCount ?? 0);
 
   const showTeammateProgress = Boolean(resolvedMemberId);
-  const clearSearchHref = `/?view=${view}&${view === "week" ? `week=${weekDate}` : `month=${yearMonth}`}&scope=${scope}${resolvedMemberId ? `&member=${encodeURIComponent(resolvedMemberId)}` : ""}${tag ? `&tag=${encodeURIComponent(tag)}` : ""}`;
+  const clearSearchPeriodParam =
+    view === "week"
+      ? `&week=${weekDate}`
+      : view === "folders" && !selectedFolderMonth
+        ? ""
+        : `&month=${selectedFolderMonth ?? yearMonth}`;
+  const clearSearchHref = `/?view=${view}${clearSearchPeriodParam}&scope=${scope}${resolvedMemberId ? `&member=${encodeURIComponent(resolvedMemberId)}` : ""}${tag ? `&tag=${encodeURIComponent(tag)}` : ""}`;
 
   return (
     <div className="w-full space-y-4">
       <ScopeToolbar
+        userId={user.id}
         view={view}
         yearMonth={selectedFolderMonth ?? yearMonth}
         weekDate={weekDate}

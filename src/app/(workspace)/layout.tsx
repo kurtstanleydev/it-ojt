@@ -35,13 +35,30 @@ export default async function WorkspaceLayout({
     redirect("/login");
   }
 
-  const [{ profile, profileError }, hoursMetrics, settings, cookieStore] =
-    await Promise.all([
-      getAuthUserAndProfile(),
-      getInternHoursMetrics(user.id),
-      getPublicWorkspaceSettings(),
-      cookies(),
+  // Start profile-dependent lookups immediately once profile resolves so they
+  // overlap with getInternHoursMetrics() and getPublicWorkspaceSettings().
+  const authBundlePromise = getAuthUserAndProfile().then(async (auth) => {
+    if (!auth.profile) {
+      return { ...auth, resolvedAvatarUrl: null as string | null, pendingReviewCount: 0 };
+    }
+    const [resolvedAvatarUrl, pendingReviewCount] = await Promise.all([
+      resolveAvatarUrl(auth.profile.avatar_url),
+      auth.profile.role === "admin" ? getPendingReviewCount() : Promise.resolve(0),
     ]);
+    return { ...auth, resolvedAvatarUrl, pendingReviewCount };
+  });
+
+  const [
+    { profile, profileError, resolvedAvatarUrl, pendingReviewCount },
+    hoursMetrics,
+    settings,
+    cookieStore,
+  ] = await Promise.all([
+    authBundlePromise,
+    getInternHoursMetrics(user.id),
+    getPublicWorkspaceSettings(),
+    cookies(),
+  ]);
 
   if (profileError) {
     throw new Error(
@@ -52,11 +69,6 @@ export default async function WorkspaceLayout({
   if (!profile) {
     redirect("/onboarding");
   }
-
-  const [resolvedAvatarUrl, pendingReviewCount] = await Promise.all([
-    resolveAvatarUrl(profile.avatar_url),
-    profile.role === "admin" ? getPendingReviewCount() : Promise.resolve(0),
-  ]);
   const uiPrefs = parseUserUiPreferences(profile.ui_preferences);
   const cookieCollapsed =
     cookieStore.get(SIDEBAR_COOKIE_NAME)?.value === "1";

@@ -224,7 +224,11 @@ export function releaseGymHold(s: GymSimState): GymSimOutcome {
   return { sfx };
 }
 
-export function stepGymSim(s: GymSimState, dt: number): GymSimOutcome {
+export function stepGymSim(
+  s: GymSimState,
+  dt: number,
+  options?: { disableTimerExpiry?: boolean },
+): GymSimOutcome {
   if (s.done) return {};
   const spec = GYM_MINIGAME_SPECS[s.minigameId];
   s.elapsed += dt;
@@ -277,7 +281,7 @@ export function stepGymSim(s: GymSimState, dt: number): GymSimOutcome {
     }
   }
 
-  if (timeLeft <= 0) {
+  if (!options?.disableTimerExpiry && timeLeft <= 0) {
     if (spec.mechanic === "pace-keep" || spec.mechanic === "balance-hold") {
       return finalizeSim(s, (s.inZoneSec / spec.durationSec) * 100, `${s.inZoneSec.toFixed(1)}s in zone`);
     }

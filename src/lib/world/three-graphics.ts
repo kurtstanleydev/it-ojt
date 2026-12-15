@@ -90,7 +90,6 @@ export function createProceduralEnvCache(
 
     if (!pmrem) {
       pmrem = new three.PMREMGenerator(renderer);
-      pmrem.compileEquirectangularShader();
     }
 
     const envScene = new three.Scene();

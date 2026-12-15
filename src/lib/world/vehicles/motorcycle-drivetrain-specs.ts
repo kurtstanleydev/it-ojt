@@ -260,10 +260,14 @@ export function kphToWorldPxPerSec(kph: number): number {
   return kph * 6.8;
 }
 
+function monotonicNowMs(): number {
+  return typeof performance !== "undefined" ? performance.now() : Date.now();
+}
+
 export function setMotoDriveMode(
   state: MotorcycleDrivetrainState,
   mode: MotoDriveMode,
-  nowMs = Date.now(),
+  nowMs = monotonicNowMs(),
 ): { changed: boolean; callout: string | null } {
   if (state.driveMode === mode) return { changed: false, callout: null };
   const spec = MOTO_DRIVETRAIN_SPECS[state.model];
@@ -297,7 +301,7 @@ export function setMotoDriveMode(
 export function shiftMotoGear(
   state: MotorcycleDrivetrainState,
   delta: 1 | -1,
-  nowMs = Date.now(),
+  nowMs = monotonicNowMs(),
 ): { shifted: boolean; pop: boolean; callout: string | null } {
   const spec = MOTO_DRIVETRAIN_SPECS[state.model];
   if (spec.transmission === "manual-6") {

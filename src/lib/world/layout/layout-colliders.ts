@@ -7,6 +7,7 @@ import {
   type WorldHitbox,
 } from "@/lib/world/hitboxes";
 import type { WorldDeskSlot, WorldRect } from "@/lib/world/types";
+import { buildFilipinoAcnhHitboxes } from "@/lib/world/outdoors/filipino-acnh-anchors";
 import {
   buildPlayroomHitboxes,
   PLAYROOM_ARCH_NORTH_Y,
@@ -246,6 +247,8 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     aabbFromCenter(BIKER_TAMBAYAN_POS.x - 125, BIKER_TAMBAYAN_POS.y - 150, 130, 108),
     aabbFromCenter(BIKER_TAMBAYAN_POS.x + 125, BIKER_TAMBAYAN_POS.y - 150, 130, 108),
     aabbFromCenter(BIKER_TAMBAYAN_POS.x, BIKER_TAMBAYAN_POS.y + 170, 180, 74),
+    // Philippine Animal Crossing Barangay (Welcome Archway pillars, 4 Bahay Kubos, Sorbetes Cart, Papag, Banderita poles & Blossom/Banana trees)
+    ...buildFilipinoAcnhHitboxes(),
   ];
 
   for (const desk of desks) {

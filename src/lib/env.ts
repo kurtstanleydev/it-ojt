@@ -1,23 +1,34 @@
 import "server-only";
-import { z } from "zod";
 
-const publicEnvSchema = z.object({
-  NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
-  NEXT_PUBLIC_APP_URL: z.preprocess(
-    (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
-    z.string().url().default("http://localhost:3000"),
-  ),
-});
+function parseRequiredUrl(name: string, raw: string | undefined): string {
+  const value = raw?.trim();
+  if (!value) {
+    throw new Error(`Missing required environment variable: ${name}`);
+  }
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw new Error("Invalid protocol");
+    }
+    return value;
+  } catch {
+    throw new Error(`Invalid URL environment variable: ${name}`);
+  }
+}
 
-const supabaseServiceEnvSchema = z.object({
-  NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
-  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
-});
-
-const cronEnvSchema = z.object({
-  CRON_SECRET: z.string().min(16),
-});
+function parseRequiredString(
+  name: string,
+  raw: string | undefined,
+  minLength = 1,
+): string {
+  const value = raw?.trim();
+  if (!value || value.length < minLength) {
+    throw new Error(
+      `Invalid or missing environment variable: ${name} (min length ${minLength})`,
+    );
+  }
+  return value;
+}
 
 export function hasPublicSupabaseEnv(): boolean {
   return Boolean(
@@ -36,22 +47,35 @@ export function getStorageBucketName(): string {
 }
 
 export function getPublicEnv() {
-  return publicEnvSchema.parse({
-    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
-    NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-    NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
-  });
+  const rawAppUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  return {
+    NEXT_PUBLIC_SUPABASE_URL: parseRequiredUrl(
+      "NEXT_PUBLIC_SUPABASE_URL",
+      process.env.NEXT_PUBLIC_SUPABASE_URL,
+    ),
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: parseRequiredString(
+      "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    ),
+    NEXT_PUBLIC_APP_URL: rawAppUrl
+      ? parseRequiredUrl("NEXT_PUBLIC_APP_URL", rawAppUrl)
+      : "http://localhost:3000",
+  };
 }
 
 export function getSupabaseServiceEnv() {
-  return supabaseServiceEnvSchema.parse({
-    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
-    SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
-  });
+  return {
+    NEXT_PUBLIC_SUPABASE_URL: parseRequiredUrl(
+      "NEXT_PUBLIC_SUPABASE_URL",
+      process.env.NEXT_PUBLIC_SUPABASE_URL,
+    ),
+    SUPABASE_SERVICE_ROLE_KEY: parseRequiredString(
+      "SUPABASE_SERVICE_ROLE_KEY",
+      process.env.SUPABASE_SERVICE_ROLE_KEY,
+    ),
+  };
 }
 
 export function getCronSecret(): string {
-  return cronEnvSchema.parse({
-    CRON_SECRET: process.env.CRON_SECRET,
-  }).CRON_SECRET;
+  return parseRequiredString("CRON_SECRET", process.env.CRON_SECRET, 16);
 }

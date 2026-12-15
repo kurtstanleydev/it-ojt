@@ -14,6 +14,7 @@ import {
 import { confirmAction } from "@/lib/ui/confirm";
 
 interface QuickLogTodayButtonProps {
+  userId?: string;
   todayManila: string;
   defaultBreakMinutes: number;
   todayLog?: DailyLogSummaryItem | null;
@@ -21,6 +22,7 @@ interface QuickLogTodayButtonProps {
 }
 
 export function QuickLogTodayButton({
+  userId,
   todayManila,
   defaultBreakMinutes,
   todayLog = null,
@@ -30,6 +32,7 @@ export function QuickLogTodayButton({
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [isClocking, setIsClocking] = useState(false);
+  const [clockError, setClockError] = useState("");
 
   const isClockedInOnly = Boolean(
     todayLog &&
@@ -50,6 +53,7 @@ export function QuickLogTodayButton({
 
   async function deleteTodayClockIn() {
     setIsClocking(true);
+    setClockError("");
     try {
       const res = await fetch(
         `/api/daily-logs?date=${encodeURIComponent(todayManila)}`,
@@ -57,7 +61,11 @@ export function QuickLogTodayButton({
       );
       if (res.ok) {
         router.refresh();
+      } else {
+        setClockError("Could not cancel clock-in. Try again.");
       }
+    } catch {
+      setClockError("Connection lost. Could not cancel clock-in.");
     } finally {
       setIsClocking(false);
     }
@@ -113,6 +121,7 @@ export function QuickLogTodayButton({
     if (!confirmed) return;
 
     setIsClocking(true);
+    setClockError("");
     try {
       const nowHHmm = getCurrentManilaTimeHHmm();
       const hours = calculateRenderedHours(timeInHHmm, nowHHmm, breakMins);
@@ -131,7 +140,11 @@ export function QuickLogTodayButton({
       });
       if (res.ok) {
         router.refresh();
+      } else {
+        setClockError("Could not save clock-out. Try again.");
       }
+    } catch {
+      setClockError("Connection lost. Could not save clock-out.");
     } finally {
       setIsClocking(false);
     }
@@ -147,6 +160,7 @@ export function QuickLogTodayButton({
     if (!confirmed) return;
 
     setIsClocking(true);
+    setClockError("");
     try {
       const nowHHmm = getCurrentManilaTimeHHmm();
       const res = await fetch("/api/daily-logs", {
@@ -164,7 +178,11 @@ export function QuickLogTodayButton({
       });
       if (res.ok) {
         router.refresh();
+      } else {
+        setClockError("Could not clock in. Try again.");
       }
+    } catch {
+      setClockError("Connection lost. Could not clock in.");
     } finally {
       setIsClocking(false);
     }
@@ -172,7 +190,8 @@ export function QuickLogTodayButton({
 
   if (isClockedInOnly && todayLog?.time_in) {
     return (
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="flex shrink-0 flex-col items-end gap-1">
+        <div className="flex shrink-0 items-center gap-1.5">
         <Button
           type="button"
           size="sm"
@@ -202,6 +221,12 @@ export function QuickLogTodayButton({
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
         </Button>
+        </div>
+        {clockError ? (
+          <p role="alert" className="text-[11px] font-medium text-destructive">
+            {clockError}
+          </p>
+        ) : null}
       </div>
     );
   }
@@ -230,7 +255,8 @@ export function QuickLogTodayButton({
 
   return (
     <>
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="flex shrink-0 flex-col items-end gap-1">
+        <div className="flex shrink-0 items-center gap-1.5">
         <Button
           type="button"
           size="sm"
@@ -256,6 +282,12 @@ export function QuickLogTodayButton({
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           Log today
         </Button>
+        </div>
+        {clockError ? (
+          <p role="alert" className="text-[11px] font-medium text-destructive">
+            {clockError}
+          </p>
+        ) : null}
       </div>
 
       <dialog
@@ -304,6 +336,7 @@ export function QuickLogTodayButton({
         <div className="p-4 sm:p-5">
           {isOpen ? (
             <DailyLogForm
+              userId={userId}
               logDate={todayManila}
               todayManila={todayManila}
               initialLog={todayLog}

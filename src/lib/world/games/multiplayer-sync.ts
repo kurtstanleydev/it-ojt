@@ -89,3 +89,11 @@ export function pickNextHumanHost(
     .sort();
   return remaining[0] ?? null;
 }
+
+/** Generates a collision-resistant match identifier across peers opening tables in the same ms. */
+export function createMatchId(prefix: string): string {
+  const rand = Math.floor(Math.random() * 0x199999)
+    .toString(36)
+    .padStart(4, "0");
+  return `${prefix}-${Date.now().toString(36)}-${rand}`;
+}

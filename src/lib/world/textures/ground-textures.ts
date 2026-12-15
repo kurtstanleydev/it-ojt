@@ -47,15 +47,16 @@ export function createCloverMeadowTexture(
     size,
     size,
     (ctx) => {
-      ctx.fillStyle = "#56A264";
+      // Sunlit Philippine Animal Crossing tropical meadow green
+      ctx.fillStyle = "#66B85E";
       ctx.fillRect(0, 0, size, size);
-      // Soft radial tonal washes (wrapped seamlessly, zero linear banding or repeating stripes)
+      // Soft radial sunlit & dappled leaf tonal washes (wrapped seamlessly)
       for (let i = 0; i < 36; i += 1) {
-        const r = 46 + (i % 4) * 20;
+        const r = 48 + (i % 4) * 20;
         const cx = (i * 151 + i * i * 7 + 37) % size;
         const cy = (i * 109 + i * i * 11 + 53) % size;
-        const inner = i % 2 === 0 ? "rgba(154, 214, 102, 0.11)" : "rgba(32, 104, 68, 0.11)";
-        const outer = i % 2 === 0 ? "rgba(154, 214, 102, 0)" : "rgba(32, 104, 68, 0)";
+        const inner = i % 2 === 0 ? "rgba(182, 234, 114, 0.14)" : "rgba(44, 128, 72, 0.1)";
+        const outer = i % 2 === 0 ? "rgba(182, 234, 114, 0)" : "rgba(44, 128, 72, 0)";
         drawWrapped(size, cx, cy, r + 2, (ox, oy) => {
           const grad = ctx.createRadialGradient(ox, oy, 2, ox, oy, r);
           grad.addColorStop(0, inner);
@@ -66,33 +67,39 @@ export function createCloverMeadowTexture(
           ctx.fill();
         });
       }
-      // Fine painterly grass blade tufts & organic clover flecks
-      for (let i = 0; i < 190; i += 1) {
+      // Subtle iconic Animal Crossing soft rounded triangle / clover grass tiles
+      const cell = 64;
+      for (let row = 0; row < 8; row += 1) {
+        const shift = row % 2 === 0 ? 0 : cell * 0.5;
+        for (let col = -1; col <= 8; col += 1) {
+          const tx = col * cell + shift + 18;
+          const ty = row * cell + 22;
+          ctx.fillStyle = (row + col) % 2 === 0 ? "rgba(176, 232, 122, 0.2)" : "rgba(46, 134, 68, 0.13)";
+          ctx.beginPath();
+          ctx.moveTo(tx, ty - 9);
+          ctx.quadraticCurveTo(tx + 11, ty - 7, tx + 9, ty + 6);
+          ctx.quadraticCurveTo(tx, ty + 12, tx - 9, ty + 6);
+          ctx.quadraticCurveTo(tx - 11, ty - 7, tx, ty - 9);
+          ctx.fill();
+        }
+      }
+      // Fine painterly grass blade tufts & scattered sampaguita wildflower flecks
+      for (let i = 0; i < 150; i += 1) {
         const bx = (i * 89 + i * i * 3 + 29) % size;
         const by = (i * 131 + i * i * 5 + 17) % size;
         const tilt = ((i % 7) - 3) * 0.24;
-        ctx.fillStyle =
-          i % 3 === 0
-            ? "rgba(42, 118, 62, 0.24)"
-            : i % 3 === 1
-              ? "rgba(166, 224, 126, 0.22)"
-              : "rgba(96, 178, 92, 0.2)";
-        drawWrapped(size, bx, by, 8, (ox, oy) => {
+        ctx.fillStyle = i % 2 === 0 ? "rgba(46, 132, 66, 0.2)" : "rgba(182, 236, 132, 0.22)";
+        drawWrapped(size, bx, by, 7, (ox, oy) => {
           ctx.beginPath();
-          ctx.ellipse(ox, oy, 4.4, 1.8, tilt, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.beginPath();
-          ctx.ellipse(ox + 3.2, oy - 1.5, 3.6, 1.5, tilt + 0.65, 0, Math.PI * 2);
+          ctx.ellipse(ox, oy, 4.2, 1.8, tilt, 0, Math.PI * 2);
           ctx.fill();
         });
       }
-      // Subtle scattered wildflower specks
-      for (let i = 0; i < 10; i += 1) {
-        ctx.fillStyle =
-          i % 2 === 0 ? "rgba(255, 253, 238, 0.52)" : "rgba(254, 240, 138, 0.48)";
+      for (let i = 0; i < 14; i += 1) {
+        ctx.fillStyle = i % 3 === 0 ? "rgba(255, 253, 240, 0.62)" : i % 3 === 1 ? "rgba(254, 240, 138, 0.56)" : "rgba(251, 182, 206, 0.52)";
         drawWrapped(size, (i * 197 + 61) % size, (i * 163 + 43) % size, 4, (ox, oy) => {
           ctx.beginPath();
-          ctx.arc(ox, oy, 1.9, 0, Math.PI * 2);
+          ctx.arc(ox, oy, 2.2, 0, Math.PI * 2);
           ctx.fill();
         });
       }

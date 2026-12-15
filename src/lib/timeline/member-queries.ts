@@ -73,6 +73,41 @@ export interface WorkspaceMemberSummary {
   created_at?: string;
 }
 
+export interface WorkspaceMemberBasic {
+  id: string;
+  full_name: string;
+  role: "admin" | "member";
+  ojt_start_date: string | null;
+  required_hours: number;
+}
+
+/**
+ * Lightweight member directory query with ZERO Storage avatar URL signing.
+ * Use wherever only teammate names, roles, or practicum baselines are needed.
+ */
+export const getWorkspaceMembersBasic = cache(
+  async (): Promise<WorkspaceMemberBasic[]> => {
+    const supabase = await createServerSupabaseClient();
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, full_name, role, ojt_start_date, required_hours")
+      .order("full_name", { ascending: true });
+
+    if (error) {
+      console.error("Failed to load basic workspace members:", error.message);
+      return [];
+    }
+
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      full_name: row.full_name,
+      role: row.role,
+      ojt_start_date: row.ojt_start_date,
+      required_hours: Number(row.required_hours),
+    }));
+  },
+);
+
 export const getWorkspaceMembers = cache(
   async (): Promise<WorkspaceMemberSummary[]> => {
     const supabase = await createServerSupabaseClient();

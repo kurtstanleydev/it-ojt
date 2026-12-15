@@ -102,6 +102,10 @@ class ItOjtMotoSynthProcessor extends AudioWorkletProcessor {
     this.dcPrevOut = 0;
     this.wasCut = false;
     this.reignitePop = 0;
+    this.stopped = false;
+    this.port.onmessage = (ev) => {
+      if (ev.data === "stop") this.stopped = true;
+    };
   }
 
   nextRand() {
@@ -114,6 +118,7 @@ class ItOjtMotoSynthProcessor extends AudioWorkletProcessor {
   }
 
   process(_inputs, outputs, parameters) {
+    if (this.stopped) return false;
     const outCh = outputs[0] && outputs[0][0];
     if (!outCh) return true;
 
@@ -259,6 +264,7 @@ registerProcessor("${MOTO_WORKLET_PROCESSOR_NAME}", ItOjtMotoSynthProcessor);
 }
 
 const loadedContexts = new WeakSet<AudioContext>();
+const failedContexts = new WeakSet<AudioContext>();
 const loadingContexts = new WeakMap<AudioContext, Promise<boolean>>();
 
 /**
@@ -267,7 +273,9 @@ const loadingContexts = new WeakMap<AudioContext, Promise<boolean>>();
  */
 export function ensureMotoWorkletLoaded(ctx: AudioContext): Promise<boolean> {
   if (loadedContexts.has(ctx)) return Promise.resolve(true);
+  if (failedContexts.has(ctx)) return Promise.resolve(false);
   if (typeof AudioWorkletNode === "undefined" || !ctx.audioWorklet) {
+    failedContexts.add(ctx);
     return Promise.resolve(false);
   }
   const pending = loadingContexts.get(ctx);
@@ -284,6 +292,7 @@ export function ensureMotoWorkletLoaded(ctx: AudioContext): Promise<boolean> {
       loadedContexts.add(ctx);
       return true;
     } catch {
+      failedContexts.add(ctx);
       return false;
     } finally {
       if (url) URL.revokeObjectURL(url);

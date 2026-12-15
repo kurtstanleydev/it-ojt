@@ -39,6 +39,7 @@ export async function getUserNotifications(params: {
     approvedRes,
     ownPostsRes,
     ownCommentsRes,
+    directRepliesRes,
     todayLogRes,
     storageUsage,
   ] = await Promise.all([
@@ -81,6 +82,14 @@ export async function getUserNotifications(params: {
       .order("created_at", { ascending: false })
       .limit(40),
     supabase
+      .from("feed_comments")
+      .select("id, user_id, body, created_at")
+      .eq("reply_to_user_id", userId)
+      .neq("user_id", userId)
+      .gte("created_at", feedSinceIso)
+      .order("created_at", { ascending: false })
+      .limit(15),
+    supabase
       .from("daily_logs")
       .select("id")
       .eq("user_id", userId)
@@ -95,49 +104,38 @@ export async function getUserNotifications(params: {
       ? []
       : (ownCommentsRes.data ?? []).map((c) => c.id);
 
-  const [commentsRes, reactionsRes, directRepliesRes, threadRepliesRes] =
-    await Promise.all([
-      ownPostIds.length > 0
-        ? supabase
-            .from("feed_comments")
-            .select("id, user_id, body, created_at")
-            .in("post_id", ownPostIds)
-            .neq("user_id", userId)
-            .gte("created_at", feedSinceIso)
-            .order("created_at", { ascending: false })
-            .limit(15)
-        : Promise.resolve({ data: [], error: null }),
-      ownPostIds.length > 0
-        ? supabase
-            .from("feed_reactions")
-            .select("post_id, user_id, reaction, created_at")
-            .in("post_id", ownPostIds)
-            .neq("user_id", userId)
-            .gte("created_at", feedSinceIso)
-            .order("created_at", { ascending: false })
-            .limit(30)
-        : Promise.resolve({ data: [], error: null }),
-      ownCommentsRes.error?.code === "42703"
-        ? Promise.resolve({ data: [], error: null })
-        : supabase
-            .from("feed_comments")
-            .select("id, user_id, body, created_at")
-            .eq("reply_to_user_id", userId)
-            .neq("user_id", userId)
-            .gte("created_at", feedSinceIso)
-            .order("created_at", { ascending: false })
-            .limit(15),
-      ownRootCommentIds.length > 0
-        ? supabase
-            .from("feed_comments")
-            .select("id, user_id, body, created_at")
-            .in("parent_comment_id", ownRootCommentIds)
-            .neq("user_id", userId)
-            .gte("created_at", feedSinceIso)
-            .order("created_at", { ascending: false })
-            .limit(15)
-        : Promise.resolve({ data: [], error: null }),
-    ]);
+  const [commentsRes, reactionsRes, threadRepliesRes] = await Promise.all([
+    ownPostIds.length > 0
+      ? supabase
+          .from("feed_comments")
+          .select("id, user_id, body, created_at")
+          .in("post_id", ownPostIds)
+          .neq("user_id", userId)
+          .gte("created_at", feedSinceIso)
+          .order("created_at", { ascending: false })
+          .limit(15)
+      : Promise.resolve({ data: [], error: null }),
+    ownPostIds.length > 0
+      ? supabase
+          .from("feed_reactions")
+          .select("post_id, user_id, reaction, created_at")
+          .in("post_id", ownPostIds)
+          .neq("user_id", userId)
+          .gte("created_at", feedSinceIso)
+          .order("created_at", { ascending: false })
+          .limit(30)
+      : Promise.resolve({ data: [], error: null }),
+    ownRootCommentIds.length > 0
+      ? supabase
+          .from("feed_comments")
+          .select("id, user_id, body, created_at")
+          .in("parent_comment_id", ownRootCommentIds)
+          .neq("user_id", userId)
+          .gte("created_at", feedSinceIso)
+          .order("created_at", { ascending: false })
+          .limit(15)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
 
   const nameById = new Map(
     (memberNamesRes.data ?? []).map((m) => [m.id, m.full_name]),

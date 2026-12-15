@@ -11,25 +11,12 @@ import {
 } from "@/lib/world/basketball/fullcourt-sim";
 import {
   consumeFullCourtLatchedInputs,
+  createMatchId,
   latchFullCourtInput,
   pickNextHumanHost,
   shouldAdoptRemoteLobby,
 } from "@/lib/world/games/multiplayer-sync";
-import {
-  attemptHoopsSteal,
-  createHoopsLobby,
-  joinHoopsTeam,
-  passHoopsBall,
-  resolveHoopsShot,
-  startHoopsMultiplayerMatch,
-} from "@/lib/world/basketball/multiplayer-hoops";
-import {
-  applyBoxingAction,
-  createBoxingMatch,
-  joinBoxingBlueCorner,
-  startNextBoxingRound,
-  stepBoxingTick,
-} from "@/lib/world/games/boxing-engine";
+import { createGymSimState, stepGymSim } from "@/lib/world/gym/gym-engine";
 import {
   createBoxingSim,
   joinBoxingSimRed,
@@ -48,6 +35,7 @@ import {
 } from "@/lib/world/games/ttt-engine";
 import {
   addUnoSeat,
+  callUnoOrCatch,
   canPlayUnoCard,
   chooseBotUnoMove,
   createUnoLobby,
@@ -100,6 +88,73 @@ describe("Playroom UNO engine", () => {
     expect(turbo.players).toHaveLength(4);
     expect(turbo.players[0]!.hand).toHaveLength(5);
   });
+
+  it("handles UNO self-shout, catching uncaught rivals even when caller has <=2 cards, explicit targetId, and bot forgetfulness", () => {
+    let g = createUnoLobby("u1", "Kurt");
+    g = addUnoSeat(g, { id: "bot-1", name: "Kuya Bot", isBot: true });
+    g = startUnoMatch(g, () => 0.35);
+
+    // Prepare controlled 2-card human hand + 1-card uncaught bot hand
+    const twoCardHuman = {
+      ...g,
+      currentTurnIdx: 0,
+      activeColor: "red" as const,
+      discardPile: [{ id: "top", color: "red" as const, value: "3" as const }],
+      players: [
+        {
+          ...g.players[0]!,
+          hand: [
+            { id: "h1", color: "red" as const, value: "7" as const },
+            { id: "h2", color: "blue" as const, value: "9" as const },
+          ],
+          saidUno: false,
+        },
+        {
+          ...g.players[1]!,
+          hand: [{ id: "b1", color: "green" as const, value: "4" as const }],
+          saidUno: false,
+        },
+      ],
+    };
+
+    // 1. Explicit targetId catches uncaught rival even while caller has 2 cards & !saidUno
+    const explicitCaught = callUnoOrCatch(twoCardHuman, "u1", () => 0.5, "bot-1");
+    expect(explicitCaught.players[1]!.hand).toHaveLength(3);
+    expect(explicitCaught.lastAction).toContain("Caught");
+
+    // 2. Self-shout marks saidUno: true, then calling UNO again immediately catches uncaught rival!
+    const shouted = callUnoOrCatch(twoCardHuman, "u1", () => 0.5);
+    expect(shouted.players[0]!.saidUno).toBe(true);
+    expect(shouted.players[1]!.hand).toHaveLength(1);
+
+    const caughtAfterShout = callUnoOrCatch(shouted, "u1", () => 0.5);
+    expect(caughtAfterShout.players[1]!.hand).toHaveLength(3);
+
+    // 3. Playing down from 2 -> 1 card preserves self-shout safety
+    const playedDown = playUnoCard(shouted, "u1", "h1", undefined, () => 0.5);
+    expect(playedDown.players[0]!.hand).toHaveLength(1);
+    expect(playedDown.players[0]!.saidUno).toBe(true);
+
+    // 4. Bot playing from 2 -> 1 card can forget UNO when rng >= 0.65 (making CATCH usable in Solo!)
+    const botTwoCards = {
+      ...twoCardHuman,
+      currentTurnIdx: 1,
+      players: [
+        twoCardHuman.players[0]!,
+        {
+          ...twoCardHuman.players[1]!,
+          hand: [
+            { id: "b1", color: "red" as const, value: "4" as const },
+            { id: "b2", color: "yellow" as const, value: "8" as const },
+          ],
+          saidUno: false,
+        },
+      ],
+    };
+    const botForgot = playUnoCard(botTwoCards, "bot-1", "b1", undefined, () => 0.9);
+    expect(botForgot.players[1]!.hand).toHaveLength(1);
+    expect(botForgot.players[1]!.saidUno).toBe(false);
+  });
 });
 
 describe("Playroom Tic-Tac-Toe engine", () => {
@@ -124,76 +179,6 @@ describe("Playroom Tic-Tac-Toe engine", () => {
     botState.board = ["X", "X", null, null, "O", null, null, null, null];
     botState.turn = "O";
     expect(chooseBotTttMove(botState)).toBe(2);
-  });
-});
-
-describe("Moby Gym Boxing Ring engine", () => {
-  it("handles PvP challenges, guard chips, dodged counter windows, KO rounds, and match victory", () => {
-    let pvp = createBoxingMatch({ hostId: "u1", hostName: "Kurt", mode: "pvp" });
-    expect(pvp.status).toBe("lobby");
-    pvp = joinBoxingBlueCorner(pvp, "u2", "Mika");
-    expect(pvp.status).toBe("fighting");
-
-    // Blue holds guard -> jab deals reduced chip damage
-    pvp = applyBoxingAction(pvp, "blue", "block", 1000, true);
-    pvp = applyBoxingAction(pvp, "red", "jab", 1100);
-    expect(pvp.blue.hp).toBe(98);
-
-    // Blue slips red's hook -> red gets stunned
-    pvp = applyBoxingAction(pvp, "blue", "dodge", 1600);
-    pvp = applyBoxingAction(pvp, "red", "hook", 1700);
-    expect(pvp.red.stunUntilMs).toBeGreaterThan(1700);
-
-    // Stamina recovers cleanly on tick
-    const ticked = stepBoxingTick(pvp, 0.5, 2200);
-    expect(ticked.red.stamina).toBeGreaterThan(pvp.red.stamina);
-
-    // KO wins round -> rematch next round -> 2 rounds wins match
-    const nearKo = {
-      ...ticked,
-      blue: { ...ticked.blue, hp: 5, guarding: false, dodgeUntilMs: 0 },
-      red: { ...ticked.red, stamina: 100, stunUntilMs: 0, attackCooldownUntilMs: 0 },
-    };
-    const r1 = applyBoxingAction(nearKo, "red", "jab", 3000);
-    expect(r1.status).toBe("round_over");
-    expect(r1.red.roundsWon).toBe(1);
-
-    const r2Start = startNextBoxingRound(r1);
-    expect(r2Start.round).toBe(2);
-    const r2End = applyBoxingAction(
-      { ...r2Start, blue: { ...r2Start.blue, hp: 5 } },
-      "red",
-      "cross",
-      4000,
-    );
-    expect(r2End.status).toBe("match_over");
-    expect(r2End.winnerCorner).toBe("red");
-  });
-});
-
-describe("Full-Court Multiplayer Basketball engine", () => {
-  it("supports 1v1/2v2/3v3 rosters, bot auto-fill, passing, steals, and synced shots", () => {
-    let lobby = createHoopsLobby("u1", "Kurt", "2v2");
-    lobby = joinHoopsTeam(lobby, "u2", "Mika", "blue");
-    lobby = joinHoopsTeam(lobby, "u3", "Leo", "red");
-    const match = startHoopsMultiplayerMatch(lobby);
-    expect(match.status).toBe("playing");
-    expect(match.roster).toHaveLength(4);
-    expect(match.roster.filter((p) => p.team === "red" && p.isBot)).toHaveLength(1);
-
-    const passed = passHoopsBall(match, "u1", "u2");
-    expect(passed.possessionUserId).toBe("u2");
-    expect(passed.lastPasserId).toBe("u1");
-
-    const scored = resolveHoopsShot(passed, "u2", 3, true, () => 0.1);
-    expect(scored.blueScore).toBe(3);
-    expect(scored.roster.find((p) => p.id === "u1")?.assists).toBe(1);
-    expect(scored.lastShot?.made).toBe(true);
-    expect(scored.lastShot?.points).toBe(3);
-
-    const stolen = attemptHoopsSteal(scored, "u1", () => 0.1);
-    expect(stolen.possessionUserId).toBe("u1");
-    expect(stolen.roster.find((p) => p.id === "u1")?.steals).toBe(1);
   });
 });
 
@@ -327,8 +312,11 @@ describe("Multiplayer lobby reconciliation, input latching & disconnect resilien
 
     const fc = createFullCourtMatch("2v2", "online", "u1", "Kurt");
     fc.players[1] = { ...fc.players[1]!, id: "u2", name: "Mika", isBot: false };
-    expect(handoffFullCourtPlayerToBot(fc, "u2")).toBe(true);
+    fc.ball.kind = "shot";
+    expect(handoffFullCourtPlayerToBot(fc, "u2", true)).toBe(true);
     expect(fc.players[1]!.isBot).toBe(true);
+    expect(fc.ball.kind).toBe("loose");
+    expect(createMatchId("uno")).not.toBe(createMatchId("uno"));
     const beforeX = fc.players[0]!.dx;
     fc.players[0]!.vx = 2.5;
     stepFullCourtClientVisuals(fc, 0.04);
@@ -413,5 +401,15 @@ describe("Mini-game first-time tutorial catalog & controls guide", () => {
       };
       expect(chooseBotUnoMove(lowHand, { gentle: true }).action).toBe("draw");
     }
+
+    // Gym practice mode keeps pace-keep target oscillating without expiring the timer
+    const pace = createGymSimState("treadmill-run");
+    const initialCenter = pace.targetCenter;
+    for (let i = 0; i < 400; i += 1) {
+      stepGymSim(pace, 0.05, { disableTimerExpiry: true });
+    }
+    expect(pace.done).toBe(false);
+    expect(pace.elapsed).toBeGreaterThan(15);
+    expect(pace.targetCenter).not.toBe(initialCenter);
   });
 });

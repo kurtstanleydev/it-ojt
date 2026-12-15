@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { WorldMenuStyleTab } from "@/components/world/world-menu-style-tab";
 import {
+  getWorldUiFxProfile,
   isLowQuality,
   WORLD_QUALITY_TIERS,
   type DetectedGraphicsProfile,
@@ -67,6 +68,7 @@ export function WorldOnboardingOverlay({
 }: WorldOnboardingOverlayProps) {
   const [step, setStep] = useState<"desk" | "avatar">("desk");
   const isPotato = renderSettings.quality === "potato";
+  const uiFx = getWorldUiFxProfile(renderSettings.quality);
   const tierLabel =
     WORLD_QUALITY_TIERS.find((t) => t.id === renderSettings.quality)?.label ??
     "Balanced";
@@ -96,7 +98,7 @@ export function WorldOnboardingOverlay({
       role="dialog"
       aria-modal="true"
       aria-label="OJT Island arrival setup"
-      className="absolute inset-0 z-50 flex items-center justify-center bg-black/52 p-2.5 backdrop-blur-[2px] sm:p-5"
+      className={cn("absolute inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5", uiFx.scrimClass)}
     >
       <div
         className={cn(

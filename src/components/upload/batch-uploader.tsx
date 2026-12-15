@@ -1,10 +1,18 @@
 "use client";
 
 import { Upload, X } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useRef, type ChangeEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { PhotoEditorDialog } from "@/components/ui/photo-editor-dialog";
 import { UploadBatchPanel } from "@/components/upload/batch-apply-bar";
+
+const PhotoEditorDialog = dynamic(
+  () =>
+    import("@/components/ui/photo-editor-dialog").then(
+      (m) => m.PhotoEditorDialog,
+    ),
+  { ssr: false },
+);
 import { UploadDropzone } from "@/components/upload/dropzone";
 import {
   OJT_TAG_PRESETS,
@@ -193,17 +201,19 @@ export function BatchUploader({
         onRetry={queue.handleRetryOne}
       />
 
-      <PhotoEditorDialog
-        open={Boolean(queue.editingItem)}
-        sourceFile={queue.editingItem?.file ?? null}
-        onCancel={() => queue.setEditingItemId(null)}
-        onApply={({ file }) => {
-          if (queue.editingItem) {
-            queue.handleReplaceItemFile(queue.editingItem.id, file);
-          }
-          queue.setEditingItemId(null);
-        }}
-      />
+      {queue.editingItem ? (
+        <PhotoEditorDialog
+          open
+          sourceFile={queue.editingItem.file}
+          onCancel={() => queue.setEditingItemId(null)}
+          onApply={({ file, variants }) => {
+            if (queue.editingItem) {
+              queue.handleReplaceItemFile(queue.editingItem.id, file, variants);
+            }
+            queue.setEditingItemId(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

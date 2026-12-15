@@ -382,6 +382,7 @@ export function MemberProfileView({
                   >
                     <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-border/75 bg-subtle transition-colors [@media(hover:hover)_and_(pointer:fine)]:group-hover:border-foreground/30">
                       <PhotoImage
+                        photoId={doc.id}
                         src={doc.thumbUrl}
                         alt={doc.caption || `Documentation photo ${doc.log_date}`}
                         loading="lazy"

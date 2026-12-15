@@ -86,7 +86,14 @@ export async function loadPublicShareView(
       .abortSignal(AbortSignal.timeout(SHARE_QUERY_TIMEOUT_MS))
       .maybeSingle();
 
-    if (linkError || !data) {
+    if (linkError) {
+      console.error("Failed loading share link:", linkError.message);
+      return { status: "error" };
+    }
+    if (!data) {
+      return { status: "not_found" };
+    }
+    if (data.scope_type === "intern" && !data.target_user_id) {
       return { status: "not_found" };
     }
     shareLink = data;
@@ -95,7 +102,7 @@ export async function loadPublicShareView(
       "Timed out verifying share link:",
       error instanceof Error ? error.message : "unknown",
     );
-    return { status: "not_found" };
+    return { status: "error" };
   }
 
   if (shareLink.revoked_at !== null) {
@@ -194,7 +201,10 @@ export async function loadPublicShareView(
         .range(from, from + PAGE_SIZE - 1)
         .abortSignal(AbortSignal.timeout(SHARE_QUERY_TIMEOUT_MS));
 
-      if (shareLink!.scope_type === "intern" && shareLink!.target_user_id) {
+      if (shareLink!.scope_type === "intern") {
+        if (!shareLink!.target_user_id) {
+          throw new Error("Invalid intern share scope.");
+        }
         query = query.eq("user_id", shareLink!.target_user_id);
       }
       if (shareLink!.date_from) {

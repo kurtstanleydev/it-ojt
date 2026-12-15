@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import type { WorldCameraMode, WorldVehicleHudState } from "@/lib/world/types";
 import type { MotoDriveMode } from "@/lib/world/vehicles/motorcycle-physics";
+import { cn } from "@/lib/utils";
 
 export { MobileMotoThumbPads } from "@/components/world/world-moto-thumb-pads";
 
@@ -45,6 +46,7 @@ export function getMotoModeLabel(vehicle: WorldVehicleHudState): string {
 export function MotoSwitchgearPopover({
   vehicle,
   showKeybinds,
+  backdropBlur = true,
   expandedCluster,
   onToggleExpandedCluster,
   onToggleSignal,
@@ -55,6 +57,7 @@ export function MotoSwitchgearPopover({
 }: {
   vehicle: WorldVehicleHudState;
   showKeybinds?: boolean;
+  backdropBlur?: boolean;
   expandedCluster?: boolean;
   onToggleExpandedCluster?: () => void;
   onToggleSignal: (dir: "left" | "right" | "hazard") => void;
@@ -67,7 +70,7 @@ export function MotoSwitchgearPopover({
   const modeLabel = getMotoModeLabel(vehicle);
 
   return (
-    <div className="w-[244px] space-y-2 rounded-2xl border border-zinc-700/90 bg-zinc-950/96 p-2.5 text-zinc-100 shadow-2xl backdrop-blur-md">
+    <div className={cn("w-[244px] space-y-2 rounded-2xl border border-zinc-700/90 bg-zinc-950/96 p-2.5 text-zinc-100 shadow-2xl", backdropBlur && "backdrop-blur-md")}>
       {/* Turn Signals & Lights */}
       <div className="grid grid-cols-4 gap-1">
         <button
@@ -182,6 +185,7 @@ export function DesktopMotoActionRow({
   vehicle,
   cameraMode,
   controlsOpen,
+  backdropBlur = true,
   onToggleControls,
   onTogglePov,
   onToggleFeature,
@@ -191,6 +195,7 @@ export function DesktopMotoActionRow({
   vehicle: WorldVehicleHudState;
   cameraMode: WorldCameraMode;
   controlsOpen: boolean;
+  backdropBlur?: boolean;
   onToggleControls: () => void;
   onTogglePov: () => void;
   onToggleFeature: () => void;
@@ -199,7 +204,7 @@ export function DesktopMotoActionRow({
 }) {
   const isPov = cameraMode === "first-person";
   return (
-    <div className="flex items-center justify-between gap-1 rounded-xl border border-zinc-700/85 bg-zinc-950/92 p-1 text-zinc-100 shadow-lg backdrop-blur-sm">
+    <div className={cn("flex items-center justify-between gap-1 rounded-xl border border-zinc-700/85 bg-zinc-950/92 p-1 text-zinc-100 shadow-lg", backdropBlur && "backdrop-blur-sm")}>
       <button
         type="button"
         onClick={onTogglePov}

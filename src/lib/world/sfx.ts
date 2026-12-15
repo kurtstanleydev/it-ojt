@@ -375,6 +375,77 @@ export function playEnforcerWhistleSfx(): void {
 }
 
 /** Releases AudioContext, soundtrack & motorcycle synth when leaving /world to reclaim RAM. */
+export type WorldWinGameKind = "uno" | "ttt" | "boxing" | "basketball" | "gym";
+
+/** Distinct celebratory Web Audio victory fanfare tailored to each /world mini-game. */
+export function playGameWinFanfare(game: WorldWinGameKind): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+
+  if (game === "uno") {
+    // Festive 6-note rising major-9th arpeggio
+    const notes: ReadonlyArray<[number, number, number]> = [
+      [523.25, 0.0, 0.16],
+      [659.25, 0.07, 0.16],
+      [783.99, 0.14, 0.16],
+      [987.77, 0.21, 0.18],
+      [1174.66, 0.29, 0.2],
+      [1046.5, 0.38, 0.45],
+    ];
+    for (const [f, d, dur] of notes) scheduleTone(ctx, "triangle", f, null, now + d, dur, 0.065);
+    return;
+  }
+
+  if (game === "ttt") {
+    // Crisp 3-in-a-row ding-ding-DING + bright finish chord
+    const notes: ReadonlyArray<[number, number, number]> = [
+      [659.25, 0.0, 0.14],
+      [830.61, 0.09, 0.14],
+      [987.77, 0.18, 0.16],
+      [1318.51, 0.28, 0.42],
+    ];
+    for (const [f, d, dur] of notes) scheduleTone(ctx, "sine", f, null, now + d, dur, 0.062);
+    scheduleTone(ctx, "triangle", 659.25, null, now + 0.28, 0.42, 0.04);
+    return;
+  }
+
+  if (game === "boxing") {
+    // Triple metallic arena ring bell + championship brass chord
+    for (const delay of [0, 0.16, 0.32]) {
+      scheduleTone(ctx, "sine", 1180, null, now + delay, 0.36, 0.075);
+      scheduleTone(ctx, "triangle", 2365, null, now + delay, 0.22, 0.032);
+    }
+    for (const f of [392.0, 493.88, 587.33, 783.99]) {
+      scheduleTone(ctx, "sawtooth", f, null, now + 0.46, 0.48, 0.024);
+    }
+    return;
+  }
+
+  if (game === "basketball") {
+    // Rising stadium organ + arena chord
+    const notes: ReadonlyArray<[number, number, number]> = [
+      [392.0, 0.0, 0.12],
+      [523.25, 0.09, 0.12],
+      [659.25, 0.18, 0.14],
+      [783.99, 0.27, 0.16],
+      [1046.5, 0.38, 0.5],
+    ];
+    for (const [f, d, dur] of notes) scheduleTone(ctx, "triangle", f, null, now + d, dur, 0.068);
+    scheduleTone(ctx, "sine", 523.25, null, now + 0.38, 0.5, 0.05);
+    return;
+  }
+
+  // Gym PR fanfare
+  const gymNotes: ReadonlyArray<[number, number, number]> = [
+    [587.33, 0.0, 0.14],
+    [739.99, 0.08, 0.14],
+    [880.0, 0.16, 0.16],
+    [1174.66, 0.26, 0.42],
+  ];
+  for (const [f, d, dur] of gymNotes) scheduleTone(ctx, "triangle", f, null, now + d, dur, 0.064);
+}
+
 export function releaseWorldAudio(): void {
   stopWorldSoundtrack();
   releaseMotoAudioContext();

@@ -139,16 +139,20 @@ export function buildLiveMotoSynth(
       outputChannelCount: [1],
     });
     const now = ctx.currentTime;
-    setMotoWorkletParam(workletNode, "pipeDelayMs", prof.pipeDelayMs, now, 0.01);
-    setMotoWorkletParam(workletNode, "pipeFeedback", prof.pipeFeedback, now, 0.01);
-    setMotoWorkletParam(workletNode, "pipeDamping", prof.pipeDamping, now, 0.01);
-    setMotoWorkletParam(workletNode, "pulseSharpness", prof.pulseSharpness, now, 0.01);
-    setMotoWorkletParam(workletNode, "jitterAmount", prof.idleJitter, now, 0.01);
-    setMotoWorkletParam(workletNode, "overrunHollow", prof.overrunHollow, now, 0.01);
-    setMotoWorkletParam(workletNode, "driveAmount", prof.driveAmount, now, 0.01);
-    setMotoWorkletParam(workletNode, "combNoiseMix", prof.combNoiseMix, now, 0.01);
-    setMotoWorkletParam(workletNode, "mechTickMix", prof.mechTickMix, now, 0.01);
-    setMotoWorkletParam(workletNode, "asymBias", prof.asymBias, now, 0.01);
+    const initParam = (name: string, val: number) => {
+      const p = workletNode?.parameters.get(name);
+      if (p) p.setValueAtTime(val, now);
+    };
+    initParam("pipeDelayMs", prof.pipeDelayMs);
+    initParam("pipeFeedback", prof.pipeFeedback);
+    initParam("pipeDamping", prof.pipeDamping);
+    initParam("pulseSharpness", prof.pulseSharpness);
+    initParam("jitterAmount", prof.idleJitter);
+    initParam("overrunHollow", prof.overrunHollow);
+    initParam("driveAmount", prof.driveAmount);
+    initParam("combNoiseMix", prof.combNoiseMix);
+    initParam("mechTickMix", prof.mechTickMix);
+    initParam("asymBias", prof.asymBias);
     workletNode.connect(formant1);
   } else {
     const combustionOsc = ctx.createOscillator();

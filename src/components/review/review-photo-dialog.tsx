@@ -3,6 +3,7 @@
 import { Check, X } from "lucide-react";
 import { useEffect, useRef, type TouchEvent as ReactTouchEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { PhotoImage } from "@/components/ui/photo-image";
 import type { ReviewQueuePhotoItem } from "@/lib/photos/review-service";
 import { formatDayHeading } from "@/lib/timeline/grouping";
 
@@ -142,8 +143,9 @@ export function ReviewPhotoDialog({
             className="flex flex-1 items-center justify-center bg-zinc-950 p-0 [touch-action:pan-y_pinch-zoom] sm:max-h-[66dvh] sm:p-4"
           >
             {previewSrc ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <PhotoImage
+                photoId={photo.id}
+                mediaVariant="full"
                 src={previewSrc}
                 alt={photo.caption || "Submitted documentation photo"}
                 decoding="async"

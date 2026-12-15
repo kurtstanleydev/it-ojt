@@ -248,9 +248,11 @@ export function BasketballDesktopActionBar({
         <button
           type="button"
           disabled={display.shotLocked}
-          onPointerDown={onPrimaryDown}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            onPrimaryDown();
+          }}
           onPointerUp={onPrimaryUp}
-          onPointerLeave={onPrimaryUp}
           onPointerCancel={onPrimaryUp}
           style={{ backgroundColor: onDefense ? "#0284C7" : accentHex }}
           className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/45 px-3 font-mono text-[10.5px] font-black text-white shadow-md hover:brightness-110 active:scale-95 disabled:opacity-40"

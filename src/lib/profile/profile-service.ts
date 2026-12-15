@@ -170,6 +170,21 @@ export async function updateProfileUiPreferences(
   const merged = mergeUserUiPreferences(current, patch);
 
   const supabase = await createServerSupabaseClient();
+  // Prefer atomic PostgreSQL JSONB || merge RPC to avoid concurrent lost updates.
+  const { data: atomicData, error: rpcError } = await supabase.rpc(
+    "merge_user_ui_preferences",
+    { p_patch: patch as unknown as Json },
+  );
+
+  if (!rpcError && atomicData && typeof atomicData === "object") {
+    return {
+      ok: true,
+      preferences: parseUserUiPreferences(atomicData),
+      persisted: true,
+    };
+  }
+
+  // Graceful fallback when migration defining merge_user_ui_preferences isn't applied yet.
   const { error } = await supabase
     .from("profiles")
     .update({ ui_preferences: merged as unknown as Json })

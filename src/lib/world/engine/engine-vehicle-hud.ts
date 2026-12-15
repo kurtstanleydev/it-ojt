@@ -83,11 +83,25 @@ export function buildVehicleHudState(ctx: EngineContext): WorldVehicleHudState |
   };
 }
 
+const lastVehicleHudSig = new WeakMap<EngineContext, string>();
+
+function vehicleHudSignature(state: ReturnType<typeof buildVehicleHudState>): string {
+  if (!state) return "none";
+  if (state.kind === "jeepney") {
+    return `j|${state.speedKph}|${state.jeepDestinationId ?? ""}|${state.jeepDistanceRemainingM ?? 0}`;
+  }
+  return `m|${state.modelId}|${state.speedKph}|${state.rpm}|${state.gear}|${state.driveMode}|${state.autoShift ? 1 : 0}|${state.rideMode ?? ""}|${state.yShiftLevel ?? 0}|${state.vvaActive ? 1 : 0}|${state.shiftLight ? 1 : 0}|${state.turnSignal ?? ""}|${state.signalBlinkOn ? 1 : 0}|${state.issStandby ? 1 : 0}|${state.tcsIntervening ? 1 : 0}|${state.isDrifting ? 1 : 0}|${state.highBeam ? 1 : 0}|${state.braking ? 1 : 0}|${state.districtName ?? ""}`;
+}
+
 export function emitVehicleHudState(ctx: EngineContext, force = false): void {
   const now = performance.now();
   if (!force && now - ctx.lastVehicleHudMs < 75) return;
+  const next = buildVehicleHudState(ctx);
+  const sig = vehicleHudSignature(next);
+  if (!force && lastVehicleHudSig.get(ctx) === sig) return;
+  lastVehicleHudSig.set(ctx, sig);
   ctx.lastVehicleHudMs = now;
-  ctx.state.onVehicleChange?.(buildVehicleHudState(ctx));
+  ctx.state.onVehicleChange?.(next);
 }
 
 export function setActiveMotorcycleDriveMode(
@@ -96,7 +110,7 @@ export function setActiveMotorcycleDriveMode(
 ): void {
   const v = ctx.activeVehicle;
   if (v?.kind !== "motorcycle") return;
-  const res = setMotoDriveMode(v.drivetrain, mode, Date.now());
+  const res = setMotoDriveMode(v.drivetrain, mode, performance.now());
   if (res.callout) {
     ctx.selfAvatar.chatText = res.callout;
     ctx.selfAvatar.chatExpiresAt = Date.now() + 2000;
@@ -109,7 +123,7 @@ export function setActiveMotorcycleDriveMode(
 export function shiftActiveMotorcycleGear(ctx: EngineContext, delta: 1 | -1): void {
   const v = ctx.activeVehicle;
   if (v?.kind !== "motorcycle") return;
-  const res = shiftMotoGear(v.drivetrain, delta, Date.now());
+  const res = shiftMotoGear(v.drivetrain, delta, performance.now());
   if (!res.shifted) return;
   if (res.pop || v.model === "nmax") {
     playMotoShiftPopSfx(delta > 0, v.model);

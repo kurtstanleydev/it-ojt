@@ -153,9 +153,17 @@ export async function completeInviteOnboarding(
   if (insertPrimary.error?.code === "42703") {
     const legacyInsert = await admin
       .from("profiles")
+      .insert({
+        id: user.id,
+        full_name: input.fullName,
+        avatar_url: extractAvatarUrl(user),
+        role: assignedRole,
+        ojt_start_date: input.ojtStartDate,
+        required_hours:
+          input.requiredHours ?? settings?.default_required_hours ?? 486,
+      })
       .select(LEGACY_PROFILE_COLUMNS)
-      .eq("id", user.id)
-      .maybeSingle();
+      .single();
     createdProfile = legacyInsert.data
       ? { ...legacyInsert.data, ...EMPTY_PRACTICUM }
       : null;

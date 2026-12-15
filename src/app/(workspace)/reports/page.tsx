@@ -137,6 +137,13 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
       ];
     }
     const loggedUserIds = new Set(day.logs.map((log) => log.user_id));
+    const photoCountByUser = new Map<string, number>();
+    if (showAuthorColumn) {
+      for (const p of day.photos) {
+        photoCountByUser.set(p.user_id, (photoCountByUser.get(p.user_id) ?? 0) + 1);
+      }
+    }
+
     const logRows: CsvDtrRow[] = day.logs.map((log, idx) => ({
       date: day.date,
       authorName: log.authorName,
@@ -147,7 +154,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
       breakMinutes: log.break_minutes,
       renderedHours: Number(log.rendered_hours),
       photoCount: showAuthorColumn
-        ? day.photos.filter((p) => p.user_id === log.user_id).length
+        ? (photoCountByUser.get(log.user_id) ?? 0)
         : idx === 0
           ? day.photos.length
           : 0,
@@ -268,6 +275,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
 
         {/* Private PDF OJT Document Attachments */}
         <OjtDocumentsCard
+          key={`${scope}-${resolvedMemberId ?? "all"}`}
           initialDocuments={documents}
           currentUserId={user.id}
           isAdmin={profile.role === "admin"}

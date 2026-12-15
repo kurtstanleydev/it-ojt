@@ -19,6 +19,7 @@ import {
   type OjtDocumentItem,
 } from "@/lib/documents/constants";
 import { loadBrowserSupabaseClient } from "@/lib/supabase/lazy-client";
+import { toManilaDateParts } from "@/lib/time";
 import { confirmAction } from "@/lib/ui/confirm";
 import { cn } from "@/lib/utils";
 import type { OjtDocumentCategory } from "@/types/database.types";
@@ -307,7 +308,8 @@ export function OjtDocumentsCard({
                         {isAdmin && doc.user_id !== currentUserId
                           ? `${doc.authorName} · `
                           : ""}
-                        {formatDocSize(doc.size_bytes)} · {doc.created_at.slice(0, 10)}
+                        {formatDocSize(doc.size_bytes)} ·{" "}
+                        {toManilaDateParts(new Date(doc.created_at)).logDate}
                       </p>
                     </div>
 

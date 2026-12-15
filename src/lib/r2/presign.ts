@@ -17,23 +17,29 @@ const SIGN_BATCH_CHUNK_SIZE = 100;
 const SIGN_BATCH_TIMEOUT_MS = 6_000;
 const signedUrlCache = new Map<string, { url: string; expiresAtMs: number }>();
 const inFlightSigning = new Map<string, Promise<string | null>>();
+let signedUrlCacheGeneration = 0;
 
 export function isSignedUrlStillFresh(
   signedUrl: string,
   nowMs: number = Date.now(),
   minMarginSec: number = SIGNED_URL_MIN_MARGIN_SEC,
 ): boolean {
+  let token: string | null = null;
   try {
-    const token = new URL(signedUrl).searchParams.get("token");
-    if (!token) return true;
+    token = new URL(signedUrl).searchParams.get("token");
+  } catch {
+    return false;
+  }
+  if (!token) return false;
+  try {
     const parts = token.split(".");
-    if (parts.length < 2 || !parts[1]) return true;
+    if (parts.length < 2 || !parts[1]) return false;
     const payloadJson = Buffer.from(parts[1], "base64url").toString("utf8");
     const payload = JSON.parse(payloadJson) as { exp?: unknown };
-    if (typeof payload.exp !== "number") return true;
+    if (typeof payload.exp !== "number") return false;
     return payload.exp - nowMs / 1000 > minMarginSec;
   } catch {
-    return true;
+    return false;
   }
 }
 
@@ -61,6 +67,7 @@ export function invalidateSignedUrlCache(keys: string[]): void {
   if (keys.length === 0) {
     return;
   }
+  signedUrlCacheGeneration += 1;
   const bucket = getStorageBucketName();
   for (const key of keys) {
     if (key.length > 0) {
@@ -254,40 +261,51 @@ export async function presignPhotoReadBatch(
       inFlightSigning.set(cacheKey, p);
     }
 
+    const startGeneration = signedUrlCacheGeneration;
     try {
-      const chunkResults = await Promise.allSettled(
-        chunks.map((chunk) =>
-          withTimeout(
-            admin.storage
-              .from(bucket)
-              .createSignedUrls(chunk, READ_PRESIGN_TTL_SECONDS),
-            SIGN_BATCH_TIMEOUT_MS,
-          ),
-        ),
-      );
-
-      for (const outcome of chunkResults) {
-        if (outcome.status === "rejected") {
-          console.error("Storage signed URL chunk failed:", outcome.reason);
-          continue;
-        }
-        const { data, error } = outcome.value;
-        if (error || !data) {
-          console.error(
-            `Failed to batch-sign storage URLs: ${error?.message ?? "unknown"}`,
-          );
-          continue;
-        }
-
-        for (const entry of data) {
-          if (entry.path && entry.signedUrl && !entry.error) {
-            signedMap[entry.path] = entry.signedUrl;
-            writeCachedSignedUrl(`${bucket}:${entry.path}`, entry.signedUrl, nowMs);
-            resolvers.get(entry.path)?.(entry.signedUrl);
-            resolvers.delete(entry.path);
+      await Promise.allSettled(
+        chunks.map(async (chunk) => {
+          try {
+            const { data, error } = await withTimeout(
+              admin.storage
+                .from(bucket)
+                .createSignedUrls(chunk, READ_PRESIGN_TTL_SECONDS),
+              SIGN_BATCH_TIMEOUT_MS,
+            );
+            if (error || !data) {
+              console.error(
+                `Failed to batch-sign storage URLs: ${error?.message ?? "unknown"}`,
+              );
+              return;
+            }
+            for (const entry of data) {
+              if (entry.path && entry.signedUrl && !entry.error) {
+                signedMap[entry.path] = entry.signedUrl;
+                if (signedUrlCacheGeneration === startGeneration) {
+                  writeCachedSignedUrl(
+                    `${bucket}:${entry.path}`,
+                    entry.signedUrl,
+                    nowMs,
+                  );
+                }
+                resolvers.get(entry.path)?.(entry.signedUrl);
+                resolvers.delete(entry.path);
+              }
+            }
+          } catch (reason) {
+            console.error("Storage signed URL chunk failed:", reason);
+          } finally {
+            for (const key of chunk) {
+              const pendingResolve = resolvers.get(key);
+              if (pendingResolve) {
+                pendingResolve(null);
+                resolvers.delete(key);
+              }
+              inFlightSigning.delete(`${bucket}:${key}`);
+            }
           }
-        }
-      }
+        }),
+      );
     } finally {
       for (const [key, resolve] of resolvers.entries()) {
         resolve(null);

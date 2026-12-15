@@ -48,6 +48,7 @@ interface ScopeToolbarProps {
   members: WorkspaceMemberSummary[];
   tag: string | null;
   availableTags: string[];
+  userId?: string;
   todayManila: string;
   defaultBreakMinutes: number;
   todayLog?: DailyLogSummaryItem | null;
@@ -68,6 +69,7 @@ export function ScopeToolbar({
   members,
   tag,
   availableTags,
+  userId,
   todayManila,
   defaultBreakMinutes,
   todayLog = null,
@@ -263,6 +265,7 @@ export function ScopeToolbar({
         </div>
 
         <QuickLogTodayButton
+          userId={userId}
           todayManila={todayManila}
           defaultBreakMinutes={defaultBreakMinutes}
           todayLog={todayLog}

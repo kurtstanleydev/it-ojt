@@ -1,6 +1,7 @@
 "use client";
 
 import { Printer } from "lucide-react";
+import { prepareReportImagesForPrint } from "@/components/export/use-zip-download";
 import { BrandIcon } from "@/components/layout/brand-mark";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -54,12 +55,14 @@ export function ReadOnlyBanner({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => window.print()}
+            onClick={() => {
+              void prepareReportImagesForPrint().then(() => window.print());
+            }}
           >
             <Printer className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Print / PDF</span>
           </Button>
-          <ThemeToggle />
+          <ThemeToggle persistToAccount={false} />
         </div>
       </div>
     </header>

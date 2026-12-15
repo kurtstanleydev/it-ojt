@@ -5,6 +5,7 @@ import {
   createFeedPostRecord,
   getFeedPageData,
 } from "@/lib/feed/feed-service";
+import { resolveAvatarUrl } from "@/lib/photos/avatar-resolver";
 import { createFeedPostSchema } from "@/lib/validators/feed";
 
 export async function GET(request: Request) {
@@ -27,11 +28,13 @@ export async function POST(request: Request) {
   );
   if (!parsed.ok) return parsed.response;
 
+  const authorAvatarUrl = await resolveAvatarUrl(auth.profile.avatar_url);
   const result = await createFeedPostRecord(
     auth.user.id,
     auth.profile.full_name,
     auth.profile.role,
     parsed.data,
+    authorAvatarUrl,
   );
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });

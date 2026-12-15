@@ -17,6 +17,51 @@ export function promoteReportImagesToEager(): void {
   });
 }
 
+/**
+ * Promotes report/shared images to eager loading and waits (up to 3.5s) for
+ * them to finish downloading & decoding before triggering window.print().
+ */
+export async function prepareReportImagesForPrint(
+  timeoutMs = 3_500,
+): Promise<void> {
+  const imgs = Array.from(
+    document.querySelectorAll<HTMLImageElement>("img[data-report-photo], main img"),
+  );
+  if (imgs.length === 0) return;
+
+  const pending: Promise<void>[] = [];
+  for (const img of imgs) {
+    if (img.loading === "lazy") {
+      img.loading = "eager";
+    }
+    if (img.complete) {
+      if (img.naturalWidth > 0 && typeof img.decode === "function") {
+        pending.push(img.decode().catch(() => undefined));
+      }
+      continue;
+    }
+    pending.push(
+      new Promise<void>((resolve) => {
+        const done = () => {
+          img.removeEventListener("load", done);
+          img.removeEventListener("error", done);
+          resolve();
+        };
+        img.addEventListener("load", done, { once: true });
+        img.addEventListener("error", done, { once: true });
+      }),
+    );
+  }
+  if (pending.length === 0) return;
+
+  await Promise.race([
+    Promise.allSettled(pending),
+    new Promise<void>((resolve) => {
+      window.setTimeout(resolve, timeoutMs);
+    }),
+  ]);
+}
+
 interface UseZipPhotoDownloadOptions {
   photos: ZipPhotoDescriptor[];
   zipFilename: string;

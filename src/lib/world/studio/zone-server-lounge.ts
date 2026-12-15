@@ -303,13 +303,13 @@ export function buildCredenzaAndLoungeZone(
   const lampZ = to3dZ(468);
   const flBase = new three.Mesh(new three.CylinderGeometry(0.22, 0.24, 0.06, 12), mats.brassMat);
   flBase.position.set(lampX, fY + 0.03, lampZ);
-  balancedDetailGroup.add(flBase);
+  parent.add(flBase);
   const flPole = new three.Mesh(new three.CylinderGeometry(0.03, 0.035, 1.9, 8), mats.brassMat);
   flPole.position.set(lampX, fY + 0.98, lampZ);
-  balancedDetailGroup.add(flPole);
+  parent.add(flPole);
   const flShade = new three.Mesh(new three.CylinderGeometry(0.22, 0.32, 0.34, 14), mats.pendantBulbMat);
   flShade.position.set(lampX, fY + 1.98, lampZ);
-  balancedDetailGroup.add(flShade);
+  parent.add(flShade);
 
   // Slatted Wooden Lounge Coffee Table (1254..1354, y: 540..572)
   const tableZ = to3dZ(556);

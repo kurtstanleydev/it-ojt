@@ -11,6 +11,7 @@ export interface LabelAnchorData {
   isSelf: boolean;
   isOnline: boolean;
   isClockedIn: boolean;
+  isNpc?: boolean;
   chatText: string | null;
   emote: WorldEmoteId | null;
 }
@@ -34,6 +35,7 @@ interface ManagedLabelNode {
   lastChat: string | null;
   lastEmote: WorldEmoteId | null;
   lastStatusKey: string;
+  lastIsNpc: boolean;
   lastVisible: boolean;
   lastSx: number;
   lastSy: number;
@@ -84,6 +86,7 @@ export class WorldLabelProjector {
 
     const dotEl = document.createElement("span");
     dotEl.className = "h-1.5 w-1.5 rounded-full";
+    if (anchor.isNpc) dotEl.style.display = "none";
     pill.appendChild(dotEl);
 
     const nameSpan = document.createElement("span");
@@ -105,6 +108,7 @@ export class WorldLabelProjector {
       lastChat: null,
       lastEmote: null,
       lastStatusKey: "",
+      lastIsNpc: Boolean(anchor.isNpc),
       lastVisible: true,
       lastSx: Number.NaN,
       lastSy: Number.NaN,
@@ -141,14 +145,16 @@ export class WorldLabelProjector {
       if (!onScreen) {
         if (node.lastVisible) {
           node.lastVisible = false;
-          node.root.style.opacity = "0";
+          node.root.style.display = "none";
+          node.root.style.willChange = "auto";
         }
         continue;
       }
 
       if (!node.lastVisible) {
         node.lastVisible = true;
-        node.root.style.opacity = "1";
+        node.root.style.display = "";
+        node.root.style.willChange = "transform";
       }
 
       if (
@@ -161,19 +167,27 @@ export class WorldLabelProjector {
         node.root.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%)`;
       }
 
-      const statusKey = anchor.isOnline
-        ? "online"
-        : anchor.isClockedIn
-          ? "shift"
-          : "off";
-      if (node.lastStatusKey !== statusKey) {
-        node.lastStatusKey = statusKey;
-        node.dotEl.style.backgroundColor =
-          statusKey === "online"
-            ? "#22C55E"
-            : statusKey === "shift"
-              ? "#38BDF8"
-              : "#94A3B8";
+      const isNpc = Boolean(anchor.isNpc);
+      if (node.lastIsNpc !== isNpc) {
+        node.lastIsNpc = isNpc;
+        node.dotEl.style.display = isNpc ? "none" : "";
+      }
+
+      if (!isNpc) {
+        const statusKey = anchor.isOnline
+          ? "online"
+          : anchor.isClockedIn
+            ? "shift"
+            : "off";
+        if (node.lastStatusKey !== statusKey) {
+          node.lastStatusKey = statusKey;
+          node.dotEl.style.backgroundColor =
+            statusKey === "online"
+              ? "#22C55E"
+              : statusKey === "shift"
+                ? "#38BDF8"
+                : "#94A3B8";
+        }
       }
 
       if (node.lastChat !== anchor.chatText) {

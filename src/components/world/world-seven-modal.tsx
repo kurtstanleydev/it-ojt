@@ -1,5 +1,7 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import { useMemo } from "react";
 import {
   Banknote,
   Coffee,
@@ -10,8 +12,6 @@ import {
   Store,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { WorldSevenAtmModal } from "@/components/world/world-seven-atm-modal";
-import { WorldSevenCliqqKiosk } from "@/components/world/world-seven-cliqq-kiosk";
 import { WorldSevenFountainView } from "@/components/world/world-seven-fountain-view";
 import {
   WorldSevenServiceViews,
@@ -60,6 +60,15 @@ interface WorldSevenModalProps {
   onClose: () => void;
 }
 
+const WorldSevenAtmModal = dynamic(
+  () => import("@/components/world/world-seven-atm-modal").then((m) => m.WorldSevenAtmModal),
+  { ssr: false },
+);
+const WorldSevenCliqqKiosk = dynamic(
+  () => import("@/components/world/world-seven-cliqq-kiosk").then((m) => m.WorldSevenCliqqKiosk),
+  { ssr: false },
+);
+
 const SHELF_META: Record<
   Extract<SevenModalMode, "sev-aisle" | "sev-fresh" | "sev-chiller" | "sev-siopao">,
   { zone: SevenShelfZone; title: string }
@@ -85,6 +94,14 @@ export function WorldSevenModal({
   onWalkToStation,
   onClose,
 }: WorldSevenModalProps) {
+  const basketQtyByItemId = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const entry of session.basket) {
+      map.set(entry.itemId, (map.get(entry.itemId) ?? 0) + entry.qty);
+    }
+    return map;
+  }, [session.basket]);
+
   // Full 1:1 7-Eleven Philippines CLiQQ Self-Service Kiosk
   if (mode === "sev-cliqq") {
     return (
@@ -186,9 +203,7 @@ export function WorldSevenModal({
           <>
             <div className="grid grid-cols-2 gap-2.5">
               {getCatalogByShop("seven-evelyn", SHELF_META[mode].zone).map((item) => {
-                const qty = session.basket
-                  .filter((e) => e.itemId === item.id)
-                  .reduce((acc, e) => acc + e.qty, 0);
+                const qty = basketQtyByItemId.get(item.id) ?? 0;
                 return (
                   <div
                     key={item.id}

@@ -1,6 +1,8 @@
 "use client";
 
+import { Bot, Clock, SlidersHorizontal, Users, X } from "lucide-react";
 import type { CSSProperties } from "react";
+import { MinigameTutorialButton } from "@/components/world/world-minigame-tutorial";
 import { UNO_CARD_PALETTE, UnoCardBack } from "@/components/world/world-uno-card";
 import type { UnoCard, UnoColor, UnoMatchState, UnoPlayer } from "@/lib/world/games/uno-engine";
 import type { ComparableLobbyMeta } from "@/lib/world/games/multiplayer-sync";
@@ -273,7 +275,7 @@ export function UnoTableFxOverlay({
         </div>
       ) : null}
 
-      {isFinished && uiFx.celebrationParticles ? (
+      {false && isFinished && uiFx.celebrationParticles ? (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-28 overflow-hidden">
           {CONFETTI_PIECES.map((c, idx) => (
             <span
@@ -293,5 +295,113 @@ export function UnoTableFxOverlay({
         </div>
       ) : null}
     </>
+  );
+}
+
+export function UnoTableHeader({
+  elapsedSec,
+  lastAction,
+  status,
+  setupMode,
+  soloSeats,
+  playersCount,
+  humanCount,
+  uiFx,
+  onBackToSetup,
+  onPractice,
+  onClose,
+}: {
+  elapsedSec: number;
+  lastAction: string;
+  status: UnoMatchState["status"];
+  setupMode: UnoSetupMode;
+  soloSeats: 2 | 3 | 4;
+  playersCount: number;
+  humanCount: number;
+  uiFx: WorldUiFxProfile;
+  onBackToSetup: () => void;
+  onPractice: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <header className="relative z-20 flex shrink-0 items-center justify-between gap-2 px-3 pt-2.5 sm:px-4 sm:pt-3 [@media(max-height:520px)]:px-2.5 [@media(max-height:520px)]:pt-1.5">
+      <div className="flex min-w-0 items-center gap-2">
+        <div className={cn("inline-flex items-center gap-1.5 rounded-full border border-amber-300/45 bg-black/55 px-2.5 py-1 font-mono text-xs font-black tabular-nums text-amber-200", uiFx.backdropBlur && "backdrop-blur-xs")}>
+          <Clock className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+          <span>{formatUnoClock(elapsedSec)}</span>
+        </div>
+        <span className="hidden max-w-[300px] truncate rounded-full bg-black/40 px-3 py-1 font-mono text-[11px] text-emerald-100/90 sm:inline-block">{lastAction}</span>
+      </div>
+      <div className="flex items-center gap-1.5">
+        {status !== "lobby" ? (
+          <button
+            type="button"
+            onClick={onBackToSetup}
+            className="inline-flex h-7 items-center gap-1 rounded-full border border-white/20 bg-black/45 px-2.5 font-mono text-[10px] font-bold text-white/90 hover:bg-white/15"
+          >
+            <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
+            Setup
+          </button>
+        ) : null}
+        <MinigameTutorialButton onClick={onPractice} label="Practice" />
+        <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/45 px-2.5 py-1 font-mono text-[10.5px] font-bold text-emerald-100">
+          {setupMode === "online" && humanCount > 1 ? <Users className="h-3 w-3 text-emerald-300" aria-hidden="true" /> : <Bot className="h-3 w-3 text-amber-300" aria-hidden="true" />}
+          {setupMode === "online" ? `Online · ${playersCount}/4` : `Solo · ${status === "lobby" ? soloSeats : playersCount}P`}
+        </span>
+        <button type="button" onClick={onClose} aria-label="Leave UNO table" className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/45 text-white transition-colors hover:bg-red-600/80">
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
+    </header>
+  );
+}
+
+export function UnoDrawPileButton({
+  isMyTurn,
+  hasPlayableCard,
+  drawCount,
+  uiFx,
+  onDraw,
+}: {
+  isMyTurn: boolean;
+  hasPlayableCard: boolean;
+  drawCount: number;
+  uiFx: WorldUiFxProfile;
+  onDraw: () => void;
+}) {
+  return (
+    <div className="absolute left-1 top-1 flex flex-col items-center sm:left-4 sm:top-2 [@media(max-height:520px)]:left-2 [@media(max-height:520px)]:top-0">
+      {isMyTurn ? (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "mb-1 inline-flex h-5 w-5 rounded-sm rotate-45 border border-amber-100 bg-amber-400 [@media(max-height:520px)]:mb-0.5 [@media(max-height:520px)]:h-3.5 [@media(max-height:520px)]:w-3.5",
+            uiFx.microMotion && "animate-bounce",
+            uiFx.ambientGlow && "shadow-[0_0_12px_rgba(250,204,21,0.85)]",
+            !hasPlayableCard && "scale-110",
+          )}
+        />
+      ) : (
+        <span className="mb-1 h-5" aria-hidden="true" />
+      )}
+      <button
+        type="button"
+        disabled={!isMyTurn}
+        onClick={onDraw}
+        aria-label={`Draw card (${drawCount} left)`}
+        className={cn(
+          "relative -rotate-12 focus-visible:outline-none",
+          uiFx.microMotion && "transition-transform duration-150",
+          isMyTurn ? "cursor-pointer hover:-translate-y-1 hover:scale-105 active:scale-95" : "cursor-not-allowed opacity-80",
+        )}
+      >
+        <span className="pointer-events-none absolute inset-0 translate-x-[5px] translate-y-[5px] rounded-[8px] bg-white/80" />
+        <span className="pointer-events-none absolute inset-0 translate-x-[2.5px] translate-y-[2.5px] rounded-[8px] bg-zinc-200" />
+        <UnoCardBack size="sm" uiFx={uiFx} className={cn(isMyTurn && !hasPlayableCard && "ring-2 ring-amber-300")} />
+        <span className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 rotate-12 rounded-full border border-white/30 bg-zinc-950/95 px-1.5 py-0.5 font-mono text-[9.5px] font-black tabular-nums text-amber-200">
+          {drawCount}
+        </span>
+      </button>
+    </div>
   );
 }

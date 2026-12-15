@@ -13,7 +13,10 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { promoteReportImagesToEager } from "@/components/export/use-zip-download";
+import {
+  prepareReportImagesForPrint,
+  promoteReportImagesToEager,
+} from "@/components/export/use-zip-download";
 import { ZipDownloadButton } from "@/components/export/zip-download-button";
 import { Button } from "@/components/ui/button";
 import {
@@ -61,8 +64,8 @@ export function ReportExportActions({
     };
   }, []);
 
-  function handlePrint() {
-    promoteReportImagesToEager();
+  async function handlePrint() {
+    await prepareReportImagesForPrint();
     window.print();
   }
 

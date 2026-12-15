@@ -14,6 +14,7 @@ import type {
 } from "@/lib/world/outdoors/vehicle-traffic";
 import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import { buildCoastalLandmarks } from "@/lib/world/outdoors/coastal-landmarks";
+import { buildFilipinoAcnhVillage } from "@/lib/world/outdoors/filipino-acnh-village";
 import { buildInstancedFoliage } from "@/lib/world/outdoors/foliage-instanced";
 import { buildStreetDetails } from "@/lib/world/outdoors/street-details";
 import { buildTerrainAtmosphere } from "@/lib/world/outdoors/terrain-atmosphere";
@@ -91,6 +92,9 @@ export function buildThreeIslandOutdoors(
   // 4-5b. Instanced Fruit/Leaf Trees, Flower Beds, Picket Fences & Coastal Shrubs
   const foliage = buildInstancedFoliage(three, parent, dummy, anisotropy);
 
+  // 6. Philippine Animal Crossing Barangay (Welcome Arch, Bahay Kubos, Sorbetes Cart, Papag, Fiesta Banderitas & Flora)
+  const village = buildFilipinoAcnhVillage(three, parent, balancedGroup, dummy, anisotropy);
+
   // 7-8. Baroque Wishing Pond Fountain (with Koi) & South Park Campfire Hangout
   const hangouts = buildTerrainHangouts(three, parent, balancedGroup, dummy, proxyKit);
   interactables.push(...hangouts.interactables);
@@ -107,6 +111,7 @@ export function buildThreeIslandOutdoors(
     balancedGroup.visible = !low;
     highGroup.visible = quality === "high";
     foliage.setQuality(quality);
+    village.setQuality(quality);
     hangouts.setQuality(quality);
     coastal.lighthouseBeaconPivot.visible = !low && lastPhaseIsEveningOrNight;
     atmosphere.setQuality(quality);
@@ -127,6 +132,7 @@ export function buildThreeIslandOutdoors(
     coastal.lighthouseBeaconPivot.visible = !isLowQuality(activeQuality) && lastPhaseIsEveningOrNight;
     coastal.applyCoastSky(sky);
     districts.applySky(sky);
+    village.applySky(sky);
   }
 
   function animate(
@@ -171,6 +177,7 @@ export function buildThreeIslandOutdoors(
     }
 
     atmosphere.animate(nowSec, dt, isNight, activeQuality, reducedMotion);
+    village.animate(nowSec, activeQuality, reducedMotion);
     if (!isPotatoQuality(activeQuality)) {
       street.animate(nowSec, reducedMotion);
     }

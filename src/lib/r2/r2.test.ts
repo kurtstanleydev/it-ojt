@@ -7,6 +7,7 @@ import {
   arePairedPhotoKeys,
   buildFeedObjectKeys,
   buildPhotoObjectKeys,
+  isOwnedDocumentKey,
   isOwnedFeedKey,
   isOwnedPhotoKey,
 } from "./keys";
@@ -268,5 +269,17 @@ describe("signed URL freshness guard", () => {
     expect(isSignedUrlStillFresh(makeSignedUrl(nowSec - 30), nowMs)).toBe(false);
     expect(isSignedUrlStillFresh(makeSignedUrl(nowSec + 120), nowMs, 600)).toBe(false);
     expect(isSignedUrlStillFresh(makeSignedUrl(nowSec + 3600), nowMs, 600)).toBe(true);
+    // Malformed or missing tokens must fail closed (never cache forever)
+    expect(isSignedUrlStillFresh("https://example.supabase.co/storage/v1/object/sign/ojt-photos/a.webp", nowMs)).toBe(false);
+    expect(isSignedUrlStillFresh("https://example.supabase.co/storage/v1/object/sign/ojt-photos/a.webp?token=bad.jwt", nowMs)).toBe(false);
+    expect(isSignedUrlStillFresh("not-even-a-url", nowMs)).toBe(false);
+  });
+
+  it("enforces strict UUID document storage keys and blocks path traversal", () => {
+    expect(isOwnedDocumentKey(USER_A, `docs/${USER_A}/${PHOTO_ID}.pdf`)).toBe(true);
+    expect(isOwnedDocumentKey(USER_B, `docs/${USER_A}/${PHOTO_ID}.pdf`)).toBe(false);
+    expect(isOwnedDocumentKey(USER_A, `docs/${USER_A}/../${USER_B}/${PHOTO_ID}.pdf`)).toBe(false);
+    expect(isOwnedDocumentKey(USER_A, `docs/${USER_A}/not-a-uuid.pdf`)).toBe(false);
+    expect(isOwnedDocumentKey(USER_A, `docs/${USER_A}/${PHOTO_ID}.webp`)).toBe(false);
   });
 });

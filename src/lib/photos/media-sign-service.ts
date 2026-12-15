@@ -122,7 +122,10 @@ export async function signMediaForShareToken(
     .eq("status", "approved")
     .in("id", photoIds);
 
-  if (shareLink.scope_type === "intern" && shareLink.target_user_id) {
+  if (shareLink.scope_type === "intern") {
+    if (!shareLink.target_user_id) {
+      return { ok: false, status: 403, error: "Share link scope is invalid." };
+    }
     query = query.eq("user_id", shareLink.target_user_id);
   }
   if (shareLink.date_from) {

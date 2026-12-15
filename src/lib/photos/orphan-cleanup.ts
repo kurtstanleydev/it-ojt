@@ -11,7 +11,24 @@ import {
   invalidateStorageUsageCache,
 } from "@/lib/workspace/storage-usage";
 
-const QUERY_CHUNK_SIZE = 40;
+const QUERY_CHUNK_SIZE = 100;
+const QUERY_CONCURRENCY = 5;
+
+async function runChunked<T>(
+  items: string[],
+  worker: (chunk: string[]) => Promise<T>,
+): Promise<T[]> {
+  const chunks: string[][] = [];
+  for (let i = 0; i < items.length; i += QUERY_CHUNK_SIZE) {
+    chunks.push(items.slice(i, i + QUERY_CHUNK_SIZE));
+  }
+  const results: T[] = [];
+  for (let i = 0; i < chunks.length; i += QUERY_CONCURRENCY) {
+    const batch = chunks.slice(i, i + QUERY_CONCURRENCY);
+    results.push(...(await Promise.all(batch.map(worker))));
+  }
+  return results;
+}
 
 export interface OrphanCleanupSummary {
   scanned: number;
@@ -37,35 +54,32 @@ async function collectReferencedKeys(
     }
   }
 
-  for (let i = 0; i < fullKeys.length; i += QUERY_CHUNK_SIZE) {
-    const chunk = fullKeys.slice(i, i + QUERY_CHUNK_SIZE);
-    const { data, error } = await admin
-      .from(table)
-      .select("r2_key")
-      .in("r2_key", chunk);
-
-    if (error) {
-      throw new Error(`Failed querying ${table}.r2_key: ${error.message}`);
-    }
-    for (const row of data ?? []) {
-      referenced.add(row.r2_key);
-    }
-  }
-
-  for (let i = 0; i < thumbKeys.length; i += QUERY_CHUNK_SIZE) {
-    const chunk = thumbKeys.slice(i, i + QUERY_CHUNK_SIZE);
-    const { data, error } = await admin
-      .from(table)
-      .select("thumb_r2_key")
-      .in("thumb_r2_key", chunk);
-
-    if (error) {
-      throw new Error(`Failed querying ${table}.thumb_r2_key: ${error.message}`);
-    }
-    for (const row of data ?? []) {
-      referenced.add(row.thumb_r2_key);
-    }
-  }
+  await Promise.all([
+    runChunked(fullKeys, async (chunk) => {
+      const { data, error } = await admin
+        .from(table)
+        .select("r2_key")
+        .in("r2_key", chunk);
+      if (error) {
+        throw new Error(`Failed querying ${table}.r2_key: ${error.message}`);
+      }
+      for (const row of data ?? []) {
+        referenced.add(row.r2_key);
+      }
+    }),
+    runChunked(thumbKeys, async (chunk) => {
+      const { data, error } = await admin
+        .from(table)
+        .select("thumb_r2_key")
+        .in("thumb_r2_key", chunk);
+      if (error) {
+        throw new Error(`Failed querying ${table}.thumb_r2_key: ${error.message}`);
+      }
+      for (const row of data ?? []) {
+        referenced.add(row.thumb_r2_key);
+      }
+    }),
+  ]);
 
   return referenced;
 }
@@ -73,8 +87,7 @@ async function collectReferencedKeys(
 async function collectReferencedAvatarKeys(keys: string[]): Promise<Set<string>> {
   const admin = createAdminSupabaseClient();
   const referenced = new Set<string>();
-  for (let i = 0; i < keys.length; i += QUERY_CHUNK_SIZE) {
-    const chunk = keys.slice(i, i + QUERY_CHUNK_SIZE);
+  await runChunked(keys, async (chunk) => {
     const { data, error } = await admin
       .from("profiles")
       .select("avatar_url")
@@ -85,28 +98,33 @@ async function collectReferencedAvatarKeys(keys: string[]): Promise<Set<string>>
     for (const row of data ?? []) {
       if (row.avatar_url) referenced.add(row.avatar_url);
     }
-  }
+  });
   return referenced;
 }
 
 async function collectReferencedDocKeys(keys: string[]): Promise<Set<string>> {
   const admin = createAdminSupabaseClient();
   const referenced = new Set<string>();
-  for (let i = 0; i < keys.length; i += QUERY_CHUNK_SIZE) {
-    const chunk = keys.slice(i, i + QUERY_CHUNK_SIZE);
+  let tableMissing = false;
+  await runChunked(keys, async (chunk) => {
+    if (tableMissing) return;
     const { data, error } = await admin
       .from("ojt_documents")
       .select("storage_key")
       .in("storage_key", chunk);
     if (error) {
-      if (error.code === "42P01") return referenced;
+      if (error.code === "42P01") {
+        tableMissing = true;
+        return;
+      }
       throw new Error(`Failed querying ojt_documents.storage_key: ${error.message}`);
     }
     for (const row of data ?? []) {
       referenced.add(row.storage_key);
     }
-  }
-  return referenced;
+  });
+  // Fail safe: if ojt_documents table is unavailable, never delete PDFs as orphans.
+  return tableMissing ? new Set(keys) : referenced;
 }
 
 export async function cleanupOrphanedR2Objects(
@@ -117,7 +135,10 @@ export async function cleanupOrphanedR2Objects(
     listOldStorageObjectsByPrefix("feed/", olderThanHours),
     listOldStorageObjectsByPrefix("avatars/", olderThanHours),
     listOldBucketObjectsByPrefix(DOCS_STORAGE_BUCKET, "docs/", olderThanHours).catch(
-      () => [] as string[],
+      (err) => {
+        console.error("Failed listing ojt-docs objects for orphan sweep:", err);
+        return [] as string[];
+      },
     ),
   ]);
 

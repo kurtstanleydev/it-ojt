@@ -109,28 +109,48 @@ export function makeFrontSignBox(
   return makeFaceBox(three, w, h, d, faceMat, frameMat, 4);
 }
 
+const TEXTURE_SLOTS = [
+  "map",
+  "bumpMap",
+  "normalMap",
+  "roughnessMap",
+  "metalnessMap",
+  "emissiveMap",
+  "alphaMap",
+  "aoMap",
+] as const;
+
 /** Exhaustively disposes all unique geometries, materials & textures under an Object3D tree. */
 export function disposeObject3DTree(
   three: typeof THREE,
   root: THREE.Object3D,
   clearChildren = true,
+  excludeMaterials?: ReadonlySet<THREE.Material>,
 ): void {
   const geos = new Set<THREE.BufferGeometry>();
   const mats = new Set<THREE.Material>();
   const texs = new Set<THREE.Texture>();
 
   root.traverse((obj) => {
-    if (obj instanceof three.Mesh || obj instanceof three.Points) {
-      if (obj instanceof three.InstancedMesh) obj.dispose();
+    const isRenderable =
+      obj instanceof three.Mesh ||
+      obj instanceof three.Points ||
+      obj instanceof three.Line ||
+      obj instanceof three.Sprite;
+    if (!isRenderable) return;
+
+    if (obj instanceof three.InstancedMesh) obj.dispose();
+    if ("geometry" in obj && obj.geometry instanceof three.BufferGeometry) {
       geos.add(obj.geometry);
-      const list = Array.isArray(obj.material) ? obj.material : [obj.material];
-      for (const m of list) {
-        mats.add(m);
-        if ("map" in m && m.map instanceof three.Texture) texs.add(m.map);
-        if ("bumpMap" in m && m.bumpMap instanceof three.Texture) texs.add(m.bumpMap);
-        if ("emissiveMap" in m && m.emissiveMap instanceof three.Texture) {
-          texs.add(m.emissiveMap);
-        }
+    }
+    const list = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const m of list) {
+      if (!m || excludeMaterials?.has(m)) continue;
+      mats.add(m);
+      const record = m as unknown as Record<string, unknown>;
+      for (const slot of TEXTURE_SLOTS) {
+        const tex = record[slot];
+        if (tex instanceof three.Texture) texs.add(tex);
       }
     }
   });

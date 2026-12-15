@@ -5,7 +5,7 @@ import type {
   FeedReactorItem,
 } from "@/lib/feed/feed-types";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { getWorkspaceMembers } from "@/lib/timeline/queries";
+import { getWorkspaceMembersBasic } from "@/lib/timeline/member-queries";
 import type { Database, FeedReactionType } from "@/types/database.types";
 
 export function emptyReactionCounts(): Record<FeedReactionType, number> {
@@ -69,7 +69,7 @@ async function reloadPostReactions(
       .from("feed_reactions")
       .select("user_id, reaction")
       .eq("post_id", postId),
-    getWorkspaceMembers(),
+    getWorkspaceMembersBasic(),
   ]);
 
   if (listRes.error) {
@@ -213,9 +213,12 @@ export async function createFeedCommentRecord(
     rootParentId = parentRow.parent_comment_id ?? parentRow.id;
     replyToUserId = parentRow.user_id !== userId ? parentRow.user_id : null;
     if (replyToUserId) {
-      const members = await getWorkspaceMembers();
-      replyToAuthorName =
-        members.find((m) => m.id === replyToUserId)?.full_name ?? "Teammate";
+      const { data: replyTarget } = await supabase
+        .from("profiles")
+        .select("full_name")
+        .eq("id", replyToUserId)
+        .maybeSingle();
+      replyToAuthorName = replyTarget?.full_name ?? "Teammate";
     }
   }
 
@@ -365,10 +368,12 @@ export async function updateFeedCommentRecord(
 
   let replyToAuthorName: string | null = null;
   if (data.reply_to_user_id) {
-    const members = await getWorkspaceMembers();
-    replyToAuthorName =
-      members.find((m) => m.id === data.reply_to_user_id)?.full_name ??
-      "Teammate";
+    const { data: replyTarget } = await supabase
+      .from("profiles")
+      .select("full_name")
+      .eq("id", data.reply_to_user_id)
+      .maybeSingle();
+    replyToAuthorName = replyTarget?.full_name ?? "Teammate";
   }
 
   return {

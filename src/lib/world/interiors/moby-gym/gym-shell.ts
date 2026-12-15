@@ -156,6 +156,7 @@ export function createGymShellContext(
   // Remove flagship East wall/wainscot/trim at x ≈ +9.2 so the East Boxing Pavilion opens seamlessly
   for (const child of [...root.children]) {
     if (child instanceof three.Mesh && child.position.x > halfW - 0.12 && Math.abs(child.position.z) < 0.01) {
+      child.geometry.dispose();
       root.remove(child);
     }
   }

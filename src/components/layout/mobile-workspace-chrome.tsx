@@ -217,7 +217,9 @@ export function MobileGlassDock({
       aria-label="Mobile workspace navigation"
       className={cn(
         "no-print pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-5 md:hidden [@media(max-height:540px)_and_(orientation:landscape)]:pt-2 [@media(max-height:540px)_and_(orientation:landscape)]:pb-[calc(0.25rem+env(safe-area-inset-bottom))]",
-        isWorldActive && "[@media(max-height:540px)_and_(orientation:landscape)]:hidden",
+        isWorldActive
+          ? "[@media(max-height:540px)_and_(orientation:landscape)]:hidden"
+          : "[@media(max-height:540px)_and_(orientation:landscape)]:block",
       )}
     >
       <div className="apple-glass-dock pointer-events-auto relative mx-auto max-w-[396px] rounded-full px-1.5 py-1.5">

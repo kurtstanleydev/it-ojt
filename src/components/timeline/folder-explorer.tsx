@@ -332,6 +332,7 @@ export function DayFoldersList({
                         className="relative aspect-[4/3] overflow-hidden rounded-lg bg-subtle ring-1 ring-inset ring-black/6 dark:ring-white/10"
                       >
                         <PhotoImage
+                          photoId={photo.id}
                           src={photo.thumbUrl}
                           alt={photo.caption || `Photo on ${day.date}`}
                           loading="lazy"

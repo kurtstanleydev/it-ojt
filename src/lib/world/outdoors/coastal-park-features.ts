@@ -153,6 +153,7 @@ export function buildCoastalParkFeatures(
     plankInst.setMatrixAt(p, dummy.matrix);
   }
   plankInst.instanceMatrix.needsUpdate = true;
+  plankInst.computeBoundingSphere();
   pierGroup.add(plankInst);
 
   const pilingInst = new three.InstancedMesh(

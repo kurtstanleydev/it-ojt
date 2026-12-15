@@ -28,7 +28,7 @@ export type CommitPhotoResult =
 
 export type UpdatePhotoResult =
   | { ok: true; photo: PhotoRow; thumbUrl?: string; fullUrl?: string }
-  | { ok: false; status: 400 | 403 | 404 | 500; error: string };
+  | { ok: false; status: 400 | 403 | 404 | 409 | 500; error: string };
 
 export type DeletePhotoResult =
   | { ok: true; deletedId: string }
@@ -159,6 +159,27 @@ export async function updatePhotoRecord(
       };
     }
 
+    const admin = createAdminSupabaseClient();
+    const safeDeleteUnreferenced = async () => {
+      const { data: refs } = await admin
+        .from("photos")
+        .select("r2_key, thumb_r2_key")
+        .or(`r2_key.eq.${r2Key},thumb_r2_key.eq.${thumbR2Key}`)
+        .limit(2);
+      const referenced = new Set(
+        (refs ?? []).flatMap((r) => [r.r2_key, r.thumb_r2_key]),
+      );
+      const unreferenced = [r2Key, thumbR2Key].filter((k) => !referenced.has(k));
+      if (unreferenced.length === 0) return;
+      const cleanup = await deleteR2Objects(unreferenced).catch((err) => {
+        console.error("Failed cleaning replacement photo keys:", err);
+        return null;
+      });
+      if (cleanup && cleanup.errors.length > 0) {
+        console.error("Partial replacement photo cleanup errors:", cleanup.errors);
+      }
+    };
+
     const supabase = await createServerSupabaseClient();
     const { data: existing, error: fetchError } = await supabase
       .from("photos")
@@ -169,12 +190,12 @@ export async function updatePhotoRecord(
 
     if (fetchError) {
       console.error("Failed loading photo for replacement:", fetchError.message);
-      await deleteR2Objects([r2Key, thumbR2Key]).catch(() => undefined);
+      await safeDeleteUnreferenced();
       return { ok: false, status: 500, error: "Unable to update photo details." };
     }
 
     if (!existing) {
-      await deleteR2Objects([r2Key, thumbR2Key]).catch(() => undefined);
+      await safeDeleteUnreferenced();
       return {
         ok: false,
         status: 404,
@@ -194,26 +215,33 @@ export async function updatePhotoRecord(
     patch.reviewed_at = isAdmin ? nowIso : null;
     patch.review_note = "";
 
-    const admin = createAdminSupabaseClient();
     const { data: updated, error: updateError } = await admin
       .from("photos")
       .update(patch)
       .eq("id", photoId)
       .eq("user_id", userId)
+      .eq("r2_key", existing.r2_key)
       .select(PHOTO_COLUMNS)
       .maybeSingle();
 
     if (updateError || !updated) {
       console.error("Failed replacing photo record:", updateError?.message);
       if (updateError?.code !== "23505") {
-        await deleteR2Objects([r2Key, thumbR2Key]).catch(() => undefined);
+        await safeDeleteUnreferenced();
+      }
+      if (updateError?.code === "23505") {
+        return {
+          ok: false,
+          status: 409,
+          error: "Replacement photo keys are already in use.",
+        };
       }
       return {
         ok: false,
-        status: updateError ? 500 : 404,
+        status: updateError ? 500 : 409,
         error: updateError
           ? "Unable to save replacement photo."
-          : "Photo not found or you do not have permission to edit it.",
+          : "This photo was modified concurrently. Please refresh and try again.",
       };
     }
 

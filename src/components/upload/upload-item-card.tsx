@@ -18,6 +18,7 @@ import {
   formatUploadBytes,
   UploadItemMetaFields,
 } from "@/components/upload/upload-item-meta-fields";
+import type { CompressedPhotoVariants } from "@/lib/media/compress-webp";
 import type { CaptureTimeSource } from "@/lib/media/exif";
 import { cn } from "@/lib/utils";
 
@@ -41,6 +42,7 @@ export type UploadItemStatus =
 export interface UploadQueueItem {
   id: string;
   file: File;
+  precompressedVariants?: CompressedPhotoVariants | null;
   previewUrl: string | null;
   logDate: string;
   timeValue: string;

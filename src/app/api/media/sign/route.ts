@@ -24,9 +24,8 @@ export async function POST(request: Request) {
   const { photoIds, variant, source, shareToken } = parsed.data;
 
   if (shareToken) {
-    const ip = getForwardedClientIp(request);
-    const retryAfter =
-      ip !== "unknown" ? await shareLimiter.getRetryAfterSeconds(ip) : null;
+    const ipKey = getForwardedClientIp(request);
+    const retryAfter = await shareLimiter.getRetryAfterSeconds(ipKey);
     if (retryAfter !== null) {
       return NextResponse.json(
         { error: "Too many invalid share requests. Try again shortly." },
@@ -36,8 +35,8 @@ export async function POST(request: Request) {
 
     const result = await signMediaForShareToken(shareToken, photoIds, variant);
     if (!result.ok) {
-      if (result.status === 403 && ip !== "unknown") {
-        await shareLimiter.recordAttempt(ip);
+      if (result.status === 403) {
+        await shareLimiter.recordAttempt(ipKey);
       }
       return NextResponse.json({ error: result.error }, { status: result.status });
     }

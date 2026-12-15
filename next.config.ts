@@ -41,7 +41,7 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: "/api/:path*",
+        source: "/api/((?!notifications).*)",
         headers: [{ key: "Cache-Control", value: "private, no-store" }],
       },
       {

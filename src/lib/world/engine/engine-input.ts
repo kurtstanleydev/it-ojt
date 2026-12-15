@@ -353,6 +353,7 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
   }
 
   function onKeyDown(e: KeyboardEvent) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (ctx.state.isModalOpen || isEditableElement(e.target)) return;
     if (e.key === " ") {
       e.preventDefault();
@@ -379,11 +380,7 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
       return;
     }
     if (ctx.activeVehicle?.kind === "motorcycle") {
-      if (key === "v") {
-        e.preventDefault();
-        ctx.state.onToggleFirstPerson?.();
-        return;
-      }
+      // Note: `V` First-Person POV toggle is handled uniformly by useWorldSessionEffects so it never double-toggles.
       if (key === "e") {
         e.preventDefault();
         shiftActiveMotorcycleGear(ctx, 1);

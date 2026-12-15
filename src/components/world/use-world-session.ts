@@ -233,18 +233,25 @@ export function useWorldSessionEffects(options: {
   }, [soundscape]);
 
   const isFocusing = focusSecondsLeft !== null;
+  const focusSecondsRef = useRef<number | null>(focusSecondsLeft);
+  useEffect(() => {
+    focusSecondsRef.current = focusSecondsLeft;
+  }, [focusSecondsLeft]);
+
   useEffect(() => {
     if (!isFocusing) return;
     const id = window.setInterval(() => {
-      setFocusSecondsLeft((prev) => {
-        if (prev === null) return null;
-        if (prev <= 1) {
-          playWorldChime(880);
-          onFocusComplete();
-          return null;
-        }
-        return prev - 1;
-      });
+      const cur = focusSecondsRef.current;
+      if (cur === null) return;
+      if (cur <= 1) {
+        focusSecondsRef.current = null;
+        setFocusSecondsLeft(null);
+        playWorldChime(880);
+        onFocusComplete();
+        return;
+      }
+      focusSecondsRef.current = cur - 1;
+      setFocusSecondsLeft(cur - 1);
     }, 1000);
     return () => window.clearInterval(id);
   }, [isFocusing, onFocusComplete]);
@@ -252,7 +259,18 @@ export function useWorldSessionEffects(options: {
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (activeMinigame || storeOverlayRef.current) return;
+      const target = event.target as HTMLElement | null;
+      const inInput = Boolean(
+        target &&
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.isContentEditable),
+      );
       if (event.key === "Escape") {
+        if (inInput) {
+          target?.blur();
+          return;
+        }
         if (activePanel) {
           event.preventDefault();
           onClosePanel();
@@ -269,13 +287,14 @@ export function useWorldSessionEffects(options: {
           return;
         }
       }
-      const target = event.target as HTMLElement | null;
-      const inInput =
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.isContentEditable);
-      if (inInput || activePanel || event.metaKey || event.ctrlKey || event.altKey) {
+      if (
+        inInput ||
+        activePanel ||
+        drawerOpenRef.current ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey
+      ) {
         return;
       }
       if (event.key === "/") {

@@ -180,8 +180,8 @@ export function buildTownPlaza(
   plazaMedallion.receiveShadow = true;
   parent.add(plazaMedallion);
 
-  // 3. Instanced Concrete Highway Curbs & Raised Sidewalk Borders (1 draw call!)
-  const curbMat = new three.MeshLambertMaterial({ color: "#CBD5E1" });
+  // 3. Instanced Warm Sandstone Curbs & Raised Sidewalk Borders (1 draw call!)
+  const curbMat = new three.MeshLambertMaterial({ color: "#E7DEC8" });
   const curbSpans: ReadonlyArray<{ x: number; z: number; w: number; d: number }> = [
     // North City Blvd north curbs (clear of Gym Drive, Studio Entry & Seven Evelyn Drive)
     { x: to3dX(-265), z: to3dZ(918), w: 9.75, d: 0.28 },

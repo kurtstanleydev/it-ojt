@@ -3,10 +3,20 @@ import { afterEach, describe, expect, it } from "vitest";
 import { softBox, turnedProfile } from "@/lib/world/model-geometry";
 import { islandRidge, lagoonGeometry, palmLeaf, palmTrunk } from "@/lib/world/outdoors/island-geometry";
 import { buildInstancedFoliage } from "@/lib/world/outdoors/foliage-instanced";
-import { BASKETBALL_COURT_POS } from "@/lib/world/layout";
+import {
+  BANANA_PLANT_CLUSTERS,
+  BARANGAY_ARCH_POS,
+  buildFilipinoAcnhHitboxes,
+} from "@/lib/world/outdoors/filipino-acnh-anchors";
+import { buildFilipinoAcnhVillage } from "@/lib/world/outdoors/filipino-acnh-village";
+import { WorldLabelProjector, type LabelAnchorData } from "@/lib/world/label-projector";
+import { buildTownNpcs } from "@/lib/world/npc/town-npcs";
+import { resolveCircleHitboxes } from "@/lib/world/hitboxes";
+import { getSkyPalette } from "@/lib/world/sky";
+import { BASKETBALL_COURT_POS, OFFICE_TOP, OUTDOOR_WORLD_BOUNDS } from "@/lib/world/layout";
 import { buildThreeOfficeRoom, to3dX, to3dZ } from "@/lib/world/three-room";
 import { batchDeskFurniture } from "@/lib/world/studio/desk-batches";
-import { createAvatarSharedKit } from "@/lib/world/three-avatar";
+import { createAvatarSharedKit, createThreeAvatarRig } from "@/lib/world/three-avatar";
 import { buildJabiliInterior } from "@/lib/world/interiors/jabili";
 import { buildSevenEvelynInterior } from "@/lib/world/interiors/seven-evelyn";
 import { buildStarsbakInterior } from "@/lib/world/interiors/starsbak";
@@ -322,6 +332,191 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
 
     jab.dispose();
     sev.dispose();
+    kit.dispose();
+  });
+
+  it("keeps the OJT Studio interior completely clear of overhead mid-room wood ceiling beams", () => {
+    stubMinimalCanvasDocument();
+    const parent = new three.Group();
+    buildThreeOfficeRoom(three, parent, [], false, 4);
+    parent.updateMatrixWorld(true);
+    const box = new three.Box3();
+    const size = new three.Vector3();
+    const center = new three.Vector3();
+    const northWallZ = to3dZ(OFFICE_TOP);
+    let midRoomBeamCount = 0;
+
+    parent.traverse((obj) => {
+      if (!(obj instanceof three.Mesh)) return;
+      if (obj.userData.isFloor) return;
+      box.setFromObject(obj);
+      box.getSize(size);
+      box.getCenter(center);
+      // Any wide horizontal beam hovering above 3.4m away from the North perimeter wall blocks camera sightlines
+      if (size.x > 8 && size.y < 0.45 && center.y > 3.4 && center.z > northWallZ + 1.0) {
+        midRoomBeamCount += 1;
+      }
+    });
+    expect(midRoomBeamCount).toBe(0);
+    disposeObject3DTree(three, parent);
+  });
+
+  it("omits the green online presence dot on NPC nameplates while preserving it for real teammates", () => {
+    const createMockEl = (tag: string) => {
+      const el = {
+        tagName: tag.toUpperCase(),
+        className: "",
+        textContent: "",
+        style: {} as Record<string, string>,
+        children: [] as unknown[],
+        appendChild(child: unknown) {
+          this.children.push(child);
+          return child;
+        },
+        remove() {},
+      };
+      return el;
+    };
+    const mockHost = createMockEl("div");
+    (globalThis as unknown as { document: unknown }).document = {
+      createElement: (tag: string) =>
+        tag === "canvas" ? { width: 0, height: 0, getContext: () => null } : createMockEl(tag),
+    };
+
+    const kit = createAvatarSharedKit(three);
+    const parent = new three.Group();
+    const townNpcs = buildTownNpcs(three, parent, kit);
+    const npcLabels: LabelAnchorData[] = [];
+    // Query near Officer Marco's home position so at least one NPC label is emitted
+    townNpcs.appendLabels(npcLabels, Date.now(), to3dX(1600), to3dZ(1480));
+    expect(npcLabels.length).toBeGreaterThan(0);
+    expect(npcLabels.every((l) => l.isNpc === true && l.isOnline === false)).toBe(true);
+
+    const projector = new WorldLabelProjector(mockHost as unknown as HTMLDivElement);
+    const camera = new three.PerspectiveCamera(45, 16 / 9, 0.1, 200);
+    camera.position.set(0, 10, 14);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld(true);
+    camera.updateProjectionMatrix();
+
+    projector.sync(three, camera, 1280, 720, [
+      {
+        id: "npc-test",
+        worldX: 0,
+        worldY: 2,
+        worldZ: 0,
+        firstName: "Officer Marco",
+        avatarUrl: null,
+        isSelf: false,
+        isOnline: false,
+        isClockedIn: false,
+        isNpc: true,
+        chatText: null,
+        emote: null,
+      },
+      {
+        id: "human-test",
+        worldX: 2,
+        worldY: 2,
+        worldZ: 0,
+        firstName: "Kurt",
+        avatarUrl: null,
+        isSelf: false,
+        isOnline: true,
+        isClockedIn: false,
+        chatText: null,
+        emote: null,
+      },
+    ]);
+
+    const npcNode = mockHost.children[0] as { children: Array<{ children: Array<{ style: Record<string, string> }> }> };
+    const humanNode = mockHost.children[1] as { children: Array<{ children: Array<{ style: Record<string, string> }> }> };
+    const npcDot = npcNode.children[2]!.children[0]!;
+    const humanDot = humanNode.children[2]!.children[0]!;
+    expect(npcDot.style.display).toBe("none");
+    expect(humanDot.style.display).not.toBe("none");
+    expect(humanDot.style.backgroundColor).toBe("#22C55E");
+
+    projector.dispose();
+    townNpcs.dispose();
+    kit.dispose();
+    disposeObject3DTree(three, parent);
+  });
+
+  it("builds the Philippine Animal Crossing village with clear Barangay Arch promenade and valid 1:1 hitboxes", () => {
+    stubMinimalCanvasDocument();
+    const parent = new three.Group();
+    const balancedGroup = new three.Group();
+    const dummy = new three.Object3D();
+    const village = buildFilipinoAcnhVillage(three, parent, balancedGroup, dummy, 4);
+
+    village.applySky(getSkyPalette("day"));
+    village.applySky(getSkyPalette("night"));
+    village.setQuality("high");
+    village.animate(1.5, "high", false);
+    village.setQuality("potato");
+    village.animate(2.0, "potato", false);
+
+    const boxes = buildFilipinoAcnhHitboxes();
+    expect(boxes.length).toBeGreaterThanOrEqual(30);
+    // Walking straight through center of Barangay Welcome Archway stays 100% unobstructed
+    const walk = resolveCircleHitboxes(
+      BARANGAY_ARCH_POS.centerX,
+      BARANGAY_ARCH_POS.y - 40,
+      0,
+      80,
+      15,
+      boxes,
+      OUTDOOR_WORLD_BOUNDS,
+    );
+    expect(walk.x).toBeCloseTo(BARANGAY_ARCH_POS.centerX, 1);
+    expect(walk.y).toBeCloseTo(BARANGAY_ARCH_POS.y + 40, 1);
+
+    // Banana clusters must never obstruct Seven Evelyn's main driveway (x: 3170..3350, y: 580..920)
+    for (const cluster of BANANA_PLANT_CLUSTERS) {
+      const blocksDriveway =
+        cluster.x >= 3170 && cluster.x <= 3350 && cluster.y >= 580 && cluster.y <= 920;
+      expect(blocksDriveway).toBe(false);
+    }
+
+    disposeObject3DTree(three, parent);
+    disposeObject3DTree(three, balancedGroup);
+  });
+
+  it("detaches avatar rigs before shop disposal so shared AvatarSharedKit GPU buffers survive shop exits", () => {
+    stubMinimalCanvasDocument();
+    const kit = createAvatarSharedKit(three);
+    let headGeoDisposed = false;
+    kit.headGeo.addEventListener("dispose", () => { headGeoDisposed = true; });
+
+    const shopRoot = new three.Group();
+    const rig = createThreeAvatarRig(three, kit, {
+      shirtColor: "#2563EB",
+      skinColor: "#F1C27D",
+      accessory: "none",
+    });
+    shopRoot.add(rig.root);
+
+    // Exiting a shop disposes NPC rigs first, then disposes the shop tree
+    rig.dispose();
+    expect(rig.root.parent).toBeNull();
+    disposeObject3DTree(three, shopRoot);
+    expect(headGeoDisposed).toBe(false);
+
+    // disposeObject3DTree also cleans up LineSegments and Sprite resources
+    const vfxGroup = new three.Group();
+    const lineGeo = new three.BufferGeometry();
+    const lineMat = new three.LineBasicMaterial();
+    let lineGeoDisposed = false;
+    let spriteMatDisposed = false;
+    lineGeo.addEventListener("dispose", () => { lineGeoDisposed = true; });
+    const spriteMat = new three.SpriteMaterial();
+    spriteMat.addEventListener("dispose", () => { spriteMatDisposed = true; });
+    vfxGroup.add(new three.LineSegments(lineGeo, lineMat), new three.Sprite(spriteMat));
+    disposeObject3DTree(three, vfxGroup);
+    expect(lineGeoDisposed).toBe(true);
+    expect(spriteMatDisposed).toBe(true);
+
     kit.dispose();
   });
 });

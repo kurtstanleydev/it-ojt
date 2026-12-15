@@ -85,6 +85,73 @@ export async function fetchSignedFullUrls(
   return fetchSignedMediaUrls(photoIds, { ...options, variant: "full" });
 }
 
+interface PendingSignBatch {
+  variant: "thumb" | "full";
+  source: "photos" | "feed";
+  shareToken?: string;
+  waiters: Map<string, Array<(url: string | null) => void>>;
+}
+
+const pendingSignBatches = new Map<string, PendingSignBatch>();
+
+/**
+ * Coalesces simultaneous single-image expired-URL recoveries within the same
+ * microtask window into a single batched POST /api/media/sign request (up to 100 IDs).
+ */
+export function requestSignedMediaUrl(
+  photoId: string,
+  options?: {
+    variant?: "thumb" | "full";
+    source?: "photos" | "feed";
+    shareToken?: string;
+  },
+): Promise<string | null> {
+  const variant = options?.variant ?? "thumb";
+  const source = options?.source ?? "photos";
+  const shareToken = options?.shareToken;
+  const batchKey = `${variant}|${source}|${shareToken ?? ""}`;
+
+  return new Promise<string | null>((resolve) => {
+    let batch = pendingSignBatches.get(batchKey);
+    if (!batch) {
+      batch = { variant, source, shareToken, waiters: new Map() };
+      pendingSignBatches.set(batchKey, batch);
+      queueMicrotask(() => {
+        const current = pendingSignBatches.get(batchKey);
+        if (!current) return;
+        pendingSignBatches.delete(batchKey);
+        const ids = [...current.waiters.keys()];
+        const chunks: string[][] = [];
+        for (let i = 0; i < ids.length; i += 100) {
+          chunks.push(ids.slice(i, i + 100));
+        }
+        void Promise.all(
+          chunks.map(async (chunk) => {
+            try {
+              const urls = await fetchSignedMediaUrls(chunk, {
+                variant: current.variant,
+                source: current.source,
+                shareToken: current.shareToken,
+              });
+              for (const id of chunk) {
+                const url = urls[id] ?? null;
+                for (const cb of current.waiters.get(id) ?? []) cb(url);
+              }
+            } catch {
+              for (const id of chunk) {
+                for (const cb of current.waiters.get(id) ?? []) cb(null);
+              }
+            }
+          }),
+        );
+      });
+    }
+    const list = batch.waiters.get(photoId) ?? [];
+    list.push(resolve);
+    batch.waiters.set(photoId, list);
+  });
+}
+
 export async function downloadSignedPhoto(params: {
   initialUrl: string;
   filename: string;

@@ -695,6 +695,12 @@ export interface Database {
           docs_objects: number;
         }[];
       };
+      merge_user_ui_preferences: {
+        Args: {
+          p_patch: Json;
+        };
+        Returns: Json;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

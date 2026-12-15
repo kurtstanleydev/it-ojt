@@ -4,6 +4,7 @@ import { Award, Dumbbell, GraduationCap, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useMinigamePractice, WorldPracticeOverlays } from "@/components/world/world-minigame-tutorial";
+import { GymWinBadge } from "@/components/world/world-win-celebration";
 import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
 import {
   applyGymAction,
@@ -17,7 +18,7 @@ import {
   type GymMinigameResult,
   type GymSimOutcome,
 } from "@/lib/world/gym-minigames";
-import { playGymCueSfx } from "@/lib/world/sfx";
+import { playGameWinFanfare, playGymCueSfx } from "@/lib/world/sfx";
 import type {
   GymMinigameId,
   GymWorkoutLiveState,
@@ -50,10 +51,11 @@ export function WorldGymMinigameHud({
     return () => window.cancelAnimationFrame(id);
   }, [triggerIfFirstTime]);
   const spec = GYM_MINIGAME_SPECS[minigameId];
-  const simRef = useRef(createGymSimState(minigameId));
+  const [initialSim] = useState(() => createGymSimState(minigameId));
+  const simRef = useRef(initialSim);
   const [result, setResult] = useState<GymMinigameResult | null>(null);
   const [display, setDisplay] = useState<GymHudDisplay>(() =>
-    snapshotGymDisplay(createGymSimState(minigameId)),
+    snapshotGymDisplay(initialSim),
   );
 
   const poseCbRef = useRef(onPoseUpdate);
@@ -77,6 +79,7 @@ export function WorldGymMinigameHud({
     }
     if (outcome.finished) {
       setResult(outcome.finished);
+      playGameWinFanfare("gym");
       completeCbRef.current(outcome.finished);
     }
   }, [practiceRef, recordAction, spec.mechanic]);
@@ -115,6 +118,7 @@ export function WorldGymMinigameHud({
         onExit();
         return;
       }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (simRef.current.done) return;
       const k = e.key.toLowerCase();
       if (spec.mechanic === "hold-release" && (e.key === " " || k === "w")) {
@@ -141,11 +145,18 @@ export function WorldGymMinigameHud({
       }
     }
 
+    const clearHeld = () => {
+      if (spec.mechanic === "hold-release" && simRef.current.holding) handleReleaseHold();
+      simRef.current.steerDir = 0;
+    };
+
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", clearHeld);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", clearHeld);
     };
   }, [handleReleaseHold, onExit, spec.mechanic, triggerAction]);
 
@@ -160,10 +171,8 @@ export function WorldGymMinigameHud({
       const s = simRef.current;
       const practicing = practiceRef.current !== null;
       if (!s.done) {
-        const savedElapsed = s.elapsed;
-        const outcome = stepGymSim(s, practicing ? dt * 0.55 : dt);
+        const outcome = stepGymSim(s, practicing ? dt * 0.55 : dt, { disableTimerExpiry: practicing });
         if (practicing) {
-          s.elapsed = savedElapsed;
           if (s.done) s.done = false;
           const snapProg = snapshotGymDisplay(s).progress;
           const stepThreshold = spec.mechanic === "pace-keep" || spec.mechanic === "balance-hold" ? 15 : 1;
@@ -221,7 +230,7 @@ export function WorldGymMinigameHud({
           <div className="flex items-center gap-1.5">
             {!result ? (
               <span className="font-mono text-[11px] font-semibold text-muted-foreground tabular-nums">
-                {display.timeLeft.toFixed(1)}s
+                {practice.isPracticing ? "PRACTICE" : `${display.timeLeft.toFixed(1)}s`}
               </span>
             ) : null}
             <button
@@ -248,9 +257,7 @@ export function WorldGymMinigameHud({
           <div className="mt-2.5 space-y-2.5">
             <div className="flex items-center justify-between rounded-lg border border-primary/35 bg-primary/10 px-3 py-2">
               <div className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary font-mono text-lg font-black text-primary-foreground">
-                  {result.rank}
-                </span>
+                <GymWinBadge rank={result.rank} uiFx={uiFx} />
                 <div>
                   <p className="text-xs font-semibold text-foreground">
                     {spec.ui?.completeHeading ?? "Workout Complete"} · {result.scorePercent}%
@@ -318,9 +325,11 @@ export function WorldGymMinigameHud({
               <Button
                 type="button"
                 size="sm"
-                onPointerDown={() => { simRef.current.holding = true; }}
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  simRef.current.holding = true;
+                }}
                 onPointerUp={handleReleaseHold}
-                onPointerLeave={handleReleaseHold}
                 onPointerCancel={handleReleaseHold}
                 className="h-9 w-full font-mono text-xs font-bold select-none"
               >
@@ -337,9 +346,12 @@ export function WorldGymMinigameHud({
                   type="button"
                   size="sm"
                   variant="outline"
-                  onPointerDown={() => { simRef.current.steerDir = -1; }}
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    simRef.current.steerDir = -1;
+                  }}
                   onPointerUp={() => { simRef.current.steerDir = 0; }}
-                  onPointerLeave={() => { simRef.current.steerDir = 0; }}
+                  onPointerCancel={() => { simRef.current.steerDir = 0; }}
                   className="h-9 font-mono text-xs font-bold select-none"
                 >
                   ← Lean Left (A)
@@ -348,9 +360,12 @@ export function WorldGymMinigameHud({
                   type="button"
                   size="sm"
                   variant="outline"
-                  onPointerDown={() => { simRef.current.steerDir = 1; }}
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    simRef.current.steerDir = 1;
+                  }}
                   onPointerUp={() => { simRef.current.steerDir = 0; }}
-                  onPointerLeave={() => { simRef.current.steerDir = 0; }}
+                  onPointerCancel={() => { simRef.current.steerDir = 0; }}
                   className="h-9 font-mono text-xs font-bold select-none"
                 >
                   Lean Right (D) →

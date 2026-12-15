@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyPostCreatedDelta,
+  applyPostDeletedDelta,
+  applyPostUpdatedDelta,
+  computeDerivedFeedSidebar,
+  createEmptySidebarDeltas,
   formatExactManilaTime,
   formatPostMetaTime,
   manilaInputToIso,
@@ -248,5 +253,74 @@ describe("feed comment threading helpers", () => {
 
     expect(getReplyFirstName("Kurt Stanley Talastas")).toBe("Kurt");
     expect(getReplyFirstName("   ")).toBe("Teammate");
+  });
+
+  it("avoids double-counting on pagination and never resurrects deleted photos in sidebar stats", () => {
+    const makePost = (id: string, mediaIds: string[]): FeedPostItem => ({
+      id,
+      user_id: "u1",
+      authorName: "Alex",
+      authorRole: "admin",
+      body: "Post",
+      visibility: "team",
+      is_pinned: false,
+      posted_at: "2026-12-12T05:00:00.000Z",
+      edited_at: null,
+      created_at: "2026-12-12T05:00:00.000Z",
+      media: mediaIds.map((mid, idx) => ({
+        id: mid,
+        sort_order: idx,
+        width: 100,
+        height: 100,
+        size_bytes: 1000,
+        thumbUrl: `https://example.test/${mid}_thumb.webp`,
+        fullUrl: `https://example.test/${mid}.webp`,
+      })),
+      reactions: {
+        counts: { like: 0, heart: 0, care: 0, laugh: 0, wow: 0, sad: 0, angry: 0 },
+        totalCount: 0,
+        viewerReaction: null,
+        reactors: [],
+      },
+      comments: [],
+    });
+
+    const p1 = makePost("p1", ["m1"]);
+    const pOlder = makePost("p-older", ["m-old"]);
+    const initialSidebar = {
+      totalPosts: 2,
+      privatePosts: 0,
+      totalPhotos: 2,
+      contributors: [
+        { id: "u1", fullName: "Alex", avatarUrl: null, role: "member" as const, postCount: 2 },
+      ],
+      recentPhotos: [
+        { mediaId: "m1", postId: "p1", authorName: "Alex", postedAt: p1.posted_at, thumbUrl: "t1", fullUrl: "f1" },
+      ],
+    };
+
+    // Loading older page must NOT double-count totalPosts or contributor counts!
+    let deltas = createEmptySidebarDeltas();
+    const afterLoadMore = computeDerivedFeedSidebar([p1, pOlder], [p1], initialSidebar, deltas);
+    expect(afterLoadMore.totalPosts).toBe(2);
+    expect(afterLoadMore.totalPhotos).toBe(2);
+    expect(afterLoadMore.contributors[0]?.postCount).toBe(2);
+
+    // Deleting p1 removes m1 permanently without resurrecting it from initialSidebar.recentPhotos
+    deltas = applyPostDeletedDelta(deltas, p1);
+    const afterDelete = computeDerivedFeedSidebar([pOlder], [p1], initialSidebar, deltas);
+    expect(afterDelete.totalPosts).toBe(1);
+    expect(afterDelete.totalPhotos).toBe(1);
+    expect(afterDelete.recentPhotos.some((p) => p.mediaId === "m1")).toBe(false);
+
+    // Creating and editing posts updates counts accurately
+    const pNew = makePost("p-new", ["m2", "m3"]);
+    deltas = applyPostCreatedDelta(deltas, pNew);
+    const pEdited = { ...pNew, visibility: "only_me" as const, media: [pNew.media[0]!] };
+    deltas = applyPostUpdatedDelta(deltas, pNew, pEdited);
+    const afterEdit = computeDerivedFeedSidebar([pEdited, pOlder], [p1], initialSidebar, deltas);
+    expect(afterEdit.totalPosts).toBe(2);
+    expect(afterEdit.privatePosts).toBe(1);
+    expect(afterEdit.totalPhotos).toBe(2);
   });
 });

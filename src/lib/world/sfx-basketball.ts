@@ -18,19 +18,21 @@ export type BasketballSfxKind =
   | "buzzer";
 
 let sharedCtx: AudioContext | null = null;
+let cachedNoiseBuffer: AudioBuffer | null = null;
 
 function getCtx(): AudioContext | null {
   if (typeof window === "undefined") return null;
   try {
-    if (!sharedCtx) {
+    if (!sharedCtx || sharedCtx.state === "closed") {
       const AudioCtor =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtor) return null;
       sharedCtx = new AudioCtor();
+      cachedNoiseBuffer = null;
     }
     if (sharedCtx.state === "suspended") {
-      void sharedCtx.resume();
+      void sharedCtx.resume().catch(() => {});
     }
     return sharedCtx;
   } catch {
@@ -42,7 +44,22 @@ export function releaseBasketballAudio(): void {
   if (sharedCtx) {
     void sharedCtx.close().catch(() => {});
     sharedCtx = null;
+    cachedNoiseBuffer = null;
   }
+}
+
+function getSharedNoiseBuffer(ctx: AudioContext): AudioBuffer {
+  if (cachedNoiseBuffer && cachedNoiseBuffer.sampleRate === ctx.sampleRate) {
+    return cachedNoiseBuffer;
+  }
+  const len = Math.max(4096, Math.floor(ctx.sampleRate));
+  const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < len; i += 1) {
+    data[i] = Math.random() * 2 - 1;
+  }
+  cachedNoiseBuffer = buffer;
+  return buffer;
 }
 
 function playNoiseBurst(
@@ -53,14 +70,8 @@ function playNoiseBurst(
   gainPeak: number,
   type: BiquadFilterType = "bandpass",
 ) {
-  const sampleCount = Math.max(256, Math.floor(ctx.sampleRate * duration));
-  const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < sampleCount; i += 1) {
-    data[i] = (Math.random() * 2 - 1) * (1 - i / sampleCount);
-  }
   const src = ctx.createBufferSource();
-  src.buffer = buffer;
+  src.buffer = getSharedNoiseBuffer(ctx);
   const filter = ctx.createBiquadFilter();
   filter.type = type;
   filter.frequency.setValueAtTime(filterFreq, startTime);
@@ -71,7 +82,7 @@ function playNoiseBurst(
   src.connect(filter);
   filter.connect(gain);
   gain.connect(ctx.destination);
-  src.start(startTime);
+  src.start(startTime, 0, Math.min(0.95, duration + 0.02));
   src.stop(startTime + duration + 0.02);
 }
 

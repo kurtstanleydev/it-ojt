@@ -1,13 +1,15 @@
 "use client";
 
-import { HelpCircle, Play, RotateCcw, SlidersHorizontal, Trophy, X } from "lucide-react";
+import { HelpCircle, Play, RotateCcw, SlidersHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { BasketballWinHero } from "@/components/world/world-win-celebration";
 import { applyFullCourtSync, createFullCourtMatch, handoffFullCourtPlayerToBot, packFullCourtSync, snapshotFullCourtFrame, stepFullCourtClientVisuals, stepFullCourtMatch } from "@/lib/world/basketball/fullcourt-sim";
 import type { FullCourtFormat, FullCourtInput, FullCourtLiveFrame, FullCourtPackedSync, FullCourtRosterSpec, FullCourtTeam } from "@/lib/world/basketball/fullcourt-types";
 import type { BasketballShotLaunch } from "@/lib/world/basketball/kuroko-types";
-import { consumeFullCourtLatchedInputs, latchFullCourtInput, pickNextHumanHost, shouldAdoptRemoteLobby } from "@/lib/world/games/multiplayer-sync";
+import { consumeFullCourtLatchedInputs, createMatchId, latchFullCourtInput, pickNextHumanHost, shouldAdoptRemoteLobby } from "@/lib/world/games/multiplayer-sync";
 import { getWorldUiFxProfile, type WorldUiFxProfile } from "@/lib/world/graphics-profile";
+import { playGameWinFanfare } from "@/lib/world/sfx";
 import { playBasketballSfx } from "@/lib/world/sfx-basketball";
 import { cn } from "@/lib/utils";
 
@@ -106,7 +108,7 @@ export function FullCourtControlsOverlay({
       </div>
 
       <div className="pointer-events-none absolute right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex flex-col items-end gap-2.5 select-none [@media(max-height:520px)]:bottom-[max(0.45rem,env(safe-area-inset-bottom))] [@media(max-height:520px)]:gap-1.5">
-        <button type="button" onPointerDown={onShootDown} onPointerUp={onShootUp} onPointerLeave={onShootUp} onPointerCancel={onShootUp}
+        <button type="button" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); onShootDown(); }} onPointerUp={onShootUp} onPointerCancel={onShootUp}
           className={cn("pointer-events-auto flex h-20 w-20 flex-col items-center justify-center rounded-full border-[3px] border-sky-300/85 bg-gradient-to-b from-slate-700/92 to-slate-950/95 text-white ring-2 ring-black/45 active:scale-95 [touch-action:manipulation] [@media(max-height:520px)]:h-15 [@media(max-height:520px)]:w-15", uiFx.cardShadows && "shadow-2xl")}>
           <span className="font-mono text-[10px] font-black tracking-wider text-sky-200 [@media(max-height:520px)]:text-[9px]">{onOffense ? (frame.canDunk ? "DUNK" : "SHOOT") : "BLOCK"}</span>
           <svg viewBox="0 0 36 32" className="mt-0.5 h-7 w-8 stroke-white [@media(max-height:520px)]:h-5 [@media(max-height:520px)]:w-6" fill="none" strokeWidth="2.1" aria-hidden="true">
@@ -124,7 +126,7 @@ export function FullCourtControlsOverlay({
             </svg>
             <span className="font-mono text-[8px] text-white/55 [@media(max-height:520px)]:hidden">Q</span>
           </button>
-          <button type="button" onPointerDown={onDriveDown} onPointerUp={onDriveUp} onPointerLeave={onDriveUp} onPointerCancel={onDriveUp}
+          <button type="button" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); onDriveDown(); }} onPointerUp={onDriveUp} onPointerCancel={onDriveUp}
             className={cn("pointer-events-auto flex h-[68px] w-[68px] flex-col items-center justify-center rounded-full border-[2.5px] border-amber-300/80 bg-gradient-to-b from-slate-700/90 to-slate-950/95 text-white ring-2 ring-black/45 active:scale-95 [touch-action:manipulation] [@media(max-height:520px)]:h-[52px] [@media(max-height:520px)]:w-[52px]", uiFx.cardShadows && "shadow-xl")}>
             <span className="font-mono text-[9.5px] font-black tracking-wider text-amber-200 [@media(max-height:520px)]:text-[8.5px]">{onOffense ? "DRIVE" : "STEAL"}</span>
             <svg viewBox="0 0 32 24" className="mt-0.5 h-5 w-6 stroke-white [@media(max-height:520px)]:h-4 [@media(max-height:520px)]:w-5" fill="none" strokeWidth="2" aria-hidden="true">
@@ -160,12 +162,13 @@ export function WorldBasketballMultiplayer({
   onFullCourtFrame, onCallout, onExit, onOpenSetup, onOpenTutorial,
 }: WorldBasketballMultiplayerProps) {
   const [lobby, setLobby] = useState<LobbyState>(() => ({
-    matchId: `fc-${Date.now().toString(36)}`, hostId: currentUserId, format: initialFormat, status: "lobby",
+    matchId: createMatchId("fc"), hostId: currentUserId, format: initialFormat, status: "lobby",
     roster: [{ id: currentUserId, name: currentUserName, team: "blue", isBot: false, jersey: 15 }], seq: 1,
   }));
   const lobbyRef = useRef(lobby);
-  const simRef = useRef(createFullCourtMatch(initialFormat, "online", currentUserId, currentUserName));
-  const [frame, setFrame] = useState<FullCourtLiveFrame>(() => snapshotFullCourtFrame(createFullCourtMatch(initialFormat, "online", currentUserId, currentUserName)));
+  const [initialSim] = useState(() => createFullCourtMatch(initialFormat, "online", currentUserId, currentUserName));
+  const simRef = useRef(initialSim);
+  const [frame, setFrame] = useState<FullCourtLiveFrame>(() => snapshotFullCourtFrame(initialSim));
   const remoteInputsRef = useRef<Record<string, FullCourtInput>>({});
   const keysRef = useRef<Set<string>>(new Set());
   const stickRef = useRef({ mx: 0, mz: 0 });
@@ -178,7 +181,7 @@ export function WorldBasketballMultiplayer({
 
   const isHost = lobby.hostId === currentUserId;
   const cap = lobby.format === "3v3" ? 3 : lobby.format === "2v2" ? 2 : 1;
-  const pushLobby = useCallback((next: LobbyState) => { setLobby(next); sendWorldEvent(HOOPS_TOPIC, { kind: "fc_lobby", lobby: next }); }, [sendWorldEvent]);
+  const pushLobby = useCallback((next: LobbyState) => { lobbyRef.current = next; setLobby(next); sendWorldEvent(HOOPS_TOPIC, { kind: "fc_lobby", lobby: next }); }, [sendWorldEvent]);
 
   const startOnlineSim = useCallback((nextLobby: LobbyState) => {
     simRef.current = createFullCourtMatch(nextLobby.format, "online", currentUserId, currentUserName, nextLobby.roster, Date.now() & 0xffffff);
@@ -203,15 +206,16 @@ export function WorldBasketballMultiplayer({
       const kind = data.kind;
       if (kind === "fc_lobby" && data.lobby && typeof data.lobby === "object") {
         const inc = data.lobby as LobbyState;
-        setLobby((prev) => {
-          const adopt = shouldAdoptRemoteLobby(
-            { matchId: prev.matchId, hostId: prev.hostId, status: prev.status, seq: prev.seq, humanCount: prev.roster.filter((r) => !r.isBot).length },
-            { matchId: inc.matchId, hostId: inc.hostId, status: inc.status, seq: inc.seq, humanCount: inc.roster.filter((r) => !r.isBot).length },
-          );
-          if (!adopt) return prev;
+        const prev = lobbyRef.current;
+        const adopt = shouldAdoptRemoteLobby(
+          { matchId: prev.matchId, hostId: prev.hostId, status: prev.status, seq: prev.seq, humanCount: prev.roster.filter((r) => !r.isBot).length },
+          { matchId: inc.matchId, hostId: inc.hostId, status: inc.status, seq: inc.seq, humanCount: inc.roster.filter((r) => !r.isBot).length },
+        );
+        if (adopt) {
+          lobbyRef.current = inc;
+          setLobby(inc);
           if (inc.status === "playing" && (prev.status !== "playing" || prev.matchId !== inc.matchId)) startOnlineSim(inc);
-          return inc;
-        });
+        }
       } else if (kind === "fc_request_sync" && lobbyRef.current.hostId === currentUserId) {
         sendWorldEvent(HOOPS_TOPIC, { kind: "fc_lobby", lobby: lobbyRef.current });
         if (lobbyRef.current.status === "playing") {
@@ -243,7 +247,7 @@ export function WorldBasketballMultiplayer({
           const nextHost = pickNextHumanHost(cur.roster, uid);
           if (nextHost === currentUserId) {
             const nextRoster = cur.roster.filter((r) => r.id !== uid);
-            handoffFullCourtPlayerToBot(simRef.current, uid);
+            handoffFullCourtPlayerToBot(simRef.current, uid, true);
             pushLobby({ ...cur, hostId: currentUserId, roster: nextRoster, seq: cur.seq + 1 });
           }
         }
@@ -262,7 +266,11 @@ export function WorldBasketballMultiplayer({
         const prevFinished = prevSim.finished;
         applyFullCourtSync(prevSim, data.sync as FullCourtPackedSync, currentUserId);
         const nextScore = prevSim.blueScore + prevSim.redScore;
-        if (prevSim.finished && !prevFinished) playBasketballSfx("buzzer");
+        if (prevSim.finished && !prevFinished) {
+          playBasketballSfx("buzzer");
+          const wonOnline = (prevSim.blueScore >= prevSim.redScore ? "blue" : "red") === prevSim.localTeam;
+          if (wonOnline) playGameWinFanfare("basketball");
+        }
         else if (nextScore > prevScore) playBasketballSfx(prevSim.callout?.text.includes("DUNK") ? "dunk" : "swish");
         else if (prevSim.northRimSeq + prevSim.southRimSeq > prevRim) playBasketballSfx("clank");
         if (prevSim.callout && prevSim.callout.seq !== prevCalloutSeq) {
@@ -272,7 +280,9 @@ export function WorldBasketballMultiplayer({
           else if (prevSim.callout.text.includes("ANKLE")) playBasketballSfx("ankle-break");
           else if (prevSim.callout.text.includes("QUARTER") || prevSim.callout.text.includes("CLOCK")) playBasketballSfx("whistle");
         }
-        const snap = snapshotFullCourtFrame(prevSim); setFrame(snap); frameCbRef.current?.(snap);
+        const snap = snapshotFullCourtFrame(prevSim);
+        frameCbRef.current?.(snap);
+        if (prevSim.finished && !prevFinished) setFrame(snap);
       }
     });
     sendWorldEvent(HOOPS_TOPIC, { kind: "fc_request_sync" });
@@ -284,21 +294,41 @@ export function WorldBasketballMultiplayer({
 
   useEffect(() => {
     if (lobby.status !== "playing") return;
-    let raf = 0; let lastMs = performance.now(); let syncAcc = 0; let uiAcc = 0;
+    let raf = 0; let lastMs = performance.now(); let syncAcc = 0; let uiAcc = 0; let lastCalloutSeq = 0; let finishSent = false;
     function tick(now: number) {
       const dt = Math.min(0.05, (now - lastMs) / 1000); lastMs = now;
+      const sim = simRef.current;
+      if (sim.finished) {
+        if (!finishSent) {
+          finishSent = true;
+          const snap = snapshotFullCourtFrame(sim);
+          frameCbRef.current?.(snap);
+          setFrame(snap);
+        }
+        return;
+      }
       const localInp = readLocalInput(); syncAcc += dt; uiAcc += dt;
       if (lobbyRef.current.hostId === currentUserId) {
-        const res = stepFullCourtMatch(simRef.current, dt, { ...remoteInputsRef.current, [currentUserId]: localInp });
+        const res = stepFullCourtMatch(sim, dt, { ...remoteInputsRef.current, [currentUserId]: localInp });
         consumeFullCourtLatchedInputs(remoteInputsRef.current);
         if (res.sfx) playBasketballSfx(res.sfx);
-        if (simRef.current.callout) calloutCbRef.current(simRef.current.callout.text);
-        const snap = snapshotFullCourtFrame(simRef.current); frameCbRef.current?.(snap);
+        if (sim.callout && sim.callout.seq !== lastCalloutSeq) {
+          lastCalloutSeq = sim.callout.seq;
+          calloutCbRef.current(sim.callout.text);
+        }
+        const snap = snapshotFullCourtFrame(sim); frameCbRef.current?.(snap);
+        if (res.finished) {
+          finishSent = true;
+          setFrame(snap);
+          if (res.finished.winner === sim.localTeam) playGameWinFanfare("basketball");
+          sendWorldEvent(HOOPS_TOPIC, { kind: "fc_sync", matchId: lobbyRef.current.matchId, sync: packFullCourtSync(sim) });
+          return;
+        }
         if (uiAcc >= 0.032) { uiAcc = 0; setFrame(snap); }
-        if (syncAcc >= 0.055) { syncAcc = 0; sendWorldEvent(HOOPS_TOPIC, { kind: "fc_sync", matchId: lobbyRef.current.matchId, sync: packFullCourtSync(simRef.current) }); }
+        if (syncAcc >= 0.055) { syncAcc = 0; sendWorldEvent(HOOPS_TOPIC, { kind: "fc_sync", matchId: lobbyRef.current.matchId, sync: packFullCourtSync(sim) }); }
       } else {
-        stepFullCourtClientVisuals(simRef.current, dt);
-        const snap = snapshotFullCourtFrame(simRef.current); frameCbRef.current?.(snap);
+        stepFullCourtClientVisuals(sim, dt);
+        const snap = snapshotFullCourtFrame(sim); frameCbRef.current?.(snap);
         if (uiAcc >= 0.04) { uiAcc = 0; setFrame(snap); }
         if (syncAcc >= 0.05 || localInp.passPressed || localInp.blockPressed || localInp.stealPressed) {
           syncAcc = 0; sendWorldEvent(HOOPS_TOPIC, { kind: "fc_input", matchId: lobbyRef.current.matchId, userId: currentUserId, input: localInp });
@@ -313,6 +343,7 @@ export function WorldBasketballMultiplayer({
   useEffect(() => {
     function onDown(e: KeyboardEvent) {
       if (e.key === "Escape") { e.preventDefault(); onExit(); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();
       if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift", " "].includes(k)) {
         if (k === " " || k.startsWith("arrow")) e.preventDefault();
@@ -323,8 +354,9 @@ export function WorldBasketballMultiplayer({
       else if (!e.repeat && k === "e") { btnRef.current.steal = true; btnRef.current.drive = true; }
     }
     function onUp(e: KeyboardEvent) { const k = e.key.toLowerCase(); keysRef.current.delete(k); if (k === "e") btnRef.current.drive = false; }
-    window.addEventListener("keydown", onDown); window.addEventListener("keyup", onUp);
-    return () => { window.removeEventListener("keydown", onDown); window.removeEventListener("keyup", onUp); };
+    function clearKeys() { keysRef.current.clear(); btnRef.current.shoot = false; btnRef.current.drive = false; }
+    window.addEventListener("keydown", onDown); window.addEventListener("keyup", onUp); window.addEventListener("blur", clearKeys);
+    return () => { window.removeEventListener("keydown", onDown); window.removeEventListener("keyup", onUp); window.removeEventListener("blur", clearKeys); };
   }, [onExit]);
 
   const joinTeam = (team: FullCourtTeam) => {
@@ -399,11 +431,15 @@ export function WorldBasketballMultiplayer({
           </div>
         </div>
       ) : frame.finished ? (
-        <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center bg-black/45 p-4">
-          <div className="pointer-events-auto w-full max-w-sm rounded-xl border border-white/20 bg-[#0A0F1C]/95 p-4 text-white shadow-2xl">
-            <div className="flex items-center gap-2 font-mono text-sm font-black">
-              <Trophy className="h-4 w-4 text-amber-400" aria-hidden="true" /> {frame.blueScore >= frame.redScore ? "BLUE" : "RED"} WINS {frame.blueScore}–{frame.redScore}
-            </div>
+        <div className={cn("pointer-events-none absolute inset-0 z-40 flex items-center justify-center p-4", uiFx.scrimClass)}>
+          <div className={cn("pointer-events-auto w-full max-w-sm rounded-xl border border-white/20 p-4 text-white", uiFx.panelSurfaceClass)}>
+            <BasketballWinHero
+              title={(frame.blueScore >= frame.redScore ? "blue" : "red") === frame.localTeam ? "TEAM VICTORY!" : `${frame.blueScore >= frame.redScore ? "BLUE" : "RED"} TEAM WINS`}
+              subtitle={`Final ${frame.blueScore} – ${frame.redScore} · Online ${lobby.format.toUpperCase()}`}
+              accentHex={frame.blueScore >= frame.redScore ? "#38BDF8" : "#EF4444"}
+              isUserWin={(frame.blueScore >= frame.redScore ? "blue" : "red") === frame.localTeam}
+              uiFx={uiFx}
+            />
             <div className="mt-3 flex gap-2">
               {isHost ? <Button type="button" size="sm" onClick={() => pushLobby({ ...lobby, status: "lobby", seq: lobby.seq + 1 })} className="h-8 flex-1 gap-1 bg-sky-500 text-white hover:bg-sky-400"><RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Rematch</Button> : null}
               <Button type="button" size="sm" variant="outline" onClick={onExit} className="h-8 flex-1">Leave</Button>

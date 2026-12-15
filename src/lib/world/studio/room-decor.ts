@@ -41,7 +41,7 @@ export function buildRoomDecor(
   anisotropy: number,
   makeZoneProxy: ZoneProxyBuilder,
 ): RoomDecorResult {
-  const { officeW, centerX, centerZ, northZ, southZ, westX, wallH, fY, sX, sZ } = bounds;
+  const { centerX, centerZ, northZ, southZ, westX, fY, sX, sZ } = bounds;
   const { woodTrimMat, darkWoodMat, terracottaMat, brassMat, chromeMat } = mats;
   const serverLeds: ThreeRoomHandles["serverLeds"] = [];
   const interactables: THREE.Object3D[] = [];
@@ -214,38 +214,28 @@ export function buildRoomDecor(
     }
   }
 
-  // 3. Exposed Overhead Timber Ceiling Beams + 3 Balanced Hanging Pendant Lamps over North Row & Twin Pods
-  const beamGeo = new three.BoxGeometry(officeW + 0.08, 0.22, 0.24);
-  for (const bz of [sZ(224), sZ(365), sZ(488)] as const) {
-    const crossBeam = new three.Mesh(beamGeo, darkWoodMat);
-    crossBeam.position.set(centerX, fY + wallH + 0.42, bz);
-    if (bz === sZ(365)) parent.add(crossBeam);
-    else balancedDetailGroup.add(crossBeam);
-  }
-
+  // 3. Sightline-Clear Warm Floor Light Pools + Perimeter Wall Sconces (zero mid-room ceiling beams!)
   const pendantBulbMat = new three.MeshStandardMaterial({
     color: "#FFF7D6",
     emissive: "#FFD27D",
     emissiveIntensity: 0.9,
     roughness: 0.3,
   });
-  const rodGeo = new three.CylinderGeometry(0.026, 0.026, 0.56, 7);
-  const shadeGeo = turnedProfile(three, [
-    [0.47, -0.15], [0.48, -0.115], [0.425, -0.035], [0.27, 0.074],
-    [0.126, 0.119], [0.11, 0.19], [0, 0.19],
-  ]);
+  const sconceShadeGeo = turnedProfile(three, [
+    [0.17, -0.09], [0.18, -0.05], [0.14, 0.02], [0.08, 0.07], [0, 0.08],
+  ], 14);
   const shadeMat = new three.MeshStandardMaterial({
-    color: "#A54A32", roughness: 0.39, metalness: 0.21, side: three.DoubleSide,
+    color: "#A54A32", roughness: 0.38, metalness: 0.2, side: three.DoubleSide,
   });
-  const shadeTrimGeo = new three.TorusGeometry(0.47, 0.022, 7, 18);
-  const globeGeo = new three.SphereGeometry(0.18, 10, 8);
-  const pendants = [
+  const sconceBulbGeo = new three.SphereGeometry(0.078, 9, 7);
+  const sconceBracketGeo = new three.BoxGeometry(0.08, 0.08, 0.14);
+  const studioPoolCenters = [
     [sX(876), sZ(224)],
     [sX(699), sZ(365)],
     [sX(1053), sZ(365)],
   ] as const;
   const poolCoords = [
-    ...pendants,
+    ...studioPoolCenters,
     [to3dX(UNO_TABLE_POS.x), to3dZ(UNO_TABLE_POS.y)],
     [to3dX(TTT_TABLE_POS.x), to3dZ(TTT_TABLE_POS.y)],
   ] as const;
@@ -258,55 +248,40 @@ export function buildRoomDecor(
     poolCoords.length,
   );
   const stamp = new three.Matrix4().makeRotationX(-Math.PI / 2);
-  balancedDetailGroup.add(pendantPools);
+  parent.add(pendantPools);
   for (const [index, [px, pz]] of poolCoords.entries()) {
     pendantPools.setMatrixAt(index, stamp.setPosition(px, fY + 0.023, pz));
   }
   pendantPools.instanceMatrix.needsUpdate = true;
   pendantPools.frustumCulled = false;
-  for (const [px, pz] of pendants) {
-    const rod = new three.Mesh(rodGeo, darkWoodMat);
-    rod.position.set(px, fY + wallH + 0.14, pz);
-    parent.add(rod);
-    const shade = new three.Mesh(shadeGeo, shadeMat);
-    shade.position.set(px, 3.68, pz);
-    parent.add(shade);
-    const trim = new three.Mesh(shadeTrimGeo, brassMat);
-    trim.rotation.x = Math.PI / 2;
-    trim.position.set(px, 3.53, pz);
-    parent.add(trim);
-    const globe = new three.Mesh(globeGeo, pendantBulbMat);
-    globe.position.set(px, 3.5, pz);
-    parent.add(globe);
+
+  // Wall-mounted terracotta & brass sconces on North & West walls (100% open diorama sightline!)
+  const wallSconces: ReadonlyArray<readonly [number, number, number, number]> = [
+    [sX(612), northZ + 0.12, 0, 0.05],
+    [sX(792), northZ + 0.12, 0, 0.05],
+    [sX(962), northZ + 0.12, 0, 0.05],
+    [sX(1148), northZ + 0.12, 0, 0.05],
+    [westX + 0.14, sZ(162), Math.PI * 0.5, 0],
+    [westX + 0.14, sZ(312), Math.PI * 0.5, 0],
+  ];
+  for (const [sx, sz, rotY, zOut] of wallSconces) {
+    const xOut = rotY > 0 ? 0.05 : 0;
+    const bracket = new three.Mesh(sconceBracketGeo, brassMat);
+    bracket.position.set(sx, fY + 2.66, sz);
+    bracket.rotation.y = rotY;
+    const shade = new three.Mesh(sconceShadeGeo, shadeMat);
+    shade.position.set(sx + xOut, fY + 2.58, sz + zOut);
+    const globe = new three.Mesh(sconceBulbGeo, pendantBulbMat);
+    globe.position.set(sx + xOut, fY + 2.48, sz + zOut);
+    balancedDetailGroup.add(bracket, shade, globe);
   }
   const studioLight = new three.PointLight("#FFE1A8", 1.35, 32, 1.15);
   studioLight.position.set(centerX, 3.55, centerZ);
   parent.add(studioLight);
 
-  // Tropical-Modern Walnut & Brass Studio Ceiling Fan centered above the Main Cross-Aisle
+  // Kept as an unobstructed pivot handle for ThreeRoomHandles compatibility (zero mid-room ceiling clutter)
   const ceilingFanPivot = new three.Group();
-  ceilingFanPivot.position.set(sX(876), fY + wallH + 0.02, sZ(300));
-  const fanRod = new three.Mesh(new three.CylinderGeometry(0.04, 0.04, 0.42, 8), brassMat);
-  fanRod.position.y = 0.22;
-  ceilingFanPivot.add(fanRod);
-  const fanHub = new three.Mesh(new three.CylinderGeometry(0.24, 0.22, 0.14, 14), brassMat);
-  ceilingFanPivot.add(fanHub);
-  const fanCap = new three.Mesh(new three.SphereGeometry(0.15, 10, 7), pendantBulbMat);
-  fanCap.scale.set(1, 0.55, 1);
-  fanCap.position.y = -0.09;
-  ceilingFanPivot.add(fanCap);
-  const fanBladeGeo = new three.BoxGeometry(1.18, 0.032, 0.24);
-  for (let b = 0; b < 4; b += 1) {
-    const ba = (Math.PI * 2 * b) / 4;
-    const holder = new three.Group();
-    holder.rotation.y = ba;
-    const blade = new three.Mesh(fanBladeGeo, darkWoodMat);
-    blade.position.set(0.76, 0, 0);
-    blade.rotation.x = 0.14;
-    holder.add(blade);
-    ceilingFanPivot.add(holder);
-  }
-  balancedDetailGroup.add(ceilingFanPivot);
+  parent.add(ceilingFanPivot);
 
   // 4. Wall Corkboard (Pillar 2, x = 702)
   const corkZone = WORLD_ZONES[0]!;

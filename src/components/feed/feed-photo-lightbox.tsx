@@ -37,6 +37,7 @@ export function FeedPhotoLightbox({
     {},
   );
   const signedFullRef = useRef<Record<string, string>>({});
+  const retriedErrorIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!state) return;
@@ -182,17 +183,24 @@ export function FeedPhotoLightbox({
                 alt={`Photo ${state.index + 1} by ${state.authorName}`}
                 decoding="async"
                 onError={() => {
-                  const failedFull = signedFullRef.current[activeMedia.id];
-                  if (failedFull && activeSrc === failedFull) {
-                    const nextRef = { ...signedFullRef.current };
-                    delete nextRef[activeMedia.id];
-                    signedFullRef.current = nextRef;
-                    setSignedFullById((prev) => {
-                      const next = { ...prev };
-                      delete next[activeMedia.id];
-                      return next;
-                    });
-                  }
+                  const mediaId = activeMedia.id;
+                  if (retriedErrorIdsRef.current.has(mediaId)) return;
+                  retriedErrorIdsRef.current.add(mediaId);
+                  void fetchSignedFullUrls([mediaId], { source: "feed" })
+                    .then((resolved) => {
+                      const fresh = resolved[mediaId];
+                      if (fresh && fresh !== activeSrc) {
+                        signedFullRef.current = {
+                          ...signedFullRef.current,
+                          [mediaId]: fresh,
+                        };
+                        setSignedFullById((prev) => ({
+                          ...prev,
+                          [mediaId]: fresh,
+                        }));
+                      }
+                    })
+                    .catch(() => undefined);
                 }}
                 className="max-h-[82dvh] w-auto max-w-full object-contain sm:max-h-[66dvh] sm:rounded-lg"
               />

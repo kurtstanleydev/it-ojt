@@ -327,29 +327,30 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
 });
 
 interface WorldFloatingBottomHudProps {
-  chatDraft: string;
   chatInputRef: React.RefObject<HTMLInputElement | null>;
   isSitting: boolean;
-  onChatChange: (value: string) => void;
-  onChatSubmit: (event: FormEvent) => void;
+  onSendChat: (text: string) => void;
   onEmote: (emote: WorldEmoteId) => void;
   onToggleSit: () => void;
 }
 
 export const WorldFloatingBottomHud = memo(function WorldFloatingBottomHud({
-  chatDraft,
   chatInputRef,
   isSitting,
-  onChatChange,
-  onChatSubmit,
+  onSendChat,
   onEmote,
   onToggleSit,
 }: WorldFloatingBottomHudProps) {
+  const [chatDraft, setChatDraft] = useState("");
   const [emotesOpen, setEmotesOpen] = useState(false);
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
 
   function handleSubmit(event: FormEvent) {
-    onChatSubmit(event);
+    event.preventDefault();
+    const cleaned = chatDraft.trim();
+    if (!cleaned) return;
+    onSendChat(cleaned);
+    setChatDraft("");
     setMobileChatOpen(false);
   }
 
@@ -387,7 +388,7 @@ export const WorldFloatingBottomHud = memo(function WorldFloatingBottomHud({
             type="text"
             maxLength={120}
             value={chatDraft}
-            onChange={(e) => onChatChange(e.target.value)}
+            onChange={(e) => setChatDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Escape") setMobileChatOpen(false);
             }}
@@ -422,7 +423,7 @@ export const WorldFloatingBottomHud = memo(function WorldFloatingBottomHud({
             type="text"
             maxLength={120}
             value={chatDraft}
-            onChange={(e) => onChatChange(e.target.value)}
+            onChange={(e) => setChatDraft(e.target.value)}
             placeholder="Say something…"
             className="h-7 w-48 bg-transparent px-2.5 text-xs text-foreground placeholder:text-muted-foreground/75 focus:w-64 focus:outline-none lg:w-56"
           />

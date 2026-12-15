@@ -15,8 +15,13 @@ import {
 import { FeedPostCard } from "@/components/feed/feed-post-card";
 import { FeedSidebar } from "@/components/feed/feed-sidebar";
 import {
+  applyPostCreatedDelta,
+  applyPostDeletedDelta,
+  applyPostUpdatedDelta,
   computeDerivedFeedSidebar,
+  createEmptySidebarDeltas,
   sortFeedPosts,
+  type FeedSidebarMutationDeltas,
 } from "@/components/feed/feed-utils";
 import { Button } from "@/components/ui/button";
 import { removeCommentAndReplies } from "@/lib/feed/comment-threads";
@@ -62,6 +67,9 @@ export function TeamFeedClient({
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [lightboxState, setLightboxState] =
     useState<FeedLightboxState | null>(null);
+  const [sidebarDeltas, setSidebarDeltas] = useState<FeedSidebarMutationDeltas>(
+    createEmptySidebarDeltas,
+  );
   const [nowMs, setNowMs] = useState<number>(() => Date.parse(serverNowIso));
 
   useEffect(() => {
@@ -109,8 +117,14 @@ export function TeamFeedClient({
   }, [posts, activeFilter, selectedAuthorId, searchQuery, currentUserId]);
 
   const derivedSidebar = useMemo(
-    () => computeDerivedFeedSidebar(posts, initialPosts, initialSidebar),
-    [posts, initialPosts, initialSidebar],
+    () =>
+      computeDerivedFeedSidebar(
+        posts,
+        initialPosts,
+        initialSidebar,
+        sidebarDeltas,
+      ),
+    [posts, initialPosts, initialSidebar, sidebarDeltas],
   );
 
   const selectedAuthorName = selectedAuthorId
@@ -145,18 +159,31 @@ export function TeamFeedClient({
 
   function handlePostCreated(post: FeedPostItem) {
     setNowMs(Date.now());
-    setPosts((prev) => sortFeedPosts([post, ...prev]));
+    const withAvatar: FeedPostItem =
+      post.authorAvatarUrl !== undefined
+        ? post
+        : { ...post, authorAvatarUrl: currentUserAvatarUrl ?? null };
+    setPosts((prev) => sortFeedPosts([withAvatar, ...prev]));
+    setSidebarDeltas((prev) => applyPostCreatedDelta(prev, withAvatar));
   }
 
   function handlePostUpdated(updated: FeedPostItem) {
     setNowMs(Date.now());
+    const previous = posts.find((p) => p.id === updated.id);
     setPosts((prev) =>
       sortFeedPosts(prev.map((p) => (p.id === updated.id ? updated : p))),
     );
+    if (previous) {
+      setSidebarDeltas((prev) => applyPostUpdatedDelta(prev, previous, updated));
+    }
   }
 
   function handlePostDeleted(postId: string) {
+    const target = posts.find((p) => p.id === postId);
     setPosts((prev) => prev.filter((p) => p.id !== postId));
+    if (target) {
+      setSidebarDeltas((prev) => applyPostDeletedDelta(prev, target));
+    }
   }
 
   function handleReactionsUpdated(
@@ -312,10 +339,12 @@ export function TeamFeedClient({
             onSearchQueryChange={setSearchQuery}
             mobileSearchOpen={mobileSearchOpen}
             onToggleMobileSearch={() => {
-              setMobileSearchOpen((prev) => {
-                if (prev) setSearchQuery("");
-                return !prev;
-              });
+              if (mobileSearchOpen) {
+                setSearchQuery("");
+                setMobileSearchOpen(false);
+              } else {
+                setMobileSearchOpen(true);
+              }
             }}
             hasActiveFilter={hasActiveFilter}
             onReset={() => {

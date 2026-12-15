@@ -7,30 +7,31 @@ const STALE_RESUME_MS = 45 * 60 * 1000;
 
 export function ServiceWorkerRegister() {
   const router = useRouter();
-  const lastActiveMsRef = useRef(0);
+  const hiddenAtMsRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") {
       return;
     }
 
-    lastActiveMsRef.current = Date.now();
-
     const handlePageShow = (event: PageTransitionEvent) => {
       if (event.persisted) {
-        lastActiveMsRef.current = Date.now();
+        hiddenAtMsRef.current = null;
         router.refresh();
       }
     };
 
     const handleVisibility = () => {
-      if (document.visibilityState !== "visible") return;
-      const now = Date.now();
-      if (now - lastActiveMsRef.current >= STALE_RESUME_MS) {
-        lastActiveMsRef.current = now;
-        router.refresh();
-      } else {
-        lastActiveMsRef.current = now;
+      if (document.visibilityState === "hidden") {
+        hiddenAtMsRef.current = Date.now();
+        return;
+      }
+      if (document.visibilityState === "visible" && hiddenAtMsRef.current !== null) {
+        const awayMs = Date.now() - hiddenAtMsRef.current;
+        hiddenAtMsRef.current = null;
+        if (awayMs >= STALE_RESUME_MS) {
+          router.refresh();
+        }
       }
     };
 

@@ -195,28 +195,110 @@ export function sortFeedPosts(items: FeedPostItem[]): FeedPostItem[] {
   });
 }
 
+export interface FeedSidebarMutationDeltas {
+  postDelta: number;
+  privateDelta: number;
+  photoDelta: number;
+  userDeltas: ReadonlyMap<string, number>;
+  removedMediaIds: ReadonlySet<string>;
+}
+
+export function createEmptySidebarDeltas(): FeedSidebarMutationDeltas {
+  return {
+    postDelta: 0,
+    privateDelta: 0,
+    photoDelta: 0,
+    userDeltas: new Map(),
+    removedMediaIds: new Set(),
+  };
+}
+
+export function applyPostCreatedDelta(
+  prev: FeedSidebarMutationDeltas,
+  post: FeedPostItem,
+): FeedSidebarMutationDeltas {
+  const nextUsers = new Map(prev.userDeltas);
+  nextUsers.set(post.user_id, (nextUsers.get(post.user_id) ?? 0) + 1);
+  return {
+    ...prev,
+    postDelta: prev.postDelta + 1,
+    privateDelta: prev.privateDelta + (post.visibility !== "team" ? 1 : 0),
+    photoDelta: prev.photoDelta + post.media.length,
+    userDeltas: nextUsers,
+  };
+}
+
+export function applyPostUpdatedDelta(
+  prev: FeedSidebarMutationDeltas,
+  previous: FeedPostItem,
+  updated: FeedPostItem,
+): FeedSidebarMutationDeltas {
+  const prevPrivate = previous.visibility !== "team" ? 1 : 0;
+  const nextPrivate = updated.visibility !== "team" ? 1 : 0;
+  const nextMediaIds = new Set(updated.media.map((m) => m.id));
+  const nextRemoved = new Set(prev.removedMediaIds);
+  for (const m of previous.media) {
+    if (!nextMediaIds.has(m.id)) nextRemoved.add(m.id);
+  }
+  return {
+    ...prev,
+    privateDelta: prev.privateDelta + (nextPrivate - prevPrivate),
+    photoDelta: prev.photoDelta + (updated.media.length - previous.media.length),
+    removedMediaIds: nextRemoved,
+  };
+}
+
+export function applyPostDeletedDelta(
+  prev: FeedSidebarMutationDeltas,
+  target: FeedPostItem,
+): FeedSidebarMutationDeltas {
+  const nextUsers = new Map(prev.userDeltas);
+  nextUsers.set(target.user_id, (nextUsers.get(target.user_id) ?? 0) - 1);
+  const nextRemoved = new Set(prev.removedMediaIds);
+  for (const m of target.media) nextRemoved.add(m.id);
+  return {
+    ...prev,
+    postDelta: prev.postDelta - 1,
+    privateDelta: prev.privateDelta - (target.visibility !== "team" ? 1 : 0),
+    photoDelta: prev.photoDelta - target.media.length,
+    userDeltas: nextUsers,
+    removedMediaIds: nextRemoved,
+  };
+}
+
 export function computeDerivedFeedSidebar(
   posts: FeedPostItem[],
   initialPosts: FeedPostItem[],
   initialSidebar: FeedSidebarData | undefined,
+  deltas?: FeedSidebarMutationDeltas,
 ): FeedSidebarData {
-  const postCountDelta = posts.length - initialPosts.length;
+  const postCountDelta = deltas ? deltas.postDelta : posts.length - initialPosts.length;
   const loadedPrivate = posts.filter((p) => p.visibility !== "team").length;
   const initialLoadedPrivate = initialPosts.filter(
     (p) => p.visibility !== "team",
   ).length;
+  const privateDelta = deltas
+    ? deltas.privateDelta
+    : loadedPrivate - initialLoadedPrivate;
   const loadedPhotos = posts.reduce((sum, p) => sum + p.media.length, 0);
   const initialLoadedPhotos = initialPosts.reduce(
     (sum, p) => sum + p.media.length,
     0,
   );
+  const photoDelta = deltas ? deltas.photoDelta : loadedPhotos - initialLoadedPhotos;
 
   const deltaByUser = new Map<string, number>();
-  for (const p of initialPosts) {
-    deltaByUser.set(p.user_id, (deltaByUser.get(p.user_id) ?? 0) - 1);
-  }
-  for (const p of posts) {
-    deltaByUser.set(p.user_id, (deltaByUser.get(p.user_id) ?? 0) + 1);
+  if (deltas) {
+    for (const [uid, d] of deltas.userDeltas.entries()) {
+      deltaByUser.set(uid, d);
+    }
+  } else {
+    for (const p of initialPosts) {
+      deltaByUser.set(p.user_id, (deltaByUser.get(p.user_id) ?? 0) - 1);
+    }
+    for (const p of posts) {
+      deltaByUser.set(p.user_id, (deltaByUser.get(p.user_id) ?? 0) + 1);
+    }
   }
 
   const contributors = (initialSidebar?.contributors ?? [])
@@ -246,8 +328,9 @@ export function computeDerivedFeedSidebar(
     }
   }
   const seen = new Set(livePhotos.map((p) => p.mediaId));
+  const removedMedia = deltas?.removedMediaIds;
   for (const old of initialSidebar?.recentPhotos ?? []) {
-    if (!seen.has(old.mediaId)) {
+    if (!seen.has(old.mediaId) && !removedMedia?.has(old.mediaId)) {
       livePhotos.push(old);
     }
   }
@@ -259,13 +342,11 @@ export function computeDerivedFeedSidebar(
     ),
     privatePosts: Math.max(
       loadedPrivate,
-      (initialSidebar?.privatePosts ?? initialLoadedPrivate) +
-        (loadedPrivate - initialLoadedPrivate),
+      (initialSidebar?.privatePosts ?? initialLoadedPrivate) + privateDelta,
     ),
     totalPhotos: Math.max(
       loadedPhotos,
-      (initialSidebar?.totalPhotos ?? initialLoadedPhotos) +
-        (loadedPhotos - initialLoadedPhotos),
+      (initialSidebar?.totalPhotos ?? initialLoadedPhotos) + photoDelta,
     ),
     contributors,
     recentPhotos: livePhotos.slice(0, 9),

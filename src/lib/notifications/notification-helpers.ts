@@ -147,7 +147,7 @@ export function buildWorkspaceNotifications(
     const existing = rejectedByDay.get(photo.log_date);
     if (existing) {
       existing.count += 1;
-      if (ts > existing.latestAt) existing.latestAt = ts;
+      if (Date.parse(ts) > Date.parse(existing.latestAt)) existing.latestAt = ts;
       if (!existing.note && photo.review_note.trim()) {
         existing.note = photo.review_note.trim();
       }
@@ -184,7 +184,7 @@ export function buildWorkspaceNotifications(
     const existing = approvedByDay.get(photo.log_date);
     if (existing) {
       existing.count += 1;
-      if (photo.reviewed_at > existing.latestAt) {
+      if (Date.parse(photo.reviewed_at) > Date.parse(existing.latestAt)) {
         existing.latestAt = photo.reviewed_at;
         existing.reviewerName = photo.reviewerName;
       }
@@ -252,7 +252,7 @@ export function buildWorkspaceNotifications(
       if (!existing.names.includes(rx.authorName)) {
         existing.names.push(rx.authorName);
       }
-      if (rx.created_at > existing.latestAt) {
+      if (Date.parse(rx.created_at) > Date.parse(existing.latestAt)) {
         existing.latestAt = rx.created_at;
         existing.latestReaction = rx.reaction;
       }
@@ -298,8 +298,12 @@ export function buildWorkspaceNotifications(
     });
   }
 
-  actionableItems.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  activityItems.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  actionableItems.sort(
+    (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+  );
+  activityItems.sort(
+    (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+  );
 
   const items = [...actionableItems, ...activityItems].slice(
     0,

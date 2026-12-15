@@ -219,8 +219,9 @@ export function WorkspaceNav({
       <main
         className={cn(
           "min-w-0 flex-1 bg-canvas pb-[calc(6.75rem+env(safe-area-inset-bottom))] print:block print:h-auto print:overflow-visible print:bg-white print:p-0 md:h-full md:overflow-y-auto md:pb-0 md:pt-0",
-          isActive("/world") &&
-            "[@media(max-height:540px)_and_(orientation:landscape)]:pb-0",
+          isActive("/world")
+            ? "[@media(max-height:540px)_and_(orientation:landscape)]:pb-0"
+            : "[@media(max-height:540px)_and_(orientation:landscape)]:pb-[calc(5.25rem+env(safe-area-inset-bottom))]",
         )}
       >
         <div

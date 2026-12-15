@@ -2,6 +2,7 @@
 
 import { ArrowUpRight, Compass, Flag, MapPin, X } from "lucide-react";
 import Link from "next/link";
+import { useMemo } from "react";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { buildMemberProfileHref } from "@/lib/profile/profile-links";
 import { EXPEDITION_MILESTONES } from "@/lib/world/layout";
@@ -9,6 +10,8 @@ import type {
   WorldMemberSnapshot,
   WorldWorkspaceStats,
 } from "@/lib/world/types";
+
+const REVERSED_EXPEDITION_MILESTONES = [...EXPEDITION_MILESTONES].reverse();
 
 interface WorldExpeditionPanelProps {
   members: readonly WorldMemberSnapshot[];
@@ -29,9 +32,11 @@ export function WorldExpeditionPanel({
     stats.totalRequiredHours > 0
       ? Math.min(100, (stats.totalTeamHours / stats.totalRequiredHours) * 100)
       : 0;
-  const ranked = [...members].sort(
-    (a, b) => b.percentComplete - a.percentComplete,
+  const ranked = useMemo(
+    () => [...members].sort((a, b) => b.percentComplete - a.percentComplete),
+    [members],
   );
+  const maxPercent = ranked[0]?.percentComplete ?? 0;
 
   return (
     <div
@@ -109,9 +114,7 @@ export function WorldExpeditionPanel({
                   const t = ms.percent / 100;
                   const cx = 24 + t * 552;
                   const cy = 56 - Math.sin(t * Math.PI * 1.5) * 18 - t * 24;
-                  const reached = ranked.some(
-                    (m) => m.percentComplete >= ms.percent,
-                  );
+                  const reached = maxPercent >= ms.percent;
                   return (
                     <g key={ms.name}>
                       <circle
@@ -176,9 +179,7 @@ export function WorldExpeditionPanel({
           <div className="divide-y divide-border rounded-xl border border-border bg-canvas">
             {ranked.map((member) => {
               const currentZone =
-                [...EXPEDITION_MILESTONES]
-                  .reverse()
-                  .find((ms) => member.percentComplete >= ms.percent) ??
+                REVERSED_EXPEDITION_MILESTONES.find((ms) => member.percentComplete >= ms.percent) ??
                 EXPEDITION_MILESTONES[0]!;
               return (
                 <div

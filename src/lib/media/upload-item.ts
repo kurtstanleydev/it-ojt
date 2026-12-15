@@ -40,7 +40,8 @@ export async function executePhotoItemUpload(params: {
   onPatch(item.id, { status: "compressing", errorMessage: null });
 
   try {
-    const compressed = await compressPhotoToWebp(item.file);
+    const compressed =
+      item.precompressedVariants ?? (await compressPhotoToWebp(item.file));
     if (!isMounted() || signal.aborted) {
       return false;
     }

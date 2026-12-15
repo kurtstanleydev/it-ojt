@@ -150,6 +150,10 @@ export function buildTerrainHangouts(
     dummy.updateMatrix();
     ripples.setMatrixAt(i, dummy.matrix);
   }
+  streams.instanceMatrix.needsUpdate = true;
+  streams.computeBoundingSphere();
+  ripples.instanceMatrix.needsUpdate = true;
+  ripples.frustumCulled = false;
   pondGroup.add(streams, ripples);
 
   const padMat = new three.MeshLambertMaterial({ color: "#22C55E" });
@@ -214,6 +218,7 @@ export function buildTerrainHangouts(
     new three.MeshBasicMaterial({ color: "#E0F7FF" }),
     8,
   );
+  dropInst.frustumCulled = false;
   pondGroup.add(dropInst);
   parent.add(pondGroup);
   optimizeStaticSubtree(three, pondGroup, {
