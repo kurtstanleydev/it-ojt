@@ -25,6 +25,7 @@ import {
 } from "@/lib/world/outdoors/vehicle-traffic";
 import type { SkyPalette } from "@/lib/world/sky";
 import { createHitProxyKit } from "@/lib/world/three-utils";
+import type { JeepObstaclePose } from "@/lib/world/vehicles/vehicle-hitboxes";
 import type { WorldGraphicsQuality, WorldZoneId } from "@/lib/world/types";
 
 export interface TownDistrictsHandles {
@@ -44,6 +45,7 @@ export interface TownDistrictsHandles {
   reactToPlayerHorn: (playerX3d: number, playerZ3d: number) => void;
   getRideableBikes: () => readonly RideableBikeEntry[];
   getRoamingMotoObstacles: () => readonly RoamingMotoColliderSnapshot[];
+  getExtraJeepObstacles: () => readonly JeepObstaclePose[];
   claimMotorcycle: (bikeId: string) => RideableBikeEntry | null;
   parkMotorcycle: (bikeId: string, wx: number, wy: number, yaw: number) => void;
   getJeepneyState: () => JeepneyLiveState;
@@ -156,6 +158,7 @@ export function buildTownDistricts(
     reactToPlayerHorn: traffic.reactToPlayerHorn,
     getRideableBikes: traffic.getRideableBikes,
     getRoamingMotoObstacles: traffic.getRoamingMotoObstacles,
+    getExtraJeepObstacles: traffic.getExtraJeepObstacles,
     claimMotorcycle: traffic.claimMotorcycle,
     parkMotorcycle: traffic.parkMotorcycle,
     getJeepneyState: traffic.getJeepneyState,

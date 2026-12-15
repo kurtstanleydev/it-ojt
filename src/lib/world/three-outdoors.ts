@@ -30,6 +30,7 @@ import { buildWeatherSystem } from "@/lib/world/outdoors/weather-system";
 import type { SkyPalette } from "@/lib/world/sky";
 import { createBarkTexture } from "@/lib/world/three-textures";
 import { createHitProxyKit } from "@/lib/world/three-utils";
+import type { JeepObstaclePose } from "@/lib/world/vehicles/vehicle-hitboxes";
 import type { WorldGraphicsQuality, WorldZoneId } from "@/lib/world/types";
 
 export interface ThreeOutdoorsHandles {
@@ -49,6 +50,7 @@ export interface ThreeOutdoorsHandles {
   launchKurokoShot: (shot: BasketballShotLaunch) => void;
   getRideableBikes: () => readonly RideableBikeEntry[];
   getRoamingMotoObstacles: () => readonly RoamingMotoColliderSnapshot[];
+  getExtraJeepObstacles: () => readonly JeepObstaclePose[];
   claimMotorcycle: (bikeId: string) => RideableBikeEntry | null;
   parkMotorcycle: (bikeId: string, wx: number, wy: number, yaw: number) => void;
   getJeepneyState: () => JeepneyLiveState;
@@ -228,6 +230,7 @@ export function buildThreeIslandOutdoors(
     launchKurokoShot: districts.launchKurokoShot,
     getRideableBikes: districts.getRideableBikes,
     getRoamingMotoObstacles: districts.getRoamingMotoObstacles,
+    getExtraJeepObstacles: districts.getExtraJeepObstacles,
     claimMotorcycle: districts.claimMotorcycle,
     parkMotorcycle: districts.parkMotorcycle,
     getJeepneyState: districts.getJeepneyState,

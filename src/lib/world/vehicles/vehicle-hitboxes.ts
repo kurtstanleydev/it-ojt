@@ -2,13 +2,32 @@ import type { SpatialHitboxGrid } from "@/lib/world/hitboxes";
 import { OUTDOOR_WORLD_BOUNDS } from "@/lib/world/layout";
 
 // Calibrated 1:1 with 3D models at SCALE_3D = 0.025 (1m = 40px):
-// Motorcycles (~1.90m long x 0.65m wide) & BAYAN Jeepney (~4.35m long x 1.65m wide).
+// Motorcycles (~1.90m long x 0.65m wide), PH TODA Tricycles (left bike + right sidecar at lx = -0.82m),
+// BAYAN / roaming Jeepneys (~4.35m long x 1.65m wide), and moving Town NPCs.
 export const MOTO_CAPSULE_HALF_LEN = 25;
 export const MOTO_CAPSULE_RADIUS = 13;
+export const TRICYCLE_SIDECAR_OFFSET_X = -33; // -0.82m on driver's right side (-X in local rig)
+export const TRICYCLE_SIDECAR_HALF_LEN = 26;
+export const TRICYCLE_SIDECAR_RADIUS = 18;
 export const JEEP_CAPSULE_HALF_LEN = 54;
 export const JEEP_CAPSULE_RADIUS = 33;
+export const NPC_COLLISION_RADIUS = 13;
 
-const MOTO_STATIC_PROBES: readonly number[] = [-23, 23];
+interface LocalProbe {
+  readonly lx: number;
+  readonly lz: number;
+  readonly radius: number;
+}
+const MOTO_STATIC_PROBES: readonly LocalProbe[] = [
+  { lx: 0, lz: -23, radius: MOTO_CAPSULE_RADIUS },
+  { lx: 0, lz: 23, radius: MOTO_CAPSULE_RADIUS },
+];
+const TRICYCLE_STATIC_PROBES: readonly LocalProbe[] = [
+  { lx: 0, lz: -23, radius: MOTO_CAPSULE_RADIUS },
+  { lx: 0, lz: 23, radius: MOTO_CAPSULE_RADIUS },
+  { lx: TRICYCLE_SIDECAR_OFFSET_X, lz: -22, radius: 17 },
+  { lx: TRICYCLE_SIDECAR_OFFSET_X, lz: 24, radius: 17 },
+];
 
 export interface VehicleObstaclePose {
   readonly id: string;
@@ -17,6 +36,8 @@ export interface VehicleObstaclePose {
   readonly yaw: number;
   readonly claimed?: boolean;
   readonly isKamote?: boolean;
+  readonly model?: string;
+  readonly isTricycle?: boolean;
 }
 
 export interface JeepObstaclePose {
@@ -24,6 +45,60 @@ export interface JeepObstaclePose {
   readonly wy: number;
   readonly yaw: number;
   readonly carryingPlayer?: boolean;
+}
+
+export interface NpcObstaclePose {
+  readonly wx: number;
+  readonly wy: number;
+}
+
+const EMPTY_JEEPS: readonly JeepObstaclePose[] = [];
+const EMPTY_NPCS: readonly NpcObstaclePose[] = [];
+
+function pushCircleOutOfPoint(
+  pos: { x: number; y: number },
+  r: number,
+  ox: number,
+  oy: number,
+  oRadius: number,
+): boolean {
+  const dx = pos.x - ox;
+  const dy = pos.y - oy;
+  const minDist = r + oRadius;
+  const dSq = dx * dx + dy * dy;
+  if (dSq >= minDist * minDist) return false;
+  if (dSq < 1e-6) {
+    pos.x = ox + minDist;
+    return true;
+  }
+  const d = Math.sqrt(dSq);
+  const push = minDist - d;
+  pos.x += (dx / d) * push;
+  pos.y += (dy / d) * push;
+  return true;
+}
+
+function pushCircleOutOfBikeOrTrike(
+  pos: { x: number; y: number },
+  r: number,
+  v: VehicleObstaclePose,
+): boolean {
+  let hit = pushCircleOutOfVehicleCapsule(
+    pos, r, v.wx, v.wy, v.yaw, MOTO_CAPSULE_HALF_LEN, MOTO_CAPSULE_RADIUS,
+  );
+  if (v.isTricycle || v.model === "tricycle") {
+    // Local +X = driver left, -X = driver right -> world right-sidecar offset: (lx*cos, -lx*sin)
+    const scWx = v.wx + TRICYCLE_SIDECAR_OFFSET_X * Math.cos(v.yaw);
+    const scWy = v.wy - TRICYCLE_SIDECAR_OFFSET_X * Math.sin(v.yaw);
+    if (
+      pushCircleOutOfVehicleCapsule(
+        pos, r, scWx, scWy, v.yaw, TRICYCLE_SIDECAR_HALF_LEN, TRICYCLE_SIDECAR_RADIUS,
+      )
+    ) {
+      hit = true;
+    }
+  }
+  return hit;
 }
 
 /**
@@ -71,8 +146,9 @@ export function pushCircleOutOfVehicleCapsule(
 }
 
 /**
- * Resolves solid collisions between a walking avatar and ALL live motorcycles
- * (unclaimed parked bikes + roaming AI bikes) plus the roaming BAYAN Jeepney.
+ * Resolves solid collisions between a walking/standing avatar and ALL live vehicles
+ * (unclaimed parked bikes/tricycles, roaming AI bikes/tricycles, BAYAN + extra roaming Jeepneys)
+ * plus moving Town NPCs.
  */
 export function resolveWalkingVehicleCollisions(
   x: number,
@@ -81,6 +157,8 @@ export function resolveWalkingVehicleCollisions(
   parkedBikes: readonly VehicleObstaclePose[],
   roamingMotos: readonly VehicleObstaclePose[],
   jeep: JeepObstaclePose,
+  extraJeeps: readonly JeepObstaclePose[] = EMPTY_JEEPS,
+  npcs: readonly NpcObstaclePose[] = EMPTY_NPCS,
 ): { x: number; y: number; bumped: boolean } {
   const pos = { x, y };
   let bumped = false;
@@ -88,51 +166,38 @@ export function resolveWalkingVehicleCollisions(
   for (let i = 0; i < parkedBikes.length; i += 1) {
     const b = parkedBikes[i]!;
     if (b.claimed) continue;
-    if (
-      pushCircleOutOfVehicleCapsule(
-        pos,
-        avatarRadius,
-        b.wx,
-        b.wy,
-        b.yaw,
-        MOTO_CAPSULE_HALF_LEN,
-        MOTO_CAPSULE_RADIUS,
-      )
-    ) {
-      bumped = true;
-    }
+    if (pushCircleOutOfBikeOrTrike(pos, avatarRadius, b)) bumped = true;
   }
 
   for (let i = 0; i < roamingMotos.length; i += 1) {
-    const m = roamingMotos[i]!;
-    if (
-      pushCircleOutOfVehicleCapsule(
-        pos,
-        avatarRadius,
-        m.wx,
-        m.wy,
-        m.yaw,
-        MOTO_CAPSULE_HALF_LEN,
-        MOTO_CAPSULE_RADIUS,
-      )
-    ) {
-      bumped = true;
-    }
+    if (pushCircleOutOfBikeOrTrike(pos, avatarRadius, roamingMotos[i]!)) bumped = true;
   }
 
   if (
     !jeep.carryingPlayer &&
     pushCircleOutOfVehicleCapsule(
-      pos,
-      avatarRadius,
-      jeep.wx,
-      jeep.wy,
-      jeep.yaw,
-      JEEP_CAPSULE_HALF_LEN,
-      JEEP_CAPSULE_RADIUS,
+      pos, avatarRadius, jeep.wx, jeep.wy, jeep.yaw, JEEP_CAPSULE_HALF_LEN, JEEP_CAPSULE_RADIUS,
     )
   ) {
     bumped = true;
+  }
+
+  for (let i = 0; i < extraJeeps.length; i += 1) {
+    const ej = extraJeeps[i]!;
+    if (
+      pushCircleOutOfVehicleCapsule(
+        pos, avatarRadius, ej.wx, ej.wy, ej.yaw, JEEP_CAPSULE_HALF_LEN, JEEP_CAPSULE_RADIUS,
+      )
+    ) {
+      bumped = true;
+    }
+  }
+
+  for (let i = 0; i < npcs.length; i += 1) {
+    const n = npcs[i]!;
+    if (pushCircleOutOfPoint(pos, avatarRadius, n.wx, n.wy, NPC_COLLISION_RADIUS)) {
+      bumped = true;
+    }
   }
 
   pos.x = Math.max(OUTDOOR_WORLD_BOUNDS.minX, Math.min(OUTDOOR_WORLD_BOUNDS.maxX, pos.x));
@@ -141,8 +206,8 @@ export function resolveWalkingVehicleCollisions(
 }
 
 /**
- * Resolves full oriented motorcycle hitbox movement against static world geometry,
- * unclaimed parked bikes, roaming AI bikes, and the Bayan Jeepney (front tire & tail never clip walls!).
+ * Resolves full oriented motorcycle/tricycle hitbox movement against static world geometry,
+ * unclaimed parked bikes/tricycles, roaming AI bikes/tricycles, BAYAN + extra Jeepneys & NPCs.
  */
 export function resolveRidingMotorcycleCollisions(
   x: number,
@@ -155,9 +220,13 @@ export function resolveRidingMotorcycleCollisions(
   parkedBikes: readonly VehicleObstaclePose[],
   roamingMotos: readonly VehicleObstaclePose[],
   jeep: JeepObstaclePose,
+  extraJeeps: readonly JeepObstaclePose[] = EMPTY_JEEPS,
+  npcs: readonly NpcObstaclePose[] = EMPTY_NPCS,
+  isActiveTricycle = false,
 ): { x: number; y: number; hitWorld: boolean; hitVehicle: boolean; hitKamote: boolean } {
   const sinY = Math.sin(yaw);
   const cosY = Math.cos(yaw);
+  const probes = isActiveTricycle ? TRICYCLE_STATIC_PROBES : MOTO_STATIC_PROBES;
   const moveDist = Math.hypot(dx, dy);
   const steps = Math.max(1, Math.min(10, Math.ceil(moveDist / 12)));
   const stepDx = dx / steps;
@@ -175,20 +244,13 @@ export function resolveRidingMotorcycleCollisions(
     cx += stepDx;
     cy += stepDy;
 
-    // 1. Resolve both Front & Rear wheel/body probes against static world hitboxes (zero GC)!
-    for (let p = 0; p < MOTO_STATIC_PROBES.length; p += 1) {
-      const off = MOTO_STATIC_PROBES[p]!;
-      const ox = sinY * off;
-      const oy = cosY * off;
+    // 1. Resolve Front/Rear (plus Tricycle Sidecar) probes against static world hitboxes (zero GC)!
+    for (let p = 0; p < probes.length; p += 1) {
+      const pr = probes[p]!;
+      const ox = pr.lx * cosY + pr.lz * sinY;
+      const oy = -pr.lx * sinY + pr.lz * cosY;
       hitboxGrid.resolveCircleMoveInto(
-        staticOut,
-        cx + ox,
-        cy + oy,
-        0,
-        0,
-        MOTO_CAPSULE_RADIUS,
-        OUTDOOR_WORLD_BOUNDS,
-        2,
+        staticOut, cx + ox, cy + oy, 0, 0, pr.radius, OUTDOOR_WORLD_BOUNDS, 2,
       );
       const corrX = staticOut.x - (cx + ox);
       const corrY = staticOut.y - (cy + oy);
@@ -199,45 +261,23 @@ export function resolveRidingMotorcycleCollisions(
       }
     }
 
-    // 2. Resolve both ends against unclaimed parked motorcycles, roaming AI bikes & Bayan Jeepney!
-    for (let p = 0; p < MOTO_STATIC_PROBES.length; p += 1) {
-      const off = MOTO_STATIC_PROBES[p]!;
-      const ox = sinY * off;
-      const oy = cosY * off;
+    // 2. Resolve probes against parked bikes/trikes, roaming AI traffic, all Jeepneys & NPCs!
+    for (let p = 0; p < probes.length; p += 1) {
+      const pr = probes[p]!;
+      const ox = pr.lx * cosY + pr.lz * sinY;
+      const oy = -pr.lx * sinY + pr.lz * cosY;
       probe.x = cx + ox;
       probe.y = cy + oy;
 
       for (let i = 0; i < parkedBikes.length; i += 1) {
         const b = parkedBikes[i]!;
         if (b.claimed || b.id === activeBikeId) continue;
-        if (
-          pushCircleOutOfVehicleCapsule(
-            probe,
-            MOTO_CAPSULE_RADIUS,
-            b.wx,
-            b.wy,
-            b.yaw,
-            MOTO_CAPSULE_HALF_LEN,
-            MOTO_CAPSULE_RADIUS,
-          )
-        ) {
-          hitVehicle = true;
-        }
+        if (pushCircleOutOfBikeOrTrike(probe, pr.radius, b)) hitVehicle = true;
       }
 
       for (let i = 0; i < roamingMotos.length; i += 1) {
         const m = roamingMotos[i]!;
-        if (
-          pushCircleOutOfVehicleCapsule(
-            probe,
-            MOTO_CAPSULE_RADIUS,
-            m.wx,
-            m.wy,
-            m.yaw,
-            MOTO_CAPSULE_HALF_LEN,
-            MOTO_CAPSULE_RADIUS,
-          )
-        ) {
+        if (pushCircleOutOfBikeOrTrike(probe, pr.radius, m)) {
           hitVehicle = true;
           if (m.isKamote) hitKamote = true;
         }
@@ -246,16 +286,28 @@ export function resolveRidingMotorcycleCollisions(
       if (
         !jeep.carryingPlayer &&
         pushCircleOutOfVehicleCapsule(
-          probe,
-          MOTO_CAPSULE_RADIUS,
-          jeep.wx,
-          jeep.wy,
-          jeep.yaw,
-          JEEP_CAPSULE_HALF_LEN,
-          JEEP_CAPSULE_RADIUS,
+          probe, pr.radius, jeep.wx, jeep.wy, jeep.yaw, JEEP_CAPSULE_HALF_LEN, JEEP_CAPSULE_RADIUS,
         )
       ) {
         hitVehicle = true;
+      }
+
+      for (let i = 0; i < extraJeeps.length; i += 1) {
+        const ej = extraJeeps[i]!;
+        if (
+          pushCircleOutOfVehicleCapsule(
+            probe, pr.radius, ej.wx, ej.wy, ej.yaw, JEEP_CAPSULE_HALF_LEN, JEEP_CAPSULE_RADIUS,
+          )
+        ) {
+          hitVehicle = true;
+        }
+      }
+
+      for (let i = 0; i < npcs.length; i += 1) {
+        const n = npcs[i]!;
+        if (pushCircleOutOfPoint(probe, pr.radius, n.wx, n.wy, NPC_COLLISION_RADIUS)) {
+          hitVehicle = true;
+        }
       }
 
       cx = probe.x - ox;

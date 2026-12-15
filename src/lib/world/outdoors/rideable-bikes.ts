@@ -62,6 +62,8 @@ export function buildRideableBikes(
     parent.add(rig.group);
 
     const isTrike = stall.model === "tricycle";
+    const pxOff = isTrike ? -0.52 * Math.cos(stall.rotY) : 0;
+    const pzOff = isTrike ? 0.52 * Math.sin(stall.rotY) : 0;
     const proxy = proxyKit.create(
       "interactKind",
       "bike",
@@ -70,10 +72,11 @@ export function buildRideableBikes(
       isTrike ? 2.25 : 1.35,
       isTrike ? 1.75 : 1.35,
       isTrike ? 2.35 : 2.15,
-      x3,
+      x3 + pxOff,
       isTrike ? 0.88 : 0.68,
-      z3,
+      z3 + pzOff,
     );
+    proxy.rotation.y = stall.rotY;
     parent.add(proxy);
     interactables.push(proxy);
 
@@ -122,7 +125,11 @@ export function buildRideableBikes(
       bike.rig.leftSignalMat.emissiveIntensity = 0.12;
       bike.rig.rightSignalMat.emissiveIntensity = 0.12;
       bike.rig.headlightBeamMesh.visible = false;
-      bike.proxy.position.set(x3, (bike.model === "tricycle" ? 0.88 : 0.68) + y3, z3);
+      const isTrike = bike.model === "tricycle";
+      const pxOff = isTrike ? -0.52 * Math.cos(yaw) : 0;
+      const pzOff = isTrike ? 0.52 * Math.sin(yaw) : 0;
+      bike.proxy.position.set(x3 + pxOff, (isTrike ? 0.88 : 0.68) + y3, z3 + pzOff);
+      bike.proxy.rotation.y = yaw;
       bike.proxy.visible = true;
     },
     applySky(headIntensity, tailIntensity) {

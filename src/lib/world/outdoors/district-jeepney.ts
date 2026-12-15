@@ -218,7 +218,7 @@ export function buildJeepneyDistrict(
   parent.add(todaSignGroup);
   optimizeStaticSubtree(three, todaSignGroup, { disposeReplaced: false });
 
-  // Parked reserve blue/yellow TODA Tricycle on East bay stall (rideable TODA sits at 1030, 2138!)
+  // Parked reserve blue/yellow TODA Tricycle on East bay stall (facing West; left motor at y=2164, right sidecar north at y=2114..2158!)
   const reserveTrike = buildTricycleMesh(
     three,
     { ...createShowcaseMotorcycleSpec("tricycle", 1), plateCode: "TODA 08" },
@@ -226,7 +226,7 @@ export function buildJeepneyDistrict(
     anisotropy,
     texCache,
   );
-  reserveTrike.group.position.set(to3dX(1220), 0, to3dZ(2138));
+  reserveTrike.group.position.set(to3dX(1220), 0, to3dZ(2164));
   reserveTrike.group.rotation.y = -Math.PI / 2;
   reserveTrike.headlightMat.emissiveIntensity = 0.12;
   reserveTrike.taillightMat.emissiveIntensity = 0.14;

@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
+import { sampleSpeedHumpElevation } from "@/lib/world/layout";
 import type { DistrictMaterials } from "@/lib/world/outdoors/district-shared";
 import {
   buildPhilippineJeepneyRig,
@@ -18,6 +19,7 @@ import {
   generateRandomMotorcycleFleet,
   type BuiltMotorcycle,
 } from "@/lib/world/outdoors/street-motorcycles";
+import { from3dX, from3dZ } from "@/lib/world/three-room";
 import type { WorldGraphicsQuality, WorldZoneId } from "@/lib/world/types";
 
 export interface RoamingMotoColliderSnapshot {
@@ -26,6 +28,7 @@ export interface RoamingMotoColliderSnapshot {
   readonly wy: number;
   readonly yaw: number;
   readonly isKamote: boolean;
+  readonly isTricycle?: boolean;
 }
 
 export interface RoamingJeepRig {
@@ -58,8 +61,12 @@ export interface ExtraRoamingJeepAgent {
   readonly rig: RoamingJeepRig;
   readonly loopIdx: 1 | 3 | 4;
   distance: number;
+  currentSpeed: number;
   readonly cruiseSpeed: number;
   readonly balancedOnly: boolean;
+  lastX3d: number;
+  lastZ3d: number;
+  lastYaw: number;
 }
 
 export interface RoamingMotoAgent {
@@ -189,7 +196,8 @@ export function syncRoamingMotoPose(
   m.lastX3d = sample.x + Math.cos(sample.yaw) * laneOff;
   m.lastZ3d = sample.z - Math.sin(sample.yaw) * laneOff;
   m.lastYaw = sample.yaw;
-  m.rig.group.position.set(m.lastX3d, 0, m.lastZ3d);
+  const humpY = sampleSpeedHumpElevation(from3dX(m.lastX3d), from3dZ(m.lastZ3d));
+  m.rig.group.position.set(m.lastX3d, humpY, m.lastZ3d);
   m.rig.group.rotation.y = sample.yaw;
   m.rig.taillightMat.emissiveIntensity = braking ? 2.5 : baseTailIntensity;
   const moving = speed > 0.25;
@@ -251,8 +259,12 @@ export function buildExtraRoamingJeepneys(
       rig,
       loopIdx: cfg.loopIdx,
       distance: cfg.frac * lp.totalLength,
+      currentSpeed: cfg.speed,
       cruiseSpeed: cfg.speed,
       balancedOnly: cfg.balancedOnly,
+      lastX3d: 0,
+      lastZ3d: 0,
+      lastYaw: 0,
     };
   });
 }
@@ -288,17 +300,38 @@ export function stepExtraRoamingJeepneys(
   nowSec: number,
   dt: number,
   low: boolean,
+  playerX3d = 9999,
+  playerZ3d = 9999,
+  ignorePlayerYield = true,
+  baseTailIntensity = 0.45,
 ): void {
   for (let i = 0; i < jeeps.length; i += 1) {
     const j = jeeps[i]!;
     if (j.balancedOnly && low) continue;
     const lp = loops[j.loopIdx]!;
-    j.distance = (j.distance + dt * j.cruiseSpeed) % lp.totalLength;
     sampleRoadLoop(lp, j.distance, sample);
-    j.rig.group.position.set(sample.x, 0, sample.z);
+    const yieldPlayer =
+      !ignorePlayerYield && Math.hypot(sample.x - playerX3d, sample.z - playerZ3d) < 3.6;
+    const targetSpeed = yieldPlayer ? 0 : j.cruiseSpeed;
+    j.currentSpeed += (targetSpeed - j.currentSpeed) * Math.min(1, dt * (yieldPlayer ? 7.5 : 3.5));
+    if (j.currentSpeed > 0.05) {
+      j.distance = (j.distance + dt * j.currentSpeed) % lp.totalLength;
+      sampleRoadLoop(lp, j.distance, sample);
+    }
+    j.lastX3d = sample.x;
+    j.lastZ3d = sample.z;
+    j.lastYaw = sample.yaw;
+    const jWx = from3dX(sample.x);
+    const jWy = from3dZ(sample.z);
+    const fH = sampleSpeedHumpElevation(jWx + Math.sin(sample.yaw) * 54, jWy + Math.cos(sample.yaw) * 54);
+    const rH = sampleSpeedHumpElevation(jWx - Math.sin(sample.yaw) * 54, jWy - Math.cos(sample.yaw) * 54);
+    j.rig.group.position.set(sample.x, (fH + rH) * 0.5, sample.z);
     j.rig.group.rotation.y = sample.yaw;
-    j.rig.bodyPivot.position.y = Math.abs(Math.sin(nowSec * 13 + i * 2.1)) * 0.016;
-    const spin = dt * j.cruiseSpeed * 2.8;
+    j.rig.bodyPivot.rotation.z = -Math.atan2(fH - rH, 2.7);
+    j.rig.taillightMat.emissiveIntensity = yieldPlayer ? 2.5 : baseTailIntensity;
+    j.rig.bodyPivot.position.y =
+      j.currentSpeed > 0.25 ? Math.abs(Math.sin(nowSec * 13 + i * 2.1)) * 0.016 : Math.sin(nowSec * 9) * 0.005;
+    const spin = dt * j.currentSpeed * 2.8;
     for (let w = 0; w < j.rig.wheels.length; w += 1) j.rig.wheels[w]!.rotation.z += spin;
   }
 }

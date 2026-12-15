@@ -46,6 +46,14 @@ import {
   createHumpSuspensionState,
   stepVehicleHumpSuspension,
 } from "@/lib/world/vehicles/speed-hump-physics";
+import {
+  resolveRidingMotorcycleCollisions,
+  resolveWalkingVehicleCollisions,
+  TRICYCLE_SIDECAR_OFFSET_X,
+} from "@/lib/world/vehicles/vehicle-hitboxes";
+import { buildWorldHitboxGrid } from "@/lib/world/layout";
+import { createShowcaseMotorcycleSpec } from "@/lib/world/outdoors/street-motorcycles";
+import { buildTricycleMesh } from "@/lib/world/outdoors/street-tricycles";
 import { buildOutdoorContactAo } from "@/lib/world/outdoors/contact-ao-decals";
 import { buildWeatherSystem } from "@/lib/world/outdoors/weather-system";
 import {
@@ -341,5 +349,48 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
     expect(stepBootWarmup(slow, 600)).toBe(false);
     expect(stepBootWarmup(slow, 1300)).toBe(true);
     expect(slow.phase).toBe("ready");
+  });
+
+  it("places PH TODA tricycle motor on driver left (+X) with right-hand sidecar (-X) & resolves full moving hitboxes", () => {
+    stubCanvasDoc();
+    const trike = buildTricycleMesh(three, createShowcaseMotorcycleSpec("tricycle", 0), false, 1);
+    trike.group.updateMatrixWorld(true);
+    // Measure solid chassis + wheels (excluding additive ground headlight cone plane)
+    const wheelBox = new three.Box3().setFromObject(trike.rearWheel);
+    expect(wheelBox.min.x).toBeLessThan(-1.2);
+    expect(wheelBox.max.x).toBeLessThan(0.15);
+    const chassisBox = new three.Box3();
+    trike.bodyPivot.traverse((o) => {
+      if (o instanceof three.Mesh && o !== trike.headlightBeamMesh) chassisBox.expandByObject(o);
+    });
+    expect(chassisBox.min.x).toBeLessThan(-1.2);
+    expect(chassisBox.max.x).toBeLessThan(0.42);
+    disposeObject3DTree(three, trike.group);
+
+    // Walking into a northbound TODA tricycle's right-hand sidecar (yaw=PI -> sidecar at +X = wx + 33) ejects cleanly
+    const idleJeep = { wx: -9999, wy: -9999, yaw: 0 };
+    const roamingTrike = [{ id: "trike-12", wx: 1600, wy: 1500, yaw: Math.PI, isTricycle: true }];
+    const hitSidecar = resolveWalkingVehicleCollisions(1600 - TRICYCLE_SIDECAR_OFFSET_X, 1500, 15, [], roamingTrike, idleJeep);
+    expect(hitSidecar.bumped).toBe(true);
+    expect(Math.hypot(hitSidecar.x - (1600 - TRICYCLE_SIDECAR_OFFSET_X), hitSidecar.y - 1500)).toBeGreaterThan(25);
+
+    // Extra roaming multi-skin Jeepney & moving Town NPC both have solid walking hitboxes
+    const hitExtraJeep = resolveWalkingVehicleCollisions(
+      1600, 1500, 15, [], [], idleJeep, [{ wx: 1600, wy: 1500, yaw: 0 }], [],
+    );
+    expect(hitExtraJeep.bumped).toBe(true);
+
+    const hitNpc = resolveWalkingVehicleCollisions(
+      1600, 1500, 15, [], [], idleJeep, [], [{ wx: 1605, wy: 1500 }],
+    );
+    expect(hitNpc.bumped).toBe(true);
+
+    // Riding a tricycle also collides with extra Jeepneys & protects its right-hand sidecar
+    const grid = buildWorldHitboxGrid([]);
+    const rideHit = resolveRidingMotorcycleCollisions(
+      1600, 1500, 0, -20, Math.PI, "toda-trike-1", grid, [], [], idleJeep,
+      [{ wx: 1645, wy: 1480, yaw: 0 }], [], true,
+    );
+    expect(rideHit.hitVehicle).toBe(true);
   });
 });

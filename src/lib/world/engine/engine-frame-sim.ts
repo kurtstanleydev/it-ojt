@@ -342,19 +342,12 @@ export function stepSimulation(
       }
       const speed = WALK_SPEED * (sprinting ? SPRINT_MULTIPLIER : 1);
       const movedStatic = resolveAvatarMovement(
-        selfAvatar.x,
-        selfAvatar.y,
-        (vx / mag) * speed * dt,
-        (vy / mag) * speed * dt,
-        ctx.hitboxGrid,
+        selfAvatar.x, selfAvatar.y, (vx / mag) * speed * dt, (vy / mag) * speed * dt, ctx.hitboxGrid,
       );
       const moved = resolveWalkingVehicleCollisions(
-        movedStatic.x,
-        movedStatic.y,
-        AVATAR_RADIUS,
-        ctx.outdoors.getRideableBikes(),
-        ctx.outdoors.getRoamingMotoObstacles(),
-        ctx.outdoors.getJeepneyState(),
+        movedStatic.x, movedStatic.y, AVATAR_RADIUS,
+        ctx.outdoors.getRideableBikes(), ctx.outdoors.getRoamingMotoObstacles(),
+        ctx.outdoors.getJeepneyState(), ctx.outdoors.getExtraJeepObstacles(), ctx.townNpcs.getNpcObstacles(),
       );
       const movedDist = Math.hypot(moved.x - selfAvatar.x, moved.y - selfAvatar.y);
       selfAvatar.x = moved.x;
@@ -429,9 +422,23 @@ export function stepSimulation(
           }
         }
       }
-    } else if (selfAvatar.isMoving) {
-      selfAvatar.isMoving = false;
-      broadcastCurrentMove(ctx, true);
+    } else {
+      if (selfAvatar.isMoving) {
+        selfAvatar.isMoving = false;
+        broadcastCurrentMove(ctx, true);
+      }
+      if (!selfAvatar.sittingAtDeskUserId && !selfAvatar.sittingSpot) {
+        const pushed = resolveWalkingVehicleCollisions(
+          selfAvatar.x, selfAvatar.y, AVATAR_RADIUS,
+          ctx.outdoors.getRideableBikes(), ctx.outdoors.getRoamingMotoObstacles(),
+          ctx.outdoors.getJeepneyState(), ctx.outdoors.getExtraJeepObstacles(), ctx.townNpcs.getNpcObstacles(),
+        );
+        if (pushed.bumped) {
+          const safe = resolveAvatarMovement(pushed.x, pushed.y, 0, 0, ctx.hitboxGrid);
+          selfAvatar.x = safe.x;
+          selfAvatar.y = safe.y;
+        }
+      }
     }
 
     const stationNearest = findNearestInteractable(

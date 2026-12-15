@@ -35,6 +35,7 @@ import type { SkyPalette } from "@/lib/world/sky";
 import { from3dX, from3dZ, to3dX, to3dZ } from "@/lib/world/three-room";
 import type { HitProxyKit } from "@/lib/world/three-utils";
 import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
+import type { JeepObstaclePose } from "@/lib/world/vehicles/vehicle-hitboxes";
 import type { WorldGraphicsQuality, WorldZoneId } from "@/lib/world/types";
 
 export {
@@ -60,6 +61,7 @@ export interface TrafficHandles {
   reactToPlayerHorn: (playerX3d: number, playerZ3d: number) => void;
   getRideableBikes: () => readonly RideableBikeEntry[];
   getRoamingMotoObstacles: () => readonly RoamingMotoColliderSnapshot[];
+  getExtraJeepObstacles: () => readonly JeepObstaclePose[];
   claimMotorcycle: (bikeId: string) => RideableBikeEntry | null;
   parkMotorcycle: (bikeId: string, wx: number, wy: number, yaw: number) => void;
   getJeepneyState: () => JeepneyLiveState;
@@ -105,9 +107,12 @@ export function buildTownTraffic(
   // 1. Roaming Sculpted PH Motorcycles, TODA Tricycles & Extra Multi-Skin PH Jeepneys!
   const roamingMotos = buildRoamingMotoFleet(three, parent, balancedGroup, loops, anisotropy, texCache);
   const extraJeeps = buildExtraRoamingJeepneys(three, parent, balancedGroup, mats, loops, anisotropy, texCache);
-  const roamingObstacleBuf: Array<{ id: string; wx: number; wy: number; yaw: number; isKamote: boolean }> =
-    roamingMotos.map((m) => ({ id: m.id, wx: 0, wy: 0, yaw: 0, isKamote: m.isKamote }));
+  const roamingObstacleBuf = roamingMotos.map((m) => ({
+    id: m.id, wx: 0, wy: 0, yaw: 0, isKamote: m.isKamote, isTricycle: m.rig.spec.model === "tricycle",
+  }));
   const roamingActiveObstacleBuf: RoamingMotoColliderSnapshot[] = [];
+  const extraJeepObstacleBuf = extraJeeps.map(() => ({ wx: 0, wy: 0, yaw: 0 }));
+  const extraJeepActiveBuf: JeepObstaclePose[] = [];
 
   // 2. 7 Rideable Parked Motorcycles (5 Signature Models in Bayan Moto Bay + 2 Curbside)
   const bikes = buildRideableBikes(three, parent, proxyKit, anisotropy, texCache);
@@ -133,6 +138,7 @@ export function buildTownTraffic(
   let dramaCounter = 1;
   let lastQuality: WorldGraphicsQuality = "balanced";
   const EMPTY_OBSTACLES: readonly RoamingMotoColliderSnapshot[] = [];
+  const EMPTY_JEEP_OBSTACLES: readonly JeepObstaclePose[] = [];
 
   const setJeepSpeech = (line: string, untilMs: number) => {
     jeepSpeech = line;
@@ -283,7 +289,7 @@ export function buildTownTraffic(
 
     // 2. Extra Multi-Skin Jeepneys, Lawful/Kamote Riders & TODA Tricycles (hidden on Potato!)
     if (potato) return { arrivedStop, drama };
-    stepExtraRoamingJeepneys(extraJeeps, loops, sample, nowSec, safeDt, low);
+    stepExtraRoamingJeepneys(extraJeeps, loops, sample, nowSec, safeDt, low, playerX3d, playerZ3d, ignorePlayerYield, baseTailIntensity);
     for (let i = 0; i < roamingMotos.length; i += 1) {
       const m = roamingMotos[i]!;
       if (m.highOnly && low) continue;
@@ -417,6 +423,19 @@ export function buildTownTraffic(
       }
       return roamingActiveObstacleBuf;
     },
+    getExtraJeepObstacles() {
+      if (isPotatoQuality(lastQuality)) return EMPTY_JEEP_OBSTACLES;
+      const low = isLowQuality(lastQuality);
+      extraJeepActiveBuf.length = 0;
+      for (let i = 0; i < extraJeeps.length; i += 1) {
+        const j = extraJeeps[i]!;
+        if (j.balancedOnly && low) continue;
+        const slot = extraJeepObstacleBuf[i]!;
+        slot.wx = from3dX(j.lastX3d); slot.wy = from3dZ(j.lastZ3d); slot.yaw = j.lastYaw;
+        extraJeepActiveBuf.push(slot);
+      }
+      return extraJeepActiveBuf;
+    },
     claimMotorcycle: (bikeId) => bikes.claimMotorcycle(bikeId, baseHeadIntensity, baseTailIntensity),
     parkMotorcycle: bikes.parkMotorcycle,
     getJeepneyState: buildJeepState,
@@ -428,33 +447,24 @@ export function buildTownTraffic(
           syncJeep(0, 0, 0, false);
         }
       }
-      jeepCarryingPlayer = true;
-      jeepStopTimer = 0;
-      jeepDestId = dest;
+      jeepCarryingPlayer = true; jeepStopTimer = 0; jeepDestId = dest;
       if (dest === "cruise") {
-        jeepDestStop = null;
-        jeepDestDist = 0;
+        jeepDestStop = null; jeepDestDist = 0;
       } else {
         const entry = jeepStopDistances.get(dest);
-        jeepDestStop = entry?.stop ?? null;
-        jeepDestDist = entry?.dist ?? 0;
+        jeepDestStop = entry?.stop ?? null; jeepDestDist = entry?.dist ?? 0;
         const rem = ((jeepDestDist - jeepDist) % loopCcw.totalLength + loopCcw.totalLength) % loopCcw.totalLength;
-        if (rem < 2.2) {
-          jeepDist = (jeepDestDist - 2.6 + loopCcw.totalLength) % loopCcw.totalLength;
-        }
+        if (rem < 2.2) jeepDist = (jeepDestDist - 2.6 + loopCcw.totalLength) % loopCcw.totalLength;
       }
       setJeepSpeech("Sakay na boss! Kapit lang!", Date.now() + 3000);
       return buildJeepState();
     },
     setJeepneyDestination(dest) {
       jeepDestId = dest;
-      if (dest === "cruise") {
-        jeepDestStop = null;
-        jeepDestDist = 0;
-      } else {
+      if (dest === "cruise") { jeepDestStop = null; jeepDestDist = 0; }
+      else {
         const entry = jeepStopDistances.get(dest);
-        jeepDestStop = entry?.stop ?? null;
-        jeepDestDist = entry?.dist ?? 0;
+        jeepDestStop = entry?.stop ?? null; jeepDestDist = entry?.dist ?? 0;
       }
       return buildJeepState();
     },

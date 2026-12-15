@@ -120,7 +120,7 @@ export function buildTricycleMesh(
     new three.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }),
   );
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.set(0.36, 0.032, 0);
+  shadow.position.set(-0.36, 0.032, 0);
   group.add(shadow);
 
   const beamTex =
@@ -135,11 +135,11 @@ export function buildTricycleMesh(
   });
   const headlightBeamMesh = new three.Mesh(new three.PlaneGeometry(2.4, 5.2), headlightBeamMat);
   headlightBeamMesh.rotation.x = -Math.PI / 2;
-  headlightBeamMesh.position.set(0.15, 0.045, 3.2);
+  headlightBeamMesh.position.set(-0.15, 0.045, 3.2);
   headlightBeamMesh.visible = false;
   bodyPivot.add(headlightBeamMesh);
 
-  // 1. MOTORCYCLE LEFT CHASSIS (Honda TMX / Barako 125 at x = 0!)
+  // 1. MOTORCYCLE LEFT CHASSIS (Honda TMX / Barako 125 at x = 0; +X = driver left, -X = driver right!)
   const makeSpokedWheel = (offsetX = 0) => {
     const pivot = new three.Group();
     const tire = new three.Mesh(new three.TorusGeometry(0.185, 0.058, 8, 16), tireMat);
@@ -213,10 +213,10 @@ export function buildTricycleMesh(
   frontForkPivot.add(bar, speedo, roundHeadlight, headBezel, headHousing);
   bodyPivot.add(frontForkPivot);
 
-  // Rear axle pivot (coaxial left bike wheel + right sidecar 3rd wheel!)
+  // Rear axle pivot (coaxial left bike wheel at x = 0 + right sidecar 3rd wheel at x = -1.24!)
   const rearWheel = makeSpokedWheel(0);
   rearWheel.position.set(0, 0.245, -0.62);
-  const sideWheel = makeSpokedWheel(1.24);
+  const sideWheel = makeSpokedWheel(-1.24);
   for (let i = sideWheel.children.length - 1; i >= 0; i -= 1) {
     rearWheel.add(sideWheel.children[i]!);
   }
@@ -259,22 +259,22 @@ export function buildTricycleMesh(
   }
   const exhaustPipe = new three.Mesh(new three.CylinderGeometry(0.026, 0.056, 0.84, 8), stainlessMat);
   exhaustPipe.rotation.x = Math.PI / 2;
-  exhaustPipe.position.set(-0.21, 0.32, -0.38);
+  exhaustPipe.position.set(0.21, 0.32, -0.38);
 
   const rearTail = new three.Mesh(softBox(three, 0.18, 0.1, 0.075, 0.015), taillightMat);
   rearTail.position.set(0, 0.66, -0.82);
   const leftSig = new three.Mesh(softBox(three, 0.06, 0.06, 0.06, 0.012), leftSignalMat);
-  leftSig.position.set(-0.18, 0.66, -0.8);
+  leftSig.position.set(0.18, 0.66, -0.8);
   const rightSig = new three.Mesh(softBox(three, 0.06, 0.06, 0.06, 0.012), rightSignalMat);
-  rightSig.position.set(1.08, 0.66, -0.8);
+  rightSig.position.set(-1.08, 0.66, -0.8);
   bodyPivot.add(teardropTank, tankCap, bikeSeat, exhaustPipe, rearTail, leftSig, rightSig);
 
-  // 2. SCULPTED BULLET-NOSE STAINLESS PHILIPPINE SIDECAR (x = +0.44 .. +1.22!)
-  const scX = 0.82;
+  // 2. SCULPTED BULLET-NOSE STAINLESS PHILIPPINE SIDECAR ON DRIVER'S RIGHT (x = -0.44 .. -1.24!)
+  const scX = -0.82;
   for (const cz of [-0.46, 0.36]) {
     const strut = new three.Mesh(new three.CylinderGeometry(0.028, 0.028, 0.82, 6), stainlessMat);
     strut.rotation.z = Math.PI / 2;
-    strut.position.set(0.42, 0.32, cz);
+    strut.position.set(-0.42, 0.32, cz);
     bodyPivot.add(strut);
   }
 
@@ -307,7 +307,7 @@ export function buildTricycleMesh(
     ),
     bodyMat,
   );
-  scOuterWall.position.x = 1.18;
+  scOuterWall.position.x = -1.18;
   scOuterWall.castShadow = true;
 
   // Rear passenger bulkhead + rounded trunk hump ("compartment")
@@ -329,9 +329,9 @@ export function buildTricycleMesh(
     stainlessMat,
   );
   thirdFender.rotation.z = Math.PI / 2;
-  thirdFender.position.set(1.24, 0.245, -0.62);
+  thirdFender.position.set(-1.24, 0.245, -0.62);
   const stepPlate = new three.Mesh(softBox(three, 0.22, 0.04, 0.56, 0.01), stainlessMat);
-  stepPlate.position.set(0.42, 0.27, -0.02);
+  stepPlate.position.set(-0.42, 0.27, -0.02);
 
   // Cushioned red-vinyl passenger bench + padded backrest inside sidecar
   const scBench = new three.Mesh(softBox(three, 0.66, 0.14, 0.52, 0.032), vinylSeatMat);
@@ -345,16 +345,16 @@ export function buildTricycleMesh(
   scWindshield.rotation.x = -0.18;
   const scLightBezel = new three.Mesh(new three.CylinderGeometry(0.088, 0.088, 0.075, 10), stainlessMat);
   scLightBezel.rotation.x = Math.PI / 2;
-  scLightBezel.position.set(scX + 0.12, 0.66, 0.89);
+  scLightBezel.position.set(scX - 0.12, 0.66, 0.89);
   const scLight = new three.Mesh(new three.CylinderGeometry(0.072, 0.072, 0.09, 10), headlightMat);
   scLight.rotation.x = Math.PI / 2;
-  scLight.position.set(scX + 0.12, 0.66, 0.91);
+  scLight.position.set(scX - 0.12, 0.66, 0.91);
   const scBumper = new three.Mesh(new three.CylinderGeometry(0.028, 0.028, 0.84, 7), stainlessMat);
   scBumper.rotation.z = Math.PI / 2;
   scBumper.position.set(scX, 0.36, 0.95);
 
   // 3. ARCHED DOMED TODA TRAPAL CANOPY ROOF + TUBULAR ROLL-CAGE POSTS
-  for (const [rx, rz] of [[0.46, 0.32], [1.16, 0.32], [0.46, -0.72], [1.16, -0.72], [-0.14, -0.72]] as const) {
+  for (const [rx, rz] of [[-0.46, 0.32], [-1.16, 0.32], [-0.46, -0.72], [-1.16, -0.72], [0.14, -0.72]] as const) {
     const post = new three.Mesh(new three.CylinderGeometry(0.022, 0.022, 1.15, 6), stainlessMat);
     post.position.set(rx, 1.12, rz);
     bodyPivot.add(post);
@@ -366,16 +366,16 @@ export function buildTricycleMesh(
     0.02,
   );
   const canopyRoof = new three.Mesh(canopyArchGeo, tarpMat);
-  canopyRoof.position.x = 0.56;
+  canopyRoof.position.x = -0.56;
   canopyRoof.castShadow = true;
   const canopyVisor = new three.Mesh(softBox(three, 1.48, 0.14, 0.12, 0.02), bodyMat);
-  canopyVisor.position.set(0.56, 1.68, 0.44);
+  canopyVisor.position.set(-0.56, 1.68, 0.44);
   canopyVisor.rotation.x = 0.16;
   canopyVisor.castShadow = true;
   // Rolled-up side rain trapal curtain tucked cleanly along right roof eaves
   const rolledCurtain = new three.Mesh(new three.CylinderGeometry(0.042, 0.042, 1.14, 7), tarpMat);
   rolledCurtain.rotation.x = Math.PI / 2;
-  rolledCurtain.position.set(1.26, 1.63, -0.2);
+  rolledCurtain.position.set(-1.26, 1.63, -0.2);
 
   // Single-draw OJT-TODA Sidecar Decal + Rear License Plate
   const decalTex = createTodaSidecarDecalTexture(three, spec.plateCode, spec.bodyColor, spec.accentColor, anisotropy);
@@ -383,15 +383,15 @@ export function buildTricycleMesh(
     new three.PlaneGeometry(1.12, 0.38),
     new three.MeshStandardMaterial({ map: decalTex, roughness: 0.38, metalness: 0.15 }),
   );
-  sideDecal.rotation.y = Math.PI / 2;
-  sideDecal.position.set(1.236, 0.58, -0.02);
+  sideDecal.rotation.y = -Math.PI / 2;
+  sideDecal.position.set(-1.236, 0.58, -0.02);
 
   const rearPlate = new three.Mesh(
     new three.PlaneGeometry(0.28, 0.16),
     new three.MeshBasicMaterial({ map: createPhPlateTexture(three, spec.plateCode, anisotropy) }),
   );
   rearPlate.rotation.y = Math.PI;
-  rearPlate.position.set(scX, 0.5, -0.89);
+  rearPlate.position.set(scX, 0.5, -0.918);
 
   bodyPivot.add(
     scFloor, scBulletNose, scStainlessTrim, scOuterWall, scRearHull, thirdFender, stepPlate,

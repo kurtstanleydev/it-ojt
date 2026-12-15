@@ -229,7 +229,11 @@ export function findNearestVehicleInteractable(ctx: EngineContext): NearbyIntera
 
   for (const bike of ctx.outdoors.getRideableBikes()) {
     if (bike.claimed) continue;
-    const d = Math.hypot(px - bike.wx, py - bike.wy);
+    let d = Math.hypot(px - bike.wx, py - bike.wy);
+    if (bike.model === "tricycle") {
+      const scD = Math.hypot(px - (bike.wx - 33 * Math.cos(bike.yaw)), py - (bike.wy + 33 * Math.sin(bike.yaw)));
+      if (scD < d) d = scD;
+    }
     if (d <= 92 && (!best || d < best.dist)) {
       best = {
         kind: "bike",
@@ -347,8 +351,9 @@ export function stepActiveVehicleSim(
 
     const coll = resolveRidingMotorcycleCollisions(
       selfAvatar.x, selfAvatar.y, moveDx, moveDy, selfAvatar.yaw, v.bikeId,
-      ctx.hitboxGrid, ctx.outdoors.getRideableBikes(),
-      ctx.outdoors.getRoamingMotoObstacles(), ctx.outdoors.getJeepneyState(),
+      ctx.hitboxGrid, ctx.outdoors.getRideableBikes(), ctx.outdoors.getRoamingMotoObstacles(),
+      ctx.outdoors.getJeepneyState(), ctx.outdoors.getExtraJeepObstacles(),
+      ctx.townNpcs.getNpcObstacles(), v.model === "tricycle",
     );
 
     const movedDist = Math.hypot(coll.x - selfAvatar.x, coll.y - selfAvatar.y);

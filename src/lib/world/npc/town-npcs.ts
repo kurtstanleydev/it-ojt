@@ -62,6 +62,7 @@ export interface TownNpcsHandles {
     playerZ3d: number,
   ) => void;
   findNearestNpc: (px: number, py: number) => NearbyInteractable | null;
+  getNpcObstacles: () => readonly { readonly wx: number; readonly wy: number }[];
   getNpcPosition: (npcId: string) => { wx: number; wy: number; name: string; roleTitle: string } | null;
   talkToNpc: (npcId: string, playerWx: number, playerWy: number, skyPhase: ResolvedSkyPhase) => void;
   handlePlayerChat: (
@@ -126,6 +127,7 @@ export function buildTownNpcs(
   });
 
   const npcById = new Map<TownNpcId, LiveTownNpc>(npcs.map((n) => [n.spec.id, n]));
+  const npcObstacleBuf = npcs.map((n) => ({ wx: n.wx, wy: n.wy }));
   let scriptCursor = 0;
   let nextConvoSec = 20;
   let nextMonologueSec = 15;
@@ -354,6 +356,15 @@ export function buildTownNpcs(
         }
       }
       return best;
+    },
+    getNpcObstacles() {
+      for (let i = 0; i < npcs.length; i += 1) {
+        const n = npcs[i]!;
+        const slot = npcObstacleBuf[i]!;
+        slot.wx = n.wx;
+        slot.wy = n.wy;
+      }
+      return npcObstacleBuf;
     },
     getNpcPosition(npcId: string) {
       const n = npcById.get(npcId as TownNpcId);

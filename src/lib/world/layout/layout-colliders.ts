@@ -142,7 +142,7 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     aabbFromCenter(JEEPNEY_TERMINAL_POS.x, 1440, 118, 46),
     aabbFromCenter(JEEPNEY_TERMINAL_POS.x, 1660, 124, 54),
     circleHitbox(1130, 2082, 8),
-    aabbFromCenter(1220, 2138, 92, 66),
+    aabbFromCenter(1220, 2142, 86, 64),
     // East-Center Block: Full-Court 2-Hoop Basketball Arena (exact 1:1 Plinths, 4 Floodlights, Bleacher, Cooler & Ball Rack)
     aabbFromCenter(BASKETBALL_HOOP_POS.x, BASKETBALL_HOOP_POS.y - 14, 30, 42),
     aabbFromCenter(BASKETBALL_COURT_POS.x, BASKETBALL_COURT_POS.y + 292, 30, 42),
