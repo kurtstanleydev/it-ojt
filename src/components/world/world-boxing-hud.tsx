@@ -61,9 +61,9 @@ export function WorldBoxingHud({
   const [setupRounds, setSetupRounds] = useState<1 | 2>(2);
   const [pendingPvp, setPendingPvp] = useState<BoxingSimState | null>(null);
   const makeSim = useCallback(
-    (mode: "bot" | "pvp", difficulty: BoxingBotDifficulty, roundsToWin: 1 | 2) =>
+    (mode: "bot" | "pvp", difficulty: BoxingBotDifficulty, roundsToWin: 1 | 2, practiceMode = false) =>
       createBoxingSim({
-        hostId: currentUserId, hostName: currentUserName, mode, difficulty, roundsToWin,
+        hostId: currentUserId, hostName: currentUserName, mode, difficulty, roundsToWin, practiceMode,
         hostSkinHex: selfStyle?.skinColor, hostHairHex: selfStyle?.hairColor,
       }),
     [currentUserId, currentUserName, selfStyle?.hairColor, selfStyle?.skinColor],
@@ -364,7 +364,7 @@ export function WorldBoxingHud({
   }, [applyMoveDir, onExit, performMove]);
 
   function startLivePractice() {
-    simRef.current = makeSim("bot", "sparring", 1);
+    simRef.current = makeSim("bot", "sparring", 1, true);
     setPendingPvp(null);
     setInSetup(false);
     practice.startPractice("boxing");
@@ -379,7 +379,7 @@ export function WorldBoxingHud({
 
   function handleStartFromSetup(skipAutoPractice = false) {
     const startAsPractice = !skipAutoPractice && setupMode === "bot" && practice.triggerIfFirstTime("boxing");
-    const fresh = makeSim(setupMode, startAsPractice ? "sparring" : setupDiff, setupRounds);
+    const fresh = makeSim(setupMode, startAsPractice ? "sparring" : setupDiff, setupRounds, startAsPractice);
     simRef.current = fresh;
     setPendingPvp(null);
     setInSetup(false);

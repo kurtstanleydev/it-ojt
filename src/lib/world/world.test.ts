@@ -443,17 +443,29 @@ describe("world Manila sky phases", () => {
       }
     }
 
-    // Center sprint turf walkway under the Cable Crossover bridge (x=0, z=4.5 -> -3.5) is clear
-    const underBridge = resolveInteriorMovement(
+    // Central grand walkway from South Entrance (x=0, z=4.5) straight to Reception (z=-3.5) is 100% clear
+    const receptionWalk = resolveInteriorMovement(
       0,
-      -1.0,
+      4.5,
       0,
-      -2.2,
+      -8.0,
       grid,
       0.36,
       MOBY_GYM_INTERIOR_BOUNDS,
     );
-    expect(underBridge.z).toBeCloseTo(-3.2, 3);
+    expect(receptionWalk.z).toBeCloseTo(-3.5, 3);
+
+    // Wide East Boxing Arena archway (z=0, x=2.0 -> 10.0) is 100% unobstructed by cardio/bag!
+    const arenaWalk = resolveInteriorMovement(
+      2.0,
+      0,
+      8.0,
+      0,
+      grid,
+      0.36,
+      MOBY_GYM_INTERIOR_BOUNDS,
+    );
+    expect(arenaWalk.x).toBeCloseTo(10.0, 3);
 
     // Moby Gym expanded exit mat triggers cleanly at south doorway
     expect(

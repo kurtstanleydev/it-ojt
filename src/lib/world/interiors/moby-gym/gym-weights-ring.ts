@@ -7,7 +7,8 @@ import { makeFrontSignBox as makeFrontPanel } from "@/lib/world/three-utils";
 export interface GymWeightsHandles {
   cageX: number;
   cageZ: number;
-  cableZ: number;
+  cableX: number;
+  sledX: number;
   olyBarGroup: THREE.Group;
   cableStacks: THREE.Mesh[];
   cablePulleys: THREE.Mesh[];
@@ -284,33 +285,33 @@ export function buildGymWeightsAndTurf(
   root.add(stretchProxy);
   interactables.push(stretchProxy);
 
-  // 7. CENTER: Dual-Tower Cable Crossover + Emerald Functional Sprint Turf + Prowler Sled + Plyo/KB Rack
-  const cableZ = -2.15;
+  // 7. WEST-CENTER SPINE: Rotated N-S Dual-Tower Cable Crossover + Emerald Functional Sprint Turf + Prowler Sled + Plyo/KB Island
+  const cableX = -3.75;
   const cableStacks: THREE.Mesh[] = [];
   const cablePulleys: THREE.Mesh[] = [];
-  for (const sx of [-2.35, 2.35]) {
-    const tower = new three.Mesh(new three.BoxGeometry(0.76, 2.55, 0.88), steelDarkMat);
-    tower.position.set(sx, 1.275, cableZ);
+  for (const sz of [-1.95, 1.95]) {
+    const tower = new three.Mesh(new three.BoxGeometry(0.88, 2.55, 0.76), steelDarkMat);
+    tower.position.set(cableX, 1.275, sz);
     tower.castShadow = true;
     root.add(tower);
-    const stack = new three.Mesh(new three.BoxGeometry(0.42, 0.72, 0.24), orangeMat);
-    stack.position.set(sx, 0.68, cableZ + 0.36);
+    const stack = new three.Mesh(new three.BoxGeometry(0.24, 0.72, 0.42), orangeMat);
+    stack.position.set(cableX + 0.36, 0.68, sz);
     root.add(stack);
     cableStacks.push(stack);
     const guide = new three.Mesh(new three.CylinderGeometry(0.025, 0.025, 2.3, 7), chromeMat);
-    guide.position.set(sx + (sx < 0 ? 0.38 : -0.38), 1.25, cableZ);
+    guide.position.set(cableX, 1.25, sz + (sz < 0 ? 0.38 : -0.38));
     root.add(guide);
-    const pulley = new three.Mesh(new three.BoxGeometry(0.16, 0.22, 0.18), orangeMat);
-    pulley.position.set(sx + (sx < 0 ? 0.38 : -0.38), 1.55, cableZ);
+    const pulley = new three.Mesh(new three.BoxGeometry(0.18, 0.22, 0.16), orangeMat);
+    pulley.position.set(cableX, 1.55, sz + (sz < 0 ? 0.38 : -0.38));
     root.add(pulley);
     cablePulleys.push(pulley);
   }
-  const cableBridge = new three.Mesh(new three.BoxGeometry(5.35, 0.16, 0.32), steelDarkMat);
-  cableBridge.position.set(0, 2.5, cableZ);
+  const cableBridge = new three.Mesh(new three.BoxGeometry(0.32, 0.16, 4.55), steelDarkMat);
+  cableBridge.position.set(cableX, 2.5, 0);
   cableBridge.castShadow = true;
   root.add(cableBridge);
-  const bridgeAccent = new three.Mesh(new three.BoxGeometry(4.2, 0.06, 0.36), orangeMat);
-  bridgeAccent.position.set(0, 2.5, cableZ);
+  const bridgeAccent = new three.Mesh(new three.BoxGeometry(0.36, 0.06, 3.5), orangeMat);
+  bridgeAccent.position.set(cableX, 2.5, 0);
   root.add(bridgeAccent);
   // Dynamic steel cable lines rendered only while playing Cable Crossover Chest Fly
   const cableLineL = new three.Mesh(unitCableGeo, chromeMat);
@@ -318,24 +319,25 @@ export function buildGymWeightsAndTurf(
   cableLineL.visible = false;
   cableLineR.visible = false;
   root.add(cableLineL, cableLineR);
-  const cableProxy = makeProxy("workout", "gym-cable-crossover", 5.2, 2.5, 1.3, 0, 1.25, cableZ);
+  const cableProxy = makeProxy("workout", "gym-cable-crossover", 1.3, 2.5, 4.4, cableX, 1.25, 0);
   root.add(cableProxy);
   interactables.push(cableProxy);
 
-  // Emerald Sprint Turf Strip with crisp 1M..5M white yardage markings!
+  // Emerald Sprint Turf Strip positioned beside the central entry spine (x: -1.85..0.75, z: -2.15..3.25)
   const turfTex = createGymTurfTexture(three, anisotropy);
   const turfMesh = new three.Mesh(
-    new three.PlaneGeometry(3.15, 5.8),
+    new three.PlaneGeometry(2.6, 5.4),
     new three.MeshLambertMaterial({ map: turfTex }),
   );
   turfMesh.rotation.x = -Math.PI / 2;
-  turfMesh.position.set(0, 0.016, 1.45);
+  turfMesh.position.set(-0.55, 0.016, 0.55);
   turfMesh.receiveShadow = true;
   root.add(turfMesh);
 
-  // Weighted Prowler Push Sled at (0.95, 0.35) — upright orange push poles on the South (+Z) rear end!
+  // Weighted Prowler Push Sled at (-1.15, 0.35) — keeps x=0 entrance-to-reception boulevard 100% open!
+  const sledX = -1.15;
   const sledGroup = new three.Group();
-  sledGroup.position.set(0.95, 0.02, 0.35);
+  sledGroup.position.set(sledX, 0.02, 0.35);
   for (const sx of [-0.32, 0.32]) {
     const ski = new three.Mesh(new three.BoxGeometry(0.12, 0.06, 1.05), steelDarkMat);
     ski.position.set(sx, 0.03, 0);
@@ -351,21 +353,21 @@ export function buildGymWeightsAndTurf(
   sledPlate.position.set(0, 0.22, 0.08);
   sledGroup.add(sledPlate);
   root.add(sledGroup);
-  const sledProxy = makeProxy("workout", "gym-turf-sled", 1.5, 1.2, 2.0, 0.95, 0.6, 0.35);
+  const sledProxy = makeProxy("workout", "gym-turf-sled", 1.5, 1.2, 2.0, sledX, 0.6, 0.35);
   root.add(sledProxy);
   interactables.push(sledProxy);
 
-  // 3-Step Wood Plyo Jump Boxes + 6 Instanced Kettlebells at (-2.85, 1.65)
+  // 3-Step Wood Plyo Jump Boxes + 6 Instanced Kettlebells tucked cleanly at (-3.75, 4.25)
   const plyo1 = new three.Mesh(new three.BoxGeometry(0.66, 0.62, 0.66), oakMat);
-  plyo1.position.set(-2.85, 0.31, 0.95);
+  plyo1.position.set(-3.75, 0.31, 3.6);
   plyo1.castShadow = true;
   root.add(plyo1);
   const plyo2 = new three.Mesh(new three.BoxGeometry(0.52, 0.44, 0.52), oakMat);
-  plyo2.position.set(-2.85, 0.22, 1.65);
+  plyo2.position.set(-3.75, 0.22, 4.26);
   plyo2.castShadow = true;
   root.add(plyo2);
   const kbStand = new three.Mesh(new three.BoxGeometry(0.58, 0.34, 0.85), steelDarkMat);
-  kbStand.position.set(-2.85, 0.17, 2.38);
+  kbStand.position.set(-3.75, 0.17, 4.92);
   root.add(kbStand);
   const kbInst = new three.InstancedMesh(
     new three.SphereGeometry(0.12, 8, 7),
@@ -374,9 +376,9 @@ export function buildGymWeightsAndTurf(
   );
   for (let k = 0; k < 6; k += 1) {
     dummy.position.set(
-      -2.98 + (k % 2) * 0.26,
+      -3.88 + (k % 2) * 0.26,
       0.44,
-      2.1 + Math.floor(k / 2) * 0.28,
+      4.64 + Math.floor(k / 2) * 0.28,
     );
     dummy.rotation.set(0, 0, 0);
     dummy.scale.set(1, 1.15, 1);
@@ -389,7 +391,8 @@ export function buildGymWeightsAndTurf(
   return {
     cageX,
     cageZ,
-    cableZ,
+    cableX,
+    sledX,
     olyBarGroup,
     cableStacks,
     cablePulleys,

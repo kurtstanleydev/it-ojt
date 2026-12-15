@@ -381,5 +381,37 @@ describe("Mini-game first-time tutorial catalog & controls guide", () => {
     // Safe SSR / Node fallback defaults to showing first-time tutorial
     expect(shouldAutoShowMinigameTutorial("basketball-kuroko")).toBe(true);
     setMinigameTutorialAutoShow("basketball-kuroko", false);
+
+    // Practice-mode AI stays ultra-easy across Boxing, Full-Court Basketball, UNO, and Tic-Tac-Toe
+    let pBox = createBoxingSim({ hostId: "u1", hostName: "Kurt", mode: "bot", practiceMode: true });
+    expect(pBox.red.name).toBe("Training Dummy");
+    pBox = setBoxingSimMoveDir(pBox, "blue", 1);
+    for (let i = 0; i < 30; i += 1) pBox = stepBoxingSim(pBox, 0.05);
+    expect(pBox.red.guarding).toBe(false);
+    expect(pBox.blue.hp).toBeGreaterThanOrEqual(98);
+
+    const pFc = createFullCourtMatch("3v3", "solo", "u1", "Kurt");
+    pFc.practiceMode = true;
+    for (let i = 0; i < 20; i += 1) stepFullCourtMatch(pFc, 0.04, {});
+    expect(pFc.redScore).toBe(0);
+    expect(pFc.players.filter((p) => p.team === "red").every((p) => p.steals === 0 && p.blocks === 0)).toBe(true);
+
+    const pTtt = createTttState({ playerXId: "u1", playerXName: "Kurt", vsBot: true, mode: "classic" });
+    pTtt.board = ["O", "O", null, "X", null, null, null, null, null];
+    pTtt.turn = "O";
+    expect(chooseBotTttMove(pTtt, { easy: true })).not.toBe(2);
+
+    const pUno = startUnoMatch(createUnoLobby("u1", "Kurt"), () => 0.42);
+    const botIdx = pUno.players.findIndex((p) => p.isBot);
+    if (botIdx >= 0) {
+      const lowHand = {
+        ...pUno,
+        currentTurnIdx: botIdx,
+        players: pUno.players.map((p, idx) =>
+          idx === botIdx ? { ...p, hand: p.hand.slice(0, 2) } : p,
+        ),
+      };
+      expect(chooseBotUnoMove(lowHand, { gentle: true }).action).toBe("draw");
+    }
   });
 });

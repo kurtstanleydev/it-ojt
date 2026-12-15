@@ -149,10 +149,11 @@ export function WorldUnoModal({
 
   useEffect(() => {
     if (match.status !== "playing" || !isHost || !currentActor?.isBot) return;
-    const delayMs = uiFx.cardFlightAnim ? 820 : 620;
+    const isPracticing = practice.isPracticing;
+    const delayMs = isPracticing ? 1050 : uiFx.cardFlightAnim ? 820 : 620;
     const timer = window.setTimeout(() => {
       const cur = matchRef.current;
-      const move = chooseBotUnoMove(cur);
+      const move = chooseBotUnoMove(cur, { gentle: isPracticing });
       if (move.action === "play") playWorldChime(640);
       broadcastState(
         move.action === "play"
@@ -161,7 +162,7 @@ export function WorldUnoModal({
       );
     }, delayMs);
     return () => window.clearTimeout(timer);
-  }, [match.status, match.turnSeq, isHost, currentActor, broadcastState, uiFx.cardFlightAnim]);
+  }, [match.status, match.turnSeq, isHost, currentActor, broadcastState, uiFx.cardFlightAnim, practice.isPracticing]);
 
   const selfIdx = match.players.findIndex((p) => p.id === currentUserId);
   const selfPlayer = selfIdx >= 0 ? (match.players[selfIdx] ?? null) : null;

@@ -137,15 +137,16 @@ export function WorldTttModal({
     }
   }, [currentUserId, sendWorldEvent]);
 
-  // Bot auto-response while actively playing (including live practice drills!)
+  // Bot auto-response while actively playing (ultra-easy friendly bot during Practice Mode!)
   useEffect(() => {
     if (phase !== "playing" || !game.vsBot || game.winner !== null || game.turn !== "O") return;
+    const isPracticing = practice.isPracticing;
     const timer = window.setTimeout(() => {
-      const idx = chooseBotTttMove(gameRef.current);
+      const idx = chooseBotTttMove(gameRef.current, { easy: isPracticing });
       if (idx >= 0) { playWorldChime(520); setGame((prev) => applyTttMove(prev, idx, "O")); }
-    }, uiFx.microMotion ? 420 : 280);
+    }, isPracticing ? 580 : uiFx.microMotion ? 420 : 280);
     return () => window.clearTimeout(timer);
-  }, [phase, game.vsBot, game.turn, game.winner, game.seq, uiFx.microMotion]);
+  }, [phase, game.vsBot, game.turn, game.winner, game.seq, uiFx.microMotion, practice.isPracticing]);
 
   const myMark: TttMark | null = game.playerXId === currentUserId ? "X" : game.playerOId === currentUserId ? "O" : null;
   const canPlay = phase === "playing" && game.winner === null && myMark !== null && game.turn === myMark && (game.vsBot || Boolean(game.playerOId));

@@ -24,20 +24,21 @@ export const MOBY_GYM_META = {
   shopId: "gym" as const,
   title: "Moby Gym",
   keeperName: "Coach Marcus",
-  greeting: "Welcome to Moby Gym! Weights, turf, and the East Boxing Arena are open.",
+  greeting: "Welcome to Moby Gym! Weights, turf, cardio bay, and the East Boxing Arena are open.",
 };
 
 export const MOBY_GYM_CAMERA_CONFIG = FLAGSHIP_CAMERA_CONFIG;
 
 /**
- * Pure geometry-matched Moby Gym interior hitboxes & stations (exported for deterministic unit tests).
+ * Pure geometry-matched Moby Gym interior hitboxes & stations (reorganized into 4 clear zones
+ * with an unobstructed Reception sightline and wide-open East Boxing Arena archway).
  */
 export function buildMobyGymLayoutData(): {
   hitboxes: WorldHitbox[];
   stations: ShopInteriorStation[];
 } {
   const hitboxes: WorldHitbox[] = [
-    // Reception & Protein Juice Bar (North-Center)
+    // Reception & Protein Juice Bar (North-Center, 100% unobstructed!)
     aabbFromRect(-2.8, -6.4, 5.6, 2.02),
     // NW Olympic Squat Cage + Bench & Plate Storage Tree + Chalk Bucket
     aabbFromRect(-7.52, -5.85, 2.04, 1.85),
@@ -49,27 +50,27 @@ export function buildMobyGymLayoutData(): {
     aabbFromCenter(-6.2, 1.55, 1.48, 0.66),
     // SW Mobility & Foam Roller Rack
     aabbFromCenter(-8.55, 4.7, 0.55, 1.4),
-    // Center Dual-Tower Cable Crossover (wide 3.88m open center passage!)
-    aabbFromCenter(-2.35, -2.15, 0.82, 1.0),
-    aabbFromCenter(2.35, -2.15, 0.82, 1.0),
-    // Functional Turf Push Sled + Plyo Box / Kettlebell Rack
-    aabbFromCenter(0.95, 0.35, 0.85, 1.15),
-    aabbFromCenter(-2.85, 1.65, 0.9, 2.35),
+    // West-Center Strength Spine: Rotated N-S Dual-Tower Cable Crossover (3.14m wide walk-through!)
+    aabbFromCenter(-3.75, -1.95, 0.88, 0.76),
+    aabbFromCenter(-3.75, 1.95, 0.88, 0.76),
+    // Functional Turf Push Sled (West turf lane, keeps x=0 entry promenade 100% open!) + SW Plyo/KB Island
+    aabbFromCenter(-1.15, 0.35, 0.85, 1.15),
+    aabbFromCenter(-3.75, 4.25, 0.9, 2.15),
     // NE Lockers, Slatted Oak Bench, Water Fountain & Snake Plant
     aabbFromRect(4.35, -6.65, 4.5, 0.72),
     aabbFromCenter(6.55, -4.55, 2.4, 0.56),
-    circleHitbox(8.55, -4.65, 0.38),
-    circleHitbox(4.05, -6.15, 0.36),
-    // East Wall Boxing Bag, 3 Treadmills, Air Bike & Rower
-    circleHitbox(7.85, -1.75, 0.34),
-    aabbFromRect(6.55, -0.58, 2.35, 3.86),
-    aabbFromCenter(7.65, 4.65, 1.35, 0.72),
-    aabbFromCenter(4.85, 4.25, 0.68, 2.15),
-    // East Boxing Pavilion Steel-and-Glass Partition Wall (x = 9.25, open central archway z: -2.2..2.2)
+    circleHitbox(8.55, -5.45, 0.38),
+    circleHitbox(3.95, -6.15, 0.36),
+    // SE Unified Commercial Cardio Bay (Rower + 3 North-Facing Treadmills + Air Bike)
+    aabbFromCenter(2.75, 4.55, 0.68, 2.08),
+    aabbFromRect(3.8, 3.55, 3.8, 2.2),
+    aabbFromCenter(8.3, 4.65, 0.72, 1.35),
+    // East Boxing Pavilion Steel-and-Glass Partition Wall (x = 9.25, wide-open archway z: -2.2..2.2)
     aabbFromRect(9.1, -6.5, 0.3, 4.3),
     aabbFromRect(9.1, 2.2, 0.3, 4.3),
-    // East Boxing Pavilion Championship Ring (3.8m x 3.8m centered at 12.5, -0.35)
+    // East Boxing Pavilion: Championship Ring (12.5, -0.35) + Heavy Bag Warm-Up Corner (10.65, 4.15)
     aabbFromCenter(12.5, -0.35, 3.88, 3.88),
+    circleHitbox(10.65, 4.15, 0.36),
     // South NFC Entry Turnstile Pillars
     aabbFromCenter(-1.85, 5.45, 0.36, 0.65),
     aabbFromCenter(1.85, 5.45, 0.36, 0.65),
@@ -154,13 +155,13 @@ export function buildMobyGymLayoutData(): {
       minigameId: "boxing-bag",
       label: "Heavy Bag Boxing",
       hint: "Jab / Cross / Hook",
-      interactX: 6.75,
-      interactZ: -1.75,
-      actionX: 7.05,
-      actionZ: -1.75,
-      actionYaw: Math.PI * 0.5,
-      unseatX: 6.75,
-      unseatZ: -1.75,
+      interactX: 11.65,
+      interactZ: 4.15,
+      actionX: 11.42,
+      actionZ: 4.15,
+      actionYaw: -Math.PI * 0.5,
+      unseatX: 11.65,
+      unseatZ: 4.15,
     },
     {
       id: "gym-turf-sled",
@@ -168,12 +169,12 @@ export function buildMobyGymLayoutData(): {
       minigameId: "turf-sled",
       label: "Prowler Sled Push",
       hint: "5m Turf Sprint",
-      interactX: 0.95,
+      interactX: -1.15,
       interactZ: 1.65,
-      actionX: 0.95,
-      actionZ: 3.31,
+      actionX: -1.15,
+      actionZ: 3.05,
       actionYaw: Math.PI,
-      unseatX: 0.0,
+      unseatX: -0.1,
       unseatZ: 1.65,
     },
     {
@@ -182,13 +183,13 @@ export function buildMobyGymLayoutData(): {
       minigameId: "treadmill-run",
       label: "Treadmill Tempo Run",
       hint: "Pace-Keeper Run",
-      interactX: 5.8,
-      interactZ: 1.35,
-      actionX: 7.55,
-      actionZ: 1.35,
-      actionYaw: Math.PI * 0.5,
-      unseatX: 5.8,
-      unseatZ: 1.35,
+      interactX: 5.7,
+      interactZ: 2.95,
+      actionX: 5.7,
+      actionZ: 4.75,
+      actionYaw: Math.PI,
+      unseatX: 5.7,
+      unseatZ: 2.95,
     },
     {
       id: "gym-rower",
@@ -196,13 +197,13 @@ export function buildMobyGymLayoutData(): {
       minigameId: "ergo-row",
       label: "Indoor Rowing Ergometer",
       hint: "Drive & Release",
-      interactX: 3.95,
-      interactZ: 4.25,
-      actionX: 4.85,
-      actionZ: 4.48,
+      interactX: 2.75,
+      interactZ: 2.95,
+      actionX: 2.75,
+      actionZ: 4.78,
       actionYaw: Math.PI,
-      unseatX: 3.95,
-      unseatZ: 4.25,
+      unseatX: 2.75,
+      unseatZ: 2.95,
     },
     {
       id: "gym-cable-crossover",
@@ -210,13 +211,13 @@ export function buildMobyGymLayoutData(): {
       minigameId: "cable-fly",
       label: "Cable Crossover Chest Fly",
       hint: "Peak Squeeze Mini-Game",
-      interactX: 0,
-      interactZ: -1.25,
-      actionX: 0,
-      actionZ: -1.78,
-      actionYaw: 0,
-      unseatX: 0,
-      unseatZ: -1.25,
+      interactX: -2.75,
+      interactZ: 0,
+      actionX: -3.35,
+      actionZ: 0,
+      actionYaw: Math.PI * 0.5,
+      unseatX: -2.75,
+      unseatZ: 0,
     },
     {
       id: "gym-stretch-mat",

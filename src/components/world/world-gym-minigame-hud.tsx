@@ -161,7 +161,7 @@ export function WorldGymMinigameHud({
       const practicing = practiceRef.current !== null;
       if (!s.done) {
         const savedElapsed = s.elapsed;
-        const outcome = stepGymSim(s, dt);
+        const outcome = stepGymSim(s, practicing ? dt * 0.55 : dt);
         if (practicing) {
           s.elapsed = savedElapsed;
           if (s.done) s.done = false;

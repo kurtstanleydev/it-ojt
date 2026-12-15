@@ -193,6 +193,7 @@ export function WorldBasketballHud({
       const sim = fcSimRef.current;
       const pState = practice.practiceRef.current;
       const practicingFc = pState?.id === "basketball-fullcourt";
+      sim.practiceMode = practicingFc;
       if (practicingFc) {
         sim.clockSec = Math.max(sim.clockSec, 60);
         sim.shotClockSec = 24;
@@ -272,7 +273,9 @@ export function WorldBasketballHud({
       const inp = readKInput();
       const sim = kSimRef.current;
       const pState = practice.practiceRef.current;
-      if (pState?.id === "basketball-kuroko") {
+      const practicingK = pState?.id === "basketball-kuroko";
+      sim.practiceMode = practicingK;
+      if (practicingK) {
         sim.possession = "player"; sim.mustClearArc = false; sim.shotClock = 14; sim.botScore = 0; sim.done = false;
         if (!pState.allDone && pState.stepIndex === 3) sim.zoneGauge = 100;
         if (Math.hypot(inp.moveX, inp.moveZ) > 0.25) {

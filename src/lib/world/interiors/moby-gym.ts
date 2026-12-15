@@ -62,7 +62,8 @@ export function buildMobyGymInterior(
   const {
     cageX,
     cageZ,
-    cableZ,
+    cableX,
+    sledX,
     olyBarGroup,
     cableStacks,
     cablePulleys,
@@ -74,6 +75,7 @@ export function buildMobyGymInterior(
     bagPivot,
     tmBeltStripes,
     airWheel,
+    rowX,
     rowAccent,
     rowSeat,
     rowHandle,
@@ -160,9 +162,9 @@ export function buildMobyGymInterior(
       olyBarGroup.position.y += (1.38 - olyBarGroup.position.y) * Math.min(1, dt * 10);
       olyBarGroup.position.z += (cageZ - 0.45 - olyBarGroup.position.z) * Math.min(1, dt * 10);
       sledGroup.position.z += (0.35 - sledGroup.position.z) * Math.min(1, dt * 6);
-      rowSeat.position.z += (4.48 - rowSeat.position.z) * Math.min(1, dt * 8);
-      rowHandle.position.set(4.85, 0.66, 3.74);
-      orientCable(rowChain, 4.85, 0.56, 3.45, 4.85, 0.66, 3.74);
+      rowSeat.position.z += (4.78 - rowSeat.position.z) * Math.min(1, dt * 8);
+      rowHandle.position.set(rowX, 0.66, 4.04);
+      orientCable(rowChain, rowX, 0.56, 3.75, rowX, 0.66, 4.04);
       cableLineL.visible = false;
       cableLineR.visible = false;
       for (const s of cableStacks) s.position.y += (0.68 - s.position.y) * Math.min(1, dt * 10);
@@ -189,36 +191,36 @@ export function buildMobyGymInterior(
       }
     } else if (workout.kind === "turf-sled") {
       // Prowler Sled Push: sled & villager sprint together North across 5M turf with hands gripping the orange poles!
-      const sledZ = 2.65 - Math.max(0, Math.min(1, workout.trackProgress)) * 3.4;
+      const sledZ = 2.4 - Math.max(0, Math.min(1, workout.trackProgress)) * 3.4;
       sledGroup.position.z += (sledZ - sledGroup.position.z) * Math.min(1, dt * 12);
-      return { overridePlayerPos: { x: 0.95, z: sledGroup.position.z + 0.66 } };
+      return { overridePlayerPos: { x: sledX, z: sledGroup.position.z + 0.66 } };
     } else if (workout.kind === "ergo-row") {
       // Indoor Rowing Ergometer: villager glides cleanly ON TOP of the Concept2 seat while pulling the handle & chain!
       const pull = Math.max(0, Math.min(1, workout.phase));
-      const targetSeatZ = 4.04 + pull * 0.52;
+      const targetSeatZ = 4.34 + pull * 0.52;
       rowSeat.position.z += (targetSeatZ - rowSeat.position.z) * Math.min(1, dt * 14);
       const handleZ = rowSeat.position.z - 0.38 + pull * 0.24;
       const handleY = 0.72 + pull * 0.08;
-      rowHandle.position.set(4.85, handleY, handleZ);
-      orientCable(rowChain, 4.85, 0.56, 3.45, 4.85, handleY, handleZ);
+      rowHandle.position.set(rowX, handleY, handleZ);
+      orientCable(rowChain, rowX, 0.56, 3.75, rowX, handleY, handleZ);
       rowAccent.rotation.x += dt * (4 + workout.intensity * 10);
-      return { overridePlayerPos: { x: 4.85, z: rowSeat.position.z } };
+      return { overridePlayerPos: { x: rowX, z: rowSeat.position.z } };
     } else if (workout.kind === "cable-fly") {
-      // Cable Crossover Chest Fly: live taut steel cables pull both weight stacks UP as arms sweep inward!
+      // Cable Crossover Chest Fly (rotated N-S): taut steel cables pull both weight stacks UP as arms sweep inward!
       const sq = Math.max(0, Math.min(1, workout.phase));
       const pulleyY = 1.55 - sq * 0.22;
       for (const s of cableStacks) s.position.y = 0.68 + sq * 0.88;
       for (const p of cablePulleys) p.position.y = pulleyY;
-      const handX = 0.54 - sq * 0.38;
+      const handZ = 0.54 - sq * 0.38;
       const handY = 0.92 + sq * 0.06;
-      const handZ = -1.78 + 0.14 + sq * 0.24;
-      orientCable(cableLineL, -1.97, pulleyY, cableZ, -handX, handY, handZ);
-      orientCable(cableLineR, 1.97, pulleyY, cableZ, handX, handY, handZ);
+      const handX = -3.35 + 0.14 + sq * 0.24;
+      orientCable(cableLineL, cableX, pulleyY, -1.57, handX, handY, -handZ);
+      orientCable(cableLineR, cableX, pulleyY, 1.57, handX, handY, handZ);
     } else if (workout.kind === "treadmill-run") {
       const beltSpeed = 0.65 + workout.intensity * 2.1;
       for (const stMesh of tmBeltStripes) {
-        stMesh.position.x -= beltSpeed * dt;
-        if (stMesh.position.x < 6.72) stMesh.position.x += 1.56;
+        stMesh.position.z += beltSpeed * dt;
+        if (stMesh.position.z > 5.42) stMesh.position.z -= 1.56;
       }
       airWheel.rotation.z -= dt * (4 + workout.intensity * 10);
     }

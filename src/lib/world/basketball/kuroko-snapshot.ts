@@ -39,6 +39,7 @@ export interface BasketballSimState {
   camView: BasketballCamView;
   started: boolean;
   done: boolean;
+  practiceMode?: boolean;
   winner: "player" | "bot" | null;
   possession: BasketballPossession;
   lastShooter: "player" | "bot";

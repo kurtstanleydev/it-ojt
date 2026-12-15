@@ -428,18 +428,24 @@ export function callUnoOrCatch(
 
 export function chooseBotUnoMove(
   state: UnoMatchState,
+  opts?: { gentle?: boolean },
 ): { action: "play"; cardId: string; chosenColor: UnoColor } | { action: "draw" } {
   const bot = state.players[state.currentTurnIdx];
   const top = state.discardPile[state.discardPile.length - 1];
   if (!bot) return { action: "draw" };
+  // In Practice Mode, bot never races to beat the learner & avoids harsh +2/+4/Skip attacks!
+  if (opts?.gentle && bot.hand.length <= 2) return { action: "draw" };
   const playable = bot.hand.filter((c) => canPlayUnoCard(c, top, state.activeColor));
   if (playable.length === 0) return { action: "draw" };
 
-  // Prefer non-wild action/matching cards first, saving Wilds for emergencies.
-  const preferred =
-    playable.find((c) => c.color !== "wild" && ACTION_VALUES.includes(c.value)) ??
-    playable.find((c) => c.color !== "wild") ??
-    playable[0]!;
+  const preferred = opts?.gentle
+    ? (playable.find((c) => c.color !== "wild" && !ACTION_VALUES.includes(c.value)) ??
+        playable.find((c) => c.color !== "wild" && c.value !== "draw2") ??
+        playable.find((c) => c.value !== "wild4") ??
+        playable[0]!)
+    : (playable.find((c) => c.color !== "wild" && ACTION_VALUES.includes(c.value)) ??
+        playable.find((c) => c.color !== "wild") ??
+        playable[0]!);
 
   const counts: Record<UnoColor, number> = { red: 0, yellow: 0, green: 0, blue: 0 };
   for (const c of bot.hand) {

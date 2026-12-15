@@ -309,7 +309,12 @@ export function releaseBasketballShot(state: BasketballSimState): BasketballActi
   const inSweet = state.meter >= win.sweetMin && state.meter <= win.sweetMax;
 
   const botBlocked =
-    !inPerfect && !state.inZone && !isFadeaway && win.contestLevel > 0.78 && nextRand(state) < 0.24;
+    !state.practiceMode &&
+    !inPerfect &&
+    !state.inZone &&
+    !isFadeaway &&
+    win.contestLevel > 0.78 &&
+    nextRand(state) < 0.24;
 
   let made: boolean;
   if (botBlocked) {
@@ -322,12 +327,12 @@ export function releaseBasketballShot(state: BasketballSimState): BasketballActi
     made = true;
     state.lastReleaseGrade = "GREEN";
   } else if (inSweet) {
-    const baseMake = state.inZone || state.styleId === "aomine" || isDunk ? 1 : 0.95 - win.contestLevel * 0.28;
+    const baseMake = state.practiceMode || state.inZone || state.styleId === "aomine" || isDunk ? 1 : 0.95 - win.contestLevel * 0.28;
     made = nextRand(state) <= baseMake;
     state.lastReleaseGrade = "GOOD";
   } else {
     const missDist = Math.min(Math.abs(state.meter - win.sweetMin), Math.abs(state.meter - win.sweetMax));
-    made = nextRand(state) <= Math.max(0.05, 0.25 - missDist * 0.65 - win.contestLevel * 0.14);
+    made = state.practiceMode ? nextRand(state) <= 0.72 : nextRand(state) <= Math.max(0.05, 0.25 - missDist * 0.65 - win.contestLevel * 0.14);
     state.lastReleaseGrade = state.meter < win.sweetMin ? "EARLY" : "LATE";
   }
   state.releaseGradeTimer = 0.95;

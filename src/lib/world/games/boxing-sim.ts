@@ -28,6 +28,7 @@ export type BoxingBotDifficulty = "sparring" | "pro" | "champ";
 export interface BoxingSimState {
   matchId: string; hostId: string; mode: "bot" | "pvp";
   difficulty: BoxingBotDifficulty; roundsToWin: 1 | 2;
+  practiceMode?: boolean;
   status: "lobby" | "fighting" | "round_over" | "match_over";
   round: number; roundTimeLeftSec: number;
   blue: BoxingSimFighter; red: BoxingSimFighter;
@@ -82,23 +83,25 @@ function makeFighter(
 export function createBoxingSim(options: {
   hostId: string; hostName: string; mode: "bot" | "pvp";
   difficulty?: BoxingBotDifficulty; roundsToWin?: 1 | 2;
+  practiceMode?: boolean;
   hostSkinHex?: string; hostHairHex?: string;
 }): BoxingSimState {
   const isBot = options.mode === "bot";
   const difficulty: BoxingBotDifficulty = options.difficulty ?? "pro";
   const roundsToWin: 1 | 2 = options.roundsToWin === 1 ? 1 : 2;
-  const botLabel = difficulty === "sparring" ? "Rookie Bot" : difficulty === "champ" ? "Champ Tyson" : "Coach Tyson";
+  const practiceMode = Boolean(options.practiceMode);
+  const botLabel = practiceMode ? "Training Dummy" : difficulty === "sparring" ? "Rookie Bot" : difficulty === "champ" ? "Champ Tyson" : "Coach Tyson";
   return {
     matchId: `box-${Date.now().toString(36)}`, hostId: options.hostId, mode: options.mode,
-    difficulty, roundsToWin,
+    difficulty, roundsToWin, practiceMode,
     status: isBot ? "fighting" : "lobby", round: 1, roundTimeLeftSec: ROUND_SEC,
     blue: makeFighter(options.hostId, options.hostName, "blue", false, 0, options.hostSkinHex, options.hostHairHex),
     red: makeFighter(isBot ? "bot-tyson" : "", isBot ? botLabel : "Waiting...", "red", isBot),
-    callout: isBot ? "ROUND 1 · FIGHT!" : "WAITING FOR RED CORNER", calloutSeq: 1,
+    callout: practiceMode ? "PRACTICE RING · TAKE YOUR TIME" : isBot ? "ROUND 1 · FIGHT!" : "WAITING FOR RED CORNER", calloutSeq: 1,
     winnerCorner: null, seq: 0, cameraShake: 0, hitstopSec: 0, impactSeq: 0,
     impactX: GYM_BOXING_RING_CENTER.x, impactY: GYM_BOXING_RING_CENTER.deckY + 1.15,
     impactZ: GYM_BOXING_RING_CENTER.z, impactKind: "hit",
-    aiTimer: difficulty === "sparring" ? 0.65 : difficulty === "champ" ? 0.3 : 0.45, aiMoveDir: -1, aiStepCount: 0,
+    aiTimer: practiceMode ? 3.2 : difficulty === "sparring" ? 0.65 : difficulty === "champ" ? 0.3 : 0.45, aiMoveDir: practiceMode ? 0 : -1, aiStepCount: 0,
   };
 }
 
@@ -280,16 +283,19 @@ function resolveStrike(state: BoxingSimState, atk: BoxingSimFighter, def: Boxing
 
   const brokeGuard = def.guarding && def.phase === "block";
   const scale = brokeGuard ? (atk.activeMove === "special" ? 0.72 : 0.55) : 1;
-  const dmg = Math.round(spec.dmg * scale * mult);
+  const isSoftPracticeTap = Boolean(state.practiceMode && atk.isBot);
+  const dmg = isSoftPracticeTap ? 1 : Math.round(spec.dmg * scale * mult);
   def.hp = Math.max(0, def.hp - dmg);
-  def.guarding = false;
-  def.phase = "hurt";
-  def.phaseTimer = brokeGuard ? 0.38 : spec.hurtDur;
-  def.phaseDur = def.phaseTimer;
-  def.activeMove = null;
-  def.hurtDir = atk.facing;
-  def.combo = 0;
-  def.ringX += atk.facing * spec.knockback * (brokeGuard ? 0.85 : 1);
+  if (!isSoftPracticeTap) {
+    def.guarding = false;
+    def.phase = "hurt";
+    def.phaseTimer = brokeGuard ? 0.38 : spec.hurtDur;
+    def.phaseDur = def.phaseTimer;
+    def.activeMove = null;
+    def.hurtDir = atk.facing;
+    def.combo = 0;
+  }
+  def.ringX += atk.facing * (isSoftPracticeTap ? 0.03 : spec.knockback * (brokeGuard ? 0.85 : 1));
   def.special = clamp(def.special + Math.round(dmg * 0.35), 0, 100);
 
   atk.combo += 1;
@@ -347,6 +353,14 @@ function stepBotAi(state: BoxingSimState, dt: number): void {
   state.aiTimer -= dt;
   const dist = Math.abs(bot.ringX - player.ringX);
   const canAct = bot.phase === "idle" || bot.phase === "block";
+
+  if (state.practiceMode) {
+    // Ultra-easy teaching dummy: never guards/dodges, stays in comfy range, only throws one slow light jab every ~3.8s
+    bot.guarding = false;
+    bot.moveDir = dist > 1.24 ? -1 : dist < 0.9 ? 1 : 0;
+    if (state.aiTimer <= 0 && canAct && dist <= 1.22) { startMoveInPlace(state, bot, "jab"); state.aiTimer = 3.8; }
+    return;
+  }
 
   const paceMult = state.difficulty === "sparring" ? 1.45 : state.difficulty === "champ" ? 0.72 : 1;
   const guardChance = state.difficulty === "sparring" ? 22 : state.difficulty === "champ" ? 64 : 46;

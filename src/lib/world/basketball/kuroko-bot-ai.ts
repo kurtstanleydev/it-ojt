@@ -12,6 +12,7 @@ import type { BasketballSfxKind } from "@/lib/world/sfx-basketball";
 
 export interface BotAiStateView {
   styleId: "kuroko" | "kagami" | "midorima" | "aomine" | "akashi";
+  practiceMode?: boolean;
   possession: "player" | "bot" | "loose" | "check-player" | "check-bot";
   mustClearArc: boolean;
   shotClock: number;
@@ -134,6 +135,19 @@ export function stepBotDefense(state: BotAiStateView, dt: number): BotStepResult
     // Leaped early on player's Pump Fake — momentarily stuck off-balance
     state.botVx *= Math.max(0, 1 - dt * 6);
     state.botVz *= Math.max(0, 1 - dt * 6);
+    state.botYaw = Math.atan2(state.playerDx - state.botDx, state.playerDz - state.botDz);
+    return {};
+  }
+
+  if (state.practiceMode) {
+    // Ultra-chill teaching defender: stays well back so beginners can practice moves & green timing freely
+    const toRimX = -state.playerDx;
+    const toRimZ = COURT_RIM_DZ - state.playerDz;
+    const rimDist = Math.hypot(toRimX, toRimZ) || 1;
+    const ratio = Math.min(0.85, 2.05 / rimDist);
+    const guardX = clamp(state.playerDx + toRimX * ratio, -1.9, 1.9);
+    const guardZ = clamp(state.playerDz + toRimZ * ratio, -1.55, 1.4);
+    steerBotToward(state, guardX, guardZ, 1.05, 3.2, dt);
     state.botYaw = Math.atan2(state.playerDx - state.botDx, state.playerDz - state.botDz);
     return {};
   }

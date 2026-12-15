@@ -286,7 +286,7 @@ export function stepBasketballMatch(
   }
 
   if (state.charging) {
-    const zoneSlow = state.inZone ? 0.78 : 1;
+    const zoneSlow = state.practiceMode ? 0.72 : state.inZone ? 0.78 : 1;
     state.meter += state.meterDir * spec.meterSpeed * zoneSlow * dt;
     if (state.meter >= 1) {
       state.meter = 1;

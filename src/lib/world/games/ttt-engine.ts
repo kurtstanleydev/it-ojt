@@ -127,12 +127,21 @@ export function resetTttRound(state: TttState, nextMode?: TttMode): TttState {
   };
 }
 
-export function chooseBotTttMove(state: TttState): number {
+export function chooseBotTttMove(state: TttState, opts?: { easy?: boolean }): number {
   const open: number[] = [];
   for (let i = 0; i < 9; i += 1) {
     if (state.board[i] === null) open.push(i);
   }
   if (open.length === 0) return -1;
+
+  if (opts?.easy) {
+    // Super-easy practice bot: picks a friendly non-winning edge/corner tile at the learner's pace
+    const nonWinning = open.filter((idx) => applyTttMove(state, idx, "O").winner !== "O");
+    const pool = nonWinning.length > 0 ? nonWinning : open;
+    const edges = pool.filter((c) => c === 1 || c === 3 || c === 5 || c === 7);
+    const pickPool = edges.length > 0 ? edges : pool;
+    return pickPool[Math.floor(Math.random() * pickPool.length)]!;
+  }
 
   // 1. Take immediate winning move for O
   for (const idx of open) {
