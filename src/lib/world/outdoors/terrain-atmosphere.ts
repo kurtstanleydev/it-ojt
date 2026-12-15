@@ -70,13 +70,13 @@ export function buildTerrainAtmosphere(
   skyDome.add(celestialHalo);
 
   const cloudMat = new three.MeshLambertMaterial({ color: "#FFFFFF" });
-  // Distribute broad, flattened cumulus banks around the island.
+  // Distribute broad, flattened cumulus banks around the expanded island.
   const cloudBases = Array.from({ length: 14 }, (_, c) => ({
-    x: -116 + ((c * 89) % 232),
-    y: 15 + ((c * 17) % 14),
-    z: (c % 2 ? -1 : 1) * (76 + (c % 4) * 9),
-    size: 1.6 + (c % 4) * 0.45,
-    speed: 0.28 + (c % 5) * 0.06,
+    x: -148 + ((c * 113) % 296),
+    y: 18 + ((c * 17) % 15),
+    z: (c % 2 ? -1 : 1) * (96 + (c % 4) * 11) + 7.5,
+    size: 1.9 + (c % 4) * 0.5,
+    speed: 0.32 + (c % 5) * 0.07,
   }));
   const cloudPuffs: ReadonlyArray<[number, number, number]> = [
     [-2.3, 0, 0.65], [-1.32, 0.16, 1.13], [-0.38, 0.58, 1.34],

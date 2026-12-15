@@ -69,6 +69,7 @@ import {
   CAMPFIRE_POS,
   computeDeskTier,
   DRIFT_ARENA_POS,
+  EXPRESS_LANES,
   findNearestInteractable,
   getGroundElevation,
   getWorldDistrictName,
@@ -325,8 +326,8 @@ describe("world Manila sky phases", () => {
   });
 
   it("round-trips 2D logical coordinates to 3D meters cleanly, walks out to plaza, and computes ground height", () => {
-    expect(WORLD_WIDTH).toBe(6000);
-    expect(WORLD_HEIGHT).toBe(4000);
+    expect(WORLD_WIDTH).toBe(8400);
+    expect(WORLD_HEIGHT).toBe(5800);
     expect(from3dX(to3dX(TOWN_CENTER_X))).toBeCloseTo(TOWN_CENTER_X, 4);
     expect(from3dZ(to3dZ(920))).toBeCloseTo(920, 4);
     expect(pickOjtFortune(0).length).toBeGreaterThan(10);
@@ -881,9 +882,9 @@ describe("world Manila sky phases", () => {
       ).toBe(false);
     }
 
-    // Walking straight from Studio doorway down across North Ring Highway to Wishing Plaza is clear
-    const studioWalk = resolveAvatarMovement(TOWN_CENTER_X, 710, 0, 260, grid);
-    expect(studioWalk.y).toBeCloseTo(970, 1);
+    // Walking straight from Studio doorway down across widened 260px North Blvd to Wishing Plaza is clear
+    const studioWalk = resolveAvatarMovement(TOWN_CENTER_X, 710, 0, 540, grid);
+    expect(studioWalk.y).toBeCloseTo(1250, 1);
 
     // Walking across South Ring Highway in front of Jabili and Starsbak is unobstructed
     const jabPass = resolveAvatarMovement(SHOP_CENTERS.jabili.x - 80, ROAD_LANES.southRingCenter, 160, 0, grid);
@@ -958,23 +959,23 @@ describe("world Manila sky phases", () => {
     const courtRun = resolveAvatarMovement(BASKETBALL_COURT_POS.x - 80, BASKETBALL_COURT_POS.y + 20, 160, 0, grid);
     expect(courtRun.x).toBeCloseTo(BASKETBALL_COURT_POS.x + 80, 1);
 
-    // West & East South Seaside Waterfront Boardwalks are unobstructed along the promenade (y=2000)
-    const westBoardwalk = resolveAvatarMovement(300, 2000, 1000, 0, grid);
-    expect(westBoardwalk.x).toBeCloseTo(1300, 1);
-    const eastBoardwalk = resolveAvatarMovement(1820, 2000, 1000, 0, grid);
-    expect(eastBoardwalk.x).toBeCloseTo(2820, 1);
+    // West & East South Seaside Waterfront Boardwalks are unobstructed along the promenade (y=2850)
+    const westBoardwalk = resolveAvatarMovement(-200, 2850, 1400, 0, grid);
+    expect(westBoardwalk.x).toBeCloseTo(1200, 1);
+    const eastBoardwalk = resolveAvatarMovement(1900, 2850, 1400, 0, grid);
+    expect(eastBoardwalk.x).toBeCloseTo(3300, 1);
 
-    // Spacious 2-lane Inner Connectors between shops, transit & plaza are fully walkable
-    const westAvenue = resolveAvatarMovement(ROAD_LANES.westInnerCenter, 1000, 0, 620, grid);
-    expect(westAvenue.y).toBeCloseTo(1620, 1);
-    const eastAvenue = resolveAvatarMovement(ROAD_LANES.eastInnerCenter, 1000, 0, 620, grid);
-    expect(eastAvenue.y).toBeCloseTo(1620, 1);
+    // Spacious widened 220px Inner Connectors between shops, transit & plaza are fully walkable
+    const westAvenue = resolveAvatarMovement(ROAD_LANES.westInnerCenter, 1220, 0, 1100, grid);
+    expect(westAvenue.y).toBeCloseTo(2320, 1);
+    const eastAvenue = resolveAvatarMovement(ROAD_LANES.eastInnerCenter, 1220, 0, 1100, grid);
+    expect(eastAvenue.y).toBeCloseTo(2320, 1);
 
     // Solid town props (Terminal Dispatch Island, NW Staff Sedan, NE Guardhouse, Waiting Shed) block clipping
-    expect(grid.overlapsCircle(JEEPNEY_TERMINAL_POS.x, 1235, AVATAR_RADIUS)).toBe(true);
-    expect(grid.overlapsCircle(790, 595, AVATAR_RADIUS)).toBe(true);
-    expect(grid.overlapsCircle(2500, 595, AVATAR_RADIUS)).toBe(true);
-    expect(grid.overlapsCircle(JEEPNEY_TERMINAL_POS.x, 1088, AVATAR_RADIUS)).toBe(true);
+    expect(grid.overlapsCircle(JEEPNEY_TERMINAL_POS.x, 1660, AVATAR_RADIUS)).toBe(true);
+    expect(grid.overlapsCircle(740, 580, AVATAR_RADIUS)).toBe(true);
+    expect(grid.overlapsCircle(2760, 660, AVATAR_RADIUS)).toBe(true);
+    expect(grid.overlapsCircle(JEEPNEY_TERMINAL_POS.x, 1440, AVATAR_RADIUS)).toBe(true);
   });
 
   it("routes around studio walls, desks, fences, pond, buildings, and shop interiors with smooth string-pulled A* paths", () => {
@@ -1003,7 +1004,7 @@ describe("world Manila sky phases", () => {
     }
 
     // 2. Clicking inside a solid obstacle (Wishing Pond center) snaps cleanly to the nearest walkable edge
-    const pondSnap = pf.findPath(TOWN_CENTER_X, 820, WISHING_POND_POS.x, WISHING_POND_POS.y);
+    const pondSnap = pf.findPath(TOWN_CENTER_X, WISHING_POND_POS.y - 260, WISHING_POND_POS.x, WISHING_POND_POS.y);
     expect(pondSnap.length).toBeGreaterThanOrEqual(1);
     const pondEnd = pondSnap[pondSnap.length - 1]!;
     expect(grid.overlapsCircle(pondEnd.x, pondEnd.y, AVATAR_RADIUS)).toBe(false);
@@ -1247,19 +1248,25 @@ describe("world Manila sky phases", () => {
     expect(grid.overlapsCircle(CAMPFIRE_POS.x - 90, CAMPFIRE_POS.y - 78, 4)).toBe(true); // Campfire lantern post
     expect(grid.overlapsCircle(BASKETBALL_COURT_POS.x - 162, BASKETBALL_COURT_POS.y - 174, 4)).toBe(true); // NW Floodlight pole
     expect(grid.overlapsCircle(BASKETBALL_COURT_POS.x, BASKETBALL_COURT_POS.y + 278, 4)).toBe(true); // South Championship Hoop
-    expect(grid.overlapsCircle(822, 980, 4)).toBe(true); // Roadside fire hydrant
-    expect(grid.overlapsCircle(620, 200, 6)).toBe(true); // Scenic NW campus grove tree
-    expect(grid.overlapsCircle(2580, 200, 6)).toBe(true); // Scenic NE campus grove tree
-    expect(grid.overlapsCircle(700, 1962, 4)).toBe(true); // Waterfront solar bollard
-    expect(grid.overlapsCircle(800, 2074, 4)).toBe(true); // Southern cliff balustrade railing
+    expect(grid.overlapsCircle(646, 1212, 4)).toBe(true); // Roadside fire hydrant
+    expect(grid.overlapsCircle(460, 260, 6)).toBe(true); // Scenic NW campus grove tree
+    expect(grid.overlapsCircle(2740, 260, 6)).toBe(true); // Scenic NE campus grove tree
+    expect(grid.overlapsCircle(720, 2796, 4)).toBe(true); // Waterfront solar bollard
+    expect(grid.overlapsCircle(800, 2914, 4)).toBe(true); // Southern cliff balustrade railing
   });
 
-  it("validates 3.4x expanded Coastal Expressway map, oriented motorcycle/jeepney hitboxes, and SPACEBAR handbrake drifting", () => {
+  it("validates expanded 8400x5800 urban city blueprint, wide boulevards, oriented vehicle hitboxes, and SPACEBAR handbrake drifting", () => {
     const grid = buildWorldHitboxGrid(buildDeskSlots([makeMember("u1", 120)]));
 
-    // 1. Expanded 6000x4000 island dimensions, expressway loops & new outer landmarks
-    expect(WORLD_WIDTH).toBe(6000);
-    expect(WORLD_HEIGHT).toBe(4000);
+    // 1. Expanded 8400x5800 island dimensions, wide boulevards & expressway widths, and outer landmarks
+    expect(WORLD_WIDTH).toBe(8400);
+    expect(WORLD_HEIGHT).toBe(5800);
+    expect(ROAD_LANES.northRingBottom - ROAD_LANES.northRingTop).toBe(260);
+    expect(ROAD_LANES.southRingBottom - ROAD_LANES.southRingTop).toBe(260);
+    expect(ROAD_LANES.westInnerRight - ROAD_LANES.westInnerLeft).toBe(220);
+    expect(ROAD_LANES.eastInnerRight - ROAD_LANES.eastInnerLeft).toBe(220);
+    expect(EXPRESS_LANES.northBottom - EXPRESS_LANES.northTop).toBe(300);
+    expect(EXPRESS_LANES.southBottom - EXPRESS_LANES.southTop).toBe(300);
     expect(OUTER_LAMP_COORDS.length).toBeGreaterThanOrEqual(20);
     for (const lamp of OUTER_LAMP_COORDS) {
       expect(grid.overlapsCircle(lamp.x, lamp.y, 4)).toBe(true);
@@ -1288,23 +1295,24 @@ describe("world Manila sky phases", () => {
     }
 
     // 2. Oriented Motorcycle & Jeepney hitboxes solidly block walking avatars AND riding motorcycles!
-    const parked = [{ id: "bike-1", wx: 1600, wy: -540, yaw: 0, claimed: false }];
-    const roaming = [{ id: "ai-1", wx: 1750, wy: -540, yaw: Math.PI / 2, isKamote: true }];
-    const jeep = { wx: 1950, wy: -540, yaw: Math.PI / 2, carryingPlayer: false };
+    const roadY = EXPRESS_LANES.northCenter;
+    const parked = [{ id: "bike-1", wx: 1600, wy: roadY, yaw: 0, claimed: false }];
+    const roaming = [{ id: "ai-1", wx: 1750, wy: roadY, yaw: Math.PI / 2, isKamote: true }];
+    const jeep = { wx: 1950, wy: roadY, yaw: Math.PI / 2, carryingPlayer: false };
 
-    const walkIntoParked = resolveWalkingVehicleCollisions(1600, -540, AVATAR_RADIUS, parked, roaming, jeep);
+    const walkIntoParked = resolveWalkingVehicleCollisions(1600, roadY, AVATAR_RADIUS, parked, roaming, jeep);
     expect(walkIntoParked.bumped).toBe(true);
-    expect(Math.hypot(walkIntoParked.x - 1600, walkIntoParked.y - -540)).toBeGreaterThan(20);
+    expect(Math.hypot(walkIntoParked.x - 1600, walkIntoParked.y - roadY)).toBeGreaterThan(20);
 
-    const walkIntoRoaming = resolveWalkingVehicleCollisions(1750, -540, AVATAR_RADIUS, parked, roaming, jeep);
+    const walkIntoRoaming = resolveWalkingVehicleCollisions(1750, roadY, AVATAR_RADIUS, parked, roaming, jeep);
     expect(walkIntoRoaming.bumped).toBe(true);
 
-    const walkIntoJeep = resolveWalkingVehicleCollisions(1950, -540, AVATAR_RADIUS, parked, roaming, jeep);
+    const walkIntoJeep = resolveWalkingVehicleCollisions(1950, roadY, AVATAR_RADIUS, parked, roaming, jeep);
     expect(walkIntoJeep.bumped).toBe(true);
 
     const rideIntoKamote = resolveRidingMotorcycleCollisions(
       1735,
-      -540,
+      roadY,
       20,
       0,
       Math.PI / 2,

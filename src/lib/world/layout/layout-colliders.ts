@@ -119,7 +119,7 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     // Central Grand Plaza Benches, Town Signpost, Circular Wishing Pond & Campfire Pit/Stumps/Log Bench + 4 Lantern Posts
     aabbFromCenter(WISHING_POND_POS.x - 185, WISHING_POND_POS.y, 24, 72),
     aabbFromCenter(WISHING_POND_POS.x + 185, WISHING_POND_POS.y, 24, 72),
-    circleHitbox(1406, 1012, 12),
+    circleHitbox(1406, 1296, 12),
     circleHitbox(WISHING_POND_POS.x, WISHING_POND_POS.y, 74),
     circleHitbox(CAMPFIRE_POS.x, CAMPFIRE_POS.y, 35),
     aabbFromCenter(CAMPFIRE_SEAT.x, CAMPFIRE_SEAT.y, 76, 18),
@@ -129,26 +129,26 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     circleHitbox(CAMPFIRE_POS.x + 90, CAMPFIRE_POS.y - 78, 7),
     circleHitbox(CAMPFIRE_POS.x - 90, CAMPFIRE_POS.y + 58, 7),
     circleHitbox(CAMPFIRE_POS.x + 90, CAMPFIRE_POS.y + 58, 7),
-    // 12 Ornate Vintage Street Lamps along Grand Plaza & North/South Verges
-    circleHitbox(640, 774, 9),
-    circleHitbox(1120, 774, 9),
-    circleHitbox(1400, 774, 9),
-    circleHitbox(1800, 774, 9),
-    circleHitbox(2080, 774, 9),
-    circleHitbox(2560, 774, 9),
-    circleHitbox(640, 1660, 9),
-    circleHitbox(1340, 1660, 9),
-    circleHitbox(1440, 1660, 9),
-    circleHitbox(1760, 1660, 9),
-    circleHitbox(1860, 1660, 9),
-    circleHitbox(2560, 1660, 9),
+    // 12 Ornate Vintage Street Lamps along Grand Plaza & North/South Boulevard Verges
+    circleHitbox(340, 882, 9),
+    circleHitbox(1080, 882, 9),
+    circleHitbox(1410, 882, 9),
+    circleHitbox(1790, 882, 9),
+    circleHitbox(2120, 882, 9),
+    circleHitbox(2860, 882, 9),
+    circleHitbox(380, 2348, 9),
+    circleHitbox(1320, 2348, 9),
+    circleHitbox(1440, 2348, 9),
+    circleHitbox(1760, 2348, 9),
+    circleHitbox(1880, 2348, 9),
+    circleHitbox(2820, 2348, 9),
     // 4 Cycling Traffic Signal Poles, 12 LTO Road Signs & 12 Meralco Utility Poles ("Poste")
     ...TRAFFIC_SIGNAL_COORDS.map((s) => circleHitbox(s.x, s.y, 8)),
     ...TRAFFIC_SIGN_SPECS.map((s) => circleHitbox(s.x, s.y, 6)),
     ...POSTE_COORDS.map((p) => circleHitbox(p.x, p.y, 7)),
     // West-Center Block: Bayan Commuter Waiting Shed & Dispatch Island Board
-    aabbFromCenter(JEEPNEY_TERMINAL_POS.x, 1088, 120, 46),
-    aabbFromCenter(JEEPNEY_TERMINAL_POS.x, 1235, 124, 54),
+    aabbFromCenter(JEEPNEY_TERMINAL_POS.x, 1440, 120, 46),
+    aabbFromCenter(JEEPNEY_TERMINAL_POS.x, 1660, 124, 54),
     // East-Center Block: Full-Court 2-Hoop Basketball Arena (North/South Hoops, 4 Floodlights & West Bleacher)
     aabbFromCenter(BASKETBALL_HOOP_POS.x, BASKETBALL_HOOP_POS.y, 24, 18),
     aabbFromCenter(BASKETBALL_COURT_POS.x, BASKETBALL_COURT_POS.y + 278, 24, 18),
@@ -158,34 +158,34 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     circleHitbox(BASKETBALL_COURT_POS.x + 162, BASKETBALL_COURT_POS.y + 286, 8),
     aabbFromCenter(BASKETBALL_COURT_POS.x - 182, BASKETBALL_COURT_POS.y + 56, 26, 128),
     // NW Staff Parking (Parked Compact Sedan, Municipal Power Transformer, Wheel Stop, Hedges), NE Guardhouse & Rear Studio AC Units
-    aabbFromRect(752, 548, 76, 94),
-    aabbFromRect(765, 490, 50, 28),
-    aabbFromCenter(790, 546, 60, 8),
-    aabbFromCenter(2500, 595, 68, 68),
-    aabbFromCenter(2456, 646, 34, 20),
-    aabbFromCenter(2544, 646, 34, 20),
-    aabbFromCenter(680, 695, 48, 20),
-    aabbFromCenter(940, 695, 48, 20),
+    aabbFromRect(702, 533, 76, 94),
+    aabbFromRect(715, 452, 50, 28),
+    aabbFromCenter(740, 528, 60, 8),
+    aabbFromCenter(2760, 660, 68, 68),
+    aabbFromCenter(2710, 718, 34, 20),
+    aabbFromCenter(2810, 718, 34, 20),
+    aabbFromCenter(640, 740, 48, 20),
+    aabbFromCenter(920, 740, 48, 20),
     aabbFromCenter(852 + ox, 90 + oy, 34, 18),
     aabbFromCenter(904 + ox, 90 + oy, 34, 18),
     // Roadside Municipal Fire Hydrants & Scenic Campus Grove Trees inside Walkable Perimeter
-    circleHitbox(822, 980, 8),
-    circleHitbox(2378, 980, 8),
-    circleHitbox(822, 1660, 8),
-    circleHitbox(2378, 1660, 8),
-    circleHitbox(620, 200, 18),
-    circleHitbox(2580, 200, 18),
+    circleHitbox(646, 1212, 8),
+    circleHitbox(2554, 1212, 8),
+    circleHitbox(646, 2348, 8),
+    circleHitbox(2554, 2348, 8),
+    circleHitbox(460, 260, 18),
+    circleHitbox(2740, 260, 18),
     // South Seaside Waterfront Boardwalk Viewing Benches, Telescopes, Solar Bollards & Southern Cliff Railings
-    aabbFromCenter(500, 2046, 68, 20),
-    aabbFromCenter(1100, 2046, 68, 20),
-    aabbFromCenter(2100, 2046, 68, 20),
-    aabbFromCenter(2700, 2046, 68, 20),
-    circleHitbox(800, 2048, 10),
-    circleHitbox(2400, 2048, 10),
-    aabbFromRect(240, 2070, 1200, 12),
-    aabbFromRect(1760, 2070, 1200, 12),
-    ...[280, 480, 700, 920, 1140, 1380, 1820, 2060, 2280, 2500, 2720, 2920].map((bx) =>
-      circleHitbox(bx, 1962, 6),
+    aabbFromCenter(120, 2886, 68, 20),
+    aabbFromCenter(960, 2886, 68, 20),
+    aabbFromCenter(2240, 2886, 68, 20),
+    aabbFromCenter(3080, 2886, 68, 20),
+    circleHitbox(540, 2888, 10),
+    circleHitbox(2660, 2888, 10),
+    aabbFromRect(-320, 2914, 1720, 12),
+    aabbFromRect(1800, 2914, 1720, 12),
+    ...[-240, 80, 400, 720, 1040, 1320, 1880, 2160, 2480, 2800, 3120, 3440].map((bx) =>
+      circleHitbox(bx, 2796, 6),
     ),
     // Moby Gym (widened 1:1 pad + Dumbbell Rack + Pull-Up Rig + Bushes)
     aabbFromCenter(gym.x, gym.y, Math.round(244 * gSc.x), Math.round(196 * gSc.z)),
@@ -247,7 +247,7 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
   return hitboxes;
 }
 
-/** Pre-baked uniform spatial hash grid (140px cells -> O(1) broadphase collision checks across 6000x4000!). */
+/** Pre-baked uniform spatial hash grid (140px cells -> O(1) broadphase collision checks across 8400x5800!). */
 export function buildWorldHitboxGrid(desks: readonly WorldDeskSlot[]): SpatialHitboxGrid {
   return new SpatialHitboxGrid(
     buildWorldHitboxes(desks),

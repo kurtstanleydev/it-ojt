@@ -56,8 +56,8 @@ export function lagoonGeometry(three: typeof THREE, foam: boolean) {
       const wave = Math.sin(step * 1.3) * 0.19 + Math.sin(step * 0.7) * 0.14;
       for (const [ring, hex] of rings) {
         const d = ring + (1 - Math.abs(t)) * wave * Math.min(6, Math.max(0, ring * 1.5));
-        const x = sign * (86.5 + d) * (horizontal ? t : 1);
-        const z = sign * (61.5 + d) * (horizontal ? -1 : t) + 0.5;
+        const x = sign * (117.0 + d) * (horizontal ? t : 1);
+        const z = sign * (85.0 + d) * (horizontal ? -1 : t) + 7.5;
         const i = positions.length / 3;
         positions.push(x, 0, z);
         color.set(hex);

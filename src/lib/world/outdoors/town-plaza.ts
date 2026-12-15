@@ -3,7 +3,13 @@ import {
   createPlazaMedallionTexture,
   createSignpostPlankTexture,
 } from "@/lib/world/exteriors/exterior-textures";
-import { ROAD_LANES, TOWN_CENTER_X, WISHING_POND_POS } from "@/lib/world/layout";
+import {
+  BIKER_TAMBAYAN_POS,
+  DRIFT_ARENA_POS,
+  EXPRESS_LANES,
+  ROAD_LANES,
+  WISHING_POND_POS,
+} from "@/lib/world/layout";
 import { islandRidge } from "@/lib/world/outdoors/island-geometry";
 import { createAsphaltRoadTexture } from "@/lib/world/textures/road-sign-textures";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
@@ -71,18 +77,23 @@ export function buildTownPlaza(
 ): TownPlazaHandles {
   const dummy = new three.Object3D();
 
-  // 1a. ZERO-OVERLAP 2-Lane Asphalt Ring Highway & Inner Connectors (1 draw call!)
+  // 1a. ZERO-OVERLAP 2-Lane Asphalt Ring Boulevards, Inner Connectors & Outer Landmark Spurs (1 draw call!)
   const asphaltRects = [
-    // North Ring Highway (full 160px 2-lane asphalt thoroughfare)
+    // North City Blvd (260px = 6.5m wide 2-lane thoroughfare)
     { x1: ROAD_LANES.westPerimLeft, z1: ROAD_LANES.northRingTop, x2: ROAD_LANES.eastPerimRight, z2: ROAD_LANES.northRingBottom },
-    // South Ring Highway (continuous 160px 2-lane asphalt south of Campfire Meadow!)
+    // South City Blvd (260px = 6.5m wide 2-lane thoroughfare south of Campfire Meadow)
     { x1: ROAD_LANES.westPerimLeft, z1: ROAD_LANES.southRingTop, x2: ROAD_LANES.eastPerimRight, z2: ROAD_LANES.southRingBottom },
-    // West & East Perimeter 2-Lane Avenues (connecting North & South Ring Highways with 0 U-turns!)
+    // West & East Perimeter 2-Lane Boulevards (connecting North & South Boulevards with 0 U-turns)
     { x1: ROAD_LANES.westPerimLeft, z1: ROAD_LANES.northRingBottom, x2: ROAD_LANES.westPerimRight, z2: ROAD_LANES.southRingTop },
     { x1: ROAD_LANES.eastPerimLeft, z1: ROAD_LANES.northRingBottom, x2: ROAD_LANES.eastPerimRight, z2: ROAD_LANES.southRingTop },
-    // West & East Inner 2-Lane Connectors flanking Bayan Terminal, Plaza & Half-Court
+    // West & East Inner 2-Lane Connectors (220px = 5.5m wide) flanking Bayan Terminal, Plaza & Court
     { x1: ROAD_LANES.westInnerLeft, z1: ROAD_LANES.northRingBottom, x2: ROAD_LANES.westInnerRight, z2: ROAD_LANES.southRingTop },
     { x1: ROAD_LANES.eastInnerLeft, z1: ROAD_LANES.northRingBottom, x2: ROAD_LANES.eastInnerRight, z2: ROAD_LANES.southRingTop },
+    // Paved Access Driveways tying Drift Arena & Biker Tambayan seamlessly into the Boulevard & Expressway Grid
+    { x1: EXPRESS_LANES.westRight, z1: DRIFT_ARENA_POS.y - 80, x2: DRIFT_ARENA_POS.x - 420, z2: DRIFT_ARENA_POS.y + 80 },
+    { x1: DRIFT_ARENA_POS.x + 420, z1: DRIFT_ARENA_POS.y - 80, x2: ROAD_LANES.westPerimLeft, z2: DRIFT_ARENA_POS.y + 80 },
+    { x1: ROAD_LANES.eastPerimRight, z1: BIKER_TAMBAYAN_POS.y - 70, x2: BIKER_TAMBAYAN_POS.x - 310, z2: BIKER_TAMBAYAN_POS.y + 70 },
+    { x1: BIKER_TAMBAYAN_POS.x + 310, z1: BIKER_TAMBAYAN_POS.y - 70, x2: EXPRESS_LANES.eastLeft, z2: BIKER_TAMBAYAN_POS.y + 70 },
   ];
   const asphaltTex = createAsphaltRoadTexture(three, anisotropy);
   const asphaltMat = new three.MeshStandardMaterial({
@@ -101,19 +112,39 @@ export function buildTownPlaza(
   asphaltMesh.userData.isFloor = true;
   parent.add(asphaltMesh);
 
-  // 1b. Warm Cobblestone Pedestrian Grand Plaza, Shop Drives & Studio Entry Apron (1 draw call!)
+  // 1b. Warm Cobblestone Pedestrian Grand Plaza, Shop Drives & Urban Boulevard Sidewalks (1 draw call!)
   const cobbleRects = [
     // North Shop Access Drives (Moby Gym & Seven Evelyn)
-    { x1: 310, z1: 480, x2: 430, z2: ROAD_LANES.northRingTop },
-    { x1: 2770, z1: 480, x2: 2890, z2: ROAD_LANES.northRingTop },
-    // Studio Front Entry Walk connecting porch to North Ring crosswalk
-    { x1: 1510, z1: 718, x2: 1690, z2: ROAD_LANES.northRingTop },
-    // Central Grand Wishing Plaza + South Campfire Meadow Promenade
-    { x1: 1380, z1: ROAD_LANES.northRingBottom, x2: 1820, z2: 1360 },
-    { x1: 1520, z1: 1360, x2: 1680, z2: 1430 },
-    // South Curbside Pedestrian Aprons connecting Jabili & Starsbak fronts to South Ring
-    { x1: 520, z1: 1420, x2: 680, z2: ROAD_LANES.southRingTop },
-    { x1: 2520, z1: 1420, x2: 2680, z2: ROAD_LANES.southRingTop },
+    { x1: -70, z1: 580, x2: 110, z2: ROAD_LANES.northRingTop },
+    { x1: 3170, z1: 580, x2: 3350, z2: ROAD_LANES.northRingTop },
+    // Studio Front Entry Walk connecting porch to North City Blvd crosswalk
+    { x1: 1490, z1: 718, x2: 1710, z2: ROAD_LANES.northRingTop },
+    // Central Grand Wishing Plaza + Cross-Block Links to Terminal & Court + Campfire Promenade
+    { x1: 1380, z1: ROAD_LANES.northRingBottom, x2: 1820, z2: 1820 },
+    { x1: 1320, z1: 1480, x2: 1380, z2: 1560 },
+    { x1: 1820, z1: 1480, x2: 1888, z2: 1560 },
+    { x1: 1520, z1: 1820, x2: 1680, z2: 1930 },
+    { x1: 1520, z1: 2170, x2: 1680, z2: 2326 },
+    // South Curbside Pedestrian Aprons connecting Jabili & Starsbak fronts to South City Blvd
+    { x1: 150, z1: 1840, x2: 330, z2: ROAD_LANES.southRingTop },
+    { x1: 2870, z1: 1840, x2: 3050, z2: ROAD_LANES.southRingTop },
+    // North City Blvd Continuous Urban Pedestrian Sidewalks (north & south verges)
+    { x1: -460, z1: 866, x2: -70, z2: ROAD_LANES.northRingTop },
+    { x1: 110, z1: 866, x2: 1490, z2: ROAD_LANES.northRingTop },
+    { x1: 1710, z1: 866, x2: 3170, z2: ROAD_LANES.northRingTop },
+    { x1: 3350, z1: 866, x2: 3660, z2: ROAD_LANES.northRingTop },
+    { x1: -198, z1: ROAD_LANES.northRingBottom, x2: 678, z2: 1234 },
+    { x1: 902, z1: ROAD_LANES.northRingBottom, x2: 1380, z2: 1234 },
+    { x1: 1820, z1: ROAD_LANES.northRingBottom, x2: 2298, z2: 1234 },
+    { x1: 2522, z1: ROAD_LANES.northRingBottom, x2: 3398, z2: 1234 },
+    // South City Blvd Continuous Urban Pedestrian Sidewalks (north & south verges)
+    { x1: -198, z1: 2326, x2: 150, z2: ROAD_LANES.southRingTop },
+    { x1: 330, z1: 2326, x2: 678, z2: ROAD_LANES.southRingTop },
+    { x1: 902, z1: 2326, x2: 2298, z2: ROAD_LANES.southRingTop },
+    { x1: 2522, z1: 2326, x2: 2870, z2: ROAD_LANES.southRingTop },
+    { x1: 3050, z1: 2326, x2: 3398, z2: ROAD_LANES.southRingTop },
+    { x1: -460, z1: ROAD_LANES.southRingBottom, x2: 1470, z2: 2694 },
+    { x1: 1730, z1: ROAD_LANES.southRingBottom, x2: 3660, z2: 2694 },
   ];
   const cobbleTex = createCobblestoneTexture(three, anisotropy);
   const cobbleMat = new three.MeshStandardMaterial({
@@ -152,24 +183,41 @@ export function buildTownPlaza(
   // 3. Instanced Concrete Highway Curbs & Raised Sidewalk Borders (1 draw call!)
   const curbMat = new three.MeshLambertMaterial({ color: "#CBD5E1" });
   const curbSpans: ReadonlyArray<{ x: number; z: number; w: number; d: number }> = [
-    // North Ring outer north curbs (clear of Gym Drive, Studio Entry & Seven Evelyn Drive)
-    { x: to3dX(970), z: to3dZ(798), w: 27.0, d: 0.24 },
-    { x: to3dX(2230), z: to3dZ(798), w: 27.0, d: 0.24 },
-    // South Ring outer south curb (continuous concrete shoulder facing Waterfront!)
-    { x: to3dX(TOWN_CENTER_X), z: to3dZ(1842), w: 70.2, d: 0.26 },
-    // West & East Perimeter outer curbs
-    { x: to3dX(198), z: to3dZ(1320), w: 0.26, d: 26.2 },
-    { x: to3dX(3002), z: to3dZ(1320), w: 0.26, d: 26.2 },
-    // Mid-block inner road borders framing Jabili, Terminal, Plaza, Half-Court & Starsbak
-    { x: to3dX(362), z: to3dZ(1320), w: 0.22, d: 18.0 },
-    { x: to3dX(838), z: to3dZ(1320), w: 0.22, d: 18.0 },
-    { x: to3dX(982), z: to3dZ(1320), w: 0.22, d: 18.0 },
-    { x: to3dX(2218), z: to3dZ(1320), w: 0.22, d: 18.0 },
-    { x: to3dX(2362), z: to3dZ(1320), w: 0.22, d: 18.0 },
-    { x: to3dX(2838), z: to3dZ(1320), w: 0.22, d: 18.0 },
+    // North City Blvd north curbs (clear of Gym Drive, Studio Entry & Seven Evelyn Drive)
+    { x: to3dX(-265), z: to3dZ(918), w: 9.75, d: 0.28 },
+    { x: to3dX(800), z: to3dZ(918), w: 34.5, d: 0.28 },
+    { x: to3dX(2440), z: to3dZ(918), w: 36.5, d: 0.28 },
+    { x: to3dX(3505), z: to3dZ(918), w: 7.75, d: 0.28 },
+    // North City Blvd south curbs framing mid-town blocks (clear of Wishing Plaza & inner connectors)
+    { x: to3dX(240), z: to3dZ(1182), w: 21.9, d: 0.28 },
+    { x: to3dX(1140), z: to3dZ(1182), w: 11.9, d: 0.28 },
+    { x: to3dX(2060), z: to3dZ(1182), w: 11.9, d: 0.28 },
+    { x: to3dX(2960), z: to3dZ(1182), w: 21.9, d: 0.28 },
+    // South City Blvd north curbs (clear of Jabili Drive, South Bridge crosswalk & Starsbak Drive)
+    { x: to3dX(-24), z: to3dZ(2378), w: 8.7, d: 0.28 },
+    { x: to3dX(504), z: to3dZ(2378), w: 8.7, d: 0.28 },
+    { x: to3dX(1211), z: to3dZ(2378), w: 15.45, d: 0.28 },
+    { x: to3dX(1989), z: to3dZ(2378), w: 15.45, d: 0.28 },
+    { x: to3dX(2696), z: to3dZ(2378), w: 8.7, d: 0.28 },
+    { x: to3dX(3224), z: to3dZ(2378), w: 8.7, d: 0.28 },
+    // South City Blvd south curbs (clear of South Bridge at 1470..1730)
+    { x: to3dX(505), z: to3dZ(2642), w: 48.25, d: 0.28 },
+    { x: to3dX(2695), z: to3dZ(2642), w: 48.25, d: 0.28 },
+    // West & East Perimeter outer curbs (split cleanly around Drift Arena & Biker Tambayan driveways)
+    { x: to3dX(-462), z: to3dZ(1440), w: 0.28, d: 13.0 },
+    { x: to3dX(-462), z: to3dZ(2120), w: 0.28, d: 13.0 },
+    { x: to3dX(3662), z: to3dZ(1445), w: 0.28, d: 13.25 },
+    { x: to3dX(3662), z: to3dZ(2115), w: 0.28, d: 13.25 },
+    // Mid-block inner road borders framing Jabili, Terminal, Plaza, Basketball Park & Starsbak
+    { x: to3dX(-198), z: to3dZ(1780), w: 0.26, d: 30.0 },
+    { x: to3dX(678), z: to3dZ(1780), w: 0.26, d: 30.0 },
+    { x: to3dX(902), z: to3dZ(1780), w: 0.26, d: 30.0 },
+    { x: to3dX(2298), z: to3dZ(1780), w: 0.26, d: 30.0 },
+    { x: to3dX(2522), z: to3dZ(1780), w: 0.26, d: 30.0 },
+    { x: to3dX(3398), z: to3dZ(1780), w: 0.26, d: 30.0 },
     // Grand Plaza left & right stone borders
-    { x: to3dX(1378), z: to3dZ(1160), w: 0.24, d: 10.0 },
-    { x: to3dX(1822), z: to3dZ(1160), w: 0.24, d: 10.0 },
+    { x: to3dX(1378), z: to3dZ(1500), w: 0.24, d: 16.0 },
+    { x: to3dX(1822), z: to3dZ(1500), w: 0.24, d: 16.0 },
   ];
   const curbInst = new three.InstancedMesh(new three.BoxGeometry(1, 0.065, 1), curbMat, curbSpans.length);
   curbInst.receiveShadow = true;
@@ -184,10 +232,10 @@ export function buildTownPlaza(
   curbInst.instanceMatrix.needsUpdate = true;
   parent.add(curbInst);
 
-  // 4. Upgraded Painted Directional Town Signpost at (1406, 1012) (exact hitbox match!)
+  // 4. Upgraded Painted Directional Town Signpost at (1406, 1296) (exact hitbox match!)
   const benchMat = new three.MeshLambertMaterial({ color: "#A97449" });
   const signPost = new three.Group();
-  signPost.position.set(to3dX(1406), 0, to3dZ(1012));
+  signPost.position.set(to3dX(1406), 0, to3dZ(1296));
   const spPole = new three.Mesh(new three.CylinderGeometry(0.078, 0.1, 2.02, 9), benchMat);
   spPole.position.y = 1.01;
   spPole.castShadow = true;
@@ -211,21 +259,21 @@ export function buildTownPlaza(
   }
   parent.add(signPost);
 
-  // 5. Layered Distant Rolling Tropical Neighbor Islands + Misty Mountain Ridge!
+  // 5. Layered Distant Rolling Tropical Neighbor Islands + Misty Mountain Ridge (outside 222m x 158m island)
   const hillSpecs: ReadonlyArray<[number, number, number, number, string]> = [
-    [-89, 151, 37, 11.6, "#488F83"],
-    [-36, 171, 37, 13.2, "#558E93"],
-    [58, 159, 48, 11.8, "#649B88"],
-    [112, 112, 28, 9.6, "#609E78"],
-    [-112, -92, 32, 9.2, "#69B375"],
-    [-42, -104, 38, 11.4, "#5FA86D"],
-    [46, -102, 36, 10.2, "#65B072"],
-    [114, -88, 30, 8.6, "#6BB578"],
-    [-124, 18, 28, 7.6, "#69B375"],
-    [124, 24, 29, 7.8, "#65B072"],
-    [-82, -134, 48, 17.5, "#5B948F"],
-    [14, -140, 54, 19.6, "#548C8A"],
-    [92, -128, 46, 16.4, "#5E9892"],
+    [-112, 182, 44, 13.6, "#488F83"],
+    [-40, 206, 46, 15.2, "#558E93"],
+    [72, 192, 54, 13.8, "#649B88"],
+    [146, 146, 36, 11.4, "#609E78"],
+    [-146, -118, 40, 11.2, "#69B375"],
+    [-54, -134, 46, 13.6, "#5FA86D"],
+    [58, -132, 44, 12.2, "#65B072"],
+    [148, -114, 38, 10.6, "#6BB578"],
+    [-162, 24, 36, 9.6, "#69B375"],
+    [162, 30, 38, 9.8, "#65B072"],
+    [-108, -172, 58, 21.5, "#5B948F"],
+    [18, -180, 64, 24.0, "#548C8A"],
+    [118, -166, 56, 20.4, "#5E9892"],
   ];
   const hillInst = new three.InstancedMesh(
     islandRidge(three),
@@ -245,18 +293,18 @@ export function buildTownPlaza(
   if (hillInst.instanceColor) hillInst.instanceColor.needsUpdate = true;
   parent.add(hillInst);
 
-  // 6. Expanded Stylized Manila / BGC Horizon Skyline pushed cleanly behind the North Coastal Expressway
+  // 6. Expanded Stylized Manila / BGC Horizon Skyline pushed cleanly behind North Coastal Expressway
   const towers: ReadonlyArray<{ x: number; z: number; w: number; h: number; spire?: boolean; tint: string }> = [
-    { x: -64.5, z: -84.5, w: 4.4, h: 10.8, tint: "#485C80" },
-    { x: -50.0, z: -87.5, w: 4.9, h: 14.2, tint: "#3E5073" },
-    { x: -35.2, z: -83.0, w: 4.6, h: 12.4, tint: "#4B6084" },
-    { x: -20.5, z: -86.8, w: 5.2, h: 17.5, spire: true, tint: "#37496B" },
-    { x: -6.5, z: -83.5, w: 4.5, h: 11.8, tint: "#495D82" },
-    { x: 6.8, z: -88.0, w: 5.6, h: 19.2, spire: true, tint: "#354668" },
-    { x: 20.2, z: -84.0, w: 4.7, h: 14.6, tint: "#44587C" },
-    { x: 34.8, z: -86.8, w: 5.0, h: 16.0, spire: true, tint: "#3B4D70" },
-    { x: 49.4, z: -83.0, w: 4.5, h: 12.4, tint: "#4A5E82" },
-    { x: 63.8, z: -85.5, w: 4.3, h: 10.4, tint: "#415477" },
+    { x: -86.0, z: -114.0, w: 5.2, h: 13.5, tint: "#485C80" },
+    { x: -67.0, z: -118.0, w: 5.8, h: 17.5, tint: "#3E5073" },
+    { x: -47.0, z: -112.5, w: 5.4, h: 15.2, tint: "#4B6084" },
+    { x: -27.5, z: -117.0, w: 6.2, h: 21.5, spire: true, tint: "#37496B" },
+    { x: -8.5, z: -113.0, w: 5.4, h: 14.8, tint: "#495D82" },
+    { x: 9.0, z: -118.5, w: 6.6, h: 23.8, spire: true, tint: "#354668" },
+    { x: 27.0, z: -114.0, w: 5.6, h: 18.0, tint: "#44587C" },
+    { x: 46.5, z: -117.0, w: 6.0, h: 19.8, spire: true, tint: "#3B4D70" },
+    { x: 66.0, z: -112.5, w: 5.4, h: 15.2, tint: "#4A5E82" },
+    { x: 85.0, z: -115.5, w: 5.2, h: 13.0, tint: "#415477" },
   ];
   const towerInst = new three.InstancedMesh(
     new three.BoxGeometry(1, 1, 2.4),

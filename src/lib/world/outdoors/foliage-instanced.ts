@@ -23,38 +23,38 @@ export function buildInstancedFoliage(
 ): InstancedFoliageHandles {
   // 4. Branched ACNH Fruit & Leaf Trees (InstancedMesh — 5 draw calls for all 26 perimeter cliff & campus trees!)
   const treeCoords: ReadonlyArray<{ x: number; z: number; scale: number; fruit: boolean }> = [
-    // West cliff tree line (outside West Sunset Expressway x = -67m)
-    { x: -77.5, z: -44.0, scale: 1.22, fruit: true },
-    { x: -78.0, z: -24.0, scale: 1.12, fruit: false },
-    { x: -77.8, z: -4.0, scale: 1.16, fruit: true },
-    { x: -78.0, z: 16.0, scale: 1.1, fruit: false },
-    { x: -77.2, z: 36.0, scale: 1.14, fruit: true },
-    // East cliff tree line (outside East Marina Expressway x = +67m)
-    { x: 77.5, z: -44.0, scale: 1.2, fruit: true },
-    { x: 78.0, z: -24.0, scale: 1.1, fruit: false },
-    { x: 77.8, z: -4.0, scale: 1.14, fruit: true },
-    { x: 78.0, z: 16.0, scale: 1.12, fruit: false },
-    { x: 77.2, z: 36.0, scale: 1.1, fruit: true },
-    // North meadow backdrop trees (outside North Coastal Expressway z = -43m)
-    { x: -58.0, z: -51.5, scale: 1.2, fruit: false },
-    { x: -32.0, z: -52.2, scale: 1.12, fruit: true },
-    { x: -6.0, z: -52.4, scale: 1.16, fruit: false },
-    { x: 20.0, z: -52.2, scale: 1.14, fruit: true },
-    { x: 46.0, z: -51.8, scale: 1.18, fruit: false },
-    { x: 66.0, z: -51.2, scale: 1.14, fruit: true },
-    // South coastal cliff trees (outside South Baywalk Expressway z = +43m)
-    { x: -58.0, z: 51.8, scale: 1.12, fruit: true },
-    { x: -28.0, z: 52.2, scale: 1.08, fruit: false },
-    { x: 0.0, z: 52.4, scale: 1.12, fruit: true },
-    { x: 28.0, z: 52.2, scale: 1.1, fruit: false },
-    { x: 58.0, z: 51.8, scale: 1.14, fruit: true },
-    // Scenic interior campus grove accents (cleanly matched to layout-colliders!)
-    { x: -24.5, z: -22.5, scale: 1.0, fruit: true },
-    { x: 24.5, z: -22.5, scale: 1.02, fruit: false },
-    // Outer park grove clusters (West Sunset Park & East Coastal Overlook)
-    { x: -54.0, z: -24.0, scale: 1.1, fruit: true },
-    { x: 54.0, z: -24.0, scale: 1.12, fruit: false },
-    { x: 54.0, z: 26.0, scale: 1.08, fruit: true },
+    // West cliff tree line (outside West Sunset Expressway x = -93m)
+    { x: -105.5, z: -56.0, scale: 1.24, fruit: true },
+    { x: -106.0, z: -26.0, scale: 1.14, fruit: false },
+    { x: -105.8, z: 4.0, scale: 1.18, fruit: true },
+    { x: -106.0, z: 34.0, scale: 1.12, fruit: false },
+    { x: -105.2, z: 62.0, scale: 1.16, fruit: true },
+    // East cliff tree line (outside East Marina Expressway x = +93m)
+    { x: 105.5, z: -56.0, scale: 1.22, fruit: true },
+    { x: 106.0, z: -26.0, scale: 1.12, fruit: false },
+    { x: 105.8, z: 4.0, scale: 1.16, fruit: true },
+    { x: 106.0, z: 34.0, scale: 1.14, fruit: false },
+    { x: 105.2, z: 62.0, scale: 1.12, fruit: true },
+    // North meadow backdrop trees (outside North Coastal Expressway z = -54m)
+    { x: -78.0, z: -65.5, scale: 1.22, fruit: false },
+    { x: -42.0, z: -66.2, scale: 1.14, fruit: true },
+    { x: -8.0, z: -66.4, scale: 1.18, fruit: false },
+    { x: 26.0, z: -66.2, scale: 1.16, fruit: true },
+    { x: 60.0, z: -65.8, scale: 1.2, fruit: false },
+    { x: 88.0, z: -65.2, scale: 1.16, fruit: true },
+    // South coastal cliff trees (outside South Baywalk Expressway z = +68.5m)
+    { x: -78.0, z: 79.8, scale: 1.14, fruit: true },
+    { x: -38.0, z: 80.2, scale: 1.1, fruit: false },
+    { x: 0.0, z: 80.4, scale: 1.14, fruit: true },
+    { x: 38.0, z: 80.2, scale: 1.12, fruit: false },
+    { x: 78.0, z: 79.8, scale: 1.16, fruit: true },
+    // Scenic interior campus grove accents (1:1 matched to layout-colliders at 460/2740, y=260!)
+    { x: -28.5, z: -21.0, scale: 1.04, fruit: true },
+    { x: 28.5, z: -21.0, scale: 1.06, fruit: false },
+    // Outer park grove clusters (West Motorpark & East Coastal Overlook)
+    { x: -74.0, z: -34.0, scale: 1.12, fruit: true },
+    { x: 74.0, z: -34.0, scale: 1.14, fruit: false },
+    { x: 74.0, z: 42.0, scale: 1.1, fruit: true },
   ];
 
   const barkTex = createBarkTexture(three, anisotropy);
@@ -210,16 +210,16 @@ export function buildInstancedFoliage(
   }
   parent.add(trunkInst, branchInst, treeAoInst, canopyInst, fruitInst);
 
-  // 5. Lush Multi-Petal ACNH Flower Beds (36 vibrant blooms in 3 draw calls!)
+  // 5. Lush Multi-Petal ACNH Flower Beds (36 vibrant blooms clear of all boulevards & courts!)
   const flowerSpots: ReadonlyArray<[number, number]> = [
-    [1310, 725], [1340, 738], [1368, 722], [1832, 725], [1860, 738], [1890, 722],
-    [1415, 1385], [1445, 1405], [1755, 1385], [1785, 1405],
-    [1010, 1020], [1030, 1048], [1015, 1360], [2248, 1020], [2258, 1068], [2248, 1360],
-    [560, 560], [588, 586], [2612, 560], [2640, 586],
-    [1440, 1605], [1472, 1620], [1728, 1605], [1760, 1620],
-    [1040, 1580], [1072, 1595], [2128, 1580], [2160, 1595],
-    [435, 1030], [460, 1055], [2740, 1030], [2765, 1055],
-    [440, 1900], [472, 1912], [2728, 1900], [2760, 1912],
+    [1300, 748], [1335, 764], [1370, 745], [1830, 748], [1865, 764], [1900, 745],
+    [1415, 1855], [1448, 1875], [1752, 1855], [1785, 1875],
+    [942, 1272], [970, 1295], [952, 2248], [2258, 1272], [2230, 1295], [2248, 2248],
+    [240, 760], [275, 784], [2925, 760], [2960, 784],
+    [1435, 2240], [1470, 2262], [1730, 2240], [1765, 2262],
+    [1010, 2268], [1045, 2285], [2155, 2268], [2190, 2285],
+    [40, 1340], [72, 1365], [3128, 1340], [3160, 1365],
+    [80, 2720], [116, 2736], [3084, 2720], [3120, 2736],
   ];
   const flowerPalette = [
     new three.Color("#FB7185"),
@@ -280,11 +280,10 @@ export function buildInstancedFoliage(
   flowerPetalInst.frustumCulled = false;
   parent.add(stemInst, centerInst, flowerPetalInst);
 
-  // Low ornamental foliage along existing borders. Nothing extends into the
-  // studio entrance, bench seats, road, or marked walking routes.
+  // Low ornamental foliage along Wishing Plaza stone borders & Studio fence.
   const borders: [number, number][] = [];
   for (const side of [-1, 1]) {
-    for (let n = -7; n <= 7; n++) borders.push([side * 5.92, 1.25 + n * 0.48]);
+    for (let n = -7; n <= 7; n++) borders.push([side * 5.92, to3dZ(1500) + n * 0.92]);
     for (let n = 0; n < 16; n++) borders.push([side * (5.38 + n * 0.46), to3dZ(714)]);
   }
   const groundLeaves = new three.InstancedMesh(
@@ -359,9 +358,9 @@ export function buildInstancedFoliage(
   parent.add(fencePostInst, fenceRailInst);
 
   const coastBushes: ReadonlyArray<[number, number, number]> = [
-    [-79.5, -53.2, 1.25], [-55.0, -53.8, 1.08], [55.0, -53.8, 1.1], [79.5, -53.2, 1.22],
-    [-79.8, 53.2, 1.2], [-52.5, 54.0, 1.06], [52.5, 54.0, 1.06], [79.8, 53.2, 1.24],
-    [-80.2, 0.5, 1.15], [80.2, 0.5, 1.15], [-80.0, -24.0, 1.08], [80.0, -24.0, 1.08],
+    [-108.5, -68.0, 1.28], [-72.0, -68.8, 1.12], [72.0, -68.8, 1.12], [108.5, -68.0, 1.25],
+    [-108.8, 82.8, 1.24], [-68.5, 83.4, 1.1], [68.5, 83.4, 1.1], [108.8, 82.8, 1.26],
+    [-109.2, 8.0, 1.18], [109.2, 8.0, 1.18], [-109.0, -28.0, 1.12], [109.0, -28.0, 1.12],
   ];
   const coastBushInst = new three.InstancedMesh(
     new three.SphereGeometry(0.66, 10, 8),

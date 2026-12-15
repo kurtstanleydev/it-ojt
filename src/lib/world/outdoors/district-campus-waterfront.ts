@@ -52,29 +52,29 @@ export function buildCampusAndWaterfrontDistrict(
     jeepGoldMat,
   } = mats;
 
-  // 1. NW STAFF PARKING BAY (700..900, 490..690): Textured Concrete Apron, Parked Sedan & Utility Box
+  // 1. NW STAFF PARKING BAY (640..920, 440..720): Textured Concrete Apron, Parked Sedan & Utility Box
   const parkApronTex = createConcretePaverPadTexture(three, anisotropy);
   parkApronTex.repeat.set(2, 2);
   const parkApron = new three.Mesh(
-    new three.BoxGeometry(5.2, 0.03, 4.9),
+    new three.BoxGeometry(7.0, 0.03, 7.0),
     new three.MeshStandardMaterial({ map: parkApronTex, roughness: 0.88, metalness: 0.04 }),
   );
-  parkApron.position.set(to3dX(800), 0.015, to3dZ(595));
+  parkApron.position.set(to3dX(780), 0.015, to3dZ(580));
   parkApron.receiveShadow = true;
   parkApron.userData.isFloor = true;
   parent.add(parkApron);
-  for (const px of [744, 832, 888]) {
-    const line = new three.Mesh(new three.BoxGeometry(0.08, 0.01, 2.95), whiteMat);
-    line.position.set(to3dX(px), 0.032, to3dZ(595));
+  for (const px of [692, 788, 884]) {
+    const line = new three.Mesh(new three.BoxGeometry(0.08, 0.01, 3.15), whiteMat);
+    line.position.set(to3dX(px), 0.032, to3dZ(580));
     parent.add(line);
   }
   const wheelStop = new three.Mesh(new three.BoxGeometry(1.5, 0.1, 0.14), jeepGoldMat);
-  wheelStop.position.set(to3dX(790), 0.05, to3dZ(546));
+  wheelStop.position.set(to3dX(740), 0.05, to3dZ(528));
   parent.add(wheelStop);
 
-  // Parked Compact Silver Sedan (752..828, 548..642)
+  // Parked Compact Silver Sedan (702..778, 533..627)
   const car = new three.Group();
-  car.position.set(to3dX(790), 0, to3dZ(595));
+  car.position.set(to3dX(740), 0, to3dZ(580));
   const carPaintMat = new three.MeshStandardMaterial({ color: "#CBD5E1", roughness: 0.25, metalness: 0.55 });
   const carLower = new three.Mesh(new three.BoxGeometry(1.52, 0.56, 2.3), carPaintMat);
   carLower.position.y = 0.46;
@@ -101,18 +101,18 @@ export function buildCampusAndWaterfrontDistrict(
   }
   parent.add(car);
 
-  // Green Municipal Power Transformer Box (765..815, 490..518)
+  // Green Municipal Power Transformer Box (715..765, 452..480)
   const xform = new three.Mesh(
     new three.BoxGeometry(1.2, 0.94, 0.68),
     new three.MeshStandardMaterial({ color: "#15803D", roughness: 0.55, metalness: 0.2 }),
   );
-  xform.position.set(to3dX(790), 0.47, to3dZ(504));
+  xform.position.set(to3dX(740), 0.47, to3dZ(466));
   xform.castShadow = true;
   parent.add(xform);
 
-  // 2. NE 24/7 CAMPUS SECURITY GUARDHOUSE (2466..2534, 561..629) with Auto-Raising Boom Barrier!
-  const guardX = to3dX(2500);
-  const guardZ = to3dZ(595);
+  // 2. NE 24/7 CAMPUS SECURITY GUARDHOUSE (2726..2794, 626..694) with Auto-Raising Boom Barrier!
+  const guardX = to3dX(2760);
+  const guardZ = to3dZ(660);
   const guard = new three.Group();
   guard.position.set(guardX, 0, guardZ);
   const gPad = new three.Mesh(new three.BoxGeometry(2.15, 0.04, 2.25), concreteMat);
@@ -168,10 +168,10 @@ export function buildCampusAndWaterfrontDistrict(
 
   // 3. SOUTH SEASIDE WATERFRONT BOARDWALKS (instanced posts & rails -> saves 24 draw calls!)
   const bwSpans: ReadonlyArray<[number, number]> = [
-    [240, 1440],
-    [1760, 2960],
+    [-320, 1400],
+    [1800, 3520],
   ];
-  const postCount = 10;
+  const postCount = 12;
   const railBarInst = new three.InstancedMesh(new three.BoxGeometry(1, 0.06, 0.075), whiteMat, bwSpans.length * 2);
   const railPostInst = new three.InstancedMesh(
     new three.BoxGeometry(0.09, 0.78, 0.09),
@@ -183,21 +183,21 @@ export function buildCampusAndWaterfrontDistrict(
   for (const [bx1, bx2] of bwSpans) {
     const bw = (bx2 - bx1) * 0.025;
     const bcx = to3dX((bx1 + bx2) * 0.5);
-    const deck = new three.Mesh(new three.BoxGeometry(bw, 0.045, 2.45), deckWoodMat);
-    deck.position.set(bcx, 0.022, to3dZ(2010));
+    const deck = new three.Mesh(new three.BoxGeometry(bw, 0.045, 2.75), deckWoodMat);
+    deck.position.set(bcx, 0.022, to3dZ(2850));
     deck.receiveShadow = true;
     deck.userData.isFloor = true;
     parent.add(deck);
 
     for (const ry of [0.74, 0.42]) {
-      dummy.position.set(bcx, ry, to3dZ(2076));
+      dummy.position.set(bcx, ry, to3dZ(2914));
       dummy.rotation.set(0, 0, 0);
       dummy.scale.set(bw, 1, 1);
       dummy.updateMatrix();
       railBarInst.setMatrixAt(barIdx++, dummy.matrix);
     }
     for (let i = 0; i <= postCount; i += 1) {
-      dummy.position.set(to3dX(bx1 + ((bx2 - bx1) * i) / postCount), 0.39, to3dZ(2076));
+      dummy.position.set(to3dX(bx1 + ((bx2 - bx1) * i) / postCount), 0.39, to3dZ(2914));
       dummy.rotation.set(0, 0, 0);
       dummy.scale.setScalar(1);
       dummy.updateMatrix();
@@ -211,9 +211,9 @@ export function buildCampusAndWaterfrontDistrict(
   parent.add(railBarInst, railPostInst);
 
   // 4 Seaside Viewing Benches facing South toward the bay
-  for (const bx of [500, 1100, 2100, 2700]) {
+  for (const bx of [120, 960, 2240, 3080]) {
     const sb = new three.Group();
-    sb.position.set(to3dX(bx), 0.04, to3dZ(2046));
+    sb.position.set(to3dX(bx), 0.04, to3dZ(2886));
     const seat = new three.Mesh(new three.BoxGeometry(1.66, 0.08, 0.46), woodMat);
     seat.position.y = 0.42;
     seat.castShadow = true;
@@ -231,9 +231,9 @@ export function buildCampusAndWaterfrontDistrict(
 
   // 2 Brass Coastal Viewing Binoculars / Telescopes
   const brassMat = new three.MeshStandardMaterial({ color: "#EAB308", roughness: 0.26, metalness: 0.78 });
-  for (const tx of [800, 2400]) {
+  for (const tx of [540, 2660]) {
     const tg = new three.Group();
-    tg.position.set(to3dX(tx), 0.04, to3dZ(2048));
+    tg.position.set(to3dX(tx), 0.04, to3dZ(2888));
     const stand = new three.Mesh(new three.CylinderGeometry(0.055, 0.085, 1.15, 8), darkIronMat);
     stand.position.y = 0.575;
     tg.add(stand);
@@ -245,7 +245,7 @@ export function buildCampusAndWaterfrontDistrict(
   }
 
   // 12 Glowing Solar Bollard Path Lights along the Waterfront Boardwalk (InstancedMesh!)
-  const bollardXs = [280, 480, 700, 920, 1140, 1380, 1820, 2060, 2280, 2500, 2720, 2920];
+  const bollardXs = [-240, 80, 400, 720, 1040, 1320, 1880, 2160, 2480, 2800, 3120, 3440];
   const bollardBodyInst = new three.InstancedMesh(
     new three.CylinderGeometry(0.06, 0.07, 0.52, 8),
     darkIronMat,
@@ -264,7 +264,7 @@ export function buildCampusAndWaterfrontDistrict(
   );
   bollardXs.forEach((bx, idx) => {
     const x3 = to3dX(bx);
-    const z3 = to3dZ(1962);
+    const z3 = to3dZ(2796);
     dummy.position.set(x3, 0.28, z3);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.setScalar(1);
@@ -282,10 +282,10 @@ export function buildCampusAndWaterfrontDistrict(
 
   // Roadside Municipal Fire Hydrants (InstancedMesh!)
   const hydrantSpots: ReadonlyArray<[number, number]> = [
-    [822, 980],
-    [2378, 980],
-    [822, 1660],
-    [2378, 1660],
+    [646, 1212],
+    [2554, 1212],
+    [646, 2348],
+    [2554, 2348],
   ];
   const hydrantInst = new three.InstancedMesh(
     new three.CylinderGeometry(0.09, 0.11, 0.48, 8),
@@ -324,10 +324,10 @@ export function buildCampusAndWaterfrontDistrict(
     balancedGroup.add(acUnit);
   }
   for (const [hx, hz, w] of [
-    [2456, 646, 0.85],
-    [2544, 646, 0.85],
-    [680, 695, 1.2],
-    [940, 695, 1.2],
+    [2710, 718, 0.85],
+    [2810, 718, 0.85],
+    [640, 740, 1.2],
+    [920, 740, 1.2],
   ] as const) {
     const hedge = new three.Mesh(new three.BoxGeometry(w, 0.48, 0.48), hedgeMat);
     hedge.position.set(to3dX(hx), 0.24, to3dZ(hz));

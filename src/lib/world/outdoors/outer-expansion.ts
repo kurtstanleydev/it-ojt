@@ -92,11 +92,11 @@ export function buildOuterExpansionDistrict(
     { x1: ex.neLinkLeft, z1: ex.northBottom, x2: ex.neLinkRight, z2: ROAD_LANES.northRingTop },
     { x1: ex.southBridgeLeft, z1: ROAD_LANES.southRingBottom, x2: ex.southBridgeRight, z2: ex.southTop },
     // Petro-OJT 24/7 Fuel Station Drive-Through Apron
-    { x1: PETRO_STATION_POS.x - 240, z1: ex.northBottom, x2: PETRO_STATION_POS.x + 240, z2: PETRO_STATION_POS.y + 80 },
-    // West Motorpark Drift Arena Open Asphalt Skidpad (720 x 580 unobstructed drift zone!)
-    { x1: DRIFT_ARENA_POS.x - 360, z1: DRIFT_ARENA_POS.y - 290, x2: DRIFT_ARENA_POS.x + 360, z2: DRIFT_ARENA_POS.y + 290 },
+    { x1: PETRO_STATION_POS.x - 280, z1: ex.northBottom, x2: PETRO_STATION_POS.x + 280, z2: PETRO_STATION_POS.y + 115 },
+    // West Motorpark Drift Arena Open Asphalt Skidpad (840 x 680 unobstructed drift zone!)
+    { x1: DRIFT_ARENA_POS.x - 420, z1: DRIFT_ARENA_POS.y - 340, x2: DRIFT_ARENA_POS.x + 420, z2: DRIFT_ARENA_POS.y + 340 },
     // East Biker Tambayan Asphalt Parking Apron
-    { x1: BIKER_TAMBAYAN_POS.x - 270, z1: BIKER_TAMBAYAN_POS.y - 105, x2: BIKER_TAMBAYAN_POS.x + 270, z2: BIKER_TAMBAYAN_POS.y + 135 },
+    { x1: BIKER_TAMBAYAN_POS.x - 310, z1: BIKER_TAMBAYAN_POS.y - 125, x2: BIKER_TAMBAYAN_POS.x + 310, z2: BIKER_TAMBAYAN_POS.y + 155 },
   ];
 
   const roadMesh = new three.Mesh(
@@ -140,23 +140,23 @@ export function buildOuterExpansionDistrict(
     const cz = to3dZ((y1 + y2) * 0.5);
     yellowLines.push({ x: cx - 0.075, z: cz, w: 0.075, d }, { x: cx + 0.075, z: cz, w: 0.075, d });
   };
-  for (const [x1, x2] of [[-900, -140], [60, 1340], [1860, 3140], [3340, 4100]] as const) {
+  for (const [x1, x2] of [[-1820, -900], [-600, 1280], [1920, 3800], [4100, 5020]] as const) {
     pushH(x1, x2, ex.northCenter);
   }
-  for (const [x1, x2] of [[-900, 1500], [1700, 4100]] as const) {
+  for (const [x1, x2] of [[-1820, 1450], [1750, 5020]] as const) {
     pushH(x1, x2, ex.southCenter);
   }
-  for (const [y1, y2] of [[-440, 780], [980, 1660], [1860, 2620]] as const) {
+  for (const [y1, y2] of [[-740, 900], [1200, 2360], [2660, 3520]] as const) {
     pushV(ex.westCenter, y1, y2);
     pushV(ex.eastCenter, y1, y2);
   }
-  pushH(-900, 180, ROAD_LANES.northRingCenter);
-  pushH(3020, 4100, ROAD_LANES.northRingCenter);
-  pushH(-900, 180, ROAD_LANES.southRingCenter);
-  pushH(3020, 4100, ROAD_LANES.southRingCenter);
-  pushV(ex.nwLinkCenter, -440, 780);
-  pushV(ex.neLinkCenter, -440, 780);
-  pushV(ex.southBridgeCenter, 1860, 2620);
+  pushH(-1820, -480, ROAD_LANES.northRingCenter);
+  pushH(3680, 5020, ROAD_LANES.northRingCenter);
+  pushH(-1820, -480, ROAD_LANES.southRingCenter);
+  pushH(3680, 5020, ROAD_LANES.southRingCenter);
+  pushV(ex.nwLinkCenter, -740, 900);
+  pushV(ex.neLinkCenter, -740, 900);
+  pushV(ex.southBridgeCenter, 2660, 3520);
 
   const yellowInst = new three.InstancedMesh(new three.BoxGeometry(1, 0.02, 1), yellowMat, yellowLines.length);
   yellowInst.frustumCulled = false;
@@ -172,10 +172,10 @@ export function buildOuterExpansionDistrict(
 
   // 3. Instanced Coastal Expressway Steel W-Beam Guardrails (1 draw call!)
   const railSpans: Array<{ x: number; z: number; w: number; d: number }> = [
-    { x: to3dX(1600), z: to3dZ(ex.northTop - 22), w: 134, d: 0.14 },
-    { x: to3dX(1600), z: to3dZ(ex.southBottom + 22), w: 134, d: 0.14 },
-    { x: to3dX(ex.westLeft - 22), z: to3dZ(1090), w: 0.14, d: 84 },
-    { x: to3dX(ex.eastRight + 22), z: to3dZ(1090), w: 0.14, d: 84 },
+    { x: to3dX(1600), z: to3dZ(ex.northTop - 28), w: 188, d: 0.16 },
+    { x: to3dX(1600), z: to3dZ(ex.southBottom + 28), w: 188, d: 0.16 },
+    { x: to3dX(ex.westLeft - 28), z: to3dZ(1390), w: 0.16, d: 124 },
+    { x: to3dX(ex.eastRight + 28), z: to3dZ(1390), w: 0.16, d: 124 },
   ];
   const railInst = new three.InstancedMesh(new three.BoxGeometry(1, 0.34, 1), mats.steelMat, railSpans.length);
   railInst.frustumCulled = false;
@@ -211,7 +211,7 @@ export function buildOuterExpansionDistrict(
   OUTER_LAMP_COORDS.forEach((p, idx) => {
     const px = to3dX(p.x);
     const pz = to3dZ(p.y);
-    const armAngle = p.y < 0 ? 0 : p.y > 2600 ? Math.PI : p.x < 0 ? Math.PI / 2 : -Math.PI / 2;
+    const armAngle = p.y < -900 ? 0 : p.y > 3600 ? Math.PI : p.x < -1900 ? Math.PI / 2 : -Math.PI / 2;
     const dx = Math.sin(armAngle);
     const dz = Math.cos(armAngle);
     dummy.position.set(px, 2.3, pz);
@@ -315,7 +315,7 @@ export function buildOuterExpansionDistrict(
   priceTotem.position.set(to3dX(PETRO_STATION_POS.x - 245), 1.4, to3dZ(PETRO_STATION_POS.y - 125));
   petroGroup.add(priceTotem);
   parent.add(petroGroup);
-  chunks.push({ group: petroGroup, cx: px3, cz: pz3, radiusSq: 118 * 118, minQuality: "eco" });
+  chunks.push({ group: petroGroup, cx: px3, cz: pz3, radiusSq: 155 * 155, minQuality: "eco" });
 
   // 6. CHUNK B: West Motorpark Drift Arena (painted figure-8 drift rings, stands, tire walls & cones)
   const driftGroup = new three.Group();
@@ -368,7 +368,7 @@ export function buildOuterExpansionDistrict(
   coneInst.frustumCulled = false;
   driftGroup.add(coneInst);
   parent.add(driftGroup);
-  chunks.push({ group: driftGroup, cx: dx3, cz: dz3, radiusSq: 112 * 112, minQuality: "eco" });
+  chunks.push({ group: driftGroup, cx: dx3, cz: dz3, radiusSq: 150 * 150, minQuality: "eco" });
 
   // 7. CHUNK C: East Biker Tambayan & Moto Cafe Strip
   const tambayanGroup = new three.Group();
@@ -433,42 +433,42 @@ export function buildOuterExpansionDistrict(
   tamSign.position.set(tx3, 2.46, cartZ);
   tambayanGroup.add(tamSign);
   parent.add(tambayanGroup);
-  chunks.push({ group: tambayanGroup, cx: tx3, cz: tz3, radiusSq: 118 * 118, minQuality: "eco" });
+  chunks.push({ group: tambayanGroup, cx: tx3, cz: tz3, radiusSq: 150 * 150, minQuality: "eco" });
 
-  // 8. Expressway Overhead Highway Gantry Arches (North & South 120 KPH Expressways!)
+  // 8. Wide Expressway Overhead Highway Gantry Arches (spanning the 7.5m Coastal Expressways!)
   const gantryGroup = new three.Group();
   for (const [gx, gy, title, sub] of [
-    [520, ex.northCenter, "NORTH COASTAL EXPWY", "120 KPH · PETRO-OJT AHEAD"],
-    [2680, ex.northCenter, "OJT EXPRESSWAY", "EAST MARINA · BIKER TAMBAYAN"],
-    [820, ex.southCenter, "BAYWALK EXPRESSWAY", "WEST MOTORPARK DRIFT ->"],
-    [2380, ex.southCenter, "SEASIDE COASTAL HWY", "BAYAN RING · OPEN THROTTLE"],
+    [220, ex.northCenter, "NORTH COASTAL EXPWY", "120 KPH · PETRO-OJT AHEAD"],
+    [2980, ex.northCenter, "OJT EXPRESSWAY", "EAST MARINA · BIKER TAMBAYAN"],
+    [420, ex.southCenter, "BAYWALK EXPRESSWAY", "WEST MOTORPARK DRIFT ->"],
+    [2780, ex.southCenter, "SEASIDE COASTAL HWY", "BAYAN RING · OPEN THROTTLE"],
   ] as const) {
     const gg = new three.Group();
     gg.position.set(to3dX(gx), 0, to3dZ(gy));
-    for (const pz of [-2.25, 2.25]) {
-      const leg = new three.Mesh(new three.CylinderGeometry(0.08, 0.1, 4.1, 7), mats.steelMat);
-      leg.position.set(0, 2.05, pz);
+    for (const pz of [-3.95, 3.95]) {
+      const leg = new three.Mesh(new three.CylinderGeometry(0.1, 0.12, 4.4, 7), mats.steelMat);
+      leg.position.set(0, 2.2, pz);
       gg.add(leg);
     }
-    const cross = new three.Mesh(new three.BoxGeometry(0.16, 0.16, 4.7), mats.steelMat);
-    cross.position.set(0, 4.05, 0);
+    const cross = new three.Mesh(new three.BoxGeometry(0.18, 0.18, 8.1), mats.steelMat);
+    cross.position.set(0, 4.3, 0);
     gg.add(cross);
     const board = makeFrontSignBox(
       three,
-      3.5,
-      0.72,
+      4.4,
+      0.8,
       0.1,
       createMiniSignTexture(three, title, sub, "#065F46", "#FFFFFF", anisotropy),
       mats.darkIronMat,
       0.35,
     );
     board.rotation.y = Math.PI / 2;
-    board.position.set(0, 3.85, 0);
+    board.position.set(0, 4.08, 0);
     gg.add(board);
     gantryGroup.add(gg);
   }
   parent.add(gantryGroup);
-  chunks.push({ group: gantryGroup, cx: 0, cz: 0, radiusSq: 185 * 185, minQuality: "balanced" });
+  chunks.push({ group: gantryGroup, cx: 0, cz: 7.5, radiusSq: 245 * 245, minQuality: "balanced" });
 
   function applySky(sky: SkyPalette) {
     lampLensMat.emissiveIntensity = sky.isNight ? 2.4 : sky.phase === "uwian" ? 1.35 : 0.2;

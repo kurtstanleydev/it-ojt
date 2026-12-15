@@ -92,21 +92,21 @@ export function buildStreetTrafficSigns(
     doubleYellowSpans.push({ x: cx + 0.075, z: cz, w: 0.075, d });
   };
 
-  // North & South Ring Highways (clean gaps inside 4-way/T intersections & crosswalks!)
+  // North & South Wide City Boulevards (clean gaps inside 4-way intersections & pedestrian crosswalks!)
   for (const [x1, x2] of [
-    [390, 820],
-    [1010, 1525],
-    [1675, 2190],
-    [2380, 2810],
+    [-160, 640],
+    [940, 1510],
+    [1690, 2260],
+    [2560, 3360],
   ] as const) {
     pushHLine(x1, x2, ROAD_LANES.northRingCenter);
     pushHLine(x1, x2, ROAD_LANES.southRingCenter);
   }
-  // West/East Perimeter Avenues & West/East Inner Connectors
-  pushVLine(ROAD_LANES.westPerimCenter, 990, 1650);
-  pushVLine(ROAD_LANES.eastPerimCenter, 990, 1650);
-  pushVLine(ROAD_LANES.westInnerCenter, 990, 1650);
-  pushVLine(ROAD_LANES.eastInnerCenter, 990, 1650);
+  // West/East Perimeter Boulevards & West/East Inner Connectors
+  pushVLine(ROAD_LANES.westPerimCenter, 1220, 2340);
+  pushVLine(ROAD_LANES.eastPerimCenter, 1220, 2340);
+  pushVLine(ROAD_LANES.westInnerCenter, 1220, 2340);
+  pushVLine(ROAD_LANES.eastInnerCenter, 1220, 2340);
 
   const yellowInst = new three.InstancedMesh(
     new three.BoxGeometry(1, 0.02, 1),
@@ -124,16 +124,16 @@ export function buildStreetTrafficSigns(
   yellowInst.instanceMatrix.needsUpdate = true;
   parent.add(yellowInst);
 
-  // Green Motorcycle Lane Accent Strips along outer right edge of North & South Ring Highways
+  // Green Motorcycle Lane Accent Strips along outer right edges of wide North & South Boulevards
   const mcSpans: Array<{ x: number; z: number; w: number; d: number }> = [
-    { x: to3dX(605), z: to3dZ(812), w: 10.6, d: 0.14 },
-    { x: to3dX(1268), z: to3dZ(812), w: 12.2, d: 0.14 },
-    { x: to3dX(1932), z: to3dZ(812), w: 12.2, d: 0.14 },
-    { x: to3dX(2595), z: to3dZ(812), w: 10.6, d: 0.14 },
-    { x: to3dX(605), z: to3dZ(1828), w: 10.6, d: 0.14 },
-    { x: to3dX(1268), z: to3dZ(1828), w: 12.2, d: 0.14 },
-    { x: to3dX(1932), z: to3dZ(1828), w: 12.2, d: 0.14 },
-    { x: to3dX(2595), z: to3dZ(1828), w: 10.6, d: 0.14 },
+    { x: to3dX(240), z: to3dZ(942), w: 18.8, d: 0.16 },
+    { x: to3dX(1225), z: to3dZ(942), w: 13.8, d: 0.16 },
+    { x: to3dX(1975), z: to3dZ(942), w: 13.8, d: 0.16 },
+    { x: to3dX(2960), z: to3dZ(942), w: 18.8, d: 0.16 },
+    { x: to3dX(240), z: to3dZ(2618), w: 18.8, d: 0.16 },
+    { x: to3dX(1225), z: to3dZ(2618), w: 13.8, d: 0.16 },
+    { x: to3dX(1975), z: to3dZ(2618), w: 13.8, d: 0.16 },
+    { x: to3dX(2960), z: to3dZ(2618), w: 18.8, d: 0.16 },
   ];
   const mcInst = new three.InstancedMesh(
     new three.BoxGeometry(1, 0.02, 1),
@@ -151,36 +151,35 @@ export function buildStreetTrafficSigns(
   mcInst.instanceMatrix.needsUpdate = true;
   balancedGroup.add(mcInst);
 
-  // White Stop Bars at every signaled intersection approach + Zebra Crosswalks
+  // Staggered White Stop Bars at every signalized intersection approach + Wide Zebra Crosswalks
   const whiteStripes: Array<{ x: number; z: number; w: number; d: number }> = [];
-  // Stop bars at NW(910,880), NE(2290,880), SW(910,1760), SE(2290,1760)
   for (const ix of [ROAD_LANES.westInnerCenter, ROAD_LANES.eastInnerCenter]) {
     for (const iy of [ROAD_LANES.northRingCenter, ROAD_LANES.southRingCenter]) {
       // Westbound stop bar (east side of intersection, north lane)
-      whiteStripes.push({ x: to3dX(ix + 96), z: to3dZ(iy - 40), w: 0.24, d: 1.72 });
+      whiteStripes.push({ x: to3dX(ix + 145), z: to3dZ(iy - 65), w: 0.28, d: 2.85 });
       // Eastbound stop bar (west side of intersection, south lane)
-      whiteStripes.push({ x: to3dX(ix - 96), z: to3dZ(iy + 40), w: 0.24, d: 1.72 });
+      whiteStripes.push({ x: to3dX(ix - 145), z: to3dZ(iy + 65), w: 0.28, d: 2.85 });
     }
-    // Northbound stop bar approaching North Ring (east lane of inner connector)
-    whiteStripes.push({ x: to3dX(ix + 35), z: to3dZ(982), w: 1.48, d: 0.24 });
-    // Southbound stop bar approaching South Ring (west lane of inner connector)
-    whiteStripes.push({ x: to3dX(ix - 35), z: to3dZ(1658), w: 1.48, d: 0.24 });
+    // Northbound stop bar approaching North Blvd (east lane of inner connector)
+    whiteStripes.push({ x: to3dX(ix + 55), z: to3dZ(1210), w: 2.35, d: 0.28 });
+    // Southbound stop bar approaching South Blvd (west lane of inner connector)
+    whiteStripes.push({ x: to3dX(ix - 55), z: to3dZ(2350), w: 2.35, d: 0.28 });
   }
-  // Zebra Crosswalks: OJT Studio (1600, 880), Campfire/Terminal (1600, 1760), Jabili (600, 1760), Starsbak (2600, 1760)
+  // Wide Zebra Crosswalks spanning the 6.5m City Boulevards at all major pedestrian hubs
   for (const [cx, cy] of [
     [1600, ROAD_LANES.northRingCenter],
     [1600, ROAD_LANES.southRingCenter],
-    [600, ROAD_LANES.southRingCenter],
-    [2600, ROAD_LANES.southRingCenter],
-    [370, ROAD_LANES.northRingCenter],
-    [2830, ROAD_LANES.northRingCenter],
+    [240, ROAD_LANES.southRingCenter],
+    [2960, ROAD_LANES.southRingCenter],
+    [20, ROAD_LANES.northRingCenter],
+    [3260, ROAD_LANES.northRingCenter],
   ] as const) {
     for (let s = -3; s <= 3; s += 1) {
       whiteStripes.push({
-        x: to3dX(cx + s * 18),
+        x: to3dX(cx + s * 20),
         z: to3dZ(cy),
-        w: 0.24,
-        d: 3.3,
+        w: 0.28,
+        d: 5.5,
       });
     }
   }
@@ -200,7 +199,7 @@ export function buildStreetTrafficSigns(
   whiteInst.instanceMatrix.needsUpdate = true;
   parent.add(whiteInst);
 
-  // Painted Directional Lane Arrows showing legal Right-Hand-Traffic direction in every lane!
+  // Painted Directional Lane Arrows showing legal Right-Hand-Traffic direction in every wide lane!
   const arrowTex = createLaneArrowTexture(three, anisotropy);
   const arrowMat = new three.MeshBasicMaterial({
     map: arrowTex,
@@ -211,31 +210,25 @@ export function buildStreetTrafficSigns(
     polygonOffsetUnits: -5,
   });
   const arrowSpecs: ReadonlyArray<[number, number, number]> = [
-    // North Ring Westbound (arrow pointing West -> -X -> rotZ = +PI/2 when plane rotated -PI/2 on X)
-    [1260, ROAD_LANES.northWestboundY, Math.PI / 2],
-    [2580, ROAD_LANES.northWestboundY, Math.PI / 2],
-    // North Ring Eastbound (arrow pointing East -> +X -> -PI/2)
-    [620, ROAD_LANES.northEastboundY, -Math.PI / 2],
-    [1940, ROAD_LANES.northEastboundY, -Math.PI / 2],
-    // South Ring Westbound
-    [1940, ROAD_LANES.southWestboundY, Math.PI / 2],
-    [1260, ROAD_LANES.southWestboundY, Math.PI / 2],
-    // South Ring Eastbound
-    [1260, ROAD_LANES.southEastboundY, -Math.PI / 2],
-    [1940, ROAD_LANES.southEastboundY, -Math.PI / 2],
-    // West & East Perimeter Avenues (Southbound = PI, Northbound = 0)
-    [ROAD_LANES.westSouthboundX, 1320, Math.PI],
-    [ROAD_LANES.westNorthboundX, 1320, 0],
-    [ROAD_LANES.eastSouthboundX, 1320, Math.PI],
-    [ROAD_LANES.eastNorthboundX, 1320, 0],
-    // Inner Connectors
-    [ROAD_LANES.westInnerSouthX, 1320, Math.PI],
-    [ROAD_LANES.westInnerNorthX, 1320, 0],
-    [ROAD_LANES.eastInnerSouthX, 1320, Math.PI],
-    [ROAD_LANES.eastInnerNorthX, 1320, 0],
+    [1220, ROAD_LANES.northWestboundY, Math.PI / 2],
+    [2920, ROAD_LANES.northWestboundY, Math.PI / 2],
+    [280, ROAD_LANES.northEastboundY, -Math.PI / 2],
+    [1980, ROAD_LANES.northEastboundY, -Math.PI / 2],
+    [1980, ROAD_LANES.southWestboundY, Math.PI / 2],
+    [1220, ROAD_LANES.southWestboundY, Math.PI / 2],
+    [1220, ROAD_LANES.southEastboundY, -Math.PI / 2],
+    [1980, ROAD_LANES.southEastboundY, -Math.PI / 2],
+    [ROAD_LANES.westSouthboundX, 1780, Math.PI],
+    [ROAD_LANES.westNorthboundX, 1780, 0],
+    [ROAD_LANES.eastSouthboundX, 1780, Math.PI],
+    [ROAD_LANES.eastNorthboundX, 1780, 0],
+    [ROAD_LANES.westInnerSouthX, 1780, Math.PI],
+    [ROAD_LANES.westInnerNorthX, 1780, 0],
+    [ROAD_LANES.eastInnerSouthX, 1780, Math.PI],
+    [ROAD_LANES.eastInnerNorthX, 1780, 0],
   ];
   const arrowInst = new three.InstancedMesh(
-    new three.PlaneGeometry(0.75, 1.55),
+    new three.PlaneGeometry(0.92, 1.85),
     arrowMat,
     arrowSpecs.length,
   );
@@ -279,24 +272,24 @@ export function buildStreetTrafficSigns(
     pole.castShadow = true;
     sg.add(pole);
 
-    // Cantilever arm reaching over the highway
-    const arm = new three.Mesh(new three.BoxGeometry(0.09, 0.09, 1.55), darkIronMat);
-    arm.position.set(0, 3.52, sig.armDirZ * 0.76);
+    // Longer cantilever arm spanning cleanly over the widened 6.5m boulevard
+    const arm = new three.Mesh(new three.BoxGeometry(0.1, 0.1, 2.35), darkIronMat);
+    arm.position.set(0, 3.62, sig.armDirZ * 1.15);
     sg.add(arm);
 
-    // EW Signal Head (facing East & West traffic along North/South Ring Highways)
-    const ewBox = new three.Mesh(new three.BoxGeometry(0.26, 0.84, 0.34), darkIronMat);
-    ewBox.position.set(0, 3.16, sig.armDirZ * 1.25);
+    // EW Signal Head (facing East & West traffic along wide North/South City Boulevards)
+    const ewBox = new three.Mesh(new three.BoxGeometry(0.28, 0.88, 0.36), darkIronMat);
+    ewBox.position.set(0, 3.24, sig.armDirZ * 1.95);
     sg.add(ewBox);
     const ewLenses: ReadonlyArray<[number, THREE.MeshStandardMaterial]> = [
-      [3.42, ewRed],
-      [3.16, ewAmber],
-      [2.9, ewGreen],
+      [3.5, ewRed],
+      [3.24, ewAmber],
+      [2.98, ewGreen],
     ];
     for (const [ly, mat] of ewLenses) {
-      for (const fx of [-0.14, 0.14]) {
+      for (const fx of [-0.15, 0.15]) {
         const lens = new three.Mesh(lensGeo, mat);
-        lens.position.set(fx, ly, sig.armDirZ * 1.25);
+        lens.position.set(fx, ly, sig.armDirZ * 1.95);
         sg.add(lens);
       }
     }

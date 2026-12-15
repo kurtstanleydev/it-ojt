@@ -337,6 +337,7 @@ export function WorldViewportControls({
         <WorldRosterDrawer
           activeTab={menuTab}
           onChangeTab={onChangeMenuTab}
+          playerPos={playerPos}
           members={members}
           onlineUserIds={onlineUserIds}
           currentUserId={currentUserId}

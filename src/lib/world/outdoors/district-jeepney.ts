@@ -73,25 +73,25 @@ export function buildJeepneyDistrict(
 
   const tx = JEEPNEY_TERMINAL_POS.x;
 
-  // 1. Spacious Textured Concrete Bayan Terminal & 5-Bike Moto Bay Pad (1015..1345, 1030..1580)
+  // 1. Spacious Textured Concrete Bayan Terminal & 5-Bike Moto Bay Pad (940..1320, 1320..2200)
   const termPadMat = new three.MeshStandardMaterial({
     map: createConcretePaverPadTexture(three, anisotropy),
     roughness: 0.88,
     metalness: 0.04,
   });
-  const termPad = new three.Mesh(new three.BoxGeometry(8.3, 0.036, 13.8), termPadMat);
-  termPad.position.set(to3dX(tx), 0.018, to3dZ(1305));
+  const termPad = new three.Mesh(new three.BoxGeometry(9.5, 0.036, 22.0), termPadMat);
+  termPad.position.set(to3dX(tx), 0.018, to3dZ(1760));
   termPad.receiveShadow = true;
   termPad.userData.isFloor = true;
   parent.add(termPad);
-  const padCurb = new three.Mesh(new three.BoxGeometry(8.56, 0.026, 14.06), darkIronMat);
-  padCurb.position.set(to3dX(tx), 0.013, to3dZ(1305));
+  const padCurb = new three.Mesh(new three.BoxGeometry(9.76, 0.026, 22.26), darkIronMat);
+  padCurb.position.set(to3dX(tx), 0.013, to3dZ(1760));
   padCurb.receiveShadow = true;
   parent.add(padCurb);
 
-  // 2. Covered OJT Waiting Shed at (1180, 1088)
+  // 2. Covered OJT Waiting Shed at (1130, 1440)
   const shed = new three.Group();
-  shed.position.set(to3dX(tx), 0, to3dZ(1088));
+  shed.position.set(to3dX(tx), 0, to3dZ(1440));
   const shedRoofMat = new three.MeshStandardMaterial({
     color: "#1D4ED8",
     roughness: 0.45,
@@ -158,9 +158,9 @@ export function buildJeepneyDistrict(
   shed.add(shedGlowPool);
   parent.add(shed);
 
-  // 3. Bayan Dispatch Island Board at (1180, 1235)
+  // 3. Bayan Dispatch Island Board at (1130, 1660)
   const bayIsland = new three.Group();
-  bayIsland.position.set(to3dX(tx), 0, to3dZ(1235));
+  bayIsland.position.set(to3dX(tx), 0, to3dZ(1660));
   const islandCurb = new three.Mesh(new three.BoxGeometry(2.95, 0.16, 1.15), jeepGoldMat);
   islandCurb.position.y = 0.08;
   islandCurb.receiveShadow = true;
@@ -190,25 +190,25 @@ export function buildJeepneyDistrict(
   // 4. Painted 5-Bike Showcase Moto Bay Stalls (1 InstancedMesh across all tiers!)
   const motoBayStalls = MOTO_BAY_STALLS.slice(0, 5);
   const stallLineInst = new three.InstancedMesh(
-    new three.BoxGeometry(0.06, 0.012, 2.25),
+    new three.BoxGeometry(0.06, 0.012, 2.35),
     whiteMat,
     motoBayStalls.length + 1,
   );
   const lineDummy = new three.Object3D();
   motoBayStalls.forEach((stall, idx) => {
-    lineDummy.position.set(to3dX(stall.wx - 34), 0.04, to3dZ(stall.wy));
+    lineDummy.position.set(to3dX(stall.wx - 37), 0.04, to3dZ(stall.wy));
     lineDummy.updateMatrix();
     stallLineInst.setMatrixAt(idx, lineDummy.matrix);
   });
-  lineDummy.position.set(to3dX(1350), 0.04, to3dZ(1455));
+  lineDummy.position.set(to3dX(1315), 0.04, to3dZ(2000));
   lineDummy.updateMatrix();
   stallLineInst.setMatrixAt(motoBayStalls.length, lineDummy.matrix);
   stallLineInst.instanceMatrix.needsUpdate = true;
   stallLineInst.frustumCulled = false;
   parent.add(stallLineInst);
 
-  const bayHeaderLine = new three.Mesh(new three.BoxGeometry(8.0, 0.012, 0.14), jeepGoldMat);
-  bayHeaderLine.position.set(to3dX(tx), 0.04, to3dZ(1408));
+  const bayHeaderLine = new three.Mesh(new three.BoxGeometry(9.1, 0.012, 0.14), jeepGoldMat);
+  bayHeaderLine.position.set(to3dX(tx), 0.04, to3dZ(1940));
   parent.add(bayHeaderLine);
 
   // 5. Upgraded Open-Bench Roaming Philippine "BAYAN" Sarao Jeepney!
@@ -447,7 +447,7 @@ export function buildJeepneyDistrict(
     5.4,
     to3dX(tx),
     1.1,
-    to3dZ(1160),
+    to3dZ(1524),
   );
   parent.add(jeepProxy);
 

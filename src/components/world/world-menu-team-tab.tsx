@@ -41,39 +41,24 @@ export function WorldMenuTeamTab({
   ).length;
 
   return (
-    <div className="space-y-3">
-      {/* Compact Cohort Presence Bar */}
-      <div className="grid grid-cols-3 gap-1.5">
-        <div className="rounded-lg border border-border bg-canvas px-2.5 py-2">
-          <p className="font-mono text-[9.5px] uppercase tracking-wider text-muted-foreground">
-            Online
-          </p>
-          <p className="mt-0.5 flex items-center gap-1.5 font-mono text-sm font-semibold text-foreground tabular-nums">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            {onlineCount}
-          </p>
-        </div>
-        <div className="rounded-lg border border-border bg-canvas px-2.5 py-2">
-          <p className="font-mono text-[9.5px] uppercase tracking-wider text-muted-foreground">
-            On Shift
-          </p>
-          <p className="mt-0.5 flex items-center gap-1.5 font-mono text-sm font-semibold text-foreground tabular-nums">
-            <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
-            {onShiftCount}
-          </p>
-        </div>
-        <div className="rounded-lg border border-border bg-canvas px-2.5 py-2">
-          <p className="font-mono text-[9.5px] uppercase tracking-wider text-muted-foreground">
-            Team
-          </p>
-          <p className="mt-0.5 font-mono text-sm font-semibold text-foreground tabular-nums">
-            {members.length}
-          </p>
-        </div>
+    <div className="space-y-4">
+      {/* Quiet Inline Summary Strip */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-muted-foreground tabular-nums">
+        <span className="inline-flex items-center gap-1.5 text-foreground">
+          <span className="h-2 w-2 rounded-full bg-emerald-500" />
+          <strong className="font-semibold">{onlineCount}</strong> on island
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-sky-500" />
+          <strong className="font-semibold text-foreground">{onShiftCount}</strong> on shift
+        </span>
+        <span>
+          <strong className="font-semibold text-foreground">{members.length}</strong> total
+        </span>
       </div>
 
-      {/* Teammate Roster Cards */}
-      <div className="space-y-1.5">
+      {/* Spacious 2-Column Teammate Grid */}
+      <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
         {sortedMembers.map((member) => {
           const isOnline = onlineSet.has(member.id);
           const isInShift = member.shiftStatus === "clocked_in";
@@ -94,9 +79,9 @@ export function WorldMenuTeamTab({
           return (
             <div
               key={member.id}
-              className="flex items-center justify-between gap-2.5 rounded-lg border border-border/80 bg-canvas px-2.5 py-2"
+              className="flex items-center justify-between gap-3 rounded-xl border border-border/85 bg-canvas px-3.5 py-3"
             >
-              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
                 <div className="relative shrink-0">
                   <SettingsAvatar
                     name={member.fullName}
@@ -119,17 +104,17 @@ export function WorldMenuTeamTab({
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
-                    <p className="truncate text-xs font-medium text-foreground">
-                      {member.firstName}
+                    <p className="truncate text-[13px] font-medium text-foreground">
+                      {member.fullName}
                     </p>
                     {isSelf ? (
-                      <span className="shrink-0 rounded bg-subtle px-1 py-0.5 font-mono text-[9px] font-semibold uppercase text-muted-foreground">
+                      <span className="shrink-0 rounded bg-subtle px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase text-muted-foreground">
                         You
                       </span>
                     ) : null}
                   </div>
 
-                  <div className="mt-0.5 flex items-center justify-between gap-2 font-mono text-[10px] text-muted-foreground">
+                  <div className="mt-0.5 flex items-center justify-between gap-2 font-mono text-[10.5px] text-muted-foreground">
                     <span className="truncate">{statusText}</span>
                     <span className="shrink-0 tabular-nums">
                       {member.totalRenderedHours.toFixed(0)}/{member.requiredHours}h
@@ -138,7 +123,7 @@ export function WorldMenuTeamTab({
 
                   <div
                     aria-hidden="true"
-                    className="mt-1 h-1 w-full overflow-hidden rounded-full bg-subtle"
+                    className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-subtle"
                   >
                     <div
                       className={cn(
@@ -151,7 +136,7 @@ export function WorldMenuTeamTab({
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -160,7 +145,7 @@ export function WorldMenuTeamTab({
                   }}
                   title={`Walk to ${member.firstName}'s desk`}
                   aria-label={`Walk to ${member.firstName}'s desk`}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface text-muted-foreground transition-[transform,color,background-color,border-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface text-muted-foreground transition-colors active:scale-95 hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -168,7 +153,7 @@ export function WorldMenuTeamTab({
                   href={buildMemberProfileHref(member.id, { from: "world" })}
                   title={`View ${member.firstName}'s profile`}
                   aria-label={`View ${member.firstName}'s profile`}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface text-muted-foreground transition-[transform,color,background-color,border-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface text-muted-foreground transition-colors active:scale-95 hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>

@@ -61,11 +61,12 @@ export function buildCoastalOceanWildlife(
 ): CoastalOceanWildlifeHandles {
   // 1. Layered Island Base: Clover Meadow Top + Overhanging Turf Lip + Terracotta Cliff + Sand Cove + Ocean
   const grassTex = createCloverMeadowTexture(three, anisotropy);
+  grassTex.repeat.set(22, 16);
   const cliffEarthMat = new three.MeshLambertMaterial({ color: "#A47449" });
   const cliffLowerMat = new three.MeshLambertMaterial({ color: "#8C603B" });
   const turfLipMat = new three.MeshLambertMaterial({ color: "#68B55B" });
 
-  const groundMesh = new three.Mesh(new three.BoxGeometry(164, 1.0, 114), [
+  const groundMesh = new three.Mesh(new three.BoxGeometry(222, 1.0, 158), [
     cliffEarthMat,
     cliffEarthMat,
     new three.MeshLambertMaterial({ map: grassTex }),
@@ -73,28 +74,29 @@ export function buildCoastalOceanWildlife(
     cliffEarthMat,
     cliffEarthMat,
   ]);
-  groundMesh.position.set(0, -0.5, 0.5);
+  groundMesh.position.set(0, -0.5, 7.5);
   groundMesh.receiveShadow = true;
   groundMesh.userData.isFloor = true;
   parent.add(groundMesh);
 
   // Subtle rounded grass turf overhang collar around cliff top (adds ACNH silhouette richness)
-  const turfCollar = new three.Mesh(new three.BoxGeometry(164.6, 0.22, 114.6), turfLipMat);
-  turfCollar.position.set(0, -0.14, 0.5);
+  const turfCollar = new three.Mesh(new three.BoxGeometry(222.8, 0.22, 158.8), turfLipMat);
+  turfCollar.position.set(0, -0.14, 7.5);
   parent.add(turfCollar);
 
   // Lower rocky earthen bluff terrace stepping down onto the sandy beach
-  const bluffTerrace = new three.Mesh(new three.BoxGeometry(166.2, 0.44, 116.2), cliffLowerMat);
-  bluffTerrace.position.set(0, -0.78, 0.5);
+  const bluffTerrace = new three.Mesh(new three.BoxGeometry(224.6, 0.44, 160.6), cliffLowerMat);
+  bluffTerrace.position.set(0, -0.78, 7.5);
   parent.add(bluffTerrace);
 
   // Wide Golden Sandy Beach Shelf + Shallow Turquoise Lagoon Collar + Animated Seafoam + Deep Ocean
   const sandTex = createBeachSandTexture(three, anisotropy);
+  sandTex.repeat.set(22, 18);
   const sandRim = new three.Mesh(
-    new three.BoxGeometry(173.0, 0.82, 123.0),
+    new three.BoxGeometry(234.0, 0.82, 170.0),
     new three.MeshLambertMaterial({ map: sandTex }),
   );
-  sandRim.position.set(0, -1.24, 0.5);
+  sandRim.position.set(0, -1.24, 7.5);
   sandRim.receiveShadow = true;
   parent.add(sandRim);
 
@@ -153,24 +155,24 @@ export function buildCoastalOceanWildlife(
 
   // 2. Instanced Curved Tropical Coconut Palm Trees (18 coastal palms along the expanded sandy beaches!)
   const palmSpecs: ReadonlyArray<{ x: number; z: number; yaw: number; scale: number; yBase: number }> = [
-    { x: -84.2, z: 46.5, yaw: 0.4, scale: 1.12, yBase: -0.82 },
-    { x: -74.0, z: 59.6, yaw: 1.1, scale: 1.16, yBase: -0.82 },
-    { x: -46.0, z: 59.8, yaw: 1.5, scale: 1.06, yBase: -0.82 },
-    { x: -18.5, z: 60.0, yaw: 1.4, scale: 1.08, yBase: -0.82 },
-    { x: 4.0, z: 60.0, yaw: 1.7, scale: 1.06, yBase: -0.82 },
-    { x: 26.2, z: 59.8, yaw: 1.9, scale: 1.12, yBase: -0.82 },
-    { x: 66.5, z: 59.4, yaw: 2.3, scale: 1.14, yBase: -0.82 },
-    { x: 84.4, z: 42.0, yaw: 2.7, scale: 1.08, yBase: -0.82 },
-    { x: 84.4, z: 12.0, yaw: 3.0, scale: 1.04, yBase: -0.82 },
-    { x: 84.4, z: -18.0, yaw: 3.3, scale: 1.08, yBase: -0.82 },
-    { x: 83.8, z: -48.0, yaw: 3.9, scale: 1.1, yBase: -0.82 },
-    { x: 54.0, z: -58.8, yaw: 4.5, scale: 1.04, yBase: -0.82 },
-    { x: 18.0, z: -59.0, yaw: 4.7, scale: 1.04, yBase: -0.82 },
-    { x: -18.0, z: -59.0, yaw: -1.5, scale: 1.04, yBase: -0.82 },
-    { x: -54.0, z: -58.8, yaw: -1.3, scale: 1.06, yBase: -0.82 },
-    { x: -83.8, z: -48.0, yaw: -0.5, scale: 1.1, yBase: -0.82 },
-    { x: -84.4, z: -16.5, yaw: -0.1, scale: 1.06, yBase: -0.82 },
-    { x: -84.4, z: 14.5, yaw: 0.2, scale: 1.08, yBase: -0.82 },
+    { x: -114.5, z: 68.0, yaw: 0.4, scale: 1.15, yBase: -0.82 },
+    { x: -96.0, z: 89.5, yaw: 1.1, scale: 1.18, yBase: -0.82 },
+    { x: -58.0, z: 89.8, yaw: 1.5, scale: 1.1, yBase: -0.82 },
+    { x: -24.0, z: 90.0, yaw: 1.4, scale: 1.12, yBase: -0.82 },
+    { x: 6.0, z: 90.0, yaw: 1.7, scale: 1.08, yBase: -0.82 },
+    { x: 34.0, z: 89.8, yaw: 1.9, scale: 1.14, yBase: -0.82 },
+    { x: 88.0, z: 89.4, yaw: 2.3, scale: 1.16, yBase: -0.82 },
+    { x: 114.5, z: 62.0, yaw: 2.7, scale: 1.1, yBase: -0.82 },
+    { x: 114.5, z: 22.0, yaw: 3.0, scale: 1.06, yBase: -0.82 },
+    { x: 114.5, z: -18.0, yaw: 3.3, scale: 1.1, yBase: -0.82 },
+    { x: 114.0, z: -58.0, yaw: 3.9, scale: 1.12, yBase: -0.82 },
+    { x: 74.0, z: -74.5, yaw: 4.5, scale: 1.08, yBase: -0.82 },
+    { x: 24.0, z: -74.8, yaw: 4.7, scale: 1.08, yBase: -0.82 },
+    { x: -24.0, z: -74.8, yaw: -1.5, scale: 1.08, yBase: -0.82 },
+    { x: -74.0, z: -74.5, yaw: -1.3, scale: 1.08, yBase: -0.82 },
+    { x: -114.0, z: -58.0, yaw: -0.5, scale: 1.12, yBase: -0.82 },
+    { x: -114.5, z: -16.0, yaw: -0.1, scale: 1.08, yBase: -0.82 },
+    { x: -114.5, z: 24.0, yaw: 0.2, scale: 1.1, yBase: -0.82 },
   ];
 
   const palmBarkMat = new three.MeshLambertMaterial({

@@ -77,7 +77,7 @@ export function WorldMenuLogTab({
   }
 
   return (
-    <div className="space-y-1.5">
+    <div className="max-w-2xl space-y-2">
       {activity.map((item) => {
         const meta = ACTIVITY_META[item.kind] ?? ACTIVITY_META.chat;
         const Icon = meta.icon;
@@ -85,23 +85,23 @@ export function WorldMenuLogTab({
         return (
           <div
             key={item.id}
-            className="flex items-start gap-2.5 rounded-lg border border-border/80 bg-canvas px-2.5 py-2"
+            className="flex items-start gap-3 rounded-xl border border-border/80 bg-canvas px-3.5 py-2.5"
           >
             <span
               className={cn(
-                "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md",
+                "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
                 meta.tint,
               )}
             >
               <Icon className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-xs leading-snug text-foreground">
+              <p className="text-[12.5px] leading-snug text-foreground">
                 <span className="font-semibold">{item.authorName}</span>{" "}
                 <span className="text-muted-foreground">{item.text}</span>
               </p>
               {timeLabel ? (
-                <p className="mt-0.5 font-mono text-[10px] text-muted-foreground/80 tabular-nums">
+                <p className="mt-0.5 font-mono text-[10.5px] text-muted-foreground/80 tabular-nums">
                   {timeLabel}
                 </p>
               ) : null}

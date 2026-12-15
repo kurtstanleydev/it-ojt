@@ -156,8 +156,8 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
     id: "jeepney-stop",
     label: "Bayan Jeepney Terminal",
     shortHint: "Board Bayan Jeep & Moto Bay",
-    rect: { x: JEEPNEY_TERMINAL_POS.x - 165, y: 1030, w: 330, h: 480 },
-    interactPoint: { x: JEEPNEY_TERMINAL_POS.x, y: 1156 },
+    rect: { x: JEEPNEY_TERMINAL_POS.x - 190, y: 1320, w: 380, h: 880 },
+    interactPoint: { x: JEEPNEY_TERMINAL_POS.x, y: 1524 },
   },
   {
     id: "basketball-court",

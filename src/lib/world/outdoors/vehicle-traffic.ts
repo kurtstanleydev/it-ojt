@@ -107,8 +107,8 @@ export function buildTownTraffic(
   const loopExpressCw = buildRoadLoopPath(EXPRESS_OUTER_CW_LOOP);
   const loops = [loopCcw, loopCw, loopInner, loopExpressCcw, loopExpressCw] as const;
   const stopMarkersByLoop = buildLoopSignalStopMarkers(loopCcw, loopCw, loopInner);
-  const nwEnforcerX3d = to3dX(1032);
-  const nwEnforcerZ3d = to3dZ(1002);
+  const nwEnforcerX3d = to3dX(960);
+  const nwEnforcerZ3d = to3dZ(1244);
 
   const jeepStopDistances = new Map<WorldZoneId, { stop: JeepneyRouteStop; dist: number }>();
   for (const st of JEEPNEY_ROUTE_STOPS) {
@@ -245,7 +245,7 @@ export function buildTownTraffic(
       !jeepCarryingPlayer && !ignorePlayerYield && Math.hypot(sample.x - playerX3d, sample.z - playerZ3d) < 3.5;
     const holdRed = shouldHoldAtSignalStop(jeepDist, loopCcw.totalLength, stopMarkersByLoop[0]!, nowSec);
 
-    const targetCruise = jeepCarryingPlayer ? 7.6 : 4.4;
+    const targetCruise = jeepCarryingPlayer ? 8.8 : 5.4;
     let mustStop = yieldForPlayer || holdRed;
     if (!jeepCarryingPlayer && jeepStopTimer > 0) {
       jeepStopTimer = Math.max(0, jeepStopTimer - safeDt);

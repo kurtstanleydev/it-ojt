@@ -24,7 +24,7 @@ export function buildCoastalParkFeatures(
 ): CoastalParkFeaturesHandles {
   // 3. Iconic Red-and-White Striped Coastal Lighthouse on Offshore Rocky Islet!
   const lhGroup = new three.Group();
-  lhGroup.position.set(93.5, -1.42, -52.5);
+  lhGroup.position.set(124.0, -1.42, -68.0);
   const lhRockMat = new three.MeshLambertMaterial({ color: "#7B8794" });
   const lhWhiteMat = new three.MeshLambertMaterial({ color: "#F8FAFC" });
   const lhRedMat = new three.MeshLambertMaterial({ color: "#DC2626" });
@@ -130,7 +130,7 @@ export function buildCoastalParkFeatures(
   const pierDarkMat = new three.MeshLambertMaterial({ color: "#7C4D2B" });
   const ropeMat = new three.MeshLambertMaterial({ color: "#E6C79C" });
   const pierGroup = new three.Group();
-  pierGroup.position.set(42.0, -0.78, 59.5);
+  pierGroup.position.set(54.0, -0.78, 89.2);
   for (const sx of [-0.95, 0.95]) {
     const stringer = new three.Mesh(new three.BoxGeometry(0.16, 0.16, 7.6), pierDarkMat);
     stringer.position.set(sx, -0.06, 2.4);
@@ -201,7 +201,7 @@ export function buildCoastalParkFeatures(
 
   // Moored Philippine Bangka (Colorful Painted Outrigger Boat with Twin Bamboo Katig!)
   const bangkaBoat = new three.Group();
-  bangkaBoat.position.set(47.0, -1.26, 64.2);
+  bangkaBoat.position.set(59.0, -1.26, 94.0);
   bangkaBoat.rotation.y = -0.35;
   const boatBlueMat = new three.MeshLambertMaterial({ color: "#0284C7" });
   const boatAccentMat = new three.MeshLambertMaterial({ color: "#F97316" });
@@ -238,7 +238,7 @@ export function buildCoastalParkFeatures(
 
   // Distant Gliding Sailboat Along Far Sea Horizon (Balanced/High)
   const sailBoat = new three.Group();
-  sailBoat.position.set(-76, -1.24, 74);
+  sailBoat.position.set(-96, -1.24, 106);
   const sailHull = new three.Mesh(new three.BoxGeometry(1.9, 0.34, 0.72), lhWhiteMat);
   sailBoat.add(sailHull);
   const sailMast = new three.Mesh(new three.CylinderGeometry(0.035, 0.045, 2.3, 6), pierDarkMat);
@@ -255,7 +255,7 @@ export function buildCoastalParkFeatures(
 
   // 5. Upgraded Tropical Beach Lounge Cove (Umbrella, Twin Sun Loungers, Towels, Cooler, Beach Ball)
   const beachSpot = new three.Group();
-  beachSpot.position.set(-54.5, -0.82, 59.4);
+  beachSpot.position.set(-72.0, -0.82, 89.0);
   const umbPole = new three.Mesh(new three.CylinderGeometry(0.045, 0.045, 2.25, 8), ropeMat);
   umbPole.position.y = 1.04;
   umbPole.rotation.z = 0.14;
@@ -315,9 +315,9 @@ export function buildCoastalParkFeatures(
   const shoreRockGeo = new three.DodecahedronGeometry(0.58, 0);
   const shoreRockMat = new three.MeshLambertMaterial({ color: "#94A3B8" });
   const rockCoords: ReadonlyArray<[number, number, number]> = [
-    [-84.8, 53.2, 1.35], [-77.5, 59.8, 1.0], [84.2, 53.8, 1.25], [77.2, 59.8, 0.94],
-    [-84.8, -42.0, 1.28], [84.8, -41.5, 1.18], [-28.0, 60.2, 0.9], [16.5, 60.2, 1.0],
-    [-62.5, -59.2, 1.14], [44.0, -59.2, 1.02],
+    [-114.8, 76.0, 1.35], [-104.0, 89.8, 1.0], [114.2, 76.0, 1.25], [104.0, 89.8, 0.94],
+    [-114.8, -56.0, 1.28], [114.8, -56.0, 1.18], [-38.0, 90.2, 0.9], [22.5, 90.2, 1.0],
+    [-82.5, -74.8, 1.14], [58.0, -74.8, 1.02],
   ];
   const shoreRockInst = new three.InstancedMesh(shoreRockGeo, shoreRockMat, rockCoords.length);
   shoreRockInst.frustumCulled = false;

@@ -184,7 +184,7 @@ export function sampleRoadLoop(
   out.z = loop.pointsZ[seg]! + (loop.pointsZ[next]! - loop.pointsZ[seg]!) * t;
   out.segmentIndex = seg;
 
-  const cornerBlend = Math.min(1.65, segLen * 0.35);
+  const cornerBlend = Math.min(2.6, segLen * 0.35);
   const baseYaw = loop.segYaw[seg]!;
   let yaw = baseYaw;
   let turnRate = 0;
@@ -211,22 +211,22 @@ export function buildLoopSignalStopMarkers(
 ): readonly (readonly SignalStopMarker[])[] {
   return [
     [
-      { dist: findLoopDistanceForWorldPoint(loopCcw, 2386, ROAD_LANES.northWestboundY), axis: "ew" },
-      { dist: findLoopDistanceForWorldPoint(loopCcw, 1006, ROAD_LANES.northWestboundY), axis: "ew" },
-      { dist: findLoopDistanceForWorldPoint(loopCcw, 814, ROAD_LANES.southEastboundY), axis: "ew" },
-      { dist: findLoopDistanceForWorldPoint(loopCcw, 2194, ROAD_LANES.southEastboundY), axis: "ew" },
+      { dist: findLoopDistanceForWorldPoint(loopCcw, 2555, ROAD_LANES.northWestboundY), axis: "ew" },
+      { dist: findLoopDistanceForWorldPoint(loopCcw, 935, ROAD_LANES.northWestboundY), axis: "ew" },
+      { dist: findLoopDistanceForWorldPoint(loopCcw, 645, ROAD_LANES.southEastboundY), axis: "ew" },
+      { dist: findLoopDistanceForWorldPoint(loopCcw, 2265, ROAD_LANES.southEastboundY), axis: "ew" },
     ],
     [
-      { dist: findLoopDistanceForWorldPoint(loopCw, 814, ROAD_LANES.northEastboundY), axis: "ew" },
-      { dist: findLoopDistanceForWorldPoint(loopCw, 2194, ROAD_LANES.northEastboundY), axis: "ew" },
-      { dist: findLoopDistanceForWorldPoint(loopCw, 2386, ROAD_LANES.southWestboundY), axis: "ew" },
-      { dist: findLoopDistanceForWorldPoint(loopCw, 1006, ROAD_LANES.southWestboundY), axis: "ew" },
+      { dist: findLoopDistanceForWorldPoint(loopCw, 645, ROAD_LANES.northEastboundY), axis: "ew" },
+      { dist: findLoopDistanceForWorldPoint(loopCw, 2265, ROAD_LANES.northEastboundY), axis: "ew" },
+      { dist: findLoopDistanceForWorldPoint(loopCw, 2555, ROAD_LANES.southWestboundY), axis: "ew" },
+      { dist: findLoopDistanceForWorldPoint(loopCw, 935, ROAD_LANES.southWestboundY), axis: "ew" },
     ],
     [
-      { dist: findLoopDistanceForWorldPoint(loopInner, 2194, ROAD_LANES.northEastboundY), axis: "ew" },
-      { dist: findLoopDistanceForWorldPoint(loopInner, ROAD_LANES.eastInnerSouthX, 1658), axis: "ns" },
-      { dist: findLoopDistanceForWorldPoint(loopInner, 1006, ROAD_LANES.southWestboundY), axis: "ew" },
-      { dist: findLoopDistanceForWorldPoint(loopInner, ROAD_LANES.westInnerNorthX, 982), axis: "ns" },
+      { dist: findLoopDistanceForWorldPoint(loopInner, 2265, ROAD_LANES.northEastboundY), axis: "ew" },
+      { dist: findLoopDistanceForWorldPoint(loopInner, ROAD_LANES.eastInnerSouthX, 2350), axis: "ns" },
+      { dist: findLoopDistanceForWorldPoint(loopInner, 935, ROAD_LANES.southWestboundY), axis: "ew" },
+      { dist: findLoopDistanceForWorldPoint(loopInner, ROAD_LANES.westInnerNorthX, 1210), axis: "ns" },
     ],
     [],
     [],

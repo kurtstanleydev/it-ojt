@@ -148,7 +148,7 @@ interface WorldMenuStyleTabProps {
   selfStyle: WorldAvatarStyle;
   onChangeStyle: (next: WorldAvatarStyle) => void;
   previewHeightClass?: string;
-  layout?: "stacked" | "split";
+  layout?: "stacked" | "split" | "responsive";
   lowPowerPreview?: boolean;
 }
 
@@ -211,13 +211,23 @@ export function WorldMenuStyleTab({
   const previewColumn = (
     <div
       className={cn(
-        "shrink-0 space-y-2",
-        layout === "split" ? "w-[172px] sm:w-[200px]" : "w-full",
+        "shrink-0 space-y-2.5",
+        layout === "split"
+          ? "w-[188px] sm:w-[230px]"
+          : layout === "responsive"
+            ? "w-full md:w-[280px] lg:w-[320px]"
+            : "w-full",
       )}
     >
       <WorldAvatarPreview3D
         style={resolved}
-        heightClass={layout === "split" ? "h-44 sm:h-52" : previewHeightClass}
+        heightClass={
+          layout === "split"
+            ? "h-44 sm:h-52"
+            : layout === "responsive"
+              ? "h-36 md:h-[296px]"
+              : previewHeightClass
+        }
         lowPower={lowPowerPreview}
       />
 
@@ -402,8 +412,12 @@ export function WorldMenuStyleTab({
   return (
     <div
       className={cn(
-        "flex h-full min-h-0 gap-3",
-        layout === "split" ? "flex-row items-stretch" : "flex-col",
+        "flex h-full min-h-0 gap-4",
+        layout === "split"
+          ? "flex-row items-stretch"
+          : layout === "responsive"
+            ? "flex-col md:flex-row md:items-stretch"
+            : "flex-col",
       )}
     >
       {previewColumn}

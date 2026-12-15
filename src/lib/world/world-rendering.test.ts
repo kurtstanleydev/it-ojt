@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { softBox, turnedProfile } from "@/lib/world/model-geometry";
 import { islandRidge, lagoonGeometry, palmLeaf, palmTrunk } from "@/lib/world/outdoors/island-geometry";
 import { buildInstancedFoliage } from "@/lib/world/outdoors/foliage-instanced";
-import { buildThreeOfficeRoom } from "@/lib/world/three-room";
+import { BASKETBALL_COURT_POS } from "@/lib/world/layout";
+import { buildThreeOfficeRoom, to3dX, to3dZ } from "@/lib/world/three-room";
 import { batchDeskFurniture } from "@/lib/world/studio/desk-batches";
 import { createAvatarSharedKit } from "@/lib/world/three-avatar";
 import { buildJabiliInterior } from "@/lib/world/interiors/jabili";
@@ -189,11 +190,13 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
         c.count >= 30,
     );
     expect(stemInst).toBeDefined();
+    const cx = to3dX(BASKETBALL_COURT_POS.x);
+    const cz = to3dZ(BASKETBALL_COURT_POS.y);
     for (let i = 0; i < stemInst!.count; i += 1) {
       stemInst!.getMatrixAt(i, mat4);
       pos.setFromMatrixPosition(mat4);
       const insideCourt =
-        pos.x >= 6.2 && pos.x <= 14.8 && pos.z >= -3.6 && pos.z <= 8.6;
+        pos.x >= cx - 4.3 && pos.x <= cx + 4.3 && pos.z >= cz - 4.7 && pos.z <= cz + 7.5;
       expect(insideCourt).toBe(false);
     }
     disposeObject3DTree(three, parent);

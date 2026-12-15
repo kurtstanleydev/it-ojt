@@ -83,12 +83,12 @@ export function isOnInteriorExitMat(
   );
 }
 
-// Massively Expanded PH Coastal Island & Expressway World (6000 x 4000 -> 150m x 100m!)
-// Downtown OJT Town Core stays centered on (1600, 1100) while outer bounds expand symmetrically.
-export const WORLD_MIN_X = -1400;
-export const WORLD_MAX_X = 4600;
-export const WORLD_MIN_Y = -900;
-export const WORLD_MAX_Y = 3100;
+// Massively Expanded PH Coastal City & Expressway Blueprint (8400 x 5800 -> 210m x 145m!)
+// Downtown OJT Studio stays centered at x=1600 while blocks & avenues expand with true urban spacing.
+export const WORLD_MIN_X = -2600;
+export const WORLD_MAX_X = 5800;
+export const WORLD_MIN_Y = -1500;
+export const WORLD_MAX_Y = 4300;
 export const WORLD_WIDTH = WORLD_MAX_X - WORLD_MIN_X;
 export const WORLD_HEIGHT = WORLD_MAX_Y - WORLD_MIN_Y;
 
@@ -116,58 +116,58 @@ export const SPRINT_MULTIPLIER = 1.55;
 // Single source of truth for major outdoor landmark anchors (shared by 3D builders, hitboxes & engine)
 export const TOWN_CENTER_X = 1600;
 export const TOWN_CENTER_Y = 1100;
-export const WISHING_POND_POS = { x: 1600, y: 1150 } as const;
-export const CAMPFIRE_POS = { x: 1600, y: 1525 } as const;
-export const CAMPFIRE_SEAT = { x: 1600, y: 1460 } as const;
-export const CAMPFIRE_UNSEAT = { x: 1600, y: 1420 } as const;
-export const JEEPNEY_TERMINAL_POS = { x: 1180, y: 1280 } as const;
-export const BASKETBALL_COURT_POS = { x: 2020, y: 1244 } as const;
-export const BASKETBALL_HOOP_POS = { x: 2020, y: 1106 } as const;
-export const PETRO_STATION_POS = { x: 1600, y: -170 } as const;
-export const DRIFT_ARENA_POS = { x: -420, y: 1320 } as const;
-export const BIKER_TAMBAYAN_POS = { x: 3680, y: 1320 } as const;
+export const WISHING_POND_POS = { x: 1600, y: 1520 } as const;
+export const CAMPFIRE_POS = { x: 1600, y: 2040 } as const;
+export const CAMPFIRE_SEAT = { x: 1600, y: 1975 } as const;
+export const CAMPFIRE_UNSEAT = { x: 1600, y: 1935 } as const;
+export const JEEPNEY_TERMINAL_POS = { x: 1130, y: 1740 } as const;
+export const BASKETBALL_COURT_POS = { x: 2070, y: 1730 } as const;
+export const BASKETBALL_HOOP_POS = { x: 2070, y: 1592 } as const;
+export const PETRO_STATION_POS = { x: 1600, y: -360 } as const;
+export const DRIFT_ARENA_POS = { x: -1140, y: 1780 } as const;
+export const BIKER_TAMBAYAN_POS = { x: 4340, y: 1780 } as const;
 
-// Outer Coastal Expressway 2-Lane Highway Coordinates (130m N/S straights for 115-145 KPH top speed!)
+// Wide 2-Lane Outer Coastal Expressway (300px = 7.5m wide, 186m N/S straights for 115-145 KPH!)
 export const EXPRESS_LANES = {
-  northTop: -620,
-  northCenter: -540,
-  northBottom: -460,
-  northWestboundY: -580,
-  northEastboundY: -500,
+  northTop: -1060,
+  northCenter: -910,
+  northBottom: -760,
+  northWestboundY: -985,
+  northEastboundY: -835,
 
-  southTop: 2640,
-  southCenter: 2720,
-  southBottom: 2800,
-  southWestboundY: 2680,
-  southEastboundY: 2760,
+  southTop: 3540,
+  southCenter: 3690,
+  southBottom: 3840,
+  southWestboundY: 3615,
+  southEastboundY: 3765,
 
-  westLeft: -1080,
-  westCenter: -1000,
-  westRight: -920,
-  westSouthboundX: -1040,
-  westNorthboundX: -960,
+  westLeft: -2120,
+  westCenter: -1970,
+  westRight: -1820,
+  westSouthboundX: -2045,
+  westNorthboundX: -1895,
 
-  eastLeft: 4120,
-  eastCenter: 4200,
-  eastRight: 4280,
-  eastSouthboundX: 4160,
-  eastNorthboundX: 4240,
+  eastLeft: 5020,
+  eastCenter: 5170,
+  eastRight: 5320,
+  eastSouthboundX: 5095,
+  eastNorthboundX: 5245,
 
-  nwLinkLeft: -120,
-  nwLinkCenter: -40,
-  nwLinkRight: 40,
-  neLinkLeft: 3160,
-  neLinkCenter: 3240,
-  neLinkRight: 3320,
-  southBridgeLeft: 1520,
+  nwLinkLeft: -880,
+  nwLinkCenter: -750,
+  nwLinkRight: -620,
+  neLinkLeft: 3820,
+  neLinkCenter: 3950,
+  neLinkRight: 4080,
+  southBridgeLeft: 1470,
   southBridgeCenter: 1600,
-  southBridgeRight: 1680,
+  southBridgeRight: 1730,
 } as const;
 export const SHOP_CENTERS = {
-  gym: { x: 400, y: 405 },
-  "seven-evelyn": { x: 2800, y: 405 },
-  jabili: { x: 604, y: 1272 },
-  starsbak: { x: 2600, y: 1272 },
+  gym: { x: 20, y: 460 },
+  "seven-evelyn": { x: 3260, y: 460 },
+  jabili: { x: 240, y: 1680 },
+  starsbak: { x: 2960, y: 1680 },
 } as const;
 
 export const SHOP_EXTERIOR_SCALES = {
@@ -177,43 +177,43 @@ export const SHOP_EXTERIOR_SCALES = {
   starsbak: { x: 1.24, y: 1.14, z: 1.24 },
 } as const;
 
-// Two-Lane Right-Hand-Traffic Asphalt Ring Road & Inner Connector Coordinates
+// Wide 2-Lane Right-Hand-Traffic City Boulevards (260px = 6.5m) & Inner Avenues (220px = 5.5m)
 export const ROAD_LANES = {
-  northRingTop: 800,
-  northRingCenter: 880,
-  northRingBottom: 960,
-  northWestboundY: 840, // Going West (-X) -> right-hand lane is North half
-  northEastboundY: 920, // Going East (+X) -> right-hand lane is South half
+  northRingTop: 920,
+  northRingCenter: 1050,
+  northRingBottom: 1180,
+  northWestboundY: 985, // Going West (-X) -> right-hand lane is North half (3.25m wide)
+  northEastboundY: 1115, // Going East (+X) -> right-hand lane is South half (3.25m wide)
 
-  southRingTop: 1680,
-  southRingCenter: 1760,
-  southRingBottom: 1840,
-  southWestboundY: 1720, // Going West (-X) -> right-hand lane is North half
-  southEastboundY: 1800, // Going East (+X) -> right-hand lane is South half
+  southRingTop: 2380,
+  southRingCenter: 2510,
+  southRingBottom: 2640,
+  southWestboundY: 2445, // Going West (-X) -> right-hand lane is North half
+  southEastboundY: 2575, // Going East (+X) -> right-hand lane is South half
 
-  westPerimLeft: 200,
-  westPerimCenter: 280,
-  westPerimRight: 360,
-  westSouthboundX: 240, // Going South (+Y) -> right-hand lane is West half
-  westNorthboundX: 320, // Going North (-Y) -> right-hand lane is East half
+  westPerimLeft: -460,
+  westPerimCenter: -330,
+  westPerimRight: -200,
+  westSouthboundX: -395, // Going South (+Y) -> right-hand lane is West half
+  westNorthboundX: -265, // Going North (-Y) -> right-hand lane is East half
 
-  eastPerimLeft: 2840,
-  eastPerimCenter: 2920,
-  eastPerimRight: 3000,
-  eastSouthboundX: 2880, // Going South (+Y) -> right-hand lane is West half
-  eastNorthboundX: 2960, // Going North (-Y) -> right-hand lane is East half
+  eastPerimLeft: 3400,
+  eastPerimCenter: 3530,
+  eastPerimRight: 3660,
+  eastSouthboundX: 3465, // Going South (+Y) -> right-hand lane is West half
+  eastNorthboundX: 3595, // Going North (-Y) -> right-hand lane is East half
 
-  westInnerLeft: 840,
-  westInnerCenter: 910,
-  westInnerRight: 980,
-  westInnerSouthX: 875,
-  westInnerNorthX: 945,
+  westInnerLeft: 680,
+  westInnerCenter: 790,
+  westInnerRight: 900,
+  westInnerSouthX: 735,
+  westInnerNorthX: 845,
 
-  eastInnerLeft: 2220,
-  eastInnerCenter: 2290,
-  eastInnerRight: 2360,
-  eastInnerSouthX: 2255,
-  eastInnerNorthX: 2325,
+  eastInnerLeft: 2300,
+  eastInnerCenter: 2410,
+  eastInnerRight: 2520,
+  eastInnerSouthX: 2355,
+  eastInnerNorthX: 2465,
 } as const;
 
 // 5-Bike Showcase Moto Bay stalls inside Bayan Terminal + 2 perimeter curbside bikes
@@ -225,13 +225,13 @@ export const MOTO_BAY_STALLS: ReadonlyArray<{
   readonly rotY: number;
   readonly bayLabel: string;
 }> = [
-  { id: "bike-pcx", model: "pcx", wx: 1044, wy: 1455, rotY: 0, bayLabel: "Bayan Moto Bay" },
-  { id: "bike-aerox", model: "aerox", wx: 1112, wy: 1455, rotY: 0, bayLabel: "Bayan Moto Bay" },
-  { id: "bike-click160", model: "click160", wx: 1180, wy: 1455, rotY: 0, bayLabel: "Bayan Moto Bay" },
-  { id: "bike-nmax", model: "nmax", wx: 1248, wy: 1455, rotY: 0, bayLabel: "Bayan Moto Bay" },
-  { id: "bike-sport", model: "sportsbike", wx: 1316, wy: 1455, rotY: 0, bayLabel: "Bayan Moto Bay" },
-  { id: "bike-staff-click", model: "click160", wx: 856, wy: 595, rotY: 0, bayLabel: "Staff Parking" },
-  { id: "bike-sev-aerox", model: "aerox", wx: 2642, wy: 625, rotY: 0, bayLabel: "Seven Evelyn Curb" },
+  { id: "bike-pcx", model: "pcx", wx: 982, wy: 2000, rotY: 0, bayLabel: "Bayan Moto Bay" },
+  { id: "bike-aerox", model: "aerox", wx: 1056, wy: 2000, rotY: 0, bayLabel: "Bayan Moto Bay" },
+  { id: "bike-click160", model: "click160", wx: 1130, wy: 2000, rotY: 0, bayLabel: "Bayan Moto Bay" },
+  { id: "bike-nmax", model: "nmax", wx: 1204, wy: 2000, rotY: 0, bayLabel: "Bayan Moto Bay" },
+  { id: "bike-sport", model: "sportsbike", wx: 1278, wy: 2000, rotY: 0, bayLabel: "Bayan Moto Bay" },
+  { id: "bike-staff-click", model: "click160", wx: 842, wy: 580, rotY: 0, bayLabel: "Staff Parking" },
+  { id: "bike-sev-aerox", model: "aerox", wx: 3040, wy: 640, rotY: 0, bayLabel: "Seven Evelyn Curb" },
 ];
 
 export interface JeepneyRouteStop {
@@ -251,10 +251,10 @@ export const JEEPNEY_ROUTE_STOPS: readonly JeepneyRouteStop[] = [
     id: "jeepney-stop",
     label: "Bayan Terminal",
     district: "Transit & Moto Bay",
-    roadX: 1180,
+    roadX: 1130,
     roadY: ROAD_LANES.southEastboundY,
-    dropX: 1180,
-    dropY: 1636,
+    dropX: 1130,
+    dropY: 2334,
   },
   {
     id: "campfire",
@@ -263,34 +263,34 @@ export const JEEPNEY_ROUTE_STOPS: readonly JeepneyRouteStop[] = [
     roadX: 1600,
     roadY: ROAD_LANES.southEastboundY,
     dropX: 1600,
-    dropY: 1636,
+    dropY: 2334,
   },
   {
     id: "basketball-court",
-    label: "Half-Court Park",
+    label: "Full-Court Park",
     district: "East Block",
-    roadX: 2020,
+    roadX: 2070,
     roadY: ROAD_LANES.southEastboundY,
-    dropX: 2020,
-    dropY: 1636,
+    dropX: 2070,
+    dropY: 2334,
   },
   {
     id: "starsbak",
     label: "Starsbak Cafe",
     district: "SE Boulevard",
-    roadX: 2600,
+    roadX: 2960,
     roadY: ROAD_LANES.southEastboundY,
-    dropX: 2600,
-    dropY: 1636,
+    dropX: 2960,
+    dropY: 2334,
   },
   {
     id: "seven-evelyn",
     label: "Seven Evelyn",
     district: "NE Corner",
-    roadX: 2830,
+    roadX: 3260,
     roadY: ROAD_LANES.northWestboundY,
-    dropX: 2830,
-    dropY: 756,
+    dropX: 3260,
+    dropY: 856,
   },
   {
     id: "mailbox",
@@ -299,7 +299,7 @@ export const JEEPNEY_ROUTE_STOPS: readonly JeepneyRouteStop[] = [
     roadX: 1600,
     roadY: ROAD_LANES.northWestboundY,
     dropX: 1600,
-    dropY: 756,
+    dropY: 856,
   },
   {
     id: "fountain",
@@ -308,25 +308,25 @@ export const JEEPNEY_ROUTE_STOPS: readonly JeepneyRouteStop[] = [
     roadX: 1600,
     roadY: ROAD_LANES.northWestboundY,
     dropX: 1600,
-    dropY: 1002,
+    dropY: 1236,
   },
   {
     id: "gym",
     label: "Moby Gym",
     district: "NW Corner",
-    roadX: 370,
+    roadX: 20,
     roadY: ROAD_LANES.northWestboundY,
-    dropX: 370,
-    dropY: 756,
+    dropX: 20,
+    dropY: 856,
   },
   {
     id: "jabili",
     label: "Jabili",
     district: "SW Boulevard",
-    roadX: 600,
+    roadX: 240,
     roadY: ROAD_LANES.southEastboundY,
-    dropX: 600,
-    dropY: 1636,
+    dropX: 240,
+    dropY: 2334,
   },
 ];
 
@@ -373,31 +373,31 @@ export const POSTE_COORDS: ReadonlyArray<{
   readonly armDirZ: -1 | 1;
   readonly hasTransformer?: boolean;
 }> = [
-  { x: 520, y: 774, armDirZ: 1, hasTransformer: true },
-  { x: 910, y: 774, armDirZ: 1 },
-  { x: 1340, y: 774, armDirZ: 1 },
-  { x: 1860, y: 774, armDirZ: 1, hasTransformer: true },
-  { x: 2290, y: 774, armDirZ: 1 },
-  { x: 2680, y: 774, armDirZ: 1 },
-  { x: 520, y: 1866, armDirZ: -1 },
-  { x: 910, y: 1866, armDirZ: -1, hasTransformer: true },
-  { x: 1340, y: 1866, armDirZ: -1 },
-  { x: 1860, y: 1866, armDirZ: -1 },
-  { x: 2290, y: 1866, armDirZ: -1, hasTransformer: true },
-  { x: 2680, y: 1866, armDirZ: -1 },
+  { x: 145, y: 888, armDirZ: 1, hasTransformer: true },
+  { x: 630, y: 888, armDirZ: 1 },
+  { x: 1260, y: 888, armDirZ: 1 },
+  { x: 1940, y: 888, armDirZ: 1, hasTransformer: true },
+  { x: 2570, y: 888, armDirZ: 1 },
+  { x: 3055, y: 888, armDirZ: 1 },
+  { x: 145, y: 2672, armDirZ: -1 },
+  { x: 630, y: 2672, armDirZ: -1, hasTransformer: true },
+  { x: 1260, y: 2672, armDirZ: -1 },
+  { x: 1940, y: 2672, armDirZ: -1 },
+  { x: 2570, y: 2672, armDirZ: -1, hasTransformer: true },
+  { x: 3055, y: 2672, armDirZ: -1 },
 ];
 
-/** 4 synchronized intersection traffic light poles at the major 4-way/T junctions. */
+/** 4 synchronized intersection traffic light poles at the major 4-way boulevard junctions. */
 export const TRAFFIC_SIGNAL_COORDS: ReadonlyArray<{
   readonly x: number;
   readonly y: number;
   readonly armDirX: -1 | 1;
   readonly armDirZ: -1 | 1;
 }> = [
-  { x: 996, y: 782, armDirX: -1, armDirZ: 1 },
-  { x: 2204, y: 782, armDirX: 1, armDirZ: 1 },
-  { x: 996, y: 1858, armDirX: -1, armDirZ: -1 },
-  { x: 2204, y: 1858, armDirX: 1, armDirZ: -1 },
+  { x: 924, y: 892, armDirX: -1, armDirZ: 1 },
+  { x: 2276, y: 892, armDirX: 1, armDirZ: 1 },
+  { x: 924, y: 2668, armDirX: -1, armDirZ: -1 },
+  { x: 2276, y: 2668, armDirX: 1, armDirZ: -1 },
 ];
 
 export type RoadSignKind =
@@ -416,44 +416,44 @@ export const TRAFFIC_SIGN_SPECS: ReadonlyArray<{
   readonly y: number;
   readonly rotY: number;
 }> = [
-  { kind: "ped-xing", x: 1476, y: 778, rotY: 0 },
-  { kind: "ped-xing", x: 1724, y: 980, rotY: Math.PI },
-  { kind: "speed-30", x: 640, y: 978, rotY: Math.PI / 2 },
-  { kind: "keep-right", x: 2520, y: 780, rotY: -Math.PI / 2 },
-  { kind: "mc-lane", x: 1960, y: 978, rotY: Math.PI / 2 },
-  { kind: "mc-lane", x: 1440, y: 1862, rotY: -Math.PI / 2 },
-  { kind: "puj-loading", x: 1180, y: 1660, rotY: 0 },
-  { kind: "puj-loading", x: 1430, y: 778, rotY: 0 },
-  { kind: "stop", x: 378, y: 980, rotY: Math.PI },
-  { kind: "stop", x: 2822, y: 1660, rotY: 0 },
-  { kind: "no-parking", x: 822, y: 1660, rotY: 0 },
-  { kind: "ped-xing", x: 2470, y: 1862, rotY: Math.PI },
+  { kind: "ped-xing", x: 1476, y: 888, rotY: 0 },
+  { kind: "ped-xing", x: 1724, y: 1212, rotY: Math.PI },
+  { kind: "speed-30", x: 460, y: 1210, rotY: Math.PI / 2 },
+  { kind: "keep-right", x: 2820, y: 890, rotY: -Math.PI / 2 },
+  { kind: "mc-lane", x: 1960, y: 1210, rotY: Math.PI / 2 },
+  { kind: "mc-lane", x: 1440, y: 2670, rotY: -Math.PI / 2 },
+  { kind: "puj-loading", x: 1054, y: 2348, rotY: 0 },
+  { kind: "puj-loading", x: 1350, y: 888, rotY: 0 },
+  { kind: "stop", x: -168, y: 1212, rotY: Math.PI },
+  { kind: "stop", x: 3368, y: 2348, rotY: 0 },
+  { kind: "no-parking", x: 560, y: 2348, rotY: 0 },
+  { kind: "ped-xing", x: 2790, y: 2670, rotY: Math.PI },
 ];
 
 /** Outer Coastal Expressway solar lamp & utility pole anchors (1:1 shared with colliders). */
 export const OUTER_LAMP_COORDS: ReadonlyArray<{ readonly x: number; readonly y: number }> = [
-  { x: -720, y: -650 },
-  { x: -160, y: -650 },
-  { x: 440, y: -650 },
-  { x: 1040, y: -650 },
-  { x: 2160, y: -650 },
-  { x: 2760, y: -650 },
-  { x: 3360, y: -650 },
-  { x: 3920, y: -650 },
-  { x: -720, y: 2830 },
-  { x: -120, y: 2830 },
-  { x: 480, y: 2830 },
-  { x: 1080, y: 2830 },
-  { x: 2120, y: 2830 },
-  { x: 2720, y: 2830 },
-  { x: 3320, y: 2830 },
-  { x: 3920, y: 2830 },
-  { x: -1110, y: 120 },
-  { x: -1110, y: 1320 },
-  { x: -1110, y: 2240 },
-  { x: 4310, y: 120 },
-  { x: 4310, y: 1320 },
-  { x: 4310, y: 2240 },
+  { x: -1680, y: -1100 },
+  { x: -880, y: -1100 },
+  { x: -80, y: -1100 },
+  { x: 760, y: -1100 },
+  { x: 2440, y: -1100 },
+  { x: 3280, y: -1100 },
+  { x: 4080, y: -1100 },
+  { x: 4880, y: -1100 },
+  { x: -1680, y: 3880 },
+  { x: -880, y: 3880 },
+  { x: -80, y: 3880 },
+  { x: 760, y: 3880 },
+  { x: 2440, y: 3880 },
+  { x: 3280, y: 3880 },
+  { x: 4080, y: 3880 },
+  { x: 4880, y: 3880 },
+  { x: -2160, y: 180 },
+  { x: -2160, y: 1780 },
+  { x: -2160, y: 3080 },
+  { x: 5360, y: 180 },
+  { x: 5360, y: 1780 },
+  { x: 5360, y: 3080 },
 ];
 
 export const OUTDOOR_WORLD_BOUNDS: WorldBounds2D = {
@@ -467,27 +467,27 @@ export const OUTDOOR_WORLD_BOUNDS: WorldBounds2D = {
 export function getWorldDistrictName(x: number, y: number): string {
   if (x >= OFFICE_LEFT && x <= OFFICE_RIGHT && y >= OFFICE_TOP && y <= OFFICE_BOTTOM) return "OJT Studio";
   if (x >= PLAYROOM_LEFT && x <= PLAYROOM_RIGHT && y >= PLAYROOM_TOP && y <= PLAYROOM_BOTTOM) return "Studio Playroom";
-  if (Math.abs(x - PETRO_STATION_POS.x) <= 280 && Math.abs(y - PETRO_STATION_POS.y) <= 200) {
+  if (Math.abs(x - PETRO_STATION_POS.x) <= 320 && Math.abs(y - PETRO_STATION_POS.y) <= 240) {
     return "Petro-OJT 24/7";
   }
-  if (x >= -860 && x <= 40 && y >= 980 && y <= 1660) return "Motorpark Drift";
-  if (x >= 3320 && x <= 4060 && y >= 980 && y <= 1660) return "Biker Tambayan";
-  if (y <= -420) return "North Coastal Expwy";
-  if (y >= 2600) return "South Baywalk Expwy";
-  if (x <= -880) return "West Sunset Blvd";
-  if (x >= 4080) return "East Marina Ave";
-  if (x >= 680 && x <= 920 && y >= 470 && y <= 710) return "Staff Parking";
-  if (x >= 2420 && x <= 2580 && y >= 520 && y <= 680) return "Security Gate";
-  if (y >= 1910 && y < 2600) return "Seaside Boardwalk";
-  if (y >= ROAD_LANES.northRingTop && y <= ROAD_LANES.northRingBottom) return "North Ring Hwy";
-  if (y >= ROAD_LANES.southRingTop && y <= ROAD_LANES.southRingBottom) return "South Ring Hwy";
-  if (x >= 180 && x < 620 && y >= 100 && y < 740) return "Moby Gym";
-  if (x > 2580 && x <= 3060 && y >= 100 && y < 740) return "Seven Evelyn";
-  if (x >= 360 && x <= 840 && y >= 960 && y <= 1680) return "Jabili";
-  if (x >= 2360 && x <= 2840 && y >= 960 && y <= 1680) return "Starsbak";
-  if (x >= 980 && x <= 1380 && y >= 960 && y <= 1680) return "Bayan Terminal";
-  if (x >= 1820 && x <= 2220 && y >= 960 && y <= 1680) return "Half-Court";
-  if (x >= 1380 && x <= 1820 && y >= 1380 && y <= 1680) return "Campfire Park";
-  if (x >= 1380 && x <= 1820 && y >= 960 && y < 1380) return "Wishing Plaza";
-  return "Coastal Ring";
+  if (x >= -1760 && x <= -520 && y >= 1220 && y <= 2340) return "Motorpark Drift";
+  if (x >= 3720 && x <= 4960 && y >= 1220 && y <= 2340) return "Biker Tambayan";
+  if (y <= -700) return "North Coastal Expwy";
+  if (y >= 3480) return "South Baywalk Expwy";
+  if (x <= -1780) return "West Sunset Blvd";
+  if (x >= 4980) return "East Marina Ave";
+  if (x >= 620 && x <= 940 && y >= 430 && y <= 730) return "Staff Parking";
+  if (x >= 2680 && x <= 2860 && y >= 560 && y <= 760) return "Security Gate";
+  if (y >= 2680 && y < 3480) return "Seaside Boardwalk";
+  if (y >= ROAD_LANES.northRingTop && y <= ROAD_LANES.northRingBottom) return "North City Blvd";
+  if (y >= ROAD_LANES.southRingTop && y <= ROAD_LANES.southRingBottom) return "South City Blvd";
+  if (x >= -260 && x < 340 && y >= 160 && y < 880) return "Moby Gym";
+  if (x > 2960 && x <= 3580 && y >= 160 && y < 880) return "Seven Evelyn";
+  if (x >= -180 && x <= 660 && y >= 1200 && y <= 2360) return "Jabili Plaza";
+  if (x >= 2540 && x <= 3380 && y >= 1200 && y <= 2360) return "Starsbak District";
+  if (x >= 920 && x <= 1360 && y >= 1200 && y <= 2360) return "Bayan Terminal";
+  if (x >= 1840 && x <= 2280 && y >= 1200 && y <= 2360) return "Basketball Park";
+  if (x >= 1380 && x <= 1820 && y >= 1800 && y <= 2360) return "Campfire Park";
+  if (x >= 1380 && x <= 1820 && y >= 1200 && y < 1800) return "Wishing Plaza";
+  return "City Ring";
 }

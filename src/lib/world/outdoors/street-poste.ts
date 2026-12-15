@@ -91,17 +91,17 @@ export function buildStreetPostes(
 
   // 3. Cobra-head LED streetlamp arms, luminaire heads, lenses & night light pools
   const lampArmInst = new three.InstancedMesh(
-    new three.BoxGeometry(0.07, 0.07, 1.18),
+    new three.BoxGeometry(0.075, 0.075, 1.56),
     darkMetalMat,
     count,
   );
   const lampHeadInst = new three.InstancedMesh(
-    new three.BoxGeometry(0.26, 0.1, 0.48),
+    new three.BoxGeometry(0.28, 0.11, 0.52),
     darkMetalMat,
     count,
   );
   const lampLensInst = new three.InstancedMesh(
-    new three.PlaneGeometry(0.22, 0.36),
+    new three.PlaneGeometry(0.24, 0.38),
     lampLensMat,
     count,
   );
@@ -119,7 +119,7 @@ export function buildStreetPostes(
     depthWrite: false,
   });
   const glowPoolInst = new three.InstancedMesh(
-    new three.PlaneGeometry(5.2, 5.2),
+    new three.PlaneGeometry(6.4, 6.4),
     glowPoolMat,
     count,
   );
@@ -182,24 +182,24 @@ export function buildStreetPostes(
       insIdx += 1;
     }
 
-    // Cobra-head streetlamp bracket reaching over the boulevard
+    // Cobra-head streetlamp bracket reaching over the widened 6.5m boulevard
     const az = p.armDirZ;
-    dummy.position.set(px, 4.02, pz + az * 0.58);
-    dummy.rotation.set(az * -0.14, 0, 0);
+    dummy.position.set(px, 4.04, pz + az * 0.76);
+    dummy.rotation.set(az * -0.12, 0, 0);
     dummy.updateMatrix();
     lampArmInst.setMatrixAt(idx, dummy.matrix);
 
-    dummy.position.set(px, 4.1, pz + az * 1.18);
+    dummy.position.set(px, 4.14, pz + az * 1.54);
     dummy.rotation.set(0, 0, 0);
     dummy.updateMatrix();
     lampHeadInst.setMatrixAt(idx, dummy.matrix);
 
-    dummy.position.set(px, 4.04, pz + az * 1.18);
+    dummy.position.set(px, 4.08, pz + az * 1.54);
     dummy.rotation.set(Math.PI / 2, 0, 0);
     dummy.updateMatrix();
     lampLensInst.setMatrixAt(idx, dummy.matrix);
 
-    dummy.position.set(px, 0.044, pz + az * 1.35);
+    dummy.position.set(px, 0.044, pz + az * 2.15);
     dummy.rotation.set(-Math.PI / 2, 0, 0);
     dummy.updateMatrix();
     glowPoolInst.setMatrixAt(idx, dummy.matrix);

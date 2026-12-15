@@ -77,10 +77,10 @@ export function applyRenderQuality(
     renderer.shadowMap.needsUpdate = true;
   }
 
-  // Start aerial perspective cleanly past the active town block across all 4 tiers.
-  sceneFog.near = potato ? 46 : quality === "eco" ? 52 : quality === "high" ? 64 : 58;
-  sceneFog.far = potato ? 176 : quality === "eco" ? 212 : quality === "high" ? 282 : 248;
-  ctx.camera.far = potato ? 205 : quality === "eco" ? 255 : quality === "high" ? 345 : 300;
+  // Start aerial perspective cleanly past the expanded wide city blocks across all 4 tiers.
+  sceneFog.near = potato ? 52 : quality === "eco" ? 58 : quality === "high" ? 74 : 66;
+  sceneFog.far = potato ? 205 : quality === "eco" ? 245 : quality === "high" ? 330 : 285;
+  ctx.camera.far = potato ? 245 : quality === "eco" ? 295 : quality === "high" ? 395 : 345;
   ctx.camera.updateProjectionMatrix();
   outdoors.skyDome.scale.setScalar(ctx.camera.far * 0.98);
   const showBalancedDetails = !low;

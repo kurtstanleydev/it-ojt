@@ -130,18 +130,18 @@ export function buildStreetDetails(
 
   // 6. Ornate Cast-Iron Vintage Street Lamps (5 InstancedMeshes for all 12 lamps!)
   const lanternCoords: ReadonlyArray<[number, number]> = [
-    [to3dX(640), to3dZ(774)],
-    [to3dX(1120), to3dZ(774)],
-    [to3dX(1400), to3dZ(774)],
-    [to3dX(1800), to3dZ(774)],
-    [to3dX(2080), to3dZ(774)],
-    [to3dX(2560), to3dZ(774)],
-    [to3dX(640), to3dZ(1660)],
-    [to3dX(1340), to3dZ(1660)],
-    [to3dX(1440), to3dZ(1660)],
-    [to3dX(1760), to3dZ(1660)],
-    [to3dX(1860), to3dZ(1660)],
-    [to3dX(2560), to3dZ(1660)],
+    [to3dX(340), to3dZ(882)],
+    [to3dX(1080), to3dZ(882)],
+    [to3dX(1410), to3dZ(882)],
+    [to3dX(1790), to3dZ(882)],
+    [to3dX(2120), to3dZ(882)],
+    [to3dX(2860), to3dZ(882)],
+    [to3dX(380), to3dZ(2348)],
+    [to3dX(1320), to3dZ(2348)],
+    [to3dX(1440), to3dZ(2348)],
+    [to3dX(1760), to3dZ(2348)],
+    [to3dX(1880), to3dZ(2348)],
+    [to3dX(2820), to3dZ(2348)],
   ];
   const lampBaseInst = new three.InstancedMesh(
     turnedProfile(three, [

@@ -371,10 +371,10 @@ export function stepActiveVehicleSim(
       d.speedKph *= impactDrop;
     }
 
-    // Track Mode Lap Trigger when crossing Petro-OJT North Expressway line (x=1600, y < -420)
+    // Track Mode Lap Trigger when crossing Petro-OJT North Expressway line (x=1600, y < -700)
     if (
       d.rideMode === "TRACK" &&
-      selfAvatar.y < -420 &&
+      selfAvatar.y < -700 &&
       ((prevX < 1600 && selfAvatar.x >= 1600) || (prevX > 1600 && selfAvatar.x <= 1600)) &&
       d.lapSec > 10
     ) {

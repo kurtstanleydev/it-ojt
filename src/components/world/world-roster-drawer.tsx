@@ -17,10 +17,12 @@ import { WorldMenuMapTab } from "@/components/world/world-menu-map-tab";
 import { WorldMenuStyleTab } from "@/components/world/world-menu-style-tab";
 import { WorldMenuTeamTab } from "@/components/world/world-menu-team-tab";
 import {
+  getWorldUiFxProfile,
   isLowQuality,
   WORLD_QUALITY_TIERS,
   type DetectedGraphicsProfile,
 } from "@/lib/world/graphics-profile";
+import { TOWN_CENTER_X, TOWN_CENTER_Y } from "@/lib/world/layout";
 import type {
   WorldActivePanel,
   WorldActivityEntry,
@@ -39,18 +41,20 @@ export type WorldMenuTab = "map" | "team" | "style" | "log" | "prefs";
 const MENU_TABS: ReadonlyArray<{
   id: WorldMenuTab;
   label: string;
+  heading: string;
   icon: typeof Compass;
 }> = [
-  { id: "map", label: "Explore", icon: Compass },
-  { id: "team", label: "Team", icon: Users },
-  { id: "style", label: "Avatar", icon: Palette },
-  { id: "log", label: "Log", icon: MessageSquare },
-  { id: "prefs", label: "Settings", icon: SlidersHorizontal },
+  { id: "map", label: "Explore", heading: "Explore OJT City", icon: Compass },
+  { id: "team", label: "Team", heading: "Team Roster", icon: Users },
+  { id: "style", label: "Avatar", heading: "Avatar Studio", icon: Palette },
+  { id: "log", label: "Activity", heading: "Room Activity", icon: MessageSquare },
+  { id: "prefs", label: "Settings", heading: "World Settings", icon: SlidersHorizontal },
 ];
 
 export interface WorldRosterDrawerProps {
   activeTab: WorldMenuTab;
   onChangeTab: (tab: WorldMenuTab) => void;
+  playerPos?: { x: number; y: number };
   members: readonly WorldMemberSnapshot[];
   onlineUserIds: readonly string[];
   currentUserId: string;
@@ -94,6 +98,7 @@ export interface WorldRosterDrawerProps {
 export function WorldRosterDrawer({
   activeTab,
   onChangeTab,
+  playerPos = { x: TOWN_CENTER_X, y: TOWN_CENTER_Y },
   members,
   onlineUserIds,
   currentUserId,
@@ -139,211 +144,328 @@ export function WorldRosterDrawer({
   const activeTierLabel =
     WORLD_QUALITY_TIERS.find((t) => t.id === renderSettings.quality)?.label ??
     "Balanced";
+  const activeMeta = MENU_TABS.find((t) => t.id === activeTab) ?? MENU_TABS[0]!;
+  const uiFx = getWorldUiFxProfile(renderSettings.quality);
   const isStyleTab = activeTab === "style";
 
   return (
-    <>
-      {/* Tap-outside backdrop on mobile portrait & compact landscape */}
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="OJT Island hub"
+      className={cn(
+        "absolute inset-0 z-40 flex items-center justify-center",
+        isCompactLandscape
+          ? "p-1.5 pl-[max(0.4rem,env(safe-area-inset-left))] pr-[max(0.4rem,env(safe-area-inset-right))]"
+          : "p-2 sm:p-4 md:p-6",
+      )}
+    >
+      {/* Graphics-Tier-Aware Scrim */}
       <div
         aria-hidden="true"
         onClick={onClose}
-        className={cn(
-          "mobile-sheet-backdrop absolute inset-0 z-30 bg-black/32",
-          isCompactLandscape ? "block" : "sm:hidden",
-        )}
+        className={cn("absolute inset-0", uiFx.scrimClass)}
       />
 
-      <aside
-        aria-label="OJT Island menu"
+      {/* Spacious Full-Page Centered Island Hub */}
+      <div
         className={cn(
-          "world-menu-panel absolute z-40 flex flex-col overflow-hidden bg-surface text-foreground shadow-[var(--shadow-popover)]",
-          isCompactLandscape
-            ? "top-1.5 right-[max(0.4rem,env(safe-area-inset-right))] bottom-1.5 w-[min(92vw,520px)] rounded-xl border border-border"
-            : cn(
-                "inset-x-0 bottom-0 h-[84dvh] max-h-[650px] rounded-t-2xl border-t border-border pb-[env(safe-area-inset-bottom)] sm:top-12 sm:right-2.5 sm:bottom-3 sm:left-auto sm:h-auto sm:max-h-none sm:rounded-xl sm:border sm:pb-0",
-                isStyleTab ? "sm:w-[412px]" : "sm:w-[372px]",
-              ),
+          "world-menu-panel relative z-10 flex h-full max-h-[780px] w-full max-w-[1060px] overflow-hidden rounded-2xl border border-border bg-surface text-foreground",
+          uiFx.cardShadows ? "shadow-[var(--shadow-popover)]" : "",
+          isCompactLandscape ? "flex-col" : "flex-col md:flex-row",
         )}
       >
-        {/* Mobile Portrait Grab Bar */}
+        {/* Desktop Left Navigation Rail (Quiet Swiss Sidebar) */}
         {!isCompactLandscape ? (
-          <div
-            aria-hidden="true"
-            className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-border sm:hidden"
-          />
+          <nav
+            aria-label="Island hub navigation"
+            className="hidden w-[212px] shrink-0 flex-col justify-between border-r border-border bg-sidebar/75 p-4 md:flex"
+          >
+            <div className="space-y-5">
+              <div className="px-1.5">
+                <p className="text-[15px] font-semibold tracking-[-0.02em] text-foreground">
+                  OJT City
+                </p>
+                <p className="mt-1 flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  <span>{onlineCount} online</span>
+                  <span aria-hidden="true" className="text-border">·</span>
+                  <span suppressHydrationWarning>{clockText}</span>
+                </p>
+              </div>
+
+              <div role="tablist" aria-orientation="vertical" className="space-y-1">
+                {MENU_TABS.map(({ id, label, icon: Icon }) => {
+                  const selected = activeTab === id;
+                  const showAlertDot =
+                    (id === "map" && mapAlertCount > 0 && !selected) ||
+                    (id === "log" && hasUnreadActivity && !selected);
+                  const alertTone = id === "map" ? "bg-amber-500" : "bg-primary";
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => onChangeTab(id)}
+                      className={cn(
+                        "relative flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        selected
+                          ? "bg-surface font-semibold text-foreground ring-1 ring-border"
+                          : "font-medium text-muted-foreground hover:bg-subtle/80 hover:text-foreground",
+                      )}
+                    >
+                      <Icon
+                        className={cn(
+                          "h-4 w-4 shrink-0",
+                          selected ? "text-primary" : "text-muted-foreground",
+                        )}
+                        aria-hidden="true"
+                      />
+                      <span>{label}</span>
+                      {showAlertDot ? (
+                        <span
+                          aria-hidden="true"
+                          className={cn("ml-auto h-1.5 w-1.5 rounded-full", alertTone)}
+                        />
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-2 border-t border-border/80 pt-3">
+              <button
+                type="button"
+                onClick={() => onChangeTab("prefs")}
+                className={cn(
+                  "flex h-9 w-full items-center justify-between rounded-lg border px-2.5 font-mono text-[11px] font-medium transition-colors",
+                  renderSettings.quality === "potato"
+                    ? "border-amber-500/45 bg-amber-500/12 text-amber-700 dark:text-amber-300"
+                    : "border-border bg-canvas text-muted-foreground hover:bg-subtle hover:text-foreground",
+                )}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Cpu className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Graphics</span>
+                </span>
+                <span className="font-semibold text-foreground">{activeTierLabel}</span>
+              </button>
+            </div>
+          </nav>
         ) : null}
 
-        {/* Clean Single-Row Header */}
-        <div className="flex shrink-0 items-center justify-between gap-2 px-3.5 pt-2.5 pb-2">
-          <div className="min-w-0">
-            <h2 className="truncate text-[13.5px] font-semibold leading-tight tracking-[-0.015em] text-foreground">
-              OJT Island
-            </h2>
-            <p className="mt-0.5 flex items-center gap-1.5 font-mono text-[10.5px] text-muted-foreground tabular-nums">
-              <span className="inline-flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                {onlineCount} online
-              </span>
-              <span aria-hidden="true" className="text-border">
-                /
-              </span>
-              <span suppressHydrationWarning>{clockText}</span>
-            </p>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => onChangeTab("prefs")}
-              title="Graphics & performance settings"
-              className={cn(
-                "inline-flex h-7 items-center gap-1 rounded-full border px-2 font-mono text-[10px] font-semibold transition-colors",
-                renderSettings.quality === "potato"
-                  ? "border-amber-500/45 bg-amber-500/12 text-amber-700 dark:text-amber-300"
-                  : "border-border bg-canvas text-muted-foreground hover:bg-subtle hover:text-foreground",
-              )}
-            >
-              <Cpu className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span>{activeTierLabel}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close island menu"
-              title="Close (Esc)"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-
-        {/* Clean 5-Section Segmented Rail */}
-        <div className="shrink-0 border-b border-border px-3 pb-2">
-          <div
-            role="tablist"
-            aria-label="Island menu sections"
-            className="grid grid-cols-5 gap-1 rounded-lg bg-subtle/80 p-1"
+        {/* Main Workspace Pane */}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {/* Clean Top Bar (Desktop Heading + Mobile Navigation Header) */}
+          <header
+            className={cn(
+              "flex shrink-0 items-center justify-between gap-3 border-b border-border",
+              isCompactLandscape ? "px-3 py-1.5" : "px-4 py-3 md:px-6 md:py-4",
+            )}
           >
-            {MENU_TABS.map(({ id, label, icon: Icon }) => {
-              const selected = activeTab === id;
-              const showAlertDot =
-                (id === "map" && mapAlertCount > 0 && !selected) ||
-                (id === "log" && hasUnreadActivity && !selected);
-              const alertTone = id === "map" ? "bg-amber-500" : "bg-primary";
+            <div className="min-w-0">
+              <h2
+                className={cn(
+                  "truncate font-semibold tracking-[-0.02em] text-foreground",
+                  isCompactLandscape ? "text-[13px]" : "text-[15px] md:text-[17px]",
+                )}
+              >
+                {activeMeta.heading}
+              </h2>
+              <p
+                className={cn(
+                  "mt-0.5 flex items-center gap-1.5 font-mono text-[10.5px] text-muted-foreground tabular-nums",
+                  isCompactLandscape ? "hidden" : "md:hidden",
+                )}
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                <span>{onlineCount} online</span>
+                <span aria-hidden="true" className="text-border">·</span>
+                <span suppressHydrationWarning>{clockText}</span>
+              </p>
+            </div>
 
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => onChangeTab(id)}
-                  className={cn(
-                    "relative flex items-center justify-center gap-0.5 rounded-md text-[10px] leading-none transition-[transform,color] duration-150 ease-[var(--ease-out)] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    isCompactLandscape ? "h-8 flex-row gap-1" : "h-10 flex-col sm:h-9",
-                    selected
-                      ? "seg-active font-semibold text-foreground"
-                      : "font-medium text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
-                  )}
-                >
-                  <Icon
-                    className={cn(
-                      "h-3.5 w-3.5 shrink-0",
-                      selected ? "text-primary" : "",
-                    )}
-                    aria-hidden="true"
-                  />
-                  <span>{label}</span>
-                  {showAlertDot ? (
-                    <span
-                      aria-hidden="true"
+            {/* Compact Landscape Inline Tab Switcher */}
+            {isCompactLandscape ? (
+              <div
+                role="tablist"
+                aria-label="Island hub sections"
+                className="flex items-center gap-1 rounded-lg bg-subtle/80 p-0.5"
+              >
+                {MENU_TABS.map(({ id, label, icon: Icon }) => {
+                  const selected = activeTab === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => onChangeTab(id)}
                       className={cn(
-                        "absolute top-1 right-1.5 h-1.5 w-1.5 rounded-full",
-                        alertTone,
+                        "inline-flex h-7 items-center gap-1 rounded-md px-2 text-[10.5px] transition-colors",
+                        selected
+                          ? "seg-active font-semibold text-foreground"
+                          : "font-medium text-muted-foreground hover:text-foreground",
                       )}
-                    />
-                  ) : null}
-                </button>
-              );
-            })}
+                    >
+                      <Icon className={cn("h-3 w-3 shrink-0", selected ? "text-primary" : "")} aria-hidden="true" />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onChangeTab("prefs")}
+                title="Graphics settings"
+                className={cn(
+                  "inline-flex h-7 items-center gap-1 rounded-full border px-2.5 font-mono text-[10px] font-semibold transition-colors md:hidden",
+                  renderSettings.quality === "potato"
+                    ? "border-amber-500/45 bg-amber-500/12 text-amber-700 dark:text-amber-300"
+                    : "border-border bg-canvas text-muted-foreground hover:bg-subtle hover:text-foreground",
+                )}
+              >
+                <Cpu className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>{activeTierLabel}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close island hub"
+                title="Close (Esc)"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border/80 bg-canvas text-muted-foreground transition-colors active:scale-95 hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </header>
+
+          {/* Mobile Portrait Segmented Rail */}
+          {!isCompactLandscape ? (
+            <div className="shrink-0 border-b border-border px-3 py-2 md:hidden">
+              <div
+                role="tablist"
+                aria-label="Island hub sections"
+                className="grid grid-cols-5 gap-1 rounded-lg bg-subtle/80 p-1"
+              >
+                {MENU_TABS.map(({ id, label, icon: Icon }) => {
+                  const selected = activeTab === id;
+                  const showAlertDot =
+                    (id === "map" && mapAlertCount > 0 && !selected) ||
+                    (id === "log" && hasUnreadActivity && !selected);
+                  const alertTone = id === "map" ? "bg-amber-500" : "bg-primary";
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => onChangeTab(id)}
+                      className={cn(
+                        "relative flex h-10 flex-col items-center justify-center gap-0.5 rounded-md text-[10px] leading-none transition-colors active:scale-95",
+                        selected
+                          ? "seg-active font-semibold text-foreground"
+                          : "font-medium text-muted-foreground",
+                      )}
+                    >
+                      <Icon className={cn("h-3.5 w-3.5 shrink-0", selected ? "text-primary" : "")} aria-hidden="true" />
+                      <span>{label}</span>
+                      {showAlertDot ? (
+                        <span
+                          aria-hidden="true"
+                          className={cn("absolute top-1 right-1.5 h-1.5 w-1.5 rounded-full", alertTone)}
+                        />
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          {/* Spacious Content Canvas */}
+          <div
+            role="tabpanel"
+            className={cn(
+              "min-h-0 flex-1",
+              isCompactLandscape ? "p-3" : "p-4 md:p-6",
+              isStyleTab
+                ? "flex flex-col overflow-hidden"
+                : "overflow-y-auto overscroll-contain",
+            )}
+          >
+            {activeTab === "map" ? (
+              <WorldMenuMapTab
+                playerPos={playerPos}
+                currentUserId={currentUserId}
+                isAdmin={isAdmin}
+                unreadNotificationsCount={unreadNotificationsCount}
+                pendingReviewCount={pendingReviewCount}
+                focusSecondsLeft={focusSecondsLeft}
+                isCompactLandscape={isCompactLandscape}
+                onWalkToDesk={onWalkToDesk}
+                onWalkToZone={onWalkToZone}
+                onWalkToPoint={onWalkToPoint}
+                onOpenPanel={onOpenPanel}
+                onOpenOnboarding={onOpenOnboarding}
+                onToggleFocusTimer={onToggleFocusTimer}
+                onSnapPostcard={onSnapPostcard}
+                onClose={onClose}
+              />
+            ) : null}
+
+            {activeTab === "team" ? (
+              <WorldMenuTeamTab
+                members={members}
+                onlineUserIds={onlineUserIds}
+                currentUserId={currentUserId}
+                onWalkToDesk={onWalkToDesk}
+                onClose={onClose}
+              />
+            ) : null}
+
+            {activeTab === "style" ? (
+              <WorldMenuStyleTab
+                selfStyle={selfStyle}
+                onChangeStyle={onChangeStyle}
+                layout={isCompactLandscape ? "split" : "responsive"}
+                previewHeightClass="h-40 md:h-[296px]"
+                lowPowerPreview={isLowQuality(renderSettings.quality)}
+              />
+            ) : null}
+
+            {activeTab === "log" ? <WorldMenuLogTab activity={activity} /> : null}
+
+            {activeTab === "prefs" ? (
+              <WorldMenuPrefsTab
+                skyMood={skyMood}
+                cameraMode={cameraMode}
+                soundscape={soundscape}
+                renderSettings={renderSettings}
+                hasUnsavedRenderChanges={hasUnsavedRenderChanges}
+                renderSaveStatus={renderSaveStatus}
+                detectedGraphics={detectedGraphics}
+                isFullView={isFullView}
+                isLandscapeMode={isLandscapeMode}
+                onSelectSkyMood={onSelectSkyMood}
+                onSelectCamera={onSelectCamera}
+                onSelectSoundscape={onSelectSoundscape}
+                onChangeRenderSettings={onChangeRenderSettings}
+                onSaveRenderSettings={onSaveRenderSettings}
+                onRevertRenderSettings={onRevertRenderSettings}
+                onToggleFullView={onToggleFullView}
+                onToggleLandscapeView={onToggleLandscapeView}
+              />
+            ) : null}
           </div>
         </div>
-
-        {/* Tab Body (Style tab keeps 3D preview pinned; other tabs scroll cleanly!) */}
-        <div
-          role="tabpanel"
-          className={cn(
-            "min-h-0 flex-1 p-3",
-            isStyleTab
-              ? "flex flex-col overflow-hidden"
-              : "overflow-y-auto overscroll-contain pb-4",
-          )}
-        >
-          {activeTab === "map" ? (
-            <WorldMenuMapTab
-              currentUserId={currentUserId}
-              isAdmin={isAdmin}
-              unreadNotificationsCount={unreadNotificationsCount}
-              pendingReviewCount={pendingReviewCount}
-              focusSecondsLeft={focusSecondsLeft}
-              onWalkToDesk={onWalkToDesk}
-              onWalkToZone={onWalkToZone}
-              onWalkToPoint={onWalkToPoint}
-              onOpenPanel={onOpenPanel}
-              onOpenOnboarding={onOpenOnboarding}
-              onToggleFocusTimer={onToggleFocusTimer}
-              onSnapPostcard={onSnapPostcard}
-              onClose={onClose}
-            />
-          ) : null}
-
-          {activeTab === "team" ? (
-            <WorldMenuTeamTab
-              members={members}
-              onlineUserIds={onlineUserIds}
-              currentUserId={currentUserId}
-              onWalkToDesk={onWalkToDesk}
-              onClose={onClose}
-            />
-          ) : null}
-
-          {activeTab === "style" ? (
-            <WorldMenuStyleTab
-              selfStyle={selfStyle}
-              onChangeStyle={onChangeStyle}
-              layout={isCompactLandscape ? "split" : "stacked"}
-              previewHeightClass="h-36 sm:h-40"
-              lowPowerPreview={isLowQuality(renderSettings.quality)}
-            />
-          ) : null}
-
-          {activeTab === "log" ? <WorldMenuLogTab activity={activity} /> : null}
-
-          {activeTab === "prefs" ? (
-            <WorldMenuPrefsTab
-              skyMood={skyMood}
-              cameraMode={cameraMode}
-              soundscape={soundscape}
-              renderSettings={renderSettings}
-              hasUnsavedRenderChanges={hasUnsavedRenderChanges}
-              renderSaveStatus={renderSaveStatus}
-              detectedGraphics={detectedGraphics}
-              isFullView={isFullView}
-              isLandscapeMode={isLandscapeMode}
-              onSelectSkyMood={onSelectSkyMood}
-              onSelectCamera={onSelectCamera}
-              onSelectSoundscape={onSelectSoundscape}
-              onChangeRenderSettings={onChangeRenderSettings}
-              onSaveRenderSettings={onSaveRenderSettings}
-              onRevertRenderSettings={onRevertRenderSettings}
-              onToggleFullView={onToggleFullView}
-              onToggleLandscapeView={onToggleLandscapeView}
-            />
-          ) : null}
-        </div>
-      </aside>
-    </>
+      </div>
+    </div>
   );
 }
