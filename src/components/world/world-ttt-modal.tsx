@@ -8,6 +8,7 @@ import {
   GameSegmentedControl,
   GameSettingRow,
 } from "@/components/world/world-game-launcher";
+import { GAME_THEME_SPECS, GameThemeHeaderArt } from "@/components/world/world-game-themes";
 import { MinigameMatchMenu } from "@/components/world/world-minigame-pause";
 import { MinigameTutorialButton, useMinigamePractice, WorldPracticeOverlays } from "@/components/world/world-minigame-tutorial";
 import { TttWinBanner, TttWinLineOverlay } from "@/components/world/world-win-celebration";
@@ -226,45 +227,47 @@ export function WorldTttModal({
     >
       <div
         className={cn(
-          "flex w-full max-w-[420px] max-h-[92dvh] flex-col overflow-hidden rounded-2xl border border-border bg-surface text-foreground [@media(max-height:520px)]:max-w-[580px] [@media(max-height:520px)]:max-h-[96dvh]",
+          "flex w-full max-w-[420px] max-h-[92dvh] flex-col overflow-hidden rounded-2xl border bg-surface text-foreground [@media(max-height:520px)]:max-w-[580px] [@media(max-height:520px)]:max-h-[96dvh]",
+          GAME_THEME_SPECS.ttt.cardRingClass,
           uiFx.cardShadows && "shadow-[var(--shadow-popover)]",
         )}
         onClick={(e) => e.stopPropagation()}
       >
-        <header className="flex shrink-0 items-center justify-between border-b border-border px-5 py-3.5 [@media(max-height:520px)]:px-4 [@media(max-height:520px)]:py-2.5">
-          <div>
-            <h2 className="text-[15px] font-semibold tracking-[-0.02em] text-foreground">
+        <header
+          className={cn(
+            "relative flex shrink-0 items-center justify-between overflow-hidden border-b px-5 py-4 text-white [@media(max-height:520px)]:px-4 [@media(max-height:520px)]:py-2.5",
+            GAME_THEME_SPECS.ttt.headerBg,
+            GAME_THEME_SPECS.ttt.headerBorder,
+          )}
+        >
+          <GameThemeHeaderArt theme="ttt" />
+          <div className="relative z-10 min-w-0">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-white/70">
+              {phase === "playing"
+                ? game.mode === "infinity" ? "3-Piece Infinity" : "Classic 3×3"
+                : GAME_THEME_SPECS.ttt.venueLabel}
+            </p>
+            <h2 className="mt-0.5 text-[17px] font-bold tracking-[-0.02em] text-white [@media(max-height:520px)]:text-[15px]">
               Tic-Tac-Toe
             </h2>
-            {phase === "playing" ? (
-              <p className="text-xs text-muted-foreground">
-                {game.mode === "infinity" ? "3-Piece Infinity" : "Classic 3×3"}
-              </p>
-            ) : null}
           </div>
-          <div className="flex items-center gap-1.5">
-            {phase === "setup" ? (
-              <MinigameTutorialButton
-                dark={false}
-                onClick={handleStartPractice}
-                label="Practice"
-              />
-            ) : (
+          <div className="relative z-10 flex items-center gap-1.5">
+            {phase === "playing" ? (
               <button
                 type="button"
                 onClick={() => setMenuOpen(true)}
                 aria-label="Open Tic-Tac-Toe menu"
                 title="Match menu"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-subtle hover:text-foreground"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-black/25 text-white/85 hover:bg-black/40 hover:text-white"
               >
                 <Menu className="h-4 w-4" aria-hidden="true" />
               </button>
-            )}
+            ) : null}
             <button
               type="button"
               onClick={onClose}
               aria-label="Close Tic-Tac-Toe"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-subtle hover:text-foreground"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-black/25 text-white/85 hover:bg-black/40 hover:text-white"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -275,6 +278,7 @@ export function WorldTttModal({
           <MinigameMatchMenu
             title="TIC-TAC-TOE"
             subtitle={game.mode === "infinity" ? "Infinity 3-Piece" : "Classic 3×3"}
+            theme="ttt"
             uiFx={uiFx}
             onResume={() => setMenuOpen(false)}
             onChangeMode={() => {
@@ -298,6 +302,7 @@ export function WorldTttModal({
           <>
             {openPvpHost ? (
               <GameOpenInviteBanner
+                theme="ttt"
                 text={`${openPvpHost.playerXName} opened a ${openPvpHost.mode === "infinity" ? "3-Piece" : "Classic"} table`}
                 actionLabel="Join as O"
                 onJoin={handleJoinRemoteFromSetup}
@@ -307,6 +312,7 @@ export function WorldTttModal({
             <div className="divide-y divide-border/70 overflow-y-auto px-5 py-1 [@media(max-height:520px)]:px-4">
               <GameSettingRow label="Opponent">
                 <GameSegmentedControl
+                  theme="ttt"
                   ariaLabel="Tic-Tac-Toe opponent"
                   value={setupVsBot ? "bot" : "pvp"}
                   onChange={(v) => setSetupVsBot(v === "bot")}
@@ -327,6 +333,7 @@ export function WorldTttModal({
                 }
               >
                 <GameSegmentedControl
+                  theme="ttt"
                   ariaLabel="Tic-Tac-Toe rules"
                   value={setupMode}
                   onChange={setSetupMode}
@@ -339,14 +346,20 @@ export function WorldTttModal({
               </GameSettingRow>
             </div>
 
-            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border bg-canvas/65 px-5 py-3 [@media(max-height:520px)]:px-4 [@media(max-height:520px)]:py-2.5">
-              <span className="text-xs text-muted-foreground">
-                {setupMode === "infinity" ? "No draws" : "3×3 grid"}
-              </span>
+            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border bg-canvas/75 px-5 py-3 [@media(max-height:520px)]:px-4 [@media(max-height:520px)]:py-2.5">
+              <div className="flex items-center gap-2">
+                <MinigameTutorialButton dark={false} onClick={handleStartPractice} label="Practice" />
+                <span className="text-xs text-muted-foreground">
+                  {setupMode === "infinity" ? "No draws" : "3×3 grid"}
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() => handleStartMatch()}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 active:scale-[0.98]"
+                className={cn(
+                  "inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold transition-colors active:scale-[0.98]",
+                  GAME_THEME_SPECS.ttt.ctaClass,
+                )}
               >
                 <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                 {setupVsBot ? "Start Match" : "Open Table"}

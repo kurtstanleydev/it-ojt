@@ -5,6 +5,7 @@ import type { DeskLogUpdatePayload } from "@/components/world/world-desk-panel";
 import type { WorldShopActionPayload } from "@/components/world/world-shop-panel";
 import type { NotificationsPayload } from "@/lib/notifications/notification-helpers";
 import type { SavedWorldDeskStyle } from "@/lib/preferences/constants";
+import type { DeskShowcasePreset } from "@/lib/world/studio/desk-showcase-camera";
 import type {
   WorldActivePanel,
   WorldCorkboardPost,
@@ -88,6 +89,8 @@ interface WorldActiveModalProps {
   onWalkToDesk: (memberId: string) => void;
   onDailyLogUpdated: (payload: DeskLogUpdatePayload) => void;
   onChangeDeskStyle?: (next: SavedWorldDeskStyle) => void;
+  onDeskShowcaseChange?: (opts: { memberId: string; preset?: DeskShowcasePreset } | null) => void;
+  onBoopDesk?: (memberId: string) => void;
   onPostCreated: (post: WorldCorkboardPost) => void;
   onPostDeleted: (id: string) => void;
   onReflectionSaved: (next: WorldWeeklyReflectionDraft) => void;
@@ -133,6 +136,8 @@ export function WorldActiveModal({
   onWalkToDesk,
   onDailyLogUpdated,
   onChangeDeskStyle,
+  onDeskShowcaseChange,
+  onBoopDesk,
   onPostCreated,
   onPostDeleted,
   onReflectionSaved,
@@ -162,6 +167,8 @@ export function WorldActiveModal({
         onWave={() => onWaveAt(member)}
         onDailyLogUpdated={onDailyLogUpdated}
         onChangeDeskStyle={member.id === currentUserId ? onChangeDeskStyle : undefined}
+        onDeskShowcaseChange={member.id === currentUserId ? onDeskShowcaseChange : undefined}
+        onBoopDesk={member.id === currentUserId ? onBoopDesk : undefined}
         onClose={onClose}
       />
     );

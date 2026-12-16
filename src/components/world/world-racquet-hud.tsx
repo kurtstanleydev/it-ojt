@@ -384,7 +384,7 @@ export function WorldRacquetHud({
       ) : null}
 
       {menuOpen ? (
-        <MinigameMatchMenu title={title} subtitle={`First to ${hud.targetScore} · ${activeMode === "bot" ? "vs Bot" : activeMode === "pvp" ? "1v1" : "Practice"}`} uiFx={uiFx} onResume={() => setPaused(false)} onChangeMode={() => { setPaused(false); inSetupRef.current = true; setInSetup(true); }} onExit={onExit} exitLabel="Leave Court" />
+        <MinigameMatchMenu title={title} theme={sport} subtitle={`First to ${hud.targetScore} · ${activeMode === "bot" ? "vs Bot" : activeMode === "pvp" ? "1v1" : "Practice"}`} uiFx={uiFx} onResume={() => setPaused(false)} onChangeMode={() => { setPaused(false); inSetupRef.current = true; setInSetup(true); }} onExit={onExit} exitLabel="Leave Court" />
       ) : null}
 
       {hud.status !== "playing" ? (

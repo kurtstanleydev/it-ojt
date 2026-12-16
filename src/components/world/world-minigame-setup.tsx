@@ -8,6 +8,7 @@ import {
   GameSegmentedControl,
   GameSettingRow,
 } from "@/components/world/world-game-launcher";
+import { GAME_THEME_SPECS } from "@/components/world/world-game-themes";
 import type { FullCourtFormat } from "@/lib/world/basketball/fullcourt-types";
 import { KUROKO_STYLE_ORDER, KUROKO_STYLES } from "@/lib/world/basketball/kuroko-styles";
 import type { KurokoStyleId } from "@/lib/world/basketball/kuroko-types";
@@ -51,35 +52,42 @@ export function BoxingPreMatchSetup({
   return (
     <GameLauncherDialog
       title="Boxing Ring"
+      theme="boxing"
       uiFx={uiFx}
       onClose={onExit}
-      headerAction={
-        onOpenTutorial ? (
-          <button
-            type="button"
-            onClick={onOpenTutorial}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-canvas px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground active:scale-95"
-          >
-            <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
-            Practice
-          </button>
-        ) : undefined
-      }
       banner={
         pendingPvpHost ? (
           <GameOpenInviteBanner
+            theme="boxing"
             text={`${pendingPvpHost} is waiting in the ring`}
             actionLabel="Join 1v1"
             onJoin={onJoinPendingPvp}
           />
         ) : undefined
       }
-      footerLeft={roundsToWin === 1 ? "Single round" : "Best of 3 rounds"}
+      footerLeft={
+        <div className="flex items-center gap-2">
+          {onOpenTutorial ? (
+            <button
+              type="button"
+              onClick={onOpenTutorial}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-subtle active:scale-95"
+            >
+              <GraduationCap className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+              Practice
+            </button>
+          ) : null}
+          <span>{roundsToWin === 1 ? "Single round" : "Best of 3"}</span>
+        </div>
+      }
       footerRight={
         <button
           type="button"
           onClick={onStart}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 active:scale-[0.98]"
+          className={cn(
+            "inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold transition-colors active:scale-[0.98]",
+            GAME_THEME_SPECS.boxing.ctaClass,
+          )}
         >
           <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
           {mode === "bot" ? "Enter Ring" : "Open Lobby"}
@@ -88,6 +96,7 @@ export function BoxingPreMatchSetup({
     >
       <GameSettingRow label="Mode">
         <GameSegmentedControl
+          theme="boxing"
           ariaLabel="Boxing mode"
           value={mode}
           onChange={onSelectMode}
@@ -102,6 +111,7 @@ export function BoxingPreMatchSetup({
       {mode === "bot" ? (
         <GameSettingRow label="Difficulty">
           <GameSegmentedControl
+            theme="boxing"
             ariaLabel="Boxing bot difficulty"
             value={difficulty}
             onChange={onSelectDifficulty}
@@ -117,6 +127,7 @@ export function BoxingPreMatchSetup({
 
       <GameSettingRow label="Format">
         <GameSegmentedControl
+          theme="boxing"
           ariaLabel="Bout length"
           value={String(roundsToWin) as "1" | "2"}
           onChange={(v) => onSelectRounds(v === "2" ? 2 : 1)}
@@ -167,33 +178,39 @@ export function BasketballPreMatchSetup({
   return (
     <GameLauncherDialog
       title="Basketball"
+      theme="basketball"
       uiFx={uiFx}
       maxWidthClass="max-w-[436px]"
       onClose={onExit}
-      headerAction={
-        onOpenTutorial ? (
-          <button
-            type="button"
-            onClick={onOpenTutorial}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-canvas px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground active:scale-95"
-          >
-            <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
-            Practice
-          </button>
-        ) : undefined
-      }
       footerLeft={
-        choice === "kuroko"
-          ? `${activeStyle.shortName} · ${activeStyle.signatureName}`
-          : choice === "online"
-            ? `${format} · Bots fill open slots`
-            : `${format} · First to ${format === "3v3" ? 15 : 11}`
+        <div className="flex items-center gap-2">
+          {onOpenTutorial ? (
+            <button
+              type="button"
+              onClick={onOpenTutorial}
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-subtle active:scale-95"
+            >
+              <GraduationCap className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+              Practice
+            </button>
+          ) : null}
+          <span className="truncate">
+            {choice === "kuroko"
+              ? `${activeStyle.shortName} · ${activeStyle.signatureName}`
+              : choice === "online"
+                ? `${format} · Bots fill`
+                : `${format} · To ${format === "3v3" ? 15 : 11}`}
+          </span>
+        </div>
       }
       footerRight={
         <button
           type="button"
           onClick={onStart}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 active:scale-[0.98]"
+          className={cn(
+            "inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold transition-colors active:scale-[0.98]",
+            GAME_THEME_SPECS.basketball.ctaClass,
+          )}
         >
           <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
           {choice === "fullcourt"
@@ -206,6 +223,7 @@ export function BasketballPreMatchSetup({
     >
       <GameSettingRow label="Mode">
         <GameSegmentedControl
+          theme="basketball"
           ariaLabel="Basketball mode"
           value={choice}
           onChange={onSelectChoice}
@@ -224,6 +242,7 @@ export function BasketballPreMatchSetup({
           hint={choice === "online" ? "Open slots auto-fill with bots." : undefined}
         >
           <GameSegmentedControl
+            theme="basketball"
             ariaLabel="Basketball team size"
             value={format}
             onChange={onSelectFormat}

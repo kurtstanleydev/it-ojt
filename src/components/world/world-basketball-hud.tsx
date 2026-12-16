@@ -373,6 +373,7 @@ export function WorldBasketballHud({
           <MinigameMatchMenu
             title="KUROKO 1V1"
             subtitle={spec.title}
+            theme="basketball"
             uiFx={uiFx}
             onResume={() => setKMenuOpen(false)}
             onChangeMode={() => { practice.finishPractice(false); setHudMode("setup"); }}
@@ -443,7 +444,7 @@ export function WorldBasketballHud({
 
       {fcFrame.paused && !fcResult ? (
         <MinigameMatchMenu
-          title="PAUSED" subtitle={`Full-Court · ${format.toUpperCase()}`} uiFx={uiFx}
+          title="PAUSED" theme="basketball" subtitle={`Full-Court · ${format.toUpperCase()}`} uiFx={uiFx}
           formats={FC_FORMAT_OPTIONS} activeFormat={format} onSelectFormat={resetFullCourt}
           onResume={togglePause} onChangeMode={() => { practice.finishPractice(false); setHudMode("setup"); }}
           onOpenTutorial={() => handleStartPractice("fullcourt")} onExit={onExit} exitLabel="Leave Court"

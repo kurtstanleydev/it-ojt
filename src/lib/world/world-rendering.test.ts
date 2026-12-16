@@ -22,6 +22,14 @@ import {
   VINTAGE_LAMP_COORDS,
 } from "@/lib/world/layout";
 import { buildDeskSlots } from "@/lib/world/layout";
+import {
+  evalElasticPopScale,
+} from "@/lib/world/studio/desk-animations";
+import {
+  computeDeskShowcaseCameraInto,
+  createDeskShowcaseCameraOut,
+  type DeskShowcasePreset,
+} from "@/lib/world/studio/desk-showcase-camera";
 import { buildThreeDesks } from "@/lib/world/three-desks";
 import { buildThreeOfficeRoom, to3dX, to3dZ } from "@/lib/world/three-room";
 import { batchDeskFurniture } from "@/lib/world/studio/desk-batches";
@@ -716,6 +724,36 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
       );
     }
     built.updateDeskStatus("u2", "completed");
+
+    // Interactive desk showcase center, boop trigger & cute per-frame animations
+    const center = built.getDeskCenter3d("u1");
+    expect(center).not.toBeNull();
+    const boopFx = built.boopDesk("u1");
+    expect(boopFx).not.toBeNull();
+    expect(boopFx!.sparkCount).toBeGreaterThanOrEqual(10);
+    // Step animation through pop-in + chair 360° swivel + reduced-motion reset
+    for (let step = 0; step < 12; step += 1) {
+      built.animate(1 + step * 0.05, 0.05, false, false, "u1");
+    }
+    built.animate(2, 0.05, true, false, "u1");
+
+    // Elastic pop-in scale overshoots past 1.0 near peak and settles cleanly to 1.0
+    expect(evalElasticPopScale(0.2, 0.52)).toBeGreaterThan(1.0);
+    expect(evalElasticPopScale(0.52, 0.52)).toBe(1);
+
+    // Close-up desk showcase camera frames desk on left on desktop, upper half on portrait, all 4 presets finite
+    const camOut = createDeskShowcaseCameraOut();
+    const presets: readonly DeskShowcasePreset[] = ["hero", "item", "chair", "top"];
+    for (const preset of presets) {
+      const desktop = computeDeskShowcaseCameraInto(camOut, center!.cx, center!.cz, preset, 0.25, 0.1, 16 / 9);
+      const desktopFov = desktop.fov;
+      expect(Number.isFinite(desktop.camX) && Number.isFinite(desktop.camY) && Number.isFinite(desktop.camZ)).toBe(true);
+      expect(desktop.camY).toBeGreaterThan(0.8);
+      // Desktop split shifts lookX slightly right of desk so desk renders cleanly in open left area
+      if (preset === "hero") expect(desktop.lookX).toBeGreaterThan(center!.cx);
+      const mobile = computeDeskShowcaseCameraInto(camOut, center!.cx, center!.cz, preset, 0, 0, 390 / 844);
+      expect(mobile.fov).toBeGreaterThan(desktopFov);
+    }
 
     let draws = 0;
     parent.traverse((obj) => {

@@ -7,6 +7,8 @@ import {
   GameSegmentedControl,
   GameSettingRow,
 } from "@/components/world/world-game-launcher";
+import { GAME_THEME_SPECS } from "@/components/world/world-game-themes";
+import { cn } from "@/lib/utils";
 import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 import {
@@ -50,6 +52,7 @@ export function WorldKartSetup({
   return (
     <GameLauncherDialog
       title="Karting Grand Prix"
+      theme="karting"
       uiFx={uiFx}
       onClose={onClose}
       footerLeft={isGp ? "3 laps · 4 karts" : "3 laps · solo"}
@@ -57,7 +60,10 @@ export function WorldKartSetup({
         <button
           type="button"
           onClick={() => onStart({ mode, difficulty })}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 active:scale-[0.98]"
+          className={cn(
+            "inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold transition-colors active:scale-[0.98]",
+            GAME_THEME_SPECS.karting.ctaClass,
+          )}
         >
           <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
           Start Race
@@ -66,12 +72,12 @@ export function WorldKartSetup({
     >
       {/* Bespoke Circuit Silhouette Preview */}
       <div className="flex items-center gap-4 py-3.5 [@media(max-height:520px)]:py-2.5">
-        <div className="flex h-[88px] w-[104px] shrink-0 items-center justify-center rounded-xl border border-border bg-canvas p-1.5">
+        <div className="flex h-[88px] w-[104px] shrink-0 items-center justify-center rounded-xl border border-border bg-[#141519] p-1.5 text-white">
           <svg viewBox={GP_RADAR_VIEWBOX} className="h-full w-full" aria-hidden="true">
             <path
               d={trackPath}
               fill="none"
-              stroke="currentColor"
+              stroke="#FFFFFF"
               strokeOpacity="0.16"
               strokeWidth="12"
               strokeLinejoin="round"
@@ -79,7 +85,7 @@ export function WorldKartSetup({
             <path
               d={trackPath}
               fill="none"
-              stroke="var(--accent)"
+              stroke="#EF4444"
               strokeWidth="3.5"
               strokeLinejoin="round"
             />
@@ -89,7 +95,7 @@ export function WorldKartSetup({
                 cx={pad.x}
                 cy={pad.z}
                 r="4"
-                fill="var(--accent)"
+                fill="#38BDF8"
               />
             ))}
             <line
@@ -97,7 +103,7 @@ export function WorldKartSetup({
               y1="10"
               x2="66"
               y2="10"
-              stroke="currentColor"
+              stroke="#FFFFFF"
               strokeWidth="3.5"
               strokeLinecap="round"
             />
@@ -115,6 +121,7 @@ export function WorldKartSetup({
 
       <GameSettingRow label="Mode">
         <GameSegmentedControl
+          theme="karting"
           ariaLabel="Karting mode"
           value={mode}
           onChange={setMode}
@@ -136,6 +143,7 @@ export function WorldKartSetup({
           }
         >
           <GameSegmentedControl
+            theme="karting"
             ariaLabel="Karting class"
             value={difficulty}
             onChange={setDifficulty}

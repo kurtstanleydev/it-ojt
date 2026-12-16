@@ -2,6 +2,7 @@ import { applyActivityCamera } from "@/lib/world/engine/engine-activities";
 import type { EngineContext } from "@/lib/world/engine/engine-types";
 import { GYM_MINIGAME_SPECS } from "@/lib/world/gym-minigames";
 import { BASKETBALL_COURT_POS } from "@/lib/world/layout";
+import { computeDeskShowcaseCameraInto } from "@/lib/world/studio/desk-showcase-camera";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import { computeMontageCameraPoseInto } from "@/lib/world/vehicles/moto-montage";
 import { MOTO_DRIVETRAIN_SPECS } from "@/lib/world/vehicles/motorcycle-physics";
@@ -40,6 +41,32 @@ export function stepCamera(
   const boxPose = ctx.activeInterior ? ctx.activeBoxingPose : null;
   const v = !ctx.activeInterior ? ctx.activeVehicle : null;
   if (applyActivityCamera(ctx, dt)) return;
+  if (!ctx.activeInterior && ctx.activeDeskShowcase) {
+    const ds = ctx.activeDeskShowcase;
+    const center = ctx.desks3d.getDeskCenter3d(ds.memberId);
+    if (center) {
+      const cam = computeDeskShowcaseCameraInto(
+        ctx.deskShowcaseCamScratch,
+        center.cx,
+        center.cz,
+        ds.preset,
+        ds.yawOffset,
+        ds.pitchOffset,
+        camera.aspect,
+      );
+      if (Math.abs(camera.fov - cam.fov) > 0.12 || Math.abs(camera.near - 0.2) > 0.02) {
+        camera.fov += (cam.fov - camera.fov) * Math.min(1, dt * 9);
+        camera.near = 0.2;
+        camera.updateProjectionMatrix();
+      }
+      camera.up.set(0, 1, 0);
+      const alpha = 1 - Math.exp(-8.5 * dt);
+      camera.position.lerp(desiredTargetScratch.set(cam.camX, cam.camY, cam.camZ), alpha);
+      orbit.lookAt.lerp(desiredTargetScratch.set(cam.lookX, cam.lookY, cam.lookZ), 1 - Math.exp(-10.5 * dt));
+      camera.lookAt(orbit.lookAt);
+      return;
+    }
+  }
   if (ctx.motoMontage && v?.kind === "motorcycle") {
     montagePoseScratch.x3d = playerWorldX;
     montagePoseScratch.y3d = v.humpState.elevationY;

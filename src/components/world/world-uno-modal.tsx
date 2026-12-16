@@ -388,7 +388,7 @@ export function WorldUnoModal({
 
         {menuOpen && match.status !== "lobby" ? (
           <MinigameMatchMenu
-            title="UNO TABLE" subtitle={setupMode === "online" ? `Online · ${humanCount}/${match.players.length}` : `Solo · ${match.players.length}P`}
+            title="UNO TABLE" theme="uno" subtitle={setupMode === "online" ? `Online · ${humanCount}/${match.players.length}` : `Solo · ${match.players.length}P`}
             uiFx={uiFx} onResume={() => setMenuOpen(false)} onChangeMode={handleBackToSetup}
             onOpenTutorial={setupMode === "online" ? () => practice.openControlsSheet("uno") : handleStartPractice}
             tutorialLabel={setupMode === "online" ? "Rules & Controls" : "Practice & Controls"}

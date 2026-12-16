@@ -4,16 +4,17 @@ import {
   Armchair, ArrowUpRight, Award, CalendarDays, Check, Clock, Hand, Loader2, Monitor, Upload, X,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { Button } from "@/components/ui/button";
-import { WorldDeskCustomizer } from "@/components/world/world-desk-customizer";
+import { DeskShowcaseViewBar, WorldDeskCustomizer } from "@/components/world/world-desk-customizer";
 import type { SavedWorldDeskStyle } from "@/lib/preferences/constants";
 import { buildMemberProfileHref } from "@/lib/profile/profile-links";
 import { calculateRenderedHours, getCurrentManilaTimeHHmm } from "@/lib/time";
 import { formatDayHeading } from "@/lib/timeline/grouping";
 import { confirmAction } from "@/lib/ui/confirm";
 import { DESK_TIER_LABELS } from "@/lib/world/layout";
+import type { DeskShowcasePreset } from "@/lib/world/studio/desk-showcase-camera";
 import type { WorldMemberSnapshot } from "@/lib/world/types";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +38,8 @@ interface WorldDeskPanelProps {
   onWave: () => void;
   onDailyLogUpdated: (payload: DeskLogUpdatePayload) => void;
   onChangeDeskStyle?: (next: SavedWorldDeskStyle) => void;
+  onDeskShowcaseChange?: (opts: { memberId: string; preset?: DeskShowcasePreset } | null) => void;
+  onBoopDesk?: (memberId: string) => void;
   onClose: () => void;
 }
 
@@ -75,10 +78,13 @@ export function WorldDeskPanel({
   onWave,
   onDailyLogUpdated,
   onChangeDeskStyle,
+  onDeskShowcaseChange,
+  onBoopDesk,
   onClose,
 }: WorldDeskPanelProps) {
   const shift = formatShiftStatus(member);
   const [tab, setTab] = useState<"overview" | "customize">(isSelf ? initialTab : "overview");
+  const [angle, setAngle] = useState<DeskShowcasePreset>("hero");
   const [summaryDraft, setSummaryDraft] = useState(member.todaySummary);
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -222,18 +228,46 @@ export function WorldDeskPanel({
 
   const summaryDirty = summaryDraft.trim() !== member.todaySummary.trim();
   const isCustomizing = isSelf && tab === "customize";
+  const showcaseCbRef = useRef(onDeskShowcaseChange);
+  useEffect(() => { showcaseCbRef.current = onDeskShowcaseChange; }, [onDeskShowcaseChange]);
+
+  useEffect(() => {
+    if (isCustomizing) {
+      showcaseCbRef.current?.({ memberId: member.id, preset: angle });
+      return () => showcaseCbRef.current?.(null);
+    }
+    showcaseCbRef.current?.(null);
+    return undefined;
+  }, [angle, isCustomizing, member.id]);
 
   return (
     <div
       role="dialog"
-      aria-modal="true"
+      aria-modal={!isCustomizing}
       className={cn(
-        "fixed inset-0 z-50 flex items-end p-3 sm:items-center sm:p-4",
-        isCustomizing ? "justify-center bg-black/20 md:justify-end" : "justify-center bg-black/45",
+        "fixed inset-0 z-50 flex p-2.5 sm:p-4",
+        isCustomizing
+          ? "pointer-events-none flex-col items-stretch justify-between md:flex-row md:items-center md:justify-end"
+          : "items-end justify-center bg-black/45 sm:items-center",
       )}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      onClick={(e) => { if (!isCustomizing && e.target === e.currentTarget) onClose(); }}
     >
-      <div className="flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-xl border border-border bg-surface text-foreground shadow-[var(--shadow-popover)]">
+      {isCustomizing ? (
+        <DeskShowcaseViewBar
+          angle={angle}
+          onSelectAngle={setAngle}
+          onBoop={onBoopDesk ? () => onBoopDesk(member.id) : undefined}
+        />
+      ) : null}
+
+      <div
+        className={cn(
+          "pointer-events-auto flex w-full flex-col overflow-hidden rounded-xl border border-border bg-surface text-foreground shadow-[var(--shadow-popover)]",
+          isCustomizing
+            ? "max-h-[48dvh] md:max-h-[90dvh] md:max-w-[396px]"
+            : "max-h-[88dvh] max-w-md",
+        )}
+      >
         <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3.5">
           <div className="flex min-w-0 items-center gap-3">
             <SettingsAvatar name={member.fullName} seed={member.id} avatarUrl={member.avatarUrl} size="md" />

@@ -387,6 +387,7 @@ export function stepAvatarsAndAmbient(
       const pulse = 0.85 + Math.sin(nowSec * 5.2) * 0.25;
       room.reviewBeacon.scale.setScalar(pulse);
     }
+    desks3d.animate(nowSec, dt, reducedMotion, potato, ctx.activeDeskShowcase?.memberId ?? null);
     if (!reducedMotion && !potato) {
       for (const trophy of desks3d.trophies) {
         trophy.rotation.y = nowSec * 1.4;

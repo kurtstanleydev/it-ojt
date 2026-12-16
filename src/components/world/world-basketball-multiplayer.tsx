@@ -391,6 +391,7 @@ export function WorldBasketballMultiplayer({
       {menuOpen && !frame.finished ? (
         <MinigameMatchMenu
           title="ONLINE HOOPS"
+          theme="basketball"
           subtitle={`Online · ${lobby.format.toUpperCase()}`}
           uiFx={uiFx}
           onResume={() => setMenuOpen(false)}

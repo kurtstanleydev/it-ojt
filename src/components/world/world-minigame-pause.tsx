@@ -1,6 +1,11 @@
 "use client";
 
 import { GraduationCap, LogOut, Play, RotateCcw, SlidersHorizontal } from "lucide-react";
+import {
+  GAME_THEME_SPECS,
+  GameThemeHeaderArt,
+  type GameThemeId,
+} from "@/components/world/world-game-themes";
 import type { WorldUiFxProfile } from "@/lib/world/graphics-profile";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +17,7 @@ export interface MatchFormatOption<T extends string = string> {
 interface MinigameMatchMenuProps<T extends string = string> {
   title: string;
   subtitle?: string;
+  theme?: GameThemeId;
   uiFx: WorldUiFxProfile;
   formats?: readonly MatchFormatOption<T>[];
   activeFormat?: T;
@@ -40,6 +46,7 @@ function formatMenuTitle(raw: string): string {
 export function MinigameMatchMenu<T extends string = string>({
   title,
   subtitle,
+  theme,
   uiFx,
   formats,
   activeFormat,
@@ -52,6 +59,7 @@ export function MinigameMatchMenu<T extends string = string>({
   exitLabel = "Leave Match",
 }: MinigameMatchMenuProps<T>) {
   const displayTitle = formatMenuTitle(title);
+  const spec = theme ? GAME_THEME_SPECS[theme] : null;
 
   return (
     <div
@@ -67,19 +75,28 @@ export function MinigameMatchMenu<T extends string = string>({
       <div
         onClick={(e) => e.stopPropagation()}
         className={cn(
-          "w-full max-w-[304px] overflow-hidden rounded-2xl border border-border bg-surface text-foreground",
+          "w-full max-w-[312px] overflow-hidden rounded-2xl border bg-surface text-foreground",
+          spec ? spec.cardRingClass : "border-border",
           uiFx.cardShadows && "shadow-[var(--shadow-popover)]",
         )}
       >
-        <div className="border-b border-border px-4 py-3 text-center">
-          <p className="text-[14px] font-semibold tracking-[-0.02em] text-foreground">
-            {displayTitle}
-          </p>
-          {subtitle ? (
-            <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-              {subtitle}
+        <div
+          className={cn(
+            "relative overflow-hidden border-b px-4 py-3.5 text-left",
+            spec ? cn(spec.headerBg, spec.headerBorder, "text-white") : "border-border text-center",
+          )}
+        >
+          {theme ? <GameThemeHeaderArt theme={theme} className="right-2" /> : null}
+          <div className="relative z-10">
+            <p className={cn("text-[15px] font-bold tracking-[-0.02em]", spec ? "text-white" : "text-foreground")}>
+              {displayTitle}
             </p>
-          ) : null}
+            {subtitle ? (
+              <p className={cn("mt-0.5 text-xs tabular-nums", spec ? "text-white/78" : "text-muted-foreground")}>
+                {subtitle}
+              </p>
+            ) : null}
+          </div>
         </div>
 
         <div className="space-y-2 p-3.5">
@@ -103,7 +120,7 @@ export function MinigameMatchMenu<T extends string = string>({
                     className={cn(
                       "h-7 rounded-md text-xs transition-colors",
                       activeFormat === fmt.id
-                        ? "seg-active font-semibold text-foreground"
+                        ? cn("font-semibold", spec ? spec.activePillClass : "seg-active text-foreground")
                         : "font-medium text-muted-foreground hover:text-foreground",
                     )}
                   >
@@ -117,7 +134,10 @@ export function MinigameMatchMenu<T extends string = string>({
           <button
             type="button"
             onClick={onResume}
-            className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-primary text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 active:scale-[0.98]"
+            className={cn(
+              "inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors active:scale-[0.98]",
+              spec ? spec.ctaClass : "bg-primary text-primary-foreground hover:opacity-92",
+            )}
           >
             <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
             Resume

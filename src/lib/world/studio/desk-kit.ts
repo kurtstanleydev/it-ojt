@@ -204,10 +204,22 @@ export function createDeskSharedKit(three: typeof THREE): DeskSharedKit {
     back.rotation.x = 0.08;
     g.add(seat, back);
   });
+  const chairArmPostGeo = new three.BoxGeometry(0.055, 0.18, 0.055);
+  const chairArmPadGeo = new three.BoxGeometry(0.085, 0.04, 0.38);
+  const addChairArms = (g: THREE.Group, m: THREE.Material) => {
+    for (const ax of [-0.34, 0.34]) {
+      const post = new three.Mesh(chairArmPostGeo, m);
+      post.position.set(ax, 0.54, 0.06);
+      const arm = new three.Mesh(chairArmPadGeo, m);
+      arm.position.set(ax, 0.64, 0.04);
+      g.add(post, arm);
+    }
+  };
   const chairTrimGeo = mergeKitPart((g, m) => {
     const lumbar = new three.Mesh(lumbarGeo, m);
     lumbar.position.set(0, 0.68, 0.24);
     g.add(lumbar);
+    addChairArms(g, m);
   });
   const chairTrimTallGeo = mergeKitPart((g, m) => {
     const lumbar = new three.Mesh(lumbarGeo, m);
@@ -215,6 +227,7 @@ export function createDeskSharedKit(three: typeof THREE): DeskSharedKit {
     const headrest = new three.Mesh(headrestGeo, m);
     headrest.position.set(0, 1.15, 0.3);
     g.add(lumbar, headrest);
+    addChairArms(g, m);
   });
 
   return {
@@ -300,8 +313,8 @@ export function createDeskSharedKit(three: typeof THREE): DeskSharedKit {
     backGeo,
     headrestGeo,
     lumbarGeo,
-    chairArmPostGeo: new three.BoxGeometry(0.055, 0.18, 0.055),
-    chairArmPadGeo: new three.BoxGeometry(0.085, 0.04, 0.38),
+    chairArmPostGeo,
+    chairArmPadGeo,
     lapBaseGeo: new three.BoxGeometry(0.76, 0.035, 0.52),
     lapLidGeo: softBox(three, 0.76, 0.48, 0.032, 0.041),
     lapScrGeo: new three.PlaneGeometry(0.68, 0.4),

@@ -29,6 +29,7 @@ import {
   type buildThreeOfficeRoom,
 } from "@/lib/world/three-room";
 import type { buildThreeTownShops } from "@/lib/world/three-town-shops";
+import { createDeskShowcaseCameraOut } from "@/lib/world/studio/desk-showcase-camera";
 import { createWorldVfxSystem } from "@/lib/world/three-vfx";
 import { createMotoMontageCameraOut } from "@/lib/world/vehicles/moto-montage";
 import type { WorldAvatarState } from "@/lib/world/types";
@@ -305,6 +306,8 @@ export function createInitialEngineContext(
     steamAcc: 0,
     sprintDustAcc: 0,
     activeShowcase: null,
+    activeDeskShowcase: null,
+    deskShowcaseCamScratch: createDeskShowcaseCameraOut(),
     dragState: null,
     isViewportVisible: true,
     rafId: 0,

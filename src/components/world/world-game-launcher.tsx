@@ -2,11 +2,17 @@
 
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
+import {
+  GAME_THEME_SPECS,
+  GameThemeHeaderArt,
+  type GameThemeId,
+} from "@/components/world/world-game-themes";
 import type { WorldUiFxProfile } from "@/lib/world/graphics-profile";
 import { cn } from "@/lib/utils";
 
 interface GameLauncherDialogProps {
   title: string;
+  theme: GameThemeId;
   uiFx: WorldUiFxProfile;
   headerAction?: ReactNode;
   banner?: ReactNode;
@@ -18,20 +24,24 @@ interface GameLauncherDialogProps {
 }
 
 /**
- * Quiet Swiss pre-match launcher dialog shared across /world mini-games.
- * Theme-aware (light + dark tokens), flat 1px hairlines, zero neon/gradient slop.
+ * Bespoke themed pre-match launcher dialog shared across /world mini-games.
+ * Pairs a crisp venue-specific vector stage header and authentic game accent with
+ * clean light/dark theme tokens and flat 1px hairlines.
  */
 export function GameLauncherDialog({
   title,
+  theme,
   uiFx,
   headerAction,
   banner,
   footerLeft,
   footerRight,
-  maxWidthClass = "max-w-[404px]",
+  maxWidthClass = "max-w-[412px]",
   onClose,
   children,
 }: GameLauncherDialogProps) {
+  const spec = GAME_THEME_SPECS[theme];
+
   return (
     <div
       role="dialog"
@@ -46,22 +56,35 @@ export function GameLauncherDialog({
       <div
         onClick={(e) => e.stopPropagation()}
         className={cn(
-          "flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-2xl border border-border bg-surface text-foreground [@media(max-height:520px)]:max-h-[96dvh] [@media(max-height:520px)]:max-w-[520px]",
+          "flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-2xl border bg-surface text-foreground [@media(max-height:520px)]:max-h-[96dvh] [@media(max-height:520px)]:max-w-[520px]",
+          spec.cardRingClass,
           maxWidthClass,
           uiFx.cardShadows && "shadow-[var(--shadow-popover)]",
         )}
       >
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3.5 [@media(max-height:520px)]:px-4 [@media(max-height:520px)]:py-2.5">
-          <h2 className="truncate text-[15px] font-semibold tracking-[-0.02em] text-foreground">
-            {title}
-          </h2>
-          <div className="flex shrink-0 items-center gap-1.5">
+        <header
+          className={cn(
+            "relative flex shrink-0 items-center justify-between gap-3 overflow-hidden border-b px-5 py-4 text-white [@media(max-height:520px)]:px-4 [@media(max-height:520px)]:py-2.5",
+            spec.headerBg,
+            spec.headerBorder,
+          )}
+        >
+          <GameThemeHeaderArt theme={theme} />
+          <div className="relative z-10 min-w-0">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-white/72">
+              {spec.venueLabel}
+            </p>
+            <h2 className="mt-0.5 truncate text-[17px] font-bold tracking-[-0.02em] text-white [@media(max-height:520px)]:text-[15px]">
+              {title}
+            </h2>
+          </div>
+          <div className="relative z-10 flex shrink-0 items-center gap-1.5">
             {headerAction}
             <button
               type="button"
               onClick={onClose}
               aria-label={`Close ${title}`}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground active:scale-95"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-black/25 text-white/85 transition-colors hover:bg-black/40 hover:text-white active:scale-95"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -74,7 +97,7 @@ export function GameLauncherDialog({
           {children}
         </div>
 
-        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-canvas/65 px-5 py-3 [@media(max-height:520px)]:px-4 [@media(max-height:520px)]:py-2.5">
+        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-canvas/75 px-5 py-3 [@media(max-height:520px)]:px-4 [@media(max-height:520px)]:py-2.5">
           <div className="min-w-0 text-xs text-muted-foreground tabular-nums">
             {footerLeft}
           </div>
@@ -119,23 +142,29 @@ export function GameSegmentedControl<T extends string>({
   ariaLabel,
   value,
   options,
+  theme,
   onChange,
   disabled = false,
   className,
 }: {
   ariaLabel: string;
   value: T;
-  options: ReadonlyArray<{ id: T; label: string }>;
+  options: ReadonlyArray<{ id: T; label: string; icon?: ReactNode }>;
+  theme?: GameThemeId;
   onChange: (next: T) => void;
   disabled?: boolean;
   className?: string;
 }) {
+  const activeClass = theme
+    ? GAME_THEME_SPECS[theme].activePillClass
+    : "seg-active text-foreground";
+
   return (
     <div
       role="group"
       aria-label={ariaLabel}
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
-      className={cn("grid gap-1 rounded-lg bg-subtle/85 p-1", className)}
+      className={cn("grid gap-1 rounded-lg border border-border/60 bg-subtle/80 p-1", className)}
     >
       {options.map((opt) => {
         const active = value === opt.id;
@@ -147,13 +176,14 @@ export function GameSegmentedControl<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(opt.id)}
             className={cn(
-              "h-8 rounded-md px-2.5 text-xs transition-[transform,color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-55 sm:h-7",
+              "inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-55 sm:h-7",
               active
-                ? "seg-active font-semibold text-foreground"
+                ? cn("font-semibold", activeClass)
                 : "font-medium text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
             )}
           >
-            {opt.label}
+            {opt.icon}
+            <span>{opt.label}</span>
           </button>
         );
       })}
@@ -164,22 +194,31 @@ export function GameSegmentedControl<T extends string>({
 export function GameOpenInviteBanner({
   text,
   actionLabel = "Join",
+  theme,
   onJoin,
 }: {
   text: string;
   actionLabel?: string;
+  theme?: GameThemeId;
   onJoin: () => void;
 }) {
+  const spec = theme ? GAME_THEME_SPECS[theme] : null;
   return (
-    <div className="flex shrink-0 items-center justify-between gap-2.5 border-b border-border bg-accent-soft/65 px-5 py-2.5 [@media(max-height:520px)]:px-4">
+    <div className="flex shrink-0 items-center justify-between gap-2.5 border-b border-border bg-subtle/60 px-5 py-2.5 [@media(max-height:520px)]:px-4">
       <div className="flex min-w-0 items-center gap-2">
-        <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />
+        <span
+          className={cn("h-2 w-2 shrink-0 rounded-full", spec?.inviteDotClass ?? "bg-emerald-500")}
+          aria-hidden="true"
+        />
         <p className="truncate text-xs font-medium text-foreground">{text}</p>
       </div>
       <button
         type="button"
         onClick={onJoin}
-        className="inline-flex h-7 shrink-0 items-center rounded-md bg-primary px-2.5 text-[11.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-92 active:scale-[0.97]"
+        className={cn(
+          "inline-flex h-7 shrink-0 items-center rounded-md px-2.5 text-[11.5px] font-semibold transition-colors active:scale-[0.97]",
+          spec ? spec.ctaClass : "bg-primary text-primary-foreground hover:opacity-92",
+        )}
       >
         {actionLabel}
       </button>

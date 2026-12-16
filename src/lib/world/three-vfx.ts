@@ -32,6 +32,7 @@ export interface WorldVfxSystem {
   spawnDust: (x: number, y: number, z: number, count?: number, spread?: number) => void;
   spawnLandingRing: (x: number, y: number, z: number, colorHex?: string) => void;
   spawnEmoteBurst: (x: number, y: number, z: number, emote: WorldEmoteId) => void;
+  spawnDeskSparkle: (x: number, y: number, z: number, colorHex?: string, count?: number) => void;
   setQuality: (quality: WorldGraphicsQuality) => void;
   update: (dt: number, reducedMotion: boolean) => void;
   dispose: () => void;
@@ -269,6 +270,38 @@ export function createWorldVfxSystem(
     spawnLandingRing(x, y, z, cfg.colors[0]!);
   }
 
+  function spawnDeskSparkle(
+    x: number,
+    y: number,
+    z: number,
+    colorHex = "#FACC15",
+    count = 10,
+  ) {
+    const palette = [colorHex, "#FEF08A", "#FFFFFF", "#7DD3FC"];
+    const targetCount = potatoMode ? Math.min(4, count) : count;
+    let spawned = 0;
+    for (let i = 0; i < MAX_SPARK && spawned < targetCount; i += 1) {
+      const s = sparkSlots[i]!;
+      if (s.active) continue;
+      const angle = (Math.PI * 2 * spawned) / targetCount + Math.random() * 0.4;
+      const spd = 0.55 + Math.random() * 0.65;
+      s.active = true;
+      s.age = 0;
+      s.maxAge = 0.52 + Math.random() * 0.34;
+      s.x = x + Math.cos(angle) * 0.16;
+      s.y = y + Math.random() * 0.18;
+      s.z = z + Math.sin(angle) * 0.16;
+      s.vx = Math.cos(angle) * spd;
+      s.vy = 1.15 + Math.random() * 0.95;
+      s.vz = Math.sin(angle) * spd;
+      s.gravity = -2.4;
+      s.baseScale = 0.055 + Math.random() * 0.04;
+      s.spinSpeed = 5 + Math.random() * 6;
+      s.color.set(palette[spawned % palette.length]!);
+      spawned += 1;
+    }
+  }
+
   function stepPool(
     slots: ParticleSlot[],
     inst: THREE.InstancedMesh,
@@ -358,6 +391,7 @@ export function createWorldVfxSystem(
     spawnDust,
     spawnLandingRing,
     spawnEmoteBurst,
+    spawnDeskSparkle,
     setQuality,
     update,
     dispose,

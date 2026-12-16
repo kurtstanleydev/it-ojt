@@ -30,6 +30,8 @@ import {
 import { generateNpcReplyToMessage } from "@/lib/world/npc/town-npc-dialogs";
 import { WorldPathfinder } from "@/lib/world/pathfinding";
 import { getManilaClockParts, getSkyPalette } from "@/lib/world/sky";
+import { playDeskCustomizeSfx } from "@/lib/world/sfx-desk";
+import type { DeskShowcasePreset } from "@/lib/world/studio/desk-showcase-camera";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import { preloadShopInterior } from "@/lib/world/three-shop-interiors";
 import { buildShowcaseProp } from "@/lib/world/three-showcase-props";
@@ -163,6 +165,20 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
       const desk = ctx.state.desks.find((d) => d.memberId === memberId);
       if (!desk) return;
       startOutdoorWalk(ctx, desk.interactX, desk.interactY);
+    },
+    setDeskShowcase(opts: { memberId: string; preset?: DeskShowcasePreset } | null) {
+      if (!opts) { ctx.activeDeskShowcase = null; return; }
+      if (ctx.activeInterior) exitShop(ctx);
+      cancelWalkTargets(ctx);
+      const nextPreset = opts.preset ?? ctx.activeDeskShowcase?.preset ?? "hero";
+      ctx.activeDeskShowcase = { memberId: opts.memberId, preset: nextPreset, yawOffset: 0, pitchOffset: 0 };
+      if (ctx.renderer.shadowMap.enabled) ctx.renderer.shadowMap.needsUpdate = true;
+    },
+    boopMemberDesk(memberId: string) {
+      const fx = ctx.desks3d.boopDesk(memberId);
+      if (!fx) return;
+      ctx.vfx.spawnDeskSparkle(fx.sparkX, fx.sparkY, fx.sparkZ, fx.sparkColor, fx.sparkCount);
+      playDeskCustomizeSfx("boop");
     },
     spawnAtDeskIndex(deskIndex: number) {
       if (ctx.activeInterior) exitShop(ctx);
@@ -398,7 +414,8 @@ export function updateEngineState(ctx: EngineContext, next: World3DEngineState) 
     for (const m of next.members) {
       const prev = prevById.get(m.id);
       if (!prev || prev.deskStyle !== m.deskStyle) {
-        ctx.desks3d.updateDeskStyle(m.id, m.deskStyle, m.shiftStatus);
+        const fx = ctx.desks3d.updateDeskStyle(m.id, m.deskStyle, m.shiftStatus);
+        if (fx && prev) ctx.vfx.spawnDeskSparkle(fx.sparkX, fx.sparkY, fx.sparkZ, fx.sparkColor, fx.sparkCount);
         deskGeomChanged = true;
       } else if (prev.shiftStatus !== m.shiftStatus) {
         ctx.desks3d.updateDeskStatus(m.id, m.shiftStatus);

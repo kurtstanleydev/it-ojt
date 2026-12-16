@@ -144,6 +144,7 @@ export function BoxingActiveHud({
       {menuOpen ? (
         <MinigameMatchMenu
           title="BOXING BOUT"
+          theme="boxing"
           subtitle={`Round ${snap.round} · ${snap.mode === "pvp" ? "Online 1v1" : "Solo vs Bot"}`}
           uiFx={uiFx}
           onResume={() => setMenuOpen(false)}

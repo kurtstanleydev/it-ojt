@@ -485,6 +485,8 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onWaveAt={(member) => { actions.handleTriggerEmote("wave"); canvasHandleRef.current?.say(`Hey ${member.firstName}!`); realtime.broadcastChat(`Hey ${member.firstName}!`); }}
         onWalkToDesk={handleWalkToDesk} onDailyLogUpdated={actions.handleDailyLogUpdated}
         onChangeDeskStyle={extras.handleChangeDeskStyle}
+        onDeskShowcaseChange={(opts) => canvasHandleRef.current?.setDeskShowcase(opts)}
+        onBoopDesk={(id) => canvasHandleRef.current?.boopMemberDesk(id)}
         onPostCreated={actions.handleCorkPostCreated} onPostDeleted={actions.handleCorkPostDeleted}
         onReflectionSaved={(next) => { setWeeklyReflection(next); logSelf("note", "saved weekly reflection"); playWorldChime(740); }}
         onNotificationsUpdated={setNotifications} onBrewCoffee={actions.handleBrewCoffee}

@@ -1,12 +1,14 @@
 "use client";
 
-import { Play } from "lucide-react";
+import { Play, Snowflake, Wind, Zap } from "lucide-react";
+import type { ReactNode } from "react";
 import {
   GameLauncherDialog,
   GameOpenInviteBanner,
   GameSegmentedControl,
   GameSettingRow,
 } from "@/components/world/world-game-launcher";
+import { GAME_THEME_SPECS } from "@/components/world/world-game-themes";
 import {
   BADMINTON_SPIRITS,
   type BadmintonSpiritId,
@@ -15,6 +17,7 @@ import {
   type RacquetSport,
 } from "@/lib/world/games/racquet-sim";
 import type { WorldUiFxProfile } from "@/lib/world/graphics-profile";
+import { cn } from "@/lib/utils";
 
 export interface WorldRacquetSetupProps {
   sport: RacquetSport;
@@ -32,10 +35,10 @@ export interface WorldRacquetSetupProps {
   onExit: () => void;
 }
 
-const SPIRIT_LABELS: Record<BadmintonSpiritId, string> = {
-  curve: "Curve",
-  frost: "Frost",
-  slam: "Slam",
+const SPIRIT_META: Record<BadmintonSpiritId, { label: string; icon: ReactNode }> = {
+  curve: { label: "Curve", icon: <Wind className="h-3.5 w-3.5" aria-hidden="true" /> },
+  frost: { label: "Frost", icon: <Snowflake className="h-3.5 w-3.5" aria-hidden="true" /> },
+  slam: { label: "Slam", icon: <Zap className="h-3.5 w-3.5" aria-hidden="true" /> },
 };
 
 export function WorldRacquetSetup({
@@ -54,17 +57,20 @@ export function WorldRacquetSetup({
   onExit,
 }: WorldRacquetSetupProps) {
   const isBadminton = sport === "badminton";
+  const themeSpec = GAME_THEME_SPECS[sport];
   const activeSpirit =
     BADMINTON_SPIRITS.find((s) => s.id === setupSpirit) ?? BADMINTON_SPIRITS[0]!;
 
   return (
     <GameLauncherDialog
       title={title}
+      theme={sport}
       uiFx={uiFx}
       onClose={onExit}
       banner={
         pendingHostName ? (
           <GameOpenInviteBanner
+            theme={sport}
             text={`${pendingHostName} opened a 1v1 court`}
             actionLabel="Join 1v1"
             onJoin={onJoinPvp}
@@ -82,7 +88,10 @@ export function WorldRacquetSetup({
         <button
           type="button"
           onClick={onStart}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 active:scale-[0.98]"
+          className={cn(
+            "inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold transition-colors active:scale-[0.98]",
+            themeSpec.ctaClass,
+          )}
         >
           <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
           {setupMode === "pvp" ? "Open Lobby" : "Start Match"}
@@ -91,6 +100,7 @@ export function WorldRacquetSetup({
     >
       <GameSettingRow label="Mode">
         <GameSegmentedControl
+          theme={sport}
           ariaLabel={`${title} mode`}
           value={setupMode}
           onChange={onChangeMode}
@@ -106,6 +116,7 @@ export function WorldRacquetSetup({
       {setupMode === "bot" ? (
         <GameSettingRow label="Difficulty">
           <GameSegmentedControl
+            theme={sport}
             ariaLabel={`${title} difficulty`}
             value={setupDiff}
             onChange={onChangeDiff}
@@ -121,13 +132,15 @@ export function WorldRacquetSetup({
       {isBadminton ? (
         <GameSettingRow label="Spirit" hint={activeSpirit.desc}>
           <GameSegmentedControl
+            theme={sport}
             ariaLabel="Badminton spirit power"
             value={setupSpirit}
             onChange={onChangeSpirit}
             className="w-full"
             options={BADMINTON_SPIRITS.map((sp) => ({
               id: sp.id,
-              label: SPIRIT_LABELS[sp.id],
+              label: SPIRIT_META[sp.id].label,
+              icon: SPIRIT_META[sp.id].icon,
             }))}
           />
         </GameSettingRow>

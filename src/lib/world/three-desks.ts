@@ -2,6 +2,11 @@ import type * as THREE from "three";
 import type { SavedWorldDeskStyle } from "@/lib/preferences/constants";
 import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { OFFICE_FLOOR_Y } from "@/lib/world/layout";
+import {
+  stepDeskAnimRigs,
+  type DeskAnimRig,
+  type DeskAnimTriggerResult,
+} from "@/lib/world/studio/desk-animations";
 import { batchDeskFurniture, deskContactShadows } from "@/lib/world/studio/desk-batches";
 import { createDeskSharedKit } from "@/lib/world/studio/desk-kit";
 import {
@@ -27,6 +32,15 @@ export interface ThreeDesksHandles {
     memberId: string,
     deskStyle: SavedWorldDeskStyle | null | undefined,
     shiftStatus: WorldShiftStatus,
+  ) => DeskAnimTriggerResult | null;
+  boopDesk: (memberId: string) => DeskAnimTriggerResult | null;
+  getDeskCenter3d: (memberId: string) => { cx: number; cz: number } | null;
+  animate: (
+    nowSec: number,
+    dt: number,
+    reducedMotion: boolean,
+    potato: boolean,
+    activeShowcaseMemberId: string | null,
   ) => void;
 }
 
@@ -40,6 +54,7 @@ export function buildThreeDesks(
   const trophies: THREE.Object3D[] = [];
   const highlightRings = new Map<string, THREE.Mesh>();
   const controllerByMember = new Map<string, DeskCustomController>();
+  const animRigs: DeskAnimRig[] = [];
   const balancedDetailGroup = new three.Group();
   const highDetailGroup = new three.Group();
   parent.add(balancedDetailGroup, highDetailGroup);
@@ -68,7 +83,10 @@ export function buildThreeDesks(
       trophies.push(built.trophyStar);
     }
     if (member) {
-      if (built.customController) controllerByMember.set(member.id, built.customController);
+      if (built.customController) {
+        controllerByMember.set(member.id, built.customController);
+        animRigs.push(built.customController.animRig);
+      }
       if (built.highlightRing) highlightRings.set(member.id, built.highlightRing);
       if (built.hitProxy) interactables.push(built.hitProxy);
     }
@@ -130,8 +148,27 @@ export function buildThreeDesks(
     memberId: string,
     deskStyle: SavedWorldDeskStyle | null | undefined,
     shiftStatus: WorldShiftStatus,
+  ): DeskAnimTriggerResult | null {
+    return controllerByMember.get(memberId)?.applyStyle(deskStyle, shiftStatus) ?? null;
+  }
+
+  function boopDesk(memberId: string): DeskAnimTriggerResult | null {
+    return controllerByMember.get(memberId)?.boop() ?? null;
+  }
+
+  function getDeskCenter3d(memberId: string): { cx: number; cz: number } | null {
+    const ctrl = controllerByMember.get(memberId);
+    return ctrl ? { cx: ctrl.cx, cz: ctrl.cz } : null;
+  }
+
+  function animate(
+    nowSec: number,
+    dt: number,
+    reducedMotion: boolean,
+    potato: boolean,
+    activeShowcaseMemberId: string | null,
   ) {
-    controllerByMember.get(memberId)?.applyStyle(deskStyle, shiftStatus);
+    stepDeskAnimRigs(animRigs, nowSec, dt, reducedMotion, potato, activeShowcaseMemberId);
   }
 
   return {
@@ -143,5 +180,8 @@ export function buildThreeDesks(
     highDetailGroup,
     updateDeskStatus,
     updateDeskStyle,
+    boopDesk,
+    getDeskCenter3d,
+    animate,
   };
 }

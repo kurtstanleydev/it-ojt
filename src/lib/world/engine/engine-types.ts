@@ -34,6 +34,10 @@ import type {
   ThreeAvatarRig,
 } from "@/lib/world/three-avatar";
 import type { buildThreeDesks } from "@/lib/world/three-desks";
+import type {
+  DeskShowcaseCameraOut,
+  DeskShowcasePreset,
+} from "@/lib/world/studio/desk-showcase-camera";
 import type { createProceduralEnvCache } from "@/lib/world/three-graphics";
 import type { buildThreeIslandOutdoors } from "@/lib/world/three-outdoors";
 import type { buildThreeOfficeRoom } from "@/lib/world/three-room";
@@ -103,6 +107,8 @@ export interface World3DHandle {
   sitOnLounge: () => void;
   sitAtCampfire: () => void;
   focusMemberDesk: (memberId: string) => void;
+  setDeskShowcase: (opts: { memberId: string; preset?: DeskShowcasePreset } | null) => void;
+  boopMemberDesk: (memberId: string) => void;
   spawnAtDeskIndex: (deskIndex: number) => void;
   walkToZone: (zoneId: string) => void;
   walkToPoint: (wx: number, wy: number) => void;
@@ -424,6 +430,13 @@ export interface EngineContext {
   steamAcc: number;
   sprintDustAcc: number;
   activeShowcase: ActiveShowcase | null;
+  activeDeskShowcase: {
+    memberId: string;
+    preset: DeskShowcasePreset;
+    yawOffset: number;
+    pitchOffset: number;
+  } | null;
+  readonly deskShowcaseCamScratch: DeskShowcaseCameraOut;
   dragState: PointerDragState | null;
 
   isViewportVisible: boolean;

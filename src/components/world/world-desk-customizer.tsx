@@ -1,7 +1,9 @@
 "use client";
 
-import { RotateCcw, Shuffle } from "lucide-react";
+import { Camera, RotateCcw, Shuffle, Sparkles } from "lucide-react";
 import type { SavedWorldDeskStyle } from "@/lib/preferences/constants";
+import { playDeskCustomizeSfx, type DeskCustomizeSfxKind } from "@/lib/world/sfx-desk";
+import type { DeskShowcasePreset } from "@/lib/world/studio/desk-showcase-camera";
 import {
   DEFAULT_WORLD_DESK_STYLE,
   DESK_CHAIR_SWATCHES,
@@ -83,19 +85,21 @@ export function WorldDeskCustomizer({
 }: WorldDeskCustomizerProps) {
   const resolved = resolveWorldDeskStyle(deskStyle, deskTier);
 
-  function patch(partial: Partial<SavedWorldDeskStyle>) {
+  function patch(partial: Partial<SavedWorldDeskStyle>, sfxKind: DeskCustomizeSfxKind = "color") {
     const next: SavedWorldDeskStyle = { ...resolved, ...partial };
     if (partial.nameplateTag !== undefined) {
       const cleaned = partial.nameplateTag.slice(0, 14);
       if (cleaned.trim().length > 0) next.nameplateTag = cleaned;
       else delete next.nameplateTag;
     }
+    playDeskCustomizeSfx(sfxKind);
     onChange(next);
   }
 
   function handleRandomize() {
     const pick = <T,>(arr: readonly T[]): T =>
       arr[Math.floor(Math.random() * arr.length)]!;
+    playDeskCustomizeSfx("preset");
     onChange({
       woodFinish: pick(DESK_WOOD_OPTIONS).id,
       chairColor: pick(DESK_CHAIR_SWATCHES).hex,
@@ -109,6 +113,7 @@ export function WorldDeskCustomizer({
   }
 
   function handleReset() {
+    playDeskCustomizeSfx("wood");
     onChange({ ...DEFAULT_WORLD_DESK_STYLE });
   }
 
@@ -142,12 +147,13 @@ export function WorldDeskCustomizer({
             <button
               key={preset.id}
               type="button"
-              onClick={() =>
+              onClick={() => {
+                playDeskCustomizeSfx("preset");
                 onChange({
                   ...preset.style,
                   ...(resolved.nameplateTag ? { nameplateTag: resolved.nameplateTag } : {}),
-                })
-              }
+                });
+              }}
               className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-canvas px-2.5 text-[11.5px] font-medium text-foreground transition-colors hover:bg-subtle active:scale-95"
             >
               <span
@@ -172,7 +178,7 @@ export function WorldDeskCustomizer({
                 key={w.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => patch({ woodFinish: w.id })}
+                onClick={() => patch({ woodFinish: w.id }, "wood")}
                 className={cn(
                   "flex flex-col items-center gap-1 rounded-lg border px-1 py-1.5 text-[10.5px] transition-colors active:scale-95",
                   active
@@ -198,19 +204,19 @@ export function WorldDeskCustomizer({
           label="Chair Fabric"
           swatches={DESK_CHAIR_SWATCHES}
           value={resolved.chairColor}
-          onSelect={(chairColor) => patch({ chairColor })}
+          onSelect={(chairColor) => patch({ chairColor }, "chair")}
         />
         <ColorRow
           label="Desk Mat & Divider"
           swatches={DESK_MAT_SWATCHES}
           value={resolved.matColor}
-          onSelect={(matColor) => patch({ matColor })}
+          onSelect={(matColor) => patch({ matColor }, "color")}
         />
         <ColorRow
           label="Accent Glow"
           swatches={DESK_RGB_SWATCHES}
           value={resolved.rgbColor}
-          onSelect={(rgbColor) => patch({ rgbColor })}
+          onSelect={(rgbColor) => patch({ rgbColor }, "color")}
         />
       </div>
 
@@ -225,7 +231,7 @@ export function WorldDeskCustomizer({
                 key={wp.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => patch({ wallpaper: wp.id })}
+                onClick={() => patch({ wallpaper: wp.id }, "wallpaper")}
                 className={cn(
                   "flex h-8 items-center justify-center rounded-md px-1 text-[11px] transition-colors",
                   active
@@ -251,7 +257,7 @@ export function WorldDeskCustomizer({
                 key={pet.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => patch({ deskPet: pet.id })}
+                onClick={() => patch({ deskPet: pet.id }, "pet")}
                 className={cn(
                   "h-8 rounded-md border px-2 text-[11px] transition-colors active:scale-95",
                   active
@@ -277,7 +283,7 @@ export function WorldDeskCustomizer({
                 key={lamp.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => patch({ lampStyle: lamp.id })}
+                onClick={() => patch({ lampStyle: lamp.id }, "lamp")}
                 className={cn(
                   "h-8 rounded-md px-1 text-[11px] transition-colors",
                   active
@@ -307,6 +313,66 @@ export function WorldDeskCustomizer({
           className="h-9 w-full rounded-md border border-input bg-field px-2.5 text-xs text-foreground placeholder:text-muted-foreground/75 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20"
         />
       </div>
+    </div>
+  );
+}
+
+const SHOWCASE_ANGLES: ReadonlyArray<{ id: DeskShowcasePreset; label: string }> = [
+  { id: "hero", label: "Front" },
+  { id: "item", label: "Desk Item" },
+  { id: "chair", label: "Chair" },
+  { id: "top", label: "Top" },
+];
+
+export function DeskShowcaseViewBar({
+  angle,
+  onSelectAngle,
+  onBoop,
+}: {
+  angle: DeskShowcasePreset;
+  onSelectAngle: (next: DeskShowcasePreset) => void;
+  onBoop?: () => void;
+}) {
+  return (
+    <div className="pointer-events-none flex flex-col items-center gap-1.5 pt-11 md:fixed md:bottom-5 md:left-5 md:items-start md:pt-0">
+      <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1 rounded-full border border-border bg-surface/94 p-1 shadow-[var(--shadow-popover)]">
+        <span className="hidden items-center gap-1 pl-2 pr-1 text-[11px] font-medium text-muted-foreground sm:inline-flex">
+          <Camera className="h-3 w-3" aria-hidden="true" />
+          View
+        </span>
+        {SHOWCASE_ANGLES.map((a) => (
+          <button
+            key={a.id}
+            type="button"
+            aria-pressed={angle === a.id}
+            onClick={() => {
+              onSelectAngle(a.id);
+              playDeskCustomizeSfx("camera");
+            }}
+            className={cn(
+              "h-7 rounded-full px-2.5 text-[11px] transition-colors active:scale-95",
+              angle === a.id
+                ? "bg-primary font-semibold text-primary-foreground"
+                : "font-medium text-muted-foreground hover:bg-subtle hover:text-foreground",
+            )}
+          >
+            {a.label}
+          </button>
+        ))}
+        {onBoop ? (
+          <button
+            type="button"
+            onClick={onBoop}
+            className="inline-flex h-7 items-center gap-1 rounded-full border border-border bg-canvas px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:bg-subtle active:scale-95"
+          >
+            <Sparkles className="h-3 w-3 text-amber-500" aria-hidden="true" />
+            Boop
+          </button>
+        ) : null}
+      </div>
+      <span className="hidden rounded-full bg-black/55 px-2.5 py-0.5 text-[10.5px] font-medium text-white/85 md:inline-block">
+        Drag to orbit · Tap desk to bounce
+      </span>
     </div>
   );
 }

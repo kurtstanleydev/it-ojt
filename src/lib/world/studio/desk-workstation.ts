@@ -2,6 +2,12 @@ import type * as THREE from "three";
 import type { SavedWorldDeskStyle } from "@/lib/preferences/constants";
 import { getMemberAccentColor, OFFICE_FLOOR_Y } from "@/lib/world/layout";
 import {
+  triggerDeskRigAnimation,
+  triggerDeskStyleDeltaAnimation,
+  type DeskAnimRig,
+  type DeskAnimTriggerResult,
+} from "@/lib/world/studio/desk-animations";
+import {
   darkenHexColor,
   resolveWorldDeskStyle,
   type WorldDeskStyle,
@@ -21,8 +27,15 @@ import { disposeObject3DTree } from "@/lib/world/three-utils";
 import type { WorldDeskSlot, WorldMemberSnapshot, WorldShiftStatus } from "@/lib/world/types";
 
 export interface DeskCustomController {
-  applyStyle: (rawStyle: SavedWorldDeskStyle | null | undefined, shiftStatus: WorldShiftStatus) => void;
+  cx: number;
+  cz: number;
+  animRig: DeskAnimRig;
+  applyStyle: (
+    rawStyle: SavedWorldDeskStyle | null | undefined,
+    shiftStatus: WorldShiftStatus,
+  ) => DeskAnimTriggerResult | null;
   applyStatus: (shiftStatus: WorldShiftStatus) => void;
+  boop: () => DeskAnimTriggerResult;
 }
 
 export interface DeskWorkstationBuildResult {
@@ -43,7 +56,7 @@ function buildErgonomicChair(
   chairTrimMat: THREE.Material,
   liveObjects: THREE.Object3D[],
   isCustomizable: boolean,
-): THREE.Group {
+): { chair: THREE.Group; chairSwivel: THREE.Group } {
   const chair = new three.Group();
   chair.position.set(0, 0, 0.94);
   for (let s = 0; s < 3; s += 1) {
@@ -62,21 +75,14 @@ function buildErgonomicChair(
   const baseStem = new three.Mesh(kit.stemGeo, kit.steelMat);
   baseStem.position.y = 0.24;
   chair.add(baseStem);
+  const chairSwivel = new three.Group();
   const cushion = new three.Mesh(kit.chairCushionGeo, chairMat);
   cushion.castShadow = true;
-  chair.add(cushion);
   const trim = new three.Mesh(tier >= 3 ? kit.chairTrimTallGeo : kit.chairTrimGeo, chairTrimMat);
-  chair.add(trim);
-  if (isCustomizable) liveObjects.push(cushion, trim);
-  for (const ax of [-0.34, 0.34]) {
-    const post = new three.Mesh(kit.chairArmPostGeo, kit.steelMat);
-    post.position.set(ax, 0.54, 0.06);
-    chair.add(post);
-    const arm = new three.Mesh(kit.chairArmPadGeo, kit.bezelMat);
-    arm.position.set(ax, 0.64, 0.04);
-    chair.add(arm);
-  }
-  return chair;
+  chairSwivel.add(cushion, trim);
+  chair.add(chairSwivel);
+  if (isCustomizable) liveObjects.push(chairSwivel);
+  return { chair, chairSwivel };
 }
 
 function buildDeskTierGear(
@@ -99,109 +105,59 @@ function buildDeskTierGear(
   if (tier === 0) {
     const lapBase = new three.Mesh(kit.lapBaseGeo, kit.silverMat);
     lapBase.position.set(0, 0.828, 0.08);
-    group.add(lapBase);
     const lapLid = new three.Mesh(kit.lapLidGeo, kit.bezelMat);
-    lapLid.position.set(0, 1.05, -0.17);
-    lapLid.rotation.x = -0.16;
-    lapLid.castShadow = true;
-    group.add(lapLid);
+    lapLid.position.set(0, 1.05, -0.17); lapLid.rotation.x = -0.16; lapLid.castShadow = true;
     const lapScreen = new three.Mesh(kit.lapScrGeo, screenMat);
-    lapScreen.position.set(0, 1.05, -0.145);
-    lapScreen.rotation.x = -0.16;
-    group.add(lapScreen);
+    lapScreen.position.set(0, 1.05, -0.145); lapScreen.rotation.x = -0.16;
+    group.add(lapBase, lapLid, lapScreen);
     deskScreens.push(lapScreen);
     if (isCustomizable) {
       const underGlow = new three.Mesh(kit.underGlowGeo, rgbMat);
       underGlow.position.set(cx, OFFICE_FLOOR_Y + 0.68, cz - 0.56);
-      highDetailGroup.add(underGlow);
-      liveObjects.push(underGlow);
+      highDetailGroup.add(underGlow); liveObjects.push(underGlow);
     }
     return { deskScreens, trophyStar };
   }
 
   if (tier === 1) {
-    const sBase = new three.Mesh(kit.standBaseGeo, kit.steelMat);
-    sBase.position.set(0, 0.822, -0.28);
-    group.add(sBase);
-    const sNeck = new three.Mesh(kit.standNeckGeo, kit.steelMat);
-    sNeck.position.set(0, 0.99, -0.32);
-    sNeck.rotation.x = 0.12;
-    group.add(sNeck);
-    const mon = new three.Mesh(kit.mon1Geo, kit.bezelMat);
-    mon.position.set(0, 1.26, -0.26);
-    mon.castShadow = true;
-    group.add(mon);
-    const scr = new three.Mesh(kit.scr1Geo, screenMat);
-    scr.position.set(0, 1.26, -0.228);
-    group.add(scr);
+    const sBase = new three.Mesh(kit.standBaseGeo, kit.steelMat); sBase.position.set(0, 0.822, -0.28);
+    const sNeck = new three.Mesh(kit.standNeckGeo, kit.steelMat); sNeck.position.set(0, 0.99, -0.32); sNeck.rotation.x = 0.12;
+    const mon = new three.Mesh(kit.mon1Geo, kit.bezelMat); mon.position.set(0, 1.26, -0.26); mon.castShadow = true;
+    const scr = new three.Mesh(kit.scr1Geo, screenMat); scr.position.set(0, 1.26, -0.228);
+    const kb = new three.Mesh(kit.kbBaseGeo, kit.bezelMat); kb.position.set(-0.04, 0.828, 0.17);
+    const keys = new three.Mesh(kit.kbKeysGeo, kit.keycapMat); keys.position.set(-0.04, 0.85, 0.17);
+    group.add(sBase, sNeck, mon, scr, kb, keys);
     deskScreens.push(scr);
-    const kb = new three.Mesh(kit.kbBaseGeo, kit.bezelMat);
-    kb.position.set(-0.04, 0.828, 0.17);
-    group.add(kb);
-    const keys = new three.Mesh(kit.kbKeysGeo, kit.keycapMat);
-    keys.position.set(-0.04, 0.85, 0.17);
-    group.add(keys);
     if (isCustomizable) {
       const underGlow = new three.Mesh(kit.underGlowGeo, rgbMat);
       underGlow.position.set(cx, OFFICE_FLOOR_Y + 0.68, cz - 0.56);
-      highDetailGroup.add(underGlow);
-      liveObjects.push(underGlow);
+      highDetailGroup.add(underGlow); liveObjects.push(underGlow);
     }
     return { deskScreens, trophyStar };
   }
 
   if (tier >= 3) {
-    const uwCenter = new three.Group();
-    uwCenter.position.set(-0.22, 1.26, -0.28);
-    const uwMid = new three.Mesh(kit.uwCenterGeo, kit.bezelMat);
-    uwMid.castShadow = true;
-    uwCenter.add(uwMid);
-    const uwMidScr = new three.Mesh(kit.uwCenterScrGeo, screenMat);
-    uwMidScr.position.z = 0.032;
-    uwCenter.add(uwMidScr);
-    deskScreens.push(uwMidScr);
+    const uwCenter = new three.Group(); uwCenter.position.set(-0.22, 1.26, -0.28);
+    const uwMid = new three.Mesh(kit.uwCenterGeo, kit.bezelMat); uwMid.castShadow = true;
+    const uwMidScr = new three.Mesh(kit.uwCenterScrGeo, screenMat); uwMidScr.position.z = 0.032;
+    uwCenter.add(uwMid, uwMidScr); deskScreens.push(uwMidScr);
     for (const side of [-1, 1] as const) {
-      const wing = new three.Group();
-      wing.position.set(side * 0.68, 0, 0.08);
-      wing.rotation.y = -side * 0.28;
-      const wm = new three.Mesh(kit.uwWingGeo, kit.bezelMat);
-      wm.castShadow = true;
-      wing.add(wm);
-      const ws = new three.Mesh(kit.uwWingScrGeo, screenMat);
-      ws.position.z = 0.032;
-      wing.add(ws);
-      deskScreens.push(ws);
-      uwCenter.add(wing);
+      const wing = new three.Group(); wing.position.set(side * 0.68, 0, 0.08); wing.rotation.y = -side * 0.28;
+      const wm = new three.Mesh(kit.uwWingGeo, kit.bezelMat); wm.castShadow = true;
+      const ws = new three.Mesh(kit.uwWingScrGeo, screenMat); ws.position.z = 0.032;
+      wing.add(wm, ws); deskScreens.push(ws); uwCenter.add(wing);
     }
-    group.add(uwCenter);
-
-    const vertGrp = new three.Group();
-    vertGrp.position.set(0.88, 1.3, -0.2);
-    vertGrp.rotation.y = -0.34;
-    const vm = new three.Mesh(kit.vertMonGeo, kit.bezelMat);
-    vm.castShadow = true;
-    vertGrp.add(vm);
-    const vs = new three.Mesh(kit.vertScrGeo, screenMat);
-    vs.position.z = 0.031;
-    vertGrp.add(vs);
-    deskScreens.push(vs);
-    group.add(vertGrp);
+    const vertGrp = new three.Group(); vertGrp.position.set(0.88, 1.3, -0.2); vertGrp.rotation.y = -0.34;
+    const vm = new three.Mesh(kit.vertMonGeo, kit.bezelMat); vm.castShadow = true;
+    const vs = new three.Mesh(kit.vertScrGeo, screenMat); vs.position.z = 0.031;
+    vertGrp.add(vm, vs); deskScreens.push(vs);
+    group.add(uwCenter, vertGrp);
   } else {
-    for (const [mx, rotY] of [
-      [-0.58, 0.2],
-      [0.58, -0.2],
-    ] as const) {
-      const monGrp = new three.Group();
-      monGrp.position.set(mx, 1.26, -0.24);
-      monGrp.rotation.y = rotY;
-      const m = new three.Mesh(kit.mon2Geo, kit.bezelMat);
-      m.castShadow = true;
-      monGrp.add(m);
-      const s = new three.Mesh(kit.scr2Geo, screenMat);
-      s.position.z = 0.032;
-      monGrp.add(s);
-      deskScreens.push(s);
-      group.add(monGrp);
+    for (const [mx, rotY] of [[-0.58, 0.2], [0.58, -0.2]] as const) {
+      const monGrp = new three.Group(); monGrp.position.set(mx, 1.26, -0.24); monGrp.rotation.y = rotY;
+      const m = new three.Mesh(kit.mon2Geo, kit.bezelMat); m.castShadow = true;
+      const s = new three.Mesh(kit.scr2Geo, screenMat); s.position.z = 0.032;
+      monGrp.add(m, s); deskScreens.push(s); group.add(monGrp);
     }
   }
 
@@ -350,7 +306,8 @@ export function buildDeskWorkstation(
     liveObjects.push(top, apron, privacyPanel, nameplateBody, pad, legsMesh);
   }
 
-  group.add(buildErgonomicChair(three, kit, tier, chairMat, chairTrimMat, liveObjects, isCustomizable));
+  const builtChair = buildErgonomicChair(three, kit, tier, chairMat, chairTrimMat, liveObjects, isCustomizable);
+  group.add(builtChair.chair);
   const initialScreenMat = getDeskScreenMaterial(
     kit,
     member?.shiftStatus,
@@ -426,6 +383,13 @@ export function buildDeskWorkstation(
     let currentPlateLabel = initialPlateLabel;
     const memberFirstName = member.firstName;
 
+        const animRig: DeskAnimRig = {
+      memberId: member.id, cx, cz, topMesh: top, padMesh: pad, privacyMesh: privacyPanel,
+      chairSwivel: builtChair.chairSwivel, petSlot, lampSlot, nameplateBody,
+      deskPet: resolved.deskPet, lampStyle: resolved.lampStyle,
+      petPopAge: 9, lampPopAge: 9, chairSpinAge: 9, deskHopAge: 9, plateNodAge: 9, seed: desk.index * 1.73,
+    };
+
     const applyStatus = (shiftStatus: WorldShiftStatus) => {
       const mat = getDeskScreenMaterial(kit, shiftStatus, currentStyle.wallpaper, currentHasCustom);
       for (const scr of deskScreens) scr.material = mat;
@@ -433,7 +397,13 @@ export function buildDeskWorkstation(
     };
 
     customController = {
+      cx,
+      cz,
+      animRig,
       applyStatus,
+      boop() {
+        return triggerDeskRigAnimation(animRig, "boop", currentStyle.rgbColor);
+      },
       applyStyle(rawStyle, shiftStatus) {
         const next = resolveWorldDeskStyle(rawStyle, tier);
         currentHasCustom = Boolean(rawStyle);
@@ -448,20 +418,31 @@ export function buildDeskWorkstation(
         feltMat.color.set(darkenHexColor(next.matColor, 0.88));
         rgbMat.color.set(next.rgbColor);
 
-        if (next.deskPet !== currentStyle.deskPet) {
+        const petChanged = next.deskPet !== currentStyle.deskPet;
+        const lampChanged = next.lampStyle !== currentStyle.lampStyle;
+        const chairChanged = next.chairColor.toLowerCase() !== currentStyle.chairColor.toLowerCase();
+        const woodChanged = next.woodFinish !== currentStyle.woodFinish;
+        const matChanged = next.matColor.toLowerCase() !== currentStyle.matColor.toLowerCase();
+        const rgbChanged = next.rgbColor.toLowerCase() !== currentStyle.rgbColor.toLowerCase();
+        const wallChanged = next.wallpaper !== currentStyle.wallpaper;
+
+        if (petChanged) {
           petSlot.remove(activePetGroup);
           disposeObject3DTree(three, activePetGroup, false);
           activePetGroup = buildDeskCompanionProp(three, kit, next.deskPet);
           petSlot.add(activePetGroup);
+          animRig.deskPet = next.deskPet;
         }
-        if (next.lampStyle !== currentStyle.lampStyle) {
+        if (lampChanged) {
           lampSlot.remove(activeLampGroup);
           disposeObject3DTree(three, activeLampGroup, false);
           activeLampGroup = buildDeskLampProp(three, kit, next.lampStyle, rgbMat, tier);
           lampSlot.add(activeLampGroup);
+          animRig.lampStyle = next.lampStyle;
         }
         const nextLabel = next.nameplateTag || memberFirstName;
-        if (nextLabel !== currentPlateLabel) {
+        const plateChanged = nextLabel !== currentPlateLabel;
+        if (plateChanged) {
           const oldTex = plateTex;
           plateTex = createDeskNameplateTexture(three, stationNum, nextLabel, accentHex);
           plateFaceMat.map = plateTex;
@@ -471,6 +452,12 @@ export function buildDeskWorkstation(
         }
         currentStyle = next;
         applyStatus(shiftStatus);
+        return triggerDeskStyleDeltaAnimation(
+          animRig,
+          { petChanged, lampChanged, chairChanged, woodChanged, matChanged, rgbChanged, wallChanged, plateChanged },
+          next.chairColor,
+          next.rgbColor,
+        );
       },
     };
   }

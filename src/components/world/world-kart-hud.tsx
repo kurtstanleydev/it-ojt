@@ -293,6 +293,7 @@ export function WorldKartHud({
       {paused ? (
         <MinigameMatchMenu
           title="Karting Grand Prix"
+          theme="karting"
           subtitle={isTimeTrial ? `Lap ${frame.lap}/${frame.totalLaps} · Time Trial` : `Lap ${frame.lap}/${frame.totalLaps} · Pos ${frame.position}/${frame.totalRacers}`}
           uiFx={uiFx}
           onResume={() => onSetPaused(false)}

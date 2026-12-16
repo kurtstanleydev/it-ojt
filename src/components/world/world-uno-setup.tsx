@@ -7,6 +7,7 @@ import {
   GameSegmentedControl,
   GameSettingRow,
 } from "@/components/world/world-game-launcher";
+import { GAME_THEME_SPECS, GameThemeHeaderArt } from "@/components/world/world-game-themes";
 import { UnoCardFace } from "@/components/world/world-uno-card";
 import type { UnoSetupMode } from "@/components/world/world-uno-fx";
 import { UnoWinHero } from "@/components/world/world-win-celebration";
@@ -51,26 +52,37 @@ export function UnoPreMatchSetup({
 }) {
   const effectiveSeats = setupMode === "solo" ? soloSeats : Math.max(2, match.players.length);
 
+  const unoTheme = GAME_THEME_SPECS.uno;
+
   return (
     <div
       className={cn(
-        "m-auto flex max-h-full w-full max-w-[432px] flex-col overflow-hidden rounded-2xl border border-border bg-surface text-foreground [@media(max-height:520px)]:max-w-[540px]",
+        "m-auto flex max-h-full w-full max-w-[432px] flex-col overflow-hidden rounded-2xl border bg-surface text-foreground [@media(max-height:520px)]:max-w-[540px]",
+        unoTheme.cardRingClass,
         uiFx.cardShadows && "shadow-[var(--shadow-popover)]",
       )}
     >
-      <div className="flex shrink-0 items-center justify-between border-b border-border px-5 py-3.5 [@media(max-height:520px)]:px-4 [@media(max-height:520px)]:py-2.5">
-        <h2 className="text-[15px] font-semibold tracking-[-0.02em] text-foreground">
-          UNO Table
-        </h2>
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {setupMode === "solo"
-            ? `${soloSeats} players`
-            : `${match.players.length} / 4 seated`}
-        </span>
+      <div
+        className={cn(
+          "relative flex shrink-0 items-center justify-between overflow-hidden border-b px-5 py-4 text-white [@media(max-height:520px)]:px-4 [@media(max-height:520px)]:py-2.5",
+          unoTheme.headerBg,
+          unoTheme.headerBorder,
+        )}
+      >
+        <GameThemeHeaderArt theme="uno" className="right-3" />
+        <div className="relative z-10 min-w-0">
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-white/75">
+            {unoTheme.venueLabel}
+          </p>
+          <h2 className="mt-0.5 text-[17px] font-bold tracking-[-0.02em] text-white [@media(max-height:520px)]:text-[15px]">
+            UNO Table
+          </h2>
+        </div>
       </div>
 
       {setupMode === "solo" && openOnlineMatch && onJoinOpenOnline ? (
         <GameOpenInviteBanner
+          theme="uno"
           text={`${openOnlineMatch.players[0]?.name ?? "Teammate"} · ${openOnlineMatch.players.length}/4 seated`}
           actionLabel="Join Seat"
           onJoin={onJoinOpenOnline}
@@ -80,6 +92,7 @@ export function UnoPreMatchSetup({
       <div className="divide-y divide-border/70 overflow-y-auto px-5 py-1 [@media(max-height:520px)]:px-4">
         <GameSettingRow label="Mode">
           <GameSegmentedControl
+            theme="uno"
             ariaLabel="UNO mode"
             value={setupMode}
             onChange={onSelectMode}
@@ -94,6 +107,7 @@ export function UnoPreMatchSetup({
         {setupMode === "solo" ? (
           <GameSettingRow label="Table size">
             <GameSegmentedControl
+              theme="uno"
               ariaLabel="UNO player count"
               value={String(soloSeats) as "2" | "3" | "4"}
               onChange={(v) => onSelectSoloSeats(Number(v) as 2 | 3 | 4)}
@@ -109,6 +123,7 @@ export function UnoPreMatchSetup({
 
         <GameSettingRow label="Starting hand">
           <GameSegmentedControl
+            theme="uno"
             ariaLabel="UNO starting hand size"
             value={String(handSize) as "7" | "5"}
             disabled={setupMode === "online" && !isHost}
@@ -191,15 +206,22 @@ export function UnoPreMatchSetup({
           ) : null}
           {setupMode === "solo" ? (
             <span className="text-xs text-muted-foreground tabular-nums">
-              {handSize} cards each
+              {soloSeats} players · {handSize} cards
             </span>
-          ) : null}
+          ) : (
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {match.players.length}/4 seated
+            </span>
+          )}
         </div>
         {setupMode === "solo" || isHost ? (
           <button
             type="button"
             onClick={onDealMatch}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 active:scale-[0.98]"
+            className={cn(
+              "inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold transition-colors active:scale-[0.98]",
+              unoTheme.ctaClass,
+            )}
           >
             <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
             Deal Cards ({effectiveSeats}P)

@@ -25,6 +25,7 @@ import {
   WORLD_ZONES,
   type NearbyInteractable,
 } from "@/lib/world/layout";
+import { playDeskCustomizeSfx } from "@/lib/world/sfx-desk";
 import { from3dX, from3dZ } from "@/lib/world/three-room";
 import { getInteriorStationDistance } from "@/lib/world/three-shop-interiors";
 
@@ -125,30 +126,22 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
       }
       if (ctx.dragState.dragged) {
         ctx.arrivalEndMs = 0;
+        if (!ctx.activeInterior && ctx.activeDeskShowcase) {
+          ctx.activeDeskShowcase.yawOffset = Math.max(-1.45, Math.min(1.45, ctx.activeDeskShowcase.yawOffset - dx * 0.0075));
+          ctx.activeDeskShowcase.pitchOffset = Math.max(-0.22, Math.min(0.45, ctx.activeDeskShowcase.pitchOffset + dy * 0.0055));
+          ctx.renderer.domElement.style.cursor = "grabbing";
+          ctx.dragState.lastX = e.clientX; ctx.dragState.lastY = e.clientY;
+          return;
+        }
         if (ctx.state.cameraMode === "first-person") {
-          // Smooth unlimited 360° First-Person drag-look (mouse + touch!)
           ctx.fpCam.targetYaw -= dx * 0.0055;
-          ctx.fpCam.targetPitch = Math.max(
-            -0.55,
-            Math.min(0.72, ctx.fpCam.targetPitch - dy * 0.0045),
-          );
+          ctx.fpCam.targetPitch = Math.max(-0.55, Math.min(0.72, ctx.fpCam.targetPitch - dy * 0.0045));
         } else if (ctx.activeInterior) {
-          // Cutaway shop diorama arc so camera never clips behind opaque north/side shop walls!
-          ctx.orbit.targetYaw = Math.max(
-            -1.08,
-            Math.min(1.08, ctx.orbit.targetYaw - dx * 0.007),
-          );
-          ctx.orbit.targetPitch = Math.max(
-            0.32,
-            Math.min(1.18, ctx.orbit.targetPitch + dy * 0.0058),
-          );
+          ctx.orbit.targetYaw = Math.max(-1.08, Math.min(1.08, ctx.orbit.targetYaw - dx * 0.007));
+          ctx.orbit.targetPitch = Math.max(0.32, Math.min(1.18, ctx.orbit.targetPitch + dy * 0.0058));
         } else {
-          // Full unrestricted 360° Orbit & Follow rotation outdoors!
           ctx.orbit.targetYaw -= dx * 0.007;
-          ctx.orbit.targetPitch = Math.max(
-            0.18,
-            Math.min(1.32, ctx.orbit.targetPitch + dy * 0.0058),
-          );
+          ctx.orbit.targetPitch = Math.max(0.18, Math.min(1.32, ctx.orbit.targetPitch + dy * 0.0058));
         }
         ctx.renderer.domElement.style.cursor = "grabbing";
       }
@@ -209,6 +202,15 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
     ctx.dragState = null;
     ctx.renderer.domElement.style.cursor = "grab";
     if (!wasClick) return;
+
+    if (!ctx.activeInterior && ctx.activeDeskShowcase) {
+      const fx = ctx.desks3d.boopDesk(ctx.activeDeskShowcase.memberId);
+      if (fx) {
+        ctx.vfx.spawnDeskSparkle(fx.sparkX, fx.sparkY, fx.sparkZ, fx.sparkColor, fx.sparkCount);
+        playDeskCustomizeSfx("boop");
+      }
+      return;
+    }
 
     updatePointerNdc(e.clientX, e.clientY);
     ctx.raycaster.setFromCamera(ctx.pointerNdc, ctx.camera);
