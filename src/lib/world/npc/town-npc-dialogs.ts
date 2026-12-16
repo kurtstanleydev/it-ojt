@@ -26,7 +26,7 @@ export interface TownNpcSpec {
 export const TOWN_NPC_SPECS: readonly TownNpcSpec[] = [
   {
     id: "enforcer-marco",
-    name: "Officer Marco",
+    name: "Officer Johnny Sins",
     roleTitle: "LTO Traffic Enforcer",
     homeWx: 960,
     homeWy: 1244,
@@ -49,7 +49,7 @@ export const TOWN_NPC_SPECS: readonly TownNpcSpec[] = [
   },
   {
     id: "barker-bong",
-    name: "Kuya Bong",
+    name: "Kuya Burat",
     roleTitle: "Bayan Terminal Barker",
     homeWx: 1042,
     homeWy: 1554,
@@ -72,7 +72,7 @@ export const TOWN_NPC_SPECS: readonly TownNpcSpec[] = [
   },
   {
     id: "ate-lorna",
-    name: "Ate Lorna",
+    name: "Ate Ubang",
     roleTitle: "Wishing Plaza Regular",
     homeWx: 1460,
     homeWy: 1468,
@@ -95,7 +95,7 @@ export const TOWN_NPC_SPECS: readonly TownNpcSpec[] = [
   },
   {
     id: "kenji-coffee",
-    name: "Kenji",
+    name: "Bengkong",
     roleTitle: "Starsbak Coffee Regular",
     homeWx: 2770,
     homeWy: 1960,
@@ -118,7 +118,7 @@ export const TOWN_NPC_SPECS: readonly TownNpcSpec[] = [
   },
   {
     id: "tricia-jabili",
-    name: "Tricia",
+    name: "Ayessa",
     roleTitle: "Jabili Lunch Squad",
     homeWx: 420,
     homeWy: 1960,
@@ -141,7 +141,7 @@ export const TOWN_NPC_SPECS: readonly TownNpcSpec[] = [
   },
   {
     id: "coach-rico",
-    name: "Coach Rico",
+    name: "Coach Lebron",
     roleTitle: "Full-Court Streetball Scout",
     homeWx: 1900,
     homeWy: 1910,
@@ -164,7 +164,7 @@ export const TOWN_NPC_SPECS: readonly TownNpcSpec[] = [
   },
   {
     id: "mateo-campfire",
-    name: "Mateo",
+    name: "Quintana",
     roleTitle: "Campfire Guitarist",
     homeWx: 1490,
     homeWy: 2030,

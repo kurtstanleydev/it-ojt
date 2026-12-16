@@ -89,14 +89,14 @@ export function avatarStyleMeshKey(style: ResolvedWorldAvatarStyle): string {
 }
 
 export const AVATAR_SKIN_SWATCHES: ReadonlyArray<{ hex: string; name: string }> = [
-  { hex: "#FDE8D8", name: "Maputi" },
-  { hex: "#F5D0B5", name: "Tisoy / Tisay" },
-  { hex: "#E5B58F", name: "Mestisahin" },
-  { hex: "#DDA982", name: "Light Moreno" },
-  { hex: "#B87D52", name: "Kayumanggi" },
-  { hex: "#8D5524", name: "Moreno" },
-  { hex: "#5C3824", name: "Maitim" },
-  { hex: "#2D1B14", name: "Pinakamaitim" },
+  { hex: "#FDE8D8", name: "Aika" },
+  { hex: "#F5D0B5", name: "Lloyd" },
+  { hex: "#E5B58F", name: "JM" },
+  { hex: "#DDA982", name: "Aljon" },
+  { hex: "#B87D52", name: "Jonard" },
+  { hex: "#8D5524", name: "Kurt" },
+  { hex: "#5C3824", name: "Robin" },
+  { hex: "#2D1B14", name: "ROBINNN" },
 ];
 
 export const AVATAR_HAIR_SWATCHES: ReadonlyArray<{ hex: string; name: string }> = [
@@ -160,29 +160,29 @@ export const BODY_BUILD_OPTIONS: ReadonlyArray<{
   id: SavedWorldBodyBuild;
   label: string;
 }> = [
-  { id: "slim", label: "Mapayat" },
-  { id: "regular", label: "Sakto Lang" },
-  { id: "athletic", label: "Batak" },
-  { id: "buff", label: "Macho" },
-  { id: "chubby", label: "Mataba" },
+  { id: "slim", label: "Ian" },
+  { id: "regular", label: "Lloyd" },
+  { id: "athletic", label: "Aljon" },
+  { id: "buff", label: "Kurt" },
+  { id: "chubby", label: "Bin" },
 ];
 
 export const HEIGHT_OPTIONS: ReadonlyArray<{
   id: SavedWorldHeight;
   label: string;
 }> = [
-  { id: "short", label: "Maliit" },
-  { id: "regular", label: "Katamtaman" },
-  { id: "tall", label: "Matangkad" },
+  { id: "short", label: "JM" },
+  { id: "regular", label: "Robin" },
+  { id: "tall", label: "Kurt" },
 ];
 
 export const POSTURE_OPTIONS: ReadonlyArray<{
   id: SavedWorldPosture;
   label: string;
 }> = [
-  { id: "upright", label: "Tuwid" },
-  { id: "slouch", label: "Yuko" },
-  { id: "hunchback", label: "Kuba" },
+  { id: "upright", label: "Normal na oat" },
+  { id: "slouch", label: "JM" },
+  { id: "hunchback", label: "JM Premium Accurate" },
 ];
 
 export const CHIN_OPTIONS: ReadonlyArray<{
@@ -190,17 +190,17 @@ export const CHIN_OPTIONS: ReadonlyArray<{
   label: string;
 }> = [
   { id: "normal", label: "Normal" },
-  { id: "long", label: "Mahaba Baba" },
-  { id: "crooked-left", label: "Tabingi (Kaliwa)" },
-  { id: "crooked-right", label: "Tabingi (Kanan)" },
-  { id: "square", label: "Panga" },
+  { id: "long", label: "Lloyd" },
+  { id: "crooked-left", label: "JeEm" },
+  { id: "crooked-right", label: "JM fr" },
+  { id: "square", label: "Nino" },
 ];
 
 export const GENDER_OPTIONS: ReadonlyArray<{
   id: SavedWorldGender;
   label: string;
 }> = [
-  { id: "unisex", label: "Neutral" },
+  { id: "unisex", label: "Badap" },
   { id: "feminine", label: "Babae" },
   { id: "masculine", label: "Lalaki" },
 ];
@@ -210,7 +210,7 @@ export const EYE_STYLE_OPTIONS: ReadonlyArray<{
   label: string;
 }> = [
   { id: "classic", label: "Normal" },
-  { id: "sleepy", label: "Antok / Puyat" },
+  { id: "sleepy", label: "Nagrelapse" },
   { id: "sparkle", label: "Malaki / Cute" },
   { id: "sharp", label: "Seryoso" },
 ];
@@ -219,11 +219,11 @@ export const FACIAL_HAIR_OPTIONS: ReadonlyArray<{
   id: SavedWorldFacialHair;
   label: string;
 }> = [
-  { id: "none", label: "Wala" },
-  { id: "stubble", label: "Konting Balbas" },
-  { id: "mustache", label: "Bigote" },
-  { id: "goatee", label: "Goatee" },
-  { id: "full-beard", label: "Makapal" },
+  { id: "none", label: "Makinis" },
+  { id: "stubble", label: "Bul" },
+  { id: "mustache", label: "JM v1" },
+  { id: "goatee", label: "Bulb" },
+  { id: "full-beard", label: "Bulbol" },
 ];
 
 export const FACE_EXTRA_OPTIONS: ReadonlyArray<{
@@ -231,9 +231,9 @@ export const FACE_EXTRA_OPTIONS: ReadonlyArray<{
   label: string;
 }> = [
   { id: "none", label: "Wala" },
-  { id: "mask", label: "Face Mask" },
-  { id: "bandaid", label: "Band-Aid" },
-  { id: "blush-heavy", label: "Rosy Cheeks" },
+  { id: "mask", label: "Mysterious yan siya" },
+  { id: "bandaid", label: "Pasikat" },
+  { id: "blush-heavy", label: "Sinampal" },
 ];
 
 export const HAIR_STYLE_OPTIONS: ReadonlyArray<{
@@ -241,17 +241,17 @@ export const HAIR_STYLE_OPTIONS: ReadonlyArray<{
   label: string;
 }> = [
   { id: "classic", label: "Classic" },
-  { id: "curtains", label: "Hati sa Gitna" },
-  { id: "long", label: "Mahaba" },
-  { id: "ponytail", label: "Nakapusod" },
-  { id: "twin-buns", label: "Dalawang Pusod" },
-  { id: "braids", label: "Tirintas" },
-  { id: "bob", label: "Maikling Bob" },
-  { id: "mullet", label: "Mullet" },
-  { id: "afro", label: "Kulot / Afro" },
-  { id: "spiky", label: "Tutusok" },
-  { id: "buzz", label: "Semi-Kalbo" },
-  { id: "bald", label: "Kalbo" },
+  { id: "curtains", label: "Burat" },
+  { id: "long", label: "Long Hair" },
+  { id: "ponytail", label: "Ariana Grande" },
+  { id: "twin-buns", label: "Chunli" },
+  { id: "braids", label: "Ma Ni" },
+  { id: "bob", label: "Bao" },
+  { id: "mullet", label: "3rd yr Kurt" },
+  { id: "afro", label: "Robin kapag nagseryoso" },
+  { id: "spiky", label: "Baba sa ulo" },
+  { id: "buzz", label: "Robin" },
+  { id: "bald", label: "Bin" },
 ];
 
 export const OUTFIT_OPTIONS: ReadonlyArray<{
@@ -260,8 +260,8 @@ export const OUTFIT_OPTIONS: ReadonlyArray<{
 }> = [
   { id: "sweater", label: "Sweater" },
   { id: "hoodie", label: "Hoodie" },
-  { id: "polo", label: "OJT Polo" },
-  { id: "barong", label: "Barong" },
+  { id: "polo", label: "Polo" },
+  { id: "barong", label: "Paktay" },
   { id: "jacket", label: "Varsity Jacket" },
   { id: "dress", label: "Palda / Dress" },
   { id: "jersey", label: "Jersey" },
@@ -273,18 +273,18 @@ export const EYEWEAR_OPTIONS: ReadonlyArray<{
   label: string;
 }> = [
   { id: "none", label: "Wala" },
-  { id: "glasses", label: "Bilog" },
-  { id: "square", label: "Kwadrado" },
-  { id: "shades", label: "Shades" },
-  { id: "visor", label: "Cyber Visor" },
+  { id: "glasses", label: "Nerd" },
+  { id: "square", label: "Minerd" },
+  { id: "shades", label: "Pasikat" },
+  { id: "visor", label: "EVO" },
 ];
 
 export const MOBILITY_OPTIONS: ReadonlyArray<{
   id: SavedWorldMobility;
   label: string;
 }> = [
-  { id: "standing", label: "Naglalakad" },
-  { id: "wheelchair", label: "Naka-Wheelchair" },
+  { id: "standing", label: "Normal" },
+  { id: "wheelchair", label: "JM Comfort Pick" },
 ];
 
 export const BACK_ITEM_OPTIONS: ReadonlyArray<{
@@ -293,7 +293,7 @@ export const BACK_ITEM_OPTIONS: ReadonlyArray<{
 }> = [
   { id: "backpack", label: "OJT Backpack" },
   { id: "sling", label: "Sling Bag" },
-  { id: "wings", label: "Dev Wings" },
+  { id: "wings", label: "Chikin Wings" },
   { id: "none", label: "Wala" },
 ];
 
@@ -309,8 +309,8 @@ export const ACCESSORY_OPTIONS: ReadonlyArray<{
   { id: "beanie", label: "Beanie" },
   { id: "sprout", label: "Dahon" },
   { id: "ribbon", label: "Ribbon" },
-  { id: "bandana", label: "Bandana" },
-  { id: "cat-ears", label: "Cat Ears" },
+  { id: "bandana", label: "Jeo Ong" },
+  { id: "cat-ears", label: "Femboy" },
   { id: "crown", label: "486h Crown" },
   { id: "glasses", label: "Classic Specs" },
 ];
@@ -354,7 +354,7 @@ export const AVATAR_QUICK_PRESETS: ReadonlyArray<{
 }> = [
   {
     id: "kuba-dev",
-    label: "Kuba Dev",
+    label: "JM Dev",
     caption: "Puyat · Hoodie · Kuba",
     style: {
       posture: "hunchback",
@@ -372,7 +372,7 @@ export const AVATAR_QUICK_PRESETS: ReadonlyArray<{
   },
   {
     id: "babae-chic",
-    label: "Babae Chic",
+    label: "BB Chic",
     caption: "Mahaba · Palda · Ribbon",
     style: {
       genderStyle: "feminine",
@@ -395,7 +395,7 @@ export const AVATAR_QUICK_PRESETS: ReadonlyArray<{
   },
   {
     id: "gigachad",
-    label: "Mahaba Baba",
+    label: "JM Gigachad",
     caption: "Macho · Matangkad · Shades",
     style: {
       genderStyle: "masculine",
@@ -448,7 +448,7 @@ export const AVATAR_QUICK_PRESETS: ReadonlyArray<{
   },
   {
     id: "wheelchair-pro",
-    label: "Naka-Wheelchair",
+    label: "JM Comfort Pick",
     caption: "Wheelchair · Varsity · Cap",
     style: {
       mobility: "wheelchair",
