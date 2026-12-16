@@ -63,6 +63,7 @@ import {
   triggerRacquetSpirit,
 } from "@/lib/world/games/racquet-sim";
 import { createDistrictMaterials } from "@/lib/world/outdoors/district-shared";
+import { buildFullScaleKartGpArena } from "@/lib/world/outdoors/karting-gp-arena";
 import {
   buildKartingCircuit,
   buildSculptedGoKartMesh,
@@ -80,7 +81,15 @@ import {
 import { buildShowcaseProp } from "@/lib/world/three-showcase-props";
 import { createHitProxyKit } from "@/lib/world/three-utils";
 import {
+  GP_CURB_OUTER_M,
+  GP_GRAVEL_TRAPS,
+  GP_SPLINE_POINTS,
+  GP_WALL_HALF_WIDTH_M,
+  isInsideGpGravelTrap,
+} from "@/lib/world/vehicles/kart-gp-layout";
+import {
   createKartRaceState,
+  snapshotKartRaceFrame,
   stepKartRace,
 } from "@/lib/world/vehicles/kart-physics";
 import {
@@ -588,21 +597,32 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
     pitGrid.resolveCircleMoveInto(pitCheck, KARTING_PIT_POS.x, KARTING_PIT_POS.y, 0, 0, 15, { minX: -2600, maxX: 5800, minY: -1500, maxY: 4300 }, 2);
     expect(Math.hypot(pitCheck.x - KARTING_PIT_POS.x, pitCheck.y - KARTING_PIT_POS.y)).toBeLessThan(1);
 
-    const kart = createKartRaceState();
+    const kart = createKartRaceState({ mode: "gp", difficulty: "pro" });
     expect(kart.status).toBe("countdown");
+    expect(kart.rivals.length).toBe(3);
+    expect(kart.position).toBe(4);
     for (let i = 0; i < 190; i += 1) stepKartRace(kart, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, i * 20);
     expect(kart.status).toBe("racing");
-    expect(kart.speedKph).toBeGreaterThan(45);
+    expect(kart.speedKph).toBeGreaterThan(50);
     expect(kart.offTrack).toBe(false);
-    // Initiate hop-drift & charge up to Stage 3 Ultra Turbo, then release!
-    stepKartRace(kart, { throttle: 1, brake: 0, drift: 1, steer: 0.9 }, 0.02, 3900);
+    // Drive up the Pit Straight into sweeping left Turn 1, then hop-drift to Stage 3 Ultra Turbo & release!
+    for (let i = 0; i < 65; i += 1) stepKartRace(kart, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, 3820 + i * 20);
+    stepKartRace(kart, { throttle: 1, brake: 0, drift: 1, steer: 0.65 }, 0.02, 5140);
     expect(kart.isDrifting).toBe(true);
     expect(kart.hopY).toBeGreaterThan(0);
-    for (let i = 0; i < 80; i += 1) stepKartRace(kart, { throttle: 1, brake: 0, drift: 1, steer: 0.9 }, 0.02, 4000 + i * 20);
+    for (let i = 0; i < 85; i += 1) stepKartRace(kart, { throttle: 1, brake: 0, drift: 1, steer: 0.25 }, 0.02, 5160 + i * 20);
     expect(kart.turboStage).toBe(3);
-    stepKartRace(kart, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, 5700);
+    stepKartRace(kart, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, 6900);
     expect(kart.boostTimer).toBeGreaterThan(1.5);
-    expect(kart.boostPeakKph).toBeGreaterThanOrEqual(120);
+    expect(kart.boostPeakKph).toBeGreaterThanOrEqual(130);
+
+    // Time Trial spawns solo in P1 with zero AI rivals, and gravel traps register accurately
+    const tt = createKartRaceState({ mode: "time-trial" });
+    expect(tt.rivals.length).toBe(0);
+    expect(tt.position).toBe(1);
+    const trap = GP_GRAVEL_TRAPS[0]!;
+    expect(isInsideGpGravelTrap(trap.x, trap.z)).toBe(true);
+    expect(isInsideGpGravelTrap(58, 10)).toBe(false);
   });
 
   it("keeps Pandesal vendor, Sports Courts, Karting Circuit, and new food showcase props within draw-call budgets", () => {
@@ -627,6 +647,17 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
     const karting = buildKartingCircuit(three, parent, mats, proxyKit, 4);
     expect(sports.interactables.length).toBeGreaterThanOrEqual(2);
     expect(karting.interactables.length).toBeGreaterThanOrEqual(1);
+
+    // Full-scale dedicated Karting GP arena batches cleanly & scales down cleanly on Potato
+    const gpArena = buildFullScaleKartGpArena(three, "high", 4);
+    gpArena.syncFrame(snapshotKartRaceFrame(createKartRaceState({ mode: "gp", difficulty: "pro" })));
+    let gpHighDraws = 0;
+    gpArena.root.traverse((o) => { if (o.visible && (o as three.Mesh).isMesh) gpHighDraws += 1; });
+    expect(gpHighDraws).toBeLessThanOrEqual(75);
+    gpArena.setQuality("potato");
+    gpArena.syncFrame(snapshotKartRaceFrame(createKartRaceState({ mode: "time-trial" })));
+    gpArena.applySky(getSkyPalette("night"));
+    gpArena.dispose();
 
     // Matcha Damo meme cup, Ilocos Empanada, and Malunggay Pandesal props build cleanly
     const matcha = buildShowcaseProp(three, "matcha-frappe");
@@ -697,6 +728,32 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
         const edx = (ring[nxt]!.x + rx[nxt]! * maxOffset * s) - (ring[i]!.x + rx[i]! * maxOffset * s);
         const edz = (ring[nxt]!.z + rz[nxt]! * maxOffset * s) - (ring[i]!.z + rz[i]! * maxOffset * s);
         expect(edx * cdx + edz * cdz).toBeGreaterThan(0);
+      }
+    }
+
+    // 1b. Strict geometric non-self-intersection check across ALL 128 full-scale GP spline segments (curbs + walls)
+    const gpCount = GP_SPLINE_POINTS.length;
+    expect(gpCount).toBe(128);
+    const gRx: number[] = [];
+    const gRz: number[] = [];
+    for (let i = 0; i < gpCount; i += 1) {
+      const [prev, nxt] = [GP_SPLINE_POINTS[(i - 1 + gpCount) % gpCount]!, GP_SPLINE_POINTS[(i + 1) % gpCount]!];
+      const dx = nxt.x - prev.x;
+      const dz = nxt.z - prev.z;
+      const len = Math.hypot(dx, dz) || 1;
+      gRx.push(-dz / len);
+      gRz.push(dx / len);
+    }
+    for (let i = 0; i < gpCount; i += 1) {
+      const nxt = (i + 1) % gpCount;
+      const cdx = GP_SPLINE_POINTS[nxt]!.x - GP_SPLINE_POINTS[i]!.x;
+      const cdz = GP_SPLINE_POINTS[nxt]!.z - GP_SPLINE_POINTS[i]!.z;
+      for (const off of [GP_CURB_OUTER_M, GP_WALL_HALF_WIDTH_M] as const) {
+        for (const s of [-1, 1] as const) {
+          const edx = (GP_SPLINE_POINTS[nxt]!.x + gRx[nxt]! * off * s) - (GP_SPLINE_POINTS[i]!.x + gRx[i]! * off * s);
+          const edz = (GP_SPLINE_POINTS[nxt]!.z + gRz[nxt]! * off * s) - (GP_SPLINE_POINTS[i]!.z + gRz[i]! * off * s);
+          expect(edx * cdx + edz * cdz).toBeGreaterThan(0);
+        }
       }
     }
 

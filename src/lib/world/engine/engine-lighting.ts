@@ -100,6 +100,12 @@ export function applyRenderQuality(
   outdoors.setQuality(quality);
   vfx.setQuality(quality);
   ctx.activeInterior?.setQuality(quality);
+  ctx.activeKartArena?.setQuality(quality);
+  if (ctx.activeKartArena) {
+    sceneFog.far = Math.max(sceneFog.far, 310);
+    ctx.camera.far = Math.max(ctx.camera.far, 360);
+    ctx.camera.updateProjectionMatrix();
+  }
 }
 
 export function applyInteriorLighting(
@@ -292,6 +298,10 @@ function applyResolvedSkyPalette(
     mat.opacity = poolOpacity;
   }
   outdoors.applySky(sky);
+  ctx.activeKartArena?.applySky(sky);
+  if (ctx.activeKartArena) {
+    sceneFog.far = Math.max(sceneFog.far, 310);
+  }
   if (rebuildEnvAndShadows) {
     // Re-bake static shadow map once when sun angle settles
     renderer.shadowMap.needsUpdate = true;

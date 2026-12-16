@@ -53,7 +53,8 @@ import type {
   MotoTurnSignal,
 } from "@/lib/world/vehicles/motorcycle-physics";
 import type { VehicleHumpSuspensionState } from "@/lib/world/vehicles/speed-hump-physics";
-import type { KartRaceLiveFrame, KartRaceState } from "@/lib/world/vehicles/kart-physics";
+import type { BuiltKartGpArena } from "@/lib/world/outdoors/karting-gp-arena";
+import type { KartRaceConfig, KartRaceLiveFrame, KartRaceState } from "@/lib/world/vehicles/kart-physics";
 import type {
   GymMinigameId,
   GymWorkoutLiveState,
@@ -111,8 +112,8 @@ export interface World3DHandle {
   launchKurokoShot: (shot: BasketballShotLaunch) => void;
   finishBasketballMatch: () => void;
   setRacquetFrame: (frame: RacquetLiveFrame | null) => void;
-  startKartRace: () => void;
-  restartKartRace: () => void;
+  startKartRace: (config?: KartRaceConfig) => void;
+  restartKartRace: (config?: KartRaceConfig) => void;
   stopKartRace: () => void;
   setKartControl: (patch: { throttle?: number; brake?: number; drift?: number; steer?: number }) => void;
   mountMotorcycle: (bikeId: string) => void;
@@ -360,6 +361,8 @@ export interface EngineContext {
   motoMontage: MotoMontageRuntimeState | null;
   readonly montageCamScratch: MotoMontageCameraOut;
   activeRacquetFrame: RacquetLiveFrame | null;
+  activeKartArena: BuiltKartGpArena | null;
+  activeKartConfig: KartRaceConfig;
   activeKartRace: KartRaceState | null;
   activeKartFrame: KartRaceLiveFrame | null;
   lastKartHudMs: number;

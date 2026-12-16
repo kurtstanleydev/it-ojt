@@ -9,17 +9,17 @@ import {
 import { cn } from "@/lib/utils";
 
 const SCALE_PRESETS = [
-  { val: 0.85, label: "85%" },
-  { val: 1, label: "100%" },
-  { val: 1.15, label: "115%" },
-  { val: 1.25, label: "125%" },
+  { val: 0.85, label: "Small" },
+  { val: 1, label: "Default" },
+  { val: 1.15, label: "Large" },
+  { val: 1.25, label: "XL" },
 ] as const;
 
 const OPACITY_PRESETS = [
-  { val: 0.55, label: "55%" },
-  { val: 0.75, label: "75%" },
-  { val: 0.92, label: "92%" },
-  { val: 1, label: "100%" },
+  { val: 0.55, label: "Subtle" },
+  { val: 0.75, label: "Medium" },
+  { val: 0.92, label: "High" },
+  { val: 1, label: "Solid" },
 ] as const;
 
 interface WorldMenuControlsSectionProps {
@@ -44,7 +44,10 @@ export function WorldMenuControlsSection({
   }
 
   return (
-    <div className="max-w-xl divide-y divide-border/70">
+    <div className="max-w-2xl divide-y divide-border/70">
+      <p className="hidden pb-3 text-xs text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:block">
+        Applies to on-screen touch controls on mobile phones and tablets.
+      </p>
       {/* Row 1: Analog Stick Behavior */}
       <div className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-1">
         <div className="min-w-0">
@@ -156,7 +159,7 @@ export function WorldMenuControlsSection({
         <div
           role="group"
           aria-label="Touch button size"
-          className="grid w-full grid-cols-4 gap-0.5 rounded-lg bg-subtle/85 p-1 sm:w-[228px]"
+          className="grid w-full grid-cols-4 gap-0.5 rounded-lg bg-subtle/85 p-1 sm:w-[264px]"
         >
           {SCALE_PRESETS.map((p) => {
             const active = Math.abs(controlSettings.buttonScale - p.val) < 0.03;
@@ -167,7 +170,7 @@ export function WorldMenuControlsSection({
                 aria-pressed={active}
                 onClick={() => patch({ buttonScale: p.val })}
                 className={cn(
-                  "h-9 rounded-md font-mono text-[10.5px] tabular-nums transition-[transform,color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] sm:h-7",
+                  "h-9 rounded-md text-xs transition-[transform,color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] sm:h-7",
                   active
                     ? "seg-active font-semibold text-foreground"
                     : "font-medium text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
@@ -186,7 +189,7 @@ export function WorldMenuControlsSection({
         <div
           role="group"
           aria-label="Touch HUD opacity"
-          className="grid w-full grid-cols-4 gap-0.5 rounded-lg bg-subtle/85 p-1 sm:w-[228px]"
+          className="grid w-full grid-cols-4 gap-0.5 rounded-lg bg-subtle/85 p-1 sm:w-[264px]"
         >
           {OPACITY_PRESETS.map((p) => {
             const active = Math.abs(controlSettings.controlOpacity - p.val) < 0.05;
@@ -197,7 +200,7 @@ export function WorldMenuControlsSection({
                 aria-pressed={active}
                 onClick={() => patch({ controlOpacity: p.val })}
                 className={cn(
-                  "h-9 rounded-md font-mono text-[10.5px] tabular-nums transition-[transform,color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] sm:h-7",
+                  "h-9 rounded-md text-xs transition-[transform,color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] sm:h-7",
                   active
                     ? "seg-active font-semibold text-foreground"
                     : "font-medium text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",

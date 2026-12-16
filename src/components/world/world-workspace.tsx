@@ -10,10 +10,7 @@ import { useWorldExtras } from "@/components/world/use-world-extras";
 import { useWorldRealtime, type WorldShiftBroadcast } from "@/components/world/use-world-realtime";
 import { useWorldOnboarding, useWorldViewport } from "@/components/world/use-world-viewport";
 import {
-  applyShiftUpdateToMembers,
-  createFallbackWorldMember,
-  deriveWorldStats,
-  useWorldSessionEffects,
+  applyShiftUpdateToMembers, createFallbackWorldMember, deriveWorldStats, useWorldSessionEffects,
 } from "@/components/world/use-world-session";
 import { WorldFloatingBottomHud, WorldFloatingTopHud } from "@/components/world/world-hud";
 import { countUnreadChatEntries } from "@/components/world/world-live-chatbox";
@@ -23,10 +20,7 @@ import type { WorldMenuTab } from "@/components/world/world-roster-drawer";
 import { WorldShopInteriorHud } from "@/components/world/world-shop-interior-hud";
 import { WorldStoreOverlay } from "@/components/world/world-store-overlay";
 import type { FullCourtLiveFrame } from "@/lib/world/basketball/fullcourt-types";
-import type {
-  BasketballLivePose,
-  BasketballShotLaunch,
-} from "@/lib/world/basketball/kuroko-types";
+import type { BasketballLivePose, BasketballShotLaunch } from "@/lib/world/basketball/kuroko-types";
 import { snapshotBoxingPose, type BoxingLivePose, type BoxingSimState } from "@/lib/world/games/boxing-sim";
 import type { RacquetSport } from "@/lib/world/games/racquet-sim";
 import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
@@ -258,7 +252,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const unreadMobileChat = mobileChatOpen ? 0 : countUnreadChatEntries(activity, mobileChatSeenId, currentUser.firstName);
   const isMontageActive = Boolean(motoMontage?.active);
   const isKartRacing = activeKartFrame !== null;
-  const anyOverlayOpen = onboarding.open || drawerOpen || controlsEditorOpen || activePanel !== null || activeGymMinigame !== null || activeBoxing || activeBasketball || activeRacquet !== null || extras.kartPaused || isStoreBusy;
+  const anyOverlayOpen = onboarding.open || drawerOpen || controlsEditorOpen || activePanel !== null || activeGymMinigame !== null || activeBoxing || activeBasketball || activeRacquet !== null || extras.kartPaused || extras.kartSetupOpen || isStoreBusy;
   const isBackgroundOccluded = drawerOpen || onboarding.open || activePanel?.kind === "playroom-uno" || activePanel?.kind === "playroom-ttt";
   const selfActivity: WorldAvatarActivity | null = activeBoxing ? "boxing" : activeGymMinigame ? "workout" : activeBasketball ? "basketball" : activeRacquet ?? (isKartRacing ? "karting" : activePanel?.kind === "playroom-uno" ? "uno" : activePanel?.kind === "playroom-ttt" ? "ttt" : storeExp.activeModal ? "kiosk" : null);
   const shopMateNames = useMemo(() => {
@@ -346,7 +340,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
 
       <WorldStoreOverlay store={storeExp} firstName={currentUser.firstName} graphicsQuality={session.renderSettings.quality} onWalkToStation={handleWalkInterior} onStandUp={handleToggleSit} />
 
-      {!activeBasketball && !activeBoxing && !activeRacquet && !isKartRacing && !isMontageActive ? (
+      {!activeBasketball && !activeBoxing && !activeRacquet && !isKartRacing && !extras.kartSetupOpen && !isMontageActive ? (
         <WorldFloatingTopHud
           onlineCount={realtime.onlineCount} fpsReadout={session.renderSettings.showFps ? fpsReadout : null}
           skyMood={skyMood} cameraMode={cameraMode} soundscape={soundscape}
@@ -375,6 +369,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onOpenFullMap={handleOpenMapTab}
         activeGymMinigame={activeGymMinigame} activeBoxing={activeBoxing} activeBasketball={activeBasketball}
         activeRacquet={activeRacquet} activeKartFrame={activeKartFrame} kartPaused={extras.kartPaused}
+        kartSetupOpen={extras.kartSetupOpen} kartConfig={extras.kartConfig}
         members={members} onlineUserIds={realtime.onlineUserIds}
         currentUserId={currentUser.id} currentUserName={currentUser.firstName}
         sendWorldEvent={realtime.sendWorldEvent} subscribeWorldEvent={realtime.subscribeWorldEvent}
@@ -415,8 +410,9 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onBasketballComplete={actions.handleBasketballComplete}
         onExitBasketball={handleExitBasketball} onRacquetFrame={extras.handleRacquetFrame}
         onRacquetComplete={extras.handleRacquetComplete} onExitRacquet={extras.handleExitRacquet}
-        onSetKartPaused={extras.setKartPaused} onKartRestart={extras.handleRestartKarting}
-        onKartExit={extras.handleExitKarting} onKartControl={extras.handleKartControl}
+        onSetKartPaused={extras.setKartPaused} onKartLaunch={extras.handleLaunchKartRace}
+        onKartCloseSetup={() => extras.setKartSetupOpen(false)} onKartChangeMode={extras.handleChangeKartMode}
+        onKartRestart={extras.handleRestartKarting} onKartExit={extras.handleExitKarting} onKartControl={extras.handleKartControl}
         onSendChat={actions.handleSendChat} onWalkToMember={extras.handleWalkToMember} onCloseDrawer={closeDrawer}
       />
 

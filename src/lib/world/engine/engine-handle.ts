@@ -296,8 +296,8 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
       ctx.activeRacquetFrame = frame;
       ctx.outdoors.syncRacquetFrame(frame);
     },
-    startKartRace() { if (ctx.activeInterior) exitShop(ctx); startKartRace(ctx); },
-    restartKartRace() { restartKartRace(ctx); },
+    startKartRace(config) { if (ctx.activeInterior) exitShop(ctx); startKartRace(ctx, config); },
+    restartKartRace(config) { restartKartRace(ctx, config); },
     stopKartRace() { stopKartRace(ctx); },
     setKartControl(patch) {
       if (patch.throttle !== undefined) ctx.kartTouch.throttle = patch.throttle;

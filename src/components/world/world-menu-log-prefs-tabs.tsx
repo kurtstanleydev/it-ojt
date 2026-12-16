@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import { WorldMenuControlsSection } from "@/components/world/world-menu-controls-section";
-import { WorldMenuGraphicsSection } from "@/components/world/world-menu-graphics-section";
+import {
+  SettingSwitch,
+  WorldMenuGraphicsSection,
+} from "@/components/world/world-menu-graphics-section";
 import { WorldMenuShortcutsSection } from "@/components/world/world-menu-shortcuts-section";
 import {
   DEFAULT_WORLD_CONTROL_SETTINGS,
@@ -92,25 +95,7 @@ function ToggleRow({
   return (
     <div className="flex items-center justify-between gap-4 py-3.5">
       <span className="text-[13px] font-medium text-foreground">{label}</span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label={label}
-        onClick={onClick}
-        className={cn(
-          "inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          checked ? "bg-primary" : "bg-subtle ring-1 ring-inset ring-border",
-        )}
-      >
-        <span
-          aria-hidden="true"
-          className={cn(
-            "h-4 w-4 rounded-full bg-white shadow-xs transition-transform duration-150 ease-[var(--ease-out)]",
-            checked ? "translate-x-4" : "translate-x-0",
-          )}
-        />
-      </button>
+      <SettingSwitch checked={checked} onClick={onClick} ariaLabel={label} />
     </div>
   );
 }
@@ -144,7 +129,7 @@ export function WorldMenuPrefsTab({
   const [subTab, setSubTab] = useState<WorldSettingsSubTab>(initialSubTab);
 
   return (
-    <div className="space-y-5">
+    <div className="max-w-2xl space-y-5">
       {/* Quiet Swiss Underline Category Strip */}
       <div
         role="tablist"
@@ -200,7 +185,7 @@ export function WorldMenuPrefsTab({
 
       {/* 2. World & Audio */}
       {subTab === "display" ? (
-        <div className="max-w-xl divide-y divide-border/70">
+        <div className="max-w-2xl divide-y divide-border/70">
           <div className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-1">
             <span className="text-[13px] font-medium text-foreground">
               Camera view
@@ -208,7 +193,7 @@ export function WorldMenuPrefsTab({
             <div
               role="group"
               aria-label="Camera perspective"
-              className="grid w-full grid-cols-4 gap-1 rounded-lg bg-subtle/85 p-1 sm:w-[240px]"
+              className="grid w-full grid-cols-4 gap-1 rounded-lg bg-subtle/85 p-1 sm:w-[248px]"
             >
               {CAMERA_OPTIONS.map(({ id, label }) => {
                 const active = cameraMode === id;
@@ -239,7 +224,7 @@ export function WorldMenuPrefsTab({
             <div
               role="group"
               aria-label="Sky and time of day"
-              className="grid w-full grid-cols-5 gap-1 rounded-lg bg-subtle/85 p-1 sm:max-w-[300px]"
+              className="grid w-full grid-cols-5 gap-1 rounded-lg bg-subtle/85 p-1 sm:w-[312px]"
             >
               {SKY_OPTIONS.map(({ id, label }) => {
                 const active = skyMood === id;
@@ -270,7 +255,7 @@ export function WorldMenuPrefsTab({
             <div
               role="group"
               aria-label="Ambient soundscape"
-              className="grid w-full grid-cols-4 gap-1 rounded-lg bg-subtle/85 p-1 sm:w-[240px]"
+              className="grid w-full grid-cols-4 gap-1 rounded-lg bg-subtle/85 p-1 sm:w-[248px]"
             >
               {SOUND_OPTIONS.map(({ id, label }) => {
                 const active = soundscape === id;

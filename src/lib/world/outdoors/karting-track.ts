@@ -254,7 +254,8 @@ export function buildKartingCircuit(
   for (const pad of KARTING_BOOST_PADS) {
     const padMesh = new three.Mesh(new three.PlaneGeometry(2.3, 4.2), boostPadMat);
     padMesh.rotation.order = "YXZ";
-    padMesh.rotation.y = pad.yaw;
+    // PlaneGeometry +Y maps to -Z after rotation.x = -PI/2; +PI aligns chevron tips strictly forward!
+    padMesh.rotation.y = pad.yaw + Math.PI;
     padMesh.rotation.x = -Math.PI / 2;
     padMesh.position.set(pad.x, 0.044, pad.z);
     staticGroup.add(padMesh);

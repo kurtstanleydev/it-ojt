@@ -19,7 +19,7 @@ interface WorldMenuGraphicsSectionProps {
   onRevertRenderSettings?: () => void;
 }
 
-function SettingSwitch({
+export function SettingSwitch({
   checked,
   onClick,
   ariaLabel,
@@ -82,17 +82,19 @@ export function WorldMenuGraphicsSection({
   }
 
   return (
-    <div className="max-w-xl divide-y divide-border/70">
+    <div className="max-w-2xl divide-y divide-border/70">
       {/* Row 1: Auto-Detect Hardware */}
       <div className="flex items-center justify-between gap-4 py-3.5 first:pt-1">
         <div className="min-w-0">
           <p className="text-[13px] font-medium text-foreground">
             Auto-detect graphics
           </p>
-          {detectedGraphics ? (
-            <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
-              {detectedGraphics.gpuLabel}
-              {recommendedTier ? ` · Recommended: ${recommendedTier.label}` : ""}
+          {recommendedTier ? (
+            <p
+              title={detectedGraphics?.gpuLabel}
+              className="mt-0.5 truncate text-xs text-muted-foreground"
+            >
+              Recommended for this device: {recommendedTier.label}
             </p>
           ) : null}
         </div>
@@ -105,12 +107,7 @@ export function WorldMenuGraphicsSection({
 
       {/* Row 2: Visual Quality Preset */}
       <div className="space-y-2.5 py-3.5">
-        <div className="flex items-baseline justify-between gap-2">
-          <p className="text-[13px] font-medium text-foreground">Quality</p>
-          <span className="font-mono text-[11px] text-muted-foreground">
-            {activeTier.shortTag}
-          </span>
-        </div>
+        <p className="text-[13px] font-medium text-foreground">Quality</p>
 
         <div
           role="group"

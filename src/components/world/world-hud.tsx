@@ -33,7 +33,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { memo, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import type {
   WorldCameraMode,
   WorldEmoteId,
@@ -134,6 +134,15 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
   onToggleDrawer,
 }: WorldFloatingTopHudProps) {
   const [viewOpen, setViewOpen] = useState(false);
+
+  useEffect(() => {
+    if (!viewOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setViewOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [viewOpen]);
   const SkyIcon =
     skyMood === "dawn"
       ? Sunrise
@@ -148,7 +157,7 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
   return (
     <div
       className={cn(
-        "pointer-events-none absolute right-2.5 left-2.5 z-20 flex items-center justify-between gap-2",
+        "pointer-events-none absolute right-2.5 left-2.5 z-30 flex items-center justify-between gap-2",
         isCompactLandscape
           ? "top-1.5 right-[max(0.5rem,env(safe-area-inset-right))] left-[max(0.5rem,env(safe-area-inset-left))]"
           : "top-2.5",
@@ -291,9 +300,9 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
             <div
               aria-hidden="true"
               onClick={() => setViewOpen(false)}
-              className="fixed inset-0 z-20"
+              className="fixed inset-0 z-30"
             />
-            <div className="absolute top-9 right-0 z-30 w-44 rounded-xl border border-border/85 bg-surface/96 p-1.5 shadow-[var(--shadow-popover)]">
+            <div className="absolute top-9 right-0 z-40 w-48 rounded-xl border border-border bg-surface p-1.5 shadow-[var(--shadow-popover)]">
               <button
                 type="button"
                 onClick={onCycleSkyMood}

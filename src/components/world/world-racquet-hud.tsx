@@ -72,7 +72,7 @@ export function WorldRacquetHud({
   const padVecRef = useRef({ x: 0, z: 0 });
 
   const isBadminton = sport === "badminton";
-  const title = isBadminton ? "Racket Rivals · Badminton" : "Pickleball Rivals";
+  const title = isBadminton ? "Badminton" : "Pickleball";
 
   const setPaused = useCallback((open: boolean) => { menuOpenRef.current = open; setMenuOpen(open); }, []);
   const showFlash = useCallback((msg: string) => {
@@ -357,7 +357,7 @@ export function WorldRacquetHud({
       ) : null}
 
       {menuOpen ? (
-        <MinigameMatchMenu title={title.toUpperCase()} subtitle={`First to ${hud.targetScore} · ${activeMode.toUpperCase()}`} uiFx={uiFx} onResume={() => setPaused(false)} onChangeMode={() => { setPaused(false); inSetupRef.current = true; setInSetup(true); }} onExit={onExit} exitLabel="Leave Court" />
+        <MinigameMatchMenu title={title} subtitle={`First to ${hud.targetScore} · ${activeMode === "bot" ? "vs Bot" : activeMode === "pvp" ? "1v1" : "Practice"}`} uiFx={uiFx} onResume={() => setPaused(false)} onChangeMode={() => { setPaused(false); inSetupRef.current = true; setInSetup(true); }} onExit={onExit} exitLabel="Leave Court" />
       ) : null}
 
       {hud.status !== "playing" ? (

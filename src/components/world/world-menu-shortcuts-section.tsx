@@ -54,7 +54,7 @@ function ShortcutGroup({
 
 export function WorldMenuShortcutsSection() {
   return (
-    <div className="grid max-w-3xl grid-cols-1 gap-8 pt-1 md:grid-cols-2">
+    <div className="grid max-w-2xl grid-cols-1 gap-8 pt-1 md:grid-cols-2">
       <ShortcutGroup title="On Foot & Hub" items={FOOT_SHORTCUTS} />
       <ShortcutGroup title="Motorcycle & Kart" items={VEHICLE_SHORTCUTS} />
     </div>

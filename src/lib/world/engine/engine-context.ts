@@ -248,6 +248,8 @@ export function createInitialEngineContext(
     motoMontage: null,
     montageCamScratch: createMotoMontageCameraOut(),
     activeRacquetFrame: null,
+    activeKartArena: null,
+    activeKartConfig: {},
     activeKartRace: null,
     activeKartFrame: null,
     lastKartHudMs: 0,

@@ -1,8 +1,13 @@
 "use client";
 
-import { Bot, Infinity as InfinityIcon, Menu, Play, RotateCcw, Trophy, Users, X } from "lucide-react";
+import { Menu, Play, RotateCcw, Trophy, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import {
+  GameOpenInviteBanner,
+  GameSegmentedControl,
+  GameSettingRow,
+} from "@/components/world/world-game-launcher";
 import { MinigameMatchMenu } from "@/components/world/world-minigame-pause";
 import { MinigameTutorialButton, useMinigamePractice, WorldPracticeOverlays } from "@/components/world/world-minigame-tutorial";
 import { TttWinBanner, TttWinLineOverlay } from "@/components/world/world-win-celebration";
@@ -226,16 +231,16 @@ export function WorldTttModal({
         )}
         onClick={(e) => e.stopPropagation()}
       >
-        <header className="flex shrink-0 items-center justify-between border-b border-border bg-canvas px-4 py-3 [@media(max-height:520px)]:px-3 [@media(max-height:520px)]:py-2">
+        <header className="flex shrink-0 items-center justify-between border-b border-border px-5 py-3.5 [@media(max-height:520px)]:px-4 [@media(max-height:520px)]:py-2.5">
           <div>
-            <h2 className="text-sm font-bold">Playroom Tic-Tac-Toe</h2>
-            <p className="font-mono text-[10.5px] text-muted-foreground">
-              {phase === "setup"
-                ? "Choose opponent & board rules"
-                : game.mode === "infinity"
-                  ? "Infinity 3-Piece (No Draws)"
-                  : "Classic 3×3"}
-            </p>
+            <h2 className="text-[15px] font-semibold tracking-[-0.02em] text-foreground">
+              Tic-Tac-Toe
+            </h2>
+            {phase === "playing" ? (
+              <p className="text-xs text-muted-foreground">
+                {game.mode === "infinity" ? "3-Piece Infinity" : "Classic 3×3"}
+              </p>
+            ) : null}
           </div>
           <div className="flex items-center gap-1.5">
             {phase === "setup" ? (
@@ -290,100 +295,64 @@ export function WorldTttModal({
         />
 
         {phase === "setup" ? (
-          <div className="space-y-3.5 overflow-y-auto p-4 [@media(max-height:520px)]:space-y-2.5 [@media(max-height:520px)]:p-3">
+          <>
             {openPvpHost ? (
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2">
-                <div className="min-w-0">
-                  <p className="font-mono text-[10px] font-bold text-emerald-600 uppercase dark:text-emerald-400">
-                    Open Table
-                  </p>
-                  <p className="truncate text-xs font-semibold">
-                    {openPvpHost.playerXName} · {openPvpHost.mode === "infinity" ? "3-Piece" : "Classic"}
-                  </p>
-                </div>
-                <Button type="button" size="sm" onClick={handleJoinRemoteFromSetup} className="h-8 shrink-0">
-                  Join as O
-                </Button>
-              </div>
+              <GameOpenInviteBanner
+                text={`${openPvpHost.playerXName} opened a ${openPvpHost.mode === "infinity" ? "3-Piece" : "Classic"} table`}
+                actionLabel="Join as O"
+                onJoin={handleJoinRemoteFromSetup}
+              />
             ) : null}
 
-            <div className="space-y-3.5 [@media(max-height:520px)]:grid [@media(max-height:520px)]:grid-cols-2 [@media(max-height:520px)]:gap-2.5 [@media(max-height:520px)]:space-y-0">
-            <div>
-              <p className="mb-1.5 font-mono text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
-                Opponent
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSetupVsBot(true)}
-                  className={cn(
-                    "flex flex-col items-start rounded-xl border p-3 text-left transition-colors [@media(max-height:520px)]:p-2",
-                    setupVsBot ? "border-primary bg-accent-soft text-foreground" : "border-border bg-canvas text-muted-foreground hover:bg-subtle",
-                  )}
-                >
-                  <Bot className="h-4 w-4 text-primary" aria-hidden="true" />
-                  <span className="mt-1.5 text-xs font-bold text-foreground">Solo vs Bot</span>
-                  <span className="font-mono text-[10px]">Instant AI match</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSetupVsBot(false)}
-                  className={cn(
-                    "flex flex-col items-start rounded-xl border p-3 text-left transition-colors [@media(max-height:520px)]:p-2",
-                    !setupVsBot ? "border-primary bg-accent-soft text-foreground" : "border-border bg-canvas text-muted-foreground hover:bg-subtle",
-                  )}
-                >
-                  <Users className="h-4 w-4 text-primary" aria-hidden="true" />
-                  <span className="mt-1.5 text-xs font-bold text-foreground">Online 1v1 PvP</span>
-                  <span className="font-mono text-[10px]">Challenge a teammate</span>
-                </button>
-              </div>
+            <div className="divide-y divide-border/70 overflow-y-auto px-5 py-1 [@media(max-height:520px)]:px-4">
+              <GameSettingRow label="Opponent">
+                <GameSegmentedControl
+                  ariaLabel="Tic-Tac-Toe opponent"
+                  value={setupVsBot ? "bot" : "pvp"}
+                  onChange={(v) => setSetupVsBot(v === "bot")}
+                  className="sm:w-[196px]"
+                  options={[
+                    { id: "bot", label: "vs Bot" },
+                    { id: "pvp", label: "1v1 Online" },
+                  ]}
+                />
+              </GameSettingRow>
+
+              <GameSettingRow
+                label="Rules"
+                hint={
+                  setupMode === "infinity"
+                    ? "Each player keeps 3 marks; the oldest disappears."
+                    : "Standard 3 in a row."
+                }
+              >
+                <GameSegmentedControl
+                  ariaLabel="Tic-Tac-Toe rules"
+                  value={setupMode}
+                  onChange={setSetupMode}
+                  className="w-full"
+                  options={[
+                    { id: "classic", label: "Classic" },
+                    { id: "infinity", label: "3-Piece" },
+                  ]}
+                />
+              </GameSettingRow>
             </div>
 
-            <div>
-              <p className="mb-1.5 font-mono text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
-                Board Rules
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSetupMode("classic")}
-                  className={cn(
-                    "flex flex-col items-start rounded-xl border p-3 text-left transition-colors [@media(max-height:520px)]:p-2",
-                    setupMode === "classic" ? "border-primary bg-accent-soft text-foreground" : "border-border bg-canvas text-muted-foreground hover:bg-subtle",
-                  )}
-                >
-                  <span className="text-xs font-bold text-foreground">Classic 3×3</span>
-                  <span className="mt-0.5 font-mono text-[10px]">Standard 3 in a row</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSetupMode("infinity")}
-                  className={cn(
-                    "flex flex-col items-start rounded-xl border p-3 text-left transition-colors [@media(max-height:520px)]:p-2",
-                    setupMode === "infinity" ? "border-primary bg-accent-soft text-foreground" : "border-border bg-canvas text-muted-foreground hover:bg-subtle",
-                  )}
-                >
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-foreground">
-                    <InfinityIcon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                    Infinity 3-Piece
-                  </span>
-                  <span className="mt-0.5 font-mono text-[10px]">Oldest mark vanishes</span>
-                </button>
-              </div>
-            </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-1">
-              <Button type="button" size="sm" variant="outline" onClick={onClose} className="h-9">
-                Cancel
-              </Button>
-              <Button type="button" size="sm" onClick={() => handleStartMatch()} className="h-9 gap-1.5 px-4">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border bg-canvas/65 px-5 py-3 [@media(max-height:520px)]:px-4 [@media(max-height:520px)]:py-2.5">
+              <span className="text-xs text-muted-foreground">
+                {setupMode === "infinity" ? "No draws" : "3×3 grid"}
+              </span>
+              <button
+                type="button"
+                onClick={() => handleStartMatch()}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 active:scale-[0.98]"
+              >
                 <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                {setupVsBot ? "Start Match" : "Open PvP Table"}
-              </Button>
+                {setupVsBot ? "Start Match" : "Open Table"}
+              </button>
             </div>
-          </div>
+          </>
         ) : (
           <div className="space-y-3 overflow-y-auto p-4 [@media(max-height:520px)]:grid [@media(max-height:520px)]:grid-cols-[196px_1fr] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:gap-3.5 [@media(max-height:520px)]:space-y-0 [@media(max-height:520px)]:p-3">
             {/* 3x3 Board (left column in compact landscape!) */}

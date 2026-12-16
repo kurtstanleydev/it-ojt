@@ -13,7 +13,7 @@ import type {
   WorldMemberSnapshot,
   WorldShopInteriorInfo,
 } from "@/lib/world/types";
-import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
+import type { KartRaceConfig, KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
 
 interface UseWorldExtrasOptions {
   currentUser: WorldMemberSnapshot;
@@ -51,6 +51,8 @@ export function useWorldExtras({
   logSelf,
 }: UseWorldExtrasOptions) {
   const [kartPaused, setKartPaused] = useState(false);
+  const [kartSetupOpen, setKartSetupOpen] = useState(false);
+  const [kartConfig, setKartConfig] = useState<KartRaceConfig>({ mode: "gp", difficulty: "club" });
   const [remoteMarkers, setRemoteMarkers] = useState<readonly MinimapAvatarMarker[]>([]);
 
   // Snapshot live remote teammate positions outside render for minimap & City Map avatar pins.
@@ -146,10 +148,31 @@ export function useWorldExtras({
   const handleStartKarting = useCallback(() => {
     setActivePanel(null);
     setDrawerOpen(false);
+    setKartSetupOpen(true);
+  }, [setActivePanel, setDrawerOpen]);
+
+  const handleLaunchKartRace = useCallback(
+    (config: KartRaceConfig) => {
+      setKartConfig(config);
+      setKartSetupOpen(false);
+      setKartPaused(false);
+      canvasHandleRef.current?.startKartRace(config);
+      logSelf(
+        "shop",
+        config.mode === "time-trial"
+          ? "started a Karting GP Time Trial"
+          : `entered the Karting Grand Prix (${config.difficulty === "pro" ? "Pro GP" : "Club"})`,
+      );
+    },
+    [canvasHandleRef, logSelf],
+  );
+
+  const handleChangeKartMode = useCallback(() => {
     setKartPaused(false);
-    canvasHandleRef.current?.startKartRace();
-    logSelf("shop", "lined up on the West Meadow Karting Circuit");
-  }, [canvasHandleRef, logSelf, setActivePanel, setDrawerOpen]);
+    setActiveKartFrame(null);
+    canvasHandleRef.current?.stopKartRace();
+    setKartSetupOpen(true);
+  }, [canvasHandleRef, setActiveKartFrame]);
 
   const handleRestartKarting = useCallback(() => {
     setKartPaused(false);
@@ -158,6 +181,7 @@ export function useWorldExtras({
 
   const handleExitKarting = useCallback(() => {
     setKartPaused(false);
+    setKartSetupOpen(false);
     setActiveKartFrame(null);
     canvasHandleRef.current?.stopKartRace();
   }, [canvasHandleRef, setActiveKartFrame]);
@@ -170,6 +194,9 @@ export function useWorldExtras({
   return {
     kartPaused,
     setKartPaused,
+    kartSetupOpen,
+    setKartSetupOpen,
+    kartConfig,
     avatarMarkers,
     onlineChatMembers,
     handleWalkToMember,
@@ -178,6 +205,8 @@ export function useWorldExtras({
     handleRacquetComplete,
     handleExitRacquet,
     handleStartKarting,
+    handleLaunchKartRace,
+    handleChangeKartMode,
     handleRestartKarting,
     handleExitKarting,
     handleKartControl,

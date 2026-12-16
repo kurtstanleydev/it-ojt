@@ -11,37 +11,15 @@ import {
   UserPlus,
 } from "lucide-react";
 import type { WorldActivityEntry } from "@/lib/world/types";
-import { cn } from "@/lib/utils";
 
-const ACTIVITY_META: Record<
-  WorldActivityEntry["kind"],
-  { icon: typeof MessageCircle; tint: string }
-> = {
-  chat: { icon: MessageCircle, tint: "bg-primary/12 text-primary" },
-  join: {
-    icon: UserPlus,
-    tint: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
-  },
-  coffee: {
-    icon: Coffee,
-    tint: "bg-amber-500/14 text-amber-700 dark:text-amber-400",
-  },
-  emote: {
-    icon: Smile,
-    tint: "bg-violet-500/12 text-violet-700 dark:text-violet-400",
-  },
-  note: {
-    icon: ClipboardList,
-    tint: "bg-sky-500/12 text-sky-700 dark:text-sky-400",
-  },
-  wish: {
-    icon: Sparkles,
-    tint: "bg-cyan-500/12 text-cyan-700 dark:text-cyan-400",
-  },
-  shop: {
-    icon: Store,
-    tint: "bg-orange-500/12 text-orange-700 dark:text-orange-400",
-  },
+const ACTIVITY_ICON: Record<WorldActivityEntry["kind"], typeof MessageCircle> = {
+  chat: MessageCircle,
+  join: UserPlus,
+  coffee: Coffee,
+  emote: Smile,
+  note: ClipboardList,
+  wish: Sparkles,
+  shop: Store,
 };
 
 function formatManilaShortTime(timestampMs: number): string {
@@ -64,7 +42,7 @@ export function WorldMenuLogTab({
 }) {
   if (activity.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-canvas px-4 py-10 text-center">
+      <div className="flex max-w-2xl flex-col items-center justify-center rounded-xl border border-dashed border-border bg-canvas px-4 py-10 text-center">
         <Activity
           className="h-5 w-5 text-muted-foreground/60"
           aria-hidden="true"
@@ -77,35 +55,29 @@ export function WorldMenuLogTab({
   }
 
   return (
-    <div className="max-w-2xl space-y-2">
+    <div className="max-w-2xl divide-y divide-border/70 border-y border-border/70">
       {activity.map((item) => {
-        const meta = ACTIVITY_META[item.kind] ?? ACTIVITY_META.chat;
-        const Icon = meta.icon;
+        const Icon = ACTIVITY_ICON[item.kind] ?? MessageCircle;
         const timeLabel = formatManilaShortTime(item.timestampMs);
         return (
           <div
             key={item.id}
-            className="flex items-start gap-3 rounded-xl border border-border/80 bg-canvas px-3.5 py-2.5"
+            className="flex items-start justify-between gap-3 py-2.5"
           >
-            <span
-              className={cn(
-                "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
-                meta.tint,
-              )}
-            >
-              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[12.5px] leading-snug text-foreground">
-                <span className="font-semibold">{item.authorName}</span>{" "}
+            <div className="flex min-w-0 items-start gap-2.5">
+              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-subtle text-muted-foreground">
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+              <p className="min-w-0 text-[13px] leading-snug text-foreground">
+                <span className="font-medium">{item.authorName}</span>{" "}
                 <span className="text-muted-foreground">{item.text}</span>
               </p>
-              {timeLabel ? (
-                <p className="mt-0.5 font-mono text-[10.5px] text-muted-foreground/80 tabular-nums">
-                  {timeLabel}
-                </p>
-              ) : null}
             </div>
+            {timeLabel ? (
+              <span className="shrink-0 pt-0.5 font-mono text-[11px] text-muted-foreground/80 tabular-nums">
+                {timeLabel}
+              </span>
+            ) : null}
           </div>
         );
       })}

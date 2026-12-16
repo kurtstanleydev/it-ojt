@@ -5,8 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } 
 import { MinigameMatchMenu } from "@/components/world/world-minigame-pause";
 import { BrakeRotorIcon, DriftSlideIcon, SteerChevronIcon, ThrottleChevronIcon } from "@/components/world/world-moto-pedal-icons";
 import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
-import { KARTING_SPLINE_WAYPOINTS } from "@/lib/world/outdoors/karting-track";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
+import { GP_RADAR_VIEWBOX, GP_SPLINE_POINTS } from "@/lib/world/vehicles/kart-gp-layout";
 import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
 import { cn } from "@/lib/utils";
 
@@ -24,9 +24,12 @@ export interface WorldKartHudProps {
   graphicsQuality?: WorldGraphicsQuality;
   onSetPaused: (paused: boolean) => void;
   onRestart: () => void;
+  onChangeMode?: () => void;
   onExit: () => void;
   onKartControl: (patch: KartTouchControlPatch) => void;
 }
+
+const RIVAL_DOT_COLORS = ["#38BDF8", "#F59E0B", "#10B981"] as const;
 
 function fmtTime(sec: number): string {
   const s = Math.max(0, sec);
@@ -37,7 +40,7 @@ function fmtTime(sec: number): string {
 
 export function WorldKartHud({
   frame, paused, isCompactLandscape = false, graphicsQuality = "balanced",
-  onSetPaused, onRestart, onExit, onKartControl,
+  onSetPaused, onRestart, onChangeMode, onExit, onKartControl,
 }: WorldKartHudProps) {
   const uiFx = getWorldUiFxProfile(graphicsQuality);
   const [autoGas, setAutoGas] = useState(false);
@@ -46,9 +49,9 @@ export function WorldKartHud({
   const pressedRef = useRef({ left: false, right: false, brake: false, drift: false, gas: false });
 
   const trackSvgPath = useMemo(() => {
-    const pts = KARTING_SPLINE_WAYPOINTS;
+    const pts = GP_SPLINE_POINTS;
     if (pts.length === 0) return "";
-    return `${pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.wx.toFixed(0)},${p.wy.toFixed(0)}`).join(" ")} Z`;
+    return `${pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.z.toFixed(1)}`).join(" ")} Z`;
   }, []);
 
   const emitControls = useCallback(() => {
@@ -110,6 +113,7 @@ export function WorldKartHud({
     };
   }
 
+  const isTimeTrial = frame.mode === "time-trial";
   const posTone =
     frame.position === 1 ? "border-amber-400/75 bg-amber-500/20 text-amber-200"
       : frame.position === 2 ? "border-slate-300/60 bg-slate-400/15 text-slate-100"
@@ -117,20 +121,24 @@ export function WorldKartHud({
   const showGo = frame.status === "racing" && frame.totalRaceSec < 0.85;
   const turboPct = frame.boostActive ? 100 : Math.round(frame.driftCharge * 100);
   const turboTone =
-    frame.turboStage === 3 || (frame.boostActive && frame.speedKph >= 114)
+    frame.turboStage === 3 || (frame.boostActive && frame.speedKph >= 124)
       ? "bg-purple-400 shadow-[0_0_12px_rgba(192,132,252,0.85)]"
       : frame.boostActive || frame.turboStage === 2
         ? "bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.75)]"
         : frame.turboStage === 1 ? "bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.65)]" : "bg-zinc-400";
   const wingCls = isCompactLandscape ? "h-[54px] w-[64px]" : "h-[62px] w-[70px]";
-  const placeLabel = frame.position === 1 ? "1ST PLACE" : frame.position === 2 ? "2ND PLACE" : "3RD PLACE";
+  const placeLabel = isTimeTrial
+    ? "Time Trial Complete"
+    : frame.position === 1 ? "1st Place" : frame.position === 2 ? "2nd Place" : frame.position === 3 ? "3rd Place" : "4th Place";
 
   return (
     <div className="pointer-events-none absolute inset-0 z-30 select-none">
-      {/* Top Bar: POS, LAP, Timer + Pause */}
+      {/* Top Bar: POS / Mode, LAP, Timer + Pause */}
       <div className="pointer-events-auto absolute top-2.5 right-3 left-3 flex items-center justify-between gap-2">
         <div className={cn("flex items-center gap-2 rounded-xl border border-zinc-700/85 bg-zinc-950/90 px-2.5 py-1.5 text-zinc-100 shadow-lg", uiFx.backdropBlur && "backdrop-blur-xs")}>
-          <span className={cn("rounded-lg border px-2 py-0.5 font-mono text-xs font-black tabular-nums", posTone)}>POS {frame.position}/3</span>
+          <span className={cn("rounded-lg border px-2 py-0.5 font-mono text-xs font-black tabular-nums", isTimeTrial ? "border-sky-400/60 bg-sky-500/20 text-sky-200" : posTone)}>
+            {isTimeTrial ? "TT" : `POS ${frame.position}/${frame.totalRacers}`}
+          </span>
           <span className="font-mono text-xs font-extrabold tracking-wide text-zinc-200 tabular-nums">LAP {frame.lap}/{frame.totalLaps}</span>
           <span aria-hidden="true" className="h-3.5 w-[1px] bg-zinc-700" />
           <div className="flex items-baseline gap-2 font-mono tabular-nums">
@@ -139,7 +147,6 @@ export function WorldKartHud({
           </div>
         </div>
         <div className="flex items-center gap-1.5">
-          {/* Touch-only Auto-Gas toggle for comfortable one-thumb drift racing */}
           <button
             type="button"
             onClick={toggleAutoGas}
@@ -163,18 +170,19 @@ export function WorldKartHud({
         </div>
       </div>
 
-      {/* Live Mini-Circuit Track Radar (Top-Right Below Pause) */}
-      <div className="absolute top-14 right-3 hidden overflow-hidden rounded-xl border border-zinc-700/80 bg-zinc-950/82 p-1.5 shadow-lg sm:block">
-        <svg viewBox="-1760 1240 1060 1090" className="h-[78px] w-[78px]" aria-hidden="true">
-          <path d={trackSvgPath} fill="none" stroke="rgba(148,163,184,0.45)" strokeWidth="110" strokeLinejoin="round" />
-          <path d={trackSvgPath} fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="18" strokeLinejoin="round" />
-          <circle cx={frame.rivals[0].wx} cy={frame.rivals[0].wy} r="58" fill="#38BDF8" stroke="#0F172A" strokeWidth="18" />
-          <circle cx={frame.rivals[1].wx} cy={frame.rivals[1].wy} r="58" fill="#F59E0B" stroke="#0F172A" strokeWidth="18" />
-          <circle cx={frame.player.wx} cy={frame.player.wy} r="72" fill="#EF4444" stroke="#FFFFFF" strokeWidth="22" />
+      {/* Live Full-Scale GP Track Radar */}
+      <div className="absolute top-14 right-3 hidden overflow-hidden rounded-xl border border-zinc-700/80 bg-zinc-950/84 p-1.5 shadow-lg sm:block">
+        <svg viewBox={GP_RADAR_VIEWBOX} className="h-[88px] w-[92px]" aria-hidden="true">
+          <path d={trackSvgPath} fill="none" stroke="rgba(148,163,184,0.45)" strokeWidth="13" strokeLinejoin="round" />
+          <path d={trackSvgPath} fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="2.5" strokeLinejoin="round" />
+          <line x1="51" y1="10" x2="65" y2="10" stroke="#F8FAFC" strokeWidth="3.5" />
+          {frame.rivals.map((rv, idx) => (
+            <circle key={idx} cx={rv.x} cy={rv.z} r="5.5" fill={RIVAL_DOT_COLORS[idx] ?? "#94A3B8"} stroke="#0F172A" strokeWidth="2" />
+          ))}
+          <circle cx={frame.player.x} cy={frame.player.z} r="7" fill="#EF4444" stroke="#FFFFFF" strokeWidth="2.5" />
         </svg>
       </div>
 
-      {/* Countdown / GO! & Event Callouts (BOOST START / ULTRA TURBO / FINAL LAP / WRONG WAY) */}
       {!paused && (frame.status === "countdown" || showGo) ? (
         <div className="absolute inset-0 flex items-center justify-center">
           <div className={cn("rounded-2xl border bg-zinc-950/92 px-7 py-3 font-mono text-5xl font-black tabular-nums shadow-2xl", showGo ? "border-emerald-400/80 text-emerald-400" : "border-amber-400/75 text-amber-300")}>
@@ -198,23 +206,35 @@ export function WorldKartHud({
         </div>
       ) : null}
 
-      {/* Checkered Finish Podium Card */}
+      {/* Quiet Swiss Checkered Finish Card */}
       {frame.status === "finished" && !paused ? (
         <div className={cn("pointer-events-auto absolute inset-0 z-40 flex items-center justify-center p-4", uiFx.scrimClass)}>
-          <div className="w-full max-w-[310px] space-y-3.5 rounded-2xl border border-zinc-700 bg-zinc-950/96 p-5 text-center text-white shadow-2xl">
-            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-amber-400/50 bg-amber-500/15 text-amber-300">
-              {frame.position === 1 ? <Trophy className="h-6 w-6" aria-hidden="true" /> : <Flag className="h-5 w-5" aria-hidden="true" />}
+          <div className="w-full max-w-[320px] overflow-hidden rounded-2xl border border-border bg-surface text-foreground shadow-[var(--shadow-popover)]">
+            <div className="space-y-2 p-5 text-center">
+              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-canvas text-primary">
+                {frame.position === 1 ? <Trophy className="h-5 w-5" aria-hidden="true" /> : <Flag className="h-5 w-5" aria-hidden="true" />}
+              </div>
+              <div>
+                <p className="text-[15px] font-semibold tracking-[-0.02em] text-foreground">{placeLabel}</p>
+                <p className="mt-1 font-mono text-lg font-bold text-foreground tabular-nums">{fmtTime(frame.totalRaceSec)}</p>
+                {frame.bestLapSec !== null ? (
+                  <p className="mt-0.5 font-mono text-xs text-muted-foreground tabular-nums">Best lap {fmtTime(frame.bestLapSec)}</p>
+                ) : null}
+              </div>
             </div>
-            <div>
-              <p className="font-mono text-[10px] font-bold tracking-[0.2em] uppercase text-zinc-400">OJT KARTING GP · FINISH</p>
-              <p className="mt-1 font-mono text-lg font-black tabular-nums text-white">{placeLabel} · {fmtTime(frame.totalRaceSec)}</p>
-              {frame.bestLapSec !== null ? <p className="mt-0.5 font-mono text-[11px] font-semibold text-emerald-300 tabular-nums">Best Lap {fmtTime(frame.bestLapSec)}</p> : null}
-            </div>
-            <div className="flex gap-2">
-              <button type="button" onClick={onRestart} className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-sky-500 font-mono text-xs font-black uppercase text-white hover:bg-sky-400 active:scale-95">
+            <div className="flex gap-2 border-t border-border bg-canvas/65 p-3.5">
+              <button
+                type="button"
+                onClick={onRestart}
+                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary text-xs font-semibold text-primary-foreground hover:opacity-92 active:scale-[0.98]"
+              >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />Race Again
               </button>
-              <button type="button" onClick={onExit} className="inline-flex h-10 flex-1 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-900 font-mono text-xs font-bold uppercase text-zinc-200 hover:bg-zinc-800 active:scale-95">
+              <button
+                type="button"
+                onClick={onExit}
+                className="inline-flex h-9 flex-1 items-center justify-center rounded-lg border border-border bg-surface text-xs font-medium text-foreground hover:bg-subtle active:scale-[0.98]"
+              >
                 Exit
               </button>
             </div>
@@ -227,8 +247,8 @@ export function WorldKartHud({
         <div className="flex w-[166px] flex-col gap-1 rounded-2xl border border-zinc-700/85 bg-zinc-950/92 px-3 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_10px_22px_rgba(0,0,0,0.5)]">
           <div className="flex items-baseline justify-between font-mono tabular-nums">
             <span className="text-2xl leading-none font-black text-white">{frame.speedKph}</span>
-            <span className={cn("text-[9.5px] font-black tracking-widest uppercase", frame.turboStage === 3 ? "text-purple-300" : frame.boostActive || frame.turboStage === 2 ? "text-amber-300" : frame.turboStage === 1 || frame.drafting ? "text-sky-300" : "text-zinc-400")}>
-              {frame.boostActive ? "TURBO" : frame.turboStage === 3 ? "ULTRA" : frame.isDrifting ? "DRIFT" : frame.drafting ? "DRAFT" : "KPH"}
+            <span className={cn("text-[9.5px] font-black tracking-widest uppercase", frame.inGravel ? "text-amber-400" : frame.turboStage === 3 ? "text-purple-300" : frame.boostActive || frame.turboStage === 2 ? "text-amber-300" : frame.turboStage === 1 || frame.drafting ? "text-sky-300" : "text-zinc-400")}>
+              {frame.inGravel ? "GRAVEL" : frame.boostActive ? "TURBO" : frame.turboStage === 3 ? "ULTRA" : frame.isDrifting ? "DRIFT" : frame.drafting ? "DRAFT" : "KPH"}
             </span>
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
@@ -240,7 +260,6 @@ export function WorldKartHud({
         </span>
       </div>
 
-      {/* Mobile / Compact-Landscape Machined Gunmetal Touch Controls */}
       {!paused && frame.status !== "finished" ? (
         <div className={cn("pointer-events-none absolute inset-x-3 bottom-3 items-end justify-between", isCompactLandscape ? "flex" : "flex [@media(hover:hover)_and_(pointer:fine)]:hidden")}>
           <div className="pointer-events-auto flex items-center gap-1.5">
@@ -273,10 +292,11 @@ export function WorldKartHud({
 
       {paused ? (
         <MinigameMatchMenu
-          title="OJT KARTING GP"
-          subtitle={`Lap ${frame.lap}/${frame.totalLaps} · Pos ${frame.position}/3`}
+          title="Karting Grand Prix"
+          subtitle={isTimeTrial ? `Lap ${frame.lap}/${frame.totalLaps} · Time Trial` : `Lap ${frame.lap}/${frame.totalLaps} · Pos ${frame.position}/${frame.totalRacers}`}
           uiFx={uiFx}
           onResume={() => onSetPaused(false)}
+          onChangeMode={onChangeMode ? () => { onSetPaused(false); onChangeMode(); } : undefined}
           onOpenTutorial={() => { onSetPaused(false); onRestart(); }}
           tutorialLabel="Restart Race"
           onExit={onExit}

@@ -34,6 +34,24 @@ export function stepAvatarsAndAmbient(
   activeRigIdsScratch.add(currentUser.id);
   labelAnchorsScratch.length = 0;
 
+  // Dedicated full-scale Karting GP Arena owns the entire scene (0 overworld CPU/GPU overhead!)
+  if (ctx.activeKartArena && ctx.activeKartFrame) {
+    for (const rig of avatarRigs.values()) rig.root.visible = false;
+    for (const entry of ctx.remoteBikeMeshes.values()) entry.built.group.visible = false;
+    if (rippleMesh.visible) rippleMesh.visible = false;
+    const kp = ctx.activeKartFrame.player;
+    ctx.framePlayerX = kp.x;
+    ctx.framePlayerZ = kp.z;
+    ctx.frameGroundY = 0;
+    updateDynamicSunShadow(ctx, kp.x, kp.z, nowMs);
+    if (nowMs - ctx.lastSpatialAudioMs >= 100) {
+      ctx.lastSpatialAudioMs = nowMs;
+      updatePandesalSpatialAudioTick(ctx, kp.x, kp.z, kp.yaw);
+    }
+    vfx.update(dt, reducedMotion);
+    return;
+  }
+
   const selfRig = getOrCreateRig(ctx, currentUser.id, ctx.state.selfStyle);
   const selfEmote =
     selfAvatar.emote && wallNowMs < selfAvatar.emoteExpiresAt

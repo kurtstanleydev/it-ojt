@@ -23,7 +23,7 @@ import type { RacquetLiveFrame, RacquetSport } from "@/lib/world/games/racquet-s
 import type { DetectedGraphicsProfile } from "@/lib/world/graphics-profile";
 import type { GymMinigameResult } from "@/lib/world/gym-minigames";
 import type { NearbyInteractable } from "@/lib/world/layout";
-import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
+import type { KartRaceConfig, KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
 import type {
   GymMinigameId,
   GymWorkoutLiveState,
@@ -66,6 +66,10 @@ const WorldRacquetHud = dynamic(
 );
 const WorldKartHud = dynamic(
   () => import("@/components/world/world-kart-hud").then((m) => m.WorldKartHud),
+  { ssr: false },
+);
+const WorldKartSetup = dynamic(
+  () => import("@/components/world/world-kart-setup").then((m) => m.WorldKartSetup),
   { ssr: false },
 );
 
@@ -123,6 +127,8 @@ interface WorldViewportControlsProps {
   activeRacquet?: RacquetSport | null;
   activeKartFrame?: KartRaceLiveFrame | null;
   kartPaused?: boolean;
+  kartSetupOpen?: boolean;
+  kartConfig?: KartRaceConfig;
   members: readonly WorldMemberSnapshot[];
   onlineUserIds: readonly string[];
   currentUserId: string;
@@ -195,6 +201,9 @@ interface WorldViewportControlsProps {
   onRacquetComplete?: (summary: string) => void;
   onExitRacquet?: () => void;
   onSetKartPaused?: (paused: boolean) => void;
+  onKartLaunch?: (config: KartRaceConfig) => void;
+  onKartCloseSetup?: () => void;
+  onKartChangeMode?: () => void;
   onKartRestart?: () => void;
   onKartExit?: () => void;
   onKartControl?: (patch: KartTouchControlPatch) => void;
@@ -208,7 +217,7 @@ export function WorldViewportControls({
   initialSettingsTab = "graphics",
   hideMobileControls, hideMiniMap, hideCameraControls = false, chatInputRef, mobileChatOpen = false,
   onMobileChatOpenChange, onOpenFullMap, activeGymMinigame, activeBoxing, activeBasketball,
-  activeRacquet = null, activeKartFrame = null, kartPaused = false,
+  activeRacquet = null, activeKartFrame = null, kartPaused = false, kartSetupOpen = false, kartConfig,
   members, onlineUserIds, currentUserId, currentUserName, sendWorldEvent, subscribeWorldEvent,
   isAdmin, unreadNotificationsCount, pendingReviewCount, hasUnreadActivity, clockText,
   focusSecondsLeft, skyMood, cameraMode, soundscape, selfStyle, renderSettings, controlSettings,
@@ -222,10 +231,10 @@ export function WorldViewportControls({
   onOpenOnboarding, onGymPoseUpdate, onGymMinigameComplete, onExitGymMinigame,
   onBoxingPoseUpdate, onBoxingComplete, onExitBoxing, onBasketballPoseUpdate, onFullCourtFrame,
   onBasketballLaunchShot, onBasketballCallout, onBasketballComplete, onExitBasketball,
-  onRacquetFrame, onRacquetComplete, onExitRacquet, onSetKartPaused, onKartRestart,
+  onRacquetFrame, onRacquetComplete, onExitRacquet, onSetKartPaused, onKartLaunch, onKartCloseSetup, onKartChangeMode, onKartRestart,
   onKartExit, onKartControl, onSendChat, onWalkToMember, onCloseDrawer,
 }: WorldViewportControlsProps) {
-  const inMinigame = activeBasketball || activeBoxing || activeRacquet !== null || activeKartFrame !== null;
+  const inMinigame = activeBasketball || activeBoxing || activeRacquet !== null || activeKartFrame !== null || kartSetupOpen;
   const hideChat = Boolean(hideMiniMap ?? hideMobileControls) || inMinigame;
   const hideMap = isInShop || Boolean(isCompactLandscape) || Boolean(hideMiniMap ?? hideMobileControls);
   return (
@@ -386,6 +395,15 @@ export function WorldViewportControls({
         />
       ) : null}
 
+      {kartSetupOpen && !activeKartFrame && onKartLaunch && onKartCloseSetup ? (
+        <WorldKartSetup
+          initialConfig={kartConfig ?? {}}
+          graphicsQuality={renderSettings.quality}
+          onStart={onKartLaunch}
+          onClose={onKartCloseSetup}
+        />
+      ) : null}
+
       {activeKartFrame && onSetKartPaused && onKartRestart && onKartExit && onKartControl ? (
         <WorldKartHud
           frame={activeKartFrame}
@@ -394,6 +412,7 @@ export function WorldViewportControls({
           graphicsQuality={renderSettings.quality}
           onSetPaused={onSetKartPaused}
           onRestart={onKartRestart}
+          onChangeMode={onKartChangeMode}
           onExit={onKartExit}
           onKartControl={onKartControl}
         />

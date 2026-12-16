@@ -1,7 +1,12 @@
 "use client";
 
-import { Bot, Play, RotateCcw, Sparkles, UserMinus, Users, Zap } from "lucide-react";
+import { Bot, Play, RotateCcw, Sparkles, UserMinus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  GameOpenInviteBanner,
+  GameSegmentedControl,
+  GameSettingRow,
+} from "@/components/world/world-game-launcher";
 import { UnoCardFace } from "@/components/world/world-uno-card";
 import type { UnoSetupMode } from "@/components/world/world-uno-fx";
 import { UnoWinHero } from "@/components/world/world-win-celebration";
@@ -49,181 +54,158 @@ export function UnoPreMatchSetup({
   return (
     <div
       className={cn(
-        "m-auto max-h-full w-full max-w-[470px] overflow-y-auto rounded-2xl border border-white/20 p-3.5 sm:p-5 [@media(max-height:520px)]:max-w-[580px] [@media(max-height:520px)]:p-2.5",
-        uiFx.panelSurfaceClass,
+        "m-auto flex max-h-full w-full max-w-[432px] flex-col overflow-hidden rounded-2xl border border-border bg-surface text-foreground [@media(max-height:520px)]:max-w-[540px]",
+        uiFx.cardShadows && "shadow-[var(--shadow-popover)]",
       )}
     >
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <span className="-rotate-6 inline-flex h-8 items-center rounded-lg border-2 border-white bg-red-600 px-2.5 font-sans text-sm font-black italic text-amber-300">
-            UNO
-          </span>
-          <div>
-            <h2 className="text-sm font-bold leading-tight text-white">Playroom UNO Setup</h2>
-            <p className="font-mono text-[10px] text-emerald-300/90">
-              Choose table mode &amp; hand size before dealing
-            </p>
-          </div>
-        </div>
-        <span className="rounded-full border border-white/15 bg-white/8 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase text-white/75">
-          {uiFx.quality}
+      <div className="flex shrink-0 items-center justify-between border-b border-border px-5 py-3.5 [@media(max-height:520px)]:px-4 [@media(max-height:520px)]:py-2.5">
+        <h2 className="text-[15px] font-semibold tracking-[-0.02em] text-foreground">
+          UNO Table
+        </h2>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {setupMode === "solo"
+            ? `${soloSeats} players`
+            : `${match.players.length} / 4 seated`}
         </span>
       </div>
 
       {setupMode === "solo" && openOnlineMatch && onJoinOpenOnline ? (
-        <div className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-emerald-400/45 bg-emerald-500/15 px-3 py-2">
-          <div className="min-w-0">
-            <p className="font-mono text-[9.5px] font-black tracking-wider text-emerald-300 uppercase">
-              Open Online Table
-            </p>
-            <p className="truncate text-xs font-bold text-white">
-              {openOnlineMatch.players[0]?.name ?? "Teammate"} · {openOnlineMatch.players.length}/4 seated
-            </p>
-          </div>
-          <Button type="button" size="sm" onClick={onJoinOpenOnline} className="h-8 shrink-0 bg-emerald-400 font-black text-zinc-950 hover:bg-emerald-300">
-            Join Seat
-          </Button>
-        </div>
+        <GameOpenInviteBanner
+          text={`${openOnlineMatch.players[0]?.name ?? "Teammate"} · ${openOnlineMatch.players.length}/4 seated`}
+          actionLabel="Join Seat"
+          onJoin={onJoinOpenOnline}
+        />
       ) : null}
 
-      <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-white/8 p-1">
-        <button
-          type="button"
-          onClick={() => onSelectMode("solo")}
-          className={cn(
-            "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg font-mono text-[11px] font-bold transition-colors",
-            setupMode === "solo" ? "bg-amber-400 text-zinc-950" : "text-white/80 hover:bg-white/10",
-          )}
-        >
-          <Bot className="h-3.5 w-3.5" aria-hidden="true" />
-          Solo vs Bots
-        </button>
-        <button
-          type="button"
-          onClick={() => onSelectMode("online")}
-          className={cn(
-            "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg font-mono text-[11px] font-bold transition-colors",
-            setupMode === "online" ? "bg-emerald-400 text-zinc-950" : "text-white/80 hover:bg-white/10",
-          )}
-        >
-          <Users className="h-3.5 w-3.5" aria-hidden="true" />
-          Online Table
-        </button>
-      </div>
+      <div className="divide-y divide-border/70 overflow-y-auto px-5 py-1 [@media(max-height:520px)]:px-4">
+        <GameSettingRow label="Mode">
+          <GameSegmentedControl
+            ariaLabel="UNO mode"
+            value={setupMode}
+            onChange={onSelectMode}
+            className="sm:w-[196px]"
+            options={[
+              { id: "solo", label: "Solo vs Bots" },
+              { id: "online", label: "Online" },
+            ]}
+          />
+        </GameSettingRow>
 
-      <div className="mt-2.5 grid grid-cols-2 gap-2">
-        <div className="rounded-xl border border-white/12 bg-white/5 p-2">
-          <p className="mb-1.5 font-mono text-[9.5px] font-bold tracking-wider text-white/60 uppercase">
-            {setupMode === "solo" ? "Table Size" : "Seats Filled"}
-          </p>
-          {setupMode === "solo" ? (
-            <div className="grid grid-cols-3 gap-1">
-              {([2, 3, 4] as const).map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => onSelectSoloSeats(n)}
-                  className={cn(
-                    "h-7 rounded-md font-mono text-[11px] font-black transition-colors",
-                    soloSeats === n ? "bg-white text-zinc-950" : "bg-white/10 text-white/80 hover:bg-white/18",
-                  )}
-                >
-                  {n}P
-                </button>
-              ))}
-            </div>
-          ) : (
-            <p className="flex h-7 items-center font-mono text-xs font-bold text-emerald-300 tabular-nums">
-              {match.players.length} / 4 joined
-            </p>
-          )}
-        </div>
+        {setupMode === "solo" ? (
+          <GameSettingRow label="Table size">
+            <GameSegmentedControl
+              ariaLabel="UNO player count"
+              value={String(soloSeats) as "2" | "3" | "4"}
+              onChange={(v) => onSelectSoloSeats(Number(v) as 2 | 3 | 4)}
+              className="sm:w-[180px]"
+              options={[
+                { id: "2", label: "2P" },
+                { id: "3", label: "3P" },
+                { id: "4", label: "4P" },
+              ]}
+            />
+          </GameSettingRow>
+        ) : null}
 
-        <div className="rounded-xl border border-white/12 bg-white/5 p-2">
-          <p className="mb-1.5 font-mono text-[9.5px] font-bold tracking-wider text-white/60 uppercase">
-            Starting Hand
-          </p>
-          <div className="grid grid-cols-2 gap-1">
-            {([
-              { size: 7 as const, label: "7 Classic" },
-              { size: 5 as const, label: "5 Turbo" },
-            ] as const).map((opt) => (
-              <button
-                key={opt.size}
-                type="button"
-                disabled={setupMode === "online" && !isHost}
-                onClick={() => onSelectHandSize(opt.size)}
-                className={cn(
-                  "inline-flex h-7 items-center justify-center gap-0.5 rounded-md font-mono text-[10.5px] font-black transition-colors",
-                  handSize === opt.size ? "bg-white text-zinc-950" : "bg-white/10 text-white/80 hover:bg-white/18",
-                )}
-              >
-                {opt.size === 5 ? <Zap className="h-2.5 w-2.5" aria-hidden="true" /> : null}
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
+        <GameSettingRow label="Starting hand">
+          <GameSegmentedControl
+            ariaLabel="UNO starting hand size"
+            value={String(handSize) as "7" | "5"}
+            disabled={setupMode === "online" && !isHost}
+            onChange={(v) => onSelectHandSize(v === "5" ? 5 : 7)}
+            className="sm:w-[196px]"
+            options={[
+              { id: "7", label: "7 Classic" },
+              { id: "5", label: "5 Turbo" },
+            ]}
+          />
+        </GameSettingRow>
 
-      {setupMode === "online" ? (
-        <div className="mt-2.5 grid grid-cols-2 gap-1.5">
-          {Array.from({ length: 4 }, (_, idx) => {
-            const p = match.players[idx];
-            if (!p) {
+        {setupMode === "online" ? (
+          <div className="grid grid-cols-2 gap-1.5 py-3">
+            {Array.from({ length: 4 }, (_, idx) => {
+              const p = match.players[idx];
+              if (!p) {
+                return (
+                  <div
+                    key={`empty-${idx}`}
+                    className="flex h-9 items-center justify-between rounded-lg border border-dashed border-border bg-canvas px-2.5 text-xs text-muted-foreground"
+                  >
+                    <span>Open seat</span>
+                    <span className="font-mono text-[10px]">#{idx + 1}</span>
+                  </div>
+                );
+              }
               return (
-                <div key={`empty-${idx}`} className="flex h-10 items-center justify-between rounded-xl border border-dashed border-white/20 bg-white/5 px-2.5 text-[11px] text-white/45">
-                  <span>Open Seat</span>
-                  <span className="font-mono text-[9.5px]">#{idx + 1}</span>
+                <div
+                  key={p.id}
+                  className="flex h-9 items-center justify-between gap-1.5 rounded-lg border border-border bg-canvas px-2.5"
+                >
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    {p.isBot ? (
+                      <Bot className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    ) : (
+                      <Users className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                    )}
+                    <span className="truncate text-xs font-medium text-foreground">{p.name}</span>
+                  </div>
+                  {isHost && p.isBot ? (
+                    <button
+                      type="button"
+                      onClick={() => onRemoveBot(p.id)}
+                      aria-label={`Remove ${p.name}`}
+                      className="rounded p-1 text-muted-foreground hover:bg-subtle hover:text-destructive"
+                    >
+                      <UserMinus className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <span className="font-mono text-[10px] text-muted-foreground">#{idx + 1}</span>
+                  )}
                 </div>
               );
-            }
-            return (
-              <div key={p.id} className="flex h-10 items-center justify-between gap-1.5 rounded-xl border border-white/20 bg-white/10 px-2.5">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  {p.isBot ? <Bot className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" /> : <Users className="h-3.5 w-3.5 shrink-0 text-emerald-300" aria-hidden="true" />}
-                  <span className="truncate text-[11.5px] font-semibold text-white">{p.name}</span>
-                </div>
-                {isHost && p.isBot ? (
-                  <button type="button" onClick={() => onRemoveBot(p.id)} aria-label={`Remove ${p.name}`} className="rounded p-1 text-white/60 hover:bg-white/15 hover:text-red-300">
-                    <UserMinus className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                ) : (
-                  <span className="font-mono text-[9.5px] text-white/55">#{idx + 1}</span>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="mt-2.5 flex items-center justify-between rounded-xl border border-amber-300/25 bg-amber-400/10 px-3 py-2 font-mono text-[11px] text-amber-100">
-          <span className="inline-flex items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-            You vs {soloSeats - 1} Studio Bot{soloSeats - 1 > 1 ? "s" : ""}
-          </span>
-          <span className="font-bold text-amber-300">{handSize} cards each</span>
-        </div>
-      )}
+            })}
+          </div>
+        ) : null}
+      </div>
 
-      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border bg-canvas/65 px-5 py-3 [@media(max-height:520px)]:px-4 [@media(max-height:520px)]:py-2.5">
         <div className="flex items-center gap-1.5">
           {setupMode === "online" && !selfJoined ? (
-            <Button type="button" size="sm" onClick={onJoinTable}>Join Table</Button>
+            <button
+              type="button"
+              onClick={onJoinTable}
+              className="inline-flex h-8 items-center rounded-lg border border-border bg-surface px-3 text-xs font-medium text-foreground hover:bg-subtle"
+            >
+              Join Table
+            </button>
           ) : null}
           {setupMode === "online" && isHost && match.players.length < 4 ? (
-            <Button type="button" size="sm" variant="outline" onClick={onAddBot} className="h-9 border-white/25 bg-white/10 text-white hover:bg-white/20">
-              <Bot className="h-3.5 w-3.5" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={onAddBot}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-foreground hover:bg-subtle"
+            >
+              <Bot className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
               Add Bot
-            </Button>
+            </button>
+          ) : null}
+          {setupMode === "solo" ? (
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {handSize} cards each
+            </span>
           ) : null}
         </div>
         {setupMode === "solo" || isHost ? (
-          <Button type="button" size="sm" onClick={onDealMatch} className="h-9 gap-1.5 bg-amber-400 px-4 font-black text-zinc-950 hover:bg-amber-300">
+          <button
+            type="button"
+            onClick={onDealMatch}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 active:scale-[0.98]"
+          >
             <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
             Deal Cards ({effectiveSeats}P)
-          </Button>
+          </button>
         ) : (
-          <span className="font-mono text-[11px] text-emerald-200/80">Waiting for host to deal...</span>
+          <span className="text-xs text-muted-foreground">Waiting for host…</span>
         )}
       </div>
     </div>
