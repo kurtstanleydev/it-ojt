@@ -46,15 +46,20 @@ export function BasketballStyleDock({
   onEnterZone: () => void;
 }) {
   const zoneReady = !display.inZone && display.zoneGauge >= 100;
+  const glassSurface = cn(
+    "border border-white/14 bg-slate-950/90 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]",
+    uiFx.backdropBlur && "backdrop-blur-md",
+    uiFx.cardShadows && "shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_8px_24px_-8px_rgba(0,0,0,0.65)]",
+  );
 
   return (
-    <div className="pointer-events-auto flex flex-col gap-1.5">
-      <div className="flex items-center gap-2.5 px-1">
+    <div className="pointer-events-auto flex flex-col items-start gap-1.5">
+      <div className={cn("flex items-center gap-3 rounded-xl px-3 py-1.5", glassSurface)}>
         <div className="flex items-center gap-1.5">
-          <span className="font-mono text-[9px] font-bold tracking-wider text-white/75 uppercase">
+          <span className="font-mono text-[9px] font-semibold tracking-wider text-white/60 uppercase">
             STM
           </span>
-          <div className="h-1.5 w-20 overflow-hidden rounded-full bg-black/60 ring-1 ring-white/15">
+          <div className="h-1.5 w-20 overflow-hidden rounded-full bg-white/12">
             <div
               className="h-full rounded-full transition-[width] duration-75"
               style={{
@@ -63,28 +68,30 @@ export function BasketballStyleDock({
                   ? accentHex
                   : display.stamina < 25
                     ? "#F59E0B"
-                    : "#F8FAFC",
+                    : "#7DD3FC",
               }}
             />
           </div>
         </div>
+
+        <span aria-hidden="true" className="h-3 w-px bg-white/12" />
 
         {zoneReady ? (
           <button
             type="button"
             onClick={onEnterZone}
             style={{ backgroundColor: accentHex }}
-            className="inline-flex h-5 items-center gap-1 rounded-full px-2 font-mono text-[9.5px] font-black text-white shadow-md"
+            className="inline-flex h-5 items-center gap-1 rounded-md px-2 font-mono text-[9.5px] font-bold text-white transition-transform duration-150 active:scale-[0.96]"
           >
             <Zap className="h-2.5 w-2.5" aria-hidden="true" />
-            ENTER ZONE [Z]
+            ZONE [Z]
           </button>
         ) : (
           <div className="flex items-center gap-1.5">
-            <span className="font-mono text-[9px] font-bold tracking-wider text-white/75 uppercase">
+            <span className="font-mono text-[9px] font-semibold tracking-wider text-white/60 uppercase">
               {display.inZone ? `ZONE ${display.zoneTimeLeft.toFixed(0)}s` : "ZONE"}
             </span>
-            <div className="h-1.5 w-20 overflow-hidden rounded-full bg-black/60 ring-1 ring-white/15">
+            <div className="h-1.5 w-20 overflow-hidden rounded-full bg-white/12">
               <div
                 className="h-full rounded-full transition-[width] duration-75"
                 style={{
@@ -97,7 +104,7 @@ export function BasketballStyleDock({
         )}
       </div>
 
-      <div className={cn("flex items-center gap-1 rounded-full border border-white/14 p-1", uiFx.hudPillClass)}>
+      <div className={cn("flex items-center gap-1 rounded-xl p-1", glassSurface)}>
         {KUROKO_STYLE_ORDER.map((id, idx) => {
           const spec = KUROKO_STYLES[id];
           const active = display.styleId === id;
@@ -109,14 +116,14 @@ export function BasketballStyleDock({
               title={`${spec.title} — ${spec.signatureName} (${idx + 1})`}
               style={
                 active
-                  ? { backgroundColor: `${spec.accentHex}30`, borderColor: spec.accentHex }
+                  ? { backgroundColor: `${spec.accentHex}28`, borderColor: `${spec.accentHex}AA` }
                   : undefined
               }
               className={cn(
-                "flex h-7 items-center gap-1 rounded-full border px-2 font-mono text-[10px] font-bold transition-colors",
+                "flex h-7 items-center gap-1.5 rounded-lg border px-2 font-mono text-[10px] font-semibold transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.96]",
                 active
                   ? "text-white"
-                  : "border-transparent text-white/65 hover:bg-white/10 hover:text-white",
+                  : "border-transparent text-white/65 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/10 [@media(hover:hover)_and_(pointer:fine)]:hover:text-white",
               )}
             >
               <BasketballStyleIcon

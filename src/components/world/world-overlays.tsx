@@ -271,7 +271,7 @@ export function WorldViewportControls({
 
       {/* Bottom-Right Quiet Camera Utility Pill (Yields to Motorcycle HUD When Riding) */}
       {!inMinigame && !isCompactLandscape && !hideMiniMap && !hideCameraControls ? (
-        <div className="absolute right-2.5 bottom-2.5 z-20 hidden items-center gap-0.5 rounded-full border border-border/75 bg-surface/78 p-0.5 opacity-80 shadow-[var(--shadow-popover)] transition-opacity duration-150 hover:bg-surface/96 hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:flex">
+        <div className="absolute right-3 bottom-3 z-20 hidden items-center gap-0.5 rounded-full border border-border/75 bg-surface/86 p-0.5 shadow-[var(--shadow-popover)] backdrop-blur-md transition-colors duration-150 [@media(hover:hover)_and_(pointer:fine)]:flex [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface/96">
           <button
             type="button"
             onClick={() => onZoom(-4.5)}
@@ -324,7 +324,7 @@ export function WorldViewportControls({
           <button
             type="button"
             onClick={onTriggerNearby}
-            className="pointer-events-auto inline-flex max-w-[min(17rem,calc(100vw-8.5rem))] items-center gap-1.5 rounded-full border border-primary/40 bg-surface/96 px-3 py-1.5 font-mono text-[11px] font-semibold text-foreground shadow-[var(--shadow-popover)] active:scale-95 hover:bg-subtle md:py-1"
+            className="pointer-events-auto inline-flex max-w-[min(17rem,calc(100vw-8.5rem))] items-center gap-1.5 rounded-full border border-primary/40 bg-surface/94 px-3 py-1.5 font-mono text-[11px] font-semibold text-foreground shadow-[var(--shadow-popover)] backdrop-blur-md transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle md:py-1"
           >
             <span className="hidden rounded-full bg-primary px-1.5 py-0.5 text-[9.5px] text-primary-foreground [@media(hover:hover)_and_(pointer:fine)]:inline-flex">
               E

@@ -164,7 +164,7 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
       )}
     >
       {/* Top-Left Unified Quiet Status Capsule */}
-      <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-border/75 bg-surface/82 p-0.5 shadow-[var(--shadow-popover)]">
+      <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-border/75 bg-surface/86 p-0.5 shadow-[var(--shadow-popover)] backdrop-blur-md">
         <button
           type="button"
           onClick={onOpenTeam}
@@ -218,7 +218,7 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
       </div>
 
       {/* Top-Right Clean 3-Control Capsule (View Popover · Sound · Menu) */}
-      <div className="pointer-events-auto relative flex items-center gap-0.5 rounded-full border border-border/75 bg-surface/82 p-0.5 shadow-[var(--shadow-popover)]">
+      <div className="pointer-events-auto relative flex items-center gap-0.5 rounded-full border border-border/75 bg-surface/86 p-0.5 shadow-[var(--shadow-popover)] backdrop-blur-md">
         <button
           type="button"
           onClick={() => setViewOpen((v) => !v)}
@@ -402,7 +402,7 @@ export const WorldFloatingBottomHud = memo(function WorldFloatingBottomHud({
               }}
               aria-label={label}
               title={label}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-foreground transition-[transform,colors] duration-150 ease-[var(--ease-out)] active:scale-95 hover:bg-subtle hover:text-primary"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-foreground transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-primary"
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -411,7 +411,7 @@ export const WorldFloatingBottomHud = memo(function WorldFloatingBottomHud({
       ) : null}
 
       {/* Minimal Bottom-Center Action Dock (Zero Duplicate Desktop Chat Input) */}
-      <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-border/75 bg-surface/82 p-0.5 shadow-[var(--shadow-popover)]">
+      <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-border/75 bg-surface/86 p-0.5 shadow-[var(--shadow-popover)] backdrop-blur-md">
         {/* Unified Mobile Chat Button (Compact Icon + Unread Dot) */}
         {onToggleMobileChat ? (
           <button
@@ -423,10 +423,10 @@ export const WorldFloatingBottomHud = memo(function WorldFloatingBottomHud({
             aria-expanded={mobileChatOpen}
             aria-label={mobileChatOpen ? "Close team chat" : "Open team chat"}
             className={cn(
-              "relative inline-flex h-8 w-8 items-center justify-center rounded-full transition-[transform,colors] duration-150 ease-[var(--ease-out)] active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hidden",
+              "relative inline-flex h-8 w-8 items-center justify-center rounded-full transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hidden",
               mobileChatOpen
                 ? "bg-primary text-primary-foreground"
-                : "text-foreground hover:bg-subtle",
+                : "text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle",
             )}
           >
             <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
@@ -449,10 +449,10 @@ export const WorldFloatingBottomHud = memo(function WorldFloatingBottomHud({
           aria-label="Reactions"
           title="Reactions (1–8)"
           className={cn(
-            "inline-flex h-8 w-8 items-center justify-center rounded-full transition-[transform,colors] duration-150 ease-[var(--ease-out)] active:scale-95 md:h-7 md:w-7",
+            "inline-flex h-8 w-8 items-center justify-center rounded-full transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-95 md:h-7 md:w-7",
             emotesOpen
               ? "bg-primary/15 text-primary"
-              : "text-muted-foreground hover:bg-subtle hover:text-foreground",
+              : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
           )}
         >
           <Smile className="h-4 w-4 md:h-3.5 md:w-3.5" aria-hidden="true" />
@@ -465,10 +465,10 @@ export const WorldFloatingBottomHud = memo(function WorldFloatingBottomHud({
           aria-label={isSitting ? "Stand up" : "Sit at my desk"}
           title={isSitting ? "Stand up" : "Sit at my desk"}
           className={cn(
-            "inline-flex h-8 w-8 items-center justify-center gap-1 rounded-full font-mono text-[11px] font-medium transition-[transform,colors] duration-150 ease-[var(--ease-out)] active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:h-7 [@media(hover:hover)_and_(pointer:fine)]:w-auto [@media(hover:hover)_and_(pointer:fine)]:px-2.5",
+            "inline-flex h-8 w-8 items-center justify-center gap-1 rounded-full font-mono text-[11px] font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:h-7 [@media(hover:hover)_and_(pointer:fine)]:w-auto [@media(hover:hover)_and_(pointer:fine)]:px-2.5",
             isSitting
               ? "bg-primary/15 text-primary"
-              : "text-foreground hover:bg-subtle",
+              : "text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle",
           )}
         >
           <Armchair className="h-3.5 w-3.5" aria-hidden="true" />

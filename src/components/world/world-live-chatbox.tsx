@@ -181,7 +181,7 @@ export const WorldLiveChatbox = memo(function WorldLiveChatbox({
           key={phrase}
           type="button"
           onClick={() => sendText(phrase)}
-          className="shrink-0 whitespace-nowrap rounded-md border border-border/75 bg-subtle/85 px-2 py-0.5 text-[11px] font-medium text-foreground transition-[transform,colors] duration-120 ease-[var(--ease-out)] active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/40 [@media(hover:hover)_and_(pointer:fine)]:hover:text-primary"
+          className="shrink-0 whitespace-nowrap rounded-md border border-border/75 bg-subtle/85 px-2 py-0.5 text-[11px] font-medium text-foreground transition-[transform,color,border-color] duration-120 ease-[var(--ease-out)] active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/40 [@media(hover:hover)_and_(pointer:fine)]:hover:text-primary"
         >
           {phrase}
         </button>

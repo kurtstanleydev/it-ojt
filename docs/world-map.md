@@ -299,7 +299,7 @@
 - `vehicles/speed-hump-physics.ts` (126L) — createHumpSuspensionState, stepVehicleHumpSuspension
 - `vehicles/vehicle-hitboxes.ts` (382L) — MOTO_CAPSULE_HALF_LEN, MOTO_CAPSULE_RADIUS, TRICYCLE_SIDECAR_OFFSET_X
 
-## `src/components/world` (96 files)
+## `src/components/world` (98 files)
 
 ### (root)
 - `use-store-experience.ts` (339L) — useStoreExperience
@@ -313,11 +313,12 @@
 - `world-active-modal.tsx` (307L) — WorldActiveModal
 - `world-avatar-preview-3d.tsx` (357L) — WorldAvatarPreview3D
 - `world-avatar-style-controls.tsx` (212L) — AvatarSwatchGrid, AvatarOptionChips, AvatarPresetCard
-- `world-basketball-hud.tsx` ([!495L]) — WorldBasketballHud
-- `world-basketball-multiplayer.tsx` ([!472L]) — formatCourtClock, FullCourtControlsOverlay, WorldBasketballMultiplayer
-- `world-basketball-scorebug.tsx` (267L) — BasketballScorebug, BasketballDesktopActionBar
-- `world-basketball-style-bar.tsx` (431L) — BasketballStyleIcon, BasketballStyleDock, BasketballShotMeter
-- `world-boxing-controls.tsx` (303L) — BoxingActiveHud
+- `world-basketball-fullcourt-hud.tsx` (264L) — formatCourtClock, FullCourtScorebug, FullCourtControlsOverlay
+- `world-basketball-hud.tsx` ([!484L]) — WorldBasketballHud
+- `world-basketball-multiplayer.tsx` (349L) — WorldBasketballMultiplayer
+- `world-basketball-scorebug.tsx` (284L) — BasketballScorebug, BasketballDesktopActionBar
+- `world-basketball-style-bar.tsx` (438L) — BasketballStyleIcon, BasketballStyleDock, BasketballShotMeter
+- `world-boxing-controls.tsx` (342L) — BoxingActiveHud
 - `world-boxing-hud.tsx` ([!488L]) — WorldBoxingHud
 - `world-city-map-svg.tsx` (257L) — WorldCityMapSvg
 - `world-controls-editor.tsx` (396L) — WorldControlsEditor
@@ -361,7 +362,8 @@
 - `world-office-canvas.tsx` (353L) — WorldOfficeCanvas
 - `world-onboarding-overlay.tsx` (303L) — WorldOnboardingOverlay
 - `world-overlays.tsx` ([!486L]) — resolveInteractPanel, WorldViewportControls
-- `world-racquet-hotbar.tsx` (293L) — WorldRacquetHotbar
+- `world-racquet-desktop-hud.tsx` (344L) — WorldRacquetDesktopHud
+- `world-racquet-hotbar.tsx` (377L) — WorldRacquetHotbar
 - `world-racquet-hud.tsx` ([!465L]) — WorldRacquetHud
 - `world-racquet-mobile-controls.tsx` (215L) — ShuttlecockIcon, SpiritIcon, WorldRacquetMobileControls
 - `world-racquet-setup.tsx` (150L) — WorldRacquetSetup

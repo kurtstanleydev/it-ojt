@@ -1,9 +1,20 @@
 import React from "react";
 import { createRoot, type Root } from "react-dom/client";
 import * as THREE from "three";
+import { FullCourtControlsOverlay, FullCourtScorebug } from "@/components/world/world-basketball-fullcourt-hud";
+import { BasketballDesktopActionBar, BasketballScorebug } from "@/components/world/world-basketball-scorebug";
+import { BasketballStyleDock } from "@/components/world/world-basketball-style-bar";
+import { BoxingActiveHud } from "@/components/world/world-boxing-controls";
+import { WorldFloatingBottomHud, WorldFloatingTopHud } from "@/components/world/world-hud";
 import { WorldKartHud } from "@/components/world/world-kart-hud";
+import { WorldLiveChatbox } from "@/components/world/world-live-chatbox";
+import { WorldMiniMap } from "@/components/world/world-minimap";
 import { WorldRacquetHotbar } from "@/components/world/world-racquet-hotbar";
+import { createFullCourtMatch, snapshotFullCourtFrame } from "@/lib/world/basketball/fullcourt-sim";
+import { createBasketballMatchState, snapshotBasketballDisplay } from "@/lib/world/basketball/kuroko-engine";
+import { KUROKO_STYLES } from "@/lib/world/basketball/kuroko-styles";
 import type { WorldPerfTelemetry } from "@/lib/world/engine/dynamic-resolution";
+import { createBoxingSim } from "@/lib/world/games/boxing-sim";
 import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
 import { createRacquetMatch, snapshotRacquetFrame } from "@/lib/world/games/racquet-sim";
 import type { RacquetLiveFrame } from "@/lib/world/games/racquet-types";
@@ -83,15 +94,15 @@ function waitFrames(count: number): Promise<void> {
   });
 }
 
-function buildBadmFrame(withBubble: boolean): RacquetLiveFrame {
-  const sim = createRacquetMatch("badminton", "bot", "pro", "slam");
+function buildBadmFrame(withBubble: boolean, calm = false): RacquetLiveFrame {
+  const sim = createRacquetMatch("badminton", "bot", calm ? "casual" : "pro", calm ? "curve" : "slam");
   sim.phase = "rally";
   sim.status = "playing";
-  sim.playerScore = 6;
-  sim.opponentScore = 5;
-  sim.rallyCount = 11;
-  sim.tension = 78;
-  sim.playerStamina = 82;
+  sim.playerScore = calm ? 2 : 6;
+  sim.opponentScore = calm ? 3 : 5;
+  sim.rallyCount = calm ? 1 : 11;
+  sim.tension = calm ? 12 : 78;
+  sim.playerStamina = calm ? 92 : 82;
   sim.playerX = 0.25;
   sim.playerZ = 3.9;
   sim.opponentX = -1.1;
@@ -106,16 +117,16 @@ function buildBadmFrame(withBubble: boolean): RacquetLiveFrame {
   sim.targetZ = -5.8;
   sim.playerAimX = -1.8;
   sim.playerAimZ = -6.2;
-  sim.playerJumpY = 0.45;
-  sim.playerSwing = 0.78;
-  sim.playerSwingKind = "smash";
-  sim.playerCharge = 0.62;
-  sim.playerBubbleTimer = withBubble ? 0.65 : 0;
-  sim.bubbleCooldown = withBubble ? 6.2 : 0;
-  sim.awakening = 100;
-  sim.spiritArmed = true;
-  sim.impactSeq = 1;
-  sim.timingGrade = "perfect";
+  sim.playerJumpY = calm ? 0 : 0.45;
+  sim.playerSwing = calm ? 0 : 0.78;
+  sim.playerSwingKind = calm ? "drive" : "smash";
+  sim.playerCharge = calm ? 0 : 0.62;
+  sim.playerBubbleTimer = !calm && withBubble ? 0.65 : 0;
+  sim.bubbleCooldown = !calm && withBubble ? 6.2 : 0;
+  sim.awakening = calm ? 26 : 100;
+  sim.spiritArmed = !calm;
+  sim.impactSeq = calm ? 0 : 1;
+  sim.timingGrade = calm ? "none" : "perfect";
   return snapshotRacquetFrame(sim, undefined, "player", "dynamic");
 }
 
@@ -144,22 +155,24 @@ function renderKartOverlay(trackId: KartTrackId, compact: boolean): void {
   );
 }
 
-function renderBadmOverlay(frame: RacquetLiveFrame, withBubble: boolean): void {
+function renderBadmOverlay(frame: RacquetLiveFrame, withBubble: boolean, calm = false): void {
   const uiFx = getWorldUiFxProfile(quality);
   overlayRoot.render(
     React.createElement(WorldRacquetHotbar, {
       activeMode: "bot",
-      oppLabel: "PRO BOT",
+      oppLabel: calm ? "BOT" : "PRO BOT",
       cameraLabel: "Action Cam",
       cameraMode: "dynamic",
       hud: frame,
       uiFx,
-      callout: {
-        seq: 1,
-        text: withBubble ? "BUBBLE GUARD!" : "JUMP SPIKE!",
-        tone: "cyan",
-        grade: "perfect",
-      },
+      callout: calm
+        ? null
+        : {
+            seq: 1,
+            text: withBubble ? "BUBBLE GUARD!" : "JUMP SPIKE!",
+            tone: "cyan",
+            grade: "perfect",
+          },
       padKnob: { x: 0.3, z: -0.25 },
       padRef: { current: null },
       onCycleCamera: () => {},
@@ -182,6 +195,162 @@ function renderBadmOverlay(frame: RacquetLiveFrame, withBubble: boolean): void {
   );
 }
 
+function renderBoxingOverlay(): void {
+  const uiFx = getWorldUiFxProfile(quality);
+  const snap = createBoxingSim({ hostId: "u-verify", hostName: "Kurt", mode: "bot", difficulty: "pro", roundsToWin: 2 });
+  snap.status = "fighting";
+  snap.blue.hp = 74;
+  snap.blue.special = 65;
+  snap.red.hp = 52;
+  snap.red.special = 100;
+  snap.roundTimeLeftSec = 47;
+  overlayRoot.render(
+    React.createElement(BoxingActiveHud, {
+      snap,
+      myCorner: "blue",
+      isHost: true,
+      flashBadge: "COUNTER!",
+      uiFx,
+      onApplyMoveDir: () => {},
+      onPerformMove: () => {},
+      onJoinRed: () => {},
+      onSparBot: () => {},
+      onNextRound: () => {},
+      onOpenSetup: () => {},
+      onExit: () => {},
+    }),
+  );
+}
+
+function renderHoopsOverlay(): void {
+  const uiFx = getWorldUiFxProfile(quality);
+  const sim = createBasketballMatchState("aomine");
+  sim.playerScore = 12;
+  sim.botScore = 9;
+  sim.stamina = 78;
+  sim.zoneGauge = 64;
+  const display = snapshotBasketballDisplay(sim);
+  const spec = KUROKO_STYLES[display.styleId];
+  overlayRoot.render(
+    React.createElement(
+      React.Fragment,
+      null,
+      React.createElement(BasketballScorebug, {
+        display,
+        uiFx,
+        onCycleStyle: () => {},
+        onToggleCam: () => {},
+        onOpenMenu: () => {},
+        onExit: () => {},
+      }),
+      React.createElement(
+        "div",
+        { className: "pointer-events-none absolute inset-x-4 bottom-4 z-30 flex items-end justify-between gap-4" },
+        React.createElement(BasketballStyleDock, {
+          display,
+          accentHex: spec.accentHex,
+          uiFx,
+          onSelectStyle: () => {},
+          onEnterZone: () => {},
+        }),
+        React.createElement(BasketballDesktopActionBar, {
+          display,
+          accentHex: spec.accentHex,
+          uiFx,
+          onCrossoverOrSteal: () => {},
+          onPumpFake: () => {},
+          onPrimaryDown: () => {},
+          onPrimaryUp: () => {},
+          onEnterZone: () => {},
+        }),
+      ),
+    ),
+  );
+}
+
+function renderFullCourtOverlay(): void {
+  const uiFx = getWorldUiFxProfile(quality);
+  const sim = createFullCourtMatch("3v3", "solo", "u-verify", "Kurt");
+  sim.blueScore = 10;
+  sim.redScore = 8;
+  const frame = snapshotFullCourtFrame(sim);
+  overlayRoot.render(
+    React.createElement(
+      React.Fragment,
+      null,
+      React.createElement(FullCourtScorebug, {
+        frame,
+        uiFx,
+        mode: "solo",
+        onOpenMenu: () => {},
+        onExit: () => {},
+      }),
+      React.createElement(FullCourtControlsOverlay, {
+        frame,
+        uiFx,
+        onStickChange: () => {},
+        onShootDown: () => {},
+        onShootUp: () => {},
+        onPassOrSwitch: () => {},
+        onDriveDown: () => {},
+        onDriveUp: () => {},
+      }),
+    ),
+  );
+}
+
+function renderRoamOverlay(): void {
+  overlayRoot.render(
+    React.createElement(
+      React.Fragment,
+      null,
+      React.createElement(WorldFloatingTopHud, {
+        onlineCount: 4,
+        fpsReadout: null,
+        skyMood: "day",
+        cameraMode: "follow",
+        soundscape: "off",
+        focusSecondsLeft: null,
+        drawerOpen: false,
+        hasUnreadActivity: false,
+        isFullView: false,
+        isLandscapeMode: false,
+        onCycleSkyMood: () => {},
+        onCycleCamera: () => {},
+        onCycleSoundscape: () => {},
+        onToggleFocusTimer: () => {},
+        onToggleFullView: () => {},
+        onToggleLandscapeView: () => {},
+        onOpenTeam: () => {},
+        onToggleDrawer: () => {},
+      }),
+      React.createElement(
+        "div",
+        { className: "pointer-events-auto absolute top-[46px] right-2.5 z-20" },
+        React.createElement(WorldMiniMap, {
+          playerPos: { x: -640, y: 1780 },
+          hidden: false,
+          graphicsQuality: quality,
+          onWalkToPoint: () => {},
+          onOpenFullMap: () => {},
+        }),
+      ),
+      React.createElement(WorldLiveChatbox, {
+        activity: [],
+        onlineMembers: [{ id: "u-verify", firstName: "Kurt" }],
+        currentUserName: "Kurt",
+        graphicsQuality: quality,
+        onSendChat: () => {},
+      }),
+      React.createElement(WorldFloatingBottomHud, {
+        isSitting: false,
+        onEmote: () => {},
+        onToggleSit: () => {},
+      }),
+    ),
+  );
+}
+
 async function applyPreset(presetId: string, compact = false): Promise<void> {
   if (!engine) return;
   if (activeModeKind === "kart") {
@@ -194,13 +363,42 @@ async function applyPreset(presetId: string, compact = false): Promise<void> {
 
   if (presetId.startsWith("badm")) {
     activeModeKind = "badm";
+    const calm = presetId === "badm-calm";
     const withBubble = presetId === "badm-desktop" || presetId === "badm-potato";
-    const frame = buildBadmFrame(withBubble);
+    const frame = buildBadmFrame(withBubble, calm);
     const seed: RacquetLiveFrame = { ...frame, playerSwing: 0, impactSeq: 0 };
     engine.handle.setRacquetFrame(seed);
-    renderBadmOverlay(frame, withBubble);
+    renderBadmOverlay(frame, withBubble, calm);
     await waitFrames(1);
     engine.handle.setRacquetFrame(frame);
+    await waitFrames(2);
+    return;
+  }
+
+  if (presetId === "boxing-desktop") {
+    activeModeKind = "island";
+    engine.handle.resetCamera();
+    engine.handle.teleportToZone("gym");
+    renderBoxingOverlay();
+    await waitFrames(2);
+    return;
+  }
+
+  if (presetId === "hoops-desktop" || presetId === "fullcourt-desktop") {
+    activeModeKind = "island";
+    engine.handle.resetCamera();
+    engine.handle.teleportToZone("basketball-court");
+    if (presetId === "hoops-desktop") renderHoopsOverlay();
+    else renderFullCourtOverlay();
+    await waitFrames(2);
+    return;
+  }
+
+  if (presetId === "roam-desktop") {
+    activeModeKind = "island";
+    engine.handle.resetCamera();
+    engine.handle.teleportToZone("fountain");
+    renderRoamOverlay();
     await waitFrames(2);
     return;
   }

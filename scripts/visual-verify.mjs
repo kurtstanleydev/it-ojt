@@ -11,9 +11,14 @@ const CACHE_DIR = path.join(ROOT, "node_modules", ".cache", "visual-verify");
 
 const PRESETS = {
   "badm-desktop": { viewport: { width: 1280, height: 720 }, quality: "high", touch: false, pool: "desk-high", maxCalls: 360 },
+  "badm-calm": { viewport: { width: 1280, height: 720 }, quality: "high", touch: false, pool: "desk-high", maxCalls: 360 },
   "badm-mobile-land": { viewport: { width: 844, height: 390 }, quality: "high", touch: true, compact: true, pool: "touch-high", maxCalls: 360 },
   "badm-mobile-port": { viewport: { width: 390, height: 844 }, quality: "high", touch: true, compact: false, pool: "touch-high", maxCalls: 360 },
   "badm-potato": { viewport: { width: 1280, height: 720 }, quality: "potato", touch: false, pool: "desk-potato", maxCalls: 180 },
+  "boxing-desktop": { viewport: { width: 1280, height: 720 }, quality: "high", touch: false, pool: "desk-high", maxCalls: 420 },
+  "hoops-desktop": { viewport: { width: 1280, height: 720 }, quality: "high", touch: false, pool: "desk-high", maxCalls: 420 },
+  "fullcourt-desktop": { viewport: { width: 1280, height: 720 }, quality: "high", touch: false, pool: "desk-high", maxCalls: 420 },
+  "roam-desktop": { viewport: { width: 1280, height: 720 }, quality: "high", touch: false, pool: "desk-high", maxCalls: 420 },
   "kart-ojt": { viewport: { width: 1280, height: 720 }, quality: "high", touch: false, pool: "desk-high", maxCalls: 220 },
   "kart-mayon": { viewport: { width: 1280, height: 720 }, quality: "high", touch: false, pool: "desk-high", maxCalls: 220 },
   "kart-bgc": { viewport: { width: 1280, height: 720 }, quality: "high", touch: false, pool: "desk-high", maxCalls: 220 },
@@ -28,7 +33,8 @@ const PRESETS = {
 
 const GROUPS = {
   quick: ["badm-desktop", "badm-mobile-land", "kart-ojt", "island-jabili", "kart-ojt-potato"],
-  badm: ["badm-desktop", "badm-mobile-land", "badm-mobile-port", "badm-potato"],
+  badm: ["badm-desktop", "badm-calm", "badm-mobile-land", "badm-mobile-port", "badm-potato"],
+  hud: ["badm-calm", "badm-desktop", "boxing-desktop", "hoops-desktop", "fullcourt-desktop", "roam-desktop"],
   kart: ["kart-ojt", "kart-mayon", "kart-bgc", "kart-mobile-land", "kart-ojt-potato"],
   island: ["island-town", "island-jabili", "island-plaza", "island-campus", "island-potato"],
   potato: ["badm-potato", "kart-ojt-potato", "island-potato"],
@@ -81,11 +87,31 @@ function findBrowserExecutable() {
   throw new Error("No Chrome/Edge executable found. Set CHROME_PATH env var.");
 }
 
+function latestMtimeMs(dir) {
+  let max = 0;
+  if (!fs.existsSync(dir)) return max;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      const sub = latestMtimeMs(full);
+      if (sub > max) max = sub;
+    } else if (entry.name.endsWith(".tsx") || entry.name.endsWith(".ts") || entry.name.endsWith(".css")) {
+      const m = fs.statSync(full).mtimeMs;
+      if (m > max) max = m;
+    }
+  }
+  return max;
+}
+
 async function compileCssCached() {
   const globalsPath = path.join(ROOT, "src", "app", "globals.css");
   const cacheCssPath = path.join(CACHE_DIR, "styles.css");
   const metaPath = path.join(CACHE_DIR, "styles.meta.json");
-  const mtimeMs = fs.statSync(globalsPath).mtimeMs;
+  const mtimeMs = Math.max(
+    fs.statSync(globalsPath).mtimeMs,
+    latestMtimeMs(path.join(ROOT, "src", "components", "world")),
+    fs.statSync(path.join(ROOT, "scripts", "world-harness.tsx")).mtimeMs,
+  );
   if (fs.existsSync(cacheCssPath) && fs.existsSync(metaPath)) {
     try {
       const meta = JSON.parse(fs.readFileSync(metaPath, "utf8"));
@@ -299,6 +325,7 @@ const html = `<!doctype html>
 <html class="dark">
 <head>
   <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <style>${cssContent}</style>
   <style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#09090b;}</style>
   <script>window.process = { env: { NODE_ENV: "production" } };</script>

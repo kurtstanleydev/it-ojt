@@ -1,8 +1,13 @@
 "use client";
 
-import { Menu, Play, RotateCcw, X } from "lucide-react";
+import { Play, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import {
+  formatCourtClock,
+  FullCourtControlsOverlay,
+  FullCourtScorebug,
+} from "@/components/world/world-basketball-fullcourt-hud";
 import { MinigameMatchMenu } from "@/components/world/world-minigame-pause";
 import { BasketballWinHero } from "@/components/world/world-win-celebration";
 import { applyFullCourtSync, createFullCourtMatch, handoffFullCourtPlayerToBot, packFullCourtSync, snapshotFullCourtFrame, stepFullCourtClientVisuals, stepFullCourtMatch } from "@/lib/world/basketball/fullcourt-sim";
@@ -14,132 +19,12 @@ import { playGameWinFanfare } from "@/lib/world/sfx";
 import { playBasketballSfx } from "@/lib/world/sfx-basketball";
 import { cn } from "@/lib/utils";
 
+export { formatCourtClock, FullCourtControlsOverlay, FullCourtScorebug };
+
 const DEFAULT_UI_FX = getWorldUiFxProfile("balanced");
 
 const HOOPS_TOPIC = "world_hoops";
 const FORMATS: readonly FullCourtFormat[] = ["1v1", "2v2", "3v3"];
-
-export function formatCourtClock(sec: number): string {
-  const s = Math.max(0, Math.ceil(sec));
-  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
-}
-
-/** Shared NBA Live Mobile Thumbstick + Curved Shot Meter + 3 Circular Tactile Action Buttons. */
-export function FullCourtControlsOverlay({
-  frame, uiFx = DEFAULT_UI_FX, onStickChange, onShootDown, onShootUp, onPassOrSwitch, onDriveDown, onDriveUp,
-}: {
-  frame: FullCourtLiveFrame;
-  uiFx?: WorldUiFxProfile;
-  onStickChange: (mx: number, mz: number) => void;
-  onShootDown: () => void; onShootUp: () => void;
-  onPassOrSwitch: () => void; onDriveDown: () => void; onDriveUp: () => void;
-}) {
-  const padRef = useRef<HTMLDivElement | null>(null);
-  const knobRef = useRef<HTMLDivElement | null>(null);
-  const ptrRef = useRef<number | null>(null);
-  const onOffense = frame.possessionTeam === null || frame.possessionTeam === frame.localTeam;
-  const ctrl = frame.players.find((p) => p.id === frame.controlledPlayerId);
-  const arcLen = 132;
-
-  const updateStick = (cx: number, cy: number) => {
-    const pad = padRef.current; if (!pad) return;
-    const r = pad.getBoundingClientRect(); const maxR = r.width * 0.36;
-    const rx = cx - (r.left + r.width / 2); const ry = cy - (r.top + r.height / 2);
-    const d = Math.hypot(rx, ry); const cl = Math.min(d, maxR);
-    const nx = d > 0.01 ? (rx / d) * (cl / maxR) : 0; const nz = d > 0.01 ? (ry / d) * (cl / maxR) : 0;
-    if (knobRef.current) knobRef.current.style.transform = `translate3d(${nx * maxR}px, ${nz * maxR}px, 0)`;
-    onStickChange(nx, nz);
-  };
-  const resetStick = () => { ptrRef.current = null; if (knobRef.current) knobRef.current.style.transform = "translate3d(0,0,0)"; onStickChange(0, 0); };
-
-  return (
-    <>
-      {frame.callout ? (
-        <div className="pointer-events-none absolute top-16 left-1/2 z-30 -translate-x-1/2 [@media(max-height:520px)]:top-12">
-          <div className={cn(
-            "rounded-md border-l-4 bg-[#090D16]/94 px-3.5 py-1 font-mono text-xs font-black tracking-widest text-white uppercase",
-            uiFx.backdropBlur && "bg-[#090D16]/88 backdrop-blur-sm",
-            uiFx.cardShadows && "shadow-xl",
-            frame.callout.tone === "gold" ? "border-amber-400 text-amber-300" : frame.callout.tone === "green" ? "border-emerald-400 text-emerald-300"
-              : frame.callout.tone === "blue" ? "border-sky-400" : "border-rose-500",
-          )}>{frame.callout.text}</div>
-        </div>
-      ) : null}
-
-      {frame.charging || frame.gradeTimer > 0 ? (
-        <div className="pointer-events-none absolute top-1/2 right-6 z-30 flex -translate-y-1/2 flex-col items-center gap-1">
-          <span className={`rounded-full border bg-[#090D16]/92 px-2.5 py-0.5 font-mono text-[10px] font-black uppercase ${
-            !frame.charging && frame.lastGrade === "GREEN" ? "border-emerald-400 text-emerald-400"
-              : !frame.charging && frame.lastGrade === "GOOD" ? "border-sky-400 text-sky-300"
-              : !frame.charging && frame.lastGrade ? "border-rose-400 text-rose-400" : "border-white/25 text-white"
-          }`}>{!frame.charging && frame.lastGrade ? (frame.lastGrade === "GREEN" ? "GREEN!" : frame.lastGrade) : frame.canDunk ? "DUNK" : `${frame.shotPoints}PT`}</span>
-          <svg viewBox="0 0 64 148" className={cn("h-36 w-16 [@media(max-height:520px)]:h-24 [@media(max-height:520px)]:w-11", uiFx.cardShadows && "drop-shadow-lg")} aria-hidden="true">
-            <path d="M 16 136 Q 52 74 16 12" fill="none" stroke="rgba(9,13,22,0.85)" strokeWidth="14" strokeLinecap="round" />
-            <path d="M 16 136 Q 52 74 16 12" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="8" strokeLinecap="round" />
-            <path d="M 16 136 Q 52 74 16 12" fill="none" stroke="#22C55E" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${(frame.sweetMax - frame.sweetMin) * arcLen} ${arcLen}`} strokeDashoffset={`${-frame.sweetMin * arcLen}`} />
-            <path d="M 16 136 Q 52 74 16 12" fill="none" stroke="#38BDF8" strokeWidth="6" strokeLinecap="round" strokeDasharray={`${Math.max(0, Math.min(1, frame.shotMeter)) * arcLen} ${arcLen}`} />
-          </svg>
-        </div>
-      ) : null}
-
-      <div className="pointer-events-none absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-30 flex flex-col items-center gap-1.5 [@media(max-height:520px)]:bottom-[max(0.45rem,env(safe-area-inset-bottom))]">
-        {ctrl ? (
-          <div className={cn("flex items-center gap-1.5 rounded-full bg-[#090D16]/88 px-2 py-0.5", uiFx.backdropBlur && "bg-[#090D16]/78 backdrop-blur-sm")}>
-            <span className="font-mono text-[9px] font-bold text-white/80">{ctrl.name} #{ctrl.jersey}</span>
-            <div className="h-1.5 w-12 overflow-hidden rounded-full bg-white/15">
-              <div className="h-full rounded-full bg-sky-400 transition-[width] duration-75" style={{ width: `${Math.round(ctrl.stamina)}%` }} />
-            </div>
-          </div>
-        ) : null}
-        <div
-          ref={padRef}
-          onPointerDown={(e) => { ptrRef.current = e.pointerId; e.currentTarget.setPointerCapture(e.pointerId); updateStick(e.clientX, e.clientY); }}
-          onPointerMove={(e) => { if (ptrRef.current === e.pointerId) updateStick(e.clientX, e.clientY); }}
-          onPointerUp={resetStick} onPointerCancel={resetStick}
-          className={cn(
-            "pointer-events-auto relative flex h-28 w-28 items-center justify-center rounded-full border-2 border-white/35 bg-slate-950/55 [touch-action:none] [@media(max-height:520px)]:h-20 [@media(max-height:520px)]:w-20",
-            uiFx.backdropBlur && "bg-white/15 backdrop-blur-[2px]",
-            uiFx.cardShadows && "shadow-2xl",
-          )}
-        >
-          <div className="pointer-events-none absolute inset-2.5 rounded-full border border-white/25" />
-          <div ref={knobRef} className="h-12 w-12 rounded-full border-2 border-white/60 bg-gradient-to-b from-slate-200/80 to-slate-600/85 [@media(max-height:520px)]:h-9 [@media(max-height:520px)]:w-9" />
-          <span className="pointer-events-none absolute bottom-1.5 hidden font-mono text-[8.5px] font-black text-white/75 [@media(hover:hover)_and_(pointer:fine)]:block">WASD</span>
-        </div>
-      </div>
-
-      <div className="pointer-events-none absolute right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex flex-col items-end gap-2.5 select-none [@media(max-height:520px)]:bottom-[max(0.45rem,env(safe-area-inset-bottom))] [@media(max-height:520px)]:gap-1.5">
-        <button type="button" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); onShootDown(); }} onPointerUp={onShootUp} onPointerCancel={onShootUp}
-          className={cn("pointer-events-auto flex h-20 w-20 flex-col items-center justify-center rounded-full border-[3px] border-sky-300/85 bg-gradient-to-b from-slate-700/92 to-slate-950/95 text-white ring-2 ring-black/45 active:scale-95 [touch-action:manipulation] [@media(max-height:520px)]:h-15 [@media(max-height:520px)]:w-15", uiFx.cardShadows && "shadow-2xl")}>
-          <span className="font-mono text-[10px] font-black tracking-wider text-sky-200 [@media(max-height:520px)]:text-[9px]">{onOffense ? (frame.canDunk ? "DUNK" : "SHOOT") : "BLOCK"}</span>
-          <svg viewBox="0 0 36 32" className="mt-0.5 h-7 w-8 stroke-white [@media(max-height:520px)]:h-5 [@media(max-height:520px)]:w-6" fill="none" strokeWidth="2.1" aria-hidden="true">
-            <rect x="4" y="3" width="28" height="17" rx="2" /><rect x="13" y="10" width="10" height="7" />
-            <ellipse cx="18" cy="21" rx="6.5" ry="2.2" stroke="#F97316" /><path d="M12.5 22 L15 29 M18 23 L18 29 M23.5 22 L21 29" strokeOpacity="0.85" />
-          </svg>
-          <span className="font-mono text-[8px] text-white/55 [@media(max-height:520px)]:hidden">SPC</span>
-        </button>
-        <div className="flex items-center gap-3 [@media(max-height:520px)]:gap-2">
-          <button type="button" onPointerDown={onPassOrSwitch}
-            className={cn("pointer-events-auto flex h-[68px] w-[68px] flex-col items-center justify-center rounded-full border-[2.5px] border-sky-200/75 bg-gradient-to-b from-slate-700/90 to-slate-950/95 text-white ring-2 ring-black/45 active:scale-95 [touch-action:manipulation] [@media(max-height:520px)]:h-[52px] [@media(max-height:520px)]:w-[52px]", uiFx.cardShadows && "shadow-xl")}>
-            <span className="font-mono text-[9.5px] font-black tracking-wider [@media(max-height:520px)]:text-[8.5px]">{onOffense ? "PASS" : "SWITCH"}</span>
-            <svg viewBox="0 0 32 26" className="mt-0.5 h-5 w-6 stroke-white [@media(max-height:520px)]:h-4 [@media(max-height:520px)]:w-5" fill="none" strokeWidth="2" aria-hidden="true">
-              <circle cx="15" cy="11" r="7" /><path d="M5 20 Q15 25 26 17 M22 14 L27 17 L23 22" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            <span className="font-mono text-[8px] text-white/55 [@media(max-height:520px)]:hidden">Q</span>
-          </button>
-          <button type="button" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); onDriveDown(); }} onPointerUp={onDriveUp} onPointerCancel={onDriveUp}
-            className={cn("pointer-events-auto flex h-[68px] w-[68px] flex-col items-center justify-center rounded-full border-[2.5px] border-amber-300/80 bg-gradient-to-b from-slate-700/90 to-slate-950/95 text-white ring-2 ring-black/45 active:scale-95 [touch-action:manipulation] [@media(max-height:520px)]:h-[52px] [@media(max-height:520px)]:w-[52px]", uiFx.cardShadows && "shadow-xl")}>
-            <span className="font-mono text-[9.5px] font-black tracking-wider text-amber-200 [@media(max-height:520px)]:text-[8.5px]">{onOffense ? "DRIVE" : "STEAL"}</span>
-            <svg viewBox="0 0 32 24" className="mt-0.5 h-5 w-6 stroke-white [@media(max-height:520px)]:h-4 [@media(max-height:520px)]:w-5" fill="none" strokeWidth="2" aria-hidden="true">
-              <path d="M4 16 L11 16 L17 7 L25 14 L27 18 L9 18 Z" strokeLinejoin="round" /><path d="M3 10 H10 M2 13 H8" strokeLinecap="round" />
-            </svg>
-            <span className="font-mono text-[8px] text-white/55 [@media(max-height:520px)]:hidden">SHIFT</span>
-          </button>
-        </div>
-      </div>
-    </>
-  );
-}
 
 interface LobbyState {
   matchId: string; hostId: string; format: FullCourtFormat;
@@ -372,21 +257,13 @@ export function WorldBasketballMultiplayer({
 
   return (
     <>
-      <div className="pointer-events-none absolute top-2.5 right-3 left-3 z-40 flex justify-center [@media(max-height:520px)]:top-1.5">
-        <div className={cn("pointer-events-auto flex max-w-full flex-nowrap items-center gap-1.5 rounded-full border border-white/18 px-2.5 py-1.5 text-white [@media(max-height:520px)]:px-2 [@media(max-height:520px)]:py-1", uiFx.hudPillClass)}>
-          <div className="flex items-center overflow-hidden rounded-full border border-white/15 font-mono text-xs font-black tabular-nums">
-            <span className="bg-blue-700 px-2.5 py-0.5 text-white">BLU {frame.blueScore}</span>
-            <span className="bg-red-700 px-2.5 py-0.5 text-amber-100">RED {frame.redScore}</span>
-          </div>
-          <span className="px-1 font-mono text-[11px] font-bold tabular-nums">Q{frame.quarter} {formatCourtClock(frame.clockSec)}</span>
-          <span className="rounded-full bg-red-600 px-2 py-0.5 font-mono text-[10.5px] font-black tabular-nums">:{String(Math.ceil(frame.shotClockSec)).padStart(2, "0")}</span>
-          <span className="h-4 w-px bg-white/15" />
-          <button type="button" onClick={() => setMenuOpen(true)} aria-label="Open match menu" title="Match menu" className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-white/85 hover:bg-white/20 hover:text-white">
-            <Menu className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-          <button type="button" onClick={onExit} aria-label="Leave court" title="Leave court (Esc)" className="inline-flex h-6 w-6 items-center justify-center rounded-full text-white/70 hover:bg-white/15 hover:text-white"><X className="h-3.5 w-3.5" /></button>
-        </div>
-      </div>
+      <FullCourtScorebug
+        frame={frame}
+        uiFx={uiFx}
+        mode="online"
+        onOpenMenu={() => setMenuOpen(true)}
+        onExit={onExit}
+      />
 
       {menuOpen && !frame.finished ? (
         <MinigameMatchMenu

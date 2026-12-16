@@ -448,14 +448,14 @@ export function WorldRacquetHud({
         />
       ) : null}
       {hud.status !== "playing" ? (
-        <div data-racquet-ui="true" className="pointer-events-none absolute right-3 bottom-5 left-3 z-30 flex justify-center">
-          <div className={cn("pointer-events-auto flex w-full max-w-md items-center justify-between gap-2 rounded-xl border border-white/15 px-3.5 py-2.5 text-white", uiFx.panelSurfaceClass)}>
-            <span className="font-mono text-xs font-bold text-amber-300">{hud.callout}</span>
+        <div data-racquet-ui="true" className="pointer-events-none absolute right-4 bottom-5 left-4 z-30 flex justify-center">
+          <div className={cn("pointer-events-auto flex w-full max-w-md items-center justify-between gap-3 rounded-xl border border-white/12 bg-[#0B0E14]/90 px-4 py-2.5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_12px_32px_-8px_rgba(0,0,0,0.7)]", uiFx.backdropBlur && "backdrop-blur-md")}>
+            <span className="font-mono text-xs font-semibold text-white/90">{hud.callout}</span>
             <div className="flex items-center gap-1.5">
               {hud.status === "lobby"
                 ? <Button type="button" size="sm" onClick={() => startMatch("bot", setupDiff, setupSpirit)} className="h-8">Play vs Bot</Button>
-                : <Button type="button" size="sm" onClick={() => startMatch(activeMode, setupDiff, setupSpirit)} className="h-8 gap-1"><RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />Rematch</Button>}
-              <Button type="button" size="sm" variant="outline" onClick={onExit} className="h-8 border-white/25 bg-white/10 text-white hover:bg-white/20">Exit</Button>
+                : <Button type="button" size="sm" onClick={() => startMatch(activeMode, setupDiff, setupSpirit)} className="h-8 gap-1.5"><RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />Rematch</Button>}
+              <Button type="button" size="sm" variant="outline" onClick={onExit} className="h-8 border-white/15 bg-white/8 text-white hover:bg-white/16">Exit</Button>
             </div>
           </div>
         </div>

@@ -8,6 +8,7 @@ import { getWorldUiFxProfile, type WorldUiFxProfile } from "@/lib/world/graphics
 import { cn } from "@/lib/utils";
 
 const DEFAULT_UI_FX = getWorldUiFxProfile("balanced");
+const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60";
 
 /** Top ESPN/NBA Broadcast Matchup Scorebug (44px high, zero court obstruction). */
 export function BasketballScorebug({
@@ -41,9 +42,17 @@ export function BasketballScorebug({
             ? "DUNK"
             : display.zoneLabel;
 
+  const glassSurface = cn(
+    "border border-white/14 bg-slate-950/90 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]",
+    uiFx.backdropBlur && "backdrop-blur-md",
+    uiFx.cardShadows && "shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_28px_-8px_rgba(0,0,0,0.65)]",
+  );
+
   return (
-    <div className="pointer-events-none absolute top-2.5 right-3 left-3 z-30 flex justify-center [@media(max-height:520px)]:top-1.5">
-      <div className={cn("pointer-events-auto flex h-11 items-center gap-2 rounded-full border border-white/14 px-2.5 text-white [@media(max-height:520px)]:h-9 [@media(max-height:520px)]:gap-1.5 [@media(max-height:520px)]:px-2", uiFx.hudPillClass)}>
+    <div className="pointer-events-none absolute top-3 right-3 left-3 z-30 flex items-start justify-between gap-2 sm:grid sm:grid-cols-[1fr_auto_1fr] [@media(max-height:520px)]:top-1.5">
+      <div aria-hidden="true" className="hidden sm:block" />
+
+      <div className={cn("pointer-events-auto flex h-10 items-center gap-2.5 rounded-xl px-3 font-mono [@media(max-height:520px)]:h-9 [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:px-2.5", glassSurface)}>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
@@ -51,23 +60,23 @@ export function BasketballScorebug({
             title={`${spec.title} · Tap or press 1–5 to switch`}
             aria-label={`Active style ${spec.title}, tap to switch`}
             style={{ backgroundColor: spec.accentHex }}
-            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-white transition-transform active:scale-95"
+            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-white transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.94]"
           >
             <BasketballStyleIcon id={display.styleId} className="h-3.5 w-3.5" />
           </button>
-          <span className="hidden font-mono text-[10px] font-bold tracking-wider text-white/75 sm:inline">
+          <span className="hidden text-[10.5px] font-semibold tracking-wider text-white/70 sm:inline">
             YOU
           </span>
           {playerBall ? (
-            <span className="h-2 w-2 rounded-full bg-orange-400" aria-label="Your possession" />
+            <span className="h-1.5 w-1.5 rounded-full bg-orange-400" aria-label="Your possession" />
           ) : null}
-          <span className="min-w-[1.5rem] text-center font-mono text-base font-black tabular-nums">
+          <span className="min-w-[1.5ch] text-center text-[17px] font-extrabold leading-none tabular-nums">
             {display.playerScore}
           </span>
           {display.streak >= 2 ? (
             <span
               style={{ backgroundColor: spec.accentHex }}
-              className="hidden items-center gap-0.5 rounded-full px-1.5 py-0.5 font-mono text-[9px] font-black text-white tabular-nums sm:inline-flex"
+              className="hidden items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[9px] font-black text-white tabular-nums sm:inline-flex"
             >
               <Flame className="h-2.5 w-2.5" aria-hidden="true" />
               {display.streak}x
@@ -75,24 +84,24 @@ export function BasketballScorebug({
           ) : null}
         </div>
 
-        <span className="h-5 w-px bg-white/15" />
+        <span className="h-4 w-px bg-white/14" />
 
         <div className="flex items-center gap-1.5">
           <span
             className={cn(
-              "min-w-[2.1rem] rounded-md px-1.5 py-0.5 text-center font-mono text-xs font-black tabular-nums",
-              lowShotClock ? "bg-red-600 text-white" : "bg-white/10 text-amber-300",
+              "min-w-[2rem] rounded-md px-1.5 py-0.5 text-center text-xs font-extrabold tabular-nums",
+              lowShotClock ? "bg-rose-600 text-white" : "bg-white/10 text-amber-300",
             )}
           >
             {Math.ceil(display.shotClock)}
           </span>
           <span
             className={cn(
-              "rounded-full px-2 py-0.5 font-mono text-[9.5px] font-black tracking-wide",
+              "rounded-md px-1.5 py-0.5 text-[9.5px] font-bold tracking-wide",
               display.mustClearArc && playerBall
-                ? "bg-amber-500/25 text-amber-300"
+                ? "bg-amber-500/22 text-amber-300"
                 : display.possession === "loose"
-                  ? "bg-yellow-500/25 text-yellow-300"
+                  ? "bg-yellow-500/22 text-yellow-300"
                   : botBall
                     ? "bg-sky-500/20 text-sky-300"
                     : "bg-emerald-500/20 text-emerald-300",
@@ -102,36 +111,40 @@ export function BasketballScorebug({
           </span>
         </div>
 
-        <span className="h-5 w-px bg-white/15" />
+        <span className="h-4 w-px bg-white/14" />
 
         <div className="flex items-center gap-1.5">
-          <span className="min-w-[1.5rem] text-center font-mono text-base font-black text-red-400 tabular-nums">
+          <span className="min-w-[1.5ch] text-center text-[17px] font-extrabold leading-none text-rose-400 tabular-nums">
             {display.botScore}
           </span>
           {botBall ? (
-            <span className="h-2 w-2 rounded-full bg-red-500" aria-label="Rival possession" />
+            <span className="h-1.5 w-1.5 rounded-full bg-rose-500" aria-label="Rival possession" />
           ) : null}
-          <span className="hidden font-mono text-[10px] font-bold tracking-wider text-white/75 sm:inline">
+          <span className="hidden text-[10.5px] font-semibold tracking-wider text-white/70 sm:inline">
             RIVAL #7
           </span>
           {display.botInZone ? (
-            <span className="rounded-full bg-red-600 px-1.5 py-0.5 font-mono text-[8.5px] font-black text-white">
+            <span className="rounded-md bg-rose-600 px-1.5 py-0.5 text-[8.5px] font-black text-white">
               ZONE
             </span>
           ) : null}
         </div>
+      </div>
 
-        <span className="hidden h-5 w-px bg-white/15 sm:inline-block" />
-
+      <div className={cn("pointer-events-auto flex h-9 shrink-0 items-center gap-0.5 justify-self-end rounded-xl p-1", glassSurface)}>
         <button
           type="button"
           onClick={onToggleCam}
-          title="Toggle Camera: NBA Landscape Broadcast / 2K Behind (C)"
-          className="hidden h-6 items-center gap-1 rounded-full border border-white/14 bg-white/8 px-2 font-mono text-[9.5px] font-bold text-white/85 hover:bg-white/16 sm:inline-flex"
+          title="Toggle Camera: Broadcast / 2K Behind (C)"
+          aria-label="Toggle basketball camera"
+          className={cn("hidden h-7 items-center gap-1.5 rounded-lg px-2 font-mono text-[10px] font-semibold text-white/80 transition-[transform,background-color,color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] sm:inline-flex [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/10 [@media(hover:hover)_and_(pointer:fine)]:hover:text-white", FOCUS_RING)}
         >
-          <Camera className="h-3 w-3" aria-hidden="true" />
-          {display.camView === "broadcast" ? "TV" : "2K"}
+          <Camera className="h-3.5 w-3.5 text-white/75" aria-hidden="true" />
+          <span>{display.camView === "broadcast" ? "TV" : "2K"}</span>
+          <kbd className="hidden rounded bg-white/10 px-1 py-0.5 text-[8.5px] leading-none text-white/55 [@media(hover:hover)_and_(pointer:fine)]:inline">C</kbd>
         </button>
+
+        <span aria-hidden="true" className="hidden h-3.5 w-px bg-white/12 sm:inline-block" />
 
         {onOpenMenu ? (
           <button
@@ -139,7 +152,7 @@ export function BasketballScorebug({
             onClick={onOpenMenu}
             title="Match menu"
             aria-label="Open match menu"
-            className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-white/85 hover:bg-white/20 hover:text-white"
+            className={cn("inline-flex h-7 w-7 items-center justify-center rounded-lg text-white/80 transition-[transform,background-color,color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/10 [@media(hover:hover)_and_(pointer:fine)]:hover:text-white", FOCUS_RING)}
           >
             <Menu className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -150,9 +163,9 @@ export function BasketballScorebug({
           onClick={onExit}
           aria-label="Exit Half-Court"
           title="Exit (Esc)"
-          className="inline-flex h-6 w-6 items-center justify-center rounded-full text-white/65 hover:bg-white/14 hover:text-white"
+          className={cn("inline-flex h-7 w-7 items-center justify-center rounded-lg text-white/65 transition-[transform,background-color,color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/10 [@media(hover:hover)_and_(pointer:fine)]:hover:text-white", FOCUS_RING)}
         >
-          <X className="h-3.5 w-3.5" />
+          <X className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </div>
     </div>
@@ -196,29 +209,33 @@ export function BasketballDesktopActionBar({
           ? "DUNK"
           : "SHOOT";
 
+  const glassSurface = cn(
+    "border border-white/14 bg-slate-950/90 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]",
+    uiFx.backdropBlur && "backdrop-blur-md",
+    uiFx.cardShadows && "shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_8px_24px_-8px_rgba(0,0,0,0.65)]",
+  );
+
   return (
     <div className="pointer-events-auto flex flex-col items-end gap-1.5 select-none">
-      {/* Compact Movement + Camera Key Strip */}
-      <div className={cn("flex items-center gap-2 rounded-full border border-white/14 px-2.5 py-0.5 font-mono text-[9.5px] text-white/80", uiFx.hudPillClass)}>
-        <span><kbd className="font-black text-white">WASD</kbd> Move</span>
-        <span className="text-white/30">·</span>
-        <span><kbd className="font-black text-white">SHIFT</kbd> Sprint</span>
-        <span className="text-white/30">·</span>
-        <span><kbd className="font-black text-white">C</kbd> Cam</span>
+      {/* Quiet Movement Hint */}
+      <div className="flex items-center gap-2 px-1 font-mono text-[10px] font-medium text-white/75 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+        <span>WASD Move</span>
+        <span className="text-white/35">·</span>
+        <span>Shift Sprint</span>
       </div>
 
       {/* Tactile Context-Aware Action Keys */}
-      <div className={cn("flex items-center gap-1.5 rounded-2xl border border-white/15 p-1.5", uiFx.hudPillClass)}>
+      <div className={cn("flex items-center gap-1 rounded-xl p-1", glassSurface)}>
         {zoneReady ? (
           <button
             type="button"
             onClick={onEnterZone}
             style={{ backgroundColor: accentHex }}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 font-mono text-[10px] font-black text-white shadow-md active:scale-95"
+            className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 font-mono text-[10.5px] font-bold text-white transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97]", FOCUS_RING)}
           >
             <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>ZONE</span>
-            <kbd className="rounded bg-black/30 px-1 py-0.5 text-[9px]">Z</kbd>
+            <span>Zone</span>
+            <kbd className="rounded bg-black/35 px-1.5 py-0.5 text-[8.5px] font-bold leading-none">Z</kbd>
           </button>
         ) : null}
 
@@ -227,10 +244,10 @@ export function BasketballDesktopActionBar({
             type="button"
             disabled={display.charging || display.shotLocked || display.actionCooldown > 0}
             onPointerDown={onPumpFake}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-2.5 font-mono text-[10px] font-bold text-white hover:bg-white/18 active:scale-95 disabled:opacity-40"
+            className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 font-mono text-[10.5px] font-semibold text-white/90 transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:opacity-40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/[0.1]", FOCUS_RING)}
           >
-            <span>FAKE</span>
-            <kbd className="rounded bg-black/40 px-1.5 py-0.5 text-[9px] text-sky-200">E</kbd>
+            <span>Fake</span>
+            <kbd className="rounded bg-black/35 px-1.5 py-0.5 text-[8.5px] font-bold leading-none text-white/65">E</kbd>
           </button>
         ) : null}
 
@@ -238,10 +255,10 @@ export function BasketballDesktopActionBar({
           type="button"
           disabled={display.charging || display.shotLocked}
           onPointerDown={onCrossoverOrSteal}
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-amber-300/35 bg-amber-500/15 px-2.5 font-mono text-[10px] font-black text-amber-200 hover:bg-amber-500/25 active:scale-95 disabled:opacity-40"
+          className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-300/35 bg-amber-500/14 px-2.5 font-mono text-[10.5px] font-semibold text-amber-100 transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:opacity-40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-amber-500/24", FOCUS_RING)}
         >
-          <span>{onDefense ? "STEAL" : "CROSS"}</span>
-          <kbd className="rounded bg-black/40 px-1.5 py-0.5 text-[9px] text-amber-300">Q</kbd>
+          <span>{onDefense ? "Steal" : "Cross"}</span>
+          <kbd className="rounded bg-black/35 px-1.5 py-0.5 text-[8.5px] font-bold leading-none text-amber-200/80">Q</kbd>
         </button>
 
         <button
@@ -254,10 +271,10 @@ export function BasketballDesktopActionBar({
           onPointerUp={onPrimaryUp}
           onPointerCancel={onPrimaryUp}
           style={{ backgroundColor: onDefense ? "#0284C7" : accentHex }}
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/45 px-3 font-mono text-[10.5px] font-black text-white shadow-md hover:brightness-110 active:scale-95 disabled:opacity-40"
+          className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/30 px-3 font-mono text-[10.5px] font-bold text-white transition-[transform,filter] duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:opacity-40 [@media(hover:hover)_and_(pointer:fine)]:hover:brightness-110", FOCUS_RING)}
         >
           <span>{primaryLabel}</span>
-          <kbd className="rounded bg-black/35 px-1.5 py-0.5 text-[9px]">
+          <kbd className="rounded bg-black/35 px-1.5 py-0.5 text-[8.5px] font-bold leading-none text-white/80">
             {onDefense || onLoose ? "SPC" : "HOLD SPC"}
           </kbd>
         </button>

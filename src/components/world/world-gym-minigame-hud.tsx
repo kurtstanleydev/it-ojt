@@ -216,7 +216,7 @@ export function WorldGymMinigameHud({
         onCloseControls={practice.closeControlsSheet}
       />
       <div className="pointer-events-none absolute right-[max(0.625rem,env(safe-area-inset-right))] bottom-[max(0.65rem,env(safe-area-inset-bottom))] left-[max(0.625rem,env(safe-area-inset-left))] z-30 flex justify-center [@media(max-height:520px)]:bottom-[max(0.35rem,env(safe-area-inset-bottom))]">
-      <div className="pointer-events-auto w-full max-w-md rounded-xl border border-border bg-surface/96 p-3 text-foreground shadow-[var(--shadow-popover)] [@media(max-height:520px)]:max-w-lg [@media(max-height:520px)]:p-2">
+      <div className="pointer-events-auto w-full max-w-md rounded-xl border border-border bg-surface/92 p-3 text-foreground shadow-[var(--shadow-popover)] backdrop-blur-md [@media(max-height:520px)]:max-w-lg [@media(max-height:520px)]:p-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <Dumbbell className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
@@ -238,7 +238,7 @@ export function WorldGymMinigameHud({
               onClick={handleStartPractice}
               title="Interactive practice demo"
               aria-label="Start interactive workout practice"
-              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-emerald-500 hover:bg-subtle hover:text-emerald-400"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-emerald-500 transition-[transform,background-color,color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-emerald-400"
             >
               <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -246,7 +246,7 @@ export function WorldGymMinigameHud({
               type="button"
               onClick={onExit}
               aria-label="Exit workout"
-              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-subtle hover:text-foreground"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-[transform,background-color,color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
             >
               <X className="h-3.5 w-3.5" />
             </button>
