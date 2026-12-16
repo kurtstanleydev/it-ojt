@@ -6,10 +6,15 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint --cache --cache-location .next/cache/eslint/ --concurrency=auto",
+    "lint": "eslint --cache --cache-location node_modules/.cache/eslint/ --concurrency=auto",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "audit": "node scripts/audit.mjs",
+    "map": "node scripts/gen-world-map.mjs",
+    "verify:fast": "node scripts/verify.mjs --fast",
+    "verify:ship": "node scripts/verify.mjs --ship",
+    "verify:visual": "node scripts/visual-verify.mjs"
   },
   "dependencies": {
     "@jsquash/webp": "^1.5.0",
@@ -36,8 +41,10 @@
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@types/three": "^0.187.0",
+    "esbuild": "^0.28.2",
     "eslint": "^9.26.0",
     "eslint-config-next": "16.5.1",
+    "playwright-core": "^1.66.0",
     "tailwindcss": "4.3.5",
     "typescript": "^5.8.3",
     "vitest": "5.1.2"

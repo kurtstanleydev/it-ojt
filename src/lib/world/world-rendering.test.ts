@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import * as three from "three";
 import { afterEach, describe, expect, it } from "vitest";
 import { softBox, turnedProfile } from "@/lib/world/model-geometry";
@@ -798,5 +800,62 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
     expect(draws).toBeLessThanOrEqual(85);
     expect(built.interactables.length).toBe(2);
     disposeObject3DTree(three, parent);
+  });
+
+  it("keeps all *-anchors.ts files pure data with zero circular runtime imports", () => {
+    const worldDir = path.resolve(process.cwd(), "src", "lib", "world");
+    const anchorFiles: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (entry.name.endsWith("-anchors.ts")) anchorFiles.push(full);
+      }
+    };
+    walk(worldDir);
+    expect(anchorFiles.length).toBeGreaterThanOrEqual(3);
+
+    const runtimeImportRe = /^\s*import\s+(?!type\b).*from\s+["']([^"']+)["']/gm;
+    for (const file of anchorFiles) {
+      const src = fs.readFileSync(file, "utf8");
+      for (const match of src.matchAll(runtimeImportRe)) {
+        const spec = match[1] ?? "";
+        if (spec.endsWith("-anchors")) continue;
+        expect(
+          /(?:^|\/)(?:layout|three-room|three-outdoors|three-town-shops)(?:$|\/)|builder|^three$/.test(spec),
+          `${path.relative(worldDir, file)} must not runtime-import "${spec}"`,
+        ).toBe(false);
+      }
+    }
+  });
+
+  it("keeps sculpted vehicles finite (zero NaN vertices) and ground-flush (no sunken wheels)", () => {
+    stubMinimalCanvasDocument();
+    const mats = createDistrictMaterials(three);
+    const texCache = createVehicleSharedTextureCache(three, 4);
+    const rigs: Array<{ name: string; root: three.Object3D }> = [
+      { name: "jeepney", root: buildPhilippineJeepneyRig(three, mats, "bayan-blue", 4, true, texCache).group },
+      { name: "pcx", root: buildMotorcycleMesh(three, createShowcaseMotorcycleSpec("pcx", 0), false, 4, texCache).group },
+      { name: "sport", root: buildMotorcycleMesh(three, createShowcaseMotorcycleSpec("sportsbike", 0), true, 4, texCache).group },
+      { name: "trike", root: buildTricycleMesh(three, createShowcaseMotorcycleSpec("tricycle", 0), true, 4, texCache).group },
+    ];
+
+    const box = new three.Box3();
+    for (const { name, root } of rigs) {
+      root.updateMatrixWorld(true);
+      box.setFromObject(root);
+      expect(Number.isFinite(box.min.y) && Number.isFinite(box.max.y), `${name} finite bbox`).toBe(true);
+      expect(box.min.y, `${name} sunken below ground (min.y=${box.min.y})`).toBeGreaterThanOrEqual(-0.08);
+      root.traverse((obj) => {
+        if (!(obj instanceof three.Mesh)) return;
+        const pos = obj.geometry.getAttribute("position");
+        if (!pos) return;
+        const arr = pos.array;
+        for (let i = 0; i < arr.length; i += 1) {
+          expect(Number.isFinite(arr[i]), `${name} finite vertex`).toBe(true);
+        }
+      });
+      disposeObject3DTree(three, root);
+    }
   });
 });

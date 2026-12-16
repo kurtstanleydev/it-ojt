@@ -1,0 +1,398 @@
+# `/world` Codebase Map (Auto-Generated)
+
+> Regenerate with `npm run map`. `[!495L]` marks files `>= 465` LOC — pre-split before expanding past 500 LOC.
+
+## Test & Visual Verification Coupling
+
+| Domain | Primary Test / Command |
+| :--- | :--- |
+| Rendering, meshes, batching, draw budgets, anchors | `src/lib/world/world-rendering.test.ts` |
+| Graphics tiers (potato/eco/balanced/high), UI FX | `src/lib/world/graphics-profile.test.ts` |
+| Badminton, Pickleball, Racket Rivals, waves, GP circuits | `src/lib/world/world-waves.test.ts` |
+| Karting GP physics, 2-slot items, collisions, hazards | `src/lib/world/vehicles/kart-fx.test.ts` |
+| Basketball Kuroko + full-court 1v1–3v3 | `src/lib/world/basketball/kuroko-engine.test.ts` |
+| UNO, Tic-Tac-Toe, Boxing, Gym mini-games | `src/lib/world/games/world-games.test.ts` |
+| Motorcycle & Tricycle AudioWorklet profiles | `src/lib/world/audio/moto-audio.test.ts` |
+| Layout, hitboxes, pathfinding, realtime helpers | `src/lib/world/world.test.ts` |
+| Visual WebGL2 + DOM HUD | `npm run verify:visual -- --presets=badm,kart,island` |
+
+## `src/lib/world` (245 files)
+
+### (root)
+- `avatar-accessories.ts` (365L) — buildAvatarAccessory
+- `control-settings.ts` (144L) — WORLD_CONTROLS_STORAGE_KEY, DEFAULT_WORLD_CONTROL_SETTINGS, DEFAULT_CONTROL_SLOT_POSITIONS
+- `game-feel.ts` (93L) — triggerWorldHaptic, createInputBuffer
+- `graphics-profile.ts` ([!470L]) — WORLD_QUALITY_TIERS, isLowQuality, isPotatoQuality
+- `gym-minigames.ts` (28L)
+- `hitboxes.ts` (329L) — aabbFromRect, aabbFromCenter, circleHitbox
+- `label-projector.ts` (231L) — WorldLabelProjector
+- `layout.ts` (100L)
+- `member-state-helpers.ts` (109L) — createFallbackWorldMember, applyShiftUpdateToMembers, deriveWorldStats
+- `model-geometry.ts` (39L) — softBox, turnedProfile
+- `pathfinding.ts` (422L) — WorldPathfinder
+- `ph-food-showcase-props.ts` (147L) — buildPhFoodShowcaseProp
+- `realtime-channel-bind.ts` (323L) — quantizeMovePayload, attachWorldChannelListeners
+- `realtime-helpers.ts` (458L) — computeShopSpawnOffset, makeWorldActivityId, normalizeAvatarStyle
+- `sfx-basketball.ts` (191L) — releaseBasketballAudio, playBasketballSfx
+- `sfx-desk.ts` (103L) — playDeskCustomizeSfx, releaseDeskAudio
+- `sfx-kart.ts` (282L) — playKartBoxShatterSfx, playKartRouletteTickSfx, playKartItemLockSfx
+- `sfx-racquet.ts` (279L) — releaseRacquetAudio, playRacquetSfx
+- `sfx.ts` ([!499L]) — playWorldChime, playShopDoorChime, playJumpBoing
+- `sky.ts` (272L) — getManilaDecimalHour, resolveSkyPhaseFromHour, lerpHexColor
+- `store-experience.ts` (78L)
+- `three-avatar.ts` (138L) — createThreeAvatarRig
+- `three-desks.ts` (187L) — buildThreeDesks
+- `three-engine.ts` (440L) — startThreeOfficeEngine
+- `three-graphics.ts` (274L) — getRimLightParams, createProceduralEnvCache, createWaterBumpTexture
+- `three-interior-textures.ts` (19L)
+- `three-outdoors.ts` (266L) — buildThreeIslandOutdoors
+- `three-room.ts` (156L) — buildThreeOfficeRoom
+- `three-shop-interiors.ts` (133L) — getInteriorStationDistance, preloadShopInterior, loadShopInterior
+- `three-showcase-props.ts` (399L) — buildShowcaseProp
+- `three-textures.ts` (36L)
+- `three-town-shops.ts` (127L) — buildThreeTownShops
+- `three-utils.ts` (200L) — createHitProxyKit, makeHitProxy, makeFaceBox
+- `three-vfx.ts` (399L) — createWorldVfxSystem
+- `types.ts` ([!478L]) — t:WorldSkyMood, t:ResolvedSkyPhase
+- `world-queries.ts` (340L) — getWorldInitialData
+
+### audio
+- `audio/moto-audio-engine.ts` (284L) — updateMotoAudio, stopMotoAudio, releaseMotoAudioContext
+- `audio/moto-audio-graph.ts` (362L) — resolveMotoAudioTier, setMotoWorkletParam, buildLiveMotoSynth
+- `audio/moto-audio-profiles.ts` (377L) — ACOUSTIC_PROFILES, createExhaustCanisterIrSamples, getExhaustCanisterIrBuffer
+- `audio/moto-audio-sfx.ts` (383L) — ensureMotoAudioCtx, closeMotoAudioCtx, getMotoNoiseBuffer
+- `audio/moto-audio-worklet.ts` (309L) — MOTO_WORKLET_PROCESSOR_NAME, sampleCombustionPulse, evaluateCombustionExcitation
+- `audio/moto-montage-audio.ts` (253L) — startMotoMontageAudio, setMotoMontageAudioMuted, triggerMotoMontageCutWhoosh
+- `audio/pandesal-audio.ts` (308L) — computePandesalAudioMix, updatePandesalSpatialAudio, stopPandesalAudio
+- `audio/spatial-ambience.ts` (268L) — computeSpatialAmbienceMix, applySpatialAmbienceAudio, stopSpatialAmbienceAudio
+- `audio/surface-audio.ts` (179L) — detectWorldSurface, playSurfaceFootstepAudio
+- `audio/world-soundtrack.ts` (269L) — setSoundtrackSkyPhase, setSoundtrackDuck, startWorldSoundtrack
+
+### avatar
+- `avatar/avatar-animation.ts` (451L) — updateAvatarPose
+- `avatar/avatar-body-meshes.ts` (218L) — createCurvedTorsoGeometry, buildAvatarBodyFeatures
+- `avatar/avatar-custom-meshes.ts` (65L) — buildAvatarHeadFeatures
+- `avatar/avatar-face-meshes.ts` (360L) — buildAvatarFaceDetails
+- `avatar/avatar-hair-meshes.ts` (253L) — buildAvatarHairGroup
+- `avatar/avatar-head-sculpt.ts` (104L) — createSculptedHeadGeometry, createAllSculptedHeadGeos
+- `avatar/avatar-kit.ts` (145L) — createAvatarSharedKit
+- `avatar/avatar-pickleball-glam.ts` (176L) — PICKLEBALL_GLAM_CALLOUTS, isMaleAvatarStyle, buildPickleballGlamOverlay
+- `avatar/avatar-pose-basketball.ts` (199L) — applyBasketballPose
+- `avatar/avatar-pose-racquet.ts` (395L) — evaluateRacquetSwingCurve, applyRacquetAvatarPose
+- `avatar/avatar-pose-special.ts` ([!476L]) — setAvatarFaceExpression, applyWorkoutPose, applyStoreActionPose
+- `avatar/avatar-rig-builder.ts` ([!485L]) — buildAvatarRigParts
+- `avatar/avatar-style-catalog.ts` (463L) — resolveAvatarStyle, avatarStyleMeshKey, AVATAR_SKIN_SWATCHES
+- `avatar/avatar-types.ts` (235L) — t:AvatarSharedKit, t:RacquetAvatarPose
+- `avatar/avatar-wheelchair.ts` (111L) — buildWheelchairRig
+
+### basketball
+- `basketball/fullcourt-sim.ts` ([!495L]) — EMPTY_FC_INPUT, getAttackHoop, getRimPos
+- `basketball/fullcourt-types.ts` (112L) — FC_MIN_DX, FC_MAX_DX, FC_MIN_DZ
+- `basketball/kuroko-bot-ai.ts` (408L) — computePlayerDefenseContest, stepBotDefense, stepBotOffense
+- `basketball/kuroko-engine.ts` ([!466L]) — createBasketballMatchState, selectBasketballStyle, triggerBasketballCrossover
+- `basketball/kuroko-sim-step.ts` (395L) — stepBasketballMatch
+- `basketball/kuroko-snapshot.ts` (392L) — clampBasketballValue, canTriggerDunk, computeContestLevel
+- `basketball/kuroko-styles.ts` (222L) — BASKETBALL_TARGET_SCORE, BASKETBALL_SHOT_CLOCK_SEC, BASKETBALL_ZONE_DURATION_SEC
+- `basketball/kuroko-types.ts` (210L) — t:KurokoStyleId, t:KurokoShotKind
+
+### engine
+- `engine/boot-warmup.ts` (87L) — BOOT_COMPILE_TIMEOUT_MS, DEFAULT_MIN_WARMUP_FRAMES, DEFAULT_SMOOTH_STREAK
+- `engine/dynamic-resolution.ts` (114L) — DRS_SCALE_STEPS, createDrsState, resetDrsState
+- `engine/engine-activities.ts` ([!490L]) — startKartRace, restartKartRace, stopKartRace
+- `engine/engine-basketball.ts` (82L) — stepBasketballCourtAvatar
+- `engine/engine-context.ts` (351L) — createInitialEngineContext
+- `engine/engine-frame-avatars.ts` ([!487L]) — stepAvatarsAndAmbient
+- `engine/engine-frame-camera.ts` (459L) — stepCamera
+- `engine/engine-frame-sim.ts` ([!496L]) — stepSimulation
+- `engine/engine-handle.ts` ([!495L]) — createWorld3DHandle, updateEngineState, destroyEngine
+- `engine/engine-input.ts` ([!488L]) — isEditableElement, clearTransientInputs, attachEngineInputs
+- `engine/engine-lighting.ts` (394L) — applyRenderQuality, applyInteriorLighting, teardownInterior
+- `engine/engine-moto-montage.ts` (261L) — startMotoMontage, stopMotoMontage, toggleMotoMontage
+- `engine/engine-path-trail.ts` (178L) — createPathTrailAndRipple, clearPathTrail, cancelWalkTargets
+- `engine/engine-props.ts` (454L) — getOrCreateRig, endShowcase, clearWorkoutHandProps
+- `engine/engine-remote-avatars.ts` (334L) — buildCurrentMovePayload, broadcastCurrentMove, stepRemoteAvatars
+- `engine/engine-stations.ts` ([!475L]) — setSitting, unseatInteriorPlayer, unseatOutdoorPlayer
+- `engine/engine-types.ts` ([!477L]) — MAX_TRAIL_PIPS
+- `engine/engine-vehicle-hud.ts` (224L) — buildVehicleHudState, emitVehicleHudState, setActiveMotorcycleDriveMode
+- `engine/engine-vehicles.ts` ([!490L]) — mountMotorcycle, boardJeepney, setJeepneyDestination
+- `engine/scene-optimizer.ts` ([!481L]) — optimizeStaticSubtree
+- `engine/world-shaders.ts` (300L) — createWorldShaderUniforms, syncWorldShaderSkyUniforms, attachFoliageWindShader
+
+### exteriors
+- `exteriors/exterior-sign-textures.ts` (229L) — createSevenLogoBoxTexture, createJabiliPylonTexture, createDriveThruBannerTexture
+- `exteriors/exterior-surface-textures.ts` (368L) — createCorrugatedMetalTexture, createStoneCladdingTexture, createPlazaMedallionTexture
+- `exteriors/exterior-textures.ts` (14L)
+- `exteriors/jabili-exterior.ts` ([!485L]) — buildJabiliExterior
+- `exteriors/moby-gym-exterior.ts` (294L) — buildMobyGymExterior
+- `exteriors/seven-evelyn-exterior.ts` (274L) — buildSevenEvelynExterior
+- `exteriors/shop-exterior-kit.ts` (369L) — createShopExteriorKit, createStorefrontGlowMaterial, addBush
+- `exteriors/starsbak-exterior.ts` (295L) — buildStarsbakExterior
+
+### games
+- `games/boxing-sim.ts` ([!493L]) — createBoxingSim, joinBoxingSimRed, startNextBoxingSimRound
+- `games/minigame-tutorials.ts` (396L) — MINIGAME_TUTORIAL_STORAGE_KEY, MINIGAME_TUTORIALS, createPracticeState
+- `games/multiplayer-sync.ts` (99L) — shouldAdoptRemoteLobby, latchFullCourtInput, consumeFullCourtLatchedInputs
+- `games/racquet-camera.ts` (123L) — createRacquetCameraPoseOut, computeRacquetCameraPoseInto
+- `games/racquet-mechanics.ts` ([!489L]) — RACQUET_JUMP_VY, RACQUET_JUMP_GRAVITY, RACQUET_JUMP_COST
+- `games/racquet-sim.ts` (449L) — createRacquetMatch, triggerRacquetShot, triggerRacquetJump
+- `games/racquet-types.ts` (365L) — RACQUET_SPORT_SPECS, BADMINTON_SPIRITS, clampVal
+- `games/ttt-engine.ts` (166L) — evaluateTttBoard, createTttState, applyTttMove
+- `games/uno-engine.ts` ([!499L]) — UNO_COLORS, createUnoDeck, createUnoLobby
+
+### gym
+- `gym/gym-catalog.ts` (304L) — PUNCH_SEQUENCE, GYM_MINIGAME_SPECS, ALL_SHOP_MINIGAMES
+- `gym/gym-engine.ts` (335L) — createGymSimState, applyGymAction, releaseGymHold
+
+### interiors
+- `interiors/jabili.ts` (221L) — buildJabiliInterior
+- `interiors/jabili/jabili-counter.ts` (338L) — buildJabiliCounterAndKitchen
+- `interiors/jabili/jabili-dining.ts` (246L) — buildJabiliKioskAndDining
+- `interiors/jabili/jabili-layout.ts` (206L) — JABILI_META, JABILI_CAMERA_CONFIG, buildJabiliLayoutData
+- `interiors/jabili/jabili-mascot.ts` (212L) — buildJabiliMascotAndParty
+- `interiors/jabili/jabili-shell.ts` (312L) — createJabiliShellContext, buildJabiliOverhead
+- `interiors/moby-gym.ts` (290L) — buildMobyGymInterior
+- `interiors/moby-gym/gym-boxing-arena-3d.ts` ([!490L]) — buildGymBoxingArena3d
+- `interiors/moby-gym/gym-boxing-ring.ts` (284L) — GYM_BOXING_RING_CENTER, buildGymBoxingRing
+- `interiors/moby-gym/gym-cardio-machines.ts` (231L) — buildGymLockersAndCardio
+- `interiors/moby-gym/gym-layout.ts` (253L) — MOBY_GYM_EXPANDED_BOUNDS, MOBY_GYM_META, MOBY_GYM_CAMERA_CONFIG
+- `interiors/moby-gym/gym-shell.ts` (444L) — createGymShellContext, buildGymReception, buildGymOverhead
+- `interiors/moby-gym/gym-weights-ring.ts` (403L) — buildGymWeightsAndTurf
+- `interiors/seven-evelyn.ts` (277L) — buildSevenEvelynInterior
+- `interiors/seven-evelyn/seven-aisles.ts` (260L) — buildSevenEvelynAisles
+- `interiors/seven-evelyn/seven-counter-bar.ts` (333L) — buildSevenEvelynCounterBar
+- `interiors/seven-evelyn/seven-layout.ts` (240L) — SEVEN_EVELYN_META, SEVEN_EVELYN_CAMERA_CONFIG, buildSevenEvelynLayoutData
+- `interiors/seven-evelyn/seven-shell.ts` (170L) — createSevenEvelynMaterials, buildSevenEvelynShellDecor, buildSevenEvelynCeiling
+- `interiors/shop-shell.ts` (237L) — FLAGSHIP_ROOM_W, FLAGSHIP_ROOM_D, FLAGSHIP_CAMERA_CONFIG
+- `interiors/starsbak.ts` (207L) — buildStarsbakInterior
+- `interiors/starsbak/starsbak-layout.ts` (207L) — STARSBAK_META, STARSBAK_CAMERA_CONFIG, buildStarsbakLayoutData
+- `interiors/starsbak/starsbak-seating-merch.ts` (248L) — buildStarsbakSeatingAndMerch
+- `interiors/starsbak/starsbak-shell-bar.ts` (364L) — createStarsbakMaterials, buildStarsbakBarSpine, buildStarsbakCeilingAndLights
+
+### layout
+- `layout/layout-anchors.ts` (419L) — SHOP_ZONE_IDS, isShopZoneId, SHOP_INTERIOR_BOUNDS
+- `layout/layout-colliders.ts` (295L) — resolveInteriorMovement, buildWorldHitboxes, buildWorldHitboxGrid
+- `layout/layout-stations.ts` (453L) — EXPEDITION_MILESTONES, DESK_TIER_LABELS, OJT_FORTUNES
+- `layout/layout-street-anchors.ts` (210L) — POSTE_COORDS, VINTAGE_LAMP_COORDS, TRAFFIC_SIGNAL_COORDS
+
+### npc
+- `npc/town-npc-dialogs.ts` (430L) — TOWN_NPC_SPECS, NPC_CONVERSATION_SCRIPTS, generateNpcReplyToMessage
+- `npc/town-npcs.ts` (447L) — buildTownNpcs
+
+### outdoors
+- `outdoors/coastal-landmarks.ts` (75L) — buildCoastalLandmarks
+- `outdoors/coastal-ocean-wildlife.ts` (354L) — buildCoastalOceanWildlife
+- `outdoors/coastal-park-features.ts` ([!475L]) — buildCoastalParkFeatures
+- `outdoors/contact-ao-decals.ts` (156L) — buildOutdoorContactAoSpecs, buildOutdoorContactAo
+- `outdoors/district-basketball-bot.ts` (266L) — buildBasketballBotRig
+- `outdoors/district-basketball-fx.ts` (464L) — createCourtTexture, createBasketballTexture, buildBasketballCourtFx
+- `outdoors/district-basketball-team.ts` (416L) — buildBasketballTeamPool
+- `outdoors/district-basketball.ts` ([!466L]) — buildBasketballDistrict
+- `outdoors/district-campus-waterfront.ts` ([!472L]) — buildCampusAndWaterfrontDistrict
+- `outdoors/district-jeepney.ts` (262L) — buildJeepneyDistrict
+- `outdoors/district-shared.ts` (73L) — createDistrictMaterials, createMiniSignTexture
+- `outdoors/filipino-acnh-anchors.ts` (125L) — PH_STREET_SIGN_SPECS, PISO_WIFI_POS, SARI_SARI_POS
+- `outdoors/filipino-acnh-flora.ts` (210L) — buildFilipinoAcnhFlora
+- `outdoors/filipino-acnh-village.ts` (122L) — buildFilipinoAcnhVillage
+- `outdoors/foliage-instanced.ts` ([!473L]) — buildInstancedFoliage
+- `outdoors/island-geometry.ts` (99L) — palmLeaf, palmTrunk, lagoonGeometry
+- `outdoors/jeepney-builder.ts` (363L) — buildPhilippineJeepneyRig
+- `outdoors/jeepney-parts.ts` (413L) — extrudeSideProfileZ, buildJeepneyFrontAndRoof, buildJeepneyWheels
+- `outdoors/jeepney-textures.ts` (302L) — JEEPNEY_LIVERIES, getJeepneyLiverySpec, createVehicleSharedTextureCache
+- `outdoors/karting-gp-arena-structures.ts` (416L) — addGpPitComplexAndLandmarks, addGpStartGantryStructure, addGpStaticObstacles
+- `outdoors/karting-gp-arena.ts` (365L) — buildFullScaleKartGpArena
+- `outdoors/karting-gp-dizzy-fx.ts` (309L) — createFivePointStarGeometry, createDizzySpiralGeometry, createGpDizzyHeadFx
+- `outdoors/karting-gp-fx.ts` (375L) — evalItemBoxRespawnScale, createExtrudedQuestionMarkGeometry, createGpItemBoxVisuals
+- `outdoors/karting-gp-props.ts` (410L) — createGpTrackPropsController
+- `outdoors/karting-gp-textures.ts` (312L) — makeGpGroundTex, makeGpAsphaltTex, makeGpCheckeredTex
+- `outdoors/karting-models.ts` (341L) — makeBoostPadTexture, buildSculptedGoKartMesh, addKartCircuitGrandstandAndPitProps
+- `outdoors/karting-track.ts` (455L) — KARTING_TRACK_POS, KARTING_PIT_POS, KARTING_TRACK_HALF_WIDTH
+- `outdoors/motorcycle-parts.ts` (434L) — createCurvedWindscreenGeometry, buildSculptedMotoWheel, buildFrontSteeringAssembly
+- `outdoors/motorcycle-profiles.ts` (447L) — createSculptedProfileGeometry, buildModelSculptedBody
+- `outdoors/motorcycle-specs.ts` (377L) — MOTORCYCLE_MODEL_SPECS, createShowcaseMotorcycleSpec, generateRandomMotorcycleFleet
+- `outdoors/outer-expansion.ts` ([!478L]) — buildOuterExpansionDistrict
+- `outdoors/pandesal-vendor.ts` (408L) — buildPandesalVendor
+- `outdoors/ph-street-carts-extra.ts` (376L) — buildExtraPhStreetCartsAndSheds
+- `outdoors/ph-street-carts.ts` (337L) — buildPhStreetCartsAndSheds
+- `outdoors/ph-street-prop-textures.ts` (365L) — POSTE_FLYER_UV_RECTS, PH_SIGN_UV_RECTS, createPosteFlyerAtlasTexture
+- `outdoors/ph-street-textures.ts` (211L) — createSariSariSachetsTexture, createSodaCoolerGlassTexture, createCorrugatedYeroTexture
+- `outdoors/ph-street-vendors.ts` (420L) — buildPhStreetVendors
+- `outdoors/ph-urban-road-props.ts` (324L) — buildPhUrbanRoadProps
+- `outdoors/racquet-equipment-props.ts` (420L) — RACQUET_OPT_OPTS, createBubbleGuardTexture, createBadmintonRacketProp
+- `outdoors/racquet-rival-rig.ts` (172L) — buildArticulatedRivalRig
+- `outdoors/racquet-spirit-vfx.ts` (389L) — createRacquetSpiritVfx
+- `outdoors/racquet-vfx.ts` (458L) — createRacquetMatchVisuals
+- `outdoors/rideable-bikes.ts` (142L) — buildRideableBikes
+- `outdoors/road-loops.ts` (234L) — OUTER_RING_CCW_LOOP, OUTER_RING_CW_LOOP, INNER_DISTRICT_CW_LOOP
+- `outdoors/sports-complex-slots.ts` (229L) — addBadmintonComplexExpansion, addPickleballComplexExpansion, buildSportsComplexExpansionHitboxes
+- `outdoors/sports-court-props.ts` (337L) — createCourtNetTexture, createPickleballTexture, addStadiumFloodlights
+- `outdoors/sports-courts.ts` (224L) — BADMINTON_COURT_POS, BADMINTON_INTERACT_POS, PICKLEBALL_COURT_POS
+- `outdoors/street-details.ts` (330L) — buildStreetDetails
+- `outdoors/street-motorcycles.ts` (342L) — buildMotorcycleMesh
+- `outdoors/street-poste.ts` (460L) — buildStreetPostes
+- `outdoors/street-traffic-signs.ts` (417L) — getIntersectionSignalPhase, buildStreetTrafficSigns
+- `outdoors/street-tricycles.ts` ([!469L]) — buildTricycleMesh
+- `outdoors/terrain-atmosphere.ts` (340L) — buildTerrainAtmosphere
+- `outdoors/terrain-campfire.ts` (343L) — buildCampfireHangout
+- `outdoors/terrain-hangouts.ts` (348L) — buildTerrainHangouts
+- `outdoors/town-districts.ts` (225L) — buildTownDistricts
+- `outdoors/town-plaza.ts` (454L) — buildTownPlaza
+- `outdoors/traffic-conflicts.ts` (248L) — KAMOTE_RED_LIGHT_TAUNTS, ENFORCER_BUST_SCRIPTS, JEEP_CLASH_SCRIPTS
+- `outdoors/traffic-fleet.ts` (357L) — buildRoamingMotoFleet, syncRoamingMotoPose, syncRoamingMotoVisibility
+- `outdoors/vehicle-traffic.ts` ([!469L]) — buildTownTraffic
+- `outdoors/weather-system.ts` (240L) — buildWeatherSystem
+
+### store
+- `store/catalog-index.ts` (31L) — STORE_CATALOG, getStoreCatalogItem, getCatalogByShop
+- `store/catalog-jabili.ts` (187L) — JABILI_HERO_IMAGE, JABILI_LOGO_IMAGE, JABILI_DRINK_UPGRADES
+- `store/catalog-seven.ts` (221L) — SLURPEE_FLAVORS, SEVEN_EVELYN_CATALOG_ITEMS
+- `store/catalog-starsbak.ts` (246L) — STARSBAK_LOGO_IMAGE, STARSBAK_MERCH_ITEMS, STARSBAK_TOPPINGS
+- `store/session-actions.ts` (184L) — toggleStarsbakCondiment, buyStarsbakMerch, toggleStarsbakLaptop
+- `store/session-orders.ts` (304L) — createInitialStoreSession, computeCartTotal, addItemToBasket
+- `store/store-types.ts` (137L) — t:RoleplayShopId, t:StoreDiningMode
+
+### studio
+- `studio/desk-animations.ts` (252L) — evalElasticPopScale, triggerDeskRigAnimation, triggerDeskStyleDeltaAnimation
+- `studio/desk-batches.ts` (73L) — batchDeskFurniture, deskContactShadows
+- `studio/desk-catalog.ts` (218L) — DESK_WOOD_OPTIONS, DESK_WOOD_BY_ID, DESK_WALLPAPER_OPTIONS
+- `studio/desk-custom-props.ts` (285L) — createDeskWallpaperTexture, buildDeskCompanionProp, buildDeskLampProp
+- `studio/desk-kit.ts` (379L) — createDeskSharedKit, getDeskScreenMaterial, getDeskStatusMaterial
+- `studio/desk-showcase-camera.ts` (86L) — createDeskShowcaseCameraOut, computeDeskShowcaseCameraInto
+- `studio/desk-workstation.ts` ([!467L]) — buildDeskWorkstation
+- `studio/playroom-layout.ts` (145L) — PLAYROOM_ARCH_NORTH_Y, PLAYROOM_ARCH_SOUTH_Y, PLAYROOM_NORTH_WALL_DEPTH
+- `studio/room-decor.ts` (433L) — buildRoomDecor
+- `studio/room-shell.ts` (453L) — buildRoomShell
+- `studio/room-types.ts` (83L) — SCALE_3D, to3dX, to3dZ
+- `studio/studio-graffiti.ts` (226L) — addStudioExteriorGraffiti
+- `studio/studio-zones.ts` (165L) — buildStudioZones
+- `studio/zone-pantry.ts` (223L) — buildPantryZone
+- `studio/zone-playroom-props.ts` (199L) — buildPlayroomTttAndArcade
+- `studio/zone-playroom-textures.ts` (171L) — createUnoTableFeltTexture, createArcadeScreenTexture, createArcadeMarqueeTexture
+- `studio/zone-playroom.ts` (372L) — buildPlayroomWing
+- `studio/zone-server-lounge.ts` (350L) — buildServerRoomZone, buildCredenzaAndLoungeZone
+
+### textures
+- `textures/emblem-textures.ts` (229L) — createCircularEmblemTexture
+- `textures/ground-textures.ts` ([!499L]) — createHoneyOakTexture, createCloverMeadowTexture, createCobblestoneTexture
+- `textures/interior-menu-textures.ts` (397L) — createJabiliQueueTexture, createJabiliKioskTexture, createJabiliMuralTexture
+- `textures/interior-shop-textures.ts` (229L) — createShopFloorTileTexture, createCharcoalBrickTexture, createGymTurfTexture
+- `textures/road-sign-textures.ts` (275L) — createAsphaltRoadTexture, createLaneArrowTexture, createRoadSignTexture
+- `textures/sign-textures.ts` (352L) — createShopSignTexture, createWhiteboardTexture, createExpeditionMapTexture
+- `textures/texture-helpers.ts` (84L) — makeCanvasTexture, drawWrapped, loadCachedLogoImage
+
+### vehicles
+- `vehicles/kart-collisions.ts` ([!494L]) — computeEasedSpinYaw, computeDizzyIntensity, triggerPlayerSpinOut
+- `vehicles/kart-gp-hazards.ts` (154L) — GP_AIR_RING_HEIGHT_M, GP_AIR_RING_RADIUS_M, GP_AIR_RING_MIN_AIR_Y
+- `vehicles/kart-gp-layout.ts` (399L) — GP_TRACK_HALF_WIDTH_M, GP_CURB_OUTER_M, GP_WALL_HALF_WIDTH_M
+- `vehicles/kart-gp-track-blueprints.ts` (314L) — BIOME_TRACK_BLUEPRINTS
+- `vehicles/kart-gp-tracks.ts` (293L) — KART_TRACK_IDS, KART_TRACK_CATALOG, getKartTrackSpec
+- `vehicles/kart-items.ts` (321L) — KART_ROULETTE_DURATION_SEC, KART_ITEM_ROULETTE_CYCLE, KART_ITEM_LABELS
+- `vehicles/kart-physics.ts` ([!475L]) — createKartRaceState, activatePlayerKartItem, stepKartRace
+- `vehicles/kart-rivals-hazards.ts` (447L) — createInitialRivals, stepRivalKart, resolveKartTrackObstacles
+- `vehicles/kart-snapshot.ts` (184L) — snapshotKartRaceFrame
+- `vehicles/moto-montage.ts` (359L) — MOTO_MONTAGE_BPM, MOTO_MONTAGE_BEAT_SEC, MOTO_MONTAGE_SHOTS
+- `vehicles/motorcycle-drivetrain-specs.ts` (419L) — MOTO_DRIVETRAIN_SPECS, createInitialMotoDrivetrain, kphToWorldPxPerSec
+- `vehicles/motorcycle-physics.ts` (444L) — stepMotoDrivetrain
+- `vehicles/speed-hump-physics.ts` (126L) — createHumpSuspensionState, stepVehicleHumpSuspension
+- `vehicles/vehicle-hitboxes.ts` (382L) — MOTO_CAPSULE_HALF_LEN, MOTO_CAPSULE_RADIUS, TRICYCLE_SIDECAR_OFFSET_X
+
+## `src/components/world` (96 files)
+
+### (root)
+- `use-store-experience.ts` (339L) — useStoreExperience
+- `use-store-shop-actions.ts` (386L) — useStoreShopActions
+- `use-world-actions.ts` (446L) — useWorldActions
+- `use-world-control-settings.ts` (80L) — useWorldControlSettings
+- `use-world-extras.ts` (268L) — useWorldExtras
+- `use-world-realtime.ts` ([!469L]) — useWorldRealtime
+- `use-world-session.ts` ([!496L]) — useWorldSessionEffects
+- `use-world-viewport.ts` (262L) — useWorldOnboarding, useWorldViewport
+- `world-active-modal.tsx` (307L) — WorldActiveModal
+- `world-avatar-preview-3d.tsx` (357L) — WorldAvatarPreview3D
+- `world-avatar-style-controls.tsx` (212L) — AvatarSwatchGrid, AvatarOptionChips, AvatarPresetCard
+- `world-basketball-hud.tsx` ([!495L]) — WorldBasketballHud
+- `world-basketball-multiplayer.tsx` ([!472L]) — formatCourtClock, FullCourtControlsOverlay, WorldBasketballMultiplayer
+- `world-basketball-scorebug.tsx` (267L) — BasketballScorebug, BasketballDesktopActionBar
+- `world-basketball-style-bar.tsx` (431L) — BasketballStyleIcon, BasketballStyleDock, BasketballShotMeter
+- `world-boxing-controls.tsx` (303L) — BoxingActiveHud
+- `world-boxing-hud.tsx` ([!488L]) — WorldBoxingHud
+- `world-city-map-svg.tsx` (257L) — WorldCityMapSvg
+- `world-controls-editor.tsx` (396L) — WorldControlsEditor
+- `world-corkboard-panel.tsx` (238L) — WorldCorkboardPanel
+- `world-desk-customizer.tsx` (378L) — WorldDeskCustomizer, DeskShowcaseViewBar
+- `world-desk-panel.tsx` (453L) — WorldDeskPanel
+- `world-expedition-panel.tsx` (239L) — WorldExpeditionPanel
+- `world-game-launcher.tsx` (227L) — GameLauncherDialog, GameSettingRow, GameSegmentedControl
+- `world-game-themes.tsx` (266L) — GAME_THEME_SPECS, GameThemeHeaderArt
+- `world-gym-minigame-hud.tsx` (442L) — WorldGymMinigameHud
+- `world-hud.tsx` ([!482L]) — WORLD_EMOTES, WorldFloatingTopHud, WorldFloatingBottomHud
+- `world-jabili-checkout-views.tsx` (439L) — JabiliReviewView, JabiliPaymentView, JabiliReceiptView
+- `world-jabili-customize-view.tsx` (340L) — JabiliCustomizeView
+- `world-jabili-menu-views.tsx` (278L) — JabiliWelcomeView, JabiliMenuView
+- `world-jabili-modal.tsx` (337L) — WorldJabiliModal
+- `world-jabili-secondary-stations.tsx` (158L) — JabiliSecondaryStations
+- `world-kart-hud.tsx` (383L) — WorldKartHud
+- `world-kart-item-roulette.tsx` (452L) — KartPowerItemArt, WorldKartItemRoulette
+- `world-kart-setup.tsx` (216L) — WorldKartSetup
+- `world-live-chatbox.tsx` (404L) — countUnreadChatEntries, WorldLiveChatbox
+- `world-mailbox-panel.tsx` (190L) — WorldMailboxPanel
+- `world-menu-controls-section.tsx` (264L) — WorldMenuControlsSection
+- `world-menu-graphics-section.tsx` (257L) — SettingSwitch, WorldMenuGraphicsSection
+- `world-menu-log-prefs-tabs.tsx` (332L) — WorldMenuPrefsTab
+- `world-menu-log-tab.tsx` (86L) — WorldMenuLogTab
+- `world-menu-map-tab.tsx` (350L) — WorldMenuMapTab
+- `world-menu-shortcuts-section.tsx` (62L) — WorldMenuShortcutsSection
+- `world-menu-style-tab.tsx` (454L) — WorldMenuStyleTab
+- `world-menu-team-tab.tsx` (183L) — WorldMenuTeamTab
+- `world-minigame-pause.tsx` (192L) — MinigameMatchMenu
+- `world-minigame-setup.tsx` (296L) — BoxingPreMatchSetup, BasketballPreMatchSetup
+- `world-minigame-tutorial.tsx` ([!484L]) — useMinigamePractice, MinigameTutorialButton, WorldMinigamePracticeBanner
+- `world-minimap-avatars.tsx` (149L) — WorldCityMapAvatarPins
+- `world-minimap.tsx` (112L) — WorldMiniMap
+- `world-mobile-controls.tsx` (240L) — WorldMobileControls
+- `world-moto-compact-cluster.tsx` (450L) — CompactMotoGaugeCard, MobileMotoTopPill, MobileBottomCockpitCluster
+- `world-moto-controls.tsx` (286L) — getMotoModeLabel, MotoSwitchgearPopover, DesktopMotoActionRow
+- `world-moto-montage-overlay.tsx` (287L) — WorldMotoMontageOverlay
+- `world-moto-pedal-icons.tsx` (145L) — BrakeRotorIcon, ThrottleChevronIcon, DriftSlideIcon
+- `world-moto-thumb-pads.tsx` ([!496L]) — MobileMotoThumbPads
+- `world-office-canvas.tsx` (325L) — WorldOfficeCanvas
+- `world-onboarding-overlay.tsx` (303L) — WorldOnboardingOverlay
+- `world-overlays.tsx` ([!486L]) — resolveInteractPanel, WorldViewportControls
+- `world-racquet-hotbar.tsx` (293L) — WorldRacquetHotbar
+- `world-racquet-hud.tsx` ([!465L]) — WorldRacquetHud
+- `world-racquet-mobile-controls.tsx` (215L) — ShuttlecockIcon, SpiritIcon, WorldRacquetMobileControls
+- `world-racquet-setup.tsx` (150L) — WorldRacquetSetup
+- `world-roster-drawer.tsx` ([!474L]) — WorldRosterDrawer
+- `world-seven-atm-modal.tsx` (450L) — WorldSevenAtmModal
+- `world-seven-cliqq-data.ts` (243L) — CLIQQ_SERVICES, PROVIDERS_BY_SERVICE, CLIQQ_FEATURED_PICKS
+- `world-seven-cliqq-kiosk.tsx` (417L) — WorldSevenCliqqKiosk
+- `world-seven-cliqq-steps.tsx` (322L) — CliqqInputView, CliqqConfirmView, CliqqSlipView
+- `world-seven-fountain-view.tsx` (216L) — WorldSevenFountainView
+- `world-seven-microwave-view.tsx` (253L) — WorldSevenMicrowaveView
+- `world-seven-modal.tsx` (299L) — WorldSevenModal
+- `world-seven-service-views.tsx` (368L) — WorldSevenServiceViews
+- `world-shop-interior-hud.tsx` (101L) — WorldShopInteriorHud
+- `world-shop-panel.tsx` (190L) — WorldShopPanel
+- `world-shop-transition.tsx` (249L) — WorldShopTransition
+- `world-starsbak-checkout-views.tsx` (423L) — StarsbakCondimentModal, StarsbakReviewView, StarsbakTrackerView
+- `world-starsbak-customize-view.tsx` (446L) — StarsbakCustomizeView
+- `world-starsbak-modal.tsx` ([!482L]) — WorldStarsbakModal
+- `world-station-panels.tsx` (223L) — WorldOutdoorStationPanel
+- `world-store-hud.tsx` (335L) — WorldStoreHud
+- `world-store-overlay.tsx` (135L) — WorldStoreOverlay
+- `world-store-ui.tsx` (274L) — StoreModalShell, KioskStepBar, StoreProductImage
+- `world-telemetry-panel.tsx` (243L) — WorldTelemetryPanel
+- `world-ttt-modal.tsx` ([!472L]) — WorldTttModal
+- `world-uno-card.tsx` (367L) — UNO_CARD_PALETTE, UnoCardFace, UnoCardBack
+- `world-uno-fx.tsx` (397L) — pickNextUnoBotName, hashUnoCardAngle, formatUnoClock
+- `world-uno-modal.tsx` ([!490L]) — WorldUnoModal
+- `world-uno-setup.tsx` (414L) — UnoPreMatchSetup, UnoBottomHandTray, UnoFinishedOverlay
+- `world-vehicle-hud.tsx` (436L) — WorldVehicleHud
+- `world-whiteboard-panel.tsx` (278L) — WorldWhiteboardPanel
+- `world-win-celebration.tsx` (394L) — UnoWinHero, TttWinLineOverlay, TttWinBanner
+- `world-workspace.tsx` ([!499L]) — WorldWorkspace
+
+### moto-clusters
+- `moto-clusters/cluster-icons.tsx` (166L) — formatLapTime, getShortClockText, TurnArrowIcon
+- `moto-clusters/pcx-click-clusters.tsx` (303L) — HondaPcxCluster, HondaClickCluster
+- `moto-clusters/yamaha-clusters.tsx` (289L) — YamahaAeroxCluster, YamahaNmaxCluster
+- `moto-clusters/yamaha-r15-cluster.tsx` (241L) — SteppedTachBar, YamahaR15Cluster
