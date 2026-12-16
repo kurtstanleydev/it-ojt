@@ -12,11 +12,29 @@ import type { TrafficDramaEvent } from "@/lib/world/outdoors/vehicle-traffic";
 import { playWorldChime } from "@/lib/world/sfx";
 import {
   createThreeAvatarRig,
+  type AvatarPoseOptions,
   type AvatarSharedKit,
   type ThreeAvatarRig,
 } from "@/lib/world/three-avatar";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import type { ResolvedSkyPhase, WorldEmoteId, WorldGraphicsQuality } from "@/lib/world/types";
+
+const npcPoseScratch: AvatarPoseOptions = {
+  isMoving: false,
+  isSprinting: false,
+  walkPhase: 0,
+  jumpY: 0,
+  isSittingDesk: false,
+  isSittingSpot: null,
+  activeEmote: null,
+  nowSec: 0,
+  dt: 0,
+  reducedMotion: false,
+};
+
+function getNpcCullRadius(quality: WorldGraphicsQuality): number {
+  return quality === "high" ? 72 : quality === "balanced" ? 56 : quality === "eco" ? 44 : 34;
+}
 
 interface LiveTownNpc {
   readonly spec: TownNpcSpec;
@@ -46,6 +64,7 @@ interface LiveTownNpc {
 
 export interface TownNpcsHandles {
   interactables: THREE.Object3D[];
+  initVisibility: (playerX3d: number, playerZ3d: number, quality: WorldGraphicsQuality) => void;
   animate: (
     nowSec: number,
     dt: number,
@@ -204,7 +223,7 @@ export function buildTownNpcs(
     quality: WorldGraphicsQuality = "balanced",
   ) {
     if (drama) handleDramaReaction(drama, wallNowMs);
-    const cullR = quality === "high" ? 78 : quality === "balanced" ? 64 : 50;
+    const cullR = getNpcCullRadius(quality);
     const cullSq = cullR * cullR;
 
     // 1. Scheduled multi-turn NPC-to-NPC neighborhood conversations
@@ -305,23 +324,30 @@ export function buildTownNpcs(
         n.poseCooldownSec = 0;
       }
       const liveEmote = n.emote && wallNowMs < n.emoteUntilMs ? n.emote : null;
-      n.rig.updatePose({
-        isMoving: n.isMoving,
-        isSprinting: false,
-        walkPhase: n.walkPhase,
-        jumpY: 0,
-        isSittingDesk: false,
-        isSittingSpot: null,
-        activeEmote: liveEmote,
-        nowSec,
-        dt,
-        reducedMotion,
-      });
+      npcPoseScratch.isMoving = n.isMoving;
+      npcPoseScratch.walkPhase = n.walkPhase;
+      npcPoseScratch.activeEmote = liveEmote;
+      npcPoseScratch.nowSec = nowSec;
+      npcPoseScratch.dt = dt;
+      npcPoseScratch.reducedMotion = reducedMotion;
+      n.rig.updatePose(npcPoseScratch);
+    }
+  }
+
+  function initVisibility(playerX3d: number, playerZ3d: number, quality: WorldGraphicsQuality) {
+    const cullR = getNpcCullRadius(quality);
+    const cullSq = cullR * cullR;
+    for (let i = 0; i < npcs.length; i += 1) {
+      const n = npcs[i]!;
+      const dx = to3dX(n.wx) - playerX3d;
+      const dz = to3dZ(n.wy) - playerZ3d;
+      n.rig.root.visible = dx * dx + dz * dz <= cullSq;
     }
   }
 
   return {
     interactables,
+    initVisibility,
     animate,
     appendLabels(out: LabelAnchorData[], wallNowMs: number, playerX3d: number, playerZ3d: number) {
       for (const n of npcs) {

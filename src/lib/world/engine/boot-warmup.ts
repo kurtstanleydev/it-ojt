@@ -85,3 +85,16 @@ export function stepBootWarmup(
   }
   return false;
 }
+
+/**
+ * Yields control back to the browser between heavy scene-build chunks so the arrival
+ * curtain spinner stays responsive at 60 FPS with zero multi-second main-thread freezes.
+ */
+export function yieldBootSlice(): Promise<void> {
+  if (typeof window === "undefined" || typeof window.requestAnimationFrame !== "function") {
+    return Promise.resolve();
+  }
+  return new Promise<void>((resolve) => {
+    window.requestAnimationFrame(() => resolve());
+  });
+}

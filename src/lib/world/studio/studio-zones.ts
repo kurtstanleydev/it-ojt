@@ -63,78 +63,52 @@ export function buildStudioZones(
     mugGeo: new three.CylinderGeometry(0.08, 0.07, 0.16, 10),
   };
 
-  // 1. Architectural Floor Zoning Carpets (strictly non-overlapping, zero Z-fighting!)
+  // 1. Architectural Floor Zoning Carpets (batchable 1-material base + 1-draw textured top -> 30 draws down to 4!)
+  const addFlatCarpet = (
+    cx: number, cz: number, w: number, d: number,
+    edgeMat: THREE.MeshLambertMaterial, topMat: THREE.MeshLambertMaterial,
+  ) => {
+    const base = new three.Mesh(new three.BoxGeometry(w, 0.02, d), edgeMat);
+    base.position.set(cx, fY + 0.01, cz);
+    base.receiveShadow = true;
+    const top = new three.Mesh(new three.PlaneGeometry(w, d), topMat);
+    top.rotation.x = -Math.PI / 2;
+    top.position.set(cx, fY + 0.021, cz);
+    top.receiveShadow = true;
+    parent.add(base, top);
+  };
   const workCarpetTex = createStudioCarpetTexture(
-    three,
-    "#DCE3DF",
-    "#8DA69B",
-    "rgba(94, 139, 126, 0.08)",
-    anisotropy,
+    three, "#DCE3DF", "#8DA69B", "rgba(94, 139, 126, 0.08)", anisotropy,
   );
   const workCarpetEdgeMat = new three.MeshLambertMaterial({ color: "#8DA69B" });
   const workCarpetTopMat = new three.MeshLambertMaterial({ map: workCarpetTex });
-  const workCarpetMats = [
-    workCarpetEdgeMat,
-    workCarpetEdgeMat,
-    workCarpetTopMat,
-    workCarpetEdgeMat,
-    workCarpetEdgeMat,
-    workCarpetEdgeMat,
-  ];
-
-  // North Engineering Row (#01-#03), West Squad Pod (#04-#05), East Squad Pod (#06-#07)
   for (const [cx, cz, w, d] of [
     [to3dX(876), to3dZ(237), 12.5, 2.65],
     [to3dX(696), to3dZ(379), 7.0, 2.65],
     [to3dX(1056), to3dZ(379), 7.0, 2.65],
   ] as const) {
-    const carpet = new three.Mesh(new three.BoxGeometry(w, 0.02, d), workCarpetMats);
-    carpet.position.set(cx, fY + 0.01, cz);
-    carpet.receiveShadow = true;
-    parent.add(carpet);
+    addFlatCarpet(cx, cz, w, d, workCarpetEdgeMat, workCarpetTopMat);
   }
 
   // Central Entrance Welcome Runner guiding straight from South Doorway into the Central Aisle
   const runnerTex = createStudioCarpetTexture(
-    three,
-    "#EFE4D4",
-    "#C88561",
-    "rgba(200, 133, 97, 0.12)",
-    anisotropy,
+    three, "#EFE4D4", "#C88561", "rgba(200, 133, 97, 0.12)", anisotropy,
   );
-  const runnerEdgeMat = new three.MeshLambertMaterial({ color: "#C88561" });
-  const runner = new three.Mesh(new three.BoxGeometry(1.72, 0.02, 2.52), [
-    runnerEdgeMat,
-    runnerEdgeMat,
+  addFlatCarpet(
+    to3dX(876), to3dZ(503), 1.72, 2.52,
+    new three.MeshLambertMaterial({ color: "#C88561" }),
     new three.MeshLambertMaterial({ map: runnerTex }),
-    runnerEdgeMat,
-    runnerEdgeMat,
-    runnerEdgeMat,
-  ]);
-  runner.position.set(to3dX(876), fY + 0.01, to3dZ(503));
-  runner.receiveShadow = true;
-  parent.add(runner);
+  );
 
   // NW Standup Huddle Mat right in front of the Sprint Whiteboard
   const standupTex = createStudioCarpetTexture(
-    three,
-    "#E7EFEA",
-    "#7EA695",
-    "rgba(126, 166, 149, 0.1)",
-    anisotropy,
+    three, "#E7EFEA", "#7EA695", "rgba(126, 166, 149, 0.1)", anisotropy,
   );
-  const standupMat = new three.MeshLambertMaterial({ color: "#7EA695" });
-  const standupRug = new three.Mesh(new three.BoxGeometry(2.96, 0.02, 3.05), [
-    standupMat,
-    standupMat,
+  addFlatCarpet(
+    to3dX(474), to3dZ(238), 2.96, 3.05,
+    new three.MeshLambertMaterial({ color: "#7EA695" }),
     new three.MeshLambertMaterial({ map: standupTex }),
-    standupMat,
-    standupMat,
-    standupMat,
-  ]);
-  standupRug.position.set(to3dX(474), fY + 0.01, to3dZ(238));
-  standupRug.receiveShadow = true;
-  parent.add(standupRug);
+  );
 
   // 2. NE Server Room, 3. SW Pantry & Espresso Bar, 4-5. Credenza, SE Lounge & Attached East Playroom Wing
   const server = buildServerRoomZone(three, parent, balancedDetailGroup, mats, ctx, anisotropy);

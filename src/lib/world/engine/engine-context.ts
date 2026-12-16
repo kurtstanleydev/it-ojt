@@ -148,9 +148,9 @@ export function createInitialEngineContext(
   const arrivalEndMs = 0;
   if (!reducedMotion) {
     // Compact arrival vantage keeps far outer-expressway chunks outside the initial swoop frustum
-    orbit.distance = 27;
-    orbit.pitch = 0.9;
-    orbit.yaw = -0.25;
+    orbit.distance = 21.5;
+    orbit.pitch = 0.82;
+    orbit.yaw = -0.22;
   }
 
   const currentSky = getSkyPalette(initialState.skyMood);
@@ -271,6 +271,11 @@ export function createInitialEngineContext(
       pickleballGlam: false, nowSec: 0, dt: 0, reducedMotion: false,
     },
     selfVehiclePoseScratch: { kind: "jeepney-passenger", lean: 0, speedNorm: 0 },
+    deskPoseScratch: {
+      isMoving: false, isSprinting: false, walkPhase: 0, jumpY: 0,
+      isSittingDesk: true, isSittingSpot: null, activeEmote: null,
+      nowSec: 0, reducedMotion: false,
+    },
     activeKartArena: null,
     activeKartConfig: {},
     activeKartRace: null,
@@ -337,8 +342,8 @@ export function createInitialEngineContext(
     framePlayerZ: to3dZ(selfAvatar.y),
     frameGroundY: selfGroundY,
     frameShowcaseSec: 0,
-    lastShadowAnchorX: 0,
-    lastShadowAnchorZ: 0,
+    lastShadowAnchorX: Math.round(to3dX(selfAvatar.x) / 4) * 4,
+    lastShadowAnchorZ: Math.round(to3dZ(selfAvatar.y) / 4) * 4,
     lastShadowBakeMs: 0,
     lastStepCount: 0,
     lastSpatialAudioMs: 0,

@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { yieldBootSlice } from "@/lib/world/engine/boot-warmup";
 import type { WorldShaderUniforms } from "@/lib/world/engine/world-shaders";
 import type { FullCourtLiveFrame } from "@/lib/world/basketball/fullcourt-types";
 import type {
@@ -37,6 +38,7 @@ export interface TownDistrictsHandles {
   interactables: THREE.Object3D[];
   outerRoadMat: THREE.MeshStandardMaterial;
   setQuality: (quality: WorldGraphicsQuality) => void;
+  updateInitialLod: (playerX3d: number, playerZ3d: number, quality: WorldGraphicsQuality) => void;
   applySky: (sky: SkyPalette) => void;
   animate: (
     nowSec: number,
@@ -72,52 +74,22 @@ export interface TownDistrictsHandles {
   getPandesalVendorPose: () => { x3d: number; z3d: number; wx: number; wy: number; yaw: number; moving: boolean };
 }
 
-/**
- * Builds the functioning Philippine town districts, road-law traffic network,
- * rideable motorcycle showcase bay, and live boardable "BAYAN" Sarao Jeepney!
- */
-export function buildTownDistricts(
-  three: typeof THREE,
-  parent: THREE.Object3D,
-  balancedGroup: THREE.Group,
-  highGroup: THREE.Group,
-  anisotropy: number,
-  shaderUniforms?: WorldShaderUniforms,
-  sharedAsphaltTex?: THREE.CanvasTexture,
-): TownDistrictsHandles {
-  const proxyKit = createHitProxyKit(three);
-  const dummy = new three.Object3D();
-  const mats = createDistrictMaterials(three);
-  const vehicleTexCache = createVehicleSharedTextureCache(three, anisotropy);
-
-  const jeepney = buildJeepneyDistrict(three, parent, balancedGroup, proxyKit, mats, anisotropy, vehicleTexCache);
-  const postes = buildStreetPostes(three, parent, balancedGroup, dummy, anisotropy);
-  const signs = buildStreetTrafficSigns(three, parent, balancedGroup, dummy, anisotropy);
-  buildPhUrbanRoadProps(three, parent, balancedGroup, dummy, anisotropy);
-  const traffic = buildTownTraffic(
-    three,
-    parent,
-    balancedGroup,
-    jeepney.jeepRig,
-    mats,
-    proxyKit,
-    anisotropy,
-    vehicleTexCache,
-  );
-  const basketball = buildBasketballDistrict(three, parent, proxyKit, mats, anisotropy);
-  const campusWaterfront = buildCampusAndWaterfrontDistrict(
-    three,
-    parent,
-    balancedGroup,
-    highGroup,
-    dummy,
-    mats,
-    anisotropy,
-  );
-  const outerExpansion = buildOuterExpansionDistrict(three, parent, dummy, mats, anisotropy, shaderUniforms, sharedAsphaltTex);
-  const pandesal = buildPandesalVendor(three, parent, proxyKit, anisotropy);
-  const sportsCourts = buildOutdoorSportsCourts(three, parent, mats, proxyKit, anisotropy);
-  const karting = buildKartingCircuit(three, parent, mats, proxyKit, anisotropy);
+function assembleTownDistricts(parts: {
+  jeepney: ReturnType<typeof buildJeepneyDistrict>;
+  postes: ReturnType<typeof buildStreetPostes>;
+  signs: ReturnType<typeof buildStreetTrafficSigns>;
+  traffic: ReturnType<typeof buildTownTraffic>;
+  basketball: ReturnType<typeof buildBasketballDistrict>;
+  campusWaterfront: ReturnType<typeof buildCampusAndWaterfrontDistrict>;
+  outerExpansion: ReturnType<typeof buildOuterExpansionDistrict>;
+  pandesal: ReturnType<typeof buildPandesalVendor>;
+  sportsCourts: ReturnType<typeof buildOutdoorSportsCourts>;
+  karting: ReturnType<typeof buildKartingCircuit>;
+}): TownDistrictsHandles {
+  const {
+    jeepney, postes, signs, traffic, basketball,
+    campusWaterfront, outerExpansion, pandesal, sportsCourts, karting,
+  } = parts;
   const roamingMotoScratch: RoamingMotoColliderSnapshot[] = [];
   const pandesalObstacleScratch = {
     id: "pandesal-vendor",
@@ -138,6 +110,13 @@ export function buildTownDistricts(
     pandesal.applySky(sky);
     sportsCourts.applySky(sky);
     karting.applySky(sky);
+  }
+
+  function updateInitialLod(playerX3d: number, playerZ3d: number, quality: WorldGraphicsQuality) {
+    traffic.updateInitialLod(playerX3d, playerZ3d, quality);
+    outerExpansion.updateDistanceLod(playerX3d, playerZ3d, quality);
+    sportsCourts.updateDistanceLod(playerX3d, playerZ3d, quality);
+    karting.updateDistanceLod(playerX3d, playerZ3d, quality);
   }
 
   let lodAccumSec = 0.2;
@@ -187,6 +166,7 @@ export function buildTownDistricts(
       traffic.setQuality(quality);
       pandesal.setQuality(quality);
     },
+    updateInitialLod,
     applySky,
     animate,
     appendTrafficLabels(out, nowMs) {
@@ -222,4 +202,84 @@ export function buildTownDistricts(
     syncKartRaceFrame: karting.syncKartRaceFrame,
     getPandesalVendorPose: pandesal.getPose,
   };
+}
+
+/**
+ * Builds the functioning Philippine town districts, road-law traffic network,
+ * rideable motorcycle showcase bay, and live boardable "BAYAN" Sarao Jeepney!
+ */
+export function buildTownDistricts(
+  three: typeof THREE,
+  parent: THREE.Object3D,
+  balancedGroup: THREE.Group,
+  highGroup: THREE.Group,
+  anisotropy: number,
+  shaderUniforms?: WorldShaderUniforms,
+  sharedAsphaltTex?: THREE.CanvasTexture,
+): TownDistrictsHandles {
+  const proxyKit = createHitProxyKit(three);
+  const dummy = new three.Object3D();
+  const mats = createDistrictMaterials(three);
+  const vehicleTexCache = createVehicleSharedTextureCache(three, anisotropy);
+
+  const jeepney = buildJeepneyDistrict(three, parent, balancedGroup, proxyKit, mats, anisotropy, vehicleTexCache);
+  const postes = buildStreetPostes(three, parent, balancedGroup, dummy, anisotropy);
+  const signs = buildStreetTrafficSigns(three, parent, balancedGroup, dummy, anisotropy);
+  buildPhUrbanRoadProps(three, parent, balancedGroup, dummy, anisotropy);
+  const traffic = buildTownTraffic(three, parent, balancedGroup, jeepney.jeepRig, mats, proxyKit, anisotropy, vehicleTexCache);
+  const basketball = buildBasketballDistrict(three, parent, proxyKit, mats, anisotropy);
+  const campusWaterfront = buildCampusAndWaterfrontDistrict(three, parent, balancedGroup, highGroup, dummy, mats, anisotropy);
+  const outerExpansion = buildOuterExpansionDistrict(three, parent, dummy, mats, anisotropy, shaderUniforms, sharedAsphaltTex);
+  const pandesal = buildPandesalVendor(three, parent, proxyKit, anisotropy);
+  const sportsCourts = buildOutdoorSportsCourts(three, parent, mats, proxyKit, anisotropy);
+  const karting = buildKartingCircuit(three, parent, mats, proxyKit, anisotropy);
+  return assembleTownDistricts({
+    jeepney, postes, signs, traffic, basketball,
+    campusWaterfront, outerExpansion, pandesal, sportsCourts, karting,
+  });
+}
+
+/** Time-sliced async town-districts builder with deferred ambient AI traffic & cancellation support. */
+export async function buildTownDistrictsAsync(
+  three: typeof THREE,
+  parent: THREE.Object3D,
+  balancedGroup: THREE.Group,
+  highGroup: THREE.Group,
+  anisotropy: number,
+  shaderUniforms: WorldShaderUniforms | undefined,
+  sharedAsphaltTex: THREE.CanvasTexture | undefined,
+  isCancelled?: () => boolean,
+): Promise<TownDistrictsHandles | null> {
+  const proxyKit = createHitProxyKit(three);
+  const dummy = new three.Object3D();
+  const mats = createDistrictMaterials(three);
+  const vehicleTexCache = createVehicleSharedTextureCache(three, anisotropy);
+
+  const jeepney = buildJeepneyDistrict(three, parent, balancedGroup, proxyKit, mats, anisotropy, vehicleTexCache);
+  const postes = buildStreetPostes(three, parent, balancedGroup, dummy, anisotropy);
+  const signs = buildStreetTrafficSigns(three, parent, balancedGroup, dummy, anisotropy);
+  buildPhUrbanRoadProps(three, parent, balancedGroup, dummy, anisotropy);
+  await yieldBootSlice();
+  if (isCancelled?.()) return null;
+
+  const traffic = buildTownTraffic(three, parent, balancedGroup, jeepney.jeepRig, mats, proxyKit, anisotropy, vehicleTexCache, true);
+  const basketball = buildBasketballDistrict(three, parent, proxyKit, mats, anisotropy);
+  await yieldBootSlice();
+  if (isCancelled?.()) return null;
+
+  const campusWaterfront = buildCampusAndWaterfrontDistrict(three, parent, balancedGroup, highGroup, dummy, mats, anisotropy);
+  const outerExpansion = buildOuterExpansionDistrict(three, parent, dummy, mats, anisotropy, shaderUniforms, sharedAsphaltTex);
+  const pandesal = buildPandesalVendor(three, parent, proxyKit, anisotropy);
+  await yieldBootSlice();
+  if (isCancelled?.()) return null;
+
+  const sportsCourts = buildOutdoorSportsCourts(three, parent, mats, proxyKit, anisotropy);
+  await yieldBootSlice();
+  if (isCancelled?.()) return null;
+
+  const karting = buildKartingCircuit(three, parent, mats, proxyKit, anisotropy);
+  return assembleTownDistricts({
+    jeepney, postes, signs, traffic, basketball,
+    campusWaterfront, outerExpansion, pandesal, sportsCourts, karting,
+  });
 }

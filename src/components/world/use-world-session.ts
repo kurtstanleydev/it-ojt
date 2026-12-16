@@ -420,9 +420,9 @@ export function useWorldSessionEffects(options: {
         lowFpsStreakRef.current = 0;
         return;
       }
-      if (fps > 0 && fps < 22) {
-        lowFpsStreakRef.current += 1;
-        if (lowFpsStreakRef.current >= 8) {
+      if (fps > 0 && fps < 25) {
+        lowFpsStreakRef.current += fps < 16 ? 2 : 1;
+        if (lowFpsStreakRef.current >= 5) {
           lowFpsStreakRef.current = 0;
           const nextQuality = stepDownGraphicsQuality(cur.quality);
           if (nextQuality) {

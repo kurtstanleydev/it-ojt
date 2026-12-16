@@ -15,7 +15,7 @@ import {
   createShopSignTexture,
   createWhiteboardTexture,
 } from "@/lib/world/three-textures";
-import { makeFaceBox } from "@/lib/world/three-utils";
+import { makeBatchableSignBox, makeFaceBox } from "@/lib/world/three-utils";
 import type { WorldMemberSnapshot } from "@/lib/world/types";
 
 export interface RoomDecorResult {
@@ -134,17 +134,10 @@ export function buildRoomDecor(
   porchSignPost.position.set(sX(744), 0.74, southZ + 0.52);
   porchSignPost.castShadow = true;
   parent.add(porchSignPost);
-  const porchSignBoard = makeFaceBox(
-    three,
-    1.76,
-    0.66,
-    0.09,
-    new three.MeshLambertMaterial({ map: studioSignTex }),
-    woodTrimMat,
-    4,
+  const porchSignBoard = makeBatchableSignBox(
+    three, 1.76, 0.66, 0.09, studioSignTex, woodTrimMat, 0.08, true,
   );
   porchSignBoard.position.set(sX(744), 1.4, southZ + 0.52);
-  porchSignBoard.castShadow = true;
   parent.add(porchSignBoard);
 
   // Welcome Doormat + Doorway Umbrella Stand (778, 574) + Sculpted Multi-Frond Studio Potted Plants
@@ -340,21 +333,7 @@ export function buildRoomDecor(
   const expGroup = new three.Group();
   expGroup.position.set(expX, fY + 1.9, northZ + 0.08);
   expGroup.add(new three.Mesh(new three.BoxGeometry(4.56, 1.76, 0.12), woodTrimMat));
-  const expFace = makeFaceBox(
-    three,
-    4.28,
-    1.5,
-    0.15,
-    new three.MeshStandardMaterial({
-      map: expMapTex,
-      emissive: "#FFFFFF",
-      emissiveMap: expMapTex,
-      emissiveIntensity: 0.3,
-      roughness: 0.4,
-    }),
-    woodTrimMat,
-    4,
-  );
+  const expFace = makeBatchableSignBox(three, 4.28, 1.5, 0.15, expMapTex, woodTrimMat, 0.3);
   expGroup.add(expFace);
 
   const dotGeo = new three.SphereGeometry(0.1, 8, 8);

@@ -4,6 +4,7 @@ import {
   BOOT_COMPILE_TIMEOUT_MS,
   createBootWarmupState,
   stepBootWarmup,
+  yieldBootSlice,
 } from "@/lib/world/engine/boot-warmup";
 import {
   computeEffectivePixelRatio,
@@ -40,40 +41,33 @@ import type {
 import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import { buildThreeDesks } from "@/lib/world/three-desks";
 import { createProceduralEnvCache } from "@/lib/world/three-graphics";
-import { buildThreeIslandOutdoors } from "@/lib/world/three-outdoors";
-import { buildThreeOfficeRoom } from "@/lib/world/three-room";
+import { buildThreeIslandOutdoors, buildThreeIslandOutdoorsAsync } from "@/lib/world/three-outdoors";
+import { buildThreeOfficeRoom, to3dX, to3dZ } from "@/lib/world/three-room";
 import { buildThreeTownShops } from "@/lib/world/three-town-shops";
+import { disposeObject3DTree } from "@/lib/world/three-utils";
 
 export type { World3DHandle, World3DEngineState, World3DEngineInstance };
 
-export function startThreeOfficeEngine(
-  options: StartThreeOfficeEngineOptions,
-): World3DEngineInstance {
-  const { three, container, currentUser, initialState } = options;
-
-  const reducedMotion = window.matchMedia(
-    "(prefers-reduced-motion: reduce)",
-  ).matches;
+function initEngineShell(options: StartThreeOfficeEngineOptions) {
+  const { three, container, initialState } = options;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const isCompactDevice =
-    window.innerWidth < 768 ||
-    window.matchMedia("(pointer: coarse)").matches;
-
+    window.innerWidth < 768 || window.matchMedia("(pointer: coarse)").matches;
   const initQuality = initialState.renderSettings.quality;
   const initPotato = isPotatoQuality(initQuality);
   const initLow = isLowQuality(initQuality);
   const initDpr = window.devicePixelRatio || 1;
   const initPixelRatio = computeEffectivePixelRatio(initQuality, initDpr, 1.0);
 
-  // 1. High-Throughput WebGL Renderer (stencil off saves mobile TBDR tile RAM; baked static shadows!)
+  // Skip hardware MSAA on Potato and on high-DPI Eco/compact devices (major GPU fillrate win!)
   const renderer = new three.WebGLRenderer({
-    antialias: !initPotato && (!isCompactDevice || initDpr <= 1.5),
+    antialias: !initPotato && !(initQuality === "eco" && initDpr >= 1.5) && (!isCompactDevice || initDpr <= 1.5),
     stencil: false,
     powerPreference: initPotato ? "low-power" : "high-performance",
   });
   renderer.setPixelRatio(initPixelRatio);
   renderer.shadowMap.enabled = !initLow;
   renderer.shadowMap.type = three.PCFShadowMap;
-  // Static shadow baking: buildings/trees/desks cast crisp soft shadows with 0% per-frame shadow pass!
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   renderer.toneMapping = three.AgXToneMapping;
@@ -82,27 +76,16 @@ export function startThreeOfficeEngine(
 
   const maxAniso = initPotato
     ? 1
-    : Math.min(
-        isCompactDevice ? 2 : 4,
-        renderer.capabilities.getMaxAnisotropy(),
-      );
-
+    : Math.min(isCompactDevice ? 2 : 4, renderer.capabilities.getMaxAnisotropy());
   const scene = new three.Scene();
   const envCache = createProceduralEnvCache(three, renderer, scene);
   const viewW = Math.max(280, container.clientWidth);
   const viewH = Math.max(240, container.clientHeight);
   renderer.setSize(viewW, viewH, false);
 
-  // Near=0.8 (4x depth buffer precision vs 0.2 -> completely eliminates Z-fighting!)
   const camera = new three.PerspectiveCamera(42, viewW / viewH, 0.8, 320);
-
-  // 2. Cozy Luminous ACNH Lighting Rig + Opposite Rim/Fill Light for Crisp 3D Separation
   const ambientLight = new three.AmbientLight("#FFFDF7", 0.42);
-  scene.add(ambientLight);
-
   const hemiLight = new three.HemisphereLight("#DFF4FF", "#8DB87C", 1.15);
-  scene.add(hemiLight);
-
   const sunLight = new three.DirectionalLight("#FFF9E6", 1.75);
   sunLight.castShadow = !initLow;
   const shadowRes = initQuality === "high" ? 2048 : 1024;
@@ -116,77 +99,42 @@ export function startThreeOfficeEngine(
   sunLight.shadow.camera.bottom = -52;
   sunLight.shadow.bias = -0.0012;
   sunLight.shadow.normalBias = 0.02;
-  scene.add(sunLight);
-  scene.add(sunLight.target);
-
   const rimLight = new three.DirectionalLight("#B8E6FF", 0.54);
   rimLight.position.set(-14, 12, 16);
-  scene.add(rimLight);
+  scene.add(ambientLight, hemiLight, sunLight, sunLight.target, rimLight);
 
-  // 3. Build Instanced Outdoors, Cottage Interior, Shared Desks & 4 Animal Crossing Shops inside outdoorRoot!
   const outdoorRoot = new three.Group();
   scene.add(outdoorRoot);
-  const outdoors = buildThreeIslandOutdoors(
-    three,
-    outdoorRoot,
-    isCompactDevice,
-    maxAniso,
-  );
-  const room = buildThreeOfficeRoom(
-    three,
-    outdoorRoot,
-    initialState.members,
-    initialState.isDarkUi,
-    maxAniso,
-  );
-  const desks3d = buildThreeDesks(
-    three,
-    outdoorRoot,
-    initialState.desks,
-    initialState.memberById,
-  );
-  const shops = buildThreeTownShops(three, outdoorRoot, maxAniso);
+  return {
+    reducedMotion, isCompactDevice, initQuality, initPotato, maxAniso, viewW, viewH,
+    renderer, scene, envCache, camera, ambientLight, hemiLight, sunLight, rimLight, outdoorRoot,
+  };
+}
+
+function finalizeThreeOfficeEngine(
+  options: StartThreeOfficeEngineOptions,
+  shell: ReturnType<typeof initEngineShell>,
+  outdoors: ReturnType<typeof buildThreeIslandOutdoors>,
+  room: ReturnType<typeof buildThreeOfficeRoom>,
+  desks3d: ReturnType<typeof buildThreeDesks>,
+  shops: ReturnType<typeof buildThreeTownShops>,
+): World3DEngineInstance {
+  const { container, currentUser, initialState } = options;
+  const { renderer, scene, camera, outdoorRoot } = shell;
   room.syncCorkCount(initialState.corkboardCount);
-  room.reviewBeacon.visible =
-    initialState.isAdmin && initialState.pendingReviewCount > 0;
+  room.reviewBeacon.visible = initialState.isAdmin && initialState.pendingReviewCount > 0;
   outdoors.setMailboxUnread(initialState.unreadNotificationsCount > 0);
 
-  // Lightweight flat hit-proxy list (~22 simple invisible boxes -> 50x faster raycasting!)
   const allHitProxies: THREE.Object3D[] = [
-    ...desks3d.interactables,
-    ...room.interactables,
-    ...outdoors.interactables,
-    ...shops.interactables,
+    ...desks3d.interactables, ...room.interactables, ...outdoors.interactables, ...shops.interactables,
   ];
-
-  // Walkable floor surfaces (just 4 clean meshes!)
   const floorTargets: THREE.Object3D[] = [];
   outdoorRoot.traverse((obj) => {
     if (obj.userData.isFloor) floorTargets.push(obj);
   });
 
-  // 4. Assemble shared mutable EngineContext + initial rigs/quality/sky/clock
   const ctx = createInitialEngineContext(options, {
-    renderer,
-    scene,
-    envCache,
-    camera,
-    ambientLight,
-    hemiLight,
-    sunLight,
-    rimLight,
-    outdoorRoot,
-    outdoors,
-    room,
-    desks3d,
-    shops,
-    allHitProxies,
-    floorTargets,
-    reducedMotion,
-    isCompactDevice,
-    maxAniso,
-    viewW,
-    viewH,
+    ...shell, outdoors, room, desks3d, shops, allHitProxies, floorTargets,
   });
 
   getOrCreateRig(ctx, currentUser.id, initialState.selfStyle);
@@ -194,6 +142,11 @@ export function startThreeOfficeEngine(
   applyRenderQuality(ctx, initialState.renderSettings.quality, true);
   applySkyMood(ctx, initialState.skyMood);
   syncAnalogClock(ctx);
+  // Pre-cull far districts, parked bikes & distant NPCs BEFORE shader compile & initial shadow bake!
+  const initX3 = to3dX(ctx.selfAvatar.x);
+  const initZ3 = to3dZ(ctx.selfAvatar.y);
+  outdoors.updateInitialLod(initX3, initZ3, initialState.renderSettings.quality);
+  ctx.townNpcs.initVisibility(initX3, initZ3, initialState.renderSettings.quality);
 
   const handle = createWorld3DHandle(ctx);
   const detachInputs = attachEngineInputs(ctx);
@@ -242,7 +195,8 @@ export function startThreeOfficeEngine(
     }
     ctx.lastRenderMs = nowMs;
 
-    const dt = Math.max(0, Math.min(0.05, (nowMs - ctx.prevMs) / 1000));
+    const maxDt = ctx.arrivalEndMs > nowMs ? 0.033 : 0.05;
+    const dt = isWarming ? 0 : Math.max(0, Math.min(maxDt, (nowMs - ctx.prevMs) / 1000));
     ctx.prevMs = nowMs;
     const nowSec = nowMs / 1000;
     const wallNowMs = Date.now();
@@ -313,20 +267,21 @@ export function startThreeOfficeEngine(
     ctx.renderer.render(ctx.scene, ctx.camera);
 
     if (isWarming && stepBootWarmup(warmup, nowMs)) {
-      // GPU shaders, static shadows, VRAM textures & outer LOD are warm -> start arrival swoop & real FPS window cleanly
+      // GPU shaders, static shadows, VRAM textures & outer LOD are warm -> pre-warm DOM labels behind curtain!
+      ctx.projector.sync(ctx.three, ctx.camera, ctx.viewW, ctx.viewH, ctx.labelAnchorsScratch);
       ctx.arrivalStartMs = nowMs;
-      ctx.arrivalEndMs = ctx.reducedMotion ? 0 : nowMs + 1250;
+      ctx.arrivalEndMs = ctx.reducedMotion ? 0 : nowMs + 1150;
       if (!ctx.reducedMotion) {
-        ctx.orbit.distance = 27;
-        ctx.orbit.pitch = 0.9;
-        ctx.orbit.yaw = -0.25;
+        ctx.orbit.distance = 21.5;
+        ctx.orbit.pitch = 0.82;
+        ctx.orbit.yaw = -0.22;
         ctx.selfAvatar.emote = "wave";
         ctx.selfAvatar.emoteExpiresAt = Date.now() + 2400;
       }
       ctx.prevMs = nowMs;
       ctx.fpsFrameCount = 0;
       ctx.fpsWindowStartMs = nowMs;
-      ctx.drsState.cooldownSec = 2.5;
+      ctx.drsState.cooldownSec = 1.2;
       if (!ctx.notifiedReady) {
         ctx.notifiedReady = true;
         ctx.state.onReady?.();
@@ -437,4 +392,61 @@ export function startThreeOfficeEngine(
       });
     },
   };
+}
+
+export function startThreeOfficeEngine(
+  options: StartThreeOfficeEngineOptions,
+): World3DEngineInstance {
+  const { three, initialState } = options;
+  const shell = initEngineShell(options);
+  const outdoors = buildThreeIslandOutdoors(
+    three, shell.outdoorRoot, shell.isCompactDevice, shell.maxAniso, !shell.initPotato,
+  );
+  const room = buildThreeOfficeRoom(three, shell.outdoorRoot, initialState.members, initialState.isDarkUi, shell.maxAniso);
+  const desks3d = buildThreeDesks(three, shell.outdoorRoot, initialState.desks, initialState.memberById);
+  const shops = buildThreeTownShops(three, shell.outdoorRoot, shell.maxAniso);
+  return finalizeThreeOfficeEngine(options, shell, outdoors, room, desks3d, shops);
+}
+
+/**
+ * Non-blocking time-sliced 3D boot yielding between heavy subsystems so the arrival curtain
+ * never freezes on cold load and aborts cleanly with zero VRAM leaks if unmounted mid-boot.
+ */
+export async function startThreeOfficeEngineAsync(
+  options: StartThreeOfficeEngineOptions,
+  isCancelled?: () => boolean,
+): Promise<World3DEngineInstance | null> {
+  const { three, initialState } = options;
+  const shell = initEngineShell(options);
+  const abortPartial = () => {
+    shell.sunLight.shadow.dispose();
+    shell.envCache.dispose();
+    disposeObject3DTree(three, shell.scene, false);
+    shell.renderer.dispose();
+    shell.renderer.domElement.remove();
+    return null;
+  };
+
+  try {
+    const outdoors = await buildThreeIslandOutdoorsAsync(
+      three, shell.outdoorRoot, shell.isCompactDevice, shell.maxAniso, !shell.initPotato, isCancelled,
+    );
+    if (!outdoors || isCancelled?.()) return abortPartial();
+    await yieldBootSlice();
+    if (isCancelled?.()) return abortPartial();
+
+    const room = buildThreeOfficeRoom(three, shell.outdoorRoot, initialState.members, initialState.isDarkUi, shell.maxAniso);
+    const desks3d = buildThreeDesks(three, shell.outdoorRoot, initialState.desks, initialState.memberById);
+    await yieldBootSlice();
+    if (isCancelled?.()) return abortPartial();
+
+    const shops = buildThreeTownShops(three, shell.outdoorRoot, shell.maxAniso);
+    await yieldBootSlice();
+    if (isCancelled?.()) return abortPartial();
+
+    return finalizeThreeOfficeEngine(options, shell, outdoors, room, desks3d, shops);
+  } catch (err) {
+    abortPartial();
+    throw err;
+  }
 }

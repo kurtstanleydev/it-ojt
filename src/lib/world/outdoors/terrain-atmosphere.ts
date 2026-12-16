@@ -212,6 +212,8 @@ export function buildTerrainAtmosphere(
   }
 
   let lastSkyKey = "";
+  const skyFwdZ = new three.Vector3(0, 0, 1);
+  const celestialDirScratch = new three.Vector3();
   function applySky(sky: SkyPalette) {
     const skyKey = `${sky.skyTop}|${sky.skyHorizon}|${sky.isNight}`;
     if (skyKey !== lastSkyKey) {
@@ -236,9 +238,8 @@ export function buildTerrainAtmosphere(
     );
     celestialOrb.position.set(...sky.sunPos).setLength(0.91);
     celestialHalo.position.copy(celestialOrb.position);
-    celestialHalo.quaternion.setFromUnitVectors(
-      new three.Vector3(0, 0, 1), celestialOrb.position.clone().normalize().negate(),
-    );
+    celestialDirScratch.copy(celestialOrb.position).normalize().negate();
+    celestialHalo.quaternion.setFromUnitVectors(skyFwdZ, celestialDirScratch);
     celestialHaloMat.color.set(sky.sunColor);
     celestialHaloMat.opacity = sky.isNight ? 0.36 : sky.phase === "uwian" ? 0.78 : 0.55;
   }

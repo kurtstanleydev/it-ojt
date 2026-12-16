@@ -342,29 +342,30 @@ export function buildAvatarRigParts(
   ownedMats.push(zoneFxMat, zoneAuraMat);
 
   const zoneEyeGroup = new three.Group();
-  for (const dir of [-1, 1] as const) {
-    const mainBolt = new three.Mesh(kit.zoneStreakGeo, zoneFxMat);
-    mainBolt.position.set(dir * 0.24, 0.06, 0.16);
-    mainBolt.rotation.set(-0.92, 0, -dir * 0.72);
-    zoneEyeGroup.add(mainBolt);
+  const zoneAuraGroup = new three.Group();
+  if (!opts?.staticStyle) {
+    for (const dir of [-1, 1] as const) {
+      const mainBolt = new three.Mesh(kit.zoneStreakGeo, zoneFxMat);
+      mainBolt.position.set(dir * 0.24, 0.06, 0.16);
+      mainBolt.rotation.set(-0.92, 0, -dir * 0.72);
+      zoneEyeGroup.add(mainBolt);
 
-    const subBolt = new three.Mesh(kit.zoneStreakGeo, zoneFxMat);
-    subBolt.scale.set(0.68, 0.66, 0.68);
-    subBolt.position.set(dir * 0.34, 0.14, 0.02);
-    subBolt.rotation.set(-1.12, 0, -dir * 0.95);
-    zoneEyeGroup.add(subBolt);
+      const subBolt = new three.Mesh(kit.zoneStreakGeo, zoneFxMat);
+      subBolt.scale.set(0.68, 0.66, 0.68);
+      subBolt.position.set(dir * 0.34, 0.14, 0.02);
+      subBolt.rotation.set(-1.12, 0, -dir * 0.95);
+      zoneEyeGroup.add(subBolt);
+    }
+    const auraRing = new three.Mesh(kit.zoneAuraRingGeo, zoneFxMat);
+    auraRing.rotation.x = Math.PI / 2;
+    auraRing.position.y = 0.04;
+    zoneAuraGroup.add(auraRing);
+    const auraWall = new three.Mesh(kit.zoneAuraWallGeo, zoneAuraMat);
+    auraWall.position.y = 0.38;
+    zoneAuraGroup.add(auraWall);
   }
   zoneEyeGroup.visible = false;
   headGroup.add(zoneEyeGroup);
-
-  const zoneAuraGroup = new three.Group();
-  const auraRing = new three.Mesh(kit.zoneAuraRingGeo, zoneFxMat);
-  auraRing.rotation.x = Math.PI / 2;
-  auraRing.position.y = 0.04;
-  zoneAuraGroup.add(auraRing);
-  const auraWall = new three.Mesh(kit.zoneAuraWallGeo, zoneAuraMat);
-  auraWall.position.y = 0.38;
-  zoneAuraGroup.add(auraWall);
   zoneAuraGroup.visible = false;
   root.add(zoneAuraGroup);
 
@@ -398,13 +399,11 @@ export function buildAvatarRigParts(
   bodyGroup.add(headGroup);
 
   // Batch static sub-parts inside each articulated avatar limb (keeps shared kit intact & tracks owned disposables!)
-  // For staticStyle NPCs, align castShadow across each limb's solid sub-parts so every limb collapses into 1 draw!
+  // For staticStyle NPCs/desk teammates, only torso + head cast shadows (cuts shadow draws by 67% & collapses every limb to 1 draw!).
   if (opts?.staticStyle) {
     for (const grp of [leftLegPivot, rightLegPivot, leftArmPivot, rightArmPivot, ...(packGroupRef ? [packGroupRef] : [])]) {
       grp.traverse((o) => {
-        if (o instanceof three.Mesh && o.visible && !Array.isArray(o.material) && !o.material.transparent) {
-          o.castShadow = true;
-        }
+        if (o instanceof three.Mesh) o.castShadow = false;
       });
     }
   }

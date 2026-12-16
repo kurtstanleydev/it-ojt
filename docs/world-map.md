@@ -22,7 +22,7 @@
 - `avatar-accessories.ts` (365L) — buildAvatarAccessory
 - `control-settings.ts` (144L) — WORLD_CONTROLS_STORAGE_KEY, DEFAULT_WORLD_CONTROL_SETTINGS, DEFAULT_CONTROL_SLOT_POSITIONS
 - `game-feel.ts` (93L) — triggerWorldHaptic, createInputBuffer
-- `graphics-profile.ts` ([!470L]) — WORLD_QUALITY_TIERS, isLowQuality, isPotatoQuality
+- `graphics-profile.ts` ([!496L]) — WORLD_QUALITY_TIERS, isLowQuality, isPotatoQuality
 - `gym-minigames.ts` (28L)
 - `hitboxes.ts` (329L) — aabbFromRect, aabbFromCenter, circleHitbox
 - `label-projector.ts` (231L) — WorldLabelProjector
@@ -42,10 +42,10 @@
 - `store-experience.ts` (78L)
 - `three-avatar.ts` (138L) — createThreeAvatarRig
 - `three-desks.ts` (187L) — buildThreeDesks
-- `three-engine.ts` (440L) — startThreeOfficeEngine
-- `three-graphics.ts` (274L) — getRimLightParams, createProceduralEnvCache, createWaterBumpTexture
+- `three-engine.ts` (452L) — startThreeOfficeEngine, startThreeOfficeEngineAsync
+- `three-graphics.ts` (279L) — getRimLightParams, createProceduralEnvCache, createWaterBumpTexture
 - `three-interior-textures.ts` (19L)
-- `three-outdoors.ts` (266L) — buildThreeIslandOutdoors
+- `three-outdoors.ts` (321L) — buildThreeIslandOutdoors, buildThreeIslandOutdoorsAsync
 - `three-room.ts` (156L) — buildThreeOfficeRoom
 - `three-shop-interiors.ts` (133L) — getInteriorStationDistance, preloadShopInterior, loadShopInterior
 - `three-showcase-props.ts` (399L) — buildShowcaseProp
@@ -80,7 +80,7 @@
 - `avatar/avatar-pose-basketball.ts` (199L) — applyBasketballPose
 - `avatar/avatar-pose-racquet.ts` (395L) — evaluateRacquetSwingCurve, applyRacquetAvatarPose
 - `avatar/avatar-pose-special.ts` ([!476L]) — setAvatarFaceExpression, applyWorkoutPose, applyStoreActionPose
-- `avatar/avatar-rig-builder.ts` ([!485L]) — buildAvatarRigParts
+- `avatar/avatar-rig-builder.ts` ([!484L]) — buildAvatarRigParts
 - `avatar/avatar-style-catalog.ts` (463L) — resolveAvatarStyle, avatarStyleMeshKey, AVATAR_SKIN_SWATCHES
 - `avatar/avatar-types.ts` (235L) — t:AvatarSharedKit, t:RacquetAvatarPose
 - `avatar/avatar-wheelchair.ts` (111L) — buildWheelchairRig
@@ -96,12 +96,12 @@
 - `basketball/kuroko-types.ts` (210L) — t:KurokoStyleId, t:KurokoShotKind
 
 ### engine
-- `engine/boot-warmup.ts` (87L) — BOOT_COMPILE_TIMEOUT_MS, DEFAULT_MIN_WARMUP_FRAMES, DEFAULT_SMOOTH_STREAK
+- `engine/boot-warmup.ts` (100L) — BOOT_COMPILE_TIMEOUT_MS, DEFAULT_MIN_WARMUP_FRAMES, DEFAULT_SMOOTH_STREAK
 - `engine/dynamic-resolution.ts` (114L) — DRS_SCALE_STEPS, createDrsState, resetDrsState
 - `engine/engine-activities.ts` ([!490L]) — startKartRace, restartKartRace, stopKartRace
 - `engine/engine-basketball.ts` (82L) — stepBasketballCourtAvatar
-- `engine/engine-context.ts` (351L) — createInitialEngineContext
-- `engine/engine-frame-avatars.ts` ([!487L]) — stepAvatarsAndAmbient
+- `engine/engine-context.ts` (356L) — createInitialEngineContext
+- `engine/engine-frame-avatars.ts` ([!484L]) — stepAvatarsAndAmbient
 - `engine/engine-frame-camera.ts` (459L) — stepCamera
 - `engine/engine-frame-sim.ts` ([!496L]) — stepSimulation
 - `engine/engine-handle.ts` ([!495L]) — createWorld3DHandle, updateEngineState, destroyEngine
@@ -109,14 +109,14 @@
 - `engine/engine-lighting.ts` (394L) — applyRenderQuality, applyInteriorLighting, teardownInterior
 - `engine/engine-moto-montage.ts` (261L) — startMotoMontage, stopMotoMontage, toggleMotoMontage
 - `engine/engine-path-trail.ts` (178L) — createPathTrailAndRipple, clearPathTrail, cancelWalkTargets
-- `engine/engine-props.ts` (454L) — getOrCreateRig, endShowcase, clearWorkoutHandProps
+- `engine/engine-props.ts` ([!468L]) — getOrCreateRig, endShowcase, clearWorkoutHandProps
 - `engine/engine-remote-avatars.ts` (334L) — buildCurrentMovePayload, broadcastCurrentMove, stepRemoteAvatars
 - `engine/engine-stations.ts` ([!475L]) — setSitting, unseatInteriorPlayer, unseatOutdoorPlayer
-- `engine/engine-types.ts` ([!477L]) — MAX_TRAIL_PIPS
+- `engine/engine-types.ts` ([!478L]) — MAX_TRAIL_PIPS
 - `engine/engine-vehicle-hud.ts` (224L) — buildVehicleHudState, emitVehicleHudState, setActiveMotorcycleDriveMode
 - `engine/engine-vehicles.ts` ([!490L]) — mountMotorcycle, boardJeepney, setJeepneyDestination
 - `engine/scene-optimizer.ts` ([!481L]) — optimizeStaticSubtree
-- `engine/world-shaders.ts` (300L) — createWorldShaderUniforms, syncWorldShaderSkyUniforms, attachFoliageWindShader
+- `engine/world-shaders.ts` (328L) — createWorldShaderUniforms, syncWorldShaderSkyUniforms, attachFoliageWindShader
 
 ### exteriors
 - `exteriors/exterior-sign-textures.ts` (229L) — createSevenLogoBoxTexture, createJabiliPylonTexture, createDriveThruBannerTexture
@@ -176,7 +176,7 @@
 
 ### npc
 - `npc/town-npc-dialogs.ts` (430L) — TOWN_NPC_SPECS, NPC_CONVERSATION_SCRIPTS, generateNpcReplyToMessage
-- `npc/town-npcs.ts` (447L) — buildTownNpcs
+- `npc/town-npcs.ts` ([!473L]) — buildTownNpcs
 
 ### outdoors
 - `outdoors/coastal-landmarks.ts` (75L) — buildCoastalLandmarks
@@ -221,7 +221,7 @@
 - `outdoors/racquet-rival-rig.ts` (172L) — buildArticulatedRivalRig
 - `outdoors/racquet-spirit-vfx.ts` (389L) — createRacquetSpiritVfx
 - `outdoors/racquet-vfx.ts` (458L) — createRacquetMatchVisuals
-- `outdoors/rideable-bikes.ts` (142L) — buildRideableBikes
+- `outdoors/rideable-bikes.ts` (155L) — buildRideableBikes
 - `outdoors/road-loops.ts` (234L) — OUTER_RING_CCW_LOOP, OUTER_RING_CW_LOOP, INNER_DISTRICT_CW_LOOP
 - `outdoors/sports-complex-slots.ts` (229L) — addBadmintonComplexExpansion, addPickleballComplexExpansion, buildSportsComplexExpansionHitboxes
 - `outdoors/sports-court-props.ts` (337L) — createCourtNetTexture, createPickleballTexture, addStadiumFloodlights
@@ -231,14 +231,14 @@
 - `outdoors/street-poste.ts` (460L) — buildStreetPostes
 - `outdoors/street-traffic-signs.ts` (417L) — getIntersectionSignalPhase, buildStreetTrafficSigns
 - `outdoors/street-tricycles.ts` ([!469L]) — buildTricycleMesh
-- `outdoors/terrain-atmosphere.ts` (340L) — buildTerrainAtmosphere
+- `outdoors/terrain-atmosphere.ts` (341L) — buildTerrainAtmosphere
 - `outdoors/terrain-campfire.ts` (343L) — buildCampfireHangout
 - `outdoors/terrain-hangouts.ts` (348L) — buildTerrainHangouts
-- `outdoors/town-districts.ts` (225L) — buildTownDistricts
+- `outdoors/town-districts.ts` (285L) — buildTownDistricts, buildTownDistrictsAsync
 - `outdoors/town-plaza.ts` (454L) — buildTownPlaza
 - `outdoors/traffic-conflicts.ts` (248L) — KAMOTE_RED_LIGHT_TAUNTS, ENFORCER_BUST_SCRIPTS, JEEP_CLASH_SCRIPTS
-- `outdoors/traffic-fleet.ts` (357L) — buildRoamingMotoFleet, syncRoamingMotoPose, syncRoamingMotoVisibility
-- `outdoors/vehicle-traffic.ts` ([!469L]) — buildTownTraffic
+- `outdoors/traffic-fleet.ts` (419L) — buildRoamingMotoFleet, syncRoamingMotoPose, syncRoamingMotoVisibility
+- `outdoors/vehicle-traffic.ts` ([!485L]) — buildTownTraffic
 - `outdoors/weather-system.ts` (240L) — buildWeatherSystem
 
 ### store
@@ -259,16 +259,16 @@
 - `studio/desk-showcase-camera.ts` (86L) — createDeskShowcaseCameraOut, computeDeskShowcaseCameraInto
 - `studio/desk-workstation.ts` ([!467L]) — buildDeskWorkstation
 - `studio/playroom-layout.ts` (145L) — PLAYROOM_ARCH_NORTH_Y, PLAYROOM_ARCH_SOUTH_Y, PLAYROOM_NORTH_WALL_DEPTH
-- `studio/room-decor.ts` (433L) — buildRoomDecor
+- `studio/room-decor.ts` (412L) — buildRoomDecor
 - `studio/room-shell.ts` (453L) — buildRoomShell
 - `studio/room-types.ts` (83L) — SCALE_3D, to3dX, to3dZ
 - `studio/studio-graffiti.ts` (226L) — addStudioExteriorGraffiti
-- `studio/studio-zones.ts` (165L) — buildStudioZones
+- `studio/studio-zones.ts` (139L) — buildStudioZones
 - `studio/zone-pantry.ts` (223L) — buildPantryZone
 - `studio/zone-playroom-props.ts` (199L) — buildPlayroomTttAndArcade
 - `studio/zone-playroom-textures.ts` (171L) — createUnoTableFeltTexture, createArcadeScreenTexture, createArcadeMarqueeTexture
-- `studio/zone-playroom.ts` (372L) — buildPlayroomWing
-- `studio/zone-server-lounge.ts` (350L) — buildServerRoomZone, buildCredenzaAndLoungeZone
+- `studio/zone-playroom.ts` (370L) — buildPlayroomWing
+- `studio/zone-server-lounge.ts` (348L) — buildServerRoomZone, buildCredenzaAndLoungeZone
 
 ### textures
 - `textures/emblem-textures.ts` (229L) — createCircularEmblemTexture
@@ -354,7 +354,7 @@
 - `world-moto-montage-overlay.tsx` (287L) — WorldMotoMontageOverlay
 - `world-moto-pedal-icons.tsx` (145L) — BrakeRotorIcon, ThrottleChevronIcon, DriftSlideIcon
 - `world-moto-thumb-pads.tsx` ([!496L]) — MobileMotoThumbPads
-- `world-office-canvas.tsx` (325L) — WorldOfficeCanvas
+- `world-office-canvas.tsx` (353L) — WorldOfficeCanvas
 - `world-onboarding-overlay.tsx` (303L) — WorldOnboardingOverlay
 - `world-overlays.tsx` ([!486L]) — resolveInteractPanel, WorldViewportControls
 - `world-racquet-hotbar.tsx` (293L) — WorldRacquetHotbar

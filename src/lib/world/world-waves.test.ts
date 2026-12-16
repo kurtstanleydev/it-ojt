@@ -24,6 +24,7 @@ import {
   stepBootWarmup,
 } from "@/lib/world/engine/boot-warmup";
 import {
+  computeBasePixelRatio,
   computeEffectivePixelRatio,
   createDrsState,
   getDrsScale,
@@ -175,12 +176,31 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
     };
 
     const foliageMat = new three.MeshLambertMaterial({ color: "#49A858" });
+    const foliageMatB = new three.MeshLambertMaterial({ color: "#3E9950" });
+    const palmMat = new three.MeshLambertMaterial({ color: "#2D8A4E" });
     attachFoliageWindShader(foliageMat, uniforms, { amp: 0.08, freq: 1.4, keySuffix: "test-leaf" });
-    expect(foliageMat.customProgramCacheKey()).toContain("test-leaf");
+    attachFoliageWindShader(foliageMatB, uniforms, { amp: 0.12, freq: 1.9, keySuffix: "test-shrub" });
+    attachFoliageWindShader(palmMat, uniforms, { amp: 0.14, freq: 1.55, radialAxis: "z", keySuffix: "palm" });
+    // Distinct vertical foliage materials share 1 compiled WebGL program key; radial palm shares its own key
+    expect(foliageMat.customProgramCacheKey()).toBe("ojt-foliage-wind-v2:y");
+    expect(foliageMatB.customProgramCacheKey()).toBe(foliageMat.customProgramCacheKey());
+    expect(palmMat.customProgramCacheKey()).toBe("ojt-foliage-wind-v2:z");
     const folOut = runCompile(foliageMat, three.ShaderLib.lambert);
     expect(folOut.vertexShader).toContain("uOjtTime");
     expect(folOut.vertexShader).toContain("uOjtWind");
+    expect(folOut.vertexShader).toContain("uOjtAmp");
     expect(folOut.fragmentShader).toContain("uOjtSunDir");
+
+    // Disabled (Potato boot) shader uniforms attach zero custom shaders (matches stock Lambert key)
+    const potatoUniforms = createWorldShaderUniforms(three, false);
+    const potatoMat = new three.MeshLambertMaterial({ color: "#49A858" });
+    const stockKey = potatoMat.customProgramCacheKey();
+    attachFoliageWindShader(potatoMat, potatoUniforms, { amp: 0.08, freq: 1.4, keySuffix: "potato-skip" });
+    expect(potatoMat.customProgramCacheKey()).toBe(stockKey);
+    expect(potatoMat.customProgramCacheKey()).not.toContain("ojt-foliage");
+    foliageMatB.dispose();
+    palmMat.dispose();
+    potatoMat.dispose();
 
     const roadMat = new three.MeshStandardMaterial({ roughness: 0.88 });
     attachGroundMacroShader(roadMat, uniforms, { kind: "asphalt", wetDarken: 0.24, cloudStrength: 0.06, puddleBoost: 0.5 });
@@ -281,6 +301,16 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
     }
     expect(recovered).toBe(true);
     expect(getDrsScale(drs)).toBe(1.0);
+
+    // High tier never supersamples a 1.0 DPR desktop monitor above native resolution
+    expect(computeBasePixelRatio("high", 1)).toBe(1);
+    expect(computeBasePixelRatio("high", 2)).toBe(1.5);
+
+    // Severe FPS drop (<24 FPS) accelerates DRS step-down to 2 samples instead of 3
+    const severeDrs = createDrsState();
+    expect(stepDrsController(severeDrs, 18, 0.5, "balanced", 60, true)).toBe(false);
+    expect(stepDrsController(severeDrs, 17, 0.5, "balanced", 60, true)).toBe(true);
+    expect(getDrsScale(severeDrs)).toBe(0.88);
 
     // Potato stays fixed at 1.0 multiplier
     expect(stepDrsController(drs, 18, 0.5, "potato", 30, true)).toBe(false);

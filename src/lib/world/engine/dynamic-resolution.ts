@@ -1,6 +1,6 @@
 import type { WorldFpsCap, WorldGraphicsQuality } from "@/lib/world/types";
 
-export const DRS_SCALE_STEPS: readonly number[] = [1.0, 0.88, 0.78];
+export const DRS_SCALE_STEPS: readonly number[] = [1.0, 0.88, 0.78, 0.68];
 
 export interface DrsState {
   stepIndex: number;
@@ -43,7 +43,7 @@ export function computeBasePixelRatio(
   const safeDpr = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
   if (quality === "potato") return Math.min(safeDpr, 0.6);
   if (quality === "eco") return 0.75;
-  if (quality === "high") return Math.min(Math.max(safeDpr, 1.25), 1.5);
+  if (quality === "high") return Math.min(safeDpr, 1.5);
   return Math.min(safeDpr, 1.0);
 }
 
@@ -54,7 +54,7 @@ export function computeEffectivePixelRatio(
 ): number {
   const base = computeBasePixelRatio(quality, dpr);
   if (quality === "potato" || quality === "eco") return base;
-  const clampedScale = Math.max(0.75, Math.min(1.0, drsScale));
+  const clampedScale = Math.max(0.65, Math.min(1.0, drsScale));
   return Math.max(0.65, Number((base * clampedScale).toFixed(3)));
 }
 
@@ -85,16 +85,16 @@ export function stepDrsController(
     return false;
   }
 
-  const lowThreshold = fpsCap <= 30 ? 23 : 38;
-  const highThreshold = fpsCap <= 30 ? 28 : 54;
+  const lowThreshold = fpsCap <= 30 ? 23 : 42;
+  const highThreshold = fpsCap <= 30 ? 28 : 55;
 
   if (fps > 0 && fps < lowThreshold) {
-    state.lowStreak += 1;
+    state.lowStreak += fps < 24 ? 2 : 1;
     state.highStreak = 0;
     if (state.lowStreak >= 3 && state.stepIndex < DRS_SCALE_STEPS.length - 1) {
       state.stepIndex += 1;
       state.lowStreak = 0;
-      state.cooldownSec = 3.0;
+      state.cooldownSec = 2.0;
       return true;
     }
   } else if (fps >= highThreshold) {

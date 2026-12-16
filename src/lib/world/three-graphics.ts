@@ -92,59 +92,64 @@ export function createProceduralEnvCache(
       pmrem = new three.PMREMGenerator(renderer);
     }
 
-    const envScene = new three.Scene();
+    // Direct equirectangular Canvas2D reflection map (skips 4-mesh envScene + 6-face cubemap render!)
+    const W = 256;
+    const H = 128;
+    const mag = Math.hypot(sunPos[0], sunPos[1], sunPos[2]) || 1;
+    const sx = sunPos[0] / mag;
+    const sy = Math.max(-0.98, Math.min(0.98, sunPos[1] / mag));
+    const sz = sunPos[2] / mag;
+    const sunU = (((Math.atan2(sz, sx) / (Math.PI * 2)) + 0.5) % 1 + 1) % 1;
+    const sunV = 0.5 - Math.asin(sy) / Math.PI;
+
     const skyTex = makeCanvasTexture(
       three,
-      128,
-      64,
+      W,
+      H,
       (ctx) => {
-        const g = ctx.createLinearGradient(0, 0, 0, 64);
+        const g = ctx.createLinearGradient(0, 0, 0, H);
         g.addColorStop(0, topHex);
         g.addColorStop(0.5, midHex);
         g.addColorStop(0.58, botHex);
         g.addColorStop(1, botHex);
         ctx.fillStyle = g;
-        ctx.fillRect(0, 0, 128, 64);
+        ctx.fillRect(0, 0, W, H);
+
+        // Soft overhead sky specular strip & warm side bounce fill for crisp vehicle/chrome reflections
+        const overhead = ctx.createRadialGradient(W * 0.5, H * 0.14, 4, W * 0.5, H * 0.14, W * 0.34);
+        overhead.addColorStop(0, "rgba(255,248,232,0.52)");
+        overhead.addColorStop(1, "rgba(255,248,232,0)");
+        ctx.fillStyle = overhead;
+        ctx.fillRect(0, 0, W, H * 0.5);
+
+        const bounce = ctx.createRadialGradient(W * 0.34, H * 0.32, 3, W * 0.34, H * 0.32, W * 0.2);
+        bounce.addColorStop(0, "rgba(255,247,230,0.44)");
+        bounce.addColorStop(1, "rgba(255,247,230,0)");
+        ctx.fillStyle = bounce;
+        ctx.fillRect(0, 0, W, H * 0.6);
+
+        // Luminous sun specular orb (wrapped cleanly across horizontal equirectangular seam)
+        const sunX = sunU * W;
+        const sunY = sunV * H;
+        for (const ox of [-W, 0, W]) {
+          const cx = sunX + ox;
+          if (cx < -48 || cx > W + 48) continue;
+          const halo = ctx.createRadialGradient(cx, sunY, 2, cx, sunY, 26);
+          halo.addColorStop(0, "#FFFFFF");
+          halo.addColorStop(0.32, sunHex);
+          halo.addColorStop(1, "rgba(255,248,225,0)");
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(cx, sunY, 26, 0, Math.PI * 2);
+          ctx.fill();
+        }
       },
       { mipmaps: false },
     );
-    const domeGeo = new three.SphereGeometry(20, 16, 12);
-    const domeMat = new three.MeshBasicMaterial({ map: skyTex, side: three.BackSide });
-    envScene.add(new three.Mesh(domeGeo, domeMat));
+    skyTex.mapping = three.EquirectangularReflectionMapping;
 
-    const sunGeo = new three.SphereGeometry(1.55, 12, 10);
-    const sunMat = new three.MeshBasicMaterial({ color: sunHex });
-    sunMat.color.multiplyScalar(2.8);
-    const sunOrb = new three.Mesh(sunGeo, sunMat);
-    const mag = Math.hypot(sunPos[0], sunPos[1], sunPos[2]) || 1;
-    sunOrb.position.set(
-      (sunPos[0] / mag) * 14,
-      (sunPos[1] / mag) * 14,
-      (sunPos[2] / mag) * 14,
-    );
-    envScene.add(sunOrb);
-
-    // Overhead crisp sky specular panel + warm side fill panel for realistic clearcoat motorcycle & chrome reflections
-    const warmPanelGeo = new three.PlaneGeometry(10, 4);
-    const warmPanelMat = new three.MeshBasicMaterial({ color: "#FFF7E6", side: three.DoubleSide });
-    warmPanelMat.color.multiplyScalar(1.05);
-    const bouncePanel = new three.Mesh(warmPanelGeo, warmPanelMat);
-    bouncePanel.position.set(-8, 7, 9);
-    bouncePanel.lookAt(0, 0, 0);
-    envScene.add(bouncePanel);
-    const overheadPanel = new three.Mesh(warmPanelGeo, warmPanelMat);
-    overheadPanel.position.set(2, 15, 2);
-    overheadPanel.rotation.x = Math.PI / 2;
-    envScene.add(overheadPanel);
-
-    const rt = pmrem.fromScene(envScene, 0.04);
-    domeGeo.dispose();
-    domeMat.dispose();
+    const rt = pmrem.fromEquirectangular(skyTex);
     skyTex.dispose();
-    sunGeo.dispose();
-    sunMat.dispose();
-    warmPanelGeo.dispose();
-    warmPanelMat.dispose();
 
     targets.set(key, rt);
     return rt.texture;

@@ -30,7 +30,7 @@ import {
   createShopBoardTexture,
   createStudioCarpetTexture,
 } from "@/lib/world/three-textures";
-import { createHitProxyKit, makeFrontSignBox } from "@/lib/world/three-utils";
+import { createHitProxyKit, makeBatchableSignBox } from "@/lib/world/three-utils";
 
 export interface PlayroomZoneHandles {
   interactables: THREE.Object3D[];
@@ -64,42 +64,40 @@ export function buildPlayroomWing(
   const westX = to3dX(OFFICE_RIGHT);
   const wallH = 3.2;
 
-  // 1. Elevated Honey-Oak Playroom Deck flush with OJT Studio floor
+  // 1. Elevated Honey-Oak Playroom Deck flush with OJT Studio floor (batchable side box + 1-draw floor top!)
   const floorTex = createHoneyOakTexture(three, false, anisotropy);
   const deckSideMat = new three.MeshLambertMaterial({ color: "#B88656" });
-  const deck = new three.Mesh(new three.BoxGeometry(w + 0.24, fY, d + 0.24), [
-    deckSideMat,
-    deckSideMat,
+  const deckBase = new three.Mesh(new three.BoxGeometry(w + 0.24, fY, d + 0.24), deckSideMat);
+  deckBase.position.set(cx, fY * 0.5, cz);
+  deckBase.receiveShadow = true;
+  const deckTop = new three.Mesh(
+    new three.PlaneGeometry(w + 0.24, d + 0.24),
     new three.MeshStandardMaterial({ map: floorTex, roughness: 0.68, metalness: 0.04 }),
-    deckSideMat,
-    deckSideMat,
-    deckSideMat,
-  ]);
-  deck.position.set(cx, fY * 0.5, cz);
-  deck.receiveShadow = true;
-  deck.userData.isFloor = true;
-  parent.add(deck);
+  );
+  deckTop.rotation.x = -Math.PI / 2;
+  deckTop.position.set(cx, fY + 0.002, cz);
+  deckTop.receiveShadow = true;
+  deckTop.userData.isFloor = true;
+  parent.add(deckBase, deckTop);
 
   // Warm woven lounge rug harmonized with studio timber & sage tones
   const rugTex = createStudioCarpetTexture(
-    three,
-    "#ECE7DE",
-    "#6B739E",
-    "rgba(107, 115, 158, 0.1)",
-    anisotropy,
+    three, "#ECE7DE", "#6B739E", "rgba(107, 115, 158, 0.1)", anisotropy,
   );
-  const rugEdge = new three.MeshLambertMaterial({ color: "#6B739E" });
-  const rug = new three.Mesh(new three.BoxGeometry(w - 1.15, 0.02, d - 1.35), [
-    rugEdge,
-    rugEdge,
+  const rugBase = new three.Mesh(
+    new three.BoxGeometry(w - 1.15, 0.02, d - 1.35),
+    new three.MeshLambertMaterial({ color: "#6B739E" }),
+  );
+  rugBase.position.set(cx, fY + 0.012, cz);
+  rugBase.receiveShadow = true;
+  const rugTop = new three.Mesh(
+    new three.PlaneGeometry(w - 1.15, d - 1.35),
     new three.MeshLambertMaterial({ map: rugTex }),
-    rugEdge,
-    rugEdge,
-    rugEdge,
-  ]);
-  rug.position.set(cx, fY + 0.012, cz);
-  rug.receiveShadow = true;
-  parent.add(rug);
+  );
+  rugTop.rotation.x = -Math.PI / 2;
+  rugTop.position.set(cx, fY + 0.023, cz);
+  rugTop.receiveShadow = true;
+  parent.add(rugBase, rugTop);
 
   // 2. Architectural Walls, Glass Panes & Terracotta Roof Trim (1:1 with playroom-layout.ts)
   const sageMat = new three.MeshLambertMaterial({ color: "#84AC8D" });
@@ -195,7 +193,7 @@ export function buildPlayroomWing(
     textColor: "#F8FAFC",
     anisotropy,
   });
-  const wallBoard = makeFrontSignBox(three, 2.35, 1.15, 0.08, signTex, mats.darkWoodMat, 0.34);
+  const wallBoard = makeBatchableSignBox(three, 2.35, 1.15, 0.08, signTex, mats.darkWoodMat, 0.34);
   wallBoard.position.set(cx, fY + 2.08, northZ + 0.08);
   parent.add(wallBoard);
 

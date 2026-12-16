@@ -1,7 +1,9 @@
 import type * as THREE from "three";
+import { yieldBootSlice } from "@/lib/world/engine/boot-warmup";
 import {
   createWorldShaderUniforms,
   syncWorldShaderSkyUniforms,
+  type WorldShaderUniforms,
 } from "@/lib/world/engine/world-shaders";
 import type { FullCourtLiveFrame } from "@/lib/world/basketball/fullcourt-types";
 import type {
@@ -25,7 +27,7 @@ import { buildInstancedFoliage } from "@/lib/world/outdoors/foliage-instanced";
 import { buildStreetDetails } from "@/lib/world/outdoors/street-details";
 import { buildTerrainAtmosphere } from "@/lib/world/outdoors/terrain-atmosphere";
 import { buildTerrainHangouts } from "@/lib/world/outdoors/terrain-hangouts";
-import { buildTownDistricts } from "@/lib/world/outdoors/town-districts";
+import { buildTownDistricts, buildTownDistrictsAsync } from "@/lib/world/outdoors/town-districts";
 import { buildTownPlaza } from "@/lib/world/outdoors/town-plaza";
 import { buildWeatherSystem } from "@/lib/world/outdoors/weather-system";
 import type { SkyPalette } from "@/lib/world/sky";
@@ -65,6 +67,7 @@ export interface ThreeOutdoorsHandles {
   alightJeepney: () => { wx: number; wy: number };
   setMailboxUnread: (hasUnread: boolean) => void;
   setQuality: (quality: WorldGraphicsQuality) => void;
+  updateInitialLod: (playerX3d: number, playerZ3d: number, quality: WorldGraphicsQuality) => void;
   setRaining: (raining: boolean) => void;
   getWetness: () => number;
   applySky: (sky: SkyPalette) => void;
@@ -84,50 +87,32 @@ export interface ThreeOutdoorsHandles {
   reactToPlayerHorn: (playerX3d: number, playerZ3d: number) => void;
 }
 
-export function buildThreeIslandOutdoors(
-  three: typeof THREE,
-  parent: THREE.Object3D,
-  isCompactDevice: boolean,
-  anisotropy: number,
-): ThreeOutdoorsHandles {
-  const proxyKit = createHitProxyKit(three);
-  const interactables: THREE.Object3D[] = [];
-  const dummy = new three.Object3D();
-  const balancedGroup = new three.Group();
-  const highGroup = new three.Group();
-  parent.add(balancedGroup, highGroup);
-  const shaderUniforms = createWorldShaderUniforms(three);
-  const sharedBarkTex = createBarkTexture(three, anisotropy);
-
-  // 1. Layered Tropical Coastline, Curved Coconut Palms, Offshore Lighthouse, Pier & Bangka!
-  const coastal = buildCoastalLandmarks(three, parent, balancedGroup, highGroup, anisotropy, shaderUniforms, sharedBarkTex);
-
-  // 2. Town Boulevards, Curbs, Crosswalks, Compass Plaza, Manila Skyline & Districts!
-  const plaza = buildTownPlaza(three, parent, balancedGroup, anisotropy, shaderUniforms);
-  const districts = buildTownDistricts(three, parent, balancedGroup, highGroup, anisotropy, shaderUniforms, plaza.asphaltTex);
-  interactables.push(...districts.interactables);
-
-  // 3. Front Porch, Park Benches, Studio Mailbox & Ornate Vintage Street Lamps
-  const street = buildStreetDetails(three, parent, dummy, proxyKit);
-  interactables.push(...street.interactables);
-
-  // 4-5b. Instanced Fruit/Leaf Trees, Flower Beds, Picket Fences & Coastal Shrubs
-  const foliage = buildInstancedFoliage(three, parent, dummy, anisotropy, shaderUniforms, sharedBarkTex);
-
-  // 6. Philippine Urban Streetscape (Sari-Sari Store, Piso WiFi, Street Food Carts, Bayside Shed, Trash Drums & Flora)
-  const village = buildFilipinoAcnhVillage(three, parent, balancedGroup, dummy, proxyKit, anisotropy, shaderUniforms, sharedBarkTex);
-  interactables.push(...village.interactables);
-
-  // 6b. Baked Contact AO grounding buildings, shops, vendors, carts & shelters (+1 draw across all 4 tiers!)
-  const contactAo = buildOutdoorContactAo(three, parent, dummy);
-
-  // 7-8. Baroque Wishing Pond Fountain (with Koi) & South Park Campfire Hangout
-  const hangouts = buildTerrainHangouts(three, parent, balancedGroup, dummy, proxyKit);
-  interactables.push(...hangouts.interactables);
-
-  // 9. Sky Dome, Sun/Moon, Clouds, Fireflies, Petals & Butterflies + Monsoon Rain/Wet-Surface System
-  const atmosphere = buildTerrainAtmosphere(three, parent, dummy, isCompactDevice);
-  const weather = buildWeatherSystem(three, parent, shaderUniforms);
+function assembleThreeIslandOutdoors(parts: {
+  isCompactDevice: boolean;
+  balancedGroup: THREE.Group;
+  highGroup: THREE.Group;
+  shaderUniforms: WorldShaderUniforms;
+  coastal: ReturnType<typeof buildCoastalLandmarks>;
+  plaza: ReturnType<typeof buildTownPlaza>;
+  districts: ReturnType<typeof buildTownDistricts>;
+  street: ReturnType<typeof buildStreetDetails>;
+  foliage: ReturnType<typeof buildInstancedFoliage>;
+  village: ReturnType<typeof buildFilipinoAcnhVillage>;
+  contactAo: ReturnType<typeof buildOutdoorContactAo>;
+  hangouts: ReturnType<typeof buildTerrainHangouts>;
+  atmosphere: ReturnType<typeof buildTerrainAtmosphere>;
+  weather: ReturnType<typeof buildWeatherSystem>;
+}): ThreeOutdoorsHandles {
+  const {
+    isCompactDevice, balancedGroup, highGroup, shaderUniforms, coastal, plaza,
+    districts, street, foliage, village, contactAo, hangouts, atmosphere, weather,
+  } = parts;
+  const interactables: THREE.Object3D[] = [
+    ...districts.interactables,
+    ...street.interactables,
+    ...village.interactables,
+    ...hangouts.interactables,
+  ];
   weather.registerWetMaterial({ material: plaza.asphaltMat, dryRoughness: 0.88, wetRoughness: 0.24, dryMetalness: 0.04, wetMetalness: 0.14 });
   weather.registerWetMaterial({ material: plaza.cobbleMat, dryRoughness: 0.84, wetRoughness: 0.32, dryMetalness: 0.04, wetMetalness: 0.1 });
   weather.registerWetMaterial({ material: districts.outerRoadMat, dryRoughness: 0.87, wetRoughness: 0.24, dryMetalness: 0.04, wetMetalness: 0.14 });
@@ -185,19 +170,12 @@ export function buildThreeIslandOutdoors(
     shaderUniforms.uOjtTime.value = nowSec;
     shaderUniforms.uOjtCloudOffset.value = (nowSec * 0.42) % 260;
     if (isCourtMatch) {
-      // Skip distant city traffic, ocean wildlife, campfire, and street animations during active court matches for peak FPS!
       weather.animate(nowSec, dt, playerX3d, playerZ3d, cameraYaw, activeQuality, reducedMotion, isInterior);
       return { arrivedStop: null, drama: null };
     }
     weather.animate(nowSec, dt, playerX3d, playerZ3d, cameraYaw, activeQuality, reducedMotion, isInterior);
     const trafficRes = districts.animate(
-      nowSec,
-      dt,
-      activeQuality,
-      reducedMotion,
-      playerX3d,
-      playerZ3d,
-      ignorePlayerYield,
+      nowSec, dt, activeQuality, reducedMotion, playerX3d, playerZ3d, ignorePlayerYield,
     );
     hangouts.animate(nowSec, dt, isNight, activeQuality, reducedMotion);
 
@@ -256,6 +234,7 @@ export function buildThreeIslandOutdoors(
     alightJeepney: districts.alightJeepney,
     setMailboxUnread: street.setMailboxUnread,
     setQuality,
+    updateInitialLod: districts.updateInitialLod,
     setRaining: weather.setRaining,
     getWetness: weather.getWetness,
     applySky,
@@ -263,4 +242,80 @@ export function buildThreeIslandOutdoors(
     appendTrafficLabels: districts.appendTrafficLabels,
     reactToPlayerHorn: districts.reactToPlayerHorn,
   };
+}
+
+export function buildThreeIslandOutdoors(
+  three: typeof THREE,
+  parent: THREE.Object3D,
+  isCompactDevice: boolean,
+  anisotropy: number,
+  enableShaders = true,
+): ThreeOutdoorsHandles {
+  const proxyKit = createHitProxyKit(three);
+  const dummy = new three.Object3D();
+  const balancedGroup = new three.Group();
+  const highGroup = new three.Group();
+  parent.add(balancedGroup, highGroup);
+  const shaderUniforms = createWorldShaderUniforms(three, enableShaders);
+  const sharedBarkTex = createBarkTexture(three, anisotropy);
+
+  const coastal = buildCoastalLandmarks(three, parent, balancedGroup, highGroup, anisotropy, shaderUniforms, sharedBarkTex);
+  const plaza = buildTownPlaza(three, parent, balancedGroup, anisotropy, shaderUniforms);
+  const districts = buildTownDistricts(three, parent, balancedGroup, highGroup, anisotropy, shaderUniforms, plaza.asphaltTex);
+  const street = buildStreetDetails(three, parent, dummy, proxyKit);
+  const foliage = buildInstancedFoliage(three, parent, dummy, anisotropy, shaderUniforms, sharedBarkTex);
+  const village = buildFilipinoAcnhVillage(three, parent, balancedGroup, dummy, proxyKit, anisotropy, shaderUniforms, sharedBarkTex);
+  const contactAo = buildOutdoorContactAo(three, parent, dummy);
+  const hangouts = buildTerrainHangouts(three, parent, balancedGroup, dummy, proxyKit);
+  const atmosphere = buildTerrainAtmosphere(three, parent, dummy, isCompactDevice);
+  const weather = buildWeatherSystem(three, parent, shaderUniforms);
+  return assembleThreeIslandOutdoors({
+    isCompactDevice, balancedGroup, highGroup, shaderUniforms, coastal, plaza,
+    districts, street, foliage, village, contactAo, hangouts, atmosphere, weather,
+  });
+}
+
+/** Time-sliced async outdoor island builder keeping initial arrival curtain at 60 FPS. */
+export async function buildThreeIslandOutdoorsAsync(
+  three: typeof THREE,
+  parent: THREE.Object3D,
+  isCompactDevice: boolean,
+  anisotropy: number,
+  enableShaders = true,
+  isCancelled?: () => boolean,
+): Promise<ThreeOutdoorsHandles | null> {
+  const proxyKit = createHitProxyKit(three);
+  const dummy = new three.Object3D();
+  const balancedGroup = new three.Group();
+  const highGroup = new three.Group();
+  parent.add(balancedGroup, highGroup);
+  const shaderUniforms = createWorldShaderUniforms(three, enableShaders);
+  const sharedBarkTex = createBarkTexture(three, anisotropy);
+
+  const coastal = buildCoastalLandmarks(three, parent, balancedGroup, highGroup, anisotropy, shaderUniforms, sharedBarkTex);
+  const plaza = buildTownPlaza(three, parent, balancedGroup, anisotropy, shaderUniforms);
+  await yieldBootSlice();
+  if (isCancelled?.()) return null;
+
+  const districts = await buildTownDistrictsAsync(
+    three, parent, balancedGroup, highGroup, anisotropy, shaderUniforms, plaza.asphaltTex, isCancelled,
+  );
+  if (!districts || isCancelled?.()) return null;
+  await yieldBootSlice();
+  if (isCancelled?.()) return null;
+
+  const street = buildStreetDetails(three, parent, dummy, proxyKit);
+  const foliage = buildInstancedFoliage(three, parent, dummy, anisotropy, shaderUniforms, sharedBarkTex);
+  const village = buildFilipinoAcnhVillage(three, parent, balancedGroup, dummy, proxyKit, anisotropy, shaderUniforms, sharedBarkTex);
+  const contactAo = buildOutdoorContactAo(three, parent, dummy);
+  await yieldBootSlice();
+  if (isCancelled?.()) return null;
+
+  const hangouts = buildTerrainHangouts(three, parent, balancedGroup, dummy, proxyKit);
+  const atmosphere = buildTerrainAtmosphere(three, parent, dummy, isCompactDevice);
+  const weather = buildWeatherSystem(three, parent, shaderUniforms);
+  return assembleThreeIslandOutdoors({
+    isCompactDevice, balancedGroup, highGroup, shaderUniforms, coastal, plaza,
+    districts, street, foliage, village, contactAo, hangouts, atmosphere, weather,
+  });
 }

@@ -92,7 +92,61 @@ export interface RoamingMotoAgent {
   pendingReplyAtMs: number;
 }
 
-/** Spawns 10 sculpted PH roaming motorcycles across downtown & the Outer Coastal Expressway! */
+const EXTRA_JEEP_CONFIGS: ReadonlyArray<{
+  livery: JeepneyLiveryId; loopIdx: 1 | 3 | 4; frac: number; speed: number; balancedOnly: boolean;
+}> = [
+  { livery: "patok-chrome", loopIdx: 1, frac: 0.36, speed: 6.4, balancedOnly: false },
+  { livery: "sarao-classic", loopIdx: 3, frac: 0.18, speed: 8.6, balancedOnly: true },
+  { livery: "fiesta-gold", loopIdx: 4, frac: 0.64, speed: 8.2, balancedOnly: true },
+];
+const ROAMING_LOOP_ASSIGN: readonly (0 | 1 | 2 | 3 | 4)[] = [0, 0, 1, 1, 1, 2, 2, 3, 4, 3, 2, 1];
+
+function createAllRoamingMotoSpecs() {
+  const lawfulSpecs = generateRandomMotorcycleFleet(7);
+  return [
+    lawfulSpecs[0]!, createKamoteMotorcycleSpec(0), lawfulSpecs[1]!, lawfulSpecs[2]!,
+    createKamoteMotorcycleSpec(1), lawfulSpecs[3]!, lawfulSpecs[4]!, lawfulSpecs[5]!,
+    lawfulSpecs[6]!, createKamoteMotorcycleSpec(2),
+    { ...createShowcaseMotorcycleSpec("tricycle", 0), plateCode: "TODA 12" },
+    { ...createShowcaseMotorcycleSpec("tricycle", 2), plateCode: "TODA 24" },
+  ];
+}
+
+function isRoamingMotoHighOnly(spec: ReturnType<typeof createAllRoamingMotoSpecs>[number], idx: number): boolean {
+  return spec.model === "tricycle" || (spec.rider !== "kamote" && (idx === 5 || idx === 6));
+}
+
+function buildOneRoamingMotoAgent(
+  three: typeof THREE,
+  spec: ReturnType<typeof createAllRoamingMotoSpecs>[number],
+  idx: number,
+  parent: THREE.Object3D,
+  balancedGroup: THREE.Group,
+  loops: readonly PrecomputedRoadLoop[],
+  anisotropy: number,
+  texCache?: VehicleSharedTextureCache,
+): RoamingMotoAgent {
+  const isKamote = spec.rider === "kamote";
+  const isTrike = spec.model === "tricycle";
+  const rig = buildMotorcycleMesh(three, spec, true, anisotropy, texCache);
+  const highOnly = isRoamingMotoHighOnly(spec, idx);
+  (highOnly ? balancedGroup : parent).add(rig.group);
+  const loopIdx = ROAMING_LOOP_ASSIGN[idx]!;
+  const lp = loops[loopIdx]!;
+  const isExpress = loopIdx >= 3;
+  const speed = isTrike ? 4.6 : isExpress ? (isKamote ? 13.5 : spec.model === "sportsbike" ? 12.2 : 9.8) : (isKamote ? 8.4 : spec.model === "sportsbike" ? 7.3 : 5.6 + (idx % 3) * 0.42);
+  const riderName = isTrike ? (idx === 10 ? "TODA #12" : "TODA #24") : isKamote ? (idx === 1 ? "Kamote Boy" : idx === 4 ? "Kamote Jun" : "Kamote Express") : spec.rider === "move-it" ? "Move It Rider" : spec.rider === "joyride" ? "JoyRide Rider" : spec.rider === "angkas" ? "Angkas Rider" : "Biker";
+  return {
+    id: `traffic-moto-${idx}`, riderName, isKamote, rig, loopIdx,
+    distance: ((idx * 0.31 + 0.14) % 1) * lp.totalLength,
+    currentSpeed: speed, cruiseSpeed: speed,
+    baseLaneOffset: loopIdx === 0 || loopIdx === 3 ? 0.3 : -0.28,
+    highOnly, lastX3d: 0, lastZ3d: 0, lastYaw: 0, conflictHoldSec: 0,
+    speechText: null, speechUntilMs: 0, pendingReplyText: null, pendingReplyAtMs: 0,
+  };
+}
+
+/** Spawns 12 sculpted PH roaming motorcycles & TODA tricycles across downtown & the Outer Expressway! */
 export function buildRoamingMotoFleet(
   three: typeof THREE,
   parent: THREE.Object3D,
@@ -101,83 +155,9 @@ export function buildRoamingMotoFleet(
   anisotropy: number,
   texCache?: VehicleSharedTextureCache,
 ): RoamingMotoAgent[] {
-  const lawfulSpecs = generateRandomMotorcycleFleet(7);
-  const allSpecs = [
-    lawfulSpecs[0]!,
-    createKamoteMotorcycleSpec(0),
-    lawfulSpecs[1]!,
-    lawfulSpecs[2]!,
-    createKamoteMotorcycleSpec(1),
-    lawfulSpecs[3]!,
-    lawfulSpecs[4]!,
-    lawfulSpecs[5]!,
-    lawfulSpecs[6]!,
-    createKamoteMotorcycleSpec(2),
-    { ...createShowcaseMotorcycleSpec("tricycle", 0), plateCode: "TODA 12" },
-    { ...createShowcaseMotorcycleSpec("tricycle", 2), plateCode: "TODA 24" },
-  ];
-  const roamingLoopAssign: readonly (0 | 1 | 2 | 3 | 4)[] = [0, 0, 1, 1, 1, 2, 2, 3, 4, 3, 2, 1];
-
-  return allSpecs.map((spec, idx) => {
-    const isKamote = spec.rider === "kamote";
-    const isTrike = spec.model === "tricycle";
-    const rig = buildMotorcycleMesh(three, spec, true, anisotropy, texCache);
-    const highOnly = isTrike || (!isKamote && (idx === 5 || idx === 6));
-    (highOnly ? balancedGroup : parent).add(rig.group);
-    const loopIdx = roamingLoopAssign[idx]!;
-    const lp = loops[loopIdx]!;
-    const isExpress = loopIdx >= 3;
-    const speed = isTrike
-      ? 4.6
-      : isExpress
-        ? isKamote
-          ? 13.5
-          : spec.model === "sportsbike"
-            ? 12.2
-            : 9.8
-        : isKamote
-          ? 8.4
-          : spec.model === "sportsbike"
-            ? 7.3
-            : 5.6 + (idx % 3) * 0.42;
-    const riderName = isTrike
-      ? idx === 10
-        ? "TODA #12"
-        : "TODA #24"
-      : isKamote
-        ? idx === 1
-          ? "Kamote Boy"
-          : idx === 4
-            ? "Kamote Jun"
-            : "Kamote Express"
-        : spec.rider === "move-it"
-          ? "Move It Rider"
-          : spec.rider === "joyride"
-            ? "JoyRide Rider"
-            : spec.rider === "angkas"
-              ? "Angkas Rider"
-              : "Biker";
-    return {
-      id: `traffic-moto-${idx}`,
-      riderName,
-      isKamote,
-      rig,
-      loopIdx,
-      distance: ((idx * 0.31 + 0.14) % 1) * lp.totalLength,
-      currentSpeed: speed,
-      cruiseSpeed: speed,
-      baseLaneOffset: loopIdx === 0 || loopIdx === 3 ? 0.3 : -0.28,
-      highOnly,
-      lastX3d: 0,
-      lastZ3d: 0,
-      lastYaw: 0,
-      conflictHoldSec: 0,
-      speechText: null,
-      speechUntilMs: 0,
-      pendingReplyText: null,
-      pendingReplyAtMs: 0,
-    };
-  });
+  return createAllRoamingMotoSpecs().map((spec, idx) =>
+    buildOneRoamingMotoAgent(three, spec, idx, parent, balancedGroup, loops, anisotropy, texCache),
+  );
 }
 
 /** Updates a roaming motorcycle mesh position, erratic Kamote lane weaving, banking lean & tire spin. */
@@ -250,33 +230,115 @@ export function buildExtraRoamingJeepneys(
   anisotropy: number,
   texCache?: VehicleSharedTextureCache,
 ): ExtraRoamingJeepAgent[] {
-  const configs: ReadonlyArray<{
-    livery: JeepneyLiveryId;
-    loopIdx: 1 | 3 | 4;
-    frac: number;
-    speed: number;
-    balancedOnly: boolean;
-  }> = [
-    { livery: "patok-chrome", loopIdx: 1, frac: 0.36, speed: 6.4, balancedOnly: false },
-    { livery: "sarao-classic", loopIdx: 3, frac: 0.18, speed: 8.6, balancedOnly: true },
-    { livery: "fiesta-gold", loopIdx: 4, frac: 0.64, speed: 8.2, balancedOnly: true },
-  ];
-  return configs.map((cfg) => {
+  return EXTRA_JEEP_CONFIGS.map((cfg) => {
     const rig = buildPhilippineJeepneyRig(three, mats, cfg.livery, anisotropy, false, texCache);
     (cfg.balancedOnly ? balancedGroup : parent).add(rig.group);
     const lp = loops[cfg.loopIdx]!;
     return {
-      rig,
-      loopIdx: cfg.loopIdx,
-      distance: cfg.frac * lp.totalLength,
-      currentSpeed: cfg.speed,
-      cruiseSpeed: cfg.speed,
-      balancedOnly: cfg.balancedOnly,
-      lastX3d: 0,
-      lastZ3d: 0,
-      lastYaw: 0,
+      rig, loopIdx: cfg.loopIdx, distance: cfg.frac * lp.totalLength,
+      currentSpeed: cfg.speed, cruiseSpeed: cfg.speed, balancedOnly: cfg.balancedOnly,
+      lastX3d: 0, lastZ3d: 0, lastYaw: 0,
     };
   });
+}
+
+export interface DeferredRoamingSpawner {
+  spawnNext: (
+    quality: WorldGraphicsQuality, motosOut: RoamingMotoAgent[], jeepsOut: ExtraRoamingJeepAgent[],
+    sample: RoadSample, nowSec: number, headIntensity: number, tailIntensity: number,
+    playerX3d: number, playerZ3d: number, cullSq: number,
+  ) => { kind: "moto"; agent: RoamingMotoAgent } | { kind: "jeep"; agent: ExtraRoamingJeepAgent } | null;
+  hasPendingForQuality: (quality: WorldGraphicsQuality) => boolean;
+}
+
+/** Progressive idle-frame spawner for ambient AI traffic (skips 15 AI builds at boot; 0 builds on Potato). */
+export function createDeferredRoamingSpawner(
+  three: typeof THREE,
+  parent: THREE.Object3D,
+  balancedGroup: THREE.Group,
+  mats: DistrictMaterials,
+  loops: readonly PrecomputedRoadLoop[],
+  anisotropy: number,
+  texCache?: VehicleSharedTextureCache,
+): DeferredRoamingSpawner {
+  const motoSpecs = createAllRoamingMotoSpecs();
+  const motoSpawned = new Array<boolean>(motoSpecs.length).fill(false);
+  const jeepSpawned = new Array<boolean>(EXTRA_JEEP_CONFIGS.length).fill(false);
+
+  function hasPendingForQuality(quality: WorldGraphicsQuality): boolean {
+    if (isPotatoQuality(quality)) return false;
+    const low = isLowQuality(quality);
+    for (let i = 0; i < motoSpecs.length; i += 1) {
+      if (!motoSpawned[i] && !(low && isRoamingMotoHighOnly(motoSpecs[i]!, i))) return true;
+    }
+    for (let i = 0; i < EXTRA_JEEP_CONFIGS.length; i += 1) {
+      if (!jeepSpawned[i] && !(low && EXTRA_JEEP_CONFIGS[i]!.balancedOnly)) return true;
+    }
+    return false;
+  }
+
+  function spawnNext(
+    quality: WorldGraphicsQuality, motosOut: RoamingMotoAgent[], jeepsOut: ExtraRoamingJeepAgent[],
+    sample: RoadSample, nowSec: number, headIntensity: number, tailIntensity: number,
+    playerX3d: number, playerZ3d: number, cullSq: number,
+  ): { kind: "moto"; agent: RoamingMotoAgent } | { kind: "jeep"; agent: ExtraRoamingJeepAgent } | null {
+    if (isPotatoQuality(quality)) return null;
+    const low = isLowQuality(quality);
+    for (let i = 0; i < EXTRA_JEEP_CONFIGS.length; i += 1) {
+      const cfg = EXTRA_JEEP_CONFIGS[i]!;
+      if (jeepSpawned[i] || (low && cfg.balancedOnly)) continue;
+      jeepSpawned[i] = true;
+      const rig = buildPhilippineJeepneyRig(three, mats, cfg.livery, anisotropy, false, texCache);
+      rig.headlightMat.emissiveIntensity = headIntensity;
+      rig.taillightMat.emissiveIntensity = tailIntensity;
+      (cfg.balancedOnly ? balancedGroup : parent).add(rig.group);
+      const lp = loops[cfg.loopIdx]!;
+      const agent: ExtraRoamingJeepAgent = {
+        rig, loopIdx: cfg.loopIdx, distance: cfg.frac * lp.totalLength,
+        currentSpeed: cfg.speed, cruiseSpeed: cfg.speed, balancedOnly: cfg.balancedOnly,
+        lastX3d: 0, lastZ3d: 0, lastYaw: 0,
+      };
+      stepExtraRoamingJeepneys([agent], loops, sample, nowSec, 0, low, playerX3d, playerZ3d, true, tailIntensity, undefined, cullSq);
+      jeepsOut.push(agent);
+      return { kind: "jeep", agent };
+    }
+    for (let idx = 0; idx < motoSpecs.length; idx += 1) {
+      const spec = motoSpecs[idx]!;
+      if (motoSpawned[idx] || (low && isRoamingMotoHighOnly(spec, idx))) continue;
+      motoSpawned[idx] = true;
+      const agent = buildOneRoamingMotoAgent(three, spec, idx, parent, balancedGroup, loops, anisotropy, texCache);
+      agent.rig.headlightMat.emissiveIntensity = headIntensity;
+      agent.rig.taillightMat.emissiveIntensity = tailIntensity;
+      syncRoamingMotoPose(agent, loops, sample, nowSec, 0, agent.cruiseSpeed, false, tailIntensity, cullSq, playerX3d, playerZ3d);
+      motosOut.push(agent);
+      return { kind: "moto", agent };
+    }
+    return null;
+  }
+
+  return { spawnNext, hasPendingForQuality };
+}
+
+export function initRoamingTrafficLod(
+  motos: readonly RoamingMotoAgent[],
+  jeeps: readonly ExtraRoamingJeepAgent[],
+  loops: readonly PrecomputedRoadLoop[],
+  sample: RoadSample,
+  baseTailIntensity: number,
+  playerX3d: number,
+  playerZ3d: number,
+  quality: WorldGraphicsQuality,
+): void {
+  syncRoamingMotoVisibility(motos, quality);
+  syncExtraJeepneysVisibility(jeeps, quality);
+  if (isPotatoQuality(quality)) return;
+  const low = isLowQuality(quality);
+  const tR = quality === "high" ? 96 : low ? 62 : 78;
+  const tSq = tR * tR;
+  for (const m of motos) {
+    if (!m.highOnly || !low) syncRoamingMotoPose(m, loops, sample, 0, 0, 0, false, baseTailIntensity, tSq, playerX3d, playerZ3d);
+  }
+  stepExtraRoamingJeepneys(jeeps, loops, sample, 0, 0, low, playerX3d, playerZ3d, true, baseTailIntensity, undefined, tSq);
 }
 
 export function syncExtraJeepneysVisibility(

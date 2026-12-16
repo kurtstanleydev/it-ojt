@@ -26,13 +26,27 @@ export function getOrCreateRig(
   ctx: EngineContext,
   userId: string,
   style: WorldAvatarStyle,
+  staticDesk = false,
 ): ThreeAvatarRig {
   const existing = ctx.avatarRigs.get(userId);
   if (existing) {
-    existing.applyStyle(style);
-    return existing;
+    // If an offline clocked-in static desk rig comes online as a live avatar, upgrade to a full dynamic rig
+    if (!staticDesk && existing.root.userData.isStaticDeskRig) {
+      ctx.scene.remove(existing.root);
+      existing.dispose();
+      ctx.avatarRigs.delete(userId);
+    } else {
+      if (!existing.root.userData.isStaticDeskRig) existing.applyStyle(style);
+      return existing;
+    }
   }
-  const rig = createThreeAvatarRig(ctx.three, ctx.avatarKit, style);
+  const rig = createThreeAvatarRig(
+    ctx.three,
+    ctx.avatarKit,
+    style,
+    staticDesk ? { staticStyle: true, hideBackpack: true } : undefined,
+  );
+  if (staticDesk) rig.root.userData.isStaticDeskRig = true;
   ctx.scene.add(rig.root);
   ctx.avatarRigs.set(userId, rig);
   return rig;

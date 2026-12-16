@@ -329,6 +329,7 @@ export function stepAvatarsAndAmbient(
 
     stepRemoteAvatars(ctx, dt, nowMs, nowSec, wallNowMs, playerWorldX, playerWorldZ);
 
+    const deskTick = ctx.frameCounter % 3 === 0 || ctx.frameCounter <= 2;
     for (const desk of ctx.state.desks) {
       if (!desk.memberId || activeRigIdsScratch.has(desk.memberId)) continue;
       const m = ctx.state.memberById.get(desk.memberId);
@@ -342,20 +343,16 @@ export function stepAvatarsAndAmbient(
           skinColor: "#F5D0B5",
           accessory: m.percentComplete >= 100 ? "crown" : "headphones",
         },
+        true,
       );
       rig.root.position.set(to3dX(desk.seatX), OFFICE_FLOOR_Y, to3dZ(desk.seatY));
       rig.root.rotation.y = Math.PI;
-      rig.updatePose({
-        isMoving: false,
-        isSprinting: false,
-        walkPhase: 0,
-        jumpY: 0,
-        isSittingDesk: true,
-        isSittingSpot: null,
-        activeEmote: null,
-        nowSec,
-        reducedMotion,
-      });
+      if (deskTick) {
+        const dp = ctx.deskPoseScratch;
+        dp.nowSec = nowSec;
+        dp.reducedMotion = reducedMotion;
+        rig.updatePose(dp);
+      }
       labelAnchorsScratch.push({
         id: m.id,
         worldX: rig.root.position.x,

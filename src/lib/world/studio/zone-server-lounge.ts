@@ -8,7 +8,7 @@ import {
   createServerMonitorTexture,
   createWovenRugTexture,
 } from "@/lib/world/three-textures";
-import { makeFaceBox } from "@/lib/world/three-utils";
+import { makeBatchableSignBox } from "@/lib/world/three-utils";
 
 export interface ServerRoomZoneResult {
   serverLeds: StudioZonesHandles["serverLeds"];
@@ -153,15 +153,7 @@ export function buildServerRoomZone(
 
   // Wall-mounted Server Uptime Screen anchored on the solid slate back wall
   const srvMonTex = createServerMonitorTexture(three, anisotropy);
-  const srvMon = makeFaceBox(
-    three,
-    1.62,
-    0.9,
-    0.08,
-    new three.MeshBasicMaterial({ map: srvMonTex }),
-    rackMat,
-    4,
-  );
+  const srvMon = makeBatchableSignBox(three, 1.62, 0.9, 0.08, srvMonTex, rackMat, 0.85);
   srvMon.position.set(to3dX(1317), fY + 2.74, northZ + 0.13);
   parent.add(srvMon);
 
@@ -240,14 +232,20 @@ export function buildCredenzaAndLoungeZone(
   const sofaX = to3dX(1304);
   const sofaZ = to3dZ(473);
   const rugTex = createWovenRugTexture(three, anisotropy);
-  const rugEdgeMat = new three.MeshLambertMaterial({ color: "#D97757" });
-  const rug = new three.Mesh(
+  const rugBase = new three.Mesh(
     new three.CylinderGeometry(1.92, 1.92, 0.022, 28),
-    [rugEdgeMat, new three.MeshLambertMaterial({ map: rugTex }), rugEdgeMat],
+    new three.MeshLambertMaterial({ color: "#D97757" }),
   );
-  rug.position.set(sofaX, fY + 0.011, to3dZ(514));
-  rug.receiveShadow = true;
-  parent.add(rug);
+  rugBase.position.set(sofaX, fY + 0.011, to3dZ(514));
+  rugBase.receiveShadow = true;
+  const rugTop = new three.Mesh(
+    new three.CircleGeometry(1.91, 28),
+    new three.MeshLambertMaterial({ map: rugTex }),
+  );
+  rugTop.rotation.x = -Math.PI / 2;
+  rugTop.position.set(sofaX, fY + 0.023, to3dZ(514));
+  rugTop.receiveShadow = true;
+  parent.add(rugBase, rugTop);
 
   const sofaMat = new three.MeshLambertMaterial({ color: "#5E8B7E" });
   const sofaCushionMat = new three.MeshLambertMaterial({ color: "#6FA193" });

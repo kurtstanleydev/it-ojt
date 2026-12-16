@@ -234,7 +234,7 @@ function applyResolvedSkyPalette(
     sunLight.shadow.radius = ctx.activeQuality === "high" ? 2.2 : 1.5;
     sunLight.shadow.bias = -0.00032;
     sunLight.shadow.normalBias = 0.032;
-    const shadowSpan = ctx.activeQuality === "high" ? 52 : 42;
+    const shadowSpan = ctx.activeQuality === "high" ? 52 : 38;
     sunLight.shadow.camera.left = -shadowSpan;
     sunLight.shadow.camera.right = shadowSpan;
     sunLight.shadow.camera.top = shadowSpan;

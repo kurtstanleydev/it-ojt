@@ -2,6 +2,7 @@ import type * as THREE from "three";
 import type { SkyPalette } from "@/lib/world/sky";
 
 export interface WorldShaderUniforms {
+  readonly enabled: boolean;
   uOjtTime: { value: number };
   uOjtWind: { value: number };
   uOjtWetness: { value: number };
@@ -11,8 +12,12 @@ export interface WorldShaderUniforms {
   uOjtSkyHorizon: { value: THREE.Color };
 }
 
-export function createWorldShaderUniforms(three: typeof THREE): WorldShaderUniforms {
+export function createWorldShaderUniforms(
+  three: typeof THREE,
+  enabled = true,
+): WorldShaderUniforms {
   return {
+    enabled,
     uOjtTime: { value: 0 },
     uOjtWind: { value: 1 },
     uOjtWetness: { value: 0 },
@@ -46,21 +51,22 @@ export interface FoliageWindOptions {
 
 /**
  * Attaches zero-CPU GPU vertex wind + subtle sun-aligned foliage wrap backlighting
- * via Three.js `onBeforeCompile`. Works identically on instanced and static Lambert meshes,
- * preserves batching, and disables cleanly when `uOjtWind == 0` (Potato / reducedMotion).
+ * via Three.js `onBeforeCompile`. Parameterized strictly via uniforms so all 9+ foliage
+ * materials share only 2 compiled WebGL shader programs (`y` vertical & `z` radial).
  */
 export function attachFoliageWindShader(
   mat: THREE.MeshLambertMaterial,
   uniforms: WorldShaderUniforms,
   opts: FoliageWindOptions,
 ): void {
-  const amp = opts.amp.toFixed(4);
-  const freq = opts.freq.toFixed(3);
-  const baseOff = (opts.baseOffset ?? -0.5).toFixed(3);
-  const invSpan = (1 / Math.max(0.05, opts.span ?? 1.5)).toFixed(4);
-  const backlight = (opts.backlight ?? 0.11).toFixed(3);
+  if (!uniforms.enabled) return;
+  const ampVal = opts.amp;
+  const freqVal = opts.freq;
+  const baseOffVal = opts.baseOffset ?? -0.5;
+  const invSpanVal = 1 / Math.max(0.05, opts.span ?? 1.5);
+  const backlightVal = opts.backlight ?? 0.11;
   const isRadialZ = opts.radialAxis === "z";
-  const cacheKey = `ojt-foliage-wind-v1:${opts.keySuffix}`;
+  const cacheKey = isRadialZ ? "ojt-foliage-wind-v2:z" : "ojt-foliage-wind-v2:y";
 
   mat.customProgramCacheKey = () => cacheKey;
   mat.onBeforeCompile = (shader) => {
@@ -69,6 +75,11 @@ export function attachFoliageWindShader(
     shader.uniforms.uOjtWetness = uniforms.uOjtWetness;
     shader.uniforms.uOjtSunDir = uniforms.uOjtSunDir;
     shader.uniforms.uOjtSunColor = uniforms.uOjtSunColor;
+    shader.uniforms.uOjtAmp = { value: ampVal };
+    shader.uniforms.uOjtFreq = { value: freqVal };
+    shader.uniforms.uOjtBaseOff = { value: baseOffVal };
+    shader.uniforms.uOjtInvSpan = { value: invSpanVal };
+    shader.uniforms.uOjtBacklight = { value: backlightVal };
 
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -76,6 +87,10 @@ export function attachFoliageWindShader(
         `#include <common>
 uniform float uOjtTime;
 uniform float uOjtWind;
+uniform float uOjtAmp;
+uniform float uOjtFreq;
+uniform float uOjtBaseOff;
+uniform float uOjtInvSpan;
 varying vec3 vOjtWorldNormal;
 varying float vOjtTipFactor;`,
       )
@@ -91,37 +106,36 @@ vec2 ojtAnchorXZ = modelMatrix[3].xz;
 vOjtWorldNormal = normalize( mat3( modelMatrix ) * ojtNormTmp );
 float ojtTip = ${
           isRadialZ
-            ? `clamp( abs( position.z ) * ${invSpan}, 0.0, 1.0 )`
-            : `clamp( ( position.y - (${baseOff}) ) * ${invSpan}, 0.0, 1.0 )`
+            ? "clamp( abs( position.z ) * uOjtInvSpan, 0.0, 1.0 )"
+            : "clamp( ( position.y - uOjtBaseOff ) * uOjtInvSpan, 0.0, 1.0 )"
         };
 vOjtTipFactor = ojtTip;
-float ojtPhase = uOjtTime * ${freq} + ojtAnchorXZ.x * 0.21 + ojtAnchorXZ.y * 0.17;
+float ojtPhase = uOjtTime * uOjtFreq + ojtAnchorXZ.x * 0.21 + ojtAnchorXZ.y * 0.17;
 float ojtGust = 0.78 + 0.28 * sin( uOjtTime * 0.55 + ojtAnchorXZ.x * 0.055 );
-float ojtSway = ( sin( ojtPhase ) + 0.35 * sin( ojtPhase * 1.9 + 1.1 ) ) * ojtGust * ${amp} * ojtTip * uOjtWind;
+float ojtSway = ( sin( ojtPhase ) + 0.35 * sin( ojtPhase * 1.9 + 1.1 ) ) * ojtGust * uOjtAmp * ojtTip * uOjtWind;
 transformed.x += ojtSway;
-transformed.z += cos( ojtPhase * 0.85 ) * ${amp} * 0.45 * ojtTip * uOjtWind;
+transformed.z += cos( ojtPhase * 0.85 ) * uOjtAmp * 0.45 * ojtTip * uOjtWind;
 ${isRadialZ ? "transformed.y -= abs( ojtSway ) * 0.32;" : ""}`,
       );
 
-    if (opts.backlight !== 0) {
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          "#include <common>",
-          `#include <common>
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
 uniform vec3 uOjtSunDir;
 uniform vec3 uOjtSunColor;
 uniform float uOjtWetness;
+uniform float uOjtBacklight;
 varying vec3 vOjtWorldNormal;
 varying float vOjtTipFactor;`,
-        )
-        .replace(
-          "#include <lights_fragment_end>",
-          `#include <lights_fragment_end>
+      )
+      .replace(
+        "#include <lights_fragment_end>",
+        `#include <lights_fragment_end>
 float ojtSunUp = smoothstep( -0.05, 0.25, uOjtSunDir.y );
 float ojtWrap = clamp( ( dot( normalize( vOjtWorldNormal ), uOjtSunDir ) + 0.42 ) / 1.42, 0.0, 1.0 );
-reflectedLight.directDiffuse += diffuseColor.rgb * uOjtSunColor * ( ojtWrap * vOjtTipFactor * ${backlight} * ojtSunUp * ( 1.0 - uOjtWetness * 0.65 ) );`,
-        );
-    }
+reflectedLight.directDiffuse += diffuseColor.rgb * uOjtSunColor * ( ojtWrap * vOjtTipFactor * uOjtBacklight * ojtSunUp * ( 1.0 - uOjtWetness * 0.65 ) );`,
+      );
   };
   mat.needsUpdate = true;
 }
@@ -136,28 +150,35 @@ export interface GroundMacroOptions {
 /**
  * Attaches world-space anti-tiling macro variation, subtle drifting cloud dapple,
  * physical wet-surface darkening, and organic wet rain puddle roughness patches
- * onto ground/road/cobblestone materials at 0 extra draw calls.
+ * onto ground/road/cobblestone materials at 0 extra draw calls — sharing only
+ * 1 Standard shader program across asphalt/cobble/outer roads and 1 Lambert program for grass.
  */
 export function attachGroundMacroShader(
   mat: THREE.MeshLambertMaterial | THREE.MeshStandardMaterial,
   uniforms: WorldShaderUniforms,
   opts: GroundMacroOptions,
 ): void {
+  if (!uniforms.enabled) return;
   const isStandard = "roughness" in mat && typeof mat.roughness === "number";
-  const wetMin = (1 - opts.wetDarken).toFixed(3);
-  const cloudStr = opts.cloudStrength.toFixed(3);
-  const puddleBoost = (opts.puddleBoost ?? 0).toFixed(3);
-  const cacheKey = `ojt-ground-macro-v1:${opts.kind}:${isStandard ? "std" : "lam"}`;
-
-  const macroTintSnippet =
-    opts.kind === "grass"
-      ? "diffuseColor.rgb *= vec3( 1.0 + ojtMacro * 0.045, 1.0 + ojtMacro * 0.055, 1.0 - ojtMacro * 0.024 );"
-      : "diffuseColor.rgb *= ( 1.0 + ojtMacro * 0.042 );";
+  const wetMinVal = 1 - opts.wetDarken;
+  const cloudStrVal = opts.cloudStrength;
+  const puddleBoostVal = opts.puddleBoost ?? 0;
+  const isGrass = opts.kind === "grass";
+  const macroR = isGrass ? 0.045 : 0.042;
+  const macroG = isGrass ? 0.055 : 0.042;
+  const macroB = isGrass ? -0.024 : 0.042;
+  const cacheKey = `ojt-ground-macro-v2:${isStandard ? "std" : "lam"}`;
 
   mat.customProgramCacheKey = () => cacheKey;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uOjtWetness = uniforms.uOjtWetness;
     shader.uniforms.uOjtCloudOffset = uniforms.uOjtCloudOffset;
+    shader.uniforms.uOjtWetMin = { value: wetMinVal };
+    shader.uniforms.uOjtCloudStr = { value: cloudStrVal };
+    shader.uniforms.uOjtPuddleBoost = { value: puddleBoostVal };
+    shader.uniforms.uOjtMacroR = { value: macroR };
+    shader.uniforms.uOjtMacroG = { value: macroG };
+    shader.uniforms.uOjtMacroB = { value: macroB };
 
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -182,6 +203,12 @@ vOjtWorldPos = ojtWp.xyz;`,
         `#include <common>
 uniform float uOjtWetness;
 uniform float uOjtCloudOffset;
+uniform float uOjtWetMin;
+uniform float uOjtCloudStr;
+uniform float uOjtPuddleBoost;
+uniform float uOjtMacroR;
+uniform float uOjtMacroG;
+uniform float uOjtMacroB;
 varying vec3 vOjtWorldPos;`,
       )
       .replace(
@@ -190,21 +217,21 @@ varying vec3 vOjtWorldPos;`,
 float ojtM1 = sin( vOjtWorldPos.x * 0.072 + vOjtWorldPos.z * 0.053 ) * cos( vOjtWorldPos.z * 0.079 - vOjtWorldPos.x * 0.041 );
 float ojtM2 = sin( vOjtWorldPos.x * 0.18 - vOjtWorldPos.z * 0.15 ) * 0.45;
 float ojtMacro = ojtM1 * 0.65 + ojtM2 * 0.35;
-${macroTintSnippet}
+diffuseColor.rgb *= vec3( 1.0 + ojtMacro * uOjtMacroR, 1.0 + ojtMacro * uOjtMacroG, 1.0 + ojtMacro * uOjtMacroB );
 float ojtCx = vOjtWorldPos.x - uOjtCloudOffset;
 float ojtCloudMask = smoothstep( 0.22, 0.86, sin( ojtCx * 0.038 + vOjtWorldPos.z * 0.017 ) * cos( vOjtWorldPos.z * 0.032 - ojtCx * 0.013 ) );
-diffuseColor.rgb *= ( 1.0 - ojtCloudMask * ${cloudStr} * ( 1.0 - uOjtWetness ) );
-diffuseColor.rgb *= mix( 1.0, ${wetMin}, uOjtWetness );`,
+diffuseColor.rgb *= ( 1.0 - ojtCloudMask * uOjtCloudStr * ( 1.0 - uOjtWetness ) );
+diffuseColor.rgb *= mix( 1.0, uOjtWetMin, uOjtWetness );`,
       );
 
-    if (isStandard && opts.puddleBoost && opts.puddleBoost > 0) {
+    if (isStandard) {
       frag = frag.replace(
         "#include <roughnessmap_fragment>",
         `#include <roughnessmap_fragment>
-if ( uOjtWetness > 0.01 ) {
+if ( uOjtWetness > 0.01 && uOjtPuddleBoost > 0.001 ) {
   float ojtPuddleNoise = sin( vOjtWorldPos.x * 0.27 + vOjtWorldPos.z * 0.19 ) * cos( vOjtWorldPos.z * 0.24 - vOjtWorldPos.x * 0.18 );
   float ojtPuddle = smoothstep( 0.12, 0.68, ojtPuddleNoise );
-  roughnessFactor = clamp( roughnessFactor - ojtPuddle * uOjtWetness * ${puddleBoost}, 0.14, 1.0 );
+  roughnessFactor = clamp( roughnessFactor - ojtPuddle * uOjtWetness * uOjtPuddleBoost, 0.14, 1.0 );
 }`,
       );
     }
@@ -223,6 +250,7 @@ export function attachLagoonWaterShader(
   mat: THREE.MeshStandardMaterial,
   uniforms: WorldShaderUniforms,
 ): void {
+  if (!uniforms.enabled) return;
   mat.customProgramCacheKey = () => "ojt-lagoon-water-v1";
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uOjtTime = uniforms.uOjtTime;

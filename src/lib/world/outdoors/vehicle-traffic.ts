@@ -15,9 +15,10 @@ import {
 import type { DistrictMaterials } from "@/lib/world/outdoors/district-shared";
 import { JEEPNEY_LIVERIES, type VehicleSharedTextureCache } from "@/lib/world/outdoors/jeepney-builder";
 import {
-  applyExtraJeepneysSky, buildExtraRoamingJeepneys, buildRoamingMotoFleet, stepExtraRoamingJeepneys,
-  syncExtraJeepneysVisibility, syncRoamingMotoPose, syncRoamingMotoVisibility,
-  type JeepneyLiveState, type RoamingJeepRig, type RoamingMotoColliderSnapshot,
+  applyExtraJeepneysSky, buildExtraRoamingJeepneys, buildRoamingMotoFleet, createDeferredRoamingSpawner,
+  initRoamingTrafficLod, stepExtraRoamingJeepneys, syncExtraJeepneysVisibility, syncRoamingMotoPose,
+  syncRoamingMotoVisibility, type ExtraRoamingJeepAgent, type JeepneyLiveState, type RoamingJeepRig,
+  type RoamingMotoAgent, type RoamingMotoColliderSnapshot,
 } from "@/lib/world/outdoors/traffic-fleet";
 import { playEnforcerWhistleSfx, playVehicleHornSfx } from "@/lib/world/sfx";
 import type { SkyPalette } from "@/lib/world/sky";
@@ -37,6 +38,7 @@ export {
 export interface TrafficHandles {
   interactables: THREE.Object3D[];
   setQuality: (quality: WorldGraphicsQuality) => void;
+  updateInitialLod: (playerX3d: number, playerZ3d: number, quality: WorldGraphicsQuality) => void;
   applySky: (sky: SkyPalette) => void;
   animate: (
     nowSec: number,
@@ -70,6 +72,7 @@ export function buildTownTraffic(
   proxyKit: HitProxyKit,
   anisotropy: number,
   texCache?: VehicleSharedTextureCache,
+  deferRoamingTraffic = false,
 ): TrafficHandles {
   const loopCcw = buildRoadLoopPath(OUTER_RING_CCW_LOOP);
   const loopCw = buildRoadLoopPath(OUTER_RING_CW_LOOP);
@@ -94,9 +97,10 @@ export function buildTownTraffic(
   let baseTailIntensity = 0.45;
   let baseHeadIntensity = 0.45;
 
-  // 1. Roaming Sculpted PH Motorcycles, TODA Tricycles & Extra Multi-Skin PH Jeepneys!
-  const roamingMotos = buildRoamingMotoFleet(three, parent, balancedGroup, loops, anisotropy, texCache);
-  const extraJeeps = buildExtraRoamingJeepneys(three, parent, balancedGroup, mats, loops, anisotropy, texCache);
+  const roamingMotos: RoamingMotoAgent[] = deferRoamingTraffic ? [] : buildRoamingMotoFleet(three, parent, balancedGroup, loops, anisotropy, texCache);
+  const extraJeeps: ExtraRoamingJeepAgent[] = deferRoamingTraffic ? [] : buildExtraRoamingJeepneys(three, parent, balancedGroup, mats, loops, anisotropy, texCache);
+  const deferredSpawner = deferRoamingTraffic ? createDeferredRoamingSpawner(three, parent, balancedGroup, mats, loops, anisotropy, texCache) : null;
+  let deferredSpawnCooldown = 0;
   const roamingObstacleBuf = roamingMotos.map((m) => ({
     id: m.id, wx: 0, wy: 0, yaw: 0, isKamote: m.isKamote, isTricycle: m.rig.spec.model === "tricycle",
   }));
@@ -107,25 +111,11 @@ export function buildTownTraffic(
   // 2. 7 Rideable Parked Motorcycles (5 Signature Models in Bayan Moto Bay + 2 Curbside)
   const bikes = buildRideableBikes(three, parent, proxyKit, anisotropy, texCache);
 
-  // 3. Live Bayan Jeepney & Street Conflict State
-  let jeepDist = terminalLoopDist;
-  let jeepSpeed = 0;
-  let jeepStopTimer = 1.6;
-  let jeepPassedTerminal = true;
-  let jeepCarryingPlayer = false;
-  let jeepDestId: WorldZoneId | "cruise" | null = null;
-  let jeepDestStop: JeepneyRouteStop | null = null;
-  let jeepDestDist = 0;
-  let jeepX3 = 0;
-  let jeepZ3 = 0;
-  let jeepY3 = 0;
-  let jeepYaw = 0;
-  let jeepMoving = false;
-  let jeepSpeech: string | null = null;
-  let jeepSpeechUntilMs = 0;
-  let conflictCooldownSec = 6;
-  let ambientChatterSec = 5;
-  let dramaCounter = 1;
+  let jeepDist = terminalLoopDist, jeepSpeed = 0, jeepStopTimer = 1.6, jeepPassedTerminal = true;
+  let jeepCarryingPlayer = false, jeepDestDist = 0, jeepX3 = 0, jeepZ3 = 0, jeepY3 = 0, jeepYaw = 0, jeepMoving = false;
+  let jeepDestId: WorldZoneId | "cruise" | null = null, jeepDestStop: JeepneyRouteStop | null = null;
+  let jeepSpeech: string | null = null, jeepSpeechUntilMs = 0;
+  let conflictCooldownSec = 6, ambientChatterSec = 5, dramaCounter = 1;
   let lastQuality: WorldGraphicsQuality = "balanced";
   const EMPTY_OBSTACLES: readonly RoamingMotoColliderSnapshot[] = [];
   const EMPTY_JEEP_OBSTACLES: readonly JeepObstaclePose[] = [];
@@ -277,10 +267,30 @@ export function buildTownTraffic(
     }
     syncJeep(nowSec, safeDt, jeepSpeed, mustStop || jeepSpeed < desiredJeepSpeed - 0.5);
 
-    // 2. Extra Multi-Skin Jeepneys, Lawful/Kamote Riders & TODA Tricycles (hidden on Potato; fog-distance culled!)
+    // 2. Parked Bike Distance Cull + Extra Multi-Skin Jeepneys, Lawful/Kamote Riders & TODA Tricycles!
+    const bikeCullR = quality === "high" ? 88 : quality === "balanced" ? 74 : quality === "eco" ? 58 : 44;
+    bikes.updateDistanceLod(playerX3d, playerZ3d, bikeCullR * bikeCullR);
     if (potato) return { arrivedStop, drama };
-    const trafficCullR = quality === "high" ? 108 : low ? 74 : 88;
+    const trafficCullR = quality === "high" ? 96 : low ? 62 : 78;
     const trafficCullSq = trafficCullR * trafficCullR;
+    if (deferredSpawner && nowSec > 1.8 && safeDt < 0.038 && deferredSpawner.hasPendingForQuality(quality)) {
+      deferredSpawnCooldown -= safeDt;
+      if (deferredSpawnCooldown <= 0) {
+        deferredSpawnCooldown = 0.16;
+        const spawned = deferredSpawner.spawnNext(
+          quality, roamingMotos, extraJeeps, sample, nowSec,
+          baseHeadIntensity, baseTailIntensity, playerX3d, playerZ3d, trafficCullSq,
+        );
+        if (spawned?.kind === "moto") {
+          roamingObstacleBuf.push({
+            id: spawned.agent.id, wx: 0, wy: 0, yaw: 0,
+            isKamote: spawned.agent.isKamote, isTricycle: spawned.agent.rig.spec.model === "tricycle",
+          });
+        } else if (spawned?.kind === "jeep") {
+          extraJeepObstacleBuf.push({ wx: 0, wy: 0, yaw: 0 });
+        }
+      }
+    }
     stepExtraRoamingJeepneys(
       extraJeeps, loops, sample, nowSec, safeDt, low, playerX3d, playerZ3d,
       ignorePlayerYield, baseTailIntensity, stopMarkersByLoop, trafficCullSq,
@@ -374,6 +384,12 @@ export function buildTownTraffic(
       lastQuality = quality;
       syncRoamingMotoVisibility(roamingMotos, quality);
       syncExtraJeepneysVisibility(extraJeeps, quality);
+    },
+    updateInitialLod(playerX3d, playerZ3d, quality) {
+      lastQuality = quality;
+      const bikeCullR = quality === "high" ? 88 : quality === "balanced" ? 74 : quality === "eco" ? 58 : 44;
+      bikes.updateDistanceLod(playerX3d, playerZ3d, bikeCullR * bikeCullR);
+      initRoamingTrafficLod(roamingMotos, extraJeeps, loops, sample, baseTailIntensity, playerX3d, playerZ3d, quality);
     },
     applySky,
     animate,

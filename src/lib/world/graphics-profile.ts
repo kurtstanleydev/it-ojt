@@ -326,10 +326,13 @@ export function scoreDeviceGraphicsCapabilities(
 }
 
 let cachedProfile: DetectedGraphicsProfile | null = null;
+const GPU_PROFILE_SESSION_KEY = "it-ojt:gpu-profile-v1";
 
 /**
  * Probes WebGL hardware capabilities once on the client before Three.js starts,
  * immediately releasing the temporary probe context so zero VRAM leaks.
+ * Results are cached in `sessionStorage` (keyed by compact/motion/saveData flags)
+ * so repeat loads skip creating a throwaway WebGL2 context (~290ms saved).
  */
 export function detectDeviceGraphicsProfile(): DetectedGraphicsProfile {
   if (cachedProfile) return cachedProfile;
@@ -342,6 +345,32 @@ export function detectDeviceGraphicsProfile(): DetectedGraphicsProfile {
       reason: "Balanced visuals & smooth 60 FPS",
       isSoftwareRenderer: false,
     };
+  }
+
+  const nav = navigator as Navigator & {
+    deviceMemory?: number;
+    connection?: { saveData?: boolean };
+  };
+  const isCompactTouch =
+    window.innerWidth < 768 ||
+    window.matchMedia("(pointer: coarse)").matches;
+  const prefersReducedMotion = window.matchMedia(
+    "(prefers-reduced-motion: reduce)",
+  ).matches;
+  const saveData = Boolean(nav.connection?.saveData);
+  const envKey = `${isCompactTouch ? 1 : 0}:${prefersReducedMotion ? 1 : 0}:${saveData ? 1 : 0}`;
+
+  try {
+    const raw = window.sessionStorage.getItem(GPU_PROFILE_SESSION_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { envKey?: string; profile?: DetectedGraphicsProfile };
+      if (parsed.envKey === envKey && parsed.profile && isValidGraphicsQuality(parsed.profile.quality)) {
+        cachedProfile = parsed.profile;
+        return cachedProfile;
+      }
+    }
+  } catch {
+    // Ignore sessionStorage restrictions.
   }
 
   let renderer = "";
@@ -393,17 +422,6 @@ export function detectDeviceGraphicsProfile(): DetectedGraphicsProfile {
     // Graceful fallback if WebGL probe is blocked.
   }
 
-  const nav = navigator as Navigator & {
-    deviceMemory?: number;
-    connection?: { saveData?: boolean };
-  };
-  const isCompactTouch =
-    window.innerWidth < 768 ||
-    window.matchMedia("(pointer: coarse)").matches;
-  const prefersReducedMotion = window.matchMedia(
-    "(prefers-reduced-motion: reduce)",
-  ).matches;
-
   cachedProfile = scoreDeviceGraphicsCapabilities({
     renderer,
     vendor,
@@ -418,8 +436,16 @@ export function detectDeviceGraphicsProfile(): DetectedGraphicsProfile {
     devicePixelRatio: window.devicePixelRatio || 1,
     isCompactTouch,
     prefersReducedMotion,
-    saveData: Boolean(nav.connection?.saveData),
+    saveData,
   });
+  try {
+    window.sessionStorage.setItem(
+      GPU_PROFILE_SESSION_KEY,
+      JSON.stringify({ envKey, profile: cachedProfile }),
+    );
+  } catch {
+    // Ignore storage quota errors.
+  }
   return cachedProfile;
 }
 

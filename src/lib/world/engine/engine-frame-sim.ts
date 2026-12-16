@@ -466,11 +466,11 @@ export function stepSimulation(
 
     if (
       ctx.state.onPlayerPosChange &&
-      nowMs - ctx.lastReportedPosMs >= 160 &&
+      nowMs - ctx.lastReportedPosMs >= 320 &&
       Math.hypot(
         selfAvatar.x - ctx.lastReportedPosX,
         selfAvatar.y - ctx.lastReportedPosY,
-      ) >= 12
+      ) >= 36
     ) {
       ctx.lastReportedPosX = selfAvatar.x;
       ctx.lastReportedPosY = selfAvatar.y;

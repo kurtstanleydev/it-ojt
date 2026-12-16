@@ -381,6 +381,7 @@ export interface EngineContext {
   readonly racquetPoseScratch: RacquetAvatarPose;
   readonly selfPoseScratch: AvatarPoseOptions;
   readonly selfVehiclePoseScratch: NonNullable<AvatarPoseOptions["vehiclePose"]>;
+  readonly deskPoseScratch: AvatarPoseOptions;
   activeKartArena: BuiltKartGpArena | null;
   activeKartConfig: KartRaceConfig;
   activeKartRace: KartRaceState | null;

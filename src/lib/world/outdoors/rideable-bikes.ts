@@ -33,6 +33,7 @@ export interface RideableBikesHandles {
   ) => RideableBikeEntry | null;
   readonly parkMotorcycle: (bikeId: string, wx: number, wy: number, yaw: number) => void;
   readonly applySky: (headIntensity: number, tailIntensity: number) => void;
+  readonly updateDistanceLod: (playerX3d: number, playerZ3d: number, cullSq: number) => void;
 }
 
 /**
@@ -136,6 +137,18 @@ export function buildRideableBikes(
       for (const b of rideableBikes) {
         b.rig.headlightMat.emissiveIntensity = b.claimed ? headIntensity : 0.14;
         b.rig.taillightMat.emissiveIntensity = b.claimed ? tailIntensity : 0.16;
+      }
+    },
+    updateDistanceLod(playerX3d, playerZ3d, cullSq) {
+      for (let i = 0; i < rideableBikes.length; i += 1) {
+        const b = rideableBikes[i]!;
+        if (b.claimed) {
+          b.rig.group.visible = true;
+          continue;
+        }
+        const dx = b.rig.group.position.x - playerX3d;
+        const dz = b.rig.group.position.z - playerZ3d;
+        b.rig.group.visible = dx * dx + dz * dz <= cullSq;
       }
     },
   };

@@ -12,6 +12,25 @@ import type { WorldAvatarState, WorldMemberSnapshot } from "@/lib/world/types";
 
 export type { World3DHandle as WorldCanvasHandle };
 
+type ThreeWorldModules = readonly [
+  typeof import("three"),
+  typeof import("@/lib/world/three-engine"),
+];
+let prefetchedModules: Promise<ThreeWorldModules> | null = null;
+
+function prefetchThreeWorldModules(): Promise<ThreeWorldModules> {
+  if (!prefetchedModules) {
+    prefetchedModules = Promise.all([
+      import("three"),
+      import("@/lib/world/three-engine"),
+    ]).catch((err) => {
+      prefetchedModules = null;
+      throw err;
+    });
+  }
+  return prefetchedModules;
+}
+
 interface WorldOfficeCanvasProps extends Omit<World3DEngineState, "onReady"> {
   currentUser: WorldMemberSnapshot;
   remoteAvatarsRef: React.RefObject<Map<string, WorldAvatarState>>;
@@ -73,19 +92,24 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
   );
 
   const handleEngineReady = useCallback(() => {
-    // Engine already warmed shaders, shadows & VRAM behind the curtain — brief settle before fade
-    const t1 = window.setTimeout(() => {
+    // Engine already warmed shaders, shadows, VRAM & DOM labels behind the curtain — fade immediately on next rAF
+    const rafId = window.requestAnimationFrame(() => {
       setArrivalPhase("fading");
-      const t2 = window.setTimeout(() => setArrivalPhase("done"), 420);
+      const t2 = window.setTimeout(() => setArrivalPhase("done"), 360);
       arrivalTimersRef.current.push(t2);
-    }, 80);
-    arrivalTimersRef.current.push(t1);
+    });
+    arrivalTimersRef.current.push(-rafId);
   }, []);
 
   useEffect(() => {
+    // Start downloading & parsing Three.js + engine chunks immediately in parallel with graphics detection
+    void prefetchThreeWorldModules().catch(() => {});
     const timers = arrivalTimersRef.current;
     return () => {
-      for (const id of timers) window.clearTimeout(id);
+      for (const id of timers) {
+        if (id < 0) window.cancelAnimationFrame(-id);
+        else window.clearTimeout(id);
+      }
       timers.length = 0;
     };
   }, []);
@@ -219,11 +243,8 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
 
     async function boot() {
       try {
-        const [three, engineMod] = await Promise.all([
-          import("three"),
-          import("@/lib/world/three-engine"),
-        ]);
-        // Yield 1 animation frame so the arrival curtain paints smoothly before synchronous scene build
+        const [three, engineMod] = await prefetchThreeWorldModules();
+        // Yield 1 animation frame so the arrival curtain paints smoothly before scene build begins
         await new Promise<void>((resolve) => {
           bootRafId = window.requestAnimationFrame(() => {
             bootRafId = 0;
@@ -232,15 +253,22 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
         });
         if (cancelled || !container || !labelsHost) return;
 
-        const instance = engineMod.startThreeOfficeEngine({
-          three,
-          container,
-          labelsHost,
-          currentUser: bootUserRef.current,
-          initialSpawn: bootSpawnRef.current,
-          remoteAvatarsRef,
-          initialState: latestStateRef.current,
-        });
+        const instance = await engineMod.startThreeOfficeEngineAsync(
+          {
+            three,
+            container,
+            labelsHost,
+            currentUser: bootUserRef.current,
+            initialSpawn: bootSpawnRef.current,
+            remoteAvatarsRef,
+            initialState: latestStateRef.current,
+          },
+          () => cancelled,
+        );
+        if (!instance || cancelled) {
+          instance?.destroy();
+          return;
+        }
         engineRef.current = instance;
         onRegisterHandle(instance.handle);
       } catch (err) {
@@ -283,10 +311,10 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
       {arrivalPhase !== "done" ? (
         <div
           aria-busy={arrivalPhase === "entering"}
-          className={`pointer-events-none absolute inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-canvas transition-[opacity,transform] duration-400 ease-out ${
+          className={`pointer-events-none absolute inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-canvas transition-opacity duration-350 ease-out will-change-[opacity] ${
             arrivalPhase === "fading"
-              ? "scale-105 opacity-0"
-              : "scale-100 opacity-100"
+              ? "opacity-0"
+              : "opacity-100"
           }`}
         >
           <div className="relative flex h-40 w-40 items-center justify-center">

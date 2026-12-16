@@ -858,4 +858,56 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
       disposeObject3DTree(three, root);
     }
   });
+
+  it("defers ambient roaming traffic cleanly at boot and keeps Studio + NPC shadow draw budgets tight", () => {
+    stubMinimalCanvasDocument();
+    const mats = createDistrictMaterials(three);
+    const parent = new three.Group();
+    const balancedGroup = new three.Group();
+    const jeepRig = buildPhilippineJeepneyRig(three, mats, "bayan-blue", 1, true);
+    parent.add(jeepRig.group);
+    const deferred = buildTownTraffic(three, parent, balancedGroup, jeepRig, mats, createHitProxyKit(three), 1, undefined, true);
+    expect(deferred.getRoamingMotoObstacles().length).toBe(0);
+    expect(deferred.getExtraJeepObstacles().length).toBe(0);
+    // Potato never builds deferred roaming AI vehicles
+    deferred.animate(3.0, 0.016, "potato", false, 0, 0);
+    expect(deferred.getRoamingMotoObstacles().length).toBe(0);
+    expect(deferred.getExtraJeepObstacles().length).toBe(0);
+    // Balanced progressively streams roaming vehicles after arrival window
+    for (let i = 0; i < 6; i += 1) {
+      deferred.animate(2.5 + i * 0.2, 0.02, "balanced", false, 0, 0);
+    }
+    expect(deferred.getExtraJeepObstacles().length + deferred.getRoamingMotoObstacles().length).toBeGreaterThan(0);
+
+    // OJT Studio draw-call ceiling (after batching 6 multi-material carpets & signboards)
+    const roomParent = new three.Group();
+    buildThreeOfficeRoom(three, roomParent, [], false, 4);
+    let roomDraws = 0;
+    roomParent.traverse((o) => {
+      if (!o.visible || !(o instanceof three.Mesh)) return;
+      if (Array.isArray(o.material)) roomDraws += o.material.length;
+      else if (o.material.visible) roomDraws += 1;
+    });
+    expect(roomDraws).toBeLessThanOrEqual(105);
+
+    // Town NPCs cast shadows from torso + head only (<= 20 shadow draws across all 8 NPCs)
+    const kit = createAvatarSharedKit(three);
+    const npcParent = new three.Group();
+    const npcs = buildTownNpcs(three, npcParent, kit);
+    let npcShadowDraws = 0;
+    npcParent.traverse((o) => {
+      if (o instanceof three.Mesh && o.castShadow) npcShadowDraws += 1;
+    });
+    expect(npcShadowDraws).toBeLessThanOrEqual(20);
+    npcs.initVisibility(0, -10, "potato");
+    expect(npcParent.children.some((c) => !c.visible)).toBe(true);
+
+    npcs.dispose();
+    kit.dispose();
+    disposeObject3DTree(three, roomParent);
+    disposeObject3DTree(three, parent);
+    disposeObject3DTree(three, balancedGroup);
+    jeepRig.headlightMat.dispose();
+    jeepRig.taillightMat.dispose();
+  });
 });
