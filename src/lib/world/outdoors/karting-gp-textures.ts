@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { hash2d } from "@/lib/world/textures/texture-helpers";
 import { makeCanvasTexture } from "@/lib/world/three-textures";
 import type { KartTrackBiome } from "@/lib/world/vehicles/kart-gp-tracks";
 
@@ -8,38 +9,40 @@ export function makeGpGroundTex(three: typeof THREE, biome: KartTrackBiome, anis
       ctx.fillStyle = "#DEC28D"; ctx.fillRect(0, 0, 256, 256);
       ctx.fillStyle = "#D5B67E";
       for (let y = 0; y < 256; y += 32) ctx.fillRect(0, y, 256, 12);
-      for (let i = 0; i < 420; i += 1) {
-        ctx.fillStyle = i % 2 === 0 ? "rgba(255,250,235,0.12)" : "rgba(150,115,65,0.1)";
-        ctx.fillRect((i * 53) % 256, (i * 97) % 256, 3, 3);
+      for (let i = 0; i < 720; i += 1) {
+        ctx.fillStyle = i % 2 === 0 ? "rgba(255,250,235,0.16)" : "rgba(150,115,65,0.14)";
+        ctx.fillRect(hash2d(i, 1, 111) * 256, hash2d(i, 2, 111) * 256, 2.5, 2.5);
       }
     } else if (biome === "touge") {
       ctx.fillStyle = "#2E5A44"; ctx.fillRect(0, 0, 256, 256);
       ctx.fillStyle = "#36664E";
       for (let x = 0; x < 256; x += 64) ctx.fillRect(x, 0, 28, 256);
-      for (let i = 0; i < 420; i += 1) {
-        ctx.fillStyle = i % 2 === 0 ? "rgba(200,235,215,0.04)" : "rgba(14,34,24,0.1)";
-        ctx.fillRect((i * 61) % 256, (i * 89) % 256, 4, 4);
+      for (let i = 0; i < 760; i += 1) {
+        ctx.fillStyle = i % 2 === 0 ? "rgba(195,236,210,0.075)" : "rgba(14,34,24,0.14)";
+        ctx.fillRect(hash2d(i, 1, 113) * 256, hash2d(i, 2, 113) * 256, 3, 2);
       }
     } else if (biome === "neon") {
       ctx.fillStyle = "#111624"; ctx.fillRect(0, 0, 256, 256);
-      ctx.strokeStyle = "rgba(56,189,248,0.14)";
+      ctx.strokeStyle = "rgba(56,189,248,0.16)";
       ctx.lineWidth = 2;
       for (let p = 0; p < 256; p += 64) {
         ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, 256); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(256, p); ctx.stroke();
       }
+      ctx.fillStyle = "rgba(244,114,182,0.12)";
+      for (let p = 32; p < 256; p += 64) ctx.fillRect(p - 2, p - 2, 4, 4);
     } else if (biome === "volcano") {
       ctx.fillStyle = "#251E21"; ctx.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 380; i += 1) {
-        ctx.fillStyle = i % 3 === 0 ? "rgba(234,88,12,0.14)" : "rgba(12,8,10,0.22)";
-        ctx.fillRect((i * 47) % 256, (i * 103) % 256, 5, 5);
+      for (let i = 0; i < 620; i += 1) {
+        ctx.fillStyle = i % 3 === 0 ? "rgba(234,88,12,0.16)" : "rgba(12,8,10,0.26)";
+        ctx.fillRect(hash2d(i, 1, 115) * 256, hash2d(i, 2, 115) * 256, 4, 4);
       }
-      ctx.strokeStyle = "rgba(249,115,22,0.32)";
+      ctx.strokeStyle = "rgba(249,115,22,0.38)";
       ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(78, 96); ctx.lineTo(142, 184); ctx.lineTo(212, 256); ctx.stroke();
     } else if (biome === "heritage") {
       ctx.fillStyle = "#C6986E"; ctx.fillRect(0, 0, 256, 256);
-      ctx.strokeStyle = "rgba(116,74,42,0.18)";
+      ctx.strokeStyle = "rgba(116,74,42,0.22)";
       ctx.lineWidth = 2;
       for (let y = 0; y < 256; y += 32) {
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
@@ -48,13 +51,17 @@ export function makeGpGroundTex(three: typeof THREE, biome: KartTrackBiome, anis
           ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 32); ctx.stroke();
         }
       }
-    } else {
-      ctx.fillStyle = "#488E4A"; ctx.fillRect(0, 0, 256, 256);
-      ctx.fillStyle = "#529B53";
-      for (let x = 0; x < 256; x += 64) ctx.fillRect(x, 0, 32, 256);
       for (let i = 0; i < 420; i += 1) {
-        ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.03)" : "rgba(18,52,24,0.06)";
-        ctx.fillRect((i * 53) % 256, (i * 97) % 256, 4, 4);
+        ctx.fillStyle = i % 2 === 0 ? "rgba(255,244,225,0.1)" : "rgba(92,56,28,0.12)";
+        ctx.fillRect(hash2d(i, 1, 117) * 256, hash2d(i, 2, 117) * 256, 2, 2);
+      }
+    } else {
+      ctx.fillStyle = "#478C49"; ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = "#539E54";
+      for (let x = 0; x < 256; x += 64) ctx.fillRect(x, 0, 32, 256);
+      for (let i = 0; i < 900; i += 1) {
+        ctx.fillStyle = i % 3 === 0 ? "rgba(210,248,165,0.1)" : i % 3 === 1 ? "rgba(18,52,24,0.12)" : "rgba(72,144,68,0.14)";
+        ctx.fillRect(hash2d(i, 1, 119) * 256, hash2d(i, 2, 119) * 256, 3, 2);
       }
     }
   }, { anisotropy });
@@ -64,44 +71,64 @@ export function makeGpGroundTex(three: typeof THREE, biome: KartTrackBiome, anis
 }
 
 export function makeGpAsphaltTex(three: typeof THREE, biome: KartTrackBiome, anisotropy: number) {
-  const tex = makeCanvasTexture(three, 256, 256, (ctx) => {
+  const tex = makeCanvasTexture(three, 512, 512, (ctx) => {
     const base =
-      biome === "neon" ? "#161B29"
-        : biome === "volcano" ? "#211B1E"
-          : biome === "heritage" ? "#605A55"
-            : biome === "touge" ? "#2E353F"
+      biome === "neon" ? "#151A28"
+        : biome === "volcano" ? "#201A1D"
+          : biome === "heritage" ? "#605953"
+            : biome === "touge" ? "#2C333D"
               : "#252B35";
-    ctx.fillStyle = base; ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = base; ctx.fillRect(0, 0, 512, 512);
     if (biome === "heritage") {
-      ctx.strokeStyle = "rgba(38,32,26,0.28)";
-      ctx.lineWidth = 2;
-      for (let y = 0; y < 256; y += 24) {
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
-        const off = (y / 24) % 2 === 0 ? 0 : 16;
-        for (let x = off; x < 256; x += 32) {
-          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 24); ctx.stroke();
+      for (let y = 0; y < 512; y += 32) {
+        const off = (y / 32) % 2 === 0 ? 0 : 24;
+        for (let x = off - 48; x < 512; x += 48) {
+          ctx.fillStyle = ((x + y) % 96 === 0) ? "#6A625B" : "#5B544E";
+          ctx.fillRect(x + 2, y + 2, 44, 28);
+          ctx.fillStyle = "rgba(255,248,236,0.1)";
+          ctx.fillRect(x + 2, y + 2, 44, 2.5);
         }
       }
-    } else {
-      for (let i = 0; i < 420; i += 1) {
-        ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.032)" : "rgba(0,0,0,0.085)";
-        ctx.fillRect((i * 71) % 256, (i * 131) % 256, 3, 3);
+      for (let i = 0; i < 1400; i += 1) {
+        ctx.fillStyle = i % 2 === 0 ? "rgba(255,250,240,0.08)" : "rgba(25,20,16,0.14)";
+        ctx.fillRect(hash2d(i, 1, 121) * 512, hash2d(i, 2, 121) * 512, 2, 2);
       }
-      ctx.fillStyle = "rgba(12,15,22,0.26)"; ctx.fillRect(58, 0, 34, 256); ctx.fillRect(164, 0, 34, 256);
+    } else {
+      // Fine true-hashed race-grade basalt tarmac (eliminates coarse repeating bands!)
+      for (let i = 0; i < 5400; i += 1) {
+        const x = hash2d(i, 1, 123) * 512;
+        const y = hash2d(i, 2, 123) * 512;
+        ctx.fillStyle = i % 3 === 0 ? "rgba(255,255,255,0.055)" : i % 3 === 1 ? "rgba(0,0,0,0.14)" : "rgba(110,124,142,0.07)";
+        ctx.fillRect(x, y, i % 5 === 0 ? 2.5 : 1.6, 1.8);
+      }
+      // Dual feathered dark rubbered racing grooves + subtle marble specks near shoulders
+      for (const rx of [118, 326] as const) {
+        const g = ctx.createLinearGradient(rx, 0, rx + 72, 0);
+        g.addColorStop(0, "rgba(10,13,19,0)");
+        g.addColorStop(0.5, "rgba(10,13,19,0.34)");
+        g.addColorStop(1, "rgba(10,13,19,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(rx, 0, 72, 512);
+      }
+      ctx.strokeStyle = "rgba(10,12,18,0.28)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 256); ctx.lineTo(512, 256);
+      ctx.stroke();
     }
     if (biome === "touge") {
       ctx.fillStyle = "#FACC15";
-      for (let y = 12; y < 256; y += 52) ctx.fillRect(125, y, 6, 26);
+      for (let y = 20; y < 512; y += 96) ctx.fillRect(250, y, 12, 48);
     } else if (biome === "neon") {
       ctx.fillStyle = "#F472B6";
-      for (let y = 10; y < 256; y += 48) ctx.fillRect(126, y, 4, 24);
+      for (let y = 18; y < 512; y += 88) ctx.fillRect(252, y, 8, 44);
     }
     const edge =
       biome === "neon" ? "#38BDF8"
         : biome === "volcano" ? "#F97316"
           : biome === "heritage" ? "#FEF3C7"
             : "#F1F5F9";
-    ctx.fillStyle = edge; ctx.fillRect(4, 0, 7, 256); ctx.fillRect(245, 0, 7, 256);
+    ctx.fillStyle = edge; ctx.fillRect(8, 0, 14, 512); ctx.fillRect(490, 0, 14, 512);
   }, { anisotropy });
   tex.wrapS = three.ClampToEdgeWrapping; tex.wrapT = three.RepeatWrapping;
   return tex;

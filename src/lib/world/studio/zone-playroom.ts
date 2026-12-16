@@ -72,7 +72,13 @@ export function buildPlayroomWing(
   deckBase.receiveShadow = true;
   const deckTop = new three.Mesh(
     new three.PlaneGeometry(w + 0.24, d + 0.24),
-    new three.MeshStandardMaterial({ map: floorTex, roughness: 0.68, metalness: 0.04 }),
+    new three.MeshStandardMaterial({
+      map: floorTex,
+      bumpMap: mats.woodBumpTex,
+      bumpScale: 0.016,
+      roughness: 0.64,
+      metalness: 0.04,
+    }),
   );
   deckTop.rotation.x = -Math.PI / 2;
   deckTop.position.set(cx, fY + 0.002, cz);
@@ -99,10 +105,10 @@ export function buildPlayroomWing(
   rugTop.receiveShadow = true;
   parent.add(rugBase, rugTop);
 
-  // 2. Architectural Walls, Glass Panes & Terracotta Roof Trim (1:1 with playroom-layout.ts)
-  const sageMat = new three.MeshLambertMaterial({ color: "#84AC8D" });
-  const creamMat = new three.MeshLambertMaterial({ color: "#F8F2E7" });
-  const roofMat = new three.MeshLambertMaterial({ color: "#D97757" });
+  // 2. Architectural Walls, Glass Panes & Terracotta Shingle Roof Trim (reuses Studio textures -> saves draws!)
+  const sageMat = mats.sageTrimMat;
+  const creamMat = mats.creamWallMat;
+  const roofMat = mats.terracottaMat;
   const glassMat = new three.MeshStandardMaterial({
     color: "#E0F2FE",
     transparent: true,
@@ -172,12 +178,14 @@ export function buildPlayroomWing(
   southRail.castShadow = true;
   parent.add(southRail);
 
-  // Terracotta Eave Beams framing the Playroom Wing
+  // Terracotta Eave Beams framing the Playroom Wing (castShadow merges cleanly into Studio terracotta batch!)
   const eaveN = new three.Mesh(new three.BoxGeometry(w + 0.9, 0.24, 0.85), roofMat);
   eaveN.position.set(cx, fY + wallH + 0.12, northZ - 0.12);
+  eaveN.castShadow = true;
   parent.add(eaveN);
   const eaveE = new three.Mesh(new three.BoxGeometry(0.85, 0.24, d + 0.6), roofMat);
   eaveE.position.set(eastWallX, fY + wallH + 0.12, cz);
+  eaveE.castShadow = true;
   parent.add(eaveE);
 
   // Playroom Overhead Signboard + Warm Wall Wash Accent

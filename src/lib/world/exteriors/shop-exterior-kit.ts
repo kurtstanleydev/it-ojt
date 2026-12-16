@@ -177,20 +177,35 @@ export function addBush(
   z: number,
   berryMat: THREE.Material,
 ): void {
+  // Low stone planter border ring grounding the garden shrub
+  const ring = new three.Mesh(new three.TorusGeometry(0.46, 0.06, 6, 12), kit.whiteMat);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.set(x, 0.06, z);
+  parent.add(ring);
+
   const main = new three.Mesh(kit.bushMainGeo, kit.leafMat);
+  main.scale.set(1.06, 0.92, 1.04);
   main.position.set(x, 0.36, z);
   main.castShadow = true;
   parent.add(main);
   const side = new three.Mesh(kit.bushSideGeo, kit.leafDarkMat);
-  side.position.set(x + 0.28, 0.25, z + 0.14);
+  side.position.set(x + 0.28, 0.26, z + 0.14);
   parent.add(side);
   const side2 = new three.Mesh(kit.bushSideGeo, kit.leafMat);
-  side2.position.set(x - 0.24, 0.24, z - 0.1);
+  side2.position.set(x - 0.25, 0.26, z - 0.1);
   parent.add(side2);
+  const side3 = new three.Mesh(kit.bushSideGeo, kit.leafDarkMat);
+  side3.position.set(x - 0.16, 0.24, z + 0.24);
+  parent.add(side3);
+  const crown = new three.Mesh(kit.bushSideGeo, kit.leafMat);
+  crown.scale.set(0.88, 0.72, 0.88);
+  crown.position.set(x + 0.04, 0.62, z - 0.02);
+  parent.add(crown);
   for (const [bx, by, bz] of [
-    [x - 0.14, 0.52, z + 0.32],
-    [x + 0.16, 0.44, z + 0.36],
-    [x + 0.02, 0.64, z + 0.16],
+    [x - 0.15, 0.52, z + 0.34],
+    [x + 0.18, 0.44, z + 0.36],
+    [x + 0.02, 0.66, z + 0.18],
+    [x - 0.24, 0.38, z + 0.14],
   ] as const) {
     const b = new three.Mesh(kit.berryGeo, berryMat);
     b.position.set(bx, by, bz);
@@ -215,39 +230,58 @@ export function addPatioTable(
 ): void {
   const base = new three.Mesh(kit.tableBaseGeo, kit.darkTrimMat);
   base.position.set(x, 0.05, z);
-  parent.add(base);
-
+  const baseCollar = new three.Mesh(new three.TorusGeometry(0.14, 0.028, 5, 12), kit.darkTrimMat);
+  baseCollar.rotation.x = Math.PI / 2;
+  baseCollar.position.set(x, 0.1, z);
   const leg = new three.Mesh(kit.tableLegGeo, kit.darkTrimMat);
   leg.position.set(x, 0.36, z);
-  parent.add(leg);
-
   const top = new three.Mesh(kit.tableTopGeo, options?.tableTopMat ?? kit.whiteMat);
   top.position.set(x, 0.7, z);
   top.castShadow = true;
-  parent.add(top);
-
+  const topRim = new three.Mesh(new three.TorusGeometry(0.56, 0.024, 5, 16), kit.darkTrimMat);
+  topRim.rotation.x = Math.PI / 2;
+  topRim.position.set(x, 0.7, z);
   const pole = new three.Mesh(kit.umbrellaPoleGeo, kit.whiteMat);
   pole.position.set(x, 1.46, z);
-  parent.add(pole);
+  parent.add(base, baseCollar, leg, top, topRim, pole);
 
-  const canopy = new three.Mesh(kit.umbrellaCanopyGeo, canopyMat);
-  canopy.position.set(x, 2.28, z);
-  canopy.castShadow = true;
-  parent.add(canopy);
-
+  // Sculpted 8-Gore Striped Patio Umbrella Canopy + Underside Steel Ribs (merges cleanly into 0 extra draws!)
+  const gores = 8;
+  const goreArc = (Math.PI * 2) / gores;
+  const altGoreMat = options?.valanceMat ?? kit.whiteMat;
+  for (let g = 0; g < gores; g += 1) {
+    const gore = new three.Mesh(
+      new three.ConeGeometry(1.16, 0.44, 2, 1, false, g * goreArc, goreArc),
+      g % 2 === 0 ? canopyMat : altGoreMat,
+    );
+    gore.position.set(x, 2.28, z);
+    if (g % 2 === 0) gore.castShadow = true;
+    parent.add(gore);
+    const ribA = g * goreArc;
+    const rib = new three.Mesh(new three.BoxGeometry(0.024, 0.024, 1.12), kit.darkTrimMat);
+    rib.position.set(x + Math.sin(ribA) * 0.55, 2.13, z + Math.cos(ribA) * 0.55);
+    rib.rotation.set(0, ribA, 0);
+    rib.rotateX(0.32);
+    parent.add(rib);
+  }
   if (options?.valanceMat) {
     const valance = new three.Mesh(kit.umbrellaValanceGeo, options.valanceMat);
     valance.position.set(x, 2.02, z);
     parent.add(valance);
   }
-
   const finial = new three.Mesh(kit.umbrellaFinialGeo, kit.whiteMat);
   finial.position.set(x, 2.53, z);
   parent.add(finial);
 
+  // Iced drink cup w/ sleeve band, dome lid & straw
   const cup = new three.Mesh(kit.cupGeo, cupMat);
   cup.position.set(x + 0.2, 0.82, z + 0.12);
-  parent.add(cup);
+  const lid = new three.Mesh(new three.CylinderGeometry(0.1, 0.1, 0.022, 10), kit.whiteMat);
+  lid.position.set(x + 0.2, 0.915, z + 0.12);
+  const straw = new three.Mesh(new three.CylinderGeometry(0.011, 0.011, 0.14, 6), options?.cupAccentMat ?? canopyMat);
+  straw.position.set(x + 0.21, 0.97, z + 0.12);
+  straw.rotation.z = -0.18;
+  parent.add(cup, lid, straw);
   if (options?.cupAccentMat) {
     const band = new three.Mesh(
       new three.CylinderGeometry(0.085, 0.076, 0.055, 10),
@@ -263,15 +297,13 @@ export function addPatioTable(
     const seat = new three.Mesh(kit.chairSeatGeo, seatMat);
     seat.position.set(cx, 0.4, z);
     seat.castShadow = true;
-    parent.add(seat);
     const cLeg = new three.Mesh(kit.chairLegGeo, kit.darkTrimMat);
     cLeg.position.set(cx, 0.2, z);
-    parent.add(cLeg);
     const back = new three.Mesh(kit.chairBackGeo, seatMat);
     back.position.set(cx + dir * 0.18, 0.64, z);
     back.rotation.z = -dir * 0.1;
     back.castShadow = true;
-    parent.add(back);
+    parent.add(seat, cLeg, back);
   }
 }
 

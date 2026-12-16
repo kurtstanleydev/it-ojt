@@ -41,7 +41,15 @@ import { buildSevenEvelynInterior } from "@/lib/world/interiors/seven-evelyn";
 import { buildStarsbakInterior } from "@/lib/world/interiors/starsbak";
 import { buildMobyGymInterior } from "@/lib/world/interiors/moby-gym";
 import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
+import { buildCampusParkedSedan } from "@/lib/world/outdoors/campus-parked-sedan";
 import { createDistrictMaterials } from "@/lib/world/outdoors/district-shared";
+import {
+  createAsphaltBumpTexture,
+  createCanopyLeafTexture,
+  createCobbleBumpTexture,
+  createConcretePadBumpTexture,
+  createWoodPlankBumpTexture,
+} from "@/lib/world/three-textures";
 import {
   buildPhilippineJeepneyRig,
   createVehicleSharedTextureCache,
@@ -909,5 +917,29 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
     disposeObject3DTree(three, balancedGroup);
     jeepRig.headlightMat.dispose();
     jeepRig.taillightMat.dispose();
+  });
+
+  it("emits linear bump maps, sRGB detail maps, and finite ground-flush sculpted campus sedan geometry", () => {
+    stubMinimalCanvasDocument();
+    for (const bump of [
+      createAsphaltBumpTexture(three, 4),
+      createCobbleBumpTexture(three, 4),
+      createWoodPlankBumpTexture(three, 7, 4, 4),
+      createConcretePadBumpTexture(three, 3, 5, 4),
+    ]) {
+      expect(bump.colorSpace).toBe(three.NoColorSpace);
+      bump.dispose();
+    }
+    const leafTex = createCanopyLeafTexture(three, 4);
+    expect(leafTex.colorSpace).toBe(three.SRGBColorSpace);
+    leafTex.dispose();
+
+    const mats = createDistrictMaterials(three);
+    const sedan = buildCampusParkedSedan(three, mats, 0, 0);
+    sedan.updateMatrixWorld(true);
+    const box = new three.Box3().setFromObject(sedan);
+    expect(box.min.y).toBeGreaterThanOrEqual(-0.02);
+    expect(box.max.y).toBeGreaterThan(1.1);
+    disposeObject3DTree(three, sedan);
   });
 });

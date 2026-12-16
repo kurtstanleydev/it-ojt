@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import { makeCanvasTexture } from "@/lib/world/textures/texture-helpers";
+import { hash2d, makeCanvasTexture } from "@/lib/world/textures/texture-helpers";
 
 export function createShopFloorTileTexture(
   three: typeof THREE,
@@ -15,23 +15,23 @@ export function createShopFloorTileTexture(
     size,
     (ctx) => {
       if (variant === "jabili") {
-        ctx.fillStyle = "#E5D0B8";
+        ctx.fillStyle = "#CBB49B";
         ctx.fillRect(0, 0, size, size);
         for (let r = 0; r < 4; r += 1) {
           for (let c = 0; c < 4; c += 1) {
-            ctx.fillStyle = (r + c) % 2 === 0 ? "#EFE0CE" : "#E5CEB4";
-            ctx.fillRect(c * 64 + 2, r * 64 + 2, 60, 60);
+            const tx = c * 64 + 2;
+            const ty = r * 64 + 2;
+            ctx.fillStyle = (r + c) % 2 === 0 ? "#F2E4D4" : "#E5CEB4";
+            ctx.fillRect(tx, ty, 60, 60);
+            ctx.fillStyle = "rgba(255,255,255,0.22)";
+            ctx.fillRect(tx, ty, 60, 3);
+            ctx.fillStyle = "rgba(120,76,46,0.1)";
+            ctx.fillRect(tx, ty + 57, 60, 3);
           }
         }
-        ctx.strokeStyle = "rgba(130, 82, 54, 0.24)";
-        ctx.lineWidth = 2;
-        for (let i = 0; i <= 4; i += 1) {
-          ctx.beginPath();
-          ctx.moveTo(i * 64, 0);
-          ctx.lineTo(i * 64, size);
-          ctx.moveTo(0, i * 64);
-          ctx.lineTo(size, i * 64);
-          ctx.stroke();
+        for (let i = 0; i < 360; i += 1) {
+          ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.16)" : "rgba(130,86,52,0.09)";
+          ctx.fillRect(hash2d(i, 1, 101) * size, hash2d(i, 2, 101) * size, 2, 2);
         }
       } else if (variant === "starsbak") {
         const planks = ["#654531", "#573B29", "#6E4D37", "#503524"];
@@ -39,41 +39,47 @@ export function createShopFloorTileTexture(
           const y = r * 32;
           ctx.fillStyle = planks[r % planks.length]!;
           ctx.fillRect(0, y, size, 30);
-          ctx.fillStyle = "rgba(255, 224, 185, 0.06)";
-          ctx.fillRect(0, y + 6, size, 2);
-          ctx.fillStyle = "rgba(25, 14, 8, 0.34)";
+          for (let g = 0; g < 5; g += 1) {
+            ctx.fillStyle = g % 2 === 0 ? "rgba(255,224,185,0.075)" : "rgba(20,10,5,0.1)";
+            ctx.fillRect(0, y + 3 + g * 5, size, 1.5);
+          }
+          ctx.fillStyle = "rgba(25,14,8,0.4)";
           ctx.fillRect(0, y + 30, size, 2);
           ctx.fillRect((r * 84 + 36) % size, y, 2, 32);
         }
       } else if (variant === "seven-evelyn") {
-        ctx.fillStyle = "#B8C5D1";
+        ctx.fillStyle = "#AEBCC9";
         ctx.fillRect(0, 0, size, size);
         for (let r = 0; r < 4; r += 1) {
           for (let c = 0; c < 4; c += 1) {
-            ctx.fillStyle = (r + c) % 2 === 0 ? "#D6E0E9" : "#CBD7E2";
-            ctx.fillRect(c * 64 + 1.5, r * 64 + 1.5, 61, 61);
+            const tx = c * 64 + 1.5;
+            const ty = r * 64 + 1.5;
+            ctx.fillStyle = (r + c) % 2 === 0 ? "#DAE3EC" : "#CDD9E4";
+            ctx.fillRect(tx, ty, 61, 61);
+            ctx.fillStyle = "rgba(255,255,255,0.28)";
+            ctx.fillRect(tx, ty, 61, 2.5);
           }
         }
-        const flecks = ["#64748B", "#0EA5E9", "#F97316", "#10B981"];
-        ctx.globalAlpha = 0.3;
-        for (let i = 0; i < 72; i += 1) {
+        const flecks = ["#64748B", "#0EA5E9", "#F97316", "#10B981", "#FFFFFF"];
+        ctx.globalAlpha = 0.28;
+        for (let i = 0; i < 240; i += 1) {
           ctx.fillStyle = flecks[i % flecks.length]!;
-          ctx.fillRect((i * 43 + 7) % size, (i * 67 + 13) % size, 3, 3);
+          ctx.fillRect(hash2d(i, 1, 105) * size, hash2d(i, 2, 105) * size, 2.5, 2.5);
         }
         ctx.globalAlpha = 1;
       } else {
-        ctx.fillStyle = "#1E2530";
+        ctx.fillStyle = "#1B222C";
         ctx.fillRect(0, 0, size, size);
-        ctx.strokeStyle = "rgba(15, 23, 42, 0.65)";
+        ctx.strokeStyle = "rgba(10,15,26,0.75)";
         ctx.lineWidth = 3;
         ctx.strokeRect(2, 2, 124, 124);
         ctx.strokeRect(130, 2, 124, 124);
         ctx.strokeRect(2, 130, 124, 124);
         ctx.strokeRect(130, 130, 124, 124);
-        for (let i = 0; i < 90; i += 1) {
+        for (let i = 0; i < 420; i += 1) {
           ctx.fillStyle =
-            i % 5 === 0 ? "rgba(249, 115, 22, 0.25)" : "rgba(148, 163, 184, 0.16)";
-          ctx.fillRect((i * 37 + 9) % size, (i * 59 + 11) % size, 3, 3);
+            i % 6 === 0 ? "rgba(249,115,22,0.28)" : i % 2 === 0 ? "rgba(148,163,184,0.18)" : "rgba(15,23,42,0.35)";
+          ctx.fillRect(hash2d(i, 1, 109) * size, hash2d(i, 2, 109) * size, 2.5, 2.5);
         }
       }
     },

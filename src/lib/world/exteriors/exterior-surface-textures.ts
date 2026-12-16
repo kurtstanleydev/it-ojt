@@ -1,14 +1,14 @@
 import type * as THREE from "three";
-import { makeCanvasTexture } from "@/lib/world/textures/texture-helpers";
+import { hash2d, makeCanvasTexture } from "@/lib/world/textures/texture-helpers";
 
-/** Vertical corrugated steel siding for modern industrial clubs (Moby Gym). */
+/** Vertical corrugated steel siding with shaded ribs, brushed steel sheen & sheet rivets (Moby Gym). */
 export function createCorrugatedMetalTexture(
   three: typeof THREE,
   baseHex = "#293445",
   grooveHex = "#1A2230",
   anisotropy = 4,
 ): THREE.CanvasTexture {
-  const size = 128;
+  const size = 256;
   return makeCanvasTexture(
     three,
     size,
@@ -16,30 +16,45 @@ export function createCorrugatedMetalTexture(
     (ctx) => {
       ctx.fillStyle = baseHex;
       ctx.fillRect(0, 0, size, size);
-      for (let x = 0; x < size; x += 16) {
-        ctx.fillStyle = grooveHex;
-        ctx.fillRect(x, 0, 5, size);
-        ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
-        ctx.fillRect(x + 5, 0, 3, size);
-        ctx.fillStyle = "rgba(0, 0, 0, 0.16)";
-        ctx.fillRect(x + 13, 0, 3, size);
+      for (let x = 0; x < size; x += 24) {
+        const g = ctx.createLinearGradient(x, 0, x + 24, 0);
+        g.addColorStop(0, grooveHex);
+        g.addColorStop(0.28, baseHex);
+        g.addColorStop(0.46, "rgba(255,255,255,0.14)");
+        g.addColorStop(0.75, baseHex);
+        g.addColorStop(1, grooveHex);
+        ctx.fillStyle = g;
+        ctx.fillRect(x, 0, 24, size);
       }
-      // Subtle horizontal seam rivet lines
-      ctx.fillStyle = "rgba(0, 0, 0, 0.18)";
-      ctx.fillRect(0, 62, size, 2);
+      // Subtle vertical brushed-metal streaks
+      for (let i = 0; i < 240; i += 1) {
+        ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.045)" : "rgba(0,0,0,0.08)";
+        ctx.fillRect(hash2d(i, 1, 91) * size, hash2d(i, 2, 91) * size, 1.5, 18);
+      }
+      // Horizontal panel overlap seam + hex fastener rivets
+      ctx.fillStyle = "rgba(0,0,0,0.34)";
+      ctx.fillRect(0, 126, size, 3);
+      ctx.fillStyle = "rgba(255,255,255,0.14)";
+      ctx.fillRect(0, 129, size, 1.5);
+      for (let x = 12; x < size; x += 24) {
+        ctx.fillStyle = "rgba(226,232,240,0.38)";
+        ctx.beginPath();
+        ctx.arc(x, 121, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     },
     { repeatX: 4, repeatY: 2, anisotropy },
   );
 }
 
-/** Stacked architectural stone / travertine cladding for shop wainscots & piers. */
+/** Chiseled stacked architectural travertine stone cladding with bevel shadows & mineral pitting. */
 export function createStoneCladdingTexture(
   three: typeof THREE,
   baseHex = "#D8CFC2",
   mortarHex = "#A89E8F",
   anisotropy = 4,
 ): THREE.CanvasTexture {
-  const size = 128;
+  const size = 256;
   return makeCanvasTexture(
     three,
     size,
@@ -47,28 +62,39 @@ export function createStoneCladdingTexture(
     (ctx) => {
       ctx.fillStyle = mortarHex;
       ctx.fillRect(0, 0, size, size);
-      const shades = [baseHex, "#E5DDD0", "#CFC5B6", "#DDD4C6"];
-      const rowH = 22;
-      for (let row = 0; row < 6; row += 1) {
+      const isDark = baseHex.toLowerCase().startsWith("#3") || baseHex.toLowerCase().startsWith("#2");
+      const shades = isDark
+        ? [baseHex, "#495154", "#32383A", "#434B4E"]
+        : [baseHex, "#E8E0D4", "#CFC4B4", "#DED5C7"];
+      const rowH = 42;
+      for (let row = 0; row < 7; row += 1) {
         const y = row * rowH;
-        let x = row % 2 === 0 ? 0 : -24;
+        let x = row % 2 === 0 ? 0 : -44;
         let col = 0;
         while (x < size) {
-          const w = 36 + ((row * 7 + col * 13) % 3) * 14;
+          const w = 68 + ((row * 7 + col * 13) % 3) * 26;
+          ctx.fillStyle = "rgba(0,0,0,0.22)";
+          ctx.fillRect(x + 3, y + 4, w - 5, rowH - 5);
           ctx.fillStyle = shades[(row + col) % shades.length]!;
-          ctx.fillRect(x + 2, y + 2, w - 4, rowH - 4);
-          ctx.fillStyle = "rgba(255, 255, 255, 0.2)";
-          ctx.fillRect(x + 2, y + 2, w - 4, 2);
+          ctx.fillRect(x + 2, y + 2, w - 5, rowH - 6);
+          ctx.fillStyle = isDark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.3)";
+          ctx.fillRect(x + 2, y + 2, w - 5, 3);
+          ctx.fillStyle = "rgba(0,0,0,0.16)";
+          ctx.fillRect(x + 2, y + rowH - 6, w - 5, 2.5);
           x += w;
           col += 1;
         }
+      }
+      for (let i = 0; i < 640; i += 1) {
+        ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.09)" : "rgba(0,0,0,0.11)";
+        ctx.fillRect(hash2d(i, 1, 95) * size, hash2d(i, 2, 95) * size, 2.5, 2);
       }
     },
     { repeatX: 4, repeatY: 1, anisotropy },
   );
 }
 
-/** Radial stone medallion plaza floor around the central Wishing Pond. */
+/** Carved travertine & brass-inlaid radial compass medallion plaza around the Wishing Fountain. */
 export function createPlazaMedallionTexture(
   three: typeof THREE,
   anisotropy = 4,
@@ -83,61 +109,84 @@ export function createPlazaMedallionTexture(
       const cy = 256;
       ctx.clearRect(0, 0, size, size);
 
-      // Outer travertine border ring
-      ctx.fillStyle = "#D8C9B0";
-      ctx.beginPath();
-      ctx.arc(cx, cy, 250, 0, Math.PI * 2);
-      ctx.fill();
+      // Outer stepped travertine border curb with drop rim
+      ctx.fillStyle = "#B9A78C";
+      ctx.beginPath(); ctx.arc(cx, cy, 252, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#DCD0BC";
+      ctx.beginPath(); ctx.arc(cx, cy, 246, 0, Math.PI * 2); ctx.fill();
 
-      // Main warm stone disc
+      // Main warm travertine disc
       ctx.fillStyle = "#EFE6D6";
-      ctx.beginPath();
-      ctx.arc(cx, cy, 232, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(cx, cy, 232, 0, Math.PI * 2); ctx.fill();
 
-      // 16 radial keystone slices
+      // 16 carved radial keystone courses (2 concentric stone rings!)
       for (let i = 0; i < 16; i += 1) {
         const a1 = (Math.PI * 2 * i) / 16;
         const a2 = (Math.PI * 2 * (i + 1)) / 16;
-        ctx.fillStyle = i % 2 === 0 ? "#E8DCC7" : "#F3EBDC";
+        ctx.fillStyle = i % 2 === 0 ? "#E6D9C3" : "#F3EBDC";
         ctx.beginPath();
         ctx.moveTo(cx, cy);
-        ctx.arc(cx, cy, 214, a1, a2);
+        ctx.arc(cx, cy, 224, a1, a2);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = "rgba(138, 120, 96, 0.32)";
-        ctx.lineWidth = 3;
+        ctx.strokeStyle = "rgba(116,96,72,0.36)";
+        ctx.lineWidth = 2.5;
         ctx.stroke();
       }
 
-      // Inner decorative mosaic accent ring
-      ctx.strokeStyle = "#C4A882";
-      ctx.lineWidth = 10;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 168, 0, Math.PI * 2);
-      ctx.stroke();
+      // Concentric mosaic border rings + carved bevel grooves
+      for (const [r, col, lw] of [
+        [232, "#8C7458", 3.5], [224, "rgba(255,255,255,0.45)", 2],
+        [176, "#C4A882", 14], [183, "rgba(96,78,56,0.4)", 2], [169, "rgba(255,255,255,0.38)", 2],
+        [132, "rgba(138,118,92,0.35)", 2.5],
+      ] as const) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Subtle mosaic tile ticks along the decorative ring
+      ctx.strokeStyle = "rgba(112,92,66,0.35)";
+      ctx.lineWidth = 2;
+      for (let t = 0; t < 48; t += 1) {
+        const a = (Math.PI * 2 * t) / 48;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * 169, cy + Math.sin(a) * 169);
+        ctx.lineTo(cx + Math.cos(a) * 183, cy + Math.sin(a) * 183);
+        ctx.stroke();
+      }
 
-      ctx.strokeStyle = "#8C7458";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 232, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Cardinal compass diamond inlays
-      ctx.fillStyle = "#C29B6B";
-      for (let i = 0; i < 4; i += 1) {
+      // 8 inlaid brass & sandstone compass rose diamonds (4 cardinal + 4 intercardinal)
+      for (let i = 0; i < 8; i += 1) {
+        const isMain = i % 2 === 0;
         ctx.save();
         ctx.translate(cx, cy);
-        ctx.rotate((Math.PI / 2) * i);
+        ctx.rotate((Math.PI / 4) * i);
+        ctx.fillStyle = isMain ? "#B88A4B" : "#C9A978";
         ctx.beginPath();
-        ctx.moveTo(0, -228);
-        ctx.lineTo(13, -196);
-        ctx.lineTo(0, -172);
-        ctx.lineTo(-13, -196);
+        ctx.moveTo(0, isMain ? -230 : -214);
+        ctx.lineTo(isMain ? 14 : 9, -196);
+        ctx.lineTo(0, isMain ? -170 : -180);
+        ctx.lineTo(isMain ? -14 : -9, -196);
         ctx.closePath();
         ctx.fill();
+        ctx.strokeStyle = "rgba(255,248,225,0.55)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
         ctx.restore();
       }
+
+      // Travertine mineral speckle masked cleanly inside medallion circle
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 248, 0, Math.PI * 2);
+      ctx.clip();
+      for (let i = 0; i < 1100; i += 1) {
+        ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.16)" : "rgba(104,84,60,0.13)";
+        ctx.fillRect(hash2d(i, 1, 99) * size, hash2d(i, 2, 99) * size, 2.2, 2.2);
+      }
+      ctx.restore();
     },
     { anisotropy },
   );

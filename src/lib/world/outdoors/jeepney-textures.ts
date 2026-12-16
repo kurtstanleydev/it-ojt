@@ -134,18 +134,24 @@ export function createJeepneyGrilleTexture(
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 256, 112);
 
-      // Recessed matte black intake cavity
+      // Recessed matte black intake cavity + fine honeycomb mesh grid
       ctx.fillStyle = "#0F172A";
       ctx.fillRect(14, 14, 228, 84);
+      ctx.strokeStyle = "rgba(148,163,184,0.22)";
+      ctx.lineWidth = 1.5;
+      for (let my = 22; my < 96; my += 10) {
+        ctx.beginPath(); ctx.moveTo(16, my); ctx.lineTo(240, my); ctx.stroke();
+      }
 
-      // 7 iconic vertical Sarao stainless radiator slots
-      ctx.fillStyle = "#E2E8F0";
+      // 7 iconic vertical Sarao stainless radiator slots w/ crisp chrome specular edges
       for (let i = 0; i < 6; i += 1) {
         const sx = 34 + i * 36;
-        ctx.fillRect(sx, 12, 8, 88);
+        ctx.fillStyle = "#CBD5E1";
+        ctx.fillRect(sx, 12, 9, 88);
         ctx.fillStyle = "#FFFFFF";
-        ctx.fillRect(sx + 1, 14, 2, 84);
-        ctx.fillStyle = "#E2E8F0";
+        ctx.fillRect(sx + 1, 14, 2.5, 84);
+        ctx.fillStyle = "rgba(15,23,42,0.35)";
+        ctx.fillRect(sx + 7.5, 14, 1.5, 84);
       }
 
       // Horizontal chrome center trim + mini PH diamond badge
@@ -287,13 +293,44 @@ export function createJeepneySideArtTexture(
       ctx.font = "800 13px ui-monospace, SFMono-Regular, monospace";
       ctx.fillText(spec.routeSubtitle, 256, 41, 456);
 
-      // Stainless trim rivets along lower rocker sill
-      ctx.fillStyle = "#E2E8F0";
-      ctx.fillRect(0, 134, 512, 10);
-      ctx.fillStyle = "#475569";
+      // Stylized 8-ray Filipino sunburst medallion emblem on forward flank
+      ctx.save();
+      ctx.translate(68, 92);
+      ctx.fillStyle = spec.stripeHex;
+      for (let r = 0; r < 8; r += 1) {
+        ctx.rotate(Math.PI / 4);
+        ctx.beginPath();
+        ctx.moveTo(0, -18);
+        ctx.lineTo(4, -7);
+        ctx.lineTo(-4, -7);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = "#FEF08A";
+      ctx.beginPath();
+      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#FFFFFF";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+
+      // Stainless diamond-plate rocker sill & bolted chrome trim rivets
+      const sillGrad = ctx.createLinearGradient(0, 130, 0, 144);
+      sillGrad.addColorStop(0, "#F8FAFC");
+      sillGrad.addColorStop(0.5, "#CBD5E1");
+      sillGrad.addColorStop(1, "#64748B");
+      ctx.fillStyle = sillGrad;
+      ctx.fillRect(0, 130, 512, 14);
+      ctx.fillStyle = "rgba(71,85,105,0.45)";
+      for (let rx = 10; rx < 504; rx += 16) {
+        ctx.fillRect(rx, 133, 4, 2);
+        ctx.fillRect(rx + 6, 139, 4, 2);
+      }
+      ctx.fillStyle = "#334155";
       for (let rx = 18; rx < 500; rx += 32) {
         ctx.beginPath();
-        ctx.arc(rx, 139, 2, 0, Math.PI * 2);
+        ctx.arc(rx, 137, 2.2, 0, Math.PI * 2);
         ctx.fill();
       }
     },

@@ -1,8 +1,9 @@
 import type * as THREE from "three";
 import type { RoadSignKind } from "@/lib/world/layout";
+import { hash2d } from "@/lib/world/textures/texture-helpers";
 import { makeCanvasTexture } from "@/lib/world/three-textures";
 
-/** Realistic weathered Philippine asphalt texture with mineral aggregate, tire tracks & subtle tar seams. */
+/** Realistic weathered Philippine asphalt texture with true basalt aggregate, tire tracks & bitumen cracks. */
 export function createAsphaltRoadTexture(
   three: typeof THREE,
   anisotropy: number,
@@ -12,43 +13,52 @@ export function createAsphaltRoadTexture(
     512,
     512,
     (ctx) => {
-      ctx.fillStyle = "#31363F";
+      ctx.fillStyle = "#2E333C";
       ctx.fillRect(0, 0, 512, 512);
-      // Fine multi-tone crushed basalt aggregate grain
-      for (let i = 0; i < 4200; i += 1) {
-        const x = (i * 131 + 29) % 512;
-        const y = (i * 257 + 71) % 512;
-        ctx.fillStyle =
-          i % 4 === 0
-            ? "#444B57"
-            : i % 4 === 1
-              ? "#252930"
-              : i % 4 === 2
-                ? "#525B68"
-                : "#3A404B";
-        ctx.fillRect(x, y, i % 5 === 0 ? 3 : 2, 2);
+      // Subtle weathered tonal asphalt patches (kills uniform flat slate look)
+      for (let p = 0; p < 18; p += 1) {
+        const px = hash2d(p, 1, 81) * 512;
+        const py = hash2d(p, 2, 81) * 512;
+        const pr = 34 + hash2d(p, 3, 81) * 52;
+        const g = ctx.createRadialGradient(px, py, 2, px, py, pr);
+        g.addColorStop(0, p % 2 === 0 ? "rgba(18,22,28,0.18)" : "rgba(86,96,112,0.12)");
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(px, py, pr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Fine true-hashed multi-tone crushed basalt aggregate grain (zero diagonal moiré!)
+      const stones = ["#454D5B", "#22262E", "#566070", "#383F4B", "#292E37"];
+      for (let i = 0; i < 6200; i += 1) {
+        const x = hash2d(i, 4, 83) * 512;
+        const y = hash2d(i, 5, 83) * 512;
+        ctx.fillStyle = stones[i % stones.length]!;
+        ctx.fillRect(x, y, i % 6 === 0 ? 2.5 : 1.6, i % 5 === 0 ? 2.2 : 1.6);
       }
       // Realistic polished dual tire wear tracks along lanes
-      const g1 = ctx.createLinearGradient(0, 56, 0, 168);
-      g1.addColorStop(0, "rgba(255,255,255,0)");
-      g1.addColorStop(0.5, "rgba(255,255,255,0.045)");
-      g1.addColorStop(1, "rgba(255,255,255,0)");
-      ctx.fillStyle = g1;
-      ctx.fillRect(0, 56, 512, 112);
-
-      const g2 = ctx.createLinearGradient(0, 326, 0, 438);
-      g2.addColorStop(0, "rgba(255,255,255,0)");
-      g2.addColorStop(0.5, "rgba(255,255,255,0.045)");
-      g2.addColorStop(1, "rgba(255,255,255,0)");
-      ctx.fillStyle = g2;
-      ctx.fillRect(0, 326, 512, 112);
-
-      // Subtle bitumen expansion joint seam
-      ctx.strokeStyle = "rgba(15,18,24,0.34)";
-      ctx.lineWidth = 2;
+      for (const ty of [56, 326] as const) {
+        const g = ctx.createLinearGradient(0, ty, 0, ty + 112);
+        g.addColorStop(0, "rgba(255,255,255,0)");
+        g.addColorStop(0.32, "rgba(14,17,22,0.14)");
+        g.addColorStop(0.5, "rgba(255,255,255,0.055)");
+        g.addColorStop(0.68, "rgba(14,17,22,0.14)");
+        g.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, ty, 512, 112);
+      }
+      // Authentic sealed bitumen tar cracks & expansion seam
+      ctx.strokeStyle = "rgba(12,15,20,0.44)";
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.moveTo(0, 256);
-      ctx.lineTo(512, 256);
+      ctx.moveTo(0, 256); ctx.lineTo(512, 256);
+      ctx.moveTo(84, 0); ctx.lineTo(106, 94); ctx.lineTo(96, 184); ctx.lineTo(132, 256);
+      ctx.moveTo(376, 256); ctx.lineTo(352, 372); ctx.lineTo(384, 512);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(255,255,255,0.045)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, 258); ctx.lineTo(512, 258);
       ctx.stroke();
     },
     { repeatX: 1, repeatY: 1, anisotropy },

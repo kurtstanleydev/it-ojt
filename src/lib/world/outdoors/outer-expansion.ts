@@ -7,10 +7,11 @@ import {
 } from "@/lib/world/layout";
 import { softBox } from "@/lib/world/model-geometry";
 import { createMiniSignTexture, type DistrictMaterials } from "@/lib/world/outdoors/district-shared";
+import { buildPetroStationChunk } from "@/lib/world/outdoors/outer-landmarks";
 import type { SkyPalette } from "@/lib/world/sky";
 import { createAsphaltRoadTexture } from "@/lib/world/textures/road-sign-textures";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
-import { createSoftRadialTexture } from "@/lib/world/three-textures";
+import { createAsphaltBumpTexture, createSoftRadialTexture } from "@/lib/world/three-textures";
 import { enableInstancedFrustumCulling, makeBatchableSignBox } from "@/lib/world/three-utils";
 import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
@@ -96,7 +97,9 @@ export function buildOuterExpansionDistrict(
 
   const outerRoadMat = new three.MeshStandardMaterial({
     map: sharedAsphaltTex ?? createAsphaltRoadTexture(three, anisotropy),
-    roughness: 0.87, metalness: 0.04,
+    bumpMap: createAsphaltBumpTexture(three, anisotropy),
+    bumpScale: 0.022,
+    roughness: 0.86, metalness: 0.04,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
   if (shaderUniforms) {
@@ -227,102 +230,14 @@ export function buildOuterExpansionDistrict(
   parent.add(poleInst, armInst, headInst, outerGlowInst);
 
   // 5. CHUNK A: PETRO-OJT 24/7 Gas & Pit Stop Station (North Expressway)
-  const petroGroup = new three.Group();
-  const px3 = to3dX(PETRO_STATION_POS.x);
-  const pz3 = to3dZ(PETRO_STATION_POS.y);
-  const petroRed = new three.MeshStandardMaterial({ color: "#DC2626", roughness: 0.4, metalness: 0.25 });
-  const petroBlue = new three.MeshStandardMaterial({ color: "#1D4ED8", roughness: 0.4, metalness: 0.25 });
-  const hoseMat = new three.MeshLambertMaterial({ color: "#18181B" });
-  const screenGlowMat = new three.MeshLambertMaterial({ color: "#38BDF8" });
-  const canopyGlowMat = new three.MeshStandardMaterial({
-    color: "#FFFFFF", emissive: "#F8FAFC", emissiveIntensity: 0.55, roughness: 0.2,
-  });
-
-  // Main fuel canopy + red/blue corporate fascia + underside structural steel ribs
-  const canopy = new three.Mesh(new three.BoxGeometry(10.2, 0.42, 4.6), mats.whiteMat);
-  canopy.position.set(px3, 3.35, pz3 - 1.1);
-  canopy.castShadow = true;
-  const fasciaRed = new three.Mesh(new three.BoxGeometry(10.32, 0.18, 4.72), petroRed);
-  fasciaRed.position.set(px3, 3.55, pz3 - 1.1);
-  const fasciaBlue = new three.Mesh(new three.BoxGeometry(10.32, 0.14, 4.72), petroBlue);
-  fasciaBlue.position.set(px3, 3.35, pz3 - 1.1);
-  const canopyUnder = new three.Mesh(new three.BoxGeometry(9.6, 0.05, 4.0), canopyGlowMat);
-  canopyUnder.position.set(px3, 3.12, pz3 - 1.1);
-  petroGroup.add(canopy, fasciaRed, fasciaBlue, canopyUnder);
-  for (let rx = -4.2; rx <= 4.25; rx += 1.4) {
-    const rib = new three.Mesh(new three.BoxGeometry(0.1, 0.08, 4.2), mats.steelMat);
-    rib.position.set(px3 + rx, 3.09, pz3 - 1.1);
-    petroGroup.add(rib);
-  }
-  for (const [cxOff, czOff] of [[-172, -98], [172, -98], [-172, 10], [172, 10]] as const) {
-    const col = new three.Mesh(new three.CylinderGeometry(0.18, 0.22, 3.25, 8), mats.whiteMat);
-    col.position.set(to3dX(PETRO_STATION_POS.x + cxOff), 1.62, to3dZ(PETRO_STATION_POS.y + czOff));
-    col.castShadow = true;
-    petroGroup.add(col);
-  }
-  // Sculpted fuel pump dispensers (nozzle holsters, curved hose loops, digital price screens & bollards)
-  for (const ixOff of [-105, 105]) {
-    const ix = to3dX(PETRO_STATION_POS.x + ixOff);
-    const iz = to3dZ(PETRO_STATION_POS.y - 45);
-    const island = new three.Mesh(softBox(three, 1.88, 0.18, 0.68, 0.04), mats.concreteMat);
-    island.position.set(ix, 0.09, iz);
-    const pump = new three.Mesh(softBox(three, 0.68, 1.4, 0.44, 0.03), petroRed);
-    pump.position.set(ix, 0.88, iz);
-    pump.castShadow = true;
-    const pumpCap = new three.Mesh(softBox(three, 0.74, 0.14, 0.48, 0.02), petroBlue);
-    pumpCap.position.set(ix, 1.62, iz);
-    const pumpBezel = new three.Mesh(new three.BoxGeometry(0.5, 0.34, 0.46), hoseMat);
-    pumpBezel.position.set(ix, 1.24, iz);
-    const pumpLcd = new three.Mesh(new three.BoxGeometry(0.42, 0.22, 0.472), screenGlowMat);
-    pumpLcd.position.set(ix, 1.26, iz);
-    petroGroup.add(island, pump, pumpCap, pumpBezel, pumpLcd);
-    for (const side of [-1, 1] as const) {
-      const holster = new three.Mesh(new three.BoxGeometry(0.08, 0.28, 0.16), hoseMat);
-      holster.position.set(ix + side * 0.36, 1.05, iz);
-      const nozzle = new three.Mesh(new three.CylinderGeometry(0.02, 0.024, 0.16, 6), mats.steelMat);
-      nozzle.position.set(ix + side * 0.39, 1.08, iz);
-      nozzle.rotation.z = side * -0.4;
-      const hoseLoop = new three.Mesh(new three.TorusGeometry(0.24, 0.022, 5, 10, Math.PI), hoseMat);
-      hoseLoop.position.set(ix + side * 0.38, 0.94, iz);
-      hoseLoop.rotation.z = Math.PI;
-      const bollard = new three.Mesh(new three.CylinderGeometry(0.055, 0.06, 0.62, 7), mats.jeepGoldMat);
-      bollard.position.set(ix + side * 0.82, 0.38, iz);
-      petroGroup.add(holster, nozzle, hoseLoop, bollard);
-    }
-  }
-  // Convenience store kiosk behind pumps + batchable sign boxes + tall LED price totem legs
-  const storeBody = new three.Mesh(new three.BoxGeometry(5.4, 2.35, 2.15), mats.whiteMat);
-  storeBody.position.set(px3, 1.18, to3dZ(PETRO_STATION_POS.y + 115));
-  storeBody.castShadow = true;
-  const storeTrim = new three.Mesh(new three.BoxGeometry(5.52, 0.28, 2.24), petroBlue);
-  storeTrim.position.set(px3, 2.25, to3dZ(PETRO_STATION_POS.y + 115));
-  const petroSign = makeBatchableSignBox(
-    three, 4.6, 0.72, 0.1,
-    createMiniSignTexture(three, "PETRO-OJT 24/7", "RIDE IN TO REFUEL · 100 OCTANE", "#1E3A8A", "#FACC15", anisotropy),
-    mats.darkIronMat, 0.45,
-  );
-  petroSign.position.set(px3, 3.92, pz3 - 3.4);
-  petroSign.rotation.y = Math.PI;
-  const totemX = to3dX(PETRO_STATION_POS.x - 245);
-  const totemZ = to3dZ(PETRO_STATION_POS.y - 125);
-  const priceTotem = makeBatchableSignBox(
-    three, 0.96, 2.7, 0.34,
-    createMiniSignTexture(three, "PETRO 24/7", "XCS 68.50 · BLAZE 72.90", "#991B1B", "#FEF08A", anisotropy),
-    mats.darkIronMat, 0.4,
-  );
-  priceTotem.position.set(totemX, 1.95, totemZ);
-  const totemCap = new three.Mesh(softBox(three, 1.04, 0.2, 0.4, 0.025), petroBlue);
-  totemCap.position.set(totemX, 3.38, totemZ);
-  for (const lx of [-0.3, 0.3]) {
-    const leg = new three.Mesh(new three.CylinderGeometry(0.06, 0.075, 0.7, 7), mats.steelMat);
-    leg.position.set(totemX + lx, 0.35, totemZ);
-    petroGroup.add(leg);
-  }
-  petroGroup.add(storeBody, storeTrim, petroSign, priceTotem, totemCap);
+  const petro = buildPetroStationChunk(three, mats, anisotropy);
+  const petroGroup = petro.group;
+  const canopyGlowMat = petro.canopyGlowMat;
   parent.add(petroGroup);
-  chunks.push({ group: petroGroup, cx: px3, cz: pz3, radiusSq: 155 * 155, minQuality: "eco" });
+  chunks.push({ group: petroGroup, cx: petro.cx, cz: petro.cz, radiusSq: 155 * 155, minQuality: "eco" });
 
   // 6. CHUNK B: East Biker Tambayan & Moto Cafe Strip (Timber Trusses, Espresso Bar, Bar Stools & Corrugated Eaves!)
+  const hoseMat = new three.MeshLambertMaterial({ color: "#18181B" });
   const tambayanGroup = new three.Group();
   const tx3 = to3dX(BIKER_TAMBAYAN_POS.x);
   const tz3 = to3dZ(BIKER_TAMBAYAN_POS.y);

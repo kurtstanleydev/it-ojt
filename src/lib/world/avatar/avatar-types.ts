@@ -62,6 +62,7 @@ export interface AvatarSharedKit {
   zoneAuraWallGeo: THREE.CylinderGeometry;
   shadowGeo: THREE.PlaneGeometry;
   shadowTex: THREE.CanvasTexture;
+  clothTex: THREE.CanvasTexture;
   pantsMat: THREE.MeshStandardMaterial;
   pantsCuffMat: THREE.MeshStandardMaterial;
   shoeMat: THREE.MeshStandardMaterial;

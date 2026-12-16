@@ -7,7 +7,11 @@ import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import { STUDIO_OX, STUDIO_OY } from "@/lib/world/layout";
 import { turnedProfile } from "@/lib/world/model-geometry";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
-import { createBarkTexture, createSoftRadialTexture } from "@/lib/world/three-textures";
+import {
+  createBarkTexture,
+  createCanopyLeafTexture,
+  createSoftRadialTexture,
+} from "@/lib/world/three-textures";
 import { enableInstancedFrustumCulling } from "@/lib/world/three-utils";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 
@@ -131,7 +135,8 @@ export function buildInstancedFoliage(
     shades.push(0.25 + light * 0.86, 0.4 + light * 0.68, 0.68 + light * 0.24);
   }
   canopy.setAttribute("color", new three.Float32BufferAttribute(shades, 3));
-  const canopyMat = new three.MeshLambertMaterial({ vertexColors: true });
+  const canopyLeafTex = createCanopyLeafTexture(three, anisotropy);
+  const canopyMat = new three.MeshLambertMaterial({ map: canopyLeafTex, vertexColors: true });
   if (shaderUniforms) {
     attachFoliageWindShader(canopyMat, shaderUniforms, {
       amp: 0.075,
@@ -431,7 +436,7 @@ export function buildInstancedFoliage(
     [-108.8, 82.8, 1.24], [-68.5, 83.4, 1.1], [68.5, 83.4, 1.1], [108.8, 82.8, 1.26],
     [-109.2, 8.0, 1.18], [109.2, 8.0, 1.18], [-109.0, -28.0, 1.12], [109.0, -28.0, 1.12],
   ];
-  const coastBushMat = new three.MeshLambertMaterial({ color: "#4DA85A" });
+  const coastBushMat = new three.MeshLambertMaterial({ color: "#4DA85A", map: canopyLeafTex });
   if (shaderUniforms) {
     attachFoliageWindShader(coastBushMat, shaderUniforms, {
       amp: 0.055, freq: 1.45, baseOffset: -0.45, span: 1.15, backlight: 0.1, keySuffix: "bush",

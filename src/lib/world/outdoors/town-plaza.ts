@@ -17,7 +17,12 @@ import {
 import { islandRidge } from "@/lib/world/outdoors/island-geometry";
 import { createAsphaltRoadTexture } from "@/lib/world/textures/road-sign-textures";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
-import { createCobblestoneTexture, makeCanvasTexture } from "@/lib/world/three-textures";
+import {
+  createAsphaltBumpTexture,
+  createCobbleBumpTexture,
+  createCobblestoneTexture,
+  makeCanvasTexture,
+} from "@/lib/world/three-textures";
 import { enableInstancedFrustumCulling, makeBatchableSignBox } from "@/lib/world/three-utils";
 
 export interface TownPlazaHandles {
@@ -102,9 +107,12 @@ export function buildTownPlaza(
     { x1: BIKER_TAMBAYAN_POS.x + 310, z1: BIKER_TAMBAYAN_POS.y - 70, x2: EXPRESS_LANES.eastLeft, z2: BIKER_TAMBAYAN_POS.y + 70 },
   ];
   const asphaltTex = createAsphaltRoadTexture(three, anisotropy);
+  const asphaltBumpTex = createAsphaltBumpTexture(three, anisotropy);
   const asphaltMat = new three.MeshStandardMaterial({
     map: asphaltTex,
-    roughness: 0.88,
+    bumpMap: asphaltBumpTex,
+    bumpScale: 0.022,
+    roughness: 0.86,
     metalness: 0.04,
     polygonOffset: true,
     polygonOffsetFactor: -1,
@@ -174,9 +182,12 @@ export function buildTownPlaza(
     { x1: 1730, z1: ROAD_LANES.southRingBottom, x2: 3660, z2: 2694 },
   ];
   const cobbleTex = createCobblestoneTexture(three, anisotropy);
+  const cobbleBumpTex = createCobbleBumpTexture(three, anisotropy);
   const cobbleMat = new three.MeshStandardMaterial({
     map: cobbleTex,
-    roughness: 0.84,
+    bumpMap: cobbleBumpTex,
+    bumpScale: 0.026,
+    roughness: 0.82,
     metalness: 0.04,
     polygonOffset: true,
     polygonOffsetFactor: -1,

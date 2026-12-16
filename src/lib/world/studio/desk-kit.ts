@@ -7,7 +7,11 @@ import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { softBox } from "@/lib/world/model-geometry";
 import { DESK_WOOD_OPTIONS } from "@/lib/world/studio/desk-catalog";
 import { createDeskWallpaperTexture } from "@/lib/world/studio/desk-custom-props";
-import { createCodeScreenTexture } from "@/lib/world/three-textures";
+import {
+  createCodeScreenTexture,
+  createDeskWoodGrainTexture,
+  createKeyboardTexture,
+} from "@/lib/world/three-textures";
 import { createHitProxyKit, type HitProxyKit } from "@/lib/world/three-utils";
 import type { WorldShiftStatus } from "@/lib/world/types";
 
@@ -108,9 +112,14 @@ export interface DeskSharedKit {
 }
 
 export function createDeskSharedKit(three: typeof THREE): DeskSharedKit {
+  const deskWoodGrainTex = createDeskWoodGrainTexture(three, 4);
+  const keyboardTex = createKeyboardTexture(three, 4);
   const oakMat = new three.MeshStandardMaterial({
     color: "#DBA976",
-    roughness: 0.62,
+    map: deskWoodGrainTex,
+    bumpMap: deskWoodGrainTex,
+    bumpScale: 0.01,
+    roughness: 0.58,
     metalness: 0.04,
   });
   const oakTrimMat = new three.MeshStandardMaterial({
@@ -128,8 +137,11 @@ export function createDeskSharedKit(three: typeof THREE): DeskSharedKit {
         : {
             top: new three.MeshStandardMaterial({
               color: wood.topHex,
-              roughness: wood.id === "slate" ? 0.52 : 0.62,
-              metalness: wood.id === "slate" ? 0.14 : 0.04,
+              map: deskWoodGrainTex,
+              bumpMap: deskWoodGrainTex,
+              bumpScale: wood.id === "slate" ? 0.005 : 0.01,
+              roughness: wood.id === "slate" ? 0.48 : 0.58,
+              metalness: wood.id === "slate" ? 0.16 : 0.04,
             }),
             trim: new three.MeshStandardMaterial({
               color: wood.trimHex,
@@ -258,7 +270,7 @@ export function createDeskSharedKit(three: typeof THREE): DeskSharedKit {
     plantMat: new three.MeshLambertMaterial({ color: "#4ADE80" }),
     plantDarkMat: new three.MeshLambertMaterial({ color: "#22C55E" }),
     rgbMat: new three.MeshBasicMaterial({ color: "#38BDF8" }),
-    keycapMat: new three.MeshLambertMaterial({ color: "#E2E8F0" }),
+    keycapMat: new three.MeshLambertMaterial({ map: keyboardTex }),
     padMat: new three.MeshLambertMaterial({ color: "#273345" }),
     mouseMat: new three.MeshLambertMaterial({ color: "#F8FAFC" }),
     goldMat: new three.MeshStandardMaterial({

@@ -16,7 +16,7 @@
 | Layout, hitboxes, pathfinding, realtime helpers | `src/lib/world/world.test.ts` |
 | Visual WebGL2 + DOM HUD | `npm run verify:visual -- --presets=badm,kart,island` |
 
-## `src/lib/world` (245 files)
+## `src/lib/world` (249 files)
 
 ### (root)
 - `avatar-accessories.ts` (365L) — buildAvatarAccessory
@@ -46,10 +46,10 @@
 - `three-graphics.ts` (279L) — getRimLightParams, createProceduralEnvCache, createWaterBumpTexture
 - `three-interior-textures.ts` (19L)
 - `three-outdoors.ts` (321L) — buildThreeIslandOutdoors, buildThreeIslandOutdoorsAsync
-- `three-room.ts` (156L) — buildThreeOfficeRoom
+- `three-room.ts` (160L) — buildThreeOfficeRoom
 - `three-shop-interiors.ts` (133L) — getInteriorStationDistance, preloadShopInterior, loadShopInterior
 - `three-showcase-props.ts` (399L) — buildShowcaseProp
-- `three-textures.ts` (36L)
+- `three-textures.ts` (50L)
 - `three-town-shops.ts` (127L) — buildThreeTownShops
 - `three-utils.ts` (200L) — createHitProxyKit, makeHitProxy, makeFaceBox
 - `three-vfx.ts` (399L) — createWorldVfxSystem
@@ -75,14 +75,14 @@
 - `avatar/avatar-face-meshes.ts` (360L) — buildAvatarFaceDetails
 - `avatar/avatar-hair-meshes.ts` (253L) — buildAvatarHairGroup
 - `avatar/avatar-head-sculpt.ts` (104L) — createSculptedHeadGeometry, createAllSculptedHeadGeos
-- `avatar/avatar-kit.ts` (145L) — createAvatarSharedKit
+- `avatar/avatar-kit.ts` (147L) — createAvatarSharedKit
 - `avatar/avatar-pickleball-glam.ts` (176L) — PICKLEBALL_GLAM_CALLOUTS, isMaleAvatarStyle, buildPickleballGlamOverlay
 - `avatar/avatar-pose-basketball.ts` (199L) — applyBasketballPose
 - `avatar/avatar-pose-racquet.ts` (395L) — evaluateRacquetSwingCurve, applyRacquetAvatarPose
 - `avatar/avatar-pose-special.ts` ([!476L]) — setAvatarFaceExpression, applyWorkoutPose, applyStoreActionPose
-- `avatar/avatar-rig-builder.ts` ([!484L]) — buildAvatarRigParts
+- `avatar/avatar-rig-builder.ts` ([!485L]) — buildAvatarRigParts
 - `avatar/avatar-style-catalog.ts` (463L) — resolveAvatarStyle, avatarStyleMeshKey, AVATAR_SKIN_SWATCHES
-- `avatar/avatar-types.ts` (235L) — t:AvatarSharedKit, t:RacquetAvatarPose
+- `avatar/avatar-types.ts` (236L) — t:AvatarSharedKit, t:RacquetAvatarPose
 - `avatar/avatar-wheelchair.ts` (111L) — buildWheelchairRig
 
 ### basketball
@@ -120,12 +120,12 @@
 
 ### exteriors
 - `exteriors/exterior-sign-textures.ts` (229L) — createSevenLogoBoxTexture, createJabiliPylonTexture, createDriveThruBannerTexture
-- `exteriors/exterior-surface-textures.ts` (368L) — createCorrugatedMetalTexture, createStoneCladdingTexture, createPlazaMedallionTexture
+- `exteriors/exterior-surface-textures.ts` (417L) — createCorrugatedMetalTexture, createStoneCladdingTexture, createPlazaMedallionTexture
 - `exteriors/exterior-textures.ts` (14L)
 - `exteriors/jabili-exterior.ts` ([!485L]) — buildJabiliExterior
 - `exteriors/moby-gym-exterior.ts` (294L) — buildMobyGymExterior
 - `exteriors/seven-evelyn-exterior.ts` (274L) — buildSevenEvelynExterior
-- `exteriors/shop-exterior-kit.ts` (369L) — createShopExteriorKit, createStorefrontGlowMaterial, addBush
+- `exteriors/shop-exterior-kit.ts` (401L) — createShopExteriorKit, createStorefrontGlowMaterial, addBush
 - `exteriors/starsbak-exterior.ts` (295L) — buildStarsbakExterior
 
 ### games
@@ -179,6 +179,7 @@
 - `npc/town-npcs.ts` ([!473L]) — buildTownNpcs
 
 ### outdoors
+- `outdoors/campus-parked-sedan.ts` (212L) — buildCampusParkedSedan, addCampusSculptedHedges
 - `outdoors/coastal-landmarks.ts` (75L) — buildCoastalLandmarks
 - `outdoors/coastal-ocean-wildlife.ts` (354L) — buildCoastalOceanWildlife
 - `outdoors/coastal-park-features.ts` ([!475L]) — buildCoastalParkFeatures
@@ -187,29 +188,30 @@
 - `outdoors/district-basketball-fx.ts` (464L) — createCourtTexture, createBasketballTexture, buildBasketballCourtFx
 - `outdoors/district-basketball-team.ts` (416L) — buildBasketballTeamPool
 - `outdoors/district-basketball.ts` ([!466L]) — buildBasketballDistrict
-- `outdoors/district-campus-waterfront.ts` ([!472L]) — buildCampusAndWaterfrontDistrict
-- `outdoors/district-jeepney.ts` (262L) — buildJeepneyDistrict
+- `outdoors/district-campus-waterfront.ts` (418L) — buildCampusAndWaterfrontDistrict
+- `outdoors/district-jeepney.ts` (312L) — buildJeepneyDistrict
 - `outdoors/district-shared.ts` (73L) — createDistrictMaterials, createMiniSignTexture
 - `outdoors/filipino-acnh-anchors.ts` (125L) — PH_STREET_SIGN_SPECS, PISO_WIFI_POS, SARI_SARI_POS
-- `outdoors/filipino-acnh-flora.ts` (210L) — buildFilipinoAcnhFlora
+- `outdoors/filipino-acnh-flora.ts` (230L) — buildFilipinoAcnhFlora
 - `outdoors/filipino-acnh-village.ts` (122L) — buildFilipinoAcnhVillage
-- `outdoors/foliage-instanced.ts` ([!473L]) — buildInstancedFoliage
+- `outdoors/foliage-instanced.ts` ([!478L]) — buildInstancedFoliage
 - `outdoors/island-geometry.ts` (99L) — palmLeaf, palmTrunk, lagoonGeometry
 - `outdoors/jeepney-builder.ts` (363L) — buildPhilippineJeepneyRig
 - `outdoors/jeepney-parts.ts` (413L) — extrudeSideProfileZ, buildJeepneyFrontAndRoof, buildJeepneyWheels
-- `outdoors/jeepney-textures.ts` (302L) — JEEPNEY_LIVERIES, getJeepneyLiverySpec, createVehicleSharedTextureCache
-- `outdoors/karting-gp-arena-structures.ts` (416L) — addGpPitComplexAndLandmarks, addGpStartGantryStructure, addGpStaticObstacles
-- `outdoors/karting-gp-arena.ts` (365L) — buildFullScaleKartGpArena
+- `outdoors/jeepney-textures.ts` (339L) — JEEPNEY_LIVERIES, getJeepneyLiverySpec, createVehicleSharedTextureCache
+- `outdoors/karting-gp-arena-structures.ts` (457L) — addGpPitComplexAndLandmarks, addGpStartGantryStructure, addGpStaticObstacles
+- `outdoors/karting-gp-arena.ts` (376L) — buildFullScaleKartGpArena
 - `outdoors/karting-gp-dizzy-fx.ts` (309L) — createFivePointStarGeometry, createDizzySpiralGeometry, createGpDizzyHeadFx
 - `outdoors/karting-gp-fx.ts` (375L) — evalItemBoxRespawnScale, createExtrudedQuestionMarkGeometry, createGpItemBoxVisuals
 - `outdoors/karting-gp-props.ts` (410L) — createGpTrackPropsController
-- `outdoors/karting-gp-textures.ts` (312L) — makeGpGroundTex, makeGpAsphaltTex, makeGpCheckeredTex
-- `outdoors/karting-models.ts` (341L) — makeBoostPadTexture, buildSculptedGoKartMesh, addKartCircuitGrandstandAndPitProps
+- `outdoors/karting-gp-textures.ts` (339L) — makeGpGroundTex, makeGpAsphaltTex, makeGpCheckeredTex
+- `outdoors/karting-models.ts` (346L) — makeBoostPadTexture, buildSculptedGoKartMesh, addKartCircuitGrandstandAndPitProps
 - `outdoors/karting-track.ts` (455L) — KARTING_TRACK_POS, KARTING_PIT_POS, KARTING_TRACK_HALF_WIDTH
 - `outdoors/motorcycle-parts.ts` (434L) — createCurvedWindscreenGeometry, buildSculptedMotoWheel, buildFrontSteeringAssembly
 - `outdoors/motorcycle-profiles.ts` (447L) — createSculptedProfileGeometry, buildModelSculptedBody
 - `outdoors/motorcycle-specs.ts` (377L) — MOTORCYCLE_MODEL_SPECS, createShowcaseMotorcycleSpec, generateRandomMotorcycleFleet
-- `outdoors/outer-expansion.ts` ([!478L]) — buildOuterExpansionDistrict
+- `outdoors/outer-expansion.ts` (393L) — buildOuterExpansionDistrict
+- `outdoors/outer-landmarks.ts` (204L) — buildPetroStationChunk
 - `outdoors/pandesal-vendor.ts` (408L) — buildPandesalVendor
 - `outdoors/ph-street-carts-extra.ts` (376L) — buildExtraPhStreetCartsAndSheds
 - `outdoors/ph-street-carts.ts` (337L) — buildPhStreetCartsAndSheds
@@ -233,9 +235,9 @@
 - `outdoors/street-tricycles.ts` ([!469L]) — buildTricycleMesh
 - `outdoors/terrain-atmosphere.ts` (341L) — buildTerrainAtmosphere
 - `outdoors/terrain-campfire.ts` (343L) — buildCampfireHangout
-- `outdoors/terrain-hangouts.ts` (348L) — buildTerrainHangouts
+- `outdoors/terrain-hangouts.ts` (358L) — buildTerrainHangouts
 - `outdoors/town-districts.ts` (285L) — buildTownDistricts, buildTownDistrictsAsync
-- `outdoors/town-plaza.ts` (454L) — buildTownPlaza
+- `outdoors/town-plaza.ts` ([!465L]) — buildTownPlaza
 - `outdoors/traffic-conflicts.ts` (248L) — KAMOTE_RED_LIGHT_TAUNTS, ENFORCER_BUST_SCRIPTS, JEEP_CLASH_SCRIPTS
 - `outdoors/traffic-fleet.ts` (419L) — buildRoamingMotoFleet, syncRoamingMotoPose, syncRoamingMotoVisibility
 - `outdoors/vehicle-traffic.ts` ([!485L]) — buildTownTraffic
@@ -255,29 +257,31 @@
 - `studio/desk-batches.ts` (73L) — batchDeskFurniture, deskContactShadows
 - `studio/desk-catalog.ts` (218L) — DESK_WOOD_OPTIONS, DESK_WOOD_BY_ID, DESK_WALLPAPER_OPTIONS
 - `studio/desk-custom-props.ts` (285L) — createDeskWallpaperTexture, buildDeskCompanionProp, buildDeskLampProp
-- `studio/desk-kit.ts` (379L) — createDeskSharedKit, getDeskScreenMaterial, getDeskStatusMaterial
+- `studio/desk-kit.ts` (391L) — createDeskSharedKit, getDeskScreenMaterial, getDeskStatusMaterial
 - `studio/desk-showcase-camera.ts` (86L) — createDeskShowcaseCameraOut, computeDeskShowcaseCameraInto
 - `studio/desk-workstation.ts` ([!467L]) — buildDeskWorkstation
 - `studio/playroom-layout.ts` (145L) — PLAYROOM_ARCH_NORTH_Y, PLAYROOM_ARCH_SOUTH_Y, PLAYROOM_NORTH_WALL_DEPTH
-- `studio/room-decor.ts` (412L) — buildRoomDecor
-- `studio/room-shell.ts` (453L) — buildRoomShell
-- `studio/room-types.ts` (83L) — SCALE_3D, to3dX, to3dZ
+- `studio/room-decor.ts` (418L) — buildRoomDecor
+- `studio/room-shell.ts` (464L) — buildRoomShell
+- `studio/room-types.ts` (86L) — SCALE_3D, to3dX, to3dZ
 - `studio/studio-graffiti.ts` (226L) — addStudioExteriorGraffiti
-- `studio/studio-zones.ts` (139L) — buildStudioZones
+- `studio/studio-zones.ts` (143L) — buildStudioZones
 - `studio/zone-pantry.ts` (223L) — buildPantryZone
 - `studio/zone-playroom-props.ts` (199L) — buildPlayroomTttAndArcade
 - `studio/zone-playroom-textures.ts` (171L) — createUnoTableFeltTexture, createArcadeScreenTexture, createArcadeMarqueeTexture
-- `studio/zone-playroom.ts` (370L) — buildPlayroomWing
+- `studio/zone-playroom.ts` (378L) — buildPlayroomWing
 - `studio/zone-server-lounge.ts` (348L) — buildServerRoomZone, buildCredenzaAndLoungeZone
 
 ### textures
+- `textures/architectural-textures.ts` (306L) — createPlasterWallTexture, createRoofShingleTexture, createCedarSlatTexture
 - `textures/emblem-textures.ts` (229L) — createCircularEmblemTexture
-- `textures/ground-textures.ts` ([!499L]) — createHoneyOakTexture, createCloverMeadowTexture, createCobblestoneTexture
+- `textures/ground-textures.ts` (326L) — createHoneyOakTexture, createCloverMeadowTexture, createCobblestoneTexture
 - `textures/interior-menu-textures.ts` (397L) — createJabiliQueueTexture, createJabiliKioskTexture, createJabiliMuralTexture
-- `textures/interior-shop-textures.ts` (229L) — createShopFloorTileTexture, createCharcoalBrickTexture, createGymTurfTexture
-- `textures/road-sign-textures.ts` (275L) — createAsphaltRoadTexture, createLaneArrowTexture, createRoadSignTexture
+- `textures/interior-shop-textures.ts` (235L) — createShopFloorTileTexture, createCharcoalBrickTexture, createGymTurfTexture
+- `textures/procedural-surface-textures.ts` ([!466L]) — createAsphaltBumpTexture, createCobbleBumpTexture, createWoodPlankBumpTexture
+- `textures/road-sign-textures.ts` (285L) — createAsphaltRoadTexture, createLaneArrowTexture, createRoadSignTexture
 - `textures/sign-textures.ts` (352L) — createShopSignTexture, createWhiteboardTexture, createExpeditionMapTexture
-- `textures/texture-helpers.ts` (84L) — makeCanvasTexture, drawWrapped, loadCachedLogoImage
+- `textures/texture-helpers.ts` (93L) — hash2d, makeCanvasTexture, drawWrapped
 
 ### vehicles
 - `vehicles/kart-collisions.ts` ([!494L]) — computeEasedSpinYaw, computeDizzyIntensity, triggerPlayerSpinOut

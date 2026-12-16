@@ -179,14 +179,24 @@ export function buildTerrainHangouts(
   const lotusStamen = new three.Mesh(new three.SphereGeometry(0.055, 7, 6), lotusInnerMat);
   lotusStamen.position.set(-0.92, 0.31, 0.38);
   pondGroup.add(lotusStamen);
-  // Sculpted classical fountain pedestal flutes & gold collar (0 extra draws via static batch!)
-  const fCollar = new three.Mesh(
-    new three.TorusGeometry(0.22, 0.032, 6, 16),
-    new three.MeshStandardMaterial({ color: "#FACC15", metalness: 0.75, roughness: 0.2 }),
-  );
+  // Sculpted classical fountain pedestal flutes, 8 brass spout nozzles & gold collar (0 extra draws via static batch!)
+  const brassMat = new three.MeshStandardMaterial({ color: "#EAB308", metalness: 0.75, roughness: 0.2 });
+  const fCollar = new three.Mesh(new three.TorusGeometry(0.22, 0.032, 6, 16), brassMat);
   fCollar.rotation.x = Math.PI / 2;
   fCollar.position.y = 0.86;
-  pondGroup.add(fCollar);
+  const fRimBead = new three.Mesh(new three.TorusGeometry(1.75, 0.045, 6, 28), stoneTrimMat);
+  fRimBead.rotation.x = Math.PI / 2;
+  fRimBead.position.y = 0.22;
+  pondGroup.add(fCollar, fRimBead);
+  for (let s = 0; s < 8; s += 1) {
+    const a = (s * Math.PI) / 4;
+    const spout = new three.Mesh(new three.CylinderGeometry(0.024, 0.036, 0.11, 6), brassMat);
+    spout.position.set(Math.cos(a) * 0.61, 0.81, -Math.sin(a) * 0.61);
+    spout.rotation.set(0, a, -Math.PI * 0.38);
+    const rib = new three.Mesh(new three.CylinderGeometry(0.035, 0.042, 0.36, 6), stoneMat);
+    rib.position.set(Math.cos(a) * 0.22, 0.42, -Math.sin(a) * 0.22);
+    pondGroup.add(spout, rib);
+  }
 
   const koiGroup = new three.Group();
   const koiFish: THREE.Group[] = [];

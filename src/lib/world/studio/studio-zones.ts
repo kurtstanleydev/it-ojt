@@ -26,6 +26,10 @@ export interface StudioZonesHandles {
 export interface StudioZoneSharedMaterials {
   woodTrimMat: THREE.MeshLambertMaterial;
   darkWoodMat: THREE.MeshLambertMaterial;
+  terracottaMat: THREE.MeshLambertMaterial;
+  creamWallMat: THREE.MeshLambertMaterial;
+  sageTrimMat: THREE.MeshLambertMaterial;
+  woodBumpTex: THREE.CanvasTexture;
   brassMat: THREE.MeshStandardMaterial;
   chromeMat: THREE.MeshStandardMaterial;
   pendantBulbMat: THREE.MeshStandardMaterial;

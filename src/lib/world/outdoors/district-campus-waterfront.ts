@@ -3,12 +3,19 @@ import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { STUDIO_OX, STUDIO_OY } from "@/lib/world/layout";
 import { softBox, turnedProfile } from "@/lib/world/model-geometry";
 import {
+  addCampusSculptedHedges,
+  buildCampusParkedSedan,
+} from "@/lib/world/outdoors/campus-parked-sedan";
+import {
   createMiniSignTexture,
   type DistrictMaterials,
 } from "@/lib/world/outdoors/district-shared";
 import type { SkyPalette } from "@/lib/world/sky";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
-import { createConcretePaverPadTexture } from "@/lib/world/three-textures";
+import {
+  createConcretePadBumpTexture,
+  createConcretePaverPadTexture,
+} from "@/lib/world/three-textures";
 import { enableInstancedFrustumCulling, makeBatchableSignBox } from "@/lib/world/three-utils";
 import { isLowQuality } from "@/lib/world/graphics-profile";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
@@ -43,32 +50,34 @@ export function buildCampusAndWaterfrontDistrict(
 ): CampusWaterfrontHandles {
   const {
     darkIronMat,
-    chromeMat,
     deckWoodMat,
     whiteMat,
     concreteMat,
-    tireMat,
-    hedgeMat,
     jeepRedMat,
   } = mats;
   const matteWoodMat = new three.MeshLambertMaterial({ color: "#A97449" });
   const matteDarkMat = new three.MeshLambertMaterial({ color: "#1E293B" });
   const matteSlateMat = new three.MeshLambertMaterial({ color: "#334155" });
   const xformGreenMat = new three.MeshLambertMaterial({ color: "#15803D" });
-  const headlampMat = new three.MeshLambertMaterial({ color: "#FFFBEB" });
   const tailRedMat = new three.MeshLambertMaterial({ color: "#DC2626" });
   const beaconBlueMat = new three.MeshLambertMaterial({ color: "#38BDF8" });
   const safetyYellowMat = new three.MeshLambertMaterial({ color: "#FACC15" });
-  const sedanTintMat = new three.MeshStandardMaterial({ color: "#1E3A5F", roughness: 0.2, metalness: 0.5 });
 
   const campusRoot = new three.Group();
   parent.add(campusRoot);
   // 1. NW STAFF PARKING BAY (640..920, 440..720): Textured Concrete Apron, Sculpted Fastback Sedan & Utility Box
   const parkApronTex = createConcretePaverPadTexture(three, anisotropy);
   parkApronTex.repeat.set(2, 2);
+  const parkBumpTex = createConcretePadBumpTexture(three, 2, 2, anisotropy);
   const parkApron = new three.Mesh(
     new three.BoxGeometry(7.0, 0.03, 7.0),
-    new three.MeshStandardMaterial({ map: parkApronTex, roughness: 0.88, metalness: 0.04 }),
+    new three.MeshStandardMaterial({
+      map: parkApronTex,
+      bumpMap: parkBumpTex,
+      bumpScale: 0.018,
+      roughness: 0.86,
+      metalness: 0.04,
+    }),
   );
   parkApron.position.set(to3dX(780), 0.015, to3dZ(580));
   parkApron.receiveShadow = true;
@@ -83,86 +92,29 @@ export function buildCampusAndWaterfrontDistrict(
   wheelStop.position.set(to3dX(740), 0.05, to3dZ(528));
   campusRoot.add(wheelStop);
 
-  // Sculpted Fastback Silver Sedan (702..778, 533..627) — merged into campusRoot at 0 extra draws!
-  const car = new three.Group();
-  car.position.set(to3dX(740), 0, to3dZ(580));
-  const carPaintMat = new three.MeshStandardMaterial({ color: "#CBD5E1", roughness: 0.2, metalness: 0.5 });
-  const sedanShape = new three.Shape();
-  sedanShape.moveTo(-1.18, 0.2);
-  sedanShape.lineTo(1.18, 0.2);
-  sedanShape.lineTo(1.22, 0.48);
-  sedanShape.lineTo(1.14, 0.66);
-  sedanShape.lineTo(0.58, 0.72);
-  sedanShape.lineTo(0.24, 1.14);
-  sedanShape.lineTo(-0.52, 1.14);
-  sedanShape.lineTo(-0.96, 0.74);
-  sedanShape.lineTo(-1.18, 0.66);
-  sedanShape.lineTo(-1.22, 0.42);
-  sedanShape.closePath();
-  const sedanGeo = new three.ExtrudeGeometry(sedanShape, {
-    depth: 1.44,
-    bevelEnabled: true,
-    bevelSegments: 2,
-    steps: 1,
-    bevelSize: 0.055,
-    bevelThickness: 0.055,
-  });
-  sedanGeo.translate(0, 0, -0.72);
-  sedanGeo.rotateY(-Math.PI / 2);
-  sedanGeo.computeVertexNormals();
-  const carBody = new three.Mesh(sedanGeo, carPaintMat);
-  carBody.castShadow = true;
-  car.add(carBody);
-  // Sloped tinted windshield, rear fastback glass, side windows (proud of bevelThickness 0.055 -> 0 extra draws!)
-  const frontGlass = new three.Mesh(new three.BoxGeometry(1.26, 0.46, 0.05), sedanTintMat);
-  frontGlass.position.set(0, 1.01, 0.5);
-  frontGlass.rotation.x = -0.68;
-  const rearGlass = new three.Mesh(new three.BoxGeometry(1.24, 0.5, 0.05), sedanTintMat);
-  rearGlass.position.set(0, 1.01, -0.8);
-  rearGlass.rotation.x = 0.78;
-  const sideGlass = new three.Mesh(new three.BoxGeometry(1.61, 0.32, 0.92), sedanTintMat);
-  sideGlass.position.set(0, 0.96, -0.14);
-  car.add(frontGlass, rearGlass, sideGlass);
-  const grille = new three.Mesh(softBox(three, 0.76, 0.19, 0.06, 0.015), matteDarkMat);
-  grille.position.set(0, 0.44, 1.24);
-  const grilleBar = new three.Mesh(new three.BoxGeometry(0.68, 0.032, 0.075), chromeMat);
-  grilleBar.position.set(0, 0.47, 1.245);
-  const frontBumper = new three.Mesh(softBox(three, 1.54, 0.14, 0.12, 0.03), matteDarkMat);
-  frontBumper.position.set(0, 0.25, 1.22);
-  const rearBumper = new three.Mesh(softBox(three, 1.54, 0.14, 0.12, 0.03), matteDarkMat);
-  rearBumper.position.set(0, 0.25, -1.22);
-  car.add(grille, grilleBar, frontBumper, rearBumper);
-  for (const sx of [-1, 1] as const) {
-    // Headlamps, taillights, side wing mirrors & B-pillar dividers
-    const hl = new three.Mesh(softBox(three, 0.26, 0.1, 0.06, 0.015), headlampMat);
-    hl.position.set(sx * 0.52, 0.54, 1.22);
-    const tl = new three.Mesh(softBox(three, 0.28, 0.11, 0.06, 0.015), tailRedMat);
-    tl.position.set(sx * 0.5, 0.58, -1.22);
-    const mirror = new three.Mesh(softBox(three, 0.14, 0.08, 0.09, 0.02), matteDarkMat);
-    mirror.position.set(sx * 0.85, 0.82, 0.32);
-    const bPillar = new three.Mesh(new three.BoxGeometry(0.05, 0.36, 0.07), matteDarkMat);
-    bPillar.position.set(sx * 0.805, 0.96, -0.14);
-    car.add(hl, tl, mirror, bPillar);
-  }
-  // 4 Sculpted Alloy Wheels (Torus tires + deep chrome hubs, outer R = 0.175 + 0.065 = 0.24 flush at y=0!)
-  const carTireGeo = new three.TorusGeometry(0.175, 0.065, 8, 14);
-  const carHubGeo = new three.CylinderGeometry(0.135, 0.135, 0.12, 10);
-  for (const [wx, wz] of [[-0.74, -0.7], [0.74, -0.7], [-0.74, 0.7], [0.74, 0.7]] as const) {
-    const tire = new three.Mesh(carTireGeo, tireMat);
-    tire.rotation.y = Math.PI / 2;
-    tire.position.set(wx, 0.24, wz);
-    const hub = new three.Mesh(carHubGeo, chromeMat);
-    hub.rotation.z = Math.PI / 2;
-    hub.position.set(wx, 0.24, wz);
-    car.add(tire, hub);
-  }
-  campusRoot.add(car);
+  // Sculpted Modern PH Fastback Silver Sedan (702..778, 533..627) — merged into campusRoot at 0 extra draws!
+  campusRoot.add(buildCampusParkedSedan(three, mats, to3dX(740), to3dZ(580)));
 
-  // Green Municipal Power Transformer Box (715..765, 452..480) w/ cooling fins & concrete plinth
-  const xform = new three.Mesh(softBox(three, 1.2, 0.94, 0.68, 0.03), xformGreenMat);
-  xform.position.set(to3dX(740), 0.47, to3dZ(466));
+  // Green Municipal Power Transformer Box (715..765, 452..480) w/ concrete plinth, cooling fins & hazard label
+  const xfX = to3dX(740);
+  const xfZ = to3dZ(466);
+  const xfPlinth = new three.Mesh(softBox(three, 1.36, 0.1, 0.82, 0.02), concreteMat);
+  xfPlinth.position.set(xfX, 0.05, xfZ);
+  const xform = new three.Mesh(softBox(three, 1.2, 0.9, 0.68, 0.03), xformGreenMat);
+  xform.position.set(xfX, 0.54, xfZ);
   xform.castShadow = true;
-  campusRoot.add(xform);
+  const xfLid = new three.Mesh(softBox(three, 1.26, 0.08, 0.74, 0.02), xformGreenMat);
+  xfLid.position.set(xfX, 1.01, xfZ);
+  const xfHazard = new three.Mesh(new three.BoxGeometry(0.28, 0.22, 0.02), safetyYellowMat);
+  xfHazard.position.set(xfX - 0.24, 0.64, xfZ + 0.345);
+  const xfLatch = new three.Mesh(new three.BoxGeometry(0.06, 0.16, 0.035), matteDarkMat);
+  xfLatch.position.set(xfX + 0.34, 0.58, xfZ + 0.345);
+  campusRoot.add(xfPlinth, xform, xfLid, xfHazard, xfLatch);
+  for (let fn = 0; fn < 4; fn += 1) {
+    const fin = new three.Mesh(new three.BoxGeometry(0.04, 0.62, 0.44), xformGreenMat);
+    fin.position.set(xfX + 0.61, 0.54, xfZ - 0.18 + fn * 0.12);
+    campusRoot.add(fin);
+  }
 
   // 2. NE 24/7 CAMPUS SECURITY GUARDHOUSE (2726..2794, 626..694) w/ Louvers, Beacon & Counterweighted Boom!
   const guardX = to3dX(2760);
@@ -348,13 +300,7 @@ export function buildCampusAndWaterfrontDistrict(
     campusLiveRoots.add(fanPivot);
     campusRoot.add(acUnit);
   }
-  for (const [hx, hz, w] of [
-    [2710, 718, 0.85], [2810, 718, 0.85], [640, 740, 1.2], [920, 740, 1.2],
-  ] as const) {
-    const hedge = new three.Mesh(softBox(three, w, 0.48, 0.48, 0.05), hedgeMat);
-    hedge.position.set(to3dX(hx), 0.24, to3dZ(hz));
-    campusRoot.add(hedge);
-  }
+  addCampusSculptedHedges(three, campusRoot, mats);
 
   // Sculpted Municipal Fire Hydrants (turnedProfile body + ground flange + side hose nozzles + pentagon bonnet nut!)
   const hydrantBodyGeo = turnedProfile(

@@ -153,8 +153,13 @@ export function buildSculptedGoKartMesh(
     place(bodyPivot, new three.Mesh(tieRodGeo, alloyMat), s * 0.34, 0.168, 0.52, 0, 0, Math.PI / 2);
     place(bodyPivot, new three.Mesh(tieRodGeo, alloyMat), s * 0.34, 0.21, 0.55, 0, s * 0.14, Math.PI / 2);
   }
+  // Engine cylinder cooling fins, rear DRS actuator pod & twin exhaust heat shields (0 extra draws!)
   place(bodyPivot, new three.Mesh(softBox(three, 0.34, 0.24, 0.32, 0.04), alloyMat), 0.22, 0.29, -0.44);
+  for (let f = 0; f < 3; f += 1) {
+    place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.37, 0.022, 0.28), gunMat), 0.22, 0.24 + f * 0.052, -0.44);
+  }
   place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.072, 0.088, 0.2, 8), goldMat), 0.22, 0.45, -0.44);
+  place(bodyPivot, new three.Mesh(softBox(three, 0.06, 0.16, 0.14, 0.01), darkMat), 0, 0.64, -0.82);
   // Tubular chrome F1 roll-hoop + rear diagonal brace behind headrest
   place(bodyPivot, new three.Mesh(new three.TorusGeometry(0.185, 0.023, 7, 14, Math.PI), alloyMat), 0, 0.54, -0.34);
   place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.018, 0.02, 0.34, 6), alloyMat), 0, 0.56, -0.47, 0.72);

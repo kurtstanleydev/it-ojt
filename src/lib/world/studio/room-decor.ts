@@ -10,12 +10,13 @@ import {
   type ZoneProxyBuilder,
 } from "@/lib/world/studio/room-types";
 import {
+  createCorkboardTexture,
   createExpeditionMapTexture,
   createSoftRadialTexture,
   createShopSignTexture,
   createWhiteboardTexture,
 } from "@/lib/world/three-textures";
-import { makeBatchableSignBox, makeFaceBox } from "@/lib/world/three-utils";
+import { makeBatchableSignBox } from "@/lib/world/three-utils";
 import type { WorldMemberSnapshot } from "@/lib/world/types";
 
 export interface RoomDecorResult {
@@ -46,24 +47,24 @@ export function buildRoomDecor(
   const serverLeds: ThreeRoomHandles["serverLeds"] = [];
   const interactables: THREE.Object3D[] = [];
 
-  // West Wall Feature 1: Crisp "OJT SPRINT BOARD" Kanban Whiteboard (y = 237)
+  // West Wall Feature 1: Crisp "OJT SPRINT BOARD" Kanban Whiteboard + Markers & Eraser (y = 237)
   const wbZ = sZ(237);
   const wbTex = createWhiteboardTexture(three, anisotropy);
-  const whiteboard = makeFaceBox(
-    three,
-    0.1,
-    1.62,
-    3.2,
-    new three.MeshLambertMaterial({ map: wbTex }),
-    woodTrimMat,
-    0,
-  );
+  const whiteboard = makeBatchableSignBox(three, 3.2, 1.62, 0.1, wbTex, woodTrimMat, 0.04, true);
+  whiteboard.rotation.y = Math.PI / 2;
   whiteboard.position.set(westX + 0.08, fY + 2.04, wbZ);
-  whiteboard.castShadow = true;
   parent.add(whiteboard);
   const wbLedge = new three.Mesh(new three.BoxGeometry(0.16, 0.05, 3.0), chromeMat);
   wbLedge.position.set(westX + 0.14, fY + 1.22, wbZ);
-  parent.add(wbLedge);
+  const wbEraser = new three.Mesh(new three.BoxGeometry(0.08, 0.045, 0.2), new three.MeshLambertMaterial({ color: "#1E293B" }));
+  wbEraser.position.set(westX + 0.16, fY + 1.265, wbZ + 0.85);
+  const wbMarkerA = new three.Mesh(new three.CylinderGeometry(0.015, 0.015, 0.18, 6), new three.MeshLambertMaterial({ color: "#2563EB" }));
+  wbMarkerA.rotation.x = Math.PI / 2;
+  wbMarkerA.position.set(westX + 0.16, fY + 1.26, wbZ - 0.55);
+  const wbMarkerB = new three.Mesh(new three.CylinderGeometry(0.015, 0.015, 0.18, 6), new three.MeshLambertMaterial({ color: "#EF4444" }));
+  wbMarkerB.rotation.x = Math.PI / 2;
+  wbMarkerB.position.set(westX + 0.16, fY + 1.26, wbZ - 0.32);
+  parent.add(wbLedge, wbEraser, wbMarkerA, wbMarkerB);
 
   const wbProxy = makeZoneProxy("whiteboard", 0.9, 2.0, 3.5, westX + 0.25, fY + 2.0, wbZ);
   parent.add(wbProxy);
@@ -171,39 +172,44 @@ export function buildRoomDecor(
     parent.add(umb);
   }
 
-  // Sculpted Multi-Frond Studio Potted Plants (NW Standup, Mid-East Credenza, SE Foyer)
-  const potGeo = new three.CylinderGeometry(0.28, 0.22, 0.44, 12);
-  const potRimGeo = new three.TorusGeometry(0.28, 0.035, 7, 14);
-  const stemGeo = new three.CylinderGeometry(0.045, 0.055, 0.42, 7);
-  const frondGeo = new three.SphereGeometry(0.26, 9, 8);
-  const plantLeafMat = new three.MeshLambertMaterial({ color: "#4CAF50" });
-  const plantBrightMat = new three.MeshLambertMaterial({ color: "#66BB6A" });
+  // Sculpted Multi-Frond Tropical Monstera/Ficus Studio Potted Plants (turned terracotta pot + soil + broad sculpted leaves!)
+  const potGeo = turnedProfile(
+    three,
+    [[0, 0], [0.21, 0], [0.24, 0.16], [0.28, 0.39], [0.305, 0.42], [0.305, 0.47], [0.25, 0.47], [0.24, 0.4]],
+    14,
+  );
+  const soilGeo = new three.CylinderGeometry(0.245, 0.245, 0.04, 12);
+  const soilMat = new three.MeshLambertMaterial({ color: "#4E3422" });
+  const stemGeo = new three.CylinderGeometry(0.022, 0.032, 0.5, 6);
+  const leafGeo = new three.SphereGeometry(0.2, 8, 6);
+  const plantLeafMat = new three.MeshLambertMaterial({ color: "#3A9446" });
+  const plantBrightMat = new three.MeshLambertMaterial({ color: "#5CC265" });
+  const plantDeepMat = new three.MeshLambertMaterial({ color: "#2D7A3B" });
   for (const [px, pz] of [
     [sX(414), sZ(142)],
     [sX(1386), sZ(418)],
     [sX(1184), sZ(562)],
   ] as const) {
     const pot = new three.Mesh(potGeo, terracottaMat);
-    pot.position.set(px, fY + 0.22, pz);
+    pot.position.set(px, fY, pz);
     pot.castShadow = true;
-    parent.add(pot);
-    const rim = new three.Mesh(potRimGeo, terracottaMat);
-    rim.rotation.x = Math.PI / 2;
-    rim.position.set(px, fY + 0.43, pz);
-    parent.add(rim);
-    const stem = new three.Mesh(stemGeo, darkWoodMat);
-    stem.position.set(px, fY + 0.56, pz);
-    parent.add(stem);
-    const topFrond = new three.Mesh(frondGeo, plantBrightMat);
-    topFrond.position.set(px, fY + 0.92, pz);
-    topFrond.castShadow = true;
-    parent.add(topFrond);
-    for (let f = 0; f < 3; f += 1) {
-      const fa = (Math.PI * 2 * f) / 3;
-      const fr = new three.Mesh(frondGeo, plantLeafMat);
-      fr.scale.set(1.1, 0.65, 0.9);
-      fr.position.set(px + Math.cos(fa) * 0.2, fY + 0.72, pz + Math.sin(fa) * 0.2);
-      parent.add(fr);
+    const soil = new three.Mesh(soilGeo, soilMat);
+    soil.position.set(px, fY + 0.41, pz);
+    parent.add(pot, soil);
+    // 5 radiating arched leafy fronds + central upright shoot (all merge cleanly into Lambert VC batch!)
+    for (let f = 0; f < 6; f += 1) {
+      const fa = (Math.PI * 2 * f) / 5 + (f === 5 ? 0.5 : 0);
+      const isTop = f === 5;
+      const rad = isTop ? 0.02 : 0.22;
+      const st = new three.Mesh(stemGeo, darkWoodMat);
+      st.position.set(px + Math.cos(fa) * rad * 0.45, fY + (isTop ? 0.68 : 0.6), pz + Math.sin(fa) * rad * 0.45);
+      st.rotation.set(Math.sin(fa) * (isTop ? 0.1 : 0.36), 0, -Math.cos(fa) * (isTop ? 0.1 : 0.36));
+      const lf = new three.Mesh(leafGeo, isTop ? plantBrightMat : f % 2 === 0 ? plantLeafMat : plantDeepMat);
+      lf.scale.set(isTop ? 1.05 : 1.32, 0.28, isTop ? 1.05 : 0.92);
+      lf.position.set(px + Math.cos(fa) * rad * 1.12, fY + (isTop ? 0.96 : 0.78 + (f % 2) * 0.08), pz + Math.sin(fa) * rad * 1.12);
+      lf.rotation.set(Math.sin(fa) * 0.32, -fa, Math.cos(fa) * -0.32);
+      if (isTop) lf.castShadow = true;
+      parent.add(st, lf);
     }
   }
 
@@ -276,7 +282,7 @@ export function buildRoomDecor(
   const ceilingFanPivot = new three.Group();
   parent.add(ceilingFanPivot);
 
-  // 4. Wall Corkboard (Pillar 2, x = 702)
+  // 4. Wall Corkboard (Pillar 2, x = 702) w/ real speckled natural cork grain texture
   const corkZone = WORLD_ZONES[0]!;
   const corkX = to3dX(corkZone.rect.x + corkZone.rect.w * 0.5);
   const corkGroup = new three.Group();
@@ -287,7 +293,7 @@ export function buildRoomDecor(
   corkGroup.add(
     new three.Mesh(
       new three.BoxGeometry(3.52, 1.44, 0.15),
-      new three.MeshLambertMaterial({ color: "#D6A77A" }),
+      new three.MeshLambertMaterial({ map: createCorkboardTexture(three, anisotropy) }),
     ),
   );
   const corkNoteGroup = new three.Group();

@@ -19,11 +19,13 @@ import {
 } from "@/lib/world/studio/room-types";
 import { addStudioExteriorGraffiti } from "@/lib/world/studio/studio-graffiti";
 import {
-  makeCanvasTexture,
+  createBeadboardWainscotTexture,
   createHoneyOakTexture,
   createPlasterWallTexture,
   createRoofShingleTexture,
   createSoftRectShadowTexture,
+  createWoodPlankBumpTexture,
+  makeCanvasTexture,
 } from "@/lib/world/three-textures";
 
 export interface RoomShellResult {
@@ -44,15 +46,22 @@ export function buildRoomShell(
   const { officeW, officeD, centerX, centerZ, northZ, southZ, westX, eastX, wallH, fY, sX } =
     bounds;
 
-  // 1. Honey-Oak Studio Deck (6-face materials: PBR oak planks on top catch warm studio light!)
+  // 1. Honey-Oak Studio Deck (PBR oak planks + tactile plank-groove & grain bumpMap!)
   const floorTex = createHoneyOakTexture(three, isDarkUi, anisotropy);
+  const woodBumpTex = createWoodPlankBumpTexture(three, 7, 4, anisotropy);
   const deckSideMat = new three.MeshLambertMaterial({ color: "#B88656" });
   const floorDeck = new three.Mesh(
     new three.BoxGeometry(officeW + 0.3, fY, officeD + 0.3),
     [
       deckSideMat,
       deckSideMat,
-      new three.MeshStandardMaterial({ map: floorTex, roughness: 0.68, metalness: 0.04 }),
+      new three.MeshStandardMaterial({
+        map: floorTex,
+        bumpMap: woodBumpTex,
+        bumpScale: 0.016,
+        roughness: 0.64,
+        metalness: 0.04,
+      }),
       deckSideMat,
       deckSideMat,
       deckSideMat,
@@ -77,11 +86,12 @@ export function buildRoomShell(
   deckAo.position.set(centerX, 0.014, centerZ);
   parent.add(deckAo);
 
-  // 2. Tactile Plaster Cottage Walls, Sage Wainscoting, Baseboards & Terracotta Roof Eaves
+  // 2. Tactile Plaster Cottage Walls, Painted Beadboard Wainscoting, Baseboards & Terracotta Roof Eaves
   const plasterTex = createPlasterWallTexture(three, "#F8F2E7", anisotropy);
-  const shingleTex = createRoofShingleTexture(three, "#D97757", "#C26040", anisotropy);
+  const beadboardTex = createBeadboardWainscotTexture(three, "#84AC8D", anisotropy);
+  const shingleTex = createRoofShingleTexture(three, "#D97757", "#B85537", anisotropy);
   const creamWallMat = new three.MeshLambertMaterial({ map: plasterTex });
-  const sageTrimMat = new three.MeshLambertMaterial({ color: "#84AC8D" });
+  const sageTrimMat = new three.MeshLambertMaterial({ map: beadboardTex });
   const deepSageMat = new three.MeshLambertMaterial({ color: "#5E8B7E" });
   const woodTrimMat = new three.MeshLambertMaterial({ color: "#A97449" });
   const darkWoodMat = new three.MeshLambertMaterial({ color: "#7C4F2B" });
@@ -285,25 +295,23 @@ export function buildRoomShell(
   }
 
   // Authentic PH Office Split-Type Aircon Unit centered directly above Window 2 (x = 878)
-  const acBody = new three.Mesh(
-    new three.BoxGeometry(2.15, 0.52, 0.44),
-    new three.MeshLambertMaterial({ color: "#F8FAFC" }),
-  );
+  const acWhiteMat = new three.MeshLambertMaterial({ color: "#F8FAFC" });
+  const acSlateMat = new three.MeshLambertMaterial({ color: "#334155" });
+  const acBody = new three.Mesh(new three.BoxGeometry(2.15, 0.52, 0.44), acWhiteMat);
   acBody.position.set(sX(878), fY + 3.06, northZ + 0.23);
   acBody.castShadow = true;
-  parent.add(acBody);
-  const acVent = new three.Mesh(
-    new three.BoxGeometry(1.82, 0.09, 0.05),
-    new three.MeshLambertMaterial({ color: "#334155" }),
-  );
-  acVent.position.set(sX(878), fY + 2.88, northZ + 0.45);
-  parent.add(acVent);
-  const acLed = new three.Mesh(
-    new three.BoxGeometry(0.14, 0.045, 0.04),
-    new three.MeshBasicMaterial({ color: "#4ADE80" }),
-  );
-  acLed.position.set(sX(878) + 0.78, fY + 3.05, northZ + 0.45);
-  parent.add(acLed);
+  const acIntakeLine = new three.Mesh(new three.BoxGeometry(1.94, 0.032, 0.04), acSlateMat);
+  acIntakeLine.position.set(sX(878), fY + 3.24, northZ + 0.44);
+  const acVent = new three.Mesh(new three.BoxGeometry(1.86, 0.1, 0.05), acSlateMat);
+  acVent.position.set(sX(878), fY + 2.87, northZ + 0.45);
+  const acVane = new three.Mesh(new three.BoxGeometry(1.82, 0.028, 0.08), acWhiteMat);
+  acVane.position.set(sX(878), fY + 2.83, northZ + 0.48);
+  acVane.rotation.x = 0.35;
+  const acDisplay = new three.Mesh(new three.BoxGeometry(0.22, 0.075, 0.042), new three.MeshBasicMaterial({ color: "#0F172A" }));
+  acDisplay.position.set(sX(878) + 0.72, fY + 3.06, northZ + 0.445);
+  const acLed = new three.Mesh(new three.BoxGeometry(0.12, 0.035, 0.046), new three.MeshBasicMaterial({ color: "#4ADE80" }));
+  acLed.position.set(sX(878) + 0.72, fY + 3.06, northZ + 0.45);
+  parent.add(acBody, acIntakeLine, acVent, acVane, acDisplay, acLed);
 
   // West cottage wall + authentic Pinoy exterior street graffiti murals
   const westLower = new three.Mesh(new three.BoxGeometry(0.32, 0.96, officeD), sageTrimMat);
@@ -444,6 +452,9 @@ export function buildRoomShell(
       woodTrimMat,
       darkWoodMat,
       terracottaMat,
+      creamWallMat,
+      sageTrimMat,
+      woodBumpTex,
       brassMat,
       chromeMat,
     },

@@ -13,6 +13,7 @@ import {
   makeGpPitGraffitiTex,
   makeNeonTowerTex,
 } from "@/lib/world/outdoors/karting-gp-textures";
+import { createGpGarageDoorTexture } from "@/lib/world/three-textures";
 import { enableInstancedFrustumCulling } from "@/lib/world/three-utils";
 import type { KartTrackSpec } from "@/lib/world/vehicles/kart-gp-tracks";
 
@@ -60,22 +61,31 @@ export function addGpPitComplexAndLandmarks(
   pitGraf.position.set(pitWallX - 0.34, 0.64, 14);
   staticGroup.add(apron, pitWall, wallStripe, pitGraf);
 
-  // 4 Pit Garages with recessed dark bay doors, overhanging canopy roofs & accent fascia
+  // 4 Pit Garages with corrugated steel roll-up shutter doors, structural canopy piers & accent fascia
+  const garageDoorMat = new three.MeshLambertMaterial({
+    map: createGpGarageDoorTexture(three, track.accentHex, anisotropy),
+  });
   for (let b = 0; b < 4; b += 1) {
     const gz = -2 + b * 11.4;
     const bay = new three.Mesh(softBox(three, 7.0, 4.5, 9.8, 0.08), slateMat);
     bay.position.set(garageX, 2.25, gz);
     bay.castShadow = true;
-    const bayDoor = new three.Mesh(new three.BoxGeometry(0.24, 3.1, 6.2), darkBayMat);
-    bayDoor.position.set(garageX - 3.45, 1.55, gz);
+    const bayDoor = new three.Mesh(new three.PlaneGeometry(6.4, 3.2), garageDoorMat);
+    bayDoor.rotation.y = -Math.PI / 2;
+    bayDoor.position.set(garageX - 3.53, 1.62, gz);
     const roof = new three.Mesh(softBox(three, 8.6, 0.3, 10.4, 0.04), whiteMat);
     roof.position.set(garageX - 0.75, 4.6, gz);
     const fascia = new three.Mesh(new three.BoxGeometry(0.22, 0.56, 10.4), accentMat);
     fascia.position.set(garageX - 5.0, 4.48, gz);
+    for (const pz of [-4.6, 4.6] as const) {
+      const pier = new three.Mesh(new three.BoxGeometry(0.32, 4.45, 0.32), ironMat);
+      pier.position.set(garageX - 4.75, 2.22, gz + pz);
+      staticGroup.add(pier);
+    }
     staticGroup.add(bay, bayDoor, roof, fascia);
   }
 
-  // Race Control Observation Tower at North End of Pit Complex (classic F1 trackside focal point)
+  // Race Control Observation Tower at North End of Pit Complex (mullioned glazing, balcony rail & radar mast)
   const towerZ = -17.5;
   const towerBase = new three.Mesh(softBox(three, 5.4, 6.2, 6.4, 0.08), slateMat);
   towerBase.position.set(garageX - 0.4, 3.1, towerZ);
@@ -86,9 +96,18 @@ export function addGpPitComplexAndLandmarks(
   towerGlass.position.set(garageX - 0.9, 7.25, towerZ);
   const towerCap = new three.Mesh(softBox(three, 7.2, 0.32, 7.8, 0.04), accentMat);
   towerCap.position.set(garageX - 0.9, 8.45, towerZ);
-  staticGroup.add(towerBase, towerDeck, towerGlass, towerCap);
+  const radarMast = new three.Mesh(new three.CylinderGeometry(0.08, 0.14, 2.4, 6), whiteMat);
+  radarMast.position.set(garageX - 0.9, 9.75, towerZ);
+  const radarCross = new three.Mesh(new three.BoxGeometry(0.14, 0.12, 1.8), accentMat);
+  radarCross.position.set(garageX - 0.9, 10.6, towerZ);
+  for (const mz of [-2.4, 0, 2.4] as const) {
+    const mullion = new three.Mesh(new three.BoxGeometry(7.12, 1.24, 0.14), whiteMat);
+    mullion.position.set(garageX - 0.9, 7.25, towerZ + mz);
+    staticGroup.add(mullion);
+  }
+  staticGroup.add(towerBase, towerDeck, towerGlass, towerCap, radarMast, radarCross);
 
-  // 2. Main Infield Grandstand + Winner's Podium safely behind West/Infield wall (`sfX - wallHalfW`)
+  // 2. Main Infield Grandstand (w/ steel safety railings & roof trusses) + Winner's Podium safely behind West wall
   const standFrontX = sfX - wallHalfW - 3.4;
   for (let t = 0; t < 4; t += 1) {
     const bench = new three.Mesh(softBox(three, 1.0, 0.5, 30, 0.04), t % 2 === 0 ? ironMat : accentMat);
@@ -96,15 +115,25 @@ export function addGpPitComplexAndLandmarks(
     bench.castShadow = true;
     staticGroup.add(bench);
   }
+  const frontRail = new three.Mesh(new three.BoxGeometry(0.08, 0.08, 30.2), whiteMat);
+  frontRail.position.set(standFrontX + 0.56, 0.98, 14);
+  staticGroup.add(frontRail);
   const standRoof = new three.Mesh(softBox(three, 5.6, 0.2, 31, 0.04), whiteMat);
   standRoof.position.set(standFrontX - 1.7, 5.0, 14);
   standRoof.rotation.z = -0.1;
   standRoof.castShadow = true;
-  staticGroup.add(standRoof);
+  const standFascia = new three.Mesh(new three.BoxGeometry(0.16, 0.34, 31.1), accentMat);
+  standFascia.position.set(standFrontX + 1.08, 4.72, 14);
+  staticGroup.add(standRoof, standFascia);
   for (const pz of [-0.5, 14, 28.5]) {
     const post = new three.Mesh(new three.CylinderGeometry(0.14, 0.16, 5.0, 8), ironMat);
     post.position.set(standFrontX - 3.4, 2.5, pz);
-    staticGroup.add(post);
+    const truss = new three.Mesh(new three.BoxGeometry(5.2, 0.16, 0.16), ironMat);
+    truss.position.set(standFrontX - 1.6, 4.82, pz);
+    truss.rotation.z = -0.1;
+    const railPost = new three.Mesh(new three.CylinderGeometry(0.04, 0.04, 1.0, 6), ironMat);
+    railPost.position.set(standFrontX + 0.56, 0.5, pz);
+    staticGroup.add(post, truss, railPost);
   }
   const podiumX = sfX - wallHalfW - 1.9;
   const p1 = new three.Mesh(softBox(three, 1.55, 1.08, 1.65, 0.04), goldMat); p1.position.set(podiumX, 0.54, -4.2);
@@ -179,13 +208,25 @@ export function addGpStartGantryStructure(
   const gantryAccent = new three.MeshLambertMaterial({ color: track.accentHex });
 
   for (const lx of [sfX - legHalf, sfX + legHalf]) {
+    const plinth = new three.Mesh(softBox(three, 0.95, 0.52, 0.95, 0.04), gantryIron);
+    plinth.position.set(lx, 0.26, sfZ);
     const leg = new three.Mesh(new three.CylinderGeometry(0.2, 0.24, 5.2, 8), gantryIron);
     leg.position.set(lx, 2.6, sfZ);
     leg.castShadow = true;
-    staticGroup.add(leg);
+    staticGroup.add(plinth, leg);
   }
   const beam = new three.Mesh(new three.BoxGeometry(gantrySpan + 0.8, 0.36, 0.42), gantryAccent);
   beam.position.set(sfX, 5.1, sfZ);
+  const upperBeam = new three.Mesh(new three.BoxGeometry(gantrySpan + 0.6, 0.14, 0.22), gantryIron);
+  upperBeam.position.set(sfX, 5.56, sfZ);
+  staticGroup.add(upperBeam);
+  for (let gx = -legHalf + 1.4; gx <= legHalf - 1.4; gx += 2.4) {
+    if (Math.abs(gx) < 5.0) continue;
+    const strut = new three.Mesh(new three.BoxGeometry(0.1, 0.56, 0.14), gantryIron);
+    strut.position.set(sfX + gx, 5.34, sfZ);
+    strut.rotation.z = gx < 0 ? 0.45 : -0.45;
+    staticGroup.add(strut);
+  }
   const board = new three.Mesh(new three.BoxGeometry(9.6, 1.32, 0.28), gantryIron);
   board.position.set(sfX, 5.92, sfZ);
   const lightPod = new three.Mesh(new three.BoxGeometry(4.4, 0.46, 0.32), gantryIron);

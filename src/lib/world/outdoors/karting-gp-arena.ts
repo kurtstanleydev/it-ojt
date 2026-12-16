@@ -22,7 +22,7 @@ import {
   makeGpRunoffTex,
 } from "@/lib/world/outdoors/karting-gp-textures";
 import type { SkyPalette } from "@/lib/world/sky";
-import { createSoftRadialTexture } from "@/lib/world/three-textures";
+import { createAsphaltBumpTexture, createSoftRadialTexture } from "@/lib/world/three-textures";
 import { disposeObject3DTree, enableInstancedFrustumCulling } from "@/lib/world/three-utils";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 import {
@@ -92,10 +92,15 @@ function buildGpRibbonAndCurbs(three: typeof THREE, track: KartTrackSpec, anisot
   trackGeo.setAttribute("normal", new three.Float32BufferAttribute(norm, 3));
   trackGeo.setAttribute("uv", new three.Float32BufferAttribute(uvs, 2));
   trackGeo.setIndex(idx);
+  const trackBump = createAsphaltBumpTexture(three, anisotropy);
+  trackBump.wrapS = three.RepeatWrapping;
+  trackBump.wrapT = three.RepeatWrapping;
   const trackMesh = new three.Mesh(trackGeo, new three.MeshStandardMaterial({
     map: makeGpAsphaltTex(three, track.biome, anisotropy),
-    roughness: track.biome === "neon" ? 0.42 : 0.84,
-    metalness: track.biome === "neon" ? 0.22 : 0.05,
+    bumpMap: trackBump,
+    bumpScale: track.biome === "neon" ? 0.012 : 0.024,
+    roughness: track.biome === "neon" ? 0.4 : 0.82,
+    metalness: track.biome === "neon" ? 0.24 : 0.05,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   }));
   trackMesh.receiveShadow = true;
@@ -175,12 +180,18 @@ export function buildFullScaleKartGpArena(
   sfPlane.rotation.x = -Math.PI / 2; sfPlane.position.set(sfX, 0.045, sfZ);
   staticGroup.add(sfPlane);
 
-  // Widened staggered starting grid boxes matching `createInitialRivals` / `createKartRaceState` (±2.5m lanes)
+  // Widened staggered F1 U-shaped starting grid boxes matching `createInitialRivals` (±2.5m lanes)
   const gridMat = new three.MeshLambertMaterial({ color: "#F8FAFC", polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   for (const [gxOff, gzOff] of [[-2.5, 3.8], [2.5, 7.4], [-2.5, 11.0], [2.5, 14.6]] as const) {
     const bar = new three.Mesh(new three.PlaneGeometry(2.2, 0.2), gridMat);
     bar.rotation.x = -Math.PI / 2; bar.position.set(sfX + gxOff, 0.045, sfZ + gzOff);
     staticGroup.add(bar);
+    for (const side of [-1.02, 1.02] as const) {
+      const tick = new three.Mesh(new three.PlaneGeometry(0.16, 1.05), gridMat);
+      tick.rotation.x = -Math.PI / 2;
+      tick.position.set(sfX + gxOff + side, 0.045, sfZ + gzOff + 0.56);
+      staticGroup.add(tick);
+    }
   }
 
   const padTex = makeBoostPadTexture(three, anisotropy);

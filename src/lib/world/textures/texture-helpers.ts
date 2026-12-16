@@ -5,6 +5,15 @@ export interface CanvasTexOpts {
   repeatY?: number;
   anisotropy?: number;
   mipmaps?: boolean;
+  /** Use `"linear"` for grayscale bump/roughness maps so values stay linear on GPU. */
+  colorSpace?: "srgb" | "linear";
+}
+
+/** Fast deterministic 0..1 integer hash (eliminates diagonal moiré grid stripes in procedural noise). */
+export function hash2d(x: number, y: number, seed = 0): number {
+  let h = (x * 374761393 + y * 668265263 + seed * 1442695041) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
 }
 
 export function makeCanvasTexture(
@@ -21,7 +30,7 @@ export function makeCanvasTexture(
   if (ctx) draw(ctx);
 
   const tex = new three.CanvasTexture(canvas);
-  tex.colorSpace = three.SRGBColorSpace;
+  tex.colorSpace = opts.colorSpace === "linear" ? three.NoColorSpace : three.SRGBColorSpace;
   if (opts.repeatX !== undefined && opts.repeatY !== undefined) {
     tex.wrapS = three.RepeatWrapping;
     tex.wrapT = three.RepeatWrapping;

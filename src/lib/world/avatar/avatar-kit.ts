@@ -3,7 +3,7 @@ import { createCurvedTorsoGeometry } from "@/lib/world/avatar/avatar-body-meshes
 import { createAllSculptedHeadGeos } from "@/lib/world/avatar/avatar-head-sculpt";
 import type { AvatarSharedKit } from "@/lib/world/avatar/avatar-types";
 import { softBox, turnedProfile } from "@/lib/world/model-geometry";
-import { createSoftRadialTexture } from "@/lib/world/three-textures";
+import { createClothWeaveTexture, createSoftRadialTexture } from "@/lib/world/three-textures";
 
 export function createAvatarSharedKit(three: typeof THREE): AvatarSharedKit {
   const shadowTex = createSoftRadialTexture(
@@ -11,6 +11,7 @@ export function createAvatarSharedKit(three: typeof THREE): AvatarSharedKit {
     "rgba(18, 36, 20, 0.4)",
     "rgba(18, 36, 20, 0)",
   );
+  const clothTex = createClothWeaveTexture(three, 2);
 
   // Smooth 19-ring lathe profile (identical Tuwid silhouette, clean vertex density for Yuko/Kuba curve!)
   const torsoGeo = turnedProfile(three, [
@@ -105,6 +106,7 @@ export function createAvatarSharedKit(three: typeof THREE): AvatarSharedKit {
     zoneAuraWallGeo: new three.CylinderGeometry(0.5, 0.56, 0.72, 16, 1, true),
     shadowGeo: new three.PlaneGeometry(0.84, 0.84),
     shadowTex,
+    clothTex,
     pantsMat: new three.MeshStandardMaterial({ color: "#364152", roughness: 0.8 }),
     pantsCuffMat: new three.MeshStandardMaterial({ color: "#475569", roughness: 0.8 }),
     shoeMat: new three.MeshStandardMaterial({ color: "#334362", roughness: 0.8 }),

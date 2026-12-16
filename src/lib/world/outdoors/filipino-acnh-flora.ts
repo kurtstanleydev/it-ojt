@@ -8,8 +8,9 @@ import {
   FIESTA_POLE_COORDS,
   PHILIPPINE_BLOSSOM_TREES,
 } from "@/lib/world/outdoors/filipino-acnh-anchors";
+import { turnedProfile } from "@/lib/world/model-geometry";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
-import { createBarkTexture } from "@/lib/world/three-textures";
+import { createBarkTexture, createCanopyLeafTexture } from "@/lib/world/three-textures";
 
 export interface SteppingStoneSpec {
   readonly x: number;
@@ -60,14 +61,15 @@ export function buildFilipinoAcnhFlora(
     parent.add(stoneInst);
   }
 
-  // 2. Philippine Blossom Trees (Golden Narra, Pink Banaba & Lush Mango)
+  // 2. Philippine Blossom Trees (Golden Narra, Pink Banaba & Lush Mango — flared-root trunks + leafy dappled canopies!)
   const barkMat = new three.MeshLambertMaterial({ map: sharedBarkTex ?? createBarkTexture(three, anisotropy) });
   const tCount = PHILIPPINE_BLOSSOM_TREES.length;
-  const blossomTrunkInst = new three.InstancedMesh(
-    new three.CylinderGeometry(0.22, 0.38, 1.9, 10),
-    barkMat,
-    tCount,
+  const blossomTrunkGeo = turnedProfile(
+    three,
+    [[0.48, 0], [0.4, 0.22], [0.3, 0.68], [0.24, 1.32], [0.22, 1.72], [0.28, 1.92]],
+    11,
   );
+  const blossomTrunkInst = new three.InstancedMesh(blossomTrunkGeo, barkMat, tCount);
   blossomTrunkInst.castShadow = true;
   const canopyOffsets: ReadonlyArray<readonly [number, number, number, number]> = [
     [0, 2.85, 0, 1.18],
@@ -75,14 +77,32 @@ export function buildFilipinoAcnhFlora(
     [0.78, 2.25, 0.3, 0.92],
     [0, 2.28, -0.7, 0.94],
   ];
-  const blossomCanopyMat = new three.MeshLambertMaterial({ color: "#FFFFFF" });
+  const blossomCanopyGeo = new three.IcosahedronGeometry(1, 1);
+  const bPos = blossomCanopyGeo.getAttribute("position");
+  const bCols: number[] = [];
+  for (let i = 0; i < bPos.count; i += 1) {
+    const x = bPos.getX(i);
+    const y = bPos.getY(i);
+    const z = bPos.getZ(i);
+    const r = 1 + Math.sin(x * 7 + y * 5) * Math.cos(z * 6) * 0.095;
+    bPos.setXYZ(i, x * r, y * r, z * r);
+    const light = (1 + y) * 0.5;
+    bCols.push(0.55 + light * 0.55, 0.55 + light * 0.55, 0.65 + light * 0.42);
+  }
+  blossomCanopyGeo.setAttribute("color", new three.Float32BufferAttribute(bCols, 3));
+  blossomCanopyGeo.computeVertexNormals();
+  const blossomCanopyMat = new three.MeshLambertMaterial({
+    color: "#FFFFFF",
+    map: createCanopyLeafTexture(three, anisotropy),
+    vertexColors: true,
+  });
   if (shaderUniforms) {
     attachFoliageWindShader(blossomCanopyMat, shaderUniforms, {
       amp: 0.08, freq: 1.4, baseOffset: -0.75, span: 1.85, backlight: 0.13, keySuffix: "blossom",
     });
   }
   const blossomCanopyInst = new three.InstancedMesh(
-    new three.IcosahedronGeometry(1, 1),
+    blossomCanopyGeo,
     blossomCanopyMat,
     tCount * canopyOffsets.length,
   );
@@ -98,7 +118,7 @@ export function buildFilipinoAcnhFlora(
   PHILIPPINE_BLOSSOM_TREES.forEach((t, idx) => {
     const x3 = to3dX(t.x);
     const z3 = to3dZ(t.y);
-    dummy.position.set(x3, 0.95 * t.scale, z3);
+    dummy.position.set(x3, 0, z3);
     dummy.rotation.set(0, idx * 0.9, 0);
     dummy.scale.setScalar(t.scale);
     dummy.updateMatrix();

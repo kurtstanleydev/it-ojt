@@ -22,6 +22,20 @@ export {
   createWovenRugTexture,
 } from "@/lib/world/textures/ground-textures";
 
+export {
+  createAsphaltBumpTexture,
+  createBeadboardWainscotTexture,
+  createCanopyLeafTexture,
+  createClothWeaveTexture,
+  createCobbleBumpTexture,
+  createConcretePadBumpTexture,
+  createCorkboardTexture,
+  createDeskWoodGrainTexture,
+  createGpGarageDoorTexture,
+  createKeyboardTexture,
+  createWoodPlankBumpTexture,
+} from "@/lib/world/textures/procedural-surface-textures";
+
 export { createCircularEmblemTexture } from "@/lib/world/textures/emblem-textures";
 
 export {

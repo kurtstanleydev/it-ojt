@@ -99,6 +99,10 @@ export function buildThreeOfficeRoom(
     {
       woodTrimMat: shell.mats.woodTrimMat,
       darkWoodMat: shell.mats.darkWoodMat,
+      terracottaMat: shell.mats.terracottaMat,
+      creamWallMat: shell.mats.creamWallMat,
+      sageTrimMat: shell.mats.sageTrimMat,
+      woodBumpTex: shell.mats.woodBumpTex,
       brassMat: shell.mats.brassMat,
       chromeMat: shell.mats.chromeMat,
       pendantBulbMat: decor.pendantBulbMat,
