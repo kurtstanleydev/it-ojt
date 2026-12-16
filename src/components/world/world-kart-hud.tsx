@@ -216,20 +216,20 @@ export function WorldKartHud({
 
       {/* Live Track Radar for Active Circuit */}
       <div className="absolute top-14 right-3 hidden overflow-hidden rounded-xl border border-zinc-700/80 bg-zinc-950/84 p-1.5 shadow-lg sm:block">
-        <svg viewBox={track.radarViewBox} className="h-[92px] w-[96px]" aria-hidden="true">
-          <path d={trackSvgPath} fill="none" stroke="rgba(148,163,184,0.45)" strokeWidth="15" strokeLinejoin="round" />
-          <path d={trackSvgPath} fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="3" strokeLinejoin="round" />
-          <line x1={sf.x - 10} y1={sf.z} x2={sf.x + 10} y2={sf.z} stroke="#F8FAFC" strokeWidth="4.5" />
+        <svg viewBox={track.radarViewBox} className="h-[96px] w-[100px]" aria-hidden="true">
+          <path d={trackSvgPath} fill="none" stroke="rgba(148,163,184,0.48)" strokeWidth="22" strokeLinejoin="round" />
+          <path d={trackSvgPath} fill="none" stroke="rgba(255,255,255,0.24)" strokeWidth="4.5" strokeLinejoin="round" />
+          <line x1={sf.x - 15} y1={sf.z} x2={sf.x + 15} y2={sf.z} stroke="#F8FAFC" strokeWidth="6" />
           {frame.items.bananas.map((b, idx) => (
-            <circle key={`b-${idx}`} cx={b.x} cy={b.z} r="4.5" fill="#FACC15" />
+            <circle key={`b-${idx}`} cx={b.x} cy={b.z} r="6.5" fill="#FACC15" />
           ))}
           {frame.items.shells.map((s, idx) => (
-            <circle key={`s-${idx}`} cx={s.x} cy={s.z} r="5.5" fill="#FB7185" />
+            <circle key={`s-${idx}`} cx={s.x} cy={s.z} r="8" fill="#FB7185" />
           ))}
           {frame.rivals.map((rv, idx) => (
-            <circle key={idx} cx={rv.x} cy={rv.z} r="7.5" fill={RIVAL_DOT_COLORS[idx] ?? "#94A3B8"} stroke="#0F172A" strokeWidth="2.5" />
+            <circle key={idx} cx={rv.x} cy={rv.z} r="10.5" fill={RIVAL_DOT_COLORS[idx] ?? "#94A3B8"} stroke="#0F172A" strokeWidth="3.5" />
           ))}
-          <circle cx={frame.player.x} cy={frame.player.z} r="9" fill="#EF4444" stroke="#FFFFFF" strokeWidth="3" />
+          <circle cx={frame.player.x} cy={frame.player.z} r="12.5" fill="#EF4444" stroke="#FFFFFF" strokeWidth="4" />
         </svg>
       </div>
 

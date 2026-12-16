@@ -10,8 +10,8 @@ import { triggerWorldHaptic } from "@/lib/world/game-feel";
 import { createMatchId, shouldAdoptRemoteLobby } from "@/lib/world/games/multiplayer-sync";
 import {
   applyRacquetNetSnapshot, createRacquetMatch, exportRacquetNetSnapshot, snapshotRacquetFrame,
-  stepRacquetMatch, triggerRacquetAwaken, triggerRacquetDash, triggerRacquetJump, triggerRacquetShot,
-  triggerRacquetSpirit,
+  stepRacquetMatch, triggerRacquetAwaken, triggerRacquetBubble, triggerRacquetDash, triggerRacquetEmote,
+  triggerRacquetJump, triggerRacquetShot, triggerRacquetSpirit,
   type BadmintonSpiritId, type RacquetCameraMode, type RacquetDifficulty, type RacquetInput, type RacquetLiveFrame,
   type RacquetMatchMode, type RacquetMatchState, type RacquetNetSnapshot, type RacquetShotKind, type RacquetSport,
   type RacquetTimingGrade,
@@ -79,7 +79,9 @@ export function WorldRacquetHud({
   const flashSeqRef = useRef(0);
   const chargeStartRef = useRef<number | null>(null);
   const pointerAimXRef = useRef(0);
-  const inputRef = useRef<RacquetInput>({ moveX: 0, moveZ: 0, aimX: 0 });
+  const pointerAimYRef = useRef(0);
+  const hasMouseAimRef = useRef(false);
+  const inputRef = useRef<RacquetInput>({ moveX: 0, moveZ: 0, aimX: 0, aimZ: 0 });
   const keysRef = useRef({ up: false, down: false, left: false, right: false });
   const padRef = useRef<HTMLDivElement | null>(null);
   const padPtrRef = useRef<number | null>(null);
@@ -132,12 +134,13 @@ export function WorldRacquetHud({
     const sim = simRef.current;
     if (!isBadminton || inSetupRef.current || menuOpenRef.current || sim.status !== "playing") return;
     if (sim.phase === "serve") { fireShot("drive", 0); return; }
+    const heldCharge = chargeStartRef.current !== null ? Math.min(1, Math.max(0, (performance.now() - chargeStartRef.current - 115) / 380)) : 0;
     if (sim.mode === "pvp" && hostIdRef.current !== currentUserId) {
-      if (sim.opponentJumpY > 0.12) fireShot("smash", 0.88);
+      if (sim.opponentJumpY > 0.12) { chargeStartRef.current = null; fireShot("smash", Math.max(0.84, heldCharge)); }
       else sendWorldEvent(TOPIC, { kind: "input", sport, matchId: matchIdRef.current, userId: currentUserId, moveX: -inputRef.current.moveX, moveZ: -inputRef.current.moveZ, jump: true });
       return;
     }
-    if (sim.playerJumpY > 0.12) { fireShot("smash", 0.88); return; }
+    if (sim.playerJumpY > 0.12) { chargeStartRef.current = null; fireShot("smash", Math.max(0.84, heldCharge)); return; }
     triggerRacquetJump(sim, "player");
   }, [currentUserId, fireShot, isBadminton, sendWorldEvent, sport]);
 
@@ -145,10 +148,8 @@ export function WorldRacquetHud({
     const sim = simRef.current;
     if (inSetupRef.current || menuOpenRef.current || sim.status !== "playing") return;
     if (sim.phase === "serve") { fireShot("drive", 0); return; }
-    const myJumpY = sim.mode === "pvp" && hostIdRef.current !== currentUserId ? sim.opponentJumpY : sim.playerJumpY;
-    if (isBadminton && (myJumpY > 0.14 || sim.isSelfSet)) { fireShot("smash", 0.9); return; }
-    chargeStartRef.current = performance.now();
-  }, [currentUserId, fireShot, isBadminton]);
+    if (chargeStartRef.current === null) chargeStartRef.current = performance.now();
+  }, [fireShot]);
 
   const releaseSwingCharge = useCallback(() => {
     if (chargeStartRef.current === null) return;
@@ -156,8 +157,10 @@ export function WorldRacquetHud({
     chargeStartRef.current = null;
     const sim = simRef.current;
     const myJumpY = sim.mode === "pvp" && hostIdRef.current !== currentUserId ? sim.opponentJumpY : sim.playerJumpY;
-    const charge = Math.min(1, heldMs / 420);
-    fireShot(isBadminton && (myJumpY > 0.14 || sim.isSelfSet) ? "smash" : "drive", isBadminton && (myJumpY > 0.14 || sim.isSelfSet) ? Math.max(0.7, charge) : charge);
+    const isTap = heldMs < 120;
+    const charge = isTap ? 0 : Math.min(1, (heldMs - 115) / 380);
+    const isAirSpike = isBadminton && (myJumpY > 0.14 || sim.isSelfSet);
+    fireShot(isAirSpike ? "smash" : "drive", isAirSpike ? (isTap ? 0.55 : Math.max(0.68, charge)) : charge);
   }, [currentUserId, fireShot, isBadminton]);
 
   const cancelSwingCharge = useCallback(() => { chargeStartRef.current = null; }, []);
@@ -178,6 +181,18 @@ export function WorldRacquetHud({
     if (!isBadminton || inSetupRef.current || menuOpenRef.current || sim.status !== "playing") return;
     if (sim.mode === "pvp" && hostIdRef.current !== currentUserId) return;
     triggerRacquetAwaken(sim);
+  }, [currentUserId, isBadminton]);
+  const fireBubble = useCallback(() => {
+    const sim = simRef.current;
+    if (!isBadminton || inSetupRef.current || menuOpenRef.current || sim.status !== "playing") return;
+    if (sim.mode === "pvp" && hostIdRef.current !== currentUserId) return;
+    triggerRacquetBubble(sim);
+  }, [currentUserId, isBadminton]);
+  const fireEmote = useCallback(() => {
+    const sim = simRef.current;
+    if (!isBadminton || inSetupRef.current || menuOpenRef.current || sim.status !== "playing") return;
+    if (sim.mode === "pvp" && hostIdRef.current !== currentUserId) return;
+    triggerRacquetEmote(sim);
   }, [currentUserId, isBadminton]);
 
   useEffect(() => {
@@ -236,9 +251,11 @@ export function WorldRacquetHud({
       if (!inSetupRef.current) {
         const isHost = sim.mode !== "pvp" || hostIdRef.current === currentUserId;
         const persp = isHost ? "player" : "opponent";
-        const charging = chargeStartRef.current !== null && sim.phase === "rally" ? Math.min(1, (nowMs - chargeStartRef.current) / 420) : 0;
+        const heldMs = chargeStartRef.current !== null && sim.phase === "rally" ? nowMs - chargeStartRef.current : 0;
+        const charging = heldMs <= 115 ? 0 : Math.min(1, (heldMs - 115) / 380);
         inputRef.current.charging = charging;
-        inputRef.current.aimX = Math.abs(inputRef.current.moveX) > 0.12 ? inputRef.current.moveX : pointerAimXRef.current;
+        inputRef.current.aimX = hasMouseAimRef.current ? pointerAimXRef.current : inputRef.current.moveX;
+        inputRef.current.aimZ = hasMouseAimRef.current ? pointerAimYRef.current : inputRef.current.moveZ;
         if (charging > 0.28) playRacquetSfx(sport, "charge", charging * 100);
         if (isHost && !menuOpenRef.current) stepRacquetMatch(sim, inputRef.current, dt, nowMs);
         scratchRef.current ??= snapshotRacquetFrame(sim, undefined, persp, cameraModeRef.current);
@@ -262,6 +279,8 @@ export function WorldRacquetHud({
             playRacquetSfx(sport, spCue, sim.tension); triggerWorldHaptic("heavy");
             showFlash(sim.callout, sim.lastSpiritUsed === "frost" ? "frost" : sim.lastSpiritUsed === "curve" ? "cyan" : "gold", sim.spiritArmed ? "none" : grade);
           } else if (sim.lastCue === "awaken") { playRacquetSfx(sport, "awaken", sim.tension); triggerWorldHaptic("heavy"); showFlash(sim.callout || "AWAKENED OVERDRIVE!", "gold"); }
+          else if (sim.lastCue === "bubble") { playRacquetSfx(sport, sim.callout === "BUBBLE SAVE!" ? "set" : "spirit", sim.tension); triggerWorldHaptic("tap"); showFlash(sim.callout || "BUBBLE GUARD!", "cyan"); }
+          else if (sim.lastCue === "emote") { triggerWorldHaptic("tap"); showFlash(sim.callout || "COURT FLEX!", "gold"); }
           else if (sim.lastCue === "smash") { playRacquetSfx(sport, isBadminton && sim.playerJumpY > 0.14 ? "spike" : "smash", sim.tension); triggerWorldHaptic("heavy"); showFlash(glam ? "Pak! Put-away smash!" : sim.callout || "SMASH!", "rose", grade); }
           else if (sim.lastCue === "drop") { playRacquetSfx(sport, "drop", sim.tension); triggerWorldHaptic("tap"); if (glam) showFlash(GLAM_DINK[sim.cueSeq % GLAM_DINK.length]!, "emerald"); else if (sim.callout) showFlash(sim.callout, "emerald", grade); }
           else if (sim.lastCue === "serve") { playRacquetSfx(sport, "serve"); if (glam) showFlash(GLAM_SERVE[sim.cueSeq % GLAM_SERVE.length]!, "cyan"); }
@@ -321,14 +340,22 @@ export function WorldRacquetHud({
       else if (k === "c") { e.preventDefault(); cycleCamera(); }
       else if (k === "1") { e.preventDefault(); fireSpirit(); }
       else if (k === "2") { e.preventDefault(); fireAwaken(); }
+      else if (k === "b") { e.preventDefault(); fireBubble(); }
+      else if (k === "v") { e.preventDefault(); fireEmote(); }
     };
     const onKeyUp = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
       if ((k === "f" || (!isBadminton && k === " ")) && chargeStartRef.current !== null) { releaseSwingCharge(); return; }
       setKey(e, false);
     };
+    const updatePointerAim = (clientX: number, clientY: number) => {
+      hasMouseAimRef.current = true;
+      pointerAimXRef.current = Math.max(-1, Math.min(1, ((clientX / Math.max(1, window.innerWidth)) * 2 - 1) * 1.18));
+      pointerAimYRef.current = Math.max(-1, Math.min(1, ((clientY / Math.max(1, window.innerHeight)) * 2 - 1) * 1.24));
+    };
     const onMouseDown = (e: MouseEvent) => {
       if (inSetupRef.current || menuOpenRef.current || simRef.current.status !== "playing" || isInteractiveTarget(e.target)) return;
+      updatePointerAim(e.clientX, e.clientY);
       if (e.button === 0) startSwingCharge();
       else if (e.button === 2) { e.preventDefault(); fireShot(isBadminton ? "set" : "drop", 0); }
     };
@@ -338,7 +365,7 @@ export function WorldRacquetHud({
     };
     const onPointerMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse" || inSetupRef.current || menuOpenRef.current) return;
-      pointerAimXRef.current = Math.max(-1, Math.min(1, ((e.clientX / Math.max(1, window.innerWidth)) * 2 - 1) * 1.15));
+      updatePointerAim(e.clientX, e.clientY);
     };
     const onBlur = () => {
       chargeStartRef.current = null;
@@ -355,7 +382,7 @@ export function WorldRacquetHud({
       window.removeEventListener("contextmenu", onContextMenu); window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("blur", onBlur);
     };
-  }, [cycleCamera, fireAwaken, fireDash, fireJump, fireShot, fireSpirit, isBadminton, onExit, releaseSwingCharge, setPaused, startSwingCharge, syncMove]);
+  }, [cycleCamera, fireAwaken, fireBubble, fireDash, fireEmote, fireJump, fireShot, fireSpirit, isBadminton, onExit, releaseSwingCharge, setPaused, startSwingCharge, syncMove]);
 
   function startMatch(mode: RacquetMatchMode, diff: RacquetDifficulty, spirit: BadmintonSpiritId) {
     matchIdRef.current = createMatchId(sport); hostIdRef.current = currentUserId;
@@ -384,7 +411,7 @@ export function WorldRacquetHud({
     const z = Math.max(-1, Math.min(1, (clientY - (r.top + r.height * 0.5)) / (r.height * 0.42)));
     padVecRef.current.x = x; padVecRef.current.z = z; setPadKnob({ x, z }); syncMove();
   }
-  const onPadDown = (e: ReactPointerEvent<HTMLDivElement>) => { e.currentTarget.setPointerCapture(e.pointerId); padPtrRef.current = e.pointerId; updatePad(e.clientX, e.clientY); };
+  const onPadDown = (e: ReactPointerEvent<HTMLDivElement>) => { hasMouseAimRef.current = false; e.currentTarget.setPointerCapture(e.pointerId); padPtrRef.current = e.pointerId; updatePad(e.clientX, e.clientY); };
   const onPadMove = (e: ReactPointerEvent<HTMLDivElement>) => { if (padPtrRef.current === e.pointerId) updatePad(e.clientX, e.clientY); };
   const resetPad = () => { padPtrRef.current = null; padVecRef.current = { x: 0, z: 0 }; setPadKnob({ x: 0, z: 0 }); syncMove(); };
 
@@ -408,6 +435,7 @@ export function WorldRacquetHud({
         onCycleCamera={cycleCamera} onOpenMenu={() => setPaused(true)} onExit={onExit}
         onFireShot={fireShot} onStartCharge={startSwingCharge} onReleaseCharge={releaseSwingCharge} onCancelCharge={cancelSwingCharge}
         onFireJump={fireJump} onFireDash={fireDash} onFireSpirit={fireSpirit} onFireAwaken={fireAwaken}
+        onFireBubble={fireBubble} onFireEmote={fireEmote}
         onPadDown={onPadDown} onPadMove={onPadMove} onPadReset={resetPad}
       />
       {menuOpen ? (

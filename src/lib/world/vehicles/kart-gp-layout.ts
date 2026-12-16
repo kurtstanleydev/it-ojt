@@ -1,7 +1,14 @@
 /**
- * Pure 3D-meter spline, projection, and runoff math shared 1:1 by all 6 Grand Prix Karting
- * circuits (`kart-gp-tracks.ts`), physics, 3D GP arenas, HUD radar SVG, and Vitest.
+ * Pure 3D-meter spline, O(1) hinted projection, and runoff math shared 1:1 by all 6 Grand Prix
+ * Karting circuits (`kart-gp-tracks.ts`), physics, 3D GP arenas, HUD radar SVG, and Vitest.
  */
+import {
+  buildAirRingAfterRamp,
+  buildSweeperSpec,
+  type GpAirRingSpec,
+  type GpPulseHazardSpec,
+  type GpSweeperSpec,
+} from "@/lib/world/vehicles/kart-gp-hazards";
 
 export interface GpPoint2D {
   readonly x: number;
@@ -65,14 +72,18 @@ export interface GpProjectionOut {
   segYaw: number;
   cx: number;
   cz: number;
+  segIndex?: number;
 }
 
-export const GP_TRACK_HALF_WIDTH_M = 4.7;
-export const GP_CURB_OUTER_M = 5.22;
-export const GP_WALL_HALF_WIDTH_M = 8.4;
+export const GP_TRACK_HALF_WIDTH_M = 6.2;
+export const GP_CURB_OUTER_M = 6.85;
+export const GP_WALL_HALF_WIDTH_M = 10.6;
+export const GP_ITEM_BOX_SPACING_M = 3.85;
 export const GP_START_FINISH_POS: GpPoint2D = { x: 104, z: 24 };
 
 const SUBDIVS = 8;
+const HINT_WINDOW_HALF = 10;
+const HINT_FALLBACK_SQ = 18 * 18;
 
 function wrapAngle(a: number): number {
   let d = a;
@@ -161,7 +172,22 @@ export function placeSpotOnSpline(
   return { x: cur.x + rx * lateral, z: cur.z + rz * lateral, yaw: Math.atan2(dx, dz) };
 }
 
-export function computeRadarViewBox(pts: readonly GpPoint2D[], pad = 22): string {
+export function placeSweeperOnSpline(
+  pts: readonly GpPoint2D[],
+  idx: number,
+  amplitude: number,
+  speedRad: number,
+  phase: number,
+  radius = 1.05,
+): GpSweeperSpec {
+  const n = pts.length;
+  const prev = pts[(idx - 1 + n) % n]!;
+  const cur = pts[((idx % n) + n) % n]!;
+  const nxt = pts[(idx + 1) % n]!;
+  return buildSweeperSpec(cur.x, cur.z, nxt.x - prev.x, nxt.z - prev.z, amplitude, speedRad, phase, radius);
+}
+
+export function computeRadarViewBox(pts: readonly GpPoint2D[], pad = 32): string {
   let minX = Infinity; let maxX = -Infinity;
   let minZ = Infinity; let maxZ = -Infinity;
   for (let i = 0; i < pts.length; i += 1) {
@@ -200,40 +226,86 @@ export function sampleGpLoop(loop: PrecomputedGpLoop, rawDist: number, out: GpLo
   return out;
 }
 
-/** Projects any 3D point `(px, pz)` onto a GP centerline loop with zero allocations. */
+function testSegmentProjection(
+  loop: PrecomputedGpLoop,
+  i: number,
+  n: number,
+  px: number,
+  pz: number,
+  bestSq: number,
+  bestIdx: number,
+  out: GpProjectionOut,
+): number {
+  const nxt = (i + 1) % n;
+  const ax = loop.pointsX[i]!;
+  const az = loop.pointsZ[i]!;
+  const vx = loop.pointsX[nxt]! - ax;
+  const vz = loop.pointsZ[nxt]! - az;
+  const lenSq = vx * vx + vz * vz;
+  if (lenSq < 1e-6) return bestSq;
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / lenSq));
+  const cx = ax + vx * t;
+  const cz = az + vz * t;
+  const dx = px - cx;
+  const dz = pz - cz;
+  const dSq = dx * dx + dz * dz;
+  const strictlyCloser = dSq < bestSq - 1e-10;
+  const tiedLowerIndex = Math.abs(dSq - bestSq) <= 1e-10 && (bestIdx < 0 || i < bestIdx);
+  if (strictlyCloser || tiedLowerIndex) {
+    const segLen = Math.sqrt(lenSq);
+    const signedCross = dx * -vz + dz * vx;
+    const distFromCenter = Math.sqrt(dSq);
+    const rawDist = loop.cumLen[i]! + t * segLen;
+    out.dist = rawDist >= loop.totalLength - 1e-4 ? 0 : rawDist;
+    out.segYaw = loop.segYaw[i]!;
+    out.cx = cx;
+    out.cz = cz;
+    out.lateral = distFromCenter === 0 ? 0 : signedCross >= 0 ? distFromCenter : -distFromCenter;
+    out.segIndex = i;
+    return dSq;
+  }
+  return bestSq;
+}
+
+/**
+ * Projects any 3D point `(px, pz)` onto a GP centerline loop with zero allocations.
+ * When `hintSeg` is supplied, scans the 21-segment local window `[hintSeg-10..hintSeg+10]`
+ * first (~8.5x faster than full scan) and falls back cleanly on teleports or window boundary hits.
+ */
 export function projectOntoGpLoopInto(
   loop: PrecomputedGpLoop,
   px: number,
   pz: number,
   out: GpProjectionOut,
+  hintSeg?: number,
 ): GpProjectionOut {
   const n = loop.pointsX.length;
   let bestSq = Number.POSITIVE_INFINITY;
-  for (let i = 0; i < n; i += 1) {
-    const nxt = (i + 1) % n;
-    const ax = loop.pointsX[i]!;
-    const az = loop.pointsZ[i]!;
-    const vx = loop.pointsX[nxt]! - ax;
-    const vz = loop.pointsZ[nxt]! - az;
-    const lenSq = vx * vx + vz * vz;
-    if (lenSq < 1e-6) continue;
-    const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / lenSq));
-    const cx = ax + vx * t;
-    const cz = az + vz * t;
-    const dx = px - cx;
-    const dz = pz - cz;
-    const dSq = dx * dx + dz * dz;
-    if (dSq < bestSq) {
-      bestSq = dSq;
-      const segLen = Math.sqrt(lenSq);
-      const signedCross = dx * -vz + dz * vx;
-      const distFromCenter = Math.sqrt(dSq);
-      out.dist = loop.cumLen[i]! + t * segLen;
-      out.segYaw = loop.segYaw[i]!;
-      out.cx = cx;
-      out.cz = cz;
-      out.lateral = distFromCenter === 0 ? 0 : signedCross >= 0 ? distFromCenter : -distFromCenter;
+  let bestIdx = -1;
+
+  if (hintSeg !== undefined && hintSeg >= 0 && hintSeg < n) {
+    let bestOffset = 0;
+    for (let off = -HINT_WINDOW_HALF; off <= HINT_WINDOW_HALF; off += 1) {
+      const idx = (hintSeg + off + n) % n;
+      const prevIdx = out.segIndex;
+      const nextBest = testSegmentProjection(loop, idx, n, px, pz, bestSq, bestIdx, out);
+      if (nextBest < bestSq || (out.segIndex === idx && prevIdx !== idx)) {
+        bestSq = nextBest;
+        bestIdx = idx;
+        bestOffset = off;
+      }
     }
+    if (bestSq <= HINT_FALLBACK_SQ && Math.abs(bestOffset) < HINT_WINDOW_HALF) {
+      return out;
+    }
+    bestSq = Number.POSITIVE_INFINITY;
+    bestIdx = -1;
+  }
+
+  for (let i = 0; i < n; i += 1) {
+    const nextBest = testSegmentProjection(loop, i, n, px, pz, bestSq, bestIdx, out);
+    if (out.segIndex === i) bestIdx = i;
+    bestSq = nextBest;
   }
   return out;
 }
@@ -257,50 +329,67 @@ export function isInsideRunoffTraps(
   return false;
 }
 
-// Default OJT International Circuit re-exports (backward compatible with existing tests & callers)
+// Default OJT International Circuit (1.64 km, 12.4m wide asphalt, straight East Pit Straight x = 104)
 export const GP_CONTROL_WAYPOINTS: readonly GpPoint2D[] = [
-  { x: 104, z: 24 },   { x: 104, z: -26 },  { x: 104, z: -72 },  { x: 84, z: -116 },
-  { x: 40, z: -130 },  { x: 0, z: -92 },    { x: -44, z: -126 }, { x: -98, z: -130 },
-  { x: -144, z: -106 },{ x: -162, z: -58 }, { x: -136, z: -18 }, { x: -84, z: -4 },
-  { x: -72, z: 32 },   { x: -116, z: 54 },  { x: -146, z: 86 },  { x: -114, z: 122 },
-  { x: -58, z: 120 },  { x: -4, z: 114 },   { x: 48, z: 120 },   { x: 92, z: 104 },
-  { x: 112, z: 76 },   { x: 104, z: 52 },
+  { x: 104, z: 24 },    { x: 104, z: -44 },   { x: 104, z: -110 },  { x: 80, z: -176 },
+  { x: 16, z: -214 },   { x: -50, z: -172 },  { x: -120, z: -214 }, { x: -198, z: -222 },
+  { x: -272, z: -188 }, { x: -310, z: -120 }, { x: -292, z: -42 },  { x: -226, z: 12 },
+  { x: -176, z: 68 },   { x: -236, z: 126 },  { x: -268, z: 186 },  { x: -206, z: 226 },
+  { x: -122, z: 222 },  { x: -38, z: 214 },   { x: 42, z: 218 },    { x: 96, z: 184 },
+  { x: 104, z: 132 },   { x: 104, z: 80 },
 ] as const;
 
 export const GP_SPLINE_POINTS: readonly GpPoint2D[] = buildGpSplineFromWaypoints(GP_CONTROL_WAYPOINTS);
 export const GP_PRECOMPUTED_LOOP: PrecomputedGpLoop = buildPrecomputedGpLoopFromSpline(GP_SPLINE_POINTS);
 export const GP_BOOST_PADS: readonly GpOrientedSpot[] = ([
-  [10, 0.0], [34, -1.6], [82, 0.0], [110, 1.8], [136, -1.6], [154, 1.5],
+  [10, 0.0], [34, -2.1], [54, 2.0], [82, 0.0], [108, 2.2], [128, -2.0], [140, 2.1], [156, 0.0],
 ] as const).map(([idx, lat]) => placeSpotOnSpline(GP_SPLINE_POINTS, idx, lat));
 export const GP_JUMP_RAMPS: readonly GpOrientedSpot[] = ([
-  [54, 1.4], [142, 1.5],
+  [48, 1.8], [92, -1.7], [136, 1.8],
 ] as const).map(([idx, lat]) => placeSpotOnSpline(GP_SPLINE_POINTS, idx, lat));
+export const GP_AIR_RINGS: readonly GpAirRingSpec[] = GP_JUMP_RAMPS.map((r) =>
+  buildAirRingAfterRamp(r.x, r.z, r.yaw),
+);
 export const GP_OIL_SLICKS: readonly GpOilSlickSpec[] = ([
-  [28, 1.9, 1.85], [66, -1.7, 1.9], [98, 1.8, 1.85], [126, -1.8, 1.95], [160, -1.5, 1.85],
+  [28, 2.4, 2.0], [64, -2.3, 2.05], [86, 2.3, 1.95], [104, -2.4, 2.0], [122, 2.2, 2.05], [148, -2.2, 2.0],
 ] as const).map(([idx, lat, radius]) => {
   const p = placeSpotOnSpline(GP_SPLINE_POINTS, idx, lat);
   return { x: p.x, z: p.z, radius };
 });
 export const GP_CHICANE_CONES: readonly GpConeObstacleSpec[] = ([
-  [40, -3.55], [41, -3.55], [94, 3.6], [95, 3.6], [105, -3.55], [106, -3.55],
+  [38, -4.4], [39, -4.4], [43, 4.4], [44, 4.4],
+  [96, 4.4], [97, 4.4], [101, -4.4], [102, -4.4],
+  [144, -4.4], [145, -4.4],
 ] as const).map(([idx, lat]) => {
   const p = placeSpotOnSpline(GP_SPLINE_POINTS, idx, lat);
   return { x: p.x, z: p.z, radius: 0.72 };
 });
-export const GP_ITEM_BOX_SLOTS: readonly GpItemBoxSlot[] = ([14, 58, 102, 146] as const).flatMap(
+export const GP_SWEEPERS: readonly GpSweeperSpec[] = ([
+  [58, 4.4, 1.55, 0.2],
+  [114, 4.5, 1.75, 2.1],
+  [146, 4.4, 1.65, 4.0],
+] as const).map(([idx, amp, spd, phase]) => placeSweeperOnSpline(GP_SPLINE_POINTS, idx, amp, spd, phase));
+export const GP_PULSE_HAZARDS: readonly GpPulseHazardSpec[] = ([
+  [74, 0.0, 2.55, 5.2, 1.65, 1.15, 0.6],
+  [126, 0.0, 2.55, 5.0, 1.6, 1.1, 2.8],
+] as const).map(([idx, lat, radius, periodSec, activeDurSec, warnDurSec, phaseOffsetSec]) => {
+  const p = placeSpotOnSpline(GP_SPLINE_POINTS, idx, lat);
+  return { x: p.x, z: p.z, yaw: p.yaw, radius, periodSec, activeDurSec, warnDurSec, phaseOffsetSec };
+});
+export const GP_ITEM_BOX_SLOTS: readonly GpItemBoxSlot[] = ([14, 44, 80, 116, 150] as const).flatMap(
   (rowIdx, r) =>
-    ([-3.05, 0, 3.05] as const).map((lat, c) => {
+    ([-GP_ITEM_BOX_SPACING_M, 0, GP_ITEM_BOX_SPACING_M] as const).map((lat, c) => {
       const p = placeSpotOnSpline(GP_SPLINE_POINTS, rowIdx, lat);
       return { id: r * 3 + c, x: p.x, z: p.z, yaw: p.yaw };
     }),
 );
 export const GP_GRAVEL_TRAPS: readonly GpRunoffTrapSpec[] = [
-  { x: 95, z: -124, w: 26, d: 10.5, rotY: 0.56 },
-  { x: -170, z: -76, w: 13, d: 34, rotY: 0.22 },
-  { x: -156, z: 74, w: 13, d: 28, rotY: -0.34 },
-  { x: -122, z: 132, w: 26, d: 10, rotY: -0.25 },
-  { x: 108, z: 108, w: 24, d: 10.5, rotY: -0.62 },
-  { x: 0, z: -80, w: 20, d: 8.5, rotY: 0.04 },
+  { x: 94, z: -188, w: 30, d: 13, rotY: 0.52 },
+  { x: -324, z: -124, w: 14, d: 40, rotY: 0.14 },
+  { x: -282, z: 184, w: 14, d: 34, rotY: -0.36 },
+  { x: -214, z: 240, w: 30, d: 13, rotY: -0.18 },
+  { x: 112, z: 192, w: 28, d: 13, rotY: -0.62 },
+  { x: -50, z: -156, w: 24, d: 11, rotY: 0.04 },
 ];
 
 export function isInsideGpGravelTrap(x: number, z: number): boolean {

@@ -54,6 +54,8 @@ export function applyRacquetAvatarPose(
   const heightScale = rs.heightPreset === "short" ? 0.78 : rs.heightPreset === "tall" ? 1.15 : 1.0;
   const awakenBurstT = pose.awakenBurstT ?? 0;
   const diveSlideT = pose.diveSlideT ?? 0;
+  const emoteT = pose.emoteT ?? 0;
+  const bubbleActive = Boolean(pose.bubbleActive);
   const isSelfSet = Boolean(pose.isSelfSet);
   const tensionNorm = Math.max(0, Math.min(1, (pose.tension ?? 0) / 100));
   const burstRatio = Math.max(0, Math.min(1, awakenBurstT / 0.65));
@@ -139,8 +141,9 @@ export function applyRacquetAvatarPose(
     return;
   }
 
-  const highFocus = pose.swing > 0.15 || charge > 0.2 || dashRatio > 0.08 || diveEnv > 0.05 || burstEnv > 0.05 || pose.jumpY > 0.15;
-  setAvatarFaceExpression(parts, highFocus ? "focus" : "neutral");
+  const emoteActive = emoteT > 0.01 && pose.swing <= 0.02 && charge <= 0.02 && diveEnv <= 0.03 && pose.jumpY <= 0.1;
+  const highFocus = pose.swing > 0.15 || charge > 0.2 || dashRatio > 0.08 || diveEnv > 0.05 || burstEnv > 0.05 || pose.jumpY > 0.15 || bubbleActive;
+  setAvatarFaceExpression(parts, emoteActive ? "happy" : highFocus ? "focus" : "neutral");
 
   // 1. Horizontal Sliding Dive-Save Choreography (`diveSlideT > 0.01`)
   if (diveEnv > 0.03) {
@@ -220,6 +223,35 @@ export function applyRacquetAvatarPose(
     leftLegPivot.rotation.x = -0.36 * burstEnv + leftLegPivot.rotation.x * (1 - burstEnv);
     rightLegPivot.rotation.x = 0.38 * burstEnv + rightLegPivot.rotation.x * (1 - burstEnv);
     extraHeadPitch = -0.28 * burstEnv;
+  } else if (emoteActive) {
+    // 3B. Court Emote Flourish (`V`): energetic racket-twirl + fist-pump celebration (never blocks strikes!)
+    const eProg = 1 - Math.min(1, emoteT / 0.85);
+    const eEnv = Math.sin(eProg * Math.PI);
+    const twirl = reducedMotion ? 0.55 : eProg * Math.PI * 4;
+    const pump = reducedMotion ? 0 : Math.sin(eProg * Math.PI * 4) * 0.45;
+    posY += (reducedMotion ? 0.05 : Math.abs(Math.sin(eProg * Math.PI * 2)) * 0.1) * eEnv;
+    torsoPitch = -0.14 * eEnv + torsoPitch * (1 - eEnv);
+    torsoYaw += Math.sin(eProg * Math.PI * 2) * 0.38 * eEnv;
+    torsoRoll += Math.sin(eProg * Math.PI * 2) * 0.12 * eEnv;
+    rArmX = -2.32 * eEnv + rArmX * (1 - eEnv);
+    rArmY = twirl * eEnv;
+    rArmZ = -0.44 * eEnv + rArmZ * (1 - eEnv);
+    bArmX = (-1.65 + pump) * eEnv + bArmX * (1 - eEnv);
+    bArmZ = 0.56 * eEnv + bArmZ * (1 - eEnv);
+    extraHeadPitch = -0.16 * eEnv;
+  } else if (bubbleActive && pose.swing <= 0.02 && charge <= 0.02) {
+    // 3C. Bubble Guard Ready Stance (`B`): lowered wide defensive base with racket braced across chest
+    posY -= 0.055;
+    torsoPitch += 0.14;
+    rArmX = -1.26;
+    rArmY = 0.42;
+    rArmZ = 0.22;
+    bArmX = -0.92;
+    bArmZ = 0.66;
+    if (pose.jumpY <= 0.1 && dashRatio <= 0.05) {
+      leftLegPivot.rotation.x -= 0.22;
+      rightLegPivot.rotation.x += 0.22;
+    }
   }
 
   // 4. Deep Power-Swing Charge Coil + High-Frequency Micro-Tremble (`charge > 0.72`)

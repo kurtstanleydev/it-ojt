@@ -7,6 +7,8 @@ import { createRacquetSpiritVfx } from "@/lib/world/outdoors/racquet-spirit-vfx"
 import {
   buildArticulatedRivalRig,
   buildTaperedSlashGeometry,
+  buildTournamentShuttlecock,
+  createBubbleGuardTexture,
   createPickleballTexture,
 } from "@/lib/world/outdoors/sports-court-props";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
@@ -33,17 +35,8 @@ export function createRacquetMatchVisuals(
   const root = new three.Group();
   root.visible = false;
 
-  // Shuttlecock & Pickleball with smooth aerodynamic orientation + squash-and-stretch
-  const shuttleGroup = new three.Group();
-  const cork = new three.Mesh(new three.SphereGeometry(0.074, 10, 8), new three.MeshLambertMaterial({ color: "#FEF3C7" }));
-  const skirt = new three.Mesh(
-    new three.CylinderGeometry(0.168, 0.056, 0.22, 10, 1, true),
-    new three.MeshLambertMaterial({ color: "#FFFFFF", side: three.DoubleSide }),
-  );
-  skirt.position.y = 0.12;
-  const band = new three.Mesh(new three.CylinderGeometry(0.066, 0.062, 0.032, 10), new three.MeshLambertMaterial({ color: "#EF4444" }));
-  band.position.y = 0.028;
-  shuttleGroup.add(cork, skirt, band);
+  // Sculpted multi-ribbed tournament Shuttlecock (2 draws) & Pickleball with smooth aerodynamic orientation
+  const shuttleGroup = buildTournamentShuttlecock(three, anisotropy);
 
   const pickleMesh = new three.Mesh(
     new three.SphereGeometry(0.108, 12, 10),
@@ -118,10 +111,24 @@ export function createRacquetMatchVisuals(
   rivalTelegraph.rotation.x = -Math.PI / 2;
   rivalTelegraph.visible = false;
 
+  // Racket Rivals Bubble Guard (`B`) translucent cyan-gold dome (1 draw when active, 0 idle, gated off Potato!)
+  const bubbleMat = new three.MeshBasicMaterial({
+    map: createBubbleGuardTexture(three, anisotropy),
+    transparent: true,
+    opacity: 0.62,
+    depthWrite: false,
+    side: three.DoubleSide,
+  });
+  const bubbleDome = new three.Mesh(
+    new three.SphereGeometry(1.12, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.66),
+    bubbleMat,
+  );
+  bubbleDome.visible = false;
+
   const rivalRig = buildArticulatedRivalRig(three, mats);
   root.add(
     shuttleGroup, pickleMesh, ballShadow, landingOuter, landingInner,
-    impactRing, slashGroup, trailInst, sparkInst, playerRing, rivalTelegraph, rivalRig.group,
+    impactRing, slashGroup, trailInst, sparkInst, playerRing, rivalTelegraph, bubbleDome, rivalRig.group,
   );
   const spiritVfx = createRacquetSpiritVfx(three, root);
   parent.add(root);
@@ -365,12 +372,26 @@ export function createRacquetMatchVisuals(
       }
 
       playerRing.position.set(selfX, 0.055, selfZ);
+      const bubbleOn = isBadminton && !isGuest && frame.playerBubbleTimer > 0;
       playerRingMat.color.setHex(
-        frame.awakenTimer > 0 ? 0xfacc15 : frame.playerCharge > 0.12 ? 0xf59e0b
+        bubbleOn ? 0x22d3ee : frame.awakenTimer > 0 ? 0xfacc15 : frame.playerCharge > 0.12 ? 0xf59e0b
           : frame.spiritArmed ? (frame.spirit === "frost" ? 0x818cf8 : frame.spirit === "slam" ? 0xf59e0b : 0x2dd4bf)
             : (frame.playerDashT > 0 || frame.diveSlideT > 0) ? 0x22d3ee : frame.inSweetSpot ? 0x34d399 : 0x38bdf8,
       );
-      playerRing.scale.setScalar(frame.awakenTimer > 0 ? 1.28 : frame.playerCharge > 0.12 ? 1 + frame.playerCharge * 0.36 : frame.playerDashT > 0 ? 1.2 : 1);
+      playerRing.scale.setScalar(
+        bubbleOn ? 1.52 + Math.sin(nowSec * 16) * 0.06
+          : frame.awakenTimer > 0 ? 1.28 : frame.playerCharge > 0.12 ? 1 + frame.playerCharge * 0.36 : frame.playerDashT > 0 ? 1.2 : 1,
+      );
+      bubbleDome.visible = !potato && bubbleOn;
+      if (bubbleDome.visible) {
+        const bNorm = Math.min(1, frame.playerBubbleTimer / 0.85);
+        const popIn = Math.min(1, (1 - bNorm) * 7.5 + 0.35);
+        const pulse = popIn * (0.98 + Math.sin(nowSec * 16) * 0.035);
+        bubbleDome.position.set(selfX, selfJump + 0.64, selfZ);
+        bubbleDome.rotation.y = nowSec * 2.1;
+        bubbleDome.scale.set(pulse, pulse * 1.12, pulse);
+        bubbleMat.opacity = Math.min(0.66, Math.min(1, frame.playerBubbleTimer / 0.22) * 0.64);
+      }
       spiritVfx.sync(frame, dt, nowSec, quality, selfX, selfZ, selfJump, rivalX, rivalZ);
 
       // 6. Upgraded Rival Articulation (Jump-Spike Arch, Underhand Scoop & Squash-and-Stretch!)

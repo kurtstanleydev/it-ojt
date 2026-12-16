@@ -12,7 +12,7 @@ import {
   createCircularEmblemTexture,
   createShopSignTexture,
 } from "@/lib/world/three-textures";
-import { makeFrontSignBox } from "@/lib/world/three-utils";
+import { makeBatchableSignBox } from "@/lib/world/three-utils";
 
 /**
  * Builds the flagship modern tropical-contemporary Starbucks PH pavilion ("Starsbak").
@@ -185,18 +185,28 @@ export function buildStarsbakExterior(ctx: ShopBuildContext): void {
     textColor: "#FFFFFF",
     anisotropy,
   });
-  const sbSign = makeFrontSignBox(three, 3.45, 0.74, 0.16, sbSignTex, sbCharcoalMat, 0.38);
+  const sbSign = makeBatchableSignBox(three, 3.45, 0.74, 0.16, sbSignTex, sbCharcoalMat, 0.38);
   sbSign.position.set(0.68, 3.22, 2.78);
   starsbak.add(sbSign);
 
-  // Hand-Lettered Wooden A-Frame Chalkboard Menu (local (1.08, 2.92) -> exact hitbox)
+  // Hand-Lettered Wooden A-Frame Chalkboard Menu + Rear Easel Leg (local (1.08, 2.92) -> exact hitbox)
   const chalkTex = createChalkboardTexture(three, anisotropy);
-  const chalk = makeFrontSignBox(three, 0.64, 0.9, 0.08, chalkTex, kit.woodMat, 0.16);
+  const chalk = makeBatchableSignBox(three, 0.64, 0.9, 0.08, chalkTex, kit.woodMat, 0.16, true);
   chalk.position.set(1.08, 0.5, 2.92);
   chalk.rotation.x = -0.18;
   chalk.rotation.y = -0.22;
-  chalk.castShadow = true;
   starsbak.add(chalk);
+  const chalkRear = new three.Mesh(new three.BoxGeometry(0.58, 0.86, 0.05), kit.woodMat);
+  chalkRear.position.set(1.02, 0.48, 2.72);
+  chalkRear.rotation.x = 0.22;
+  chalkRear.rotation.y = -0.22;
+  starsbak.add(chalkRear);
+  // Exposed architectural fascia outrigger rafters under deep floating roof (0 extra draws!)
+  for (let r = -2; r <= 2; r += 1) {
+    const rafter = new three.Mesh(new three.BoxGeometry(0.12, 0.12, 0.52), sbCharcoalMat);
+    rafter.position.set(r * 1.45, 3.55, 2.94);
+    starsbak.add(rafter);
+  }
 
   // Cute Parked Mint Café Bicycle on West Sidewalk (local (-3.65, 0.55) -> exact hitbox)
   const bike = new three.Group();

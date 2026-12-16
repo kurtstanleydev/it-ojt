@@ -96,32 +96,32 @@ export function WorldKartSetup({
                 fill="none"
                 stroke="#FFFFFF"
                 strokeOpacity="0.18"
-                strokeWidth="16"
+                strokeWidth="22"
                 strokeLinejoin="round"
               />
               <path
                 d={trackPath}
                 fill="none"
                 stroke={track.accentHex}
-                strokeWidth="5"
+                strokeWidth="7"
                 strokeLinejoin="round"
               />
               {track.boostPads.map((pad, idx) => (
-                <circle key={`pad-${idx}`} cx={pad.x} cy={pad.z} r="5.5" fill="#38BDF8" />
+                <circle key={`pad-${idx}`} cx={pad.x} cy={pad.z} r="7" fill="#38BDF8" />
               ))}
               {track.jumpRamps.map((ramp, idx) => (
-                <circle key={`ramp-${idx}`} cx={ramp.x} cy={ramp.z} r="6.5" fill="#F97316" />
+                <circle key={`ramp-${idx}`} cx={ramp.x} cy={ramp.z} r="8.5" fill="#F97316" />
               ))}
               {track.itemBoxSlots.filter((_, i) => i % 3 === 1).map((slot) => (
-                <circle key={`box-${slot.id}`} cx={slot.x} cy={slot.z} r="4.5" fill="#FACC15" />
+                <circle key={`box-${slot.id}`} cx={slot.x} cy={slot.z} r="6" fill="#FACC15" />
               ))}
               <line
-                x1={sf.x - 11}
+                x1={sf.x - 16}
                 y1={sf.z}
-                x2={sf.x + 11}
+                x2={sf.x + 16}
                 y2={sf.z}
                 stroke="#FFFFFF"
-                strokeWidth="5"
+                strokeWidth="7"
                 strokeLinecap="round"
               />
             </svg>

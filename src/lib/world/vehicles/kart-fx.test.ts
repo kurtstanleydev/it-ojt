@@ -1,6 +1,7 @@
 import * as three from "three";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildFullScaleKartGpArena } from "@/lib/world/outdoors/karting-gp-arena";
+import { buildSculptedGoKartMesh } from "@/lib/world/outdoors/karting-models";
 import {
   createDizzySpiralGeometry,
   createExtrudedQuestionMarkGeometry,
@@ -14,7 +15,15 @@ import {
   resolvePlayerRivalBump,
 } from "@/lib/world/vehicles/kart-collisions";
 import {
+  evalPulseHazardInto,
+  evalSweeperWorldPosInto,
+  isPulseHazardActive,
+  type GpPulseEvalOut,
+  type GpSweeperPosOut,
+} from "@/lib/world/vehicles/kart-gp-hazards";
+import {
   GP_ITEM_BOX_SLOTS,
+  GP_ITEM_BOX_SPACING_M,
   projectOntoGpLoopInto,
   sampleGpLoop,
   type GpLoopSample,
@@ -171,10 +180,10 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
     const edgeRv = wallSide.rivals[0]!;
     edgeRv.arcDist = 12;
     edgeRv.speedKph = 70;
-    edgeRv.laneOffset = 7.75;
-    edgeRv.x = 104 + 7.75;
+    edgeRv.laneOffset = track.wallHalfWidth - 0.65;
+    edgeRv.x = 104 + track.wallHalfWidth - 0.65;
     edgeRv.z = 12;
-    wallSide.x = 104 + 8.3;
+    wallSide.x = 104 + track.wallHalfWidth - 0.05;
     wallSide.z = 12;
     wallSide.yaw = Math.PI;
     stepKartRace(wallSide, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, 700);
@@ -216,13 +225,13 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
       // Place rival along East Pit Straight (arcDist = 12 => x = 104, z = 12, yaw = PI) just inside outer wall
       const rv = race.rivals[0]!;
       rv.arcDist = 12;
-      rv.laneOffset = 7.75;
+      rv.laneOffset = track.wallHalfWidth - 0.65;
       rv.speedKph = sc.rivalKph;
-      rv.x = 104 + 7.75;
+      rv.x = 104 + track.wallHalfWidth - 0.65;
       rv.z = 12;
 
-      // Place player between rival and outer barrier (wallHalfWidth = 8.4) so overlap shoves player outward (+X)
-      race.x = 104 + 8.35;
+      // Place player between rival and outer barrier so overlap shoves player outward (+X)
+      race.x = 104 + track.wallHalfWidth - 0.05;
       race.z = 12;
       race.yaw = Math.PI;
       const preSpeed = race.speedKph;
@@ -562,12 +571,12 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
     frame.rivals[0]!.dizzyIntensity = 0.85;
     arena.syncFrame(frame);
 
-    // Even with EVERY FX pool active simultaneously, stay cleanly inside the 96-draw GPU budget
+    // Even with EVERY FX pool active simultaneously, stay cleanly inside the 88-draw GPU budget
     let activeDraws = 0;
     arena.root.traverse((o) => {
       if (o.visible && (o as three.Mesh).isMesh) activeDraws += 1;
     });
-    expect(activeDraws).toBeLessThanOrEqual(96);
+    expect(activeDraws).toBeLessThanOrEqual(88);
 
     // Respawn item box -> triggers elastic pop-in cleanly across eco & potato tiers
     frame.items.itemBoxes[0] = true;
@@ -734,15 +743,16 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
   });
 
   it("prevents adjacent double-box shatter and supports Mario Kart 8 Deluxe 2-slot item holding, auto-promotion & ITEMS FULL!", () => {
-    // 1. All 6 tracks space 3-box rows 3.05m apart (> 2 * 1.45m pickup radius) inside 4.7m asphalt half-width
+    // 1. All 6 tracks space 5 rows x 3 boxes = 15 boxes, 3.85m apart (> 2 * 1.45m pickup radius) inside 6.2m asphalt half-width
     for (const trackId of KART_TRACK_IDS) {
       const tr = getKartTrackSpec(trackId);
+      expect(tr.itemBoxSlots.length, `${trackId} box count`).toBe(15);
       for (let r = 0; r < tr.itemBoxSlots.length; r += 3) {
         const left = tr.itemBoxSlots[r]!;
         const mid = tr.itemBoxSlots[r + 1]!;
         const right = tr.itemBoxSlots[r + 2]!;
-        expect(Math.hypot(mid.x - left.x, mid.z - left.z), `${trackId} L-M`).toBeCloseTo(3.05, 1);
-        expect(Math.hypot(right.x - mid.x, right.z - mid.z), `${trackId} M-R`).toBeCloseTo(3.05, 1);
+        expect(Math.hypot(mid.x - left.x, mid.z - left.z), `${trackId} L-M`).toBeCloseTo(GP_ITEM_BOX_SPACING_M, 1);
+        expect(Math.hypot(right.x - mid.x, right.z - mid.z), `${trackId} M-R`).toBeCloseTo(GP_ITEM_BOX_SPACING_M, 1);
       }
     }
 
@@ -889,5 +899,168 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
     }, (p) => chimes.push(p));
     expect(chimes).toContain(960);
     expect(promotedUseCue.haptic).toBe("bump");
+  });
+
+  it("verifies all 6 enlarged 1.5-1.85km wide-road circuits are 100% bowtie-free and stay within strict Kart (<=12) & Arena (<=88) draw budgets", () => {
+    stubCanvasDoc();
+
+    // 1. Upgraded F1-inspired Go-Kart stays strictly <= 12 draw calls total
+    const kartRig = buildSculptedGoKartMesh(three, "#EF4444", "#FFFFFF", "01", true, 4);
+    let kartTotalDraws = 0;
+    kartRig.group.traverse((o) => {
+      if ((o as three.Mesh).isMesh) kartTotalDraws += 1;
+    });
+    expect(kartTotalDraws).toBeLessThanOrEqual(12);
+    kartRig.group.clear();
+
+    // 2. All 6 circuits: >1450m length, >=6.0m half-width (12.4m road), 176 spline pts, bowtie-free at curbOuter & wallHalfWidth
+    for (const trackId of KART_TRACK_IDS) {
+      const tr = getKartTrackSpec(trackId);
+      expect(tr.loop.totalLength, `${trackId} length`).toBeGreaterThan(1450);
+      expect(tr.loop.totalLength, `${trackId} upper length`).toBeLessThan(2050);
+      expect(tr.trackHalfWidth, `${trackId} halfWidth`).toBeGreaterThanOrEqual(6.0);
+      expect(tr.splinePoints.length, `${trackId} spline count`).toBe(176);
+      expect(tr.sweepers.length, `${trackId} sweepers`).toBeGreaterThanOrEqual(3);
+      expect(tr.airRings.length, `${trackId} airRings`).toBe(tr.jumpRamps.length);
+      expect(tr.pulseHazards.length, `${trackId} pulseHazards`).toBeGreaterThanOrEqual(2);
+
+      const pts = tr.splinePoints;
+      const n = pts.length;
+      const gRx: number[] = [];
+      const gRz: number[] = [];
+      for (let i = 0; i < n; i += 1) {
+        const [prev, nxt] = [pts[(i - 1 + n) % n]!, pts[(i + 1) % n]!];
+        const dx = nxt.x - prev.x;
+        const dz = nxt.z - prev.z;
+        const len = Math.hypot(dx, dz) || 1;
+        gRx.push(-dz / len);
+        gRz.push(dx / len);
+      }
+      for (let i = 0; i < n; i += 1) {
+        const nxt = (i + 1) % n;
+        const cdx = pts[nxt]!.x - pts[i]!.x;
+        const cdz = pts[nxt]!.z - pts[i]!.z;
+        for (const off of [tr.curbOuter, tr.wallHalfWidth] as const) {
+          for (const s of [-1, 1] as const) {
+            const edx = (pts[nxt]!.x + gRx[nxt]! * off * s) - (pts[i]!.x + gRx[i]! * off * s);
+            const edz = (pts[nxt]!.z + gRz[nxt]! * off * s) - (pts[i]!.z + gRz[i]! * off * s);
+            expect(edx * cdx + edz * cdz, `${trackId} seg=${i} off=${off} s=${s}`).toBeGreaterThan(0);
+          }
+        }
+      }
+
+      // Arena build across ALL 6 tracks stays strictly <= 88 draws on high
+      const arena = buildFullScaleKartGpArena(three, "high", 4, trackId);
+      arena.syncFrame(snapshotKartRaceFrame(createKartRaceState({ mode: "gp", difficulty: "apex", trackId })));
+      let highDraws = 0;
+      arena.root.traverse((o) => {
+        if (o.visible && (o as three.Mesh).isMesh) highDraws += 1;
+      });
+      expect(highDraws, `${trackId} high draws`).toBeLessThanOrEqual(88);
+      arena.dispose();
+    }
+  });
+
+  it("matches full-scan spline projection identically with O(1) hinted projection and triggers Sweepers, Aerial Rings & Pulsing Hazards", () => {
+    const track = getKartTrackSpec("mayon-volcano-caldera");
+    const fullOut: GpProjectionOut = { dist: 0, lateral: 0, segYaw: 0, cx: 0, cz: 0 };
+    const hintOut: GpProjectionOut = { dist: 0, lateral: 0, segYaw: 0, cx: 0, cz: 0 };
+
+    // 1. Hinted projection matches full scan across local motion, offsets & cross-track teleports
+    for (let i = 0; i < track.splinePoints.length; i += 4) {
+      const p = track.splinePoints[i]!;
+      const px = p.x + ((i % 3) - 1) * 4.2;
+      const pz = p.z + (((i + 1) % 3) - 1) * 4.2;
+      projectOntoGpLoopInto(track.loop, px, pz, fullOut);
+      // Nearby hint
+      projectOntoGpLoopInto(track.loop, px, pz, hintOut, (i + 3) % 176);
+      expect(hintOut.dist).toBeCloseTo(fullOut.dist, 4);
+      expect(hintOut.lateral).toBeCloseTo(fullOut.lateral, 4);
+      expect(hintOut.segIndex).toBe(fullOut.segIndex);
+      // Far teleport hint (88 segments away -> triggers clean fallback to full scan)
+      projectOntoGpLoopInto(track.loop, px, pz, hintOut, (i + 88) % 176);
+      expect(hintOut.dist).toBeCloseTo(fullOut.dist, 4);
+      expect(hintOut.lateral).toBeCloseTo(fullOut.lateral, 4);
+    }
+
+    // 2. Oscillating Track Sweeper: ground hit -> SWEEPER HIT! + dizzy; shield -> SHIELD SMASH!; airborne -> clears cleanly!
+    const sw = track.sweepers[0]!;
+    const swPos: GpSweeperPosOut = { x: 0, z: 0, lateral: 0, velDir: 0 };
+    const race = createKartRaceState({ mode: "time-trial", trackId: "mayon-volcano-caldera" });
+    race.status = "racing";
+    race.totalRaceSec = 1.5;
+    race.speedKph = 84;
+    evalSweeperWorldPosInto(sw, race.totalRaceSec + 0.02, swPos);
+    race.x = swPos.x;
+    race.z = swPos.z;
+    stepKartRace(race, { throttle: 0, brake: 0, drift: 0, steer: 0 }, 0.02, 500);
+    expect(race.spinOutTimer).toBeGreaterThan(0.6);
+    expect(race.dizzyTimer).toBeGreaterThan(1.5);
+    expect(race.sweeperCooldown).toBeCloseTo(2.25, 2);
+    expect(race.eventBanner).toBe("SWEEPER HIT!");
+
+    const shielded = createKartRaceState({ mode: "time-trial", trackId: "mayon-volcano-caldera" });
+    shielded.status = "racing";
+    shielded.totalRaceSec = 1.5;
+    shielded.shieldTimer = 4.0;
+    shielded.speedKph = 84;
+    shielded.x = swPos.x;
+    shielded.z = swPos.z;
+    stepKartRace(shielded, { throttle: 0, brake: 0, drift: 0, steer: 0 }, 0.02, 500);
+    expect(shielded.spinOutTimer).toBe(0);
+    expect(shielded.eventBanner).toBe("SHIELD SMASH!");
+
+    const airborne = createKartRaceState({ mode: "time-trial", trackId: "mayon-volcano-caldera" });
+    airborne.status = "racing";
+    airborne.totalRaceSec = 1.5;
+    airborne.airY = 1.2;
+    airborne.airVy = 1.0;
+    airborne.speedKph = 84;
+    airborne.x = swPos.x;
+    airborne.z = swPos.z;
+    stepKartRace(airborne, { throttle: 0, brake: 0, drift: 0, steer: 0 }, 0.02, 500);
+    expect(airborne.spinOutTimer).toBe(0);
+
+    // 3. Aerial Boost Ring: airborne pass awards +138 kph AERIAL RING BOOST! & refills driftCharge; ground pass ignores ring
+    const ring = track.airRings[0]!;
+    const groundRing = createKartRaceState({ mode: "time-trial", trackId: "mayon-volcano-caldera" });
+    groundRing.status = "racing";
+    groundRing.x = ring.x; groundRing.z = ring.z; groundRing.airY = 0;
+    stepKartRace(groundRing, { throttle: 0, brake: 0, drift: 0, steer: 0 }, 0.02, 600);
+    expect(groundRing.eventBanner).not.toBe("AERIAL RING BOOST!");
+
+    const airRing = createKartRaceState({ mode: "time-trial", trackId: "mayon-volcano-caldera" });
+    airRing.status = "racing";
+    airRing.x = ring.x; airRing.z = ring.z; airRing.airY = 1.4; airRing.airVy = 0.5;
+    stepKartRace(airRing, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, 600);
+    expect(airRing.eventBanner).toBe("AERIAL RING BOOST!");
+    expect(airRing.boostPeakKph).toBeGreaterThanOrEqual(138);
+    expect(airRing.boostTimer).toBeGreaterThan(1.8);
+
+    // 4. Pulsing Biome Hazard respects idle / warn / active phases analytically
+    const ph = track.pulseHazards[0]!;
+    const pulseEval: GpPulseEvalOut = { phase: "idle", active: false, intensity: 0 };
+    const activeTime = (ph.periodSec - ph.phaseOffsetSec) + 0.5;
+    const warnTime = (ph.periodSec - ph.phaseOffsetSec) + ph.periodSec - ph.warnDurSec * 0.5;
+    const idleTime = (ph.periodSec - ph.phaseOffsetSec) + ph.activeDurSec + 0.4;
+    expect(isPulseHazardActive(ph, activeTime)).toBe(true);
+    expect(evalPulseHazardInto(ph, warnTime, pulseEval).phase).toBe("warn");
+    expect(evalPulseHazardInto(ph, idleTime, pulseEval).phase).toBe("idle");
+
+    const pulseIdleRace = createKartRaceState({ mode: "time-trial", trackId: "mayon-volcano-caldera" });
+    pulseIdleRace.status = "racing";
+    pulseIdleRace.totalRaceSec = idleTime;
+    pulseIdleRace.x = ph.x; pulseIdleRace.z = ph.z;
+    stepKartRace(pulseIdleRace, { throttle: 0, brake: 0, drift: 0, steer: 0 }, 0.02, 700);
+    expect(pulseIdleRace.spinOutTimer).toBe(0);
+
+    const pulseActiveRace = createKartRaceState({ mode: "time-trial", trackId: "mayon-volcano-caldera" });
+    pulseActiveRace.status = "racing";
+    pulseActiveRace.totalRaceSec = activeTime;
+    pulseActiveRace.speedKph = 80;
+    pulseActiveRace.x = ph.x; pulseActiveRace.z = ph.z;
+    stepKartRace(pulseActiveRace, { throttle: 0, brake: 0, drift: 0, steer: 0 }, 0.02, 700);
+    expect(pulseActiveRace.spinOutTimer).toBeGreaterThan(0.5);
+    expect(pulseActiveRace.eventBanner).toBe("MAGMA VENT!");
   });
 });

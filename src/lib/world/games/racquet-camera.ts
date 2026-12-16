@@ -49,6 +49,7 @@ export function computeRacquetCameraPoseInto(
   const diveNorm = isGuest ? 0 : Math.max(0, Math.min(1, (r.diveSlideT ?? 0) / 0.32));
   const diveSway = Math.sin(diveNorm * Math.PI);
   const diveLatX = r.playerDashDirX * diveSway;
+  const bubbleGuardOn = !isGuest && r.playerBubbleTimer > 0 ? 1 : 0;
   const airSpikePunch = selfJump > 0.25 && selfSwing > 0.45 && selfSwingKind === "smash" ? 4.8 : 0;
 
   const baseFov =
@@ -67,7 +68,8 @@ export function computeRacquetCameraPoseInto(
     diveSway * 2.6 +
     airSpikePunch +
     (selfSwing > 0.55 && selfSwingKind === "smash" ? 3.5 : 0) +
-    (setFrame > 0 ? 1.8 : 0) -
+    (setFrame > 0 ? 1.8 : 0) +
+    bubbleGuardOn * 1.4 -
     r.playerCharge * 2.4;
   out.fov = baseFov + fovPunch;
 

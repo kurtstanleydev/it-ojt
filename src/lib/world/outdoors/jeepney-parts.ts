@@ -56,7 +56,7 @@ export function buildJeepneyFrontAndRoof(
   m: JeepneyPartMaterials,
 ): void {
   const {
-    chromeMat, hoodMat, stripeMat, glassMat, grilleMat, placardMat,
+    chromeMat, hoodMat, stripeMat, tireMat, glassMat, grilleMat, placardMat,
     headlightMat, taillightMat, skinMat, driverShirtMat, driverCapMat, sampaguitaMat,
   } = m;
 
@@ -98,17 +98,34 @@ export function buildJeepneyFrontAndRoof(
   const frontFenderGeo = extrudeSideProfileZ(
     three,
     [
-      [-2.04, 0.56], [-1.86, 0.8], [-1.44, 0.86], [-1.04, 0.78],
-      [-0.94, 0.42], [-1.06, 0.42], [-1.15, 0.68], [-1.44, 0.74],
-      [-1.78, 0.68], [-1.94, 0.5],
+      [-2.06, 0.44], [-1.92, 0.78], [-1.44, 0.88], [-1.02, 0.78],
+      [-0.92, 0.4], [-1.06, 0.4], [-1.15, 0.68], [-1.44, 0.75],
+      [-1.78, 0.68], [-1.93, 0.44],
     ],
-    0.26,
-    0.014,
+    0.28,
+    0.016,
   );
   for (const sz of [-1, 1] as const) {
     const fender = new three.Mesh(frontFenderGeo, chromeMat);
-    fender.position.z = sz * 0.72;
+    fender.position.z = sz * 0.73;
     bodyPivot.add(fender);
+
+    // Flared parabolic front wheel-well rubber lip
+    const frontArchLip = new three.Mesh(
+      new three.TorusGeometry(0.41, 0.024, 5, 12, Math.PI),
+      tireMat,
+    );
+    frontArchLip.position.set(-1.44, 0.36, sz * 0.86);
+    bodyPivot.add(frontArchLip);
+
+    // Hood side cooling louver slats (5 angled Sarao engine bay vents per side)
+    for (let lv = 0; lv < 5; lv += 1) {
+      const lx = -1.78 + lv * 0.13;
+      const louver = new three.Mesh(new three.BoxGeometry(0.032, 0.19, 0.028), chromeMat);
+      louver.position.set(lx, 0.85, sz * 0.655);
+      louver.rotation.z = 0.2;
+      bodyPivot.add(louver);
+    }
 
     // Classic curved chrome whip antennas sweeping sleekly from front fender corners (clear of placard!)
     const whip = new three.Mesh(new three.CylinderGeometry(0.008, 0.013, 1.12, 5), chromeMat);
@@ -120,7 +137,7 @@ export function buildJeepneyFrontAndRoof(
     bodyPivot.add(whipTip);
   }
 
-  // 2. Crowned Stainless Roof + Open Tubular Luggage Rack + Overhead Grab Bars & Hanging Straps
+  // 2. Crowned Stainless Roof + Triple Roof-Brow Air Horns + Open Tubular Luggage Rack & Grab Bars
   const crownedRoof = new three.Mesh(
     extrudeSideProfileZ(
       three,
@@ -130,8 +147,19 @@ export function buildJeepneyFrontAndRoof(
     ),
     chromeMat,
   );
-  crownedRoof.castShadow = true;
   bodyPivot.add(crownedRoof);
+
+  // Triple staggered chrome roof-brow trumpet air horns above windshield sun visor
+  for (const [hz, len] of [[-0.48, 0.3], [0, 0.38], [0.48, 0.3]] as const) {
+    const hornTube = new three.Mesh(new three.CylinderGeometry(0.015, 0.02, len, 6), chromeMat);
+    hornTube.rotation.z = Math.PI / 2;
+    hornTube.position.set(-1.02 - len * 0.35, 1.99, hz);
+    bodyPivot.add(hornTube);
+    const hornBell = new three.Mesh(new three.ConeGeometry(0.048, 0.12, 8), chromeMat);
+    hornBell.rotation.z = -Math.PI / 2;
+    hornBell.position.set(-1.05 - len * 0.85, 1.99, hz);
+    bodyPivot.add(hornBell);
+  }
 
   for (const rz of [-0.62, 0.62]) {
     const sideRail = new three.Mesh(new three.CylinderGeometry(0.022, 0.022, 2.38, 6), chromeMat);
@@ -201,10 +229,20 @@ export function buildJeepneyFrontAndRoof(
     bodyPivot.add(mirrorHead);
   }
 
-  const garland = new three.Mesh(new three.TorusGeometry(0.065, 0.016, 5, 8), sampaguitaMat);
+  // Interior rearview mirror + hanging multi-bead sampaguita garland & charm
+  const rearMirror = new three.Mesh(softBox(three, 0.036, 0.075, 0.24, 0.01), driverCapMat);
+  rearMirror.position.set(-0.83, 1.72, 0);
+  bodyPivot.add(rearMirror);
+  const mirrorStem = new three.Mesh(new three.CylinderGeometry(0.01, 0.01, 0.12, 5), chromeMat);
+  mirrorStem.position.set(-0.85, 1.79, 0);
+  bodyPivot.add(mirrorStem);
+  const garland = new three.Mesh(new three.TorusGeometry(0.068, 0.018, 5, 10), sampaguitaMat);
   garland.rotation.y = Math.PI / 2;
-  garland.position.set(-0.84, 1.62, 0);
+  garland.position.set(-0.83, 1.62, 0);
   bodyPivot.add(garland);
+  const charmTassel = new three.Mesh(new three.ConeGeometry(0.022, 0.06, 6), stripeMat);
+  charmTassel.position.set(-0.83, 1.53, 0);
+  bodyPivot.add(charmTassel);
 
   const steeringWheel = new three.Mesh(new three.TorusGeometry(0.16, 0.022, 6, 12), driverCapMat);
   steeringWheel.rotation.y = Math.PI / 2;
@@ -264,20 +302,30 @@ export function buildJeepneyFrontAndRoof(
   const horseGeo = extrudeSideProfileZ(
     three,
     [
-      [-0.15, 0], [-0.08, 0.1], [-0.15, 0.2], [-0.09, 0.28], [-0.02, 0.3],
-      [0.04, 0.22], [0.13, 0.18], [0.17, 0.06], [0.11, 0], [0.04, 0.08],
-      [-0.02, 0.08], [-0.07, 0],
+      [-0.16, 0], [-0.09, 0.11], [-0.16, 0.22], [-0.1, 0.3], [-0.02, 0.32],
+      [0.05, 0.24], [0.14, 0.19], [0.19, 0.07], [0.12, 0], [0.04, 0.09],
+      [-0.02, 0.09], [-0.07, 0],
     ],
-    0.042,
+    0.046,
     0.008,
   );
-  for (const hz of [-0.21, 0.21]) {
-    const pedestal = new three.Mesh(softBox(three, 0.3, 0.055, 0.08, 0.012), stripeMat);
+  for (const hz of [-0.23, 0.23]) {
+    const pedestal = new three.Mesh(softBox(three, 0.32, 0.055, 0.085, 0.012), stripeMat);
     pedestal.position.set(-1.86, 1.09, hz);
     bodyPivot.add(pedestal);
     const horse = new three.Mesh(horseGeo, chromeMat);
     horse.position.set(-1.86, 1.12, hz);
     bodyPivot.add(horse);
+  }
+  // Center winged chrome Sarao hood eagle/crest ornament
+  const eagleBase = new three.Mesh(softBox(three, 0.18, 0.045, 0.08, 0.01), chromeMat);
+  eagleBase.position.set(-2.02, 1.08, 0);
+  bodyPivot.add(eagleBase);
+  for (const wz of [-1, 1] as const) {
+    const wing = new three.Mesh(softBox(three, 0.14, 0.026, 0.16, 0.008), chromeMat);
+    wing.position.set(-2.0, 1.13, wz * 0.08);
+    wing.rotation.set(wz * -0.42, wz * 0.34, -0.22);
+    bodyPivot.add(wing);
   }
 
   for (const fz of [-0.64, 0.64]) {
@@ -324,18 +372,38 @@ export function buildJeepneyWheels(
     ],
     12,
   );
+  const hubSpokeGeo = new three.BoxGeometry(0.026, 0.3, 0.022);
+  const lugGeo = new three.CylinderGeometry(0.015, 0.015, 0.032, 5);
+  const spinnerGeo = new three.SphereGeometry(0.052, 8, 6);
   const axles: THREE.Group[] = [];
   for (const wx of [-1.44, 1.18] as const) {
     const axlePivot = new three.Group();
     axlePivot.position.set(wx, 0.34, 0);
     for (const wz of [-0.76, 0.76] as const) {
+      const side = Math.sign(wz);
       const tire = new three.Mesh(tireGeo, tireMat);
       tire.position.z = wz;
       axlePivot.add(tire);
       const rim = new three.Mesh(dishRimGeo, chromeMat);
       rim.position.z = wz;
-      rim.rotation.x = wz > 0 ? Math.PI / 2 : -Math.PI / 2;
+      rim.rotation.x = side > 0 ? Math.PI / 2 : -Math.PI / 2;
       axlePivot.add(rim);
+      // 5-spoke lug-nut chrome hubcap + domed center spinner (merges into existing 1 chrome rim draw!)
+      const spinner = new three.Mesh(spinnerGeo, chromeMat);
+      spinner.scale.set(1, 1, 0.65);
+      spinner.position.set(0, 0, wz + side * 0.13);
+      axlePivot.add(spinner);
+      for (let s = 0; s < 5; s += 1) {
+        const ang = (Math.PI * 2 * s) / 5;
+        const sp = new three.Mesh(hubSpokeGeo, chromeMat);
+        sp.position.set(0, 0, wz + side * 0.095);
+        sp.rotation.z = ang;
+        axlePivot.add(sp);
+        const lug = new three.Mesh(lugGeo, chromeMat);
+        lug.rotation.x = Math.PI / 2;
+        lug.position.set(Math.cos(ang) * 0.088, Math.sin(ang) * 0.088, wz + side * 0.125);
+        axlePivot.add(lug);
+      }
     }
     optimizeStaticSubtree(three, axlePivot, { keepRootDynamic: true, disposeReplaced: false });
     bodyPivot.add(axlePivot);

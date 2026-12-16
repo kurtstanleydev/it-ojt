@@ -16,6 +16,7 @@ import { to3dX, to3dZ } from "@/lib/world/three-room";
 import type { WorldShowcasePropId } from "@/lib/world/types";
 
 const EMPTY_SHOWCASE_ITEMS: readonly WorldShowcasePropId[] = [];
+const WORLD_ZONES_BY_ID = new Map(WORLD_ZONES.map((z) => [z.id, z]));
 
 export function stepAvatarsAndAmbient(
   ctx: EngineContext,
@@ -152,26 +153,25 @@ export function stepAvatarsAndAmbient(
       ? 0.56 + (ctx.outdoors.getJeepneyState().elevationY ?? 0)
       : activeVehicle.humpState.elevationY
     : 0;
-  const vehiclePose = activeVehicle
-    ? activeVehicle.kind === "jeepney"
-      ? {
-          kind: "jeepney-passenger" as const,
-          lean: 0,
-          speedNorm: ctx.outdoors.getJeepneyState().moving ? 0.7 : 0,
-        }
-      : {
-          kind:
-            MOTORCYCLE_MODEL_SPECS[activeVehicle.model].stance === "sport"
-              ? ("motorcycle-sport" as const)
-              : ("motorcycle-scooter" as const),
-          lean: activeVehicle.drivetrain.leanAngle,
-          speedNorm: Math.min(
-            1,
-            Math.abs(activeVehicle.drivetrain.speedKph) /
-              MOTO_DRIVETRAIN_SPECS[activeVehicle.model].maxKph,
-          ),
-        }
-    : null;
+  let vehiclePose: typeof ctx.selfVehiclePoseScratch | null = null;
+  if (activeVehicle) {
+    const vp = ctx.selfVehiclePoseScratch;
+    if (activeVehicle.kind === "jeepney") {
+      vp.kind = "jeepney-passenger";
+      vp.lean = 0;
+      vp.speedNorm = ctx.outdoors.getJeepneyState().moving ? 0.7 : 0;
+    } else {
+      vp.kind = MOTORCYCLE_MODEL_SPECS[activeVehicle.model].stance === "sport"
+        ? "motorcycle-sport"
+        : "motorcycle-scooter";
+      vp.lean = activeVehicle.drivetrain.leanAngle;
+      vp.speedNorm = Math.min(
+        1,
+        Math.abs(activeVehicle.drivetrain.speedKph) / MOTO_DRIVETRAIN_SPECS[activeVehicle.model].maxKph,
+      );
+    }
+    vehiclePose = vp;
+  }
 
   // Subtle head look-at toward nearby NPC, shopkeeper, or interactable station (zero allocations!)
   let lookTargetYaw: number | null = null;
@@ -186,14 +186,18 @@ export function stepAvatarsAndAmbient(
     } else if (ctx.currentNearby) {
       const nb = ctx.currentNearby;
       if (nb.kind === "npc") {
-        const proxy = ctx.townNpcs.interactables.find((o) => o.userData.interactId === nb.id);
-        if (proxy) {
-          lookDx = proxy.position.x - playerWorldX;
-          lookDz = proxy.position.z - playerWorldZ;
-          hasLook = true;
+        const proxies = ctx.townNpcs.interactables;
+        for (let i = 0; i < proxies.length; i += 1) {
+          const proxy = proxies[i]!;
+          if (proxy.userData.interactId === nb.id) {
+            lookDx = proxy.position.x - playerWorldX;
+            lookDz = proxy.position.z - playerWorldZ;
+            hasLook = true;
+            break;
+          }
         }
       } else if (nb.kind === "zone") {
-        const zone = WORLD_ZONES.find((z) => z.id === nb.id);
+        const zone = WORLD_ZONES_BY_ID.get(nb.id as (typeof WORLD_ZONES)[number]["id"]);
         if (zone) {
           lookDx = to3dX(zone.interactPoint.x) - playerWorldX;
           lookDz = to3dZ(zone.interactPoint.y) - playerWorldZ;
@@ -210,40 +214,36 @@ export function stepAvatarsAndAmbient(
   }
 
   const rf = !ctx.activeInterior && ctx.activeRacquetFrame?.active ? ctx.activeRacquetFrame : null;
-  if (rf) { const rp = ctx.racquetPoseScratch, g = rf.perspective === "opponent"; rp.awakenBurstT = g ? 0 : rf.awakenBurstT; rp.diveSlideT = g ? 0 : rf.diveSlideT; rp.isSelfSet = rf.isSelfSet; rp.tension = rf.tension; }
+  if (rf) { const rp = ctx.racquetPoseScratch, g = rf.perspective === "opponent"; rp.awakenBurstT = g ? 0 : rf.awakenBurstT; rp.diveSlideT = g ? 0 : rf.diveSlideT; rp.isSelfSet = rf.isSelfSet; rp.tension = rf.tension; rp.emoteT = g ? 0 : rf.playerEmoteT; rp.bubbleActive = !g && rf.playerBubbleTimer > 0; }
   selfRig.root.position.set(playerWorldX, effectiveGroundY + vehicleSeatYOffset, playerWorldZ);
   selfRig.root.rotation.y = hideSelfForFpv ? ctx.fpCam.yaw : playerYaw;
-  selfRig.updatePose({
-    isMoving: selfAvatar.isMoving,
-    isSprinting: selfAvatar.isSprinting,
-    walkPhase: selfAvatar.walkPhase,
-    jumpY: selfAvatar.jumpY,
-    jumpVy: selfAvatar.jumpVy,
-    landingSquash: ctx.selfLandingSquash,
-    turnRate: playerTurnRate,
-    lookTargetYaw,
-    isSittingDesk: !ctx.activeInterior && Boolean(selfAvatar.sittingAtDeskUserId),
-    isSittingSpot: ctx.activeInterior
-      ? interiorPlayer.seatedStation
-        ? "lounge"
-        : null
-      : selfAvatar.sittingSpot,
-    activeEmote: selfEmote,
-    showcaseAnim: ctx.activeShowcase?.anim ?? null,
-    showcaseTime: showcaseSec,
-    workoutPose: ctx.activeWorkoutPose,
-    basketballPose: !ctx.activeInterior ? ctx.activeBasketballPose : null,
-    racquetPose: rf ? ctx.racquetPoseScratch : null,
-    vehiclePose,
-    carryKind: activeCarry,
-    storeAction: ctx.activeStoreVisual?.activeAction ?? null,
-    storeActionTime: storeActionSec,
-    activeActivity: ctx.state.selfActivity ?? null,
-    pickleballGlam: pickleballGlamSelf,
-    nowSec,
-    dt,
-    reducedMotion,
-  });
+  const sp = ctx.selfPoseScratch;
+  sp.isMoving = selfAvatar.isMoving;
+  sp.isSprinting = selfAvatar.isSprinting;
+  sp.walkPhase = selfAvatar.walkPhase;
+  sp.jumpY = selfAvatar.jumpY;
+  sp.jumpVy = selfAvatar.jumpVy;
+  sp.landingSquash = ctx.selfLandingSquash;
+  sp.turnRate = playerTurnRate;
+  sp.lookTargetYaw = lookTargetYaw;
+  sp.isSittingDesk = !ctx.activeInterior && Boolean(selfAvatar.sittingAtDeskUserId);
+  sp.isSittingSpot = ctx.activeInterior ? (interiorPlayer.seatedStation ? "lounge" : null) : selfAvatar.sittingSpot;
+  sp.activeEmote = selfEmote;
+  sp.showcaseAnim = ctx.activeShowcase?.anim ?? null;
+  sp.showcaseTime = showcaseSec;
+  sp.workoutPose = ctx.activeWorkoutPose;
+  sp.basketballPose = !ctx.activeInterior ? ctx.activeBasketballPose : null;
+  sp.racquetPose = rf ? ctx.racquetPoseScratch : null;
+  sp.vehiclePose = vehiclePose;
+  sp.carryKind = activeCarry;
+  sp.storeAction = ctx.activeStoreVisual?.activeAction ?? null;
+  sp.storeActionTime = storeActionSec;
+  sp.activeActivity = ctx.state.selfActivity ?? null;
+  sp.pickleballGlam = pickleballGlamSelf;
+  sp.nowSec = nowSec;
+  sp.dt = dt;
+  sp.reducedMotion = reducedMotion;
+  selfRig.updatePose(sp);
 
   const suppressHudLabels =
     Boolean(ctx.activeBasketballPose?.active) ||
@@ -380,59 +380,46 @@ export function stepAvatarsAndAmbient(
     }
 
     const potato = isPotatoQuality(ctx.activeQuality);
-    if (!potato) {
-      for (const led of room.serverLeds) {
-        led.mesh.visible = Math.sin(nowSec * led.speed + led.phase) > -0.25;
+    const inCourtMatch = Boolean(rf);
+    if (!inCourtMatch) {
+      if (!potato) {
+        for (const led of room.serverLeds) led.mesh.visible = Math.sin(nowSec * led.speed + led.phase) > -0.25;
       }
-    }
-    if (room.reviewBeacon.visible && !reducedMotion && !potato) {
-      const pulse = 0.85 + Math.sin(nowSec * 5.2) * 0.25;
-      room.reviewBeacon.scale.setScalar(pulse);
-    }
-    desks3d.animate(nowSec, dt, reducedMotion, potato, ctx.activeDeskShowcase?.memberId ?? null);
-    if (!reducedMotion && !potato) {
-      for (const trophy of desks3d.trophies) {
-        trophy.rotation.y = nowSec * 1.4;
-        trophy.position.y = 0.38 + Math.sin(nowSec * 3) * 0.04;
+      if (room.reviewBeacon.visible && !reducedMotion && !potato) {
+        room.reviewBeacon.scale.setScalar(0.85 + Math.sin(nowSec * 5.2) * 0.25);
       }
-      for (const bee of shops.mascotBees) {
-        bee.rotation.y = Math.sin(nowSec * 1.8) * 0.2;
-        bee.position.y = 0.16 + Math.abs(Math.sin(nowSec * 3.2)) * 0.04;
-      }
-      if (!isLowQuality(ctx.activeQuality)) {
-        room.ceilingFanPivot.rotation.y += dt * 1.15;
-        for (const fan of shops.gymFanBlades) {
-          fan.rotation.y += dt * 4.5;
+      desks3d.animate(nowSec, dt, reducedMotion, potato, ctx.activeDeskShowcase?.memberId ?? null);
+      if (!reducedMotion && !potato) {
+        for (const trophy of desks3d.trophies) {
+          trophy.rotation.y = nowSec * 1.4;
+          trophy.position.y = 0.38 + Math.sin(nowSec * 3) * 0.04;
+        }
+        for (const bee of shops.mascotBees) {
+          bee.rotation.y = Math.sin(nowSec * 1.8) * 0.2;
+          bee.position.y = 0.16 + Math.abs(Math.sin(nowSec * 3.2)) * 0.04;
+        }
+        if (!isLowQuality(ctx.activeQuality)) {
+          room.ceilingFanPivot.rotation.y += dt * 1.15;
+          for (const fan of shops.gymFanBlades) fan.rotation.y += dt * 4.5;
         }
       }
-    }
-
-    if (!potato) {
-      ctx.steamAcc += dt;
-      if (ctx.steamAcc >= 0.85) {
-        ctx.steamAcc = 0;
-        room.spawnSteam(1);
-      }
-      for (const s of room.steamPool) {
-        if (!s.active) continue;
-        s.age += dt;
-        if (s.age >= s.maxAge) {
-          s.active = false;
-          s.mesh.visible = false;
-          continue;
+      if (!potato) {
+        ctx.steamAcc += dt;
+        if (ctx.steamAcc >= 0.85) { ctx.steamAcc = 0; room.spawnSteam(1); }
+        for (const s of room.steamPool) {
+          if (!s.active) continue;
+          s.age += dt;
+          if (s.age >= s.maxAge) { s.active = false; s.mesh.visible = false; continue; }
+          s.mesh.position.y += 0.55 * dt;
+          s.mesh.position.x += s.vx * dt;
+          s.mesh.position.z += s.vz * dt;
+          const t = s.age / s.maxAge;
+          s.mesh.scale.setScalar(1 + t * 1.25);
+          (s.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.48;
         }
-        s.mesh.position.y += 0.55 * dt;
-        s.mesh.position.x += s.vx * dt;
-        s.mesh.position.z += s.vz * dt;
-        const t = s.age / s.maxAge;
-        s.mesh.scale.setScalar(1 + t * 1.25);
-        (s.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.48;
-      }
-    } else {
-      for (const s of room.steamPool) {
-        if (s.active) {
-          s.active = false;
-          s.mesh.visible = false;
+      } else {
+        for (const s of room.steamPool) {
+          if (s.active) { s.active = false; s.mesh.visible = false; }
         }
       }
     }
@@ -443,10 +430,10 @@ export function stepAvatarsAndAmbient(
     const listenerYaw = isFirstPerson ? ctx.fpCam.yaw + Math.PI : ctx.orbit.yaw;
     const { arrivedStop, drama } = outdoors.animate(
       nowSec, dt, ctx.currentSky.isNight, reducedMotion,
-      playerWorldX, playerWorldZ, Boolean(ctx.activeVehicle), listenerYaw, false,
+      playerWorldX, playerWorldZ, Boolean(ctx.activeVehicle), listenerYaw, false, inCourtMatch,
     );
     if (arrivedStop) handleJeepneyArrival(ctx, arrivedStop);
-    if (nowMs - ctx.lastSpatialAudioMs >= 100) {
+    if (!inCourtMatch && nowMs - ctx.lastSpatialAudioMs >= 100) {
       ctx.lastSpatialAudioMs = nowMs;
       const jeep = outdoors.getJeepneyState();
       updateWorldSpatialAmbience({
@@ -456,7 +443,9 @@ export function stepAvatarsAndAmbient(
       });
       updatePandesalSpatialAudioTick(ctx, playerWorldX, playerWorldZ, listenerYaw);
     }
-    ctx.townNpcs.animate(nowSec, dt, wallNowMs, reducedMotion, drama, playerWorldX, playerWorldZ, ctx.activeQuality);
+    if (!inCourtMatch) {
+      ctx.townNpcs.animate(nowSec, dt, wallNowMs, reducedMotion, drama, playerWorldX, playerWorldZ, ctx.activeQuality);
+    }
     // Post-traffic pushout ensures moving vehicles/NPCs never clip into a player on the frame they advance
     if (
       !ctx.activeVehicle &&

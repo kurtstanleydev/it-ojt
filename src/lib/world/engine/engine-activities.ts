@@ -67,7 +67,7 @@ function snapKartChaseCamera(ctx: EngineContext, frame: KartRaceLiveFrame): void
   const back = 5.7 * (isPortrait ? 1.15 : 1.0);
   camera.fov = isPortrait ? 54 : 46;
   camera.near = 0.25;
-  camera.far = Math.max(camera.far, 520);
+  camera.far = Math.max(camera.far, 680);
   camera.updateProjectionMatrix();
   camera.up.set(0, 1, 0);
   camera.position.set(p.x - Math.sin(p.yaw) * back, isPortrait ? 3.2 : 2.75, p.z - Math.cos(p.yaw) * back);
@@ -110,7 +110,7 @@ export function startKartRace(ctx: EngineContext, config?: KartRaceConfig): void
     ctx.activeKartArena = arena;
     applySkyMood(ctx, track.skyMoodOverride ?? ctx.state.skyMood, true);
     arena.applySky(ctx.currentSky);
-    ctx.sceneFog.far = Math.max(ctx.sceneFog.far, 460);
+    ctx.sceneFog.far = Math.max(ctx.sceneFog.far, 600);
   }
 
   const st = createKartRaceState(ctx.activeKartConfig);

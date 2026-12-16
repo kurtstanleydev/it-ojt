@@ -107,6 +107,8 @@ export interface RacquetAvatarPose {
   diveSlideT: number;
   isSelfSet: boolean;
   tension: number;
+  emoteT?: number;
+  bubbleActive?: boolean;
   pointReaction: "none" | "win" | "lose";
 }
 

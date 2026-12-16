@@ -1,9 +1,9 @@
 import {
+  applyPlayerTrackObstacleHits,
   clampPlayerInsideTrackWall,
   createKartHazardTargetBuffer,
   resolvePlayerRivalBump,
   resolvePlayerWallCollision,
-  triggerPlayerSpinOut,
   triggerRivalSpinOut,
 } from "@/lib/world/vehicles/kart-collisions";
 import {
@@ -32,6 +32,7 @@ import {
   type KartShellProjectile,
 } from "@/lib/world/vehicles/kart-items";
 import {
+  createInitialRivals,
   resolveKartTrackObstacles,
   stepRivalKart,
   type AiRivalInternal,
@@ -65,6 +66,7 @@ export interface KartRaceState {
   isDrifting: boolean; driftDir: -1 | 0 | 1; driftBlend: number; driftCharge: number;
   turboStage: KartTurboStage; boostTimer: number; boostPeakKph: number;
   padCooldown: number; oilCooldown: number; rampCooldown: number;
+  sweeperCooldown: number; airRingCooldown: number; pulseCooldown: number;
   wallHitCooldown: number; bumpCooldown: number; launchGraceTimer: number; itemPickupCooldown: number;
   spinOutTimer: number; spinOutDuration: number; spinOutDir: -1 | 1;
   crashSpinTimer: number; crashSpinDuration: number; crashSpinDir: -1 | 1;
@@ -77,7 +79,7 @@ export interface KartRaceState {
   itemBoxes: KartItemBoxState[]; bananas: KartBananaHazard[]; shells: KartShellProjectile[];
   drafting: boolean; eventBanner: string | null; eventBannerTimer: number;
   prevDriftHeld: boolean; prevUseItem: boolean; arcDist: number; lateral: number;
-  maxCheckpoint: 0 | 1 | 2; lastStepMs: number;
+  lastSegIdx: number; maxCheckpoint: 0 | 1 | 2; lastStepMs: number;
   rivals: AiRivalInternal[];
 }
 
@@ -88,13 +90,22 @@ const GRAVEL_MAX_KPH = 32;
 const KART_RADIUS = 0.82;
 
 const _sample: GpLoopSample = { x: 0, z: 0, yaw: 0, turnRate: 0, segmentIndex: 0 };
-const _proj: GpProjectionOut = { dist: 0, lateral: 0, segYaw: 0, cx: 0, cz: 0 };
-const _obstacles: KartTrackObstaclesOut = { hitOil: false, conePushX: 0, conePushZ: 0, hitCone: false, hitRamp: false };
+const _proj: GpProjectionOut = { dist: 0, lateral: 0, segYaw: 0, cx: 0, cz: 0, segIndex: 0 };
+const _obstacles: KartTrackObstaclesOut = {
+  hitOil: false, conePushX: 0, conePushZ: 0, hitCone: false, hitRamp: false,
+  hitAirRing: false, hitSweeper: false, sweeperShieldSmash: false,
+  sweeperPushX: 0, sweeperPushZ: 0, sweeperVelDir: 1, hitPulse: false, pulseShieldBlocked: false,
+};
 const _hazardTargets = createKartHazardTargetBuffer(4);
 
 function gridSlot(loop: PrecomputedGpLoop, arcDist: number, lane: number) {
   sampleGpLoop(loop, arcDist, _sample);
-  return { x: _sample.x - Math.cos(_sample.yaw) * lane, z: _sample.z + Math.sin(_sample.yaw) * lane, yaw: _sample.yaw };
+  return {
+    x: _sample.x - Math.cos(_sample.yaw) * lane,
+    z: _sample.z + Math.sin(_sample.yaw) * lane,
+    yaw: _sample.yaw,
+    segIdx: _sample.segmentIndex,
+  };
 }
 
 function triggerBanner(state: KartRaceState, text: string, duration = 1.3): void {
@@ -110,25 +121,8 @@ export function createKartRaceState(config: KartRaceConfig = {}): KartRaceState 
   const loop = track.loop;
   const len = loop.totalLength;
   const isTimeTrial = mode === "time-trial";
-  const p = isTimeTrial ? gridSlot(loop, len - 4.0, 0) : gridSlot(loop, len - 13.5, 1.9);
-  const kphBonus = difficulty === "apex" ? 13 : difficulty === "pro" ? 6.5 : 0;
-  const skillScale = difficulty === "apex" ? 0.42 : difficulty === "pro" ? 0.62 : 0.88;
-
-  const rivalSpecs = isTimeTrial ? [] : [
-    ["rival-cobalt", len - 3.6, -1.9, -1.5, 0.4, 98.5 + kphBonus, skillScale] as const,
-    ["rival-amber", len - 6.9, 1.9, 1.5, 2.1, 95.5 + kphBonus, skillScale + 0.08] as const,
-    ["rival-emerald", len - 10.2, -1.9, 0.2, 4.0, 92.5 + kphBonus, skillScale + 0.14] as const,
-  ];
-  const rivals: AiRivalInternal[] = rivalSpecs.map(([id, arc, lane, baseLane, phase, kph, skill]) => {
-    const slot = gridSlot(loop, arc, lane);
-    return {
-      id, arcDist: arc, laneOffset: lane, baseLane, lanePhase: phase, baseKph: kph, cornerSkill: skill,
-      speedKph: 0, lap: 1, passedMid: false, finished: false, finishSec: 0, x: slot.x, z: slot.z, yaw: slot.yaw,
-      steerAngle: 0, wheelSpin: 0, boostTimer: 0, bodyRoll: 0, airY: 0, airVy: 0,
-      spinOutTimer: 0, spinOutDuration: 0.85, spinOutDir: 1, dizzyTimer: 0, bumpCooldown: 0,
-      shieldTimer: 0, heldItem: null, itemUseTimer: 0, prevPeakTurn: 0,
-    };
-  });
+  const p = isTimeTrial ? gridSlot(loop, len - 4.0, 0) : gridSlot(loop, len - 14.6, 2.5);
+  const rivals = createInitialRivals(loop, difficulty, isTimeTrial);
 
   return {
     trackId: track.id, mode, difficulty,
@@ -138,6 +132,7 @@ export function createKartRaceState(config: KartRaceConfig = {}): KartRaceState 
     hopT: 0, hopY: 0, airY: 0, airVy: 0, bodyRoll: 0, bodyPitch: 0,
     isDrifting: false, driftDir: 0, driftBlend: 0, driftCharge: 0, turboStage: 0,
     boostTimer: 0, boostPeakKph: BASE_MAX_KPH, padCooldown: 0, oilCooldown: 0, rampCooldown: 0,
+    sweeperCooldown: 0, airRingCooldown: 0, pulseCooldown: 0,
     wallHitCooldown: 0, bumpCooldown: 0, launchGraceTimer: 0, itemPickupCooldown: 0,
     spinOutTimer: 0, spinOutDuration: 0.8, spinOutDir: 1,
     crashSpinTimer: 0, crashSpinDuration: 0.68, crashSpinDir: 1,
@@ -148,8 +143,8 @@ export function createKartRaceState(config: KartRaceConfig = {}): KartRaceState 
     itemBoxes: createInitialItemBoxes(track.itemBoxSlots), bananas: createBananaPool(), shells: createShellPool(),
     drafting: false, eventBanner: null, eventBannerTimer: 0,
     prevDriftHeld: false, prevUseItem: false,
-    arcDist: isTimeTrial ? len - 4.0 : len - 13.5, lateral: isTimeTrial ? 0 : 1.9,
-    maxCheckpoint: 0, lastStepMs: 0, rivals,
+    arcDist: isTimeTrial ? len - 4.0 : len - 14.6, lateral: isTimeTrial ? 0 : 2.5,
+    lastSegIdx: p.segIdx, maxCheckpoint: 0, lastStepMs: 0, rivals,
   };
 }
 
@@ -183,7 +178,6 @@ export function activatePlayerKartItem(state: KartRaceState): boolean {
     }
     triggerBanner(state, "STORM ZAP!", 1.25);
   }
-  // Auto-promote Reserve Slot into Primary (ready item locks crisply; live roll transfers smoothly!)
   if (state.nextItem && state.nextRouletteTimer <= 0) {
     state.heldItem = state.nextItem;
     state.nextItem = null;
@@ -198,7 +192,7 @@ export function activatePlayerKartItem(state: KartRaceState): boolean {
   return true;
 }
 
-/** Zero-GC GP kart physics: smooth controllable drift, 1.1km obstacles, harder bots & live Power Items. */
+/** Zero-GC GP kart physics: O(1) hinted projection, 1.5–1.85 km circuits, sweepers, air rings & pulse hazards. */
 export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: number, nowMs: number): void {
   const dt = Math.min(0.05, Math.max(0.001, rawDt));
   state.lastStepMs = nowMs;
@@ -215,7 +209,6 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
     state.bodyPitch = input.throttle > 0.2 ? -0.026 - Math.sin(nowMs * 0.04) * 0.01 : 0;
     if (state.countdownSec <= 0) {
       state.status = "racing";
-      // Brief starting-grid separation grace so Boost Start passes P3 cleanly without instant pile-up
       state.launchGraceTimer = 0.95;
       if (input.throttle > 0.45) {
         state.boostTimer = 1.1; state.boostPeakKph = 114; state.speedKph = 66;
@@ -232,11 +225,14 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
   const rawSteer = state.status === "finished" || isSpinLocked ? 0 : Math.max(-1, Math.min(1, input.steer));
   if (state.status === "racing") { state.lapSec += dt; state.totalRaceSec += dt; }
 
-  // Tick timers & Primary/Reserve Item Roulettes
+  // Tick cooldowns, timers & Primary/Reserve Item Roulettes
   if (state.boostTimer > 0) state.boostTimer = Math.max(0, state.boostTimer - dt);
   if (state.padCooldown > 0) state.padCooldown = Math.max(0, state.padCooldown - dt);
   if (state.oilCooldown > 0) state.oilCooldown = Math.max(0, state.oilCooldown - dt);
   if (state.rampCooldown > 0) state.rampCooldown = Math.max(0, state.rampCooldown - dt);
+  if (state.sweeperCooldown > 0) state.sweeperCooldown = Math.max(0, state.sweeperCooldown - dt);
+  if (state.airRingCooldown > 0) state.airRingCooldown = Math.max(0, state.airRingCooldown - dt);
+  if (state.pulseCooldown > 0) state.pulseCooldown = Math.max(0, state.pulseCooldown - dt);
   if (state.wallHitCooldown > 0) state.wallHitCooldown = Math.max(0, state.wallHitCooldown - dt);
   if (state.bumpCooldown > 0) state.bumpCooldown = Math.max(0, state.bumpCooldown - dt);
   if (state.launchGraceTimer > 0) state.launchGraceTimer = Math.max(0, state.launchGraceTimer - dt);
@@ -261,7 +257,6 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
   if (useHeld && !state.prevUseItem) activatePlayerKartItem(state);
   state.prevUseItem = useHeld;
 
-  // Smooth exponential steering (locked neutral while spinning out) & vertical hop / aerial ramp arc
   if (isSpinLocked) {
     state.smoothedSteer = 0;
   } else {
@@ -281,11 +276,11 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
       state.airY = 0; state.airVy = 0;
       state.boostTimer = Math.max(state.boostTimer, 0.95);
       state.boostPeakKph = Math.max(state.boostPeakKph, 120);
-      triggerBanner(state, "AIR BOOST!", 0.95);
+      if (state.eventBanner !== "AERIAL RING BOOST!") triggerBanner(state, "AIR BOOST!", 0.95);
     }
   }
 
-  // Smooth, Less Twitchy Hop-Into-Drift & 3-Stage Mini-Turbo
+  // Hop-Into-Drift & 3-Stage Mini-Turbo
   if (driftHeld && state.airY <= 0.05 && (state.speedKph > 30 || (state.isDrifting && state.speedKph > 18))) {
     if (!state.isDrifting && Math.abs(rawSteer) > 0.16) {
       state.isDrifting = true; state.driftDir = rawSteer > 0 ? 1 : -1;
@@ -311,7 +306,7 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
   }
   state.prevDriftHeld = driftHeld;
 
-  // Item Boxes (tight 1.45m radius + 0.32s cooldown + 2-slot Primary/Reserve), Boost Pads & Track Obstacles
+  // Item Boxes (5 rows x 3 spaced 3.85m), Boost Pads & Track Obstacles / Sweepers / Air Rings / Pulse Hazards
   for (let i = 0; i < state.itemBoxes.length; i += 1) {
     const box = state.itemBoxes[i]!;
     if (box.respawnTimer > 0) box.respawnTimer = Math.max(0, box.respawnTimer - dt);
@@ -353,16 +348,10 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
     }
   }
   if (state.status === "racing") {
-    const obs = resolveKartTrackObstacles(track, state.x, state.z, state.airY, state.shieldTimer > 0, state.boostTimer > 0, _obstacles);
-    if (obs.hitRamp && state.rampCooldown <= 0) {
-      state.airVy = 7.4; state.rampCooldown = 1.8;
-      triggerBanner(state, "BIG AIR!", 0.85);
-    }
-    if (obs.hitOil && state.oilCooldown <= 0) {
-      state.oilCooldown = 2.4; state.speedKph *= 0.52;
-      triggerPlayerSpinOut(state, 0.78, 1.85, state.smoothedSteer >= 0 ? 1 : -1, "hazard", "OIL SLIP!");
-    }
-    if (obs.hitCone) { state.x += obs.conePushX; state.z += obs.conePushZ; state.speedKph *= 0.88; }
+    const obs = resolveKartTrackObstacles(
+      track, state.x, state.z, state.airY, state.shieldTimer > 0, state.boostTimer > 0, _obstacles, state.totalRaceSec,
+    );
+    applyPlayerTrackObstacleHits(state, track, obs, isSpinLocked);
   }
 
   // Speed, Gravel & Spin-Out Lockout dynamics
@@ -388,7 +377,6 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
     else if (state.speedKph < 0) state.speedKph = Math.min(0, state.speedKph + drag * dt);
   }
 
-  // Smooth, forgiving drift steering (lessened inward snap + wider counter-steer feathering!)
   const speedNorm = Math.min(1, Math.abs(state.speedKph) / 34);
   if (state.isDrifting && state.driftDir !== 0) {
     const steerAlign = state.smoothedSteer * state.driftDir;
@@ -412,13 +400,15 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
   state.z += Math.cos(state.yaw) * moveM;
   state.wheelSpin += moveM / 0.185;
 
-  projectOntoGpLoopInto(loop, state.x, state.z, _proj);
+  projectOntoGpLoopInto(loop, state.x, state.z, _proj, state.lastSegIdx);
+  state.lastSegIdx = _proj.segIndex ?? -1;
   const absLat = Math.abs(_proj.lateral);
   state.offTrack = absLat > track.trackHalfWidth;
   state.inGravel = state.offTrack && isInsideRunoffTraps(track.gravelTraps, state.x, state.z);
   resolvePlayerWallCollision(state, track, _proj, throttle, dt);
   if (absLat > track.wallHalfWidth) {
-    projectOntoGpLoopInto(loop, state.x, state.z, _proj);
+    projectOntoGpLoopInto(loop, state.x, state.z, _proj, state.lastSegIdx);
+    state.lastSegIdx = _proj.segIndex ?? -1;
     state.offTrack = Math.abs(_proj.lateral) > track.trackHalfWidth;
     state.inGravel = state.offTrack && isInsideRunoffTraps(track.gravelTraps, state.x, state.z);
   }
@@ -453,10 +443,12 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
     const rv = state.rivals[i]!;
     stepRivalKart(rv, track, playerProg, state.difficulty, state.itemBoxes, state.bananas, state.shells, dt, state.totalRaceSec);
     if (resolvePlayerRivalBump(state, rv, KART_RADIUS * 2)) {
-      projectOntoGpLoopInto(loop, state.x, state.z, _proj);
+      projectOntoGpLoopInto(loop, state.x, state.z, _proj, state.lastSegIdx);
+      state.lastSegIdx = _proj.segIndex ?? -1;
       if (Math.abs(_proj.lateral) > track.wallHalfWidth) {
         clampPlayerInsideTrackWall(state, track, _proj);
-        projectOntoGpLoopInto(loop, state.x, state.z, _proj);
+        projectOntoGpLoopInto(loop, state.x, state.z, _proj, state.lastSegIdx);
+        state.lastSegIdx = _proj.segIndex ?? -1;
       }
       state.lateral = _proj.lateral;
     }
@@ -470,7 +462,6 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
     else if (!rv.finished && state.status !== "finished" && rProg > playerProg) ahead += 1;
   }
 
-  // Step active Banana Peels & Homing Shells against player + rivals (zero-GC reused buffer)
   const racerTargets = _hazardTargets.populate(state, state.lateral, state.arcDist, state.rivals);
   try {
     stepKartBananaHazards(state.bananas, racerTargets, dt);

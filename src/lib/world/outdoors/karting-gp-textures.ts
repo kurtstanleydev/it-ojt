@@ -59,7 +59,7 @@ export function makeGpGroundTex(three: typeof THREE, biome: KartTrackBiome, anis
     }
   }, { anisotropy });
   tex.wrapS = three.RepeatWrapping; tex.wrapT = three.RepeatWrapping;
-  tex.repeat.set(52, 48);
+  tex.repeat.set(76, 72);
   return tex;
 }
 
@@ -284,4 +284,29 @@ export function makeGpPitGraffitiTex(
     ctx.fillText("SANA ALL P1  •  FULL SEND PRE", 12, 30, 260);
     ctx.restore();
   }, { anisotropy });
+}
+
+/** Illuminated multi-window skyscraper facade texture for BGC Neon Circuit perimeter towers. */
+export function makeNeonTowerTex(three: typeof THREE, anisotropy: number) {
+  const tex = makeCanvasTexture(three, 128, 256, (ctx) => {
+    ctx.fillStyle = "#0F172A";
+    ctx.fillRect(0, 0, 128, 256);
+    ctx.fillStyle = "#1E293B";
+    for (let x = 0; x < 128; x += 32) ctx.fillRect(x, 0, 3, 256);
+    for (let y = 10; y < 246; y += 16) {
+      for (let x = 8; x < 120; x += 16) {
+        const lit = ((x * 13 + y * 29) % 11);
+        if (lit < 5) {
+          ctx.fillStyle = lit === 0 ? "#38BDF8" : lit === 1 ? "#F472B6" : lit === 2 ? "#E0F2FE" : "#7DD3FC";
+          ctx.fillRect(x, y, 10, 8);
+        } else {
+          ctx.fillStyle = "#162033";
+          ctx.fillRect(x, y, 10, 8);
+        }
+      }
+    }
+  }, { anisotropy });
+  tex.wrapS = three.RepeatWrapping;
+  tex.wrapT = three.RepeatWrapping;
+  return tex;
 }

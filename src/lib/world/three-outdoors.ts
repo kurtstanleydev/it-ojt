@@ -78,6 +78,7 @@ export interface ThreeOutdoorsHandles {
     ignorePlayerYield?: boolean,
     cameraYaw?: number,
     isInterior?: boolean,
+    isCourtMatch?: boolean,
   ) => { arrivedStop: JeepneyRouteStop | null; drama: TrafficDramaEvent | null };
   appendTrafficLabels: (out: LabelAnchorData[], nowMs: number) => void;
   reactToPlayerHorn: (playerX3d: number, playerZ3d: number) => void;
@@ -179,9 +180,15 @@ export function buildThreeIslandOutdoors(
     ignorePlayerYield = false,
     cameraYaw = 0,
     isInterior = false,
+    isCourtMatch = false,
   ): { arrivedStop: JeepneyRouteStop | null; drama: TrafficDramaEvent | null } {
     shaderUniforms.uOjtTime.value = nowSec;
     shaderUniforms.uOjtCloudOffset.value = (nowSec * 0.42) % 260;
+    if (isCourtMatch) {
+      // Skip distant city traffic, ocean wildlife, campfire, and street animations during active court matches for peak FPS!
+      weather.animate(nowSec, dt, playerX3d, playerZ3d, cameraYaw, activeQuality, reducedMotion, isInterior);
+      return { arrivedStop: null, drama: null };
+    }
     weather.animate(nowSec, dt, playerX3d, playerZ3d, cameraYaw, activeQuality, reducedMotion, isInterior);
     const trafficRes = districts.animate(
       nowSec,

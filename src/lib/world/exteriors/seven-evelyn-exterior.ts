@@ -11,7 +11,7 @@ import {
 import { SHOP_CENTERS, SHOP_EXTERIOR_SCALES } from "@/lib/world/layout";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import { createShopSignTexture } from "@/lib/world/three-textures";
-import { makeFrontSignBox } from "@/lib/world/three-utils";
+import { makeBatchableSignBox } from "@/lib/world/three-utils";
 
 /**
  * Builds the authentic PH 7-Eleven-inspired Seven Evelyn 24/7 convenience store.
@@ -146,9 +146,8 @@ export function buildSevenEvelynExterior(ctx: ShopBuildContext): void {
 
   // Iconic Centered Protruding Illuminated "7 EVELYN" Square Lightbox Breaking the Tri-Stripes!
   const sevLogoBoxTex = createSevenLogoBoxTexture(three, anisotropy);
-  const sevCenterBox = makeFrontSignBox(three, 1.48, 1.42, 0.28, sevLogoBoxTex, kit.whiteMat, 0.54);
+  const sevCenterBox = makeBatchableSignBox(three, 1.48, 1.42, 0.28, sevLogoBoxTex, kit.whiteMat, 0.54, true);
   sevCenterBox.position.set(0, 3.44, 2.94);
-  sevCenterBox.castShadow = true;
   seven.add(sevCenterBox);
 
   // Flanking Illuminated Convenience Fascia Ribbon Signs + Side Mini Lightbox
@@ -163,7 +162,7 @@ export function buildSevenEvelynExterior(ctx: ShopBuildContext): void {
     badgeBg: "#008163",
     anisotropy,
   });
-  const sevWestSideSign = makeFrontSignBox(three, 2.2, 0.78, 0.14, sevSubSignTex, kit.whiteMat, 0.42);
+  const sevWestSideSign = makeBatchableSignBox(three, 2.2, 0.78, 0.14, sevSubSignTex, kit.whiteMat, 0.42);
   sevWestSideSign.rotation.y = -Math.PI / 2;
   sevWestSideSign.position.set(-3.16, 3.24, 0.28);
   seven.add(sevWestSideSign);
@@ -209,9 +208,20 @@ export function buildSevenEvelynExterior(ctx: ShopBuildContext): void {
   atmBody.castShadow = true;
   seven.add(atmBody);
   const atmHeaderTex = createAtmHeaderTexture(three, anisotropy);
-  const atmHeader = makeFrontSignBox(three, 0.76, 0.24, 0.14, atmHeaderTex, atmBlueMat, 0.48);
+  const atmHeader = makeBatchableSignBox(three, 0.76, 0.24, 0.14, atmHeaderTex, atmBlueMat, 0.48);
   atmHeader.position.set(-2.55, 1.72, 2.5);
   seven.add(atmHeader);
+  // ATM card reader bezel & privacy cheek wings + bench armrests (0 extra draws!)
+  for (const ax of [-2.88, -2.22]) {
+    const hoodWing = new three.Mesh(new three.BoxGeometry(0.05, 0.52, 0.22), atmBlueMat);
+    hoodWing.position.set(ax, 1.32, 2.56);
+    seven.add(hoodWing);
+  }
+  for (const bx of [-2.4, -0.7]) {
+    const arm = new three.Mesh(new three.BoxGeometry(0.06, 0.22, 0.48), kit.darkTrimMat);
+    arm.position.set(bx, 0.56, 2.74);
+    seven.add(arm);
+  }
   const atmScreen = new three.Mesh(
     new three.PlaneGeometry(0.46, 0.36),
     new three.MeshBasicMaterial({ color: "#7DD3FC" }),

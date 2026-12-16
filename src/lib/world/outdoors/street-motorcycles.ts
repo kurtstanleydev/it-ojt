@@ -69,47 +69,16 @@ export function buildMotorcycleMesh(
   const bodyPivot = new three.Group();
   group.add(bodyPivot);
 
-  // Quantized PBR buckets (`r=0.2,m=0.5`, `r=0.2,m=0.8`, `r=0.6,m=0.25`) + matte Lambert
-  const bodyMat = new three.MeshStandardMaterial({
-    color: spec.bodyColor,
-    roughness: 0.2,
-    metalness: 0.5,
-  });
-  const accentMat = new three.MeshStandardMaterial({
-    color: spec.accentColor,
-    roughness: 0.2,
-    metalness: 0.5,
-  });
-  const rimMat = new three.MeshStandardMaterial({
-    color: spec.rimColor,
-    roughness: 0.2,
-    metalness: 0.8,
-  });
-  const alloyMat = new three.MeshStandardMaterial({
-    color: "#E2E8F0",
-    roughness: 0.2,
-    metalness: 0.8,
-  });
-  const darkAlloyMat = new three.MeshStandardMaterial({
-    color: "#27272A",
-    roughness: 0.2,
-    metalness: 0.8,
-  });
-  const goldForkMat = new three.MeshStandardMaterial({
-    color: "#EAB308",
-    roughness: 0.2,
-    metalness: 0.8,
-  });
-  const caliperMat = new three.MeshStandardMaterial({
-    color: "#DC2626",
-    roughness: 0.2,
-    metalness: 0.5,
-  });
-  const darkMat = new three.MeshStandardMaterial({
-    color: "#18181B",
-    roughness: 0.6,
-    metalness: 0.25,
-  });
+  // Quantized PBR buckets (`r=0.2,m=0.5` body/satin alloy, `r=0.2,m=0.75` wheel rims) + matte Lambert
+  const bodyMat = new three.MeshStandardMaterial({ color: spec.bodyColor, roughness: 0.2, metalness: 0.5 });
+  const accentMat = new three.MeshStandardMaterial({ color: spec.accentColor, roughness: 0.2, metalness: 0.5 });
+  const rimMat = new three.MeshStandardMaterial({ color: spec.rimColor, roughness: 0.2, metalness: 0.75 });
+  const wheelAlloyMat = new three.MeshStandardMaterial({ color: "#E2E8F0", roughness: 0.2, metalness: 0.75 });
+  const darkAlloyMat = new three.MeshStandardMaterial({ color: "#27272A", roughness: 0.2, metalness: 0.75 });
+  const alloyMat = new three.MeshStandardMaterial({ color: "#E2E8F0", roughness: 0.2, metalness: 0.5 });
+  const goldForkMat = new three.MeshStandardMaterial({ color: "#EAB308", roughness: 0.2, metalness: 0.5 });
+  const caliperMat = new three.MeshStandardMaterial({ color: "#DC2626", roughness: 0.2, metalness: 0.5 });
+  const darkMat = new three.MeshLambertMaterial({ color: "#1C1E24" });
   const tireMat = new three.MeshLambertMaterial({ color: "#14161B" });
   const seatMat = new three.MeshLambertMaterial({ color: "#27272A" });
   const glassMat = new three.MeshStandardMaterial({
@@ -184,13 +153,13 @@ export function buildMotorcycleMesh(
 
   const frontWheel = buildSculptedMotoWheel(
     three, wb - info.barZ, wheelR, tireTube, true, isSport,
-    tireMat, rimMat, darkAlloyMat, alloyMat, !includeRider,
+    tireMat, rimMat, darkAlloyMat, wheelAlloyMat, !includeRider,
   );
   frontForkPivot.add(frontWheel);
 
   const rearWheel = buildSculptedMotoWheel(
     three, -wb, wheelR, tireTube, false, isSport,
-    tireMat, rimMat, darkAlloyMat, alloyMat, !includeRider,
+    tireMat, rimMat, darkAlloyMat, wheelAlloyMat, !includeRider,
   );
   bodyPivot.add(rearWheel);
 
@@ -236,10 +205,31 @@ export function buildMotorcycleMesh(
     bodyPivot.add(badge);
   }
 
-  // Rear Swingarm, Rear Tire Hugger Fender, Sculpted Muffler w/ Heat Shield, Tail & LTO Plate
+  // Rear Swingarm, Chain Guard, Driven Sprocket/Chain Run, Rider & Pillion Footpegs, Muffler & LTO Plate
   const swingarm = new three.Mesh(softBox(three, 0.24, 0.1, 0.56, 0.02), darkMat);
   swingarm.position.set(0, wheelR + 0.05, -wb * 0.52);
   bodyPivot.add(swingarm);
+
+  // Rear chain guard & drive chain run (left side) + sculpted rider & pillion footpegs
+  const chainGuard = new three.Mesh(softBox(three, 0.04, 0.065, 0.52, 0.01), darkMat);
+  chainGuard.position.set(-0.145, wheelR + 0.115, -wb * 0.62);
+  bodyPivot.add(chainGuard);
+  const driveChain = new three.Mesh(new three.BoxGeometry(0.018, 0.028, 0.48), alloyMat);
+  driveChain.position.set(-0.132, wheelR + 0.04, -wb * 0.6);
+  bodyPivot.add(driveChain);
+  for (const dir of [-1, 1] as const) {
+    // Rider footpeg + heel bracket
+    const pegBracket = new three.Mesh(new three.BoxGeometry(0.032, 0.08, 0.09), darkMat);
+    pegBracket.position.set(dir * 0.18, 0.34, isSport ? -0.14 : 0.08);
+    const riderPeg = new three.Mesh(new three.CylinderGeometry(0.014, 0.018, 0.11, 6), alloyMat);
+    riderPeg.rotation.z = Math.PI / 2;
+    riderPeg.position.set(dir * 0.23, 0.32, isSport ? -0.14 : 0.08);
+    // Pillion fold-out peg
+    const pillionPeg = new three.Mesh(new three.CylinderGeometry(0.012, 0.015, 0.095, 6), alloyMat);
+    pillionPeg.rotation.z = Math.PI / 2;
+    pillionPeg.position.set(dir * 0.23, isSport ? 0.5 : 0.42, -wb * 0.62);
+    bodyPivot.add(pegBracket, riderPeg, pillionPeg);
+  }
 
   const rearHugger = new three.Mesh(
     new three.CylinderGeometry(wheelR + 0.04, wheelR + 0.04, 0.16, 10, 1, true, 0.65, 1.4),
@@ -280,18 +270,25 @@ export function buildMotorcycleMesh(
   plateMesh.rotation.x = -0.34;
   bodyPivot.add(plateMesh);
 
-  // Front & Rear Amber Turn Signal LEDs
+  // Front & Rear Amber Turn Signal LEDs mounted on angled rubberized signal stalks
   const sigGeo = softBox(three, 0.06, 0.045, 0.055, 0.012);
+  const stalkGeo = new three.CylinderGeometry(0.009, 0.012, 0.085, 5);
   for (const [sx, mat] of [
-    [info.bodyWidth * 0.52, leftSignalMat],
-    [-info.bodyWidth * 0.52, rightSignalMat],
+    [info.bodyWidth * 0.54, leftSignalMat],
+    [-info.bodyWidth * 0.54, rightSignalMat],
   ] as const) {
+    const dir = Math.sign(sx);
+    const frontStalk = new three.Mesh(stalkGeo, darkMat);
+    frontStalk.rotation.z = Math.PI / 2;
+    frontStalk.position.set(sx - dir * 0.04, 0.72, wb - 0.02);
     const frontSig = new three.Mesh(sigGeo, mat);
     frontSig.position.set(sx, 0.72, wb - 0.02);
-    bodyPivot.add(frontSig);
+    const rearStalk = new three.Mesh(stalkGeo, darkMat);
+    rearStalk.rotation.z = Math.PI / 2;
+    rearStalk.position.set(sx * 0.78 - dir * 0.036, isSport ? 0.84 : 0.7, -wb - 0.16);
     const rearSig = new three.Mesh(sigGeo, mat);
     rearSig.position.set(sx * 0.78, isSport ? 0.84 : 0.7, -wb - 0.16);
-    bodyPivot.add(rearSig);
+    bodyPivot.add(frontStalk, frontSig, rearStalk, rearSig);
   }
 
   if (spec.hasTopBox) {

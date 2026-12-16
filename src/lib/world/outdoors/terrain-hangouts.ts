@@ -167,14 +167,26 @@ export function buildTerrainHangouts(
     pondGroup.add(pad);
   }
   const lotusMat = new three.MeshLambertMaterial({ color: "#F472B6" });
-  for (let lp = 0; lp < 5; lp += 1) {
-    const la = (Math.PI * 2 * lp) / 5;
-    const petal = new three.Mesh(new three.SphereGeometry(0.085, 7, 6), lotusMat);
-    petal.scale.set(1.2, 0.55, 0.75);
-    petal.position.set(-0.92 + Math.cos(la) * 0.09, 0.29, 0.38 + Math.sin(la) * 0.09);
+  const lotusInnerMat = new three.MeshLambertMaterial({ color: "#FDE047" });
+  for (let lp = 0; lp < 6; lp += 1) {
+    const la = (Math.PI * 2 * lp) / 6;
+    const petal = new three.Mesh(new three.SphereGeometry(0.088, 7, 6), lotusMat);
+    petal.scale.set(1.25, 0.52, 0.72);
+    petal.position.set(-0.92 + Math.cos(la) * 0.095, 0.285, 0.38 + Math.sin(la) * 0.095);
     petal.rotation.y = -la;
     pondGroup.add(petal);
   }
+  const lotusStamen = new three.Mesh(new three.SphereGeometry(0.055, 7, 6), lotusInnerMat);
+  lotusStamen.position.set(-0.92, 0.31, 0.38);
+  pondGroup.add(lotusStamen);
+  // Sculpted classical fountain pedestal flutes & gold collar (0 extra draws via static batch!)
+  const fCollar = new three.Mesh(
+    new three.TorusGeometry(0.22, 0.032, 6, 16),
+    new three.MeshStandardMaterial({ color: "#FACC15", metalness: 0.75, roughness: 0.2 }),
+  );
+  fCollar.rotation.x = Math.PI / 2;
+  fCollar.position.y = 0.86;
+  pondGroup.add(fCollar);
 
   const koiGroup = new three.Group();
   const koiFish: THREE.Group[] = [];

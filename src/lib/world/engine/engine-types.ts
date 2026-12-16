@@ -4,7 +4,10 @@ import type {
   DrsState,
   WorldPerfTelemetry,
 } from "@/lib/world/engine/dynamic-resolution";
-import type { RacquetAvatarPose } from "@/lib/world/avatar/avatar-types";
+import type {
+  AvatarPoseOptions,
+  RacquetAvatarPose,
+} from "@/lib/world/avatar/avatar-types";
 import type { FullCourtLiveFrame } from "@/lib/world/basketball/fullcourt-types";
 import type {
   BasketballLivePose,
@@ -376,6 +379,8 @@ export interface EngineContext {
   prevRacquetJumpY: number;
   prevRacquetDashT: number;
   readonly racquetPoseScratch: RacquetAvatarPose;
+  readonly selfPoseScratch: AvatarPoseOptions;
+  readonly selfVehiclePoseScratch: NonNullable<AvatarPoseOptions["vehiclePose"]>;
   activeKartArena: BuiltKartGpArena | null;
   activeKartConfig: KartRaceConfig;
   activeKartRace: KartRaceState | null;

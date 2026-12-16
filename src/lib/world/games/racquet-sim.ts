@@ -9,6 +9,9 @@ import {
   RACQUET_JUMP_VY,
   setRacquetCue,
   stepPlayerJumpAndStamina,
+  triggerRacquetBubble,
+  triggerRacquetEmote,
+  tryBubbleAutoSave,
   updatePlayerAimProjection,
 } from "@/lib/world/games/racquet-mechanics";
 import {
@@ -28,6 +31,7 @@ import {
 } from "@/lib/world/games/racquet-types";
 
 export * from "@/lib/world/games/racquet-types";
+export { triggerRacquetBubble, triggerRacquetEmote };
 
 function resetForServe(s: RacquetMatchState, spec: SportSpec): void {
   const sz = spec.halfL * 0.64, pS = s.serving === "player";
@@ -44,6 +48,7 @@ function resetForServe(s: RacquetMatchState, spec: SportSpec): void {
   s.playerDashDirX = 0; s.playerDashDirZ = -1;
   s.diveSlideT = 0; s.isSelfSet = false; s.setWindowTimer = 0; s.playerStamina = 100;
   s.lastSpiritUsed = null; s.spiritFxX = 0; s.spiritFxZ = 0; s.awakenBurstT = 0;
+  s.playerEmoteT = 0; s.playerBubbleTimer = 0;
   s.playerCharge = 0; s.opponentWindup = 0; s.hitstopTimer = 0; s.pointOutcome = "none";
   s.tension = Math.max(0, Math.round(s.tension * 0.25));
   s.ballCurveX = 0; s.ballMagnusY = 0; s.spinKind = "flat"; s.timingGrade = "none";
@@ -76,6 +81,7 @@ export function createRacquetMatch(
     opponentWindup: 0, isSelfSet: false, setWindowTimer: 0, diveSlideT: 0, playerStamina: 100,
     lastSpiritUsed: null, spiritFxSeq: 0, spiritFxX: 0, spiritFxZ: 0,
     awakenBurstSeq: 0, awakenBurstT: 0,
+    playerEmoteT: 0, emoteSeq: 0, playerBubbleTimer: 0, bubbleCooldown: 0,
     timingGrade: "none", impactSeq: 0, wallBounceSeq: 0, bounceSeq: 0,
     hitstopTimer: 0, pointOutcome: "none",
     tension: 0, awakening: 0, awakenTimer: 0, spiritCooldown: 0, spiritArmed: false,
@@ -300,6 +306,9 @@ export function stepRacquetMatch(
   state.spiritCooldown = Math.max(0, state.spiritCooldown - safeDt);
   state.awakenTimer = Math.max(0, state.awakenTimer - safeDt);
   state.awakenBurstT = Math.max(0, state.awakenBurstT - safeDt);
+  state.playerEmoteT = Math.max(0, state.playerEmoteT - safeDt);
+  state.playerBubbleTimer = Math.max(0, state.playerBubbleTimer - safeDt);
+  state.bubbleCooldown = Math.max(0, state.bubbleCooldown - safeDt);
   state.diveSlideT = Math.max(0, state.diveSlideT - safeDt);
   state.opponentSlowTimer = Math.max(0, state.opponentSlowTimer - safeDt);
   if (state.setWindowTimer > 0) {
@@ -367,8 +376,9 @@ export function stepRacquetMatch(
   if (canRacquetStrike(state, spec, "player")) {
     const q = state.playerBuffer.consume(nowMs);
     if (q) {
-      const strikeAim = input.aimX !== undefined ? clampVal(input.aimX, -1, 1) : nx;
-      executeRacquetStrike(state, "player", q.shot, strikeAim, false, q.charge);
+      const strikeAimX = input.aimX !== undefined ? clampVal(input.aimX, -1, 1) : nx;
+      const strikeAimZ = input.aimZ !== undefined ? clampVal(input.aimZ, -1, 1) : 0;
+      executeRacquetStrike(state, "player", q.shot, strikeAimX, false, q.charge, strikeAimZ);
     }
   }
   if (state.mode === "pvp" && canRacquetStrike(state, spec, "opponent")) {
@@ -398,6 +408,10 @@ export function stepRacquetMatch(
     state.ballVx *= 0.1; state.ballVz *= -0.15;
     setRacquetCue(state, "net", "Net fault!");
     awardPoint(state, state.lastHitter === "opponent" ? "player" : "opponent", "Net fault!");
+    return state;
+  }
+
+  if (tryBubbleAutoSave(state, spec)) {
     return state;
   }
 

@@ -14,7 +14,7 @@ export type RacquetPointOutcome = "none" | "player" | "opponent";
 
 export type RacquetCueKind =
   | "none" | "serve" | "drive" | "drop" | "lob" | "smash" | "set" | "spike" | "jump"
-  | "wall_bounce" | "dash" | "spirit" | "awaken" | "popup"
+  | "wall_bounce" | "dash" | "spirit" | "awaken" | "bubble" | "emote" | "popup"
   | "kitchen_fault" | "bounce" | "net" | "point_player" | "point_opponent";
 
 export interface RacquetInput {
@@ -23,10 +23,12 @@ export interface RacquetInput {
   shot?: RacquetShotKind | null;
   /** 0..1 held power-swing charge level on shot release (Racket Rivals Power Swing). */
   charge?: number;
-  /** Live 0..1 charge wind-up progress while holding Space / Left-Click / mobile Swing button. */
+  /** Live 0..1 charge wind-up progress while holding LMB / F / mobile Swing button. */
   charging?: number;
   /** Optional court-space aim X bias (-1..1) from pointer or directional movement. */
   aimX?: number;
+  /** Optional court-space aim depth bias (-1..1: -1 deep clear/lob, 0 mid drive, +1 tight drop / steep spike). */
+  aimZ?: number;
 }
 
 export interface RacquetLiveFrame {
@@ -82,6 +84,12 @@ export interface RacquetLiveFrame {
   /** Increments on `[2]` Awakening activation for golden pillar burst & camera zoom-snap. */
   awakenBurstSeq: number;
   awakenBurstT: number;
+  /** Court Emote (`V`) flourish timer (decays 0.85 -> 0) & trigger counter. */
+  playerEmoteT: number;
+  emoteSeq: number;
+  /** Racket Rivals Bubble Guard (`B`) active defensive timer (0..0.85s) & cooldown (0..7s). */
+  playerBubbleTimer: number;
+  bubbleCooldown: number;
   inSweetSpot: boolean;
   timingGrade: RacquetTimingGrade;
   impactSeq: number;
@@ -296,6 +304,10 @@ export function snapshotRacquetFrame(
   t.spiritFxZ = cz + state.spiritFxZ;
   t.awakenBurstSeq = state.awakenBurstSeq;
   t.awakenBurstT = state.awakenBurstT;
+  t.playerEmoteT = state.playerEmoteT;
+  t.emoteSeq = state.emoteSeq;
+  t.playerBubbleTimer = state.playerBubbleTimer;
+  t.bubbleCooldown = state.bubbleCooldown;
   t.inSweetSpot = isRacquetInSweetSpot(state, spec, perspective);
   t.timingGrade = state.timingGrade; t.impactSeq = state.impactSeq;
   t.wallBounceSeq = state.wallBounceSeq; t.bounceSeq = state.bounceSeq;
@@ -333,6 +345,8 @@ export function exportRacquetNetSnapshot(s: RacquetMatchState): RacquetNetSnapsh
     isSelfSet: s.isSelfSet, setWindowTimer: s.setWindowTimer, diveSlideT: s.diveSlideT, playerStamina: s.playerStamina,
     lastSpiritUsed: s.lastSpiritUsed, spiritFxSeq: s.spiritFxSeq, spiritFxX: s.spiritFxX, spiritFxZ: s.spiritFxZ,
     awakenBurstSeq: s.awakenBurstSeq, awakenBurstT: s.awakenBurstT,
+    playerEmoteT: s.playerEmoteT, emoteSeq: s.emoteSeq,
+    playerBubbleTimer: s.playerBubbleTimer, bubbleCooldown: s.bubbleCooldown,
     timingGrade: s.timingGrade, impactSeq: s.impactSeq, wallBounceSeq: s.wallBounceSeq, bounceSeq: s.bounceSeq,
     hitstopTimer: s.hitstopTimer, pointOutcome: s.pointOutcome,
     tension: s.tension, awakening: s.awakening, awakenTimer: s.awakenTimer,

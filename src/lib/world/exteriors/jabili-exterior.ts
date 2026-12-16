@@ -17,7 +17,7 @@ import {
   createShopBoardTexture,
   createShopSignTexture,
 } from "@/lib/world/three-textures";
-import { makeFaceBox, makeFrontSignBox } from "@/lib/world/three-utils";
+import { makeBatchableSignBox } from "@/lib/world/three-utils";
 
 /**
  * Builds the flagship PH Jollibee-inspired standalone Jabili restaurant.
@@ -194,9 +194,16 @@ export function buildJabiliExterior(ctx: ShopBuildContext): void {
     textColor: "#FFFFFF",
     anisotropy,
   });
-  const jabSign = makeFrontSignBox(three, 3.36, 0.9, 0.2, jabSignTex, jabDeepRedMat, 0.38);
+  const jabSign = makeBatchableSignBox(three, 3.36, 0.9, 0.2, jabSignTex, jabDeepRedMat, 0.38);
   jabSign.position.set(0, 3.44, 2.58);
   jabili.add(jabSign);
+  // Crisp sculpted yellow roof fascia drip-molding & rooftop kitchen exhaust hood (0 extra draws!)
+  const jabExhaust = new three.Mesh(new three.BoxGeometry(1.15, 0.44, 0.96), kit.darkTrimMat);
+  jabExhaust.position.set(1.6, 4.2, -1.1);
+  jabili.add(jabExhaust);
+  const jabExhaustCap = new three.Mesh(new three.BoxGeometry(1.26, 0.08, 1.06), kit.chromeMat);
+  jabExhaustCap.position.set(1.6, 4.46, -1.1);
+  jabili.add(jabExhaustCap);
 
   const jabEmblemTex = createCircularEmblemTexture(three, "jabili", anisotropy);
   const jabEmblemDisc = new three.Mesh(
@@ -262,17 +269,22 @@ export function buildJabiliExterior(ctx: ShopBuildContext): void {
     emissiveIntensity: 0.42,
     roughness: 0.34,
   });
-  const pylonBox = new three.Mesh(new three.BoxGeometry(1.48, 1.88, 0.36), [
-    jabRedMat,
-    jabRedMat,
-    jabYellowMat,
-    jabDeepRedMat,
-    pylonFaceMat,
-    pylonFaceMat,
-  ]);
-  pylonBox.position.set(3.55, 5.18, 2.2);
-  pylonBox.castShadow = true;
-  jabili.add(pylonBox);
+  // Single mergeable housing + 2 shared-material face planes (2 draws total instead of 6!)
+  const pylonHousing = new three.Mesh(new three.BoxGeometry(1.48, 1.88, 0.36), jabRedMat);
+  pylonHousing.position.set(3.55, 5.18, 2.2);
+  pylonHousing.castShadow = true;
+  jabili.add(pylonHousing);
+  const pylonCap = new three.Mesh(new three.BoxGeometry(1.56, 0.1, 0.42), jabYellowMat);
+  pylonCap.position.set(3.55, 6.14, 2.2);
+  jabili.add(pylonCap);
+  const pylonFaceGeo = new three.PlaneGeometry(1.44, 1.84);
+  const pylonFront = new three.Mesh(pylonFaceGeo, pylonFaceMat);
+  pylonFront.position.set(3.55, 5.18, 2.385);
+  jabili.add(pylonFront);
+  const pylonBack = new three.Mesh(pylonFaceGeo, pylonFaceMat);
+  pylonBack.rotation.y = Math.PI;
+  pylonBack.position.set(3.55, 5.18, 2.015);
+  jabili.add(pylonBack);
 
   // Standing 3D Waving Jabili Bee Mascot Statue (exact hitbox match at local (-1.35, 2.95))
   const bee = buildJabiliBeeStatue(three, kit, jabRedMat, jabYellowMat);
@@ -289,7 +301,7 @@ export function buildJabiliExterior(ctx: ShopBuildContext): void {
   dtTrim.position.set(-3.72, 2.34, -0.35);
   jabili.add(dtTrim);
   const dtHeaderTex = createDriveThruBannerTexture(three, "DRIVE-THRU ▸", "#E31837", "#FFC72C", anisotropy);
-  const dtHeader = makeFrontSignBox(three, 1.56, 0.36, 0.1, dtHeaderTex, jabDeepRedMat, 0.38);
+  const dtHeader = makeBatchableSignBox(three, 1.56, 0.36, 0.1, dtHeaderTex, jabDeepRedMat, 0.38);
   dtHeader.position.set(-3.72, 2.66, 0.88);
   jabili.add(dtHeader);
   // Suspended yellow clearance bar hanging under Drive-Thru entry
@@ -320,7 +332,7 @@ export function buildJabiliExterior(ctx: ShopBuildContext): void {
   const dtBoardGroup = new three.Group();
   dtBoardGroup.position.set(-3.9, 0, 0.95);
   dtBoardGroup.rotation.y = Math.PI * 0.12;
-  const dtBoard = makeFrontSignBox(three, 1.44, 0.96, 0.16, dtMenuTex, jabRedMat, 0.4);
+  const dtBoard = makeBatchableSignBox(three, 1.44, 0.96, 0.16, dtMenuTex, jabRedMat, 0.4);
   dtBoard.position.set(0, 1.46, 0);
   dtBoardGroup.add(dtBoard);
   const dtHood = new three.Mesh(new three.BoxGeometry(1.52, 0.1, 0.42), jabYellowMat);
@@ -339,16 +351,11 @@ export function buildJabiliExterior(ctx: ShopBuildContext): void {
   const jabTrashTop = new three.Mesh(new three.BoxGeometry(0.58, 0.14, 0.52), jabYellowMat);
   jabTrashTop.position.set(1.25, 1.0, 2.68);
   jabili.add(jabTrashTop);
-  const jabTrashFlap = makeFaceBox(
-    three,
-    0.34,
-    0.16,
-    0.04,
-    kit.darkTrimMat,
-    jabDeepRedMat,
-    4,
-  );
-  jabTrashFlap.position.set(1.25, 0.78, 2.93);
+  const jabTrashFlapFrame = new three.Mesh(new three.BoxGeometry(0.38, 0.2, 0.04), jabDeepRedMat);
+  jabTrashFlapFrame.position.set(1.25, 0.78, 2.93);
+  jabili.add(jabTrashFlapFrame);
+  const jabTrashFlap = new three.Mesh(new three.BoxGeometry(0.3, 0.14, 0.045), kit.darkTrimMat);
+  jabTrashFlap.position.set(1.25, 0.78, 2.94);
   jabili.add(jabTrashFlap);
 
   addPatioTable(three, jabili, kit, -2.65, 3.25, jabRedMat, kit.whiteMat, {

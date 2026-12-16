@@ -42,54 +42,41 @@ export function buildAvatarRigParts(
   contactShadow.position.y = 0.022;
   root.add(contactShadow);
 
-  const shirtMat = new three.MeshStandardMaterial({
-    color: resolvedStyle.shirtColor,
-    roughness: 0.78,
-    metalness: 0,
-  });
-  const skinMat = new three.MeshStandardMaterial({
-    color: resolvedStyle.skinColor,
-    roughness: 0.78,
-    metalness: 0,
-  });
-  const pantsMat = new three.MeshStandardMaterial({
-    color: resolvedStyle.pantsColor,
-    roughness: 0.78,
-    metalness: 0,
-  });
-  const shoeMat = new three.MeshStandardMaterial({
-    color: resolvedStyle.shoeColor,
-    roughness: 0.78,
-    metalness: 0,
-  });
+  const shirtMat = new three.MeshStandardMaterial({ color: resolvedStyle.shirtColor, roughness: 0.8, metalness: 0 });
+  const skinMat = new three.MeshStandardMaterial({ color: resolvedStyle.skinColor, roughness: 0.8, metalness: 0 });
+  const pantsMat = new three.MeshStandardMaterial({ color: resolvedStyle.pantsColor, roughness: 0.8, metalness: 0 });
+  const shoeMat = new three.MeshStandardMaterial({ color: resolvedStyle.shoeColor, roughness: 0.8, metalness: 0 });
   const ownedMats: THREE.Material[] = [shirtMat, skinMat, pantsMat, shoeMat, contactShadowMat];
   const ownedGeos: THREE.BufferGeometry[] = [];
 
-  // Chunky Rounded ACNH Legs + Rolled Pants Cuffs + Detailed Sneakers
+  // Chunky Rounded ACNH Legs + Rolled Pants Cuffs + Detailed Sneakers (only leg casts shadow!)
   function makeLeg(xOffset: number): THREE.Group {
     const pivot = new three.Group();
     pivot.position.set(xOffset, 0.34, 0);
     const leg = new three.Mesh(kit.legGeo, pantsMat);
     leg.position.y = -0.14;
-    pivot.add(leg);
+    leg.castShadow = true;
     const cuff = new three.Mesh(kit.cuffGeo, kit.pantsCuffMat);
     cuff.position.y = -0.21;
-    pivot.add(cuff);
     const shoe = new three.Mesh(kit.shoeGeo, shoeMat);
     shoe.scale.set(1, 0.79, 1.29);
     shoe.position.set(0, -0.265, 0.035);
-    pivot.add(shoe);
     const toeCap = new three.Mesh(kit.toeCapGeo, kit.soleMat);
     toeCap.scale.set(1.12, 0.56, 0.84);
     toeCap.position.set(0, -0.28, 0.119);
-    pivot.add(toeCap);
+    const tongue = new three.Mesh(kit.laceGeo, kit.pantsCuffMat);
+    tongue.scale.set(0.92, 1.55, 0.88);
+    tongue.position.set(0, -0.184, 0.056);
+    tongue.rotation.x = -0.42;
     const lace = new three.Mesh(kit.laceGeo, kit.soleMat);
-    lace.position.set(0, -0.193, 0.077);
-    pivot.add(lace);
+    lace.position.set(0, -0.194, 0.082);
+    const midsole = new three.Mesh(kit.soleGeo, kit.pantsCuffMat);
+    midsole.scale.set(1.03, 0.42, 1.44);
+    midsole.position.set(0, -0.307, 0.038);
     const sole = new three.Mesh(kit.soleGeo, kit.soleMat);
     sole.scale.z = 1.42;
     sole.position.set(0, -0.324, 0.038);
-    pivot.add(sole);
+    pivot.add(leg, cuff, shoe, toeCap, tongue, lace, midsole, sole);
     return pivot;
   }
 
@@ -106,21 +93,16 @@ export function buildAvatarRigParts(
         : kit.torsoGeo;
   const torso = new three.Mesh(initialTorsoGeo, shirtMat);
   torso.position.y = 0.58;
-  bodyGroup.add(torso);
-
+  torso.castShadow = true;
   const neck = new three.Mesh(kit.neckGeo, skinMat);
   neck.position.y = 0.85;
-  bodyGroup.add(neck);
-
   const hem = new three.Mesh(kit.hemGeo, shirtMat);
   hem.rotation.x = Math.PI / 2;
   hem.position.y = 0.365;
-  bodyGroup.add(hem);
-
   const collar = new three.Mesh(kit.collarGeo, kit.collarMat);
   collar.rotation.x = Math.PI / 2;
   collar.position.y = 0.815;
-  bodyGroup.add(collar);
+  bodyGroup.add(torso, neck, hem, collar);
 
   let lanyardCardGroup: THREE.Group | null = null;
   let pocketMesh: THREE.Mesh | null = null;
@@ -173,19 +155,30 @@ export function buildAvatarRigParts(
   if (!opts?.hideBackpack) {
     const packGroup = new three.Group();
     packGroup.position.set(0, 0.59, -0.26);
-    packGroup.add(new three.Mesh(kit.packGeo, kit.packMat));
+    const packBody = new three.Mesh(kit.packGeo, kit.packMat);
+    packBody.castShadow = true;
     const packTop = new three.Mesh(kit.packTopGeo, kit.packTrimMat);
     packTop.position.y = 0.185;
-    packGroup.add(packTop);
     const pocket = new three.Mesh(kit.packPocketGeo, kit.packTrimMat);
     pocket.position.set(0, -0.08, -0.09);
-    packGroup.add(pocket);
     const zip = new three.Mesh(kit.packZipGeo, kit.zipMat);
     zip.position.set(0, -0.029, -0.131);
-    packGroup.add(zip);
+    // Zipper pull tab + side mesh water-bottle pocket & tumbler (merges into pack VC draws!)
+    const zipPull = new three.Mesh(kit.packZipGeo, kit.zipMat);
+    zipPull.scale.set(0.14, 1.55, 0.72);
+    zipPull.position.set(0.068, -0.052, -0.136);
+    const bottlePocket = new three.Mesh(kit.armCuffGeo, kit.packTrimMat);
+    bottlePocket.scale.set(0.68, 1.95, 0.68);
+    bottlePocket.position.set(0.186, -0.085, 0.005);
+    const waterBottle = new three.Mesh(kit.coffeeCupGeo, kit.lanyardAccentMat);
+    waterBottle.scale.set(0.64, 0.92, 0.64);
+    waterBottle.position.set(0.186, -0.025, 0.005);
+    const bottleCap = new three.Mesh(kit.soleGeo, kit.collarMat);
+    bottleCap.scale.set(0.38, 0.7, 0.38);
+    bottleCap.position.set(0.186, 0.062, 0.005);
     const pin = new three.Mesh(kit.packPinGeo, kit.pinMat);
     pin.position.set(0.084, 0.086, -0.089);
-    packGroup.add(pin);
+    packGroup.add(packBody, packTop, pocket, zip, zipPull, bottlePocket, waterBottle, bottleCap, pin);
     for (const sx of [-0.13, 0.13]) {
       const s = new three.Mesh(kit.packStrapGeo, kit.packTrimMat);
       s.rotation.y = Math.PI / 2;
@@ -196,7 +189,7 @@ export function buildAvatarRigParts(
     packGroupRef = packGroup;
   }
 
-  // Stubby ACNH Arms with Sweater Cuffs, Rounded Hands & Exact Hand Prop Mounts
+  // Stubby ACNH Arms with Tapered Wrist Cuffs, Rounded Hands & Exact Hand Prop Mounts
   function makeArm(dir: -1 | 1): {
     pivot: THREE.Group;
     handMount: THREE.Group;
@@ -207,21 +200,18 @@ export function buildAvatarRigParts(
     pivot.position.set(dir * 0.275, 0.76, 0);
     const isSando = resolvedStyle.outfitStyle === "sando";
     const arm = new three.Mesh(kit.armGeo, isSando ? skinMat : shirtMat);
-    arm.position.y = -0.12;
+    arm.position.set(dir * 0.016, -0.12, 0);
     arm.rotation.z = dir * 0.2;
-    arm.position.x = dir * 0.016;
-    pivot.add(arm);
+    arm.castShadow = true;
     const cuff = new three.Mesh(kit.armCuffGeo, kit.collarMat);
     cuff.position.set(dir * 0.032, -0.2, 0);
     cuff.rotation.z = dir * 0.2;
     cuff.visible = !isSando;
-    pivot.add(cuff);
     const hand = new three.Mesh(kit.handGeo, skinMat);
     hand.position.set(dir * 0.044, -0.25, 0);
-    pivot.add(hand);
     const handMount = new three.Group();
     handMount.position.set(dir * 0.044, -0.25, 0);
-    pivot.add(handMount);
+    pivot.add(arm, cuff, hand, handMount);
     return { pivot, handMount, sleeve: arm, cuff };
   }
 
@@ -257,6 +247,7 @@ export function buildAvatarRigParts(
   headGroup.position.y = 1.135;
   const head = new three.Mesh(kit.headGeos[resolvedStyle.chinStyle], skinMat);
   head.scale.set(1.04, 0.98, 0.98);
+  head.castShadow = true;
   headGroup.add(head);
 
   for (const ex of [-0.315, 0.315]) {
@@ -407,6 +398,16 @@ export function buildAvatarRigParts(
   bodyGroup.add(headGroup);
 
   // Batch static sub-parts inside each articulated avatar limb (keeps shared kit intact & tracks owned disposables!)
+  // For staticStyle NPCs, align castShadow across each limb's solid sub-parts so every limb collapses into 1 draw!
+  if (opts?.staticStyle) {
+    for (const grp of [leftLegPivot, rightLegPivot, leftArmPivot, rightArmPivot, ...(packGroupRef ? [packGroupRef] : [])]) {
+      grp.traverse((o) => {
+        if (o instanceof three.Mesh && o.visible && !Array.isArray(o.material) && !o.material.transparent) {
+          o.castShadow = true;
+        }
+      });
+    }
+  }
   const rigOpt = {
     liveMaterials: opts?.staticStyle
       ? new Set<THREE.Material>()
@@ -433,15 +434,7 @@ export function buildAvatarRigParts(
   if (packGroupRef) optimizeStaticSubtree(three, packGroupRef, rigOpt);
   if (lanyardCardGroup) optimizeStaticSubtree(three, lanyardCardGroup, rigOpt);
   const headLiveRoots = new Set<THREE.Object3D>([
-    eyesGroup,
-    eyeCatchlights,
-    leftBrow,
-    rightBrow,
-    smile,
-    openMouth,
-    focusMouth,
-    focusHalo,
-    zoneEyeGroup,
+    eyesGroup, eyeCatchlights, leftBrow, rightBrow, smile, openMouth, focusMouth, focusHalo, zoneEyeGroup,
   ]);
   if (!opts?.staticStyle) {
     headLiveRoots.add(head);

@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import {
   attachGroundMacroShader,
   type WorldShaderUniforms,
@@ -17,7 +18,7 @@ import { islandRidge } from "@/lib/world/outdoors/island-geometry";
 import { createAsphaltRoadTexture } from "@/lib/world/textures/road-sign-textures";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import { createCobblestoneTexture, makeCanvasTexture } from "@/lib/world/three-textures";
-import { makeFrontSignBox } from "@/lib/world/three-utils";
+import { enableInstancedFrustumCulling, makeBatchableSignBox } from "@/lib/world/three-utils";
 
 export interface TownPlazaHandles {
   skylineWinMat: THREE.MeshBasicMaterial;
@@ -260,7 +261,6 @@ export function buildTownPlaza(
   ];
   const curbInst = new three.InstancedMesh(new three.BoxGeometry(1, 0.065, 1), curbMat, curbSpans.length);
   curbInst.receiveShadow = true;
-  curbInst.frustumCulled = false;
   curbSpans.forEach((c, idx) => {
     dummy.position.set(c.x, 0.032, c.z);
     dummy.rotation.set(0, 0, 0);
@@ -269,16 +269,24 @@ export function buildTownPlaza(
     curbInst.setMatrixAt(idx, dummy.matrix);
   });
   curbInst.instanceMatrix.needsUpdate = true;
+  enableInstancedFrustumCulling(curbInst);
   parent.add(curbInst);
 
   // 4. Upgraded Painted Directional Town Signpost at (1406, 1296) (exact hitbox match!)
   const benchMat = new three.MeshLambertMaterial({ color: "#A97449" });
+  const signStoneMat = new three.MeshLambertMaterial({ color: "#CBD5E1" });
   const signPost = new three.Group();
   signPost.position.set(to3dX(1406), 0, to3dZ(1296));
+  const spPlinth = new three.Mesh(new three.CylinderGeometry(0.2, 0.24, 0.16, 8), signStoneMat);
+  spPlinth.position.y = 0.08;
+  signPost.add(spPlinth);
   const spPole = new three.Mesh(new three.CylinderGeometry(0.078, 0.1, 2.02, 9), benchMat);
   spPole.position.y = 1.01;
   spPole.castShadow = true;
   signPost.add(spPole);
+  const spCollar = new three.Mesh(new three.CylinderGeometry(0.115, 0.115, 0.07, 9), signStoneMat);
+  spCollar.position.y = 1.94;
+  signPost.add(spCollar);
   const spCap = new three.Mesh(new three.SphereGeometry(0.115, 8, 7), benchMat);
   spCap.position.y = 2.04;
   signPost.add(spCap);
@@ -290,13 +298,13 @@ export function buildTownPlaza(
   ];
   for (const [ay, rot, text, accentHex] of arrowSpecs) {
     const tex = createSignpostPlankTexture(three, text, accentHex, anisotropy);
-    const plank = makeFrontSignBox(three, 1.14, 0.23, 0.075, tex, benchMat, 0.12);
+    const plank = makeBatchableSignBox(three, 1.14, 0.23, 0.075, tex, benchMat, 0.12, true);
     plank.position.set(0.14, ay, 0.04);
     plank.rotation.y = rot;
-    plank.castShadow = true;
     signPost.add(plank);
   }
   parent.add(signPost);
+  optimizeStaticSubtree(three, signPost, { disposeReplaced: true, ownerRootForDispose: signPost });
 
   // 5. Layered Distant Rolling Tropical Neighbor Islands + Misty Mountain Ridge (outside 222m x 158m island)
   const hillSpecs: ReadonlyArray<[number, number, number, number, string]> = [
@@ -319,7 +327,6 @@ export function buildTownPlaza(
     new three.MeshLambertMaterial({ vertexColors: true }),
     hillSpecs.length,
   );
-  hillInst.frustumCulled = false;
   hillSpecs.forEach(([hx, hz, hr, hh, colHex], idx) => {
     dummy.position.set(hx, -1.65, hz);
     dummy.rotation.set(0, idx * 2.21, 0);
@@ -330,6 +337,7 @@ export function buildTownPlaza(
   });
   hillInst.instanceMatrix.needsUpdate = true;
   if (hillInst.instanceColor) hillInst.instanceColor.needsUpdate = true;
+  enableInstancedFrustumCulling(hillInst);
   parent.add(hillInst);
 
   // 6. Expanded Stylized Manila / BGC Horizon Skyline pushed cleanly behind North Coastal Expressway
@@ -429,11 +437,11 @@ export function buildTownPlaza(
   winInst.instanceMatrix.needsUpdate = true;
   spireInst.instanceMatrix.needsUpdate = true;
   beaconInst.instanceMatrix.needsUpdate = true;
-  towerInst.frustumCulled = false;
-  crownInst.frustumCulled = false;
-  winInst.frustumCulled = false;
-  spireInst.frustumCulled = false;
-  beaconInst.frustumCulled = false;
+  enableInstancedFrustumCulling(towerInst);
+  enableInstancedFrustumCulling(crownInst);
+  enableInstancedFrustumCulling(winInst);
+  enableInstancedFrustumCulling(spireInst);
+  enableInstancedFrustumCulling(beaconInst);
   parent.add(towerInst, crownInst, winInst, spireInst, beaconInst);
 
   return {

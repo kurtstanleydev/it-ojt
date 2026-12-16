@@ -21,6 +21,9 @@ export const RACQUET_DASH_COST = 24;
 export const RACQUET_CHARGE_DRAIN_PER_SEC = 18;
 export const RACQUET_STAMINA_REGEN = 34;
 export const RACQUET_AWAKEN_STAMINA_REGEN = 58;
+export const RACQUET_EMOTE_DURATION = 0.85;
+export const RACQUET_BUBBLE_DURATION = 0.85;
+export const RACQUET_BUBBLE_COOLDOWN = 7.0;
 
 export function nextRacquetRand(s: RacquetMatchState): number {
   let x = s.rngState | 0;
@@ -51,10 +54,11 @@ export function canRacquetStrike(
   const dz = s.ballZ - (side === "player" ? s.playerZ : s.opponentZ);
   const dashBonus = side === "player" && s.playerDashT > 0 ? 0.55 : 0;
   const diveBonus = side === "player" && s.diveSlideT > 0 ? 0.65 : 0;
+  const bubbleBonus = side === "player" && s.playerBubbleTimer > 0 ? 1.15 : 0;
   const setBonus = canHitSelfSet ? 0.45 : 0;
-  const r = (allowLunge ? spec.lungeR : spec.strikeR) + Math.max(dashBonus, diveBonus) + setBonus;
+  const r = (allowLunge ? spec.lungeR : spec.strikeR) + Math.max(dashBonus, diveBonus) + setBonus + bubbleBonus;
   const jumpReach = (side === "player" ? s.playerJumpY : s.opponentJumpY) * 1.15;
-  const maxY = 3.45 + jumpReach + (canHitSelfSet ? 0.75 : 0);
+  const maxY = 3.45 + jumpReach + (canHitSelfSet ? 0.75 : 0) + (bubbleBonus > 0 ? 0.65 : 0);
   return dx * dx + dz * dz <= r * r && s.ballY <= maxY;
 }
 
@@ -88,29 +92,39 @@ export function stepPlayerJumpAndStamina(
   }
 }
 
-/** Smoothly projects where the player's next strike lands on the opponent's court for 3D aim arrows. */
+/** Smoothly projects where the player's next strike lands on the opponent's court for 2D 3D aim arrows. */
 export function updatePlayerAimProjection(
   s: RacquetMatchState,
   spec: SportSpec,
   input: RacquetInput,
   safeDt: number,
 ): void {
-  const rawAim = input.aimX !== undefined ? input.aimX : input.moveX;
-  const aimBias = clampVal(rawAim, -1, 1);
+  const hasAimX = input.aimX !== undefined;
+  const hasAimZ = input.aimZ !== undefined;
+  const aimBiasX = clampVal(hasAimX ? input.aimX! : input.moveX, -1, 1);
+  const aimBiasZ = clampVal(hasAimZ ? input.aimZ! : 0, -1, 1);
   const desiredX =
-    Math.abs(aimBias) > 0.06
-      ? clampVal(aimBias * spec.halfW * 0.88, -spec.halfW + 0.4, spec.halfW - 0.4)
+    hasAimX || Math.abs(aimBiasX) > 0.06
+      ? clampVal(aimBiasX * spec.halfW * 0.88, -spec.halfW + 0.4, spec.halfW - 0.4)
       : clampVal(-s.playerX * 0.52, -spec.halfW * 0.65, spec.halfW * 0.65);
 
   let desiredZ: number;
   if (s.playerJumpY > 0.22 || s.isSelfSet) {
-    desiredZ = -spec.halfL * 0.48;
+    desiredZ = -spec.halfL * (hasAimZ ? clampVal(0.48 - aimBiasZ * 0.22, 0.26, 0.82) : 0.48);
+  } else if (hasAimZ) {
+    if (aimBiasZ <= 0) {
+      desiredZ = -spec.halfL * (0.58 - aimBiasZ * 0.32);
+    } else {
+      const midZ = spec.halfL * 0.58;
+      const nearZ = s.sport === "badminton" ? 1.85 : spec.kitchenZ * 0.78;
+      desiredZ = -(midZ + (nearZ - midZ) * aimBiasZ);
+    }
   } else {
     const depthFactor =
       0.56 + clampVal((s.playerZ / spec.halfL) * 0.16 + s.playerCharge * 0.12 - input.moveZ * 0.08, -0.14, 0.22);
     desiredZ = -spec.halfL * depthFactor;
   }
-  desiredZ = clampVal(desiredZ, -spec.halfL + 0.72, -1.65);
+  desiredZ = clampVal(desiredZ, -spec.halfL + 0.55, -1.65);
 
   const blend = 1 - Math.exp(-16 * safeDt);
   s.playerAimX += (desiredX - s.playerAimX) * blend;
@@ -211,7 +225,78 @@ function resolveStrikeCue(params: {
   return { cue: shot, callout: "" };
 }
 
-/** Executes a Badminton or Pickleball strike including Self-Set, Jump-Spike, Spirits, and Kitchen NVZ faults. */
+/** Triggers brief celebratory court emote flourish (`V`) without blocking movement or strikes. */
+export function triggerRacquetEmote(state: RacquetMatchState): RacquetMatchState {
+  if (state.status !== "playing") return state;
+  state.playerEmoteT = RACQUET_EMOTE_DURATION;
+  state.emoteSeq += 1;
+  setRacquetCue(state, "emote", "COURT FLEX!");
+  state.seq += 1;
+  return state;
+}
+
+/** Activates Badminton Bubble Guard (`B`): 0.85s protective aura expanding reach & auto-lifting diving saves (7s CD). */
+export function triggerRacquetBubble(state: RacquetMatchState): RacquetMatchState {
+  if (
+    state.status !== "playing" ||
+    state.sport !== "badminton" ||
+    state.bubbleCooldown > 0 ||
+    state.playerBubbleTimer > 0
+  ) {
+    return state;
+  }
+  state.playerBubbleTimer = RACQUET_BUBBLE_DURATION;
+  state.bubbleCooldown = RACQUET_BUBBLE_COOLDOWN;
+  setRacquetCue(state, "bubble", "BUBBLE GUARD!");
+  state.seq += 1;
+  return state;
+}
+
+/** Auto-pops low wide incoming badminton shots safely high back into play while Bubble Guard (`B`) is active. */
+export function tryBubbleAutoSave(s: RacquetMatchState, spec: SportSpec): boolean {
+  if (
+    s.sport !== "badminton" ||
+    s.phase !== "rally" ||
+    s.playerBubbleTimer <= 0 ||
+    s.lastHitter !== "opponent" ||
+    s.isSelfSet ||
+    s.ballZ <= 0 ||
+    s.ballVy >= 0 ||
+    s.ballY > 0.68
+  ) {
+    return false;
+  }
+  const dx = s.ballX - s.playerX;
+  const dz = s.ballZ - s.playerZ;
+  const maxR = spec.lungeR + 1.35;
+  if (dx * dx + dz * dz > maxR * maxR) return false;
+
+  s.ballY = Math.max(s.ballY, 0.85);
+  s.ballCurveX = 0;
+  s.ballMagnusY = 0;
+  s.spinKind = "flat";
+  const aimX = clampVal(-s.opponentX * 0.45, -spec.halfW * 0.65, spec.halfW * 0.65);
+  const aimZ = -spec.halfL * 0.8;
+  solveRacquetArc(s, spec, aimX, aimZ, 1.48, spec.netH + 1.38);
+
+  s.playerBubbleTimer = 0;
+  s.playerEmoteT = 0;
+  s.lastHitter = "player";
+  s.bouncesOnSide = 0;
+  s.rallyCount += 1;
+  s.tension = clampVal(s.tension - 18, 0, 100);
+  s.playerSwing = 0.88;
+  s.playerSwingKind = "lob";
+  s.playerCharge = 0;
+  s.playerSideHand = s.ballX >= s.playerX - 0.15 ? 1 : -1;
+  s.timingGrade = "good";
+  s.impactSeq += 1;
+  setRacquetCue(s, "bubble", "BUBBLE SAVE!");
+  s.seq += 1;
+  return true;
+}
+
+/** Executes a Badminton or Pickleball strike including Self-Set, Jump-Spike, 2D Aim, Spirits, and Kitchen NVZ faults. */
 export function executeRacquetStrike(
   s: RacquetMatchState,
   side: RacquetSide,
@@ -219,9 +304,12 @@ export function executeRacquetStrike(
   aimBiasX: number,
   isServe: boolean,
   charge = 0,
+  aimBiasZ = 0,
 ): void {
   const spec = RACQUET_SPORT_SPECS[s.sport], isBadminton = s.sport === "badminton";
   const isPlayer = side === "player";
+  const aimZIn = clampVal(aimBiasZ, -1, 1);
+  if (isPlayer) s.playerEmoteT = 0;
 
   if (!isServe && reqShot === "set") {
     if (isBadminton && isPlayer && !s.isSelfSet) {
@@ -248,14 +336,19 @@ export function executeRacquetStrike(
   const isJumpSpike = isBadminton && isAirborne && (shot === "drive" || shot === "smash");
   const wasSelfSetSpike = isBadminton && wasSelfSet && (shot === "drive" || shot === "smash");
   if (isJumpSpike || wasSelfSetSpike) shot = "smash";
+  else if (isBadminton && isPlayer && !isServe && shot === "drive") {
+    if (aimZIn <= -0.58 && charge < 0.52) shot = "lob";
+    else if (aimZIn >= 0.58 && charge < 0.38) shot = "drop";
+  }
 
   const hitDist = Math.hypot(s.ballX - strikerX, s.ballZ - strikerZ);
   let grade: RacquetTimingGrade = "good";
   const awakenBoost = isPlayer && s.awakenTimer > 0;
+  const bubbleGuardOn = isPlayer && s.playerBubbleTimer > 0;
   if (!isServe && ((hitDist <= spec.strikeR * 0.7 && s.ballY >= 0.38 && s.ballY <= 2.65) || awakenBoost || isJumpSpike || wasSelfSetSpike)) {
     grade = "perfect";
   } else if (!isServe && hitDist > spec.strikeR) {
-    grade = "early";
+    grade = bubbleGuardOn ? "good" : "early";
     const step = 0.42;
     if (isPlayer) {
       const nextX = clampVal(s.playerX + (s.ballX - s.playerX) * step, -spec.halfW - 0.45, spec.halfW + 0.45);
@@ -320,8 +413,8 @@ export function executeRacquetStrike(
   const chargeSpeed = 1 - clampVal(charge, 0, 1) * 0.16;
   const speedScale = (grade === "perfect" ? 0.89 : 1.0) * tensionSpeed * chargeSpeed * (awakenBoost ? 0.9 : 1);
 
-  let aimZ = sign * spec.halfL * 0.66;
-  let flightT = (isBadminton ? 0.98 : 0.84) * speedScale;
+  let aimZ = sign * spec.halfL * clampVal(0.66 - aimZIn * 0.24, 0.34, 0.9);
+  let flightT = (isBadminton ? 0.98 : 0.84) * speedScale * (1 + Math.max(0, -aimZIn) * 0.14);
   let minNetClearY = spec.netH + 0.24;
 
   if (isServe) {
@@ -329,15 +422,17 @@ export function executeRacquetStrike(
     flightT = isBadminton ? 1.1 : 0.94;
     minNetClearY = spec.netH + 0.34;
   } else if (shot === "drop") {
-    aimZ = sign * (isBadminton ? 2.05 : spec.kitchenZ * 0.78);
+    const baseDrop = isBadminton ? 2.05 : spec.kitchenZ * 0.78;
+    aimZ = sign * clampVal(baseDrop - aimZIn * 0.28, isBadminton ? 1.68 : 1.55, isBadminton ? 3.1 : spec.kitchenZ * 0.95);
     flightT = (isBadminton ? 0.9 : 0.86) * (grade === "perfect" ? 0.92 : 1);
     minNetClearY = spec.netH + 0.14;
   } else if (shot === "lob") {
-    aimZ = sign * spec.halfL * 0.89;
+    aimZ = sign * spec.halfL * clampVal(0.89 - aimZIn * 0.05, 0.78, 0.94);
     flightT = isBadminton ? 1.52 : 1.34;
     minNetClearY = spec.netH + 1.38;
   } else if (shot === "smash") {
-    aimZ = sign * spec.halfL * (isBadminton ? (wasSelfSetSpike ? 0.44 : isJumpSpike ? 0.48 : 0.54) : 0.62);
+    const baseSmash = isBadminton ? (wasSelfSetSpike ? 0.44 : isJumpSpike ? 0.48 : 0.54) : 0.62;
+    aimZ = sign * spec.halfL * clampVal(baseSmash - aimZIn * 0.19, 0.26, 0.82);
     flightT = wasSelfSetSpike
       ? 0.34
       : (isBadminton ? (usedSpirit === "slam" ? 0.38 : isJumpSpike ? 0.39 : 0.46) : 0.48) * speedScale;

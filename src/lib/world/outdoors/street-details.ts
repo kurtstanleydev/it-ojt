@@ -12,7 +12,7 @@ import { softBox, turnedProfile } from "@/lib/world/model-geometry";
 import type { SkyPalette } from "@/lib/world/sky";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import { createSoftRadialTexture } from "@/lib/world/three-textures";
-import type { HitProxyKit } from "@/lib/world/three-utils";
+import { enableInstancedFrustumCulling, type HitProxyKit } from "@/lib/world/three-utils";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 
 export interface StreetDetailsHandles {
@@ -45,13 +45,13 @@ export function buildStreetDetails(
   porch.userData.isFloor = true;
   parent.add(porch);
 
-  // 3. Upgraded Slatted Park Benches + Interactive Animal Crossing Studio Mailbox
+  // 3. Upgraded Slatted Park Benches (cast-iron scrolled armrests + 3-plank seats/backs) + Interactive Mailbox
   const benchMat = new three.MeshLambertMaterial({ color: "#A97449" });
   const ironMat = new three.MeshLambertMaterial({ color: "#273345" });
-  const benchLegGeo = new three.BoxGeometry(0.095, 0.55, 0.475);
-  const benchSeatGeo = softBox(three, 1.78, 0.08, 0.52, 0.032);
-  const benchSlatGeo = softBox(three, 1.78, 0.16, 0.07, 0.028);
-  const benchArmGeo = new three.BoxGeometry(0.08, 0.07, 0.5);
+  const benchLegGeo = new three.BoxGeometry(0.075, 0.44, 0.08);
+  const seatPlankGeo = softBox(three, 1.82, 0.048, 0.145, 0.016);
+  const backPlankGeo = softBox(three, 1.82, 0.125, 0.048, 0.016);
+  const armScrollGeo = new three.TorusGeometry(0.11, 0.026, 6, 12, Math.PI * 1.15);
   const benchesGroup = new three.Group();
   for (const [bx, bz, rot] of [
     [to3dX(WISHING_POND_POS.x - 185), to3dZ(WISHING_POND_POS.y), Math.PI / 2],
@@ -61,22 +61,42 @@ export function buildStreetDetails(
     bg.position.set(bx, 0, bz);
     bg.rotation.y = rot;
     for (const lx of [-0.76, 0.76]) {
-      const leg = new three.Mesh(benchLegGeo, ironMat);
-      leg.position.set(lx, 0.275, 0);
-      leg.castShadow = true;
-      bg.add(leg);
-      const arm = new three.Mesh(benchArmGeo, ironMat);
-      arm.position.set(lx, 0.56, 0);
-      bg.add(arm);
+      // Front & rear sculpted cast-iron legs + side cross-bar + curved scrolled armrests
+      for (const lz of [-0.21, 0.19]) {
+        const leg = new three.Mesh(benchLegGeo, ironMat);
+        leg.position.set(lx, 0.22, lz);
+        leg.rotation.x = lz < 0 ? -0.1 : 0.1;
+        leg.castShadow = true;
+        bg.add(leg);
+      }
+      const backStanchion = new three.Mesh(new three.BoxGeometry(0.06, 0.56, 0.065), ironMat);
+      backStanchion.position.set(lx, 0.66, -0.25);
+      backStanchion.rotation.x = -0.14;
+      const sideBar = new three.Mesh(new three.BoxGeometry(0.06, 0.055, 0.48), ironMat);
+      sideBar.position.set(lx, 0.39, -0.01);
+      const armTop = new three.Mesh(new three.BoxGeometry(0.06, 0.045, 0.44), ironMat);
+      armTop.position.set(lx, 0.59, -0.02);
+      const armScroll = new three.Mesh(armScrollGeo, ironMat);
+      armScroll.rotation.y = Math.PI / 2;
+      armScroll.position.set(lx, 0.49, 0.18);
+      bg.add(backStanchion, sideBar, armTop, armScroll);
     }
-    const seat = new three.Mesh(benchSeatGeo, benchMat);
-    seat.position.y = 0.42;
-    seat.castShadow = true;
-    bg.add(seat);
-    for (const sy of [0.6, 0.8]) {
-      const slat = new three.Mesh(benchSlatGeo, benchMat);
-      slat.position.set(0, sy, -0.24);
-      slat.castShadow = true;
+    const tieRod = new three.Mesh(new three.CylinderGeometry(0.02, 0.02, 1.54, 6), ironMat);
+    tieRod.rotation.z = Math.PI / 2;
+    tieRod.position.set(0, 0.24, -0.04);
+    bg.add(tieRod);
+    // 3 individual wooden seat planks + 3 tilted backrest slats
+    for (const sz of [-0.15, 0.01, 0.17]) {
+      const plank = new three.Mesh(seatPlankGeo, benchMat);
+      plank.position.set(0, 0.43, sz);
+      plank.castShadow = sz === 0.01;
+      bg.add(plank);
+    }
+    for (const [sy, sz] of [[0.58, -0.22], [0.73, -0.245], [0.88, -0.27]] as const) {
+      const slat = new three.Mesh(backPlankGeo, benchMat);
+      slat.position.set(0, sy, sz);
+      slat.rotation.x = -0.14;
+      slat.castShadow = sy === 0.73;
       bg.add(slat);
     }
     benchesGroup.add(bg);
@@ -88,27 +108,42 @@ export function buildStreetDetails(
   const mailboxZ = to3dZ(634 + STUDIO_OY);
   const mailbox = new three.Group();
   mailbox.position.set(mailboxX, 0, mailboxZ);
-  const mbPost = new three.Mesh(new three.CylinderGeometry(0.06, 0.075, 1.15, 8), benchMat);
-  mbPost.position.y = 0.58;
+  // Sculpted pedestal collar plinth, post, decorative corbel bracket, mail door & pull knob
+  const mbPedestal = new three.Mesh(
+    turnedProfile(three, [[0.14, 0], [0.14, 0.07], [0.105, 0.11], [0.08, 0.18]], 8),
+    benchMat,
+  );
+  const mbPost = new three.Mesh(new three.CylinderGeometry(0.06, 0.075, 1.12, 8), benchMat);
+  mbPost.position.y = 0.6;
   mbPost.castShadow = true;
-  mailbox.add(mbPost);
+  const mbCorbel = new three.Mesh(softBox(three, 0.16, 0.08, 0.42, 0.02), benchMat);
+  mbCorbel.position.set(0, 1.07, 0);
   const mbBlueMat = new three.MeshLambertMaterial({ color: "#3B82F6" });
+  const mbTrimMat = new three.MeshLambertMaterial({ color: "#E2E8F0" });
   const mbBox = new three.Mesh(new three.BoxGeometry(0.42, 0.24, 0.58), mbBlueMat);
   mbBox.position.y = 1.2;
   mbBox.castShadow = true;
-  mailbox.add(mbBox);
   const mbTop = new three.Mesh(new three.CylinderGeometry(0.21, 0.21, 0.58, 12), mbBlueMat);
   mbTop.rotation.x = Math.PI / 2;
   mbTop.position.y = 1.32;
-  mailbox.add(mbTop);
+  const mbDoorTrim = new three.Mesh(new three.BoxGeometry(0.44, 0.04, 0.04), mbTrimMat);
+  mbDoorTrim.position.set(0, 1.1, 0.295);
+  const mbKnob = new three.Mesh(new three.SphereGeometry(0.032, 7, 6), mbTrimMat);
+  mbKnob.position.set(0, 1.38, 0.305);
+  mailbox.add(mbPedestal, mbPost, mbCorbel, mbBox, mbTop, mbDoorTrim, mbKnob);
+
+  // Sculpted L-shaped signal flag + pivot boss
   const mailboxFlagPivot = new three.Group();
   mailboxFlagPivot.position.set(0.23, 1.24, 0.06);
-  const mbFlag = new three.Mesh(
-    new three.BoxGeometry(0.04, 0.3, 0.14),
-    new three.MeshLambertMaterial({ color: "#EF4444" }),
-  );
-  mbFlag.position.set(0.01, 0.15, 0);
-  mailboxFlagPivot.add(mbFlag);
+  const mbRedMat = new three.MeshLambertMaterial({ color: "#EF4444" });
+  const mbFlagBoss = new three.Mesh(new three.CylinderGeometry(0.026, 0.026, 0.04, 6), mbTrimMat);
+  mbFlagBoss.rotation.z = Math.PI / 2;
+  const mbFlagArm = new three.Mesh(new three.BoxGeometry(0.032, 0.28, 0.042), mbRedMat);
+  mbFlagArm.position.set(0.014, 0.14, 0);
+  const mbFlagPennant = new three.Mesh(new three.BoxGeometry(0.036, 0.11, 0.13), mbRedMat);
+  mbFlagPennant.position.set(0.014, 0.25, 0.065);
+  mailboxFlagPivot.add(mbFlagBoss, mbFlagArm, mbFlagPennant);
+  optimizeStaticSubtree(three, mailboxFlagPivot, { keepRootDynamic: true, disposeReplaced: false });
   mailboxFlagPivot.rotation.x = -Math.PI * 0.5;
   mailbox.add(mailboxFlagPivot);
 
@@ -141,24 +176,46 @@ export function buildStreetDetails(
   parent.add(mailboxProxy);
   interactables.push(mailboxProxy);
 
-  // 6. Ornate Cast-Iron Vintage Park Lanterns (5 InstancedMeshes, 1:1 shared with `layout-colliders.ts`)
+  // 6. Ornate Cast-Iron Vintage Park Lanterns (merged 1-draw iron housing w/ scrollwork brackets & finial!)
   const lanternCoords: ReadonlyArray<[number, number]> = VINTAGE_LAMP_COORDS.map((l) => [
     to3dX(l.x),
     to3dZ(l.y),
   ]);
-  const lampBaseInst = new three.InstancedMesh(
+  // Build one ornate template lamp (base + post + mid-collar + 4 scrollwork brackets + cage mullions + finial cap)
+  // and collapse into 1 single InstancedMesh -> saves 2 full draw calls while upgrading silhouette 3x!
+  const lampTpl = new three.Group();
+  const tplBase = new three.Mesh(
+    turnedProfile(three, [[0.21, 0], [0.21, 0.08], [0.15, 0.11], [0.125, 0.28], [0.095, 0.34]], 8),
+    ironMat,
+  );
+  const tplPost = new three.Mesh(new three.CylinderGeometry(0.058, 0.094, 2.02, 8), ironMat);
+  tplPost.position.y = 1.25;
+  const tplCollar = new three.Mesh(new three.TorusGeometry(0.095, 0.025, 5, 10), ironMat);
+  tplCollar.rotation.x = Math.PI / 2;
+  tplCollar.position.y = 2.16;
+  const tplCap = new three.Mesh(
     turnedProfile(three, [
-      [0.205, -0.16], [0.205, -0.08], [0.145, -0.06], [0.12, 0.12], [0.096, 0.16],
-    ], 8),
+      [0.16, 2.56], [0.32, 2.56], [0.32, 2.6], [0.12, 2.72],
+      [0.045, 2.77], [0.058, 2.83], [0.022, 2.88], [0, 2.96],
+    ], 6),
     ironMat,
-    lanternCoords.length,
   );
-  const postInst = new three.InstancedMesh(
-    new three.CylinderGeometry(0.06, 0.095, 2.05, 8),
-    ironMat,
-    lanternCoords.length,
-  );
-  postInst.castShadow = true;
+  lampTpl.add(tplBase, tplPost, tplCollar, tplCap);
+  // 4 ornate scrollwork mounting brackets beneath lantern + 4 corner lantern cage ribs
+  for (let b = 0; b < 4; b += 1) {
+    const ba = (Math.PI * 2 * b) / 4 + Math.PI / 4;
+    const scroll = new three.Mesh(new three.TorusGeometry(0.11, 0.018, 5, 10, Math.PI * 1.15), ironMat);
+    scroll.position.set(Math.cos(ba) * 0.14, 2.12, Math.sin(ba) * 0.14);
+    scroll.rotation.set(0, -ba, -0.35);
+    const rib = new three.Mesh(new three.CylinderGeometry(0.014, 0.014, 0.4, 5), ironMat);
+    rib.position.set(Math.cos(ba) * 0.2, 2.4, Math.sin(ba) * 0.2);
+    rib.rotation.set(Math.sin(ba) * -0.14, 0, Math.cos(ba) * 0.14);
+    lampTpl.add(scroll, rib);
+  }
+  optimizeStaticSubtree(three, lampTpl, { mergeVertexColors: false, disposeReplaced: true });
+  const lampIronMesh = lampTpl.children[0] as THREE.Mesh;
+  const lampIronInst = new three.InstancedMesh(lampIronMesh.geometry, ironMat, lanternCoords.length);
+  lampIronInst.castShadow = true;
 
   const lanternBulbMat = new three.MeshStandardMaterial({
     color: "#FFF6D6",
@@ -167,16 +224,8 @@ export function buildStreetDetails(
     roughness: 0.25,
   });
   const bulbInst = new three.InstancedMesh(
-    new three.CylinderGeometry(0.22, 0.16, 0.36, 6),
+    new three.CylinderGeometry(0.21, 0.155, 0.35, 6),
     lanternBulbMat,
-    lanternCoords.length,
-  );
-  const lampCapInst = new three.InstancedMesh(
-    turnedProfile(three, [
-      [0.15, -0.12], [0.3, -0.12], [0.3, -0.085], [0.116, 0.032],
-      [0.042, 0.074], [0.05, 0.13], [0, 0.21],
-    ], 6),
-    ironMat,
     lanternCoords.length,
   );
 
@@ -210,23 +259,15 @@ export function buildStreetDetails(
   const bulbHaloInst = new three.InstancedMesh(bulbHaloGeo, bulbHaloMat, lanternCoords.length * 2);
 
   lanternCoords.forEach(([lx, lz], idx) => {
-    dummy.position.set(lx, 0.16, lz);
+    dummy.position.set(lx, 0, lz);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.setScalar(1);
     dummy.updateMatrix();
-    lampBaseInst.setMatrixAt(idx, dummy.matrix);
-
-    dummy.position.set(lx, 1.24, lz);
-    dummy.updateMatrix();
-    postInst.setMatrixAt(idx, dummy.matrix);
+    lampIronInst.setMatrixAt(idx, dummy.matrix);
 
     dummy.position.set(lx, 2.4, lz);
     dummy.updateMatrix();
     bulbInst.setMatrixAt(idx, dummy.matrix);
-
-    dummy.position.set(lx, 2.68, lz);
-    dummy.updateMatrix();
-    lampCapInst.setMatrixAt(idx, dummy.matrix);
 
     dummy.position.set(lx, 0.042, lz);
     dummy.rotation.set(-Math.PI / 2, 0, 0);
@@ -242,16 +283,11 @@ export function buildStreetDetails(
     bulbHaloInst.setMatrixAt(idx * 2 + 1, dummy.matrix);
   });
   dummy.rotation.set(0, 0, 0);
-  lampBaseInst.instanceMatrix.needsUpdate = true;
-  postInst.instanceMatrix.needsUpdate = true;
-  bulbInst.instanceMatrix.needsUpdate = true;
-  lampCapInst.instanceMatrix.needsUpdate = true;
-  glowPoolInst.instanceMatrix.needsUpdate = true;
-  bulbHaloInst.instanceMatrix.needsUpdate = true;
-  for (const inst of [lampBaseInst, postInst, bulbInst, lampCapInst, glowPoolInst, bulbHaloInst]) {
-    inst.frustumCulled = false;
+  for (const inst of [lampIronInst, bulbInst, glowPoolInst, bulbHaloInst]) {
+    inst.instanceMatrix.needsUpdate = true;
+    enableInstancedFrustumCulling(inst);
   }
-  parent.add(lampBaseInst, postInst, bulbInst, lampCapInst, glowPoolInst, bulbHaloInst);
+  parent.add(lampIronInst, bulbInst, glowPoolInst, bulbHaloInst);
 
   let mailboxHasUnread = false;
   let halosEnabled = true;

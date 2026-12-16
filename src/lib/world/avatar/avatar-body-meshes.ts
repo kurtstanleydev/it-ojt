@@ -77,16 +77,22 @@ export function buildAvatarBodyFeatures(
     skirt.position.set(0, 0.29, 0);
     g.add(skirt);
   } else if (style.outfitStyle === "polo") {
-    const trimMat = new three.MeshStandardMaterial({ color: "#F8FAFC", roughness: 0.65 });
-    const btnMat = new three.MeshStandardMaterial({ color: "#94A3B8", roughness: 0.45 });
-    const lapelGeo = softBox(three, 0.095, 0.048, 0.032, 0.012);
+    const trimMat = new three.MeshStandardMaterial({ color: "#F8FAFC", roughness: 0.8 });
+    const ribMat = new three.MeshStandardMaterial({ color: "#E2E8F0", roughness: 0.8 });
+    const btnMat = new three.MeshStandardMaterial({ color: "#94A3B8", roughness: 0.4 });
+    // Sculpted ribbed knit polo collar band + double-layered spread lapels
+    const collarRib = new three.Mesh(new three.TorusGeometry(0.186, 0.028, 8, 20), ribMat);
+    collarRib.rotation.x = Math.PI * 0.5 + 0.08;
+    collarRib.position.set(0, 0.832 + postureY, 0.008 + postureZ);
+    g.add(collarRib);
+    const lapelGeo = softBox(three, 0.1, 0.052, 0.032, 0.012);
     for (const dir of [-1, 1]) {
       const lapel = new three.Mesh(lapelGeo, trimMat);
-      lapel.position.set(dir * 0.075, 0.806 + postureY, 0.172 + postureZ);
+      lapel.position.set(dir * 0.078, 0.808 + postureY, 0.175 + postureZ);
       lapel.rotation.set(0.24, dir * -0.34, dir * -0.26);
       g.add(lapel);
     }
-    const placket = new three.Mesh(softBox(three, 0.048, 0.14, 0.022, 0.008), trimMat);
+    const placket = new three.Mesh(softBox(three, 0.05, 0.145, 0.024, 0.008), trimMat);
     placket.position.set(0, 0.728 + postureY, 0.222 + postureZ * 0.65);
     placket.rotation.x = -0.12;
     g.add(placket);
@@ -132,15 +138,23 @@ export function buildAvatarBodyFeatures(
     varsityHem.position.set(0, 0.382, 0);
     g.add(varsityHem);
   } else if (style.outfitStyle === "hoodie") {
-    const hood = new three.Mesh(new three.TorusGeometry(0.205, 0.064, 8, 16), shirtMat);
+    // Sculpted layered hood drape + ribbed crossover collar band + drawstrings w/ metal aglets
+    const hood = new three.Mesh(new three.TorusGeometry(0.208, 0.066, 8, 18), shirtMat);
     hood.rotation.x = Math.PI * 0.46;
-    hood.position.set(0, 0.822 + postureY, -0.075 + postureZ * 0.72);
+    hood.position.set(0, 0.824 + postureY, -0.078 + postureZ * 0.72);
     g.add(hood);
-    const stringMat = new three.MeshStandardMaterial({ color: "#F8FAFC", roughness: 0.7 });
+    const collarRib = new three.Mesh(new three.TorusGeometry(0.184, 0.026, 7, 18), shirtMat);
+    collarRib.rotation.x = Math.PI * 0.5 + 0.14;
+    collarRib.position.set(0, 0.812 + postureY, 0.028 + postureZ * 0.82);
+    g.add(collarRib);
+    const stringMat = new three.MeshStandardMaterial({ color: "#F8FAFC", roughness: 0.8 });
+    const agletMat = new three.MeshStandardMaterial({ color: "#CBD5E1", roughness: 0.2, metalness: 0.75 });
     for (const sx of [-0.06, 0.06]) {
       const s = new three.Mesh(new three.CylinderGeometry(0.009, 0.009, 0.16, 6), stringMat);
       s.position.set(sx, 0.71 + postureY, 0.24 + postureZ * 0.6);
-      g.add(s);
+      const aglet = new three.Mesh(new three.CylinderGeometry(0.011, 0.011, 0.026, 6), agletMat);
+      aglet.position.set(sx, 0.625 + postureY, 0.24 + postureZ * 0.6);
+      g.add(s, aglet);
     }
   } else if (style.outfitStyle === "jersey") {
     const stripeMat = new three.MeshStandardMaterial({ color: "#F8FAFC", roughness: 0.5 });

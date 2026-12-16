@@ -109,6 +109,44 @@ export function makeFrontSignBox(
   return makeFaceBox(three, w, h, d, faceMat, frameMat, 4);
 }
 
+/**
+ * Single-draw-face backlit sign box whose housing merges cleanly into `optimizeStaticSubtree`
+ * vertex-color batches (eliminating the unmergeable 2-draw material array of `makeFrontSignBox`).
+ */
+export function makeBatchableSignBox(
+  three: typeof THREE,
+  w: number,
+  h: number,
+  d: number,
+  signTex: THREE.CanvasTexture,
+  frameMat: THREE.Material,
+  emissiveIntensity = 0.28,
+  castShadow = false,
+): THREE.Group {
+  const group = new three.Group();
+  const housing = new three.Mesh(new three.BoxGeometry(w, h, d), frameMat);
+  housing.castShadow = castShadow;
+  group.add(housing);
+  const faceMat = new three.MeshStandardMaterial({
+    map: signTex,
+    emissive: "#FFFFFF",
+    emissiveMap: signTex,
+    emissiveIntensity,
+    roughness: 0.4,
+  });
+  const face = new three.Mesh(new three.PlaneGeometry(w * 0.992, h * 0.992), faceMat);
+  face.position.z = d * 0.5 + 0.004;
+  group.add(face);
+  return group;
+}
+
+/** Computes an accurate world-bounds sphere on a static InstancedMesh so Three.js frustum-culls it off-screen. */
+export function enableInstancedFrustumCulling(inst: THREE.InstancedMesh): void {
+  if (inst.count <= 0) return;
+  inst.computeBoundingSphere();
+  inst.frustumCulled = true;
+}
+
 const TEXTURE_SLOTS = [
   "map",
   "bumpMap",

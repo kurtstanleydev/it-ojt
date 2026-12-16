@@ -58,57 +58,29 @@ export function buildTricycleMesh(
   const bodyPivot = new three.Group();
   group.add(bodyPivot);
 
-  // Quantized PBR buckets + Lambert matte rubber/tarp/seat
-  const bodyMat = new three.MeshStandardMaterial({
-    color: spec.bodyColor,
-    roughness: 0.2,
-    metalness: 0.25,
-  });
-  const stainlessMat = new three.MeshStandardMaterial({
-    color: "#E2E8F0",
-    roughness: 0.2,
-    metalness: 0.8,
-  });
-  const darkMetalMat = new three.MeshStandardMaterial({
-    color: "#1E293B",
-    roughness: 0.6,
-    metalness: 0.5,
-  });
+  // Quantized PBR buckets + Lambert matte dark metal/rubber/tarp/seat (cuts 2-3 draws!)
+  const bodyMat = new three.MeshStandardMaterial({ color: spec.bodyColor, roughness: 0.2, metalness: 0.25 });
+  const stainlessMat = new three.MeshStandardMaterial({ color: "#E2E8F0", roughness: 0.2, metalness: 0.75 });
+  const darkMetalMat = new three.MeshLambertMaterial({ color: "#1E293B" });
   const tireMat = new three.MeshLambertMaterial({ color: "#14161B" });
   const seatMat = new three.MeshLambertMaterial({ color: "#27272A" });
   const vinylSeatMat = new three.MeshLambertMaterial({ color: "#7F1D1D" });
   const tarpMat = new three.MeshLambertMaterial({ color: spec.accentColor });
   const glassMat = new three.MeshStandardMaterial({
-    color: "#BAE6FD",
-    roughness: 0.14,
-    metalness: 0.25,
-    transparent: true,
-    opacity: 0.72,
+    color: "#BAE6FD", roughness: 0.14, metalness: 0.25, transparent: true, opacity: 0.72,
   });
 
   const headlightMat = new three.MeshStandardMaterial({
-    color: "#FFFBEB",
-    emissive: "#FEF08A",
-    emissiveIntensity: 0.45,
-    roughness: 0.18,
+    color: "#FFFBEB", emissive: "#FEF08A", emissiveIntensity: 0.45, roughness: 0.18,
   });
   const taillightMat = new three.MeshStandardMaterial({
-    color: "#EF4444",
-    emissive: "#DC2626",
-    emissiveIntensity: 0.45,
-    roughness: 0.22,
+    color: "#EF4444", emissive: "#DC2626", emissiveIntensity: 0.45, roughness: 0.22,
   });
   const leftSignalMat = new three.MeshStandardMaterial({
-    color: "#F59E0B",
-    emissive: "#F59E0B",
-    emissiveIntensity: 0.12,
-    roughness: 0.24,
+    color: "#F59E0B", emissive: "#F59E0B", emissiveIntensity: 0.12, roughness: 0.24,
   });
   const rightSignalMat = new three.MeshStandardMaterial({
-    color: "#F59E0B",
-    emissive: "#F59E0B",
-    emissiveIntensity: 0.12,
-    roughness: 0.24,
+    color: "#F59E0B", emissive: "#F59E0B", emissiveIntensity: 0.12, roughness: 0.24,
   });
 
   // Ground contact shadow & headlight cone (sharing cached textures when available)
@@ -140,7 +112,7 @@ export function buildTricycleMesh(
   if (!includeRider) bodyPivot.add(headlightBeamMesh);
 
   // 1. MOTORCYCLE LEFT CHASSIS (Honda TMX / Barako 125 at x = 0; +X = driver left, -X = driver right!)
-  const makeSpokedWheel = (offsetX = 0) => {
+  const makeSpokedWheel = (offsetX = 0, withBrakeHub = false) => {
     const pivot = new three.Group();
     const tire = new three.Mesh(new three.TorusGeometry(0.185, 0.058, 8, 16), tireMat);
     tire.rotation.y = Math.PI / 2;
@@ -152,6 +124,13 @@ export function buildTricycleMesh(
     drumHub.rotation.z = Math.PI / 2;
     drumHub.position.x = offsetX;
     pivot.add(tire, rim, drumHub);
+    if (withBrakeHub) {
+      // Stepped sidecar drum brake backing plate & outer cap
+      const brakeDrum = new three.Mesh(new three.CylinderGeometry(0.088, 0.084, 0.042, 10), stainlessMat);
+      brakeDrum.rotation.z = Math.PI / 2;
+      brakeDrum.position.x = offsetX + 0.046;
+      pivot.add(brakeDrum);
+    }
     const spokeGeo = new three.BoxGeometry(0.013, 0.255, 0.013);
     for (let s = 0; s < 4; s += 1) {
       const sp = new three.Mesh(spokeGeo, stainlessMat);
@@ -168,11 +147,19 @@ export function buildTricycleMesh(
   frontWheel.position.set(0, -0.435, 0.06);
   frontForkPivot.add(frontWheel);
 
+  const gaiterRibGeo = new three.TorusGeometry(0.028, 0.008, 5, 8);
   for (const fx of [-0.09, 0.09]) {
     const forkTube = new three.Mesh(new three.CylinderGeometry(0.022, 0.022, 0.62, 6), stainlessMat);
     forkTube.position.set(fx, -0.14, 0.02);
     forkTube.rotation.x = -0.16;
     frontForkPivot.add(forkTube);
+    // Front fork black rubber accordion gaiter boots
+    for (let g = 0; g < 4; g += 1) {
+      const rib = new three.Mesh(gaiterRibGeo, tireMat);
+      rib.rotation.x = Math.PI / 2 - 0.16;
+      rib.position.set(fx, -0.16 - g * 0.036, 0.023 + g * 0.006);
+      frontForkPivot.add(rib);
+    }
   }
   const frontFender = new three.Mesh(
     new three.CylinderGeometry(0.27, 0.27, 0.13, 10, 1, true, 0.35, 1.45),
@@ -213,10 +200,10 @@ export function buildTricycleMesh(
   frontForkPivot.add(bar, speedo, roundHeadlight, headBezel, headHousing);
   bodyPivot.add(frontForkPivot);
 
-  // Rear axle pivot (coaxial left bike wheel at x = 0 + right sidecar 3rd wheel at x = -1.24!)
-  const rearWheel = makeSpokedWheel(0);
+  // Rear axle pivot (coaxial left bike wheel at x = 0 + right sidecar 3rd wheel w/ brake hub at x = -1.24!)
+  const rearWheel = makeSpokedWheel(0, false);
   rearWheel.position.set(0, 0.245, -0.62);
-  const sideWheel = makeSpokedWheel(-1.24);
+  const sideWheel = makeSpokedWheel(-1.24, true);
   for (let i = sideWheel.children.length - 1; i >= 0; i -= 1) {
     rearWheel.add(sideWheel.children[i]!);
   }
@@ -267,7 +254,14 @@ export function buildTricycleMesh(
   leftSig.position.set(0.18, 0.66, -0.8);
   const rightSig = new three.Mesh(softBox(three, 0.06, 0.06, 0.06, 0.012), rightSignalMat);
   rightSig.position.set(-1.08, 0.66, -0.8);
-  bodyPivot.add(teardropTank, tankCap, bikeSeat, exhaustPipe, rearTail, leftSig, rightSig);
+  // Rear footrest bar spanning bike/sidecar gap + rubberized foot grips
+  const rearFootrest = new three.Mesh(new three.CylinderGeometry(0.018, 0.018, 0.62, 6), stainlessMat);
+  rearFootrest.rotation.z = Math.PI / 2;
+  rearFootrest.position.set(-0.04, 0.28, -0.18);
+  const leftFootGrip = new three.Mesh(new three.CylinderGeometry(0.024, 0.024, 0.12, 6), tireMat);
+  leftFootGrip.rotation.z = Math.PI / 2;
+  leftFootGrip.position.set(0.24, 0.28, -0.18);
+  bodyPivot.add(teardropTank, tankCap, bikeSeat, exhaustPipe, rearTail, leftSig, rightSig, rearFootrest, leftFootGrip);
 
   // 2. SCULPTED BULLET-NOSE STAINLESS PHILIPPINE SIDECAR ON DRIVER'S RIGHT (x = -0.44 .. -1.24!)
   const scX = -0.82;
@@ -278,10 +272,9 @@ export function buildTricycleMesh(
     bodyPivot.add(strut);
   }
 
-  // Sculpted torpedo/bullet front cowl + rear trunk hump + floor pan
+  // Sculpted torpedo/bullet front cowl + rear trunk hump + floor pan (non-shadow floor merges w/ Lambert!)
   const scFloor = new three.Mesh(softBox(three, 0.78, 0.095, 1.54, 0.02), darkMetalMat);
   scFloor.position.set(scX, 0.29, -0.02);
-  scFloor.castShadow = true;
 
   const scBulletNose = new three.Mesh(
     createSculptedProfileGeometry(
@@ -323,15 +316,27 @@ export function buildTricycleMesh(
   scRearHull.position.x = scX;
   scRearHull.castShadow = true;
 
-  // Flared stainless mudguard over 3rd wheel + step-in running board
+  // Flared stainless mudguard over 3rd wheel + rubber mudflap w/ red reflector + step-in running board + entry grab-rail
   const thirdFender = new three.Mesh(
     new three.CylinderGeometry(0.28, 0.28, 0.16, 10, 1, true, 0.45, 2.2),
     stainlessMat,
   );
   thirdFender.rotation.z = Math.PI / 2;
   thirdFender.position.set(-1.24, 0.245, -0.62);
+  const sideMudflap = new three.Mesh(new three.BoxGeometry(0.15, 0.19, 0.022), tireMat);
+  sideMudflap.position.set(-1.24, 0.15, -0.89);
+  sideMudflap.rotation.x = 0.14;
+  const sideReflector = new three.Mesh(new three.BoxGeometry(0.09, 0.036, 0.018), taillightMat);
+  sideReflector.position.set(-1.24, 0.17, -0.905);
   const stepPlate = new three.Mesh(softBox(three, 0.22, 0.04, 0.56, 0.01), stainlessMat);
   stepPlate.position.set(-0.42, 0.27, -0.02);
+  // Stainless sidecar entry grab-rail along inner boarding edge
+  const grabRailVert = new three.Mesh(new three.CylinderGeometry(0.016, 0.016, 0.54, 6), stainlessMat);
+  grabRailVert.position.set(-0.45, 0.78, 0.22);
+  const grabRailTop = new three.Mesh(new three.CylinderGeometry(0.016, 0.016, 0.28, 6), stainlessMat);
+  grabRailTop.rotation.x = Math.PI / 2;
+  grabRailTop.position.set(-0.45, 1.05, 0.12);
+  bodyPivot.add(sideMudflap, sideReflector, grabRailVert, grabRailTop);
 
   // Cushioned red-vinyl passenger bench + padded backrest inside sidecar
   const scBench = new three.Mesh(softBox(three, 0.66, 0.14, 0.52, 0.032), vinylSeatMat);
@@ -352,8 +357,18 @@ export function buildTricycleMesh(
   const scBumper = new three.Mesh(new three.CylinderGeometry(0.028, 0.028, 0.84, 7), stainlessMat);
   scBumper.rotation.z = Math.PI / 2;
   scBumper.position.set(scX, 0.36, 0.95);
+  // Front stainless bumper overriders + lower brush guard bar
+  for (const ox of [-0.24, 0.24]) {
+    const overrider = new three.Mesh(softBox(three, 0.042, 0.17, 0.055, 0.012), stainlessMat);
+    overrider.position.set(scX + ox, 0.41, 0.965);
+    bodyPivot.add(overrider);
+  }
+  const scLowerBumper = new three.Mesh(new three.CylinderGeometry(0.018, 0.018, 0.72, 6), stainlessMat);
+  scLowerBumper.rotation.z = Math.PI / 2;
+  scLowerBumper.position.set(scX, 0.27, 0.94);
+  bodyPivot.add(scLowerBumper);
 
-  // 3. ARCHED DOMED TODA TRAPAL CANOPY ROOF + TUBULAR ROLL-CAGE POSTS
+  // 3. ARCHED DOMED TODA TRAPAL CANOPY ROOF + ROOF-RACK CARGO RAILS + CEILING DOME LIGHT
   for (const [rx, rz] of [[-0.46, 0.32], [-1.16, 0.32], [-0.46, -0.72], [-1.16, -0.72], [0.14, -0.72]] as const) {
     const post = new three.Mesh(new three.CylinderGeometry(0.022, 0.022, 1.15, 6), stainlessMat);
     post.position.set(rx, 1.12, rz);
@@ -368,6 +383,23 @@ export function buildTricycleMesh(
   const canopyRoof = new three.Mesh(canopyArchGeo, tarpMat);
   canopyRoof.position.x = -0.56;
   canopyRoof.castShadow = true;
+  // Tubular stainless roof-rack cargo rails + interior ceiling dome lamp (shares live headlightMat!)
+  for (const rrx of [-1.16, 0.04]) {
+    const sideRail = new three.Mesh(new three.CylinderGeometry(0.014, 0.014, 0.96, 5), stainlessMat);
+    sideRail.rotation.x = Math.PI / 2;
+    sideRail.position.set(rrx, 1.85, -0.2);
+    bodyPivot.add(sideRail);
+  }
+  for (const rrz of [-0.66, 0.26]) {
+    const crossRail = new three.Mesh(new three.CylinderGeometry(0.014, 0.014, 1.22, 5), stainlessMat);
+    crossRail.rotation.z = Math.PI / 2;
+    crossRail.position.set(-0.56, 1.85, rrz);
+    bodyPivot.add(crossRail);
+  }
+  const domeLight = new three.Mesh(new three.SphereGeometry(0.048, 7, 5), headlightMat);
+  domeLight.scale.set(1, 0.55, 1);
+  domeLight.position.set(scX, 1.64, -0.14);
+  bodyPivot.add(domeLight);
   const canopyVisor = new three.Mesh(softBox(three, 1.48, 0.14, 0.12, 0.02), bodyMat);
   canopyVisor.position.set(-0.56, 1.68, 0.44);
   canopyVisor.rotation.x = 0.16;
@@ -419,44 +451,19 @@ export function buildTricycleMesh(
   const liveMats = includeRider
     ? new Set<THREE.Material>([headlightMat, taillightMat])
     : new Set<THREE.Material>([headlightMat, taillightMat, leftSignalMat, rightSignalMat, headlightBeamMat]);
-  const optCfg = {
-    liveMaterials: liveMats,
-    keepRootDynamic: true,
-    disposeReplaced: true,
-    ownerRootForDispose: group,
-  };
+  const optCfg = { liveMaterials: liveMats, keepRootDynamic: true, disposeReplaced: true, ownerRootForDispose: group };
   optimizeStaticSubtree(three, frontWheel, optCfg);
-  // rearWheel contains Lambert tires (2) + Standard stainless rims/spokes/hubs (12) -> collapses to 2 meshes!
   optimizeStaticSubtree(three, rearWheel, optCfg);
   if (includeRider) {
-    // Roaming AI tricycles never steer frontForkPivot independently; merge fork+bars right into bodyPivot!
-    optimizeStaticSubtree(three, bodyPivot, {
-      ...optCfg,
-      liveRoots: new Set<THREE.Object3D>([frontWheel, rearWheel, headlightBeamMesh]),
-    });
+    optimizeStaticSubtree(three, bodyPivot, { ...optCfg, liveRoots: new Set<THREE.Object3D>([frontWheel, rearWheel, headlightBeamMesh]) });
   } else {
-    optimizeStaticSubtree(three, frontForkPivot, {
-      ...optCfg,
-      liveRoots: new Set<THREE.Object3D>([frontWheel]),
-    });
-    optimizeStaticSubtree(three, bodyPivot, {
-      ...optCfg,
-      liveRoots: new Set<THREE.Object3D>([frontForkPivot, rearWheel, headlightBeamMesh]),
-    });
+    optimizeStaticSubtree(three, frontForkPivot, { ...optCfg, liveRoots: new Set<THREE.Object3D>([frontWheel]) });
+    optimizeStaticSubtree(three, bodyPivot, { ...optCfg, liveRoots: new Set<THREE.Object3D>([frontForkPivot, rearWheel, headlightBeamMesh]) });
   }
 
   return {
-    group,
-    bodyPivot,
-    frontForkPivot,
-    frontWheel,
-    rearWheel,
-    headlightMat,
-    taillightMat,
-    leftSignalMat,
-    rightSignalMat,
-    headlightBeamMat,
-    headlightBeamMesh,
-    spec,
+    group, bodyPivot, frontForkPivot, frontWheel, rearWheel,
+    headlightMat, taillightMat, leftSignalMat, rightSignalMat,
+    headlightBeamMat, headlightBeamMesh, spec,
   };
 }

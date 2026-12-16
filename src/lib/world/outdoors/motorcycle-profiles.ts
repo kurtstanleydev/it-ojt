@@ -48,6 +48,57 @@ export function createSculptedProfileGeometry(
   return geo;
 }
 
+/** Dual-lens LED projector headlights + swept DRL eyebrows inside a recessed dark nose cowl. */
+function addDualProjectorHeadlight(
+  three: typeof THREE,
+  g: THREE.Group,
+  y: number,
+  z: number,
+  spreadX: number,
+  tiltZ: number,
+  darkMat: THREE.Material,
+  headlightMat: THREE.Material,
+): void {
+  for (const dir of [-1, 1] as const) {
+    const ring = new three.Mesh(new three.TorusGeometry(0.042, 0.011, 5, 10), darkMat);
+    ring.position.set(dir * spreadX, y - 0.012, z + 0.012);
+    const lens = new three.Mesh(new three.CylinderGeometry(0.036, 0.036, 0.03, 10), headlightMat);
+    lens.rotation.x = Math.PI / 2;
+    lens.position.set(dir * spreadX, y - 0.012, z + 0.008);
+    const brow = new three.Mesh(new three.BoxGeometry(0.145, 0.024, 0.038), headlightMat);
+    brow.position.set(dir * (spreadX + 0.015), y + 0.042, z + 0.005);
+    brow.rotation.set(0, dir * 0.22, dir * tiltZ);
+    g.add(ring, lens, brow);
+  }
+}
+
+/** Tapered sculpted side tank shrouds / aero winglets flanking front fairings. */
+function addSideShrouds(
+  three: typeof THREE,
+  g: THREE.Group,
+  offsetX: number,
+  y: number,
+  z: number,
+  mat: THREE.Material,
+  wingMat: THREE.Material,
+): void {
+  const shroudGeo = createSculptedProfileGeometry(
+    three,
+    [[-0.18, -0.09], [0.22, -0.04], [0.16, 0.11], [-0.14, 0.08]],
+    0.042,
+    0.008,
+  );
+  for (const dir of [-1, 1] as const) {
+    const shroud = new three.Mesh(shroudGeo, mat);
+    shroud.position.set(dir * offsetX, y, z);
+    shroud.rotation.y = dir * 0.12;
+    const wing = new three.Mesh(softBox(three, 0.068, 0.02, 0.15, 0.006), wingMat);
+    wing.position.set(dir * (offsetX + 0.038), y - 0.02, z + 0.14);
+    wing.rotation.z = dir * -0.18;
+    g.add(shroud, wing);
+  }
+}
+
 /** Shared under-chassis scooter mechanical detail: left CVT belt housing + dual rear shocks. */
 function addScooterUnderbody(
   three: typeof THREE,
@@ -147,14 +198,9 @@ export function buildModelSculptedBody(
     screen.rotation.x = -0.46;
     g.add(screen);
 
-    for (const dir of [-1, 1]) {
-      const drl = new three.Mesh(new three.BoxGeometry(0.18, 0.044, 0.045), headlightMat);
-      drl.position.set(dir * 0.11, 0.75, 0.8);
-      drl.rotation.z = dir * 0.42;
-      drl.rotation.y = dir * 0.26;
-      g.add(drl);
-    }
-    const rearGrab = new three.Mesh(new three.TorusGeometry(0.16, 0.022, 6, 12, Math.PI), accentMat);
+    addDualProjectorHeadlight(three, g, 0.74, 0.8, 0.09, 0.36, darkMat, headlightMat);
+    addSideShrouds(three, g, 0.22, 0.68, 0.44, accentMat, darkMat);
+    const rearGrab = new three.Mesh(new three.TorusGeometry(0.16, 0.022, 6, 12, Math.PI), alloyMat);
     rearGrab.rotation.x = Math.PI / 2;
     rearGrab.rotation.z = Math.PI;
     rearGrab.position.set(0, 0.79, -0.78);
@@ -212,12 +258,7 @@ export function buildModelSculptedBody(
     const eyeCowl = new three.Mesh(softBox(three, 0.3, 0.18, 0.08, 0.018), darkMat);
     eyeCowl.position.set(0, 0.78, 0.72);
     g.add(eyeCowl);
-    for (const dir of [-1, 1]) {
-      const eye = new three.Mesh(new three.BoxGeometry(0.135, 0.052, 0.045), headlightMat);
-      eye.position.set(dir * 0.1, 0.78, 0.76);
-      eye.rotation.z = dir * -0.32;
-      g.add(eye);
-    }
+    addDualProjectorHeadlight(three, g, 0.78, 0.755, 0.085, -0.32, darkMat, headlightMat);
 
     addScooterUnderbody(three, g, darkMat, alloyMat, goldMat, true);
     return g;
@@ -266,12 +307,8 @@ export function buildModelSculptedBody(
     const noseBezel = new three.Mesh(softBox(three, 0.28, 0.16, 0.07, 0.016), darkMat);
     noseBezel.position.set(0, 0.74, 0.7);
     g.add(noseBezel);
-    for (const dir of [-1, 1]) {
-      const fang = new three.Mesh(new three.BoxGeometry(0.135, 0.044, 0.045), headlightMat);
-      fang.position.set(dir * 0.1, 0.74, 0.74);
-      fang.rotation.z = dir * 0.38;
-      g.add(fang);
-    }
+    addDualProjectorHeadlight(three, g, 0.74, 0.735, 0.08, 0.34, darkMat, headlightMat);
+    addSideShrouds(three, g, 0.2, 0.68, 0.48, accentMat, darkMat);
 
     addScooterUnderbody(three, g, darkMat, alloyMat, darkMat, false);
     return g;
@@ -325,9 +362,8 @@ export function buildModelSculptedBody(
     const lampBezel = new three.Mesh(softBox(three, 0.36, 0.15, 0.08, 0.018), darkMat);
     lampBezel.position.set(0, 0.77, 0.76);
     g.add(lampBezel);
-    const lamp = new three.Mesh(new three.BoxGeometry(0.32, 0.088, 0.045), headlightMat);
-    lamp.position.set(0, 0.77, 0.8);
-    g.add(lamp);
+    addDualProjectorHeadlight(three, g, 0.77, 0.795, 0.1, 0.22, darkMat, headlightMat);
+    addSideShrouds(three, g, 0.24, 0.7, 0.45, accentMat, darkMat);
 
     addScooterUnderbody(three, g, darkMat, alloyMat, goldMat, true);
     return g;
@@ -401,15 +437,11 @@ export function buildModelSculptedBody(
   bubble.rotation.x = -0.76;
   g.add(bubble);
 
-  // Ram-air nose intake duct + razor twin LED headlights
+  // Sculpted tapered side tank shrouds + MotoGP front aero winglets + dual LED projectors
+  addSideShrouds(three, g, 0.225, 0.78, 0.24, accentMat, darkMat);
   const ramAir = new three.Mesh(softBox(three, 0.12, 0.09, 0.07, 0.015), darkMat);
   ramAir.position.set(0, 0.73, 0.84);
   g.add(ramAir);
-  for (const dir of [-1, 1]) {
-    const slit = new three.Mesh(new three.BoxGeometry(0.13, 0.052, 0.045), headlightMat);
-    slit.position.set(dir * 0.125, 0.75, 0.84);
-    slit.rotation.z = dir * -0.26;
-    g.add(slit);
-  }
+  addDualProjectorHeadlight(three, g, 0.75, 0.835, 0.105, -0.28, darkMat, headlightMat);
   return g;
 }

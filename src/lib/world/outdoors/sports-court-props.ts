@@ -1,8 +1,20 @@
 import type * as THREE from "three";
-import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { softBox } from "@/lib/world/model-geometry";
 import { createMiniSignTexture, type DistrictMaterials } from "@/lib/world/outdoors/district-shared";
 import { makeCanvasTexture } from "@/lib/world/three-textures";
+
+export {
+  buildRacquetEquipment,
+  buildTournamentShuttlecock,
+  createBadmintonRacketProp,
+  createBubbleGuardTexture,
+  createPickleballPaddleProp,
+  type RacquetEquipmentRig,
+} from "@/lib/world/outdoors/racquet-equipment-props";
+export {
+  buildArticulatedRivalRig,
+  type ArticulatedRivalRig,
+} from "@/lib/world/outdoors/racquet-rival-rig";
 
 export function createCourtNetTexture(three: typeof THREE, anisotropy: number): THREE.CanvasTexture {
   return makeCanvasTexture(three, 128, 64, (ctx) => {
@@ -201,124 +213,6 @@ export function addPickleballClubCabana(
     group.add(b);
   }
   group.add(hopper, hLeg);
-}
-
-export interface RacquetEquipmentRig {
-  rackRoot: THREE.Group;
-  badm: THREE.Group;
-  pick: THREE.Group;
-}
-
-export function buildRacquetEquipment(
-  three: typeof THREE, mats: DistrictMaterials, accentHex: string,
-): RacquetEquipmentRig {
-  const rackRoot = new three.Group();
-  const badm = new three.Group();
-  const bGrip = new three.Mesh(new three.CylinderGeometry(0.018, 0.021, 0.17, 7), mats.darkIronMat);
-  bGrip.position.y = 0.085;
-  const bShaft = new three.Mesh(new three.CylinderGeometry(0.01, 0.012, 0.34, 6), mats.steelMat);
-  bShaft.position.y = 0.32;
-  const bRim = new three.Mesh(new three.TorusGeometry(0.155, 0.018, 7, 16), new three.MeshLambertMaterial({ color: accentHex }));
-  bRim.scale.set(0.84, 1.18, 1);
-  bRim.position.y = 0.64;
-  const bString = new three.Mesh(
-    new three.CircleGeometry(0.145, 14),
-    new three.MeshBasicMaterial({ color: "#F8FAFC", transparent: true, opacity: 0.48, side: three.DoubleSide }),
-  );
-  bString.scale.set(0.84, 1.18, 1);
-  bString.position.y = 0.64;
-  badm.add(bGrip, bShaft, bRim, bString);
-
-  const pick = new three.Group();
-  const pGrip = new three.Mesh(new three.CylinderGeometry(0.021, 0.024, 0.18, 7), mats.darkIronMat);
-  pGrip.position.y = 0.09;
-  const pFace = new three.Mesh(softBox(three, 0.25, 0.35, 0.026, 0.04), new three.MeshLambertMaterial({ color: accentHex }));
-  pFace.position.y = 0.34;
-  const pBand = new three.Mesh(new three.BoxGeometry(0.256, 0.045, 0.03), mats.whiteMat);
-  pBand.position.y = 0.34;
-  pick.add(pGrip, pFace, pBand);
-
-  rackRoot.add(badm, pick);
-  return { rackRoot, badm, pick };
-}
-
-export interface ArticulatedRivalRig {
-  group: THREE.Group;
-  bodyRoot: THREE.Group;
-  legL: THREE.Group;
-  legR: THREE.Group;
-  leftArmPivot: THREE.Group;
-  racketPivot: THREE.Group;
-  eq: RacquetEquipmentRig;
-}
-
-/** Articulated chibi OJT Rival rig w/ running legs, leaning torso, balance arm & overhead smash arm. */
-export function buildArticulatedRivalRig(three: typeof THREE, mats: DistrictMaterials): ArticulatedRivalRig {
-  const group = new three.Group();
-  const bodyRoot = new three.Group();
-  group.add(bodyRoot);
-
-  const jerseyMat = new three.MeshLambertMaterial({ color: "#E11D48" });
-  const shortsMat = new three.MeshLambertMaterial({ color: "#1E293B" });
-  const skinMat = new three.MeshLambertMaterial({ color: "#F2C6A0" });
-  const hairMat = new three.MeshLambertMaterial({ color: "#27272A" });
-  const eyeMat = new three.MeshLambertMaterial({ color: "#111827" });
-
-  const makeLeg = (sx: number): THREE.Group => {
-    const p = new three.Group();
-    p.position.set(sx, 0.32, 0);
-    const leg = new three.Mesh(new three.CylinderGeometry(0.078, 0.068, 0.26, 8), shortsMat);
-    leg.position.y = -0.13;
-    const shoe = new three.Mesh(softBox(three, 0.14, 0.08, 0.2, 0.022), mats.whiteMat);
-    shoe.position.set(0, -0.27, 0.035);
-    p.add(leg, shoe);
-    optimizeStaticSubtree(three, p, { mergeVertexColors: true, keepRootDynamic: true, freezeMatrices: false, disposeReplaced: true });
-    return p;
-  };
-  const legL = makeLeg(-0.12);
-  const legR = makeLeg(0.12);
-  group.add(legL, legR);
-
-  const upperStatic = new three.Group();
-  const torso = new three.Mesh(new three.CylinderGeometry(0.22, 0.27, 0.52, 12), jerseyMat);
-  torso.position.y = 0.56;
-  const collar = new three.Mesh(new three.TorusGeometry(0.19, 0.028, 6, 12), mats.whiteMat);
-  collar.rotation.x = Math.PI / 2; collar.position.y = 0.81;
-  const stripe = new three.Mesh(new three.BoxGeometry(0.46, 0.08, 0.34), mats.whiteMat);
-  stripe.position.y = 0.62;
-  const head = new three.Mesh(new three.SphereGeometry(0.33, 14, 12), skinMat);
-  head.position.y = 1.16;
-  const hair = new three.Mesh(new three.SphereGeometry(0.345, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
-  hair.position.set(0, 1.18, -0.02);
-  const band = new three.Mesh(new three.TorusGeometry(0.332, 0.026, 6, 16), mats.whiteMat);
-  band.rotation.x = Math.PI / 2; band.position.set(0, 1.27, 0.01);
-  for (const ex of [-0.105, 0.105]) {
-    const eye = new three.Mesh(new three.SphereGeometry(0.036, 7, 6), eyeMat);
-    eye.position.set(ex, 1.17, 0.305);
-    upperStatic.add(eye);
-  }
-  upperStatic.add(torso, collar, stripe, head, hair, band);
-  optimizeStaticSubtree(three, upperStatic, { mergeVertexColors: true, keepRootDynamic: true, freezeMatrices: false, disposeReplaced: true });
-  bodyRoot.add(upperStatic);
-
-  const leftArmPivot = new three.Group();
-  leftArmPivot.position.set(-0.27, 0.75, 0.03);
-  const lArm = new three.Mesh(new three.CapsuleGeometry(0.056, 0.22, 5, 7), jerseyMat);
-  lArm.position.set(-0.04, -0.12, 0.04); lArm.rotation.z = -0.28;
-  leftArmPivot.add(lArm);
-  bodyRoot.add(leftArmPivot);
-
-  const racketPivot = new three.Group();
-  racketPivot.position.set(0.29, 0.76, 0.08);
-  const rArm = new three.Mesh(new three.CapsuleGeometry(0.056, 0.22, 5, 7), jerseyMat);
-  rArm.position.set(0.02, -0.1, 0.07); rArm.rotation.x = -0.58;
-  const eq = buildRacquetEquipment(three, mats, "#F43F5E");
-  eq.rackRoot.position.set(0.04, -0.03, 0.2);
-  eq.rackRoot.rotation.x = 0.55;
-  racketPivot.add(rArm, eq.rackRoot);
-  bodyRoot.add(racketPivot);
-
-  return { group, bodyRoot, legL, legR, leftArmPivot, racketPivot, eq };
 }
 
 export interface TaperedSlashOptions {

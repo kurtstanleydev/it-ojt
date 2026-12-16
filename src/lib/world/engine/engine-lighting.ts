@@ -102,8 +102,8 @@ export function applyRenderQuality(
   ctx.activeInterior?.setQuality(quality);
   ctx.activeKartArena?.setQuality(quality);
   if (ctx.activeKartArena) {
-    sceneFog.far = Math.max(sceneFog.far, 460);
-    ctx.camera.far = Math.max(ctx.camera.far, 520);
+    sceneFog.far = Math.max(sceneFog.far, 600);
+    ctx.camera.far = Math.max(ctx.camera.far, 680);
     ctx.camera.updateProjectionMatrix();
   }
 }
@@ -234,11 +234,12 @@ function applyResolvedSkyPalette(
     sunLight.shadow.radius = ctx.activeQuality === "high" ? 2.2 : 1.5;
     sunLight.shadow.bias = -0.00032;
     sunLight.shadow.normalBias = 0.032;
-    sunLight.shadow.camera.left = -52;
-    sunLight.shadow.camera.right = 52;
-    sunLight.shadow.camera.top = 52;
-    sunLight.shadow.camera.bottom = -52;
-    sunLight.shadow.camera.far = 156;
+    const shadowSpan = ctx.activeQuality === "high" ? 52 : 42;
+    sunLight.shadow.camera.left = -shadowSpan;
+    sunLight.shadow.camera.right = shadowSpan;
+    sunLight.shadow.camera.top = shadowSpan;
+    sunLight.shadow.camera.bottom = -shadowSpan;
+    sunLight.shadow.camera.far = 148;
     sunLight.shadow.camera.updateProjectionMatrix();
   }
 
@@ -300,7 +301,7 @@ function applyResolvedSkyPalette(
   outdoors.applySky(sky);
   ctx.activeKartArena?.applySky(sky);
   if (ctx.activeKartArena) {
-    sceneFog.far = Math.max(sceneFog.far, 460);
+    sceneFog.far = Math.max(sceneFog.far, 600);
   }
   if (rebuildEnvAndShadows) {
     // Re-bake static shadow map once when sun angle settles

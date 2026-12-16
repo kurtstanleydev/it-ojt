@@ -103,10 +103,11 @@ function isVertexColorBakeable(
   liveMaterials: ReadonlySet<THREE.Material>,
 ): { kind: "lambert" | "standard" | "basic"; key: string; roughness: number; metalness: number } | null {
   if (liveMaterials.has(mat)) return null;
-  if (!mat.visible || mat.transparent || mat.alphaTest > 0 || mat.polygonOffset || mat.vertexColors) {
+  if (!mat.visible || mat.transparent || mat.alphaTest > 0 || mat.vertexColors) {
     return null;
   }
   if (materialTextureKey(mat) !== ",,,,,,,") return null;
+  const po = mat.polygonOffset ? `:po:${mat.polygonOffsetFactor}:${mat.polygonOffsetUnits}` : "";
 
   if (mat instanceof three.MeshLambertMaterial) {
     if (mat.emissiveIntensity > 0 && (mat.emissive.r > 0 || mat.emissive.g > 0 || mat.emissive.b > 0)) {
@@ -114,7 +115,7 @@ function isVertexColorBakeable(
     }
     return {
       kind: "lambert",
-      key: `vc:lambert:${mat.side}:${mat.toneMapped ? 1 : 0}`,
+      key: `vc:lambert:${mat.side}:${mat.toneMapped ? 1 : 0}${po}`,
       roughness: 1,
       metalness: 0,
     };
@@ -123,12 +124,11 @@ function isVertexColorBakeable(
     if (mat.emissiveIntensity > 0 && (mat.emissive.r > 0 || mat.emissive.g > 0 || mat.emissive.b > 0)) {
       return null;
     }
-    // Clamp minimum roughness >= 0.18 on static merged metallic buckets for specular anti-aliasing
     const r = Math.max(0.18, Math.round(mat.roughness * 5) / 5);
     const mt = Math.round(mat.metalness * 4) / 4;
     return {
       kind: "standard",
-      key: `vc:std:${mat.side}:${r.toFixed(2)}:${mt.toFixed(2)}:${mat.toneMapped ? 1 : 0}`,
+      key: `vc:std:${mat.side}:${r.toFixed(2)}:${mt.toFixed(2)}:${mat.toneMapped ? 1 : 0}${po}`,
       roughness: r,
       metalness: mt,
     };
@@ -136,7 +136,7 @@ function isVertexColorBakeable(
   if (mat instanceof three.MeshBasicMaterial) {
     return {
       kind: "basic",
-      key: `vc:basic:${mat.side}:${mat.toneMapped ? 1 : 0}`,
+      key: `vc:basic:${mat.side}:${mat.toneMapped ? 1 : 0}${po}`,
       roughness: 1,
       metalness: 0,
     };
@@ -324,30 +324,21 @@ export function optimizeStaticSubtree(
             matKey = vcSpec.key;
             let sharedVc = vcMats.get(matKey);
             if (!sharedVc) {
-              if (vcSpec.kind === "lambert") {
-                sharedVc = new three.MeshLambertMaterial({
-                  color: "#FFFFFF",
-                  vertexColors: true,
-                  side: mat.side,
-                  toneMapped: mat.toneMapped,
-                });
-              } else if (vcSpec.kind === "standard") {
-                sharedVc = new three.MeshStandardMaterial({
-                  color: "#FFFFFF",
-                  roughness: vcSpec.roughness,
-                  metalness: vcSpec.metalness,
-                  vertexColors: true,
-                  side: mat.side,
-                  toneMapped: mat.toneMapped,
-                });
-              } else {
-                sharedVc = new three.MeshBasicMaterial({
-                  color: "#FFFFFF",
-                  vertexColors: true,
-                  side: mat.side,
-                  toneMapped: mat.toneMapped,
-                });
-              }
+              const base = {
+                color: "#FFFFFF",
+                vertexColors: true,
+                side: mat.side,
+                toneMapped: mat.toneMapped,
+                polygonOffset: mat.polygonOffset,
+                polygonOffsetFactor: mat.polygonOffsetFactor,
+                polygonOffsetUnits: mat.polygonOffsetUnits,
+              };
+              sharedVc =
+                vcSpec.kind === "lambert"
+                  ? new three.MeshLambertMaterial(base)
+                  : vcSpec.kind === "standard"
+                    ? new three.MeshStandardMaterial({ ...base, roughness: vcSpec.roughness, metalness: vcSpec.metalness })
+                    : new three.MeshBasicMaterial(base);
               vcMats.set(matKey, sharedVc);
             }
             bucketMat = sharedVc;

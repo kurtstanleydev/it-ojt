@@ -52,7 +52,13 @@ import { buildMotorcycleMesh } from "@/lib/world/outdoors/street-motorcycles";
 import { buildStreetPostes } from "@/lib/world/outdoors/street-poste";
 import { buildTricycleMesh } from "@/lib/world/outdoors/street-tricycles";
 import { buildTownTraffic } from "@/lib/world/outdoors/vehicle-traffic";
-import { createHitProxyKit, disposeObject3DTree, makeFaceBox } from "@/lib/world/three-utils";
+import {
+  createHitProxyKit,
+  disposeObject3DTree,
+  enableInstancedFrustumCulling,
+  makeBatchableSignBox,
+  makeFaceBox,
+} from "@/lib/world/three-utils";
 
 describe("island geometry", () => {
   it("keeps rounded furniture inside its original footprint and preserves flat faces", () => {
@@ -590,27 +596,55 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
     expect(Array.from(screenGeo.getAttribute("position").array).every(Number.isFinite)).toBe(true);
     screenGeo.dispose();
 
-    // 2. Shared vehicle texture cache + sculpted Jeepney draw-call budget (skin-switchable & static AI)
+    // 2. Shared vehicle texture cache + sculpted Jeepney draw-call budget (tightened after sculpting & batching!)
     const mats = createDistrictMaterials(three);
     const texCache = createVehicleSharedTextureCache(three, 4);
     const liveJeep = buildPhilippineJeepneyRig(three, mats, "bayan-blue", 4, true, texCache);
     const aiJeep = buildPhilippineJeepneyRig(three, mats, "patok-chrome", 4, false, texCache);
-    // Single-material atlased/shared signs keep Jeepney draw calls strictly below legacy 27-29 draws
-    expect(countDrawCalls(liveJeep.group)).toBeLessThanOrEqual(21);
-    expect(countDrawCalls(aiJeep.group)).toBeLessThanOrEqual(19);
+    expect(countDrawCalls(liveJeep.group)).toBeLessThanOrEqual(17);
+    expect(countDrawCalls(aiJeep.group)).toBeLessThanOrEqual(16);
     // Live skin switch updates cache and livery without error
     liveJeep.applyLivery?.("fiesta-gold");
     expect(liveJeep.getLiveryId?.()).toBe("fiesta-gold");
     expect(texCache.sideArtByLivery.has("fiesta-gold")).toBe(true);
 
-    // 3. Sculpted PH Motorcycles + TODA Tricycle draw-call budgets (quantized PBR + optimized pivots)
+    // 3. Sculpted PH Motorcycles + TODA Tricycle draw-call budgets (tightened after sculpting & batching!)
     const pcx = buildMotorcycleMesh(three, createShowcaseMotorcycleSpec("pcx", 0), false, 4, texCache);
     const sport = buildMotorcycleMesh(three, createShowcaseMotorcycleSpec("sportsbike", 0), true, 4, texCache);
     const trike = buildTricycleMesh(three, createShowcaseMotorcycleSpec("tricycle", 0), true, 4, texCache);
-    expect(countDrawCalls(pcx.group)).toBeLessThanOrEqual(21);
-    expect(countDrawCalls(sport.group)).toBeLessThanOrEqual(20);
-    expect(countDrawCalls(trike.group)).toBeLessThanOrEqual(21);
+    expect(countDrawCalls(pcx.group)).toBeLessThanOrEqual(18);
+    expect(countDrawCalls(sport.group)).toBeLessThanOrEqual(16);
+    expect(countDrawCalls(trike.group)).toBeLessThanOrEqual(17);
     expect(trike.rearWheel.children.length).toBeGreaterThanOrEqual(2);
+
+    // 3b. polygonOffset vertex-color batching, makeBatchableSignBox, and enableInstancedFrustumCulling
+    const poRoot = new three.Group();
+    const poMatA = new three.MeshLambertMaterial({ color: "#EF4444", polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const poMatB = new three.MeshLambertMaterial({ color: "#FACC15", polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    poRoot.add(new three.Mesh(new three.PlaneGeometry(2, 1), poMatA), new three.Mesh(new three.PlaneGeometry(2, 1), poMatB));
+    const signBox = makeBatchableSignBox(three, 2, 1, 0.2, new three.CanvasTexture(document.createElement("canvas")), new three.MeshLambertMaterial({ color: "#1E293B" }));
+    const signHost = new three.Group();
+    signHost.add(signBox, new three.Mesh(new three.BoxGeometry(1, 1, 1), new three.MeshLambertMaterial({ color: "#334155" })));
+    const poStats = optimizeStaticSubtree(three, poRoot, { disposeReplaced: true });
+    expect(poStats.meshesMerged).toBe(2);
+    expect(poStats.mergedBatches).toBe(1);
+    const signStats = optimizeStaticSubtree(three, signHost, { disposeReplaced: true });
+    expect(signStats.meshesMerged).toBe(2);
+    expect(countDrawCalls(signHost)).toBe(2); // 1 merged housing + 1 textured face (not 3!)
+    const instTest = new three.InstancedMesh(new three.BoxGeometry(1, 1, 1), new three.MeshLambertMaterial(), 2);
+    instTest.setMatrixAt(0, new three.Matrix4().makeTranslation(0, 0, 0));
+    instTest.setMatrixAt(1, new three.Matrix4().makeTranslation(10, 0, 0));
+    instTest.instanceMatrix.needsUpdate = true;
+    instTest.frustumCulled = false;
+    enableInstancedFrustumCulling(instTest);
+    expect(instTest.frustumCulled).toBe(true);
+    expect(instTest.boundingSphere).not.toBeNull();
+    expect(instTest.boundingSphere!.radius).toBeGreaterThan(4.5);
+    disposeObject3DTree(three, poRoot);
+    disposeObject3DTree(three, signHost);
+    instTest.geometry.dispose();
+    (instTest.material as three.Material).dispose();
+    instTest.dispose();
 
     // 4. Road props (parabolic 1-draw humps + 3-draw atlased signs) & Postes (1-draw atlased flyers)
     const roadParent = new three.Group();

@@ -113,13 +113,16 @@ export function buildPandesalVendor(
   const creamMat = new three.MeshLambertMaterial({ color: "#FEF3C7" });
   const woodMat = new three.MeshLambertMaterial({ color: "#A97449" });
   const pandesalMat = new three.MeshLambertMaterial({ color: "#D97706" });
+  const crustScoreMat = new three.MeshLambertMaterial({ color: "#92400E" });
   const malunggayMat = new three.MeshLambertMaterial({ color: "#4ADE80" });
   const paperBagMat = new three.MeshLambertMaterial({ color: "#C89B6E" });
   const tireMat = new three.MeshLambertMaterial({ color: "#18181B" });
   const darkMat = new three.MeshLambertMaterial({ color: "#334155" });
   const skinMat = new three.MeshLambertMaterial({ color: "#D29B74" });
   const buriMat = new three.MeshLambertMaterial({ color: "#EAB308" });
+  const rattanMat = new three.MeshLambertMaterial({ color: "#C68B46" });
   const steelMat = new three.MeshStandardMaterial({ color: "#E2E8F0", roughness: 0.2, metalness: 0.75 });
+  const brassMat = new three.MeshStandardMaterial({ color: "#EAB308", roughness: 0.2, metalness: 0.75 });
   const glassMat = new three.MeshStandardMaterial({
     color: "#E0F2FE", roughness: 0.14, metalness: 0.15, transparent: true, opacity: 0.44,
   });
@@ -148,13 +151,38 @@ export function buildPandesalVendor(
   for (let i = sideWheel.children.length - 1; i >= 0; i -= 1) rearAxlePivot.add(sideWheel.children[i]!);
   bodyPivot.add(frontWheelPivot, rearAxlePivot);
 
-  // 2. Compact red/green PH vendor e-bike chassis, front basket, megaphone & squeeze horn
+  // 2. Compact red/green PH vendor e-bike chassis, fairing, fender, crank pedals, woven rattan basket & horns
   addM(softBox(three, 0.28, 0.16, 1.12, 0.025), redMat, bikeX, 0.36, 0.02, 0, 0, 0, true);
-  addM(softBox(three, 0.34, 0.52, 0.16, 0.025), greenMat, bikeX, 0.64, 0.44, -0.14);
+  // Sloped front e-bike leg-shield fairing + curved front wheel fender + crank pedals
+  addM(softBox(three, 0.36, 0.54, 0.17, 0.028), greenMat, bikeX, 0.64, 0.44, -0.16);
+  addM(softBox(three, 0.32, 0.24, 0.1, 0.02), redMat, bikeX, 0.78, 0.51, -0.2);
+  addM(
+    new three.CylinderGeometry(WHEEL_RADIUS + 0.032, WHEEL_RADIUS + 0.032, 0.12, 10, 1, true, 0.35, 1.55),
+    redMat, bikeX, WHEEL_RADIUS, 0.62, 0, 0, Math.PI / 2,
+  );
   addM(new three.CylinderGeometry(0.028, 0.032, 0.66, 7), steelMat, bikeX, 0.72, 0.54, -0.18);
   addM(new three.CylinderGeometry(0.018, 0.018, 0.54, 7), steelMat, bikeX, 1.02, 0.48, 0, 0, Math.PI / 2);
-  addM(new three.SphereGeometry(0.072, 8, 7), bulbMat, bikeX, 0.88, 0.58);
-  addM(softBox(three, 0.32, 0.2, 0.22, 0.02), greenMat, bikeX, 0.82, 0.66);
+  for (const dir of [-1, 1] as const) {
+    addM(new three.CylinderGeometry(0.022, 0.022, 0.1, 6), tireMat, bikeX + dir * 0.24, 1.02, 0.48, 0, 0, Math.PI / 2);
+    // Bottom-bracket crank arm & rubber pedal
+    addM(new three.BoxGeometry(0.02, 0.14, 0.025), steelMat, bikeX + dir * 0.17, 0.32, -0.02, dir * 0.35);
+    addM(new three.BoxGeometry(0.09, 0.026, 0.065), tireMat, bikeX + dir * 0.22, 0.26 + dir * 0.04, -0.02 - dir * 0.04);
+  }
+  // Chrome headlight bezel + glowing bulb
+  addM(new three.TorusGeometry(0.078, 0.016, 6, 12), steelMat, bikeX, 0.88, 0.605);
+  addM(new three.SphereGeometry(0.068, 8, 7), bulbMat, bikeX, 0.88, 0.59);
+  // Woven rattan front basket with horizontal & vertical slats + top rim hoop
+  addM(new three.BoxGeometry(0.32, 0.03, 0.22), rattanMat, bikeX, 0.72, 0.67);
+  for (const ry of [0.76, 0.83, 0.9]) {
+    addM(new three.BoxGeometry(0.33, 0.024, 0.02), rattanMat, bikeX, ry, 0.78);
+    addM(new three.BoxGeometry(0.33, 0.024, 0.02), rattanMat, bikeX, ry, 0.56);
+    for (const rx of [-0.16, 0.16]) {
+      addM(new three.BoxGeometry(0.02, 0.024, 0.22), rattanMat, bikeX + rx, ry, 0.67);
+    }
+  }
+  for (const rx of [-0.14, -0.05, 0.05, 0.14]) {
+    addM(new three.BoxGeometry(0.02, 0.19, 0.018), woodMat, bikeX + rx, 0.82, 0.78);
+  }
   // Front megaphone horn pointed FORWARD (+Z) + yellow rubber squeeze horn ("pot-pot!")
   addM(new three.ConeGeometry(0.085, 0.22, 9), steelMat, bikeX - 0.16, 0.99, 0.66, -Math.PI / 2);
   addM(new three.SphereGeometry(0.044, 7, 6), buriMat, bikeX - 0.2, 1.05, 0.48);
@@ -163,25 +191,46 @@ export function buildPandesalVendor(
     addM(new three.CylinderGeometry(0.022, 0.022, 0.76, 6), steelMat, 0, 0.32, sz, 0, 0, Math.PI / 2);
   }
 
-  // 3. Insulated wooden/stainless bread box (cream & leafy green) + glass warming lid + pandesal!
+  // 3. Insulated bread box w/ corner brass trim, propped glass warming cover, metal tongs & scored pandesal!
   addM(softBox(three, 0.84, 0.34, 1.04, 0.024), greenMat, boxX, 0.48, -0.04, 0, 0, 0, true);
   addM(softBox(three, 0.84, 0.38, 1.04, 0.024), creamMat, boxX, 0.82, -0.04, 0, 0, 0, true);
   addM(softBox(three, 0.88, 0.055, 1.08, 0.015), steelMat, boxX, 1.02, -0.04);
-  addM(new three.BoxGeometry(0.74, 0.05, 0.9), woodMat, boxX, 1.04, -0.04);
-  const bunGeo = new three.SphereGeometry(0.12, 8, 6);
-  const fleckGeo = new three.BoxGeometry(0.046, 0.024, 0.046);
-  for (let b = 0; b < 6; b += 1) {
-    const bx = boxX - 0.16 + (b % 2) * 0.32;
-    const bz = -0.3 + Math.floor(b / 2) * 0.26;
-    const bun = addM(bunGeo, pandesalMat, bx, 1.115, bz);
-    bun.scale.set(1.1, 0.72, 0.98);
-    addM(fleckGeo, malunggayMat, bx + (b % 2 === 0 ? 0.032 : -0.032), 1.185, bz + 0.02);
-    addM(fleckGeo, malunggayMat, bx - (b % 2 === 0 ? 0.038 : -0.038), 1.18, bz - 0.032);
+  // Corner brass protective L-trim strips + front brass latch clasp (merges into 1 steel/brass VC draw!)
+  for (const cx of [-0.425, 0.425]) {
+    for (const cz of [-0.56, 0.48]) {
+      addM(new three.BoxGeometry(0.045, 0.74, 0.045), brassMat, boxX + cx, 0.68, cz);
+      addM(new three.BoxGeometry(0.06, 0.06, 0.06), brassMat, boxX + cx, 1.03, cz);
+    }
   }
-  addM(new three.BoxGeometry(0.78, 0.22, 0.94), glassMat, boxX, 1.15, -0.04);
-  addM(new three.BoxGeometry(0.8, 0.035, 0.045), steelMat, boxX, 1.265, 0.42);
-  addM(new three.CylinderGeometry(0.014, 0.014, 0.24, 6), steelMat, boxX + 0.34, 1.16, 0.42);
-  const warmBulb = addM(new three.SphereGeometry(0.068, 8, 7), bulbMat, boxX + 0.34, 1.29, 0.42);
+  addM(new three.BoxGeometry(0.09, 0.07, 0.024), brassMat, boxX, 0.99, 0.49);
+  addM(new three.BoxGeometry(0.74, 0.05, 0.9), woodMat, boxX, 1.04, -0.04);
+  const bunGeo = new three.SphereGeometry(0.11, 8, 6);
+  const scoreGeo = new three.BoxGeometry(0.13, 0.016, 0.02);
+  const fleckGeo = new three.BoxGeometry(0.036, 0.02, 0.036);
+  for (let b = 0; b < 8; b += 1) {
+    const bx = boxX - 0.17 + (b % 2) * 0.34;
+    const bz = -0.36 + Math.floor(b / 2) * 0.21;
+    const bun = addM(bunGeo, pandesalMat, bx, 1.11, bz);
+    bun.scale.set(1.12, 0.72, 0.95);
+    addM(scoreGeo, crustScoreMat, bx, 1.178, bz, 0, 0.25);
+    addM(fleckGeo, malunggayMat, bx + (b % 2 === 0 ? 0.035 : -0.035), 1.176, bz + 0.026);
+    addM(fleckGeo, malunggayMat, bx - (b % 2 === 0 ? 0.036 : -0.036), 1.172, bz - 0.03);
+  }
+  // Curved stainless bread tongs resting on tray edge
+  for (const tz of [-0.024, 0.024]) {
+    addM(new three.BoxGeometry(0.24, 0.012, 0.014), steelMat, boxX + 0.14, 1.08, 0.36 + tz, 0, tz * 3.5);
+  }
+  addM(new three.TorusGeometry(0.026, 0.008, 5, 8, Math.PI), steelMat, boxX + 0.26, 1.08, 0.36, Math.PI / 2, 0, -Math.PI / 2);
+
+  // Propped-open angled glass warming cover + corner frame rails + twin brass prop stay rods
+  addM(new three.BoxGeometry(0.78, 0.2, 0.94), glassMat, boxX, 1.16, -0.04, 0, 0, 0.16);
+  addM(new three.BoxGeometry(0.8, 0.03, 0.04), steelMat, boxX - 0.01, 1.28, 0.42, 0, 0, 0.16);
+  addM(new three.BoxGeometry(0.8, 0.03, 0.04), steelMat, boxX - 0.01, 1.28, -0.5, 0, 0, 0.16);
+  for (const pz of [-0.46, 0.38]) {
+    addM(new three.CylinderGeometry(0.012, 0.012, 0.24, 5), brassMat, boxX - 0.36, 1.13, pz, 0, 0, 0.18);
+  }
+  addM(new three.CylinderGeometry(0.014, 0.014, 0.28, 6), steelMat, boxX + 0.34, 1.17, 0.42);
+  addM(new three.SphereGeometry(0.068, 8, 7), bulbMat, boxX + 0.34, 1.32, 0.42);
   for (let p = 0; p < 3; p += 1) {
     const pz = -0.3 + p * 0.26;
     addM(new three.BoxGeometry(0.06, 0.02, 0.02), steelMat, boxX - 0.44, 0.96, pz);
@@ -196,20 +245,23 @@ export function buildPandesalVendor(
   addM(new three.PlaneGeometry(0.76, 0.3), signMat, boxX, 0.78, 0.488);
   addM(new three.PlaneGeometry(0.92, 0.3), signMat, boxX - 0.428, 0.56, -0.04, 0, -Math.PI / 2);
 
-  // 4. Friendly vendor rider w/ green apron, expressive eyes, smile & wide woven buri hat
+  // 4. Friendly vendor rider w/ green apron + front coin pocket, expressive face & buri hat w/ woven band
   addM(softBox(three, 0.34, 0.42, 0.24, 0.045), malunggayMat, bikeX, 1.02, -0.22, 0.16);
+  addM(softBox(three, 0.22, 0.14, 0.04, 0.01), greenMat, bikeX, 0.94, -0.09, 0.16);
+  addM(new three.BoxGeometry(0.2, 0.022, 0.046), creamMat, bikeX, 1.0, -0.085, 0.16);
   addM(new three.SphereGeometry(0.145, 9, 8), skinMat, bikeX, 1.35, -0.17);
   for (const ex of [-0.048, 0.048]) {
     addM(new three.SphereGeometry(0.019, 6, 5), tireMat, bikeX + ex, 1.36, -0.032);
   }
   addM(new three.BoxGeometry(0.056, 0.014, 0.016), redMat, bikeX, 1.305, -0.034);
   addM(new three.CylinderGeometry(0.15, 0.165, 0.08, 10), buriMat, bikeX, 1.44, -0.17);
+  addM(new three.CylinderGeometry(0.166, 0.168, 0.024, 10), redMat, bikeX, 1.42, -0.17);
   addM(new three.CylinderGeometry(0.24, 0.25, 0.022, 12), buriMat, bikeX, 1.405, -0.15);
   for (const dir of [-1, 1]) {
     addM(new three.CylinderGeometry(0.042, 0.036, 0.46, 6), skinMat, bikeX + dir * 0.21, 1.04, 0.14, Math.PI / 2 - 0.15);
   }
 
-  // Collapse wheels & bodyPivot strictly within <= 16 draw calls
+  // Collapse wheels & bodyPivot strictly within <= 14 draw calls (warmBulb shares live bulbMat!)
   const optCfg = {
     liveMaterials: new Set<THREE.Material>([bulbMat, shadowMat]),
     keepRootDynamic: true,
@@ -220,7 +272,7 @@ export function buildPandesalVendor(
   optimizeStaticSubtree(three, rearAxlePivot, optCfg);
   optimizeStaticSubtree(three, bodyPivot, {
     ...optCfg,
-    liveRoots: new Set<THREE.Object3D>([frontWheelPivot, rearAxlePivot, warmBulb]),
+    liveRoots: new Set<THREE.Object3D>([frontWheelPivot, rearAxlePivot]),
   });
 
   const clickProxy = proxyKit.create(

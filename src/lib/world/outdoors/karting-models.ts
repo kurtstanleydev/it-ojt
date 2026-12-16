@@ -54,7 +54,35 @@ export function makeBoostPadTexture(three: typeof THREE, anisotropy: number) {
   }, { anisotropy });
 }
 
-/** Next-gen sculpted F1 racing Go-Kart rig oriented forward along `+Z` with live steering, leaning helmet & twin afterburner cones. */
+/** Tapered angled F1 nose cone extruded cleanly along local `+Z` with beveled top ridge. */
+function createF1NoseGeometry(three: typeof THREE): THREE.BufferGeometry {
+  const s = new three.Shape();
+  s.moveTo(0.14, 0.14);
+  s.lineTo(0.84, 0.14);
+  s.lineTo(0.84, 0.195);
+  s.lineTo(0.46, 0.305);
+  s.lineTo(0.14, 0.365);
+  s.closePath();
+  const geo = new three.ExtrudeGeometry(s, {
+    depth: 0.34,
+    bevelEnabled: true,
+    bevelThickness: 0.045,
+    bevelSize: 0.032,
+    bevelSegments: 1,
+    curveSegments: 2,
+  });
+  geo.translate(0, 0, -0.17);
+  geo.rotateY(-Math.PI / 2);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * F1-inspired sculpted racing Go-Kart rig oriented forward along `+Z` (<= 12 draw calls total!):
+ * tapered nose cone, split front wing + flaps, sidepods w/ recessed louvers & bargeboards,
+ * chrome roll-hoop, swan-neck bi-plane rear wing, diffuser strakes, 5-spoke deep-dish slicks,
+ * cross-drilled rear brake disc + red caliper, front steering tie-rods & sculpted F1 driver.
+ */
 export function buildSculptedGoKartMesh(
   three: typeof THREE, bodyHex: string, accentHex: string, numberText: string,
   includeDriver: boolean, anisotropy: number, sharedShadowTex?: THREE.CanvasTexture,
@@ -64,8 +92,9 @@ export function buildSculptedGoKartMesh(
   group.add(bodyPivot);
 
   const shadowTex = sharedShadowTex ?? createSoftRadialTexture(three, "rgba(10,14,22,0.58)", "rgba(10,14,22,0)");
-  place(group, new three.Mesh(new three.PlaneGeometry(1.52, 2.15), new three.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })), 0, 0.038, 0, -Math.PI / 2);
+  place(group, new three.Mesh(new three.PlaneGeometry(1.56, 2.24), new three.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })), 0, 0.038, 0, -Math.PI / 2);
 
+  // Quantized PBR material tiers so optimizeStaticSubtree collapses bodyPivot into 3 opaque draws + 2 live/tex draws
   const bodyMat = new three.MeshStandardMaterial({ color: bodyHex, roughness: 0.2, metalness: 0.5 });
   const accentMat = new three.MeshStandardMaterial({ color: accentHex, roughness: 0.2, metalness: 0.5 });
   const alloyMat = new three.MeshStandardMaterial({ color: "#CBD5E1", roughness: 0.2, metalness: 0.75 });
@@ -73,113 +102,160 @@ export function buildSculptedGoKartMesh(
   const darkMat = new three.MeshLambertMaterial({ color: "#18181B" });
   const gunMat = new three.MeshLambertMaterial({ color: "#334155" });
   const seatMat = new three.MeshLambertMaterial({ color: "#27272A" });
+  const caliperMat = new three.MeshLambertMaterial({ color: "#DC2626" });
   const boostGlowMat = new three.MeshStandardMaterial({
     color: "#38BDF8", emissive: "#38BDF8", emissiveIntensity: 0.14, roughness: 0.2, metalness: 0.25,
   });
 
-  // Floorpan, wrap-around bumpers, aero sidepods w/ radiator vents, sculpted nose cone & front wing
-  place(bodyPivot, new three.Mesh(softBox(three, 0.78, 0.09, 1.62, 0.025), darkMat), 0, 0.145, 0);
-  place(bodyPivot, new three.Mesh(softBox(three, 1.12, 0.12, 0.15, 0.045), darkMat), 0, 0.16, 0.82);
-  place(bodyPivot, new three.Mesh(softBox(three, 1.18, 0.14, 0.14, 0.045), darkMat), 0, 0.17, -0.84);
-  const podGeo = softBox(three, 0.24, 0.22, 0.94, 0.06);
-  const stripeGeo = new three.BoxGeometry(0.036, 0.065, 0.8);
-  const ventGeo = new three.BoxGeometry(0.18, 0.12, 0.05);
-  for (const sx of [-0.45, 0.45]) {
-    place(bodyPivot, new three.Mesh(podGeo, bodyMat), sx, 0.23, -0.02, 0, 0, 0, true);
-    place(bodyPivot, new three.Mesh(stripeGeo, accentMat), sx + Math.sign(sx) * 0.11, 0.25, -0.02, 0, 0, 0, true);
-    place(bodyPivot, new three.Mesh(ventGeo, darkMat), sx, 0.23, 0.44);
+  // Floorpan, wrap-around safety bumpers, bargeboards, recessed louvers, rear diffuser strakes & red brake caliper
+  place(bodyPivot, new three.Mesh(softBox(three, 0.8, 0.085, 1.68, 0.022), darkMat), 0, 0.135, -0.02);
+  place(bodyPivot, new three.Mesh(softBox(three, 1.12, 0.1, 0.12, 0.035), darkMat), 0, 0.145, 0.87);
+  place(bodyPivot, new three.Mesh(softBox(three, 1.18, 0.12, 0.13, 0.04), darkMat), 0, 0.16, -0.86);
+  for (const sx of [-0.24, -0.08, 0.08, 0.24]) {
+    place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.026, 0.11, 0.2), darkMat), sx, 0.145, -0.84);
   }
-  place(bodyPivot, new three.Mesh(softBox(three, 0.5, 0.24, 0.66, 0.065), bodyMat), 0, 0.26, 0.5, 0.24, 0, 0, true);
-  place(bodyPivot, new three.Mesh(softBox(three, 1.02, 0.055, 0.2, 0.02), accentMat), 0, 0.19, 0.74, 0, 0, 0, true);
-  for (const s of [-1, 1]) {
-    place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.032, 0.12, 0.22), bodyMat), s * 0.51, 0.21, 0.74, 0, 0, 0, true);
-  }
-  place(bodyPivot, new three.Mesh(new three.PlaneGeometry(0.32, 0.24), new three.MeshLambertMaterial({ map: makeNumberTex(three, numberText, accentHex, anisotropy) })), 0, 0.382, 0.58, -Math.PI * 0.34);
+  // Fixed red brake caliper straddling the spinning rear brake disc
+  place(bodyPivot, new three.Mesh(softBox(three, 0.065, 0.11, 0.11, 0.015), caliperMat), -0.26, 0.245, -0.54);
 
-  // Exposed rear engine block, gold airbox, twin chrome headers, rear diffuser, bi-plane wing & bucket seat
-  place(bodyPivot, new three.Mesh(softBox(three, 0.36, 0.26, 0.34, 0.04), alloyMat), 0.22, 0.29, -0.46);
-  place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.075, 0.09, 0.2, 8), goldMat), 0.22, 0.45, -0.46);
-  place(bodyPivot, new three.Mesh(softBox(three, 0.66, 0.19, 0.38, 0.045), bodyMat), 0, 0.29, -0.6, 0, 0, 0, true);
-  const strutGeo = new three.BoxGeometry(0.05, 0.28, 0.12);
-  const endplateGeo = new three.BoxGeometry(0.038, 0.22, 0.3);
-  const pipeGeo = new three.CylinderGeometry(0.038, 0.046, 0.28, 8);
-  for (const s of [-1, 1]) {
-    place(bodyPivot, new three.Mesh(strutGeo, gunMat), s * 0.3, 0.46, -0.72);
-    place(bodyPivot, new three.Mesh(endplateGeo, bodyMat), s * 0.53, 0.6, -0.74, 0, 0, 0, true);
-    place(bodyPivot, new three.Mesh(pipeGeo, alloyMat), s * 0.16, 0.25, -0.84, Math.PI / 2);
+  // Main Sculpted Body Hull (`castShadow = true` on primary hull shells -> merges into 1 PBR draw!)
+  const podGeo = softBox(three, 0.26, 0.22, 0.96, 0.062);
+  const stripeGeo = new three.BoxGeometry(0.034, 0.058, 0.84);
+  const louverGeo = new three.BoxGeometry(0.18, 0.13, 0.055);
+  const bargeGeo = new three.BoxGeometry(0.032, 0.16, 0.28);
+  for (const s of [-1, 1] as const) {
+    place(bodyPivot, new three.Mesh(podGeo, bodyMat), s * 0.45, 0.23, -0.04, 0, 0, 0, true);
+    place(bodyPivot, new three.Mesh(stripeGeo, accentMat), s * 0.575, 0.25, -0.04, 0, 0, 0, true);
+    place(bodyPivot, new three.Mesh(louverGeo, darkMat), s * 0.45, 0.23, 0.43);
+    place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.16, 0.022, 0.06), gunMat), s * 0.45, 0.26, 0.44);
+    place(bodyPivot, new three.Mesh(bargeGeo, darkMat), s * 0.34, 0.21, 0.48, 0, s * 0.34, 0);
   }
-  place(bodyPivot, new three.Mesh(softBox(three, 1.06, 0.05, 0.24, 0.018), accentMat), 0, 0.58, -0.74, -0.15, 0, 0, true);
-  place(bodyPivot, new three.Mesh(softBox(three, 1.02, 0.038, 0.13, 0.014), bodyMat), 0, 0.67, -0.78, -0.22, 0, 0, true);
-  place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.54, 0.08, 0.08), boostGlowMat), 0, 0.24, -0.9);
+  // Tapered angled F1 nose cone + split front wing + upper flaps + endplates
+  place(bodyPivot, new three.Mesh(createF1NoseGeometry(three), bodyMat), 0, 0.01, 0, 0, 0, 0, true);
+  place(bodyPivot, new three.Mesh(softBox(three, 1.12, 0.042, 0.2, 0.014), accentMat), 0, 0.15, 0.8, 0, 0, 0, true);
+  for (const s of [-1, 1] as const) {
+    place(bodyPivot, new three.Mesh(softBox(three, 0.38, 0.032, 0.12, 0.01), bodyMat), s * 0.33, 0.195, 0.77, 0.22, 0, 0, true);
+    place(bodyPivot, new three.Mesh(softBox(three, 0.034, 0.145, 0.25, 0.01), bodyMat), s * 0.56, 0.205, 0.78, 0, 0, 0, true);
+  }
+  place(bodyPivot, new three.Mesh(new three.PlaneGeometry(0.3, 0.22), new three.MeshLambertMaterial({ map: makeNumberTex(three, numberText, accentHex, anisotropy) })), 0, 0.32, 0.52, -Math.PI * 0.4);
+
+  // Rear engine cowling, swan-neck bi-plane rear spoiler, tubular chrome roll-hoop, dual chrome exhausts & front tie-rods
+  place(bodyPivot, new three.Mesh(softBox(three, 0.68, 0.21, 0.44, 0.05), bodyMat), 0, 0.295, -0.58, 0, 0, 0, true);
+  place(bodyPivot, new three.Mesh(softBox(three, 1.1, 0.048, 0.24, 0.016), accentMat), 0, 0.6, -0.78, -0.14, 0, 0, true);
+  place(bodyPivot, new three.Mesh(softBox(three, 1.06, 0.036, 0.13, 0.012), bodyMat), 0, 0.695, -0.83, -0.22, 0, 0, true);
+  const endplateGeo = softBox(three, 0.036, 0.24, 0.32, 0.01);
+  const swanGeo = new three.BoxGeometry(0.036, 0.3, 0.1);
+  const pipeGeo = new three.CylinderGeometry(0.038, 0.046, 0.3, 8);
+  const tieRodGeo = new three.CylinderGeometry(0.014, 0.014, 0.44, 6);
+  for (const s of [-1, 1] as const) {
+    place(bodyPivot, new three.Mesh(endplateGeo, bodyMat), s * 0.55, 0.625, -0.79, 0, 0, 0, true);
+    place(bodyPivot, new three.Mesh(swanGeo, alloyMat), s * 0.22, 0.48, -0.7, 0.22);
+    place(bodyPivot, new three.Mesh(pipeGeo, alloyMat), s * 0.16, 0.245, -0.86, Math.PI / 2);
+    place(bodyPivot, new three.Mesh(tieRodGeo, alloyMat), s * 0.34, 0.168, 0.52, 0, 0, Math.PI / 2);
+    place(bodyPivot, new three.Mesh(tieRodGeo, alloyMat), s * 0.34, 0.21, 0.55, 0, s * 0.14, Math.PI / 2);
+  }
+  place(bodyPivot, new three.Mesh(softBox(three, 0.34, 0.24, 0.32, 0.04), alloyMat), 0.22, 0.29, -0.44);
+  place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.072, 0.088, 0.2, 8), goldMat), 0.22, 0.45, -0.44);
+  // Tubular chrome F1 roll-hoop + rear diagonal brace behind headrest
+  place(bodyPivot, new three.Mesh(new three.TorusGeometry(0.185, 0.023, 7, 14, Math.PI), alloyMat), 0, 0.54, -0.34);
+  place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.018, 0.02, 0.34, 6), alloyMat), 0, 0.56, -0.47, 0.72);
+
+  // Rear rain/boost LED bar, bucket seat & steering column
+  place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.54, 0.075, 0.075), boostGlowMat), 0, 0.24, -0.92);
   place(bodyPivot, new three.Mesh(softBox(three, 0.44, 0.4, 0.12, 0.04), seatMat), 0, 0.36, -0.28, -0.22);
-  place(bodyPivot, new three.Mesh(softBox(three, 0.44, 0.09, 0.4, 0.03), seatMat), 0, 0.21, -0.08);
-  place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.025, 0.03, 0.48, 7), gunMat), 0, 0.37, 0.3, -0.68);
+  place(bodyPivot, new three.Mesh(softBox(three, 0.44, 0.09, 0.4, 0.03), seatMat), 0, 0.205, -0.08);
+  place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.024, 0.028, 0.46, 7), gunMat), 0, 0.365, 0.29, -0.68);
 
-  // Live Rotating F1 Steering Wheel (batched to 1 draw!)
+  // Live Sculpted D-Shaped F1 Steering Wheel w/ shift telemetry screen (batched to 1 draw!)
   const steerWheelPivot = new three.Group();
   steerWheelPivot.position.set(0, 0.52, 0.17);
   steerWheelPivot.rotation.x = 0.55;
-  const wheelRim = new three.Mesh(new three.TorusGeometry(0.115, 0.022, 6, 12), darkMat);
-  const wheelBar = new three.Mesh(new three.BoxGeometry(0.2, 0.04, 0.025), gunMat);
-  steerWheelPivot.add(wheelRim, wheelBar);
+  const wheelScreenMat = new three.MeshLambertMaterial({ color: "#0EA5E9" });
+  const wheelShiftMat = new three.MeshLambertMaterial({ color: "#22C55E" });
+  place(steerWheelPivot, new three.Mesh(new three.TorusGeometry(0.11, 0.021, 6, 12, Math.PI * 1.35), darkMat), 0, 0, 0, 0, 0, -Math.PI * 0.175);
+  place(steerWheelPivot, new three.Mesh(new three.BoxGeometry(0.19, 0.032, 0.026), darkMat), 0, -0.085, 0);
+  place(steerWheelPivot, new three.Mesh(new three.BoxGeometry(0.18, 0.052, 0.028), gunMat), 0, 0.005, 0);
+  place(steerWheelPivot, new three.Mesh(new three.BoxGeometry(0.075, 0.034, 0.032), wheelScreenMat), 0, 0.005, 0.004);
+  place(steerWheelPivot, new three.Mesh(new three.BoxGeometry(0.068, 0.012, 0.032), wheelShiftMat), 0, 0.029, 0.005);
   optimizeStaticSubtree(three, steerWheelPivot, { mergeVertexColors: true, keepRootDynamic: true, freezeMatrices: false, disposeReplaced: true });
   bodyPivot.add(steerWheelPivot);
 
-  // Twin Exhaust Afterburner Cones (merged to 1 draw, scales & shifts color on Turbo/Boost!)
+  // Twin Exhaust Afterburner Cones (merged to 1 draw)
   const flamePair = new three.Group();
-  flamePair.position.set(0, 0.25, -0.96);
+  flamePair.position.set(0, 0.245, -0.98);
   flamePair.visible = false;
-  const flameGeo = new three.ConeGeometry(0.044, 0.44, 8);
+  const flameGeo = new three.ConeGeometry(0.044, 0.46, 8);
   flameGeo.rotateX(-Math.PI / 2);
-  const fL = new three.Mesh(flameGeo, boostGlowMat); fL.position.set(-0.16, 0, -0.22);
-  const fR = new three.Mesh(flameGeo, boostGlowMat); fR.position.set(0.16, 0, -0.22);
+  const fL = new three.Mesh(flameGeo, boostGlowMat); fL.position.set(-0.16, 0, -0.23);
+  const fR = new three.Mesh(flameGeo, boostGlowMat); fR.position.set(0.16, 0, -0.23);
   flamePair.add(fL, fR);
   optimizeStaticSubtree(three, flamePair, { keepRootDynamic: true, freezeMatrices: false, disposeReplaced: true });
+  for (const ch of flamePair.children) ch.visible = false;
   bodyPivot.add(flamePair);
 
-  // Articulated Seated Driver (static torso + live corner-leaning helmet batched to 1 draw!)
+  // Articulated F1 Driver: contoured shoulders, harness stripes, gloved hands + aero finned helmet (1 draw!)
   let driverHeadPivot: THREE.Group | null = null;
   if (includeDriver) {
     const suitMat = new three.MeshLambertMaterial({ color: bodyHex });
-    const stripeMat = new three.MeshLambertMaterial({ color: accentHex });
+    const harnessMat = new three.MeshLambertMaterial({ color: accentHex });
     const visorMat = new three.MeshStandardMaterial({ color: "#0F172A", roughness: 0.2, metalness: 0.5 });
-    place(bodyPivot, new three.Mesh(softBox(three, 0.38, 0.38, 0.25, 0.06), suitMat), 0, 0.47, -0.15, -0.16);
-    place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.085, 0.36, 0.265), stripeMat), 0, 0.47, -0.15, -0.16);
-    const armGeo = new three.CylinderGeometry(0.044, 0.04, 0.34, 7);
-    for (const s of [-1, 1]) place(bodyPivot, new three.Mesh(armGeo, suitMat), s * 0.19, 0.5, 0.02, Math.PI * 0.42, 0, -s * 0.24);
+    place(bodyPivot, new three.Mesh(softBox(three, 0.37, 0.36, 0.24, 0.06), suitMat), 0, 0.465, -0.15, -0.16);
+    place(bodyPivot, new three.Mesh(softBox(three, 0.46, 0.12, 0.22, 0.045), suitMat), 0, 0.59, -0.16, -0.14);
+    const armGeo = new three.CylinderGeometry(0.042, 0.038, 0.34, 7);
+    const gloveGeo = softBox(three, 0.065, 0.055, 0.075, 0.018);
+    for (const s of [-1, 1] as const) {
+      place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.048, 0.32, 0.255), harnessMat), s * 0.085, 0.475, -0.145, -0.16);
+      place(bodyPivot, new three.Mesh(armGeo, suitMat), s * 0.19, 0.5, 0.02, Math.PI * 0.42, 0, -s * 0.24);
+      place(bodyPivot, new three.Mesh(gloveGeo, darkMat), s * 0.115, 0.515, 0.165);
+    }
+    place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.08, 0.06, 0.05), gunMat), 0, 0.44, -0.02);
 
     driverHeadPivot = new three.Group();
     driverHeadPivot.position.set(0, 0.69, -0.15);
-    place(driverHeadPivot, new three.Mesh(new three.SphereGeometry(0.19, 12, 10), accentMat), 0, 0.12, 0, 0, 0, 0, true);
-    place(driverHeadPivot, new three.Mesh(new three.TorusGeometry(0.182, 0.024, 6, 14, Math.PI), bodyMat), 0, 0.125, 0, 0, Math.PI / 2, 0, true);
-    place(driverHeadPivot, new three.Mesh(softBox(three, 0.27, 0.1, 0.13, 0.026), visorMat), 0, 0.12, 0.14, 0, 0, 0, true);
+    const shell = new three.Mesh(new three.SphereGeometry(0.188, 13, 11), accentMat);
+    shell.scale.set(0.96, 1.0, 1.08);
+    place(driverHeadPivot, shell, 0, 0.12, 0);
+    // Aerodynamic top helmet fin + center racing crest
+    place(driverHeadPivot, new three.Mesh(softBox(three, 0.032, 0.075, 0.23, 0.01), bodyMat), 0, 0.285, -0.05, -0.18);
+    place(driverHeadPivot, new three.Mesh(new three.TorusGeometry(0.182, 0.022, 6, 14, Math.PI), bodyMat), 0, 0.125, 0, 0, Math.PI / 2);
+    // Dark wraparound F1 visor + chin spoiler vent
+    place(driverHeadPivot, new three.Mesh(softBox(three, 0.31, 0.095, 0.15, 0.028), visorMat), 0, 0.125, 0.125);
+    place(driverHeadPivot, new three.Mesh(softBox(three, 0.12, 0.045, 0.07, 0.012), visorMat), 0, 0.035, 0.17);
     optimizeStaticSubtree(three, driverHeadPivot, { mergeVertexColors: true, keepRootDynamic: true, freezeMatrices: false, disposeReplaced: true });
     bodyPivot.add(driverHeadPivot);
   }
 
-  // Batched racing slick wheels (2 steering fronts + 1 paired rear axle -> 3 draws total!)
-  const rimMat = new three.MeshLambertMaterial({ color: "#CBD5E1" });
-  const hubMat = new three.MeshLambertMaterial({ color: "#334155" });
-  const addWheelParts = (target: THREE.Group, r: number, w: number, ox: number) => {
-    place(target, new three.Mesh(new three.CylinderGeometry(r, r, w, 12), darkMat), ox, 0, 0, 0, 0, Math.PI / 2);
-    place(target, new three.Mesh(new three.CylinderGeometry(r * 0.56, r * 0.56, w + 0.016, 10), rimMat), ox, 0, 0, 0, 0, Math.PI / 2);
-    place(target, new three.Mesh(new three.CylinderGeometry(r * 0.24, r * 0.24, w + 0.026, 8), hubMat), ox, 0, 0, 0, 0, Math.PI / 2);
+  // Deep-dish racing slicks w/ 5-spoke metallic hubs & centerlock nuts (2 fronts + 1 rear axle = 3 draws!)
+  const rimMat = new three.MeshLambertMaterial({ color: "#E2E8F0" });
+  const dishMat = new three.MeshLambertMaterial({ color: "#1E293B" });
+  const nutMat = new three.MeshLambertMaterial({ color: "#F59E0B" });
+  const addF1WheelParts = (target: THREE.Group, r: number, w: number, ox: number) => {
+    place(target, new three.Mesh(new three.CylinderGeometry(r, r, w, 14), darkMat), ox, 0, 0, 0, 0, Math.PI / 2);
+    place(target, new three.Mesh(new three.CylinderGeometry(r * 0.62, r * 0.62, w + 0.01, 12), rimMat), ox, 0, 0, 0, 0, Math.PI / 2);
+    place(target, new three.Mesh(new three.CylinderGeometry(r * 0.51, r * 0.51, w + 0.014, 10), dishMat), ox, 0, 0, 0, 0, Math.PI / 2);
+    for (let k = 0; k < 5; k += 1) {
+      place(target, new three.Mesh(new three.BoxGeometry(w + 0.018, 0.022, r * 0.96), rimMat), ox, 0, 0, (k * Math.PI) / 5);
+    }
+    place(target, new three.Mesh(new three.CylinderGeometry(r * 0.19, r * 0.22, w + 0.03, 6), nutMat), ox, 0, 0, 0, 0, Math.PI / 2);
   };
   const buildFrontWheel = (x: number): THREE.Group => {
     const pivot = new three.Group();
-    pivot.position.set(x, 0.16, 0.52);
-    addWheelParts(pivot, 0.16, 0.17, 0);
+    pivot.position.set(x, 0.16, 0.54);
+    addF1WheelParts(pivot, 0.16, 0.17, 0);
     optimizeStaticSubtree(three, pivot, { mergeVertexColors: true, keepRootDynamic: true, freezeMatrices: false, disposeReplaced: true });
     group.add(pivot);
     return pivot;
   };
   const rearAxle = new three.Group();
-  rearAxle.position.set(0, 0.185, -0.52);
-  addWheelParts(rearAxle, 0.185, 0.24, -0.61);
-  addWheelParts(rearAxle, 0.185, 0.24, 0.61);
+  rearAxle.position.set(0, 0.185, -0.54);
+  addF1WheelParts(rearAxle, 0.185, 0.25, -0.62);
+  addF1WheelParts(rearAxle, 0.185, 0.25, 0.62);
+  // Steel rear axle shaft + cross-drilled spinning brake disc
+  place(rearAxle, new three.Mesh(new three.CylinderGeometry(0.024, 0.024, 1.18, 8), rimMat), 0, 0, 0, 0, 0, Math.PI / 2);
+  place(rearAxle, new three.Mesh(new three.CylinderGeometry(0.135, 0.135, 0.024, 14), rimMat), -0.26, 0, 0, 0, 0, Math.PI / 2);
+  place(rearAxle, new three.Mesh(new three.CylinderGeometry(0.07, 0.07, 0.03, 10), gunMat), -0.26, 0, 0, 0, 0, Math.PI / 2);
   optimizeStaticSubtree(three, rearAxle, { mergeVertexColors: true, keepRootDynamic: true, freezeMatrices: false, disposeReplaced: true });
   group.add(rearAxle);
-  const frontWheels = [buildFrontWheel(-0.57), buildFrontWheel(0.57)];
+  const frontWheels = [buildFrontWheel(-0.58), buildFrontWheel(0.58)];
   const rearWheels = [rearAxle];
 
   const liveRoots = new Set<THREE.Object3D>([steerWheelPivot, flamePair]);
@@ -198,6 +274,7 @@ export function buildSculptedGoKartMesh(
     boostGlowMat.emissiveIntensity = 0.14 + c * 2.6;
     const showFlames = c > 0.22;
     flamePair.visible = showFlames;
+    for (let i = 0; i < flamePair.children.length; i += 1) flamePair.children[i]!.visible = showFlames;
     if (showFlames) {
       flamePair.scale.set(0.82 + c * 0.35, 0.82 + c * 0.35, 0.55 + c * 1.15);
     }
@@ -206,12 +283,11 @@ export function buildSculptedGoKartMesh(
   return { group, bodyPivot, frontWheels, rearWheels, steerWheelPivot, driverHeadPivot, boostGlowMat, flamePair, setBoostIntensity };
 }
 
-/** Infield grandstand bleacher + winner's podium + cohesive Pit Lane & Paddock concrete apron. */
+/** Infield grandstand bleacher + winner's podium + cohesive Pit Lane & Paddock concrete apron (West Meadow). */
 export function addKartCircuitGrandstandAndPitProps(
   three: typeof THREE, staticGroup: THREE.Group, mats: DistrictMaterials,
   infieldX: number, infieldZ: number, pitCx: number, pitCz: number,
 ): void {
-  // Cohesive Pit Lane & Paddock Concrete Apron seamlessly bridging Pit Bay, Start Straight & Boulevard
   const apronMat = new three.MeshLambertMaterial({
     color: "#3F4652", polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
@@ -228,7 +304,6 @@ export function addKartCircuitGrandstandAndPitProps(
   pitCurb.position.set(pitCx + 1.92, 0.07, pitCz);
   staticGroup.add(pitApron, pitLine, pitCurb);
 
-  // 3-Tier Spectator Bleacher facing the East Start/Finish Straight
   const stand = new three.Group();
   stand.position.set(infieldX, 0, infieldZ);
   const tierColors = ["#1E293B", "#DC2626", "#F8FAFC"];
@@ -246,7 +321,6 @@ export function addKartCircuitGrandstandAndPitProps(
   awning.position.set(-0.65, 2.92, 0); awning.rotation.z = -0.14; awning.castShadow = true;
   stand.add(awning);
 
-  // Infield GP Winner's Podium (1st / 2nd / 3rd stepped blocks beside the grandstand)
   const podMat = new three.MeshLambertMaterial({ color: "#F8FAFC" });
   const goldMat = new three.MeshLambertMaterial({ color: "#F59E0B" });
   const p1 = new three.Mesh(softBox(three, 0.88, 0.66, 0.92, 0.02), goldMat); p1.position.set(0.35, 0.33, -4.45);
@@ -255,7 +329,6 @@ export function addKartCircuitGrandstandAndPitProps(
   stand.add(p1, p2, p3);
   staticGroup.add(stand);
 
-  // Pit Bay Red Tool Chest & Spare Slick Tire Stack
   const toolChest = new three.Mesh(softBox(three, 0.54, 0.86, 0.72, 0.025), mats.jeepRedMat);
   toolChest.position.set(pitCx + 0.65, 0.45, pitCz - 3.05);
   const spareTireMat = new three.MeshLambertMaterial({ color: "#18181B" });

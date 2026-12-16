@@ -64,7 +64,9 @@ import {
   snapshotRacquetFrame,
   stepRacquetMatch,
   triggerRacquetAwaken,
+  triggerRacquetBubble,
   triggerRacquetDash,
+  triggerRacquetEmote,
   triggerRacquetJump,
   triggerRacquetShot,
   triggerRacquetSpirit,
@@ -700,21 +702,21 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
     const kartMesh = buildSculptedGoKartMesh(three, "#DC2626", "#FEF08A", "01", true, 4);
     let kartDraws = 0;
     kartMesh.group.traverse((o) => { if ((o as three.Mesh).isMesh) kartDraws += 1; });
-    expect(kartDraws).toBeLessThanOrEqual(14);
+    expect(kartDraws).toBeLessThanOrEqual(12);
 
     const sports = buildOutdoorSportsCourts(three, parent, mats, proxyKit, 4);
     const karting = buildKartingCircuit(three, parent, mats, proxyKit, 4);
     expect(sports.interactables.length).toBeGreaterThanOrEqual(2);
     expect(karting.interactables.length).toBeGreaterThanOrEqual(1);
 
-    // All 6 full-scale 1.0–1.15km GP biome arenas build cleanly within draw-call budget & dispose cleanly
+    // All 6 full-scale 1.55–1.80km wide-road GP biome arenas build cleanly under tighter draw-call ceiling (<= 86)
     expect(KART_TRACK_IDS.length).toBe(6);
     for (const trackId of KART_TRACK_IDS) {
       const gpArena = buildFullScaleKartGpArena(three, "high", 4, trackId);
       gpArena.syncFrame(snapshotKartRaceFrame(createKartRaceState({ mode: "gp", difficulty: "apex", trackId })));
       let gpHighDraws = 0;
       gpArena.root.traverse((o) => { if (o.visible && (o as three.Mesh).isMesh) gpHighDraws += 1; });
-      expect(gpHighDraws).toBeLessThanOrEqual(96);
+      expect(gpHighDraws).toBeLessThanOrEqual(86);
       gpArena.setQuality("potato");
       gpArena.syncFrame(snapshotKartRaceFrame(createKartRaceState({ mode: "time-trial", trackId })));
       gpArena.applySky(getSkyPalette("night"));
@@ -793,11 +795,15 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
       }
     }
 
-    // 1b. Strict geometric non-self-intersection & >1km length check across ALL 6 GP tracks (1,056 segments!)
+    // 1b. Strict geometric non-self-intersection, widened >=12m road & >1.45km length check across ALL 6 GP tracks
     expect(KART_TRACK_IDS.length).toBe(6);
     for (const trackId of KART_TRACK_IDS) {
       const tr = KART_TRACK_CATALOG[trackId];
-      expect(tr.loop.totalLength).toBeGreaterThan(1000);
+      expect(tr.loop.totalLength).toBeGreaterThan(1450);
+      expect(tr.trackHalfWidth).toBeGreaterThanOrEqual(6.0);
+      expect(tr.sweepers.length).toBeGreaterThanOrEqual(3);
+      expect(tr.airRings.length).toBeGreaterThanOrEqual(3);
+      expect(tr.pulseHazards.length).toBeGreaterThanOrEqual(2);
       const pts = tr.splinePoints;
       const gpCount = pts.length;
       expect(gpCount).toBe(176);
@@ -992,6 +998,36 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
     diveSim.targetX = 2.4; diveSim.targetZ = 4.5;
     triggerRacquetDash(diveSim, 1, 0);
     expect(diveSim.diveSlideT).toBeGreaterThan(0.2);
+
+    // Roblox Racket Rivals controls: 2D depth aimZ (high=deep clear, low=tight drop), V Emote & B Bubble Guard!
+    const aimSim = createRacquetMatch("badminton", "bot", "casual", "curve");
+    aimSim.phase = "rally"; aimSim.lastHitter = "opponent";
+    aimSim.playerX = 0; aimSim.playerZ = 4.0;
+    for (let i = 0; i < 12; i += 1) {
+      aimSim.ballX = 0; aimSim.ballY = 2.6; aimSim.ballZ = 3.8; aimSim.ballVy = 0;
+      stepRacquetMatch(aimSim, { moveX: 0, moveZ: 0, aimX: 0, aimZ: -1 }, 0.02, 100 + i * 20);
+    }
+    const deepAimZ = aimSim.playerAimZ;
+    for (let i = 0; i < 12; i += 1) {
+      aimSim.ballX = 0; aimSim.ballY = 2.6; aimSim.ballZ = 3.8; aimSim.ballVy = 0;
+      stepRacquetMatch(aimSim, { moveX: 0, moveZ: 0, aimX: 0, aimZ: 1 }, 0.02, 400 + i * 20);
+    }
+    const shortAimZ = aimSim.playerAimZ;
+    expect(deepAimZ).toBeLessThan(shortAimZ - 3.5);
+
+    triggerRacquetEmote(aimSim);
+    expect(aimSim.playerEmoteT).toBeGreaterThan(0.7);
+    expect(aimSim.emoteSeq).toBe(1);
+
+    triggerRacquetBubble(aimSim);
+    expect(aimSim.playerBubbleTimer).toBeGreaterThan(0.7);
+    expect(aimSim.bubbleCooldown).toBeGreaterThan(5.0);
+    // Bubble auto-save rescues a wide low incoming shuttle right before floor contact!
+    aimSim.ballX = 2.2; aimSim.ballY = 0.22; aimSim.ballZ = 4.2;
+    aimSim.ballVx = 0; aimSim.ballVy = -4.5; aimSim.ballVz = 0.4;
+    stepRacquetMatch(aimSim, { moveX: 0, moveZ: 0 }, 0.02, 700);
+    expect(aimSim.lastHitter).toBe("player");
+    expect(aimSim.ballVz).toBeLessThan(-1);
 
     // 3D Racket Rivals VFX + Spirit VFX build & sync cleanly across high and potato tiers
     stubCanvasDoc();

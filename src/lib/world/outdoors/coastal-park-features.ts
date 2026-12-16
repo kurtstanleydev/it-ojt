@@ -1,5 +1,7 @@
 import type * as THREE from "three";
 import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
+import { softBox } from "@/lib/world/model-geometry";
+import { enableInstancedFrustumCulling } from "@/lib/world/three-utils";
 
 export interface CoastalParkFeaturesHandles {
   bangkaBoat: THREE.Group;
@@ -37,13 +39,7 @@ export function buildCoastalParkFeatures(
   lhGroup.add(lhIslet);
   const lhFoam = new three.Mesh(
     new three.RingGeometry(4.2, 5.1, 18),
-    new three.MeshBasicMaterial({
-      color: "#E8FAFF",
-      transparent: true,
-      opacity: 0.65,
-      side: three.DoubleSide,
-      depthWrite: false,
-    }),
+    new three.MeshBasicMaterial({ color: "#E8FAFF", transparent: true, opacity: 0.65, side: three.DoubleSide, depthWrite: false }),
   );
   lhFoam.rotation.x = -Math.PI / 2;
   lhFoam.position.y = 0.08;
@@ -51,27 +47,33 @@ export function buildCoastalParkFeatures(
 
   // Striped tapered lighthouse tower (5 alternating bands)
   const lhBands: ReadonlyArray<[number, number, number, boolean]> = [
-    [1.18, 1.38, 1.5, false],
-    [1.02, 1.18, 1.4, true],
-    [0.88, 1.02, 1.4, false],
-    [0.76, 0.88, 1.4, true],
-    [0.66, 0.76, 1.2, false],
+    [1.18, 1.38, 1.5, false], [1.02, 1.18, 1.4, true], [0.88, 1.02, 1.4, false], [0.76, 0.88, 1.4, true], [0.66, 0.76, 1.2, false],
   ];
   let lhY = 1.42;
   for (const [rTop, rBot, h, isRed] of lhBands) {
-    const seg = new three.Mesh(
-      new three.CylinderGeometry(rTop, rBot, h, 14),
-      isRed ? lhRedMat : lhWhiteMat,
-    );
+    const seg = new three.Mesh(new three.CylinderGeometry(rTop, rBot, h, 14), isRed ? lhRedMat : lhWhiteMat);
     seg.position.y = lhY + h * 0.5;
     lhGroup.add(seg);
     lhY += h;
   }
 
-  // Gallery catwalk deck + glowing lantern room + crimson cupola dome
+  // Gallery catwalk deck + circular iron railing + lantern-room vertical mullions + crimson cupola
   const lhGallery = new three.Mesh(new three.CylinderGeometry(1.06, 0.92, 0.22, 14), lhIronMat);
   lhGallery.position.y = lhY + 0.1;
   lhGroup.add(lhGallery);
+  // Circular gallery handrail, mid-rail & 12 stanchion posts
+  for (const ry of [0.56, 0.36]) {
+    const rail = new three.Mesh(new three.TorusGeometry(1.02, 0.024, 5, 20), lhIronMat);
+    rail.rotation.x = Math.PI / 2;
+    rail.position.y = lhY + ry;
+    lhGroup.add(rail);
+  }
+  for (let p = 0; p < 12; p += 1) {
+    const a = (Math.PI * 2 * p) / 12;
+    const post = new three.Mesh(new three.CylinderGeometry(0.02, 0.02, 0.42, 5), lhIronMat);
+    post.position.set(Math.cos(a) * 1.02, lhY + 0.36, Math.sin(a) * 1.02);
+    lhGroup.add(post);
+  }
   const lighthouseLanternMat = new three.MeshStandardMaterial({
     color: "#FFFBEB",
     emissive: "#FDE047",
@@ -84,6 +86,19 @@ export function buildCoastalParkFeatures(
   );
   lhLantern.position.y = lhY + 0.66;
   lhGroup.add(lhLantern);
+  // Lantern-room vertical iron mullions + upper & lower cornice rings
+  for (const cy of [0.22, 1.12]) {
+    const cornice = new three.Mesh(new three.TorusGeometry(0.66, 0.035, 5, 14), lhIronMat);
+    cornice.rotation.x = Math.PI / 2;
+    cornice.position.y = lhY + cy;
+    lhGroup.add(cornice);
+  }
+  for (let m = 0; m < 6; m += 1) {
+    const ma = (Math.PI * 2 * m) / 6;
+    const mullion = new three.Mesh(new three.CylinderGeometry(0.026, 0.026, 0.96, 5), lhIronMat);
+    mullion.position.set(Math.cos(ma) * 0.64, lhY + 0.66, Math.sin(ma) * 0.64);
+    lhGroup.add(mullion);
+  }
   const lhRoof = new three.Mesh(new three.ConeGeometry(0.84, 0.86, 12), lhRedMat);
   lhRoof.position.y = lhY + 1.54;
   lhGroup.add(lhRoof);
@@ -91,14 +106,17 @@ export function buildCoastalParkFeatures(
   lhSpire.position.y = lhY + 2.15;
   lhGroup.add(lhSpire);
 
-  // Cute keeper's red-roofed cottage beside tower
+  // Cute keeper's red-roofed cottage beside tower w/ door, window frame & chimney
   const keeperHut = new three.Mesh(new three.BoxGeometry(1.7, 1.15, 1.5), lhWhiteMat);
   keeperHut.position.set(-1.55, 1.98, 0.75);
-  lhGroup.add(keeperHut);
+  const keeperDoor = new three.Mesh(new three.BoxGeometry(0.42, 0.74, 0.08), lhRedMat);
+  keeperDoor.position.set(-1.55, 1.78, 1.5);
+  const keeperChimney = new three.Mesh(new three.BoxGeometry(0.24, 0.62, 0.24), lhIronMat);
+  keeperChimney.position.set(-2.02, 2.86, 0.42);
   const keeperRoof = new three.Mesh(new three.ConeGeometry(1.45, 0.75, 4), lhRedMat);
   keeperRoof.rotation.y = Math.PI / 4;
   keeperRoof.position.set(-1.55, 2.92, 0.75);
-  lhGroup.add(keeperRoof);
+  lhGroup.add(keeperHut, keeperDoor, keeperChimney, keeperRoof);
 
   // Rotating Golden Lighthouse Light Beam (visible at sunset/night in Balanced & High!)
   const lighthouseBeaconPivot = new three.Group();
@@ -153,7 +171,7 @@ export function buildCoastalParkFeatures(
     plankInst.setMatrixAt(p, dummy.matrix);
   }
   plankInst.instanceMatrix.needsUpdate = true;
-  plankInst.computeBoundingSphere();
+  enableInstancedFrustumCulling(plankInst);
   pierGroup.add(plankInst);
 
   const pilingInst = new three.InstancedMesh(
@@ -180,6 +198,7 @@ export function buildCoastalParkFeatures(
     }
   }
   pilingInst.instanceMatrix.needsUpdate = true;
+  enableInstancedFrustumCulling(pilingInst);
   pierGroup.add(pilingInst);
 
   // Stacked timber shipping crates + red/white maritime life ring
@@ -207,7 +226,7 @@ export function buildCoastalParkFeatures(
   parent.add(pierGroup);
   optimizeStaticSubtree(three, pierGroup, { disposeReplaced: false });
 
-  // Moored Philippine Bangka (Colorful Painted Outrigger Boat with Twin Bamboo Katig!)
+  // Moored Philippine Bangka (Sculpted Tapered Wooden Hull Prow/Stern + Curved Bamboo Katig + Lashings!)
   const bangkaBoat = new three.Group();
   bangkaBoat.position.set(59.0, -1.26, 94.0);
   bangkaBoat.rotation.y = -0.35;
@@ -216,31 +235,93 @@ export function buildCoastalParkFeatures(
   const boatTrimMat = new three.MeshLambertMaterial({ color: "#FFF8EC" });
   const bambooMat = new three.MeshLambertMaterial({ color: "#D6B26B" });
 
-  const boatHull = new three.Mesh(new three.CylinderGeometry(0.62, 0.46, 3.1, 12), boatBlueMat);
-  boatHull.rotation.x = Math.PI / 2;
-  boatHull.scale.set(1.0, 1.0, 0.44);
-  bangkaBoat.add(boatHull);
-  const boatStripe = new three.Mesh(new three.TorusGeometry(0.95, 0.06, 7, 16), boatAccentMat);
-  boatStripe.rotation.x = Math.PI / 2;
-  boatStripe.scale.set(0.66, 1.62, 1);
-  boatStripe.position.y = 0.24;
-  bangkaBoat.add(boatStripe);
-  for (const bz of [-0.55, 0.55]) {
-    const bench = new three.Mesh(new three.BoxGeometry(1.02, 0.08, 0.32), pierWoodMat);
-    bench.position.set(0, 0.18, bz);
-    bangkaBoat.add(bench);
-    // Transverse bamboo outrigger cross-beams
-    const crossBeam = new three.Mesh(new three.CylinderGeometry(0.04, 0.04, 3.1, 6), bambooMat);
-    crossBeam.rotation.z = Math.PI / 2;
-    crossBeam.position.set(0, 0.22, bz);
-    bangkaBoat.add(crossBeam);
+  // Sculpted double-ended Bangka keel hull (extruded side silhouette + tapered prow & stern noses!)
+  const hullShape = new three.Shape();
+  hullShape.moveTo(-1.85, 0.44);
+  hullShape.lineTo(-1.38, -0.06);
+  hullShape.lineTo(-0.85, -0.2);
+  hullShape.lineTo(0.85, -0.2);
+  hullShape.lineTo(1.38, -0.06);
+  hullShape.lineTo(1.98, 0.56);
+  hullShape.lineTo(1.78, 0.58);
+  hullShape.lineTo(1.18, 0.24);
+  hullShape.lineTo(-1.18, 0.24);
+  hullShape.lineTo(-1.68, 0.46);
+  hullShape.closePath();
+  const hullGeo = new three.ExtrudeGeometry(hullShape, {
+    depth: 0.72, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: 0.14, bevelThickness: 0.18,
+  });
+  hullGeo.translate(0, 0, -0.36);
+  hullGeo.rotateY(Math.PI / 2);
+  // Taper hull width smoothly toward pointed prow (+Z) and stern (-Z)
+  const hPos = hullGeo.attributes.position;
+  if (hPos) {
+    for (let i = 0; i < hPos.count; i += 1) {
+      const x = hPos.getX(i);
+      const y = hPos.getY(i);
+      const z = hPos.getZ(i);
+      const zNorm = Math.min(1, Math.abs(z) / 2.02);
+      const widthTaper = Math.max(0.12, 1 - zNorm * zNorm * 0.88);
+      const keelTaper = y < 0 ? 0.65 : 1;
+      hPos.setXYZ(i, x * widthTaper * keelTaper, y, z);
+    }
+    hPos.needsUpdate = true;
+    hullGeo.computeVertexNormals();
   }
-  // Twin curved bamboo outrigger pontoons (katig)
-  for (const kx of [-1.52, 1.52]) {
-    const katig = new three.Mesh(new three.CylinderGeometry(0.065, 0.065, 2.75, 7), bambooMat);
+  const boatHull = new three.Mesh(hullGeo, boatBlueMat);
+  bangkaBoat.add(boatHull);
+
+  // Orange gunwale accent stripe + interior slatted floorboard + sweeping bow ornament tip
+  for (const gx of [-0.46, 0.46]) {
+    const gunwale = new three.Mesh(softBox(three, 0.08, 0.08, 2.32, 0.02), boatAccentMat);
+    gunwale.position.set(gx, 0.34, 0);
+    bangkaBoat.add(gunwale);
+  }
+  const boatDeck = new three.Mesh(new three.BoxGeometry(0.68, 0.05, 1.92), pierDarkMat);
+  boatDeck.position.set(0, 0.08, 0);
+  const prowTip = new three.Mesh(new three.ConeGeometry(0.08, 0.36, 6), boatTrimMat);
+  prowTip.rotation.x = 0.78;
+  prowTip.position.set(0, 0.6, 2.02);
+  bangkaBoat.add(boatDeck, prowTip);
+
+  for (const bz of [-0.58, 0.58]) {
+    const bench = new three.Mesh(softBox(three, 0.88, 0.075, 0.32, 0.018), pierWoodMat);
+    bench.position.set(0, 0.24, bz);
+    bangkaBoat.add(bench);
+    // Transverse arched bamboo outrigger cross-beams (tarik) dipping cleanly to pontoons
+    const crossBeam = new three.Mesh(new three.CylinderGeometry(0.036, 0.036, 3.16, 6), bambooMat);
+    crossBeam.rotation.z = Math.PI / 2;
+    crossBeam.position.set(0, 0.26, bz);
+    bangkaBoat.add(crossBeam);
+    for (const dir of [-1, 1] as const) {
+      const dipArm = new three.Mesh(new three.CylinderGeometry(0.028, 0.032, 0.44, 6), bambooMat);
+      dipArm.position.set(dir * 1.48, 0.14, bz);
+      dipArm.rotation.z = dir * 0.42;
+      // Dark braided rattan lashing wraps at cross-beam / katig joints
+      const lash = new three.Mesh(new three.TorusGeometry(0.068, 0.018, 5, 8), pierDarkMat);
+      lash.position.set(dir * 1.56, 0.04, bz);
+      const gunwaleLash = new three.Mesh(new three.TorusGeometry(0.046, 0.014, 5, 8), pierDarkMat);
+      gunwaleLash.position.set(dir * 0.46, 0.28, bz);
+      bangkaBoat.add(dipArm, lash, gunwaleLash);
+    }
+  }
+  // Twin curved bamboo outrigger pontoons (katig) with upturned curved bow & stern tips + node rings
+  for (const kx of [-1.56, 1.56]) {
+    const katig = new three.Mesh(new three.CylinderGeometry(0.062, 0.062, 2.38, 7), bambooMat);
     katig.rotation.x = Math.PI / 2;
     katig.position.set(kx, 0.04, 0);
     bangkaBoat.add(katig);
+    for (const endDir of [-1, 1] as const) {
+      const tip = new three.Mesh(new three.CylinderGeometry(0.034, 0.058, 0.62, 7), bambooMat);
+      tip.position.set(kx, 0.16, endDir * 1.42);
+      tip.rotation.x = endDir * (Math.PI / 2 - 0.42);
+      bangkaBoat.add(tip);
+    }
+    for (const nz of [-0.85, 0, 0.85]) {
+      const node = new three.Mesh(new three.TorusGeometry(0.066, 0.01, 4, 8), pierDarkMat);
+      node.position.set(kx, 0.04, nz);
+      bangkaBoat.add(node);
+    }
   }
   parent.add(bangkaBoat);
   optimizeStaticSubtree(three, bangkaBoat, { keepRootDynamic: true, disposeReplaced: false });
@@ -263,44 +344,86 @@ export function buildCoastalParkFeatures(
   balancedGroup.add(sailBoat);
   optimizeStaticSubtree(three, sailBoat, { keepRootDynamic: true, disposeReplaced: false });
 
-  // 5. Upgraded Tropical Beach Lounge Cove (Umbrella, Twin Sun Loungers, Towels, Cooler, Beach Ball)
+  // 5. Upgraded Tropical Beach Lounge Cove (Striped Ribbed Umbrella, Slatted Sun Loungers, Cooler, Beach Ball)
   const beachSpot = new three.Group();
   beachSpot.position.set(-72.0, -0.82, 89.0);
-  const umbPole = new three.Mesh(new three.CylinderGeometry(0.045, 0.045, 2.25, 8), ropeMat);
-  umbPole.position.y = 1.04;
-  umbPole.rotation.z = 0.14;
-  beachSpot.add(umbPole);
-  const umbCanopy = new three.Mesh(
-    new three.ConeGeometry(1.5, 0.54, 12),
-    new three.MeshLambertMaterial({ color: "#0EA5E9" }),
-  );
-  umbCanopy.position.set(-0.15, 2.08, 0);
-  umbCanopy.rotation.z = 0.14;
-  beachSpot.add(umbCanopy);
-  const umbRing = new three.Mesh(
-    new three.CylinderGeometry(1.48, 1.48, 0.12, 12, 1, true),
-    boatTrimMat,
-  );
-  umbRing.position.set(-0.12, 1.78, 0);
-  umbRing.rotation.z = 0.14;
-  beachSpot.add(umbRing);
+  const umbGroup = new three.Group();
+  umbGroup.rotation.z = 0.14;
+  const umbPole = new three.Mesh(new three.CylinderGeometry(0.044, 0.048, 2.25, 8), ropeMat);
+  umbPole.position.y = 1.06;
+  umbGroup.add(umbPole);
+  const umbBlueMat = new three.MeshLambertMaterial({ color: "#0EA5E9" });
+  const umbCoralMat = new three.MeshLambertMaterial({ color: "#FB7185" });
+  const gores = 8;
+  const goreArc = (Math.PI * 2) / gores;
+  for (let g = 0; g < gores; g += 1) {
+    const goreMat = g % 2 === 0 ? umbBlueMat : boatTrimMat;
+    const gore = new three.Mesh(
+      new three.ConeGeometry(1.52, 0.56, 2, 1, false, g * goreArc, goreArc),
+      goreMat,
+    );
+    gore.position.y = 2.08;
+    const valance = new three.Mesh(
+      new three.CylinderGeometry(1.51, 1.52, 0.12, 2, 1, true, g * goreArc, goreArc),
+      g % 2 === 0 ? boatTrimMat : umbCoralMat,
+    );
+    valance.position.y = 1.76;
+    // Underside wooden umbrella radial rib
+    const ribA = g * goreArc;
+    const rib = new three.Mesh(new three.BoxGeometry(0.025, 0.025, 1.48), pierDarkMat);
+    rib.position.set(Math.sin(ribA) * 0.72, 1.94, Math.cos(ribA) * 0.72);
+    rib.rotation.set(0, ribA, 0);
+    rib.rotateX(0.32);
+    umbGroup.add(gore, valance, rib);
+  }
+  const umbFinial = new three.Mesh(new three.SphereGeometry(0.07, 7, 6), pierWoodMat);
+  umbFinial.position.y = 2.38;
+  umbGroup.add(umbFinial);
+  beachSpot.add(umbGroup);
 
-  // Twin Slatted Sun Loungers with Coral & Mint Towels
+  // Twin Slatted Wooden Sun Loungers w/ Tilted Slatted Backrests, Coral & Mint Towels & Head Pillows
   const towelCols = ["#FB7185", "#34D399"] as const;
   towelCols.forEach((towelColor, i) => {
     const lx = -1.6 + i * 1.45;
-    const lounger = new three.Mesh(new three.BoxGeometry(0.76, 0.12, 1.56), pierWoodMat);
-    lounger.position.set(lx, 0.18, 0.62);
-    beachSpot.add(lounger);
-    const back = new three.Mesh(new three.BoxGeometry(0.76, 0.1, 0.56), pierWoodMat);
-    back.position.set(lx, 0.38, -0.26);
-    back.rotation.x = 0.55;
-    beachSpot.add(back);
-    const towel = new three.Mesh(
-      new three.BoxGeometry(0.62, 0.04, 1.24),
-      new three.MeshLambertMaterial({ color: towelColor }),
-    );
-    towel.position.set(lx, 0.25, 0.62);
+    const towelMat = new three.MeshLambertMaterial({ color: towelColor });
+    // Side wooden rails + 4 legs
+    for (const sx of [-0.36, 0.36]) {
+      const rail = new three.Mesh(new three.BoxGeometry(0.06, 0.08, 1.62), pierDarkMat);
+      rail.position.set(lx + sx, 0.2, 0.56);
+      beachSpot.add(rail);
+      for (const lz of [-0.12, 1.24]) {
+        const leg = new three.Mesh(new three.BoxGeometry(0.065, 0.22, 0.065), pierDarkMat);
+        leg.position.set(lx + sx, 0.11, lz);
+        beachSpot.add(leg);
+      }
+    }
+    // 6 horizontal wooden bed slats
+    for (let s = 0; s < 6; s += 1) {
+      const slat = new three.Mesh(new three.BoxGeometry(0.7, 0.036, 0.19), pierWoodMat);
+      slat.position.set(lx, 0.24, 0.02 + s * 0.24);
+      beachSpot.add(slat);
+    }
+    // Tilted backrest frame + 3 individual wooden slats + support prop
+    const backPivot = new three.Group();
+    backPivot.position.set(lx, 0.24, -0.06);
+    backPivot.rotation.x = 0.58;
+    for (const sx of [-0.35, 0.35]) {
+      const bRail = new three.Mesh(new three.BoxGeometry(0.055, 0.06, 0.64), pierDarkMat);
+      bRail.position.set(sx, 0, -0.32);
+      backPivot.add(bRail);
+    }
+    for (let bs = 0; bs < 3; bs += 1) {
+      const bSlat = new three.Mesh(new three.BoxGeometry(0.68, 0.032, 0.15), pierWoodMat);
+      bSlat.position.set(0, 0.02, -0.14 - bs * 0.2);
+      backPivot.add(bSlat);
+    }
+    const pillow = new three.Mesh(softBox(three, 0.44, 0.09, 0.18, 0.035), boatTrimMat);
+    pillow.position.set(0, 0.075, -0.48);
+    backPivot.add(pillow);
+    beachSpot.add(backPivot);
+
+    const towel = new three.Mesh(softBox(three, 0.58, 0.035, 1.12, 0.012), towelMat);
+    towel.position.set(lx, 0.272, 0.62);
     beachSpot.add(towel);
   });
 
@@ -331,7 +454,6 @@ export function buildCoastalParkFeatures(
     [-82.5, -74.8, 1.14], [58.0, -74.8, 1.02],
   ];
   const shoreRockInst = new three.InstancedMesh(shoreRockGeo, shoreRockMat, rockCoords.length);
-  shoreRockInst.frustumCulled = false;
   rockCoords.forEach(([rx, rz, sc], idx) => {
     dummy.position.set(rx, -0.82, rz);
     dummy.rotation.set(idx * 0.4, idx * 1.1, 0);
@@ -340,6 +462,7 @@ export function buildCoastalParkFeatures(
     shoreRockInst.setMatrixAt(idx, dummy.matrix);
   });
   shoreRockInst.instanceMatrix.needsUpdate = true;
+  enableInstancedFrustumCulling(shoreRockInst);
   highGroup.add(shoreRockInst);
 
   return {

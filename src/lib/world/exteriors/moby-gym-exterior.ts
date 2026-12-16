@@ -10,7 +10,7 @@ import {
   createCircularEmblemTexture,
   createShopSignTexture,
 } from "@/lib/world/three-textures";
-import { makeFrontSignBox } from "@/lib/world/three-utils";
+import { makeBatchableSignBox } from "@/lib/world/three-utils";
 
 /**
  * Builds the modern 24/7 urban industrial athletic club ("Moby Gym").
@@ -166,7 +166,7 @@ export function buildMobyGymExterior(ctx: ShopBuildContext): void {
     textColor: "#FFFFFF",
     anisotropy,
   });
-  const gymSign = makeFrontSignBox(three, 3.68, 1.02, 0.2, gymSignTex, gymRoofMat, 0.38);
+  const gymSign = makeBatchableSignBox(three, 3.68, 1.02, 0.2, gymSignTex, gymRoofMat, 0.38);
   gymSign.position.set(0, 3.58, 2.78);
   gym.add(gymSign);
 
@@ -223,6 +223,16 @@ export function buildMobyGymExterior(ctx: ShopBuildContext): void {
   pullBar.rotation.z = Math.PI / 2;
   pullBar.position.set(1.95, 1.92, 2.74);
   gym.add(pullBar);
+  // Diagonal steel gusset braces & rooftop duct louver fins (merge into vertex-color batch: 0 extra draws!)
+  for (const bx of [1.58, 2.32]) {
+    const brace = new three.Mesh(new three.BoxGeometry(0.04, 0.32, 0.04), gymOrangeMat);
+    brace.position.set(bx, 1.78, 2.74);
+    brace.rotation.z = bx < 1.95 ? -0.78 : 0.78;
+    gym.add(brace);
+  }
+  const roofDuct = new three.Mesh(new three.BoxGeometry(1.45, 0.32, 0.38), gymSlateMat);
+  roofDuct.position.set(-0.6, 3.84, -0.7);
+  gym.add(roofDuct);
 
   const bagChain = new three.Mesh(new three.CylinderGeometry(0.015, 0.015, 0.36, 6), kit.chromeMat);
   bagChain.position.set(1.95, 1.72, 2.74);

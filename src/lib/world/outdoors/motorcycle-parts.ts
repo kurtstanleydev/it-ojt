@@ -106,25 +106,51 @@ export function buildSculptedMotoWheel(
     }
   }
 
-  // Slotted brake disc rotor + dark anodized inner carrier boss (merges into 1 wheel alloy draw!)
-  const discR = isFront ? wheelR * 0.6 : wheelR * 0.45;
+  // Cross-drilled wave brake disc rotor (8-petal scalloped contour) + carrier bolts + rear sprocket!
+  const discR = isFront ? wheelR * 0.62 : wheelR * 0.46;
+  const waveShape = new three.Shape();
+  const petals = 8;
+  const wavePts = petals * 4;
+  for (let i = 0; i <= wavePts; i += 1) {
+    const a = (i / wavePts) * Math.PI * 2;
+    const r = discR * (0.93 + 0.07 * Math.cos(a * petals));
+    const px = Math.cos(a) * r;
+    const py = Math.sin(a) * r;
+    if (i === 0) waveShape.moveTo(px, py);
+    else waveShape.lineTo(px, py);
+  }
+  const waveRotorGeo = new three.ExtrudeGeometry(waveShape, { depth: 0.011, bevelEnabled: false, steps: 1 });
+  waveRotorGeo.translate(0, 0, -0.0055);
+  waveRotorGeo.rotateY(Math.PI / 2);
+  waveRotorGeo.computeVertexNormals();
+
   const discOffsets = isFront && isSport ? [-0.072, 0.072] : [0.068];
   for (const dx of discOffsets) {
-    const disc = new three.Mesh(
-      new three.CylinderGeometry(discR, discR, 0.011, 14),
-      alloyMat,
-    );
-    disc.rotation.z = Math.PI / 2;
+    const disc = new three.Mesh(waveRotorGeo, alloyMat);
     disc.position.x = dx;
     pivot.add(disc);
-
-    const carrier = new three.Mesh(
-      new three.CylinderGeometry(discR * 0.52, discR * 0.52, 0.015, 10),
-      darkAlloyMat,
-    );
+    const carrier = new three.Mesh(new three.CylinderGeometry(discR * 0.52, discR * 0.52, 0.016, 10), darkAlloyMat);
     carrier.rotation.z = Math.PI / 2;
     carrier.position.x = dx;
     pivot.add(carrier);
+    // 5 cross-drilled rotor carrier bobbins
+    for (let b = 0; b < 5; b += 1) {
+      const ba = (Math.PI * 2 * b) / 5;
+      const bobbin = new three.Mesh(new three.CylinderGeometry(0.01, 0.01, 0.019, 5), alloyMat);
+      bobbin.rotation.z = Math.PI / 2;
+      bobbin.position.set(dx, Math.cos(ba) * discR * 0.52, Math.sin(ba) * discR * 0.52);
+      pivot.add(bobbin);
+    }
+  }
+  if (!isFront) {
+    // Rear driven chain sprocket toothed disc on left wheel hub (-X)
+    const sprocket = new three.Mesh(new three.CylinderGeometry(wheelR * 0.42, wheelR * 0.42, 0.014, 14), alloyMat);
+    sprocket.rotation.z = Math.PI / 2;
+    sprocket.position.x = -0.078;
+    const sprocketHub = new three.Mesh(new three.CylinderGeometry(wheelR * 0.24, wheelR * 0.24, 0.018, 8), darkAlloyMat);
+    sprocketHub.rotation.z = Math.PI / 2;
+    sprocketHub.position.x = -0.078;
+    pivot.add(sprocket, sprocketHub);
   }
   return pivot;
 }
@@ -174,10 +200,12 @@ export function buildFrontSteeringAssembly(
   tripleClamp.position.set(0, info.barY - 0.14, -0.02);
   frontForkPivot.add(tripleClamp);
 
-  // Radial brake caliper hugging the front rotor
-  const caliper = new three.Mesh(softBox(three, 0.048, 0.095, 0.075, 0.014), caliperMat);
-  caliper.position.set(0.086, wheelR + 0.07, axleZ - 0.085);
-  frontForkPivot.add(caliper);
+  // Radial brake caliper + mounting bracket hugging the wave front rotor
+  const caliper = new three.Mesh(softBox(three, 0.052, 0.1, 0.078, 0.014), caliperMat);
+  caliper.position.set(0.088, wheelR + 0.07, axleZ - 0.085);
+  const caliperMount = new three.Mesh(new three.BoxGeometry(0.022, 0.09, 0.042), darkMat);
+  caliperMount.position.set(0.095, wheelR + 0.08, axleZ - 0.04);
+  frontForkPivot.add(caliper, caliperMount);
 
   // Curved hugging front mudguard fender (sweeps from front over exact tire crown)
   const frontFender = new three.Mesh(
@@ -204,6 +232,12 @@ export function buildFrontSteeringAssembly(
     grip.position.set(dir * (barW * 0.44), info.barY, 0);
     frontForkPivot.add(grip);
 
+    // Weighted machined bar-end stabilizers outboard of each grip
+    const barEnd = new three.Mesh(new three.CylinderGeometry(0.022, 0.025, 0.042, 7), alloyMat);
+    barEnd.rotation.z = Math.PI / 2;
+    barEnd.position.set(dir * (barW * 0.44 + 0.086), info.barY, 0);
+    frontForkPivot.add(barEnd);
+
     // Metallic brake/clutch lever ahead of each grip
     const lever = new three.Mesh(new three.BoxGeometry(0.11, 0.014, 0.018), alloyMat);
     lever.position.set(dir * (barW * 0.4), info.barY - 0.008, 0.055);
@@ -222,18 +256,20 @@ export function buildFrontSteeringAssembly(
     frontForkPivot.add(mirror);
   }
 
-  // TFT digital cockpit bezel + glowing LCD cluster
-  const dashFrame = new three.Mesh(softBox(three, 0.19, 0.1, 0.045, 0.012), darkMat);
-  dashFrame.position.set(0, info.barY + 0.04, 0.085);
-  dashFrame.rotation.x = -0.5;
-  frontForkPivot.add(dashFrame);
+  // Sculpted hooded instrument dash pod + TFT cluster (Lambert merges into fork batch -> -1 draw!)
+  const dashPod = new three.Mesh(softBox(three, 0.22, 0.11, 0.075, 0.016), darkMat);
+  dashPod.position.set(0, info.barY + 0.042, 0.09);
+  dashPod.rotation.x = -0.48;
+  const dashHood = new three.Mesh(softBox(three, 0.23, 0.028, 0.09, 0.008), darkMat);
+  dashHood.position.set(0, info.barY + 0.096, 0.078);
+  dashHood.rotation.x = -0.25;
   const dashScreen = new three.Mesh(
-    new three.BoxGeometry(0.15, 0.068, 0.012),
-    new three.MeshBasicMaterial({ color: isSport ? "#F8FAFC" : "#38BDF8" }),
+    new three.BoxGeometry(0.16, 0.068, 0.014),
+    new three.MeshLambertMaterial({ color: isSport ? "#E2E8F0" : "#38BDF8" }),
   );
-  dashScreen.position.set(0, info.barY + 0.044, 0.064);
-  dashScreen.rotation.x = -0.5;
-  frontForkPivot.add(dashScreen);
+  dashScreen.position.set(0, info.barY + 0.046, 0.058);
+  dashScreen.rotation.x = -0.48;
+  frontForkPivot.add(dashPod, dashHood, dashScreen);
 }
 
 /** Builds a beveled TNVS / Givi delivery top-box with rack mount & red rear safety reflector. */
@@ -328,11 +364,10 @@ export function buildSeatedMotoRider(
     riderGroup.add(shoe);
   }
 
-  // Beveled riding jacket torso + rear TNVS brand patch (single-draw plane on back!)
+  // Beveled riding jacket torso (non-shadow so rider merges into 1 Lambert batch!) + TNVS brand patch
   const torso = new three.Mesh(softBox(three, 0.39, 0.48, 0.25, 0.055), vestMat);
   torso.position.set(0, info.seatY + 0.3, info.seatZ + (isSport ? 0.08 : 0));
   torso.rotation.x = isSport ? 0.56 : isKamote ? 0.34 : 0.16;
-  torso.castShadow = true;
   riderGroup.add(torso);
 
   if (spec.rider !== "civilian") {
@@ -346,11 +381,15 @@ export function buildSeatedMotoRider(
     torso.add(patch);
   }
 
-  for (const ax of [-0.24, 0.24]) {
+  const gripSpread = isSport ? 0.24 : 0.27;
+  for (const dir of [-1, 1] as const) {
     const arm = new three.Mesh(new three.CapsuleGeometry(0.052, 0.42, 4, 7), vestMat);
-    arm.position.set(ax, info.seatY + 0.3, info.barZ - 0.24);
+    arm.position.set(dir * 0.24, info.seatY + 0.3, info.barZ - 0.24);
     arm.rotation.x = Math.PI * 0.5 + (isSport ? 0.24 : 0.12);
-    riderGroup.add(arm);
+    // Gloved riding hand gripping handlebar + gauntlet cuff
+    const glove = new three.Mesh(softBox(three, 0.075, 0.064, 0.095, 0.018), darkMat);
+    glove.position.set(dir * gripSpread, info.barY + 0.01, info.barZ - 0.01);
+    riderGroup.add(arm, glove);
   }
 
   const headY = info.seatY + (isSport ? 0.62 : 0.72);
@@ -372,19 +411,23 @@ export function buildSeatedMotoRider(
     capBrim.position.set(0, headY + 0.04, headZ - 0.16);
     riderGroup.add(capBrim);
   } else {
-    // Contoured curved tinted helmet visor hugging the front of the helmet shell
+    // Contoured curved tinted helmet visor + full-face chin bar + forehead & chin intake vents
     const visor = new three.Mesh(
       new three.CylinderGeometry(0.19, 0.19, 0.105, 10, 1, true, -0.92, 1.84),
       darkMat,
     );
-    visor.position.set(0, headY + 0.005, headZ);
-    riderGroup.add(visor);
-
-    // Subtle aerodynamic helmet rear spoiler lip
+    visor.position.set(0, headY + 0.008, headZ);
+    const chinBar = new three.Mesh(softBox(three, 0.19, 0.078, 0.13, 0.024), helmetMat);
+    chinBar.position.set(0, headY - 0.088, headZ + 0.135);
+    chinBar.rotation.x = 0.24;
+    const chinVent = new three.Mesh(new three.BoxGeometry(0.072, 0.026, 0.024), darkMat);
+    chinVent.position.set(0, headY - 0.084, headZ + 0.198);
+    const topVent = new three.Mesh(softBox(three, 0.088, 0.024, 0.11, 0.008), darkMat);
+    topVent.position.set(0, headY + 0.175, headZ + 0.03);
     const spoiler = new three.Mesh(softBox(three, 0.2, 0.04, 0.1, 0.012), helmetMat);
     spoiler.position.set(0, headY + 0.06, headZ - 0.16);
     spoiler.rotation.x = 0.28;
-    riderGroup.add(spoiler);
+    riderGroup.add(visor, chinBar, chinVent, topVent, spoiler);
   }
 
   return riderGroup;

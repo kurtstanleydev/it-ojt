@@ -107,6 +107,13 @@ export function buildThreeTownShops(
   optimizeStaticSubtree(three, shopsRoot, shopOpt);
   optimizeStaticSubtree(three, balancedDetailGroup, { ...shopOpt, keepRootDynamic: true });
   optimizeStaticSubtree(three, highDetailGroup, { ...shopOpt, keepRootDynamic: true });
+  // Collapse Jabili mascot bee (~30 parts -> 2-3 draws) & gym rooftop fan blades (2 -> 1 draw) while keeping pivots dynamic!
+  for (const bee of mascotBees) {
+    optimizeStaticSubtree(three, bee, { keepRootDynamic: true, disposeReplaced: true, ownerRootForDispose: shopsRoot });
+  }
+  for (const fan of gymFanBlades) {
+    optimizeStaticSubtree(three, fan, { keepRootDynamic: true, disposeReplaced: true, ownerRootForDispose: shopsRoot });
+  }
 
   return {
     interactables,

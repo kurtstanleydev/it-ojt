@@ -1,15 +1,24 @@
 import type * as THREE from "three";
+import { isPotatoQuality } from "@/lib/world/graphics-profile";
 import {
   createExtrudedQuestionMarkGeometry,
   createGpDizzyHeadFx,
   createGpItemBoxVisuals,
 } from "@/lib/world/outdoors/karting-gp-fx";
-import {
-  makeGpJumpRampTex,
-  makeGpOilSlickTex,
-} from "@/lib/world/outdoors/karting-gp-textures";
+import { makeGpOilSlickTex } from "@/lib/world/outdoors/karting-gp-textures";
+export {
+  addGpStaticObstacles,
+  buildBiomePerimeterScenery,
+} from "@/lib/world/outdoors/karting-gp-arena-structures";
+import { enableInstancedFrustumCulling } from "@/lib/world/three-utils";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
-import type { KartTrackSpec } from "@/lib/world/vehicles/kart-gp-tracks";
+import {
+  evalPulseHazardInto,
+  evalSweeperWorldPosInto,
+  type GpPulseEvalOut,
+  type GpSweeperPosOut,
+} from "@/lib/world/vehicles/kart-gp-hazards";
+import type { KartTrackBiome, KartTrackSpec } from "@/lib/world/vehicles/kart-gp-tracks";
 import { MAX_KART_BANANAS, MAX_KART_SHELLS } from "@/lib/world/vehicles/kart-items";
 import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
 
@@ -18,177 +27,94 @@ export interface GpTrackPropsController {
   readonly setQuality: (quality: WorldGraphicsQuality) => void;
 }
 
-/** Adds static 3D Jump Ramps & Glossy Oil Slick decals for any of the 6 GP tracks before batching. */
-export function addGpStaticObstacles(
-  three: typeof THREE,
-  staticGroup: THREE.Group,
-  track: KartTrackSpec,
-  anisotropy: number,
-): void {
-  const rampShape = new three.Shape();
-  rampShape.moveTo(-2.3, 0);
-  rampShape.lineTo(2.3, 0);
-  rampShape.lineTo(2.3, 0.88);
-  rampShape.closePath();
-  const rampWedgeGeo = new three.ExtrudeGeometry(rampShape, { depth: 3.3, bevelEnabled: false });
-  rampWedgeGeo.translate(0, 0, -1.65);
-  rampWedgeGeo.rotateY(-Math.PI / 2);
+const _swPos: GpSweeperPosOut = { x: 0, z: 0, lateral: 0, velDir: 0 };
+const _pulseOut: GpPulseEvalOut = { phase: "idle", active: false, intensity: 0 };
 
-  const rampSideMat = new three.MeshLambertMaterial({ color: "#EA580C" });
-  const rampDeckMat = new three.MeshStandardMaterial({
-    map: makeGpJumpRampTex(three, anisotropy),
-    roughness: 0.45,
-    metalness: 0.12,
-    emissive: "#F59E0B",
-    emissiveIntensity: 0.18,
-  });
-  const railMat = new three.MeshLambertMaterial({ color: "#F8FAFC" });
-  const deckGeo = new three.PlaneGeometry(3.25, 4.68);
+const PULSE_ACTIVE_HEX: Record<KartTrackBiome, number> = {
+  volcano: 0xff4500,
+  neon: 0xec4899,
+  coastal: 0x06b6d4,
+  touge: 0xd97706,
+  heritage: 0xf43f5e,
+  meadow: 0xa855f7,
+};
 
-  for (const ramp of track.jumpRamps) {
-    const g = new three.Group();
-    g.position.set(ramp.x, 0.032, ramp.z);
-    g.rotation.y = ramp.yaw;
-    const base = new three.Mesh(rampWedgeGeo, rampSideMat);
-    base.castShadow = true;
-    base.receiveShadow = true;
-    g.add(base);
-    const deck = new three.Mesh(deckGeo, rampDeckMat);
-    deck.position.set(0, 0.46, 0);
-    deck.rotation.x = -Math.PI / 2 - Math.atan2(0.88, 4.6);
-    g.add(deck);
-    for (const sx of [-1.68, 1.68] as const) {
-      const rail = new three.Mesh(new three.BoxGeometry(0.14, 0.24, 4.65), railMat);
-      rail.position.set(sx, 0.56, 0);
-      rail.rotation.x = -Math.atan2(0.88, 4.6);
-      g.add(rail);
-    }
-    staticGroup.add(g);
-  }
-
-  const oilMat = new three.MeshStandardMaterial({
-    map: makeGpOilSlickTex(three, anisotropy),
-    transparent: true,
-    roughness: 0.12,
-    metalness: 0.35,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -4,
-    polygonOffsetUnits: -4,
-  });
-  for (const oil of track.oilSlicks) {
-    const patch = new three.Mesh(new three.CircleGeometry(oil.radius, 18), oilMat);
-    patch.rotation.x = -Math.PI / 2;
-    patch.position.set(oil.x, 0.048, oil.z);
-    staticGroup.add(patch);
-  }
-}
-
-/** Instanced biome landmarks around the perimeter (2–3 draw calls per biome, cleanly hidden on Potato). */
-export function buildBiomePerimeterScenery(
-  three: typeof THREE,
-  parent: THREE.Group,
-  track: KartTrackSpec,
-  dummy: THREE.Object3D,
-): THREE.Group {
-  const group = new three.Group();
-  const coords: Array<readonly [number, number, number]> = [];
-  for (let i = 0; i < 64; i += 1) {
-    const a = (i / 64) * Math.PI * 2;
-    const r = i % 2 === 0 ? 1.04 : 1.18;
-    const x = -22 + Math.cos(a) * 194 * r;
-    const z = 4 + Math.sin(a) * 172 * r;
-    const nearTrap = track.gravelTraps.some((g) => Math.hypot(x - g.x, z - g.z) < Math.max(g.w, g.d) * 0.65 + 5);
-    const nearTrack = track.splinePoints.some((p) => Math.hypot(x - p.x, z - p.z) < 16);
-    if (nearTrap || nearTrack) continue;
-    coords.push([x, z, 0.92 + (i % 4) * 0.18]);
-  }
-  const n = Math.max(1, coords.length);
-
-  if (track.biome === "coastal") {
-    // Tropical Palm Trees + turquoise Manila Bay horizon water strip on West coast
-    const trunks = new three.InstancedMesh(new three.CylinderGeometry(0.18, 0.32, 5.4, 7), new three.MeshLambertMaterial({ color: "#8D5B34" }), n);
-    const fronds = new three.InstancedMesh(new three.ConeGeometry(2.8, 1.35, 6), new three.MeshLambertMaterial({ color: "#22A06B" }), n);
-    trunks.frustumCulled = false; fronds.frustumCulled = false;
-    coords.forEach(([x, z, sc], i) => {
-      dummy.position.set(x, 2.7 * sc, z); dummy.rotation.set(0.12, i * 1.3, 0.08); dummy.scale.setScalar(sc); dummy.updateMatrix();
-      trunks.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(x + 0.35 * sc, 5.5 * sc, z + 0.25 * sc); dummy.rotation.set(0, i * 0.9, 0); dummy.updateMatrix();
-      fronds.setMatrixAt(i, dummy.matrix);
-    });
-    trunks.instanceMatrix.needsUpdate = true; fronds.instanceMatrix.needsUpdate = true;
-    const bayWater = new three.Mesh(
-      new three.PlaneGeometry(240, 720),
-      new three.MeshStandardMaterial({ color: "#0EA5E9", roughness: 0.22, metalness: 0.28 }),
-    );
-    bayWater.rotation.x = -Math.PI / 2;
-    bayWater.position.set(-305, 0.05, 0);
-    group.add(trunks, fronds, bayWater);
-  } else if (track.biome === "neon") {
-    // Cyberpunk BGC Skyline Monoliths + Glowing Cyan/Magenta Roof Caps
-    const towers = new three.InstancedMesh(new three.BoxGeometry(8.5, 24, 8.5), new three.MeshLambertMaterial({ color: "#1E293B" }), n);
-    const caps = new three.InstancedMesh(new three.BoxGeometry(8.7, 0.75, 8.7), new three.MeshBasicMaterial({ color: "#FFFFFF" }), n);
-    towers.frustumCulled = false; caps.frustumCulled = false;
-    const cyan = new three.Color("#38BDF8"); const pink = new three.Color("#F472B6");
-    coords.forEach(([x, z, sc], i) => {
-      const h = (0.7 + (i % 5) * 0.38) * sc;
-      dummy.position.set(x, 12 * h, z); dummy.rotation.set(0, (i % 2) * 0.4, 0); dummy.scale.set(sc, h, sc); dummy.updateMatrix();
-      towers.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(x, 24 * h + 0.35, z); dummy.scale.set(sc, 1, sc); dummy.updateMatrix();
-      caps.setMatrixAt(i, dummy.matrix);
-      caps.setColorAt(i, i % 2 === 0 ? cyan : pink);
-    });
-    towers.instanceMatrix.needsUpdate = true; caps.instanceMatrix.needsUpdate = true;
-    if (caps.instanceColor) caps.instanceColor.needsUpdate = true;
-    group.add(towers, caps);
-  } else if (track.biome === "volcano") {
-    // Jagged Obsidian Volcanic Spires + Glowing Magma Base Rings
-    const spires = new three.InstancedMesh(new three.ConeGeometry(3.8, 12.5, 5), new three.MeshLambertMaterial({ color: "#292328" }), n);
-    const glow = new three.InstancedMesh(new three.RingGeometry(3.4, 4.6, 10), new three.MeshBasicMaterial({ color: "#F97316", side: three.DoubleSide }), n);
-    spires.frustumCulled = false; glow.frustumCulled = false;
-    coords.forEach(([x, z, sc], i) => {
-      const h = (0.85 + (i % 4) * 0.32) * sc;
-      dummy.position.set(x, 6.2 * h, z); dummy.rotation.set(0, i * 1.1, 0); dummy.scale.set(sc, h, sc); dummy.updateMatrix();
-      spires.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(x, 0.06, z); dummy.rotation.set(-Math.PI / 2, 0, 0); dummy.scale.setScalar(sc); dummy.updateMatrix();
-      glow.setMatrixAt(i, dummy.matrix);
-    });
-    spires.instanceMatrix.needsUpdate = true; glow.instanceMatrix.needsUpdate = true;
-    group.add(spires, glow);
-  } else if (track.biome === "heritage") {
-    // Spanish-era Intramuros Stone Bastion Towers & Terracotta Roofs
-    const walls = new three.InstancedMesh(new three.BoxGeometry(5.2, 6.6, 5.2), new three.MeshLambertMaterial({ color: "#D6C5A8" }), n);
-    const roofs = new three.InstancedMesh(new three.ConeGeometry(4.2, 2.8, 4), new three.MeshLambertMaterial({ color: "#B94A32" }), n);
-    walls.frustumCulled = false; roofs.frustumCulled = false;
-    coords.forEach(([x, z, sc], i) => {
-      dummy.position.set(x, 3.3 * sc, z); dummy.rotation.set(0, Math.PI / 4 + (i % 2) * 0.25, 0); dummy.scale.setScalar(sc); dummy.updateMatrix();
-      walls.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(x, 7.9 * sc, z); dummy.updateMatrix();
-      roofs.setMatrixAt(i, dummy.matrix);
-    });
-    walls.instanceMatrix.needsUpdate = true; roofs.instanceMatrix.needsUpdate = true;
-    group.add(walls, roofs);
+/** Single vertex-colored 1-draw geometry for biome-themed Oscillating Track Sweepers. */
+function createBiomeSweeperGeometry(three: typeof THREE, biome: KartTrackBiome): THREE.BufferGeometry {
+  let geo: THREE.BufferGeometry;
+  if (biome === "touge") {
+    geo = new three.CylinderGeometry(0.68, 0.72, 2.1, 10);
+    geo.rotateX(Math.PI / 2);
+  } else if (biome === "volcano") {
+    geo = new three.IcosahedronGeometry(1.02, 0);
+  } else if (biome === "neon") {
+    geo = new three.LatheGeometry([
+      new three.Vector2(0.02, 0.25), new three.Vector2(0.95, 0.5),
+      new three.Vector2(1.08, 0.76), new three.Vector2(0.7, 1.08), new three.Vector2(0.02, 1.18),
+    ], 12);
   } else {
-    // Meadow & Cordillera Pine Touge (taller dark Benguet pines on touge)
-    const isTouge = track.biome === "touge";
-    const trunks = new three.InstancedMesh(new three.CylinderGeometry(0.24, 0.38, isTouge ? 4.6 : 3.6, 7), new three.MeshLambertMaterial({ color: isTouge ? "#5C3A21" : "#7C4A2D" }), n);
-    const crowns = new three.InstancedMesh(new three.ConeGeometry(isTouge ? 2.4 : 2.6, isTouge ? 7.4 : 5.4, 7), new three.MeshLambertMaterial({ color: isTouge ? "#1B5E3A" : "#2D7A3E" }), n);
-    trunks.frustumCulled = false; crowns.frustumCulled = false;
-    coords.forEach(([x, z, sc], i) => {
-      dummy.position.set(x, (isTouge ? 2.3 : 1.8) * sc, z); dummy.rotation.set(0, i * 0.7, 0); dummy.scale.setScalar(sc); dummy.updateMatrix();
-      trunks.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(x, (isTouge ? 6.2 : 4.9) * sc, z); dummy.updateMatrix();
-      crowns.setMatrixAt(i, dummy.matrix);
-    });
-    trunks.instanceMatrix.needsUpdate = true; crowns.instanceMatrix.needsUpdate = true;
-    group.add(trunks, crowns);
+    geo = new three.LatheGeometry([
+      new three.Vector2(0.02, 0.0), new three.Vector2(0.76, 0.04),
+      new three.Vector2(0.84, 0.45), new three.Vector2(0.84, 0.95),
+      new three.Vector2(0.76, 1.32), new three.Vector2(0.02, 1.36),
+    ], 12);
   }
-
-  parent.add(group);
-  return group;
+  const pos = geo.attributes.position!;
+  const col = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i += 1) {
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    let r = 0.92; let g = 0.22; let b = 0.2;
+    if (biome === "touge") {
+      const endCap = Math.abs(z) > 0.96;
+      r = endCap ? 0.78 : 0.38; g = endCap ? 0.62 : 0.24; b = endCap ? 0.4 : 0.14;
+    } else if (biome === "volcano") {
+      const hot = (i % 3 === 0) || y < 0.05;
+      r = hot ? 0.99 : 0.19; g = hot ? 0.42 : 0.16; b = hot ? 0.06 : 0.18;
+    } else if (biome === "neon") {
+      const band = y > 0.62 && y < 0.88;
+      r = band ? 0.08 : 0.16; g = band ? 0.88 : 0.18; b = band ? 0.98 : 0.34;
+    } else if (biome === "coastal") {
+      const stripe = y > 0.48 && y < 0.88;
+      r = stripe ? 0.98 : 0.97; g = stripe ? 0.98 : 0.45; b = stripe ? 0.96 : 0.09;
+    } else if (biome === "heritage") {
+      const stripe = y > 0.45 && y < 0.88;
+      r = stripe ? 0.96 : 0.82; g = stripe ? 0.8 : 0.12; b = stripe ? 0.18 : 0.24;
+    } else {
+      const stripe = y > 0.46 && y < 0.88;
+      r = stripe ? 0.98 : 0.9; g = stripe ? 0.98 : 0.16; b = stripe ? 0.98 : 0.16;
+    }
+    col[i * 3] = r; col[i * 3 + 1] = g; col[i * 3 + 2] = b;
+  }
+  geo.setAttribute("color", new three.BufferAttribute(col, 3));
+  return geo;
 }
 
-/** Instanced dynamic props: Chicane Cones, Mario-Kart Prism `?` Item Boxes + Shatter FX, Dizzy Head Halos, Bananas, Shells & Shields. */
+/** Single vertex-colored 1-draw geometry for weighted Chicane Cones with crisp white reflective band. */
+function createReflectiveConeGeometry(three: typeof THREE): THREE.BufferGeometry {
+  const geo = new three.LatheGeometry([
+    new three.Vector2(0.02, 0.0), new three.Vector2(0.4, 0.0), new three.Vector2(0.4, 0.08),
+    new three.Vector2(0.32, 0.1), new three.Vector2(0.24, 0.4), new three.Vector2(0.16, 0.64),
+    new three.Vector2(0.06, 0.92), new three.Vector2(0.01, 0.94),
+  ], 10);
+  const pos = geo.attributes.position!;
+  const col = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i += 1) {
+    const y = pos.getY(i);
+    if (y <= 0.09) { col[i * 3] = 0.15; col[i * 3 + 1] = 0.16; col[i * 3 + 2] = 0.2; }
+    else if (y >= 0.42 && y <= 0.66) { col[i * 3] = 0.98; col[i * 3 + 1] = 0.99; col[i * 3 + 2] = 1.0; }
+    else { col[i * 3] = 0.98; col[i * 3 + 1] = 0.45; col[i * 3 + 2] = 0.09; }
+  }
+  geo.setAttribute("color", new three.BufferAttribute(col, 3));
+  return geo;
+}
+
+/**
+ * Instanced track props & live hazards:
+ * - Frustum-culled Oil Slicks (1 draw!), 1-draw Chicane Cones, Sweeper Guide Strips & Aerial Boost Rings
+ * - Live Oscillating Track Sweepers (1 draw) & Periodic Pulsing Biome Hazards (1–2 draws)
+ * - Mario-Kart `?` Item Boxes + Shatter FX, Dizzy Head Halos, Bananas, Shells & Shields
+ */
 export function createGpTrackPropsController(
   three: typeof THREE,
   root: THREE.Group,
@@ -197,20 +123,129 @@ export function createGpTrackPropsController(
   initialQuality: WorldGraphicsQuality = "balanced",
 ): GpTrackPropsController {
   const dummy = new three.Object3D();
+  const colorScratch = new three.Color();
+  let quality = initialQuality;
 
-  const coneCount = Math.max(1, track.chicaneCones.length);
-  const coneInst = new three.InstancedMesh(new three.ConeGeometry(0.32, 0.88, 10), new three.MeshLambertMaterial({ color: "#F97316" }), coneCount);
-  const coneBandInst = new three.InstancedMesh(new three.CylinderGeometry(0.14, 0.22, 0.2, 10), new three.MeshLambertMaterial({ color: "#F8FAFC" }), coneCount);
-  coneInst.frustumCulled = false; coneBandInst.frustumCulled = false;
-  track.chicaneCones.forEach((c, i) => {
-    dummy.position.set(c.x, 0.46, c.z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
-    coneInst.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(c.x, 0.56, c.z); dummy.updateMatrix();
-    coneBandInst.setMatrixAt(i, dummy.matrix);
+  // 1. Instanced Glossy Oil Slicks (1 frustum-culled draw instead of 6–8 transparent meshes!)
+  const oilCount = Math.max(1, track.oilSlicks.length);
+  const oilInst = new three.InstancedMesh(
+    new three.CircleGeometry(1, 18),
+    new three.MeshStandardMaterial({
+      map: makeGpOilSlickTex(three, anisotropy),
+      transparent: true, roughness: 0.14, metalness: 0.32, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    }),
+    oilCount,
+  );
+  track.oilSlicks.forEach((oil, i) => {
+    dummy.position.set(oil.x, 0.048, oil.z);
+    dummy.rotation.set(-Math.PI / 2, 0, i * 0.8);
+    dummy.scale.setScalar(oil.radius);
+    dummy.updateMatrix();
+    oilInst.setMatrixAt(i, dummy.matrix);
   });
-  coneInst.instanceMatrix.needsUpdate = true; coneBandInst.instanceMatrix.needsUpdate = true;
-  root.add(coneInst, coneBandInst);
+  oilInst.instanceMatrix.needsUpdate = true;
+  enableInstancedFrustumCulling(oilInst);
+  root.add(oilInst);
 
+  // 2. Single-draw Vertex-Colored Slalom Chicane Cones (frustum-culled!)
+  const coneCount = Math.max(1, track.chicaneCones.length);
+  const coneInst = new three.InstancedMesh(
+    createReflectiveConeGeometry(three),
+    new three.MeshLambertMaterial({ vertexColors: true }),
+    coneCount,
+  );
+  track.chicaneCones.forEach((c, i) => {
+    dummy.position.set(c.x, 0.032, c.z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
+    coneInst.setMatrixAt(i, dummy.matrix);
+  });
+  coneInst.instanceMatrix.needsUpdate = true;
+  enableInstancedFrustumCulling(coneInst);
+  root.add(coneInst);
+
+  // 3. Elevated Dual-Tone Aerial Boost Rings past every Jump Ramp (1 vertex-colored frustum-culled draw!)
+  const ringCount = Math.max(1, track.airRings.length);
+  const ringGeo = new three.TorusGeometry(2.12, 0.19, 10, 24);
+  const rPos = ringGeo.attributes.position!;
+  const rCol = new Float32Array(rPos.count * 3);
+  for (let i = 0; i < rPos.count; i += 1) {
+    const rad = Math.hypot(rPos.getX(i), rPos.getY(i));
+    const inner = rad < 2.02;
+    rCol[i * 3] = inner ? 0.22 : 0.99;
+    rCol[i * 3 + 1] = inner ? 0.78 : 0.82;
+    rCol[i * 3 + 2] = inner ? 0.98 : 0.08;
+  }
+  ringGeo.setAttribute("color", new three.BufferAttribute(rCol, 3));
+  const airRingInst = new three.InstancedMesh(
+    ringGeo,
+    new three.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+    ringCount,
+  );
+  track.airRings.forEach((ring, i) => {
+    dummy.position.set(ring.x, ring.y, ring.z);
+    dummy.rotation.set(0, ring.yaw, 0);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    airRingInst.setMatrixAt(i, dummy.matrix);
+  });
+  airRingInst.instanceMatrix.needsUpdate = true;
+  enableInstancedFrustumCulling(airRingInst);
+  root.add(airRingInst);
+
+  // 4. Oscillating Track Sweepers (static guide strip + 1-draw live biome sweeper mesh)
+  const swCount = Math.max(1, track.sweepers.length);
+  const swRailInst = new three.InstancedMesh(
+    new three.PlaneGeometry(1, 0.34),
+    new three.MeshLambertMaterial({ color: "#FACC15", polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+    swCount,
+  );
+  track.sweepers.forEach((sw, i) => {
+    dummy.rotation.order = "YXZ";
+    dummy.position.set(sw.cx, 0.044, sw.cz);
+    dummy.rotation.set(-Math.PI / 2, sw.yaw, 0);
+    dummy.scale.set(sw.amplitude * 2 + 1.4, 1, 1);
+    dummy.updateMatrix();
+    swRailInst.setMatrixAt(i, dummy.matrix);
+  });
+  swRailInst.instanceMatrix.needsUpdate = true;
+  enableInstancedFrustumCulling(swRailInst);
+  const sweeperInst = new three.InstancedMesh(
+    createBiomeSweeperGeometry(three, track.biome),
+    new three.MeshLambertMaterial({ vertexColors: true }),
+    swCount,
+  );
+  sweeperInst.frustumCulled = false;
+  root.add(swRailInst, sweeperInst);
+
+  // 5. Periodic Pulsing Biome Hazards (1 base disc + 1 telegraph/active rising ring)
+  const pulseCount = Math.max(1, track.pulseHazards.length);
+  const pulseBaseInst = new three.InstancedMesh(
+    new three.CircleGeometry(1, 20),
+    new three.MeshBasicMaterial({ color: "#FFFFFF", transparent: true, opacity: 0.72, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+    pulseCount,
+  );
+  pulseBaseInst.frustumCulled = false;
+  const pulseRingInst = new three.InstancedMesh(
+    new three.RingGeometry(0.68, 1.0, 20),
+    new three.MeshBasicMaterial({ color: "#FFFFFF", transparent: true, opacity: 0.88, side: three.DoubleSide, depthWrite: false, toneMapped: false }),
+    pulseCount,
+  );
+  pulseRingInst.frustumCulled = false;
+  pulseRingInst.visible = false;
+  track.pulseHazards.forEach((ph, i) => {
+    dummy.rotation.order = "XYZ";
+    dummy.position.set(ph.x, 0.052, ph.z);
+    dummy.rotation.set(-Math.PI / 2, 0, 0);
+    dummy.scale.setScalar(ph.radius);
+    dummy.updateMatrix();
+    pulseBaseInst.setMatrixAt(i, dummy.matrix);
+    pulseBaseInst.setColorAt(i, colorScratch.setHex(0x334155));
+  });
+  pulseBaseInst.instanceMatrix.needsUpdate = true;
+  if (pulseBaseInst.instanceColor) pulseBaseInst.instanceColor.needsUpdate = true;
+  root.add(pulseBaseInst, pulseRingInst);
+
+  // 6. Mario-Kart `?` Item Boxes, Dizzy Head Halos, Bananas, Shells & Shields
   const sharedQuestionGeo = createExtrudedQuestionMarkGeometry(three);
   const itemBoxFx = createGpItemBoxVisuals(three, root, track.itemBoxSlots, anisotropy, initialQuality, sharedQuestionGeo);
   const dizzyFx = createGpDizzyHeadFx(three, root, initialQuality, sharedQuestionGeo);
@@ -254,9 +289,12 @@ export function createGpTrackPropsController(
   root.add(shieldInst);
 
   let prevMs = 0;
+  const activePulseHex = PULSE_ACTIVE_HEX[track.biome];
 
   return {
     setQuality(nextQuality) {
+      quality = nextQuality;
+      if (isPotatoQuality(quality)) pulseRingInst.visible = false;
       itemBoxFx.setQuality(nextQuality);
       dizzyFx.setQuality(nextQuality);
     },
@@ -265,10 +303,71 @@ export function createGpTrackPropsController(
       const dt = prevMs > 0 ? Math.min(0.06, Math.max(0.004, (nowMs - prevMs) * 0.001)) : 0.016;
       prevMs = nowMs;
       const tSec = nowMs * 0.001;
+      const raceSec = frame.totalRaceSec;
       const t = tSec * 2.6;
 
       itemBoxFx.sync(frame, tSec, dt);
       dizzyFx.sync(frame, tSec, dt);
+
+      // Sync Oscillating Track Sweepers 1:1 with physics (`raceSec`)
+      dummy.rotation.order = "YXZ";
+      for (let i = 0; i < track.sweepers.length; i += 1) {
+        const sw = track.sweepers[i]!;
+        evalSweeperWorldPosInto(sw, raceSec, _swPos);
+        const yBase = track.biome === "volcano" ? 0.98 : track.biome === "touge" ? 0.72 : track.biome === "neon" ? 0.35 + Math.sin(tSec * 5 + i) * 0.14 : 0.04;
+        dummy.position.set(_swPos.x, yBase, _swPos.z);
+        if (track.biome === "touge") dummy.rotation.set(0, sw.yaw, -_swPos.lateral * 1.4);
+        else if (track.biome === "volcano") dummy.rotation.set(_swPos.lateral * 1.1, sw.yaw, -_swPos.lateral * 1.2);
+        else dummy.rotation.set(0, sw.yaw + raceSec * 2.4, 0);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        sweeperInst.setMatrixAt(i, dummy.matrix);
+      }
+      sweeperInst.instanceMatrix.needsUpdate = true;
+
+      // Sync Pulsing Biome Hazards 1:1 with physics (`raceSec`)
+      let anyPulseRing = false;
+      const allowPulseRing = !isPotatoQuality(quality);
+      dummy.rotation.order = "XYZ";
+      for (let i = 0; i < track.pulseHazards.length; i += 1) {
+        const ph = track.pulseHazards[i]!;
+        evalPulseHazardInto(ph, raceSec, _pulseOut);
+        if (_pulseOut.phase === "active") {
+          pulseBaseInst.setColorAt(i, colorScratch.setHex(activePulseHex));
+          if (allowPulseRing) {
+            anyPulseRing = true;
+            dummy.position.set(ph.x, 0.2 + _pulseOut.intensity * 0.55, ph.z);
+            dummy.rotation.set(-Math.PI / 2, 0, tSec * 3 + i);
+            dummy.scale.setScalar(ph.radius * (0.85 + _pulseOut.intensity * 0.25));
+            dummy.updateMatrix();
+            pulseRingInst.setMatrixAt(i, dummy.matrix);
+            pulseRingInst.setColorAt(i, colorScratch.setHex(activePulseHex));
+          }
+        } else if (_pulseOut.phase === "warn") {
+          pulseBaseInst.setColorAt(i, colorScratch.setHex(0xfacc15));
+          if (allowPulseRing) {
+            anyPulseRing = true;
+            dummy.position.set(ph.x, 0.1, ph.z);
+            dummy.rotation.set(-Math.PI / 2, 0, -tSec * 2 + i);
+            dummy.scale.setScalar(ph.radius * (0.72 + _pulseOut.intensity * 0.28));
+            dummy.updateMatrix();
+            pulseRingInst.setMatrixAt(i, dummy.matrix);
+            pulseRingInst.setColorAt(i, colorScratch.setHex(0xfde047));
+          }
+        } else {
+          pulseBaseInst.setColorAt(i, colorScratch.setHex(0x334155));
+          if (allowPulseRing) {
+            dummy.position.set(0, -10, 0); dummy.scale.setScalar(0.001); dummy.updateMatrix();
+            pulseRingInst.setMatrixAt(i, dummy.matrix);
+          }
+        }
+      }
+      if (pulseBaseInst.instanceColor) pulseBaseInst.instanceColor.needsUpdate = true;
+      pulseRingInst.visible = anyPulseRing;
+      if (anyPulseRing) {
+        pulseRingInst.instanceMatrix.needsUpdate = true;
+        if (pulseRingInst.instanceColor) pulseRingInst.instanceColor.needsUpdate = true;
+      }
 
       const bans = frame.items.bananas;
       bananaInst.visible = bans.length > 0;

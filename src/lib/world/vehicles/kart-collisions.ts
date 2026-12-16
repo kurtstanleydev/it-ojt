@@ -5,7 +5,7 @@
 import type { GpProjectionOut } from "@/lib/world/vehicles/kart-gp-layout";
 import type { KartTrackSpec } from "@/lib/world/vehicles/kart-gp-tracks";
 import type { KartCollisionKind } from "@/lib/world/vehicles/kart-items";
-import type { AiRivalInternal } from "@/lib/world/vehicles/kart-rivals-hazards";
+import type { AiRivalInternal, KartTrackObstaclesOut } from "@/lib/world/vehicles/kart-rivals-hazards";
 
 export interface KartCollisionActorState {
   status: "countdown" | "racing" | "finished";
@@ -250,7 +250,7 @@ export function resolvePlayerRivalBump(
   // Push rival slightly in the opposite lateral direction so karts separate cleanly
   const lateralDot = -Math.cos(rv.yaw) * (-nx) + Math.sin(rv.yaw) * (-nz);
   const spinDir: -1 | 1 = lateralDot >= 0 ? 1 : -1;
-  rv.laneOffset = Math.max(-3.8, Math.min(3.8, rv.laneOffset + lateralDot * overlap * 0.65));
+  rv.laneOffset = Math.max(-4.8, Math.min(4.8, rv.laneOffset + lateralDot * overlap * 0.65));
 
   const movingFast = Math.max(Math.abs(state.speedKph), Math.abs(rv.speedKph)) >= 22;
   const canTrigger =
@@ -292,6 +292,76 @@ export function resolvePlayerRivalBump(
   triggerPlayerCrashSpin(state, 0.65, 1.8, spinDir, "kart", "KART BUMP!");
   triggerRivalSpinOut(rv, 0.82, 1.95, -spinDir as -1 | 1);
   return true;
+}
+
+export interface KartTrackObstacleActor extends KartCollisionActorState {
+  airVy: number;
+  boostPeakKph: number;
+  driftCharge: number;
+  smoothedSteer: number;
+  oilCooldown: number;
+  rampCooldown: number;
+  sweeperCooldown: number;
+  airRingCooldown: number;
+  pulseCooldown: number;
+}
+
+/** Applies resolved ramp, aerial ring, sweeper, pulse hazard, oil slick & cone hits to the player kart. */
+export function applyPlayerTrackObstacleHits(
+  state: KartTrackObstacleActor,
+  track: KartTrackSpec,
+  obs: KartTrackObstaclesOut,
+  isSpinLocked: boolean,
+): void {
+  if (obs.hitAirRing && state.airRingCooldown <= 0) {
+    state.airRingCooldown = 1.6;
+    state.boostTimer = Math.max(state.boostTimer, 2.05);
+    state.boostPeakKph = Math.max(state.boostPeakKph, 138);
+    state.speedKph = Math.max(state.speedKph, 132);
+    state.driftCharge = 1;
+    state.eventBanner = "AERIAL RING BOOST!";
+    state.eventBannerTimer = 1.2;
+  }
+  if (obs.hitRamp && state.rampCooldown <= 0) {
+    state.airVy = 7.4;
+    state.rampCooldown = 1.8;
+    state.eventBanner = "BIG AIR!";
+    state.eventBannerTimer = 0.85;
+  }
+  if (obs.sweeperShieldSmash && state.sweeperCooldown <= 0) {
+    state.sweeperCooldown = 0.65;
+    state.speedKph = Math.max(state.speedKph, 108);
+    state.eventBanner = "SHIELD SMASH!";
+    state.eventBannerTimer = 0.95;
+  } else if (obs.hitSweeper) {
+    state.x += obs.sweeperPushX ?? 0;
+    state.z += obs.sweeperPushZ ?? 0;
+    if (state.sweeperCooldown <= 0 && !isSpinLocked) {
+      state.sweeperCooldown = 2.25;
+      state.speedKph *= 0.44;
+      const dir: -1 | 1 = (obs.sweeperVelDir ?? 1) >= 0 ? 1 : -1;
+      triggerPlayerSpinOut(state, 0.76, 1.85, dir, "hazard", "SWEEPER HIT!");
+    }
+  }
+  if (obs.pulseShieldBlocked && state.pulseCooldown <= 0) {
+    state.pulseCooldown = 1.2;
+    state.eventBanner = "SHIELD GUARD!";
+    state.eventBannerTimer = 0.85;
+  } else if (obs.hitPulse && state.pulseCooldown <= 0 && !isSpinLocked) {
+    state.pulseCooldown = 2.25;
+    state.speedKph *= 0.48;
+    triggerPlayerSpinOut(state, 0.72, 1.75, state.smoothedSteer >= 0 ? 1 : -1, "hazard", track.pulseHazardBanner);
+  }
+  if (obs.hitOil && state.oilCooldown <= 0) {
+    state.oilCooldown = 2.4;
+    state.speedKph *= 0.52;
+    triggerPlayerSpinOut(state, 0.78, 1.85, state.smoothedSteer >= 0 ? 1 : -1, "hazard", "OIL SLIP!");
+  }
+  if (obs.hitCone) {
+    state.x += obs.conePushX;
+    state.z += obs.conePushZ;
+    state.speedKph *= 0.88;
+  }
 }
 
 export interface KartHazardTarget {

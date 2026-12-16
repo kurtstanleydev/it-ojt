@@ -5,8 +5,10 @@ import {
 } from "@/lib/world/engine/world-shaders";
 import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import { STUDIO_OX, STUDIO_OY } from "@/lib/world/layout";
+import { turnedProfile } from "@/lib/world/model-geometry";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import { createBarkTexture, createSoftRadialTexture } from "@/lib/world/three-textures";
+import { enableInstancedFrustumCulling } from "@/lib/world/three-utils";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 
 export interface InstancedFoliageHandles {
@@ -65,18 +67,32 @@ export function buildInstancedFoliage(
 
   const barkTex = sharedBarkTex ?? createBarkTexture(three, anisotropy);
   const barkMat = new three.MeshLambertMaterial({ map: barkTex });
-  const trunkInst = new three.InstancedMesh(
-    new three.CylinderGeometry(0.24, 0.44, 1.98, 11),
-    barkMat,
-    treeCoords.length,
+  // Sculpted flared-root ACNH tree trunk (Lathe profile with natural root buttress & upper collar — same 1 draw!)
+  const trunkGeo = turnedProfile(
+    three,
+    [
+      [0.54, 0],
+      [0.44, 0.24],
+      [0.33, 0.72],
+      [0.26, 1.36],
+      [0.24, 1.78],
+      [0.3, 2.0],
+    ],
+    12,
   );
+  const trunkInst = new three.InstancedMesh(trunkGeo, barkMat, treeCoords.length);
   trunkInst.castShadow = true;
 
-  const branchInst = new three.InstancedMesh(
-    new three.CylinderGeometry(0.09, 0.14, 0.9, 7),
-    barkMat,
-    treeCoords.length * 2,
+  const branchGeo = turnedProfile(
+    three,
+    [
+      [0.16, 0],
+      [0.12, 0.45],
+      [0.075, 0.94],
+    ],
+    7,
   );
+  const branchInst = new three.InstancedMesh(branchGeo, barkMat, treeCoords.length * 2);
 
   const treeAoTex = createSoftRadialTexture(
     three,
@@ -95,11 +111,12 @@ export function buildInstancedFoliage(
   );
 
   const puffOffsets: ReadonlyArray<[number, number, number, number, boolean]> = [
-    [0, 2.95, 0, 1.2, true],
-    [-0.84, 2.25, 0.38, 0.92, false],
-    [0.84, 2.25, 0.34, 0.92, false],
-    [0, 2.3, -0.76, 0.95, false],
-    [0, 2.22, 0.72, 0.84, false],
+    [0, 3.04, 0, 1.24, true],
+    [-0.86, 2.28, 0.38, 0.94, false],
+    [0.86, 2.28, 0.34, 0.94, false],
+    [0, 2.34, -0.78, 0.96, false],
+    [0, 2.24, 0.74, 0.88, false],
+    [-0.42, 2.74, -0.44, 0.84, true],
   ];
   const canopy = new three.IcosahedronGeometry(1, 1);
   const vertices = canopy.getAttribute("position");
@@ -164,15 +181,15 @@ export function buildInstancedFoliage(
   let fruitIdx = 0;
   let branchIdx = 0;
   treeCoords.forEach((t, idx) => {
-    dummy.position.set(t.x, 0.98 * t.scale, t.z);
-    dummy.rotation.set(0, 0, 0);
+    dummy.position.set(t.x, 0, t.z);
+    dummy.rotation.set(0, idx * 1.15, 0);
     dummy.scale.setScalar(t.scale);
     dummy.updateMatrix();
     trunkInst.setMatrixAt(idx, dummy.matrix);
 
     for (const bDir of [-1, 1]) {
-      dummy.position.set(t.x + bDir * 0.34 * t.scale, 1.62 * t.scale, t.z);
-      dummy.rotation.set(0, 0, -bDir * 0.62);
+      dummy.position.set(t.x + bDir * 0.16 * t.scale, 1.28 * t.scale, t.z);
+      dummy.rotation.set(0, 0, -bDir * 0.68);
       dummy.scale.setScalar(t.scale);
       dummy.updateMatrix();
       branchInst.setMatrixAt(branchIdx, dummy.matrix);
@@ -223,7 +240,7 @@ export function buildInstancedFoliage(
   fruitInst.instanceMatrix.needsUpdate = true;
   if (fruitInst.instanceColor) fruitInst.instanceColor.needsUpdate = true;
   for (const inst of [trunkInst, branchInst, treeAoInst, canopyInst, fruitInst]) {
-    inst.frustumCulled = false;
+    enableInstancedFrustumCulling(inst);
   }
   parent.add(trunkInst, branchInst, treeAoInst, canopyInst, fruitInst);
 
