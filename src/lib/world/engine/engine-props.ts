@@ -1,4 +1,5 @@
 import type { EngineContext } from "@/lib/world/engine/engine-types";
+import { softBox } from "@/lib/world/model-geometry";
 import {
   buildMotorcycleMesh,
   createShowcaseMotorcycleSpec,
@@ -73,6 +74,68 @@ export function clearTableFoodProps(ctx: EngineContext) {
     ctx.tableFoodGroup = null;
     ctx.tableFoodKey = "";
   }
+}
+
+export function clearRacquetHandProp(ctx: EngineContext) {
+  const rig = ctx.avatarRigs.get(ctx.currentUser.id);
+  if (ctx.racquetHandProp) {
+    if (rig) rig.leftHandMount.remove(ctx.racquetHandProp);
+    disposeObject3DTree(ctx.three, ctx.racquetHandProp);
+    ctx.racquetHandProp = null;
+    ctx.racquetHandSport = null;
+  }
+}
+
+/** Mounts a sculpted 3D Badminton Racket or Pickleball Paddle into the player's anatomical right hand (`leftHandMount`, screen-right facing net). */
+export function syncRacquetHandProp(
+  ctx: EngineContext,
+  sport: "badminton" | "pickleball" | null,
+) {
+  if (sport === ctx.racquetHandSport) return;
+  clearRacquetHandProp(ctx);
+  if (!sport) return;
+  const { three } = ctx;
+  const rig = getOrCreateRig(ctx, ctx.currentUser.id, ctx.state.selfStyle);
+  const g = new three.Group();
+  // Oriented forward along hand grip so overhead smashes & forehand sweeps align naturally!
+  g.rotation.set(Math.PI * 0.46, 0, 0);
+  g.position.set(0, -0.02, 0.04);
+
+  const gripMat = new three.MeshLambertMaterial({ color: "#1E293B" });
+  const accentMat = new three.MeshLambertMaterial({
+    color: sport === "badminton" ? "#38BDF8" : "#F472B6",
+  });
+
+  if (sport === "badminton") {
+    const shaftMat = new three.MeshLambertMaterial({ color: "#64748B" });
+    const grip = new three.Mesh(new three.CylinderGeometry(0.018, 0.021, 0.17, 7), gripMat);
+    grip.position.y = 0.085;
+    const shaft = new three.Mesh(new three.CylinderGeometry(0.01, 0.012, 0.34, 6), shaftMat);
+    shaft.position.y = 0.32;
+    const rim = new three.Mesh(new three.TorusGeometry(0.155, 0.018, 7, 16), accentMat);
+    rim.scale.set(0.84, 1.18, 1);
+    rim.position.y = 0.64;
+    const strings = new three.Mesh(
+      new three.CircleGeometry(0.145, 14),
+      new three.MeshBasicMaterial({ color: "#F8FAFC", transparent: true, opacity: 0.48, side: three.DoubleSide }),
+    );
+    strings.scale.set(0.84, 1.18, 1);
+    strings.position.y = 0.64;
+    g.add(grip, shaft, rim, strings);
+  } else {
+    const whiteMat = new three.MeshLambertMaterial({ color: "#F8FAFC" });
+    const grip = new three.Mesh(new three.CylinderGeometry(0.021, 0.024, 0.18, 7), gripMat);
+    grip.position.y = 0.09;
+    const face = new three.Mesh(softBox(three, 0.25, 0.35, 0.026, 0.04), accentMat);
+    face.position.y = 0.34;
+    const band = new three.Mesh(new three.BoxGeometry(0.256, 0.045, 0.03), whiteMat);
+    band.position.y = 0.34;
+    g.add(grip, face, band);
+  }
+
+  ctx.racquetHandProp = g;
+  ctx.racquetHandSport = sport;
+  rig.leftHandMount.add(g);
 }
 
 export function syncStoreCarryProp(

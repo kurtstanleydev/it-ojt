@@ -1,5 +1,15 @@
 import type * as THREE from "three";
+import type { SavedWorldDeskStyle } from "@/lib/preferences/constants";
 import { getMemberAccentColor, OFFICE_FLOOR_Y } from "@/lib/world/layout";
+import {
+  darkenHexColor,
+  resolveWorldDeskStyle,
+  type WorldDeskStyle,
+} from "@/lib/world/studio/desk-catalog";
+import {
+  buildDeskCompanionProp,
+  buildDeskLampProp,
+} from "@/lib/world/studio/desk-custom-props";
 import {
   getDeskScreenMaterial,
   getDeskStatusMaterial,
@@ -7,8 +17,13 @@ import {
 } from "@/lib/world/studio/desk-kit";
 import { to3dX, to3dZ } from "@/lib/world/studio/room-types";
 import { createDeskNameplateTexture } from "@/lib/world/three-textures";
-import { makeFaceBox } from "@/lib/world/three-utils";
-import type { WorldDeskSlot, WorldMemberSnapshot } from "@/lib/world/types";
+import { disposeObject3DTree } from "@/lib/world/three-utils";
+import type { WorldDeskSlot, WorldMemberSnapshot, WorldShiftStatus } from "@/lib/world/types";
+
+export interface DeskCustomController {
+  applyStyle: (rawStyle: SavedWorldDeskStyle | null | undefined, shiftStatus: WorldShiftStatus) => void;
+  applyStatus: (shiftStatus: WorldShiftStatus) => void;
+}
 
 export interface DeskWorkstationBuildResult {
   deskScreens: THREE.Mesh[];
@@ -16,12 +31,18 @@ export interface DeskWorkstationBuildResult {
   highlightRing: THREE.Mesh | null;
   hitProxy: THREE.Mesh | null;
   trophyStar: THREE.Object3D | null;
+  liveObjects: THREE.Object3D[];
+  customController: DeskCustomController | null;
 }
 
 function buildErgonomicChair(
   three: typeof THREE,
   kit: DeskSharedKit,
   tier: number,
+  chairMat: THREE.Material,
+  chairTrimMat: THREE.Material,
+  liveObjects: THREE.Object3D[],
+  isCustomizable: boolean,
 ): THREE.Group {
   const chair = new three.Group();
   chair.position.set(0, 0, 0.94);
@@ -41,18 +62,12 @@ function buildErgonomicChair(
   const baseStem = new three.Mesh(kit.stemGeo, kit.steelMat);
   baseStem.position.y = 0.24;
   chair.add(baseStem);
-  const seat = new three.Mesh(kit.seatGeo, kit.chairMat);
-  seat.position.y = 0.45;
-  seat.castShadow = true;
-  chair.add(seat);
-  const back = new three.Mesh(kit.backGeo, kit.chairMat);
-  back.position.set(0, 0.77, 0.28);
-  back.rotation.x = 0.08;
-  back.castShadow = true;
-  chair.add(back);
-  const lumbar = new three.Mesh(kit.lumbarGeo, kit.chairTrimMat);
-  lumbar.position.set(0, 0.68, 0.24);
-  chair.add(lumbar);
+  const cushion = new three.Mesh(kit.chairCushionGeo, chairMat);
+  cushion.castShadow = true;
+  chair.add(cushion);
+  const trim = new three.Mesh(tier >= 3 ? kit.chairTrimTallGeo : kit.chairTrimGeo, chairTrimMat);
+  chair.add(trim);
+  if (isCustomizable) liveObjects.push(cushion, trim);
   for (const ax of [-0.34, 0.34]) {
     const post = new three.Mesh(kit.chairArmPostGeo, kit.steelMat);
     post.position.set(ax, 0.54, 0.06);
@@ -60,11 +75,6 @@ function buildErgonomicChair(
     const arm = new three.Mesh(kit.chairArmPadGeo, kit.bezelMat);
     arm.position.set(ax, 0.64, 0.04);
     chair.add(arm);
-  }
-  if (tier >= 3) {
-    const headrest = new three.Mesh(kit.headrestGeo, kit.chairTrimMat);
-    headrest.position.set(0, 1.15, 0.3);
-    chair.add(headrest);
   }
   return chair;
 }
@@ -79,6 +89,9 @@ function buildDeskTierGear(
   cz: number,
   tier: number,
   screenMat: THREE.Material,
+  rgbMat: THREE.MeshBasicMaterial,
+  isCustomizable: boolean,
+  liveObjects: THREE.Object3D[],
 ): { deskScreens: THREE.Mesh[]; trophyStar: THREE.Object3D | null } {
   const deskScreens: THREE.Mesh[] = [];
   let trophyStar: THREE.Object3D | null = null;
@@ -97,6 +110,12 @@ function buildDeskTierGear(
     lapScreen.rotation.x = -0.16;
     group.add(lapScreen);
     deskScreens.push(lapScreen);
+    if (isCustomizable) {
+      const underGlow = new three.Mesh(kit.underGlowGeo, rgbMat);
+      underGlow.position.set(cx, OFFICE_FLOOR_Y + 0.68, cz - 0.56);
+      highDetailGroup.add(underGlow);
+      liveObjects.push(underGlow);
+    }
     return { deskScreens, trophyStar };
   }
 
@@ -122,18 +141,16 @@ function buildDeskTierGear(
     const keys = new three.Mesh(kit.kbKeysGeo, kit.keycapMat);
     keys.position.set(-0.04, 0.85, 0.17);
     group.add(keys);
-    const mug = new three.Mesh(kit.mugGeo, kit.mugMat);
-    mug.position.set(0.95, 0.895, 0.08);
-    group.add(mug);
-    const mugH = new three.Mesh(kit.mugHandleGeo, kit.mugMat);
-    mugH.rotation.z = -Math.PI / 2;
-    mugH.position.set(1.03, 0.895, 0.08);
-    group.add(mugH);
+    if (isCustomizable) {
+      const underGlow = new three.Mesh(kit.underGlowGeo, rgbMat);
+      underGlow.position.set(cx, OFFICE_FLOOR_Y + 0.68, cz - 0.56);
+      highDetailGroup.add(underGlow);
+      liveObjects.push(underGlow);
+    }
     return { deskScreens, trophyStar };
   }
 
   if (tier >= 3) {
-    // Tier 3-4: Curved 3-Segment Ultrawide + Vertical Portrait Coding Monitor!
     const uwCenter = new three.Group();
     uwCenter.position.set(-0.22, 1.26, -0.28);
     const uwMid = new three.Mesh(kit.uwCenterGeo, kit.bezelMat);
@@ -169,10 +186,6 @@ function buildDeskTierGear(
     vertGrp.add(vs);
     deskScreens.push(vs);
     group.add(vertGrp);
-
-    const underGlow = new three.Mesh(kit.underGlowGeo, kit.rgbMat);
-    underGlow.position.set(cx, OFFICE_FLOOR_Y + 0.68, cz - 0.56);
-    highDetailGroup.add(underGlow);
   } else {
     for (const [mx, rotY] of [
       [-0.58, 0.2],
@@ -192,6 +205,11 @@ function buildDeskTierGear(
     }
   }
 
+  const underGlow = new three.Mesh(kit.underGlowGeo, rgbMat);
+  underGlow.position.set(cx, OFFICE_FLOOR_Y + 0.68, cz - 0.56);
+  highDetailGroup.add(underGlow);
+  if (isCustomizable) liveObjects.push(underGlow);
+
   const sBase = new three.Mesh(kit.standBaseGeo, kit.steelMat);
   sBase.position.set(0, 0.822, -0.32);
   group.add(sBase);
@@ -206,55 +224,20 @@ function buildDeskTierGear(
   keys.position.set(-0.08, 0.85, 0.18);
   group.add(keys);
 
-  // Articulated banker's desk lamp
-  const lBase = new three.Mesh(kit.lampBaseGeo, kit.legMat);
-  lBase.position.set(-1.14, 0.825, -0.32);
-  group.add(lBase);
-  const lStem = new three.Mesh(kit.lampStemGeo, kit.steelMat);
-  lStem.position.set(-1.16, 0.98, -0.35);
-  lStem.rotation.z = -0.18;
-  group.add(lStem);
-  const lArm = new three.Mesh(kit.lampArmGeo, kit.steelMat);
-  lArm.position.set(-1.08, 1.18, -0.28);
-  lArm.rotation.z = -0.65;
-  group.add(lArm);
-  const lampShade = new three.Mesh(kit.lampShadeGeo, kit.lampShadeMat);
-  lampShade.position.set(-1.0, 1.22, -0.24);
-  lampShade.rotation.z = 0.25;
-  group.add(lampShade);
-
-  // Balanced/High detail: under-desk RGB PC tower + cable management tray!
   const tower = new three.Mesh(kit.pcTowerGeo, kit.bezelMat);
   tower.position.set(cx + 0.94, OFFICE_FLOOR_Y + 0.32, cz - 0.12);
   tower.castShadow = true;
   balancedDetailGroup.add(tower);
-  const rgb = new three.Mesh(kit.pcRgbGeo, kit.rgbMat);
+  const rgb = new three.Mesh(kit.pcRgbGeo, rgbMat);
   rgb.position.set(cx + 0.94, OFFICE_FLOOR_Y + 0.32, cz + 0.2);
   balancedDetailGroup.add(rgb);
+  if (isCustomizable) liveObjects.push(rgb);
+
   const cableTray = new three.Mesh(kit.cableTrayGeo, kit.steelMat);
   cableTray.position.set(cx, OFFICE_FLOOR_Y + 0.62, cz - 0.45);
   highDetailGroup.add(cableTray);
 
-  if (tier >= 3) {
-    const pot = new three.Mesh(kit.potGeo, kit.potMat);
-    pot.position.set(-1.08, 0.89, 0.24);
-    group.add(pot);
-    // Sculpted multi-leaf potted succulent
-    for (const [lx, ly, lz, sc] of [
-      [-1.08, 1.04, 0.24, 1.0],
-      [-1.16, 1.0, 0.2, 0.82],
-      [-1.0, 1.0, 0.28, 0.82],
-      [-1.08, 1.0, 0.16, 0.78],
-    ] as const) {
-      const lf = new three.Mesh(kit.leafGeo, lx === -1.08 ? kit.plantMat : kit.plantDarkMat);
-      lf.scale.setScalar(sc);
-      lf.position.set(lx, ly, lz);
-      group.add(lf);
-    }
-  }
-
   if (tier === 4) {
-    // Sculpted 486h Golden Championship Cup + orbiting top star!
     const tGrp = new three.Group();
     tGrp.position.set(1.08, 0.85, 0.14);
     const tBase = new three.Mesh(kit.trophyBaseGeo, kit.bezelMat);
@@ -284,25 +267,44 @@ export function buildDeskWorkstation(
   member: WorldMemberSnapshot | null,
 ): DeskWorkstationBuildResult {
   const tier = member?.deskTier ?? 0;
+  const isCustomizable = Boolean(member);
+  const resolved: WorldDeskStyle = resolveWorldDeskStyle(member?.deskStyle, tier);
+  const woodSet = kit.woodMatsByFinish[resolved.woodFinish];
+  const liveObjects: THREE.Object3D[] = [];
+
+  const chairMat = isCustomizable
+    ? new three.MeshStandardMaterial({ color: resolved.chairColor, roughness: 0.8 })
+    : kit.chairMat;
+  const chairTrimMat = isCustomizable
+    ? new three.MeshStandardMaterial({ color: darkenHexColor(resolved.chairColor, 0.8), roughness: 0.75 })
+    : kit.chairTrimMat;
+  const padMat = isCustomizable
+    ? new three.MeshLambertMaterial({ color: resolved.matColor })
+    : kit.padMat;
+  const feltMat = isCustomizable
+    ? new three.MeshLambertMaterial({ color: darkenHexColor(resolved.matColor, 0.88) })
+    : kit.acousticFeltMat;
+  const rgbMat = isCustomizable
+    ? new three.MeshBasicMaterial({ color: resolved.rgbColor })
+    : kit.rgbMat;
+
   const cx = to3dX(desk.x + desk.w * 0.5);
   const cz = to3dZ(desk.y + desk.h * 0.5);
 
   const group = new three.Group();
   group.position.set(cx, OFFICE_FLOOR_Y, cz);
 
-  // Chamfered oak desktop + warm underside apron & rear cable tray
-  const top = new three.Mesh(kit.topGeo, kit.oakMat);
+  const top = new three.Mesh(kit.topGeo, woodSet.top);
   top.position.y = 0.765;
   top.castShadow = true;
   top.receiveShadow = true;
   group.add(top);
 
-  const apron = new three.Mesh(kit.apronGeo, kit.oakTrimMat);
+  const apron = new three.Mesh(kit.apronGeo, woodSet.trim);
   apron.position.y = 0.7;
   group.add(apron);
 
-  // Sleek rear acoustic felt privacy/cable divider + brass desk clips
-  const privacyPanel = new three.Mesh(kit.privacyPanelGeo, kit.acousticFeltMat);
+  const privacyPanel = new three.Mesh(kit.privacyPanelGeo, feltMat);
   privacyPanel.position.set(0, 0.96, -0.605);
   privacyPanel.castShadow = true;
   group.add(privacyPanel);
@@ -312,7 +314,6 @@ export function buildDeskWorkstation(
     group.add(clip);
   }
 
-  // Live shift-status accent strip on front-left desk apron + numbered station nameplate
   const statusBar = new three.Mesh(
     kit.statusBarGeo,
     getDeskStatusMaterial(kit, member?.shiftStatus),
@@ -321,40 +322,23 @@ export function buildDeskWorkstation(
   group.add(statusBar);
 
   const stationNum = String(desk.index + 1).padStart(2, "0");
-  const plateTex = createDeskNameplateTexture(
-    three,
-    stationNum,
-    member ? member.firstName : "OPEN",
-    member ? getMemberAccentColor(member.id) : "#64748B",
-  );
-  const nameplate = makeFaceBox(
-    three,
-    0.52,
-    0.16,
-    0.05,
-    new three.MeshLambertMaterial({ map: plateTex }),
-    kit.oakTrimMat,
-    4,
-  );
-  nameplate.position.set(0.88, 0.875, 0.49);
-  nameplate.rotation.x = -0.22;
-  group.add(nameplate);
+  const accentHex = member ? getMemberAccentColor(member.id) : "#64748B";
+  const initialPlateLabel = resolved.nameplateTag || (member ? member.firstName : "OPEN");
+  let plateTex = createDeskNameplateTexture(three, stationNum, initialPlateLabel, accentHex);
+  const plateFaceMat = new three.MeshLambertMaterial({ map: plateTex });
+  const nameplateBody = new three.Mesh(kit.nameplateBoxGeo, woodSet.trim);
+  nameplateBody.position.set(0.88, 0.875, 0.49);
+  nameplateBody.rotation.x = -0.22;
+  const nameplateFace = new three.Mesh(kit.nameplateFaceGeo, plateFaceMat);
+  nameplateFace.position.set(0, 0, 0.027);
+  nameplateBody.add(nameplateFace);
+  group.add(nameplateBody);
 
-  for (const [lx, lz, tilt] of kit.legOffsets) {
-    const leg = new three.Mesh(kit.legGeo, kit.legMat);
-    leg.position.set(lx, 0.365, lz);
-    leg.rotation.z = tilt;
-    leg.castShadow = true;
-    group.add(leg);
-  }
-  for (const sx of [-1.2, 1.2]) {
-    const brace = new three.Mesh(kit.legCrossGeo, kit.legMat);
-    brace.position.set(sx, 0.2, 0);
-    group.add(brace);
-  }
+  const legsMesh = new three.Mesh(kit.mergedLegsGeo, woodSet.leg);
+  legsMesh.castShadow = true;
+  group.add(legsMesh);
 
-  // Desk mat & sculpted wireless mouse
-  const pad = new three.Mesh(kit.padGeo, kit.padMat);
+  const pad = new three.Mesh(kit.padGeo, padMat);
   pad.position.set(0.06, 0.816, 0.18);
   group.add(pad);
   const mouse = new three.Mesh(kit.mouseGeo, kit.mouseMat);
@@ -362,8 +346,17 @@ export function buildDeskWorkstation(
   mouse.position.set(0.54, 0.834, 0.19);
   group.add(mouse);
 
-  // Upgraded 5-Star Ergonomic Office Chair + Tiered Workstation Hardware
-  group.add(buildErgonomicChair(three, kit, tier));
+  if (isCustomizable) {
+    liveObjects.push(top, apron, privacyPanel, nameplateBody, pad, legsMesh);
+  }
+
+  group.add(buildErgonomicChair(three, kit, tier, chairMat, chairTrimMat, liveObjects, isCustomizable));
+  const initialScreenMat = getDeskScreenMaterial(
+    kit,
+    member?.shiftStatus,
+    resolved.wallpaper,
+    Boolean(member?.deskStyle),
+  );
   const { deskScreens, trophyStar } = buildDeskTierGear(
     three,
     kit,
@@ -373,11 +366,31 @@ export function buildDeskWorkstation(
     cx,
     cz,
     tier,
-    getDeskScreenMaterial(kit, member?.shiftStatus),
+    initialScreenMat,
+    rgbMat,
+    isCustomizable,
+    liveObjects,
   );
+
+  // Per-user customizable desk companion & lamp slots (single merged draw each, live-swappable!)
+  const petSlot = new three.Group();
+  let activePetGroup = buildDeskCompanionProp(three, kit, resolved.deskPet);
+  petSlot.add(activePetGroup);
+  group.add(petSlot);
+
+  const lampSlot = new three.Group();
+  let activeLampGroup = buildDeskLampProp(three, kit, resolved.lampStyle, rgbMat, tier);
+  lampSlot.add(activeLampGroup);
+  group.add(lampSlot);
+
+  if (isCustomizable) {
+    liveObjects.push(petSlot, lampSlot);
+  }
 
   let highlightRing: THREE.Mesh | null = null;
   let hitProxy: THREE.Mesh | null = null;
+  let customController: DeskCustomController | null = null;
+
   if (member) {
     const ring = new three.Mesh(
       kit.ringGeo,
@@ -407,8 +420,61 @@ export function buildDeskWorkstation(
       cz + 0.25,
     );
     parent.add(hitProxy);
+
+    let currentStyle = resolved;
+    let currentHasCustom = Boolean(member.deskStyle);
+    let currentPlateLabel = initialPlateLabel;
+    const memberFirstName = member.firstName;
+
+    const applyStatus = (shiftStatus: WorldShiftStatus) => {
+      const mat = getDeskScreenMaterial(kit, shiftStatus, currentStyle.wallpaper, currentHasCustom);
+      for (const scr of deskScreens) scr.material = mat;
+      statusBar.material = getDeskStatusMaterial(kit, shiftStatus);
+    };
+
+    customController = {
+      applyStatus,
+      applyStyle(rawStyle, shiftStatus) {
+        const next = resolveWorldDeskStyle(rawStyle, tier);
+        currentHasCustom = Boolean(rawStyle);
+        const nextWood = kit.woodMatsByFinish[next.woodFinish];
+        top.material = nextWood.top;
+        apron.material = nextWood.trim;
+        legsMesh.material = nextWood.leg;
+        nameplateBody.material = nextWood.trim;
+        chairMat.color.set(next.chairColor);
+        chairTrimMat.color.set(darkenHexColor(next.chairColor, 0.8));
+        padMat.color.set(next.matColor);
+        feltMat.color.set(darkenHexColor(next.matColor, 0.88));
+        rgbMat.color.set(next.rgbColor);
+
+        if (next.deskPet !== currentStyle.deskPet) {
+          petSlot.remove(activePetGroup);
+          disposeObject3DTree(three, activePetGroup, false);
+          activePetGroup = buildDeskCompanionProp(three, kit, next.deskPet);
+          petSlot.add(activePetGroup);
+        }
+        if (next.lampStyle !== currentStyle.lampStyle) {
+          lampSlot.remove(activeLampGroup);
+          disposeObject3DTree(three, activeLampGroup, false);
+          activeLampGroup = buildDeskLampProp(three, kit, next.lampStyle, rgbMat, tier);
+          lampSlot.add(activeLampGroup);
+        }
+        const nextLabel = next.nameplateTag || memberFirstName;
+        if (nextLabel !== currentPlateLabel) {
+          const oldTex = plateTex;
+          plateTex = createDeskNameplateTexture(three, stationNum, nextLabel, accentHex);
+          plateFaceMat.map = plateTex;
+          plateFaceMat.needsUpdate = true;
+          oldTex.dispose();
+          currentPlateLabel = nextLabel;
+        }
+        currentStyle = next;
+        applyStatus(shiftStatus);
+      },
+    };
   }
 
   parent.add(group);
-  return { deskScreens, statusBar, highlightRing, hitProxy, trophyStar };
+  return { deskScreens, statusBar, highlightRing, hitProxy, trophyStar, liveObjects, customController };
 }

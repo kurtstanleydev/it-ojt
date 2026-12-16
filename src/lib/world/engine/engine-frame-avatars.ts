@@ -231,6 +231,7 @@ export function stepAvatarsAndAmbient(
     showcaseTime: showcaseSec,
     workoutPose: ctx.activeWorkoutPose,
     basketballPose: !ctx.activeInterior ? ctx.activeBasketballPose : null,
+    racquetPose: !ctx.activeInterior && ctx.activeRacquetFrame?.active ? ctx.racquetPoseScratch : null,
     vehiclePose,
     carryKind: activeCarry,
     storeAction: ctx.activeStoreVisual?.activeAction ?? null,

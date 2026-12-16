@@ -3,6 +3,7 @@ import type { SavedWorldChinStyle } from "@/lib/preferences/constants";
 import type { BuiltWheelchairRig } from "@/lib/world/avatar/avatar-custom-meshes";
 import type { ResolvedWorldAvatarStyle } from "@/lib/world/avatar/avatar-style-catalog";
 import type { BasketballLivePose } from "@/lib/world/basketball/kuroko-types";
+import type { RacquetShotKind } from "@/lib/world/games/racquet-types";
 import type {
   GymWorkoutLiveState,
   StoreCarryKind,
@@ -84,6 +85,27 @@ export interface AvatarSharedKit {
   dispose: () => void;
 }
 
+export interface RacquetAvatarPose {
+  isGuest: boolean;
+  vx: number;
+  vz: number;
+  walkPhase: number;
+  jumpY: number;
+  landingSquash: number;
+  swing: number;
+  swingKind: RacquetShotKind;
+  sideHand: -1 | 1;
+  charge: number;
+  dashT: number;
+  dashDirX: number;
+  dashDirZ: number;
+  ballDx: number;
+  ballY: number;
+  ballDz: number;
+  awakened: boolean;
+  pointReaction: "none" | "win" | "lose";
+}
+
 export interface AvatarPoseOptions {
   isMoving: boolean;
   isSprinting: boolean;
@@ -101,6 +123,7 @@ export interface AvatarPoseOptions {
   showcaseTime?: number;
   workoutPose?: GymWorkoutLiveState | null;
   basketballPose?: BasketballLivePose | null;
+  racquetPose?: RacquetAvatarPose | null;
   vehiclePose?: {
     kind: "motorcycle-scooter" | "motorcycle-sport" | "jeepney-passenger";
     lean: number;

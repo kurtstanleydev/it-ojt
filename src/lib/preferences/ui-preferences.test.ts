@@ -222,4 +222,42 @@ describe("user UI preferences contract", () => {
       }).success,
     ).toBe(false);
   });
+
+  it("validates, parses, and merges customizable per-user worldDeskStyle preferences", () => {
+    const deskStyle = {
+      woodFinish: "walnut" as const,
+      chairColor: "#C26D53",
+      matColor: "#4A362C",
+      rgbColor: "#F59E0B",
+      wallpaper: "sunset" as const,
+      deskPet: "cat-fig" as const,
+      lampStyle: "neon-bar" as const,
+      nameplateTag: "FULLSTACK",
+    };
+    expect(uiPreferencesPatchSchema.safeParse({ worldDeskStyle: deskStyle }).success).toBe(true);
+    expect(parseUserUiPreferences({ worldDeskStyle: deskStyle })).toEqual({
+      worldDeskStyle: deskStyle,
+    });
+    expect(
+      mergeUserUiPreferences({ theme: "dark" }, { worldDeskStyle: deskStyle }),
+    ).toEqual({
+      theme: "dark",
+      worldDeskStyle: deskStyle,
+    });
+    expect(
+      uiPreferencesPatchSchema.safeParse({
+        worldDeskStyle: { ...deskStyle, woodFinish: "marble" },
+      }).success,
+    ).toBe(false);
+    expect(
+      uiPreferencesPatchSchema.safeParse({
+        worldDeskStyle: { ...deskStyle, chairColor: "red" },
+      }).success,
+    ).toBe(false);
+    expect(
+      parseUserUiPreferences({
+        worldDeskStyle: { ...deskStyle, deskPet: "dragon" },
+      }),
+    ).toEqual({});
+  });
 });

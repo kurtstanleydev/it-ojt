@@ -4,6 +4,7 @@ import type {
   DrsState,
   WorldPerfTelemetry,
 } from "@/lib/world/engine/dynamic-resolution";
+import type { RacquetAvatarPose } from "@/lib/world/avatar/avatar-types";
 import type { FullCourtLiveFrame } from "@/lib/world/basketball/fullcourt-types";
 import type {
   BasketballLivePose,
@@ -361,6 +362,14 @@ export interface EngineContext {
   motoMontage: MotoMontageRuntimeState | null;
   readonly montageCamScratch: MotoMontageCameraOut;
   activeRacquetFrame: RacquetLiveFrame | null;
+  racquetHandProp: THREE.Group | null;
+  racquetHandSport: "badminton" | "pickleball" | null;
+  racquetCameraShake: number;
+  lastRacquetImpactSeq: number;
+  lastRacquetWallSeq: number;
+  prevRacquetJumpY: number;
+  prevRacquetDashT: number;
+  readonly racquetPoseScratch: RacquetAvatarPose;
   activeKartArena: BuiltKartGpArena | null;
   activeKartConfig: KartRaceConfig;
   activeKartRace: KartRaceState | null;

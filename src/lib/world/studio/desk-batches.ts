@@ -15,8 +15,16 @@ export function batchDeskFurniture(
   row.updateWorldMatrix(true, true);
   const toLocal = row.matrixWorld.clone().invert();
   const local = new three.Matrix4();
+  const isLiveNode = (obj: THREE.Object3D): boolean => {
+    let cur: THREE.Object3D | null = obj;
+    while (cur && cur !== row) {
+      if (live.has(cur)) return true;
+      cur = cur.parent;
+    }
+    return false;
+  };
   row.traverse((obj) => {
-    if (!(obj instanceof three.Mesh) || live.has(obj) || Array.isArray(obj.material) ||
+    if (!(obj instanceof three.Mesh) || isLiveNode(obj) || Array.isArray(obj.material) ||
         !obj.material.visible || obj.material.transparent || !obj.visible) return;
     const key = [obj.geometry.uuid, obj.material.uuid, obj.castShadow, obj.receiveShadow].join(":");
     const meshes = batches.get(key);

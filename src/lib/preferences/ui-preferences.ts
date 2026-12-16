@@ -8,6 +8,10 @@ import {
   SAVED_WORLD_BODY_BUILDS,
   SAVED_WORLD_CHIN_STYLES,
   SAVED_WORLD_CONTROL_SLOTS,
+  SAVED_WORLD_DESK_LAMPS,
+  SAVED_WORLD_DESK_PETS,
+  SAVED_WORLD_DESK_WALLPAPERS,
+  SAVED_WORLD_DESK_WOODS,
   SAVED_WORLD_EYE_STYLES,
   SAVED_WORLD_EYEWEAR,
   SAVED_WORLD_FACE_EXTRAS,
@@ -24,6 +28,7 @@ import {
   type SavedWorldControlSettings,
   type SavedWorldControlSlot,
   type SavedWorldControlSlotLayout,
+  type SavedWorldDeskStyle,
   type SavedWorldFpsCap,
   type SavedWorldRenderSettings,
   type SavedWorldStyle,
@@ -104,6 +109,19 @@ const savedWorldRenderSettingsSchema = z
   })
   .strict();
 
+const savedWorldDeskStyleSchema = z
+  .object({
+    woodFinish: z.enum(SAVED_WORLD_DESK_WOODS),
+    chairColor: z.string().regex(HEX_COLOR_REGEX, "Invalid chair color."),
+    matColor: z.string().regex(HEX_COLOR_REGEX, "Invalid desk mat color."),
+    rgbColor: z.string().regex(HEX_COLOR_REGEX, "Invalid glow color."),
+    wallpaper: z.enum(SAVED_WORLD_DESK_WALLPAPERS),
+    deskPet: z.enum(SAVED_WORLD_DESK_PETS),
+    lampStyle: z.enum(SAVED_WORLD_DESK_LAMPS),
+    nameplateTag: z.string().trim().max(14).optional(),
+  })
+  .strict();
+
 function isValidIsoTimestamp(value: unknown): value is string {
   return (
     typeof value === "string" &&
@@ -128,6 +146,7 @@ export const uiPreferencesPatchSchema = z
       .optional(),
     browserNotifications: z.boolean().optional(),
     worldStyle: savedWorldStyleSchema.optional(),
+    worldDeskStyle: savedWorldDeskStyleSchema.optional(),
     worldRenderSettings: savedWorldRenderSettingsSchema.optional(),
     worldControlSettings: savedWorldControlSettingsSchema.optional(),
     worldDeskIndex: z.number().int().min(0).max(11).optional(),
@@ -147,6 +166,7 @@ export const uiPreferencesPatchSchema = z
       data.tutorialCompletedAt !== undefined ||
       data.browserNotifications !== undefined ||
       data.worldStyle !== undefined ||
+      data.worldDeskStyle !== undefined ||
       data.worldRenderSettings !== undefined ||
       data.worldControlSettings !== undefined ||
       data.worldDeskIndex !== undefined ||
@@ -245,6 +265,38 @@ export function parseSavedWorldControlSettings(
   return out;
 }
 
+export function parseSavedWorldDeskStyle(
+  raw: unknown,
+): SavedWorldDeskStyle | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const d = raw as Record<string, unknown>;
+  if (
+    !isOneOf(d.woodFinish, SAVED_WORLD_DESK_WOODS) ||
+    !isHexColor(d.chairColor) ||
+    !isHexColor(d.matColor) ||
+    !isHexColor(d.rgbColor) ||
+    !isOneOf(d.wallpaper, SAVED_WORLD_DESK_WALLPAPERS) ||
+    !isOneOf(d.deskPet, SAVED_WORLD_DESK_PETS) ||
+    !isOneOf(d.lampStyle, SAVED_WORLD_DESK_LAMPS)
+  ) {
+    return undefined;
+  }
+  const out: SavedWorldDeskStyle = {
+    woodFinish: d.woodFinish,
+    chairColor: d.chairColor,
+    matColor: d.matColor,
+    rgbColor: d.rgbColor,
+    wallpaper: d.wallpaper,
+    deskPet: d.deskPet,
+    lampStyle: d.lampStyle,
+  };
+  if (typeof d.nameplateTag === "string") {
+    const cleaned = d.nameplateTag.trim().slice(0, 14);
+    if (cleaned.length > 0) out.nameplateTag = cleaned;
+  }
+  return out;
+}
+
 export function parseSavedWorldRenderSettings(
   raw: unknown,
 ): SavedWorldRenderSettings | undefined {
@@ -295,6 +347,10 @@ export function parseUserUiPreferences(raw: unknown): UserUiPreferences {
   if (parsedStyle) {
     prefs.worldStyle = parsedStyle;
   }
+  const parsedDeskStyle = parseSavedWorldDeskStyle(record.worldDeskStyle);
+  if (parsedDeskStyle) {
+    prefs.worldDeskStyle = parsedDeskStyle;
+  }
   const parsedRender = parseSavedWorldRenderSettings(record.worldRenderSettings);
   if (parsedRender) {
     prefs.worldRenderSettings = parsedRender;
@@ -337,6 +393,7 @@ export function mergeUserUiPreferences(
     next.browserNotifications = patch.browserNotifications;
   }
   if (patch.worldStyle !== undefined) next.worldStyle = patch.worldStyle;
+  if (patch.worldDeskStyle !== undefined) next.worldDeskStyle = patch.worldDeskStyle;
   if (patch.worldRenderSettings !== undefined) {
     next.worldRenderSettings = patch.worldRenderSettings;
   }

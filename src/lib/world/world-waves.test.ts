@@ -7,6 +7,12 @@ import {
   buildPickleballGlamOverlay,
   isMaleAvatarStyle,
 } from "@/lib/world/avatar/avatar-pickleball-glam";
+import { evaluateRacquetSwingCurve } from "@/lib/world/avatar/avatar-pose-racquet";
+import {
+  computeRacquetCameraPoseInto,
+  createRacquetCameraPoseOut,
+} from "@/lib/world/games/racquet-camera";
+import { createAvatarSharedKit, createThreeAvatarRig } from "@/lib/world/three-avatar";
 import {
   createBasketballMatchState,
   stepBasketballMatch,
@@ -790,5 +796,88 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
     triggerRacquetShot(pb, "drop", 300, "player");
     stepRacquetMatch(pb, { moveX: 0, moveZ: 0 }, 0.02, 320);
     expect(pb.spinKind).toBe("slice");
+  });
+
+  it("drives racquet hitstop, nonlinear swing curves, articulated avatar poses, and windscreen-safe dynamic camera modes", () => {
+    stubCanvasDoc();
+    // 1. Nonlinear 4-phase swing curve reaches peak snap early & smoothly recovers to 0
+    const earlySnap = evaluateRacquetSwingCurve(0.8);
+    const lateRecovery = evaluateRacquetSwingCurve(0.05);
+    expect(earlySnap.phase).toBeGreaterThan(0.8);
+    expect(Math.abs(lateRecovery.phase)).toBeLessThan(0.2);
+
+    // 2. Hitstop triggers cleanly on Smash and unfreezes on subsequent frames
+    const sim = createRacquetMatch("badminton", "bot", "pro", "slam");
+    sim.phase = "rally"; sim.lastHitter = "opponent";
+    sim.ballX = 0; sim.ballY = 1.75; sim.ballZ = 3.2;
+    sim.playerX = 0; sim.playerZ = 3.3;
+    triggerRacquetShot(sim, "smash", 100);
+    stepRacquetMatch(sim, { moveX: 0, moveZ: 0, charging: 0.7 }, 0.016, 116);
+    expect(sim.hitstopTimer).toBeGreaterThan(0.04);
+    expect(sim.timeToLand).toBeGreaterThan(0.2);
+    const frozenBallZ = sim.ballZ;
+    stepRacquetMatch(sim, { moveX: 0, moveZ: 0 }, 0.02, 136);
+    expect(sim.ballZ).toBe(frozenBallZ); // Frozen during hitstop!
+    for (let i = 0; i < 4; i += 1) stepRacquetMatch(sim, { moveX: 0, moveZ: 0 }, 0.02, 156 + i * 20);
+    expect(sim.hitstopTimer).toBe(0);
+    expect(sim.ballZ).toBeLessThan(frozenBallZ);
+
+    // 3. Full-body articulated avatar racquet poses stay finite across all shot types & reactions
+    const kit = createAvatarSharedKit(three);
+    const rig = createThreeAvatarRig(three, kit, {
+      shirtColor: "#2563EB",
+      skinColor: "#F5D0B5",
+      accessory: "headphones",
+      genderStyle: "masculine",
+    });
+    for (const kind of ["drive", "drop", "lob", "smash"] as const) {
+      rig.updatePose({
+        isMoving: true, isSprinting: false, walkPhase: 2.1, jumpY: kind === "smash" ? 0.65 : 0,
+        isSittingDesk: false, isSittingSpot: null, activeEmote: null, nowSec: 1.5, dt: 0.016, reducedMotion: false,
+        pickleballGlam: true,
+        racquetPose: {
+          isGuest: false, vx: 4.5, vz: -2.2, walkPhase: 2.1, jumpY: kind === "smash" ? 0.65 : 0,
+          landingSquash: 0.2, swing: 0.78, swingKind: kind, sideHand: kind === "drop" ? -1 : 1,
+          charge: 0.5, dashT: 0.1, dashDirX: 1, dashDirZ: 0, ballDx: 1.2, ballY: 2.1, ballDz: -3.4,
+          awakened: true, pointReaction: "none",
+        },
+      });
+      expect(Number.isFinite(rig.bodyGroup.rotation.y)).toBe(true);
+      expect(Number.isFinite(rig.bodyGroup.scale.y)).toBe(true);
+    }
+    rig.dispose();
+    kit.dispose();
+
+    // 4. All 3 racquet camera presets keep clear elevation over 2.25m windscreens & track high lobs + net rushes!
+    const camOut = createRacquetCameraPoseOut();
+    const baseFrame = snapshotRacquetFrame(sim, undefined, "player", "dynamic");
+    for (const sport of ["badminton", "pickleball"] as const) {
+      const m = createRacquetMatch(sport, "bot", "casual");
+      m.phase = "rally";
+      for (const mode of ["dynamic", "broadcast", "court-low"] as const) {
+        for (const aspect of [16 / 9, 390 / 844]) {
+          // Baseline deep position -> must clear 2.25m windscreen cleanly
+          m.playerZ = sport === "badminton" ? 8.6 : 7.6;
+          m.ballY = 1.1;
+          const deepSnap = snapshotRacquetFrame(m, baseFrame, "player", mode);
+          computeRacquetCameraPoseInto(camOut, deepSnap, aspect);
+          expect(Number.isFinite(camOut.camX) && Number.isFinite(camOut.camY) && Number.isFinite(camOut.camZ)).toBe(true);
+          expect(camOut.camY).toBeGreaterThan(2.55);
+
+          // High lob pitches camera lookY up cleanly
+          const lowLookY = camOut.lookY;
+          m.ballY = 4.2;
+          const lobSnap = snapshotRacquetFrame(m, baseFrame, "player", mode);
+          computeRacquetCameraPoseInto(camOut, lobSnap, aspect);
+          expect(camOut.lookY).toBeGreaterThan(lowLookY + 0.4);
+        }
+      }
+      // Dynamic cam glides closer when rushing the net/Kitchen vs baseline
+      m.playerZ = sport === "badminton" ? 8.6 : 7.6;
+      const zBaseline = computeRacquetCameraPoseInto(camOut, snapshotRacquetFrame(m, baseFrame, "player", "dynamic"), 16 / 9).camZ;
+      m.playerZ = 2.4;
+      const zNet = computeRacquetCameraPoseInto(camOut, snapshotRacquetFrame(m, baseFrame, "player", "dynamic"), 16 / 9).camZ;
+      expect(zNet).toBeLessThan(zBaseline - 1.5);
+    }
   });
 });

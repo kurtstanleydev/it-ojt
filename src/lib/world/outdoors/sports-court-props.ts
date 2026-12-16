@@ -320,3 +320,42 @@ export function buildArticulatedRivalRig(three: typeof THREE, mats: DistrictMate
 
   return { group, bodyRoot, legL, legR, leftArmPivot, racketPivot, eq };
 }
+
+/** Builds a razor-tapered kinetic anime slash crescent with vertex-color tail falloff (1 draw!). */
+export function buildTaperedSlashGeometry(three: typeof THREE): THREE.BufferGeometry {
+  const segs = 20;
+  const positions = new Float32Array((segs + 1) * 2 * 3);
+  const colors = new Float32Array((segs + 1) * 2 * 3);
+  const indices: number[] = [];
+  const arcStart = -1.35;
+  const arcSpan = 2.15;
+  for (let i = 0; i <= segs; i += 1) {
+    const u = i / segs;
+    const ang = arcStart + u * arcSpan;
+    const width = Math.pow(Math.sin(u * Math.PI * 0.88), 0.72) * 0.36;
+    const rOuter = 0.96;
+    const rInner = rOuter - width;
+    const ca = Math.cos(ang);
+    const sa = Math.sin(ang);
+    const vi = i * 2;
+    positions[vi * 3] = ca * rInner;
+    positions[vi * 3 + 1] = sa * rInner;
+    positions[vi * 3 + 2] = 0;
+    positions[(vi + 1) * 3] = ca * rOuter;
+    positions[(vi + 1) * 3 + 1] = sa * rOuter;
+    positions[(vi + 1) * 3 + 2] = 0;
+    const tailFade = Math.pow(u, 1.55) * 0.78;
+    colors[vi * 3] = tailFade * 0.28;
+    colors[vi * 3 + 1] = tailFade * 0.28;
+    colors[vi * 3 + 2] = tailFade * 0.28;
+    colors[(vi + 1) * 3] = tailFade;
+    colors[(vi + 1) * 3 + 1] = tailFade;
+    colors[(vi + 1) * 3 + 2] = tailFade;
+    if (i < segs) indices.push(vi, vi + 1, vi + 2, vi + 1, vi + 3, vi + 2);
+  }
+  const geo = new three.BufferGeometry();
+  geo.setAttribute("position", new three.BufferAttribute(positions, 3));
+  geo.setAttribute("color", new three.BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  return geo;
+}

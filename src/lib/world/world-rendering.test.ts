@@ -21,6 +21,8 @@ import {
   TRAFFIC_SIGN_SPECS,
   VINTAGE_LAMP_COORDS,
 } from "@/lib/world/layout";
+import { buildDeskSlots } from "@/lib/world/layout";
+import { buildThreeDesks } from "@/lib/world/three-desks";
 import { buildThreeOfficeRoom, to3dX, to3dZ } from "@/lib/world/three-room";
 import { batchDeskFurniture } from "@/lib/world/studio/desk-batches";
 import { createAvatarSharedKit, createThreeAvatarRig } from "@/lib/world/three-avatar";
@@ -627,5 +629,102 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
     disposeObject3DTree(three, roadBalanced);
     disposeObject3DTree(three, posteParent);
     disposeObject3DTree(three, posteBalanced);
+  });
+
+  it("supports live per-user 3D desk customization across all finishes, companions, lamps, and wallpapers within draw budget", () => {
+    stubMinimalCanvasDocument();
+    const members = [
+      {
+        id: "u1",
+        fullName: "Kurt Acosta",
+        firstName: "Kurt",
+        avatarUrl: null,
+        headline: "Fullstack Intern",
+        role: "admin" as const,
+        totalRenderedHours: 320,
+        requiredHours: 486,
+        percentComplete: 65.8,
+        deskTier: 3 as const,
+        shiftStatus: "clocked_in" as const,
+        todayTimeIn: "08:00",
+        todayTimeOut: null,
+        todayBreakMinutes: 60,
+        todayDayStatus: "regular" as const,
+        todayRenderedHours: 0,
+        todaySummary: "",
+        loggedDaysCount: 40,
+        preferredDeskIndex: 0,
+        deskStyle: {
+          woodFinish: "walnut" as const,
+          chairColor: "#C26D53",
+          matColor: "#4A362C",
+          rgbColor: "#F59E0B",
+          wallpaper: "sunset" as const,
+          deskPet: "cat-fig" as const,
+          lampStyle: "orb" as const,
+          nameplateTag: "LEAD DEV",
+        },
+      },
+      {
+        id: "u2",
+        fullName: "Ana Santos",
+        firstName: "Ana",
+        avatarUrl: null,
+        headline: "UI Intern",
+        role: "member" as const,
+        totalRenderedHours: 18,
+        requiredHours: 486,
+        percentComplete: 3.7,
+        deskTier: 0 as const,
+        shiftStatus: "offline" as const,
+        todayTimeIn: null,
+        todayTimeOut: null,
+        todayBreakMinutes: 60,
+        todayDayStatus: "regular" as const,
+        todayRenderedHours: 0,
+        todaySummary: "",
+        loggedDaysCount: 2,
+        preferredDeskIndex: 1,
+        deskStyle: null,
+      },
+    ];
+    const desks = buildDeskSlots(members);
+    const memberById = new Map(members.map((m) => [m.id, m]));
+    const parent = new three.Group();
+    const built = buildThreeDesks(three, parent, desks, memberById);
+
+    // Live swap across companions, lamps, finishes, wallpapers & nameplate without throwing or leaking
+    for (const [pet, lamp, finish, wp] of [
+      ["duck", "neon-bar", "slate", "terminal"],
+      ["matcha", "banker", "birch", "ocean"],
+      ["globe", "none", "sakura", "lofi"],
+      ["cactus", "orb", "oak", "code"],
+    ] as const) {
+      built.updateDeskStyle(
+        "u1",
+        {
+          woodFinish: finish,
+          chairColor: "#2563EB",
+          matColor: "#1E3A5F",
+          rgbColor: "#34D399",
+          wallpaper: wp,
+          deskPet: pet,
+          lampStyle: lamp,
+          nameplateTag: pet.toUpperCase(),
+        },
+        "clocked_in",
+      );
+    }
+    built.updateDeskStatus("u2", "completed");
+
+    let draws = 0;
+    parent.traverse((obj) => {
+      if (!obj.visible || !(obj instanceof three.Mesh)) return;
+      if (Array.isArray(obj.material)) draws += obj.material.length;
+      else if (obj.material.visible) draws += 1;
+    });
+    expect(draws).toBeLessThanOrEqual(85);
+    expect(built.interactables.length).toBe(2);
+    disposeObject3DTree(three, parent);
   });
 });

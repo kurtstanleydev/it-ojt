@@ -5,6 +5,7 @@ import type {
   SavedWorldBodyBuild,
   SavedWorldChinStyle,
   SavedWorldControlSettings,
+  SavedWorldDeskStyle,
   SavedWorldEyeStyle,
   SavedWorldEyewear,
   SavedWorldFaceExtra,
@@ -214,6 +215,7 @@ export interface WorldMemberSnapshot {
   loggedDaysCount: number;
   preferredDeskIndex?: number | null;
   worldStyle?: WorldAvatarStyle | null;
+  deskStyle?: SavedWorldDeskStyle | null;
 }
 
 export interface WorldPolaroidItem {
@@ -260,6 +262,7 @@ export interface WorldInitialData {
   currentUserId: string;
   isAdmin: boolean;
   initialWorldStyle: WorldAvatarStyle | null;
+  initialWorldDeskStyle?: SavedWorldDeskStyle | null;
   initialWorldRenderSettings?: WorldRenderSettings | null;
   initialWorldControlSettings?: SavedWorldControlSettings | null;
   initialDeskIndex: number | null;
@@ -459,7 +462,7 @@ export interface WorldMotoMontageState {
 }
 
 export type WorldActivePanel =
-  | { kind: "desk"; memberId: string }
+  | { kind: "desk"; memberId: string; initialTab?: "overview" | "customize" }
   | { kind: "expedition" }
   | { kind: "corkboard" }
   | { kind: "whiteboard" }

@@ -213,7 +213,9 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
     currentUser, playerPos, selfStyle: session.selfStyle, memberById,
     onlineUserIds: realtime.onlineUserIds, remoteAvatarsRef: realtime.remoteAvatarsRef,
     shopPeersVersion: realtime.shopPeersVersion, activeShop, drawerOpen,
-    canvasHandleRef, setActivePanel, setDrawerOpen, setActiveRacquet, setActiveKartFrame, logSelf,
+    canvasHandleRef, setActivePanel, setDrawerOpen, setMembers,
+    sendWorldEvent: realtime.sendWorldEvent, subscribeWorldEvent: realtime.subscribeWorldEvent,
+    setActiveRacquet, setActiveKartFrame, logSelf,
   });
 
   const actions = useWorldActions({
@@ -482,6 +484,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onWalkToInteriorStation={handleWalkInterior}
         onWaveAt={(member) => { actions.handleTriggerEmote("wave"); canvasHandleRef.current?.say(`Hey ${member.firstName}!`); realtime.broadcastChat(`Hey ${member.firstName}!`); }}
         onWalkToDesk={handleWalkToDesk} onDailyLogUpdated={actions.handleDailyLogUpdated}
+        onChangeDeskStyle={extras.handleChangeDeskStyle}
         onPostCreated={actions.handleCorkPostCreated} onPostDeleted={actions.handleCorkPostDeleted}
         onReflectionSaved={(next) => { setWeeklyReflection(next); logSelf("note", "saved weekly reflection"); playWorldChime(740); }}
         onNotificationsUpdated={setNotifications} onBrewCoffee={actions.handleBrewCoffee}

@@ -1,13 +1,28 @@
 import type * as THREE from "three";
+import type {
+  SavedWorldDeskWallpaper,
+  SavedWorldDeskWood,
+} from "@/lib/preferences/constants";
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { softBox } from "@/lib/world/model-geometry";
+import { DESK_WOOD_OPTIONS } from "@/lib/world/studio/desk-catalog";
+import { createDeskWallpaperTexture } from "@/lib/world/studio/desk-custom-props";
 import { createCodeScreenTexture } from "@/lib/world/three-textures";
 import { createHitProxyKit, type HitProxyKit } from "@/lib/world/three-utils";
 import type { WorldShiftStatus } from "@/lib/world/types";
+
+export interface DeskWoodMatSet {
+  top: THREE.MeshStandardMaterial;
+  trim: THREE.MeshStandardMaterial;
+  leg: THREE.MeshStandardMaterial;
+}
 
 export interface DeskSharedKit {
   oakMat: THREE.MeshStandardMaterial;
   oakTrimMat: THREE.MeshStandardMaterial;
   legMat: THREE.MeshStandardMaterial;
+  woodMatsByFinish: Record<SavedWorldDeskWood, DeskWoodMatSet>;
+  wallpaperMats: Record<SavedWorldDeskWallpaper, THREE.MeshBasicMaterial>;
   steelMat: THREE.MeshStandardMaterial;
   bezelMat: THREE.MeshStandardMaterial;
   chairMat: THREE.MeshStandardMaterial;
@@ -38,6 +53,12 @@ export interface DeskSharedKit {
   statusBarGeo: THREE.BoxGeometry;
   legGeo: THREE.CylinderGeometry;
   legCrossGeo: THREE.BoxGeometry;
+  mergedLegsGeo: THREE.BufferGeometry;
+  chairCushionGeo: THREE.BufferGeometry;
+  chairTrimGeo: THREE.BufferGeometry;
+  chairTrimTallGeo: THREE.BufferGeometry;
+  nameplateBoxGeo: THREE.BoxGeometry;
+  nameplateFaceGeo: THREE.PlaneGeometry;
   cableTrayGeo: THREE.BoxGeometry;
   padGeo: THREE.BoxGeometry;
   mouseGeo: THREE.SphereGeometry;
@@ -87,18 +108,121 @@ export interface DeskSharedKit {
 }
 
 export function createDeskSharedKit(three: typeof THREE): DeskSharedKit {
+  const oakMat = new three.MeshStandardMaterial({
+    color: "#DBA976",
+    roughness: 0.62,
+    metalness: 0.04,
+  });
+  const oakTrimMat = new three.MeshStandardMaterial({
+    color: "#C28B59",
+    roughness: 0.68,
+    metalness: 0.04,
+  });
+  const legMat = new three.MeshStandardMaterial({ color: "#8C5D3C", roughness: 0.7 });
+
+  const woodMatsByFinish = {} as Record<SavedWorldDeskWood, DeskWoodMatSet>;
+  for (const wood of DESK_WOOD_OPTIONS) {
+    woodMatsByFinish[wood.id] =
+      wood.id === "oak"
+        ? { top: oakMat, trim: oakTrimMat, leg: legMat }
+        : {
+            top: new three.MeshStandardMaterial({
+              color: wood.topHex,
+              roughness: wood.id === "slate" ? 0.52 : 0.62,
+              metalness: wood.id === "slate" ? 0.14 : 0.04,
+            }),
+            trim: new three.MeshStandardMaterial({
+              color: wood.trimHex,
+              roughness: 0.68,
+              metalness: 0.05,
+            }),
+            leg: new three.MeshStandardMaterial({
+              color: wood.legHex,
+              roughness: 0.66,
+            }),
+          };
+  }
+
+  const screenClockedInMat = new three.MeshBasicMaterial({
+    map: createCodeScreenTexture(three, "active"),
+  });
+  const wallpaperMats: Record<SavedWorldDeskWallpaper, THREE.MeshBasicMaterial> = {
+    code: screenClockedInMat,
+    terminal: new three.MeshBasicMaterial({ map: createDeskWallpaperTexture(three, "terminal") }),
+    ocean: new three.MeshBasicMaterial({ map: createDeskWallpaperTexture(three, "ocean") }),
+    sunset: new three.MeshBasicMaterial({ map: createDeskWallpaperTexture(three, "sunset") }),
+    lofi: new three.MeshBasicMaterial({ map: createDeskWallpaperTexture(three, "lofi") }),
+  };
+
+  const legGeo = new three.CylinderGeometry(0.052, 0.038, 0.73, 10);
+  const legCrossGeo = new three.BoxGeometry(0.05, 0.05, 1.0);
+  const seatGeo = new three.CylinderGeometry(0.36, 0.34, 0.1, 16);
+  const backGeo = softBox(three, 0.62, 0.56, 0.1, 0.041);
+  const headrestGeo = softBox(three, 0.4, 0.17, 0.09, 0.041);
+  const lumbarGeo = softBox(three, 0.54, 0.16, 0.12, 0.041);
+  const legOffsets: ReadonlyArray<[number, number, number]> = [
+    [-1.2, -0.48, 0.06],
+    [1.2, -0.48, -0.06],
+    [-1.2, 0.48, 0.06],
+    [1.2, 0.48, -0.06],
+  ];
+
+  // Pre-merge repeated sub-parts ONCE into shared kit geometries (6 leg draws -> 1; 4 chair draws -> 2!)
+  const mergeKitPart = (build: (g: THREE.Group, m: THREE.Material) => void): THREE.BufferGeometry => {
+    const tmp = new three.Group();
+    const dummyMat = new three.MeshLambertMaterial({ color: "#FFFFFF" });
+    build(tmp, dummyMat);
+    optimizeStaticSubtree(three, tmp, {
+      mergeVertexColors: false,
+      keepRootDynamic: true,
+      freezeMatrices: false,
+      disposeReplaced: false,
+    });
+    const merged = tmp.children.find((c): c is THREE.Mesh => c instanceof three.Mesh);
+    dummyMat.dispose();
+    return merged ? merged.geometry : new three.BoxGeometry(0.01, 0.01, 0.01);
+  };
+
+  const mergedLegsGeo = mergeKitPart((g, m) => {
+    for (const [lx, lz, tilt] of legOffsets) {
+      const leg = new three.Mesh(legGeo, m);
+      leg.position.set(lx, 0.365, lz);
+      leg.rotation.z = tilt;
+      g.add(leg);
+    }
+    for (const sx of [-1.2, 1.2]) {
+      const brace = new three.Mesh(legCrossGeo, m);
+      brace.position.set(sx, 0.2, 0);
+      g.add(brace);
+    }
+  });
+  const chairCushionGeo = mergeKitPart((g, m) => {
+    const seat = new three.Mesh(seatGeo, m);
+    seat.position.y = 0.45;
+    const back = new three.Mesh(backGeo, m);
+    back.position.set(0, 0.77, 0.28);
+    back.rotation.x = 0.08;
+    g.add(seat, back);
+  });
+  const chairTrimGeo = mergeKitPart((g, m) => {
+    const lumbar = new three.Mesh(lumbarGeo, m);
+    lumbar.position.set(0, 0.68, 0.24);
+    g.add(lumbar);
+  });
+  const chairTrimTallGeo = mergeKitPart((g, m) => {
+    const lumbar = new three.Mesh(lumbarGeo, m);
+    lumbar.position.set(0, 0.68, 0.24);
+    const headrest = new three.Mesh(headrestGeo, m);
+    headrest.position.set(0, 1.15, 0.3);
+    g.add(lumbar, headrest);
+  });
+
   return {
-    oakMat: new three.MeshStandardMaterial({
-      color: "#DBA976",
-      roughness: 0.62,
-      metalness: 0.04,
-    }),
-    oakTrimMat: new three.MeshStandardMaterial({
-      color: "#C28B59",
-      roughness: 0.68,
-      metalness: 0.04,
-    }),
-    legMat: new three.MeshStandardMaterial({ color: "#8C5D3C", roughness: 0.7 }),
+    oakMat,
+    oakTrimMat,
+    legMat,
+    woodMatsByFinish,
+    wallpaperMats,
     steelMat: new three.MeshStandardMaterial({
       color: "#334155",
       metalness: 0.55,
@@ -137,9 +261,7 @@ export function createDeskSharedKit(three: typeof THREE): DeskSharedKit {
       emissiveIntensity: 0.7,
       roughness: 0.38,
     }),
-    screenClockedInMat: new three.MeshBasicMaterial({
-      map: createCodeScreenTexture(three, "active"),
-    }),
+    screenClockedInMat,
     screenDoneMat: new three.MeshBasicMaterial({
       map: createCodeScreenTexture(three, "done"),
     }),
@@ -158,8 +280,14 @@ export function createDeskSharedKit(three: typeof THREE): DeskSharedKit {
     privacyPanelGeo: new three.BoxGeometry(2.68, 0.38, 0.048),
     privacyClipGeo: new three.BoxGeometry(0.08, 0.09, 0.09),
     statusBarGeo: new three.BoxGeometry(0.68, 0.028, 0.022),
-    legGeo: new three.CylinderGeometry(0.052, 0.038, 0.73, 10),
-    legCrossGeo: new three.BoxGeometry(0.05, 0.05, 1.0),
+    legGeo,
+    legCrossGeo,
+    mergedLegsGeo,
+    chairCushionGeo,
+    chairTrimGeo,
+    chairTrimTallGeo,
+    nameplateBoxGeo: new three.BoxGeometry(0.52, 0.16, 0.05),
+    nameplateFaceGeo: new three.PlaneGeometry(0.5, 0.145),
     cableTrayGeo: new three.BoxGeometry(2.1, 0.1, 0.14),
     padGeo: new three.BoxGeometry(1.26, 0.016, 0.48),
     mouseGeo: new three.SphereGeometry(0.052, 9, 7),
@@ -168,10 +296,10 @@ export function createDeskSharedKit(three: typeof THREE): DeskSharedKit {
     stemGeo: new three.CylinderGeometry(0.045, 0.055, 0.34, 10),
     starArmGeo: new three.BoxGeometry(0.56, 0.045, 0.065),
     wheelGeo: new three.CylinderGeometry(0.036, 0.036, 0.035, 8),
-    seatGeo: new three.CylinderGeometry(0.36, 0.34, 0.1, 16),
-    backGeo: softBox(three, 0.62, 0.56, 0.1, 0.041),
-    headrestGeo: softBox(three, 0.4, 0.17, 0.09, 0.041),
-    lumbarGeo: softBox(three, 0.54, 0.16, 0.12, 0.041),
+    seatGeo,
+    backGeo,
+    headrestGeo,
+    lumbarGeo,
     chairArmPostGeo: new three.BoxGeometry(0.055, 0.18, 0.055),
     chairArmPadGeo: new three.BoxGeometry(0.085, 0.04, 0.38),
     lapBaseGeo: new three.BoxGeometry(0.76, 0.035, 0.52),
@@ -205,21 +333,26 @@ export function createDeskSharedKit(three: typeof THREE): DeskSharedKit {
     trophyStarGeo: new three.OctahedronGeometry(0.09, 0),
     ringGeo: new three.RingGeometry(1.45, 1.6, 24),
     proxyKit: createHitProxyKit(three),
-    legOffsets: [
-      [-1.2, -0.48, 0.06],
-      [1.2, -0.48, -0.06],
-      [-1.2, 0.48, 0.06],
-      [1.2, 0.48, -0.06],
-    ],
+    legOffsets,
   };
 }
 
 export function getDeskScreenMaterial(
   kit: DeskSharedKit,
   shiftStatus: WorldShiftStatus | undefined,
+  wallpaper?: SavedWorldDeskWallpaper,
+  hasCustomStyle = false,
 ): THREE.Material {
-  if (shiftStatus === "clocked_in") return kit.screenClockedInMat;
-  if (shiftStatus === "completed") return kit.screenDoneMat;
+  if (shiftStatus === "clocked_in") {
+    return wallpaper ? kit.wallpaperMats[wallpaper] : kit.screenClockedInMat;
+  }
+  if (shiftStatus === "completed") {
+    if (wallpaper && wallpaper !== "code") return kit.wallpaperMats[wallpaper];
+    return kit.screenDoneMat;
+  }
+  if (hasCustomStyle && wallpaper) {
+    return kit.wallpaperMats[wallpaper];
+  }
   return kit.screenOffMat;
 }
 

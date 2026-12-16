@@ -1,10 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import type { MinimapAvatarMarker } from "@/components/world/world-minimap-avatars";
 import type { KartTouchControlPatch } from "@/components/world/world-kart-hud";
 import type { WorldCanvasHandle } from "@/components/world/world-office-canvas";
+import type { SavedWorldDeskStyle } from "@/lib/preferences/constants";
+import { persistUserUiPreferences } from "@/lib/preferences/client";
 import type { RacquetLiveFrame, RacquetSport } from "@/lib/world/games/racquet-sim";
+import { resolveWorldDeskStyle } from "@/lib/world/studio/desk-catalog";
 import type {
   WorldActivePanel,
   WorldActivityEntry,
@@ -28,6 +31,12 @@ interface UseWorldExtrasOptions {
   canvasHandleRef: RefObject<WorldCanvasHandle | null>;
   setActivePanel: (panel: WorldActivePanel) => void;
   setDrawerOpen: (open: boolean) => void;
+  setMembers: Dispatch<SetStateAction<WorldMemberSnapshot[]>>;
+  sendWorldEvent: (topic: string, data: Record<string, unknown>) => void;
+  subscribeWorldEvent: (
+    topic: string,
+    handler: (payload: Record<string, unknown>) => void,
+  ) => () => void;
   setActiveRacquet: Dispatch<SetStateAction<RacquetSport | null>>;
   setActiveKartFrame: Dispatch<SetStateAction<KartRaceLiveFrame | null>>;
   logSelf: (kind: WorldActivityEntry["kind"], text: string) => void;
@@ -46,6 +55,9 @@ export function useWorldExtras({
   canvasHandleRef,
   setActivePanel,
   setDrawerOpen,
+  setMembers,
+  sendWorldEvent,
+  subscribeWorldEvent,
   setActiveRacquet,
   setActiveKartFrame,
   logSelf,
@@ -54,6 +66,41 @@ export function useWorldExtras({
   const [kartSetupOpen, setKartSetupOpen] = useState(false);
   const [kartConfig, setKartConfig] = useState<KartRaceConfig>({ mode: "gp", difficulty: "club" });
   const [remoteMarkers, setRemoteMarkers] = useState<readonly MinimapAvatarMarker[]>([]);
+  const deskSaveTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const unsub = subscribeWorldEvent("desk_style", (payload) => {
+      const uid = typeof payload.userId === "string" ? payload.userId : null;
+      const raw = payload.deskStyle;
+      if (!uid || uid === currentUser.id || !raw || typeof raw !== "object" || Array.isArray(raw)) return;
+      setMembers((prev) =>
+        prev.map((m) =>
+          m.id === uid
+            ? { ...m, deskStyle: resolveWorldDeskStyle(raw as Partial<SavedWorldDeskStyle>, m.deskTier) }
+            : m,
+        ),
+      );
+    });
+    return () => {
+      unsub();
+      if (deskSaveTimerRef.current !== null) window.clearTimeout(deskSaveTimerRef.current);
+    };
+  }, [currentUser.id, setMembers, subscribeWorldEvent]);
+
+  const handleChangeDeskStyle = useCallback(
+    (next: SavedWorldDeskStyle) => {
+      setMembers((prev) =>
+        prev.map((m) => (m.id === currentUser.id ? { ...m, deskStyle: next } : m)),
+      );
+      if (deskSaveTimerRef.current !== null) window.clearTimeout(deskSaveTimerRef.current);
+      deskSaveTimerRef.current = window.setTimeout(() => {
+        deskSaveTimerRef.current = null;
+        persistUserUiPreferences({ worldDeskStyle: next });
+        sendWorldEvent("desk_style", { userId: currentUser.id, deskStyle: next });
+      }, 220);
+    },
+    [currentUser.id, sendWorldEvent, setMembers],
+  );
 
   // Snapshot live remote teammate positions outside render for minimap & City Map avatar pins.
   useEffect(() => {
@@ -210,5 +257,6 @@ export function useWorldExtras({
     handleRestartKarting,
     handleExitKarting,
     handleKartControl,
+    handleChangeDeskStyle,
   };
 }

@@ -75,8 +75,8 @@ export function WorldRacquetSetup({
         setupMode === "practice"
           ? "Free rally"
           : setupMode === "pvp"
-            ? "1v1 online · First to 11"
-            : "First to 11"
+            ? "1v1 online · First to 7"
+            : "First to 7"
       }
       footerRight={
         <button

@@ -109,6 +109,36 @@ export const SAVED_WORLD_GRAPHICS_QUALITIES = [
   "high",
 ] as const;
 export const SAVED_WORLD_FPS_CAPS = [30, 60, 120] as const;
+export const SAVED_WORLD_DESK_WOODS = [
+  "oak",
+  "walnut",
+  "birch",
+  "slate",
+  "sakura",
+] as const;
+export const SAVED_WORLD_DESK_WALLPAPERS = [
+  "code",
+  "terminal",
+  "ocean",
+  "sunset",
+  "lofi",
+] as const;
+export const SAVED_WORLD_DESK_PETS = [
+  "none",
+  "succulent",
+  "cactus",
+  "cat-fig",
+  "duck",
+  "matcha",
+  "coffee",
+  "globe",
+] as const;
+export const SAVED_WORLD_DESK_LAMPS = [
+  "banker",
+  "neon-bar",
+  "orb",
+  "none",
+] as const;
 
 export type SavedTheme = (typeof SAVED_THEMES)[number];
 export type SavedTimelineView = (typeof SAVED_TIMELINE_VIEWS)[number];
@@ -133,6 +163,21 @@ export type SavedWorldControlSlot = (typeof SAVED_WORLD_CONTROL_SLOTS)[number];
 export type SavedWorldGraphicsQuality =
   (typeof SAVED_WORLD_GRAPHICS_QUALITIES)[number];
 export type SavedWorldFpsCap = (typeof SAVED_WORLD_FPS_CAPS)[number];
+export type SavedWorldDeskWood = (typeof SAVED_WORLD_DESK_WOODS)[number];
+export type SavedWorldDeskWallpaper = (typeof SAVED_WORLD_DESK_WALLPAPERS)[number];
+export type SavedWorldDeskPet = (typeof SAVED_WORLD_DESK_PETS)[number];
+export type SavedWorldDeskLamp = (typeof SAVED_WORLD_DESK_LAMPS)[number];
+
+export interface SavedWorldDeskStyle {
+  woodFinish: SavedWorldDeskWood;
+  chairColor: string;
+  matColor: string;
+  rgbColor: string;
+  wallpaper: SavedWorldDeskWallpaper;
+  deskPet: SavedWorldDeskPet;
+  lampStyle: SavedWorldDeskLamp;
+  nameplateTag?: string;
+}
 
 export interface SavedWorldControlSlotLayout {
   dxPct: number;
@@ -188,6 +233,7 @@ export interface UserUiPreferences {
   tutorialCompletedAt?: string;
   browserNotifications?: boolean;
   worldStyle?: SavedWorldStyle;
+  worldDeskStyle?: SavedWorldDeskStyle;
   worldRenderSettings?: SavedWorldRenderSettings;
   worldControlSettings?: SavedWorldControlSettings;
   worldDeskIndex?: number;

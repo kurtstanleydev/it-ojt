@@ -14,6 +14,10 @@ import { unseatOutdoorPlayer } from "@/lib/world/engine/engine-stations";
 import type { EngineContext } from "@/lib/world/engine/engine-types";
 import { dismountVehicle } from "@/lib/world/engine/engine-vehicles";
 import { triggerWorldHaptic } from "@/lib/world/game-feel";
+import {
+  computeRacquetCameraPoseInto,
+  createRacquetCameraPoseOut,
+} from "@/lib/world/games/racquet-camera";
 import type { RacquetLiveFrame } from "@/lib/world/games/racquet-sim";
 import type { NearbyInteractable } from "@/lib/world/layout";
 import { buildFullScaleKartGpArena } from "@/lib/world/outdoors/karting-gp-arena";
@@ -36,6 +40,7 @@ const KART_INPUT_SCRATCH: KartRaceInput = {
   drift: 0,
   steer: 0,
 };
+const RACQUET_CAM_SCRATCH = createRacquetCameraPoseOut();
 
 function cloneKartFrameForReact(src: KartRaceLiveFrame): KartRaceLiveFrame {
   return {
@@ -224,16 +229,89 @@ export function stepActiveRacquetSim(ctx: EngineContext, dt: number): boolean {
   const frame: RacquetLiveFrame | null = ctx.activeRacquetFrame;
   if (!frame || !frame.active || ctx.activeInterior) return false;
   const isGuest = frame.perspective === "opponent";
-  const targetWx = from3dX(isGuest ? frame.opponentX : frame.playerX);
-  const targetWy = from3dZ(isGuest ? frame.opponentZ : frame.playerZ);
-  const movedDist = Math.hypot(targetWx - ctx.selfAvatar.x, targetWy - ctx.selfAvatar.y);
-  ctx.selfAvatar.x = targetWx;
-  ctx.selfAvatar.y = targetWy;
-  ctx.selfAvatar.yaw = isGuest ? 0 : Math.PI;
-  ctx.selfAvatar.jumpY = isGuest ? frame.opponentJumpY : frame.playerJumpY;
-  const moving = movedDist > 0.35;
-  ctx.selfAvatar.isMoving = moving;
-  if (moving) ctx.selfAvatar.walkPhase += dt * 13.5;
+  const selfX = isGuest ? frame.opponentX : frame.playerX;
+  const selfZ = isGuest ? frame.opponentZ : frame.playerZ;
+  const selfVx = isGuest ? frame.opponentVx : frame.playerVx;
+  const selfVz = isGuest ? frame.opponentVz : frame.playerVz;
+  const selfJump = isGuest ? frame.opponentJumpY : frame.playerJumpY;
+  const selfSwing = isGuest ? frame.opponentSwing : frame.playerSwing;
+  const selfKind = isGuest ? frame.opponentSwingKind : frame.playerSwingKind;
+  const selfSide = isGuest ? frame.opponentSideHand : frame.playerSideHand;
+  const selfDashT = isGuest ? 0 : frame.playerDashT;
+
+  ctx.selfAvatar.x = from3dX(selfX);
+  ctx.selfAvatar.y = from3dZ(selfZ);
+  ctx.selfAvatar.jumpY = selfJump;
+
+  // Detect jump-smash landing -> squash-and-stretch impulse + court landing dust!
+  if (ctx.prevRacquetJumpY > 0.05 && selfJump <= 0.01) {
+    ctx.selfLandingSquash = 1;
+    spawnDust3d(ctx, selfX, 0.06, selfZ, 4);
+    if (!ctx.reducedMotion) ctx.vfx.spawnLandingRing(selfX, 0.04, selfZ);
+  }
+  ctx.prevRacquetJumpY = selfJump;
+
+  // Detect Dive Dash / Quick Lunge burst -> court dust trail!
+  if (selfDashT > ctx.prevRacquetDashT + 0.06) {
+    spawnDust3d(ctx, selfX, 0.08, selfZ, 4);
+  }
+  ctx.prevRacquetDashT = selfDashT;
+
+  // Impact & glass wall ricochet camera shake pulses
+  if (frame.impactSeq !== ctx.lastRacquetImpactSeq) {
+    ctx.lastRacquetImpactSeq = frame.impactSeq;
+    const heavy = selfKind === "smash" || frame.opponentSwingKind === "smash" || frame.awakenTimer > 0;
+    ctx.racquetCameraShake = Math.max(ctx.racquetCameraShake, heavy ? 0.34 : 0.16);
+  }
+  if (frame.wallBounceSeq !== ctx.lastRacquetWallSeq) {
+    ctx.lastRacquetWallSeq = frame.wallBounceSeq;
+    ctx.racquetCameraShake = Math.max(ctx.racquetCameraShake, 0.18);
+  }
+  if (ctx.racquetCameraShake > 0) {
+    ctx.racquetCameraShake = Math.max(0, ctx.racquetCameraShake - dt * 1.6);
+  }
+
+  // Smooth directional court yaw (subtle turn toward movement/ball while always facing the net!)
+  const baseYaw = isGuest ? 0 : Math.PI;
+  const sideBias = Math.max(-0.28, Math.min(0.28, (isGuest ? 1 : -1) * selfVx * 0.032));
+  const targetYaw = baseYaw + sideBias;
+  let yawDiff = targetYaw - ctx.selfAvatar.yaw;
+  while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+  while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+  ctx.selfAvatar.yaw += yawDiff * (1 - Math.exp(-14 * dt));
+
+  const speed = Math.hypot(selfVx, selfVz);
+  ctx.selfAvatar.isMoving = speed > 0.35;
+  if (speed > 0.2) {
+    ctx.selfAvatar.walkPhase += dt * (9.5 + Math.min(1, speed / 8.5) * 6.5);
+  }
+
+  // Populate zero-GC scratch pose for full-body articulated avatar animation
+  const p = ctx.racquetPoseScratch;
+  p.isGuest = isGuest;
+  p.vx = selfVx;
+  p.vz = selfVz;
+  p.walkPhase = ctx.selfAvatar.walkPhase;
+  p.jumpY = selfJump;
+  p.landingSquash = ctx.selfLandingSquash;
+  p.swing = selfSwing;
+  p.swingKind = selfKind;
+  p.sideHand = selfSide;
+  p.charge = isGuest ? 0 : frame.playerCharge;
+  p.dashT = selfDashT;
+  p.dashDirX = frame.playerDashDirX;
+  p.dashDirZ = frame.playerDashDirZ;
+  p.ballDx = frame.ballX - selfX;
+  p.ballY = frame.ballY;
+  p.ballDz = frame.ballZ - selfZ;
+  p.awakened = frame.awakenTimer > 0;
+  p.pointReaction =
+    frame.phase !== "point_pause" || frame.pointOutcome === "none"
+      ? "none"
+      : (isGuest ? frame.pointOutcome === "opponent" : frame.pointOutcome === "player")
+        ? "win"
+        : "lose";
+
   if (ctx.lastNearbyKey !== "") {
     ctx.lastNearbyKey = "";
     ctx.state.onNearbyChange(null);
@@ -266,26 +344,30 @@ export function applyActivityCamera(ctx: EngineContext, dt: number): boolean {
   }
 
   if (!ctx.activeInterior && ctx.activeRacquetFrame?.active) {
-    const r = ctx.activeRacquetFrame;
-    const isGuest = r.perspective === "opponent";
-    const sideSign = isGuest ? -1 : 1;
-    const isPortrait = camera.aspect < 0.95;
-    const isBadminton = r.sport === "badminton";
-    const targetFov = isPortrait ? 56 : 47;
-    const localSelfX = (isGuest ? r.opponentX : r.playerX) - r.courtCenterX;
-    const localBallX = r.ballX - r.courtCenterX;
-    if (Math.abs(camera.fov - targetFov) > 0.15 || Math.abs(camera.near - 0.25) > 0.02) {
-      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 8);
+    const cam = computeRacquetCameraPoseInto(RACQUET_CAM_SCRATCH, ctx.activeRacquetFrame, camera.aspect);
+    const fovAlpha = 1 - Math.exp(-9 * dt);
+    if (Math.abs(camera.fov - cam.fov) > 0.1 || Math.abs(camera.near - 0.25) > 0.02) {
+      camera.fov += (cam.fov - camera.fov) * fovAlpha;
       camera.near = 0.25;
       camera.updateProjectionMatrix();
     }
     camera.up.set(0, 1, 0);
-    const distZ = (isBadminton ? 12.6 : 11.4) * (isPortrait ? 1.24 : 1.0);
-    const camY = (isBadminton ? 6.75 : 6.15) * (isPortrait ? 1.16 : 1.0);
-    desiredTargetScratch.set(r.courtCenterX + localSelfX * 0.32, camY, r.courtCenterZ + sideSign * distZ);
-    camera.position.lerp(desiredTargetScratch, Math.min(1, dt * 7.5));
-    desiredTargetScratch.set(r.courtCenterX + localBallX * 0.22, 1.05, r.courtCenterZ - sideSign * 0.8);
-    orbit.lookAt.lerp(desiredTargetScratch, Math.min(1, dt * 9));
+
+    let shakeX = 0;
+    let shakeY = 0;
+    if (!ctx.reducedMotion && ctx.racquetCameraShake > 0.005) {
+      const now = performance.now();
+      const amp = ctx.racquetCameraShake * 0.26;
+      shakeX = Math.sin(now * 0.072) * amp;
+      shakeY = Math.cos(now * 0.089) * amp * 0.72;
+    }
+
+    const posAlpha = 1 - Math.exp(-8.5 * dt);
+    const lookAlpha = 1 - Math.exp(-11.5 * dt);
+    desiredTargetScratch.set(cam.camX + shakeX, cam.camY + shakeY, cam.camZ);
+    camera.position.lerp(desiredTargetScratch, posAlpha);
+    desiredTargetScratch.set(cam.lookX, cam.lookY, cam.lookZ);
+    orbit.lookAt.lerp(desiredTargetScratch, lookAlpha);
     camera.lookAt(orbit.lookAt);
     return true;
   }

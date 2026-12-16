@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, MapPin } from "lucide-react";
+import { ArrowUpRight, MapPin, Paintbrush } from "lucide-react";
 import Link from "next/link";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { buildMemberProfileHref } from "@/lib/profile/profile-links";
@@ -12,6 +12,7 @@ interface WorldMenuTeamTabProps {
   onlineUserIds: readonly string[];
   currentUserId: string;
   onWalkToDesk: (memberId: string) => void;
+  onCustomizeOwnDesk?: () => void;
   onClose: () => void;
 }
 
@@ -20,6 +21,7 @@ export function WorldMenuTeamTab({
   onlineUserIds,
   currentUserId,
   onWalkToDesk,
+  onCustomizeOwnDesk,
   onClose,
 }: WorldMenuTeamTabProps) {
   const onlineSet = new Set(onlineUserIds);
@@ -137,6 +139,20 @@ export function WorldMenuTeamTab({
               </div>
 
               <div className="flex shrink-0 items-center gap-1.5">
+                {isSelf && onCustomizeOwnDesk ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onCustomizeOwnDesk();
+                      onClose();
+                    }}
+                    title="Customize your desk"
+                    aria-label="Customize your desk"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-primary/35 bg-primary/8 text-primary transition-colors active:scale-95 hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <Paintbrush className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => {

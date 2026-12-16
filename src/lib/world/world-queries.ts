@@ -197,6 +197,7 @@ export async function getWorldInitialData(params: {
     string,
     {
       worldStyle?: ReturnType<typeof parseUserUiPreferences>["worldStyle"];
+      worldDeskStyle?: ReturnType<typeof parseUserUiPreferences>["worldDeskStyle"];
       worldDeskIndex?: number;
     }
   >();
@@ -204,6 +205,7 @@ export async function getWorldInitialData(params: {
     const parsed = parseUserUiPreferences(row.ui_preferences);
     prefsByUser.set(row.id, {
       worldStyle: parsed.worldStyle,
+      worldDeskStyle: parsed.worldDeskStyle,
       worldDeskIndex: parsed.worldDeskIndex,
     });
   }
@@ -248,6 +250,7 @@ export async function getWorldInitialData(params: {
       loggedDaysCount: daysByUser.get(m.id) ?? 0,
       preferredDeskIndex: mPrefs?.worldDeskIndex ?? null,
       worldStyle: mPrefs?.worldStyle ?? null,
+      deskStyle: mPrefs?.worldDeskStyle ?? null,
     };
   });
 
@@ -305,6 +308,7 @@ export async function getWorldInitialData(params: {
     currentUserId,
     isAdmin,
     initialWorldStyle: parsedPrefs.worldStyle ?? null,
+    initialWorldDeskStyle: parsedPrefs.worldDeskStyle ?? null,
     initialWorldRenderSettings: parsedPrefs.worldRenderSettings ?? null,
     initialWorldControlSettings: parsedPrefs.worldControlSettings ?? null,
     initialDeskIndex: parsedPrefs.worldDeskIndex ?? null,

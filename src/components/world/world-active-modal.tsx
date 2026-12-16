@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import type { DeskLogUpdatePayload } from "@/components/world/world-desk-panel";
 import type { WorldShopActionPayload } from "@/components/world/world-shop-panel";
 import type { NotificationsPayload } from "@/lib/notifications/notification-helpers";
+import type { SavedWorldDeskStyle } from "@/lib/preferences/constants";
 import type {
   WorldActivePanel,
   WorldCorkboardPost,
@@ -86,6 +87,7 @@ interface WorldActiveModalProps {
   onWaveAt: (member: WorldMemberSnapshot) => void;
   onWalkToDesk: (memberId: string) => void;
   onDailyLogUpdated: (payload: DeskLogUpdatePayload) => void;
+  onChangeDeskStyle?: (next: SavedWorldDeskStyle) => void;
   onPostCreated: (post: WorldCorkboardPost) => void;
   onPostDeleted: (id: string) => void;
   onReflectionSaved: (next: WorldWeeklyReflectionDraft) => void;
@@ -130,6 +132,7 @@ export function WorldActiveModal({
   onWaveAt,
   onWalkToDesk,
   onDailyLogUpdated,
+  onChangeDeskStyle,
   onPostCreated,
   onPostDeleted,
   onReflectionSaved,
@@ -148,15 +151,17 @@ export function WorldActiveModal({
     if (!member) return null;
     return (
       <WorldDeskPanel
-        key={member.id}
+        key={`${member.id}:${activePanel.initialTab ?? "overview"}`}
         member={member}
         todayManila={stats.todayManila}
         defaultBreakMinutes={stats.defaultBreakMinutes}
         isSelf={member.id === currentUserId}
         isSitting={isSitting}
+        initialTab={activePanel.initialTab}
         onToggleSit={onToggleSit}
         onWave={() => onWaveAt(member)}
         onDailyLogUpdated={onDailyLogUpdated}
+        onChangeDeskStyle={member.id === currentUserId ? onChangeDeskStyle : undefined}
         onClose={onClose}
       />
     );

@@ -1,13 +1,13 @@
 import type * as THREE from "three";
+import type { SavedWorldDeskStyle } from "@/lib/preferences/constants";
 import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { OFFICE_FLOOR_Y } from "@/lib/world/layout";
 import { batchDeskFurniture, deskContactShadows } from "@/lib/world/studio/desk-batches";
+import { createDeskSharedKit } from "@/lib/world/studio/desk-kit";
 import {
-  createDeskSharedKit,
-  getDeskScreenMaterial,
-  getDeskStatusMaterial,
-} from "@/lib/world/studio/desk-kit";
-import { buildDeskWorkstation } from "@/lib/world/studio/desk-workstation";
+  buildDeskWorkstation,
+  type DeskCustomController,
+} from "@/lib/world/studio/desk-workstation";
 import { to3dX, to3dZ } from "@/lib/world/studio/room-types";
 import type {
   WorldDeskSlot,
@@ -23,6 +23,11 @@ export interface ThreeDesksHandles {
   balancedDetailGroup: THREE.Group;
   highDetailGroup: THREE.Group;
   updateDeskStatus: (memberId: string, shiftStatus: WorldShiftStatus) => void;
+  updateDeskStyle: (
+    memberId: string,
+    deskStyle: SavedWorldDeskStyle | null | undefined,
+    shiftStatus: WorldShiftStatus,
+  ) => void;
 }
 
 export function buildThreeDesks(
@@ -34,8 +39,7 @@ export function buildThreeDesks(
   const interactables: THREE.Object3D[] = [];
   const trophies: THREE.Object3D[] = [];
   const highlightRings = new Map<string, THREE.Mesh>();
-  const screenMeshesByMember = new Map<string, THREE.Mesh[]>();
-  const statusBarByMember = new Map<string, THREE.Mesh>();
+  const controllerByMember = new Map<string, DeskCustomController>();
   const balancedDetailGroup = new three.Group();
   const highDetailGroup = new three.Group();
   parent.add(balancedDetailGroup, highDetailGroup);
@@ -58,13 +62,13 @@ export function buildThreeDesks(
     );
     live.add(built.statusBar);
     for (const screen of built.deskScreens) live.add(screen);
+    for (const obj of built.liveObjects) live.add(obj);
     if (built.trophyStar) {
       live.add(built.trophyStar);
       trophies.push(built.trophyStar);
     }
     if (member) {
-      screenMeshesByMember.set(member.id, built.deskScreens);
-      statusBarByMember.set(member.id, built.statusBar);
+      if (built.customController) controllerByMember.set(member.id, built.customController);
       if (built.highlightRing) highlightRings.set(member.id, built.highlightRing);
       if (built.hitProxy) interactables.push(built.hitProxy);
     }
@@ -119,15 +123,15 @@ export function buildThreeDesks(
   optimizeStaticSubtree(three, highDetailGroup, deskOpt);
 
   function updateDeskStatus(memberId: string, shiftStatus: WorldShiftStatus) {
-    const meshes = screenMeshesByMember.get(memberId);
-    if (meshes) {
-      const mat = getDeskScreenMaterial(kit, shiftStatus);
-      for (const m of meshes) m.material = mat;
-    }
-    const bar = statusBarByMember.get(memberId);
-    if (bar) {
-      bar.material = getDeskStatusMaterial(kit, shiftStatus);
-    }
+    controllerByMember.get(memberId)?.applyStatus(shiftStatus);
+  }
+
+  function updateDeskStyle(
+    memberId: string,
+    deskStyle: SavedWorldDeskStyle | null | undefined,
+    shiftStatus: WorldShiftStatus,
+  ) {
+    controllerByMember.get(memberId)?.applyStyle(deskStyle, shiftStatus);
   }
 
   return {
@@ -138,5 +142,6 @@ export function buildThreeDesks(
     balancedDetailGroup,
     highDetailGroup,
     updateDeskStatus,
+    updateDeskStyle,
   };
 }

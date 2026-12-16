@@ -1,10 +1,11 @@
 import type * as THREE from "three";
 import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import type { RacquetLiveFrame } from "@/lib/world/games/racquet-sim";
-import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
+import { isPotatoQuality } from "@/lib/world/graphics-profile";
 import { aabbFromCenter, circleHitbox, type WorldHitbox } from "@/lib/world/hitboxes";
 import { softBox } from "@/lib/world/model-geometry";
 import { createMiniSignTexture, type DistrictMaterials } from "@/lib/world/outdoors/district-shared";
+import { createRacquetMatchVisuals } from "@/lib/world/outdoors/racquet-vfx";
 import {
   addBadmintonComplexExpansion,
   addPickleballComplexExpansion,
@@ -16,10 +17,7 @@ import {
   addTeamDugoutShelter,
   addUmpireChairAndScoreboard,
   addWindscreenBackdrop,
-  buildArticulatedRivalRig,
-  buildRacquetEquipment,
   createCourtNetTexture,
-  createPickleballTexture,
 } from "@/lib/world/outdoors/sports-court-props";
 import type { SkyPalette } from "@/lib/world/sky";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
@@ -48,7 +46,6 @@ export function buildSportsCourtHitboxes(): WorldHitbox[] {
   const { x: bx, y: by } = BADMINTON_COURT_POS;
   const { x: px, y: py } = PICKLEBALL_COURT_POS;
   return [
-    // Badminton Arena net posts, 6 stadium masts, dugout, umpire/scoreboard, baseline windscreens & sign
     circleHitbox(bx - 194, by, 10), circleHitbox(bx + 194, by, 10),
     circleHitbox(bx - 314, by - 436, 12), circleHitbox(bx + 314, by - 436, 12),
     circleHitbox(bx - 314, by, 12), circleHitbox(bx + 314, by, 12),
@@ -57,7 +54,6 @@ export function buildSportsCourtHitboxes(): WorldHitbox[] {
     aabbFromCenter(bx + 260, by - 44, 46, 178),
     aabbFromCenter(bx, by - 450, 440, 14), aabbFromCenter(bx, by + 450, 440, 14),
     aabbFromCenter(bx + 244, by + 424, 62, 18),
-    // Pickleball Club net posts, 6 stadium masts, cabana/rack/hopper, umpire/scoreboard, windscreens & sign
     circleHitbox(px - 196, py, 10), circleHitbox(px + 196, py, 10),
     circleHitbox(px - 314, py - 374, 12), circleHitbox(px + 314, py - 374, 12),
     circleHitbox(px + 314, py - 184, 12), circleHitbox(px - 314, py - 184, 12),
@@ -115,19 +111,15 @@ function addArenaSignboard(
 }
 
 const LW = 0.075;
-// Widened Badminton regulation court lines (9.2m x 17.6m -> halfW=4.6, halfL=8.8)
 const BADMINTON_LINES: ReadonlyArray<readonly [number, number, number, number]> = [
   [0, -8.8, 9.2, LW], [0, 8.8, 9.2, LW], [0, -7.85, 9.2, LW], [0, 7.85, 9.2, LW],
   [0, -2.5, 9.2, LW], [0, 2.5, 9.2, LW], [-4.6, 0, LW, 17.6], [4.6, 0, LW, 17.6],
   [-3.95, 0, LW, 17.6], [3.95, 0, LW, 17.6], [0, -5.65, LW, 6.3], [0, 5.65, LW, 6.3],
 ];
-// Widened Pickleball court lines (9.2m x 15.6m -> halfW=4.6, halfL=7.8, kitchenZ=2.75)
 const PICKLEBALL_LINES: ReadonlyArray<readonly [number, number, number, number]> = [
   [0, -7.8, 9.2, LW], [0, 7.8, 9.2, LW], [0, -2.75, 9.2, LW], [0, 2.75, 9.2, LW],
   [-4.6, 0, LW, 15.6], [4.6, 0, LW, 15.6], [0, -5.275, LW, 5.05], [0, 5.275, LW, 5.05],
 ];
-
-const TRAIL_LEN = 8;
 
 export function buildOutdoorSportsCourts(
   three: typeof THREE, parent: THREE.Object3D, mats: DistrictMaterials,
@@ -205,65 +197,11 @@ export function buildOutdoorSportsCourts(
   optimizeStaticSubtree(three, badmintonGroup, optOpts);
   optimizeStaticSubtree(three, pickleballGroup, optOpts);
 
-  // 3. Live 3D Match Visuals (hidden by default -> 0 idle draw calls!)
-  const matchLiveRoot = new three.Group();
-  matchLiveRoot.visible = false;
+  // 3. Live 3D Match Visuals (0 idle draw calls when hidden!)
+  const matchVisuals = createRacquetMatchVisuals(three, parent, mats, wallGlowMat, anisotropy);
 
-  const shuttleGroup = new three.Group();
-  const cork = new three.Mesh(new three.SphereGeometry(0.072, 10, 8), new three.MeshLambertMaterial({ color: "#FEF3C7" }));
-  const skirt = new three.Mesh(new three.CylinderGeometry(0.165, 0.056, 0.22, 10, 1, true), new three.MeshLambertMaterial({ color: "#FFFFFF", side: three.DoubleSide }));
-  skirt.position.y = 0.12;
-  const band = new three.Mesh(new three.CylinderGeometry(0.066, 0.062, 0.032, 10), new three.MeshLambertMaterial({ color: "#EF4444" }));
-  band.position.y = 0.028;
-  shuttleGroup.add(cork, skirt, band);
-
-  const pickleMesh = new three.Mesh(
-    new three.SphereGeometry(0.105, 12, 10),
-    new three.MeshLambertMaterial({ map: createPickleballTexture(three, anisotropy) }),
-  );
-  const ballShadow = new three.Mesh(
-    new three.CircleGeometry(0.22, 12),
-    new three.MeshBasicMaterial({ color: "#0F172A", transparent: true, opacity: 0.4, depthWrite: false }),
-  );
-  ballShadow.rotation.x = -Math.PI / 2; ballShadow.position.y = 0.048;
-
-  const landingRingMat = new three.MeshBasicMaterial({ color: "#FACC15", side: three.DoubleSide, transparent: true, opacity: 0.9 });
-  const landingRing = new three.Mesh(new three.RingGeometry(0.32, 0.48, 22), landingRingMat);
-  landingRing.rotation.x = -Math.PI / 2;
-
-  // Expanding 3D Impact Shockwave Ring (triggers on SMASH / PERFECT!)
-  const impactRingMat = new three.MeshBasicMaterial({ color: "#38BDF8", side: three.DoubleSide, transparent: true, opacity: 0, depthWrite: false });
-  const impactRing = new three.Mesh(new three.RingGeometry(0.18, 0.34, 20), impactRingMat);
-  impactRing.visible = false;
-
-  // Pooled 8-node Ball Trajectory Trail (1 InstancedMesh, hidden on Potato!)
-  const trailMat = new three.MeshBasicMaterial({ color: "#F8FAFC", transparent: true, opacity: 0.58, depthWrite: false });
-  const trailInst = new three.InstancedMesh(new three.SphereGeometry(0.068, 7, 6), trailMat, TRAIL_LEN);
-  trailInst.frustumCulled = false;
-  const trailPts = Array.from({ length: TRAIL_LEN }, () => ({ x: 0, y: -10, z: 0 }));
-  const trailDummy = new three.Object3D();
-  let trailHead = 0;
-
-  const rivalRig = buildArticulatedRivalRig(three, mats);
-  const playerRacketGroup = new three.Group();
-  const playerEq = buildRacquetEquipment(three, mats, "#38BDF8");
-  playerEq.rackRoot.position.set(-0.38, 0.76, 0.24);
-  playerEq.rackRoot.rotation.x = 0.58;
-  playerRacketGroup.add(playerEq.rackRoot);
-
-  const playerRingMat = new three.MeshBasicMaterial({ color: "#38BDF8", side: three.DoubleSide, transparent: true, opacity: 0.82 });
-  const playerRing = new three.Mesh(new three.RingGeometry(0.42, 0.54, 22), playerRingMat);
-  playerRing.rotation.x = -Math.PI / 2;
-
-  matchLiveRoot.add(shuttleGroup, pickleMesh, ballShadow, landingRing, impactRing, trailInst, rivalRig.group, playerRacketGroup, playerRing);
-  parent.add(matchLiveRoot);
-
-  const upVec = new three.Vector3(0, 1, 0);
-  const velDir = new three.Vector3();
   let activeSport: "badminton" | "pickleball" | null = null;
   let cachedQuality: WorldGraphicsQuality = "balanced";
-  let prevRivalX = 0, prevRivalZ = 0, rivalStride = 0;
-  let lastImpactSeq = 0, lastWallSeq = 0, impactT = 0, wallFlashT = 0;
   const LOD_RADIUS_SQ = 160 * 160;
 
   return {
@@ -279,146 +217,8 @@ export function buildOutdoorSportsCourts(
       pickleballGroup.visible = activeSport === "pickleball" || (camX - pCx) ** 2 + (camZ - pCz) ** 2 <= limitSq;
     },
     syncRacquetFrame(frame: RacquetLiveFrame | null) {
-      if (!frame || !frame.active) {
-        activeSport = null;
-        if (matchLiveRoot.visible) matchLiveRoot.visible = false;
-        return;
-      }
-      activeSport = frame.sport;
-      if (!matchLiveRoot.visible) {
-        matchLiveRoot.visible = true;
-        for (let i = 0; i < TRAIL_LEN; i += 1) { trailPts[i]!.x = frame.ballX; trailPts[i]!.y = frame.ballY; trailPts[i]!.z = frame.ballZ; }
-      }
-      const isBadminton = frame.sport === "badminton";
-      const isGuest = frame.perspective === "opponent";
-      shuttleGroup.visible = isBadminton;
-      pickleMesh.visible = !isBadminton;
-      rivalRig.eq.badm.visible = isBadminton;
-      rivalRig.eq.pick.visible = !isBadminton;
-      playerEq.badm.visible = isBadminton;
-      playerEq.pick.visible = !isBadminton;
-
-      if (isBadminton) {
-        shuttleGroup.position.set(frame.ballX, frame.ballY, frame.ballZ);
-        if (frame.ballVx * frame.ballVx + frame.ballVy * frame.ballVy + frame.ballVz * frame.ballVz > 0.05) {
-          velDir.set(-frame.ballVx, -frame.ballVy, -frame.ballVz).normalize();
-          shuttleGroup.quaternion.setFromUnitVectors(upVec, velDir);
-        }
-      } else {
-        pickleMesh.position.set(frame.ballX, frame.ballY, frame.ballZ);
-        pickleMesh.rotation.x += frame.ballVz * 0.06;
-        pickleMesh.rotation.z -= frame.ballVx * 0.06;
-      }
-      ballShadow.position.set(frame.ballX, 0.048, frame.ballZ);
-      ballShadow.scale.setScalar(Math.max(0.42, 1.15 - frame.ballY * 0.14));
-
-      // Pooled motion trail colored by Racket Rivals Tension or Pickleball Rivals Spin (off on Potato!)
-      const showTrail = !isPotatoQuality(cachedQuality) && frame.ballY > 0.18 && (frame.ballVx * frame.ballVx + frame.ballVz * frame.ballVz > 0.8);
-      trailInst.visible = showTrail;
-      if (showTrail) {
-        const trailHex = isBadminton
-          ? (frame.tension >= 80 ? 0xf43f5e : frame.tension >= 55 ? 0xf59e0b : frame.tension >= 30 ? 0x38bdf8 : 0xf8fafc)
-          : (frame.popUpReady ? 0xfacc15 : frame.spinKind === "topspin" ? 0x38bdf8 : frame.spinKind === "slice" ? 0x34d399 : 0xf8fafc);
-        trailMat.color.setHex(trailHex);
-        trailHead = (trailHead + 1) % TRAIL_LEN;
-        const hp = trailPts[trailHead]!;
-        hp.x = frame.ballX; hp.y = frame.ballY; hp.z = frame.ballZ;
-        const maxNodes = isLowQuality(cachedQuality) ? 4 : TRAIL_LEN;
-        for (let i = 0; i < TRAIL_LEN; i += 1) {
-          const p = trailPts[(trailHead - i + TRAIL_LEN) % TRAIL_LEN]!;
-          const sc = i < maxNodes ? Math.max(0.01, 1 - i / maxNodes) * (isBadminton ? 0.9 : 1.05) : 0.001;
-          trailDummy.position.set(p.x, p.y, p.z);
-          trailDummy.scale.setScalar(sc);
-          trailDummy.updateMatrix();
-          trailInst.setMatrixAt(i, trailDummy.matrix);
-        }
-        trailInst.instanceMatrix.needsUpdate = true;
-      }
-
-      // Impact & Racket Rivals Glass Wall Ricochet shockwave bursts
-      if (frame.wallBounceSeq !== lastWallSeq) {
-        lastWallSeq = frame.wallBounceSeq;
-        wallFlashT = 1;
-        if (!isPotatoQuality(cachedQuality)) {
-          impactT = 1;
-          impactRing.position.set(frame.ballX, Math.max(0.6, frame.ballY), frame.ballZ);
-          impactRing.rotation.set(0, Math.PI / 2, 0);
-          impactRingMat.color.setHex(0x38bdf8);
-          impactRing.visible = true;
-        }
-      }
-      if (wallFlashT > 0) {
-        wallFlashT = Math.max(0, wallFlashT - 0.075);
-        wallGlowMat.emissiveIntensity = 0.42 + wallFlashT * 2.4;
-      } else {
-        wallGlowMat.emissiveIntensity = isBadminton ? 0.42 + (frame.tension / 100) * 0.9 : 0.42;
-      }
-
-      if (frame.impactSeq !== lastImpactSeq) {
-        lastImpactSeq = frame.impactSeq;
-        if (!isPotatoQuality(cachedQuality)) {
-          impactT = 1;
-          impactRing.position.set(frame.ballX, Math.max(0.6, frame.ballY), frame.ballZ);
-          impactRing.rotation.set(0, 0, 0);
-          impactRingMat.color.setHex(frame.awakenTimer > 0 ? 0xfacc15 : frame.timingGrade === "perfect" ? 0x34d399 : 0xf43f5e);
-          impactRing.visible = true;
-        }
-      }
-      if (impactT > 0) {
-        impactT = Math.max(0, impactT - 0.085);
-        impactRing.scale.setScalar(1 + (1 - impactT) * 3.5);
-        impactRingMat.opacity = impactT * 0.88;
-        if (impactT <= 0) impactRing.visible = false;
-      }
-
-      const selfX = isGuest ? frame.opponentX : frame.playerX;
-      const selfZ = isGuest ? frame.opponentZ : frame.playerZ;
-      const selfSwing = isGuest ? frame.opponentSwing : frame.playerSwing;
-      const selfJump = isGuest ? frame.opponentJumpY : frame.playerJumpY;
-      const selfKind = isGuest ? frame.opponentSwingKind : frame.playerSwingKind;
-      const rivalX = isGuest ? frame.playerX : frame.opponentX;
-      const rivalZ = isGuest ? frame.playerZ : frame.opponentZ;
-      const rivalSwing = isGuest ? frame.playerSwing : frame.opponentSwing;
-      const rivalJump = isGuest ? frame.playerJumpY : frame.opponentJumpY;
-      const rivalKind = isGuest ? frame.playerSwingKind : frame.opponentSwingKind;
-
-      // Landing ring & player Awakening / Spirit / Sweet-Spot aura feedback
-      landingRing.position.set(frame.targetX, 0.055, frame.targetZ);
-      landingRingMat.color.setHex(frame.popUpReady ? 0xfacc15 : frame.inSweetSpot ? 0x34d399 : 0xf59e0b);
-      const pulse = frame.inSweetSpot || frame.popUpReady ? 1.1 + Math.sin(performance.now() * 0.02) * 0.14 : 1;
-      landingRing.scale.setScalar(pulse);
-      playerRing.position.set(selfX, 0.055, selfZ);
-      const auraHex = frame.awakenTimer > 0 ? 0xfacc15
-        : frame.spiritArmed ? (frame.spirit === "frost" ? 0x818cf8 : frame.spirit === "slam" ? 0xf59e0b : 0x38bdf8)
-          : frame.playerDashT > 0 ? 0x22d3ee
-            : frame.inSweetSpot ? 0x34d399 : 0x38bdf8;
-      playerRingMat.color.setHex(auraHex);
-      playerRing.scale.setScalar(frame.awakenTimer > 0 ? 1.28 : frame.playerDashT > 0 ? 1.18 : 1);
-
-      // Player forehand/backhand + jump-smash racket animation
-      playerRacketGroup.position.set(selfX, selfJump, selfZ);
-      playerRacketGroup.rotation.y = isGuest ? 0 : Math.PI;
-      const handSide = frame.playerSideHand >= 0 ? -1 : 1;
-      playerEq.rackRoot.position.set(handSide * 0.38, 0.78 + (selfKind === "smash" ? selfSwing * 0.34 : 0), 0.24);
-      const swingArc = Math.sin(selfSwing * Math.PI);
-      playerEq.rackRoot.rotation.x = selfSwing > 0 ? (selfKind === "smash" ? -0.35 + swingArc * 2.15 : 0.58 - swingArc * 1.55) : 0.58;
-      playerEq.rackRoot.rotation.z = selfSwing > 0 ? handSide * swingArc * 0.55 : handSide * 0.14;
-
-      // Articulated rival stride, body lean, balance arm & overhead smash arc
-      const rMove = Math.hypot(rivalX - prevRivalX, rivalZ - prevRivalZ);
-      prevRivalX = rivalX; prevRivalZ = rivalZ;
-      if (rMove > 0.008) rivalStride += Math.min(0.65, rMove * 2.8);
-      const strideSin = rMove > 0.008 ? Math.sin(rivalStride) : 0;
-      rivalRig.group.position.set(rivalX, rivalJump, rivalZ);
-      rivalRig.group.rotation.y = isGuest ? Math.PI : 0;
-      rivalRig.legL.rotation.x = strideSin * 0.62;
-      rivalRig.legR.rotation.x = -strideSin * 0.62;
-      const rSwingArc = Math.sin(rivalSwing * Math.PI);
-      rivalRig.bodyRoot.rotation.y = rivalSwing > 0 ? -rSwingArc * 0.34 : 0;
-      rivalRig.bodyRoot.rotation.x = rivalSwing > 0 && rivalKind === "smash" ? rSwingArc * 0.18 : 0;
-      rivalRig.leftArmPivot.rotation.x = -strideSin * 0.45 - rSwingArc * 0.4;
-      rivalRig.racketPivot.rotation.x = rivalSwing > 0 ? (rivalKind === "smash" ? -1.85 + rSwingArc * 2.35 : -rSwingArc * 1.45) : -0.14;
-      rivalRig.racketPivot.rotation.z = rivalSwing > 0 ? rSwingArc * 0.4 : 0.08;
+      activeSport = frame?.active ? frame.sport : null;
+      matchVisuals.syncFrame(frame, cachedQuality);
     },
   };
 }

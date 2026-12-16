@@ -417,6 +417,10 @@ export function WorldRosterDrawer({
                 onlineUserIds={onlineUserIds}
                 currentUserId={currentUserId}
                 onWalkToDesk={onWalkToDesk}
+                onCustomizeOwnDesk={() => {
+                  onWalkToDesk(currentUserId);
+                  onOpenPanel({ kind: "desk", memberId: currentUserId, initialTab: "customize" });
+                }}
                 onClose={onClose}
               />
             ) : null}

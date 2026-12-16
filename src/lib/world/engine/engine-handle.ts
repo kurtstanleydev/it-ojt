@@ -2,28 +2,20 @@ import { stopMotoAudio } from "@/lib/world/audio/moto-audio-engine";
 import { stopPandesalAudio } from "@/lib/world/audio/pandesal-audio";
 import { clearTransientInputs } from "@/lib/world/engine/engine-input";
 import {
-  applyInteriorLighting,
-  applyRenderQuality,
-  applySkyMood,
-  teardownInterior,
+  applyInteriorLighting, applyRenderQuality, applySkyMood, teardownInterior,
 } from "@/lib/world/engine/engine-lighting";
 import { cancelWalkTargets, placeRipple, spawnDust } from "@/lib/world/engine/engine-path-trail";
-import { endShowcase, getOrCreateRig, stopActiveWorkout } from "@/lib/world/engine/engine-props";
+import {
+  clearRacquetHandProp, endShowcase, getOrCreateRig, stopActiveWorkout, syncRacquetHandProp,
+} from "@/lib/world/engine/engine-props";
 import { broadcastCurrentMove, buildCurrentMovePayload } from "@/lib/world/engine/engine-remote-avatars";
 import {
   actOnInteriorStation, enterShop, exitShop, sitAtCampfire, sitOnLounge, startInteriorWalk,
   startOutdoorWalk, toggleSitAtMyDesk, triggerJump, triggerNearbyInteract, unseatInteriorPlayer, unseatOutdoorPlayer,
 } from "@/lib/world/engine/engine-stations";
+import { restartKartRace, startKartRace, stopKartRace } from "@/lib/world/engine/engine-activities";
 import {
-  restartKartRace,
-  startKartRace,
-  stopKartRace,
-} from "@/lib/world/engine/engine-activities";
-import {
-  nextMotoMontageShot,
-  stopMotoMontage,
-  toggleMotoMontage,
-  toggleMotoMontageMute,
+  nextMotoMontageShot, stopMotoMontage, toggleMotoMontage, toggleMotoMontageMute,
 } from "@/lib/world/engine/engine-moto-montage";
 import {
   boardJeepney, cycleActiveJeepneyLivery, dismountVehicle, honkActiveVehicle, mountMotorcycle,
@@ -31,11 +23,7 @@ import {
   toggleActiveMotorcycleFeature, toggleActiveMotorcycleHighBeam, toggleActiveMotorcycleShiftAssist,
   toggleActiveMotorcycleSignal,
 } from "@/lib/world/engine/engine-vehicles";
-import type {
-  EngineContext,
-  World3DEngineState,
-  World3DHandle,
-} from "@/lib/world/engine/engine-types";
+import type { EngineContext, World3DEngineState, World3DHandle } from "@/lib/world/engine/engine-types";
 import {
   AVATAR_RADIUS, BASKETBALL_HOOP_POS, buildWorldHitboxGrid, getGroundElevation, OUTDOOR_WORLD_BOUNDS, WORLD_ZONES,
 } from "@/lib/world/layout";
@@ -84,15 +72,9 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
     emote(emote: WorldEmoteId) {
       ctx.selfAvatar.emote = emote;
       ctx.selfAvatar.emoteExpiresAt = Date.now() + 3600;
-      const ex = ctx.activeInterior
-        ? ctx.interiorPlayer.x
-        : to3dX(ctx.selfAvatar.x);
-      const ey = ctx.activeInterior
-        ? 0
-        : getGroundElevation(ctx.selfAvatar.x, ctx.selfAvatar.y);
-      const ez = ctx.activeInterior
-        ? ctx.interiorPlayer.z
-        : to3dZ(ctx.selfAvatar.y);
+      const ex = ctx.activeInterior ? ctx.interiorPlayer.x : to3dX(ctx.selfAvatar.x);
+      const ey = ctx.activeInterior ? 0 : getGroundElevation(ctx.selfAvatar.x, ctx.selfAvatar.y);
+      const ez = ctx.activeInterior ? ctx.interiorPlayer.z : to3dZ(ctx.selfAvatar.y);
       if (!ctx.reducedMotion) ctx.vfx.spawnEmoteBurst(ex, ey, ez, emote);
       if (emote === "cheer" || emote === "uwian") triggerJump(ctx);
     },
@@ -209,14 +191,8 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
     },
     walkToPoint(wx: number, wy: number) {
       if (ctx.activeInterior) exitShop(ctx);
-      const cx = Math.max(
-        OUTDOOR_WORLD_BOUNDS.minX + 6,
-        Math.min(OUTDOOR_WORLD_BOUNDS.maxX - 6, wx),
-      );
-      const cy = Math.max(
-        OUTDOOR_WORLD_BOUNDS.minY + 6,
-        Math.min(OUTDOOR_WORLD_BOUNDS.maxY - 6, wy),
-      );
+      const cx = Math.max(OUTDOOR_WORLD_BOUNDS.minX + 6, Math.min(OUTDOOR_WORLD_BOUNDS.maxX - 6, wx));
+      const cy = Math.max(OUTDOOR_WORLD_BOUNDS.minY + 6, Math.min(OUTDOOR_WORLD_BOUNDS.maxY - 6, wy));
       startOutdoorWalk(ctx, cx, cy);
     },
     teleportToZone(zoneId: string) {
@@ -289,10 +265,17 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
         if (ctx.activeVehicle) dismountVehicle(ctx);
         if (ctx.selfAvatar.sittingAtDeskUserId || ctx.selfAvatar.sittingSpot) unseatOutdoorPlayer(ctx);
         cancelWalkTargets(ctx);
+        ctx.lastRacquetImpactSeq = frame.impactSeq;
+        ctx.lastRacquetWallSeq = frame.wallBounceSeq;
+        ctx.prevRacquetJumpY = 0;
+        ctx.prevRacquetDashT = 0;
+        ctx.racquetCameraShake = 0;
       }
       if (!frame?.active && ctx.activeRacquetFrame?.active) {
         ctx.selfAvatar.jumpY = 0;
+        ctx.racquetCameraShake = 0;
       }
+      syncRacquetHandProp(ctx, frame?.active ? frame.sport : null);
       ctx.activeRacquetFrame = frame;
       ctx.outdoors.syncRacquetFrame(frame);
     },
@@ -332,10 +315,7 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
       ctx.arrivalEndMs = 0;
       const maxD = ctx.activeInterior ? ctx.activeInterior.cameraConfig.maxDist : 56;
       const minD = ctx.activeInterior ? ctx.activeInterior.cameraConfig.minDist : 5;
-      ctx.orbit.targetDistance = Math.max(
-        minD,
-        Math.min(maxD, ctx.orbit.targetDistance + delta),
-      );
+      ctx.orbit.targetDistance = Math.max(minD, Math.min(maxD, ctx.orbit.targetDistance + delta));
     },
     resetCamera() {
       if (ctx.activeInterior) {
@@ -413,7 +393,20 @@ export function updateEngineState(ctx: EngineContext, next: World3DEngineState) 
     ctx.outdoorPathfinder = new WorldPathfinder(ctx.hitboxGrid, OUTDOOR_WORLD_BOUNDS, 28, AVATAR_RADIUS);
   }
   if (next.members !== prevMembers) {
-    for (const m of next.members) ctx.desks3d.updateDeskStatus(m.id, m.shiftStatus);
+    const prevById = new Map(prevMembers.map((m) => [m.id, m]));
+    let deskGeomChanged = false;
+    for (const m of next.members) {
+      const prev = prevById.get(m.id);
+      if (!prev || prev.deskStyle !== m.deskStyle) {
+        ctx.desks3d.updateDeskStyle(m.id, m.deskStyle, m.shiftStatus);
+        deskGeomChanged = true;
+      } else if (prev.shiftStatus !== m.shiftStatus) {
+        ctx.desks3d.updateDeskStatus(m.id, m.shiftStatus);
+      }
+    }
+    if (deskGeomChanged && ctx.renderer.shadowMap.enabled) {
+      ctx.renderer.shadowMap.needsUpdate = true;
+    }
   }
   if (next.unreadNotificationsCount !== prevUnread) ctx.outdoors.setMailboxUnread(next.unreadNotificationsCount > 0);
   if (next.pendingReviewCount !== prevPending) ctx.room.reviewBeacon.visible = next.isAdmin && next.pendingReviewCount > 0;
@@ -458,6 +451,7 @@ export function destroyEngine(
   ctx.projector.dispose();
 
   endShowcase(ctx);
+  clearRacquetHandProp(ctx);
   teardownInterior(ctx);
   ctx.sunLight.shadow.dispose();
   ctx.envCache.dispose();

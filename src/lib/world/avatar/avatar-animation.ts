@@ -1,4 +1,5 @@
 import { applyBasketballPose } from "@/lib/world/avatar/avatar-pose-basketball";
+import { applyRacquetAvatarPose } from "@/lib/world/avatar/avatar-pose-racquet";
 import { applyPickleballKembotPose } from "@/lib/world/avatar/avatar-pickleball-glam";
 import {
   applyActivityPose,
@@ -211,6 +212,23 @@ export function updateAvatarPose(
   // 1b. Kuroko Half-Court Basketball Poses & Zone Eye Lightning
   if (poseOpts.basketballPose) {
     applyBasketballPose(parts, poseOpts.basketballPose, poseOpts.nowSec, poseOpts.reducedMotion);
+    return;
+  }
+
+  // 1b2. Articulated Badminton & Pickleball Rivals Full-Body Pose (+ Pickleball Glam Overlay!)
+  if (poseOpts.racquetPose) {
+    applyRacquetAvatarPose(parts, state, poseOpts.racquetPose, poseOpts.nowSec, dt, poseOpts.reducedMotion);
+    const glamOn = Boolean(poseOpts.pickleballGlam);
+    if (parts.pickleballGlamSkirt) {
+      parts.pickleballGlamSkirt.visible = glamOn;
+      if (glamOn) parts.pickleballGlamSkirt.scale.set(buildWidth * 1.05, 1, buildDepth * 1.05);
+    }
+    if (parts.pickleballGlamBow) parts.pickleballGlamBow.visible = glamOn;
+    if (glamOn) {
+      if (pocketMesh) pocketMesh.visible = false;
+      if (lanyardCardGroup) lanyardCardGroup.visible = false;
+      if (lanyardStrapMesh) lanyardStrapMesh.visible = false;
+    }
     return;
   }
 
