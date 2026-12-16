@@ -165,17 +165,59 @@ export function makeChevronBoardTex(three: typeof THREE, anisotropy: number) {
   }, { anisotropy });
 }
 
+/** Translucent iridescent Mario-Kart rainbow crystal prism texture (clear glass center + vivid spectral edges). */
 export function makeGpItemBoxTex(three: typeof THREE, anisotropy: number) {
   return makeCanvasTexture(three, 128, 128, (ctx) => {
-    const grad = ctx.createLinearGradient(0, 0, 128, 128);
-    grad.addColorStop(0, "#38BDF8"); grad.addColorStop(0.5, "#6366F1"); grad.addColorStop(1, "#F59E0B");
-    ctx.fillStyle = grad; ctx.fillRect(0, 0, 128, 128);
-    ctx.strokeStyle = "#F8FAFC"; ctx.lineWidth = 10; ctx.strokeRect(7, 7, 114, 114);
-    ctx.strokeStyle = "rgba(15,23,42,0.45)"; ctx.lineWidth = 3; ctx.strokeRect(15, 15, 98, 98);
-    ctx.fillStyle = "#0F172A"; ctx.font = "900 80px ui-sans-serif, system-ui, sans-serif";
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText("?", 67, 72);
-    ctx.fillStyle = "#FEF08A"; ctx.fillText("?", 64, 68);
+    ctx.clearRect(0, 0, 128, 128);
+
+    // Vivid spectral rainbow glass rim with crystal-clear translucent center so inner 3D `?` pops sharply
+    const rainbow = ctx.createLinearGradient(0, 0, 128, 128);
+    rainbow.addColorStop(0.0, "rgba(0, 229, 255, 0.92)");
+    rainbow.addColorStop(0.2, "rgba(59, 130, 246, 0.88)");
+    rainbow.addColorStop(0.42, "rgba(168, 85, 247, 0.86)");
+    rainbow.addColorStop(0.62, "rgba(236, 72, 153, 0.88)");
+    rainbow.addColorStop(0.82, "rgba(250, 204, 21, 0.92)");
+    rainbow.addColorStop(1.0, "rgba(16, 185, 129, 0.92)");
+    ctx.fillStyle = rainbow;
+    ctx.fillRect(0, 0, 128, 128);
+
+    // Punch a clear crystal window in the middle of each face so the suspended 3D `?` has maximum clarity
+    ctx.save();
+    ctx.globalCompositeOperation = "destination-out";
+    const clearWin = ctx.createRadialGradient(64, 64, 14, 64, 64, 58);
+    clearWin.addColorStop(0.0, "rgba(0, 0, 0, 0.86)");
+    clearWin.addColorStop(0.58, "rgba(0, 0, 0, 0.68)");
+    clearWin.addColorStop(0.84, "rgba(0, 0, 0, 0.22)");
+    clearWin.addColorStop(1.0, "rgba(0, 0, 0, 0.0)");
+    ctx.fillStyle = clearWin;
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.restore();
+
+    // Cut-crystal diagonal refraction facets & bright glass specular streak
+    ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(128, 0); ctx.lineTo(64, 64); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "rgba(56, 189, 248, 0.18)";
+    ctx.beginPath(); ctx.moveTo(0, 128); ctx.lineTo(128, 128); ctx.lineTo(64, 64); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "rgba(255, 255, 255, 0.36)";
+    ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(36, 0); ctx.lineTo(0, 36); ctx.lineTo(0, 12); ctx.closePath(); ctx.fill();
+
+    // Crisp iridescent beveled outer frame & bright white crystal corner gleams
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.96)";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, 122, 122);
+    ctx.strokeStyle = rainbow;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(9, 9, 110, 110);
+
+    // Subtle prism corner diagonals toward the clear center window
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(10, 10); ctx.lineTo(34, 34);
+    ctx.moveTo(118, 10); ctx.lineTo(94, 34);
+    ctx.moveTo(10, 118); ctx.lineTo(34, 94);
+    ctx.moveTo(118, 118); ctx.lineTo(94, 94);
+    ctx.stroke();
   }, { anisotropy });
 }
 

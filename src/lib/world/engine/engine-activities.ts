@@ -24,6 +24,7 @@ import { buildFullScaleKartGpArena } from "@/lib/world/outdoors/karting-gp-arena
 import { KARTING_PIT_POS } from "@/lib/world/outdoors/karting-track";
 import { isInsidePickleballCourt } from "@/lib/world/outdoors/sports-courts";
 import { playWorldChime, setWorldSoundtrackDuck } from "@/lib/world/sfx";
+import { playKartRaceStepCues } from "@/lib/world/sfx-kart";
 import { from3dX, from3dZ } from "@/lib/world/three-room";
 import {
   createKartRaceState,
@@ -50,6 +51,7 @@ function cloneKartFrameForReact(src: KartRaceLiveFrame): KartRaceLiveFrame {
     items: {
       ...src.items,
       itemBoxes: [...src.items.itemBoxes],
+      itemBoxRespawn: [...src.items.itemBoxRespawn],
       bananas: src.items.bananas.map((b) => ({ ...b })),
       shells: src.items.shells.map((s) => ({ ...s })),
     },
@@ -205,9 +207,12 @@ export function stepActiveKartRaceSim(ctx: EngineContext, dt: number, nowMs: num
   const prevStatus = st.status;
   const prevCountTick = Math.ceil(st.countdownSec);
   const prevRoulette = st.rouletteTimer;
+  const prevBoxSmashSeq = st.boxSmashSeq;
+  const prevPreview = ctx.activeKartFrame?.items.roulettePreview ?? null;
   const prevHeld = st.heldItem;
   const prevAir = st.airY;
   const prevSpin = st.spinOutTimer;
+  const prevCollisionSeq = st.collisionSeq;
   stepKartRace(st, KART_INPUT_SCRATCH, dt, nowMs);
 
   // Zero-GC in-place snapshot update every frame; clone only on 65ms React HUD tick!
@@ -220,29 +225,23 @@ export function stepActiveKartRaceSim(ctx: EngineContext, dt: number, nowMs: num
 
   ctx.selfAvatar.isMoving = false;
 
-  if (prevStatus === "countdown" && st.status === "countdown" && Math.ceil(st.countdownSec) < prevCountTick) {
-    playWorldChime(660);
+  const cues = playKartRaceStepCues({
+    prevStatus, status: st.status, prevCountTick, countdownSec: st.countdownSec,
+    prevDrifting, isDrifting: st.isDrifting, prevBoost, boostTimer: st.boostTimer, boostPeakKph: st.boostPeakKph,
+    prevRoulette, rouletteTimer: st.rouletteTimer, rouletteDuration: frame.items.rouletteDuration,
+    prevBoxSmashSeq, boxSmashSeq: st.boxSmashSeq,
+    prevPreview, roulettePreview: frame.items.roulettePreview, prevHeld, heldItem: st.heldItem,
+    prevAir, airY: st.airY, prevSpin, spinOutTimer: st.spinOutTimer,
+    prevCollisionSeq, collisionSeq: st.collisionSeq, lastCollisionKind: st.lastCollisionKind,
+    prevLap, lap: st.lap,
+  }, playWorldChime);
+  if (cues.haptic) triggerWorldHaptic(cues.haptic, ctx.reducedMotion);
+  if (cues.boostBurst) spawnDust3d(ctx, frame.player.x, 0.14, frame.player.z, 4);
+  if (cues.crashShake > 0) {
+    ctx.vehicleBumpShake = Math.max(ctx.vehicleBumpShake, cues.crashShake);
+    spawnDust3d(ctx, frame.player.x, 0.16, frame.player.z, 5);
   }
-  if (prevStatus === "countdown" && st.status === "racing") {
-    playWorldChime(990);
-    triggerWorldHaptic("bump", ctx.reducedMotion);
-  }
-  if (!prevDrifting && st.isDrifting) {
-    playWorldChime(520);
-    triggerWorldHaptic("tap", ctx.reducedMotion);
-  }
-  if (!prevBoost && st.boostTimer > 0) {
-    playWorldChime(st.boostPeakKph >= 125 ? 1080 : 920);
-    triggerWorldHaptic("heavy", ctx.reducedMotion);
-    spawnDust3d(ctx, frame.player.x, 0.14, frame.player.z, 4);
-  }
-  if (prevRoulette <= 0 && st.rouletteTimer > 0) { playWorldChime(780); triggerWorldHaptic("tap", ctx.reducedMotion); }
-  if (prevHeld === null && st.heldItem !== null) playWorldChime(1120);
-  if (prevHeld !== null && st.heldItem === null) { playWorldChime(960); triggerWorldHaptic("bump", ctx.reducedMotion); }
-  if (prevAir <= 0.05 && st.airY > 0.05) { playWorldChime(840); triggerWorldHaptic("bump", ctx.reducedMotion); }
-  if (prevSpin <= 0 && st.spinOutTimer > 0) { playWorldChime(320); triggerWorldHaptic("heavy", ctx.reducedMotion); }
-  if (st.lap > prevLap) playWorldChime(880);
-  if (prevStatus !== "finished" && st.status === "finished") playWorldChime(1046);
+  if (ctx.vehicleBumpShake > 0) ctx.vehicleBumpShake = Math.max(0, ctx.vehicleBumpShake - dt * 1.5);
   if (frame.isDrifting || frame.boostActive || frame.inGravel) {
     ctx.sprintDustAcc += dt;
     if (ctx.sprintDustAcc > 0.065) {
@@ -250,7 +249,10 @@ export function stepActiveKartRaceSim(ctx: EngineContext, dt: number, nowMs: num
       spawnDust3d(ctx, frame.player.x, 0.1, frame.player.z, 1);
     }
   }
-  const itemChanged = prevHeld !== st.heldItem || (prevRoulette > 0) !== (st.rouletteTimer > 0);
+  const itemChanged =
+    prevHeld !== st.heldItem ||
+    (prevRoulette > 0) !== (st.rouletteTimer > 0) ||
+    st.collisionSeq !== prevCollisionSeq;
   if (nowMs - ctx.lastKartHudMs >= 65 || prevStatus !== st.status || st.lap !== prevLap || itemChanged) {
     ctx.lastKartHudMs = nowMs;
     ctx.state.onKartRaceChange?.(cloneKartFrameForReact(frame));
@@ -375,9 +377,17 @@ export function applyActivityCamera(ctx: EngineContext, dt: number): boolean {
     const camYaw = p.spinning ? p.yaw : p.yaw + (p.visualYaw - p.yaw) * 0.24;
     const back = (ctx.activeKartFrame.boostActive ? 6.6 : 5.7) * (isPortrait ? 1.15 : 1.0);
     const airLift = Math.max(0, p.hopY - 0.14);
+    let shakeX = 0;
+    let shakeY = 0;
+    if (!ctx.reducedMotion && ctx.vehicleBumpShake > 0.01) {
+      const now = performance.now();
+      const amp = ctx.vehicleBumpShake * 0.34;
+      shakeX = Math.sin(now * 0.085) * amp;
+      shakeY = Math.cos(now * 0.105) * amp * 0.65;
+    }
     desiredTargetScratch.set(
-      p.x - Math.sin(camYaw) * back,
-      (isPortrait ? 3.2 : 2.75) + airLift * 0.55,
+      p.x - Math.sin(camYaw) * back + shakeX,
+      (isPortrait ? 3.2 : 2.75) + airLift * 0.55 + shakeY,
       p.z - Math.cos(camYaw) * back,
     );
     camera.position.lerp(desiredTargetScratch, Math.min(1, dt * 9.5));

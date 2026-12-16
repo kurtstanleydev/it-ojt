@@ -226,11 +226,13 @@ export function projectOntoGpLoopInto(
     if (dSq < bestSq) {
       bestSq = dSq;
       const segLen = Math.sqrt(lenSq);
+      const signedCross = dx * -vz + dz * vx;
+      const distFromCenter = Math.sqrt(dSq);
       out.dist = loop.cumLen[i]! + t * segLen;
       out.segYaw = loop.segYaw[i]!;
       out.cx = cx;
       out.cz = cz;
-      out.lateral = (dx * -vz + dz * vx) / segLen;
+      out.lateral = distFromCenter === 0 ? 0 : signedCross >= 0 ? distFromCenter : -distFromCenter;
     }
   }
   return out;

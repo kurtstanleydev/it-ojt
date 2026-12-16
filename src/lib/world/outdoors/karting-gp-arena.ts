@@ -116,7 +116,7 @@ function buildGpRibbonAndCurbs(three: typeof THREE, track: KartTrackSpec, anisot
     const prev = ring[(i - 1 + count) % count]!; const cur = ring[i]!; const nxt = ring[(i + 1) % count]!;
     const cross = (cur.x - prev.x) * (nxt.z - cur.z) - (cur.z - prev.z) * (nxt.x - cur.x);
     const side = cross >= 0 ? -1 : 1;
-    const off = curbOut + 1.85;
+    const off = track.wallHalfWidth + 0.46;
     tirePts.push({ x: cur.x + rxA[i]! * off * side, z: cur.z + rzA[i]! * off * side, isRed: tirePts.length % 2 === 0 });
     lastT = i;
   }
@@ -137,13 +137,13 @@ function addGpPitComplexAndLandmarks(
   const slateMat = new three.MeshLambertMaterial({ color: track.biome === "heritage" ? "#A8825E" : "#334155" });
   const goldMat = new three.MeshLambertMaterial({ color: "#F59E0B" });
 
-  // East Pit Lane Apron + Pit Wall w/ Pinoy Graffiti + 4 Pit Garages flanking x = 104
-  const apron = new three.Mesh(new three.PlaneGeometry(13, 52), new three.MeshLambertMaterial({ color: "#3B424F", polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-  apron.rotation.x = -Math.PI / 2; apron.position.set(116.8, 0.02, 16); apron.receiveShadow = true;
+  // East Pit Lane Apron + Pit Wall w/ Pinoy Graffiti + 4 Pit Garages aligned 1:1 with wallHalfWidth (`104 + 8.4`)
+  const apron = new three.Mesh(new three.PlaneGeometry(11.6, 52), new three.MeshLambertMaterial({ color: "#3B424F", polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  apron.rotation.x = -Math.PI / 2; apron.position.set(118.4, 0.02, 16); apron.receiveShadow = true;
   const pitWall = new three.Mesh(softBox(three, 0.58, 1.32, 48, 0.05), whiteMat);
-  pitWall.position.set(110.6, 0.66, 16); pitWall.castShadow = true;
+  pitWall.position.set(113.1, 0.66, 16); pitWall.castShadow = true;
   const wallStripe = new three.Mesh(new three.BoxGeometry(0.62, 0.18, 48), accentMat);
-  wallStripe.position.set(110.6, 1.18, 16);
+  wallStripe.position.set(113.1, 1.18, 16);
   const pitGraf = new three.Mesh(
     new three.PlaneGeometry(24, 1.12),
     new three.MeshLambertMaterial({
@@ -152,17 +152,17 @@ function addGpPitComplexAndLandmarks(
     }),
   );
   pitGraf.rotation.y = -Math.PI / 2;
-  pitGraf.position.set(110.28, 0.62, 14);
+  pitGraf.position.set(112.78, 0.62, 14);
   staticGroup.add(apron, pitWall, wallStripe, pitGraf);
 
   for (let b = 0; b < 4; b += 1) {
     const gz = -1 + b * 11.0;
     const bay = new three.Mesh(softBox(three, 6.8, 4.4, 9.6, 0.08), slateMat);
-    bay.position.set(121.2, 2.2, gz); bay.castShadow = true;
+    bay.position.set(122.6, 2.2, gz); bay.castShadow = true;
     const roof = new three.Mesh(softBox(three, 8.2, 0.28, 10.0, 0.04), whiteMat);
-    roof.position.set(120.5, 4.5, gz);
+    roof.position.set(121.9, 4.5, gz);
     const fascia = new three.Mesh(new three.BoxGeometry(0.18, 0.54, 10.0), accentMat);
-    fascia.position.set(116.4, 4.4, gz);
+    fascia.position.set(117.8, 4.4, gz);
     staticGroup.add(bay, roof, fascia);
   }
 
@@ -346,7 +346,7 @@ export function buildFullScaleKartGpArena(
   root.add(tireInst);
 
   const sceneryGroup = buildBiomePerimeterScenery(three, root, track, dummy);
-  const trackProps = createGpTrackPropsController(three, root, track, anisotropy);
+  const trackProps = createGpTrackPropsController(three, root, track, anisotropy, initialQuality);
 
   const sharedShadow = createSoftRadialTexture(three, "rgba(10,14,22,0.58)", "rgba(10,14,22,0)");
   const playerRig = buildSculptedGoKartMesh(three, "#EF4444", "#FFFFFF", "01", true, anisotropy, sharedShadow);
@@ -366,6 +366,7 @@ export function buildFullScaleKartGpArena(
   const poseRig = (
     rig: BuiltGoKartRig, x: number, y: number, z: number, yaw: number, steer: number,
     spin: number, roll: number, pitch: number, boost: number, stage: 0 | 1 | 2 | 3,
+    dizzy: number, nowSec: number, idx: number,
   ) => {
     rig.group.position.set(x, 0.03 + y, z);
     rig.group.rotation.y = yaw;
@@ -373,8 +374,21 @@ export function buildFullScaleKartGpArena(
     rig.bodyPivot.rotation.x = pitch;
     rig.steerWheelPivot.rotation.z = -steer * 1.45;
     if (rig.driverHeadPivot) {
-      rig.driverHeadPivot.rotation.y = steer * 0.55;
-      rig.driverHeadPivot.rotation.z = -steer * 0.26;
+      const normalY = steer * 0.55;
+      const normalZ = -steer * 0.26;
+      if (dizzy > 0.005) {
+        // Smoothly blend cartoon dazed figure-8 head wobble & nod with normal steering lean
+        const wobbleY = Math.sin(nowSec * 10.5 + idx) * 0.58;
+        const wobbleZ = Math.sin(nowSec * 14.2 + idx * 1.7) * 0.44;
+        const wobbleX = Math.cos(nowSec * 11.4 + idx) * 0.24;
+        rig.driverHeadPivot.rotation.y = normalY * (1 - dizzy) + wobbleY * dizzy;
+        rig.driverHeadPivot.rotation.z = normalZ * (1 - dizzy) + wobbleZ * dizzy;
+        rig.driverHeadPivot.rotation.x = wobbleX * dizzy;
+      } else {
+        rig.driverHeadPivot.rotation.y = normalY;
+        rig.driverHeadPivot.rotation.z = normalZ;
+        rig.driverHeadPivot.rotation.x = 0;
+      }
     }
     for (let i = 0; i < rig.frontWheels.length; i += 1) { rig.frontWheels[i]!.rotation.y = steer; rig.frontWheels[i]!.rotation.x = spin; }
     for (let i = 0; i < rig.rearWheels.length; i += 1) rig.rearWheels[i]!.rotation.x = spin;
@@ -392,10 +406,12 @@ export function buildFullScaleKartGpArena(
     setQuality(nextQuality) {
       quality = nextQuality;
       sceneryGroup.visible = !isPotatoQuality(quality);
+      trackProps.setQuality(quality);
       if (isPotatoQuality(quality)) sparkInst.visible = false;
     },
     syncFrame(frame) {
       if (!frame) return;
+      const nowSec = performance.now() * 0.001;
       if (frame.status === "countdown") {
         const lit = frame.countdownSec <= 0.6 ? 5 : frame.countdownSec <= 1.2 ? 4 : frame.countdownSec <= 1.8 ? 3 : frame.countdownSec <= 2.4 ? 2 : 1;
         for (let i = 0; i < 5; i += 1) {
@@ -409,17 +425,18 @@ export function buildFullScaleKartGpArena(
       const boostT = frame.boostActive ? 1 : frame.turboStage > 0 ? 0.54 + frame.driftCharge * 0.42 : frame.driftCharge * 0.38;
       poseRig(
         playerRig, frame.player.x, frame.player.hopY, frame.player.z, frame.player.visualYaw,
-        frame.player.steerAngle, frame.player.wheelSpin, frame.player.bodyRoll, frame.player.bodyPitch, boostT, frame.turboStage,
+        frame.player.steerAngle, frame.player.wheelSpin, frame.player.bodyRoll, frame.player.bodyPitch,
+        boostT, frame.turboStage, frame.player.dizzyIntensity, nowSec, 0,
       );
       for (let i = 0; i < rivalRigs.length; i += 1) {
         const rv = frame.rivals[i];
         const rig = rivalRigs[i]!;
         rig.group.visible = Boolean(rv);
-        if (rv) poseRig(rig, rv.x, rv.hopY, rv.z, rv.visualYaw, rv.steerAngle, rv.wheelSpin, rv.bodyRoll, rv.bodyPitch, rv.boostActive ? 0.9 : 0, 1);
+        if (rv) poseRig(rig, rv.x, rv.hopY, rv.z, rv.visualYaw, rv.steerAngle, rv.wheelSpin, rv.bodyRoll, rv.bodyPitch, rv.boostActive ? 0.9 : 0, 1, rv.dizzyIntensity, nowSec, i + 1);
       }
       trackProps.syncFrame(frame);
 
-      const showSparks = !isPotatoQuality(quality) && frame.isDrifting && frame.driftCharge > 0.14;
+      const showSparks = !isPotatoQuality(quality) && !frame.player.spinning && frame.isDrifting && frame.driftCharge > 0.14;
       sparkInst.visible = showSparks;
       if (showSparks) {
         sparkMat.color.setHex(frame.turboStage === 3 ? 0xc084fc : frame.turboStage === 2 ? 0xf97316 : frame.turboStage === 1 ? 0x38bdf8 : 0xfef08a);

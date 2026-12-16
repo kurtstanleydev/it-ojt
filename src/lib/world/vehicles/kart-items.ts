@@ -11,6 +11,16 @@ import {
 } from "@/lib/world/vehicles/kart-gp-layout";
 
 export type KartItemKind = "nitro" | "banana" | "shell" | "shield" | "zap";
+export type KartCollisionKind = "wall" | "kart" | "hazard";
+
+export const KART_ROULETTE_DURATION_SEC = 0.84;
+export const KART_ITEM_ROULETTE_CYCLE: readonly KartItemKind[] = [
+  "nitro",
+  "banana",
+  "shell",
+  "shield",
+  "zap",
+];
 
 export const KART_ITEM_LABELS: Record<KartItemKind, string> = {
   nitro: "Nitro Boost",
@@ -51,18 +61,26 @@ export interface KartShellProjectile {
 export interface KartDynamicItemsSnapshot {
   heldItem: KartItemKind | null;
   rouletteTimer: number;
+  rouletteDuration: number;
   roulettePreview: KartItemKind | null;
+  rouletteTarget: KartItemKind | null;
+  rouletteSeq: number;
+  boxSmashSeq: number;
+  itemLockSeq: number;
   shieldTimer: number;
   spinOutTimer: number;
+  dizzyTimer: number;
+  collisionSeq: number;
+  lastCollisionKind: KartCollisionKind | null;
   airY: number;
   itemBoxes: boolean[]; // active flags matching GP_ITEM_BOX_SLOTS indices
+  itemBoxRespawn: number[]; // remaining cooldown seconds (0 when active) for 3D shatter & pop-in FX
   bananas: Array<{ x: number; z: number }>;
   shells: Array<{ x: number; z: number; yaw: number }>;
 }
 
 export const MAX_KART_BANANAS = 6;
 export const MAX_KART_SHELLS = 4;
-const ROULETTE_CYCLE: readonly KartItemKind[] = ["nitro", "banana", "shell", "shield", "zap"];
 
 export function createInitialItemBoxes(
   slots: readonly GpItemBoxSlot[] = GP_ITEM_BOX_SLOTS,
@@ -127,9 +145,23 @@ export function rollKartItemForPosition(position: 1 | 2 | 3 | 4, seed: number): 
   return "shield";
 }
 
-export function getRoulettePreviewItem(rouletteTimer: number): KartItemKind {
-  const idx = Math.floor(Math.max(0, rouletteTimer) * 14) % ROULETTE_CYCLE.length;
-  return ROULETTE_CYCLE[idx]!;
+/**
+ * Decelerating ease-out Mario Kart roulette preview step: whips rapidly early on,
+ * slows down cleanly toward the final tick, and settles on `target` when supplied.
+ */
+export function getRoulettePreviewItem(
+  rouletteTimer: number,
+  duration = KART_ROULETTE_DURATION_SEC,
+  target: KartItemKind | null = null,
+): KartItemKind {
+  const safeDur = Math.max(0.05, duration);
+  const u = Math.max(0, Math.min(1, 1 - rouletteTimer / safeDur));
+  if (target && u >= 0.9) return target;
+  const eased = 1 - Math.pow(1 - u, 2.15);
+  const step = Math.floor(eased * 13);
+  const targetIdx = target ? KART_ITEM_ROULETTE_CYCLE.indexOf(target) : 0;
+  const offset = (targetIdx - 12 + KART_ITEM_ROULETTE_CYCLE.length * 4) % KART_ITEM_ROULETTE_CYCLE.length;
+  return KART_ITEM_ROULETTE_CYCLE[(offset + step) % KART_ITEM_ROULETTE_CYCLE.length]!;
 }
 
 export function spawnKartBanana(
@@ -139,9 +171,14 @@ export function spawnKartBanana(
   kartZ: number,
   kartYaw: number,
 ): void {
-  let slot = pool.find((b) => !b.active);
-  if (!slot) {
-    slot = pool.reduce((oldest, cur) => (cur.lifeTimer < oldest.lifeTimer ? cur : oldest), pool[0]!);
+  let slot = pool[0]!;
+  for (let i = 0; i < pool.length; i += 1) {
+    const cur = pool[i]!;
+    if (!cur.active) {
+      slot = cur;
+      break;
+    }
+    if (cur.lifeTimer < slot.lifeTimer) slot = cur;
   }
   slot.active = true;
   slot.ownerId = ownerId;
@@ -160,9 +197,14 @@ export function spawnKartShell(
   kartZ: number,
   kartYaw: number,
 ): void {
-  let slot = pool.find((s) => !s.active);
-  if (!slot) {
-    slot = pool.reduce((oldest, cur) => (cur.lifeTimer < oldest.lifeTimer ? cur : oldest), pool[0]!);
+  let slot = pool[0]!;
+  for (let i = 0; i < pool.length; i += 1) {
+    const cur = pool[i]!;
+    if (!cur.active) {
+      slot = cur;
+      break;
+    }
+    if (cur.lifeTimer < slot.lifeTimer) slot = cur;
   }
   slot.active = true;
   slot.ownerId = ownerId;

@@ -1,7 +1,8 @@
 "use client";
 
-import { AlertTriangle, Crosshair, Flag, Flame, Pause, RotateCcw, Shield, Sparkles, Trophy, Zap } from "lucide-react";
+import { AlertTriangle, Flag, Pause, RotateCcw, Trophy } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { KartPowerItemArt, WorldKartItemRoulette } from "@/components/world/world-kart-item-roulette";
 import { MinigameMatchMenu } from "@/components/world/world-minigame-pause";
 import { BrakeRotorIcon, DriftSlideIcon, SteerChevronIcon, ThrottleChevronIcon } from "@/components/world/world-moto-pedal-icons";
 import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
@@ -40,14 +41,6 @@ const ITEM_ACCENT: Record<KartItemKind, string> = {
   shield: "border-sky-400/90 bg-zinc-950/92 text-sky-200 shadow-[0_0_0_1px_rgba(56,189,248,0.22)]",
   zap: "border-purple-400/90 bg-zinc-950/92 text-purple-200 shadow-[0_0_0_1px_rgba(192,132,252,0.22)]",
 };
-
-function KartItemIcon({ kind, className }: { kind: KartItemKind; className?: string }) {
-  if (kind === "nitro") return <Flame className={className} aria-hidden="true" />;
-  if (kind === "shell") return <Crosshair className={className} aria-hidden="true" />;
-  if (kind === "shield") return <Shield className={className} aria-hidden="true" />;
-  if (kind === "zap") return <Zap className={className} aria-hidden="true" />;
-  return <Sparkles className={className} aria-hidden="true" />;
-}
 
 function fmtTime(sec: number): string {
   const s = Math.max(0, sec);
@@ -160,48 +153,18 @@ export function WorldKartHud({
 
   return (
     <div className="pointer-events-none absolute inset-0 z-30 select-none">
-      {/* Top Bar: POS / LAP / Timer + Power Item Roulette Slot + Auto-Gas / Pause */}
+      {/* Top Bar: POS / LAP / Timer + Auto-Gas / Pause (with Iconic Center Item Box Roulette!) */}
       <div className="pointer-events-auto absolute top-2.5 right-3 left-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <div className={cn("flex items-center gap-2 rounded-xl border border-zinc-700/85 bg-zinc-950/90 px-2.5 py-1.5 text-zinc-100 shadow-lg", uiFx.backdropBlur && "backdrop-blur-xs")}>
-            <span className={cn("rounded-lg border px-2 py-0.5 font-mono text-xs font-black tabular-nums", isTimeTrial ? "border-sky-400/60 bg-sky-500/20 text-sky-200" : posTone)}>
-              {isTimeTrial ? "TT" : `POS ${frame.position}/${frame.totalRacers}`}
-            </span>
-            <span className="font-mono text-xs font-extrabold tracking-wide text-zinc-200 tabular-nums">LAP {frame.lap}/{frame.totalLaps}</span>
-            <span aria-hidden="true" className="h-3.5 w-[1px] bg-zinc-700" />
-            <div className="flex items-baseline gap-2 font-mono tabular-nums">
-              <span className="text-xs font-bold text-white">{fmtTime(frame.totalRaceSec)}</span>
-              {frame.bestLapSec !== null ? <span className="hidden text-[10px] font-semibold text-emerald-300 sm:inline">BEST {fmtTime(frame.bestLapSec)}</span> : null}
-            </div>
+        <div className={cn("flex items-center gap-2 rounded-xl border border-zinc-700/85 bg-zinc-950/90 px-2.5 py-1.5 text-zinc-100 shadow-lg", uiFx.backdropBlur && "backdrop-blur-xs")}>
+          <span className={cn("rounded-lg border px-2 py-0.5 font-mono text-xs font-black tabular-nums", isTimeTrial ? "border-sky-400/60 bg-sky-500/20 text-sky-200" : posTone)}>
+            {isTimeTrial ? "TT" : `POS ${frame.position}/${frame.totalRacers}`}
+          </span>
+          <span className="font-mono text-xs font-extrabold tracking-wide text-zinc-200 tabular-nums">LAP {frame.lap}/{frame.totalLaps}</span>
+          <span aria-hidden="true" className="h-3.5 w-[1px] bg-zinc-700" />
+          <div className="flex items-baseline gap-2 font-mono tabular-nums">
+            <span className="text-xs font-bold text-white">{fmtTime(frame.totalRaceSec)}</span>
+            {frame.bestLapSec !== null && !isCompactLandscape ? <span className="hidden text-[10px] font-semibold text-emerald-300 md:inline">BEST {fmtTime(frame.bestLapSec)}</span> : null}
           </div>
-
-          {/* Power Item Roulette Slot (1-tap clickable & shows [E] keycap on desktop) */}
-          <button
-            type="button"
-            disabled={!itemReady}
-            onClick={triggerItem}
-            aria-label={itemReady && frame.items.heldItem ? `Use ${KART_ITEM_LABELS[frame.items.heldItem]}` : "Item slot"}
-            className={cn(
-              "inline-flex h-9 items-center gap-1.5 rounded-xl border px-2.5 font-mono text-[11px] font-bold shadow-lg transition-all",
-              activeItem ? ITEM_ACCENT[activeItem] : "border-zinc-700/80 bg-zinc-950/88 text-zinc-400",
-              itemReady && "cursor-pointer hover:brightness-110 active:scale-95",
-              frame.items.rouletteTimer > 0 && "animate-pulse",
-            )}
-          >
-            {activeItem ? (
-              <>
-                <KartItemIcon kind={activeItem} className="h-3.5 w-3.5 shrink-0" />
-                <span className="hidden sm:inline">{KART_ITEM_LABELS[activeItem]}</span>
-                {itemReady ? (
-                  <kbd className="hidden rounded border border-current/35 bg-black/35 px-1 text-[9.5px] [@media(hover:hover)_and_(pointer:fine)]:inline">
-                    E
-                  </kbd>
-                ) : null}
-              </>
-            ) : (
-              <span className="px-0.5 text-zinc-500">?</span>
-            )}
-          </button>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -227,6 +190,23 @@ export function WorldKartHud({
           </button>
         </div>
       </div>
+
+      {/* Iconic Top-Center Mario Kart Item Box Roulette (kept mounted across pause so reel/flash never reset!) */}
+      {frame.status !== "finished" ? (
+        <WorldKartItemRoulette
+          heldItem={frame.items.heldItem}
+          rouletteTimer={frame.items.rouletteTimer}
+          rouletteDuration={frame.items.rouletteDuration}
+          roulettePreview={frame.items.roulettePreview}
+          rouletteTarget={frame.items.rouletteTarget}
+          rouletteSeq={frame.items.rouletteSeq}
+          itemLockSeq={frame.items.itemLockSeq}
+          paused={paused}
+          isCompactLandscape={isCompactLandscape}
+          uiFx={uiFx}
+          onTriggerItem={triggerItem}
+        />
+      ) : null}
 
       {/* Live Track Radar for Active Circuit */}
       <div className="absolute top-14 right-3 hidden overflow-hidden rounded-xl border border-zinc-700/80 bg-zinc-950/84 p-1.5 shadow-lg sm:block">
@@ -256,7 +236,7 @@ export function WorldKartHud({
       ) : null}
 
       {!paused && (frame.wrongWay || frame.eventBanner) ? (
-        <div className="absolute top-28 left-1/2 -translate-x-1/2 sm:top-16">
+        <div className={cn("absolute left-1/2 -translate-x-1/2", isCompactLandscape ? "top-[92px]" : "top-[156px] sm:top-[112px]")}>
           {frame.wrongWay ? (
             <div className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/85 bg-rose-950/92 px-3.5 py-1.5 font-mono text-xs font-black tracking-[0.16em] text-rose-100 shadow-lg">
               <AlertTriangle className="h-4 w-4 text-rose-400" aria-hidden="true" />
@@ -307,21 +287,23 @@ export function WorldKartHud({
       ) : null}
 
       {/* Gunmetal Speedometer + 3-Stage Turbo Bar */}
-      <div className={cn("absolute left-1/2 -translate-x-1/2 flex flex-col items-center gap-1", isCompactLandscape ? "bottom-2.5" : "top-14 sm:top-auto sm:bottom-3")}>
+      <div className={cn("absolute left-1/2 -translate-x-1/2 flex flex-col items-center gap-1", isCompactLandscape ? "bottom-2.5" : "bottom-[142px] sm:bottom-3")}>
         <div className="flex w-[166px] flex-col gap-1 rounded-2xl border border-zinc-700/85 bg-zinc-950/92 px-3 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_10px_22px_rgba(0,0,0,0.5)]">
           <div className="flex items-baseline justify-between font-mono tabular-nums">
             <span className="text-2xl leading-none font-black text-white">{frame.speedKph}</span>
-            <span className={cn("text-[9.5px] font-black tracking-widest uppercase", frame.items.shieldTimer > 0 ? "text-sky-300" : frame.inGravel ? "text-amber-400" : frame.turboStage === 3 ? "text-purple-300" : frame.boostActive || frame.turboStage === 2 ? "text-amber-300" : frame.turboStage === 1 || frame.drafting ? "text-sky-300" : "text-zinc-400")}>
-              {frame.items.shieldTimer > 0 ? "SHIELD" : frame.inGravel ? track.runoffLabel : frame.boostActive ? "TURBO" : frame.turboStage === 3 ? "ULTRA" : frame.isDrifting ? "DRIFT" : frame.drafting ? "DRAFT" : "KPH"}
+            <span className={cn("text-[9.5px] font-black tracking-widest uppercase", frame.items.dizzyTimer > 0 ? "text-pink-300" : frame.items.shieldTimer > 0 ? "text-sky-300" : frame.inGravel ? "text-amber-400" : frame.turboStage === 3 ? "text-purple-300" : frame.boostActive || frame.turboStage === 2 ? "text-amber-300" : frame.turboStage === 1 || frame.drafting ? "text-sky-300" : "text-zinc-400")}>
+              {frame.items.dizzyTimer > 0 ? "DIZZY" : frame.items.shieldTimer > 0 ? "SHIELD" : frame.inGravel ? track.runoffLabel : frame.boostActive ? "TURBO" : frame.turboStage === 3 ? "ULTRA" : frame.isDrifting ? "DRIFT" : frame.drafting ? "DRAFT" : "KPH"}
             </span>
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
             <div className={cn("h-full rounded-full transition-[width] duration-75", turboTone)} style={{ width: `${turboPct}%` }} />
           </div>
         </div>
-        <span className="hidden rounded-full border border-zinc-700/75 bg-zinc-950/85 px-2.5 py-0.5 font-mono text-[9.5px] font-semibold text-zinc-300 [@media(hover:hover)_and_(pointer:fine)]:inline-block">
-          WASD Drive · Space Drift · E Item · Esc Pause
-        </span>
+        {!isCompactLandscape ? (
+          <span className="hidden rounded-full border border-zinc-700/75 bg-zinc-950/85 px-2.5 py-0.5 font-mono text-[9.5px] font-semibold text-zinc-300 [@media(hover:hover)_and_(pointer:fine)]:inline-block">
+            WASD Drive · Space Drift · E Item · Esc Pause
+          </span>
+        ) : null}
       </div>
 
       {/* Touch Controls: Left Steering + Item Trigger, Right Drift / Brake / Gas */}
@@ -343,7 +325,7 @@ export function WorldKartHud({
                   frame.items.rouletteTimer > 0 && "animate-pulse",
                 )}
               >
-                <KartItemIcon kind={activeItem} className="h-4 w-4" />
+                <KartPowerItemArt kind={activeItem} className="h-5 w-5" />
                 <span>{itemReady ? "USE ITEM" : "ROLLING"}</span>
               </button>
             ) : null}

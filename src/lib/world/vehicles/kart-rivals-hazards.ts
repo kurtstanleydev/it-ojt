@@ -38,6 +38,10 @@ export interface AiRivalInternal {
   airY: number;
   airVy: number;
   spinOutTimer: number;
+  spinOutDuration: number;
+  spinOutDir: -1 | 1;
+  dizzyTimer: number;
+  bumpCooldown: number;
   shieldTimer: number;
   heldItem: KartItemKind | null;
   itemUseTimer: number;
@@ -65,6 +69,8 @@ export function stepRivalKart(
   if (rv.boostTimer > 0) rv.boostTimer = Math.max(0, rv.boostTimer - dt);
   if (rv.shieldTimer > 0) rv.shieldTimer = Math.max(0, rv.shieldTimer - dt);
   if (rv.spinOutTimer > 0) rv.spinOutTimer = Math.max(0, rv.spinOutTimer - dt);
+  if (rv.dizzyTimer > 0) rv.dizzyTimer = Math.max(0, rv.dizzyTimer - dt);
+  if (rv.bumpCooldown > 0) rv.bumpCooldown = Math.max(0, rv.bumpCooldown - dt);
 
   if (rv.airY > 0 || rv.airVy > 0) {
     rv.airY += rv.airVy * dt;
@@ -183,7 +189,15 @@ export function stepRivalKart(
   rv.wheelSpin += stepM / 0.185;
 }
 
-/** Checks grounded kart collisions with active track jump ramps, oil slicks & chicane cones. */
+export interface KartTrackObstaclesOut {
+  hitOil: boolean;
+  conePushX: number;
+  conePushZ: number;
+  hitCone: boolean;
+  hitRamp: boolean;
+}
+
+/** Checks grounded kart collisions with active track jump ramps, oil slicks & chicane cones (zero-GC when `out` supplied). */
 export function resolveKartTrackObstacles(
   track: KartTrackSpec,
   x: number,
@@ -191,18 +205,26 @@ export function resolveKartTrackObstacles(
   airY: number,
   shielded: boolean,
   boosting: boolean,
-): { hitOil: boolean; conePushX: number; conePushZ: number; hitCone: boolean; hitRamp: boolean } {
-  let hitOil = false;
-  let hitCone = false;
-  let hitRamp = false;
-  let conePushX = 0;
-  let conePushZ = 0;
+  out?: KartTrackObstaclesOut,
+): KartTrackObstaclesOut {
+  const res: KartTrackObstaclesOut = out ?? {
+    hitOil: false,
+    conePushX: 0,
+    conePushZ: 0,
+    hitCone: false,
+    hitRamp: false,
+  };
+  res.hitOil = false;
+  res.conePushX = 0;
+  res.conePushZ = 0;
+  res.hitCone = false;
+  res.hitRamp = false;
 
   if (airY <= 0.04) {
     for (let i = 0; i < track.jumpRamps.length; i += 1) {
       const r = track.jumpRamps[i]!;
       if ((x - r.x) ** 2 + (z - r.z) ** 2 <= 2.9 * 2.9) {
-        hitRamp = true;
+        res.hitRamp = true;
         break;
       }
     }
@@ -210,7 +232,7 @@ export function resolveKartTrackObstacles(
       for (let i = 0; i < track.oilSlicks.length; i += 1) {
         const o = track.oilSlicks[i]!;
         if ((x - o.x) ** 2 + (z - o.z) ** 2 <= (o.radius + 0.35) ** 2) {
-          hitOil = true;
+          res.hitOil = true;
           break;
         }
       }
@@ -223,12 +245,12 @@ export function resolveKartTrackObstacles(
       const dSq = dx * dx + dz * dz;
       if (dSq > 1e-5 && dSq < minD * minD) {
         const d = Math.sqrt(dSq);
-        conePushX += (dx / d) * (minD - d) * 0.75;
-        conePushZ += (dz / d) * (minD - d) * 0.75;
-        hitCone = true;
+        res.conePushX += (dx / d) * (minD - d) * 0.75;
+        res.conePushZ += (dz / d) * (minD - d) * 0.75;
+        res.hitCone = true;
       }
     }
   }
 
-  return { hitOil, conePushX, conePushZ, hitCone, hitRamp };
+  return res;
 }

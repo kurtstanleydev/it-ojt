@@ -18,6 +18,7 @@ import {
 } from "@/lib/world/audio/world-soundtrack";
 import { releaseBasketballAudio } from "@/lib/world/sfx-basketball";
 import { releaseDeskAudio } from "@/lib/world/sfx-desk";
+import { releaseKartAudio } from "@/lib/world/sfx-kart";
 import { releaseRacquetAudio } from "@/lib/world/sfx-racquet";
 import type { WorldShopZoneId, WorldSoundscape } from "@/lib/world/types";
 
@@ -494,5 +495,5 @@ export function releaseWorldAudio(): void {
     void audioCtx.close().catch(() => {});
   }
   audioCtx = null;
-  releaseBasketballAudio(); releaseRacquetAudio(); releaseDeskAudio();
+  releaseBasketballAudio(); releaseRacquetAudio(); releaseDeskAudio(); releaseKartAudio();
 }

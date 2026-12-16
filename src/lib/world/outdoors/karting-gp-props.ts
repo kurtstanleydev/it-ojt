@@ -1,15 +1,21 @@
 import type * as THREE from "three";
 import {
-  makeGpItemBoxTex,
+  createExtrudedQuestionMarkGeometry,
+  createGpDizzyHeadFx,
+  createGpItemBoxVisuals,
+} from "@/lib/world/outdoors/karting-gp-fx";
+import {
   makeGpJumpRampTex,
   makeGpOilSlickTex,
 } from "@/lib/world/outdoors/karting-gp-textures";
+import type { WorldGraphicsQuality } from "@/lib/world/types";
 import type { KartTrackSpec } from "@/lib/world/vehicles/kart-gp-tracks";
 import { MAX_KART_BANANAS, MAX_KART_SHELLS } from "@/lib/world/vehicles/kart-items";
 import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
 
 export interface GpTrackPropsController {
   readonly syncFrame: (frame: KartRaceLiveFrame) => void;
+  readonly setQuality: (quality: WorldGraphicsQuality) => void;
 }
 
 /** Adds static 3D Jump Ramps & Glossy Oil Slick decals for any of the 6 GP tracks before batching. */
@@ -182,12 +188,13 @@ export function buildBiomePerimeterScenery(
   return group;
 }
 
-/** Instanced dynamic props: Chicane Cones, 12 spinning `?` Item Boxes, Bananas, Red Shells & Plasma Shields. */
+/** Instanced dynamic props: Chicane Cones, Mario-Kart Prism `?` Item Boxes + Shatter FX, Dizzy Head Halos, Bananas, Shells & Shields. */
 export function createGpTrackPropsController(
   three: typeof THREE,
   root: THREE.Group,
   track: KartTrackSpec,
   anisotropy: number,
+  initialQuality: WorldGraphicsQuality = "balanced",
 ): GpTrackPropsController {
   const dummy = new three.Object3D();
 
@@ -204,16 +211,9 @@ export function createGpTrackPropsController(
   coneInst.instanceMatrix.needsUpdate = true; coneBandInst.instanceMatrix.needsUpdate = true;
   root.add(coneInst, coneBandInst);
 
-  const boxTex = makeGpItemBoxTex(three, anisotropy);
-  const boxMat = new three.MeshStandardMaterial({ map: boxTex, emissive: "#FFFFFF", emissiveMap: boxTex, emissiveIntensity: 0.52, roughness: 0.22, metalness: 0.2 });
-  const itemBoxInst = new three.InstancedMesh(new three.BoxGeometry(1.12, 1.12, 1.12), boxMat, track.itemBoxSlots.length);
-  const itemRingInst = new three.InstancedMesh(
-    new three.RingGeometry(0.62, 0.92, 16),
-    new three.MeshBasicMaterial({ color: "#38BDF8", transparent: true, opacity: 0.6, side: three.DoubleSide, depthWrite: false }),
-    track.itemBoxSlots.length,
-  );
-  itemBoxInst.frustumCulled = false; itemRingInst.frustumCulled = false;
-  root.add(itemBoxInst, itemRingInst);
+  const sharedQuestionGeo = createExtrudedQuestionMarkGeometry(three);
+  const itemBoxFx = createGpItemBoxVisuals(three, root, track.itemBoxSlots, anisotropy, initialQuality, sharedQuestionGeo);
+  const dizzyFx = createGpDizzyHeadFx(three, root, initialQuality, sharedQuestionGeo);
 
   const bananaGeo = new three.LatheGeometry([
     new three.Vector2(0.01, 0.0), new three.Vector2(0.46, 0.04), new three.Vector2(0.32, 0.16),
@@ -253,26 +253,22 @@ export function createGpTrackPropsController(
   shieldInst.frustumCulled = false; shieldInst.visible = false;
   root.add(shieldInst);
 
+  let prevMs = 0;
+
   return {
+    setQuality(nextQuality) {
+      itemBoxFx.setQuality(nextQuality);
+      dizzyFx.setQuality(nextQuality);
+    },
     syncFrame(frame) {
-      const t = performance.now() * 0.0026;
-      for (let i = 0; i < track.itemBoxSlots.length; i += 1) {
-        const slot = track.itemBoxSlots[i]!;
-        const active = frame.items.itemBoxes[i] !== false;
-        if (active) {
-          dummy.position.set(slot.x, 1.18 + Math.sin(t * 1.4 + i * 0.8) * 0.18, slot.z);
-          dummy.rotation.set(0.45, t + i * 0.6, 0.35); dummy.scale.setScalar(1); dummy.updateMatrix();
-          itemBoxInst.setMatrixAt(i, dummy.matrix);
-          dummy.position.set(slot.x, 0.06, slot.z); dummy.rotation.set(-Math.PI / 2, 0, 0);
-          dummy.scale.setScalar(0.95 + Math.sin(t * 2 + i) * 0.08); dummy.updateMatrix();
-          itemRingInst.setMatrixAt(i, dummy.matrix);
-        } else {
-          dummy.position.set(slot.x, -5, slot.z); dummy.scale.setScalar(0.001); dummy.updateMatrix();
-          itemBoxInst.setMatrixAt(i, dummy.matrix); itemRingInst.setMatrixAt(i, dummy.matrix);
-        }
-      }
-      itemBoxInst.instanceMatrix.needsUpdate = true;
-      itemRingInst.instanceMatrix.needsUpdate = true;
+      const nowMs = performance.now();
+      const dt = prevMs > 0 ? Math.min(0.06, Math.max(0.004, (nowMs - prevMs) * 0.001)) : 0.016;
+      prevMs = nowMs;
+      const tSec = nowMs * 0.001;
+      const t = tSec * 2.6;
+
+      itemBoxFx.sync(frame, tSec, dt);
+      dizzyFx.sync(frame, tSec, dt);
 
       const bans = frame.items.bananas;
       bananaInst.visible = bans.length > 0;
@@ -298,10 +294,9 @@ export function createGpTrackPropsController(
         shellInst.instanceMatrix.needsUpdate = true;
       }
 
-      const allPoses = [frame.player, ...frame.rivals];
       let anyShield = false;
       for (let i = 0; i < 4; i += 1) {
-        const pose = allPoses[i];
+        const pose = i === 0 ? frame.player : frame.rivals[i - 1];
         if (pose && pose.shielded) {
           anyShield = true;
           dummy.position.set(pose.x, 0.72 + pose.hopY, pose.z);

@@ -1,0 +1,244 @@
+/**
+ * Procedural Mario-Kart-style Web Audio SFX for Item Box shatter, decelerating roulette ticks,
+ * triumphant item lock-in chime, and cartoon wall/kart crash dizzy spinout whistles.
+ */
+import type { KartCollisionKind } from "@/lib/world/vehicles/kart-items";
+
+let kartAudioCtx: AudioContext | null = null;
+let kartNoiseBuf: AudioBuffer | null = null;
+
+function getCtx(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  try {
+    if (!kartAudioCtx || kartAudioCtx.state === "closed") {
+      const Ctor =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctor) return null;
+      kartAudioCtx = new Ctor();
+      kartNoiseBuf = null;
+    }
+    if (kartAudioCtx.state === "suspended") {
+      void kartAudioCtx.resume().catch(() => {});
+    }
+    return kartAudioCtx;
+  } catch {
+    return null;
+  }
+}
+
+function getNoise(ctx: AudioContext): AudioBuffer {
+  if (kartNoiseBuf && kartNoiseBuf.sampleRate === ctx.sampleRate) return kartNoiseBuf;
+  const len = Math.max(4096, Math.floor(ctx.sampleRate * 0.45));
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i += 1) data[i] = Math.random() * 2 - 1;
+  kartNoiseBuf = buf;
+  return buf;
+}
+
+function tone(
+  ctx: AudioContext,
+  type: OscillatorType,
+  f0: number,
+  f1: number | null,
+  startAt: number,
+  dur: number,
+  amp: number,
+): void {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(f0, startAt);
+  if (f1 !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(40, f1), startAt + dur * 0.85);
+  gain.gain.setValueAtTime(0.0001, startAt);
+  gain.gain.linearRampToValueAtTime(amp, startAt + 0.006);
+  gain.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(startAt);
+  osc.stop(startAt + dur + 0.015);
+}
+
+/** Sparkling crystalline glass shatter when driving through a `?` Item Box. */
+export function playKartBoxShatterSfx(): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  // Bright crystal shimmer burst
+  const src = ctx.createBufferSource();
+  src.buffer = getNoise(ctx);
+  const filter = ctx.createBiquadFilter();
+  filter.type = "highpass";
+  filter.frequency.setValueAtTime(2400, now);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.075, now);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+  src.connect(filter);
+  filter.connect(g);
+  g.connect(ctx.destination);
+  src.start(now, 0, 0.16);
+  src.stop(now + 0.16);
+
+  // Sparkling prism chime triad
+  tone(ctx, "triangle", 1174.66, 1567.98, now, 0.11, 0.055);
+  tone(ctx, "sine", 1760.0, 2349.32, now + 0.035, 0.14, 0.045);
+}
+
+/** Short crisp arcade slot-machine tick while the HUD Item Roulette spins. */
+export function playKartRouletteTickSfx(progress01: number): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const p = Math.max(0, Math.min(1, progress01));
+  const freq = 660 + p * 440;
+  tone(ctx, "square", freq, freq * 1.06, ctx.currentTime, 0.036, 0.024);
+}
+
+/** Triumphant ascending 3-note chime when the Item Roulette locks onto a power-up. */
+export function playKartItemLockSfx(): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const notes: ReadonlyArray<readonly [number, number, number]> = [
+    [1046.5, 0.0, 0.11],
+    [1318.51, 0.055, 0.12],
+    [1567.98, 0.11, 0.24],
+  ];
+  for (const [f, delay, dur] of notes) {
+    tone(ctx, "triangle", f, null, now + delay, dur, 0.062);
+  }
+}
+
+/** Punchy crash thud + comical cartoon dizzy wobble whistle when bumping a car or hitting a wall. */
+export function playKartCrashSpinSfx(kind: KartCollisionKind = "kart"): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+
+  // Impact body thud
+  tone(ctx, "triangle", kind === "wall" ? 155 : 195, 48, now, 0.15, 0.1);
+  const src = ctx.createBufferSource();
+  src.buffer = getNoise(ctx);
+  const bp = ctx.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.setValueAtTime(kind === "wall" ? 720 : 1120, now);
+  bp.Q.setValueAtTime(1.1, now);
+  const ng = ctx.createGain();
+  ng.gain.setValueAtTime(0.075, now);
+  ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+  src.connect(bp);
+  bp.connect(ng);
+  ng.connect(ctx.destination);
+  src.start(now, 0, 0.16);
+  src.stop(now + 0.16);
+
+  // Cartoon spinning dizzy wobble whistle (vibrato sine glide)
+  const osc = ctx.createOscillator();
+  const lfo = ctx.createOscillator();
+  const lfoGain = ctx.createGain();
+  const gain = ctx.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(780, now + 0.04);
+  osc.frequency.exponentialRampToValueAtTime(340, now + 0.56);
+  lfo.type = "sine";
+  lfo.frequency.setValueAtTime(16, now + 0.04);
+  lfoGain.gain.setValueAtTime(72, now + 0.04);
+  lfo.connect(lfoGain);
+  lfoGain.connect(osc.frequency);
+  gain.gain.setValueAtTime(0.0001, now + 0.04);
+  gain.gain.linearRampToValueAtTime(0.048, now + 0.09);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.58);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now + 0.04);
+  lfo.start(now + 0.04);
+  osc.stop(now + 0.6);
+  lfo.stop(now + 0.6);
+}
+
+/** Releases the Karting GP Web Audio context when leaving `/world`. */
+export function releaseKartAudio(): void {
+  if (kartAudioCtx && kartAudioCtx.state !== "closed") {
+    void kartAudioCtx.close().catch(() => {});
+  }
+  kartAudioCtx = null;
+  kartNoiseBuf = null;
+}
+
+export interface KartStepFeedbackInput {
+  prevStatus: string;
+  status: string;
+  prevCountTick: number;
+  countdownSec: number;
+  prevDrifting: boolean;
+  isDrifting: boolean;
+  prevBoost: boolean;
+  boostTimer: number;
+  boostPeakKph: number;
+  prevRoulette: number;
+  rouletteTimer: number;
+  rouletteDuration: number;
+  prevBoxSmashSeq?: number;
+  boxSmashSeq?: number;
+  prevPreview: string | null;
+  roulettePreview: string | null;
+  prevHeld: string | null;
+  heldItem: string | null;
+  prevAir: number;
+  airY: number;
+  prevSpin: number;
+  spinOutTimer: number;
+  prevCollisionSeq: number;
+  collisionSeq: number;
+  lastCollisionKind: KartCollisionKind | null;
+  prevLap: number;
+  lap: number;
+}
+
+export interface KartStepFeedbackOutcome {
+  boostBurst: boolean;
+  crashShake: number;
+  haptic: "tap" | "bump" | "heavy" | null;
+}
+
+/** Dispatches all Karting GP race audio cues and returns haptic/VFX flags cleanly. */
+export function playKartRaceStepCues(
+  e: KartStepFeedbackInput,
+  playChime: (pitch: number) => void,
+): KartStepFeedbackOutcome {
+  let boostBurst = false;
+  let crashShake = 0;
+  let haptic: "tap" | "bump" | "heavy" | null = null;
+
+  if (e.prevStatus === "countdown" && e.status === "countdown" && Math.ceil(e.countdownSec) < e.prevCountTick) {
+    playChime(660);
+  }
+  if (e.prevStatus === "countdown" && e.status === "racing") { playChime(990); haptic = "bump"; }
+  if (!e.prevDrifting && e.isDrifting) { playChime(520); haptic = haptic ?? "tap"; }
+  if (!e.prevBoost && e.boostTimer > 0) {
+    playChime(e.boostPeakKph >= 125 ? 1080 : 920);
+    boostBurst = true;
+    haptic = "heavy";
+  }
+  const smashedBox =
+    (e.boxSmashSeq !== undefined && e.prevBoxSmashSeq !== undefined && e.boxSmashSeq > e.prevBoxSmashSeq) ||
+    (e.prevRoulette <= 0 && e.rouletteTimer > 0);
+  if (smashedBox) {
+    playKartBoxShatterSfx();
+    haptic = haptic ?? "bump";
+  } else if (e.rouletteTimer > 0 && e.roulettePreview && e.roulettePreview !== e.prevPreview) {
+    playKartRouletteTickSfx(1 - e.rouletteTimer / Math.max(0.05, e.rouletteDuration));
+  }
+  if (e.prevHeld === null && e.heldItem !== null) { playKartItemLockSfx(); haptic = haptic ?? "tap"; }
+  if (e.prevHeld !== null && e.heldItem === null) { playChime(960); haptic = haptic ?? "bump"; }
+  if (e.prevAir <= 0.05 && e.airY > 0.05) { playChime(840); haptic = haptic ?? "bump"; }
+  if (e.collisionSeq > e.prevCollisionSeq || (e.prevSpin <= 0 && e.spinOutTimer > 0)) {
+    playKartCrashSpinSfx(e.lastCollisionKind ?? "hazard");
+    crashShake = e.lastCollisionKind === "wall" ? 0.36 : 0.28;
+    haptic = "heavy";
+  }
+  if (e.lap > e.prevLap) playChime(880);
+  if (e.prevStatus !== "finished" && e.status === "finished") playChime(1046);
+
+  return { boostBurst, crashShake, haptic };
+}
