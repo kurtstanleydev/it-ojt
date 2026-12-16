@@ -164,9 +164,9 @@ export function attachGroundMacroShader(
   const cloudStrVal = opts.cloudStrength;
   const puddleBoostVal = opts.puddleBoost ?? 0;
   const isGrass = opts.kind === "grass";
-  const macroR = isGrass ? 0.045 : 0.042;
-  const macroG = isGrass ? 0.055 : 0.042;
-  const macroB = isGrass ? -0.024 : 0.042;
+  const macroR = isGrass ? 0.056 : 0.044;
+  const macroG = isGrass ? 0.068 : 0.044;
+  const macroB = isGrass ? -0.028 : 0.044;
   const cacheKey = `ojt-ground-macro-v2:${isStandard ? "std" : "lam"}`;
 
   mat.customProgramCacheKey = () => cacheKey;
@@ -319,8 +319,13 @@ diffuseColor.rgb += vec3( 0.11, 0.15, 0.16 ) * ( ojtCrest * ojtCrestWave );`,
       .replace(
         "#include <opaque_fragment>",
         `vec3 ojtViewVec = normalize( cameraPosition - vOjtWorldPos );
-float ojtFresnel = pow( 1.0 - clamp( ojtViewVec.y, 0.0, 1.0 ), 3.2 );
-outgoingLight = mix( outgoingLight, uOjtSkyHorizon * ( 0.88 - uOjtWetness * 0.12 ), ojtFresnel * 0.34 );
+float ojtFresnel = pow( 1.0 - clamp( ojtViewVec.y, 0.0, 1.0 ), 3.0 );
+vec3 ojtHalfVec = normalize( uOjtSunDir + ojtViewVec );
+float ojtWaveTilt = sin( vOjtWorldPos.x * 0.62 + uOjtTime * 1.9 ) * cos( vOjtWorldPos.z * 0.54 - uOjtTime * 1.4 ) * 0.08;
+vec3 ojtWaterN = normalize( vec3( ojtWaveTilt, 1.0, -ojtWaveTilt * 0.85 ) );
+float ojtGlint = pow( max( dot( ojtWaterN, ojtHalfVec ), 0.0 ), 44.0 ) * ( 1.0 - uOjtWetness * 0.6 );
+outgoingLight += uOjtSunColor * ( ojtGlint * 0.42 );
+outgoingLight = mix( outgoingLight, uOjtSkyHorizon * ( 0.92 - uOjtWetness * 0.12 ), ojtFresnel * 0.42 );
 #include <opaque_fragment>`,
       );
   };

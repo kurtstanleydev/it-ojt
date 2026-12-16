@@ -19,7 +19,7 @@ import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
 import { createRacquetMatch, snapshotRacquetFrame } from "@/lib/world/games/racquet-sim";
 import type { RacquetLiveFrame } from "@/lib/world/games/racquet-types";
 import { buildDeskSlots } from "@/lib/world/layout";
-import { startThreeOfficeEngine, type World3DEngineInstance } from "@/lib/world/three-engine";
+import { startThreeOfficeEngine, type World3DEngineInstance, type World3DEngineState } from "@/lib/world/three-engine";
 import type { WorldAvatarState, WorldGraphicsQuality, WorldMemberSnapshot } from "@/lib/world/types";
 import type { KartTrackId } from "@/lib/world/vehicles/kart-gp-tracks";
 import { createKartRaceState, snapshotKartRaceFrame } from "@/lib/world/vehicles/kart-physics";
@@ -416,7 +416,19 @@ async function applyPreset(presetId: string, compact = false): Promise<void> {
     return;
   }
 
+  if (presetId.startsWith("sky-")) {
+    activeModeKind = "badm";
+    const mood = presetId === "sky-dawn" ? "dawn" : presetId === "sky-uwian" ? "uwian" : presetId === "sky-night" ? "night" : "day";
+    engine.updateState({ ...baseEngineState, skyMood: mood });
+    const frame = buildBadmFrame(false, true);
+    engine.handle.setRacquetFrame(frame);
+    overlayRoot.render(null);
+    await waitFrames(2);
+    return;
+  }
+
   activeModeKind = "island";
+  engine.updateState({ ...baseEngineState, skyMood: "day" });
   engine.handle.resetCamera();
   if (presetId === "island-jabili") {
     engine.handle.teleportToZone("jabili");
@@ -436,6 +448,38 @@ async function applyPreset(presetId: string, compact = false): Promise<void> {
   await waitFrames(2);
 }
 
+const baseEngineState: World3DEngineState = {
+  members,
+  desks,
+  memberById,
+  corkboardCount: 2,
+  unreadNotificationsCount: 0,
+  pendingReviewCount: 0,
+  isAdmin: true,
+  isModalOpen: false,
+  skyMood: "day",
+  soundscape: "off",
+  cameraMode: "follow",
+  renderSettings: { fpsCap: 60, quality, showFps: false, autoQuality: false },
+  isDarkUi: true,
+  selfStyle: {
+    genderStyle: "masculine",
+    shirtColor: "#2563EB",
+    skinColor: "#F1C27D",
+    accessory: "headphones",
+  },
+  onReady: () => {
+    engineReady = true;
+  },
+  onPerfSample: (t) => {
+    latestPerf = t;
+  },
+  onBroadcastMove: () => {},
+  onNearbyChange: () => {},
+  onInteract: () => {},
+  onSittingChange: () => {},
+};
+
 engine = startThreeOfficeEngine({
   three: THREE,
   container: stage,
@@ -446,37 +490,7 @@ engine = startThreeOfficeEngine({
     y: Number.isFinite(spawnY) ? spawnY : 1780,
   },
   remoteAvatarsRef,
-  initialState: {
-    members,
-    desks,
-    memberById,
-    corkboardCount: 2,
-    unreadNotificationsCount: 0,
-    pendingReviewCount: 0,
-    isAdmin: true,
-    isModalOpen: false,
-    skyMood: "day",
-    soundscape: "off",
-    cameraMode: "follow",
-    renderSettings: { fpsCap: 60, quality, showFps: false, autoQuality: false },
-    isDarkUi: true,
-    selfStyle: {
-      genderStyle: "masculine",
-      shirtColor: "#2563EB",
-      skinColor: "#F1C27D",
-      accessory: "headphones",
-    },
-    onReady: () => {
-      engineReady = true;
-    },
-    onPerfSample: (t) => {
-      latestPerf = t;
-    },
-    onBroadcastMove: () => {},
-    onNearbyChange: () => {},
-    onInteract: () => {},
-    onSittingChange: () => {},
-  },
+  initialState: baseEngineState,
 });
 
 window.__worldHarness = {

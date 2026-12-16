@@ -207,63 +207,46 @@ export function createCobblestoneTexture(
   );
 }
 
-export function createSkyDomeTexture(
-  three: typeof THREE,
-  skyTop: string,
-  skyHorizon: string,
-  isNight: boolean,
-): THREE.CanvasTexture {
-  return makeCanvasTexture(
-    three,
-    1024,
-    512,
-    (ctx) => {
-      const grad = ctx.createLinearGradient(0, 0, 0, 512);
-      grad.addColorStop(0, skyTop);
-      grad.addColorStop(0.26, skyTop);
-      grad.addColorStop(0.5, skyHorizon);
-      grad.addColorStop(1, skyHorizon);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 1024, 512);
-      if (isNight) return;
-      ctx.fillStyle = "rgba(255,253,235,0.075)";
-      for (let i = 0; i < 38; i += 1) {
-        const x = 4 + ((i * 467 + 19) % 1016);
-        const y = 30 + ((i * 97 + i * i * 0.21) % 201);
-        for (const dx of [-1024, 0, 1024]) {
-          ctx.beginPath();
-          ctx.ellipse(x + dx, y, 22 + (i % 6) * 8, 1.4 + (i % 3), -0.04, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-    },
-    { mipmaps: false },
-  );
-}
-
 export function createWaterRippleTexture(
   three: typeof THREE,
   anisotropy = 4,
 ): THREE.CanvasTexture {
-  const size = 256;
+  const size = 512;
   return makeCanvasTexture(
     three,
     size,
     size,
     (ctx) => {
-      ctx.fillStyle = "#D9EFF4";
+      ctx.fillStyle = "#D6EEF4";
       ctx.fillRect(0, 0, size, size);
-      for (let i = 0; i < 84; i += 1) {
-        const rx = 3 + (i % 12);
-        ctx.fillStyle = i % 3 ? "rgba(255,255,255,0.83)" : "rgba(57,124,168,0.26)";
+      // Soft broad lagoon depth swells
+      for (let i = 0; i < 36; i += 1) {
+        const cx = hash2d(i, 1, 41) * size;
+        const cy = hash2d(i, 2, 41) * size;
+        const rx = 28 + hash2d(i, 3, 41) * 44;
+        const ry = 10 + hash2d(i, 4, 41) * 16;
+        drawWrapped(size, cx, cy, rx + 4, (x, y) => {
+          const g = ctx.createRadialGradient(x, y, 2, x, y, rx);
+          g.addColorStop(0, i % 2 === 0 ? "rgba(255,255,255,0.22)" : "rgba(32,108,154,0.14)");
+          g.addColorStop(1, "rgba(214,238,244,0)");
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.ellipse(x, y, rx, ry, Math.sin(i) * 0.14, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+      // Crisp sunlit wavelet streaks & troughs
+      for (let i = 0; i < 210; i += 1) {
+        const rx = 5 + (i % 16) * 1.4;
+        ctx.fillStyle = i % 3 ? "rgba(255,255,255,0.78)" : "rgba(44,116,162,0.24)";
         drawWrapped(size, hash2d(i, 1, 43) * size, hash2d(i, 2, 43) * size, rx + 4, (x, y) => {
           ctx.beginPath();
-          ctx.ellipse(x, y, rx, 0.9 + (i % 3) * 0.5, Math.sin(i) * 0.12, 0, Math.PI * 2);
+          ctx.ellipse(x, y, rx, 1.1 + (i % 3) * 0.55, Math.sin(i) * 0.12, 0, Math.PI * 2);
           ctx.fill();
         });
       }
     },
-    { repeatX: 38, repeatY: 38, anisotropy },
+    { repeatX: 34, repeatY: 34, anisotropy },
   );
 }
 
@@ -271,24 +254,38 @@ export function createBeachSandTexture(
   three: typeof THREE,
   anisotropy = 4,
 ): THREE.CanvasTexture {
-  const size = 256;
+  const size = 512;
   return makeCanvasTexture(
     three,
     size,
     size,
     (ctx) => {
-      ctx.fillStyle = "#EED9AB";
+      ctx.fillStyle = "#ECD6A6";
       ctx.fillRect(0, 0, size, size);
-      for (let y = 0; y < size; y += 24) {
-        ctx.strokeStyle = "rgba(182,144,88,0.14)";
-        ctx.lineWidth = 4;
+      // Wind-swept sand dune ripples (highlight crest + shaded trough)
+      for (let y = 0; y < size; y += 28) {
+        ctx.strokeStyle = "rgba(176,136,78,0.14)";
+        ctx.lineWidth = 5;
         ctx.beginPath();
         ctx.moveTo(0, y);
-        for (let x = 32; x <= size; x += 32) ctx.lineTo(x, y + Math.sin(x * 0.049 + y) * 3.5);
+        for (let x = 32; x <= size; x += 32) ctx.lineTo(x, y + Math.sin(x * 0.036 + y * 0.2) * 4.5);
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(255,250,234,0.22)";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(0, y - 3);
+        for (let x = 32; x <= size; x += 32) ctx.lineTo(x, y - 3 + Math.sin(x * 0.036 + y * 0.2) * 4.5);
         ctx.stroke();
       }
-      for (let i = 0; i < 650; i += 1) {
-        ctx.fillStyle = i % 3 === 0 ? "rgba(255,252,240,0.42)" : "rgba(176,136,80,0.2)";
+      // Fine coral/shell sand grain
+      for (let i = 0; i < 1600; i += 1) {
+        ctx.fillStyle =
+          i % 7 === 0
+            ? "rgba(255,254,248,0.52)"
+            : i % 3 === 0
+              ? "rgba(255,248,230,0.34)"
+              : "rgba(166,124,70,0.2)";
         ctx.fillRect(hash2d(i, 1, 47) * size, hash2d(i, 2, 47) * size, 2, 2);
       }
     },

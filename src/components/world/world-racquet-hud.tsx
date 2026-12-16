@@ -134,13 +134,12 @@ export function WorldRacquetHud({
     const sim = simRef.current;
     if (!isBadminton || inSetupRef.current || menuOpenRef.current || sim.status !== "playing") return;
     if (sim.phase === "serve") { fireShot("drive", 0); return; }
-    const heldCharge = chargeStartRef.current !== null ? Math.min(1, Math.max(0, (performance.now() - chargeStartRef.current - 115) / 380)) : 0;
     if (sim.mode === "pvp" && hostIdRef.current !== currentUserId) {
-      if (sim.opponentJumpY > 0.12) { chargeStartRef.current = null; fireShot("smash", Math.max(0.84, heldCharge)); }
-      else sendWorldEvent(TOPIC, { kind: "input", sport, matchId: matchIdRef.current, userId: currentUserId, moveX: -inputRef.current.moveX, moveZ: -inputRef.current.moveZ, jump: true });
+      if (sim.opponentJumpY <= 0.12) {
+        sendWorldEvent(TOPIC, { kind: "input", sport, matchId: matchIdRef.current, userId: currentUserId, moveX: -inputRef.current.moveX, moveZ: -inputRef.current.moveZ, jump: true });
+      }
       return;
     }
-    if (sim.playerJumpY > 0.12) { chargeStartRef.current = null; fireShot("smash", Math.max(0.84, heldCharge)); return; }
     triggerRacquetJump(sim, "player");
   }, [currentUserId, fireShot, isBadminton, sendWorldEvent, sport]);
 

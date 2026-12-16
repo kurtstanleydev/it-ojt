@@ -12,28 +12,28 @@ export interface RimLightParams {
 
 const PHASE_RIM_PARAMS: Record<ResolvedSkyPhase, RimLightParams> = {
   dawn: {
-    color: "#FFB38A",
-    intensity: 0.3,
+    color: "#FFB082",
+    intensity: 0.34,
     position: [18, 9, 14],
-    envIntensity: 0.28,
+    envIntensity: 0.38,
   },
   day: {
     color: "#B4E4FF",
-    intensity: 0.24,
+    intensity: 0.26,
     position: [-14, 12, 16],
-    envIntensity: 0.26,
+    envIntensity: 0.36,
   },
   uwian: {
-    color: "#FF925E",
-    intensity: 0.34,
+    color: "#FF8A54",
+    intensity: 0.4,
     position: [-18, 8, 12],
-    envIntensity: 0.28,
+    envIntensity: 0.42,
   },
   night: {
-    color: "#7FB6FF",
-    intensity: 0.22,
+    color: "#80BAFF",
+    intensity: 0.3,
     position: [-12, 11, 15],
-    envIntensity: 0.2,
+    envIntensity: 0.32,
   },
 };
 
@@ -109,38 +109,47 @@ export function createProceduralEnvCache(
       (ctx) => {
         const g = ctx.createLinearGradient(0, 0, 0, H);
         g.addColorStop(0, topHex);
-        g.addColorStop(0.5, midHex);
-        g.addColorStop(0.58, botHex);
+        g.addColorStop(0.42, midHex);
+        g.addColorStop(0.51, midHex);
+        g.addColorStop(0.56, botHex);
         g.addColorStop(1, botHex);
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, W, H);
 
+        // Crisp atmospheric horizon reflection band for clean chrome, glass & wet-road speculars
+        const horizonBand = ctx.createLinearGradient(0, H * 0.42, 0, H * 0.56);
+        horizonBand.addColorStop(0, "rgba(255,250,240,0)");
+        horizonBand.addColorStop(0.5, "rgba(255,250,240,0.38)");
+        horizonBand.addColorStop(1, "rgba(255,250,240,0)");
+        ctx.fillStyle = horizonBand;
+        ctx.fillRect(0, H * 0.42, W, H * 0.14);
+
         // Soft overhead sky specular strip & warm side bounce fill for crisp vehicle/chrome reflections
         const overhead = ctx.createRadialGradient(W * 0.5, H * 0.14, 4, W * 0.5, H * 0.14, W * 0.34);
-        overhead.addColorStop(0, "rgba(255,248,232,0.52)");
+        overhead.addColorStop(0, "rgba(255,248,232,0.56)");
         overhead.addColorStop(1, "rgba(255,248,232,0)");
         ctx.fillStyle = overhead;
         ctx.fillRect(0, 0, W, H * 0.5);
 
         const bounce = ctx.createRadialGradient(W * 0.34, H * 0.32, 3, W * 0.34, H * 0.32, W * 0.2);
-        bounce.addColorStop(0, "rgba(255,247,230,0.44)");
+        bounce.addColorStop(0, "rgba(255,247,230,0.46)");
         bounce.addColorStop(1, "rgba(255,247,230,0)");
         ctx.fillStyle = bounce;
         ctx.fillRect(0, 0, W, H * 0.6);
 
-        // Luminous sun specular orb (wrapped cleanly across horizontal equirectangular seam)
+        // Luminous sun/moon specular orb (wrapped cleanly across horizontal equirectangular seam)
         const sunX = sunU * W;
         const sunY = sunV * H;
         for (const ox of [-W, 0, W]) {
           const cx = sunX + ox;
           if (cx < -48 || cx > W + 48) continue;
-          const halo = ctx.createRadialGradient(cx, sunY, 2, cx, sunY, 26);
+          const halo = ctx.createRadialGradient(cx, sunY, 2, cx, sunY, 28);
           halo.addColorStop(0, "#FFFFFF");
-          halo.addColorStop(0.32, sunHex);
+          halo.addColorStop(0.28, sunHex);
           halo.addColorStop(1, "rgba(255,248,225,0)");
           ctx.fillStyle = halo;
           ctx.beginPath();
-          ctx.arc(cx, sunY, 26, 0, Math.PI * 2);
+          ctx.arc(cx, sunY, 28, 0, Math.PI * 2);
           ctx.fill();
         }
       },

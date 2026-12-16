@@ -140,7 +140,7 @@ function assembleThreeIslandOutdoors(parts: {
     syncWorldShaderSkyUniforms(shaderUniforms, sky);
     atmosphere.applySky(sky);
     street.applySky(sky);
-    plaza.skylineWinMat.opacity = sky.litWindowAlpha;
+    plaza.applyPlazaSky(sky);
 
     lastPhaseIsEveningOrNight = sky.isNight || sky.phase === "uwian";
     coastal.lighthouseLanternMat.emissiveIntensity = sky.isNight

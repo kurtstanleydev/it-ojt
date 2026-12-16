@@ -209,11 +209,12 @@ function applyResolvedSkyPalette(
   sceneFog.color.set(sky.fogColor);
   const potato = isPotatoQuality(ctx.activeQuality);
   const low = isLowQuality(ctx.activeQuality);
-  // Subtle overcast rain fog tightening without obscuring gameplay sightlines
+  // Subtle overcast rain & twilight atmospheric fog tuning without obscuring gameplay sightlines
   const baseFogNear = potato ? 52 : ctx.activeQuality === "eco" ? 58 : ctx.activeQuality === "high" ? 74 : 66;
   const baseFogFar = potato ? 205 : ctx.activeQuality === "eco" ? 245 : ctx.activeQuality === "high" ? 330 : 285;
-  sceneFog.near = baseFogNear * (1 - wetness * 0.24);
-  sceneFog.far = baseFogFar * (1 - wetness * 0.22);
+  const phaseFogScale = sky.isNight ? 0.92 : sky.phase === "uwian" ? 0.95 : 1;
+  sceneFog.near = baseFogNear * phaseFogScale * (1 - wetness * 0.24);
+  sceneFog.far = baseFogFar * phaseFogScale * (1 - wetness * 0.22);
 
   renderer.toneMappingExposure = sky.exposure;
   ambientLight.color.set(sky.ambientColor);

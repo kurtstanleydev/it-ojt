@@ -305,11 +305,11 @@ export function buildStreetDetails(
 
   function applySky(sky: SkyPalette) {
     lanternBulbMat.emissiveIntensity = sky.isNight
-      ? 1.9
+      ? 2.1
       : Math.max(0.2, sky.lanternIntensity);
-    lampGlowPoolMat.opacity = sky.isNight ? 0.62 : sky.phase === "uwian" ? 0.34 : 0;
+    lampGlowPoolMat.opacity = sky.isNight ? 0.72 : sky.phase === "uwian" ? 0.42 : 0;
     glowPoolInst.visible = lampGlowPoolMat.opacity > 0.01;
-    bulbHaloMat.opacity = sky.isNight ? 0.48 : sky.phase === "uwian" ? 0.24 : 0;
+    bulbHaloMat.opacity = sky.isNight ? 0.56 : sky.phase === "uwian" ? 0.3 : 0;
     bulbHaloInst.visible = halosEnabled && bulbHaloMat.opacity > 0.01;
   }
 

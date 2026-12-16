@@ -29,6 +29,11 @@ const PRESETS = {
   "island-plaza": { viewport: { width: 1280, height: 720 }, quality: "high", touch: false, pool: "desk-high", maxCalls: 420 },
   "island-campus": { viewport: { width: 1280, height: 720 }, quality: "high", touch: false, pool: "campus-high", spawn: { x: 840, y: 740, zoom: -6 }, maxCalls: 420 },
   "island-potato": { viewport: { width: 1280, height: 720 }, quality: "potato", touch: false, pool: "desk-potato", maxCalls: 220 },
+  "sky-dawn": { viewport: { width: 1280, height: 720 }, quality: "high", touch: false, pool: "desk-high", maxCalls: 420 },
+  "sky-day": { viewport: { width: 1280, height: 720 }, quality: "high", touch: false, pool: "desk-high", maxCalls: 420 },
+  "sky-uwian": { viewport: { width: 1280, height: 720 }, quality: "high", touch: false, pool: "desk-high", maxCalls: 420 },
+  "sky-night": { viewport: { width: 1280, height: 720 }, quality: "high", touch: false, pool: "desk-high", maxCalls: 420 },
+  "sky-potato": { viewport: { width: 1280, height: 720 }, quality: "potato", touch: false, pool: "desk-potato", maxCalls: 220 },
 };
 
 const GROUPS = {
@@ -37,6 +42,7 @@ const GROUPS = {
   hud: ["badm-calm", "badm-desktop", "boxing-desktop", "hoops-desktop", "fullcourt-desktop", "roam-desktop"],
   kart: ["kart-ojt", "kart-mayon", "kart-bgc", "kart-mobile-land", "kart-ojt-potato"],
   island: ["island-town", "island-jabili", "island-plaza", "island-campus", "island-potato"],
+  sky: ["sky-dawn", "sky-day", "sky-uwian", "sky-night", "sky-potato"],
   potato: ["badm-potato", "kart-ojt-potato", "island-potato"],
   all: Object.keys(PRESETS),
 };

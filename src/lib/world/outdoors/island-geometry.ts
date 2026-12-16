@@ -80,18 +80,31 @@ export function lagoonGeometry(three: typeof THREE, foam: boolean) {
   return geo;
 }
 
-/** Irregular wooded silhouettes, with cooler, shaded foothills. */
+/** Sculpted tropical mountain/cordillera silhouettes with valley-to-crest atmospheric shading & clean ridge UVs. */
 export function islandRidge(three: typeof THREE) {
-  const geo = new three.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI * 0.5);
+  const geo = new three.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
   const pos = geo.getAttribute("position");
+  const uv = geo.getAttribute("uv");
   const colors: number[] = [];
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
-    const h = pos.getY(i) ** 1.65 * (0.86 + 0.19 * Math.sin(6 * x + z * 4)
-      + 0.12 * Math.cos(10 * z - x * 7) + 0.06 * Math.sin(x * 24));
+    const rawY = pos.getY(i);
+    const ridgeNoise =
+      0.84 +
+      0.22 * Math.sin(4.5 * x + z * 3.2) +
+      0.14 * Math.cos(8.5 * z - x * 6.0) +
+      0.08 * Math.sin(15 * x + 11 * z);
+    const h = Math.max(0, rawY ** 1.48 * ridgeNoise);
     pos.setY(i, h);
-    colors.push(0.31 + h * 0.58, 0.54 + h * 0.45, 0.78 + h * 0.27);
+    // Cylindrical-planar ridge UVs so forest canopy texture wraps seamlessly without pole pinching
+    const ang = Math.atan2(z, x) / (Math.PI * 2) + 0.5;
+    uv.setXY(i, ang * 2.0, Math.min(1, 1 - rawY));
+    // Cool misty foothills -> lush deep forest mid-slopes -> sunlit mossy ridge crests
+    const r = 0.42 + h * 0.48;
+    const g = 0.58 + h * 0.39;
+    const b = 0.68 + h * 0.24;
+    colors.push(r, g, b);
   }
   geo.setAttribute("color", new three.Float32BufferAttribute(colors, 3));
   geo.computeVertexNormals();

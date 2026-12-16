@@ -1,7 +1,11 @@
 import type * as THREE from "three";
 import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import type { SkyPalette } from "@/lib/world/sky";
-import { createSkyDomeTexture, createSoftRadialTexture } from "@/lib/world/three-textures";
+import {
+  createMoonSurfaceTexture,
+  createSkyDomeTexture,
+  createSoftRadialTexture,
+} from "@/lib/world/three-textures";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 
 export interface TerrainAtmosphereHandles {
@@ -34,21 +38,31 @@ export function buildTerrainAtmosphere(
   skyDome.renderOrder = -100;
   parent.add(skyDome);
 
-  // Static points stay sharp at any FOV without allocating a large star texture.
+  // Multi-tinted starfield with realistic warm-gold, ice-blue & crisp-white star colors (0 extra draws).
   const starGeo = new three.BufferGeometry();
-  const stars = new Float32Array(1200 * 3);
-  for (let i = 0; i < stars.length / 3; i++) {
+  const starCount = 1200;
+  const stars = new Float32Array(starCount * 3);
+  const starColors = new Float32Array(starCount * 3);
+  for (let i = 0; i < starCount; i++) {
     const elevation = 0.052 + ((i * 659) % 1200) * 0.00072;
     const azimuth = i * 2.39996 + Math.sin(i * 13.7) * 0.26;
     const radius = Math.sqrt(0.94 ** 2 - elevation ** 2);
     stars.set([radius * Math.cos(azimuth), elevation, radius * Math.sin(azimuth)], i * 3);
+    const bright = 0.58 + ((i * 73) % 100) * 0.0042;
+    const hueKind = i % 7;
+    const r = (hueKind === 0 ? 1.0 : hueKind === 1 ? 0.78 : 0.92) * bright;
+    const g = (hueKind === 0 ? 0.92 : hueKind === 1 ? 0.89 : 0.95) * bright;
+    const b = (hueKind === 0 ? 0.74 : hueKind === 1 ? 1.0 : 1.0) * bright;
+    starColors.set([r, g, b], i * 3);
   }
   starGeo.setAttribute("position", new three.BufferAttribute(stars, 3));
+  starGeo.setAttribute("color", new three.BufferAttribute(starColors, 3));
   const starField = new three.Points(starGeo, new three.PointsMaterial({
-    sizeAttenuation: false, size: 1.2, color: "#DAE9FF", toneMapped: false, fog: false,
+    sizeAttenuation: false, size: 1.45, vertexColors: true, toneMapped: false, fog: false,
   }));
   skyDome.add(starField);
 
+  const moonTex = createMoonSurfaceTexture(three);
   const celestialOrbMat = new three.MeshBasicMaterial({ color: "#FFF7C2", fog: false, toneMapped: false });
   const celestialOrb = new three.Mesh(new three.SphereGeometry(0.028, 24, 16), celestialOrbMat);
   skyDome.add(celestialOrb);
@@ -69,7 +83,17 @@ export function buildTerrainAtmosphere(
   const celestialHalo = new three.Mesh(new three.PlaneGeometry(0.42, 0.42), celestialHaloMat);
   skyDome.add(celestialHalo);
 
-  const cloudMat = new three.MeshLambertMaterial({ color: "#FFFFFF" });
+  // Vertex-colored cumulus puff geometry: bright sunlit crown + cool shaded belly (0 extra draw calls)
+  const cloudPuffGeo = new three.SphereGeometry(1, 10, 8);
+  const cpPos = cloudPuffGeo.getAttribute("position");
+  const cpCols = new Float32Array(cpPos.count * 3);
+  for (let i = 0; i < cpPos.count; i += 1) {
+    const t = Math.max(0, Math.min(1, (cpPos.getY(i) + 1) * 0.5));
+    const shade = 0.72 + t * 0.28;
+    cpCols.set([shade * (0.96 + t * 0.04), shade * (0.97 + t * 0.03), Math.min(1, shade * 1.04)], i * 3);
+  }
+  cloudPuffGeo.setAttribute("color", new three.BufferAttribute(cpCols, 3));
+  const cloudMat = new three.MeshLambertMaterial({ color: "#FFFFFF", vertexColors: true });
   // Distribute broad, flattened cumulus banks around the expanded island.
   const cloudBases = Array.from({ length: 14 }, (_, c) => {
     const z = (c % 2 ? -1 : 1) * (96 + (c % 4) * 11) + 7.5;
@@ -87,7 +111,7 @@ export function buildTerrainAtmosphere(
     [0.96, 0.29, 1.08], [2.12, 0.06, 0.84],
   ];
   const cloudInst = new three.InstancedMesh(
-    new three.SphereGeometry(1, 10, 8),
+    cloudPuffGeo,
     cloudMat,
     cloudBases.length * cloudPuffs.length,
   );
@@ -106,7 +130,13 @@ export function buildTerrainAtmosphere(
   });
   const fireflyInst = new three.InstancedMesh(
     new three.SphereGeometry(0.085, 6, 5),
-    new three.MeshBasicMaterial({ color: "#FDE047" }),
+    new three.MeshBasicMaterial({
+      color: "#FDE68A",
+      transparent: true,
+      opacity: 0.88,
+      blending: three.AdditiveBlending,
+      depthWrite: false,
+    }),
     ambientCount,
   );
   fireflyInst.frustumCulled = false;
@@ -215,25 +245,30 @@ export function buildTerrainAtmosphere(
   const skyFwdZ = new three.Vector3(0, 0, 1);
   const celestialDirScratch = new three.Vector3();
   function applySky(sky: SkyPalette) {
-    const skyKey = `${sky.skyTop}|${sky.skyHorizon}|${sky.isNight}`;
+    const skyKey = `${sky.phase}|${sky.skyTop}|${sky.skyHorizon}|${sky.isNight}`;
     if (skyKey !== lastSkyKey) {
       lastSkyKey = skyKey;
       if (skyDomeMat.map) skyDomeMat.map.dispose();
-      skyDomeMat.map = createSkyDomeTexture(three, sky.skyTop, sky.skyHorizon, sky.isNight);
+      skyDomeMat.map = createSkyDomeTexture(three, sky);
       skyDomeMat.needsUpdate = true;
     }
 
     starField.visible = sky.isNight;
+    const nextOrbMap = sky.isNight ? moonTex : null;
+    if (celestialOrbMat.map !== nextOrbMap) {
+      celestialOrbMat.map = nextOrbMap;
+      celestialOrbMat.needsUpdate = true;
+    }
     celestialOrbMat.color.set(
-      sky.isNight ? "#F8FAFC" : sky.phase === "uwian" ? "#FFF1BE" : "#FFFADD",
+      sky.isNight ? "#F1F5FF" : sky.phase === "uwian" ? "#FFF0B8" : "#FFFADD",
     );
     cloudMat.color.set(
       sky.isNight
-        ? "#6478A8"
+        ? "#4C608C"
         : sky.phase === "uwian"
-          ? "#FFCEB4"
+          ? "#FFC5A3"
           : sky.phase === "dawn"
-            ? "#FFE8D4"
+            ? "#FFE2C8"
             : "#FFFFFF",
     );
     celestialOrb.position.set(...sky.sunPos).setLength(0.91);
@@ -241,7 +276,7 @@ export function buildTerrainAtmosphere(
     celestialDirScratch.copy(celestialOrb.position).normalize().negate();
     celestialHalo.quaternion.setFromUnitVectors(skyFwdZ, celestialDirScratch);
     celestialHaloMat.color.set(sky.sunColor);
-    celestialHaloMat.opacity = sky.isNight ? 0.36 : sky.phase === "uwian" ? 0.78 : 0.55;
+    celestialHaloMat.opacity = sky.isNight ? 0.34 : sky.phase === "uwian" ? 0.82 : 0.56;
   }
 
   function animate(

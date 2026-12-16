@@ -15,13 +15,16 @@ import {
   WISHING_POND_POS,
 } from "@/lib/world/layout";
 import { islandRidge } from "@/lib/world/outdoors/island-geometry";
+import type { SkyPalette } from "@/lib/world/sky";
 import { createAsphaltRoadTexture } from "@/lib/world/textures/road-sign-textures";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import {
   createAsphaltBumpTexture,
   createCobbleBumpTexture,
   createCobblestoneTexture,
-  makeCanvasTexture,
+  createMountainRidgeTexture,
+  createSkylineFacadeTexture,
+  createSoftRadialTexture,
 } from "@/lib/world/three-textures";
 import { enableInstancedFrustumCulling, makeBatchableSignBox } from "@/lib/world/three-utils";
 
@@ -31,6 +34,7 @@ export interface TownPlazaHandles {
   asphaltMat: THREE.MeshStandardMaterial;
   asphaltTex: THREE.CanvasTexture;
   cobbleMat: THREE.MeshStandardMaterial;
+  applyPlazaSky: (sky: SkyPalette) => void;
 }
 
 function buildMergedSurfaceGeometry(
@@ -84,7 +88,7 @@ function buildMergedSurfaceGeometry(
 export function buildTownPlaza(
   three: typeof THREE,
   parent: THREE.Object3D,
-  _balancedGroup: THREE.Group,
+  balancedGroup: THREE.Group,
   anisotropy: number,
   shaderUniforms?: WorldShaderUniforms,
 ): TownPlazaHandles {
@@ -333,9 +337,14 @@ export function buildTownPlaza(
     [18, -180, 64, 24.0, "#548C8A"],
     [118, -166, 56, 20.4, "#5E9892"],
   ];
+  const hillMat = new three.MeshLambertMaterial({
+    map: createMountainRidgeTexture(three, anisotropy),
+    vertexColors: true,
+    color: "#FFFFFF",
+  });
   const hillInst = new three.InstancedMesh(
     islandRidge(three),
-    new three.MeshLambertMaterial({ vertexColors: true }),
+    hillMat,
     hillSpecs.length,
   );
   hillSpecs.forEach(([hx, hz, hr, hh, colHex], idx) => {
@@ -364,31 +373,34 @@ export function buildTownPlaza(
     { x: 66.0, z: -112.5, w: 5.4, h: 15.2, tint: "#4A5E82" },
     { x: 85.0, z: -115.5, w: 5.2, h: 13.0, tint: "#415477" },
   ];
+  const towerMat = new three.MeshLambertMaterial({ color: "#FFFFFF" });
   const towerInst = new three.InstancedMesh(
     new three.BoxGeometry(1, 1, 2.4),
-    new three.MeshLambertMaterial({ color: "#FFFFFF" }),
+    towerMat,
     towers.length,
   );
+  const crownMat = new three.MeshLambertMaterial({ color: "#2F3F5E" });
   const crownInst = new three.InstancedMesh(
     new three.BoxGeometry(0.68, 0.9, 1.8),
-    new three.MeshLambertMaterial({ color: "#2F3F5E" }),
+    crownMat,
     towers.length,
   );
   const skylineWinMat = new three.MeshBasicMaterial({
-    map: makeCanvasTexture(three, 128, 384, (ctx) => {
-      for (let row = 0; row < 32; row++) {
-        for (let col = 0; col < 10; col++) {
-          const seed = (row * 31 + col * 7 + row * col * 3) % 17;
-          if (seed < 6) continue;
-          ctx.fillStyle = seed < 10 ? "#8ABCE5" : seed < 14 ? "#FFCC83" : "#FFF4C5";
-          ctx.fillRect(5 + col * 12, 4 + row * 12, 8, 7);
-        }
-      }
-    }),
+    map: createSkylineFacadeTexture(three, anisotropy),
     depthWrite: false,
     transparent: true,
     opacity: 0.45,
   });
+  const cityGlowMat = new three.MeshBasicMaterial({
+    map: createSoftRadialTexture(three, "rgba(255, 198, 128, 0.48)", "rgba(255, 198, 128, 0)"),
+    transparent: true,
+    opacity: 0,
+    blending: three.AdditiveBlending,
+    depthWrite: false,
+  });
+  const cityGlowPlane = new three.Mesh(new three.PlaneGeometry(195, 24), cityGlowMat);
+  cityGlowPlane.position.set(0, 7.5, -110.5);
+  balancedGroup.add(cityGlowPlane);
   const winInst = new three.InstancedMesh(
     new three.PlaneGeometry(1, 1),
     skylineWinMat,
@@ -455,11 +467,15 @@ export function buildTownPlaza(
   enableInstancedFrustumCulling(beaconInst);
   parent.add(towerInst, crownInst, winInst, spireInst, beaconInst);
 
-  return {
-    skylineWinMat,
-    skylineBeaconMat,
-    asphaltMat,
-    asphaltTex,
-    cobbleMat,
-  };
+  function applyPlazaSky(sky: SkyPalette) {
+    skylineWinMat.opacity = sky.litWindowAlpha;
+    hillMat.color.set(sky.isNight ? "#5C729A" : sky.phase === "uwian" ? "#E4B5A4" : sky.phase === "dawn" ? "#E6CCB8" : "#FFFFFF");
+    towerMat.color.set(sky.isNight ? "#7B90BA" : sky.phase === "uwian" ? "#E2B2A2" : sky.phase === "dawn" ? "#DFC6BC" : "#D8E4F2");
+    crownMat.color.set(sky.isNight ? "#1E2B4A" : sky.phase === "uwian" ? "#4B3B5E" : "#2F3F5E");
+    cityGlowMat.color.set(sky.isNight ? "#FFB86C" : "#FF9862");
+    cityGlowMat.opacity = sky.isNight ? 0.34 : sky.phase === "uwian" ? 0.24 : 0;
+    cityGlowPlane.visible = cityGlowMat.opacity > 0.01;
+  }
+
+  return { skylineWinMat, skylineBeaconMat, asphaltMat, asphaltTex, cobbleMat, applyPlazaSky };
 }

@@ -214,6 +214,7 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
     const waterOut = runCompile(waterMat, three.ShaderLib.standard);
     expect(waterOut.vertexShader).toContain("ojtSwell");
     expect(waterOut.fragmentShader).toContain("ojtCaustic");
+    expect(waterOut.fragmentShader).toContain("ojtGlint");
     expect(waterOut.fragmentShader).toContain("ojtFresnel");
 
     foliageMat.dispose();

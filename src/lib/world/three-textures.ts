@@ -14,13 +14,20 @@ export {
   createHoneyOakTexture,
   createPlasterWallTexture,
   createRoofShingleTexture,
-  createSkyDomeTexture,
   createSoftRadialTexture,
   createSoftRectShadowTexture,
   createStudioCarpetTexture,
   createWaterRippleTexture,
   createWovenRugTexture,
 } from "@/lib/world/textures/ground-textures";
+
+export {
+  createCliffStrataTexture,
+  createMoonSurfaceTexture,
+  createMountainRidgeTexture,
+  createSkyDomeTexture,
+  createSkylineFacadeTexture,
+} from "@/lib/world/textures/atmosphere-textures";
 
 export {
   createAsphaltBumpTexture,

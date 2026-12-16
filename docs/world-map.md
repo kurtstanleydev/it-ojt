@@ -16,7 +16,7 @@
 | Layout, hitboxes, pathfinding, realtime helpers | `src/lib/world/world.test.ts` |
 | Visual WebGL2 + DOM HUD | `npm run verify:visual -- --presets=badm,kart,island` |
 
-## `src/lib/world` (249 files)
+## `src/lib/world` (250 files)
 
 ### (root)
 - `avatar-accessories.ts` (365L) — buildAvatarAccessory
@@ -43,13 +43,13 @@
 - `three-avatar.ts` (138L) — createThreeAvatarRig
 - `three-desks.ts` (187L) — buildThreeDesks
 - `three-engine.ts` (452L) — startThreeOfficeEngine, startThreeOfficeEngineAsync
-- `three-graphics.ts` (279L) — getRimLightParams, createProceduralEnvCache, createWaterBumpTexture
+- `three-graphics.ts` (288L) — getRimLightParams, createProceduralEnvCache, createWaterBumpTexture
 - `three-interior-textures.ts` (19L)
 - `three-outdoors.ts` (321L) — buildThreeIslandOutdoors, buildThreeIslandOutdoorsAsync
 - `three-room.ts` (160L) — buildThreeOfficeRoom
 - `three-shop-interiors.ts` (133L) — getInteriorStationDistance, preloadShopInterior, loadShopInterior
 - `three-showcase-props.ts` (399L) — buildShowcaseProp
-- `three-textures.ts` (50L)
+- `three-textures.ts` (57L)
 - `three-town-shops.ts` (127L) — buildThreeTownShops
 - `three-utils.ts` (200L) — createHitProxyKit, makeHitProxy, makeFaceBox
 - `three-vfx.ts` (399L) — createWorldVfxSystem
@@ -106,7 +106,7 @@
 - `engine/engine-frame-sim.ts` ([!496L]) — stepSimulation
 - `engine/engine-handle.ts` ([!495L]) — createWorld3DHandle, updateEngineState, destroyEngine
 - `engine/engine-input.ts` ([!488L]) — isEditableElement, clearTransientInputs, attachEngineInputs
-- `engine/engine-lighting.ts` (394L) — applyRenderQuality, applyInteriorLighting, teardownInterior
+- `engine/engine-lighting.ts` (395L) — applyRenderQuality, applyInteriorLighting, teardownInterior
 - `engine/engine-moto-montage.ts` (261L) — startMotoMontage, stopMotoMontage, toggleMotoMontage
 - `engine/engine-path-trail.ts` (178L) — createPathTrailAndRipple, clearPathTrail, cancelWalkTargets
 - `engine/engine-props.ts` ([!468L]) — getOrCreateRig, endShowcase, clearWorkoutHandProps
@@ -116,7 +116,7 @@
 - `engine/engine-vehicle-hud.ts` (224L) — buildVehicleHudState, emitVehicleHudState, setActiveMotorcycleDriveMode
 - `engine/engine-vehicles.ts` ([!490L]) — mountMotorcycle, boardJeepney, setJeepneyDestination
 - `engine/scene-optimizer.ts` ([!481L]) — optimizeStaticSubtree
-- `engine/world-shaders.ts` (328L) — createWorldShaderUniforms, syncWorldShaderSkyUniforms, attachFoliageWindShader
+- `engine/world-shaders.ts` (333L) — createWorldShaderUniforms, syncWorldShaderSkyUniforms, attachFoliageWindShader
 
 ### exteriors
 - `exteriors/exterior-sign-textures.ts` (229L) — createSevenLogoBoxTexture, createJabiliPylonTexture, createDriveThruBannerTexture
@@ -181,7 +181,7 @@
 ### outdoors
 - `outdoors/campus-parked-sedan.ts` (212L) — buildCampusParkedSedan, addCampusSculptedHedges
 - `outdoors/coastal-landmarks.ts` (75L) — buildCoastalLandmarks
-- `outdoors/coastal-ocean-wildlife.ts` (354L) — buildCoastalOceanWildlife
+- `outdoors/coastal-ocean-wildlife.ts` (356L) — buildCoastalOceanWildlife
 - `outdoors/coastal-park-features.ts` ([!475L]) — buildCoastalParkFeatures
 - `outdoors/contact-ao-decals.ts` (156L) — buildOutdoorContactAoSpecs, buildOutdoorContactAo
 - `outdoors/district-basketball-bot.ts` (266L) — buildBasketballBotRig
@@ -195,7 +195,7 @@
 - `outdoors/filipino-acnh-flora.ts` (230L) — buildFilipinoAcnhFlora
 - `outdoors/filipino-acnh-village.ts` (122L) — buildFilipinoAcnhVillage
 - `outdoors/foliage-instanced.ts` ([!478L]) — buildInstancedFoliage
-- `outdoors/island-geometry.ts` (99L) — palmLeaf, palmTrunk, lagoonGeometry
+- `outdoors/island-geometry.ts` (112L) — palmLeaf, palmTrunk, lagoonGeometry
 - `outdoors/jeepney-builder.ts` (363L) — buildPhilippineJeepneyRig
 - `outdoors/jeepney-parts.ts` (413L) — extrudeSideProfileZ, buildJeepneyFrontAndRoof, buildJeepneyWheels
 - `outdoors/jeepney-textures.ts` (339L) — JEEPNEY_LIVERIES, getJeepneyLiverySpec, createVehicleSharedTextureCache
@@ -233,11 +233,11 @@
 - `outdoors/street-poste.ts` (460L) — buildStreetPostes
 - `outdoors/street-traffic-signs.ts` (417L) — getIntersectionSignalPhase, buildStreetTrafficSigns
 - `outdoors/street-tricycles.ts` ([!469L]) — buildTricycleMesh
-- `outdoors/terrain-atmosphere.ts` (341L) — buildTerrainAtmosphere
+- `outdoors/terrain-atmosphere.ts` (376L) — buildTerrainAtmosphere
 - `outdoors/terrain-campfire.ts` (343L) — buildCampfireHangout
 - `outdoors/terrain-hangouts.ts` (358L) — buildTerrainHangouts
 - `outdoors/town-districts.ts` (285L) — buildTownDistricts, buildTownDistrictsAsync
-- `outdoors/town-plaza.ts` ([!465L]) — buildTownPlaza
+- `outdoors/town-plaza.ts` ([!481L]) — buildTownPlaza
 - `outdoors/traffic-conflicts.ts` (248L) — KAMOTE_RED_LIGHT_TAUNTS, ENFORCER_BUST_SCRIPTS, JEEP_CLASH_SCRIPTS
 - `outdoors/traffic-fleet.ts` (419L) — buildRoamingMotoFleet, syncRoamingMotoPose, syncRoamingMotoVisibility
 - `outdoors/vehicle-traffic.ts` ([!485L]) — buildTownTraffic
@@ -274,8 +274,9 @@
 
 ### textures
 - `textures/architectural-textures.ts` (306L) — createPlasterWallTexture, createRoofShingleTexture, createCedarSlatTexture
+- `textures/atmosphere-textures.ts` (400L) — createSkyDomeTexture, createMoonSurfaceTexture, createMountainRidgeTexture
 - `textures/emblem-textures.ts` (229L) — createCircularEmblemTexture
-- `textures/ground-textures.ts` (326L) — createHoneyOakTexture, createCloverMeadowTexture, createCobblestoneTexture
+- `textures/ground-textures.ts` (323L) — createHoneyOakTexture, createCloverMeadowTexture, createCobblestoneTexture
 - `textures/interior-menu-textures.ts` (397L) — createJabiliQueueTexture, createJabiliKioskTexture, createJabiliMuralTexture
 - `textures/interior-shop-textures.ts` (235L) — createShopFloorTileTexture, createCharcoalBrickTexture, createGymTurfTexture
 - `textures/procedural-surface-textures.ts` ([!466L]) — createAsphaltBumpTexture, createCobbleBumpTexture, createWoodPlankBumpTexture
@@ -364,7 +365,7 @@
 - `world-overlays.tsx` ([!486L]) — resolveInteractPanel, WorldViewportControls
 - `world-racquet-desktop-hud.tsx` (344L) — WorldRacquetDesktopHud
 - `world-racquet-hotbar.tsx` (377L) — WorldRacquetHotbar
-- `world-racquet-hud.tsx` ([!465L]) — WorldRacquetHud
+- `world-racquet-hud.tsx` (464L) — WorldRacquetHud
 - `world-racquet-mobile-controls.tsx` (215L) — ShuttlecockIcon, SpiritIcon, WorldRacquetMobileControls
 - `world-racquet-setup.tsx` (150L) — WorldRacquetSetup
 - `world-roster-drawer.tsx` ([!474L]) — WorldRosterDrawer

@@ -11,6 +11,7 @@ import { createWaterBumpTexture } from "@/lib/world/three-graphics";
 import {
   createBarkTexture,
   createBeachSandTexture,
+  createCliffStrataTexture,
   createCloverMeadowTexture,
   createSoftRadialTexture,
   createWaterRippleTexture,
@@ -60,9 +61,10 @@ export function buildCoastalOceanWildlife(
   // 1. Layered Island Base: Clover Meadow Top + Overhanging Turf Lip + Terracotta Cliff + Sand Cove + Ocean
   const grassTex = createCloverMeadowTexture(three, anisotropy);
   grassTex.repeat.set(22, 16);
-  const cliffEarthMat = new three.MeshLambertMaterial({ color: "#A47449" });
-  const cliffLowerMat = new three.MeshLambertMaterial({ color: "#8C603B" });
-  const turfLipMat = new three.MeshLambertMaterial({ color: "#79C966" });
+  const cliffTex = createCliffStrataTexture(three, anisotropy);
+  const cliffEarthMat = new three.MeshLambertMaterial({ map: cliffTex, color: "#E8D7C4" });
+  const cliffLowerMat = new three.MeshLambertMaterial({ map: cliffTex, color: "#C6B09A" });
+  const turfLipMat = new three.MeshLambertMaterial({ color: "#74C462" });
   const grassTopMat = new three.MeshLambertMaterial({ map: grassTex });
   if (shaderUniforms) {
     attachGroundMacroShader(grassTopMat, shaderUniforms, {
