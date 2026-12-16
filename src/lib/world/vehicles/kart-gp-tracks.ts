@@ -185,7 +185,7 @@ function compileTrack(bp: RawTrackBlueprint): KartTrackSpec {
     return { x: p.x, z: p.z, radius: 0.72 };
   });
   const itemBoxSlots: GpItemBoxSlot[] = bp.itemRows.flatMap((rowIdx, r) =>
-    ([-2.6, 0, 2.6] as const).map((lat, c) => {
+    ([-3.05, 0, 3.05] as const).map((lat, c) => {
       const p = placeSpotOnSpline(splinePoints, rowIdx, lat);
       return { id: r * 3 + c, x: p.x, z: p.z, yaw: p.yaw };
     }),

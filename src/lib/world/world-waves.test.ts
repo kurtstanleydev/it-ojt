@@ -65,9 +65,11 @@ import {
   stepRacquetMatch,
   triggerRacquetAwaken,
   triggerRacquetDash,
+  triggerRacquetJump,
   triggerRacquetShot,
   triggerRacquetSpirit,
 } from "@/lib/world/games/racquet-sim";
+import { createRacquetMatchVisuals } from "@/lib/world/outdoors/racquet-vfx";
 import { createDistrictMaterials } from "@/lib/world/outdoors/district-shared";
 import { buildFullScaleKartGpArena } from "@/lib/world/outdoors/karting-gp-arena";
 import {
@@ -620,9 +622,9 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
     stepKartRace(kart, { throttle: 1, brake: 0, drift: 1, steer: 0.65 }, 0.02, 5140);
     expect(kart.isDrifting).toBe(true);
     expect(kart.hopY).toBeGreaterThan(0);
-    for (let i = 0; i < 85; i += 1) stepKartRace(kart, { throttle: 1, brake: 0, drift: 1, steer: 0.25 }, 0.02, 5160 + i * 20);
+    for (let i = 0; i < 60; i += 1) stepKartRace(kart, { throttle: 1, brake: 0, drift: 1, steer: 0.25 }, 0.02, 5160 + i * 20);
     expect(kart.turboStage).toBe(3);
-    stepKartRace(kart, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, 6900);
+    stepKartRace(kart, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, 6400);
     expect(kart.boostTimer).toBeGreaterThan(1.5);
     expect(kart.boostPeakKph).toBeGreaterThanOrEqual(130);
 
@@ -890,7 +892,7 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
       accessory: "headphones",
       genderStyle: "masculine",
     });
-    for (const kind of ["drive", "drop", "lob", "smash"] as const) {
+    for (const kind of ["drive", "drop", "lob", "smash", "set"] as const) {
       rig.updatePose({
         isMoving: true, isSprinting: false, walkPhase: 2.1, jumpY: kind === "smash" ? 0.65 : 0,
         isSittingDesk: false, isSittingSpot: null, activeEmote: null, nowSec: 1.5, dt: 0.016, reducedMotion: false,
@@ -899,7 +901,8 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
           isGuest: false, vx: 4.5, vz: -2.2, walkPhase: 2.1, jumpY: kind === "smash" ? 0.65 : 0,
           landingSquash: 0.2, swing: 0.78, swingKind: kind, sideHand: kind === "drop" ? -1 : 1,
           charge: 0.5, dashT: 0.1, dashDirX: 1, dashDirZ: 0, ballDx: 1.2, ballY: 2.1, ballDz: -3.4,
-          awakened: true, pointReaction: "none",
+          awakened: true, awakenBurstT: kind === "smash" ? 0.3 : 0, diveSlideT: kind === "drive" ? 0.2 : 0,
+          isSelfSet: kind === "set", tension: 75, pointReaction: "none",
         },
       });
       expect(Number.isFinite(rig.bodyGroup.rotation.y)).toBe(true);
@@ -939,5 +942,71 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
       const zNet = computeRacquetCameraPoseInto(camOut, snapshotRacquetFrame(m, baseFrame, "player", "dynamic"), 16 / 9).camZ;
       expect(zNet).toBeLessThan(zBaseline - 1.5);
     }
+
+    // 5. Racket Rivals Badminton: Self-Set -> Jump-Spike combo, Air-Dash, Dive-Save, Spirit FX anchors & 3D VFX
+    const rr = createRacquetMatch("badminton", "bot", "pro", "slam");
+    rr.phase = "rally";
+    rr.lastHitter = "opponent";
+    rr.playerX = 0; rr.playerZ = 4.2;
+    rr.ballX = 0.2; rr.ballY = 1.3; rr.ballZ = 3.9;
+    // Self-Set (`E`) pops shuttle skyward on player's own side with `isSelfSet = true` & `lastHitter = null`
+    triggerRacquetShot(rr, "set", 100);
+    stepRacquetMatch(rr, { moveX: 0, moveZ: 0 }, 0.02, 120);
+    expect(rr.isSelfSet).toBe(true);
+    expect(rr.setWindowTimer).toBeGreaterThan(0.9);
+    expect(rr.lastHitter).toBeNull();
+    expect(rr.ballVy).toBeGreaterThan(5);
+
+    // Jump + Air-Dash + Airborne Spike on the Self-Set triggers Thunder Slam Spirit VFX + hitstop!
+    triggerRacquetSpirit(rr);
+    triggerRacquetJump(rr);
+    expect(rr.playerJumpVy).toBeGreaterThan(5);
+    expect(rr.playerStamina).toBeLessThan(100);
+    for (let i = 0; i < 6; i += 1) stepRacquetMatch(rr, { moveX: 0.4, moveZ: -0.3 }, 0.02, 140 + i * 20);
+    expect(rr.playerJumpY).toBeGreaterThan(0.25);
+    triggerRacquetDash(rr, 0.5, -0.5);
+    expect(rr.callout).toBe("AIR DASH!");
+    rr.ballX = rr.playerX; rr.ballZ = rr.playerZ - 0.3; rr.ballY = 2.2;
+    triggerRacquetShot(rr, "drive", 300, "player", 0.8);
+    stepRacquetMatch(rr, { moveX: 0.5, moveZ: 0 }, 0.02, 320);
+    expect(rr.isSelfSet).toBe(false);
+    expect(rr.spiritFxSeq).toBe(1);
+    expect(rr.lastSpiritUsed).toBe("slam");
+    expect(rr.hitstopTimer).toBeGreaterThan(0.05);
+
+    // Awakening activation bursts `awakenBurstSeq`, refills stamina, and resets dash cooldown
+    rr.awakening = 100;
+    rr.playerStamina = 15;
+    rr.dashCooldown = 1.2;
+    triggerRacquetAwaken(rr);
+    expect(rr.awakenBurstSeq).toBe(1);
+    expect(rr.awakenBurstT).toBeGreaterThan(0.5);
+    expect(rr.playerStamina).toBe(100);
+    expect(rr.dashCooldown).toBe(0);
+
+    // Grounded dive-save dash toward wide incoming shuttle triggers `diveSlideT`
+    const diveSim = createRacquetMatch("badminton", "bot", "casual", "curve");
+    diveSim.phase = "rally";
+    diveSim.lastHitter = "opponent";
+    diveSim.playerX = -2.2; diveSim.playerZ = 4.5;
+    diveSim.targetX = 2.4; diveSim.targetZ = 4.5;
+    triggerRacquetDash(diveSim, 1, 0);
+    expect(diveSim.diveSlideT).toBeGreaterThan(0.2);
+
+    // 3D Racket Rivals VFX + Spirit VFX build & sync cleanly across high and potato tiers
+    stubCanvasDoc();
+    const vfxParent = new three.Group();
+    const vfxMats = createDistrictMaterials(three);
+    const wallMat = new three.MeshStandardMaterial({ color: "#38BDF8", emissive: "#38BDF8" });
+    const visuals = createRacquetMatchVisuals(three, vfxParent, vfxMats, wallMat, 4);
+    expect(visuals.root.visible).toBe(false);
+    const rrFrame = snapshotRacquetFrame(rr, undefined, "player", "dynamic");
+    visuals.syncFrame(rrFrame, "high");
+    expect(visuals.root.visible).toBe(true);
+    visuals.syncFrame(rrFrame, "potato");
+    visuals.syncFrame(null, "high");
+    expect(visuals.root.visible).toBe(false);
+    disposeObject3DTree(three, vfxParent);
+    wallMat.dispose();
   });
 });

@@ -209,6 +209,8 @@ export function stepAvatarsAndAmbient(
     }
   }
 
+  const rf = !ctx.activeInterior && ctx.activeRacquetFrame?.active ? ctx.activeRacquetFrame : null;
+  if (rf) { const rp = ctx.racquetPoseScratch, g = rf.perspective === "opponent"; rp.awakenBurstT = g ? 0 : rf.awakenBurstT; rp.diveSlideT = g ? 0 : rf.diveSlideT; rp.isSelfSet = rf.isSelfSet; rp.tension = rf.tension; }
   selfRig.root.position.set(playerWorldX, effectiveGroundY + vehicleSeatYOffset, playerWorldZ);
   selfRig.root.rotation.y = hideSelfForFpv ? ctx.fpCam.yaw : playerYaw;
   selfRig.updatePose({
@@ -231,7 +233,7 @@ export function stepAvatarsAndAmbient(
     showcaseTime: showcaseSec,
     workoutPose: ctx.activeWorkoutPose,
     basketballPose: !ctx.activeInterior ? ctx.activeBasketballPose : null,
-    racquetPose: !ctx.activeInterior && ctx.activeRacquetFrame?.active ? ctx.racquetPoseScratch : null,
+    racquetPose: rf ? ctx.racquetPoseScratch : null,
     vehiclePose,
     carryKind: activeCarry,
     storeAction: ctx.activeStoreVisual?.activeAction ?? null,

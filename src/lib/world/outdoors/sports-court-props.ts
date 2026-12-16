@@ -321,20 +321,35 @@ export function buildArticulatedRivalRig(three: typeof THREE, mats: DistrictMate
   return { group, bodyRoot, legL, legR, leftArmPivot, racketPivot, eq };
 }
 
+export interface TaperedSlashOptions {
+  radius?: number;
+  maxWidth?: number;
+  arcStart?: number;
+  arcSpan?: number;
+  innerFade?: number;
+  peakBrightness?: number;
+}
+
 /** Builds a razor-tapered kinetic anime slash crescent with vertex-color tail falloff (1 draw!). */
-export function buildTaperedSlashGeometry(three: typeof THREE): THREE.BufferGeometry {
-  const segs = 20;
+export function buildTaperedSlashGeometry(
+  three: typeof THREE,
+  opts: TaperedSlashOptions = {},
+): THREE.BufferGeometry {
+  const segs = 22;
   const positions = new Float32Array((segs + 1) * 2 * 3);
   const colors = new Float32Array((segs + 1) * 2 * 3);
   const indices: number[] = [];
-  const arcStart = -1.35;
-  const arcSpan = 2.15;
+  const rOuter = opts.radius ?? 1.06;
+  const maxWidth = opts.maxWidth ?? 0.44;
+  const arcStart = opts.arcStart ?? -1.42;
+  const arcSpan = opts.arcSpan ?? 2.34;
+  const innerFade = opts.innerFade ?? 0.24;
+  const peakBrightness = opts.peakBrightness ?? 0.82;
   for (let i = 0; i <= segs; i += 1) {
     const u = i / segs;
     const ang = arcStart + u * arcSpan;
-    const width = Math.pow(Math.sin(u * Math.PI * 0.88), 0.72) * 0.36;
-    const rOuter = 0.96;
-    const rInner = rOuter - width;
+    const width = Math.pow(Math.sin(u * Math.PI * 0.94), 0.66) * maxWidth;
+    const rInner = Math.max(0.08, rOuter - width);
     const ca = Math.cos(ang);
     const sa = Math.sin(ang);
     const vi = i * 2;
@@ -344,10 +359,11 @@ export function buildTaperedSlashGeometry(three: typeof THREE): THREE.BufferGeom
     positions[(vi + 1) * 3] = ca * rOuter;
     positions[(vi + 1) * 3 + 1] = sa * rOuter;
     positions[(vi + 1) * 3 + 2] = 0;
-    const tailFade = Math.pow(u, 1.55) * 0.78;
-    colors[vi * 3] = tailFade * 0.28;
-    colors[vi * 3 + 1] = tailFade * 0.28;
-    colors[vi * 3 + 2] = tailFade * 0.28;
+    const tipTaper = u > 0.88 ? Math.max(0.15, (1 - u) / 0.12) : 1;
+    const tailFade = Math.pow(u, 1.35) * (0.55 + 0.45 * tipTaper) * peakBrightness;
+    colors[vi * 3] = tailFade * innerFade;
+    colors[vi * 3 + 1] = tailFade * innerFade;
+    colors[vi * 3 + 2] = tailFade * innerFade;
     colors[(vi + 1) * 3] = tailFade;
     colors[(vi + 1) * 3 + 1] = tailFade;
     colors[(vi + 1) * 3 + 2] = tailFade;
@@ -357,5 +373,71 @@ export function buildTaperedSlashGeometry(three: typeof THREE): THREE.BufferGeom
   geo.setAttribute("position", new three.BufferAttribute(positions, 3));
   geo.setAttribute("color", new three.BufferAttribute(colors, 3));
   geo.setIndex(indices);
+  return geo;
+}
+
+/** Stylized chibi-humanoid silhouette profile for pooled dive/air-dash afterimages (1 draw!). */
+export function buildDashGhostGeometry(three: typeof THREE): THREE.BufferGeometry {
+  const pts = [
+    new three.Vector2(0.01, 0.04),
+    new three.Vector2(0.15, 0.1),
+    new three.Vector2(0.18, 0.36),
+    new three.Vector2(0.24, 0.68),
+    new three.Vector2(0.22, 0.84),
+    new three.Vector2(0.13, 0.92),
+    new three.Vector2(0.27, 1.12),
+    new three.Vector2(0.25, 1.32),
+    new three.Vector2(0.14, 1.44),
+    new three.Vector2(0.01, 1.48),
+  ];
+  return new three.LatheGeometry(pts, 10);
+}
+
+/** Crisp flat 3D court aim chevron pointing toward -Z (1 draw!). */
+export function buildAimChevronGeometry(three: typeof THREE): THREE.BufferGeometry {
+  const pos = new Float32Array([
+    0, 0, -0.44,    -0.36, 0, 0.14,   -0.2, 0, 0.22,
+    0, 0, -0.44,    -0.2, 0, 0.22,     0, 0, -0.14,
+    0, 0, -0.44,     0, 0, -0.14,      0.2, 0, 0.22,
+    0, 0, -0.44,     0.2, 0, 0.22,     0.36, 0, 0.14,
+  ]);
+  const geo = new three.BufferGeometry();
+  geo.setAttribute("position", new three.BufferAttribute(pos, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Crossed-plane jagged vertical lightning pillar spanning y=0..10m for Thunder Slam (1 draw!). */
+export function buildLightningBoltGeometry(three: typeof THREE): THREE.BufferGeometry {
+  const pts: ReadonlyArray<readonly [number, number, number, number]> = [
+    [0, 10.0, 0, 0.26],
+    [0.34, 8.4, -0.14, 0.24],
+    [-0.28, 6.7, 0.18, 0.22],
+    [0.38, 5.1, 0.12, 0.2],
+    [-0.32, 3.4, -0.2, 0.18],
+    [0.24, 1.75, 0.14, 0.15],
+    [0, 0.04, 0, 0.11],
+  ];
+  const segs = pts.length - 1;
+  const positions = new Float32Array(segs * 2 * 6 * 3);
+  let ptr = 0;
+  const pushTri = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number) => {
+    positions[ptr++] = ax; positions[ptr++] = ay; positions[ptr++] = az;
+    positions[ptr++] = bx; positions[ptr++] = by; positions[ptr++] = bz;
+    positions[ptr++] = cx; positions[ptr++] = cy; positions[ptr++] = cz;
+  };
+  for (let i = 0; i < segs; i += 1) {
+    const [x0, y0, z0, w0] = pts[i]!;
+    const [x1, y1, z1, w1] = pts[i + 1]!;
+    // Plane A (spread along X)
+    pushTri(x0 - w0, y0, z0, x0 + w0, y0, z0, x1 + w1, y1, z1);
+    pushTri(x0 - w0, y0, z0, x1 + w1, y1, z1, x1 - w1, y1, z1);
+    // Plane B (spread along Z)
+    pushTri(x0, y0, z0 - w0, x0, y0, z0 + w0, x1, y1, z1 + w1);
+    pushTri(x0, y0, z0 - w0, x1, y1, z1 + w1, x1, y1, z1 - w1);
+  }
+  const geo = new three.BufferGeometry();
+  geo.setAttribute("position", new three.BufferAttribute(positions, 3));
+  geo.computeVertexNormals();
   return geo;
 }

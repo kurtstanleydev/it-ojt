@@ -21,6 +21,7 @@ export interface KartCollisionActorState {
   driftDir: -1 | 0 | 1;
   driftCharge: number;
   turboStage: 0 | 1 | 2 | 3;
+  boostTimer: number;
   spinOutTimer: number;
   spinOutDuration: number;
   spinOutDir: -1 | 1;
@@ -81,6 +82,7 @@ export function triggerPlayerSpinOut(
   state.driftDir = 0;
   state.driftCharge = 0;
   state.turboStage = 0;
+  state.boostTimer = 0;
   state.collisionSeq += 1;
   state.lastCollisionKind = kind;
   if (bannerText) {
@@ -89,7 +91,7 @@ export function triggerPlayerSpinOut(
   }
 }
 
-/** Triggers a kinetic wall/car collision spinout + overhead dizzy stun while keeping recovery responsive. */
+/** Triggers a kinetic wall/car collision spinout + overhead dizzy stun, cancelling drift & boost. */
 export function triggerPlayerCrashSpin(
   state: KartCollisionActorState,
   spinDur: number,
@@ -104,6 +106,11 @@ export function triggerPlayerCrashSpin(
   state.dizzyTimer = Math.max(state.dizzyTimer, dizzyDur);
   state.hopT = Math.max(state.hopT, 0.72);
   state.hopY = Math.sin(state.hopT * Math.PI) * 0.16;
+  state.isDrifting = false;
+  state.driftDir = 0;
+  state.driftCharge = 0;
+  state.turboStage = 0;
+  state.boostTimer = 0;
   state.collisionSeq += 1;
   state.lastCollisionKind = kind;
   if (bannerText) {
@@ -173,9 +180,9 @@ export function resolvePlayerWallCollision(
     // Bounce slightly off the wall and nudge heading gently back toward track flow
     placeAtTrackOffset(state, proj, track.wallHalfWidth - 0.85, sign);
     state.yaw += wrapAngleRad(proj.segYaw - state.yaw) * 0.38;
-    state.speedKph *= 0.56;
-    state.wallHitCooldown = 1.45;
-    triggerPlayerCrashSpin(state, 0.78, 1.95, sign, "wall", "WALL CRASH!");
+    state.speedKph *= 0.38;
+    state.wallHitCooldown = 2.25;
+    triggerPlayerCrashSpin(state, 0.68, 1.85, sign, "wall", "WALL CRASH!");
     return true;
   }
 
@@ -258,8 +265,8 @@ export function resolvePlayerRivalBump(
     return true;
   }
 
-  state.bumpCooldown = 1.45;
-  rv.bumpCooldown = 1.45;
+  state.bumpCooldown = 2.25;
+  rv.bumpCooldown = 2.25;
 
   if (state.shieldTimer > 0 && rv.shieldTimer <= 0) {
     rv.speedKph *= 0.56;
@@ -272,17 +279,17 @@ export function resolvePlayerRivalBump(
   }
 
   if (rv.shieldTimer > 0 && state.shieldTimer <= 0) {
-    state.speedKph *= 0.58;
-    triggerPlayerCrashSpin(state, 0.78, 1.9, spinDir, "kart", "KART BUMP!");
+    state.speedKph *= 0.42;
+    triggerPlayerCrashSpin(state, 0.65, 1.8, spinDir, "kart", "KART BUMP!");
     return true;
   }
 
   // Mutual kart collision: both karts spin out with dizzy stars & confusion swirl!
   state.x += nx * 0.42;
   state.z += nz * 0.42;
-  state.speedKph *= 0.65;
+  state.speedKph *= 0.42;
   rv.speedKph *= 0.6;
-  triggerPlayerCrashSpin(state, 0.72, 1.85, spinDir, "kart", "KART BUMP!");
+  triggerPlayerCrashSpin(state, 0.65, 1.8, spinDir, "kart", "KART BUMP!");
   triggerRivalSpinOut(rv, 0.82, 1.95, -spinDir as -1 | 1);
   return true;
 }
@@ -327,8 +334,8 @@ function makeScratchHazardTarget(): ScratchHazardTarget {
         st.eventBanner = "DIRECT HIT!";
         st.eventBannerTimer = 0.95;
       } else {
-        st.speedKph *= 0.5;
-        triggerPlayerSpinOut(st, 0.9, 2.05, st.spinOutDir === 1 ? -1 : 1, "hazard", "HIT!");
+        st.speedKph *= 0.45;
+        triggerPlayerSpinOut(st, 0.85, 1.95, st.spinOutDir === 1 ? -1 : 1, "hazard", "HIT!");
       }
     },
     onBlocked() {

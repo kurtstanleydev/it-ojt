@@ -178,12 +178,22 @@ export interface KartStepFeedbackInput {
   prevRoulette: number;
   rouletteTimer: number;
   rouletteDuration: number;
+  prevNextRoulette?: number;
+  nextRouletteTimer?: number;
   prevBoxSmashSeq?: number;
   boxSmashSeq?: number;
   prevPreview: string | null;
   roulettePreview: string | null;
+  prevNextPreview?: string | null;
+  nextRoulettePreview?: string | null;
   prevHeld: string | null;
   heldItem: string | null;
+  prevNextHeld?: string | null;
+  nextItem?: string | null;
+  prevItemLockSeq?: number;
+  itemLockSeq?: number;
+  prevNextItemLockSeq?: number;
+  nextItemLockSeq?: number;
   prevAir: number;
   airY: number;
   prevSpin: number;
@@ -221,16 +231,44 @@ export function playKartRaceStepCues(
     haptic = "heavy";
   }
   const smashedBox =
-    (e.boxSmashSeq !== undefined && e.prevBoxSmashSeq !== undefined && e.boxSmashSeq > e.prevBoxSmashSeq) ||
-    (e.prevRoulette <= 0 && e.rouletteTimer > 0);
+    e.boxSmashSeq !== undefined && e.prevBoxSmashSeq !== undefined
+      ? e.boxSmashSeq > e.prevBoxSmashSeq
+      : e.prevRoulette <= 0 && e.rouletteTimer > 0;
+  const primaryTicked = e.rouletteTimer > 0 && Boolean(e.roulettePreview) && e.roulettePreview !== e.prevPreview;
+  const reserveTicked =
+    (e.nextRouletteTimer ?? 0) > 0 &&
+    Boolean(e.nextRoulettePreview) &&
+    e.nextRoulettePreview !== (e.prevNextPreview ?? null);
+  const safeDur = Math.max(0.05, e.rouletteDuration);
   if (smashedBox) {
     playKartBoxShatterSfx();
     haptic = haptic ?? "bump";
-  } else if (e.rouletteTimer > 0 && e.roulettePreview && e.roulettePreview !== e.prevPreview) {
-    playKartRouletteTickSfx(1 - e.rouletteTimer / Math.max(0.05, e.rouletteDuration));
+  } else if (primaryTicked) {
+    playKartRouletteTickSfx(1 - e.rouletteTimer / safeDur);
+  } else if (reserveTicked) {
+    playKartRouletteTickSfx(1 - (e.nextRouletteTimer ?? 0) / safeDur);
   }
-  if (e.prevHeld === null && e.heldItem !== null) { playKartItemLockSfx(); haptic = haptic ?? "tap"; }
-  if (e.prevHeld !== null && e.heldItem === null) { playChime(960); haptic = haptic ?? "bump"; }
+  const primaryLocked =
+    (e.prevRoulette > 0 && e.rouletteTimer <= 0 && e.heldItem !== null) ||
+    (e.prevHeld === null && e.heldItem !== null);
+  const reserveLocked =
+    (e.nextItemLockSeq !== undefined &&
+      e.prevNextItemLockSeq !== undefined &&
+      e.nextItemLockSeq > e.prevNextItemLockSeq) ||
+    ((e.prevNextRoulette ?? 0) > 0 && (e.nextRouletteTimer ?? 0) <= 0 && Boolean(e.nextItem));
+  if (primaryLocked || reserveLocked) {
+    playKartItemLockSfx();
+    haptic = haptic ?? "tap";
+  }
+  const promotedUse =
+    e.prevHeld !== null &&
+    e.prevNextHeld != null &&
+    e.nextItem === null &&
+    (e.itemLockSeq ?? 0) > (e.prevItemLockSeq ?? 0);
+  if ((e.prevHeld !== null && e.heldItem === null) || promotedUse) {
+    playChime(960);
+    haptic = haptic ?? "bump";
+  }
   if (e.prevAir <= 0.05 && e.airY > 0.05) { playChime(840); haptic = haptic ?? "bump"; }
   if (e.collisionSeq > e.prevCollisionSeq || (e.prevSpin <= 0 && e.spinOutTimer > 0)) {
     playKartCrashSpinSfx(e.lastCollisionKind ?? "hazard");

@@ -259,7 +259,8 @@ export function createInitialEngineContext(
     racquetPoseScratch: {
       isGuest: false, vx: 0, vz: 0, walkPhase: 0, jumpY: 0, landingSquash: 0,
       swing: 0, swingKind: "drive", sideHand: 1, charge: 0, dashT: 0, dashDirX: 0, dashDirZ: -1,
-      ballDx: 0, ballY: 1, ballDz: -4, awakened: false, pointReaction: "none",
+      ballDx: 0, ballY: 1, ballDz: -4, awakened: false, awakenBurstT: 0, diveSlideT: 0, isSelfSet: false, tension: 0,
+      pointReaction: "none",
     },
     activeKartArena: null,
     activeKartConfig: {},

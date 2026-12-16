@@ -85,6 +85,8 @@ export function snapshotKartRaceFrame(state: KartRaceState, out?: KartRaceLiveFr
     items: {
       heldItem: null, rouletteTimer: 0, rouletteDuration: KART_ROULETTE_DURATION_SEC,
       roulettePreview: null, rouletteTarget: null, rouletteSeq: 0, boxSmashSeq: 0, itemLockSeq: 0,
+      nextItem: null, nextRouletteTimer: 0, nextRoulettePreview: null, nextRouletteTarget: null,
+      nextRouletteSeq: 0, nextItemLockSeq: 0,
       shieldTimer: 0, spinOutTimer: 0, dizzyTimer: 0, collisionSeq: 0, lastCollisionKind: null, airY: 0,
       itemBoxes: state.itemBoxes.map(() => true), itemBoxRespawn: state.itemBoxes.map(() => 0),
       bananas: [], shells: [],
@@ -107,6 +109,12 @@ export function snapshotKartRaceFrame(state: KartRaceState, out?: KartRaceLiveFr
     ? getRoulettePreviewItem(state.rouletteTimer, KART_ROULETTE_DURATION_SEC, state.pendingItem)
     : null;
   t.items.rouletteSeq = state.rouletteSeq; t.items.boxSmashSeq = state.boxSmashSeq; t.items.itemLockSeq = state.itemLockSeq;
+  t.items.nextItem = state.nextItem; t.items.nextRouletteTimer = state.nextRouletteTimer;
+  t.items.nextRouletteTarget = state.nextRouletteTimer > 0 ? state.nextPendingItem : state.nextItem;
+  t.items.nextRoulettePreview = state.nextRouletteTimer > 0
+    ? getRoulettePreviewItem(state.nextRouletteTimer, KART_ROULETTE_DURATION_SEC, state.nextPendingItem)
+    : null;
+  t.items.nextRouletteSeq = state.nextRouletteSeq; t.items.nextItemLockSeq = state.nextItemLockSeq;
   t.items.shieldTimer = state.shieldTimer; t.items.spinOutTimer = state.spinOutTimer;
   t.items.dizzyTimer = state.dizzyTimer; t.items.collisionSeq = state.collisionSeq;
   t.items.lastCollisionKind = state.lastCollisionKind; t.items.airY = state.airY;

@@ -18,6 +18,12 @@ export interface WorldKartItemRouletteProps {
   rouletteTarget: KartItemKind | null;
   rouletteSeq: number;
   itemLockSeq: number;
+  nextItem?: KartItemKind | null;
+  nextRouletteTimer?: number;
+  nextRoulettePreview?: KartItemKind | null;
+  nextRouletteTarget?: KartItemKind | null;
+  nextRouletteSeq?: number;
+  nextItemLockSeq?: number;
   paused?: boolean;
   isCompactLandscape: boolean;
   uiFx: WorldUiFxProfile;
@@ -153,18 +159,33 @@ export function KartPowerItemArt({ kind, className }: { kind: KartItemKind | "em
   );
 }
 
+function buildRouletteReelStrip(seq: number, finalItem: KartItemKind): readonly KartItemKind[] {
+  const cycleLen = KART_ITEM_ROULETTE_CYCLE.length;
+  const out: KartItemKind[] = [];
+  for (let i = 0; i < 12; i += 1) {
+    const idx = (seq * 3 + i * 2 + (i % 3)) % cycleLen;
+    let pick = KART_ITEM_ROULETTE_CYCLE[idx]!;
+    if (i === 11 && pick === finalItem) {
+      pick = KART_ITEM_ROULETTE_CYCLE[(idx + 1) % cycleLen]!;
+    }
+    out.push(pick);
+  }
+  out.push(finalItem);
+  return out;
+}
+
 /** Keyed reel strip capturing exact elapsed physics offset on mount & pausing cleanly without restart. */
 function RouletteReelStrip({
   reelStrip,
   innerSlotPx,
-  isCompactLandscape,
+  artClassName,
   durationMs,
   initialElapsedMs,
   paused,
 }: {
   reelStrip: readonly KartItemKind[];
   innerSlotPx: number;
-  isCompactLandscape: boolean;
+  artClassName: string;
   durationMs: number;
   initialElapsedMs: number;
   paused: boolean;
@@ -186,10 +207,7 @@ function RouletteReelStrip({
             style={{ height: `${innerSlotPx}px` }}
             className="flex w-full shrink-0 items-center justify-center"
           >
-            <KartPowerItemArt
-              kind={item}
-              className={isCompactLandscape ? "h-9 w-9 drop-shadow-md" : "h-11 w-11 drop-shadow-md"}
-            />
+            <KartPowerItemArt kind={item} className={artClassName} />
           </div>
         ))}
       </div>
@@ -198,10 +216,10 @@ function RouletteReelStrip({
 }
 
 /**
- * Iconic Mario Kart Top-Center Item Box Roulette:
- * - Translucent rainbow-rimmed crystal window centered at the top middle of the HUD.
- * - Smooth GPU-composited vertical slot-machine reel synced to physics & preserved across Pause/Resume.
- * - Crisp lock-in bounce pop + starburst flash ring when ready (1-tap clickable or press [E]).
+ * Iconic Mario Kart 8 Deluxe Top-Center 2-Slot Item Box Roulette:
+ * - Primary crystal slot stays dead-center at the top middle; sleek smaller Reserve (`NEXT`) slot
+ *   tucks right beside it whenever holding or rolling a 2nd item (zero horizontal shift or HUD overlap).
+ * - Smooth GPU-composited vertical slot-machine reels synced to physics & preserved across Pause/Resume.
  */
 export function WorldKartItemRoulette({
   heldItem,
@@ -211,6 +229,12 @@ export function WorldKartItemRoulette({
   rouletteTarget,
   rouletteSeq,
   itemLockSeq,
+  nextItem = null,
+  nextRouletteTimer = 0,
+  nextRoulettePreview = null,
+  nextRouletteTarget = null,
+  nextRouletteSeq = 0,
+  nextItemLockSeq = 0,
   paused = false,
   isCompactLandscape,
   uiFx,
@@ -227,31 +251,35 @@ export function WorldKartItemRoulette({
     ? (roulettePreview ?? rouletteTarget ?? heldItem)
     : heldItem;
 
-  // Deterministic 13-item vertical reel strip ending on the exact rolled target item (index 12)
-  const reelStrip = useMemo(() => {
-    const finalItem: KartItemKind = rouletteTarget ?? heldItem ?? "nitro";
-    const cycleLen = KART_ITEM_ROULETTE_CYCLE.length;
-    const out: KartItemKind[] = [];
-    for (let i = 0; i < 12; i += 1) {
-      const idx = (rouletteSeq * 3 + i * 2 + (i % 3)) % cycleLen;
-      let pick = KART_ITEM_ROULETTE_CYCLE[idx]!;
-      // Avoid immediate duplicate right before the final landing item
-      if (i === 11 && pick === finalItem) {
-        pick = KART_ITEM_ROULETTE_CYCLE[(idx + 1) % cycleLen]!;
-      }
-      out.push(pick);
-    }
-    out.push(finalItem);
-    return out;
-  }, [heldItem, rouletteSeq, rouletteTarget]);
+  const nextRolling = nextRouletteTimer > 0;
+  const nextReady = Boolean(nextItem && !nextRolling);
+  const showReserve = Boolean(nextItem || nextRolling);
+  const nextDisplayItem: KartItemKind | null = nextRolling
+    ? (nextRoulettePreview ?? nextRouletteTarget ?? nextItem)
+    : nextItem;
+
+  const reelStrip = useMemo(
+    () => buildRouletteReelStrip(rouletteSeq, rouletteTarget ?? heldItem ?? "nitro"),
+    [heldItem, rouletteSeq, rouletteTarget],
+  );
+  const nextReelStrip = useMemo(
+    () => buildRouletteReelStrip(nextRouletteSeq + 5, nextRouletteTarget ?? nextItem ?? "nitro"),
+    [nextItem, nextRouletteSeq, nextRouletteTarget],
+  );
 
   // Account for 2px top + 2px bottom border so every reel tile matches exact inner box height (0px drift!)
   const innerSlotPx = isCompactLandscape ? 50 : 62;
+  const nextInnerSlotPx = isCompactLandscape ? 34 : 40;
+  const primaryArtCls = isCompactLandscape ? "h-9 w-9 drop-shadow-md" : "h-11 w-11 drop-shadow-md";
+  const reserveArtCls = isCompactLandscape ? "h-6 w-6 drop-shadow" : "h-7 w-7 drop-shadow";
   const tone = isReady && heldItem ? ITEM_FRAME_TONE[heldItem] : null;
+  const nextTone = nextReady && nextItem ? ITEM_FRAME_TONE[nextItem] : null;
   const allowMotion = uiFx.microMotion && !prefersReducedMotion;
   const useAnimatedReel = isRolling && allowMotion;
+  const useNextAnimatedReel = nextRolling && allowMotion;
   const durationMs = Math.max(200, Math.round(rouletteDuration * 1000) - 20);
   const elapsedMs = Math.max(0, Math.round((rouletteDuration - rouletteTimer) * 1000));
+  const nextElapsedMs = Math.max(0, Math.round((rouletteDuration - nextRouletteTimer) * 1000));
 
   return (
     <div
@@ -316,7 +344,7 @@ export function WorldKartItemRoulette({
               key={`reel-${rouletteSeq}`}
               reelStrip={reelStrip}
               innerSlotPx={innerSlotPx}
-              isCompactLandscape={isCompactLandscape}
+              artClassName={primaryArtCls}
               durationMs={durationMs}
               initialElapsedMs={elapsedMs}
               paused={paused}
@@ -329,10 +357,7 @@ export function WorldKartItemRoulette({
                 isReady && allowMotion && "kart-item-lock-pop",
               )}
             >
-              <KartPowerItemArt
-                kind={displayItem}
-                className={isCompactLandscape ? "h-9 w-9 drop-shadow-md" : "h-11 w-11 drop-shadow-md"}
-              />
+              <KartPowerItemArt kind={displayItem} className={primaryArtCls} />
             </div>
           ) : (
             <KartPowerItemArt
@@ -351,6 +376,65 @@ export function WorldKartItemRoulette({
             </kbd>
           ) : null}
         </button>
+
+        {/* Secondary Reserve Slot tucked neatly beside Primary (Mario Kart 8 Deluxe style) */}
+        {showReserve ? (
+          <div
+            aria-label={nextReady && nextItem ? `Next item: ${KART_ITEM_LABELS[nextItem]}` : "Rolling reserve item"}
+            className="pointer-events-none absolute top-1/2 left-full ml-1.5 -translate-y-1/2"
+          >
+            <div
+              style={{ ["--kart-slot-px" as string]: `${nextInnerSlotPx}px` }}
+              className={cn(
+                "relative flex items-center justify-center overflow-hidden rounded-xl border-2",
+                isCompactLandscape ? "h-[38px] w-[38px]" : "h-[44px] w-[44px]",
+                uiFx.backdropBlur && "backdrop-blur-xs",
+                nextRolling
+                  ? "border-cyan-300/90 bg-zinc-950/90 shadow-[0_0_16px_rgba(34,211,238,0.4)]"
+                  : nextTone
+                    ? cn(nextTone.ring, uiFx.ambientGlow && nextTone.glow)
+                    : "border-cyan-300/55 bg-zinc-950/85 shadow-md",
+              )}
+            >
+              {!nextReady ? (
+                <span
+                  aria-hidden="true"
+                  className={cn("pointer-events-none absolute inset-0 opacity-35", nextRolling && allowMotion && "kart-prism-shimmer")}
+                  style={{
+                    background:
+                      "linear-gradient(135deg, rgba(0,229,255,0.48) 0%, rgba(99,102,241,0.36) 36%, rgba(236,72,153,0.44) 68%, rgba(250,204,21,0.46) 100%)",
+                  }}
+                />
+              ) : null}
+              <span aria-hidden="true" className="pointer-events-none absolute top-0.5 left-0.5 h-1.5 w-1.5 rounded-tl border-t border-l border-white/70" />
+              <span aria-hidden="true" className="pointer-events-none absolute right-0.5 bottom-0.5 h-1.5 w-1.5 rounded-br border-r border-b border-white/70" />
+              {useNextAnimatedReel ? (
+                <RouletteReelStrip
+                  key={`next-reel-${nextRouletteSeq}`}
+                  reelStrip={nextReelStrip}
+                  innerSlotPx={nextInnerSlotPx}
+                  artClassName={reserveArtCls}
+                  durationMs={durationMs}
+                  initialElapsedMs={nextElapsedMs}
+                  paused={paused}
+                />
+              ) : nextDisplayItem ? (
+                <div
+                  key={nextReady ? `next-locked-${nextItemLockSeq}` : "next-preview"}
+                  className={cn(
+                    "relative flex h-full w-full items-center justify-center",
+                    nextReady && allowMotion && "kart-item-lock-pop",
+                  )}
+                >
+                  <KartPowerItemArt kind={nextDisplayItem} className={reserveArtCls} />
+                </div>
+              ) : null}
+            </div>
+            <span className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 rounded-full border border-zinc-600/90 bg-zinc-950/95 px-1.5 font-mono text-[7.5px] leading-[13px] font-black tracking-[0.12em] text-zinc-200 uppercase shadow">
+              NEXT
+            </span>
+          </div>
+        ) : null}
       </div>
 
       {/* Compact item label pill underneath (only shown while rolling or holding an item) */}

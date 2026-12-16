@@ -3,7 +3,7 @@ import type { InputBuffer } from "@/lib/world/game-feel";
 export type RacquetSport = "badminton" | "pickleball";
 export type RacquetMatchMode = "practice" | "bot" | "pvp";
 export type RacquetDifficulty = "casual" | "pro";
-export type RacquetShotKind = "drive" | "drop" | "lob" | "smash";
+export type RacquetShotKind = "drive" | "drop" | "lob" | "smash" | "set";
 export type RacquetSide = "player" | "opponent";
 export type RacquetStatus = "lobby" | "playing" | "finished";
 export type RacquetTimingGrade = "none" | "early" | "good" | "perfect";
@@ -13,7 +13,7 @@ export type RacquetCameraMode = "dynamic" | "broadcast" | "court-low";
 export type RacquetPointOutcome = "none" | "player" | "opponent";
 
 export type RacquetCueKind =
-  | "none" | "serve" | "drive" | "drop" | "lob" | "smash"
+  | "none" | "serve" | "drive" | "drop" | "lob" | "smash" | "set" | "spike" | "jump"
   | "wall_bounce" | "dash" | "spirit" | "awaken" | "popup"
   | "kitchen_fault" | "bounce" | "net" | "point_player" | "point_opponent";
 
@@ -23,8 +23,10 @@ export interface RacquetInput {
   shot?: RacquetShotKind | null;
   /** 0..1 held power-swing charge level on shot release (Racket Rivals Power Swing). */
   charge?: number;
-  /** Live 0..1 charge wind-up progress while holding Space / mobile Swing button. */
+  /** Live 0..1 charge wind-up progress while holding Space / Left-Click / mobile Swing button. */
   charging?: number;
+  /** Optional court-space aim X bias (-1..1) from pointer or directional movement. */
+  aimX?: number;
 }
 
 export interface RacquetLiveFrame {
@@ -51,6 +53,9 @@ export interface RacquetLiveFrame {
   ballVz: number;
   targetX: number;
   targetZ: number;
+  /** World-space 3D aim preview beacon on the opponent's court (Racket Rivals aim arrow). */
+  playerAimX: number;
+  playerAimZ: number;
   timeToLand: number;
   playerSwing: number;
   opponentSwing: number;
@@ -62,6 +67,21 @@ export interface RacquetLiveFrame {
   playerSideHand: -1 | 1;
   opponentSideHand: -1 | 1;
   opponentWindup: number;
+  /** True when shuttle is popped high via Self-Set (`E`) for a Racket Rivals Jump-Spike! */
+  isSelfSet: boolean;
+  setWindowTimer: number;
+  /** Horizontal sliding dive-save timer (`0..0.34s`) when dashing for a wide shuttle. */
+  diveSlideT: number;
+  /** Crisp regenerating Racket Rivals stamina gauge (`0..100`) for jumps, dashes & charges. */
+  playerStamina: number;
+  /** Latest fired Spirit Ability & world-space 3D impact anchor for signature Spirit VFX. */
+  lastSpiritUsed: BadmintonSpiritId | null;
+  spiritFxSeq: number;
+  spiritFxX: number;
+  spiritFxZ: number;
+  /** Increments on `[2]` Awakening activation for golden pillar burst & camera zoom-snap. */
+  awakenBurstSeq: number;
+  awakenBurstT: number;
   inSweetSpot: boolean;
   timingGrade: RacquetTimingGrade;
   impactSeq: number;
@@ -169,6 +189,8 @@ export interface RacquetMatchState extends RacquetNetSnapshot {
   oppMoveZ: number;
   playerJumpT: number;
   opponentJumpT: number;
+  playerJumpVy: number;
+  playerJumpHangT: number;
   playerDashVx: number;
   playerDashVz: number;
   oppDashCooldown: number;
@@ -256,6 +278,7 @@ export function snapshotRacquetFrame(
   t.ballX = cx + state.ballX; t.ballY = state.ballY; t.ballZ = cz + state.ballZ;
   t.ballVx = state.ballVx; t.ballVy = state.ballVy; t.ballVz = state.ballVz;
   t.targetX = cx + state.targetX; t.targetZ = cz + state.targetZ;
+  t.playerAimX = cx + state.playerAimX; t.playerAimZ = cz + state.playerAimZ;
   t.timeToLand = state.timeToLand;
   t.playerSwing = state.playerSwing; t.opponentSwing = state.opponentSwing;
   t.playerCharge = state.playerCharge;
@@ -263,6 +286,16 @@ export function snapshotRacquetFrame(
   t.playerSwingKind = state.playerSwingKind; t.opponentSwingKind = state.opponentSwingKind;
   t.playerSideHand = state.playerSideHand; t.opponentSideHand = state.opponentSideHand;
   t.opponentWindup = state.opponentWindup;
+  t.isSelfSet = state.isSelfSet;
+  t.setWindowTimer = state.setWindowTimer;
+  t.diveSlideT = state.diveSlideT;
+  t.playerStamina = state.playerStamina;
+  t.lastSpiritUsed = state.lastSpiritUsed;
+  t.spiritFxSeq = state.spiritFxSeq;
+  t.spiritFxX = cx + state.spiritFxX;
+  t.spiritFxZ = cz + state.spiritFxZ;
+  t.awakenBurstSeq = state.awakenBurstSeq;
+  t.awakenBurstT = state.awakenBurstT;
   t.inSweetSpot = isRacquetInSweetSpot(state, spec, perspective);
   t.timingGrade = state.timingGrade; t.impactSeq = state.impactSeq;
   t.wallBounceSeq = state.wallBounceSeq; t.bounceSeq = state.bounceSeq;
@@ -292,11 +325,14 @@ export function exportRacquetNetSnapshot(s: RacquetMatchState): RacquetNetSnapsh
     playerX: s.playerX, playerZ: s.playerZ, playerVx: s.playerVx, playerVz: s.playerVz,
     opponentX: s.opponentX, opponentZ: s.opponentZ, opponentVx: s.opponentVx, opponentVz: s.opponentVz,
     ballX: s.ballX, ballY: s.ballY, ballZ: s.ballZ, ballVx: s.ballVx, ballVy: s.ballVy, ballVz: s.ballVz,
-    targetX: s.targetX, targetZ: s.targetZ, timeToLand: s.timeToLand,
+    targetX: s.targetX, targetZ: s.targetZ, playerAimX: s.playerAimX, playerAimZ: s.playerAimZ, timeToLand: s.timeToLand,
     playerSwing: s.playerSwing, opponentSwing: s.opponentSwing, playerCharge: s.playerCharge,
     playerJumpY: s.playerJumpY, opponentJumpY: s.opponentJumpY,
     playerSwingKind: s.playerSwingKind, opponentSwingKind: s.opponentSwingKind,
     playerSideHand: s.playerSideHand, opponentSideHand: s.opponentSideHand, opponentWindup: s.opponentWindup,
+    isSelfSet: s.isSelfSet, setWindowTimer: s.setWindowTimer, diveSlideT: s.diveSlideT, playerStamina: s.playerStamina,
+    lastSpiritUsed: s.lastSpiritUsed, spiritFxSeq: s.spiritFxSeq, spiritFxX: s.spiritFxX, spiritFxZ: s.spiritFxZ,
+    awakenBurstSeq: s.awakenBurstSeq, awakenBurstT: s.awakenBurstT,
     timingGrade: s.timingGrade, impactSeq: s.impactSeq, wallBounceSeq: s.wallBounceSeq, bounceSeq: s.bounceSeq,
     hitstopTimer: s.hitstopTimer, pointOutcome: s.pointOutcome,
     tension: s.tension, awakening: s.awakening, awakenTimer: s.awakenTimer,

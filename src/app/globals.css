@@ -1140,6 +1140,70 @@
     animation: kart-prism-shimmer 260ms ease-in-out infinite;
   }
 
+  /* Racket Rivals Arcade HUD Callout Pop & Pulse Keyframes (GPU compositor-only!) */
+  @keyframes rr-callout-pop {
+    0% {
+      opacity: 0;
+      transform: translate3d(0, 10px, 0) scale(0.78);
+    }
+    24% {
+      opacity: 1;
+      transform: translate3d(0, -2px, 0) scale(1.06);
+    }
+    40% {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    100% {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+  @keyframes rr-awaken-pulse {
+    0%,
+    100% {
+      opacity: 0.72;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1.03);
+    }
+  }
+  @keyframes rr-spike-pulse {
+    0%,
+    100% {
+      opacity: 0.88;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1.05);
+    }
+  }
+  @keyframes rr-vignette-pulse {
+    0%,
+    100% {
+      opacity: 0.55;
+    }
+    50% {
+      opacity: 0.92;
+    }
+  }
+
+  .rr-callout-pop {
+    animation: rr-callout-pop 280ms var(--ease-out) both;
+  }
+  .rr-awaken-pulse {
+    animation: rr-awaken-pulse 1.1s ease-in-out infinite;
+  }
+  .rr-spike-pulse {
+    animation: rr-spike-pulse 680ms ease-in-out infinite;
+  }
+  .rr-vignette-pulse {
+    animation: rr-vignette-pulse 1.4s ease-in-out infinite;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .mobile-sheet-panel,
     .world-menu-panel,
@@ -1224,7 +1288,11 @@
     .kart-roulette-reel,
     .kart-item-lock-pop,
     .kart-item-flash,
-    .kart-prism-shimmer {
+    .kart-prism-shimmer,
+    .rr-callout-pop,
+    .rr-awaken-pulse,
+    .rr-spike-pulse,
+    .rr-vignette-pulse {
       animation: none;
     }
   }

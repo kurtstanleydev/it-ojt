@@ -103,6 +103,10 @@ export interface RacquetAvatarPose {
   ballY: number;
   ballDz: number;
   awakened: boolean;
+  awakenBurstT: number;
+  diveSlideT: number;
+  isSelfSet: boolean;
+  tension: number;
   pointReaction: "none" | "win" | "lose";
 }
 

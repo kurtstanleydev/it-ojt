@@ -26,6 +26,7 @@ import {
   KART_ROULETTE_DURATION_SEC,
 } from "@/lib/world/vehicles/kart-items";
 import {
+  activatePlayerKartItem,
   createKartRaceState,
   snapshotKartRaceFrame,
   stepKartRace,
@@ -593,5 +594,300 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
     expect(restartDraws).toBeLessThan(activeDraws);
 
     arena.dispose();
+  });
+
+  it("locks movement, steering, drift & boost during wall/car crash spinouts and enforces fair recovery cooldowns", () => {
+    const track = getKartTrackSpec("ojt-international");
+
+    // 1. Wall crash cancels active drift + boost, locks throttle/steer/drift for 0.68s, and restores control at 0
+    const wallRace = createKartRaceState({ mode: "time-trial", trackId: "ojt-international" });
+    wallRace.status = "racing";
+    wallRace.speedKph = 92;
+    wallRace.isDrifting = true;
+    wallRace.driftDir = 1;
+    wallRace.driftCharge = 0.82;
+    wallRace.turboStage = 2;
+    wallRace.boostTimer = 1.4;
+    wallRace.smoothedSteer = 0.85;
+    wallRace.x = 104 + track.wallHalfWidth + 1.2;
+    wallRace.z = 10;
+    wallRace.yaw = Math.PI;
+
+    stepKartRace(wallRace, { throttle: 1, brake: 0, drift: 1, steer: 1 }, 0.02, 100);
+    expect(wallRace.crashSpinTimer).toBeCloseTo(0.68, 3);
+    expect(wallRace.dizzyTimer).toBeCloseTo(1.85, 3);
+    expect(wallRace.wallHitCooldown).toBeCloseTo(2.25, 3);
+    expect(wallRace.isDrifting).toBe(false);
+    expect(wallRace.turboStage).toBe(0);
+    expect(wallRace.boostTimer).toBe(0);
+    expect(wallRace.speedKph).toBeLessThan(40);
+
+    // Move kart back onto track center so barrier nudge doesn't interfere while verifying pure spinout lockout
+    wallRace.x = 104;
+    wallRace.z = 10;
+    const lockedYaw = wallRace.yaw;
+    let prevKph = wallRace.speedKph;
+    let t = 120;
+    while (wallRace.crashSpinTimer > 0) {
+      stepKartRace(wallRace, { throttle: 1, brake: 0, drift: 1, steer: 1 }, 0.02, t);
+      t += 20;
+      expect(wallRace.yaw).toBe(lockedYaw);
+      expect(wallRace.isDrifting).toBe(false);
+      expect(wallRace.turboStage).toBe(0);
+      expect(wallRace.speedKph).toBeLessThanOrEqual(prevKph + 1e-6);
+      prevKph = wallRace.speedKph;
+    }
+    expect(wallRace.crashSpinTimer).toBe(0);
+    expect(wallRace.speedKph).toBe(0);
+    expect(wallRace.wallHitCooldown).toBeGreaterThan(1.4);
+
+    // Control cleanly returns right after crashSpinTimer hits 0
+    for (let i = 0; i < 40; i += 1) {
+      stepKartRace(wallRace, { throttle: 1, brake: 0, drift: 0, steer: 0.8 }, 0.02, t);
+      t += 20;
+    }
+    expect(wallRace.speedKph).toBeGreaterThan(32);
+    expect(wallRace.yaw).not.toBe(lockedYaw);
+    stepKartRace(wallRace, { throttle: 1, brake: 0, drift: 1, steer: 0.8 }, 0.02, t);
+    expect(wallRace.isDrifting).toBe(true);
+
+    // Pushing into wall during remaining wallHitCooldown does NOT re-trigger spinout
+    wallRace.isDrifting = false;
+    wallRace.x = 104 + track.wallHalfWidth + 1.0;
+    wallRace.z = 10;
+    wallRace.yaw = Math.PI;
+    expect(wallRace.wallHitCooldown).toBeGreaterThan(0.5);
+    stepKartRace(wallRace, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, t + 20);
+    expect(wallRace.collisionSeq).toBe(1);
+    expect(wallRace.crashSpinTimer).toBe(0);
+
+    // Once wallHitCooldown expires, hitting the wall at >= 18 kph cleanly re-triggers wall crash
+    wallRace.wallHitCooldown = 0;
+    wallRace.speedKph = 76;
+    wallRace.x = 104 + track.wallHalfWidth + 1.0;
+    wallRace.z = 10;
+    stepKartRace(wallRace, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, t + 40);
+    expect(wallRace.collisionSeq).toBe(2);
+    expect(wallRace.crashSpinTimer).toBeCloseTo(0.68, 3);
+
+    // 2. Car bump cancels drift + boost, sets 2.25s bumpCooldown on both karts, locks movement & prevents stun-lock
+    const bumpRace = createKartRaceState({ mode: "gp", difficulty: "pro", trackId: "ojt-international" });
+    bumpRace.status = "racing";
+    bumpRace.launchGraceTimer = 0;
+    bumpRace.speedKph = 84;
+    bumpRace.isDrifting = true;
+    bumpRace.driftDir = -1;
+    bumpRace.driftCharge = 0.6;
+    bumpRace.turboStage = 1;
+    bumpRace.boostTimer = 1.0;
+    bumpRace.smoothedSteer = -0.9;
+    const rv = bumpRace.rivals[0]!;
+    rv.speedKph = 76;
+    bumpRace.x = rv.x + 0.55;
+    bumpRace.z = rv.z;
+
+    stepKartRace(bumpRace, { throttle: 1, brake: 0, drift: 1, steer: -1 }, 0.02, 500);
+    expect(bumpRace.crashSpinTimer).toBeCloseTo(0.65, 3);
+    expect(bumpRace.dizzyTimer).toBeCloseTo(1.8, 3);
+    expect(bumpRace.bumpCooldown).toBeCloseTo(2.25, 3);
+    expect(rv.bumpCooldown).toBeCloseTo(2.25, 3);
+    expect(bumpRace.isDrifting).toBe(false);
+    expect(bumpRace.boostTimer).toBe(0);
+    expect(bumpRace.collisionSeq).toBe(1);
+
+    // Move rivals clear while verifying full car-bump spinout lockout
+    bumpRace.x = 104;
+    bumpRace.z = 10;
+    bumpRace.yaw = Math.PI;
+    for (const r of bumpRace.rivals) r.arcDist = 200;
+    const bumpYaw = bumpRace.yaw;
+    let bumpPrevSpd = bumpRace.speedKph;
+    let bt = 520;
+    while (bumpRace.crashSpinTimer > 0) {
+      stepKartRace(bumpRace, { throttle: 1, brake: 0, drift: 1, steer: -1 }, 0.02, bt);
+      bt += 20;
+      expect(bumpRace.yaw).toBe(bumpYaw);
+      expect(bumpRace.isDrifting).toBe(false);
+      expect(bumpRace.speedKph).toBeLessThanOrEqual(bumpPrevSpd + 1e-6);
+      bumpPrevSpd = bumpRace.speedKph;
+    }
+    expect(bumpRace.bumpCooldown).toBeGreaterThan(1.4);
+
+    // Overlapping rival during recovery cooldown does NOT stun-lock
+    bumpRace.speedKph = 70;
+    bumpRace.x = rv.x + 0.5;
+    bumpRace.z = rv.z;
+    stepKartRace(bumpRace, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, bt);
+    expect(bumpRace.collisionSeq).toBe(1);
+    expect(bumpRace.crashSpinTimer).toBe(0);
+
+    // Once bumpCooldown expires on both player & rival, bumping cleanly re-triggers
+    bumpRace.bumpCooldown = 0;
+    rv.bumpCooldown = 0;
+    bumpRace.speedKph = 72;
+    rv.speedKph = 68;
+    bumpRace.x = rv.x + 0.5;
+    bumpRace.z = rv.z;
+    stepKartRace(bumpRace, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, bt + 20);
+    expect(bumpRace.collisionSeq).toBe(2);
+    expect(bumpRace.crashSpinTimer).toBeCloseTo(0.65, 3);
+  });
+
+  it("prevents adjacent double-box shatter and supports Mario Kart 8 Deluxe 2-slot item holding, auto-promotion & ITEMS FULL!", () => {
+    // 1. All 6 tracks space 3-box rows 3.05m apart (> 2 * 1.45m pickup radius) inside 4.7m asphalt half-width
+    for (const trackId of KART_TRACK_IDS) {
+      const tr = getKartTrackSpec(trackId);
+      for (let r = 0; r < tr.itemBoxSlots.length; r += 3) {
+        const left = tr.itemBoxSlots[r]!;
+        const mid = tr.itemBoxSlots[r + 1]!;
+        const right = tr.itemBoxSlots[r + 2]!;
+        expect(Math.hypot(mid.x - left.x, mid.z - left.z), `${trackId} L-M`).toBeCloseTo(3.05, 1);
+        expect(Math.hypot(right.x - mid.x, right.z - mid.z), `${trackId} M-R`).toBeCloseTo(3.05, 1);
+      }
+    }
+
+    // 2. Driving between two adjacent item boxes smashes at most 1 box (and 0.32s cooldown blocks rapid adjacent shatter)
+    const adjRace = createKartRaceState({ mode: "time-trial", trackId: "ojt-international" });
+    adjRace.status = "racing";
+    const rowBox0 = GP_ITEM_BOX_SLOTS[0]!;
+    const rowBox1 = GP_ITEM_BOX_SLOTS[1]!;
+    // Midpoint between box0 and box1 (1.525m from each > 1.45m pickup radius): 0 boxes smashed
+    adjRace.x = (rowBox0.x + rowBox1.x) * 0.5;
+    adjRace.z = (rowBox0.z + rowBox1.z) * 0.5;
+    stepKartRace(adjRace, { throttle: 0, brake: 0, drift: 0, steer: 0 }, 0.02, 100);
+    expect(adjRace.boxSmashSeq).toBe(0);
+
+    // Passing right through box0 then swerving directly onto box1 within 0.32s cooldown smashes ONLY 1 box!
+    adjRace.x = rowBox0.x;
+    adjRace.z = rowBox0.z;
+    stepKartRace(adjRace, { throttle: 0, brake: 0, drift: 0, steer: 0 }, 0.02, 120);
+    expect(adjRace.boxSmashSeq).toBe(1);
+    expect(adjRace.itemPickupCooldown).toBeCloseTo(0.32, 3);
+    adjRace.x = rowBox1.x;
+    adjRace.z = rowBox1.z;
+    stepKartRace(adjRace, { throttle: 0, brake: 0, drift: 0, steer: 0 }, 0.02, 140);
+    expect(adjRace.boxSmashSeq).toBe(1);
+    expect(adjRace.itemBoxes[1]!.respawnTimer).toBe(0);
+    expect(adjRace.nextRouletteTimer).toBe(0);
+
+    // 3. Full 2-slot cycle: Box 1 -> Primary, Box 2 -> Reserve, Box 3 -> ITEMS FULL!, Use Primary -> promotes locked Reserve
+    const race = createKartRaceState({ mode: "time-trial", trackId: "ojt-international" });
+    race.status = "racing";
+    const b0 = GP_ITEM_BOX_SLOTS[0]!;
+    const b1 = GP_ITEM_BOX_SLOTS[1]!;
+    const b2 = GP_ITEM_BOX_SLOTS[2]!;
+    const b3 = GP_ITEM_BOX_SLOTS[3]!;
+
+    // Box 1 -> Primary roulette
+    race.x = b0.x; race.z = b0.z;
+    stepKartRace(race, { throttle: 0, brake: 0, drift: 0, steer: 0 }, 0.02, 200);
+    expect(race.rouletteTimer).toBeGreaterThan(0.5);
+    expect(race.rouletteSeq).toBe(1);
+    expect(race.nextRouletteTimer).toBe(0);
+    const primaryTarget = race.pendingItem!;
+    for (let i = 0; i < 45; i += 1) stepKartRace(race, { throttle: 0, brake: 0, drift: 0, steer: 0 }, 0.02, 220 + i * 20);
+    expect(race.heldItem).toBe(primaryTarget);
+    expect(race.itemLockSeq).toBe(1);
+    expect(race.itemPickupCooldown).toBe(0);
+
+    // Box 2 -> Reserve roulette (Primary stays untouched!)
+    race.x = b1.x; race.z = b1.z;
+    stepKartRace(race, { throttle: 0, brake: 0, drift: 0, steer: 0 }, 0.02, 1200);
+    expect(race.heldItem).toBe(primaryTarget);
+    expect(race.nextRouletteTimer).toBeGreaterThan(0.5);
+    expect(race.nextRouletteSeq).toBe(1);
+    const reserveTarget = race.nextPendingItem!;
+    const reserveRollSnap = snapshotKartRaceFrame(race);
+    expect(reserveRollSnap.items.nextRouletteTarget).toBe(reserveTarget);
+    expect(reserveRollSnap.items.nextRoulettePreview).not.toBeNull();
+
+    for (let i = 0; i < 45; i += 1) stepKartRace(race, { throttle: 0, brake: 0, drift: 0, steer: 0 }, 0.02, 1220 + i * 20);
+    expect(race.heldItem).toBe(primaryTarget);
+    expect(race.nextItem).toBe(reserveTarget);
+    expect(race.nextRouletteTimer).toBe(0);
+    expect(race.nextItemLockSeq).toBe(1);
+
+    // Box 3 while both slots full -> shatters cleanly, shows ITEMS FULL! (0.7s), preserves both items!
+    race.eventBanner = null;
+    race.eventBannerTimer = 0;
+    race.x = b2.x; race.z = b2.z;
+    stepKartRace(race, { throttle: 0, brake: 0, drift: 0, steer: 0 }, 0.02, 2200);
+    expect(race.boxSmashSeq).toBe(3);
+    expect(race.itemBoxes[2]!.respawnTimer).toBeCloseTo(5.0, 2);
+    expect(race.eventBanner).toBe("ITEMS FULL!");
+    expect(race.eventBannerTimer).toBeCloseTo(0.7, 2);
+    expect(race.heldItem).toBe(primaryTarget);
+    expect(race.nextItem).toBe(reserveTarget);
+    expect(race.rouletteTimer).toBe(0);
+    expect(race.nextRouletteTimer).toBe(0);
+
+    // Urgent active banner must NOT be overwritten by ITEMS FULL!
+    race.itemPickupCooldown = 0;
+    race.eventBanner = "FINAL LAP!";
+    race.eventBannerTimer = 1.2;
+    race.x = b3.x; race.z = b3.z;
+    stepKartRace(race, { throttle: 0, brake: 0, drift: 0, steer: 0 }, 0.02, 2300);
+    expect(race.boxSmashSeq).toBe(4);
+    expect(race.eventBanner).toBe("FINAL LAP!");
+
+    // Activating Primary immediately promotes locked Reserve -> Primary & increments itemLockSeq
+    race.heldItem = "banana";
+    race.nextItem = "shield";
+    const lockBeforeUse = race.itemLockSeq;
+    expect(activatePlayerKartItem(race)).toBe(true);
+    expect(race.bananas.some((b) => b.active)).toBe(true);
+    expect(race.heldItem).toBe("shield");
+    expect(race.nextItem).toBeNull();
+    expect(race.itemLockSeq).toBe(lockBeforeUse + 1);
+
+    // 4. Activating Primary while Reserve is MID-ROLL transfers the live roll cleanly into Primary!
+    const midRoll = createKartRaceState({ mode: "time-trial", trackId: "ojt-international" });
+    midRoll.status = "racing";
+    midRoll.heldItem = "banana";
+    midRoll.nextRouletteTimer = 0.42;
+    midRoll.nextPendingItem = "shell";
+    midRoll.nextRouletteSeq = 1;
+    const seqBeforeTransfer = midRoll.rouletteSeq;
+    expect(activatePlayerKartItem(midRoll)).toBe(true);
+    expect(midRoll.heldItem).toBeNull();
+    expect(midRoll.rouletteTimer).toBeCloseTo(0.42, 4);
+    expect(midRoll.pendingItem).toBe("shell");
+    expect(midRoll.rouletteSeq).toBe(seqBeforeTransfer + 1);
+    expect(midRoll.nextRouletteTimer).toBe(0);
+    expect(midRoll.nextPendingItem).toBeNull();
+    for (let i = 0; i < 25; i += 1) stepKartRace(midRoll, { throttle: 0, brake: 0, drift: 0, steer: 0 }, 0.02, 3000 + i * 20);
+    expect(midRoll.heldItem).toBe("shell");
+    expect(midRoll.rouletteTimer).toBe(0);
+
+    // 5. Audio cues: Reserve lock-in chimes, and promoted item use plays chime without false shatter SFX
+    const chimes: number[] = [];
+    const reserveLockCue = playKartRaceStepCues({
+      prevStatus: "racing", status: "racing", prevCountTick: 0, countdownSec: 0,
+      prevDrifting: false, isDrifting: false, prevBoost: false, boostTimer: 0, boostPeakKph: 98,
+      prevRoulette: 0, rouletteTimer: 0, rouletteDuration: KART_ROULETTE_DURATION_SEC,
+      prevNextRoulette: 0.02, nextRouletteTimer: 0,
+      prevBoxSmashSeq: 2, boxSmashSeq: 2,
+      prevPreview: null, roulettePreview: null, prevNextPreview: "shell", nextRoulettePreview: null,
+      prevHeld: "banana", heldItem: "banana", prevNextHeld: null, nextItem: "shell",
+      prevItemLockSeq: 1, itemLockSeq: 1, prevNextItemLockSeq: 0, nextItemLockSeq: 1,
+      prevAir: 0, airY: 0, prevSpin: 0, spinOutTimer: 0,
+      prevCollisionSeq: 0, collisionSeq: 0, lastCollisionKind: null, prevLap: 1, lap: 1,
+    }, (p) => chimes.push(p));
+    expect(reserveLockCue.haptic).toBe("tap");
+
+    const promotedUseCue = playKartRaceStepCues({
+      prevStatus: "racing", status: "racing", prevCountTick: 0, countdownSec: 0,
+      prevDrifting: false, isDrifting: false, prevBoost: false, boostTimer: 0, boostPeakKph: 98,
+      prevRoulette: 0, rouletteTimer: 0, rouletteDuration: KART_ROULETTE_DURATION_SEC,
+      prevNextRoulette: 0, nextRouletteTimer: 0,
+      prevBoxSmashSeq: 2, boxSmashSeq: 2,
+      prevPreview: null, roulettePreview: null, prevNextPreview: null, nextRoulettePreview: null,
+      prevHeld: "banana", heldItem: "shell", prevNextHeld: "shell", nextItem: null,
+      prevItemLockSeq: 1, itemLockSeq: 2, prevNextItemLockSeq: 1, nextItemLockSeq: 1,
+      prevAir: 0, airY: 0, prevSpin: 0, spinOutTimer: 0,
+      prevCollisionSeq: 0, collisionSeq: 0, lastCollisionKind: null, prevLap: 1, lap: 1,
+    }, (p) => chimes.push(p));
+    expect(chimes).toContain(960);
+    expect(promotedUseCue.haptic).toBe("bump");
   });
 });

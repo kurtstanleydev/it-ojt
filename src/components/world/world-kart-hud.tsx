@@ -201,6 +201,12 @@ export function WorldKartHud({
           rouletteTarget={frame.items.rouletteTarget}
           rouletteSeq={frame.items.rouletteSeq}
           itemLockSeq={frame.items.itemLockSeq}
+          nextItem={frame.items.nextItem}
+          nextRouletteTimer={frame.items.nextRouletteTimer}
+          nextRoulettePreview={frame.items.nextRoulettePreview}
+          nextRouletteTarget={frame.items.nextRouletteTarget}
+          nextRouletteSeq={frame.items.nextRouletteSeq}
+          nextItemLockSeq={frame.items.nextItemLockSeq}
           paused={paused}
           isCompactLandscape={isCompactLandscape}
           uiFx={uiFx}

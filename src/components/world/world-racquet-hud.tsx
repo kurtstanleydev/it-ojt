@@ -1,17 +1,20 @@
 "use client";
 
-import { Camera, Flame, Menu, RotateCcw, Sparkles, Wind, X, Zap } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { RotateCcw } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { MinigameMatchMenu } from "@/components/world/world-minigame-pause";
+import { WorldRacquetHotbar, type RacquetCalloutState } from "@/components/world/world-racquet-hotbar";
 import { WorldRacquetSetup } from "@/components/world/world-racquet-setup";
 import { triggerWorldHaptic } from "@/lib/world/game-feel";
 import { createMatchId, shouldAdoptRemoteLobby } from "@/lib/world/games/multiplayer-sync";
 import {
   applyRacquetNetSnapshot, createRacquetMatch, exportRacquetNetSnapshot, snapshotRacquetFrame,
-  stepRacquetMatch, triggerRacquetAwaken, triggerRacquetDash, triggerRacquetShot, triggerRacquetSpirit,
+  stepRacquetMatch, triggerRacquetAwaken, triggerRacquetDash, triggerRacquetJump, triggerRacquetShot,
+  triggerRacquetSpirit,
   type BadmintonSpiritId, type RacquetCameraMode, type RacquetDifficulty, type RacquetInput, type RacquetLiveFrame,
   type RacquetMatchMode, type RacquetMatchState, type RacquetNetSnapshot, type RacquetShotKind, type RacquetSport,
+  type RacquetTimingGrade,
 } from "@/lib/world/games/racquet-sim";
 import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
 import { playGameWinFanfare } from "@/lib/world/sfx";
@@ -21,14 +24,14 @@ import { cn } from "@/lib/utils";
 
 const TOPIC = "ojt_racquet";
 const CAM_MODES: readonly RacquetCameraMode[] = ["dynamic", "broadcast", "court-low"];
-const CAM_LABELS: Record<RacquetCameraMode, string> = {
-  dynamic: "Action Cam",
-  broadcast: "Broadcast Cam",
-  "court-low": "Close Cam",
-};
+const CAM_LABELS: Record<RacquetCameraMode, string> = { dynamic: "Action Cam", broadcast: "Broadcast Cam", "court-low": "Close Cam" };
 const GLAM_SERVE = ["Serve na, mare!", "Ready na, sis! Serve!"];
 const GLAM_DINK = ["Slayyy slice dink!", "Soft touch, bestie!"];
 const GLAM_WIN = ["Out 'yan, sis!", "Winner energy, mare!", "Slayyy point, bestie!"];
+
+function isInteractiveTarget(target: EventTarget | null): boolean {
+  return target instanceof Element && Boolean(target.closest("button, a, input, textarea, select, [role='dialog'], [role='menu'], [data-racquet-ui='true']"));
+}
 
 export interface WorldRacquetHudProps {
   sport: RacquetSport;
@@ -59,7 +62,7 @@ export function WorldRacquetHud({
   const [menuOpen, setMenuOpen] = useState(false);
   const [cameraMode, setCameraMode] = useState<RacquetCameraMode>("dynamic");
   const [pendingPvp, setPendingPvp] = useState<PendingLobby | null>(null);
-  const [flashText, setFlashText] = useState<string | null>(null);
+  const [callout, setCallout] = useState<RacquetCalloutState | null>(null);
   const [padKnob, setPadKnob] = useState({ x: 0, z: 0 });
   const [hud, setHud] = useState<RacquetLiveFrame>(() => snapshotRacquetFrame(createRacquetMatch(sport, "bot", "casual", "curve")));
 
@@ -73,8 +76,10 @@ export function WorldRacquetHud({
   const lastCueRef = useRef(0);
   const reportedRef = useRef<string | null>(null);
   const flashTimerRef = useRef<number | null>(null);
+  const flashSeqRef = useRef(0);
   const chargeStartRef = useRef<number | null>(null);
-  const inputRef = useRef<RacquetInput>({ moveX: 0, moveZ: 0 });
+  const pointerAimXRef = useRef(0);
+  const inputRef = useRef<RacquetInput>({ moveX: 0, moveZ: 0, aimX: 0 });
   const keysRef = useRef({ up: false, down: false, left: false, right: false });
   const padRef = useRef<HTMLDivElement | null>(null);
   const padPtrRef = useRef<number | null>(null);
@@ -84,11 +89,12 @@ export function WorldRacquetHud({
   const title = isBadminton ? "Badminton" : "Pickleball";
 
   const setPaused = useCallback((open: boolean) => { menuOpenRef.current = open; setMenuOpen(open); }, []);
-  const showFlash = useCallback((msg: string) => {
+  const showFlash = useCallback((msg: string, tone: RacquetCalloutState["tone"] = "gold", grade: RacquetTimingGrade = "none") => {
     if (!msg) return;
-    setFlashText(msg);
+    flashSeqRef.current += 1;
+    setCallout({ seq: flashSeqRef.current, text: msg, grade, tone });
     if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
-    flashTimerRef.current = window.setTimeout(() => { setFlashText(null); flashTimerRef.current = null; }, 1100);
+    flashTimerRef.current = window.setTimeout(() => { setCallout(null); flashTimerRef.current = null; }, 1150);
   }, []);
 
   const getPerspective = useCallback(
@@ -101,10 +107,9 @@ export function WorldRacquetHud({
   );
   const cycleCamera = useCallback(() => {
     const next = CAM_MODES[(CAM_MODES.indexOf(cameraModeRef.current) + 1) % CAM_MODES.length]!;
-    cameraModeRef.current = next;
-    setCameraMode(next);
-    showFlash(CAM_LABELS[next]);
+    cameraModeRef.current = next; setCameraMode(next); showFlash(CAM_LABELS[next], "cyan");
   }, [showFlash]);
+
   const syncMove = useCallback(() => {
     const k = keysRef.current;
     const kx = (k.right ? 1 : 0) - (k.left ? 1 : 0);
@@ -117,29 +122,57 @@ export function WorldRacquetHud({
     const sim = simRef.current;
     if (inSetupRef.current || menuOpenRef.current || sim.status !== "playing") return;
     if (sim.mode === "pvp" && hostIdRef.current !== currentUserId) {
-      sendWorldEvent(TOPIC, {
-        kind: "input", sport, matchId: matchIdRef.current, userId: currentUserId,
-        moveX: -inputRef.current.moveX, moveZ: -inputRef.current.moveZ, shot: kind, charge,
-      });
+      sendWorldEvent(TOPIC, { kind: "input", sport, matchId: matchIdRef.current, userId: currentUserId, moveX: -inputRef.current.moveX, moveZ: -inputRef.current.moveZ, shot: kind, charge });
       return;
     }
     triggerRacquetShot(sim, kind, performance.now(), "player", charge);
   }, [currentUserId, sendWorldEvent, sport]);
 
+  const fireJump = useCallback(() => {
+    const sim = simRef.current;
+    if (!isBadminton || inSetupRef.current || menuOpenRef.current || sim.status !== "playing") return;
+    if (sim.phase === "serve") { fireShot("drive", 0); return; }
+    if (sim.mode === "pvp" && hostIdRef.current !== currentUserId) {
+      if (sim.opponentJumpY > 0.12) fireShot("smash", 0.88);
+      else sendWorldEvent(TOPIC, { kind: "input", sport, matchId: matchIdRef.current, userId: currentUserId, moveX: -inputRef.current.moveX, moveZ: -inputRef.current.moveZ, jump: true });
+      return;
+    }
+    if (sim.playerJumpY > 0.12) { fireShot("smash", 0.88); return; }
+    triggerRacquetJump(sim, "player");
+  }, [currentUserId, fireShot, isBadminton, sendWorldEvent, sport]);
+
+  const startSwingCharge = useCallback(() => {
+    const sim = simRef.current;
+    if (inSetupRef.current || menuOpenRef.current || sim.status !== "playing") return;
+    if (sim.phase === "serve") { fireShot("drive", 0); return; }
+    const myJumpY = sim.mode === "pvp" && hostIdRef.current !== currentUserId ? sim.opponentJumpY : sim.playerJumpY;
+    if (isBadminton && (myJumpY > 0.14 || sim.isSelfSet)) { fireShot("smash", 0.9); return; }
+    chargeStartRef.current = performance.now();
+  }, [currentUserId, fireShot, isBadminton]);
+
+  const releaseSwingCharge = useCallback(() => {
+    if (chargeStartRef.current === null) return;
+    const heldMs = performance.now() - chargeStartRef.current;
+    chargeStartRef.current = null;
+    const sim = simRef.current;
+    const myJumpY = sim.mode === "pvp" && hostIdRef.current !== currentUserId ? sim.opponentJumpY : sim.playerJumpY;
+    const charge = Math.min(1, heldMs / 420);
+    fireShot(isBadminton && (myJumpY > 0.14 || sim.isSelfSet) ? "smash" : "drive", isBadminton && (myJumpY > 0.14 || sim.isSelfSet) ? Math.max(0.7, charge) : charge);
+  }, [currentUserId, fireShot, isBadminton]);
+
+  const cancelSwingCharge = useCallback(() => { chargeStartRef.current = null; }, []);
   const fireDash = useCallback(() => {
     const sim = simRef.current;
     if (inSetupRef.current || menuOpenRef.current || sim.status !== "playing") return;
     if (sim.mode === "pvp" && hostIdRef.current !== currentUserId) return;
     triggerRacquetDash(sim, inputRef.current.moveX, inputRef.current.moveZ, "player");
   }, [currentUserId]);
-
   const fireSpirit = useCallback(() => {
     const sim = simRef.current;
     if (!isBadminton || inSetupRef.current || menuOpenRef.current || sim.status !== "playing") return;
     if (sim.mode === "pvp" && hostIdRef.current !== currentUserId) return;
     triggerRacquetSpirit(sim);
   }, [currentUserId, isBadminton]);
-
   const fireAwaken = useCallback(() => {
     const sim = simRef.current;
     if (!isBadminton || inSetupRef.current || menuOpenRef.current || sim.status !== "playing") return;
@@ -173,9 +206,7 @@ export function WorldRacquetHud({
         if (adopt) {
           matchIdRef.current = mid; hostIdRef.current = hId; setOppLabel(hName);
           applyRacquetNetSnapshot(cur, net); syncHud();
-          if (net.status === "lobby" && hId !== currentUserId) {
-            sendWorldEvent(TOPIC, { kind: "join", sport, matchId: mid, userId: currentUserId, name: currentUserName });
-          }
+          if (net.status === "lobby" && hId !== currentUserId) sendWorldEvent(TOPIC, { kind: "join", sport, matchId: mid, userId: currentUserId, name: currentUserName });
         }
       } else if (d.kind === "request_sync" && !inSetupRef.current && cur.mode === "pvp" && hostIdRef.current === currentUserId) {
         sendWorldEvent(TOPIC, { kind: "state", sport, matchId: matchIdRef.current, hostId: currentUserId, hostName: currentUserName, net: exportRacquetNetSnapshot(cur) });
@@ -188,10 +219,10 @@ export function WorldRacquetHud({
       } else if (d.kind === "input" && !inSetupRef.current && cur.mode === "pvp" && hostIdRef.current === currentUserId && mid === matchIdRef.current) {
         cur.oppMoveX = typeof d.moveX === "number" ? d.moveX : 0;
         cur.oppMoveZ = typeof d.moveZ === "number" ? d.moveZ : 0;
-        const ch = typeof d.charge === "number" ? d.charge : 0;
-        if (typeof d.shot === "string") triggerRacquetShot(cur, d.shot as RacquetShotKind, performance.now(), "opponent", ch);
+        if (d.jump === true) triggerRacquetJump(cur, "opponent");
+        if (typeof d.shot === "string") triggerRacquetShot(cur, d.shot as RacquetShotKind, performance.now(), "opponent", typeof d.charge === "number" ? d.charge : 0);
       } else if (d.kind === "leave" && mid === matchIdRef.current && !inSetupRef.current && cur.mode === "pvp") {
-        cur.status = "lobby"; cur.callout = "Opponent left · waiting..."; showFlash("Opponent left"); syncHud();
+        cur.status = "lobby"; cur.callout = "Opponent left · waiting..."; showFlash("Opponent left", "rose"); syncHud();
       }
     });
   }, [currentUserId, currentUserName, sendWorldEvent, showFlash, sport, subscribeWorldEvent, syncHud]);
@@ -205,10 +236,10 @@ export function WorldRacquetHud({
       if (!inSetupRef.current) {
         const isHost = sim.mode !== "pvp" || hostIdRef.current === currentUserId;
         const persp = isHost ? "player" : "opponent";
-        inputRef.current.charging =
-          chargeStartRef.current !== null && sim.phase === "rally"
-            ? Math.min(1, (nowMs - chargeStartRef.current) / 420)
-            : 0;
+        const charging = chargeStartRef.current !== null && sim.phase === "rally" ? Math.min(1, (nowMs - chargeStartRef.current) / 420) : 0;
+        inputRef.current.charging = charging;
+        inputRef.current.aimX = Math.abs(inputRef.current.moveX) > 0.12 ? inputRef.current.moveX : pointerAimXRef.current;
+        if (charging > 0.28) playRacquetSfx(sport, "charge", charging * 100);
         if (isHost && !menuOpenRef.current) stepRacquetMatch(sim, inputRef.current, dt, nowMs);
         scratchRef.current ??= snapshotRacquetFrame(sim, undefined, persp, cameraModeRef.current);
         onFrameUpdate?.(snapshotRacquetFrame(sim, scratchRef.current, persp, cameraModeRef.current));
@@ -217,27 +248,32 @@ export function WorldRacquetHud({
           const glam = !isBadminton && isMaleAvatar;
           const ownPoint = isHost ? sim.lastCue === "point_player" : sim.lastCue === "point_opponent";
           const oppPoint = isHost ? sim.lastCue === "point_opponent" : sim.lastCue === "point_player";
-          if (sim.lastCue === "kitchen_fault") { playRacquetSfx(sport, "fault"); triggerWorldHaptic("bump"); showFlash(glam ? "Kitchen fault, mare! Dink muna!" : "Kitchen fault!"); }
-          else if (sim.lastCue === "wall_bounce") { playRacquetSfx(sport, "wall", sim.tension); triggerWorldHaptic("tap"); showFlash("WALL BOUNCE!"); }
-          else if (sim.lastCue === "bounce") { playRacquetSfx(sport, "bounce"); }
-          else if (sim.lastCue === "dash") { playRacquetSfx(sport, "dash"); triggerWorldHaptic("tap"); }
-          else if (sim.lastCue === "spirit") { playRacquetSfx(sport, "spirit", sim.tension); triggerWorldHaptic("heavy"); showFlash(sim.callout); }
-          else if (sim.lastCue === "awaken") { playRacquetSfx(sport, "awaken", sim.tension); triggerWorldHaptic("heavy"); showFlash(sim.callout); }
-          else if (sim.lastCue === "smash") { playRacquetSfx(sport, "smash", sim.tension); triggerWorldHaptic("heavy"); showFlash(glam ? "Pak! Put-away smash!" : sim.callout || "SMASH!"); }
-          else if (sim.lastCue === "drop") { playRacquetSfx(sport, "drop", sim.tension); triggerWorldHaptic("tap"); if (glam) showFlash(GLAM_DINK[sim.cueSeq % GLAM_DINK.length]!); else if (sim.callout) showFlash(sim.callout); }
-          else if (sim.lastCue === "serve") { playRacquetSfx(sport, "serve"); if (glam) showFlash(GLAM_SERVE[sim.cueSeq % GLAM_SERVE.length]!); }
-          else if (sim.lastCue === "drive" || sim.lastCue === "lob") { playRacquetSfx(sport, sim.timingGrade === "perfect" ? "perfect" : sim.lastCue, sim.tension); triggerWorldHaptic("tap"); if (sim.timingGrade === "perfect") showFlash(sim.callout || "PERFECT!"); }
-          else if (ownPoint) { playRacquetSfx(sport, "point-win"); triggerWorldHaptic("swish"); showFlash(glam ? GLAM_WIN[sim.cueSeq % GLAM_WIN.length]! : sim.callout); }
-          else if (oppPoint || sim.lastCue === "net") { playRacquetSfx(sport, sim.lastCue === "net" ? "fault" : "point-lose"); showFlash(sim.callout); }
+          const grade = sim.timingGrade;
+          if (sim.lastCue === "kitchen_fault") { playRacquetSfx(sport, "fault"); triggerWorldHaptic("bump"); showFlash(glam ? "Kitchen fault, mare! Dink muna!" : "Kitchen fault!", "rose"); }
+          else if (sim.lastCue === "wall_bounce") { playRacquetSfx(sport, "wall", sim.tension); triggerWorldHaptic("tap"); showFlash(sim.callout || "WALL BANK!", "cyan"); }
+          else if (sim.lastCue === "bounce") playRacquetSfx(sport, "bounce");
+          else if (sim.lastCue === "jump") { playRacquetSfx(sport, "jump"); triggerWorldHaptic("tap"); if (sim.callout) showFlash(sim.callout, "gold"); }
+          else if (sim.lastCue === "set") { playRacquetSfx(sport, "set", sim.tension); triggerWorldHaptic("tap"); showFlash(sim.callout || "SET UP!", "gold"); }
+          else if (sim.lastCue === "spike") { playRacquetSfx(sport, "spike", sim.tension); triggerWorldHaptic("heavy"); showFlash(sim.callout || "PERFECT SPIKE!", "gold", grade); }
+          else if (sim.lastCue === "popup") { playRacquetSfx(sport, "set", sim.tension); showFlash(sim.callout || "POP-UP!", "gold"); }
+          else if (sim.lastCue === "dash") { playRacquetSfx(sport, "dash"); triggerWorldHaptic("tap"); if (sim.callout === "AIR DASH!" || sim.callout === "DIVE SAVE!") showFlash(sim.callout, "cyan"); }
+          else if (sim.lastCue === "spirit") {
+            const spCue = sim.spiritArmed ? "spirit" : sim.lastSpiritUsed === "curve" ? "zephyr" : sim.lastSpiritUsed === "frost" ? "frost" : sim.lastSpiritUsed === "slam" ? "thunder" : "spirit";
+            playRacquetSfx(sport, spCue, sim.tension); triggerWorldHaptic("heavy");
+            showFlash(sim.callout, sim.lastSpiritUsed === "frost" ? "frost" : sim.lastSpiritUsed === "curve" ? "cyan" : "gold", sim.spiritArmed ? "none" : grade);
+          } else if (sim.lastCue === "awaken") { playRacquetSfx(sport, "awaken", sim.tension); triggerWorldHaptic("heavy"); showFlash(sim.callout || "AWAKENED OVERDRIVE!", "gold"); }
+          else if (sim.lastCue === "smash") { playRacquetSfx(sport, isBadminton && sim.playerJumpY > 0.14 ? "spike" : "smash", sim.tension); triggerWorldHaptic("heavy"); showFlash(glam ? "Pak! Put-away smash!" : sim.callout || "SMASH!", "rose", grade); }
+          else if (sim.lastCue === "drop") { playRacquetSfx(sport, "drop", sim.tension); triggerWorldHaptic("tap"); if (glam) showFlash(GLAM_DINK[sim.cueSeq % GLAM_DINK.length]!, "emerald"); else if (sim.callout) showFlash(sim.callout, "emerald", grade); }
+          else if (sim.lastCue === "serve") { playRacquetSfx(sport, "serve"); if (glam) showFlash(GLAM_SERVE[sim.cueSeq % GLAM_SERVE.length]!, "cyan"); }
+          else if (sim.lastCue === "drive" || sim.lastCue === "lob") { playRacquetSfx(sport, grade === "perfect" ? "perfect" : sim.lastCue, sim.tension); triggerWorldHaptic("tap"); if (grade === "perfect") showFlash(sim.callout || "PERFECT!", "emerald", grade); }
+          else if (ownPoint) { playRacquetSfx(sport, "point-win"); triggerWorldHaptic("swish"); showFlash(glam ? GLAM_WIN[sim.cueSeq % GLAM_WIN.length]! : sim.callout, "emerald"); }
+          else if (oppPoint || sim.lastCue === "net") { playRacquetSfx(sport, sim.lastCue === "net" ? "fault" : "point-lose"); showFlash(sim.callout, "rose"); }
         }
         if (sim.status === "finished" && reportedRef.current !== matchIdRef.current) {
           reportedRef.current = matchIdRef.current;
-          const didWin = isHost ? sim.winner === "player" : sim.winner === "opponent";
-          if (didWin) {
+          if (isHost ? sim.winner === "player" : sim.winner === "opponent") {
             playGameWinFanfare("basketball");
-            const myScore = isHost ? sim.playerScore : sim.opponentScore;
-            const rivalScore = isHost ? sim.opponentScore : sim.playerScore;
-            onComplete?.(`won ${title} (${myScore}-${rivalScore})`);
+            onComplete?.(`won ${title} (${isHost ? sim.playerScore : sim.opponentScore}-${isHost ? sim.opponentScore : sim.playerScore})`);
           }
         }
         hudAcc += dt; netAcc += dt;
@@ -275,41 +311,55 @@ export function WorldRacquetHud({
       if (setKey(e, true)) { e.preventDefault(); return; }
       if (e.repeat) return;
       const k = e.key.toLowerCase();
-      if (k === " ") {
-        e.preventDefault();
-        if (simRef.current.phase === "serve") { fireShot("drive", 0); return; }
-        chargeStartRef.current = performance.now();
-      }
-      else if (k === "j" || k === "e") { e.preventDefault(); fireShot("drop"); }
-      else if (k === "k") { e.preventDefault(); fireShot("smash"); }
-      else if (k === "l") { e.preventDefault(); fireShot("lob"); }
+      if (k === " ") { e.preventDefault(); if (isBadminton) fireJump(); else startSwingCharge(); }
+      else if (k === "f") { e.preventDefault(); startSwingCharge(); }
+      else if (k === "e") { e.preventDefault(); fireShot(isBadminton ? "set" : "drop", 0); }
+      else if (k === "j") { e.preventDefault(); fireShot("drop", 0); }
+      else if (k === "k") { e.preventDefault(); fireShot("smash", 0.88); }
+      else if (k === "l") { e.preventDefault(); fireShot("lob", 0); }
       else if (k === "q" || k === "shift") { e.preventDefault(); fireDash(); }
       else if (k === "c") { e.preventDefault(); cycleCamera(); }
       else if (k === "1") { e.preventDefault(); fireSpirit(); }
       else if (k === "2") { e.preventDefault(); fireAwaken(); }
     };
     const onKeyUp = (e: KeyboardEvent) => {
-      if (e.key === " " && chargeStartRef.current !== null) {
-        const heldMs = performance.now() - chargeStartRef.current;
-        chargeStartRef.current = null;
-        fireShot("drive", Math.min(1, heldMs / 420));
-        return;
-      }
+      const k = e.key.toLowerCase();
+      if ((k === "f" || (!isBadminton && k === " ")) && chargeStartRef.current !== null) { releaseSwingCharge(); return; }
       setKey(e, false);
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      if (inSetupRef.current || menuOpenRef.current || simRef.current.status !== "playing" || isInteractiveTarget(e.target)) return;
+      if (e.button === 0) startSwingCharge();
+      else if (e.button === 2) { e.preventDefault(); fireShot(isBadminton ? "set" : "drop", 0); }
+    };
+    const onMouseUp = (e: MouseEvent) => { if (e.button === 0 && chargeStartRef.current !== null) releaseSwingCharge(); };
+    const onContextMenu = (e: MouseEvent) => {
+      if (!inSetupRef.current && !menuOpenRef.current && simRef.current.status === "playing" && !isInteractiveTarget(e.target)) e.preventDefault();
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" || inSetupRef.current || menuOpenRef.current) return;
+      pointerAimXRef.current = Math.max(-1, Math.min(1, ((e.clientX / Math.max(1, window.innerWidth)) * 2 - 1) * 1.15));
     };
     const onBlur = () => {
       chargeStartRef.current = null;
       keysRef.current = { up: false, down: false, left: false, right: false };
       padVecRef.current = { x: 0, z: 0 }; setPadKnob({ x: 0, z: 0 }); syncMove();
     };
-    window.addEventListener("keydown", onKeyDown); window.addEventListener("keyup", onKeyUp); window.addEventListener("blur", onBlur);
-    return () => { window.removeEventListener("keydown", onKeyDown); window.removeEventListener("keyup", onKeyUp); window.removeEventListener("blur", onBlur); };
-  }, [cycleCamera, fireAwaken, fireDash, fireShot, fireSpirit, onExit, setPaused, syncMove]);
+    window.addEventListener("keydown", onKeyDown); window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("mousedown", onMouseDown); window.addEventListener("mouseup", onMouseUp);
+    window.addEventListener("contextmenu", onContextMenu); window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown); window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("mousedown", onMouseDown); window.removeEventListener("mouseup", onMouseUp);
+      window.removeEventListener("contextmenu", onContextMenu); window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [cycleCamera, fireAwaken, fireDash, fireJump, fireShot, fireSpirit, isBadminton, onExit, releaseSwingCharge, setPaused, startSwingCharge, syncMove]);
 
   function startMatch(mode: RacquetMatchMode, diff: RacquetDifficulty, spirit: BadmintonSpiritId) {
     matchIdRef.current = createMatchId(sport); hostIdRef.current = currentUserId;
-    setActiveMode(mode);
-    setOppLabel(mode === "practice" ? "DRILL" : mode === "bot" ? (diff === "pro" ? "PRO BOT" : "BOT") : "PVP");
+    setActiveMode(mode); setOppLabel(mode === "practice" ? "DRILL" : mode === "bot" ? (diff === "pro" ? "PRO BOT" : "BOT") : "PVP");
     simRef.current = createRacquetMatch(sport, mode, diff, spirit);
     lastCueRef.current = 0; reportedRef.current = null; inSetupRef.current = false;
     setPaused(false); setInSetup(false); syncHud();
@@ -334,7 +384,9 @@ export function WorldRacquetHud({
     const z = Math.max(-1, Math.min(1, (clientY - (r.top + r.height * 0.5)) / (r.height * 0.42)));
     padVecRef.current.x = x; padVecRef.current.z = z; setPadKnob({ x, z }); syncMove();
   }
-  function resetPad() { padPtrRef.current = null; padVecRef.current = { x: 0, z: 0 }; setPadKnob({ x: 0, z: 0 }); syncMove(); }
+  const onPadDown = (e: ReactPointerEvent<HTMLDivElement>) => { e.currentTarget.setPointerCapture(e.pointerId); padPtrRef.current = e.pointerId; updatePad(e.clientX, e.clientY); };
+  const onPadMove = (e: ReactPointerEvent<HTMLDivElement>) => { if (padPtrRef.current === e.pointerId) updatePad(e.clientX, e.clientY); };
+  const resetPad = () => { padPtrRef.current = null; padVecRef.current = { x: 0, z: 0 }; setPadKnob({ x: 0, z: 0 }); syncMove(); };
 
   if (inSetup) {
     return (
@@ -348,138 +400,38 @@ export function WorldRacquetHud({
     );
   }
 
-  const isGuestView = hud.perspective === "opponent";
-  const myScore = isGuestView ? hud.opponentScore : hud.playerScore;
-  const rivalScore = isGuestView ? hud.playerScore : hud.opponentScore;
-  const tensionTone = hud.tension >= 80 ? "bg-rose-500" : hud.tension >= 55 ? "bg-amber-400" : hud.tension >= 30 ? "bg-sky-400" : "bg-emerald-400";
-
   return (
     <>
-      <div className="pointer-events-none absolute top-2.5 right-3 left-3 z-30 flex flex-col items-center gap-1 [@media(max-height:520px)]:top-1.5">
-        <div className={cn("pointer-events-auto flex items-center gap-2 rounded-full border border-white/15 px-3 py-1 font-mono text-xs font-bold text-white", uiFx.hudPillClass)}>
-          <span className={cn("h-2 w-2 rounded-full", isBadminton ? "bg-emerald-400" : "bg-rose-400")} />
-          <span className="tabular-nums">{activeMode === "practice" ? `PRACTICE · RALLY ${hud.rallyCount}` : `YOU ${myScore} - ${rivalScore} ${oppLabel} · R${hud.rallyCount}`}</span>
-          {isBadminton ? (
-            <div className="flex items-center gap-1.5 border-l border-white/15 pl-2">
-              <div className="h-1.5 w-14 overflow-hidden rounded-full bg-white/15" title={`Rally Tension ${hud.tension}%`}>
-                <div className={cn("h-full transition-[width] duration-150", tensionTone)} style={{ width: `${hud.tension}%` }} />
-              </div>
-              <span className={cn("text-[10px] tabular-nums", hud.awakenTimer > 0 ? "text-amber-300" : "text-white/70")}>
-                {hud.awakenTimer > 0 ? `AWK ${hud.awakenTimer.toFixed(1)}s` : `${Math.round(hud.awakening)}%`}
-              </span>
-            </div>
-          ) : hud.popUpReady ? (
-            <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[9.5px] font-black text-slate-950">POP-UP!</span>
-          ) : null}
-          <button type="button" onClick={cycleCamera} title={`Switch camera (${CAM_LABELS[cameraMode]} · C)`} aria-label="Switch court camera" className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/12 text-white/90 hover:bg-white/22"><Camera className="h-3.5 w-3.5" aria-hidden="true" /></button>
-          <button type="button" onClick={() => setPaused(true)} aria-label="Pause match" className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/12 text-white/90 hover:bg-white/22"><Menu className="h-3.5 w-3.5" aria-hidden="true" /></button>
-          <button type="button" onClick={onExit} aria-label="Leave court" className="inline-flex h-6 w-6 items-center justify-center rounded-full text-white/75 hover:bg-white/20 hover:text-white"><X className="h-3.5 w-3.5" aria-hidden="true" /></button>
-        </div>
-      </div>
-
-      {flashText ? (
-        <div className="pointer-events-none absolute top-12 right-0 left-0 z-30 flex justify-center">
-          <span className="rounded-full border border-amber-300/60 bg-slate-950/90 px-3 py-1 font-mono text-xs font-black tracking-wide text-amber-300">{flashText}</span>
-        </div>
-      ) : null}
-
+      <WorldRacquetHotbar
+        hud={hud} activeMode={activeMode} oppLabel={oppLabel} cameraMode={cameraMode} cameraLabel={CAM_LABELS[cameraMode]}
+        uiFx={uiFx} callout={callout} padRef={padRef} padKnob={padKnob}
+        onCycleCamera={cycleCamera} onOpenMenu={() => setPaused(true)} onExit={onExit}
+        onFireShot={fireShot} onStartCharge={startSwingCharge} onReleaseCharge={releaseSwingCharge} onCancelCharge={cancelSwingCharge}
+        onFireJump={fireJump} onFireDash={fireDash} onFireSpirit={fireSpirit} onFireAwaken={fireAwaken}
+        onPadDown={onPadDown} onPadMove={onPadMove} onPadReset={resetPad}
+      />
       {menuOpen ? (
-        <MinigameMatchMenu title={title} theme={sport} subtitle={`First to ${hud.targetScore} · ${activeMode === "bot" ? "vs Bot" : activeMode === "pvp" ? "1v1" : "Practice"}`} uiFx={uiFx} onResume={() => setPaused(false)} onChangeMode={() => { setPaused(false); inSetupRef.current = true; setInSetup(true); }} onExit={onExit} exitLabel="Leave Court" />
+        <MinigameMatchMenu
+          title={title} theme={sport}
+          subtitle={`First to ${hud.targetScore} · ${activeMode === "bot" ? "vs Bot" : activeMode === "pvp" ? "1v1" : "Practice"}`}
+          uiFx={uiFx} onResume={() => setPaused(false)}
+          onChangeMode={() => { setPaused(false); inSetupRef.current = true; setInSetup(true); }}
+          onExit={onExit} exitLabel="Leave Court"
+        />
       ) : null}
-
       {hud.status !== "playing" ? (
-        <div className="pointer-events-none absolute right-3 bottom-5 left-3 z-30 flex justify-center">
+        <div data-racquet-ui="true" className="pointer-events-none absolute right-3 bottom-5 left-3 z-30 flex justify-center">
           <div className={cn("pointer-events-auto flex w-full max-w-md items-center justify-between gap-2 rounded-xl border border-white/15 px-3.5 py-2.5 text-white", uiFx.panelSurfaceClass)}>
             <span className="font-mono text-xs font-bold text-amber-300">{hud.callout}</span>
             <div className="flex items-center gap-1.5">
-              {hud.status === "lobby" ? <Button type="button" size="sm" onClick={() => startMatch("bot", setupDiff, setupSpirit)} className="h-8">Play vs Bot</Button> : <Button type="button" size="sm" onClick={() => startMatch(activeMode, setupDiff, setupSpirit)} className="h-8 gap-1"><RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />Rematch</Button>}
+              {hud.status === "lobby"
+                ? <Button type="button" size="sm" onClick={() => startMatch("bot", setupDiff, setupSpirit)} className="h-8">Play vs Bot</Button>
+                : <Button type="button" size="sm" onClick={() => startMatch(activeMode, setupDiff, setupSpirit)} className="h-8 gap-1"><RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />Rematch</Button>}
               <Button type="button" size="sm" variant="outline" onClick={onExit} className="h-8 border-white/25 bg-white/10 text-white hover:bg-white/20">Exit</Button>
             </div>
           </div>
         </div>
-      ) : (
-        <>
-          <div className="pointer-events-none absolute right-3 bottom-2.5 left-3 z-30 hidden justify-center [@media(hover:hover)_and_(pointer:fine)]:flex">
-            <div className={cn("flex items-center gap-2 rounded-full border border-white/15 px-3.5 py-1 font-mono text-[10.5px] font-semibold text-white/85", uiFx.hudPillClass)}>
-              <span>WASD</span><span className="text-white/30">·</span>
-              <span className="text-sky-300">Space {isBadminton ? "Power Swing" : "Topspin"}</span><span className="text-white/30">·</span>
-              <span className="text-emerald-300">{isBadminton ? "E/J Set" : "J Slice Dink"}</span><span className="text-white/30">·</span>
-              <span className="text-rose-300">K Smash</span><span className="text-white/30">·</span>
-              <span className="text-cyan-300">Q {isBadminton ? "Dash" : "Lunge"}</span><span className="text-white/30">·</span>
-              <span className="text-white/75">C Cam</span>
-              {isBadminton ? (<><span className="text-white/30">·</span><span className={hud.spiritCooldown <= 0 ? "text-amber-300" : "text-white/40"}>1 {hud.spirit.toUpperCase()}</span><span className="text-white/30">·</span><span className={hud.awakening >= 100 ? "text-yellow-300" : "text-white/40"}>2 Awaken</span></>) : (<><span className="text-white/30">·</span><span className="text-amber-300">L Lob</span></>)}
-            </div>
-          </div>
-
-          <div className="pointer-events-none absolute bottom-[max(0.65rem,env(safe-area-inset-bottom))] left-[max(0.65rem,env(safe-area-inset-left))] z-30 flex flex-col items-start gap-1.5 select-none [@media(hover:hover)_and_(pointer:fine)]:hidden">
-            <button
-              type="button" style={{ touchAction: "manipulation" }}
-              onPointerDown={(e) => { e.preventDefault(); fireDash(); }}
-              className={cn("pointer-events-auto inline-flex h-9 items-center gap-1 rounded-full border px-3 font-mono text-[10px] font-black shadow-lg active:scale-95", hud.dashCooldown <= 0 ? "border-cyan-300/80 bg-slate-950/90 text-cyan-200" : "border-white/15 bg-slate-950/65 text-white/40")}
-            >
-              <Wind className="h-3.5 w-3.5" aria-hidden="true" />
-              {hud.dashCooldown <= 0 ? (isBadminton ? "DASH" : "LUNGE") : `${hud.dashCooldown.toFixed(1)}s`}
-            </button>
-            <div
-              ref={padRef} role="group" aria-label="Court movement pad" style={{ touchAction: "none" }}
-              onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); padPtrRef.current = e.pointerId; updatePad(e.clientX, e.clientY); }}
-              onPointerMove={(e) => { if (padPtrRef.current === e.pointerId) updatePad(e.clientX, e.clientY); }}
-              onPointerUp={() => resetPad()} onPointerCancel={resetPad} onLostPointerCapture={resetPad}
-              className={cn("pointer-events-auto relative flex h-26 w-26 items-center justify-center rounded-full border-2 bg-slate-950/78 [@media(max-height:520px)]:h-22 [@media(max-height:520px)]:w-22", hud.inSweetSpot ? "border-emerald-400/75" : "border-white/30", uiFx.backdropBlur && "backdrop-blur-sm")}
-            >
-              <span aria-hidden="true" className="pointer-events-none absolute inset-x-3 h-px bg-white/12" />
-              <span aria-hidden="true" className="pointer-events-none absolute inset-y-3 w-px bg-white/12" />
-              <span aria-hidden="true" className="pointer-events-none h-9 w-9 rounded-full border border-white/55 bg-white/28 shadow-md [@media(max-height:520px)]:h-8 [@media(max-height:520px)]:w-8" style={{ transform: `translate(${Math.round(padKnob.x * 26)}px, ${Math.round(padKnob.z * 26)}px)` }} />
-            </div>
-          </div>
-
-          <div className="pointer-events-none absolute right-[max(0.65rem,env(safe-area-inset-right))] bottom-[max(0.65rem,env(safe-area-inset-bottom))] z-30 flex flex-col items-end gap-1.5 select-none [@media(hover:hover)_and_(pointer:fine)]:hidden">
-            {isBadminton ? (
-              <div className="flex items-center gap-1.5">
-                <button type="button" style={{ touchAction: "manipulation" }} onPointerDown={(e) => { e.preventDefault(); fireSpirit(); }} className={cn("pointer-events-auto inline-flex h-9 items-center gap-1 rounded-full border px-2.5 font-mono text-[9.5px] font-black shadow-lg active:scale-95", hud.spiritArmed ? "border-amber-300 bg-amber-400 text-slate-950" : hud.spiritCooldown <= 0 ? "border-sky-300/80 bg-slate-950/90 text-sky-200" : "border-white/15 bg-slate-950/65 text-white/40")}>
-                  <Zap className="h-3 w-3" aria-hidden="true" />{hud.spiritCooldown <= 0 ? hud.spirit.toUpperCase() : `${hud.spiritCooldown.toFixed(0)}s`}
-                </button>
-                <button type="button" style={{ touchAction: "manipulation" }} onPointerDown={(e) => { e.preventDefault(); fireAwaken(); }} className={cn("pointer-events-auto inline-flex h-9 items-center gap-1 rounded-full border px-2.5 font-mono text-[9.5px] font-black shadow-lg active:scale-95", hud.awakening >= 100 ? "border-yellow-300 bg-yellow-400 text-slate-950" : "border-white/15 bg-slate-950/65 text-white/45")}>
-                  <Sparkles className="h-3 w-3" aria-hidden="true" />{hud.awakening >= 100 ? "AWAKEN" : `${Math.round(hud.awakening)}%`}
-                </button>
-              </div>
-            ) : null}
-            <div className="flex items-end gap-1.5">
-              <div className="flex flex-col items-end gap-1.5">
-                <div className="flex items-center gap-1.5">
-                  <button type="button" style={{ touchAction: "manipulation" }} onPointerDown={(e) => { e.preventDefault(); fireShot("lob"); }} className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border-2 border-amber-300/80 bg-slate-950/88 font-mono text-[9px] font-black text-amber-200 shadow-lg active:scale-95">{isBadminton ? "CLEAR" : "LOB"}</button>
-                  <button type="button" style={{ touchAction: "manipulation" }} onPointerDown={(e) => { e.preventDefault(); fireShot("drop"); }} className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border-2 border-emerald-300/80 bg-slate-950/88 font-mono text-[9px] font-black text-emerald-200 shadow-lg active:scale-95">{isBadminton ? "SET" : "DINK"}</button>
-                </div>
-                <button
-                  type="button" style={{ touchAction: "manipulation" }}
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    if (simRef.current.phase === "serve") { fireShot("drive", 0); return; }
-                    chargeStartRef.current = performance.now();
-                  }}
-                  onPointerUp={() => {
-                    if (chargeStartRef.current === null) return;
-                    const ms = performance.now() - chargeStartRef.current;
-                    chargeStartRef.current = null;
-                    fireShot("drive", Math.min(1, ms / 420));
-                  }}
-                  onPointerCancel={() => { chargeStartRef.current = null; }}
-                  className={cn("pointer-events-auto relative flex h-13 w-23 items-center justify-center overflow-hidden rounded-2xl border-2 bg-slate-950/90 font-mono text-[10.5px] font-black shadow-lg active:scale-95 [@media(max-height:520px)]:h-11", hud.playerCharge > 0.15 ? "border-amber-300 text-amber-200" : hud.inSweetSpot ? "border-emerald-300 text-emerald-200" : "border-sky-300/85 text-sky-200")}
-                >
-                  {hud.playerCharge > 0.05 ? (
-                    <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 bg-amber-400/30" style={{ width: `${Math.round(hud.playerCharge * 100)}%` }} />
-                  ) : null}
-                  <span className="relative z-10">{isBadminton ? "SWING" : "TOPSPIN"}</span>
-                </button>
-              </div>
-              <button type="button" style={{ touchAction: "manipulation" }} onPointerDown={(e) => { e.preventDefault(); fireShot("smash"); }} className={cn("pointer-events-auto flex h-[104px] w-15 flex-col items-center justify-center gap-1 rounded-2xl border-2 font-mono text-white shadow-xl active:scale-95 [@media(max-height:520px)]:h-[92px] [@media(max-height:520px)]:w-14", hud.popUpReady ? "border-yellow-200 bg-amber-500 text-slate-950" : hud.inSweetSpot ? "border-amber-300 bg-rose-500" : "border-rose-400 bg-rose-600/92")}>
-                <Flame className="h-4.5 w-4.5" aria-hidden="true" />
-                <span className="text-[9.5px] font-black leading-none">{hud.popUpReady ? "PUTAWAY" : "SMASH"}</span>
-              </button>
-            </div>
-          </div>
-        </>
-      )}
+      ) : null}
     </>
   );
 }

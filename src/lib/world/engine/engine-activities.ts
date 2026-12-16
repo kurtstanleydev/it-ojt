@@ -201,18 +201,15 @@ export function stepActiveKartRaceSim(ctx: EngineContext, dt: number, nowMs: num
   KART_INPUT_SCRATCH.useItem = k.has("e") || k.has("shift") || k.has("enter") || k.has("f") || ctx.kartTouch.useItem;
   if (ctx.kartTouch.useItem) ctx.kartTouch.useItem = false;
 
-  const prevBoost = st.boostTimer > 0;
-  const prevDrifting = st.isDrifting;
-  const prevLap = st.lap;
-  const prevStatus = st.status;
-  const prevCountTick = Math.ceil(st.countdownSec);
-  const prevRoulette = st.rouletteTimer;
-  const prevBoxSmashSeq = st.boxSmashSeq;
+  const prevBoost = st.boostTimer > 0, prevDrifting = st.isDrifting, prevLap = st.lap;
+  const prevStatus = st.status, prevCountTick = Math.ceil(st.countdownSec);
+  const prevRoulette = st.rouletteTimer, prevNextRoulette = st.nextRouletteTimer;
+  const prevBoxSmashSeq = st.boxSmashSeq, prevCollisionSeq = st.collisionSeq;
   const prevPreview = ctx.activeKartFrame?.items.roulettePreview ?? null;
-  const prevHeld = st.heldItem;
-  const prevAir = st.airY;
-  const prevSpin = st.spinOutTimer;
-  const prevCollisionSeq = st.collisionSeq;
+  const prevNextPreview = ctx.activeKartFrame?.items.nextRoulettePreview ?? null;
+  const prevHeld = st.heldItem, prevNextHeld = st.nextItem;
+  const prevItemLockSeq = st.itemLockSeq, prevNextItemLockSeq = st.nextItemLockSeq;
+  const prevAir = st.airY, prevSpin = st.spinOutTimer;
   stepKartRace(st, KART_INPUT_SCRATCH, dt, nowMs);
 
   // Zero-GC in-place snapshot update every frame; clone only on 65ms React HUD tick!
@@ -229,8 +226,11 @@ export function stepActiveKartRaceSim(ctx: EngineContext, dt: number, nowMs: num
     prevStatus, status: st.status, prevCountTick, countdownSec: st.countdownSec,
     prevDrifting, isDrifting: st.isDrifting, prevBoost, boostTimer: st.boostTimer, boostPeakKph: st.boostPeakKph,
     prevRoulette, rouletteTimer: st.rouletteTimer, rouletteDuration: frame.items.rouletteDuration,
+    prevNextRoulette, nextRouletteTimer: st.nextRouletteTimer,
     prevBoxSmashSeq, boxSmashSeq: st.boxSmashSeq,
-    prevPreview, roulettePreview: frame.items.roulettePreview, prevHeld, heldItem: st.heldItem,
+    prevPreview, roulettePreview: frame.items.roulettePreview, prevNextPreview, nextRoulettePreview: frame.items.nextRoulettePreview,
+    prevHeld, heldItem: st.heldItem, prevNextHeld, nextItem: st.nextItem,
+    prevItemLockSeq, itemLockSeq: st.itemLockSeq, prevNextItemLockSeq, nextItemLockSeq: st.nextItemLockSeq,
     prevAir, airY: st.airY, prevSpin, spinOutTimer: st.spinOutTimer,
     prevCollisionSeq, collisionSeq: st.collisionSeq, lastCollisionKind: st.lastCollisionKind,
     prevLap, lap: st.lap,
@@ -250,9 +250,10 @@ export function stepActiveKartRaceSim(ctx: EngineContext, dt: number, nowMs: num
     }
   }
   const itemChanged =
-    prevHeld !== st.heldItem ||
-    (prevRoulette > 0) !== (st.rouletteTimer > 0) ||
-    st.collisionSeq !== prevCollisionSeq;
+    prevHeld !== st.heldItem || prevNextHeld !== st.nextItem ||
+    prevItemLockSeq !== st.itemLockSeq || prevNextItemLockSeq !== st.nextItemLockSeq ||
+    (prevRoulette > 0) !== (st.rouletteTimer > 0) || (prevNextRoulette > 0) !== (st.nextRouletteTimer > 0) ||
+    st.boxSmashSeq !== prevBoxSmashSeq || st.collisionSeq !== prevCollisionSeq;
   if (nowMs - ctx.lastKartHudMs >= 65 || prevStatus !== st.status || st.lap !== prevLap || itemChanged) {
     ctx.lastKartHudMs = nowMs;
     ctx.state.onKartRaceChange?.(cloneKartFrameForReact(frame));

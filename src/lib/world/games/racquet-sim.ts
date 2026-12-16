@@ -1,10 +1,20 @@
 import { createInputBuffer } from "@/lib/world/game-feel";
 import { to3dX, to3dZ } from "@/lib/world/studio/room-types";
 import {
+  canRacquetStrike,
+  executeRacquetStrike,
+  nextRacquetRand,
+  RACQUET_DASH_COST,
+  RACQUET_JUMP_COST,
+  RACQUET_JUMP_VY,
+  setRacquetCue,
+  stepPlayerJumpAndStamina,
+  updatePlayerAimProjection,
+} from "@/lib/world/games/racquet-mechanics";
+import {
   clampVal,
   predictRacquetLanding,
   RACQUET_SPORT_SPECS,
-  solveRacquetArc,
   type BadmintonSpiritId,
   type RacquetCueKind,
   type RacquetDifficulty,
@@ -13,20 +23,11 @@ import {
   type RacquetMatchState,
   type RacquetShotKind,
   type RacquetSide,
-  type RacquetSpinKind,
   type RacquetSport,
-  type RacquetTimingGrade,
   type SportSpec,
 } from "@/lib/world/games/racquet-types";
 
 export * from "@/lib/world/games/racquet-types";
-
-function nextRand(s: RacquetMatchState): number {
-  let x = s.rngState | 0;
-  x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
-  s.rngState = x || 0x2f6e2b1;
-  return ((x >>> 0) % 10000) / 10000;
-}
 
 function resetForServe(s: RacquetMatchState, spec: SportSpec): void {
   const sz = spec.halfL * 0.64, pS = s.serving === "player";
@@ -38,16 +39,20 @@ function resetForServe(s: RacquetMatchState, spec: SportSpec): void {
   s.bouncesOnSide = 0; s.rallyCount = 0; s.lastHitter = null; s.phase = "serve";
   s.phaseTimer = !pS && s.mode !== "pvp" ? 0.62 : 0;
   s.playerJumpT = 0; s.opponentJumpT = 0; s.playerJumpY = 0; s.opponentJumpY = 0;
+  s.playerJumpVy = 0; s.playerJumpHangT = 0;
   s.playerDashT = 0; s.playerDashVx = 0; s.playerDashVz = 0;
   s.playerDashDirX = 0; s.playerDashDirZ = -1;
+  s.diveSlideT = 0; s.isSelfSet = false; s.setWindowTimer = 0; s.playerStamina = 100;
+  s.lastSpiritUsed = null; s.spiritFxX = 0; s.spiritFxZ = 0; s.awakenBurstT = 0;
   s.playerCharge = 0; s.opponentWindup = 0; s.hitstopTimer = 0; s.pointOutcome = "none";
   s.tension = Math.max(0, Math.round(s.tension * 0.25));
   s.ballCurveX = 0; s.ballMagnusY = 0; s.spinKind = "flat"; s.timingGrade = "none";
   s.ballVx = 0; s.ballVy = 0; s.ballVz = 0; s.timeToLand = 0;
   s.ballX = (pS ? s.playerX : s.opponentX) + (pS ? 0.36 : -0.36);
   s.ballY = s.sport === "pickleball" ? 0.92 : 1.18;
-  s.ballZ = (pS ? sz - 0.32 : -sz + 0.32);
+  s.ballZ = pS ? sz - 0.32 : -sz + 0.32;
   s.targetX = -sideSign * 1.6; s.targetZ = pS ? -spec.halfL * 0.56 : spec.halfL * 0.56;
+  s.playerAimX = -sideSign * 1.6; s.playerAimZ = -spec.halfL * 0.58;
 }
 
 export function createRacquetMatch(
@@ -64,15 +69,20 @@ export function createRacquetMatch(
     playerX: 0, playerZ: spec.halfL * 0.64, playerVx: 0, playerVz: 0,
     opponentX: 0, opponentZ: -spec.halfL * 0.64, opponentVx: 0, opponentVz: 0,
     ballX: 0.36, ballY: 1.18, ballZ: spec.halfL * 0.64 - 0.32,
-    ballVx: 0, ballVy: 0, ballVz: 0, targetX: 0, targetZ: -spec.halfL * 0.52, timeToLand: 0,
+    ballVx: 0, ballVy: 0, ballVz: 0, targetX: 0, targetZ: -spec.halfL * 0.52,
+    playerAimX: 0, playerAimZ: -spec.halfL * 0.58, timeToLand: 0,
     playerSwing: 0, opponentSwing: 0, playerCharge: 0, playerJumpY: 0, opponentJumpY: 0,
     playerSwingKind: "drive", opponentSwingKind: "drive", playerSideHand: 1, opponentSideHand: 1,
-    opponentWindup: 0, timingGrade: "none", impactSeq: 0, wallBounceSeq: 0, bounceSeq: 0,
+    opponentWindup: 0, isSelfSet: false, setWindowTimer: 0, diveSlideT: 0, playerStamina: 100,
+    lastSpiritUsed: null, spiritFxSeq: 0, spiritFxX: 0, spiritFxZ: 0,
+    awakenBurstSeq: 0, awakenBurstT: 0,
+    timingGrade: "none", impactSeq: 0, wallBounceSeq: 0, bounceSeq: 0,
     hitstopTimer: 0, pointOutcome: "none",
     tension: 0, awakening: 0, awakenTimer: 0, spiritCooldown: 0, spiritArmed: false,
     dashCooldown: 0, playerDashT: 0, playerDashDirX: 0, playerDashDirZ: -1,
     opponentSlowTimer: 0, spinKind: "flat",
-    playerJumpT: 0, opponentJumpT: 0, playerDashVx: 0, playerDashVz: 0, oppDashCooldown: 0,
+    playerJumpT: 0, opponentJumpT: 0, playerJumpVy: 0, playerJumpHangT: 0,
+    playerDashVx: 0, playerDashVz: 0, oppDashCooldown: 0,
     ballCurveX: 0, ballMagnusY: 0,
     playerScore: 0, opponentScore: 0,
     targetScore: mode === "practice" ? 99 : spec.targetScore,
@@ -87,157 +97,12 @@ export function createRacquetMatch(
   return s;
 }
 
-function setCue(s: RacquetMatchState, cue: RacquetCueKind, callout: string): void {
-  s.lastCue = cue; s.cueSeq += 1; s.callout = callout;
-}
-
-function executeStrike(
-  s: RacquetMatchState, side: RacquetSide, reqShot: RacquetShotKind, aimBiasX: number, isServe: boolean, charge = 0,
-): void {
-  const spec = RACQUET_SPORT_SPECS[s.sport], isBadminton = s.sport === "badminton";
-  const isPlayer = side === "player";
-  let shot = reqShot, kitchenFault = false;
-  const strikerX = isPlayer ? s.playerX : s.opponentX;
-  const strikerZ = isPlayer ? s.playerZ : s.opponentZ;
-  const dashIntoKitchen = isPlayer && s.playerDashT > 0 && Math.abs(strikerZ + s.playerDashVz * 0.14) <= spec.kitchenZ;
-  if (!isServe && !isBadminton && (shot === "smash" || shot === "drive") && (Math.abs(strikerZ) <= spec.kitchenZ || dashIntoKitchen) && s.bouncesOnSide === 0) {
-    shot = "drop"; kitchenFault = true;
-  }
-
-  const hitDist = Math.hypot(s.ballX - strikerX, s.ballZ - strikerZ);
-  let grade: RacquetTimingGrade = "good";
-  const awakenBoost = isPlayer && s.awakenTimer > 0;
-  if (!isServe && ((hitDist <= spec.strikeR * 0.7 && s.ballY >= 0.38 && s.ballY <= 2.65) || awakenBoost)) grade = "perfect";
-  else if (!isServe && hitDist > spec.strikeR) {
-    grade = "early";
-    const step = 0.42;
-    if (isPlayer) {
-      const nextX = clampVal(s.playerX + (s.ballX - s.playerX) * step, -spec.halfW - 0.45, spec.halfW + 0.45);
-      const nextZ = clampVal(s.playerZ + (s.ballZ - s.playerZ) * step, 0.72, spec.halfL + 0.6);
-      s.playerVx = (nextX - s.playerX) * 8; s.playerVz = (nextZ - s.playerZ) * 8;
-      s.playerX = nextX; s.playerZ = nextZ;
-    } else {
-      const nextX = clampVal(s.opponentX + (s.ballX - s.opponentX) * step, -spec.halfW - 0.45, spec.halfW + 0.45);
-      const nextZ = clampVal(s.opponentZ + (s.ballZ - s.opponentZ) * step, -spec.halfL - 0.6, -0.72);
-      s.opponentVx = (nextX - s.opponentX) * 8; s.opponentVz = (nextZ - s.opponentZ) * 8;
-      s.opponentX = nextX; s.opponentZ = nextZ;
-    }
-  }
-  s.timingGrade = grade;
-
-  let usedSpirit: BadmintonSpiritId | null = null;
-  if (isBadminton && isPlayer && !isServe && s.spiritArmed) {
-    usedSpirit = s.spirit;
-    s.spiritArmed = false;
-    s.spiritCooldown = 6.5;
-    if (usedSpirit === "slam") shot = "smash";
-    if (usedSpirit === "frost") s.opponentSlowTimer = 2.4;
-  }
-
-  s.ballCurveX = 0; s.ballMagnusY = 0;
-  let spin: RacquetSpinKind = "flat";
-
-  if (isBadminton) {
-    const tDelta = isServe ? 6 : shot === "smash" ? (usedSpirit === "slam" ? 30 : 20)
-      : shot === "drop" ? -24 : shot === "lob" ? -16 : 11 + Math.round(charge * 10);
-    s.tension = clampVal(s.tension + tDelta + (grade === "perfect" ? 6 : 0), 0, 100);
-    if (isPlayer && !isServe && s.awakenTimer <= 0) {
-      s.awakening = clampVal(s.awakening + (grade === "perfect" ? 18 : 11) + (shot === "smash" ? 8 : 0), 0, 100);
-    }
-    if (usedSpirit === "curve" || awakenBoost || charge > 0.55) {
-      const curveDir = Math.abs(aimBiasX) > 0.15 ? Math.sign(aimBiasX) : (s.opponentX >= 0 ? -1 : 1);
-      s.ballCurveX = curveDir * (usedSpirit === "curve" ? 9.5 : awakenBoost ? 6.8 : 4.2);
-      spin = "curve";
-    }
-  } else {
-    if (!isServe && shot === "drive") { spin = "topspin"; s.ballMagnusY = 3.8; }
-    else if (!isServe && shot === "drop") { spin = "slice"; s.ballMagnusY = -1.6; }
-  }
-  s.spinKind = spin;
-
-  const sign = isPlayer ? -1 : 1;
-  const spread = grade === "perfect" ? 0.2 : 0.58;
-  const wallBankAim = isBadminton && Math.abs(aimBiasX) > 0.72 && (shot === "drive" || shot === "smash");
-  const targetSpan = wallBankAim ? spec.wallX + 1.55 : spec.halfW * 0.88;
-  const directedX = isServe && !isBadminton
-    ? (strikerX >= 0 ? -spec.halfW * 0.54 : spec.halfW * 0.54)
-    : Math.abs(aimBiasX) > 0.12
-      ? aimBiasX * targetSpan
-      : (nextRand(s) - 0.5) * spec.halfW * 1.1;
-  const aimX = wallBankAim
-    ? directedX
-    : clampVal(directedX + (nextRand(s) - 0.5) * spread, -spec.halfW + 0.36, spec.halfW - 0.36);
-
-  const tensionSpeed = isBadminton ? 1 - (s.tension / 100) * 0.28 : 1;
-  const chargeSpeed = 1 - clampVal(charge, 0, 1) * 0.16;
-  const speedScale = (grade === "perfect" ? 0.89 : 1.0) * tensionSpeed * chargeSpeed * (awakenBoost ? 0.9 : 1);
-
-  let aimZ = sign * spec.halfL * 0.66;
-  let flightT = (isBadminton ? 0.98 : 0.84) * speedScale;
-  let minNetClearY = spec.netH + 0.24;
-
-  if (isServe) {
-    aimZ = sign * spec.halfL * (isBadminton ? 0.58 : 0.72);
-    flightT = isBadminton ? 1.1 : 0.94;
-    minNetClearY = spec.netH + 0.34;
-  } else if (shot === "drop") {
-    aimZ = sign * (isBadminton ? 2.05 : spec.kitchenZ * 0.78);
-    flightT = (isBadminton ? 0.9 : 0.86) * (grade === "perfect" ? 0.92 : 1);
-    minNetClearY = spec.netH + 0.14;
-  } else if (shot === "lob") {
-    aimZ = sign * spec.halfL * 0.89;
-    flightT = isBadminton ? 1.52 : 1.34;
-    minNetClearY = spec.netH + 1.38;
-  } else if (shot === "smash") {
-    aimZ = sign * spec.halfL * (isBadminton ? 0.54 : 0.62);
-    flightT = (isBadminton ? (usedSpirit === "slam" ? 0.38 : 0.46) : 0.48) * speedScale;
-    minNetClearY = spec.netH + 0.15;
-  }
-
-  if (isServe) s.ballY = Math.max(s.ballY, isBadminton ? 1.18 : 0.95);
-  else if (shot === "smash") {
-    s.ballY = Math.max(s.ballY, isBadminton ? 2.38 : 1.72);
-    const jumpH = isBadminton ? (usedSpirit === "slam" ? 0.96 : 0.82) : 0.68;
-    if (isPlayer) { s.playerJumpT = 0.86; s.playerJumpY = Math.sin(s.playerJumpT * Math.PI) * jumpH; }
-    else { s.opponentJumpT = 0.86; s.opponentJumpY = Math.sin(s.opponentJumpT * Math.PI) * jumpH; }
-  } else s.ballY = Math.max(s.ballY, 0.78);
-
-  solveRacquetArc(s, spec, aimX, aimZ, Math.max(0.32, flightT), minNetClearY);
-  s.lastHitter = side; s.bouncesOnSide = 0; s.phase = "rally"; s.rallyCount += 1;
-  if (isPlayer) {
-    s.playerSwing = 1; s.playerSwingKind = shot; s.playerCharge = 0;
-    s.playerSideHand = s.ballX >= s.playerX - 0.15 ? 1 : -1;
-  } else {
-    s.opponentSwing = 1; s.opponentSwingKind = shot; s.opponentWindup = 0;
-    s.opponentSideHand = s.ballX <= s.opponentX + 0.15 ? 1 : -1;
-  }
-  const heavyImpact = shot === "smash" || usedSpirit !== null;
-  const crispPerfect = !isServe && grade === "perfect" && (charge > 0.4 || s.tension >= 55 || awakenBoost);
-  if (heavyImpact || grade === "perfect") s.impactSeq += 1;
-  if (heavyImpact) s.hitstopTimer = usedSpirit === "slam" ? 0.068 : 0.052;
-  else if (crispPerfect) s.hitstopTimer = 0.032;
-
-  const cue: RacquetCueKind = kitchenFault ? "kitchen_fault" : usedSpirit ? "spirit" : isServe ? "serve" : shot;
-  const callout = kitchenFault ? "Kitchen fault!"
-    : usedSpirit === "curve" ? "ZEPHYR CURVE!"
-      : usedSpirit === "frost" ? "FROST FREEZE!"
-        : usedSpirit === "slam" ? "THUNDER SLAM!"
-          : isServe ? (isBadminton ? "Play!" : "Diagonal Serve!")
-            : shot === "smash" ? (!isBadminton ? "PUT-AWAY SMASH!" : grade === "perfect" ? "PERFECT SMASH!" : "SMASH!")
-              : !isBadminton && spin === "topspin" && grade === "perfect" ? "TOPSPIN DRIVE!"
-                : !isBadminton && spin === "slice" ? "SLICE DINK!"
-                  : grade === "perfect" ? (charge > 0.55 ? "POWER SWING!" : "PERFECT!")
-                    : shot === "drop" ? (isBadminton ? "Tight drop!" : "Soft dink!")
-                      : shot === "lob" ? (isBadminton ? "Pace Reset Clear!" : "Deep Lob!") : "";
-  setCue(s, cue, callout);
-  s.seq += 1;
-}
-
 function awardPoint(s: RacquetMatchState, winner: RacquetSide, reason: string): void {
   s.pointOutcome = winner; s.timeToLand = 0; s.opponentWindup = 0;
+  s.isSelfSet = false; s.setWindowTimer = 0;
   if (s.mode === "practice") {
     s.serving = "player"; s.phase = "point_pause"; s.phaseTimer = 0.82;
-    setCue(s, "point_player", `${reason} · Rally ${s.rallyCount}`); s.seq += 1;
+    setRacquetCue(s, "point_player", `${reason} · Rally ${s.rallyCount}`); s.seq += 1;
     return;
   }
   if (winner === "player") s.playerScore += 1; else s.opponentScore += 1;
@@ -245,21 +110,11 @@ function awardPoint(s: RacquetMatchState, winner: RacquetSide, reason: string): 
   const cue: RacquetCueKind = winner === "player" ? "point_player" : "point_opponent";
   if ((winner === "player" ? s.playerScore : s.opponentScore) >= s.targetScore) {
     s.status = "finished"; s.winner = winner; s.phaseTimer = 0;
-    setCue(s, cue, winner === "player" ? "Match point won!" : "Opponent wins match!");
+    setRacquetCue(s, cue, winner === "player" ? "Match point won!" : "Opponent wins match!");
   } else {
-    s.phaseTimer = 1.0; setCue(s, cue, reason);
+    s.phaseTimer = 1.0; setRacquetCue(s, cue, reason);
   }
   s.seq += 1;
-}
-
-function canStrike(s: RacquetMatchState, spec: SportSpec, side: RacquetSide, allowLunge = true): boolean {
-  if (s.phase !== "rally" || s.lastHitter === side) return false;
-  if (side === "player" ? s.ballZ <= -0.45 : s.ballZ >= 0.45) return false;
-  const dx = s.ballX - (side === "player" ? s.playerX : s.opponentX);
-  const dz = s.ballZ - (side === "player" ? s.playerZ : s.opponentZ);
-  const dashBonus = side === "player" && s.playerDashT > 0 ? 0.55 : 0;
-  const r = (allowLunge ? spec.lungeR : spec.strikeR) + dashBonus;
-  return dx * dx + dz * dz <= r * r && s.ballY <= 3.45;
 }
 
 export function triggerRacquetShot(
@@ -270,31 +125,95 @@ export function triggerRacquetShot(
   buf.queue({ shot: shotKind, charge: clampVal(charge, 0, 1) }, nowMs);
   if (state.phase === "serve" && state.serving === side) {
     const consumed = buf.consume(nowMs);
-    if (consumed) executeStrike(state, side, consumed.shot, 0, true, consumed.charge);
+    if (consumed) executeRacquetStrike(state, side, consumed.shot, 0, true, consumed.charge);
   }
   return state;
 }
 
-/** Racket Rivals Dive/Dash (Badminton) or Pickleball Quick Split-Step Lunge (`Q` / `DASH`). */
+/** Real controllable Racket Rivals vertical jump for mid-air Jump-Spikes & Self-Set combos! */
+export function triggerRacquetJump(
+  state: RacquetMatchState,
+  side: RacquetSide = "player",
+): RacquetMatchState {
+  if (state.status !== "playing") return state;
+  if (side === "opponent") {
+    if (state.opponentJumpY <= 0.04) {
+      state.opponentJumpT = 0.92;
+      state.opponentJumpY = 0.14;
+      state.seq += 1;
+    }
+    return state;
+  }
+  if (state.playerJumpY > 0.04 || state.playerJumpVy > 0.1 || state.playerStamina < RACQUET_JUMP_COST) {
+    return state;
+  }
+  state.playerStamina = Math.max(0, state.playerStamina - RACQUET_JUMP_COST);
+  state.playerJumpVy = RACQUET_JUMP_VY;
+  state.playerJumpY = 0.04;
+  state.playerJumpHangT = 0;
+  state.diveSlideT = 0;
+  setRacquetCue(state, "jump", state.isSelfSet ? "JUMP SPIKE!" : "");
+  state.seq += 1;
+  return state;
+}
+
+/** Racket Rivals Ground Dive-Save, Mid-Air Dash (Badminton), or Pickleball Quick Split-Step Lunge (`Q`). */
 export function triggerRacquetDash(
   state: RacquetMatchState, dirX: number, dirZ: number, side: RacquetSide = "player",
 ): RacquetMatchState {
-  if (state.status !== "playing" || side !== "player" || state.dashCooldown > 0) return state;
+  if (state.status !== "playing" || side !== "player" || state.dashCooldown > 0 || state.playerStamina < RACQUET_DASH_COST) {
+    return state;
+  }
   const spec = RACQUET_SPORT_SPECS[state.sport];
   let dx = dirX, dz = dirZ;
   if (Math.hypot(dx, dz) < 0.15) {
-    dx = state.targetX - state.playerX;
-    dz = clampVal(state.targetZ, 0.9, spec.halfL) - state.playerZ;
+    const aimX = state.isSelfSet ? state.ballX : state.targetX;
+    const aimZ = clampVal(state.isSelfSet ? state.ballZ : state.targetZ, 0.9, spec.halfL);
+    dx = aimX - state.playerX;
+    dz = aimZ - state.playerZ;
   }
   const len = Math.hypot(dx, dz) || 1;
-  const burst = state.sport === "badminton" ? 13.5 : 10.5;
+  const isAir = state.playerJumpY > 0.05;
+  const shuttleDist = Math.hypot(state.ballX - state.playerX, state.ballZ - state.playerZ);
+  const targetDist = Math.hypot(state.targetX - state.playerX, clampVal(state.targetZ, 0.72, spec.halfL) - state.playerZ);
+  const incoming = state.phase === "rally" && (state.lastHitter === "opponent" || state.isSelfSet);
+  const isDiveSave =
+    !isAir &&
+    state.sport === "badminton" &&
+    incoming &&
+    (shuttleDist > 1.8 || targetDist > 1.8) &&
+    (Math.abs(state.ballX - state.playerX) > 1.2 || state.ballY < 1.45 || targetDist > 1.8);
+
+  const burst = isAir
+    ? (state.sport === "badminton" ? 15.8 : 11.5)
+    : isDiveSave
+      ? 14.8
+      : state.sport === "badminton" ? 13.5 : 10.5;
+
+  state.playerStamina = Math.max(0, state.playerStamina - RACQUET_DASH_COST);
   state.playerDashDirX = dx / len;
   state.playerDashDirZ = dz / len;
   state.playerDashVx = state.playerDashDirX * burst;
   state.playerDashVz = state.playerDashDirZ * burst;
-  state.playerDashT = 0.22;
-  state.dashCooldown = 1.5;
-  setCue(state, "dash", state.sport === "badminton" ? "DIVE DASH!" : "QUICK LUNGE!");
+
+  if (isAir) {
+    state.playerJumpVy = Math.max(state.playerJumpVy, 2.35);
+    state.playerJumpHangT = Math.max(state.playerJumpHangT, 0.12);
+    state.diveSlideT = 0;
+    state.playerDashT = 0.24;
+    state.dashCooldown = 1.4;
+    setRacquetCue(state, "dash", "AIR DASH!");
+  } else if (isDiveSave) {
+    state.diveSlideT = 0.32;
+    state.playerDashT = 0.28;
+    state.dashCooldown = 1.5;
+    setRacquetCue(state, "dash", "DIVE SAVE!");
+  } else {
+    state.diveSlideT = 0;
+    state.playerDashT = 0.22;
+    state.dashCooldown = 1.5;
+    setRacquetCue(state, "dash", state.sport === "badminton" ? "DIVE DASH!" : "QUICK LUNGE!");
+  }
   state.seq += 1;
   return state;
 }
@@ -303,7 +222,7 @@ export function triggerRacquetDash(
 export function triggerRacquetSpirit(state: RacquetMatchState): RacquetMatchState {
   if (state.status !== "playing" || state.sport !== "badminton" || state.spiritCooldown > 0 || state.spiritArmed) return state;
   state.spiritArmed = true;
-  setCue(state, "spirit", `${state.spirit.toUpperCase()} READY!`);
+  setRacquetCue(state, "spirit", `${state.spirit.toUpperCase()} READY!`);
   state.seq += 1;
   return state;
 }
@@ -313,9 +232,13 @@ export function triggerRacquetAwaken(state: RacquetMatchState): RacquetMatchStat
   if (state.status !== "playing" || state.sport !== "badminton" || state.awakening < 100 || state.awakenTimer > 0) return state;
   state.awakening = 0;
   state.awakenTimer = 6.0;
+  state.awakenBurstSeq += 1;
+  state.awakenBurstT = 0.65;
+  state.playerStamina = 100;
+  state.dashCooldown = 0;
   state.impactSeq += 1;
   state.hitstopTimer = 0.055;
-  setCue(state, "awaken", "AWAKENED OVERDRIVE!");
+  setRacquetCue(state, "awaken", "AWAKENED OVERDRIVE!");
   state.seq += 1;
   return state;
 }
@@ -326,8 +249,9 @@ function stepBotAi(s: RacquetMatchState, spec: SportSpec, dt: number): void {
   const botSpeed = (s.mode === "practice" ? 7.8 : isPro ? 7.4 : 5.4) * chillScale;
   const incoming = s.phase === "rally" && s.lastHitter === "player";
   const prevOx = s.opponentX, prevOz = s.opponentZ;
+  const braceZ = s.isSelfSet ? -spec.halfL * 0.66 : -spec.halfL * 0.5;
   const dx = (incoming ? clampVal(s.targetX, -spec.halfW, spec.halfW) : 0) - s.opponentX;
-  const dz = (incoming ? clampVal(s.targetZ, -spec.halfL, -0.95) : -spec.halfL * 0.5) - s.opponentZ;
+  const dz = (incoming ? clampVal(s.targetZ, -spec.halfL, -0.95) : braceZ) - s.opponentZ;
   const dist = Math.hypot(dx, dz);
   if (dist > 0.08) {
     const step = Math.min(dist, botSpeed * dt);
@@ -337,26 +261,25 @@ function stepBotAi(s: RacquetMatchState, spec: SportSpec, dt: number): void {
   s.opponentVx += ((s.opponentX - prevOx) / dt - s.opponentVx) * velBlend;
   s.opponentVz += ((s.opponentZ - prevOz) / dt - s.opponentVz) * velBlend;
 
-  // Telegraph rival overhead smash wind-up when a high incoming ball approaches!
   const smashThreat = incoming && s.ballZ < 1.2 && s.ballY > 1.5 && s.timeToLand > 0.06 && s.timeToLand < 0.62 && (s.sport === "badminton" || Math.abs(s.opponentZ) > spec.kitchenZ);
   s.opponentWindup += ((smashThreat ? 1 : 0) - s.opponentWindup) * Math.min(1, dt * 10);
 
   if (s.phase === "serve" && s.serving === "opponent") {
     s.phaseTimer -= dt;
-    if (s.phaseTimer <= 0) executeStrike(s, "opponent", "drive", (nextRand(s) - 0.5) * 1.0, true, 0);
+    if (s.phaseTimer <= 0) executeRacquetStrike(s, "opponent", "drive", (nextRacquetRand(s) - 0.5) * 1.0, true, 0);
     return;
   }
-  if (!canStrike(s, spec, "opponent", false)) return;
+  if (!canRacquetStrike(s, spec, "opponent", false)) return;
   const miss = s.mode === "practice" ? 0 : isPro ? 0.045 : 0.13;
-  if (s.rallyCount > 2 && nextRand(s) < miss) return;
+  if (s.rallyCount > 2 && nextRacquetRand(s) < miss) return;
   let pick: RacquetShotKind = "drive";
-  if (s.mode === "practice") pick = nextRand(s) < 0.28 ? "lob" : "drive";
+  if (s.mode === "practice") pick = nextRacquetRand(s) < 0.28 ? "lob" : "drive";
   else if (s.ballY > 1.55 && (s.sport === "badminton" || Math.abs(s.opponentZ) > spec.kitchenZ)) {
-    pick = isPro && nextRand(s) < 0.56 ? "smash" : "drive";
-  } else if (s.playerZ > spec.halfL * 0.62 && nextRand(s) < 0.44) pick = "drop";
-  else if (s.playerZ < spec.halfL * 0.36 && nextRand(s) < 0.46) pick = "lob";
-  const bias = s.mode === "practice" ? (nextRand(s) - 0.5) * 0.65 : s.playerX > 0 ? -0.82 : 0.82;
-  executeStrike(s, "opponent", pick, bias, false, isPro ? 0.35 : 0);
+    pick = isPro && nextRacquetRand(s) < 0.56 ? "smash" : "drive";
+  } else if (s.playerZ > spec.halfL * 0.62 && nextRacquetRand(s) < 0.44) pick = "drop";
+  else if (s.playerZ < spec.halfL * 0.36 && nextRacquetRand(s) < 0.46) pick = "lob";
+  const bias = s.mode === "practice" ? (nextRacquetRand(s) - 0.5) * 0.65 : s.playerX > 0 ? -0.82 : 0.82;
+  executeRacquetStrike(s, "opponent", pick, bias, false, isPro ? 0.35 : 0);
 }
 
 export function stepRacquetMatch(
@@ -366,7 +289,6 @@ export function stepRacquetMatch(
   if (state.status !== "playing") return state;
   if (input.shot) triggerRacquetShot(state, input.shot, nowMs, "player", input.charge ?? 0);
 
-  // Brief impact hitstop freeze-frame on heavy smashes / perfect hits / wall bounces!
   if (state.hitstopTimer > 0) {
     state.hitstopTimer = Math.max(0, state.hitstopTimer - safeDt);
     return state;
@@ -374,16 +296,20 @@ export function stepRacquetMatch(
 
   state.playerSwing = Math.max(0, state.playerSwing - safeDt * 2.65);
   state.opponentSwing = Math.max(0, state.opponentSwing - safeDt * 2.65);
-  state.playerJumpT = Math.max(0, state.playerJumpT - safeDt * 2.35);
-  state.opponentJumpT = Math.max(0, state.opponentJumpT - safeDt * 2.35);
-  state.playerJumpY = state.playerJumpT > 0 ? Math.sin(state.playerJumpT * Math.PI) * 0.84 : 0;
-  state.opponentJumpY = state.opponentJumpT > 0 ? Math.sin(state.opponentJumpT * Math.PI) * 0.84 : 0;
   state.dashCooldown = Math.max(0, state.dashCooldown - safeDt);
   state.spiritCooldown = Math.max(0, state.spiritCooldown - safeDt);
   state.awakenTimer = Math.max(0, state.awakenTimer - safeDt);
+  state.awakenBurstT = Math.max(0, state.awakenBurstT - safeDt);
+  state.diveSlideT = Math.max(0, state.diveSlideT - safeDt);
   state.opponentSlowTimer = Math.max(0, state.opponentSlowTimer - safeDt);
+  if (state.setWindowTimer > 0) {
+    state.setWindowTimer = Math.max(0, state.setWindowTimer - safeDt);
+    if (state.setWindowTimer <= 0) state.isSelfSet = false;
+  }
+
   const targetCharge = clampVal(input.charging ?? 0, 0, 1);
   state.playerCharge += (targetCharge - state.playerCharge) * Math.min(1, safeDt * 18);
+  stepPlayerJumpAndStamina(state, safeDt, targetCharge > 0.05);
 
   const prevPx = state.playerX, prevPz = state.playerZ;
   const pLen = Math.hypot(input.moveX, input.moveZ);
@@ -396,12 +322,17 @@ export function stepRacquetMatch(
     state.playerDashT = Math.max(0, state.playerDashT - safeDt);
     vxMove = state.playerDashVx;
     vzMove = state.playerDashVz;
+  } else if (state.diveSlideT > 0) {
+    const glide = (state.diveSlideT / 0.32) * 0.45;
+    vxMove = state.playerDashVx * glide;
+    vzMove = state.playerDashVz * glide;
   }
   state.playerX = clampVal(state.playerX + vxMove * safeDt, -spec.halfW - 0.35, spec.halfW + 0.35);
   state.playerZ = clampVal(state.playerZ + vzMove * safeDt, 0.72, spec.halfL + 0.65);
   const velBlend = 1 - Math.exp(-16 * safeDt);
   state.playerVx += ((state.playerX - prevPx) / safeDt - state.playerVx) * velBlend;
   state.playerVz += ((state.playerZ - prevPz) / safeDt - state.playerVz) * velBlend;
+  updatePlayerAimProjection(state, spec, input, safeDt);
 
   if (state.mode === "pvp") {
     const prevOx = state.opponentX, prevOz = state.opponentZ;
@@ -433,13 +364,16 @@ export function stepRacquetMatch(
     return state;
   }
 
-  if (canStrike(state, spec, "player")) {
+  if (canRacquetStrike(state, spec, "player")) {
     const q = state.playerBuffer.consume(nowMs);
-    if (q) executeStrike(state, "player", q.shot, nx, false, q.charge);
+    if (q) {
+      const strikeAim = input.aimX !== undefined ? clampVal(input.aimX, -1, 1) : nx;
+      executeRacquetStrike(state, "player", q.shot, strikeAim, false, q.charge);
+    }
   }
-  if (state.mode === "pvp" && canStrike(state, spec, "opponent")) {
+  if (state.mode === "pvp" && canRacquetStrike(state, spec, "opponent")) {
     const q = state.opponentBuffer.consume(nowMs);
-    if (q) executeStrike(state, "opponent", q.shot, state.oppMoveX, false, q.charge);
+    if (q) executeRacquetStrike(state, "opponent", q.shot, state.oppMoveX, false, q.charge);
   }
 
   const prevZ = state.ballZ;
@@ -457,13 +391,13 @@ export function stepRacquetMatch(
     state.wallBounceSeq += 1;
     state.tension = clampVal(state.tension + 10, 0, 100);
     predictRacquetLanding(state, spec);
-    setCue(state, "wall_bounce", "WALL BOUNCE!");
+    setRacquetCue(state, "wall_bounce", "WALL BOUNCE!");
   }
 
   if (((prevZ > 0 && state.ballZ <= 0) || (prevZ < 0 && state.ballZ >= 0)) && state.ballY < spec.netH - 0.08) {
     state.ballVx *= 0.1; state.ballVz *= -0.15;
-    setCue(state, "net", "Net fault!");
-    awardPoint(state, state.lastHitter === "player" ? "opponent" : "player", "Net fault!");
+    setRacquetCue(state, "net", "Net fault!");
+    awardPoint(state, state.lastHitter === "opponent" ? "player" : "opponent", "Net fault!");
     return state;
   }
 
@@ -472,8 +406,12 @@ export function stepRacquetMatch(
     const inBounds = Math.abs(state.ballX) <= spec.halfW + 0.42 && Math.abs(state.ballZ) <= spec.halfL + 0.18;
     const onPlayerHalf = state.ballZ >= 0;
     if (!spec.allowBounce) {
-      if (!inBounds) awardPoint(state, state.lastHitter === "player" ? "opponent" : "player", "Out!");
-      else awardPoint(state, onPlayerHalf ? "opponent" : "player", onPlayerHalf ? "Opponent point!" : "Nice point!");
+      if (!inBounds) {
+        const faultWinner: RacquetSide = state.lastHitter === "opponent" ? "player" : "opponent";
+        awardPoint(state, faultWinner, "Out!");
+      } else {
+        awardPoint(state, onPlayerHalf ? "opponent" : "player", onPlayerHalf ? "Opponent point!" : "Nice point!");
+      }
       return state;
     }
     state.bouncesOnSide += 1;
@@ -488,7 +426,7 @@ export function stepRacquetMatch(
       state.ballMagnusY = 0;
       state.bounceSeq += 1;
       predictRacquetLanding(state, spec);
-      setCue(state, "bounce", isSlice ? "Dead Kitchen Bounce!" : state.callout);
+      setRacquetCue(state, "bounce", isSlice ? "Dead Kitchen Bounce!" : state.callout);
       return state;
     }
     awardPoint(state, onPlayerHalf ? "opponent" : "player", "Double bounce!");

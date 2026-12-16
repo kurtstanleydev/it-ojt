@@ -65,13 +65,15 @@ export interface KartRaceState {
   isDrifting: boolean; driftDir: -1 | 0 | 1; driftBlend: number; driftCharge: number;
   turboStage: KartTurboStage; boostTimer: number; boostPeakKph: number;
   padCooldown: number; oilCooldown: number; rampCooldown: number;
-  wallHitCooldown: number; bumpCooldown: number; launchGraceTimer: number;
+  wallHitCooldown: number; bumpCooldown: number; launchGraceTimer: number; itemPickupCooldown: number;
   spinOutTimer: number; spinOutDuration: number; spinOutDir: -1 | 1;
   crashSpinTimer: number; crashSpinDuration: number; crashSpinDir: -1 | 1;
   dizzyTimer: number; shieldTimer: number;
   collisionSeq: number; lastCollisionKind: KartCollisionKind | null;
   heldItem: KartItemKind | null; rouletteTimer: number; pendingItem: KartItemKind | null;
   rouletteSeq: number; boxSmashSeq: number; itemLockSeq: number;
+  nextItem: KartItemKind | null; nextRouletteTimer: number; nextPendingItem: KartItemKind | null;
+  nextRouletteSeq: number; nextItemLockSeq: number;
   itemBoxes: KartItemBoxState[]; bananas: KartBananaHazard[]; shells: KartShellProjectile[];
   drafting: boolean; eventBanner: string | null; eventBannerTimer: number;
   prevDriftHeld: boolean; prevUseItem: boolean; arcDist: number; lateral: number;
@@ -136,12 +138,13 @@ export function createKartRaceState(config: KartRaceConfig = {}): KartRaceState 
     hopT: 0, hopY: 0, airY: 0, airVy: 0, bodyRoll: 0, bodyPitch: 0,
     isDrifting: false, driftDir: 0, driftBlend: 0, driftCharge: 0, turboStage: 0,
     boostTimer: 0, boostPeakKph: BASE_MAX_KPH, padCooldown: 0, oilCooldown: 0, rampCooldown: 0,
-    wallHitCooldown: 0, bumpCooldown: 0, launchGraceTimer: 0,
+    wallHitCooldown: 0, bumpCooldown: 0, launchGraceTimer: 0, itemPickupCooldown: 0,
     spinOutTimer: 0, spinOutDuration: 0.8, spinOutDir: 1,
-    crashSpinTimer: 0, crashSpinDuration: 0.75, crashSpinDir: 1,
+    crashSpinTimer: 0, crashSpinDuration: 0.68, crashSpinDir: 1,
     dizzyTimer: 0, shieldTimer: 0,
     collisionSeq: 0, lastCollisionKind: null,
     heldItem: null, rouletteTimer: 0, pendingItem: null, rouletteSeq: 0, boxSmashSeq: 0, itemLockSeq: 0,
+    nextItem: null, nextRouletteTimer: 0, nextPendingItem: null, nextRouletteSeq: 0, nextItemLockSeq: 0,
     itemBoxes: createInitialItemBoxes(track.itemBoxSlots), bananas: createBananaPool(), shells: createShellPool(),
     drafting: false, eventBanner: null, eventBannerTimer: 0,
     prevDriftHeld: false, prevUseItem: false,
@@ -180,6 +183,18 @@ export function activatePlayerKartItem(state: KartRaceState): boolean {
     }
     triggerBanner(state, "STORM ZAP!", 1.25);
   }
+  // Auto-promote Reserve Slot into Primary (ready item locks crisply; live roll transfers smoothly!)
+  if (state.nextItem && state.nextRouletteTimer <= 0) {
+    state.heldItem = state.nextItem;
+    state.nextItem = null;
+    state.itemLockSeq += 1;
+  } else if (state.nextRouletteTimer > 0) {
+    state.rouletteTimer = state.nextRouletteTimer;
+    state.pendingItem = state.nextPendingItem;
+    state.rouletteSeq += 1;
+    state.nextRouletteTimer = 0;
+    state.nextPendingItem = null;
+  }
   return true;
 }
 
@@ -210,13 +225,14 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
     return;
   }
 
+  const isSpinLocked = state.spinOutTimer > 0 || state.crashSpinTimer > 0;
   const throttle = state.status === "finished" ? 0 : Math.max(0, Math.min(1, input.throttle));
   const brake = state.status === "finished" ? 0.65 : Math.max(0, Math.min(1, input.brake));
-  const driftHeld = state.status === "racing" && state.spinOutTimer <= 0 && input.drift > 0.25;
-  const rawSteer = state.status === "finished" || state.spinOutTimer > 0 ? 0 : Math.max(-1, Math.min(1, input.steer));
+  const driftHeld = state.status === "racing" && !isSpinLocked && input.drift > 0.25;
+  const rawSteer = state.status === "finished" || isSpinLocked ? 0 : Math.max(-1, Math.min(1, input.steer));
   if (state.status === "racing") { state.lapSec += dt; state.totalRaceSec += dt; }
 
-  // Tick timers & Item Roulette
+  // Tick timers & Primary/Reserve Item Roulettes
   if (state.boostTimer > 0) state.boostTimer = Math.max(0, state.boostTimer - dt);
   if (state.padCooldown > 0) state.padCooldown = Math.max(0, state.padCooldown - dt);
   if (state.oilCooldown > 0) state.oilCooldown = Math.max(0, state.oilCooldown - dt);
@@ -224,6 +240,7 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
   if (state.wallHitCooldown > 0) state.wallHitCooldown = Math.max(0, state.wallHitCooldown - dt);
   if (state.bumpCooldown > 0) state.bumpCooldown = Math.max(0, state.bumpCooldown - dt);
   if (state.launchGraceTimer > 0) state.launchGraceTimer = Math.max(0, state.launchGraceTimer - dt);
+  if (state.itemPickupCooldown > 0) state.itemPickupCooldown = Math.max(0, state.itemPickupCooldown - dt);
   if (state.shieldTimer > 0) state.shieldTimer = Math.max(0, state.shieldTimer - dt);
   if (state.spinOutTimer > 0) state.spinOutTimer = Math.max(0, state.spinOutTimer - dt);
   if (state.crashSpinTimer > 0) state.crashSpinTimer = Math.max(0, state.crashSpinTimer - dt);
@@ -234,14 +251,24 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
       state.heldItem = state.pendingItem; state.pendingItem = null; state.itemLockSeq += 1;
     }
   }
+  if (state.nextRouletteTimer > 0) {
+    state.nextRouletteTimer = Math.max(0, state.nextRouletteTimer - dt);
+    if (state.nextRouletteTimer <= 0 && state.nextPendingItem) {
+      state.nextItem = state.nextPendingItem; state.nextPendingItem = null; state.nextItemLockSeq += 1;
+    }
+  }
   const useHeld = Boolean(input.useItem);
   if (useHeld && !state.prevUseItem) activatePlayerKartItem(state);
   state.prevUseItem = useHeld;
 
-  // Smooth exponential steering & vertical hop / aerial ramp arc
-  const steerLerp = Math.abs(rawSteer) > Math.abs(state.smoothedSteer) ? 9.5 : 13.5;
-  state.smoothedSteer += (rawSteer - state.smoothedSteer) * Math.min(1, dt * steerLerp);
-  if (Math.abs(state.smoothedSteer) < 0.01 && rawSteer === 0) state.smoothedSteer = 0;
+  // Smooth exponential steering (locked neutral while spinning out) & vertical hop / aerial ramp arc
+  if (isSpinLocked) {
+    state.smoothedSteer = 0;
+  } else {
+    const steerLerp = Math.abs(rawSteer) > Math.abs(state.smoothedSteer) ? 9.5 : 13.5;
+    state.smoothedSteer += (rawSteer - state.smoothedSteer) * Math.min(1, dt * steerLerp);
+    if (Math.abs(state.smoothedSteer) < 0.01 && rawSteer === 0) state.smoothedSteer = 0;
+  }
   if (state.hopT > 0) {
     state.hopT = Math.max(0, state.hopT - dt * 4.8);
     state.hopY = Math.sin(state.hopT * Math.PI) * 0.14;
@@ -271,7 +298,7 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
       state.turboStage = state.driftCharge >= 0.99 ? 3 : state.driftCharge >= 0.75 ? 2 : state.driftCharge >= 0.42 ? 1 : 0;
     }
   } else {
-    if (!driftHeld && state.prevDriftHeld && state.isDrifting && state.turboStage > 0) {
+    if (!driftHeld && !isSpinLocked && state.prevDriftHeld && state.isDrifting && state.turboStage > 0) {
       const stg = state.turboStage;
       state.boostTimer = Math.max(state.boostTimer, stg === 3 ? 2.0 : stg === 2 ? 1.45 : 1.0);
       state.boostPeakKph = Math.max(state.boostPeakKph, stg === 3 ? 134 : stg === 2 ? 120 : 108);
@@ -284,17 +311,31 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
   }
   state.prevDriftHeld = driftHeld;
 
-  // Item Boxes, Boost Pads & Track Obstacles (Jump Ramps, Oil Slicks, Chicane Cones)
+  // Item Boxes (tight 1.45m radius + 0.32s cooldown + 2-slot Primary/Reserve), Boost Pads & Track Obstacles
   for (let i = 0; i < state.itemBoxes.length; i += 1) {
     const box = state.itemBoxes[i]!;
-    if (box.respawnTimer > 0) { box.respawnTimer = Math.max(0, box.respawnTimer - dt); continue; }
-    if (state.status === "racing" && (state.x - box.x) ** 2 + (state.z - box.z) ** 2 <= 2.4 * 2.4) {
-      box.respawnTimer = 5.0;
-      state.boxSmashSeq += 1;
-      if (!state.heldItem && state.rouletteTimer <= 0) {
-        state.rouletteTimer = KART_ROULETTE_DURATION_SEC;
-        state.pendingItem = rollKartItemForPosition(state.position, nowMs * 0.01 + box.id * 17);
-        state.rouletteSeq += 1;
+    if (box.respawnTimer > 0) box.respawnTimer = Math.max(0, box.respawnTimer - dt);
+  }
+  if (state.status === "racing" && state.itemPickupCooldown <= 0) {
+    for (let i = 0; i < state.itemBoxes.length; i += 1) {
+      const box = state.itemBoxes[i]!;
+      if (box.respawnTimer > 0) continue;
+      if ((state.x - box.x) ** 2 + (state.z - box.z) ** 2 <= 1.45 * 1.45) {
+        box.respawnTimer = 5.0;
+        state.boxSmashSeq += 1;
+        state.itemPickupCooldown = 0.32;
+        if (!state.heldItem && state.rouletteTimer <= 0) {
+          state.rouletteTimer = KART_ROULETTE_DURATION_SEC;
+          state.pendingItem = rollKartItemForPosition(state.position, nowMs * 0.01 + box.id * 17);
+          state.rouletteSeq += 1;
+        } else if (!state.nextItem && state.nextRouletteTimer <= 0) {
+          state.nextRouletteTimer = KART_ROULETTE_DURATION_SEC;
+          state.nextPendingItem = rollKartItemForPosition(state.position, nowMs * 0.01 + box.id * 31 + 7);
+          state.nextRouletteSeq += 1;
+        } else if (state.eventBannerTimer <= 0 || state.eventBanner === "ITEMS FULL!") {
+          triggerBanner(state, "ITEMS FULL!", 0.7);
+        }
+        break;
       }
     }
   }
@@ -318,31 +359,31 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
       triggerBanner(state, "BIG AIR!", 0.85);
     }
     if (obs.hitOil && state.oilCooldown <= 0) {
-      state.oilCooldown = 2.0; state.speedKph *= 0.62;
-      triggerPlayerSpinOut(state, 0.72, 1.75, state.smoothedSteer >= 0 ? 1 : -1, "hazard", "OIL SLIP!");
+      state.oilCooldown = 2.4; state.speedKph *= 0.52;
+      triggerPlayerSpinOut(state, 0.78, 1.85, state.smoothedSteer >= 0 ? 1 : -1, "hazard", "OIL SLIP!");
     }
     if (obs.hitCone) { state.x += obs.conePushX; state.z += obs.conePushZ; state.speedKph *= 0.88; }
   }
 
-  // Speed, Gravel & Spin-Out dynamics
+  // Speed, Gravel & Spin-Out Lockout dynamics
   const boostActive = state.boostTimer > 0;
   const draftBonus = state.drafting && !state.offTrack ? 11 : 0;
-  const maxKph = state.spinOutTimer > 0 ? 28
+  const maxKph = isSpinLocked ? 18
     : boostActive ? state.boostPeakKph
       : state.offTrack ? (state.inGravel ? GRAVEL_MAX_KPH : GRASS_MAX_KPH)
         : (state.isDrifting ? BASE_MAX_KPH - 3 : BASE_MAX_KPH) + draftBonus;
 
   const prevSpd = state.speedKph;
-  if (boostActive && state.spinOutTimer <= 0) {
+  if (boostActive && !isSpinLocked) {
     state.speedKph += (state.boostPeakKph - state.speedKph) * Math.min(1, dt * 6.8);
-  } else if (throttle > 0.05 && state.spinOutTimer <= 0) {
+  } else if (throttle > 0.05 && !isSpinLocked) {
     const accel = state.inGravel ? 17 : state.offTrack ? 24 : 48;
     const decelOverCap = state.inGravel ? 58 : 34;
     state.speedKph = state.speedKph < maxKph ? Math.min(maxKph, state.speedKph + accel * throttle * dt) : Math.max(maxKph, state.speedKph - decelOverCap * dt);
-  } else if (brake > 0.05) {
+  } else if (brake > 0.05 && !isSpinLocked) {
     state.speedKph = state.speedKph > 1 ? Math.max(0, state.speedKph - 78 * brake * dt) : Math.max(-24, state.speedKph - 26 * brake * dt);
   } else {
-    const drag = state.spinOutTimer > 0 ? 48 : state.inGravel ? 44 : state.offTrack ? 30 : 16;
+    const drag = isSpinLocked ? 58 : state.inGravel ? 44 : state.offTrack ? 30 : 16;
     if (state.speedKph > 0) state.speedKph = Math.max(0, state.speedKph - drag * dt);
     else if (state.speedKph < 0) state.speedKph = Math.min(0, state.speedKph + drag * dt);
   }

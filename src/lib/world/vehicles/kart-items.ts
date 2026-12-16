@@ -67,6 +67,12 @@ export interface KartDynamicItemsSnapshot {
   rouletteSeq: number;
   boxSmashSeq: number;
   itemLockSeq: number;
+  nextItem: KartItemKind | null;
+  nextRouletteTimer: number;
+  nextRoulettePreview: KartItemKind | null;
+  nextRouletteTarget: KartItemKind | null;
+  nextRouletteSeq: number;
+  nextItemLockSeq: number;
   shieldTimer: number;
   spinOutTimer: number;
   dizzyTimer: number;

@@ -289,7 +289,7 @@ export const GP_CHICANE_CONES: readonly GpConeObstacleSpec[] = ([
 });
 export const GP_ITEM_BOX_SLOTS: readonly GpItemBoxSlot[] = ([14, 58, 102, 146] as const).flatMap(
   (rowIdx, r) =>
-    ([-2.6, 0, 2.6] as const).map((lat, c) => {
+    ([-3.05, 0, 3.05] as const).map((lat, c) => {
       const p = placeSpotOnSpline(GP_SPLINE_POINTS, rowIdx, lat);
       return { id: r * 3 + c, x: p.x, z: p.z, yaw: p.yaw };
     }),
