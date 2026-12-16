@@ -6,7 +6,7 @@ import { MinigameMatchMenu } from "@/components/world/world-minigame-pause";
 import { BrakeRotorIcon, DriftSlideIcon, SteerChevronIcon, ThrottleChevronIcon } from "@/components/world/world-moto-pedal-icons";
 import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
-import { GP_RADAR_VIEWBOX, GP_SPLINE_POINTS, GP_START_FINISH_POS } from "@/lib/world/vehicles/kart-gp-layout";
+import { getKartTrackSpec } from "@/lib/world/vehicles/kart-gp-tracks";
 import { KART_ITEM_LABELS, type KartItemKind } from "@/lib/world/vehicles/kart-items";
 import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
 import { cn } from "@/lib/utils";
@@ -34,11 +34,11 @@ export interface WorldKartHudProps {
 const RIVAL_DOT_COLORS = ["#38BDF8", "#F59E0B", "#10B981"] as const;
 
 const ITEM_ACCENT: Record<KartItemKind, string> = {
-  nitro: "border-orange-400/85 bg-orange-500/22 text-orange-200",
-  banana: "border-yellow-400/85 bg-yellow-500/22 text-yellow-200",
-  shell: "border-rose-400/85 bg-rose-500/22 text-rose-200",
-  shield: "border-sky-400/85 bg-sky-500/22 text-sky-200",
-  zap: "border-purple-400/85 bg-purple-500/22 text-purple-200",
+  nitro: "border-orange-400/90 bg-zinc-950/92 text-orange-200 shadow-[0_0_0_1px_rgba(251,146,60,0.22)]",
+  banana: "border-yellow-400/90 bg-zinc-950/92 text-yellow-200 shadow-[0_0_0_1px_rgba(250,204,21,0.22)]",
+  shell: "border-rose-400/90 bg-zinc-950/92 text-rose-200 shadow-[0_0_0_1px_rgba(251,113,133,0.22)]",
+  shield: "border-sky-400/90 bg-zinc-950/92 text-sky-200 shadow-[0_0_0_1px_rgba(56,189,248,0.22)]",
+  zap: "border-purple-400/90 bg-zinc-950/92 text-purple-200 shadow-[0_0_0_1px_rgba(192,132,252,0.22)]",
 };
 
 function KartItemIcon({ kind, className }: { kind: KartItemKind; className?: string }) {
@@ -66,11 +66,12 @@ export function WorldKartHud({
   const [pressed, setPressed] = useState({ left: false, right: false, brake: false, drift: false, gas: false });
   const pressedRef = useRef({ left: false, right: false, brake: false, drift: false, gas: false });
 
+  const track = getKartTrackSpec(frame.trackId);
   const trackSvgPath = useMemo(() => {
-    const pts = GP_SPLINE_POINTS;
+    const pts = track.splinePoints;
     if (pts.length === 0) return "";
     return `${pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.z.toFixed(1)}`).join(" ")} Z`;
-  }, []);
+  }, [track]);
 
   const emitControls = useCallback(() => {
     const p = pressedRef.current;
@@ -155,7 +156,7 @@ export function WorldKartHud({
 
   const activeItem = frame.items.roulettePreview ?? frame.items.heldItem;
   const itemReady = Boolean(frame.items.heldItem && frame.items.rouletteTimer <= 0);
-  const sf = GP_START_FINISH_POS;
+  const sf = track.startFinishPos;
 
   return (
     <div className="pointer-events-none absolute inset-0 z-30 select-none">
@@ -227,9 +228,9 @@ export function WorldKartHud({
         </div>
       </div>
 
-      {/* Live 1.1km GP Track Radar */}
+      {/* Live Track Radar for Active Circuit */}
       <div className="absolute top-14 right-3 hidden overflow-hidden rounded-xl border border-zinc-700/80 bg-zinc-950/84 p-1.5 shadow-lg sm:block">
-        <svg viewBox={GP_RADAR_VIEWBOX} className="h-[92px] w-[96px]" aria-hidden="true">
+        <svg viewBox={track.radarViewBox} className="h-[92px] w-[96px]" aria-hidden="true">
           <path d={trackSvgPath} fill="none" stroke="rgba(148,163,184,0.45)" strokeWidth="15" strokeLinejoin="round" />
           <path d={trackSvgPath} fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="3" strokeLinejoin="round" />
           <line x1={sf.x - 10} y1={sf.z} x2={sf.x + 10} y2={sf.z} stroke="#F8FAFC" strokeWidth="4.5" />
@@ -311,7 +312,7 @@ export function WorldKartHud({
           <div className="flex items-baseline justify-between font-mono tabular-nums">
             <span className="text-2xl leading-none font-black text-white">{frame.speedKph}</span>
             <span className={cn("text-[9.5px] font-black tracking-widest uppercase", frame.items.shieldTimer > 0 ? "text-sky-300" : frame.inGravel ? "text-amber-400" : frame.turboStage === 3 ? "text-purple-300" : frame.boostActive || frame.turboStage === 2 ? "text-amber-300" : frame.turboStage === 1 || frame.drafting ? "text-sky-300" : "text-zinc-400")}>
-              {frame.items.shieldTimer > 0 ? "SHIELD" : frame.inGravel ? "GRAVEL" : frame.boostActive ? "TURBO" : frame.turboStage === 3 ? "ULTRA" : frame.isDrifting ? "DRIFT" : frame.drafting ? "DRAFT" : "KPH"}
+              {frame.items.shieldTimer > 0 ? "SHIELD" : frame.inGravel ? track.runoffLabel : frame.boostActive ? "TURBO" : frame.turboStage === 3 ? "ULTRA" : frame.isDrifting ? "DRIFT" : frame.drafting ? "DRAFT" : "KPH"}
             </span>
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
@@ -377,7 +378,7 @@ export function WorldKartHud({
 
       {paused ? (
         <MinigameMatchMenu
-          title="Karting Grand Prix"
+          title={track.name}
           theme="karting"
           subtitle={isTimeTrial ? `Lap ${frame.lap}/${frame.totalLaps} · Time Trial` : `Lap ${frame.lap}/${frame.totalLaps} · Pos ${frame.position}/${frame.totalRacers}`}
           uiFx={uiFx}

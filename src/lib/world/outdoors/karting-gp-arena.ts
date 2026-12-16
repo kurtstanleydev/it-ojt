@@ -10,31 +10,30 @@ import {
 } from "@/lib/world/outdoors/karting-models";
 import {
   addGpStaticObstacles,
+  buildBiomePerimeterScenery,
   createGpTrackPropsController,
 } from "@/lib/world/outdoors/karting-gp-props";
 import {
   makeChevronBoardTex,
   makeGpAsphaltTex,
   makeGpCheckeredTex,
-  makeGpGravelTex,
-  makeGpMeadowTex,
+  makeGpGroundTex,
   makeGpPitGraffitiTex,
+  makeGpRunoffTex,
 } from "@/lib/world/outdoors/karting-gp-textures";
 import type { SkyPalette } from "@/lib/world/sky";
 import { createSoftRadialTexture } from "@/lib/world/three-textures";
 import { disposeObject3DTree } from "@/lib/world/three-utils";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 import {
-  GP_BOOST_PADS,
-  GP_CURB_OUTER_M,
-  GP_GRAVEL_TRAPS,
-  GP_SPLINE_POINTS,
-  GP_START_FINISH_POS,
-  GP_TRACK_HALF_WIDTH_M,
-} from "@/lib/world/vehicles/kart-gp-layout";
+  getKartTrackSpec,
+  type KartTrackId,
+  type KartTrackSpec,
+} from "@/lib/world/vehicles/kart-gp-tracks";
 import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
 
 export interface BuiltKartGpArena {
+  readonly trackId: KartTrackId;
   readonly root: THREE.Group;
   readonly syncFrame: (frame: KartRaceLiveFrame | null) => void;
   readonly applySky: (sky: SkyPalette) => void;
@@ -44,11 +43,11 @@ export interface BuiltKartGpArena {
 
 const SPARK_COUNT = 14;
 
-function buildGpRibbonAndCurbs(three: typeof THREE, anisotropy: number) {
-  const ring = GP_SPLINE_POINTS;
+function buildGpRibbonAndCurbs(three: typeof THREE, track: KartTrackSpec, anisotropy: number) {
+  const ring = track.splinePoints;
   const count = ring.length;
-  const halfW = GP_TRACK_HALF_WIDTH_M;
-  const curbOut = GP_CURB_OUTER_M;
+  const halfW = track.trackHalfWidth;
+  const curbOut = track.curbOuter;
   const rxA = new Float32Array(count); const rzA = new Float32Array(count);
   const turnA = new Float32Array(count); const arcA = new Float32Array(count + 1);
   for (let i = 0; i < count; i += 1) {
@@ -74,7 +73,7 @@ function buildGpRibbonAndCurbs(three: typeof THREE, anisotropy: number) {
     const nxt = (i + 1) % count;
     if (Math.max(turnA[i]!, turnA[nxt]!) < 0.024) continue;
     const [p0, p1] = [ring[i]!, ring[nxt]!];
-    const [cr, cg, cb] = i % 2 === 0 ? [0.86, 0.14, 0.14] : [0.97, 0.98, 0.99];
+    const [cr, cg, cb] = i % 2 === 0 ? track.curbColorA : track.curbColorB;
     for (const s of [-1, 1] as const) {
       const a0 = (halfW + 0.02) * s; const b0 = curbOut * s;
       cPos.push(
@@ -93,7 +92,9 @@ function buildGpRibbonAndCurbs(three: typeof THREE, anisotropy: number) {
   trackGeo.setAttribute("uv", new three.Float32BufferAttribute(uvs, 2));
   trackGeo.setIndex(idx);
   const trackMesh = new three.Mesh(trackGeo, new three.MeshStandardMaterial({
-    map: makeGpAsphaltTex(three, anisotropy), roughness: 0.84, metalness: 0.05,
+    map: makeGpAsphaltTex(three, track.biome, anisotropy),
+    roughness: track.biome === "neon" ? 0.42 : 0.84,
+    metalness: track.biome === "neon" ? 0.22 : 0.05,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   }));
   trackMesh.receiveShadow = true;
@@ -115,7 +116,7 @@ function buildGpRibbonAndCurbs(three: typeof THREE, anisotropy: number) {
     const prev = ring[(i - 1 + count) % count]!; const cur = ring[i]!; const nxt = ring[(i + 1) % count]!;
     const cross = (cur.x - prev.x) * (nxt.z - cur.z) - (cur.z - prev.z) * (nxt.x - cur.x);
     const side = cross >= 0 ? -1 : 1;
-    const off = GP_CURB_OUTER_M + 1.85;
+    const off = curbOut + 1.85;
     tirePts.push({ x: cur.x + rxA[i]! * off * side, z: cur.z + rzA[i]! * off * side, isRed: tirePts.length % 2 === 0 });
     lastT = i;
   }
@@ -123,13 +124,17 @@ function buildGpRibbonAndCurbs(three: typeof THREE, anisotropy: number) {
 }
 
 function addGpPitComplexAndLandmarks(
-  three: typeof THREE, staticGroup: THREE.Group, floodLensMat: THREE.MeshStandardMaterial, anisotropy: number,
+  three: typeof THREE,
+  staticGroup: THREE.Group,
+  track: KartTrackSpec,
+  floodLensMat: THREE.MeshStandardMaterial,
+  anisotropy: number,
 ) {
   const ironMat = new three.MeshLambertMaterial({ color: "#1E293B" });
-  const redMat = new three.MeshLambertMaterial({ color: "#DC2626" });
+  const accentMat = new three.MeshLambertMaterial({ color: track.accentHex });
   const whiteMat = new three.MeshLambertMaterial({ color: "#F8FAFC" });
   const concreteMat = new three.MeshLambertMaterial({ color: "#64748B" });
-  const slateMat = new three.MeshLambertMaterial({ color: "#334155" });
+  const slateMat = new three.MeshLambertMaterial({ color: track.biome === "heritage" ? "#A8825E" : "#334155" });
   const goldMat = new three.MeshLambertMaterial({ color: "#F59E0B" });
 
   // East Pit Lane Apron + Pit Wall w/ Pinoy Graffiti + 4 Pit Garages flanking x = 104
@@ -137,17 +142,13 @@ function addGpPitComplexAndLandmarks(
   apron.rotation.x = -Math.PI / 2; apron.position.set(116.8, 0.02, 16); apron.receiveShadow = true;
   const pitWall = new three.Mesh(softBox(three, 0.58, 1.32, 48, 0.05), whiteMat);
   pitWall.position.set(110.6, 0.66, 16); pitWall.castShadow = true;
-  const wallStripe = new three.Mesh(new three.BoxGeometry(0.62, 0.18, 48), redMat);
+  const wallStripe = new three.Mesh(new three.BoxGeometry(0.62, 0.18, 48), accentMat);
   wallStripe.position.set(110.6, 1.18, 16);
-  // Pinoy street graffiti decal painted on track-facing West face (-X) of the Pit Wall!
   const pitGraf = new three.Mesh(
     new three.PlaneGeometry(24, 1.12),
     new three.MeshLambertMaterial({
-      map: makeGpPitGraffitiTex(three, anisotropy),
-      transparent: true,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -3,
+      map: makeGpPitGraffitiTex(three, track.pitGraffiti, anisotropy),
+      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3,
     }),
   );
   pitGraf.rotation.y = -Math.PI / 2;
@@ -160,14 +161,14 @@ function addGpPitComplexAndLandmarks(
     bay.position.set(121.2, 2.2, gz); bay.castShadow = true;
     const roof = new three.Mesh(softBox(three, 8.2, 0.28, 10.0, 0.04), whiteMat);
     roof.position.set(120.5, 4.5, gz);
-    const fascia = new three.Mesh(new three.BoxGeometry(0.18, 0.54, 10.0), redMat);
+    const fascia = new three.Mesh(new three.BoxGeometry(0.18, 0.54, 10.0), accentMat);
     fascia.position.set(116.4, 4.4, gz);
     staticGroup.add(bay, roof, fascia);
   }
 
-  // Main Infield Grandstand + Winner's Podium facing East Pit Straight (x = 91.5, z = 14)
+  // Main Infield Grandstand + Winner's Podium facing East Pit Straight
   for (let t = 0; t < 4; t += 1) {
-    const bench = new three.Mesh(softBox(three, 0.95, 0.48, 28, 0.04), t % 2 === 0 ? ironMat : redMat);
+    const bench = new three.Mesh(softBox(three, 0.95, 0.48, 28, 0.04), t % 2 === 0 ? ironMat : accentMat);
     bench.position.set(91.4 - t * 0.98, 0.26 + t * 0.5, 14); bench.castShadow = true;
     staticGroup.add(bench);
   }
@@ -183,111 +184,91 @@ function addGpPitComplexAndLandmarks(
   const p3 = new three.Mesh(softBox(three, 1.35, 0.5, 1.4, 0.04), concreteMat); p3.position.set(93.8, 0.25, -1.9);
   staticGroup.add(p1, p2, p3);
 
-  // Overhead Pedestrian Skybridge spanning the 165m South Turbo Chute (x = -4, z = 114)
-  for (const bz of [105.5, 122.5]) {
+  // Oriented Pedestrian Skybridge spanning `track.skybridgeSpot` cleanly on ALL 6 circuits!
+  const sbGroup = new three.Group();
+  sbGroup.position.set(track.skybridgeSpot.x, 0, track.skybridgeSpot.z);
+  sbGroup.rotation.y = track.skybridgeSpot.yaw;
+  for (const sx of [-8.4, 8.4] as const) {
     const tower = new three.Mesh(softBox(three, 1.5, 5.8, 1.5, 0.06), ironMat);
-    tower.position.set(-4, 2.9, bz); tower.castShadow = true; staticGroup.add(tower);
+    tower.position.set(sx, 2.9, 0); tower.castShadow = true; sbGroup.add(tower);
   }
-  const span = new three.Mesh(softBox(three, 1.9, 1.4, 18.2, 0.06), whiteMat);
-  span.position.set(-4, 5.5, 114); span.castShadow = true;
-  const brTex = createMiniSignTexture(three, "OJT GRAND PRIX · 1.1KM", "SECTOR 2 · TURBO CHUTE", "#0F172A", "#38BDF8", anisotropy);
-  const brMat = new three.MeshStandardMaterial({ map: brTex, emissive: "#FFFFFF", emissiveMap: brTex, emissiveIntensity: 0.28, roughness: 0.35 });
-  const brWest = new three.Mesh(new three.PlaneGeometry(14.8, 1.12), brMat);
-  brWest.position.set(-4.97, 5.5, 114); brWest.rotation.y = -Math.PI / 2;
-  const brEast = new three.Mesh(new three.PlaneGeometry(14.8, 1.12), brMat);
-  brEast.position.set(-3.03, 5.5, 114); brEast.rotation.y = Math.PI / 2;
-  staticGroup.add(span, brWest, brEast);
+  const span = new three.Mesh(softBox(three, 18.2, 1.4, 1.9, 0.06), whiteMat);
+  span.position.set(0, 5.5, 0); span.castShadow = true;
+  const brTex = createMiniSignTexture(three, track.skybridgeTitle, track.skybridgeSub, "#0F172A", track.accentHex, anisotropy);
+  const brMat = new three.MeshStandardMaterial({ map: brTex, emissive: "#FFFFFF", emissiveMap: brTex, emissiveIntensity: 0.34, roughness: 0.35 });
+  const brFront = new three.Mesh(new three.PlaneGeometry(14.8, 1.12), brMat);
+  brFront.position.set(0, 5.5, 0.97);
+  const brBack = new three.Mesh(new three.PlaneGeometry(14.8, 1.12), brMat);
+  brBack.position.set(0, 5.5, -0.97); brBack.rotation.y = Math.PI;
+  sbGroup.add(span, brFront, brBack);
+  staticGroup.add(sbGroup);
 
-  // Corner Warning Chevron Boards at Turn 1, NW Hairpin, South Sweeper & Parabolica
+  // Corner Warning Chevron Boards auto-placed outside the 4 sharpest turns
   const chevTex = makeChevronBoardTex(three, anisotropy);
   const chevMat = new three.MeshLambertMaterial({ map: chevTex });
-  for (const [cx, cz, ry] of [
-    [101, -114, -0.58], [-173, -58, 1.55], [-157, 92, 1.12], [122, 82, -2.35],
-  ] as const) {
+  for (const c of track.chevronSpots) {
     const board = new three.Mesh(new three.BoxGeometry(6.2, 1.35, 0.16), ironMat);
-    board.position.set(cx, 1.45, cz); board.rotation.y = ry;
+    board.position.set(c.x, 1.45, c.z); board.rotation.y = c.yaw;
     const face = new three.Mesh(new three.PlaneGeometry(5.9, 1.16), chevMat);
-    face.position.set(cx + Math.sin(ry) * 0.09, 1.45, cz + Math.cos(ry) * 0.09); face.rotation.y = ry;
+    face.position.set(c.x + Math.sin(c.yaw) * 0.09, 1.45, c.z + Math.cos(c.yaw) * 0.09); face.rotation.y = c.yaw;
     staticGroup.add(board, face);
   }
 
-  // 10 Stadium Floodlights around the 1.1km perimeter
-  for (const [fx, fz] of [
-    [114, -50], [114, 52], [44, -142], [-46, -138], [-154, -118],
-    [-174, -36], [-156, 94], [-60, 134], [48, 132], [114, 108],
-  ] as const) {
+  // Stadium Floodlights cleanly outside the perimeter
+  for (const fl of track.floodlightSpots) {
     const pole = new three.Mesh(new three.CylinderGeometry(0.15, 0.22, 10.2, 7), ironMat);
-    pole.position.set(fx, 5.1, fz);
+    pole.position.set(fl.x, 5.1, fl.z);
     const head = new three.Mesh(softBox(three, 1.55, 0.28, 0.6, 0.04), ironMat);
-    head.position.set(fx, 10.25, fz);
+    head.position.set(fl.x, 10.25, fl.z);
     const lens = new three.Mesh(new three.PlaneGeometry(1.32, 0.45), floodLensMat);
-    lens.position.set(fx, 10.1, fz); lens.rotation.x = Math.PI / 2;
+    lens.position.set(fl.x, 10.1, fl.z); lens.rotation.x = Math.PI / 2;
     staticGroup.add(pole, head, lens);
   }
 }
 
-function buildPerimeterTrees(three: typeof THREE, parent: THREE.Group, dummy: THREE.Object3D): THREE.Group {
-  const treeGroup = new three.Group();
-  const coords: Array<readonly [number, number, number]> = [];
-  for (let i = 0; i < 64; i += 1) {
-    const a = (i / 64) * Math.PI * 2;
-    const r = i % 2 === 0 ? 1.04 : 1.18;
-    const x = -22 + Math.cos(a) * 184 * r;
-    const z = 4 + Math.sin(a) * 162 * r;
-    const nearGravel = GP_GRAVEL_TRAPS.some((g) => Math.hypot(x - g.x, z - g.z) < Math.max(g.w, g.d) * 0.65 + 5);
-    const nearTrack = GP_SPLINE_POINTS.some((p) => Math.hypot(x - p.x, z - p.z) < 16);
-    if (nearGravel || nearTrack) continue;
-    coords.push([x, z, 0.95 + (i % 4) * 0.18]);
-  }
-  const trunks = new three.InstancedMesh(new three.CylinderGeometry(0.26, 0.38, 3.6, 7), new three.MeshLambertMaterial({ color: "#7C4A2D" }), coords.length);
-  const crowns = new three.InstancedMesh(new three.ConeGeometry(2.6, 5.4, 7), new three.MeshLambertMaterial({ color: "#2D7A3E" }), coords.length);
-  trunks.frustumCulled = false; crowns.frustumCulled = false;
-  coords.forEach(([x, z, sc], i) => {
-    dummy.position.set(x, 1.8 * sc, z); dummy.rotation.set(0, i * 0.7, 0); dummy.scale.setScalar(sc); dummy.updateMatrix();
-    trunks.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(x, 4.9 * sc, z); dummy.updateMatrix();
-    crowns.setMatrixAt(i, dummy.matrix);
-  });
-  trunks.instanceMatrix.needsUpdate = true; crowns.instanceMatrix.needsUpdate = true;
-  treeGroup.add(trunks, crowns);
-  parent.add(treeGroup);
-  return treeGroup;
-}
-
-/** Dedicated full-scale (~1.1km, 9.4m wide) OJT Grand Prix Arena mounted lazily when racing (0 idle overworld draws). */
+/** Builds a dedicated full-scale 1.0–1.15 km OJT Grand Prix Arena for any of the 6 circuits (0 idle overworld draws). */
 export function buildFullScaleKartGpArena(
-  three: typeof THREE, initialQuality: WorldGraphicsQuality, anisotropy: number,
+  three: typeof THREE,
+  initialQuality: WorldGraphicsQuality,
+  anisotropy: number,
+  trackId: KartTrackId = "ojt-international",
 ): BuiltKartGpArena {
+  const track = getKartTrackSpec(trackId);
   const root = new three.Group();
   const staticGroup = new three.Group();
   root.add(staticGroup);
   const dummy = new three.Object3D();
 
   const ground = new three.Mesh(
-    new three.PlaneGeometry(720, 680),
-    new three.MeshLambertMaterial({ map: makeGpMeadowTex(three, anisotropy) }),
+    new three.PlaneGeometry(760, 720),
+    new three.MeshLambertMaterial({ map: makeGpGroundTex(three, track.biome, anisotropy) }),
   );
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
   staticGroup.add(ground);
 
-  const { trackMesh, curbMesh, tirePts } = buildGpRibbonAndCurbs(three, anisotropy);
+  const { trackMesh, curbMesh, tirePts } = buildGpRibbonAndCurbs(three, track, anisotropy);
   staticGroup.add(trackMesh, curbMesh);
 
-  const gravelMat = new three.MeshLambertMaterial({
-    map: makeGpGravelTex(three, anisotropy), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
-  });
-  for (const g of GP_GRAVEL_TRAPS) {
-    const trap = new three.Mesh(new three.PlaneGeometry(g.w, g.d), gravelMat);
+  const runoffTex = makeGpRunoffTex(three, track.biome, anisotropy);
+  const runoffMat = track.biome === "volcano"
+    ? new three.MeshStandardMaterial({
+        map: runoffTex, emissive: "#EA580C", emissiveMap: runoffTex, emissiveIntensity: 0.72, roughness: 0.45,
+        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+      })
+    : new three.MeshLambertMaterial({
+        map: runoffTex, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+      });
+  for (const g of track.gravelTraps) {
+    const trap = new three.Mesh(new three.PlaneGeometry(g.w, g.d), runoffMat);
     trap.rotation.order = "YXZ"; trap.rotation.y = g.rotY; trap.rotation.x = -Math.PI / 2;
     trap.position.set(g.x, 0.016, g.z); trap.receiveShadow = true;
     staticGroup.add(trap);
   }
 
-  // Start/Finish Checkered Line, 4 F1 Staggered Grid Boxes & 5-Light Overhead Gantry at (104, 24)
-  const sfX = GP_START_FINISH_POS.x;
-  const sfZ = GP_START_FINISH_POS.z;
+  const sfX = track.startFinishPos.x;
+  const sfZ = track.startFinishPos.z;
   const sfPlane = new three.Mesh(
-    new three.PlaneGeometry(GP_TRACK_HALF_WIDTH_M * 2, 1.45),
+    new three.PlaneGeometry(track.trackHalfWidth * 2, 1.45),
     new three.MeshLambertMaterial({ map: makeGpCheckeredTex(three, anisotropy), polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
   );
   sfPlane.rotation.x = -Math.PI / 2; sfPlane.position.set(sfX, 0.045, sfZ);
@@ -300,37 +281,35 @@ export function buildFullScaleKartGpArena(
     staticGroup.add(bar);
   }
 
-  // 6 Forward-Facing Glowing Turbo Boost Pads
   const padTex = makeBoostPadTexture(three, anisotropy);
   const boostPadMat = new three.MeshStandardMaterial({
     map: padTex, emissive: "#38BDF8", emissiveMap: padTex, emissiveIntensity: 0.72, roughness: 0.35,
     polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
   });
-  for (const pad of GP_BOOST_PADS) {
+  for (const pad of track.boostPads) {
     const padMesh = new three.Mesh(new three.PlaneGeometry(2.9, 5.2), boostPadMat);
     padMesh.rotation.order = "YXZ"; padMesh.rotation.y = pad.yaw + Math.PI; padMesh.rotation.x = -Math.PI / 2;
     padMesh.position.set(pad.x, 0.046, pad.z);
     staticGroup.add(padMesh);
   }
 
-  // 2 Jump Ramps & 5 Oil Slicks batched cleanly into staticGroup
-  addGpStaticObstacles(three, staticGroup, anisotropy);
+  addGpStaticObstacles(three, staticGroup, track, anisotropy);
 
   const startLightMats = [0, 1, 2, 3, 4].map(
     () => new three.MeshStandardMaterial({ color: "#EF4444", emissive: "#EF4444", emissiveIntensity: 0.3, roughness: 0.25 }),
   );
   const gantryIron = new three.MeshLambertMaterial({ color: "#1E293B" });
-  const gantryRed = new three.MeshLambertMaterial({ color: "#DC2626" });
+  const gantryAccent = new three.MeshLambertMaterial({ color: track.accentHex });
   for (const lx of [sfX - 5.5, sfX + 5.5]) {
     const leg = new three.Mesh(new three.CylinderGeometry(0.17, 0.2, 4.8, 8), gantryIron);
     leg.position.set(lx, 2.4, sfZ); leg.castShadow = true; staticGroup.add(leg);
   }
-  const beam = new three.Mesh(new three.BoxGeometry(11.6, 0.32, 0.36), gantryRed);
+  const beam = new three.Mesh(new three.BoxGeometry(11.6, 0.32, 0.36), gantryAccent);
   beam.position.set(sfX, 4.7, sfZ);
   const board = new three.Mesh(new three.BoxGeometry(7.8, 1.2, 0.24), gantryIron);
   board.position.set(sfX, 5.45, sfZ);
-  const gTex = createMiniSignTexture(three, "OJT GRAND PRIX CIRCUIT", "1.1KM CHAMPIONSHIP · 3 LAPS", "#0F172A", "#EF4444", anisotropy);
-  const gFace = new three.MeshStandardMaterial({ map: gTex, emissive: "#FFFFFF", emissiveMap: gTex, emissiveIntensity: 0.34, roughness: 0.35 });
+  const gTex = createMiniSignTexture(three, track.gantryTitle, track.gantrySubtitle, "#0F172A", track.accentHex, anisotropy);
+  const gFace = new three.MeshStandardMaterial({ map: gTex, emissive: "#FFFFFF", emissiveMap: gTex, emissiveIntensity: 0.38, roughness: 0.35 });
   const gFront = new three.Mesh(new three.PlaneGeometry(7.6, 1.04), gFace); gFront.position.set(sfX, 5.45, sfZ + 0.13);
   const gBack = new three.Mesh(new three.PlaneGeometry(7.6, 1.04), gFace); gBack.position.set(sfX, 5.45, sfZ - 0.13); gBack.rotation.y = Math.PI;
   staticGroup.add(beam, board, gFront, gBack);
@@ -340,32 +319,34 @@ export function buildFullScaleKartGpArena(
   });
 
   const floodLensMat = new three.MeshStandardMaterial({ color: "#FFFDF5", emissive: "#FEF3C7", emissiveIntensity: 0.4, roughness: 0.2 });
-  addGpPitComplexAndLandmarks(three, staticGroup, floodLensMat, anisotropy);
+  addGpPitComplexAndLandmarks(three, staticGroup, track, floodLensMat, anisotropy);
 
   optimizeStaticSubtree(three, staticGroup, {
     liveMaterials: new Set<THREE.Material>([floodLensMat, boostPadMat, ...startLightMats]),
     mergeVertexColors: true, keepRootDynamic: true, disposeReplaced: true,
   });
 
-  // Instanced Red/White Tire Walls, Perimeter Trees & Dynamic Track Props (Cones, `?` Boxes, Bananas, Shells, Shields)
-  const tireInst = new three.InstancedMesh(new three.CylinderGeometry(0.42, 0.44, 0.36, 10), new three.MeshLambertMaterial({ color: "#FFFFFF" }), tirePts.length * 2);
+  // Instanced Tire Walls matching biome curb palette + Biome Perimeter Scenery + Dynamic Track Props
+  const tireInst = new three.InstancedMesh(new three.CylinderGeometry(0.42, 0.44, 0.36, 10), new three.MeshLambertMaterial({ color: "#FFFFFF" }), Math.max(2, tirePts.length * 2));
   tireInst.frustumCulled = false; tireInst.receiveShadow = true;
-  const redCol = new three.Color("#DC2626"); const whiteCol = new three.Color("#F8FAFC");
+  const colA = new three.Color().setRGB(track.curbColorA[0], track.curbColorA[1], track.curbColorA[2]);
+  const colB = new three.Color().setRGB(track.curbColorB[0], track.curbColorB[1], track.curbColorB[2]);
   let ti = 0;
   for (const tp of tirePts) {
     for (let layer = 0; layer < 2; layer += 1) {
       dummy.position.set(tp.x, 0.18 + layer * 0.35, tp.z);
       dummy.rotation.set(0, layer * 0.6, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
       tireInst.setMatrixAt(ti, dummy.matrix);
-      tireInst.setColorAt(ti, (layer === 0 ? tp.isRed : !tp.isRed) ? redCol : whiteCol);
+      tireInst.setColorAt(ti, (layer === 0 ? tp.isRed : !tp.isRed) ? colA : colB);
       ti += 1;
     }
   }
   tireInst.instanceMatrix.needsUpdate = true;
   if (tireInst.instanceColor) tireInst.instanceColor.needsUpdate = true;
   root.add(tireInst);
-  const treeGroup = buildPerimeterTrees(three, root, dummy);
-  const trackProps = createGpTrackPropsController(three, root, anisotropy);
+
+  const sceneryGroup = buildBiomePerimeterScenery(three, root, track, dummy);
+  const trackProps = createGpTrackPropsController(three, root, track, anisotropy);
 
   const sharedShadow = createSoftRadialTexture(three, "rgba(10,14,22,0.58)", "rgba(10,14,22,0)");
   const playerRig = buildSculptedGoKartMesh(three, "#EF4444", "#FFFFFF", "01", true, anisotropy, sharedShadow);
@@ -380,7 +361,7 @@ export function buildFullScaleKartGpArena(
   root.add(playerRig.group, rivalRigs[0]!.group, rivalRigs[1]!.group, rivalRigs[2]!.group, sparkInst);
 
   let quality = initialQuality;
-  treeGroup.visible = !isPotatoQuality(quality);
+  sceneryGroup.visible = !isPotatoQuality(quality);
 
   const poseRig = (
     rig: BuiltGoKartRig, x: number, y: number, z: number, yaw: number, steer: number,
@@ -401,14 +382,16 @@ export function buildFullScaleKartGpArena(
   };
 
   return {
+    trackId: track.id,
     root,
     applySky(sky) {
-      floodLensMat.emissiveIntensity = sky.isNight ? 2.8 : sky.phase === "uwian" ? 1.5 : 0.35;
-      boostPadMat.emissiveIntensity = sky.isNight ? 1.45 : 0.72;
+      const neonNight = track.biome === "neon" || sky.isNight;
+      floodLensMat.emissiveIntensity = neonNight ? 2.8 : sky.phase === "uwian" ? 1.5 : 0.35;
+      boostPadMat.emissiveIntensity = neonNight ? 1.45 : 0.72;
     },
     setQuality(nextQuality) {
       quality = nextQuality;
-      treeGroup.visible = !isPotatoQuality(quality);
+      sceneryGroup.visible = !isPotatoQuality(quality);
       if (isPotatoQuality(quality)) sparkInst.visible = false;
     },
     syncFrame(frame) {

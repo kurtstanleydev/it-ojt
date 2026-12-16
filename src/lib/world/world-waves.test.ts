@@ -87,17 +87,15 @@ import {
 import { buildShowcaseProp } from "@/lib/world/three-showcase-props";
 import { createHitProxyKit } from "@/lib/world/three-utils";
 import {
-  GP_CURB_OUTER_M,
   GP_GRAVEL_TRAPS,
   GP_ITEM_BOX_SLOTS,
   GP_JUMP_RAMPS,
   GP_OIL_SLICKS,
   GP_PRECOMPUTED_LOOP,
-  GP_SPLINE_POINTS,
   GP_START_FINISH_POS,
-  GP_WALL_HALF_WIDTH_M,
   isInsideGpGravelTrap,
 } from "@/lib/world/vehicles/kart-gp-layout";
+import { KART_TRACK_CATALOG, KART_TRACK_IDS } from "@/lib/world/vehicles/kart-gp-tracks";
 import {
   activatePlayerKartItem,
   createKartRaceState,
@@ -707,16 +705,19 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
     expect(sports.interactables.length).toBeGreaterThanOrEqual(2);
     expect(karting.interactables.length).toBeGreaterThanOrEqual(1);
 
-    // Full-scale 1.1km dedicated Karting GP arena (with ramps, oil, cones, 12 ? boxes & pit graffiti) batches cleanly
-    const gpArena = buildFullScaleKartGpArena(three, "high", 4);
-    gpArena.syncFrame(snapshotKartRaceFrame(createKartRaceState({ mode: "gp", difficulty: "apex" })));
-    let gpHighDraws = 0;
-    gpArena.root.traverse((o) => { if (o.visible && (o as three.Mesh).isMesh) gpHighDraws += 1; });
-    expect(gpHighDraws).toBeLessThanOrEqual(92);
-    gpArena.setQuality("potato");
-    gpArena.syncFrame(snapshotKartRaceFrame(createKartRaceState({ mode: "time-trial" })));
-    gpArena.applySky(getSkyPalette("night"));
-    gpArena.dispose();
+    // All 6 full-scale 1.0–1.15km GP biome arenas build cleanly within draw-call budget & dispose cleanly
+    expect(KART_TRACK_IDS.length).toBe(6);
+    for (const trackId of KART_TRACK_IDS) {
+      const gpArena = buildFullScaleKartGpArena(three, "high", 4, trackId);
+      gpArena.syncFrame(snapshotKartRaceFrame(createKartRaceState({ mode: "gp", difficulty: "apex", trackId })));
+      let gpHighDraws = 0;
+      gpArena.root.traverse((o) => { if (o.visible && (o as three.Mesh).isMesh) gpHighDraws += 1; });
+      expect(gpHighDraws).toBeLessThanOrEqual(96);
+      gpArena.setQuality("potato");
+      gpArena.syncFrame(snapshotKartRaceFrame(createKartRaceState({ mode: "time-trial", trackId })));
+      gpArena.applySky(getSkyPalette("night"));
+      gpArena.dispose();
+    }
 
     // Matcha Damo meme cup, Ilocos Empanada, and Malunggay Pandesal props build cleanly
     const matcha = buildShowcaseProp(three, "matcha-frappe");
@@ -790,28 +791,34 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
       }
     }
 
-    // 1b. Strict geometric non-self-intersection check across ALL 176 full-scale 1.1km GP spline segments (curbs + walls)
-    const gpCount = GP_SPLINE_POINTS.length;
-    expect(gpCount).toBe(176);
-    const gRx: number[] = [];
-    const gRz: number[] = [];
-    for (let i = 0; i < gpCount; i += 1) {
-      const [prev, nxt] = [GP_SPLINE_POINTS[(i - 1 + gpCount) % gpCount]!, GP_SPLINE_POINTS[(i + 1) % gpCount]!];
-      const dx = nxt.x - prev.x;
-      const dz = nxt.z - prev.z;
-      const len = Math.hypot(dx, dz) || 1;
-      gRx.push(-dz / len);
-      gRz.push(dx / len);
-    }
-    for (let i = 0; i < gpCount; i += 1) {
-      const nxt = (i + 1) % gpCount;
-      const cdx = GP_SPLINE_POINTS[nxt]!.x - GP_SPLINE_POINTS[i]!.x;
-      const cdz = GP_SPLINE_POINTS[nxt]!.z - GP_SPLINE_POINTS[i]!.z;
-      for (const off of [GP_CURB_OUTER_M, GP_WALL_HALF_WIDTH_M] as const) {
-        for (const s of [-1, 1] as const) {
-          const edx = (GP_SPLINE_POINTS[nxt]!.x + gRx[nxt]! * off * s) - (GP_SPLINE_POINTS[i]!.x + gRx[i]! * off * s);
-          const edz = (GP_SPLINE_POINTS[nxt]!.z + gRz[nxt]! * off * s) - (GP_SPLINE_POINTS[i]!.z + gRz[i]! * off * s);
-          expect(edx * cdx + edz * cdz).toBeGreaterThan(0);
+    // 1b. Strict geometric non-self-intersection & >1km length check across ALL 6 GP tracks (1,056 segments!)
+    expect(KART_TRACK_IDS.length).toBe(6);
+    for (const trackId of KART_TRACK_IDS) {
+      const tr = KART_TRACK_CATALOG[trackId];
+      expect(tr.loop.totalLength).toBeGreaterThan(1000);
+      const pts = tr.splinePoints;
+      const gpCount = pts.length;
+      expect(gpCount).toBe(176);
+      const gRx: number[] = [];
+      const gRz: number[] = [];
+      for (let i = 0; i < gpCount; i += 1) {
+        const [prev, nxt] = [pts[(i - 1 + gpCount) % gpCount]!, pts[(i + 1) % gpCount]!];
+        const dx = nxt.x - prev.x;
+        const dz = nxt.z - prev.z;
+        const len = Math.hypot(dx, dz) || 1;
+        gRx.push(-dz / len);
+        gRz.push(dx / len);
+      }
+      for (let i = 0; i < gpCount; i += 1) {
+        const nxt = (i + 1) % gpCount;
+        const cdx = pts[nxt]!.x - pts[i]!.x;
+        const cdz = pts[nxt]!.z - pts[i]!.z;
+        for (const off of [tr.curbOuter, tr.wallHalfWidth] as const) {
+          for (const s of [-1, 1] as const) {
+            const edx = (pts[nxt]!.x + gRx[nxt]! * off * s) - (pts[i]!.x + gRx[i]! * off * s);
+            const edz = (pts[nxt]!.z + gRz[nxt]! * off * s) - (pts[i]!.z + gRz[i]! * off * s);
+            expect(edx * cdx + edz * cdz).toBeGreaterThan(0);
+          }
         }
       }
     }

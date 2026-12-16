@@ -426,6 +426,13 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
         return;
       }
     }
+    if (ctx.activeKartRace) {
+      if (key === "e" || key === "f" || key === "enter") {
+        e.preventDefault();
+        ctx.keys.add(key);
+        return;
+      }
+    }
     if (key === "e" && ctx.currentNearby) {
       e.preventDefault();
       triggerNearbyInteract(ctx);

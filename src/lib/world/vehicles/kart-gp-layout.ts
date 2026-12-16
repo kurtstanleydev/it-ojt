@@ -1,8 +1,6 @@
 /**
- * Pure 3D-meter layout data for the dedicated full-scale OJT Grand Prix Karting Circuit
- * (~1,080m+ per lap, 9.4m wide asphalt ribbon, jump ramps, oil slicks, chicane cones,
- * rotating ? Item Boxes, 6 turbo boost pads & 6 gravel runoff traps).
- * Zero Three.js runtime imports so physics, 3D arena builder, HUD radar SVG & Vitest share 1:1 truth.
+ * Pure 3D-meter spline, projection, and runoff math shared 1:1 by all 6 Grand Prix Karting
+ * circuits (`kart-gp-tracks.ts`), physics, 3D GP arenas, HUD radar SVG, and Vitest.
  */
 
 export interface GpPoint2D {
@@ -35,49 +33,56 @@ export interface GpItemBoxSlot {
   readonly yaw: number;
 }
 
+export interface GpRunoffTrapSpec {
+  readonly x: number;
+  readonly z: number;
+  readonly w: number;
+  readonly d: number;
+  readonly rotY: number;
+}
+
+export interface PrecomputedGpLoop {
+  readonly pointsX: Float32Array;
+  readonly pointsZ: Float32Array;
+  readonly cumLen: Float32Array;
+  readonly segLen: Float32Array;
+  readonly segYaw: Float32Array;
+  readonly segTurnRate: Float32Array;
+  readonly totalLength: number;
+}
+
+export interface GpLoopSample {
+  x: number;
+  z: number;
+  yaw: number;
+  turnRate: number;
+  segmentIndex: number;
+}
+
+export interface GpProjectionOut {
+  dist: number;
+  lateral: number;
+  segYaw: number;
+  cx: number;
+  cz: number;
+}
+
 export const GP_TRACK_HALF_WIDTH_M = 4.7;
 export const GP_CURB_OUTER_M = 5.22;
 export const GP_WALL_HALF_WIDTH_M = 8.4;
 export const GP_START_FINISH_POS: GpPoint2D = { x: 104, z: 24 };
 
-/**
- * 22-waypoint CCW full-scale Grand Prix Championship circuit (~260m x 240m footprint, ~1,100m lap):
- * - W0..W2: 120m East Pit Straight (dead-straight North -Z along x = 104)
- * - W3..W7: Fast Turn 1 Sweeper & High-Speed North Esses
- * - W8..W10: Wide NW Hairpin ("La Horquilla") w/ deep gravel trap
- * - W11..W14: West Infield Stadium Curve & Mabini Technical S-Chicane
- * - W15..W18: 165m Flat-Out South Turbo Chute w/ Jump Ramps & Skybridge
- * - W19..W21: Double-Apex Manila Parabolica -> Pit Straight Sprint
- */
-export const GP_CONTROL_WAYPOINTS: readonly GpPoint2D[] = [
-  { x: 104, z: 24 },   // W0: Start/Finish Line (Pit Straight heading straight North -Z)
-  { x: 104, z: -26 },  // W1: Mid Pit Straight
-  { x: 104, z: -72 },  // W2: Turn 1 Heavy Braking Zone
-  { x: 84, z: -116 },  // W3: Turn 1 Fast Sweeper Apex
-  { x: 40, z: -130 },  // W4: North Crest
-  { x: 0, z: -92 },    // W5: North Esse Left Apex
-  { x: -44, z: -126 }, // W6: North Esse Right Crest
-  { x: -98, z: -130 }, // W7: Back-North High-Speed Entry
-  { x: -144, z: -106 },// W8: NW Hairpin Entry ("La Horquilla")
-  { x: -162, z: -58 }, // W9: NW Hairpin Wide Apex
-  { x: -136, z: -18 }, // W10: Hairpin Exit Acceleration
-  { x: -84, z: -4 },   // W11: Infield Stadium Entry
-  { x: -72, z: 32 },   // W12: Stadium Apex
-  { x: -116, z: 54 },  // W13: Mabini Chicane Swing
-  { x: -146, z: 86 },  // W14: West-South Sweeper Entry
-  { x: -114, z: 122 }, // W15: South Hairpin Sweeper
-  { x: -58, z: 120 },  // W16: South Turbo Chute Entry (Jump Ramp #1)
-  { x: -4, z: 114 },   // W17: Sector 2 Skybridge Straight
-  { x: 48, z: 120 },   // W18: South Turbo Chute Exit (Jump Ramp #2)
-  { x: 92, z: 104 },   // W19: Manila Parabolica Entry
-  { x: 112, z: 76 },   // W20: Manila Parabolica Sweep
-  { x: 104, z: 52 },   // W21: Final Exit straight onto Pit Grid
-] as const;
-
 const SUBDIVS = 8;
 
-function buildGpSpline(): readonly GpPoint2D[] {
-  const wp = GP_CONTROL_WAYPOINTS;
+function wrapAngle(a: number): number {
+  let d = a;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+/** Subdivides a closed loop of control waypoints via Catmull-Rom spline (`waypoints.length * 8` pts). */
+export function buildGpSplineFromWaypoints(wp: readonly GpPoint2D[]): readonly GpPoint2D[] {
   const n = wp.length;
   const out: GpPoint2D[] = [];
   for (let i = 0; i < n; i += 1) {
@@ -107,36 +112,7 @@ function buildGpSpline(): readonly GpPoint2D[] {
   return out;
 }
 
-/** 176-point smooth Catmull-Rom GP centerline (shared 1:1 by physics, 3D ribbon, curbs & HUD radar). */
-export const GP_SPLINE_POINTS: readonly GpPoint2D[] = buildGpSpline();
-
-export interface PrecomputedGpLoop {
-  readonly pointsX: Float32Array;
-  readonly pointsZ: Float32Array;
-  readonly cumLen: Float32Array;
-  readonly segLen: Float32Array;
-  readonly segYaw: Float32Array;
-  readonly segTurnRate: Float32Array;
-  readonly totalLength: number;
-}
-
-export interface GpLoopSample {
-  x: number;
-  z: number;
-  yaw: number;
-  turnRate: number;
-  segmentIndex: number;
-}
-
-function wrapAngle(a: number): number {
-  let d = a;
-  while (d > Math.PI) d -= Math.PI * 2;
-  while (d < -Math.PI) d += Math.PI * 2;
-  return d;
-}
-
-export function buildPrecomputedGpLoop(): PrecomputedGpLoop {
-  const pts = GP_SPLINE_POINTS;
+export function buildPrecomputedGpLoopFromSpline(pts: readonly GpPoint2D[]): PrecomputedGpLoop {
   const n = pts.length;
   const pointsX = new Float32Array(n);
   const pointsZ = new Float32Array(n);
@@ -168,7 +144,37 @@ export function buildPrecomputedGpLoop(): PrecomputedGpLoop {
   return { pointsX, pointsZ, cumLen, segLen, segYaw, segTurnRate, totalLength: acc };
 }
 
-export const GP_PRECOMPUTED_LOOP: PrecomputedGpLoop = buildPrecomputedGpLoop();
+export function placeSpotOnSpline(
+  pts: readonly GpPoint2D[],
+  idx: number,
+  lateral: number,
+): GpOrientedSpot {
+  const n = pts.length;
+  const prev = pts[(idx - 1 + n) % n]!;
+  const cur = pts[((idx % n) + n) % n]!;
+  const nxt = pts[(idx + 1) % n]!;
+  const dx = nxt.x - prev.x;
+  const dz = nxt.z - prev.z;
+  const tLen = Math.hypot(dx, dz) || 1;
+  const rx = -dz / tLen;
+  const rz = dx / tLen;
+  return { x: cur.x + rx * lateral, z: cur.z + rz * lateral, yaw: Math.atan2(dx, dz) };
+}
+
+export function computeRadarViewBox(pts: readonly GpPoint2D[], pad = 22): string {
+  let minX = Infinity; let maxX = -Infinity;
+  let minZ = Infinity; let maxZ = -Infinity;
+  for (let i = 0; i < pts.length; i += 1) {
+    const p = pts[i]!;
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.z < minZ) minZ = p.z;
+    if (p.z > maxZ) maxZ = p.z;
+  }
+  const w = maxX - minX + pad * 2;
+  const h = maxZ - minZ + pad * 2;
+  return `${Math.floor(minX - pad)} ${Math.floor(minZ - pad)} ${Math.ceil(w)} ${Math.ceil(h)}`;
+}
 
 export function sampleGpLoop(loop: PrecomputedGpLoop, rawDist: number, out: GpLoopSample): GpLoopSample {
   const len = loop.totalLength;
@@ -194,116 +200,7 @@ export function sampleGpLoop(loop: PrecomputedGpLoop, rawDist: number, out: GpLo
   return out;
 }
 
-function placeOnSpline(idx: number, lateral: number): GpOrientedSpot {
-  const pts = GP_SPLINE_POINTS;
-  const n = pts.length;
-  const prev = pts[(idx - 1 + n) % n]!;
-  const cur = pts[idx % n]!;
-  const nxt = pts[(idx + 1) % n]!;
-  const dx = nxt.x - prev.x;
-  const dz = nxt.z - prev.z;
-  const tLen = Math.hypot(dx, dz) || 1;
-  const rx = -dz / tLen;
-  const rz = dx / tLen;
-  return { x: cur.x + rx * lateral, z: cur.z + rz * lateral, yaw: Math.atan2(dx, dz) };
-}
-
-/** 6 Strategic Glowing Turbo Boost Pads across the 1.1 km GP circuit. */
-export const GP_BOOST_PADS: readonly GpOrientedSpot[] = (
-  [
-    [10, 0.0],   // Pit Straight launch pad
-    [34, -1.6],  // North Crest exit
-    [82, 0.0],   // NW Hairpin exit burst
-    [110, 1.8],  // Mabini Chicane exit
-    [136, -1.6], // South Turbo Chute mid-lane
-    [154, 1.5],  // Manila Parabolica entry
-  ] as const
-).map(([idx, lat]) => placeOnSpline(idx, lat));
-
-/** 2 Striped Aerial Jump Ramps (launches karts airborne -> AIR BOOST! on landing). */
-export const GP_JUMP_RAMPS: readonly GpOrientedSpot[] = (
-  [
-    [54, 1.4],   // North-West backstretch ramp
-    [142, 1.5],  // South Turbo Chute skybridge launcher
-  ] as const
-).map(([idx, lat]) => placeOnSpline(idx, lat));
-
-/** 5 Track-Side Glossy Oil Slick Hazards (risky racing lines -> brief fishtail unless shielded/boosting). */
-export const GP_OIL_SLICKS: readonly GpOilSlickSpec[] = (
-  [
-    [28, 1.9, 1.85],   // Turn 1 outside trap
-    [66, -1.7, 1.9],   // Hairpin entry inner oil patch
-    [98, 1.8, 1.85],   // Stadium apex hazard
-    [126, -1.8, 1.95], // South chute inner line
-    [160, -1.5, 1.85], // Parabolica exit hazard
-  ] as const
-).map(([idx, lat, radius]) => {
-  const p = placeOnSpline(idx, lat);
-  return { x: p.x, z: p.z, radius };
-});
-
-/** 6 Apex Chicane Pylon / Traffic Cone Clusters forcing crisp corner entry lines. */
-export const GP_CHICANE_CONES: readonly GpConeObstacleSpec[] = (
-  [
-    [40, -3.55], [41, -3.55], // North Esse inner apex cones
-    [94, 3.6], [95, 3.6],     // Stadium outer curb pylons
-    [105, -3.55], [106, -3.55], // Mabini Chicane apex bollards
-  ] as const
-).map(([idx, lat]) => {
-  const p = placeOnSpline(idx, lat);
-  return { x: p.x, z: p.z, radius: 0.72 };
-});
-
-/** 12 Rotating Holographic `?` Item Boxes arranged in 4 rows of 3 across all sectors! */
-export const GP_ITEM_BOX_SLOTS: readonly GpItemBoxSlot[] = (
-  [14, 58, 102, 146] as const
-).flatMap((rowIdx, r) =>
-  ([-2.6, 0, 2.6] as const).map((lat, c) => {
-    const p = placeOnSpline(rowIdx, lat);
-    return { id: r * 3 + c, x: p.x, z: p.z, yaw: p.yaw };
-  }),
-);
-
-/** 6 Gravel Runoff Traps flanking heavy braking & hairpin corners. */
-export const GP_GRAVEL_TRAPS: ReadonlyArray<{
-  readonly x: number;
-  readonly z: number;
-  readonly w: number;
-  readonly d: number;
-  readonly rotY: number;
-}> = [
-  { x: 95, z: -124, w: 26, d: 10.5, rotY: 0.56 },
-  { x: -170, z: -76, w: 13, d: 34, rotY: 0.22 },
-  { x: -156, z: 74, w: 13, d: 28, rotY: -0.34 },
-  { x: -122, z: 132, w: 26, d: 10, rotY: -0.25 },
-  { x: 108, z: 108, w: 24, d: 10.5, rotY: -0.62 },
-  { x: 0, z: -80, w: 20, d: 8.5, rotY: 0.04 },
-];
-
-/** Exact oriented-rectangle gravel runoff check for zero-GC kart physics. */
-export function isInsideGpGravelTrap(x: number, z: number): boolean {
-  for (let i = 0; i < GP_GRAVEL_TRAPS.length; i += 1) {
-    const g = GP_GRAVEL_TRAPS[i]!;
-    const dx = x - g.x;
-    const dz = z - g.z;
-    const c = Math.cos(g.rotY);
-    const s = Math.sin(g.rotY);
-    const lx = dx * c - dz * s;
-    const lz = dx * s + dz * c;
-    if (Math.abs(lx) <= g.w * 0.5 && Math.abs(lz) <= g.d * 0.5) return true;
-  }
-  return false;
-}
-
-export interface GpProjectionOut {
-  dist: number;
-  lateral: number;
-  segYaw: number;
-  cx: number;
-  cz: number;
-}
-
-/** Projects any 3D point `(px, pz)` onto the GP centerline loop with zero allocations. */
+/** Projects any 3D point `(px, pz)` onto a GP centerline loop with zero allocations. */
 export function projectOntoGpLoopInto(
   loop: PrecomputedGpLoop,
   px: number,
@@ -339,4 +236,73 @@ export function projectOntoGpLoopInto(
   return out;
 }
 
-export const GP_RADAR_VIEWBOX = "-180 -148 312 288";
+/** Exact oriented-rectangle runoff check for zero-GC kart physics across any track's runoff traps. */
+export function isInsideRunoffTraps(
+  traps: readonly GpRunoffTrapSpec[],
+  x: number,
+  z: number,
+): boolean {
+  for (let i = 0; i < traps.length; i += 1) {
+    const g = traps[i]!;
+    const dx = x - g.x;
+    const dz = z - g.z;
+    const c = Math.cos(g.rotY);
+    const s = Math.sin(g.rotY);
+    const lx = dx * c - dz * s;
+    const lz = dx * s + dz * c;
+    if (Math.abs(lx) <= g.w * 0.5 && Math.abs(lz) <= g.d * 0.5) return true;
+  }
+  return false;
+}
+
+// Default OJT International Circuit re-exports (backward compatible with existing tests & callers)
+export const GP_CONTROL_WAYPOINTS: readonly GpPoint2D[] = [
+  { x: 104, z: 24 },   { x: 104, z: -26 },  { x: 104, z: -72 },  { x: 84, z: -116 },
+  { x: 40, z: -130 },  { x: 0, z: -92 },    { x: -44, z: -126 }, { x: -98, z: -130 },
+  { x: -144, z: -106 },{ x: -162, z: -58 }, { x: -136, z: -18 }, { x: -84, z: -4 },
+  { x: -72, z: 32 },   { x: -116, z: 54 },  { x: -146, z: 86 },  { x: -114, z: 122 },
+  { x: -58, z: 120 },  { x: -4, z: 114 },   { x: 48, z: 120 },   { x: 92, z: 104 },
+  { x: 112, z: 76 },   { x: 104, z: 52 },
+] as const;
+
+export const GP_SPLINE_POINTS: readonly GpPoint2D[] = buildGpSplineFromWaypoints(GP_CONTROL_WAYPOINTS);
+export const GP_PRECOMPUTED_LOOP: PrecomputedGpLoop = buildPrecomputedGpLoopFromSpline(GP_SPLINE_POINTS);
+export const GP_BOOST_PADS: readonly GpOrientedSpot[] = ([
+  [10, 0.0], [34, -1.6], [82, 0.0], [110, 1.8], [136, -1.6], [154, 1.5],
+] as const).map(([idx, lat]) => placeSpotOnSpline(GP_SPLINE_POINTS, idx, lat));
+export const GP_JUMP_RAMPS: readonly GpOrientedSpot[] = ([
+  [54, 1.4], [142, 1.5],
+] as const).map(([idx, lat]) => placeSpotOnSpline(GP_SPLINE_POINTS, idx, lat));
+export const GP_OIL_SLICKS: readonly GpOilSlickSpec[] = ([
+  [28, 1.9, 1.85], [66, -1.7, 1.9], [98, 1.8, 1.85], [126, -1.8, 1.95], [160, -1.5, 1.85],
+] as const).map(([idx, lat, radius]) => {
+  const p = placeSpotOnSpline(GP_SPLINE_POINTS, idx, lat);
+  return { x: p.x, z: p.z, radius };
+});
+export const GP_CHICANE_CONES: readonly GpConeObstacleSpec[] = ([
+  [40, -3.55], [41, -3.55], [94, 3.6], [95, 3.6], [105, -3.55], [106, -3.55],
+] as const).map(([idx, lat]) => {
+  const p = placeSpotOnSpline(GP_SPLINE_POINTS, idx, lat);
+  return { x: p.x, z: p.z, radius: 0.72 };
+});
+export const GP_ITEM_BOX_SLOTS: readonly GpItemBoxSlot[] = ([14, 58, 102, 146] as const).flatMap(
+  (rowIdx, r) =>
+    ([-2.6, 0, 2.6] as const).map((lat, c) => {
+      const p = placeSpotOnSpline(GP_SPLINE_POINTS, rowIdx, lat);
+      return { id: r * 3 + c, x: p.x, z: p.z, yaw: p.yaw };
+    }),
+);
+export const GP_GRAVEL_TRAPS: readonly GpRunoffTrapSpec[] = [
+  { x: 95, z: -124, w: 26, d: 10.5, rotY: 0.56 },
+  { x: -170, z: -76, w: 13, d: 34, rotY: 0.22 },
+  { x: -156, z: 74, w: 13, d: 28, rotY: -0.34 },
+  { x: -122, z: 132, w: 26, d: 10, rotY: -0.25 },
+  { x: 108, z: 108, w: 24, d: 10.5, rotY: -0.62 },
+  { x: 0, z: -80, w: 20, d: 8.5, rotY: 0.04 },
+];
+
+export function isInsideGpGravelTrap(x: number, z: number): boolean {
+  return isInsideRunoffTraps(GP_GRAVEL_TRAPS, x, z);
+}
+
+export const GP_RADAR_VIEWBOX = computeRadarViewBox(GP_SPLINE_POINTS);

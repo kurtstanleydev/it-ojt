@@ -102,8 +102,8 @@ export function applyRenderQuality(
   ctx.activeInterior?.setQuality(quality);
   ctx.activeKartArena?.setQuality(quality);
   if (ctx.activeKartArena) {
-    sceneFog.far = Math.max(sceneFog.far, 310);
-    ctx.camera.far = Math.max(ctx.camera.far, 360);
+    sceneFog.far = Math.max(sceneFog.far, 460);
+    ctx.camera.far = Math.max(ctx.camera.far, 520);
     ctx.camera.updateProjectionMatrix();
   }
 }
@@ -300,7 +300,7 @@ function applyResolvedSkyPalette(
   outdoors.applySky(sky);
   ctx.activeKartArena?.applySky(sky);
   if (ctx.activeKartArena) {
-    sceneFog.far = Math.max(sceneFog.far, 310);
+    sceneFog.far = Math.max(sceneFog.far, 460);
   }
   if (rebuildEnvAndShadows) {
     // Re-bake static shadow map once when sun angle settles

@@ -33,6 +33,7 @@ import {
   type KartRaceInput,
   type KartRaceLiveFrame,
 } from "@/lib/world/vehicles/kart-physics";
+import { getKartTrackSpec } from "@/lib/world/vehicles/kart-gp-tracks";
 
 const KART_INPUT_SCRATCH: KartRaceInput = {
   throttle: 0,
@@ -77,22 +78,39 @@ export function startKartRace(ctx: EngineContext, config?: KartRaceConfig): void
   if (ctx.activeVehicle) dismountVehicle(ctx);
   if (ctx.selfAvatar.sittingAtDeskUserId || ctx.selfAvatar.sittingSpot) unseatOutdoorPlayer(ctx);
   cancelWalkTargets(ctx);
+  ctx.currentNearby = null;
+  if (ctx.lastNearbyKey !== "") {
+    ctx.lastNearbyKey = "";
+    ctx.state.onNearbyChange(null);
+  }
+
+  ctx.activeKartConfig = config ? { ...ctx.activeKartConfig, ...config } : { ...ctx.activeKartConfig };
+  const track = getKartTrackSpec(ctx.activeKartConfig.trackId);
+  ctx.activeKartConfig.trackId = track.id;
+
+  if (ctx.activeKartArena && ctx.activeKartArena.trackId !== track.id) {
+    ctx.scene.remove(ctx.activeKartArena.root);
+    ctx.activeKartArena.dispose();
+    ctx.activeKartArena = null;
+  }
 
   if (!ctx.activeKartArena) {
-    ctx.savedOutdoorOrbit = {
-      yaw: ctx.orbit.yaw,
-      pitch: ctx.orbit.pitch,
-      distance: ctx.orbit.distance,
-    };
+    if (!ctx.savedOutdoorOrbit) {
+      ctx.savedOutdoorOrbit = {
+        yaw: ctx.orbit.yaw,
+        pitch: ctx.orbit.pitch,
+        distance: ctx.orbit.distance,
+      };
+    }
     ctx.outdoorRoot.visible = false;
-    const arena = buildFullScaleKartGpArena(ctx.three, ctx.activeQuality, ctx.maxAniso);
-    arena.applySky(ctx.currentSky);
+    const arena = buildFullScaleKartGpArena(ctx.three, ctx.activeQuality, ctx.maxAniso, track.id);
     ctx.scene.add(arena.root);
     ctx.activeKartArena = arena;
+    applySkyMood(ctx, track.skyMoodOverride ?? ctx.state.skyMood, true);
+    arena.applySky(ctx.currentSky);
     ctx.sceneFog.far = Math.max(ctx.sceneFog.far, 460);
   }
 
-  ctx.activeKartConfig = config ? { ...config } : { ...ctx.activeKartConfig };
   const st = createKartRaceState(ctx.activeKartConfig);
   ctx.activeKartRace = st;
   const frame = snapshotKartRaceFrame(st);
@@ -237,7 +255,8 @@ export function stepActiveKartRaceSim(ctx: EngineContext, dt: number, nowMs: num
     ctx.lastKartHudMs = nowMs;
     ctx.state.onKartRaceChange?.(cloneKartFrameForReact(frame));
   }
-  if (ctx.lastNearbyKey !== "") {
+  if (ctx.currentNearby !== null || ctx.lastNearbyKey !== "") {
+    ctx.currentNearby = null;
     ctx.lastNearbyKey = "";
     ctx.state.onNearbyChange(null);
   }
@@ -331,7 +350,8 @@ export function stepActiveRacquetSim(ctx: EngineContext, dt: number): boolean {
         ? "win"
         : "lose";
 
-  if (ctx.lastNearbyKey !== "") {
+  if (ctx.currentNearby !== null || ctx.lastNearbyKey !== "") {
+    ctx.currentNearby = null;
     ctx.lastNearbyKey = "";
     ctx.state.onNearbyChange(null);
   }

@@ -46,7 +46,7 @@ export const GAME_THEME_SPECS: Record<GameThemeId, GameThemeSpec> = {
   },
   karting: {
     id: "karting",
-    venueLabel: "1.1km GP Circuit",
+    venueLabel: "6 GP Circuits",
     headerBg: "bg-[#16171C]",
     headerBorder: "border-[#DC2626]/55",
     accentBarHex: "#DC2626",

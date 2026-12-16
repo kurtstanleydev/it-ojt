@@ -16,6 +16,7 @@ import type {
   WorldMemberSnapshot,
   WorldShopInteriorInfo,
 } from "@/lib/world/types";
+import { getKartTrackSpec } from "@/lib/world/vehicles/kart-gp-tracks";
 import type { KartRaceConfig, KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
 
 interface UseWorldExtrasOptions {
@@ -64,7 +65,11 @@ export function useWorldExtras({
 }: UseWorldExtrasOptions) {
   const [kartPaused, setKartPaused] = useState(false);
   const [kartSetupOpen, setKartSetupOpen] = useState(false);
-  const [kartConfig, setKartConfig] = useState<KartRaceConfig>({ mode: "gp", difficulty: "club" });
+  const [kartConfig, setKartConfig] = useState<KartRaceConfig>({
+    mode: "gp",
+    difficulty: "club",
+    trackId: "ojt-international",
+  });
   const [remoteMarkers, setRemoteMarkers] = useState<readonly MinimapAvatarMarker[]>([]);
   const deskSaveTimerRef = useRef<number | null>(null);
 
@@ -204,11 +209,12 @@ export function useWorldExtras({
       setKartSetupOpen(false);
       setKartPaused(false);
       canvasHandleRef.current?.startKartRace(config);
+      const track = getKartTrackSpec(config.trackId);
       logSelf(
         "shop",
         config.mode === "time-trial"
-          ? "started a Karting GP Time Trial"
-          : `entered the Karting Grand Prix (${config.difficulty === "apex" ? "Apex" : config.difficulty === "pro" ? "Pro GP" : "Club"})`,
+          ? `started a ${track.shortName} Time Trial`
+          : `entered ${track.name} (${config.difficulty === "apex" ? "Apex" : config.difficulty === "pro" ? "Pro GP" : "Club"})`,
       );
     },
     [canvasHandleRef, logSelf],

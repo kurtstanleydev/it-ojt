@@ -1,16 +1,8 @@
 /**
- * Rival AI racing brain, oil slick / jump ramp / cone hazards, and item box & banana collision
- * stepping extracted from kart-physics.ts to keep every module cleanly under 500 LOC.
+ * Rival AI racing brain & track obstacle collision stepping across all 6 GP circuits.
  */
-import {
-  GP_BOOST_PADS,
-  GP_CHICANE_CONES,
-  GP_JUMP_RAMPS,
-  GP_OIL_SLICKS,
-  sampleGpLoop,
-  type GpLoopSample,
-  type PrecomputedGpLoop,
-} from "@/lib/world/vehicles/kart-gp-layout";
+import { sampleGpLoop, type GpLoopSample } from "@/lib/world/vehicles/kart-gp-layout";
+import type { KartTrackSpec } from "@/lib/world/vehicles/kart-gp-tracks";
 import {
   rollKartItemForPosition,
   spawnKartBanana,
@@ -56,7 +48,7 @@ const _rvSample: GpLoopSample = { x: 0, z: 0, yaw: 0, turnRate: 0, segmentIndex:
 
 export function stepRivalKart(
   rv: AiRivalInternal,
-  loop: PrecomputedGpLoop,
+  track: KartTrackSpec,
   playerProg: number,
   difficulty: KartRaceDifficulty,
   itemBoxes: KartItemBoxState[],
@@ -65,6 +57,7 @@ export function stepRivalKart(
   dt: number,
   raceSec: number,
 ): void {
+  const loop = track.loop;
   const len = loop.totalLength;
   const isApex = difficulty === "apex";
   const isPro = difficulty === "pro" || isApex;
@@ -73,7 +66,6 @@ export function stepRivalKart(
   if (rv.shieldTimer > 0) rv.shieldTimer = Math.max(0, rv.shieldTimer - dt);
   if (rv.spinOutTimer > 0) rv.spinOutTimer = Math.max(0, rv.spinOutTimer - dt);
 
-  // Rival vertical jump ramp physics
   if (rv.airY > 0 || rv.airVy > 0) {
     rv.airY += rv.airVy * dt;
     rv.airVy -= 18.5 * dt;
@@ -86,16 +78,15 @@ export function stepRivalKart(
 
   sampleGpLoop(loop, rv.arcDist, _rvSample);
 
-  // Rival hits boost pads & jump ramps cleanly
-  for (let p = 0; p < GP_BOOST_PADS.length; p += 1) {
-    const pad = GP_BOOST_PADS[p]!;
+  for (let p = 0; p < track.boostPads.length; p += 1) {
+    const pad = track.boostPads[p]!;
     if ((rv.x - pad.x) ** 2 + (rv.z - pad.z) ** 2 < 3.1 * 3.1 && rv.boostTimer <= 0) {
       rv.boostTimer = isApex ? 1.35 : 1.15;
     }
   }
   if (rv.airY <= 0.02) {
-    for (let r = 0; r < GP_JUMP_RAMPS.length; r += 1) {
-      const ramp = GP_JUMP_RAMPS[r]!;
+    for (let r = 0; r < track.jumpRamps.length; r += 1) {
+      const ramp = track.jumpRamps[r]!;
       if ((rv.x - ramp.x) ** 2 + (rv.z - ramp.z) ** 2 < 2.9 * 2.9) {
         rv.airVy = 7.0;
         break;
@@ -103,7 +94,6 @@ export function stepRivalKart(
     }
   }
 
-  // Rival collects active Item Boxes & deploys items aggressively on Pro/Apex!
   if (!rv.heldItem && !rv.finished) {
     for (let i = 0; i < itemBoxes.length; i += 1) {
       const box = itemBoxes[i]!;
@@ -132,7 +122,6 @@ export function stepRivalKart(
     }
   }
 
-  // Look 14m ahead for smart corner pacing + corner-exit drift-turbo surges on Pro/Apex!
   const curTurn = _rvSample.turnRate;
   sampleGpLoop(loop, rv.arcDist + 14, _rvSample);
   const peakTurn = Math.max(Math.abs(curTurn), Math.abs(_rvSample.turnRate));
@@ -172,11 +161,10 @@ export function stepRivalKart(
   }
 
   sampleGpLoop(loop, rv.arcDist, _rvSample);
-  // Apex-hugging racing line + oil-slick avoidance on Pro/Apex!
   let oilDodge = 0;
   if (isPro) {
-    for (let o = 0; o < GP_OIL_SLICKS.length; o += 1) {
-      const oil = GP_OIL_SLICKS[o]!;
+    for (let o = 0; o < track.oilSlicks.length; o += 1) {
+      const oil = track.oilSlicks[o]!;
       if ((rv.x - oil.x) ** 2 + (rv.z - oil.z) ** 2 < 9.5 * 9.5) {
         oilDodge = rv.laneOffset >= 0 ? -2.4 : 2.4;
         break;
@@ -195,8 +183,9 @@ export function stepRivalKart(
   rv.wheelSpin += stepM / 0.185;
 }
 
-/** Checks player/rival kart collisions with oil slicks, chicane cones & live banana peels. */
+/** Checks grounded kart collisions with active track jump ramps, oil slicks & chicane cones. */
 export function resolveKartTrackObstacles(
+  track: KartTrackSpec,
   x: number,
   z: number,
   airY: number,
@@ -210,24 +199,24 @@ export function resolveKartTrackObstacles(
   let conePushZ = 0;
 
   if (airY <= 0.04) {
-    for (let i = 0; i < GP_JUMP_RAMPS.length; i += 1) {
-      const r = GP_JUMP_RAMPS[i]!;
+    for (let i = 0; i < track.jumpRamps.length; i += 1) {
+      const r = track.jumpRamps[i]!;
       if ((x - r.x) ** 2 + (z - r.z) ** 2 <= 2.9 * 2.9) {
         hitRamp = true;
         break;
       }
     }
     if (!shielded && !boosting) {
-      for (let i = 0; i < GP_OIL_SLICKS.length; i += 1) {
-        const o = GP_OIL_SLICKS[i]!;
+      for (let i = 0; i < track.oilSlicks.length; i += 1) {
+        const o = track.oilSlicks[i]!;
         if ((x - o.x) ** 2 + (z - o.z) ** 2 <= (o.radius + 0.35) ** 2) {
           hitOil = true;
           break;
         }
       }
     }
-    for (let i = 0; i < GP_CHICANE_CONES.length; i += 1) {
-      const c = GP_CHICANE_CONES[i]!;
+    for (let i = 0; i < track.chicaneCones.length; i += 1) {
+      const c = track.chicaneCones[i]!;
       const dx = x - c.x;
       const dz = z - c.z;
       const minD = c.radius + 0.72;

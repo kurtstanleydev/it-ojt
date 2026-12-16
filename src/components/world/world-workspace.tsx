@@ -254,7 +254,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const unreadMobileChat = mobileChatOpen ? 0 : countUnreadChatEntries(activity, mobileChatSeenId, currentUser.firstName);
   const isMontageActive = Boolean(motoMontage?.active);
   const isKartRacing = activeKartFrame !== null;
-  const anyOverlayOpen = onboarding.open || drawerOpen || controlsEditorOpen || activePanel !== null || activeGymMinigame !== null || activeBoxing || activeBasketball || activeRacquet !== null || extras.kartPaused || extras.kartSetupOpen || isStoreBusy;
+  const anyOverlayOpen = onboarding.open || drawerOpen || controlsEditorOpen || activePanel !== null || activeGymMinigame !== null || activeBoxing || activeBasketball || activeRacquet !== null || extras.kartPaused || (extras.kartSetupOpen && !isKartRacing) || isStoreBusy;
   const isBackgroundOccluded = drawerOpen || onboarding.open || activePanel?.kind === "playroom-uno" || activePanel?.kind === "playroom-ttt";
   const selfActivity: WorldAvatarActivity | null = activeBoxing ? "boxing" : activeGymMinigame ? "workout" : activeBasketball ? "basketball" : activeRacquet ?? (isKartRacing ? "karting" : activePanel?.kind === "playroom-uno" ? "uno" : activePanel?.kind === "playroom-ttt" ? "ttt" : storeExp.activeModal ? "kiosk" : null);
   const shopMateNames = useMemo(() => {

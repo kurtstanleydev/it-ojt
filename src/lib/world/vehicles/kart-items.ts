@@ -5,6 +5,7 @@
 import {
   GP_ITEM_BOX_SLOTS,
   sampleGpLoop,
+  type GpItemBoxSlot,
   type GpLoopSample,
   type PrecomputedGpLoop,
 } from "@/lib/world/vehicles/kart-gp-layout";
@@ -63,8 +64,10 @@ export const MAX_KART_BANANAS = 6;
 export const MAX_KART_SHELLS = 4;
 const ROULETTE_CYCLE: readonly KartItemKind[] = ["nitro", "banana", "shell", "shield", "zap"];
 
-export function createInitialItemBoxes(): KartItemBoxState[] {
-  return GP_ITEM_BOX_SLOTS.map((slot) => ({
+export function createInitialItemBoxes(
+  slots: readonly GpItemBoxSlot[] = GP_ITEM_BOX_SLOTS,
+): KartItemBoxState[] {
+  return slots.map((slot) => ({
     id: slot.id,
     x: slot.x,
     z: slot.z,
