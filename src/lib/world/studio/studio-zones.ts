@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import { OFFICE_FLOOR_Y, OFFICE_LEFT, OFFICE_TOP, STUDIO_OX, STUDIO_OY } from "@/lib/world/layout";
+import { OFFICE_FLOOR_Y, OFFICE_LEFT, OFFICE_TOP, STUDIO_OX, STUDIO_OY } from "@/lib/world/layout/layout-anchors";
 import {
   to3dX as worldTo3dX,
   to3dZ as worldTo3dZ,

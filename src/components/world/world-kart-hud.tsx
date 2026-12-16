@@ -1,12 +1,13 @@
 "use client";
 
-import { AlertTriangle, Flag, Pause, RotateCcw, Trophy } from "lucide-react";
+import { AlertTriangle, Crosshair, Flag, Flame, Pause, RotateCcw, Shield, Sparkles, Trophy, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { MinigameMatchMenu } from "@/components/world/world-minigame-pause";
 import { BrakeRotorIcon, DriftSlideIcon, SteerChevronIcon, ThrottleChevronIcon } from "@/components/world/world-moto-pedal-icons";
 import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
-import { GP_RADAR_VIEWBOX, GP_SPLINE_POINTS } from "@/lib/world/vehicles/kart-gp-layout";
+import { GP_RADAR_VIEWBOX, GP_SPLINE_POINTS, GP_START_FINISH_POS } from "@/lib/world/vehicles/kart-gp-layout";
+import { KART_ITEM_LABELS, type KartItemKind } from "@/lib/world/vehicles/kart-items";
 import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +16,7 @@ export interface KartTouchControlPatch {
   brake?: number;
   drift?: number;
   steer?: number;
+  useItem?: boolean;
 }
 
 export interface WorldKartHudProps {
@@ -30,6 +32,22 @@ export interface WorldKartHudProps {
 }
 
 const RIVAL_DOT_COLORS = ["#38BDF8", "#F59E0B", "#10B981"] as const;
+
+const ITEM_ACCENT: Record<KartItemKind, string> = {
+  nitro: "border-orange-400/85 bg-orange-500/22 text-orange-200",
+  banana: "border-yellow-400/85 bg-yellow-500/22 text-yellow-200",
+  shell: "border-rose-400/85 bg-rose-500/22 text-rose-200",
+  shield: "border-sky-400/85 bg-sky-500/22 text-sky-200",
+  zap: "border-purple-400/85 bg-purple-500/22 text-purple-200",
+};
+
+function KartItemIcon({ kind, className }: { kind: KartItemKind; className?: string }) {
+  if (kind === "nitro") return <Flame className={className} aria-hidden="true" />;
+  if (kind === "shell") return <Crosshair className={className} aria-hidden="true" />;
+  if (kind === "shield") return <Shield className={className} aria-hidden="true" />;
+  if (kind === "zap") return <Zap className={className} aria-hidden="true" />;
+  return <Sparkles className={className} aria-hidden="true" />;
+}
 
 function fmtTime(sec: number): string {
   const s = Math.max(0, sec);
@@ -65,6 +83,10 @@ export function WorldKartHud({
     });
   }, [onKartControl]);
 
+  const triggerItem = useCallback(() => {
+    onKartControl({ useItem: true });
+  }, [onKartControl]);
+
   const toggleAutoGas = useCallback(() => {
     const next = !autoGasRef.current;
     autoGasRef.current = next;
@@ -86,7 +108,7 @@ export function WorldKartHud({
     const clearAll = () => {
       pressedRef.current = { left: false, right: false, brake: false, drift: false, gas: false };
       setPressed({ left: false, right: false, brake: false, drift: false, gas: false });
-      onKartControl({ throttle: 0, brake: 0, drift: 0, steer: 0 });
+      onKartControl({ throttle: 0, brake: 0, drift: 0, steer: 0, useItem: false });
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.preventDefault(); onSetPaused(!paused); }
@@ -96,7 +118,7 @@ export function WorldKartHud({
     return () => {
       window.removeEventListener("blur", clearAll);
       window.removeEventListener("keydown", onKeyDown);
-      onKartControl({ throttle: 0, brake: 0, drift: 0, steer: 0 });
+      onKartControl({ throttle: 0, brake: 0, drift: 0, steer: 0, useItem: false });
     };
   }, [onKartControl, onSetPaused, paused]);
 
@@ -131,21 +153,56 @@ export function WorldKartHud({
     ? "Time Trial Complete"
     : frame.position === 1 ? "1st Place" : frame.position === 2 ? "2nd Place" : frame.position === 3 ? "3rd Place" : "4th Place";
 
+  const activeItem = frame.items.roulettePreview ?? frame.items.heldItem;
+  const itemReady = Boolean(frame.items.heldItem && frame.items.rouletteTimer <= 0);
+  const sf = GP_START_FINISH_POS;
+
   return (
     <div className="pointer-events-none absolute inset-0 z-30 select-none">
-      {/* Top Bar: POS / Mode, LAP, Timer + Pause */}
+      {/* Top Bar: POS / LAP / Timer + Power Item Roulette Slot + Auto-Gas / Pause */}
       <div className="pointer-events-auto absolute top-2.5 right-3 left-3 flex items-center justify-between gap-2">
-        <div className={cn("flex items-center gap-2 rounded-xl border border-zinc-700/85 bg-zinc-950/90 px-2.5 py-1.5 text-zinc-100 shadow-lg", uiFx.backdropBlur && "backdrop-blur-xs")}>
-          <span className={cn("rounded-lg border px-2 py-0.5 font-mono text-xs font-black tabular-nums", isTimeTrial ? "border-sky-400/60 bg-sky-500/20 text-sky-200" : posTone)}>
-            {isTimeTrial ? "TT" : `POS ${frame.position}/${frame.totalRacers}`}
-          </span>
-          <span className="font-mono text-xs font-extrabold tracking-wide text-zinc-200 tabular-nums">LAP {frame.lap}/{frame.totalLaps}</span>
-          <span aria-hidden="true" className="h-3.5 w-[1px] bg-zinc-700" />
-          <div className="flex items-baseline gap-2 font-mono tabular-nums">
-            <span className="text-xs font-bold text-white">{fmtTime(frame.totalRaceSec)}</span>
-            {frame.bestLapSec !== null ? <span className="hidden text-[10px] font-semibold text-emerald-300 sm:inline">BEST {fmtTime(frame.bestLapSec)}</span> : null}
+        <div className="flex items-center gap-2">
+          <div className={cn("flex items-center gap-2 rounded-xl border border-zinc-700/85 bg-zinc-950/90 px-2.5 py-1.5 text-zinc-100 shadow-lg", uiFx.backdropBlur && "backdrop-blur-xs")}>
+            <span className={cn("rounded-lg border px-2 py-0.5 font-mono text-xs font-black tabular-nums", isTimeTrial ? "border-sky-400/60 bg-sky-500/20 text-sky-200" : posTone)}>
+              {isTimeTrial ? "TT" : `POS ${frame.position}/${frame.totalRacers}`}
+            </span>
+            <span className="font-mono text-xs font-extrabold tracking-wide text-zinc-200 tabular-nums">LAP {frame.lap}/{frame.totalLaps}</span>
+            <span aria-hidden="true" className="h-3.5 w-[1px] bg-zinc-700" />
+            <div className="flex items-baseline gap-2 font-mono tabular-nums">
+              <span className="text-xs font-bold text-white">{fmtTime(frame.totalRaceSec)}</span>
+              {frame.bestLapSec !== null ? <span className="hidden text-[10px] font-semibold text-emerald-300 sm:inline">BEST {fmtTime(frame.bestLapSec)}</span> : null}
+            </div>
           </div>
+
+          {/* Power Item Roulette Slot (1-tap clickable & shows [E] keycap on desktop) */}
+          <button
+            type="button"
+            disabled={!itemReady}
+            onClick={triggerItem}
+            aria-label={itemReady && frame.items.heldItem ? `Use ${KART_ITEM_LABELS[frame.items.heldItem]}` : "Item slot"}
+            className={cn(
+              "inline-flex h-9 items-center gap-1.5 rounded-xl border px-2.5 font-mono text-[11px] font-bold shadow-lg transition-all",
+              activeItem ? ITEM_ACCENT[activeItem] : "border-zinc-700/80 bg-zinc-950/88 text-zinc-400",
+              itemReady && "cursor-pointer hover:brightness-110 active:scale-95",
+              frame.items.rouletteTimer > 0 && "animate-pulse",
+            )}
+          >
+            {activeItem ? (
+              <>
+                <KartItemIcon kind={activeItem} className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden sm:inline">{KART_ITEM_LABELS[activeItem]}</span>
+                {itemReady ? (
+                  <kbd className="hidden rounded border border-current/35 bg-black/35 px-1 text-[9.5px] [@media(hover:hover)_and_(pointer:fine)]:inline">
+                    E
+                  </kbd>
+                ) : null}
+              </>
+            ) : (
+              <span className="px-0.5 text-zinc-500">?</span>
+            )}
+          </button>
         </div>
+
         <div className="flex items-center gap-1.5">
           <button
             type="button"
@@ -170,16 +227,22 @@ export function WorldKartHud({
         </div>
       </div>
 
-      {/* Live Full-Scale GP Track Radar */}
+      {/* Live 1.1km GP Track Radar */}
       <div className="absolute top-14 right-3 hidden overflow-hidden rounded-xl border border-zinc-700/80 bg-zinc-950/84 p-1.5 shadow-lg sm:block">
-        <svg viewBox={GP_RADAR_VIEWBOX} className="h-[88px] w-[92px]" aria-hidden="true">
-          <path d={trackSvgPath} fill="none" stroke="rgba(148,163,184,0.45)" strokeWidth="13" strokeLinejoin="round" />
-          <path d={trackSvgPath} fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="2.5" strokeLinejoin="round" />
-          <line x1="51" y1="10" x2="65" y2="10" stroke="#F8FAFC" strokeWidth="3.5" />
-          {frame.rivals.map((rv, idx) => (
-            <circle key={idx} cx={rv.x} cy={rv.z} r="5.5" fill={RIVAL_DOT_COLORS[idx] ?? "#94A3B8"} stroke="#0F172A" strokeWidth="2" />
+        <svg viewBox={GP_RADAR_VIEWBOX} className="h-[92px] w-[96px]" aria-hidden="true">
+          <path d={trackSvgPath} fill="none" stroke="rgba(148,163,184,0.45)" strokeWidth="15" strokeLinejoin="round" />
+          <path d={trackSvgPath} fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="3" strokeLinejoin="round" />
+          <line x1={sf.x - 10} y1={sf.z} x2={sf.x + 10} y2={sf.z} stroke="#F8FAFC" strokeWidth="4.5" />
+          {frame.items.bananas.map((b, idx) => (
+            <circle key={`b-${idx}`} cx={b.x} cy={b.z} r="4.5" fill="#FACC15" />
           ))}
-          <circle cx={frame.player.x} cy={frame.player.z} r="7" fill="#EF4444" stroke="#FFFFFF" strokeWidth="2.5" />
+          {frame.items.shells.map((s, idx) => (
+            <circle key={`s-${idx}`} cx={s.x} cy={s.z} r="5.5" fill="#FB7185" />
+          ))}
+          {frame.rivals.map((rv, idx) => (
+            <circle key={idx} cx={rv.x} cy={rv.z} r="7.5" fill={RIVAL_DOT_COLORS[idx] ?? "#94A3B8"} stroke="#0F172A" strokeWidth="2.5" />
+          ))}
+          <circle cx={frame.player.x} cy={frame.player.z} r="9" fill="#EF4444" stroke="#FFFFFF" strokeWidth="3" />
         </svg>
       </div>
 
@@ -206,7 +269,7 @@ export function WorldKartHud({
         </div>
       ) : null}
 
-      {/* Quiet Swiss Checkered Finish Card */}
+      {/* Quiet Checkered Finish Card */}
       {frame.status === "finished" && !paused ? (
         <div className={cn("pointer-events-auto absolute inset-0 z-40 flex items-center justify-center p-4", uiFx.scrimClass)}>
           <div className="w-full max-w-[320px] overflow-hidden rounded-2xl border border-border bg-surface text-foreground shadow-[var(--shadow-popover)]">
@@ -247,8 +310,8 @@ export function WorldKartHud({
         <div className="flex w-[166px] flex-col gap-1 rounded-2xl border border-zinc-700/85 bg-zinc-950/92 px-3 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_10px_22px_rgba(0,0,0,0.5)]">
           <div className="flex items-baseline justify-between font-mono tabular-nums">
             <span className="text-2xl leading-none font-black text-white">{frame.speedKph}</span>
-            <span className={cn("text-[9.5px] font-black tracking-widest uppercase", frame.inGravel ? "text-amber-400" : frame.turboStage === 3 ? "text-purple-300" : frame.boostActive || frame.turboStage === 2 ? "text-amber-300" : frame.turboStage === 1 || frame.drafting ? "text-sky-300" : "text-zinc-400")}>
-              {frame.inGravel ? "GRAVEL" : frame.boostActive ? "TURBO" : frame.turboStage === 3 ? "ULTRA" : frame.isDrifting ? "DRIFT" : frame.drafting ? "DRAFT" : "KPH"}
+            <span className={cn("text-[9.5px] font-black tracking-widest uppercase", frame.items.shieldTimer > 0 ? "text-sky-300" : frame.inGravel ? "text-amber-400" : frame.turboStage === 3 ? "text-purple-300" : frame.boostActive || frame.turboStage === 2 ? "text-amber-300" : frame.turboStage === 1 || frame.drafting ? "text-sky-300" : "text-zinc-400")}>
+              {frame.items.shieldTimer > 0 ? "SHIELD" : frame.inGravel ? "GRAVEL" : frame.boostActive ? "TURBO" : frame.turboStage === 3 ? "ULTRA" : frame.isDrifting ? "DRIFT" : frame.drafting ? "DRAFT" : "KPH"}
             </span>
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
@@ -256,24 +319,46 @@ export function WorldKartHud({
           </div>
         </div>
         <span className="hidden rounded-full border border-zinc-700/75 bg-zinc-950/85 px-2.5 py-0.5 font-mono text-[9.5px] font-semibold text-zinc-300 [@media(hover:hover)_and_(pointer:fine)]:inline-block">
-          WASD Drive · Space Hop-Drift · Esc Pause
+          WASD Drive · Space Drift · E Item · Esc Pause
         </span>
       </div>
 
+      {/* Touch Controls: Left Steering + Item Trigger, Right Drift / Brake / Gas */}
       {!paused && frame.status !== "finished" ? (
         <div className={cn("pointer-events-none absolute inset-x-3 bottom-3 items-end justify-between", isCompactLandscape ? "flex" : "flex [@media(hover:hover)_and_(pointer:fine)]:hidden")}>
-          <div className="pointer-events-auto flex items-center gap-1.5">
-            <button type="button" aria-label="Steer left" {...bindHold("left")} className={cn("flex touch-none items-center justify-center rounded-l-2xl rounded-r-lg border bg-zinc-950/90 text-zinc-100 shadow-lg transition-transform duration-75", wingCls, pressed.left ? "scale-[0.95] border-sky-400 bg-sky-500/22 text-sky-200" : "border-zinc-700/85")}>
-              <SteerChevronIcon dir="left" className="h-6 w-6" />
-            </button>
-            <button type="button" aria-label="Steer right" {...bindHold("right")} className={cn("flex touch-none items-center justify-center rounded-l-lg rounded-r-2xl border bg-zinc-950/90 text-zinc-100 shadow-lg transition-transform duration-75", wingCls, pressed.right ? "scale-[0.95] border-sky-400 bg-sky-500/22 text-sky-200" : "border-zinc-700/85")}>
-              <SteerChevronIcon dir="right" className="h-6 w-6" />
-            </button>
+          <div className="pointer-events-auto flex flex-col items-start gap-2">
+            {activeItem ? (
+              <button
+                type="button"
+                disabled={!itemReady}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  if (itemReady) triggerItem();
+                }}
+                aria-label={itemReady && frame.items.heldItem ? `Use ${KART_ITEM_LABELS[frame.items.heldItem]}` : "Rolling item"}
+                className={cn(
+                  "flex h-11 items-center gap-1.5 rounded-2xl border-2 px-3.5 font-mono text-[10px] font-black tracking-wider uppercase shadow-lg transition-transform duration-75 active:scale-95",
+                  ITEM_ACCENT[activeItem],
+                  frame.items.rouletteTimer > 0 && "animate-pulse",
+                )}
+              >
+                <KartItemIcon kind={activeItem} className="h-4 w-4" />
+                <span>{itemReady ? "USE ITEM" : "ROLLING"}</span>
+              </button>
+            ) : null}
+            <div className="flex items-center gap-1.5">
+              <button type="button" aria-label="Steer left" {...bindHold("left")} className={cn("flex touch-none items-center justify-center rounded-l-2xl rounded-r-lg border bg-zinc-950/90 text-zinc-100 shadow-lg transition-transform duration-75", wingCls, pressed.left ? "scale-[0.95] border-sky-400 bg-sky-500/22 text-sky-200" : "border-zinc-700/85")}>
+                <SteerChevronIcon dir="left" className="h-6 w-6" />
+              </button>
+              <button type="button" aria-label="Steer right" {...bindHold("right")} className={cn("flex touch-none items-center justify-center rounded-l-lg rounded-r-2xl border bg-zinc-950/90 text-zinc-100 shadow-lg transition-transform duration-75", wingCls, pressed.right ? "scale-[0.95] border-sky-400 bg-sky-500/22 text-sky-200" : "border-zinc-700/85")}>
+                <SteerChevronIcon dir="right" className="h-6 w-6" />
+              </button>
+            </div>
           </div>
 
           <div className="pointer-events-auto flex items-end gap-2">
             <div className="flex flex-col items-center gap-1.5">
-              <button type="button" aria-label="Hop drift turbo" {...bindHold("drift")} className={cn("flex touch-none flex-col items-center justify-center gap-0.5 rounded-t-2xl rounded-b-xl border bg-zinc-950/90 font-mono text-[8.5px] font-black tracking-wider shadow-lg transition-transform duration-75", isCompactLandscape ? "h-[46px] w-[58px]" : "h-[50px] w-[66px]", pressed.drift ? "scale-[0.94] border-amber-400 bg-amber-500/28 text-amber-100" : "border-amber-500/55 text-amber-200")}>
+              <button type="button" aria-label="Drift turbo" {...bindHold("drift")} className={cn("flex touch-none flex-col items-center justify-center gap-0.5 rounded-t-2xl rounded-b-xl border bg-zinc-950/90 font-mono text-[8.5px] font-black tracking-wider shadow-lg transition-transform duration-75", isCompactLandscape ? "h-[46px] w-[58px]" : "h-[50px] w-[66px]", pressed.drift ? "scale-[0.94] border-amber-400 bg-amber-500/28 text-amber-100" : "border-amber-500/55 text-amber-200")}>
                 <DriftSlideIcon className="h-3.5 w-3.5 text-amber-400" />
                 <span className="leading-none">DRIFT</span>
               </button>

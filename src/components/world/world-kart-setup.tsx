@@ -13,8 +13,11 @@ import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 import {
   GP_BOOST_PADS,
+  GP_ITEM_BOX_SLOTS,
+  GP_JUMP_RAMPS,
   GP_RADAR_VIEWBOX,
   GP_SPLINE_POINTS,
+  GP_START_FINISH_POS,
 } from "@/lib/world/vehicles/kart-gp-layout";
 import type {
   KartRaceConfig,
@@ -48,6 +51,7 @@ export function WorldKartSetup({
   );
 
   const isGp = mode === "gp";
+  const sf = GP_START_FINISH_POS;
 
   return (
     <GameLauncherDialog
@@ -55,7 +59,7 @@ export function WorldKartSetup({
       theme="karting"
       uiFx={uiFx}
       onClose={onClose}
-      footerLeft={isGp ? "3 laps · 4 karts" : "3 laps · solo"}
+      footerLeft={isGp ? "3 laps · 1.1 km · 4 karts" : "3 laps · 1.1 km · solo"}
       footerRight={
         <button
           type="button"
@@ -70,7 +74,7 @@ export function WorldKartSetup({
         </button>
       }
     >
-      {/* Bespoke Circuit Silhouette Preview */}
+      {/* Bespoke 1.1km Circuit Silhouette Preview */}
       <div className="flex items-center gap-4 py-3.5 [@media(max-height:520px)]:py-2.5">
         <div className="flex h-[88px] w-[104px] shrink-0 items-center justify-center rounded-xl border border-border bg-[#141519] p-1.5 text-white">
           <svg viewBox={GP_RADAR_VIEWBOX} className="h-full w-full" aria-hidden="true">
@@ -78,33 +82,33 @@ export function WorldKartSetup({
               d={trackPath}
               fill="none"
               stroke="#FFFFFF"
-              strokeOpacity="0.16"
-              strokeWidth="12"
+              strokeOpacity="0.18"
+              strokeWidth="15"
               strokeLinejoin="round"
             />
             <path
               d={trackPath}
               fill="none"
               stroke="#EF4444"
-              strokeWidth="3.5"
+              strokeWidth="4.5"
               strokeLinejoin="round"
             />
             {GP_BOOST_PADS.map((pad, idx) => (
-              <circle
-                key={idx}
-                cx={pad.x}
-                cy={pad.z}
-                r="4"
-                fill="#38BDF8"
-              />
+              <circle key={`pad-${idx}`} cx={pad.x} cy={pad.z} r="5" fill="#38BDF8" />
+            ))}
+            {GP_JUMP_RAMPS.map((ramp, idx) => (
+              <circle key={`ramp-${idx}`} cx={ramp.x} cy={ramp.z} r="6" fill="#F97316" />
+            ))}
+            {GP_ITEM_BOX_SLOTS.filter((_, i) => i % 3 === 1).map((slot) => (
+              <circle key={`box-${slot.id}`} cx={slot.x} cy={slot.z} r="4.5" fill="#FACC15" />
             ))}
             <line
-              x1="50"
-              y1="10"
-              x2="66"
-              y2="10"
+              x1={sf.x - 10}
+              y1={sf.z}
+              x2={sf.x + 10}
+              y2={sf.z}
               stroke="#FFFFFF"
-              strokeWidth="3.5"
+              strokeWidth="4.5"
               strokeLinecap="round"
             />
           </svg>
@@ -114,7 +118,7 @@ export function WorldKartSetup({
             OJT International Circuit
           </p>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Full-scale 500 m track with gravel traps, hairpin braking, and turbo pads.
+            1.1 km championship layout with jump ramps, oil slicks, item boxes, and sharp rivals.
           </p>
         </div>
       </div>
@@ -137,9 +141,11 @@ export function WorldKartSetup({
         <GameSettingRow
           label="Class"
           hint={
-            difficulty === "pro"
-              ? "Fast rivals hugging tight apex lines."
-              : "Balanced pace across a 4-kart grid."
+            difficulty === "apex"
+              ? "Relentless rivals using drift turbos, oil dodges, and items."
+              : difficulty === "pro"
+                ? "Fast rivals hugging apex lines and firing track items."
+                : "Balanced pace across a 4-kart grid."
           }
         >
           <GameSegmentedControl
@@ -151,6 +157,7 @@ export function WorldKartSetup({
             options={[
               { id: "club", label: "Club" },
               { id: "pro", label: "Pro GP" },
+              { id: "apex", label: "Apex" },
             ]}
           />
         </GameSettingRow>

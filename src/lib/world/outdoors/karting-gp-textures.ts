@@ -12,7 +12,7 @@ export function makeGpMeadowTex(three: typeof THREE, anisotropy: number) {
     }
   }, { anisotropy });
   tex.wrapS = three.RepeatWrapping; tex.wrapT = three.RepeatWrapping;
-  tex.repeat.set(32, 28);
+  tex.repeat.set(52, 48);
   return tex;
 }
 
@@ -66,5 +66,122 @@ export function makeChevronBoardTex(three: typeof THREE, anisotropy: number) {
       ctx.lineTo(x + 52, 84); ctx.lineTo(x + 28, 84); ctx.lineTo(x, 48);
       ctx.closePath(); ctx.fill();
     }
+  }, { anisotropy });
+}
+
+/** High-contrast holographic cyan/amber `?` Power Item Box face texture. */
+export function makeGpItemBoxTex(three: typeof THREE, anisotropy: number) {
+  return makeCanvasTexture(three, 128, 128, (ctx) => {
+    const grad = ctx.createLinearGradient(0, 0, 128, 128);
+    grad.addColorStop(0, "#38BDF8");
+    grad.addColorStop(0.5, "#6366F1");
+    grad.addColorStop(1, "#F59E0B");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.strokeStyle = "#F8FAFC";
+    ctx.lineWidth = 10;
+    ctx.strokeRect(7, 7, 114, 114);
+    ctx.strokeStyle = "rgba(15,23,42,0.45)";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(15, 15, 98, 98);
+    ctx.fillStyle = "#0F172A";
+    ctx.font = "900 80px ui-sans-serif, system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("?", 67, 72);
+    ctx.fillStyle = "#FEF08A";
+    ctx.fillText("?", 64, 68);
+  }, { anisotropy });
+}
+
+/** Striped amber/black motorsport Jump Ramp top deck texture (chevrons point strictly up the launch lip). */
+export function makeGpJumpRampTex(three: typeof THREE, anisotropy: number) {
+  return makeCanvasTexture(three, 128, 256, (ctx) => {
+    ctx.fillStyle = "#1E293B"; ctx.fillRect(0, 0, 128, 256);
+    ctx.fillStyle = "#F59E0B";
+    for (let y = 14; y < 224; y += 54) {
+      ctx.beginPath();
+      ctx.moveTo(14, y); ctx.lineTo(64, y + 32); ctx.lineTo(114, y);
+      ctx.lineTo(114, y + 18); ctx.lineTo(64, y + 50); ctx.lineTo(14, y + 18);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = "#FEF08A";
+    ctx.fillRect(0, 0, 10, 256); ctx.fillRect(118, 0, 10, 256);
+  }, { anisotropy });
+}
+
+/** Glossy iridescent dark-oil puddle decal texture (transparent edge). */
+export function makeGpOilSlickTex(three: typeof THREE, anisotropy: number) {
+  return makeCanvasTexture(three, 128, 128, (ctx) => {
+    ctx.clearRect(0, 0, 128, 128);
+    const g = ctx.createRadialGradient(60, 58, 8, 64, 64, 58);
+    g.addColorStop(0, "rgba(10,12,20,0.96)");
+    g.addColorStop(0.55, "rgba(28,18,46,0.92)");
+    g.addColorStop(0.78, "rgba(14,74,88,0.68)");
+    g.addColorStop(1, "rgba(10,12,20,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(64, 64, 56, 48, 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(167,139,250,0.34)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(54, 54, 20, 0.3, 2.2);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(45,212,191,0.32)";
+    ctx.beginPath();
+    ctx.arc(72, 70, 16, 3.2, 5.2);
+    ctx.stroke();
+  }, { anisotropy });
+}
+
+/** Authentic Pinoy Pit-Wall spray-paint graffiti decal facing the East Pit Straight. */
+export function makeGpPitGraffitiTex(three: typeof THREE, anisotropy: number) {
+  return makeCanvasTexture(three, 1024, 160, (ctx) => {
+    ctx.clearRect(0, 0, 1024, 160);
+    // Scuffs + subtle spray clouds
+    ctx.fillStyle = "rgba(15,23,42,0.16)";
+    ctx.fillRect(18, 122, 988, 22);
+
+    // 1. Classic Red/Black BAWAL UMIHI SA PIT LANE stencil
+    ctx.save();
+    ctx.translate(46, 56);
+    ctx.rotate(-0.025);
+    ctx.font = "900 34px Impact, ui-sans-serif, sans-serif";
+    ctx.fillStyle = "#111827";
+    ctx.fillText("BAWAL UMIHI SA PIT LANE", 3, 3, 330);
+    ctx.fillStyle = "#DC2626";
+    ctx.fillText("BAWAL UMIHI SA PIT LANE", 0, 0, 330);
+    ctx.font = "700 17px ui-monospace, monospace";
+    ctx.fillStyle = "#1E293B";
+    ctx.fillText("MULTA ₱500 · MAY CCTV (CHAROT)", 4, 28, 320);
+    ctx.restore();
+
+    // 2. Cheeky spray-paint TITE RACING #69
+    ctx.save();
+    ctx.translate(420, 86);
+    ctx.rotate(0.04);
+    ctx.font = "900 44px 'Comic Sans MS', cursive, sans-serif";
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#0F172A";
+    ctx.strokeText("TITE RACING #69", 0, 0, 260);
+    ctx.fillStyle = "#FACC15";
+    ctx.fillText("TITE RACING #69", 0, 0, 260);
+    ctx.restore();
+
+    // 3. OJT GP · NO BRAKES! throw-up tag
+    ctx.save();
+    ctx.translate(715, 72);
+    ctx.rotate(-0.035);
+    ctx.font = "900 38px Impact, ui-sans-serif, sans-serif";
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#0F172A";
+    ctx.strokeText("OJT GP · NO BRAKES!", 0, 0, 280);
+    ctx.fillStyle = "#38BDF8";
+    ctx.fillText("OJT GP · NO BRAKES!", 0, 0, 280);
+    ctx.font = "800 18px ui-sans-serif, sans-serif";
+    ctx.fillStyle = "#F43F5E";
+    ctx.fillText("SANA ALL P1  •  FULL SEND PRE", 12, 30, 260);
+    ctx.restore();
   }, { anisotropy });
 }

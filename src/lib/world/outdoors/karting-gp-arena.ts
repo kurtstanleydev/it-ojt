@@ -9,11 +9,16 @@ import {
   type BuiltGoKartRig,
 } from "@/lib/world/outdoors/karting-models";
 import {
+  addGpStaticObstacles,
+  createGpTrackPropsController,
+} from "@/lib/world/outdoors/karting-gp-props";
+import {
   makeChevronBoardTex,
   makeGpAsphaltTex,
   makeGpCheckeredTex,
   makeGpGravelTex,
   makeGpMeadowTex,
+  makeGpPitGraffitiTex,
 } from "@/lib/world/outdoors/karting-gp-textures";
 import type { SkyPalette } from "@/lib/world/sky";
 import { createSoftRadialTexture } from "@/lib/world/three-textures";
@@ -24,6 +29,7 @@ import {
   GP_CURB_OUTER_M,
   GP_GRAVEL_TRAPS,
   GP_SPLINE_POINTS,
+  GP_START_FINISH_POS,
   GP_TRACK_HALF_WIDTH_M,
 } from "@/lib/world/vehicles/kart-gp-layout";
 import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
@@ -56,7 +62,7 @@ function buildGpRibbonAndCurbs(three: typeof THREE, anisotropy: number) {
 
   const pos: number[] = []; const norm: number[] = []; const uvs: number[] = []; const idx: number[] = [];
   for (let i = 0; i <= count; i += 1) {
-    const k = i % count; const p = ring[k]!; const v = arcA[i]! * 0.24;
+    const k = i % count; const p = ring[k]!; const v = arcA[i]! * 0.22;
     pos.push(p.x - rxA[k]! * halfW, 0.03, p.z - rzA[k]! * halfW, p.x + rxA[k]! * halfW, 0.03, p.z + rzA[k]! * halfW);
     norm.push(0, 1, 0, 0, 1, 0); uvs.push(0, v, 1, v);
     if (i < count) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
@@ -66,7 +72,7 @@ function buildGpRibbonAndCurbs(three: typeof THREE, anisotropy: number) {
   let cv = 0;
   for (let i = 0; i < count; i += 1) {
     const nxt = (i + 1) % count;
-    if (Math.max(turnA[i]!, turnA[nxt]!) < 0.028) continue;
+    if (Math.max(turnA[i]!, turnA[nxt]!) < 0.024) continue;
     const [p0, p1] = [ring[i]!, ring[nxt]!];
     const [cr, cg, cb] = i % 2 === 0 ? [0.86, 0.14, 0.14] : [0.97, 0.98, 0.99];
     for (const s of [-1, 1] as const) {
@@ -102,15 +108,14 @@ function buildGpRibbonAndCurbs(three: typeof THREE, anisotropy: number) {
   }));
   curbMesh.receiveShadow = true;
 
-  // Outer tire barriers on every sharp corner (> 0.045 turn)
   const tirePts: Array<{ x: number; z: number; isRed: boolean }> = [];
   let lastT = -3;
   for (let i = 0; i < count; i += 1) {
-    if (i - lastT < 2 || turnA[i]! < 0.042) continue;
+    if (i - lastT < 2 || turnA[i]! < 0.036) continue;
     const prev = ring[(i - 1 + count) % count]!; const cur = ring[i]!; const nxt = ring[(i + 1) % count]!;
     const cross = (cur.x - prev.x) * (nxt.z - cur.z) - (cur.z - prev.z) * (nxt.x - cur.x);
     const side = cross >= 0 ? -1 : 1;
-    const off = GP_CURB_OUTER_M + 1.55;
+    const off = GP_CURB_OUTER_M + 1.85;
     tirePts.push({ x: cur.x + rxA[i]! * off * side, z: cur.z + rzA[i]! * off * side, isRed: tirePts.length % 2 === 0 });
     lastT = i;
   }
@@ -127,82 +132,96 @@ function addGpPitComplexAndLandmarks(
   const slateMat = new three.MeshLambertMaterial({ color: "#334155" });
   const goldMat = new three.MeshLambertMaterial({ color: "#F59E0B" });
 
-  // East Pit Lane Apron + Pit Wall + 4 Pit Garages (x = 67..75, z = -12..+26)
-  const apron = new three.Mesh(new three.PlaneGeometry(11, 44), new three.MeshLambertMaterial({ color: "#3B424F", polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-  apron.rotation.x = -Math.PI / 2; apron.position.set(69.5, 0.02, 7); apron.receiveShadow = true;
-  const pitWall = new three.Mesh(softBox(three, 0.55, 1.05, 42, 0.05), whiteMat);
-  pitWall.position.set(64.4, 0.52, 7); pitWall.castShadow = true;
-  const wallStripe = new three.Mesh(new three.BoxGeometry(0.6, 0.24, 42), redMat);
-  wallStripe.position.set(64.4, 0.72, 7);
-  staticGroup.add(apron, pitWall, wallStripe);
+  // East Pit Lane Apron + Pit Wall w/ Pinoy Graffiti + 4 Pit Garages flanking x = 104
+  const apron = new three.Mesh(new three.PlaneGeometry(13, 52), new three.MeshLambertMaterial({ color: "#3B424F", polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  apron.rotation.x = -Math.PI / 2; apron.position.set(116.8, 0.02, 16); apron.receiveShadow = true;
+  const pitWall = new three.Mesh(softBox(three, 0.58, 1.32, 48, 0.05), whiteMat);
+  pitWall.position.set(110.6, 0.66, 16); pitWall.castShadow = true;
+  const wallStripe = new three.Mesh(new three.BoxGeometry(0.62, 0.18, 48), redMat);
+  wallStripe.position.set(110.6, 1.18, 16);
+  // Pinoy street graffiti decal painted on track-facing West face (-X) of the Pit Wall!
+  const pitGraf = new three.Mesh(
+    new three.PlaneGeometry(24, 1.12),
+    new three.MeshLambertMaterial({
+      map: makeGpPitGraffitiTex(three, anisotropy),
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+    }),
+  );
+  pitGraf.rotation.y = -Math.PI / 2;
+  pitGraf.position.set(110.28, 0.62, 14);
+  staticGroup.add(apron, pitWall, wallStripe, pitGraf);
 
   for (let b = 0; b < 4; b += 1) {
-    const gz = -7 + b * 9.5;
-    const bay = new three.Mesh(softBox(three, 6.2, 4.2, 8.6, 0.08), slateMat);
-    bay.position.set(73.2, 2.1, gz); bay.castShadow = true;
-    const roof = new three.Mesh(softBox(three, 7.6, 0.28, 9.0, 0.04), whiteMat);
-    roof.position.set(72.6, 4.3, gz);
-    const fascia = new three.Mesh(new three.BoxGeometry(0.18, 0.52, 9.0), redMat);
-    fascia.position.set(68.8, 4.2, gz);
+    const gz = -1 + b * 11.0;
+    const bay = new three.Mesh(softBox(three, 6.8, 4.4, 9.6, 0.08), slateMat);
+    bay.position.set(121.2, 2.2, gz); bay.castShadow = true;
+    const roof = new three.Mesh(softBox(three, 8.2, 0.28, 10.0, 0.04), whiteMat);
+    roof.position.set(120.5, 4.5, gz);
+    const fascia = new three.Mesh(new three.BoxGeometry(0.18, 0.54, 10.0), redMat);
+    fascia.position.set(116.4, 4.4, gz);
     staticGroup.add(bay, roof, fascia);
   }
 
-  // Main Infield Grandstand + Podium facing East Pit Straight (x = 46, z = 4)
+  // Main Infield Grandstand + Winner's Podium facing East Pit Straight (x = 91.5, z = 14)
   for (let t = 0; t < 4; t += 1) {
-    const bench = new three.Mesh(softBox(three, 0.9, 0.45, 22, 0.04), t % 2 === 0 ? ironMat : redMat);
-    bench.position.set(46.2 - t * 0.95, 0.25 + t * 0.48, 3); bench.castShadow = true;
+    const bench = new three.Mesh(softBox(three, 0.95, 0.48, 28, 0.04), t % 2 === 0 ? ironMat : redMat);
+    bench.position.set(91.4 - t * 0.98, 0.26 + t * 0.5, 14); bench.castShadow = true;
     staticGroup.add(bench);
   }
-  const standRoof = new three.Mesh(softBox(three, 4.8, 0.18, 23, 0.04), whiteMat);
-  standRoof.position.set(44.8, 4.6, 3); standRoof.rotation.z = -0.1; standRoof.castShadow = true;
+  const standRoof = new three.Mesh(softBox(three, 5.2, 0.18, 29, 0.04), whiteMat);
+  standRoof.position.set(89.8, 4.8, 14); standRoof.rotation.z = -0.1; standRoof.castShadow = true;
   staticGroup.add(standRoof);
-  for (const pz of [-8.2, 3, 14.2]) {
-    const post = new three.Mesh(new three.CylinderGeometry(0.12, 0.14, 4.6, 8), ironMat);
-    post.position.set(43.2, 2.3, pz); staticGroup.add(post);
+  for (const pz of [0.5, 14, 27.5]) {
+    const post = new three.Mesh(new three.CylinderGeometry(0.13, 0.15, 4.8, 8), ironMat);
+    post.position.set(88.2, 2.4, pz); staticGroup.add(post);
   }
-  const p1 = new three.Mesh(softBox(three, 1.4, 1.0, 1.5, 0.04), goldMat); p1.position.set(48.5, 0.5, -10.5);
-  const p2 = new three.Mesh(softBox(three, 1.3, 0.72, 1.35, 0.04), whiteMat); p2.position.set(48.5, 0.36, -12.0);
-  const p3 = new three.Mesh(softBox(three, 1.3, 0.48, 1.35, 0.04), concreteMat); p3.position.set(48.5, 0.24, -9.0);
+  const p1 = new three.Mesh(softBox(three, 1.5, 1.05, 1.6, 0.04), goldMat); p1.position.set(93.8, 0.52, -3.5);
+  const p2 = new three.Mesh(softBox(three, 1.35, 0.75, 1.4, 0.04), whiteMat); p2.position.set(93.8, 0.38, -5.1);
+  const p3 = new three.Mesh(softBox(three, 1.35, 0.5, 1.4, 0.04), concreteMat); p3.position.set(93.8, 0.25, -1.9);
   staticGroup.add(p1, p2, p3);
 
-  // Overhead Pedestrian Skybridge spanning the South Turbo Chute (x = -4, z = 67.1)
-  for (const bz of [59.8, 74.4]) {
-    const tower = new three.Mesh(softBox(three, 1.4, 5.4, 1.4, 0.06), ironMat);
-    tower.position.set(-4, 2.7, bz); tower.castShadow = true; staticGroup.add(tower);
+  // Overhead Pedestrian Skybridge spanning the 165m South Turbo Chute (x = -4, z = 114)
+  for (const bz of [105.5, 122.5]) {
+    const tower = new three.Mesh(softBox(three, 1.5, 5.8, 1.5, 0.06), ironMat);
+    tower.position.set(-4, 2.9, bz); tower.castShadow = true; staticGroup.add(tower);
   }
-  const span = new three.Mesh(softBox(three, 1.8, 1.35, 15.6, 0.06), whiteMat);
-  span.position.set(-4, 5.1, 67.1); span.castShadow = true;
-  const brTex = createMiniSignTexture(three, "OJT GRAND PRIX", "SECTOR 2 · TURBO CHUTE", "#0F172A", "#38BDF8", anisotropy);
+  const span = new three.Mesh(softBox(three, 1.9, 1.4, 18.2, 0.06), whiteMat);
+  span.position.set(-4, 5.5, 114); span.castShadow = true;
+  const brTex = createMiniSignTexture(three, "OJT GRAND PRIX · 1.1KM", "SECTOR 2 · TURBO CHUTE", "#0F172A", "#38BDF8", anisotropy);
   const brMat = new three.MeshStandardMaterial({ map: brTex, emissive: "#FFFFFF", emissiveMap: brTex, emissiveIntensity: 0.28, roughness: 0.35 });
-  const brWest = new three.Mesh(new three.PlaneGeometry(12.6, 1.08), brMat);
-  brWest.position.set(-4.92, 5.1, 67.1); brWest.rotation.y = -Math.PI / 2;
-  const brEast = new three.Mesh(new three.PlaneGeometry(12.6, 1.08), brMat);
-  brEast.position.set(-3.08, 5.1, 67.1); brEast.rotation.y = Math.PI / 2;
+  const brWest = new three.Mesh(new three.PlaneGeometry(14.8, 1.12), brMat);
+  brWest.position.set(-4.97, 5.5, 114); brWest.rotation.y = -Math.PI / 2;
+  const brEast = new three.Mesh(new three.PlaneGeometry(14.8, 1.12), brMat);
+  brEast.position.set(-3.03, 5.5, 114); brEast.rotation.y = Math.PI / 2;
   staticGroup.add(span, brWest, brEast);
 
-  // Corner Warning Chevron Boards & Brake Markers at Turn 1, Hairpin & Chicane
+  // Corner Warning Chevron Boards at Turn 1, NW Hairpin, South Sweeper & Parabolica
   const chevTex = makeChevronBoardTex(three, anisotropy);
   const chevMat = new three.MeshLambertMaterial({ map: chevTex });
   for (const [cx, cz, ry] of [
-    [53, -61, -0.58], [-80, -45, 0.95], [-66, 44, 1.35], [56, 56, -2.35],
+    [101, -114, -0.58], [-173, -58, 1.55], [-157, 92, 1.12], [122, 82, -2.35],
   ] as const) {
-    const board = new three.Mesh(new three.BoxGeometry(5.6, 1.25, 0.16), ironMat);
-    board.position.set(cx, 1.35, cz); board.rotation.y = ry;
-    const face = new three.Mesh(new three.PlaneGeometry(5.35, 1.08), chevMat);
-    face.position.set(cx + Math.sin(ry) * 0.09, 1.35, cz + Math.cos(ry) * 0.09); face.rotation.y = ry;
+    const board = new three.Mesh(new three.BoxGeometry(6.2, 1.35, 0.16), ironMat);
+    board.position.set(cx, 1.45, cz); board.rotation.y = ry;
+    const face = new three.Mesh(new three.PlaneGeometry(5.9, 1.16), chevMat);
+    face.position.set(cx + Math.sin(ry) * 0.09, 1.45, cz + Math.cos(ry) * 0.09); face.rotation.y = ry;
     staticGroup.add(board, face);
   }
 
-  // 8 Stadium Floodlights around the GP circuit
+  // 10 Stadium Floodlights around the 1.1km perimeter
   for (const [fx, fz] of [
-    [66, -34], [66, 36], [22, -73], [-48, -68], [-85, -18], [-70, 62], [-2, 77], [52, 65],
+    [114, -50], [114, 52], [44, -142], [-46, -138], [-154, -118],
+    [-174, -36], [-156, 94], [-60, 134], [48, 132], [114, 108],
   ] as const) {
-    const pole = new three.Mesh(new three.CylinderGeometry(0.14, 0.2, 9.2, 7), ironMat);
-    pole.position.set(fx, 4.6, fz);
-    const head = new three.Mesh(softBox(three, 1.4, 0.26, 0.55, 0.04), ironMat);
-    head.position.set(fx, 9.25, fz);
-    const lens = new three.Mesh(new three.PlaneGeometry(1.2, 0.42), floodLensMat);
-    lens.position.set(fx, 9.1, fz); lens.rotation.x = Math.PI / 2;
+    const pole = new three.Mesh(new three.CylinderGeometry(0.15, 0.22, 10.2, 7), ironMat);
+    pole.position.set(fx, 5.1, fz);
+    const head = new three.Mesh(softBox(three, 1.55, 0.28, 0.6, 0.04), ironMat);
+    head.position.set(fx, 10.25, fz);
+    const lens = new three.Mesh(new three.PlaneGeometry(1.32, 0.45), floodLensMat);
+    lens.position.set(fx, 10.1, fz); lens.rotation.x = Math.PI / 2;
     staticGroup.add(pole, head, lens);
   }
 }
@@ -210,23 +229,23 @@ function addGpPitComplexAndLandmarks(
 function buildPerimeterTrees(three: typeof THREE, parent: THREE.Group, dummy: THREE.Object3D): THREE.Group {
   const treeGroup = new three.Group();
   const coords: Array<readonly [number, number, number]> = [];
-  for (let i = 0; i < 48; i += 1) {
-    const a = (i / 48) * Math.PI * 2;
-    const r = i % 2 === 0 ? 1.06 : 1.2;
-    const x = -6 + Math.cos(a) * 102 * r;
-    const z = 4 + Math.sin(a) * 90 * r;
-    const nearGravel = GP_GRAVEL_TRAPS.some((g) => Math.hypot(x - g.x, z - g.z) < Math.max(g.w, g.d) * 0.65 + 4);
-    const nearTrack = GP_SPLINE_POINTS.some((p) => Math.hypot(x - p.x, z - p.z) < 13);
+  for (let i = 0; i < 64; i += 1) {
+    const a = (i / 64) * Math.PI * 2;
+    const r = i % 2 === 0 ? 1.04 : 1.18;
+    const x = -22 + Math.cos(a) * 184 * r;
+    const z = 4 + Math.sin(a) * 162 * r;
+    const nearGravel = GP_GRAVEL_TRAPS.some((g) => Math.hypot(x - g.x, z - g.z) < Math.max(g.w, g.d) * 0.65 + 5);
+    const nearTrack = GP_SPLINE_POINTS.some((p) => Math.hypot(x - p.x, z - p.z) < 16);
     if (nearGravel || nearTrack) continue;
-    coords.push([x, z, 0.85 + (i % 4) * 0.16]);
+    coords.push([x, z, 0.95 + (i % 4) * 0.18]);
   }
-  const trunks = new three.InstancedMesh(new three.CylinderGeometry(0.24, 0.36, 3.2, 7), new three.MeshLambertMaterial({ color: "#7C4A2D" }), coords.length);
-  const crowns = new three.InstancedMesh(new three.ConeGeometry(2.3, 4.8, 7), new three.MeshLambertMaterial({ color: "#2D7A3E" }), coords.length);
+  const trunks = new three.InstancedMesh(new three.CylinderGeometry(0.26, 0.38, 3.6, 7), new three.MeshLambertMaterial({ color: "#7C4A2D" }), coords.length);
+  const crowns = new three.InstancedMesh(new three.ConeGeometry(2.6, 5.4, 7), new three.MeshLambertMaterial({ color: "#2D7A3E" }), coords.length);
   trunks.frustumCulled = false; crowns.frustumCulled = false;
   coords.forEach(([x, z, sc], i) => {
-    dummy.position.set(x, 1.6 * sc, z); dummy.rotation.set(0, i * 0.7, 0); dummy.scale.setScalar(sc); dummy.updateMatrix();
+    dummy.position.set(x, 1.8 * sc, z); dummy.rotation.set(0, i * 0.7, 0); dummy.scale.setScalar(sc); dummy.updateMatrix();
     trunks.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(x, 4.4 * sc, z); dummy.updateMatrix();
+    dummy.position.set(x, 4.9 * sc, z); dummy.updateMatrix();
     crowns.setMatrixAt(i, dummy.matrix);
   });
   trunks.instanceMatrix.needsUpdate = true; crowns.instanceMatrix.needsUpdate = true;
@@ -235,7 +254,7 @@ function buildPerimeterTrees(three: typeof THREE, parent: THREE.Group, dummy: TH
   return treeGroup;
 }
 
-/** Dedicated full-scale (~500m, 8.6m wide) OJT Grand Prix Arena mounted lazily when racing (0 idle overworld draws). */
+/** Dedicated full-scale (~1.1km, 9.4m wide) OJT Grand Prix Arena mounted lazily when racing (0 idle overworld draws). */
 export function buildFullScaleKartGpArena(
   three: typeof THREE, initialQuality: WorldGraphicsQuality, anisotropy: number,
 ): BuiltKartGpArena {
@@ -244,9 +263,8 @@ export function buildFullScaleKartGpArena(
   root.add(staticGroup);
   const dummy = new three.Object3D();
 
-  // Rolling GP Meadow Terrain (extends seamlessly into horizon fog)
   const ground = new three.Mesh(
-    new three.PlaneGeometry(480, 440),
+    new three.PlaneGeometry(720, 680),
     new three.MeshLambertMaterial({ map: makeGpMeadowTex(three, anisotropy) }),
   );
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
@@ -255,7 +273,6 @@ export function buildFullScaleKartGpArena(
   const { trackMesh, curbMesh, tirePts } = buildGpRibbonAndCurbs(three, anisotropy);
   staticGroup.add(trackMesh, curbMesh);
 
-  // Gravel Runoff Traps
   const gravelMat = new three.MeshLambertMaterial({
     map: makeGpGravelTex(three, anisotropy), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
@@ -266,58 +283,60 @@ export function buildFullScaleKartGpArena(
     staticGroup.add(trap);
   }
 
-  // Start/Finish Checkered Line, 4 F1 Staggered Grid Boxes & 5-Light Overhead Gantry at (58, 10)
-  const sfX = 58; const sfZ = 10;
+  // Start/Finish Checkered Line, 4 F1 Staggered Grid Boxes & 5-Light Overhead Gantry at (104, 24)
+  const sfX = GP_START_FINISH_POS.x;
+  const sfZ = GP_START_FINISH_POS.z;
   const sfPlane = new three.Mesh(
-    new three.PlaneGeometry(GP_TRACK_HALF_WIDTH_M * 2, 1.35),
+    new three.PlaneGeometry(GP_TRACK_HALF_WIDTH_M * 2, 1.45),
     new three.MeshLambertMaterial({ map: makeGpCheckeredTex(three, anisotropy), polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
   );
   sfPlane.rotation.x = -Math.PI / 2; sfPlane.position.set(sfX, 0.045, sfZ);
   staticGroup.add(sfPlane);
 
   const gridMat = new three.MeshLambertMaterial({ color: "#F8FAFC", polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-  for (const [gxOff, gzOff] of [[-1.85, 3.6], [1.85, 6.9], [-1.85, 10.2], [1.85, 13.5]] as const) {
-    const bar = new three.Mesh(new three.PlaneGeometry(1.85, 0.18), gridMat);
+  for (const [gxOff, gzOff] of [[-1.9, 3.6], [1.9, 6.9], [-1.9, 10.2], [1.9, 13.5]] as const) {
+    const bar = new three.Mesh(new three.PlaneGeometry(1.95, 0.18), gridMat);
     bar.rotation.x = -Math.PI / 2; bar.position.set(sfX + gxOff, 0.045, sfZ + gzOff);
     staticGroup.add(bar);
   }
 
-  // 4 Forward-Facing Glowing Turbo Boost Pads (`pad.yaw + Math.PI` aligns chevrons strictly forward!)
+  // 6 Forward-Facing Glowing Turbo Boost Pads
   const padTex = makeBoostPadTexture(three, anisotropy);
   const boostPadMat = new three.MeshStandardMaterial({
     map: padTex, emissive: "#38BDF8", emissiveMap: padTex, emissiveIntensity: 0.72, roughness: 0.35,
     polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
   });
   for (const pad of GP_BOOST_PADS) {
-    const padMesh = new three.Mesh(new three.PlaneGeometry(2.7, 5.0), boostPadMat);
-    padMesh.rotation.order = "YXZ";
-    padMesh.rotation.y = pad.yaw + Math.PI;
-    padMesh.rotation.x = -Math.PI / 2;
+    const padMesh = new three.Mesh(new three.PlaneGeometry(2.9, 5.2), boostPadMat);
+    padMesh.rotation.order = "YXZ"; padMesh.rotation.y = pad.yaw + Math.PI; padMesh.rotation.x = -Math.PI / 2;
     padMesh.position.set(pad.x, 0.046, pad.z);
     staticGroup.add(padMesh);
   }
+
+  // 2 Jump Ramps & 5 Oil Slicks batched cleanly into staticGroup
+  addGpStaticObstacles(three, staticGroup, anisotropy);
 
   const startLightMats = [0, 1, 2, 3, 4].map(
     () => new three.MeshStandardMaterial({ color: "#EF4444", emissive: "#EF4444", emissiveIntensity: 0.3, roughness: 0.25 }),
   );
   const gantryIron = new three.MeshLambertMaterial({ color: "#1E293B" });
   const gantryRed = new three.MeshLambertMaterial({ color: "#DC2626" });
-  for (const lx of [sfX - 5.1, sfX + 5.1]) {
-    const leg = new three.Mesh(new three.CylinderGeometry(0.16, 0.19, 4.6, 8), gantryIron);
-    leg.position.set(lx, 2.3, sfZ); leg.castShadow = true; staticGroup.add(leg);
+  for (const lx of [sfX - 5.5, sfX + 5.5]) {
+    const leg = new three.Mesh(new three.CylinderGeometry(0.17, 0.2, 4.8, 8), gantryIron);
+    leg.position.set(lx, 2.4, sfZ); leg.castShadow = true; staticGroup.add(leg);
   }
-  const beam = new three.Mesh(new three.BoxGeometry(10.7, 0.3, 0.34), gantryRed);
-  beam.position.set(sfX, 4.5, sfZ);
-  const board = new three.Mesh(new three.BoxGeometry(7.2, 1.15, 0.24), gantryIron);
-  board.position.set(sfX, 5.25, sfZ);
-  const gTex = createMiniSignTexture(three, "OJT GRAND PRIX CIRCUIT", "500M FULL-SCALE GP · 3 LAPS", "#0F172A", "#EF4444", anisotropy);
+  const beam = new three.Mesh(new three.BoxGeometry(11.6, 0.32, 0.36), gantryRed);
+  beam.position.set(sfX, 4.7, sfZ);
+  const board = new three.Mesh(new three.BoxGeometry(7.8, 1.2, 0.24), gantryIron);
+  board.position.set(sfX, 5.45, sfZ);
+  const gTex = createMiniSignTexture(three, "OJT GRAND PRIX CIRCUIT", "1.1KM CHAMPIONSHIP · 3 LAPS", "#0F172A", "#EF4444", anisotropy);
   const gFace = new three.MeshStandardMaterial({ map: gTex, emissive: "#FFFFFF", emissiveMap: gTex, emissiveIntensity: 0.34, roughness: 0.35 });
-  const gFront = new three.Mesh(new three.PlaneGeometry(7.0, 1.0), gFace); gFront.position.set(sfX, 5.25, sfZ + 0.13);
-  const gBack = new three.Mesh(new three.PlaneGeometry(7.0, 1.0), gFace); gBack.position.set(sfX, 5.25, sfZ - 0.13); gBack.rotation.y = Math.PI;
+  const gFront = new three.Mesh(new three.PlaneGeometry(7.6, 1.04), gFace); gFront.position.set(sfX, 5.45, sfZ + 0.13);
+  const gBack = new three.Mesh(new three.PlaneGeometry(7.6, 1.04), gFace); gBack.position.set(sfX, 5.45, sfZ - 0.13); gBack.rotation.y = Math.PI;
   staticGroup.add(beam, board, gFront, gBack);
   ([-1.6, -0.8, 0, 0.8, 1.6] as const).forEach((ox, idx) => {
     const lamp = new three.Mesh(new three.SphereGeometry(0.15, 8, 8), startLightMats[idx]!);
-    lamp.position.set(sfX + ox, 4.12, sfZ + 0.2); staticGroup.add(lamp);
+    lamp.position.set(sfX + ox, 4.3, sfZ + 0.2); staticGroup.add(lamp);
   });
 
   const floodLensMat = new three.MeshStandardMaterial({ color: "#FFFDF5", emissive: "#FEF3C7", emissiveIntensity: 0.4, roughness: 0.2 });
@@ -328,7 +347,7 @@ export function buildFullScaleKartGpArena(
     mergeVertexColors: true, keepRootDynamic: true, disposeReplaced: true,
   });
 
-  // Instanced Red/White Tire Walls (1 draw call) + Perimeter Trees (2 draw calls)
+  // Instanced Red/White Tire Walls, Perimeter Trees & Dynamic Track Props (Cones, `?` Boxes, Bananas, Shells, Shields)
   const tireInst = new three.InstancedMesh(new three.CylinderGeometry(0.42, 0.44, 0.36, 10), new three.MeshLambertMaterial({ color: "#FFFFFF" }), tirePts.length * 2);
   tireInst.frustumCulled = false; tireInst.receiveShadow = true;
   const redCol = new three.Color("#DC2626"); const whiteCol = new three.Color("#F8FAFC");
@@ -346,8 +365,8 @@ export function buildFullScaleKartGpArena(
   if (tireInst.instanceColor) tireInst.instanceColor.needsUpdate = true;
   root.add(tireInst);
   const treeGroup = buildPerimeterTrees(three, root, dummy);
+  const trackProps = createGpTrackPropsController(three, root, anisotropy);
 
-  // 4 Live Sculpted F1 Go-Kart Rigs (Player #01 + 3 AI Rivals #07/#12/#23) + Drift Sparks
   const sharedShadow = createSoftRadialTexture(three, "rgba(10,14,22,0.58)", "rgba(10,14,22,0)");
   const playerRig = buildSculptedGoKartMesh(three, "#EF4444", "#FFFFFF", "01", true, anisotropy, sharedShadow);
   const rivalRigs: BuiltGoKartRig[] = [
@@ -415,6 +434,8 @@ export function buildFullScaleKartGpArena(
         rig.group.visible = Boolean(rv);
         if (rv) poseRig(rig, rv.x, rv.hopY, rv.z, rv.visualYaw, rv.steerAngle, rv.wheelSpin, rv.bodyRoll, rv.bodyPitch, rv.boostActive ? 0.9 : 0, 1);
       }
+      trackProps.syncFrame(frame);
+
       const showSparks = !isPotatoQuality(quality) && frame.isDrifting && frame.driftCharge > 0.14;
       sparkInst.visible = showSparks;
       if (showSparks) {

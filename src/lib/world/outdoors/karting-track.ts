@@ -12,7 +12,7 @@ import {
 } from "@/lib/world/outdoors/karting-models";
 import type { RoadWaypoint } from "@/lib/world/outdoors/road-loops";
 import type { SkyPalette } from "@/lib/world/sky";
-import { from3dX, from3dZ, SCALE_3D, to3dX, to3dZ } from "@/lib/world/three-room";
+import { from3dX, from3dZ, SCALE_3D, to3dX, to3dZ } from "@/lib/world/studio/room-types";
 import { createSoftRadialTexture, makeCanvasTexture } from "@/lib/world/three-textures";
 import type { HitProxyKit } from "@/lib/world/three-utils";
 import type { WorldGraphicsQuality } from "@/lib/world/types";

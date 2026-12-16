@@ -303,6 +303,7 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
       if (patch.brake !== undefined) ctx.kartTouch.brake = patch.brake;
       if (patch.drift !== undefined) ctx.kartTouch.drift = patch.drift;
       if (patch.steer !== undefined) ctx.kartTouch.steer = patch.steer;
+      if (patch.useItem !== undefined) ctx.kartTouch.useItem = patch.useItem;
     },
     mountMotorcycle(bikeId: string) { if (ctx.activeInterior) exitShop(ctx); mountMotorcycle(ctx, bikeId); },
     boardJeepney(dest: WorldZoneId | "cruise", summonToStopId?: WorldZoneId) {

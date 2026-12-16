@@ -208,7 +208,7 @@ export function useWorldExtras({
         "shop",
         config.mode === "time-trial"
           ? "started a Karting GP Time Trial"
-          : `entered the Karting Grand Prix (${config.difficulty === "pro" ? "Pro GP" : "Club"})`,
+          : `entered the Karting Grand Prix (${config.difficulty === "apex" ? "Apex" : config.difficulty === "pro" ? "Pro GP" : "Club"})`,
       );
     },
     [canvasHandleRef, logSelf],

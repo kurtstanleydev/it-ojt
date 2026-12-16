@@ -266,7 +266,7 @@ export function createInitialEngineContext(
     activeKartRace: null,
     activeKartFrame: null,
     lastKartHudMs: 0,
-    kartTouch: { throttle: 0, brake: 0, drift: 0, steer: 0 },
+    kartTouch: { throttle: 0, brake: 0, drift: 0, steer: 0, useItem: false },
     wasPickleballGlam: false,
     activeStoreVisual: null,
     storeCarryMesh: null,

@@ -39,12 +39,19 @@ const KART_INPUT_SCRATCH: KartRaceInput = {
   brake: 0,
   drift: 0,
   steer: 0,
+  useItem: false,
 };
 const RACQUET_CAM_SCRATCH = createRacquetCameraPoseOut();
 
 function cloneKartFrameForReact(src: KartRaceLiveFrame): KartRaceLiveFrame {
   return {
     ...src,
+    items: {
+      ...src.items,
+      itemBoxes: [...src.items.itemBoxes],
+      bananas: src.items.bananas.map((b) => ({ ...b })),
+      shells: src.items.shells.map((s) => ({ ...s })),
+    },
     player: { ...src.player },
     rivals: src.rivals.map((r) => ({ ...r })),
   };
@@ -57,7 +64,7 @@ function snapKartChaseCamera(ctx: EngineContext, frame: KartRaceLiveFrame): void
   const back = 5.7 * (isPortrait ? 1.15 : 1.0);
   camera.fov = isPortrait ? 54 : 46;
   camera.near = 0.25;
-  camera.far = Math.max(camera.far, 360);
+  camera.far = Math.max(camera.far, 520);
   camera.updateProjectionMatrix();
   camera.up.set(0, 1, 0);
   camera.position.set(p.x - Math.sin(p.yaw) * back, isPortrait ? 3.2 : 2.75, p.z - Math.cos(p.yaw) * back);
@@ -82,7 +89,7 @@ export function startKartRace(ctx: EngineContext, config?: KartRaceConfig): void
     arena.applySky(ctx.currentSky);
     ctx.scene.add(arena.root);
     ctx.activeKartArena = arena;
-    ctx.sceneFog.far = Math.max(ctx.sceneFog.far, 310);
+    ctx.sceneFog.far = Math.max(ctx.sceneFog.far, 460);
   }
 
   ctx.activeKartConfig = config ? { ...config } : { ...ctx.activeKartConfig };
@@ -125,7 +132,7 @@ export function stopKartRace(ctx: EngineContext): void {
   if (!ctx.activeKartRace && !ctx.activeKartFrame && !ctx.activeKartArena) return;
   ctx.activeKartRace = null;
   ctx.activeKartFrame = null;
-  ctx.kartTouch = { throttle: 0, brake: 0, drift: 0, steer: 0 };
+  ctx.kartTouch = { throttle: 0, brake: 0, drift: 0, steer: 0, useItem: false };
 
   if (ctx.activeKartArena) {
     ctx.scene.remove(ctx.activeKartArena.root);
@@ -171,12 +178,18 @@ export function stepActiveKartRaceSim(ctx: EngineContext, dt: number, nowMs: num
   KART_INPUT_SCRATCH.drift = Math.max(k.has(" ") ? 1 : 0, ctx.kartTouch.drift);
   const keySteer = (k.has("a") || k.has("arrowleft") ? 1 : 0) - (k.has("d") || k.has("arrowright") ? 1 : 0);
   KART_INPUT_SCRATCH.steer = Math.max(-1, Math.min(1, keySteer + ctx.kartTouch.steer));
+  KART_INPUT_SCRATCH.useItem = k.has("e") || k.has("shift") || k.has("enter") || k.has("f") || ctx.kartTouch.useItem;
+  if (ctx.kartTouch.useItem) ctx.kartTouch.useItem = false;
 
   const prevBoost = st.boostTimer > 0;
   const prevDrifting = st.isDrifting;
   const prevLap = st.lap;
   const prevStatus = st.status;
   const prevCountTick = Math.ceil(st.countdownSec);
+  const prevRoulette = st.rouletteTimer;
+  const prevHeld = st.heldItem;
+  const prevAir = st.airY;
+  const prevSpin = st.spinOutTimer;
   stepKartRace(st, KART_INPUT_SCRATCH, dt, nowMs);
 
   // Zero-GC in-place snapshot update every frame; clone only on 65ms React HUD tick!
@@ -205,6 +218,11 @@ export function stepActiveKartRaceSim(ctx: EngineContext, dt: number, nowMs: num
     triggerWorldHaptic("heavy", ctx.reducedMotion);
     spawnDust3d(ctx, frame.player.x, 0.14, frame.player.z, 4);
   }
+  if (prevRoulette <= 0 && st.rouletteTimer > 0) { playWorldChime(780); triggerWorldHaptic("tap", ctx.reducedMotion); }
+  if (prevHeld === null && st.heldItem !== null) playWorldChime(1120);
+  if (prevHeld !== null && st.heldItem === null) { playWorldChime(960); triggerWorldHaptic("bump", ctx.reducedMotion); }
+  if (prevAir <= 0.05 && st.airY > 0.05) { playWorldChime(840); triggerWorldHaptic("bump", ctx.reducedMotion); }
+  if (prevSpin <= 0 && st.spinOutTimer > 0) { playWorldChime(320); triggerWorldHaptic("heavy", ctx.reducedMotion); }
   if (st.lap > prevLap) playWorldChime(880);
   if (prevStatus !== "finished" && st.status === "finished") playWorldChime(1046);
   if (frame.isDrifting || frame.boostActive || frame.inGravel) {
@@ -214,7 +232,8 @@ export function stepActiveKartRaceSim(ctx: EngineContext, dt: number, nowMs: num
       spawnDust3d(ctx, frame.player.x, 0.1, frame.player.z, 1);
     }
   }
-  if (nowMs - ctx.lastKartHudMs >= 65 || prevStatus !== st.status || st.lap !== prevLap) {
+  const itemChanged = prevHeld !== st.heldItem || (prevRoulette > 0) !== (st.rouletteTimer > 0);
+  if (nowMs - ctx.lastKartHudMs >= 65 || prevStatus !== st.status || st.lap !== prevLap || itemChanged) {
     ctx.lastKartHudMs = nowMs;
     ctx.state.onKartRaceChange?.(cloneKartFrameForReact(frame));
   }
@@ -333,11 +352,20 @@ export function applyActivityCamera(ctx: EngineContext, dt: number): boolean {
       camera.updateProjectionMatrix();
     }
     camera.up.set(0, 1, 0);
-    const camYaw = p.yaw + (p.visualYaw - p.yaw) * 0.26;
+    const camYaw = p.spinning ? p.yaw : p.yaw + (p.visualYaw - p.yaw) * 0.24;
     const back = (ctx.activeKartFrame.boostActive ? 6.6 : 5.7) * (isPortrait ? 1.15 : 1.0);
-    desiredTargetScratch.set(p.x - Math.sin(camYaw) * back, isPortrait ? 3.2 : 2.75, p.z - Math.cos(camYaw) * back);
+    const airLift = Math.max(0, p.hopY - 0.14);
+    desiredTargetScratch.set(
+      p.x - Math.sin(camYaw) * back,
+      (isPortrait ? 3.2 : 2.75) + airLift * 0.55,
+      p.z - Math.cos(camYaw) * back,
+    );
     camera.position.lerp(desiredTargetScratch, Math.min(1, dt * 9.5));
-    desiredTargetScratch.set(p.x + Math.sin(p.yaw) * 5.2, 0.85, p.z + Math.cos(p.yaw) * 5.2);
+    desiredTargetScratch.set(
+      p.x + Math.sin(p.yaw) * 5.2,
+      0.85 + airLift * 0.65,
+      p.z + Math.cos(p.yaw) * 5.2,
+    );
     orbit.lookAt.lerp(desiredTargetScratch, Math.min(1, dt * 11));
     camera.lookAt(orbit.lookAt);
     return true;

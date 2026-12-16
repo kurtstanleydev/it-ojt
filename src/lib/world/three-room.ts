@@ -8,7 +8,7 @@ import {
   OFFICE_TOP,
   STUDIO_OX,
   STUDIO_OY,
-} from "@/lib/world/layout";
+} from "@/lib/world/layout/layout-anchors";
 import { buildRoomDecor } from "@/lib/world/studio/room-decor";
 import { buildRoomShell } from "@/lib/world/studio/room-shell";
 import {

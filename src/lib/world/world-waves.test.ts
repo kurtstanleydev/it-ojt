@@ -89,11 +89,17 @@ import { createHitProxyKit } from "@/lib/world/three-utils";
 import {
   GP_CURB_OUTER_M,
   GP_GRAVEL_TRAPS,
+  GP_ITEM_BOX_SLOTS,
+  GP_JUMP_RAMPS,
+  GP_OIL_SLICKS,
+  GP_PRECOMPUTED_LOOP,
   GP_SPLINE_POINTS,
+  GP_START_FINISH_POS,
   GP_WALL_HALF_WIDTH_M,
   isInsideGpGravelTrap,
 } from "@/lib/world/vehicles/kart-gp-layout";
 import {
+  activatePlayerKartItem,
   createKartRaceState,
   snapshotKartRaceFrame,
   stepKartRace,
@@ -628,7 +634,54 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
     expect(tt.position).toBe(1);
     const trap = GP_GRAVEL_TRAPS[0]!;
     expect(isInsideGpGravelTrap(trap.x, trap.z)).toBe(true);
-    expect(isInsideGpGravelTrap(58, 10)).toBe(false);
+    expect(isInsideGpGravelTrap(GP_START_FINISH_POS.x, GP_START_FINISH_POS.z)).toBe(false);
+
+    // 1.1km GP Circuit: Harder Apex AI outpaces Pro & Club, obstacles (ramps/oil) & all 5 Power Items work!
+    expect(GP_PRECOMPUTED_LOOP.totalLength).toBeGreaterThan(1000);
+    const clubRace = createKartRaceState({ mode: "gp", difficulty: "club" });
+    const apexRace = createKartRaceState({ mode: "gp", difficulty: "apex" });
+    expect(apexRace.rivals[0]!.baseKph).toBeGreaterThan(clubRace.rivals[0]!.baseKph + 10);
+
+    // Item Box pickup -> roulette -> Nitro, Banana, Shell, Shield & Storm Zap activation
+    const itemRace = createKartRaceState({ mode: "gp", difficulty: "apex" });
+    itemRace.status = "racing";
+    const box0 = GP_ITEM_BOX_SLOTS[0]!;
+    itemRace.x = box0.x; itemRace.z = box0.z;
+    stepKartRace(itemRace, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, 200);
+    expect(itemRace.itemBoxes[0]!.respawnTimer).toBeGreaterThan(4.5);
+    expect(itemRace.rouletteTimer).toBeGreaterThan(0.5);
+    for (let i = 0; i < 45; i += 1) stepKartRace(itemRace, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, 220 + i * 20);
+    expect(itemRace.heldItem).not.toBeNull();
+
+    itemRace.heldItem = "banana";
+    expect(activatePlayerKartItem(itemRace)).toBe(true);
+    expect(itemRace.bananas.some((b) => b.active)).toBe(true);
+
+    itemRace.heldItem = "shell";
+    expect(activatePlayerKartItem(itemRace)).toBe(true);
+    expect(itemRace.shells.some((s) => s.active)).toBe(true);
+
+    itemRace.heldItem = "shield";
+    expect(activatePlayerKartItem(itemRace)).toBe(true);
+    expect(itemRace.shieldTimer).toBeGreaterThan(5.0);
+
+    itemRace.heldItem = "zap";
+    expect(activatePlayerKartItem(itemRace)).toBe(true);
+    expect(itemRace.rivals.some((r) => r.spinOutTimer > 0.5)).toBe(true);
+
+    // Jump Ramp launches kart airborne & landing triggers AIR BOOST!; Oil Slick triggers spin-out unless shielded
+    const ramp0 = GP_JUMP_RAMPS[0]!;
+    itemRace.x = ramp0.x; itemRace.z = ramp0.z; itemRace.airY = 0; itemRace.airVy = 0; itemRace.rampCooldown = 0;
+    stepKartRace(itemRace, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, 2000);
+    expect(itemRace.airVy).toBeGreaterThan(5);
+    for (let i = 0; i < 50; i += 1) stepKartRace(itemRace, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, 2020 + i * 20);
+    expect(itemRace.airY).toBe(0);
+    expect(itemRace.boostTimer).toBeGreaterThan(0.2);
+
+    const oil0 = GP_OIL_SLICKS[0]!;
+    itemRace.x = oil0.x; itemRace.z = oil0.z; itemRace.shieldTimer = 0; itemRace.boostTimer = 0; itemRace.oilCooldown = 0; itemRace.spinOutTimer = 0;
+    stepKartRace(itemRace, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, 4000);
+    expect(itemRace.spinOutTimer).toBeGreaterThan(0.4);
   });
 
   it("keeps Pandesal vendor, Sports Courts, Karting Circuit, and new food showcase props within draw-call budgets", () => {
@@ -654,12 +707,12 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
     expect(sports.interactables.length).toBeGreaterThanOrEqual(2);
     expect(karting.interactables.length).toBeGreaterThanOrEqual(1);
 
-    // Full-scale dedicated Karting GP arena batches cleanly & scales down cleanly on Potato
+    // Full-scale 1.1km dedicated Karting GP arena (with ramps, oil, cones, 12 ? boxes & pit graffiti) batches cleanly
     const gpArena = buildFullScaleKartGpArena(three, "high", 4);
-    gpArena.syncFrame(snapshotKartRaceFrame(createKartRaceState({ mode: "gp", difficulty: "pro" })));
+    gpArena.syncFrame(snapshotKartRaceFrame(createKartRaceState({ mode: "gp", difficulty: "apex" })));
     let gpHighDraws = 0;
     gpArena.root.traverse((o) => { if (o.visible && (o as three.Mesh).isMesh) gpHighDraws += 1; });
-    expect(gpHighDraws).toBeLessThanOrEqual(75);
+    expect(gpHighDraws).toBeLessThanOrEqual(92);
     gpArena.setQuality("potato");
     gpArena.syncFrame(snapshotKartRaceFrame(createKartRaceState({ mode: "time-trial" })));
     gpArena.applySky(getSkyPalette("night"));
@@ -737,9 +790,9 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
       }
     }
 
-    // 1b. Strict geometric non-self-intersection check across ALL 128 full-scale GP spline segments (curbs + walls)
+    // 1b. Strict geometric non-self-intersection check across ALL 176 full-scale 1.1km GP spline segments (curbs + walls)
     const gpCount = GP_SPLINE_POINTS.length;
-    expect(gpCount).toBe(128);
+    expect(gpCount).toBe(176);
     const gRx: number[] = [];
     const gRz: number[] = [];
     for (let i = 0; i < gpCount; i += 1) {

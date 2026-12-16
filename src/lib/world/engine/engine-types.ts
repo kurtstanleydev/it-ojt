@@ -122,7 +122,7 @@ export interface World3DHandle {
   startKartRace: (config?: KartRaceConfig) => void;
   restartKartRace: (config?: KartRaceConfig) => void;
   stopKartRace: () => void;
-  setKartControl: (patch: { throttle?: number; brake?: number; drift?: number; steer?: number }) => void;
+  setKartControl: (patch: { throttle?: number; brake?: number; drift?: number; steer?: number; useItem?: boolean }) => void;
   mountMotorcycle: (bikeId: string) => void;
   boardJeepney: (dest: WorldZoneId | "cruise", summonToStopId?: WorldZoneId) => void;
   setJeepneyDestination: (dest: WorldZoneId | "cruise") => void;
@@ -381,7 +381,7 @@ export interface EngineContext {
   activeKartRace: KartRaceState | null;
   activeKartFrame: KartRaceLiveFrame | null;
   lastKartHudMs: number;
-  kartTouch: { throttle: number; brake: number; drift: number; steer: number };
+  kartTouch: { throttle: number; brake: number; drift: number; steer: number; useItem: boolean };
   wasPickleballGlam: boolean;
 
   activeStoreVisual: StoreLiveVisualState | null;

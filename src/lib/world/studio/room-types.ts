@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import { TOWN_CENTER_X, TOWN_CENTER_Y } from "@/lib/world/layout";
+import { TOWN_CENTER_X, TOWN_CENTER_Y } from "@/lib/world/layout/layout-anchors";
 
 export const SCALE_3D = 0.025;
 
