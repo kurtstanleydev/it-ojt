@@ -42,16 +42,16 @@ export function createSkyDomeTexture(
       grad.addColorStop(0, skyTop);
       grad.addColorStop(0.22, skyTop);
       if (phase === "uwian") {
-        grad.addColorStop(0.38, "#6E5293");
-        grad.addColorStop(0.46, "#D87D7B");
+        grad.addColorStop(0.36, "#6A3B8F");
+        grad.addColorStop(0.45, "#DF5E72");
       } else if (phase === "dawn") {
-        grad.addColorStop(0.37, "#8297CE");
-        grad.addColorStop(0.46, "#F3B89E");
+        grad.addColorStop(0.36, "#6E8AD8");
+        grad.addColorStop(0.45, "#F29A8C");
       } else if (phase === "night") {
-        grad.addColorStop(0.36, "#101C3D");
+        grad.addColorStop(0.36, "#0C1940");
         grad.addColorStop(0.48, skyHorizon);
       } else {
-        grad.addColorStop(0.37, "#5CB5EE");
+        grad.addColorStop(0.36, "#3EB0FA");
       }
       grad.addColorStop(0.51, skyHorizon);
       grad.addColorStop(0.58, skyHorizon);
@@ -239,12 +239,12 @@ export function createMountainRidgeTexture(
     W,
     H,
     (ctx) => {
-      // Base vertical atmospheric valley-to-ridge gradient (multiplied by vertex + instance color)
+      // Base vertical atmospheric valley-to-ridge gradient (bright enough to avoid darkening instance hues)
       const bg = ctx.createLinearGradient(0, 0, 0, H);
-      bg.addColorStop(0, "#E6F0E8");
-      bg.addColorStop(0.35, "#CFDCD2");
-      bg.addColorStop(0.75, "#B0C4BE");
-      bg.addColorStop(1, "#9BB2B8");
+      bg.addColorStop(0, "#F6FBF2");
+      bg.addColorStop(0.38, "#E0EFE0");
+      bg.addColorStop(0.75, "#C5DDD4");
+      bg.addColorStop(1, "#B0CDD4");
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
 

@@ -323,19 +323,19 @@ export function buildTownPlaza(
 
   // 5. Layered Distant Rolling Tropical Neighbor Islands + Misty Mountain Ridge (outside 222m x 158m island)
   const hillSpecs: ReadonlyArray<[number, number, number, number, string]> = [
-    [-112, 182, 44, 13.6, "#488F83"],
-    [-40, 206, 46, 15.2, "#558E93"],
-    [72, 192, 54, 13.8, "#649B88"],
-    [146, 146, 36, 11.4, "#609E78"],
-    [-146, -118, 40, 11.2, "#69B375"],
-    [-54, -134, 46, 13.6, "#5FA86D"],
-    [58, -132, 44, 12.2, "#65B072"],
-    [148, -114, 38, 10.6, "#6BB578"],
-    [-162, 24, 36, 9.6, "#69B375"],
-    [162, 30, 38, 9.8, "#65B072"],
-    [-108, -172, 58, 21.5, "#5B948F"],
-    [18, -180, 64, 24.0, "#548C8A"],
-    [118, -166, 56, 20.4, "#5E9892"],
+    [-112, 182, 44, 13.6, "#3C9E88"],
+    [-40, 206, 46, 15.2, "#4698A2"],
+    [72, 192, 54, 13.8, "#52A884"],
+    [146, 146, 36, 11.4, "#4FAD6E"],
+    [-146, -118, 40, 11.2, "#52BF66"],
+    [-54, -134, 46, 13.6, "#44B45E"],
+    [58, -132, 44, 12.2, "#4CBC64"],
+    [148, -114, 38, 10.6, "#56C26C"],
+    [-162, 24, 36, 9.6, "#52BF66"],
+    [162, 30, 38, 9.8, "#4CBC64"],
+    [-108, -172, 58, 21.5, "#469894"],
+    [18, -180, 64, 24.0, "#3E9092"],
+    [118, -166, 56, 20.4, "#4A9E96"],
   ];
   const hillMat = new three.MeshLambertMaterial({
     map: createMountainRidgeTexture(three, anisotropy),
@@ -469,11 +469,11 @@ export function buildTownPlaza(
 
   function applyPlazaSky(sky: SkyPalette) {
     skylineWinMat.opacity = sky.litWindowAlpha;
-    hillMat.color.set(sky.isNight ? "#5C729A" : sky.phase === "uwian" ? "#E4B5A4" : sky.phase === "dawn" ? "#E6CCB8" : "#FFFFFF");
-    towerMat.color.set(sky.isNight ? "#7B90BA" : sky.phase === "uwian" ? "#E2B2A2" : sky.phase === "dawn" ? "#DFC6BC" : "#D8E4F2");
-    crownMat.color.set(sky.isNight ? "#1E2B4A" : sky.phase === "uwian" ? "#4B3B5E" : "#2F3F5E");
-    cityGlowMat.color.set(sky.isNight ? "#FFB86C" : "#FF9862");
-    cityGlowMat.opacity = sky.isNight ? 0.34 : sky.phase === "uwian" ? 0.24 : 0;
+    hillMat.color.set(sky.isNight ? "#48649C" : sky.phase === "uwian" ? "#F0AE94" : sky.phase === "dawn" ? "#F0C8AE" : "#FFFFFF");
+    towerMat.color.set(sky.isNight ? "#6882B8" : sky.phase === "uwian" ? "#E8A696" : sky.phase === "dawn" ? "#E4C0B4" : "#D2E2F6");
+    crownMat.color.set(sky.isNight ? "#1A2A52" : sky.phase === "uwian" ? "#4E3460" : "#2D4268");
+    cityGlowMat.color.set(sky.isNight ? "#FFB25C" : "#FF884D");
+    cityGlowMat.opacity = sky.isNight ? 0.42 : sky.phase === "uwian" ? 0.32 : 0;
     cityGlowPlane.visible = cityGlowMat.opacity > 0.01;
   }
 

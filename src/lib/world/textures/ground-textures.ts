@@ -79,7 +79,7 @@ export function createCloverMeadowTexture(
     size,
     size,
     (ctx) => {
-      ctx.fillStyle = "#62B45A";
+      ctx.fillStyle = "#58C446";
       ctx.fillRect(0, 0, size, size);
       for (let i = 0; i < 44; i += 1) {
         const r = 40 + hash2d(i, 1, 7) * 58;
@@ -88,8 +88,8 @@ export function createCloverMeadowTexture(
         const sunlit = i % 2 === 0;
         drawWrapped(size, cx, cy, r + 2, (ox, oy) => {
           const grad = ctx.createRadialGradient(ox, oy, 2, ox, oy, r);
-          grad.addColorStop(0, sunlit ? "rgba(182,236,112,0.16)" : "rgba(38,118,62,0.12)");
-          grad.addColorStop(1, sunlit ? "rgba(182,236,112,0)" : "rgba(38,118,62,0)");
+          grad.addColorStop(0, sunlit ? "rgba(198,248,96,0.24)" : "rgba(22,126,54,0.18)");
+          grad.addColorStop(1, sunlit ? "rgba(198,248,96,0)" : "rgba(22,126,54,0)");
           ctx.fillStyle = grad;
           ctx.beginPath();
           ctx.arc(ox, oy, r, 0, Math.PI * 2);
@@ -102,7 +102,7 @@ export function createCloverMeadowTexture(
         for (let col = -1; col <= 8; col += 1) {
           const tx = col * cell + shift + 18;
           const ty = row * cell + 22;
-          ctx.fillStyle = (row + col) % 2 === 0 ? "rgba(176,232,122,0.18)" : "rgba(44,128,64,0.12)";
+          ctx.fillStyle = (row + col) % 2 === 0 ? "rgba(186,244,104,0.22)" : "rgba(28,132,56,0.16)";
           ctx.beginPath();
           ctx.moveTo(tx, ty - 9);
           ctx.quadraticCurveTo(tx + 11, ty - 7, tx + 9, ty + 6);
@@ -117,23 +117,23 @@ export function createCloverMeadowTexture(
         const tilt = (hash2d(i, 6, 13) - 0.5) * 0.9;
         const len = 3.5 + hash2d(i, 7, 13) * 4.5;
         ctx.fillStyle =
-          i % 4 === 0 ? "rgba(36,112,56,0.26)"
-            : i % 4 === 1 ? "rgba(190,242,130,0.24)"
-              : i % 4 === 2 ? "rgba(52,138,68,0.22)"
-                : "rgba(134,198,92,0.22)";
+          i % 4 === 0 ? "rgba(24,118,48,0.3)"
+            : i % 4 === 1 ? "rgba(202,250,118,0.28)"
+              : i % 4 === 2 ? "rgba(42,148,60,0.26)"
+                : "rgba(146,216,86,0.26)";
         drawWrapped(size, bx, by, 8, (ox, oy) => {
           ctx.beginPath();
           ctx.ellipse(ox, oy, len, 1.5, tilt, 0, Math.PI * 2);
           ctx.fill();
         });
       }
-      for (let i = 0; i < 24; i += 1) {
+      for (let i = 0; i < 28; i += 1) {
         const fx = hash2d(i, 8, 19) * size;
         const fy = hash2d(i, 9, 19) * size;
-        ctx.fillStyle = i % 3 === 0 ? "rgba(255,253,240,0.68)" : i % 3 === 1 ? "rgba(254,240,138,0.6)" : "rgba(251,182,206,0.54)";
+        ctx.fillStyle = i % 3 === 0 ? "rgba(255,253,240,0.82)" : i % 3 === 1 ? "rgba(254,240,110,0.78)" : "rgba(251,164,200,0.72)";
         drawWrapped(size, fx, fy, 4, (ox, oy) => {
           ctx.beginPath();
-          ctx.arc(ox, oy, 1.9 + (i % 2) * 0.5, 0, Math.PI * 2);
+          ctx.arc(ox, oy, 2.0 + (i % 2) * 0.5, 0, Math.PI * 2);
           ctx.fill();
         });
       }
@@ -260,7 +260,7 @@ export function createBeachSandTexture(
     size,
     size,
     (ctx) => {
-      ctx.fillStyle = "#ECD6A6";
+      ctx.fillStyle = "#F4D590";
       ctx.fillRect(0, 0, size, size);
       // Wind-swept sand dune ripples (highlight crest + shaded trough)
       for (let y = 0; y < size; y += 28) {

@@ -45,7 +45,7 @@ export function lagoonGeometry(three: typeof THREE, foam: boolean) {
   const indices: number[] = [];
   const rings: ReadonlyArray<[number, string]> = foam
     ? [[-0.15, "#ffffff"], [1.65, "#ffffff"]]
-    : [[-0.3, "#a4e9cf"], [3, "#4bcabb"], [12, "#179eae"], [34, "#176d99"], [88, "#206a92"], [270, "#21547e"]];
+    : [[-0.3, "#9BF4D2"], [3, "#32D4C4"], [12, "#0EA8BA"], [34, "#0C72AB"], [88, "#10629C"], [270, "#124880"]];
   const color = new three.Color();
   const segments = 64;
   for (let side = 0; side < 4; side++) {
@@ -101,9 +101,9 @@ export function islandRidge(three: typeof THREE) {
     const ang = Math.atan2(z, x) / (Math.PI * 2) + 0.5;
     uv.setXY(i, ang * 2.0, Math.min(1, 1 - rawY));
     // Cool misty foothills -> lush deep forest mid-slopes -> sunlit mossy ridge crests
-    const r = 0.42 + h * 0.48;
-    const g = 0.58 + h * 0.39;
-    const b = 0.68 + h * 0.24;
+    const r = 0.56 + h * 0.44;
+    const g = 0.7 + h * 0.3;
+    const b = 0.74 + h * 0.22;
     colors.push(r, g, b);
   }
   geo.setAttribute("color", new three.Float32BufferAttribute(colors, 3));
