@@ -19,7 +19,7 @@ import {
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { RoleBadge } from "@/components/ui/role-badge";
 import { signOutWithTransition } from "@/lib/auth/auth-transition";
@@ -157,6 +157,8 @@ function HubRow({
   );
 }
 
+const emptySubscribe = () => () => {};
+
 export function MobileSettingsHub({
   userId,
   fullName,
@@ -172,12 +174,18 @@ export function MobileSettingsHub({
   const { resolvedTheme, setTheme } = useTheme();
   const [isSigningOut, setIsSigningOut] = useState(false);
 
-  const isDark = resolvedTheme === "dark";
+  const isHydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+  const isDark = isHydrated && resolvedTheme === "dark";
   const canReview = canReviewSubmissions(role);
   const tracksOjtHours = isInternTrackedRole(role);
 
   function handleToggleDarkMode() {
-    switchThemeWithTransition(isDark ? "light" : "dark", setTheme, true);
+    const currentlyDark = resolvedTheme === "dark";
+    switchThemeWithTransition(currentlyDark ? "light" : "dark", setTheme, true);
   }
 
   async function handleSignOut() {
@@ -312,11 +320,8 @@ export function MobileSettingsHub({
             aria-hidden="true"
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-subtle text-foreground/80"
           >
-            {isDark ? (
-              <Moon className="h-4 w-4 text-amber-300" />
-            ) : (
-              <Sun className="h-4 w-4" />
-            )}
+            <Moon className="hidden h-4 w-4 text-amber-300 dark:block" />
+            <Sun className="h-4 w-4 dark:hidden" />
           </span>
           <p className="text-[13.5px] font-medium leading-tight text-foreground">
             Dark Mode
@@ -328,17 +333,11 @@ export function MobileSettingsHub({
           aria-checked={isDark}
           aria-label="Toggle dark mode"
           onClick={handleToggleDarkMode}
-          className={cn(
-            "relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            isDark ? "bg-primary" : "bg-foreground/15 dark:bg-white/15",
-          )}
+          className="relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full bg-foreground/15 p-0.5 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-primary"
         >
           <span
             aria-hidden="true"
-            className={cn(
-              "h-6 w-6 rounded-full bg-white shadow-sm transition-transform duration-200 ease-[var(--ease-out)]",
-              isDark ? "translate-x-5" : "translate-x-0",
-            )}
+            className="h-6 w-6 translate-x-0 rounded-full bg-white shadow-sm transition-transform duration-200 ease-[var(--ease-out)] dark:translate-x-5"
           />
         </button>
       </div>

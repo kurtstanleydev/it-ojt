@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RoleBadge } from "@/components/ui/role-badge";
-import { getRoleSummary, isInternTrackedRole } from "@/lib/auth/roles";
+import { isInternTrackedRole } from "@/lib/auth/roles";
 import { buildMemberProfileHref } from "@/lib/profile/profile-links";
 import type { ProfileRole } from "@/types/database.types";
 
@@ -140,7 +140,7 @@ export function ProfileSettingsForm({
     <div className="space-y-0">
       {/* Identity Masthead */}
       <section className="space-y-5 pb-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="truncate text-[17px] font-semibold tracking-[-0.02em] text-foreground">
@@ -148,9 +148,11 @@ export function ProfileSettingsForm({
               </h2>
               <RoleBadge role={role} />
             </div>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              {getRoleSummary(role)}
-            </p>
+            {email ? (
+              <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
+                {email}
+              </p>
+            ) : null}
           </div>
 
           <Button
@@ -171,14 +173,9 @@ export function ProfileSettingsForm({
         </div>
 
         <div className="grid grid-cols-1 gap-4 border-t border-border pt-6 sm:grid-cols-[200px_minmax(0,1fr)] sm:items-center sm:gap-8">
-          <div>
-            <h3 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
-              Profile photo
-            </h3>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              Square avatar shown on shifts, feed, and directory.
-            </p>
-          </div>
+          <h3 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
+            Profile photo
+          </h3>
           <AvatarUploader
             userId={userId}
             name={fullName || initialFullName}
@@ -191,14 +188,9 @@ export function ProfileSettingsForm({
       <form onSubmit={handleSubmit} className="divide-y divide-border border-t border-border">
         {/* Section 1: Personal Identity */}
         <section className="grid grid-cols-1 gap-4 py-6 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-8">
-          <div>
-            <h3 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
-              Profile details
-            </h3>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              Shown across timeline entries, team directory, and feed posts.
-            </p>
-          </div>
+          <h3 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground sm:pt-1">
+            Profile details
+          </h3>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="min-w-0 space-y-1.5">
@@ -272,14 +264,9 @@ export function ProfileSettingsForm({
         {/* Section 2: OJT Schedule (Interns & Admin-Interns only) */}
         {tracksOjtHours ? (
           <section className="grid grid-cols-1 gap-4 py-6 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-8">
-            <div>
-              <h3 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
-                OJT schedule
-              </h3>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                Used to compute week numbers, pace estimates, and DTR totals.
-              </p>
-            </div>
+            <h3 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground sm:pt-1">
+              OJT schedule
+            </h3>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="min-w-0 space-y-1.5">
@@ -331,14 +318,9 @@ export function ProfileSettingsForm({
         {/* Section 3: School & Practicum Metadata (Interns & Admin-Interns only) */}
         {tracksOjtHours ? (
           <section className="grid grid-cols-1 gap-4 py-6 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-8">
-            <div>
-              <h3 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
-                School &amp; practicum
-              </h3>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                Printed in the header of your exported DTR reports.
-              </p>
-            </div>
+            <h3 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground sm:pt-1">
+              School &amp; practicum
+            </h3>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <PracticumFields

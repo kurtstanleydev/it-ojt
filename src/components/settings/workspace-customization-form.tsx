@@ -274,14 +274,9 @@ export function WorkspaceCustomizationForm({
 
       {/* Section 2: OJT Defaults & Accent Color */}
       <section className="grid grid-cols-1 gap-4 py-6 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-8">
-        <div>
-          <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
-            Defaults &amp; accent
-          </h2>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            Applied to new interns and workspace theme tokens.
-          </p>
-        </div>
+        <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground sm:pt-1">
+          Defaults &amp; accent
+        </h2>
 
         <div className="space-y-5">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -393,14 +388,9 @@ export function WorkspaceCustomizationForm({
 
       {/* Section 3: Preset Task Tags */}
       <section className="grid grid-cols-1 gap-4 py-6 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-8">
-        <div>
-          <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
-            Preset task tags
-          </h2>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            Quick-pick labels offered during photo upload and filtering.
-          </p>
-        </div>
+        <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground sm:pt-1">
+          Preset task tags
+        </h2>
 
         <div className="min-w-0">
           <PresetTagsEditor

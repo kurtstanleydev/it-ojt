@@ -4,7 +4,7 @@ import { KeyRound, Loader2, LogOut, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { signOutWithTransition } from "@/lib/auth/auth-transition";
 import type { SavedTheme } from "@/lib/preferences/constants";
@@ -16,10 +16,18 @@ interface AccountSessionSectionProps {
   email: string;
 }
 
+const emptySubscribe = () => () => {};
+
 export function AccountSessionSection({ email }: AccountSessionSectionProps) {
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const isHydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+  const activeTheme = isHydrated ? (resolvedTheme ?? "light") : null;
 
   function handleSelectTheme(nextTheme: SavedTheme) {
     if (resolvedTheme === nextTheme) return;
@@ -64,7 +72,7 @@ export function AccountSessionSection({ email }: AccountSessionSectionProps) {
                 { id: "dark", label: "Dark", icon: Moon },
               ] as const
             ).map(({ id, label, icon: Icon }) => {
-              const active = (resolvedTheme ?? "light") === id;
+              const active = activeTheme === id;
               return (
                 <button
                   key={id}
