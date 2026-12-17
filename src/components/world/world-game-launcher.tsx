@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import {
   GAME_THEME_SPECS,
   GameThemeHeaderArt,
@@ -42,6 +42,17 @@ export function GameLauncherDialog({
 }: GameLauncherDialogProps) {
   const spec = GAME_THEME_SPECS[theme];
 
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        onClose();
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
   return (
     <div
       role="dialog"
@@ -59,7 +70,7 @@ export function GameLauncherDialog({
           "flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-2xl border bg-surface text-foreground [@media(max-height:520px)]:max-h-[96dvh] [@media(max-height:520px)]:max-w-[520px]",
           spec.cardRingClass,
           maxWidthClass,
-          uiFx.cardShadows && "shadow-[var(--shadow-popover)]",
+          uiFx.cardShadows && "popover-enter shadow-[var(--shadow-popover)]",
         )}
       >
         <header

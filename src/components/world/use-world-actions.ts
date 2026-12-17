@@ -103,16 +103,6 @@ const PH_STREET_INTERACTIONS: Partial<
     activity: "stopped by Aling Nena's Sari-Sari Store",
     freq: 700,
   },
-  "piso-wifi": {
-    lines: [
-      "Nag-hulog ng ₱5 sa Piso WiFi — 1 hour unli browse!",
-      "Connected to OJT_PISOWIFI_5G! Pause time later!",
-      "Insert coin: 15 mins Piso WiFi activated!",
-    ],
-    emote: "focus",
-    activity: "connected to OJT Piso WiFi 5G",
-    freq: 920,
-  },
   "taho-cart": {
     lines: [
       "Tahooo! Extra arnibal at sago, Manong!",

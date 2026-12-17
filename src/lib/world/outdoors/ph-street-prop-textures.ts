@@ -44,116 +44,185 @@ function drawPosteFlyerTile(
 ): void {
   ctx.save();
   ctx.translate(ox, oy);
-  const bg =
+  ctx.clearRect(0, 0, w, h);
+
+  // Underlying torn old poster scrap ("palimpsest" effect on real PH poles)
+  ctx.save();
+  ctx.translate(w * 0.52, h * 0.51);
+  ctx.rotate(kind === "tubero" ? -0.05 : 0.045);
+  ctx.fillStyle = kind === "bedspacer" ? "#E8DFC8" : "#DFD9CC";
+  ctx.fillRect(-w * 0.45, -h * 0.45, w * 0.9, h * 0.88);
+  ctx.restore();
+
+  // Sun-faded, weathered colored bond paper (no artificial thick black computer border)
+  const pad = 10;
+  const pw = w - pad * 2;
+  const ph = h - pad * 2;
+  const paperBg =
     kind === "poso-negro"
-      ? "#FEF08A"
+      ? "#F3E496"
       : kind === "tubero"
-        ? "#DBEAFE"
+        ? "#D6E4EE"
         : kind === "bedspacer"
-          ? "#FCE7F3"
-          : "#FFFFFF";
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = "#111827";
-  ctx.lineWidth = 6;
-  ctx.strokeRect(4, 4, w - 8, h - 8);
+          ? "#F1CEDB"
+          : "#EAE7DF";
+  ctx.fillStyle = paperBg;
+  ctx.fillRect(pad, pad, pw, ph);
+
+  // Subtle rain/sun weathering wash + photocopy grain
+  const rainWash = ctx.createLinearGradient(0, pad, 0, h - pad);
+  rainWash.addColorStop(0, "rgba(120, 102, 78, 0.16)");
+  rainWash.addColorStop(0.28, "rgba(255, 255, 255, 0.06)");
+  rainWash.addColorStop(0.82, "rgba(87, 75, 58, 0.08)");
+  rainWash.addColorStop(1, "rgba(71, 61, 48, 0.22)");
+  ctx.fillStyle = rainWash;
+  ctx.fillRect(pad, pad, pw, ph);
+
+  ctx.fillStyle = "rgba(45, 38, 30, 0.055)";
+  for (let i = 0; i < 28; i += 1) {
+    ctx.fillRect(pad + ((i * 53) % (pw - 6)), pad + ((i * 37) % (ph - 10)), 2 + (i % 3), 2 + (i % 4));
+  }
+
+  // Soft paper edge crease
+  ctx.strokeStyle = "rgba(30, 41, 59, 0.24)";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(pad + 0.5, pad + 0.5, pw - 1, ph - 1);
+
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const cx = w * 0.5;
 
   if (kind === "poso-negro") {
-    ctx.fillStyle = "#DC2626";
-    ctx.fillRect(8, 8, w - 16, 48);
-    ctx.fillStyle = "#FFFFFF";
-    ctx.font = "900 24px ui-sans-serif, system-ui, sans-serif";
-    ctx.fillText("SIPHONING", cx, 32, w - 24);
-    ctx.fillStyle = "#111827";
-    ctx.font = "900 28px ui-sans-serif, system-ui, sans-serif";
-    ctx.fillText("POSO NEGRO", cx, 88, w - 22);
+    // Classic weathered Malabanan Siphoning bond-paper flyer
     ctx.fillStyle = "#B91C1C";
-    ctx.font = "800 18px ui-monospace, monospace";
-    ctx.fillText("MALABANAN 24/7", cx, 124, w - 22);
-    ctx.fillStyle = "#1E293B";
-    ctx.font = "700 15px ui-monospace, monospace";
-    ctx.fillText("DECLOGGING · FAST", cx, 154, w - 22);
-    ctx.fillStyle = "#1D4ED8";
-    ctx.font = "900 18px ui-monospace, monospace";
-    ctx.fillText("0917-OJT-8888", cx, 186, w - 22);
-  } else if (kind === "tubero") {
-    ctx.fillStyle = "#1D4ED8";
-    ctx.fillRect(8, 8, w - 16, 48);
-    ctx.fillStyle = "#FACC15";
-    ctx.font = "900 26px ui-sans-serif, system-ui, sans-serif";
-    ctx.fillText("TUBERO 24/7", cx, 32, w - 24);
-    ctx.fillStyle = "#0F172A";
-    ctx.font = "900 22px ui-sans-serif, system-ui, sans-serif";
-    ctx.fillText("BARADONG LABABO", cx, 86, w - 22);
-    ctx.font = "800 18px ui-sans-serif, system-ui, sans-serif";
-    ctx.fillText("CR · DRAINAGE", cx, 118, w - 22);
-    ctx.fillStyle = "#DC2626";
-    ctx.font = "900 20px ui-monospace, monospace";
-    ctx.fillText("MURA & PULIDO!", cx, 150, w - 22);
-    ctx.fillStyle = "#0F172A";
-    ctx.font = "800 16px ui-monospace, monospace";
-    ctx.fillText("CALL KUYA BOY", cx, 184, w - 22);
-  } else if (kind === "bedspacer") {
-    ctx.fillStyle = "#BE185D";
-    ctx.fillRect(8, 8, w - 16, 48);
-    ctx.fillStyle = "#FFFFFF";
-    ctx.font = "900 24px ui-sans-serif, system-ui, sans-serif";
-    ctx.fillText("BEDSPACER", cx, 32, w - 24);
-    ctx.fillStyle = "#111827";
-    ctx.font = "900 22px ui-sans-serif, system-ui, sans-serif";
-    ctx.fillText("FOR OJT INTERNS", cx, 84, w - 22);
-    ctx.fillStyle = "#047857";
-    ctx.font = "900 21px ui-monospace, monospace";
-    ctx.fillText("FREE WIFI · AC", cx, 122, w - 22);
-    ctx.fillStyle = "#1E293B";
-    ctx.font = "800 17px ui-monospace, monospace";
-    ctx.fillText("NEAR STUDIO", cx, 154, w - 22);
-    ctx.fillStyle = "#BE185D";
-    ctx.font = "900 17px ui-monospace, monospace";
-    ctx.fillText("TEXT ATE NENA", cx, 186, w - 22);
-  } else {
-    ctx.fillStyle = "#DC2626";
-    ctx.fillRect(8, 8, w - 16, 60);
-    ctx.fillStyle = "#FFFFFF";
-    ctx.font = "900 22px ui-sans-serif, system-ui, sans-serif";
-    ctx.fillText("BAWAL MAGDIKIT", cx, 28, w - 24);
-    ctx.fillText("NG POSTER DITO", cx, 52, w - 24);
-    // Ironic tilted mini poso-negro sticker pasted right over it!
+    ctx.fillRect(pad + 6, pad + 10, pw - 12, 42);
+    ctx.fillStyle = "#FAF5E8";
+    ctx.font = "900 23px Impact, 'Arial Black', sans-serif";
+    ctx.fillText("MALABANAN", cx, pad + 32, pw - 22);
+    ctx.fillStyle = "#18181B";
+    ctx.font = "900 25px Impact, 'Arial Black', sans-serif";
+    ctx.fillText("POSO NEGRO", cx, pad + 78, pw - 18);
+    ctx.fillStyle = "#991B1B";
+    ctx.font = "800 15px ui-sans-serif, sans-serif";
+    ctx.fillText("SIPHONING · DECLOGGING", cx, pad + 106, pw - 18);
+    ctx.fillStyle = "#27272A";
+    ctx.font = "700 13px ui-monospace, monospace";
+    ctx.fillText("24/7 FAST SERVICE · MURA", cx, pad + 132, pw - 18);
+    // Hand-scrawled Pentel pen contact number
     ctx.save();
-    ctx.translate(cx + 4, 146);
-    ctx.rotate(-0.11);
+    ctx.translate(cx, pad + 162);
+    ctx.rotate(-0.025);
+    ctx.fillStyle = "#1E3A8A";
+    ctx.font = "900 19px ui-monospace, monospace";
+    ctx.fillText("0917-542-8819", 0, 0, pw - 20);
+    ctx.restore();
+  } else if (kind === "tubero") {
+    // Authentic Lipat Bahay / Trucking photocopy flyer
+    ctx.fillStyle = "#1E3A8A";
+    ctx.fillRect(pad + 6, pad + 10, pw - 12, 40);
     ctx.fillStyle = "#FEF08A";
-    ctx.fillRect(-74, -48, 148, 96);
-    ctx.strokeStyle = "#B91C1C";
-    ctx.lineWidth = 4;
-    ctx.strokeRect(-74, -48, 148, 96);
-    ctx.fillStyle = "#DC2626";
-    ctx.font = "900 19px ui-sans-serif, system-ui, sans-serif";
-    ctx.fillText("POSO NEGRO", 0, -16);
-    ctx.fillStyle = "#111827";
-    ctx.font = "800 15px ui-monospace, monospace";
+    ctx.font = "900 23px Impact, 'Arial Black', sans-serif";
+    ctx.fillText("LIPAT BAHAY", cx, pad + 31, pw - 20);
+    // Minimal photocopied closed-van truck silhouette
+    ctx.fillStyle = "#1E293B";
+    ctx.fillRect(cx - 34, pad + 62, 44, 24);
+    ctx.fillRect(cx + 12, pad + 69, 20, 17);
+    ctx.beginPath();
+    ctx.arc(cx - 20, pad + 88, 6, 0, Math.PI * 2);
+    ctx.arc(cx + 22, pad + 88, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#18181B";
+    ctx.font = "800 16px ui-sans-serif, sans-serif";
+    ctx.fillText("L300 · CLOSED VAN · ELF", cx, pad + 114, pw - 18);
+    ctx.fillStyle = "#B91C1C";
+    ctx.font = "800 14px ui-monospace, monospace";
+    ctx.fillText("MAY PAHINANTE · 24 HRS", cx, pad + 138, pw - 18);
+    ctx.fillStyle = "#18181B";
+    ctx.font = "900 17px ui-monospace, monospace";
+    ctx.fillText("0928-411-0932", cx, pad + 164, pw - 20);
+  } else if (kind === "bedspacer") {
+    // Classic pink/salmon Bedspace For Rent flyer with handwritten marker price
+    ctx.fillStyle = "#9D174D";
+    ctx.fillRect(pad + 6, pad + 10, pw - 12, 40);
+    ctx.fillStyle = "#FDF2F8";
+    ctx.font = "900 22px Impact, 'Arial Black', sans-serif";
+    ctx.fillText("BEDSPACE FOR RENT", cx, pad + 31, pw - 18);
+    ctx.fillStyle = "#18181B";
+    ctx.font = "800 17px ui-sans-serif, sans-serif";
+    ctx.fillText("LADIES / GENTS · STUDENTS", cx, pad + 74, pw - 18);
+    ctx.save();
+    ctx.translate(cx, pad + 106);
+    ctx.rotate(0.02);
+    ctx.fillStyle = "#B91C1C";
+    ctx.font = "900 23px ui-monospace, monospace";
+    ctx.fillText("₱2,500 / MO", 0, 0, pw - 20);
+    ctx.restore();
+    ctx.fillStyle = "#27272A";
+    ctx.font = "700 13px ui-monospace, monospace";
+    ctx.fillText("FREE WIFI · TUBIG · ILAW", cx, pad + 136, pw - 18);
+    ctx.fillStyle = "#831843";
+    ctx.font = "800 16px ui-monospace, monospace";
+    ctx.fillText("TXT: 0915-774-2091", cx, pad + 164, pw - 18);
+  } else {
+    // Weathered "BAWAL MAGDIKIT" notice ironically covered by a crooked yellow Malabanan sticker
+    ctx.fillStyle = "#991B1B";
+    ctx.fillRect(pad + 6, pad + 10, pw - 12, 52);
+    ctx.fillStyle = "#F5F5F4";
+    ctx.font = "900 20px Impact, 'Arial Black', sans-serif";
+    ctx.fillText("BAWAL MAGDIKIT", cx, pad + 26, pw - 22);
+    ctx.fillText("NG POSTER DITO", cx, pad + 48, pw - 22);
+    ctx.save();
+    ctx.translate(cx + 6, pad + 136);
+    ctx.rotate(-0.12);
+    ctx.fillStyle = "#F3E496";
+    ctx.fillRect(-72, -42, 144, 84);
+    ctx.strokeStyle = "rgba(153, 27, 27, 0.72)";
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(-72, -42, 144, 84);
+    ctx.fillStyle = "#B91C1C";
+    ctx.font = "900 18px Impact, sans-serif";
+    ctx.fillText("MALABANAN", 0, -14);
+    ctx.fillStyle = "#18181B";
+    ctx.font = "800 13px ui-monospace, monospace";
     ctx.fillText("24/7 SIPHONING", 0, 10);
-    ctx.fillText("TEXT NOW!", 0, 32);
+    ctx.fillText("0917-542-8819", 0, 29);
     ctx.restore();
   }
 
-  // Authentic masking-tape corners + bottom tear-off phone-number fringe!
-  ctx.fillStyle = "rgba(253, 230, 138, 0.78)";
-  ctx.fillRect(6, 4, 34, 12);
-  ctx.fillRect(w - 40, 4, 34, 12);
-  ctx.strokeStyle = "rgba(15, 23, 42, 0.45)";
-  ctx.lineWidth = 2;
+  // Yellowed translucent packing/masking tape strips (angled naturally)
+  ctx.save();
+  ctx.fillStyle = "rgba(232, 212, 148, 0.72)";
+  ctx.translate(pad + 24, pad + 6);
+  ctx.rotate(-0.18);
+  ctx.fillRect(-20, -6, 40, 12);
+  ctx.restore();
+  ctx.save();
+  ctx.fillStyle = "rgba(232, 212, 148, 0.72)";
+  ctx.translate(w - pad - 24, pad + 8);
+  ctx.rotate(0.14);
+  ctx.fillRect(-20, -6, 40, 12);
+  ctx.restore();
+
+  // Authentic "tilapia" tear-off phone number tabs at bottom (with 2 tabs already ripped off!)
+  const tabY = h - pad - 30;
+  ctx.strokeStyle = "rgba(30, 41, 59, 0.42)";
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(8, h - 34);
-  ctx.lineTo(w - 8, h - 34);
-  for (let tx = 28; tx < w - 16; tx += 24) {
-    ctx.moveTo(tx, h - 34);
-    ctx.lineTo(tx, h - 6);
+  ctx.moveTo(pad + 4, tabY);
+  ctx.lineTo(w - pad - 4, tabY);
+  for (let tx = pad + 26; tx < w - pad - 12; tx += 22) {
+    ctx.moveTo(tx, tabY);
+    ctx.lineTo(tx, h - pad);
   }
   ctx.stroke();
+  // Missing ripped-off tabs (reveals pole/background)
+  ctx.clearRect(pad + 48, tabY + 2, 21, 30);
+  ctx.clearRect(w - pad - 56, tabY + 2, 21, 30);
+
+  // Subtle heavy-duty staple marks
+  ctx.fillStyle = "#52525B";
+  ctx.fillRect(pad + 8, pad + 86, 8, 2);
+  ctx.fillRect(w - pad - 16, pad + 92, 8, 2);
   ctx.restore();
 }
 

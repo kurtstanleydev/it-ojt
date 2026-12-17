@@ -16,7 +16,7 @@
 | Layout, hitboxes, pathfinding, realtime helpers | `src/lib/world/world.test.ts` |
 | Visual WebGL2 + DOM HUD | `npm run verify:visual -- --presets=badm,kart,island` |
 
-## `src/lib/world` (250 files)
+## `src/lib/world` (251 files)
 
 ### (root)
 - `avatar-accessories.ts` (365L) — buildAvatarAccessory
@@ -53,10 +53,11 @@
 - `three-town-shops.ts` (127L) — buildThreeTownShops
 - `three-utils.ts` (200L) — createHitProxyKit, makeHitProxy, makeFaceBox
 - `three-vfx.ts` (399L) — createWorldVfxSystem
-- `types.ts` ([!478L]) — t:WorldSkyMood, t:ResolvedSkyPhase
+- `types.ts` ([!477L]) — t:WorldSkyMood, t:ResolvedSkyPhase
 - `world-queries.ts` (341L) — getWorldInitialData
 
 ### audio
+- `audio/audio-unlock.ts` (36L) — bindWorldSoundscapeWithUnlock
 - `audio/moto-audio-engine.ts` (284L) — updateMotoAudio, stopMotoAudio, releaseMotoAudioContext
 - `audio/moto-audio-graph.ts` (362L) — resolveMotoAudioTier, setMotoWorkletParam, buildLiveMotoSynth
 - `audio/moto-audio-profiles.ts` (377L) — ACOUSTIC_PROFILES, createExhaustCanisterIrSamples, getExhaustCanisterIrBuffer
@@ -171,7 +172,7 @@
 ### layout
 - `layout/layout-anchors.ts` (418L) — SHOP_ZONE_IDS, isShopZoneId, SHOP_INTERIOR_BOUNDS
 - `layout/layout-colliders.ts` (290L) — resolveInteriorMovement, buildWorldHitboxes, buildWorldHitboxGrid
-- `layout/layout-stations.ts` (453L) — EXPEDITION_MILESTONES, DESK_TIER_LABELS, OJT_FORTUNES
+- `layout/layout-stations.ts` (445L) — EXPEDITION_MILESTONES, DESK_TIER_LABELS, OJT_FORTUNES
 - `layout/layout-street-anchors.ts` (182L) — POSTE_COORDS, VINTAGE_LAMP_COORDS, TRAFFIC_SIGNAL_COORDS
 
 ### npc
@@ -183,7 +184,7 @@
 - `outdoors/coastal-landmarks.ts` (75L) — buildCoastalLandmarks
 - `outdoors/coastal-ocean-wildlife.ts` (356L) — buildCoastalOceanWildlife
 - `outdoors/coastal-park-features.ts` ([!475L]) — buildCoastalParkFeatures
-- `outdoors/contact-ao-decals.ts` (156L) — buildOutdoorContactAoSpecs, buildOutdoorContactAo
+- `outdoors/contact-ao-decals.ts` (154L) — buildOutdoorContactAoSpecs, buildOutdoorContactAo
 - `outdoors/district-basketball-bot.ts` (266L) — buildBasketballBotRig
 - `outdoors/district-basketball-fx.ts` (464L) — createCourtTexture, createBasketballTexture, buildBasketballCourtFx
 - `outdoors/district-basketball-team.ts` (416L) — buildBasketballTeamPool
@@ -191,9 +192,9 @@
 - `outdoors/district-campus-waterfront.ts` (418L) — buildCampusAndWaterfrontDistrict
 - `outdoors/district-jeepney.ts` (312L) — buildJeepneyDistrict
 - `outdoors/district-shared.ts` (73L) — createDistrictMaterials, createMiniSignTexture
-- `outdoors/filipino-acnh-anchors.ts` (117L) — PH_STREET_SIGN_SPECS, PISO_WIFI_POS, SARI_SARI_POS
+- `outdoors/filipino-acnh-anchors.ts` (115L) — PH_STREET_SIGN_SPECS, SARI_SARI_POS, BAYSIDE_SHED_POS
 - `outdoors/filipino-acnh-flora.ts` (230L) — buildFilipinoAcnhFlora
-- `outdoors/filipino-acnh-village.ts` (122L) — buildFilipinoAcnhVillage
+- `outdoors/filipino-acnh-village.ts` (120L) — buildFilipinoAcnhVillage
 - `outdoors/foliage-instanced.ts` (460L) — buildInstancedFoliage
 - `outdoors/island-geometry.ts` (112L) — palmLeaf, palmTrunk, lagoonGeometry
 - `outdoors/jeepney-builder.ts` (363L) — buildPhilippineJeepneyRig
@@ -215,9 +216,9 @@
 - `outdoors/pandesal-vendor.ts` (408L) — buildPandesalVendor
 - `outdoors/ph-street-carts-extra.ts` (376L) — buildExtraPhStreetCartsAndSheds
 - `outdoors/ph-street-carts.ts` (337L) — buildPhStreetCartsAndSheds
-- `outdoors/ph-street-prop-textures.ts` (365L) — POSTE_FLYER_UV_RECTS, PH_SIGN_UV_RECTS, createPosteFlyerAtlasTexture
-- `outdoors/ph-street-textures.ts` (211L) — createSariSariSachetsTexture, createSodaCoolerGlassTexture, createCorrugatedYeroTexture
-- `outdoors/ph-street-vendors.ts` (420L) — buildPhStreetVendors
+- `outdoors/ph-street-prop-textures.ts` (434L) — POSTE_FLYER_UV_RECTS, PH_SIGN_UV_RECTS, createPosteFlyerAtlasTexture
+- `outdoors/ph-street-textures.ts` (142L) — createSariSariSachetsTexture, createSodaCoolerGlassTexture, createCorrugatedYeroTexture
+- `outdoors/ph-street-vendors.ts` (310L) — buildPhStreetVendors
 - `outdoors/ph-urban-road-props.ts` (324L) — buildPhUrbanRoadProps
 - `outdoors/racquet-equipment-props.ts` (420L) — RACQUET_OPT_OPTS, createBubbleGuardTexture, createBadmintonRacketProp
 - `outdoors/racquet-rival-rig.ts` (172L) — buildArticulatedRivalRig
@@ -230,7 +231,7 @@
 - `outdoors/sports-courts.ts` (229L) — BADMINTON_COURT_POS, BADMINTON_INTERACT_POS, PICKLEBALL_COURT_POS
 - `outdoors/street-details.ts` (330L) — buildStreetDetails
 - `outdoors/street-motorcycles.ts` (342L) — buildMotorcycleMesh
-- `outdoors/street-poste.ts` (456L) — buildStreetPostes
+- `outdoors/street-poste.ts` (458L) — buildStreetPostes
 - `outdoors/street-traffic-signs.ts` (417L) — getIntersectionSignalPhase, buildStreetTrafficSigns
 - `outdoors/street-tricycles.ts` ([!469L]) — buildTricycleMesh
 - `outdoors/terrain-atmosphere.ts` (380L) — buildTerrainAtmosphere
@@ -264,7 +265,7 @@
 - `studio/room-decor.ts` (418L) — buildRoomDecor
 - `studio/room-shell.ts` (464L) — buildRoomShell
 - `studio/room-types.ts` (86L) — SCALE_3D, to3dX, to3dZ
-- `studio/studio-graffiti.ts` (226L) — addStudioExteriorGraffiti
+- `studio/studio-graffiti.ts` (266L) — addStudioExteriorGraffiti
 - `studio/studio-zones.ts` (143L) — buildStudioZones
 - `studio/zone-pantry.ts` (223L) — buildPantryZone
 - `studio/zone-playroom-props.ts` (199L) — buildPlayroomTttAndArcade
@@ -305,11 +306,11 @@
 ### (root)
 - `use-store-experience.ts` (339L) — useStoreExperience
 - `use-store-shop-actions.ts` (386L) — useStoreShopActions
-- `use-world-actions.ts` (446L) — useWorldActions
+- `use-world-actions.ts` (436L) — useWorldActions
 - `use-world-control-settings.ts` (80L) — useWorldControlSettings
 - `use-world-extras.ts` (268L) — useWorldExtras
 - `use-world-realtime.ts` ([!476L]) — useWorldRealtime
-- `use-world-session.ts` ([!496L]) — useWorldSessionEffects
+- `use-world-session.ts` ([!493L]) — useWorldSessionEffects
 - `use-world-viewport.ts` (262L) — useWorldOnboarding, useWorldViewport
 - `world-active-modal.tsx` (307L) — WorldActiveModal
 - `world-avatar-preview-3d.tsx` (357L) — WorldAvatarPreview3D
@@ -327,7 +328,7 @@
 - `world-desk-customizer.tsx` (378L) — WorldDeskCustomizer, DeskShowcaseViewBar
 - `world-desk-panel.tsx` (454L) — WorldDeskPanel
 - `world-expedition-panel.tsx` (239L) — WorldExpeditionPanel
-- `world-game-launcher.tsx` (227L) — GameLauncherDialog, GameSettingRow, GameSegmentedControl
+- `world-game-launcher.tsx` (239L) — GameLauncherDialog, GameSettingRow, GameSegmentedControl
 - `world-game-themes.tsx` (266L) — GAME_THEME_SPECS, GameThemeHeaderArt
 - `world-gym-minigame-hud.tsx` (442L) — WorldGymMinigameHud
 - `world-hud.tsx` ([!482L]) — WORLD_EMOTES, WorldFloatingTopHud, WorldFloatingBottomHud
@@ -349,7 +350,7 @@
 - `world-menu-shortcuts-section.tsx` (62L) — WorldMenuShortcutsSection
 - `world-menu-style-tab.tsx` (454L) — WorldMenuStyleTab
 - `world-menu-team-tab.tsx` (183L) — WorldMenuTeamTab
-- `world-minigame-pause.tsx` (192L) — MinigameMatchMenu
+- `world-minigame-pause.tsx` (205L) — MinigameMatchMenu
 - `world-minigame-setup.tsx` (296L) — BoxingPreMatchSetup, BasketballPreMatchSetup
 - `world-minigame-tutorial.tsx` ([!484L]) — useMinigamePractice, MinigameTutorialButton, WorldMinigamePracticeBanner
 - `world-minimap-avatars.tsx` (149L) — WorldCityMapAvatarPins

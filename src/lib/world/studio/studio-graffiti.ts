@@ -3,175 +3,215 @@ import { OFFICE_LEFT, OFFICE_RIGHT } from "@/lib/world/layout/layout-anchors";
 import { SCALE_3D, to3dX, type RoomGeometryBounds } from "@/lib/world/studio/room-types";
 import { makeCanvasTexture } from "@/lib/world/three-textures";
 
-function drawPaintDrips(
+function drawSprayDrips(
   ctx: CanvasRenderingContext2D,
   color: string,
   xs: readonly number[],
   yStart: number,
+  alpha = 0.82,
 ) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
   ctx.fillStyle = color;
   for (let i = 0; i < xs.length; i += 1) {
     const x = xs[i]!;
-    const h = 10 + ((i * 19 + 7) % 24);
-    ctx.fillRect(x, yStart, 3, h);
+    const h = 10 + ((i * 19 + 7) % 26);
+    ctx.fillRect(x, yStart, 2.2, h);
     ctx.beginPath();
-    ctx.arc(x + 1.5, yStart + h, 2.2, 0, Math.PI * 2);
+    ctx.arc(x + 1.1, yStart + h, 1.8, 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.restore();
 }
 
-/** High-resolution Pinoy pader graffiti mural painted flush onto the blank West exterior wall of OJT Studio. */
+function drawOversprayHalo(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  rx: number,
+  ry: number,
+  rgbaInner: string,
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1, ry / rx);
+  const grad = ctx.createRadialGradient(0, 0, rx * 0.12, 0, 0, rx);
+  grad.addColorStop(0, rgbaInner);
+  grad.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(0, 0, rx, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Authentic weathered Metro Manila concrete pader mural painted flush onto the West exterior wall:
+ * - Monsoon grime, faded buff-paint patches & spray mist
+ * - Direct concrete Barangay stencil ("BAWAL UMIHI DITO · MULTA ₱500") with stencil bleed
+ * - 2-color Manila Throw-Up ("PADAYON") with 3D drop shadow, Baybayin tag & organic spray drips
+ * - Weathered Malabanan wall stencil & hand-scrawled OJT neighborhood tags
+ */
 function makeStudioWestGraffitiTex(three: typeof THREE, anisotropy: number) {
   return makeCanvasTexture(three, 1024, 288, (ctx) => {
     ctx.clearRect(0, 0, 1024, 288);
 
-    // Subtle weathered mortar / bottom sidewalk splatter
-    for (let i = 0; i < 65; i += 1) {
-      ctx.fillStyle = i % 3 === 0 ? "rgba(30,41,59,0.08)" : "rgba(120,113,108,0.09)";
+    // 1. Tropical concrete grime, monsoon damp streaks & faded old paint-over "buff" patches
+    for (let i = 0; i < 85; i += 1) {
+      ctx.fillStyle = i % 3 === 0 ? "rgba(30,41,59,0.065)" : "rgba(108,99,88,0.075)";
       ctx.beginPath();
-      ctx.arc((i * 89) % 1024, 210 + ((i * 37) % 72), 4 + (i % 9), 0, Math.PI * 2);
+      ctx.arc((i * 89) % 1024, 185 + ((i * 37) % 98), 4 + (i % 10), 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.fillStyle = "rgba(180, 173, 160, 0.14)";
+    ctx.fillRect(310, 44, 240, 128);
+    ctx.fillRect(680, 118, 220, 96);
 
-    // 1. LEFT SECTION: Classic Pinoy Barangay Stencil "BAWAL UMIHI DITO" + cheeky spray-paint "TITE" vandalism!
+    // 2. LEFT: Authentic direct-on-concrete Barangay Stencil (no sterile UI frame!)
+    drawOversprayHalo(ctx, 168, 92, 138, 62, "rgba(153, 27, 27, 0.14)");
     ctx.save();
-    ctx.translate(34, 48);
-    ctx.rotate(-0.02);
-    ctx.fillStyle = "rgba(15,23,42,0.88)";
-    ctx.fillRect(-8, -8, 304, 114);
-    ctx.strokeStyle = "#F8FAFC";
-    ctx.lineWidth = 4;
-    ctx.strokeRect(-4, -4, 296, 106);
-    ctx.fillStyle = "#DC2626";
-    ctx.fillRect(2, 2, 284, 54);
-    ctx.fillStyle = "#FFFFFF";
-    ctx.font = "900 28px Impact, ui-sans-serif, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("BAWAL UMIHI DITO!", 144, 39, 272);
-    ctx.fillStyle = "#FDE047";
-    ctx.font = "800 16px ui-monospace, monospace";
-    ctx.fillText("MULTA ₱500 · MAY CCTV (CHAROT)", 144, 80, 276);
-    ctx.textAlign = "left";
+    ctx.translate(38, 72);
+    ctx.rotate(-0.022);
+    ctx.globalAlpha = 0.88;
+    ctx.fillStyle = "#991B1B";
+    ctx.font = "900 32px Impact, 'Arial Black', sans-serif";
+    ctx.fillText("BAWAL UMIHI DITO", 0, 0, 268);
+    ctx.fillStyle = "#18181B";
+    ctx.font = "800 17px ui-monospace, monospace";
+    ctx.fillText("MULTA ₱500 · BRGY. ORD. 04", 4, 28, 260);
+    // Thin stencil bridge breaks across lettering
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.fillRect(64, -26, 3, 30);
+    ctx.fillRect(156, -26, 3, 30);
+    ctx.fillRect(218, -26, 3, 30);
     ctx.restore();
-    drawPaintDrips(ctx, "#DC2626", [44, 96, 178, 254, 304], 102);
+    drawSprayDrips(ctx, "#991B1B", [54, 122, 198, 262], 74, 0.72);
 
-    // Cheeky neighborhood spray-paint vandalism right beside & under the sign!
+    // Raw spray-painted street tag & Baybayin accent ("Padayon" / street handstyle)
     ctx.save();
-    ctx.translate(96, 212);
-    ctx.rotate(-0.08);
-    ctx.font = "900 54px 'Comic Sans MS', cursive, sans-serif";
+    ctx.translate(54, 206);
+    ctx.rotate(-0.06);
+    ctx.globalAlpha = 0.86;
+    ctx.font = "900 34px Georgia, serif";
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#18181B";
+    ctx.strokeText("MNL · 02", 0, 0, 180);
+    ctx.fillStyle = "#F59E0B";
+    ctx.fillText("MNL · 02", 0, 0, 180);
+    ctx.font = "700 18px ui-monospace, monospace";
+    ctx.fillStyle = "#1E293B";
+    ctx.fillText("INGAT SA BYAHE!", 12, 30, 190);
+    ctx.restore();
+    drawSprayDrips(ctx, "#18181B", [78, 148, 196], 208, 0.7);
+
+    // 3. CENTER: Authentic 2-Hit Manila Throw-Up ("PADAYON") with 3D block shadow & overspray!
+    drawOversprayHalo(ctx, 515, 118, 185, 74, "rgba(249, 115, 22, 0.16)");
+    ctx.save();
+    ctx.translate(342, 134);
+    ctx.rotate(-0.035);
+    ctx.font = "900 72px Impact, 'Arial Black', sans-serif";
     ctx.lineJoin = "round";
     ctx.miterLimit = 2;
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = "#111827";
-    ctx.strokeText("TITE", 0, 0, 170);
-    ctx.fillStyle = "#F8FAFC";
-    ctx.fillText("TITE", 0, 0, 170);
-    // Little crooked arrow pointing at the warning sign
-    ctx.strokeStyle = "#F43F5E";
-    ctx.lineWidth = 4;
+    // Deep extruded block shadow
+    ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+    ctx.fillText("PADAYON", 9, 9, 340);
+    ctx.fillText("PADAYON", 5, 5, 340);
+    // High-contrast Manila safety-orange to sun-yellow spray fill
+    const throwGrad = ctx.createLinearGradient(0, -56, 0, 12);
+    throwGrad.addColorStop(0, "#FEF08A");
+    throwGrad.addColorStop(0.5, "#FB923C");
+    throwGrad.addColorStop(1, "#EA580C");
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = "#0F172A";
+    ctx.strokeText("PADAYON", 0, 0, 340);
+    ctx.fillStyle = throwGrad;
+    ctx.fillText("PADAYON", 0, 0, 340);
+    // Subtle white spray-can shine line
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = "#FFFBEB";
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.moveTo(138, -22);
-    ctx.quadraticCurveTo(176, -42, 198, -74);
-    ctx.lineTo(186, -68);
-    ctx.moveTo(198, -74);
-    ctx.lineTo(202, -59);
+    ctx.moveTo(14, -42);
+    ctx.lineTo(132, -44);
+    ctx.moveTo(176, -42);
+    ctx.lineTo(298, -40);
     ctx.stroke();
     ctx.restore();
-    drawPaintDrips(ctx, "#111827", [112, 165, 206], 210);
+    drawSprayDrips(ctx, "#EA580C", [366, 434, 520, 616], 136, 0.78);
 
-    // 2. CENTER SECTION: Layered Street Throw-Up "OJT ISLAND" + Pinoy Chalk Scribbles
+    // Neighborhood chalk & marker scribbles under the throw-up
     ctx.save();
-    ctx.translate(362, 114);
-    ctx.rotate(-0.04);
-    ctx.font = "900 62px Impact, ui-sans-serif, sans-serif";
-    ctx.lineJoin = "round";
-    ctx.miterLimit = 2;
-    ctx.lineWidth = 11;
-    ctx.strokeStyle = "#0F172A";
-    ctx.strokeText("OJT ISLAND", 4, 4, 310);
-    const tagGrad = ctx.createLinearGradient(0, -48, 0, 12);
-    tagGrad.addColorStop(0, "#38BDF8");
-    tagGrad.addColorStop(0.55, "#FACC15");
-    tagGrad.addColorStop(1, "#FB7185");
-    ctx.fillStyle = tagGrad;
-    ctx.fillText("OJT ISLAND", 0, 0, 310);
-    ctx.restore();
-    drawPaintDrips(ctx, "#38BDF8", [386, 444, 518, 608], 122);
-
-    ctx.save();
-    ctx.translate(384, 178);
-    ctx.rotate(0.03);
-    ctx.font = "800 24px ui-sans-serif, sans-serif";
-    ctx.fillStyle = "#1E293B";
-    ctx.fillText("SANA ALL 486 HRS!", 2, 2, 240);
-    ctx.fillStyle = "#16A34A";
-    ctx.fillText("SANA ALL 486 HRS!", 0, 0, 240);
-    ctx.font = "700 20px 'Comic Sans MS', cursive, sans-serif";
-    ctx.fillStyle = "#E11D48";
-    ctx.fillText("JUNJUN ♥ NENE 4EVER", 16, 42, 250);
-    ctx.restore();
-
-    // 3. RIGHT SECTION: Classic Pinoy Wall Stencils ("POSO NEGRO", "BAWAL MAGTAPON", "MAG-LOG KA NA PRE")
-    ctx.save();
-    ctx.translate(706, 56);
+    ctx.translate(382, 198);
     ctx.rotate(0.025);
-    ctx.fillStyle = "#FEF08A";
-    ctx.fillRect(0, 0, 276, 62);
-    ctx.strokeStyle = "#111827";
-    ctx.lineWidth = 4;
-    ctx.strokeRect(0, 0, 276, 62);
-    ctx.fillStyle = "#111827";
-    ctx.font = "900 24px Impact, ui-sans-serif, sans-serif";
-    ctx.fillText("POSO NEGRO 24/7", 14, 30, 248);
-    ctx.font = "800 15px ui-monospace, monospace";
-    ctx.fillStyle = "#DC2626";
-    ctx.fillText("SIPHONING · 0917-OJT-TUBO", 14, 51, 248);
+    ctx.globalAlpha = 0.82;
+    ctx.font = "800 20px ui-sans-serif, sans-serif";
+    ctx.fillStyle = "#18181B";
+    ctx.fillText("OJT BARKADA · 486 HRS", 0, 0, 260);
+    ctx.font = "700 17px ui-monospace, monospace";
+    ctx.fillStyle = "#9F1239";
+    ctx.fillText("JUNJUN + NENE '26", 28, 28, 220);
     ctx.restore();
 
+    // 4. RIGHT: Faded direct-paint "MALABANAN" stencil + peeling wheatpaste notice
     ctx.save();
-    ctx.translate(716, 166);
-    ctx.rotate(-0.03);
-    ctx.font = "900 26px Impact, ui-sans-serif, sans-serif";
-    ctx.fillStyle = "#111827";
-    ctx.fillText("BAWAL MAGTAPON DITO", 0, 0, 274);
-    ctx.fillStyle = "#B91C1C";
-    ctx.font = "800 18px ui-sans-serif, sans-serif";
-    ctx.fillText("ASONG ULOL • WAG PASAWAY", 6, 26, 268);
-    ctx.fillStyle = "#1D4ED8";
-    ctx.font = "800 20px 'Comic Sans MS', cursive, sans-serif";
-    ctx.fillText('"MAG-LOG KA NA PRE"', 22, 68, 250);
+    ctx.translate(718, 66);
+    ctx.rotate(0.02);
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = "#1E3A8A";
+    ctx.font = "900 28px Impact, 'Arial Black', sans-serif";
+    ctx.fillText("MALABANAN 24/7", 0, 0, 260);
+    ctx.fillStyle = "#991B1B";
+    ctx.font = "800 16px ui-monospace, monospace";
+    ctx.fillText("SIPHONING · 0917-542-8819", 2, 24, 260);
     ctx.restore();
-    drawPaintDrips(ctx, "#111827", [734, 830, 922], 200);
+    drawSprayDrips(ctx, "#1E3A8A", [734, 838, 934], 72, 0.65);
+
+    ctx.save();
+    ctx.translate(724, 168);
+    ctx.rotate(-0.028);
+    ctx.globalAlpha = 0.84;
+    ctx.font = "900 25px Impact, 'Arial Black', sans-serif";
+    ctx.fillStyle = "#18181B";
+    ctx.fillText("BAWAL MAGTAPON DITO", 0, 0, 268);
+    ctx.fillStyle = "#991B1B";
+    ctx.font = "800 15px ui-monospace, monospace";
+    ctx.fillText("PANATILIHING MALINIS ANG PALIGID", 4, 24, 264);
+    ctx.restore();
   }, { anisotropy });
 }
 
-/** Secondary North exterior wall stencil decal ("BAWAL UMIHI DITO", "BAWAL MAGDIKIT", cheeky "TITE"). */
+/** Secondary North exterior wall weathered stencil decal ("BAWAL UMIHI · NO PARKING" + Manila throw-up tag). */
 function makeStudioNorthGraffitiTex(three: typeof THREE, anisotropy: number) {
   return makeCanvasTexture(three, 512, 224, (ctx) => {
     ctx.clearRect(0, 0, 512, 224);
+    drawOversprayHalo(ctx, 180, 68, 145, 52, "rgba(153, 27, 27, 0.14)");
     ctx.save();
-    ctx.translate(28, 52);
-    ctx.rotate(-0.025);
-    ctx.fillStyle = "#DC2626";
-    ctx.font = "900 36px Impact, ui-sans-serif, sans-serif";
+    ctx.translate(28, 62);
+    ctx.rotate(-0.022);
+    ctx.globalAlpha = 0.86;
+    ctx.fillStyle = "#991B1B";
+    ctx.font = "900 34px Impact, 'Arial Black', sans-serif";
     ctx.fillText("BAWAL UMIHI DITO", 0, 0, 320);
-    ctx.fillStyle = "#111827";
-    ctx.font = "800 22px Impact, ui-sans-serif, sans-serif";
-    ctx.fillText("NO PARKING · BAWAL MAGDIKIT", 4, 34, 330);
+    ctx.fillStyle = "#18181B";
+    ctx.font = "800 19px ui-monospace, monospace";
+    ctx.fillText("NO PARKING · BAWAL MAGDIKIT", 4, 32, 330);
     ctx.restore();
-    drawPaintDrips(ctx, "#DC2626", [48, 134, 244], 58);
+    drawSprayDrips(ctx, "#991B1B", [48, 134, 244], 66, 0.72);
 
+    // Compact 2-color Manila bubble tag
     ctx.save();
-    ctx.translate(310, 168);
-    ctx.rotate(0.08);
-    ctx.font = "900 48px 'Comic Sans MS', cursive, sans-serif";
-    ctx.lineWidth = 6;
+    ctx.translate(274, 174);
+    ctx.rotate(0.05);
+    ctx.globalAlpha = 0.9;
+    ctx.font = "900 44px Impact, 'Arial Black', sans-serif";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 7;
     ctx.strokeStyle = "#0F172A";
-    ctx.strokeText("TITE", 0, 0, 160);
-    ctx.fillStyle = "#FACC15";
-    ctx.fillText("TITE", 0, 0, 160);
+    ctx.strokeText("MAYNILA", 0, 0, 200);
+    ctx.fillStyle = "#FDE047";
+    ctx.fillText("MAYNILA", 0, 0, 200);
     ctx.restore();
+    drawSprayDrips(ctx, "#0F172A", [296, 368, 434], 176, 0.65);
   }, { anisotropy });
 }
 

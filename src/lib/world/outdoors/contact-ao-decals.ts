@@ -21,7 +21,6 @@ import {
   BAYSIDE_TAMBAYAN_POS,
   EMPANADA_CART_POS,
   FISHBALL_CART_POS,
-  PISO_WIFI_POS,
   SARI_SARI_POS,
   SORBETES_CART_POS,
   TAHO_CART_POS,
@@ -88,7 +87,6 @@ export function buildOutdoorContactAoSpecs(): ContactAoSpec[] {
 
     // Philippine Urban Streetscape Vendors, Carts & Bayside Structures
     { x3d: to3dX(SARI_SARI_POS.x + 8), z3d: to3dZ(SARI_SARI_POS.y), w: 4.9, d: 3.8 },
-    { x3d: to3dX(PISO_WIFI_POS.x), z3d: to3dZ(PISO_WIFI_POS.y), w: 4.2, d: 3.4 },
     { x3d: to3dX(SORBETES_CART_POS.x), z3d: to3dZ(SORBETES_CART_POS.y), w: 2.35, d: 1.85 },
     { x3d: to3dX(FISHBALL_CART_POS.x), z3d: to3dZ(FISHBALL_CART_POS.y), w: 2.55, d: 1.95 },
     { x3d: to3dX(TAHO_CART_POS.x), z3d: to3dZ(TAHO_CART_POS.y), w: 1.9, d: 1.25, y: 0.044 },

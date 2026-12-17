@@ -11,11 +11,11 @@ import {
   type DetectedGraphicsProfile,
 } from "@/lib/world/graphics-profile";
 import { getMemberAccentColor } from "@/lib/world/layout";
+import { bindWorldSoundscapeWithUnlock } from "@/lib/world/audio/audio-unlock";
 import {
   playShopDoorChime,
   playWorldChime,
   releaseWorldAudio,
-  setWorldSoundscape,
   setWorldSoundtrackDuck,
 } from "@/lib/world/sfx";
 import { getManilaClockParts } from "@/lib/world/sky";
@@ -223,10 +223,7 @@ export function useWorldSessionEffects(options: {
     return () => window.clearInterval(id);
   }, []);
 
-  useEffect(() => {
-    setWorldSoundscape(soundscape);
-    return () => setWorldSoundscape("off");
-  }, [soundscape]);
+  useEffect(() => bindWorldSoundscapeWithUnlock(soundscape), [soundscape]);
 
   useEffect(() => {
     setWorldSoundtrackDuck(activeMinigame || isRidingVehicle);

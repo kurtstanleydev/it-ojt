@@ -20,7 +20,7 @@ export interface FilipinoAcnhVillageHandles {
 
 /**
  * Builds the sculpted Philippine Urban Streetscape environment:
- * - Aling Nena's Sari-Sari Store, OJT Piso WiFi 5G Vendo, Fishball/Kwek-Kwek Cart,
+ * - Aling Nena's Sari-Sari Store, Fishball/Kwek-Kwek Cart,
  *   Taho & Sorbetes Carts, Bayside Waiting Shed & Coastal Monoblock Tambayan
  * - Instanced Ribbed 55-Gallon Street Trash Drums
  * - Tropical Narra/Banaba/Mango Blossom Trees & Wishing Plaza Fiesta Banderitas
@@ -41,7 +41,7 @@ export function buildFilipinoAcnhVillage(
   const bambooMat = new three.MeshLambertMaterial({ color: "#CFA45E" });
   const stoneBaseMat = new three.MeshLambertMaterial({ color: "#E7DEC8" });
 
-  // 1. Sculpted PH Neighborhood Vendors, Sari-Sari Store, Piso WiFi, Carts & Bayside Shed
+  // 1. Sculpted PH Neighborhood Vendors, Sari-Sari Store, Carts & Bayside Shed
   const vendors = buildPhStreetVendors(three, villageRoot, proxyKit, anisotropy);
 
   // 2. Instanced Ribbed 55-Gallon Street Trash Drums (turnedProfile w/ rolling hoops + dark liner)
@@ -85,7 +85,6 @@ export function buildFilipinoAcnhVillage(
   // Batch static vendor structures while protecting live night emissives
   optimizeStaticSubtree(three, villageRoot, {
     liveMaterials: new Set<THREE.Material>([
-      vendors.pisoScreenMat,
       vendors.sariBulbMat,
     ]),
     chunkSize: 32,
@@ -110,7 +109,6 @@ export function buildFilipinoAcnhVillage(
     interactables: vendors.interactables,
     applySky(sky: SkyPalette) {
       vendors.sariBulbMat.emissiveIntensity = sky.isNight ? 2.1 : sky.phase === "uwian" ? 1.0 : 0.25;
-      vendors.pisoScreenMat.emissiveIntensity = sky.isNight ? 0.72 : 0.24;
     },
     setQuality(quality: WorldGraphicsQuality) {
       drumRimInst.visible = !isPotatoQuality(quality);

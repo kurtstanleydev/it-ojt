@@ -6,7 +6,6 @@ import type {
 import {
   EMPANADA_CART_POS,
   FISHBALL_CART_POS,
-  PISO_WIFI_POS,
   SARI_SARI_POS,
   SORBETES_CART_POS,
   TAHO_CART_POS,
@@ -220,13 +219,6 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
     shortHint: "Pabili ng Softdrinks & Merienda",
     rect: { x: SARI_SARI_POS.x - 76, y: SARI_SARI_POS.y - 58, w: 164, h: 120 },
     interactPoint: { x: SARI_SARI_POS.x, y: SARI_SARI_POS.y + 84 },
-  },
-  {
-    id: "piso-wifi",
-    label: "OJT Piso WiFi 5G",
-    shortHint: "Insert ₱5 Coin · 1 Hr Browse",
-    rect: { x: PISO_WIFI_POS.x - 66, y: PISO_WIFI_POS.y - 52, w: 132, h: 106 },
-    interactPoint: { x: PISO_WIFI_POS.x, y: PISO_WIFI_POS.y + 78 },
   },
   {
     id: "fishball-cart",

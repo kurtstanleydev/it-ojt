@@ -34,7 +34,7 @@ import type {
 
 const SKY_ORDER: readonly WorldSkyMood[] = ["live", "dawn", "day", "uwian", "night"];
 const CAMERA_ORDER: readonly WorldCameraMode[] = ["follow", "close", "first-person", "orbit"];
-const SOUND_ORDER: readonly WorldSoundscape[] = ["off", "rain", "campfire", "lofi"];
+const SOUND_ORDER: readonly WorldSoundscape[] = ["lofi", "rain", "campfire", "off"];
 
 const WorldOnboardingOverlay = dynamic(() => import("@/components/world/world-onboarding-overlay").then((m) => m.WorldOnboardingOverlay), { ssr: false });
 const WorldVehicleHud = dynamic(() => import("@/components/world/world-vehicle-hud").then((m) => m.WorldVehicleHud), { ssr: false });
@@ -67,7 +67,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
 
   const [skyMood, setSkyMood] = useState<WorldSkyMood>("live");
   const [cameraMode, setCameraMode] = useState<WorldCameraMode>("follow");
-  const [soundscape, setSoundscape] = useState<WorldSoundscape>("off");
+  const [soundscape, setSoundscape] = useState<WorldSoundscape>("lofi");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [controlsEditorOpen, setControlsEditorOpen] = useState(false);
   const [menuTab, setMenuTab] = useState<WorldMenuTab>("map");

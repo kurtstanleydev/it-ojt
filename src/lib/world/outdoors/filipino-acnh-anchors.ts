@@ -37,14 +37,13 @@ export interface BanderitaSpanSpec {
 
 /**
  * Single source of truth for Philippine Urban Streetscape landmarks:
- * - OJT Piso WiFi 5G + Tambayan (NW boulevard frontage) & Aling Nena's Sari-Sari Store (NE boulevard frontage)
+ * - Aling Nena's Sari-Sari Store (NE boulevard frontage)
  * - Fishball/Kwek-Kwek Cart & Torbetet Cart (Campfire Promenade pads), Manong's Taho (Bayan Terminal NE pad),
  *   & Ilocos Empanada Cart (Downtown Promenade facing North City Blvd)
  * - Bayside Waiting Shed & Coastal Monoblock Tambayan (South Baywalk Expressway promenade)
  * - Wishing Plaza Fiesta Banderitas & Golden Narra / Pink Banaba / Mango Blossom Trees
  * Shared 1:1 by `filipino-acnh-village.ts`, `ph-street-vendors.ts`, `ph-street-carts.ts`, and `layout-colliders.ts`.
  */
-export const PISO_WIFI_POS = { x: 418, y: 722 } as const;
 export const SARI_SARI_POS = { x: 2486, y: 722 } as const;
 export const BAYSIDE_SHED_POS = { x: 1180, y: 3420 } as const;
 export const BAYSIDE_TAMBAYAN_POS = { x: 2020, y: 3420 } as const;
@@ -96,9 +95,8 @@ export const BARANGAY_TRASH_DRUMS: ReadonlyArray<{ readonly x: number; readonly 
 /** Exact 1:1 outdoor collision hitboxes for all Philippine urban streetscape landmarks. */
 export function buildFilipinoAcnhHitboxes(): WorldHitbox[] {
   return [
-    // Aling Nena's Sari-Sari Store & OJT Piso WiFi 5G Tambayan
+    // Aling Nena's Sari-Sari Store
     aabbFromCenter(SARI_SARI_POS.x + 8, SARI_SARI_POS.y, 152, 114),
-    aabbFromCenter(PISO_WIFI_POS.x, PISO_WIFI_POS.y, 128, 102),
     // Bayside Waiting Shed & Coastal Monoblock Tambayan
     aabbFromCenter(BAYSIDE_SHED_POS.x, BAYSIDE_SHED_POS.y, 138, 92),
     aabbFromCenter(BAYSIDE_TAMBAYAN_POS.x, BAYSIDE_TAMBAYAN_POS.y, 126, 94),

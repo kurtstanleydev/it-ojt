@@ -489,7 +489,7 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
 
     const vendorIds = new Set(village.interactables.map((o) => String(o.userData.interactId)));
     expect(vendorIds).toEqual(
-      new Set(["sari-sari", "piso-wifi", "fishball-cart", "taho-cart", "sorbetes-cart", "empanada-cart"]),
+      new Set(["sari-sari", "fishball-cart", "taho-cart", "sorbetes-cart", "empanada-cart"]),
     );
 
     village.applySky(getSkyPalette("day"));

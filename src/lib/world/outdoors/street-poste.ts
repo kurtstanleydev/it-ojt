@@ -399,6 +399,8 @@ export function buildStreetPostes(
     buildMergedAtlasedFlyersGeometry(three, flyerItems),
     new three.MeshLambertMaterial({
       map: createPosteFlyerAtlasTexture(three, anisotropy),
+      transparent: true,
+      alphaTest: 0.35,
       side: three.DoubleSide,
     }),
   );

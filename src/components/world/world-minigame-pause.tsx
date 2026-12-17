@@ -1,6 +1,7 @@
 "use client";
 
 import { GraduationCap, LogOut, Play, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { useEffect } from "react";
 import {
   GAME_THEME_SPECS,
   GameThemeHeaderArt,
@@ -61,6 +62,17 @@ export function MinigameMatchMenu<T extends string = string>({
   const displayTitle = formatMenuTitle(title);
   const spec = theme ? GAME_THEME_SPECS[theme] : null;
 
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        onResume();
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onResume]);
+
   return (
     <div
       role="dialog"
@@ -77,12 +89,12 @@ export function MinigameMatchMenu<T extends string = string>({
         className={cn(
           "w-full max-w-[312px] overflow-hidden rounded-2xl border bg-surface text-foreground",
           spec ? spec.cardRingClass : "border-border",
-          uiFx.cardShadows && "shadow-[var(--shadow-popover)]",
+          uiFx.cardShadows && "popover-enter shadow-[var(--shadow-popover)]",
         )}
       >
         <div
           className={cn(
-            "relative overflow-hidden border-b px-4 py-3.5 text-left",
+            "relative overflow-hidden border-b px-4 py-3.5 text-left [@media(max-height:520px)]:py-2.5",
             spec ? cn(spec.headerBg, spec.headerBorder, "text-white") : "border-border text-center",
           )}
         >

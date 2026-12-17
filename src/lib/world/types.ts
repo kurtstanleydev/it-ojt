@@ -183,7 +183,6 @@ export type WorldZoneId =
   | "playroom-uno"
   | "playroom-ttt"
   | "sari-sari"
-  | "piso-wifi"
   | "fishball-cart"
   | "taho-cart"
   | "sorbetes-cart"
