@@ -150,6 +150,8 @@ export function BatchUploader({
               totalActionableCount={queue.actionableCount}
               selectedCount={queue.selectedCount}
               presets={activePresets}
+              sharedNote={queue.sharedNote}
+              onSharedNoteChange={queue.setSharedNote}
               batchDateDraft={queue.batchDateDraft}
               todayManila={todayManila}
               onBatchDateDraftChange={queue.setBatchDateDraft}

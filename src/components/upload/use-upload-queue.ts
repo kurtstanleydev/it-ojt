@@ -30,6 +30,7 @@ export function useUploadQueue(fallbackDate: string | null) {
   }>({ forProp: fallbackDate, value: fallbackDate ?? "" });
   const [viewMode, setViewMode] = useState<UploadViewMode>("cards");
   const [batchPanelPref, setBatchPanelPref] = useState<boolean | null>(null);
+  const [sharedNote, setSharedNote] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
@@ -220,7 +221,19 @@ export function useUploadQueue(fallbackDate: string | null) {
   }
 
   function handleUploadPending() {
-    const pendingIds = items
+    const trimmedShared = sharedNote.trim();
+    if (trimmedShared) {
+      const matchesTarget = getBatchTargetFilter();
+      const updated = itemsRef.current.map((item) =>
+        matchesTarget(item) && item.caption.trim().length === 0
+          ? { ...item, caption: trimmedShared }
+          : item,
+      );
+      itemsRef.current = updated;
+      setItems(updated);
+      setSharedNote("");
+    }
+    const pendingIds = itemsRef.current
       .filter(
         (item) => isActionableStatus(item.status) && getItemDateGate(item).ok,
       )
@@ -277,6 +290,7 @@ export function useUploadQueue(fallbackDate: string | null) {
     setSelectedItemId(null);
     setEditingItemId(null);
     setBatchPanelPref(null);
+    setSharedNote("");
     setQueueNotice(null);
   }
 
@@ -369,7 +383,7 @@ export function useUploadQueue(fallbackDate: string | null) {
   const actionableCount = actionableItems.length;
   const selectedCount = selectedActionableItems.length;
   const isBatchPanelOpen =
-    selectedCount > 0 ? true : (batchPanelPref ?? actionableCount >= 2);
+    selectedCount > 0 ? true : (batchPanelPref ?? false);
   const progressPercent =
     items.length > 0 ? Math.round((uploadedCount / items.length) * 100) : 0;
 
@@ -417,7 +431,9 @@ export function useUploadQueue(fallbackDate: string | null) {
     viewMode,
     setViewMode,
     isBatchPanelOpen,
-    toggleBatchPanel: () => setBatchPanelPref((prev) => !(prev ?? actionableCount >= 2)),
+    toggleBatchPanel: () => setBatchPanelPref((prev) => !(prev ?? false)),
+    sharedNote,
+    setSharedNote,
     selectedIds,
     selectedCount,
     toggleSelectItem,

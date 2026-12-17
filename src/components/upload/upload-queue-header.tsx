@@ -95,15 +95,15 @@ export function UploadQueueHeader({
           !hasItems && activeFallbackDate && "block pb-3",
         )}
       >
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-col gap-3 md:flex-row md:flex-nowrap md:items-center md:justify-between md:gap-4">
           {/* Left: Title + live mono summary */}
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="hidden text-[20px] font-semibold tracking-[-0.025em] text-foreground sm:block">
+            <h1 className="hidden shrink-0 text-[20px] font-semibold tracking-[-0.025em] text-foreground sm:block">
               Upload photos
             </h1>
 
             {hasItems ? (
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
                 <span className="font-medium text-foreground tabular-nums">
                   {isRunningBatch
                     ? `Uploading ${uploadedCount}/${totalCount}`
@@ -150,7 +150,7 @@ export function UploadQueueHeader({
               </div>
             ) : null}
 
-            {activeFallbackDate ? (
+            {!hasItems && activeFallbackDate ? (
               <div className="inline-flex items-center gap-1.5 rounded-md border border-border bg-subtle px-2 py-0.5 text-xs text-foreground">
                 <span className="text-muted-foreground">Default date</span>
                 <span className="font-mono font-medium tabular-nums">
@@ -170,7 +170,7 @@ export function UploadQueueHeader({
 
           {/* Right: Actions when items are queued */}
           {hasItems ? (
-            <div className="flex flex-wrap items-center gap-1.5 pb-3 md:pb-0">
+            <div className="flex flex-wrap items-center gap-1.5 pb-3 md:shrink-0 md:flex-nowrap md:pb-0">
               {/* Mobile Camera shortcut */}
               {!isRunningBatch ? (
                 <Button
@@ -206,11 +206,11 @@ export function UploadQueueHeader({
                 </Button>
               ) : null}
 
-              {/* Desktop Cards | List view switch */}
+              {/* Desktop icon-only Cards | List view switch */}
               <div
                 role="group"
                 aria-label="Queue layout"
-                className="hidden h-8 items-center rounded-md border border-border bg-subtle/60 p-0.5 md:inline-flex"
+                className="hidden h-8 shrink-0 items-center rounded-md border border-border bg-subtle/60 p-0.5 md:inline-flex"
               >
                 <button
                   type="button"
@@ -219,14 +219,13 @@ export function UploadQueueHeader({
                   title="Card grid"
                   onClick={() => onViewModeChange("cards")}
                   className={cn(
-                    "inline-flex h-full items-center gap-1 rounded px-2 text-xs font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "inline-flex h-full w-7 items-center justify-center rounded transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     viewMode === "cards"
                       ? "seg-active"
                       : "text-muted-foreground hover:text-foreground",
                   )}
                 >
                   <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="hidden lg:inline">Cards</span>
                 </button>
                 <button
                   type="button"
@@ -235,14 +234,13 @@ export function UploadQueueHeader({
                   title="Compact list"
                   onClick={() => onViewModeChange("list")}
                   className={cn(
-                    "inline-flex h-full items-center gap-1 rounded px-2 text-xs font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "inline-flex h-full w-7 items-center justify-center rounded transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     viewMode === "list"
                       ? "seg-active"
                       : "text-muted-foreground hover:text-foreground",
                   )}
                 >
                   <List className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="hidden lg:inline">List</span>
                 </button>
               </div>
 
@@ -254,7 +252,7 @@ export function UploadQueueHeader({
                   size="sm"
                   data-tour="upload-dropzone"
                   onClick={onAddMore}
-                  className="hidden h-8 md:inline-flex"
+                  className="hidden h-8 shrink-0 md:inline-flex"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   Add
@@ -267,7 +265,7 @@ export function UploadQueueHeader({
                   variant="outline"
                   size="sm"
                   onClick={onRetryFailed}
-                  className="h-8"
+                  className="h-8 shrink-0"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   Retry ({failedCount})
@@ -280,7 +278,7 @@ export function UploadQueueHeader({
                   variant="ghost"
                   size="sm"
                   onClick={onClearUploaded}
-                  className="h-8 text-muted-foreground hover:text-foreground"
+                  className="h-8 shrink-0 text-muted-foreground hover:text-foreground"
                 >
                   Clear saved
                 </Button>
@@ -288,13 +286,13 @@ export function UploadQueueHeader({
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
+                  size="icon"
                   onClick={onClearAll}
-                  className="ml-auto h-8 text-muted-foreground hover:text-destructive md:ml-0"
+                  className="ml-auto h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive md:ml-0"
                   aria-label="Clear upload queue"
+                  title="Clear queue"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">Clear</span>
                 </Button>
               ) : null}
 
@@ -306,7 +304,7 @@ export function UploadQueueHeader({
                   isRunningBatch || actionableCount === 0 || invalidDateCount > 0
                 }
                 onClick={onUploadPending}
-                className="hidden h-8 md:inline-flex"
+                className="hidden h-8 shrink-0 whitespace-nowrap md:inline-flex"
               >
                 <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                 {isRunningBatch

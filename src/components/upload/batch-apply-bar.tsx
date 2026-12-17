@@ -13,6 +13,8 @@ interface UploadBatchPanelProps {
   totalActionableCount: number;
   selectedCount: number;
   presets: readonly string[];
+  sharedNote: string;
+  onSharedNoteChange: (value: string) => void;
   batchDateDraft: string;
   todayManila?: string;
   onBatchDateDraftChange: (value: string) => void;
@@ -28,6 +30,8 @@ export function UploadBatchPanel({
   totalActionableCount,
   selectedCount,
   presets,
+  sharedNote,
+  onSharedNoteChange,
   batchDateDraft,
   todayManila,
   onBatchDateDraftChange,
@@ -37,8 +41,7 @@ export function UploadBatchPanel({
   onApplyNoteTargets,
   onApplyDateTargets,
 }: UploadBatchPanelProps) {
-  const [sharedNote, setSharedNote] = useState("");
-  const [copiedFeedback, setCopiedFeedback] = useState(false);
+  const [appliedNoteFeedback, setAppliedNoteFeedback] = useState(false);
   const [appliedDateFeedback, setAppliedDateFeedback] = useState(false);
   const noteTimerRef = useRef<number | null>(null);
   const dateTimerRef = useRef<number | null>(null);
@@ -73,24 +76,25 @@ export function UploadBatchPanel({
 
   const firstExistingNote =
     targetItems.find((item) => item.caption.trim().length > 0)?.caption ?? "";
+  const hasDraftNote = sharedNote.trim().length > 0;
 
   function handleApplyNote(noteText: string) {
     const trimmed = noteText.trim();
     if (!trimmed) return;
     onApplyNoteTargets(trimmed);
-    setSharedNote(trimmed);
-    setCopiedFeedback(true);
+    onSharedNoteChange("");
+    setAppliedNoteFeedback(true);
     if (noteTimerRef.current !== null) window.clearTimeout(noteTimerRef.current);
-    noteTimerRef.current = window.setTimeout(() => setCopiedFeedback(false), 1600);
+    noteTimerRef.current = window.setTimeout(
+      () => setAppliedNoteFeedback(false),
+      1600,
+    );
   }
 
-  function handleApplyDate(nextDate?: string) {
-    const value = nextDate ?? batchDateDraft;
-    if (!value) return;
-    if (nextDate) {
-      onBatchDateDraftChange(nextDate);
-    }
-    onApplyDateTargets(value);
+  function handleDateChange(nextDate: string) {
+    onBatchDateDraftChange(nextDate);
+    if (!nextDate) return;
+    onApplyDateTargets(nextDate);
     setAppliedDateFeedback(true);
     if (dateTimerRef.current !== null) window.clearTimeout(dateTimerRef.current);
     dateTimerRef.current = window.setTimeout(
@@ -107,13 +111,13 @@ export function UploadBatchPanel({
     <section
       aria-label="Batch edit queued photos"
       className={cn(
-        "rounded-xl border px-3.5 py-3 transition-colors",
+        "rounded-xl border px-3.5 py-2.5 transition-colors",
         isSelectionScoped
           ? "border-primary/35 bg-accent-soft/45"
-          : "border-border bg-surface",
+          : "border-border bg-subtle/35",
       )}
     >
-      {/* Row 1: Scope controls + 1-tap tag pills */}
+      {/* Row 1: Scope + 1-tap instant tags */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex items-center gap-2 text-xs">
           <span
@@ -171,7 +175,7 @@ export function UploadBatchPanel({
                     ? "border-primary bg-primary text-primary-foreground"
                     : someHave
                       ? "border-primary/45 bg-accent-soft text-primary"
-                      : "border-border bg-canvas text-muted-foreground active:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/30 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+                      : "border-border bg-surface text-muted-foreground active:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/30 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
                 )}
               >
                 {allHave ? (
@@ -189,7 +193,7 @@ export function UploadBatchPanel({
         </div>
       </div>
 
-      {/* Row 2: Shared note + single-icon Date override */}
+      {/* Row 2: Shared note + instant-apply date picker */}
       <div className="mt-2.5 grid grid-cols-1 gap-2 border-t border-border/75 pt-2.5 md:grid-cols-[minmax(0,1fr)_auto]">
         <div className="space-y-1">
           <div className="flex items-center gap-1.5">
@@ -197,9 +201,9 @@ export function UploadBatchPanel({
               type="text"
               maxLength={1000}
               value={sharedNote}
-              onChange={(e) => setSharedNote(e.target.value)}
+              onChange={(e) => onSharedNoteChange(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && sharedNote.trim()) {
+                if (e.key === "Enter" && hasDraftNote) {
                   e.preventDefault();
                   handleApplyNote(sharedNote);
                 }
@@ -210,28 +214,33 @@ export function UploadBatchPanel({
                   : `Shared note for all ${totalActionableCount} photos…`
               }
               aria-label="Shared note for targeted photos"
-              className="h-9 flex-1 text-base sm:h-8 sm:text-xs"
+              className="h-9 flex-1 bg-surface text-base sm:h-8 sm:text-xs"
             />
-            <Button
-              type="button"
-              variant={copiedFeedback ? "secondary" : "outline"}
-              size="sm"
-              disabled={!sharedNote.trim()}
-              onClick={() => handleApplyNote(sharedNote)}
-              className="h-9 shrink-0 sm:h-8"
-            >
-              {copiedFeedback ? (
-                <Check
-                  className="h-3.5 w-3.5 text-status-success"
-                  aria-hidden="true"
-                />
-              ) : (
-                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              {copiedFeedback ? "Applied" : "Apply note"}
-            </Button>
+            {hasDraftNote || appliedNoteFeedback ? (
+              <Button
+                type="button"
+                variant={appliedNoteFeedback ? "secondary" : "default"}
+                size="sm"
+                disabled={!hasDraftNote && !appliedNoteFeedback}
+                onClick={() => handleApplyNote(sharedNote)}
+                className="h-9 shrink-0 sm:h-8"
+              >
+                {appliedNoteFeedback ? (
+                  <>
+                    <Check
+                      className="h-3.5 w-3.5 text-status-success"
+                      aria-hidden="true"
+                    />
+                    Applied
+                  </>
+                ) : (
+                  `Apply to ${targetCount}`
+                )}
+              </Button>
+            ) : null}
           </div>
-          {!sharedNote.trim() && firstExistingNote ? (
+
+          {!hasDraftNote && firstExistingNote ? (
             <button
               type="button"
               onClick={() => handleApplyNote(firstExistingNote)}
@@ -248,41 +257,30 @@ export function UploadBatchPanel({
           ) : null}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
+          <label
+            htmlFor="batch-override-date"
+            className="shrink-0 text-[11.5px] text-muted-foreground"
+          >
+            {appliedDateFeedback ? (
+              <span className="inline-flex items-center gap-1 font-medium text-status-success">
+                <Check className="h-3 w-3" aria-hidden="true" />
+                Updated
+              </span>
+            ) : (
+              "Move date"
+            )}
+          </label>
           <input
+            id="batch-override-date"
             type="date"
-            aria-label="Apply date to targeted photos"
+            aria-label="Move date for targeted photos"
             min={MIN_WORKSPACE_LOG_DATE}
             max={todayManila ?? getTodayInManila()}
             value={batchDateDraft}
-            onChange={(e) => onBatchDateDraftChange(e.target.value)}
-            className="h-9 min-w-0 flex-1 rounded-md border border-input bg-field px-2.5 font-mono text-base text-foreground tabular-nums focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/15 sm:h-8 sm:text-xs md:w-[144px] md:flex-initial"
+            onChange={(e) => handleDateChange(e.target.value)}
+            className="h-9 min-w-0 flex-1 rounded-md border border-input bg-surface px-2.5 font-mono text-base text-foreground tabular-nums focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/15 sm:h-8 sm:text-xs md:w-[144px] md:flex-initial"
           />
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => handleApplyDate(getTodayInManila())}
-            className="h-9 shrink-0 px-2.5 text-xs text-muted-foreground hover:text-foreground sm:h-8"
-          >
-            Today
-          </Button>
-          <Button
-            type="button"
-            variant={appliedDateFeedback ? "secondary" : "outline"}
-            size="sm"
-            disabled={!batchDateDraft}
-            onClick={() => handleApplyDate()}
-            className="h-9 shrink-0 sm:h-8"
-          >
-            {appliedDateFeedback ? (
-              <Check
-                className="h-3.5 w-3.5 text-status-success"
-                aria-hidden="true"
-              />
-            ) : null}
-            {appliedDateFeedback ? "Applied" : "Set date"}
-          </Button>
         </div>
       </div>
     </section>
