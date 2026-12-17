@@ -29,6 +29,7 @@ Private, mobile-first Next.js workspace on **Vercel (`sin1`)** + **Netlify** mir
 
 ## 4. Fast Verification, Tooling & Auto-Ship Workflow
 
+- **Execution & Token Discipline:** Prefer surgical localized diffs over full rewrites; for ambiguous multi-file layout/UI/architecture changes (never trivial 1–3 file fixes), align on a concrete before/after visual (`html_render`) or change table first. Subtract/consolidate clutter before adding new elements. Test structural invariants derived from single-source anchors rather than brittle hardcoded counts/coords. Run cheapest targeted checks first (`vitest <file>` -> `verify:fast` -> `verify:visual` -> `verify:ship`), and use a fresh thread or `/compact` per shipped epic.
 - **Fast Iteration Gate (parallel `audit` + `tsc` + scoped `eslint` + related `vitest`):**
   ```powershell
   npm run verify:fast
