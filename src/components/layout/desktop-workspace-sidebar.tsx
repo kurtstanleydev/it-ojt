@@ -16,49 +16,39 @@ import {
   type useWorkspaceNotifications,
 } from "@/components/layout/notification-bell";
 import { SidebarProgressWidget } from "@/components/layout/sidebar-progress-widget";
+import { useSidebarResize } from "@/components/layout/use-sidebar-resize";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { Button } from "@/components/ui/button";
 import { getRoleLabel, isInternTrackedRole } from "@/lib/auth/roles";
-import { SIDEBAR_STORAGE_KEY } from "@/lib/preferences/constants";
+import {
+  SIDEBAR_COLLAPSED_WIDTH,
+  SIDEBAR_DEFAULT_WIDTH,
+  SIDEBAR_MAX_WIDTH,
+  SIDEBAR_MIN_WIDTH,
+} from "@/lib/preferences/constants";
 import type { OjtProgressSummary } from "@/lib/timeline/grouping";
 import { cn } from "@/lib/utils";
 import type { ProfileRole } from "@/types/database.types";
 
-const sidebarListeners = new Set<() => void>();
-
-export function notifySidebarListeners(): void {
-  sidebarListeners.forEach((listener) => listener());
-}
-
-export function subscribeSidebar(listener: () => void): () => void {
-  sidebarListeners.add(listener);
-  const handleStorage = (event: StorageEvent) => {
-    if (event.key === SIDEBAR_STORAGE_KEY) {
-      listener();
-    }
-  };
-  window.addEventListener("storage", handleStorage);
-  return () => {
-    sidebarListeners.delete(listener);
-    window.removeEventListener("storage", handleStorage);
-  };
-}
-
-export function getSidebarSnapshot(fallback: boolean): boolean {
-  try {
-    const raw = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
-    if (raw === "1") return true;
-    if (raw === "0") return false;
-    return fallback;
-  } catch {
-    return fallback;
-  }
-}
+export {
+  getSidebarSnapshot,
+  getSidebarWidthSnapshot,
+  notifySidebarListeners,
+  subscribeSidebar,
+} from "@/components/layout/use-sidebar-resize";
 
 export type DesktopIconComponent =
   | (typeof MOBILE_NAV_ITEMS)[number]["icon"]
   | typeof Globe2
   | typeof ShieldCheck;
+
+export interface DesktopNavItem {
+  href: string;
+  label: string;
+  icon: DesktopIconComponent;
+  group: "workspace" | "docs" | "system";
+  badge?: number;
+}
 
 function DesktopNavIcon({
   icon: Icon,
@@ -71,18 +61,18 @@ function DesktopNavIcon({
   if (pending) {
     return (
       <Loader2
-        className="h-4 w-4 shrink-0 animate-spin text-primary"
+        className="h-[17px] w-[17px] shrink-0 animate-spin text-primary"
         aria-hidden="true"
       />
     );
   }
   return (
     <Icon
-      strokeWidth={1.9}
+      strokeWidth={active ? 2 : 1.75}
       className={cn(
-        "h-4 w-4 shrink-0 transition-colors duration-150",
+        "h-[17px] w-[17px] shrink-0 transition-colors duration-120",
         active
-          ? "text-foreground"
+          ? "text-primary"
           : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-foreground",
       )}
       aria-hidden="true"
@@ -101,16 +91,14 @@ interface DesktopWorkspaceSidebarProps {
   currentOjtWeek: number | null;
   todayManila: string;
   collapsed: boolean;
+  width: number;
   isSigningOut: boolean;
   notifications: ReturnType<typeof useWorkspaceNotifications>;
-  navItems: Array<{
-    href: string;
-    label: string;
-    icon: DesktopIconComponent;
-    badge?: number;
-  }>;
+  navItems: DesktopNavItem[];
   isActive: (href: string) => boolean;
   onToggleSidebar: () => void;
+  onResizeCommit: (next: { collapsed: boolean; width?: number }) => void;
+  onResetWidth: () => void;
   onSignOut: () => void;
 }
 
@@ -125,35 +113,61 @@ export function DesktopWorkspaceSidebar({
   currentOjtWeek,
   todayManila,
   collapsed,
+  width,
   isSigningOut,
   notifications,
   navItems,
   isActive,
   onToggleSidebar,
+  onResizeCommit,
+  onResetWidth,
   onSignOut,
 }: DesktopWorkspaceSidebarProps) {
+  const {
+    isDragging,
+    effectiveCollapsed,
+    effectiveWidth,
+    handleResizePointerDown,
+    handleResizePointerMove,
+    finishDrag,
+    handleSeparatorKeyDown,
+  } = useSidebarResize({ collapsed, width, onToggleSidebar, onResizeCommit });
+
   return (
     <aside
       aria-label="Workspace sidebar"
+      style={{ width: `${effectiveWidth}px` }}
       className={cn(
-        "no-print hidden shrink-0 flex-col justify-between border-r border-border bg-sidebar md:flex md:h-full [@media(max-height:540px)_and_(orientation:landscape)]:hidden",
-        collapsed ? "w-[56px]" : "w-[220px]",
+        "no-print relative hidden shrink-0 select-none flex-col justify-between border-r border-border bg-sidebar md:flex md:h-full [@media(max-height:540px)_and_(orientation:landscape)]:hidden",
+        !isDragging && "transition-[width] duration-150 ease-[var(--ease-out)]",
       )}
     >
-      <div className="flex flex-col gap-4 p-2.5">
+      {/* Top Brand + Navigation */}
+      <div
+        className={cn(
+          "flex min-h-0 flex-1 flex-col",
+          !effectiveCollapsed && "overflow-x-hidden",
+        )}
+      >
+        {/* Header Bar */}
         <div
           className={cn(
-            "flex items-center gap-1.5 pt-0.5",
-            collapsed ? "flex-col" : "justify-between px-1.5",
+            "shrink-0 border-b border-border/70",
+            effectiveCollapsed
+              ? "flex flex-col items-center gap-2 px-2 py-3"
+              : "flex h-13 items-center justify-between gap-2 px-3",
           )}
         >
           <Link
             href="/"
             title={workspaceName}
-            className="flex min-w-0 items-center gap-2 rounded-md py-1 text-foreground transition-opacity duration-120 hover:opacity-80"
+            className={cn(
+              "flex min-w-0 items-center gap-2.5 rounded-md text-foreground transition-opacity duration-120 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              effectiveCollapsed ? "justify-center p-0.5" : "py-1",
+            )}
           >
             <BrandIcon />
-            {!collapsed ? (
+            {!effectiveCollapsed ? (
               <div className="min-w-0">
                 <p className="truncate text-[13px] font-semibold leading-tight tracking-[-0.015em] text-foreground">
                   {workspaceName}
@@ -171,95 +185,144 @@ export function DesktopWorkspaceSidebar({
             type="button"
             onClick={onToggleSidebar}
             aria-label={
-              collapsed ? "Expand sidebar ([)" : "Collapse sidebar ([)"
+              effectiveCollapsed ? "Expand sidebar ([)" : "Collapse sidebar ([)"
             }
-            title={collapsed ? "Expand sidebar ([)" : "Collapse sidebar ([)"}
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-120 hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            title={
+              effectiveCollapsed ? "Expand sidebar ([)" : "Collapse sidebar ([)"
+            }
+            className={cn(
+              "inline-flex shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-120 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              effectiveCollapsed ? "h-8 w-8" : "h-7 w-7",
+            )}
           >
-            {collapsed ? (
-              <PanelLeftOpen className="h-3.5 w-3.5" aria-hidden="true" />
+            {effectiveCollapsed ? (
+              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
             ) : (
               <PanelLeftClose className="h-3.5 w-3.5" aria-hidden="true" />
             )}
           </button>
         </div>
 
+        {/* Grouped Navigation */}
         <nav
           aria-label="Primary workspace navigation"
-          className="flex flex-col gap-0.5"
+          className={cn(
+            "flex flex-1 flex-col gap-0.5 py-3",
+            effectiveCollapsed
+              ? "px-2"
+              : "overflow-y-auto overflow-x-hidden px-2.5",
+          )}
         >
-          {navItems.map(({ href, label, icon, badge }) => {
+          {navItems.map(({ href, label, icon, badge, group }, index) => {
             const active = isActive(href);
             const showBadge = typeof badge === "number" && badge > 0;
+            const prevGroup = index > 0 ? navItems[index - 1]?.group : group;
+            const showDivider = index > 0 && prevGroup !== group;
+
             return (
-              <Link
-                key={href}
-                href={href}
-                aria-current={active ? "page" : undefined}
-                aria-label={collapsed ? label : undefined}
-                className={cn(
-                  "group relative flex items-center rounded-md text-[13px] transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  collapsed
-                    ? "mx-auto h-9 w-9 justify-center"
-                    : "h-8 gap-2.5 px-2.5",
-                  active
-                    ? "bg-subtle font-medium text-foreground"
-                    : "text-muted-foreground hover:bg-subtle/70 hover:text-foreground",
-                )}
-              >
-                {active ? (
-                  <span
+              <div key={href} className="flex flex-col">
+                {showDivider ? (
+                  <div
                     aria-hidden="true"
-                    className="absolute left-0 h-4 w-[2px] rounded-r-sm bg-primary"
+                    className={cn(
+                      "my-2 border-t border-border/70",
+                      effectiveCollapsed ? "mx-auto w-5" : "mx-2",
+                    )}
                   />
                 ) : null}
-                <DesktopNavIcon icon={icon} active={active} />
-                {!collapsed ? <span className="truncate">{label}</span> : null}
-                {!collapsed && showBadge ? (
-                  <span className="ml-auto rounded-sm bg-primary/12 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold leading-none text-primary tabular-nums">
-                    {badge}
-                  </span>
-                ) : null}
-                {collapsed && showBadge ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-primary"
-                  />
-                ) : null}
-                {collapsed ? (
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute left-[calc(100%+8px)] z-40 hidden whitespace-nowrap rounded-md border border-border bg-surface px-2 py-1 text-xs font-medium text-foreground opacity-0 shadow-[var(--shadow-popover)] transition-opacity duration-120 [@media(hover:hover)_and_(pointer:fine)]:block [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100"
-                  >
-                    {showBadge ? `${label} (${badge})` : label}
-                  </span>
-                ) : null}
-              </Link>
+                <Link
+                  href={href}
+                  aria-current={active ? "page" : undefined}
+                  aria-label={effectiveCollapsed ? label : undefined}
+                  className={cn(
+                    "group relative flex items-center text-[13px] transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    effectiveCollapsed
+                      ? cn(
+                          "mx-auto h-9 w-9 justify-center rounded-lg",
+                          active
+                            ? "bg-primary/12 text-primary ring-1 ring-inset ring-primary/20"
+                            : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+                        )
+                      : cn(
+                          "h-8.5 gap-2.5 rounded-lg px-2.5",
+                          active
+                            ? "bg-subtle font-medium text-foreground"
+                            : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle/70 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+                        ),
+                  )}
+                >
+                  {!effectiveCollapsed && active ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-0 h-4 w-[2px] rounded-r-sm bg-primary"
+                    />
+                  ) : null}
+                  <DesktopNavIcon icon={icon} active={active} />
+                  {!effectiveCollapsed ? (
+                    <span className="truncate">{label}</span>
+                  ) : null}
+                  {!effectiveCollapsed && showBadge ? (
+                    <span className="ml-auto rounded-sm bg-primary/12 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold leading-none text-primary tabular-nums">
+                      {badge}
+                    </span>
+                  ) : null}
+                  {effectiveCollapsed && showBadge ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-primary ring-2 ring-sidebar"
+                    />
+                  ) : null}
+                  {effectiveCollapsed ? (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-[calc(100%+10px)] z-40 hidden whitespace-nowrap rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-foreground opacity-0 shadow-[var(--shadow-popover)] transition-opacity duration-120 [@media(hover:hover)_and_(pointer:fine)]:block [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100"
+                    >
+                      {showBadge ? `${label} (${badge})` : label}
+                    </span>
+                  ) : null}
+                </Link>
+              </div>
             );
           })}
         </nav>
       </div>
 
-      <div data-tour="progress-bell" className="flex flex-col gap-2.5 p-2.5">
+      {/* Footer: Progress + Account */}
+      <div
+        data-tour="progress-bell"
+        className={cn(
+          "shrink-0 border-t border-border/70",
+          effectiveCollapsed
+            ? "flex flex-col items-center gap-2.5 px-2 py-3"
+            : "flex flex-col gap-2.5 p-2.5 pb-3",
+        )}
+      >
         {isInternTrackedRole(role) ? (
           <SidebarProgressWidget
             progress={progress}
             currentOjtWeek={currentOjtWeek}
             todayManila={todayManila}
-            collapsed={collapsed}
+            collapsed={effectiveCollapsed}
           />
         ) : null}
 
         <div
           className={cn(
-            "flex items-center border-t border-border pt-2.5",
-            collapsed ? "flex-col gap-1" : "justify-between gap-1 px-1",
+            "flex items-center",
+            effectiveCollapsed
+              ? "w-full flex-col gap-1.5 border-t border-border/60 pt-2.5"
+              : "justify-between gap-1 px-0.5",
           )}
         >
           <Link
             href={`/profile/${userId}`}
             title={`View ${fullName}'s profile`}
-            className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-0.5 transition-opacity duration-120 hover:opacity-80"
+            className={cn(
+              "group relative flex min-w-0 items-center rounded-lg transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              effectiveCollapsed
+                ? "h-9 w-9 justify-center [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle"
+                : "flex-1 gap-2 px-1 py-1 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle/70",
+            )}
           >
             <SettingsAvatar
               name={fullName}
@@ -267,7 +330,7 @@ export function DesktopWorkspaceSidebar({
               avatarUrl={avatarUrl}
               size="xs"
             />
-            {!collapsed ? (
+            {!effectiveCollapsed ? (
               <div className="min-w-0">
                 <p className="truncate text-xs font-medium leading-tight text-foreground">
                   {fullName}
@@ -276,13 +339,20 @@ export function DesktopWorkspaceSidebar({
                   {getRoleLabel(role)}
                 </p>
               </div>
-            ) : null}
+            ) : (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute left-[calc(100%+10px)] z-40 hidden whitespace-nowrap rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-foreground opacity-0 shadow-[var(--shadow-popover)] transition-opacity duration-120 [@media(hover:hover)_and_(pointer:fine)]:block [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100"
+              >
+                {fullName} · {getRoleLabel(role)}
+              </span>
+            )}
           </Link>
 
           <div
             className={cn(
               "flex shrink-0 items-center",
-              collapsed ? "flex-col gap-0.5" : "gap-0.5",
+              effectiveCollapsed ? "flex-col gap-1" : "gap-0.5",
             )}
           >
             <NotificationBell variant="desktop-sidebar" state={notifications} />
@@ -294,7 +364,7 @@ export function DesktopWorkspaceSidebar({
               disabled={isSigningOut}
               aria-label="Sign out"
               title="Sign out"
-              className="h-8 w-8 text-muted-foreground hover:text-foreground"
+              className="h-8 w-8 rounded-lg text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
             >
               {isSigningOut ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -304,6 +374,39 @@ export function DesktopWorkspaceSidebar({
             </Button>
           </div>
         </div>
+      </div>
+
+      {/* Right-Edge Drag-to-Resize Handle */}
+      <div
+        role="separator"
+        tabIndex={0}
+        aria-orientation="vertical"
+        aria-label="Resize workspace sidebar"
+        aria-valuenow={effectiveWidth}
+        aria-valuemin={SIDEBAR_COLLAPSED_WIDTH}
+        aria-valuemax={SIDEBAR_MAX_WIDTH}
+        title={
+          effectiveCollapsed
+            ? "Drag right to expand · Double-click to reset"
+            : `Drag to resize (${SIDEBAR_MIN_WIDTH}–${SIDEBAR_MAX_WIDTH}px) · Double-click to reset (${SIDEBAR_DEFAULT_WIDTH}px)`
+        }
+        onPointerDown={handleResizePointerDown}
+        onPointerMove={handleResizePointerMove}
+        onPointerUp={finishDrag}
+        onPointerCancel={finishDrag}
+        onDoubleClick={onResetWidth}
+        onKeyDown={handleSeparatorKeyDown}
+        className="group/resize absolute inset-y-0 -right-[4px] z-20 flex w-[8px] cursor-col-resize touch-none items-center justify-center focus-visible:outline-none"
+      >
+        <span
+          aria-hidden="true"
+          className={cn(
+            "h-full w-[2px] transition-colors duration-120",
+            isDragging
+              ? "bg-primary"
+              : "bg-transparent group-focus-visible/resize:bg-primary [@media(hover:hover)_and_(pointer:fine)]:group-hover/resize:bg-primary/55",
+          )}
+        />
       </div>
     </aside>
   );

@@ -5,8 +5,10 @@ import { useEffect, useRef } from "react";
 import {
   persistUserUiPreferences,
   writeSidebarStateLocal,
+  writeSidebarWidthLocal,
 } from "@/lib/preferences/client";
 import {
+  SIDEBAR_DEFAULT_WIDTH,
   SYNCED_USER_STORAGE_KEY,
   type SavedTheme,
 } from "@/lib/preferences/constants";
@@ -15,6 +17,7 @@ interface UserPreferencesSyncProps {
   userId: string;
   savedTheme: SavedTheme | null;
   savedSidebarCollapsed: boolean | null;
+  savedSidebarWidth: number | null;
   onSidebarSynced: () => void;
 }
 
@@ -22,6 +25,7 @@ export function UserPreferencesSync({
   userId,
   savedTheme,
   savedSidebarCollapsed,
+  savedSidebarWidth,
   onSidebarSynced,
 }: UserPreferencesSyncProps) {
   const { resolvedTheme, setTheme } = useTheme();
@@ -65,10 +69,19 @@ export function UserPreferencesSync({
       writeSidebarStateLocal(false);
       onSidebarSynced();
     }
+
+    if (savedSidebarWidth !== null) {
+      writeSidebarWidthLocal(savedSidebarWidth);
+      onSidebarSynced();
+    } else if (isAccountSwitch) {
+      writeSidebarWidthLocal(SIDEBAR_DEFAULT_WIDTH);
+      onSidebarSynced();
+    }
   }, [
     userId,
     savedTheme,
     savedSidebarCollapsed,
+    savedSidebarWidth,
     resolvedTheme,
     setTheme,
     onSidebarSynced,

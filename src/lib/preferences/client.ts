@@ -1,9 +1,12 @@
 "use client";
 
 import {
+  clampSidebarWidth,
   OPEN_TUTORIAL_EVENT,
   SIDEBAR_COOKIE_NAME,
   SIDEBAR_STORAGE_KEY,
+  SIDEBAR_WIDTH_COOKIE_NAME,
+  SIDEBAR_WIDTH_STORAGE_KEY,
   TUTORIAL_SEEN_STORAGE_PREFIX,
   type UiPreferencesPatch,
 } from "@/lib/preferences/constants";
@@ -19,6 +22,21 @@ export function writeSidebarStateLocal(collapsed: boolean): void {
   try {
     const secure = window.location.protocol === "https:" ? "; Secure" : "";
     document.cookie = `${SIDEBAR_COOKIE_NAME}=${collapsed ? "1" : "0"}; Path=/; Max-Age=${ONE_YEAR_SECONDS}; SameSite=Lax${secure}`;
+  } catch {
+    // Ignore cookie write errors.
+  }
+}
+
+export function writeSidebarWidthLocal(width: number): void {
+  const clamped = clampSidebarWidth(width);
+  try {
+    window.localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(clamped));
+  } catch {
+    // Ignore storage write errors (e.g., restricted private mode).
+  }
+  try {
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${SIDEBAR_WIDTH_COOKIE_NAME}=${clamped}; Path=/; Max-Age=${ONE_YEAR_SECONDS}; SameSite=Lax${secure}`;
   } catch {
     // Ignore cookie write errors.
   }

@@ -227,6 +227,7 @@ export interface SavedWorldStyle {
 export interface UserUiPreferences {
   theme?: SavedTheme;
   sidebarCollapsed?: boolean;
+  sidebarWidth?: number;
   timelineView?: SavedTimelineView;
   timelineScope?: SavedTimelineScope;
   notificationsReadAt?: string;
@@ -244,6 +245,21 @@ export type UiPreferencesPatch = Partial<UserUiPreferences>;
 
 export const SIDEBAR_COOKIE_NAME = "it-ojt-sidebar";
 export const SIDEBAR_STORAGE_KEY = "it-ojt.sidebar-collapsed";
+export const SIDEBAR_WIDTH_COOKIE_NAME = "it-ojt-sidebar-w";
+export const SIDEBAR_WIDTH_STORAGE_KEY = "it-ojt.sidebar-width";
+export const SIDEBAR_COLLAPSED_WIDTH = 60;
+export const SIDEBAR_MIN_WIDTH = 188;
+export const SIDEBAR_DEFAULT_WIDTH = 232;
+export const SIDEBAR_MAX_WIDTH = 320;
+export const SIDEBAR_COLLAPSE_SNAP_WIDTH = 136;
+
+export function clampSidebarWidth(width: number): number {
+  if (!Number.isFinite(width)) return SIDEBAR_DEFAULT_WIDTH;
+  return Math.round(
+    Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, width)),
+  );
+}
+
 export const SYNCED_USER_STORAGE_KEY = "it-ojt.prefs-user";
 export const TUTORIAL_SEEN_STORAGE_PREFIX = "it-ojt.tutorial-seen:";
 export const OPEN_TUTORIAL_EVENT = "it-ojt:open-tutorial";

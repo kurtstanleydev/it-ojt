@@ -10,8 +10,11 @@ import {
 import { resolveAvatarUrl } from "@/lib/photos/avatar-resolver";
 import { getPendingReviewCount } from "@/lib/photos/review-service";
 import {
+  clampSidebarWidth,
   parseUserUiPreferences,
   SIDEBAR_COOKIE_NAME,
+  SIDEBAR_DEFAULT_WIDTH,
+  SIDEBAR_WIDTH_COOKIE_NAME,
 } from "@/lib/preferences/ui-preferences";
 import {
   computeOjtPaceProjection,
@@ -76,6 +79,14 @@ export default async function WorkspaceLayout({
   const cookieCollapsed =
     cookieStore.get(SIDEBAR_COOKIE_NAME)?.value === "1";
   const initialSidebarCollapsed = uiPrefs.sidebarCollapsed ?? cookieCollapsed;
+  const cookieWidthRaw = Number(
+    cookieStore.get(SIDEBAR_WIDTH_COOKIE_NAME)?.value,
+  );
+  const initialSidebarWidth =
+    uiPrefs.sidebarWidth ??
+    (Number.isFinite(cookieWidthRaw) && cookieWidthRaw > 0
+      ? clampSidebarWidth(cookieWidthRaw)
+      : SIDEBAR_DEFAULT_WIDTH);
 
   const todayManila = getTodayInManila();
   const baseProgress = summarizeOjtProgress(
@@ -108,6 +119,8 @@ export default async function WorkspaceLayout({
         pendingReviewCount={pendingReviewCount}
         initialSidebarCollapsed={initialSidebarCollapsed}
         savedSidebarCollapsed={uiPrefs.sidebarCollapsed ?? null}
+        initialSidebarWidth={initialSidebarWidth}
+        savedSidebarWidth={uiPrefs.sidebarWidth ?? null}
         savedTheme={uiPrefs.theme ?? null}
         tutorialCompletedAt={uiPrefs.tutorialCompletedAt ?? null}
       >

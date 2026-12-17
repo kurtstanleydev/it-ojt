@@ -12,9 +12,10 @@ import {
 import {
   DesktopWorkspaceSidebar,
   getSidebarSnapshot,
+  getSidebarWidthSnapshot,
   notifySidebarListeners,
   subscribeSidebar,
-  type DesktopIconComponent,
+  type DesktopNavItem,
 } from "@/components/layout/desktop-workspace-sidebar";
 import {
   MOBILE_NAV_ITEMS,
@@ -29,8 +30,13 @@ import { canReviewSubmissions } from "@/lib/auth/roles";
 import {
   persistUserUiPreferences,
   writeSidebarStateLocal,
+  writeSidebarWidthLocal,
 } from "@/lib/preferences/client";
-import type { SavedTheme } from "@/lib/preferences/constants";
+import {
+  clampSidebarWidth,
+  SIDEBAR_DEFAULT_WIDTH,
+  type SavedTheme,
+} from "@/lib/preferences/constants";
 import type { OjtProgressSummary } from "@/lib/timeline/grouping";
 import { confirmAction } from "@/lib/ui/confirm";
 import { cn } from "@/lib/utils";
@@ -49,6 +55,8 @@ interface WorkspaceShellProps {
   pendingReviewCount?: number;
   initialSidebarCollapsed?: boolean;
   savedSidebarCollapsed?: boolean | null;
+  initialSidebarWidth?: number;
+  savedSidebarWidth?: number | null;
   savedTheme?: SavedTheme | null;
   tutorialCompletedAt?: string | null;
   children: ReactNode;
@@ -67,6 +75,8 @@ export function WorkspaceNav({
   pendingReviewCount = 0,
   initialSidebarCollapsed = false,
   savedSidebarCollapsed = null,
+  initialSidebarWidth = SIDEBAR_DEFAULT_WIDTH,
+  savedSidebarWidth = null,
   savedTheme = null,
   tutorialCompletedAt = null,
   children,
@@ -83,6 +93,11 @@ export function WorkspaceNav({
     () => getSidebarSnapshot(initialSidebarCollapsed),
     () => initialSidebarCollapsed,
   );
+  const sidebarWidth = useSyncExternalStore(
+    subscribeSidebar,
+    () => getSidebarWidthSnapshot(initialSidebarWidth),
+    () => initialSidebarWidth,
+  );
 
   const toggleSidebar = useCallback(() => {
     const next = !getSidebarSnapshot(initialSidebarCollapsed);
@@ -90,6 +105,35 @@ export function WorkspaceNav({
     notifySidebarListeners();
     persistUserUiPreferences({ sidebarCollapsed: next });
   }, [initialSidebarCollapsed]);
+
+  const handleResizeCommit = useCallback(
+    (next: { collapsed: boolean; width?: number }) => {
+      writeSidebarStateLocal(next.collapsed);
+      if (next.width !== undefined) {
+        const clamped = clampSidebarWidth(next.width);
+        writeSidebarWidthLocal(clamped);
+        notifySidebarListeners();
+        persistUserUiPreferences({
+          sidebarCollapsed: next.collapsed,
+          sidebarWidth: clamped,
+        });
+      } else {
+        notifySidebarListeners();
+        persistUserUiPreferences({ sidebarCollapsed: next.collapsed });
+      }
+    },
+    [],
+  );
+
+  const handleResetWidth = useCallback(() => {
+    writeSidebarStateLocal(false);
+    writeSidebarWidthLocal(SIDEBAR_DEFAULT_WIDTH);
+    notifySidebarListeners();
+    persistUserUiPreferences({
+      sidebarCollapsed: false,
+      sidebarWidth: SIDEBAR_DEFAULT_WIDTH,
+    });
+  }, []);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -130,32 +174,29 @@ export function WorkspaceNav({
     isActive(item.href),
   );
 
-  const desktopNavItems: Array<{
-    href: string;
-    label: string;
-    icon: DesktopIconComponent;
-    badge?: number;
-  }> = [
-    MOBILE_NAV_ITEMS[0],
-    MOBILE_NAV_ITEMS[1],
+  const desktopNavItems: DesktopNavItem[] = [
+    { ...MOBILE_NAV_ITEMS[0], group: "workspace" },
+    { ...MOBILE_NAV_ITEMS[1], group: "workspace" },
     {
       href: "/world",
       label: "World",
       icon: Globe2,
+      group: "workspace",
     },
-    MOBILE_NAV_ITEMS[2],
+    { ...MOBILE_NAV_ITEMS[2], group: "docs" },
     ...(canReview
       ? [
           {
             href: "/review",
             label: "Review",
             icon: ShieldCheck,
+            group: "docs" as const,
             badge: pendingReviewCount,
           },
         ]
       : []),
-    MOBILE_NAV_ITEMS[3],
-    MOBILE_NAV_ITEMS[4],
+    { ...MOBILE_NAV_ITEMS[3], group: "docs" },
+    { ...MOBILE_NAV_ITEMS[4], group: "system" },
   ];
 
   async function handleSignOut() {
@@ -180,6 +221,7 @@ export function WorkspaceNav({
         userId={userId}
         savedTheme={savedTheme}
         savedSidebarCollapsed={savedSidebarCollapsed}
+        savedSidebarWidth={savedSidebarWidth}
         onSidebarSynced={notifySidebarListeners}
       />
       <WorkspaceTourHost
@@ -199,11 +241,14 @@ export function WorkspaceNav({
         currentOjtWeek={currentOjtWeek}
         todayManila={todayManila}
         collapsed={collapsed}
+        width={sidebarWidth}
         isSigningOut={isSigningOut}
         notifications={notifications}
         navItems={desktopNavItems}
         isActive={isActive}
         onToggleSidebar={toggleSidebar}
+        onResizeCommit={handleResizeCommit}
+        onResetWidth={handleResetWidth}
         onSignOut={() => void handleSignOut()}
       />
 

@@ -3,6 +3,9 @@ import {
   SAVED_THEMES,
   SAVED_TIMELINE_SCOPES,
   SAVED_TIMELINE_VIEWS,
+  SIDEBAR_MAX_WIDTH,
+  SIDEBAR_MIN_WIDTH,
+  clampSidebarWidth,
   SAVED_WORLD_ACCESSORIES,
   SAVED_WORLD_BACK_ITEMS,
   SAVED_WORLD_BODY_BUILDS,
@@ -134,6 +137,12 @@ export const uiPreferencesPatchSchema = z
   .object({
     theme: z.enum(SAVED_THEMES).optional(),
     sidebarCollapsed: z.boolean().optional(),
+    sidebarWidth: z
+      .number()
+      .int()
+      .min(SIDEBAR_MIN_WIDTH)
+      .max(SIDEBAR_MAX_WIDTH)
+      .optional(),
     timelineView: z.enum(SAVED_TIMELINE_VIEWS).optional(),
     timelineScope: z.enum(SAVED_TIMELINE_SCOPES).optional(),
     notificationsReadAt: z
@@ -160,6 +169,7 @@ export const uiPreferencesPatchSchema = z
     (data) =>
       data.theme !== undefined ||
       data.sidebarCollapsed !== undefined ||
+      data.sidebarWidth !== undefined ||
       data.timelineView !== undefined ||
       data.timelineScope !== undefined ||
       data.notificationsReadAt !== undefined ||
@@ -328,6 +338,12 @@ export function parseUserUiPreferences(raw: unknown): UserUiPreferences {
   if (typeof record.sidebarCollapsed === "boolean") {
     prefs.sidebarCollapsed = record.sidebarCollapsed;
   }
+  if (
+    typeof record.sidebarWidth === "number" &&
+    Number.isFinite(record.sidebarWidth)
+  ) {
+    prefs.sidebarWidth = clampSidebarWidth(record.sidebarWidth);
+  }
   if (isOneOf(record.timelineView, SAVED_TIMELINE_VIEWS)) {
     prefs.timelineView = record.timelineView;
   }
@@ -381,6 +397,7 @@ export function mergeUserUiPreferences(
   const next: UserUiPreferences = { ...current };
   if (patch.theme !== undefined) next.theme = patch.theme;
   if (patch.sidebarCollapsed !== undefined) next.sidebarCollapsed = patch.sidebarCollapsed;
+  if (patch.sidebarWidth !== undefined) next.sidebarWidth = clampSidebarWidth(patch.sidebarWidth);
   if (patch.timelineView !== undefined) next.timelineView = patch.timelineView;
   if (patch.timelineScope !== undefined) next.timelineScope = patch.timelineScope;
   if (patch.notificationsReadAt !== undefined) {

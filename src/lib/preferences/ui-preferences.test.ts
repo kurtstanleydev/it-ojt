@@ -260,4 +260,26 @@ describe("user UI preferences contract", () => {
       }),
     ).toEqual({});
   });
+
+  it("validates, clamps, and merges persisted sidebarWidth preferences", () => {
+    expect(uiPreferencesPatchSchema.safeParse({ sidebarWidth: 260 }).success).toBe(true);
+    expect(uiPreferencesPatchSchema.safeParse({ sidebarWidth: 100 }).success).toBe(false);
+    expect(uiPreferencesPatchSchema.safeParse({ sidebarWidth: 600 }).success).toBe(false);
+
+    expect(parseUserUiPreferences({ sidebarWidth: 268 })).toEqual({
+      sidebarWidth: 268,
+    });
+    expect(parseUserUiPreferences({ sidebarWidth: 999 })).toEqual({
+      sidebarWidth: 320,
+    });
+    expect(parseUserUiPreferences({ sidebarWidth: 50 })).toEqual({
+      sidebarWidth: 188,
+    });
+    expect(
+      mergeUserUiPreferences({ sidebarCollapsed: false }, { sidebarWidth: 280 }),
+    ).toEqual({
+      sidebarCollapsed: false,
+      sidebarWidth: 280,
+    });
+  });
 });
