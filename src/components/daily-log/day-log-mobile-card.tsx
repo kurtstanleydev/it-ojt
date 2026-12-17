@@ -8,6 +8,7 @@ import {
 } from "@/components/daily-log/daily-log-form";
 import { ShiftTimelineBar } from "@/components/daily-log/shift-timeline-bar";
 import { Button } from "@/components/ui/button";
+import { ExpandableNote } from "@/components/ui/expandable-note";
 import { MobileSheet } from "@/components/ui/mobile-sheet";
 import {
   DAY_STATUS_META,
@@ -223,9 +224,9 @@ export function DayLogMobileCard({
                     </p>
                   ) : null}
                   {log.summary ? (
-                    <p className="mt-1 [overflow-wrap:anywhere] text-xs leading-relaxed text-muted-foreground">
-                      {log.summary}
-                    </p>
+                    <div className="mt-1">
+                      <ExpandableNote text={log.summary} maxCharsBeforeClamp={130} />
+                    </div>
                   ) : null}
                 </article>
               ))}

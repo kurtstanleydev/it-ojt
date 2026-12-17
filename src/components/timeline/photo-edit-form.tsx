@@ -18,6 +18,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { Button } from "@/components/ui/button";
+import { CharCounter } from "@/components/ui/char-counter";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getTodayInManila, MIN_WORKSPACE_LOG_DATE } from "@/lib/time";
@@ -203,7 +204,10 @@ export function PhotoEditForm({
       </div>
 
       <div className="space-y-1">
-        <Label htmlFor="lb-caption">Photo note</Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="lb-caption">Photo note</Label>
+          <CharCounter current={caption.length} max={1000} />
+        </div>
         <textarea
           id="lb-caption"
           rows={2}

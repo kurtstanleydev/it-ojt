@@ -147,9 +147,9 @@ export function buildTerrainAtmosphere(
     x: -32 + ((i * 3.4) % 64),
     y: 1.5 + (i % 6) * 1.1,
     z: -16 + ((i * 4.1) % 36),
-    vx: 0.45 + (i % 3) * 0.14,
-    vy: -0.32 - (i % 2) * 0.1,
-    vz: 0.18,
+    vx: 0.34 + (i % 3) * 0.11,
+    vy: -0.24 - (i % 2) * 0.08,
+    vz: 0.16,
     rx: i * 0.6,
     ry: i * 0.9,
     phase: i * 0.9,
@@ -159,15 +159,17 @@ export function buildTerrainAtmosphere(
     new three.MeshBasicMaterial({
       color: "#FFFFFF",
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.8,
       side: three.DoubleSide,
     }),
     ambientCount,
   );
   const pinkCol = new three.Color("#FBCFE8");
-  const creamCol = new three.Color("#FEF08A");
+  const creamCol = new three.Color("#FEF3C7");
+  const peachCol = new three.Color("#FED7AA");
   for (let i = 0; i < ambientCount; i += 1) {
-    petalInst.setColorAt(i, i % 2 === 0 ? pinkCol : creamCol);
+    const col = i % 3 === 0 ? pinkCol : i % 3 === 1 ? creamCol : peachCol;
+    petalInst.setColorAt(i, col);
   }
   if (petalInst.instanceColor) petalInst.instanceColor.needsUpdate = true;
   petalInst.frustumCulled = false;
@@ -242,9 +244,11 @@ export function buildTerrainAtmosphere(
   }
 
   let lastSkyKey = "";
+  let isWarmGlowPhase = false;
   const skyFwdZ = new three.Vector3(0, 0, 1);
   const celestialDirScratch = new three.Vector3();
   function applySky(sky: SkyPalette) {
+    isWarmGlowPhase = sky.isNight || sky.phase === "uwian";
     const skyKey = `${sky.phase}|${sky.skyTop}|${sky.skyHorizon}|${sky.isNight}`;
     if (skyKey !== lastSkyKey) {
       lastSkyKey = skyKey;
@@ -301,16 +305,16 @@ export function buildTerrainAtmosphere(
       }
     }
 
-    fireflyInst.visible = isNight && !low && !reducedMotion;
+    fireflyInst.visible = (isNight || isWarmGlowPhase) && !low && !reducedMotion;
     if (fireflyInst.visible) {
       const count = fireflyInst.count;
       for (let i = 0; i < count; i += 1) {
         const ff = fireflyData[i];
         if (!ff) continue;
-        const pulse = 0.55 + 0.55 * Math.abs(Math.sin(nowSec * 2.2 + ff.phase));
+        const pulse = (isNight ? 0.58 : 0.42) + 0.52 * Math.abs(Math.sin(nowSec * 1.9 + ff.phase));
         dummy.position.set(
-          ff.baseX + Math.sin(nowSec * 0.9 + ff.phase) * 1.0,
-          ff.baseY + Math.cos(nowSec * 1.4 + ff.phase) * 0.35,
+          ff.baseX + Math.sin(nowSec * 0.75 + ff.phase) * 1.1,
+          ff.baseY + Math.cos(nowSec * 1.2 + ff.phase) * 0.36,
           ff.baseZ,
         );
         dummy.rotation.set(0, 0, 0);

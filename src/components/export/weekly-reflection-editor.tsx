@@ -4,6 +4,7 @@ import { AlertCircle, BookOpen, Check, ChevronDown, Loader2 } from "lucide-react
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { CharCounter } from "@/components/ui/char-counter";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/lib/ui/toast";
 import { cn } from "@/lib/utils";
@@ -103,9 +104,12 @@ export function WeeklyReflectionEditor({
       )}
     >
       <div className="space-y-1.5">
-        <Label htmlFor="reflection-learnings">
-          Key learnings &amp; accomplishments
-        </Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="reflection-learnings">
+            Key learnings &amp; accomplishments
+          </Label>
+          <CharCounter current={keyLearnings.length} max={3000} />
+        </div>
         <textarea
           id="reflection-learnings"
           rows={4}
@@ -121,7 +125,10 @@ export function WeeklyReflectionEditor({
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="reflection-challenges">Challenges encountered</Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="reflection-challenges">Challenges encountered</Label>
+          <CharCounter current={challenges.length} max={2000} />
+        </div>
         <textarea
           id="reflection-challenges"
           rows={3}
@@ -137,7 +144,10 @@ export function WeeklyReflectionEditor({
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="reflection-next">Plan for next week</Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="reflection-next">Plan for next week</Label>
+          <CharCounter current={nextSteps.length} max={2000} />
+        </div>
         <textarea
           id="reflection-next"
           rows={3}

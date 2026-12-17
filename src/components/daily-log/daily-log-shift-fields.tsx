@@ -4,6 +4,8 @@ import {
   AlertCircle,
   CalendarClock,
   Check,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Loader2,
   Pencil,
@@ -13,6 +15,7 @@ import {
 import Link from "next/link";
 import { ShiftTimelineBar } from "@/components/daily-log/shift-timeline-bar";
 import { Button } from "@/components/ui/button";
+import { ExpandableNote } from "@/components/ui/expandable-note";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -146,15 +149,16 @@ export function DailyLogFormHeader({
             Auto
           </button>
         ) : null}
-        {hasSavedLog ? (
-          <button
-            type="button"
-            onClick={onCollapse}
-            className="inline-flex h-8 items-center rounded-md px-2 text-xs text-muted-foreground hover:bg-subtle hover:text-foreground md:h-7"
-          >
-            Done
-          </button>
-        ) : null}
+        <button
+          type="button"
+          onClick={onCollapse}
+          aria-label={hasSavedLog ? "Collapse daily log" : "Minimize daily log"}
+          title="Collapse"
+          className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground md:h-7"
+        >
+          {hasSavedLog ? "Done" : null}
+          <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
       </div>
     </div>
   );
@@ -188,7 +192,7 @@ export function DailyLogFormFooter({
             {errorMessage}
           </span>
         ) : statusMessage ? (
-          <span className="inline-flex items-center gap-1 font-medium text-status-success">
+          <span className="feedback-pop inline-flex items-center gap-1 font-medium text-status-success">
             <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             {statusMessage}
           </span>
@@ -226,6 +230,7 @@ export function DailyLogFormFooter({
 }
 
 interface DailyLogCollapsedCardProps {
+  hasSavedLog?: boolean;
   timeIn: string;
   timeOut: string;
   breakMinutes: string;
@@ -236,6 +241,7 @@ interface DailyLogCollapsedCardProps {
 }
 
 export function DailyLogCollapsedCard({
+  hasSavedLog = true,
   timeIn,
   timeOut,
   breakMinutes,
@@ -244,6 +250,30 @@ export function DailyLogCollapsedCard({
   summary,
   onEdit,
 }: DailyLogCollapsedCardProps) {
+  if (!hasSavedLog) {
+    return (
+      <section aria-label="Your daily log">
+        <button
+          type="button"
+          onClick={onEdit}
+          aria-expanded={false}
+          className="flex w-full items-center justify-between gap-2 rounded-md text-left transition-opacity duration-120 active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <div className="flex items-center gap-2">
+            <h2 className="text-xs font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+              Daily Log
+            </h2>
+            <span className="text-xs text-muted-foreground">Not logged yet</span>
+          </div>
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
+            Log shift
+            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+        </button>
+      </section>
+    );
+  }
+
   const isNonWorking = isNonWorkingDayStatus(dayStatus);
   const shiftText = isNonWorking
     ? DAY_STATUS_META[dayStatus].label
@@ -294,9 +324,11 @@ export function DailyLogCollapsedCard({
       ) : null}
 
       {summary ? (
-        <p className="[overflow-wrap:anywhere] whitespace-pre-line text-[13px] leading-relaxed text-foreground">
-          {summary}
-        </p>
+        <ExpandableNote
+          text={summary}
+          maxCharsBeforeClamp={160}
+          className="text-[13px] text-foreground"
+        />
       ) : (
         <p className="text-xs text-muted-foreground">No summary notes yet.</p>
       )}

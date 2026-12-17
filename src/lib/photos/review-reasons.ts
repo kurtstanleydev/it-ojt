@@ -6,6 +6,16 @@ export const QUICK_REJECTION_REASONS = [
   "Off-topic",
 ] as const;
 
+export const REVISION_TARGETS = [
+  "Replace photo",
+  "Task note",
+  "Date / time",
+  "Tags",
+  "Blurry / unclear",
+  "Duplicate",
+  "Off-topic",
+] as const;
+
 export function splitRejectionNoteSegments(raw: string): string[] {
   return raw
     .split("·")

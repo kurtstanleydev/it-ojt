@@ -78,7 +78,7 @@ export function MobilePresenceButton({
         <Globe2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span
           aria-hidden="true"
-          className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
+          className="cozy-pulse-dot h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
         />
         <span>{badgeCount > 9 ? "9+" : badgeCount}</span>
       </button>

@@ -6,6 +6,7 @@ import { useCallback, useState, type FormEvent } from "react";
 import { PhotoEditForm } from "@/components/timeline/photo-edit-form";
 import { PhotoLightboxFooter } from "@/components/timeline/photo-lightbox-footer";
 import { PhotoLightboxHeader } from "@/components/timeline/photo-lightbox-header";
+import { PhotoRevisionForm } from "@/components/timeline/photo-revision-form";
 import {
   commitPhotoUpdate,
   deletePhotoRequest,
@@ -49,6 +50,8 @@ export function PhotoLightbox({
   const photo = activeIndex !== null ? (photos[activeIndex] ?? null) : null;
 
   const [isEditing, setIsEditing] = useState(false);
+  const [isRequestingRevision, setIsRequestingRevision] = useState(false);
+  const [revisionNote, setRevisionNote] = useState("");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [caption, setCaption] = useState("");
   const [tags, setTags] = useState<string[]>([]);
@@ -83,6 +86,8 @@ export function PhotoLightbox({
       if (next < 0 || next >= photos.length) return;
       clearStagedReplacement();
       setIsEditing(false);
+      setIsRequestingRevision(false);
+      setRevisionNote("");
       setConfirmingDelete(false);
       setErrorMessage("");
       onNavigate(next);
@@ -95,7 +100,7 @@ export function PhotoLightbox({
       open: Boolean(photo),
       activeIndex,
       totalCount: photos.length,
-      disabled: isEditing,
+      disabled: isEditing || isRequestingRevision,
       onStep: stepPhoto,
     });
 
@@ -202,7 +207,55 @@ export function PhotoLightbox({
     }
   }
 
+  async function handleRequestRevisionSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!photo) return;
+    const trimmed = revisionNote.trim();
+    if (!trimmed) {
+      setErrorMessage("Choose at least one item or enter what needs revision.");
+      return;
+    }
+    setIsMutating(true);
+    setErrorMessage("");
+    try {
+      const response = await fetch("/api/photos/review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          photoIds: [photo.id],
+          decision: "rejected",
+          reviewNote: trimmed,
+        }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+      };
+      if (!response.ok) {
+        setErrorMessage(payload.error ?? "Unable to send revision request.");
+        setIsMutating(false);
+        return;
+      }
+      onPhotoUpdated({
+        ...photo,
+        status: "rejected",
+        review_note: trimmed,
+      });
+      setIsRequestingRevision(false);
+      setRevisionNote("");
+      setIsMutating(false);
+      toast.info("Revision requested", {
+        id: "photo-revision",
+        description: `${photo.authorName ?? "Intern"} will be notified to update this photo.`,
+      });
+      router.refresh();
+    } catch {
+      setErrorMessage("Network error while sending revision request.");
+      setIsMutating(false);
+    }
+  }
+
   const isOwner = photo ? photo.user_id === currentUserId : false;
+  const canRequestRevision = Boolean(isAdmin && photo && !isOwner);
   const displayParts = photo ? toManilaDateParts(photo.captured_at) : null;
   const displayTime = displayParts
     ? `${displayParts.timeHHmm.slice(0, 2)}:${displayParts.timeHHmm.slice(2, 4)}`
@@ -238,6 +291,8 @@ export function PhotoLightbox({
         if (event.target !== dialogRef.current) return;
         replacement.clearStaged();
         setIsEditing(false);
+        setIsRequestingRevision(false);
+        setRevisionNote("");
         setConfirmingDelete(false);
         setCustomTagInput("");
         setErrorMessage("");
@@ -290,15 +345,15 @@ export function PhotoLightbox({
           {/* Caption + Thumb-Zone Controls */}
           <div
             className={`shrink-0 space-y-3.5 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5 ${
-              isEditing
+              isEditing || isRequestingRevision
                 ? "mt-auto rounded-t-2xl bg-surface text-foreground sm:mt-0 sm:rounded-none"
                 : "border-t border-white/10 bg-zinc-950 text-zinc-100 sm:border-border sm:bg-surface sm:text-foreground"
             }`}
           >
-            {isEditing ? (
+            {isEditing || isRequestingRevision ? (
               <div aria-hidden="true" className="mx-auto -mt-0.5 mb-1 h-1 w-9 rounded-full bg-border sm:hidden" />
             ) : null}
-            {errorMessage && !isEditing ? (
+            {errorMessage && !isEditing && !isRequestingRevision ? (
               <div
                 role="alert"
                 className="flex items-start gap-2 rounded-lg border border-red-400/35 bg-red-500/15 px-3 py-2 text-xs text-red-200 sm:border-destructive/30 sm:bg-destructive/10 sm:text-destructive"
@@ -308,7 +363,21 @@ export function PhotoLightbox({
               </div>
             ) : null}
 
-            {isEditing ? (
+            {isRequestingRevision ? (
+              <PhotoRevisionForm
+                authorName={photo.authorName ?? "Intern"}
+                revisionNote={revisionNote}
+                isSubmitting={isMutating}
+                errorMessage={errorMessage}
+                onRevisionNoteChange={setRevisionNote}
+                onCancel={() => {
+                  setIsRequestingRevision(false);
+                  setRevisionNote("");
+                  setErrorMessage("");
+                }}
+                onSubmit={handleRequestRevisionSubmit}
+              />
+            ) : isEditing ? (
               <PhotoEditForm
                 logDate={logDate}
                 timeValue={timeValue}
@@ -350,12 +419,19 @@ export function PhotoLightbox({
                 activeIndex={activeIndex}
                 totalPhotos={photos.length}
                 isOwner={isOwner}
+                canRequestRevision={canRequestRevision}
                 canDownload={Boolean(resolvedFullUrl || photo.thumbUrl)}
                 confirmingDelete={confirmingDelete}
                 isMutating={isMutating}
                 onStep={stepPhoto}
                 onDownload={() => void handleDownloadActive()}
                 onEdit={() => openEditMode(photo)}
+                onRequestRevision={() => {
+                  setRevisionNote(photo.review_note ?? "");
+                  setErrorMessage("");
+                  setConfirmingDelete(false);
+                  setIsRequestingRevision(true);
+                }}
                 onRequestDelete={() => setConfirmingDelete(true)}
                 onCancelDelete={() => setConfirmingDelete(false)}
                 onConfirmDelete={() => void handleDelete()}

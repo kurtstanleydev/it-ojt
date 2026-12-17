@@ -276,7 +276,7 @@ export function DesktopWorkspaceSidebar({
                       {isLiveBadge ? (
                         <span
                           aria-hidden="true"
-                          className="h-1.5 w-1.5 rounded-full bg-emerald-500"
+                          className="cozy-pulse-dot h-1.5 w-1.5 rounded-full bg-emerald-500"
                         />
                       ) : null}
                       {badge}

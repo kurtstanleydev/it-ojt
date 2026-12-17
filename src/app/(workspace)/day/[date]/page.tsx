@@ -10,6 +10,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { DailyLogForm } from "@/components/daily-log/daily-log-form";
 import { DayLogMobileCard } from "@/components/daily-log/day-log-mobile-card";
+import { DayTeammatesCard } from "@/components/daily-log/day-teammates-card";
 import { DayMemberFilter } from "@/components/timeline/day-member-filter";
 import { HourTimeline } from "@/components/timeline/hour-timeline";
 import { Button } from "@/components/ui/button";
@@ -357,41 +358,7 @@ export default async function DayDetailPage({
             ) : null}
 
             {data.teammateLogs.length > 0 ? (
-              <section className="space-y-3 rounded-xl border border-border bg-surface p-4">
-                <div className="flex items-baseline justify-between gap-2">
-                  <h2 className="text-xs font-semibold uppercase tracking-[0.04em] text-muted-foreground">
-                    Teammates
-                  </h2>
-                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                    {data.teammateLogs.length}
-                  </span>
-                </div>
-                <div className="divide-y divide-border border-t border-border">
-                  {data.teammateLogs.map((log) => (
-                    <article key={log.id} className="py-3 first:pt-3 last:pb-0">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <p className="min-w-0 truncate text-[13px] font-medium text-foreground">
-                          {log.authorName}
-                        </p>
-                        <span className="shrink-0 font-mono text-xs font-medium text-foreground tabular-nums">
-                          {log.rendered_hours.toFixed(1)}h
-                        </span>
-                      </div>
-                      {log.time_in && log.time_out ? (
-                        <p className="mt-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
-                          {log.time_in.slice(0, 5)}–{log.time_out.slice(0, 5)} ·{" "}
-                          {log.break_minutes}m break
-                        </p>
-                      ) : null}
-                      {log.summary ? (
-                        <p className="mt-1.5 [overflow-wrap:anywhere] text-xs leading-relaxed text-muted-foreground">
-                          {log.summary}
-                        </p>
-                      ) : null}
-                    </article>
-                  ))}
-                </div>
-              </section>
+              <DayTeammatesCard logs={data.teammateLogs} />
             ) : null}
           </aside>
         ) : null}

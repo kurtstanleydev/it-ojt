@@ -4,6 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Flag,
   Loader2,
   Pencil,
   Trash2,
@@ -16,12 +17,14 @@ interface PhotoLightboxFooterProps {
   activeIndex: number | null;
   totalPhotos: number;
   isOwner: boolean;
+  canRequestRevision?: boolean;
   canDownload: boolean;
   confirmingDelete: boolean;
   isMutating: boolean;
   onStep: (delta: -1 | 1) => void;
   onDownload: () => void;
   onEdit: () => void;
+  onRequestRevision?: () => void;
   onRequestDelete: () => void;
   onCancelDelete: () => void;
   onConfirmDelete: () => void;
@@ -32,12 +35,14 @@ export function PhotoLightboxFooter({
   activeIndex,
   totalPhotos,
   isOwner,
+  canRequestRevision = false,
   canDownload,
   confirmingDelete,
   isMutating,
   onStep,
   onDownload,
   onEdit,
+  onRequestRevision,
   onRequestDelete,
   onCancelDelete,
   onConfirmDelete,
@@ -132,6 +137,19 @@ export function PhotoLightboxFooter({
               </>
             )}
           </div>
+        ) : canRequestRevision && onRequestRevision ? (
+          <div className="hidden shrink-0 items-center sm:flex">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onRequestRevision}
+              className="border-amber-500/35 text-amber-700 hover:bg-amber-500/10 hover:text-amber-800 dark:text-amber-300 dark:hover:text-amber-200"
+            >
+              <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+              {photo.status === "rejected" ? "Update revision note" : "Request revision"}
+            </Button>
+          </div>
         ) : null}
       </div>
 
@@ -218,6 +236,16 @@ export function PhotoLightboxFooter({
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </>
+              ) : canRequestRevision && onRequestRevision ? (
+                <button
+                  type="button"
+                  onClick={onRequestRevision}
+                  aria-label="Request revision"
+                  className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-500/15 px-3.5 text-xs font-medium text-amber-200 transition-colors duration-120 active:bg-amber-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+                >
+                  <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                  Revise
+                </button>
               ) : null}
             </>
           )}

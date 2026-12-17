@@ -66,7 +66,7 @@
 - `audio/pandesal-audio.ts` (308L) — computePandesalAudioMix, updatePandesalSpatialAudio, stopPandesalAudio
 - `audio/spatial-ambience.ts` (268L) — computeSpatialAmbienceMix, applySpatialAmbienceAudio, stopSpatialAmbienceAudio
 - `audio/surface-audio.ts` (177L) — detectWorldSurface, playSurfaceFootstepAudio
-- `audio/world-soundtrack.ts` (269L) — setSoundtrackSkyPhase, setSoundtrackDuck, startWorldSoundtrack
+- `audio/world-soundtrack.ts` (462L) — setSoundtrackSkyPhase, setSoundtrackDuck, startWorldSoundtrack
 
 ### avatar
 - `avatar/avatar-animation.ts` (451L) — updateAvatarPose
@@ -233,7 +233,7 @@
 - `outdoors/street-poste.ts` (456L) — buildStreetPostes
 - `outdoors/street-traffic-signs.ts` (417L) — getIntersectionSignalPhase, buildStreetTrafficSigns
 - `outdoors/street-tricycles.ts` ([!469L]) — buildTricycleMesh
-- `outdoors/terrain-atmosphere.ts` (376L) — buildTerrainAtmosphere
+- `outdoors/terrain-atmosphere.ts` (380L) — buildTerrainAtmosphere
 - `outdoors/terrain-campfire.ts` (343L) — buildCampfireHangout
 - `outdoors/terrain-hangouts.ts` (358L) — buildTerrainHangouts
 - `outdoors/town-districts.ts` (285L) — buildTownDistricts, buildTownDistrictsAsync

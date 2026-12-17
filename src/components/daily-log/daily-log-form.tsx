@@ -29,6 +29,7 @@ import {
   DailyLogFormHeader,
   DailyLogShiftFields,
 } from "@/components/daily-log/daily-log-shift-fields";
+import { CharCounter } from "@/components/ui/char-counter";
 import { Label } from "@/components/ui/label";
 import {
   buildSummaryFromPhotoNotes,
@@ -372,9 +373,10 @@ export function DailyLogForm({
     );
   }
 
-  if (!isExpanded && hasSavedLog) {
+  if (!isExpanded) {
     return (
       <DailyLogCollapsedCard
+        hasSavedLog={hasSavedLog}
         timeIn={savedSnapshot.timeIn}
         timeOut={savedSnapshot.timeOut}
         breakMinutes={savedSnapshot.breakMinutes}
@@ -441,7 +443,10 @@ export function DailyLogForm({
 
       <div className="space-y-1">
         <div className="flex items-center justify-between gap-2">
-          <Label htmlFor="daily-summary">Summary</Label>
+          <div className="flex items-center gap-2">
+            <Label htmlFor="daily-summary">Summary</Label>
+            <CharCounter current={summary.length} max={2000} />
+          </div>
           {photoNotes.length > 0 ? (
             <button
               type="button"
