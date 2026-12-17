@@ -1,6 +1,6 @@
 "use client";
 
-import { Pin } from "lucide-react";
+import { Globe2, Pin } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { FeedCommentsSection } from "@/components/feed/feed-comments-section";
@@ -15,6 +15,7 @@ import {
   formatExactManilaTime,
   formatPostMetaTime,
 } from "@/components/feed/feed-utils";
+import { useMemberPresence } from "@/components/presence/use-workspace-presence";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { RoleBadge } from "@/components/ui/role-badge";
 import type {
@@ -74,6 +75,7 @@ export function FeedPostCard({
   const [commentsOpen, setCommentsOpen] = useState(post.comments.length > 0);
   const [actionError, setActionError] = useState("");
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const authorPresence = useMemberPresence(post.user_id);
 
   const isOwner = post.user_id === currentUserId;
   const canDeletePost = isOwner || (isAdmin && post.visibility !== "only_me");
@@ -214,6 +216,8 @@ export function FeedPostCard({
               seed={post.user_id}
               avatarUrl={post.authorAvatarUrl}
               size="md"
+              online={Boolean(authorPresence)}
+              onlineRingClassName="ring-surface"
             />
           </Link>
           <div className="min-w-0">
@@ -225,6 +229,15 @@ export function FeedPostCard({
                 {post.authorName}
               </Link>
               <RoleBadge role={post.authorRole} size="xs" hideForMember />
+              {authorPresence?.area === "world" ? (
+                <Link
+                  href="/world"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-emerald-700 transition-colors hover:bg-emerald-500/20 dark:text-emerald-300"
+                >
+                  <Globe2 className="h-2.5 w-2.5" aria-hidden="true" />
+                  In World
+                </Link>
+              ) : null}
               {post.is_pinned ? (
                 <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium leading-none text-primary">
                   <Pin className="h-2.5 w-2.5" aria-hidden="true" />

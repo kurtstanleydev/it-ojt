@@ -24,6 +24,10 @@ import {
 } from "@/components/layout/mobile-workspace-chrome";
 import { useWorkspaceNotifications } from "@/components/layout/notification-bell";
 import { UserPreferencesSync } from "@/components/layout/user-preferences-sync";
+import {
+  useWorkspacePresenceSnapshot,
+  WorkspacePresenceBridge,
+} from "@/components/presence/use-workspace-presence";
 import { WorkspaceTourHost } from "@/components/walkthrough/workspace-tour-host";
 import { signOutWithTransition } from "@/lib/auth/auth-transition";
 import { canReviewSubmissions } from "@/lib/auth/roles";
@@ -88,6 +92,7 @@ export function WorkspaceNav({
   const notifications = useWorkspaceNotifications(
     canReview ? pendingReviewCount : 0,
   );
+  const { worldPeers } = useWorkspacePresenceSnapshot();
   const collapsed = useSyncExternalStore(
     subscribeSidebar,
     () => getSidebarSnapshot(initialSidebarCollapsed),
@@ -182,6 +187,8 @@ export function WorkspaceNav({
       label: "World",
       icon: Globe2,
       group: "workspace",
+      badge: worldPeers.length,
+      badgeTone: "live",
     },
     { ...MOBILE_NAV_ITEMS[2], group: "docs" },
     ...(canReview
@@ -228,6 +235,12 @@ export function WorkspaceNav({
         userId={userId}
         role={role}
         tutorialCompletedAt={tutorialCompletedAt}
+      />
+      <WorkspacePresenceBridge
+        userId={userId}
+        fullName={fullName}
+        avatarUrl={avatarUrl}
+        role={role}
       />
 
       <DesktopWorkspaceSidebar

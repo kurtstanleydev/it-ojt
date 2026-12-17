@@ -1,8 +1,9 @@
 "use client";
 
-import { ArrowUpRight, Lock, Shield, Users, X } from "lucide-react";
+import { ArrowUpRight, Globe2, Lock, Shield, Users, X } from "lucide-react";
 import Link from "next/link";
 import { VISIBILITY_OPTIONS } from "@/components/feed/feed-utils";
+import { useWorkspacePresenceSnapshot } from "@/components/presence/use-workspace-presence";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { PhotoImage } from "@/components/ui/photo-image";
 import type {
@@ -44,6 +45,7 @@ export function FeedSidebar({
   onSelectAuthor,
   onOpenRecentPhoto,
 }: FeedSidebarProps) {
+  const { onlineById, peers } = useWorkspacePresenceSnapshot();
   return (
     <aside
       aria-label="Feed overview and filters"
@@ -79,9 +81,20 @@ export function FeedSidebar({
       {/* Teammates / Contributors Filter */}
       <section className="rounded-xl border border-border bg-surface p-3.5">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-            Teammates
-          </p>
+          <div className="flex items-center gap-2">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+              Teammates
+            </p>
+            {peers.length > 0 ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-emerald-700 tabular-nums dark:text-emerald-300">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 rounded-full bg-emerald-500"
+                />
+                {peers.length}
+              </span>
+            ) : null}
+          </div>
           {selectedAuthorId ? (
             <button
               type="button"
@@ -96,6 +109,9 @@ export function FeedSidebar({
         <div className="mt-2 max-h-60 space-y-0.5 overflow-y-auto">
           {contributors.map((member) => {
             const active = selectedAuthorId === member.id;
+            const livePeer = onlineById.get(member.id);
+            const isOnline = Boolean(livePeer);
+            const inWorld = livePeer?.area === "world";
             return (
               <div
                 key={member.id}
@@ -118,6 +134,8 @@ export function FeedSidebar({
                       seed={member.id}
                       avatarUrl={member.avatarUrl}
                       size="xs"
+                      online={isOnline}
+                      onlineRingClassName="ring-surface"
                     />
                     <span className="truncate text-xs font-medium">
                       {member.fullName}
@@ -127,6 +145,17 @@ export function FeedSidebar({
                     {member.postCount}
                   </span>
                 </button>
+                {inWorld ? (
+                  <Link
+                    href="/world"
+                    title={`${member.fullName} is in OJT World`}
+                    aria-label={`Join ${member.fullName} in OJT World`}
+                    className="inline-flex h-6 shrink-0 items-center gap-0.5 rounded-full bg-emerald-500/12 px-1.5 text-[10px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/20 dark:text-emerald-300"
+                  >
+                    <Globe2 className="h-2.5 w-2.5" aria-hidden="true" />
+                    World
+                  </Link>
+                ) : null}
                 <Link
                   href={buildMemberProfileHref(member.id, { from: "feed" })}
                   aria-label={`View ${member.fullName}'s profile`}

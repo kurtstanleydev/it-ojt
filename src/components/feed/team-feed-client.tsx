@@ -8,6 +8,7 @@ import {
   type FeedFilterTab,
 } from "@/components/feed/feed-filter-bar";
 import { FeedMobileComposerBar } from "@/components/feed/feed-mobile-composer-bar";
+import { FeedOnlineStrip } from "@/components/feed/feed-online-strip";
 import {
   FeedPhotoLightbox,
   type FeedLightboxState,
@@ -310,6 +311,8 @@ export function TeamFeedClient({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-8">
         {/* Main Feed Column */}
         <div className="min-w-0 space-y-3 sm:space-y-4">
+          <FeedOnlineStrip />
+
           {/* Mobile Slim Composer Trigger Bar (opens composer bottom sheet) */}
           <FeedMobileComposerBar
             currentUserId={currentUserId}

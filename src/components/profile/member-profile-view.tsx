@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   CalendarDays,
   Camera,
+  Globe2,
   MessageSquare,
   Pencil,
 } from "lucide-react";
@@ -16,12 +17,14 @@ import {
   type FeedLightboxState,
 } from "@/components/feed/feed-photo-lightbox";
 import { FeedPostCard } from "@/components/feed/feed-post-card";
+import { useMemberPresence } from "@/components/presence/use-workspace-presence";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { Button } from "@/components/ui/button";
 import { PhotoImage } from "@/components/ui/photo-image";
 import { RoleBadge } from "@/components/ui/role-badge";
 import { isInternTrackedRole } from "@/lib/auth/roles";
 import { removeCommentAndReplies } from "@/lib/feed/comment-threads";
+import { formatPresenceStatusLabel } from "@/lib/presence/workspace-presence";
 import type {
   FeedCommentItem,
   FeedMediaItem,
@@ -59,6 +62,7 @@ export function MemberProfileView({
   const router = useRouter();
   const { member } = data;
   const isSelf = member.id === currentUserId;
+  const livePresence = useMemberPresence(isSelf ? null : member.id);
   const backTarget = getProfileBackTarget(returnSource);
   const [activeTab, setActiveTab] = useState<"posts" | "docs">(initialTab);
   const [posts, setPosts] = useState<FeedPostItem[]>(data.posts);
@@ -167,6 +171,19 @@ export function MemberProfileView({
         )}
 
         <div className="flex items-center gap-2">
+          {livePresence?.area === "world" ? (
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-8 border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300"
+            >
+              <Link href="/world">
+                <Globe2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Join World
+              </Link>
+            </Button>
+          ) : null}
           <Button asChild variant="outline" size="sm" className="h-8">
             <Link href={timelineHref}>
               <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
@@ -192,6 +209,8 @@ export function MemberProfileView({
             seed={member.id}
             avatarUrl={member.avatar_url}
             size="xl"
+            online={Boolean(livePresence)}
+            onlineRingClassName="ring-surface"
           />
 
           <div className="min-w-0 flex-1 space-y-1">
@@ -200,6 +219,15 @@ export function MemberProfileView({
                 {member.full_name}
               </h1>
               <RoleBadge role={member.role} />
+              {livePresence ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-300">
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 rounded-full bg-emerald-500"
+                  />
+                  {formatPresenceStatusLabel(livePresence)}
+                </span>
+              ) : null}
               {isSelf ? (
                 <span className="rounded-full bg-subtle px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">
                   You

@@ -46,11 +46,21 @@ function getSafeAvatarUrl(raw: string | null | undefined): string | null {
   return null;
 }
 
+const DOT_SIZE_CLASSES = {
+  xs: "h-2 w-2 -bottom-0.5 -right-0.5 ring-[1.5px]",
+  sm: "h-2.5 w-2.5 -bottom-0.5 -right-0.5 ring-2",
+  md: "h-2.5 w-2.5 bottom-0 right-0 ring-2",
+  lg: "h-3 w-3 bottom-0 right-0 ring-2",
+  xl: "h-3.5 w-3.5 bottom-0.5 right-0.5 ring-2",
+} as const;
+
 interface SettingsAvatarProps {
   name: string;
   seed: string;
   avatarUrl?: string | null;
   size?: keyof typeof SIZE_CLASSES;
+  online?: boolean;
+  onlineRingClassName?: string;
   className?: string;
 }
 
@@ -59,20 +69,22 @@ export function SettingsAvatar({
   seed,
   avatarUrl,
   size = "md",
+  online = false,
+  onlineRingClassName = "ring-surface",
   className,
 }: SettingsAvatarProps) {
   const safeUrl = getSafeAvatarUrl(avatarUrl);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const showImage = Boolean(safeUrl && failedUrl !== safeUrl);
 
-  return (
+  const circle = (
     <span
       aria-hidden="true"
       className={cn(
         "flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold tracking-tight ring-1 ring-inset ring-black/6 dark:ring-white/10",
         !showImage && getTone(seed),
         SIZE_CLASSES[size],
-        className,
+        !online && className,
       )}
     >
       {showImage && safeUrl ? (
@@ -89,6 +101,27 @@ export function SettingsAvatar({
       ) : (
         getInitials(name)
       )}
+    </span>
+  );
+
+  if (!online) return circle;
+
+  return (
+    <span
+      className={cn(
+        "relative inline-flex shrink-0 items-center justify-center",
+        className,
+      )}
+    >
+      {circle}
+      <span
+        aria-hidden="true"
+        className={cn(
+          "absolute rounded-full bg-emerald-500",
+          DOT_SIZE_CLASSES[size],
+          onlineRingClassName,
+        )}
+      />
     </span>
   );
 }

@@ -308,7 +308,7 @@
 - `use-world-actions.ts` (446L) — useWorldActions
 - `use-world-control-settings.ts` (80L) — useWorldControlSettings
 - `use-world-extras.ts` (268L) — useWorldExtras
-- `use-world-realtime.ts` ([!469L]) — useWorldRealtime
+- `use-world-realtime.ts` ([!476L]) — useWorldRealtime
 - `use-world-session.ts` ([!496L]) — useWorldSessionEffects
 - `use-world-viewport.ts` (262L) — useWorldOnboarding, useWorldViewport
 - `world-active-modal.tsx` (307L) — WorldActiveModal

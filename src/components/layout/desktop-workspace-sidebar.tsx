@@ -17,6 +17,7 @@ import {
 } from "@/components/layout/notification-bell";
 import { SidebarProgressWidget } from "@/components/layout/sidebar-progress-widget";
 import { useSidebarResize } from "@/components/layout/use-sidebar-resize";
+import { DesktopPresenceBar } from "@/components/presence/desktop-presence-bar";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { Button } from "@/components/ui/button";
 import { getRoleLabel, isInternTrackedRole } from "@/lib/auth/roles";
@@ -48,6 +49,7 @@ export interface DesktopNavItem {
   icon: DesktopIconComponent;
   group: "workspace" | "docs" | "system";
   badge?: number;
+  badgeTone?: "primary" | "live";
 }
 
 function DesktopNavIcon({
@@ -213,9 +215,10 @@ export function DesktopWorkspaceSidebar({
               : "overflow-y-auto overflow-x-hidden px-2.5",
           )}
         >
-          {navItems.map(({ href, label, icon, badge, group }, index) => {
+          {navItems.map(({ href, label, icon, badge, badgeTone, group }, index) => {
             const active = isActive(href);
             const showBadge = typeof badge === "number" && badge > 0;
+            const isLiveBadge = badgeTone === "live";
             const prevGroup = index > 0 ? navItems[index - 1]?.group : group;
             const showDivider = index > 0 && prevGroup !== group;
 
@@ -262,14 +265,30 @@ export function DesktopWorkspaceSidebar({
                     <span className="truncate">{label}</span>
                   ) : null}
                   {!effectiveCollapsed && showBadge ? (
-                    <span className="ml-auto rounded-sm bg-primary/12 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold leading-none text-primary tabular-nums">
+                    <span
+                      className={cn(
+                        "ml-auto inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 font-mono text-[10.5px] font-semibold leading-none tabular-nums",
+                        isLiveBadge
+                          ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                          : "bg-primary/12 text-primary",
+                      )}
+                    >
+                      {isLiveBadge ? (
+                        <span
+                          aria-hidden="true"
+                          className="h-1.5 w-1.5 rounded-full bg-emerald-500"
+                        />
+                      ) : null}
                       {badge}
                     </span>
                   ) : null}
                   {effectiveCollapsed && showBadge ? (
                     <span
                       aria-hidden="true"
-                      className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-primary ring-2 ring-sidebar"
+                      className={cn(
+                        "absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full ring-2 ring-sidebar",
+                        isLiveBadge ? "bg-emerald-500" : "bg-primary",
+                      )}
                     />
                   ) : null}
                   {effectiveCollapsed ? (
@@ -277,7 +296,11 @@ export function DesktopWorkspaceSidebar({
                       aria-hidden="true"
                       className="pointer-events-none absolute left-[calc(100%+10px)] z-40 hidden whitespace-nowrap rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-foreground opacity-0 shadow-[var(--shadow-popover)] transition-opacity duration-120 [@media(hover:hover)_and_(pointer:fine)]:block [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100"
                     >
-                      {showBadge ? `${label} (${badge})` : label}
+                      {showBadge
+                        ? isLiveBadge
+                          ? `${label} (${badge} live)`
+                          : `${label} (${badge})`
+                        : label}
                     </span>
                   ) : null}
                 </Link>
@@ -287,7 +310,7 @@ export function DesktopWorkspaceSidebar({
         </nav>
       </div>
 
-      {/* Footer: Progress + Account */}
+      {/* Footer: Online Presence + Progress + Account */}
       <div
         data-tour="progress-bell"
         className={cn(
@@ -297,6 +320,11 @@ export function DesktopWorkspaceSidebar({
             : "flex flex-col gap-2.5 p-2.5 pb-3",
         )}
       >
+        <DesktopPresenceBar
+          collapsed={effectiveCollapsed}
+          isWorldActive={isActive("/world")}
+        />
+
         {isInternTrackedRole(role) ? (
           <SidebarProgressWidget
             progress={progress}

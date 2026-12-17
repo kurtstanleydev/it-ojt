@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { reportLocalWorldPresence } from "@/lib/presence/workspace-presence";
 import {
   attachWorldChannelListeners,
   quantizeMovePayload,
@@ -324,6 +325,7 @@ export function useWorldRealtime({
       clearTimers();
       window.removeEventListener("online", handleOnline);
       document.removeEventListener("visibilitychange", handleVisibility);
+      reportLocalWorldPresence(null);
       cleanupChannel?.();
     };
   }, [currentUser.id, buildTrackPayload]);
@@ -343,6 +345,11 @@ export function useWorldRealtime({
       const now = performance.now();
       const shopKey = payload.activeShopId ?? "";
       const actKey = payload.activeActivity ?? "";
+      reportLocalWorldPresence({
+        shopId: payload.activeShopId,
+        activity: payload.activeActivity,
+        vehicleKind: payload.vehicleKind,
+      });
       if (
         channelRef.current &&
         (shopKey !== lastTrackedShopRef.current ||
