@@ -41,9 +41,8 @@ export function PrintableReport({
   const photoSectionNumber = hasReflection ? 3 : 2;
 
   return (
-    <div className="rounded-xl border border-border bg-subtle/45 p-2.5 print:rounded-none print:border-0 print:bg-white print:p-0 sm:p-5 lg:p-6">
-      <article className="space-y-7 rounded-lg border border-border bg-surface p-4 print:rounded-none print:border-0 print:bg-white print:p-0 sm:space-y-8 sm:p-8 lg:p-10">
-        <header className="space-y-5 border-b border-border pb-5 print:border-b-2 print:border-zinc-900">
+    <article className="space-y-7 p-4 print:p-0 sm:space-y-8 sm:p-8 lg:p-10">
+      <header className="space-y-5 border-b-2 border-foreground/85 pb-5 print:border-zinc-900">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="space-y-1">
               {organizationName ? (
@@ -322,7 +321,6 @@ export function PrintableReport({
           programSection={programSection}
           adviserName={adviserName}
         />
-      </article>
-    </div>
+    </article>
   );
 }

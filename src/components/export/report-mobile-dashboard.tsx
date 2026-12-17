@@ -2,12 +2,12 @@
 
 import {
   AlertCircle,
-  CalendarCheck2,
-  Camera,
+  BookOpen,
   Check,
   ChevronRight,
   Download,
   FileSpreadsheet,
+  FileText,
   FolderArchive,
   Loader2,
   Printer,
@@ -29,7 +29,7 @@ import type { ZipPhotoDescriptor } from "@/lib/media/zip-builder";
 import type { OjtProgressSummary } from "@/lib/timeline/grouping";
 import { cn } from "@/lib/utils";
 
-interface ReportMobileDashboardProps {
+export interface ReportMobileDashboardProps {
   periodTitle: string;
   periodLabel: string;
   subjectName: string;
@@ -44,6 +44,11 @@ interface ReportMobileDashboardProps {
   ojtStartDate: string | null;
   csvRows: CsvDtrRow[];
   csvFilename: string;
+  canEditReflection: boolean;
+  hasReflection: boolean;
+  documentsCount: number;
+  onOpenReflection: () => void;
+  onOpenDocuments: () => void;
 }
 
 export function ReportMobileDashboard({
@@ -61,6 +66,11 @@ export function ReportMobileDashboard({
   ojtStartDate,
   csvRows,
   csvFilename,
+  canEditReflection,
+  hasReflection,
+  documentsCount,
+  onOpenReflection,
+  onOpenDocuments,
 }: ReportMobileDashboardProps) {
   const [exportSheetOpen, setExportSheetOpen] = useState(false);
   const [csvDone, setCsvDone] = useState(false);
@@ -110,25 +120,26 @@ export function ReportMobileDashboard({
 
   let zipBadge = `${zipPhotos.length} ${zipPhotos.length === 1 ? "photo" : "photos"}`;
   if (isDownloadingZip && zipProgress) {
-    if (zipProgress.phase === "signing") {
-      zipBadge = "Preparing…";
-    } else if (zipProgress.phase === "fetching") {
+    if (zipProgress.phase === "signing") zipBadge = "Preparing…";
+    else if (zipProgress.phase === "fetching") {
       zipBadge = `${zipProgress.completed}/${zipProgress.total}`;
-    } else if (zipProgress.phase === "archiving") {
-      zipBadge = "Zipping…";
-    }
+    } else if (zipProgress.phase === "archiving") zipBadge = "Zipping…";
   }
 
+  const daysLabel = showAuthorColumn
+    ? `${loggedEntriesCount} log${loggedEntriesCount === 1 ? "" : "s"}`
+    : `${loggedDaysCount} day${loggedDaysCount === 1 ? "" : "s"}`;
+
   return (
-    <div className="no-print sm:hidden">
-      {/* Apple Health / Toggl Track Glanceable KPI Hero Card */}
+    <div className="no-print space-y-2.5 sm:hidden">
+      {/* Compact Swiss KPI Hero Card */}
       <section
         aria-label="Report summary"
-        className="space-y-4 rounded-2xl border border-border bg-surface p-4"
+        className="space-y-3 rounded-2xl border border-border bg-surface p-3.5"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted-foreground">
               {periodTitle}
             </p>
             <p className="mt-0.5 truncate text-[15px] font-semibold tracking-[-0.015em] text-foreground">
@@ -140,46 +151,27 @@ export function ReportMobileDashboard({
           </div>
 
           <div className="shrink-0 text-right">
-            <p className="font-mono text-[26px] font-bold leading-none tracking-tight text-foreground tabular-nums">
+            <p className="font-mono text-[24px] font-bold leading-none tracking-tight text-foreground tabular-nums">
               {periodRenderedHours.toFixed(1)}
-              <span className="ml-0.5 text-sm font-medium text-muted-foreground">
+              <span className="ml-0.5 text-xs font-medium text-muted-foreground">
                 h
               </span>
             </p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              Period hours
+            <p className="mt-1 font-mono text-[10.5px] text-muted-foreground tabular-nums">
+              {daysLabel} · {totalPhotos} photo{totalPhotos === 1 ? "" : "s"}
             </p>
           </div>
         </div>
 
-        {/* Cumulative OJT Progress Bar (individual intern scope) */}
         {!showAuthorColumn ? (
-          <div className="space-y-1.5 rounded-xl bg-subtle/55 px-3 py-2.5">
-            <div className="flex items-baseline justify-between gap-2 text-xs">
-              <span className="font-medium text-foreground">
-                Cumulative OJT
-              </span>
-              <span className="font-mono text-[11.5px] font-semibold text-foreground tabular-nums">
-                {progress.totalRendered.toFixed(1)}/{progress.requiredHours.toFixed(0)}h{" "}
-                <span
-                  className={cn(
-                    "font-medium",
-                    progress.isComplete
-                      ? "text-status-success"
-                      : "text-primary",
-                  )}
-                >
-                  ({progress.percentComplete.toFixed(0)}%)
-                </span>
-              </span>
-            </div>
+          <div className="space-y-1.5">
             <div
               role="progressbar"
               aria-label="Cumulative OJT completion"
               aria-valuenow={Math.round(progress.percentComplete)}
               aria-valuemin={0}
               aria-valuemax={100}
-              className="h-2 w-full overflow-hidden rounded-full bg-border/80"
+              className="h-1.5 w-full overflow-hidden rounded-full bg-subtle"
             >
               <div
                 className={cn(
@@ -191,67 +183,83 @@ export function ReportMobileDashboard({
                 }}
               />
             </div>
-            <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
-              {progress.isComplete
-                ? "Target hours completed"
-                : `${progress.remainingHours.toFixed(1)} hrs remaining`}
-            </p>
+            <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground tabular-nums">
+              <span>
+                {progress.totalRendered.toFixed(1)} /{" "}
+                {progress.requiredHours.toFixed(0)}h (
+                {progress.percentComplete.toFixed(0)}%)
+              </span>
+              <span>
+                {progress.isComplete
+                  ? "Completed"
+                  : `${progress.remainingHours.toFixed(1)}h left`}
+              </span>
+            </div>
           </div>
         ) : null}
 
-        {/* Logged Days + Approved Photos Metric Tiles */}
-        <div className="grid grid-cols-2 gap-2">
-          <div className="flex items-center gap-2.5 rounded-xl border border-border/80 bg-subtle/30 px-3 py-2.5">
-            <span
-              aria-hidden="true"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface text-primary ring-1 ring-inset ring-border"
-            >
-              <CalendarCheck2 className="h-4 w-4" />
-            </span>
-            <div className="min-w-0">
-              <p className="font-mono text-[15px] font-semibold leading-tight text-foreground tabular-nums">
-                {loggedDaysCount}
-              </p>
-              <p className="truncate text-[11px] text-muted-foreground">
-                {showAuthorColumn
-                  ? `${loggedEntriesCount} log${loggedEntriesCount === 1 ? "" : "s"}`
-                  : `Logged day${loggedDaysCount === 1 ? "" : "s"}`}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5 rounded-xl border border-border/80 bg-subtle/30 px-3 py-2.5">
-            <span
-              aria-hidden="true"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface text-primary ring-1 ring-inset ring-border"
-            >
-              <Camera className="h-4 w-4" />
-            </span>
-            <div className="min-w-0">
-              <p className="font-mono text-[15px] font-semibold leading-tight text-foreground tabular-nums">
-                {totalPhotos}
-              </p>
-              <p className="truncate text-[11px] text-muted-foreground">
-                Approved photo{totalPhotos === 1 ? "" : "s"}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Single Primary Export CTA */}
         <Button
           type="button"
-          size="lg"
+          size="default"
           data-tour="reports-export"
           onClick={() => setExportSheetOpen(true)}
-          className="h-11 w-full rounded-xl text-[14px] font-semibold"
+          className="h-10 w-full rounded-xl text-[13.5px] font-semibold"
         >
           <Download className="h-4 w-4" aria-hidden="true" />
-          Export
+          Export (PDF · CSV · ZIP)
         </Button>
       </section>
 
-      {/* iOS-Style Export Bottom Sheet */}
+      {/* Utility Drawer Triggers (Reflection + PDF Vault) */}
+      <div
+        className={cn(
+          "grid gap-2",
+          canEditReflection ? "grid-cols-2" : "grid-cols-1",
+        )}
+      >
+        {canEditReflection ? (
+          <button
+            type="button"
+            onClick={onOpenReflection}
+            className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 text-left transition-colors active:bg-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                <BookOpen className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                <span className="truncate">Reflection</span>
+              </p>
+              <p
+                className={cn(
+                  "mt-0.5 truncate text-[11px]",
+                  hasReflection ? "font-medium text-primary" : "text-muted-foreground",
+                )}
+              >
+                {hasReflection ? "Included in PDF" : "Add weekly note"}
+              </p>
+            </div>
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" aria-hidden="true" />
+          </button>
+        ) : null}
+
+        <button
+          type="button"
+          onClick={onOpenDocuments}
+          className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 text-left transition-colors active:bg-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+              <FileText className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+              <span className="truncate">PDF Vault</span>
+            </p>
+            <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground tabular-nums">
+              {documentsCount} {documentsCount === 1 ? "file" : "files"}
+            </p>
+          </div>
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" aria-hidden="true" />
+        </button>
+      </div>
+
+      {/* Export Bottom Sheet */}
       <MobileSheet
         open={exportSheetOpen}
         onClose={() => setExportSheetOpen(false)}
@@ -259,8 +267,7 @@ export function ReportMobileDashboard({
         subtitle={`${periodLabel} · ${subjectName}`}
       >
         <div className="space-y-3">
-          <div className="overflow-hidden rounded-xl border border-border bg-surface divide-y divide-border/80">
-            {/* 1. Print / Save PDF */}
+          <div className="divide-y divide-border/80 overflow-hidden rounded-xl border border-border bg-surface">
             <button
               type="button"
               onClick={handlePrintPdf}
@@ -284,7 +291,6 @@ export function ReportMobileDashboard({
               />
             </button>
 
-            {/* 2. Download DTR CSV */}
             <button
               type="button"
               disabled={csvRows.length === 0}
@@ -313,7 +319,6 @@ export function ReportMobileDashboard({
               />
             </button>
 
-            {/* 3. Download Photos ZIP */}
             <button
               type="button"
               disabled={zipPhotos.length === 0 || isDownloadingZip}

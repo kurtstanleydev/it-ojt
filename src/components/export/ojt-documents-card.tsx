@@ -28,6 +28,8 @@ interface OjtDocumentsCardProps {
   initialDocuments: OjtDocumentItem[];
   currentUserId: string;
   isAdmin: boolean;
+  embedded?: boolean;
+  onCountChange?: (count: number) => void;
 }
 
 function formatDocSize(bytes: number): string {
@@ -39,9 +41,11 @@ export function OjtDocumentsCard({
   initialDocuments,
   currentUserId,
   isAdmin,
+  embedded = false,
+  onCountChange,
 }: OjtDocumentsCardProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [open, setOpen] = useState(initialDocuments.length > 0);
+  const [open, setOpen] = useState(initialDocuments.length > 0 || embedded);
   const [documents, setDocuments] = useState<OjtDocumentItem[]>(initialDocuments);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
@@ -55,7 +59,10 @@ export function OjtDocumentsCard({
     event.target.value = "";
     if (!file) return;
     setErrorMessage("");
-    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+    if (
+      file.type !== "application/pdf" &&
+      !file.name.toLowerCase().endsWith(".pdf")
+    ) {
       setErrorMessage("Only PDF files are supported.");
       return;
     }
@@ -105,13 +112,20 @@ export function OjtDocumentsCard({
       const supabase = await loadBrowserSupabaseClient();
       const { error: uploadErr } = await supabase.storage
         .from(presignData.bucket)
-        .uploadToSignedUrl(presignData.storageKey, presignData.uploadToken, selectedFile, {
-          contentType: "application/pdf",
-          cacheControl: "31536000",
-        });
+        .uploadToSignedUrl(
+          presignData.storageKey,
+          presignData.uploadToken,
+          selectedFile,
+          {
+            contentType: "application/pdf",
+            cacheControl: "31536000",
+          },
+        );
 
       if (uploadErr) {
-        setErrorMessage("Upload failed. Please check your connection and try again.");
+        setErrorMessage(
+          "Upload failed. Please check your connection and try again.",
+        );
         setIsUploading(false);
         return;
       }
@@ -138,7 +152,9 @@ export function OjtDocumentsCard({
         return;
       }
 
-      setDocuments((prev) => [commitData.document!, ...prev]);
+      const nextDocs = [commitData.document, ...documents];
+      setDocuments(nextDocs);
+      onCountChange?.(nextDocs.length);
       setSelectedFile(null);
       setTitle("");
     } catch {
@@ -176,13 +192,175 @@ export function OjtDocumentsCard({
       if (!res.ok) {
         setErrorMessage(data.error ?? "Unable to delete document.");
       } else {
-        setDocuments((prev) => prev.filter((item) => item.id !== doc.id));
+        const nextDocs = documents.filter((item) => item.id !== doc.id);
+        setDocuments(nextDocs);
+        onCountChange?.(nextDocs.length);
       }
     } catch {
       setErrorMessage("Network error deleting document.");
     } finally {
       setBusyId(null);
     }
+  }
+
+  const vaultBody = (
+    <div className={cn("space-y-4", !embedded && "border-t border-border/80 p-4 sm:p-5")}>
+      <form onSubmit={handleUpload} className="space-y-2.5">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/pdf,.pdf"
+          disabled={isUploading}
+          onChange={handleFilePicked}
+          className="sr-only"
+        />
+
+        <button
+          type="button"
+          disabled={isUploading}
+          onClick={() => fileInputRef.current?.click()}
+          className="flex w-full items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-subtle/35 px-3.5 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/30 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle/55"
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface text-primary ring-1 ring-inset ring-border"
+            >
+              <Upload className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-foreground">
+                {selectedFile ? selectedFile.name : "Attach signed PDF"}
+              </p>
+              <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                {selectedFile
+                  ? `${formatDocSize(selectedFile.size)} · Ready to upload`
+                  : "Signed DTRs, certificates, or evaluations · max 10 MB"}
+              </p>
+            </div>
+          </div>
+          <span className="shrink-0 rounded-md border border-border bg-surface px-2 py-1 text-[11px] font-medium text-foreground">
+            {selectedFile ? "Change" : "Browse"}
+          </span>
+        </button>
+
+        {selectedFile ? (
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <Input
+              type="text"
+              required
+              maxLength={120}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Document title"
+              className="h-9 text-base sm:h-8 sm:flex-1 sm:text-xs"
+            />
+            <select
+              aria-label="Document category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value as OjtDocumentCategory)}
+              className="select-field h-9 rounded-lg border border-border bg-input px-2.5 text-base font-medium text-foreground sm:h-8 sm:text-xs"
+            >
+              {OJT_DOCUMENT_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {OJT_DOCUMENT_CATEGORY_LABELS[cat]}
+                </option>
+              ))}
+            </select>
+            <Button
+              type="submit"
+              size="sm"
+              disabled={isUploading}
+              className="h-9 shrink-0 sm:h-8"
+            >
+              {isUploading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : null}
+              Upload
+            </Button>
+          </div>
+        ) : null}
+
+        {errorMessage ? (
+          <p
+            role="alert"
+            className="inline-flex items-center gap-1.5 text-xs text-destructive"
+          >
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {errorMessage}
+          </p>
+        ) : null}
+      </form>
+
+      {documents.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-border bg-subtle/20 px-4 py-6 text-center text-xs text-muted-foreground">
+          No PDF documents stored yet.
+        </div>
+      ) : (
+        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
+          {documents.map((doc) => {
+            const canDelete = doc.user_id === currentUserId || isAdmin;
+            const isBusy = busyId === doc.id;
+            return (
+              <li
+                key={doc.id}
+                className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="truncate font-medium text-foreground">
+                      {doc.title}
+                    </span>
+                    <span className="rounded-full bg-subtle px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                      {OJT_DOCUMENT_CATEGORY_LABELS[doc.category]}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+                    {isAdmin && doc.user_id !== currentUserId
+                      ? `${doc.authorName} · `
+                      : ""}
+                    {formatDocSize(doc.size_bytes)} ·{" "}
+                    {toManilaDateParts(new Date(doc.created_at)).logDate}
+                  </p>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => handleOpenDocument(doc.id)}
+                    aria-label={`Open ${doc.title}`}
+                    className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-canvas px-2 text-xs font-medium text-foreground transition-colors hover:bg-subtle disabled:opacity-50"
+                  >
+                    {isBusy ? (
+                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    )}
+                    Open
+                  </button>
+                  {canDelete ? (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void handleDeleteDocument(doc)}
+                      aria-label={`Delete ${doc.title}`}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-subtle hover:text-destructive disabled:opacity-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+
+  if (embedded) {
+    return vaultBody;
   }
 
   return (
@@ -211,142 +389,7 @@ export function OjtDocumentsCard({
         />
       </button>
 
-      {open ? (
-        <div className="space-y-4 border-t border-border/80 p-4 sm:p-5">
-          <form onSubmit={handleUpload} className="space-y-2.5">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/pdf,.pdf"
-              disabled={isUploading}
-              onChange={handleFilePicked}
-              className="sr-only"
-            />
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isUploading}
-                onClick={() => fileInputRef.current?.click()}
-                className="h-9 shrink-0 sm:h-8"
-              >
-                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                {selectedFile ? selectedFile.name.slice(0, 26) : "Choose PDF"}
-              </Button>
-
-              {selectedFile ? (
-                <>
-                  <Input
-                    type="text"
-                    required
-                    maxLength={120}
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder="Document title"
-                    className="h-9 text-xs sm:h-8 sm:flex-1"
-                  />
-                  <select
-                    aria-label="Document category"
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value as OjtDocumentCategory)}
-                    className="select-field h-9 rounded-lg border border-border bg-input px-2.5 text-xs font-medium text-foreground sm:h-8"
-                  >
-                    {OJT_DOCUMENT_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {OJT_DOCUMENT_CATEGORY_LABELS[cat]}
-                      </option>
-                    ))}
-                  </select>
-                  <Button
-                    type="submit"
-                    size="sm"
-                    disabled={isUploading}
-                    className="h-9 shrink-0 sm:h-8"
-                  >
-                    {isUploading ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                    ) : null}
-                    Upload
-                  </Button>
-                </>
-              ) : null}
-            </div>
-
-            {errorMessage ? (
-              <p role="alert" className="inline-flex items-center gap-1.5 text-xs text-destructive">
-                <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                {errorMessage}
-              </p>
-            ) : null}
-          </form>
-
-          {documents.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
-              Attach signed DTRs, certificates, endorsement letters, or evaluations (PDF up to 10 MB).
-            </p>
-          ) : (
-            <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
-              {documents.map((doc) => {
-                const canDelete = doc.user_id === currentUserId || isAdmin;
-                const isBusy = busyId === doc.id;
-                return (
-                  <li
-                    key={doc.id}
-                    className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="truncate font-medium text-foreground">
-                          {doc.title}
-                        </span>
-                        <span className="rounded-full bg-subtle px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-                          {OJT_DOCUMENT_CATEGORY_LABELS[doc.category]}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
-                        {isAdmin && doc.user_id !== currentUserId
-                          ? `${doc.authorName} · `
-                          : ""}
-                        {formatDocSize(doc.size_bytes)} ·{" "}
-                        {toManilaDateParts(new Date(doc.created_at)).logDate}
-                      </p>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-1">
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => void handleOpenDocument(doc.id)}
-                        aria-label={`Open ${doc.title}`}
-                        className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-canvas px-2 text-xs font-medium text-foreground hover:bg-subtle disabled:opacity-50"
-                      >
-                        {isBusy ? (
-                          <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                        ) : (
-                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                        )}
-                        Open
-                      </button>
-                      {canDelete ? (
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => void handleDeleteDocument(doc)}
-                          aria-label={`Delete ${doc.title}`}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-subtle hover:text-destructive disabled:opacity-50"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      ) : null}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-      ) : null}
+      {open ? vaultBody : null}
     </section>
   );
 }

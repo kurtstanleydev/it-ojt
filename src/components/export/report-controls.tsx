@@ -1,30 +1,17 @@
 "use client";
 
 import {
-  AlertCircle,
   Calendar,
   ChevronLeft,
   ChevronRight,
-  FileSpreadsheet,
   Loader2,
-  Printer,
   User,
   Users,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
-import {
-  prepareReportImagesForPrint,
-  promoteReportImagesToEager,
-} from "@/components/export/use-zip-download";
-import { ZipDownloadButton } from "@/components/export/zip-download-button";
+import { useTransition } from "react";
+import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { Button } from "@/components/ui/button";
-import {
-  buildDtrCsv,
-  downloadCsvFile,
-  type CsvDtrRow,
-} from "@/lib/media/csv-export";
-import type { ZipPhotoDescriptor } from "@/lib/media/zip-builder";
 import type { ReportMode } from "@/lib/reports/queries";
 import { addCalendarDays } from "@/lib/time";
 import { shiftYearMonth } from "@/lib/timeline/grouping";
@@ -34,98 +21,9 @@ import type {
 } from "@/lib/timeline/queries";
 import { cn } from "@/lib/utils";
 
-interface ReportExportActionsProps {
-  zipPhotos: ZipPhotoDescriptor[];
-  zipFilename: string;
-  ojtStartDate: string | null;
-  csvRows: CsvDtrRow[];
-  csvFilename: string;
-  includeAuthorInCsv: boolean;
-  totalHours: number;
-  totalPhotos: number;
-}
+export { ReportExportActions } from "@/components/export/report-export-actions";
 
-export function ReportExportActions({
-  zipPhotos,
-  zipFilename,
-  ojtStartDate,
-  csvRows,
-  csvFilename,
-  includeAuthorInCsv,
-  totalHours,
-  totalPhotos,
-}: ReportExportActionsProps) {
-  const [zipError, setZipError] = useState("");
-
-  useEffect(() => {
-    window.addEventListener("beforeprint", promoteReportImagesToEager);
-    return () => {
-      window.removeEventListener("beforeprint", promoteReportImagesToEager);
-    };
-  }, []);
-
-  async function handlePrint() {
-    await prepareReportImagesForPrint();
-    window.print();
-  }
-
-  function handleDownloadCsv() {
-    const csv = buildDtrCsv({
-      rows: csvRows,
-      includeAuthor: includeAuthorInCsv,
-      totalHours,
-      totalPhotos,
-    });
-    downloadCsvFile(csvFilename, csv);
-  }
-
-  return (
-    <div
-      data-tour="reports-export"
-      className="no-print w-full space-y-1.5 sm:w-auto"
-    >
-      <div className="grid w-full grid-cols-2 items-center gap-2 sm:flex sm:w-auto">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={csvRows.length === 0}
-          onClick={handleDownloadCsv}
-          className="h-9 w-full sm:h-8 sm:w-auto"
-        >
-          <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
-          DTR CSV
-        </Button>
-        <ZipDownloadButton
-          photos={zipPhotos}
-          zipFilename={zipFilename}
-          ojtStartDate={ojtStartDate}
-          onErrorChange={setZipError}
-        />
-        <Button
-          type="button"
-          size="sm"
-          onClick={handlePrint}
-          className="col-span-2 h-9 w-full sm:col-span-1 sm:h-8 sm:w-auto"
-        >
-          <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-          Print / PDF
-        </Button>
-      </div>
-      {zipError ? (
-        <p
-          role="alert"
-          className="inline-flex items-center gap-1.5 text-xs text-destructive"
-        >
-          <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          {zipError}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-interface ReportControlsProps {
+export interface ReportControlsProps {
   mode: ReportMode;
   yearMonth: string;
   weekDate: string;
@@ -219,27 +117,27 @@ export function ReportControls({
       aria-label="Report filters"
       aria-busy={isPending}
       className={cn(
-        "no-print rounded-xl border border-border bg-surface p-3 transition-opacity duration-120 sm:p-3.5",
+        "no-print space-y-2.5 border-b border-border pb-3 transition-opacity duration-120",
         isPending && "opacity-75",
       )}
     >
-      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
         {/* Scope + Period Segmented Controls */}
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:justify-start">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <div
             role="group"
             aria-label="Report scope"
-            className="grid h-8 w-full grid-cols-2 items-center rounded-lg bg-subtle/80 p-0.5 sm:inline-flex sm:w-auto"
+            className="grid h-9 w-full grid-cols-2 items-center rounded-lg bg-subtle/80 p-0.5 sm:inline-flex sm:h-8 sm:w-auto"
           >
             <button
               type="button"
               aria-pressed={scope === "mine"}
               onClick={() => navigate({ scope: "mine", memberId: null })}
               className={cn(
-                "inline-flex h-full items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-full items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 scope === "mine"
                   ? "seg-active"
-                  : "text-muted-foreground hover:text-foreground",
+                  : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
               )}
             >
               <User className="h-3.5 w-3.5" aria-hidden="true" />
@@ -250,10 +148,10 @@ export function ReportControls({
               aria-pressed={scope === "team"}
               onClick={() => navigate({ scope: "team" })}
               className={cn(
-                "inline-flex h-full items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-full items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 scope === "team"
                   ? "seg-active"
-                  : "text-muted-foreground hover:text-foreground",
+                  : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
               )}
             >
               <Users className="h-3.5 w-3.5" aria-hidden="true" />
@@ -264,17 +162,17 @@ export function ReportControls({
           <div
             role="group"
             aria-label="Report period"
-            className="grid h-8 w-full grid-cols-3 items-center rounded-lg bg-subtle/80 p-0.5 sm:inline-flex sm:w-auto"
+            className="grid h-9 w-full grid-cols-3 items-center rounded-lg bg-subtle/80 p-0.5 sm:inline-flex sm:h-8 sm:w-auto"
           >
             <button
               type="button"
               aria-pressed={mode === "week"}
               onClick={() => navigate({ mode: "week" })}
               className={cn(
-                "inline-flex h-full items-center justify-center rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-full items-center justify-center rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 mode === "week"
                   ? "seg-active"
-                  : "text-muted-foreground hover:text-foreground",
+                  : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
               )}
             >
               Week
@@ -284,10 +182,10 @@ export function ReportControls({
               aria-pressed={mode === "month"}
               onClick={() => navigate({ mode: "month" })}
               className={cn(
-                "inline-flex h-full items-center justify-center rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-full items-center justify-center rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 mode === "month"
                   ? "seg-active"
-                  : "text-muted-foreground hover:text-foreground",
+                  : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
               )}
             >
               Month
@@ -297,31 +195,15 @@ export function ReportControls({
               aria-pressed={mode === "range"}
               onClick={() => navigate({ mode: "range" })}
               className={cn(
-                "inline-flex h-full items-center justify-center rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-full items-center justify-center rounded-md px-2.5 text-xs font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 mode === "range"
                   ? "seg-active"
-                  : "text-muted-foreground hover:text-foreground",
+                  : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
               )}
             >
               Full / Range
             </button>
           </div>
-
-          {scope === "team" && members.length > 1 ? (
-            <select
-              aria-label="Filter report by teammate"
-              value={memberId ?? ""}
-              onChange={(e) => navigate({ memberId: e.target.value || null })}
-              className="select-field h-8 w-full rounded-lg border border-border bg-input px-2.5 text-base font-medium text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/15 sm:w-auto sm:text-xs"
-            >
-              <option value="">All teammates ({members.length})</option>
-              {members.map((member) => (
-                <option key={member.id} value={member.id}>
-                  {member.full_name}
-                </option>
-              ))}
-            </select>
-          ) : null}
         </div>
 
         {/* Date Stepper or Custom / Full OJT Range */}
@@ -332,23 +214,29 @@ export function ReportControls({
                 type="date"
                 aria-label="Start date"
                 value={dateFrom}
-                onChange={(e) => navigate({ mode: "range", dateFrom: e.target.value })}
-                className="h-8 min-w-0 rounded-lg border border-border bg-field px-2 font-mono text-xs text-foreground tabular-nums focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/15"
+                onChange={(e) =>
+                  navigate({ mode: "range", dateFrom: e.target.value })
+                }
+                className="h-9 min-w-0 rounded-lg border border-border bg-field px-2.5 font-mono text-xs text-foreground tabular-nums focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/15 sm:h-8"
               />
               <input
                 type="date"
                 aria-label="End date"
                 value={dateTo}
-                onChange={(e) => navigate({ mode: "range", dateTo: e.target.value })}
-                className="h-8 min-w-0 rounded-lg border border-border bg-field px-2 font-mono text-xs text-foreground tabular-nums focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/15"
+                onChange={(e) =>
+                  navigate({ mode: "range", dateTo: e.target.value })
+                }
+                className="h-9 min-w-0 rounded-lg border border-border bg-field px-2.5 font-mono text-xs text-foreground tabular-nums focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/15 sm:h-8"
               />
             </div>
             <Button
               type="button"
               variant={isFullRange ? "default" : "outline"}
               size="sm"
-              onClick={() => navigate({ mode: "range", dateFrom: "", dateTo: "" })}
-              className="h-8 shrink-0 px-3"
+              onClick={() =>
+                navigate({ mode: "range", dateFrom: "", dateTo: "" })
+              }
+              className="h-9 shrink-0 px-3 sm:h-8"
             >
               {isPending ? (
                 <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
@@ -358,16 +246,16 @@ export function ReportControls({
           </div>
         ) : (
           <div className="flex items-center gap-2">
-            <div className="inline-flex h-8 min-w-0 flex-1 items-center justify-between overflow-hidden rounded-lg border border-border bg-canvas lg:flex-initial">
+            <div className="inline-flex h-9 min-w-0 flex-1 items-center justify-between overflow-hidden rounded-lg border border-border bg-surface sm:h-8 lg:flex-initial">
               <button
                 type="button"
                 onClick={() => handleStep(-1)}
                 aria-label={mode === "month" ? "Previous month" : "Previous week"}
-                className="inline-flex h-full w-8 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-120 active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
+                className="inline-flex h-full w-9 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-120 active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-8 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
-              <span className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 border-x border-border px-2.5 text-xs font-medium text-foreground tabular-nums lg:min-w-[168px] lg:flex-initial">
+              <span className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 border-x border-border px-2.5 text-xs font-medium text-foreground tabular-nums lg:min-w-[172px] lg:flex-initial">
                 {isPending ? (
                   <Loader2
                     className="h-3 w-3 shrink-0 animate-spin text-primary"
@@ -386,7 +274,7 @@ export function ReportControls({
                 type="button"
                 onClick={() => handleStep(1)}
                 aria-label={mode === "month" ? "Next month" : "Next week"}
-                className="inline-flex h-full w-8 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-120 active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
+                className="inline-flex h-full w-9 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-120 active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-8 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -398,7 +286,7 @@ export function ReportControls({
                 variant="outline"
                 size="sm"
                 onClick={handleJumpCurrent}
-                className="h-8 shrink-0 px-3"
+                className="h-9 shrink-0 px-3 sm:h-8"
               >
                 Today
               </Button>
@@ -406,6 +294,62 @@ export function ReportControls({
           </div>
         )}
       </div>
+
+      {/* Scrollable Teammate Avatar Pills on All Team scope */}
+      {scope === "team" && members.length > 1 ? (
+        <div
+          role="group"
+          aria-label="Filter report by teammate"
+          className="no-scrollbar -mx-4 flex items-center gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:px-0"
+        >
+          <button
+            type="button"
+            aria-pressed={!memberId}
+            onClick={() => navigate({ memberId: null })}
+            className={cn(
+              "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-[color,background-color,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              !memberId
+                ? "border-primary/40 bg-accent-soft text-primary"
+                : "border-border bg-surface text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/25 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+            )}
+          >
+            <span>All teammates</span>
+            <span className="font-mono text-[10.5px] tabular-nums opacity-80">
+              {members.length}
+            </span>
+          </button>
+
+          {members.map((member) => {
+            const isSelected = memberId === member.id;
+            const firstName = member.full_name.split(/\s+/)[0] || member.full_name;
+            return (
+              <button
+                key={member.id}
+                type="button"
+                aria-pressed={isSelected}
+                title={member.full_name}
+                onClick={() =>
+                  navigate({ memberId: isSelected ? null : member.id })
+                }
+                className={cn(
+                  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border py-0.5 pr-2.5 pl-1 text-xs font-medium transition-[color,background-color,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  isSelected
+                    ? "border-primary/40 bg-accent-soft text-primary"
+                    : "border-border bg-surface text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/25 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+                )}
+              >
+                <SettingsAvatar
+                  name={member.full_name}
+                  seed={member.id}
+                  avatarUrl={member.avatar_url}
+                  size="xs"
+                />
+                <span className="max-w-[8rem] truncate">{firstName}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
     </section>
   );
 }

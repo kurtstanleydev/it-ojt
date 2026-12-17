@@ -233,9 +233,11 @@ export function WorkspaceNav({
                 ? "max-w-none lg:px-8 xl:px-10"
                 : pathname === "/review" || pathname.startsWith("/review/")
                   ? "max-w-[1280px]"
-                  : pathname === "/" || pathname.startsWith("/day/")
-                    ? "max-w-[1200px]"
-                    : "max-w-[1080px]",
+                  : pathname === "/reports" || pathname.startsWith("/reports/")
+                    ? "max-w-[1160px]"
+                    : pathname === "/" || pathname.startsWith("/day/")
+                      ? "max-w-[1200px]"
+                      : "max-w-[1080px]",
           )}
         >
           {children}
