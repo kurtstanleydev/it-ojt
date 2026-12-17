@@ -6,6 +6,7 @@ import {
   DailyLogForm,
   type SavedDailyLogValues,
 } from "@/components/daily-log/daily-log-form";
+import { ShiftTimelineBar } from "@/components/daily-log/shift-timeline-bar";
 import { Button } from "@/components/ui/button";
 import { MobileSheet } from "@/components/ui/mobile-sheet";
 import {
@@ -95,12 +96,12 @@ export function DayLogMobileCard({
     <div className="space-y-2.5 lg:hidden">
       {showOwnLog ? (
         activeLog ? (
-          <div className="rounded-xl border border-border bg-surface px-3.5 py-3">
+          <div className="space-y-2 rounded-xl border border-border bg-surface px-3.5 py-3">
             <div className="flex items-center justify-between gap-2.5">
               <button
                 type="button"
                 onClick={() => setSheetOpen(true)}
-                className="flex min-w-0 flex-1 items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+                className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span
                   aria-hidden="true"
@@ -135,6 +136,16 @@ export function DayLogMobileCard({
                 Edit
               </Button>
             </div>
+            {!isNonWorkingDayStatus(activeStatus) &&
+            activeLog.time_in &&
+            activeLog.time_out ? (
+              <ShiftTimelineBar
+                timeIn={activeLog.time_in}
+                timeOut={activeLog.time_out}
+                breakMinutes={activeLog.break_minutes}
+                compact
+              />
+            ) : null}
           </div>
         ) : (
           <div className="flex items-center justify-between gap-2.5 rounded-xl border border-dashed border-border bg-surface px-3.5 py-2.5">

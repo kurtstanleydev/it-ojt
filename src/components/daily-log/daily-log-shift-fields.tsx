@@ -9,6 +9,7 @@ import {
   RotateCcw,
   Trash2,
 } from "lucide-react";
+import { ShiftTimelineBar } from "@/components/daily-log/shift-timeline-bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -250,6 +251,14 @@ export function DailyLogCollapsedCard({
       <p className="font-mono text-xs text-muted-foreground tabular-nums">
         {shiftText}
       </p>
+
+      {!isNonWorking && timeIn && timeOut ? (
+        <ShiftTimelineBar
+          timeIn={timeIn}
+          timeOut={timeOut}
+          breakMinutes={Number(breakMinutes) || 0}
+        />
+      ) : null}
 
       {summary ? (
         <p className="[overflow-wrap:anywhere] whitespace-pre-line text-[13px] leading-relaxed text-foreground">

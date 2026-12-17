@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight, Folder, FolderOpen } from "lucide-react";
+import { ArrowLeft, ChevronRight, FolderOpen } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { PhotoImage } from "@/components/ui/photo-image";
@@ -9,6 +9,7 @@ import {
   type MonthFolderSummary,
 } from "@/lib/timeline/grouping";
 import type { TimelineScope } from "@/lib/timeline/queries";
+import { cn } from "@/lib/utils";
 
 function buildFolderQuery(params: {
   scope: TimelineScope;
@@ -23,6 +24,116 @@ function buildFolderQuery(params: {
   }
   if (params.tag) sp.set("tag", params.tag);
   return `/?${sp.toString()}`;
+}
+
+function ContactSheetMosaic({
+  urls,
+  altPrefix,
+  extraCount = 0,
+  heightClass = "h-[140px]",
+}: {
+  urls: string[];
+  altPrefix: string;
+  extraCount?: number;
+  heightClass?: string;
+}) {
+  if (urls.length === 0) {
+    return (
+      <div
+        className={cn(
+          "flex items-center justify-center gap-2 border-b border-border bg-subtle/45 font-mono text-[11px] text-muted-foreground",
+          heightClass,
+        )}
+      >
+        <FolderOpen className="h-4 w-4 opacity-60" aria-hidden="true" />
+        <span>Notes only</span>
+      </div>
+    );
+  }
+
+  if (urls.length === 1) {
+    return (
+      <div
+        className={cn(
+          "relative overflow-hidden border-b border-border bg-subtle",
+          heightClass,
+        )}
+      >
+        <PhotoImage
+          src={urls[0]}
+          alt={`${altPrefix} preview 1`}
+          loading="lazy"
+          decoding="async"
+          fallbackLabel="Pic"
+        />
+      </div>
+    );
+  }
+
+  if (urls.length === 2) {
+    return (
+      <div
+        className={cn(
+          "grid grid-cols-2 gap-px overflow-hidden border-b border-border bg-border",
+          heightClass,
+        )}
+      >
+        {urls.map((url, idx) => (
+          <div key={`${altPrefix}-${idx}`} className="relative overflow-hidden bg-subtle">
+            <PhotoImage
+              src={url}
+              alt={`${altPrefix} preview ${idx + 1}`}
+              loading="lazy"
+              decoding="async"
+              fallbackLabel="Pic"
+            />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={cn(
+        "grid grid-cols-[1.5fr_1fr] grid-rows-2 gap-px overflow-hidden border-b border-border bg-border",
+        heightClass,
+      )}
+    >
+      <div className="relative row-span-2 overflow-hidden bg-subtle">
+        <PhotoImage
+          src={urls[0]}
+          alt={`${altPrefix} preview 1`}
+          loading="lazy"
+          decoding="async"
+          fallbackLabel="Pic"
+        />
+      </div>
+      <div className="relative overflow-hidden bg-subtle">
+        <PhotoImage
+          src={urls[1]}
+          alt={`${altPrefix} preview 2`}
+          loading="lazy"
+          decoding="async"
+          fallbackLabel="Pic"
+        />
+      </div>
+      <div className="relative overflow-hidden bg-subtle">
+        <PhotoImage
+          src={urls[2]}
+          alt={`${altPrefix} preview 3`}
+          loading="lazy"
+          decoding="async"
+          fallbackLabel="Pic"
+        />
+        {extraCount > 0 ? (
+          <span className="absolute inset-0 flex items-center justify-center bg-zinc-950/68 font-mono text-xs font-semibold text-white tabular-nums">
+            +{extraCount}
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
 }
 
 interface MonthFoldersGridProps {
@@ -65,7 +176,7 @@ export function MonthFoldersGrid({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {folders.map((folder) => {
         const href = buildFolderQuery({
           scope,
@@ -73,83 +184,63 @@ export function MonthFoldersGrid({
           tag,
           month: folder.yearMonth,
         });
+        const extraPhotos = Math.max(
+          0,
+          folder.photoCount - folder.previewThumbUrls.length,
+        );
 
         return (
           <Link
             key={folder.yearMonth}
             href={href}
-            className="group flex flex-col justify-between rounded-xl border border-border bg-surface p-4 transition-[transform,border-color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.985] active:bg-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/25"
+            className="group flex flex-col overflow-hidden rounded-xl border border-border bg-surface transition-[transform,border-color] duration-150 ease-[var(--ease-out)] active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/25"
           >
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span
-                    aria-hidden="true"
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-primary"
-                  >
-                    <Folder className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <h2 className="truncate text-[14px] font-semibold tracking-[-0.01em] text-foreground">
-                      {folder.label}
-                    </h2>
-                    <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                      {folder.dayCount} day{folder.dayCount === 1 ? "" : "s"} ·{" "}
-                      <strong className="font-medium text-foreground">
-                        {folder.renderedHours.toFixed(1)}h
-                      </strong>
-                    </p>
-                  </div>
-                </div>
+            <ContactSheetMosaic
+              urls={folder.previewThumbUrls}
+              altPrefix={folder.label}
+              extraCount={extraPhotos}
+            />
+
+            <div className="flex flex-1 flex-col gap-1.5 p-3.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <h2 className="truncate text-[14.5px] font-semibold tracking-[-0.015em] text-foreground">
+                  {folder.label}
+                </h2>
+                <span className="shrink-0 font-mono text-xs font-semibold text-primary tabular-nums">
+                  {folder.renderedHours.toFixed(1)}h
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                  {folder.dayCount} day{folder.dayCount === 1 ? "" : "s"} ·{" "}
+                  {folder.photoCount} pic{folder.photoCount === 1 ? "" : "s"}
+                  {folder.noteCount > 0
+                    ? ` · ${folder.noteCount} note${folder.noteCount === 1 ? "" : "s"}`
+                    : ""}
+                </p>
                 <ChevronRight
-                  className="h-4 w-4 shrink-0 text-muted-foreground/55 transition-transform duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-foreground"
+                  className="h-3.5 w-3.5 shrink-0 text-muted-foreground/55 transition-transform duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-foreground"
                   aria-hidden="true"
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-muted-foreground tabular-nums">
-                <span>
-                  {folder.photoCount} pic{folder.photoCount === 1 ? "" : "s"}
-                </span>
-                {folder.noteCount > 0 ? (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      {folder.noteCount} note{folder.noteCount === 1 ? "" : "s"}
+              {scope === "mine" &&
+              (folder.pendingCount > 0 || folder.rejectedCount > 0) ? (
+                <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10.5px] tabular-nums">
+                  {folder.pendingCount > 0 ? (
+                    <span className="rounded-full bg-amber-500/12 px-2 py-0.5 font-medium text-amber-700 dark:bg-amber-400/15 dark:text-amber-300">
+                      {folder.pendingCount} pending
                     </span>
-                  </>
-                ) : null}
-                {scope === "mine" && folder.pendingCount > 0 ? (
-                  <span className="rounded-full bg-amber-500/12 px-2 py-0.5 text-[10.5px] font-medium text-amber-700 dark:bg-amber-400/15 dark:text-amber-300">
-                    {folder.pendingCount} pending
-                  </span>
-                ) : null}
-                {scope === "mine" && folder.rejectedCount > 0 ? (
-                  <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[10.5px] font-medium text-destructive">
-                    {folder.rejectedCount} needs edit
-                  </span>
-                ) : null}
-              </div>
+                  ) : null}
+                  {folder.rejectedCount > 0 ? (
+                    <span className="rounded-full bg-destructive/10 px-2 py-0.5 font-medium text-destructive">
+                      {folder.rejectedCount} needs edit
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
-
-            {folder.previewThumbUrls.length > 0 ? (
-              <div className="mt-3 grid grid-cols-3 gap-1.5">
-                {folder.previewThumbUrls.map((url, idx) => (
-                  <div
-                    key={`${folder.yearMonth}-${idx}`}
-                    className="relative aspect-[4/3] overflow-hidden rounded-lg bg-subtle ring-1 ring-inset ring-black/6 dark:ring-white/10"
-                  >
-                    <PhotoImage
-                      src={url}
-                      alt={`${folder.label} preview ${idx + 1}`}
-                      loading="lazy"
-                      decoding="async"
-                      fallbackLabel="Pic"
-                    />
-                  </div>
-                ))}
-              </div>
-            ) : null}
           </Link>
         );
       })}
@@ -178,7 +269,7 @@ export function DayFoldersList({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
         <div className="flex min-w-0 items-center gap-2 text-xs">
           <Link
             href={allMonthsHref}
@@ -199,7 +290,7 @@ export function DayFoldersList({
           </span>
         </div>
 
-        <span className="rounded-full bg-subtle px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+        <span className="rounded-md bg-subtle px-2 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
           {days.length} day{days.length === 1 ? "" : "s"}
         </span>
       </div>
@@ -251,103 +342,78 @@ export function DayFoldersList({
               scope === "mine"
                 ? day.photos.filter((p) => p.status === "rejected").length
                 : 0;
-            const previewPhotos = day.photos.slice(0, 3);
-            const extraCount = Math.max(0, day.photoCount - 3);
+            const thumbUrls = day.photos
+              .slice(0, 3)
+              .map((p) => p.thumbUrl)
+              .filter((u): u is string => Boolean(u));
+            const extraCount = Math.max(0, day.photoCount - thumbUrls.length);
 
             return (
               <Link
                 key={day.date}
                 href={href}
-                className="group flex flex-col justify-between rounded-xl border border-border bg-surface p-4 transition-[transform,border-color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.985] active:bg-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/25"
+                className="group flex flex-col overflow-hidden rounded-xl border border-border bg-surface transition-[transform,border-color] duration-150 ease-[var(--ease-out)] active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/25"
               >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span
-                        aria-hidden="true"
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-subtle text-muted-foreground transition-colors duration-120 [@media(hover:hover)_and_(pointer:fine)]:group-hover:bg-accent-soft [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-primary"
-                      >
-                        <Folder className="h-4 w-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <h3 className="truncate text-[14px] font-semibold tracking-[-0.01em] text-foreground">
-                            {formatDayHeading(day.date)}
-                          </h3>
-                          {isToday ? (
-                            <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-primary">
-                              Today
-                            </span>
-                          ) : null}
-                        </div>
-                        <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                          <strong className="font-medium text-foreground">
-                            {day.renderedHours.toFixed(1)}h
-                          </strong>{" "}
-                          · {day.photoCount} pic
-                          {day.photoCount === 1 ? "" : "s"}
-                          {noteCount > 0
-                            ? ` · ${noteCount} note${noteCount === 1 ? "" : "s"}`
-                            : ""}
-                        </p>
-                      </div>
-                    </div>
-                    <ChevronRight
-                      className="h-4 w-4 shrink-0 text-muted-foreground/55 transition-transform duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-foreground"
-                      aria-hidden="true"
-                    />
-                  </div>
+                {thumbUrls.length > 0 ? (
+                  <ContactSheetMosaic
+                    urls={thumbUrls}
+                    altPrefix={formatDayHeading(day.date)}
+                    extraCount={extraCount}
+                    heightClass="h-[118px]"
+                  />
+                ) : null}
 
-                  {pendingCount > 0 || rejectedCount > 0 ? (
-                    <div className="flex flex-wrap gap-1.5 font-mono text-[10.5px] tabular-nums">
-                      {pendingCount > 0 ? (
-                        <span className="rounded-full bg-amber-500/12 px-2 py-0.5 font-medium text-amber-700 dark:bg-amber-400/15 dark:text-amber-300">
-                          {pendingCount} pending
-                        </span>
-                      ) : null}
-                      {rejectedCount > 0 ? (
-                        <span className="rounded-full bg-destructive/10 px-2 py-0.5 font-medium text-destructive">
-                          {rejectedCount} needs edit
-                        </span>
-                      ) : null}
-                    </div>
-                  ) : null}
-
-                  {firstLogNote ? (
-                    <p className="line-clamp-2 [overflow-wrap:anywhere] text-xs leading-relaxed text-muted-foreground">
-                      {firstLogNote.summary}
-                    </p>
-                  ) : firstPhotoNote ? (
-                    <p className="line-clamp-2 [overflow-wrap:anywhere] text-xs leading-relaxed text-muted-foreground">
-                      {firstPhotoNote.caption}
-                    </p>
-                  ) : null}
-                </div>
-
-                {previewPhotos.length > 0 ? (
-                  <div className="mt-3 grid grid-cols-3 gap-1.5">
-                    {previewPhotos.map((photo, idx) => (
-                      <div
-                        key={photo.id}
-                        className="relative aspect-[4/3] overflow-hidden rounded-lg bg-subtle ring-1 ring-inset ring-black/6 dark:ring-white/10"
-                      >
-                        <PhotoImage
-                          photoId={photo.id}
-                          src={photo.thumbUrl}
-                          alt={photo.caption || `Photo on ${day.date}`}
-                          loading="lazy"
-                          decoding="async"
-                          fallbackLabel="Pic"
-                        />
-                        {extraCount > 0 && idx === previewPhotos.length - 1 ? (
-                          <div className="absolute inset-0 flex items-center justify-center bg-zinc-950/68 font-mono text-xs font-semibold text-white tabular-nums">
-                            +{extraCount}
-                          </div>
+                <div className="flex flex-1 flex-col gap-1.5 p-3.5">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <h3 className="truncate text-[14px] font-semibold tracking-[-0.015em] text-foreground">
+                          {formatDayHeading(day.date)}
+                        </h3>
+                        {isToday ? (
+                          <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-primary">
+                            Today
+                          </span>
                         ) : null}
                       </div>
-                    ))}
+                      <span className="shrink-0 rounded-md bg-subtle px-2 py-0.5 font-mono text-xs font-semibold text-foreground tabular-nums">
+                        {day.renderedHours.toFixed(1)}h
+                      </span>
+                    </div>
+
+                    <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                      {day.photoCount} pic{day.photoCount === 1 ? "" : "s"}
+                      {noteCount > 0
+                        ? ` · ${noteCount} note${noteCount === 1 ? "" : "s"}`
+                        : ""}
+                    </p>
+
+                    {pendingCount > 0 || rejectedCount > 0 ? (
+                      <div className="flex flex-wrap gap-1.5 font-mono text-[10.5px] tabular-nums">
+                        {pendingCount > 0 ? (
+                          <span className="rounded-full bg-amber-500/12 px-2 py-0.5 font-medium text-amber-700 dark:bg-amber-400/15 dark:text-amber-300">
+                            {pendingCount} pending
+                          </span>
+                        ) : null}
+                        {rejectedCount > 0 ? (
+                          <span className="rounded-full bg-destructive/10 px-2 py-0.5 font-medium text-destructive">
+                            {rejectedCount} needs edit
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    {firstLogNote ? (
+                      <p className="line-clamp-2 [overflow-wrap:anywhere] text-xs leading-relaxed text-muted-foreground">
+                        {firstLogNote.summary}
+                      </p>
+                    ) : firstPhotoNote ? (
+                      <p className="line-clamp-2 [overflow-wrap:anywhere] text-xs leading-relaxed text-muted-foreground">
+                        {firstPhotoNote.caption}
+                      </p>
+                    ) : null}
                   </div>
-                ) : null}
+                </div>
               </Link>
             );
           })}

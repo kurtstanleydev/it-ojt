@@ -218,57 +218,64 @@ export default async function DayDetailPage({
         </div>
       </header>
 
-      {/* Desktop Header */}
+      {/* Desktop Editorial Header */}
       <header className="hidden space-y-3 border-b border-border pb-4 sm:block">
-        <div className="flex items-center justify-between gap-2">
-          <Link
-            href={backHref}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md pr-2 text-xs font-medium text-muted-foreground transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            {cameFromFolders ? "Folders" : "Timeline"}
-          </Link>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Link
+              href={backHref}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-muted-foreground transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              {cameFromFolders ? "Folders" : "Timeline"}
+            </Link>
 
-          <div className="flex items-center gap-2">
-            <div className="inline-flex h-7 items-center rounded-md border border-border bg-canvas">
+            <div className="flex min-w-0 items-center gap-1.5">
               <Link
                 href={buildDayHref(prevDate, scope)}
                 aria-label="Previous day"
-                className="inline-flex h-full w-7 items-center justify-center text-muted-foreground transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-muted-foreground transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
               >
-                <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </Link>
+              <h1 className="truncate px-1 text-xl font-semibold leading-tight tracking-[-0.025em] text-foreground">
+                {fullHeading}
+              </h1>
               <Link
                 href={buildDayHref(nextDate, scope)}
                 aria-label="Next day"
-                className="inline-flex h-full w-7 items-center justify-center border-l border-border text-muted-foreground transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-muted-foreground transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
               >
-                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
-
-            <Button asChild size="sm">
-              <Link href={`/upload?date=${date}`}>
-                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                Upload
-              </Link>
-            </Button>
           </div>
+
+          <Button asChild size="sm">
+            <Link href={`/upload?date=${date}`}>
+              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+              Upload
+            </Link>
+          </Button>
         </div>
 
-        <div className="flex items-end justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-xl font-semibold leading-tight tracking-[-0.025em] text-foreground">
-              {fullHeading}
-            </h1>
-            <p className="mt-0.5 font-mono text-xs text-muted-foreground tabular-nums">
-              {ojtWeek ? `OJT Week ${ojtWeek}` : "Pre-OJT"} ·{" "}
-              <strong className="font-medium text-foreground">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground tabular-nums">
+            <span className="rounded-md bg-subtle px-2 py-0.5 text-[10.5px] font-semibold text-foreground">
+              {ojtWeek
+                ? `OJT WK ${String(ojtWeek).padStart(2, "0")}`
+                : "PRE-OJT"}
+            </span>
+            <span>
+              <strong className="font-semibold text-foreground">
                 {data.totalRenderedHours.toFixed(1)}h
-              </strong>{" "}
-              · {data.allPhotos.length} photo
+              </strong>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {data.allPhotos.length} photo
               {data.allPhotos.length === 1 ? "" : "s"}
-            </p>
+            </span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -328,7 +335,7 @@ export default async function DayDetailPage({
         className={cn(
           "grid grid-cols-1 gap-6 lg:gap-8",
           hasInspectorContent &&
-            "lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start",
+            "lg:grid-cols-[minmax(0,1fr)_336px] lg:items-start",
         )}
       >
         {/* Right Inspector Sidebar on Desktop */}

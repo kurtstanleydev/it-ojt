@@ -1,6 +1,6 @@
 "use client";
 
-import { Calendar, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { addCalendarDays, getIsoWeekBounds } from "@/lib/time";
 import { formatMonthHeading, shiftYearMonth } from "@/lib/timeline/grouping";
@@ -30,6 +30,7 @@ interface TimelinePeriodPickerProps {
   weekDate: string;
   periodLabel: string;
   todayManila: string;
+  isPending?: boolean;
   onStep: (direction: -1 | 1) => void;
   onSelectMonth: (yearMonth: string) => void;
   onSelectWeek: (weekDate: string) => void;
@@ -55,7 +56,7 @@ function buildCalendarMonthWeeks(displayYearMonth: string): string[][] {
   return weeks;
 }
 
-function formatCompactButtonLabel(
+function formatMobilePeriodLabel(
   view: TimelineViewMode,
   yearMonth: string,
   periodLabel: string,
@@ -74,14 +75,15 @@ export function TimelinePeriodPicker({
   weekDate,
   periodLabel,
   todayManila,
+  isPending = false,
   onStep,
   onSelectMonth,
   onSelectWeek,
   onJumpToday,
 }: TimelinePeriodPickerProps) {
   const [open, setOpen] = useState(false);
-  const [pickerYear, setPickerYear] = useState(() =>
-    Number(yearMonth.slice(0, 4)) || 2026,
+  const [pickerYear, setPickerYear] = useState(
+    () => Number(yearMonth.slice(0, 4)) || 2026,
   );
   const [calendarMonth, setCalendarMonth] = useState(() =>
     weekDate.slice(0, 7),
@@ -125,23 +127,23 @@ export function TimelinePeriodPicker({
     setOpen((prev) => !prev);
   }
 
-  const buttonLabel = formatCompactButtonLabel(view, yearMonth, periodLabel);
+  const mobileLabel = formatMobilePeriodLabel(view, yearMonth, periodLabel);
 
   return (
-    <div ref={containerRef} className="relative flex min-w-0 flex-1 items-center gap-1.5 lg:flex-initial">
-      <div className="inline-flex h-9 min-w-0 flex-1 items-center justify-between overflow-hidden rounded-lg border border-border bg-canvas sm:h-8 lg:flex-initial">
-        <button
-          type="button"
-          onClick={() => {
-            setOpen(false);
-            onStep(-1);
-          }}
-          aria-label={view === "week" ? "Previous week" : "Previous month"}
-          className="inline-flex h-full w-9 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-120 active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-8 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
-        >
-          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-        </button>
+    <div ref={containerRef} className="relative flex min-w-0 items-center gap-1 sm:gap-1.5">
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(false);
+          onStep(-1);
+        }}
+        aria-label={view === "week" ? "Previous week" : "Previous month"}
+        className="inline-flex h-8 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-muted-foreground transition-colors duration-120 active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-8 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
+      >
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+      </button>
 
+      <h1 className="min-w-0">
         <button
           type="button"
           onClick={handleToggleOpen}
@@ -152,34 +154,38 @@ export function TimelinePeriodPicker({
               ? `Choose week (${periodLabel})`
               : `Choose month (${periodLabel})`
           }
-          className="inline-flex h-full min-w-0 flex-1 items-center justify-center gap-1.5 border-x border-border px-2.5 text-xs font-medium text-foreground tabular-nums transition-colors duration-120 active:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-w-[124px] lg:flex-initial [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle"
+          className="inline-flex h-9 max-w-full items-center gap-1 rounded-lg px-1.5 text-[17px] font-semibold leading-tight tracking-[-0.025em] text-foreground tabular-nums transition-colors duration-120 active:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:gap-1.5 sm:px-2 sm:text-[21px] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle"
         >
-          <Calendar
-            className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <span className="truncate">{buttonLabel}</span>
-          <ChevronDown
-            className={cn(
-              "h-3 w-3 shrink-0 text-muted-foreground transition-transform duration-150",
-              open && "rotate-180",
-            )}
-            aria-hidden="true"
-          />
+          <span className="truncate sm:hidden">{mobileLabel}</span>
+          <span className="hidden truncate sm:inline">{periodLabel}</span>
+          {isPending ? (
+            <Loader2
+              className="h-3.5 w-3.5 shrink-0 animate-spin text-primary"
+              aria-hidden="true"
+            />
+          ) : (
+            <ChevronDown
+              className={cn(
+                "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-150",
+                open && "rotate-180",
+              )}
+              aria-hidden="true"
+            />
+          )}
         </button>
+      </h1>
 
-        <button
-          type="button"
-          onClick={() => {
-            setOpen(false);
-            onStep(1);
-          }}
-          aria-label={view === "week" ? "Next week" : "Next month"}
-          className="inline-flex h-full w-9 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-120 active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-8 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
-        >
-          <ChevronRight className="h-4 w-4" aria-hidden="true" />
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(false);
+          onStep(1);
+        }}
+        aria-label={view === "week" ? "Next week" : "Next month"}
+        className="inline-flex h-8 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-muted-foreground transition-colors duration-120 active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-8 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
+      >
+        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+      </button>
 
       {!isOnCurrentPeriod ? (
         <button
@@ -188,7 +194,7 @@ export function TimelinePeriodPicker({
             setOpen(false);
             onJumpToday();
           }}
-          className="inline-flex h-9 shrink-0 items-center rounded-lg border border-border bg-canvas px-2.5 text-xs font-medium text-primary transition-colors duration-120 active:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle"
+          className="hidden h-8 shrink-0 items-center rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-primary transition-colors duration-120 active:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle"
         >
           Today
         </button>
@@ -198,7 +204,7 @@ export function TimelinePeriodPicker({
         <div
           role="dialog"
           aria-label={view === "week" ? "Select week" : "Select month"}
-          className="popover-enter absolute top-full left-0 z-40 mt-1.5 w-[272px] max-w-[calc(100vw-2rem)] origin-top-left rounded-xl border border-border bg-surface p-3 shadow-[var(--shadow-popover)] lg:right-0 lg:left-auto lg:origin-top-right"
+          className="popover-enter absolute top-full left-0 z-40 mt-2 w-[276px] max-w-[calc(100vw-2rem)] origin-top-left rounded-xl border border-border bg-surface p-3 shadow-[var(--shadow-popover)]"
         >
           {view === "week" ? (
             <div className="space-y-2.5">
@@ -252,7 +258,7 @@ export function TimelinePeriodPicker({
                       className={cn(
                         "grid w-full grid-cols-7 rounded-lg py-1 text-center font-mono text-[11.5px] tabular-nums transition-colors duration-120",
                         isSelectedWeek
-                          ? "bg-primary text-primary-foreground font-semibold"
+                          ? "bg-primary font-semibold text-primary-foreground"
                           : "text-foreground hover:bg-subtle",
                       )}
                     >
@@ -290,7 +296,7 @@ export function TimelinePeriodPicker({
                   }}
                   className="w-full rounded-md py-1.5 text-center text-xs font-medium text-primary transition-colors hover:bg-subtle"
                 >
-                  This week
+                  Jump to this week
                 </button>
               </div>
             </div>
@@ -334,7 +340,7 @@ export function TimelinePeriodPicker({
                       className={cn(
                         "h-8 rounded-lg text-xs font-medium transition-colors duration-120",
                         isSelected
-                          ? "bg-primary text-primary-foreground font-semibold"
+                          ? "bg-primary font-semibold text-primary-foreground"
                           : isCurrent
                             ? "border border-primary/40 bg-accent-soft text-primary"
                             : "text-foreground hover:bg-subtle",
@@ -355,7 +361,7 @@ export function TimelinePeriodPicker({
                   }}
                   className="w-full rounded-md py-1.5 text-center text-xs font-medium text-primary transition-colors hover:bg-subtle"
                 >
-                  This month
+                  Jump to this month
                 </button>
               </div>
             </div>

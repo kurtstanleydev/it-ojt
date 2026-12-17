@@ -17,6 +17,8 @@ interface WeekGroupProps {
   compact?: boolean;
 }
 
+const WEEKLY_TARGET_HOURS = 40;
+
 export function WeekGroup({
   week,
   scope,
@@ -34,30 +36,30 @@ export function WeekGroup({
     weekParams.set("member", memberId);
   }
 
-  const weekLabel = week.ojtWeekNumber
-    ? `OJT Week ${week.ojtWeekNumber}`
-    : "Pre-OJT";
+  const weekBadge = week.ojtWeekNumber
+    ? `OJT WK ${String(week.ojtWeekNumber).padStart(2, "0")}`
+    : "PRE-OJT";
   const spanLabel = formatDateRangeLabel(week.clippedStart, week.clippedEnd);
+  const weekFillPct = Math.min(
+    100,
+    Math.round((week.renderedHours / WEEKLY_TARGET_HOURS) * 100),
+  );
 
   return (
-    <section
-      className={cn(
-        "overflow-hidden rounded-xl border border-border bg-surface",
-        !isFirstWeek && "cv-auto",
-      )}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-subtle/35 px-4 py-2.5 sm:px-5">
+    <section className={cn("space-y-2.5 sm:space-y-0", !isFirstWeek && "cv-auto")}>
+      {/* Editorial Week Ledger Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-foreground tabular-nums">
+          <span className="rounded-md bg-subtle px-2 py-0.5 font-mono text-[10.5px] font-semibold tracking-[0.03em] text-foreground tabular-nums">
+            {weekBadge}
+          </span>
+          <h2 className="text-[13px] font-semibold tracking-[-0.015em] text-foreground tabular-nums">
             {spanLabel}
           </h2>
-          <span className="rounded-full border border-border bg-surface px-2 py-0.5 font-mono text-[10.5px] font-medium text-muted-foreground tabular-nums">
-            {weekLabel}
-          </span>
           {week.isPartial ? (
             <Link
               href={`/?${weekParams.toString()}`}
-              className="inline-flex items-center gap-0.5 text-[11px] font-medium text-primary underline-offset-4 hover:underline"
+              className="inline-flex items-center gap-0.5 text-[11px] font-medium text-primary underline-offset-4 [@media(hover:hover)_and_(pointer:fine)]:hover:underline"
             >
               Full week
               <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
@@ -65,22 +67,36 @@ export function WeekGroup({
           ) : null}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 font-mono text-[11.5px] text-muted-foreground tabular-nums">
+        <div className="flex shrink-0 items-center gap-2.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+          {scope === "mine" || memberId ? (
+            <span
+              aria-hidden="true"
+              className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-subtle sm:inline-block"
+            >
+              <span
+                className={cn(
+                  "block h-full rounded-full",
+                  weekFillPct >= 100 ? "bg-status-success" : "bg-primary",
+                )}
+                style={{ width: `${weekFillPct}%` }}
+              />
+            </span>
+          ) : null}
           <span>
             <strong className="font-semibold text-foreground">
-              {week.renderedHours.toFixed(1)}
+              {week.renderedHours.toFixed(1)}h
             </strong>
-            h
           </span>
           <span aria-hidden="true">·</span>
           <span>
-            {week.photoCount} photo{week.photoCount === 1 ? "" : "s"}
+            {week.photoCount} pic{week.photoCount === 1 ? "" : "s"}
           </span>
         </div>
       </div>
 
+      {/* Mobile: Tactile Card Stack; Desktop: Hairline Editorial Ledger */}
       {week.days.length > 0 ? (
-        <div className="divide-y divide-border">
+        <div className="space-y-2.5 sm:space-y-0 sm:divide-y sm:divide-border">
           {week.days.map((day, dayIndex) => (
             <DayCard
               key={day.date}
@@ -94,7 +110,7 @@ export function WeekGroup({
           ))}
         </div>
       ) : (
-        <p className="px-4 py-5 text-xs text-muted-foreground sm:px-5">
+        <p className="py-4 text-xs text-muted-foreground">
           No entries this week
         </p>
       )}

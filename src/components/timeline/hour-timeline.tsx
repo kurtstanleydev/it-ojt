@@ -279,22 +279,28 @@ export function HourTimeline({
           )
         ) : null}
 
-        <div className="space-y-7">
+        <div className="relative space-y-6 pl-5 before:pointer-events-none before:absolute before:top-2 before:bottom-2 before:left-[5px] before:w-px before:bg-border sm:space-y-7 sm:pl-6">
         {hourBuckets.map((bucket, bucketIndex) => (
           <section
             key={bucket.hour}
             id={`hour-bucket-${bucket.hour}`}
-            className="scroll-mt-20 space-y-3 md:scroll-mt-8"
+            className="relative scroll-mt-20 space-y-3 md:scroll-mt-8"
           >
-            <div className="flex items-center gap-3">
-              <span className="font-mono text-xs font-semibold text-foreground tabular-nums">
-                {bucket.label}
-              </span>
-              <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                {bucket.photos.length} photo
-                {bucket.photos.length === 1 ? "" : "s"}
-              </span>
-              <div className="h-px flex-1 bg-border" aria-hidden="true" />
+            <span
+              aria-hidden="true"
+              className="absolute top-[6px] -left-[19px] h-[9px] w-[9px] rounded-full bg-primary ring-4 ring-canvas sm:-left-[23px]"
+            />
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="rounded-md bg-subtle px-2 py-0.5 font-mono text-xs font-semibold text-foreground tabular-nums">
+                  {bucket.label}
+                </span>
+                <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                  {bucket.photos.length} photo
+                  {bucket.photos.length === 1 ? "" : "s"}
+                </span>
+              </div>
+              <div className="h-px flex-1 bg-border/70" aria-hidden="true" />
             </div>
 
             <div

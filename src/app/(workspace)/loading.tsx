@@ -1,65 +1,75 @@
 export default function TimelineLoading() {
   return (
     <div
-      className="w-full space-y-4 sm:space-y-5"
+      className="w-full space-y-4"
       aria-busy="true"
       aria-label="Loading timeline"
     >
-      <div className="space-y-3.5">
-        <div className="flex items-center justify-between gap-3 sm:border-b sm:border-border sm:pb-4">
-          <div className="space-y-1.5">
-            <div className="h-6 w-36 animate-pulse rounded-md bg-subtle" />
-            <div className="h-3.5 w-32 animate-pulse rounded bg-subtle/80" />
+      {/* Masthead + Hairline Utility Bar Skeleton */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <div className="h-8 w-8 animate-pulse rounded-lg bg-subtle" />
+            <div className="h-7 w-40 animate-pulse rounded-md bg-subtle" />
+            <div className="h-8 w-8 animate-pulse rounded-lg bg-subtle" />
           </div>
-          <div className="h-9 w-24 animate-pulse rounded-md bg-subtle sm:h-8" />
+          <div className="h-8 w-36 animate-pulse rounded-lg bg-subtle" />
         </div>
 
-        <div className="rounded-xl border border-border bg-surface p-3">
-          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-wrap gap-2">
-              <div className="h-8 w-44 animate-pulse rounded-lg bg-subtle" />
-              <div className="h-8 w-44 animate-pulse rounded-lg bg-subtle" />
-            </div>
-            <div className="flex gap-2">
-              <div className="h-8 flex-1 animate-pulse rounded-lg bg-subtle lg:w-36 lg:flex-initial" />
-              <div className="h-8 w-20 animate-pulse rounded-lg bg-subtle" />
-            </div>
+        <div className="flex items-center justify-between gap-2 border-y border-border py-2">
+          <div className="flex items-center gap-2">
+            <div className="h-8 w-36 animate-pulse rounded-lg bg-subtle" />
+            <div className="h-7 w-40 animate-pulse rounded-lg bg-subtle" />
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="hidden h-8 w-52 animate-pulse rounded-lg bg-subtle sm:block" />
+            <div className="h-8 w-16 animate-pulse rounded-lg bg-subtle" />
           </div>
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-border bg-surface">
-        <div className="flex items-center justify-between border-b border-border/80 bg-subtle/35 px-4 py-2.5 sm:px-5">
-          <div className="flex items-center gap-2">
-            <div className="h-4 w-32 animate-pulse rounded bg-subtle" />
-            <div className="h-5 w-20 animate-pulse rounded-full bg-subtle" />
+      {/* 2-Column Editorial Split Skeleton */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_288px] lg:items-start lg:gap-7">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between border-b border-border pb-2">
+            <div className="flex items-center gap-2">
+              <div className="h-5 w-20 animate-pulse rounded-md bg-subtle" />
+              <div className="h-4 w-32 animate-pulse rounded bg-subtle" />
+            </div>
+            <div className="h-4 w-24 animate-pulse rounded bg-subtle" />
           </div>
-          <div className="h-3.5 w-24 animate-pulse rounded bg-subtle" />
+
+          <div className="space-y-3 sm:space-y-0 sm:divide-y sm:divide-border">
+            {[0, 1, 2].map((item) => (
+              <div
+                key={item}
+                className="flex gap-3 rounded-xl border border-border bg-surface p-3 sm:rounded-none sm:border-0 sm:bg-transparent sm:px-2 sm:py-3.5"
+              >
+                <div className="h-10 w-10 shrink-0 animate-pulse rounded-lg bg-subtle sm:h-11 sm:w-12" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="h-4 w-36 animate-pulse rounded bg-subtle" />
+                    <div className="h-5 w-14 animate-pulse rounded-md bg-subtle" />
+                  </div>
+                  <div className="h-3.5 w-3/4 animate-pulse rounded bg-subtle/80" />
+                  <div className="grid max-w-[336px] grid-cols-3 gap-1.5 pt-1 sm:grid-cols-4">
+                    {[0, 1, 2].map((thumb) => (
+                      <div
+                        key={thumb}
+                        className="aspect-[4/3] animate-pulse rounded-lg bg-subtle"
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
 
-        <div className="divide-y divide-border">
-          {[0, 1, 2].map((item) => (
-            <div key={item} className="space-y-2.5 px-4 py-4 sm:px-5">
-              <div className="flex items-center justify-between gap-4">
-                <div className="h-4 w-40 animate-pulse rounded bg-subtle" />
-                <div className="h-5 w-16 animate-pulse rounded-md bg-subtle" />
-              </div>
-              <div className="h-3.5 w-2/3 animate-pulse rounded bg-subtle/80" />
-              <div className="grid grid-cols-3 gap-1.5 pt-1 sm:grid-cols-4 sm:gap-2 md:grid-cols-5">
-                {[0, 1, 2, 3].map((thumb) => (
-                  <div
-                    key={thumb}
-                    className={
-                      thumb === 3
-                        ? "hidden aspect-square animate-pulse rounded-lg bg-subtle sm:block sm:aspect-[4/3]"
-                        : "aspect-square animate-pulse rounded-lg bg-subtle sm:aspect-[4/3]"
-                    }
-                  />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
+        <aside className="hidden space-y-3 lg:block">
+          <div className="h-56 animate-pulse rounded-xl border border-border bg-surface" />
+          <div className="h-36 animate-pulse rounded-xl border border-border bg-surface" />
+        </aside>
       </div>
     </div>
   );

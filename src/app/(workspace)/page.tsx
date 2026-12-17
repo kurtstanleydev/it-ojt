@@ -13,6 +13,8 @@ import {
   MonthFoldersGrid,
 } from "@/components/timeline/folder-explorer";
 import { ScopeToolbar } from "@/components/timeline/scope-toolbar";
+import { TimelineInspectorRail } from "@/components/timeline/timeline-inspector-rail";
+import { WeekCadenceStrip } from "@/components/timeline/week-cadence-strip";
 import { WeekGroup } from "@/components/timeline/week-group";
 import { Button } from "@/components/ui/button";
 import { getAuthUserAndProfile } from "@/lib/auth/session";
@@ -167,7 +169,7 @@ export default async function WorkspaceHomePage({
   const periodLabel = isSearching
     ? `Results for "${searchQuery}"`
     : isMonthFoldersIndex
-      ? "Documentation Folders"
+      ? "Folders"
       : view === "month" || selectedFolderMonth
         ? formatMonthHeading(selectedFolderMonth ?? yearMonth)
         : timelineData?.weekModel
@@ -200,6 +202,17 @@ export default async function WorkspaceHomePage({
         : (timelineData?.monthModel?.monthPhotoCount ?? 0);
 
   const showTeammateProgress = Boolean(resolvedMemberId);
+  const showInspectorRail = !isMonthFoldersIndex;
+  const railDays = isSearching
+    ? (searchData?.days ?? [])
+    : view === "week"
+      ? (timelineData?.weekModel?.days ?? [])
+      : folderMonthDays;
+  const railYearMonth =
+    view === "week"
+      ? weekDate.slice(0, 7)
+      : (selectedFolderMonth ?? yearMonth);
+
   const clearSearchPeriodParam =
     view === "week"
       ? `&week=${weekDate}`
@@ -208,105 +221,30 @@ export default async function WorkspaceHomePage({
         : `&month=${selectedFolderMonth ?? yearMonth}`;
   const clearSearchHref = `/?view=${view}${clearSearchPeriodParam}&scope=${scope}${resolvedMemberId ? `&member=${encodeURIComponent(resolvedMemberId)}` : ""}${tag ? `&tag=${encodeURIComponent(tag)}` : ""}`;
 
-  return (
-    <div className="w-full space-y-4">
-      <ScopeToolbar
-        userId={user.id}
-        view={view}
-        yearMonth={selectedFolderMonth ?? yearMonth}
-        weekDate={weekDate}
-        periodLabel={periodLabel}
-        periodHours={periodHours}
-        periodPhotos={periodPhotos}
-        scope={scope}
-        memberId={resolvedMemberId}
-        members={activeData.members}
-        tag={tag}
-        availableTags={activeData.availableTags}
-        todayManila={todayManila}
-        defaultBreakMinutes={workspaceSettings.default_break_minutes}
-        todayLog={todayLog}
-        todayRenderedHours={todayLog ? Number(todayLog.rendered_hours) : null}
-        hasFolderMonth={Boolean(selectedFolderMonth)}
-        searchQuery={searchQuery}
-      />
-
-      {rejectedSummary.count > 0 && rejectedSummary.latestDate ? (
-        <Link
-          href={`/day/${rejectedSummary.latestDate}?scope=mine`}
-          className="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/6 px-3.5 py-2.5 text-xs transition-opacity duration-120 active:opacity-80 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-90"
-        >
-          <span className="inline-flex min-w-0 items-center gap-2 font-medium text-foreground">
-            <AlertCircle
-              className="h-3.5 w-3.5 shrink-0 text-destructive"
-              aria-hidden="true"
-            />
-            <span className="truncate">
-              <strong className="font-mono font-semibold tabular-nums text-destructive">
-                {rejectedSummary.count}
-              </strong>{" "}
-              photo{rejectedSummary.count === 1 ? "" : "s"} need
-              {rejectedSummary.count === 1 ? "s" : ""} edits
-            </span>
-          </span>
-          <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-destructive">
-            Fix
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </span>
-        </Link>
-      ) : null}
-
-      {showTeammateProgress ? (
-        <HoursProgressBar
-          ownerName={activeData.progressOwnerName}
-          progress={activeData.progress}
-          currentOjtWeek={currentOjtWeek}
-          showOwner
-        />
-      ) : null}
-
-      {!profile.ojt_start_date ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-subtle/45 px-4 py-2.5 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-2">
-            <CalendarDays
-              className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
-              aria-hidden="true"
-            />
-            Set your OJT start date in settings to label OJT weeks
-            automatically.
-          </span>
-          <Link
-            href="/settings"
-            className="inline-flex items-center gap-1 font-medium text-primary underline-offset-4 hover:underline"
-          >
-            Set start date
-            <ArrowRight className="h-3 w-3" aria-hidden="true" />
-          </Link>
-        </div>
-      ) : null}
-
+  const mainStream = (
+    <div className="min-w-0 space-y-5">
       {isSearching && searchData ? (
         searchData.days.length > 0 ? (
-          <section className="overflow-hidden rounded-xl border border-border bg-surface">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-subtle/35 px-4 py-2.5 sm:px-5">
+          <section className="space-y-2.5 sm:space-y-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
               <div className="flex items-center gap-2">
                 <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-foreground">
                   Matching documentation
                 </h2>
-                <span className="rounded-full border border-border bg-surface px-2 py-0.5 font-mono text-[10.5px] font-medium text-muted-foreground tabular-nums">
+                <span className="rounded-md bg-subtle px-2 py-0.5 font-mono text-[10.5px] font-medium text-muted-foreground tabular-nums">
                   {searchData.days.length} day
                   {searchData.days.length === 1 ? "" : "s"}
                 </span>
               </div>
-              <span className="font-mono text-[11.5px] text-muted-foreground tabular-nums">
+              <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
                 {searchData.totalLogs} log
                 {searchData.totalLogs === 1 ? "" : "s"} ·{" "}
-                {searchData.totalPhotos} photo
+                {searchData.totalPhotos} pic
                 {searchData.totalPhotos === 1 ? "" : "s"}
-                {searchData.truncated ? " (showing latest 200)" : ""}
+                {searchData.truncated ? " (latest 200)" : ""}
               </span>
             </div>
-            <div className="divide-y divide-border">
+            <div className="space-y-2.5 sm:space-y-0 sm:divide-y sm:divide-border">
               {searchData.days.map((day, idx) => (
                 <DayCard
                   key={day.date}
@@ -362,7 +300,7 @@ export default async function WorkspaceHomePage({
 
       {!isSearching && view === "month" && timelineData?.monthModel ? (
         hasAnyMonthEntries ? (
-          <div className="space-y-5">
+          <div className="space-y-6">
             {activeMonthWeeks.map((week, weekIndex) => (
               <WeekGroup
                 key={`${week.clippedStart}_${week.clippedEnd}`}
@@ -400,50 +338,162 @@ export default async function WorkspaceHomePage({
       ) : null}
 
       {!isSearching && view === "week" && timelineData?.weekModel ? (
-        <section className="overflow-hidden rounded-xl border border-border bg-surface">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-subtle/35 px-4 py-2.5 sm:px-5">
-            <div className="flex items-center gap-2">
-              <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-foreground tabular-nums">
-                {formatDateRangeLabel(
-                  timelineData.weekModel.weekStart,
-                  timelineData.weekModel.weekEnd,
-                )}
-              </h2>
-              <span className="rounded-full border border-border bg-surface px-2 py-0.5 font-mono text-[10.5px] font-medium text-muted-foreground tabular-nums">
-                {timelineData.weekModel.ojtWeekNumber
-                  ? `OJT Week ${timelineData.weekModel.ojtWeekNumber}`
-                  : "Pre-OJT"}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 font-mono text-[11.5px] text-muted-foreground tabular-nums">
-              <span>
-                <strong className="font-semibold text-foreground">
-                  {timelineData.weekModel.weekRenderedHours.toFixed(1)}
-                </strong>
-                h
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>
-                {timelineData.weekModel.weekPhotoCount} photo
-                {timelineData.weekModel.weekPhotoCount === 1 ? "" : "s"}
-              </span>
-            </div>
-          </div>
+        <div className="space-y-4">
+          <WeekCadenceStrip
+            days={timelineData.weekModel.days}
+            scope={scope}
+            todayManila={todayManila}
+          />
 
-          <div className="divide-y divide-border">
-            {timelineData.weekModel.days.map((day, dayIndex) => (
-              <DayCard
-                key={day.date}
-                day={day}
-                scope={scope}
-                memberId={resolvedMemberId}
-                todayManila={todayManila}
-                priority={dayIndex === 0}
-              />
-            ))}
-          </div>
-        </section>
+          <section className="space-y-2.5 sm:space-y-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
+              <div className="flex items-center gap-2">
+                <span className="rounded-md bg-subtle px-2 py-0.5 font-mono text-[10.5px] font-semibold tracking-[0.03em] text-foreground tabular-nums">
+                  {timelineData.weekModel.ojtWeekNumber
+                    ? `OJT WK ${String(timelineData.weekModel.ojtWeekNumber).padStart(2, "0")}`
+                    : "PRE-OJT"}
+                </span>
+                <h2 className="text-[13px] font-semibold tracking-[-0.015em] text-foreground tabular-nums">
+                  {formatDateRangeLabel(
+                    timelineData.weekModel.weekStart,
+                    timelineData.weekModel.weekEnd,
+                  )}
+                </h2>
+              </div>
+              <div className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+                <strong className="font-semibold text-foreground">
+                  {timelineData.weekModel.weekRenderedHours.toFixed(1)}h
+                </strong>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {timelineData.weekModel.weekPhotoCount} pic
+                  {timelineData.weekModel.weekPhotoCount === 1 ? "" : "s"}
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-2.5 sm:space-y-0 sm:divide-y sm:divide-border">
+              {timelineData.weekModel.days.map((day, dayIndex) => (
+                <DayCard
+                  key={day.date}
+                  day={day}
+                  scope={scope}
+                  memberId={resolvedMemberId}
+                  todayManila={todayManila}
+                  priority={dayIndex === 0}
+                />
+              ))}
+            </div>
+          </section>
+        </div>
       ) : null}
+    </div>
+  );
+
+  return (
+    <div className="w-full space-y-4">
+      <ScopeToolbar
+        userId={user.id}
+        view={view}
+        yearMonth={selectedFolderMonth ?? yearMonth}
+        weekDate={weekDate}
+        periodLabel={periodLabel}
+        periodHours={periodHours}
+        periodPhotos={periodPhotos}
+        scope={scope}
+        memberId={resolvedMemberId}
+        members={activeData.members}
+        tag={tag}
+        availableTags={activeData.availableTags}
+        todayManila={todayManila}
+        defaultBreakMinutes={workspaceSettings.default_break_minutes}
+        todayLog={todayLog}
+        todayRenderedHours={todayLog ? Number(todayLog.rendered_hours) : null}
+        hasFolderMonth={Boolean(selectedFolderMonth)}
+        searchQuery={searchQuery}
+      />
+
+      {rejectedSummary.count > 0 && rejectedSummary.latestDate ? (
+        <Link
+          href={`/day/${rejectedSummary.latestDate}?scope=mine`}
+          className="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/6 px-3.5 py-2.5 text-xs transition-opacity duration-120 active:opacity-80 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-90"
+        >
+          <span className="inline-flex min-w-0 items-center gap-2 font-medium text-foreground">
+            <AlertCircle
+              className="h-3.5 w-3.5 shrink-0 text-destructive"
+              aria-hidden="true"
+            />
+            <span className="truncate">
+              <strong className="font-mono font-semibold text-destructive tabular-nums">
+                {rejectedSummary.count}
+              </strong>{" "}
+              photo{rejectedSummary.count === 1 ? "" : "s"} need
+              {rejectedSummary.count === 1 ? "s" : ""} edits
+            </span>
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-destructive">
+            Fix
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+        </Link>
+      ) : null}
+
+      {showTeammateProgress ? (
+        <div className={showInspectorRail ? "lg:hidden" : undefined}>
+          <HoursProgressBar
+            ownerName={activeData.progressOwnerName}
+            progress={activeData.progress}
+            currentOjtWeek={currentOjtWeek}
+            showOwner
+          />
+        </div>
+      ) : null}
+
+      {!profile.ojt_start_date ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-subtle/45 px-4 py-2.5 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-2">
+            <CalendarDays
+              className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+            Set your OJT start date in settings to label OJT weeks
+            automatically.
+          </span>
+          <Link
+            href="/settings"
+            className="inline-flex items-center gap-1 font-medium text-primary underline-offset-4 hover:underline"
+          >
+            Set start date
+            <ArrowRight className="h-3 w-3" aria-hidden="true" />
+          </Link>
+        </div>
+      ) : null}
+
+      {showInspectorRail ? (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_288px] lg:items-start lg:gap-7">
+          {mainStream}
+          <TimelineInspectorRail
+            yearMonth={railYearMonth}
+            view={view}
+            weekDate={weekDate}
+            scope={scope}
+            memberId={resolvedMemberId}
+            tag={tag}
+            availableTags={activeData.availableTags}
+            searchQuery={searchQuery}
+            todayManila={todayManila}
+            days={railDays}
+            periodLabel={periodLabel}
+            periodHours={periodHours}
+            periodPhotos={periodPhotos}
+            progress={activeData.progress}
+            progressOwnerName={activeData.progressOwnerName}
+            currentOjtWeek={currentOjtWeek}
+          />
+        </div>
+      ) : (
+        mainStream
+      )}
     </div>
   );
 }

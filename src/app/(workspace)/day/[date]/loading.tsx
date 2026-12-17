@@ -22,20 +22,21 @@ export default function DayDetailLoading() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_336px] lg:items-start">
         <div className="order-1 space-y-3 rounded-xl border border-border bg-surface p-4 lg:order-2">
           <div className="flex items-center justify-between">
             <div className="h-4 w-24 animate-pulse rounded bg-subtle" />
             <div className="h-6 w-14 animate-pulse rounded bg-subtle" />
           </div>
           <div className="h-3.5 w-36 animate-pulse rounded bg-subtle/80" />
+          <div className="h-2 w-full animate-pulse rounded-full bg-subtle" />
           <div className="h-16 w-full animate-pulse rounded-md bg-subtle/75" />
         </div>
 
-        <div className="order-2 space-y-4 lg:order-1">
+        <div className="relative order-2 space-y-4 pl-6 before:absolute before:top-2 before:bottom-2 before:left-[5px] before:w-px before:bg-border lg:order-1">
           <div className="flex items-center gap-3">
-            <div className="h-3.5 w-12 animate-pulse rounded bg-subtle" />
-            <div className="h-px flex-1 bg-border" />
+            <div className="h-5 w-14 animate-pulse rounded-md bg-subtle" />
+            <div className="h-px flex-1 bg-border/70" />
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
             {[0, 1, 2, 3, 4, 5].map((photo) => (

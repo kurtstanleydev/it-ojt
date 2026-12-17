@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   type FormEvent,
+  type RefObject,
   type TouchEvent as ReactTouchEvent,
 } from "react";
 import type { WorkspaceMemberSummary } from "@/lib/timeline/queries";
@@ -26,6 +27,8 @@ interface TimelineFilterControlsProps {
 interface TimelineSearchInputProps {
   value: string;
   committedQuery: string;
+  inputRef?: RefObject<HTMLInputElement | null>;
+  showShortcutHint?: boolean;
   onChange: (value: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onClear: () => void;
@@ -34,6 +37,8 @@ interface TimelineSearchInputProps {
 export function TimelineSearchInput({
   value,
   committedQuery,
+  inputRef,
+  showShortcutHint = false,
   onChange,
   onSubmit,
   onClear,
@@ -45,6 +50,7 @@ export function TimelineSearchInput({
         aria-hidden="true"
       />
       <input
+        ref={inputRef}
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -73,6 +79,13 @@ export function TimelineSearchInput({
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
+      ) : showShortcutHint ? (
+        <kbd
+          aria-hidden="true"
+          className="pointer-events-none absolute right-2 hidden h-5 items-center rounded border border-border bg-subtle px-1.5 font-mono text-[10px] font-medium text-muted-foreground sm:inline-flex"
+        >
+          /
+        </kbd>
       ) : null}
     </form>
   );

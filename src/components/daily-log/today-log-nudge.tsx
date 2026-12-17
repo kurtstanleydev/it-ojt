@@ -191,36 +191,42 @@ export function QuickLogTodayButton({
   if (isClockedInOnly && todayLog?.time_in) {
     return (
       <div className="flex shrink-0 flex-col items-end gap-1">
-        <div className="flex shrink-0 items-center gap-1.5">
-        <Button
-          type="button"
-          size="sm"
+        <div
           data-tour="log-today"
-          disabled={isClocking}
-          onClick={() => void handleQuickClockOut()}
-          className="h-9 shrink-0 sm:h-8"
+          className="inline-flex h-9 shrink-0 items-center overflow-hidden rounded-lg border border-border bg-surface sm:h-8"
         >
-          {isClocking ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-          ) : (
-            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-          )}
-          <span className="font-mono tabular-nums">
-            Clock out · {todayLog.time_in.slice(0, 5)}
-          </span>
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={isClocking}
-          onClick={() => void handleCancelClockIn()}
-          aria-label="Cancel clock-in"
-          title="Cancel clock-in"
-          className="h-9 w-9 shrink-0 px-0 text-muted-foreground hover:border-destructive/40 hover:text-destructive sm:h-8 sm:w-8"
-        >
-          <X className="h-3.5 w-3.5" aria-hidden="true" />
-        </Button>
+          <button
+            type="button"
+            disabled={isClocking}
+            onClick={() => void handleQuickClockOut()}
+            className="inline-flex h-full items-center gap-1.5 px-2.5 text-xs font-medium text-foreground transition-colors duration-120 active:bg-subtle disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle"
+          >
+            {isClocking ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" aria-hidden="true" />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 rounded-full bg-status-success"
+              />
+            )}
+            <span className="font-mono tabular-nums">
+              {todayLog.time_in.slice(0, 5)}
+            </span>
+            <span className="text-muted-foreground" aria-hidden="true">
+              ·
+            </span>
+            <span className="font-semibold text-primary">Clock out</span>
+          </button>
+          <button
+            type="button"
+            disabled={isClocking}
+            onClick={() => void handleCancelClockIn()}
+            aria-label="Cancel clock-in"
+            title="Cancel clock-in"
+            className="inline-flex h-full w-8 items-center justify-center border-l border-border text-muted-foreground transition-colors duration-120 active:bg-subtle active:text-destructive disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-destructive/10 [@media(hover:hover)_and_(pointer:fine)]:hover:text-destructive"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
         </div>
         {clockError ? (
           <p role="alert" className="text-[11px] font-medium text-destructive">
@@ -238,7 +244,7 @@ export function QuickLogTodayButton({
         size="sm"
         variant="outline"
         data-tour="log-today"
-        className="h-9 shrink-0 sm:h-8"
+        className="h-9 shrink-0 rounded-lg sm:h-8"
       >
         <Link href={`/day/${todayManila}`}>
           <Check
@@ -256,32 +262,34 @@ export function QuickLogTodayButton({
   return (
     <>
       <div className="flex shrink-0 flex-col items-end gap-1">
-        <div className="flex shrink-0 items-center gap-1.5">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={isClocking}
-          onClick={() => void handleQuickClockIn()}
-          className="hidden h-8 shrink-0 sm:inline-flex"
-        >
-          {isClocking ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-          ) : (
-            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-          )}
-          Clock in
-        </Button>
-        <Button
-          type="button"
-          size="sm"
+        <div
           data-tour="log-today"
-          onClick={() => setIsOpen(true)}
-          className="h-9 shrink-0 sm:h-8"
+          className="inline-flex h-9 shrink-0 items-center overflow-hidden rounded-lg border border-border bg-surface sm:h-8"
         >
-          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          Log today
-        </Button>
+          <button
+            type="button"
+            disabled={isClocking}
+            onClick={() => void handleQuickClockIn()}
+            aria-label="Clock in for today"
+            className="inline-flex h-full items-center gap-1.5 px-2.5 text-xs font-medium text-foreground transition-colors duration-120 active:bg-subtle disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle"
+          >
+            {isClocking ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Clock className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+            )}
+            <span className="min-[390px]:hidden">In</span>
+            <span className="hidden min-[390px]:inline">Clock in</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsOpen(true)}
+            className="inline-flex h-full items-center gap-1 border-l border-primary/20 bg-primary px-2.5 text-xs font-semibold text-primary-foreground transition-opacity duration-120 active:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-92 sm:px-3"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="sm:hidden">Log</span>
+            <span className="hidden sm:inline">Log today</span>
+          </button>
         </div>
         {clockError ? (
           <p role="alert" className="text-[11px] font-medium text-destructive">
