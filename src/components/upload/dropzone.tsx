@@ -1,21 +1,19 @@
 "use client";
 
-import { Camera, ImagePlus, Images, Plus } from "lucide-react";
+import { Camera, ImagePlus, Images } from "lucide-react";
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 interface UploadDropzoneProps {
   onFilesSelected: (files: File[]) => void;
   disabled?: boolean;
-  compact?: boolean;
   isAdmin?: boolean;
 }
 
 export function UploadDropzone({
   onFilesSelected,
   disabled = false,
-  compact = false,
   isAdmin = false,
 }: UploadDropzoneProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -48,9 +46,7 @@ export function UploadDropzone({
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
     setIsDragging(false);
-    if (disabled) {
-      return;
-    }
+    if (disabled) return;
     const files = Array.from(event.dataTransfer.files ?? []);
     if (files.length > 0) {
       onFilesSelected(files);
@@ -69,8 +65,8 @@ export function UploadDropzone({
     }
   }
 
-  const hiddenInputs = (
-    <>
+  return (
+    <div>
       <input
         ref={inputRef}
         type="file"
@@ -95,73 +91,8 @@ export function UploadDropzone({
         onChange={handleChange}
         className="sr-only"
       />
-    </>
-  );
 
-  // Compact mode: desktop drop bar only (mobile uses the inline + Add tile in the 3-col grid)
-  if (compact) {
-    return (
-      <div
-        role="button"
-        aria-label="Add more documentation photos"
-        data-tour="upload-dropzone"
-        tabIndex={disabled ? undefined : 0}
-        onClick={openPicker}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            openPicker();
-          }
-        }}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        className={cn(
-          "hidden cursor-pointer items-center justify-between gap-3 rounded-lg border border-dashed border-border bg-subtle/35 px-3.5 py-2.5 transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/30",
-          isDragging && "border-primary bg-accent-soft",
-          disabled && "cursor-not-allowed opacity-55",
-        )}
-      >
-        {hiddenInputs}
-        <div className="flex min-w-0 items-center gap-2.5 text-xs">
-          <ImagePlus
-            className={cn(
-              "h-4 w-4 shrink-0 text-muted-foreground",
-              isDragging && "text-primary",
-            )}
-            aria-hidden="true"
-          />
-          <span className="truncate font-medium text-foreground">
-            {isDragging ? "Drop photos to add" : "Drop more photos"}
-          </span>
-          <span className="font-mono text-muted-foreground">
-            · JPG, PNG, WebP
-          </span>
-        </div>
-
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={(event) => {
-            event.stopPropagation();
-            openPicker();
-          }}
-          disabled={disabled}
-          className="shrink-0"
-        >
-          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          Add photos
-        </Button>
-      </div>
-    );
-  }
-
-  return (
-    <div>
-      {hiddenInputs}
-
-      {/* Mobile-first empty state: Apple Photos / Lightroom split Camera + Gallery thumb actions */}
+      {/* Mobile-first empty state: Gallery + Camera split actions */}
       <div
         data-tour="upload-dropzone"
         className="space-y-4 rounded-2xl border border-border bg-surface p-5 sm:hidden"
@@ -178,7 +109,7 @@ export function UploadDropzone({
           </h2>
           {!isAdmin ? (
             <span className="mt-1.5 rounded-full bg-subtle px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-              Requires admin approval
+              Reviewed by admin or mentor
             </span>
           ) : null}
         </div>
@@ -210,7 +141,7 @@ export function UploadDropzone({
         </div>
       </div>
 
-      {/* Desktop drag-and-drop zone */}
+      {/* Desktop drag-and-drop & paste staging canvas */}
       <div
         role="button"
         aria-label="Choose documentation photos"
@@ -227,31 +158,40 @@ export function UploadDropzone({
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         className={cn(
-          "hidden min-h-56 cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-border bg-subtle/35 px-6 py-10 text-center transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/30",
-          isDragging && "border-primary bg-accent-soft",
+          "hidden min-h-72 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border bg-subtle/30 px-6 py-12 text-center transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/30",
+          isDragging && "border-primary bg-accent-soft/60",
           disabled && "cursor-not-allowed opacity-55",
         )}
       >
-        <ImagePlus
-          className={cn(
-            "h-5 w-5 text-muted-foreground",
-            isDragging && "text-primary",
-          )}
+        <span
           aria-hidden="true"
-        />
+          className={cn(
+            "flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface text-muted-foreground transition-colors",
+            isDragging && "border-primary/40 bg-accent-soft text-primary",
+          )}
+        >
+          <ImagePlus className="h-5 w-5" />
+        </span>
 
-        <p className="mt-3 text-sm font-medium text-foreground">
-          {isDragging ? "Drop photos to queue" : "Drop shift photos or browse"}
-        </p>
-        <p className="mt-1 font-mono text-[11.5px] text-muted-foreground">
-          JPG · PNG · WebP
+        <p className="mt-4 text-[15px] font-semibold tracking-[-0.015em] text-foreground">
+          {isDragging ? "Drop photos to stage" : "Drop shift photos or browse"}
         </p>
 
-        <div className="mt-4">
-          <span
-            aria-hidden="true"
-            className={buttonVariants({ size: "sm" })}
-          >
+        <p className="mt-1.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 font-mono text-[11.5px] text-muted-foreground">
+          <span>JPG · PNG · WebP · HEIC</span>
+          <span aria-hidden="true" className="text-border">
+            ·
+          </span>
+          <span>
+            Paste screenshot with{" "}
+            <kbd className="rounded border border-border bg-surface px-1 py-0.5 text-[10.5px] text-foreground">
+              Ctrl+V
+            </kbd>
+          </span>
+        </p>
+
+        <div className="mt-5 flex items-center gap-2.5">
+          <span aria-hidden="true" className={buttonVariants({ size: "sm" })}>
             Choose photos
           </span>
         </div>

@@ -1,8 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import type { UploadTagMode } from "@/components/upload/batch-apply-bar";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { UploadQueueItem } from "@/components/upload/upload-item-card";
 import { isHeicFile, type CompressedPhotoVariants } from "@/lib/media/compress-webp";
 import {
@@ -12,6 +11,31 @@ import {
 
 const UPLOAD_CONCURRENCY = 3;
 
+export type UploadViewMode = "cards" | "list";
+
+function isActionableStatus(status: UploadQueueItem["status"]): boolean {
+  return status === "ready" || status === "error";
+}
+
+function formatShortDateSpan(dates: string[]): string | null {
+  if (dates.length === 0) return null;
+  const formatShort = (iso: string) => {
+    const [y, m, d] = iso.split("-").map(Number);
+    if (!y || !m || !d) return iso;
+    const probe = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+    return new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(probe);
+  };
+  const first = dates[0];
+  const last = dates[dates.length - 1];
+  if (!first || !last) return null;
+  if (first === last) return formatShort(first);
+  return `${formatShort(first)}–${formatShort(last)}`;
+}
+
 export function useUploadQueue(fallbackDate: string | null) {
   const router = useRouter();
   const [items, setItems] = useState<UploadQueueItem[]>([]);
@@ -20,7 +44,9 @@ export function useUploadQueue(fallbackDate: string | null) {
     forProp: string | null;
     value: string;
   }>({ forProp: fallbackDate, value: fallbackDate ?? "" });
-  const [tagModePref, setTagModePref] = useState<UploadTagMode | null>(null);
+  const [viewMode, setViewMode] = useState<UploadViewMode>("cards");
+  const [batchPanelPref, setBatchPanelPref] = useState<boolean | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [isRunningBatch, setIsRunningBatch] = useState(false);
@@ -42,8 +68,7 @@ export function useUploadQueue(fallbackDate: string | null) {
   }, [items]);
 
   const hasUnsavedUploads =
-    isRunningBatch ||
-    items.some((item) => item.status === "ready" || item.status === "error");
+    isRunningBatch || items.some((item) => isActionableStatus(item.status));
 
   useEffect(() => {
     if (!hasUnsavedUploads) return;
@@ -69,6 +94,7 @@ export function useUploadQueue(fallbackDate: string | null) {
   }, []);
 
   async function handleFilesSelected(files: File[]) {
+    if (files.length === 0) return;
     const { prepared, createdUrls } = await prepareUploadQueueItems(
       files,
       activeFallbackDate,
@@ -124,10 +150,39 @@ export function useUploadQueue(fallbackDate: string | null) {
     const idx = snapshot.findIndex((item) => item.id === id);
     const remaining = snapshot.filter((item) => item.id !== id);
     setItems((prev) => prev.filter((item) => item.id !== id));
+    setSelectedIds((prev) => {
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
     if (selectedItemId === id) {
       const fallback = remaining[Math.min(Math.max(0, idx), remaining.length - 1)];
       setSelectedItemId(fallback ? fallback.id : null);
     }
+  }
+
+  function toggleSelectItem(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  function selectAllActionable() {
+    const actionableIds = itemsRef.current
+      .filter((item) => isActionableStatus(item.status))
+      .map((item) => item.id);
+    setSelectedIds(new Set(actionableIds));
+  }
+
+  function clearSelection() {
+    setSelectedIds(new Set());
   }
 
   async function runQueue(targetIds: string[]) {
@@ -155,7 +210,15 @@ export function useUploadQueue(fallbackDate: string | null) {
           isMounted: () => isMountedRef.current,
           onPatch: updateItem,
         });
-        if (ok) uploadedAny = true;
+        if (ok) {
+          uploadedAny = true;
+          setSelectedIds((prev) => {
+            if (!prev.has(targetId)) return prev;
+            const next = new Set(prev);
+            next.delete(targetId);
+            return next;
+          });
+        }
       }
     }
 
@@ -170,7 +233,7 @@ export function useUploadQueue(fallbackDate: string | null) {
 
   function handleUploadPending() {
     const pendingIds = items
-      .filter((item) => item.status === "ready" || item.status === "error")
+      .filter((item) => isActionableStatus(item.status))
       .map((item) => item.id);
     void runQueue(pendingIds);
   }
@@ -202,20 +265,44 @@ export function useUploadQueue(fallbackDate: string | null) {
     setItems((prev) => prev.filter((item) => item.status !== "uploaded"));
   }
 
-  function handleToggleTagForPending(tag: string) {
+  function handleClearAll() {
+    if (isRunningBatch) return;
+    for (const url of previewUrlsRef.current.values()) {
+      URL.revokeObjectURL(url);
+    }
+    previewUrlsRef.current.clear();
+    setItems([]);
+    setSelectedIds(new Set());
+    setSelectedItemId(null);
+    setEditingItemId(null);
+    setBatchPanelPref(null);
+  }
+
+  function getBatchTargetFilter(): (item: UploadQueueItem) => boolean {
+    const activeSelection = new Set(
+      itemsRef.current
+        .filter((item) => isActionableStatus(item.status) && selectedIds.has(item.id))
+        .map((item) => item.id),
+    );
+    if (activeSelection.size > 0) {
+      return (item) => isActionableStatus(item.status) && activeSelection.has(item.id);
+    }
+    return (item) => isActionableStatus(item.status);
+  }
+
+  function handleToggleTagForTargets(tag: string) {
     const lower = tag.toLowerCase();
+    const matchesTarget = getBatchTargetFilter();
     setItems((prev) => {
-      const actionable = prev.filter(
-        (item) => item.status === "ready" || item.status === "error",
-      );
+      const targets = prev.filter(matchesTarget);
       const allHave =
-        actionable.length > 0 &&
-        actionable.every((item) =>
+        targets.length > 0 &&
+        targets.every((item) =>
           item.tags.some((t) => t.toLowerCase() === lower),
         );
 
       return prev.map((item) => {
-        if (item.status !== "ready" && item.status !== "error") return item;
+        if (!matchesTarget(item)) return item;
         if (allHave) {
           return {
             ...item,
@@ -233,44 +320,78 @@ export function useUploadQueue(fallbackDate: string | null) {
     });
   }
 
-  function handleApplyCaptionToPending(caption: string) {
+  function handleApplyCaptionToTargets(caption: string) {
+    const matchesTarget = getBatchTargetFilter();
+    setItems((prev) =>
+      prev.map((item) => (matchesTarget(item) ? { ...item, caption } : item)),
+    );
+  }
+
+  function handleApplyCaptionToAllActionable(caption: string) {
     setItems((prev) =>
       prev.map((item) =>
-        item.status === "ready" || item.status === "error"
-          ? { ...item, caption }
-          : item,
+        isActionableStatus(item.status) ? { ...item, caption } : item,
       ),
     );
   }
 
-  function handleApplyDateToPending(nextDate: string) {
+  function handleApplyDateToTargets(nextDate: string) {
     if (!nextDate) return;
+    const matchesTarget = getBatchTargetFilter();
     setItems((prev) =>
       prev.map((item) =>
-        item.status === "ready" || item.status === "error"
+        matchesTarget(item)
           ? { ...item, logDate: nextDate, timeSource: "manual" }
           : item,
       ),
     );
   }
 
-  const actionableItems = items.filter(
-    (item) => item.status === "ready" || item.status === "error",
+  const actionableItems = useMemo(
+    () => items.filter((item) => isActionableStatus(item.status)),
+    [items],
   );
+  const selectedActionableItems = useMemo(
+    () => actionableItems.filter((item) => selectedIds.has(item.id)),
+    [actionableItems, selectedIds],
+  );
+  const batchTargetItems =
+    selectedActionableItems.length > 0 ? selectedActionableItems : actionableItems;
+
   const uploadedCount = items.filter((item) => item.status === "uploaded").length;
   const failedCount = items.filter((item) => item.status === "error").length;
   const actionableCount = actionableItems.length;
-  const effectiveTagMode: UploadTagMode =
-    tagModePref ?? (actionableCount >= 2 ? "all" : "individual");
+  const selectedCount = selectedActionableItems.length;
+  const isBatchPanelOpen =
+    selectedCount > 0 ? true : (batchPanelPref ?? actionableCount >= 2);
   const progressPercent =
     items.length > 0 ? Math.round((uploadedCount / items.length) * 100) : 0;
-  const uploadedDates = [
-    ...new Set(
-      items
-        .filter((item) => item.status === "uploaded")
-        .map((item) => item.logDate),
-    ),
-  ].sort();
+
+  const totalQueueBytes = useMemo(
+    () =>
+      items.reduce(
+        (sum, item) => sum + (item.compressedSizeBytes ?? item.file.size),
+        0,
+      ),
+    [items],
+  );
+
+  const queueDateSummary = useMemo(() => {
+    const sorted = [...new Set(items.map((item) => item.logDate))].sort();
+    return formatShortDateSpan(sorted);
+  }, [items]);
+
+  const uploadedDates = useMemo(
+    () =>
+      [
+        ...new Set(
+          items
+            .filter((item) => item.status === "uploaded")
+            .map((item) => item.logDate),
+        ),
+      ].sort(),
+    [items],
+  );
 
   const selectedIndex = selectedItemId
     ? items.findIndex((item) => item.id === selectedItemId)
@@ -287,13 +408,23 @@ export function useUploadQueue(fallbackDate: string | null) {
     batchDateDraft,
     setBatchDateDraft: (value: string) =>
       setBatchDateDraftState({ forProp: fallbackDate, value }),
-    effectiveTagMode,
-    setTagModePref,
+    viewMode,
+    setViewMode,
+    isBatchPanelOpen,
+    toggleBatchPanel: () => setBatchPanelPref((prev) => !(prev ?? actionableCount >= 2)),
+    selectedIds,
+    selectedCount,
+    toggleSelectItem,
+    selectAllActionable,
+    clearSelection,
     actionableItems,
+    batchTargetItems,
     actionableCount,
     uploadedCount,
     failedCount,
     progressPercent,
+    totalQueueBytes,
+    queueDateSummary,
     uploadedDates,
     isRunningBatch,
     selectedIndex,
@@ -309,8 +440,10 @@ export function useUploadQueue(fallbackDate: string | null) {
     handleRetryFailed,
     handleRetryOne,
     handleClearUploaded,
-    handleToggleTagForPending,
-    handleApplyCaptionToPending,
-    handleApplyDateToPending,
+    handleClearAll,
+    handleToggleTagForTargets,
+    handleApplyCaptionToTargets,
+    handleApplyCaptionToAllActionable,
+    handleApplyDateToTargets,
   };
 }

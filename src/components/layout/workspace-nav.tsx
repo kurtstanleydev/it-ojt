@@ -284,7 +284,10 @@ export function WorkspaceNav({
                     ? "max-w-[1160px]"
                     : pathname === "/settings" || pathname.startsWith("/settings/")
                       ? "max-w-[1120px]"
-                      : pathname === "/" || pathname.startsWith("/day/")
+                      : pathname === "/" ||
+                          pathname.startsWith("/day/") ||
+                          pathname === "/upload" ||
+                          pathname.startsWith("/upload/")
                         ? "max-w-[1200px]"
                         : "max-w-[1080px]",
           )}

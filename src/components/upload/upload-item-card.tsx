@@ -58,6 +58,8 @@ interface UploadItemCardProps {
   item: UploadQueueItem;
   presetTags?: readonly string[];
   isBatchRunning?: boolean;
+  selected?: boolean;
+  onToggleSelect?: (id: string) => void;
   onUpdate: (
     id: string,
     patch: Partial<
@@ -76,6 +78,8 @@ export function UploadItemCard({
   item,
   presetTags,
   isBatchRunning = false,
+  selected = false,
+  onToggleSelect,
   onUpdate,
   onEditImage,
   onRemove,
@@ -87,11 +91,12 @@ export function UploadItemCard({
     item.status === "uploading" ||
     item.status === "saving";
   const isLocked = isBusy || isBatchRunning || item.status === "uploaded";
+  const needsDateCheck = item.timeSource === "now" && item.status !== "uploaded";
 
   if (item.status === "uploaded") {
     return (
       <article className="flex items-center gap-3 py-2.5">
-        <div className="h-11 w-11 shrink-0 overflow-hidden rounded-md border border-border bg-subtle">
+        <div className="aspect-[4/3] w-14 shrink-0 overflow-hidden rounded-md border border-border bg-subtle">
           {item.previewUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -138,16 +143,43 @@ export function UploadItemCard({
   }
 
   return (
-    <article className="py-3">
+    <article
+      className={cn(
+        "rounded-lg px-2 py-2.5 transition-colors",
+        selected && "bg-accent-soft/45",
+      )}
+    >
       <div className="flex items-start gap-3">
-        {/* Compact Thumbnail (click to crop/adjust/replace) */}
+        {/* Multi-select checkbox */}
+        {onToggleSelect ? (
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={selected}
+            aria-label={`Select ${item.file.name}`}
+            disabled={isLocked}
+            onClick={() => onToggleSelect(item.id)}
+            className={cn(
+              "mt-4 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40",
+              selected
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-canvas hover:border-foreground/40",
+            )}
+          >
+            {selected ? (
+              <Check className="h-3 w-3" strokeWidth={2.75} aria-hidden="true" />
+            ) : null}
+          </button>
+        ) : null}
+
+        {/* 4:3 Thumbnail */}
         <button
           type="button"
           disabled={isLocked}
           onClick={() => onEditImage(item.id)}
           aria-label={`Edit or replace ${item.file.name}`}
-          title="Edit or replace photo"
-          className="group relative h-14 w-14 shrink-0 overflow-hidden rounded-md border border-border bg-subtle transition-colors hover:border-foreground/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none sm:h-16 sm:w-16"
+          title="Crop or replace photo"
+          className="group relative aspect-[4/3] w-20 shrink-0 overflow-hidden rounded-md border border-border bg-subtle transition-colors hover:border-foreground/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none"
         >
           {item.previewUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -168,12 +200,12 @@ export function UploadItemCard({
               aria-hidden="true"
               className="absolute inset-0 flex items-center justify-center bg-black/45 text-white opacity-0 transition-opacity duration-120 group-hover:opacity-100"
             >
-              <Crop className="h-4 w-4" />
+              <Crop className="h-3.5 w-3.5" />
             </span>
           ) : null}
         </button>
 
-        {/* Inline Caption + Expandable Meta */}
+        {/* Inline Caption + Compact Metadata Row */}
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex items-center gap-2">
             <Label htmlFor={`caption-${item.id}`} className="sr-only">
@@ -187,7 +219,7 @@ export function UploadItemCard({
               value={item.caption}
               onChange={(e) => onUpdate(item.id, { caption: e.target.value })}
               placeholder="Note what you did in this photo (optional)"
-              className="h-9 text-base sm:h-8 sm:text-[13px]"
+              className="h-8 text-[13px]"
             />
 
             <div className="flex shrink-0 items-center gap-1">
@@ -197,7 +229,7 @@ export function UploadItemCard({
                     className="h-3.5 w-3.5 animate-spin text-primary"
                     aria-hidden="true"
                   />
-                  <span className="hidden sm:inline">
+                  <span>
                     {item.status === "compressing"
                       ? "Sizing"
                       : item.status === "uploading"
@@ -220,20 +252,6 @@ export function UploadItemCard({
                 </Button>
               ) : null}
 
-              {!isLocked ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => onEditImage(item.id)}
-                  aria-label={`Edit or replace ${item.file.name}`}
-                  title="Edit or replace photo"
-                  className="h-9 w-9 text-muted-foreground hover:text-foreground sm:h-8 sm:w-8"
-                >
-                  <Crop className="h-3.5 w-3.5" aria-hidden="true" />
-                </Button>
-              ) : null}
-
               <Button
                 type="button"
                 variant="ghost"
@@ -241,20 +259,20 @@ export function UploadItemCard({
                 disabled={isBusy || isBatchRunning}
                 onClick={() => onRemove(item.id)}
                 aria-label={`Remove ${item.file.name}`}
-                className="h-9 w-9 text-muted-foreground active:text-destructive sm:h-8 sm:w-8 [@media(hover:hover)_and_(pointer:fine)]:hover:text-destructive"
+                className="h-8 w-8 text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-destructive"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               </Button>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground sm:gap-x-3 sm:gap-y-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <button
               type="button"
               disabled={isLocked}
               aria-expanded={detailsOpen}
               onClick={() => setDetailsOpen((prev) => !prev)}
-              className="inline-flex min-h-8 items-center gap-1 rounded-md bg-subtle/75 px-2 py-1 font-mono text-[11px] text-muted-foreground transition-colors duration-120 active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 tabular-nums sm:min-h-0 sm:bg-transparent sm:p-0 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
+              className="inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 tabular-nums [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
             >
               <Calendar className="h-3 w-3" aria-hidden="true" />
               <span>
@@ -262,18 +280,26 @@ export function UploadItemCard({
               </span>
             </button>
 
+            {needsDateCheck ? (
+              <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">
+                Check date
+              </span>
+            ) : null}
+
             <button
               type="button"
               disabled={isLocked}
               aria-expanded={detailsOpen}
               onClick={() => setDetailsOpen((prev) => !prev)}
               className={cn(
-                "inline-flex min-h-8 items-center gap-1 rounded-md bg-subtle/75 px-2 py-1 text-[11px] transition-colors duration-120 active:bg-subtle active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:min-h-0 sm:bg-transparent sm:p-0 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
-                item.tags.length > 0 ? "font-medium text-foreground" : "text-muted-foreground",
+                "inline-flex items-center gap-1 text-[11px] transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+                item.tags.length > 0
+                  ? "font-medium text-foreground"
+                  : "text-muted-foreground",
               )}
             >
               <Tag className="h-3 w-3" aria-hidden="true" />
-              <span className="max-w-[160px] truncate sm:max-w-none">
+              <span>
                 {item.tags.length > 0 ? item.tags.join(", ") : "Add tags"}
               </span>
             </button>
@@ -301,9 +327,9 @@ export function UploadItemCard({
         </div>
       </div>
 
-      {/* Full-Width Expandable Date/Time & Tag Controls */}
+      {/* Expandable Date/Time & Tag Controls */}
       {detailsOpen && !isLocked ? (
-        <div className="mt-3 space-y-3 border-t border-border pt-3 sm:ml-[76px]">
+        <div className="mt-3 ml-[108px] space-y-3 border-t border-border pt-3">
           <UploadItemMetaFields
             itemId={item.id}
             idPrefix="card"

@@ -1,10 +1,21 @@
 "use client";
 
-import { Upload, X } from "lucide-react";
+import { ImagePlus, Plus, Upload } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRef, type ChangeEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { UploadBatchPanel } from "@/components/upload/batch-apply-bar";
+import { UploadDropzone } from "@/components/upload/dropzone";
+import { UploadGridCard } from "@/components/upload/upload-grid-card";
+import {
+  OJT_TAG_PRESETS,
+  UploadItemCard,
+} from "@/components/upload/upload-item-card";
+import { UploadItemSheet } from "@/components/upload/upload-item-sheet";
+import { UploadMobileGrid } from "@/components/upload/upload-mobile-grid";
+import { UploadQueueHeader } from "@/components/upload/upload-queue-header";
+import { useUploadDropPaste } from "@/components/upload/use-upload-drop-paste";
+import { useUploadQueue } from "@/components/upload/use-upload-queue";
 
 const PhotoEditorDialog = dynamic(
   () =>
@@ -13,17 +24,6 @@ const PhotoEditorDialog = dynamic(
     ),
   { ssr: false },
 );
-import { UploadDropzone } from "@/components/upload/dropzone";
-import {
-  OJT_TAG_PRESETS,
-  UploadItemCard,
-} from "@/components/upload/upload-item-card";
-import { UploadItemSheet } from "@/components/upload/upload-item-sheet";
-import { UploadMobileGrid } from "@/components/upload/upload-mobile-grid";
-import { UploadQueueHeader } from "@/components/upload/upload-queue-header";
-import { useUploadQueue } from "@/components/upload/use-upload-queue";
-import { formatDayHeading } from "@/lib/timeline/grouping";
-import { cn } from "@/lib/utils";
 
 interface BatchUploaderProps {
   presetTags?: string[];
@@ -37,8 +37,15 @@ export function BatchUploader({
   isAdmin = false,
 }: BatchUploaderProps) {
   const queue = useUploadQueue(fallbackDate);
-  const mobileAddInputRef = useRef<HTMLInputElement | null>(null);
+  const addMoreInputRef = useRef<HTMLInputElement | null>(null);
   const mobileCameraInputRef = useRef<HTMLInputElement | null>(null);
+
+  const hasItems = queue.items.length > 0;
+  const { isWindowDragging } = useUploadDropPaste({
+    enabled: !queue.isRunningBatch,
+    windowDropEnabled: hasItems,
+    onFilesAdded: (files) => void queue.handleFilesSelected(files),
+  });
 
   function handleHiddenInputChange(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []);
@@ -52,9 +59,9 @@ export function BatchUploader({
     presetTags && presetTags.length > 0 ? presetTags : OJT_TAG_PRESETS;
 
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="space-y-4">
       <input
-        ref={mobileAddInputRef}
+        ref={addMoreInputRef}
         type="file"
         accept="image/*,.heic,.heif"
         multiple
@@ -72,97 +79,141 @@ export function BatchUploader({
         className="sr-only"
       />
 
-      <header
-        className={cn(
-          "flex-wrap items-baseline justify-between gap-2 sm:flex sm:border-b sm:border-border sm:pb-4",
-          queue.activeFallbackDate ? "flex" : "hidden",
-        )}
-      >
-        <div className="hidden sm:block">
-          <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-foreground sm:text-xl">
-            Upload photos
-          </h1>
-        </div>
-
-        {queue.activeFallbackDate ? (
-          <div className="inline-flex items-center gap-1.5 rounded-md border border-border bg-subtle px-2.5 py-1 text-xs text-foreground">
-            <span className="text-muted-foreground">Fallback date:</span>
-            <span className="font-mono font-medium tabular-nums">
-              {formatDayHeading(queue.activeFallbackDate)}
+      {/* Full-window drag overlay when photos are already staged */}
+      {isWindowDragging ? (
+        <div
+          aria-live="polite"
+          className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-canvas/85 p-6 backdrop-blur-sm"
+        >
+          <div className="flex flex-col items-center gap-2.5 rounded-2xl border-2 border-dashed border-primary bg-surface px-10 py-8 text-center shadow-[var(--shadow-popover)]">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-soft text-primary">
+              <ImagePlus className="h-5 w-5" aria-hidden="true" />
             </span>
-            <button
-              type="button"
-              onClick={queue.clearFallbackDate}
-              aria-label="Clear fallback date"
-              className="ml-0.5 text-muted-foreground hover:text-foreground"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+            <p className="text-sm font-semibold text-foreground">
+              Drop photos anywhere to add to queue
+            </p>
+            <p className="font-mono text-xs text-muted-foreground">
+              JPG · PNG · WebP · HEIC
+            </p>
           </div>
-        ) : null}
-      </header>
+        </div>
+      ) : null}
 
-      <UploadDropzone
-        onFilesSelected={(files) => void queue.handleFilesSelected(files)}
-        disabled={queue.isRunningBatch}
-        compact={queue.items.length > 0}
+      {/* Unified Sticky Staging Masthead */}
+      <UploadQueueHeader
+        totalCount={queue.items.length}
+        actionableCount={queue.actionableCount}
+        uploadedCount={queue.uploadedCount}
+        failedCount={queue.failedCount}
+        progressPercent={queue.progressPercent}
+        totalQueueBytes={queue.totalQueueBytes}
+        queueDateSummary={queue.queueDateSummary}
+        activeFallbackDate={queue.activeFallbackDate}
+        viewMode={queue.viewMode}
+        isBatchPanelOpen={queue.isBatchPanelOpen}
+        selectedCount={queue.selectedCount}
+        isRunningBatch={queue.isRunningBatch}
         isAdmin={isAdmin}
+        uploadedDates={queue.uploadedDates}
+        onClearFallbackDate={queue.clearFallbackDate}
+        onViewModeChange={queue.setViewMode}
+        onToggleBatchPanel={queue.toggleBatchPanel}
+        onAddMore={() => addMoreInputRef.current?.click()}
+        onOpenMobileCamera={() => mobileCameraInputRef.current?.click()}
+        onRetryFailed={queue.handleRetryFailed}
+        onClearUploaded={queue.handleClearUploaded}
+        onClearAll={queue.handleClearAll}
+        onUploadPending={queue.handleUploadPending}
       />
 
-      {queue.items.length > 0 ? (
-        <div className="space-y-3.5">
-          <UploadQueueHeader
-            totalCount={queue.items.length}
-            actionableCount={queue.actionableCount}
-            uploadedCount={queue.uploadedCount}
-            failedCount={queue.failedCount}
-            progressPercent={queue.progressPercent}
-            isRunningBatch={queue.isRunningBatch}
-            isAdmin={isAdmin}
-            uploadedDates={queue.uploadedDates}
-            onOpenMobileCamera={() => mobileCameraInputRef.current?.click()}
-            onRetryFailed={queue.handleRetryFailed}
-            onClearUploaded={queue.handleClearUploaded}
-            onUploadPending={queue.handleUploadPending}
-          />
-
-          {queue.actionableCount > 0 && !queue.isRunningBatch ? (
+      {!hasItems ? (
+        <UploadDropzone
+          onFilesSelected={(files) => void queue.handleFilesSelected(files)}
+          disabled={queue.isRunningBatch}
+          isAdmin={isAdmin}
+        />
+      ) : (
+        <div className="space-y-4">
+          {queue.actionableCount > 0 &&
+          !queue.isRunningBatch &&
+          queue.isBatchPanelOpen ? (
             <UploadBatchPanel
-              mode={queue.effectiveTagMode}
-              onModeChange={queue.setTagModePref}
-              actionableItems={queue.actionableItems}
+              targetItems={queue.batchTargetItems}
+              totalActionableCount={queue.actionableCount}
+              selectedCount={queue.selectedCount}
               presets={activePresets}
               batchDateDraft={queue.batchDateDraft}
               onBatchDateDraftChange={queue.setBatchDateDraft}
-              onToggleTagAll={queue.handleToggleTagForPending}
-              onApplyNoteAll={queue.handleApplyCaptionToPending}
-              onApplyDateAll={queue.handleApplyDateToPending}
+              onSelectAll={queue.selectAllActionable}
+              onClearSelection={queue.clearSelection}
+              onToggleTagTargets={queue.handleToggleTagForTargets}
+              onApplyNoteTargets={queue.handleApplyCaptionToTargets}
+              onApplyDateTargets={queue.handleApplyDateToTargets}
             />
           ) : null}
 
+          {/* Mobile 3-col photo grid */}
           <UploadMobileGrid
             items={queue.items}
             isBatchRunning={queue.isRunningBatch}
             onSelectItem={queue.setSelectedItemId}
             onRemoveItem={queue.removeItem}
-            onAddMore={() => mobileAddInputRef.current?.click()}
+            onAddMore={() => addMoreInputRef.current?.click()}
           />
 
-          <div className="hidden divide-y divide-border md:block">
-            {queue.items.map((item) => (
-              <UploadItemCard
-                key={item.id}
-                item={item}
-                presetTags={presetTags}
-                isBatchRunning={queue.isRunningBatch}
-                onUpdate={queue.updateItem}
-                onEditImage={queue.setEditingItemId}
-                onRemove={queue.removeItem}
-                onRetry={queue.handleRetryOne}
-              />
-            ))}
-          </div>
+          {/* Desktop Contact-Sheet Grid or Compact List */}
+          {queue.viewMode === "cards" ? (
+            <div className="hidden grid-cols-2 gap-3.5 md:grid xl:grid-cols-3">
+              {queue.items.map((item) => (
+                <UploadGridCard
+                  key={item.id}
+                  item={item}
+                  presetTags={presetTags}
+                  isBatchRunning={queue.isRunningBatch}
+                  selected={queue.selectedIds.has(item.id)}
+                  hasAnySelection={queue.selectedCount > 0}
+                  onToggleSelect={queue.toggleSelectItem}
+                  onUpdate={queue.updateItem}
+                  onEditImage={queue.setEditingItemId}
+                  onRemove={queue.removeItem}
+                  onRetry={queue.handleRetryOne}
+                />
+              ))}
 
+              {!queue.isRunningBatch ? (
+                <button
+                  type="button"
+                  onClick={() => addMoreInputRef.current?.click()}
+                  className="flex min-h-[220px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-subtle/20 px-4 py-6 text-center text-muted-foreground transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/30 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle/45 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
+                >
+                  <Plus className="h-5 w-5" aria-hidden="true" />
+                  <span className="text-xs font-medium">Add more photos</span>
+                  <span className="font-mono text-[11px] text-muted-foreground/80">
+                    Drop anywhere · Ctrl+V
+                  </span>
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            <div className="hidden divide-y divide-border md:block">
+              {queue.items.map((item) => (
+                <UploadItemCard
+                  key={item.id}
+                  item={item}
+                  presetTags={presetTags}
+                  isBatchRunning={queue.isRunningBatch}
+                  selected={queue.selectedIds.has(item.id)}
+                  onToggleSelect={queue.toggleSelectItem}
+                  onUpdate={queue.updateItem}
+                  onEditImage={queue.setEditingItemId}
+                  onRemove={queue.removeItem}
+                  onRetry={queue.handleRetryOne}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Mobile floating Upload pill */}
           {queue.actionableCount > 0 ? (
             <div className="pointer-events-none sticky bottom-[calc(6rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-[364px] pt-2 md:hidden">
               <Button
@@ -180,7 +231,7 @@ export function BatchUploader({
             </div>
           ) : null}
         </div>
-      ) : null}
+      )}
 
       <UploadItemSheet
         item={queue.selectedItem}
@@ -196,7 +247,7 @@ export function BatchUploader({
         }}
         onUpdate={queue.updateItem}
         onEditImage={queue.setEditingItemId}
-        onCopyNoteToAll={queue.handleApplyCaptionToPending}
+        onCopyNoteToAll={queue.handleApplyCaptionToAllActionable}
         onRemove={queue.removeItem}
         onRetry={queue.handleRetryOne}
       />
