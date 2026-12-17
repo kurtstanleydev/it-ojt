@@ -27,6 +27,7 @@ import {
   buildMemberProfileHref,
   type ProfileReturnSource,
 } from "@/lib/profile/profile-links";
+import { toast } from "@/lib/ui/toast";
 import { cn } from "@/lib/utils";
 import type { FeedPostVisibility } from "@/types/database.types";
 
@@ -110,6 +111,7 @@ export function FeedPostCard({
         return;
       }
       onPostDeleted(post.id);
+      toast.info("Post deleted", { id: "feed-post-action" });
     } catch {
       setActionError("Network error while deleting post.");
       setIsDeleting(false);
@@ -136,6 +138,9 @@ export function FeedPostCard({
         return;
       }
       onPostUpdated(payload.post);
+      toast.success(payload.post.is_pinned ? "Post pinned" : "Post unpinned", {
+        id: "feed-post-action",
+      });
     } catch {
       setActionError("Network error while pinning post.");
     } finally {
@@ -166,6 +171,7 @@ export function FeedPostCard({
         return;
       }
       onPostUpdated(payload.post);
+      toast.success("Post visibility updated", { id: "feed-post-action" });
     } catch {
       setActionError("Network error while updating privacy.");
     } finally {
@@ -177,6 +183,7 @@ export function FeedPostCard({
     try {
       await navigator.clipboard.writeText(post.body);
       setCopied(true);
+      toast.success("Post text copied", { id: "feed-post-copy" });
       setTimeout(() => setCopied(false), 1600);
     } catch {
       setActionError("Unable to copy text.");

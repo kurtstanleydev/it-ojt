@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { compressAvatarToWebp } from "@/lib/media/compress-avatar";
 import { loadBrowserSupabaseClient } from "@/lib/supabase/lazy-client";
+import { toast } from "@/lib/ui/toast";
 
 interface AvatarUploaderProps {
   userId: string;
@@ -103,6 +104,7 @@ export function AvatarUploader({
       }
       setAvatarUrl(resolved);
       onAvatarChange?.(resolved);
+      toast.success("Profile photo updated", { id: "avatar-save" });
       router.refresh();
     } catch (error) {
       if (previewBlobRef.current) {
@@ -136,6 +138,7 @@ export function AvatarUploader({
       }
       setAvatarUrl(null);
       onAvatarChange?.(null);
+      toast.info("Profile photo removed", { id: "avatar-save" });
       router.refresh();
     } catch {
       setErrorMessage("Network error while removing photo.");

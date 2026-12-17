@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { isInternTrackedRole } from "@/lib/auth/roles";
+import { toast } from "@/lib/ui/toast";
 import type { ShareLinkListItem } from "@/lib/share/share-service";
 import type { WorkspaceMemberSummary } from "@/lib/timeline/queries";
 
@@ -141,6 +142,7 @@ export function ShareLinkManager({
       setDateTo("");
       setIsFormOpen(false);
       setIsCreating(false);
+      toast.success("Share link created", { id: "share-link-create" });
       router.refresh();
     } catch {
       setErrorMessage("Network error while creating share link.");
@@ -170,6 +172,7 @@ export function ShareLinkManager({
       }
 
       setRevokingId(null);
+      toast.info("Share link revoked", { id: "share-link-revoke" });
       router.refresh();
     } catch {
       setOptimisticRevokedIds((prev) => prev.filter((id) => id !== linkId));
@@ -183,6 +186,7 @@ export function ShareLinkManager({
     try {
       await navigator.clipboard.writeText(createdUrl);
       setCopiedUrl(true);
+      toast.success("Share link copied", { id: "share-link-copy" });
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => {
         setCopiedUrl(false);

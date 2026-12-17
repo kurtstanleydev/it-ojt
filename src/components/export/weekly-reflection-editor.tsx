@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { toast } from "@/lib/ui/toast";
 import { cn } from "@/lib/utils";
 
 interface WeeklyReflectionEditorProps {
@@ -84,6 +85,7 @@ export function WeeklyReflectionEditor({
         ),
       );
       setStatusMessage("Saved to printable report");
+      toast.success("Weekly reflection saved", { id: "weekly-reflection" });
       setIsSaving(false);
       router.refresh();
     } catch {

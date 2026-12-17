@@ -5,6 +5,7 @@ import type {
   ZipPhotoDescriptor,
   ZipProgressState,
 } from "@/lib/media/zip-builder";
+import { toast } from "@/lib/ui/toast";
 
 export function promoteReportImagesToEager(): void {
   const imgs = document.querySelectorAll<HTMLImageElement>(
@@ -119,10 +120,20 @@ export function useZipPhotoDownload({
         signal: controller.signal,
       });
 
-      if (!controller.signal.aborted && result.failed > 0) {
-        reportError(
-          `Downloaded ${result.downloaded} photos; ${result.failed} failed.`,
-        );
+      if (!controller.signal.aborted) {
+        if (result.failed > 0) {
+          const msg = `Downloaded ${result.downloaded} photos; ${result.failed} failed.`;
+          reportError(msg);
+          toast.warning("ZIP archive downloaded with errors", {
+            description: msg,
+            id: "zip-download",
+          });
+        } else {
+          toast.success("ZIP archive downloaded", {
+            description: `${result.downloaded} photo${result.downloaded === 1 ? "" : "s"}`,
+            id: "zip-download",
+          });
+        }
       }
     } catch (error) {
       if (!controller.signal.aborted) {

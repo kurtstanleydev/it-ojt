@@ -21,6 +21,7 @@ import {
 import { loadBrowserSupabaseClient } from "@/lib/supabase/lazy-client";
 import { toManilaDateParts } from "@/lib/time";
 import { confirmAction } from "@/lib/ui/confirm";
+import { toast } from "@/lib/ui/toast";
 import { cn } from "@/lib/utils";
 import type { OjtDocumentCategory } from "@/types/database.types";
 
@@ -159,6 +160,10 @@ export function OjtDocumentsCard({
       onCountChange?.(nextDocs.length);
       setSelectedFile(null);
       setTitle("");
+      toast.success("Document uploaded", {
+        description: commitData.document.title,
+        id: "ojt-doc-action",
+      });
     } catch {
       setErrorMessage("Network error while uploading PDF.");
     } finally {
@@ -197,6 +202,7 @@ export function OjtDocumentsCard({
         const nextDocs = documents.filter((item) => item.id !== doc.id);
         setDocuments(nextDocs);
         onCountChange?.(nextDocs.length);
+        toast.info("Document deleted", { id: "ojt-doc-action" });
       }
     } catch {
       setErrorMessage("Network error deleting document.");

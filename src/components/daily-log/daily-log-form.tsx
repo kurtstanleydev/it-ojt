@@ -46,6 +46,7 @@ import {
   type DailyLogSummaryItem,
 } from "@/lib/timeline/grouping";
 import { confirmAction } from "@/lib/ui/confirm";
+import { toast } from "@/lib/ui/toast";
 import type { DailyLogStatus } from "@/types/database.types";
 
 export type { SavedDailyLogValues };
@@ -278,9 +279,11 @@ export function DailyLogForm({
         dayStatus,
         summary: trimmedSummary,
       });
-      setStatusMessage(
-        isNonWorking ? `Saved · ${DAY_STATUS_META[dayStatus].label}` : `Saved · ${formattedHours}h`,
-      );
+      const savedLabel = isNonWorking
+        ? DAY_STATUS_META[dayStatus].label
+        : `${formattedHours}h logged`;
+      setStatusMessage(`Saved · ${savedLabel}`);
+      toast.success("Daily log saved", { description: savedLabel, id: "daily-log-save" });
       setIsSaving(false);
       router.refresh();
       onSaved?.({
@@ -340,6 +343,7 @@ export function DailyLogForm({
         summary: "",
       });
       setStatusMessage("Log deleted");
+      toast.info("Daily log deleted", { id: "daily-log-save" });
       setIsDeleting(false);
       router.refresh();
       onDeleted?.();

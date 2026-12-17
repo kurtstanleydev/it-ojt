@@ -13,6 +13,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getTodayInManila, MIN_WORKSPACE_LOG_DATE } from "@/lib/time";
+import { toast } from "@/lib/ui/toast";
 import type { TimelinePhotoItem } from "@/lib/timeline/grouping";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/types/database.types";
@@ -115,6 +116,10 @@ export function BulkPhotoToolbar({
       setActivePanel(null);
       setSelectedTags([]);
       setIsBusy(false);
+      toast.success(
+        `Updated tags on ${merged.length} photo${merged.length === 1 ? "" : "s"}`,
+        { id: "bulk-photos" },
+      );
       router.refresh();
     } catch {
       setErrorMessage("Network error while updating tags.");
@@ -162,6 +167,10 @@ export function BulkPhotoToolbar({
       onBulkUpdated(merged);
       setActivePanel(null);
       setIsBusy(false);
+      toast.success(
+        `Moved ${merged.length} photo${merged.length === 1 ? "" : "s"} to ${targetDate}`,
+        { id: "bulk-photos" },
+      );
       router.refresh();
     } catch {
       setErrorMessage("Network error while moving photos.");
@@ -192,6 +201,10 @@ export function BulkPhotoToolbar({
       onBulkDeleted(payload.deletedIds);
       setActivePanel(null);
       setIsBusy(false);
+      toast.info(
+        `Deleted ${payload.deletedIds.length} photo${payload.deletedIds.length === 1 ? "" : "s"}`,
+        { id: "bulk-photos" },
+      );
       router.refresh();
     } catch {
       setErrorMessage("Network error while deleting photos.");

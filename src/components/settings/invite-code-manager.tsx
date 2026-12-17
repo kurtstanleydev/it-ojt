@@ -18,6 +18,7 @@ import { formatExactManilaTime } from "@/components/feed/feed-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { confirmAction } from "@/lib/ui/confirm";
+import { toast } from "@/lib/ui/toast";
 import type { AdminInviteCodeStatus } from "@/lib/workspace/invite-code-service";
 import { cn } from "@/lib/utils";
 
@@ -71,6 +72,7 @@ export function InviteCodeManager({
     try {
       await navigator.clipboard.writeText(status.activeCode);
       scheduleCopyReset("code");
+      toast.success("Invite code copied", { id: "invite-copy" });
     } catch {
       setErrorMessage("Clipboard blocked.");
     }
@@ -86,6 +88,7 @@ export function InviteCodeManager({
     try {
       await navigator.clipboard.writeText(message);
       scheduleCopyReset("invite");
+      toast.success("Invite message copied", { id: "invite-copy" });
     } catch {
       setErrorMessage("Clipboard blocked.");
     }
@@ -148,6 +151,7 @@ export function InviteCodeManager({
       setIsEditorOpen(false);
       setRevealed(true);
       setIsSaving(false);
+      toast.success("Invite code updated", { id: "invite-save" });
       router.refresh();
     } catch {
       setErrorMessage("Network error.");

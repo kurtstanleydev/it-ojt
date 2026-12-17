@@ -5,6 +5,7 @@ import { AuthTransitionOverlay } from "@/components/auth/auth-transition-overlay
 import { ServiceWorkerRegister } from "@/components/layout/sw-register";
 import { ThemeProvider } from "@/components/layout/theme-provider";
 import { ConfirmDialogHost } from "@/components/ui/confirm-dialog";
+import { Toaster } from "@/components/ui/toaster";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -79,6 +80,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
       <body className="min-h-dvh bg-background text-foreground antialiased selection:bg-primary/15 selection:text-foreground">
         <ThemeProvider>
           {children}
+          <Toaster />
           <ConfirmDialogHost />
           <AuthTransitionOverlay />
           <ServiceWorkerRegister />

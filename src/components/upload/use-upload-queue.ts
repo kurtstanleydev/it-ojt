@@ -15,6 +15,7 @@ import {
   prepareUploadQueueItems,
 } from "@/lib/media/upload-item";
 import { getTodayInManila } from "@/lib/time";
+import { toast } from "@/lib/ui/toast";
 
 const UPLOAD_CONCURRENCY = 3;
 
@@ -183,7 +184,8 @@ export function useUploadQueue(fallbackDate: string | null) {
 
     setIsRunningBatch(true);
     let cursor = 0;
-    let uploadedAny = false;
+    let uploadedCountBatch = 0;
+    let failedCountBatch = 0;
 
     async function worker() {
       while (cursor < targetIds.length) {
@@ -200,13 +202,15 @@ export function useUploadQueue(fallbackDate: string | null) {
           onPatch: updateItem,
         });
         if (ok) {
-          uploadedAny = true;
+          uploadedCountBatch += 1;
           setSelectedIds((prev) => {
             if (!prev.has(targetId)) return prev;
             const next = new Set(prev);
             next.delete(targetId);
             return next;
           });
+        } else if (!controller.signal.aborted) {
+          failedCountBatch += 1;
         }
       }
     }
@@ -215,8 +219,23 @@ export function useUploadQueue(fallbackDate: string | null) {
     await Promise.all(Array.from({ length: workerCount }, () => worker()));
     if (!isMountedRef.current) return;
     setIsRunningBatch(false);
-    if (uploadedAny) {
+    if (uploadedCountBatch > 0 && failedCountBatch === 0) {
+      toast.success(
+        `Uploaded ${uploadedCountBatch} photo${uploadedCountBatch === 1 ? "" : "s"}`,
+        { id: "upload-batch" },
+      );
       router.refresh();
+    } else if (uploadedCountBatch > 0 && failedCountBatch > 0) {
+      toast.warning(
+        `Uploaded ${uploadedCountBatch}, ${failedCountBatch} failed`,
+        { description: "Retry failed photos from the queue.", id: "upload-batch" },
+      );
+      router.refresh();
+    } else if (failedCountBatch > 0) {
+      toast.error(
+        `Failed to upload ${failedCountBatch} photo${failedCountBatch === 1 ? "" : "s"}`,
+        { id: "upload-batch" },
+      );
     }
   }
 

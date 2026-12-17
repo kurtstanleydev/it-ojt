@@ -13,6 +13,7 @@ import { PresetTagsEditor } from "@/components/settings/preset-tags-editor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { toast } from "@/lib/ui/toast";
 import { cn } from "@/lib/utils";
 import type {
   AccentPreset,
@@ -208,6 +209,7 @@ export function WorkspaceCustomizationForm({
       }
 
       setStatusMessage("Workspace settings saved");
+      toast.success("Workspace settings saved", { id: "workspace-save" });
       setIsSaving(false);
       router.refresh();
     } catch {

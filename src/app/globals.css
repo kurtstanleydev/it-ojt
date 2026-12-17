@@ -678,6 +678,33 @@
     }
   }
 
+  /* Global stacked toast host (GPU-composited interruptible transitions) */
+  .app-toast {
+    opacity: var(--toast-opacity, 1);
+    transform: var(--toast-transform, translate3d(0, 0, 0));
+    transition:
+      transform 320ms var(--ease-out),
+      opacity 220ms var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+      transform: var(
+        --toast-enter-transform,
+        translate3d(0px, 100%, 0) scale(0.96)
+      );
+    }
+  }
+
+  .app-toast-closing {
+    transition:
+      transform 200ms var(--ease-out),
+      opacity 180ms var(--ease-out);
+  }
+
+  .app-toast-dragging {
+    transition: none;
+  }
+
   /* Live spotlight walkthrough overlay primitives */
   .tour-spotlight-rect {
     transition:
@@ -1209,6 +1236,8 @@
     .world-menu-panel,
     dialog.sheet-dialog:modal,
     .toast-enter,
+    .app-toast,
+    .app-toast-closing,
     .tour-popover-card,
     .auth-veil,
     .auth-veil-exit-in,

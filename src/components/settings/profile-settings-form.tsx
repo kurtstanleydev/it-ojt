@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { RoleBadge } from "@/components/ui/role-badge";
 import { isInternTrackedRole } from "@/lib/auth/roles";
 import { buildMemberProfileHref } from "@/lib/profile/profile-links";
+import { toast } from "@/lib/ui/toast";
 import type { ProfileRole } from "@/types/database.types";
 
 interface ProfileSettingsFormProps {
@@ -128,6 +129,7 @@ export function ProfileSettingsForm({
         requiredHours,
       });
       setStatusMessage("Profile saved");
+      toast.success("Profile saved", { id: "profile-save" });
       setIsSaving(false);
       router.refresh();
     } catch {

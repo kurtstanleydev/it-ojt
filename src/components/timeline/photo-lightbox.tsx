@@ -16,6 +16,7 @@ import { PhotoEditorDialog } from "@/components/ui/photo-editor-dialog";
 import { useLightboxDialog } from "@/components/ui/use-lightbox-dialog";
 import { downloadSignedPhoto } from "@/lib/media/download-photo";
 import { toManilaDateParts } from "@/lib/time";
+import { toast } from "@/lib/ui/toast";
 import type { TimelinePhotoItem } from "@/lib/timeline/grouping";
 
 const FALLBACK_PRESETS = ["Development", "Testing", "Documentation", "Meeting", "Support"] as const;
@@ -168,6 +169,7 @@ export function PhotoLightbox({
       replacement.clearStaged();
       setIsEditing(false);
       setIsMutating(false);
+      toast.success("Photo updated", { id: "photo-update" });
       router.refresh();
     } catch (error) {
       setErrorMessage(
@@ -192,6 +194,7 @@ export function PhotoLightbox({
       setIsEditing(false);
       setIsMutating(false);
       onPhotoDeleted(photo.id);
+      toast.info("Photo deleted", { id: "photo-delete" });
       router.refresh();
     } catch {
       setErrorMessage("Network error while deleting photo.");
