@@ -239,11 +239,11 @@ export function MobileGlassDock({
     >
       <div className="apple-glass-dock pointer-events-auto relative mx-auto max-w-[396px] rounded-full px-1.5 py-1.5">
         <div className="relative grid grid-cols-5 items-center">
-          {/* Sliding frosted active pill for the 4 destination tabs (hides when center Upload FAB is active) */}
+          {/* Sliding liquid-glass active lens for the 4 destination tabs (hides when center Upload FAB is active) */}
           <span
             aria-hidden="true"
             className={cn(
-              "apple-glass-pill pointer-events-none absolute inset-y-0 left-0 w-1/5 rounded-full transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
+              "apple-glass-pill pointer-events-none absolute inset-y-[1px] left-0 w-1/5 rounded-full transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
               showSidePill ? "opacity-100" : "opacity-0",
             )}
             style={{
@@ -265,8 +265,8 @@ export function MobileGlassDock({
                     aria-label="Upload documentation photos"
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "apple-glass-fab -mt-6 flex h-[54px] w-[54px] select-none items-center justify-center rounded-full text-primary-foreground ring-[4px] ring-canvas/95 transition-[transform,filter] duration-150 ease-[var(--ease-out)] active:scale-[0.92] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
-                      active ? "brightness-105" : "",
+                      "apple-glass-fab -mt-4 flex h-[50px] w-[50px] select-none items-center justify-center rounded-full text-primary-foreground transition-[transform,filter] duration-150 ease-[var(--ease-out)] active:scale-[0.92] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
+                      active ? "brightness-110" : "",
                     )}
                   >
                     <MobileFabIcon icon={icon} />
@@ -288,10 +288,10 @@ export function MobileGlassDock({
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative z-10 flex h-[48px] select-none flex-col items-center justify-center gap-1 rounded-full px-0.5 text-[10px] leading-none tracking-[0.01em] transition-[color,opacity,transform] duration-150 active:scale-[0.95] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "relative z-10 flex h-[48px] select-none flex-col items-center justify-center gap-1 rounded-full px-0.5 text-[10px] leading-[1.15] tracking-[0.01em] transition-[color,opacity,transform] duration-150 active:scale-[0.95] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   active
                     ? "font-semibold text-primary"
-                    : "font-medium text-foreground/65",
+                    : "font-medium text-foreground/72",
                 )}
               >
                 <MobileNavIcon icon={icon} active={active} />
