@@ -62,7 +62,6 @@ import {
 import {
   AVATAR_RADIUS,
   BASKETBALL_COURT_POS,
-  BIKER_TAMBAYAN_POS,
   buildDeskSlots,
   buildStaticColliders,
   buildWorldHitboxGrid,
@@ -1078,11 +1077,11 @@ describe("world Manila sky phases", () => {
   it("validates 2-lane right-hand road loops, traffic signals, LTO signs, rideable motorcycles, and Bayan Jeepney stops", () => {
     const grid = getDefaultWorldGrid();
 
-    // 1. All 12 Meralco postes, 12 vintage lamps, 4 traffic signals, and 12 LTO road signs have solid 1:1 colliders & keep zones clear
-    expect(POSTE_COORDS).toHaveLength(12);
-    expect(VINTAGE_LAMP_COORDS).toHaveLength(12);
+    // 1. All 8 Meralco postes, 6 vintage lamps, 4 traffic signals, and 6 LTO road signs have solid 1:1 colliders & keep zones clear
+    expect(POSTE_COORDS).toHaveLength(8);
+    expect(VINTAGE_LAMP_COORDS).toHaveLength(6);
     expect(TRAFFIC_SIGNAL_COORDS).toHaveLength(4);
-    expect(TRAFFIC_SIGN_SPECS).toHaveLength(12);
+    expect(TRAFFIC_SIGN_SPECS).toHaveLength(6);
     for (const p of POSTE_COORDS) {
       expect(grid.overlapsCircle(p.x, p.y, 4), `Poste (${p.x},${p.y}) missing collider`).toBe(true);
     }
@@ -1293,7 +1292,7 @@ describe("world Manila sky phases", () => {
     expect(grid.overlapsCircle(646, 1212, 4)).toBe(true); // Roadside fire hydrant
     expect(grid.overlapsCircle(460, 260, 6)).toBe(true); // Scenic NW campus grove tree
     expect(grid.overlapsCircle(2740, 260, 6)).toBe(true); // Scenic NE campus grove tree
-    expect(grid.overlapsCircle(720, 2796, 4)).toBe(true); // Waterfront solar bollard
+    expect(grid.overlapsCircle(440, 2796, 4)).toBe(true); // Waterfront solar bollard
     expect(grid.overlapsCircle(800, 2914, 4)).toBe(true); // Southern cliff balustrade railing
   });
 
@@ -1309,15 +1308,15 @@ describe("world Manila sky phases", () => {
     expect(ROAD_LANES.eastInnerRight - ROAD_LANES.eastInnerLeft).toBe(220);
     expect(EXPRESS_LANES.northBottom - EXPRESS_LANES.northTop).toBe(300);
     expect(EXPRESS_LANES.southBottom - EXPRESS_LANES.southTop).toBe(300);
-    expect(OUTER_LAMP_COORDS.length).toBeGreaterThanOrEqual(20);
+    expect(OUTER_LAMP_COORDS.length).toBeGreaterThanOrEqual(14);
     for (const lamp of OUTER_LAMP_COORDS) {
       expect(grid.overlapsCircle(lamp.x, lamp.y, 4)).toBe(true);
     }
     expect(grid.overlapsCircle(PETRO_STATION_POS.x, PETRO_STATION_POS.y + 115, 6)).toBe(true); // Petro-OJT kiosk
     expect(grid.overlapsCircle(-1140, 1780, 18)).toBe(false); // West Meadow open after Motorpark Drift removal
-    expect(grid.overlapsCircle(BIKER_TAMBAYAN_POS.x - 125, BIKER_TAMBAYAN_POS.y - 150, 6)).toBe(true); // Gazebo
     expect(getWorldDistrictName(PETRO_STATION_POS.x, PETRO_STATION_POS.y)).toBe("Petro-OJT 24/7");
-    expect(getWorldDistrictName(BIKER_TAMBAYAN_POS.x, BIKER_TAMBAYAN_POS.y)).toBe("Biker Tambayan");
+    expect(getWorldDistrictName(4280, 1780)).toBe("Pickleball Club");
+    expect(getWorldDistrictName(4340, 3080)).toBe("SE Palm Park");
 
     for (const waypoints of [EXPRESS_OUTER_CCW_LOOP, EXPRESS_OUTER_CW_LOOP]) {
       const loop = buildRoadLoopPath(waypoints);

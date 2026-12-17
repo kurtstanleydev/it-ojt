@@ -14,14 +14,9 @@ export interface PhStreetSignSpec {
  */
 export const PH_STREET_SIGN_SPECS: readonly PhStreetSignSpec[] = [
   { kind: "bawal-umihi", x: 3460, y: 886, rotY: 0 },
-  { kind: "bawal-umihi", x: -130, y: 2348, rotY: 0 },
   { kind: "bawal-basura", x: 1060, y: 2672, rotY: 0 },
-  { kind: "bawal-basura", x: 2140, y: 2672, rotY: 0 },
-  { kind: "tow-away", x: 250, y: 886, rotY: 0 },
   { kind: "tow-away", x: 2660, y: 2348, rotY: 0 },
   { kind: "vulcanizing", x: 950, y: 2348, rotY: 0 },
-  { kind: "humps-ahead", x: 648, y: 1440, rotY: Math.PI / 3 },
-  { kind: "humps-ahead", x: 2552, y: 2060, rotY: -Math.PI / 3 },
 ];
 
 export interface TropicalBlossomTreeSpec {
@@ -61,19 +56,18 @@ export const TAHO_CART_POS = { x: 1262, y: 1378 } as const;
 export const EMPANADA_CART_POS = { x: 2320, y: 794 } as const;
 
 export const PHILIPPINE_BLOSSOM_TREES: readonly TropicalBlossomTreeSpec[] = [
-  // North campus lawns behind Piso WiFi & Sari-Sari Store + Studio flanking accents
-  { x: 310, y: 480, scale: 1.02, kind: "narra" },
-  { x: 2540, y: 470, scale: 0.98, kind: "banaba" },
+  // Studio front campus focal blossom accents
   { x: 1035, y: 756, scale: 0.94, kind: "mango" },
   { x: 2165, y: 756, scale: 0.94, kind: "narra" },
-  // Flanking Campfire Park north corners (clear of flower beds, carts & bleacher)
+  // Flanking Campfire Park north corners
   { x: 1406, y: 1922, scale: 0.88, kind: "banaba" },
   { x: 1794, y: 1922, scale: 0.88, kind: "narra" },
-  // Sunny South Seaside coastal meadows flanking Bayside Waiting Shed & Tambayan
-  { x: 860, y: 3260, scale: 1.08, kind: "narra" },
-  { x: 2340, y: 3260, scale: 1.08, kind: "banaba" },
-  { x: -120, y: 3220, scale: 1.06, kind: "mango" },
-  { x: 3320, y: 3220, scale: 1.06, kind: "narra" },
+  // South Seaside coastal meadows flanking Waiting Shed & Tambayan
+  { x: 860, y: 3220, scale: 1.08, kind: "narra" },
+  { x: 2340, y: 3220, scale: 1.08, kind: "banaba" },
+  // Open SE Palm Park focal grove accents
+  { x: 3960, y: 2920, scale: 1.04, kind: "mango" },
+  { x: 4720, y: 3240, scale: 1.04, kind: "narra" },
 ];
 
 /** High-clearance fiesta banderita pole coordinates framing Grand Wishing Plaza (1:1 collider matched). */
@@ -91,10 +85,8 @@ export const FIESTA_BANDERITA_SPANS: readonly BanderitaSpanSpec[] = [
   { ax: 1822, ay: 1272, bx: 1822, by: 1772, sag: 0.48, flags: 17 },
 ];
 
-/** Blue 55-gallon Street Trash Drums placed cleanly along downtown boulevard sidewalks (1:1 collider matched). */
+/** 4 Blue 55-gallon Street Trash Drums at main hub corners (1:1 collider matched). */
 export const BARANGAY_TRASH_DRUMS: ReadonlyArray<{ readonly x: number; readonly y: number }> = [
-  { x: 1140, y: 886 },
-  { x: 2060, y: 886 },
   { x: 1326, y: 1212 },
   { x: 1874, y: 1212 },
   { x: 1240, y: 2350 },

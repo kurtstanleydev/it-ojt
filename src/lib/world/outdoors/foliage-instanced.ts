@@ -33,40 +33,30 @@ export function buildInstancedFoliage(
   shaderUniforms?: WorldShaderUniforms,
   sharedBarkTex?: THREE.CanvasTexture,
 ): InstancedFoliageHandles {
-  // 4. Branched ACNH Fruit & Leaf Trees (InstancedMesh — 5 draw calls for all 26 perimeter cliff & campus trees!)
+  // 4. Branched ACNH Fruit & Leaf Trees (16 realistic perimeter windbreaks & curated park groves)
   const treeCoords: ReadonlyArray<{ x: number; z: number; scale: number; fruit: boolean }> = [
-    // West cliff tree line (outside West Sunset Expressway x = -93m)
-    { x: -105.5, z: -56.0, scale: 1.24, fruit: true },
-    { x: -106.0, z: -26.0, scale: 1.14, fruit: false },
-    { x: -105.8, z: 4.0, scale: 1.18, fruit: true },
-    { x: -106.0, z: 34.0, scale: 1.12, fruit: false },
-    { x: -105.2, z: 62.0, scale: 1.16, fruit: true },
-    // East cliff tree line (outside East Marina Expressway x = +93m)
-    { x: 105.5, z: -56.0, scale: 1.22, fruit: true },
-    { x: 106.0, z: -26.0, scale: 1.12, fruit: false },
-    { x: 105.8, z: 4.0, scale: 1.16, fruit: true },
-    { x: 106.0, z: 34.0, scale: 1.14, fruit: false },
-    { x: 105.2, z: 62.0, scale: 1.12, fruit: true },
-    // North meadow backdrop trees (outside North Coastal Expressway z = -54m)
-    { x: -78.0, z: -65.5, scale: 1.22, fruit: false },
-    { x: -42.0, z: -66.2, scale: 1.14, fruit: true },
-    { x: -8.0, z: -66.4, scale: 1.18, fruit: false },
-    { x: 26.0, z: -66.2, scale: 1.16, fruit: true },
-    { x: 60.0, z: -65.8, scale: 1.2, fruit: false },
-    { x: 88.0, z: -65.2, scale: 1.16, fruit: true },
-    // South coastal cliff trees (outside South Baywalk Expressway z = +68.5m)
-    { x: -78.0, z: 79.8, scale: 1.14, fruit: true },
-    { x: -38.0, z: 80.2, scale: 1.1, fruit: false },
-    { x: 0.0, z: 80.4, scale: 1.14, fruit: true },
-    { x: 38.0, z: 80.2, scale: 1.12, fruit: false },
-    { x: 78.0, z: 79.8, scale: 1.16, fruit: true },
-    // Scenic interior campus grove accents (1:1 matched to layout-colliders at 460/2740, y=260!)
+    // West cliff windbreak (3 spaced trees outside West Sunset Expressway)
+    { x: -105.5, z: -48.0, scale: 1.24, fruit: true },
+    { x: -106.0, z: 6.0, scale: 1.18, fruit: false },
+    { x: -105.2, z: 54.0, scale: 1.16, fruit: true },
+    // East cliff windbreak (3 spaced trees outside East Marina Expressway)
+    { x: 105.5, z: -48.0, scale: 1.22, fruit: true },
+    { x: 106.0, z: 6.0, scale: 1.16, fruit: false },
+    { x: 105.2, z: 54.0, scale: 1.14, fruit: true },
+    // North meadow horizon windbreak (3 spaced trees outside North Coastal Expressway)
+    { x: -70.0, z: -65.5, scale: 1.22, fruit: false },
+    { x: -12.0, z: -66.2, scale: 1.18, fruit: true },
+    { x: 62.0, z: -65.8, scale: 1.2, fruit: false },
+    // South coastal cliff windbreak (3 spaced trees outside South Baywalk Expressway)
+    { x: -68.0, z: 79.8, scale: 1.14, fruit: true },
+    { x: 0.0, z: 80.4, scale: 1.14, fruit: false },
+    { x: 68.0, z: 79.8, scale: 1.16, fruit: true },
+    // Curated interior campus grove accents (1:1 matched to layout-colliders at 460/2740, y=260!)
     { x: -28.5, z: -21.0, scale: 1.04, fruit: true },
     { x: 28.5, z: -21.0, scale: 1.06, fruit: false },
-    // Outer park grove clusters (SW Meadow & East Coastal Overlook — clear of NW/SE Sports Complexes)
-    { x: -72.0, z: 48.0, scale: 1.12, fruit: true },
-    { x: 74.0, z: -34.0, scale: 1.14, fruit: false },
-    { x: 74.0, z: 24.0, scale: 1.1, fruit: true },
+    // SW Coastal Meadow & SE Open Palm Park focal shade trees
+    { x: -70.0, z: 49.5, scale: 1.12, fruit: true },
+    { x: 68.5, z: 49.5, scale: 1.16, fruit: true },
   ];
 
   const barkTex = sharedBarkTex ?? createBarkTexture(three, anisotropy);
@@ -249,24 +239,16 @@ export function buildInstancedFoliage(
   }
   parent.add(trunkInst, branchInst, treeAoInst, canopyInst, fruitInst);
 
-  // 5. Lush Multi-Petal ACNH Flower Beds (36 vibrant blooms clear of all boulevards, trees, lamps & courts!)
+  // 5. Curated Landscaped Flower Beds (14 intentional garden clusters — zero scattered lawn spam!)
   const flowerSpots: ReadonlyArray<[number, number]> = [
-    // Studio Front Garden (symmetric 3+3 clusters south of picket fences)
-    [1260, 756], [1295, 774], [1330, 754], [1870, 754], [1905, 774], [1940, 756],
-    // Campfire North Entry Garden (clear of blossom trees & vintage park lanterns)
-    [1442, 1848], [1470, 1898], [1730, 1898], [1758, 1848],
-    // Terminal & Court North/South Lawn Borders (clear of Officer Marco & court apron)
-    [1035, 1268], [1065, 1286], [968, 2248], [2165, 1268], [2135, 1286], [2232, 2248],
-    // North Campus West & East Lawn Accents (clear of Piso WiFi, Guardhouse & 7-Evelyn)
-    [296, 774], [326, 796], [2925, 766], [2960, 788],
-    // Campfire South Promenade Garden
-    [1472, 2248], [1498, 2270], [1702, 2270], [1728, 2248],
-    // Bayan Moto Bay & Basketball Court South Lawn Borders
-    [1020, 2268], [1054, 2284], [2146, 2284], [2180, 2268],
-    // Jabili & Starsbak North Meadow Beds
-    [40, 1340], [72, 1365], [3128, 1340], [3160, 1365],
-    // South Boardwalk Entry Gardens
-    [80, 2734], [116, 2750], [3084, 2734], [3120, 2750],
+    // Studio Front Picket Garden (4)
+    [1270, 756], [1330, 766], [1870, 766], [1930, 756],
+    // Wishing Plaza Corners (4)
+    [1420, 1340], [1780, 1340], [1420, 1700], [1780, 1700],
+    // Campfire Meadow (4)
+    [1450, 1910], [1750, 1910], [1480, 2240], [1720, 2240],
+    // SE Open Palm Park Entry (2)
+    [3860, 2800], [4820, 2800],
   ];
   const flowerPalette = [
     new three.Color("#F43F5E"),
@@ -432,9 +414,9 @@ export function buildInstancedFoliage(
   parent.add(fencePostInst, fenceRailInst);
 
   const coastBushes: ReadonlyArray<[number, number, number]> = [
-    [-108.5, -68.0, 1.28], [-72.0, -68.8, 1.12], [72.0, -68.8, 1.12], [108.5, -68.0, 1.25],
-    [-108.8, 82.8, 1.24], [-68.5, 83.4, 1.1], [68.5, 83.4, 1.1], [108.8, 82.8, 1.26],
-    [-109.2, 8.0, 1.18], [109.2, 8.0, 1.18], [-109.0, -28.0, 1.12], [109.0, -28.0, 1.12],
+    [-108.5, -68.0, 1.24], [108.5, -68.0, 1.22],
+    [-108.8, 82.8, 1.22], [108.8, 82.8, 1.24],
+    [-109.2, 8.0, 1.16], [109.2, 8.0, 1.16],
   ];
   const coastBushMat = new three.MeshLambertMaterial({ color: "#4DA85A", map: canopyLeafTex });
   if (shaderUniforms) {
@@ -465,7 +447,7 @@ export function buildInstancedFoliage(
       groundLeaves.count = (quality === "high" ? 6 : 4) * borders.length;
       branchInst.visible = showDecor;
       treeAoInst.visible = showDecor;
-      flowerPetalInst.count = quality === "high" ? fpIdx : (isLowQuality(quality) ? 14 : 26) * 5;
+      flowerPetalInst.count = quality === "high" ? fpIdx : Math.min(flowerSpots.length, isLowQuality(quality) ? 8 : 12) * 5;
       stemInst.count = flowerPetalInst.count / 5;
       centerInst.count = stemInst.count;
       fruitInst.visible = showDecor;

@@ -125,7 +125,6 @@ export const JEEPNEY_TERMINAL_POS = { x: 1130, y: 1740 } as const;
 export const BASKETBALL_COURT_POS = { x: 2070, y: 1730 } as const;
 export const BASKETBALL_HOOP_POS = { x: 2070, y: 1592 } as const;
 export const PETRO_STATION_POS = { x: 1600, y: -360 } as const;
-export const BIKER_TAMBAYAN_POS = { x: 4340, y: 1780 } as const;
 
 // Wide 2-Lane Outer Coastal Expressway (300px = 7.5m wide, 186m N/S straights for 115-145 KPH!)
 export const EXPRESS_LANES = {
@@ -396,8 +395,8 @@ export function getWorldDistrictName(x: number, y: number): string {
   }
   if (x >= -1800 && x <= -500 && y >= 1200 && y <= 2365) return "Karting Circuit";
   if (x >= -1700 && x <= -1000 && y >= -200 && y <= 810) return "Badminton Arena";
-  if (x >= 3900 && x <= 4640 && y >= 2690 && y <= 3510) return "Pickleball Club";
-  if (x >= 3720 && x <= 4960 && y >= 1220 && y <= 2340) return "Biker Tambayan";
+  if (x >= 3700 && x <= 4980 && y >= 1360 && y <= 2200) return "Pickleball Club";
+  if (x >= 3700 && x <= 4980 && y >= 2680 && y <= 3480) return "SE Palm Park";
   if (y <= -700) return "North Coastal Expwy";
   if (y >= 3480) return "South Baywalk Expwy";
   if (x <= -1780) return "West Sunset Blvd";

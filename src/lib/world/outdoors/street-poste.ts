@@ -11,19 +11,15 @@ import { to3dX, to3dZ } from "@/lib/world/three-room";
 import { createSoftRadialTexture } from "@/lib/world/three-textures";
 
 /**
- * Roadside overhead utility spans — central crossings (Studio porch [2,3],
- * Campfire/Terminal plaza [8,9], and cross-block feeders) run underground
+ * Roadside overhead utility spans — central crossings (Studio porch [1,2],
+ * Campfire/Terminal plaza [5,6], and cross-block feeders) run underground
  * so no wires slice across buildings, signage, or pedestrian plazas.
  */
 const WIRE_SPANS: ReadonlyArray<readonly [number, number]> = [
   [0, 1],
-  [1, 2],
-  [3, 4],
+  [2, 3],
   [4, 5],
   [6, 7],
-  [7, 8],
-  [9, 10],
-  [10, 11],
 ];
 
 export interface StreetPosteHandles {

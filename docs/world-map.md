@@ -26,7 +26,7 @@
 - `gym-minigames.ts` (28L)
 - `hitboxes.ts` (329L) — aabbFromRect, aabbFromCenter, circleHitbox
 - `label-projector.ts` (231L) — WorldLabelProjector
-- `layout.ts` (100L)
+- `layout.ts` (99L)
 - `member-state-helpers.ts` (109L) — createFallbackWorldMember, applyShiftUpdateToMembers, deriveWorldStats
 - `model-geometry.ts` (39L) — softBox, turnedProfile
 - `pathfinding.ts` (422L) — WorldPathfinder
@@ -65,7 +65,7 @@
 - `audio/moto-montage-audio.ts` (253L) — startMotoMontageAudio, setMotoMontageAudioMuted, triggerMotoMontageCutWhoosh
 - `audio/pandesal-audio.ts` (308L) — computePandesalAudioMix, updatePandesalSpatialAudio, stopPandesalAudio
 - `audio/spatial-ambience.ts` (268L) — computeSpatialAmbienceMix, applySpatialAmbienceAudio, stopSpatialAmbienceAudio
-- `audio/surface-audio.ts` (179L) — detectWorldSurface, playSurfaceFootstepAudio
+- `audio/surface-audio.ts` (177L) — detectWorldSurface, playSurfaceFootstepAudio
 - `audio/world-soundtrack.ts` (269L) — setSoundtrackSkyPhase, setSoundtrackDuck, startWorldSoundtrack
 
 ### avatar
@@ -169,10 +169,10 @@
 - `interiors/starsbak/starsbak-shell-bar.ts` (364L) — createStarsbakMaterials, buildStarsbakBarSpine, buildStarsbakCeilingAndLights
 
 ### layout
-- `layout/layout-anchors.ts` (419L) — SHOP_ZONE_IDS, isShopZoneId, SHOP_INTERIOR_BOUNDS
-- `layout/layout-colliders.ts` (295L) — resolveInteriorMovement, buildWorldHitboxes, buildWorldHitboxGrid
+- `layout/layout-anchors.ts` (418L) — SHOP_ZONE_IDS, isShopZoneId, SHOP_INTERIOR_BOUNDS
+- `layout/layout-colliders.ts` (290L) — resolveInteriorMovement, buildWorldHitboxes, buildWorldHitboxGrid
 - `layout/layout-stations.ts` (453L) — EXPEDITION_MILESTONES, DESK_TIER_LABELS, OJT_FORTUNES
-- `layout/layout-street-anchors.ts` (210L) — POSTE_COORDS, VINTAGE_LAMP_COORDS, TRAFFIC_SIGNAL_COORDS
+- `layout/layout-street-anchors.ts` (182L) — POSTE_COORDS, VINTAGE_LAMP_COORDS, TRAFFIC_SIGNAL_COORDS
 
 ### npc
 - `npc/town-npc-dialogs.ts` (430L) — TOWN_NPC_SPECS, NPC_CONVERSATION_SCRIPTS, generateNpcReplyToMessage
@@ -191,10 +191,10 @@
 - `outdoors/district-campus-waterfront.ts` (418L) — buildCampusAndWaterfrontDistrict
 - `outdoors/district-jeepney.ts` (312L) — buildJeepneyDistrict
 - `outdoors/district-shared.ts` (73L) — createDistrictMaterials, createMiniSignTexture
-- `outdoors/filipino-acnh-anchors.ts` (125L) — PH_STREET_SIGN_SPECS, PISO_WIFI_POS, SARI_SARI_POS
+- `outdoors/filipino-acnh-anchors.ts` (117L) — PH_STREET_SIGN_SPECS, PISO_WIFI_POS, SARI_SARI_POS
 - `outdoors/filipino-acnh-flora.ts` (230L) — buildFilipinoAcnhFlora
 - `outdoors/filipino-acnh-village.ts` (122L) — buildFilipinoAcnhVillage
-- `outdoors/foliage-instanced.ts` ([!478L]) — buildInstancedFoliage
+- `outdoors/foliage-instanced.ts` (460L) — buildInstancedFoliage
 - `outdoors/island-geometry.ts` (112L) — palmLeaf, palmTrunk, lagoonGeometry
 - `outdoors/jeepney-builder.ts` (363L) — buildPhilippineJeepneyRig
 - `outdoors/jeepney-parts.ts` (413L) — extrudeSideProfileZ, buildJeepneyFrontAndRoof, buildJeepneyWheels
@@ -210,7 +210,7 @@
 - `outdoors/motorcycle-parts.ts` (434L) — createCurvedWindscreenGeometry, buildSculptedMotoWheel, buildFrontSteeringAssembly
 - `outdoors/motorcycle-profiles.ts` (447L) — createSculptedProfileGeometry, buildModelSculptedBody
 - `outdoors/motorcycle-specs.ts` (377L) — MOTORCYCLE_MODEL_SPECS, createShowcaseMotorcycleSpec, generateRandomMotorcycleFleet
-- `outdoors/outer-expansion.ts` (393L) — buildOuterExpansionDistrict
+- `outdoors/outer-expansion.ts` (300L) — buildOuterExpansionDistrict
 - `outdoors/outer-landmarks.ts` (204L) — buildPetroStationChunk
 - `outdoors/pandesal-vendor.ts` (408L) — buildPandesalVendor
 - `outdoors/ph-street-carts-extra.ts` (376L) — buildExtraPhStreetCartsAndSheds
@@ -227,17 +227,17 @@
 - `outdoors/road-loops.ts` (234L) — OUTER_RING_CCW_LOOP, OUTER_RING_CW_LOOP, INNER_DISTRICT_CW_LOOP
 - `outdoors/sports-complex-slots.ts` (229L) — addBadmintonComplexExpansion, addPickleballComplexExpansion, buildSportsComplexExpansionHitboxes
 - `outdoors/sports-court-props.ts` (337L) — createCourtNetTexture, createPickleballTexture, addStadiumFloodlights
-- `outdoors/sports-courts.ts` (224L) — BADMINTON_COURT_POS, BADMINTON_INTERACT_POS, PICKLEBALL_COURT_POS
+- `outdoors/sports-courts.ts` (229L) — BADMINTON_COURT_POS, BADMINTON_INTERACT_POS, PICKLEBALL_COURT_POS
 - `outdoors/street-details.ts` (330L) — buildStreetDetails
 - `outdoors/street-motorcycles.ts` (342L) — buildMotorcycleMesh
-- `outdoors/street-poste.ts` (460L) — buildStreetPostes
+- `outdoors/street-poste.ts` (456L) — buildStreetPostes
 - `outdoors/street-traffic-signs.ts` (417L) — getIntersectionSignalPhase, buildStreetTrafficSigns
 - `outdoors/street-tricycles.ts` ([!469L]) — buildTricycleMesh
 - `outdoors/terrain-atmosphere.ts` (376L) — buildTerrainAtmosphere
 - `outdoors/terrain-campfire.ts` (343L) — buildCampfireHangout
 - `outdoors/terrain-hangouts.ts` (358L) — buildTerrainHangouts
 - `outdoors/town-districts.ts` (285L) — buildTownDistricts, buildTownDistrictsAsync
-- `outdoors/town-plaza.ts` ([!481L]) — buildTownPlaza
+- `outdoors/town-plaza.ts` ([!476L]) — buildTownPlaza
 - `outdoors/traffic-conflicts.ts` (248L) — KAMOTE_RED_LIGHT_TAUNTS, ENFORCER_BUST_SCRIPTS, JEEP_CLASH_SCRIPTS
 - `outdoors/traffic-fleet.ts` (419L) — buildRoamingMotoFleet, syncRoamingMotoPose, syncRoamingMotoVisibility
 - `outdoors/vehicle-traffic.ts` ([!485L]) — buildTownTraffic
@@ -321,7 +321,7 @@
 - `world-basketball-style-bar.tsx` (438L) — BasketballStyleIcon, BasketballStyleDock, BasketballShotMeter
 - `world-boxing-controls.tsx` (342L) — BoxingActiveHud
 - `world-boxing-hud.tsx` ([!488L]) — WorldBoxingHud
-- `world-city-map-svg.tsx` (257L) — WorldCityMapSvg
+- `world-city-map-svg.tsx` (255L) — WorldCityMapSvg
 - `world-controls-editor.tsx` (396L) — WorldControlsEditor
 - `world-corkboard-panel.tsx` (238L) — WorldCorkboardPanel
 - `world-desk-customizer.tsx` (378L) — WorldDeskCustomizer, DeskShowcaseViewBar
@@ -345,7 +345,7 @@
 - `world-menu-graphics-section.tsx` (257L) — SettingSwitch, WorldMenuGraphicsSection
 - `world-menu-log-prefs-tabs.tsx` (332L) — WorldMenuPrefsTab
 - `world-menu-log-tab.tsx` (86L) — WorldMenuLogTab
-- `world-menu-map-tab.tsx` (350L) — WorldMenuMapTab
+- `world-menu-map-tab.tsx` (347L) — WorldMenuMapTab
 - `world-menu-shortcuts-section.tsx` (62L) — WorldMenuShortcutsSection
 - `world-menu-style-tab.tsx` (454L) — WorldMenuStyleTab
 - `world-menu-team-tab.tsx` (183L) — WorldMenuTeamTab

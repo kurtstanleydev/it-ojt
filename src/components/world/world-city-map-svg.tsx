@@ -7,7 +7,6 @@ import {
 } from "@/components/world/world-minimap-avatars";
 import {
   BASKETBALL_COURT_POS,
-  BIKER_TAMBAYAN_POS,
   CAMPFIRE_POS,
   EXPRESS_LANES,
   JEEPNEY_TERMINAL_POS,
@@ -92,13 +91,13 @@ export function WorldCityMapSvg({
         strokeWidth="36"
       />
 
-      {/* Quiet Park / Coastal Meadow Tints */}
+      {/* Quiet SE Palm Park Coastal Meadow Tint */}
       <rect
-        x={BIKER_TAMBAYAN_POS.x - 310}
-        y={BIKER_TAMBAYAN_POS.y - 240}
-        width="620"
-        height="480"
-        rx="56"
+        x="3780"
+        y="2720"
+        width="1120"
+        height="720"
+        rx="60"
         className="fill-[#DCE7DD] dark:fill-[#1D2923]"
       />
 
@@ -226,7 +225,6 @@ export function WorldCityMapSvg({
         <g className="pointer-events-none font-sans font-semibold tracking-wide fill-slate-700/90 dark:fill-zinc-200/90">
           <text x={TOWN_CENTER_X} y="446" textAnchor="middle" fontSize="148">STUDIO</text>
           <text x={PETRO_STATION_POS.x} y={PETRO_STATION_POS.y + 40} textAnchor="middle" fontSize="118">PETRO</text>
-          <text x={BIKER_TAMBAYAN_POS.x} y={BIKER_TAMBAYAN_POS.y + 42} textAnchor="middle" fontSize="108">TAMBAYAN</text>
           <text x={KARTING_TRACK_POS.x} y={KARTING_TRACK_POS.y + 42} textAnchor="middle" fontSize="118">KARTING</text>
           <text x={BADMINTON_COURT_POS.x} y={BADMINTON_COURT_POS.y + 34} textAnchor="middle" fontSize="86" className="fill-white">BADMINTON</text>
           <text x={PICKLEBALL_COURT_POS.x} y={PICKLEBALL_COURT_POS.y + 34} textAnchor="middle" fontSize="84" className="fill-white">PICKLEBALL</text>

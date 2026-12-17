@@ -2,10 +2,9 @@ import type * as THREE from "three";
 import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { attachGroundMacroShader, type WorldShaderUniforms } from "@/lib/world/engine/world-shaders";
 import {
-  BIKER_TAMBAYAN_POS, EXPRESS_LANES,
+  EXPRESS_LANES,
   OUTER_LAMP_COORDS, PETRO_STATION_POS, ROAD_LANES,
 } from "@/lib/world/layout";
-import { softBox } from "@/lib/world/model-geometry";
 import { createMiniSignTexture, type DistrictMaterials } from "@/lib/world/outdoors/district-shared";
 import { buildPetroStationChunk } from "@/lib/world/outdoors/outer-landmarks";
 import type { SkyPalette } from "@/lib/world/sky";
@@ -91,8 +90,6 @@ export function buildOuterExpansionDistrict(
     { x1: ex.southBridgeLeft, z1: ROAD_LANES.southRingBottom, x2: ex.southBridgeRight, z2: ex.southTop },
     // Petro-OJT 24/7 Fuel Station Drive-Through Apron
     { x1: PETRO_STATION_POS.x - 280, z1: ex.northBottom, x2: PETRO_STATION_POS.x + 280, z2: PETRO_STATION_POS.y + 115 },
-    // East Biker Tambayan Asphalt Parking Apron
-    { x1: BIKER_TAMBAYAN_POS.x - 310, z1: BIKER_TAMBAYAN_POS.y - 125, x2: BIKER_TAMBAYAN_POS.x + 310, z2: BIKER_TAMBAYAN_POS.y + 155 },
   ];
 
   const outerRoadMat = new three.MeshStandardMaterial({
@@ -236,100 +233,11 @@ export function buildOuterExpansionDistrict(
   parent.add(petroGroup);
   chunks.push({ group: petroGroup, cx: petro.cx, cz: petro.cz, radiusSq: 155 * 155, minQuality: "eco" });
 
-  // 6. CHUNK B: East Biker Tambayan & Moto Cafe Strip (Timber Trusses, Espresso Bar, Bar Stools & Corrugated Eaves!)
-  const hoseMat = new three.MeshLambertMaterial({ color: "#18181B" });
-  const tambayanGroup = new three.Group();
-  const tx3 = to3dX(BIKER_TAMBAYAN_POS.x);
-  const tz3 = to3dZ(BIKER_TAMBAYAN_POS.y);
-  const gazeboRoofMat = new three.MeshLambertMaterial({ color: "#B45309" });
-  const timberMat = new three.MeshLambertMaterial({ color: "#925D34" });
-  const cafeWinMat = new three.MeshStandardMaterial({
-    color: "#FEF3C7", emissive: "#FBBF24", emissiveIntensity: 0.35, roughness: 0.22,
-  });
-  for (const gxOff of [-125, 125]) {
-    const gx = to3dX(BIKER_TAMBAYAN_POS.x + gxOff);
-    const gz = to3dZ(BIKER_TAMBAYAN_POS.y - 150);
-    const deck = new three.Mesh(new three.BoxGeometry(3.2, 0.14, 2.6), mats.deckWoodMat);
-    deck.position.set(gx, 0.07, gz);
-    const eaves = new three.Mesh(new three.BoxGeometry(3.55, 0.1, 2.95), timberMat);
-    eaves.position.set(gx, 2.15, gz);
-    const roof = new three.Mesh(new three.ConeGeometry(2.38, 0.88, 4), gazeboRoofMat);
-    roof.rotation.y = Math.PI / 4;
-    roof.position.set(gx, 2.62, gz);
-    roof.castShadow = true;
-    // Exposed timber roof truss collar beams + king post beneath gazebo eaves
-    const beamX = new three.Mesh(new three.BoxGeometry(2.7, 0.09, 0.09), timberMat);
-    beamX.position.set(gx, 2.08, gz);
-    const beamZ = new three.Mesh(new three.BoxGeometry(0.09, 0.09, 2.1), timberMat);
-    beamZ.position.set(gx, 2.08, gz);
-    const kingPost = new three.Mesh(new three.BoxGeometry(0.09, 0.56, 0.09), timberMat);
-    kingPost.position.set(gx, 2.34, gz);
-    const lamp = new three.Mesh(new three.SphereGeometry(0.11, 7, 6), lampLensMat);
-    lamp.position.set(gx, 1.98, gz);
-    tambayanGroup.add(deck, eaves, roof, beamX, beamZ, kingPost, lamp);
-    for (const [px, pz] of [[-1.3, -1.0], [1.3, -1.0], [-1.3, 1.0], [1.3, 1.0]] as const) {
-      const post = new three.Mesh(new three.CylinderGeometry(0.06, 0.07, 2.1, 6), timberMat);
-      post.position.set(gx + px, 1.12, gz + pz);
-      tambayanGroup.add(post);
-    }
-  }
-  const cartZ = to3dZ(BIKER_TAMBAYAN_POS.y + 170);
-  const cart = new three.Mesh(softBox(three, 4.4, 2.05, 1.75, 0.03), timberMat);
-  cart.position.set(tx3, 1.04, cartZ);
-  cart.castShadow = true;
-  tambayanGroup.add(cart);
-  for (const side of [-1, 1] as const) {
-    const win = new three.Mesh(new three.BoxGeometry(3.3, 0.72, 0.08), cafeWinMat);
-    win.position.set(tx3, 1.44, cartZ + side * 0.88);
-    const counter = new three.Mesh(softBox(three, 3.6, 0.12, 0.42, 0.02), mats.deckWoodMat);
-    counter.position.set(tx3, 1.02, cartZ + side * 1.02);
-    const awning = new three.Mesh(new three.BoxGeometry(4.55, 0.09, 0.88), gazeboRoofMat);
-    awning.position.set(tx3, 2.04, cartZ + side * 1.1);
-    awning.rotation.x = -side * 0.22;
-    tambayanGroup.add(win, counter, awning);
-    // Corrugated awning rib purlins along eaves
-    for (let rx = -1.95; rx <= 2.0; rx += 0.65) {
-      const rib = new three.Mesh(new three.BoxGeometry(0.055, 0.045, 0.9), mats.steelMat);
-      rib.position.set(tx3 + rx, 2.09, cartZ + side * 1.1);
-      rib.rotation.x = -side * 0.22;
-      tambayanGroup.add(rib);
-    }
-  }
-  // Countertop brushed-steel espresso machine + dual group heads + 3 moto-cafe bar stools
-  const espresso = new three.Mesh(softBox(three, 0.62, 0.42, 0.34, 0.025), mats.steelMat);
-  espresso.position.set(tx3 - 0.95, 1.29, cartZ - 0.98);
-  const espressoBase = new three.Mesh(new three.BoxGeometry(0.64, 0.08, 0.38), hoseMat);
-  espressoBase.position.set(tx3 - 0.95, 1.12, cartZ - 0.98);
-  const pastryBox = new three.Mesh(softBox(three, 0.42, 0.28, 0.28, 0.02), mats.whiteMat);
-  pastryBox.position.set(tx3 + 0.85, 1.22, cartZ - 0.98);
-  tambayanGroup.add(espresso, espressoBase, pastryBox);
-  for (const sx of [-1.1, 0, 1.1]) {
-    const stX = tx3 + sx;
-    const stZ = cartZ - 1.56;
-    const seat = new three.Mesh(new three.CylinderGeometry(0.18, 0.17, 0.06, 10), timberMat);
-    seat.position.set(stX, 0.68, stZ);
-    const stem = new three.Mesh(new three.CylinderGeometry(0.032, 0.038, 0.64, 6), mats.steelMat);
-    stem.position.set(stX, 0.34, stZ);
-    const footRing = new three.Mesh(new three.TorusGeometry(0.14, 0.015, 5, 10), mats.steelMat);
-    footRing.rotation.x = Math.PI / 2;
-    footRing.position.set(stX, 0.22, stZ);
-    tambayanGroup.add(seat, stem, footRing);
-  }
-  const tamSign = makeBatchableSignBox(
-    three, 4.2, 0.66, 0.1,
-    createMiniSignTexture(three, "BIKER TAMBAYAN", "SUNDAY RIDE COFFEE & OVERLOOK", "#065F46", "#FEF08A", anisotropy),
-    mats.darkIronMat, 0.42,
-  );
-  tamSign.position.set(tx3, 2.46, cartZ);
-  tambayanGroup.add(tamSign);
-  parent.add(tambayanGroup);
-  chunks.push({ group: tambayanGroup, cx: tx3, cz: tz3, radiusSq: 150 * 150, minQuality: "eco" });
-
-  // 8. Wide Expressway Overhead Highway Gantry Arches (spanning the 7.5m Coastal Expressways!)
+  // 6. Wide Expressway Overhead Highway Gantry Arches (spanning the 7.5m Coastal Expressways!)
   const gantryGroup = new three.Group();
   for (const [gx, gy, title, sub] of [
     [220, ex.northCenter, "NORTH COASTAL EXPWY", "120 KPH · PETRO-OJT AHEAD"],
-    [2980, ex.northCenter, "OJT EXPRESSWAY", "EAST MARINA · BIKER TAMBAYAN"],
+    [2980, ex.northCenter, "OJT EXPRESSWAY", "EAST MARINA · PICKLEBALL CLUB"],
     [420, ex.southCenter, "BAYWALK EXPRESSWAY", "WEST COASTAL LOOP · OJT BAY"],
     [2780, ex.southCenter, "SEASIDE COASTAL HWY", "BAYAN RING · OPEN THROTTLE"],
   ] as const) {
@@ -357,18 +265,17 @@ export function buildOuterExpansionDistrict(
   chunks.push({ group: gantryGroup, cx: 0, cz: 7.5, radiusSq: 245 * 245, minQuality: "balanced" });
 
   const outerOpt = {
-    liveMaterials: new Set<THREE.Material>([lampLensMat, canopyGlowMat, cafeWinMat]),
+    liveMaterials: new Set<THREE.Material>([lampLensMat, canopyGlowMat]),
     keepRootDynamic: true,
     disposeReplaced: false,
   };
-  for (const grp of [petroGroup, tambayanGroup, gantryGroup]) {
+  for (const grp of [petroGroup, gantryGroup]) {
     optimizeStaticSubtree(three, grp, outerOpt);
   }
 
   function applySky(sky: SkyPalette) {
     lampLensMat.emissiveIntensity = sky.isNight ? 2.4 : sky.phase === "uwian" ? 1.35 : 0.2;
     canopyGlowMat.emissiveIntensity = sky.isNight ? 1.45 : sky.phase === "uwian" ? 0.95 : 0.42;
-    cafeWinMat.emissiveIntensity = sky.isNight ? 1.5 : sky.phase === "uwian" ? 0.9 : 0.2;
     outerGlowMat.opacity = sky.isNight ? 0.62 : sky.phase === "uwian" ? 0.28 : 0;
     outerGlowInst.visible = outerGlowMat.opacity > 0.01;
   }

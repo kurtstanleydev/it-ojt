@@ -347,8 +347,8 @@ export function buildCampusAndWaterfrontDistrict(
   });
   optimizeStaticSubtree(three, barrierPivot, { keepRootDynamic: true, disposeReplaced: false });
 
-  // 12 Glowing Solar Bollard Path Lights along the Waterfront Boardwalk (InstancedMesh!)
-  const bollardXs = [-240, 80, 400, 720, 1040, 1320, 1880, 2160, 2480, 2800, 3120, 3440];
+  // 6 Glowing Solar Bollard Path Lights along the Waterfront Boardwalk (realistic ~10m spacing!)
+  const bollardXs = [-120, 440, 1000, 2200, 2760, 3320];
   const bollardBodyInst = new three.InstancedMesh(
     new three.CylinderGeometry(0.06, 0.07, 0.52, 8),
     darkIronMat,

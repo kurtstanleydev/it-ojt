@@ -9,7 +9,6 @@ import {
   createSignpostPlankTexture,
 } from "@/lib/world/exteriors/exterior-textures";
 import {
-  BIKER_TAMBAYAN_POS,
   EXPRESS_LANES,
   ROAD_LANES,
   WISHING_POND_POS,
@@ -106,9 +105,6 @@ export function buildTownPlaza(
     // West & East Inner 2-Lane Connectors (220px = 5.5m wide) flanking Bayan Terminal, Plaza & Court
     { x1: ROAD_LANES.westInnerLeft, z1: ROAD_LANES.northRingBottom, x2: ROAD_LANES.westInnerRight, z2: ROAD_LANES.southRingTop },
     { x1: ROAD_LANES.eastInnerLeft, z1: ROAD_LANES.northRingBottom, x2: ROAD_LANES.eastInnerRight, z2: ROAD_LANES.southRingTop },
-    // Paved Access Driveways tying Biker Tambayan seamlessly into the Boulevard & Expressway Grid
-    { x1: ROAD_LANES.eastPerimRight, z1: BIKER_TAMBAYAN_POS.y - 70, x2: BIKER_TAMBAYAN_POS.x - 310, z2: BIKER_TAMBAYAN_POS.y + 70 },
-    { x1: BIKER_TAMBAYAN_POS.x + 310, z1: BIKER_TAMBAYAN_POS.y - 70, x2: EXPRESS_LANES.eastLeft, z2: BIKER_TAMBAYAN_POS.y + 70 },
   ];
   const asphaltTex = createAsphaltRoadTexture(three, anisotropy);
   const asphaltBumpTex = createAsphaltBumpTexture(three, anisotropy);
@@ -257,10 +253,9 @@ export function buildTownPlaza(
     { x: to3dX(899), z: to3dZ(2642), w: 28.55, d: 0.28 },
     { x: to3dX(2301), z: to3dZ(2642), w: 28.55, d: 0.28 },
     { x: to3dX(3354), z: to3dZ(2642), w: 15.3, d: 0.28 },
-    // West & East Perimeter outer curbs (East split cleanly around Biker Tambayan driveway)
+    // West & East Perimeter outer curbs
     { x: to3dX(-462), z: to3dZ(1780), w: 0.28, d: 30.0 },
-    { x: to3dX(3662), z: to3dZ(1445), w: 0.28, d: 13.25 },
-    { x: to3dX(3662), z: to3dZ(2115), w: 0.28, d: 13.25 },
+    { x: to3dX(3662), z: to3dZ(1780), w: 0.28, d: 30.0 },
     // Mid-block inner road borders framing Jabili, Terminal, Plaza, Basketball Park & Starsbak
     { x: to3dX(-198), z: to3dZ(1780), w: 0.26, d: 30.0 },
     { x: to3dX(678), z: to3dZ(1780), w: 0.26, d: 30.0 },

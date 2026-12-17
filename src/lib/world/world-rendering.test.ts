@@ -281,7 +281,7 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
       (c): c is three.InstancedMesh =>
         c instanceof three.InstancedMesh &&
         c.geometry instanceof three.CylinderGeometry &&
-        c.count >= 30,
+        c.count >= 12,
     );
     expect(stemInst).toBeDefined();
     const cx = to3dX(BASKETBALL_COURT_POS.x);
@@ -500,7 +500,7 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
     village.animate(2.0, "potato", false);
 
     const boxes = buildFilipinoAcnhHitboxes();
-    expect(boxes.length).toBeGreaterThanOrEqual(30);
+    expect(boxes.length).toBeGreaterThanOrEqual(24);
     // Studio Front Entry Walk (x=1600, y=720..880) stays 100% unobstructed (Barangay Arch removed!)
     const walk = resolveCircleHitboxes(
       1600,

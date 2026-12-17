@@ -19,7 +19,6 @@ import {
   AVATAR_RADIUS,
   BASKETBALL_COURT_POS,
   BASKETBALL_HOOP_POS,
-  BIKER_TAMBAYAN_POS,
   CAMPFIRE_POS,
   CAMPFIRE_SEAT,
   EXPRESS_LANES,
@@ -181,7 +180,7 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     circleHitbox(2660, 2888, 10),
     aabbFromRect(-320, 2914, 1720, 12),
     aabbFromRect(1800, 2914, 1720, 12),
-    ...[-240, 80, 400, 720, 1040, 1320, 1880, 2160, 2480, 2800, 3120, 3440].map((bx) =>
+    ...[-120, 440, 1000, 2200, 2760, 3320].map((bx) =>
       circleHitbox(bx, 2796, 6),
     ),
     // Moby Gym (widened 1:1 pad + Dumbbell Rack + Pull-Up Rig + Bushes)
@@ -232,10 +231,6 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     circleHitbox(PETRO_STATION_POS.x - 172, PETRO_STATION_POS.y + 10, 12),
     circleHitbox(PETRO_STATION_POS.x + 172, PETRO_STATION_POS.y + 10, 12),
     aabbFromCenter(PETRO_STATION_POS.x - 245, PETRO_STATION_POS.y - 125, 36, 22),
-    // East Biker Tambayan & Moto Cafe Strip (2 shaded gazebos & espresso cart)
-    aabbFromCenter(BIKER_TAMBAYAN_POS.x - 125, BIKER_TAMBAYAN_POS.y - 150, 130, 108),
-    aabbFromCenter(BIKER_TAMBAYAN_POS.x + 125, BIKER_TAMBAYAN_POS.y - 150, 130, 108),
-    aabbFromCenter(BIKER_TAMBAYAN_POS.x, BIKER_TAMBAYAN_POS.y + 170, 180, 74),
     // Philippine Urban Streetscape, Sports Courts (Badminton + Pickleball) & West Meadow Karting Circuit
     ...buildFilipinoAcnhHitboxes(),
     ...buildSportsCourtHitboxes(),

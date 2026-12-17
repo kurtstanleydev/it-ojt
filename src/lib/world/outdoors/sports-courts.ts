@@ -24,14 +24,19 @@ import { to3dX, to3dZ } from "@/lib/world/three-room";
 import type { HitProxyKit } from "@/lib/world/three-utils";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 
-// Widened NW Meadow Badminton Arena (16.4m x 23.0m) & SE Meadow Pickleball Club (16.4m x 19.6m)
+// Widened NW Meadow Badminton Arena (16.4m x 23.0m) & East Downtown Pickleball Club (16.4m x 19.6m)
 export const BADMINTON_COURT_POS = { x: -1350, y: 290 } as const;
 export const BADMINTON_INTERACT_POS = { x: -1350, y: 785 } as const;
-export const PICKLEBALL_COURT_POS = { x: 4280, y: 3100 } as const;
-export const PICKLEBALL_INTERACT_POS = { x: 3915, y: 3100 } as const;
+export const PICKLEBALL_COURT_POS = { x: 4280, y: 1780 } as const;
+export const PICKLEBALL_INTERACT_POS = { x: 3915, y: 1780 } as const;
 
 export function isInsidePickleballCourt(wx: number, wy: number): boolean {
-  return wx >= 3952 && wx <= 4608 && wy >= 2708 && wy <= 3492;
+  return (
+    wx >= PICKLEBALL_COURT_POS.x - 328 &&
+    wx <= PICKLEBALL_COURT_POS.x + 328 &&
+    wy >= PICKLEBALL_COURT_POS.y - 392 &&
+    wy <= PICKLEBALL_COURT_POS.y + 392
+  );
 }
 
 export interface SportsCourtsHandles {
