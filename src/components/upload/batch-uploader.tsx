@@ -174,7 +174,7 @@ export function BatchUploader({
 
           {/* Desktop Contact-Sheet Grid or Compact List */}
           {queue.viewMode === "cards" ? (
-            <div className="hidden grid-cols-2 gap-3.5 md:grid xl:grid-cols-3">
+            <div className="hidden grid-cols-2 gap-3 md:grid lg:grid-cols-3 2xl:grid-cols-4">
               {queue.items.map((item) => (
                 <UploadGridCard
                   key={item.id}
@@ -197,7 +197,7 @@ export function BatchUploader({
                 <button
                   type="button"
                   onClick={() => addMoreInputRef.current?.click()}
-                  className="flex min-h-[220px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-subtle/20 px-4 py-6 text-center text-muted-foreground transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/30 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle/45 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
+                  className="flex min-h-[190px] flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border bg-subtle/20 px-4 py-5 text-center text-muted-foreground transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/30 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle/45 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
                 >
                   <Plus className="h-5 w-5" aria-hidden="true" />
                   <span className="text-xs font-medium">Add more photos</span>

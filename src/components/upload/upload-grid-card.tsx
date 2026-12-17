@@ -226,7 +226,7 @@ export function UploadGridCard({
       </div>
 
       {/* Card Body: Inline Note + Tags/Date Footer */}
-      <div className="flex flex-1 flex-col gap-2 p-3">
+      <div className="flex flex-1 flex-col gap-1.5 p-2.5">
         {isUploaded ? (
           <p className="truncate text-[13px] font-medium text-foreground">
             {item.caption || item.file.name}
