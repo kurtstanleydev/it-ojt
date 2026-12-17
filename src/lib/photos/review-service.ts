@@ -29,9 +29,12 @@ export interface ReviewQueuePhotoItem {
   fullUrl?: string;
 }
 
+export type ReviewStatusTab = PhotoApprovalStatus | "all";
+
 export interface ReviewQueuePageData {
-  activeTab: PhotoApprovalStatus;
+  activeTab: ReviewStatusTab;
   counts: {
+    all: number;
     pending: number;
     rejected: number;
     approved: number;
@@ -91,18 +94,21 @@ export const getOwnRejectedPhotosSummary = cache(
 );
 
 export async function getReviewQueuePageData(
-  activeTab: PhotoApprovalStatus,
+  activeTab: ReviewStatusTab,
 ): Promise<ReviewQueuePageData> {
   const supabase = await createServerSupabaseClient();
 
-  const itemsQuery = supabase
+  let itemsQuery = supabase
     .from("photos")
     .select(
       "id, user_id, r2_key, thumb_r2_key, captured_at, log_date, captured_hour, caption, tags, size_bytes, status, review_note, reviewed_by, reviewed_at, created_at",
     )
-    .eq("status", activeTab)
     .order("created_at", { ascending: activeTab === "pending" })
     .limit(MAX_REVIEW_LIST_ITEMS);
+
+  if (activeTab !== "all") {
+    itemsQuery = itemsQuery.eq("status", activeTab);
+  }
 
   const [members, itemsRes, pendingCount, rejectedCountRes, approvedCountRes] =
     await Promise.all([
@@ -161,12 +167,16 @@ export async function getReviewQueuePageData(
     thumbUrl: signedMap[row.thumb_r2_key],
   }));
 
+  const rejectedCount = rejectedCountRes.count ?? 0;
+  const approvedCount = approvedCountRes.count ?? 0;
+
   return {
     activeTab,
     counts: {
+      all: pendingCount + rejectedCount + approvedCount,
       pending: pendingCount,
-      rejected: rejectedCountRes.count ?? 0,
-      approved: approvedCountRes.count ?? 0,
+      rejected: rejectedCount,
+      approved: approvedCount,
     },
     items,
   };

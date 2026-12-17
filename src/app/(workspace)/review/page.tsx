@@ -5,8 +5,10 @@ import {
   getAuthenticatedUser,
   getAuthUserAndProfile,
 } from "@/lib/auth/session";
-import { getReviewQueuePageData } from "@/lib/photos/review-service";
-import type { PhotoApprovalStatus } from "@/types/database.types";
+import {
+  getReviewQueuePageData,
+  type ReviewStatusTab,
+} from "@/lib/photos/review-service";
 
 export const metadata: Metadata = {
   title: "Review Queue · IT OJT Documentation",
@@ -16,8 +18,8 @@ interface ReviewPageProps {
   searchParams: Promise<{ status?: string }>;
 }
 
-function parseStatusTab(raw: string | undefined): PhotoApprovalStatus {
-  if (raw === "rejected" || raw === "approved") {
+function parseStatusTab(raw: string | undefined): ReviewStatusTab {
+  if (raw === "all" || raw === "rejected" || raw === "approved") {
     return raw;
   }
   return "pending";

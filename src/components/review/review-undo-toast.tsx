@@ -3,12 +3,10 @@
 import { RotateCcw } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { ReviewQueuePhotoItem } from "@/lib/photos/review-service";
-import type { PhotoApprovalStatus } from "@/types/database.types";
 
 export interface ReviewUndoToastState {
   id: number;
   items: ReviewQueuePhotoItem[];
-  previousStatus: PhotoApprovalStatus;
   appliedDecision: "approved" | "rejected";
   label: string;
 }
