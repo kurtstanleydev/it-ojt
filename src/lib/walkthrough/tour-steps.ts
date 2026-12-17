@@ -1,3 +1,4 @@
+import { canReviewSubmissions } from "@/lib/auth/roles";
 import type { ProfileRole } from "@/types/database.types";
 
 export type TourStepId =
@@ -70,7 +71,7 @@ const ARROW_EDGE_MARGIN_PX = 22;
 export function getSpotlightSteps(
   role: ProfileRole,
 ): readonly SpotlightStepConfig[] {
-  const isAdmin = role === "admin";
+  const canReview = canReviewSubmissions(role);
   const steps: SpotlightStepConfig[] = [
     {
       id: "log-today",
@@ -117,9 +118,9 @@ export function getSpotlightSteps(
       targetId: "upload-dropzone",
       moduleLabel: "Upload",
       title: "Batch photo upload",
-      description: isAdmin
+      description: canReview
         ? "Pick from gallery or camera to auto-compress, crop, read EXIF timestamps, and tag shift photos."
-        : "Pick from gallery or camera to auto-compress, crop, and tag shift photos. Uploads go through quick admin approval.",
+        : "Pick from gallery or camera to auto-compress, crop, and tag shift photos. Uploads go through quick admin or mentor approval.",
       preferredPlacement: "bottom",
       padding: 6,
       radius: 16,
@@ -140,7 +141,7 @@ export function getSpotlightSteps(
     },
   ];
 
-  if (isAdmin) {
+  if (canReview) {
     steps.push({
       id: "review-queue",
       route: "/review",

@@ -44,9 +44,9 @@ export const VISIBILITY_OPTIONS: ReadonlyArray<{
   },
   {
     value: "admins",
-    label: "Admins only",
-    shortLabel: "Admins",
-    description: "Visible only to you and workspace admins",
+    label: "Mentors & Admins",
+    shortLabel: "Staff",
+    description: "Visible only to you, mentors, and workspace admins",
   },
   {
     value: "only_me",

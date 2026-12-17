@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { canReviewSubmissions } from "@/lib/auth/roles";
 import { requireApiWorkspaceMember } from "@/lib/auth/session";
 import { deletePhotoRecord, updatePhotoRecord } from "@/lib/photos/photo-service";
 import { updatePhotoSchema } from "@/lib/validators/daily-log";
@@ -34,7 +35,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     auth.user.id,
     parsedId.data,
     parsed.data,
-    auth.profile.role === "admin",
+    canReviewSubmissions(auth.profile.role),
   );
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
   return NextResponse.json(

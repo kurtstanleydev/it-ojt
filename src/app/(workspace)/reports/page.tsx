@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { PrintableReport } from "@/components/export/printable-report";
 import { ReportStudioShell } from "@/components/export/report-studio-shell";
+import { canReviewSubmissions } from "@/lib/auth/roles";
 import {
   getAuthenticatedUser,
   getAuthUserAndProfile,
@@ -254,6 +255,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
         initialDocuments: documents,
         currentUserId: user.id,
         isAdmin: profile.role === "admin",
+        canViewAll: canReviewSubmissions(profile.role),
       }}
     >
       <PrintableReport report={report} showAuthorColumn={showAuthorColumn} />

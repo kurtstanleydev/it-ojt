@@ -11,6 +11,11 @@ import { TeamProgressCard } from "@/components/settings/team-progress-card";
 import { WorkspaceCustomizationForm } from "@/components/settings/workspace-customization-form";
 import { ShareLinkManager } from "@/components/share/share-link-manager";
 import {
+  canReviewSubmissions,
+  isInternTrackedRole,
+  isWorkspaceAdmin,
+} from "@/lib/auth/roles";
+import {
   getAuthenticatedUser,
   getAuthUserAndProfile,
 } from "@/lib/auth/session";
@@ -57,7 +62,8 @@ export default async function SettingsPage({
     redirect("/onboarding");
   }
 
-  const isAdmin = profile.role === "admin";
+  const isAdmin = isWorkspaceAdmin(profile.role);
+  const canReview = canReviewSubmissions(profile.role);
   const supabase = await createServerSupabaseClient();
 
   const [
@@ -91,16 +97,18 @@ export default async function SettingsPage({
       .from("feed_posts")
       .select("id", { count: "exact", head: true })
       .eq("user_id", user.id),
-    isAdmin ? getPendingReviewCount() : Promise.resolve(0),
+    canReview ? getPendingReviewCount() : Promise.resolve(0),
     isAdmin ? getAdminInviteCodeStatus() : Promise.resolve(null),
     isAdmin ? getRecentAuditLogs(25) : Promise.resolve([]),
-    isAdmin ? fetchTeamProgressRaw() : Promise.resolve(null),
+    canReview ? fetchTeamProgressRaw() : Promise.resolve(null),
   ]);
 
   const teamProgress =
-    isAdmin && rawTeamProgress
+    canReview && rawTeamProgress
       ? buildTeamProgressOverview(members, rawTeamProgress)
       : null;
+
+  const internCount = members.filter((m) => isInternTrackedRole(m.role)).length;
 
   const inviteCodeStatus = rawInviteCodeStatus
     ? {
@@ -120,15 +128,16 @@ export default async function SettingsPage({
   ).length;
 
   return (
-    <div className="w-full space-y-5">
-      <header className="hidden sm:block sm:border-b sm:border-border sm:pb-3.5">
-        <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-foreground">
+    <div className="w-full space-y-6">
+      <header className="hidden sm:block sm:border-b sm:border-border sm:pb-4">
+        <h1 className="text-[22px] font-semibold tracking-[-0.025em] text-foreground">
           Settings
         </h1>
       </header>
 
       <SettingsTabs
         isAdmin={isAdmin}
+        canReview={canReview}
         initialTab={params.tab}
         userSummary={{
           id: user.id,
@@ -144,6 +153,7 @@ export default async function SettingsPage({
           approvedDocsCount: approvedDocsRes.count ?? 0,
           feedPostsCount: feedPostsRes.count ?? 0,
           memberCount: members.length,
+          internCount,
           activeShareLinksCount,
           pendingReviewCount: rawPendingCount,
           storagePercentUsed: storageUsage?.percentUsed ?? null,
@@ -172,14 +182,20 @@ export default async function SettingsPage({
           <ShareLinkManager
             currentUserId={user.id}
             isAdmin={isAdmin}
+            canCreateForInterns={canReview}
             members={members}
             initialLinks={shareLinks}
             serverNowMs={serverNowMs}
           />
         }
+        progressPanel={
+          !isAdmin && canReview && teamProgress ? (
+            <TeamProgressCard overview={teamProgress} />
+          ) : undefined
+        }
         workspacePanel={
           isAdmin ? (
-            <div className="space-y-5">
+            <div className="space-y-6">
               {storageUsage ? <StorageUsageCard usage={storageUsage} /> : null}
               <WorkspaceCustomizationForm initialSettings={workspaceSettings} />
             </div>
@@ -187,7 +203,7 @@ export default async function SettingsPage({
         }
         teamPanel={
           isAdmin ? (
-            <div className="space-y-5">
+            <div className="space-y-6">
               {teamProgress ? <TeamProgressCard overview={teamProgress} /> : null}
               <TeamMembersManager members={members} currentUserId={user.id} />
               <InviteCodeManager

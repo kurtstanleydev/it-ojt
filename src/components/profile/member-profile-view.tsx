@@ -6,7 +6,6 @@ import {
   Camera,
   MessageSquare,
   Pencil,
-  ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,6 +19,8 @@ import { FeedPostCard } from "@/components/feed/feed-post-card";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { Button } from "@/components/ui/button";
 import { PhotoImage } from "@/components/ui/photo-image";
+import { RoleBadge } from "@/components/ui/role-badge";
+import { isInternTrackedRole } from "@/lib/auth/roles";
 import { removeCommentAndReplies } from "@/lib/feed/comment-threads";
 import type {
   FeedCommentItem,
@@ -198,19 +199,7 @@ export function MemberProfileView({
               <h1 className="truncate text-lg font-semibold tracking-[-0.02em] text-foreground sm:text-xl">
                 {member.full_name}
               </h1>
-              <span
-                className={cn(
-                  "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium capitalize",
-                  member.role === "admin"
-                    ? "bg-accent-soft text-primary"
-                    : "bg-subtle text-muted-foreground",
-                )}
-              >
-                {member.role === "admin" ? (
-                  <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                ) : null}
-                {member.role === "admin" ? "Admin" : "Intern"}
-              </span>
+              <RoleBadge role={member.role} />
               {isSelf ? (
                 <span className="rounded-full bg-subtle px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">
                   You
@@ -230,25 +219,34 @@ export function MemberProfileView({
               </p>
             ) : null}
 
-            <p className="pt-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
-              {member.ojt_start_date
-                ? `Started ${member.ojt_start_date}`
-                : "Start date not set"}
-              {data.currentOjtWeek ? ` · OJT Week ${data.currentOjtWeek}` : ""}
-            </p>
+            {isInternTrackedRole(member.role) ? (
+              <p className="pt-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+                {member.ojt_start_date
+                  ? `Started ${member.ojt_start_date}`
+                  : "Start date not set"}
+                {data.currentOjtWeek ? ` · OJT Week ${data.currentOjtWeek}` : ""}
+              </p>
+            ) : null}
           </div>
         </div>
 
-        {/* 3 Compact Metrics */}
-        <div className="grid grid-cols-3 gap-2 border-t border-border/75 pt-4">
-          <div className="rounded-xl bg-subtle/55 px-3 py-2.5 text-center">
-            <p className="font-mono text-base font-semibold text-foreground tabular-nums">
-              {data.loggedDaysCount}
-            </p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
-              Logged days
-            </p>
-          </div>
+        {/* Compact Metrics */}
+        <div
+          className={cn(
+            "grid gap-2 border-t border-border/75 pt-4",
+            isInternTrackedRole(member.role) ? "grid-cols-3" : "grid-cols-2",
+          )}
+        >
+          {isInternTrackedRole(member.role) ? (
+            <div className="rounded-xl bg-subtle/55 px-3 py-2.5 text-center">
+              <p className="font-mono text-base font-semibold text-foreground tabular-nums">
+                {data.loggedDaysCount}
+              </p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                Logged days
+              </p>
+            </div>
+          ) : null}
           <div className="rounded-xl bg-subtle/55 px-3 py-2.5 text-center">
             <p className="font-mono text-base font-semibold text-foreground tabular-nums">
               {data.approvedDocsCount}
@@ -267,11 +265,13 @@ export function MemberProfileView({
           </div>
         </div>
 
-        <HoursProgressBar
-          ownerName={member.full_name}
-          progress={data.progress}
-          currentOjtWeek={data.currentOjtWeek}
-        />
+        {isInternTrackedRole(member.role) ? (
+          <HoursProgressBar
+            ownerName={member.full_name}
+            progress={data.progress}
+            currentOjtWeek={data.currentOjtWeek}
+          />
+        ) : null}
       </section>
 
       {/* Segmented Content Tabs */}

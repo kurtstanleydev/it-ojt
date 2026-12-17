@@ -16,6 +16,7 @@ import { confirmAction } from "@/lib/ui/confirm";
 import { DESK_TIER_LABELS } from "@/lib/world/layout";
 import type { DeskShowcasePreset } from "@/lib/world/studio/desk-showcase-camera";
 import type { WorldMemberSnapshot } from "@/lib/world/types";
+import { getRoleDefaultHeadline } from "@/lib/auth/roles";
 import { cn } from "@/lib/utils";
 
 export interface DeskLogUpdatePayload {
@@ -279,7 +280,7 @@ export function WorldDeskPanel({
                 ) : null}
               </div>
               <p className="truncate text-xs text-muted-foreground">
-                {member.headline || (member.role === "admin" ? "Workspace Admin" : "OJT Intern")}
+                {member.headline || getRoleDefaultHeadline(member.role)}
               </p>
             </div>
           </div>

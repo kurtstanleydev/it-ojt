@@ -1,3 +1,4 @@
+import { isInternTrackedRole } from "@/lib/auth/roles";
 import { escapeCsvCell } from "@/lib/media/csv-export";
 import { computeOjtPaceProjection } from "@/lib/time";
 import type { DailyLogStatus, ProfileRole } from "@/types/database.types";
@@ -85,7 +86,11 @@ export function aggregateTeamProgress(params: {
     photoStatsByUser.set(photo.user_id, entry);
   }
 
-  const rows: TeamProgressRow[] = members.map((member) => {
+  const trackedMembers = members.filter((member) =>
+    isInternTrackedRole(member.role),
+  );
+
+  const rows: TeamProgressRow[] = trackedMembers.map((member) => {
     const userLogs = logsByUser.get(member.id) ?? [];
     const totalRendered =
       Math.round(

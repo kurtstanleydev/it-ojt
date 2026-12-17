@@ -54,7 +54,7 @@
 - `three-utils.ts` (200L) — createHitProxyKit, makeHitProxy, makeFaceBox
 - `three-vfx.ts` (399L) — createWorldVfxSystem
 - `types.ts` ([!478L]) — t:WorldSkyMood, t:ResolvedSkyPhase
-- `world-queries.ts` (340L) — getWorldInitialData
+- `world-queries.ts` (341L) — getWorldInitialData
 
 ### audio
 - `audio/moto-audio-engine.ts` (284L) — updateMotoAudio, stopMotoAudio, releaseMotoAudioContext
@@ -325,7 +325,7 @@
 - `world-controls-editor.tsx` (396L) — WorldControlsEditor
 - `world-corkboard-panel.tsx` (238L) — WorldCorkboardPanel
 - `world-desk-customizer.tsx` (378L) — WorldDeskCustomizer, DeskShowcaseViewBar
-- `world-desk-panel.tsx` (453L) — WorldDeskPanel
+- `world-desk-panel.tsx` (454L) — WorldDeskPanel
 - `world-expedition-panel.tsx` (239L) — WorldExpeditionPanel
 - `world-game-launcher.tsx` (227L) — GameLauncherDialog, GameSettingRow, GameSegmentedControl
 - `world-game-themes.tsx` (266L) — GAME_THEME_SPECS, GameThemeHeaderArt

@@ -13,6 +13,7 @@ import { DayLogMobileCard } from "@/components/daily-log/day-log-mobile-card";
 import { DayMemberFilter } from "@/components/timeline/day-member-filter";
 import { HourTimeline } from "@/components/timeline/hour-timeline";
 import { Button } from "@/components/ui/button";
+import { canReviewSubmissions } from "@/lib/auth/roles";
 import {
   getAuthenticatedUser,
   getAuthUserAndProfile,
@@ -401,7 +402,7 @@ export default async function DayDetailPage({
             key={`${date}-${scope}-${resolvedMemberId ?? "all"}`}
             initialPhotos={data.allPhotos}
             currentUserId={user.id}
-            isAdmin={profile.role === "admin"}
+            isAdmin={canReviewSubmissions(profile.role)}
             scope={scope}
             date={date}
             presetTags={settings.preset_tags}

@@ -272,7 +272,7 @@ const patchOptionalDateSchema = z
 
 export const updateWorkspaceMemberSchema = z
   .object({
-    role: z.enum(["admin", "member"]).optional(),
+    role: z.enum(["admin", "mentor", "member"]).optional(),
     requiredHours: z.preprocess(
       parseStrictNumber,
       z

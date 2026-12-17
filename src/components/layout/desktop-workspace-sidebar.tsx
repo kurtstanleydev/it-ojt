@@ -18,6 +18,7 @@ import {
 import { SidebarProgressWidget } from "@/components/layout/sidebar-progress-widget";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { Button } from "@/components/ui/button";
+import { getRoleLabel, isInternTrackedRole } from "@/lib/auth/roles";
 import { SIDEBAR_STORAGE_KEY } from "@/lib/preferences/constants";
 import type { OjtProgressSummary } from "@/lib/timeline/grouping";
 import { cn } from "@/lib/utils";
@@ -240,12 +241,14 @@ export function DesktopWorkspaceSidebar({
       </div>
 
       <div data-tour="progress-bell" className="flex flex-col gap-2.5 p-2.5">
-        <SidebarProgressWidget
-          progress={progress}
-          currentOjtWeek={currentOjtWeek}
-          todayManila={todayManila}
-          collapsed={collapsed}
-        />
+        {isInternTrackedRole(role) ? (
+          <SidebarProgressWidget
+            progress={progress}
+            currentOjtWeek={currentOjtWeek}
+            todayManila={todayManila}
+            collapsed={collapsed}
+          />
+        ) : null}
 
         <div
           className={cn(
@@ -269,8 +272,8 @@ export function DesktopWorkspaceSidebar({
                 <p className="truncate text-xs font-medium leading-tight text-foreground">
                   {fullName}
                 </p>
-                <p className="truncate text-[10.5px] capitalize leading-tight text-muted-foreground">
-                  {role}
+                <p className="truncate text-[10.5px] leading-tight text-muted-foreground">
+                  {getRoleLabel(role)}
                 </p>
               </div>
             ) : null}

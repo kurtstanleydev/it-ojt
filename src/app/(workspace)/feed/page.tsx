@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { TeamFeedClient } from "@/components/feed/team-feed-client";
+import { canReviewSubmissions } from "@/lib/auth/roles";
 import {
   getAuthenticatedUser,
   getAuthUserAndProfile,
@@ -48,6 +49,7 @@ export default async function FeedPage() {
       currentUserName={profile.full_name}
       currentUserAvatarUrl={resolvedAvatarUrl}
       isAdmin={profile.role === "admin"}
+      canViewStaffPosts={canReviewSubmissions(profile.role)}
       serverNowIso={new Date().toISOString()}
     />
   );

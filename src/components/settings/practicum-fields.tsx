@@ -8,6 +8,7 @@ interface PracticumFieldsProps {
   programSection: string;
   studentId: string;
   adviserName: string;
+  embedded?: boolean;
   onChange: (
     field: "schoolName" | "programSection" | "studentId" | "adviserName",
     value: string,
@@ -19,10 +20,11 @@ export function PracticumFields({
   programSection,
   studentId,
   adviserName,
+  embedded = false,
   onChange,
 }: PracticumFieldsProps) {
-  return (
-    <div className="grid grid-cols-1 gap-4 border-t border-border/75 pt-4 sm:col-span-2 sm:grid-cols-2">
+  const fields = (
+    <>
       <div className="min-w-0 space-y-1.5">
         <Label htmlFor="settings-school">School / University</Label>
         <Input
@@ -75,6 +77,14 @@ export function PracticumFields({
           onChange={(e) => onChange("adviserName", e.target.value)}
         />
       </div>
+    </>
+  );
+
+  if (embedded) return fields;
+
+  return (
+    <div className="grid grid-cols-1 gap-4 border-t border-border/75 pt-4 sm:col-span-2 sm:grid-cols-2">
+      {fields}
     </div>
   );
 }

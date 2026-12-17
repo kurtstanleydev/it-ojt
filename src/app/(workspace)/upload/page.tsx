@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { BatchUploader } from "@/components/upload/batch-uploader";
+import { canReviewSubmissions } from "@/lib/auth/roles";
 import { requireWorkspaceMember } from "@/lib/auth/session";
 import { getPublicWorkspaceSettings } from "@/lib/workspace/settings";
 
@@ -42,7 +43,7 @@ export default async function UploadPage({ searchParams }: UploadPageProps) {
     <BatchUploader
       presetTags={settings.preset_tags}
       fallbackDate={fallbackDate}
-      isAdmin={profile.role === "admin"}
+      isAdmin={canReviewSubmissions(profile.role)}
     />
   );
 }

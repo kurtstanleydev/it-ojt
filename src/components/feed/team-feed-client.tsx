@@ -41,6 +41,7 @@ interface TeamFeedClientProps {
   currentUserName: string;
   currentUserAvatarUrl?: string | null;
   isAdmin: boolean;
+  canViewStaffPosts?: boolean;
   serverNowIso: string;
 }
 
@@ -52,6 +53,7 @@ export function TeamFeedClient({
   currentUserName,
   currentUserAvatarUrl,
   isAdmin,
+  canViewStaffPosts = isAdmin,
   serverNowIso,
 }: TeamFeedClientProps) {
   const [posts, setPosts] = useState<FeedPostItem[]>(() =>
@@ -90,7 +92,9 @@ export function TeamFeedClient({
     { id: "all", label: "All" },
     { id: "mine", label: "My posts" },
     { id: "only_me", label: "Only me" },
-    ...(isAdmin ? [{ id: "admins" as const, label: "Admins only" }] : []),
+    ...(canViewStaffPosts
+      ? [{ id: "admins" as const, label: "Mentors & Admins" }]
+      : []),
     { id: "photos", label: "Photos" },
   ];
 

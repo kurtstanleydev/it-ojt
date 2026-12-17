@@ -43,6 +43,7 @@ interface ReportStudioShellProps {
     initialDocuments: OjtDocumentItem[];
     currentUserId: string;
     isAdmin: boolean;
+    canViewAll?: boolean;
   };
   children: ReactNode;
 }
@@ -215,6 +216,7 @@ export function ReportStudioShell({
           initialDocuments={documentsConfig.initialDocuments}
           currentUserId={documentsConfig.currentUserId}
           isAdmin={documentsConfig.isAdmin}
+          canViewAll={documentsConfig.canViewAll}
           embedded
           onCountChange={(count) =>
             setDocCountState({ key: documentsConfig.key, count })

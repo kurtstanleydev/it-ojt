@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { parseJsonWithSchema } from "@/lib/api/route-helpers";
+import { canReviewSubmissions } from "@/lib/auth/roles";
 import { requireApiWorkspaceMember } from "@/lib/auth/session";
 import {
   createShareLinkRecord,
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
 
   const result = await createShareLinkRecord(
     auth.user.id,
-    auth.profile.role === "admin",
+    canReviewSubmissions(auth.profile.role),
     parsed.data,
   );
   if (!result.ok) {

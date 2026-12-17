@@ -16,6 +16,7 @@ import {
   formatPostMetaTime,
 } from "@/components/feed/feed-utils";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
+import { RoleBadge } from "@/components/ui/role-badge";
 import type {
   FeedCommentItem,
   FeedMediaItem,
@@ -216,11 +217,7 @@ export function FeedPostCard({
               >
                 {post.authorName}
               </Link>
-              {post.authorRole === "admin" ? (
-                <span className="shrink-0 rounded bg-subtle px-1.5 py-0.5 text-[10px] font-medium leading-none text-muted-foreground">
-                  Admin
-                </span>
-              ) : null}
+              <RoleBadge role={post.authorRole} size="xs" hideForMember />
               {post.is_pinned ? (
                 <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium leading-none text-primary">
                   <Pin className="h-2.5 w-2.5" aria-hidden="true" />

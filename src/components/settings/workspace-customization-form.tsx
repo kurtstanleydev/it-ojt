@@ -217,19 +217,22 @@ export function WorkspaceCustomizationForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-      {/* Card 1: Workspace Identity */}
-      <section className="overflow-hidden rounded-xl border border-border bg-surface">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 px-4 py-3 sm:px-5">
-          <h2 className="text-sm font-semibold text-foreground">
+    <form
+      onSubmit={handleSubmit}
+      className="divide-y divide-border border-t border-border"
+    >
+      {/* Section 1: Workspace Identity */}
+      <section className="grid grid-cols-1 gap-4 py-6 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-8">
+        <div>
+          <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
             Workspace identity
           </h2>
-          <span className="rounded-full bg-subtle px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+          <p className="mt-1 font-mono text-[11px] text-muted-foreground">
             {initialSettings.timezone}
-          </span>
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:p-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="min-w-0 space-y-1.5 sm:col-span-2">
             <Label htmlFor="ws-workspace-name">Workspace name</Label>
             <Input
@@ -269,15 +272,18 @@ export function WorkspaceCustomizationForm({
         </div>
       </section>
 
-      {/* Card 2: OJT Defaults & Accent Color */}
-      <section className="overflow-hidden rounded-xl border border-border bg-surface">
-        <div className="border-b border-border/80 px-4 py-3 sm:px-5">
-          <h2 className="text-sm font-semibold text-foreground">
+      {/* Section 2: OJT Defaults & Accent Color */}
+      <section className="grid grid-cols-1 gap-4 py-6 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-8">
+        <div>
+          <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
             Defaults &amp; accent
           </h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            Applied to new interns and workspace theme tokens.
+          </p>
         </div>
 
-        <div className="space-y-5 p-4 sm:p-5">
+        <div className="space-y-5">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="min-w-0 space-y-1.5">
               <Label htmlFor="ws-default-hours">Default required hours</Label>
@@ -328,7 +334,7 @@ export function WorkspaceCustomizationForm({
             </div>
           </div>
 
-          <div className="space-y-2.5 border-t border-border/70 pt-4">
+          <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-foreground">
                 Accent color
@@ -358,7 +364,7 @@ export function WorkspaceCustomizationForm({
                       "flex h-10 items-center justify-between gap-2 rounded-lg border px-3 text-xs font-medium transition-colors duration-120 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       isSelected
                         ? "border-primary/50 bg-accent-soft text-foreground"
-                        : "border-border bg-canvas text-muted-foreground hover:bg-subtle/60 hover:text-foreground",
+                        : "border-border bg-surface text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle/60 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
                     )}
                   >
                     <span className="flex items-center gap-2">
@@ -385,9 +391,18 @@ export function WorkspaceCustomizationForm({
         </div>
       </section>
 
-      {/* Card 3: Preset Task Tags + Save Bar */}
-      <section className="overflow-hidden rounded-xl border border-border bg-surface">
-        <div className="p-4 sm:p-5">
+      {/* Section 3: Preset Task Tags */}
+      <section className="grid grid-cols-1 gap-4 py-6 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-8">
+        <div>
+          <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
+            Preset task tags
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            Quick-pick labels offered during photo upload and filtering.
+          </p>
+        </div>
+
+        <div className="min-w-0">
           <PresetTagsEditor
             presetTags={presetTags}
             tagDraft={tagDraft}
@@ -398,44 +413,45 @@ export function WorkspaceCustomizationForm({
             onTagKeyDown={handleTagKeyDown}
           />
         </div>
-
-        <div className="flex flex-col-reverse gap-2.5 border-t border-border bg-subtle/35 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5">
-          <div aria-live="polite" className="min-h-5 text-xs">
-            {errorMessage ? (
-              <span
-                role="alert"
-                className="inline-flex items-center gap-1.5 text-destructive"
-              >
-                <AlertCircle
-                  className="h-3.5 w-3.5 shrink-0"
-                  aria-hidden="true"
-                />
-                {errorMessage}
-              </span>
-            ) : statusMessage ? (
-              <span className="inline-flex items-center gap-1 font-medium text-status-success">
-                <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                {statusMessage}
-              </span>
-            ) : isDirty ? (
-              <span className="text-muted-foreground">Unsaved changes</span>
-            ) : null}
-          </div>
-
-          <Button
-            type="submit"
-            size="sm"
-            variant={isDirty ? "default" : "outline"}
-            disabled={isSaving || !isDirty}
-            className="h-9 w-full sm:h-8 sm:w-auto"
-          >
-            {isSaving ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-            ) : null}
-            {isDirty ? "Save workspace" : "Saved"}
-          </Button>
-        </div>
       </section>
+
+      {/* Save Action Bar */}
+      <div className="flex flex-col-reverse gap-2.5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+        <div aria-live="polite" className="min-h-5 text-xs">
+          {errorMessage ? (
+            <span
+              role="alert"
+              className="inline-flex items-center gap-1.5 text-destructive"
+            >
+              <AlertCircle
+                className="h-3.5 w-3.5 shrink-0"
+                aria-hidden="true"
+              />
+              {errorMessage}
+            </span>
+          ) : statusMessage ? (
+            <span className="inline-flex items-center gap-1 font-medium text-status-success">
+              <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {statusMessage}
+            </span>
+          ) : isDirty ? (
+            <span className="text-muted-foreground">Unsaved changes</span>
+          ) : null}
+        </div>
+
+        <Button
+          type="submit"
+          size="sm"
+          variant={isDirty ? "default" : "outline"}
+          disabled={isSaving || !isDirty}
+          className="h-9 w-full sm:h-8 sm:w-auto"
+        >
+          {isSaving ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+          ) : null}
+          {isDirty ? "Save workspace" : "Saved"}
+        </Button>
+      </div>
     </form>
   );
 }

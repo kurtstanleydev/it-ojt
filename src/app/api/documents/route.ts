@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { parseJsonWithSchema } from "@/lib/api/route-helpers";
+import { canReviewSubmissions } from "@/lib/auth/roles";
 import { requireApiWorkspaceMember } from "@/lib/auth/session";
 import {
   commitOjtDocumentRecord,
@@ -12,7 +13,7 @@ export async function GET() {
   if (!auth.ok) return auth.response;
 
   const documents = await listOjtDocuments({
-    userId: auth.profile.role === "admin" ? undefined : auth.user.id,
+    userId: canReviewSubmissions(auth.profile.role) ? undefined : auth.user.id,
   });
   return NextResponse.json({ documents });
 }

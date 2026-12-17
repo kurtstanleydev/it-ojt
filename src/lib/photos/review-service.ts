@@ -160,7 +160,7 @@ export async function getReviewQueuePageData(
     review_note: row.review_note,
     reviewed_by: row.reviewed_by,
     reviewerName: row.reviewed_by
-      ? (memberById.get(row.reviewed_by)?.full_name ?? "Admin")
+      ? (memberById.get(row.reviewed_by)?.full_name ?? "Reviewer")
       : null,
     reviewed_at: row.reviewed_at,
     created_at: row.created_at,

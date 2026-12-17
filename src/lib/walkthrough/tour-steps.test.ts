@@ -14,6 +14,7 @@ import {
 describe("spotlight walkthrough tour engine", () => {
   it("builds role-aware multi-page stops ending at Settings replay", () => {
     const adminSteps = getSpotlightSteps("admin");
+    const mentorSteps = getSpotlightSteps("mentor");
     const memberSteps = getSpotlightSteps("member");
 
     expect(adminSteps.map((s) => s.id)).toEqual([
@@ -26,6 +27,7 @@ describe("spotlight walkthrough tour engine", () => {
       "reports-export",
       "settings-walkthrough",
     ]);
+    expect(mentorSteps.map((s) => s.id)).toEqual(adminSteps.map((s) => s.id));
     expect(memberSteps.map((s) => s.id)).toEqual([
       "log-today",
       "timeline-controls",

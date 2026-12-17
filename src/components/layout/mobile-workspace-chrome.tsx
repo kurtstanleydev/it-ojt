@@ -16,6 +16,7 @@ import {
   NotificationBell,
   type WorkspaceNotificationsState,
 } from "@/components/layout/notification-bell";
+import { canReviewSubmissions, isInternTrackedRole } from "@/lib/auth/roles";
 import type { OjtProgressSummary } from "@/lib/timeline/grouping";
 import { cn } from "@/lib/utils";
 import type { ProfileRole } from "@/types/database.types";
@@ -77,6 +78,9 @@ export function MobileWorkspaceHeader({
   notifications,
   isWorldActive = false,
 }: MobileWorkspaceHeaderProps) {
+  const canReview = canReviewSubmissions(role);
+  const tracksOjtHours = isInternTrackedRole(role);
+
   return (
     <header
       className={cn(
@@ -115,7 +119,7 @@ export function MobileWorkspaceHeader({
           >
             <Globe2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           </Link>
-          {role === "admin" ? (
+          {canReview ? (
             <Link
               href="/review"
               aria-label={
@@ -139,46 +143,50 @@ export function MobileWorkspaceHeader({
               )}
             </Link>
           ) : null}
-          <Link
-            href={`/day/${todayManila}`}
-            aria-label={`OJT progress: ${progress.totalRendered.toFixed(1)} of ${progress.requiredHours.toFixed(0)} hours rendered (${progress.percentComplete.toFixed(0)}%)`}
-            title={
-              currentOjtWeek
-                ? `OJT Week ${currentOjtWeek} · ${progress.percentComplete.toFixed(0)}% complete`
-                : `${progress.percentComplete.toFixed(0)}% complete`
-            }
-            className="inline-flex h-8 items-center gap-0.5 rounded-full bg-foreground/[0.05] px-2.5 font-mono text-[11px] text-muted-foreground tabular-nums transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] active:bg-foreground/[0.1] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white/[0.07] dark:ring-1 dark:ring-inset dark:ring-white/[0.08] dark:active:bg-white/[0.14]"
-          >
-            <strong
-              className={cn(
-                "font-semibold",
-                progress.isComplete ? "text-status-success" : "text-foreground",
-              )}
+          {tracksOjtHours ? (
+            <Link
+              href={`/day/${todayManila}`}
+              aria-label={`OJT progress: ${progress.totalRendered.toFixed(1)} of ${progress.requiredHours.toFixed(0)} hours rendered (${progress.percentComplete.toFixed(0)}%)`}
+              title={
+                currentOjtWeek
+                  ? `OJT Week ${currentOjtWeek} · ${progress.percentComplete.toFixed(0)}% complete`
+                  : `${progress.percentComplete.toFixed(0)}% complete`
+              }
+              className="inline-flex h-8 items-center gap-0.5 rounded-full bg-foreground/[0.05] px-2.5 font-mono text-[11px] text-muted-foreground tabular-nums transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] active:bg-foreground/[0.1] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white/[0.07] dark:ring-1 dark:ring-inset dark:ring-white/[0.08] dark:active:bg-white/[0.14]"
             >
-              {progress.totalRendered.toFixed(1)}
-            </strong>
-            <span className="text-muted-foreground/80">
-              /{progress.requiredHours.toFixed(0)}h
-            </span>
-          </Link>
+              <strong
+                className={cn(
+                  "font-semibold",
+                  progress.isComplete ? "text-status-success" : "text-foreground",
+                )}
+              >
+                {progress.totalRendered.toFixed(1)}
+              </strong>
+              <span className="text-muted-foreground/80">
+                /{progress.requiredHours.toFixed(0)}h
+              </span>
+            </Link>
+          ) : null}
           <NotificationBell variant="mobile-header" state={notifications} />
         </div>
       </div>
 
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 -bottom-px h-[2px] overflow-hidden"
-      >
+      {tracksOjtHours ? (
         <div
-          className={cn(
-            "h-full w-full origin-left transition-transform duration-300",
-            progress.isComplete ? "bg-status-success" : "bg-primary",
-          )}
-          style={{
-            transform: `scaleX(${Math.min(1, Math.max(0, progress.percentComplete / 100))})`,
-          }}
-        />
-      </div>
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 -bottom-px h-[2px] overflow-hidden"
+        >
+          <div
+            className={cn(
+              "h-full w-full origin-left transition-transform duration-300",
+              progress.isComplete ? "bg-status-success" : "bg-primary",
+            )}
+            style={{
+              transform: `scaleX(${Math.min(1, Math.max(0, progress.percentComplete / 100))})`,
+            }}
+          />
+        </div>
+      ) : null}
     </header>
   );
 }

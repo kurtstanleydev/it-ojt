@@ -29,6 +29,8 @@ export interface NotificationsPayload {
 
 export interface NotificationAssemblyInput {
   isAdmin: boolean;
+  canReview?: boolean;
+  tracksOjtHours?: boolean;
   todayManila: string;
   readAt: string | null;
   pendingReviewCount: number;
@@ -124,7 +126,10 @@ export function buildWorkspaceNotifications(
     });
   }
 
-  if (input.isAdmin && input.pendingReviewCount > 0 && input.latestPendingAt) {
+  const canReview = input.canReview ?? input.isAdmin;
+  const tracksOjtHours = input.tracksOjtHours ?? true;
+
+  if (canReview && input.pendingReviewCount > 0 && input.latestPendingAt) {
     actionableItems.push({
       id: `pending-review:${input.latestPendingAt}`,
       kind: "pending_review",
@@ -166,7 +171,7 @@ export function buildWorkspaceNotifications(
       kind: "photo_rejected",
       title: `${group.count} photo${group.count === 1 ? "" : "s"} need${group.count === 1 ? "s" : ""} edits · ${formatDayHeading(logDate)}`,
       detail: group.note
-        ? `Admin note: "${truncateSnippet(group.note)}"`
+        ? `Reviewer note: "${truncateSnippet(group.note)}"`
         : "Update details and resubmit for approval.",
       href: `/day/${logDate}?scope=mine`,
       createdAt: group.latestAt,
@@ -283,7 +288,7 @@ export function buildWorkspaceNotifications(
     });
   }
 
-  if (!input.hasTodayLog) {
+  if (tracksOjtHours && !input.hasTodayLog) {
     const todayStartIso = `${input.todayManila}T00:00:00.000+08:00`;
     const todayStartMs = Date.parse(todayStartIso);
     const reminderUnread = readAtMs === null || readAtMs < todayStartMs;

@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { WorkspaceNav } from "@/components/layout/workspace-nav";
+import { canReviewSubmissions } from "@/lib/auth/roles";
 import {
   getAuthenticatedUser,
   getAuthUserAndProfile,
@@ -43,7 +44,9 @@ export default async function WorkspaceLayout({
     }
     const [resolvedAvatarUrl, pendingReviewCount] = await Promise.all([
       resolveAvatarUrl(auth.profile.avatar_url),
-      auth.profile.role === "admin" ? getPendingReviewCount() : Promise.resolve(0),
+      canReviewSubmissions(auth.profile.role)
+        ? getPendingReviewCount()
+        : Promise.resolve(0),
     ]);
     return { ...auth, resolvedAvatarUrl, pendingReviewCount };
   });

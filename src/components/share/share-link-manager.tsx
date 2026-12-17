@@ -15,12 +15,14 @@ import { ShareLinkRow } from "@/components/share/share-link-row";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { isInternTrackedRole } from "@/lib/auth/roles";
 import type { ShareLinkListItem } from "@/lib/share/share-service";
 import type { WorkspaceMemberSummary } from "@/lib/timeline/queries";
 
 interface ShareLinkManagerProps {
   currentUserId: string;
   isAdmin: boolean;
+  canCreateForInterns?: boolean;
   members: WorkspaceMemberSummary[];
   initialLinks: ShareLinkListItem[];
   serverNowMs: number;
@@ -43,14 +45,27 @@ function getLinkStatus(
 export function ShareLinkManager({
   currentUserId,
   isAdmin,
+  canCreateForInterns = isAdmin,
   members,
   initialLinks,
   serverNowMs,
 }: ShareLinkManagerProps) {
   const router = useRouter();
+  const selectableInterns = members.filter((m) => isInternTrackedRole(m.role));
+  const internOptions = selectableInterns.length > 0 ? selectableInterns : members;
+  const defaultTargetId =
+    internOptions.find((m) => m.id === currentUserId)?.id ??
+    internOptions[0]?.id ??
+    currentUserId;
   const [label, setLabel] = useState("");
-  const [scopeType, setScopeType] = useState<"intern" | "team">("intern");
-  const [targetUserId, setTargetUserId] = useState(currentUserId);
+  const [scopeType, setScopeType] = useState<"intern" | "team">(
+    isInternTrackedRole(
+      members.find((m) => m.id === currentUserId)?.role ?? "member",
+    )
+      ? "intern"
+      : "team",
+  );
+  const [targetUserId, setTargetUserId] = useState(defaultTargetId);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [expiresInDays, setExpiresInDays] = useState("30");
@@ -98,7 +113,7 @@ export function ShareLinkManager({
           scopeType,
           targetUserId:
             scopeType === "intern"
-              ? isAdmin
+              ? canCreateForInterns
                 ? targetUserId
                 : currentUserId
               : null,
@@ -257,12 +272,16 @@ export function ShareLinkManager({
 
               <div
                 className={`grid grid-cols-1 gap-3 sm:grid-cols-3 ${
-                  scopeType === "intern" && isAdmin && members.length > 1
+                  scopeType === "intern" &&
+                  canCreateForInterns &&
+                  internOptions.length > 0
                     ? "xl:grid-cols-4"
                     : ""
                 }`}
               >
-                {scopeType === "intern" && isAdmin && members.length > 1 ? (
+                {scopeType === "intern" &&
+                canCreateForInterns &&
+                internOptions.length > 0 ? (
                   <div className="min-w-0 space-y-1.5">
                     <Label htmlFor="share-target">Intern</Label>
                     <select
@@ -271,7 +290,7 @@ export function ShareLinkManager({
                       onChange={(e) => setTargetUserId(e.target.value)}
                       className="select-field block h-10 w-full rounded-md border border-input px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/15 sm:h-9 sm:text-[13px]"
                     >
-                      {members.map((member) => (
+                      {internOptions.map((member) => (
                         <option key={member.id} value={member.id}>
                           {member.full_name}
                         </option>
@@ -408,6 +427,8 @@ export function ShareLinkManager({
                 link={link}
                 status={getLinkStatus(link, serverNowMs)}
                 isAdmin={isAdmin}
+                canRevoke={isAdmin || link.created_by === currentUserId}
+                showCreator={canCreateForInterns}
                 isConfirmingRevoke={confirmRevokeId === link.id}
                 isRevoking={revokingId === link.id}
                 onRequestRevoke={() => setConfirmRevokeId(link.id)}

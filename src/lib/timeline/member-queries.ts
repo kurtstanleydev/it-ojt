@@ -8,6 +8,7 @@ import {
   summarizeOjtProgress,
   type OjtProgressSummary,
 } from "@/lib/timeline/grouping";
+import type { ProfileRole } from "@/types/database.types";
 
 export const POSTGREST_PAGE_SIZE = 1000;
 
@@ -67,7 +68,7 @@ export interface WorkspaceMemberSummary {
   program_section?: string;
   student_id?: string;
   adviser_name?: string;
-  role: "admin" | "member";
+  role: ProfileRole;
   ojt_start_date: string | null;
   required_hours: number;
   created_at?: string;
@@ -76,7 +77,7 @@ export interface WorkspaceMemberSummary {
 export interface WorkspaceMemberBasic {
   id: string;
   full_name: string;
-  role: "admin" | "member";
+  role: ProfileRole;
   ojt_start_date: string | null;
   required_hours: number;
 }
@@ -128,7 +129,7 @@ export const getWorkspaceMembers = cache(
       program_section?: string;
       student_id?: string;
       adviser_name?: string;
-      role: "admin" | "member";
+      role: ProfileRole;
       ojt_start_date: string | null;
       required_hours: number;
       created_at: string;

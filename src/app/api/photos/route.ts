@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { canReviewSubmissions } from "@/lib/auth/roles";
 import { requireApiWorkspaceMember } from "@/lib/auth/session";
 import { commitPhotoRecord } from "@/lib/photos/photo-service";
 import { commitPhotoSchema } from "@/lib/validators/media";
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
   const result = await commitPhotoRecord(
     auth.user.id,
     parsed.data,
-    auth.profile.role === "admin",
+    canReviewSubmissions(auth.profile.role),
   );
   if (!result.ok) {
     return NextResponse.json(

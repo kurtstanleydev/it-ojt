@@ -27,7 +27,7 @@ export function PrivacyBadge({ visibility }: { visibility: FeedPostVisibility })
         className="inline-flex items-center gap-1 rounded bg-amber-500/12 px-1.5 py-0.5 text-[10.5px] font-medium text-amber-800 dark:bg-amber-400/15 dark:text-amber-300"
       >
         <Shield className="h-2.5 w-2.5" aria-hidden="true" />
-        Admins only
+        Mentors &amp; Admins
       </span>
     );
   }

@@ -17,7 +17,7 @@ import {
   type UpdateFeedPostInput,
 } from "@/lib/validators/feed";
 import { invalidateStorageUsageCache } from "@/lib/workspace/storage-usage";
-import type { FeedPostVisibility } from "@/types/database.types";
+import type { FeedPostVisibility, ProfileRole } from "@/types/database.types";
 
 export { FEED_PAGE_SIZE, getFeedPageData } from "@/lib/feed/feed-queries";
 export type {
@@ -35,7 +35,7 @@ export type {
 export async function createFeedPostRecord(
   userId: string,
   authorName: string,
-  authorRole: "admin" | "member",
+  authorRole: ProfileRole,
   input: CreateFeedPostInput,
   authorAvatarUrl: string | null = null,
 ): Promise<

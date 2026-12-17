@@ -1,6 +1,7 @@
 import "server-only";
 import { normalizeDayStatus } from "@/lib/daily-log/constants";
 import { getUserNotifications } from "@/lib/notifications/notification-service";
+import { canReviewSubmissions } from "@/lib/auth/roles";
 import { parseUserUiPreferences } from "@/lib/preferences/ui-preferences";
 import { presignPhotoReadBatch } from "@/lib/r2/presign";
 import { getWeeklyReflectionForUser } from "@/lib/reports/weekly-reflection-service";
@@ -43,7 +44,7 @@ export async function getWorldInitialData(params: {
   rawUiPreferences: Json | null;
 }): Promise<WorldInitialData> {
   const { currentUserId, role, rawUiPreferences } = params;
-  const isAdmin = role === "admin";
+  const isAdmin = canReviewSubmissions(role);
   const supabase = await createServerSupabaseClient();
   const todayManila = getTodayInManila();
   const weekBounds = getIsoWeekBounds(todayManila);

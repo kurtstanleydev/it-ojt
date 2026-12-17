@@ -25,6 +25,7 @@ import { useWorkspaceNotifications } from "@/components/layout/notification-bell
 import { UserPreferencesSync } from "@/components/layout/user-preferences-sync";
 import { WorkspaceTourHost } from "@/components/walkthrough/workspace-tour-host";
 import { signOutWithTransition } from "@/lib/auth/auth-transition";
+import { canReviewSubmissions } from "@/lib/auth/roles";
 import {
   persistUserUiPreferences,
   writeSidebarStateLocal,
@@ -73,8 +74,9 @@ export function WorkspaceNav({
   const pathname = usePathname();
   const router = useRouter();
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const canReview = canReviewSubmissions(role);
   const notifications = useWorkspaceNotifications(
-    role === "admin" ? pendingReviewCount : 0,
+    canReview ? pendingReviewCount : 0,
   );
   const collapsed = useSyncExternalStore(
     subscribeSidebar,
@@ -142,7 +144,7 @@ export function WorkspaceNav({
       icon: Globe2,
     },
     MOBILE_NAV_ITEMS[2],
-    ...(role === "admin"
+    ...(canReview
       ? [
           {
             href: "/review",
@@ -235,9 +237,11 @@ export function WorkspaceNav({
                   ? "max-w-[1280px]"
                   : pathname === "/reports" || pathname.startsWith("/reports/")
                     ? "max-w-[1160px]"
-                    : pathname === "/" || pathname.startsWith("/day/")
-                      ? "max-w-[1200px]"
-                      : "max-w-[1080px]",
+                    : pathname === "/settings" || pathname.startsWith("/settings/")
+                      ? "max-w-[1120px]"
+                      : pathname === "/" || pathname.startsWith("/day/")
+                        ? "max-w-[1200px]"
+                        : "max-w-[1080px]",
           )}
         >
           {children}

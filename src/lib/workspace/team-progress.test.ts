@@ -59,4 +59,33 @@ describe("aggregateTeamProgress & CSV export", () => {
     expect(csv).toContain("'=EvilName");
     expect(csv).toContain("Complete");
   });
+
+  it("excludes mentor staff profiles from intern OJT hour progress & averages", () => {
+    const overview = aggregateTeamProgress({
+      todayManila: "2026-12-11",
+      members: [
+        {
+          id: "u1",
+          full_name: "Ana Santos",
+          role: "member",
+          ojt_start_date: "2026-12-07",
+          required_hours: 100,
+        },
+        {
+          id: "u3",
+          full_name: "Engr. Marco Reyes",
+          role: "mentor",
+          ojt_start_date: null,
+          required_hours: 486,
+        },
+      ],
+      logs: [{ user_id: "u1", log_date: "2026-12-11", rendered_hours: 50 }],
+      photos: [],
+    });
+
+    expect(overview.members).toHaveLength(1);
+    expect(overview.members[0]?.userId).toBe("u1");
+    expect(overview.averagePercentComplete).toBe(50);
+    expect(overview.loggedTodayCount).toBe(1);
+  });
 });

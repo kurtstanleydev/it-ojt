@@ -6,7 +6,7 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[];
 
-export type ProfileRole = "admin" | "member";
+export type ProfileRole = "admin" | "mentor" | "member";
 export type ShareScopeType = "intern" | "team";
 export type AccentPreset = "cobalt" | "slate" | "emerald" | "amber" | "violet";
 export type PhotoApprovalStatus = "pending" | "approved" | "rejected";

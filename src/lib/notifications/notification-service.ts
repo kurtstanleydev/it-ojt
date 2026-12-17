@@ -1,5 +1,10 @@
 import "server-only";
 import {
+  canReviewSubmissions,
+  isInternTrackedRole,
+  isWorkspaceAdmin,
+} from "@/lib/auth/roles";
+import {
   buildWorkspaceNotifications,
   type NotificationsPayload,
 } from "@/lib/notifications/notification-helpers";
@@ -18,7 +23,9 @@ export async function getUserNotifications(params: {
   rawUiPreferences: Json;
 }): Promise<NotificationsPayload> {
   const { userId, role, rawUiPreferences } = params;
-  const isAdmin = role === "admin";
+  const isAdmin = isWorkspaceAdmin(role);
+  const canReview = canReviewSubmissions(role);
+  const tracksOjtHours = isInternTrackedRole(role);
   const todayManila = getTodayInManila();
   const prefs = parseUserUiPreferences(rawUiPreferences);
 
@@ -44,7 +51,7 @@ export async function getUserNotifications(params: {
     storageUsage,
   ] = await Promise.all([
     supabase.from("profiles").select("id, full_name"),
-    isAdmin
+    canReview
       ? supabase
           .from("photos")
           .select("id, created_at", { count: "exact" })
@@ -148,8 +155,8 @@ export async function getUserNotifications(params: {
     .map((row) => ({
       log_date: row.log_date,
       reviewerName: row.reviewed_by
-        ? (nameById.get(row.reviewed_by) ?? "Admin")
-        : "Admin",
+        ? (nameById.get(row.reviewed_by) ?? "Reviewer")
+        : "Reviewer",
       reviewed_at: row.reviewed_at,
     }));
 
@@ -180,6 +187,8 @@ export async function getUserNotifications(params: {
 
   return buildWorkspaceNotifications({
     isAdmin,
+    canReview,
+    tracksOjtHours,
     todayManila,
     readAt: prefs.notificationsReadAt ?? null,
     pendingReviewCount: pendingRes.count ?? 0,

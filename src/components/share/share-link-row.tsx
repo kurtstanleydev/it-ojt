@@ -10,6 +10,8 @@ interface ShareLinkRowProps {
   link: ShareLinkListItem;
   status: { label: string; tone: "active" | "revoked" | "expired" };
   isAdmin: boolean;
+  canRevoke?: boolean;
+  showCreator?: boolean;
   isConfirmingRevoke: boolean;
   isRevoking: boolean;
   onRequestRevoke: () => void;
@@ -21,6 +23,8 @@ export function ShareLinkRow({
   link,
   status,
   isAdmin,
+  canRevoke = true,
+  showCreator = isAdmin,
   isConfirmingRevoke,
   isRevoking,
   onRequestRevoke,
@@ -37,7 +41,7 @@ export function ShareLinkRow({
       ? `${link.date_from ?? "Start"} to ${link.date_to ?? "Latest"}`
       : "All dates",
     expiryDateManila ? `Expires ${expiryDateManila}` : "No expiry",
-    isAdmin && link.created_by_name ? `by ${link.created_by_name}` : null,
+    showCreator && link.created_by_name ? `by ${link.created_by_name}` : null,
   ].filter(Boolean);
 
   return (
@@ -72,7 +76,7 @@ export function ShareLinkRow({
         </p>
       </div>
 
-      {status.tone === "active" ? (
+      {status.tone === "active" && canRevoke ? (
         isConfirmingRevoke ? (
           <div className="flex shrink-0 items-center justify-end gap-1.5">
             <Button

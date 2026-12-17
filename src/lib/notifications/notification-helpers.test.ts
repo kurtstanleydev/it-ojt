@@ -177,4 +177,25 @@ describe("buildWorkspaceNotifications", () => {
     });
     expect(memberPayload.items).toHaveLength(0);
   });
+
+  it("shows pending review alerts to mentors while hiding admin storage warnings and intern shift reminders", () => {
+    const mentorPayload = buildWorkspaceNotifications({
+      isAdmin: false,
+      canReview: true,
+      tracksOjtHours: false,
+      todayManila: "2026-12-12",
+      readAt: null,
+      pendingReviewCount: 2,
+      latestPendingAt: "2026-12-12T09:30:00.000Z",
+      rejectedPhotos: [],
+      approvedPhotos: [],
+      feedComments: [],
+      feedReactions: [],
+      hasTodayLog: false,
+      storagePercentUsed: 95,
+    });
+
+    expect(mentorPayload.items).toHaveLength(1);
+    expect(mentorPayload.items[0]?.kind).toBe("pending_review");
+  });
 });

@@ -5,9 +5,11 @@ vi.mock("server-only", () => ({}));
 
 const requireMemberMock = vi.fn();
 const requireAdminMock = vi.fn();
+const requireReviewerMock = vi.fn();
 vi.mock("@/lib/auth/session", () => ({
   requireApiWorkspaceMember: () => requireMemberMock(),
   requireApiWorkspaceAdmin: () => requireAdminMock(),
+  requireApiWorkspaceReviewer: () => requireReviewerMock(),
 }));
 
 const upsertLogMock = vi.fn();
@@ -83,6 +85,12 @@ const ADMIN_AUTH = {
   ok: true as const,
   user: { id: "22222222-2222-4222-8222-222222222222", email: "admin@ojt.test", user_metadata: {} },
   profile: { id: "22222222-2222-4222-8222-222222222222", full_name: "Kurt Admin", role: "admin" as const },
+};
+
+const MENTOR_AUTH = {
+  ok: true as const,
+  user: { id: "44444444-4444-4444-8444-444444444444", email: "mentor@ojt.test", user_metadata: {} },
+  profile: { id: "44444444-4444-4444-8444-444444444444", full_name: "Engr. Marco", role: "mentor" as const },
 };
 
 const UNAUTH = {
@@ -165,6 +173,12 @@ describe("API Route RBAC & validation contracts", () => {
     listDocsMock.mockResolvedValueOnce([]);
     const adminRes = await getDocuments();
     expect(adminRes.status).toBe(200);
+    expect(listDocsMock).toHaveBeenCalledWith({ userId: undefined });
+
+    requireMemberMock.mockResolvedValueOnce(MENTOR_AUTH);
+    listDocsMock.mockResolvedValueOnce([]);
+    const mentorRes = await getDocuments();
+    expect(mentorRes.status).toBe(200);
     expect(listDocsMock).toHaveBeenCalledWith({ userId: undefined });
 
     requireMemberMock.mockResolvedValueOnce(MEMBER_AUTH);

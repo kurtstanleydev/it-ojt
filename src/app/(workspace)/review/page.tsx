@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ReviewQueueClient } from "@/components/review/review-queue-client";
+import { canReviewSubmissions } from "@/lib/auth/roles";
 import {
   getAuthenticatedUser,
   getAuthUserAndProfile,
@@ -48,7 +49,7 @@ export default async function ReviewPage({ searchParams }: ReviewPageProps) {
     redirect("/onboarding");
   }
 
-  if (profile.role !== "admin") {
+  if (!canReviewSubmissions(profile.role)) {
     redirect("/");
   }
 

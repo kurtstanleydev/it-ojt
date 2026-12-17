@@ -28,6 +28,7 @@ interface OjtDocumentsCardProps {
   initialDocuments: OjtDocumentItem[];
   currentUserId: string;
   isAdmin: boolean;
+  canViewAll?: boolean;
   embedded?: boolean;
   onCountChange?: (count: number) => void;
 }
@@ -41,6 +42,7 @@ export function OjtDocumentsCard({
   initialDocuments,
   currentUserId,
   isAdmin,
+  canViewAll = isAdmin,
   embedded = false,
   onCountChange,
 }: OjtDocumentsCardProps) {
@@ -316,7 +318,7 @@ export function OjtDocumentsCard({
                     </span>
                   </div>
                   <p className="mt-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
-                    {isAdmin && doc.user_id !== currentUserId
+                    {canViewAll && doc.user_id !== currentUserId
                       ? `${doc.authorName} · `
                       : ""}
                     {formatDocSize(doc.size_bytes)} ·{" "}

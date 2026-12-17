@@ -79,7 +79,8 @@ export async function createShareLinkRecord(
     return {
       ok: false,
       status: 403,
-      error: "Only workspace admins can create share links for another intern.",
+      error:
+        "Only workspace admins and mentors can create share links for another intern.",
     };
   }
 

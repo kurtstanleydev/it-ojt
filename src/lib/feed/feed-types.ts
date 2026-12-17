@@ -1,6 +1,7 @@
 import type {
   FeedPostVisibility,
   FeedReactionType,
+  ProfileRole,
 } from "@/types/database.types";
 
 export interface FeedMediaItem {
@@ -45,7 +46,7 @@ export interface FeedPostItem {
   user_id: string;
   authorName: string;
   authorAvatarUrl?: string | null;
-  authorRole: "admin" | "member";
+  authorRole: ProfileRole;
   body: string;
   visibility: FeedPostVisibility;
   posted_at: string;
@@ -61,7 +62,7 @@ export interface FeedContributorSummary {
   id: string;
   fullName: string;
   avatarUrl?: string | null;
-  role: "admin" | "member";
+  role: ProfileRole;
   postCount: number;
 }
 

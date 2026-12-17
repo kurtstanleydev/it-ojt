@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { cache } from "react";
+import { canReviewSubmissions } from "@/lib/auth/roles";
 import { getCachedSupabaseJwks } from "@/lib/supabase/jwks";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database.types";
@@ -243,6 +244,26 @@ export async function requireApiWorkspaceAdmin(): Promise<ApiAuthResult> {
       ok: false,
       response: NextResponse.json(
         { error: "Admin permissions are required for this action." },
+        { status: 403 },
+      ),
+    };
+  }
+  return auth;
+}
+
+export async function requireApiWorkspaceReviewer(): Promise<ApiAuthResult> {
+  const auth = await requireApiWorkspaceMember();
+  if (!auth.ok) {
+    return auth;
+  }
+  if (!canReviewSubmissions(auth.profile.role)) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        {
+          error:
+            "Reviewer permissions (admin or mentor) are required for this action.",
+        },
         { status: 403 },
       ),
     };

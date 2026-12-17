@@ -42,7 +42,11 @@ export async function updateWorkspaceMemberByAdmin(
     return { ok: false, status: 404, error: "Teammate not found." };
   }
 
-  if (input.role === "member" && target.role === "admin") {
+  if (
+    input.role !== undefined &&
+    input.role !== "admin" &&
+    target.role === "admin"
+  ) {
     const { count: adminCount, error: countError } = await admin
       .from("profiles")
       .select("id", { count: "exact", head: true })

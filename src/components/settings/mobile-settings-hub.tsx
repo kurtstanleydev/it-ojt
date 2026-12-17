@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Activity,
   CheckCircle2,
   ChevronRight,
   Compass,
@@ -20,11 +21,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
+import { RoleBadge } from "@/components/ui/role-badge";
 import { signOutWithTransition } from "@/lib/auth/auth-transition";
-import { confirmAction } from "@/lib/ui/confirm";
+import {
+  canReviewSubmissions,
+  isInternTrackedRole,
+} from "@/lib/auth/roles";
 import { triggerWorkspaceTutorial } from "@/lib/preferences/client";
 import { switchThemeWithTransition } from "@/lib/preferences/theme-transition";
 import { buildMemberProfileHref } from "@/lib/profile/profile-links";
+import { confirmAction } from "@/lib/ui/confirm";
 import { cn } from "@/lib/utils";
 import type { ProfileRole } from "@/types/database.types";
 
@@ -32,6 +38,7 @@ export type SettingsSectionId =
   | "profile"
   | "directory"
   | "sharing"
+  | "progress"
   | "workspace"
   | "team";
 
@@ -41,6 +48,7 @@ export interface MobileSettingsHubStats {
   approvedDocsCount: number;
   feedPostsCount: number;
   memberCount: number;
+  internCount: number;
   activeShareLinksCount: number;
   pendingReviewCount: number;
   storagePercentUsed: number | null;
@@ -165,6 +173,8 @@ export function MobileSettingsHub({
   const [isSigningOut, setIsSigningOut] = useState(false);
 
   const isDark = resolvedTheme === "dark";
+  const canReview = canReviewSubmissions(role);
+  const tracksOjtHours = isInternTrackedRole(role);
 
   function handleToggleDarkMode() {
     switchThemeWithTransition(isDark ? "light" : "dark", setTheme, true);
@@ -174,7 +184,7 @@ export function MobileSettingsHub({
     const confirmed = await confirmAction({
       title: "Sign out?",
       description:
-        "You'll need to sign back in to log shifts or upload documentation.",
+        "You'll need to sign back in to access your workspace.",
       confirmLabel: "Sign out",
       tone: "destructive",
     });
@@ -188,7 +198,7 @@ export function MobileSettingsHub({
 
   return (
     <div className="space-y-4 lg:hidden">
-      {/* Profile Hero Card (taps through to public profile) */}
+      {/* Profile Hero Card */}
       <Link
         href={buildMemberProfileHref(userId, { from: "settings" })}
         className="flex items-center gap-3.5 rounded-2xl border border-border bg-surface p-3.5 transition-colors duration-120 active:bg-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -200,23 +210,11 @@ export function MobileSettingsHub({
           size="lg"
         />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <p className="truncate text-[15px] font-semibold tracking-[-0.015em] text-foreground">
               {fullName}
             </p>
-            <span
-              className={cn(
-                "inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize",
-                role === "admin"
-                  ? "bg-accent-soft text-primary"
-                  : "bg-subtle text-muted-foreground",
-              )}
-            >
-              {role === "admin" ? (
-                <ShieldCheck className="h-2.5 w-2.5" aria-hidden="true" />
-              ) : null}
-              {role === "admin" ? "Admin" : "Intern"}
-            </span>
+            <RoleBadge role={role} size="xs" />
           </div>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">
             {headline?.trim() ? headline : email || "View your profile"}
@@ -228,45 +226,84 @@ export function MobileSettingsHub({
         />
       </Link>
 
-      {/* 3 Compact OJT Stat Tiles */}
-      <div className="grid grid-cols-3 gap-2">
-        <Link
-          href="/"
-          className="rounded-xl border border-border bg-surface px-2.5 py-3 text-center transition-colors duration-120 active:bg-subtle/60"
-        >
-          <p className="font-mono text-[15px] font-semibold leading-tight text-primary tabular-nums">
-            {stats.renderedHours.toFixed(1)}h
-          </p>
-          <p className="mt-1 truncate text-[11px] text-muted-foreground">
-            of {stats.requiredHours.toFixed(0)}h
-          </p>
-        </Link>
-        <Link
-          href={buildMemberProfileHref(userId, {
-            tab: "docs",
-            from: "settings",
-          })}
-          className="rounded-xl border border-border bg-surface px-2.5 py-3 text-center transition-colors duration-120 active:bg-subtle/60"
-        >
-          <p className="font-mono text-[15px] font-semibold leading-tight text-foreground tabular-nums">
-            {stats.approvedDocsCount}
-          </p>
-          <p className="mt-1 truncate text-[11px] text-muted-foreground">
-            Official docs
-          </p>
-        </Link>
-        <Link
-          href={buildMemberProfileHref(userId, { from: "settings" })}
-          className="rounded-xl border border-border bg-surface px-2.5 py-3 text-center transition-colors duration-120 active:bg-subtle/60"
-        >
-          <p className="font-mono text-[15px] font-semibold leading-tight text-foreground tabular-nums">
-            {stats.feedPostsCount}
-          </p>
-          <p className="mt-1 truncate text-[11px] text-muted-foreground">
-            Feed posts
-          </p>
-        </Link>
-      </div>
+      {/* Role-Aware 3-Tile Stat Strip */}
+      {tracksOjtHours ? (
+        <div className="grid grid-cols-3 gap-2">
+          <Link
+            href="/"
+            className="rounded-xl border border-border bg-surface px-2.5 py-3 text-center transition-colors duration-120 active:bg-subtle/60"
+          >
+            <p className="font-mono text-[15px] font-semibold leading-tight text-primary tabular-nums">
+              {stats.renderedHours.toFixed(1)}h
+            </p>
+            <p className="mt-1 truncate text-[11px] text-muted-foreground">
+              of {stats.requiredHours.toFixed(0)}h
+            </p>
+          </Link>
+          <Link
+            href={buildMemberProfileHref(userId, {
+              tab: "docs",
+              from: "settings",
+            })}
+            className="rounded-xl border border-border bg-surface px-2.5 py-3 text-center transition-colors duration-120 active:bg-subtle/60"
+          >
+            <p className="font-mono text-[15px] font-semibold leading-tight text-foreground tabular-nums">
+              {stats.approvedDocsCount}
+            </p>
+            <p className="mt-1 truncate text-[11px] text-muted-foreground">
+              Official docs
+            </p>
+          </Link>
+          <Link
+            href={buildMemberProfileHref(userId, { from: "settings" })}
+            className="rounded-xl border border-border bg-surface px-2.5 py-3 text-center transition-colors duration-120 active:bg-subtle/60"
+          >
+            <p className="font-mono text-[15px] font-semibold leading-tight text-foreground tabular-nums">
+              {stats.feedPostsCount}
+            </p>
+            <p className="mt-1 truncate text-[11px] text-muted-foreground">
+              Feed posts
+            </p>
+          </Link>
+        </div>
+      ) : (
+        <div className="grid grid-cols-3 gap-2">
+          <Link
+            href="/review"
+            className="rounded-xl border border-border bg-surface px-2.5 py-3 text-center transition-colors duration-120 active:bg-subtle/60"
+          >
+            <p className="font-mono text-[15px] font-semibold leading-tight text-primary tabular-nums">
+              {stats.pendingReviewCount}
+            </p>
+            <p className="mt-1 truncate text-[11px] text-muted-foreground">
+              Pending review
+            </p>
+          </Link>
+          <button
+            type="button"
+            onClick={() => onSelectSection("progress")}
+            className="rounded-xl border border-border bg-surface px-2.5 py-3 text-center transition-colors duration-120 active:bg-subtle/60"
+          >
+            <p className="font-mono text-[15px] font-semibold leading-tight text-foreground tabular-nums">
+              {stats.internCount}
+            </p>
+            <p className="mt-1 truncate text-[11px] text-muted-foreground">
+              {stats.internCount === 1 ? "Intern" : "Interns"}
+            </p>
+          </button>
+          <Link
+            href={buildMemberProfileHref(userId, { from: "settings" })}
+            className="rounded-xl border border-border bg-surface px-2.5 py-3 text-center transition-colors duration-120 active:bg-subtle/60"
+          >
+            <p className="font-mono text-[15px] font-semibold leading-tight text-foreground tabular-nums">
+              {stats.feedPostsCount}
+            </p>
+            <p className="mt-1 truncate text-[11px] text-muted-foreground">
+              Feed posts
+            </p>
+          </Link>
+        </div>
+      )}
 
       {/* Inline Appearance Switch */}
       <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3.5 py-2.5">
@@ -307,7 +344,7 @@ export function MobileSettingsHub({
       </div>
 
       {/* Account Group */}
-      <section className="overflow-hidden rounded-xl border border-border bg-surface divide-y divide-border/75">
+      <section className="divide-y divide-border/75 overflow-hidden rounded-xl border border-border bg-surface">
         <HubRow
           icon={UserPen}
           label="Edit Profile"
@@ -337,9 +374,32 @@ export function MobileSettingsHub({
         />
       </section>
 
+      {/* Mentor Oversight Group (Mentors only; Admins see full Administration below) */}
+      {!isAdmin && canReview ? (
+        <section className="divide-y divide-border/75 overflow-hidden rounded-xl border border-border bg-surface">
+          <HubRow
+            icon={Activity}
+            label="Intern Progress"
+            badge={String(stats.internCount)}
+            onClick={() => onSelectSection("progress")}
+          />
+          <HubRow
+            icon={CheckCircle2}
+            label="Review Queue"
+            badge={
+              stats.pendingReviewCount > 0
+                ? String(stats.pendingReviewCount)
+                : undefined
+            }
+            badgeTone="primary"
+            href="/review"
+          />
+        </section>
+      ) : null}
+
       {/* Administration Group (Admins Only) */}
       {isAdmin ? (
-        <section className="overflow-hidden rounded-xl border border-border bg-surface divide-y divide-border/75">
+        <section className="divide-y divide-border/75 overflow-hidden rounded-xl border border-border bg-surface">
           <HubRow
             icon={SlidersHorizontal}
             label="Workspace & Storage"
@@ -371,7 +431,7 @@ export function MobileSettingsHub({
       ) : null}
 
       {/* Security & Session Group */}
-      <section className="overflow-hidden rounded-xl border border-border bg-surface divide-y divide-border/75">
+      <section className="divide-y divide-border/75 overflow-hidden rounded-xl border border-border bg-surface">
         <HubRow
           icon={KeyRound}
           label="Change Password"
