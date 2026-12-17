@@ -13,13 +13,18 @@ import {
 } from "react";
 import {
   clearDailyLogDraft,
+  isInitiallyOverridden,
   parseDailyLogDraft,
   readRawDailyLogDraft,
   saveDailyLogDraft,
   subscribeDailyLogDraft,
+  toHtmlTimeInput,
+  validateDailyLogClientInput,
+  type SavedDailyLogValues,
 } from "@/components/daily-log/daily-log-draft";
 import {
   DailyLogCollapsedCard,
+  DailyLogDateGateCard,
   DailyLogFormFooter,
   DailyLogFormHeader,
   DailyLogShiftFields,
@@ -31,7 +36,11 @@ import {
   isNonWorkingDayStatus,
   normalizeDayStatus,
 } from "@/lib/daily-log/constants";
-import { calculateRenderedHours, getCurrentManilaTimeHHmm } from "@/lib/time";
+import {
+  calculateRenderedHours,
+  getCurrentManilaTimeHHmm,
+  validateLogDateBounds,
+} from "@/lib/time";
 import {
   formatDayHeading,
   type DailyLogSummaryItem,
@@ -39,14 +48,7 @@ import {
 import { confirmAction } from "@/lib/ui/confirm";
 import type { DailyLogStatus } from "@/types/database.types";
 
-export interface SavedDailyLogValues {
-  time_in: string | null;
-  time_out: string | null;
-  break_minutes: number;
-  rendered_hours: number;
-  day_status: DailyLogStatus;
-  summary: string;
-}
+export type { SavedDailyLogValues };
 
 interface DailyLogFormProps {
   logDate: string;
@@ -58,23 +60,6 @@ interface DailyLogFormProps {
   defaultCollapsed?: boolean;
   onSaved?: (saved: SavedDailyLogValues) => void;
   onDeleted?: () => void;
-}
-
-function toHtmlTimeInput(value: string | null | undefined): string {
-  return value ? value.slice(0, 5) : "";
-}
-
-function isInitiallyOverridden(
-  initialLog: DailyLogSummaryItem | null,
-  defaultBreakMinutes: number,
-): boolean {
-  if (!initialLog || !initialLog.time_in || !initialLog.time_out) return false;
-  const expected = calculateRenderedHours(
-    initialLog.time_in.slice(0, 5),
-    initialLog.time_out.slice(0, 5),
-    initialLog.break_minutes ?? defaultBreakMinutes,
-  );
-  return Math.abs(expected - Number(initialLog.rendered_hours)) > 0.01;
 }
 
 export function DailyLogForm({
@@ -244,6 +229,20 @@ export function DailyLogForm({
     const effectiveOut = isNonWorking ? null : timeOut || null;
     const effectiveBreak = isNonWorking ? 0 : Number(breakMinutes || 0);
 
+    const validationError = validateDailyLogClientInput({
+      logDate,
+      dayStatus,
+      timeIn: effectiveIn,
+      timeOut: effectiveOut,
+      breakMinutes: effectiveBreak,
+      renderedHours: effectiveHours,
+    });
+    if (validationError) {
+      setErrorMessage(validationError);
+      setIsSaving(false);
+      return;
+    }
+
     try {
       const response = await fetch("/api/daily-logs", {
         method: "PUT",
@@ -357,6 +356,16 @@ export function DailyLogForm({
         formRef.current?.requestSubmit();
       }
     }
+  }
+
+  const dateGate = validateLogDateBounds(logDate);
+  if (!dateGate.ok && !hasSavedLog) {
+    return (
+      <DailyLogDateGateCard
+        message={dateGate.message}
+        todayManila={todayManila}
+      />
+    );
   }
 
   if (!isExpanded && hasSavedLog) {

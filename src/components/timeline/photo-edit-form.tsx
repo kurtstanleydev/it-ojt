@@ -20,6 +20,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { getTodayInManila, MIN_WORKSPACE_LOG_DATE } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 const MAX_TAGS = 10;
@@ -181,6 +182,8 @@ export function PhotoEditForm({
             id="lb-date"
             type="date"
             required
+            min={MIN_WORKSPACE_LOG_DATE}
+            max={getTodayInManila()}
             value={logDate}
             onChange={(e) => onLogDateChange(e.target.value)}
             className="px-2.5 font-mono tabular-nums sm:px-3 sm:text-xs"

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { BatchUploader } from "@/components/upload/batch-uploader";
-import { canReviewSubmissions } from "@/lib/auth/roles";
+import { canReviewSubmissions, isInternTrackedRole } from "@/lib/auth/roles";
 import { requireWorkspaceMember } from "@/lib/auth/session";
+import { getTodayInManila } from "@/lib/time";
 import { getPublicWorkspaceSettings } from "@/lib/workspace/settings";
 
 export const metadata: Metadata = {
@@ -38,11 +39,17 @@ export default async function UploadPage({ searchParams }: UploadPageProps) {
   ]);
 
   const fallbackDate = parseOptionalDate(query.date);
+  const todayManila = getTodayInManila();
+  const ojtStartDate = isInternTrackedRole(profile.role)
+    ? profile.ojt_start_date
+    : null;
 
   return (
     <BatchUploader
       presetTags={settings.preset_tags}
       fallbackDate={fallbackDate}
+      todayManila={todayManila}
+      ojtStartDate={ojtStartDate}
       isAdmin={canReviewSubmissions(profile.role)}
     />
   );

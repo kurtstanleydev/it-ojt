@@ -1,9 +1,11 @@
 "use client";
 
 import {
+  AlertCircle,
   ArrowRight,
   Camera,
   Check,
+  Info,
   LayoutGrid,
   List,
   Plus,
@@ -23,12 +25,14 @@ import { cn } from "@/lib/utils";
 interface UploadQueueHeaderProps {
   totalCount: number;
   actionableCount: number;
+  invalidDateCount: number;
   uploadedCount: number;
   failedCount: number;
   progressPercent: number;
   totalQueueBytes: number;
   queueDateSummary: string | null;
   activeFallbackDate: string | null;
+  queueNotice: string | null;
   viewMode: UploadViewMode;
   isBatchPanelOpen: boolean;
   selectedCount: number;
@@ -36,6 +40,8 @@ interface UploadQueueHeaderProps {
   isAdmin: boolean;
   uploadedDates: string[];
   onClearFallbackDate: () => void;
+  onDismissQueueNotice: () => void;
+  onFixInvalidDates: () => void;
   onViewModeChange: (mode: UploadViewMode) => void;
   onToggleBatchPanel: () => void;
   onAddMore: () => void;
@@ -49,12 +55,14 @@ interface UploadQueueHeaderProps {
 export function UploadQueueHeader({
   totalCount,
   actionableCount,
+  invalidDateCount,
   uploadedCount,
   failedCount,
   progressPercent,
   totalQueueBytes,
   queueDateSummary,
   activeFallbackDate,
+  queueNotice,
   viewMode,
   isBatchPanelOpen,
   selectedCount,
@@ -62,6 +70,8 @@ export function UploadQueueHeader({
   isAdmin,
   uploadedDates,
   onClearFallbackDate,
+  onDismissQueueNotice,
+  onFixInvalidDates,
   onViewModeChange,
   onToggleBatchPanel,
   onAddMore,
@@ -292,7 +302,9 @@ export function UploadQueueHeader({
               <Button
                 type="button"
                 size="sm"
-                disabled={isRunningBatch || actionableCount === 0}
+                disabled={
+                  isRunningBatch || actionableCount === 0 || invalidDateCount > 0
+                }
                 onClick={onUploadPending}
                 className="hidden h-8 md:inline-flex"
               >
@@ -327,6 +339,44 @@ export function UploadQueueHeader({
           </div>
         ) : null}
       </header>
+
+      {invalidDateCount > 0 && !isRunningBatch ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/6 px-3.5 py-2.5 text-xs"
+        >
+          <span className="inline-flex items-center gap-1.5 font-medium text-destructive">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {invalidDateCount} {invalidDateCount === 1 ? "photo has" : "photos have"} a future or invalid date — fix before uploading.
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onFixInvalidDates}
+            className="h-7 shrink-0 border-destructive/35 bg-surface px-2.5 text-xs text-foreground hover:bg-subtle"
+          >
+            Set {invalidDateCount === 1 ? "date" : "all"} to today
+          </Button>
+        </div>
+      ) : null}
+
+      {queueNotice ? (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-subtle/50 px-3.5 py-2 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <Info className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+            <span>{queueNotice}</span>
+          </span>
+          <button
+            type="button"
+            onClick={onDismissQueueNotice}
+            aria-label="Dismiss notice"
+            className="text-muted-foreground hover:text-foreground"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
 
       {uploadedDates.length > 0 && !isRunningBatch ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-status-success/25 bg-status-success/6 px-3.5 py-2.5 text-xs">

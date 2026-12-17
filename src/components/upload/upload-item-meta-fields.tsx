@@ -9,6 +9,7 @@ import {
   OJT_TAG_PRESETS,
   type UploadQueueItem,
 } from "@/components/upload/upload-item-card";
+import { getTodayInManila, MIN_WORKSPACE_LOG_DATE } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 export function formatUploadBytes(bytes: number): string {
@@ -25,6 +26,7 @@ interface UploadItemMetaFieldsProps {
   timeValue: string;
   tags: readonly string[];
   presetTags?: readonly string[];
+  todayManila?: string;
   disabled: boolean;
   variant: "card" | "sheet";
   onUpdate: (
@@ -42,6 +44,7 @@ export function UploadItemMetaFields({
   timeValue,
   tags,
   presetTags,
+  todayManila,
   disabled,
   variant,
   onUpdate,
@@ -115,6 +118,8 @@ export function UploadItemMetaFields({
           <Input
             id={`${idPrefix}-date-${itemId}`}
             type="date"
+            min={MIN_WORKSPACE_LOG_DATE}
+            max={todayManila ?? getTodayInManila()}
             value={logDate}
             disabled={disabled}
             onChange={(e) =>

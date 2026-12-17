@@ -3,38 +3,22 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { UploadQueueItem } from "@/components/upload/upload-item-card";
+import {
+  dedupeAndCapUploadFiles,
+  formatShortDateSpan,
+  getItemDateGate,
+  isActionableStatus,
+} from "@/components/upload/upload-queue-helpers";
 import { isHeicFile, type CompressedPhotoVariants } from "@/lib/media/compress-webp";
 import {
   executePhotoItemUpload,
   prepareUploadQueueItems,
 } from "@/lib/media/upload-item";
+import { getTodayInManila } from "@/lib/time";
 
 const UPLOAD_CONCURRENCY = 3;
 
 export type UploadViewMode = "cards" | "list";
-
-function isActionableStatus(status: UploadQueueItem["status"]): boolean {
-  return status === "ready" || status === "error";
-}
-
-function formatShortDateSpan(dates: string[]): string | null {
-  if (dates.length === 0) return null;
-  const formatShort = (iso: string) => {
-    const [y, m, d] = iso.split("-").map(Number);
-    if (!y || !m || !d) return iso;
-    const probe = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
-    return new Intl.DateTimeFormat("en-US", {
-      month: "short",
-      day: "numeric",
-      timeZone: "UTC",
-    }).format(probe);
-  };
-  const first = dates[0];
-  const last = dates[dates.length - 1];
-  if (!first || !last) return null;
-  if (first === last) return formatShort(first);
-  return `${formatShort(first)}–${formatShort(last)}`;
-}
 
 export function useUploadQueue(fallbackDate: string | null) {
   const router = useRouter();
@@ -50,6 +34,7 @@ export function useUploadQueue(fallbackDate: string | null) {
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [isRunningBatch, setIsRunningBatch] = useState(false);
+  const [queueNotice, setQueueNotice] = useState<string | null>(null);
 
   const previewUrlsRef = useRef<Map<string, string>>(new Map());
   const itemsRef = useRef<UploadQueueItem[]>(items);
@@ -95,8 +80,11 @@ export function useUploadQueue(fallbackDate: string | null) {
 
   async function handleFilesSelected(files: File[]) {
     if (files.length === 0) return;
+    const { accepted, notice } = dedupeAndCapUploadFiles(files, itemsRef.current);
+    setQueueNotice(notice);
+    if (accepted.length === 0) return;
     const { prepared, createdUrls } = await prepareUploadQueueItems(
-      files,
+      accepted,
       activeFallbackDate,
     );
     if (!isMountedRef.current) {
@@ -233,9 +221,22 @@ export function useUploadQueue(fallbackDate: string | null) {
 
   function handleUploadPending() {
     const pendingIds = items
-      .filter((item) => isActionableStatus(item.status))
+      .filter(
+        (item) => isActionableStatus(item.status) && getItemDateGate(item).ok,
+      )
       .map((item) => item.id);
     void runQueue(pendingIds);
+  }
+
+  function handleFixInvalidDatesToToday() {
+    const today = getTodayInManila();
+    setItems((prev) =>
+      prev.map((item) =>
+        isActionableStatus(item.status) && !getItemDateGate(item).ok
+          ? { ...item, logDate: today, timeSource: "manual" }
+          : item,
+      ),
+    );
   }
 
   function handleRetryFailed() {
@@ -276,6 +277,7 @@ export function useUploadQueue(fallbackDate: string | null) {
     setSelectedItemId(null);
     setEditingItemId(null);
     setBatchPanelPref(null);
+    setQueueNotice(null);
   }
 
   function getBatchTargetFilter(): (item: UploadQueueItem) => boolean {
@@ -351,6 +353,10 @@ export function useUploadQueue(fallbackDate: string | null) {
     () => items.filter((item) => isActionableStatus(item.status)),
     [items],
   );
+  const invalidDateCount = useMemo(
+    () => actionableItems.filter((item) => !getItemDateGate(item).ok).length,
+    [actionableItems],
+  );
   const selectedActionableItems = useMemo(
     () => actionableItems.filter((item) => selectedIds.has(item.id)),
     [actionableItems, selectedIds],
@@ -420,6 +426,7 @@ export function useUploadQueue(fallbackDate: string | null) {
     actionableItems,
     batchTargetItems,
     actionableCount,
+    invalidDateCount,
     uploadedCount,
     failedCount,
     progressPercent,
@@ -427,6 +434,8 @@ export function useUploadQueue(fallbackDate: string | null) {
     queueDateSummary,
     uploadedDates,
     isRunningBatch,
+    queueNotice,
+    clearQueueNotice: () => setQueueNotice(null),
     selectedIndex,
     selectedItem,
     setSelectedItemId,
@@ -437,6 +446,7 @@ export function useUploadQueue(fallbackDate: string | null) {
     handleReplaceItemFile,
     removeItem,
     handleUploadPending,
+    handleFixInvalidDatesToToday,
     handleRetryFailed,
     handleRetryOne,
     handleClearUploaded,

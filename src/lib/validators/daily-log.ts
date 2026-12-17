@@ -1,5 +1,10 @@
 import { z } from "zod";
 import { DAILY_LOG_STATUSES } from "@/lib/daily-log/constants";
+import {
+  validateCapturedAtBounds,
+  validateLogDateBounds,
+  validateShiftTimesAndHours,
+} from "@/lib/time/date-gates";
 import { MAX_FULL_IMAGE_BYTES } from "@/lib/validators/media";
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -48,37 +53,60 @@ const optionalTimeSchema = z
     "Enter a valid HH:mm time value.",
   );
 
-export const upsertDailyLogSchema = z.object({
-  logDate: z
-    .string()
-    .trim()
-    .refine(isValidCalendarDate, "Invalid YYYY-MM-DD log date."),
-  timeIn: optionalTimeSchema,
-  timeOut: optionalTimeSchema,
-  breakMinutes: z.preprocess(
-    parseStrictNumber,
-    z
-      .number()
-      .int("Break minutes must be a whole number.")
-      .min(0, "Break minutes cannot be negative.")
-      .max(480, "Break minutes cannot exceed 480.")
-      .default(60),
-  ),
-  renderedHours: z.preprocess(
-    parseStrictNumber,
-    z
-      .number()
-      .min(0, "Rendered hours cannot be negative.")
-      .max(24, "Rendered hours cannot exceed 24 in a day.")
-      .transform((val) => Math.round(val * 100) / 100),
-  ),
-  dayStatus: z.enum(DAILY_LOG_STATUSES).default("regular"),
-  summary: z
-    .string()
-    .trim()
-    .max(2000, "Daily summary must be 2,000 characters or fewer.")
-    .default(""),
-});
+export const upsertDailyLogSchema = z
+  .object({
+    logDate: z
+      .string()
+      .trim()
+      .refine(isValidCalendarDate, "Invalid YYYY-MM-DD log date.")
+      .superRefine((val, ctx) => {
+        const check = validateLogDateBounds(val);
+        if (!check.ok) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: check.message });
+        }
+      }),
+    timeIn: optionalTimeSchema,
+    timeOut: optionalTimeSchema,
+    breakMinutes: z.preprocess(
+      parseStrictNumber,
+      z
+        .number()
+        .int("Break minutes must be a whole number.")
+        .min(0, "Break minutes cannot be negative.")
+        .max(480, "Break minutes cannot exceed 480.")
+        .default(60),
+    ),
+    renderedHours: z.preprocess(
+      parseStrictNumber,
+      z
+        .number()
+        .min(0, "Rendered hours cannot be negative.")
+        .max(24, "Rendered hours cannot exceed 24 in a day.")
+        .transform((val) => Math.round(val * 100) / 100),
+    ),
+    dayStatus: z.enum(DAILY_LOG_STATUSES).default("regular"),
+    summary: z
+      .string()
+      .trim()
+      .max(2000, "Daily summary must be 2,000 characters or fewer.")
+      .default(""),
+  })
+  .superRefine((val, ctx) => {
+    const check = validateShiftTimesAndHours({
+      dayStatus: val.dayStatus,
+      timeIn: val.timeIn,
+      timeOut: val.timeOut,
+      breakMinutes: val.breakMinutes,
+      renderedHours: val.renderedHours,
+    });
+    if (!check.ok) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [check.field],
+        message: check.message,
+      });
+    }
+  });
 
 export const deleteDailyLogSchema = z.object({
   logDate: z
@@ -161,6 +189,12 @@ export const updatePhotoSchema = z.object({
       (val) => TZ_OFFSET_SUFFIX_REGEX.test(val) && !Number.isNaN(Date.parse(val)),
       "Invalid capture timestamp (timezone offset required).",
     )
+    .superRefine((val, ctx) => {
+      const check = validateCapturedAtBounds(val);
+      if (!check.ok) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: check.message });
+      }
+    })
     .optional(),
   resubmit: z.boolean().optional(),
   replacement: photoReplacementSchema.optional(),
@@ -194,6 +228,12 @@ export const bulkUpdatePhotosSchema = z
       .string()
       .trim()
       .refine(isValidCalendarDate, "Invalid YYYY-MM-DD target date.")
+      .superRefine((val, ctx) => {
+        const check = validateLogDateBounds(val);
+        if (!check.ok) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: check.message });
+        }
+      })
       .optional(),
   })
   .refine(

@@ -13,7 +13,7 @@ import { useTransition } from "react";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { Button } from "@/components/ui/button";
 import type { ReportMode } from "@/lib/reports/queries";
-import { addCalendarDays } from "@/lib/time";
+import { addCalendarDays, MIN_WORKSPACE_LOG_DATE } from "@/lib/time";
 import { shiftYearMonth } from "@/lib/timeline/grouping";
 import type {
   TimelineScope,
@@ -213,6 +213,8 @@ export function ReportControls({
               <input
                 type="date"
                 aria-label="Start date"
+                min={MIN_WORKSPACE_LOG_DATE}
+                max={todayManila}
                 value={dateFrom}
                 onChange={(e) =>
                   navigate({ mode: "range", dateFrom: e.target.value })
@@ -222,6 +224,8 @@ export function ReportControls({
               <input
                 type="date"
                 aria-label="End date"
+                min={dateFrom || MIN_WORKSPACE_LOG_DATE}
+                max={todayManila}
                 value={dateTo}
                 onChange={(e) =>
                   navigate({ mode: "range", dateTo: e.target.value })

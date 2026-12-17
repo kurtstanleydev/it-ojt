@@ -1,4 +1,50 @@
+import {
+  calculateRenderedHours,
+  validateLogDateBounds,
+  validateShiftTimesAndHours,
+} from "@/lib/time";
+import type { DailyLogSummaryItem } from "@/lib/timeline/grouping";
 import type { DailyLogStatus } from "@/types/database.types";
+
+export interface SavedDailyLogValues {
+  time_in: string | null;
+  time_out: string | null;
+  break_minutes: number;
+  rendered_hours: number;
+  day_status: DailyLogStatus;
+  summary: string;
+}
+
+export function toHtmlTimeInput(value: string | null | undefined): string {
+  return value ? value.slice(0, 5) : "";
+}
+
+export function isInitiallyOverridden(
+  initialLog: DailyLogSummaryItem | null,
+  defaultBreakMinutes: number,
+): boolean {
+  if (!initialLog || !initialLog.time_in || !initialLog.time_out) return false;
+  const expected = calculateRenderedHours(
+    initialLog.time_in.slice(0, 5),
+    initialLog.time_out.slice(0, 5),
+    initialLog.break_minutes ?? defaultBreakMinutes,
+  );
+  return Math.abs(expected - Number(initialLog.rendered_hours)) > 0.01;
+}
+
+export function validateDailyLogClientInput(input: {
+  logDate: string;
+  dayStatus: DailyLogStatus;
+  timeIn: string | null;
+  timeOut: string | null;
+  breakMinutes: number;
+  renderedHours: number;
+}): string | null {
+  const dateCheck = validateLogDateBounds(input.logDate);
+  if (!dateCheck.ok) return dateCheck.message;
+  const shiftCheck = validateShiftTimesAndHours(input);
+  return shiftCheck.ok ? null : shiftCheck.message;
+}
 
 export interface DailyLogDraft {
   timeIn: string;

@@ -27,6 +27,7 @@ interface UploadItemSheetProps {
   totalCount: number;
   actionableCount: number;
   presetTags?: readonly string[];
+  todayManila?: string;
   isBatchRunning: boolean;
   onClose: () => void;
   onNavigate: (nextIndex: number) => void;
@@ -51,6 +52,7 @@ export function UploadItemSheet({
   totalCount,
   actionableCount,
   presetTags,
+  todayManila,
   isBatchRunning,
   onClose,
   onNavigate,
@@ -267,6 +269,7 @@ export function UploadItemSheet({
             timeValue={item.timeValue}
             tags={item.tags}
             presetTags={presetTags}
+            todayManila={todayManila}
             disabled={isLocked}
             variant="sheet"
             onUpdate={onUpdate}

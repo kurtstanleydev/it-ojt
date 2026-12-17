@@ -67,7 +67,7 @@ export function ReviewRejectSheet({
             type="button"
             variant="destructive"
             size="default"
-            disabled={isBusy}
+            disabled={isBusy || !note.trim()}
             onClick={onConfirm}
           >
             {isBusy ? (
@@ -82,6 +82,7 @@ export function ReviewRejectSheet({
         <form
           onSubmit={(event) => {
             event.preventDefault();
+            if (!note.trim()) return;
             onConfirm();
           }}
           className="space-y-4"
@@ -165,10 +166,10 @@ export function ReviewRejectSheet({
             </div>
           </div>
 
-          {/* Optional custom note */}
+          {/* Required rejection reason note */}
           <div className="space-y-1.5">
             <Label htmlFor="reject-reason-note">
-              Note for intern (optional)
+              Reason for intern
             </Label>
             <Input
               id="reject-reason-note"
@@ -177,7 +178,7 @@ export function ReviewRejectSheet({
               disabled={isBusy}
               value={note}
               onChange={(e) => onNoteChange(e.target.value)}
-              placeholder="Explain what should be fixed before resubmitting…"
+              placeholder="Pick a quick reason above or explain what to fix…"
               className="h-10 text-base sm:h-9 sm:text-xs"
             />
           </div>

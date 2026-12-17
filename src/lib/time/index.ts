@@ -27,3 +27,16 @@ export {
   type MonthWeekSlice,
   type OjtPaceProjection,
 } from "./ojt-calendar";
+
+export {
+  clampReportDateRange,
+  isPreOjtDate,
+  MAX_REPORT_RANGE_DAYS,
+  MAX_UPLOAD_BATCH_SIZE,
+  MIN_WORKSPACE_LOG_DATE,
+  validateCapturedAtBounds,
+  validateLogDateBounds,
+  validateShiftTimesAndHours,
+  type DateGateFailureCode,
+  type DateGateResult,
+} from "./date-gates";

@@ -222,8 +222,8 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
         mode,
         yearMonth,
         weekDate,
-        dateFrom: dateFrom ?? "",
-        dateTo: dateTo ?? "",
+        dateFrom: report.isFullRange ? "" : report.dateFrom,
+        dateTo: report.isFullRange ? "" : report.dateTo,
         isFullRange: report.isFullRange,
         periodLabel,
         scope,
@@ -248,6 +248,9 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
       loggedDaysCount={loggedDaysCount}
       loggedEntriesCount={loggedEntriesCount}
       totalPhotos={report.totalPhotos}
+      pendingPhotosCount={report.pendingPhotosCount}
+      rangeClamped={report.rangeClamped}
+      canReview={canReviewSubmissions(profile.role)}
       progress={report.progress}
       reflectionConfig={reflectionConfig}
       documentsConfig={{

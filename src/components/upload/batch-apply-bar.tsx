@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { UploadQueueItem } from "@/components/upload/upload-item-card";
-import { getTodayInManila } from "@/lib/time";
+import { getTodayInManila, MIN_WORKSPACE_LOG_DATE } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 interface UploadBatchPanelProps {
@@ -14,6 +14,7 @@ interface UploadBatchPanelProps {
   selectedCount: number;
   presets: readonly string[];
   batchDateDraft: string;
+  todayManila?: string;
   onBatchDateDraftChange: (value: string) => void;
   onSelectAll: () => void;
   onClearSelection: () => void;
@@ -28,6 +29,7 @@ export function UploadBatchPanel({
   selectedCount,
   presets,
   batchDateDraft,
+  todayManila,
   onBatchDateDraftChange,
   onSelectAll,
   onClearSelection,
@@ -250,6 +252,8 @@ export function UploadBatchPanel({
           <input
             type="date"
             aria-label="Apply date to targeted photos"
+            min={MIN_WORKSPACE_LOG_DATE}
+            max={todayManila ?? getTodayInManila()}
             value={batchDateDraft}
             onChange={(e) => onBatchDateDraftChange(e.target.value)}
             className="h-9 min-w-0 flex-1 rounded-md border border-input bg-field px-2.5 font-mono text-base text-foreground tabular-nums focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/15 sm:h-8 sm:text-xs md:w-[144px] md:flex-initial"

@@ -2,6 +2,7 @@
 
 import {
   AlertCircle,
+  CalendarClock,
   Check,
   Clock,
   Loader2,
@@ -9,6 +10,7 @@ import {
   RotateCcw,
   Trash2,
 } from "lucide-react";
+import Link from "next/link";
 import { ShiftTimelineBar } from "@/components/daily-log/shift-timeline-bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +27,37 @@ const SHIFT_PRESETS = [
   { label: "8–5", timeIn: "08:00", timeOut: "17:00" },
   { label: "9–6", timeIn: "09:00", timeOut: "18:00" },
 ] as const;
+
+export function DailyLogDateGateCard({
+  message,
+  todayManila,
+}: {
+  message: string;
+  todayManila?: string;
+}) {
+  return (
+    <div className="space-y-2.5">
+      <div className="flex items-center gap-2">
+        <CalendarClock
+          className="h-4 w-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <h2 className="text-xs font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+          Daily Log
+        </h2>
+      </div>
+      <p className="text-xs leading-relaxed text-muted-foreground">{message}</p>
+      {todayManila ? (
+        <Link
+          href={`/day/${todayManila}`}
+          className="inline-flex h-8 items-center rounded-md border border-border bg-canvas px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-subtle"
+        >
+          Go to today
+        </Link>
+      ) : null}
+    </div>
+  );
+}
 
 interface DailyLogFormHeaderProps {
   hasPendingDraft: boolean;

@@ -3,6 +3,10 @@ import {
   MAX_FULL_IMAGE_BYTES,
   MAX_THUMB_IMAGE_BYTES,
 } from "@/lib/media/media-constants";
+import {
+  validateCapturedAtBounds,
+  validateLogDateBounds,
+} from "@/lib/time/date-gates";
 
 export { MAX_FULL_IMAGE_BYTES, MAX_THUMB_IMAGE_BYTES };
 
@@ -29,7 +33,13 @@ export const presignUploadSchema = z.object({
   logDate: z
     .string()
     .trim()
-    .refine(isValidCalendarDate, "Invalid YYYY-MM-DD logDate."),
+    .refine(isValidCalendarDate, "Invalid YYYY-MM-DD logDate.")
+    .superRefine((val, ctx) => {
+      const check = validateLogDateBounds(val);
+      if (!check.ok) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: check.message });
+      }
+    }),
   fullSizeBytes: z
     .number()
     .int()
@@ -52,7 +62,13 @@ export const commitPhotoSchema = z.object({
     .refine(
       (val) => TZ_OFFSET_SUFFIX_REGEX.test(val) && !Number.isNaN(Date.parse(val)),
       "Invalid capturedAt timestamp (timezone offset required).",
-    ),
+    )
+    .superRefine((val, ctx) => {
+      const check = validateCapturedAtBounds(val);
+      if (!check.ok) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: check.message });
+      }
+    }),
   caption: z.string().trim().max(1000, "Note must be 1,000 characters or fewer.").default(""),
   tags: z
     .array(z.string().trim().min(1).max(32))
@@ -92,18 +108,28 @@ export const signMediaSchema = z.object({
 
 export const photoIdParamSchema = z.string().uuid("Invalid photo ID.");
 
-export const reviewPhotosSchema = z.object({
-  photoIds: z
-    .array(z.string().uuid("Invalid photo ID."))
-    .min(1, "Select at least one photo.")
-    .max(100, "Maximum of 100 photos per review action."),
-  decision: z.enum(["approved", "rejected", "pending"]),
-  reviewNote: z
-    .string()
-    .trim()
-    .max(400, "Review note must be 400 characters or fewer.")
-    .default(""),
-});
+export const reviewPhotosSchema = z
+  .object({
+    photoIds: z
+      .array(z.string().uuid("Invalid photo ID."))
+      .min(1, "Select at least one photo.")
+      .max(100, "Maximum of 100 photos per review action."),
+    decision: z.enum(["approved", "rejected", "pending"]),
+    reviewNote: z
+      .string()
+      .trim()
+      .max(400, "Review note must be 400 characters or fewer.")
+      .default(""),
+  })
+  .superRefine((val, ctx) => {
+    if (val.decision === "rejected" && val.reviewNote.trim().length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["reviewNote"],
+        message: "Add a quick reason or note before rejecting.",
+      });
+    }
+  });
 
 export type PresignUploadInput = z.infer<typeof presignUploadSchema>;
 export type CommitPhotoInput = z.infer<typeof commitPhotoSchema>;

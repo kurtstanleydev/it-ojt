@@ -19,11 +19,15 @@ import {
   formatUploadBytes,
   UploadItemMetaFields,
 } from "@/components/upload/upload-item-meta-fields";
+import { getItemDateGate } from "@/components/upload/upload-queue-helpers";
+import { isPreOjtDate } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 interface UploadGridCardProps {
   item: UploadQueueItem;
   presetTags?: readonly string[];
+  todayManila?: string;
+  ojtStartDate?: string | null;
   isBatchRunning?: boolean;
   selected: boolean;
   hasAnySelection: boolean;
@@ -45,6 +49,8 @@ interface UploadGridCardProps {
 export function UploadGridCard({
   item,
   presetTags,
+  todayManila,
+  ojtStartDate = null,
   isBatchRunning = false,
   selected,
   hasAnySelection,
@@ -63,7 +69,10 @@ export function UploadGridCard({
   const isUploaded = item.status === "uploaded";
   const isError = item.status === "error";
   const isLocked = isBusy || isBatchRunning || isUploaded;
-  const needsDateCheck = item.timeSource === "now" && !isUploaded;
+  const dateGate = getItemDateGate(item);
+  const hasDateError = !dateGate.ok;
+  const isPreOjt = dateGate.ok && !isUploaded && isPreOjtDate(item.logDate, ojtStartDate);
+  const needsDateCheck = dateGate.ok && item.timeSource === "now" && !isUploaded;
 
   const sizeLabel = item.compressedSizeBytes
     ? `${formatUploadBytes(item.file.size)} → ${formatUploadBytes(item.compressedSizeBytes)}`
@@ -75,7 +84,7 @@ export function UploadGridCard({
         "group flex flex-col overflow-hidden rounded-xl border bg-surface transition-[border-color,box-shadow] duration-120",
         selected
           ? "border-primary ring-1 ring-primary/25"
-          : isError
+          : isError || hasDateError
             ? "border-destructive/50"
             : isUploaded
               ? "border-status-success/35"
@@ -195,7 +204,15 @@ export function UploadGridCard({
               <span className="truncate rounded bg-zinc-950/75 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-white tabular-nums backdrop-blur-sm">
                 {item.logDate} · {item.timeValue}
               </span>
-              {needsDateCheck ? (
+              {hasDateError ? (
+                <span className="shrink-0 rounded bg-destructive px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                  {dateGate.code === "future" ? "Future date" : "Invalid date"}
+                </span>
+              ) : isPreOjt ? (
+                <span className="shrink-0 rounded bg-amber-500/90 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-950">
+                  Pre-OJT
+                </span>
+              ) : needsDateCheck ? (
                 <span className="shrink-0 rounded bg-amber-500/90 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-950">
                   Check date
                 </span>
@@ -280,6 +297,14 @@ export function UploadGridCard({
           ) : null}
         </div>
 
+        {/* Inline Date Gate Error */}
+        {!dateGate.ok ? (
+          <p role="alert" className="flex items-center gap-1.5 text-[11.5px] font-medium text-destructive">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{dateGate.message}</span>
+          </p>
+        ) : null}
+
         {/* Inline Error + Retry */}
         {item.errorMessage ? (
           <div
@@ -317,6 +342,7 @@ export function UploadGridCard({
               timeValue={item.timeValue}
               tags={item.tags}
               presetTags={presetTags}
+              todayManila={todayManila}
               disabled={isLocked}
               variant="card"
               onUpdate={onUpdate}

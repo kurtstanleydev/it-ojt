@@ -258,6 +258,7 @@ export function ReviewInspectorPane({
             <form
               onSubmit={(event) => {
                 event.preventDefault();
+                if (!inlineRejectNote.trim()) return;
                 onConfirmInlineReject();
               }}
               className="space-y-2.5"
@@ -321,8 +322,8 @@ export function ReviewInspectorPane({
                     onCloseInlineReject();
                   }
                 }}
-                placeholder="Optional note for intern…"
-                aria-label="Rejection note for intern"
+                placeholder="Pick a reason above or write a short note…"
+                aria-label="Rejection reason for intern"
                 className="h-8 text-xs"
               />
 
@@ -341,7 +342,7 @@ export function ReviewInspectorPane({
                   type="submit"
                   variant="destructive"
                   size="sm"
-                  disabled={isBusy}
+                  disabled={isBusy || !inlineRejectNote.trim()}
                   className="h-8"
                 >
                   {isBusy ? (

@@ -18,8 +18,10 @@ import {
   formatUploadBytes,
   UploadItemMetaFields,
 } from "@/components/upload/upload-item-meta-fields";
+import { getItemDateGate } from "@/components/upload/upload-queue-helpers";
 import type { CompressedPhotoVariants } from "@/lib/media/compress-webp";
 import type { CaptureTimeSource } from "@/lib/media/exif";
+import { isPreOjtDate } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 export const OJT_TAG_PRESETS = [
@@ -57,6 +59,8 @@ export interface UploadQueueItem {
 interface UploadItemCardProps {
   item: UploadQueueItem;
   presetTags?: readonly string[];
+  todayManila?: string;
+  ojtStartDate?: string | null;
   isBatchRunning?: boolean;
   selected?: boolean;
   onToggleSelect?: (id: string) => void;
@@ -77,6 +81,8 @@ interface UploadItemCardProps {
 export function UploadItemCard({
   item,
   presetTags,
+  todayManila,
+  ojtStartDate = null,
   isBatchRunning = false,
   selected = false,
   onToggleSelect,
@@ -91,7 +97,9 @@ export function UploadItemCard({
     item.status === "uploading" ||
     item.status === "saving";
   const isLocked = isBusy || isBatchRunning || item.status === "uploaded";
-  const needsDateCheck = item.timeSource === "now" && item.status !== "uploaded";
+  const dateGate = getItemDateGate(item);
+  const isPreOjt = dateGate.ok && item.status !== "uploaded" && isPreOjtDate(item.logDate, ojtStartDate);
+  const needsDateCheck = dateGate.ok && item.timeSource === "now" && item.status !== "uploaded";
 
   if (item.status === "uploaded") {
     return (
@@ -280,7 +288,15 @@ export function UploadItemCard({
               </span>
             </button>
 
-            {needsDateCheck ? (
+            {!dateGate.ok ? (
+              <span className="rounded bg-destructive/15 px-1.5 py-0.5 text-[10px] font-medium text-destructive">
+                {dateGate.code === "future" ? "Future date" : "Invalid date"}
+              </span>
+            ) : isPreOjt ? (
+              <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">
+                Pre-OJT
+              </span>
+            ) : needsDateCheck ? (
               <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">
                 Check date
               </span>
@@ -337,6 +353,7 @@ export function UploadItemCard({
             timeValue={item.timeValue}
             tags={item.tags}
             presetTags={presetTags}
+            todayManila={todayManila}
             disabled={isLocked}
             variant="card"
             onUpdate={onUpdate}

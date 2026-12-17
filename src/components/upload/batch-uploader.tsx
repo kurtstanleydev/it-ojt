@@ -28,12 +28,16 @@ const PhotoEditorDialog = dynamic(
 interface BatchUploaderProps {
   presetTags?: string[];
   fallbackDate?: string | null;
+  todayManila?: string;
+  ojtStartDate?: string | null;
   isAdmin?: boolean;
 }
 
 export function BatchUploader({
   presetTags,
   fallbackDate = null,
+  todayManila,
+  ojtStartDate = null,
   isAdmin = false,
 }: BatchUploaderProps) {
   const queue = useUploadQueue(fallbackDate);
@@ -103,12 +107,14 @@ export function BatchUploader({
       <UploadQueueHeader
         totalCount={queue.items.length}
         actionableCount={queue.actionableCount}
+        invalidDateCount={queue.invalidDateCount}
         uploadedCount={queue.uploadedCount}
         failedCount={queue.failedCount}
         progressPercent={queue.progressPercent}
         totalQueueBytes={queue.totalQueueBytes}
         queueDateSummary={queue.queueDateSummary}
         activeFallbackDate={queue.activeFallbackDate}
+        queueNotice={queue.queueNotice}
         viewMode={queue.viewMode}
         isBatchPanelOpen={queue.isBatchPanelOpen}
         selectedCount={queue.selectedCount}
@@ -116,6 +122,8 @@ export function BatchUploader({
         isAdmin={isAdmin}
         uploadedDates={queue.uploadedDates}
         onClearFallbackDate={queue.clearFallbackDate}
+        onDismissQueueNotice={queue.clearQueueNotice}
+        onFixInvalidDates={queue.handleFixInvalidDatesToToday}
         onViewModeChange={queue.setViewMode}
         onToggleBatchPanel={queue.toggleBatchPanel}
         onAddMore={() => addMoreInputRef.current?.click()}
@@ -143,6 +151,7 @@ export function BatchUploader({
               selectedCount={queue.selectedCount}
               presets={activePresets}
               batchDateDraft={queue.batchDateDraft}
+              todayManila={todayManila}
               onBatchDateDraftChange={queue.setBatchDateDraft}
               onSelectAll={queue.selectAllActionable}
               onClearSelection={queue.clearSelection}
@@ -169,6 +178,8 @@ export function BatchUploader({
                   key={item.id}
                   item={item}
                   presetTags={presetTags}
+                  todayManila={todayManila}
+                  ojtStartDate={ojtStartDate}
                   isBatchRunning={queue.isRunningBatch}
                   selected={queue.selectedIds.has(item.id)}
                   hasAnySelection={queue.selectedCount > 0}
@@ -201,6 +212,8 @@ export function BatchUploader({
                   key={item.id}
                   item={item}
                   presetTags={presetTags}
+                  todayManila={todayManila}
+                  ojtStartDate={ojtStartDate}
                   isBatchRunning={queue.isRunningBatch}
                   selected={queue.selectedIds.has(item.id)}
                   onToggleSelect={queue.toggleSelectItem}
@@ -219,7 +232,7 @@ export function BatchUploader({
               <Button
                 type="button"
                 size="lg"
-                disabled={queue.isRunningBatch}
+                disabled={queue.isRunningBatch || queue.invalidDateCount > 0}
                 onClick={queue.handleUploadPending}
                 className="pointer-events-auto w-full rounded-full shadow-[0_10px_28px_-6px_rgb(9_9_11_/_0.42)] dark:shadow-[0_12px_32px_-4px_rgb(0_0_0_/_0.75)]"
               >
@@ -239,6 +252,7 @@ export function BatchUploader({
         totalCount={queue.items.length}
         actionableCount={queue.actionableCount}
         presetTags={presetTags}
+        todayManila={todayManila}
         isBatchRunning={queue.isRunningBatch}
         onClose={() => queue.setSelectedItemId(null)}
         onNavigate={(nextIdx) => {

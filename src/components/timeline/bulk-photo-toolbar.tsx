@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { getTodayInManila, MIN_WORKSPACE_LOG_DATE } from "@/lib/time";
 import type { TimelinePhotoItem } from "@/lib/timeline/grouping";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/types/database.types";
@@ -386,6 +387,8 @@ export function BulkPhotoToolbar({
             </span>
             <Input
               type="date"
+              min={MIN_WORKSPACE_LOG_DATE}
+              max={getTodayInManila()}
               value={targetDate}
               onChange={(e) => setTargetDate(e.target.value)}
               className="h-8 font-mono tabular-nums"

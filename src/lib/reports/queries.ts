@@ -7,7 +7,12 @@ import {
   type WeeklyReflectionRecord,
 } from "@/lib/reports/weekly-reflection-service";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { getIsoWeekBounds, getOjtWeekNumber, getTodayInManila } from "@/lib/time";
+import {
+  clampReportDateRange,
+  getIsoWeekBounds,
+  getOjtWeekNumber,
+  getTodayInManila,
+} from "@/lib/time";
 import {
   formatDateRangeLabel,
   formatMonthHeading,
@@ -61,6 +66,8 @@ export interface ReportPageData {
   progress: OjtProgressSummary;
   periodRenderedHours: number;
   totalPhotos: number;
+  pendingPhotosCount: number;
+  rangeClamped: boolean;
   days: ReportDayRow[];
   allPhotos: TimelinePhotoItem[];
   members: WorkspaceMemberSummary[];
@@ -85,11 +92,13 @@ export async function getReportPageData(params: {
   const filteredUserId = scope === "mine" ? currentUserId : validMemberId;
   const progressTargetUserId = filteredUserId ?? currentUserId;
 
-  let rangeFrom = params.dateFrom ?? null;
-  let rangeTo = params.dateTo ?? null;
-  if (rangeFrom && rangeTo && rangeFrom > rangeTo) {
-    [rangeFrom, rangeTo] = [rangeTo, rangeFrom];
-  }
+  const clamped = clampReportDateRange(
+    params.dateFrom ?? null,
+    params.dateTo ?? null,
+  );
+  const rangeFrom = clamped.dateFrom;
+  const rangeTo = clamped.dateTo;
+  const rangeClamped = mode === "range" && clamped.wasClamped;
   const isFullRange = mode === "range" && !rangeFrom && !rangeTo;
 
   const queryBounds: { dateFrom: string | null; dateTo: string | null } =
@@ -205,6 +214,27 @@ export async function getReportPageData(params: {
     return rows;
   }
 
+  async function fetchPendingPhotosCount(): Promise<number> {
+    let query = supabase
+      .from("photos")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "pending");
+    if (queryBounds.dateFrom) {
+      query = query.gte("log_date", queryBounds.dateFrom);
+    }
+    if (queryBounds.dateTo) {
+      query = query.lte("log_date", queryBounds.dateTo);
+    }
+    if (filteredUserId) {
+      query = query.eq("user_id", filteredUserId);
+    }
+    const { count, error } = await query;
+    if (error) {
+      return 0;
+    }
+    return count ?? 0;
+  }
+
   const [
     authState,
     queriedMembers,
@@ -212,6 +242,7 @@ export async function getReportPageData(params: {
     queriedHours,
     logRows,
     rawPhotos,
+    pendingPhotosCount,
   ] = await Promise.all([
     getAuthUserAndProfile(),
     scope === "team" ? getWorkspaceMembers() : Promise.resolve(null),
@@ -219,6 +250,7 @@ export async function getReportPageData(params: {
     getInternTotalRenderedHours(progressTargetUserId),
     fetchAllLogs(),
     fetchAllPhotos(),
+    fetchPendingPhotosCount(),
   ]);
 
   const currentProfile = authState.profile;
@@ -388,6 +420,8 @@ export async function getReportPageData(params: {
     progress,
     periodRenderedHours: Math.round(periodRenderedHours * 100) / 100,
     totalPhotos: allPhotos.length,
+    pendingPhotosCount,
+    rangeClamped,
     days,
     allPhotos,
     members,

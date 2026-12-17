@@ -1,6 +1,7 @@
 "use client";
 
-import { BookOpen, FileText } from "lucide-react";
+import { AlertCircle, BookOpen, FileText } from "lucide-react";
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { OjtDocumentsCard } from "@/components/export/ojt-documents-card";
 import {
@@ -29,6 +30,9 @@ interface ReportStudioShellProps {
   loggedDaysCount: number;
   loggedEntriesCount: number;
   totalPhotos: number;
+  pendingPhotosCount?: number;
+  rangeClamped?: boolean;
+  canReview?: boolean;
   progress: OjtProgressSummary;
   reflectionConfig: {
     key: string;
@@ -58,6 +62,9 @@ export function ReportStudioShell({
   loggedDaysCount,
   loggedEntriesCount,
   totalPhotos,
+  pendingPhotosCount = 0,
+  rangeClamped = false,
+  canReview = false,
   progress,
   reflectionConfig,
   documentsConfig,
@@ -142,6 +149,30 @@ export function ReportStudioShell({
 
         {/* Hairline Filter & Period Strip */}
         <ReportControls {...controls} />
+
+        {/* Soft Gate Notices (unapproved photos / clamped range) */}
+        {pendingPhotosCount > 0 || rangeClamped ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/8 px-3.5 py-2 text-xs text-amber-800 dark:text-amber-300">
+            <span className="inline-flex items-center gap-1.5">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                {pendingPhotosCount > 0
+                  ? `${pendingPhotosCount} pending ${pendingPhotosCount === 1 ? "photo" : "photos"} in this period ${pendingPhotosCount === 1 ? "is" : "are"} excluded from official exports until approved.`
+                  : null}
+                {pendingPhotosCount > 0 && rangeClamped ? " · " : null}
+                {rangeClamped ? "Date range capped at 366 days." : null}
+              </span>
+            </span>
+            {pendingPhotosCount > 0 ? (
+              <Link
+                href={canReview ? "/review?status=pending" : "/"}
+                className="shrink-0 font-medium underline underline-offset-4 hover:opacity-80"
+              >
+                {canReview ? "Review queue" : "View timeline"}
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
 
         {/* Mobile Action-First KPI Card + Utility Drawer Tiles */}
         <ReportMobileDashboard

@@ -57,13 +57,13 @@ describe("daily-log & weekly-reflection validators", () => {
     expect(parsedDefault.dayStatus).toBe("regular");
 
     const parsedHoliday = upsertDailyLogSchema.parse({
-      logDate: "2026-12-25",
+      logDate: "2026-11-30",
       timeIn: null,
       timeOut: null,
       breakMinutes: 0,
       renderedHours: 0,
       dayStatus: "holiday",
-      summary: "Christmas Day",
+      summary: "Bonifacio Day",
     });
     expect(parsedHoliday.dayStatus).toBe("holiday");
   });
