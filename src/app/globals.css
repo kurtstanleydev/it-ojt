@@ -316,6 +316,15 @@
     overflow: hidden;
   }
 
+  /* Lock desktop workspace root so only <main> scrolls and the sidebar can never drift off-screen */
+  @media screen and (min-width: 768px) and (min-height: 541px) {
+    html:has([data-workspace-shell]),
+    body:has([data-workspace-shell]) {
+      height: 100dvh;
+      overflow: hidden;
+    }
+  }
+
   input:user-invalid {
     border-color: var(--status-danger);
   }
