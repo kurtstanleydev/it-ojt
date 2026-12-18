@@ -145,6 +145,7 @@ export function WorkspacePresenceBridge({
     }
 
     function disconnect() {
+      activeGen += 1;
       channelRef.current = null;
       lastTrackedSigRef.current = "";
       cleanupChannel?.();
@@ -153,8 +154,8 @@ export function WorkspacePresenceBridge({
 
     async function connect() {
       if (cancelled || document.visibilityState === "hidden") return;
-      const gen = ++activeGen;
       disconnect();
+      const gen = activeGen;
 
       try {
         const { createClient } = await import("@/lib/supabase/client");

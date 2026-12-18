@@ -1,5 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { cache } from "react";
 import { presignPhotoReadBatch } from "@/lib/r2/presign";
 
 const STORED_AVATAR_KEY_REGEX =
@@ -53,14 +54,14 @@ export async function resolveAvatarUrlMap(
   return map;
 }
 
-export async function resolveAvatarUrl(
-  raw: string | null | undefined,
-): Promise<string | null> {
-  if (!raw) return null;
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  if (trimmed.startsWith("https://")) return trimmed;
-  if (!isStoredAvatarKey(trimmed)) return null;
-  const resolved = await resolveAvatarUrlMap([trimmed]);
-  return resolved.get(trimmed) ?? null;
-}
+export const resolveAvatarUrl = cache(
+  async (raw: string | null | undefined): Promise<string | null> => {
+    if (!raw) return null;
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    if (trimmed.startsWith("https://")) return trimmed;
+    if (!isStoredAvatarKey(trimmed)) return null;
+    const resolved = await resolveAvatarUrlMap([trimmed]);
+    return resolved.get(trimmed) ?? null;
+  },
+);

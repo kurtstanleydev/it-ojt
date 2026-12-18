@@ -4,7 +4,7 @@ import {
   getForwardedClientIp,
   parseJsonWithSchema,
 } from "@/lib/api/route-helpers";
-import { requireApiWorkspaceMember } from "@/lib/auth/session";
+import { requireApiWorkspaceAnyModule } from "@/lib/auth/session";
 import {
   signMediaForMember,
   signMediaForShareToken,
@@ -43,7 +43,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ urls: result.urls, expiresInSeconds: result.expiresInSeconds });
   }
 
-  const auth = await requireApiWorkspaceMember();
+  const auth = await requireApiWorkspaceAnyModule(
+    source === "feed" ? ["feed"] : ["timeline", "reports", "review"],
+  );
   if (!auth.ok) return auth.response;
 
   const result = await signMediaForMember(photoIds, variant, source);

@@ -1,4 +1,5 @@
 import "server-only";
+import { hasModuleAccess } from "@/lib/auth/modules";
 import { normalizeDayStatus } from "@/lib/daily-log/constants";
 import { getUserNotifications } from "@/lib/notifications/notification-service";
 import { canReviewSubmissions } from "@/lib/auth/roles";
@@ -41,10 +42,21 @@ interface TodayLogDetailRow {
 export async function getWorldInitialData(params: {
   currentUserId: string;
   role: ProfileRole;
+  enabledModules?: readonly string[] | null;
   rawUiPreferences: Json | null;
 }): Promise<WorldInitialData> {
-  const { currentUserId, role, rawUiPreferences } = params;
-  const isAdmin = canReviewSubmissions(role);
+  const {
+    currentUserId,
+    role,
+    enabledModules = null,
+    rawUiPreferences,
+  } = params;
+  const isAdmin =
+    canReviewSubmissions(role) &&
+    hasModuleAccess(role, enabledModules, "review");
+  const canSeeTimeline = hasModuleAccess(role, enabledModules, "timeline");
+  const canSeeFeed = hasModuleAccess(role, enabledModules, "feed");
+  const canSeeReports = hasModuleAccess(role, enabledModules, "reports");
   const supabase = await createServerSupabaseClient();
   const todayManila = getTodayInManila();
   const weekBounds = getIsoWeekBounds(todayManila);
@@ -117,36 +129,47 @@ export async function getWorldInitialData(params: {
       .from("profiles")
       .select("id, ui_preferences")
       .then((res) => (res.error ? [] : (res.data ?? []))),
-    fetchAllTeamLogs(),
-    fetchTodayDetails(),
-    supabase
-      .from("photos")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "approved"),
+    canSeeTimeline ? fetchAllTeamLogs() : Promise.resolve([] as WorldLogHoursRow[]),
+    canSeeTimeline ? fetchTodayDetails() : Promise.resolve([] as TodayLogDetailRow[]),
+    canSeeTimeline
+      ? supabase
+          .from("photos")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "approved")
+      : Promise.resolve({ count: 0 }),
     isAdmin
       ? supabase
           .from("photos")
           .select("id", { count: "exact", head: true })
           .eq("status", "pending")
       : Promise.resolve({ count: 0 }),
-    supabase
-      .from("feed_posts")
-      .select("id", { count: "exact", head: true }),
-    supabase
-      .from("feed_post_media")
-      .select("id, post_id, thumb_r2_key, created_at")
-      .order("created_at", { ascending: false })
-      .limit(MAX_POLAROIDS),
-    supabase
-      .from("feed_posts")
-      .select("id, user_id, body, posted_at")
-      .eq("visibility", "team")
-      .order("posted_at", { ascending: false })
-      .limit(MAX_CORKBOARD_POSTS),
-    getWeeklyReflectionForUser(currentUserId, weekBounds.weekStart),
+    canSeeFeed
+      ? supabase
+          .from("feed_posts")
+          .select("id", { count: "exact", head: true })
+      : Promise.resolve({ count: 0 }),
+    canSeeFeed
+      ? supabase
+          .from("feed_post_media")
+          .select("id, post_id, thumb_r2_key, created_at")
+          .order("created_at", { ascending: false })
+          .limit(MAX_POLAROIDS)
+      : Promise.resolve({ data: [] as Array<{ id: string; post_id: string; thumb_r2_key: string; created_at: string }> }),
+    canSeeFeed
+      ? supabase
+          .from("feed_posts")
+          .select("id, user_id, body, posted_at")
+          .eq("visibility", "team")
+          .order("posted_at", { ascending: false })
+          .limit(MAX_CORKBOARD_POSTS)
+      : Promise.resolve({ data: [] as Array<{ id: string; user_id: string; body: string; posted_at: string }> }),
+    canSeeReports
+      ? getWeeklyReflectionForUser(currentUserId, weekBounds.weekStart)
+      : Promise.resolve(null),
     getUserNotifications({
       userId: currentUserId,
       role,
+      enabledModules,
       rawUiPreferences,
     }).catch(() => ({ items: [], unreadCount: 0, readAt: null })),
   ]);

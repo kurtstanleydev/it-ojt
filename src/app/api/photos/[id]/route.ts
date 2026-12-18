@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { canReviewSubmissions } from "@/lib/auth/roles";
-import { requireApiWorkspaceMember } from "@/lib/auth/session";
+import { requireApiWorkspaceAnyModule } from "@/lib/auth/session";
 import { deletePhotoRecord, updatePhotoRecord } from "@/lib/photos/photo-service";
 import { updatePhotoSchema } from "@/lib/validators/daily-log";
 import { photoIdParamSchema } from "@/lib/validators/media";
@@ -10,7 +10,7 @@ interface RouteContext {
 }
 
 export async function PATCH(request: Request, context: RouteContext) {
-  const auth = await requireApiWorkspaceMember();
+  const auth = await requireApiWorkspaceAnyModule(["timeline", "upload"]);
   if (!auth.ok) return auth.response;
 
   const parsedId = photoIdParamSchema.safeParse((await context.params).id);
@@ -45,7 +45,7 @@ export async function PATCH(request: Request, context: RouteContext) {
 }
 
 export async function DELETE(_request: Request, context: RouteContext) {
-  const auth = await requireApiWorkspaceMember();
+  const auth = await requireApiWorkspaceAnyModule(["timeline", "upload"]);
   if (!auth.ok) return auth.response;
   const parsedId = photoIdParamSchema.safeParse((await context.params).id);
   if (!parsedId.success) {

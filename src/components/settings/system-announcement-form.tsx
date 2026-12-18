@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { CharCounter } from "@/components/ui/char-counter";
+import { toManilaDateParts } from "@/lib/time";
 import { toast } from "@/lib/ui/toast";
 import { cn } from "@/lib/utils";
 import {
@@ -29,12 +30,12 @@ const TONE_OPTIONS: {
   { value: "urgent", label: "Urgent", Icon: AlertTriangle },
 ];
 
-function toDatetimeLocalValue(iso: string | null | undefined): string {
+function toManilaDatetimeLocalValue(iso: string | null | undefined): string {
   if (!iso) return "";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const parts = toManilaDateParts(date);
+  return `${parts.logDate}T${parts.timeHHmm}`;
 }
 
 export function SystemAnnouncementForm({
@@ -50,7 +51,7 @@ export function SystemAnnouncementForm({
     initialAnnouncement?.tone ?? "info",
   );
   const [expiresLocal, setExpiresLocal] = useState(() =>
-    toDatetimeLocalValue(initialAnnouncement?.expiresAt),
+    toManilaDatetimeLocalValue(initialAnnouncement?.expiresAt),
   );
   const [saving, setSaving] = useState(false);
   const [clearing, setClearing] = useState(false);
@@ -68,7 +69,7 @@ export function SystemAnnouncementForm({
     setSaving(true);
     try {
       const expiresAt = expiresLocal
-        ? new Date(expiresLocal).toISOString()
+        ? new Date(`${expiresLocal}:00+08:00`).toISOString()
         : null;
       const res = await fetch("/api/workspace/announcement", {
         method: "PATCH",

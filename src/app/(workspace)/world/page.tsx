@@ -25,6 +25,7 @@ export default async function WorldPage() {
   const initialData = await getWorldInitialData({
     currentUserId: user.id,
     role: profile.role,
+    enabledModules: profile.enabled_modules,
     rawUiPreferences: profile.ui_preferences,
   });
 

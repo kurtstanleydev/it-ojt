@@ -6,7 +6,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { DailyLogForm } from "@/components/daily-log/daily-log-form";
 import { Button } from "@/components/ui/button";
-import { calculateRenderedHours, getCurrentManilaTimeHHmm } from "@/lib/time";
+import {
+  calculateRenderedHours,
+  getCurrentManilaTimeHHmm,
+  getTodayInManila,
+} from "@/lib/time";
 import {
   formatDayHeading,
   type DailyLogSummaryItem,
@@ -90,8 +94,9 @@ export function QuickLogTodayButton({
     if (!todayLog?.time_in) return;
     const timeInHHmm = todayLog.time_in.slice(0, 5);
     const previewOutHHmm = getCurrentManilaTimeHHmm();
+    const liveTodayManila = getTodayInManila();
 
-    if (previewOutHHmm <= timeInHHmm) {
+    if (liveTodayManila === todayManila && previewOutHHmm <= timeInHHmm) {
       const shouldCancel = await confirmAction({
         title: "Clocked in less than a minute ago",
         description:
@@ -151,10 +156,11 @@ export function QuickLogTodayButton({
   }
 
   async function handleQuickClockIn() {
+    const liveTodayManila = getTodayInManila();
     const previewInHHmm = getCurrentManilaTimeHHmm();
     const confirmed = await confirmAction({
       title: "Clock in for today?",
-      meta: `${formatDayHeading(todayManila)} · Start at ${previewInHHmm} PHT`,
+      meta: `${formatDayHeading(liveTodayManila)} · Start at ${previewInHHmm} PHT`,
       confirmLabel: "Clock in",
     });
     if (!confirmed) return;
@@ -167,7 +173,7 @@ export function QuickLogTodayButton({
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          logDate: todayManila,
+          logDate: liveTodayManila,
           timeIn: nowHHmm,
           timeOut: null,
           breakMinutes: defaultBreakMinutes,

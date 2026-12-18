@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireApiWorkspaceMember } from "@/lib/auth/session";
+import { requireApiWorkspaceModule } from "@/lib/auth/session";
 import { createFeedCommentRecord } from "@/lib/feed/feed-interactions-service";
 import {
   createFeedCommentSchema,
@@ -11,7 +11,7 @@ interface RouteContext {
 }
 
 export async function POST(request: Request, context: RouteContext) {
-  const auth = await requireApiWorkspaceMember();
+  const auth = await requireApiWorkspaceModule("feed");
   if (!auth.ok) return auth.response;
 
   const parsedId = feedIdParamSchema.safeParse((await context.params).id);

@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
-import { requireApiWorkspaceMember } from "@/lib/auth/session";
+import { enforcePresignRateLimit } from "@/lib/api/rate-limit";
+import { requireApiWorkspaceModule } from "@/lib/auth/session";
 import { presignPhotoUpload } from "@/lib/r2/presign";
 import { presignUploadSchema } from "@/lib/validators/media";
 
 export async function POST(request: Request) {
-  const auth = await requireApiWorkspaceMember();
-  if (!auth.ok) {
-    return auth.response;
-  }
+  const auth = await requireApiWorkspaceModule("upload");
+  if (!auth.ok) return auth.response;
+  const limited = await enforcePresignRateLimit("photos", auth.user.id, 120);
+  if (limited) return limited;
 
   let body: unknown;
   try {

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { parseJsonWithSchema } from "@/lib/api/route-helpers";
 import { canReviewSubmissions } from "@/lib/auth/roles";
-import { requireApiWorkspaceMember } from "@/lib/auth/session";
+import { requireApiWorkspaceModule } from "@/lib/auth/session";
 import {
   commitOjtDocumentRecord,
   listOjtDocuments,
@@ -9,7 +9,7 @@ import {
 import { commitDocumentSchema } from "@/lib/validators/documents";
 
 export async function GET() {
-  const auth = await requireApiWorkspaceMember();
+  const auth = await requireApiWorkspaceModule("reports");
   if (!auth.ok) return auth.response;
 
   const documents = await listOjtDocuments({
@@ -19,7 +19,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireApiWorkspaceMember();
+  const auth = await requireApiWorkspaceModule("reports");
   if (!auth.ok) return auth.response;
 
   const parsed = await parseJsonWithSchema(

@@ -15,6 +15,7 @@ import { ShareLinkRow } from "@/components/share/share-link-row";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { isOjtTrackedUser } from "@/lib/auth/modules";
 import { isInternTrackedRole } from "@/lib/auth/roles";
 import { toast } from "@/lib/ui/toast";
 import type { ShareLinkListItem } from "@/lib/share/share-service";
@@ -52,17 +53,19 @@ export function ShareLinkManager({
   serverNowMs,
 }: ShareLinkManagerProps) {
   const router = useRouter();
-  const selectableInterns = members.filter((m) => isInternTrackedRole(m.role));
+  const selectableInterns = members.filter((m) =>
+    isOjtTrackedUser(m.role, m.enabled_modules),
+  );
   const internOptions = selectableInterns.length > 0 ? selectableInterns : members;
   const defaultTargetId =
     internOptions.find((m) => m.id === currentUserId)?.id ??
     internOptions[0]?.id ??
     currentUserId;
   const [label, setLabel] = useState("");
+  const currentMember = members.find((m) => m.id === currentUserId);
   const [scopeType, setScopeType] = useState<"intern" | "team">(
-    isInternTrackedRole(
-      members.find((m) => m.id === currentUserId)?.role ?? "member",
-    )
+    !canCreateForInterns ||
+      isInternTrackedRole(currentMember?.role ?? "member")
       ? "intern"
       : "team",
   );
@@ -166,7 +169,9 @@ export function ShareLinkManager({
 
       if (!response.ok) {
         setOptimisticRevokedIds((prev) => prev.filter((id) => id !== linkId));
-        setErrorMessage(payload.error ?? "Unable to revoke share link.");
+        const errText = payload.error ?? "Unable to revoke share link.";
+        setErrorMessage(errText);
+        toast.error(errText, { id: "share-link-revoke" });
         setRevokingId(null);
         return;
       }
@@ -176,7 +181,9 @@ export function ShareLinkManager({
       router.refresh();
     } catch {
       setOptimisticRevokedIds((prev) => prev.filter((id) => id !== linkId));
-      setErrorMessage("Network error while revoking share link.");
+      const errText = "Network error while revoking share link.";
+      setErrorMessage(errText);
+      toast.error(errText, { id: "share-link-revoke" });
       setRevokingId(null);
     }
   }

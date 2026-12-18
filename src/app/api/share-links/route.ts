@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { parseJsonWithSchema } from "@/lib/api/route-helpers";
 import { canReviewSubmissions } from "@/lib/auth/roles";
-import { requireApiWorkspaceMember } from "@/lib/auth/session";
+import { requireApiWorkspaceModule } from "@/lib/auth/session";
 import {
   createShareLinkRecord,
   listManageableShareLinks,
@@ -10,7 +10,7 @@ import { createShareLinkSchema } from "@/lib/validators/settings";
 import { recordAuditLog } from "@/lib/workspace/audit-log";
 
 export async function GET() {
-  const auth = await requireApiWorkspaceMember();
+  const auth = await requireApiWorkspaceModule("reports");
   if (!auth.ok) return auth.response;
 
   const links = await listManageableShareLinks();
@@ -18,7 +18,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireApiWorkspaceMember();
+  const auth = await requireApiWorkspaceModule("reports");
   if (!auth.ok) return auth.response;
 
   const parsed = await parseJsonWithSchema(

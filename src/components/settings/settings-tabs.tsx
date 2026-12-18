@@ -27,6 +27,9 @@ import type { ProfileRole } from "@/types/database.types";
 interface SettingsTabsProps {
   isAdmin: boolean;
   canReview: boolean;
+  tracksOjtHours?: boolean;
+  canShareLinks?: boolean;
+  canTakeTour?: boolean;
   initialTab?: string;
   userSummary: {
     id: string;
@@ -39,7 +42,7 @@ interface SettingsTabsProps {
   hubStats: MobileSettingsHubStats;
   profilePanel: ReactNode;
   directoryPanel: ReactNode;
-  sharingPanel: ReactNode;
+  sharingPanel?: ReactNode;
   progressPanel?: ReactNode;
   workspacePanel?: ReactNode;
   teamPanel?: ReactNode;
@@ -71,6 +74,9 @@ function parseExplicitTabParam(
 export function SettingsTabs({
   isAdmin,
   canReview,
+  tracksOjtHours = true,
+  canShareLinks = true,
+  canTakeTour = true,
   initialTab,
   userSummary,
   hubStats,
@@ -81,7 +87,11 @@ export function SettingsTabs({
   workspacePanel,
   teamPanel,
 }: SettingsTabsProps) {
-  const initialExplicit = parseExplicitTabParam(initialTab, isAdmin, canReview);
+  const initialExplicit = parseExplicitTabParam(
+    initialTab === "sharing" && !canShareLinks ? undefined : initialTab,
+    isAdmin,
+    canReview,
+  );
   const [selection, setSelection] = useState<{
     tab: SettingsSectionId | null;
     forInitialTab: string | undefined;
@@ -128,17 +138,21 @@ export function SettingsTabs({
       group: "account",
       count: String(hubStats.memberCount),
     },
-    {
-      id: "sharing",
-      label: "Share Links",
-      mobileTitle: "Share Links",
-      icon: Link2,
-      group: "account",
-      count:
-        hubStats.activeShareLinksCount > 0
-          ? String(hubStats.activeShareLinksCount)
-          : undefined,
-    },
+    ...(canShareLinks
+      ? [
+          {
+            id: "sharing" as const,
+            label: "Share Links",
+            mobileTitle: "Share Links",
+            icon: Link2,
+            group: "account" as const,
+            count:
+              hubStats.activeShareLinksCount > 0
+                ? String(hubStats.activeShareLinksCount)
+                : undefined,
+          },
+        ]
+      : []),
     ...(!isAdmin && canReview
       ? [
           {
@@ -258,6 +272,10 @@ export function SettingsTabs({
           role={userSummary.role}
           avatarUrl={userSummary.avatarUrl}
           isAdmin={isAdmin}
+          tracksOjtHours={tracksOjtHours}
+          canReviewAccess={canReview}
+          canShareLinks={canShareLinks}
+          canTakeTour={canTakeTour}
           stats={hubStats}
           onSelectSection={selectTab}
         />
@@ -329,23 +347,25 @@ export function SettingsTabs({
         ) : null}
         {renderNavGroup("Administration", adminTabs, true)}
 
-        <div className="space-y-1 border-t border-border pt-4">
-          <p className="px-2.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted-foreground">
-            Guide
-          </p>
-          <button
-            type="button"
-            data-tour="settings-walkthrough"
-            onClick={triggerWorkspaceTutorial}
-            className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] font-medium text-muted-foreground transition-colors duration-120 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle/60 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Compass
-              className="h-4 w-4 shrink-0 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <span>Workspace Walkthrough</span>
-          </button>
-        </div>
+        {canTakeTour ? (
+          <div className="space-y-1 border-t border-border pt-4">
+            <p className="px-2.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted-foreground">
+              Guide
+            </p>
+            <button
+              type="button"
+              data-tour="settings-walkthrough"
+              onClick={triggerWorkspaceTutorial}
+              className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] font-medium text-muted-foreground transition-colors duration-120 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle/60 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Compass
+                className="h-4 w-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span>Workspace Walkthrough</span>
+            </button>
+          </div>
+        ) : null}
       </nav>
 
       {/* Active Settings Content */}

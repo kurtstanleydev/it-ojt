@@ -312,11 +312,20 @@ export function enforceProfileModuleAccess(
 export async function requireApiWorkspaceModule(
   mod: WorkspaceModule,
 ): Promise<ApiAuthResult> {
+  return requireApiWorkspaceAnyModule([mod]);
+}
+
+export async function requireApiWorkspaceAnyModule(
+  modules: readonly WorkspaceModule[],
+): Promise<ApiAuthResult> {
   const auth = await requireApiWorkspaceMember();
   if (!auth.ok) {
     return auth;
   }
-  if (!hasModuleAccess(auth.profile.role, auth.profile.enabled_modules, mod)) {
+  const allowed = modules.some((mod) =>
+    hasModuleAccess(auth.profile.role, auth.profile.enabled_modules, mod),
+  );
+  if (!allowed) {
     return {
       ok: false,
       response: NextResponse.json(

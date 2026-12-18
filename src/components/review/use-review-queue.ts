@@ -295,11 +295,12 @@ export function useReviewQueue(initialData: ReviewQueuePageData) {
       }
 
       const restoredIds = new Set<string>();
+      let failedMessage = "";
       for (const [prevStatus, group] of byPrevStatus.entries()) {
         const ids = group.map((item) => item.id);
         const restoreNote =
-          prevStatus === "rejected" && group.length === 1
-            ? (group[0]?.review_note ?? "")
+          prevStatus === "rejected"
+            ? (group[0]?.review_note ?? "Revision requested")
             : "";
         const response = await fetch("/api/photos/review", {
           method: "POST",
@@ -315,12 +316,20 @@ export function useReviewQueue(initialData: ReviewQueuePageData) {
           error?: string;
         };
         if (!response.ok) {
-          setErrorMessage(payload.error ?? "Unable to undo review decision.");
-          return;
+          failedMessage = payload.error ?? "Unable to undo review decision.";
+          break;
         }
         for (const id of payload.updatedIds ?? ids) {
           restoredIds.add(id);
         }
+      }
+
+      if (failedMessage) {
+        setErrorMessage(failedMessage);
+      }
+
+      if (restoredIds.size === 0) {
+        return;
       }
 
       const restoredItems = entry.items.filter((item) =>

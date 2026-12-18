@@ -2,7 +2,11 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { WorkspaceNav } from "@/components/layout/workspace-nav";
-import { checkProfileCompleteness } from "@/lib/auth/modules";
+import {
+  checkProfileCompleteness,
+  hasModuleAccess,
+  isOjtTrackedUser,
+} from "@/lib/auth/modules";
 import { canReviewSubmissions } from "@/lib/auth/roles";
 import {
   getAuthenticatedUser,
@@ -44,25 +48,37 @@ export default async function WorkspaceLayout({
   // overlap with getInternHoursMetrics() and getPublicWorkspaceSettings().
   const authBundlePromise = getAuthUserAndProfile().then(async (auth) => {
     if (!auth.profile) {
-      return { ...auth, resolvedAvatarUrl: null as string | null, pendingReviewCount: 0 };
+      return {
+        ...auth,
+        resolvedAvatarUrl: null as string | null,
+        pendingReviewCount: 0,
+        hoursMetrics: { totalRendered: 0, loggedDays: [] as Array<{ log_date: string; rendered_hours: number }> },
+      };
     }
-    const [resolvedAvatarUrl, pendingReviewCount] = await Promise.all([
-      resolveAvatarUrl(auth.profile.avatar_url),
-      canReviewSubmissions(auth.profile.role)
-        ? getPendingReviewCount()
-        : Promise.resolve(0),
-    ]);
-    return { ...auth, resolvedAvatarUrl, pendingReviewCount };
+    const tracksOjt = isOjtTrackedUser(
+      auth.profile.role,
+      auth.profile.enabled_modules,
+    );
+    const canReview =
+      canReviewSubmissions(auth.profile.role) &&
+      hasModuleAccess(auth.profile.role, auth.profile.enabled_modules, "review");
+    const [resolvedAvatarUrl, pendingReviewCount, hoursMetrics] =
+      await Promise.all([
+        resolveAvatarUrl(auth.profile.avatar_url),
+        canReview ? getPendingReviewCount() : Promise.resolve(0),
+        tracksOjt
+          ? getInternHoursMetrics(user.id)
+          : Promise.resolve({ totalRendered: 0, loggedDays: [] }),
+      ]);
+    return { ...auth, resolvedAvatarUrl, pendingReviewCount, hoursMetrics };
   });
 
   const [
-    { profile, profileError, resolvedAvatarUrl, pendingReviewCount },
-    hoursMetrics,
+    { profile, profileError, resolvedAvatarUrl, pendingReviewCount, hoursMetrics },
     settings,
     cookieStore,
   ] = await Promise.all([
     authBundlePromise,
-    getInternHoursMetrics(user.id),
     getPublicWorkspaceSettings(),
     cookies(),
   ]);

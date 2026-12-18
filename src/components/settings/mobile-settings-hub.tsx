@@ -62,6 +62,10 @@ interface MobileSettingsHubProps {
   role: ProfileRole;
   avatarUrl?: string | null;
   isAdmin: boolean;
+  tracksOjtHours?: boolean;
+  canReviewAccess?: boolean;
+  canShareLinks?: boolean;
+  canTakeTour?: boolean;
   stats: MobileSettingsHubStats;
   onSelectSection: (section: SettingsSectionId) => void;
 }
@@ -167,6 +171,10 @@ export function MobileSettingsHub({
   role,
   avatarUrl,
   isAdmin,
+  tracksOjtHours: tracksOjtHoursProp,
+  canReviewAccess,
+  canShareLinks = true,
+  canTakeTour = true,
   stats,
   onSelectSection,
 }: MobileSettingsHubProps) {
@@ -180,8 +188,8 @@ export function MobileSettingsHub({
     () => false,
   );
   const isDark = isHydrated && resolvedTheme === "dark";
-  const canReview = canReviewSubmissions(role);
-  const tracksOjtHours = isInternTrackedRole(role);
+  const canReview = canReviewAccess ?? canReviewSubmissions(role);
+  const tracksOjtHours = tracksOjtHoursProp ?? isInternTrackedRole(role);
 
   function handleToggleDarkMode() {
     const currentlyDark = resolvedTheme === "dark";
@@ -274,7 +282,7 @@ export function MobileSettingsHub({
             </p>
           </Link>
         </div>
-      ) : (
+      ) : canReview ? (
         <div className="grid grid-cols-3 gap-2">
           <Link
             href="/review"
@@ -311,7 +319,7 @@ export function MobileSettingsHub({
             </p>
           </Link>
         </div>
-      )}
+      ) : null}
 
       {/* Inline Appearance Switch */}
       <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3.5 py-2.5">
@@ -355,22 +363,26 @@ export function MobileSettingsHub({
           badge={String(stats.memberCount)}
           onClick={() => onSelectSection("directory")}
         />
-        <HubRow
-          icon={Link2}
-          label="Share Links"
-          badge={
-            stats.activeShareLinksCount > 0
-              ? String(stats.activeShareLinksCount)
-              : undefined
-          }
-          onClick={() => onSelectSection("sharing")}
-        />
-        <HubRow
-          icon={Compass}
-          label="Workspace Walkthrough"
-          tourId="settings-walkthrough"
-          onClick={triggerWorkspaceTutorial}
-        />
+        {canShareLinks ? (
+          <HubRow
+            icon={Link2}
+            label="Share Links"
+            badge={
+              stats.activeShareLinksCount > 0
+                ? String(stats.activeShareLinksCount)
+                : undefined
+            }
+            onClick={() => onSelectSection("sharing")}
+          />
+        ) : null}
+        {canTakeTour ? (
+          <HubRow
+            icon={Compass}
+            label="Workspace Walkthrough"
+            tourId="settings-walkthrough"
+            onClick={triggerWorkspaceTutorial}
+          />
+        ) : null}
       </section>
 
       {/* Mentor Oversight Group (Mentors only; Admins see full Administration below) */}

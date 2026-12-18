@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { MemberProfileView } from "@/components/profile/member-profile-view";
 import {
+  getDefaultLandingPath,
+  hasModuleAccess,
+} from "@/lib/auth/modules";
+import {
   getAuthenticatedUser,
   getAuthUserAndProfile,
 } from "@/lib/auth/session";
@@ -46,13 +50,7 @@ export default async function MemberProfilePage({
     notFound();
   }
 
-  const [{ profile, profileError }, data] = await Promise.all([
-    getAuthUserAndProfile(),
-    getMemberProfilePageData({
-      targetUserId,
-      viewerUserId: user.id,
-    }),
-  ]);
+  const { profile, profileError } = await getAuthUserAndProfile();
 
   if (profileError) {
     throw new Error(
@@ -64,11 +62,34 @@ export default async function MemberProfilePage({
     redirect("/onboarding");
   }
 
+  const viewerCanSeeTimeline = hasModuleAccess(
+    profile.role,
+    profile.enabled_modules,
+    "timeline",
+  );
+  const viewerCanSeeFeed = hasModuleAccess(
+    profile.role,
+    profile.enabled_modules,
+    "feed",
+  );
+
+  if (!viewerCanSeeTimeline && !viewerCanSeeFeed && targetUserId !== user.id) {
+    redirect(getDefaultLandingPath(profile.role, profile.enabled_modules));
+  }
+
+  const data = await getMemberProfilePageData({
+    targetUserId,
+    viewerUserId: user.id,
+    includeTimeline: viewerCanSeeTimeline,
+    includeFeed: viewerCanSeeFeed,
+  });
+
   if (!data) {
     notFound();
   }
 
-  const initialTab = query.tab === "docs" ? "docs" : "posts";
+  const initialTab =
+    query.tab === "docs" && viewerCanSeeTimeline ? "docs" : "posts";
   const returnSource = parseProfileReturnSource(query.from);
 
   return (
@@ -77,6 +98,8 @@ export default async function MemberProfilePage({
       currentUserId={user.id}
       currentUserName={profile.full_name}
       isAdmin={profile.role === "admin"}
+      viewerCanSeeTimeline={viewerCanSeeTimeline}
+      viewerCanSeeFeed={viewerCanSeeFeed}
       initialTab={initialTab}
       returnSource={returnSource}
       serverNowIso={new Date().toISOString()}

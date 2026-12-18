@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
-import { requireApiWorkspaceMember } from "@/lib/auth/session";
+import { enforcePresignRateLimit } from "@/lib/api/rate-limit";
+import { requireApiWorkspaceModule } from "@/lib/auth/session";
 import { presignFeedMediaUpload } from "@/lib/r2/presign";
 import { getTodayInManila } from "@/lib/time";
 import { presignFeedMediaSchema } from "@/lib/validators/feed";
 
 export async function POST(request: Request) {
-  const auth = await requireApiWorkspaceMember();
-  if (!auth.ok) {
-    return auth.response;
-  }
+  const auth = await requireApiWorkspaceModule("feed");
+  if (!auth.ok) return auth.response;
+  const limited = await enforcePresignRateLimit("feed", auth.user.id, 90);
+  if (limited) return limited;
 
   let body: unknown;
   try {

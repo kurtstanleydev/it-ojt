@@ -23,12 +23,14 @@ interface WorkspaceTourHostProps {
   userId: string;
   role: ProfileRole;
   tutorialCompletedAt: string | null;
+  enabled?: boolean;
 }
 
 export function WorkspaceTourHost({
   userId,
   role,
   tutorialCompletedAt,
+  enabled = true,
 }: WorkspaceTourHostProps) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
@@ -36,7 +38,7 @@ export function WorkspaceTourHost({
 
   // Auto-open once for brand-new accounts after initial render settles
   useEffect(() => {
-    if (completed || tutorialCompletedAt || hasSeenTutorialLocal(userId)) {
+    if (!enabled || completed || tutorialCompletedAt || hasSeenTutorialLocal(userId)) {
       return;
     }
 
@@ -56,10 +58,11 @@ export function WorkspaceTourHost({
     timerId = window.setTimeout(tryAutoOpen, 550);
 
     return () => window.clearTimeout(timerId);
-  }, [userId, tutorialCompletedAt, completed]);
+  }, [enabled, userId, tutorialCompletedAt, completed]);
 
   // Listen for manual replay trigger from Settings
   useEffect(() => {
+    if (!enabled) return;
     function handleOpenTutorial() {
       setIsOpen(true);
       router.push("/");
@@ -68,7 +71,7 @@ export function WorkspaceTourHost({
     window.addEventListener(OPEN_TUTORIAL_EVENT, handleOpenTutorial);
     return () =>
       window.removeEventListener(OPEN_TUTORIAL_EVENT, handleOpenTutorial);
-  }, [router]);
+  }, [enabled, router]);
 
   const persistCompletion = useCallback(() => {
     const nowIso = new Date().toISOString();

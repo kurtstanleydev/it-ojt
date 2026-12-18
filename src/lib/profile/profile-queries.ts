@@ -1,4 +1,5 @@
 import "server-only";
+import { isOjtTrackedUser } from "@/lib/auth/modules";
 import {
   FEED_POST_SELECT,
   hydrateFeedPosts,
@@ -48,51 +49,71 @@ export interface MemberProfilePageData {
 export async function getMemberProfilePageData(params: {
   targetUserId: string;
   viewerUserId: string;
+  includeTimeline?: boolean;
+  includeFeed?: boolean;
 }): Promise<MemberProfilePageData | null> {
-  const { targetUserId, viewerUserId } = params;
+  const {
+    targetUserId,
+    viewerUserId,
+    includeTimeline = true,
+    includeFeed = true,
+  } = params;
   const supabase = await createServerSupabaseClient();
+  const emptyRows = Promise.resolve({ data: [] as never[], count: 0, error: null });
+
+  const members = await getWorkspaceMembers();
+  const member = members.find((m) => m.id === targetUserId);
+  if (!member) {
+    return null;
+  }
+
+  const loadTimeline =
+    includeTimeline && isOjtTrackedUser(member.role, member.enabled_modules);
 
   const [
-    members,
     hoursMetrics,
     docsCountRes,
     postsCountRes,
     rawPostsRes,
     rawDocsRes,
   ] = await Promise.all([
-    getWorkspaceMembers(),
-    getInternHoursMetrics(targetUserId),
-    supabase
-      .from("photos")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", targetUserId)
-      .eq("status", "approved"),
-    supabase
-      .from("feed_posts")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", targetUserId),
-    supabase
-      .from("feed_posts")
-      .select(FEED_POST_SELECT)
-      .eq("user_id", targetUserId)
-      .order("is_pinned", { ascending: false })
-      .order("posted_at", { ascending: false })
-      .order("id", { ascending: false })
-      .limit(MAX_PROFILE_POSTS),
-    supabase
-      .from("photos")
-      .select("id, log_date, captured_at, caption, tags, thumb_r2_key")
-      .eq("user_id", targetUserId)
-      .eq("status", "approved")
-      .order("log_date", { ascending: false })
-      .order("captured_at", { ascending: false })
-      .limit(MAX_PROFILE_DOCS),
+    loadTimeline
+      ? getInternHoursMetrics(targetUserId)
+      : Promise.resolve({ totalRendered: 0, loggedDays: [] }),
+    loadTimeline
+      ? supabase
+          .from("photos")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", targetUserId)
+          .eq("status", "approved")
+      : emptyRows,
+    includeFeed
+      ? supabase
+          .from("feed_posts")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", targetUserId)
+      : emptyRows,
+    includeFeed
+      ? supabase
+          .from("feed_posts")
+          .select(FEED_POST_SELECT)
+          .eq("user_id", targetUserId)
+          .order("is_pinned", { ascending: false })
+          .order("posted_at", { ascending: false })
+          .order("id", { ascending: false })
+          .limit(MAX_PROFILE_POSTS)
+      : emptyRows,
+    loadTimeline
+      ? supabase
+          .from("photos")
+          .select("id, log_date, captured_at, caption, tags, thumb_r2_key")
+          .eq("user_id", targetUserId)
+          .eq("status", "approved")
+          .order("log_date", { ascending: false })
+          .order("captured_at", { ascending: false })
+          .limit(MAX_PROFILE_DOCS)
+      : emptyRows,
   ]);
-
-  const member = members.find((m) => m.id === targetUserId);
-  if (!member) {
-    return null;
-  }
 
   const rawPosts = (rawPostsRes.data ?? []) as RawFeedPostRow[];
   const rawDocs = rawDocsRes.data ?? [];

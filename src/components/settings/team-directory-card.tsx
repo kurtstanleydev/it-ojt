@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { RoleBadge } from "@/components/ui/role-badge";
+import { isOjtTrackedUser } from "@/lib/auth/modules";
 import {
   getRoleDefaultHeadline,
   getRoleLabel,
-  isInternTrackedRole,
 } from "@/lib/auth/roles";
 import { buildMemberProfileHref } from "@/lib/profile/profile-links";
 import type { WorkspaceMemberSummary } from "@/lib/timeline/queries";
@@ -97,7 +97,7 @@ export function TeamDirectoryCard({
                   aria-pressed={active}
                   onClick={() => setRoleFilter(tab.id)}
                   className={cn(
-                    "inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11.5px] font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "inline-flex h-9 items-center gap-1 rounded-md px-2.5 text-[11.5px] font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7 sm:px-2",
                     active
                       ? "bg-subtle text-foreground"
                       : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle/60 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
@@ -133,7 +133,7 @@ export function TeamDirectoryCard({
               type="button"
               onClick={() => setQuery("")}
               aria-label="Clear search"
-              className="absolute right-2 inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-subtle hover:text-foreground"
+              className="absolute right-1 inline-flex h-8 w-8 items-center justify-center rounded text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground sm:right-2 sm:h-6 sm:w-6"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -154,9 +154,11 @@ export function TeamDirectoryCard({
               const isSelf = member.id === currentUserId;
               const subline = member.headline?.trim()
                 ? member.headline
-                : isInternTrackedRole(member.role)
+                : isOjtTrackedUser(member.role, member.enabled_modules)
                   ? `${member.required_hours}h OJT target`
-                  : getRoleDefaultHeadline(member.role);
+                  : member.enabled_modules
+                    ? "Guest · OJT World"
+                    : getRoleDefaultHeadline(member.role);
 
               return (
                 <li key={member.id}>

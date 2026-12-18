@@ -54,7 +54,7 @@
 - `three-utils.ts` (200L) — createHitProxyKit, makeHitProxy, makeFaceBox
 - `three-vfx.ts` (399L) — createWorldVfxSystem
 - `types.ts` ([!477L]) — t:WorldSkyMood, t:ResolvedSkyPhase
-- `world-queries.ts` (341L) — getWorldInitialData
+- `world-queries.ts` (364L) — getWorldInitialData
 
 ### audio
 - `audio/audio-unlock.ts` (36L) — bindWorldSoundscapeWithUnlock

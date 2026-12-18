@@ -33,7 +33,9 @@ export type PublicShareLinkRow = Omit<ShareLinkRow, "token_hash">;
 const PUBLIC_SHARE_LINK_COLUMNS =
   "id, label, scope_type, target_user_id, created_by, date_from, date_to, expires_at, revoked_at, created_at" as const;
 
-export async function listManageableShareLinks(): Promise<ShareLinkListItem[]> {
+export async function listManageableShareLinks(
+  preloadedMembers?: ReadonlyArray<{ id: string; full_name: string }>,
+): Promise<ShareLinkListItem[]> {
   const supabase = await createServerSupabaseClient();
   const [linksRes, members] = await Promise.all([
     supabase
@@ -42,7 +44,7 @@ export async function listManageableShareLinks(): Promise<ShareLinkListItem[]> {
         "id, label, scope_type, target_user_id, created_by, date_from, date_to, expires_at, revoked_at, created_at",
       )
       .order("created_at", { ascending: false }),
-    getWorkspaceMembersBasic(),
+    preloadedMembers ? Promise.resolve(preloadedMembers) : getWorkspaceMembersBasic(),
   ]);
 
   if (linksRes.error) {
@@ -71,6 +73,14 @@ export async function createShareLinkRecord(
   | { ok: true; shareLink: PublicShareLinkRow; plaintextToken: string }
   | { ok: false; status: 403 | 500; error: string }
 > {
+  if (input.scopeType === "team" && !isAdmin) {
+    return {
+      ok: false,
+      status: 403,
+      error: "Only workspace admins and mentors can create whole-team share links.",
+    };
+  }
+
   if (
     input.scopeType === "intern" &&
     input.targetUserId !== userId &&

@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RoleBadge } from "@/components/ui/role-badge";
-import { isInternTrackedRole } from "@/lib/auth/roles";
+import { isOjtTrackedUser } from "@/lib/auth/modules";
 import { buildMemberProfileHref } from "@/lib/profile/profile-links";
 import { toast } from "@/lib/ui/toast";
 import type { ProfileRole } from "@/types/database.types";
@@ -19,6 +19,7 @@ import type { ProfileRole } from "@/types/database.types";
 interface ProfileSettingsFormProps {
   userId: string;
   role: ProfileRole;
+  enabledModules?: string[] | null;
   initialFullName: string;
   initialHeadline?: string;
   initialBio?: string;
@@ -35,6 +36,7 @@ interface ProfileSettingsFormProps {
 export function ProfileSettingsForm({
   userId,
   role,
+  enabledModules = null,
   initialFullName,
   initialHeadline = "",
   initialBio = "",
@@ -48,7 +50,7 @@ export function ProfileSettingsForm({
   email,
 }: ProfileSettingsFormProps) {
   const router = useRouter();
-  const tracksOjtHours = isInternTrackedRole(role);
+  const tracksOjtHours = isOjtTrackedUser(role, enabledModules);
 
   const [fullName, setFullName] = useState(initialFullName);
   const [headline, setHeadline] = useState(initialHeadline);

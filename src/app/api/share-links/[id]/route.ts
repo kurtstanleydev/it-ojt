@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireApiWorkspaceMember } from "@/lib/auth/session";
+import { requireApiWorkspaceModule } from "@/lib/auth/session";
 import { revokeShareLinkRecord } from "@/lib/share/share-service";
 import { shareLinkIdParamSchema } from "@/lib/validators/settings";
 import { recordAuditLog } from "@/lib/workspace/audit-log";
@@ -9,7 +9,7 @@ interface RouteContext {
 }
 
 export async function DELETE(_request: Request, context: RouteContext) {
-  const auth = await requireApiWorkspaceMember();
+  const auth = await requireApiWorkspaceModule("reports");
   if (!auth.ok) return auth.response;
 
   const { id } = await context.params;

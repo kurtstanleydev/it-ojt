@@ -13,6 +13,7 @@ export async function GET(request: Request) {
     const payload = await getUserNotifications({
       userId: auth.user.id,
       role: auth.profile.role,
+      enabledModules: auth.profile.enabled_modules,
       rawUiPreferences: auth.profile.ui_preferences,
     });
     const body = JSON.stringify(payload);

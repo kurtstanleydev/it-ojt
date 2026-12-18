@@ -1,4 +1,5 @@
 import "server-only";
+import { NextResponse } from "next/server";
 import {
   createFixedWindowRateLimiter,
   type FixedWindowRateLimiter,
@@ -95,4 +96,30 @@ export function createDistributedRateLimiter(
   }
 
   return { checkAndRecord, getRetryAfterSeconds, recordAttempt, clear };
+}
+
+const presignLimiters = new Map<string, DistributedRateLimiter>();
+
+export async function enforcePresignRateLimit(
+  namespace: string,
+  userId: string,
+  maxAttempts = 90,
+): Promise<NextResponse | null> {
+  let limiter = presignLimiters.get(namespace);
+  if (!limiter) {
+    limiter = createDistributedRateLimiter({
+      namespace: `presign:${namespace}`,
+      windowSeconds: 10 * 60,
+      maxAttempts,
+    });
+    presignLimiters.set(namespace, limiter);
+  }
+  const retryAfter = await limiter.checkAndRecord(`u:${userId}`);
+  if (retryAfter !== null) {
+    return NextResponse.json(
+      { error: "Too many upload requests. Wait a few minutes and try again." },
+      { status: 429, headers: { "Retry-After": String(retryAfter) } },
+    );
+  }
+  return null;
 }

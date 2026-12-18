@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { parseJsonWithSchema } from "@/lib/api/route-helpers";
-import { requireApiWorkspaceMember } from "@/lib/auth/session";
+import { requireApiWorkspaceModule } from "@/lib/auth/session";
 import {
   deleteFeedPostRecord,
   updateFeedPostRecord,
@@ -15,7 +15,7 @@ interface RouteContext {
 }
 
 export async function PATCH(request: Request, context: RouteContext) {
-  const auth = await requireApiWorkspaceMember();
+  const auth = await requireApiWorkspaceModule("feed");
   if (!auth.ok) return auth.response;
 
   const parsedId = feedIdParamSchema.safeParse((await context.params).id);
@@ -43,7 +43,7 @@ export async function PATCH(request: Request, context: RouteContext) {
 }
 
 export async function DELETE(_request: Request, context: RouteContext) {
-  const auth = await requireApiWorkspaceMember();
+  const auth = await requireApiWorkspaceModule("feed");
   if (!auth.ok) return auth.response;
 
   const parsedId = feedIdParamSchema.safeParse((await context.params).id);

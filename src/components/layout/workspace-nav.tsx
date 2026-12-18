@@ -257,6 +257,7 @@ export function WorkspaceNav({
         userId={userId}
         role={role}
         tutorialCompletedAt={tutorialCompletedAt}
+        enabled={allowedModules.has("timeline")}
       />
       <WorkspacePresenceBridge
         userId={userId}

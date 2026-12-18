@@ -217,7 +217,9 @@ export function useUploadQueue(fallbackDate: string | null) {
 
     const workerCount = Math.min(UPLOAD_CONCURRENCY, targetIds.length);
     await Promise.all(Array.from({ length: workerCount }, () => worker()));
-    if (!isMountedRef.current) return;
+    if (!isMountedRef.current || abortControllerRef.current !== controller) {
+      return;
+    }
     setIsRunningBatch(false);
     if (uploadedCountBatch > 0 && failedCountBatch === 0) {
       toast.success(

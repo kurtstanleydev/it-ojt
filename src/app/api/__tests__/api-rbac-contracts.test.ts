@@ -9,6 +9,7 @@ const requireReviewerMock = vi.fn();
 vi.mock("@/lib/auth/session", () => ({
   requireApiWorkspaceMember: () => requireMemberMock(),
   requireApiWorkspaceModule: () => requireMemberMock(),
+  requireApiWorkspaceAnyModule: () => requireMemberMock(),
   requireApiWorkspaceAdmin: () => requireAdminMock(),
   requireApiWorkspaceReviewer: () => requireReviewerMock(),
 }));

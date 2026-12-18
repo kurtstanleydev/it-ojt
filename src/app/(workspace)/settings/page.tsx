@@ -12,7 +12,7 @@ import { TeamProgressCard } from "@/components/settings/team-progress-card";
 import { WorkspaceCustomizationForm } from "@/components/settings/workspace-customization-form";
 import { SystemAnnouncementForm } from "@/components/settings/system-announcement-form";
 import { ShareLinkManager } from "@/components/share/share-link-manager";
-import { isOjtTrackedUser } from "@/lib/auth/modules";
+import { hasModuleAccess, isOjtTrackedUser } from "@/lib/auth/modules";
 import {
   canReviewSubmissions,
   isWorkspaceAdmin,
@@ -66,14 +66,34 @@ export default async function SettingsPage({
   }
 
   const isAdmin = isWorkspaceAdmin(profile.role);
-  const canReview = canReviewSubmissions(profile.role);
+  const canReview =
+    canReviewSubmissions(profile.role) &&
+    hasModuleAccess(profile.role, profile.enabled_modules, "review");
+  const tracksOjtHours = isOjtTrackedUser(
+    profile.role,
+    profile.enabled_modules,
+  );
+  const canShareLinks = hasModuleAccess(
+    profile.role,
+    profile.enabled_modules,
+    "reports",
+  );
+  const canSeeFeed = hasModuleAccess(
+    profile.role,
+    profile.enabled_modules,
+    "feed",
+  );
+  const canTakeTour = hasModuleAccess(
+    profile.role,
+    profile.enabled_modules,
+    "timeline",
+  );
   const supabase = await createServerSupabaseClient();
 
   const [
     params,
     workspaceSettings,
     members,
-    shareLinks,
     storageUsage,
     totalRenderedHours,
     resolvedAvatarUrl,
@@ -88,25 +108,32 @@ export default async function SettingsPage({
     searchParams,
     getPublicWorkspaceSettings(),
     getWorkspaceMembers(),
-    listManageableShareLinks(),
     isAdmin ? getWorkspaceStorageUsage() : Promise.resolve(null),
-    getInternTotalRenderedHours(user.id),
+    tracksOjtHours ? getInternTotalRenderedHours(user.id) : Promise.resolve(0),
     resolveAvatarUrl(profile.avatar_url),
-    supabase
-      .from("photos")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id)
-      .eq("status", "approved"),
-    supabase
-      .from("feed_posts")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id),
+    tracksOjtHours
+      ? supabase
+          .from("photos")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", user.id)
+          .eq("status", "approved")
+      : Promise.resolve({ count: 0 }),
+    canSeeFeed
+      ? supabase
+          .from("feed_posts")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", user.id)
+      : Promise.resolve({ count: 0 }),
     canReview ? getPendingReviewCount() : Promise.resolve(0),
     isAdmin ? getAdminInviteCodeStatus() : Promise.resolve(null),
     isAdmin ? getAdminGuestInviteCodeStatus() : Promise.resolve(null),
     isAdmin ? getRecentAuditLogs(25) : Promise.resolve([]),
     canReview ? fetchTeamProgressRaw() : Promise.resolve(null),
   ]);
+
+  const shareLinks = canShareLinks
+    ? await listManageableShareLinks(members)
+    : [];
 
   const teamProgress =
     canReview && rawTeamProgress
@@ -145,6 +172,9 @@ export default async function SettingsPage({
       <SettingsTabs
         isAdmin={isAdmin}
         canReview={canReview}
+        tracksOjtHours={tracksOjtHours}
+        canShareLinks={canShareLinks}
+        canTakeTour={canTakeTour}
         initialTab={params.tab}
         userSummary={{
           id: user.id,
@@ -169,6 +199,7 @@ export default async function SettingsPage({
           <ProfileSettingsForm
             userId={user.id}
             role={profile.role}
+            enabledModules={profile.enabled_modules ?? null}
             initialFullName={profile.full_name}
             initialHeadline={profile.headline}
             initialBio={profile.bio}
@@ -186,14 +217,16 @@ export default async function SettingsPage({
           <TeamDirectoryCard members={members} currentUserId={user.id} />
         }
         sharingPanel={
-          <ShareLinkManager
-            currentUserId={user.id}
-            isAdmin={isAdmin}
-            canCreateForInterns={canReview}
-            members={members}
-            initialLinks={shareLinks}
-            serverNowMs={serverNowMs}
-          />
+          canShareLinks ? (
+            <ShareLinkManager
+              currentUserId={user.id}
+              isAdmin={isAdmin}
+              canCreateForInterns={canReview}
+              members={members}
+              initialLinks={shareLinks}
+              serverNowMs={serverNowMs}
+            />
+          ) : undefined
         }
         progressPanel={
           !isAdmin && canReview && teamProgress ? (

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireApiWorkspaceMember } from "@/lib/auth/session";
+import { requireApiWorkspaceModule } from "@/lib/auth/session";
 import {
   deleteOjtDocumentRecord,
   getSignedDocumentDownloadUrl,
@@ -11,7 +11,7 @@ interface DocumentRouteContext {
 }
 
 export async function GET(request: Request, context: DocumentRouteContext) {
-  const auth = await requireApiWorkspaceMember();
+  const auth = await requireApiWorkspaceModule("reports");
   if (!auth.ok) return auth.response;
 
   const parsed = documentIdParamSchema.safeParse((await context.params).id);
@@ -33,7 +33,7 @@ export async function GET(request: Request, context: DocumentRouteContext) {
 }
 
 export async function DELETE(_request: Request, context: DocumentRouteContext) {
-  const auth = await requireApiWorkspaceMember();
+  const auth = await requireApiWorkspaceModule("reports");
   if (!auth.ok) return auth.response;
 
   const parsed = documentIdParamSchema.safeParse((await context.params).id);

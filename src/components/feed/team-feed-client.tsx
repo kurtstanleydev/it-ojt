@@ -26,6 +26,7 @@ import {
 } from "@/components/feed/feed-utils";
 import { Button } from "@/components/ui/button";
 import { removeCommentAndReplies } from "@/lib/feed/comment-threads";
+import { toast } from "@/lib/ui/toast";
 import type {
   FeedCommentItem,
   FeedPostItem,
@@ -144,7 +145,12 @@ export function TeamFeedClient({
       const response = await fetch(
         `/api/feed?cursor=${encodeURIComponent(nextCursor)}`,
       );
-      if (!response.ok) return;
+      if (!response.ok) {
+        toast.error("Unable to load older posts. Please try again.", {
+          id: "feed-load-more",
+        });
+        return;
+      }
       const payload = (await response.json()) as {
         posts?: FeedPostItem[];
         nextCursor?: string | null;
@@ -157,6 +163,10 @@ export function TeamFeedClient({
         });
       }
       setNextCursor(payload.nextCursor ?? null);
+    } catch {
+      toast.error("Network error while loading older posts.", {
+        id: "feed-load-more",
+      });
     } finally {
       setIsLoadingMore(false);
     }

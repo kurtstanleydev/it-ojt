@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { parseJsonWithSchema } from "@/lib/api/route-helpers";
-import { requireApiWorkspaceReviewer } from "@/lib/auth/session";
+import { requireApiWorkspaceModule } from "@/lib/auth/session";
 import { reviewPhotoRecords } from "@/lib/photos/review-service";
 import { reviewPhotosSchema } from "@/lib/validators/media";
 import { recordAuditLog } from "@/lib/workspace/audit-log";
 
 export async function POST(request: Request) {
-  const auth = await requireApiWorkspaceReviewer();
+  const auth = await requireApiWorkspaceModule("review");
   if (!auth.ok) return auth.response;
 
   const parsed = await parseJsonWithSchema(request, reviewPhotosSchema, "Invalid review request.");

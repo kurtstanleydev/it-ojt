@@ -22,7 +22,7 @@ import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { Button } from "@/components/ui/button";
 import { PhotoImage } from "@/components/ui/photo-image";
 import { RoleBadge } from "@/components/ui/role-badge";
-import { isInternTrackedRole } from "@/lib/auth/roles";
+import { isOjtTrackedUser } from "@/lib/auth/modules";
 import { removeCommentAndReplies } from "@/lib/feed/comment-threads";
 import { formatPresenceStatusLabel } from "@/lib/presence/workspace-presence";
 import type {
@@ -45,6 +45,8 @@ interface MemberProfileViewProps {
   currentUserId: string;
   currentUserName: string;
   isAdmin: boolean;
+  viewerCanSeeTimeline?: boolean;
+  viewerCanSeeFeed?: boolean;
   initialTab?: "posts" | "docs";
   returnSource?: ProfileReturnSource | null;
   serverNowIso: string;
@@ -55,6 +57,8 @@ export function MemberProfileView({
   currentUserId,
   currentUserName,
   isAdmin,
+  viewerCanSeeTimeline = true,
+  viewerCanSeeFeed = true,
   initialTab = "posts",
   returnSource = null,
   serverNowIso,
@@ -62,6 +66,11 @@ export function MemberProfileView({
   const router = useRouter();
   const { member } = data;
   const isSelf = member.id === currentUserId;
+  const memberTracksOjt = isOjtTrackedUser(
+    member.role,
+    member.enabled_modules,
+  );
+  const showTimeline = viewerCanSeeTimeline && memberTracksOjt;
   const livePresence = useMemberPresence(isSelf ? null : member.id);
   const backTarget = getProfileBackTarget(returnSource);
   const [activeTab, setActiveTab] = useState<"posts" | "docs">(initialTab);
@@ -150,11 +159,11 @@ export function MemberProfileView({
   return (
     <div className="mx-auto w-full max-w-3xl space-y-5">
       {/* Top Back Bar */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         {backTarget ? (
           <Link
             href={backTarget.href}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md pr-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md pr-2 text-xs font-medium text-muted-foreground transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground sm:h-8"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             {backTarget.label}
@@ -163,20 +172,20 @@ export function MemberProfileView({
           <button
             type="button"
             onClick={handleHistoryBack}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md pr-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md pr-2 text-xs font-medium text-muted-foreground transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground sm:h-8"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             Back
           </button>
         )}
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {livePresence?.area === "world" ? (
             <Button
               asChild
               variant="outline"
               size="sm"
-              className="h-8 border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300"
+              className="border-emerald-500/35 bg-emerald-500/10 text-emerald-700 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-emerald-500/15 dark:text-emerald-300"
             >
               <Link href="/world">
                 <Globe2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -184,14 +193,16 @@ export function MemberProfileView({
               </Link>
             </Button>
           ) : null}
-          <Button asChild variant="outline" size="sm" className="h-8">
-            <Link href={timelineHref}>
-              <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-              Timeline
-            </Link>
-          </Button>
+          {showTimeline ? (
+            <Button asChild variant="outline" size="sm">
+              <Link href={timelineHref}>
+                <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+                Timeline
+              </Link>
+            </Button>
+          ) : null}
           {isSelf ? (
-            <Button asChild size="sm" className="h-8">
+            <Button asChild size="sm">
               <Link href="/settings?tab=profile">
                 <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                 Edit profile
@@ -247,7 +258,7 @@ export function MemberProfileView({
               </p>
             ) : null}
 
-            {isInternTrackedRole(member.role) ? (
+            {showTimeline ? (
               <p className="pt-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
                 {member.ojt_start_date
                   ? `Started ${member.ojt_start_date}`
@@ -259,41 +270,51 @@ export function MemberProfileView({
         </div>
 
         {/* Compact Metrics */}
-        <div
-          className={cn(
-            "grid gap-2 border-t border-border/75 pt-4",
-            isInternTrackedRole(member.role) ? "grid-cols-3" : "grid-cols-2",
-          )}
-        >
-          {isInternTrackedRole(member.role) ? (
-            <div className="rounded-xl bg-subtle/55 px-3 py-2.5 text-center">
-              <p className="font-mono text-base font-semibold text-foreground tabular-nums">
-                {data.loggedDaysCount}
-              </p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                Logged days
-              </p>
-            </div>
-          ) : null}
-          <div className="rounded-xl bg-subtle/55 px-3 py-2.5 text-center">
-            <p className="font-mono text-base font-semibold text-foreground tabular-nums">
-              {data.approvedDocsCount}
-            </p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
-              Official docs
-            </p>
+        {showTimeline || viewerCanSeeFeed ? (
+          <div
+            className={cn(
+              "grid gap-2 border-t border-border/75 pt-4",
+              showTimeline && viewerCanSeeFeed
+                ? "grid-cols-3"
+                : showTimeline
+                  ? "grid-cols-2"
+                  : "grid-cols-1",
+            )}
+          >
+            {showTimeline ? (
+              <>
+                <div className="rounded-xl bg-subtle/55 px-3 py-2.5 text-center">
+                  <p className="font-mono text-base font-semibold text-foreground tabular-nums">
+                    {data.loggedDaysCount}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    Logged days
+                  </p>
+                </div>
+                <div className="rounded-xl bg-subtle/55 px-3 py-2.5 text-center">
+                  <p className="font-mono text-base font-semibold text-foreground tabular-nums">
+                    {data.approvedDocsCount}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    Official docs
+                  </p>
+                </div>
+              </>
+            ) : null}
+            {viewerCanSeeFeed ? (
+              <div className="rounded-xl bg-subtle/55 px-3 py-2.5 text-center">
+                <p className="font-mono text-base font-semibold text-foreground tabular-nums">
+                  {data.feedPostsCount}
+                </p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  Feed posts
+                </p>
+              </div>
+            ) : null}
           </div>
-          <div className="rounded-xl bg-subtle/55 px-3 py-2.5 text-center">
-            <p className="font-mono text-base font-semibold text-foreground tabular-nums">
-              {data.feedPostsCount}
-            </p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
-              Feed posts
-            </p>
-          </div>
-        </div>
+        ) : null}
 
-        {isInternTrackedRole(member.role) ? (
+        {showTimeline ? (
           <HoursProgressBar
             ownerName={member.full_name}
             progress={data.progress}
@@ -303,48 +324,50 @@ export function MemberProfileView({
       </section>
 
       {/* Segmented Content Tabs */}
-      <div
-        role="tablist"
-        aria-label="Profile sections"
-        className="grid h-9 grid-cols-2 items-center rounded-xl bg-subtle/80 p-1 sm:inline-grid sm:w-auto sm:min-w-[280px]"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "posts"}
-          onClick={() => setActiveTab("posts")}
-          className={cn(
-            "inline-flex h-full items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-[transform,color,background-color] duration-150 active:scale-[0.98]",
-            activeTab === "posts"
-              ? "seg-active"
-              : "text-muted-foreground hover:text-foreground",
-          )}
+      {viewerCanSeeFeed && showTimeline ? (
+        <div
+          role="tablist"
+          aria-label="Profile sections"
+          className="grid h-9 grid-cols-2 items-center rounded-xl bg-subtle/80 p-1 sm:inline-grid sm:w-auto sm:min-w-[280px]"
         >
-          <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-          Feed Posts
-          <span className="font-mono text-[11px] opacity-80 tabular-nums">
-            ({posts.length})
-          </span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "docs"}
-          onClick={() => setActiveTab("docs")}
-          className={cn(
-            "inline-flex h-full items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-[transform,color,background-color] duration-150 active:scale-[0.98]",
-            activeTab === "docs"
-              ? "seg-active"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          <Camera className="h-3.5 w-3.5" aria-hidden="true" />
-          Official Docs
-          <span className="font-mono text-[11px] opacity-80 tabular-nums">
-            ({data.approvedDocsCount})
-          </span>
-        </button>
-      </div>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "posts"}
+            onClick={() => setActiveTab("posts")}
+            className={cn(
+              "inline-flex h-full items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-[transform,color,background-color] duration-150 active:scale-[0.98]",
+              activeTab === "posts"
+                ? "seg-active"
+                : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+            )}
+          >
+            <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+            Feed Posts
+            <span className="font-mono text-[11px] opacity-80 tabular-nums">
+              ({posts.length})
+            </span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "docs"}
+            onClick={() => setActiveTab("docs")}
+            className={cn(
+              "inline-flex h-full items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-[transform,color,background-color] duration-150 active:scale-[0.98]",
+              activeTab === "docs"
+                ? "seg-active"
+                : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+            )}
+          >
+            <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+            Official Docs
+            <span className="font-mono text-[11px] opacity-80 tabular-nums">
+              ({data.approvedDocsCount})
+            </span>
+          </button>
+        </div>
+      ) : null}
 
       {/* Tab Panel: Feed Posts */}
       {activeTab === "posts" ? (

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { parseJsonWithSchema } from "@/lib/api/route-helpers";
-import { requireApiWorkspaceMember } from "@/lib/auth/session";
+import { requireApiWorkspaceModule } from "@/lib/auth/session";
 import {
   deleteOwnWeeklyReflection,
   upsertOwnWeeklyReflection,
@@ -11,7 +11,7 @@ import {
 } from "@/lib/validators/daily-log";
 
 export async function PUT(request: Request) {
-  const auth = await requireApiWorkspaceMember();
+  const auth = await requireApiWorkspaceModule("reports");
   if (!auth.ok) return auth.response;
 
   const parsed = await parseJsonWithSchema(
@@ -29,7 +29,7 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const auth = await requireApiWorkspaceMember();
+  const auth = await requireApiWorkspaceModule("reports");
   if (!auth.ok) return auth.response;
 
   const parsed = deleteWeeklyReflectionSchema.safeParse({

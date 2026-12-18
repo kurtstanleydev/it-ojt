@@ -1,9 +1,6 @@
 import "server-only";
-import {
-  canReviewSubmissions,
-  isInternTrackedRole,
-  isWorkspaceAdmin,
-} from "@/lib/auth/roles";
+import { hasModuleAccess, isOjtTrackedUser } from "@/lib/auth/modules";
+import { canReviewSubmissions, isWorkspaceAdmin } from "@/lib/auth/roles";
 import {
   buildWorkspaceNotifications,
   type NotificationsPayload,
@@ -20,12 +17,18 @@ const FEED_LOOKBACK_DAYS = 14;
 export async function getUserNotifications(params: {
   userId: string;
   role: ProfileRole;
+  enabledModules?: readonly string[] | null;
   rawUiPreferences: Json;
 }): Promise<NotificationsPayload> {
-  const { userId, role, rawUiPreferences } = params;
+  const { userId, role, enabledModules = null, rawUiPreferences } = params;
   const isAdmin = isWorkspaceAdmin(role);
-  const canReview = canReviewSubmissions(role);
-  const tracksOjtHours = isInternTrackedRole(role);
+  const canReview =
+    canReviewSubmissions(role) &&
+    hasModuleAccess(role, enabledModules, "review");
+  const tracksOjtHours = isOjtTrackedUser(role, enabledModules);
+  const canUseFeed = hasModuleAccess(role, enabledModules, "feed");
+  const canUsePhotos =
+    tracksOjtHours || hasModuleAccess(role, enabledModules, "upload");
   const todayManila = getTodayInManila();
   const prefs = parseUserUiPreferences(rawUiPreferences);
 
@@ -38,6 +41,7 @@ export async function getUserNotifications(params: {
   ).toISOString();
 
   const supabase = await createServerSupabaseClient();
+  const emptyList = Promise.resolve({ data: [] as never[], error: null });
 
   const [
     memberNamesRes,
@@ -50,7 +54,9 @@ export async function getUserNotifications(params: {
     todayLogRes,
     storageUsage,
   ] = await Promise.all([
-    supabase.from("profiles").select("id, full_name"),
+    canReview || canUsePhotos || canUseFeed
+      ? supabase.from("profiles").select("id, full_name")
+      : emptyList,
     canReview
       ? supabase
           .from("photos")
@@ -59,49 +65,61 @@ export async function getUserNotifications(params: {
           .order("created_at", { ascending: false })
           .limit(1)
       : Promise.resolve({ data: null, count: 0, error: null }),
-    supabase
-      .from("photos")
-      .select("log_date, review_note, reviewed_at, created_at")
-      .eq("user_id", userId)
-      .eq("status", "rejected")
-      .order("reviewed_at", { ascending: false })
-      .limit(30),
-    supabase
-      .from("photos")
-      .select("log_date, reviewed_by, reviewed_at")
-      .eq("user_id", userId)
-      .eq("status", "approved")
-      .neq("reviewed_by", userId)
-      .gte("reviewed_at", approvalSinceIso)
-      .order("reviewed_at", { ascending: false })
-      .limit(50),
-    supabase
-      .from("feed_posts")
-      .select("id")
-      .eq("user_id", userId)
-      .order("posted_at", { ascending: false })
-      .limit(30),
-    supabase
-      .from("feed_comments")
-      .select("id")
-      .eq("user_id", userId)
-      .is("parent_comment_id", null)
-      .order("created_at", { ascending: false })
-      .limit(40),
-    supabase
-      .from("feed_comments")
-      .select("id, user_id, body, created_at")
-      .eq("reply_to_user_id", userId)
-      .neq("user_id", userId)
-      .gte("created_at", feedSinceIso)
-      .order("created_at", { ascending: false })
-      .limit(15),
-    supabase
-      .from("daily_logs")
-      .select("id")
-      .eq("user_id", userId)
-      .eq("log_date", todayManila)
-      .maybeSingle(),
+    canUsePhotos
+      ? supabase
+          .from("photos")
+          .select("log_date, review_note, reviewed_at, created_at")
+          .eq("user_id", userId)
+          .eq("status", "rejected")
+          .order("reviewed_at", { ascending: false })
+          .limit(30)
+      : emptyList,
+    canUsePhotos
+      ? supabase
+          .from("photos")
+          .select("log_date, reviewed_by, reviewed_at")
+          .eq("user_id", userId)
+          .eq("status", "approved")
+          .neq("reviewed_by", userId)
+          .gte("reviewed_at", approvalSinceIso)
+          .order("reviewed_at", { ascending: false })
+          .limit(50)
+      : emptyList,
+    canUseFeed
+      ? supabase
+          .from("feed_posts")
+          .select("id")
+          .eq("user_id", userId)
+          .order("posted_at", { ascending: false })
+          .limit(30)
+      : emptyList,
+    canUseFeed
+      ? supabase
+          .from("feed_comments")
+          .select("id")
+          .eq("user_id", userId)
+          .is("parent_comment_id", null)
+          .order("created_at", { ascending: false })
+          .limit(40)
+      : emptyList,
+    canUseFeed
+      ? supabase
+          .from("feed_comments")
+          .select("id, user_id, body, created_at")
+          .eq("reply_to_user_id", userId)
+          .neq("user_id", userId)
+          .gte("created_at", feedSinceIso)
+          .order("created_at", { ascending: false })
+          .limit(15)
+      : emptyList,
+    tracksOjtHours
+      ? supabase
+          .from("daily_logs")
+          .select("id")
+          .eq("user_id", userId)
+          .eq("log_date", todayManila)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
     isAdmin ? getWorkspaceStorageUsage() : Promise.resolve(null),
   ]);
 

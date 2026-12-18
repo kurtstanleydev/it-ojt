@@ -345,8 +345,9 @@ export function TeamMemberRow({
               </>
             ) : (
               <p className="text-xs text-muted-foreground">
-                Mentors are excluded from OJT hour targets and intern progress
-                averages.
+                {isGuestScoped
+                  ? "Guest accounts without Timeline access are excluded from OJT hour targets and intern progress averages."
+                  : "Mentors are excluded from OJT hour targets and intern progress averages."}
               </p>
             )}
 
