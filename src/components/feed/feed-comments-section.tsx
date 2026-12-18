@@ -17,7 +17,7 @@ import type { FeedCommentItem } from "@/lib/feed/feed-types";
 import type { ProfileReturnSource } from "@/lib/profile/profile-links";
 import { confirmAction } from "@/lib/ui/confirm";
 
-const INITIAL_VISIBLE_THREADS = 3;
+const INITIAL_VISIBLE_THREADS = 1;
 
 const FB_ELBOW_CLASSES =
   "relative before:pointer-events-none before:absolute before:-left-[20px] before:-top-2 before:h-[20px] before:w-[17px] before:rounded-bl-[10px] before:border-b-[1.5px] before:border-l-[1.5px] before:border-border last:after:pointer-events-none last:after:absolute last:after:-left-[22px] last:after:top-[12px] last:after:-bottom-3 last:after:w-[5px] last:after:bg-surface";
@@ -38,6 +38,8 @@ interface FeedCommentsSectionProps {
   isAdmin: boolean;
   nowMs: number;
   profileFrom?: ProfileReturnSource | null;
+  mode?: "preview" | "modal";
+  onOpenAllComments?: () => void;
   onCommentAdded: (postId: string, comment: FeedCommentItem) => void;
   onCommentUpdated: (postId: string, comment: FeedCommentItem) => void;
   onCommentDeleted: (postId: string, commentId: string) => void;
@@ -53,6 +55,8 @@ export function FeedCommentsSection({
   isAdmin,
   nowMs,
   profileFrom = "feed",
+  mode = "preview",
+  onOpenAllComments,
   onCommentAdded,
   onCommentUpdated,
   onCommentDeleted,
@@ -95,8 +99,9 @@ export function FeedCommentsSection({
     return exists ? replyTarget : null;
   }, [replyTarget, comments]);
 
+  const isModalMode = mode === "modal";
   const hiddenThreadsCount =
-    !showAllThreads && threads.length > INITIAL_VISIBLE_THREADS
+    !isModalMode && !showAllThreads && threads.length > INITIAL_VISIBLE_THREADS
       ? threads.length - INITIAL_VISIBLE_THREADS
       : 0;
   const visibleThreads =
@@ -315,11 +320,16 @@ export function FeedCommentsSection({
       {hiddenThreadsCount > 0 ? (
         <button
           type="button"
-          onClick={() => setShowAllThreads(true)}
-          className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+          onClick={() => {
+            if (onOpenAllComments) {
+              onOpenAllComments();
+            } else {
+              setShowAllThreads(true);
+            }
+          }}
+          className="text-xs font-semibold text-muted-foreground transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
         >
-          View {hiddenThreadsCount} earlier comment
-          {hiddenThreadsCount === 1 ? "" : "s"}
+          View all {comments.length} comments
         </button>
       ) : null}
 
@@ -444,19 +454,27 @@ export function FeedCommentsSection({
         </div>
       ) : null}
 
-      <FeedCommentComposer
-        inputRef={composerInputRef}
-        currentUserId={currentUserId}
-        currentUserName={currentUserName}
-        currentUserAvatarUrl={currentUserAvatarUrl}
-        draft={commentDraft}
-        isSubmitting={isCommenting}
-        replyTargetName={activeReplyTarget?.targetName ?? null}
-        onDraftChange={setCommentDraft}
-        onKeyDown={handleComposerKeyDown}
-        onCancelReply={() => setReplyTarget(null)}
-        onSubmit={(e) => void handleAddComment(e)}
-      />
+      <div
+        className={
+          isModalMode
+            ? "sticky bottom-0 -mx-4 border-t border-border/75 bg-surface px-4 py-3 sm:-mx-5 sm:px-5"
+            : undefined
+        }
+      >
+        <FeedCommentComposer
+          inputRef={composerInputRef}
+          currentUserId={currentUserId}
+          currentUserName={currentUserName}
+          currentUserAvatarUrl={currentUserAvatarUrl}
+          draft={commentDraft}
+          isSubmitting={isCommenting}
+          replyTargetName={activeReplyTarget?.targetName ?? null}
+          onDraftChange={setCommentDraft}
+          onKeyDown={handleComposerKeyDown}
+          onCancelReply={() => setReplyTarget(null)}
+          onSubmit={(e) => void handleAddComment(e)}
+        />
+      </div>
     </div>
   );
 }

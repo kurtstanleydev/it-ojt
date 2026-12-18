@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { FeedCommentsSection } from "@/components/feed/feed-comments-section";
 import { FeedMediaGrid } from "@/components/feed/feed-media-grid";
+import { FeedPostModal } from "@/components/feed/feed-post-modal";
 import {
   FeedPostActionsMenu,
   PrivacyBadge,
@@ -72,7 +73,7 @@ export function FeedPostCard({
   const [isPinning, setIsPinning] = useState(false);
   const [isChangingPrivacy, setIsChangingPrivacy] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [commentsOpen, setCommentsOpen] = useState(post.comments.length > 0);
+  const [postModalOpen, setPostModalOpen] = useState(false);
   const [actionError, setActionError] = useState("");
   const menuRef = useRef<HTMLDivElement | null>(null);
   const authorPresence = useMemberPresence(post.user_id);
@@ -324,10 +325,10 @@ export function FeedPostCard({
           postId={post.id}
           reactions={post.reactions}
           commentCount={post.comments.length}
-          commentsOpen={commentsOpen}
+          commentsOpen={postModalOpen}
           currentUserId={currentUserId}
           currentUserName={currentUserName}
-          onToggleComments={() => setCommentsOpen((prev) => !prev)}
+          onToggleComments={() => setPostModalOpen(true)}
           onReactionsUpdated={onReactionsUpdated}
           onError={setActionError}
         />
@@ -339,7 +340,7 @@ export function FeedPostCard({
         </p>
       ) : null}
 
-      {commentsOpen && !isEditing ? (
+      {post.comments.length > 0 && !isEditing ? (
         <FeedCommentsSection
           postId={post.id}
           comments={post.comments}
@@ -349,10 +350,30 @@ export function FeedPostCard({
           isAdmin={isAdmin}
           nowMs={nowMs}
           profileFrom={profileFrom}
+          mode="preview"
+          onOpenAllComments={() => setPostModalOpen(true)}
           onCommentAdded={onCommentAdded}
           onCommentUpdated={onCommentUpdated}
           onCommentDeleted={onCommentDeleted}
           onError={setActionError}
+        />
+      ) : null}
+
+      {postModalOpen && !isEditing ? (
+        <FeedPostModal
+          post={post}
+          currentUserId={currentUserId}
+          currentUserName={currentUserName}
+          currentUserAvatarUrl={currentUserAvatarUrl}
+          isAdmin={isAdmin}
+          nowMs={nowMs}
+          profileFrom={profileFrom}
+          onClose={() => setPostModalOpen(false)}
+          onOpenMedia={onOpenMedia}
+          onReactionsUpdated={onReactionsUpdated}
+          onCommentAdded={onCommentAdded}
+          onCommentUpdated={onCommentUpdated}
+          onCommentDeleted={onCommentDeleted}
         />
       ) : null}
     </article>
