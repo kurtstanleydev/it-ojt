@@ -2,10 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ReviewQueueClient } from "@/components/review/review-queue-client";
 import { canReviewSubmissions } from "@/lib/auth/roles";
-import {
-  getAuthenticatedUser,
-  getAuthUserAndProfile,
-} from "@/lib/auth/session";
+import { getAuthUserAndProfile } from "@/lib/auth/session";
 import {
   getReviewQueuePageData,
   type ReviewStatusTab,
@@ -27,17 +24,14 @@ function parseStatusTab(raw: string | undefined): ReviewStatusTab {
 }
 
 export default async function ReviewPage({ searchParams }: ReviewPageProps) {
-  const [user, params] = await Promise.all([
-    getAuthenticatedUser(),
+  const [{ user, profile, profileError }, params] = await Promise.all([
+    getAuthUserAndProfile(),
     searchParams,
   ]);
 
   if (!user) {
     redirect("/login");
   }
-
-  const activeTab = parseStatusTab(params.status);
-  const { profile, profileError } = await getAuthUserAndProfile();
 
   if (profileError) {
     throw new Error(
@@ -53,6 +47,7 @@ export default async function ReviewPage({ searchParams }: ReviewPageProps) {
     redirect("/");
   }
 
+  const activeTab = parseStatusTab(params.status);
   const data = await getReviewQueuePageData(activeTab);
 
   return <ReviewQueueClient key={activeTab} initialData={data} />;

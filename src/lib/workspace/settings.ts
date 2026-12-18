@@ -1,10 +1,18 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { cache } from "react";
 import { hashInviteCodeAsync } from "@/lib/auth/invite";
 import { getInviteBootstrapCode } from "@/lib/env";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import type { UpdateWorkspaceSettingsInput } from "@/lib/validators/settings";
+import type {
+  UpdateWorkspaceAnnouncementInput,
+  UpdateWorkspaceSettingsInput,
+} from "@/lib/validators/settings";
+import {
+  normalizeAnnouncementFromRow,
+  type WorkspaceAnnouncement,
+} from "@/lib/workspace/announcement";
 
 export {
   removeWorkspaceMemberByAdmin,
@@ -41,10 +49,14 @@ export interface PublicWorkspaceSettings {
   organization_name: string;
   supervisor_name: string;
   accent_preset: AccentPreset;
+  announcement: WorkspaceAnnouncement | null;
 }
 
-const PUBLIC_SETTINGS_COLUMNS =
+const PUBLIC_SETTINGS_BASE_COLUMNS =
   "workspace_name, timezone, default_required_hours, default_break_minutes, preset_tags, organization_name, supervisor_name, accent_preset" as const;
+
+const PUBLIC_SETTINGS_COLUMNS =
+  `${PUBLIC_SETTINGS_BASE_COLUMNS}, announcement_id, announcement_title, announcement_message, announcement_tone, announcement_expires_at, announcement_updated_at` as const;
 
 const DEFAULT_PUBLIC_WORKSPACE_SETTINGS: PublicWorkspaceSettings = {
   workspace_name: "IT OJT Documentation",
@@ -55,6 +67,7 @@ const DEFAULT_PUBLIC_WORKSPACE_SETTINGS: PublicWorkspaceSettings = {
   organization_name: "",
   supervisor_name: "",
   accent_preset: "cobalt",
+  announcement: null,
 };
 
 function isAccentPreset(value: unknown): value is AccentPreset {
@@ -89,7 +102,7 @@ function normalizePresetTags(value: unknown): string[] {
 }
 
 function normalizeSettingsRow(
-  row: Partial<Record<keyof PublicWorkspaceSettings, unknown>> | null,
+  row: Record<string, unknown> | null,
 ): PublicWorkspaceSettings {
   if (!row) {
     return {
@@ -135,6 +148,7 @@ function normalizeSettingsRow(
     accent_preset: isAccentPreset(row.accent_preset)
       ? row.accent_preset
       : DEFAULT_PUBLIC_WORKSPACE_SETTINGS.accent_preset,
+    announcement: normalizeAnnouncementFromRow(row),
   };
 }
 
@@ -162,7 +176,18 @@ const fetchWorkspaceSettingsCached = unstable_cache(
     }
 
     if (error && error.code === "42703") {
-      // Fallback only when customization migration columns are not yet applied.
+      // Fallback when newer columns (announcement or customization) are not yet applied.
+      const { data: baseData, error: baseError } = await admin
+        .from("workspace_settings")
+        .select(PUBLIC_SETTINGS_BASE_COLUMNS)
+        .eq("id", 1)
+        .abortSignal(AbortSignal.timeout(SETTINGS_FETCH_TIMEOUT_MS))
+        .maybeSingle();
+
+      if (!baseError && baseData) {
+        return normalizeSettingsRow(baseData);
+      }
+
       const { data: legacyData, error: legacyError } = await admin
         .from("workspace_settings")
         .select("workspace_name, timezone, default_required_hours")
@@ -315,6 +340,69 @@ export async function updateWorkspaceSettings(
   }
 
   const normalized = normalizeSettingsRow(inserted);
+  invalidateWorkspaceSettingsCache(normalized);
+  return { ok: true, settings: normalized };
+}
+
+export async function updateWorkspaceAnnouncement(
+  input: UpdateWorkspaceAnnouncementInput,
+): Promise<SettingsMutationResult> {
+  const admin = createAdminSupabaseClient();
+  const nowIso = new Date().toISOString();
+  const { data, error } = await admin
+    .from("workspace_settings")
+    .update({
+      announcement_id: randomUUID(),
+      announcement_title: input.title,
+      announcement_message: input.message,
+      announcement_tone: input.tone,
+      announcement_expires_at: input.expiresAt,
+      announcement_updated_at: nowIso,
+    })
+    .eq("id", 1)
+    .select(PUBLIC_SETTINGS_COLUMNS)
+    .maybeSingle();
+
+  if (error || !data) {
+    console.error("Failed to publish announcement:", error?.message);
+    return {
+      ok: false,
+      status: 500,
+      error: "Unable to publish announcement right now.",
+    };
+  }
+
+  const normalized = normalizeSettingsRow(data);
+  invalidateWorkspaceSettingsCache(normalized);
+  return { ok: true, settings: normalized };
+}
+
+export async function clearWorkspaceAnnouncement(): Promise<SettingsMutationResult> {
+  const admin = createAdminSupabaseClient();
+  const { data, error } = await admin
+    .from("workspace_settings")
+    .update({
+      announcement_id: null,
+      announcement_title: "",
+      announcement_message: "",
+      announcement_tone: "info",
+      announcement_expires_at: null,
+      announcement_updated_at: new Date().toISOString(),
+    })
+    .eq("id", 1)
+    .select(PUBLIC_SETTINGS_COLUMNS)
+    .maybeSingle();
+
+  if (error || !data) {
+    console.error("Failed to clear announcement:", error?.message);
+    return {
+      ok: false,
+      status: 500,
+      error: "Unable to clear announcement right now.",
+    };
+  }
+
+  const normalized = normalizeSettingsRow(data);
   invalidateWorkspaceSettingsCache(normalized);
   return { ok: true, settings: normalized };
 }

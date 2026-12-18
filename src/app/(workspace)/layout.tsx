@@ -123,6 +123,7 @@ export default async function WorkspaceLayout({
         savedSidebarWidth={uiPrefs.sidebarWidth ?? null}
         savedTheme={uiPrefs.theme ?? null}
         tutorialCompletedAt={uiPrefs.tutorialCompletedAt ?? null}
+        announcement={settings.announcement}
       >
         {children}
       </WorkspaceNav>

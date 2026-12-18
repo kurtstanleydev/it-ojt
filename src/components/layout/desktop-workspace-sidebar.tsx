@@ -235,10 +235,11 @@ export function DesktopWorkspaceSidebar({
                 ) : null}
                 <Link
                   href={href}
+                  prefetch={href !== "/world"}
                   aria-current={active ? "page" : undefined}
                   aria-label={effectiveCollapsed ? label : undefined}
                   className={cn(
-                    "group relative flex items-center text-[13px] transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "group relative flex items-center text-[13px] transition-[color,background-color,transform] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     effectiveCollapsed
                       ? cn(
                           "mx-auto h-9 w-9 justify-center rounded-lg",

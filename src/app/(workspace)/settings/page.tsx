@@ -9,6 +9,7 @@ import { TeamDirectoryCard } from "@/components/settings/team-directory-card";
 import { TeamMembersManager } from "@/components/settings/team-members-manager";
 import { TeamProgressCard } from "@/components/settings/team-progress-card";
 import { WorkspaceCustomizationForm } from "@/components/settings/workspace-customization-form";
+import { SystemAnnouncementForm } from "@/components/settings/system-announcement-form";
 import { ShareLinkManager } from "@/components/share/share-link-manager";
 import {
   canReviewSubmissions,
@@ -196,6 +197,9 @@ export default async function SettingsPage({
         workspacePanel={
           isAdmin ? (
             <div className="space-y-6">
+              <SystemAnnouncementForm
+                initialAnnouncement={workspaceSettings.announcement}
+              />
               {storageUsage ? <StorageUsageCard usage={storageUsage} /> : null}
               <WorkspaceCustomizationForm initialSettings={workspaceSettings} />
             </div>

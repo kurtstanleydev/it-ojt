@@ -1473,9 +1473,39 @@
   animation: cozy-dot-breathe 2.6s ease-in-out infinite;
 }
 
+/* Smooth GPU-composited module & banner transitions */
+@keyframes module-enter-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.module-enter {
+  animation: module-enter-in 160ms var(--ease-out) both;
+}
+
+.announcement-banner {
+  animation: module-enter-in 180ms var(--ease-out) both;
+  transition:
+    opacity 160ms var(--ease-out),
+    transform 160ms var(--ease-out);
+}
+
+.announcement-banner-closing {
+  opacity: 0;
+  transform: translate3d(0, -4px, 0);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .feedback-pop,
-  .cozy-pulse-dot {
+  .cozy-pulse-dot,
+  .module-enter,
+  .announcement-banner {
     animation: none;
   }
 }

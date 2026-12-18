@@ -104,6 +104,12 @@ export interface Database {
           organization_name: string;
           supervisor_name: string;
           accent_preset: AccentPreset;
+          announcement_id: string | null;
+          announcement_title: string;
+          announcement_message: string;
+          announcement_tone: "info" | "warning" | "urgent";
+          announcement_expires_at: string | null;
+          announcement_updated_at: string | null;
           updated_at: string;
         };
         Insert: {
@@ -121,6 +127,12 @@ export interface Database {
           organization_name?: string;
           supervisor_name?: string;
           accent_preset?: AccentPreset;
+          announcement_id?: string | null;
+          announcement_title?: string;
+          announcement_message?: string;
+          announcement_tone?: "info" | "warning" | "urgent";
+          announcement_expires_at?: string | null;
+          announcement_updated_at?: string | null;
           updated_at?: string;
         };
         Update: {
@@ -138,6 +150,12 @@ export interface Database {
           organization_name?: string;
           supervisor_name?: string;
           accent_preset?: AccentPreset;
+          announcement_id?: string | null;
+          announcement_title?: string;
+          announcement_message?: string;
+          announcement_tone?: "info" | "warning" | "urgent";
+          announcement_expires_at?: string | null;
+          announcement_updated_at?: string | null;
           updated_at?: string;
         };
         Relationships: [];

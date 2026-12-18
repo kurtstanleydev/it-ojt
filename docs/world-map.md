@@ -328,7 +328,7 @@
 - `world-desk-customizer.tsx` (378L) — WorldDeskCustomizer, DeskShowcaseViewBar
 - `world-desk-panel.tsx` (454L) — WorldDeskPanel
 - `world-expedition-panel.tsx` (239L) — WorldExpeditionPanel
-- `world-game-launcher.tsx` (239L) — GameLauncherDialog, GameSettingRow, GameSegmentedControl
+- `world-game-launcher.tsx` (238L) — GameLauncherDialog, GameSettingRow, GameSegmentedControl
 - `world-game-themes.tsx` (266L) — GAME_THEME_SPECS, GameThemeHeaderArt
 - `world-gym-minigame-hud.tsx` (442L) — WorldGymMinigameHud
 - `world-hud.tsx` ([!482L]) — WORLD_EMOTES, WorldFloatingTopHud, WorldFloatingBottomHud
@@ -350,7 +350,7 @@
 - `world-menu-shortcuts-section.tsx` (62L) — WorldMenuShortcutsSection
 - `world-menu-style-tab.tsx` (454L) — WorldMenuStyleTab
 - `world-menu-team-tab.tsx` (183L) — WorldMenuTeamTab
-- `world-minigame-pause.tsx` (205L) — MinigameMatchMenu
+- `world-minigame-pause.tsx` (204L) — MinigameMatchMenu
 - `world-minigame-setup.tsx` (296L) — BoxingPreMatchSetup, BasketballPreMatchSetup
 - `world-minigame-tutorial.tsx` ([!484L]) — useMinigamePractice, MinigameTutorialButton, WorldMinigamePracticeBanner
 - `world-minimap-avatars.tsx` (149L) — WorldCityMapAvatarPins

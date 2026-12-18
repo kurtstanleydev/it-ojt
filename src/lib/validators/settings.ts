@@ -292,6 +292,29 @@ export const updateWorkspaceMemberSchema = z
     "Provide at least one field to update.",
   );
 
+export const updateWorkspaceAnnouncementSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .max(120, "Announcement title must be 120 characters or fewer.")
+    .optional()
+    .default(""),
+  message: z
+    .string()
+    .trim()
+    .min(1, "Enter an announcement message.")
+    .max(400, "Announcement message must be 400 characters or fewer."),
+  tone: z.enum(["info", "warning", "urgent"]).default("info"),
+  expiresAt: z
+    .union([z.string().trim(), z.null()])
+    .optional()
+    .transform((val) => (!val ? null : val))
+    .refine(
+      (val) => val === null || Number.isFinite(Date.parse(val)),
+      "Enter a valid expiration date and time.",
+    ),
+});
+
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type RotateInviteCodeInput = z.infer<typeof rotateInviteCodeSchema>;
 export type CreateShareLinkInput = z.infer<typeof createShareLinkSchema>;
@@ -300,4 +323,7 @@ export type UpdateWorkspaceSettingsInput = z.infer<
 >;
 export type UpdateWorkspaceMemberInput = z.infer<
   typeof updateWorkspaceMemberSchema
+>;
+export type UpdateWorkspaceAnnouncementInput = z.infer<
+  typeof updateWorkspaceAnnouncementSchema
 >;

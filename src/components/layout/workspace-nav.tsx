@@ -23,6 +23,7 @@ import {
   MobileWorkspaceHeader,
 } from "@/components/layout/mobile-workspace-chrome";
 import { useWorkspaceNotifications } from "@/components/layout/notification-bell";
+import { SystemAnnouncementBanner } from "@/components/layout/system-announcement-banner";
 import { UserPreferencesSync } from "@/components/layout/user-preferences-sync";
 import {
   useWorkspacePresenceSnapshot,
@@ -44,6 +45,7 @@ import {
 import type { OjtProgressSummary } from "@/lib/timeline/grouping";
 import { confirmAction } from "@/lib/ui/confirm";
 import { cn } from "@/lib/utils";
+import type { WorkspaceAnnouncement } from "@/lib/workspace/announcement";
 import type { ProfileRole } from "@/types/database.types";
 
 interface WorkspaceShellProps {
@@ -63,6 +65,7 @@ interface WorkspaceShellProps {
   savedSidebarWidth?: number | null;
   savedTheme?: SavedTheme | null;
   tutorialCompletedAt?: string | null;
+  announcement?: WorkspaceAnnouncement | null;
   children: ReactNode;
 }
 
@@ -83,6 +86,7 @@ export function WorkspaceNav({
   savedSidebarWidth = null,
   savedTheme = null,
   tutorialCompletedAt = null,
+  announcement = null,
   children,
 }: WorkspaceShellProps) {
   const pathname = usePathname();
@@ -308,7 +312,20 @@ export function WorkspaceNav({
                         : "max-w-[1080px]",
           )}
         >
-          {children}
+          <SystemAnnouncementBanner
+            announcement={announcement}
+            hidden={pathname === "/world" || pathname.startsWith("/world/")}
+          />
+          <div
+            key={pathname.split("/")[1] || "timeline"}
+            className={
+              pathname === "/world" || pathname.startsWith("/world/")
+                ? undefined
+                : "module-enter"
+            }
+          >
+            {children}
+          </div>
         </div>
       </main>
 
