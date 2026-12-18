@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { BatchUploader } from "@/components/upload/batch-uploader";
 import { canReviewSubmissions, isInternTrackedRole } from "@/lib/auth/roles";
-import { requireWorkspaceMember } from "@/lib/auth/session";
+import {
+  enforceProfileModuleAccess,
+  requireWorkspaceMember,
+} from "@/lib/auth/session";
 import { getTodayInManila } from "@/lib/time";
 import { getPublicWorkspaceSettings } from "@/lib/workspace/settings";
 
@@ -37,6 +40,8 @@ export default async function UploadPage({ searchParams }: UploadPageProps) {
     getPublicWorkspaceSettings(),
     searchParams,
   ]);
+
+  enforceProfileModuleAccess(profile, "upload");
 
   const fallbackDate = parseOptionalDate(query.date);
   const todayManila = getTodayInManila();

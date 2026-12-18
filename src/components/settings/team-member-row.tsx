@@ -11,14 +11,20 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { MemberModulesEditor } from "@/components/settings/member-modules-editor";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RoleBadge } from "@/components/ui/role-badge";
 import {
+  isGuestModuleProfile,
+  isOjtTrackedUser,
+  normalizeEnabledModules,
+  type WorkspaceModule,
+} from "@/lib/auth/modules";
+import {
   getRoleLabel,
   getRoleSummary,
-  isInternTrackedRole,
   PROFILE_ROLES,
 } from "@/lib/auth/roles";
 import type { WorkspaceMemberSummary } from "@/lib/timeline/queries";
@@ -40,12 +46,16 @@ export function TeamMemberRow({
 }: TeamMemberRowProps) {
   const router = useRouter();
   const [role, setRole] = useState<ProfileRole>(member.role);
+  const [enabledModules, setEnabledModules] = useState<
+    WorkspaceModule[] | null
+  >(() => normalizeEnabledModules(member.enabled_modules));
   const [ojtStartDate, setOjtStartDate] = useState(member.ojt_start_date ?? "");
   const [requiredHours, setRequiredHours] = useState(
     String(member.required_hours),
   );
   const [savedSnapshot, setSavedSnapshot] = useState(() => ({
     role: member.role,
+    enabledModules: normalizeEnabledModules(member.enabled_modules),
     ojtStartDate: member.ojt_start_date ?? "",
     requiredHours: member.required_hours,
   }));
@@ -57,7 +67,8 @@ export function TeamMemberRow({
   const [errorMessage, setErrorMessage] = useState("");
   const [isExpanded, setIsExpanded] = useState(false);
 
-  const tracksOjtHours = isInternTrackedRole(role);
+  const tracksOjtHours = isOjtTrackedUser(role, enabledModules);
+  const isGuestScoped = isGuestModuleProfile(role, enabledModules);
 
   async function handleRemove() {
     setIsRemoving(true);
@@ -83,8 +94,13 @@ export function TeamMemberRow({
     }
   }
 
+  const modulesChanged =
+    JSON.stringify(enabledModules) !==
+    JSON.stringify(savedSnapshot.enabledModules);
+
   const isDirty =
     role !== savedSnapshot.role ||
+    modulesChanged ||
     (tracksOjtHours &&
       (ojtStartDate !== savedSnapshot.ojtStartDate ||
         Number(requiredHours) !== savedSnapshot.requiredHours));
@@ -100,9 +116,10 @@ export function TeamMemberRow({
     try {
       const bodyPayload: {
         role: ProfileRole;
+        enabledModules: WorkspaceModule[] | null;
         ojtStartDate?: string | null;
         requiredHours?: number;
-      } = { role };
+      } = { role, enabledModules };
 
       if (tracksOjtHours) {
         bodyPayload.ojtStartDate = ojtStartDate || null;
@@ -126,17 +143,21 @@ export function TeamMemberRow({
       }
 
       if (payload.member) {
+        const nextMods = normalizeEnabledModules(payload.member.enabled_modules);
         setRole(payload.member.role);
+        setEnabledModules(nextMods);
         setOjtStartDate(payload.member.ojt_start_date ?? "");
         setRequiredHours(String(payload.member.required_hours));
         setSavedSnapshot({
           role: payload.member.role,
+          enabledModules: nextMods,
           ojtStartDate: payload.member.ojt_start_date ?? "",
           requiredHours: payload.member.required_hours,
         });
       } else {
         setSavedSnapshot({
           role,
+          enabledModules,
           ojtStartDate,
           requiredHours: Number(requiredHours),
         });
@@ -172,6 +193,13 @@ export function TeamMemberRow({
                 {member.full_name}
               </p>
               <RoleBadge role={role} size="xs" />
+              {enabledModules ? (
+                <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-medium text-primary">
+                  {enabledModules.length === 1 && enabledModules[0] === "world"
+                    ? "World only"
+                    : `${enabledModules.length} modules`}
+                </span>
+              ) : null}
               {isCurrentUser ? (
                 <span className="text-[11px] text-muted-foreground">You</span>
               ) : null}
@@ -179,7 +207,9 @@ export function TeamMemberRow({
             <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground tabular-nums">
               {tracksOjtHours
                 ? `${requiredHours}h target${ojtStartDate ? ` · Starts ${ojtStartDate}` : ""}`
-                : member.headline?.trim() || "Reviewer · Photo approval & oversight"}
+                : isGuestScoped
+                  ? `Guest · ${enabledModules?.join(", ") ?? "world"}`
+                  : member.headline?.trim() || "Reviewer · Photo approval & oversight"}
             </p>
           </div>
         </div>
@@ -255,6 +285,15 @@ export function TeamMemberRow({
               </p>
             ) : null}
           </div>
+
+          <MemberModulesEditor
+            role={role}
+            value={enabledModules}
+            onChange={(next) => {
+              setEnabledModules(next);
+              setSavedNotice(false);
+            }}
+          />
 
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
             {tracksOjtHours ? (

@@ -69,6 +69,7 @@ export interface WorkspaceMemberSummary {
   student_id?: string;
   adviser_name?: string;
   role: ProfileRole;
+  enabled_modules?: string[] | null;
   ojt_start_date: string | null;
   required_hours: number;
   created_at?: string;
@@ -78,6 +79,7 @@ export interface WorkspaceMemberBasic {
   id: string;
   full_name: string;
   role: ProfileRole;
+  enabled_modules?: string[] | null;
   ojt_start_date: string | null;
   required_hours: number;
 }
@@ -91,8 +93,29 @@ export const getWorkspaceMembersBasic = cache(
     const supabase = await createServerSupabaseClient();
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, full_name, role, ojt_start_date, required_hours")
+      .select(
+        "id, full_name, role, enabled_modules, ojt_start_date, required_hours",
+      )
       .order("full_name", { ascending: true });
+
+    if (error?.code === "42703") {
+      const legacy = await supabase
+        .from("profiles")
+        .select("id, full_name, role, ojt_start_date, required_hours")
+        .order("full_name", { ascending: true });
+      if (legacy.error) {
+        console.error("Failed to load basic workspace members:", legacy.error.message);
+        return [];
+      }
+      return (legacy.data ?? []).map((row) => ({
+        id: row.id,
+        full_name: row.full_name,
+        role: row.role,
+        enabled_modules: null,
+        ojt_start_date: row.ojt_start_date,
+        required_hours: Number(row.required_hours),
+      }));
+    }
 
     if (error) {
       console.error("Failed to load basic workspace members:", error.message);
@@ -103,6 +126,7 @@ export const getWorkspaceMembersBasic = cache(
       id: row.id,
       full_name: row.full_name,
       role: row.role,
+      enabled_modules: row.enabled_modules ?? null,
       ojt_start_date: row.ojt_start_date,
       required_hours: Number(row.required_hours),
     }));
@@ -115,7 +139,7 @@ export const getWorkspaceMembers = cache(
     const { data, error } = await supabase
       .from("profiles")
       .select(
-        "id, full_name, avatar_url, headline, bio, school_name, program_section, student_id, adviser_name, role, ojt_start_date, required_hours, created_at",
+        "id, full_name, avatar_url, headline, bio, school_name, program_section, student_id, adviser_name, role, enabled_modules, ojt_start_date, required_hours, created_at",
       )
       .order("full_name", { ascending: true });
 
@@ -130,38 +154,55 @@ export const getWorkspaceMembers = cache(
       student_id?: string;
       adviser_name?: string;
       role: ProfileRole;
+      enabled_modules?: string[] | null;
       ojt_start_date: string | null;
       required_hours: number;
       created_at: string;
     }> = [];
 
     if (error?.code === "42703") {
-      const legacy = await supabase
+      const noMod = await supabase
         .from("profiles")
         .select(
-          "id, full_name, avatar_url, headline, bio, role, ojt_start_date, required_hours, created_at",
+          "id, full_name, avatar_url, headline, bio, school_name, program_section, student_id, adviser_name, role, ojt_start_date, required_hours, created_at",
         )
         .order("full_name", { ascending: true });
-      if (legacy.error?.code === "42703") {
-        const minimal = await supabase
+      if (!noMod.error) {
+        rows = (noMod.data ?? []).map((r) => ({ ...r, enabled_modules: null }));
+      } else if (noMod.error.code === "42703") {
+        const legacy = await supabase
           .from("profiles")
           .select(
-            "id, full_name, avatar_url, role, ojt_start_date, required_hours, created_at",
+            "id, full_name, avatar_url, headline, bio, role, ojt_start_date, required_hours, created_at",
           )
           .order("full_name", { ascending: true });
-        if (minimal.error) {
+        if (legacy.error?.code === "42703") {
+          const minimal = await supabase
+            .from("profiles")
+            .select(
+              "id, full_name, avatar_url, role, ojt_start_date, required_hours, created_at",
+            )
+            .order("full_name", { ascending: true });
+          if (minimal.error) {
+            console.error(
+              "Failed to load workspace members:",
+              minimal.error.message,
+            );
+            return [];
+          }
+          rows = minimal.data ?? [];
+        } else if (legacy.error) {
           console.error(
             "Failed to load workspace members:",
-            minimal.error.message,
+            legacy.error.message,
           );
           return [];
+        } else {
+          rows = legacy.data ?? [];
         }
-        rows = minimal.data ?? [];
-      } else if (legacy.error) {
-        console.error("Failed to load workspace members:", legacy.error.message);
-        return [];
       } else {
-        rows = legacy.data ?? [];
+        console.error("Failed to load workspace members:", noMod.error.message);
+        return [];
       }
     } else if (error) {
       console.error("Failed to load workspace members:", error.message);
@@ -185,6 +226,7 @@ export const getWorkspaceMembers = cache(
       student_id: row.student_id ?? "",
       adviser_name: row.adviser_name ?? "",
       role: row.role,
+      enabled_modules: row.enabled_modules ?? null,
       ojt_start_date: row.ojt_start_date,
       required_hours: Number(row.required_hours),
       created_at: row.created_at,

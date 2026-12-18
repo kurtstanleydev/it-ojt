@@ -17,7 +17,7 @@ import { TimelineInspectorRail } from "@/components/timeline/timeline-inspector-
 import { WeekCadenceStrip } from "@/components/timeline/week-cadence-strip";
 import { WeekGroup } from "@/components/timeline/week-group";
 import { Button } from "@/components/ui/button";
-import { getAuthUserAndProfile } from "@/lib/auth/session";
+import { enforceProfileModuleAccess, getAuthUserAndProfile } from "@/lib/auth/session";
 import { getOwnRejectedPhotosSummary } from "@/lib/photos/review-service";
 import { parseUserUiPreferences } from "@/lib/preferences/ui-preferences";
 import {
@@ -86,6 +86,8 @@ export default async function WorkspaceHomePage({
   if (!profile) {
     redirect("/onboarding");
   }
+
+  enforceProfileModuleAccess(profile, "timeline");
 
   const uiPrefs = parseUserUiPreferences(profile.ui_preferences);
   const todayManila = getTodayInManila();

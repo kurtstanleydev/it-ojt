@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { TeamFeedClient } from "@/components/feed/team-feed-client";
 import { canReviewSubmissions } from "@/lib/auth/roles";
 import {
+  enforceProfileModuleAccess,
   getAuthenticatedUser,
   getAuthUserAndProfile,
 } from "@/lib/auth/session";
@@ -39,6 +40,8 @@ export default async function FeedPage() {
   if (!profile) {
     redirect("/onboarding");
   }
+
+  enforceProfileModuleAccess(profile, "feed");
 
   return (
     <TeamFeedClient

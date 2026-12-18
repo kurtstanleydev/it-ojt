@@ -49,6 +49,7 @@ export interface Database {
           student_id: string;
           adviser_name: string;
           role: ProfileRole;
+          enabled_modules: string[] | null;
           ojt_start_date: string | null;
           required_hours: number;
           ui_preferences: Json;
@@ -65,6 +66,7 @@ export interface Database {
           student_id?: string;
           adviser_name?: string;
           role?: ProfileRole;
+          enabled_modules?: string[] | null;
           ojt_start_date?: string | null;
           required_hours?: number;
           ui_preferences?: Json;
@@ -81,6 +83,7 @@ export interface Database {
           student_id?: string;
           adviser_name?: string;
           role?: ProfileRole;
+          enabled_modules?: string[] | null;
           ojt_start_date?: string | null;
           required_hours?: number;
           ui_preferences?: Json;
@@ -97,6 +100,11 @@ export interface Database {
           invite_code_hint: string | null;
           invite_code_updated_at: string | null;
           invite_code_updated_by: string | null;
+          guest_invite_code_hash: string | null;
+          guest_invite_code_ciphertext: string | null;
+          guest_invite_code_hint: string | null;
+          guest_invite_code_updated_at: string | null;
+          guest_invite_code_updated_by: string | null;
           timezone: string;
           default_required_hours: number;
           default_break_minutes: number;
@@ -120,6 +128,11 @@ export interface Database {
           invite_code_hint?: string | null;
           invite_code_updated_at?: string | null;
           invite_code_updated_by?: string | null;
+          guest_invite_code_hash?: string | null;
+          guest_invite_code_ciphertext?: string | null;
+          guest_invite_code_hint?: string | null;
+          guest_invite_code_updated_at?: string | null;
+          guest_invite_code_updated_by?: string | null;
           timezone?: string;
           default_required_hours?: number;
           default_break_minutes?: number;
@@ -143,6 +156,11 @@ export interface Database {
           invite_code_hint?: string | null;
           invite_code_updated_at?: string | null;
           invite_code_updated_by?: string | null;
+          guest_invite_code_hash?: string | null;
+          guest_invite_code_ciphertext?: string | null;
+          guest_invite_code_hint?: string | null;
+          guest_invite_code_updated_at?: string | null;
+          guest_invite_code_updated_by?: string | null;
           timezone?: string;
           default_required_hours?: number;
           default_break_minutes?: number;

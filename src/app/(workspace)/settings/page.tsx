@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AuditLogCard } from "@/components/settings/audit-log-card";
+import { GuestInviteCodeCard } from "@/components/settings/guest-invite-code-card";
 import { InviteCodeManager } from "@/components/settings/invite-code-manager";
 import { ProfileSettingsForm } from "@/components/settings/profile-settings-form";
 import { SettingsTabs } from "@/components/settings/settings-tabs";
@@ -11,9 +12,9 @@ import { TeamProgressCard } from "@/components/settings/team-progress-card";
 import { WorkspaceCustomizationForm } from "@/components/settings/workspace-customization-form";
 import { SystemAnnouncementForm } from "@/components/settings/system-announcement-form";
 import { ShareLinkManager } from "@/components/share/share-link-manager";
+import { isOjtTrackedUser } from "@/lib/auth/modules";
 import {
   canReviewSubmissions,
-  isInternTrackedRole,
   isWorkspaceAdmin,
 } from "@/lib/auth/roles";
 import {
@@ -29,6 +30,7 @@ import {
   getWorkspaceMembers,
 } from "@/lib/timeline/queries";
 import { getRecentAuditLogs } from "@/lib/workspace/audit-log";
+import { getAdminGuestInviteCodeStatus } from "@/lib/workspace/guest-invite-code-service";
 import { getAdminInviteCodeStatus } from "@/lib/workspace/invite-code-service";
 import { getPublicWorkspaceSettings } from "@/lib/workspace/settings";
 import { getWorkspaceStorageUsage } from "@/lib/workspace/storage-usage";
@@ -79,6 +81,7 @@ export default async function SettingsPage({
     feedPostsRes,
     rawPendingCount,
     rawInviteCodeStatus,
+    rawGuestInviteCodeStatus,
     auditLogs,
     rawTeamProgress,
   ] = await Promise.all([
@@ -100,6 +103,7 @@ export default async function SettingsPage({
       .eq("user_id", user.id),
     canReview ? getPendingReviewCount() : Promise.resolve(0),
     isAdmin ? getAdminInviteCodeStatus() : Promise.resolve(null),
+    isAdmin ? getAdminGuestInviteCodeStatus() : Promise.resolve(null),
     isAdmin ? getRecentAuditLogs(25) : Promise.resolve([]),
     canReview ? fetchTeamProgressRaw() : Promise.resolve(null),
   ]);
@@ -109,7 +113,9 @@ export default async function SettingsPage({
       ? buildTeamProgressOverview(members, rawTeamProgress)
       : null;
 
-  const internCount = members.filter((m) => isInternTrackedRole(m.role)).length;
+  const internCount = members.filter((m) =>
+    isOjtTrackedUser(m.role, m.enabled_modules),
+  ).length;
 
   const inviteCodeStatus = rawInviteCodeStatus
     ? {
@@ -214,6 +220,19 @@ export default async function SettingsPage({
                 workspaceName={workspaceSettings.workspace_name}
                 initialStatus={
                   inviteCodeStatus ?? {
+                    hasCode: false,
+                    source: "none",
+                    maskedCode: null,
+                    activeCode: null,
+                    updatedAt: null,
+                    updatedByName: null,
+                  }
+                }
+              />
+              <GuestInviteCodeCard
+                workspaceName={workspaceSettings.workspace_name}
+                initialStatus={
+                  rawGuestInviteCodeStatus ?? {
                     hasCode: false,
                     source: "none",
                     maskedCode: null,

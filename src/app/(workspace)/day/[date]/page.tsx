@@ -16,6 +16,7 @@ import { HourTimeline } from "@/components/timeline/hour-timeline";
 import { Button } from "@/components/ui/button";
 import { canReviewSubmissions } from "@/lib/auth/roles";
 import {
+  enforceProfileModuleAccess,
   getAuthenticatedUser,
   getAuthUserAndProfile,
 } from "@/lib/auth/session";
@@ -90,6 +91,8 @@ export default async function DayDetailPage({
   if (!profile || !data) {
     redirect("/onboarding");
   }
+
+  enforceProfileModuleAccess(profile, "timeline");
 
   const resolvedMemberId = data.activeMemberId;
   const prevDate = addCalendarDays(date, -1);

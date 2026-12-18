@@ -37,13 +37,28 @@ export const verifyInviteSchema = z.object({
   inviteCode: z
     .string()
     .trim()
-    .min(4, "Enter the team invite code.")
+    .min(4, "Enter the invite code.")
     .max(128, "Invite code is too long."),
   fullName: z
     .string()
     .trim()
     .min(2, "Enter your full name.")
     .max(100, "Name must be 100 characters or fewer."),
+  schoolName: z
+    .string()
+    .trim()
+    .max(120, "School name must be 120 characters or fewer.")
+    .optional(),
+  programSection: z
+    .string()
+    .trim()
+    .max(80, "Program / section must be 80 characters or fewer.")
+    .optional(),
+  studentId: z
+    .string()
+    .trim()
+    .max(40, "Student ID must be 40 characters or fewer.")
+    .optional(),
   ojtStartDate: z
     .string()
     .trim()

@@ -31,6 +31,12 @@ import {
 } from "@/components/presence/use-workspace-presence";
 import { WorkspaceTourHost } from "@/components/walkthrough/workspace-tour-host";
 import { signOutWithTransition } from "@/lib/auth/auth-transition";
+import {
+  getDefaultLandingPath,
+  getEffectiveModules,
+  isOjtTrackedUser,
+  type WorkspaceModule,
+} from "@/lib/auth/modules";
 import { canReviewSubmissions } from "@/lib/auth/roles";
 import {
   persistUserUiPreferences,
@@ -55,6 +61,7 @@ interface WorkspaceShellProps {
   fullName: string;
   avatarUrl?: string | null;
   role: ProfileRole;
+  enabledModules?: string[] | null;
   progress: OjtProgressSummary;
   currentOjtWeek: number | null;
   todayManila: string;
@@ -76,6 +83,7 @@ export function WorkspaceNav({
   fullName,
   avatarUrl = null,
   role,
+  enabledModules = null,
   progress,
   currentOjtWeek,
   todayManila,
@@ -92,7 +100,10 @@ export function WorkspaceNav({
   const pathname = usePathname();
   const router = useRouter();
   const [isSigningOut, setIsSigningOut] = useState(false);
-  const canReview = canReviewSubmissions(role);
+  const allowedModules = getEffectiveModules(role, enabledModules);
+  const tracksOjtHours = isOjtTrackedUser(role, enabledModules);
+  const homeHref = getDefaultLandingPath(role, enabledModules);
+  const canReview = canReviewSubmissions(role) && allowedModules.has("review");
   const notifications = useWorkspaceNotifications(
     canReview ? pendingReviewCount : 0,
   );
@@ -183,32 +194,36 @@ export function WorkspaceNav({
     isActive(item.href),
   );
 
-  const desktopNavItems: DesktopNavItem[] = [
-    { ...MOBILE_NAV_ITEMS[0], group: "workspace" },
-    { ...MOBILE_NAV_ITEMS[1], group: "workspace" },
-    {
-      href: "/world",
-      label: "World",
-      icon: Globe2,
-      group: "workspace",
-      badge: worldPeers.length,
-      badgeTone: "live",
-    },
-    { ...MOBILE_NAV_ITEMS[2], group: "docs" },
-    ...(canReview
-      ? [
-          {
-            href: "/review",
-            label: "Review",
-            icon: ShieldCheck,
-            group: "docs" as const,
-            badge: pendingReviewCount,
-          },
-        ]
-      : []),
-    { ...MOBILE_NAV_ITEMS[3], group: "docs" },
-    { ...MOBILE_NAV_ITEMS[4], group: "system" },
-  ];
+  const desktopNavItems: DesktopNavItem[] = (
+    [
+      { ...MOBILE_NAV_ITEMS[0], group: "workspace" as const, mod: "timeline" as WorkspaceModule },
+      { ...MOBILE_NAV_ITEMS[1], group: "workspace" as const, mod: "feed" as WorkspaceModule },
+      {
+        href: "/world",
+        label: "World",
+        icon: Globe2,
+        group: "workspace" as const,
+        badge: worldPeers.length,
+        badgeTone: "live" as const,
+        mod: "world" as WorkspaceModule,
+      },
+      { ...MOBILE_NAV_ITEMS[2], group: "docs" as const, mod: "upload" as WorkspaceModule },
+      ...(canReview
+        ? [
+            {
+              href: "/review",
+              label: "Review",
+              icon: ShieldCheck,
+              group: "docs" as const,
+              badge: pendingReviewCount,
+              mod: "review" as WorkspaceModule,
+            },
+          ]
+        : []),
+      { ...MOBILE_NAV_ITEMS[3], group: "docs" as const, mod: "reports" as WorkspaceModule },
+      { ...MOBILE_NAV_ITEMS[4], group: "system" as const, mod: null },
+    ] as const
+  ).filter((item) => item.mod === null || allowedModules.has(item.mod));
 
   async function handleSignOut() {
     const confirmed = await confirmAction({
@@ -257,6 +272,8 @@ export function WorkspaceNav({
         fullName={fullName}
         avatarUrl={avatarUrl}
         role={role}
+        tracksOjtHours={tracksOjtHours}
+        homeHref={homeHref}
         progress={progress}
         currentOjtWeek={currentOjtWeek}
         todayManila={todayManila}
@@ -275,6 +292,9 @@ export function WorkspaceNav({
       <MobileWorkspaceHeader
         workspaceName={workspaceName}
         role={role}
+        tracksOjtHours={tracksOjtHours}
+        canReviewAccess={canReview}
+        homeHref={homeHref}
         progress={progress}
         currentOjtWeek={currentOjtWeek}
         todayManila={todayManila}
@@ -333,6 +353,7 @@ export function WorkspaceNav({
         activeNavIndex={activeNavIndex}
         isActive={isActive}
         isWorldActive={isActive("/world")}
+        allowedModules={allowedModules}
       />
     </div>
   );

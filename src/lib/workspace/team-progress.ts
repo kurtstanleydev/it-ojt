@@ -1,4 +1,5 @@
 import "server-only";
+import { isOjtTrackedUser } from "@/lib/auth/modules";
 import { normalizeDayStatus } from "@/lib/daily-log/constants";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getTodayInManila } from "@/lib/time";
@@ -123,9 +124,12 @@ export function buildTeamProgressOverview(
   members: readonly WorkspaceMemberSummary[],
   raw: RawTeamProgressData,
 ): TeamProgressOverview {
+  const trackedMembers = members.filter((m) =>
+    isOjtTrackedUser(m.role, m.enabled_modules),
+  );
   return aggregateTeamProgress({
     todayManila: raw.todayManila,
-    members,
+    members: trackedMembers,
     logs: raw.logs,
     photos: raw.photos,
   });

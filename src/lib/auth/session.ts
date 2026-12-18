@@ -3,6 +3,11 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { cache } from "react";
+import {
+  getDefaultLandingPath,
+  hasModuleAccess,
+  type WorkspaceModule,
+} from "@/lib/auth/modules";
 import { canReviewSubmissions } from "@/lib/auth/roles";
 import { getCachedSupabaseJwks } from "@/lib/supabase/jwks";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -11,6 +16,8 @@ import type { Database } from "@/types/database.types";
 export type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
 
 const PROFILE_COLUMNS =
+  "id, full_name, avatar_url, headline, bio, school_name, program_section, student_id, adviser_name, role, enabled_modules, ojt_start_date, required_hours, ui_preferences, created_at" as const;
+const NO_MODULES_PROFILE_COLUMNS =
   "id, full_name, avatar_url, headline, bio, school_name, program_section, student_id, adviser_name, role, ojt_start_date, required_hours, ui_preferences, created_at" as const;
 const PREV_PROFILE_COLUMNS =
   "id, full_name, avatar_url, headline, bio, role, ojt_start_date, required_hours, ui_preferences, created_at" as const;
@@ -24,6 +31,7 @@ const EMPTY_PRACTICUM_FIELDS = {
   program_section: "",
   student_id: "",
   adviser_name: "",
+  enabled_modules: null as string[] | null,
 } as const;
 
 export interface AuthenticatedUser {
@@ -96,7 +104,28 @@ export const getAuthUserAndProfile = cache(async (): Promise<AuthState> => {
     .maybeSingle();
 
   if (error?.code === "42703") {
-    // Graceful fallback if practicum, headline/bio, or ui_preferences migrations are not yet applied.
+    // Graceful fallback if enabled_modules, practicum, headline/bio, or ui_preferences migrations are not yet applied.
+    const { data: noModProfile, error: noModError } = await supabase
+      .from("profiles")
+      .select(NO_MODULES_PROFILE_COLUMNS)
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (!noModError) {
+      return {
+        user,
+        profile: noModProfile
+          ? { ...noModProfile, enabled_modules: null }
+          : null,
+        profileError: false,
+      };
+    }
+
+    if (noModError.code !== "42703") {
+      console.error("Failed to load user profile:", noModError.message);
+      return { user, profile: null, profileError: true };
+    }
+
     const { data: prevProfile, error: prevError } = await supabase
       .from("profiles")
       .select(PREV_PROFILE_COLUMNS)
@@ -264,6 +293,34 @@ export async function requireApiWorkspaceReviewer(): Promise<ApiAuthResult> {
           error:
             "Reviewer permissions (admin or mentor) are required for this action.",
         },
+        { status: 403 },
+      ),
+    };
+  }
+  return auth;
+}
+
+export function enforceProfileModuleAccess(
+  profile: Pick<ProfileRow, "role" | "enabled_modules">,
+  mod: WorkspaceModule,
+): void {
+  if (!hasModuleAccess(profile.role, profile.enabled_modules, mod)) {
+    redirect(getDefaultLandingPath(profile.role, profile.enabled_modules));
+  }
+}
+
+export async function requireApiWorkspaceModule(
+  mod: WorkspaceModule,
+): Promise<ApiAuthResult> {
+  const auth = await requireApiWorkspaceMember();
+  if (!auth.ok) {
+    return auth;
+  }
+  if (!hasModuleAccess(auth.profile.role, auth.profile.enabled_modules, mod)) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "You do not have access to this workspace module." },
         { status: 403 },
       ),
     };

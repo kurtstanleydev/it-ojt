@@ -273,6 +273,11 @@ const patchOptionalDateSchema = z
 export const updateWorkspaceMemberSchema = z
   .object({
     role: z.enum(["admin", "mentor", "member"]).optional(),
+    enabledModules: z
+      .array(z.enum(["timeline", "feed", "world", "upload", "review", "reports"]))
+      .min(1, "Select at least one workspace module.")
+      .nullable()
+      .optional(),
     requiredHours: z.preprocess(
       parseStrictNumber,
       z
@@ -287,10 +292,19 @@ export const updateWorkspaceMemberSchema = z
   .refine(
     (data) =>
       data.role !== undefined ||
+      data.enabledModules !== undefined ||
       data.requiredHours !== undefined ||
       data.ojtStartDate !== undefined,
     "Provide at least one field to update.",
   );
+
+export const rotateGuestInviteCodeSchema = z.object({
+  newInviteCode: z
+    .string()
+    .trim()
+    .min(6, "Guest invite code must be at least 6 characters.")
+    .max(64, "Guest invite code must be 64 characters or fewer."),
+});
 
 export const updateWorkspaceAnnouncementSchema = z.object({
   title: z

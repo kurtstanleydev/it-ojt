@@ -109,7 +109,7 @@ export function TeamMembersManager({
         <div className="divide-y divide-border">
           {filteredMembers.map((member) => (
             <TeamMemberRow
-              key={`${member.id}:${member.role}:${member.ojt_start_date ?? ""}:${member.required_hours}`}
+              key={`${member.id}:${member.role}:${(member.enabled_modules ?? []).join(",")}:${member.ojt_start_date ?? ""}:${member.required_hours}`}
               member={member}
               isCurrentUser={member.id === currentUserId}
               isLastAdmin={member.role === "admin" && counts.admin <= 1}

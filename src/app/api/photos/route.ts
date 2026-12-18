@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { canReviewSubmissions } from "@/lib/auth/roles";
-import { requireApiWorkspaceMember } from "@/lib/auth/session";
+import { requireApiWorkspaceModule } from "@/lib/auth/session";
 import { commitPhotoRecord } from "@/lib/photos/photo-service";
 import { commitPhotoSchema } from "@/lib/validators/media";
 
 export async function POST(request: Request) {
-  const auth = await requireApiWorkspaceMember();
+  const auth = await requireApiWorkspaceModule("upload");
   if (!auth.ok) {
     return auth.response;
   }

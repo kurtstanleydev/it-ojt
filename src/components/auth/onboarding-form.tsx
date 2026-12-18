@@ -25,8 +25,12 @@ export function OnboardingForm({
   defaultRequiredHours = 486,
 }: OnboardingFormProps) {
   const router = useRouter();
+  const [joinMode, setJoinMode] = useState<"intern" | "guest">("intern");
   const [inviteCode, setInviteCode] = useState("");
   const [fullName, setFullName] = useState(defaultFullName);
+  const [schoolName, setSchoolName] = useState("");
+  const [programSection, setProgramSection] = useState("");
+  const [studentId, setStudentId] = useState("");
   const [ojtStartDate, setOjtStartDate] = useState("");
   const [requiredHours, setRequiredHours] = useState(
     String(defaultRequiredHours),
@@ -47,12 +51,20 @@ export function OnboardingForm({
         body: JSON.stringify({
           inviteCode: inviteCode.trim(),
           fullName: fullName.trim(),
-          ojtStartDate: ojtStartDate || undefined,
-          requiredHours: Number(requiredHours),
+          schoolName: joinMode === "intern" ? schoolName.trim() : "",
+          programSection: joinMode === "intern" ? programSection.trim() : "",
+          studentId: joinMode === "intern" ? studentId.trim() : "",
+          ojtStartDate:
+            joinMode === "intern" ? ojtStartDate || undefined : undefined,
+          requiredHours:
+            joinMode === "intern" ? Number(requiredHours) : undefined,
         }),
       });
 
-      const payload = (await response.json()) as { error?: string };
+      const payload = (await response.json()) as {
+        error?: string;
+        landingPath?: string;
+      };
 
       if (!response.ok) {
         setErrorMessage(
@@ -62,12 +74,13 @@ export function OnboardingForm({
         return;
       }
 
+      const targetPath = payload.landingPath || "/";
       startAuthTransition({
         mode: "signin",
-        targetPath: "/",
-        label: "Entering workspace…",
+        targetPath,
+        label: targetPath === "/world" ? "Entering OJT World…" : "Entering workspace…",
       });
-      router.replace("/");
+      router.replace(targetPath);
       router.refresh();
     } catch {
       setErrorMessage("Network error while verifying invite code.");
@@ -96,8 +109,49 @@ export function OnboardingForm({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          <div
+            role="radiogroup"
+            aria-label="Account type"
+            className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-subtle/60 p-1"
+          >
+            <button
+              type="button"
+              role="radio"
+              aria-checked={joinMode === "intern"}
+              onClick={() => {
+                setJoinMode("intern");
+                setErrorMessage("");
+              }}
+              className={`h-8 rounded-lg text-xs font-medium transition-colors duration-150 ${
+                joinMode === "intern"
+                  ? "bg-surface text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              OJT Intern
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={joinMode === "guest"}
+              onClick={() => {
+                setJoinMode("guest");
+                setErrorMessage("");
+              }}
+              className={`h-8 rounded-lg text-xs font-medium transition-colors duration-150 ${
+                joinMode === "guest"
+                  ? "bg-surface text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Guest (World only)
+            </button>
+          </div>
+
           <div className="space-y-1.5">
-            <Label htmlFor="invite-code">Invite code</Label>
+            <Label htmlFor="invite-code">
+              {joinMode === "guest" ? "Guest invite code" : "Invite code"}
+            </Label>
             <Input
               id="invite-code"
               name="inviteCode"
@@ -109,7 +163,9 @@ export function OnboardingForm({
               minLength={4}
               value={inviteCode}
               onChange={(e) => setInviteCode(e.target.value)}
-              placeholder="e.g., IT-OJT-2026"
+              placeholder={
+                joinMode === "guest" ? "e.g., WORLD-XXXX" : "e.g., IT-OJT-2026"
+              }
               className="h-11 rounded-xl bg-surface px-3.5 font-mono text-base sm:h-10 sm:rounded-lg sm:text-[13px]"
             />
           </div>
@@ -132,44 +188,102 @@ export function OnboardingForm({
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
-            <div className="min-w-0 space-y-1.5">
-              <Label htmlFor="ojt-start-date">Start date (opt.)</Label>
-              <Input
-                id="ojt-start-date"
-                name="ojtStartDate"
-                type="date"
-                value={ojtStartDate}
-                onChange={(e) => setOjtStartDate(e.target.value)}
-                className="h-11 rounded-xl bg-surface px-3 font-mono tabular-nums sm:h-10 sm:rounded-lg"
-              />
-            </div>
-
-            <div className="min-w-0 space-y-1.5">
-              <Label htmlFor="required-hours">Target hours</Label>
-              <div className="relative">
+          {joinMode === "intern" ? (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor="onboarding-school">School</Label>
                 <Input
-                  id="required-hours"
-                  name="requiredHours"
-                  type="number"
-                  inputMode="decimal"
-                  min={1}
-                  max={5000}
-                  step="0.5"
+                  id="onboarding-school"
+                  name="schoolName"
+                  type="text"
+                  enterKeyHint="next"
                   required
-                  value={requiredHours}
-                  onChange={(e) => setRequiredHours(e.target.value)}
-                  className="h-11 rounded-xl bg-surface pr-10 pl-3.5 font-mono tabular-nums sm:h-10 sm:rounded-lg"
+                  minLength={2}
+                  maxLength={120}
+                  value={schoolName}
+                  onChange={(e) => setSchoolName(e.target.value)}
+                  placeholder="e.g., National College of Science & Technology"
+                  className="h-11 rounded-xl bg-surface px-3.5 sm:h-10 sm:rounded-lg"
                 />
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-xs text-muted-foreground"
-                >
-                  hrs
-                </span>
               </div>
-            </div>
-          </div>
+
+              <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
+                <div className="min-w-0 space-y-1.5">
+                  <Label htmlFor="onboarding-program">Program / Section</Label>
+                  <Input
+                    id="onboarding-program"
+                    name="programSection"
+                    type="text"
+                    enterKeyHint="next"
+                    required
+                    minLength={2}
+                    maxLength={80}
+                    value={programSection}
+                    onChange={(e) => setProgramSection(e.target.value)}
+                    placeholder="e.g., BSIT 4A"
+                    className="h-11 rounded-xl bg-surface px-3.5 sm:h-10 sm:rounded-lg"
+                  />
+                </div>
+
+                <div className="min-w-0 space-y-1.5">
+                  <Label htmlFor="onboarding-student-id">Student ID</Label>
+                  <Input
+                    id="onboarding-student-id"
+                    name="studentId"
+                    type="text"
+                    enterKeyHint="next"
+                    required
+                    minLength={2}
+                    maxLength={40}
+                    value={studentId}
+                    onChange={(e) => setStudentId(e.target.value)}
+                    placeholder="e.g., 2022-00123"
+                    className="h-11 rounded-xl bg-surface px-3.5 font-mono sm:h-10 sm:rounded-lg"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
+                <div className="min-w-0 space-y-1.5">
+                  <Label htmlFor="ojt-start-date">OJT start date</Label>
+                  <Input
+                    id="ojt-start-date"
+                    name="ojtStartDate"
+                    type="date"
+                    required
+                    value={ojtStartDate}
+                    onChange={(e) => setOjtStartDate(e.target.value)}
+                    className="h-11 rounded-xl bg-surface px-3 font-mono tabular-nums sm:h-10 sm:rounded-lg"
+                  />
+                </div>
+
+                <div className="min-w-0 space-y-1.5">
+                  <Label htmlFor="required-hours">Required hours</Label>
+                  <div className="relative">
+                    <Input
+                      id="required-hours"
+                      name="requiredHours"
+                      type="number"
+                      inputMode="decimal"
+                      min={1}
+                      max={5000}
+                      step="0.5"
+                      required
+                      value={requiredHours}
+                      onChange={(e) => setRequiredHours(e.target.value)}
+                      className="h-11 rounded-xl bg-surface pr-10 pl-3.5 font-mono tabular-nums sm:h-10 sm:rounded-lg"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-xs text-muted-foreground"
+                    >
+                      hrs
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </>
+          ) : null}
 
           <div aria-live="polite">
             {errorMessage ? (

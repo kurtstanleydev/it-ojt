@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { parseJsonWithSchema } from "@/lib/api/route-helpers";
-import { requireApiWorkspaceMember } from "@/lib/auth/session";
+import { requireApiWorkspaceModule } from "@/lib/auth/session";
 import {
   createFeedPostRecord,
   getFeedPageData,
@@ -9,7 +9,7 @@ import { resolveAvatarUrl } from "@/lib/photos/avatar-resolver";
 import { createFeedPostSchema } from "@/lib/validators/feed";
 
 export async function GET(request: Request) {
-  const auth = await requireApiWorkspaceMember();
+  const auth = await requireApiWorkspaceModule("feed");
   if (!auth.ok) return auth.response;
 
   const cursor = new URL(request.url).searchParams.get("cursor");
@@ -18,7 +18,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireApiWorkspaceMember();
+  const auth = await requireApiWorkspaceModule("feed");
   if (!auth.ok) return auth.response;
 
   const parsed = await parseJsonWithSchema(

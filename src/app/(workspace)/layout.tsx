@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { WorkspaceNav } from "@/components/layout/workspace-nav";
+import { checkProfileCompleteness } from "@/lib/auth/modules";
 import { canReviewSubmissions } from "@/lib/auth/roles";
 import {
   getAuthenticatedUser,
@@ -75,6 +76,10 @@ export default async function WorkspaceLayout({
   if (!profile) {
     redirect("/onboarding");
   }
+
+  if (!checkProfileCompleteness(profile).complete) {
+    redirect("/complete-profile");
+  }
   const uiPrefs = parseUserUiPreferences(profile.ui_preferences);
   const cookieCollapsed =
     cookieStore.get(SIDEBAR_COOKIE_NAME)?.value === "1";
@@ -113,6 +118,7 @@ export default async function WorkspaceLayout({
         fullName={profile.full_name}
         avatarUrl={resolvedAvatarUrl}
         role={profile.role}
+        enabledModules={profile.enabled_modules ?? null}
         progress={progress}
         currentOjtWeek={currentOjtWeek}
         todayManila={todayManila}

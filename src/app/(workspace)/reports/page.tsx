@@ -4,6 +4,7 @@ import { PrintableReport } from "@/components/export/printable-report";
 import { ReportStudioShell } from "@/components/export/report-studio-shell";
 import { canReviewSubmissions } from "@/lib/auth/roles";
 import {
+  enforceProfileModuleAccess,
   getAuthenticatedUser,
   getAuthUserAndProfile,
 } from "@/lib/auth/session";
@@ -94,6 +95,8 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   if (!profile || !report) {
     redirect("/onboarding");
   }
+
+  enforceProfileModuleAccess(profile, "reports");
 
   const resolvedMemberId = report.activeMemberId;
   const showAuthorColumn = scope === "team" && !resolvedMemberId;

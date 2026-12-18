@@ -89,6 +89,8 @@ interface DesktopWorkspaceSidebarProps {
   fullName: string;
   avatarUrl: string | null;
   role: ProfileRole;
+  tracksOjtHours?: boolean;
+  homeHref?: string;
   progress: OjtProgressSummary;
   currentOjtWeek: number | null;
   todayManila: string;
@@ -111,6 +113,8 @@ export function DesktopWorkspaceSidebar({
   fullName,
   avatarUrl,
   role,
+  tracksOjtHours: tracksOjtHoursProp,
+  homeHref = "/",
   progress,
   currentOjtWeek,
   todayManila,
@@ -161,7 +165,7 @@ export function DesktopWorkspaceSidebar({
           )}
         >
           <Link
-            href="/"
+            href={homeHref}
             title={workspaceName}
             className={cn(
               "flex min-w-0 items-center gap-2.5 rounded-md text-foreground transition-opacity duration-120 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -326,7 +330,7 @@ export function DesktopWorkspaceSidebar({
           isWorldActive={isActive("/world")}
         />
 
-        {isInternTrackedRole(role) ? (
+        {(tracksOjtHoursProp ?? isInternTrackedRole(role)) ? (
           <SidebarProgressWidget
             progress={progress}
             currentOjtWeek={currentOjtWeek}

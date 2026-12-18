@@ -3,6 +3,7 @@
 import {
   CalendarDays,
   FileText,
+  Globe2,
   Loader2,
   MessageSquare,
   Settings,
@@ -16,6 +17,7 @@ import {
   type WorkspaceNotificationsState,
 } from "@/components/layout/notification-bell";
 import { MobilePresenceButton } from "@/components/presence/mobile-presence-button";
+import type { WorkspaceModule } from "@/lib/auth/modules";
 import { canReviewSubmissions, isInternTrackedRole } from "@/lib/auth/roles";
 import type { OjtProgressSummary } from "@/lib/timeline/grouping";
 import { cn } from "@/lib/utils";
@@ -60,6 +62,9 @@ function MobileNavIcon({
 interface MobileWorkspaceHeaderProps {
   workspaceName: string;
   role: ProfileRole;
+  tracksOjtHours?: boolean;
+  canReviewAccess?: boolean;
+  homeHref?: string;
   progress: OjtProgressSummary;
   currentOjtWeek: number | null;
   todayManila: string;
@@ -71,6 +76,9 @@ interface MobileWorkspaceHeaderProps {
 export function MobileWorkspaceHeader({
   workspaceName,
   role,
+  tracksOjtHours: tracksOjtHoursProp,
+  canReviewAccess,
+  homeHref = "/",
   progress,
   currentOjtWeek,
   todayManila,
@@ -78,8 +86,8 @@ export function MobileWorkspaceHeader({
   notifications,
   isWorldActive = false,
 }: MobileWorkspaceHeaderProps) {
-  const canReview = canReviewSubmissions(role);
-  const tracksOjtHours = isInternTrackedRole(role);
+  const canReview = canReviewAccess ?? canReviewSubmissions(role);
+  const tracksOjtHours = tracksOjtHoursProp ?? isInternTrackedRole(role);
 
   return (
     <header
@@ -92,7 +100,7 @@ export function MobileWorkspaceHeader({
     >
       <div className="flex h-12 items-center justify-between gap-2 px-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] [@media(max-height:540px)_and_(orientation:landscape)]:h-10">
         <Link
-          href="/"
+          href={homeHref}
           className="flex min-h-9 min-w-0 items-center gap-2 text-foreground transition-opacity duration-150 active:opacity-70"
         >
           <BrandIcon />
@@ -205,13 +213,93 @@ interface MobileGlassDockProps {
   activeNavIndex: number;
   isActive: (href: string) => boolean;
   isWorldActive?: boolean;
+  allowedModules?: Set<WorkspaceModule>;
 }
 
 export function MobileGlassDock({
   activeNavIndex,
   isActive,
   isWorldActive = false,
+  allowedModules,
 }: MobileGlassDockProps) {
+  const hasFullStandardDock =
+    !allowedModules ||
+    (allowedModules.has("timeline") &&
+      allowedModules.has("feed") &&
+      allowedModules.has("upload") &&
+      allowedModules.has("reports"));
+
+  if (!hasFullStandardDock && allowedModules) {
+    const customItems = [
+      ...(allowedModules.has("timeline")
+        ? [{ href: "/", label: "Timeline", icon: CalendarDays }]
+        : []),
+      ...(allowedModules.has("world")
+        ? [{ href: "/world", label: "World", icon: Globe2 }]
+        : []),
+      ...(allowedModules.has("feed")
+        ? [{ href: "/feed", label: "Feed", icon: MessageSquare }]
+        : []),
+      ...(allowedModules.has("upload")
+        ? [{ href: "/upload", label: "Upload", icon: Upload }]
+        : []),
+      ...(allowedModules.has("reports")
+        ? [{ href: "/reports", label: "Reports", icon: FileText }]
+        : []),
+      { href: "/settings", label: "Settings", icon: Settings },
+    ];
+    const customActiveIdx = customItems.findIndex((i) => isActive(i.href));
+
+    return (
+      <nav
+        aria-label="Mobile workspace navigation"
+        className={cn(
+          "no-print pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-5 md:hidden [@media(max-height:540px)_and_(orientation:landscape)]:pt-2 [@media(max-height:540px)_and_(orientation:landscape)]:pb-[calc(0.25rem+env(safe-area-inset-bottom))]",
+          isWorldActive
+            ? "[@media(max-height:540px)_and_(orientation:landscape)]:hidden"
+            : "[@media(max-height:540px)_and_(orientation:landscape)]:block",
+        )}
+      >
+        <div className="apple-glass-dock pointer-events-auto relative mx-auto max-w-[360px] rounded-full px-1.5 py-1.5">
+          <div
+            className="relative grid items-center"
+            style={{
+              gridTemplateColumns: `repeat(${customItems.length}, minmax(0, 1fr))`,
+            }}
+          >
+            {customActiveIdx >= 0 ? (
+              <span
+                aria-hidden="true"
+                className="apple-glass-pill pointer-events-none absolute inset-y-[1px] left-0 rounded-full transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
+                style={{
+                  width: `${100 / customItems.length}%`,
+                  transform: `translateX(${customActiveIdx * 100}%)`,
+                }}
+              />
+            ) : null}
+            {customItems.map(({ href, label, icon }) => {
+              const active = isActive(href);
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "relative z-10 flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-[10px] font-medium leading-[1.15] transition-colors duration-150 active:scale-[0.95]",
+                    active ? "text-primary" : "text-foreground/65",
+                  )}
+                >
+                  <MobileNavIcon icon={icon} active={active} />
+                  <span className="truncate">{label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      </nav>
+    );
+  }
+
   const showSidePill = activeNavIndex >= 0 && activeNavIndex !== 2;
 
   return (

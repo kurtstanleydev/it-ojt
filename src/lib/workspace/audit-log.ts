@@ -7,6 +7,8 @@ export type AuditAction =
   | "member.updated"
   | "member.removed"
   | "invite_code.rotated"
+  | "guest_invite_code.rotated"
+  | "guest_invite_code.cleared"
   | "workspace.settings_updated"
   | "workspace.announcement_published"
   | "workspace.announcement_cleared"

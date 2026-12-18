@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { WorldWorkspace } from "@/components/world/world-workspace";
-import { getAuthUserAndProfile } from "@/lib/auth/session";
+import {
+  enforceProfileModuleAccess,
+  getAuthUserAndProfile,
+} from "@/lib/auth/session";
 import { getWorldInitialData } from "@/lib/world/world-queries";
 
 export const metadata: Metadata = {
@@ -16,6 +19,8 @@ export default async function WorldPage() {
   if (!profile) {
     redirect("/onboarding");
   }
+
+  enforceProfileModuleAccess(profile, "world");
 
   const initialData = await getWorldInitialData({
     currentUserId: user.id,

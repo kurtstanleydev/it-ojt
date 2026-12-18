@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ReviewQueueClient } from "@/components/review/review-queue-client";
 import { canReviewSubmissions } from "@/lib/auth/roles";
-import { getAuthUserAndProfile } from "@/lib/auth/session";
+import {
+  enforceProfileModuleAccess,
+  getAuthUserAndProfile,
+} from "@/lib/auth/session";
 import {
   getReviewQueuePageData,
   type ReviewStatusTab,
@@ -46,6 +49,8 @@ export default async function ReviewPage({ searchParams }: ReviewPageProps) {
   if (!canReviewSubmissions(profile.role)) {
     redirect("/");
   }
+
+  enforceProfileModuleAccess(profile, "review");
 
   const activeTab = parseStatusTab(params.status);
   const data = await getReviewQueuePageData(activeTab);

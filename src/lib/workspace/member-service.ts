@@ -13,6 +13,7 @@ export interface UpdatedWorkspaceMember {
   id: string;
   full_name: string;
   role: ProfileRole;
+  enabled_modules: string[] | null;
   ojt_start_date: string | null;
   required_hours: number;
 }
@@ -69,12 +70,16 @@ export async function updateWorkspaceMemberByAdmin(
 
   const patch: {
     role?: ProfileRole;
+    enabled_modules?: string[] | null;
     required_hours?: number;
     ojt_start_date?: string | null;
   } = {};
 
   if (input.role !== undefined) {
     patch.role = input.role;
+  }
+  if (input.enabledModules !== undefined) {
+    patch.enabled_modules = input.enabledModules;
   }
   if (input.requiredHours !== undefined) {
     patch.required_hours = input.requiredHours;
@@ -87,7 +92,7 @@ export async function updateWorkspaceMemberByAdmin(
     .from("profiles")
     .update(patch)
     .eq("id", memberId)
-    .select("id, full_name, role, ojt_start_date, required_hours")
+    .select("id, full_name, role, enabled_modules, ojt_start_date, required_hours")
     .single();
 
   if (updateError || !updated) {
@@ -101,6 +106,7 @@ export async function updateWorkspaceMemberByAdmin(
       id: updated.id,
       full_name: updated.full_name,
       role: updated.role,
+      enabled_modules: updated.enabled_modules ?? null,
       ojt_start_date: updated.ojt_start_date,
       required_hours: Number(updated.required_hours),
     },

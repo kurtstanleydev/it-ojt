@@ -52,5 +52,8 @@ export async function POST(request: Request) {
   }
 
   await userInviteLimiter.clear(`u:${user.id}`);
-  return NextResponse.json({ alreadyMember: result.alreadyMember, profile: result.profile }, { status: result.status });
+  return NextResponse.json(
+    { alreadyMember: result.alreadyMember, profile: result.profile, landingPath: result.landingPath },
+    { status: result.status },
+  );
 }
