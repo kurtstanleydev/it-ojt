@@ -83,10 +83,10 @@ export function addBadmintonComplexExpansion(
   // Full-slot dark slate concrete complex deck (fills NW Meadow cleanly inside surrounding roads)
   const deck = new three.Mesh(
     new three.PlaneGeometry(21.6, 38.6),
-    new three.MeshLambertMaterial({ color: "#334155", polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
+    new three.MeshLambertMaterial({ color: "#334155", polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 }),
   );
   deck.rotation.x = -Math.PI / 2;
-  deck.position.set(0, 0.02, -6.2);
+  deck.position.set(0, 0.018, -6.2);
   deck.receiveShadow = true;
   deck.userData.isFloor = true;
   group.add(deck);
@@ -157,10 +157,10 @@ export function addPickleballComplexExpansion(
   // Full-slot warm coastal sandstone/slate patio deck bridging East Perim Road to East Express
   const deck = new three.Mesh(
     new three.PlaneGeometry(31.2, 20.6),
-    new three.MeshLambertMaterial({ color: "#475569", polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
+    new three.MeshLambertMaterial({ color: "#475569", polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 }),
   );
   deck.rotation.x = -Math.PI / 2;
-  deck.position.set(1.5, 0.02, 0);
+  deck.position.set(1.5, 0.018, 0);
   deck.receiveShadow = true;
   deck.userData.isFloor = true;
   group.add(deck);
