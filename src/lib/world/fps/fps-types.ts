@@ -156,19 +156,28 @@ export interface FpsCombatantState {
   ammoReserve: number;
   ammoByWeapon: Record<FpsWeaponId, { mag: number; reserve: number }>;
   fireCooldown: number;
+  fireBufferTimer: number;
+  equipTimer: number;
   reloadTimer: number;
+  reloadStagePlayed: number;
   scoped: boolean;
   recoilPitch: number;
   recoilYaw: number;
+  sprayIndex: number;
+  sprayResetTimer: number;
   spreadBloom: number;
+  shotSeq: number;
   kills: number;
   deaths: number;
   headshots: number;
   streak: number;
   hitFlashTimer: number;
+  hurtFlinchTimer: number;
+  deathAnimTimer: number;
   muzzleFlashTimer: number;
   hurtAngleRad: number;
   hurtIndicatorTimer: number;
+  scavengerBannerTimer: number;
   walkPhase: number;
   /** Bot AI runtime fields (ignored for human players). */
   aiTargetWaypoint: number;
@@ -213,7 +222,7 @@ export interface FpsKillFeedEntry {
 
 export interface FpsPickupState {
   id: string;
-  kind: "awp" | "medkit" | "armor";
+  kind: "awp" | "medkit" | "armor" | "ammo";
   x: number;
   y: number;
   z: number;
@@ -227,6 +236,10 @@ export interface FpsSoundCue {
   kind:
     | "fire"
     | "reload"
+    | "reload_mag_out"
+    | "reload_mag_in"
+    | "reload_bolt"
+    | "equip"
     | "empty"
     | "hit_body"
     | "hit_head"
@@ -257,8 +270,10 @@ export interface FpsLiveFrame {
   killFeed: readonly FpsKillFeedEntry[];
   hitMarkerTimer: number;
   hitMarkerHeadshot: boolean;
+  hitMarkerKill: boolean;
   killBannerText: string | null;
   killBannerTimer: number;
+  scavengerText: string | null;
   pointerLocked: boolean;
   /** Latest audio cues drained by engine each frame. */
   cues: readonly FpsSoundCue[];

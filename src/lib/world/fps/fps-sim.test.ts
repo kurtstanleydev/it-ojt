@@ -186,8 +186,8 @@ describe("OJT Deathmap Arena FPS simulation & physics", () => {
         width: 256,
         height: 256,
         getContext: () => ({
-          fillStyle: "", strokeStyle: "", lineWidth: 1,
-          fillRect() {}, strokeRect() {}, beginPath() {}, moveTo() {}, lineTo() {},
+          fillStyle: "", strokeStyle: "", lineWidth: 1, font: "", textAlign: "", textBaseline: "",
+          fillRect() {}, strokeRect() {}, fillText() {}, beginPath() {}, moveTo() {}, lineTo() {},
           arc() {}, fill() {}, stroke() {},
           createLinearGradient: () => ({ addColorStop() {} }),
           createRadialGradient: () => ({ addColorStop() {} }),
@@ -200,8 +200,8 @@ describe("OJT Deathmap Arena FPS simulation & physics", () => {
       const arena = buildFullScaleFpsDeathmapArena(THREE, "balanced", 4);
       const vm = createFpsViewmodelRig(THREE);
       const frame = snapshotFpsFrame(st);
-      arena.syncFrame(frame, 1.0, "balanced");
-      vm.sync(frame.self, 0.016);
+      arena.syncFrame(frame, 1.0, "balanced", 0.016);
+      vm.sync(frame.self, 0.016, 1.6, 0.5);
       expect(arena.root.children.length).toBeGreaterThan(0);
       expect(vm.root.visible).toBe(true);
       arena.dispose();
@@ -209,5 +209,49 @@ describe("OJT Deathmap Arena FPS simulation & physics", () => {
     } finally {
       (globalThis as { document?: unknown }).document = prevDoc;
     }
+  });
+
+  it("buffers semi-auto fire clicks, cancels recoil via pull-down without over-dip, and auto-switches at 0/0 ammo", () => {
+    const st = createFpsMatchState(createDefaultFpsConfig("1v1"), "u1", "Kurt");
+    st.phase = "playing";
+    const self = st.combatants[0]!;
+    self.x = 0; self.y = 0; self.z = 20; self.yaw = Math.PI; self.pitch = 0; self.spawnShieldTimer = 0;
+
+    // 1. Semi-auto fire buffer: click Deagle 50ms before cooldown ends -> fires when cooldown reaches 0
+    equipFpsWeapon(self, "deagle");
+    self.fireCooldown = 0.05;
+    const clickInp = emptyInput();
+    clickInp.fireJustPressed = true;
+    stepFpsMatch(st, clickInp, DEFAULT_FPS_CONTROL_SETTINGS, 0.02);
+    expect(self.ammoInMag).toBe(7); // still on cooldown, click is buffered
+    stepFpsMatch(st, emptyInput(), DEFAULT_FPS_CONTROL_SETTINGS, 0.04);
+    expect(self.ammoInMag).toBe(6); // buffered click fired automatically!
+
+    // 2. CS/Valorant pull-down recoil control: firing AK-47 raises recoilPitch; pulling down cancels it without over-dipping base pitch
+    equipFpsWeapon(self, "ak47");
+    self.fireCooldown = 0;
+    self.pitch = 0;
+    const fireInp = emptyInput();
+    fireInp.fireHeld = true;
+    fireInp.fireJustPressed = true;
+    stepFpsMatch(st, fireInp, DEFAULT_FPS_CONTROL_SETTINGS, 0.016);
+    const climbed = self.recoilPitch;
+    expect(climbed).toBeGreaterThan(0.01);
+
+    const pullDown = emptyInput();
+    pullDown.lookDeltaY = -climbed;
+    stepFpsMatch(st, pullDown, DEFAULT_FPS_CONTROL_SETTINGS, 0.016);
+    expect(self.recoilPitch).toBeLessThan(0.002);
+    expect(Math.abs(self.pitch)).toBeLessThan(0.003); // did NOT over-dip into the floor!
+
+    // 3. Zero-ammo (0/0) auto-switch prevents permanent shooting lock
+    self.ammoInMag = 0;
+    self.ammoReserve = 0;
+    self.fireCooldown = 0;
+    const emptyFire = emptyInput();
+    emptyFire.fireHeld = true;
+    emptyFire.fireJustPressed = true;
+    stepFpsMatch(st, emptyFire, DEFAULT_FPS_CONTROL_SETTINGS, 0.016);
+    expect(self.weapon).toBe("deagle");
   });
 });

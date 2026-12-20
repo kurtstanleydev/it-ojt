@@ -28,7 +28,7 @@ import {
   type FpsRealtimeMoveEvent,
   type FpsWeaponSlot,
 } from "@/lib/world/fps/fps-types";
-import { isEditableElement } from "@/lib/world/engine/engine-input";
+export { attachFpsInputs } from "@/lib/world/engine/engine-fps-input";
 import { getFpsWeaponSpec } from "@/lib/world/fps/fps-weapons";
 import { FPS_INTERACT_POS } from "@/lib/world/outdoors/fps-compound";
 import {
@@ -51,12 +51,16 @@ export interface FpsEngineRuntime {
   pendingLookX: number;
   pendingLookY: number;
   mouseFireHeld: boolean;
+  mouseFireQueued: boolean;
   prevFireHeld: boolean;
   jumpQueued: boolean;
   scopeQueued: boolean;
   reloadQueued: boolean;
   switchSlotQueued: FpsWeaponSlot | 0;
   quickSwitchQueued: boolean;
+  cameraShake: number;
+  fovPunch: number;
+  lastShotSeq: number;
   moveBroadcastAt: number;
   lastFrameEmitAt: number;
   keysDown: Set<string>;
@@ -64,6 +68,7 @@ export interface FpsEngineRuntime {
     moveX: number;
     moveZ: number;
     fireHeld: boolean;
+    fireQueued: boolean;
     crouchHeld: boolean;
     jumpQueued: boolean;
     scopeQueued: boolean;
@@ -83,17 +88,21 @@ export function createFpsEngineRuntime(): FpsEngineRuntime {
     pendingLookX: 0,
     pendingLookY: 0,
     mouseFireHeld: false,
+    mouseFireQueued: false,
     prevFireHeld: false,
     jumpQueued: false,
     scopeQueued: false,
     reloadQueued: false,
     switchSlotQueued: 0,
     quickSwitchQueued: false,
+    cameraShake: 0,
+    fovPunch: 0,
+    lastShotSeq: -1,
     moveBroadcastAt: 0,
     lastFrameEmitAt: 0,
     keysDown: new Set(),
     touch: {
-      moveX: 0, moveZ: 0, fireHeld: false, crouchHeld: false,
+      moveX: 0, moveZ: 0, fireHeld: false, fireQueued: false, crouchHeld: false,
       jumpQueued: false, scopeQueued: false, reloadQueued: false,
       switchSlot: 0, quickSwitchQueued: false,
     },
@@ -107,13 +116,27 @@ const FPS_INPUT_SCRATCH: FpsInputState = {
   reloadPressed: false, switchSlot: 0, quickSwitchPressed: false,
 };
 
-function syncFpsFirstPersonCamera(ctx: EngineContext, dt: number): void {
+function syncFpsFirstPersonCamera(ctx: EngineContext, dt: number, strafeInput = 0): void {
   const st = ctx.fps.match;
   if (!st) return;
   const self = st.combatants[0]!;
   const spec = getFpsWeaponSpec(self.weapon);
 
-  const targetFov = self.scoped ? spec.scopeFov : ctx.camera.aspect < 0.95 ? 78 : 74;
+  // Micro camera shake & FOV punch on heavy shots, kills, and taking damage
+  if (ctx.fps.lastShotSeq !== -1 && self.shotSeq !== ctx.fps.lastShotSeq && !spec.isMelee) {
+    ctx.fps.cameraShake = Math.min(0.025, ctx.fps.cameraShake + spec.recoilPitchRad * 0.22);
+    if (self.weapon === "awp" || self.weapon === "shotgun") {
+      ctx.fps.fovPunch = Math.min(3.5, ctx.fps.fovPunch + 2.4);
+    }
+  }
+  ctx.fps.lastShotSeq = self.shotSeq;
+  if (self.hurtIndicatorTimer > 0.55) {
+    ctx.fps.cameraShake = Math.min(0.032, ctx.fps.cameraShake + 0.018);
+  }
+  ctx.fps.cameraShake = Math.max(0, ctx.fps.cameraShake - dt * 0.14);
+  ctx.fps.fovPunch = Math.max(0, ctx.fps.fovPunch - dt * 14);
+
+  const targetFov = (self.scoped ? spec.scopeFov : ctx.camera.aspect < 0.95 ? 78 : 74) + ctx.fps.fovPunch;
   ctx.camera.fov += (targetFov - ctx.camera.fov) * Math.min(1, dt * 18);
   ctx.camera.near = 0.08;
   ctx.camera.far = Math.max(ctx.camera.far, 420);
@@ -122,10 +145,12 @@ function syncFpsFirstPersonCamera(ctx: EngineContext, dt: number): void {
   const eyeY = self.y + self.eyeHeight;
   const speed = Math.min(1, Math.hypot(self.vx, self.vz) / 7.2);
   const bobY = self.grounded ? Math.sin(self.walkPhase * 2) * 0.028 * speed : 0;
+  const shakeX = ctx.fps.cameraShake > 0 ? (Math.random() - 0.5) * ctx.fps.cameraShake : 0;
+  const shakeY = ctx.fps.cameraShake > 0 ? (Math.random() - 0.5) * ctx.fps.cameraShake : 0;
 
   ctx.camera.position.set(self.x, eyeY + bobY, self.z);
-  const pitch = self.pitch + self.recoilPitch;
-  const yaw = self.yaw + self.recoilYaw;
+  const pitch = self.pitch + self.recoilPitch + shakeY;
+  const yaw = self.yaw + self.recoilYaw + shakeX;
   const cp = Math.cos(pitch);
   ctx.orbit.lookAt.set(
     self.x + Math.sin(yaw) * cp * 10,
@@ -135,92 +160,7 @@ function syncFpsFirstPersonCamera(ctx: EngineContext, dt: number): void {
   ctx.camera.up.set(0, 1, 0);
   ctx.camera.lookAt(ctx.orbit.lookAt);
 
-  ctx.fps.viewmodel?.sync(self, dt, ctx.camera.aspect);
-}
-
-/** Attaches desktop Pointer Lock + customizable keybinds exclusively when FPS match is active. */
-export function attachFpsInputs(ctx: EngineContext): () => void {
-  const canvas = ctx.renderer.domElement;
-
-  const clearFpsHeldInputs = () => {
-    ctx.fps.mouseFireHeld = false;
-    ctx.fps.keysDown.clear();
-    ctx.fps.touch.moveX = 0;
-    ctx.fps.touch.moveZ = 0;
-    ctx.fps.touch.fireHeld = false;
-  };
-
-  const onMouseMove = (e: MouseEvent) => {
-    if (!ctx.fps.match || document.pointerLockElement !== canvas) return;
-    const self = ctx.fps.match.combatants[0];
-    const sensBase = 0.0022 * ctx.fps.controls.mouseSensitivity;
-    const sens = self?.scoped ? sensBase * ctx.fps.controls.adsSensitivityMult : sensBase;
-    ctx.fps.pendingLookX -= e.movementX * sens;
-    ctx.fps.pendingLookY += (ctx.fps.controls.invertY ? 1 : -1) * e.movementY * sens;
-  };
-
-  const onMouseDown = (e: MouseEvent) => {
-    if (!ctx.fps.match) return;
-    if (document.pointerLockElement !== canvas) return;
-    if (e.button === 0) ctx.fps.mouseFireHeld = true;
-    else if (e.button === 2) ctx.fps.scopeQueued = true;
-  };
-
-  const onMouseUp = (e: MouseEvent) => {
-    if (e.button === 0) ctx.fps.mouseFireHeld = false;
-  };
-
-  const onContextMenu = (e: MouseEvent) => {
-    if (ctx.fps.match) e.preventDefault();
-  };
-
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (!ctx.fps.match || isEditableElement(e.target)) return;
-    if (!ctx.isCompactDevice && document.pointerLockElement !== canvas) return;
-    const kb = ctx.fps.controls.keybinds;
-    ctx.fps.keysDown.add(e.code);
-    if (e.code === kb.jump) { e.preventDefault(); ctx.fps.jumpQueued = true; }
-    else if (e.code === kb.reload) ctx.fps.reloadQueued = true;
-    else if (e.code === kb.quickSwitch) ctx.fps.quickSwitchQueued = true;
-    else if (e.code === "Digit1") ctx.fps.switchSlotQueued = 1;
-    else if (e.code === "Digit2") ctx.fps.switchSlotQueued = 2;
-    else if (e.code === "Digit3") ctx.fps.switchSlotQueued = 3;
-    else if (e.code === kb.scoreboard) e.preventDefault();
-  };
-
-  const onKeyUp = (e: KeyboardEvent) => {
-    ctx.fps.keysDown.delete(e.code);
-  };
-
-  const onPointerLockChange = () => {
-    if (!ctx.fps.match) return;
-    const locked = document.pointerLockElement === canvas;
-    ctx.fps.match.pointerLocked = locked;
-    if (!locked) clearFpsHeldInputs();
-    const frame = snapshotFpsFrame(ctx.fps.match);
-    ctx.fps.frame = frame;
-    ctx.state.onFpsFrameChange?.(frame);
-  };
-
-  window.addEventListener("mousemove", onMouseMove);
-  window.addEventListener("mousedown", onMouseDown);
-  window.addEventListener("mouseup", onMouseUp);
-  window.addEventListener("keydown", onKeyDown);
-  window.addEventListener("keyup", onKeyUp);
-  window.addEventListener("blur", clearFpsHeldInputs);
-  canvas.addEventListener("contextmenu", onContextMenu);
-  document.addEventListener("pointerlockchange", onPointerLockChange);
-
-  return () => {
-    window.removeEventListener("mousemove", onMouseMove);
-    window.removeEventListener("mousedown", onMouseDown);
-    window.removeEventListener("mouseup", onMouseUp);
-    window.removeEventListener("keydown", onKeyDown);
-    window.removeEventListener("keyup", onKeyUp);
-    window.removeEventListener("blur", clearFpsHeldInputs);
-    canvas.removeEventListener("contextmenu", onContextMenu);
-    document.removeEventListener("pointerlockchange", onPointerLockChange);
-  };
+  ctx.fps.viewmodel?.sync(self, dt, ctx.camera.aspect, strafeInput);
 }
 
 export function startFpsMatch(ctx: EngineContext, config?: Partial<FpsMatchConfig>): void {
@@ -298,9 +238,13 @@ export function stopFpsMatch(ctx: EngineContext): void {
   ctx.fps.match = null;
   ctx.fps.frame = null;
   ctx.fps.mouseFireHeld = false;
+  ctx.fps.mouseFireQueued = false;
+  ctx.fps.cameraShake = 0;
+  ctx.fps.fovPunch = 0;
+  ctx.fps.lastShotSeq = -1;
   ctx.fps.keysDown.clear();
   ctx.fps.touch = {
-    moveX: 0, moveZ: 0, fireHeld: false, crouchHeld: false,
+    moveX: 0, moveZ: 0, fireHeld: false, fireQueued: false, crouchHeld: false,
     jumpQueued: false, scopeQueued: false, reloadQueued: false,
     switchSlot: 0, quickSwitchQueued: false,
   };
@@ -359,7 +303,10 @@ export function setFpsControlPatch(
   const t = ctx.fps.touch;
   if (patch.moveX !== undefined) t.moveX = patch.moveX;
   if (patch.moveZ !== undefined) t.moveZ = patch.moveZ;
-  if (patch.fireHeld !== undefined) t.fireHeld = patch.fireHeld;
+  if (patch.fireHeld !== undefined) {
+    t.fireHeld = patch.fireHeld;
+    if (patch.fireHeld) t.fireQueued = true;
+  }
   if (patch.crouchHeld !== undefined) t.crouchHeld = patch.crouchHeld;
   if (patch.jump) t.jumpQueued = true;
   if (patch.scope) t.scopeQueued = true;
@@ -420,9 +367,12 @@ export function stepActiveFpsMatch(ctx: EngineContext, nowMs: number, dt: number
   t.jumpQueued = false;
 
   inp.crouchHeld = k.has(kb.crouch) || t.crouchHeld;
+  const fireQueued = ctx.fps.mouseFireQueued || t.fireQueued;
+  ctx.fps.mouseFireQueued = false;
+  t.fireQueued = false;
   const fireNow = ctx.fps.mouseFireHeld || t.fireHeld;
-  inp.fireJustPressed = fireNow && !ctx.fps.prevFireHeld;
-  inp.fireHeld = fireNow;
+  inp.fireJustPressed = fireQueued || (fireNow && !ctx.fps.prevFireHeld);
+  inp.fireHeld = fireNow || fireQueued;
   ctx.fps.prevFireHeld = fireNow;
 
   inp.scopePressed = ctx.fps.scopeQueued || t.scopeQueued;
@@ -476,8 +426,8 @@ export function stepActiveFpsMatch(ctx: EngineContext, nowMs: number, dt: number
 
   const frame = snapshotFpsFrame(st);
   ctx.fps.frame = frame;
-  ctx.fps.arena.syncFrame(frame, nowMs * 0.001, ctx.activeQuality);
-  syncFpsFirstPersonCamera(ctx, dt);
+  ctx.fps.arena.syncFrame(frame, nowMs * 0.001, ctx.activeQuality, dt);
+  syncFpsFirstPersonCamera(ctx, dt, inp.moveX);
   updateDynamicSunShadow(ctx, frame.self.x, frame.self.z);
 
   if (nowMs - ctx.fps.lastFrameEmitAt >= 33 || st.cues.length > 0 || st.phase !== "playing") {

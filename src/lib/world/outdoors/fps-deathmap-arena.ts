@@ -9,6 +9,13 @@ import {
 } from "@/lib/world/fps/fps-deathmap-layout";
 import type { FpsCombatantState, FpsLiveFrame } from "@/lib/world/fps/fps-types";
 import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
+import { addFpsArenaTacticalProps } from "@/lib/world/outdoors/fps-arena-props";
+import {
+  createArticulatedOpponentRig,
+  createFpsOpponentAssetCache,
+  syncArticulatedOpponentRig,
+  type ArticulatedOpponentRig,
+} from "@/lib/world/outdoors/fps-opponent-rig";
 import type { SkyPalette } from "@/lib/world/sky";
 import {
   createFpsArenaGroundTexture,
@@ -23,19 +30,16 @@ import type { WorldGraphicsQuality } from "@/lib/world/types";
 export interface BuiltFpsDeathmapArena {
   root: THREE.Group;
   applySky: (sky: SkyPalette) => void;
-  syncFrame: (frame: FpsLiveFrame, nowSec: number, quality: WorldGraphicsQuality) => void;
+  syncFrame: (frame: FpsLiveFrame, nowSec: number, quality: WorldGraphicsQuality, dt?: number) => void;
   dispose: () => void;
 }
 
-interface OpponentRig {
-  root: THREE.Group;
-  body: THREE.Mesh;
-  vest: THREE.Mesh;
-  head: THREE.Mesh;
-  gun: THREE.Group;
-  hpFill: THREE.Mesh;
-  hpBarGroup: THREE.Group;
-  shieldRing: THREE.Mesh;
+interface ShellCasingParticle {
+  mesh: THREE.Mesh;
+  vx: number;
+  vy: number;
+  vz: number;
+  ttl: number;
 }
 
 function buildRampGeometry(three: typeof THREE, r: FpsRampSurface): THREE.BufferGeometry {
@@ -48,15 +52,11 @@ function buildRampGeometry(three: typeof THREE, r: FpsRampSurface): THREE.Buffer
   const y01 = r.riseDir === "+z" ? r.yHigh : r.riseDir === "-z" ? r.yLow : r.riseDir === "+x" ? r.yLow : r.yHigh;
   const y11 = r.riseDir === "+z" || r.riseDir === "+x" ? r.yHigh : r.yLow;
 
-  // Wedge: top sloped quad + 2 side triangles + back vertical quad
   const pos = new Float32Array([
-    // Top slope
     x0, y00, z0, x0, y01, z1, x1, y11, z1,
     x0, y00, z0, x1, y11, z1, x1, y10, z0,
-    // Left side
     x0, 0, z0, x0, 0, z1, x0, y01, z1,
     x0, 0, z0, x0, y01, z1, x0, y00, z0,
-    // Right side
     x1, 0, z0, x1, y10, z0, x1, y11, z1,
     x1, 0, z0, x1, y11, z1, x1, 0, z1,
   ]);
@@ -66,67 +66,9 @@ function buildRampGeometry(three: typeof THREE, r: FpsRampSurface): THREE.Buffer
   return geo;
 }
 
-function createOpponentRig(three: typeof THREE, teamColor: string): OpponentRig {
-  const root = new three.Group();
-  const skinMat = new three.MeshLambertMaterial({ color: "#F6D5B0" });
-  const bodyMat = new three.MeshLambertMaterial({ color: "#1E293B" });
-  const vestMat = new three.MeshLambertMaterial({ color: teamColor });
-  const helmetMat = new three.MeshLambertMaterial({ color: "#334155" });
-  const gunMat = new three.MeshLambertMaterial({ color: "#0F172A" });
-
-  // Cozy stylized chibi tactical fighter (~1.68m tall, matching physics hitbox 1:1!)
-  const body = new three.Mesh(new three.CylinderGeometry(0.32, 0.36, 0.92, 10), bodyMat);
-  body.position.y = 0.56;
-  body.castShadow = true;
-
-  const vest = new three.Mesh(new three.BoxGeometry(0.68, 0.54, 0.48), vestMat);
-  vest.position.y = 0.72;
-  vest.castShadow = true;
-
-  const head = new three.Mesh(new three.SphereGeometry(0.32, 12, 10), skinMat);
-  head.position.y = 1.44;
-  head.castShadow = true;
-
-  const helmet = new three.Mesh(new three.SphereGeometry(0.345, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), helmetMat);
-  helmet.position.y = 1.48;
-
-  const visor = new three.Mesh(new three.BoxGeometry(0.42, 0.12, 0.14), vestMat);
-  visor.position.set(0, 1.46, 0.28);
-
-  const gun = new three.Group();
-  const barrel = new three.Mesh(new three.BoxGeometry(0.09, 0.11, 0.72), gunMat);
-  barrel.position.set(0.34, 0.92, 0.32);
-  gun.add(barrel);
-
-  // Overhead compact HP bar
-  const hpBarGroup = new three.Group();
-  hpBarGroup.position.set(0, 1.98, 0);
-  const hpBg = new three.Mesh(
-    new three.PlaneGeometry(0.86, 0.11),
-    new three.MeshBasicMaterial({ color: "#0F172A", side: three.DoubleSide }),
-  );
-  const hpFill = new three.Mesh(
-    new three.PlaneGeometry(0.82, 0.075),
-    new three.MeshBasicMaterial({ color: teamColor, side: three.DoubleSide }),
-  );
-  hpFill.position.z = 0.005;
-  hpBarGroup.add(hpBg, hpFill);
-
-  const shieldRing = new three.Mesh(
-    new three.RingGeometry(0.45, 0.56, 18),
-    new three.MeshBasicMaterial({ color: "#38BDF8", side: three.DoubleSide, transparent: true, opacity: 0.7 }),
-  );
-  shieldRing.rotation.x = -Math.PI / 2;
-  shieldRing.position.y = 0.05;
-  shieldRing.visible = false;
-
-  root.add(body, vest, head, helmet, visor, gun, hpBarGroup, shieldRing);
-  return { root, body, vest, head, gun, hpFill, hpBarGroup, shieldRing };
-}
-
 /**
  * Builds the isolated full-scale 90m x 90m CS 1.6 `cs_deathmap` 3D arena.
- * Static geometry is batched via `optimizeStaticSubtree()` for minimal draw calls.
+ * Static geometry & tactical diorama props are merged via `optimizeStaticSubtree()`.
  */
 export function buildFullScaleFpsDeathmapArena(
   three: typeof THREE,
@@ -181,7 +123,7 @@ export function buildFullScaleFpsDeathmapArena(
   outerDesert.position.y = -0.05;
   staticGroup.add(outerDesert);
 
-  // Atmospheric Desert Sky Dome (isolated from hidden outdoorRoot skyDome!)
+  // Atmospheric Desert Sky Dome (isolated from hidden outdoorRoot skyDome)
   const skyTex = makeCanvasTexture(three, 16, 128, (ctx) => {
     const grad = ctx.createLinearGradient(0, 0, 0, 128);
     grad.addColorStop(0, "#1D78D6");
@@ -219,24 +161,26 @@ export function buildFullScaleFpsDeathmapArena(
     staticGroup.add(mesh);
   }
 
-  // 3. Build 1:1 catwalk ramps
+  // 3. Build 1:1 catwalk ramps + merged tactical diorama props
   for (let i = 0; i < FPS_DEATHMAP_RAMPS.length; i += 1) {
     const ramp = new three.Mesh(buildRampGeometry(three, FPS_DEATHMAP_RAMPS[i]!), catwalkMat);
     ramp.receiveShadow = true;
     staticGroup.add(ramp);
   }
+  addFpsArenaTacticalProps(three, staticGroup, quality);
 
   optimizeStaticSubtree(three, staticGroup, {
     keepRootDynamic: true,
     disposeReplaced: false,
   });
 
-  // 4. Dynamic Pickup Pads (rotating glowing icons)
+  // 4. Dynamic Pickup Pads (rotating glowing icons, including Ammo Crates)
   const pickupMeshes = new Map<string, THREE.Group>();
-  const pickupColors = { awp: "#10B981", medkit: "#EF4444", armor: "#38BDF8" } as const;
+  const pickupColors = { awp: "#10B981", medkit: "#EF4444", armor: "#38BDF8", ammo: "#F59E0B" } as const;
 
-  // 5. Dynamic Opponent Rigs Pool
-  const opponentRigs = new Map<string, OpponentRig>();
+  // 5. Dynamic Articulated Opponent Rigs Pool (shared geometries!)
+  const opponentCache = createFpsOpponentAssetCache(three);
+  const opponentRigs = new Map<string, ArticulatedOpponentRig>();
 
   // 6. Pooled Tracer Lines (zero per-frame geometry allocation)
   const MAX_TRACERS = 24;
@@ -262,12 +206,26 @@ export function buildFullScaleFpsDeathmapArena(
     impactMeshes.push(m);
   }
 
+  // 8. Pooled Ejected Brass Shell Casings (18 pre-allocated cylinders, disabled on potato)
+  const MAX_SHELLS = 18;
+  const shellGeo = new three.CylinderGeometry(0.012, 0.012, 0.042, 6);
+  const shellMat = new three.MeshStandardMaterial({ color: "#FACC15", roughness: 0.25, metalness: 0.85 });
+  const shells: ShellCasingParticle[] = [];
+  for (let i = 0; i < MAX_SHELLS; i += 1) {
+    const mesh = new three.Mesh(shellGeo, shellMat);
+    mesh.visible = false;
+    root.add(mesh);
+    shells.push({ mesh, vx: 0, vy: 0, vz: 0, ttl: 0 });
+  }
+  let shellCursor = 0;
+  let lastSelfShotSeq = -1;
+
   return {
     root,
     applySky() {
       // Arena inherits live scene sun + hemisphere sky mood cleanly
     },
-    syncFrame(frame: FpsLiveFrame, nowSec: number, curQuality: WorldGraphicsQuality) {
+    syncFrame(frame: FpsLiveFrame, nowSec: number, curQuality: WorldGraphicsQuality, dt = 0.016) {
       // Sync pickups
       for (let i = 0; i < frame.pickups.length; i += 1) {
         const pk = frame.pickups[i]!;
@@ -278,7 +236,9 @@ export function buildFullScaleFpsDeathmapArena(
           const orb = new three.Mesh(
             pk.kind === "awp"
               ? new three.BoxGeometry(0.16, 0.2, 1.05)
-              : new three.BoxGeometry(0.46, 0.34, 0.46),
+              : pk.kind === "ammo"
+                ? new three.BoxGeometry(0.54, 0.3, 0.36)
+                : new three.BoxGeometry(0.46, 0.34, 0.46),
             new three.MeshStandardMaterial({
               color: col,
               emissive: col,
@@ -303,9 +263,10 @@ export function buildFullScaleFpsDeathmapArena(
         }
       }
 
-      // Sync opponents
+      // Sync articulated opponents (including death collapse & hit flinch!)
       const seenIds = new Set<string>();
       const self = frame.self;
+      const allowShadows = !isPotatoQuality(curQuality);
       for (let i = 0; i < frame.combatants.length; i += 1) {
         const c: FpsCombatantState = frame.combatants[i]!;
         if (c.isSelf) continue;
@@ -314,32 +275,62 @@ export function buildFullScaleFpsDeathmapArena(
         if (!rig) {
           const teamHex =
             c.team === "alpha" ? "#38BDF8" : c.team === "bravo" ? "#F43F5E" : "#F59E0B";
-          rig = createOpponentRig(three, teamHex);
+          rig = createArticulatedOpponentRig(three, opponentCache, teamHex, allowShadows);
           root.add(rig.root);
           opponentRigs.set(c.id, rig);
         }
-        rig.root.visible = c.alive;
-        if (!c.alive) continue;
-        rig.root.position.set(c.x, c.y, c.z);
-        rig.root.rotation.y = c.yaw;
-        const crouchScale = c.crouching ? 0.72 : 1.0;
-        rig.root.scale.set(1, crouchScale, 1);
-        rig.hpBarGroup.lookAt(self.x, self.y + self.eyeHeight, self.z);
-        const hpRatio = Math.max(0.01, c.hp / c.maxHp);
-        rig.hpFill.scale.x = hpRatio;
-        rig.hpFill.position.x = -(1 - hpRatio) * 0.41;
-        rig.shieldRing.visible = c.spawnShieldTimer > 0;
+        syncArticulatedOpponentRig(rig, c, self);
       }
       for (const [id, rig] of opponentRigs.entries()) {
         if (!seenIds.has(id)) {
           root.remove(rig.root);
-          disposeObject3DTree(three, rig.root);
+          rig.vestMat.dispose();
           opponentRigs.delete(id);
         }
       }
 
-      // Sync tracer lines (skip on potato tier)
+      // Eject pooled brass shell casing when self fires a firearm
       const showFx = !isPotatoQuality(curQuality);
+      if (showFx && lastSelfShotSeq !== -1 && self.shotSeq !== lastSelfShotSeq && self.weapon !== "knife") {
+        const sh = shells[shellCursor % MAX_SHELLS]!;
+        shellCursor += 1;
+        const rightX = -Math.cos(self.yaw);
+        const rightZ = Math.sin(self.yaw);
+        const fwdX = Math.sin(self.yaw);
+        const fwdZ = Math.cos(self.yaw);
+        sh.mesh.position.set(
+          self.x + rightX * 0.24 + fwdX * 0.42,
+          self.y + self.eyeHeight - 0.14,
+          self.z + rightZ * 0.24 + fwdZ * 0.42,
+        );
+        sh.mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+        const ejectSpd = 2.1 + Math.random() * 0.8;
+        sh.vx = self.vx * 0.4 + rightX * ejectSpd;
+        sh.vy = 1.45 + Math.random() * 0.55;
+        sh.vz = self.vz * 0.4 + rightZ * ejectSpd;
+        sh.ttl = 0.65;
+        sh.mesh.visible = true;
+      }
+      lastSelfShotSeq = self.shotSeq;
+
+      for (let i = 0; i < MAX_SHELLS; i += 1) {
+        const sh = shells[i]!;
+        if (sh.ttl <= 0) continue;
+        sh.ttl -= dt;
+        if (sh.ttl <= 0 || !showFx) {
+          sh.ttl = 0;
+          sh.mesh.visible = false;
+          continue;
+        }
+        sh.vy -= 14.5 * dt;
+        sh.mesh.position.x += sh.vx * dt;
+        sh.mesh.position.y += sh.vy * dt;
+        sh.mesh.position.z += sh.vz * dt;
+        sh.mesh.rotation.x += dt * 16;
+        sh.mesh.rotation.z += dt * 12;
+      }
+
+      // Sync tracer lines (skip on potato tier)
       tracerLines.visible = showFx && frame.tracers.length > 0;
       if (tracerLines.visible) {
         const count = Math.min(MAX_TRACERS, frame.tracers.length);

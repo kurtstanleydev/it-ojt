@@ -51,7 +51,7 @@ export interface FpsSpawnPoint {
 
 export interface FpsPickupAnchor {
   readonly id: string;
-  readonly kind: "awp" | "medkit" | "armor";
+  readonly kind: "awp" | "medkit" | "armor" | "ammo";
   readonly x: number;
   readonly y: number;
   readonly z: number;
@@ -191,6 +191,8 @@ export const FPS_DEATHMAP_PICKUPS: readonly FpsPickupAnchor[] = [
   { id: "pk-e-arm", kind: "armor", x: 39.5, y: 0, z: 8 },
   { id: "pk-n-med", kind: "medkit", x: 0, y: 0, z: -22 },
   { id: "pk-s-med", kind: "medkit", x: 0, y: 0, z: 22 },
+  { id: "pk-n-ammo", kind: "ammo", x: -16, y: 0, z: -13 },
+  { id: "pk-s-ammo", kind: "ammo", x: 16, y: 0, z: 13 },
 ];
 
 export const FPS_BOT_WAYPOINTS: readonly FpsBotWaypoint[] = [

@@ -118,11 +118,21 @@ export function playFpsSoundCues(cues: readonly FpsSoundCue[]): void {
     } else if (cue.kind === "hit_body") {
       playTone(ctx, 780, 420, 0.05, 0.14, "square");
     } else if (cue.kind === "kill") {
-      playTone(ctx, 660, 990, 0.11, 0.16, "triangle");
-      playTone(ctx, 990, 1320, 0.14, 0.16, "triangle", 0.08);
+      playTone(ctx, 740, 1110, 0.09, 0.17, "triangle");
+      playTone(ctx, 1110, 1480, 0.13, 0.17, "triangle", 0.065);
     } else if (cue.kind === "reload") {
       playTone(ctx, 520, 320, 0.05, 0.1, "square");
       playTone(ctx, 680, 880, 0.06, 0.1, "square", 0.14);
+    } else if (cue.kind === "reload_mag_out") {
+      playTone(ctx, 480, 220, 0.055, 0.11, "square");
+    } else if (cue.kind === "reload_mag_in") {
+      playTone(ctx, 260, 420, 0.06, 0.13, "triangle");
+      playTone(ctx, 640, 520, 0.04, 0.09, "square", 0.03);
+    } else if (cue.kind === "reload_bolt") {
+      playTone(ctx, 980, 640, 0.045, 0.11, "sawtooth");
+      playTone(ctx, 720, 1280, 0.05, 0.11, "square", 0.055);
+    } else if (cue.kind === "equip") {
+      playTone(ctx, 340, 560, 0.045, 0.08, "triangle");
     } else if (cue.kind === "empty") {
       playTone(ctx, 900, 600, 0.035, 0.09, "square");
     } else if (cue.kind === "pickup") {

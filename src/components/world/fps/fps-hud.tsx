@@ -90,6 +90,11 @@ export function FpsHud({
   const dynamicGap = Math.round(
     controls.crosshairGap + self.spreadBloom * 220 + (speed > 1 ? Math.min(8, speed * 0.9) : 0),
   );
+  const reloadPct =
+    self.reloadTimer > 0 && spec.reloadSec > 0
+      ? Math.max(0, Math.min(1, 1 - self.reloadTimer / spec.reloadSec))
+      : 0;
+  const isLowAmmo = !spec.isMelee && spec.magSize > 0 && self.ammoInMag <= Math.ceil(spec.magSize * 0.25);
   const sortedBoard = [...frame.combatants].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
 
   return (
@@ -105,15 +110,26 @@ export function FpsHud({
         </div>
       )}
 
-      {/* Damage Vignette */}
+      {/* Damage Vignette + Directional Damage Arc */}
       {self.hurtIndicatorTimer > 0 && (
-        <div
-          className="fixed inset-0 z-10 border-[10px] border-rose-500/45 transition-opacity"
-          style={{ opacity: Math.min(1, self.hurtIndicatorTimer * 1.5) }}
-        />
+        <>
+          <div
+            className="fixed inset-0 z-10 border-[10px] border-rose-500/45 transition-opacity"
+            style={{ opacity: Math.min(1, self.hurtIndicatorTimer * 1.5) }}
+          />
+          <div
+            className="fixed left-1/2 top-1/2 z-20 h-32 w-32 -translate-x-1/2 -translate-y-1/2"
+            style={{
+              opacity: Math.min(1, self.hurtIndicatorTimer * 1.6),
+              transform: `translate(-50%, -50%) rotate(${-self.hurtAngleRad}rad)`,
+            }}
+          >
+            <div className="mx-auto h-2 w-12 rounded-full bg-rose-500 shadow-[0_0_12px_rgba(244,63,94,0.9)]" />
+          </div>
+        </>
       )}
 
-      {/* Dynamic Crosshair + Hitmarker */}
+      {/* Dynamic Crosshair + 3-State Hitmarker + Reload Progress Ring */}
       {self.alive && !isAwpScoped && (
         <div className="fixed left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2">
           <div style={{ backgroundColor: controls.crosshairColor, transform: `translate(-50%, calc(-100% - ${dynamicGap}px))` }} className="absolute left-1/2 top-0 h-2.5 w-[2px]" />
@@ -121,10 +137,47 @@ export function FpsHud({
           <div style={{ backgroundColor: controls.crosshairColor, transform: `translate(calc(-100% - ${dynamicGap}px), -50%)` }} className="absolute left-0 top-1/2 h-[2px] w-2.5" />
           <div style={{ backgroundColor: controls.crosshairColor, transform: `translate(${dynamicGap}px, -50%)` }} className="absolute left-0 top-1/2 h-[2px] w-2.5" />
 
+          {self.reloadTimer > 0 && (
+            <svg className="absolute left-1/2 top-1/2 h-11 w-11 -translate-x-1/2 -translate-y-1/2 -rotate-90" viewBox="0 0 36 36">
+              <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="2.5" />
+              <circle
+                cx="18"
+                cy="18"
+                r="15"
+                fill="none"
+                stroke="#F59E0B"
+                strokeWidth="2.5"
+                strokeDasharray="94.25"
+                strokeDashoffset={94.25 * (1 - reloadPct)}
+              />
+            </svg>
+          )}
+
           {frame.hitMarkerTimer > 0 && (
-            <div className="relative h-6 w-6">
-              <span className={`absolute left-1/2 top-1/2 h-4 w-[2px] -translate-x-1/2 -translate-y-1/2 rotate-45 ${frame.hitMarkerHeadshot ? "bg-amber-400" : "bg-white"}`} />
-              <span className={`absolute left-1/2 top-1/2 h-4 w-[2px] -translate-x-1/2 -translate-y-1/2 -rotate-45 ${frame.hitMarkerHeadshot ? "bg-amber-400" : "bg-white"}`} />
+            <div
+              className="relative h-7 w-7"
+              style={{
+                transform: `scale(${frame.hitMarkerKill ? 1.25 : frame.hitMarkerHeadshot ? 1.12 : 1})`,
+              }}
+            >
+              <span
+                className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rotate-45 ${
+                  frame.hitMarkerKill
+                    ? "h-5 w-[2.5px] bg-rose-500"
+                    : frame.hitMarkerHeadshot
+                      ? "h-5 w-[2.5px] bg-amber-400"
+                      : "h-4 w-[2px] bg-white"
+                }`}
+              />
+              <span
+                className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-45 ${
+                  frame.hitMarkerKill
+                    ? "h-5 w-[2.5px] bg-rose-500"
+                    : frame.hitMarkerHeadshot
+                      ? "h-5 w-[2.5px] bg-amber-400"
+                      : "h-4 w-[2px] bg-white"
+                }`}
+              />
             </div>
           )}
         </div>
@@ -236,13 +289,20 @@ export function FpsHud({
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 rounded-lg border border-white/15 bg-zinc-950/85 px-3 py-1.5 font-mono text-xs">
-          <span className="font-bold text-amber-300">{spec.shortName}</span>
-          {!spec.isMelee && (
-            <span className="tabular-nums text-sm font-bold">
-              {self.reloadTimer > 0 ? "RELOADING" : `${self.ammoInMag} / ${self.ammoReserve}`}
+        <div className="flex flex-col items-end gap-1">
+          {frame.scavengerText && (
+            <span className="rounded bg-emerald-500/20 border border-emerald-400/50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
+              {frame.scavengerText}
             </span>
           )}
+          <div className={`flex items-center gap-2.5 rounded-lg border bg-zinc-950/85 px-3 py-1.5 font-mono text-xs ${isLowAmmo ? "border-amber-400/60" : "border-white/15"}`}>
+            <span className="font-bold text-amber-300">{spec.shortName}</span>
+            {!spec.isMelee && (
+              <span className={`tabular-nums text-sm font-bold ${isLowAmmo ? "text-amber-400" : "text-white"}`}>
+                {self.reloadTimer > 0 ? `RELOAD ${Math.round(reloadPct * 100)}%` : `${self.ammoInMag} / ${self.ammoReserve}`}
+              </span>
+            )}
+          </div>
         </div>
       </div>
 

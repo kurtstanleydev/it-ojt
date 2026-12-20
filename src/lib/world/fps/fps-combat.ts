@@ -3,7 +3,7 @@ import {
   raycastFpsShotInto,
   type FpsRayHit,
 } from "@/lib/world/fps/fps-physics";
-import type { FpsMatchState } from "@/lib/world/fps/fps-sim";
+import { equipFpsWeapon, type FpsMatchState } from "@/lib/world/fps/fps-sim";
 import type {
   FpsCombatantState,
   FpsControlSettings,
@@ -28,11 +28,24 @@ export function handleFpsKill(
   victim.deaths += 1;
   victim.streak = 0;
   victim.scoped = false;
+  victim.deathAnimTimer = 0.48;
   victim.respawnTimer = st.config.ruleset === "elimination" ? 999 : 2.5;
 
   killer.kills += 1;
   killer.streak += 1;
   if (headshot) killer.headshots += 1;
+
+  // Scavenger resupply: refund +1 full magazine to killer's active weapon reserve
+  const killerSpec = getFpsWeaponSpec(killer.weapon);
+  if (!killerSpec.isMelee && killerSpec.magSize > 0) {
+    const cap = Math.round(killerSpec.reserveAmmo * 1.5);
+    killer.ammoReserve = Math.min(cap, killer.ammoReserve + killerSpec.magSize);
+    killer.ammoByWeapon[killer.weapon] = { mag: killer.ammoInMag, reserve: killer.ammoReserve };
+    if (killer.isSelf) {
+      killer.scavengerBannerTimer = 1.35;
+      st.scavengerText = `+${killerSpec.magSize} ${killerSpec.shortName} AMMO`;
+    }
+  }
 
   if (killer.team === "alpha") st.alphaScore += 1;
   else if (killer.team === "bravo") st.bravoScore += 1;
@@ -48,6 +61,9 @@ export function handleFpsKill(
   if (st.killFeed.length > 5) st.killFeed.length = 5;
 
   if (killer.isSelf) {
+    st.hitMarkerTimer = 0.28;
+    st.hitMarkerHeadshot = headshot;
+    st.hitMarkerKill = true;
     st.cues.push({ kind: "kill" });
     const streakText =
       killer.streak >= 5
@@ -98,15 +114,26 @@ export function fireCombatantWeapon(st: FpsMatchState, c: FpsCombatantState): vo
       if (c.isSelf) st.cues.push({ kind: "empty" });
       if (c.ammoReserve > 0) {
         c.reloadTimer = spec.reloadSec;
-        if (c.isSelf) st.cues.push({ kind: "reload", weapon: c.weapon });
+        c.reloadStagePlayed = 0;
+        c.scoped = false;
+        if (c.isSelf) st.cues.push({ kind: "reload_mag_out", weapon: c.weapon });
+      } else {
+        // Zero-ammo auto-switch so the player is never stuck unable to shoot!
+        const secId = c.loadout.secondary;
+        const secAmmo = c.ammoByWeapon[secId];
+        const canUseSec = c.weapon !== secId && secAmmo && secAmmo.mag + secAmmo.reserve > 0;
+        equipFpsWeapon(c, canUseSec ? secId : "knife");
+        if (c.isSelf) st.cues.push({ kind: "equip", weapon: c.weapon });
       }
       return;
     }
     c.ammoInMag -= 1;
+    c.ammoByWeapon[c.weapon] = { mag: c.ammoInMag, reserve: c.ammoReserve };
   }
 
   c.fireCooldown = spec.fireIntervalSec;
   c.muzzleFlashTimer = 0.065;
+  c.shotSeq += 1;
   if (c.isSelf) {
     st.cues.push({ kind: "fire", weapon: c.weapon, volume: 1.0 });
   } else {
@@ -136,7 +163,7 @@ export function fireCombatantWeapon(st: FpsMatchState, c: FpsCombatantState): vo
   for (let p = 0; p < spec.pellets; p += 1) {
     const rx = (Math.random() - 0.5) * 2 * spread;
     const ry = (Math.random() - 0.5) * 2 * spread;
-    const yaw = c.yaw + rx;
+    const yaw = c.yaw + c.recoilYaw + rx;
     const pitch = Math.max(-FPS_MAX_PITCH, Math.min(FPS_MAX_PITCH, c.pitch + c.recoilPitch + ry));
     const cp = Math.cos(pitch);
     const dx = Math.sin(yaw) * cp;
@@ -183,6 +210,7 @@ export function fireCombatantWeapon(st: FpsMatchState, c: FpsCombatantState): vo
         victim.armor = Math.max(0, victim.armor - armorAbsorb);
         victim.hp = Math.max(0, victim.hp - hpDmg);
         victim.hitFlashTimer = 0.18;
+        victim.hurtFlinchTimer = 0.18;
         lastHitTargetId = victim.id;
         lastDamage += hpDmg;
         lastHeadshot = lastHeadshot || hit.headshot;
@@ -190,6 +218,7 @@ export function fireCombatantWeapon(st: FpsMatchState, c: FpsCombatantState): vo
         if (c.isSelf) {
           st.hitMarkerTimer = 0.22;
           st.hitMarkerHeadshot = hit.headshot;
+          st.hitMarkerKill = false;
           st.cues.push({ kind: hit.headshot ? "hit_head" : "hit_body" });
         }
         if (victim.isSelf) {
@@ -204,9 +233,14 @@ export function fireCombatantWeapon(st: FpsMatchState, c: FpsCombatantState): vo
     }
   }
 
-  c.recoilPitch = Math.min(0.18, c.recoilPitch + spec.recoilPitchRad);
-  c.recoilYaw += (Math.random() - 0.5) * 2 * spec.recoilYawRad;
-  c.spreadBloom = Math.min(0.06, c.spreadBloom + spec.recoilPitchRad * 0.42);
+  // Deterministic CS/Valorant-style spray pattern step (pulling down cancels recoilPitch directly!)
+  const pat = spec.recoilPattern;
+  const step = pat[Math.min(c.sprayIndex, pat.length - 1)] ?? [spec.recoilPitchRad, 0];
+  c.recoilPitch = Math.min(spec.maxRecoilPitchRad, c.recoilPitch + step[0]);
+  c.recoilYaw = Math.max(-0.14, Math.min(0.14, c.recoilYaw + step[1]));
+  c.sprayIndex = Math.min(pat.length - 1, c.sprayIndex + 1);
+  c.sprayResetTimer = 0.28;
+  c.spreadBloom = Math.min(0.055, c.spreadBloom + spec.recoilPitchRad * 0.36);
   if (spec.hasScope && c.scoped) c.scoped = false;
 
   if (c.isSelf && st.config.isMultiplayer && st.config.roomId) {
@@ -266,6 +300,55 @@ export function applyMobileAimAssist(
     }
     if (pullYaw !== 0) {
       self.yaw += pullYaw * Math.min(0.35, dt * 4.2);
+    }
+  }
+}
+
+export function collectFpsPickups(st: FpsMatchState, c: FpsCombatantState): void {
+  for (let pIdx = 0; pIdx < st.pickups.length; pIdx += 1) {
+    const pk = st.pickups[pIdx]!;
+    if (!pk.available) continue;
+    if ((pk.x - c.x) ** 2 + (pk.z - c.z) ** 2 > 2.89 || Math.abs(pk.y - c.y) > 1.8) continue;
+    if (pk.kind === "medkit" && c.hp < c.maxHp) {
+      c.hp = Math.min(c.maxHp, c.hp + 50);
+      pk.available = false;
+      pk.respawnTimer = 14;
+      if (c.isSelf) st.cues.push({ kind: "pickup" });
+    } else if (pk.kind === "armor" && c.armor < 100) {
+      c.armor = 100;
+      pk.available = false;
+      pk.respawnTimer = 18;
+      if (c.isSelf) st.cues.push({ kind: "pickup" });
+    } else if (pk.kind === "awp" && c.weapon !== "awp") {
+      c.loadout.primary = "awp";
+      equipFpsWeapon(c, "awp", true);
+      pk.available = false;
+      pk.respawnTimer = 22;
+      if (c.isSelf) st.cues.push({ kind: "pickup" });
+    } else if (pk.kind === "ammo") {
+      const pSpec = getFpsWeaponSpec(c.loadout.primary);
+      const sSpec = getFpsWeaponSpec(c.loadout.secondary);
+      const pCur = c.weapon === c.loadout.primary ? c.ammoReserve : (c.ammoByWeapon[c.loadout.primary]?.reserve ?? 0);
+      const sCur = c.weapon === c.loadout.secondary ? c.ammoReserve : (c.ammoByWeapon[c.loadout.secondary]?.reserve ?? 0);
+      if (pCur < pSpec.reserveAmmo || sCur < sSpec.reserveAmmo) {
+        c.ammoByWeapon[c.loadout.primary] = {
+          mag: c.weapon === c.loadout.primary ? c.ammoInMag : (c.ammoByWeapon[c.loadout.primary]?.mag ?? pSpec.magSize),
+          reserve: pSpec.reserveAmmo,
+        };
+        c.ammoByWeapon[c.loadout.secondary] = {
+          mag: c.weapon === c.loadout.secondary ? c.ammoInMag : (c.ammoByWeapon[c.loadout.secondary]?.mag ?? sSpec.magSize),
+          reserve: sSpec.reserveAmmo,
+        };
+        if (c.weapon === c.loadout.primary) c.ammoReserve = pSpec.reserveAmmo;
+        else if (c.weapon === c.loadout.secondary) c.ammoReserve = sSpec.reserveAmmo;
+        pk.available = false;
+        pk.respawnTimer = 12;
+        if (c.isSelf) {
+          c.scavengerBannerTimer = 1.35;
+          st.scavengerText = "AMMO REFILLED";
+          st.cues.push({ kind: "pickup" });
+        }
+      }
     }
   }
 }

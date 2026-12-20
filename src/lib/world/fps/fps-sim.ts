@@ -1,6 +1,7 @@
 import { computeFpsBotInputInto } from "@/lib/world/fps/fps-bot-ai";
 import {
   applyMobileAimAssist,
+  collectFpsPickups,
   fireCombatantWeapon,
   handleFpsKill,
 } from "@/lib/world/fps/fps-combat";
@@ -53,8 +54,10 @@ export interface FpsMatchState {
   cues: FpsSoundCue[];
   hitMarkerTimer: number;
   hitMarkerHeadshot: boolean;
+  hitMarkerKill: boolean;
   killBannerText: string | null;
   killBannerTimer: number;
+  scavengerText: string | null;
   pointerLocked: boolean;
   nextFxId: number;
   pendingLocalFire: FpsRealtimeFireEvent | null;
@@ -134,10 +137,11 @@ function createCombatant(
     weapon: loadout.primary, prevWeapon: loadout.secondary, loadout: { ...loadout },
     ammoInMag: spec.magSize, ammoReserve: spec.reserveAmmo,
     ammoByWeapon: buildFreshAmmoMap(),
-    fireCooldown: 0, reloadTimer: 0, scoped: false,
-    recoilPitch: 0, recoilYaw: 0, spreadBloom: 0,
+    fireCooldown: 0, fireBufferTimer: 0, equipTimer: spec.equipSec, reloadTimer: 0, reloadStagePlayed: 0, scoped: false,
+    recoilPitch: 0, recoilYaw: 0, sprayIndex: 0, sprayResetTimer: 0, spreadBloom: 0, shotSeq: 0,
     kills: 0, deaths: 0, headshots: 0, streak: 0,
-    hitFlashTimer: 0, muzzleFlashTimer: 0, hurtAngleRad: 0, hurtIndicatorTimer: 0,
+    hitFlashTimer: 0, hurtFlinchTimer: 0, deathAnimTimer: 0, muzzleFlashTimer: 0,
+    hurtAngleRad: 0, hurtIndicatorTimer: 0, scavengerBannerTimer: 0,
     walkPhase: 0, aiTargetWaypoint: -1, aiStrafeDir: 1,
     aiStrafeTimer: 0.7, aiReactionTimer: 0.25, aiBurstTimer: 0, aiLastSeenTargetId: null,
   };
@@ -183,8 +187,10 @@ export function createFpsMatchState(
     cues: [{ kind: "round_start" }],
     hitMarkerTimer: 0,
     hitMarkerHeadshot: false,
+    hitMarkerKill: false,
     killBannerText: null,
     killBannerTimer: 0,
+    scavengerText: null,
     pointerLocked: false,
     nextFxId: 1,
     pendingLocalFire: null,
@@ -199,8 +205,15 @@ export function equipFpsWeapon(c: FpsCombatantState, nextWeapon: FpsWeaponId, re
   c.weapon = nextWeapon;
   c.scoped = false;
   c.reloadTimer = 0;
-  c.fireCooldown = 0.16;
+  c.reloadStagePlayed = 0;
+  c.fireBufferTimer = 0;
+  c.recoilPitch = 0;
+  c.recoilYaw = 0;
+  c.sprayIndex = 0;
+  c.sprayResetTimer = 0;
   const spec = getFpsWeaponSpec(nextWeapon);
+  c.equipTimer = spec.equipSec;
+  c.fireCooldown = Math.min(0.18, spec.equipSec * 0.55);
   if (refill) {
     c.ammoByWeapon[nextWeapon] = { mag: spec.magSize, reserve: spec.reserveAmmo };
   }
@@ -224,12 +237,13 @@ function respawnCombatant(st: FpsMatchState, c: FpsCombatantState, idx: number):
   c.yaw = sp.yaw; c.pitch = 0;
   c.crouching = false; c.grounded = true;
   c.hp = c.maxHp; c.armor = 50; c.alive = true;
-  c.respawnTimer = 0; c.spawnShieldTimer = 1.5;
-  c.scoped = false; c.reloadTimer = 0; c.fireCooldown = 0.2;
-  c.recoilPitch = 0; c.recoilYaw = 0; c.spreadBloom = 0;
+  c.respawnTimer = 0; c.spawnShieldTimer = 1.5; c.deathAnimTimer = 0; c.hurtFlinchTimer = 0;
+  c.scoped = false; c.reloadTimer = 0; c.reloadStagePlayed = 0; c.fireCooldown = 0.2; c.fireBufferTimer = 0;
+  c.recoilPitch = 0; c.recoilYaw = 0; c.sprayIndex = 0; c.sprayResetTimer = 0; c.spreadBloom = 0;
   c.ammoByWeapon = buildFreshAmmoMap();
   const spec = getFpsWeaponSpec(c.loadout.primary);
   c.weapon = c.loadout.primary;
+  c.equipTimer = spec.equipSec;
   c.ammoInMag = spec.magSize;
   c.ammoReserve = spec.reserveAmmo;
 }
@@ -304,8 +318,14 @@ export function stepFpsMatch(
   for (let i = 0; i < st.combatants.length; i += 1) {
     const c = st.combatants[i]!;
     if (c.hitFlashTimer > 0) c.hitFlashTimer = Math.max(0, c.hitFlashTimer - cDt);
+    if (c.hurtFlinchTimer > 0) c.hurtFlinchTimer = Math.max(0, c.hurtFlinchTimer - cDt);
+    if (c.deathAnimTimer > 0) c.deathAnimTimer = Math.max(0, c.deathAnimTimer - cDt);
     if (c.muzzleFlashTimer > 0) c.muzzleFlashTimer = Math.max(0, c.muzzleFlashTimer - cDt);
     if (c.hurtIndicatorTimer > 0) c.hurtIndicatorTimer = Math.max(0, c.hurtIndicatorTimer - cDt);
+    if (c.scavengerBannerTimer > 0) {
+      c.scavengerBannerTimer = Math.max(0, c.scavengerBannerTimer - cDt);
+      if (c.scavengerBannerTimer === 0 && c.isSelf) st.scavengerText = null;
+    }
 
     if (!c.alive) {
       if (st.config.ruleset === "deathmatch") {
@@ -317,18 +337,42 @@ export function stepFpsMatch(
 
     if (c.spawnShieldTimer > 0) c.spawnShieldTimer = Math.max(0, c.spawnShieldTimer - cDt);
     if (c.fireCooldown > 0) c.fireCooldown = Math.max(0, c.fireCooldown - cDt);
-    c.recoilPitch *= Math.max(0, 1 - cDt * 12);
-    c.recoilYaw *= Math.max(0, 1 - cDt * 12);
-    c.spreadBloom = Math.max(0, c.spreadBloom - cDt * 0.085);
+    if (c.fireBufferTimer > 0) c.fireBufferTimer = Math.max(0, c.fireBufferTimer - cDt);
+    if (c.equipTimer > 0) c.equipTimer = Math.max(0, c.equipTimer - cDt);
+
+    const activeSpec = getFpsWeaponSpec(c.weapon);
+    if (c.sprayResetTimer > 0) {
+      c.sprayResetTimer = Math.max(0, c.sprayResetTimer - cDt);
+      if (c.sprayResetTimer === 0) c.sprayIndex = 0;
+    }
+    const recRate = c.sprayResetTimer > 0 ? activeSpec.recoilRecoveryRate * 0.2 : activeSpec.recoilRecoveryRate;
+    c.recoilPitch = Math.max(0, c.recoilPitch - recRate * cDt);
+    if (Math.abs(c.recoilYaw) <= recRate * 0.65 * cDt) c.recoilYaw = 0;
+    else c.recoilYaw -= Math.sign(c.recoilYaw) * recRate * 0.65 * cDt;
+    c.spreadBloom = Math.max(0, c.spreadBloom - cDt * 0.095);
 
     if (c.reloadTimer > 0) {
       c.reloadTimer -= cDt;
+      const prog = 1 - Math.max(0, c.reloadTimer) / Math.max(0.1, activeSpec.reloadSec);
+      if (c.isSelf) {
+        if (prog >= 0.18 && c.reloadStagePlayed < 1) {
+          c.reloadStagePlayed = 1;
+          st.cues.push({ kind: "reload_mag_out", weapon: c.weapon });
+        } else if (prog >= 0.56 && c.reloadStagePlayed < 2) {
+          c.reloadStagePlayed = 2;
+          st.cues.push({ kind: "reload_mag_in", weapon: c.weapon });
+        } else if (prog >= 0.82 && c.reloadStagePlayed < 3) {
+          c.reloadStagePlayed = 3;
+          st.cues.push({ kind: "reload_bolt", weapon: c.weapon });
+        }
+      }
       if (c.reloadTimer <= 0) {
         c.reloadTimer = 0;
-        const spec = getFpsWeaponSpec(c.weapon);
-        const take = Math.min(spec.magSize - c.ammoInMag, c.ammoReserve);
+        c.reloadStagePlayed = 0;
+        const take = Math.min(activeSpec.magSize - c.ammoInMag, c.ammoReserve);
         c.ammoInMag += take;
         c.ammoReserve -= take;
+        c.ammoByWeapon[c.weapon] = { mag: c.ammoInMag, reserve: c.ammoReserve };
       }
     }
 
@@ -343,40 +387,49 @@ export function stepFpsMatch(
       inp = BOT_INPUT_SCRATCH;
     }
 
-    c.yaw += inp.lookDeltaX;
-    c.pitch = Math.max(-FPS_MAX_PITCH, Math.min(FPS_MAX_PITCH, c.pitch + inp.lookDeltaY));
+    // CS/Valorant pull-down recoil compensation: pulling down cancels recoilPitch directly
+    // without over-dipping base pitch once the player stops firing.
+    let remLookY = inp.lookDeltaY;
+    if (remLookY < 0 && c.recoilPitch > 0) {
+      const cancelY = Math.min(c.recoilPitch, -remLookY);
+      c.recoilPitch -= cancelY;
+      remLookY += cancelY;
+    }
+    let remLookX = inp.lookDeltaX;
+    if (remLookX !== 0 && c.recoilYaw !== 0 && Math.sign(remLookX) !== Math.sign(c.recoilYaw)) {
+      const cancelX = Math.min(Math.abs(c.recoilYaw), Math.abs(remLookX));
+      c.recoilYaw -= Math.sign(c.recoilYaw) * cancelX;
+      remLookX -= Math.sign(remLookX) * cancelX;
+    }
+    c.yaw += remLookX;
+    c.pitch = Math.max(-FPS_MAX_PITCH, Math.min(FPS_MAX_PITCH, c.pitch + remLookY));
 
+    const prevW = c.weapon;
     if (inp.switchSlot === 1) equipFpsWeapon(c, c.loadout.primary);
     else if (inp.switchSlot === 2) equipFpsWeapon(c, c.loadout.secondary);
     else if (inp.switchSlot === 3) equipFpsWeapon(c, "knife");
     else if (inp.quickSwitchPressed) equipFpsWeapon(c, c.prevWeapon);
+    if (c.isSelf && c.weapon !== prevW) st.cues.push({ kind: "equip", weapon: c.weapon });
 
     const spec = getFpsWeaponSpec(c.weapon);
     if (inp.scopePressed && !spec.isMelee) c.scoped = !c.scoped;
     if (inp.reloadPressed && !spec.isMelee && c.reloadTimer <= 0 && c.ammoInMag < spec.magSize && c.ammoReserve > 0) {
       c.reloadTimer = spec.reloadSec;
+      c.reloadStagePlayed = 0;
       c.scoped = false;
-      if (c.isSelf) st.cues.push({ kind: "reload", weapon: c.weapon });
     }
+
+    if (inp.fireJustPressed) c.fireBufferTimer = 0.13;
 
     stepCombatantPhysics(c, inp.moveX, inp.moveZ, inp.jumpPressed, inp.crouchHeld, spec.moveSpeedMult, cDt);
-    if (spec.automatic ? inp.fireHeld : inp.fireJustPressed) fireCombatantWeapon(st, c);
-
-    for (let pIdx = 0; pIdx < st.pickups.length; pIdx += 1) {
-      const pk = st.pickups[pIdx]!;
-      if (!pk.available) continue;
-      if ((pk.x - c.x) ** 2 + (pk.z - c.z) ** 2 > 2.89 || Math.abs(pk.y - c.y) > 1.8) continue;
-      if (pk.kind === "medkit" && c.hp < c.maxHp) {
-        c.hp = Math.min(c.maxHp, c.hp + 50); pk.available = false; pk.respawnTimer = 14;
-        if (c.isSelf) st.cues.push({ kind: "pickup" });
-      } else if (pk.kind === "armor" && c.armor < 100) {
-        c.armor = 100; pk.available = false; pk.respawnTimer = 18;
-        if (c.isSelf) st.cues.push({ kind: "pickup" });
-      } else if (pk.kind === "awp" && c.weapon !== "awp") {
-        c.loadout.primary = "awp"; equipFpsWeapon(c, "awp", true); pk.available = false; pk.respawnTimer = 22;
-        if (c.isSelf) st.cues.push({ kind: "pickup" });
-      }
+    const wantsFire = spec.automatic
+      ? inp.fireHeld || c.fireBufferTimer > 0
+      : inp.fireJustPressed || c.fireBufferTimer > 0;
+    if (wantsFire && c.fireCooldown <= 0 && c.reloadTimer <= 0) {
+      c.fireBufferTimer = 0;
+      fireCombatantWeapon(st, c);
     }
+    collectFpsPickups(st, c);
   }
 }
 
@@ -430,7 +483,9 @@ export function snapshotFpsFrame(st: FpsMatchState): FpsLiveFrame {
     pickups: st.pickups.map((p) => ({ ...p })), tracers: [...st.tracers],
     impacts: [...st.impacts], killFeed: [...st.killFeed],
     hitMarkerTimer: st.hitMarkerTimer, hitMarkerHeadshot: st.hitMarkerHeadshot,
+    hitMarkerKill: st.hitMarkerKill,
     killBannerText: st.killBannerText, killBannerTimer: st.killBannerTimer,
+    scavengerText: st.scavengerText,
     pointerLocked: st.pointerLocked, cues: [...st.cues],
   };
 }

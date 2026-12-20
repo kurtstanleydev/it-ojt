@@ -16,7 +16,7 @@
 | Layout, hitboxes, pathfinding, realtime helpers | `src/lib/world/world.test.ts` |
 | Visual WebGL2 + DOM HUD | `npm run verify:visual -- --presets=badm,kart,island` |
 
-## `src/lib/world` (265 files)
+## `src/lib/world` (269 files)
 
 ### (root)
 - `avatar-accessories.ts` (365L) — buildAvatarAccessory
@@ -35,7 +35,7 @@
 - `realtime-helpers.ts` (458L) — computeShopSpawnOffset, makeWorldActivityId, normalizeAvatarStyle
 - `sfx-basketball.ts` (191L) — releaseBasketballAudio, playBasketballSfx
 - `sfx-desk.ts` (103L) — playDeskCustomizeSfx, releaseDeskAudio
-- `sfx-fps.ts` (149L) — playFpsSoundCues, releaseFpsAudio
+- `sfx-fps.ts` (159L) — playFpsSoundCues, releaseFpsAudio
 - `sfx-kart.ts` (282L) — playKartBoxShatterSfx, playKartRouletteTickSfx, playKartItemLockSfx
 - `sfx-racquet.ts` (279L) — releaseRacquetAudio, playRacquetSfx
 - `sfx.ts` ([!499L]) — playWorldChime, playShopDoorChime, playJumpBoing
@@ -103,7 +103,8 @@
 - `engine/engine-activities.ts` ([!490L]) — startKartRace, restartKartRace, stopKartRace
 - `engine/engine-basketball.ts` (82L) — stepBasketballCourtAvatar
 - `engine/engine-context.ts` (358L) — createInitialEngineContext
-- `engine/engine-fps.ts` ([!488L]) — createFpsEngineRuntime, attachFpsInputs, startFpsMatch
+- `engine/engine-fps-input.ts` (94L) — attachFpsInputs
+- `engine/engine-fps.ts` (438L) — createFpsEngineRuntime, startFpsMatch, stopFpsMatch
 - `engine/engine-frame-avatars.ts` ([!484L]) — stepAvatarsAndAmbient
 - `engine/engine-frame-camera.ts` (459L) — stepCamera
 - `engine/engine-frame-sim.ts` ([!496L]) — stepSimulation
@@ -133,12 +134,12 @@
 
 ### fps
 - `fps/fps-bot-ai.ts` (209L) — computeFpsBotInputInto
-- `fps/fps-combat.ts` (271L) — handleFpsKill, fireCombatantWeapon, applyMobileAimAssist
-- `fps/fps-deathmap-layout.ts` (222L) — FPS_ARENA_HALF_SIZE, FPS_CATWALK_Y, FPS_DEATHMAP_BOXES
+- `fps/fps-combat.ts` (354L) — handleFpsKill, fireCombatantWeapon, applyMobileAimAssist
+- `fps/fps-deathmap-layout.ts` (224L) — FPS_ARENA_HALF_SIZE, FPS_CATWALK_Y, FPS_DEATHMAP_BOXES
 - `fps/fps-physics.ts` ([!487L]) — FPS_PLAYER_RADIUS, FPS_STAND_HEIGHT, FPS_CROUCH_HEIGHT
-- `fps/fps-sim.ts` (436L) — createDefaultFpsConfig, createFpsMatchState, equipFpsWeapon
-- `fps/fps-types.ts` (389L) — FPS_CONTROLS_STORAGE_KEY, DEFAULT_FPS_KEYBINDS, DEFAULT_FPS_CONTROL_SETTINGS
-- `fps/fps-weapons.ts` (217L) — FPS_WEAPONS, FPS_PRIMARY_WEAPON_IDS, getFpsWeaponSpec
+- `fps/fps-sim.ts` ([!491L]) — createDefaultFpsConfig, createFpsMatchState, equipFpsWeapon
+- `fps/fps-types.ts` (404L) — FPS_CONTROLS_STORAGE_KEY, DEFAULT_FPS_KEYBINDS, DEFAULT_FPS_CONTROL_SETTINGS
+- `fps/fps-weapons.ts` (290L) — FPS_WEAPONS, FPS_PRIMARY_WEAPON_IDS, getFpsWeaponSpec
 
 ### games
 - `games/boxing-sim.ts` ([!497L]) — createBoxingSim, joinBoxingSimRed, startNextBoxingSimRound
@@ -207,9 +208,12 @@
 - `outdoors/filipino-acnh-flora.ts` (230L) — buildFilipinoAcnhFlora
 - `outdoors/filipino-acnh-village.ts` (120L) — buildFilipinoAcnhVillage
 - `outdoors/foliage-instanced.ts` (460L) — buildInstancedFoliage
+- `outdoors/fps-arena-props.ts` (144L) — addFpsArenaTacticalProps
 - `outdoors/fps-compound.ts` (212L) — FPS_COMPOUND_POS, FPS_INTERACT_POS, buildFpsCompoundHitboxes
-- `outdoors/fps-deathmap-arena.ts` (376L) — buildFullScaleFpsDeathmapArena
-- `outdoors/fps-viewmodel.ts` (207L) — createFpsViewmodelRig
+- `outdoors/fps-deathmap-arena.ts` (367L) — buildFullScaleFpsDeathmapArena
+- `outdoors/fps-opponent-rig.ts` (298L) — createFpsOpponentAssetCache, createArticulatedOpponentRig, syncArticulatedOpponentRig
+- `outdoors/fps-viewmodel.ts` (227L) — createFpsViewmodelRig
+- `outdoors/fps-weapon-models.ts` (345L) — createFpsWeaponMaterials, buildDetailedFpsWeaponModel
 - `outdoors/island-geometry.ts` (112L) — palmLeaf, palmTrunk, lagoonGeometry
 - `outdoors/jeepney-builder.ts` (363L) — buildPhilippineJeepneyRig
 - `outdoors/jeepney-parts.ts` (413L) — extrudeSideProfileZ, buildJeepneyFrontAndRoof, buildJeepneyWheels
@@ -417,7 +421,7 @@
 
 ### fps
 - `fps/fps-controls-sheet.tsx` (283L) — FpsControlsSheet
-- `fps/fps-hud.tsx` (389L) — FpsHud
+- `fps/fps-hud.tsx` (449L) — FpsHud
 - `fps/fps-lobby-modal.tsx` (292L) — FpsLobbyModal
 - `fps/fps-mobile-controls.tsx` (336L) — FpsMobileControls
 - `fps/use-fps-controls.ts` (80L) — useFpsControlSettings
