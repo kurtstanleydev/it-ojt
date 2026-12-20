@@ -431,14 +431,14 @@
 - `fps/fps-buy-menu.tsx` (371L) — FpsBuyMenu
 - `fps/fps-controls-sheet.tsx` (296L) — FpsControlsSheet
 - `fps/fps-crosshair-overlay.tsx` (110L) — FpsCrosshairOverlay
-- `fps/fps-hud-bottom-bar.tsx` (179L) — FpsHudBottomBar
-- `fps/fps-hud.tsx` (449L) — FpsHud
+- `fps/fps-hud-bottom-bar.tsx` (181L) — FpsHudBottomBar
+- `fps/fps-hud.tsx` ([!465L]) — FpsHud
 - `fps/fps-icons.tsx` (222L) — FpsWeaponIcon, FpsFireIcon, FpsScopeIcon
 - `fps/fps-leaderboard-panel.tsx` (320L) — FpsPlayerFaceAvatar, FpsLeaderboardPanel
 - `fps/fps-lobby-modal.tsx` (384L) — FpsLobbyModal
 - `fps/fps-mobile-controls.tsx` (452L) — FpsMobileControls
 - `fps/fps-post-match-modal.tsx` (132L) — FpsPostMatchModal
-- `fps/fps-radar-minimap.tsx` (105L) — FpsRadarMinimap
+- `fps/fps-radar-minimap.tsx` (110L) — FpsRadarMinimap
 - `fps/use-fps-controls.ts` (80L) — useFpsControlSettings
 - `fps/world-fps-layer.tsx` (302L) — WorldFpsLayer
 

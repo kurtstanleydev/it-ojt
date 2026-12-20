@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Crosshair, LogOut, Maximize2, Minimize2, SlidersHorizontal } from "lucide-react";
+import { Crosshair, LogOut, Maximize2, SlidersHorizontal } from "lucide-react";
 import { FpsBuyMenu } from "@/components/world/fps/fps-buy-menu";
 import { FpsControlsSheet } from "@/components/world/fps/fps-controls-sheet";
 import { FpsCrosshairOverlay } from "@/components/world/fps/fps-crosshair-overlay";
@@ -80,11 +80,24 @@ export function FpsHud({
   const [showScoreboard, setShowScoreboard] = useState(false);
   const [editingMobileLayout, setEditingMobileLayout] = useState(false);
   const [lastPurchased, setLastPurchased] = useState<FpsBuyItemId[]>([]);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return (
+      Boolean(document.fullscreenElement) ||
+      window.matchMedia("(display-mode: fullscreen)").matches ||
+      window.matchMedia("(display-mode: standalone)").matches
+    );
+  });
   const hudRootRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const onFsChange = () => {
+      setIsFullscreen(
+        Boolean(document.fullscreenElement) ||
+          window.matchMedia("(display-mode: fullscreen)").matches ||
+          window.matchMedia("(display-mode: standalone)").matches,
+      );
+    };
     document.addEventListener("fullscreenchange", onFsChange);
     return () => document.removeEventListener("fullscreenchange", onFsChange);
   }, []);
@@ -223,7 +236,7 @@ export function FpsHud({
 
       {/* Tactical Radar Minimap */}
       {self.alive && !isSniperScoped && frame.phase !== "finished" && (
-        <FpsRadarMinimap frame={frame} />
+        <FpsRadarMinimap frame={frame} compact={isTouchDevice} />
       )}
 
       {/* Iconic Classic CS 1.6 Green Buy Zone Indicator (appears ONLY in Buy Zone, vanishes when walking out or taking damage!) */}
@@ -262,17 +275,19 @@ export function FpsHud({
         )}
       </div>
 
-      {/* Top-Left Utility Bar (Fullscreen Landscape / Settings / Exit) */}
+      {/* Top-Left Utility Bar (Fullscreen Landscape when not fullscreen / Settings / Exit) */}
       <div className="pointer-events-auto absolute left-2 top-1.5 z-30 flex items-center gap-1 sm:left-2.5 sm:top-2.5 sm:gap-1.5">
-        <button
-          type="button"
-          onClick={() => void toggleFullscreenLandscape()}
-          aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen landscape"}
-          title={isFullscreen ? "Exit Fullscreen" : "Fullscreen & Landscape"}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-zinc-950/65 text-amber-300 transition hover:bg-zinc-900 active:scale-95 sm:h-9 sm:w-9 sm:bg-zinc-950/85"
-        >
-          {isFullscreen ? <Minimize2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> : <Maximize2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
-        </button>
+        {!isFullscreen && (
+          <button
+            type="button"
+            onClick={() => void toggleFullscreenLandscape()}
+            aria-label="Fullscreen landscape"
+            title="Fullscreen & Landscape"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-zinc-950/65 text-amber-300 transition hover:bg-zinc-900 active:scale-95 sm:h-9 sm:w-9 sm:bg-zinc-950/85"
+          >
+            <Maximize2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setShowControls(true)}
@@ -332,6 +347,7 @@ export function FpsHud({
       {/* Bottom Vitals + Weapon Hotbar + Ammo Bar */}
       <FpsHudBottomBar
         frame={frame}
+        isTouchDevice={isTouchDevice}
         reloadPct={reloadPct}
         magPct={magPct}
         isLowAmmo={isLowAmmo}

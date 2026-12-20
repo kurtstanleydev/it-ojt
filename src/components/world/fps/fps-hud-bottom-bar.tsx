@@ -7,6 +7,7 @@ import { getFpsWeaponSpec } from "@/lib/world/fps/fps-weapons";
 
 interface FpsHudBottomBarProps {
   frame: FpsLiveFrame;
+  isTouchDevice: boolean;
   reloadPct: number;
   magPct: number;
   isLowAmmo: boolean;
@@ -20,6 +21,7 @@ interface FpsHudBottomBarProps {
 /** Bottom-left vitals (HP/Armor bars) & bottom-right Classic CS cash, 3-slot weapon hotbar, grenades & ammo bar. */
 export function FpsHudBottomBar({
   frame,
+  isTouchDevice,
   reloadPct,
   magPct,
   isLowAmmo,
@@ -28,10 +30,9 @@ export function FpsHudBottomBar({
   const { self } = frame;
   const spec = getFpsWeaponSpec(self.weapon);
 
-  return (
-    <>
-      {/* Ultra-slim Mobile Bottom-Center Status Strip (leaves left/right thumb zones 100% open!) */}
-      <div className="pointer-events-none absolute bottom-1.5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/15 bg-zinc-950/65 px-3 py-1 font-mono text-[11px] sm:hidden">
+  if (isTouchDevice) {
+    return (
+      <div className="pointer-events-none absolute bottom-1.5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/15 bg-zinc-950/60 px-3 py-1 font-mono text-[11px]">
         <span className={`inline-flex items-center gap-1 font-black tabular-nums ${self.hp <= 30 ? "text-rose-400" : "text-emerald-400"}`}>
           <FpsHealthIcon className="h-3 w-3" />
           {self.hp}
@@ -52,9 +53,11 @@ export function FpsHudBottomBar({
           </>
         )}
       </div>
+    );
+  }
 
-      {/* Desktop Swiss-Tactical Bottom Vitals + Hotbar + Ammo */}
-      <div className="absolute bottom-2.5 left-2.5 right-2.5 z-30 hidden items-end justify-between sm:flex">
+  return (
+    <div className="absolute bottom-2.5 left-2.5 right-2.5 z-30 flex items-end justify-between">
       <div className="flex flex-col items-start gap-1">
         {self.spawnShieldTimer > 0 && self.alive && (
           <span className="inline-flex items-center gap-1 rounded border border-sky-400/50 bg-sky-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-sky-300">
@@ -174,6 +177,5 @@ export function FpsHudBottomBar({
         </div>
       </div>
     </div>
-    </>
   );
 }

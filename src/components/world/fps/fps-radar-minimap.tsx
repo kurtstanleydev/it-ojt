@@ -4,6 +4,7 @@ import type { FpsLiveFrame } from "@/lib/world/fps/fps-types";
 
 interface FpsRadarMinimapProps {
   frame: FpsLiveFrame;
+  compact?: boolean;
 }
 
 const RADAR_RADIUS_PX = 40;
@@ -13,7 +14,7 @@ const RADAR_RANGE_M = 46;
  * Compact circular CS-style tactical radar rotating with player yaw.
  * Shows teammates, nearby/firing enemies (classic radar ping), and active pickups.
  */
-export function FpsRadarMinimap({ frame }: FpsRadarMinimapProps) {
+export function FpsRadarMinimap({ frame, compact = false }: FpsRadarMinimapProps) {
   const { self, combatants, pickups } = frame;
   const sinY = Math.sin(self.yaw);
   const cosY = Math.cos(self.yaw);
@@ -39,7 +40,11 @@ export function FpsRadarMinimap({ frame }: FpsRadarMinimapProps) {
   return (
     <div
       aria-label="Tactical radar"
-      className="pointer-events-none absolute left-2 top-11 z-30 h-[56px] w-[56px] overflow-hidden rounded-full border border-white/15 bg-zinc-950/45 shadow sm:left-2.5 sm:top-14 sm:h-[88px] sm:w-[88px] sm:bg-zinc-950/75"
+      className={`pointer-events-none absolute z-30 overflow-hidden rounded-full border border-white/15 shadow ${
+        compact
+          ? "left-2 top-11 h-[54px] w-[54px] bg-zinc-950/45"
+          : "left-2.5 top-14 h-[88px] w-[88px] bg-zinc-950/75"
+      }`}
     >
       <svg viewBox="0 0 92 92" className="h-full w-full">
         {/* Range rings & crosshairs */}

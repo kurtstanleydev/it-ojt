@@ -464,7 +464,7 @@ export function stepFpsMatch(
     if (inp.throwFlashPressed) throwFpsGrenade(st, c, "flash");
 
     stepCombatantPhysics(c, inp.moveX, inp.moveZ, inp.jumpPressed, inp.crouchHeld, spec.moveSpeedMult, cDt, inp.sprintHeld);
-    const wantsFire = spec.automatic
+    const wantsFire = spec.automatic || (c.isSelf && isTouchDevice)
       ? inp.fireHeld || c.fireBufferTimer > 0
       : inp.fireJustPressed || c.fireBufferTimer > 0;
     // Allow tactical reload-cancel when firing if there are still rounds in the magazine!
