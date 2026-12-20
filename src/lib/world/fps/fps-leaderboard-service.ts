@@ -14,6 +14,7 @@ import {
   type FpsModeStatBucket,
 } from "@/lib/world/fps/fps-leaderboard-types";
 import type { FpsGameMode, FpsWeaponId } from "@/lib/world/fps/fps-types";
+import type { WorldAvatarStyle } from "@/lib/world/types";
 import type { Json } from "@/types/database.types";
 
 const VALID_WEAPONS: readonly FpsWeaponId[] = [
@@ -114,6 +115,13 @@ export function mergeFpsMatchIntoCareer(
   };
 }
 
+function parseWorldAvatarStyle(rawUiPrefs: unknown): WorldAvatarStyle | null {
+  if (!rawUiPrefs || typeof rawUiPrefs !== "object") return null;
+  const raw = (rawUiPrefs as Record<string, unknown>).worldStyle;
+  if (!raw || typeof raw !== "object") return null;
+  return raw as WorldAvatarStyle;
+}
+
 export async function getFpsLeaderboard(): Promise<FpsLeaderboardEntry[]> {
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
@@ -138,6 +146,7 @@ export async function getFpsLeaderboard(): Promise<FpsLeaderboardEntry[]> {
         userId: row.id,
         name: row.full_name || "OJT Player",
         avatarUrl,
+        avatarStyle: parseWorldAvatarStyle(row.ui_preferences),
         rankTier: computeFpsRankTier(stats.kills, stats.wins),
         matches: stats.matches,
         wins: stats.wins,

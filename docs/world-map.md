@@ -104,7 +104,7 @@
 - `engine/engine-basketball.ts` (82L) — stepBasketballCourtAvatar
 - `engine/engine-context.ts` (358L) — createInitialEngineContext
 - `engine/engine-fps-input.ts` (148L) — attachFpsInputs
-- `engine/engine-fps.ts` ([!496L]) — createFpsEngineRuntime, startFpsMatch, stopFpsMatch
+- `engine/engine-fps.ts` ([!487L]) — createFpsEngineRuntime, startFpsMatch, stopFpsMatch
 - `engine/engine-frame-avatars.ts` ([!484L]) — stepAvatarsAndAmbient
 - `engine/engine-frame-camera.ts` (459L) — stepCamera
 - `engine/engine-frame-sim.ts` ([!496L]) — stepSimulation
@@ -135,15 +135,15 @@
 ### fps
 - `fps/fps-bot-ai.ts` (236L) — computeFpsBotInputInto
 - `fps/fps-canyon-layout.ts` (182L) — FPS_CANYON_HALF_X, FPS_CANYON_HALF_Z, FPS_CANYON_FORT_ROOF_Y
-- `fps/fps-combat.ts` (411L) — handleFpsKill, fireCombatantWeapon, applyMobileAimAssist
+- `fps/fps-combat.ts` ([!470L]) — handleFpsKill, fireCombatantWeapon, applyMobileAimAssist
 - `fps/fps-deathmap-layout.ts` (238L) — FPS_ARENA_HALF_SIZE, FPS_CATWALK_Y, FPS_DEATHMAP_BOXES
 - `fps/fps-economy.ts` (338L) — FPS_MAX_MONEY, FPS_BUY_CATALOG, getKillCashReward
-- `fps/fps-leaderboard-service.ts` (192L) — fpsMatchResultSchema, parseFpsCareerStats, mergeFpsMatchIntoCareer
-- `fps/fps-leaderboard-types.ts` (97L) — createEmptyModeBucket, createEmptyFpsCareerStats, computeFpsRankTier
+- `fps/fps-leaderboard-service.ts` (201L) — fpsMatchResultSchema, parseFpsCareerStats, mergeFpsMatchIntoCareer
+- `fps/fps-leaderboard-types.ts` (99L) — createEmptyModeBucket, createEmptyFpsCareerStats, computeFpsRankTier
 - `fps/fps-maps.ts` (102L) — FPS_MAPS, FPS_MAP_LIST, getActiveFpsMap
 - `fps/fps-physics.ts` ([!488L]) — FPS_PLAYER_RADIUS, FPS_STAND_HEIGHT, FPS_CROUCH_HEIGHT
-- `fps/fps-sim.ts` ([!499L]) — createDefaultFpsConfig, createCombatant, createFpsMatchState
-- `fps/fps-types.ts` ([!479L]) — FPS_CONTROLS_STORAGE_KEY, DEFAULT_FPS_KEYBINDS, DEFAULT_FPS_CONTROL_SETTINGS
+- `fps/fps-sim.ts` ([!493L]) — createDefaultFpsConfig, createCombatant, createFpsMatchState
+- `fps/fps-types.ts` ([!492L]) — FPS_CONTROLS_STORAGE_KEY, DEFAULT_FPS_KEYBINDS, DEFAULT_FPS_CONTROL_SETTINGS
 - `fps/fps-weapons.ts` (429L) — FPS_WEAPONS, FPS_PRIMARY_WEAPON_IDS, getFpsWeaponSpec
 
 ### games
@@ -434,7 +434,7 @@
 - `fps/fps-hud-bottom-bar.tsx` (181L) — FpsHudBottomBar
 - `fps/fps-hud.tsx` ([!465L]) — FpsHud
 - `fps/fps-icons.tsx` (222L) — FpsWeaponIcon, FpsFireIcon, FpsScopeIcon
-- `fps/fps-leaderboard-panel.tsx` (320L) — FpsPlayerFaceAvatar, FpsLeaderboardPanel
+- `fps/fps-leaderboard-panel.tsx` (360L) — FpsPlayerFaceAvatar, FpsLeaderboardPanel
 - `fps/fps-lobby-modal.tsx` (384L) — FpsLobbyModal
 - `fps/fps-mobile-controls.tsx` (452L) — FpsMobileControls
 - `fps/fps-post-match-modal.tsx` (132L) — FpsPostMatchModal

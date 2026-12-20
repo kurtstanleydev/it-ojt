@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Award, RefreshCw, Trophy } from "lucide-react";
 import { FpsWeaponIcon } from "@/components/world/fps/fps-icons";
+import { resolveAvatarStyle } from "@/lib/world/avatar/avatar-style-catalog";
 import {
   computeHeadshotPct,
   computeKdRatio,
@@ -11,6 +12,7 @@ import {
 } from "@/lib/world/fps/fps-leaderboard-types";
 import type { FpsGameMode } from "@/lib/world/fps/fps-types";
 import { getFpsWeaponSpec } from "@/lib/world/fps/fps-weapons";
+import type { WorldAvatarStyle } from "@/lib/world/types";
 
 interface FpsLeaderboardPanelProps {
   entries: readonly FpsLeaderboardEntry[];
@@ -44,35 +46,32 @@ function nameHash(name: string): number {
 }
 
 /**
- * Renders a teammate's real uploaded face photo (`avatarUrl`) when available,
- * or a crisp illustrated tactical face portrait deterministically styled from their name.
+ * Renders a teammate's actual `/world` customized avatar portrait (skin tone, hair style/color,
+ * shirt color, glasses/shades, headwear, facial hair) for the FPS leaderboard & scoreboard.
  */
 export function FpsPlayerFaceAvatar({
   name,
-  avatarUrl,
+  avatarStyle,
   size = "md",
   ringClass = "ring-white/25",
 }: {
   name: string;
-  avatarUrl: string | null;
+  avatarUrl?: string | null;
+  avatarStyle?: WorldAvatarStyle | null;
   size?: "sm" | "md" | "lg";
   ringClass?: string;
 }) {
   const dim = size === "lg" ? "h-12 w-12" : size === "md" ? "h-8 w-8" : "h-6 w-6";
-  if (avatarUrl) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={avatarUrl}
-        alt={name}
-        className={`${dim} shrink-0 rounded-full object-cover ring-2 ${ringClass}`}
-      />
-    );
-  }
   const h = nameHash(name);
-  const skin = SKIN_PALETTE[h % SKIN_PALETTE.length]!;
-  const hair = HAIR_PALETTE[(h >> 3) % HAIR_PALETTE.length]!;
-  const accent = VISOR_PALETTE[(h >> 6) % VISOR_PALETTE.length]!;
+  const resolved = avatarStyle ? resolveAvatarStyle(avatarStyle) : null;
+  const skin = resolved?.skinColor ?? SKIN_PALETTE[h % SKIN_PALETTE.length]!;
+  const hair = resolved?.hairColor ?? HAIR_PALETTE[(h >> 3) % HAIR_PALETTE.length]!;
+  const shirt = resolved?.shirtColor ?? VISOR_PALETTE[(h >> 6) % VISOR_PALETTE.length]!;
+  const hairStyle = resolved?.hairStyle ?? "classic";
+  const eyewear = resolved?.eyewear ?? "none";
+  const accessory = resolved?.accessory ?? "none";
+  const facialHair = resolved?.facialHair ?? "none";
+  const isLongHair = hairStyle === "long" || hairStyle === "bob" || hairStyle === "ponytail" || hairStyle === "twin-buns" || hairStyle === "braids";
 
   return (
     <span
@@ -81,22 +80,63 @@ export function FpsPlayerFaceAvatar({
     >
       <svg viewBox="0 0 40 40" className="h-full w-full" aria-hidden="true">
         <rect width="40" height="40" fill="#18181B" />
-        {/* Tactical collar / shoulders */}
-        <path d="M5 40c2-7.5 8-11 15-11s13 3.5 15 11z" fill={accent} opacity="0.85" />
-        <path d="M13 29h14l-2 11H15z" fill="#0F172A" opacity="0.55" />
-        {/* Head & ears */}
-        <circle cx="11.5" cy="20" r="2.2" fill={skin} />
-        <circle cx="28.5" cy="20" r="2.2" fill={skin} />
-        <circle cx="20" cy="19.5" r="8.5" fill={skin} />
-        {/* Hair / tactical helmet dome */}
-        <path d="M11 18c0-6 4-10.5 9-10.5s9 4.5 9 10.5c-2.5-2.2-5.5-3-9-3s-6.5.8-9 3z" fill={hair} />
-        {/* Tactical headset band + mic */}
-        <path d="M10.5 18.5v4M29.5 18.5v4" stroke="#334155" strokeWidth="2" strokeLinecap="round" />
-        <path d="M11 22.5l5 2" stroke="#475569" strokeWidth="1.2" strokeLinecap="round" />
-        {/* Expressive eyes & confident grin */}
-        <circle cx="16.8" cy="19.8" r="1.25" fill="#0F172A" />
-        <circle cx="23.2" cy="19.8" r="1.25" fill="#0F172A" />
-        <path d="M17.2 23.8c1.5 1.1 4.1 1.1 5.6 0" fill="none" stroke="#7C4A2B" strokeWidth="1.2" strokeLinecap="round" />
+        {/* Back hair for long/bob/ponytail styles */}
+        {isLongHair && <path d="M9 17c0-7 5-11 11-11s11 4 11 11v13H9z" fill={hair} />}
+        {/* Customized /world shirt / tactical torso */}
+        <path d="M5 40c2-7.5 8-11 15-11s13 3.5 15 11z" fill={shirt} />
+        <path d="M16 29h8l-1.5 6h-5z" fill="#0F172A" opacity="0.25" />
+        {/* Neck, ears & head */}
+        <rect x="17.2" y="25.5" width="5.6" height="4.5" rx="2" fill={skin} />
+        <circle cx="11.5" cy="19.8" r="2.2" fill={skin} />
+        <circle cx="28.5" cy="19.8" r="2.2" fill={skin} />
+        <circle cx="20" cy="19.5" r="8.6" fill={skin} />
+        {/* Hair front cap */}
+        {hairStyle !== "bald" && (
+          <path
+            d={
+              hairStyle === "spiky"
+                ? "M11 17l2-7 4 3 3-5 3 5 4-3 2 7c-3-2-6-2.5-9-2.5s-6 .5-9 2.5z"
+                : hairStyle === "afro"
+                  ? "M10.5 18c0-6.5 4.2-11 9.5-11s9.5 4.5 9.5 11c-2-1.8-4.5-2.6-9.5-2.6S12.5 16.2 10.5 18z"
+                  : "M11 18c0-6 4-10.5 9-10.5s9 4.5 9 10.5c-2.5-2.2-5.5-3-9-3s-6.5.8-9 3z"
+            }
+            fill={hair}
+          />
+        )}
+        {/* Headwear accessory (cap / beanie / headphones / crown) */}
+        {(accessory === "cap" || accessory === "beanie") && (
+          <path d="M10.5 14.5c1-5 4.5-7.5 9.5-7.5s8.5 2.5 9.5 7.5z" fill={shirt} />
+        )}
+        {accessory === "cap" && <rect x="10" y="13.5" width="22" height="2.4" rx="1.2" fill="#0F172A" opacity="0.65" />}
+        {accessory === "headphones" && (
+          <>
+            <path d="M10.5 19a9.5 9.5 0 0 1 19 0" fill="none" stroke="#334155" strokeWidth="2.2" />
+            <rect x="8.8" y="17.5" width="2.8" height="5.5" rx="1.2" fill="#38BDF8" />
+            <rect x="28.4" y="17.5" width="2.8" height="5.5" rx="1.2" fill="#38BDF8" />
+          </>
+        )}
+        {accessory === "crown" && (
+          <path d="M13 11l2-4 5 3 5-3 2 4z" fill="#FACC15" />
+        )}
+        {/* Eyes & smile */}
+        <circle cx="16.8" cy="19.8" r="1.3" fill="#0F172A" />
+        <circle cx="23.2" cy="19.8" r="1.3" fill="#0F172A" />
+        {/* Eyewear (glasses / sunglasses) */}
+        {eyewear !== "none" && (
+          <g stroke="#0F172A" strokeWidth="1.15" fill={eyewear === "shades" || eyewear === "visor" ? "#0F172A" : "rgba(255,255,255,0.22)"}>
+            <rect x="13.4" y="17.8" width="5.6" height="4" rx="1.2" />
+            <rect x="21" y="17.8" width="5.6" height="4" rx="1.2" />
+            <line x1="19" y1="19.6" x2="21" y2="19.6" />
+          </g>
+        )}
+        {/* Facial hair */}
+        {(facialHair === "full-beard" || facialHair === "goatee" || facialHair === "stubble") && (
+          <path d="M15.5 24.2c1.5 2.4 7.5 2.4 9 0v1.8c-1.5 2.2-7.5 2.2-9 0z" fill={hair} opacity="0.85" />
+        )}
+        {facialHair === "mustache" && (
+          <path d="M16.5 23.2c1.5-.9 5.5-.9 7 0" stroke={hair} strokeWidth="1.5" strokeLinecap="round" fill="none" />
+        )}
+        <path d="M17.4 23.8c1.4 1 3.8 1 5.2 0" fill="none" stroke="#7C4A2B" strokeWidth="1.2" strokeLinecap="round" />
       </svg>
     </span>
   );
@@ -208,7 +248,7 @@ export function FpsLeaderboardPanel({
                 className={`flex flex-col items-center rounded-xl border p-2.5 text-center font-mono ${border}`}
               >
                 <span className="mb-1 text-[10px] font-black text-amber-300">#{idx + 1}</span>
-                <FpsPlayerFaceAvatar name={row.name} avatarUrl={row.avatarUrl} size="lg" ringClass={ring} />
+                <FpsPlayerFaceAvatar name={row.name} avatarStyle={row.avatarStyle} size="lg" ringClass={ring} />
                 <p className="mt-1.5 w-full truncate font-sans text-xs font-bold text-white">{row.name}</p>
                 <span className={`mt-0.5 rounded border px-1.5 py-0.5 text-[9px] font-semibold ${RANK_STYLE[row.rankTier]}`}>
                   {row.rankTier}
@@ -281,7 +321,7 @@ export function FpsLeaderboardPanel({
                   </span>
                   <FpsPlayerFaceAvatar
                     name={row.name}
-                    avatarUrl={row.avatarUrl}
+                    avatarStyle={row.avatarStyle}
                     size={compact ? "sm" : "md"}
                     ringClass={isMe ? "ring-amber-400" : "ring-white/25"}
                   />

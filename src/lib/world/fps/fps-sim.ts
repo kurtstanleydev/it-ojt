@@ -1,11 +1,5 @@
 import { computeFpsBotInputInto } from "@/lib/world/fps/fps-bot-ai";
-import {
-  applyFpsRemoteEvent,
-  applyMobileAimAssist,
-  collectFpsPickups,
-  fireCombatantWeapon,
-  handleFpsKill,
-} from "@/lib/world/fps/fps-combat";
+import { applyFpsRemoteEvent, applyMobileAimAssist, collectFpsPickups, fireCombatantWeapon, handleFpsKill, stepRemoteFpsCombatant } from "@/lib/world/fps/fps-combat";
 export { applyFpsRemoteEvent };
 import {
   awardFpsMoney,
@@ -415,7 +409,7 @@ export function stepFpsMatch(
       }
     }
 
-    if (!c.isSelf && !c.isBot) continue;
+    if (!c.isSelf && !c.isBot) { stepRemoteFpsCombatant(st, c, cDt); continue; }
 
     let inp: FpsInputState;
     if (c.isSelf) {

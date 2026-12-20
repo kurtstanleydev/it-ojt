@@ -202,9 +202,9 @@ export function FpsHud({
     showControls,
   ]);
 
-  const avatarByUserId = useMemo(() => {
-    const map = new Map<string, string | null>();
-    for (const e of leaderboardEntries) map.set(e.userId, e.avatarUrl);
+  const avatarStyleByUserId = useMemo(() => {
+    const map = new Map<string, FpsLeaderboardEntry["avatarStyle"]>();
+    for (const e of leaderboardEntries) map.set(e.userId, e.avatarStyle);
     return map;
   }, [leaderboardEntries]);
 
@@ -426,7 +426,7 @@ export function FpsHud({
               {sortedBoard.map((c) => (
                 <div key={c.id} className={`flex items-center justify-between rounded px-2.5 py-1.5 ${c.isSelf ? "bg-amber-400/15 text-amber-200" : "bg-white/5"}`}>
                   <div className="flex min-w-0 items-center gap-2">
-                    <FpsPlayerFaceAvatar name={c.name} avatarUrl={avatarByUserId.get(c.id) ?? null} size="sm" />
+                    <FpsPlayerFaceAvatar name={c.name} avatarStyle={avatarStyleByUserId.get(c.id) ?? null} size="sm" />
                     <span className="truncate font-semibold">{c.name}</span>
                   </div>
                   <span className="tabular-nums">{c.kills}K / {c.deaths}D ({c.headshots} HS)</span>

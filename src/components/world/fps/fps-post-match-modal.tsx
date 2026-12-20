@@ -73,7 +73,7 @@ export function FpsPostMatchModal({
           <div className="space-y-1 font-mono text-xs">
             <p className="text-[10px] uppercase tracking-wider text-zinc-400">Match Standings</p>
             {sortedBoard.slice(0, 4).map((c, idx) => {
-              const avatarUrl = leaderboardEntries.find((e) => e.userId === c.id)?.avatarUrl ?? null;
+              const avatarStyle = leaderboardEntries.find((e) => e.userId === c.id)?.avatarStyle ?? null;
               return (
                 <div
                   key={c.id}
@@ -83,7 +83,7 @@ export function FpsPostMatchModal({
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <span className="w-4 text-zinc-400">#{idx + 1}</span>
-                    <FpsPlayerFaceAvatar name={c.name} avatarUrl={avatarUrl} size="sm" />
+                    <FpsPlayerFaceAvatar name={c.name} avatarStyle={avatarStyle} size="sm" />
                     <span className="truncate font-sans font-semibold">{c.name}</span>
                   </div>
                   <span className="tabular-nums">{c.kills}K / {c.deaths}D ({c.headshots} HS)</span>

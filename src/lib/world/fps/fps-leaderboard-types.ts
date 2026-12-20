@@ -1,4 +1,5 @@
 import type { FpsGameMode, FpsWeaponId } from "@/lib/world/fps/fps-types";
+import type { WorldAvatarStyle } from "@/lib/world/types";
 
 export type FpsRankTier =
   | "Silver"
@@ -32,6 +33,7 @@ export interface FpsLeaderboardEntry {
   userId: string;
   name: string;
   avatarUrl: string | null;
+  avatarStyle: WorldAvatarStyle | null;
   rankTier: FpsRankTier;
   matches: number;
   wins: number;

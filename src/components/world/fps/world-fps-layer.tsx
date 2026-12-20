@@ -170,6 +170,7 @@ export function WorldFpsLayer({
   const hostRoomId = activeFrame?.active && activeFrame.config.isMultiplayer && activeFrame.config.isHost ? activeFrame.config.roomId : null;
   const hostMode = activeFrame?.config.mode ?? "ffa";
   const hostRuleset = activeFrame?.config.ruleset ?? "deathmatch";
+  const hostMapId = activeFrame?.config.mapId ?? "cs_deathmap";
   useEffect(() => {
     if (!hostRoomId) return;
     const emit = () => {
@@ -180,6 +181,7 @@ export function WorldFpsLayer({
         hostName: currentUserName,
         mode: hostMode,
         ruleset: hostRuleset,
+        mapId: hostMapId,
         playerIds: [currentUserId],
         started: true,
       };
@@ -187,7 +189,7 @@ export function WorldFpsLayer({
     };
     const id = window.setInterval(emit, 4000);
     return () => window.clearInterval(id);
-  }, [currentUserId, currentUserName, hostMode, hostRoomId, hostRuleset, sendWorldEvent]);
+  }, [currentUserId, currentUserName, hostMapId, hostMode, hostRoomId, hostRuleset, sendWorldEvent]);
 
   const handleDeploy = useCallback(
     (config: FpsMatchConfig) => {
@@ -210,6 +212,7 @@ export function WorldFpsLayer({
           hostName: currentUserName,
           mode: config.mode,
           ruleset: config.ruleset,
+          mapId: config.mapId ?? "cs_deathmap",
           playerIds: [currentUserId],
           started: true,
         };
@@ -225,6 +228,7 @@ export function WorldFpsLayer({
       handleDeploy({
         mode: room.mode,
         ruleset: room.ruleset,
+        mapId: room.mapId ?? "cs_deathmap",
         difficulty: "veteran",
         botCount: room.mode === "1v1" ? 1 : 4,
         targetScore: room.mode === "1v1" ? (room.ruleset === "elimination" ? 7 : 10) : room.mode === "tdm" ? 30 : 20,

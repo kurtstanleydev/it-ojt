@@ -229,6 +229,15 @@ export interface FpsCombatantState {
   aiReactionTimer: number;
   aiBurstTimer: number;
   aiLastSeenTargetId: string | null;
+  /** Smooth 60Hz remote multiplayer interpolation & dead-reckoning targets. */
+  netTargetX?: number;
+  netTargetY?: number;
+  netTargetZ?: number;
+  netTargetYaw?: number;
+  netTargetPitch?: number;
+  netTargetVx?: number;
+  netTargetVz?: number;
+  netSilenceSec?: number;
 }
 
 export interface FpsTracerVisual {
@@ -363,9 +372,12 @@ export interface FpsRealtimeMoveEvent {
   x: number;
   y: number;
   z: number;
+  vx?: number;
+  vz?: number;
   yaw: number;
   pitch: number;
   crouching: boolean;
+  sprinting?: boolean;
   weapon: FpsWeaponId;
   alive: boolean;
   hp: number;
@@ -395,6 +407,7 @@ export interface FpsRealtimeLobbyEvent {
   hostName: string;
   mode: FpsGameMode;
   ruleset: FpsRuleset;
+  mapId?: FpsMapId;
   playerIds: string[];
   started: boolean;
 }

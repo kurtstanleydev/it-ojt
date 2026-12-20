@@ -455,25 +455,16 @@ export function stepActiveFpsMatch(ctx: EngineContext, nowMs: number, dt: number
 
   if (st.config.isMultiplayer && st.config.roomId && ctx.state.onFpsRealtimeSend) {
     if (st.pendingLocalFire) ctx.state.onFpsRealtimeSend(st.pendingLocalFire);
-    if (nowMs - ctx.fps.moveBroadcastAt >= 66) {
+    if (nowMs - ctx.fps.moveBroadcastAt >= 50) {
       ctx.fps.moveBroadcastAt = nowMs;
       const self = st.combatants[0]!;
       ctx.state.onFpsRealtimeSend({
-        type: "fps_move",
-        roomId: st.config.roomId,
-        userId: self.id,
-        name: self.name,
-        team: self.team,
-        x: Math.round(self.x * 100) / 100,
-        y: Math.round(self.y * 100) / 100,
-        z: Math.round(self.z * 100) / 100,
-        yaw: Math.round(self.yaw * 1000) / 1000,
-        pitch: Math.round(self.pitch * 1000) / 1000,
-        crouching: self.crouching,
-        weapon: self.weapon,
-        alive: self.alive,
-        hp: self.hp,
-        armor: self.armor,
+        type: "fps_move", roomId: st.config.roomId, userId: self.id, name: self.name, team: self.team,
+        x: Math.round(self.x * 100) / 100, y: Math.round(self.y * 100) / 100, z: Math.round(self.z * 100) / 100,
+        vx: Math.round(self.vx * 100) / 100, vz: Math.round(self.vz * 100) / 100,
+        yaw: Math.round(self.yaw * 1000) / 1000, pitch: Math.round(self.pitch * 1000) / 1000,
+        crouching: self.crouching, sprinting: self.sprinting, weapon: self.weapon,
+        alive: self.alive, hp: self.hp, armor: self.armor,
       });
     }
   }
