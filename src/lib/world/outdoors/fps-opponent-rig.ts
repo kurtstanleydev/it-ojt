@@ -4,8 +4,11 @@ import type { FpsCombatantState, FpsWeaponId } from "@/lib/world/fps/fps-types";
 export interface FpsOpponentAssetCache {
   legGeo: THREE.BoxGeometry;
   bootGeo: THREE.BoxGeometry;
+  kneePadGeo: THREE.BoxGeometry;
   torsoGeo: THREE.BoxGeometry;
   vestGeo: THREE.BoxGeometry;
+  packGeo: THREE.BoxGeometry;
+  antennaGeo: THREE.CylinderGeometry;
   pouchGeo: THREE.BoxGeometry;
   shoulderGeo: THREE.BoxGeometry;
   armGeo: THREE.BoxGeometry;
@@ -52,8 +55,11 @@ export function createFpsOpponentAssetCache(three: typeof THREE): FpsOpponentAss
   return {
     legGeo: new three.BoxGeometry(0.22, 0.48, 0.24),
     bootGeo: new three.BoxGeometry(0.24, 0.14, 0.3),
+    kneePadGeo: new three.BoxGeometry(0.18, 0.12, 0.08),
     torsoGeo: new three.BoxGeometry(0.56, 0.56, 0.34),
     vestGeo: new three.BoxGeometry(0.62, 0.44, 0.4),
+    packGeo: new three.BoxGeometry(0.42, 0.44, 0.18),
+    antennaGeo: new three.CylinderGeometry(0.01, 0.012, 0.46, 5),
     pouchGeo: new three.BoxGeometry(0.14, 0.16, 0.08),
     shoulderGeo: new three.BoxGeometry(0.18, 0.16, 0.24),
     armGeo: new three.BoxGeometry(0.15, 0.15, 0.44),
@@ -119,7 +125,9 @@ export function createArticulatedOpponentRig(
     thigh.castShadow = castShadow;
     const boot = new three.Mesh(cache.bootGeo, cache.bootMat);
     boot.position.set(0, -0.49, 0.03);
-    leg.add(thigh, boot);
+    const knee = new three.Mesh(cache.kneePadGeo, cache.pouchMat);
+    knee.position.set(0, -0.26, 0.13);
+    leg.add(thigh, boot, knee);
     return leg;
   };
   const leftLeg = makeLeg(-0.16);
@@ -143,6 +151,11 @@ export function createArticulatedOpponentRig(
   pouchL.position.set(-0.15, 0.22, 0.21);
   const pouchR = new three.Mesh(cache.pouchGeo, cache.pouchMat);
   pouchR.position.set(0.15, 0.22, 0.21);
+
+  const pack = new three.Mesh(cache.packGeo, cache.helmetMat);
+  pack.position.set(0, 0.32, -0.24);
+  const antenna = new three.Mesh(cache.antennaGeo, cache.bootMat);
+  antenna.position.set(0.14, 0.72, -0.26);
 
   const shL = new three.Mesh(cache.shoulderGeo, vestMat);
   shL.position.set(-0.36, 0.44, 0);
@@ -189,7 +202,7 @@ export function createArticulatedOpponentRig(
   muzzleFlash.visible = false;
 
   armsGroup.add(armR, armL, rifle, sniper, pistol, knife, muzzleFlash);
-  upperBody.add(torso, vest, pouchL, pouchR, shL, shR, head, helmet, nvg, visor, armsGroup);
+  upperBody.add(torso, vest, pouchL, pouchR, pack, antenna, shL, shR, head, helmet, nvg, visor, armsGroup);
 
   // Overhead compact HP bar
   const hpBarGroup = new three.Group();

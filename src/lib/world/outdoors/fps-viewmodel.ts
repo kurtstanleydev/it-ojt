@@ -62,11 +62,17 @@ export function createFpsViewmodelRig(three: typeof THREE): FpsViewmodelRig {
   let kickPitch = 0;
   let adsBlend = 0;
   let slashT = 0;
+  let slashSide = 1;
   let cycleT = 0;
   let strafeRoll = 0;
   let sprintBlend = 0;
   let landDip = 0;
   let landVel = 0;
+  let prevYaw = 0;
+  let prevPitch = 0;
+  let swayX = 0;
+  let swayY = 0;
+  let idleTime = 0;
 
   return {
     root,
@@ -90,6 +96,7 @@ export function createFpsViewmodelRig(three: typeof THREE): FpsViewmodelRig {
       if (lastShotSeq !== -1 && self.shotSeq !== lastShotSeq) {
         if (isKnife) {
           slashT = 1;
+          slashSide = -slashSide;
         } else {
           kickZ = Math.min(0.13, 0.055 + spec.recoilPitchRad * 0.95);
           kickPitch = Math.min(0.28, 0.08 + spec.recoilPitchRad * 1.9);
@@ -97,6 +104,21 @@ export function createFpsViewmodelRig(three: typeof THREE): FpsViewmodelRig {
         }
       }
       lastShotSeq = self.shotSeq;
+
+      // Smooth spring-damped mouse look-sway inertia + subtle breathing idle
+      idleTime += dt;
+      let dYaw = self.yaw - prevYaw;
+      if (dYaw > Math.PI) dYaw -= Math.PI * 2;
+      if (dYaw < -Math.PI) dYaw += Math.PI * 2;
+      const dPitch = self.pitch - prevPitch;
+      prevYaw = self.yaw;
+      prevPitch = self.pitch;
+      const swayClamp = (v: number) => Math.max(-0.045, Math.min(0.045, v));
+      const swayMult = 1 - adsBlend * 0.75;
+      swayX += (swayClamp(-dYaw * 0.42 * swayMult) - swayX) * Math.min(1, dt * 13);
+      swayY += (swayClamp(-dPitch * 0.34 * swayMult) - swayY) * Math.min(1, dt * 13);
+      const breathY = Math.sin(idleTime * 2.15) * 0.0028 * swayMult;
+      const breathX = Math.cos(idleTime * 1.075) * 0.0018 * swayMult;
 
       // Landing spring dip when transitioning airborne -> grounded
       if (!wasGrounded && self.grounded) {
@@ -204,18 +226,18 @@ export function createFpsViewmodelRig(three: typeof THREE): FpsViewmodelRig {
       const hipX = aspect < 0.85 ? 0.16 : 0.245;
       const adsX = hipX * (1 - adsBlend);
       const adsY = -0.225 + 0.068 * adsBlend;
-      const slashForward = isKnife ? -Math.sin(slashT * Math.PI) * 0.24 : 0;
-      const slashRoll = isKnife ? Math.sin(slashT * Math.PI) * 0.95 : 0;
+      const slashForward = isKnife ? -Math.sin(slashT * Math.PI) * 0.26 : 0;
+      const slashRoll = isKnife ? Math.sin(slashT * Math.PI) * 0.98 * slashSide : 0;
 
       pivot.position.set(
-        adsX + bobX + relPosX - sprintBlend * 0.05,
-        adsY - bobY + landDip + airDip - equipEase * 0.26 + relPosY - sprintBlend * 0.045,
+        adsX + bobX + breathX + swayX + relPosX - sprintBlend * 0.055,
+        adsY - bobY + breathY + swayY + landDip + airDip - equipEase * 0.26 + relPosY - sprintBlend * 0.045,
         -0.46 + kickZ + slashForward + relPosZ,
       );
       pivot.rotation.set(
-        self.recoilPitch * 1.15 + kickPitch - equipEase * 0.52 + relRotX - slashRoll * 0.35 - sprintBlend * 0.18,
-        -self.recoilYaw * 0.95 + relRotY + slashRoll * 0.45 + sprintBlend * 0.36,
-        strafeRoll + relRotZ + slashRoll + sprintBlend * 0.14,
+        self.recoilPitch * 1.15 + kickPitch - equipEase * 0.52 + relRotX - Math.abs(slashRoll) * 0.32 - sprintBlend * 0.18 + swayY * 1.6,
+        -self.recoilYaw * 0.95 + relRotY + slashRoll * 0.48 + sprintBlend * 0.38 - swayX * 2.2,
+        strafeRoll + relRotZ + slashRoll + sprintBlend * 0.14 - swayX * 1.4,
       );
 
       muzzleFlash.visible = self.muzzleFlashTimer > 0 && !isKnife;

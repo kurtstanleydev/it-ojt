@@ -1,10 +1,19 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Crosshair, RefreshCw, Shield, ArrowUp } from "lucide-react";
+import {
+  FpsCrouchIcon,
+  FpsFireIcon,
+  FpsJumpIcon,
+  FpsReloadIcon,
+  FpsScopeIcon,
+  FpsSprintIcon,
+  FpsWeaponIcon,
+} from "@/components/world/fps/fps-icons";
 import type {
   FpsControlSettings,
   FpsMobileSlotId,
+  FpsWeaponId,
   FpsWeaponSlot,
 } from "@/lib/world/fps/fps-types";
 
@@ -19,25 +28,32 @@ interface FpsMobileControlsProps {
     moveZ?: number;
     fireHeld?: boolean;
     crouchHeld?: boolean;
+    sprintHeld?: boolean;
     jump?: boolean;
     scope?: boolean;
     reload?: boolean;
+    throwHe?: boolean;
+    throwFlash?: boolean;
     switchSlot?: FpsWeaponSlot;
     quickSwitch?: boolean;
   }) => void;
   crouching: boolean;
+  sprinting: boolean;
   scoped: boolean;
+  weaponId: FpsWeaponId;
   weaponShortName: string;
+  heGrenades: number;
+  flashbangs: number;
 }
 
 const BASE_SLOTS: Readonly<Record<FpsMobileSlotId, { xPct: number; yPct: number }>> = {
-  moveStick: { xPct: 14, yPct: 76 },
-  fireBtn: { xPct: 86, yPct: 74 },
-  scopeBtn: { xPct: 74, yPct: 60 },
-  jumpBtn: { xPct: 89, yPct: 54 },
-  crouchBtn: { xPct: 74, yPct: 82 },
-  reloadBtn: { xPct: 63, yPct: 74 },
-  weaponBtn: { xPct: 50, yPct: 86 },
+  moveStick: { xPct: 14, yPct: 72 },
+  fireBtn: { xPct: 86, yPct: 70 },
+  scopeBtn: { xPct: 74, yPct: 56 },
+  jumpBtn: { xPct: 90, yPct: 48 },
+  crouchBtn: { xPct: 75, yPct: 78 },
+  reloadBtn: { xPct: 63, yPct: 70 },
+  weaponBtn: { xPct: 50, yPct: 85 },
 };
 
 function resolveSlot(
@@ -49,7 +65,7 @@ function resolveSlot(
   const off = settings.mobileLayout[id];
   return {
     xPct: Math.max(8, Math.min(92, baseX + (off?.dxPct ?? 0))),
-    yPct: Math.max(18, Math.min(90, base.yPct + (off?.dyPct ?? 0))),
+    yPct: Math.max(18, Math.min(89, base.yPct + (off?.dyPct ?? 0))),
   };
 }
 
@@ -61,8 +77,12 @@ export function FpsMobileControls({
   onLookDelta,
   onControlPatch,
   crouching,
+  sprinting,
   scoped,
+  weaponId,
   weaponShortName,
+  heGrenades,
+  flashbangs,
 }: FpsMobileControlsProps) {
   const lookPtrRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const firePtrRef = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -110,6 +130,8 @@ export function FpsMobileControls({
     return { left: `${xPct}%`, top: `${yPct}%`, ...scaleStyle };
   };
 
+  const stickSlot = resolveSlot("moveStick", settings);
+
   return (
     <div className="pointer-events-none absolute inset-0 z-[45] select-none touch-none">
       {/* Right-half look-drag pad (switches to left half when left-handed) */}
@@ -144,7 +166,7 @@ export function FpsMobileControls({
 
       {/* Edit-layout banner */}
       {editingLayout && (
-        <div className="pointer-events-auto absolute top-14 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-full border border-amber-400/60 bg-zinc-950/95 px-4 py-2 text-xs text-white shadow-xl">
+        <div className="pointer-events-auto absolute left-1/2 top-14 z-20 flex -translate-x-1/2 items-center gap-3 rounded-full border border-amber-400/60 bg-zinc-950/95 px-4 py-2 text-xs text-white shadow-xl">
           <span>Drag any button to reposition</span>
           <button
             type="button"
@@ -154,6 +176,30 @@ export function FpsMobileControls({
             Done
           </button>
         </div>
+      )}
+
+      {/* Compact Sprint Toggle above Movement Stick */}
+      {!editingLayout && (
+        <button
+          type="button"
+          style={{
+            left: `${stickSlot.xPct}%`,
+            top: `${Math.max(22, stickSlot.yPct - 24)}%`,
+            ...scaleStyle,
+          }}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            onControlPatch({ sprintHeld: !sprinting });
+          }}
+          aria-label="Toggle sprint"
+          className={`pointer-events-auto absolute flex h-10 w-10 items-center justify-center rounded-full border shadow transition active:scale-95 ${
+            sprinting
+              ? "border-amber-400 bg-amber-500/80 text-zinc-950"
+              : "border-white/25 bg-zinc-950/60 text-zinc-200"
+          }`}
+        >
+          <FpsSprintIcon className="h-4 w-4" />
+        </button>
       )}
 
       {/* Virtual Movement Stick */}
@@ -170,7 +216,7 @@ export function FpsMobileControls({
           if (editingLayout) { moveSlotDrag(e); return; }
           const s = stickPtrRef.current;
           if (!s || s.id !== e.pointerId) return;
-          const maxR = 42;
+          const maxR = 40;
           const dx = e.clientX - s.cx;
           const dy = e.clientY - s.cy;
           const dist = Math.hypot(dx, dy);
@@ -195,17 +241,17 @@ export function FpsMobileControls({
             onControlPatch({ moveX: 0, moveZ: 0 });
           }
         }}
-        className={`pointer-events-auto absolute flex h-28 w-28 items-center justify-center rounded-full border-2 bg-black/35 ${
+        className={`pointer-events-auto absolute flex h-26 w-26 items-center justify-center rounded-full border-2 bg-zinc-950/35 ${
           editingLayout ? "border-amber-400 border-dashed" : "border-white/25"
         }`}
       >
         <div
           style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }}
-          className="h-11 w-11 rounded-full border border-white/40 bg-white/30 shadow"
+          className="h-10 w-10 rounded-full border border-white/45 bg-white/25 shadow"
         />
       </div>
 
-      {/* FIRE Button (supports CODM-style drag-to-aim while firing!) */}
+      {/* FIRE Button (CODM-style drag-to-aim while firing!) */}
       <button
         type="button"
         style={slotPos("fireBtn")}
@@ -238,10 +284,10 @@ export function FpsMobileControls({
         }}
         aria-label="Fire weapon"
         className={`pointer-events-auto absolute flex h-16 w-16 items-center justify-center rounded-full border-2 bg-rose-600/80 text-white shadow-lg active:scale-95 ${
-          editingLayout ? "border-amber-400 border-dashed" : "border-rose-300/70"
+          editingLayout ? "border-amber-400 border-dashed" : "border-rose-300/80"
         }`}
       >
-        <Crosshair className="h-7 w-7" />
+        <FpsFireIcon className="h-8 w-8" />
       </button>
 
       {/* SCOPE / ADS Button */}
@@ -256,11 +302,11 @@ export function FpsMobileControls({
         onPointerMove={moveSlotDrag}
         onPointerUp={endSlotDrag}
         aria-label="Toggle scope"
-        className={`pointer-events-auto absolute flex h-12 w-12 items-center justify-center rounded-full border text-[10px] font-bold text-white shadow ${
-          scoped ? "border-amber-400 bg-amber-500/75 text-zinc-950" : "border-white/30 bg-black/55"
+        className={`pointer-events-auto absolute flex h-11 w-11 items-center justify-center rounded-full border shadow active:scale-95 ${
+          scoped ? "border-amber-400 bg-amber-500/80 text-zinc-950" : "border-white/25 bg-zinc-950/60 text-white"
         }`}
       >
-        ADS
+        <FpsScopeIcon className="h-5 w-5" />
       </button>
 
       {/* JUMP Button */}
@@ -275,9 +321,9 @@ export function FpsMobileControls({
         onPointerMove={moveSlotDrag}
         onPointerUp={endSlotDrag}
         aria-label="Jump"
-        className="pointer-events-auto absolute flex h-12 w-12 items-center justify-center rounded-full border border-white/30 bg-black/55 text-white shadow active:scale-95"
+        className="pointer-events-auto absolute flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-zinc-950/60 text-white shadow active:scale-95"
       >
-        <ArrowUp className="h-5 w-5" />
+        <FpsJumpIcon className="h-5 w-5" />
       </button>
 
       {/* CROUCH Toggle Button */}
@@ -292,11 +338,11 @@ export function FpsMobileControls({
         onPointerMove={moveSlotDrag}
         onPointerUp={endSlotDrag}
         aria-label="Toggle crouch"
-        className={`pointer-events-auto absolute flex h-11 w-11 items-center justify-center rounded-full border text-white shadow ${
-          crouching ? "border-sky-400 bg-sky-500/70" : "border-white/30 bg-black/55"
+        className={`pointer-events-auto absolute flex h-11 w-11 items-center justify-center rounded-full border shadow active:scale-95 ${
+          crouching ? "border-sky-400 bg-sky-500/75 text-zinc-950" : "border-white/25 bg-zinc-950/60 text-white"
         }`}
       >
-        <Shield className="h-4 w-4" />
+        <FpsCrouchIcon className="h-5 w-5" />
       </button>
 
       {/* RELOAD Button */}
@@ -311,26 +357,62 @@ export function FpsMobileControls({
         onPointerMove={moveSlotDrag}
         onPointerUp={endSlotDrag}
         aria-label="Reload weapon"
-        className="pointer-events-auto absolute flex h-11 w-11 items-center justify-center rounded-full border border-white/30 bg-black/55 text-white shadow active:scale-95"
+        className="pointer-events-auto absolute flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-zinc-950/60 text-white shadow active:scale-95"
       >
-        <RefreshCw className="h-4 w-4" />
+        <FpsReloadIcon className="h-5 w-5" />
       </button>
 
-      {/* Quick Weapon Cycle Pill */}
-      <button
-        type="button"
+      {/* Quick Weapon Cycle + Grenade Strip */}
+      <div
         style={slotPos("weaponBtn")}
-        onPointerDown={(e) => {
-          if (editingLayout) { startSlotDrag("weaponBtn", e); return; }
-          e.stopPropagation();
-          onControlPatch({ quickSwitch: true });
-        }}
-        onPointerMove={moveSlotDrag}
-        onPointerUp={endSlotDrag}
-        className="pointer-events-auto absolute flex h-9 items-center gap-1.5 rounded-full border border-white/30 bg-black/65 px-3 font-mono text-[11px] font-bold text-amber-300 shadow"
+        className="pointer-events-auto absolute flex items-center gap-1.5"
       >
-        {weaponShortName} ⇄
-      </button>
+        <button
+          type="button"
+          onPointerDown={(e) => {
+            if (editingLayout) { startSlotDrag("weaponBtn", e); return; }
+            e.stopPropagation();
+            onControlPatch({ quickSwitch: true });
+          }}
+          onPointerMove={moveSlotDrag}
+          onPointerUp={endSlotDrag}
+          aria-label="Switch weapon"
+          className="flex h-9 items-center gap-1.5 rounded-full border border-white/25 bg-zinc-950/75 px-3 font-mono text-[10px] font-bold text-amber-300 shadow active:scale-95"
+        >
+          <FpsWeaponIcon weapon={weaponId} className="h-4 w-8 text-amber-200" />
+          <span>{weaponShortName}</span>
+        </button>
+
+        {!editingLayout && heGrenades > 0 && (
+          <button
+            type="button"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              onControlPatch({ throwHe: true });
+            }}
+            aria-label="Throw HE Grenade"
+            className="flex h-9 items-center gap-1 rounded-full border border-orange-400/50 bg-zinc-950/75 px-2.5 font-mono text-[10px] font-bold text-orange-300 shadow active:scale-95"
+          >
+            <FpsWeaponIcon weapon="hegrenade" className="h-4 w-4" />
+            <span>{heGrenades}</span>
+          </button>
+        )}
+
+        {!editingLayout && flashbangs > 0 && (
+          <button
+            type="button"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              onControlPatch({ throwFlash: true });
+            }}
+            aria-label="Throw Flashbang"
+            className="flex h-9 items-center gap-1 rounded-full border border-sky-400/50 bg-zinc-950/75 px-2.5 font-mono text-[10px] font-bold text-sky-300 shadow active:scale-95"
+          >
+            <FpsWeaponIcon weapon="flashbang" className="h-4 w-4" />
+            <span>{flashbangs}</span>
+          </button>
+        )}
+      </div>
     </div>
   );
 }

@@ -53,6 +53,43 @@ export function awardFpsMoney(c: FpsCombatantState, delta: number): void {
   }
 }
 
+/**
+ * Classic CS Auto-Buy (F1 / Buy Menu 7): picks the optimal affordable sequence
+ * (Kevlar+Helmet -> best primary rifle/SMG -> HE Grenade -> Flashbang).
+ */
+export function getFpsAutoBuySequence(c: FpsCombatantState): FpsBuyItemId[] {
+  const items: FpsBuyItemId[] = [];
+  let budget = c.money;
+  if (c.armor < 100 && budget >= 650) {
+    items.push("armor");
+    budget -= 650;
+  }
+  const tierOrder: readonly { id: FpsBuyItemId; price: number }[] = [
+    { id: "m4a1", price: 3100 },
+    { id: "ak47", price: 2700 },
+    { id: "mp5", price: 1500 },
+  ];
+  const hasRifle = c.loadout.primary === "ak47" || c.loadout.primary === "m4a1" || c.loadout.primary === "awp";
+  if (!hasRifle) {
+    for (const pick of tierOrder) {
+      if (budget >= pick.price && c.loadout.primary !== pick.id) {
+        items.push(pick.id);
+        budget -= pick.price;
+        break;
+      }
+    }
+  }
+  if (c.heGrenades < 1 && budget >= 300) {
+    items.push("hegrenade");
+    budget -= 300;
+  }
+  if (c.flashbangs < 1 && budget >= 200) {
+    items.push("flashbang");
+    budget -= 200;
+  }
+  return items;
+}
+
 export function buyFpsItem(
   st: FpsMatchState,
   c: FpsCombatantState,

@@ -27,6 +27,7 @@ import {
   createFpsArenaGroundTexture,
   createFpsConcreteWallTexture,
   createFpsCrateTexture,
+  createFpsMasonryBumpTexture,
   createFpsSandstoneTexture,
 } from "@/lib/world/textures/fps-textures";
 import { makeCanvasTexture } from "@/lib/world/textures/texture-helpers";
@@ -89,6 +90,9 @@ export function buildFullScaleFpsDeathmapArena(
   const staticGroup = new three.Group();
   root.add(staticGroup);
 
+  const useBump = !isLowQuality(quality);
+  const masonryBump = useBump ? createFpsMasonryBumpTexture(three, anisotropy) : null;
+
   const groundMat = new three.MeshStandardMaterial({
     map: isCanyon
       ? createFpsCanyonGrassTexture(three, anisotropy)
@@ -100,20 +104,26 @@ export function buildFullScaleFpsDeathmapArena(
     map: isCanyon
       ? createFpsStoneBrickTexture(three, anisotropy)
       : createFpsSandstoneTexture(three, anisotropy),
-    roughness: 0.88,
+    bumpMap: masonryBump,
+    bumpScale: useBump ? 0.035 : 0,
+    roughness: 0.86,
     metalness: 0.02,
   });
   const sandstoneMat = new three.MeshStandardMaterial({
     map: isCanyon
       ? createFpsSlateDividerTexture(three, anisotropy)
       : createFpsSandstoneTexture(three, anisotropy),
-    roughness: 0.86,
+    bumpMap: masonryBump,
+    bumpScale: useBump ? 0.032 : 0,
+    roughness: 0.85,
     metalness: 0.04,
   });
   const concreteMat = new three.MeshStandardMaterial({
     map: createFpsConcreteWallTexture(three, anisotropy),
-    roughness: 0.86,
-    metalness: 0.04,
+    bumpMap: masonryBump,
+    bumpScale: useBump ? 0.024 : 0,
+    roughness: 0.84,
+    metalness: 0.05,
   });
   const crateMat = new three.MeshStandardMaterial({
     map: createFpsCrateTexture(three, anisotropy),
@@ -265,6 +275,20 @@ export function buildFullScaleFpsDeathmapArena(
     expMeshes.push({ mesh, mat });
   }
 
+  // 10. Pooled Bullet Impact Scorch Marks (24 persistent marks on walls/crates, zero GC)
+  const MAX_DECALS = 24;
+  const decalGeo = new three.SphereGeometry(0.065, 6, 5);
+  const decalMat = new three.MeshBasicMaterial({ color: "#1C1917", transparent: true, opacity: 0.78 });
+  const decalMeshes: THREE.Mesh[] = [];
+  for (let i = 0; i < MAX_DECALS; i += 1) {
+    const d = new three.Mesh(decalGeo, decalMat);
+    d.visible = false;
+    root.add(d);
+    decalMeshes.push(d);
+  }
+  let decalCursor = 0;
+  let lastDecalImpactId = 0;
+
   return {
     root,
     applySky() {
@@ -389,7 +413,7 @@ export function buildFullScaleFpsDeathmapArena(
         tracerAttr.needsUpdate = true;
       }
 
-      // Sync impact sparks (halved on eco, off on potato)
+      // Sync impact sparks & stamp persistent wall bullet marks (halved on eco, off on potato)
       const maxImp = !showFx ? 0 : isLowQuality(curQuality) ? 8 : MAX_IMPACTS;
       for (let i = 0; i < MAX_IMPACTS; i += 1) {
         const m = impactMeshes[i]!;
@@ -400,6 +424,13 @@ export function buildFullScaleFpsDeathmapArena(
           m.material = imp.isFlesh ? fleshMat : sparkMat;
           const s = Math.max(0.2, imp.ttl * 4.5);
           m.scale.setScalar(s);
+          if (!imp.isFlesh && imp.id > lastDecalImpactId) {
+            lastDecalImpactId = imp.id;
+            const decal = decalMeshes[decalCursor % MAX_DECALS]!;
+            decalCursor += 1;
+            decal.position.set(imp.x, imp.y, imp.z);
+            decal.visible = true;
+          }
         } else {
           m.visible = false;
         }

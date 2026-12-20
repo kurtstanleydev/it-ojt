@@ -26,6 +26,7 @@ import {
   stepFpsMatch,
 } from "@/lib/world/fps/fps-sim";
 import { FPS_CANYON_TOWER_Y } from "@/lib/world/fps/fps-canyon-layout";
+import { getFpsAutoBuySequence } from "@/lib/world/fps/fps-economy";
 import { setActiveFpsMap } from "@/lib/world/fps/fps-maps";
 import {
   computeFpsRankTier,
@@ -292,7 +293,14 @@ describe("OJT Deathmap Arena FPS simulation & physics", () => {
     // Firing window in South Fort (x = -3.2, y = 1.75) has clear sightline through the bunker wall!
     expect(hasFpsLineOfSight(-3.2, 1.75, 21.5, -3.2, 1.75, 14.0)).toBe(true);
 
-    // 2. Classic CS Buy Menu & money deduction
+    // 2. Classic CS Buy Menu, Auto-Buy (F1) & money deduction
+    self.money = 4600;
+    self.armor = 50;
+    self.loadout.primary = "mp5";
+    self.heGrenades = 0;
+    self.flashbangs = 0;
+    expect(getFpsAutoBuySequence(self)).toEqual(["armor", "m4a1", "hegrenade", "flashbang"]);
+
     self.money = 2400;
     self.armor = 50;
     expect(buySelfFpsItem(st, "awp").ok).toBe(false); // $4750 > $2400
@@ -301,6 +309,7 @@ describe("OJT Deathmap Arena FPS simulation & physics", () => {
     expect(self.money).toBe(1750);
 
     // 3. Throw HE grenade -> launches physics projectile & detonates after fuse
+    self.heGrenades = 1;
     const beforeHe = self.heGrenades;
     const throwInp = emptyInput();
     throwInp.throwHePressed = true;

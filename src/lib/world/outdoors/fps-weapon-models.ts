@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import type { FpsWeaponId } from "@/lib/world/fps/fps-types";
+import { createFpsWeaponTexturePack } from "@/lib/world/textures/fps-weapon-textures";
 
 export interface FpsWeaponMaterials {
   darkSteel: THREE.MeshStandardMaterial;
@@ -12,6 +13,8 @@ export interface FpsWeaponMaterials {
   glove: THREE.MeshStandardMaterial;
   knuckle: THREE.MeshStandardMaterial;
   reticleGlow: THREE.MeshBasicMaterial;
+  watchGlow: THREE.MeshBasicMaterial;
+  brass: THREE.MeshStandardMaterial;
   scopeLens: THREE.MeshStandardMaterial;
 }
 
@@ -30,18 +33,21 @@ export interface BuiltFpsWeaponModel {
 }
 
 export function createFpsWeaponMaterials(three: typeof THREE): FpsWeaponMaterials {
+  const tex = createFpsWeaponTexturePack(three);
   return {
-    darkSteel: new three.MeshStandardMaterial({ color: "#1E293B", roughness: 0.4, metalness: 0.62 }),
-    gunmetal: new three.MeshStandardMaterial({ color: "#475569", roughness: 0.35, metalness: 0.68 }),
-    wood: new three.MeshStandardMaterial({ color: "#9A5B25", roughness: 0.72, metalness: 0.06 }),
-    olive: new three.MeshStandardMaterial({ color: "#3F6212", roughness: 0.58, metalness: 0.14 }),
-    chrome: new three.MeshStandardMaterial({ color: "#CBD5E1", roughness: 0.22, metalness: 0.85 }),
-    polymer: new three.MeshStandardMaterial({ color: "#111827", roughness: 0.68, metalness: 0.18 }),
-    sleeve: new three.MeshStandardMaterial({ color: "#1F2937", roughness: 0.85, metalness: 0.04 }),
-    glove: new three.MeshStandardMaterial({ color: "#27272A", roughness: 0.78, metalness: 0.08 }),
-    knuckle: new three.MeshStandardMaterial({ color: "#52525B", roughness: 0.45, metalness: 0.4 }),
+    darkSteel: new three.MeshStandardMaterial({ color: "#273449", map: tex.brushedSteel, roughness: 0.36, metalness: 0.68 }),
+    gunmetal: new three.MeshStandardMaterial({ color: "#64748B", map: tex.brushedSteel, roughness: 0.3, metalness: 0.74 }),
+    wood: new three.MeshStandardMaterial({ color: "#B57135", map: tex.laminatedWood, roughness: 0.64, metalness: 0.06 }),
+    olive: new three.MeshStandardMaterial({ color: "#4D7C0F", map: tex.stipplePolymer, roughness: 0.56, metalness: 0.14 }),
+    chrome: new three.MeshStandardMaterial({ color: "#E2E8F0", map: tex.brushedSteel, roughness: 0.18, metalness: 0.88 }),
+    polymer: new three.MeshStandardMaterial({ color: "#1E2530", map: tex.stipplePolymer, roughness: 0.64, metalness: 0.2 }),
+    sleeve: new three.MeshStandardMaterial({ color: "#334155", map: tex.tacticalFabric, roughness: 0.84, metalness: 0.05 }),
+    glove: new three.MeshStandardMaterial({ color: "#27272A", map: tex.stipplePolymer, roughness: 0.76, metalness: 0.1 }),
+    knuckle: new three.MeshStandardMaterial({ color: "#52525B", roughness: 0.4, metalness: 0.45 }),
     reticleGlow: new three.MeshBasicMaterial({ color: "#34D399" }),
-    scopeLens: new three.MeshStandardMaterial({ color: "#0EA5E9", roughness: 0.12, metalness: 0.7, emissive: "#0369A1", emissiveIntensity: 0.35 }),
+    watchGlow: new three.MeshBasicMaterial({ color: "#38BDF8" }),
+    brass: new three.MeshStandardMaterial({ color: "#FACC15", roughness: 0.25, metalness: 0.86 }),
+    scopeLens: new three.MeshStandardMaterial({ color: "#0EA5E9", roughness: 0.08, metalness: 0.78, emissive: "#0284C7", emissiveIntensity: 0.42 }),
   };
 }
 
@@ -96,12 +102,17 @@ function createGlovedArm(
   // Tactical cuffed forearm sleeve angled back toward the shoulder
   const forearm = addBox(three, arm, 0.088, 0.082, 0.34, mats.sleeve, sign * 0.045, -0.05, 0.19, -0.22, sign * 0.28, 0);
   forearm.name = isLeft ? "left-forearm" : "right-forearm";
-  // Wrist cuff strap
+  // Wrist cuff strap + tactical sports watch on left wrist
   addBox(three, arm, 0.094, 0.088, 0.032, mats.polymer, sign * 0.015, -0.015, 0.045, -0.1, sign * 0.14, 0);
+  if (isLeft) {
+    addBox(three, arm, 0.042, 0.018, 0.044, mats.darkSteel, 0, 0.042, 0.046);
+    addBox(three, arm, 0.028, 0.008, 0.03, mats.watchGlow, 0, 0.05, 0.046);
+  }
   // Gloved palm
   addBox(three, arm, 0.078, 0.068, 0.095, mats.glove, 0, 0, -0.01);
-  // Carbon knuckle guard
+  // Carbon knuckle guard + thumb wrap
   addBox(three, arm, 0.082, 0.022, 0.032, mats.knuckle, 0, 0.028, -0.025);
+  addBox(three, arm, 0.03, 0.034, 0.068, mats.glove, -sign * 0.042, 0.008, -0.028, 0.15, sign * 0.25, 0);
   // Wrapped fingers
   addBox(three, arm, 0.072, 0.05, 0.042, mats.glove, -sign * 0.012, -0.018, -0.055, 0.25, 0, 0);
   return arm;
@@ -151,7 +162,10 @@ export function buildDetailedFpsWeaponModel(
     addBox(three, slide, 0.06, 0.072, 0.34, mats.chrome, 0, 0.048, -0.065);
     addBox(three, slide, 0.046, 0.018, 0.33, mats.gunmetal, 0, 0.088, -0.065);
     addBox(three, slide, 0.016, 0.016, 0.022, mats.darkSteel, 0, 0.1, -0.21);
+    addBox(three, slide, 0.006, 0.006, 0.006, mats.reticleGlow, 0, 0.105, -0.2);
     addBox(three, slide, 0.044, 0.015, 0.018, mats.darkSteel, 0, 0.098, 0.085);
+    addBox(three, slide, 0.005, 0.005, 0.005, mats.reticleGlow, -0.014, 0.103, 0.086);
+    addBox(three, slide, 0.005, 0.005, 0.005, mats.reticleGlow, 0.014, 0.103, 0.086);
     root.add(slide);
     // Magazine inside grip
     const magGroup = new three.Group();
@@ -189,7 +203,9 @@ export function buildDetailedFpsWeaponModel(
     addCyl(three, root, 0.015, 0.016, 0.42, 8, mats.gunmetal, 0, 0.018, -0.49);
     addCyl(three, root, 0.022, 0.02, 0.065, 8, mats.darkSteel, 0, 0.018, -0.7);
     addBox(three, root, 0.018, 0.055, 0.026, mats.darkSteel, 0, 0.056, -0.62);
-    // Charging handle (animatable!)
+    addBox(three, root, 0.006, 0.006, 0.006, mats.reticleGlow, 0, 0.082, -0.618);
+    // Ejection port brass glint + charging handle (animatable!)
+    addBox(three, root, 0.01, 0.022, 0.068, mats.brass, 0.032, 0.028, -0.04);
     const bolt = addBox(three, root, 0.045, 0.018, 0.032, mats.chrome, 0.048, 0.03, -0.04);
     // Iconic curved banana mag (2 angled segments)
     const magGroup = new three.Group();
@@ -226,9 +242,13 @@ export function buildDetailedFpsWeaponModel(
     addBox(three, root, 0.068, 0.072, 0.3, mats.gunmetal, 0, 0.008, -0.31);
     addBox(three, root, 0.03, 0.014, 0.56, mats.darkSteel, 0, 0.052, -0.15);
     addCyl(three, root, 0.024, 0.024, 0.28, 10, mats.polymer, 0, 0.014, -0.58);
-    // Holographic optic + glowing reticle dot
-    addBox(three, root, 0.05, 0.052, 0.11, mats.polymer, 0, 0.082, 0.01);
-    addBox(three, root, 0.008, 0.008, 0.008, mats.reticleGlow, 0, 0.086, -0.03);
+    // Holographic optic hood + tinted lens + glowing reticle dot
+    addBox(three, root, 0.052, 0.014, 0.11, mats.polymer, 0, 0.062, 0.01);
+    addBox(three, root, 0.008, 0.048, 0.09, mats.polymer, -0.024, 0.09, 0.01);
+    addBox(three, root, 0.008, 0.048, 0.09, mats.polymer, 0.024, 0.09, 0.01);
+    addBox(three, root, 0.056, 0.01, 0.09, mats.polymer, 0, 0.114, 0.01);
+    addBox(three, root, 0.007, 0.007, 0.007, mats.reticleGlow, 0, 0.09, -0.02);
+    addBox(three, root, 0.01, 0.022, 0.064, mats.brass, 0.031, 0.024, -0.02);
     // Charging handle + STANAG mag
     const bolt = addBox(three, root, 0.056, 0.018, 0.036, mats.gunmetal, 0, 0.056, 0.19);
     const magGroup = new three.Group();
@@ -324,7 +344,9 @@ export function buildDetailedFpsWeaponModel(
   addCyl(three, root, 0.03, 0.03, 0.012, 10, mats.scopeLens, 0, 0.105, -0.285);
   addBox(three, root, 0.036, 0.038, 0.026, mats.gunmetal, 0, 0.068, -0.12);
   addBox(three, root, 0.036, 0.038, 0.026, mats.gunmetal, 0, 0.068, 0.06);
-  // Bolt handle (animatable!)
+  // Folded tactical bipod legs + bolt handle (animatable!)
+  addCyl(three, root, 0.008, 0.008, 0.24, 6, mats.gunmetal, -0.036, -0.035, -0.44);
+  addCyl(three, root, 0.008, 0.008, 0.24, 6, mats.gunmetal, 0.036, -0.035, -0.44);
   const bolt = addBox(three, root, 0.062, 0.02, 0.022, mats.chrome, 0.052, 0.036, 0.08);
   const magGroup = new three.Group();
   magGroup.position.set(0, -0.095, -0.08);

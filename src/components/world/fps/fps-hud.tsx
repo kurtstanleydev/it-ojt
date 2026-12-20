@@ -1,13 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Crosshair, Flame, LogOut, Shield, ShoppingBag, SlidersHorizontal, Sparkles } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Crosshair, LogOut, Shield, SlidersHorizontal } from "lucide-react";
 import { FpsBuyMenu } from "@/components/world/fps/fps-buy-menu";
 import { FpsControlsSheet } from "@/components/world/fps/fps-controls-sheet";
 import { FpsCrosshairOverlay } from "@/components/world/fps/fps-crosshair-overlay";
+import {
+  FpsBuyCrateIcon,
+  FpsHeadshotIcon,
+  FpsHealthIcon,
+  FpsWeaponIcon,
+} from "@/components/world/fps/fps-icons";
 import { FpsMobileControls } from "@/components/world/fps/fps-mobile-controls";
 import { FpsPostMatchModal } from "@/components/world/fps/fps-post-match-modal";
 import { FpsRadarMinimap } from "@/components/world/fps/fps-radar-minimap";
+import { getFpsAutoBuySequence } from "@/lib/world/fps/fps-economy";
 import type { FpsLeaderboardEntry } from "@/lib/world/fps/fps-leaderboard-types";
 import type {
   FpsBuyItemId,
@@ -71,6 +78,23 @@ export function FpsHud({
   const [showControls, setShowControls] = useState(false);
   const [showScoreboard, setShowScoreboard] = useState(false);
   const [editingMobileLayout, setEditingMobileLayout] = useState(false);
+  const [lastPurchased, setLastPurchased] = useState<FpsBuyItemId[]>([]);
+
+  const handleBuyTracked = useCallback(
+    (itemId: FpsBuyItemId) => {
+      onBuyItem(itemId);
+      setLastPurchased((prev) => [...prev.filter((id) => id !== itemId), itemId].slice(-5));
+    },
+    [onBuyItem],
+  );
+
+  const handleBuyBatch = useCallback(
+    (items: readonly FpsBuyItemId[]) => {
+      for (const itemId of items) onBuyItem(itemId);
+      if (items.length > 0) setLastPurchased([...items].slice(-5));
+    },
+    [onBuyItem],
+  );
 
   useEffect(() => {
     if (showControls) return;
@@ -81,9 +105,18 @@ export function FpsHud({
           const next = !prev;
           if (next && typeof document !== "undefined" && document.pointerLockElement) {
             try { document.exitPointerLock(); } catch { /* ignore */ }
+          } else if (!next && !isTouchDevice) {
+            onRequestPointerLock();
           }
           return next;
         });
+      } else if (e.code === "F1" && !e.repeat) {
+        e.preventDefault();
+        const seq = getFpsAutoBuySequence(frame.self);
+        if (seq.length > 0) handleBuyBatch(seq);
+      } else if (e.code === "F2" && !e.repeat && lastPurchased.length > 0) {
+        e.preventDefault();
+        handleBuyBatch(lastPurchased);
       } else if (e.code === controls.keybinds.scoreboard) {
         e.preventDefault();
         setShowScoreboard(true);
@@ -100,7 +133,16 @@ export function FpsHud({
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [controls.keybinds.loadout, controls.keybinds.scoreboard, showControls]);
+  }, [
+    controls.keybinds.loadout,
+    controls.keybinds.scoreboard,
+    frame.self,
+    handleBuyBatch,
+    isTouchDevice,
+    lastPurchased,
+    onRequestPointerLock,
+    showControls,
+  ]);
 
   const { self } = frame;
   const spec = getFpsWeaponSpec(self.weapon);
@@ -113,6 +155,7 @@ export function FpsHud({
     self.reloadTimer > 0 && spec.reloadSec > 0
       ? Math.max(0, Math.min(1, 1 - self.reloadTimer / spec.reloadSec))
       : 0;
+  const magPct = !spec.isMelee && spec.magSize > 0 ? Math.max(0, Math.min(100, (self.ammoInMag / spec.magSize) * 100)) : 100;
   const isLowAmmo = !spec.isMelee && spec.magSize > 0 && self.ammoInMag <= Math.ceil(spec.magSize * 0.25);
   const sortedBoard = [...frame.combatants].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
 
@@ -154,21 +197,22 @@ export function FpsHud({
         )}
       </div>
 
-      {/* Top-Left Utility Buttons (Buy / Controls / Exit) */}
+      {/* Top-Left Utility Bar (Buy / Controls / Exit) */}
       <div className="pointer-events-auto absolute left-2.5 top-2.5 z-30 flex items-center gap-1.5">
         <button
           type="button"
           onClick={() => setShowLoadout((v) => !v)}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-zinc-950/85 px-2.5 text-xs font-semibold text-emerald-300 hover:bg-zinc-900"
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-zinc-950/85 px-2.5 font-mono text-xs font-bold text-emerald-300 transition hover:bg-zinc-900"
         >
-          <ShoppingBag className="h-3.5 w-3.5 text-amber-400" />
+          <FpsBuyCrateIcon className="h-4 w-4 text-amber-400" />
           <span className="hidden sm:inline">Buy (B)</span>
+          <span className="tabular-nums text-emerald-400 sm:hidden">${self.money}</span>
         </button>
         <button
           type="button"
           onClick={() => setShowControls(true)}
           aria-label="FPS controls settings"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-zinc-950/85 text-zinc-200 hover:bg-zinc-900"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-zinc-950/85 text-zinc-200 transition hover:bg-zinc-900"
         >
           <SlidersHorizontal className="h-4 w-4" />
         </button>
@@ -176,23 +220,22 @@ export function FpsHud({
           type="button"
           onClick={onExit}
           aria-label="Exit FPS arena"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-zinc-950/85 text-rose-300 hover:bg-rose-950/80"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-zinc-950/85 text-rose-300 transition hover:bg-rose-950/80"
         >
           <LogOut className="h-4 w-4" />
         </button>
       </div>
 
-      {/* Top-Right Killfeed */}
+      {/* Top-Right Killfeed with Crisp Weapon Silhouettes & Headshot Badge */}
       <div className="absolute right-2.5 top-2.5 z-30 flex flex-col items-end gap-1">
         {frame.killFeed.map((kf) => (
           <div
             key={kf.id}
-            className="flex items-center gap-1.5 rounded bg-zinc-950/80 px-2.5 py-1 font-mono text-[11px] border border-white/10"
+            className="flex items-center gap-1.5 rounded-md border border-white/10 bg-zinc-950/80 px-2.5 py-1 font-mono text-[11px]"
           >
             <span className="font-semibold text-amber-300">{kf.killerName}</span>
-            <span className="rounded bg-white/10 px-1 text-[9px] uppercase text-zinc-300">
-              {kf.weapon === "hegrenade" ? "HE GRENADE" : getFpsWeaponSpec(kf.weapon).shortName}{kf.headshot ? " ★" : ""}
-            </span>
+            <FpsWeaponIcon weapon={kf.weapon} className="h-3.5 w-8 text-zinc-200" />
+            {kf.headshot && <FpsHeadshotIcon className="h-3.5 w-3.5 text-rose-400" />}
             <span className="text-zinc-200">{kf.victimName}</span>
           </div>
         ))}
@@ -221,7 +264,7 @@ export function FpsHud({
         </div>
       )}
 
-      {/* Bottom Vitals + Weapon Hotbar + Ammo Bar (compact in short mobile landscape!) */}
+      {/* Bottom Vitals + Weapon Hotbar + Ammo Bar */}
       <div className="absolute bottom-2.5 left-2.5 right-2.5 z-30 flex items-end justify-between max-[540px]:bottom-1.5">
         <div className="flex flex-col items-start gap-1">
           {self.spawnShieldTimer > 0 && self.alive && (
@@ -231,23 +274,36 @@ export function FpsHud({
             </span>
           )}
           <div className="flex items-center gap-3 rounded-lg border border-white/15 bg-zinc-950/85 px-3 py-1.5 font-mono text-xs">
-            <div>
-              <span className="text-[10px] text-zinc-400">HP </span>
-              <span className={`text-sm font-bold tabular-nums ${self.hp <= 30 ? "text-rose-400" : "text-emerald-400"}`}>
-                {self.hp}
-              </span>
+            <div className="flex items-center gap-1.5">
+              <FpsHealthIcon className={`h-3.5 w-3.5 ${self.hp <= 30 ? "text-rose-400" : "text-emerald-400"}`} />
+              <div className="flex flex-col">
+                <span className={`text-sm font-black leading-none tabular-nums ${self.hp <= 30 ? "text-rose-400" : "text-emerald-400"}`}>
+                  {self.hp}
+                </span>
+                <div className="mt-0.5 h-1 w-10 overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className={`h-full ${self.hp <= 30 ? "bg-rose-400" : "bg-emerald-400"}`}
+                    style={{ width: `${Math.max(0, Math.min(100, self.hp))}%` }}
+                  />
+                </div>
+              </div>
             </div>
-            <div className="h-3.5 w-px bg-white/15" />
-            <div>
-              <span className="text-[10px] text-zinc-400">ARM </span>
-              <span className="text-sm font-bold tabular-nums text-sky-400">{self.armor}</span>
+            <div className="h-5 w-px bg-white/15" />
+            <div className="flex items-center gap-1.5">
+              <FpsWeaponIcon weapon="armor" className="h-3.5 w-3.5 text-sky-400" />
+              <div className="flex flex-col">
+                <span className="text-sm font-black leading-none tabular-nums text-sky-400">{self.armor}</span>
+                <div className="mt-0.5 h-1 w-10 overflow-hidden rounded-full bg-white/10">
+                  <div className="h-full bg-sky-400" style={{ width: `${Math.max(0, Math.min(100, self.armor))}%` }} />
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
         <div className="flex flex-col items-end gap-1">
           {/* Classic CS Cash Counter + Floating Cash Earned Pop */}
-          <div className="flex items-center gap-1.5 font-mono">
+          <div className="hidden items-center gap-1.5 font-mono sm:flex">
             {self.moneyDeltaText && (
               <span className="rounded bg-emerald-500/25 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
                 {self.moneyDeltaText}
@@ -259,11 +315,12 @@ export function FpsHud({
           </div>
 
           {frame.scavengerText && (
-            <span className="rounded bg-emerald-500/20 border border-emerald-400/50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
+            <span className="rounded border border-emerald-400/50 bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
               {frame.scavengerText}
             </span>
           )}
-          {/* 3-Slot Weapon Hotbar + Grenade Throw Buttons */}
+
+          {/* Desktop 3-Slot Weapon Hotbar + Grenades with SVG Icons */}
           <div className="pointer-events-auto hidden items-center gap-1 font-mono text-[10px] sm:flex">
             {(
               [
@@ -278,13 +335,14 @@ export function FpsHud({
                   key={item.slot}
                   type="button"
                   onClick={() => onControlPatch({ switchSlot: item.slot })}
-                  className={`rounded border px-2 py-0.5 transition ${
+                  className={`flex items-center gap-1.5 rounded-md border px-2 py-1 transition ${
                     active
                       ? "border-amber-400 bg-amber-400/20 font-bold text-amber-200"
                       : "border-white/10 bg-zinc-950/75 text-zinc-400 hover:bg-zinc-900"
                   }`}
                 >
-                  {item.slot} {getFpsWeaponSpec(item.id).shortName}
+                  <span className="text-[9px] opacity-70">{item.slot}</span>
+                  <FpsWeaponIcon weapon={item.id} className="h-3 w-7" />
                 </button>
               );
             })}
@@ -292,27 +350,39 @@ export function FpsHud({
               type="button"
               disabled={self.heGrenades <= 0}
               onClick={() => onControlPatch({ throwHe: true })}
-              className="inline-flex items-center gap-1 rounded border border-orange-400/40 bg-zinc-950/80 px-2 py-0.5 text-orange-300 hover:bg-orange-500/20 disabled:opacity-35"
+              className="inline-flex items-center gap-1 rounded-md border border-orange-400/40 bg-zinc-950/80 px-2 py-1 text-orange-300 hover:bg-orange-500/20 disabled:opacity-35"
             >
-              <Flame className="h-3 w-3" />
-              G:{self.heGrenades}
+              <FpsWeaponIcon weapon="hegrenade" className="h-3.5 w-3.5" />
+              <span>G:{self.heGrenades}</span>
             </button>
             <button
               type="button"
               disabled={self.flashbangs <= 0}
               onClick={() => onControlPatch({ throwFlash: true })}
-              className="inline-flex items-center gap-1 rounded border border-sky-400/40 bg-zinc-950/80 px-2 py-0.5 text-sky-300 hover:bg-sky-500/20 disabled:opacity-35"
+              className="inline-flex items-center gap-1 rounded-md border border-sky-400/40 bg-zinc-950/80 px-2 py-1 text-sky-300 hover:bg-sky-500/20 disabled:opacity-35"
             >
-              <Sparkles className="h-3 w-3" />
-              F:{self.flashbangs}
+              <FpsWeaponIcon weapon="flashbang" className="h-3.5 w-3.5" />
+              <span>F:{self.flashbangs}</span>
             </button>
           </div>
+
+          {/* Active Weapon + Ammo Bar */}
           <div className={`flex items-center gap-2.5 rounded-lg border bg-zinc-950/85 px-3 py-1.5 font-mono text-xs ${isLowAmmo ? "border-amber-400/60" : "border-white/15"}`}>
-            <span className="font-bold text-amber-300">{spec.shortName}</span>
-            {!spec.isMelee && (
-              <span className={`tabular-nums text-sm font-bold ${isLowAmmo ? "text-amber-400" : "text-white"}`}>
-                {self.reloadTimer > 0 ? `RELOAD ${Math.round(reloadPct * 100)}%` : `${self.ammoInMag} / ${self.ammoReserve}`}
-              </span>
+            <FpsWeaponIcon weapon={self.weapon} className="h-4 w-9 text-amber-300" />
+            {!spec.isMelee ? (
+              <div className="flex flex-col items-end">
+                <span className={`text-sm font-black leading-none tabular-nums ${isLowAmmo ? "text-amber-400" : "text-white"}`}>
+                  {self.reloadTimer > 0 ? `RELOAD ${Math.round(reloadPct * 100)}%` : `${self.ammoInMag} / ${self.ammoReserve}`}
+                </span>
+                <div className="mt-0.5 h-1 w-14 overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className={`h-full ${isLowAmmo ? "bg-amber-400" : "bg-zinc-200"}`}
+                    style={{ width: `${self.reloadTimer > 0 ? reloadPct * 100 : magPct}%` }}
+                  />
+                </div>
+              </div>
+            ) : (
+              <span className="font-bold text-amber-300">{spec.shortName}</span>
             )}
           </div>
         </div>
@@ -326,7 +396,7 @@ export function FpsHud({
             <div>
               <p className="text-sm font-bold">Click to Lock Aim &amp; Play</p>
               <p className="mt-1 font-mono text-[11px] text-zinc-400">
-                WASD Move · Shift Sprint · Ctrl/C Crouch · LMB Fire · RMB Scope · G/F Grenades · B Buy · Tab Board
+                WASD Move · Shift Sprint · Ctrl/C Crouch · LMB Fire · RMB Scope · G/F Grenades · B Buy · F1 Auto-Buy · Tab Board
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -349,7 +419,7 @@ export function FpsHud({
         </div>
       )}
 
-      {/* Mobile Dual-Thumb Controls */}
+      {/* Mobile Dual-Thumb Controls with Proper Tactical Icons */}
       {(isTouchDevice || editingMobileLayout) && frame.phase !== "finished" && (
         <FpsMobileControls
           settings={controls}
@@ -359,16 +429,22 @@ export function FpsHud({
           onLookDelta={onLookDelta}
           onControlPatch={onControlPatch}
           crouching={self.crouching}
+          sprinting={self.sprinting}
           scoped={self.scoped}
+          weaponId={self.weapon}
           weaponShortName={spec.shortName}
+          heGrenades={self.heGrenades}
+          flashbangs={self.flashbangs}
         />
       )}
 
-      {/* Classic CS Buy Menu (B) */}
+      {/* Classic CS Numbered Buy Menu (B) */}
       <FpsBuyMenu
         open={showLoadout}
         self={self}
-        onBuy={onBuyItem}
+        lastPurchased={lastPurchased}
+        onBuy={handleBuyTracked}
+        onBuyBatch={handleBuyBatch}
         onClose={() => {
           setShowLoadout(false);
           if (!isTouchDevice) onRequestPointerLock();
@@ -379,7 +455,7 @@ export function FpsHud({
       {showScoreboard && (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
           <div className="w-full max-w-md rounded-xl border border-white/15 bg-zinc-950/95 p-4 font-mono text-xs shadow-2xl">
-            <p className="mb-2 text-amber-400 font-bold uppercase">Scoreboard · {frame.config.mode}</p>
+            <p className="mb-2 font-bold uppercase text-amber-400">Scoreboard · {frame.config.mode}</p>
             <div className="space-y-1">
               {sortedBoard.map((c) => (
                 <div key={c.id} className={`flex items-center justify-between rounded px-2.5 py-1.5 ${c.isSelf ? "bg-amber-400/15 text-amber-200" : "bg-white/5"}`}>

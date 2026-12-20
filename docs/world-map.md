@@ -16,7 +16,7 @@
 | Layout, hitboxes, pathfinding, realtime helpers | `src/lib/world/world.test.ts` |
 | Visual WebGL2 + DOM HUD | `npm run verify:visual -- --presets=badm,kart,island` |
 
-## `src/lib/world` (275 files)
+## `src/lib/world` (276 files)
 
 ### (root)
 - `avatar-accessories.ts` (365L) — buildAvatarAccessory
@@ -137,7 +137,7 @@
 - `fps/fps-canyon-layout.ts` (176L) — FPS_CANYON_HALF_X, FPS_CANYON_HALF_Z, FPS_CANYON_FORT_ROOF_Y
 - `fps/fps-combat.ts` (408L) — handleFpsKill, fireCombatantWeapon, applyMobileAimAssist
 - `fps/fps-deathmap-layout.ts` (224L) — FPS_ARENA_HALF_SIZE, FPS_CATWALK_Y, FPS_DEATHMAP_BOXES
-- `fps/fps-economy.ts` (283L) — FPS_MAX_MONEY, FPS_BUY_CATALOG, getKillCashReward
+- `fps/fps-economy.ts` (320L) — FPS_MAX_MONEY, FPS_BUY_CATALOG, getKillCashReward
 - `fps/fps-leaderboard-service.ts` (192L) — fpsMatchResultSchema, parseFpsCareerStats, mergeFpsMatchIntoCareer
 - `fps/fps-leaderboard-types.ts` (97L) — createEmptyModeBucket, createEmptyFpsCareerStats, computeFpsRankTier
 - `fps/fps-maps.ts` (85L) — FPS_MAPS, FPS_MAP_LIST, getActiveFpsMap
@@ -215,10 +215,10 @@
 - `outdoors/foliage-instanced.ts` (460L) — buildInstancedFoliage
 - `outdoors/fps-arena-props.ts` (212L) — addFpsArenaTacticalProps, addFpsCanyonTacticalProps
 - `outdoors/fps-compound.ts` (212L) — FPS_COMPOUND_POS, FPS_INTERACT_POS, buildFpsCompoundHitboxes
-- `outdoors/fps-deathmap-arena.ts` (444L) — buildFullScaleFpsDeathmapArena
-- `outdoors/fps-opponent-rig.ts` (298L) — createFpsOpponentAssetCache, createArticulatedOpponentRig, syncArticulatedOpponentRig
-- `outdoors/fps-viewmodel.ts` (237L) — createFpsViewmodelRig
-- `outdoors/fps-weapon-models.ts` (345L) — createFpsWeaponMaterials, buildDetailedFpsWeaponModel
+- `outdoors/fps-deathmap-arena.ts` ([!475L]) — buildFullScaleFpsDeathmapArena
+- `outdoors/fps-opponent-rig.ts` (311L) — createFpsOpponentAssetCache, createArticulatedOpponentRig, syncArticulatedOpponentRig
+- `outdoors/fps-viewmodel.ts` (259L) — createFpsViewmodelRig
+- `outdoors/fps-weapon-models.ts` (367L) — createFpsWeaponMaterials, buildDetailedFpsWeaponModel
 - `outdoors/island-geometry.ts` (112L) — palmLeaf, palmTrunk, lagoonGeometry
 - `outdoors/jeepney-builder.ts` (363L) — buildPhilippineJeepneyRig
 - `outdoors/jeepney-parts.ts` (413L) — extrudeSideProfileZ, buildJeepneyFrontAndRoof, buildJeepneyWheels
@@ -300,8 +300,9 @@
 - `textures/architectural-textures.ts` (306L) — createPlasterWallTexture, createRoofShingleTexture, createCedarSlatTexture
 - `textures/atmosphere-textures.ts` (400L) — createSkyDomeTexture, createMoonSurfaceTexture, createMountainRidgeTexture
 - `textures/emblem-textures.ts` (229L) — createCircularEmblemTexture
-- `textures/fps-canyon-textures.ts` (104L) — createFpsCanyonGrassTexture, createFpsStoneBrickTexture, createFpsSlateDividerTexture
-- `textures/fps-textures.ts` (180L) — createFpsSandstoneTexture, createFpsCrateTexture, createFpsArenaGroundTexture
+- `textures/fps-canyon-textures.ts` (129L) — createFpsCanyonGrassTexture, createFpsStoneBrickTexture, createFpsSlateDividerTexture
+- `textures/fps-textures.ts` (256L) — createFpsSandstoneTexture, createFpsMasonryBumpTexture, createFpsCrateTexture
+- `textures/fps-weapon-textures.ts` (100L) — createFpsWeaponTexturePack
 - `textures/ground-textures.ts` (323L) — createHoneyOakTexture, createCloverMeadowTexture, createCobblestoneTexture
 - `textures/interior-menu-textures.ts` (397L) — createJabiliQueueTexture, createJabiliKioskTexture, createJabiliMuralTexture
 - `textures/interior-shop-textures.ts` (235L) — createShopFloorTileTexture, createCharcoalBrickTexture, createGymTurfTexture
@@ -327,7 +328,7 @@
 - `vehicles/speed-hump-physics.ts` (126L) — createHumpSuspensionState, stepVehicleHumpSuspension
 - `vehicles/vehicle-hitboxes.ts` (382L) — MOTO_CAPSULE_HALF_LEN, MOTO_CAPSULE_RADIUS, TRICYCLE_SIDECAR_OFFSET_X
 
-## `src/components/world` (109 files)
+## `src/components/world` (110 files)
 
 ### (root)
 - `use-store-experience.ts` (339L) — useStoreExperience
@@ -426,13 +427,14 @@
 - `world-workspace.tsx` ([!492L]) — WorldWorkspace
 
 ### fps
-- `fps/fps-buy-menu.tsx` (134L) — FpsBuyMenu
+- `fps/fps-buy-menu.tsx` (360L) — FpsBuyMenu
 - `fps/fps-controls-sheet.tsx` (286L) — FpsControlsSheet
 - `fps/fps-crosshair-overlay.tsx` (110L) — FpsCrosshairOverlay
-- `fps/fps-hud.tsx` (420L) — FpsHud
+- `fps/fps-hud.tsx` ([!496L]) — FpsHud
+- `fps/fps-icons.tsx` (180L) — FpsWeaponIcon, FpsFireIcon, FpsScopeIcon
 - `fps/fps-leaderboard-panel.tsx` (225L) — FpsLeaderboardPanel
 - `fps/fps-lobby-modal.tsx` (384L) — FpsLobbyModal
-- `fps/fps-mobile-controls.tsx` (336L) — FpsMobileControls
+- `fps/fps-mobile-controls.tsx` (418L) — FpsMobileControls
 - `fps/fps-post-match-modal.tsx` (122L) — FpsPostMatchModal
 - `fps/fps-radar-minimap.tsx` (105L) — FpsRadarMinimap
 - `fps/use-fps-controls.ts` (80L) — useFpsControlSettings
