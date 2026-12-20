@@ -53,9 +53,10 @@ function playGunshot(ctx: AudioContext, weapon: FpsWeaponId, vol: number): void 
     return;
   }
 
-  // Noise transient crack
-  const dur = weapon === "awp" ? 0.28 : weapon === "shotgun" ? 0.22 : weapon === "deagle" ? 0.17 : 0.12;
-  const cutoff = weapon === "awp" ? 950 : weapon === "m4a1" ? 1650 : weapon === "mp5" ? 2100 : 1350;
+  // Noise transient crack (USP silenced is crisp & quiet; AWP/Scout punchy; P90/MP5 snappy)
+  const isSilenced = weapon === "usp" || weapon === "m4a1";
+  const dur = weapon === "awp" ? 0.28 : weapon === "scout" ? 0.21 : weapon === "shotgun" ? 0.22 : weapon === "deagle" ? 0.17 : isSilenced ? 0.085 : 0.12;
+  const cutoff = weapon === "awp" ? 950 : weapon === "scout" ? 1280 : isSilenced ? 1850 : weapon === "mp5" || weapon === "p90" ? 2200 : 1350;
   const src = ctx.createBufferSource();
   src.buffer = getNoiseBuffer(ctx);
   const flt = ctx.createBiquadFilter();
@@ -63,7 +64,7 @@ function playGunshot(ctx: AudioContext, weapon: FpsWeaponId, vol: number): void 
   flt.frequency.setValueAtTime(cutoff * 1.9, now);
   flt.frequency.exponentialRampToValueAtTime(240, now + dur);
   const ng = ctx.createGain();
-  ng.gain.setValueAtTime(weapon === "awp" ? 1.1 : 0.82, now);
+  ng.gain.setValueAtTime(weapon === "awp" ? 1.1 : isSilenced ? 0.56 : 0.82, now);
   ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
   src.connect(flt); flt.connect(ng); ng.connect(master);
   src.start(now); src.stop(now + dur + 0.01);
@@ -71,7 +72,7 @@ function playGunshot(ctx: AudioContext, weapon: FpsWeaponId, vol: number): void 
   // Low-end punch thump
   const osc = ctx.createOscillator();
   osc.type = "triangle";
-  const baseHz = weapon === "awp" ? 115 : weapon === "shotgun" ? 130 : weapon === "ak47" ? 160 : 195;
+  const baseHz = weapon === "awp" ? 115 : weapon === "shotgun" ? 130 : weapon === "scout" ? 145 : weapon === "ak47" ? 160 : isSilenced ? 260 : 195;
   osc.frequency.setValueAtTime(baseHz, now);
   osc.frequency.exponentialRampToValueAtTime(42, now + dur * 0.7);
   const og = ctx.createGain();

@@ -88,8 +88,8 @@ export function createFpsOpponentAssetCache(three: typeof THREE): FpsOpponentAss
 }
 
 function weaponCategory(w: FpsWeaponId): "rifle" | "sniper" | "pistol" | "knife" {
-  if (w === "awp") return "sniper";
-  if (w === "deagle") return "pistol";
+  if (w === "awp" || w === "scout") return "sniper";
+  if (w === "deagle" || w === "usp") return "pistol";
   if (w === "knife") return "knife";
   return "rifle";
 }

@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import type { FpsWeaponId } from "@/lib/world/fps/fps-types";
+import { buildExtraFpsWeaponModel } from "@/lib/world/outdoors/fps-weapon-models-extra";
 import { createFpsWeaponTexturePack } from "@/lib/world/textures/fps-weapon-textures";
 
 export interface FpsWeaponMaterials {
@@ -130,6 +131,10 @@ export function buildDetailedFpsWeaponModel(
   const root = new three.Group();
   const rightArm = createGlovedArm(three, mats, false);
   const leftArm = createGlovedArm(three, mats, true);
+
+  if (id === "usp" || id === "p90" || id === "famas" || id === "scout") {
+    return buildExtraFpsWeaponModel(three, id, mats, root, rightArm, leftArm);
+  }
 
   if (id === "knife") {
     rightArm.position.set(0.02, -0.04, 0.09);

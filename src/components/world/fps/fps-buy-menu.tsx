@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ArrowLeft, X } from "lucide-react";
-import { FpsBuyCrateIcon, FpsWeaponIcon } from "@/components/world/fps/fps-icons";
+import { FpsBuyZoneCartIcon, FpsWeaponIcon } from "@/components/world/fps/fps-icons";
 import {
   FPS_BUY_CATALOG,
   getFpsAutoBuySequence,
@@ -30,10 +30,10 @@ interface ClassicCategory {
 }
 
 const CLASSIC_CATEGORIES: readonly ClassicCategory[] = [
-  { key: "1", id: "pistols", label: "Pistols", items: ["deagle"] },
+  { key: "1", id: "pistols", label: "Pistols", items: ["usp", "deagle"] },
   { key: "2", id: "shotguns", label: "Shotguns", items: ["shotgun"] },
-  { key: "3", id: "smgs", label: "Submachine Guns", items: ["mp5"] },
-  { key: "4", id: "rifles", label: "Rifles & Sniper", items: ["ak47", "m4a1", "awp"] },
+  { key: "3", id: "smgs", label: "Submachine Guns", items: ["mp5", "p90"] },
+  { key: "4", id: "rifles", label: "Rifles & Snipers", items: ["famas", "ak47", "m4a1", "scout", "awp"] },
   { key: "5", id: "equipment", label: "Equipment & Grenades", items: ["armor", "hegrenade", "flashbang", "ammo"] },
 ];
 
@@ -42,7 +42,18 @@ function getEntry(id: FpsBuyItemId): FpsBuyCatalogEntry {
 }
 
 function isWeaponId(id: FpsBuyItemId): id is Exclude<FpsWeaponId, "knife"> {
-  return id === "ak47" || id === "m4a1" || id === "mp5" || id === "shotgun" || id === "awp" || id === "deagle";
+  return (
+    id === "usp" ||
+    id === "deagle" ||
+    id === "shotgun" ||
+    id === "mp5" ||
+    id === "p90" ||
+    id === "famas" ||
+    id === "ak47" ||
+    id === "m4a1" ||
+    id === "scout" ||
+    id === "awp"
+  );
 }
 
 function StatBar({ label, pct, color }: { label: string; pct: number; color: string }) {
@@ -60,8 +71,9 @@ function StatBar({ label, pct, color }: { label: string; pct: number; color: str
 }
 
 /**
- * Classic Counter-Strike numbered Buy Menu (B -> 1-5 Categories -> 1-4 Item, 6 Ammo, 7 Auto-Buy, 8 Re-Buy, 0/Esc Exit).
- * Works seamlessly via authentic CS keyboard combos (e.g. B-4-1 = AK-47, B-5-1 = Armor) or mouse/touch clicks.
+ * Classic Counter-Strike 1.6 VGUI Buy Menu:
+ * - Only accessible inside a Buy Zone while alive and unhit (auto-closes if you leave or take damage!).
+ * - Supports authentic numbered CS keyboard combos (B-4-2 AK-47, B-4-3 M4A1, B-4-5 AWP, B-5-1 Armor) & clicks.
  */
 export function FpsBuyMenu({
   open,
@@ -78,12 +90,13 @@ export function FpsBuyMenu({
 
   const isOwned = (item: FpsBuyCatalogEntry): boolean =>
     (item.category === "primary" && self.loadout.primary === item.id) ||
+    (item.category === "secondary" && self.loadout.secondary === item.id) ||
     (item.id === "armor" && self.armor >= 100) ||
     (item.id === "hegrenade" && self.heGrenades >= 2) ||
     (item.id === "flashbang" && self.flashbangs >= 2);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !self.inBuyZone) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat) return;
       if (e.code === "Escape" || e.code === "Digit0") {
@@ -131,7 +144,6 @@ export function FpsBuyMenu({
       if (activeCategory && num >= 1 && num <= activeCategory.items.length) {
         const itemId = activeCategory.items[num - 1]!;
         onBuy(itemId);
-        // Classic CS closes after buying a weapon, stays open in Equipment for quick Armor+HE+Flash combos
         if (activeCategory.id !== "equipment") {
           setCategory("root");
           onClose();
@@ -140,40 +152,40 @@ export function FpsBuyMenu({
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [open, category, activeCategory, self, lastPurchased, onBuy, onBuyBatch, onClose]);
+  }, [open, self, category, activeCategory, lastPurchased, onBuy, onBuyBatch, onClose]);
 
-  if (!open) return null;
+  if (!open || !self.inBuyZone) return null;
 
   const previewEntry = getEntry(previewId);
   const previewSpec = isWeaponId(previewId) ? getFpsWeaponSpec(previewId) : null;
 
   return (
     <div
-      className="pointer-events-auto absolute inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-4"
+      className="pointer-events-auto absolute inset-0 z-50 flex items-center justify-center bg-black/65 p-3 sm:p-4"
       onClick={() => {
         setCategory("root");
         onClose();
       }}
     >
       <div
-        className="flex max-h-[92%] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-amber-400/30 bg-zinc-950/95 text-white shadow-2xl"
+        className="flex max-h-[92%] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-amber-400/40 bg-[#121612]/95 text-amber-50 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/10 bg-black/45 px-4 py-2.5">
+        {/* Classic CS VGUI Header */}
+        <div className="flex items-center justify-between border-b border-amber-400/20 bg-black/50 px-4 py-2.5">
           <div className="flex items-center gap-2.5">
-            <FpsBuyCrateIcon className="h-4 w-4 text-amber-400" />
+            <FpsBuyZoneCartIcon className="h-4 w-4 text-emerald-400" />
             <div>
               <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-amber-300">
-                Buy Menu {activeCategory ? `· ${activeCategory.label}` : "· Select Category"}
+                Buy Menu {activeCategory ? `// ${activeCategory.label}` : "// Buy Zone Active"}
               </h3>
               <p className="font-mono text-[10px] text-zinc-400">
-                Press 1–8 keys (e.g. B→4→1 AK-47, B→5→1 Armor) · 0 / Esc Close
+                Keys 1–8 (e.g. B→4→2 AK-47, B→4→5 AWP, B→5→1 Armor) · 0 / Esc Close
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-1 font-mono text-sm font-black tabular-nums text-emerald-300">
+            <span className="rounded border border-emerald-400/45 bg-emerald-500/15 px-2.5 py-1 font-mono text-sm font-black tabular-nums text-emerald-300">
               ${self.money.toLocaleString()}
             </span>
             <button
@@ -183,16 +195,15 @@ export function FpsBuyMenu({
                 onClose();
               }}
               aria-label="Close buy menu"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:bg-white/10 hover:text-white"
+              className="inline-flex h-8 w-8 items-center justify-center rounded text-zinc-400 hover:bg-white/10 hover:text-white"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        {/* Classic CS 2-Column Layout: Numbered Menu Left | Tactical Preview Right */}
+        {/* Classic CS 2-Column Layout: Numbered VGUI List Left | Weapon Preview Right */}
         <div className="grid flex-1 gap-4 overflow-y-auto p-4 sm:grid-cols-[1.15fr_1fr]">
-          {/* Left: Numbered Classic CS List */}
           <div className="space-y-1.5 font-mono text-xs">
             {category === "root" ? (
               <>
@@ -205,13 +216,13 @@ export function FpsBuyMenu({
                       setCategory(cat.id);
                       setPreviewId(cat.items[0]!);
                     }}
-                    className="flex w-full items-center justify-between rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2.5 text-left transition hover:border-amber-400/60 hover:bg-amber-400/15"
+                    className="flex w-full items-center justify-between rounded border border-amber-400/15 bg-black/40 px-3 py-2 text-left transition hover:border-amber-400/70 hover:bg-amber-400/15"
                   >
                     <span className="flex items-center gap-2.5">
-                      <span className="inline-flex h-5 w-5 items-center justify-center rounded bg-amber-400/20 text-[11px] font-bold text-amber-300">
+                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-sm bg-amber-400/20 text-[11px] font-bold text-amber-300">
                         {cat.key}
                       </span>
-                      <span className="font-semibold text-zinc-100">{cat.label}</span>
+                      <span className="font-semibold text-amber-100">{cat.label}</span>
                     </span>
                     <FpsWeaponIcon weapon={cat.items[0]!} className="h-4 w-10 text-zinc-400" />
                   </button>
@@ -224,10 +235,10 @@ export function FpsBuyMenu({
                   onMouseEnter={() => setPreviewId("ammo")}
                   onClick={() => onBuy("ammo")}
                   disabled={self.money < 250}
-                  className="flex w-full items-center justify-between rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-left transition hover:border-amber-400/50 hover:bg-amber-400/10 disabled:opacity-45"
+                  className="flex w-full items-center justify-between rounded border border-white/10 bg-black/35 px-3 py-2 text-left transition hover:border-amber-400/50 hover:bg-amber-400/10 disabled:opacity-45"
                 >
                   <span className="flex items-center gap-2.5">
-                    <span className="inline-flex h-5 w-5 items-center justify-center rounded bg-white/10 text-[11px] font-bold text-zinc-300">
+                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-sm bg-white/10 text-[11px] font-bold text-zinc-300">
                       6
                     </span>
                     <span>Primary + Secondary Ammo</span>
@@ -243,9 +254,9 @@ export function FpsBuyMenu({
                       if (seq.length > 0) onBuyBatch(seq);
                       onClose();
                     }}
-                    className="flex items-center gap-2 rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-3 py-2 text-left text-emerald-200 hover:bg-emerald-500/25"
+                    className="flex items-center gap-2 rounded border border-emerald-400/35 bg-emerald-500/15 px-3 py-2 text-left text-emerald-200 hover:bg-emerald-500/25"
                   >
-                    <span className="inline-flex h-5 w-5 items-center justify-center rounded bg-emerald-400/25 text-[11px] font-bold">
+                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-sm bg-emerald-400/25 text-[11px] font-bold">
                       7
                     </span>
                     <span className="font-semibold">Auto-Buy (F1)</span>
@@ -257,9 +268,9 @@ export function FpsBuyMenu({
                       if (lastPurchased.length > 0) onBuyBatch(lastPurchased);
                       onClose();
                     }}
-                    className="flex items-center gap-2 rounded-lg border border-sky-400/35 bg-sky-500/15 px-3 py-2 text-left text-sky-200 hover:bg-sky-500/25 disabled:opacity-40"
+                    className="flex items-center gap-2 rounded border border-sky-400/35 bg-sky-500/15 px-3 py-2 text-left text-sky-200 hover:bg-sky-500/25 disabled:opacity-40"
                   >
-                    <span className="inline-flex h-5 w-5 items-center justify-center rounded bg-sky-400/25 text-[11px] font-bold">
+                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-sm bg-sky-400/25 text-[11px] font-bold">
                       8
                     </span>
                     <span className="font-semibold">Re-Buy (F2)</span>
@@ -271,7 +282,7 @@ export function FpsBuyMenu({
                 <button
                   type="button"
                   onClick={() => setCategory("root")}
-                  className="mb-1 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] text-zinc-400 hover:bg-white/10 hover:text-white"
+                  className="mb-1 inline-flex items-center gap-1.5 rounded px-2 py-1 text-[11px] text-zinc-400 hover:bg-white/10 hover:text-white"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   0 / Back to Categories
@@ -294,19 +305,19 @@ export function FpsBuyMenu({
                           onClose();
                         }
                       }}
-                      className={`flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-left transition ${
+                      className={`flex w-full items-center justify-between rounded border px-3 py-2 text-left transition ${
                         owned
                           ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-100"
                           : canAfford
-                            ? "border-white/15 bg-white/[0.04] text-white hover:border-amber-400 hover:bg-amber-400/15"
-                            : "border-white/5 bg-white/[0.02] text-zinc-500 opacity-60"
+                            ? "border-amber-400/20 bg-black/45 text-amber-50 hover:border-amber-400 hover:bg-amber-400/15"
+                            : "border-white/5 bg-black/20 text-zinc-500 opacity-60"
                       }`}
                     >
                       <span className="flex items-center gap-2.5">
-                        <span className="inline-flex h-5 w-5 items-center justify-center rounded bg-amber-400/20 text-[11px] font-bold text-amber-300">
+                        <span className="inline-flex h-5 w-5 items-center justify-center rounded-sm bg-amber-400/20 text-[11px] font-bold text-amber-300">
                           {idx + 1}
                         </span>
-                        <FpsWeaponIcon weapon={item.id} className="h-4 w-9 text-zinc-200" />
+                        <FpsWeaponIcon weapon={item.id} className="h-4 w-9 text-amber-100" />
                         <span className="font-semibold">{item.name}</span>
                       </span>
                       <span
@@ -324,7 +335,7 @@ export function FpsBuyMenu({
           </div>
 
           {/* Right: Weapon / Gear Preview Panel */}
-          <div className="flex flex-col justify-between rounded-xl border border-white/10 bg-black/50 p-3.5">
+          <div className="flex flex-col justify-between rounded-lg border border-amber-400/15 bg-black/50 p-3.5">
             <div>
               <div className="flex items-center justify-between font-mono">
                 <span className="text-xs font-bold text-amber-300">{previewEntry.name}</span>
@@ -332,7 +343,7 @@ export function FpsBuyMenu({
                   ${previewEntry.price.toLocaleString()}
                 </span>
               </div>
-              <div className="my-4 flex h-20 items-center justify-center rounded-lg border border-white/5 bg-zinc-900/70 p-3">
+              <div className="my-4 flex h-20 items-center justify-center rounded border border-white/5 bg-zinc-900/70 p-3">
                 <FpsWeaponIcon weapon={previewEntry.id} className="h-12 w-36 text-amber-100" />
               </div>
               <p className="text-[11px] leading-relaxed text-zinc-300">{previewEntry.desc}</p>

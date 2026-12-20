@@ -28,11 +28,15 @@ export function createFpsViewmodelRig(three: typeof THREE): FpsViewmodelRig {
   const mats = createFpsWeaponMaterials(three);
   const weapons: Record<FpsWeaponId, BuiltFpsWeaponModel> = {
     knife: buildDetailedFpsWeaponModel(three, "knife", mats),
+    usp: buildDetailedFpsWeaponModel(three, "usp", mats),
     deagle: buildDetailedFpsWeaponModel(three, "deagle", mats),
     ak47: buildDetailedFpsWeaponModel(three, "ak47", mats),
     m4a1: buildDetailedFpsWeaponModel(three, "m4a1", mats),
+    famas: buildDetailedFpsWeaponModel(three, "famas", mats),
     mp5: buildDetailedFpsWeaponModel(three, "mp5", mats),
+    p90: buildDetailedFpsWeaponModel(three, "p90", mats),
     shotgun: buildDetailedFpsWeaponModel(three, "shotgun", mats),
+    scout: buildDetailedFpsWeaponModel(three, "scout", mats),
     awp: buildDetailedFpsWeaponModel(three, "awp", mats),
   };
 
@@ -77,7 +81,8 @@ export function createFpsViewmodelRig(three: typeof THREE): FpsViewmodelRig {
   return {
     root,
     sync(self: FpsCombatantState, dt: number, aspect = 1.6, strafeInput = 0) {
-      root.visible = self.alive && !(self.scoped && self.weapon === "awp");
+      const activeSpec = getFpsWeaponSpec(self.weapon);
+      root.visible = self.alive && !(self.scoped && activeSpec.hasScope);
       if (!root.visible) return;
 
       if (currentWeapon !== self.weapon) {
@@ -133,7 +138,7 @@ export function createFpsViewmodelRig(three: typeof THREE): FpsViewmodelRig {
       kickZ += (0 - kickZ) * Math.min(1, dt * 18);
       kickPitch += (0 - kickPitch) * Math.min(1, dt * 16);
       slashT = Math.max(0, slashT - dt * 4.8);
-      const cycleSpeed = currentWeapon === "awp" ? 1.05 : currentWeapon === "shotgun" ? 1.8 : 9.5;
+      const cycleSpeed = currentWeapon === "awp" ? 1.05 : currentWeapon === "scout" ? 1.35 : currentWeapon === "shotgun" ? 1.8 : 9.5;
       cycleT = Math.max(0, cycleT - dt * cycleSpeed);
 
       // Smooth ADS + sprint tilt + strafe banking + figure-8 walk bob
@@ -208,14 +213,14 @@ export function createFpsViewmodelRig(three: typeof THREE): FpsViewmodelRig {
       } else if (cycleT > 0 && !isKnife) {
         // Post-shot weapon cycling (Deagle blowback, Shotgun pump, AWP bolt-lift)
         const pulse = Math.sin(cycleT * Math.PI);
-        if (currentWeapon === "deagle" && model.boltMesh && model.boltRestZ !== undefined) {
+        if ((currentWeapon === "deagle" || currentWeapon === "usp") && model.boltMesh && model.boltRestZ !== undefined) {
           model.boltMesh.position.z = model.boltRestZ + pulse * 0.065;
         } else if (currentWeapon === "shotgun" && model.pumpMesh && model.pumpRestZ !== undefined && cycleT < 0.78) {
           const pumpArc = Math.sin((cycleT / 0.78) * Math.PI);
           model.pumpMesh.position.z = model.pumpRestZ + pumpArc * 0.11;
           model.leftArm.position.z = model.leftArmRestPos.z + pumpArc * 0.11;
           relRotX += pumpArc * 0.12;
-        } else if (currentWeapon === "awp" && model.boltMesh && model.boltRestZ !== undefined && cycleT < 0.82) {
+        } else if ((currentWeapon === "awp" || currentWeapon === "scout") && model.boltMesh && model.boltRestZ !== undefined && cycleT < 0.82) {
           const boltArc = Math.sin((cycleT / 0.82) * Math.PI);
           model.boltMesh.position.z = model.boltRestZ + boltArc * 0.085;
           model.boltMesh.rotation.z = boltArc * 0.55;

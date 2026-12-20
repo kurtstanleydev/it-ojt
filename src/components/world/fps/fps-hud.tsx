@@ -1,16 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Crosshair, LogOut, Shield, SlidersHorizontal } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Crosshair, LogOut, SlidersHorizontal } from "lucide-react";
 import { FpsBuyMenu } from "@/components/world/fps/fps-buy-menu";
 import { FpsControlsSheet } from "@/components/world/fps/fps-controls-sheet";
 import { FpsCrosshairOverlay } from "@/components/world/fps/fps-crosshair-overlay";
+import { FpsHudBottomBar } from "@/components/world/fps/fps-hud-bottom-bar";
 import {
-  FpsBuyCrateIcon,
+  FpsBuyZoneCartIcon,
   FpsHeadshotIcon,
-  FpsHealthIcon,
   FpsWeaponIcon,
 } from "@/components/world/fps/fps-icons";
+import { FpsPlayerFaceAvatar } from "@/components/world/fps/fps-leaderboard-panel";
 import { FpsMobileControls } from "@/components/world/fps/fps-mobile-controls";
 import { FpsPostMatchModal } from "@/components/world/fps/fps-post-match-modal";
 import { FpsRadarMinimap } from "@/components/world/fps/fps-radar-minimap";
@@ -80,6 +81,13 @@ export function FpsHud({
   const [editingMobileLayout, setEditingMobileLayout] = useState(false);
   const [lastPurchased, setLastPurchased] = useState<FpsBuyItemId[]>([]);
 
+  const selfRef = useRef(frame.self);
+  const lastPurchasedRef = useRef(lastPurchased);
+  useEffect(() => {
+    selfRef.current = frame.self;
+    lastPurchasedRef.current = lastPurchased;
+  }, [frame.self, lastPurchased]);
+
   const handleBuyTracked = useCallback(
     (itemId: FpsBuyItemId) => {
       onBuyItem(itemId);
@@ -96,11 +104,17 @@ export function FpsHud({
     [onBuyItem],
   );
 
+  // Stable single keydown/keyup listener (fixes 30Hz re-subscription key-drop bug!)
   useEffect(() => {
     if (showControls) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      const s = selfRef.current;
       if (e.code === controls.keybinds.loadout && !e.repeat) {
         e.preventDefault();
+        if (!s.inBuyZone) {
+          setShowLoadout(false);
+          return;
+        }
         setShowLoadout((prev) => {
           const next = !prev;
           if (next && typeof document !== "undefined" && document.pointerLockElement) {
@@ -110,13 +124,13 @@ export function FpsHud({
           }
           return next;
         });
-      } else if (e.code === "F1" && !e.repeat) {
+      } else if (e.code === "F1" && !e.repeat && s.inBuyZone) {
         e.preventDefault();
-        const seq = getFpsAutoBuySequence(frame.self);
+        const seq = getFpsAutoBuySequence(s);
         if (seq.length > 0) handleBuyBatch(seq);
-      } else if (e.code === "F2" && !e.repeat && lastPurchased.length > 0) {
+      } else if (e.code === "F2" && !e.repeat && s.inBuyZone && lastPurchasedRef.current.length > 0) {
         e.preventDefault();
-        handleBuyBatch(lastPurchased);
+        handleBuyBatch(lastPurchasedRef.current);
       } else if (e.code === controls.keybinds.scoreboard) {
         e.preventDefault();
         setShowScoreboard(true);
@@ -136,17 +150,22 @@ export function FpsHud({
   }, [
     controls.keybinds.loadout,
     controls.keybinds.scoreboard,
-    frame.self,
     handleBuyBatch,
     isTouchDevice,
-    lastPurchased,
     onRequestPointerLock,
     showControls,
   ]);
 
+  const avatarByUserId = useMemo(() => {
+    const map = new Map<string, string | null>();
+    for (const e of leaderboardEntries) map.set(e.userId, e.avatarUrl);
+    return map;
+  }, [leaderboardEntries]);
+
   const { self } = frame;
   const spec = getFpsWeaponSpec(self.weapon);
-  const isAwpScoped = self.scoped && self.weapon === "awp" && self.alive;
+  const isSniperScoped = self.scoped && spec.hasScope && self.alive;
+  const buyMenuVisible = showLoadout && self.inBuyZone;
   const speed = Math.hypot(self.vx, self.vz);
   const dynamicGap = Math.round(
     controls.crosshairGap + self.spreadBloom * 220 + (speed > 1 ? Math.min(8, speed * 0.9) : 0),
@@ -166,12 +185,25 @@ export function FpsHud({
         controls={controls}
         dynamicGap={dynamicGap}
         reloadPct={reloadPct}
-        isAwpScoped={isAwpScoped}
+        isAwpScoped={isSniperScoped}
       />
 
       {/* Tactical Radar Minimap */}
-      {self.alive && !isAwpScoped && frame.phase !== "finished" && (
+      {self.alive && !isSniperScoped && frame.phase !== "finished" && (
         <FpsRadarMinimap frame={frame} />
+      )}
+
+      {/* Iconic Classic CS 1.6 Green Buy Zone Indicator (appears ONLY in Buy Zone, vanishes when walking out or taking damage!) */}
+      {self.inBuyZone && frame.phase !== "finished" && !isSniperScoped && (
+        <button
+          type="button"
+          onClick={() => setShowLoadout((v) => !v)}
+          className="pointer-events-auto absolute left-3 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-1 rounded-lg border border-emerald-400/60 bg-emerald-950/75 px-2.5 py-2 font-mono text-emerald-300 shadow-lg transition hover:bg-emerald-900/85 active:scale-95"
+          title="Inside Buy Zone — Press B to open Classic CS Buy Menu"
+        >
+          <FpsBuyZoneCartIcon className="h-5 w-5 text-emerald-400" />
+          <span className="text-[10px] font-black tracking-wider">BUY [B]</span>
+        </button>
       )}
 
       {/* Top Scorebug */}
@@ -197,17 +229,8 @@ export function FpsHud({
         )}
       </div>
 
-      {/* Top-Left Utility Bar (Buy / Controls / Exit) */}
+      {/* Top-Left Utility Bar (Controls / Exit + Mobile Cash Pill) */}
       <div className="pointer-events-auto absolute left-2.5 top-2.5 z-30 flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={() => setShowLoadout((v) => !v)}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-zinc-950/85 px-2.5 font-mono text-xs font-bold text-emerald-300 transition hover:bg-zinc-900"
-        >
-          <FpsBuyCrateIcon className="h-4 w-4 text-amber-400" />
-          <span className="hidden sm:inline">Buy (B)</span>
-          <span className="tabular-nums text-emerald-400 sm:hidden">${self.money}</span>
-        </button>
         <button
           type="button"
           onClick={() => setShowControls(true)}
@@ -224,6 +247,9 @@ export function FpsHud({
         >
           <LogOut className="h-4 w-4" />
         </button>
+        <span className="rounded-lg border border-emerald-400/35 bg-zinc-950/85 px-2 py-1.5 font-mono text-xs font-black tabular-nums text-emerald-400 sm:hidden">
+          ${self.money}
+        </span>
       </div>
 
       {/* Top-Right Killfeed with Crisp Weapon Silhouettes & Headshot Badge */}
@@ -265,138 +291,23 @@ export function FpsHud({
       )}
 
       {/* Bottom Vitals + Weapon Hotbar + Ammo Bar */}
-      <div className="absolute bottom-2.5 left-2.5 right-2.5 z-30 flex items-end justify-between max-[540px]:bottom-1.5">
-        <div className="flex flex-col items-start gap-1">
-          {self.spawnShieldTimer > 0 && self.alive && (
-            <span className="inline-flex items-center gap-1 rounded border border-sky-400/50 bg-sky-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-sky-300">
-              <Shield className="h-3 w-3" />
-              SHIELD {self.spawnShieldTimer.toFixed(1)}s
-            </span>
-          )}
-          <div className="flex items-center gap-3 rounded-lg border border-white/15 bg-zinc-950/85 px-3 py-1.5 font-mono text-xs">
-            <div className="flex items-center gap-1.5">
-              <FpsHealthIcon className={`h-3.5 w-3.5 ${self.hp <= 30 ? "text-rose-400" : "text-emerald-400"}`} />
-              <div className="flex flex-col">
-                <span className={`text-sm font-black leading-none tabular-nums ${self.hp <= 30 ? "text-rose-400" : "text-emerald-400"}`}>
-                  {self.hp}
-                </span>
-                <div className="mt-0.5 h-1 w-10 overflow-hidden rounded-full bg-white/10">
-                  <div
-                    className={`h-full ${self.hp <= 30 ? "bg-rose-400" : "bg-emerald-400"}`}
-                    style={{ width: `${Math.max(0, Math.min(100, self.hp))}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-            <div className="h-5 w-px bg-white/15" />
-            <div className="flex items-center gap-1.5">
-              <FpsWeaponIcon weapon="armor" className="h-3.5 w-3.5 text-sky-400" />
-              <div className="flex flex-col">
-                <span className="text-sm font-black leading-none tabular-nums text-sky-400">{self.armor}</span>
-                <div className="mt-0.5 h-1 w-10 overflow-hidden rounded-full bg-white/10">
-                  <div className="h-full bg-sky-400" style={{ width: `${Math.max(0, Math.min(100, self.armor))}%` }} />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-col items-end gap-1">
-          {/* Classic CS Cash Counter + Floating Cash Earned Pop */}
-          <div className="hidden items-center gap-1.5 font-mono sm:flex">
-            {self.moneyDeltaText && (
-              <span className="rounded bg-emerald-500/25 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
-                {self.moneyDeltaText}
-              </span>
-            )}
-            <span className="rounded-md border border-emerald-400/35 bg-zinc-950/85 px-2.5 py-0.5 text-xs font-black tabular-nums text-emerald-400">
-              ${self.money.toLocaleString()}
-            </span>
-          </div>
-
-          {frame.scavengerText && (
-            <span className="rounded border border-emerald-400/50 bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
-              {frame.scavengerText}
-            </span>
-          )}
-
-          {/* Desktop 3-Slot Weapon Hotbar + Grenades with SVG Icons */}
-          <div className="pointer-events-auto hidden items-center gap-1 font-mono text-[10px] sm:flex">
-            {(
-              [
-                { slot: 1 as const, id: self.loadout.primary },
-                { slot: 2 as const, id: self.loadout.secondary },
-                { slot: 3 as const, id: "knife" as const },
-              ]
-            ).map((item) => {
-              const active = self.weapon === item.id;
-              return (
-                <button
-                  key={item.slot}
-                  type="button"
-                  onClick={() => onControlPatch({ switchSlot: item.slot })}
-                  className={`flex items-center gap-1.5 rounded-md border px-2 py-1 transition ${
-                    active
-                      ? "border-amber-400 bg-amber-400/20 font-bold text-amber-200"
-                      : "border-white/10 bg-zinc-950/75 text-zinc-400 hover:bg-zinc-900"
-                  }`}
-                >
-                  <span className="text-[9px] opacity-70">{item.slot}</span>
-                  <FpsWeaponIcon weapon={item.id} className="h-3 w-7" />
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              disabled={self.heGrenades <= 0}
-              onClick={() => onControlPatch({ throwHe: true })}
-              className="inline-flex items-center gap-1 rounded-md border border-orange-400/40 bg-zinc-950/80 px-2 py-1 text-orange-300 hover:bg-orange-500/20 disabled:opacity-35"
-            >
-              <FpsWeaponIcon weapon="hegrenade" className="h-3.5 w-3.5" />
-              <span>G:{self.heGrenades}</span>
-            </button>
-            <button
-              type="button"
-              disabled={self.flashbangs <= 0}
-              onClick={() => onControlPatch({ throwFlash: true })}
-              className="inline-flex items-center gap-1 rounded-md border border-sky-400/40 bg-zinc-950/80 px-2 py-1 text-sky-300 hover:bg-sky-500/20 disabled:opacity-35"
-            >
-              <FpsWeaponIcon weapon="flashbang" className="h-3.5 w-3.5" />
-              <span>F:{self.flashbangs}</span>
-            </button>
-          </div>
-
-          {/* Active Weapon + Ammo Bar */}
-          <div className={`flex items-center gap-2.5 rounded-lg border bg-zinc-950/85 px-3 py-1.5 font-mono text-xs ${isLowAmmo ? "border-amber-400/60" : "border-white/15"}`}>
-            <FpsWeaponIcon weapon={self.weapon} className="h-4 w-9 text-amber-300" />
-            {!spec.isMelee ? (
-              <div className="flex flex-col items-end">
-                <span className={`text-sm font-black leading-none tabular-nums ${isLowAmmo ? "text-amber-400" : "text-white"}`}>
-                  {self.reloadTimer > 0 ? `RELOAD ${Math.round(reloadPct * 100)}%` : `${self.ammoInMag} / ${self.ammoReserve}`}
-                </span>
-                <div className="mt-0.5 h-1 w-14 overflow-hidden rounded-full bg-white/10">
-                  <div
-                    className={`h-full ${isLowAmmo ? "bg-amber-400" : "bg-zinc-200"}`}
-                    style={{ width: `${self.reloadTimer > 0 ? reloadPct * 100 : magPct}%` }}
-                  />
-                </div>
-              </div>
-            ) : (
-              <span className="font-bold text-amber-300">{spec.shortName}</span>
-            )}
-          </div>
-        </div>
-      </div>
+      <FpsHudBottomBar
+        frame={frame}
+        reloadPct={reloadPct}
+        magPct={magPct}
+        isLowAmmo={isLowAmmo}
+        onControlPatch={onControlPatch}
+      />
 
       {/* Desktop Pointer-Lock Prompt */}
-      {!isTouchDevice && !frame.pointerLocked && frame.phase !== "finished" && !showLoadout && !showControls && (
+      {!isTouchDevice && !frame.pointerLocked && frame.phase !== "finished" && !buyMenuVisible && !showControls && (
         <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-black/45">
           <div className="flex flex-col items-center gap-3 rounded-xl border border-white/15 bg-zinc-950/95 px-6 py-5 text-center shadow-2xl">
             <Crosshair className="h-7 w-7 text-amber-400" />
             <div>
               <p className="text-sm font-bold">Click to Lock Aim &amp; Play</p>
               <p className="mt-1 font-mono text-[11px] text-zinc-400">
-                WASD Move · Shift Sprint · Ctrl/C Crouch · LMB Fire · RMB Scope · G/F Grenades · B Buy · F1 Auto-Buy · Tab Board
+                WASD Move · Shift Sprint · Ctrl/C Crouch · LMB Fire · RMB Scope · G/F Grenades · B Buy (in Buy Zone) · Tab Board
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -419,7 +330,7 @@ export function FpsHud({
         </div>
       )}
 
-      {/* Mobile Dual-Thumb Controls with Proper Tactical Icons */}
+      {/* Mobile Dual-Thumb Controls */}
       {(isTouchDevice || editingMobileLayout) && frame.phase !== "finished" && (
         <FpsMobileControls
           settings={controls}
@@ -438,9 +349,9 @@ export function FpsHud({
         />
       )}
 
-      {/* Classic CS Numbered Buy Menu (B) */}
+      {/* Classic CS Buy Menu (auto-closes if you leave Buy Zone or take damage!) */}
       <FpsBuyMenu
-        open={showLoadout}
+        open={buyMenuVisible}
         self={self}
         lastPurchased={lastPurchased}
         onBuy={handleBuyTracked}
@@ -451,7 +362,7 @@ export function FpsHud({
         }}
       />
 
-      {/* Tab Scoreboard */}
+      {/* Tab Scoreboard with Player Face Portraits */}
       {showScoreboard && (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
           <div className="w-full max-w-md rounded-xl border border-white/15 bg-zinc-950/95 p-4 font-mono text-xs shadow-2xl">
@@ -459,7 +370,10 @@ export function FpsHud({
             <div className="space-y-1">
               {sortedBoard.map((c) => (
                 <div key={c.id} className={`flex items-center justify-between rounded px-2.5 py-1.5 ${c.isSelf ? "bg-amber-400/15 text-amber-200" : "bg-white/5"}`}>
-                  <span className="truncate font-semibold">{c.name}</span>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <FpsPlayerFaceAvatar name={c.name} avatarUrl={avatarByUserId.get(c.id) ?? null} size="sm" />
+                    <span className="truncate font-semibold">{c.name}</span>
+                  </div>
                   <span className="tabular-nums">{c.kills}K / {c.deaths}D ({c.headshots} HS)</span>
                 </div>
               ))}

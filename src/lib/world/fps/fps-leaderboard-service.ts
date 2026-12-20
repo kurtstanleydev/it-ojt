@@ -17,7 +17,7 @@ import type { FpsGameMode, FpsWeaponId } from "@/lib/world/fps/fps-types";
 import type { Json } from "@/types/database.types";
 
 const VALID_WEAPONS: readonly FpsWeaponId[] = [
-  "knife", "deagle", "ak47", "m4a1", "mp5", "shotgun", "awp",
+  "knife", "usp", "deagle", "ak47", "m4a1", "famas", "mp5", "p90", "shotgun", "scout", "awp",
 ];
 
 export const fpsMatchResultSchema = z
@@ -28,7 +28,7 @@ export const fpsMatchResultSchema = z
     deaths: z.number().int().min(0).max(120),
     headshots: z.number().int().min(0).max(60),
     bestStreak: z.number().int().min(0).max(60),
-    favoriteWeapon: z.enum(["knife", "deagle", "ak47", "m4a1", "mp5", "shotgun", "awp"]),
+    favoriteWeapon: z.enum(["knife", "usp", "deagle", "ak47", "m4a1", "famas", "mp5", "p90", "shotgun", "scout", "awp"]),
   })
   .strict();
 

@@ -1,7 +1,10 @@
 "use client";
 
 import { LogOut, RotateCcw, Trophy } from "lucide-react";
-import { FpsLeaderboardPanel } from "@/components/world/fps/fps-leaderboard-panel";
+import {
+  FpsLeaderboardPanel,
+  FpsPlayerFaceAvatar,
+} from "@/components/world/fps/fps-leaderboard-panel";
 import {
   computeHeadshotPct,
   computeKdRatio,
@@ -69,17 +72,24 @@ export function FpsPostMatchModal({
           {/* Match Scoreboard */}
           <div className="space-y-1 font-mono text-xs">
             <p className="text-[10px] uppercase tracking-wider text-zinc-400">Match Standings</p>
-            {sortedBoard.slice(0, 4).map((c, idx) => (
-              <div
-                key={c.id}
-                className={`flex items-center justify-between rounded px-2.5 py-1.5 ${
-                  c.isSelf ? "bg-amber-400/15 text-amber-200" : "bg-white/5 text-zinc-200"
-                }`}
-              >
-                <span className="truncate">#{idx + 1} {c.name}</span>
-                <span className="tabular-nums">{c.kills}K / {c.deaths}D ({c.headshots} HS)</span>
-              </div>
-            ))}
+            {sortedBoard.slice(0, 4).map((c, idx) => {
+              const avatarUrl = leaderboardEntries.find((e) => e.userId === c.id)?.avatarUrl ?? null;
+              return (
+                <div
+                  key={c.id}
+                  className={`flex items-center justify-between rounded px-2.5 py-1.5 ${
+                    c.isSelf ? "bg-amber-400/15 text-amber-200" : "bg-white/5 text-zinc-200"
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="w-4 text-zinc-400">#{idx + 1}</span>
+                    <FpsPlayerFaceAvatar name={c.name} avatarUrl={avatarUrl} size="sm" />
+                    <span className="truncate font-sans font-semibold">{c.name}</span>
+                  </div>
+                  <span className="tabular-nums">{c.kills}K / {c.deaths}D ({c.headshots} HS)</span>
+                </div>
+              );
+            })}
           </div>
 
           {/* Live Workspace Player Leaderboard */}

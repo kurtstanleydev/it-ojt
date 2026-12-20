@@ -5,12 +5,16 @@ export type FpsTeamId = "alpha" | "bravo" | "ffa";
 export type FpsMapId = "cs_deathmap" | "cs_canyon";
 
 export type FpsBuyItemId =
-  | "mp5"
+  | "usp"
+  | "deagle"
   | "shotgun"
+  | "mp5"
+  | "p90"
+  | "famas"
   | "ak47"
   | "m4a1"
+  | "scout"
   | "awp"
-  | "deagle"
   | "armor"
   | "ammo"
   | "hegrenade"
@@ -18,20 +22,25 @@ export type FpsBuyItemId =
 
 export type FpsWeaponId =
   | "knife"
+  | "usp"
   | "deagle"
   | "ak47"
   | "m4a1"
+  | "famas"
   | "mp5"
+  | "p90"
   | "shotgun"
+  | "scout"
   | "awp";
 
-export type FpsPrimaryWeaponId = Exclude<FpsWeaponId, "knife" | "deagle">;
+export type FpsPrimaryWeaponId = Exclude<FpsWeaponId, "knife" | "usp" | "deagle">;
+export type FpsSecondaryWeaponId = "usp" | "deagle";
 
 export type FpsWeaponSlot = 1 | 2 | 3;
 
 export interface FpsLoadout {
   primary: FpsPrimaryWeaponId;
-  secondary: "deagle";
+  secondary: FpsSecondaryWeaponId;
 }
 
 export interface FpsMatchConfig {
@@ -173,6 +182,8 @@ export interface FpsCombatantState {
   money: number;
   moneyDeltaText: string | null;
   moneyDeltaTimer: number;
+  inBuyZone: boolean;
+  buyZoneLockTimer: number;
   heGrenades: number;
   flashbangs: number;
   blindTimer: number;

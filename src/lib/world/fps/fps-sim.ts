@@ -13,7 +13,7 @@ import {
   stepFpsGrenades,
   throwFpsGrenade,
 } from "@/lib/world/fps/fps-economy";
-import { getActiveFpsMap, setActiveFpsMap } from "@/lib/world/fps/fps-maps";
+import { getActiveFpsMap, isPointInFpsBuyZone, setActiveFpsMap } from "@/lib/world/fps/fps-maps";
 import {
   FPS_MAX_PITCH,
   FPS_STAND_EYE,
@@ -129,7 +129,10 @@ function buildFreshAmmoMap(): Record<FpsWeaponId, { mag: number; reserve: number
     const s = getFpsWeaponSpec(id);
     return { mag: s.magSize, reserve: s.reserveAmmo };
   };
-  return { knife: m("knife"), deagle: m("deagle"), ak47: m("ak47"), m4a1: m("m4a1"), mp5: m("mp5"), shotgun: m("shotgun"), awp: m("awp") };
+  return {
+    knife: m("knife"), usp: m("usp"), deagle: m("deagle"), ak47: m("ak47"), m4a1: m("m4a1"),
+    famas: m("famas"), mp5: m("mp5"), p90: m("p90"), shotgun: m("shotgun"), scout: m("scout"), awp: m("awp"),
+  };
 }
 
 export function createCombatant(
@@ -145,6 +148,7 @@ export function createCombatant(
     yaw: sp.yaw, pitch: 0, eyeHeight: FPS_STAND_EYE,
     crouching: false, sprinting: false, grounded: true, coyoteTimer: 0, jumpBufferTimer: 0,
     hp: 100, maxHp: 100, armor: 50, money: 2400, moneyDeltaText: null, moneyDeltaTimer: 0,
+    inBuyZone: isPointInFpsBuyZone(sp.x, sp.z, team), buyZoneLockTimer: 0,
     heGrenades: 1, flashbangs: 1, blindTimer: 0, alive: true,
     respawnTimer: 0, spawnShieldTimer: 1.5,
     weapon: loadout.primary, prevWeapon: loadout.secondary, loadout: { ...loadout },
@@ -252,8 +256,9 @@ function respawnCombatant(st: FpsMatchState, c: FpsCombatantState, idx: number):
   c.x = sp.x; c.y = sp.y; c.z = sp.z;
   c.vx = 0; c.vy = 0; c.vz = 0;
   c.yaw = sp.yaw; c.pitch = 0;
-  c.crouching = false; c.grounded = true;
-  c.hp = c.maxHp; c.armor = 50; c.alive = true;
+  c.crouching = false; c.sprinting = false; c.grounded = true;
+  c.hp = c.maxHp; c.armor = 50; c.alive = true; c.blindTimer = 0; c.hurtIndicatorTimer = 0;
+  c.buyZoneLockTimer = 0; c.inBuyZone = isPointInFpsBuyZone(sp.x, sp.z, c.team);
   c.respawnTimer = 0; c.spawnShieldTimer = 1.5; c.deathAnimTimer = 0; c.hurtFlinchTimer = 0;
   c.scoped = false; c.reloadTimer = 0; c.reloadStagePlayed = 0; c.fireCooldown = 0.2; c.fireBufferTimer = 0;
   c.recoilPitch = 0; c.recoilYaw = 0; c.sprayIndex = 0; c.sprayResetTimer = 0; c.spreadBloom = 0;
@@ -352,6 +357,8 @@ export function stepFpsMatch(
     if (c.radarPingTimer > 0) c.radarPingTimer = Math.max(0, c.radarPingTimer - cDt);
     if (c.hurtIndicatorTimer > 0) c.hurtIndicatorTimer = Math.max(0, c.hurtIndicatorTimer - cDt);
     if (c.blindTimer > 0) c.blindTimer = Math.max(0, c.blindTimer - cDt);
+    if (c.buyZoneLockTimer > 0) c.buyZoneLockTimer = Math.max(0, c.buyZoneLockTimer - cDt);
+    c.inBuyZone = c.alive && c.buyZoneLockTimer <= 0 && isPointInFpsBuyZone(c.x, c.z, c.team);
     if (c.moneyDeltaTimer > 0) {
       c.moneyDeltaTimer = Math.max(0, c.moneyDeltaTimer - cDt);
       if (c.moneyDeltaTimer === 0) c.moneyDeltaText = null;
@@ -444,6 +451,7 @@ export function stepFpsMatch(
     if (c.isSelf && c.weapon !== prevW) st.cues.push({ kind: "equip", weapon: c.weapon });
 
     const spec = getFpsWeaponSpec(c.weapon);
+    if (inp.sprintHeld && c.scoped) c.scoped = false;
     if (inp.scopePressed && !spec.isMelee) c.scoped = !c.scoped;
     if (inp.reloadPressed && !spec.isMelee && c.reloadTimer <= 0 && c.ammoInMag < spec.magSize && c.ammoReserve > 0) {
       c.reloadTimer = spec.reloadSec;

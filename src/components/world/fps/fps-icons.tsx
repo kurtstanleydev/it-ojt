@@ -53,6 +53,37 @@ export function FpsWeaponIcon({
           <rect x="31" y="8.2" width="1.8" height="1.6" />
         </svg>
       );
+    case "famas":
+      return (
+        <svg viewBox="0 0 64 24" fill="currentColor" className={className} aria-hidden="true">
+          <path d="M4 11h14V7h22v4h6v1h14v2H46v1H33l-1.5 5h-3l1-5H19l-1 6h-3.2l.8-6H4z" />
+          <rect x="21" y="9" width="16" height="2" fill="#09090B" opacity="0.6" />
+        </svg>
+      );
+    case "p90":
+      return (
+        <svg viewBox="0 0 64 24" fill="currentColor" className={className} aria-hidden="true">
+          <path d="M8 10h24V8h10v2h8v1h6v2.2h-6v2.3H34l-3 3.5H12l-4-2.5z" />
+          <rect x="14" y="13" width="6" height="2.4" rx="1" fill="#09090B" opacity="0.65" />
+          <rect x="24" y="13" width="5" height="2.4" rx="1" fill="#09090B" opacity="0.65" />
+        </svg>
+      );
+    case "scout":
+      return (
+        <svg viewBox="0 0 64 24" fill="currentColor" className={className} aria-hidden="true">
+          <path d="M2 12l10-2h22v1h26v1.8H34v1.4h-7v3.8h-3v-3.8h-9l-2 3.8H9.5l1.5-3.8H2z" />
+          <path d="M22 6.5h13v2.2H22z" opacity="0.9" />
+          <rect x="25" y="8.7" width="1.6" height="1.3" />
+          <rect x="31" y="8.7" width="1.6" height="1.3" />
+        </svg>
+      );
+    case "usp":
+      return (
+        <svg viewBox="0 0 54 24" fill="currentColor" className={className} aria-hidden="true">
+          <path d="M6 7h20v4.5H16l-1.2 2.2H12l-2 6.8H6.2l2.2-8H6z" />
+          <rect x="26" y="7.5" width="21" height="3.6" rx="1" opacity="0.9" />
+        </svg>
+      );
     case "deagle":
       return (
         <svg viewBox="0 0 44 24" fill="currentColor" className={className} aria-hidden="true">
@@ -175,6 +206,17 @@ export function FpsBuyCrateIcon({ className = "h-4 w-4" }: IconProps) {
       <rect x="3" y="5" width="18" height="14" rx="2" />
       <path d="M3 10h18M9 10v9M15 10v9" opacity="0.7" />
       <path d="M8 5V3.5h8V5" />
+    </svg>
+  );
+}
+
+/** Iconic Classic CS 1.6 green Buy Zone shopping-cart indicator. */
+export function FpsBuyZoneCartIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <circle cx="9" cy="19.5" r="1.6" fill="currentColor" stroke="none" />
+      <circle cx="17.5" cy="19.5" r="1.6" fill="currentColor" stroke="none" />
+      <path d="M2.5 4.5h3l2.2 10.2h10.8l2.2-7.2H6.4" />
     </svg>
   );
 }

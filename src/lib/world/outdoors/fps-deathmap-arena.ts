@@ -209,9 +209,21 @@ export function buildFullScaleFpsDeathmapArena(
   const pickupMeshes = new Map<string, THREE.Group>();
   const pickupColors = { awp: "#10B981", medkit: "#EF4444", armor: "#38BDF8", ammo: "#F59E0B" } as const;
 
-  // 5. Dynamic Articulated Opponent Rigs Pool (shared geometries!)
+  // 5. Dynamic Articulated Opponent Rigs Pool (shared geometries + zero-GC seenIds set!)
   const opponentCache = createFpsOpponentAssetCache(three);
   const opponentRigs = new Map<string, ArticulatedOpponentRig>();
+  const seenIds = new Set<string>();
+
+  // 5b. Visual Buy Zone Ground Borders (subtle translucent green CS buy-zone perimeter strips)
+  const bzMat = new three.MeshBasicMaterial({ color: "#22C55E", transparent: true, opacity: 0.22, depthWrite: false });
+  for (let i = 0; i < map.buyZones.length; i += 1) {
+    const bz = map.buyZones[i]!;
+    const bw = bz.maxX - bz.minX;
+    const strip = new three.Mesh(new three.PlaneGeometry(bw, 0.35), bzMat);
+    strip.rotation.x = -Math.PI / 2;
+    strip.position.set((bz.minX + bz.maxX) * 0.5, 0.04, bz.minZ > 0 ? bz.minZ : bz.maxZ);
+    staticGroup.add(strip);
+  }
 
   // 6. Pooled Tracer Lines (zero per-frame geometry allocation)
   const MAX_TRACERS = 24;
@@ -333,7 +345,7 @@ export function buildFullScaleFpsDeathmapArena(
       }
 
       // Sync articulated opponents (including death collapse & hit flinch!)
-      const seenIds = new Set<string>();
+      seenIds.clear();
       const self = frame.self;
       const allowShadows = !isPotatoQuality(curQuality);
       for (let i = 0; i < frame.combatants.length; i += 1) {
@@ -354,6 +366,7 @@ export function buildFullScaleFpsDeathmapArena(
         if (!seenIds.has(id)) {
           root.remove(rig.root);
           rig.vestMat.dispose();
+          (rig.hpFill.material as THREE.Material).dispose();
           opponentRigs.delete(id);
         }
       }

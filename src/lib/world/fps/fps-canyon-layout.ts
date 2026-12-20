@@ -2,6 +2,7 @@ import type {
   FpsBlockKind,
   FpsBotWaypoint,
   FpsBoxObstacle,
+  FpsBuyZone,
   FpsPickupAnchor,
   FpsRampSurface,
   FpsSpawnPoint,
@@ -173,4 +174,9 @@ export const FPS_CANYON_WAYPOINTS: readonly FpsBotWaypoint[] = [
   { id: 10, x: -15, y: 0, z: -15, neighbors: [4, 7, 8, 12] },
   { id: 11, x: 15, y: 0, z: -15, neighbors: [5, 7, 9, 12] },
   { id: 12, x: 0, y: 0, z: -26, neighbors: [10, 11] },
+];
+
+export const FPS_CANYON_BUY_ZONES: readonly FpsBuyZone[] = [
+  { id: "cyn-bz-south", minX: -32, maxX: 32, minZ: 18, maxZ: 29, team: "alpha" },
+  { id: "cyn-bz-north", minX: -32, maxX: 32, minZ: -29, maxZ: -18, team: "bravo" },
 ];

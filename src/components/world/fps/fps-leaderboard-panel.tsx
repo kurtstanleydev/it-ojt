@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Award, Crosshair, RefreshCw, Trophy } from "lucide-react";
+import { Award, RefreshCw, Trophy } from "lucide-react";
+import { FpsWeaponIcon } from "@/components/world/fps/fps-icons";
 import {
   computeHeadshotPct,
   computeKdRatio,
@@ -30,9 +31,75 @@ const RANK_STYLE: Record<FpsRankTier, string> = {
   Silver: "border-white/15 bg-white/5 text-zinc-300",
 };
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? parts[0]?.[1] ?? "")).toUpperCase() || "OP";
+const SKIN_PALETTE = ["#F7D5B0", "#E8B98E", "#C99264", "#A46F48", "#F2C7A2"] as const;
+const HAIR_PALETTE = ["#1E293B", "#3B2417", "#0F172A", "#573A26", "#27272A"] as const;
+const VISOR_PALETTE = ["#38BDF8", "#F59E0B", "#10B981", "#F43F5E", "#A855F7"] as const;
+
+function nameHash(name: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < name.length; i += 1) {
+    h = Math.imul(h ^ name.charCodeAt(i), 16777619);
+  }
+  return Math.abs(h);
+}
+
+/**
+ * Renders a teammate's real uploaded face photo (`avatarUrl`) when available,
+ * or a crisp illustrated tactical face portrait deterministically styled from their name.
+ */
+export function FpsPlayerFaceAvatar({
+  name,
+  avatarUrl,
+  size = "md",
+  ringClass = "ring-white/25",
+}: {
+  name: string;
+  avatarUrl: string | null;
+  size?: "sm" | "md" | "lg";
+  ringClass?: string;
+}) {
+  const dim = size === "lg" ? "h-12 w-12" : size === "md" ? "h-8 w-8" : "h-6 w-6";
+  if (avatarUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={avatarUrl}
+        alt={name}
+        className={`${dim} shrink-0 rounded-full object-cover ring-2 ${ringClass}`}
+      />
+    );
+  }
+  const h = nameHash(name);
+  const skin = SKIN_PALETTE[h % SKIN_PALETTE.length]!;
+  const hair = HAIR_PALETTE[(h >> 3) % HAIR_PALETTE.length]!;
+  const accent = VISOR_PALETTE[(h >> 6) % VISOR_PALETTE.length]!;
+
+  return (
+    <span
+      className={`inline-flex ${dim} shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-900 ring-2 ${ringClass}`}
+      aria-label={name}
+    >
+      <svg viewBox="0 0 40 40" className="h-full w-full" aria-hidden="true">
+        <rect width="40" height="40" fill="#18181B" />
+        {/* Tactical collar / shoulders */}
+        <path d="M5 40c2-7.5 8-11 15-11s13 3.5 15 11z" fill={accent} opacity="0.85" />
+        <path d="M13 29h14l-2 11H15z" fill="#0F172A" opacity="0.55" />
+        {/* Head & ears */}
+        <circle cx="11.5" cy="20" r="2.2" fill={skin} />
+        <circle cx="28.5" cy="20" r="2.2" fill={skin} />
+        <circle cx="20" cy="19.5" r="8.5" fill={skin} />
+        {/* Hair / tactical helmet dome */}
+        <path d="M11 18c0-6 4-10.5 9-10.5s9 4.5 9 10.5c-2.5-2.2-5.5-3-9-3s-6.5.8-9 3z" fill={hair} />
+        {/* Tactical headset band + mic */}
+        <path d="M10.5 18.5v4M29.5 18.5v4" stroke="#334155" strokeWidth="2" strokeLinecap="round" />
+        <path d="M11 22.5l5 2" stroke="#475569" strokeWidth="1.2" strokeLinecap="round" />
+        {/* Expressive eyes & confident grin */}
+        <circle cx="16.8" cy="19.8" r="1.25" fill="#0F172A" />
+        <circle cx="23.2" cy="19.8" r="1.25" fill="#0F172A" />
+        <path d="M17.2 23.8c1.5 1.1 4.1 1.1 5.6 0" fill="none" stroke="#7C4A2B" strokeWidth="1.2" strokeLinecap="round" />
+      </svg>
+    </span>
+  );
 }
 
 export function FpsLeaderboardPanel({
@@ -74,6 +141,7 @@ export function FpsLeaderboardPanel({
   }, [entries, filter]);
 
   const visible = compact ? ranked.slice(0, 5) : ranked;
+  const podium = !compact && ranked.length > 0 ? ranked.slice(0, 3) : [];
   const selfRow = ranked.find((r) => r.userId === currentUserId);
   const selfRank = selfRow ? ranked.indexOf(selfRow) + 1 : null;
 
@@ -118,6 +186,44 @@ export function FpsLeaderboardPanel({
         </div>
       )}
 
+      {/* Top-3 Teammate Face Podium Cards */}
+      {podium.length > 0 && (
+        <div className="grid grid-cols-3 gap-2">
+          {podium.map((row, idx) => {
+            const ring =
+              idx === 0
+                ? "ring-amber-400"
+                : idx === 1
+                  ? "ring-zinc-300"
+                  : "ring-orange-400";
+            const border =
+              idx === 0
+                ? "border-amber-400/50 bg-amber-400/10"
+                : idx === 1
+                  ? "border-zinc-300/30 bg-white/[0.04]"
+                  : "border-orange-400/35 bg-orange-400/10";
+            return (
+              <div
+                key={row.userId}
+                className={`flex flex-col items-center rounded-xl border p-2.5 text-center font-mono ${border}`}
+              >
+                <span className="mb-1 text-[10px] font-black text-amber-300">#{idx + 1}</span>
+                <FpsPlayerFaceAvatar name={row.name} avatarUrl={row.avatarUrl} size="lg" ringClass={ring} />
+                <p className="mt-1.5 w-full truncate font-sans text-xs font-bold text-white">{row.name}</p>
+                <span className={`mt-0.5 rounded border px-1.5 py-0.5 text-[9px] font-semibold ${RANK_STYLE[row.rankTier]}`}>
+                  {row.rankTier}
+                </span>
+                <div className="mt-1.5 flex items-center gap-1.5 text-[10px] tabular-nums text-zinc-300">
+                  <span className="font-bold text-emerald-400">{row.viewWins}W</span>
+                  <span>{row.viewKills}K</span>
+                  <span>{row.viewKd.toFixed(2)}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {!compact && selfRow && selfRank !== null && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/35 bg-amber-400/10 px-3 py-2 font-mono">
           <div className="flex items-center gap-2">
@@ -127,7 +233,7 @@ export function FpsLeaderboardPanel({
               {selfRow.rankTier}
             </span>
           </div>
-          <div className="flex items-center gap-3 text-[11px] text-zinc-200 tabular-nums">
+          <div className="flex items-center gap-3 text-[11px] tabular-nums text-zinc-200">
             <span>{selfRow.viewWins}W</span>
             <span>{selfRow.viewKills}K</span>
             <span>{selfRow.viewKd.toFixed(2)} K/D</span>
@@ -159,7 +265,7 @@ export function FpsLeaderboardPanel({
                     : "border-white/10 bg-white/[0.04] text-zinc-200"
                 }`}
               >
-                <div className="flex min-w-0 items-center gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
                   <span
                     className={`w-5 text-center text-[11px] font-black tabular-nums ${
                       idx === 0
@@ -173,47 +279,36 @@ export function FpsLeaderboardPanel({
                   >
                     #{idx + 1}
                   </span>
-                  {row.avatarUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={row.avatarUrl}
-                      alt=""
-                      className="h-6 w-6 shrink-0 rounded-full object-cover ring-1 ring-white/20"
-                    />
-                  ) : (
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/10 text-[10px] font-bold">
-                      {getInitials(row.name)}
-                    </span>
-                  )}
+                  <FpsPlayerFaceAvatar
+                    name={row.name}
+                    avatarUrl={row.avatarUrl}
+                    size={compact ? "sm" : "md"}
+                    ringClass={isMe ? "ring-amber-400" : "ring-white/25"}
+                  />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span className="truncate font-sans text-xs font-semibold">{row.name}</span>
                       {!compact && (
-                        <span className={`hidden sm:inline rounded border px-1 py-0.2 text-[9px] font-semibold ${RANK_STYLE[row.rankTier]}`}>
+                        <span className={`hidden rounded border px-1 py-0.2 text-[9px] font-semibold sm:inline ${RANK_STYLE[row.rankTier]}`}>
                           {row.rankTier}
                         </span>
                       )}
                     </div>
                     {!compact && (
                       <p className="flex items-center gap-1.5 text-[10px] text-zinc-400">
-                        <Crosshair className="h-2.5 w-2.5" />
+                        <FpsWeaponIcon weapon={row.favoriteWeapon} className="h-3 w-7 text-zinc-300" />
                         <span>{getFpsWeaponSpec(row.favoriteWeapon).shortName}</span>
-                        <span>·</span>
-                        <span>Best {row.bestStreak} streak</span>
+                        <span>· {row.viewMatches}m</span>
+                        <span>· {row.bestStreak} streak</span>
                       </p>
                     )}
                   </div>
                 </div>
-
                 <div className="flex shrink-0 items-center gap-2.5 text-[11px] tabular-nums">
-                  <span className="font-bold text-amber-300">{row.viewWins}W</span>
+                  <span className="font-bold text-emerald-400">{row.viewWins}W</span>
                   <span>{row.viewKills}K</span>
-                  <span className="text-zinc-400">{row.viewKd.toFixed(2)}</span>
-                  {!compact && (
-                    <span className="hidden w-11 text-right text-emerald-300 sm:inline">
-                      {row.viewHsPct}% HS
-                    </span>
-                  )}
+                  <span className="text-amber-300">{row.viewKd.toFixed(2)}</span>
+                  {!compact && <span className="hidden text-sky-300 sm:inline">{row.viewHsPct}% HS</span>}
                 </div>
               </div>
             );

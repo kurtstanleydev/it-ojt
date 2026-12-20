@@ -128,7 +128,6 @@ export function fireCombatantWeapon(st: FpsMatchState, c: FpsCombatantState): vo
         c.reloadTimer = spec.reloadSec;
         c.reloadStagePlayed = 0;
         c.scoped = false;
-        if (c.isSelf) st.cues.push({ kind: "reload_mag_out", weapon: c.weapon });
       } else {
         // Zero-ammo auto-switch so the player is never stuck unable to shoot!
         const secId = c.loadout.secondary;
@@ -224,6 +223,8 @@ export function fireCombatantWeapon(st: FpsMatchState, c: FpsCombatantState): vo
         victim.hp = Math.max(0, victim.hp - hpDmg);
         victim.hitFlashTimer = 0.18;
         victim.hurtFlinchTimer = 0.18;
+        victim.buyZoneLockTimer = 5.0;
+        victim.inBuyZone = false;
         lastHitTargetId = victim.id;
         lastDamage += hpDmg;
         lastHeadshot = lastHeadshot || hit.headshot;
@@ -400,6 +401,8 @@ export function applyFpsRemoteEvent(
   if (self && ev.hitUserId === self.id && ev.damage && self.alive && self.spawnShieldTimer <= 0) {
     const attacker = st.combatants.find((c) => c.id === ev.userId);
     self.hp = Math.max(0, self.hp - ev.damage);
+    self.buyZoneLockTimer = 5.0;
+    self.inBuyZone = false;
     self.hurtIndicatorTimer = 0.65;
     if (attacker) self.hurtAngleRad = Math.atan2(attacker.x - self.x, attacker.z - self.z) - self.yaw;
     st.cues.push({ kind: "hurt" });

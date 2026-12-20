@@ -293,7 +293,8 @@ describe("OJT Deathmap Arena FPS simulation & physics", () => {
     // Firing window in South Fort (x = -3.2, y = 1.75) has clear sightline through the bunker wall!
     expect(hasFpsLineOfSight(-3.2, 1.75, 21.5, -3.2, 1.75, 14.0)).toBe(true);
 
-    // 2. Classic CS Buy Menu, Auto-Buy (F1) & money deduction
+    // 2. Classic CS Buy Zone + Buy Menu + Auto-Buy (F1) + Extended Arsenal
+    expect(self.inBuyZone).toBe(true); // spawns inside South Fort Buy Zone
     self.money = 4600;
     self.armor = 50;
     self.loadout.primary = "mp5";
@@ -301,12 +302,32 @@ describe("OJT Deathmap Arena FPS simulation & physics", () => {
     self.flashbangs = 0;
     expect(getFpsAutoBuySequence(self)).toEqual(["armor", "m4a1", "hegrenade", "flashbang"]);
 
-    self.money = 2400;
+    self.money = 3500;
     self.armor = 50;
-    expect(buySelfFpsItem(st, "awp").ok).toBe(false); // $4750 > $2400
+    expect(buySelfFpsItem(st, "awp").ok).toBe(false); // $4750 > $3500
     expect(buySelfFpsItem(st, "armor").ok).toBe(true);
     expect(self.armor).toBe(100);
-    expect(self.money).toBe(1750);
+    expect(buySelfFpsItem(st, "scout").ok).toBe(true);
+    expect(self.weapon).toBe("scout");
+    expect(self.money).toBe(100);
+
+    // Leaving the Buy Zone disables buying immediately
+    self.x = 0; self.z = 0;
+    stepFpsMatch(st, emptyInput(), DEFAULT_FPS_CONTROL_SETTINGS, 0.016);
+    expect(self.inBuyZone).toBe(false);
+    self.money = 5000;
+    expect(buySelfFpsItem(st, "usp").ok).toBe(false);
+
+    // Returning to Buy Zone restores buying, but getting hit locks Buy Zone for 5s
+    self.x = 0; self.z = 26;
+    stepFpsMatch(st, emptyInput(), DEFAULT_FPS_CONTROL_SETTINGS, 0.016);
+    expect(self.inBuyZone).toBe(true);
+    expect(buySelfFpsItem(st, "usp").ok).toBe(true);
+    expect(self.loadout.secondary).toBe("usp");
+    self.buyZoneLockTimer = 5.0;
+    stepFpsMatch(st, emptyInput(), DEFAULT_FPS_CONTROL_SETTINGS, 0.016);
+    expect(self.inBuyZone).toBe(false);
+    expect(buySelfFpsItem(st, "p90").ok).toBe(false);
 
     // 3. Throw HE grenade -> launches physics projectile & detonates after fuse
     self.heGrenades = 1;

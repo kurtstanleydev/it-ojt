@@ -16,7 +16,7 @@
 | Layout, hitboxes, pathfinding, realtime helpers | `src/lib/world/world.test.ts` |
 | Visual WebGL2 + DOM HUD | `npm run verify:visual -- --presets=badm,kart,island` |
 
-## `src/lib/world` (276 files)
+## `src/lib/world` (277 files)
 
 ### (root)
 - `avatar-accessories.ts` (365L) — buildAvatarAccessory
@@ -35,7 +35,7 @@
 - `realtime-helpers.ts` (458L) — computeShopSpawnOffset, makeWorldActivityId, normalizeAvatarStyle
 - `sfx-basketball.ts` (191L) — releaseBasketballAudio, playBasketballSfx
 - `sfx-desk.ts` (103L) — playDeskCustomizeSfx, releaseDeskAudio
-- `sfx-fps.ts` (172L) — playFpsSoundCues, releaseFpsAudio
+- `sfx-fps.ts` (173L) — playFpsSoundCues, releaseFpsAudio
 - `sfx-kart.ts` (282L) — playKartBoxShatterSfx, playKartRouletteTickSfx, playKartItemLockSfx
 - `sfx-racquet.ts` (279L) — releaseRacquetAudio, playRacquetSfx
 - `sfx.ts` ([!499L]) — playWorldChime, playShopDoorChime, playJumpBoing
@@ -134,17 +134,17 @@
 
 ### fps
 - `fps/fps-bot-ai.ts` (236L) — computeFpsBotInputInto
-- `fps/fps-canyon-layout.ts` (176L) — FPS_CANYON_HALF_X, FPS_CANYON_HALF_Z, FPS_CANYON_FORT_ROOF_Y
-- `fps/fps-combat.ts` (408L) — handleFpsKill, fireCombatantWeapon, applyMobileAimAssist
-- `fps/fps-deathmap-layout.ts` (224L) — FPS_ARENA_HALF_SIZE, FPS_CATWALK_Y, FPS_DEATHMAP_BOXES
-- `fps/fps-economy.ts` (320L) — FPS_MAX_MONEY, FPS_BUY_CATALOG, getKillCashReward
+- `fps/fps-canyon-layout.ts` (182L) — FPS_CANYON_HALF_X, FPS_CANYON_HALF_Z, FPS_CANYON_FORT_ROOF_Y
+- `fps/fps-combat.ts` (411L) — handleFpsKill, fireCombatantWeapon, applyMobileAimAssist
+- `fps/fps-deathmap-layout.ts` (238L) — FPS_ARENA_HALF_SIZE, FPS_CATWALK_Y, FPS_DEATHMAP_BOXES
+- `fps/fps-economy.ts` (338L) — FPS_MAX_MONEY, FPS_BUY_CATALOG, getKillCashReward
 - `fps/fps-leaderboard-service.ts` (192L) — fpsMatchResultSchema, parseFpsCareerStats, mergeFpsMatchIntoCareer
 - `fps/fps-leaderboard-types.ts` (97L) — createEmptyModeBucket, createEmptyFpsCareerStats, computeFpsRankTier
-- `fps/fps-maps.ts` (85L) — FPS_MAPS, FPS_MAP_LIST, getActiveFpsMap
+- `fps/fps-maps.ts` (102L) — FPS_MAPS, FPS_MAP_LIST, getActiveFpsMap
 - `fps/fps-physics.ts` ([!488L]) — FPS_PLAYER_RADIUS, FPS_STAND_HEIGHT, FPS_CROUCH_HEIGHT
-- `fps/fps-sim.ts` ([!486L]) — createDefaultFpsConfig, createCombatant, createFpsMatchState
-- `fps/fps-types.ts` ([!468L]) — FPS_CONTROLS_STORAGE_KEY, DEFAULT_FPS_KEYBINDS, DEFAULT_FPS_CONTROL_SETTINGS
-- `fps/fps-weapons.ts` (290L) — FPS_WEAPONS, FPS_PRIMARY_WEAPON_IDS, getFpsWeaponSpec
+- `fps/fps-sim.ts` ([!494L]) — createDefaultFpsConfig, createCombatant, createFpsMatchState
+- `fps/fps-types.ts` ([!479L]) — FPS_CONTROLS_STORAGE_KEY, DEFAULT_FPS_KEYBINDS, DEFAULT_FPS_CONTROL_SETTINGS
+- `fps/fps-weapons.ts` (429L) — FPS_WEAPONS, FPS_PRIMARY_WEAPON_IDS, getFpsWeaponSpec
 
 ### games
 - `games/boxing-sim.ts` ([!497L]) — createBoxingSim, joinBoxingSimRed, startNextBoxingSimRound
@@ -215,10 +215,11 @@
 - `outdoors/foliage-instanced.ts` (460L) — buildInstancedFoliage
 - `outdoors/fps-arena-props.ts` (212L) — addFpsArenaTacticalProps, addFpsCanyonTacticalProps
 - `outdoors/fps-compound.ts` (212L) — FPS_COMPOUND_POS, FPS_INTERACT_POS, buildFpsCompoundHitboxes
-- `outdoors/fps-deathmap-arena.ts` ([!475L]) — buildFullScaleFpsDeathmapArena
+- `outdoors/fps-deathmap-arena.ts` ([!488L]) — buildFullScaleFpsDeathmapArena
 - `outdoors/fps-opponent-rig.ts` (311L) — createFpsOpponentAssetCache, createArticulatedOpponentRig, syncArticulatedOpponentRig
-- `outdoors/fps-viewmodel.ts` (259L) — createFpsViewmodelRig
-- `outdoors/fps-weapon-models.ts` (367L) — createFpsWeaponMaterials, buildDetailedFpsWeaponModel
+- `outdoors/fps-viewmodel.ts` (264L) — createFpsViewmodelRig
+- `outdoors/fps-weapon-models-extra.ts` (194L) — buildExtraFpsWeaponModel
+- `outdoors/fps-weapon-models.ts` (372L) — createFpsWeaponMaterials, buildDetailedFpsWeaponModel
 - `outdoors/island-geometry.ts` (112L) — palmLeaf, palmTrunk, lagoonGeometry
 - `outdoors/jeepney-builder.ts` (363L) — buildPhilippineJeepneyRig
 - `outdoors/jeepney-parts.ts` (413L) — extrudeSideProfileZ, buildJeepneyFrontAndRoof, buildJeepneyWheels
@@ -328,7 +329,7 @@
 - `vehicles/speed-hump-physics.ts` (126L) — createHumpSuspensionState, stepVehicleHumpSuspension
 - `vehicles/vehicle-hitboxes.ts` (382L) — MOTO_CAPSULE_HALF_LEN, MOTO_CAPSULE_RADIUS, TRICYCLE_SIDECAR_OFFSET_X
 
-## `src/components/world` (110 files)
+## `src/components/world` (111 files)
 
 ### (root)
 - `use-store-experience.ts` (339L) — useStoreExperience
@@ -427,15 +428,16 @@
 - `world-workspace.tsx` ([!492L]) — WorldWorkspace
 
 ### fps
-- `fps/fps-buy-menu.tsx` (360L) — FpsBuyMenu
+- `fps/fps-buy-menu.tsx` (371L) — FpsBuyMenu
 - `fps/fps-controls-sheet.tsx` (286L) — FpsControlsSheet
 - `fps/fps-crosshair-overlay.tsx` (110L) — FpsCrosshairOverlay
-- `fps/fps-hud.tsx` ([!496L]) — FpsHud
-- `fps/fps-icons.tsx` (180L) — FpsWeaponIcon, FpsFireIcon, FpsScopeIcon
-- `fps/fps-leaderboard-panel.tsx` (225L) — FpsLeaderboardPanel
+- `fps/fps-hud-bottom-bar.tsx` (153L) — FpsHudBottomBar
+- `fps/fps-hud.tsx` (410L) — FpsHud
+- `fps/fps-icons.tsx` (222L) — FpsWeaponIcon, FpsFireIcon, FpsScopeIcon
+- `fps/fps-leaderboard-panel.tsx` (320L) — FpsPlayerFaceAvatar, FpsLeaderboardPanel
 - `fps/fps-lobby-modal.tsx` (384L) — FpsLobbyModal
 - `fps/fps-mobile-controls.tsx` (418L) — FpsMobileControls
-- `fps/fps-post-match-modal.tsx` (122L) — FpsPostMatchModal
+- `fps/fps-post-match-modal.tsx` (132L) — FpsPostMatchModal
 - `fps/fps-radar-minimap.tsx` (105L) — FpsRadarMinimap
 - `fps/use-fps-controls.ts` (80L) — useFpsControlSettings
 - `fps/world-fps-layer.tsx` (302L) — WorldFpsLayer

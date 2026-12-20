@@ -222,3 +222,17 @@ export const FPS_BOT_WAYPOINTS: readonly FpsBotWaypoint[] = [
   { id: 22, x: 26, y: 0, z: 21.8, neighbors: [3, 8] },
   { id: 23, x: 26, y: 0, z: -21.8, neighbors: [15, 8] },
 ];
+
+export interface FpsBuyZone {
+  readonly id: string;
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minZ: number;
+  readonly maxZ: number;
+  readonly team: "alpha" | "bravo" | "any";
+}
+
+export const FPS_DEATHMAP_BUY_ZONES: readonly FpsBuyZone[] = [
+  { id: "dm-bz-south", minX: -38, maxX: 38, minZ: 28, maxZ: 44, team: "alpha" },
+  { id: "dm-bz-north", minX: -38, maxX: 38, minZ: -44, maxZ: -28, team: "bravo" },
+];

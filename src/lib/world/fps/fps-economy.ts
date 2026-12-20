@@ -21,12 +21,16 @@ export interface FpsBuyCatalogEntry {
 }
 
 export const FPS_BUY_CATALOG: readonly FpsBuyCatalogEntry[] = [
-  { id: "mp5", name: "MP5-Navy", shortName: "MP5", category: "primary", price: 1500, desc: "High mobility SMG · +$600/kill" },
+  { id: "usp", name: "USP .45 Tactical", shortName: "USP .45", category: "secondary", price: 500, desc: "Silenced precision sidearm · Crisp headshots" },
+  { id: "deagle", name: "Desert Eagle", shortName: "DEAGLE", category: "secondary", price: 700, desc: "Heavy .50 hand cannon · High pen" },
   { id: "shotgun", name: "M3 Pump", shortName: "SHOTGUN", category: "primary", price: 1700, desc: "7-pellet close burst · +$600/kill" },
+  { id: "mp5", name: "MP5-Navy", shortName: "MP5", category: "primary", price: 1500, desc: "High mobility SMG · +$600/kill" },
+  { id: "p90", name: "FN P90", shortName: "P90", category: "primary", price: 2350, desc: "50-round rapid-fire rush SMG · +$600/kill" },
+  { id: "famas", name: "FAMAS F1", shortName: "FAMAS", category: "primary", price: 2250, desc: "Affordable fast-fire tactical rifle" },
   { id: "ak47", name: "AK-47", shortName: "AK-47", category: "primary", price: 2700, desc: "1-tap headshot rifle · High dmg" },
   { id: "m4a1", name: "M4A1 Tactical", shortName: "M4A1", category: "primary", price: 3100, desc: "Suppressed tight recoil rifle" },
+  { id: "scout", name: "Steyr Scout", shortName: "SCOUT", category: "primary", price: 2750, desc: "Lightweight fast-peek sniper w/ scope" },
   { id: "awp", name: "AWP Magnum", shortName: "AWP", category: "primary", price: 4750, desc: "1-shot bolt-action sniper" },
-  { id: "deagle", name: "Desert Eagle", shortName: "DEAGLE", category: "secondary", price: 700, desc: "Heavy .50 hand cannon" },
   { id: "armor", name: "Kevlar + Helmet", shortName: "ARMOR", category: "gear", price: 650, desc: "Refill armor to 100" },
   { id: "ammo", name: "Full Ammo Pack", shortName: "AMMO", category: "gear", price: 250, desc: "Max primary & sidearm ammo" },
   { id: "hegrenade", name: "HE Grenade", shortName: "HE FRAG", category: "gear", price: 300, desc: "High-explosive frag (G, max 2)" },
@@ -37,7 +41,7 @@ export function getKillCashReward(weapon: FpsWeaponId | "hegrenade", headshot: b
   const base =
     weapon === "knife"
       ? 1500
-      : weapon === "mp5" || weapon === "shotgun"
+      : weapon === "mp5" || weapon === "p90" || weapon === "shotgun"
         ? 600
         : weapon === "awp"
           ? 100
@@ -67,9 +71,15 @@ export function getFpsAutoBuySequence(c: FpsCombatantState): FpsBuyItemId[] {
   const tierOrder: readonly { id: FpsBuyItemId; price: number }[] = [
     { id: "m4a1", price: 3100 },
     { id: "ak47", price: 2700 },
+    { id: "famas", price: 2250 },
     { id: "mp5", price: 1500 },
   ];
-  const hasRifle = c.loadout.primary === "ak47" || c.loadout.primary === "m4a1" || c.loadout.primary === "awp";
+  const hasRifle =
+    c.loadout.primary === "ak47" ||
+    c.loadout.primary === "m4a1" ||
+    c.loadout.primary === "famas" ||
+    c.loadout.primary === "scout" ||
+    c.loadout.primary === "awp";
   if (!hasRifle) {
     for (const pick of tierOrder) {
       if (budget >= pick.price && c.loadout.primary !== pick.id) {
@@ -95,6 +105,10 @@ export function buyFpsItem(
   c: FpsCombatantState,
   itemId: FpsBuyItemId,
 ): { ok: boolean; reason?: string } {
+  if (!c.alive || !c.inBuyZone) {
+    if (c.isSelf) st.cues.push({ kind: "buy_fail" });
+    return { ok: false, reason: "Outside buy zone" };
+  }
   const entry = FPS_BUY_CATALOG.find((e) => e.id === itemId);
   if (!entry) return { ok: false, reason: "Unknown item" };
   if (c.money < entry.price) {
@@ -103,7 +117,7 @@ export function buyFpsItem(
   }
 
   if (entry.category === "primary") {
-    const wid = entry.id as Exclude<FpsWeaponId, "knife" | "deagle">;
+    const wid = entry.id as Exclude<FpsWeaponId, "knife" | "usp" | "deagle">;
     awardFpsMoney(c, -entry.price);
     c.loadout.primary = wid;
     if (c.isSelf) st.config.loadout = { ...st.config.loadout, primary: wid };
@@ -112,9 +126,11 @@ export function buyFpsItem(
     return { ok: true };
   }
 
-  if (entry.id === "deagle") {
+  if (entry.id === "deagle" || entry.id === "usp") {
     awardFpsMoney(c, -entry.price);
-    equipFpsWeapon(c, "deagle", true);
+    c.loadout.secondary = entry.id;
+    if (c.isSelf) st.config.loadout = { ...st.config.loadout, secondary: entry.id };
+    equipFpsWeapon(c, entry.id, true);
     if (c.isSelf) st.cues.push({ kind: "buy" });
     return { ok: true };
   }
@@ -291,6 +307,8 @@ export function stepFpsGrenades(st: FpsMatchState, dt: number): void {
         target.hp = Math.max(0, target.hp - hpDmg);
         target.hitFlashTimer = 0.22;
         target.hurtFlinchTimer = 0.22;
+        target.buyZoneLockTimer = 5.0;
+        target.inBuyZone = false;
         if (target.isSelf) {
           target.hurtAngleRad = Math.atan2(g.x - target.x, g.z - target.z) - target.yaw;
           target.hurtIndicatorTimer = 0.7;
