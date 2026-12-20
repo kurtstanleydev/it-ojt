@@ -154,6 +154,7 @@ export function WorldActiveModal({
   if (activePanel.kind === "desk") {
     const member = memberById.get(activePanel.memberId);
     if (!member) return null;
+    const perms = initialData.viewerPermissions;
     return (
       <WorldDeskPanel
         key={`${member.id}:${activePanel.initialTab ?? "overview"}`}
@@ -162,6 +163,8 @@ export function WorldActiveModal({
         defaultBreakMinutes={stats.defaultBreakMinutes}
         isSelf={member.id === currentUserId}
         isSitting={isSitting}
+        viewerCanSeeTimeline={perms?.canSeeTimeline ?? true}
+        viewerCanUpload={perms?.canUpload ?? true}
         initialTab={activePanel.initialTab}
         onToggleSit={onToggleSit}
         onWave={() => onWaveAt(member)}
@@ -193,6 +196,7 @@ export function WorldActiveModal({
         posts={corkboardPosts}
         currentUserId={currentUserId}
         currentUserFirstName={currentUserFirstName}
+        viewerCanSeeFeed={initialData.viewerPermissions?.canSeeFeed ?? true}
         onPostCreated={onPostCreated}
         onPostDeleted={onPostDeleted}
         onClose={onClose}

@@ -212,6 +212,7 @@ export interface WorldMemberSnapshot {
   todayRenderedHours: number;
   todaySummary: string;
   loggedDaysCount: number;
+  hasDesk?: boolean;
   preferredDeskIndex?: number | null;
   worldStyle?: WorldAvatarStyle | null;
   deskStyle?: SavedWorldDeskStyle | null;
@@ -258,6 +259,11 @@ export interface WorldWorkspaceStats {
 export interface WorldInitialData {
   workspaceName: string;
   organizationName: string;
+  viewerPermissions?: {
+    canSeeTimeline: boolean;
+    canSeeFeed: boolean;
+    canUpload: boolean;
+  };
   currentUserId: string;
   isAdmin: boolean;
   initialWorldStyle: WorldAvatarStyle | null;

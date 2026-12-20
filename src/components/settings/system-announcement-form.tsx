@@ -228,6 +228,71 @@ export function SystemAnnouncementForm({
           />
         </div>
 
+        {message.trim() ? (
+          <div className="space-y-1.5">
+            <span className="block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Live banner preview
+            </span>
+            <div
+              className={cn(
+                "flex items-start gap-3 rounded-xl border px-3.5 py-2.5",
+                tone === "urgent"
+                  ? "border-destructive/30 bg-destructive/[0.08]"
+                  : tone === "warning"
+                    ? "border-amber-500/30 bg-amber-500/[0.08]"
+                    : "border-primary/25 bg-primary/[0.06]",
+              )}
+            >
+              <span
+                className={cn(
+                  "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
+                  tone === "urgent"
+                    ? "bg-destructive/15 text-destructive"
+                    : tone === "warning"
+                      ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                      : "bg-primary/12 text-primary",
+                )}
+              >
+                {tone === "urgent" ? (
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                ) : tone === "warning" ? (
+                  <Info className="h-3.5 w-3.5" />
+                ) : (
+                  <Megaphone className="h-3.5 w-3.5" />
+                )}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span
+                    className={cn(
+                      "inline-flex items-center rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider",
+                      tone === "urgent"
+                        ? "bg-destructive/15 text-destructive"
+                        : tone === "warning"
+                          ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                          : "bg-primary/12 text-primary",
+                    )}
+                  >
+                    {tone === "urgent"
+                      ? "Urgent"
+                      : tone === "warning"
+                        ? "Notice"
+                        : "Announcement"}
+                  </span>
+                  {title.trim() ? (
+                    <p className="text-[13px] font-semibold leading-snug text-foreground">
+                      {title.trim()}
+                    </p>
+                  ) : null}
+                </div>
+                <p className="mt-1 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-foreground/90">
+                  {message.trim()}
+                </p>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="space-y-1.5">
             <label

@@ -216,6 +216,7 @@ interface FeedCommentComposerProps {
   draft: string;
   isSubmitting: boolean;
   replyTargetName: string | null;
+  placeholder?: string;
   onDraftChange: (value: string) => void;
   onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
   onCancelReply: () => void;
@@ -230,6 +231,7 @@ export function FeedCommentComposer({
   draft,
   isSubmitting,
   replyTargetName,
+  placeholder,
   onDraftChange,
   onKeyDown,
   onCancelReply,
@@ -283,7 +285,7 @@ export function FeedCommentComposer({
             placeholder={
               replyTargetName
                 ? `Reply to ${getReplyFirstName(replyTargetName)}…`
-                : "Add a comment…"
+                : (placeholder ?? "Add a comment…")
             }
             aria-label={
               replyTargetName

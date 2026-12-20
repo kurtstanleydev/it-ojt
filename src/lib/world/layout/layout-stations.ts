@@ -302,7 +302,8 @@ export const DESK_H = 54;
 export function buildDeskSlots(
   members: readonly WorldMemberSnapshot[],
 ): WorldDeskSlot[] {
-  const maxPreferred = members.reduce((maxIdx, m) => {
+  const deskMembers = members.filter((m) => m.hasDesk !== false);
+  const maxPreferred = deskMembers.reduce((maxIdx, m) => {
     const idx = m.preferredDeskIndex;
     return typeof idx === "number" && idx >= 0 && idx < DESK_POSITIONS.length
       ? Math.max(maxIdx, idx + 1)
@@ -310,13 +311,13 @@ export function buildDeskSlots(
   }, 0);
   const count = Math.min(
     DESK_POSITIONS.length,
-    Math.max(8, members.length, maxPreferred),
+    Math.max(8, deskMembers.length, maxPreferred),
   );
   const assigned: Array<string | null> = Array.from({ length: count }, () => null);
   const unassignedMembers: WorldMemberSnapshot[] = [];
 
-  // Pass 1: Honor each member's explicit chosen desk slot first (no collisions).
-  for (const member of members) {
+  // Pass 1: Honor each OJT member's explicit chosen desk slot first (no collisions).
+  for (const member of deskMembers) {
     const pref = member.preferredDeskIndex;
     if (
       typeof pref === "number" &&

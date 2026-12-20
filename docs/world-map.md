@@ -53,8 +53,8 @@
 - `three-town-shops.ts` (127L) — buildThreeTownShops
 - `three-utils.ts` (200L) — createHitProxyKit, makeHitProxy, makeFaceBox
 - `three-vfx.ts` (399L) — createWorldVfxSystem
-- `types.ts` ([!477L]) — t:WorldSkyMood, t:ResolvedSkyPhase
-- `world-queries.ts` (364L) — getWorldInitialData
+- `types.ts` ([!483L]) — t:WorldSkyMood, t:ResolvedSkyPhase
+- `world-queries.ts` (373L) — getWorldInitialData
 
 ### audio
 - `audio/audio-unlock.ts` (36L) — bindWorldSoundscapeWithUnlock
@@ -172,7 +172,7 @@
 ### layout
 - `layout/layout-anchors.ts` (418L) — SHOP_ZONE_IDS, isShopZoneId, SHOP_INTERIOR_BOUNDS
 - `layout/layout-colliders.ts` (290L) — resolveInteriorMovement, buildWorldHitboxes, buildWorldHitboxGrid
-- `layout/layout-stations.ts` (445L) — EXPEDITION_MILESTONES, DESK_TIER_LABELS, OJT_FORTUNES
+- `layout/layout-stations.ts` (446L) — EXPEDITION_MILESTONES, DESK_TIER_LABELS, OJT_FORTUNES
 - `layout/layout-street-anchors.ts` (182L) — POSTE_COORDS, VINTAGE_LAMP_COORDS, TRAFFIC_SIGNAL_COORDS
 
 ### npc
@@ -312,7 +312,7 @@
 - `use-world-realtime.ts` ([!476L]) — useWorldRealtime
 - `use-world-session.ts` ([!493L]) — useWorldSessionEffects
 - `use-world-viewport.ts` (262L) — useWorldOnboarding, useWorldViewport
-- `world-active-modal.tsx` (307L) — WorldActiveModal
+- `world-active-modal.tsx` (311L) — WorldActiveModal
 - `world-avatar-preview-3d.tsx` (357L) — WorldAvatarPreview3D
 - `world-avatar-style-controls.tsx` (212L) — AvatarSwatchGrid, AvatarOptionChips, AvatarPresetCard
 - `world-basketball-fullcourt-hud.tsx` (264L) — formatCourtClock, FullCourtScorebug, FullCourtControlsOverlay
@@ -324,9 +324,9 @@
 - `world-boxing-hud.tsx` ([!488L]) — WorldBoxingHud
 - `world-city-map-svg.tsx` (255L) — WorldCityMapSvg
 - `world-controls-editor.tsx` (396L) — WorldControlsEditor
-- `world-corkboard-panel.tsx` (238L) — WorldCorkboardPanel
+- `world-corkboard-panel.tsx` (248L) — WorldCorkboardPanel
 - `world-desk-customizer.tsx` (378L) — WorldDeskCustomizer, DeskShowcaseViewBar
-- `world-desk-panel.tsx` (454L) — WorldDeskPanel
+- `world-desk-panel.tsx` (464L) — WorldDeskPanel
 - `world-expedition-panel.tsx` (239L) — WorldExpeditionPanel
 - `world-game-launcher.tsx` (238L) — GameLauncherDialog, GameSettingRow, GameSegmentedControl
 - `world-game-themes.tsx` (266L) — GAME_THEME_SPECS, GameThemeHeaderArt

@@ -192,7 +192,7 @@ export default async function DayDetailPage({
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="grid h-8 flex-1 grid-cols-2 items-center rounded-lg bg-subtle/80 p-0.5">
+          <div className="grid h-9 flex-1 grid-cols-2 items-center rounded-lg bg-subtle/80 p-0.5 sm:h-8">
             <Link
               href={buildDayHref(date, "mine")}
               className={cn(

@@ -372,7 +372,10 @@ export function SettingsTabs({
       <div
         key={desktopActiveTab}
         role="tabpanel"
-        className={cn("min-w-0", mobileActiveSection === null && "hidden lg:block")}
+        className={cn(
+          "module-enter min-w-0",
+          mobileActiveSection === null && "hidden lg:block",
+        )}
       >
         {renderPanel(desktopActiveTab)}
       </div>

@@ -14,6 +14,7 @@ interface WorldCorkboardPanelProps {
   posts: readonly WorldCorkboardPost[];
   currentUserId: string;
   currentUserFirstName: string;
+  viewerCanSeeFeed?: boolean;
   onPostCreated: (post: WorldCorkboardPost) => void;
   onPostDeleted: (id: string) => void;
   onClose: () => void;
@@ -31,6 +32,7 @@ export function WorldCorkboardPanel({
   posts,
   currentUserId,
   currentUserFirstName,
+  viewerCanSeeFeed = true,
   onPostCreated,
   onPostDeleted,
   onClose,
@@ -114,13 +116,15 @@ export function WorldCorkboardPanel({
             </h2>
           </div>
           <div className="flex items-center gap-2">
-            <Link
-              href="/feed"
-              className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-subtle hover:text-foreground"
-            >
-              Open Feed
-              <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
-            </Link>
+            {viewerCanSeeFeed ? (
+              <Link
+                href="/feed"
+                className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-subtle hover:text-foreground"
+              >
+                Open Feed
+                <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+              </Link>
+            ) : null}
             <button
               type="button"
               onClick={onClose}
@@ -133,35 +137,41 @@ export function WorldCorkboardPanel({
         </div>
 
         <div className="space-y-5 overflow-y-auto p-4">
-          <form
-            onSubmit={(e) => void handleSubmit(e)}
-            className="space-y-2 rounded-xl border border-border bg-canvas p-3"
-          >
-            <div className="flex gap-2">
-              <input
-                type="text"
-                maxLength={500}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder="Post a quick update to Team Feed…"
-                className="h-9 min-w-0 flex-1 rounded-md border border-input bg-field px-3 text-xs text-foreground placeholder:text-muted-foreground/75 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20"
-              />
-              <Button
-                type="submit"
-                size="sm"
-                disabled={!draft.trim() || submitting}
-                className="h-9 shrink-0"
-              >
-                {submitting ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                ) : (
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                Post
-              </Button>
-            </div>
-            {errorMsg ? <p className="text-[11px] text-destructive">{errorMsg}</p> : null}
-          </form>
+          {viewerCanSeeFeed ? (
+            <form
+              onSubmit={(e) => void handleSubmit(e)}
+              className="space-y-2 rounded-xl border border-border bg-canvas p-3"
+            >
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  maxLength={500}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  placeholder="Post a quick update to Team Feed…"
+                  className="h-9 min-w-0 flex-1 rounded-md border border-input bg-field px-3 text-xs text-foreground placeholder:text-muted-foreground/75 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20"
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={!draft.trim() || submitting}
+                  className="h-9 shrink-0"
+                >
+                  {submitting ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  Post
+                </Button>
+              </div>
+              {errorMsg ? <p className="text-[11px] text-destructive">{errorMsg}</p> : null}
+            </form>
+          ) : (
+            <p className="rounded-xl border border-dashed border-border bg-subtle/35 px-3.5 py-4 text-center text-xs text-muted-foreground">
+              Team Corkboard updates are visible to members with Feed access.
+            </p>
+          )}
 
           {posts.length > 0 ? (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">

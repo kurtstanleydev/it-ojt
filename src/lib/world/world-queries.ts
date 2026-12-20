@@ -1,5 +1,5 @@
 import "server-only";
-import { hasModuleAccess } from "@/lib/auth/modules";
+import { hasModuleAccess, isOjtTrackedUser } from "@/lib/auth/modules";
 import { normalizeDayStatus } from "@/lib/daily-log/constants";
 import { getUserNotifications } from "@/lib/notifications/notification-service";
 import { canReviewSubmissions } from "@/lib/auth/roles";
@@ -57,6 +57,7 @@ export async function getWorldInitialData(params: {
   const canSeeTimeline = hasModuleAccess(role, enabledModules, "timeline");
   const canSeeFeed = hasModuleAccess(role, enabledModules, "feed");
   const canSeeReports = hasModuleAccess(role, enabledModules, "reports");
+  const canUpload = hasModuleAccess(role, enabledModules, "upload");
   const supabase = await createServerSupabaseClient();
   const todayManila = getTodayInManila();
   const weekBounds = getIsoWeekBounds(todayManila);
@@ -252,6 +253,7 @@ export async function getWorldInitialData(params: {
     const firstName = m.full_name.trim().split(/\s+/)[0] ?? "Intern";
     const todayDayStatus = normalizeDayStatus(todayDetail?.day_status);
     const mPrefs = prefsByUser.get(m.id);
+    const hasDesk = isOjtTrackedUser(m.role, m.enabled_modules);
 
     return {
       id: m.id,
@@ -272,7 +274,8 @@ export async function getWorldInitialData(params: {
       todayRenderedHours: todayDetail?.rendered_hours ?? 0,
       todaySummary: todayDetail?.summary?.trim() ?? "",
       loggedDaysCount: daysByUser.get(m.id) ?? 0,
-      preferredDeskIndex: mPrefs?.worldDeskIndex ?? null,
+      hasDesk,
+      preferredDeskIndex: hasDesk ? (mPrefs?.worldDeskIndex ?? null) : null,
       worldStyle: mPrefs?.worldStyle ?? null,
       deskStyle: mPrefs?.worldDeskStyle ?? null,
     };
@@ -319,6 +322,7 @@ export async function getWorldInitialData(params: {
   let graduatedCount = 0;
 
   for (const m of members) {
+    if (m.hasDesk === false) continue;
     totalTeamHours += m.totalRenderedHours;
     totalRequiredHours += m.requiredHours;
     if (m.shiftStatus === "clocked_in") clockedInTodayCount += 1;
@@ -329,6 +333,11 @@ export async function getWorldInitialData(params: {
   return {
     workspaceName: settings.workspace_name,
     organizationName: settings.organization_name,
+    viewerPermissions: {
+      canSeeTimeline,
+      canSeeFeed,
+      canUpload,
+    },
     currentUserId,
     isAdmin,
     initialWorldStyle: parsedPrefs.worldStyle ?? null,

@@ -34,6 +34,8 @@ interface WorldDeskPanelProps {
   defaultBreakMinutes: number;
   isSelf: boolean;
   isSitting: boolean;
+  viewerCanSeeTimeline?: boolean;
+  viewerCanUpload?: boolean;
   initialTab?: "overview" | "customize";
   onToggleSit: () => void;
   onWave: () => void;
@@ -74,6 +76,8 @@ export function WorldDeskPanel({
   defaultBreakMinutes,
   isSelf,
   isSitting,
+  viewerCanSeeTimeline = true,
+  viewerCanUpload = true,
   initialTab = "overview",
   onToggleSit,
   onWave,
@@ -355,7 +359,7 @@ export function WorldDeskPanel({
                 </div>
               </div>
 
-              {isSelf ? (
+              {isSelf && viewerCanSeeTimeline ? (
                 <div className="space-y-2.5 rounded-lg border border-border bg-canvas p-3">
                   <div className="flex flex-wrap items-center gap-2">
                     {member.shiftStatus === "offline" ? (
@@ -374,12 +378,14 @@ export function WorldDeskPanel({
                         </Button>
                       </>
                     ) : null}
-                    <Button asChild variant="outline" size="sm" className="h-8">
-                      <Link href={`/upload?date=${todayManila}`}>
-                        <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                        Upload Photos
-                      </Link>
-                    </Button>
+                    {viewerCanUpload ? (
+                      <Button asChild variant="outline" size="sm" className="h-8">
+                        <Link href={`/upload?date=${todayManila}`}>
+                          <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                          Upload Photos
+                        </Link>
+                      </Button>
+                    ) : null}
                   </div>
 
                   <div className="space-y-1.5">
@@ -425,12 +431,14 @@ export function WorldDeskPanel({
                       <Armchair className="h-3.5 w-3.5" aria-hidden="true" />
                       {isSitting ? "Stand up" : "Sit at desk"}
                     </Button>
-                    <Button asChild variant="outline" size="sm" className="h-8">
-                      <Link href={`/day/${todayManila}`}>
-                        <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-                        Full Day View
-                      </Link>
-                    </Button>
+                    {viewerCanSeeTimeline ? (
+                      <Button asChild variant="outline" size="sm" className="h-8">
+                        <Link href={`/day/${todayManila}`}>
+                          <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+                          Full Day View
+                        </Link>
+                      </Button>
+                    ) : null}
                   </>
                 ) : (
                   <Button type="button" variant="outline" size="sm" onClick={() => { onWave(); onClose(); }} className="h-8 flex-1">
@@ -438,12 +446,14 @@ export function WorldDeskPanel({
                     Wave at {member.firstName}
                   </Button>
                 )}
-                <Button asChild variant="outline" size="sm" className="h-8 flex-1">
-                  <Link href={buildMemberProfileHref(member.id, { from: "world" })}>
-                    Profile
-                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
-                </Button>
+                {viewerCanSeeTimeline ? (
+                  <Button asChild variant="outline" size="sm" className="h-8 flex-1">
+                    <Link href={buildMemberProfileHref(member.id, { from: "world" })}>
+                      Profile
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                ) : null}
               </div>
             </>
           )}

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -63,51 +64,33 @@ export function FeedCommentsSection({
   onError,
 }: FeedCommentsSectionProps) {
   const [showAllThreads, setShowAllThreads] = useState(false);
-  const [expandedThreadIds, setExpandedThreadIds] = useState<Set<string>>(
-    () => new Set(),
-  );
+  const [expandedThreadIds, setExpandedThreadIds] = useState<Set<string>>(() => new Set());
   const [pendingComments, setPendingComments] = useState<FeedCommentItem[]>([]);
-  const [replyTarget, setReplyTarget] = useState<ActiveReplyTarget | null>(
-    null,
-  );
+  const [replyTarget, setReplyTarget] = useState<ActiveReplyTarget | null>(null);
   const [commentDraft, setCommentDraft] = useState("");
   const [isCommenting, setIsCommenting] = useState(false);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState("");
   const [isSavingEdit, setIsSavingEdit] = useState(false);
-  const [deletingCommentId, setDeletingCommentId] = useState<string | null>(
-    null,
-  );
-
+  const [deletingCommentId, setDeletingCommentId] = useState<string | null>(null);
   const composerInputRef = useRef<HTMLInputElement | null>(null);
+  const bottomSentinelRef = useRef<HTMLDivElement | null>(null);
+  const isModalMode = mode === "modal";
 
-  const pendingIds = useMemo(
-    () => new Set(pendingComments.map((c) => c.id)),
-    [pendingComments],
-  );
+  useEffect(() => {
+    if (!isModalMode) return;
+    const raf = window.requestAnimationFrame(() => composerInputRef.current?.focus({ preventScroll: true }));
+    return () => window.cancelAnimationFrame(raf);
+  }, [isModalMode]);
 
-  const threads = useMemo(
-    () => groupFeedCommentsIntoThreads([...comments, ...pendingComments]),
-    [comments, pendingComments],
-  );
-
+  const pendingIds = useMemo(() => new Set(pendingComments.map((c) => c.id)), [pendingComments]);
+  const threads = useMemo(() => groupFeedCommentsIntoThreads([...comments, ...pendingComments]), [comments, pendingComments]);
   const activeReplyTarget = useMemo(() => {
     if (!replyTarget) return null;
-    const exists = comments.some(
-      (c) => c.id === replyTarget.rootCommentId || c.id === replyTarget.targetCommentId,
-    );
-    return exists ? replyTarget : null;
+    return comments.some((c) => c.id === replyTarget.rootCommentId || c.id === replyTarget.targetCommentId) ? replyTarget : null;
   }, [replyTarget, comments]);
-
-  const isModalMode = mode === "modal";
-  const hiddenThreadsCount =
-    !isModalMode && !showAllThreads && threads.length > INITIAL_VISIBLE_THREADS
-      ? threads.length - INITIAL_VISIBLE_THREADS
-      : 0;
-  const visibleThreads =
-    hiddenThreadsCount > 0
-      ? threads.slice(-INITIAL_VISIBLE_THREADS)
-      : threads;
+  const hiddenThreadsCount = !isModalMode && !showAllThreads && threads.length > INITIAL_VISIBLE_THREADS ? threads.length - INITIAL_VISIBLE_THREADS : 0;
+  const visibleThreads = hiddenThreadsCount > 0 ? threads.slice(-INITIAL_VISIBLE_THREADS) : threads;
 
   function expandThread(rootCommentId: string) {
     setExpandedThreadIds((prev) => {
@@ -176,6 +159,14 @@ export function FeedCommentsSection({
     setPendingComments((prev) => [...prev, optimisticItem]);
     if (currentTarget) {
       expandThread(currentTarget.rootCommentId);
+    }
+    if (isModalMode) {
+      window.requestAnimationFrame(() => {
+        bottomSentinelRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "nearest",
+        });
+      });
     }
 
     try {
@@ -356,9 +347,7 @@ export function FeedCommentsSection({
                   isAdmin={isAdmin}
                   nowMs={nowMs}
                   profileFrom={profileFrom}
-                  isActiveReplyTarget={
-                    activeReplyTarget?.targetCommentId === root.id
-                  }
+                  isActiveReplyTarget={activeReplyTarget?.targetCommentId === root.id}
                   isEditing={editingCommentId === root.id}
                   editDraft={editDraft}
                   isSavingEdit={isSavingEdit}
@@ -408,17 +397,12 @@ export function FeedCommentsSection({
                                 comment={reply}
                                 isReply
                                 isPending={pendingIds.has(reply.id)}
-                                mentionAuthorName={
-                                  showMention ? reply.replyToAuthorName : null
-                                }
+                                mentionAuthorName={showMention ? reply.replyToAuthorName : null}
                                 currentUserId={currentUserId}
                                 isAdmin={isAdmin}
                                 nowMs={nowMs}
                                 profileFrom={profileFrom}
-                                isActiveReplyTarget={
-                                  activeReplyTarget?.targetCommentId ===
-                                  reply.id
-                                }
+                                isActiveReplyTarget={activeReplyTarget?.targetCommentId === reply.id}
                                 isEditing={editingCommentId === reply.id}
                                 editDraft={editDraft}
                                 isSavingEdit={isSavingEdit}
@@ -454,27 +438,51 @@ export function FeedCommentsSection({
         </div>
       ) : null}
 
-      <div
-        className={
-          isModalMode
-            ? "sticky bottom-0 -mx-4 border-t border-border/75 bg-surface px-4 py-3 sm:-mx-5 sm:px-5"
-            : undefined
-        }
-      >
-        <FeedCommentComposer
-          inputRef={composerInputRef}
-          currentUserId={currentUserId}
-          currentUserName={currentUserName}
-          currentUserAvatarUrl={currentUserAvatarUrl}
-          draft={commentDraft}
-          isSubmitting={isCommenting}
-          replyTargetName={activeReplyTarget?.targetName ?? null}
-          onDraftChange={setCommentDraft}
-          onKeyDown={handleComposerKeyDown}
-          onCancelReply={() => setReplyTarget(null)}
-          onSubmit={(e) => void handleAddComment(e)}
-        />
-      </div>
+      <div ref={bottomSentinelRef} aria-hidden="true" />
+
+      {!isModalMode && onOpenAllComments ? (
+        <button
+          type="button"
+          onClick={onOpenAllComments}
+          className="flex w-full items-center gap-2 text-left transition-opacity duration-150 active:opacity-80"
+        >
+          <SettingsAvatar
+            name={currentUserName}
+            seed={currentUserId}
+            avatarUrl={currentUserAvatarUrl}
+            size="xs"
+            className="h-7 w-7 text-[10px]"
+          />
+          <span className="flex h-9 flex-1 items-center rounded-full border border-border bg-subtle/45 px-3.5 text-xs text-muted-foreground/80 transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle/75 sm:h-8.5 sm:text-[13px]">
+            Comment as {currentUserName}…
+          </span>
+        </button>
+      ) : (
+        <div
+          className={
+            isModalMode
+              ? "sticky bottom-0 -mx-4 border-t border-border/75 bg-surface px-4 py-3 sm:-mx-5 sm:px-5"
+              : undefined
+          }
+        >
+          <FeedCommentComposer
+            inputRef={composerInputRef}
+            currentUserId={currentUserId}
+            currentUserName={currentUserName}
+            currentUserAvatarUrl={currentUserAvatarUrl}
+            draft={commentDraft}
+            isSubmitting={isCommenting}
+            replyTargetName={activeReplyTarget?.targetName ?? null}
+            placeholder={
+              isModalMode ? `Comment as ${currentUserName}…` : undefined
+            }
+            onDraftChange={setCommentDraft}
+            onKeyDown={handleComposerKeyDown}
+            onCancelReply={() => setReplyTarget(null)}
+            onSubmit={(e) => void handleAddComment(e)}
+          />
+        </div>
+      )}
     </div>
   );
 }

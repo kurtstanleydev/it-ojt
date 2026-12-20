@@ -328,6 +328,12 @@ export function MemberProfileView({
         <div
           role="tablist"
           aria-label="Profile sections"
+          onKeyDown={(e) => {
+            if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+              e.preventDefault();
+              setActiveTab((prev) => (prev === "posts" ? "docs" : "posts"));
+            }
+          }}
           className="grid h-9 grid-cols-2 items-center rounded-xl bg-subtle/80 p-1 sm:inline-grid sm:w-auto sm:min-w-[280px]"
         >
           <button
@@ -371,16 +377,17 @@ export function MemberProfileView({
 
       {/* Tab Panel: Feed Posts */}
       {activeTab === "posts" ? (
-        posts.length > 0 ? (
-          <div className="space-y-4">
-            {posts.map((post) => (
-              <FeedPostCard
-                key={post.id}
-                post={post}
-                currentUserId={currentUserId}
-                currentUserName={currentUserName}
-                isAdmin={isAdmin}
-                nowMs={nowMs}
+        <div key="posts" role="tabpanel" className="module-enter">
+          {posts.length > 0 ? (
+            <div className="space-y-4">
+              {posts.map((post) => (
+                <FeedPostCard
+                  key={post.id}
+                  post={post}
+                  currentUserId={currentUserId}
+                  currentUserName={currentUserName}
+                  isAdmin={isAdmin}
+                  nowMs={nowMs}
                 profileFrom={null}
                 onOpenMedia={(media: FeedMediaItem[], index: number) =>
                   setLightboxState({
@@ -410,12 +417,14 @@ export function MemberProfileView({
               </Button>
             ) : null}
           </div>
-        )
+        )}
+        </div>
       ) : null}
 
       {/* Tab Panel: Official Docs */}
       {activeTab === "docs" ? (
-        data.recentDocs.length > 0 ? (
+        <div key="docs" role="tabpanel" className="module-enter">
+          {data.recentDocs.length > 0 ? (
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
               {data.recentDocs.map((doc) => {
@@ -469,7 +478,8 @@ export function MemberProfileView({
               No approved official docs yet
             </p>
           </div>
-        )
+        )}
+        </div>
       ) : null}
 
       <FeedPhotoLightbox
