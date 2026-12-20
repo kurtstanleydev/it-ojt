@@ -329,7 +329,7 @@
 - `vehicles/speed-hump-physics.ts` (126L) — createHumpSuspensionState, stepVehicleHumpSuspension
 - `vehicles/vehicle-hitboxes.ts` (382L) — MOTO_CAPSULE_HALF_LEN, MOTO_CAPSULE_RADIUS, TRICYCLE_SIDECAR_OFFSET_X
 
-## `src/components/world` (111 files)
+## `src/components/world` (113 files)
 
 ### (root)
 - `use-store-experience.ts` (339L) — useStoreExperience
@@ -435,12 +435,14 @@
 - `fps/fps-hud.tsx` ([!465L]) — FpsHud
 - `fps/fps-icons.tsx` (222L) — FpsWeaponIcon, FpsFireIcon, FpsScopeIcon
 - `fps/fps-leaderboard-panel.tsx` (360L) — FpsPlayerFaceAvatar, FpsLeaderboardPanel
-- `fps/fps-lobby-modal.tsx` (384L) — FpsLobbyModal
+- `fps/fps-lobby-loadout-tab.tsx` (216L) — FpsLobbyLoadoutTab
+- `fps/fps-lobby-modal.tsx` ([!486L]) — FpsLobbyModal
+- `fps/fps-map-blueprint.tsx` (139L) — FpsMapBlueprint
 - `fps/fps-mobile-controls.tsx` (452L) — FpsMobileControls
 - `fps/fps-post-match-modal.tsx` (132L) — FpsPostMatchModal
 - `fps/fps-radar-minimap.tsx` (110L) — FpsRadarMinimap
 - `fps/use-fps-controls.ts` (80L) — useFpsControlSettings
-- `fps/world-fps-layer.tsx` (302L) — WorldFpsLayer
+- `fps/world-fps-layer.tsx` (307L) — WorldFpsLayer
 
 ### moto-clusters
 - `moto-clusters/cluster-icons.tsx` (166L) — formatLapTime, getShortClockText, TurnArrowIcon

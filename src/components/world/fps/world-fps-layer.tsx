@@ -15,6 +15,7 @@ import type {
   FpsRealtimeLeaveEvent,
   FpsRealtimeLobbyEvent,
   FpsRealtimeMoveEvent,
+  FpsSecondaryWeaponId,
 } from "@/lib/world/fps/fps-types";
 
 interface WorldFpsLayerProps {
@@ -224,7 +225,7 @@ export function WorldFpsLayer({
   );
 
   const handleJoinRoom = useCallback(
-    (room: FpsRealtimeLobbyEvent, primary: FpsPrimaryWeaponId) => {
+    (room: FpsRealtimeLobbyEvent, primary: FpsPrimaryWeaponId, secondary: FpsSecondaryWeaponId = "deagle") => {
       handleDeploy({
         mode: room.mode,
         ruleset: room.ruleset,
@@ -233,7 +234,7 @@ export function WorldFpsLayer({
         botCount: room.mode === "1v1" ? 1 : 4,
         targetScore: room.mode === "1v1" ? (room.ruleset === "elimination" ? 7 : 10) : room.mode === "tdm" ? 30 : 20,
         timeLimitSec: room.mode === "1v1" ? 180 : 240,
-        loadout: { primary, secondary: "deagle" },
+        loadout: { primary, secondary },
         isMultiplayer: true,
         isHost: false,
         roomId: room.roomId,
