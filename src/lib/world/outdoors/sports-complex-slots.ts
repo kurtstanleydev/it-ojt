@@ -2,6 +2,11 @@ import type * as THREE from "three";
 import { aabbFromCenter, circleHitbox, type WorldHitbox } from "@/lib/world/hitboxes";
 import { softBox } from "@/lib/world/model-geometry";
 import { createMiniSignTexture, type DistrictMaterials } from "@/lib/world/outdoors/district-shared";
+import {
+  createCorrugatedAwningTexture,
+  createCourtAcrylicTexture,
+  createSlatePaverDeckTexture,
+} from "@/lib/world/textures/stylized-court-textures";
 import { makeCanvasTexture } from "@/lib/world/three-textures";
 
 function makeTargetWallTex(
@@ -72,6 +77,31 @@ function addWelcomeArch(
   group.add(arch);
 }
 
+function addDeckCurbBorder(
+  three: typeof THREE,
+  group: THREE.Group,
+  mats: DistrictMaterials,
+  cx: number,
+  cz: number,
+  w: number,
+  d: number,
+): void {
+  const curbW = 0.24;
+  const curbH = 0.075;
+  const north = new three.Mesh(new three.BoxGeometry(w + curbW, curbH, curbW), mats.concreteMat);
+  north.position.set(cx, curbH * 0.5, cz - d * 0.5);
+  const south = north.clone();
+  south.position.set(cx, curbH * 0.5, cz + d * 0.5);
+  const west = new three.Mesh(new three.BoxGeometry(curbW, curbH, d), mats.concreteMat);
+  west.position.set(cx - w * 0.5, curbH * 0.5, cz);
+  const east = west.clone();
+  east.position.set(cx + w * 0.5, curbH * 0.5, cz);
+  for (const curb of [north, south, west, east]) {
+    curb.receiveShadow = true;
+    group.add(curb);
+  }
+}
+
 /** Fills the entire NW Meadow slot (21.6m x 38.6m) into a Racket Rivals Badminton Sports Complex. */
 export function addBadmintonComplexExpansion(
   three: typeof THREE,
@@ -80,16 +110,24 @@ export function addBadmintonComplexExpansion(
   wallGlowMat: THREE.MeshStandardMaterial,
   anisotropy: number,
 ): void {
-  // Full-slot dark slate concrete complex deck (fills NW Meadow cleanly inside surrounding roads)
+  // Full-slot stylized slate paver complex deck (fills NW Meadow cleanly inside surrounding roads)
   const deck = new three.Mesh(
     new three.PlaneGeometry(21.6, 38.6),
-    new three.MeshLambertMaterial({ color: "#334155", polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 }),
+    new three.MeshStandardMaterial({
+      map: createSlatePaverDeckTexture(three, "#3B4A5E", anisotropy),
+      roughness: 0.88,
+      metalness: 0.02,
+      polygonOffset: true,
+      polygonOffsetFactor: -0.5,
+      polygonOffsetUnits: -0.5,
+    }),
   );
   deck.rotation.x = -Math.PI / 2;
   deck.position.set(0, 0.018, -6.2);
   deck.receiveShadow = true;
   deck.userData.isFloor = true;
   group.add(deck);
+  addDeckCurbBorder(three, group, mats, 0, -6.2, 21.6, 38.6);
 
   // Racket Rivals Translucent Glass Side Rebound Walls (x = +-5.05m, live-pulsing energy rails!)
   const glassMat = new three.MeshLambertMaterial({
@@ -125,7 +163,14 @@ export function addBadmintonComplexExpansion(
     post.position.set(px, 1.48, -1.35);
     stand.add(post);
   }
-  const awning = new three.Mesh(softBox(three, 9.6, 0.1, 2.35, 0.02), new three.MeshLambertMaterial({ color: "#065F46" }));
+  const awning = new three.Mesh(
+    softBox(three, 9.6, 0.1, 2.35, 0.02),
+    new three.MeshStandardMaterial({
+      map: createCorrugatedAwningTexture(three, "#065F46", anisotropy),
+      roughness: 0.56,
+      metalness: 0.14,
+    }),
+  );
   awning.position.set(0, 2.94, -0.68); awning.rotation.x = 0.14; awning.castShadow = true;
   stand.add(awning);
   group.add(stand);
@@ -133,7 +178,14 @@ export function addBadmintonComplexExpansion(
   // North Warm-Up Rally Strip + Practice Target Rebound Wall (z = -22.2 .. -24.4)
   const warmPad = new three.Mesh(
     new three.PlaneGeometry(10.8, 4.4),
-    new three.MeshLambertMaterial({ color: "#047857", polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+    new three.MeshStandardMaterial({
+      map: createCourtAcrylicTexture(three, "#047857", anisotropy),
+      roughness: 0.86,
+      metalness: 0.02,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }),
   );
   warmPad.rotation.x = -Math.PI / 2; warmPad.position.set(0, 0.028, -22.1); warmPad.receiveShadow = true;
   const wallBox = new three.Mesh(softBox(three, 9.2, 2.6, 0.22, 0.03), mats.darkIronMat);
@@ -157,13 +209,21 @@ export function addPickleballComplexExpansion(
   // Full-slot warm coastal sandstone/slate patio deck bridging East Perim Road to East Express
   const deck = new three.Mesh(
     new three.PlaneGeometry(31.2, 20.6),
-    new three.MeshLambertMaterial({ color: "#475569", polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 }),
+    new three.MeshStandardMaterial({
+      map: createSlatePaverDeckTexture(three, "#526075", anisotropy),
+      roughness: 0.88,
+      metalness: 0.02,
+      polygonOffset: true,
+      polygonOffsetFactor: -0.5,
+      polygonOffsetUnits: -0.5,
+    }),
   );
   deck.rotation.x = -Math.PI / 2;
   deck.position.set(1.5, 0.018, 0);
   deck.receiveShadow = true;
   deck.userData.isFloor = true;
   group.add(deck);
+  addDeckCurbBorder(three, group, mats, 1.5, 0, 31.2, 20.6);
 
   // West Entry Resort Welcome Arch facing East Perim Road
   addWelcomeArch(three, group, mats, -12.6, 0, -Math.PI / 2, "PICKLEBALL RIVALS CLUB", "RESORT COURTS · DINK & VOLLEY", "#1E3A8A", "#FB7185", anisotropy);
@@ -171,12 +231,26 @@ export function addPickleballComplexExpansion(
   // East Patio: Dink Practice Strip + Target Rebound Wall (x = 12.2 .. 15.2)
   const dinkPad = new three.Mesh(
     new three.PlaneGeometry(5.2, 9.2),
-    new three.MeshLambertMaterial({ color: "#0D9488", polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+    new three.MeshStandardMaterial({
+      map: createCourtAcrylicTexture(three, "#0D9488", anisotropy),
+      roughness: 0.86,
+      metalness: 0.02,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }),
   );
   dinkPad.rotation.x = -Math.PI / 2; dinkPad.position.set(12.2, 0.028, -1.6); dinkPad.receiveShadow = true;
   const dinkKitchen = new three.Mesh(
     new three.PlaneGeometry(2.0, 9.2),
-    new three.MeshLambertMaterial({ color: "#FB7185", polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    new three.MeshStandardMaterial({
+      map: createCourtAcrylicTexture(three, "#FB7185", anisotropy),
+      roughness: 0.86,
+      metalness: 0.02,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    }),
   );
   dinkKitchen.rotation.x = -Math.PI / 2; dinkKitchen.position.set(13.8, 0.032, -1.6);
   const wallBox = new three.Mesh(softBox(three, 0.24, 2.5, 8.6, 0.03), mats.darkIronMat);

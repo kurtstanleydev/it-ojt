@@ -16,7 +16,7 @@
 | Layout, hitboxes, pathfinding, realtime helpers | `src/lib/world/world.test.ts` |
 | Visual WebGL2 + DOM HUD | `npm run verify:visual -- --presets=badm,kart,island` |
 
-## `src/lib/world` (251 files)
+## `src/lib/world` (252 files)
 
 ### (root)
 - `avatar-accessories.ts` (365L) — buildAvatarAccessory
@@ -135,8 +135,8 @@
 - `games/multiplayer-sync.ts` (99L) — shouldAdoptRemoteLobby, latchFullCourtInput, consumeFullCourtLatchedInputs
 - `games/racquet-camera.ts` (123L) — createRacquetCameraPoseOut, computeRacquetCameraPoseInto
 - `games/racquet-mechanics.ts` ([!489L]) — RACQUET_JUMP_VY, RACQUET_JUMP_GRAVITY, RACQUET_JUMP_COST
-- `games/racquet-sim.ts` (461L) — createRacquetMatch, triggerRacquetShot, triggerRacquetJump
-- `games/racquet-types.ts` (376L) — RACQUET_SPORT_SPECS, BADMINTON_SPIRITS, RACQUET_STRIKE_COOLDOWN
+- `games/racquet-sim.ts` ([!465L]) — createRacquetMatch, triggerRacquetShot, triggerRacquetJump
+- `games/racquet-types.ts` (377L) — RACQUET_SPORT_SPECS, BADMINTON_SPIRITS, RACQUET_STRIKE_COOLDOWN
 - `games/ttt-engine.ts` (166L) — evaluateTttBoard, createTttState, applyTttMove
 - `games/uno-engine.ts` ([!499L]) — UNO_COLORS, createUnoDeck, createUnoLobby
 
@@ -191,7 +191,7 @@
 - `outdoors/district-basketball.ts` ([!466L]) — buildBasketballDistrict
 - `outdoors/district-campus-waterfront.ts` (418L) — buildCampusAndWaterfrontDistrict
 - `outdoors/district-jeepney.ts` (312L) — buildJeepneyDistrict
-- `outdoors/district-shared.ts` (73L) — createDistrictMaterials, createMiniSignTexture
+- `outdoors/district-shared.ts` (108L) — createDistrictMaterials, createMiniSignTexture
 - `outdoors/filipino-acnh-anchors.ts` (115L) — PH_STREET_SIGN_SPECS, SARI_SARI_POS, BAYSIDE_SHED_POS
 - `outdoors/filipino-acnh-flora.ts` (230L) — buildFilipinoAcnhFlora
 - `outdoors/filipino-acnh-village.ts` (120L) — buildFilipinoAcnhVillage
@@ -226,9 +226,9 @@
 - `outdoors/racquet-vfx.ts` (458L) — createRacquetMatchVisuals
 - `outdoors/rideable-bikes.ts` (155L) — buildRideableBikes
 - `outdoors/road-loops.ts` (234L) — OUTER_RING_CCW_LOOP, OUTER_RING_CW_LOOP, INNER_DISTRICT_CW_LOOP
-- `outdoors/sports-complex-slots.ts` (229L) — addBadmintonComplexExpansion, addPickleballComplexExpansion, buildSportsComplexExpansionHitboxes
-- `outdoors/sports-court-props.ts` (337L) — createCourtNetTexture, createPickleballTexture, addStadiumFloodlights
-- `outdoors/sports-courts.ts` (229L) — BADMINTON_COURT_POS, BADMINTON_INTERACT_POS, PICKLEBALL_COURT_POS
+- `outdoors/sports-complex-slots.ts` (303L) — addBadmintonComplexExpansion, addPickleballComplexExpansion, buildSportsComplexExpansionHitboxes
+- `outdoors/sports-court-props.ts` (350L) — createCourtNetTexture, createPickleballTexture, addStadiumFloodlights
+- `outdoors/sports-courts.ts` (235L) — BADMINTON_COURT_POS, BADMINTON_INTERACT_POS, PICKLEBALL_COURT_POS
 - `outdoors/street-details.ts` (330L) — buildStreetDetails
 - `outdoors/street-motorcycles.ts` (342L) — buildMotorcycleMesh
 - `outdoors/street-poste.ts` (458L) — buildStreetPostes
@@ -283,6 +283,7 @@
 - `textures/procedural-surface-textures.ts` ([!466L]) — createAsphaltBumpTexture, createCobbleBumpTexture, createWoodPlankBumpTexture
 - `textures/road-sign-textures.ts` (285L) — createAsphaltRoadTexture, createLaneArrowTexture, createRoadSignTexture
 - `textures/sign-textures.ts` (352L) — createShopSignTexture, createWhiteboardTexture, createExpeditionMapTexture
+- `textures/stylized-court-textures.ts` (175L) — createCourtAcrylicTexture, createSlatePaverDeckTexture, createWindscreenMeshTexture
 - `textures/texture-helpers.ts` (93L) — hash2d, makeCanvasTexture, drawWrapped
 
 ### vehicles

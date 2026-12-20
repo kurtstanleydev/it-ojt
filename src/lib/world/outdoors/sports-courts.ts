@@ -20,6 +20,7 @@ import {
   createCourtNetTexture,
 } from "@/lib/world/outdoors/sports-court-props";
 import type { SkyPalette } from "@/lib/world/sky";
+import { createCourtAcrylicTexture } from "@/lib/world/textures/stylized-court-textures";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import type { HitProxyKit } from "@/lib/world/three-utils";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
@@ -72,10 +73,15 @@ export function buildSportsCourtHitboxes(): WorldHitbox[] {
 }
 
 function addCourtPlane(
-  three: typeof THREE, group: THREE.Group, w: number, d: number, y: number, color: string, offset: number,
+  three: typeof THREE, group: THREE.Group, w: number, d: number, y: number, color: string, offset: number, anisotropy: number,
 ): void {
-  const mat = new three.MeshLambertMaterial({
-    color, polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset,
+  const mat = new three.MeshStandardMaterial({
+    map: createCourtAcrylicTexture(three, color, anisotropy),
+    roughness: 0.86,
+    metalness: 0.02,
+    polygonOffset: true,
+    polygonOffsetFactor: offset,
+    polygonOffsetUnits: offset,
   });
   const mesh = new three.Mesh(new three.PlaneGeometry(w, d), mat);
   mesh.rotation.x = -Math.PI / 2;
@@ -148,8 +154,8 @@ export function buildOutdoorSportsCourts(
   const bCx = to3dX(BADMINTON_COURT_POS.x), bCz = to3dZ(BADMINTON_COURT_POS.y);
   const badmintonGroup = new three.Group();
   badmintonGroup.position.set(bCx, 0, bCz);
-  addCourtPlane(three, badmintonGroup, 16.4, 23.0, 0.028, "#14532D", -1);
-  addCourtPlane(three, badmintonGroup, 9.2, 17.6, 0.033, "#059669", -2);
+  addCourtPlane(three, badmintonGroup, 16.4, 23.0, 0.028, "#14532D", -1, anisotropy);
+  addCourtPlane(three, badmintonGroup, 9.2, 17.6, 0.033, "#059669", -2, anisotropy);
   addLineStrips(three, badmintonGroup, lineMat, BADMINTON_LINES);
 
   const bPostGeo = new three.CylinderGeometry(0.038, 0.044, 1.62, 8);
@@ -159,9 +165,9 @@ export function buildOutdoorSportsCourts(
   const bBaseR = bBaseL.clone(); bBaseR.position.set(4.85, 0.06, 0);
   const bNet = new three.Mesh(new three.PlaneGeometry(9.66, 0.82), netMat); bNet.position.set(0, 1.18, 0);
   badmintonGroup.add(bPostL, bPostR, bBaseL, bBaseR, bNet);
-  addWindscreenBackdrop(three, badmintonGroup, mats, -11.25, 10.8, "#064E3B", "#34D399");
-  addWindscreenBackdrop(three, badmintonGroup, mats, 11.25, 10.8, "#064E3B", "#34D399");
-  addTeamDugoutShelter(three, badmintonGroup, mats, -6.7, 0.2, "#065F46", mats.woodMat);
+  addWindscreenBackdrop(three, badmintonGroup, mats, -11.25, 10.8, "#064E3B", "#34D399", anisotropy);
+  addWindscreenBackdrop(three, badmintonGroup, mats, 11.25, 10.8, "#064E3B", "#34D399", anisotropy);
+  addTeamDugoutShelter(three, badmintonGroup, mats, -6.7, 0.2, "#065F46", mats.woodMat, anisotropy);
   addUmpireChairAndScoreboard(three, badmintonGroup, mats, 6.5, 0.0, true, "#10B981", "OJT BADMINTON", "FIRST TO 7 · LIVE", anisotropy);
   addStadiumFloodlights(three, badmintonGroup, mats, floodLensMat, [[-7.85, -10.9], [7.85, -10.9], [-7.85, 0], [7.85, 0], [-7.85, 10.9], [7.85, 10.9]]);
   addArenaSignboard(three, badmintonGroup, mats, 6.1, 10.6, "OJT BADMINTON ARENA", "RACKET RIVALS · WALL BOUNCE", "#065F46", "#34D399", anisotropy);
@@ -175,9 +181,9 @@ export function buildOutdoorSportsCourts(
   const pCx = to3dX(PICKLEBALL_COURT_POS.x), pCz = to3dZ(PICKLEBALL_COURT_POS.y);
   const pickleballGroup = new three.Group();
   pickleballGroup.position.set(pCx, 0, pCz);
-  addCourtPlane(three, pickleballGroup, 16.4, 19.6, 0.028, "#1D4ED8", -1);
-  addCourtPlane(three, pickleballGroup, 9.2, 15.6, 0.032, "#0D9488", -2);
-  addCourtPlane(three, pickleballGroup, 9.2, 5.5, 0.035, "#FB7185", -3);
+  addCourtPlane(three, pickleballGroup, 16.4, 19.6, 0.028, "#1D4ED8", -1, anisotropy);
+  addCourtPlane(three, pickleballGroup, 9.2, 15.6, 0.032, "#0D9488", -2, anisotropy);
+  addCourtPlane(three, pickleballGroup, 9.2, 5.5, 0.035, "#FB7185", -3, anisotropy);
   addLineStrips(three, pickleballGroup, lineMat, PICKLEBALL_LINES);
 
   const pPostGeo = new three.CylinderGeometry(0.038, 0.044, 0.96, 8);
@@ -186,8 +192,8 @@ export function buildOutdoorSportsCourts(
   const pNet = new three.Mesh(new three.PlaneGeometry(9.76, 0.78), netMat); pNet.position.set(0, 0.56, 0);
   const strap = new three.Mesh(new three.BoxGeometry(0.06, 0.9, 0.032), mats.whiteMat); strap.position.set(0, 0.46, 0);
   pickleballGroup.add(pPostL, pPostR, pNet, strap);
-  addWindscreenBackdrop(three, pickleballGroup, mats, -9.55, 10.4, "#1E3A8A", "#FB7185");
-  addWindscreenBackdrop(three, pickleballGroup, mats, 9.55, 10.4, "#1E3A8A", "#FB7185");
+  addWindscreenBackdrop(three, pickleballGroup, mats, -9.55, 10.4, "#1E3A8A", "#FB7185", anisotropy);
+  addWindscreenBackdrop(three, pickleballGroup, mats, 9.55, 10.4, "#1E3A8A", "#FB7185", anisotropy);
   addPickleballClubCabana(three, pickleballGroup, mats, 6.65, 0.0);
   addUmpireChairAndScoreboard(three, pickleballGroup, mats, -6.65, -3.8, false, "#F472B6", "OJT PICKLEBALL", "STAY OUT OF KITCHEN!", anisotropy);
   addStadiumFloodlights(three, pickleballGroup, mats, floodLensMat, [[-7.85, -9.35], [7.85, -9.35], [7.85, -4.6], [-7.85, -4.6], [-7.85, 9.35], [7.85, 9.35]]);

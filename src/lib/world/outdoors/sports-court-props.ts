@@ -1,6 +1,10 @@
 import type * as THREE from "three";
 import { softBox } from "@/lib/world/model-geometry";
 import { createMiniSignTexture, type DistrictMaterials } from "@/lib/world/outdoors/district-shared";
+import {
+  createCorrugatedAwningTexture,
+  createWindscreenMeshTexture,
+} from "@/lib/world/textures/stylized-court-textures";
 import { makeCanvasTexture } from "@/lib/world/three-textures";
 
 export {
@@ -71,9 +75,14 @@ export function addStadiumFloodlights(
 
 export function addWindscreenBackdrop(
   three: typeof THREE, group: THREE.Group, mats: DistrictMaterials,
-  zPos: number, spanWidth: number, screenHex: string, accentHex: string,
+  zPos: number, spanWidth: number, screenHex: string, accentHex: string, anisotropy = 4,
 ): void {
-  const screenMat = new three.MeshLambertMaterial({ color: screenHex, side: three.DoubleSide });
+  const screenMat = new three.MeshStandardMaterial({
+    map: createWindscreenMeshTexture(three, screenHex, accentHex, anisotropy),
+    roughness: 0.88,
+    metalness: 0.02,
+    side: three.DoubleSide,
+  });
   const trimMat = new three.MeshLambertMaterial({ color: accentHex });
   const posts = 5;
   for (let i = 0; i < posts; i += 1) {
@@ -140,9 +149,13 @@ export function addUmpireChairAndScoreboard(
 
 export function addTeamDugoutShelter(
   three: typeof THREE, group: THREE.Group, mats: DistrictMaterials,
-  x: number, z: number, roofHex: string, benchMat: THREE.Material,
+  x: number, z: number, roofHex: string, benchMat: THREE.Material, anisotropy = 4,
 ): void {
-  const roofMat = new three.MeshLambertMaterial({ color: roofHex });
+  const roofMat = new three.MeshStandardMaterial({
+    map: createCorrugatedAwningTexture(three, roofHex, anisotropy),
+    roughness: 0.56,
+    metalness: 0.14,
+  });
   for (const dz of [-1.85, 1.85]) {
     const pBack = new three.Mesh(new three.CylinderGeometry(0.042, 0.048, 2.35, 7), mats.darkIronMat);
     pBack.position.set(x - 0.55, 1.175, z + dz);
