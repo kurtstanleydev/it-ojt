@@ -104,7 +104,7 @@
 - `engine/engine-basketball.ts` (82L) — stepBasketballCourtAvatar
 - `engine/engine-context.ts` (358L) — createInitialEngineContext
 - `engine/engine-fps-input.ts` (143L) — attachFpsInputs
-- `engine/engine-fps.ts` ([!489L]) — createFpsEngineRuntime, startFpsMatch, stopFpsMatch
+- `engine/engine-fps.ts` ([!496L]) — createFpsEngineRuntime, startFpsMatch, stopFpsMatch
 - `engine/engine-frame-avatars.ts` ([!484L]) — stepAvatarsAndAmbient
 - `engine/engine-frame-camera.ts` (459L) — stepCamera
 - `engine/engine-frame-sim.ts` ([!496L]) — stepSimulation
@@ -215,9 +215,9 @@
 - `outdoors/foliage-instanced.ts` (460L) — buildInstancedFoliage
 - `outdoors/fps-arena-props.ts` (212L) — addFpsArenaTacticalProps, addFpsCanyonTacticalProps
 - `outdoors/fps-compound.ts` (212L) — FPS_COMPOUND_POS, FPS_INTERACT_POS, buildFpsCompoundHitboxes
-- `outdoors/fps-deathmap-arena.ts` ([!488L]) — buildFullScaleFpsDeathmapArena
-- `outdoors/fps-opponent-rig.ts` (311L) — createFpsOpponentAssetCache, createArticulatedOpponentRig, syncArticulatedOpponentRig
-- `outdoors/fps-viewmodel.ts` (264L) — createFpsViewmodelRig
+- `outdoors/fps-deathmap-arena.ts` ([!498L]) — buildFullScaleFpsDeathmapArena
+- `outdoors/fps-opponent-rig.ts` (315L) — createFpsOpponentAssetCache, createArticulatedOpponentRig, syncArticulatedOpponentRig
+- `outdoors/fps-viewmodel.ts` (269L) — createFpsViewmodelRig
 - `outdoors/fps-weapon-models-extra.ts` (194L) — buildExtraFpsWeaponModel
 - `outdoors/fps-weapon-models.ts` (372L) — createFpsWeaponMaterials, buildDetailedFpsWeaponModel
 - `outdoors/island-geometry.ts` (112L) — palmLeaf, palmTrunk, lagoonGeometry
@@ -429,10 +429,10 @@
 
 ### fps
 - `fps/fps-buy-menu.tsx` (371L) — FpsBuyMenu
-- `fps/fps-controls-sheet.tsx` (286L) — FpsControlsSheet
+- `fps/fps-controls-sheet.tsx` (296L) — FpsControlsSheet
 - `fps/fps-crosshair-overlay.tsx` (110L) — FpsCrosshairOverlay
-- `fps/fps-hud-bottom-bar.tsx` (153L) — FpsHudBottomBar
-- `fps/fps-hud.tsx` (410L) — FpsHud
+- `fps/fps-hud-bottom-bar.tsx` (179L) — FpsHudBottomBar
+- `fps/fps-hud.tsx` (449L) — FpsHud
 - `fps/fps-icons.tsx` (222L) — FpsWeaponIcon, FpsFireIcon, FpsScopeIcon
 - `fps/fps-leaderboard-panel.tsx` (320L) — FpsPlayerFaceAvatar, FpsLeaderboardPanel
 - `fps/fps-lobby-modal.tsx` (384L) — FpsLobbyModal

@@ -10,7 +10,7 @@ import { disposeObject3DTree } from "@/lib/world/three-utils";
 
 export interface FpsViewmodelRig {
   root: THREE.Group;
-  sync: (self: FpsCombatantState, dt: number, aspect?: number, strafeInput?: number) => void;
+  sync: (self: FpsCombatantState, dt: number, aspect?: number, strafeInput?: number, allowDynamicLight?: boolean) => void;
   dispose: () => void;
 }
 
@@ -42,6 +42,10 @@ export function createFpsViewmodelRig(three: typeof THREE): FpsViewmodelRig {
 
   for (const w of Object.values(weapons)) {
     w.root.visible = false;
+    // Prevent camera-attached viewmodel parts from vanishing at steep pitch/angles
+    w.root.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) obj.frustumCulled = false;
+    });
     pivot.add(w.root);
   }
 
@@ -53,6 +57,7 @@ export function createFpsViewmodelRig(three: typeof THREE): FpsViewmodelRig {
   });
   const muzzleFlash = new three.Mesh(new three.OctahedronGeometry(0.08, 0), flashMat);
   muzzleFlash.visible = false;
+  muzzleFlash.frustumCulled = false;
   pivot.add(muzzleFlash);
 
   const muzzleLight = new three.PointLight("#FDE047", 0, 5.5, 2);
@@ -80,7 +85,7 @@ export function createFpsViewmodelRig(three: typeof THREE): FpsViewmodelRig {
 
   return {
     root,
-    sync(self: FpsCombatantState, dt: number, aspect = 1.6, strafeInput = 0) {
+    sync(self: FpsCombatantState, dt: number, aspect = 1.6, strafeInput = 0, allowDynamicLight = true) {
       const activeSpec = getFpsWeaponSpec(self.weapon);
       root.visible = self.alive && !(self.scoped && activeSpec.hasScope);
       if (!root.visible) return;
@@ -252,7 +257,7 @@ export function createFpsViewmodelRig(three: typeof THREE): FpsViewmodelRig {
         const s = 0.75 + Math.random() * 0.55;
         muzzleFlash.scale.set(s, s, s * 1.65);
         muzzleLight.position.set(0, model.muzzleY + 0.02, model.muzzleZ);
-        muzzleLight.intensity = 2.2;
+        muzzleLight.intensity = allowDynamicLight ? 2.2 : 0;
       } else if (muzzleLight.intensity > 0) {
         muzzleLight.intensity = 0;
       }

@@ -39,7 +39,7 @@ export function FpsRadarMinimap({ frame }: FpsRadarMinimapProps) {
   return (
     <div
       aria-label="Tactical radar"
-      className="pointer-events-none absolute left-2.5 top-14 z-30 h-[84px] w-[84px] overflow-hidden rounded-full border border-white/20 bg-zinc-950/80 shadow-lg sm:h-[92px] sm:w-[92px]"
+      className="pointer-events-none absolute left-2 top-11 z-30 h-[56px] w-[56px] overflow-hidden rounded-full border border-white/15 bg-zinc-950/45 shadow sm:left-2.5 sm:top-14 sm:h-[88px] sm:w-[88px] sm:bg-zinc-950/75"
     >
       <svg viewBox="0 0 92 92" className="h-full w-full">
         {/* Range rings & crosshairs */}

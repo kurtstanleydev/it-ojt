@@ -221,6 +221,10 @@ export function createArticulatedOpponentRig(
   shieldRing.visible = false;
 
   root.add(hpBarGroup, shieldRing);
+  // Prevent articulated limbs/weapons from frustum-culling pop-out at close range or steep angles
+  root.traverse((obj) => {
+    if ((obj as THREE.Mesh).isMesh) obj.frustumCulled = false;
+  });
 
   return {
     root,

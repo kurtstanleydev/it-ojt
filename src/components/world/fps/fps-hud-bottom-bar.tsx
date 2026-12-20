@@ -29,7 +29,32 @@ export function FpsHudBottomBar({
   const spec = getFpsWeaponSpec(self.weapon);
 
   return (
-    <div className="absolute bottom-2.5 left-2.5 right-2.5 z-30 flex items-end justify-between max-[540px]:bottom-1.5">
+    <>
+      {/* Ultra-slim Mobile Bottom-Center Status Strip (leaves left/right thumb zones 100% open!) */}
+      <div className="pointer-events-none absolute bottom-1.5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/15 bg-zinc-950/65 px-3 py-1 font-mono text-[11px] sm:hidden">
+        <span className={`inline-flex items-center gap-1 font-black tabular-nums ${self.hp <= 30 ? "text-rose-400" : "text-emerald-400"}`}>
+          <FpsHealthIcon className="h-3 w-3" />
+          {self.hp}
+        </span>
+        <span className="text-white/20">·</span>
+        <span className="inline-flex items-center gap-0.5 font-bold tabular-nums text-sky-400">
+          <FpsWeaponIcon weapon="armor" className="h-3 w-3" />
+          {self.armor}
+        </span>
+        <span className="text-white/20">·</span>
+        <span className="font-bold tabular-nums text-emerald-300">${self.money}</span>
+        {!spec.isMelee && (
+          <>
+            <span className="text-white/20">·</span>
+            <span className={`font-black tabular-nums ${isLowAmmo ? "text-amber-400" : "text-white"}`}>
+              {self.reloadTimer > 0 ? `${Math.round(reloadPct * 100)}%` : `${self.ammoInMag}/${self.ammoReserve}`}
+            </span>
+          </>
+        )}
+      </div>
+
+      {/* Desktop Swiss-Tactical Bottom Vitals + Hotbar + Ammo */}
+      <div className="absolute bottom-2.5 left-2.5 right-2.5 z-30 hidden items-end justify-between sm:flex">
       <div className="flex flex-col items-start gap-1">
         {self.spawnShieldTimer > 0 && self.alive && (
           <span className="inline-flex items-center gap-1 rounded border border-sky-400/50 bg-sky-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-sky-300">
@@ -149,5 +174,6 @@ export function FpsHudBottomBar({
         </div>
       </div>
     </div>
+    </>
   );
 }

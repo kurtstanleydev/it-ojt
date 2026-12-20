@@ -78,14 +78,14 @@ export function FpsControlsSheet({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-3 sm:p-4"
+      className="pointer-events-auto fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-2.5 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-white/15 bg-zinc-950 text-zinc-100 shadow-2xl"
+        className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-white/15 bg-zinc-950 text-zinc-100 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-2.5">
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="h-4 w-4 text-amber-400" />
             <h3 className="text-sm font-semibold tracking-tight">FPS Controls &amp; HUD</h3>
@@ -94,7 +94,7 @@ export function FpsControlsSheet({
             <button
               type="button"
               onClick={onReset}
-              className="inline-flex h-8 items-center gap-1 rounded-md border border-white/15 px-2.5 text-xs text-zinc-300 hover:bg-white/10"
+              className="inline-flex h-9 items-center gap-1 rounded-md border border-white/15 px-2.5 text-xs text-zinc-300 hover:bg-white/10 active:scale-95"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Reset
@@ -103,7 +103,7 @@ export function FpsControlsSheet({
               type="button"
               onClick={onClose}
               aria-label="Close controls"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-zinc-400 hover:bg-white/10 hover:text-white"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-white/15 bg-white/10 text-white hover:bg-white/20 active:scale-95"
             >
               <X className="h-4 w-4" />
             </button>
@@ -208,7 +208,7 @@ export function FpsControlsSheet({
               <span>Button Opacity</span>
               <div className="flex items-center gap-2">
                 <input
-                  type="range" min={0.45} max={1} step={0.05}
+                  type="range" min={0.25} max={1} step={0.05}
                   value={settings.controlOpacity}
                   onChange={(e) => onUpdate({ controlOpacity: Number(e.target.value) })}
                   className="w-32 accent-amber-400"
@@ -279,6 +279,16 @@ export function FpsControlsSheet({
               })}
             </div>
           </section>
+        </div>
+
+        <div className="flex shrink-0 items-center justify-end border-t border-white/10 bg-black/40 px-4 py-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-9 rounded-lg bg-amber-500 px-5 text-xs font-bold text-zinc-950 hover:bg-amber-400 active:scale-95"
+          >
+            Done
+          </button>
         </div>
       </div>
     </div>

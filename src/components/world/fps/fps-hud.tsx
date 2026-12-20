@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Crosshair, LogOut, SlidersHorizontal } from "lucide-react";
+import { Crosshair, LogOut, Maximize2, Minimize2, SlidersHorizontal } from "lucide-react";
 import { FpsBuyMenu } from "@/components/world/fps/fps-buy-menu";
 import { FpsControlsSheet } from "@/components/world/fps/fps-controls-sheet";
 import { FpsCrosshairOverlay } from "@/components/world/fps/fps-crosshair-overlay";
@@ -80,6 +80,39 @@ export function FpsHud({
   const [showScoreboard, setShowScoreboard] = useState(false);
   const [editingMobileLayout, setEditingMobileLayout] = useState(false);
   const [lastPurchased, setLastPurchased] = useState<FpsBuyItemId[]>([]);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const hudRootRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
+  const toggleFullscreenLandscape = useCallback(async () => {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+        try { (screen.orientation as { unlock?: () => void })?.unlock?.(); } catch { /* ignore */ }
+        return;
+      }
+      const target = (hudRootRef.current?.parentElement ?? document.documentElement) as HTMLElement & {
+        webkitRequestFullscreen?: () => Promise<void> | void;
+      };
+      if (typeof target.requestFullscreen === "function") {
+        await target.requestFullscreen();
+      } else if (typeof target.webkitRequestFullscreen === "function") {
+        await target.webkitRequestFullscreen();
+      }
+      try {
+        await (screen.orientation as { lock?: (mode: string) => Promise<void> })?.lock?.("landscape");
+      } catch {
+        // Orientation lock unsupported (e.g. iOS Safari or desktop)
+      }
+    } catch {
+      // Fullscreen request declined
+    }
+  }, []);
 
   const selfRef = useRef(frame.self);
   const lastPurchasedRef = useRef(lastPurchased);
@@ -179,7 +212,7 @@ export function FpsHud({
   const sortedBoard = [...frame.combatants].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-40 overflow-hidden select-none text-white">
+    <div ref={hudRootRef} className="pointer-events-none absolute inset-0 z-40 overflow-hidden select-none text-white">
       <FpsCrosshairOverlay
         frame={frame}
         controls={controls}
@@ -198,16 +231,16 @@ export function FpsHud({
         <button
           type="button"
           onClick={() => setShowLoadout((v) => !v)}
-          className="pointer-events-auto absolute left-3 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-1 rounded-lg border border-emerald-400/60 bg-emerald-950/75 px-2.5 py-2 font-mono text-emerald-300 shadow-lg transition hover:bg-emerald-900/85 active:scale-95"
+          className="pointer-events-auto absolute left-2 top-[44%] z-30 flex -translate-y-1/2 items-center gap-1 rounded-lg border border-emerald-400/60 bg-emerald-950/70 px-2 py-1.5 font-mono text-emerald-300 shadow transition hover:bg-emerald-900/85 active:scale-95 sm:left-3 sm:top-1/2 sm:flex-col sm:px-2.5 sm:py-2"
           title="Inside Buy Zone — Press B to open Classic CS Buy Menu"
         >
-          <FpsBuyZoneCartIcon className="h-5 w-5 text-emerald-400" />
-          <span className="text-[10px] font-black tracking-wider">BUY [B]</span>
+          <FpsBuyZoneCartIcon className="h-4 w-4 text-emerald-400 sm:h-5 sm:w-5" />
+          <span className="text-[9px] font-black tracking-wider sm:text-[10px]">BUY</span>
         </button>
       )}
 
-      {/* Top Scorebug */}
-      <div className="pointer-events-auto absolute left-1/2 top-2.5 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/15 bg-zinc-950/85 px-3.5 py-1.5 font-mono text-xs shadow-lg">
+      {/* Top Scorebug (ultra-slim on mobile) */}
+      <div className="pointer-events-auto absolute left-1/2 top-1.5 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/15 bg-zinc-950/65 px-2.5 py-1 font-mono text-[11px] shadow sm:top-2.5 sm:gap-2 sm:bg-zinc-950/85 sm:px-3.5 sm:py-1.5 sm:text-xs">
         {frame.config.mode === "ffa" ? (
           <span className="font-bold text-amber-400">
             KILLS {self.kills}/{frame.config.targetScore}
@@ -229,40 +262,46 @@ export function FpsHud({
         )}
       </div>
 
-      {/* Top-Left Utility Bar (Controls / Exit + Mobile Cash Pill) */}
-      <div className="pointer-events-auto absolute left-2.5 top-2.5 z-30 flex items-center gap-1.5">
+      {/* Top-Left Utility Bar (Fullscreen Landscape / Settings / Exit) */}
+      <div className="pointer-events-auto absolute left-2 top-1.5 z-30 flex items-center gap-1 sm:left-2.5 sm:top-2.5 sm:gap-1.5">
+        <button
+          type="button"
+          onClick={() => void toggleFullscreenLandscape()}
+          aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen landscape"}
+          title={isFullscreen ? "Exit Fullscreen" : "Fullscreen & Landscape"}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-zinc-950/65 text-amber-300 transition hover:bg-zinc-900 active:scale-95 sm:h-9 sm:w-9 sm:bg-zinc-950/85"
+        >
+          {isFullscreen ? <Minimize2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> : <Maximize2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
+        </button>
         <button
           type="button"
           onClick={() => setShowControls(true)}
           aria-label="FPS controls settings"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-zinc-950/85 text-zinc-200 transition hover:bg-zinc-900"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-zinc-950/65 text-zinc-200 transition hover:bg-zinc-900 active:scale-95 sm:h-9 sm:w-9 sm:bg-zinc-950/85"
         >
-          <SlidersHorizontal className="h-4 w-4" />
+          <SlidersHorizontal className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
         </button>
         <button
           type="button"
           onClick={onExit}
           aria-label="Exit FPS arena"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-zinc-950/85 text-rose-300 transition hover:bg-rose-950/80"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-zinc-950/65 text-rose-300 transition hover:bg-rose-950/80 active:scale-95 sm:h-9 sm:w-9 sm:bg-zinc-950/85"
         >
-          <LogOut className="h-4 w-4" />
+          <LogOut className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
         </button>
-        <span className="rounded-lg border border-emerald-400/35 bg-zinc-950/85 px-2 py-1.5 font-mono text-xs font-black tabular-nums text-emerald-400 sm:hidden">
-          ${self.money}
-        </span>
       </div>
 
-      {/* Top-Right Killfeed with Crisp Weapon Silhouettes & Headshot Badge */}
-      <div className="absolute right-2.5 top-2.5 z-30 flex flex-col items-end gap-1">
-        {frame.killFeed.map((kf) => (
+      {/* Top-Right Killfeed (max 2 compact lines on mobile, 5 on desktop) */}
+      <div className="absolute right-2 top-1.5 z-30 flex flex-col items-end gap-0.5 sm:right-2.5 sm:top-2.5 sm:gap-1">
+        {frame.killFeed.slice(0, isTouchDevice ? 2 : 5).map((kf) => (
           <div
             key={kf.id}
-            className="flex items-center gap-1.5 rounded-md border border-white/10 bg-zinc-950/80 px-2.5 py-1 font-mono text-[11px]"
+            className="flex items-center gap-1 rounded border border-white/10 bg-zinc-950/60 px-2 py-0.5 font-mono text-[10px] sm:gap-1.5 sm:bg-zinc-950/80 sm:px-2.5 sm:py-1 sm:text-[11px]"
           >
-            <span className="font-semibold text-amber-300">{kf.killerName}</span>
-            <FpsWeaponIcon weapon={kf.weapon} className="h-3.5 w-8 text-zinc-200" />
-            {kf.headshot && <FpsHeadshotIcon className="h-3.5 w-3.5 text-rose-400" />}
-            <span className="text-zinc-200">{kf.victimName}</span>
+            <span className="max-w-[64px] truncate font-semibold text-amber-300 sm:max-w-none">{kf.killerName}</span>
+            <FpsWeaponIcon weapon={kf.weapon} className="h-3 w-6 text-zinc-200 sm:h-3.5 sm:w-8" />
+            {kf.headshot && <FpsHeadshotIcon className="h-3 w-3 text-rose-400 sm:h-3.5 sm:w-3.5" />}
+            <span className="max-w-[64px] truncate text-zinc-200 sm:max-w-none">{kf.victimName}</span>
           </div>
         ))}
       </div>

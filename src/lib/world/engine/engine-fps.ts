@@ -153,7 +153,7 @@ function syncFpsFirstPersonCamera(ctx: EngineContext, dt: number, strafeInput = 
   const sprintBoost = self.sprinting ? 4.5 : 0;
   const targetFov = (self.scoped ? spec.scopeFov : ctx.camera.aspect < 0.95 ? 78 : 74) + sprintBoost + ctx.fps.fovPunch;
   ctx.camera.fov += (targetFov - ctx.camera.fov) * Math.min(1, dt * 18);
-  ctx.camera.near = 0.08;
+  ctx.camera.near = 0.04;
   ctx.camera.far = Math.max(ctx.camera.far, 420);
   ctx.camera.updateProjectionMatrix();
 
@@ -175,7 +175,7 @@ function syncFpsFirstPersonCamera(ctx: EngineContext, dt: number, strafeInput = 
   ctx.camera.up.set(0, 1, 0);
   ctx.camera.lookAt(ctx.orbit.lookAt);
 
-  ctx.fps.viewmodel?.sync(self, dt, ctx.camera.aspect, strafeInput);
+  ctx.fps.viewmodel?.sync(self, dt, ctx.camera.aspect, strafeInput, !ctx.isCompactDevice);
 }
 
 export function startFpsMatch(ctx: EngineContext, config?: Partial<FpsMatchConfig>): void {
@@ -215,7 +215,10 @@ export function startFpsMatch(ctx: EngineContext, config?: Partial<FpsMatchConfi
       };
     }
     ctx.outdoorRoot.visible = false;
-    const arena = buildFullScaleFpsDeathmapArena(ctx.three, ctx.activeQuality, ctx.maxAniso, mapId);
+    if (ctx.isCompactDevice) {
+      ctx.renderer.setPixelRatio(Math.min(1.25, window.devicePixelRatio || 1));
+    }
+    const arena = buildFullScaleFpsDeathmapArena(ctx.three, ctx.activeQuality, ctx.maxAniso, mapId, ctx.isCompactDevice);
     ctx.scene.add(arena.root);
     ctx.fps.arena = arena;
     ctx.fps.arenaMapId = mapId;
@@ -479,9 +482,13 @@ export function stepActiveFpsMatch(ctx: EngineContext, nowMs: number, dt: number
   ctx.fps.frame = frame;
   ctx.fps.arena.syncFrame(frame, nowMs * 0.001, ctx.activeQuality, dt);
   syncFpsFirstPersonCamera(ctx, dt, inp.moveX);
-  updateDynamicSunShadow(ctx, frame.self.x, frame.self.z);
+  // Throttle dynamic sun shadow frustum update on mobile for smoother frame pacing
+  if (!ctx.isCompactDevice || nowMs - ctx.fps.lastFrameEmitAt >= 180) {
+    updateDynamicSunShadow(ctx, frame.self.x, frame.self.z);
+  }
 
-  if (nowMs - ctx.fps.lastFrameEmitAt >= 33 || st.cues.length > 0 || st.phase !== "playing") {
+  const hudIntervalMs = ctx.isCompactDevice ? 66 : 33;
+  if (nowMs - ctx.fps.lastFrameEmitAt >= hudIntervalMs || st.cues.length > 0 || st.phase !== "playing") {
     ctx.fps.lastFrameEmitAt = nowMs;
     ctx.state.onFpsFrameChange?.(frame);
   }

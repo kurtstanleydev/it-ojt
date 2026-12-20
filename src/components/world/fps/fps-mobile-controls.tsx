@@ -47,13 +47,13 @@ interface FpsMobileControlsProps {
 }
 
 const BASE_SLOTS: Readonly<Record<FpsMobileSlotId, { xPct: number; yPct: number }>> = {
-  moveStick: { xPct: 14, yPct: 72 },
-  fireBtn: { xPct: 86, yPct: 70 },
-  scopeBtn: { xPct: 74, yPct: 56 },
-  jumpBtn: { xPct: 90, yPct: 48 },
-  crouchBtn: { xPct: 75, yPct: 78 },
-  reloadBtn: { xPct: 63, yPct: 70 },
-  weaponBtn: { xPct: 50, yPct: 85 },
+  moveStick: { xPct: 12, yPct: 73 },
+  fireBtn: { xPct: 89, yPct: 68 },
+  scopeBtn: { xPct: 78, yPct: 53 },
+  jumpBtn: { xPct: 91, yPct: 44 },
+  crouchBtn: { xPct: 78, yPct: 78 },
+  reloadBtn: { xPct: 68, yPct: 69 },
+  weaponBtn: { xPct: 50, yPct: 84 },
 };
 
 function resolveSlot(
@@ -192,13 +192,13 @@ export function FpsMobileControls({
             onControlPatch({ sprintHeld: !sprinting });
           }}
           aria-label="Toggle sprint"
-          className={`pointer-events-auto absolute flex h-10 w-10 items-center justify-center rounded-full border shadow transition active:scale-95 ${
+          className={`pointer-events-auto absolute flex h-8 w-8 items-center justify-center rounded-full border transition active:scale-95 ${
             sprinting
-              ? "border-amber-400 bg-amber-500/80 text-zinc-950"
-              : "border-white/25 bg-zinc-950/60 text-zinc-200"
+              ? "border-amber-400 bg-amber-500/65 text-zinc-950"
+              : "border-white/30 bg-black/25 text-white"
           }`}
         >
-          <FpsSprintIcon className="h-4 w-4" />
+          <FpsSprintIcon className="h-3.5 w-3.5" />
         </button>
       )}
 
@@ -241,13 +241,13 @@ export function FpsMobileControls({
             onControlPatch({ moveX: 0, moveZ: 0 });
           }
         }}
-        className={`pointer-events-auto absolute flex h-26 w-26 items-center justify-center rounded-full border-2 bg-zinc-950/35 ${
-          editingLayout ? "border-amber-400 border-dashed" : "border-white/25"
+        className={`pointer-events-auto absolute flex h-22 w-22 items-center justify-center rounded-full border bg-black/15 ${
+          editingLayout ? "border-amber-400 border-dashed" : "border-white/30"
         }`}
       >
         <div
           style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }}
-          className="h-10 w-10 rounded-full border border-white/45 bg-white/25 shadow"
+          className="h-9 w-9 rounded-full border border-white/50 bg-white/20"
         />
       </div>
 
@@ -283,11 +283,11 @@ export function FpsMobileControls({
           onControlPatch({ fireHeld: false });
         }}
         aria-label="Fire weapon"
-        className={`pointer-events-auto absolute flex h-16 w-16 items-center justify-center rounded-full border-2 bg-rose-600/80 text-white shadow-lg active:scale-95 ${
+        className={`pointer-events-auto absolute flex h-14 w-14 items-center justify-center rounded-full border-2 bg-rose-600/45 text-white active:scale-95 ${
           editingLayout ? "border-amber-400 border-dashed" : "border-rose-300/80"
         }`}
       >
-        <FpsFireIcon className="h-8 w-8" />
+        <FpsFireIcon className="h-7 w-7" />
       </button>
 
       {/* SCOPE / ADS Button */}
@@ -302,11 +302,11 @@ export function FpsMobileControls({
         onPointerMove={moveSlotDrag}
         onPointerUp={endSlotDrag}
         aria-label="Toggle scope"
-        className={`pointer-events-auto absolute flex h-11 w-11 items-center justify-center rounded-full border shadow active:scale-95 ${
-          scoped ? "border-amber-400 bg-amber-500/80 text-zinc-950" : "border-white/25 bg-zinc-950/60 text-white"
+        className={`pointer-events-auto absolute flex h-10 w-10 items-center justify-center rounded-full border active:scale-95 ${
+          scoped ? "border-amber-400 bg-amber-500/65 text-zinc-950" : "border-white/30 bg-black/25 text-white"
         }`}
       >
-        <FpsScopeIcon className="h-5 w-5" />
+        <FpsScopeIcon className="h-4 w-4" />
       </button>
 
       {/* JUMP Button */}
@@ -321,9 +321,9 @@ export function FpsMobileControls({
         onPointerMove={moveSlotDrag}
         onPointerUp={endSlotDrag}
         aria-label="Jump"
-        className="pointer-events-auto absolute flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-zinc-950/60 text-white shadow active:scale-95"
+        className="pointer-events-auto absolute flex h-10 w-10 items-center justify-center rounded-full border border-white/30 bg-black/25 text-white active:scale-95"
       >
-        <FpsJumpIcon className="h-5 w-5" />
+        <FpsJumpIcon className="h-4 w-4" />
       </button>
 
       {/* CROUCH Toggle Button */}
@@ -338,11 +338,11 @@ export function FpsMobileControls({
         onPointerMove={moveSlotDrag}
         onPointerUp={endSlotDrag}
         aria-label="Toggle crouch"
-        className={`pointer-events-auto absolute flex h-11 w-11 items-center justify-center rounded-full border shadow active:scale-95 ${
-          crouching ? "border-sky-400 bg-sky-500/75 text-zinc-950" : "border-white/25 bg-zinc-950/60 text-white"
+        className={`pointer-events-auto absolute flex h-9 w-9 items-center justify-center rounded-full border active:scale-95 ${
+          crouching ? "border-sky-400 bg-sky-500/65 text-zinc-950" : "border-white/30 bg-black/25 text-white"
         }`}
       >
-        <FpsCrouchIcon className="h-5 w-5" />
+        <FpsCrouchIcon className="h-4 w-4" />
       </button>
 
       {/* RELOAD Button */}
@@ -357,15 +357,15 @@ export function FpsMobileControls({
         onPointerMove={moveSlotDrag}
         onPointerUp={endSlotDrag}
         aria-label="Reload weapon"
-        className="pointer-events-auto absolute flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-zinc-950/60 text-white shadow active:scale-95"
+        className="pointer-events-auto absolute flex h-9 w-9 items-center justify-center rounded-full border border-white/30 bg-black/25 text-white active:scale-95"
       >
-        <FpsReloadIcon className="h-5 w-5" />
+        <FpsReloadIcon className="h-4 w-4" />
       </button>
 
-      {/* Quick Weapon Cycle + Grenade Strip */}
+      {/* Compact Weapon Cycle + Grenade Strip (ghost translucent Standoff 2 style) */}
       <div
         style={slotPos("weaponBtn")}
-        className="pointer-events-auto absolute flex items-center gap-1.5"
+        className="pointer-events-auto absolute flex items-center gap-1"
       >
         <button
           type="button"
@@ -377,9 +377,9 @@ export function FpsMobileControls({
           onPointerMove={moveSlotDrag}
           onPointerUp={endSlotDrag}
           aria-label="Switch weapon"
-          className="flex h-9 items-center gap-1.5 rounded-full border border-white/25 bg-zinc-950/75 px-3 font-mono text-[10px] font-bold text-amber-300 shadow active:scale-95"
+          className="flex h-8 items-center gap-1 rounded-full border border-white/30 bg-black/35 px-2.5 font-mono text-[10px] font-bold text-amber-200 active:scale-95"
         >
-          <FpsWeaponIcon weapon={weaponId} className="h-4 w-8 text-amber-200" />
+          <FpsWeaponIcon weapon={weaponId} className="h-3.5 w-7 text-amber-200" />
           <span>{weaponShortName}</span>
         </button>
 
@@ -391,9 +391,9 @@ export function FpsMobileControls({
               onControlPatch({ throwHe: true });
             }}
             aria-label="Throw HE Grenade"
-            className="flex h-9 items-center gap-1 rounded-full border border-orange-400/50 bg-zinc-950/75 px-2.5 font-mono text-[10px] font-bold text-orange-300 shadow active:scale-95"
+            className="flex h-8 items-center gap-1 rounded-full border border-orange-400/50 bg-black/35 px-2 font-mono text-[10px] font-bold text-orange-300 active:scale-95"
           >
-            <FpsWeaponIcon weapon="hegrenade" className="h-4 w-4" />
+            <FpsWeaponIcon weapon="hegrenade" className="h-3.5 w-3.5" />
             <span>{heGrenades}</span>
           </button>
         )}
@@ -406,9 +406,9 @@ export function FpsMobileControls({
               onControlPatch({ throwFlash: true });
             }}
             aria-label="Throw Flashbang"
-            className="flex h-9 items-center gap-1 rounded-full border border-sky-400/50 bg-zinc-950/75 px-2.5 font-mono text-[10px] font-bold text-sky-300 shadow active:scale-95"
+            className="flex h-8 items-center gap-1 rounded-full border border-sky-400/50 bg-black/35 px-2 font-mono text-[10px] font-bold text-sky-300 active:scale-95"
           >
-            <FpsWeaponIcon weapon="flashbang" className="h-4 w-4" />
+            <FpsWeaponIcon weapon="flashbang" className="h-3.5 w-3.5" />
             <span>{flashbangs}</span>
           </button>
         )}

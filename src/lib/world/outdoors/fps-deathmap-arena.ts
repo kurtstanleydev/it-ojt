@@ -70,6 +70,7 @@ function buildRampGeometry(three: typeof THREE, r: FpsRampSurface): THREE.Buffer
   const geo = new three.BufferGeometry();
   geo.setAttribute("position", new three.BufferAttribute(pos, 3));
   geo.computeVertexNormals();
+  geo.computeBoundingSphere();
   return geo;
 }
 
@@ -82,6 +83,7 @@ export function buildFullScaleFpsDeathmapArena(
   quality: WorldGraphicsQuality,
   anisotropy: number,
   mapId: FpsMapId = "cs_deathmap",
+  isCompactDevice = false,
 ): BuiltFpsDeathmapArena {
   const map = FPS_MAPS[mapId] ?? FPS_MAPS.cs_deathmap;
   const isCanyon = map.theme === "canyon";
@@ -90,7 +92,8 @@ export function buildFullScaleFpsDeathmapArena(
   const staticGroup = new three.Group();
   root.add(staticGroup);
 
-  const useBump = !isLowQuality(quality);
+  // Skip per-fragment bumpMap derivatives on mobile/low tiers for locked mobile FPS
+  const useBump = !isLowQuality(quality) && !isCompactDevice;
   const masonryBump = useBump ? createFpsMasonryBumpTexture(three, anisotropy) : null;
 
   const groundMat = new three.MeshStandardMaterial({
@@ -134,6 +137,7 @@ export function buildFullScaleFpsDeathmapArena(
     color: "#64748B",
     roughness: 0.74,
     metalness: 0.18,
+    side: three.DoubleSide,
   });
 
   // 1. Arena Ground Plane + surrounding desert floor apron
@@ -203,6 +207,12 @@ export function buildFullScaleFpsDeathmapArena(
   optimizeStaticSubtree(three, staticGroup, {
     keepRootDynamic: true,
     disposeReplaced: false,
+  });
+  // Prevent frustum-culling pop-out on merged static arena chunks at steep/close FPS angles
+  staticGroup.traverse((obj) => {
+    if ((obj as THREE.Mesh).isMesh) {
+      obj.frustumCulled = false;
+    }
   });
 
   // 4. Dynamic Pickup Pads (rotating glowing icons, including Ammo Crates)
@@ -347,7 +357,7 @@ export function buildFullScaleFpsDeathmapArena(
       // Sync articulated opponents (including death collapse & hit flinch!)
       seenIds.clear();
       const self = frame.self;
-      const allowShadows = !isPotatoQuality(curQuality);
+      const allowShadows = !isPotatoQuality(curQuality) && !isCompactDevice;
       for (let i = 0; i < frame.combatants.length; i += 1) {
         const c: FpsCombatantState = frame.combatants[i]!;
         if (c.isSelf) continue;
