@@ -253,5 +253,13 @@ describe("OJT Deathmap Arena FPS simulation & physics", () => {
     emptyFire.fireJustPressed = true;
     stepFpsMatch(st, emptyFire, DEFAULT_FPS_CONTROL_SETTINGS, 0.016);
     expect(self.weapon).toBe("deagle");
+
+    // 4. FFA combatants must spawn at distinct spread-out points (never stacked inside self!)
+    const ffa = createFpsMatchState(createDefaultFpsConfig("ffa"), "u1", "Kurt");
+    for (let i = 1; i < ffa.combatants.length; i += 1) {
+      const a = ffa.combatants[0]!;
+      const b = ffa.combatants[i]!;
+      expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(5);
+    }
   });
 });

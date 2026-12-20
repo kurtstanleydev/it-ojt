@@ -98,10 +98,10 @@ export function FpsHud({
   const sortedBoard = [...frame.combatants].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-40 select-none text-white">
+    <div className="pointer-events-none absolute inset-0 z-40 overflow-hidden select-none text-white">
       {/* AWP Sniper Scope Overlay (crystal-clear center lens, black outer mask!) */}
       {isAwpScoped && (
-        <div className="fixed inset-0 z-10 flex items-center justify-center overflow-hidden">
+        <div className="absolute inset-0 z-10 flex items-center justify-center overflow-hidden">
           <div className="relative h-[min(76vw,76vh)] w-[min(76vw,76vh)] rounded-full border-2 border-zinc-700 shadow-[0_0_0_9999px_rgba(0,0,0,0.96)]">
             <div className="absolute inset-x-0 top-1/2 h-px bg-black/85" />
             <div className="absolute inset-y-0 left-1/2 w-px bg-black/85" />
@@ -114,11 +114,11 @@ export function FpsHud({
       {self.hurtIndicatorTimer > 0 && (
         <>
           <div
-            className="fixed inset-0 z-10 border-[10px] border-rose-500/45 transition-opacity"
+            className="absolute inset-0 z-10 border-[10px] border-rose-500/45 transition-opacity"
             style={{ opacity: Math.min(1, self.hurtIndicatorTimer * 1.5) }}
           />
           <div
-            className="fixed left-1/2 top-1/2 z-20 h-32 w-32 -translate-x-1/2 -translate-y-1/2"
+            className="absolute left-1/2 top-1/2 z-20 h-32 w-32 -translate-x-1/2 -translate-y-1/2"
             style={{
               opacity: Math.min(1, self.hurtIndicatorTimer * 1.6),
               transform: `translate(-50%, -50%) rotate(${-self.hurtAngleRad}rad)`,
@@ -131,7 +131,7 @@ export function FpsHud({
 
       {/* Dynamic Crosshair + 3-State Hitmarker + Reload Progress Ring */}
       {self.alive && !isAwpScoped && (
-        <div className="fixed left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2">
+        <div className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2">
           <div style={{ backgroundColor: controls.crosshairColor, transform: `translate(-50%, calc(-100% - ${dynamicGap}px))` }} className="absolute left-1/2 top-0 h-2.5 w-[2px]" />
           <div style={{ backgroundColor: controls.crosshairColor, transform: `translate(-50%, ${dynamicGap}px)` }} className="absolute left-1/2 top-0 h-2.5 w-[2px]" />
           <div style={{ backgroundColor: controls.crosshairColor, transform: `translate(calc(-100% - ${dynamicGap}px), -50%)` }} className="absolute left-0 top-1/2 h-[2px] w-2.5" />
@@ -184,7 +184,7 @@ export function FpsHud({
       )}
 
       {/* Top Scorebug */}
-      <div className="pointer-events-auto fixed left-1/2 top-2.5 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/15 bg-zinc-950/85 px-3.5 py-1.5 font-mono text-xs shadow-lg">
+      <div className="pointer-events-auto absolute left-1/2 top-2.5 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/15 bg-zinc-950/85 px-3.5 py-1.5 font-mono text-xs shadow-lg">
         {frame.config.mode === "ffa" ? (
           <span className="font-bold text-amber-400">
             KILLS {self.kills}/{frame.config.targetScore}
@@ -207,7 +207,7 @@ export function FpsHud({
       </div>
 
       {/* Top-Left Utility Buttons (Loadout / Controls / Exit) */}
-      <div className="pointer-events-auto fixed left-2.5 top-2.5 z-30 flex items-center gap-1.5">
+      <div className="pointer-events-auto absolute left-2.5 top-2.5 z-30 flex items-center gap-1.5">
         <button
           type="button"
           onClick={() => setShowLoadout((v) => !v)}
@@ -235,7 +235,7 @@ export function FpsHud({
       </div>
 
       {/* Top-Right Killfeed */}
-      <div className="fixed right-2.5 top-2.5 z-30 flex flex-col items-end gap-1">
+      <div className="absolute right-2.5 top-2.5 z-30 flex flex-col items-end gap-1">
         {frame.killFeed.map((kf) => (
           <div
             key={kf.id}
@@ -252,18 +252,18 @@ export function FpsHud({
 
       {/* Center Kill / Countdown / Respawn Banners */}
       {frame.phase === "countdown" && (
-        <div className="fixed left-1/2 top-24 z-30 -translate-x-1/2 rounded-xl border border-amber-400/40 bg-zinc-950/90 px-5 py-2 text-center font-mono">
+        <div className="absolute left-1/2 top-24 z-30 -translate-x-1/2 rounded-xl border border-amber-400/40 bg-zinc-950/90 px-5 py-2 text-center font-mono">
           <p className="text-[10px] uppercase tracking-widest text-amber-400">Get Ready</p>
           <p className="text-2xl font-black tabular-nums">{Math.max(1, Math.ceil(frame.countdownSec))}</p>
         </div>
       )}
       {frame.killBannerText && (
-        <div className="fixed left-1/2 top-20 z-30 -translate-x-1/2 rounded-full border border-amber-400/50 bg-zinc-950/90 px-4 py-1 font-mono text-xs font-bold text-amber-300 shadow">
+        <div className="absolute left-1/2 top-20 z-30 -translate-x-1/2 rounded-full border border-amber-400/50 bg-zinc-950/90 px-4 py-1 font-mono text-xs font-bold text-amber-300 shadow">
           {frame.killBannerText}
         </div>
       )}
       {!self.alive && frame.phase === "playing" && (
-        <div className="fixed left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2 rounded-xl border border-rose-500/40 bg-zinc-950/90 px-5 py-3 text-center">
+        <div className="absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2 rounded-xl border border-rose-500/40 bg-zinc-950/90 px-5 py-3 text-center">
           <p className="text-sm font-bold text-rose-400">Eliminated</p>
           <p className="mt-0.5 font-mono text-xs text-zinc-300">
             {frame.config.ruleset === "elimination"
@@ -274,7 +274,7 @@ export function FpsHud({
       )}
 
       {/* Bottom Vitals + Ammo Bar (compact in short mobile landscape!) */}
-      <div className="fixed bottom-2.5 left-2.5 right-2.5 z-30 flex items-end justify-between max-[540px]:bottom-1.5">
+      <div className="absolute bottom-2.5 left-2.5 right-2.5 z-30 flex items-end justify-between max-[540px]:bottom-1.5">
         <div className="flex items-center gap-3 rounded-lg border border-white/15 bg-zinc-950/85 px-3 py-1.5 font-mono text-xs">
           <div>
             <span className="text-[10px] text-zinc-400">HP </span>
@@ -308,7 +308,7 @@ export function FpsHud({
 
       {/* Desktop Pointer-Lock Prompt */}
       {!isTouchDevice && !frame.pointerLocked && frame.phase !== "finished" && !showLoadout && !showControls && (
-        <div className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-black/45">
+        <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-black/45">
           <div className="flex flex-col items-center gap-3 rounded-xl border border-white/15 bg-zinc-950/95 px-6 py-5 text-center shadow-2xl">
             <Crosshair className="h-7 w-7 text-amber-400" />
             <div>
@@ -354,7 +354,7 @@ export function FpsHud({
 
       {/* Quick Loadout Drawer (B) */}
       {showLoadout && (
-        <div className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4" onClick={() => setShowLoadout(false)}>
+        <div className="pointer-events-auto absolute inset-0 z-50 flex items-center justify-center bg-black/65 p-4" onClick={() => setShowLoadout(false)}>
           <div className="w-full max-w-md rounded-xl border border-white/15 bg-zinc-950 p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <p className="font-mono text-xs uppercase tracking-wider text-amber-400">Switch Primary Weapon</p>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -383,7 +383,7 @@ export function FpsHud({
 
       {/* Tab Scoreboard */}
       {showScoreboard && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
           <div className="w-full max-w-md rounded-xl border border-white/15 bg-zinc-950/95 p-4 font-mono text-xs shadow-2xl">
             <p className="mb-2 text-amber-400 font-bold uppercase">Scoreboard · {frame.config.mode}</p>
             <div className="space-y-1">
@@ -400,7 +400,7 @@ export function FpsHud({
 
       {/* Post-Match Victory Screen */}
       {frame.phase === "finished" && (
-        <div className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+        <div className="pointer-events-auto absolute inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
           <div className="w-full max-w-md rounded-xl border border-amber-400/40 bg-zinc-950 p-5 text-center shadow-2xl">
             <p className="font-mono text-xs uppercase tracking-widest text-amber-400">Match Complete</p>
             <h3 className="mt-1 text-xl font-black">{frame.winnerLabel ?? "Match Finished"}</h3>

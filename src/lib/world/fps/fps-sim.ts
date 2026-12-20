@@ -90,19 +90,21 @@ export function createDefaultFpsConfig(mode: FpsMatchConfig["mode"] = "ffa"): Fp
 function pickSpawn(team: FpsTeamId, combatants: readonly FpsCombatantState[], fallbackIdx: number) {
   const candidates =
     team === "ffa" ? FPS_DEATHMAP_SPAWNS : FPS_DEATHMAP_SPAWNS.filter((s) => s.team === team);
-  let best = candidates[fallbackIdx % candidates.length] ?? FPS_DEATHMAP_SPAWNS[0]!;
+  const fallback = candidates[fallbackIdx % candidates.length] ?? FPS_DEATHMAP_SPAWNS[0]!;
+  if (combatants.length === 0) return fallback;
+  let best = fallback;
   let bestMinDistSq = -1;
   for (let i = 0; i < candidates.length; i += 1) {
     const sp = candidates[i]!;
-    let nearestEnemySq = Infinity;
+    let nearestAnySq = Infinity;
     for (let j = 0; j < combatants.length; j += 1) {
       const c = combatants[j]!;
-      if (!c.alive || (team !== "ffa" && c.team === team)) continue;
+      if (!c.alive) continue;
       const dSq = (sp.x - c.x) ** 2 + (sp.z - c.z) ** 2;
-      if (dSq < nearestEnemySq) nearestEnemySq = dSq;
+      if (dSq < nearestAnySq) nearestAnySq = dSq;
     }
-    if (nearestEnemySq > bestMinDistSq) {
-      bestMinDistSq = nearestEnemySq;
+    if (nearestAnySq > bestMinDistSq) {
+      bestMinDistSq = nearestAnySq;
       best = sp;
     }
   }
@@ -124,8 +126,9 @@ function buildFreshAmmoMap(): Record<FpsWeaponId, { mag: number; reserve: number
 function createCombatant(
   id: string, name: string, isSelf: boolean, isBot: boolean,
   team: FpsTeamId, loadout: FpsLoadout, spawnIdx: number,
+  existing: readonly FpsCombatantState[] = [],
 ): FpsCombatantState {
-  const sp = pickSpawn(team, [], spawnIdx);
+  const sp = pickSpawn(team, existing, spawnIdx);
   const spec = getFpsWeaponSpec(loadout.primary);
   return {
     id, name, isSelf, isBot, team,
@@ -165,7 +168,7 @@ export function createFpsMatchState(
     const primary: FpsPrimaryWeaponId =
       FPS_PRIMARY_WEAPON_IDS[i % FPS_PRIMARY_WEAPON_IDS.length] ?? "ak47";
     combatants.push(
-      createCombatant(`bot-${i + 1}`, BOT_NAMES[i % BOT_NAMES.length] ?? `Bot ${i + 1}`, false, true, team, { primary, secondary: "deagle" }, i + 1),
+      createCombatant(`bot-${i + 1}`, BOT_NAMES[i % BOT_NAMES.length] ?? `Bot ${i + 1}`, false, true, team, { primary, secondary: "deagle" }, i + 1, combatants),
     );
   }
 
@@ -275,6 +278,10 @@ export function stepFpsMatch(
 
   if (st.phase === "finished") return;
   if (st.phase === "countdown") {
+    for (let i = 0; i < st.combatants.length; i += 1) {
+      const c = st.combatants[i]!;
+      if (c.equipTimer > 0) c.equipTimer = Math.max(0, c.equipTimer - cDt);
+    }
     st.countdownSec -= cDt;
     if (st.countdownSec <= 0) {
       st.countdownSec = 0;

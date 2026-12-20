@@ -111,7 +111,7 @@ export function FpsMobileControls({
   };
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-[45] select-none touch-none">
+    <div className="pointer-events-none absolute inset-0 z-[45] select-none touch-none">
       {/* Right-half look-drag pad (switches to left half when left-handed) */}
       {!editingLayout && (
         <div
