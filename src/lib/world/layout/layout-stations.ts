@@ -11,6 +11,7 @@ import {
   TAHO_CART_POS,
 } from "@/lib/world/outdoors/filipino-acnh-anchors";
 import { KARTING_PIT_POS, KARTING_TRACK_POS } from "@/lib/world/outdoors/karting-track";
+import { FPS_COMPOUND_POS, FPS_INTERACT_POS } from "@/lib/world/outdoors/fps-compound";
 import {
   BADMINTON_COURT_POS,
   BADMINTON_INTERACT_POS,
@@ -272,6 +273,14 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
     rect: { x: KARTING_TRACK_POS.x - 560, y: KARTING_TRACK_POS.y - 560, w: 1295, h: 1120 },
     interactPoint: { x: KARTING_PIT_POS.x, y: KARTING_PIT_POS.y },
     interactPadding: 80,
+  },
+  {
+    id: "fps-arena",
+    label: "OJT Deathmap Arena",
+    shortHint: "FPS · 1v1 · FFA · TDM",
+    rect: { x: FPS_COMPOUND_POS.x - 240, y: FPS_COMPOUND_POS.y - 280, w: 480, h: 560 },
+    interactPoint: { x: FPS_INTERACT_POS.x, y: FPS_INTERACT_POS.y },
+    interactPadding: 95,
   },
 ];
 

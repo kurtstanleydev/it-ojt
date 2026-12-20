@@ -12,6 +12,7 @@ import {
   stepDrsController,
 } from "@/lib/world/engine/dynamic-resolution";
 import { createInitialEngineContext } from "@/lib/world/engine/engine-context";
+import { attachFpsInputs, stepActiveFpsMatch } from "@/lib/world/engine/engine-fps";
 import { stepAvatarsAndAmbient } from "@/lib/world/engine/engine-frame-avatars";
 import { stepCamera } from "@/lib/world/engine/engine-frame-camera";
 import { stepSimulation } from "@/lib/world/engine/engine-frame-sim";
@@ -149,7 +150,9 @@ function finalizeThreeOfficeEngine(
   ctx.townNpcs.initVisibility(initX3, initZ3, initialState.renderSettings.quality);
 
   const handle = createWorld3DHandle(ctx);
-  const detachInputs = attachEngineInputs(ctx);
+  const detachBaseInputs = attachEngineInputs(ctx);
+  const detachFpsInputs = attachFpsInputs(ctx);
+  const detachInputs = () => { detachBaseInputs(); detachFpsInputs(); };
   const warmup = createBootWarmupState(performance.now());
   let compileTimerId = 0;
 
@@ -255,13 +258,17 @@ function finalizeThreeOfficeEngine(
     }
 
     stepSkyAndWeatherLighting(ctx, dt);
-    const montageStep = ctx.motoMontage ? stepMotoMontageSim(ctx, dt, nowMs) : null;
-    const simDt = montageStep ? montageStep.simDt : dt;
-    const isFirstPerson = montageStep?.handledAutoCruise
-      ? false
-      : stepSimulation(ctx, simDt, nowMs);
-    stepAvatarsAndAmbient(ctx, simDt, nowMs, nowSec, wallNowMs, isFirstPerson);
-    stepCamera(ctx, dt, nowMs, isFirstPerson);
+    if (ctx.fps.match) {
+      stepActiveFpsMatch(ctx, nowMs, dt);
+    } else {
+      const montageStep = ctx.motoMontage ? stepMotoMontageSim(ctx, dt, nowMs) : null;
+      const simDt = montageStep ? montageStep.simDt : dt;
+      const isFirstPerson = montageStep?.handledAutoCruise
+        ? false
+        : stepSimulation(ctx, simDt, nowMs);
+      stepAvatarsAndAmbient(ctx, simDt, nowMs, nowSec, wallNowMs, isFirstPerson);
+      stepCamera(ctx, dt, nowMs, isFirstPerson);
+    }
 
     if (!ctx.activeInterior) outdoors.skyDome.position.copy(camera.position);
     ctx.renderer.render(ctx.scene, ctx.camera);

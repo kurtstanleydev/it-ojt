@@ -14,6 +14,7 @@ import {
   startOutdoorWalk, toggleSitAtMyDesk, triggerJump, triggerNearbyInteract, unseatInteriorPlayer, unseatOutdoorPlayer,
 } from "@/lib/world/engine/engine-stations";
 import { restartKartRace, startKartRace, stopKartRace } from "@/lib/world/engine/engine-activities";
+import { createFpsHandleMethods, stopFpsMatch } from "@/lib/world/engine/engine-fps";
 import {
   nextMotoMontageShot, stopMotoMontage, toggleMotoMontage, toggleMotoMontageMute,
 } from "@/lib/world/engine/engine-moto-montage";
@@ -305,6 +306,7 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
       if (patch.steer !== undefined) ctx.kartTouch.steer = patch.steer;
       if (patch.useItem !== undefined) ctx.kartTouch.useItem = patch.useItem;
     },
+    ...createFpsHandleMethods(ctx, () => exitShop(ctx)),
     mountMotorcycle(bikeId: string) { if (ctx.activeInterior) exitShop(ctx); mountMotorcycle(ctx, bikeId); },
     boardJeepney(dest: WorldZoneId | "cruise", summonToStopId?: WorldZoneId) {
       if (ctx.activeInterior) exitShop(ctx);
@@ -476,6 +478,7 @@ export function destroyEngine(
   ctx.vfx.dispose();
   ctx.townNpcs.dispose();
   stopKartRace(ctx);
+  stopFpsMatch(ctx);
   stopMotoMontage(ctx, false);
   stopMotoAudio();
   stopPandesalAudio();

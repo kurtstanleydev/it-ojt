@@ -191,6 +191,7 @@ export type WorldZoneId =
   | "badminton-court"
   | "pickleball-court"
   | "karting-court"
+  | "fps-arena"
   | WorldShopZoneId;
 
 export interface WorldMemberSnapshot {

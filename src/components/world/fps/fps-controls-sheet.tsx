@@ -1,0 +1,283 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { RotateCcw, SlidersHorizontal, X } from "lucide-react";
+import type {
+  FpsControlSettings,
+  FpsKeybinds,
+} from "@/lib/world/fps/fps-types";
+
+interface FpsControlsSheetProps {
+  open: boolean;
+  onClose: () => void;
+  settings: FpsControlSettings;
+  onUpdate: (patch: Partial<FpsControlSettings>) => void;
+  onUpdateKeybind: (action: keyof FpsKeybinds, code: string) => void;
+  onReset: () => void;
+  onEditMobileLayout?: () => void;
+}
+
+const KEYBIND_LABELS: ReadonlyArray<{ key: keyof FpsKeybinds; label: string }> = [
+  { key: "forward", label: "Move Forward" },
+  { key: "backward", label: "Move Backward" },
+  { key: "left", label: "Strafe Left" },
+  { key: "right", label: "Strafe Right" },
+  { key: "jump", label: "Jump" },
+  { key: "crouch", label: "Crouch / Walk" },
+  { key: "reload", label: "Reload" },
+  { key: "quickSwitch", label: "Quick Switch" },
+  { key: "loadout", label: "Weapon Loadout" },
+  { key: "scoreboard", label: "Scoreboard" },
+];
+
+const CROSSHAIR_COLORS: readonly FpsControlSettings["crosshairColor"][] = [
+  "#22C55E",
+  "#38BDF8",
+  "#FACC15",
+  "#F43F5E",
+  "#FFFFFF",
+];
+
+function formatKeyCode(code: string): string {
+  return code
+    .replace(/^Key/, "")
+    .replace(/^Digit/, "")
+    .replace("ShiftLeft", "L-Shift")
+    .replace("ControlLeft", "L-Ctrl");
+}
+
+export function FpsControlsSheet({
+  open,
+  onClose,
+  settings,
+  onUpdate,
+  onUpdateKeybind,
+  onReset,
+  onEditMobileLayout,
+}: FpsControlsSheetProps) {
+  const [rebinding, setRebinding] = useState<keyof FpsKeybinds | null>(null);
+
+  useEffect(() => {
+    if (!open || !rebinding) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.code !== "Escape") {
+        onUpdateKeybind(rebinding, e.code);
+      }
+      setRebinding(null);
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [open, rebinding, onUpdateKeybind]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-3 sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-white/15 bg-zinc-950 text-zinc-100 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+          <div className="flex items-center gap-2">
+            <SlidersHorizontal className="h-4 w-4 text-amber-400" />
+            <h3 className="text-sm font-semibold tracking-tight">FPS Controls &amp; HUD</h3>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onReset}
+              className="inline-flex h-8 items-center gap-1 rounded-md border border-white/15 px-2.5 text-xs text-zinc-300 hover:bg-white/10"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close controls"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-zinc-400 hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-4 overflow-y-auto p-4 text-xs">
+          {/* Sensitivity */}
+          <section className="space-y-2.5">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
+              Aim &amp; Sensitivity
+            </p>
+            <label className="flex items-center justify-between gap-3">
+              <span>Mouse Sensitivity</span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="range" min={0.25} max={3} step={0.05}
+                  value={settings.mouseSensitivity}
+                  onChange={(e) => onUpdate({ mouseSensitivity: Number(e.target.value) })}
+                  className="w-32 accent-amber-400"
+                />
+                <span className="w-10 text-right font-mono tabular-nums">{settings.mouseSensitivity.toFixed(2)}x</span>
+              </div>
+            </label>
+            <label className="flex items-center justify-between gap-3">
+              <span>Touch Look Sensitivity</span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="range" min={0.3} max={3} step={0.05}
+                  value={settings.touchSensitivity}
+                  onChange={(e) => onUpdate({ touchSensitivity: Number(e.target.value) })}
+                  className="w-32 accent-amber-400"
+                />
+                <span className="w-10 text-right font-mono tabular-nums">{settings.touchSensitivity.toFixed(2)}x</span>
+              </div>
+            </label>
+            <label className="flex items-center justify-between gap-3">
+              <span>Scope / ADS Multiplier</span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="range" min={0.2} max={1} step={0.05}
+                  value={settings.adsSensitivityMult}
+                  onChange={(e) => onUpdate({ adsSensitivityMult: Number(e.target.value) })}
+                  className="w-32 accent-amber-400"
+                />
+                <span className="w-10 text-right font-mono tabular-nums">{Math.round(settings.adsSensitivityMult * 100)}%</span>
+              </div>
+            </label>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              {[
+                { key: "invertY" as const, label: "Invert Y-Axis" },
+                { key: "aimAssist" as const, label: "Mobile Aim Assist" },
+                { key: "autoFire" as const, label: "Mobile Auto-Fire" },
+                { key: "leftHanded" as const, label: "Left-Handed HUD" },
+              ].map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => onUpdate({ [t.key]: !settings[t.key] })}
+                  className={`flex h-9 items-center justify-between rounded-lg border px-2.5 text-left transition ${
+                    settings[t.key]
+                      ? "border-amber-400/60 bg-amber-400/15 text-amber-200"
+                      : "border-white/10 bg-white/5 text-zinc-300"
+                  }`}
+                >
+                  <span>{t.label}</span>
+                  <span className="font-mono text-[10px] uppercase">{settings[t.key] ? "ON" : "OFF"}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* Mobile HUD Size & Reposition */}
+          <section className="space-y-2.5 border-t border-white/10 pt-3">
+            <div className="flex items-center justify-between">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
+                Mobile Touch HUD
+              </p>
+              {onEditMobileLayout && (
+                <button
+                  type="button"
+                  onClick={() => { onClose(); onEditMobileLayout(); }}
+                  className="rounded-md bg-amber-500 px-2.5 py-1 text-[11px] font-semibold text-zinc-950 hover:bg-amber-400"
+                >
+                  Drag Button Positions
+                </button>
+              )}
+            </div>
+            <label className="flex items-center justify-between gap-3">
+              <span>Button Scale</span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="range" min={0.75} max={1.35} step={0.05}
+                  value={settings.buttonScale}
+                  onChange={(e) => onUpdate({ buttonScale: Number(e.target.value) })}
+                  className="w-32 accent-amber-400"
+                />
+                <span className="w-10 text-right font-mono tabular-nums">{Math.round(settings.buttonScale * 100)}%</span>
+              </div>
+            </label>
+            <label className="flex items-center justify-between gap-3">
+              <span>Button Opacity</span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="range" min={0.45} max={1} step={0.05}
+                  value={settings.controlOpacity}
+                  onChange={(e) => onUpdate({ controlOpacity: Number(e.target.value) })}
+                  className="w-32 accent-amber-400"
+                />
+                <span className="w-10 text-right font-mono tabular-nums">{Math.round(settings.controlOpacity * 100)}%</span>
+              </div>
+            </label>
+          </section>
+
+          {/* Crosshair */}
+          <section className="space-y-2.5 border-t border-white/10 pt-3">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
+              Crosshair
+            </p>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                {CROSSHAIR_COLORS.map((hex) => (
+                  <button
+                    key={hex}
+                    type="button"
+                    aria-label={`Crosshair color ${hex}`}
+                    onClick={() => onUpdate({ crosshairColor: hex })}
+                    style={{ backgroundColor: hex }}
+                    className={`h-6 w-6 rounded-full border-2 ${
+                      settings.crosshairColor === hex ? "border-white scale-110" : "border-white/20"
+                    }`}
+                  />
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-zinc-400">Gap</span>
+                <input
+                  type="range" min={1} max={14} step={1}
+                  value={settings.crosshairGap}
+                  onChange={(e) => onUpdate({ crosshairGap: Number(e.target.value) })}
+                  className="w-24 accent-amber-400"
+                />
+                <span className="w-6 text-right font-mono tabular-nums">{settings.crosshairGap}</span>
+              </div>
+            </div>
+          </section>
+
+          {/* Desktop Keybinds */}
+          <section className="space-y-2 border-t border-white/10 pt-3">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
+              Desktop Keybinds (Click to Rebind)
+            </p>
+            <div className="grid grid-cols-2 gap-1.5">
+              {KEYBIND_LABELS.map((item) => {
+                const active = rebinding === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setRebinding(active ? null : item.key)}
+                    className={`flex h-9 items-center justify-between rounded-md border px-2.5 text-left ${
+                      active
+                        ? "border-amber-400 bg-amber-400/20 text-amber-200"
+                        : "border-white/10 bg-white/5 text-zinc-200 hover:bg-white/10"
+                    }`}
+                  >
+                    <span className="truncate">{item.label}</span>
+                    <span className="rounded bg-black/50 px-1.5 py-0.5 font-mono text-[10px]">
+                      {active ? "Press key..." : formatKeyCode(settings.keybinds[item.key])}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

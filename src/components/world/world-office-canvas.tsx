@@ -78,6 +78,8 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
   onVehicleChange,
   onMotoMontageChange,
   onKartRaceChange,
+  onFpsFrameChange,
+  onFpsRealtimeSend,
   onPlayerPosChange,
   onToggleFirstPerson,
 }: WorldOfficeCanvasProps) {
@@ -150,6 +152,8 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
     onVehicleChange,
     onMotoMontageChange,
     onKartRaceChange,
+    onFpsFrameChange,
+    onFpsRealtimeSend,
     onPlayerPosChange,
     onToggleFirstPerson,
   });
@@ -189,6 +193,8 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
       onVehicleChange,
       onMotoMontageChange,
       onKartRaceChange,
+      onFpsFrameChange,
+      onFpsRealtimeSend,
       onPlayerPosChange,
       onToggleFirstPerson,
     };
@@ -228,6 +234,8 @@ export const WorldOfficeCanvas = memo(function WorldOfficeCanvas({
     onVehicleChange,
     onMotoMontageChange,
     onKartRaceChange,
+    onFpsFrameChange,
+    onFpsRealtimeSend,
     onPlayerPosChange,
     onToggleFirstPerson,
   ]);

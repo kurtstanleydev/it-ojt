@@ -53,6 +53,7 @@ interface UseWorldActionsOptions {
   onStartBasketball: () => void;
   onStartRacquet: (sport: "badminton" | "pickleball") => void;
   onStartKarting: () => void;
+  onStartFps: () => void;
   setCoffeeCups: Dispatch<SetStateAction<number>>;
   setWishCount: Dispatch<SetStateAction<number>>;
   handleOpenShopCounter: () => boolean;
@@ -162,6 +163,7 @@ export function useWorldActions(options: UseWorldActionsOptions) {
     onStartBasketball,
     onStartRacquet,
     onStartKarting,
+    onStartFps,
     setCoffeeCups,
     setWishCount,
     handleOpenShopCounter,
@@ -251,6 +253,11 @@ export function useWorldActions(options: UseWorldActionsOptions) {
         playWorldChime(880);
         return;
       }
+      if (!activeShop && target.kind === "zone" && target.id === "fps-arena") {
+        onStartFps();
+        playWorldChime(920);
+        return;
+      }
       if (!activeShop && target.kind === "zone" && isShopZoneId(target.id)) {
         const shopId = target.id;
         enterShopWithTransition(
@@ -281,6 +288,7 @@ export function useWorldActions(options: UseWorldActionsOptions) {
       handleOpenShopCounter,
       logSelf,
       onStartBasketball,
+      onStartFps,
       onStartKarting,
       onStartRacquet,
       setActivePanel,

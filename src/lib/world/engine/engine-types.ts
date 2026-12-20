@@ -63,6 +63,11 @@ import type {
 import type { VehicleHumpSuspensionState } from "@/lib/world/vehicles/speed-hump-physics";
 import type { BuiltKartGpArena } from "@/lib/world/outdoors/karting-gp-arena";
 import type { KartRaceConfig, KartRaceLiveFrame, KartRaceState } from "@/lib/world/vehicles/kart-physics";
+import type { FpsEngineRuntime } from "@/lib/world/engine/engine-fps";
+import type {
+  FpsControlSettings, FpsLiveFrame, FpsMatchConfig, FpsPrimaryWeaponId,
+  FpsRealtimeFireEvent, FpsRealtimeMoveEvent, FpsWeaponSlot,
+} from "@/lib/world/fps/fps-types";
 import type {
   GymMinigameId,
   GymWorkoutLiveState,
@@ -126,6 +131,13 @@ export interface World3DHandle {
   restartKartRace: (config?: KartRaceConfig) => void;
   stopKartRace: () => void;
   setKartControl: (patch: { throttle?: number; brake?: number; drift?: number; steer?: number; useItem?: boolean }) => void;
+  startFpsMatch: (config?: Partial<FpsMatchConfig>) => void;
+  stopFpsMatch: () => void;
+  setFpsPrimaryWeapon: (weapon: FpsPrimaryWeaponId) => void;
+  setFpsControl: (patch: { moveX?: number; moveZ?: number; fireHeld?: boolean; crouchHeld?: boolean; jump?: boolean; scope?: boolean; reload?: boolean; switchSlot?: FpsWeaponSlot; quickSwitch?: boolean }) => void;
+  pushFpsLookDelta: (dx: number, dy: number) => void;
+  setFpsControlSettings: (settings: FpsControlSettings) => void;
+  applyFpsRemoteEvent: (ev: FpsRealtimeMoveEvent | FpsRealtimeFireEvent) => void;
   mountMotorcycle: (bikeId: string) => void;
   boardJeepney: (dest: WorldZoneId | "cruise", summonToStopId?: WorldZoneId) => void;
   setJeepneyDestination: (dest: WorldZoneId | "cruise") => void;
@@ -188,6 +200,8 @@ export interface World3DEngineState {
   onVehicleChange?: (vehicle: WorldVehicleHudState | null) => void;
   onMotoMontageChange?: (montage: WorldMotoMontageState | null) => void;
   onKartRaceChange?: (kart: KartRaceLiveFrame | null) => void;
+  onFpsFrameChange?: (fps: FpsLiveFrame | null) => void;
+  onFpsRealtimeSend?: (ev: FpsRealtimeMoveEvent | FpsRealtimeFireEvent) => void;
   onPlayerPosChange?: (pos: { x: number; y: number }) => void;
   onToggleFirstPerson?: () => void;
 }
@@ -388,6 +402,7 @@ export interface EngineContext {
   activeKartFrame: KartRaceLiveFrame | null;
   lastKartHudMs: number;
   kartTouch: { throttle: number; brake: number; drift: number; steer: number; useItem: boolean };
+  readonly fps: FpsEngineRuntime;
   wasPickleballGlam: boolean;
 
   activeStoreVisual: StoreLiveVisualState | null;

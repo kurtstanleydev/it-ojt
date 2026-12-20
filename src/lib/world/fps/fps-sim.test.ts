@@ -1,0 +1,190 @@
+import * as THREE from "three";
+import { describe, expect, it } from "vitest";
+import {
+  FPS_CATWALK_Y,
+  FPS_DEATHMAP_BOXES,
+  FPS_DEATHMAP_RAMPS,
+  FPS_DEATHMAP_SPAWNS,
+} from "@/lib/world/fps/fps-deathmap-layout";
+import {
+  FPS_CROUCH_EYE,
+  FPS_STAND_EYE,
+  hasFpsLineOfSight,
+  raycastFpsShotInto,
+  sampleRampHeight,
+  stepCombatantPhysics,
+  type FpsRayHit,
+} from "@/lib/world/fps/fps-physics";
+import {
+  applyFpsRemoteEvent,
+  createDefaultFpsConfig,
+  createFpsMatchState,
+  equipFpsWeapon,
+  setSelfFpsLoadout,
+  snapshotFpsFrame,
+  stepFpsMatch,
+} from "@/lib/world/fps/fps-sim";
+import {
+  DEFAULT_FPS_CONTROL_SETTINGS,
+  normalizeFpsControlSettings,
+  type FpsInputState,
+} from "@/lib/world/fps/fps-types";
+import { buildFullScaleFpsDeathmapArena } from "@/lib/world/outdoors/fps-deathmap-arena";
+import { createFpsViewmodelRig } from "@/lib/world/outdoors/fps-viewmodel";
+
+function emptyInput(): FpsInputState {
+  return {
+    moveX: 0, moveZ: 0, lookDeltaX: 0, lookDeltaY: 0,
+    jumpPressed: false, jumpHeld: false, crouchHeld: false,
+    fireHeld: false, fireJustPressed: false, scopePressed: false,
+    reloadPressed: false, switchSlot: 0, quickSwitchPressed: false,
+  };
+}
+
+describe("OJT Deathmap Arena FPS simulation & physics", () => {
+  it("validates 90m x 90m cs_deathmap ramps, spawns, and wall occlusion", () => {
+    expect(FPS_DEATHMAP_BOXES.length).toBeGreaterThan(25);
+    expect(FPS_DEATHMAP_RAMPS.length).toBe(4);
+    expect(FPS_DEATHMAP_SPAWNS.length).toBe(12);
+
+    // West North ramp rises smoothly from 0 at z=-20.5 to FPS_CATWALK_Y at z=-11
+    const yStart = sampleRampHeight(-26, -20.4);
+    const yMid = sampleRampHeight(-26, -15.75);
+    const yTop = sampleRampHeight(-26, -11.1);
+    expect(yStart).toBeGreaterThanOrEqual(0);
+    expect(yStart).toBeLessThan(0.2);
+    expect(yMid).toBeCloseTo(FPS_CATWALK_Y * 0.5, 1);
+    expect(yTop).toBeGreaterThan(FPS_CATWALK_Y - 0.2);
+
+    // Center pedestal / walls occlude line-of-sight across the solid north base divider
+    expect(hasFpsLineOfSight(-14, 1.5, -36, -14, 1.5, -26)).toBe(false);
+    // Open courtyard lane (x = -7 passes cleanly beside mid-wall-s) has clear sightline
+    expect(hasFpsLineOfSight(-7, 1.5, 20, -7, 1.5, 10)).toBe(true);
+  });
+
+  it("simulates crisp FPS movement physics: acceleration, friction, jump, and crouch", () => {
+    const st = createFpsMatchState(createDefaultFpsConfig("1v1"), "u1", "Kurt");
+    const self = st.combatants[0]!;
+    self.x = 0; self.y = 0; self.z = 22; self.yaw = Math.PI; // facing -Z
+
+    // Accelerate forward
+    for (let i = 0; i < 20; i += 1) {
+      stepCombatantPhysics(self, 0, 1, false, false, 1.0, 0.016);
+    }
+    expect(Math.hypot(self.vx, self.vz)).toBeGreaterThan(4.5);
+
+    // Ground friction brings player to crisp stop when releasing input
+    for (let i = 0; i < 40; i += 1) {
+      stepCombatantPhysics(self, 0, 0, false, false, 1.0, 0.016);
+    }
+    expect(Math.hypot(self.vx, self.vz)).toBeLessThan(0.25);
+
+    // Jump & gravity arc
+    stepCombatantPhysics(self, 0, 0, true, false, 1.0, 0.016);
+    expect(self.grounded).toBe(false);
+    expect(self.vy).toBeGreaterThan(5);
+    expect(self.y).toBeGreaterThan(0);
+
+    // Land & crouch smoothly lowers eye height
+    for (let i = 0; i < 80; i += 1) {
+      stepCombatantPhysics(self, 0, 0, false, true, 1.0, 0.016);
+    }
+    expect(self.grounded).toBe(true);
+    expect(self.crouching).toBe(true);
+    expect(self.eyeHeight).toBeLessThan(FPS_STAND_EYE - 0.35);
+    expect(self.eyeHeight).toBeCloseTo(FPS_CROUCH_EYE, 1);
+  });
+
+  it("distinguishes headshots (2x+) from body shots and handles elimination & remote sync", () => {
+    const cfg = createDefaultFpsConfig("1v1");
+    cfg.ruleset = "elimination";
+    cfg.isMultiplayer = true;
+    cfg.roomId = "room-test";
+    const st = createFpsMatchState(cfg, "u1", "Kurt");
+    st.phase = "playing";
+    const self = st.combatants[0]!;
+    const bot = st.combatants[1]!;
+
+    // Position face-to-face in open lane with no spawn shield
+    self.x = 0; self.y = 0; self.z = 10; self.yaw = Math.PI; self.pitch = 0; self.spawnShieldTimer = 0;
+    bot.x = 0; bot.y = 0; bot.z = 4; bot.spawnShieldTimer = 0;
+
+    // Raycast directly at head sphere -> headshot === true
+    const hit: FpsRayHit = { hit: false, dist: 0, x: 0, y: 0, z: 0, targetId: null, headshot: false };
+    raycastFpsShotInto(0, 1.48, 10, 0, 0, -1, 50, self.id, self.team, st.combatants, hit);
+    expect(hit.targetId).toBe(bot.id);
+    expect(hit.headshot).toBe(true);
+
+    // Equip AWP and fire headshot -> instant elimination + round_end transition
+    setSelfFpsLoadout(st, "awp");
+    self.fireCooldown = 0;
+    self.pitch = Math.atan2(1.48 - self.eyeHeight, 6);
+    const inp = emptyInput();
+    inp.fireHeld = true;
+    inp.fireJustPressed = true;
+    stepFpsMatch(st, inp, DEFAULT_FPS_CONTROL_SETTINGS, 0.016);
+    expect(bot.alive).toBe(false);
+    expect(st.alphaScore).toBe(1);
+    expect(st.phase).toBe("round_end");
+
+    // Verify weapon quick switch & remote move ingestion
+    equipFpsWeapon(self, "deagle");
+    expect(self.weapon).toBe("deagle");
+    applyFpsRemoteEvent(st, {
+      type: "fps_move",
+      roomId: "room-test",
+      userId: "remote-2",
+      name: "Teammate",
+      team: "bravo",
+      x: 5, y: 0, z: -5, yaw: 0, pitch: 0,
+      crouching: false, weapon: "m4a1", alive: true, hp: 100, armor: 50,
+    });
+    expect(st.combatants.some((c) => c.id === "remote-2")).toBe(true);
+  });
+
+  it("normalizes customizable FPS control settings and builds/disposes 3D arena cleanly", () => {
+    const norm = normalizeFpsControlSettings({
+      mouseSensitivity: 99,
+      touchSensitivity: 0.01,
+      autoFire: true,
+      crosshairColor: "#38BDF8",
+      mobileLayout: { fireBtn: { dxPct: 120, dyPct: -10 } },
+    });
+    expect(norm.mouseSensitivity).toBe(3);
+    expect(norm.touchSensitivity).toBe(0.3);
+    expect(norm.autoFire).toBe(true);
+    expect(norm.crosshairColor).toBe("#38BDF8");
+    expect(norm.mobileLayout.fireBtn).toEqual({ dxPct: 42, dyPct: -10 });
+
+    // Stub minimal canvas document for Node test environment
+    const prevDoc = (globalThis as { document?: unknown }).document;
+    (globalThis as { document?: unknown }).document = {
+      createElement: () => ({
+        width: 256,
+        height: 256,
+        getContext: () => ({
+          fillStyle: "", strokeStyle: "", lineWidth: 1,
+          fillRect() {}, strokeRect() {}, beginPath() {}, moveTo() {}, lineTo() {},
+          arc() {}, fill() {}, stroke() {},
+          createLinearGradient: () => ({ addColorStop() {} }),
+          createRadialGradient: () => ({ addColorStop() {} }),
+        }),
+      }),
+    };
+    try {
+      const st = createFpsMatchState(createDefaultFpsConfig("ffa"), "u1", "Kurt");
+      st.phase = "playing";
+      const arena = buildFullScaleFpsDeathmapArena(THREE, "balanced", 4);
+      const vm = createFpsViewmodelRig(THREE);
+      const frame = snapshotFpsFrame(st);
+      arena.syncFrame(frame, 1.0, "balanced");
+      vm.sync(frame.self, 0.016);
+      expect(arena.root.children.length).toBeGreaterThan(0);
+      expect(vm.root.visible).toBe(true);
+      arena.dispose();
+      vm.dispose();
+    } finally {
+      (globalThis as { document?: unknown }).document = prevDoc;
+    }
+  });
+});

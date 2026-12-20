@@ -16,7 +16,7 @@
 | Layout, hitboxes, pathfinding, realtime helpers | `src/lib/world/world.test.ts` |
 | Visual WebGL2 + DOM HUD | `npm run verify:visual -- --presets=badm,kart,island` |
 
-## `src/lib/world` (252 files)
+## `src/lib/world` (265 files)
 
 ### (root)
 - `avatar-accessories.ts` (365L) — buildAvatarAccessory
@@ -35,6 +35,7 @@
 - `realtime-helpers.ts` (458L) — computeShopSpawnOffset, makeWorldActivityId, normalizeAvatarStyle
 - `sfx-basketball.ts` (191L) — releaseBasketballAudio, playBasketballSfx
 - `sfx-desk.ts` (103L) — playDeskCustomizeSfx, releaseDeskAudio
+- `sfx-fps.ts` (149L) — playFpsSoundCues, releaseFpsAudio
 - `sfx-kart.ts` (282L) — playKartBoxShatterSfx, playKartRouletteTickSfx, playKartItemLockSfx
 - `sfx-racquet.ts` (279L) — releaseRacquetAudio, playRacquetSfx
 - `sfx.ts` ([!499L]) — playWorldChime, playShopDoorChime, playJumpBoing
@@ -42,7 +43,7 @@
 - `store-experience.ts` (78L)
 - `three-avatar.ts` (138L) — createThreeAvatarRig
 - `three-desks.ts` (187L) — buildThreeDesks
-- `three-engine.ts` (452L) — startThreeOfficeEngine, startThreeOfficeEngineAsync
+- `three-engine.ts` (459L) — startThreeOfficeEngine, startThreeOfficeEngineAsync
 - `three-graphics.ts` (288L) — getRimLightParams, createProceduralEnvCache, createWaterBumpTexture
 - `three-interior-textures.ts` (19L)
 - `three-outdoors.ts` (321L) — buildThreeIslandOutdoors, buildThreeIslandOutdoorsAsync
@@ -53,7 +54,7 @@
 - `three-town-shops.ts` (127L) — buildThreeTownShops
 - `three-utils.ts` (200L) — createHitProxyKit, makeHitProxy, makeFaceBox
 - `three-vfx.ts` (399L) — createWorldVfxSystem
-- `types.ts` ([!483L]) — t:WorldSkyMood, t:ResolvedSkyPhase
+- `types.ts` ([!484L]) — t:WorldSkyMood, t:ResolvedSkyPhase
 - `world-queries.ts` (373L) — getWorldInitialData
 
 ### audio
@@ -101,19 +102,20 @@
 - `engine/dynamic-resolution.ts` (114L) — DRS_SCALE_STEPS, createDrsState, resetDrsState
 - `engine/engine-activities.ts` ([!490L]) — startKartRace, restartKartRace, stopKartRace
 - `engine/engine-basketball.ts` (82L) — stepBasketballCourtAvatar
-- `engine/engine-context.ts` (356L) — createInitialEngineContext
+- `engine/engine-context.ts` (358L) — createInitialEngineContext
+- `engine/engine-fps.ts` ([!468L]) — createFpsEngineRuntime, attachFpsInputs, startFpsMatch
 - `engine/engine-frame-avatars.ts` ([!484L]) — stepAvatarsAndAmbient
 - `engine/engine-frame-camera.ts` (459L) — stepCamera
 - `engine/engine-frame-sim.ts` ([!496L]) — stepSimulation
-- `engine/engine-handle.ts` ([!495L]) — createWorld3DHandle, updateEngineState, destroyEngine
-- `engine/engine-input.ts` ([!488L]) — isEditableElement, clearTransientInputs, attachEngineInputs
+- `engine/engine-handle.ts` ([!498L]) — createWorld3DHandle, updateEngineState, destroyEngine
+- `engine/engine-input.ts` ([!490L]) — isEditableElement, clearTransientInputs, attachEngineInputs
 - `engine/engine-lighting.ts` (395L) — applyRenderQuality, applyInteriorLighting, teardownInterior
 - `engine/engine-moto-montage.ts` (261L) — startMotoMontage, stopMotoMontage, toggleMotoMontage
 - `engine/engine-path-trail.ts` (178L) — createPathTrailAndRipple, clearPathTrail, cancelWalkTargets
 - `engine/engine-props.ts` ([!468L]) — getOrCreateRig, endShowcase, clearWorkoutHandProps
 - `engine/engine-remote-avatars.ts` (334L) — buildCurrentMovePayload, broadcastCurrentMove, stepRemoteAvatars
 - `engine/engine-stations.ts` ([!475L]) — setSitting, unseatInteriorPlayer, unseatOutdoorPlayer
-- `engine/engine-types.ts` ([!478L]) — MAX_TRAIL_PIPS
+- `engine/engine-types.ts` ([!493L]) — MAX_TRAIL_PIPS
 - `engine/engine-vehicle-hud.ts` (224L) — buildVehicleHudState, emitVehicleHudState, setActiveMotorcycleDriveMode
 - `engine/engine-vehicles.ts` ([!490L]) — mountMotorcycle, boardJeepney, setJeepneyDestination
 - `engine/scene-optimizer.ts` ([!481L]) — optimizeStaticSubtree
@@ -128,6 +130,15 @@
 - `exteriors/seven-evelyn-exterior.ts` (274L) — buildSevenEvelynExterior
 - `exteriors/shop-exterior-kit.ts` (401L) — createShopExteriorKit, createStorefrontGlowMaterial, addBush
 - `exteriors/starsbak-exterior.ts` (295L) — buildStarsbakExterior
+
+### fps
+- `fps/fps-bot-ai.ts` (209L) — computeFpsBotInputInto
+- `fps/fps-combat.ts` (270L) — handleFpsKill, fireCombatantWeapon, applyMobileAimAssist
+- `fps/fps-deathmap-layout.ts` (217L) — FPS_ARENA_HALF_SIZE, FPS_CATWALK_Y, FPS_DEATHMAP_BOXES
+- `fps/fps-physics.ts` (437L) — FPS_PLAYER_RADIUS, FPS_STAND_HEIGHT, FPS_CROUCH_HEIGHT
+- `fps/fps-sim.ts` (410L) — createDefaultFpsConfig, createFpsMatchState, equipFpsWeapon
+- `fps/fps-types.ts` (381L) — FPS_CONTROLS_STORAGE_KEY, DEFAULT_FPS_KEYBINDS, DEFAULT_FPS_CONTROL_SETTINGS
+- `fps/fps-weapons.ts` (217L) — FPS_WEAPONS, FPS_PRIMARY_WEAPON_IDS, getFpsWeaponSpec
 
 ### games
 - `games/boxing-sim.ts` ([!497L]) — createBoxingSim, joinBoxingSimRed, startNextBoxingSimRound
@@ -171,8 +182,8 @@
 
 ### layout
 - `layout/layout-anchors.ts` (418L) — SHOP_ZONE_IDS, isShopZoneId, SHOP_INTERIOR_BOUNDS
-- `layout/layout-colliders.ts` (290L) — resolveInteriorMovement, buildWorldHitboxes, buildWorldHitboxGrid
-- `layout/layout-stations.ts` (446L) — EXPEDITION_MILESTONES, DESK_TIER_LABELS, OJT_FORTUNES
+- `layout/layout-colliders.ts` (292L) — resolveInteriorMovement, buildWorldHitboxes, buildWorldHitboxGrid
+- `layout/layout-stations.ts` (455L) — EXPEDITION_MILESTONES, DESK_TIER_LABELS, OJT_FORTUNES
 - `layout/layout-street-anchors.ts` (182L) — POSTE_COORDS, VINTAGE_LAMP_COORDS, TRAFFIC_SIGNAL_COORDS
 
 ### npc
@@ -196,6 +207,9 @@
 - `outdoors/filipino-acnh-flora.ts` (230L) — buildFilipinoAcnhFlora
 - `outdoors/filipino-acnh-village.ts` (120L) — buildFilipinoAcnhVillage
 - `outdoors/foliage-instanced.ts` (460L) — buildInstancedFoliage
+- `outdoors/fps-compound.ts` (212L) — FPS_COMPOUND_POS, FPS_INTERACT_POS, buildFpsCompoundHitboxes
+- `outdoors/fps-deathmap-arena.ts` (359L) — buildFullScaleFpsDeathmapArena
+- `outdoors/fps-viewmodel.ts` (193L) — createFpsViewmodelRig
 - `outdoors/island-geometry.ts` (112L) — palmLeaf, palmTrunk, lagoonGeometry
 - `outdoors/jeepney-builder.ts` (363L) — buildPhilippineJeepneyRig
 - `outdoors/jeepney-parts.ts` (413L) — extrudeSideProfileZ, buildJeepneyFrontAndRoof, buildJeepneyWheels
@@ -237,7 +251,7 @@
 - `outdoors/terrain-atmosphere.ts` (380L) — buildTerrainAtmosphere
 - `outdoors/terrain-campfire.ts` (343L) — buildCampfireHangout
 - `outdoors/terrain-hangouts.ts` (358L) — buildTerrainHangouts
-- `outdoors/town-districts.ts` (285L) — buildTownDistricts, buildTownDistrictsAsync
+- `outdoors/town-districts.ts` (293L) — buildTownDistricts, buildTownDistrictsAsync
 - `outdoors/town-plaza.ts` ([!476L]) — buildTownPlaza
 - `outdoors/traffic-conflicts.ts` (248L) — KAMOTE_RED_LIGHT_TAUNTS, ENFORCER_BUST_SCRIPTS, JEEP_CLASH_SCRIPTS
 - `outdoors/traffic-fleet.ts` (419L) — buildRoamingMotoFleet, syncRoamingMotoPose, syncRoamingMotoVisibility
@@ -277,6 +291,7 @@
 - `textures/architectural-textures.ts` (306L) — createPlasterWallTexture, createRoofShingleTexture, createCedarSlatTexture
 - `textures/atmosphere-textures.ts` (400L) — createSkyDomeTexture, createMoonSurfaceTexture, createMountainRidgeTexture
 - `textures/emblem-textures.ts` (229L) — createCircularEmblemTexture
+- `textures/fps-textures.ts` (180L) — createFpsSandstoneTexture, createFpsCrateTexture, createFpsArenaGroundTexture
 - `textures/ground-textures.ts` (323L) — createHoneyOakTexture, createCloverMeadowTexture, createCobblestoneTexture
 - `textures/interior-menu-textures.ts` (397L) — createJabiliQueueTexture, createJabiliKioskTexture, createJabiliMuralTexture
 - `textures/interior-shop-textures.ts` (235L) — createShopFloorTileTexture, createCharcoalBrickTexture, createGymTurfTexture
@@ -302,12 +317,12 @@
 - `vehicles/speed-hump-physics.ts` (126L) — createHumpSuspensionState, stepVehicleHumpSuspension
 - `vehicles/vehicle-hitboxes.ts` (382L) — MOTO_CAPSULE_HALF_LEN, MOTO_CAPSULE_RADIUS, TRICYCLE_SIDECAR_OFFSET_X
 
-## `src/components/world` (98 files)
+## `src/components/world` (104 files)
 
 ### (root)
 - `use-store-experience.ts` (339L) — useStoreExperience
 - `use-store-shop-actions.ts` (386L) — useStoreShopActions
-- `use-world-actions.ts` (436L) — useWorldActions
+- `use-world-actions.ts` (444L) — useWorldActions
 - `use-world-control-settings.ts` (80L) — useWorldControlSettings
 - `use-world-extras.ts` (268L) — useWorldExtras
 - `use-world-realtime.ts` ([!476L]) — useWorldRealtime
@@ -362,7 +377,7 @@
 - `world-moto-montage-overlay.tsx` (287L) — WorldMotoMontageOverlay
 - `world-moto-pedal-icons.tsx` (145L) — BrakeRotorIcon, ThrottleChevronIcon, DriftSlideIcon
 - `world-moto-thumb-pads.tsx` ([!496L]) — MobileMotoThumbPads
-- `world-office-canvas.tsx` (353L) — WorldOfficeCanvas
+- `world-office-canvas.tsx` (361L) — WorldOfficeCanvas
 - `world-onboarding-overlay.tsx` (303L) — WorldOnboardingOverlay
 - `world-overlays.tsx` ([!486L]) — resolveInteractPanel, WorldViewportControls
 - `world-racquet-desktop-hud.tsx` (344L) — WorldRacquetDesktopHud
@@ -398,7 +413,15 @@
 - `world-vehicle-hud.tsx` (436L) — WorldVehicleHud
 - `world-whiteboard-panel.tsx` (278L) — WorldWhiteboardPanel
 - `world-win-celebration.tsx` (394L) — UnoWinHero, TttWinLineOverlay, TttWinBanner
-- `world-workspace.tsx` ([!499L]) — WorldWorkspace
+- `world-workspace.tsx` ([!490L]) — WorldWorkspace
+
+### fps
+- `fps/fps-controls-sheet.tsx` (283L) — FpsControlsSheet
+- `fps/fps-hud.tsx` (388L) — FpsHud
+- `fps/fps-lobby-modal.tsx` (292L) — FpsLobbyModal
+- `fps/fps-mobile-controls.tsx` (320L) — FpsMobileControls
+- `fps/use-fps-controls.ts` (80L) — useFpsControlSettings
+- `fps/world-fps-layer.tsx` (190L) — WorldFpsLayer
 
 ### moto-clusters
 - `moto-clusters/cluster-icons.tsx` (166L) — formatLapTime, getShortClockText, TurnArrowIcon

@@ -61,6 +61,7 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
   }
 
   function onPointerDown(e: PointerEvent) {
+    if (ctx.fps.match) return;
     ctx.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try {
       ctx.renderer.domElement.setPointerCapture(e.pointerId);
@@ -93,6 +94,7 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
   }
 
   function onPointerMove(e: PointerEvent) {
+    if (ctx.fps.match) return;
     if (ctx.activePointers.has(e.pointerId)) {
       ctx.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     }

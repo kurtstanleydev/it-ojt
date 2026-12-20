@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { createFpsEngineRuntime } from "@/lib/world/engine/engine-fps";
 import { createDrsState } from "@/lib/world/engine/dynamic-resolution";
 import { createPathTrailAndRipple } from "@/lib/world/engine/engine-path-trail";
 import type {
@@ -282,6 +283,7 @@ export function createInitialEngineContext(
     activeKartFrame: null,
     lastKartHudMs: 0,
     kartTouch: { throttle: 0, brake: 0, drift: 0, steer: 0, useItem: false },
+    fps: createFpsEngineRuntime(),
     wasPickleballGlam: false,
     activeStoreVisual: null,
     storeCarryMesh: null,

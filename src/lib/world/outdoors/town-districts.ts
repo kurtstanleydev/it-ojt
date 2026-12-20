@@ -15,6 +15,7 @@ import { buildJeepneyDistrict } from "@/lib/world/outdoors/district-jeepney";
 import { createDistrictMaterials } from "@/lib/world/outdoors/district-shared";
 import { createVehicleSharedTextureCache } from "@/lib/world/outdoors/jeepney-builder";
 import { buildKartingCircuit } from "@/lib/world/outdoors/karting-track";
+import { buildFpsCompoundLandmark } from "@/lib/world/outdoors/fps-compound";
 import { buildOuterExpansionDistrict } from "@/lib/world/outdoors/outer-expansion";
 import { buildPandesalVendor } from "@/lib/world/outdoors/pandesal-vendor";
 import { buildPhUrbanRoadProps } from "@/lib/world/outdoors/ph-urban-road-props";
@@ -85,10 +86,11 @@ function assembleTownDistricts(parts: {
   pandesal: ReturnType<typeof buildPandesalVendor>;
   sportsCourts: ReturnType<typeof buildOutdoorSportsCourts>;
   karting: ReturnType<typeof buildKartingCircuit>;
+  fpsCompound: ReturnType<typeof buildFpsCompoundLandmark>;
 }): TownDistrictsHandles {
   const {
     jeepney, postes, signs, traffic, basketball,
-    campusWaterfront, outerExpansion, pandesal, sportsCourts, karting,
+    campusWaterfront, outerExpansion, pandesal, sportsCourts, karting, fpsCompound,
   } = parts;
   const roamingMotoScratch: RoamingMotoColliderSnapshot[] = [];
   const pandesalObstacleScratch = {
@@ -110,6 +112,7 @@ function assembleTownDistricts(parts: {
     pandesal.applySky(sky);
     sportsCourts.applySky(sky);
     karting.applySky(sky);
+    fpsCompound.applySky(sky);
   }
 
   function updateInitialLod(playerX3d: number, playerZ3d: number, quality: WorldGraphicsQuality) {
@@ -117,6 +120,7 @@ function assembleTownDistricts(parts: {
     outerExpansion.updateDistanceLod(playerX3d, playerZ3d, quality);
     sportsCourts.updateDistanceLod(playerX3d, playerZ3d, quality);
     karting.updateDistanceLod(playerX3d, playerZ3d, quality);
+    fpsCompound.updateDistanceLod(playerX3d, playerZ3d, quality);
   }
 
   let lodAccumSec = 0.2;
@@ -148,6 +152,7 @@ function assembleTownDistricts(parts: {
       outerExpansion.updateDistanceLod(playerX3d, playerZ3d, quality);
       sportsCourts.updateDistanceLod(playerX3d, playerZ3d, quality);
       karting.updateDistanceLod(playerX3d, playerZ3d, quality);
+      fpsCompound.updateDistanceLod(playerX3d, playerZ3d, quality);
     }
     return trafficRes;
   }
@@ -160,6 +165,7 @@ function assembleTownDistricts(parts: {
       ...pandesal.interactables,
       ...sportsCourts.interactables,
       ...karting.interactables,
+      ...fpsCompound.interactables,
     ],
     outerRoadMat: outerExpansion.outerRoadMat,
     setQuality(quality) {
@@ -233,9 +239,10 @@ export function buildTownDistricts(
   const pandesal = buildPandesalVendor(three, parent, proxyKit, anisotropy);
   const sportsCourts = buildOutdoorSportsCourts(three, parent, mats, proxyKit, anisotropy);
   const karting = buildKartingCircuit(three, parent, mats, proxyKit, anisotropy);
+  const fpsCompound = buildFpsCompoundLandmark(three, parent, mats, proxyKit, anisotropy);
   return assembleTownDistricts({
     jeepney, postes, signs, traffic, basketball,
-    campusWaterfront, outerExpansion, pandesal, sportsCourts, karting,
+    campusWaterfront, outerExpansion, pandesal, sportsCourts, karting, fpsCompound,
   });
 }
 
@@ -278,8 +285,9 @@ export async function buildTownDistrictsAsync(
   if (isCancelled?.()) return null;
 
   const karting = buildKartingCircuit(three, parent, mats, proxyKit, anisotropy);
+  const fpsCompound = buildFpsCompoundLandmark(three, parent, mats, proxyKit, anisotropy);
   return assembleTownDistricts({
     jeepney, postes, signs, traffic, basketball,
-    campusWaterfront, outerExpansion, pandesal, sportsCourts, karting,
+    campusWaterfront, outerExpansion, pandesal, sportsCourts, karting, fpsCompound,
   });
 }
