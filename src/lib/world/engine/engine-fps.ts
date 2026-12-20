@@ -24,9 +24,11 @@ import {
   type FpsMatchConfig,
   type FpsPrimaryWeaponId,
   type FpsRealtimeFireEvent,
+  type FpsRealtimeLeaveEvent,
   type FpsRealtimeMoveEvent,
   type FpsWeaponSlot,
 } from "@/lib/world/fps/fps-types";
+import { isEditableElement } from "@/lib/world/engine/engine-input";
 import { getFpsWeaponSpec } from "@/lib/world/fps/fps-weapons";
 import { FPS_INTERACT_POS } from "@/lib/world/outdoors/fps-compound";
 import {
@@ -133,12 +135,20 @@ function syncFpsFirstPersonCamera(ctx: EngineContext, dt: number): void {
   ctx.camera.up.set(0, 1, 0);
   ctx.camera.lookAt(ctx.orbit.lookAt);
 
-  ctx.fps.viewmodel?.sync(self, dt);
+  ctx.fps.viewmodel?.sync(self, dt, ctx.camera.aspect);
 }
 
 /** Attaches desktop Pointer Lock + customizable keybinds exclusively when FPS match is active. */
 export function attachFpsInputs(ctx: EngineContext): () => void {
   const canvas = ctx.renderer.domElement;
+
+  const clearFpsHeldInputs = () => {
+    ctx.fps.mouseFireHeld = false;
+    ctx.fps.keysDown.clear();
+    ctx.fps.touch.moveX = 0;
+    ctx.fps.touch.moveZ = 0;
+    ctx.fps.touch.fireHeld = false;
+  };
 
   const onMouseMove = (e: MouseEvent) => {
     if (!ctx.fps.match || document.pointerLockElement !== canvas) return;
@@ -165,7 +175,8 @@ export function attachFpsInputs(ctx: EngineContext): () => void {
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (!ctx.fps.match) return;
+    if (!ctx.fps.match || isEditableElement(e.target)) return;
+    if (!ctx.isCompactDevice && document.pointerLockElement !== canvas) return;
     const kb = ctx.fps.controls.keybinds;
     ctx.fps.keysDown.add(e.code);
     if (e.code === kb.jump) { e.preventDefault(); ctx.fps.jumpQueued = true; }
@@ -185,10 +196,7 @@ export function attachFpsInputs(ctx: EngineContext): () => void {
     if (!ctx.fps.match) return;
     const locked = document.pointerLockElement === canvas;
     ctx.fps.match.pointerLocked = locked;
-    if (!locked) {
-      ctx.fps.mouseFireHeld = false;
-      ctx.fps.keysDown.clear();
-    }
+    if (!locked) clearFpsHeldInputs();
     const frame = snapshotFpsFrame(ctx.fps.match);
     ctx.fps.frame = frame;
     ctx.state.onFpsFrameChange?.(frame);
@@ -199,6 +207,7 @@ export function attachFpsInputs(ctx: EngineContext): () => void {
   window.addEventListener("mouseup", onMouseUp);
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("blur", clearFpsHeldInputs);
   canvas.addEventListener("contextmenu", onContextMenu);
   document.addEventListener("pointerlockchange", onPointerLockChange);
 
@@ -208,6 +217,7 @@ export function attachFpsInputs(ctx: EngineContext): () => void {
     window.removeEventListener("mouseup", onMouseUp);
     window.removeEventListener("keydown", onKeyDown);
     window.removeEventListener("keyup", onKeyUp);
+    window.removeEventListener("blur", clearFpsHeldInputs);
     canvas.removeEventListener("contextmenu", onContextMenu);
     document.removeEventListener("pointerlockchange", onPointerLockChange);
   };
@@ -275,6 +285,13 @@ export function startFpsMatch(ctx: EngineContext, config?: Partial<FpsMatchConfi
 
 export function stopFpsMatch(ctx: EngineContext): void {
   if (!ctx.fps.match && !ctx.fps.arena) return;
+  if (ctx.fps.match?.config.isMultiplayer && ctx.fps.match.config.roomId && ctx.state.onFpsRealtimeSend) {
+    ctx.state.onFpsRealtimeSend({
+      type: "fps_leave",
+      roomId: ctx.fps.match.config.roomId,
+      userId: ctx.currentUser.id,
+    });
+  }
   if (typeof document !== "undefined" && document.pointerLockElement) {
     try { document.exitPointerLock(); } catch { /* ignore */ }
   }
@@ -353,7 +370,7 @@ export function setFpsControlPatch(
 
 export function handleFpsRemoteRealtimeEvent(
   ctx: EngineContext,
-  ev: FpsRealtimeMoveEvent | FpsRealtimeFireEvent,
+  ev: FpsRealtimeMoveEvent | FpsRealtimeFireEvent | FpsRealtimeLeaveEvent,
 ): void {
   if (!ctx.fps.match) return;
   applyFpsRemoteEvent(ctx.fps.match, ev);
@@ -374,7 +391,7 @@ export function createFpsHandleMethods(ctx: EngineContext, onExitShop: () => voi
     setFpsControl(patch: Parameters<typeof setFpsControlPatch>[1]) { setFpsControlPatch(ctx, patch); },
     pushFpsLookDelta(dx: number, dy: number) { pushFpsLookDelta(ctx, dx, dy); },
     setFpsControlSettings(settings: FpsControlSettings) { updateFpsControlSettings(ctx, settings); },
-    applyFpsRemoteEvent(ev: FpsRealtimeMoveEvent | FpsRealtimeFireEvent) { handleFpsRemoteRealtimeEvent(ctx, ev); },
+    applyFpsRemoteEvent(ev: FpsRealtimeMoveEvent | FpsRealtimeFireEvent | FpsRealtimeLeaveEvent) { handleFpsRemoteRealtimeEvent(ctx, ev); },
   };
 }
 
@@ -426,7 +443,10 @@ export function stepActiveFpsMatch(ctx: EngineContext, nowMs: number, dt: number
 
   st.pointerLocked = typeof document !== "undefined" && document.pointerLockElement === ctx.renderer.domElement;
 
-  stepFpsMatch(st, inp, ctx.fps.controls, dt);
+  // Prevent stale outdoor island NPC/teammate nameplates from projecting onto the FPS screen!
+  ctx.labelAnchorsScratch.length = 0;
+
+  stepFpsMatch(st, inp, ctx.fps.controls, dt, ctx.isCompactDevice);
   playFpsSoundCues(st.cues);
 
   if (st.config.isMultiplayer && st.config.roomId && ctx.state.onFpsRealtimeSend) {

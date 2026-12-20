@@ -66,7 +66,7 @@ import type { KartRaceConfig, KartRaceLiveFrame, KartRaceState } from "@/lib/wor
 import type { FpsEngineRuntime } from "@/lib/world/engine/engine-fps";
 import type {
   FpsControlSettings, FpsLiveFrame, FpsMatchConfig, FpsPrimaryWeaponId,
-  FpsRealtimeFireEvent, FpsRealtimeMoveEvent, FpsWeaponSlot,
+  FpsRealtimeFireEvent, FpsRealtimeLeaveEvent, FpsRealtimeMoveEvent, FpsWeaponSlot,
 } from "@/lib/world/fps/fps-types";
 import type {
   GymMinigameId,
@@ -137,7 +137,7 @@ export interface World3DHandle {
   setFpsControl: (patch: { moveX?: number; moveZ?: number; fireHeld?: boolean; crouchHeld?: boolean; jump?: boolean; scope?: boolean; reload?: boolean; switchSlot?: FpsWeaponSlot; quickSwitch?: boolean }) => void;
   pushFpsLookDelta: (dx: number, dy: number) => void;
   setFpsControlSettings: (settings: FpsControlSettings) => void;
-  applyFpsRemoteEvent: (ev: FpsRealtimeMoveEvent | FpsRealtimeFireEvent) => void;
+  applyFpsRemoteEvent: (ev: FpsRealtimeMoveEvent | FpsRealtimeFireEvent | FpsRealtimeLeaveEvent) => void;
   mountMotorcycle: (bikeId: string) => void;
   boardJeepney: (dest: WorldZoneId | "cruise", summonToStopId?: WorldZoneId) => void;
   setJeepneyDestination: (dest: WorldZoneId | "cruise") => void;
@@ -201,7 +201,7 @@ export interface World3DEngineState {
   onMotoMontageChange?: (montage: WorldMotoMontageState | null) => void;
   onKartRaceChange?: (kart: KartRaceLiveFrame | null) => void;
   onFpsFrameChange?: (fps: FpsLiveFrame | null) => void;
-  onFpsRealtimeSend?: (ev: FpsRealtimeMoveEvent | FpsRealtimeFireEvent) => void;
+  onFpsRealtimeSend?: (ev: FpsRealtimeMoveEvent | FpsRealtimeFireEvent | FpsRealtimeLeaveEvent) => void;
   onPlayerPosChange?: (pos: { x: number; y: number }) => void;
   onToggleFirstPerson?: () => void;
 }

@@ -120,6 +120,38 @@ function resolveHorizontalCollisions(c: FpsCombatantState, height: number): void
         else { c.z = b.maxZ + r; if (c.vz < 0) c.vz = 0; }
       }
     }
+
+    // Solid ramp side-wall collision (prevents walking sideways through solid ramp wedges!)
+    for (let i = 0; i < FPS_DEATHMAP_RAMPS.length; i += 1) {
+      const rp = FPS_DEATHMAP_RAMPS[i]!;
+      const closestX = Math.max(rp.minX, Math.min(c.x, rp.maxX));
+      const closestZ = Math.max(rp.minZ, Math.min(c.z, rp.maxZ));
+      const dx = c.x - closestX;
+      const dz = c.z - closestZ;
+      const distSq = dx * dx + dz * dz;
+      if (distSq >= r * r) continue;
+      const rampY = sampleRampHeight(closestX, closestZ);
+      if (rampY <= c.y + FPS_STEP_UP_MAX + 0.32) continue;
+      if (distSq > 1e-6) {
+        const dist = Math.sqrt(distSq);
+        const pen = r - dist;
+        const nx = dx / dist;
+        const nz = dz / dist;
+        c.x += nx * pen;
+        c.z += nz * pen;
+        const vn = c.vx * nx + c.vz * nz;
+        if (vn < 0) {
+          c.vx -= vn * nx;
+          c.vz -= vn * nz;
+        }
+      } else {
+        const penL = Math.abs(c.x - rp.minX);
+        const penR = Math.abs(rp.maxX - c.x);
+        if (penL < penR) { c.x = rp.minX - r; if (c.vx > 0) c.vx = 0; }
+        else { c.x = rp.maxX + r; if (c.vx < 0) c.vx = 0; }
+      }
+    }
+
     if (c.x < -limit) { c.x = -limit; if (c.vx < 0) c.vx = 0; }
     else if (c.x > limit) { c.x = limit; if (c.vx > 0) c.vx = 0; }
     if (c.z < -limit) { c.z = -limit; if (c.vz < 0) c.vz = 0; }
@@ -334,6 +366,24 @@ export function raycastFpsWorld(
     if (t >= 0 && t < best) {
       best = t;
       hit = true;
+    }
+  }
+  // Check solid ramp wedges so bullets cannot penetrate ramps from underneath or the side
+  for (let i = 0; i < FPS_DEATHMAP_RAMPS.length; i += 1) {
+    const rp = FPS_DEATHMAP_RAMPS[i]!;
+    const rampBox: FpsBoxObstacle = {
+      id: rp.id, kind: "catwalk",
+      minX: rp.minX, maxX: rp.maxX, minY: 0, maxY: rp.yHigh, minZ: rp.minZ, maxZ: rp.maxZ,
+    };
+    const t = intersectRayBox(ox, oy, oz, dx, dy, dz, rampBox, best);
+    if (t >= 0 && t < best) {
+      const hx = ox + dx * t;
+      const hy = oy + dy * t;
+      const hz = oz + dz * t;
+      if (hy <= sampleRampHeight(hx, hz) + 0.08) {
+        best = t;
+        hit = true;
+      }
     }
   }
   WALL_RAY_SCRATCH.hit = hit;

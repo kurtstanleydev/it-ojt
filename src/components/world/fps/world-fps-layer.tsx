@@ -11,6 +11,7 @@ import type {
   FpsMatchConfig,
   FpsPrimaryWeaponId,
   FpsRealtimeFireEvent,
+  FpsRealtimeLeaveEvent,
   FpsRealtimeLobbyEvent,
   FpsRealtimeMoveEvent,
 } from "@/lib/world/fps/fps-types";
@@ -76,8 +77,8 @@ export function WorldFpsLayer({
     });
 
     const unsubCombat = subscribeWorldEvent("fps_combat", (raw) => {
-      const ev = raw as unknown as FpsRealtimeMoveEvent | FpsRealtimeFireEvent;
-      if (!ev || (ev.type !== "fps_move" && ev.type !== "fps_fire")) return;
+      const ev = raw as unknown as FpsRealtimeMoveEvent | FpsRealtimeFireEvent | FpsRealtimeLeaveEvent;
+      if (!ev || (ev.type !== "fps_move" && ev.type !== "fps_fire" && ev.type !== "fps_leave")) return;
       if (ev.userId === currentUserId) return;
       canvasHandleRef.current?.applyFpsRemoteEvent(ev);
     });
@@ -87,6 +88,29 @@ export function WorldFpsLayer({
       unsubCombat();
     };
   }, [canvasHandleRef, currentUserId, subscribeWorldEvent]);
+
+  // Periodic lobby heartbeat while hosting an active multiplayer match so late joiners see the room
+  const hostRoomId = activeFrame?.active && activeFrame.config.isMultiplayer && activeFrame.config.isHost ? activeFrame.config.roomId : null;
+  const hostMode = activeFrame?.config.mode ?? "ffa";
+  const hostRuleset = activeFrame?.config.ruleset ?? "deathmatch";
+  useEffect(() => {
+    if (!hostRoomId) return;
+    const emit = () => {
+      const lobbyEv: FpsRealtimeLobbyEvent = {
+        type: "fps_lobby",
+        roomId: hostRoomId,
+        hostUserId: currentUserId,
+        hostName: currentUserName,
+        mode: hostMode,
+        ruleset: hostRuleset,
+        playerIds: [currentUserId],
+        started: true,
+      };
+      sendWorldEvent("fps_lobby", lobbyEv as unknown as Record<string, unknown>);
+    };
+    const id = window.setInterval(emit, 4000);
+    return () => window.clearInterval(id);
+  }, [currentUserId, currentUserName, hostMode, hostRoomId, hostRuleset, sendWorldEvent]);
 
   const handleDeploy = useCallback(
     (config: FpsMatchConfig) => {

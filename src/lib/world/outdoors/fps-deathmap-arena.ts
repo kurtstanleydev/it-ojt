@@ -16,6 +16,7 @@ import {
   createFpsCrateTexture,
   createFpsSandstoneTexture,
 } from "@/lib/world/textures/fps-textures";
+import { makeCanvasTexture } from "@/lib/world/textures/texture-helpers";
 import { disposeObject3DTree } from "@/lib/world/three-utils";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 
@@ -179,6 +180,22 @@ export function buildFullScaleFpsDeathmapArena(
   outerDesert.rotation.x = -Math.PI / 2;
   outerDesert.position.y = -0.05;
   staticGroup.add(outerDesert);
+
+  // Atmospheric Desert Sky Dome (isolated from hidden outdoorRoot skyDome!)
+  const skyTex = makeCanvasTexture(three, 16, 128, (ctx) => {
+    const grad = ctx.createLinearGradient(0, 0, 0, 128);
+    grad.addColorStop(0, "#1D78D6");
+    grad.addColorStop(0.45, "#7CC7F7");
+    grad.addColorStop(0.72, "#E8DEC8");
+    grad.addColorStop(1, "#D6C098");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 16, 128);
+  });
+  const skyDome = new three.Mesh(
+    new three.SphereGeometry(210, 16, 12),
+    new three.MeshBasicMaterial({ map: skyTex, side: three.BackSide, fog: false, depthWrite: false }),
+  );
+  root.add(skyDome);
 
   // 2. Build all 1:1 boxes from FPS_DEATHMAP_BOXES
   const matByKind: Record<FpsBlockKind, THREE.Material> = {

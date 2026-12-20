@@ -127,9 +127,14 @@ describe("OJT Deathmap Arena FPS simulation & physics", () => {
     expect(st.alphaScore).toBe(1);
     expect(st.phase).toBe("round_end");
 
-    // Verify weapon quick switch & remote move ingestion
+    // Verify quick-switch preserves remaining weapon ammo (no infinite reload exploit!)
+    self.ammoInMag = 2;
     equipFpsWeapon(self, "deagle");
     expect(self.weapon).toBe("deagle");
+    equipFpsWeapon(self, "awp");
+    expect(self.ammoInMag).toBe(2);
+
+    // Verify remote move ingestion + clean fps_leave removal
     applyFpsRemoteEvent(st, {
       type: "fps_move",
       roomId: "room-test",
@@ -140,6 +145,24 @@ describe("OJT Deathmap Arena FPS simulation & physics", () => {
       crouching: false, weapon: "m4a1", alive: true, hp: 100, armor: 50,
     });
     expect(st.combatants.some((c) => c.id === "remote-2")).toBe(true);
+    applyFpsRemoteEvent(st, { type: "fps_leave", roomId: "room-test", userId: "remote-2" });
+    expect(st.combatants.some((c) => c.id === "remote-2")).toBe(false);
+  });
+
+  it("blocks walking and shooting sideways through solid catwalk ramps", () => {
+    const st = createFpsMatchState(createDefaultFpsConfig("1v1"), "u1", "Kurt");
+    const self = st.combatants[0]!;
+    // Stand outside the high end of West North ramp (x=-29.5, z=-12, y=0) and push East (+X) into its side wall
+    self.x = -29.35; self.y = 0; self.z = -12; self.yaw = Math.PI / 2;
+    for (let i = 0; i < 15; i += 1) {
+      stepCombatantPhysics(self, 0, 1, false, false, 1.0, 0.016);
+    }
+    // Must stay pushed outside ramp minX (-28.8) instead of clipping inside or teleporting to y=3.2
+    expect(self.x).toBeLessThan(-28.7);
+    expect(self.y).toBeLessThan(0.5);
+
+    // Raycast through the solid side of the ramp at y=1.0 must be occluded
+    expect(hasFpsLineOfSight(-31, 1.0, -12, -21, 1.0, -12)).toBe(false);
   });
 
   it("normalizes customizable FPS control settings and builds/disposes 3D arena cleanly", () => {

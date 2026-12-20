@@ -23,7 +23,7 @@ import type { FullCourtLiveFrame } from "@/lib/world/basketball/fullcourt-types"
 import type { BasketballLivePose, BasketballShotLaunch } from "@/lib/world/basketball/kuroko-types";
 import { snapshotBoxingPose, type BoxingLivePose, type BoxingSimState } from "@/lib/world/games/boxing-sim";
 import type { RacquetSport } from "@/lib/world/games/racquet-sim";
-import type { FpsLiveFrame, FpsRealtimeFireEvent, FpsRealtimeMoveEvent } from "@/lib/world/fps/fps-types";
+import type { FpsLiveFrame, FpsRealtimeFireEvent, FpsRealtimeLeaveEvent, FpsRealtimeMoveEvent } from "@/lib/world/fps/fps-types";
 import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
 import { buildDeskSlots, STUDIO_OX, STUDIO_OY, type NearbyInteractable } from "@/lib/world/layout";
 import { playWorldChime } from "@/lib/world/sfx";
@@ -194,6 +194,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const handleFullCourtFrame = useCallback((frame: FullCourtLiveFrame | null) => canvasHandleRef.current?.setFullCourtFrame(frame), []);
   const handleBasketballLaunchShot = useCallback((shot: BasketballShotLaunch) => canvasHandleRef.current?.launchKurokoShot(shot), []);
   const handleBasketballCallout = useCallback((text: string) => canvasHandleRef.current?.say(text), []);
+  const handleStartFps = useCallback(() => setFpsLobbyOpen(true), []);
   const handleExitBasketball = useCallback(() => { setActiveBasketball(false); canvasHandleRef.current?.finishBasketballMatch(); }, []);
   useEffect(() => { exitShopBridgeRef.current = handleRequestExitShop; }, [handleRequestExitShop]);
 
@@ -226,7 +227,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
     currentUser, activeShop, soundscape, chatInputRef, canvasHandleRef,
     focusSecondsLeft: session.focusSecondsLeft, setFocusSecondsLeft: session.setFocusSecondsLeft,
     saveStyle: session.saveStyle, enterShopWithTransition, setMembers, setCorkboardPosts, setActivePanel,
-    onStartBasketball: handleStartBasketball, onStartRacquet: extras.handleStartRacquet, onStartKarting: extras.handleStartKarting, onStartFps: () => setFpsLobbyOpen(true),
+    onStartBasketball: handleStartBasketball, onStartRacquet: extras.handleStartRacquet, onStartKarting: extras.handleStartKarting, onStartFps: handleStartFps,
     setCoffeeCups, setWishCount, handleOpenShopCounter: storeExp.handleOpenShopCounter,
     broadcastChat: realtime.broadcastChat, broadcastEmote: realtime.broadcastEmote,
     broadcastStyle: realtime.broadcastStyle, broadcastShopAction: realtime.broadcastShopAction,
@@ -259,7 +260,8 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const isMontageActive = Boolean(motoMontage?.active);
   const isKartRacing = activeKartFrame !== null;
   const isFpsActive = activeFpsFrame !== null;
-  const handleFpsRealtimeSend = useCallback((ev: FpsRealtimeMoveEvent | FpsRealtimeFireEvent) => { realtime.sendWorldEvent("fps_combat", ev as unknown as Record<string, unknown>); }, [realtime]);
+  const { sendWorldEvent } = realtime;
+  const handleFpsRealtimeSend = useCallback((ev: FpsRealtimeMoveEvent | FpsRealtimeFireEvent | FpsRealtimeLeaveEvent) => { sendWorldEvent("fps_combat", ev as unknown as Record<string, unknown>); }, [sendWorldEvent]);
   const anyOverlayOpen = onboarding.open || drawerOpen || controlsEditorOpen || activePanel !== null || activeGymMinigame !== null || activeBoxing || activeBasketball || activeRacquet !== null || extras.kartPaused || (extras.kartSetupOpen && !isKartRacing) || fpsLobbyOpen || isFpsActive || isStoreBusy;
   const isBackgroundOccluded = drawerOpen || onboarding.open || activePanel?.kind === "playroom-uno" || activePanel?.kind === "playroom-ttt";
   const selfActivity: WorldAvatarActivity | null = activeBoxing ? "boxing" : activeGymMinigame ? "workout" : activeBasketball ? "basketball" : activeRacquet ?? (isKartRacing ? "karting" : activePanel?.kind === "playroom-uno" ? "uno" : activePanel?.kind === "playroom-ttt" ? "ttt" : storeExp.activeModal ? "kiosk" : null);

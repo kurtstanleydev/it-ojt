@@ -29,6 +29,7 @@ import {
   WORLD_WIDTH,
 } from "@/lib/world/layout";
 import { KARTING_SPLINE_WAYPOINTS, KARTING_TRACK_POS } from "@/lib/world/outdoors/karting-track";
+import { FPS_COMPOUND_POS } from "@/lib/world/outdoors/fps-compound";
 import {
   BADMINTON_COURT_POS,
   PICKLEBALL_COURT_POS,
@@ -176,6 +177,15 @@ export function WorldCityMapSvg({
         height="784"
         rx="44"
         className="fill-[#7FAAD0] stroke-white/75 dark:fill-[#294A68] dark:stroke-white/25"
+        strokeWidth="22"
+      />
+      <rect
+        x={FPS_COMPOUND_POS.x - 240}
+        y={FPS_COMPOUND_POS.y - 280}
+        width="480"
+        height="560"
+        rx="36"
+        className="fill-[#D6B982] stroke-amber-600/75 dark:fill-[#5E4A26] dark:stroke-amber-400/55"
         strokeWidth="22"
       />
       <rect

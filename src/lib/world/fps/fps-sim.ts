@@ -26,6 +26,7 @@ import type {
   FpsPickupState,
   FpsPrimaryWeaponId,
   FpsRealtimeFireEvent,
+  FpsRealtimeLeaveEvent,
   FpsRealtimeMoveEvent,
   FpsSoundCue,
   FpsTeamId,
@@ -105,6 +106,18 @@ function pickSpawn(team: FpsTeamId, combatants: readonly FpsCombatantState[], fa
   return best;
 }
 
+function buildFreshAmmoMap(): Record<FpsWeaponId, { mag: number; reserve: number }> {
+  return {
+    knife: { mag: 0, reserve: 0 },
+    deagle: { mag: getFpsWeaponSpec("deagle").magSize, reserve: getFpsWeaponSpec("deagle").reserveAmmo },
+    ak47: { mag: getFpsWeaponSpec("ak47").magSize, reserve: getFpsWeaponSpec("ak47").reserveAmmo },
+    m4a1: { mag: getFpsWeaponSpec("m4a1").magSize, reserve: getFpsWeaponSpec("m4a1").reserveAmmo },
+    mp5: { mag: getFpsWeaponSpec("mp5").magSize, reserve: getFpsWeaponSpec("mp5").reserveAmmo },
+    shotgun: { mag: getFpsWeaponSpec("shotgun").magSize, reserve: getFpsWeaponSpec("shotgun").reserveAmmo },
+    awp: { mag: getFpsWeaponSpec("awp").magSize, reserve: getFpsWeaponSpec("awp").reserveAmmo },
+  };
+}
+
 function createCombatant(
   id: string, name: string, isSelf: boolean, isBot: boolean,
   team: FpsTeamId, loadout: FpsLoadout, spawnIdx: number,
@@ -120,6 +133,7 @@ function createCombatant(
     respawnTimer: 0, spawnShieldTimer: 1.5,
     weapon: loadout.primary, prevWeapon: loadout.secondary, loadout: { ...loadout },
     ammoInMag: spec.magSize, ammoReserve: spec.reserveAmmo,
+    ammoByWeapon: buildFreshAmmoMap(),
     fireCooldown: 0, reloadTimer: 0, scoped: false,
     recoilPitch: 0, recoilYaw: 0, spreadBloom: 0,
     kills: 0, deaths: 0, headshots: 0, streak: 0,
@@ -177,16 +191,22 @@ export function createFpsMatchState(
   };
 }
 
-export function equipFpsWeapon(c: FpsCombatantState, nextWeapon: FpsWeaponId): void {
-  if (c.weapon === nextWeapon) return;
-  c.prevWeapon = c.weapon;
+export function equipFpsWeapon(c: FpsCombatantState, nextWeapon: FpsWeaponId, refill = false): void {
+  if (c.weapon === nextWeapon && !refill) return;
+  // Persist current weapon ammo before switching (prevents quick-switch infinite reload exploit!)
+  c.ammoByWeapon[c.weapon] = { mag: c.ammoInMag, reserve: c.ammoReserve };
+  if (c.weapon !== nextWeapon) c.prevWeapon = c.weapon;
   c.weapon = nextWeapon;
   c.scoped = false;
   c.reloadTimer = 0;
   c.fireCooldown = 0.16;
   const spec = getFpsWeaponSpec(nextWeapon);
-  c.ammoInMag = spec.magSize;
-  c.ammoReserve = spec.reserveAmmo;
+  if (refill) {
+    c.ammoByWeapon[nextWeapon] = { mag: spec.magSize, reserve: spec.reserveAmmo };
+  }
+  const saved = c.ammoByWeapon[nextWeapon];
+  c.ammoInMag = saved ? saved.mag : spec.magSize;
+  c.ammoReserve = saved ? saved.reserve : spec.reserveAmmo;
 }
 
 export function setSelfFpsLoadout(st: FpsMatchState, primary: FpsPrimaryWeaponId): void {
@@ -194,7 +214,7 @@ export function setSelfFpsLoadout(st: FpsMatchState, primary: FpsPrimaryWeaponId
   if (!self) return;
   st.config.loadout = { ...st.config.loadout, primary };
   self.loadout.primary = primary;
-  equipFpsWeapon(self, primary);
+  equipFpsWeapon(self, primary, true);
 }
 
 function respawnCombatant(st: FpsMatchState, c: FpsCombatantState, idx: number): void {
@@ -207,6 +227,7 @@ function respawnCombatant(st: FpsMatchState, c: FpsCombatantState, idx: number):
   c.respawnTimer = 0; c.spawnShieldTimer = 1.5;
   c.scoped = false; c.reloadTimer = 0; c.fireCooldown = 0.2;
   c.recoilPitch = 0; c.recoilYaw = 0; c.spreadBloom = 0;
+  c.ammoByWeapon = buildFreshAmmoMap();
   const spec = getFpsWeaponSpec(c.loadout.primary);
   c.weapon = c.loadout.primary;
   c.ammoInMag = spec.magSize;
@@ -214,7 +235,7 @@ function respawnCombatant(st: FpsMatchState, c: FpsCombatantState, idx: number):
 }
 
 export function stepFpsMatch(
-  st: FpsMatchState, selfInput: FpsInputState, controls: FpsControlSettings, dt: number,
+  st: FpsMatchState, selfInput: FpsInputState, controls: FpsControlSettings, dt: number, isTouchDevice = false,
 ): void {
   const cDt = Math.min(0.05, Math.max(0.001, dt));
   st.cues.length = 0;
@@ -316,7 +337,7 @@ export function stepFpsMatch(
     let inp: FpsInputState;
     if (c.isSelf) {
       inp = selfInput;
-      applyMobileAimAssist(st, c, inp, controls, cDt);
+      applyMobileAimAssist(st, c, inp, controls, cDt, isTouchDevice);
     } else {
       computeFpsBotInputInto(c, st.combatants, st.pickups, st.config.difficulty, cDt, BOT_INPUT_SCRATCH);
       inp = BOT_INPUT_SCRATCH;
@@ -352,7 +373,7 @@ export function stepFpsMatch(
         c.armor = 100; pk.available = false; pk.respawnTimer = 18;
         if (c.isSelf) st.cues.push({ kind: "pickup" });
       } else if (pk.kind === "awp" && c.weapon !== "awp") {
-        c.loadout.primary = "awp"; equipFpsWeapon(c, "awp"); pk.available = false; pk.respawnTimer = 22;
+        c.loadout.primary = "awp"; equipFpsWeapon(c, "awp", true); pk.available = false; pk.respawnTimer = 22;
         if (c.isSelf) st.cues.push({ kind: "pickup" });
       }
     }
@@ -360,9 +381,14 @@ export function stepFpsMatch(
 }
 
 export function applyFpsRemoteEvent(
-  st: FpsMatchState, ev: FpsRealtimeMoveEvent | FpsRealtimeFireEvent,
+  st: FpsMatchState, ev: FpsRealtimeMoveEvent | FpsRealtimeFireEvent | FpsRealtimeLeaveEvent,
 ): void {
   if (st.config.roomId && ev.roomId !== st.config.roomId) return;
+  if (ev.type === "fps_leave") {
+    const idx = st.combatants.findIndex((c) => c.id === ev.userId && !c.isSelf);
+    if (idx >= 1) st.combatants.splice(idx, 1);
+    return;
+  }
   if (ev.type === "fps_move") {
     let remote = st.combatants.find((c) => c.id === ev.userId);
     if (!remote) {

@@ -151,9 +151,9 @@ export function fireCombatantWeapon(st: FpsMatchState, c: FpsCombatantState): vo
     if (!spec.isMelee) {
       st.tracers.push({
         id: st.nextFxId++,
-        x0: ox + Math.cos(c.yaw) * -0.18,
+        x0: ox + Math.sin(c.yaw) * 0.52 + Math.cos(c.yaw) * -0.18,
         y0: oy - 0.12,
-        z0: oz + Math.sin(c.yaw) * 0.18,
+        z0: oz + Math.cos(c.yaw) * 0.52 + Math.sin(c.yaw) * 0.18,
         x1: hit.x, y1: hit.y, z1: hit.z,
         ttl: spec.hasScope ? 0.16 : 0.08,
         maxTtl: spec.hasScope ? 0.16 : 0.08,
@@ -230,8 +230,9 @@ export function applyMobileAimAssist(
   input: FpsInputState,
   controls: FpsControlSettings,
   dt: number,
+  isTouchDevice: boolean,
 ): void {
-  if (!self.alive || (!controls.aimAssist && !controls.autoFire)) return;
+  if (!isTouchDevice || !self.alive || (!controls.aimAssist && !controls.autoFire)) return;
   const spec = getFpsWeaponSpec(self.weapon);
   const cp = Math.cos(self.pitch);
   const dx = Math.sin(self.yaw) * cp;

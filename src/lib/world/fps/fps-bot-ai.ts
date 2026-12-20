@@ -126,8 +126,8 @@ export function computeFpsBotInputInto(
       bot.aiReactionTimer = Math.max(0, bot.aiReactionTimer - dt);
     }
 
-    // Smoothly turn yaw & pitch toward target chest/head
-    const aimY = target.y + (difficulty === "global" ? 1.44 : 1.18);
+    // Smoothly turn yaw & pitch toward target chest/head (respecting crouch posture!)
+    const aimY = target.y + (target.crouching ? 0.96 : difficulty === "global" ? 1.44 : 1.18);
     const desiredYaw = Math.atan2(target.x - bot.x, target.z - bot.z);
     const desiredPitch = Math.atan2(aimY - eyeY, Math.max(0.5, dist));
 

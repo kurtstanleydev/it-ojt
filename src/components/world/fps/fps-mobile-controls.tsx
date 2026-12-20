@@ -65,6 +65,7 @@ export function FpsMobileControls({
   weaponShortName,
 }: FpsMobileControlsProps) {
   const lookPtrRef = useRef<{ id: number; x: number; y: number } | null>(null);
+  const firePtrRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const stickPtrRef = useRef<{ id: number; cx: number; cy: number } | null>(null);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const dragSlotRef = useRef<{ id: FpsMobileSlotId; ptr: number; startX: number; startY: number; initDx: number; initDy: number } | null>(null);
@@ -204,7 +205,7 @@ export function FpsMobileControls({
         />
       </div>
 
-      {/* FIRE Button */}
+      {/* FIRE Button (supports CODM-style drag-to-aim while firing!) */}
       <button
         type="button"
         style={slotPos("fireBtn")}
@@ -212,14 +213,29 @@ export function FpsMobileControls({
           if (editingLayout) { startSlotDrag("fireBtn", e); return; }
           e.stopPropagation();
           e.currentTarget.setPointerCapture(e.pointerId);
+          firePtrRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
           onControlPatch({ fireHeld: true });
         }}
-        onPointerMove={moveSlotDrag}
+        onPointerMove={(e) => {
+          if (editingLayout) { moveSlotDrag(e); return; }
+          const fp = firePtrRef.current;
+          if (!fp || fp.id !== e.pointerId) return;
+          const dx = e.clientX - fp.x;
+          const dy = e.clientY - fp.y;
+          fp.x = e.clientX;
+          fp.y = e.clientY;
+          const mult = 0.0052 * settings.touchSensitivity;
+          onLookDelta(-dx * mult, -dy * mult);
+        }}
         onPointerUp={(e) => {
           if (editingLayout) { endSlotDrag(e); return; }
+          if (firePtrRef.current?.id === e.pointerId) firePtrRef.current = null;
           onControlPatch({ fireHeld: false });
         }}
-        onPointerCancel={() => onControlPatch({ fireHeld: false })}
+        onPointerCancel={() => {
+          firePtrRef.current = null;
+          onControlPatch({ fireHeld: false });
+        }}
         aria-label="Fire weapon"
         className={`pointer-events-auto absolute flex h-16 w-16 items-center justify-center rounded-full border-2 bg-rose-600/80 text-white shadow-lg active:scale-95 ${
           editingLayout ? "border-amber-400 border-dashed" : "border-rose-300/70"

@@ -4,7 +4,7 @@ import { disposeObject3DTree } from "@/lib/world/three-utils";
 
 export interface FpsViewmodelRig {
   root: THREE.Group;
-  sync: (self: FpsCombatantState, dt: number) => void;
+  sync: (self: FpsCombatantState, dt: number, aspect?: number) => void;
   dispose: () => void;
 }
 
@@ -147,10 +147,12 @@ export function createFpsViewmodelRig(three: typeof THREE): FpsViewmodelRig {
 
   let currentWeapon: FpsWeaponId | null = null;
   let kickZ = 0;
+  let adsBlend = 0;
+  let slashT = 0;
 
   return {
     root,
-    sync(self: FpsCombatantState, dt: number) {
+    sync(self: FpsCombatantState, dt: number, aspect = 1.6) {
       root.visible = self.alive && !(self.scoped && self.weapon === "awp");
       if (!root.visible) return;
 
@@ -164,22 +166,34 @@ export function createFpsViewmodelRig(three: typeof THREE): FpsViewmodelRig {
       const bobX = Math.cos(self.walkPhase) * 0.014 * speed;
       const bobY = Math.abs(Math.sin(self.walkPhase)) * 0.014 * speed;
 
-      const targetKick = self.muzzleFlashTimer > 0 ? 0.095 : 0;
+      const isKnife = self.weapon === "knife";
+      if (isKnife && self.muzzleFlashTimer > 0) {
+        slashT = 1;
+      } else {
+        slashT = Math.max(0, slashT - dt * 5.2);
+      }
+
+      const targetKick = !isKnife && self.muzzleFlashTimer > 0 ? 0.095 : 0;
       kickZ += (targetKick - kickZ) * Math.min(1, dt * 24);
+
+      adsBlend += ((self.scoped ? 1 : 0) - adsBlend) * Math.min(1, dt * 16);
+      const hipX = aspect < 0.85 ? 0.165 : 0.25;
+      const adsX = hipX * (1 - adsBlend);
+      const adsY = -0.23 + 0.07 * adsBlend;
 
       const reloadDip = self.reloadTimer > 0 ? -0.18 : 0;
       const reloadTilt = self.reloadTimer > 0 ? -0.65 : 0;
-      const adsX = self.scoped ? 0.0 : 0.25;
-      const adsY = self.scoped ? -0.16 : -0.23;
+      const slashForward = isKnife ? -Math.sin(slashT * Math.PI) * 0.22 : 0;
+      const slashRoll = isKnife ? Math.sin(slashT * Math.PI) * 0.9 : 0;
 
-      pivot.position.set(adsX + bobX, adsY - bobY + reloadDip, -0.46 + kickZ);
+      pivot.position.set(adsX + bobX, adsY - bobY + reloadDip, -0.46 + kickZ + slashForward);
       pivot.rotation.set(
-        self.recoilPitch * 1.45 + reloadTilt,
-        -self.recoilYaw * 1.1,
-        self.reloadTimer > 0 ? 0.35 : 0,
+        self.recoilPitch * 1.45 + reloadTilt - slashRoll * 0.35,
+        -self.recoilYaw * 1.1 + slashRoll * 0.45,
+        (self.reloadTimer > 0 ? 0.35 : 0) + slashRoll,
       );
 
-      muzzleFlash.visible = self.muzzleFlashTimer > 0 && self.weapon !== "knife";
+      muzzleFlash.visible = self.muzzleFlashTimer > 0 && !isKnife;
       if (muzzleFlash.visible) {
         muzzleFlash.rotation.z += dt * 38;
         const s = 0.8 + Math.random() * 0.55;

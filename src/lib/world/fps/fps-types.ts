@@ -154,6 +154,7 @@ export interface FpsCombatantState {
   loadout: FpsLoadout;
   ammoInMag: number;
   ammoReserve: number;
+  ammoByWeapon: Record<FpsWeaponId, { mag: number; reserve: number }>;
   fireCooldown: number;
   reloadTimer: number;
   scoped: boolean;
@@ -308,9 +309,16 @@ export interface FpsRealtimeLobbyEvent {
   started: boolean;
 }
 
+export interface FpsRealtimeLeaveEvent {
+  type: "fps_leave";
+  roomId: string;
+  userId: string;
+}
+
 export type FpsRealtimeEvent =
   | FpsRealtimeMoveEvent
   | FpsRealtimeFireEvent
+  | FpsRealtimeLeaveEvent
   | FpsRealtimeLobbyEvent;
 
 export function normalizeFpsControlSettings(

@@ -61,6 +61,7 @@ export function FpsHud({
   const [editingMobileLayout, setEditingMobileLayout] = useState(false);
 
   useEffect(() => {
+    if (showControls) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === controls.keybinds.loadout) {
         setShowLoadout((prev) => !prev);
@@ -80,7 +81,7 @@ export function FpsHud({
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [controls.keybinds.loadout, controls.keybinds.scoreboard]);
+  }, [controls.keybinds.loadout, controls.keybinds.scoreboard, showControls]);
 
   const { self } = frame;
   const spec = getFpsWeaponSpec(self.weapon);
@@ -93,10 +94,10 @@ export function FpsHud({
 
   return (
     <div className="pointer-events-none fixed inset-0 z-40 select-none text-white">
-      {/* AWP Sniper Scope Overlay */}
+      {/* AWP Sniper Scope Overlay (crystal-clear center lens, black outer mask!) */}
       {isAwpScoped && (
-        <div className="fixed inset-0 z-10 flex items-center justify-center bg-black/95">
-          <div className="relative h-[min(78vw,78vh)] w-[min(78vw,78vh)] rounded-full border-2 border-zinc-700 bg-transparent shadow-[0_0_0_9999px_rgba(0,0,0,0.96)]">
+        <div className="fixed inset-0 z-10 flex items-center justify-center overflow-hidden">
+          <div className="relative h-[min(76vw,76vh)] w-[min(76vw,76vh)] rounded-full border-2 border-zinc-700 shadow-[0_0_0_9999px_rgba(0,0,0,0.96)]">
             <div className="absolute inset-x-0 top-1/2 h-px bg-black/85" />
             <div className="absolute inset-y-0 left-1/2 w-px bg-black/85" />
             <div className="absolute left-1/2 top-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-rose-500" />

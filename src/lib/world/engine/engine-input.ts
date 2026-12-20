@@ -203,7 +203,7 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
     const wasClick = !ctx.dragState.dragged;
     ctx.dragState = null;
     ctx.renderer.domElement.style.cursor = "grab";
-    if (!wasClick) return;
+    if (ctx.fps.match || !wasClick) return;
 
     if (!ctx.activeInterior && ctx.activeDeskShowcase) {
       const fx = ctx.desks3d.boopDesk(ctx.activeDeskShowcase.memberId);

@@ -103,7 +103,7 @@
 - `engine/engine-activities.ts` ([!490L]) — startKartRace, restartKartRace, stopKartRace
 - `engine/engine-basketball.ts` (82L) — stepBasketballCourtAvatar
 - `engine/engine-context.ts` (358L) — createInitialEngineContext
-- `engine/engine-fps.ts` ([!468L]) — createFpsEngineRuntime, attachFpsInputs, startFpsMatch
+- `engine/engine-fps.ts` ([!488L]) — createFpsEngineRuntime, attachFpsInputs, startFpsMatch
 - `engine/engine-frame-avatars.ts` ([!484L]) — stepAvatarsAndAmbient
 - `engine/engine-frame-camera.ts` (459L) — stepCamera
 - `engine/engine-frame-sim.ts` ([!496L]) — stepSimulation
@@ -133,11 +133,11 @@
 
 ### fps
 - `fps/fps-bot-ai.ts` (209L) — computeFpsBotInputInto
-- `fps/fps-combat.ts` (270L) — handleFpsKill, fireCombatantWeapon, applyMobileAimAssist
-- `fps/fps-deathmap-layout.ts` (217L) — FPS_ARENA_HALF_SIZE, FPS_CATWALK_Y, FPS_DEATHMAP_BOXES
-- `fps/fps-physics.ts` (437L) — FPS_PLAYER_RADIUS, FPS_STAND_HEIGHT, FPS_CROUCH_HEIGHT
-- `fps/fps-sim.ts` (410L) — createDefaultFpsConfig, createFpsMatchState, equipFpsWeapon
-- `fps/fps-types.ts` (381L) — FPS_CONTROLS_STORAGE_KEY, DEFAULT_FPS_KEYBINDS, DEFAULT_FPS_CONTROL_SETTINGS
+- `fps/fps-combat.ts` (271L) — handleFpsKill, fireCombatantWeapon, applyMobileAimAssist
+- `fps/fps-deathmap-layout.ts` (222L) — FPS_ARENA_HALF_SIZE, FPS_CATWALK_Y, FPS_DEATHMAP_BOXES
+- `fps/fps-physics.ts` ([!487L]) — FPS_PLAYER_RADIUS, FPS_STAND_HEIGHT, FPS_CROUCH_HEIGHT
+- `fps/fps-sim.ts` (436L) — createDefaultFpsConfig, createFpsMatchState, equipFpsWeapon
+- `fps/fps-types.ts` (389L) — FPS_CONTROLS_STORAGE_KEY, DEFAULT_FPS_KEYBINDS, DEFAULT_FPS_CONTROL_SETTINGS
 - `fps/fps-weapons.ts` (217L) — FPS_WEAPONS, FPS_PRIMARY_WEAPON_IDS, getFpsWeaponSpec
 
 ### games
@@ -208,8 +208,8 @@
 - `outdoors/filipino-acnh-village.ts` (120L) — buildFilipinoAcnhVillage
 - `outdoors/foliage-instanced.ts` (460L) — buildInstancedFoliage
 - `outdoors/fps-compound.ts` (212L) — FPS_COMPOUND_POS, FPS_INTERACT_POS, buildFpsCompoundHitboxes
-- `outdoors/fps-deathmap-arena.ts` (359L) — buildFullScaleFpsDeathmapArena
-- `outdoors/fps-viewmodel.ts` (193L) — createFpsViewmodelRig
+- `outdoors/fps-deathmap-arena.ts` (376L) — buildFullScaleFpsDeathmapArena
+- `outdoors/fps-viewmodel.ts` (207L) — createFpsViewmodelRig
 - `outdoors/island-geometry.ts` (112L) — palmLeaf, palmTrunk, lagoonGeometry
 - `outdoors/jeepney-builder.ts` (363L) — buildPhilippineJeepneyRig
 - `outdoors/jeepney-parts.ts` (413L) — extrudeSideProfileZ, buildJeepneyFrontAndRoof, buildJeepneyWheels
@@ -338,7 +338,7 @@
 - `world-basketball-style-bar.tsx` (438L) — BasketballStyleIcon, BasketballStyleDock, BasketballShotMeter
 - `world-boxing-controls.tsx` (342L) — BoxingActiveHud
 - `world-boxing-hud.tsx` ([!488L]) — WorldBoxingHud
-- `world-city-map-svg.tsx` (255L) — WorldCityMapSvg
+- `world-city-map-svg.tsx` (265L) — WorldCityMapSvg
 - `world-controls-editor.tsx` (396L) — WorldControlsEditor
 - `world-corkboard-panel.tsx` (248L) — WorldCorkboardPanel
 - `world-desk-customizer.tsx` (378L) — WorldDeskCustomizer, DeskShowcaseViewBar
@@ -362,7 +362,7 @@
 - `world-menu-graphics-section.tsx` (257L) — SettingSwitch, WorldMenuGraphicsSection
 - `world-menu-log-prefs-tabs.tsx` (332L) — WorldMenuPrefsTab
 - `world-menu-log-tab.tsx` (86L) — WorldMenuLogTab
-- `world-menu-map-tab.tsx` (347L) — WorldMenuMapTab
+- `world-menu-map-tab.tsx` (349L) — WorldMenuMapTab
 - `world-menu-shortcuts-section.tsx` (62L) — WorldMenuShortcutsSection
 - `world-menu-style-tab.tsx` (454L) — WorldMenuStyleTab
 - `world-menu-team-tab.tsx` (183L) — WorldMenuTeamTab
@@ -413,15 +413,15 @@
 - `world-vehicle-hud.tsx` (436L) — WorldVehicleHud
 - `world-whiteboard-panel.tsx` (278L) — WorldWhiteboardPanel
 - `world-win-celebration.tsx` (394L) — UnoWinHero, TttWinLineOverlay, TttWinBanner
-- `world-workspace.tsx` ([!490L]) — WorldWorkspace
+- `world-workspace.tsx` ([!492L]) — WorldWorkspace
 
 ### fps
 - `fps/fps-controls-sheet.tsx` (283L) — FpsControlsSheet
-- `fps/fps-hud.tsx` (388L) — FpsHud
+- `fps/fps-hud.tsx` (389L) — FpsHud
 - `fps/fps-lobby-modal.tsx` (292L) — FpsLobbyModal
-- `fps/fps-mobile-controls.tsx` (320L) — FpsMobileControls
+- `fps/fps-mobile-controls.tsx` (336L) — FpsMobileControls
 - `fps/use-fps-controls.ts` (80L) — useFpsControlSettings
-- `fps/world-fps-layer.tsx` (190L) — WorldFpsLayer
+- `fps/world-fps-layer.tsx` (214L) — WorldFpsLayer
 
 ### moto-clusters
 - `moto-clusters/cluster-icons.tsx` (166L) — formatLapTime, getShortClockText, TurnArrowIcon
