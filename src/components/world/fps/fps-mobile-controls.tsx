@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   FpsCrouchIcon,
   FpsFireIcon,
@@ -90,6 +90,28 @@ export function FpsMobileControls({
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const dragSlotRef = useRef<{ id: FpsMobileSlotId; ptr: number; startX: number; startY: number; initDx: number; initDy: number } | null>(null);
 
+  // Global pointerup/pointercancel safety net: prevents OS 3+ finger gesture interception from permanently locking look/fire/stick!
+  useEffect(() => {
+    const onGlobalPointerEnd = (e: PointerEvent) => {
+      if (lookPtrRef.current?.id === e.pointerId) lookPtrRef.current = null;
+      if (firePtrRef.current?.id === e.pointerId) {
+        firePtrRef.current = null;
+        onControlPatch({ fireHeld: false });
+      }
+      if (stickPtrRef.current?.id === e.pointerId) {
+        stickPtrRef.current = null;
+        setKnob({ x: 0, y: 0 });
+        onControlPatch({ moveX: 0, moveZ: 0 });
+      }
+    };
+    window.addEventListener("pointerup", onGlobalPointerEnd);
+    window.addEventListener("pointercancel", onGlobalPointerEnd);
+    return () => {
+      window.removeEventListener("pointerup", onGlobalPointerEnd);
+      window.removeEventListener("pointercancel", onGlobalPointerEnd);
+    };
+  }, [onControlPatch]);
+
   const scaleStyle = {
     transform: `translate(-50%, -50%) scale(${settings.buttonScale})`,
     opacity: editingLayout ? 1 : settings.controlOpacity,
@@ -141,8 +163,9 @@ export function FpsMobileControls({
             settings.leftHanded ? "left-0" : "right-0"
           }`}
           onPointerDown={(e) => {
+            e.preventDefault();
             if (lookPtrRef.current) return;
-            e.currentTarget.setPointerCapture(e.pointerId);
+            try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
             lookPtrRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
           }}
           onPointerMove={(e) => {
@@ -188,6 +211,7 @@ export function FpsMobileControls({
             ...scaleStyle,
           }}
           onPointerDown={(e) => {
+            e.preventDefault();
             e.stopPropagation();
             onControlPatch({ sprintHeld: !sprinting });
           }}
@@ -207,8 +231,9 @@ export function FpsMobileControls({
         style={slotPos("moveStick")}
         onPointerDown={(e) => {
           if (editingLayout) { startSlotDrag("moveStick", e); return; }
+          e.preventDefault();
           e.stopPropagation();
-          e.currentTarget.setPointerCapture(e.pointerId);
+          try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
           const rect = e.currentTarget.getBoundingClientRect();
           stickPtrRef.current = { id: e.pointerId, cx: rect.left + rect.width / 2, cy: rect.top + rect.height / 2 };
         }}
@@ -257,8 +282,9 @@ export function FpsMobileControls({
         style={slotPos("fireBtn")}
         onPointerDown={(e) => {
           if (editingLayout) { startSlotDrag("fireBtn", e); return; }
+          e.preventDefault();
           e.stopPropagation();
-          e.currentTarget.setPointerCapture(e.pointerId);
+          try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
           firePtrRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
           onControlPatch({ fireHeld: true });
         }}
@@ -275,12 +301,16 @@ export function FpsMobileControls({
         }}
         onPointerUp={(e) => {
           if (editingLayout) { endSlotDrag(e); return; }
-          if (firePtrRef.current?.id === e.pointerId) firePtrRef.current = null;
-          onControlPatch({ fireHeld: false });
+          if (firePtrRef.current?.id === e.pointerId) {
+            firePtrRef.current = null;
+            onControlPatch({ fireHeld: false });
+          }
         }}
-        onPointerCancel={() => {
-          firePtrRef.current = null;
-          onControlPatch({ fireHeld: false });
+        onPointerCancel={(e) => {
+          if (firePtrRef.current?.id === e.pointerId) {
+            firePtrRef.current = null;
+            onControlPatch({ fireHeld: false });
+          }
         }}
         aria-label="Fire weapon"
         className={`pointer-events-auto absolute flex h-14 w-14 items-center justify-center rounded-full border-2 bg-rose-600/45 text-white active:scale-95 ${
@@ -296,6 +326,7 @@ export function FpsMobileControls({
         style={slotPos("scopeBtn")}
         onPointerDown={(e) => {
           if (editingLayout) { startSlotDrag("scopeBtn", e); return; }
+          e.preventDefault();
           e.stopPropagation();
           onControlPatch({ scope: true });
         }}
@@ -315,6 +346,7 @@ export function FpsMobileControls({
         style={slotPos("jumpBtn")}
         onPointerDown={(e) => {
           if (editingLayout) { startSlotDrag("jumpBtn", e); return; }
+          e.preventDefault();
           e.stopPropagation();
           onControlPatch({ jump: true });
         }}
@@ -332,6 +364,7 @@ export function FpsMobileControls({
         style={slotPos("crouchBtn")}
         onPointerDown={(e) => {
           if (editingLayout) { startSlotDrag("crouchBtn", e); return; }
+          e.preventDefault();
           e.stopPropagation();
           onControlPatch({ crouchHeld: !crouching });
         }}
@@ -351,6 +384,7 @@ export function FpsMobileControls({
         style={slotPos("reloadBtn")}
         onPointerDown={(e) => {
           if (editingLayout) { startSlotDrag("reloadBtn", e); return; }
+          e.preventDefault();
           e.stopPropagation();
           onControlPatch({ reload: true });
         }}

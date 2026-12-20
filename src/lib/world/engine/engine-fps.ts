@@ -407,7 +407,7 @@ export function stepActiveFpsMatch(ctx: EngineContext, nowMs: number, dt: number
   ctx.fps.pendingLookY = 0;
 
   inp.jumpHeld = k.has(kb.jump);
-  inp.jumpPressed = ctx.fps.jumpQueued || t.jumpQueued;
+  inp.jumpPressed = ctx.fps.jumpQueued || t.jumpQueued || (inp.jumpHeld && Boolean(st.combatants[0]?.grounded));
   ctx.fps.jumpQueued = false;
   t.jumpQueued = false;
 

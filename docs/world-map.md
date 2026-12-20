@@ -103,13 +103,13 @@
 - `engine/engine-activities.ts` ([!490L]) — startKartRace, restartKartRace, stopKartRace
 - `engine/engine-basketball.ts` (82L) — stepBasketballCourtAvatar
 - `engine/engine-context.ts` (358L) — createInitialEngineContext
-- `engine/engine-fps-input.ts` (143L) — attachFpsInputs
+- `engine/engine-fps-input.ts` (148L) — attachFpsInputs
 - `engine/engine-fps.ts` ([!496L]) — createFpsEngineRuntime, startFpsMatch, stopFpsMatch
 - `engine/engine-frame-avatars.ts` ([!484L]) — stepAvatarsAndAmbient
 - `engine/engine-frame-camera.ts` (459L) — stepCamera
 - `engine/engine-frame-sim.ts` ([!496L]) — stepSimulation
 - `engine/engine-handle.ts` ([!498L]) — createWorld3DHandle, updateEngineState, destroyEngine
-- `engine/engine-input.ts` ([!490L]) — isEditableElement, clearTransientInputs, attachEngineInputs
+- `engine/engine-input.ts` ([!493L]) — isEditableElement, clearTransientInputs, attachEngineInputs
 - `engine/engine-lighting.ts` (395L) — applyRenderQuality, applyInteriorLighting, teardownInterior
 - `engine/engine-moto-montage.ts` (261L) — startMotoMontage, stopMotoMontage, toggleMotoMontage
 - `engine/engine-path-trail.ts` (178L) — createPathTrailAndRipple, clearPathTrail, cancelWalkTargets
@@ -142,7 +142,7 @@
 - `fps/fps-leaderboard-types.ts` (97L) — createEmptyModeBucket, createEmptyFpsCareerStats, computeFpsRankTier
 - `fps/fps-maps.ts` (102L) — FPS_MAPS, FPS_MAP_LIST, getActiveFpsMap
 - `fps/fps-physics.ts` ([!488L]) — FPS_PLAYER_RADIUS, FPS_STAND_HEIGHT, FPS_CROUCH_HEIGHT
-- `fps/fps-sim.ts` ([!494L]) — createDefaultFpsConfig, createCombatant, createFpsMatchState
+- `fps/fps-sim.ts` ([!499L]) — createDefaultFpsConfig, createCombatant, createFpsMatchState
 - `fps/fps-types.ts` ([!479L]) — FPS_CONTROLS_STORAGE_KEY, DEFAULT_FPS_KEYBINDS, DEFAULT_FPS_CONTROL_SETTINGS
 - `fps/fps-weapons.ts` (429L) — FPS_WEAPONS, FPS_PRIMARY_WEAPON_IDS, getFpsWeaponSpec
 
@@ -383,7 +383,7 @@
 - `world-minigame-tutorial.tsx` ([!484L]) — useMinigamePractice, MinigameTutorialButton, WorldMinigamePracticeBanner
 - `world-minimap-avatars.tsx` (149L) — WorldCityMapAvatarPins
 - `world-minimap.tsx` (112L) — WorldMiniMap
-- `world-mobile-controls.tsx` (240L) — WorldMobileControls
+- `world-mobile-controls.tsx` (243L) — WorldMobileControls
 - `world-moto-compact-cluster.tsx` (450L) — CompactMotoGaugeCard, MobileMotoTopPill, MobileBottomCockpitCluster
 - `world-moto-controls.tsx` (286L) — getMotoModeLabel, MotoSwitchgearPopover, DesktopMotoActionRow
 - `world-moto-montage-overlay.tsx` (287L) — WorldMotoMontageOverlay
@@ -436,7 +436,7 @@
 - `fps/fps-icons.tsx` (222L) — FpsWeaponIcon, FpsFireIcon, FpsScopeIcon
 - `fps/fps-leaderboard-panel.tsx` (320L) — FpsPlayerFaceAvatar, FpsLeaderboardPanel
 - `fps/fps-lobby-modal.tsx` (384L) — FpsLobbyModal
-- `fps/fps-mobile-controls.tsx` (418L) — FpsMobileControls
+- `fps/fps-mobile-controls.tsx` (452L) — FpsMobileControls
 - `fps/fps-post-match-modal.tsx` (132L) — FpsPostMatchModal
 - `fps/fps-radar-minimap.tsx` (105L) — FpsRadarMinimap
 - `fps/use-fps-controls.ts` (80L) — useFpsControlSettings

@@ -467,6 +467,11 @@ export function stepFpsMatch(
     const wantsFire = spec.automatic
       ? inp.fireHeld || c.fireBufferTimer > 0
       : inp.fireJustPressed || c.fireBufferTimer > 0;
+    // Allow tactical reload-cancel when firing if there are still rounds in the magazine!
+    if (wantsFire && c.reloadTimer > 0 && c.ammoInMag > 0) {
+      c.reloadTimer = 0;
+      c.reloadStagePlayed = 0;
+    }
     if (wantsFire && c.fireCooldown <= 0 && c.reloadTimer <= 0) {
       c.fireBufferTimer = 0;
       fireCombatantWeapon(st, c);

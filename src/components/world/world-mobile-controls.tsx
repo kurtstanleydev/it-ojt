@@ -65,6 +65,7 @@ export const WorldMobileControls = memo(function WorldMobileControls({
   }
 
   function handleLockedPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    event.preventDefault();
     event.stopPropagation();
     const rect = event.currentTarget.getBoundingClientRect();
     originRef.current = {
@@ -81,6 +82,7 @@ export const WorldMobileControls = memo(function WorldMobileControls({
   }
 
   function handleFloatingPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    event.preventDefault();
     event.stopPropagation();
     const baseEl = baseRef.current;
     if (baseEl) {
@@ -222,6 +224,7 @@ export const WorldMobileControls = memo(function WorldMobileControls({
       <button
         type="button"
         onPointerDown={(e) => {
+          e.preventDefault();
           e.stopPropagation();
           onJump();
         }}

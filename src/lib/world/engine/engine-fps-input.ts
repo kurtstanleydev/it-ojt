@@ -38,11 +38,14 @@ export function attachFpsInputs(ctx: EngineContext): () => void {
   };
 
   const onMouseDown = (e: MouseEvent) => {
-    if (!ctx.fps.match || document.pointerLockElement !== canvas) return;
+    if (!ctx.fps.match) return;
+    if (document.pointerLockElement !== canvas) return;
     if (e.button === 0) {
+      e.preventDefault();
       ctx.fps.mouseFireHeld = true;
       ctx.fps.mouseFireQueued = true;
     } else if (e.button === 2) {
+      e.preventDefault();
       ctx.fps.scopeQueued = true;
     }
   };
@@ -88,6 +91,7 @@ export function attachFpsInputs(ctx: EngineContext): () => void {
     }
 
     ctx.fps.keysDown.add(e.code);
+    if (e.code === "ShiftRight" && kb.sprint === "ShiftLeft") ctx.fps.keysDown.add("ShiftLeft");
     if (e.repeat) return;
 
     if (e.code === kb.jump) ctx.fps.jumpQueued = true;
@@ -102,6 +106,7 @@ export function attachFpsInputs(ctx: EngineContext): () => void {
 
   const onKeyUp = (e: KeyboardEvent) => {
     ctx.fps.keysDown.delete(e.code);
+    if (e.code === "ShiftRight") ctx.fps.keysDown.delete("ShiftLeft");
   };
 
   const onPointerLockChange = () => {

@@ -380,13 +380,16 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
     ctx.orbit.targetDistance = Math.max(minD, Math.min(maxD, ctx.orbit.targetDistance + (e.deltaY > 0 ? 1 : -1) * step));
   }
 
+  const PHYSICAL_KEY_MAP: Record<string, string> = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d", Space: " ", ShiftLeft: "shift", ShiftRight: "shift" };
+  const mapPhysicalKey = (e: KeyboardEvent) => PHYSICAL_KEY_MAP[e.code] ?? e.key.toLowerCase();
+
   function onKeyDown(e: KeyboardEvent) {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (ctx.fps.match || e.metaKey || e.altKey) return;
     if (ctx.state.isModalOpen || isEditableElement(e.target)) return;
-    if (e.key === " ") {
+    const key = mapPhysicalKey(e);
+    if (key === " ") {
       e.preventDefault();
       if (ctx.activeVehicle?.kind === "motorcycle" || ctx.activeKartRace) {
-        // SPACE = Rear Brake / Handbrake DRIFT (Motorcycle & Go-Kart)!
         cancelWalkTargets(ctx);
         ctx.keys.add(" ");
       } else if (ctx.activeVehicle?.kind === "jeepney") {
@@ -396,7 +399,6 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
       }
       return;
     }
-    const key = e.key.toLowerCase();
     if ((key === "f" || key === "p") && ctx.activeVehicle) {
       e.preventDefault();
       dismountVehicle(ctx);
@@ -460,6 +462,7 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
   }
 
   function onKeyUp(e: KeyboardEvent) {
+    ctx.keys.delete(mapPhysicalKey(e));
     ctx.keys.delete(e.key.toLowerCase());
   }
 
