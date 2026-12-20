@@ -15,7 +15,7 @@ export interface BoxingSimFighter {
   activeMove: BoxingSimMove | null; hitApplied: boolean; guarding: boolean;
   combo: number; roundsWon: number; hurtDir: number;
   skinHex: string; hairHex: string; counterReady: boolean; comboTimer: number;
-  bufferedMove?: BoxingSimMove | null; bufferedMoveTimer?: number;
+  powerCooldown?: number; bufferedMove?: BoxingSimMove | null; bufferedMoveTimer?: number;
 }
 
 export interface BoxingLivePose {
@@ -78,7 +78,7 @@ function makeFighter(
     hitApplied: false, guarding: false, combo: 0, roundsWon, hurtDir: 0,
     skinHex: skinHex ?? (corner === "blue" ? "#E5B68F" : "#D59C74"),
     hairHex: hairHex ?? (corner === "blue" ? "#2563EB" : "#DC2626"),
-    counterReady: false, comboTimer: 0, bufferedMove: null, bufferedMoveTimer: 0,
+    counterReady: false, comboTimer: 0, powerCooldown: 0, bufferedMove: null, bufferedMoveTimer: 0,
   };
 }
 
@@ -177,10 +177,12 @@ function startMoveInPlace(state: BoxingSimState, f: BoxingSimFighter, move: Boxi
     return true;
   }
   if (move === "special" && f.special < 100) return false;
+  if ((move === "hook" || move === "special") && (f.powerCooldown ?? 0) > 0) return false;
   const spec = ATTACK_SPECS[move];
   if (f.stamina < spec.stamina) return false;
   f.stamina = Math.max(0, f.stamina - spec.stamina);
-  if (move === "special") f.special = 0;
+  if (move === "special") { f.special = 0; f.powerCooldown = 2.4; }
+  else if (move === "hook") f.powerCooldown = 1.6;
   f.guarding = false; f.phase = "windup"; f.activeMove = move;
   f.phaseTimer = spec.windup; f.phaseDur = spec.windup; f.hitApplied = false;
   return true;
@@ -309,6 +311,7 @@ function resolveStrike(state: BoxingSimState, atk: BoxingSimFighter, def: Boxing
 }
 
 function advanceFighter(state: BoxingSimState, f: BoxingSimFighter, opp: BoxingSimFighter, dt: number): void {
+  if (f.powerCooldown && f.powerCooldown > 0) f.powerCooldown = Math.max(0, f.powerCooldown - dt);
   if (f.bufferedMoveTimer && f.bufferedMoveTimer > 0) {
     f.bufferedMoveTimer = Math.max(0, f.bufferedMoveTimer - dt);
     if (f.bufferedMoveTimer <= 0) f.bufferedMove = null;
@@ -371,9 +374,9 @@ function stepBotAi(state: BoxingSimState, dt: number): void {
     return;
   }
 
-  const paceMult = state.difficulty === "sparring" ? 1.45 : state.difficulty === "champ" ? 0.72 : 1;
-  const guardChance = state.difficulty === "sparring" ? 22 : state.difficulty === "champ" ? 64 : 46;
-  const dodgeChance = state.difficulty === "sparring" ? 6 : state.difficulty === "champ" ? 32 : 18;
+  const isSpar = state.difficulty === "sparring", isChamp = state.difficulty === "champ";
+  const paceMult = isSpar ? 1.55 : isChamp ? 0.72 : 1, guardChance = isSpar ? 18 : isChamp ? 66 : 46;
+  const dodgeChance = isSpar ? 4 : isChamp ? 34 : 18, specialChance = isSpar ? 25 : isChamp ? 80 : 55, hookThreshold = isSpar ? 72 : isChamp ? 88 : 82;
 
   if (canAct && player.phase === "windup" && dist <= 1.28 && state.aiTimer < 0.14) {
     const roll = (state.aiStepCount * 37 + Math.round(state.roundTimeLeftSec * 10)) % 100;
@@ -406,12 +409,13 @@ function stepBotAi(state: BoxingSimState, dt: number): void {
   bot.moveDir = state.aiMoveDir;
   if (!canAct) { state.aiTimer = 0.2 * paceMult; return; }
 
-  if (bot.special >= 100 && dist <= 1.3 && seed < 65) { startMoveInPlace(state, bot, "special"); state.aiTimer = 0.44 * paceMult; }
-  else if (seed < 36) { startMoveInPlace(state, bot, "jab"); state.aiTimer = 0.24 * paceMult; }
-  else if (seed < 64) { startMoveInPlace(state, bot, "cross"); state.aiTimer = 0.32 * paceMult; }
-  else if (seed < 82 && bot.stamina >= 25) { startMoveInPlace(state, bot, "hook"); state.aiTimer = 0.38 * paceMult; }
+  const powerReady = (bot.powerCooldown ?? 0) <= 0;
+  if (powerReady && bot.special >= 100 && dist <= 1.3 && seed < specialChance) { startMoveInPlace(state, bot, "special"); state.aiTimer = 0.48 * paceMult; }
+  else if (seed < 36) { startMoveInPlace(state, bot, "jab"); state.aiTimer = 0.26 * paceMult; }
+  else if (seed < 64) { startMoveInPlace(state, bot, "cross"); state.aiTimer = 0.34 * paceMult; }
+  else if (powerReady && seed < hookThreshold && bot.stamina >= 25) { startMoveInPlace(state, bot, "hook"); state.aiTimer = 0.42 * paceMult; }
   else if (seed < 92) { bot.guarding = true; bot.phase = "block"; bot.activeMove = "block"; state.aiTimer = 0.28 * paceMult; }
-  else state.aiTimer = 0.24 * paceMult;
+  else state.aiTimer = 0.26 * paceMult;
 }
 
 export function stepBoxingSim(state: BoxingSimState, rawDt: number): BoxingSimState {

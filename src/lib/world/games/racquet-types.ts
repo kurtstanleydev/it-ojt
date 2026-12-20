@@ -183,6 +183,12 @@ export const BADMINTON_SPIRITS: readonly BadmintonSpiritMeta[] = [
   { id: "slam", name: "Thunder Slam", shortTag: "SLAM", desc: "Blistering meteor smash + tension", colorHex: "#F59E0B" },
 ] as const;
 
+export const RACQUET_STRIKE_COOLDOWN = 0.22;
+export const RACQUET_SPIKE_COOLDOWN: Record<RacquetSport, number> = {
+  badminton: 2.2,
+  pickleball: 2.6,
+};
+
 export interface RacquetMatchState extends RacquetNetSnapshot {
   mode: RacquetMatchMode;
   difficulty: RacquetDifficulty;
@@ -202,6 +208,11 @@ export interface RacquetMatchState extends RacquetNetSnapshot {
   playerDashVx: number;
   playerDashVz: number;
   oppDashCooldown: number;
+  playerStrikeCooldown: number;
+  opponentStrikeCooldown: number;
+  playerSpikeCooldown: number;
+  opponentSpikeCooldown: number;
+  botReactTimer: number;
   playerBuffer: InputBuffer<{ shot: RacquetShotKind; charge: number }>;
   opponentBuffer: InputBuffer<{ shot: RacquetShotKind; charge: number }>;
 }

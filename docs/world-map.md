@@ -130,13 +130,13 @@
 - `exteriors/starsbak-exterior.ts` (295L) — buildStarsbakExterior
 
 ### games
-- `games/boxing-sim.ts` ([!493L]) — createBoxingSim, joinBoxingSimRed, startNextBoxingSimRound
+- `games/boxing-sim.ts` ([!497L]) — createBoxingSim, joinBoxingSimRed, startNextBoxingSimRound
 - `games/minigame-tutorials.ts` (396L) — MINIGAME_TUTORIAL_STORAGE_KEY, MINIGAME_TUTORIALS, createPracticeState
 - `games/multiplayer-sync.ts` (99L) — shouldAdoptRemoteLobby, latchFullCourtInput, consumeFullCourtLatchedInputs
 - `games/racquet-camera.ts` (123L) — createRacquetCameraPoseOut, computeRacquetCameraPoseInto
 - `games/racquet-mechanics.ts` ([!489L]) — RACQUET_JUMP_VY, RACQUET_JUMP_GRAVITY, RACQUET_JUMP_COST
-- `games/racquet-sim.ts` (449L) — createRacquetMatch, triggerRacquetShot, triggerRacquetJump
-- `games/racquet-types.ts` (365L) — RACQUET_SPORT_SPECS, BADMINTON_SPIRITS, clampVal
+- `games/racquet-sim.ts` (461L) — createRacquetMatch, triggerRacquetShot, triggerRacquetJump
+- `games/racquet-types.ts` (376L) — RACQUET_SPORT_SPECS, BADMINTON_SPIRITS, RACQUET_STRIKE_COOLDOWN
 - `games/ttt-engine.ts` (166L) — evaluateTttBoard, createTttState, applyTttMove
 - `games/uno-engine.ts` ([!499L]) — UNO_COLORS, createUnoDeck, createUnoLobby
 

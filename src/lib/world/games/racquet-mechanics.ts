@@ -1,17 +1,8 @@
 import {
-  clampVal,
-  predictRacquetLanding,
-  RACQUET_SPORT_SPECS,
-  solveRacquetArc,
-  type BadmintonSpiritId,
-  type RacquetCueKind,
-  type RacquetInput,
-  type RacquetMatchState,
-  type RacquetShotKind,
-  type RacquetSide,
-  type RacquetSpinKind,
-  type RacquetTimingGrade,
-  type SportSpec,
+  clampVal, predictRacquetLanding, RACQUET_SPIKE_COOLDOWN, RACQUET_SPORT_SPECS,
+  RACQUET_STRIKE_COOLDOWN, solveRacquetArc, type BadmintonSpiritId, type RacquetCueKind,
+  type RacquetInput, type RacquetMatchState, type RacquetShotKind, type RacquetSide,
+  type RacquetSpinKind, type RacquetTimingGrade, type SportSpec,
 } from "@/lib/world/games/racquet-types";
 
 export const RACQUET_JUMP_VY = 6.9;
@@ -49,6 +40,7 @@ export function canRacquetStrike(
 ): boolean {
   const canHitSelfSet = s.isSelfSet && side === "player";
   if (s.phase !== "rally" || (s.lastHitter === side && !canHitSelfSet)) return false;
+  if (!canHitSelfSet && (side === "player" ? s.playerStrikeCooldown : s.opponentStrikeCooldown) > 0) return false;
   if (side === "player" ? s.ballZ <= -0.45 : s.ballZ >= 0.45) return false;
   const dx = s.ballX - (side === "player" ? s.playerX : s.opponentX);
   const dz = s.ballZ - (side === "player" ? s.playerZ : s.opponentZ);
@@ -333,13 +325,21 @@ export function executeRacquetStrike(
   }
 
   const isAirborne = isPlayer && !isServe && s.playerJumpY > 0.22;
-  const isJumpSpike = isBadminton && isAirborne && (shot === "drive" || shot === "smash");
-  const wasSelfSetSpike = isBadminton && wasSelfSet && (shot === "drive" || shot === "smash");
+  let isJumpSpike = isBadminton && isAirborne && (shot === "drive" || shot === "smash");
+  let wasSelfSetSpike = isBadminton && wasSelfSet && (shot === "drive" || shot === "smash");
   if (isJumpSpike || wasSelfSetSpike) shot = "smash";
   else if (isBadminton && isPlayer && !isServe && shot === "drive") {
     if (aimZIn <= -0.58 && charge < 0.52) shot = "lob";
     else if (aimZIn >= 0.58 && charge < 0.38) shot = "drop";
   }
+  const spikeCd = isPlayer ? s.playerSpikeCooldown : s.opponentSpikeCooldown;
+  if (!isServe && shot === "smash") {
+    if (spikeCd > 0) { shot = "drive"; isJumpSpike = false; wasSelfSetSpike = false; }
+    else if (isPlayer) s.playerSpikeCooldown = s.awakenTimer > 0 ? RACQUET_SPIKE_COOLDOWN[s.sport] * 0.5 : RACQUET_SPIKE_COOLDOWN[s.sport];
+    else s.opponentSpikeCooldown = RACQUET_SPIKE_COOLDOWN[s.sport];
+  }
+  if (isPlayer) { s.playerStrikeCooldown = RACQUET_STRIKE_COOLDOWN; s.botReactTimer = s.difficulty === "pro" ? 0.06 : 0.22; }
+  else s.opponentStrikeCooldown = RACQUET_STRIKE_COOLDOWN;
 
   const hitDist = Math.hypot(s.ballX - strikerX, s.ballZ - strikerZ);
   let grade: RacquetTimingGrade = "good";
