@@ -17,6 +17,7 @@ import {
 import {
   clampVal,
   predictRacquetLanding,
+  RACQUET_NET_MIN_Z,
   RACQUET_SPORT_SPECS,
   type BadmintonSpiritId,
   type RacquetCueKind,
@@ -259,10 +260,10 @@ function stepBotAi(s: RacquetMatchState, spec: SportSpec, dt: number): void {
   const botSpeed = (s.mode === "practice" ? 7.6 : isPro ? 7.6 : 4.8) * chillScale;
   const incoming = s.phase === "rally" && s.lastHitter === "player";
   const prevOx = s.opponentX, prevOz = s.opponentZ;
-  const braceZ = s.isSelfSet ? -spec.halfL * 0.66 : -spec.halfL * 0.5;
+  const braceZ = s.isSelfSet ? -spec.halfL * 0.68 : -spec.halfL * 0.56;
   const canTrack = !incoming || s.botReactTimer <= 0 || s.mode === "practice";
   const dx = (incoming && canTrack ? clampVal(s.targetX, -spec.halfW, spec.halfW) : 0) - s.opponentX;
-  const dz = (incoming && canTrack ? clampVal(s.targetZ, -spec.halfL, -0.95) : braceZ) - s.opponentZ;
+  const dz = (incoming && canTrack ? clampVal(s.targetZ, -spec.halfL, -RACQUET_NET_MIN_Z) : braceZ) - s.opponentZ;
   const dist = Math.hypot(dx, dz);
   if (dist > 0.08) {
     const step = Math.min(dist, botSpeed * dt);
@@ -285,11 +286,14 @@ function stepBotAi(s: RacquetMatchState, spec: SportSpec, dt: number): void {
   const miss = s.mode === "practice" ? 0 : isPro ? 0.035 : 0.18;
   if (s.rallyCount > 2 && nextRacquetRand(s) < miss) return;
   let pick: RacquetShotKind = "drive";
+  const playerCampingNet = s.playerZ < spec.halfL * 0.36;
   if (s.mode === "practice") pick = nextRacquetRand(s) < 0.28 ? "lob" : "drive";
-  else if (smashReady && s.ballY > 1.55 && (s.sport === "badminton" || Math.abs(s.opponentZ) > spec.kitchenZ)) {
+  else if (playerCampingNet && nextRacquetRand(s) < (isPro ? 0.84 : 0.64)) {
+    pick = "lob";
+  } else if (smashReady && s.ballY > 1.55 && (s.sport === "badminton" || Math.abs(s.opponentZ) > spec.kitchenZ)) {
     pick = nextRacquetRand(s) < (isPro ? 0.62 : 0.22) ? "smash" : "drive";
   } else if (s.playerZ > spec.halfL * 0.62 && nextRacquetRand(s) < (isPro ? 0.48 : 0.26)) pick = "drop";
-  else if (s.playerZ < spec.halfL * 0.36 && nextRacquetRand(s) < (isPro ? 0.5 : 0.28)) pick = "lob";
+  else if (s.playerZ < spec.halfL * 0.44 && nextRacquetRand(s) < (isPro ? 0.52 : 0.3)) pick = "lob";
   const cornerBias = isPro ? 0.86 : 0.52;
   const bias = s.mode === "practice" ? (nextRacquetRand(s) - 0.5) * 0.65 : s.playerX > 0 ? -cornerBias : cornerBias;
   executeRacquetStrike(s, "opponent", pick, bias, false, isPro ? 0.38 : 0);
@@ -349,7 +353,7 @@ export function stepRacquetMatch(
     vzMove = state.playerDashVz * glide;
   }
   state.playerX = clampVal(state.playerX + vxMove * safeDt, -spec.halfW - 0.35, spec.halfW + 0.35);
-  state.playerZ = clampVal(state.playerZ + vzMove * safeDt, 0.72, spec.halfL + 0.65);
+  state.playerZ = clampVal(state.playerZ + vzMove * safeDt, RACQUET_NET_MIN_Z, spec.halfL + 0.65);
   const velBlend = 1 - Math.exp(-16 * safeDt);
   state.playerVx += ((state.playerX - prevPx) / safeDt - state.playerVx) * velBlend;
   state.playerVz += ((state.playerZ - prevPz) / safeDt - state.playerVz) * velBlend;
@@ -362,7 +366,7 @@ export function stepRacquetMatch(
     const oz = oLen > 1 ? state.oppMoveZ / oLen : state.oppMoveZ;
     const chill = state.opponentSlowTimer > 0 ? 0.56 : 1;
     state.opponentX = clampVal(state.opponentX + ox * spec.speed * chill * safeDt, -spec.halfW - 0.35, spec.halfW + 0.35);
-    state.opponentZ = clampVal(state.opponentZ + oz * spec.speed * chill * safeDt, -spec.halfL - 0.65, -0.72);
+    state.opponentZ = clampVal(state.opponentZ + oz * spec.speed * chill * safeDt, -spec.halfL - 0.65, -RACQUET_NET_MIN_Z);
     state.opponentVx += ((state.opponentX - prevOx) / safeDt - state.opponentVx) * velBlend;
     state.opponentVz += ((state.opponentZ - prevOz) / safeDt - state.opponentVz) * velBlend;
     state.opponentWindup = Math.max(0, state.opponentWindup - safeDt * 5);

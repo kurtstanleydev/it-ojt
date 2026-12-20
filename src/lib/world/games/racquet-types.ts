@@ -160,12 +160,12 @@ export const RACQUET_SPORT_SPECS: Record<RacquetSport, SportSpec> = {
   badminton: {
     cx2d: -1350, cy2d: 290, halfW: 4.6, wallX: 4.95, halfL: 8.8, netH: 1.55,
     dragXZ: 1.12, dragY: 0.92, gravity: 7.4, allowBounce: false, allowWallBounce: true,
-    bounceRestitution: 0, kitchenZ: 0, strikeR: 2.45, lungeR: 3.35, speed: 9.0, targetScore: 7,
+    bounceRestitution: 0, kitchenZ: 0, strikeR: 2.05, lungeR: 2.75, speed: 9.0, targetScore: 7,
   },
   pickleball: {
     cx2d: 4280, cy2d: 3100, halfW: 4.6, wallX: 5.5, halfL: 7.8, netH: 0.92,
     dragXZ: 0.2, dragY: 0.13, gravity: 9.8, allowBounce: true, allowWallBounce: false,
-    bounceRestitution: 0.72, kitchenZ: 2.75, strikeR: 2.35, lungeR: 3.1, speed: 8.3, targetScore: 7,
+    bounceRestitution: 0.72, kitchenZ: 2.75, strikeR: 2.0, lungeR: 2.65, speed: 8.3, targetScore: 7,
   },
 };
 
@@ -183,7 +183,8 @@ export const BADMINTON_SPIRITS: readonly BadmintonSpiritMeta[] = [
   { id: "slam", name: "Thunder Slam", shortTag: "SLAM", desc: "Blistering meteor smash + tension", colorHex: "#F59E0B" },
 ] as const;
 
-export const RACQUET_STRIKE_COOLDOWN = 0.22;
+export const RACQUET_STRIKE_COOLDOWN = 0.42;
+export const RACQUET_NET_MIN_Z = 1.25;
 export const RACQUET_SPIKE_COOLDOWN: Record<RacquetSport, number> = {
   badminton: 2.2,
   pickleball: 2.6,

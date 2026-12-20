@@ -1,5 +1,5 @@
 import {
-  clampVal, predictRacquetLanding, RACQUET_SPIKE_COOLDOWN, RACQUET_SPORT_SPECS,
+  clampVal, predictRacquetLanding, RACQUET_NET_MIN_Z, RACQUET_SPIKE_COOLDOWN, RACQUET_SPORT_SPECS,
   RACQUET_STRIKE_COOLDOWN, solveRacquetArc, type BadmintonSpiritId, type RacquetCueKind,
   type RacquetInput, type RacquetMatchState, type RacquetShotKind, type RacquetSide,
   type RacquetSpinKind, type RacquetTimingGrade, type SportSpec,
@@ -41,7 +41,7 @@ export function canRacquetStrike(
   const canHitSelfSet = s.isSelfSet && side === "player";
   if (s.phase !== "rally" || (s.lastHitter === side && !canHitSelfSet)) return false;
   if (!canHitSelfSet && (side === "player" ? s.playerStrikeCooldown : s.opponentStrikeCooldown) > 0) return false;
-  if (side === "player" ? s.ballZ <= -0.45 : s.ballZ >= 0.45) return false;
+  if (side === "player" ? s.ballZ < 0.25 : s.ballZ > -0.25) return false;
   const dx = s.ballX - (side === "player" ? s.playerX : s.opponentX);
   const dz = s.ballZ - (side === "player" ? s.playerZ : s.opponentZ);
   const dashBonus = side === "player" && s.playerDashT > 0 ? 0.55 : 0;
@@ -49,8 +49,8 @@ export function canRacquetStrike(
   const bubbleBonus = side === "player" && s.playerBubbleTimer > 0 ? 1.15 : 0;
   const setBonus = canHitSelfSet ? 0.45 : 0;
   const r = (allowLunge ? spec.lungeR : spec.strikeR) + Math.max(dashBonus, diveBonus) + setBonus + bubbleBonus;
-  const jumpReach = (side === "player" ? s.playerJumpY : s.opponentJumpY) * 1.15;
-  const maxY = 3.45 + jumpReach + (canHitSelfSet ? 0.75 : 0) + (bubbleBonus > 0 ? 0.65 : 0);
+  const jumpReach = (side === "player" ? s.playerJumpY : s.opponentJumpY) * 1.35;
+  const maxY = 2.35 + jumpReach + (canHitSelfSet ? 1.15 : 0) + (bubbleBonus > 0 ? 0.65 : 0);
   return dx * dx + dz * dz <= r * r && s.ballY <= maxY;
 }
 
@@ -352,12 +352,12 @@ export function executeRacquetStrike(
     const step = 0.42;
     if (isPlayer) {
       const nextX = clampVal(s.playerX + (s.ballX - s.playerX) * step, -spec.halfW - 0.45, spec.halfW + 0.45);
-      const nextZ = clampVal(s.playerZ + (s.ballZ - s.playerZ) * step, 0.72, spec.halfL + 0.6);
+      const nextZ = clampVal(s.playerZ + (s.ballZ - s.playerZ) * step, RACQUET_NET_MIN_Z, spec.halfL + 0.6);
       s.playerVx = (nextX - s.playerX) * 8; s.playerVz = (nextZ - s.playerZ) * 8;
       s.playerX = nextX; s.playerZ = nextZ;
     } else {
       const nextX = clampVal(s.opponentX + (s.ballX - s.opponentX) * step, -spec.halfW - 0.45, spec.halfW + 0.45);
-      const nextZ = clampVal(s.opponentZ + (s.ballZ - s.opponentZ) * step, -spec.halfL - 0.6, -0.72);
+      const nextZ = clampVal(s.opponentZ + (s.ballZ - s.opponentZ) * step, -spec.halfL - 0.6, -RACQUET_NET_MIN_Z);
       s.opponentVx = (nextX - s.opponentX) * 8; s.opponentVz = (nextZ - s.opponentZ) * 8;
       s.opponentX = nextX; s.opponentZ = nextZ;
     }
