@@ -9,6 +9,7 @@ import type { EngineContext } from "@/lib/world/engine/engine-types";
 import { dismountVehicle } from "@/lib/world/engine/engine-vehicles";
 import {
   applyFpsRemoteEvent,
+  buySelfFpsItem,
   createDefaultFpsConfig,
   createFpsMatchState,
   setSelfFpsLoadout,
@@ -18,9 +19,11 @@ import {
 } from "@/lib/world/fps/fps-sim";
 import {
   DEFAULT_FPS_CONTROL_SETTINGS,
+  type FpsBuyItemId,
   type FpsControlSettings,
   type FpsInputState,
   type FpsLiveFrame,
+  type FpsMapId,
   type FpsMatchConfig,
   type FpsPrimaryWeaponId,
   type FpsRealtimeFireEvent,
@@ -44,6 +47,7 @@ import { playFpsSoundCues } from "@/lib/world/sfx-fps";
 
 export interface FpsEngineRuntime {
   arena: BuiltFpsDeathmapArena | null;
+  arenaMapId: FpsMapId | null;
   viewmodel: FpsViewmodelRig | null;
   match: FpsMatchState | null;
   frame: FpsLiveFrame | null;
@@ -56,6 +60,8 @@ export interface FpsEngineRuntime {
   jumpQueued: boolean;
   scopeQueued: boolean;
   reloadQueued: boolean;
+  throwHeQueued: boolean;
+  throwFlashQueued: boolean;
   switchSlotQueued: FpsWeaponSlot | 0;
   quickSwitchQueued: boolean;
   cameraShake: number;
@@ -70,9 +76,12 @@ export interface FpsEngineRuntime {
     fireHeld: boolean;
     fireQueued: boolean;
     crouchHeld: boolean;
+    sprintHeld: boolean;
     jumpQueued: boolean;
     scopeQueued: boolean;
     reloadQueued: boolean;
+    throwHeQueued: boolean;
+    throwFlashQueued: boolean;
     switchSlot: FpsWeaponSlot | 0;
     quickSwitchQueued: boolean;
   };
@@ -81,6 +90,7 @@ export interface FpsEngineRuntime {
 export function createFpsEngineRuntime(): FpsEngineRuntime {
   return {
     arena: null,
+    arenaMapId: null,
     viewmodel: null,
     match: null,
     frame: null,
@@ -93,6 +103,8 @@ export function createFpsEngineRuntime(): FpsEngineRuntime {
     jumpQueued: false,
     scopeQueued: false,
     reloadQueued: false,
+    throwHeQueued: false,
+    throwFlashQueued: false,
     switchSlotQueued: 0,
     quickSwitchQueued: false,
     cameraShake: 0,
@@ -102,8 +114,9 @@ export function createFpsEngineRuntime(): FpsEngineRuntime {
     lastFrameEmitAt: 0,
     keysDown: new Set(),
     touch: {
-      moveX: 0, moveZ: 0, fireHeld: false, fireQueued: false, crouchHeld: false,
+      moveX: 0, moveZ: 0, fireHeld: false, fireQueued: false, crouchHeld: false, sprintHeld: false,
       jumpQueued: false, scopeQueued: false, reloadQueued: false,
+      throwHeQueued: false, throwFlashQueued: false,
       switchSlot: 0, quickSwitchQueued: false,
     },
   };
@@ -111,9 +124,10 @@ export function createFpsEngineRuntime(): FpsEngineRuntime {
 
 const FPS_INPUT_SCRATCH: FpsInputState = {
   moveX: 0, moveZ: 0, lookDeltaX: 0, lookDeltaY: 0,
-  jumpPressed: false, jumpHeld: false, crouchHeld: false,
+  jumpPressed: false, jumpHeld: false, sprintHeld: false, crouchHeld: false,
   fireHeld: false, fireJustPressed: false, scopePressed: false,
-  reloadPressed: false, switchSlot: 0, quickSwitchPressed: false,
+  reloadPressed: false, throwHePressed: false, throwFlashPressed: false,
+  switchSlot: 0, quickSwitchPressed: false,
 };
 
 function syncFpsFirstPersonCamera(ctx: EngineContext, dt: number, strafeInput = 0): void {
@@ -136,7 +150,8 @@ function syncFpsFirstPersonCamera(ctx: EngineContext, dt: number, strafeInput = 
   ctx.fps.cameraShake = Math.max(0, ctx.fps.cameraShake - dt * 0.14);
   ctx.fps.fovPunch = Math.max(0, ctx.fps.fovPunch - dt * 14);
 
-  const targetFov = (self.scoped ? spec.scopeFov : ctx.camera.aspect < 0.95 ? 78 : 74) + ctx.fps.fovPunch;
+  const sprintBoost = self.sprinting ? 4.5 : 0;
+  const targetFov = (self.scoped ? spec.scopeFov : ctx.camera.aspect < 0.95 ? 78 : 74) + sprintBoost + ctx.fps.fovPunch;
   ctx.camera.fov += (targetFov - ctx.camera.fov) * Math.min(1, dt * 18);
   ctx.camera.near = 0.08;
   ctx.camera.far = Math.max(ctx.camera.far, 420);
@@ -183,6 +198,14 @@ export function startFpsMatch(ctx: EngineContext, config?: Partial<FpsMatchConfi
     loadout: { ...base.loadout, ...(config?.loadout ?? {}) },
   };
 
+  const mapId: FpsMapId = merged.mapId ?? "cs_deathmap";
+  if (ctx.fps.arena && ctx.fps.arenaMapId !== mapId) {
+    ctx.scene.remove(ctx.fps.arena.root);
+    ctx.fps.arena.dispose();
+    ctx.fps.arena = null;
+    ctx.fps.arenaMapId = null;
+  }
+
   if (!ctx.fps.arena) {
     if (!ctx.savedOutdoorOrbit) {
       ctx.savedOutdoorOrbit = {
@@ -192,14 +215,17 @@ export function startFpsMatch(ctx: EngineContext, config?: Partial<FpsMatchConfi
       };
     }
     ctx.outdoorRoot.visible = false;
-    const arena = buildFullScaleFpsDeathmapArena(ctx.three, ctx.activeQuality, ctx.maxAniso);
+    const arena = buildFullScaleFpsDeathmapArena(ctx.three, ctx.activeQuality, ctx.maxAniso, mapId);
     ctx.scene.add(arena.root);
     ctx.fps.arena = arena;
+    ctx.fps.arenaMapId = mapId;
 
-    const vm = createFpsViewmodelRig(ctx.three);
-    ctx.camera.add(vm.root);
-    if (!ctx.camera.parent) ctx.scene.add(ctx.camera);
-    ctx.fps.viewmodel = vm;
+    if (!ctx.fps.viewmodel) {
+      const vm = createFpsViewmodelRig(ctx.three);
+      ctx.camera.add(vm.root);
+      if (!ctx.camera.parent) ctx.scene.add(ctx.camera);
+      ctx.fps.viewmodel = vm;
+    }
 
     applySkyMood(ctx, "day", true);
     arena.applySky(ctx.currentSky);
@@ -244,8 +270,9 @@ export function stopFpsMatch(ctx: EngineContext): void {
   ctx.fps.lastShotSeq = -1;
   ctx.fps.keysDown.clear();
   ctx.fps.touch = {
-    moveX: 0, moveZ: 0, fireHeld: false, fireQueued: false, crouchHeld: false,
+    moveX: 0, moveZ: 0, fireHeld: false, fireQueued: false, crouchHeld: false, sprintHeld: false,
     jumpQueued: false, scopeQueued: false, reloadQueued: false,
+    throwHeQueued: false, throwFlashQueued: false,
     switchSlot: 0, quickSwitchQueued: false,
   };
 
@@ -258,6 +285,7 @@ export function stopFpsMatch(ctx: EngineContext): void {
     ctx.scene.remove(ctx.fps.arena.root);
     ctx.fps.arena.dispose();
     ctx.fps.arena = null;
+    ctx.fps.arenaMapId = null;
   }
 
   ctx.outdoorRoot.visible = true;
@@ -293,11 +321,21 @@ export function pushFpsLookDelta(ctx: EngineContext, dx: number, dy: number): vo
   ctx.fps.pendingLookY += (ctx.fps.controls.invertY ? -dy : dy) * sens;
 }
 
+export function buyFpsItemInMatch(ctx: EngineContext, itemId: FpsBuyItemId): void {
+  if (!ctx.fps.match) return;
+  buySelfFpsItem(ctx.fps.match, itemId);
+  playFpsSoundCues(ctx.fps.match.cues);
+  const frame = snapshotFpsFrame(ctx.fps.match);
+  ctx.fps.frame = frame;
+  ctx.state.onFpsFrameChange?.(frame);
+}
+
 export function setFpsControlPatch(
   ctx: EngineContext,
   patch: {
-    moveX?: number; moveZ?: number; fireHeld?: boolean; crouchHeld?: boolean;
-    jump?: boolean; scope?: boolean; reload?: boolean; switchSlot?: FpsWeaponSlot; quickSwitch?: boolean;
+    moveX?: number; moveZ?: number; fireHeld?: boolean; crouchHeld?: boolean; sprintHeld?: boolean;
+    jump?: boolean; scope?: boolean; reload?: boolean; throwHe?: boolean; throwFlash?: boolean;
+    switchSlot?: FpsWeaponSlot; quickSwitch?: boolean;
   },
 ): void {
   const t = ctx.fps.touch;
@@ -308,9 +346,12 @@ export function setFpsControlPatch(
     if (patch.fireHeld) t.fireQueued = true;
   }
   if (patch.crouchHeld !== undefined) t.crouchHeld = patch.crouchHeld;
+  if (patch.sprintHeld !== undefined) t.sprintHeld = patch.sprintHeld;
   if (patch.jump) t.jumpQueued = true;
   if (patch.scope) t.scopeQueued = true;
   if (patch.reload) t.reloadQueued = true;
+  if (patch.throwHe) t.throwHeQueued = true;
+  if (patch.throwFlash) t.throwFlashQueued = true;
   if (patch.switchSlot) t.switchSlot = patch.switchSlot;
   if (patch.quickSwitch) t.quickSwitchQueued = true;
 }
@@ -335,6 +376,7 @@ export function createFpsHandleMethods(ctx: EngineContext, onExitShop: () => voi
     },
     stopFpsMatch() { stopFpsMatch(ctx); },
     setFpsPrimaryWeapon(weapon: FpsPrimaryWeaponId) { setFpsPrimaryWeapon(ctx, weapon); },
+    buyFpsItem(itemId: FpsBuyItemId) { buyFpsItemInMatch(ctx, itemId); },
     setFpsControl(patch: Parameters<typeof setFpsControlPatch>[1]) { setFpsControlPatch(ctx, patch); },
     pushFpsLookDelta(dx: number, dy: number) { pushFpsLookDelta(ctx, dx, dy); },
     setFpsControlSettings(settings: FpsControlSettings) { updateFpsControlSettings(ctx, settings); },
@@ -366,7 +408,8 @@ export function stepActiveFpsMatch(ctx: EngineContext, nowMs: number, dt: number
   ctx.fps.jumpQueued = false;
   t.jumpQueued = false;
 
-  inp.crouchHeld = k.has(kb.crouch) || t.crouchHeld;
+  inp.sprintHeld = k.has(kb.sprint) || t.sprintHeld;
+  inp.crouchHeld = k.has(kb.crouch) || k.has("KeyC") || t.crouchHeld;
   const fireQueued = ctx.fps.mouseFireQueued || t.fireQueued;
   ctx.fps.mouseFireQueued = false;
   t.fireQueued = false;
@@ -382,6 +425,14 @@ export function stepActiveFpsMatch(ctx: EngineContext, nowMs: number, dt: number
   inp.reloadPressed = ctx.fps.reloadQueued || t.reloadQueued;
   ctx.fps.reloadQueued = false;
   t.reloadQueued = false;
+
+  inp.throwHePressed = ctx.fps.throwHeQueued || t.throwHeQueued;
+  ctx.fps.throwHeQueued = false;
+  t.throwHeQueued = false;
+
+  inp.throwFlashPressed = ctx.fps.throwFlashQueued || t.throwFlashQueued;
+  ctx.fps.throwFlashQueued = false;
+  t.throwFlashQueued = false;
 
   inp.switchSlot = ctx.fps.switchSlotQueued || t.switchSlot;
   ctx.fps.switchSlotQueued = 0;

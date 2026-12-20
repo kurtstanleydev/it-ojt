@@ -23,10 +23,13 @@ const KEYBIND_LABELS: ReadonlyArray<{ key: keyof FpsKeybinds; label: string }> =
   { key: "left", label: "Strafe Left" },
   { key: "right", label: "Strafe Right" },
   { key: "jump", label: "Jump" },
-  { key: "crouch", label: "Crouch / Walk" },
+  { key: "sprint", label: "Sprint" },
+  { key: "crouch", label: "Crouch (also C)" },
   { key: "reload", label: "Reload" },
   { key: "quickSwitch", label: "Quick Switch" },
-  { key: "loadout", label: "Weapon Loadout" },
+  { key: "throwHe", label: "HE Grenade" },
+  { key: "throwFlash", label: "Flashbang" },
+  { key: "loadout", label: "Buy Menu" },
   { key: "scoreboard", label: "Scoreboard" },
 ];
 

@@ -1,13 +1,17 @@
+import { awardFpsMoney, getKillCashReward } from "@/lib/world/fps/fps-economy";
 import {
   FPS_MAX_PITCH,
   raycastFpsShotInto,
   type FpsRayHit,
 } from "@/lib/world/fps/fps-physics";
-import { equipFpsWeapon, type FpsMatchState } from "@/lib/world/fps/fps-sim";
+import { createCombatant, equipFpsWeapon, type FpsMatchState } from "@/lib/world/fps/fps-sim";
 import type {
   FpsCombatantState,
   FpsControlSettings,
   FpsInputState,
+  FpsRealtimeFireEvent,
+  FpsRealtimeLeaveEvent,
+  FpsRealtimeMoveEvent,
   FpsWeaponId,
 } from "@/lib/world/fps/fps-types";
 import { getFpsWeaponSpec } from "@/lib/world/fps/fps-weapons";
@@ -20,7 +24,7 @@ export function handleFpsKill(
   st: FpsMatchState,
   killer: FpsCombatantState,
   victim: FpsCombatantState,
-  weapon: FpsWeaponId,
+  weapon: FpsWeaponId | "hegrenade",
   headshot: boolean,
 ): void {
   victim.alive = false;
@@ -35,6 +39,7 @@ export function handleFpsKill(
   killer.streak += 1;
   if (killer.streak > killer.bestStreak) killer.bestStreak = killer.streak;
   if (headshot) killer.headshots += 1;
+  awardFpsMoney(killer, getKillCashReward(weapon, headshot));
 
   // Scavenger resupply: refund +1 full magazine to killer's active weapon reserve
   const killerSpec = getFpsWeaponSpec(killer.weapon);
@@ -153,10 +158,10 @@ export function fireCombatantWeapon(st: FpsMatchState, c: FpsCombatantState): vo
   }
 
   const speed = Math.hypot(c.vx, c.vz);
-  const moveFactor = Math.min(1, speed / 7.2) + (c.grounded ? 0 : 0.85);
+  const moveFactor = Math.min(1.25, speed / 7.2) + (c.grounded ? 0 : 0.85);
   const spread =
     (spec.baseSpreadRad + spec.moveSpreadRad * moveFactor + c.spreadBloom) *
-    (c.scoped ? 0.16 : c.crouching ? 0.65 : 1.0);
+    (c.scoped ? 0.16 : c.crouching ? 0.65 : c.sprinting ? 1.45 : 1.0);
 
   const ox = c.x;
   const oy = c.y + c.eyeHeight;
@@ -359,5 +364,45 @@ export function collectFpsPickups(st: FpsMatchState, c: FpsCombatantState): void
         }
       }
     }
+  }
+}
+
+export function applyFpsRemoteEvent(
+  st: FpsMatchState, ev: FpsRealtimeMoveEvent | FpsRealtimeFireEvent | FpsRealtimeLeaveEvent,
+): void {
+  if (st.config.roomId && ev.roomId !== st.config.roomId) return;
+  if (ev.type === "fps_leave") {
+    const idx = st.combatants.findIndex((c) => c.id === ev.userId && !c.isSelf);
+    if (idx >= 1) st.combatants.splice(idx, 1);
+    return;
+  }
+  if (ev.type === "fps_move") {
+    let remote = st.combatants.find((c) => c.id === ev.userId);
+    if (!remote) {
+      const botIdx = st.combatants.findIndex((c) => c.isBot);
+      const created = createCombatant(ev.userId, ev.name, false, false, ev.team, { primary: "ak47", secondary: "deagle" }, st.combatants.length, st.combatants);
+      if (botIdx >= 1) st.combatants[botIdx] = created;
+      else st.combatants.push(created);
+      remote = created;
+    }
+    remote.x = ev.x; remote.y = ev.y; remote.z = ev.z;
+    remote.yaw = ev.yaw; remote.pitch = ev.pitch;
+    remote.crouching = ev.crouching; remote.weapon = ev.weapon;
+    remote.alive = ev.alive; remote.hp = ev.hp; remote.armor = ev.armor;
+    return;
+  }
+  st.tracers.push({
+    id: st.nextFxId++, x0: ev.x0, y0: ev.y0, z0: ev.z0, x1: ev.x1, y1: ev.y1, z1: ev.z1,
+    ttl: ev.weapon === "awp" ? 0.16 : 0.08, maxTtl: ev.weapon === "awp" ? 0.16 : 0.08,
+    isSniper: ev.weapon === "awp", isHeadshot: Boolean(ev.headshot),
+  });
+  const self = st.combatants[0];
+  if (self && ev.hitUserId === self.id && ev.damage && self.alive && self.spawnShieldTimer <= 0) {
+    const attacker = st.combatants.find((c) => c.id === ev.userId);
+    self.hp = Math.max(0, self.hp - ev.damage);
+    self.hurtIndicatorTimer = 0.65;
+    if (attacker) self.hurtAngleRad = Math.atan2(attacker.x - self.x, attacker.z - self.z) - self.yaw;
+    st.cues.push({ kind: "hurt" });
+    if (self.hp <= 0 && attacker) handleFpsKill(st, attacker, self, ev.weapon, Boolean(ev.headshot));
   }
 }

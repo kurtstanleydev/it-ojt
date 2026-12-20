@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Crosshair, Shield, SlidersHorizontal, Swords, Trophy, Users, X } from "lucide-react";
+import { Crosshair, Map as MapIcon, Shield, SlidersHorizontal, Swords, Trophy, Users, X } from "lucide-react";
 import { FpsLeaderboardPanel } from "@/components/world/fps/fps-leaderboard-panel";
 import type { FpsLeaderboardEntry } from "@/lib/world/fps/fps-leaderboard-types";
+import { FPS_MAP_LIST } from "@/lib/world/fps/fps-maps";
 import type {
   FpsBotDifficulty,
   FpsGameMode,
+  FpsMapId,
   FpsMatchConfig,
   FpsPrimaryWeaponId,
   FpsRealtimeLobbyEvent,
@@ -42,6 +44,7 @@ export function FpsLobbyModal({
   onRefreshLeaderboard,
 }: FpsLobbyModalProps) {
   const [activeTab, setActiveTab] = useState<"play" | "leaderboard">("play");
+  const [mapId, setMapId] = useState<FpsMapId>("cs_canyon");
   const [mode, setMode] = useState<FpsGameMode>("ffa");
   const [ruleset, setRuleset] = useState<FpsRuleset>("deathmatch");
   const [difficulty, setDifficulty] = useState<FpsBotDifficulty>("veteran");
@@ -54,6 +57,7 @@ export function FpsLobbyModal({
   const buildConfig = (isMultiplayer: boolean): FpsMatchConfig => ({
     mode,
     ruleset: effectiveRuleset,
+    mapId,
     difficulty,
     botCount: mode === "1v1" ? 1 : botCount,
     targetScore:
@@ -156,6 +160,36 @@ export function FpsLobbyModal({
             />
           ) : (
             <>
+          {/* Arena Map Selector */}
+          <div className="space-y-2">
+            <p className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-zinc-400">
+              <MapIcon className="h-3.5 w-3.5 text-amber-400" />
+              Arena Map
+            </p>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {FPS_MAP_LIST.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setMapId(m.id)}
+                  className={`flex flex-col items-start rounded-lg border p-2.5 text-left transition ${
+                    mapId === m.id
+                      ? "border-amber-400 bg-amber-400/15 text-white"
+                      : "border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10"
+                  }`}
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="text-xs font-semibold">{m.name}</span>
+                    <span className="rounded bg-black/40 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
+                      {m.code}
+                    </span>
+                  </div>
+                  <span className="mt-0.5 text-[10px] text-zinc-400">{m.subtitle}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Mode */}
           <div className="space-y-2">
             <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">

@@ -1,4 +1,4 @@
-import { FPS_BOT_WAYPOINTS } from "@/lib/world/fps/fps-deathmap-layout";
+import { getActiveFpsMap } from "@/lib/world/fps/fps-maps";
 import { hasFpsLineOfSight } from "@/lib/world/fps/fps-physics";
 import type {
   FpsBotDifficulty,
@@ -51,10 +51,11 @@ function wrapAngle(a: number): number {
 }
 
 function findNearestWaypoint(x: number, z: number): number {
+  const waypoints = getActiveFpsMap().waypoints;
   let best = 0;
   let bestSq = Infinity;
-  for (let i = 0; i < FPS_BOT_WAYPOINTS.length; i += 1) {
-    const wp = FPS_BOT_WAYPOINTS[i]!;
+  for (let i = 0; i < waypoints.length; i += 1) {
+    const wp = waypoints[i]!;
     const dSq = (wp.x - x) ** 2 + (wp.z - z) ** 2;
     if (dSq < bestSq) {
       bestSq = dSq;
@@ -82,15 +83,23 @@ export function computeFpsBotInputInto(
   out.lookDeltaY = 0;
   out.jumpPressed = false;
   out.jumpHeld = false;
+  out.sprintHeld = false;
   out.crouchHeld = false;
   out.fireHeld = false;
   out.fireJustPressed = false;
   out.scopePressed = false;
   out.reloadPressed = false;
+  out.throwHePressed = false;
+  out.throwFlashPressed = false;
   out.switchSlot = 0;
   out.quickSwitchPressed = false;
 
   if (!bot.alive) return;
+  if (bot.blindTimer > 0) {
+    out.moveX = bot.aiStrafeDir * 0.55;
+    out.moveZ = -0.3;
+    return;
+  }
 
   const prof = BOT_PROFILES[difficulty];
   const eyeY = bot.y + bot.eyeHeight;
@@ -201,15 +210,16 @@ export function computeFpsBotInputInto(
   }
 
   if (!seekingPickup) {
-    if (bot.aiTargetWaypoint < 0 || bot.aiTargetWaypoint >= FPS_BOT_WAYPOINTS.length) {
+    const waypoints = getActiveFpsMap().waypoints;
+    if (bot.aiTargetWaypoint < 0 || bot.aiTargetWaypoint >= waypoints.length) {
       bot.aiTargetWaypoint = findNearestWaypoint(bot.x, bot.z);
     }
-    let wp = FPS_BOT_WAYPOINTS[bot.aiTargetWaypoint]!;
+    let wp = waypoints[bot.aiTargetWaypoint]!;
     if ((wp.x - bot.x) ** 2 + (wp.z - bot.z) ** 2 < 2.6 * 2.6) {
       const nextList = wp.neighbors;
       const pickIdx = Math.floor(Math.random() * nextList.length);
       bot.aiTargetWaypoint = nextList[pickIdx] ?? 0;
-      wp = FPS_BOT_WAYPOINTS[bot.aiTargetWaypoint]!;
+      wp = waypoints[bot.aiTargetWaypoint]!;
     }
     goalX = wp.x;
     goalZ = wp.z;

@@ -1,9 +1,5 @@
-import {
-  FPS_ARENA_HALF_SIZE,
-  FPS_DEATHMAP_BOXES,
-  FPS_DEATHMAP_RAMPS,
-  type FpsBoxObstacle,
-} from "@/lib/world/fps/fps-deathmap-layout";
+import type { FpsBoxObstacle } from "@/lib/world/fps/fps-deathmap-layout";
+import { getActiveFpsMap } from "@/lib/world/fps/fps-maps";
 import type { FpsCombatantState } from "@/lib/world/fps/fps-types";
 
 export const FPS_PLAYER_RADIUS = 0.44;
@@ -13,6 +9,7 @@ export const FPS_STAND_EYE = 1.54;
 export const FPS_CROUCH_EYE = 1.04;
 export const FPS_STEP_UP_MAX = 0.44;
 export const FPS_BASE_RUN_SPEED = 7.4;
+export const FPS_SPRINT_SPEED_MULT = 1.28;
 export const FPS_CROUCH_SPEED_MULT = 0.56;
 export const FPS_GROUND_ACCEL = 11.8;
 export const FPS_GROUND_FRICTION = 7.6;
@@ -37,9 +34,10 @@ const WALL_RAY_SCRATCH = { hit: false, dist: 0 };
 
 /** Evaluates ramp elevation at (x, z), or -Infinity if outside all ramps. */
 export function sampleRampHeight(x: number, z: number): number {
+  const ramps = getActiveFpsMap().ramps;
   let best = -Infinity;
-  for (let i = 0; i < FPS_DEATHMAP_RAMPS.length; i += 1) {
-    const r = FPS_DEATHMAP_RAMPS[i]!;
+  for (let i = 0; i < ramps.length; i += 1) {
+    const r = ramps[i]!;
     if (x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ) continue;
     let t = 0;
     if (r.riseDir === "+z") t = (z - r.minZ) / Math.max(0.001, r.maxZ - r.minZ);
@@ -60,8 +58,9 @@ export function resolveFpsFloorHeight(x: number, y: number, z: number): number {
   if (rampY > floorY && rampY <= y + FPS_STEP_UP_MAX + 0.32) {
     floorY = rampY;
   }
-  for (let i = 0; i < FPS_DEATHMAP_BOXES.length; i += 1) {
-    const b = FPS_DEATHMAP_BOXES[i]!;
+  const boxes = getActiveFpsMap().boxes;
+  for (let i = 0; i < boxes.length; i += 1) {
+    const b = boxes[i]!;
     if (x + r <= b.minX || x - r >= b.maxX || z + r <= b.minZ || z - r >= b.maxZ) continue;
     if (b.maxY <= y + FPS_STEP_UP_MAX && b.maxY > floorY) {
       floorY = b.maxY;
@@ -74,8 +73,9 @@ export function resolveFpsFloorHeight(x: number, y: number, z: number): number {
 export function hasHeadroomToStand(x: number, y: number, z: number): boolean {
   const r = FPS_PLAYER_RADIUS * 0.85;
   const topY = y + FPS_STAND_HEIGHT;
-  for (let i = 0; i < FPS_DEATHMAP_BOXES.length; i += 1) {
-    const b = FPS_DEATHMAP_BOXES[i]!;
+  const boxes = getActiveFpsMap().boxes;
+  for (let i = 0; i < boxes.length; i += 1) {
+    const b = boxes[i]!;
     if (x + r <= b.minX || x - r >= b.maxX || z + r <= b.minZ || z - r >= b.maxZ) continue;
     if (b.minY > y + 0.4 && b.minY < topY) return false;
   }
@@ -84,11 +84,13 @@ export function hasHeadroomToStand(x: number, y: number, z: number): boolean {
 
 /** Pushes combatant out of any horizontally overlapping solid AABBs (multi-pass slide). */
 function resolveHorizontalCollisions(c: FpsCombatantState, height: number): void {
+  const map = getActiveFpsMap();
   const r = FPS_PLAYER_RADIUS;
-  const limit = FPS_ARENA_HALF_SIZE - r - 0.1;
+  const limitX = map.halfX - r - 0.1;
+  const limitZ = map.halfZ - r - 0.1;
   for (let pass = 0; pass < 2; pass += 1) {
-    for (let i = 0; i < FPS_DEATHMAP_BOXES.length; i += 1) {
-      const b = FPS_DEATHMAP_BOXES[i]!;
+    for (let i = 0; i < map.boxes.length; i += 1) {
+      const b = map.boxes[i]!;
       if (c.y + height <= b.minY + 0.04 || c.y >= b.maxY - FPS_STEP_UP_MAX) continue;
       const closestX = Math.max(b.minX, Math.min(c.x, b.maxX));
       const closestZ = Math.max(b.minZ, Math.min(c.z, b.maxZ));
@@ -122,8 +124,8 @@ function resolveHorizontalCollisions(c: FpsCombatantState, height: number): void
     }
 
     // Solid ramp side-wall collision (prevents walking sideways through solid ramp wedges!)
-    for (let i = 0; i < FPS_DEATHMAP_RAMPS.length; i += 1) {
-      const rp = FPS_DEATHMAP_RAMPS[i]!;
+    for (let i = 0; i < map.ramps.length; i += 1) {
+      const rp = map.ramps[i]!;
       const closestX = Math.max(rp.minX, Math.min(c.x, rp.maxX));
       const closestZ = Math.max(rp.minZ, Math.min(c.z, rp.maxZ));
       const dx = c.x - closestX;
@@ -152,18 +154,13 @@ function resolveHorizontalCollisions(c: FpsCombatantState, height: number): void
       }
     }
 
-    if (c.x < -limit) { c.x = -limit; if (c.vx < 0) c.vx = 0; }
-    else if (c.x > limit) { c.x = limit; if (c.vx > 0) c.vx = 0; }
-    if (c.z < -limit) { c.z = -limit; if (c.vz < 0) c.vz = 0; }
-    else if (c.z > limit) { c.z = limit; if (c.vz > 0) c.vz = 0; }
+    if (c.x < -limitX) { c.x = -limitX; if (c.vx < 0) c.vx = 0; }
+    else if (c.x > limitX) { c.x = limitX; if (c.vx > 0) c.vx = 0; }
+    if (c.z < -limitZ) { c.z = -limitZ; if (c.vz < 0) c.vz = 0; }
+    else if (c.z > limitZ) { c.z = limitZ; if (c.vz > 0) c.vz = 0; }
   }
 }
 
-/**
- * Steps Quake/CS-style first-person movement physics for a combatant.
- * Features crisp ground friction/acceleration, air-strafing, coyote time,
- * jump input buffering, smooth crouch height interpolation, and ramp climbing.
- */
 export function stepCombatantPhysics(
   c: FpsCombatantState,
   moveX: number,
@@ -172,6 +169,7 @@ export function stepCombatantPhysics(
   crouchHeld: boolean,
   speedMult: number,
   dt: number,
+  sprintHeld = false,
 ): void {
   const clampedDt = Math.min(0.05, Math.max(0.001, dt));
 
@@ -205,10 +203,11 @@ export function stepCombatantPhysics(
     wishZ *= inv;
   }
 
+  c.sprinting = sprintHeld && !c.crouching && !c.scoped && moveZ > 0.15;
   const maxSpeed =
     FPS_BASE_RUN_SPEED *
     speedMult *
-    (c.crouching ? FPS_CROUCH_SPEED_MULT : 1.0) *
+    (c.crouching ? FPS_CROUCH_SPEED_MULT : c.sprinting ? FPS_SPRINT_SPEED_MULT : 1.0) *
     (c.scoped ? 0.62 : 1.0);
 
   if (c.grounded) {
@@ -270,8 +269,9 @@ export function stepCombatantPhysics(
   // Ceiling hit check when rising
   if (c.vy > 0) {
     const r = FPS_PLAYER_RADIUS * 0.85;
-    for (let i = 0; i < FPS_DEATHMAP_BOXES.length; i += 1) {
-      const b = FPS_DEATHMAP_BOXES[i]!;
+    const boxes = getActiveFpsMap().boxes;
+    for (let i = 0; i < boxes.length; i += 1) {
+      const b = boxes[i]!;
       if (c.x + r <= b.minX || c.x - r >= b.maxX || c.z + r <= b.minZ || c.z - r >= b.maxZ) continue;
       if (b.minY >= c.y + bodyHeight - 0.1 && b.minY < nextY + bodyHeight) {
         c.y = b.minY - bodyHeight;
@@ -361,16 +361,17 @@ export function raycastFpsWorld(
       hit = true;
     }
   }
-  for (let i = 0; i < FPS_DEATHMAP_BOXES.length; i += 1) {
-    const t = intersectRayBox(ox, oy, oz, dx, dy, dz, FPS_DEATHMAP_BOXES[i]!, best);
+  const map = getActiveFpsMap();
+  for (let i = 0; i < map.boxes.length; i += 1) {
+    const t = intersectRayBox(ox, oy, oz, dx, dy, dz, map.boxes[i]!, best);
     if (t >= 0 && t < best) {
       best = t;
       hit = true;
     }
   }
   // Check solid ramp wedges so bullets cannot penetrate ramps from underneath or the side
-  for (let i = 0; i < FPS_DEATHMAP_RAMPS.length; i += 1) {
-    const rp = FPS_DEATHMAP_RAMPS[i]!;
+  for (let i = 0; i < map.ramps.length; i += 1) {
+    const rp = map.ramps[i]!;
     const rampBox: FpsBoxObstacle = {
       id: rp.id, kind: "catwalk",
       minX: rp.minX, maxX: rp.maxX, minY: 0, maxY: rp.yHigh, minZ: rp.minZ, maxZ: rp.maxZ,

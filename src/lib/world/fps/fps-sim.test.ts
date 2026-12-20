@@ -17,6 +17,7 @@ import {
 } from "@/lib/world/fps/fps-physics";
 import {
   applyFpsRemoteEvent,
+  buySelfFpsItem,
   createDefaultFpsConfig,
   createFpsMatchState,
   equipFpsWeapon,
@@ -24,6 +25,8 @@ import {
   snapshotFpsFrame,
   stepFpsMatch,
 } from "@/lib/world/fps/fps-sim";
+import { FPS_CANYON_TOWER_Y } from "@/lib/world/fps/fps-canyon-layout";
+import { setActiveFpsMap } from "@/lib/world/fps/fps-maps";
 import {
   computeFpsRankTier,
   computeHeadshotPct,
@@ -40,9 +43,10 @@ import { createFpsViewmodelRig } from "@/lib/world/outdoors/fps-viewmodel";
 function emptyInput(): FpsInputState {
   return {
     moveX: 0, moveZ: 0, lookDeltaX: 0, lookDeltaY: 0,
-    jumpPressed: false, jumpHeld: false, crouchHeld: false,
+    jumpPressed: false, jumpHeld: false, sprintHeld: false, crouchHeld: false,
     fireHeld: false, fireJustPressed: false, scopePressed: false,
-    reloadPressed: false, switchSlot: 0, quickSwitchPressed: false,
+    reloadPressed: false, throwHePressed: false, throwFlashPressed: false,
+    switchSlot: 0, quickSwitchPressed: false,
   };
 }
 
@@ -274,5 +278,49 @@ describe("OJT Deathmap Arena FPS simulation & physics", () => {
     expect(computeKdRatio(15, 5)).toBe(3);
     expect(computeKdRatio(7, 0)).toBe(7);
     expect(computeHeadshotPct(6, 12)).toBe(50);
+  });
+
+  it("supports Canyon Fortress map, CS economy buy menu, sprint, and physics grenades", () => {
+    const cfg = createDefaultFpsConfig("ffa");
+    cfg.mapId = "cs_canyon";
+    const st = createFpsMatchState(cfg, "u1", "Kurt");
+    st.phase = "playing";
+    const self = st.combatants[0]!;
+
+    // 1. Canyon Fortress sniper watchtower ramp rises smoothly to FPS_CANYON_TOWER_Y
+    expect(sampleRampHeight(-21.3, -18.5)).toBeGreaterThan(FPS_CANYON_TOWER_Y - 0.3);
+    // Firing window in South Fort (x = -3.2, y = 1.75) has clear sightline through the bunker wall!
+    expect(hasFpsLineOfSight(-3.2, 1.75, 21.5, -3.2, 1.75, 14.0)).toBe(true);
+
+    // 2. Classic CS Buy Menu & money deduction
+    self.money = 2400;
+    self.armor = 50;
+    expect(buySelfFpsItem(st, "awp").ok).toBe(false); // $4750 > $2400
+    expect(buySelfFpsItem(st, "armor").ok).toBe(true);
+    expect(self.armor).toBe(100);
+    expect(self.money).toBe(1750);
+
+    // 3. Throw HE grenade -> launches physics projectile & detonates after fuse
+    const beforeHe = self.heGrenades;
+    const throwInp = emptyInput();
+    throwInp.throwHePressed = true;
+    stepFpsMatch(st, throwInp, DEFAULT_FPS_CONTROL_SETTINGS, 0.016);
+    expect(self.heGrenades).toBe(beforeHe - 1);
+    expect(st.grenades.length).toBe(1);
+    for (let i = 0; i < 40; i += 1) {
+      stepFpsMatch(st, emptyInput(), DEFAULT_FPS_CONTROL_SETTINGS, 0.05);
+    }
+    expect(st.grenades.length).toBe(0);
+
+    // 4. Sprint boosts speed over regular run
+    self.x = 0; self.y = 0; self.z = 4; self.vx = 0; self.vz = 0; self.yaw = Math.PI;
+    for (let i = 0; i < 20; i += 1) {
+      stepCombatantPhysics(self, 0, 1, false, false, 1.0, 0.016, true);
+    }
+    expect(self.sprinting).toBe(true);
+    expect(Math.hypot(self.vx, self.vz)).toBeGreaterThan(7.8);
+
+    // Reset active map back to default for subsequent tests
+    setActiveFpsMap("cs_deathmap");
   });
 });

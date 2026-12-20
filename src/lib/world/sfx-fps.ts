@@ -140,6 +140,19 @@ export function playFpsSoundCues(cues: readonly FpsSoundCue[]): void {
       playTone(ctx, 880, 1175, 0.14, 0.14, "sine", 0.09);
     } else if (cue.kind === "hurt") {
       playTone(ctx, 180, 75, 0.12, 0.2, "sawtooth");
+    } else if (cue.kind === "grenade_bounce") {
+      playTone(ctx, 1280, 760, 0.045, 0.09, "triangle");
+    } else if (cue.kind === "explosion") {
+      playGunshot(ctx, "awp", 1.25);
+      playTone(ctx, 95, 28, 0.42, 0.34, "sawtooth");
+    } else if (cue.kind === "flashbang") {
+      playTone(ctx, 2600, 1400, 0.18, 0.24, "sine");
+      playTone(ctx, 4200, 3800, 0.28, 0.12, "sine", 0.02);
+    } else if (cue.kind === "buy") {
+      playTone(ctx, 880, 1320, 0.06, 0.12, "triangle");
+      playTone(ctx, 1320, 1760, 0.08, 0.11, "triangle", 0.05);
+    } else if (cue.kind === "buy_fail") {
+      playTone(ctx, 220, 140, 0.11, 0.12, "sawtooth");
     } else if (cue.kind === "round_start") {
       playTone(ctx, 440, 660, 0.15, 0.12, "triangle");
     } else if (cue.kind === "victory") {

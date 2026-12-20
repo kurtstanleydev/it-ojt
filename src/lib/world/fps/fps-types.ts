@@ -2,6 +2,19 @@ export type FpsGameMode = "1v1" | "ffa" | "tdm";
 export type FpsRuleset = "deathmatch" | "elimination";
 export type FpsBotDifficulty = "rookie" | "veteran" | "global";
 export type FpsTeamId = "alpha" | "bravo" | "ffa";
+export type FpsMapId = "cs_deathmap" | "cs_canyon";
+
+export type FpsBuyItemId =
+  | "mp5"
+  | "shotgun"
+  | "ak47"
+  | "m4a1"
+  | "awp"
+  | "deagle"
+  | "armor"
+  | "ammo"
+  | "hegrenade"
+  | "flashbang";
 
 export type FpsWeaponId =
   | "knife"
@@ -24,6 +37,7 @@ export interface FpsLoadout {
 export interface FpsMatchConfig {
   mode: FpsGameMode;
   ruleset: FpsRuleset;
+  mapId?: FpsMapId;
   difficulty: FpsBotDifficulty;
   botCount: number;
   targetScore: number;
@@ -54,9 +68,12 @@ export interface FpsKeybinds {
   left: string;
   right: string;
   jump: string;
+  sprint: string;
   crouch: string;
   reload: string;
   quickSwitch: string;
+  throwHe: string;
+  throwFlash: string;
   loadout: string;
   scoreboard: string;
 }
@@ -85,9 +102,12 @@ export const DEFAULT_FPS_KEYBINDS: FpsKeybinds = {
   left: "KeyA",
   right: "KeyD",
   jump: "Space",
-  crouch: "ShiftLeft",
+  sprint: "ShiftLeft",
+  crouch: "ControlLeft",
   reload: "KeyR",
   quickSwitch: "KeyQ",
+  throwHe: "KeyG",
+  throwFlash: "KeyF",
   loadout: "KeyB",
   scoreboard: "Tab",
 };
@@ -115,11 +135,14 @@ export interface FpsInputState {
   lookDeltaY: number; // radians
   jumpPressed: boolean;
   jumpHeld: boolean;
+  sprintHeld: boolean;
   crouchHeld: boolean;
   fireHeld: boolean;
   fireJustPressed: boolean;
   scopePressed: boolean;
   reloadPressed: boolean;
+  throwHePressed: boolean;
+  throwFlashPressed: boolean;
   switchSlot: FpsWeaponSlot | 0;
   quickSwitchPressed: boolean;
 }
@@ -140,12 +163,19 @@ export interface FpsCombatantState {
   pitch: number;
   eyeHeight: number;
   crouching: boolean;
+  sprinting: boolean;
   grounded: boolean;
   coyoteTimer: number;
   jumpBufferTimer: number;
   hp: number;
   maxHp: number;
   armor: number;
+  money: number;
+  moneyDeltaText: string | null;
+  moneyDeltaTimer: number;
+  heGrenades: number;
+  flashbangs: number;
+  blindTimer: number;
   alive: boolean;
   respawnTimer: number;
   spawnShieldTimer: number;
@@ -213,11 +243,35 @@ export interface FpsImpactVisual {
   isFlesh: boolean;
 }
 
+export interface FpsGrenadeState {
+  id: number;
+  kind: "he" | "flash";
+  ownerId: string;
+  ownerTeam: FpsTeamId;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  fuseTimer: number;
+}
+
+export interface FpsExplosionVisual {
+  id: number;
+  kind: "he" | "flash";
+  x: number;
+  y: number;
+  z: number;
+  ttl: number;
+  maxTtl: number;
+}
+
 export interface FpsKillFeedEntry {
   id: number;
   killerName: string;
   victimName: string;
-  weapon: FpsWeaponId;
+  weapon: FpsWeaponId | "hegrenade";
   headshot: boolean;
   ttl: number;
 }
@@ -248,6 +302,11 @@ export interface FpsSoundCue {
     | "kill"
     | "pickup"
     | "hurt"
+    | "grenade_bounce"
+    | "explosion"
+    | "flashbang"
+    | "buy"
+    | "buy_fail"
     | "round_start"
     | "victory";
   weapon?: FpsWeaponId;
@@ -269,6 +328,8 @@ export interface FpsLiveFrame {
   pickups: readonly FpsPickupState[];
   tracers: readonly FpsTracerVisual[];
   impacts: readonly FpsImpactVisual[];
+  grenades: readonly FpsGrenadeState[];
+  explosions: readonly FpsExplosionVisual[];
   killFeed: readonly FpsKillFeedEntry[];
   hitMarkerTimer: number;
   hitMarkerHeadshot: boolean;

@@ -64,6 +64,7 @@ export function createFpsViewmodelRig(three: typeof THREE): FpsViewmodelRig {
   let slashT = 0;
   let cycleT = 0;
   let strafeRoll = 0;
+  let sprintBlend = 0;
   let landDip = 0;
   let landVel = 0;
 
@@ -113,8 +114,9 @@ export function createFpsViewmodelRig(three: typeof THREE): FpsViewmodelRig {
       const cycleSpeed = currentWeapon === "awp" ? 1.05 : currentWeapon === "shotgun" ? 1.8 : 9.5;
       cycleT = Math.max(0, cycleT - dt * cycleSpeed);
 
-      // Smooth ADS + strafe banking + figure-8 walk bob
+      // Smooth ADS + sprint tilt + strafe banking + figure-8 walk bob
       adsBlend += ((self.scoped ? 1 : 0) - adsBlend) * Math.min(1, dt * 16);
+      sprintBlend += ((self.sprinting ? 1 : 0) - sprintBlend) * Math.min(1, dt * 11);
       strafeRoll += (-strafeInput * 0.065 - strafeRoll) * Math.min(1, dt * 12);
 
       const speed = Math.min(1, Math.hypot(self.vx, self.vz) / 7.2);
@@ -206,14 +208,14 @@ export function createFpsViewmodelRig(three: typeof THREE): FpsViewmodelRig {
       const slashRoll = isKnife ? Math.sin(slashT * Math.PI) * 0.95 : 0;
 
       pivot.position.set(
-        adsX + bobX + relPosX,
-        adsY - bobY + landDip + airDip - equipEase * 0.26 + relPosY,
+        adsX + bobX + relPosX - sprintBlend * 0.05,
+        adsY - bobY + landDip + airDip - equipEase * 0.26 + relPosY - sprintBlend * 0.045,
         -0.46 + kickZ + slashForward + relPosZ,
       );
       pivot.rotation.set(
-        self.recoilPitch * 1.15 + kickPitch - equipEase * 0.52 + relRotX - slashRoll * 0.35,
-        -self.recoilYaw * 0.95 + relRotY + slashRoll * 0.45,
-        strafeRoll + relRotZ + slashRoll,
+        self.recoilPitch * 1.15 + kickPitch - equipEase * 0.52 + relRotX - slashRoll * 0.35 - sprintBlend * 0.18,
+        -self.recoilYaw * 0.95 + relRotY + slashRoll * 0.45 + sprintBlend * 0.36,
+        strafeRoll + relRotZ + slashRoll + sprintBlend * 0.14,
       );
 
       muzzleFlash.visible = self.muzzleFlashTimer > 0 && !isKnife;

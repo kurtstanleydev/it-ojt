@@ -65,7 +65,7 @@ import type { BuiltKartGpArena } from "@/lib/world/outdoors/karting-gp-arena";
 import type { KartRaceConfig, KartRaceLiveFrame, KartRaceState } from "@/lib/world/vehicles/kart-physics";
 import type { FpsEngineRuntime } from "@/lib/world/engine/engine-fps";
 import type {
-  FpsControlSettings, FpsLiveFrame, FpsMatchConfig, FpsPrimaryWeaponId,
+  FpsBuyItemId, FpsControlSettings, FpsLiveFrame, FpsMatchConfig, FpsPrimaryWeaponId,
   FpsRealtimeFireEvent, FpsRealtimeLeaveEvent, FpsRealtimeMoveEvent, FpsWeaponSlot,
 } from "@/lib/world/fps/fps-types";
 import type {
@@ -134,7 +134,8 @@ export interface World3DHandle {
   startFpsMatch: (config?: Partial<FpsMatchConfig>) => void;
   stopFpsMatch: () => void;
   setFpsPrimaryWeapon: (weapon: FpsPrimaryWeaponId) => void;
-  setFpsControl: (patch: { moveX?: number; moveZ?: number; fireHeld?: boolean; crouchHeld?: boolean; jump?: boolean; scope?: boolean; reload?: boolean; switchSlot?: FpsWeaponSlot; quickSwitch?: boolean }) => void;
+  buyFpsItem: (itemId: FpsBuyItemId) => void;
+  setFpsControl: (patch: { moveX?: number; moveZ?: number; fireHeld?: boolean; crouchHeld?: boolean; sprintHeld?: boolean; jump?: boolean; scope?: boolean; reload?: boolean; throwHe?: boolean; throwFlash?: boolean; switchSlot?: FpsWeaponSlot; quickSwitch?: boolean }) => void;
   pushFpsLookDelta: (dx: number, dy: number) => void;
   setFpsControlSettings: (settings: FpsControlSettings) => void;
   applyFpsRemoteEvent: (ev: FpsRealtimeMoveEvent | FpsRealtimeFireEvent | FpsRealtimeLeaveEvent) => void;

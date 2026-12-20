@@ -142,3 +142,71 @@ export function addFpsArenaTacticalProps(
     staticGroup.add(drum, band);
   }
 }
+
+/**
+ * Adds Canyon Fortress (`cs_canyon`) iconic horizon red-rock mesas & galvanized
+ * courtyard steel barrels directly into `staticGroup` before static merging.
+ */
+export function addFpsCanyonTacticalProps(
+  three: typeof THREE,
+  staticGroup: THREE.Group,
+  quality: WorldGraphicsQuality,
+): void {
+  const mesaRedMat = new three.MeshLambertMaterial({ color: "#A35C49" });
+  const mesaOchreMat = new three.MeshLambertMaterial({ color: "#BD7B5D" });
+  const mesaCapMat = new three.MeshLambertMaterial({ color: "#854A3C" });
+  const steelDrumMat = new three.MeshStandardMaterial({ color: "#8492A0", roughness: 0.48, metalness: 0.55 });
+  const copingMat = new three.MeshStandardMaterial({ color: "#7C7367", roughness: 0.9, metalness: 0.04 });
+
+  // 1. Towering Red-Rock Desert Canyon Mesas encircling the horizon!
+  const mesaRing: readonly [number, number, number, number, number][] = [
+    [-88, -78, 34, 38, 28], [-32, -88, 38, 42, 30], [28, -90, 44, 46, 32], [86, -74, 34, 34, 28],
+    [-92, -16, 30, 32, 36], [92, -14, 32, 36, 36],
+    [-90, 44, 34, 30, 34], [90, 46, 36, 34, 34],
+    [-46, 86, 40, 36, 30], [18, 88, 42, 40, 30], [74, 82, 32, 32, 28],
+  ];
+  for (let i = 0; i < mesaRing.length; i += 1) {
+    const [mx, mz, w, h, d] = mesaRing[i]!;
+    const base = new three.Mesh(new three.BoxGeometry(w, h, d), i % 2 === 0 ? mesaRedMat : mesaOchreMat);
+    base.position.set(mx, h * 0.5 - 1, mz);
+    base.rotation.y = (i * 0.45) % 1.4;
+    staticGroup.add(base);
+
+    const tier = new three.Mesh(new three.BoxGeometry(w * 0.68, h * 0.35, d * 0.68), mesaCapMat);
+    tier.position.set(mx, h + h * 0.14 - 1, mz);
+    tier.rotation.y = base.rotation.y + 0.12;
+    staticGroup.add(tier);
+  }
+
+  // 2. Perimeter stone brick coping trim
+  const addBox = (w: number, h: number, d: number, x: number, y: number, z: number) => {
+    const m = new three.Mesh(new three.BoxGeometry(w, h, d), copingMat);
+    m.position.set(x, y, z);
+    staticGroup.add(m);
+  };
+  addBox(75.4, 0.28, 1.8, 0, 4.3, -30.75);
+  addBox(75.4, 0.28, 1.8, 0, 4.3, 30.75);
+  addBox(1.8, 0.28, 63.4, -36.75, 4.3, 0);
+  addBox(1.8, 0.28, 63.4, 36.75, 4.3, 0);
+
+  if (isPotatoQuality(quality)) return;
+
+  // 3. Iconic galvanized steel courtyard barrels (matching the classic CS 1.6 courtyard!)
+  const drumGeo = new three.CylinderGeometry(0.42, 0.42, 1.12, 12);
+  const rimGeo = new three.CylinderGeometry(0.44, 0.44, 0.08, 12);
+  const barrelSpots: readonly [number, number][] = [
+    [-11.5, -7.2], [9.8, -7.2], [-11.5, 7.2], [9.8, 7.2],
+    [-16.2, 1.5], [16.2, -1.5],
+  ];
+  for (let i = 0; i < barrelSpots.length; i += 1) {
+    const [bx, bz] = barrelSpots[i]!;
+    const drum = new three.Mesh(drumGeo, steelDrumMat);
+    drum.position.set(bx, 0.56, bz);
+    drum.receiveShadow = true;
+    const r1 = new three.Mesh(rimGeo, copingMat);
+    r1.position.set(bx, 0.34, bz);
+    const r2 = new three.Mesh(rimGeo, copingMat);
+    r2.position.set(bx, 0.78, bz);
+    staticGroup.add(drum, r1, r2);
+  }
+}

@@ -2,6 +2,18 @@ import { isEditableElement } from "@/lib/world/engine/engine-input";
 import type { EngineContext } from "@/lib/world/engine/engine-types";
 import { snapshotFpsFrame } from "@/lib/world/fps/fps-sim";
 
+interface KeyboardLockNavigator {
+  keyboard?: {
+    lock?: (keys?: string[]) => Promise<void>;
+    unlock?: () => void;
+  };
+}
+
+const LOCKED_BROWSER_KEYS = [
+  "KeyW", "KeyA", "KeyS", "KeyD", "KeyR", "KeyQ", "KeyB", "KeyG", "KeyF", "KeyC",
+  "Tab", "Space", "ControlLeft", "ShiftLeft", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5",
+];
+
 /** Attaches desktop Pointer Lock + customizable keybinds exclusively when FPS match is active. */
 export function attachFpsInputs(ctx: EngineContext): () => void {
   const canvas = ctx.renderer.domElement;
@@ -26,8 +38,7 @@ export function attachFpsInputs(ctx: EngineContext): () => void {
   };
 
   const onMouseDown = (e: MouseEvent) => {
-    if (!ctx.fps.match) return;
-    if (document.pointerLockElement !== canvas) return;
+    if (!ctx.fps.match || document.pointerLockElement !== canvas) return;
     if (e.button === 0) {
       ctx.fps.mouseFireHeld = true;
       ctx.fps.mouseFireQueued = true;
@@ -46,16 +57,47 @@ export function attachFpsInputs(ctx: EngineContext): () => void {
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (!ctx.fps.match || isEditableElement(e.target)) return;
-    if (!ctx.isCompactDevice && document.pointerLockElement !== canvas) return;
+    const locked = document.pointerLockElement === canvas;
+    if (!ctx.isCompactDevice && !locked) return;
+
     const kb = ctx.fps.controls.keybinds;
+    // Prevent browser shortcuts (Ctrl+W/R/A/S/D, Tab, Space scroll, Alt menus) while playing FPS!
+    if (
+      e.ctrlKey ||
+      e.altKey ||
+      e.code === kb.forward ||
+      e.code === kb.backward ||
+      e.code === kb.left ||
+      e.code === kb.right ||
+      e.code === kb.jump ||
+      e.code === kb.sprint ||
+      e.code === kb.crouch ||
+      e.code === "KeyC" ||
+      e.code === kb.reload ||
+      e.code === kb.quickSwitch ||
+      e.code === kb.throwHe ||
+      e.code === kb.throwFlash ||
+      e.code === kb.scoreboard ||
+      e.code === "Digit1" ||
+      e.code === "Digit2" ||
+      e.code === "Digit3" ||
+      e.code === "Digit4" ||
+      e.code === "Digit5"
+    ) {
+      e.preventDefault();
+    }
+
     ctx.fps.keysDown.add(e.code);
-    if (e.code === kb.jump) { e.preventDefault(); ctx.fps.jumpQueued = true; }
+    if (e.repeat) return;
+
+    if (e.code === kb.jump) ctx.fps.jumpQueued = true;
     else if (e.code === kb.reload) ctx.fps.reloadQueued = true;
     else if (e.code === kb.quickSwitch) ctx.fps.quickSwitchQueued = true;
+    else if (e.code === kb.throwHe || e.code === "Digit4") ctx.fps.throwHeQueued = true;
+    else if (e.code === kb.throwFlash || e.code === "Digit5") ctx.fps.throwFlashQueued = true;
     else if (e.code === "Digit1") ctx.fps.switchSlotQueued = 1;
     else if (e.code === "Digit2") ctx.fps.switchSlotQueued = 2;
     else if (e.code === "Digit3") ctx.fps.switchSlotQueued = 3;
-    else if (e.code === kb.scoreboard) e.preventDefault();
   };
 
   const onKeyUp = (e: KeyboardEvent) => {
@@ -66,6 +108,13 @@ export function attachFpsInputs(ctx: EngineContext): () => void {
     if (!ctx.fps.match) return;
     const locked = document.pointerLockElement === canvas;
     ctx.fps.match.pointerLocked = locked;
+    const nav = navigator as KeyboardLockNavigator;
+    try {
+      if (locked) void nav.keyboard?.lock?.(LOCKED_BROWSER_KEYS)?.catch(() => undefined);
+      else nav.keyboard?.unlock?.();
+    } catch {
+      // Keyboard Lock API unsupported
+    }
     if (!locked) clearFpsHeldInputs();
     const frame = snapshotFpsFrame(ctx.fps.match);
     ctx.fps.frame = frame;

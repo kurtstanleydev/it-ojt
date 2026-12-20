@@ -287,7 +287,7 @@ export function WorldFpsLayer({
           onUpdateMobileSlotOffset={fpsControls.updateMobileSlotOffset}
           onResetControls={fpsControls.resetDefaults}
           onRequestPointerLock={handleRequestPointerLock}
-          onSelectPrimary={(w) => canvasHandleRef.current?.setFpsPrimaryWeapon(w)}
+          onBuyItem={(itemId) => canvasHandleRef.current?.buyFpsItem(itemId)}
           onLookDelta={(dx, dy) => canvasHandleRef.current?.pushFpsLookDelta(dx, dy)}
           onControlPatch={(patch) => canvasHandleRef.current?.setFpsControl(patch)}
           onRematch={() => {

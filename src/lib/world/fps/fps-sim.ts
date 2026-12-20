@@ -1,22 +1,30 @@
 import { computeFpsBotInputInto } from "@/lib/world/fps/fps-bot-ai";
 import {
+  applyFpsRemoteEvent,
   applyMobileAimAssist,
   collectFpsPickups,
   fireCombatantWeapon,
   handleFpsKill,
 } from "@/lib/world/fps/fps-combat";
+export { applyFpsRemoteEvent };
 import {
-  FPS_DEATHMAP_PICKUPS,
-  FPS_DEATHMAP_SPAWNS,
-} from "@/lib/world/fps/fps-deathmap-layout";
+  awardFpsMoney,
+  buyFpsItem,
+  stepFpsGrenades,
+  throwFpsGrenade,
+} from "@/lib/world/fps/fps-economy";
+import { getActiveFpsMap, setActiveFpsMap } from "@/lib/world/fps/fps-maps";
 import {
   FPS_MAX_PITCH,
   FPS_STAND_EYE,
   stepCombatantPhysics,
 } from "@/lib/world/fps/fps-physics";
 import type {
+  FpsBuyItemId,
   FpsCombatantState,
   FpsControlSettings,
+  FpsExplosionVisual,
+  FpsGrenadeState,
   FpsImpactVisual,
   FpsInputState,
   FpsKillFeedEntry,
@@ -50,6 +58,8 @@ export interface FpsMatchState {
   pickups: FpsPickupState[];
   tracers: FpsTracerVisual[];
   impacts: FpsImpactVisual[];
+  grenades: FpsGrenadeState[];
+  explosions: FpsExplosionVisual[];
   killFeed: FpsKillFeedEntry[];
   cues: FpsSoundCue[];
   hitMarkerTimer: number;
@@ -71,15 +81,17 @@ const BOT_NAMES = [
 
 const BOT_INPUT_SCRATCH: FpsInputState = {
   moveX: 0, moveZ: 0, lookDeltaX: 0, lookDeltaY: 0,
-  jumpPressed: false, jumpHeld: false, crouchHeld: false,
+  jumpPressed: false, jumpHeld: false, sprintHeld: false, crouchHeld: false,
   fireHeld: false, fireJustPressed: false, scopePressed: false,
-  reloadPressed: false, switchSlot: 0, quickSwitchPressed: false,
+  reloadPressed: false, throwHePressed: false, throwFlashPressed: false,
+  switchSlot: 0, quickSwitchPressed: false,
 };
 
 export function createDefaultFpsConfig(mode: FpsMatchConfig["mode"] = "ffa"): FpsMatchConfig {
   return {
     mode,
     ruleset: "deathmatch",
+    mapId: "cs_deathmap",
     difficulty: "veteran",
     botCount: mode === "1v1" ? 1 : mode === "tdm" ? 7 : 5,
     targetScore: mode === "1v1" ? 10 : mode === "tdm" ? 30 : 20,
@@ -89,9 +101,9 @@ export function createDefaultFpsConfig(mode: FpsMatchConfig["mode"] = "ffa"): Fp
 }
 
 function pickSpawn(team: FpsTeamId, combatants: readonly FpsCombatantState[], fallbackIdx: number) {
-  const candidates =
-    team === "ffa" ? FPS_DEATHMAP_SPAWNS : FPS_DEATHMAP_SPAWNS.filter((s) => s.team === team);
-  const fallback = candidates[fallbackIdx % candidates.length] ?? FPS_DEATHMAP_SPAWNS[0]!;
+  const spawns = getActiveFpsMap().spawns;
+  const candidates = team === "ffa" ? spawns : spawns.filter((s) => s.team === team);
+  const fallback = candidates[fallbackIdx % candidates.length] ?? spawns[0]!;
   if (combatants.length === 0) return fallback;
   let best = fallback;
   let bestMinDistSq = -1;
@@ -120,7 +132,7 @@ function buildFreshAmmoMap(): Record<FpsWeaponId, { mag: number; reserve: number
   return { knife: m("knife"), deagle: m("deagle"), ak47: m("ak47"), m4a1: m("m4a1"), mp5: m("mp5"), shotgun: m("shotgun"), awp: m("awp") };
 }
 
-function createCombatant(
+export function createCombatant(
   id: string, name: string, isSelf: boolean, isBot: boolean,
   team: FpsTeamId, loadout: FpsLoadout, spawnIdx: number,
   existing: readonly FpsCombatantState[] = [],
@@ -131,8 +143,9 @@ function createCombatant(
     id, name, isSelf, isBot, team,
     x: sp.x, y: sp.y, z: sp.z, vx: 0, vy: 0, vz: 0,
     yaw: sp.yaw, pitch: 0, eyeHeight: FPS_STAND_EYE,
-    crouching: false, grounded: true, coyoteTimer: 0, jumpBufferTimer: 0,
-    hp: 100, maxHp: 100, armor: 50, alive: true,
+    crouching: false, sprinting: false, grounded: true, coyoteTimer: 0, jumpBufferTimer: 0,
+    hp: 100, maxHp: 100, armor: 50, money: 2400, moneyDeltaText: null, moneyDeltaTimer: 0,
+    heGrenades: 1, flashbangs: 1, blindTimer: 0, alive: true,
     respawnTimer: 0, spawnShieldTimer: 1.5,
     weapon: loadout.primary, prevWeapon: loadout.secondary, loadout: { ...loadout },
     ammoInMag: spec.magSize, ammoReserve: spec.reserveAmmo,
@@ -150,13 +163,15 @@ function createCombatant(
 export function createFpsMatchState(
   config: FpsMatchConfig, selfId: string, selfName: string,
 ): FpsMatchState {
+  const map = setActiveFpsMap(config.mapId);
   const targetScore =
     config.mode === "1v1" && config.ruleset === "elimination" ? 7 : config.targetScore;
-  const normalized: FpsMatchConfig = { ...config, targetScore };
+  const normalized: FpsMatchConfig = { ...config, mapId: map.id, targetScore };
+  const startMoney = normalized.ruleset === "elimination" ? 1600 : 2400;
   const selfTeam: FpsTeamId = normalized.mode === "ffa" ? "ffa" : "alpha";
-  const combatants: FpsCombatantState[] = [
-    createCombatant(selfId, selfName, true, false, selfTeam, normalized.loadout, 0),
-  ];
+  const selfC = createCombatant(selfId, selfName, true, false, selfTeam, normalized.loadout, 0);
+  selfC.money = startMoney;
+  const combatants: FpsCombatantState[] = [selfC];
 
   const botCount = normalized.mode === "1v1" ? 1 : Math.max(1, Math.min(7, normalized.botCount));
   for (let i = 0; i < botCount; i += 1) {
@@ -180,9 +195,11 @@ export function createFpsMatchState(
     bravoScore: 0,
     winnerLabel: null,
     combatants,
-    pickups: FPS_DEATHMAP_PICKUPS.map((p) => ({ ...p, available: true, respawnTimer: 0 })),
+    pickups: map.pickups.map((p) => ({ ...p, available: true, respawnTimer: 0 })),
     tracers: [],
     impacts: [],
+    grenades: [],
+    explosions: [],
     killFeed: [],
     cues: [{ kind: "round_start" }],
     hitMarkerTimer: 0,
@@ -222,6 +239,12 @@ export function setSelfFpsLoadout(st: FpsMatchState, primary: FpsPrimaryWeaponId
   st.config.loadout = { ...st.config.loadout, primary };
   self.loadout.primary = primary;
   equipFpsWeapon(self, primary, true);
+}
+
+export function buySelfFpsItem(st: FpsMatchState, itemId: FpsBuyItemId): { ok: boolean; reason?: string } {
+  const self = st.combatants[0];
+  if (!self) return { ok: false };
+  return buyFpsItem(st, self, itemId);
 }
 
 function respawnCombatant(st: FpsMatchState, c: FpsCombatantState, idx: number): void {
@@ -287,7 +310,12 @@ export function stepFpsMatch(
       st.roundNumber += 1;
       st.phase = "countdown";
       st.countdownSec = 1.6;
-      for (let i = 0; i < st.combatants.length; i += 1) respawnCombatant(st, st.combatants[i]!, i);
+      st.grenades.length = 0;
+      for (let i = 0; i < st.combatants.length; i += 1) {
+        const c = st.combatants[i]!;
+        awardFpsMoney(c, c.alive ? 3250 : 1900);
+        respawnCombatant(st, c, i);
+      }
       st.cues.push({ kind: "round_start" });
     }
     return;
@@ -313,6 +341,8 @@ export function stepFpsMatch(
     }
   }
 
+  stepFpsGrenades(st, cDt);
+
   for (let i = 0; i < st.combatants.length; i += 1) {
     const c = st.combatants[i]!;
     if (c.hitFlashTimer > 0) c.hitFlashTimer = Math.max(0, c.hitFlashTimer - cDt);
@@ -321,6 +351,11 @@ export function stepFpsMatch(
     if (c.muzzleFlashTimer > 0) c.muzzleFlashTimer = Math.max(0, c.muzzleFlashTimer - cDt);
     if (c.radarPingTimer > 0) c.radarPingTimer = Math.max(0, c.radarPingTimer - cDt);
     if (c.hurtIndicatorTimer > 0) c.hurtIndicatorTimer = Math.max(0, c.hurtIndicatorTimer - cDt);
+    if (c.blindTimer > 0) c.blindTimer = Math.max(0, c.blindTimer - cDt);
+    if (c.moneyDeltaTimer > 0) {
+      c.moneyDeltaTimer = Math.max(0, c.moneyDeltaTimer - cDt);
+      if (c.moneyDeltaTimer === 0) c.moneyDeltaText = null;
+    }
     if (c.scavengerBannerTimer > 0) {
       c.scavengerBannerTimer = Math.max(0, c.scavengerBannerTimer - cDt);
       if (c.scavengerBannerTimer === 0 && c.isSelf) st.scavengerText = null;
@@ -417,8 +452,10 @@ export function stepFpsMatch(
     }
 
     if (inp.fireJustPressed) c.fireBufferTimer = 0.13;
+    if (inp.throwHePressed) throwFpsGrenade(st, c, "he");
+    if (inp.throwFlashPressed) throwFpsGrenade(st, c, "flash");
 
-    stepCombatantPhysics(c, inp.moveX, inp.moveZ, inp.jumpPressed, inp.crouchHeld, spec.moveSpeedMult, cDt);
+    stepCombatantPhysics(c, inp.moveX, inp.moveZ, inp.jumpPressed, inp.crouchHeld, spec.moveSpeedMult, cDt, inp.sprintHeld);
     const wantsFire = spec.automatic
       ? inp.fireHeld || c.fireBufferTimer > 0
       : inp.fireJustPressed || c.fireBufferTimer > 0;
@@ -430,46 +467,6 @@ export function stepFpsMatch(
   }
 }
 
-export function applyFpsRemoteEvent(
-  st: FpsMatchState, ev: FpsRealtimeMoveEvent | FpsRealtimeFireEvent | FpsRealtimeLeaveEvent,
-): void {
-  if (st.config.roomId && ev.roomId !== st.config.roomId) return;
-  if (ev.type === "fps_leave") {
-    const idx = st.combatants.findIndex((c) => c.id === ev.userId && !c.isSelf);
-    if (idx >= 1) st.combatants.splice(idx, 1);
-    return;
-  }
-  if (ev.type === "fps_move") {
-    let remote = st.combatants.find((c) => c.id === ev.userId);
-    if (!remote) {
-      const botIdx = st.combatants.findIndex((c) => c.isBot);
-      const created = createCombatant(ev.userId, ev.name, false, false, ev.team, { primary: "ak47", secondary: "deagle" }, st.combatants.length);
-      if (botIdx >= 1) st.combatants[botIdx] = created;
-      else st.combatants.push(created);
-      remote = created;
-    }
-    remote.x = ev.x; remote.y = ev.y; remote.z = ev.z;
-    remote.yaw = ev.yaw; remote.pitch = ev.pitch;
-    remote.crouching = ev.crouching; remote.weapon = ev.weapon;
-    remote.alive = ev.alive; remote.hp = ev.hp; remote.armor = ev.armor;
-    return;
-  }
-  st.tracers.push({
-    id: st.nextFxId++, x0: ev.x0, y0: ev.y0, z0: ev.z0, x1: ev.x1, y1: ev.y1, z1: ev.z1,
-    ttl: ev.weapon === "awp" ? 0.16 : 0.08, maxTtl: ev.weapon === "awp" ? 0.16 : 0.08,
-    isSniper: ev.weapon === "awp", isHeadshot: Boolean(ev.headshot),
-  });
-  const self = st.combatants[0];
-  if (self && ev.hitUserId === self.id && ev.damage && self.alive && self.spawnShieldTimer <= 0) {
-    const attacker = st.combatants.find((c) => c.id === ev.userId);
-    self.hp = Math.max(0, self.hp - ev.damage);
-    self.hurtIndicatorTimer = 0.65;
-    if (attacker) self.hurtAngleRad = Math.atan2(attacker.x - self.x, attacker.z - self.z) - self.yaw;
-    st.cues.push({ kind: "hurt" });
-    if (self.hp <= 0 && attacker) handleFpsKill(st, attacker, self, ev.weapon, Boolean(ev.headshot));
-  }
-}
-
 export function snapshotFpsFrame(st: FpsMatchState): FpsLiveFrame {
   const self = st.combatants[0]!;
   return {
@@ -478,7 +475,8 @@ export function snapshotFpsFrame(st: FpsMatchState): FpsLiveFrame {
     alphaScore: st.alphaScore, bravoScore: st.bravoScore, winnerLabel: st.winnerLabel,
     self: { ...self }, combatants: st.combatants.map((c) => ({ ...c })),
     pickups: st.pickups.map((p) => ({ ...p })), tracers: [...st.tracers],
-    impacts: [...st.impacts], killFeed: [...st.killFeed],
+    impacts: [...st.impacts], grenades: st.grenades.map((g) => ({ ...g })),
+    explosions: [...st.explosions], killFeed: [...st.killFeed],
     hitMarkerTimer: st.hitMarkerTimer, hitMarkerHeadshot: st.hitMarkerHeadshot,
     hitMarkerKill: st.hitMarkerKill, lastHitDamage: st.lastHitDamage,
     killBannerText: st.killBannerText, killBannerTimer: st.killBannerTimer,

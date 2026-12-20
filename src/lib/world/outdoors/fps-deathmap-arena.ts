@@ -1,15 +1,16 @@
 import type * as THREE from "three";
 import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import {
-  FPS_ARENA_HALF_SIZE,
-  FPS_DEATHMAP_BOXES,
-  FPS_DEATHMAP_RAMPS,
   type FpsBlockKind,
   type FpsRampSurface,
 } from "@/lib/world/fps/fps-deathmap-layout";
-import type { FpsCombatantState, FpsLiveFrame } from "@/lib/world/fps/fps-types";
+import { FPS_MAPS } from "@/lib/world/fps/fps-maps";
+import type { FpsCombatantState, FpsLiveFrame, FpsMapId } from "@/lib/world/fps/fps-types";
 import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
-import { addFpsArenaTacticalProps } from "@/lib/world/outdoors/fps-arena-props";
+import {
+  addFpsArenaTacticalProps,
+  addFpsCanyonTacticalProps,
+} from "@/lib/world/outdoors/fps-arena-props";
 import {
   createArticulatedOpponentRig,
   createFpsOpponentAssetCache,
@@ -17,6 +18,11 @@ import {
   type ArticulatedOpponentRig,
 } from "@/lib/world/outdoors/fps-opponent-rig";
 import type { SkyPalette } from "@/lib/world/sky";
+import {
+  createFpsCanyonGrassTexture,
+  createFpsSlateDividerTexture,
+  createFpsStoneBrickTexture,
+} from "@/lib/world/textures/fps-canyon-textures";
 import {
   createFpsArenaGroundTexture,
   createFpsConcreteWallTexture,
@@ -74,21 +80,35 @@ export function buildFullScaleFpsDeathmapArena(
   three: typeof THREE,
   quality: WorldGraphicsQuality,
   anisotropy: number,
+  mapId: FpsMapId = "cs_deathmap",
 ): BuiltFpsDeathmapArena {
+  const map = FPS_MAPS[mapId] ?? FPS_MAPS.cs_deathmap;
+  const isCanyon = map.theme === "canyon";
   const root = new three.Group();
-  root.name = "fps-deathmap-arena";
+  root.name = `fps-arena-${map.id}`;
   const staticGroup = new three.Group();
   root.add(staticGroup);
 
   const groundMat = new three.MeshStandardMaterial({
-    map: createFpsArenaGroundTexture(three, anisotropy),
-    roughness: 0.9,
+    map: isCanyon
+      ? createFpsCanyonGrassTexture(three, anisotropy)
+      : createFpsArenaGroundTexture(three, anisotropy),
+    roughness: 0.92,
+    metalness: 0.02,
+  });
+  const perimeterMat = new three.MeshStandardMaterial({
+    map: isCanyon
+      ? createFpsStoneBrickTexture(three, anisotropy)
+      : createFpsSandstoneTexture(three, anisotropy),
+    roughness: 0.88,
     metalness: 0.02,
   });
   const sandstoneMat = new three.MeshStandardMaterial({
-    map: createFpsSandstoneTexture(three, anisotropy),
-    roughness: 0.88,
-    metalness: 0.02,
+    map: isCanyon
+      ? createFpsSlateDividerTexture(three, anisotropy)
+      : createFpsSandstoneTexture(three, anisotropy),
+    roughness: 0.86,
+    metalness: 0.04,
   });
   const concreteMat = new three.MeshStandardMaterial({
     map: createFpsConcreteWallTexture(three, anisotropy),
@@ -106,9 +126,9 @@ export function buildFullScaleFpsDeathmapArena(
     metalness: 0.18,
   });
 
-  // 1. Arena Ground Plane (94m x 94m) + surrounding desert floor apron
+  // 1. Arena Ground Plane + surrounding desert floor apron
   const ground = new three.Mesh(
-    new three.PlaneGeometry(FPS_ARENA_HALF_SIZE * 2 + 4, FPS_ARENA_HALF_SIZE * 2 + 4),
+    new three.PlaneGeometry(map.halfX * 2 + 4, map.halfZ * 2 + 4),
     groundMat,
   );
   ground.rotation.x = -Math.PI / 2;
@@ -117,19 +137,19 @@ export function buildFullScaleFpsDeathmapArena(
 
   const outerDesert = new three.Mesh(
     new three.PlaneGeometry(360, 360),
-    new three.MeshLambertMaterial({ color: "#D6C098" }),
+    new three.MeshLambertMaterial({ color: isCanyon ? "#C8A684" : "#D6C098" }),
   );
   outerDesert.rotation.x = -Math.PI / 2;
   outerDesert.position.y = -0.05;
   staticGroup.add(outerDesert);
 
-  // Atmospheric Desert Sky Dome (isolated from hidden outdoorRoot skyDome)
+  // Atmospheric Desert / Canyon Sky Dome
   const skyTex = makeCanvasTexture(three, 16, 128, (ctx) => {
     const grad = ctx.createLinearGradient(0, 0, 0, 128);
-    grad.addColorStop(0, "#1D78D6");
-    grad.addColorStop(0.45, "#7CC7F7");
-    grad.addColorStop(0.72, "#E8DEC8");
-    grad.addColorStop(1, "#D6C098");
+    grad.addColorStop(0, isCanyon ? "#1B6ED2" : "#1D78D6");
+    grad.addColorStop(0.45, isCanyon ? "#84C5F4" : "#7CC7F7");
+    grad.addColorStop(0.72, isCanyon ? "#E2D2BC" : "#E8DEC8");
+    grad.addColorStop(1, isCanyon ? "#C8A684" : "#D6C098");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 16, 128);
   });
@@ -139,9 +159,9 @@ export function buildFullScaleFpsDeathmapArena(
   );
   root.add(skyDome);
 
-  // 2. Build all 1:1 boxes from FPS_DEATHMAP_BOXES
+  // 2. Build all 1:1 boxes from active map
   const matByKind: Record<FpsBlockKind, THREE.Material> = {
-    perimeter: sandstoneMat,
+    perimeter: perimeterMat,
     sandstone: sandstoneMat,
     concrete: concreteMat,
     crate: crateMat,
@@ -149,8 +169,8 @@ export function buildFullScaleFpsDeathmapArena(
     pillar: concreteMat,
     tunnel_roof: concreteMat,
   };
-  for (let i = 0; i < FPS_DEATHMAP_BOXES.length; i += 1) {
-    const b = FPS_DEATHMAP_BOXES[i]!;
+  for (let i = 0; i < map.boxes.length; i += 1) {
+    const b = map.boxes[i]!;
     const w = b.maxX - b.minX;
     const h = b.maxY - b.minY;
     const d = b.maxZ - b.minZ;
@@ -161,13 +181,14 @@ export function buildFullScaleFpsDeathmapArena(
     staticGroup.add(mesh);
   }
 
-  // 3. Build 1:1 catwalk ramps + merged tactical diorama props
-  for (let i = 0; i < FPS_DEATHMAP_RAMPS.length; i += 1) {
-    const ramp = new three.Mesh(buildRampGeometry(three, FPS_DEATHMAP_RAMPS[i]!), catwalkMat);
+  // 3. Build 1:1 ramps + merged map-specific diorama props
+  for (let i = 0; i < map.ramps.length; i += 1) {
+    const ramp = new three.Mesh(buildRampGeometry(three, map.ramps[i]!), catwalkMat);
     ramp.receiveShadow = true;
     staticGroup.add(ramp);
   }
-  addFpsArenaTacticalProps(three, staticGroup, quality);
+  if (isCanyon) addFpsCanyonTacticalProps(three, staticGroup, quality);
+  else addFpsArenaTacticalProps(three, staticGroup, quality);
 
   optimizeStaticSubtree(three, staticGroup, {
     keepRootDynamic: true,
@@ -219,6 +240,30 @@ export function buildFullScaleFpsDeathmapArena(
   }
   let shellCursor = 0;
   let lastSelfShotSeq = -1;
+
+  // 9. Pooled 3D Grenades & Fiery Explosion / Flash Spheres (zero per-frame allocs)
+  const MAX_GRENADES = 8;
+  const nadeGeo = new three.CylinderGeometry(0.08, 0.08, 0.22, 8);
+  const heMat = new three.MeshStandardMaterial({ color: "#3F6212", roughness: 0.45, metalness: 0.35 });
+  const flashNadeMat = new three.MeshStandardMaterial({ color: "#CBD5E1", roughness: 0.35, metalness: 0.65 });
+  const nadeMeshes: THREE.Mesh[] = [];
+  for (let i = 0; i < MAX_GRENADES; i += 1) {
+    const m = new three.Mesh(nadeGeo, heMat);
+    m.visible = false;
+    root.add(m);
+    nadeMeshes.push(m);
+  }
+
+  const MAX_EXPLOSIONS = 6;
+  const expGeo = new three.SphereGeometry(1, 12, 10);
+  const expMeshes: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }[] = [];
+  for (let i = 0; i < MAX_EXPLOSIONS; i += 1) {
+    const mat = new three.MeshBasicMaterial({ color: "#F97316", transparent: true, opacity: 0.75, depthWrite: false });
+    const mesh = new three.Mesh(expGeo, mat);
+    mesh.visible = false;
+    root.add(mesh);
+    expMeshes.push({ mesh, mat });
+  }
 
   return {
     root,
@@ -357,6 +402,38 @@ export function buildFullScaleFpsDeathmapArena(
           m.scale.setScalar(s);
         } else {
           m.visible = false;
+        }
+      }
+
+      // Sync flying 3D grenades
+      for (let i = 0; i < MAX_GRENADES; i += 1) {
+        const m = nadeMeshes[i]!;
+        if (i < frame.grenades.length) {
+          const g = frame.grenades[i]!;
+          m.visible = true;
+          m.position.set(g.x, g.y, g.z);
+          m.material = g.kind === "he" ? heMat : flashNadeMat;
+          m.rotation.x += dt * 9;
+          m.rotation.z += dt * 7;
+        } else {
+          m.visible = false;
+        }
+      }
+
+      // Sync expanding explosion / flash shockwaves
+      for (let i = 0; i < MAX_EXPLOSIONS; i += 1) {
+        const slot = expMeshes[i]!;
+        if (i < frame.explosions.length) {
+          const ex = frame.explosions[i]!;
+          const progress = 1 - Math.max(0, ex.ttl) / Math.max(0.01, ex.maxTtl);
+          slot.mesh.visible = true;
+          slot.mesh.position.set(ex.x, ex.y + 0.3, ex.z);
+          const radius = ex.kind === "he" ? 0.6 + progress * 4.4 : 0.4 + progress * 2.8;
+          slot.mesh.scale.setScalar(radius);
+          slot.mat.color.set(ex.kind === "he" ? "#F97316" : "#FFFFFF");
+          slot.mat.opacity = Math.max(0, (1 - progress) * (ex.kind === "he" ? 0.72 : 0.9));
+        } else {
+          slot.mesh.visible = false;
         }
       }
     },
