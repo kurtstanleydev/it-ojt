@@ -51,6 +51,10 @@ export function createFpsViewmodelRig(three: typeof THREE): FpsViewmodelRig {
   muzzleFlash.visible = false;
   pivot.add(muzzleFlash);
 
+  const muzzleLight = new three.PointLight("#FDE047", 0, 5.5, 2);
+  muzzleLight.position.set(0, 0.04, -0.65);
+  pivot.add(muzzleLight);
+
   let currentWeapon: FpsWeaponId | null = null;
   let lastShotSeq = -1;
   let wasGrounded = true;
@@ -218,6 +222,10 @@ export function createFpsViewmodelRig(three: typeof THREE): FpsViewmodelRig {
         muzzleFlash.rotation.z += dt * 42;
         const s = 0.75 + Math.random() * 0.55;
         muzzleFlash.scale.set(s, s, s * 1.65);
+        muzzleLight.position.set(0, model.muzzleY + 0.02, model.muzzleZ);
+        muzzleLight.intensity = 2.2;
+      } else if (muzzleLight.intensity > 0) {
+        muzzleLight.intensity = 0;
       }
     },
     dispose() {

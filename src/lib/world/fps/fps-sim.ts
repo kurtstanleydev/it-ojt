@@ -55,6 +55,7 @@ export interface FpsMatchState {
   hitMarkerTimer: number;
   hitMarkerHeadshot: boolean;
   hitMarkerKill: boolean;
+  lastHitDamage: number;
   killBannerText: string | null;
   killBannerTimer: number;
   scavengerText: string | null;
@@ -112,15 +113,11 @@ function pickSpawn(team: FpsTeamId, combatants: readonly FpsCombatantState[], fa
 }
 
 function buildFreshAmmoMap(): Record<FpsWeaponId, { mag: number; reserve: number }> {
-  return {
-    knife: { mag: 0, reserve: 0 },
-    deagle: { mag: getFpsWeaponSpec("deagle").magSize, reserve: getFpsWeaponSpec("deagle").reserveAmmo },
-    ak47: { mag: getFpsWeaponSpec("ak47").magSize, reserve: getFpsWeaponSpec("ak47").reserveAmmo },
-    m4a1: { mag: getFpsWeaponSpec("m4a1").magSize, reserve: getFpsWeaponSpec("m4a1").reserveAmmo },
-    mp5: { mag: getFpsWeaponSpec("mp5").magSize, reserve: getFpsWeaponSpec("mp5").reserveAmmo },
-    shotgun: { mag: getFpsWeaponSpec("shotgun").magSize, reserve: getFpsWeaponSpec("shotgun").reserveAmmo },
-    awp: { mag: getFpsWeaponSpec("awp").magSize, reserve: getFpsWeaponSpec("awp").reserveAmmo },
+  const m = (id: FpsWeaponId) => {
+    const s = getFpsWeaponSpec(id);
+    return { mag: s.magSize, reserve: s.reserveAmmo };
   };
+  return { knife: m("knife"), deagle: m("deagle"), ak47: m("ak47"), m4a1: m("m4a1"), mp5: m("mp5"), shotgun: m("shotgun"), awp: m("awp") };
 }
 
 function createCombatant(
@@ -142,7 +139,7 @@ function createCombatant(
     ammoByWeapon: buildFreshAmmoMap(),
     fireCooldown: 0, fireBufferTimer: 0, equipTimer: spec.equipSec, reloadTimer: 0, reloadStagePlayed: 0, scoped: false,
     recoilPitch: 0, recoilYaw: 0, sprayIndex: 0, sprayResetTimer: 0, spreadBloom: 0, shotSeq: 0,
-    kills: 0, deaths: 0, headshots: 0, streak: 0,
+    kills: 0, deaths: 0, headshots: 0, streak: 0, bestStreak: 0, radarPingTimer: 0,
     hitFlashTimer: 0, hurtFlinchTimer: 0, deathAnimTimer: 0, muzzleFlashTimer: 0,
     hurtAngleRad: 0, hurtIndicatorTimer: 0, scavengerBannerTimer: 0,
     walkPhase: 0, aiTargetWaypoint: -1, aiStrafeDir: 1,
@@ -191,6 +188,7 @@ export function createFpsMatchState(
     hitMarkerTimer: 0,
     hitMarkerHeadshot: false,
     hitMarkerKill: false,
+    lastHitDamage: 0,
     killBannerText: null,
     killBannerTimer: 0,
     scavengerText: null,
@@ -205,15 +203,8 @@ export function equipFpsWeapon(c: FpsCombatantState, nextWeapon: FpsWeaponId, re
   // Persist current weapon ammo before switching (prevents quick-switch infinite reload exploit!)
   c.ammoByWeapon[c.weapon] = { mag: c.ammoInMag, reserve: c.ammoReserve };
   if (c.weapon !== nextWeapon) c.prevWeapon = c.weapon;
-  c.weapon = nextWeapon;
-  c.scoped = false;
-  c.reloadTimer = 0;
-  c.reloadStagePlayed = 0;
-  c.fireBufferTimer = 0;
-  c.recoilPitch = 0;
-  c.recoilYaw = 0;
-  c.sprayIndex = 0;
-  c.sprayResetTimer = 0;
+  c.weapon = nextWeapon; c.scoped = false; c.reloadTimer = 0; c.reloadStagePlayed = 0;
+  c.fireBufferTimer = 0; c.recoilPitch = 0; c.recoilYaw = 0; c.sprayIndex = 0; c.sprayResetTimer = 0;
   const spec = getFpsWeaponSpec(nextWeapon);
   c.equipTimer = spec.equipSec;
   c.fireCooldown = Math.min(0.18, spec.equipSec * 0.55);
@@ -328,12 +319,12 @@ export function stepFpsMatch(
     if (c.hurtFlinchTimer > 0) c.hurtFlinchTimer = Math.max(0, c.hurtFlinchTimer - cDt);
     if (c.deathAnimTimer > 0) c.deathAnimTimer = Math.max(0, c.deathAnimTimer - cDt);
     if (c.muzzleFlashTimer > 0) c.muzzleFlashTimer = Math.max(0, c.muzzleFlashTimer - cDt);
+    if (c.radarPingTimer > 0) c.radarPingTimer = Math.max(0, c.radarPingTimer - cDt);
     if (c.hurtIndicatorTimer > 0) c.hurtIndicatorTimer = Math.max(0, c.hurtIndicatorTimer - cDt);
     if (c.scavengerBannerTimer > 0) {
       c.scavengerBannerTimer = Math.max(0, c.scavengerBannerTimer - cDt);
       if (c.scavengerBannerTimer === 0 && c.isSelf) st.scavengerText = null;
     }
-
     if (!c.alive) {
       if (st.config.ruleset === "deathmatch") {
         c.respawnTimer -= cDt;
@@ -341,7 +332,6 @@ export function stepFpsMatch(
       }
       continue;
     }
-
     if (c.spawnShieldTimer > 0) c.spawnShieldTimer = Math.max(0, c.spawnShieldTimer - cDt);
     if (c.fireCooldown > 0) c.fireCooldown = Math.max(0, c.fireCooldown - cDt);
     if (c.fireBufferTimer > 0) c.fireBufferTimer = Math.max(0, c.fireBufferTimer - cDt);
@@ -490,7 +480,7 @@ export function snapshotFpsFrame(st: FpsMatchState): FpsLiveFrame {
     pickups: st.pickups.map((p) => ({ ...p })), tracers: [...st.tracers],
     impacts: [...st.impacts], killFeed: [...st.killFeed],
     hitMarkerTimer: st.hitMarkerTimer, hitMarkerHeadshot: st.hitMarkerHeadshot,
-    hitMarkerKill: st.hitMarkerKill,
+    hitMarkerKill: st.hitMarkerKill, lastHitDamage: st.lastHitDamage,
     killBannerText: st.killBannerText, killBannerTimer: st.killBannerTimer,
     scavengerText: st.scavengerText,
     pointerLocked: st.pointerLocked, cues: [...st.cues],

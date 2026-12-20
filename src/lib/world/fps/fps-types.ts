@@ -171,6 +171,8 @@ export interface FpsCombatantState {
   deaths: number;
   headshots: number;
   streak: number;
+  bestStreak: number;
+  radarPingTimer: number;
   hitFlashTimer: number;
   hurtFlinchTimer: number;
   deathAnimTimer: number;
@@ -271,6 +273,7 @@ export interface FpsLiveFrame {
   hitMarkerTimer: number;
   hitMarkerHeadshot: boolean;
   hitMarkerKill: boolean;
+  lastHitDamage: number;
   killBannerText: string | null;
   killBannerTimer: number;
   scavengerText: string | null;

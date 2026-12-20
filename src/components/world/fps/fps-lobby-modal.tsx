@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Crosshair, Shield, SlidersHorizontal, Swords, Users, X } from "lucide-react";
+import { Crosshair, Shield, SlidersHorizontal, Swords, Trophy, Users, X } from "lucide-react";
+import { FpsLeaderboardPanel } from "@/components/world/fps/fps-leaderboard-panel";
+import type { FpsLeaderboardEntry } from "@/lib/world/fps/fps-leaderboard-types";
 import type {
   FpsBotDifficulty,
   FpsGameMode,
@@ -20,6 +22,10 @@ interface FpsLobbyModalProps {
   liveRooms: readonly FpsRealtimeLobbyEvent[];
   onJoinRoom: (room: FpsRealtimeLobbyEvent, primary: FpsPrimaryWeaponId) => void;
   onHostRoom: (config: FpsMatchConfig) => void;
+  leaderboardEntries: readonly FpsLeaderboardEntry[];
+  leaderboardLoading: boolean;
+  currentUserId: string;
+  onRefreshLeaderboard: () => void;
 }
 
 export function FpsLobbyModal({
@@ -30,7 +36,12 @@ export function FpsLobbyModal({
   liveRooms,
   onJoinRoom,
   onHostRoom,
+  leaderboardEntries,
+  leaderboardLoading,
+  currentUserId,
+  onRefreshLeaderboard,
 }: FpsLobbyModalProps) {
+  const [activeTab, setActiveTab] = useState<"play" | "leaderboard">("play");
   const [mode, setMode] = useState<FpsGameMode>("ffa");
   const [ruleset, setRuleset] = useState<FpsRuleset>("deathmatch");
   const [difficulty, setDifficulty] = useState<FpsBotDifficulty>("veteran");
@@ -98,8 +109,53 @@ export function FpsLobbyModal({
           </div>
         </div>
 
+        {/* Tab Strip: Deploy vs Player Leaderboard */}
+        <div className="flex items-center gap-1 border-b border-white/10 bg-black/30 px-4 py-2 font-mono text-xs">
+          <button
+            type="button"
+            onClick={() => setActiveTab("play")}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 font-semibold transition ${
+              activeTab === "play"
+                ? "bg-amber-500 text-zinc-950"
+                : "text-zinc-300 hover:bg-white/10"
+            }`}
+          >
+            <Crosshair className="h-3.5 w-3.5" />
+            Deploy
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("leaderboard");
+              onRefreshLeaderboard();
+            }}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 font-semibold transition ${
+              activeTab === "leaderboard"
+                ? "bg-amber-500 text-zinc-950"
+                : "text-zinc-300 hover:bg-white/10"
+            }`}
+          >
+            <Trophy className="h-3.5 w-3.5" />
+            Leaderboard
+            {leaderboardEntries.length > 0 && (
+              <span className="rounded bg-black/25 px-1.5 py-0.2 text-[10px] tabular-nums">
+                {leaderboardEntries.length}
+              </span>
+            )}
+          </button>
+        </div>
+
         {/* Body */}
         <div className="space-y-4 overflow-y-auto p-4 text-xs">
+          {activeTab === "leaderboard" ? (
+            <FpsLeaderboardPanel
+              entries={leaderboardEntries}
+              currentUserId={currentUserId}
+              loading={leaderboardLoading}
+              onRefresh={onRefreshLeaderboard}
+            />
+          ) : (
+            <>
           {/* Mode */}
           <div className="space-y-2">
             <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
@@ -264,6 +320,8 @@ export function FpsLobbyModal({
                 ))}
               </div>
             </div>
+          )}
+            </>
           )}
         </div>
 

@@ -25,6 +25,11 @@ import {
   stepFpsMatch,
 } from "@/lib/world/fps/fps-sim";
 import {
+  computeFpsRankTier,
+  computeHeadshotPct,
+  computeKdRatio,
+} from "@/lib/world/fps/fps-leaderboard-types";
+import {
   DEFAULT_FPS_CONTROL_SETTINGS,
   normalizeFpsControlSettings,
   type FpsInputState,
@@ -261,5 +266,13 @@ describe("OJT Deathmap Arena FPS simulation & physics", () => {
       const b = ffa.combatants[i]!;
       expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(5);
     }
+
+    // 5. Leaderboard rank tier, K/D, and headshot percentage math
+    expect(computeFpsRankTier(0, 0)).toBe("Silver");
+    expect(computeFpsRankTier(40, 1)).toBe("Gold Nova");
+    expect(computeFpsRankTier(400, 5)).toBe("Global Elite");
+    expect(computeKdRatio(15, 5)).toBe(3);
+    expect(computeKdRatio(7, 0)).toBe(7);
+    expect(computeHeadshotPct(6, 12)).toBe(50);
   });
 });

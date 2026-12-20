@@ -139,7 +139,7 @@ export function computeFpsBotInputInto(
     out.lookDeltaX = yawDiff * step;
     out.lookDeltaY = pitchDiff * step;
 
-    // Tactical strafe-dueling
+    // Tactical strafe-dueling + occasional crouch peek for Veteran/Global bots
     bot.aiStrafeTimer -= dt;
     if (bot.aiStrafeTimer <= 0) {
       bot.aiStrafeTimer = prof.strafeSwitchSec * (0.75 + Math.random() * 0.5);
@@ -147,6 +147,15 @@ export function computeFpsBotInputInto(
     }
     out.moveX = bot.aiStrafeDir * (difficulty === "rookie" ? 0.45 : 0.85);
     out.moveZ = dist > 20 ? 0.65 : dist < 7 ? -0.55 : 0.1;
+    if (difficulty !== "rookie" && dist > 10 && dist < 34 && bot.aiStrafeTimer < 0.24) {
+      out.crouchHeld = true;
+    }
+
+    // Switch to sidearm mid-duel if primary mag runs dry instead of standing still reloading
+    if (bot.ammoInMag <= 0 && bot.weapon === bot.loadout.primary && bot.ammoByWeapon.deagle.mag > 0) {
+      out.reloadPressed = false;
+      out.switchSlot = 2;
+    }
 
     // Burst fire when aligned and reaction elapsed
     bot.aiBurstTimer += dt;
@@ -164,14 +173,22 @@ export function computeFpsBotInputInto(
 
   bot.aiLastSeenTargetId = null;
 
-  // 2. Patrol / flank via waypoint graph (or seek nearby medkit when hurt)
+  // 2. Patrol / flank via waypoint graph (or seek nearby medkit/armor/ammo when low)
   let goalX = 0;
   let goalZ = 0;
   let seekingPickup = false;
-  if (bot.hp < 55) {
+  const needHp = bot.hp < 55;
+  const needArmor = bot.armor < 25;
+  const needAmmo = bot.ammoReserve < 15 && bot.weapon !== "knife";
+  if (needHp || needArmor || needAmmo) {
     for (let i = 0; i < pickups.length; i += 1) {
       const p = pickups[i]!;
-      if (p.available && p.kind === "medkit") {
+      if (!p.available) continue;
+      const matches =
+        (needHp && p.kind === "medkit") ||
+        (needArmor && p.kind === "armor") ||
+        (needAmmo && p.kind === "ammo");
+      if (matches) {
         const dSq = (p.x - bot.x) ** 2 + (p.z - bot.z) ** 2;
         if (dSq < 26 * 26) {
           goalX = p.x;

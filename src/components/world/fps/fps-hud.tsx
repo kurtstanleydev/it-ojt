@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Crosshair, LogOut, RotateCcw, SlidersHorizontal, Swords } from "lucide-react";
+import { Crosshair, LogOut, Shield, SlidersHorizontal, Swords } from "lucide-react";
 import { FpsControlsSheet } from "@/components/world/fps/fps-controls-sheet";
 import { FpsMobileControls } from "@/components/world/fps/fps-mobile-controls";
+import { FpsPostMatchModal } from "@/components/world/fps/fps-post-match-modal";
+import { FpsRadarMinimap } from "@/components/world/fps/fps-radar-minimap";
+import type { FpsLeaderboardEntry } from "@/lib/world/fps/fps-leaderboard-types";
 import type {
   FpsControlSettings,
   FpsKeybinds,
@@ -18,6 +21,9 @@ interface FpsHudProps {
   frame: FpsLiveFrame;
   isTouchDevice: boolean;
   controls: FpsControlSettings;
+  leaderboardEntries: readonly FpsLeaderboardEntry[];
+  currentUserId: string;
+  statsSaved: boolean;
   onUpdateControls: (patch: Partial<FpsControlSettings>) => void;
   onUpdateKeybind: (action: keyof FpsKeybinds, code: string) => void;
   onUpdateMobileSlotOffset: (slotId: FpsMobileSlotId, dxPct: number, dyPct: number) => void;
@@ -44,6 +50,9 @@ export function FpsHud({
   frame,
   isTouchDevice,
   controls,
+  leaderboardEntries,
+  currentUserId,
+  statsSaved,
   onUpdateControls,
   onUpdateKeybind,
   onUpdateMobileSlotOffset,
@@ -178,9 +187,27 @@ export function FpsHud({
                       : "h-4 w-[2px] bg-white"
                 }`}
               />
+              {frame.lastHitDamage > 0 && (
+                <span
+                  className={`absolute left-7 top-1/2 -translate-y-1/2 whitespace-nowrap font-mono text-[11px] font-black drop-shadow ${
+                    frame.hitMarkerKill
+                      ? "text-rose-400"
+                      : frame.hitMarkerHeadshot
+                        ? "text-amber-300"
+                        : "text-white"
+                  }`}
+                >
+                  -{frame.lastHitDamage}{frame.hitMarkerHeadshot ? " HS" : ""}
+                </span>
+              )}
             </div>
           )}
         </div>
+      )}
+
+      {/* Tactical Radar Minimap */}
+      {self.alive && !isAwpScoped && frame.phase !== "finished" && (
+        <FpsRadarMinimap frame={frame} />
       )}
 
       {/* Top Scorebug */}
@@ -273,19 +300,27 @@ export function FpsHud({
         </div>
       )}
 
-      {/* Bottom Vitals + Ammo Bar (compact in short mobile landscape!) */}
+      {/* Bottom Vitals + Weapon Hotbar + Ammo Bar (compact in short mobile landscape!) */}
       <div className="absolute bottom-2.5 left-2.5 right-2.5 z-30 flex items-end justify-between max-[540px]:bottom-1.5">
-        <div className="flex items-center gap-3 rounded-lg border border-white/15 bg-zinc-950/85 px-3 py-1.5 font-mono text-xs">
-          <div>
-            <span className="text-[10px] text-zinc-400">HP </span>
-            <span className={`text-sm font-bold tabular-nums ${self.hp <= 30 ? "text-rose-400" : "text-emerald-400"}`}>
-              {self.hp}
+        <div className="flex flex-col items-start gap-1">
+          {self.spawnShieldTimer > 0 && self.alive && (
+            <span className="inline-flex items-center gap-1 rounded border border-sky-400/50 bg-sky-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-sky-300">
+              <Shield className="h-3 w-3" />
+              SHIELD {self.spawnShieldTimer.toFixed(1)}s
             </span>
-          </div>
-          <div className="h-3.5 w-px bg-white/15" />
-          <div>
-            <span className="text-[10px] text-zinc-400">ARM </span>
-            <span className="text-sm font-bold tabular-nums text-sky-400">{self.armor}</span>
+          )}
+          <div className="flex items-center gap-3 rounded-lg border border-white/15 bg-zinc-950/85 px-3 py-1.5 font-mono text-xs">
+            <div>
+              <span className="text-[10px] text-zinc-400">HP </span>
+              <span className={`text-sm font-bold tabular-nums ${self.hp <= 30 ? "text-rose-400" : "text-emerald-400"}`}>
+                {self.hp}
+              </span>
+            </div>
+            <div className="h-3.5 w-px bg-white/15" />
+            <div>
+              <span className="text-[10px] text-zinc-400">ARM </span>
+              <span className="text-sm font-bold tabular-nums text-sky-400">{self.armor}</span>
+            </div>
           </div>
         </div>
 
@@ -295,6 +330,32 @@ export function FpsHud({
               {frame.scavengerText}
             </span>
           )}
+          {/* 3-Slot Weapon Hotbar */}
+          <div className="pointer-events-auto hidden items-center gap-1 font-mono text-[10px] sm:flex">
+            {(
+              [
+                { slot: 1 as const, id: self.loadout.primary },
+                { slot: 2 as const, id: self.loadout.secondary },
+                { slot: 3 as const, id: "knife" as const },
+              ]
+            ).map((item) => {
+              const active = self.weapon === item.id;
+              return (
+                <button
+                  key={item.slot}
+                  type="button"
+                  onClick={() => onControlPatch({ switchSlot: item.slot })}
+                  className={`rounded border px-2 py-0.5 transition ${
+                    active
+                      ? "border-amber-400 bg-amber-400/20 font-bold text-amber-200"
+                      : "border-white/10 bg-zinc-950/75 text-zinc-400 hover:bg-zinc-900"
+                  }`}
+                >
+                  {item.slot} {getFpsWeaponSpec(item.id).shortName}
+                </button>
+              );
+            })}
+          </div>
           <div className={`flex items-center gap-2.5 rounded-lg border bg-zinc-950/85 px-3 py-1.5 font-mono text-xs ${isLowAmmo ? "border-amber-400/60" : "border-white/15"}`}>
             <span className="font-bold text-amber-300">{spec.shortName}</span>
             {!spec.isMelee && (
@@ -398,40 +459,17 @@ export function FpsHud({
         </div>
       )}
 
-      {/* Post-Match Victory Screen */}
+      {/* Post-Match Victory Screen + Player Leaderboard */}
       {frame.phase === "finished" && (
-        <div className="pointer-events-auto absolute inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-md rounded-xl border border-amber-400/40 bg-zinc-950 p-5 text-center shadow-2xl">
-            <p className="font-mono text-xs uppercase tracking-widest text-amber-400">Match Complete</p>
-            <h3 className="mt-1 text-xl font-black">{frame.winnerLabel ?? "Match Finished"}</h3>
-            <div className="mt-4 space-y-1 text-left font-mono text-xs">
-              {sortedBoard.slice(0, 5).map((c, idx) => (
-                <div key={c.id} className={`flex items-center justify-between rounded px-2.5 py-1.5 ${c.isSelf ? "bg-amber-400/15 text-amber-200" : "bg-white/5"}`}>
-                  <span>#{idx + 1} {c.name}</span>
-                  <span className="tabular-nums">{c.kills}K / {c.deaths}D</span>
-                </div>
-              ))}
-            </div>
-            <div className="mt-5 flex items-center justify-center gap-2.5">
-              <button
-                type="button"
-                onClick={onRematch}
-                className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-amber-500 px-5 text-xs font-bold text-zinc-950 hover:bg-amber-400"
-              >
-                <RotateCcw className="h-4 w-4" />
-                Rematch
-              </button>
-              <button
-                type="button"
-                onClick={onExit}
-                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/15 px-4 text-xs font-semibold text-zinc-200 hover:bg-white/10"
-              >
-                <LogOut className="h-4 w-4" />
-                Back to Island
-              </button>
-            </div>
-          </div>
-        </div>
+        <FpsPostMatchModal
+          frame={frame}
+          sortedBoard={sortedBoard}
+          leaderboardEntries={leaderboardEntries}
+          currentUserId={currentUserId}
+          statsSaved={statsSaved}
+          onRematch={onRematch}
+          onExit={onExit}
+        />
       )}
 
       {/* Customizable Controls Sheet */}

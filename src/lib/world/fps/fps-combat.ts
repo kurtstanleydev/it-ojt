@@ -33,6 +33,7 @@ export function handleFpsKill(
 
   killer.kills += 1;
   killer.streak += 1;
+  if (killer.streak > killer.bestStreak) killer.bestStreak = killer.streak;
   if (headshot) killer.headshots += 1;
 
   // Scavenger resupply: refund +1 full magazine to killer's active weapon reserve
@@ -66,15 +67,21 @@ export function handleFpsKill(
     st.hitMarkerKill = true;
     st.cues.push({ kind: "kill" });
     const streakText =
-      killer.streak >= 5
+      killer.streak >= 6
         ? "GODLIKE!"
-        : killer.streak === 3
-          ? "TRIPLE KILL!"
-          : headshot
-            ? "HEADSHOT!"
-            : "ELIMINATED";
+        : killer.streak === 5
+          ? "RAMPAGE!"
+          : killer.streak === 4
+            ? "QUADRA KILL!"
+            : killer.streak === 3
+              ? "TRIPLE KILL!"
+              : killer.streak === 2
+                ? "DOUBLE KILL!"
+                : headshot
+                  ? "HEADSHOT!"
+                  : "ELIMINATED";
     st.killBannerText = `${streakText} · ${victim.name}`;
-    st.killBannerTimer = 2.0;
+    st.killBannerTimer = 2.1;
   }
 
   if (st.config.mode === "1v1" && st.config.ruleset === "elimination") {
@@ -133,6 +140,7 @@ export function fireCombatantWeapon(st: FpsMatchState, c: FpsCombatantState): vo
 
   c.fireCooldown = spec.fireIntervalSec;
   c.muzzleFlashTimer = 0.065;
+  if (!spec.isMelee) c.radarPingTimer = 1.9;
   c.shotSeq += 1;
   if (c.isSelf) {
     st.cues.push({ kind: "fire", weapon: c.weapon, volume: 1.0 });
@@ -219,6 +227,7 @@ export function fireCombatantWeapon(st: FpsMatchState, c: FpsCombatantState): vo
           st.hitMarkerTimer = 0.22;
           st.hitMarkerHeadshot = hit.headshot;
           st.hitMarkerKill = false;
+          st.lastHitDamage = lastDamage;
           st.cues.push({ kind: hit.headshot ? "hit_head" : "hit_body" });
         }
         if (victim.isSelf) {

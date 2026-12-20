@@ -6,6 +6,7 @@ import { FpsHud } from "@/components/world/fps/fps-hud";
 import { FpsLobbyModal } from "@/components/world/fps/fps-lobby-modal";
 import { useFpsControlSettings } from "@/components/world/fps/use-fps-controls";
 import type { WorldCanvasHandle } from "@/components/world/world-office-canvas";
+import type { FpsLeaderboardEntry, FpsMatchResultPayload } from "@/lib/world/fps/fps-leaderboard-types";
 import type {
   FpsLiveFrame,
   FpsMatchConfig,
@@ -42,11 +43,87 @@ export function WorldFpsLayer({
 }: WorldFpsLayerProps) {
   const [controlsOpen, setControlsOpen] = useState(false);
   const [liveRooms, setLiveRooms] = useState<FpsRealtimeLobbyEvent[]>([]);
+  const [leaderboardEntries, setLeaderboardEntries] = useState<FpsLeaderboardEntry[]>([]);
+  const [leaderboardLoading, setLeaderboardLoading] = useState(false);
+  const [statsSaved, setStatsSaved] = useState(false);
   const [isTouchDevice] = useState(() => {
     if (typeof window === "undefined") return false;
     return window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
   });
   const lastConfigRef = useRef<FpsMatchConfig | null>(null);
+  const submittedFinishRef = useRef(false);
+
+  const fetchLeaderboard = useCallback(async () => {
+    setLeaderboardLoading(true);
+    try {
+      const res = await fetch("/api/world/fps-leaderboard", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as { entries?: FpsLeaderboardEntry[] };
+      if (Array.isArray(data.entries)) setLeaderboardEntries(data.entries);
+    } catch {
+      // Ignore transient network errors
+    } finally {
+      setLeaderboardLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!lobbyOpen) return;
+    let cancelled = false;
+    void fetch("/api/world/fps-leaderboard", { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { entries?: FpsLeaderboardEntry[] };
+        if (!cancelled && Array.isArray(data.entries)) setLeaderboardEntries(data.entries);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [lobbyOpen]);
+
+  // Auto-submit completed match results once to the workspace player leaderboard
+  const matchPhase = activeFrame?.phase ?? null;
+  useEffect(() => {
+    if (matchPhase !== "finished" || !activeFrame) {
+      submittedFinishRef.current = false;
+      return;
+    }
+    if (submittedFinishRef.current) return;
+    submittedFinishRef.current = true;
+
+    const { self, config, combatants, alphaScore, bravoScore } = activeFrame;
+    const sorted = [...combatants].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+    const won =
+      config.mode === "tdm" || config.ruleset === "elimination"
+        ? self.team === "alpha"
+          ? alphaScore >= bravoScore
+          : bravoScore > alphaScore
+        : sorted[0]?.id === self.id;
+
+    const payload: FpsMatchResultPayload = {
+      mode: config.mode,
+      won,
+      kills: self.kills,
+      deaths: self.deaths,
+      headshots: self.headshots,
+      bestStreak: self.bestStreak,
+      favoriteWeapon: self.loadout.primary,
+    };
+
+    void fetch("/api/world/fps-leaderboard", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = (await res.json()) as { entries?: FpsLeaderboardEntry[] };
+        if (Array.isArray(data.entries)) setLeaderboardEntries(data.entries);
+        setStatsSaved(true);
+      })
+      .catch(() => undefined);
+  }, [matchPhase, activeFrame]);
 
   const syncControlsToEngine = useCallback(
     (next: Parameters<WorldCanvasHandle["setFpsControlSettings"]>[0]) => {
@@ -115,6 +192,7 @@ export function WorldFpsLayer({
   const handleDeploy = useCallback(
     (config: FpsMatchConfig) => {
       lastConfigRef.current = config;
+      setStatsSaved(false);
       onCloseLobby();
       canvasHandleRef.current?.setFpsControlSettings(fpsControls.settings);
       canvasHandleRef.current?.startFpsMatch(config);
@@ -181,6 +259,10 @@ export function WorldFpsLayer({
         liveRooms={liveRooms}
         onJoinRoom={handleJoinRoom}
         onHostRoom={handleHostRoom}
+        leaderboardEntries={leaderboardEntries}
+        leaderboardLoading={leaderboardLoading}
+        currentUserId={currentUserId}
+        onRefreshLeaderboard={() => void fetchLeaderboard()}
       />
 
       <FpsControlsSheet
@@ -197,6 +279,9 @@ export function WorldFpsLayer({
           frame={activeFrame}
           isTouchDevice={isTouchDevice}
           controls={fpsControls.settings}
+          leaderboardEntries={leaderboardEntries}
+          currentUserId={currentUserId}
+          statsSaved={statsSaved}
           onUpdateControls={fpsControls.updateSettings}
           onUpdateKeybind={fpsControls.updateKeybind}
           onUpdateMobileSlotOffset={fpsControls.updateMobileSlotOffset}
@@ -205,7 +290,10 @@ export function WorldFpsLayer({
           onSelectPrimary={(w) => canvasHandleRef.current?.setFpsPrimaryWeapon(w)}
           onLookDelta={(dx, dy) => canvasHandleRef.current?.pushFpsLookDelta(dx, dy)}
           onControlPatch={(patch) => canvasHandleRef.current?.setFpsControl(patch)}
-          onRematch={() => canvasHandleRef.current?.startFpsMatch(lastConfigRef.current ?? activeFrame.config)}
+          onRematch={() => {
+            setStatsSaved(false);
+            canvasHandleRef.current?.startFpsMatch(lastConfigRef.current ?? activeFrame.config);
+          }}
           onExit={() => canvasHandleRef.current?.stopFpsMatch()}
         />
       )}
