@@ -139,7 +139,27 @@ export function addGpPitComplexAndLandmarks(
   const p1 = new three.Mesh(softBox(three, 1.55, 1.08, 1.65, 0.04), goldMat); p1.position.set(podiumX, 0.54, -4.2);
   const p2 = new three.Mesh(softBox(three, 1.4, 0.78, 1.45, 0.04), whiteMat); p2.position.set(podiumX, 0.39, -5.85);
   const p3 = new three.Mesh(softBox(three, 1.4, 0.52, 1.45, 0.04), concreteMat); p3.position.set(podiumX, 0.26, -2.55);
-  staticGroup.add(p1, p2, p3);
+  // Sculpted 3D Championship Trophy Cup atop P1 + Victory Podium Backdrop Arch (0 extra draws!)
+  const trophyStem = new three.Mesh(new three.CylinderGeometry(0.14, 0.22, 0.38, 10), goldMat);
+  trophyStem.position.set(podiumX, 1.27, -4.2);
+  const trophyCup = new three.Mesh(new three.CylinderGeometry(0.32, 0.16, 0.42, 12), goldMat);
+  trophyCup.position.set(podiumX, 1.66, -4.2);
+  const podiumArchTop = new three.Mesh(softBox(three, 0.32, 0.42, 5.2, 0.04), accentMat);
+  podiumArchTop.position.set(podiumX - 0.95, 3.65, -4.2);
+  for (const az of [-6.65, -1.75] as const) {
+    const archLeg = new three.Mesh(new three.CylinderGeometry(0.11, 0.13, 3.65, 8), ironMat);
+    archLeg.position.set(podiumX - 0.95, 1.82, az);
+    staticGroup.add(archLeg);
+  }
+  // Pit-wall safety catch-fence stanchions along East Pit Straight (0 extra draws!)
+  for (let fz = -8; fz <= 40; fz += 8) {
+    const post = new three.Mesh(new three.CylinderGeometry(0.05, 0.06, 2.2, 6), ironMat);
+    post.position.set(pitWallX, 2.35, fz);
+    staticGroup.add(post);
+  }
+  const fenceTopRail = new three.Mesh(new three.BoxGeometry(0.08, 0.08, 48.5), whiteMat);
+  fenceTopRail.position.set(pitWallX, 3.42, 16);
+  staticGroup.add(p1, p2, p3, trophyStem, trophyCup, podiumArchTop, fenceTopRail);
 
   // 3. Parameterized Pedestrian Skybridge spanning `track.wallHalfWidth * 2 + 2.0` cleanly on ALL 8 circuits!
   const sbElev = track.skybridgeSpot.y ?? 0;
@@ -241,6 +261,15 @@ export function addGpStartGantryStructure(
   const gBack = new three.Mesh(new three.PlaneGeometry(9.3, 1.14), gFace);
   gBack.position.set(sfX, 5.92, sfZ - 0.15);
   gBack.rotation.y = Math.PI;
+  // Twin racing signal flags flanking the Start/Finish Gantry board (0 extra draws!)
+  for (const side of [-1, 1] as const) {
+    const fx = sfX + side * 5.65;
+    const fPole = new three.Mesh(new three.CylinderGeometry(0.045, 0.045, 1.85, 6), gantryIron);
+    fPole.position.set(fx, 6.25, sfZ);
+    const fBlade = new three.Mesh(softBox(three, 0.92, 0.56, 0.05, 0.01), gantryAccent);
+    fBlade.position.set(fx + side * 0.48, 6.85, sfZ);
+    staticGroup.add(fPole, fBlade);
+  }
   staticGroup.add(beam, board, lightPod, gFront, gBack);
   return { lightY: 4.68, lightZ: sfZ + 0.26 };
 }

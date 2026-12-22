@@ -1,8 +1,6 @@
 import {
   applyPlayerTrackObstacleHits,
-  clampPlayerInsideTrackWall,
   getEffectiveWallHalfWidth,
-  resolvePlayerRivalBump,
   resolvePlayerWallCollision,
 } from "@/lib/world/vehicles/kart-collisions";
 import {
@@ -48,11 +46,11 @@ import {
 } from "@/lib/world/vehicles/kart-powerups";
 import {
   createKartRaceStateImpl,
+  stepAllRivalsAndBumps,
   stepKartBoxesAndPads,
 } from "@/lib/world/vehicles/kart-race-init";
 import {
   resolveKartTrackObstacles,
-  stepRivalKart,
   type AiRivalInternal,
   type KartRaceDifficulty,
   type KartTrackObstaclesOut,
@@ -67,6 +65,7 @@ export {
   snapshotKartRaceFrame,
   type KartPoseFrame,
   type KartRaceLiveFrame,
+  type KartStandingEntry,
 } from "@/lib/world/vehicles/kart-snapshot";
 export type KartRaceStatus = "countdown" | "racing" | "finished";
 export type KartTurboStage = 0 | 1 | 2 | 3;
@@ -91,7 +90,7 @@ export interface KartRaceState {
   trackId: KartTrackId; kartId: KartChassisId; mode: KartRaceMode; difficulty: KartRaceDifficulty;
   heavyBumper: boolean;
   status: KartRaceStatus; countdownSec: number; lap: number; totalLaps: 3;
-  lapSec: number; totalRaceSec: number; bestLapSec: number | null; lastLapDeltaSec: number | null;
+  lapSec: number; totalRaceSec: number; simTimeSec: number; bestLapSec: number | null; lastLapDeltaSec: number | null;
   position: 1 | 2 | 3 | 4 | 5 | 6; wrongWay: boolean; offTrack: boolean; inGravel: boolean;
   x: number; elevationY: number; slope: number; roadHalfWidth: number;
   z: number; yaw: number; visualSlip: number; speedKph: number;
@@ -194,10 +193,12 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
   }
 
   const isSpinLocked = state.spinOutTimer > 0 || state.crashSpinTimer > 0;
-  const throttle = state.status === "finished" ? 0 : Math.max(0, Math.min(1, input.throttle));
-  const brake = state.status === "finished" ? 0.65 : Math.max(0, Math.min(1, input.brake));
+  const isFinished = state.status === "finished";
+  const throttle = isFinished ? 0 : Math.max(0, Math.min(1, input.throttle));
+  const brake = isFinished ? 0 : Math.max(0, Math.min(1, input.brake));
   const driftHeld = state.status === "racing" && !isSpinLocked && input.drift > 0.25;
-  const rawSteer = state.status === "finished" || isSpinLocked ? 0 : Math.max(-1, Math.min(1, input.steer));
+  const rawSteer = isFinished || isSpinLocked ? 0 : Math.max(-1, Math.min(1, input.steer));
+  state.simTimeSec += dt;
   if (state.status === "racing") { state.lapSec += dt; state.totalRaceSec += dt; }
 
   // Tick cooldowns, timers & Primary/Reserve Item Roulettes
@@ -320,11 +321,12 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
   // Item Boxes (5 rows x 3), Boost Pads, Non-Linear Adventure Features & Track Obstacles
   stepKartBoxesAndPads(state, track, dt, nowMs);
   stepKartNonLinearFeatures(state, track.nonLinear, chassis.jumpMult, dt);
+  const simClockSec = Math.max(state.totalRaceSec, state.simTimeSec);
   if (state.status === "racing") {
     stepKartCoins(state, dt);
     const inv = state.shieldTimer > 0 || state.starTimer > 0;
     const obs = resolveKartTrackObstacles(
-      track, state.x, state.z, state.airY, inv, state.boostTimer > 0 || state.starTimer > 0, _obstacles, state.totalRaceSec,
+      track, state.x, state.z, state.airY, inv, state.boostTimer > 0 || state.starTimer > 0, _obstacles, simClockSec,
     );
     const prevAirVy = state.airVy;
     applyPlayerTrackObstacleHits(state, track, obs, isSpinLocked);
@@ -385,17 +387,33 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
   state.bodyPitch += (targetPitch - state.bodyPitch) * Math.min(1, dt * 9);
 
   const moveM = state.speedKph * KPH_TO_MPS * dt;
-  if (state.hyperJetTimer > 0) {
+  if (isFinished) {
+    // Smooth victory-lap cruise autopilot along the spline for the Winner Montage!
+    const targetCruise = state.position === 1 ? 74 : 58;
+    state.speedKph += (targetCruise - state.speedKph) * Math.min(1, dt * 3.5);
+    const cruiseMove = Math.max(0, state.speedKph) * KPH_TO_MPS * dt;
+    const nextArc = (state.arcDist + cruiseMove) % len;
+    sampleGpLoop(loop, nextArc, _sample);
+    const desiredLat = state.lateral * Math.max(0, 1 - dt * 2.4);
+    state.x = _sample.x - Math.cos(_sample.yaw) * desiredLat;
+    state.z = _sample.z + Math.sin(_sample.yaw) * desiredLat;
+    state.yaw = _sample.yaw;
+    state.elevationY = _sample.y ?? 0;
+    state.slope = _sample.slope ?? 0;
+    state.smoothedSteer = Math.max(-0.45, Math.min(0.45, _sample.turnRate * 6.0));
+    state.wheelSpin += cruiseMove / 0.185;
+  } else if (state.hyperJetTimer > 0) {
     // Hyper Jet autopilot hugs the spline centerline at 160 kph!
     const nextArc = (state.arcDist + moveM) % len;
     sampleGpLoop(loop, nextArc, _sample);
     state.x = _sample.x; state.z = _sample.z; state.yaw = _sample.yaw;
     state.elevationY = _sample.y ?? 0; state.slope = _sample.slope ?? 0;
+    state.wheelSpin += moveM / 0.185;
   } else {
     state.x += Math.sin(state.yaw) * moveM;
     state.z += Math.cos(state.yaw) * moveM;
+    state.wheelSpin += moveM / 0.185;
   }
-  state.wheelSpin += moveM / 0.185;
 
   projectOntoGpLoopInto(loop, state.x, state.z, _proj, state.lastSegIdx);
   state.lastSegIdx = _proj.segIndex ?? -1;
@@ -439,32 +457,9 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
 
   const pArc = state.maxCheckpoint === 0 && state.arcDist > len * 0.75 ? state.arcDist - len : state.arcDist;
   const playerProg = (state.lap - 1) * len + pArc;
-  let ahead = 0;
-  let draftFound = false;
-  const fwdX = Math.sin(state.yaw); const fwdZ = Math.cos(state.yaw);
-
-  for (let i = 0; i < state.rivals.length; i += 1) {
-    const rv = state.rivals[i]!;
-    stepRivalKart(rv, track, playerProg, state.difficulty, state.itemBoxes, state.bananas, state.shells, dt, state.totalRaceSec, state.oilBombs);
-    if (resolvePlayerRivalBump(state, rv, KART_RADIUS * 2)) {
-      projectOntoGpLoopInto(loop, state.x, state.z, _proj, state.lastSegIdx);
-      state.lastSegIdx = _proj.segIndex ?? -1;
-      if (Math.abs(_proj.lateral) > getEffectiveWallHalfWidth(track, _proj, state.x, state.z)) {
-        clampPlayerInsideTrackWall(state, track, _proj);
-        projectOntoGpLoopInto(loop, state.x, state.z, _proj, state.lastSegIdx);
-        state.lastSegIdx = _proj.segIndex ?? -1;
-      }
-      state.lateral = _proj.lateral;
-    }
-    const relX = rv.x - state.x; const relZ = rv.z - state.z;
-    const aheadDist = relX * fwdX + relZ * fwdZ;
-    const sideDist = Math.abs(relX * fwdZ - relZ * fwdX);
-    if (aheadDist > 2.4 && aheadDist < 12.0 && sideDist < 1.65 && state.speedKph > 48) draftFound = true;
-    const rArc = !rv.passedMid && rv.arcDist > len * 0.75 ? rv.arcDist - len : rv.arcDist;
-    const rProg = (rv.lap - 1) * len + rArc;
-    if (rv.finished && (state.status !== "finished" || rv.finishSec < state.totalRaceSec)) ahead += 1;
-    else if (!rv.finished && state.status !== "finished" && rProg > playerProg) ahead += 1;
-  }
+  const rivalStep = stepAllRivalsAndBumps(state, track, playerProg, KART_RADIUS * 2, dt, simClockSec);
+  const ahead = rivalStep.ahead;
+  const draftFound = rivalStep.draftFound;
 
   const racerTargets = _hazardTargets.populate(state, state.lateral, state.arcDist, state.rivals);
   try {

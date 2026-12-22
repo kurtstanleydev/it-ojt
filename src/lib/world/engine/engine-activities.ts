@@ -1,24 +1,14 @@
-import { setKartMusicFinalLap, startKartRaceMusic, stopKartRaceMusic } from "@/lib/world/audio/kart-soundtrack";
+import { setKartMusicFinalLap, startKartRaceMusic, startKartVictoryMusic, stopKartRaceMusic } from "@/lib/world/audio/kart-soundtrack";
 import { updatePandesalSpatialAudio } from "@/lib/world/audio/pandesal-audio";
-import {
-  isMaleAvatarStyle,
-  PICKLEBALL_GLAM_CALLOUTS,
-} from "@/lib/world/avatar/avatar-pickleball-glam";
-import {
-  applyRenderQuality,
-  applySkyMood,
-  updateDynamicSunShadow,
-} from "@/lib/world/engine/engine-lighting";
+import { isMaleAvatarStyle, PICKLEBALL_GLAM_CALLOUTS } from "@/lib/world/avatar/avatar-pickleball-glam";
+import { applyRenderQuality, applySkyMood, updateDynamicSunShadow } from "@/lib/world/engine/engine-lighting";
 import { cancelWalkTargets, spawnDust3d } from "@/lib/world/engine/engine-path-trail";
 import { broadcastCurrentMove } from "@/lib/world/engine/engine-remote-avatars";
 import { unseatOutdoorPlayer } from "@/lib/world/engine/engine-stations";
 import type { EngineContext } from "@/lib/world/engine/engine-types";
 import { dismountVehicle } from "@/lib/world/engine/engine-vehicles";
 import { triggerWorldHaptic } from "@/lib/world/game-feel";
-import {
-  computeRacquetCameraPoseInto,
-  createRacquetCameraPoseOut,
-} from "@/lib/world/games/racquet-camera";
+import { computeRacquetCameraPoseInto, createRacquetCameraPoseOut } from "@/lib/world/games/racquet-camera";
 import type { RacquetLiveFrame } from "@/lib/world/games/racquet-sim";
 import type { NearbyInteractable } from "@/lib/world/layout";
 import { buildFullScaleKartGpArena } from "@/lib/world/outdoors/karting-gp-arena";
@@ -28,14 +18,12 @@ import { playWorldChime, setWorldSoundtrackDuck } from "@/lib/world/sfx";
 import { playKartRaceStepCues } from "@/lib/world/sfx-kart";
 import { from3dX, from3dZ } from "@/lib/world/three-room";
 import {
-  createKartRaceState,
-  snapshotKartRaceFrame,
-  stepKartRace,
-  type KartRaceConfig,
-  type KartRaceInput,
-  type KartRaceLiveFrame,
+  createKartRaceState, snapshotKartRaceFrame, stepKartRace,
+  type KartRaceConfig, type KartRaceInput, type KartRaceLiveFrame,
 } from "@/lib/world/vehicles/kart-physics";
+import { cloneKartFrameForReact } from "@/lib/world/vehicles/kart-snapshot";
 import { getKartTrackSpec } from "@/lib/world/vehicles/kart-gp-tracks";
+import { applyKartWinnerMontageCamera, resetActiveKartWinnerMontage, startActiveKartWinnerMontage } from "@/lib/world/vehicles/kart-winner-montage";
 
 const KART_INPUT_SCRATCH: KartRaceInput = {
   throttle: 0,
@@ -45,23 +33,6 @@ const KART_INPUT_SCRATCH: KartRaceInput = {
   useItem: false,
 };
 const RACQUET_CAM_SCRATCH = createRacquetCameraPoseOut();
-
-function cloneKartFrameForReact(src: KartRaceLiveFrame): KartRaceLiveFrame {
-  return {
-    ...src,
-    items: {
-      ...src.items,
-      itemBoxes: [...src.items.itemBoxes], itemBoxRespawn: [...src.items.itemBoxRespawn],
-      coinsActive: [...src.items.coinsActive],
-      cratesActive: [...src.items.cratesActive],
-      bananas: src.items.bananas.map((b) => ({ ...b })), oilBombs: src.items.oilBombs.map((o) => ({ ...o })),
-      springTraps: src.items.springTraps.map((s) => ({ ...s })), fakeBoxes: src.items.fakeBoxes.map((f) => ({ ...f })),
-      fireworks: src.items.fireworks.map((f) => ({ ...f })), shells: src.items.shells.map((s) => ({ ...s })),
-      blueShell: { ...src.items.blueShell },
-    },
-    player: { ...src.player }, rivals: src.rivals.map((r) => ({ ...r })),
-  };
-}
 
 function snapKartChaseCamera(ctx: EngineContext, frame: KartRaceLiveFrame): void {
   const { camera, orbit } = ctx;
@@ -120,6 +91,7 @@ export function startKartRace(ctx: EngineContext, config?: KartRaceConfig): void
 
   const st = createKartRaceState(ctx.activeKartConfig);
   ctx.activeKartRace = st;
+  resetActiveKartWinnerMontage();
   const frame = snapshotKartRaceFrame(st);
   ctx.activeKartFrame = frame;
   ctx.activeKartArena.syncFrame(frame);
@@ -136,11 +108,15 @@ export function startKartRace(ctx: EngineContext, config?: KartRaceConfig): void
 }
 
 export function restartKartRace(ctx: EngineContext, config?: KartRaceConfig): void {
-  if (!ctx.activeKartRace || !ctx.activeKartArena) {
-    startKartRace(ctx, config);
+  const nextCfg = config ? { ...ctx.activeKartConfig, ...config } : ctx.activeKartConfig;
+  const trackChanged = nextCfg.trackId && ctx.activeKartArena && nextCfg.trackId !== ctx.activeKartArena.trackId;
+  const kartChanged = nextCfg.kartId && ctx.activeKartArena && nextCfg.kartId !== ctx.activeKartArena.kartId;
+  if (!ctx.activeKartRace || !ctx.activeKartArena || trackChanged || kartChanged) {
+    startKartRace(ctx, nextCfg);
     return;
   }
-  if (config) ctx.activeKartConfig = { ...config };
+  ctx.activeKartConfig = { ...nextCfg };
+  resetActiveKartWinnerMontage();
   const st = createKartRaceState(ctx.activeKartConfig);
   ctx.activeKartRace = st;
   const frame = ctx.activeKartFrame ? snapshotKartRaceFrame(st, ctx.activeKartFrame) : snapshotKartRaceFrame(st);
@@ -159,7 +135,8 @@ export function stopKartRace(ctx: EngineContext): void {
   if (!ctx.activeKartRace && !ctx.activeKartFrame && !ctx.activeKartArena) return;
   ctx.activeKartRace = null;
   ctx.activeKartFrame = null;
-  ctx.kartTouch = { throttle: 0, brake: 0, drift: 0, steer: 0, useItem: false };
+  resetActiveKartWinnerMontage();
+  ctx.kartTouch = { throttle: 0, brake: 0, drift: 0, steer: 0, useItem: false, useAbility: false };
 
   if (ctx.activeKartArena) {
     ctx.scene.remove(ctx.activeKartArena.root);
@@ -224,7 +201,10 @@ export function stepActiveKartRaceSim(ctx: EngineContext, dt: number, nowMs: num
   const prevAbilitySeq = st.abilitySeq, prevThreat = st.incomingThreat;
   stepKartRace(st, KART_INPUT_SCRATCH, dt, nowMs);
   if (st.lap === 3 && prevLap < 3) setKartMusicFinalLap(true);
-  if (prevStatus !== "finished" && st.status === "finished") stopKartRaceMusic();
+  if (prevStatus !== "finished" && st.status === "finished") {
+    startKartVictoryMusic(st.position === 1);
+    startActiveKartWinnerMontage(ctx.reducedMotion);
+  }
 
   // Zero-GC in-place snapshot update every frame; clone only on 65ms React HUD tick!
   const frame: KartRaceLiveFrame = ctx.activeKartFrame
@@ -381,6 +361,10 @@ export function stepActiveRacquetSim(ctx: EngineContext, dt: number): boolean {
 export function applyActivityCamera(ctx: EngineContext, dt: number): boolean {
   const { camera, orbit, desiredTargetScratch } = ctx;
   if (!ctx.activeInterior && ctx.activeKartFrame) {
+    if (ctx.activeKartFrame.status === "finished") {
+      applyKartWinnerMontageCamera(camera, orbit.lookAt, ctx.activeKartFrame, dt, ctx.reducedMotion);
+      return true;
+    }
     const p = ctx.activeKartFrame.player;
     const isPortrait = camera.aspect < 0.95;
     const baseFov = isPortrait ? 54 : 46;

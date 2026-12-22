@@ -86,7 +86,7 @@ export function buildSculptedGoKartMesh(
     color: "#38BDF8", emissive: "#38BDF8", emissiveIntensity: 0.14, roughness: 0.2, metalness: 0.25,
   });
 
-  // Floorpan, wrap-around safety bumpers, rear diffuser strakes & red brake caliper
+  // Floorpan, wrap-around safety bumpers, rear diffuser strakes, double-wishbone suspension & brake ducts
   place(bodyPivot, new three.Mesh(softBox(three, 0.8, 0.085, 1.68, 0.022), darkMat), 0, 0.135, -0.02);
   place(bodyPivot, new three.Mesh(softBox(three, 1.12, 0.1, 0.12, 0.035), darkMat), 0, 0.145, 0.87);
   place(bodyPivot, new three.Mesh(softBox(three, 1.18, 0.12, 0.13, 0.04), darkMat), 0, 0.16, -0.86);
@@ -94,6 +94,17 @@ export function buildSculptedGoKartMesh(
     place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.026, 0.11, 0.2), darkMat), sx, 0.145, -0.84);
   }
   place(bodyPivot, new three.Mesh(softBox(three, 0.065, 0.11, 0.11, 0.015), caliperMat), -0.26, 0.245, -0.54);
+  for (const s of [-1, 1] as const) {
+    // Sculpted front upper & lower wishbone A-arms + upright brake cooling ducts (0 extra draws!)
+    place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.32, 0.022, 0.045), gunMat), s * 0.38, 0.22, 0.54, 0, s * -0.14);
+    place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.34, 0.022, 0.045), gunMat), s * 0.38, 0.155, 0.52, 0, s * 0.12);
+    place(bodyPivot, new three.Mesh(softBox(three, 0.055, 0.11, 0.12, 0.012), darkMat), s * 0.47, 0.19, 0.54);
+    // Rear suspension link + twin side-mirror aero pods + exhaust header tips
+    place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.32, 0.026, 0.05), gunMat), s * 0.39, 0.21, -0.54);
+    place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.014, 0.014, 0.1, 6), darkMat), s * 0.39, 0.43, 0.24, 0, 0, s * -0.42);
+    place(bodyPivot, new three.Mesh(softBox(three, 0.095, 0.048, 0.065, 0.012), bodyMat), s * 0.44, 0.47, 0.24, 0, 0, 0, true);
+    place(bodyPivot, new three.Mesh(new three.TorusGeometry(0.044, 0.01, 6, 10), gunMat), s * 0.16, 0.245, -1.01);
+  }
 
   // Full Chassis-Specific 3D Vehicle Silhouette (6 distinct vehicles, 0 extra draw calls!)
   buildKartChassisHull(three, bodyPivot, chassisId, {
@@ -101,9 +112,13 @@ export function buildSculptedGoKartMesh(
   });
   place(bodyPivot, new three.Mesh(new three.PlaneGeometry(0.3, 0.22), new three.MeshLambertMaterial({ map: makeNumberTex(three, numberText, accentHex, anisotropy) })), 0, 0.36, 0.56, -Math.PI * 0.42);
 
-  // Rear rain/boost LED bar, bucket seat & steering column
+  // Rear rain/boost LED bar, sculpted bucket seat w/ headrest & side bolsters, and steering column
   place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.54, 0.075, 0.075), boostGlowMat), 0, 0.24, -0.92);
   place(bodyPivot, new three.Mesh(softBox(three, 0.44, 0.4, 0.12, 0.04), seatMat), 0, 0.36, -0.28, -0.22);
+  place(bodyPivot, new three.Mesh(softBox(three, 0.28, 0.12, 0.1, 0.03), seatMat), 0, 0.58, -0.34, -0.18);
+  for (const s of [-1, 1] as const) {
+    place(bodyPivot, new three.Mesh(softBox(three, 0.07, 0.28, 0.22, 0.02), seatMat), s * 0.23, 0.34, -0.16);
+  }
   place(bodyPivot, new three.Mesh(softBox(three, 0.44, 0.09, 0.4, 0.03), seatMat), 0, 0.205, -0.08);
   place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.024, 0.028, 0.46, 7), gunMat), 0, 0.365, 0.29, -0.68);
 
@@ -159,19 +174,23 @@ export function buildSculptedGoKartMesh(
     // Aerodynamic top helmet fin + center racing crest
     place(driverHeadPivot, new three.Mesh(softBox(three, 0.032, 0.075, 0.23, 0.01), bodyMat), 0, 0.285, -0.05, -0.18);
     place(driverHeadPivot, new three.Mesh(new three.TorusGeometry(0.182, 0.022, 6, 14, Math.PI), bodyMat), 0, 0.125, 0, 0, Math.PI / 2);
-    // Dark wraparound F1 visor + chin spoiler vent
+    // Dark wraparound F1 visor, sleek brow strip & neck collar (same PBR tier -> stays 1 draw!)
     place(driverHeadPivot, new three.Mesh(softBox(three, 0.31, 0.095, 0.15, 0.028), visorMat), 0, 0.125, 0.125);
+    place(driverHeadPivot, new three.Mesh(new three.BoxGeometry(0.28, 0.022, 0.04), accentMat), 0, 0.175, 0.185);
     place(driverHeadPivot, new three.Mesh(softBox(three, 0.12, 0.045, 0.07, 0.012), visorMat), 0, 0.035, 0.17);
+    place(driverHeadPivot, new three.Mesh(new three.CylinderGeometry(0.11, 0.13, 0.055, 10), visorMat), 0, -0.01, 0);
     optimizeStaticSubtree(three, driverHeadPivot, { mergeVertexColors: true, keepRootDynamic: true, freezeMatrices: false, disposeReplaced: true });
     bodyPivot.add(driverHeadPivot);
   }
 
-  // Deep-dish racing slicks w/ 5-spoke metallic hubs & centerlock nuts (2 fronts + 1 rear axle = 3 draws!)
+  // Deep-dish racing slicks w/ 5-spoke metallic hubs, sidewall compound stripe & centerlock nuts (3 draws!)
   const rimMat = new three.MeshLambertMaterial({ color: "#E2E8F0" });
   const dishMat = new three.MeshLambertMaterial({ color: "#1E293B" });
   const nutMat = new three.MeshLambertMaterial({ color: "#F59E0B" });
+  const tireStripeMat = new three.MeshLambertMaterial({ color: accentHex });
   const addF1WheelParts = (target: THREE.Group, r: number, w: number, ox: number) => {
     place(target, new three.Mesh(new three.CylinderGeometry(r, r, w, 14), darkMat), ox, 0, 0, 0, 0, Math.PI / 2);
+    place(target, new three.Mesh(new three.TorusGeometry(r * 0.78, 0.011, 5, 14), tireStripeMat), ox + (ox < 0 ? -w * 0.505 : w * 0.505), 0, 0, 0, Math.PI / 2);
     place(target, new three.Mesh(new three.CylinderGeometry(r * 0.62, r * 0.62, w + 0.01, 12), rimMat), ox, 0, 0, 0, 0, Math.PI / 2);
     place(target, new three.Mesh(new three.CylinderGeometry(r * 0.51, r * 0.51, w + 0.014, 10), dishMat), ox, 0, 0, 0, 0, Math.PI / 2);
     for (let k = 0; k < 5; k += 1) {

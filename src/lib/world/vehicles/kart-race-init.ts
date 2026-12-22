@@ -2,7 +2,18 @@
  * Factory & item-box pickup / boost-pad helpers extracted from `kart-physics.ts`
  * so `kart-physics.ts` stays slim and strictly under the 500 LOC boundary.
  */
-import { sampleGpLoop, type GpLoopSample, type PrecomputedGpLoop } from "@/lib/world/vehicles/kart-gp-layout";
+import {
+  clampPlayerInsideTrackWall,
+  getEffectiveWallHalfWidth,
+  resolvePlayerRivalBump,
+} from "@/lib/world/vehicles/kart-collisions";
+import {
+  projectOntoGpLoopInto,
+  sampleGpLoop,
+  type GpLoopSample,
+  type GpProjectionOut,
+  type PrecomputedGpLoop,
+} from "@/lib/world/vehicles/kart-gp-layout";
 import { createInitialCrateStates } from "@/lib/world/vehicles/kart-gp-nonlinear";
 import { getKartTrackSpec, type KartTrackSpec } from "@/lib/world/vehicles/kart-gp-tracks";
 import {
@@ -17,12 +28,65 @@ import {
   createSpringTrapPool,
   KART_ROULETTE_DURATION_SEC,
   rollKartItemForPosition,
+  type KartBananaHazard,
+  type KartBlueShellProjectile,
+  type KartCoinState,
+  type KartFakeBoxHazard,
+  type KartFireworkProjectile,
+  type KartItemBoxState,
+  type KartOilBombHazard,
+  type KartShellProjectile,
+  type KartSpringTrapHazard,
 } from "@/lib/world/vehicles/kart-items";
 import type { KartRaceConfig, KartRaceMode, KartRaceState } from "@/lib/world/vehicles/kart-physics";
-import { createInitialRivals, type KartRaceDifficulty } from "@/lib/world/vehicles/kart-rivals-hazards";
+import {
+  createInitialRivals,
+  resolveRivalPackSpacing,
+  stepRivalKart,
+  type KartRaceDifficulty,
+  type RivalStepItemPools,
+} from "@/lib/world/vehicles/kart-rivals-hazards";
 import { getKartChassisSpec } from "@/lib/world/vehicles/kart-roster";
 
 const _initSample: GpLoopSample = { x: 0, z: 0, yaw: 0, turnRate: 0, segmentIndex: 0 };
+const _rivalProj: GpProjectionOut = { dist: 0, lateral: 0, segYaw: 0, cx: 0, cz: 0, segIndex: 0 };
+let _activeRivalEffectState: KartRaceState | null = null;
+const _onRivalInk = () => {
+  const st = _activeRivalEffectState;
+  if (!st || st.status !== "racing" || st.starTimer > 0 || st.shieldTimer > 0 || st.hyperJetTimer > 0) return;
+  st.inkTimer = Math.max(st.inkTimer, 3.2);
+  st.eventBanner = "INK SPLATTERED!";
+  st.eventBannerTimer = 1.0;
+};
+const _onRivalFreeze = () => {
+  const st = _activeRivalEffectState;
+  if (!st || st.status !== "racing" || st.starTimer > 0 || st.shieldTimer > 0 || st.hyperJetTimer > 0) return;
+  st.freezeTimer = Math.max(st.freezeTimer, 2.8);
+  st.speedKph *= 0.72;
+  st.eventBanner = "ICE CHILLED!";
+  st.eventBannerTimer = 1.0;
+};
+const _rivalPoolsScratch: {
+  itemBoxes: KartItemBoxState[];
+  bananas: KartBananaHazard[];
+  shells: KartShellProjectile[];
+  oilBombs: KartOilBombHazard[];
+  springTraps: KartSpringTrapHazard[];
+  fakeBoxes: KartFakeBoxHazard[];
+  fireworks: KartFireworkProjectile[];
+  blueShell: KartBlueShellProjectile | undefined;
+  coinStates: KartCoinState[];
+  playerX: number;
+  playerZ: number;
+  playerId: string;
+  onPlayerInk: () => void;
+  onPlayerFreeze: () => void;
+} = {
+  itemBoxes: [], bananas: [], shells: [], oilBombs: [], springTraps: [],
+  fakeBoxes: [], fireworks: [], blueShell: undefined, coinStates: [],
+  playerX: 0, playerZ: 0, playerId: "player",
+  onPlayerInk: _onRivalInk, onPlayerFreeze: _onRivalFreeze,
+};
 
 function gridSlot(loop: PrecomputedGpLoop, arcDist: number, lane: number) {
   sampleGpLoop(loop, arcDist, _initSample);
@@ -45,11 +109,11 @@ export function createKartRaceStateImpl(config: KartRaceConfig = {}): KartRaceSt
   const len = loop.totalLength;
   const isTimeTrial = mode === "time-trial";
   const p = isTimeTrial ? gridSlot(loop, len - 4.0, 0) : gridSlot(loop, len - 19.8, 2.4);
-  const rivals = createInitialRivals(loop, difficulty, isTimeTrial);
+  const rivals = createInitialRivals(loop, difficulty, isTimeTrial, chassis.id);
 
   return {
     trackId: track.id, kartId: chassis.id, mode, difficulty, heavyBumper: chassis.heavyBumper,
-    status: "countdown", countdownSec: 3.0, lap: 1, totalLaps: 3, lapSec: 0, totalRaceSec: 0,
+    status: "countdown", countdownSec: 3.0, lap: 1, totalLaps: 3, lapSec: 0, totalRaceSec: 0, simTimeSec: 0,
     bestLapSec: null, lastLapDeltaSec: null, position: isTimeTrial ? 1 : 6, wrongWay: false, offTrack: false, inGravel: false,
     x: p.x, elevationY: p.y, slope: 0, roadHalfWidth: track.trackHalfWidth,
     z: p.z, yaw: p.yaw, visualSlip: 0, speedKph: 0, smoothedSteer: 0, wheelSpin: 0,
@@ -134,4 +198,74 @@ export function stepKartBoxesAndPads(state: KartRaceState, track: KartTrackSpec,
       }
     }
   }
+}
+
+export interface StepRivalsResult {
+  ahead: number;
+  draftFound: boolean;
+}
+const _rivalsResScratch: StepRivalsResult = { ahead: 0, draftFound: false };
+
+/** Zero-GC step of all AI rivals, pack overtaking, player-rival bumps, drafting & race position count. */
+export function stepAllRivalsAndBumps(
+  state: KartRaceState,
+  track: KartTrackSpec,
+  playerProg: number,
+  kartDiameter: number,
+  dt: number,
+  simClockSec: number,
+): StepRivalsResult {
+  const loop = track.loop;
+  const len = loop.totalLength;
+  const fwdX = Math.sin(state.yaw);
+  const fwdZ = Math.cos(state.yaw);
+  let ahead = 0;
+  let draftFound = false;
+
+  _activeRivalEffectState = state;
+  _rivalPoolsScratch.itemBoxes = state.itemBoxes;
+  _rivalPoolsScratch.bananas = state.bananas;
+  _rivalPoolsScratch.shells = state.shells;
+  _rivalPoolsScratch.oilBombs = state.oilBombs;
+  _rivalPoolsScratch.springTraps = state.springTraps;
+  _rivalPoolsScratch.fakeBoxes = state.fakeBoxes;
+  _rivalPoolsScratch.fireworks = state.fireworks;
+  _rivalPoolsScratch.blueShell = state.blueShell;
+  _rivalPoolsScratch.coinStates = state.coinStates;
+  _rivalPoolsScratch.playerX = state.x;
+  _rivalPoolsScratch.playerZ = state.z;
+  try {
+    for (let i = 0; i < state.rivals.length; i += 1) {
+      const rv = state.rivals[i]!;
+      stepRivalKart(
+        rv, track, playerProg, state.difficulty, state.itemBoxes, state.bananas, state.shells,
+        dt, simClockSec, state.oilBombs, _rivalPoolsScratch as RivalStepItemPools,
+      );
+      if (resolvePlayerRivalBump(state, rv, kartDiameter)) {
+        projectOntoGpLoopInto(loop, state.x, state.z, _rivalProj, state.lastSegIdx);
+        state.lastSegIdx = _rivalProj.segIndex ?? -1;
+        if (Math.abs(_rivalProj.lateral) > getEffectiveWallHalfWidth(track, _rivalProj, state.x, state.z)) {
+          clampPlayerInsideTrackWall(state, track, _rivalProj);
+          projectOntoGpLoopInto(loop, state.x, state.z, _rivalProj, state.lastSegIdx);
+          state.lastSegIdx = _rivalProj.segIndex ?? -1;
+        }
+        state.lateral = _rivalProj.lateral;
+      }
+      const relX = rv.x - state.x;
+      const relZ = rv.z - state.z;
+      const aheadDist = relX * fwdX + relZ * fwdZ;
+      const sideDist = Math.abs(relX * fwdZ - relZ * fwdX);
+      if (aheadDist > 2.4 && aheadDist < 12.0 && sideDist < 1.65 && state.speedKph > 48) draftFound = true;
+      const rArc = !rv.passedMid && rv.arcDist > len * 0.75 ? rv.arcDist - len : rv.arcDist;
+      const rProg = (rv.lap - 1) * len + rArc;
+      if (rv.finished && (state.status !== "finished" || rv.finishSec < state.totalRaceSec)) ahead += 1;
+      else if (!rv.finished && state.status !== "finished" && rProg > playerProg) ahead += 1;
+    }
+    if (state.rivals.length > 1) resolveRivalPackSpacing(state.rivals, dt);
+  } finally {
+    _activeRivalEffectState = null;
+  }
+  _rivalsResScratch.ahead = ahead;
+  _rivalsResScratch.draftFound = draftFound;
+  return _rivalsResScratch;
 }

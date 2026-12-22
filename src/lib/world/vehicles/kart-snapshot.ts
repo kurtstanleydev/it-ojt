@@ -4,7 +4,7 @@
  */
 import { from3dX, from3dZ } from "@/lib/world/studio/room-types";
 import { computeDizzyIntensity, computeEasedSpinYaw } from "@/lib/world/vehicles/kart-collisions";
-import type { KartTrackId } from "@/lib/world/vehicles/kart-gp-tracks";
+import { getKartTrackSpec, type KartTrackId } from "@/lib/world/vehicles/kart-gp-tracks";
 import {
   getRoulettePreviewItem,
   KART_ROULETTE_DURATION_SEC,
@@ -18,7 +18,22 @@ import {
 } from "@/lib/world/vehicles/kart-items";
 import type { KartRaceState, KartRaceMode, KartRaceStatus, KartTurboStage } from "@/lib/world/vehicles/kart-physics";
 import type { KartRaceDifficulty } from "@/lib/world/vehicles/kart-rivals-hazards";
-import type { KartChassisId } from "@/lib/world/vehicles/kart-roster";
+import { getKartChassisSpec, type KartChassisId } from "@/lib/world/vehicles/kart-roster";
+
+export interface KartStandingEntry {
+  id: string;
+  label: string;
+  kartId: KartChassisId;
+  numberText: string;
+  bodyHex: string;
+  accentHex: string;
+  position: number;
+  isPlayer: boolean;
+  rivalIndex: number; // -1 for player, 0..4 for rival
+  finished: boolean;
+  finishSec: number;
+  progress: number;
+}
 
 export interface KartPoseFrame {
   x: number; elevationY: number; z: number; wx: number; wy: number;
@@ -31,11 +46,14 @@ export interface KartPoseFrame {
 export interface KartRaceLiveFrame {
   trackId: KartTrackId; kartId: KartChassisId; mode: KartRaceMode; difficulty: KartRaceDifficulty; totalRacers: 1 | 6;
   status: KartRaceStatus; countdownSec: number; lap: number; totalLaps: 3;
-  lapSec: number; totalRaceSec: number; bestLapSec: number | null;
+  lapSec: number; totalRaceSec: number; simTimeSec: number; bestLapSec: number | null;
   position: 1 | 2 | 3 | 4 | 5 | 6; wrongWay: boolean; speedKph: number;
   isDrifting: boolean; driftCharge: number; turboStage: KartTurboStage;
   boostActive: boolean; boostTimer: number; drafting: boolean;
   eventBanner: string | null; offTrack: boolean; inGravel: boolean;
+  winnerId: string;
+  winnerRivalIndex: number; // -1 for player, 0..4 for winning rival
+  standings: KartStandingEntry[];
   items: KartDynamicItemsSnapshot;
   player: KartPoseFrame;
   rivals: KartPoseFrame[];
@@ -68,6 +86,14 @@ function getSnapshotHazardPool(frame: KartRaceLiveFrame): SnapshotHazardEntryPoo
   return pool;
 }
 
+function makeEmptyStanding(): KartStandingEntry {
+  return {
+    id: "player", label: "You", kartId: "apex-f1", numberText: "01",
+    bodyHex: "#EF4444", accentHex: "#F8FAFC", position: 1,
+    isPlayer: true, rivalIndex: -1, finished: false, finishSec: 0, progress: 0,
+  };
+}
+
 function makeEmptyPose(): KartPoseFrame {
   return {
     x: 0, elevationY: 0, z: 0, wx: 0, wy: 0, yaw: 0, visualYaw: 0, steerAngle: 0, wheelSpin: 0,
@@ -95,9 +121,11 @@ function writePose(
 export function snapshotKartRaceFrame(state: KartRaceState, out?: KartRaceLiveFrame): KartRaceLiveFrame {
   const t: KartRaceLiveFrame = out ?? {
     trackId: state.trackId, kartId: state.kartId, mode: state.mode, difficulty: state.difficulty, totalRacers: state.mode === "time-trial" ? 1 : 6,
-    status: state.status, countdownSec: 3, lap: 1, totalLaps: 3, lapSec: 0, totalRaceSec: 0, bestLapSec: null,
+    status: state.status, countdownSec: 3, lap: 1, totalLaps: 3, lapSec: 0, totalRaceSec: 0, simTimeSec: 0, bestLapSec: null,
     position: state.position, wrongWay: false, speedKph: 0, isDrifting: false, driftCharge: 0, turboStage: 0,
     boostActive: false, boostTimer: 0, drafting: false, eventBanner: null, offTrack: false, inGravel: false,
+    winnerId: "player", winnerRivalIndex: -1,
+    standings: Array.from({ length: 1 + state.rivals.length }, () => makeEmptyStanding()),
     items: {
       heldItem: null, rouletteTimer: 0, rouletteDuration: KART_ROULETTE_DURATION_SEC,
       roulettePreview: null, rouletteTarget: null, rouletteSeq: 0, boxSmashSeq: 0, itemLockSeq: 0,
@@ -119,7 +147,7 @@ export function snapshotKartRaceFrame(state: KartRaceState, out?: KartRaceLiveFr
   t.trackId = state.trackId; t.kartId = state.kartId; t.mode = state.mode; t.difficulty = state.difficulty;
   t.totalRacers = state.mode === "time-trial" ? 1 : 6;
   t.status = state.status; t.countdownSec = state.countdownSec; t.lap = state.lap; t.totalLaps = 3;
-  t.lapSec = state.lapSec; t.totalRaceSec = state.totalRaceSec; t.bestLapSec = state.bestLapSec;
+  t.lapSec = state.lapSec; t.totalRaceSec = state.totalRaceSec; t.simTimeSec = state.simTimeSec; t.bestLapSec = state.bestLapSec;
   t.position = state.position; t.wrongWay = state.wrongWay; t.speedKph = Math.round(Math.abs(state.speedKph));
   t.isDrifting = state.isDrifting; t.driftCharge = state.driftCharge; t.turboStage = state.turboStage;
   t.boostActive = state.boostTimer > 0 || state.starTimer > 0 || state.hyperJetTimer > 0;
@@ -227,5 +255,69 @@ export function snapshotKartRaceFrame(state: KartRaceState, out?: KartRaceLiveFr
       rv.spinOutTimer > 0, computeDizzyIntensity(rv.dizzyTimer),
     );
   }
+
+  // Zero-GC sorted standings & exact winner identity (supports player OR winning rival montage!)
+  const totalCount = 1 + state.rivals.length;
+  while (t.standings.length < totalCount) t.standings.push(makeEmptyStanding());
+  if (t.standings.length > totalCount) t.standings.length = totalCount;
+  const loopLen = getKartTrackSpec(state.trackId).loop.totalLength;
+  const pSpec = getKartChassisSpec(state.kartId);
+  const pArc = state.maxCheckpoint === 0 && state.arcDist > loopLen * 0.75 ? state.arcDist - loopLen : state.arcDist;
+  const pSlot = t.standings[0]!;
+  pSlot.id = "player"; pSlot.label = "You"; pSlot.kartId = pSpec.id; pSlot.numberText = pSpec.numberText;
+  pSlot.bodyHex = pSpec.bodyHex; pSlot.accentHex = pSpec.accentHex; pSlot.isPlayer = true; pSlot.rivalIndex = -1;
+  pSlot.finished = state.status === "finished"; pSlot.finishSec = state.totalRaceSec;
+  pSlot.progress = (state.lap - 1) * loopLen + pArc;
+  for (let i = 0; i < state.rivals.length; i += 1) {
+    const rv = state.rivals[i]!;
+    const rArc = !rv.passedMid && rv.arcDist > loopLen * 0.75 ? rv.arcDist - loopLen : rv.arcDist;
+    const slot = t.standings[i + 1]!;
+    slot.id = rv.id; slot.label = rv.displayName; slot.kartId = rv.kartId; slot.numberText = rv.numberText;
+    slot.bodyHex = rv.bodyHex; slot.accentHex = rv.accentHex; slot.isPlayer = false; slot.rivalIndex = i;
+    slot.finished = rv.finished; slot.finishSec = rv.finishSec;
+    slot.progress = (rv.lap - 1) * loopLen + rArc;
+  }
+  // Insertion sort (<= 6 items, zero allocations)
+  for (let i = 1; i < t.standings.length; i += 1) {
+    const cur = t.standings[i]!;
+    let j = i - 1;
+    while (j >= 0) {
+      const prev = t.standings[j]!;
+      const curAhead =
+        cur.finished && prev.finished
+          ? cur.finishSec < prev.finishSec
+          : cur.finished !== prev.finished
+            ? cur.finished
+            : cur.progress > prev.progress;
+      if (!curAhead) break;
+      t.standings[j + 1] = prev;
+      j -= 1;
+    }
+    t.standings[j + 1] = cur;
+  }
+  for (let i = 0; i < t.standings.length; i += 1) t.standings[i]!.position = i + 1;
+  const first = t.standings[0];
+  t.winnerId = first ? first.id : "player";
+  t.winnerRivalIndex = first ? first.rivalIndex : -1;
   return t;
+}
+
+/** Clones a reusable zero-GC `KartRaceLiveFrame` into a fresh immutable snapshot for React HUD ticks. */
+export function cloneKartFrameForReact(src: KartRaceLiveFrame): KartRaceLiveFrame {
+  return {
+    ...src,
+    items: {
+      ...src.items,
+      itemBoxes: [...src.items.itemBoxes], itemBoxRespawn: [...src.items.itemBoxRespawn],
+      coinsActive: [...src.items.coinsActive],
+      cratesActive: [...src.items.cratesActive],
+      bananas: src.items.bananas.map((b) => ({ ...b })), oilBombs: src.items.oilBombs.map((o) => ({ ...o })),
+      springTraps: src.items.springTraps.map((s) => ({ ...s })), fakeBoxes: src.items.fakeBoxes.map((f) => ({ ...f })),
+      fireworks: src.items.fireworks.map((f) => ({ ...f })), shells: src.items.shells.map((s) => ({ ...s })),
+      blueShell: { ...src.items.blueShell },
+    },
+    player: { ...src.player },
+    rivals: src.rivals.map((r) => ({ ...r })),
+    standings: src.standings.map((s) => ({ ...s })),
+  };
 }

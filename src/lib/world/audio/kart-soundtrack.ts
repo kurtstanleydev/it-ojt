@@ -74,8 +74,14 @@ let ostCtx: AudioContext | null = null;
 let ostTimer: ReturnType<typeof setInterval> | null = null;
 let ostBiome: KartTrackBiome = "meadow";
 let ostFinalLap = false;
+let ostVictoryMode: "none" | "win" | "podium" = "none";
 let ostStep = 0;
 let ostNextTime = 0;
+
+const VICTORY_WIN_LEAD = [72, 76, 79, 84, 0, 83, 84, 88, 86, 0, 84, 83, 79, 81, 83, 84] as const;
+const VICTORY_WIN_BASS = [48, 55, 48, 55, 53, 60, 53, 60, 55, 62, 55, 62, 48, 55, 52, 48] as const;
+const VICTORY_PODIUM_LEAD = [69, 0, 72, 76, 79, 0, 76, 74, 72, 0, 74, 76, 72, 0, 69, 0] as const;
+const VICTORY_PODIUM_BASS = [45, 52, 45, 52, 41, 48, 41, 48, 43, 50, 43, 50, 45, 52, 48, 45] as const;
 
 function getOstCtx(): AudioContext | null {
   if (typeof window === "undefined") return null;
@@ -137,6 +143,31 @@ function scheduleKick(ctx: AudioContext, startAt: number): void {
 function tickScheduler(): void {
   const ctx = ostCtx;
   if (!ctx || ctx.state !== "running") return;
+  if (ostVictoryMode !== "none") {
+    const stepSec = 60 / 126 / 2;
+    const isWin = ostVictoryMode === "win";
+    const leadSeq = isWin ? VICTORY_WIN_LEAD : VICTORY_PODIUM_LEAD;
+    const bassSeq = isWin ? VICTORY_WIN_BASS : VICTORY_PODIUM_BASS;
+    while (ostNextTime < ctx.currentTime + 0.16) {
+      const idx = ostStep % 16;
+      const leadMidi = leadSeq[idx]!;
+      const bassMidi = bassSeq[idx]!;
+      if (leadMidi > 0) {
+        scheduleNote(ctx, isWin ? "triangle" : "sine", midiToHz(leadMidi), ostNextTime, stepSec * 0.92, 0.048, 3200);
+        if (isWin && idx % 4 === 0) {
+          scheduleNote(ctx, "sawtooth", midiToHz(leadMidi - 12), ostNextTime, stepSec * 0.85, 0.022, 1800);
+        }
+      }
+      if (bassMidi > 0) {
+        scheduleNote(ctx, "triangle", midiToHz(bassMidi), ostNextTime, stepSec * 0.82, 0.048, 920);
+      }
+      if (idx % 4 === 0) scheduleKick(ctx, ostNextTime);
+      if (idx % 4 === 2) scheduleNote(ctx, "triangle", 1360, ostNextTime, 0.03, 0.018, 3000);
+      ostNextTime += stepSec;
+      ostStep += 1;
+    }
+    return;
+  }
   const spec = BIOME_OST[ostBiome];
   const bpm = spec.bpm * (ostFinalLap ? 1.18 : 1.0);
   const stepSec = 60 / bpm / 2; // 8th-note arcade groove
@@ -169,8 +200,28 @@ export function startKartRaceMusic(biome: KartTrackBiome): void {
   if (!ctx) return;
   ostBiome = biome;
   ostFinalLap = false;
+  ostVictoryMode = "none";
   ostStep = 0;
   ostNextTime = ctx.currentTime + 0.06;
+  if (ostTimer) clearInterval(ostTimer);
+  ostTimer = setInterval(tickScheduler, 50);
+}
+
+/** Starts the celebratory championship Winner Montage fanfare & podium groove! */
+export function startKartVictoryMusic(playerWon: boolean): void {
+  const ctx = getOstCtx();
+  if (!ctx) return;
+  ostFinalLap = false;
+  ostVictoryMode = playerWon ? "win" : "podium";
+  ostStep = 0;
+  const now = ctx.currentTime;
+  const fanfare = playerWon
+    ? ([523.25, 659.25, 783.99, 1046.5] as const)
+    : ([440.0, 523.25, 659.25, 783.99] as const);
+  for (let i = 0; i < fanfare.length; i += 1) {
+    scheduleNote(ctx, "triangle", fanfare[i]!, now + i * 0.09, 0.24, 0.065, 3400);
+  }
+  ostNextTime = now + 0.42;
   if (ostTimer) clearInterval(ostTimer);
   ostTimer = setInterval(tickScheduler, 50);
 }
@@ -188,11 +239,12 @@ export function setKartMusicFinalLap(isFinal: boolean): void {
   }
 }
 
-/** Stops the Karting GP racing OST cleanly when exiting or finishing a race. */
+/** Stops the Karting GP racing or victory OST cleanly when exiting. */
 export function stopKartRaceMusic(): void {
   if (ostTimer) {
     clearInterval(ostTimer);
     ostTimer = null;
   }
   ostFinalLap = false;
+  ostVictoryMode = "none";
 }

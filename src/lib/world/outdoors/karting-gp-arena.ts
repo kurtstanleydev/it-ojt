@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
-import { isPotatoQuality } from "@/lib/world/graphics-profile";
+import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import { addGpAdventureSetpieces } from "@/lib/world/outdoors/karting-gp-adventure";
 import {
   addGpPitComplexAndLandmarks,
@@ -37,6 +37,7 @@ import {
   KART_CHASSIS_IDS,
   type KartChassisId,
 } from "@/lib/world/vehicles/kart-roster";
+import { getWinnerPoseFromFrame } from "@/lib/world/vehicles/kart-winner-montage";
 
 export interface BuiltKartGpArena {
   readonly trackId: KartTrackId;
@@ -49,6 +50,7 @@ export interface BuiltKartGpArena {
 }
 
 const SPARK_COUNT = 14;
+const CONFETTI_COUNT = 44;
 const START_LIGHT_OFFSETS = [-1.6, -0.8, 0, 0.8, 1.6] as const;
 
 function buildGpRibbonAndCurbs(three: typeof THREE, track: KartTrackSpec, anisotropy: number) {
@@ -326,7 +328,25 @@ export function buildFullScaleKartGpArena(
   const sparkMat = new three.MeshBasicMaterial({ color: "#38BDF8", transparent: true, opacity: 0.9 });
   const sparkInst = new three.InstancedMesh(new three.BoxGeometry(0.06, 0.06, 0.28), sparkMat, SPARK_COUNT);
   sparkInst.frustumCulled = false; sparkInst.visible = false;
-  root.add(playerRig.group, sparkInst);
+
+  // 1-draw celebratory 3D Victory Confetti burst (hidden during racing -> 0 draws in race, visible only in Winner Montage!)
+  const confettiInst = new three.InstancedMesh(
+    new three.PlaneGeometry(0.16, 0.1),
+    new three.MeshBasicMaterial({ color: "#FFFFFF", side: three.DoubleSide }),
+    CONFETTI_COUNT,
+  );
+  const confettiPalette = [
+    new three.Color("#FACC15"), new three.Color("#38BDF8"),
+    new three.Color("#F43F5E"), new three.Color("#F8FAFC"), new three.Color("#34D399"),
+  ];
+  for (let i = 0; i < CONFETTI_COUNT; i += 1) {
+    confettiInst.setColorAt(i, confettiPalette[i % confettiPalette.length]!);
+  }
+  if (confettiInst.instanceColor) confettiInst.instanceColor.needsUpdate = true;
+  confettiInst.frustumCulled = false;
+  confettiInst.visible = false;
+
+  root.add(playerRig.group, sparkInst, confettiInst);
   for (const rig of rivalRigs) root.add(rig.group);
 
   let quality = initialQuality;
@@ -379,6 +399,7 @@ export function buildFullScaleKartGpArena(
       sceneryGroup.visible = !isPotatoQuality(quality);
       trackProps.setQuality(quality);
       if (isPotatoQuality(quality)) sparkInst.visible = false;
+      if (isLowQuality(quality)) confettiInst.visible = false;
     },
     syncFrame(frame) {
       if (!frame) return;
@@ -393,19 +414,46 @@ export function buildFullScaleKartGpArena(
         }
         if (startLightInst.instanceColor) startLightInst.instanceColor.needsUpdate = true;
       }
-      const boostT = frame.boostActive ? 1 : frame.turboStage > 0 ? 0.54 + frame.driftCharge * 0.42 : frame.driftCharge * 0.38;
+      const isVictory = frame.status === "finished";
+      const winnerIsPlayer = frame.winnerRivalIndex < 0;
+      const boostT = isVictory && winnerIsPlayer
+        ? 0.78 + Math.sin(nowSec * 6) * 0.18
+        : frame.boostActive ? 1 : frame.turboStage > 0 ? 0.54 + frame.driftCharge * 0.42 : frame.driftCharge * 0.38;
       poseRig(
         playerRig, frame.player.x, frame.player.elevationY + frame.player.hopY, frame.player.z, frame.player.visualYaw,
         frame.player.steerAngle, frame.player.wheelSpin, frame.player.bodyRoll, frame.player.bodyPitch,
-        frame.player.trickRoll, boostT, frame.turboStage, frame.player.starActive, frame.player.dizzyIntensity, nowSec, 0,
+        frame.player.trickRoll, boostT, isVictory && winnerIsPlayer ? 2 : frame.turboStage, frame.player.starActive, frame.player.dizzyIntensity, nowSec, 0,
       );
       for (let i = 0; i < rivalRigs.length; i += 1) {
         const rv = frame.rivals[i];
         const rig = rivalRigs[i]!;
         rig.group.visible = Boolean(rv);
-        if (rv) poseRig(rig, rv.x, rv.elevationY + rv.hopY, rv.z, rv.visualYaw, rv.steerAngle, rv.wheelSpin, rv.bodyRoll, rv.bodyPitch, 0, rv.boostActive ? 0.9 : 0, 1, rv.starActive, rv.dizzyIntensity, nowSec, i + 1);
+        const isWinningRival = isVictory && frame.winnerRivalIndex === i;
+        if (rv) poseRig(rig, rv.x, rv.elevationY + rv.hopY, rv.z, rv.visualYaw, rv.steerAngle, rv.wheelSpin, rv.bodyRoll, rv.bodyPitch, 0, isWinningRival ? 0.85 : rv.boostActive ? 0.9 : 0, isWinningRival ? 2 : 1, rv.starActive, rv.dizzyIntensity, nowSec, i + 1);
       }
       trackProps.syncFrame(frame);
+
+      const showConfetti = isVictory && !isLowQuality(quality);
+      confettiInst.visible = showConfetti;
+      if (showConfetti) {
+        const wp = getWinnerPoseFromFrame(frame);
+        for (let i = 0; i < CONFETTI_COUNT; i += 1) {
+          const cycle = (nowSec * (0.48 + (i % 5) * 0.08) + i * 0.173) % 1;
+          const angle = i * 2.39996 + nowSec * 1.4;
+          const rad = 0.85 + ((i * 37) % 100) * 0.028;
+          const cy = wp.elevationY + 3.6 * (1 - cycle) + 0.25;
+          dummy.position.set(
+            wp.x + Math.cos(angle) * rad,
+            cy,
+            wp.z + Math.sin(angle) * rad,
+          );
+          dummy.rotation.set(nowSec * 4.5 + i, nowSec * 3.1 + i * 1.7, nowSec * 5.2 - i);
+          dummy.scale.setScalar(0.85 + (i % 3) * 0.22);
+          dummy.updateMatrix();
+          confettiInst.setMatrixAt(i, dummy.matrix);
+        }
+        confettiInst.instanceMatrix.needsUpdate = true;
+      }
 
       const showSparks = !isPotatoQuality(quality) && !frame.player.spinning && frame.isDrifting && frame.driftCharge > 0.14;
       sparkInst.visible = showSparks;

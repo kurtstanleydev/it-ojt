@@ -319,7 +319,7 @@ export function createGpTrackPropsController(
       const dt = prevMs > 0 ? Math.min(0.06, Math.max(0.004, (nowMs - prevMs) * 0.001)) : 0.016;
       prevMs = nowMs;
       const tSec = nowMs * 0.001;
-      const raceSec = frame.totalRaceSec;
+      const raceSec = Math.max(frame.totalRaceSec, frame.simTimeSec);
       const t = tSec * 2.6;
 
       itemBoxFx.sync(frame, tSec, dt);

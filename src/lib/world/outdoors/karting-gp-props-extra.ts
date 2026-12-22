@@ -271,7 +271,7 @@ export function createGpExtraPropsController(
       coinInst.instanceMatrix.needsUpdate = true;
 
       // 2. Crushers
-      const raceSec = frame.totalRaceSec;
+      const raceSec = Math.max(frame.totalRaceSec, frame.simTimeSec);
       for (let i = 0; i < track.crushers.length; i += 1) {
         const cr = track.crushers[i]!;
         evalCrusherInto(cr, raceSec, _crusherOut);

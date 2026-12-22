@@ -1,9 +1,10 @@
 "use client";
 
-import { AlertTriangle, Coins, Flag, Pause, RotateCcw, Trophy, Zap } from "lucide-react";
+import { AlertTriangle, Coins, Pause, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { ITEM_FRAME_TONE } from "@/components/world/world-kart-item-art";
 import { KartPowerItemArt, WorldKartItemRoulette } from "@/components/world/world-kart-item-roulette";
+import { WorldKartWinnerMontage } from "@/components/world/world-kart-winner-montage";
 import { MinigameMatchMenu } from "@/components/world/world-minigame-pause";
 import { BrakeRotorIcon, DriftSlideIcon, SteerChevronIcon, ThrottleChevronIcon } from "@/components/world/world-moto-pedal-icons";
 import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
@@ -101,7 +102,7 @@ export function WorldKartHud({
     const clearAll = () => {
       pressedRef.current = { left: false, right: false, brake: false, drift: false, gas: false };
       setPressed({ left: false, right: false, brake: false, drift: false, gas: false });
-      onKartControl({ throttle: 0, brake: 0, drift: 0, steer: 0, useItem: false });
+      onKartControl({ throttle: 0, brake: 0, drift: 0, steer: 0, useItem: false, useAbility: false });
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.preventDefault(); onSetPaused(!paused); }
@@ -111,7 +112,7 @@ export function WorldKartHud({
     return () => {
       window.removeEventListener("blur", clearAll);
       window.removeEventListener("keydown", onKeyDown);
-      onKartControl({ throttle: 0, brake: 0, drift: 0, steer: 0, useItem: false });
+      onKartControl({ throttle: 0, brake: 0, drift: 0, steer: 0, useItem: false, useAbility: false });
     };
   }, [onKartControl, onSetPaused, paused]);
 
@@ -142,9 +143,7 @@ export function WorldKartHud({
         ? "bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.75)]"
         : frame.turboStage === 1 ? "bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.65)]" : "bg-zinc-400";
   const wingCls = isCompactLandscape ? "h-[54px] w-[64px]" : "h-[62px] w-[70px]";
-  const placeLabel = isTimeTrial
-    ? "Time Trial Complete"
-    : frame.position === 1 ? "1st Place" : frame.position === 2 ? "2nd Place" : frame.position === 3 ? "3rd Place" : `${frame.position}th Place`;
+  const isFinished = frame.status === "finished";
 
   const activeItem = frame.items.roulettePreview ?? frame.items.heldItem;
   const itemReady = Boolean(frame.items.heldItem && frame.items.rouletteTimer <= 0);
@@ -190,7 +189,8 @@ export function WorldKartHud({
           </div>
         </div>
       ) : null}
-      {/* Top Bar: POS / LAP / Timer + Auto-Gas / Pause (with Iconic Center Item Box Roulette!) */}
+      {/* Top Bar: POS / LAP / Timer + Auto-Gas / Pause (hidden cleanly during Winner Montage) */}
+      {!isFinished ? (
       <div className="pointer-events-auto absolute top-2.5 right-3 left-3 flex items-center justify-between gap-2">
         <div className={cn("flex items-center gap-2 rounded-xl border border-zinc-700/85 bg-zinc-950/90 px-2.5 py-1.5 text-zinc-100 shadow-lg", uiFx.backdropBlur && "backdrop-blur-xs")}>
           <span className={cn("rounded-lg border px-2 py-0.5 font-mono text-xs font-black tabular-nums", isTimeTrial ? "border-sky-400/60 bg-sky-500/20 text-sky-200" : posTone)}>
@@ -236,6 +236,7 @@ export function WorldKartHud({
           </button>
         </div>
       </div>
+      ) : null}
 
       {/* Iconic Top-Center Mario Kart Item Box Roulette (kept mounted across pause so reel/flash never reset!) */}
       {frame.status !== "finished" ? (
@@ -262,6 +263,7 @@ export function WorldKartHud({
       ) : null}
 
       {/* Live Track Radar for Active Circuit */}
+      {!isFinished ? (
       <div className="absolute top-14 right-3 hidden overflow-hidden rounded-xl border border-zinc-700/80 bg-zinc-950/84 p-1.5 shadow-lg sm:block">
         <svg viewBox={track.radarViewBox} className="h-[96px] w-[100px]" aria-hidden="true">
           <path d={trackSvgPath} fill="none" stroke="rgba(148,163,184,0.48)" strokeWidth="22" strokeLinejoin="round" />
@@ -285,6 +287,7 @@ export function WorldKartHud({
           <circle cx={frame.player.x} cy={frame.player.z} r="12.5" fill="#EF4444" stroke="#FFFFFF" strokeWidth="4" />
         </svg>
       </div>
+      ) : null}
 
       {!paused && (frame.status === "countdown" || showGo) ? (
         <div className="absolute inset-0 flex items-center justify-center">
@@ -309,43 +312,20 @@ export function WorldKartHud({
         </div>
       ) : null}
 
-      {/* Quiet Checkered Finish Card */}
-      {frame.status === "finished" && !paused ? (
-        <div className={cn("pointer-events-auto absolute inset-0 z-40 flex items-center justify-center p-4", uiFx.scrimClass)}>
-          <div className="w-full max-w-[320px] overflow-hidden rounded-2xl border border-border bg-surface text-foreground shadow-[var(--shadow-popover)]">
-            <div className="space-y-2 p-5 text-center">
-              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-canvas text-primary">
-                {frame.position === 1 ? <Trophy className="h-5 w-5" aria-hidden="true" /> : <Flag className="h-5 w-5" aria-hidden="true" />}
-              </div>
-              <div>
-                <p className="text-[15px] font-semibold tracking-[-0.02em] text-foreground">{placeLabel}</p>
-                <p className="mt-1 font-mono text-lg font-bold text-foreground tabular-nums">{fmtTime(frame.totalRaceSec)}</p>
-                {frame.bestLapSec !== null ? (
-                  <p className="mt-0.5 font-mono text-xs text-muted-foreground tabular-nums">Best lap {fmtTime(frame.bestLapSec)}</p>
-                ) : null}
-              </div>
-            </div>
-            <div className="flex gap-2 border-t border-border bg-canvas/65 p-3.5">
-              <button
-                type="button"
-                onClick={onRestart}
-                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary text-xs font-semibold text-primary-foreground hover:opacity-92 active:scale-[0.98]"
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />Race Again
-              </button>
-              <button
-                type="button"
-                onClick={onExit}
-                className="inline-flex h-9 flex-1 items-center justify-center rounded-lg border border-border bg-surface text-xs font-medium text-foreground hover:bg-subtle active:scale-[0.98]"
-              >
-                Exit
-              </button>
-            </div>
-          </div>
-        </div>
+      {/* 3D Winner Montage Broadcast Overlay */}
+      {isFinished && !paused ? (
+        <WorldKartWinnerMontage
+          frame={frame}
+          isCompactLandscape={isCompactLandscape}
+          uiFx={uiFx}
+          onRestart={onRestart}
+          onChangeMode={onChangeMode}
+          onExit={onExit}
+        />
       ) : null}
 
       {/* Gunmetal Speedometer + 3-Stage Turbo Bar + Signature Ability Gauge */}
+      {!isFinished ? (
       <div className={cn("absolute left-1/2 -translate-x-1/2 flex flex-col items-center gap-1", isCompactLandscape ? "bottom-2.5" : "bottom-[142px] sm:bottom-3")}>
         <div className="flex items-end gap-2">
           <button
@@ -390,6 +370,7 @@ export function WorldKartHud({
           </span>
         ) : null}
       </div>
+      ) : null}
 
       {/* Touch Controls: Left Steering + Item Trigger, Right Drift / Brake / Gas */}
       {!paused && frame.status !== "finished" ? (
