@@ -121,7 +121,17 @@ export function makeGpAsphaltTex(three: typeof THREE, biome: KartTrackBiome, ani
       for (let y = 20; y < 512; y += 96) ctx.fillRect(250, y, 12, 48);
     } else if (biome === "neon") {
       ctx.fillStyle = "#F472B6";
-      for (let y = 18; y < 512; y += 88) ctx.fillRect(252, y, 8, 44);
+      for (let y = 18; y < 512; y += 88) {
+        ctx.fillRect(170, y, 6, 40);
+        ctx.fillRect(336, y, 6, 40);
+      }
+    } else if (biome !== "heritage") {
+      // Crisp subtle 3-lane racing dividers across the widened 21.2m superhighway
+      ctx.fillStyle = "rgba(241,245,249,0.28)";
+      for (let y = 18; y < 512; y += 92) {
+        ctx.fillRect(172, y, 5, 38);
+        ctx.fillRect(335, y, 5, 38);
+      }
     }
     const edge =
       biome === "neon" ? "#38BDF8"

@@ -108,7 +108,7 @@ export function createKartRaceStateImpl(config: KartRaceConfig = {}): KartRaceSt
   const loop = track.loop;
   const len = loop.totalLength;
   const isTimeTrial = mode === "time-trial";
-  const p = isTimeTrial ? gridSlot(loop, len - 4.0, 0) : gridSlot(loop, len - 19.8, 2.4);
+  const p = isTimeTrial ? gridSlot(loop, len - 4.0, 0) : gridSlot(loop, len - 19.8, 3.2);
   const rivals = createInitialRivals(loop, difficulty, isTimeTrial, chassis.id);
 
   return {
@@ -138,7 +138,7 @@ export function createKartRaceStateImpl(config: KartRaceConfig = {}): KartRaceSt
     fireworks: createFireworkPool(), shells: createShellPool(), blueShell: createBlueShellState(),
     drafting: false, eventBanner: null, eventBannerTimer: 0,
     prevDriftHeld: false, prevUseItem: false, prevUseAbility: false,
-    arcDist: isTimeTrial ? len - 4.0 : len - 19.8, lateral: isTimeTrial ? 0 : 2.4,
+    arcDist: isTimeTrial ? len - 4.0 : len - 19.8, lateral: isTimeTrial ? 0 : 3.2,
     lastSegIdx: p.segIdx, maxCheckpoint: 0, lastStepMs: 0, rivals,
   };
 }

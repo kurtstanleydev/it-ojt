@@ -48,6 +48,48 @@ function createGoldenCoinGeometry(three: typeof THREE): THREE.BufferGeometry {
   return geo;
 }
 
+function createSpringCoilGeometry(three: typeof THREE, radius: number, topR: number, height: number): THREE.BufferGeometry {
+  const geo = new three.LatheGeometry([
+    new three.Vector2(0.02, 0.0), new three.Vector2(radius, 0.02),
+    new three.Vector2(radius * 0.72, height * 0.22), new three.Vector2(radius * 0.96, height * 0.38),
+    new three.Vector2(radius * 0.72, height * 0.56), new three.Vector2(radius * 0.96, height * 0.74),
+    new three.Vector2(topR, height * 0.86), new three.Vector2(topR, height), new three.Vector2(0.02, height),
+  ], 12);
+  const pos = geo.attributes.position!;
+  const col = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i += 1) {
+    const y = pos.getY(i);
+    const isCap = y >= height * 0.82;
+    const isBase = y <= height * 0.1;
+    col[i * 3] = isCap ? 0.99 : isBase ? 0.2 : 0.85;
+    col[i * 3 + 1] = isCap ? 0.45 : isBase ? 0.22 : 0.88;
+    col[i * 3 + 2] = isCap ? 0.09 : isBase ? 0.28 : 0.92;
+  }
+  geo.setAttribute("color", new three.BufferAttribute(col, 3));
+  return geo;
+}
+
+function createFireworkRocketGeometry(three: typeof THREE): THREE.BufferGeometry {
+  const geo = new three.LatheGeometry([
+    new three.Vector2(0.02, -0.7), new three.Vector2(0.42, -0.68),
+    new three.Vector2(0.24, -0.45), new three.Vector2(0.26, 0.24),
+    new three.Vector2(0.32, 0.3), new three.Vector2(0.14, 0.62), new three.Vector2(0.01, 0.82),
+  ], 10);
+  geo.rotateX(Math.PI / 2);
+  const pos = geo.attributes.position!;
+  const col = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i += 1) {
+    const z = pos.getZ(i);
+    const nose = z > 0.26;
+    const fin = z < -0.42;
+    col[i * 3] = nose || fin ? 0.96 : 0.98;
+    col[i * 3 + 1] = nose ? 0.22 : fin ? 0.78 : 0.96;
+    col[i * 3 + 2] = nose ? 0.22 : fin ? 0.1 : 0.98;
+  }
+  geo.setAttribute("color", new three.BufferAttribute(col, 3));
+  return geo;
+}
+
 function createBlueShellMesh(three: typeof THREE): THREE.Mesh {
   const geo = new three.LatheGeometry([
     new three.Vector2(0.01, 0.0), new three.Vector2(0.68, 0.04), new three.Vector2(0.76, 0.16),
@@ -156,17 +198,17 @@ export function createGpExtraPropsController(
   crusherPadInst.instanceMatrix.needsUpdate = true;
   if (crusherPadInst.instanceColor) crusherPadInst.instanceColor.needsUpdate = true;
 
-  // 2b. Track Spring Launch Pads (1 draw, bright orange/yellow bouncy coils!)
+  // 2b. Track Spring Launch Pads (1 vertex-colored draw, sculpted 3D helical coil springs!)
   const spCount = Math.max(1, track.springPads.length);
   const springPadInst = new three.InstancedMesh(
-    new three.CylinderGeometry(1.15, 1.35, 0.28, 12),
-    new three.MeshStandardMaterial({ color: "#F97316", emissive: "#FACC15", emissiveIntensity: 0.42, roughness: 0.3 }),
+    createSpringCoilGeometry(three, 1.32, 1.18, 0.44),
+    new three.MeshStandardMaterial({ vertexColors: true, emissive: "#F59E0B", emissiveIntensity: 0.32, roughness: 0.28, metalness: 0.35 }),
     spCount,
   );
   springPadInst.visible = track.springPads.length > 0;
   track.springPads.forEach((sp, i) => {
     dummy.rotation.order = "XYZ";
-    dummy.position.set(sp.x, sp.y + 0.14, sp.z);
+    dummy.position.set(sp.x, sp.y + 0.03, sp.z);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.setScalar(1);
     dummy.updateMatrix();
@@ -174,7 +216,7 @@ export function createGpExtraPropsController(
   });
   springPadInst.instanceMatrix.needsUpdate = true;
 
-  // 3. Dynamic Hazards (Oil Bombs, Firework Rockets, Fake Item Boxes, Spring Traps — 0 draws when empty!)
+  // 3. Dynamic Hazards (Oil Bombs, Sculpted Firework Rockets, Fake Item Boxes, Coil Spring Traps — 0 draws when empty!)
   const oilBombInst = new three.InstancedMesh(
     new three.CircleGeometry(1, 18),
     new three.MeshStandardMaterial({
@@ -187,8 +229,8 @@ export function createGpExtraPropsController(
   oilBombInst.frustumCulled = false; oilBombInst.visible = false;
 
   const fireworkInst = new three.InstancedMesh(
-    new three.ConeGeometry(0.32, 1.35, 8).rotateX(Math.PI / 2),
-    new three.MeshStandardMaterial({ color: "#EF4444", emissive: "#F97316", emissiveIntensity: 0.85, roughness: 0.25 }),
+    createFireworkRocketGeometry(three),
+    new three.MeshStandardMaterial({ vertexColors: true, emissive: "#F97316", emissiveIntensity: 0.55, roughness: 0.22, metalness: 0.25 }),
     MAX_KART_FIREWORKS,
   );
   fireworkInst.frustumCulled = false; fireworkInst.visible = false;
@@ -201,8 +243,8 @@ export function createGpExtraPropsController(
   fakeBoxInst.frustumCulled = false; fakeBoxInst.visible = false;
 
   const springTrapInst = new three.InstancedMesh(
-    new three.CylinderGeometry(0.92, 1.05, 0.26, 10),
-    new three.MeshStandardMaterial({ color: "#EC4899", emissive: "#F472B6", emissiveIntensity: 0.55 }),
+    createSpringCoilGeometry(three, 1.02, 0.94, 0.38),
+    new three.MeshStandardMaterial({ vertexColors: true, emissive: "#EC4899", emissiveIntensity: 0.45, roughness: 0.3, metalness: 0.3 }),
     MAX_KART_SPRING_TRAPS,
   );
   springTrapInst.frustumCulled = false; springTrapInst.visible = false;

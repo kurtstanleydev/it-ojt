@@ -1144,9 +1144,9 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
     expect(crRace.spinOutTimer).toBeGreaterThan(0.6);
     expect(crRace.eventBanner).toBe("CRUSHED!");
 
-    // 5. 6-Kart Grid, 17 Balanced Items, 3D Elevation & Variable Widths, Signature Superpowers & Ink/i-Frames
-    expect(KART_CHASSIS_IDS).toHaveLength(6);
-    expect(KART_ITEM_ROULETTE_CYCLE).toHaveLength(17);
+    // 5. 10 Balanced Cars, 21 Balanced Items, 3D Elevation & Variable Widths, Signature Superpowers & Ink/i-Frames
+    expect(KART_CHASSIS_IDS).toHaveLength(10);
+    expect(KART_ITEM_ROULETTE_CYCLE).toHaveLength(21);
     const gp6 = createKartRaceState({ mode: "gp", trackId: "taal-obsidian-gauntlet", kartId: "neon-hypercar" });
     expect(gp6.rivals).toHaveLength(5);
     expect(snapshotKartRaceFrame(gp6).totalRacers).toBe(6);
@@ -1203,7 +1203,7 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
     expect(nlTrack.nonLinear.splitIslands.length).toBe(2);
     expect(nlTrack.nonLinear.shortcuts.length).toBeGreaterThanOrEqual(1);
     expect(nlTrack.nonLinear.megaCannons.length).toBe(2);
-    expect(nlTrack.nonLinear.surfaceZones.length).toBe(2);
+    expect(nlTrack.nonLinear.surfaceZones.length).toBe(3);
     expect(nlTrack.nonLinear.crates.length).toBe(10);
 
     // Crate smash in Jeepney Turbo -> +1 coin, +8% superpower charge, zero slowdown

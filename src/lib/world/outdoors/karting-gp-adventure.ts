@@ -149,17 +149,34 @@ export function addGpAdventureSetpieces(
     gate.rotation.y = sc.entryYaw;
     staticGroup.add(gate);
   }
-  const zoneMat = new three.MeshBasicMaterial({
-    color: "#38BDF8", transparent: true, opacity: 0.34, depthWrite: false,
-    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
-  });
-  for (const zn of track.nonLinear.surfaceZones) {
-    const strip = new three.Mesh(new three.PlaneGeometry(zn.halfWidth * 2, zn.halfLen * 2), zoneMat);
-    strip.rotation.order = "YXZ";
-    strip.rotation.y = zn.yaw;
-    strip.rotation.x = -Math.PI / 2;
-    strip.position.set(zn.x, zn.y + 0.047, zn.z);
-    staticGroup.add(strip);
+  // 1c. Laser Barrier Gate Emitter Pylons + Turbo Slalom Boost Gate Arches (merged into staticGroup -> 0 extra draws!)
+  for (const lg of track.nonLinear.laserGates) {
+    const g = new three.Group();
+    g.position.set(lg.x, lg.y, lg.z);
+    g.rotation.y = lg.yaw;
+    for (const s of [-1, 1] as const) {
+      const pylon = new three.Mesh(softBox(three, 0.72, 2.2, 0.72, 0.06), steelMat);
+      pylon.position.set(s * (lg.halfWidth + 0.38), 1.1, 0);
+      const emitter = new three.Mesh(new three.CylinderGeometry(0.24, 0.24, 0.42, 8), accentMat);
+      emitter.position.set(s * (lg.halfWidth + 0.05), 1.05, 0);
+      emitter.rotation.z = Math.PI / 2;
+      g.add(pylon, emitter);
+    }
+    staticGroup.add(g);
+  }
+  for (const sg of track.nonLinear.slalomGates) {
+    const g = new three.Group();
+    g.position.set(sg.x, sg.y, sg.z);
+    g.rotation.y = sg.yaw;
+    const arch = new three.Mesh(new three.TorusGeometry(sg.halfWidth, 0.2, 8, 18, Math.PI), glowMat);
+    arch.position.set(0, 0.35, 0);
+    for (const s of [-1, 1] as const) {
+      const base = new three.Mesh(softBox(three, 0.56, 0.7, 0.56, 0.05), accentMat);
+      base.position.set(s * sg.halfWidth, 0.35, 0);
+      g.add(base);
+    }
+    g.add(arch);
+    staticGroup.add(g);
   }
 
   // 2. Suspension Bridge Cable-Stayed Pylons crowning the highest elevated viaduct crests (y > 3.5m)

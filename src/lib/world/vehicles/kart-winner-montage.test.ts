@@ -1,14 +1,23 @@
 import * as three from "three";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildFullScaleKartGpArena } from "@/lib/world/outdoors/karting-gp-arena";
+import { buildSculptedGoKartMesh } from "@/lib/world/outdoors/karting-models";
 import { stubWorldCanvasDocument } from "@/lib/world/test-helpers";
-import { projectOntoGpLoopInto } from "@/lib/world/vehicles/kart-gp-layout";
+import { GP_TRACK_HALF_WIDTH_M, projectOntoGpLoopInto } from "@/lib/world/vehicles/kart-gp-layout";
+import { evalLaserGatePhase } from "@/lib/world/vehicles/kart-gp-nonlinear";
 import { getKartTrackSpec } from "@/lib/world/vehicles/kart-gp-tracks";
 import {
+  activatePlayerKartAbility,
+  activatePlayerKartItem,
   createKartRaceState,
   snapshotKartRaceFrame,
   stepKartRace,
 } from "@/lib/world/vehicles/kart-physics";
+import {
+  deriveTrueChassisStats,
+  KART_CHASSIS_CATALOG,
+  KART_CHASSIS_IDS,
+} from "@/lib/world/vehicles/kart-roster";
 import {
   computeKartWinnerCameraInto,
   createKartWinnerCameraOut,
@@ -161,5 +170,91 @@ describe("Karting GP Winner Montage, Post-Finish Cruise & Competitive AI", () =>
     expect(countVisibleInstanced()).toBeLessThan(finishedBalancedInstanced);
 
     arena.dispose();
+  });
+
+  it("verifies all 10 cars have truthful physics-derived stats, tight balance (308..316), and <= 12 draws each", () => {
+    stubWorldCanvasDocument();
+    expect(KART_CHASSIS_IDS).toHaveLength(10);
+    for (const id of KART_CHASSIS_IDS) {
+      const spec = KART_CHASSIS_CATALOG[id];
+      const derived = deriveTrueChassisStats(spec);
+      expect(spec.stats, `${id} truthful stats`).toEqual(derived);
+      const total = spec.stats.speed + spec.stats.accel + spec.stats.drift + spec.stats.offroad;
+      expect(total, `${id} balanced stat total=${total}`).toBeGreaterThanOrEqual(308);
+      expect(total, `${id} balanced stat total=${total}`).toBeLessThanOrEqual(316);
+
+      const rig = buildSculptedGoKartMesh(three, spec.bodyHex, spec.accentHex, spec.numberText, true, 4, undefined, id);
+      let draws = 0;
+      rig.group.traverse((o) => { if ((o as three.Mesh).isMesh) draws += 1; });
+      expect(draws, `${id} draw budget`).toBeLessThanOrEqual(12);
+    }
+  });
+
+  it("activates all 4 new items, 4 new chassis abilities, and 3 new track challenges on 21.2m widened roads", () => {
+    expect(GP_TRACK_HALF_WIDTH_M).toBe(10.6);
+    const track = getKartTrackSpec("ojt-international");
+    expect(track.nonLinear.laserGates.length).toBeGreaterThanOrEqual(2);
+    expect(track.nonLinear.slalomGates.length).toBeGreaterThanOrEqual(3);
+    expect(track.nonLinear.surfaceZones.some((z) => z.kind === "crosswind")).toBe(true);
+
+    const race = createKartRaceState({ mode: "gp", difficulty: "pro", trackId: "ojt-international", kartId: "rally-evo" });
+    race.status = "racing";
+
+    // Coin Jackpot (+4 coins + boost)
+    race.heldItem = "coin-jackpot";
+    expect(activatePlayerKartItem(race)).toBe(true);
+    expect(race.coins).toBe(4);
+    expect(race.boostTimer).toBeGreaterThan(1.0);
+
+    // Triple Shell Barrage (spawns 3 active shells)
+    race.heldItem = "turbo-barrage";
+    expect(activatePlayerKartItem(race)).toBe(true);
+    expect(race.shells.filter((s) => s.active).length).toBe(3);
+
+    // EMP Shockwave clears incoming blue shell
+    race.blueShell.active = true;
+    race.blueShell.targetId = "player";
+    race.blueShell.x = race.x + 2;
+    race.blueShell.z = race.z + 2;
+    race.heldItem = "shockwave";
+    expect(activatePlayerKartItem(race)).toBe(true);
+    expect(race.blueShell.active).toBe(false);
+
+    // Phantom Cloak grants shield + invuln + boost
+    race.heldItem = "phantom-cloak";
+    expect(activatePlayerKartItem(race)).toBe(true);
+    expect(race.shieldTimer).toBeGreaterThanOrEqual(4.5);
+
+    // New chassis signature abilities
+    for (const cid of ["rally-evo", "toda-trike", "muscle-v8", "hover-glider"] as const) {
+      const r = createKartRaceState({ mode: "gp", trackId: "ojt-international", kartId: cid });
+      r.status = "racing";
+      r.abilityCharge = 1;
+      expect(activatePlayerKartAbility(r), cid).toBe(true);
+      expect(r.boostTimer, cid).toBeGreaterThan(1.5);
+    }
+
+    // Slalom Boost Gate rewards off-line precision
+    const sg = track.nonLinear.slalomGates[0]!;
+    const slalomRace = createKartRaceState({ mode: "time-trial", trackId: "ojt-international" });
+    slalomRace.status = "racing";
+    slalomRace.x = sg.x; slalomRace.z = sg.z; slalomRace.yaw = sg.yaw; slalomRace.speedKph = 85;
+    stepKartRace(slalomRace, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, 500);
+    expect(slalomRace.eventBanner).toBe("SLALOM GATE BOOST!");
+    expect(slalomRace.boostTimer).toBeGreaterThan(1.0);
+
+    // Active Laser Barrier Gate zaps unshielded grounded karts
+    const lg = track.nonLinear.laserGates[0]!;
+    let activeT = 0;
+    for (let t = 0; t < lg.periodSec; t += 0.1) {
+      if (evalLaserGatePhase(lg, t) === "active") { activeT = t; break; }
+    }
+    const laserRace = createKartRaceState({ mode: "time-trial", trackId: "ojt-international" });
+    laserRace.status = "racing";
+    laserRace.totalRaceSec = activeT; laserRace.simTimeSec = activeT;
+    laserRace.x = lg.x; laserRace.z = lg.z; laserRace.yaw = lg.yaw; laserRace.speedKph = 80;
+    stepKartRace(laserRace, { throttle: 0, brake: 0, drift: 0, steer: 0 }, 0.02, 600);
+    expect(laserRace.eventBanner).toBe("LASER BARRIER ZAP!");
+    expect(laserRace.spinOutTimer).toBeGreaterThan(0.5);
   });
 });

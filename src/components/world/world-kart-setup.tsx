@@ -251,19 +251,19 @@ export function WorldKartSetup({
             </div>
           </div>
 
-          {/* Right: Kart Garage (6 Chassis + Signature Abilities), Race Format & Class */}
+          {/* Right: Kart Garage (10 Balanced Chassis + Signature Abilities), Race Format & Class */}
           <div className="space-y-3.5 lg:col-span-5 lg:border-l lg:border-white/10 lg:pl-6">
             {/* Kart Garage Selector */}
             <section className="space-y-2">
               <div className="flex items-center justify-between">
                 <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
-                  Kart Garage (6)
+                  Kart Garage ({KART_CHASSIS_IDS.length})
                 </p>
                 <span className="font-mono text-[10.5px] font-bold text-rose-400">
                   {kart.roleTag}
                 </span>
               </div>
-              <div role="radiogroup" aria-label="Select kart chassis" className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+              <div role="radiogroup" aria-label="Select kart chassis" className="grid max-h-[172px] grid-cols-2 gap-1.5 overflow-y-auto pr-0.5 sm:grid-cols-2">
                 {KART_CHASSIS_IDS.map((id) => {
                   const spec = KART_CHASSIS_CATALOG[id];
                   const active = id === kartId;

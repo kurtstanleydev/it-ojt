@@ -340,11 +340,11 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
   const windBonus = state.activeSurfaceZone === "wind" ? 18 : 0;
   const draftBonus = (state.drafting && !state.offTrack ? 11 : 0) + (state.magnetTimer > 0 ? 9 : 0) + windBonus;
   const baseCap = BASE_MAX_KPH + chassis.topSpeedDeltaKph + coinBonus;
-  const offroadImmune = state.starTimer > 0 || state.hyperJetTimer > 0 || state.inShortcut || (state.kartId === "baja-buggy" && state.abilityActiveTimer > 0);
+  const offroadImmune = state.starTimer > 0 || state.hyperJetTimer > 0 || state.inShortcut || ((state.kartId === "baja-buggy" || state.kartId === "rally-evo") && state.abilityActiveTimer > 0);
   const offroadCap = offroadImmune
     ? baseCap + (state.inShortcut ? 12 : 18)
     : (state.inGravel ? GRAVEL_MAX_KPH : GRASS_MAX_KPH) * chassis.offroadMult;
-  const splashScale = state.activeSurfaceZone === "splash" && !boostActive && state.kartId !== "baja-buggy" ? 0.86 : 1;
+  const splashScale = state.activeSurfaceZone === "splash" && !boostActive && state.kartId !== "baja-buggy" && state.kartId !== "rally-evo" ? 0.86 : 1;
   const freezeScale = state.freezeTimer > 0 && !boostActive ? 0.72 : 1;
   const maxKph = isSpinLocked ? 18
     : state.hyperJetTimer > 0 ? 160

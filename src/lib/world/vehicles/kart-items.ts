@@ -30,7 +30,11 @@ export type KartItemKind =
   | "triple-nitro"
   | "hyper-jet"
   | "ink-splat"
-  | "fake-box";
+  | "fake-box"
+  | "shockwave"
+  | "turbo-barrage"
+  | "coin-jackpot"
+  | "phantom-cloak";
 
 export type KartCollisionKind = "wall" | "kart" | "hazard";
 export type KartIncomingThreat = "blue-shell" | "firework" | null;
@@ -39,6 +43,7 @@ export const KART_ROULETTE_DURATION_SEC = 0.84;
 export const KART_ITEM_ROULETTE_CYCLE: readonly KartItemKind[] = [
   "nitro", "banana", "shell", "shield", "zap", "star", "blue-shell", "oil-bomb", "magnet",
   "firework", "spring-trap", "warp-portal", "ice-freeze", "triple-nitro", "hyper-jet", "ink-splat", "fake-box",
+  "shockwave", "turbo-barrage", "coin-jackpot", "phantom-cloak",
 ];
 
 export const KART_ITEM_LABELS: Record<KartItemKind, string> = {
@@ -59,6 +64,10 @@ export const KART_ITEM_LABELS: Record<KartItemKind, string> = {
   "hyper-jet": "Hyper Jet",
   "ink-splat": "Blooper Ink",
   "fake-box": "Fake Item Box",
+  shockwave: "EMP Pulse",
+  "turbo-barrage": "Triple Shell",
+  "coin-jackpot": "Gold Jackpot",
+  "phantom-cloak": "Phantom Cloak",
 };
 
 export interface KartItemBoxState { id: number; x: number; z: number; respawnTimer: number; }
@@ -130,7 +139,7 @@ export const MAX_KART_OIL_BOMBS = 4;
 export const MAX_KART_SPRING_TRAPS = 4;
 export const MAX_KART_FAKE_BOXES = 4;
 export const MAX_KART_FIREWORKS = 3;
-export const MAX_KART_SHELLS = 4;
+export const MAX_KART_SHELLS = 6;
 export const MAX_KART_COINS = 10;
 
 export function createInitialItemBoxes(slots: readonly GpItemBoxSlot[] = GP_ITEM_BOX_SLOTS): KartItemBoxState[] {
@@ -174,46 +183,49 @@ export function rollKartItemForPosition(
   const r = Math.abs(Math.sin(seed * 12.9898 + position * 78.233) * 43758.5453) % 1;
   const farBehind = distBehindLeaderM >= 45 && chaosAllowed;
   if (position === 1) {
-    if (r < 0.24) return "banana";
-    if (r < 0.46) return "shield";
-    if (r < 0.64) return "fake-box";
-    if (r < 0.78) return "oil-bomb";
-    if (r < 0.9) return "spring-trap";
-    return "magnet";
+    if (r < 0.2) return "banana";
+    if (r < 0.38) return "shield";
+    if (r < 0.54) return "fake-box";
+    if (r < 0.68) return "oil-bomb";
+    if (r < 0.8) return "spring-trap";
+    if (r < 0.9) return "shockwave";
+    return "coin-jackpot";
   }
   if (position === 2) {
-    if (r < 0.22) return "shell";
-    if (r < 0.4) return "nitro";
-    if (r < 0.56) return "firework";
-    if (r < 0.68) return "oil-bomb";
-    if (r < 0.78) return "spring-trap";
-    if (r < 0.88) return "shield";
+    if (r < 0.18) return "shell";
+    if (r < 0.32) return "nitro";
+    if (r < 0.46) return "firework";
+    if (r < 0.58) return "shockwave";
+    if (r < 0.7) return "coin-jackpot";
+    if (r < 0.82) return "shield";
+    if (r < 0.92) return "spring-trap";
     return "ink-splat";
   }
   if (position === 3) {
-    if (r < 0.18) return "triple-nitro";
-    if (r < 0.36) return "shell";
-    if (r < 0.52) return "firework";
-    if (r < 0.66) return "ice-freeze";
-    if (r < 0.78) return "magnet";
+    if (r < 0.16) return "triple-nitro";
+    if (r < 0.3) return "turbo-barrage";
+    if (r < 0.44) return "firework";
+    if (r < 0.56) return "phantom-cloak";
+    if (r < 0.68) return "ice-freeze";
+    if (r < 0.8) return "magnet";
     if (r < 0.9) return "ink-splat";
     return "warp-portal";
   }
   if (position === 4) {
-    if (r < 0.2) return "triple-nitro";
-    if (r < 0.36) return "ice-freeze";
-    if (r < 0.52) return "firework";
-    if (r < 0.66) return "warp-portal";
-    if (r < 0.8) return "star";
-    if (r < 0.9) return farBehind ? "blue-shell" : "nitro";
+    if (r < 0.18) return "triple-nitro";
+    if (r < 0.34) return "turbo-barrage";
+    if (r < 0.48) return "phantom-cloak";
+    if (r < 0.62) return "warp-portal";
+    if (r < 0.76) return "star";
+    if (r < 0.88) return farBehind ? "blue-shell" : "nitro";
     return chaosAllowed ? "zap" : "shell";
   }
   // 5th–6th place comeback firepower
-  if (r < 0.24) return farBehind ? "hyper-jet" : "star";
-  if (r < 0.46) return "star";
-  if (r < 0.64) return farBehind ? "blue-shell" : "triple-nitro";
-  if (r < 0.78) return chaosAllowed ? "zap" : "warp-portal";
-  if (r < 0.9) return "warp-portal";
+  if (r < 0.22) return farBehind ? "hyper-jet" : "star";
+  if (r < 0.4) return "star";
+  if (r < 0.56) return "phantom-cloak";
+  if (r < 0.72) return farBehind ? "blue-shell" : "turbo-barrage";
+  if (r < 0.86) return chaosAllowed ? "zap" : "warp-portal";
   return "triple-nitro";
 }
 

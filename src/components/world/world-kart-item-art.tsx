@@ -72,6 +72,22 @@ export const ITEM_FRAME_TONE: Record<KartItemKind, { ring: string; glow: string;
     ring: "border-rose-500/95 bg-zinc-950/92", glow: "shadow-[0_0_22px_rgba(244,63,94,0.5)]",
     pill: "border-rose-500/80 bg-rose-950/92 text-rose-100", touch: "border-rose-500/90 bg-zinc-950/92 text-rose-200",
   },
+  shockwave: {
+    ring: "border-cyan-400/95 bg-zinc-950/92", glow: "shadow-[0_0_24px_rgba(34,211,238,0.55)]",
+    pill: "border-cyan-400/80 bg-cyan-950/92 text-cyan-100", touch: "border-cyan-400/90 bg-zinc-950/92 text-cyan-200",
+  },
+  "turbo-barrage": {
+    ring: "border-rose-300/95 bg-zinc-950/92", glow: "shadow-[0_0_24px_rgba(244,63,94,0.55)]",
+    pill: "border-rose-400/80 bg-rose-950/92 text-rose-100", touch: "border-rose-400/90 bg-zinc-950/92 text-rose-200",
+  },
+  "coin-jackpot": {
+    ring: "border-yellow-400/95 bg-zinc-950/92", glow: "shadow-[0_0_24px_rgba(250,204,21,0.6)]",
+    pill: "border-yellow-400/80 bg-amber-950/92 text-yellow-100", touch: "border-yellow-400/90 bg-zinc-950/92 text-yellow-200",
+  },
+  "phantom-cloak": {
+    ring: "border-violet-300/95 bg-zinc-950/92", glow: "shadow-[0_0_24px_rgba(167,139,250,0.55)]",
+    pill: "border-violet-400/80 bg-violet-950/92 text-violet-100", touch: "border-violet-400/90 bg-zinc-950/92 text-violet-200",
+  },
 };
 
 /** Bold crafted arcade SVG art for all 17 Karting GP power items + empty rainbow `?` cube. */
@@ -226,6 +242,43 @@ export function KartPowerItemArt({ kind, className, charges }: { kind: KartItemK
       <svg viewBox="0 0 44 44" className={className} aria-hidden="true">
         <circle cx="22" cy="22" r="15.5" fill="#0EA5E9" fillOpacity="0.28" stroke="#38BDF8" strokeWidth="2.2" />
         <polygon points="22,9 32.5,15 32.5,29 22,35 11.5,29 11.5,15" fill="#38BDF8" fillOpacity="0.48" stroke="#E0F2FE" strokeWidth="1.8" />
+      </svg>
+    );
+  }
+  if (kind === "shockwave") {
+    return (
+      <svg viewBox="0 0 44 44" className={className} aria-hidden="true">
+        <circle cx="22" cy="22" r="16" fill="none" stroke="#22D3EE" strokeWidth="2.5" strokeDasharray="5 3" />
+        <circle cx="22" cy="22" r="10.5" fill="none" stroke="#38BDF8" strokeWidth="2.4" />
+        <circle cx="22" cy="22" r="5" fill="#E0F2FE" />
+      </svg>
+    );
+  }
+  if (kind === "turbo-barrage") {
+    return (
+      <svg viewBox="0 0 44 44" className={className} aria-hidden="true">
+        <circle cx="13" cy="28" r="7.5" fill="#E11D48" stroke="#FFFFFF" strokeWidth="1.5" />
+        <circle cx="31" cy="28" r="7.5" fill="#E11D48" stroke="#FFFFFF" strokeWidth="1.5" />
+        <circle cx="22" cy="15" r="8" fill="#F43F5E" stroke="#FFFFFF" strokeWidth="1.8" />
+        <text x="35" y="13" textAnchor="middle" fontSize="10.5" fontWeight="900" fill="#FFFFFF">×3</text>
+      </svg>
+    );
+  }
+  if (kind === "coin-jackpot") {
+    return (
+      <svg viewBox="0 0 44 44" className={className} aria-hidden="true">
+        <circle cx="17" cy="26" r="10" fill="#F59E0B" stroke="#FEF08A" strokeWidth="1.8" />
+        <circle cx="27" cy="18" r="10.5" fill="#FACC15" stroke="#FFFFFF" strokeWidth="1.8" />
+        <text x="27" y="22.5" textAnchor="middle" fontSize="12" fontWeight="900" fill="#78350F">+4</text>
+      </svg>
+    );
+  }
+  if (kind === "phantom-cloak") {
+    return (
+      <svg viewBox="0 0 44 44" className={className} aria-hidden="true">
+        <path d="M12 34 L12 20 C12 12 16 7 22 7 C28 7 32 12 32 20 L32 34 L27 30 L22 34 L17 30 Z" fill="#A78BFA" fillOpacity="0.88" stroke="#F5F3FF" strokeWidth="1.8" />
+        <circle cx="18.5" cy="19" r="2.2" fill="#0F172A" />
+        <circle cx="25.5" cy="19" r="2.2" fill="#0F172A" />
       </svg>
     );
   }

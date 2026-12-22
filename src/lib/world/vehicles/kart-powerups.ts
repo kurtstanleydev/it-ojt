@@ -226,6 +226,36 @@ export function activateKartPowerItem(
       }
     }
     setBanner(state, "COIN MAGNET!", 1.15);
+  } else if (item === "shockwave") {
+    for (let i = 0; i < state.rivals.length; i += 1) {
+      const rv = state.rivals[i]!;
+      if ((rv.x - state.x) ** 2 + (rv.z - state.z) ** 2 > 16 * 16) continue;
+      if (rv.shieldTimer > 0) rv.shieldTimer = 0;
+      else if (rv.starTimer <= 0) { triggerRivalSpinOut(rv, 0.95, 2.0, i % 2 === 0 ? 1 : -1); rv.speedKph *= 0.55; }
+    }
+    for (let i = 0; i < state.shells.length; i += 1) {
+      const sh = state.shells[i]!;
+      if (sh.active && sh.ownerId !== "player" && (sh.x - state.x) ** 2 + (sh.z - state.z) ** 2 <= 22 * 22) sh.active = false;
+    }
+    for (let i = 0; i < state.fireworks.length; i += 1) {
+      const fw = state.fireworks[i]!;
+      if (fw.active && fw.ownerId !== "player" && (fw.x - state.x) ** 2 + (fw.z - state.z) ** 2 <= 24 * 24) fw.active = false;
+    }
+    if (state.blueShell.active && state.blueShell.targetId === "player" && (state.blueShell.x - state.x) ** 2 + (state.blueShell.z - state.z) ** 2 <= 26 * 26) state.blueShell.active = false;
+    state.shieldTimer = Math.max(state.shieldTimer, 1.5);
+    setBanner(state, "EMP SHOCKWAVE!", 1.2);
+  } else if (item === "turbo-barrage") {
+    for (const off of [-2.6, 0, 2.6] as const) spawnKartShell(state.shells, "player", state.arcDist, state.lateral + off, state.x, state.z, state.yaw);
+    setBanner(state, "TRIPLE SHELL BARRAGE!", 1.15);
+  } else if (item === "coin-jackpot") {
+    state.coins = Math.min(MAX_KART_COINS, state.coins + 4); state.coinSeq += 1;
+    state.boostTimer = Math.max(state.boostTimer, 1.25 * boostMult); state.boostPeakKph = Math.max(state.boostPeakKph, 128); state.speedKph = Math.max(state.speedKph, 118);
+    setBanner(state, "GOLD JACKPOT! +4 COINS", 1.2);
+  } else if (item === "phantom-cloak") {
+    state.shieldTimer = Math.max(state.shieldTimer, 4.5); state.invulnTimer = Math.max(state.invulnTimer ?? 0, 4.5);
+    state.boostTimer = Math.max(state.boostTimer, 4.5 * boostMult); state.boostPeakKph = Math.max(state.boostPeakKph, 126);
+    state.inkTimer = 0; state.freezeTimer = 0;
+    setBanner(state, "PHANTOM CLOAK!", 1.25);
   } else if (item === "zap") {
     for (let i = 0; i < state.rivals.length; i += 1) {
       const rv = state.rivals[i]!;
@@ -300,6 +330,30 @@ export function activateKartSignatureAbility(
     state.boostTimer = Math.max(state.boostTimer, 2.0);
     state.boostPeakKph = Math.max(state.boostPeakKph, 130);
     setBanner(state, "DUNE HOPPER!", 1.25);
+  } else if (chassis.id === "rally-evo") {
+    state.abilityActiveTimer = 3.2; state.boostTimer = Math.max(state.boostTimer, 2.2);
+    state.boostPeakKph = Math.max(state.boostPeakKph, 132); state.speedKph = Math.max(state.speedKph, 126); state.freezeTimer = 0;
+    setBanner(state, "ANTI-LAG BURST!", 1.25);
+  } else if (chassis.id === "toda-trike") {
+    state.abilityActiveTimer = 2.8; state.shieldTimer = Math.max(state.shieldTimer, 2.8);
+    state.boostTimer = Math.max(state.boostTimer, 2.0); state.boostPeakKph = Math.max(state.boostPeakKph, 130); state.speedKph = Math.max(state.speedKph, 122);
+    for (let i = 0; i < state.rivals.length; i += 1) {
+      const rv = state.rivals[i]!;
+      if ((rv.x - state.x) ** 2 + (rv.z - state.z) ** 2 <= 16 * 16) { state.coins = Math.min(MAX_KART_COINS, state.coins + 2); state.coinSeq += 1; break; }
+    }
+    setBanner(state, "PASADA NITRO!", 1.25);
+  } else if (chassis.id === "muscle-v8") {
+    state.abilityActiveTimer = 2.6; state.boostTimer = Math.max(state.boostTimer, 2.6);
+    state.boostPeakKph = Math.max(state.boostPeakKph, 138); state.speedKph = Math.max(state.speedKph, 130);
+    for (let i = 0; i < state.rivals.length; i += 1) {
+      const rv = state.rivals[i]!;
+      if ((rv.x - state.x) ** 2 + (rv.z - state.z) ** 2 <= 10 * 10) { triggerRivalSpinOut(rv, 0.85, 1.8, i % 2 === 0 ? 1 : -1); rv.speedKph *= 0.62; }
+    }
+    setBanner(state, "SUPERCHARGER ROAR!", 1.25);
+  } else if (chassis.id === "hover-glider") {
+    state.abilityActiveTimer = 3.0; state.airVy = Math.max(state.airVy, 9.2);
+    state.boostTimer = Math.max(state.boostTimer, 2.4); state.boostPeakKph = Math.max(state.boostPeakKph, 136); state.speedKph = Math.max(state.speedKph, 128);
+    setBanner(state, "AERO GLIDE!", 1.25);
   } else {
     state.abilityActiveTimer = 3.2;
     state.boostTimer = Math.max(state.boostTimer, 3.2);

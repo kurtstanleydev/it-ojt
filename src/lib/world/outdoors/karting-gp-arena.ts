@@ -232,9 +232,9 @@ export function buildFullScaleKartGpArena(
   sfPlane.rotation.x = -Math.PI / 2; sfPlane.position.set(sfX, 0.045, sfZ);
   staticGroup.add(sfPlane);
 
-  // Widened staggered 6-Kart F1 U-shaped starting grid boxes matching `createInitialRivals` (±2.4m lanes)
+  // Widened staggered 6-Kart F1 U-shaped starting grid boxes matching `createInitialRivals` (±3.2m lanes)
   const gridMat = new three.MeshLambertMaterial({ color: "#F8FAFC", polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-  for (const [gxOff, gzOff] of [[-2.4, 3.8], [2.4, 7.0], [-2.4, 10.2], [2.4, 13.4], [-2.4, 16.6], [2.4, 19.8]] as const) {
+  for (const [gxOff, gzOff] of [[-3.2, 3.8], [3.2, 7.0], [-3.2, 10.2], [3.2, 13.4], [-3.2, 16.6], [3.2, 19.8]] as const) {
     const bar = new three.Mesh(new three.PlaneGeometry(2.2, 0.2), gridMat);
     bar.rotation.x = -Math.PI / 2; bar.position.set(sfX + gxOff, 0.045, sfZ + gzOff);
     staticGroup.add(bar);
@@ -315,7 +315,7 @@ export function buildFullScaleKartGpArena(
 
   const sharedShadow = createSoftRadialTexture(three, "rgba(10,14,22,0.58)", "rgba(10,14,22,0)");
   const playerSpec = getKartChassisSpec(kartId);
-  const rivalChassisIds = KART_CHASSIS_IDS.filter((id) => id !== playerSpec.id);
+  const rivalChassisIds = KART_CHASSIS_IDS.filter((id) => id !== playerSpec.id).slice(0, 5);
   const playerRig = buildSculptedGoKartMesh(
     three, playerSpec.bodyHex, playerSpec.accentHex, playerSpec.numberText, true, anisotropy, sharedShadow, playerSpec.id,
   );

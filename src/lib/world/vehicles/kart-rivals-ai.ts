@@ -91,11 +91,11 @@ export function createInitialRivals(
   const skillScale = difficulty === "apex" ? 0.34 : difficulty === "pro" ? 0.54 : 0.8;
   const rivalChassisIds = KART_CHASSIS_IDS.filter((id) => id !== playerKartId);
   const specs = [
-    ["rival-1", len - 3.8, -2.4, -2.0, 0.4, 100.5 + kphBonus, skillScale] as const,
-    ["rival-2", len - 7.0, 2.4, 2.0, 1.6, 98.8 + kphBonus, skillScale + 0.04] as const,
-    ["rival-3", len - 10.2, -2.4, 0.2, 2.8, 97.0 + kphBonus, skillScale + 0.08] as const,
-    ["rival-4", len - 13.4, 2.4, -1.6, 4.0, 95.2 + kphBonus, skillScale + 0.12] as const,
-    ["rival-5", len - 16.6, -2.4, 1.6, 5.2, 93.5 + kphBonus, skillScale + 0.16] as const,
+    ["rival-1", len - 3.8, -3.2, -3.2, 0.4, 100.5 + kphBonus, skillScale] as const,
+    ["rival-2", len - 7.0, 3.2, 3.2, 1.6, 98.8 + kphBonus, skillScale + 0.04] as const,
+    ["rival-3", len - 10.2, -3.2, 0.2, 2.8, 97.0 + kphBonus, skillScale + 0.08] as const,
+    ["rival-4", len - 13.4, 3.2, -2.4, 4.0, 95.2 + kphBonus, skillScale + 0.12] as const,
+    ["rival-5", len - 16.6, -3.2, 2.4, 5.2, 93.5 + kphBonus, skillScale + 0.16] as const,
   ];
   return specs.map(([id, arc, lane, baseLane, phase, kph, skill], idx) => {
     sampleGpLoop(loop, arc, _rvSample);
@@ -139,8 +139,8 @@ export function resolveRivalPackSpacing(rivals: AiRivalInternal[], dt: number): 
       if (dSq < 2.25 * 2.25) {
         const push = (2.25 - Math.sqrt(Math.max(1e-4, dSq))) * Math.min(1, dt * 8);
         const dir = a.laneOffset >= b.laneOffset ? 1 : -1;
-        a.laneOffset = Math.max(-5.8, Math.min(5.8, a.laneOffset + dir * push * 0.55));
-        b.laneOffset = Math.max(-5.8, Math.min(5.8, b.laneOffset - dir * push * 0.55));
+        a.laneOffset = Math.max(-8.8, Math.min(8.8, a.laneOffset + dir * push * 0.55));
+        b.laneOffset = Math.max(-8.8, Math.min(8.8, b.laneOffset - dir * push * 0.55));
       }
     }
   }
@@ -329,37 +329,23 @@ export function stepRivalKart(
     if (rv.itemUseTimer <= 0) {
       const item = rv.heldItem;
       rv.heldItem = null;
-      if (item === "nitro" || item === "triple-nitro") {
-        rv.boostTimer = Math.max(rv.boostTimer, item === "triple-nitro" ? 2.5 : 1.5);
-      } else if (item === "star" || item === "hyper-jet") {
-        rv.starTimer = 4.6;
-        rv.boostTimer = Math.max(rv.boostTimer, 4.6);
-      } else if (item === "warp-portal") {
-        rv.arcDist = (rv.arcDist + 24) % len;
-        rv.boostTimer = Math.max(rv.boostTimer, 1.1);
-      } else if (item === "shield" || item === "magnet") {
-        rv.shieldTimer = 5.5;
-      } else if (item === "banana") {
-        spawnKartBanana(bananas, rv.id, rv.x, rv.z, rv.yaw);
-      } else if (item === "spring-trap" && extras?.springTraps) {
-        spawnKartSpringTrap(extras.springTraps, rv.id, rv.x, rv.z, rv.yaw);
-      } else if (item === "fake-box" && extras?.fakeBoxes) {
-        spawnKartFakeBox(extras.fakeBoxes, rv.id, rv.x, rv.z, rv.yaw);
-      } else if (item === "oil-bomb" && oilBombs) {
-        spawnKartOilBomb(oilBombs, rv.id, rv.x, rv.z, rv.yaw);
-      } else if (item === "firework" && extras?.fireworks) {
-        spawnKartFirework(extras.fireworks, rv.id, rv.x, rv.z, rv.yaw);
-      } else if (item === "blue-shell" && extras?.blueShell && !extras.blueShell.active && rvProgNow < playerProg - 30) {
-        spawnKartBlueShell(extras.blueShell, rv.id, extras.playerId ?? "player", rv.arcDist, rv.laneOffset, rv.x, rv.z, rv.yaw);
-      } else if (item === "ink-splat" && isPro && extras?.onPlayerInk && rvProgNow < playerProg) {
-        extras.onPlayerInk();
-      } else if (item === "ice-freeze" && isPro && extras?.onPlayerFreeze && extras.playerX !== undefined && extras.playerZ !== undefined) {
-        if ((rv.x - extras.playerX) ** 2 + (rv.z - extras.playerZ) ** 2 <= 24 * 24) extras.onPlayerFreeze();
-      } else if (item === "shell" || item === "blue-shell" || item === "firework") {
-        spawnKartShell(shells, rv.id, rv.arcDist, rv.laneOffset, rv.x, rv.z, rv.yaw);
-      } else {
-        spawnKartBanana(bananas, rv.id, rv.x, rv.z, rv.yaw);
-      }
+      if (item === "nitro" || item === "triple-nitro") rv.boostTimer = Math.max(rv.boostTimer, item === "triple-nitro" ? 2.5 : 1.5);
+      else if (item === "star" || item === "hyper-jet") { rv.starTimer = 4.6; rv.boostTimer = Math.max(rv.boostTimer, 4.6); }
+      else if (item === "warp-portal") { rv.arcDist = (rv.arcDist + 24) % len; rv.boostTimer = Math.max(rv.boostTimer, 1.1); }
+      else if (item === "shield" || item === "magnet" || item === "phantom-cloak") { rv.shieldTimer = 5.5; if (item === "phantom-cloak") rv.boostTimer = Math.max(rv.boostTimer, 3.2); }
+      else if (item === "coin-jackpot") { rv.coins = Math.min(MAX_KART_COINS, rv.coins + 4); rv.boostTimer = Math.max(rv.boostTimer, 1.2); }
+      else if (item === "shockwave") rv.shieldTimer = Math.max(rv.shieldTimer, 2.0);
+      else if (item === "turbo-barrage") { spawnKartShell(shells, rv.id, rv.arcDist, rv.laneOffset - 2.2, rv.x, rv.z, rv.yaw); spawnKartShell(shells, rv.id, rv.arcDist, rv.laneOffset + 2.2, rv.x, rv.z, rv.yaw); }
+      else if (item === "banana") spawnKartBanana(bananas, rv.id, rv.x, rv.z, rv.yaw);
+      else if (item === "spring-trap" && extras?.springTraps) spawnKartSpringTrap(extras.springTraps, rv.id, rv.x, rv.z, rv.yaw);
+      else if (item === "fake-box" && extras?.fakeBoxes) spawnKartFakeBox(extras.fakeBoxes, rv.id, rv.x, rv.z, rv.yaw);
+      else if (item === "oil-bomb" && oilBombs) spawnKartOilBomb(oilBombs, rv.id, rv.x, rv.z, rv.yaw);
+      else if (item === "firework" && extras?.fireworks) spawnKartFirework(extras.fireworks, rv.id, rv.x, rv.z, rv.yaw);
+      else if (item === "blue-shell" && extras?.blueShell && !extras.blueShell.active && rvProgNow < playerProg - 30) spawnKartBlueShell(extras.blueShell, rv.id, extras.playerId ?? "player", rv.arcDist, rv.laneOffset, rv.x, rv.z, rv.yaw);
+      else if (item === "ink-splat" && isPro && extras?.onPlayerInk && rvProgNow < playerProg) extras.onPlayerInk();
+      else if (item === "ice-freeze" && isPro && extras?.onPlayerFreeze && extras.playerX !== undefined && extras.playerZ !== undefined && (rv.x - extras.playerX) ** 2 + (rv.z - extras.playerZ) ** 2 <= 24 * 24) extras.onPlayerFreeze();
+      else if (item === "shell" || item === "blue-shell" || item === "firework") spawnKartShell(shells, rv.id, rv.arcDist, rv.laneOffset, rv.x, rv.z, rv.yaw);
+      else spawnKartBanana(bananas, rv.id, rv.x, rv.z, rv.yaw);
     }
   }
 
@@ -479,7 +465,7 @@ export function stepRivalKart(
       }
     }
   }
-  const apexBias = Math.max(-4.1, Math.min(4.1, -_rvSample.turnRate * (isApex ? 72 : 62)));
+  const apexBias = Math.max(-5.8, Math.min(5.8, -_rvSample.turnRate * (isApex ? 82 : 70)));
   const weave = rv.finished ? 0 : Math.sin(simTimeSec * 0.48 + rv.lanePhase) * (isApex ? 0.35 : isPro ? 0.6 : 1.0);
   const rawLane = hazardSteer !== 0
     ? hazardSteer
@@ -488,7 +474,9 @@ export function stepRivalKart(
       : rv.baseLane * 0.45 + apexBias + weave + aimBias * 0.6;
   const roadHw = (_rvSample.halfWidth ?? track.trackHalfWidth) - 1.1;
   const desiredLane = Math.max(-roadHw, Math.min(roadHw, rawLane));
-  rv.laneOffset += (desiredLane - rv.laneOffset) * Math.min(1, dt * (isApex ? 4.8 : isPro ? 3.8 : 2.5));
+  const maxLaneStep = (isApex ? 26 : isPro ? 22 : 16) * dt;
+  const laneDelta = (desiredLane - rv.laneOffset) * Math.min(1, dt * (isApex ? 4.8 : isPro ? 3.8 : 2.5));
+  rv.laneOffset += Math.max(-maxLaneStep, Math.min(maxLaneStep, laneDelta));
   rv.x = _rvSample.x - Math.cos(_rvSample.yaw) * rv.laneOffset;
   rv.y = _rvSample.y ?? 0;
   rv.z = _rvSample.z + Math.sin(_rvSample.yaw) * rv.laneOffset;

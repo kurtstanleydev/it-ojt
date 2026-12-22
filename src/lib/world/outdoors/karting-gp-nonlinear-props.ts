@@ -10,6 +10,7 @@ import type * as THREE from "three";
 import { isPotatoQuality } from "@/lib/world/graphics-profile";
 import { softBox } from "@/lib/world/model-geometry";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
+import { evalLaserGatePhase } from "@/lib/world/vehicles/kart-gp-nonlinear";
 import type { KartTrackSpec } from "@/lib/world/vehicles/kart-gp-tracks";
 import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
 
@@ -83,7 +84,41 @@ export function createGpNonLinearPropsController(
   crateInst.frustumCulled = false;
   crateInst.visible = nl.crates.length > 0;
 
-  root.add(cannonPadInst, cannonRingInst, crateInst);
+  // 3. Pulsing Laser Barrier Beams (1 instanced draw, hidden when all gates are idle!)
+  const laserCount = Math.max(1, nl.laserGates.length);
+  const laserBeamInst = new three.InstancedMesh(
+    new three.BoxGeometry(1, 0.24, 0.22),
+    new three.MeshBasicMaterial({ color: "#FFFFFF", transparent: true, opacity: 0.9, toneMapped: false }),
+    laserCount,
+  );
+  laserBeamInst.frustumCulled = false;
+  laserBeamInst.visible = false;
+
+  // 4. All Biome Surface Physics Zones batched into 1 frustum-culled InstancedMesh (saves 2 draws vs separate meshes!)
+  const zoneCount = Math.max(1, nl.surfaceZones.length);
+  const surfaceZoneInst = new three.InstancedMesh(
+    new three.PlaneGeometry(1, 1),
+    new three.MeshBasicMaterial({
+      color: "#FFFFFF", transparent: true, opacity: 0.34, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    }),
+    zoneCount,
+  );
+  surfaceZoneInst.visible = nl.surfaceZones.length > 0;
+  nl.surfaceZones.forEach((zn, i) => {
+    dummy.rotation.order = "YXZ";
+    dummy.position.set(zn.x, zn.y + 0.047, zn.z);
+    dummy.rotation.set(-Math.PI / 2, zn.yaw, 0);
+    dummy.scale.set(zn.halfWidth * 2, zn.halfLen * 2, 1);
+    dummy.updateMatrix();
+    surfaceZoneInst.setMatrixAt(i, dummy.matrix);
+    const hex = zn.kind === "crosswind" ? 0xf59e0b : zn.kind === "ice-wet" ? 0x93c5fd : zn.kind === "splash" ? 0x14b8a6 : 0x38bdf8;
+    surfaceZoneInst.setColorAt(i, colorScratch.setHex(hex));
+  });
+  surfaceZoneInst.instanceMatrix.needsUpdate = true;
+  if (surfaceZoneInst.instanceColor) surfaceZoneInst.instanceColor.needsUpdate = true;
+
+  root.add(cannonPadInst, cannonRingInst, crateInst, laserBeamInst, surfaceZoneInst);
 
   return {
     setQuality(nextQuality) {
@@ -142,6 +177,35 @@ export function createGpNonLinearPropsController(
         crateInst.setMatrixAt(i, dummy.matrix);
       }
       if (nl.crates.length > 0) crateInst.instanceMatrix.needsUpdate = true;
+
+      // Pulsing Laser Barrier Beams (hidden when idle -> 0 draws while safe!)
+      let anyLaser = false;
+      const raceClock = Math.max(frame.totalRaceSec, frame.simTimeSec);
+      for (let i = 0; i < nl.laserGates.length; i += 1) {
+        const lg = nl.laserGates[i]!;
+        const phase = evalLaserGatePhase(lg, raceClock);
+        if (phase === "active" || phase === "warn") {
+          anyLaser = true;
+          dummy.rotation.order = "YXZ";
+          dummy.position.set(lg.x, lg.y + 1.05, lg.z);
+          dummy.rotation.set(0, lg.yaw, 0);
+          const thickness = phase === "active" ? 1.15 : 0.42 + Math.sin(tSec * 22) * 0.16;
+          dummy.scale.set(lg.halfWidth * 2, thickness, thickness);
+          dummy.updateMatrix();
+          laserBeamInst.setMatrixAt(i, dummy.matrix);
+          laserBeamInst.setColorAt(i, colorScratch.setHex(phase === "active" ? 0xf43f5e : 0xfacc15));
+        } else {
+          dummy.position.set(0, -10, 0);
+          dummy.scale.setScalar(0.001);
+          dummy.updateMatrix();
+          laserBeamInst.setMatrixAt(i, dummy.matrix);
+        }
+      }
+      laserBeamInst.visible = anyLaser;
+      if (anyLaser) {
+        laserBeamInst.instanceMatrix.needsUpdate = true;
+        if (laserBeamInst.instanceColor) laserBeamInst.instanceColor.needsUpdate = true;
+      }
     },
   };
 }

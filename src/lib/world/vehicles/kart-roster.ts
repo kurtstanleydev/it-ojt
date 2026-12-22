@@ -1,6 +1,6 @@
 /**
- * Playable Karting GP Chassis Roster (6 distinct classes matching the 6-kart grid,
- * each with unique 3D body kit, physics stats, and rechargeable Beach Buggy-style Signature Ability).
+ * Playable Karting GP Chassis Roster (10 distinct balanced vehicles,
+ * each with unique 3D body kit, physics-derived UI stats, and Signature Ability).
  * Pure data — zero Three.js imports.
  */
 
@@ -10,19 +10,13 @@ export type KartChassisId =
   | "jeepney-turbo"
   | "cyber-blade"
   | "baja-buggy"
-  | "neon-hypercar";
+  | "neon-hypercar"
+  | "rally-evo"
+  | "toda-trike"
+  | "muscle-v8"
+  | "hover-glider";
 
-export interface KartChassisSpec {
-  readonly id: KartChassisId;
-  readonly name: string;
-  readonly shortName: string;
-  readonly roleTag: string;
-  readonly tagline: string;
-  readonly abilityName: string;
-  readonly abilityDesc: string;
-  readonly bodyHex: string;
-  readonly accentHex: string;
-  readonly numberText: string;
+export interface KartChassisPhysicsStats {
   /** Top speed offset in kph relative to BASE_MAX_KPH (98). */
   readonly topSpeedDeltaKph: number;
   /** Acceleration multiplier (0.85..1.20). */
@@ -41,13 +35,46 @@ export interface KartChassisSpec {
   readonly jumpMult: number;
   /** Heavy chassis flag: wins neutral bumps & resists cone pushback. */
   readonly heavyBumper: boolean;
-  /** UI stat bars (1..100). */
+}
+
+export interface KartChassisSpec extends KartChassisPhysicsStats {
+  readonly id: KartChassisId;
+  readonly name: string;
+  readonly shortName: string;
+  readonly roleTag: string;
+  readonly tagline: string;
+  readonly abilityName: string;
+  readonly abilityDesc: string;
+  readonly bodyHex: string;
+  readonly accentHex: string;
+  readonly numberText: string;
+  /** UI stat bars (1..100) derived 1:1 from the true physics multipliers above. */
   readonly stats: {
     readonly speed: number;
     readonly accel: number;
     readonly drift: number;
     readonly offroad: number;
   };
+}
+
+function clampStat(v: number, min = 50, max = 100): number {
+  return Math.max(min, Math.min(max, Math.round(v)));
+}
+
+/** Computes truthful 0..100 UI stat bars directly from actual physics multipliers. */
+export function deriveTrueChassisStats(p: KartChassisPhysicsStats): KartChassisSpec["stats"] {
+  return {
+    speed: clampStat(78 + p.topSpeedDeltaKph * 2.75, 55, 100),
+    accel: clampStat(78 + (p.accelMult - 1.0) * 140, 55, 100),
+    drift: clampStat(78 + (p.driftMult - 1.0) * 85 + (p.steerMult - 1.0) * 85, 55, 100),
+    offroad: clampStat(72 + (p.offroadMult - 1.0) * 65 + (p.jumpMult - 1.0) * 45, 50, 100),
+  };
+}
+
+function defineChassis(
+  raw: Omit<KartChassisSpec, "stats">,
+): KartChassisSpec {
+  return { ...raw, stats: deriveTrueChassisStats(raw) };
 }
 
 export const KART_CHASSIS_IDS: readonly KartChassisId[] = [
@@ -57,10 +84,14 @@ export const KART_CHASSIS_IDS: readonly KartChassisId[] = [
   "cyber-blade",
   "baja-buggy",
   "neon-hypercar",
+  "rally-evo",
+  "toda-trike",
+  "muscle-v8",
+  "hover-glider",
 ] as const;
 
 export const KART_CHASSIS_CATALOG: Readonly<Record<KartChassisId, KartChassisSpec>> = {
-  "apex-f1": {
+  "apex-f1": defineChassis({
     id: "apex-f1",
     name: "Apex F1-01",
     shortName: "Apex F1",
@@ -74,15 +105,14 @@ export const KART_CHASSIS_CATALOG: Readonly<Record<KartChassisId, KartChassisSpe
     topSpeedDeltaKph: 0,
     accelMult: 1.0,
     driftMult: 1.0,
-    offroadMult: 1.0,
-    boostMult: 1.0,
+    offroadMult: 1.06,
+    boostMult: 1.04,
     steerMult: 1.0,
     driftSlipMult: 1.0,
-    jumpMult: 1.0,
+    jumpMult: 1.02,
     heavyBumper: false,
-    stats: { speed: 78, accel: 76, drift: 78, offroad: 68 },
-  },
-  "drift-gt": {
+  }),
+  "drift-gt": defineChassis({
     id: "drift-gt",
     name: "Touge Drift GT",
     shortName: "Drift GT",
@@ -93,40 +123,38 @@ export const KART_CHASSIS_CATALOG: Readonly<Record<KartChassisId, KartChassisSpe
     bodyHex: "#10B981",
     accentHex: "#FACC15",
     numberText: "86",
-    topSpeedDeltaKph: -3,
-    accelMult: 1.14,
-    driftMult: 1.25,
-    offroadMult: 1.06,
-    boostMult: 1.05,
-    steerMult: 1.18,
-    driftSlipMult: 1.24,
-    jumpMult: 1.02,
+    topSpeedDeltaKph: -4,
+    accelMult: 1.06,
+    driftMult: 1.15,
+    offroadMult: 0.82,
+    boostMult: 1.08,
+    steerMult: 1.11,
+    driftSlipMult: 1.22,
+    jumpMult: 0.98,
     heavyBumper: false,
-    stats: { speed: 72, accel: 92, drift: 98, offroad: 74 },
-  },
-  "jeepney-turbo": {
+  }),
+  "jeepney-turbo": defineChassis({
     id: "jeepney-turbo",
     name: "Jeepney Turbo",
     shortName: "Jeepney",
     roleTag: "HEAVY TANK",
-    tagline: "Chromed Pinoy muscle kart: highest top speed, off-road grip & bash bumper.",
+    tagline: "Chromed Pinoy muscle kart with blistering top speed, off-road grip & bash bumper.",
     abilityName: "Chrome Ram Wave",
     abilityDesc: "Radial shockwave knocks nearby rivals aside + 3.2s shield armor.",
     bodyHex: "#F59E0B",
     accentHex: "#DC2626",
     numberText: "69",
-    topSpeedDeltaKph: 7,
-    accelMult: 0.91,
-    driftMult: 0.9,
-    offroadMult: 1.38,
-    boostMult: 0.96,
-    steerMult: 0.88,
-    driftSlipMult: 0.86,
-    jumpMult: 0.94,
+    topSpeedDeltaKph: 6,
+    accelMult: 0.88,
+    driftMult: 0.91,
+    offroadMult: 1.36,
+    boostMult: 0.98,
+    steerMult: 0.9,
+    driftSlipMult: 0.88,
+    jumpMult: 0.96,
     heavyBumper: true,
-    stats: { speed: 96, accel: 66, drift: 64, offroad: 98 },
-  },
-  "cyber-blade": {
+  }),
+  "cyber-blade": defineChassis({
     id: "cyber-blade",
     name: "BGC Cyber Blade",
     shortName: "Cyber Blade",
@@ -138,60 +166,141 @@ export const KART_CHASSIS_CATALOG: Readonly<Record<KartChassisId, KartChassisSpe
     accentHex: "#F472B6",
     numberText: "99",
     topSpeedDeltaKph: 4,
-    accelMult: 1.07,
-    driftMult: 1.08,
-    offroadMult: 0.94,
-    boostMult: 1.22,
-    steerMult: 1.1,
-    driftSlipMult: 1.08,
-    jumpMult: 1.12,
+    accelMult: 1.03,
+    driftMult: 1.05,
+    offroadMult: 0.72,
+    boostMult: 1.18,
+    steerMult: 1.04,
+    driftSlipMult: 1.06,
+    jumpMult: 1.04,
     heavyBumper: false,
-    stats: { speed: 90, accel: 84, drift: 86, offroad: 62 },
-  },
-  "baja-buggy": {
+  }),
+  "baja-buggy": defineChassis({
     id: "baja-buggy",
     name: "Baja Dune Buggy",
     shortName: "Baja Buggy",
     roleTag: "OFF-ROAD",
-    tagline: "Beach Buggy roll-cage jumper built to dominate shortcuts, gravel & big air.",
+    tagline: "Roll-cage jumper built to dominate shortcuts, gravel traps & big air ramps.",
     abilityName: "Dune Hopper",
     abilityDesc: "High-arc jump launch + 4.0s 100% off-road & shortcut speed immunity.",
     bodyHex: "#F97316",
     accentHex: "#38BDF8",
     numberText: "44",
-    topSpeedDeltaKph: -1,
-    accelMult: 1.12,
-    driftMult: 1.04,
-    offroadMult: 1.48,
-    boostMult: 1.12,
-    steerMult: 1.08,
-    driftSlipMult: 1.1,
-    jumpMult: 1.26,
+    topSpeedDeltaKph: -4,
+    accelMult: 1.02,
+    driftMult: 0.94,
+    offroadMult: 1.32,
+    boostMult: 1.08,
+    steerMult: 0.92,
+    driftSlipMult: 1.08,
+    jumpMult: 1.16,
     heavyBumper: false,
-    stats: { speed: 76, accel: 88, drift: 82, offroad: 100 },
-  },
-  "neon-hypercar": {
+  }),
+  "neon-hypercar": defineChassis({
     id: "neon-hypercar",
     name: "Neon Hypercar",
     shortName: "Hypercar",
     roleTag: "TOP SPEED",
-    tagline: "Low-slung Le Mans plasma coupe with blinding straight-line pace.",
+    tagline: "Low-slung Le Mans plasma coupe with maximum straight-line pace.",
     abilityName: "Overclock Surge",
     abilityDesc: "3.2s 140 kph plasma burst + instant +3 Golden Coins.",
     bodyHex: "#8B5CF6",
     accentHex: "#22D3EE",
     numberText: "07",
     topSpeedDeltaKph: 8,
-    accelMult: 1.02,
-    driftMult: 0.96,
-    offroadMult: 0.88,
-    boostMult: 1.18,
-    steerMult: 0.96,
-    driftSlipMult: 0.92,
+    accelMult: 1.01,
+    driftMult: 0.98,
+    offroadMult: 0.78,
+    boostMult: 1.14,
+    steerMult: 0.98,
+    driftSlipMult: 0.94,
     jumpMult: 1.0,
     heavyBumper: false,
-    stats: { speed: 100, accel: 82, drift: 74, offroad: 56 },
-  },
+  }),
+  "rally-evo": defineChassis({
+    id: "rally-evo",
+    name: "WRC Rally Evo",
+    shortName: "Rally Evo",
+    roleTag: "AWD LAUNCH",
+    tagline: "All-wheel-drive rally rocket with explosive corner exits & gravel traction.",
+    abilityName: "Anti-Lag Burst",
+    abilityDesc: "Instant 132 kph turbo launch + 3.2s off-road, ice & splash immunity.",
+    bodyHex: "#2563EB",
+    accentHex: "#FACC15",
+    numberText: "22",
+    topSpeedDeltaKph: -3,
+    accelMult: 1.09,
+    driftMult: 0.94,
+    offroadMult: 1.16,
+    boostMult: 1.06,
+    steerMult: 0.95,
+    driftSlipMult: 1.12,
+    jumpMult: 1.0,
+    heavyBumper: false,
+  }),
+  "toda-trike": defineChassis({
+    id: "toda-trike",
+    name: "TODA Turbo Sidecar",
+    shortName: "TODA Trike",
+    roleTag: "STREET KING",
+    tagline: "Iconic Pinoy stainless sidecar racer with heavy ramming mass & snappy launch.",
+    abilityName: "Pasada Nitro",
+    abilityDesc: "2.8s shield + 130 kph turbo surge & steals +2 Coins from nearby rivals.",
+    bodyHex: "#16A34A",
+    accentHex: "#F8FAFC",
+    numberText: "88",
+    topSpeedDeltaKph: -1,
+    accelMult: 1.05,
+    driftMult: 0.93,
+    offroadMult: 1.2,
+    boostMult: 1.04,
+    steerMult: 0.94,
+    driftSlipMult: 0.92,
+    jumpMult: 1.0,
+    heavyBumper: true,
+  }),
+  "muscle-v8": defineChassis({
+    id: "muscle-v8",
+    name: "Retro V8 Muscle",
+    shortName: "Muscle V8",
+    roleTag: "DRAG MUSCLE",
+    tagline: "Supercharged blower-hood coupe with brutal straight-line torque & heavy bumper.",
+    abilityName: "Supercharger Roar",
+    abilityDesc: "2.6s 138 kph drag blast + shockwave push on adjacent rivals.",
+    bodyHex: "#B91C1C",
+    accentHex: "#F59E0B",
+    numberText: "70",
+    topSpeedDeltaKph: 7,
+    accelMult: 1.06,
+    driftMult: 0.89,
+    offroadMult: 0.98,
+    boostMult: 1.06,
+    steerMult: 0.89,
+    driftSlipMult: 1.14,
+    jumpMult: 0.98,
+    heavyBumper: true,
+  }),
+  "hover-glider": defineChassis({
+    id: "hover-glider",
+    name: "Aero Hover-Glider",
+    shortName: "Hover-Glider",
+    roleTag: "AIR GLIDER",
+    tagline: "Twin-pod wing racer built for sweeping drifts, aerial boost rings & long jumps.",
+    abilityName: "Aero Glide",
+    abilityDesc: "High-altitude boost leap clearing ground hazards at 136 kph.",
+    bodyHex: "#06B6D4",
+    accentHex: "#E879F9",
+    numberText: "11",
+    topSpeedDeltaKph: 2,
+    accelMult: 0.93,
+    driftMult: 1.08,
+    offroadMult: 0.8,
+    boostMult: 1.16,
+    steerMult: 1.07,
+    driftSlipMult: 1.15,
+    jumpMult: 1.24,
+    heavyBumper: false,
+  }),
 };
 
 export function getKartChassisSpec(id?: KartChassisId): KartChassisSpec {

@@ -90,10 +90,10 @@ export interface GpProjectionOut {
   segIndex?: number;
 }
 
-export const GP_TRACK_HALF_WIDTH_M = 8.4;
-export const GP_CURB_OUTER_M = 9.15;
-export const GP_WALL_HALF_WIDTH_M = 11.4;
-export const GP_ITEM_BOX_SPACING_M = 5.2;
+export const GP_TRACK_HALF_WIDTH_M = 10.6;
+export const GP_CURB_OUTER_M = 11.4;
+export const GP_WALL_HALF_WIDTH_M = 13.6;
+export const GP_ITEM_BOX_SPACING_M = 6.2;
 export const GP_START_FINISH_POS: GpPoint2D = { x: 104, z: 24 };
 
 const SUBDIVS = 8;
@@ -418,10 +418,10 @@ export const GP_OIL_SLICKS: readonly GpOilSlickSpec[] = ([
   [28, 2.4, 2.0], [64, -2.3, 2.05], [86, 2.3, 1.95], [104, -2.4, 2.0], [122, 2.2, 2.05], [148, -2.2, 2.0],
 ] as const).map(([idx, lat, radius]) => ({ ...placeSpotOnSpline(GP_SPLINE_POINTS, idx, lat), radius }));
 export const GP_CHICANE_CONES: readonly GpConeObstacleSpec[] = ([
-  [38, -6.2], [39, -6.2], [43, 6.2], [44, 6.2], [96, 6.2], [97, 6.2], [101, -6.2], [102, -6.2], [144, -6.2], [145, -6.2],
+  [38, -7.8], [39, -7.8], [43, 7.8], [44, 7.8], [96, 7.8], [97, 7.8], [101, -7.8], [102, -7.8], [144, -7.8], [145, -7.8],
 ] as const).map(([idx, lat]) => ({ ...placeSpotOnSpline(GP_SPLINE_POINTS, idx, lat), radius: 0.72 }));
 export const GP_SWEEPERS: readonly GpSweeperSpec[] = ([
-  [58, 5.6, 1.55, 0.2], [114, 5.6, 1.75, 2.1], [146, 5.8, 1.65, 4.0],
+  [58, 7.4, 1.55, 0.2], [114, 7.4, 1.75, 2.1], [146, 7.6, 1.65, 4.0],
 ] as const).map(([idx, amp, spd, phase]) => placeSweeperOnSpline(GP_SPLINE_POINTS, idx, amp, spd, phase));
 export const GP_PULSE_HAZARDS: readonly GpPulseHazardSpec[] = ([
   [74, 0.0, 2.55, 5.2, 1.65, 1.15, 0.6],

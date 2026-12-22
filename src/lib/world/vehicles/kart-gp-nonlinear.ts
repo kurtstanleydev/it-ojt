@@ -16,7 +16,28 @@ import {
 } from "@/lib/world/vehicles/kart-gp-layout";
 import type { KartTrackBiome } from "@/lib/world/vehicles/kart-gp-track-blueprints";
 
-export type GpSurfaceZoneKind = "wind" | "ice-wet" | "splash";
+export type GpSurfaceZoneKind = "wind" | "ice-wet" | "splash" | "crosswind";
+
+export interface GpLaserGateSpec {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly yaw: number;
+  readonly halfWidth: number;
+  readonly periodSec: number;
+  readonly activeDurSec: number;
+  readonly warnDurSec: number;
+  readonly phaseOffsetSec: number;
+}
+
+export interface GpSlalomGateSpec {
+  readonly id: number;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly yaw: number;
+  readonly halfWidth: number;
+}
 
 export interface GpSplitIslandSpec {
   readonly x: number;
@@ -79,6 +100,17 @@ export interface GpNonLinearFeatures {
   readonly megaCannons: readonly GpMegaCannonSpec[];
   readonly surfaceZones: readonly GpSurfaceZoneSpec[];
   readonly crates: readonly GpDestructibleCrateSpec[];
+  readonly laserGates: readonly GpLaserGateSpec[];
+  readonly slalomGates: readonly GpSlalomGateSpec[];
+}
+
+/** Evaluates whether a Laser Barrier Gate is currently idle / warning / active (zero GC). */
+export function evalLaserGatePhase(spec: GpLaserGateSpec, elapsedSec: number): "idle" | "warn" | "active" {
+  const period = Math.max(1.2, spec.periodSec);
+  const t = ((elapsedSec + spec.phaseOffsetSec) % period + period) % period;
+  if (t < spec.activeDurSec) return "active";
+  if (t >= period - spec.warnDurSec) return "warn";
+  return "idle";
 }
 
 const _projScratch: GpProjectionOut = { dist: 0, lateral: 0, segYaw: 0, cx: 0, cy: 0, cz: 0 };
@@ -122,12 +154,12 @@ export function buildTrackNonLinearFeatures(
     if (pickedShort.length >= 2) break;
     if (pickedShort.some((p) => Math.min(Math.abs(p - cand.idx), n - Math.abs(p - cand.idx)) < 34)) continue;
     pickedShort.push(cand.idx);
-    const entry = placeSpotOnSpline(pts, (cand.idx - 4 + n) % n, cand.side * 6.8);
-    const apex = placeSpotOnSpline(pts, cand.idx, cand.side * 10.2);
+    const entry = placeSpotOnSpline(pts, (cand.idx - 4 + n) % n, cand.side * 8.6);
+    const apex = placeSpotOnSpline(pts, cand.idx, cand.side * 12.2);
     projectOntoGpLoopInto(loop, entry.x, entry.z, _projScratch);
     shortcuts.push({
       entryX: entry.x, entryY: _projScratch.cy ?? 0, entryZ: entry.z, entryYaw: entry.yaw,
-      midX: apex.x, midY: 0, midZ: apex.z, radius: 9.8,
+      midX: apex.x, midY: 0, midZ: apex.z, radius: 10.6,
     });
   }
 
@@ -141,26 +173,27 @@ export function buildTrackNonLinearFeatures(
     return { x: p.x, y: loop.pointsY[k] ?? 0, z: p.z, yaw: p.yaw, radius: 2.8, lap2Only };
   });
 
-  // 4. Two Biome Surface Physics Zones (Tailwind Strip + Biome Ice/Wet/Splash Grip Zone)
+  // 4. Three Biome Surface Physics Zones (Tailwind, Exposed Crosswind Gust, and Biome Ice/Wet/Splash Grip!)
   const secondaryKind: GpSurfaceZoneKind =
     biome === "coastal" ? "splash" : biome === "touge" || biome === "neon" ? "ice-wet" : "splash";
   const surfaceZones: GpSurfaceZoneSpec[] = ([
     [36, "wind", 0.0],
+    [84, "crosswind", 0.0],
     [118, secondaryKind, 0.0],
   ] as const).map(([idx, kind, lat]) => {
     const k = idx % n;
     const p = placeSpotOnSpline(pts, k, lat);
     return {
       kind, x: p.x, y: loop.pointsY[k] ?? 0, z: p.z, yaw: p.yaw,
-      halfWidth: Math.max(4.6, (loop.halfWidths[k] ?? 8.4) - 1.4),
-      halfLen: 9.5,
+      halfWidth: Math.max(5.8, (loop.halfWidths[k] ?? 10.6) - 1.4),
+      halfLen: 10.5,
     };
   });
 
-  // 5. Ten Smashable Adventure Crates placed in inviting clusters along shoulders & split lanes
+  // 5. Ten Smashable Adventure Crates placed across the widened 21.2m shoulders & split lanes
   const crateSpecs: ReadonlyArray<readonly [number, number]> = [
-    [16, -4.4], [17, 4.4], [24, 4.2], [42, -4.5], [70, 4.5],
-    [88, -4.2], [105, 4.4], [124, -4.5], [142, 4.4], [156, -4.2],
+    [16, -5.8], [17, 5.8], [24, 5.6], [42, -6.0], [70, 6.0],
+    [88, -5.6], [105, 5.8], [124, -6.0], [142, 5.8], [156, -5.6],
   ];
   const crates: GpDestructibleCrateSpec[] = crateSpecs.map(([idx, lat], id) => {
     const k = idx % n;
@@ -168,7 +201,32 @@ export function buildTrackNonLinearFeatures(
     return { id, x: p.x, y: loop.pointsY[k] ?? 0, z: p.z, yaw: p.yaw };
   });
 
-  return { splitIslands, shortcuts, megaCannons, surfaceZones, crates };
+  // 6. Two Pulsing Laser Barrier Gates (timing/jump/shield challenge across the road!)
+  const laserGates: GpLaserGateSpec[] = ([
+    [72, 4.9, 1.5, 1.05, 0.3],
+    [140, 4.7, 1.5, 1.0, 2.2],
+  ] as const).map(([idx, periodSec, activeDurSec, warnDurSec, phaseOffsetSec]) => {
+    const k = idx % n;
+    const p = placeSpotOnSpline(pts, k, 0);
+    return {
+      x: p.x, y: loop.pointsY[k] ?? 0, z: p.z, yaw: p.yaw,
+      halfWidth: Math.max(6.2, (loop.halfWidths[k] ?? 10.6) - 0.6),
+      periodSec, activeDurSec, warnDurSec, phaseOffsetSec,
+    };
+  });
+
+  // 7. Three High-Risk Turbo Slalom Boost Gates placed off-line (rewarding precision lines!)
+  const slalomGates: GpSlalomGateSpec[] = ([
+    [30, -5.8],
+    [94, 5.8],
+    [150, -5.6],
+  ] as const).map(([idx, lat], id) => {
+    const k = idx % n;
+    const p = placeSpotOnSpline(pts, k, lat);
+    return { id, x: p.x, y: loop.pointsY[k] ?? 0, z: p.z, yaw: p.yaw, halfWidth: 2.35 };
+  });
+
+  return { splitIslands, shortcuts, megaCannons, surfaceZones, crates, laserGates, slalomGates };
 }
 
 export function createInitialCrateStates(crates: readonly GpDestructibleCrateSpec[]): KartCrateState[] {
@@ -216,6 +274,7 @@ export interface NonLinearStepActor {
   lap: number;
   x: number;
   z: number;
+  yaw: number;
   airY: number;
   airVy: number;
   speedKph: number;
@@ -223,11 +282,20 @@ export interface NonLinearStepActor {
   boostPeakKph: number;
   starTimer: number;
   shieldTimer: number;
+  invulnTimer?: number;
+  spinOutTimer: number;
+  spinOutDuration: number;
+  spinOutDir: -1 | 1;
+  dizzyTimer: number;
   heavyBumper: boolean;
   abilityCharge: number;
   coins: number;
   coinSeq: number;
   cannonCooldown: number;
+  pulseCooldown: number;
+  padCooldown: number;
+  simTimeSec: number;
+  totalRaceSec: number;
   activeSurfaceZone: GpSurfaceZoneKind | null;
   inShortcut: boolean;
   crateStates: KartCrateState[];
@@ -262,8 +330,13 @@ export function stepKartNonLinearFeatures(
     state.eventBannerTimer = 1.05;
   }
 
-  // 2. Biome Surface Physics Zones (Tailwind +18 kph, Slippery Ice/Wet, Shallow Splash)
+  // 2. Biome Surface Physics Zones (Tailwind +18 kph, Slippery Ice/Wet, Shallow Splash, Crosswind Gust!)
   state.activeSurfaceZone = evalActiveSurfaceZone(features.surfaceZones, state.x, state.z, state.airY);
+  if (state.activeSurfaceZone === "crosswind" && state.airY <= 0.25 && state.starTimer <= 0 && !state.heavyBumper) {
+    const gust = 1.65 * dt;
+    state.x += Math.cos(state.yaw) * gust;
+    state.z -= Math.sin(state.yaw) * gust;
+  }
 
   // 3. Split-Island Central Divider Deflection (gently pushes kart into Left or Right lane — never traps!)
   if (state.airY < 1.2) {
@@ -320,6 +393,62 @@ export function stepKartNonLinearFeatures(
         if (!smashFree) state.speedKph *= 0.91;
         state.eventBanner = "CRATE SMASH! +1 COIN";
         state.eventBannerTimer = 0.85;
+        break;
+      }
+    }
+  }
+
+  // 6. Pulsing Laser Barrier Gates (clear by timing safe window, jumping > 0.85m, or shield/star!)
+  const simClock = Math.max(state.totalRaceSec, state.simTimeSec);
+  if (state.airY < 0.85 && state.pulseCooldown <= 0) {
+    for (let i = 0; i < features.laserGates.length; i += 1) {
+      const lg = features.laserGates[i]!;
+      if (evalLaserGatePhase(lg, simClock) !== "active") continue;
+      const dx = state.x - lg.x;
+      const dz = state.z - lg.z;
+      const c = Math.cos(lg.yaw);
+      const s = Math.sin(lg.yaw);
+      const lx = dx * c - dz * s;
+      const lz = dx * s + dz * c;
+      if (Math.abs(lx) <= lg.halfWidth && Math.abs(lz) <= 0.9) {
+        state.pulseCooldown = 2.0;
+        if (state.shieldTimer > 0 || state.starTimer > 0) {
+          state.eventBanner = "LASER GUARDED!";
+          state.eventBannerTimer = 0.85;
+        } else if ((state.invulnTimer ?? 0) <= 0) {
+          state.speedKph *= 0.48;
+          state.spinOutDuration = 0.72;
+          state.spinOutTimer = 0.72;
+          state.spinOutDir = 1;
+          state.dizzyTimer = Math.max(state.dizzyTimer, 1.65);
+          state.eventBanner = "LASER BARRIER ZAP!";
+          state.eventBannerTimer = 1.05;
+        }
+        break;
+      }
+    }
+  }
+
+  // 7. Turbo Slalom Boost Gates (off-line precision reward: +1.25s 134 kph turbo + +15% power + +1 coin!)
+  if (state.padCooldown <= 0) {
+    for (let i = 0; i < features.slalomGates.length; i += 1) {
+      const sg = features.slalomGates[i]!;
+      const dx = state.x - sg.x;
+      const dz = state.z - sg.z;
+      const c = Math.cos(sg.yaw);
+      const s = Math.sin(sg.yaw);
+      const lx = dx * c - dz * s;
+      const lz = dx * s + dz * c;
+      if (Math.abs(lx) <= sg.halfWidth && Math.abs(lz) <= 1.25) {
+        state.padCooldown = 1.35;
+        state.boostTimer = Math.max(state.boostTimer, 1.25);
+        state.boostPeakKph = Math.max(state.boostPeakKph, 134);
+        state.speedKph = Math.max(state.speedKph, 124);
+        state.abilityCharge = Math.min(1, state.abilityCharge + 0.15);
+        if (state.coins < 10) state.coins += 1;
+        state.coinSeq += 1;
+        state.eventBanner = "SLALOM GATE BOOST!";
+        state.eventBannerTimer = 1.0;
         break;
       }
     }

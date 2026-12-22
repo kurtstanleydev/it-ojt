@@ -197,7 +197,7 @@ function compileTrack(bp: RawTrackBlueprint): KartTrackSpec {
     return { x: p.x, z: p.z, radius: 0.72 };
   });
   const sweepers = bp.sweepers.map(([idx, amp, speedRad, phase]) =>
-    placeSweeperOnSpline(splinePoints, idx, amp, speedRad, phase),
+    placeSweeperOnSpline(splinePoints, idx, amp * 1.32, speedRad, phase),
   );
   const pulseHazards = bp.pulseHazards.map(
     ([idx, lat, radius, periodSec, activeDurSec, warnDurSec, phaseOffsetSec]) => {
@@ -241,7 +241,7 @@ function compileTrack(bp: RawTrackBlueprint): KartTrackSpec {
     curbColorA: bp.curbColorA,
     curbColorB: bp.curbColorB,
     gantryTitle: bp.gantryTitle,
-    gantrySubtitle: `${km}KM · 16.8M WIDE GP · 3 LAPS`,
+    gantrySubtitle: `${km}KM · 21.2M WIDE GP · 3 LAPS`,
     skybridgeTitle: bp.skybridgeTitle,
     skybridgeSub: bp.skybridgeSub,
     pitGraffiti: bp.pitGraffiti,
@@ -289,9 +289,9 @@ const OJT_INTERNATIONAL: KartTrackSpec = {
   curbColorA: [0.86, 0.14, 0.14],
   curbColorB: [0.97, 0.98, 0.99],
   gantryTitle: "OJT GRAND PRIX CIRCUIT",
-  gantrySubtitle: `${OJT_KM}KM · 16.8M WIDE GP · 3 LAPS`,
+  gantrySubtitle: `${OJT_KM}KM · 21.2M WIDE GP · 3 LAPS`,
   skybridgeTitle: `OJT GRAND PRIX · ${OJT_KM}KM`,
-  skybridgeSub: "SECTOR 2 · 16.8M TURBO CHUTE",
+  skybridgeSub: "SECTOR 2 · 21.2M TURBO CHUTE",
   pitGraffiti: ["BAWAL UMIHI SA PIT LANE", "TITE RACING #69", "OJT GP · NO BRAKES!"],
   runoffLabel: "GRAVEL",
   pulseHazardBanner: "OIL GEYSER!",
