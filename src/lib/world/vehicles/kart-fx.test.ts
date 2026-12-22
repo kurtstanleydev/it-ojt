@@ -16,9 +16,11 @@ import {
   resolvePlayerRivalBump,
 } from "@/lib/world/vehicles/kart-collisions";
 import {
+  evalCrusherInto,
   evalPulseHazardInto,
   evalSweeperWorldPosInto,
   isPulseHazardActive,
+  type GpCrusherEvalOut,
   type GpPulseEvalOut,
   type GpSweeperPosOut,
 } from "@/lib/world/vehicles/kart-gp-hazards";
@@ -45,6 +47,7 @@ import {
   resolveKartTrackObstacles,
   type KartTrackObstaclesOut,
 } from "@/lib/world/vehicles/kart-rivals-hazards";
+import { KART_CHASSIS_IDS } from "@/lib/world/vehicles/kart-roster";
 import { playKartRaceStepCues } from "@/lib/world/sfx-kart";
 
 describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts", () => {
@@ -573,7 +576,7 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
     arena.root.traverse((o) => {
       if (o.visible && (o as three.Mesh).isMesh) activeDraws += 1;
     });
-    expect(activeDraws).toBeLessThanOrEqual(88);
+    expect(activeDraws).toBeLessThanOrEqual(91);
 
     // Respawn item box -> triggers elastic pop-in cleanly across eco & potato tiers
     frame.items.itemBoxes[0] = true;
@@ -955,7 +958,7 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
       arena.root.traverse((o) => {
         if (o.visible && (o as three.Mesh).isMesh) highDraws += 1;
       });
-      expect(highDraws, `${trackId} high draws`).toBeLessThanOrEqual(86);
+      expect(highDraws, `${trackId} high draws`).toBeLessThanOrEqual(90);
       if (trackId === KART_TRACK_IDS[0]) {
         arena.setQuality("potato");
         arena.syncFrame(snapshotKartRaceFrame(createKartRaceState({ mode: "time-trial", trackId })));
@@ -1065,5 +1068,77 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
     stepKartRace(pulseActiveRace, { throttle: 0, brake: 0, drift: 0, steer: 0 }, 0.02, 700);
     expect(pulseActiveRace.spinOutTimer).toBeGreaterThan(0.5);
     expect(pulseActiveRace.eventBanner).toBe("MAGMA VENT!");
+  });
+
+  it("supports all 4 kart chassis, 4 new power items (star/blue-shell/oil-bomb/magnet), coins, air tricks & crushers across 8 circuits", () => {
+    stubCanvasDoc();
+    expect(KART_TRACK_IDS).toHaveLength(8);
+    expect(KART_TRACK_IDS).toContain("siargao-sky-bridge");
+    expect(KART_TRACK_IDS).toContain("taal-obsidian-gauntlet");
+
+    // 1. All 4 chassis build cleanly and apply distinct stats
+    for (const kartId of KART_CHASSIS_IDS) {
+      const rig = buildSculptedGoKartMesh(three, "#EF4444", "#FFFFFF", "01", true, 4, undefined, kartId);
+      rig.setStarOverdrive(true, 1.2);
+      rig.setStarOverdrive(false, 1.4);
+      expect(rig.group.children.length).toBeGreaterThan(0);
+    }
+    const driftGt = createKartRaceState({ mode: "time-trial", trackId: "taal-obsidian-gauntlet", kartId: "drift-gt" });
+    const apexF1 = createKartRaceState({ mode: "time-trial", trackId: "taal-obsidian-gauntlet", kartId: "apex-f1" });
+    driftGt.status = "racing"; apexF1.status = "racing";
+    driftGt.speedKph = 70; apexF1.speedKph = 70;
+    for (let i = 0; i < 20; i += 1) {
+      stepKartRace(driftGt, { throttle: 1, brake: 0, drift: 1, steer: 1 }, 0.03, 100 + i * 30);
+      stepKartRace(apexF1, { throttle: 1, brake: 0, drift: 1, steer: 1 }, 0.03, 100 + i * 30);
+    }
+    expect(driftGt.driftCharge).toBeGreaterThan(apexF1.driftCharge);
+
+    // 2. Super Star Overdrive + Magnet Coin Pull + Oil Bomb + Spiny Blue Shell
+    const race = createKartRaceState({ mode: "gp", trackId: "siargao-sky-bridge", kartId: "cyber-blade" });
+    race.status = "racing";
+    race.heldItem = "star";
+    expect(activatePlayerKartItem(race)).toBe(true);
+    expect(race.starTimer).toBeGreaterThan(5.0);
+    expect(race.eventBanner).toBe("SUPER STAR OVERDRIVE!");
+
+    race.heldItem = "magnet";
+    expect(activatePlayerKartItem(race)).toBe(true);
+    expect(race.magnetTimer).toBeGreaterThan(6.0);
+    const coin0 = race.coinStates[0]!;
+    race.x = coin0.x + 8.0; race.z = coin0.z; // within 11m magnet pull radius!
+    stepKartRace(race, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, 400);
+    expect(race.coins).toBeGreaterThanOrEqual(1);
+
+    race.heldItem = "oil-bomb";
+    expect(activatePlayerKartItem(race)).toBe(true);
+    expect(race.oilBombs.some((o) => o.active)).toBe(true);
+
+    race.heldItem = "blue-shell";
+    expect(activatePlayerKartItem(race)).toBe(true);
+    expect(race.blueShell.active).toBe(true);
+
+    // 3. Aerial Stunt Trick while airborne awards JUMP TRICK! -> TRICK BOOST! on landing
+    const trickRace = createKartRaceState({ mode: "time-trial", trackId: "siargao-sky-bridge" });
+    trickRace.status = "racing";
+    trickRace.airY = 1.1; trickRace.airVy = 1.5; trickRace.speedKph = 82;
+    stepKartRace(trickRace, { throttle: 1, brake: 0, drift: 1, steer: 0 }, 0.02, 500);
+    expect(trickRace.trickActive).toBe(true);
+    expect(trickRace.trickSeq).toBe(1);
+    expect(trickRace.eventBanner).toBe("JUMP TRICK!");
+
+    // 4. Overhead Crusher Drop-Block triggers CRUSHED! when slamming down
+    const taal = getKartTrackSpec("taal-obsidian-gauntlet");
+    expect(taal.crushers.length).toBeGreaterThanOrEqual(5);
+    const cr = taal.crushers[0]!;
+    const crOut: GpCrusherEvalOut = { phase: "up", heightY: 4.6, crushing: false, warnIntensity: 0 };
+    const downTime = (cr.periodSec - cr.phaseOffsetSec) + 0.4;
+    expect(evalCrusherInto(cr, downTime, crOut).crushing).toBe(true);
+    const crRace = createKartRaceState({ mode: "time-trial", trackId: "taal-obsidian-gauntlet" });
+    crRace.status = "racing";
+    crRace.totalRaceSec = downTime;
+    crRace.x = cr.x; crRace.z = cr.z; crRace.speedKph = 80;
+    stepKartRace(crRace, { throttle: 0, brake: 0, drift: 0, steer: 0 }, 0.02, 700);
+    expect(crRace.spinOutTimer).toBeGreaterThan(0.6);
+    expect(crRace.eventBanner).toBe("CRUSHED!");
   });
 });

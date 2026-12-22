@@ -5,6 +5,7 @@ import {
   createGpDizzyHeadFx,
   createGpItemBoxVisuals,
 } from "@/lib/world/outdoors/karting-gp-fx";
+import { createGpExtraPropsController } from "@/lib/world/outdoors/karting-gp-props-extra";
 import { makeGpOilSlickTex } from "@/lib/world/outdoors/karting-gp-textures";
 export {
   addGpStaticObstacles,
@@ -245,10 +246,11 @@ export function createGpTrackPropsController(
   if (pulseBaseInst.instanceColor) pulseBaseInst.instanceColor.needsUpdate = true;
   root.add(pulseBaseInst, pulseRingInst);
 
-  // 6. Mario-Kart `?` Item Boxes, Dizzy Head Halos, Bananas, Shells & Shields
+  // 6. Mario-Kart `?` Item Boxes, Dizzy Head Halos, Coins, Crushers, Blue Shell, Bananas, Shells & Shields
   const sharedQuestionGeo = createExtrudedQuestionMarkGeometry(three);
   const itemBoxFx = createGpItemBoxVisuals(three, root, track.itemBoxSlots, anisotropy, initialQuality, sharedQuestionGeo);
   const dizzyFx = createGpDizzyHeadFx(three, root, initialQuality, sharedQuestionGeo);
+  const extraProps = createGpExtraPropsController(three, root, track, anisotropy, initialQuality);
 
   const bananaGeo = new three.LatheGeometry([
     new three.Vector2(0.01, 0.0), new three.Vector2(0.46, 0.04), new three.Vector2(0.32, 0.16),
@@ -297,6 +299,7 @@ export function createGpTrackPropsController(
       if (isPotatoQuality(quality)) pulseRingInst.visible = false;
       itemBoxFx.setQuality(nextQuality);
       dizzyFx.setQuality(nextQuality);
+      extraProps.setQuality(nextQuality);
     },
     syncFrame(frame) {
       const nowMs = performance.now();
@@ -308,6 +311,7 @@ export function createGpTrackPropsController(
 
       itemBoxFx.sync(frame, tSec, dt);
       dizzyFx.sync(frame, tSec, dt);
+      extraProps.sync(frame, tSec);
 
       // Sync Oscillating Track Sweepers 1:1 with physics (`raceSec`)
       dummy.rotation.order = "YXZ";

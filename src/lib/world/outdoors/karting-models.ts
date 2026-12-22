@@ -3,6 +3,7 @@ import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { softBox } from "@/lib/world/model-geometry";
 import type { DistrictMaterials } from "@/lib/world/outdoors/district-shared";
 import { createSoftRadialTexture, makeCanvasTexture } from "@/lib/world/three-textures";
+import type { KartChassisId } from "@/lib/world/vehicles/kart-roster";
 
 export interface BuiltGoKartRig {
   readonly group: THREE.Group;
@@ -14,6 +15,7 @@ export interface BuiltGoKartRig {
   readonly boostGlowMat: THREE.MeshStandardMaterial;
   readonly flamePair: THREE.Group;
   readonly setBoostIntensity: (t: number, stage?: 0 | 1 | 2 | 3) => void;
+  readonly setStarOverdrive: (active: boolean, tSec: number) => void;
 }
 
 function place(
@@ -86,6 +88,7 @@ function createF1NoseGeometry(three: typeof THREE): THREE.BufferGeometry {
 export function buildSculptedGoKartMesh(
   three: typeof THREE, bodyHex: string, accentHex: string, numberText: string,
   includeDriver: boolean, anisotropy: number, sharedShadowTex?: THREE.CanvasTexture,
+  chassisId: KartChassisId = "apex-f1",
 ): BuiltGoKartRig {
   const group = new three.Group();
   const bodyPivot = new three.Group();
@@ -163,6 +166,42 @@ export function buildSculptedGoKartMesh(
   // Tubular chrome F1 roll-hoop + rear diagonal brace behind headrest
   place(bodyPivot, new three.Mesh(new three.TorusGeometry(0.185, 0.023, 7, 14, Math.PI), alloyMat), 0, 0.54, -0.34);
   place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.018, 0.02, 0.34, 6), alloyMat), 0, 0.56, -0.47, 0.72);
+
+  // Chassis-Specific Sculpted Aero & Pinoy Custom Body Kits (merges into existing PBR buckets -> 0 extra draws!)
+  if (chassisId === "drift-gt") {
+    // Widebody JDM overfenders, twin hood vents, low ducktail lip & glowing drift underbody bars
+    for (const s of [-1, 1] as const) {
+      place(bodyPivot, new three.Mesh(softBox(three, 0.14, 0.24, 0.48, 0.04), bodyMat), s * 0.58, 0.24, 0.52, 0, 0, 0, true);
+      place(bodyPivot, new three.Mesh(softBox(three, 0.15, 0.26, 0.54, 0.04), bodyMat), s * 0.62, 0.26, -0.52, 0, 0, 0, true);
+      place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.08, 0.03, 0.22), darkMat), s * 0.13, 0.33, 0.44, -0.18);
+      place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.04, 0.035, 0.92), boostGlowMat), s * 0.56, 0.11, -0.02);
+    }
+    place(bodyPivot, new three.Mesh(softBox(three, 1.16, 0.09, 0.18, 0.02), accentMat), 0, 0.42, -0.82, -0.32, 0, 0, true);
+  } else if (chassisId === "jeepney-turbo") {
+    // Chromed Pinoy bullbar grille, twin hood horse ornaments, dual upright chrome smokestacks & front brow visor
+    place(bodyPivot, new three.Mesh(softBox(three, 1.24, 0.22, 0.14, 0.03), alloyMat), 0, 0.24, 0.92, 0, 0, 0, true);
+    for (const gx of [-0.42, -0.21, 0, 0.21, 0.42]) {
+      place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.045, 0.18, 0.16), darkMat), gx, 0.24, 0.93);
+    }
+    for (const s of [-1, 1] as const) {
+      // Twin chrome horse hood ornaments + upright turbo smokestacks
+      place(bodyPivot, new three.Mesh(softBox(three, 0.06, 0.16, 0.14, 0.02), goldMat), s * 0.22, 0.38, 0.66, -0.2);
+      place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.044, 0.052, 0.64, 8), alloyMat), s * 0.42, 0.58, -0.72, -0.12);
+      place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.06, 0.044, 0.08, 8), goldMat), s * 0.42, 0.9, -0.76, -0.12);
+      place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.065, 0.065, 0.06, 10), goldMat), s * 0.44, 0.26, 0.96, Math.PI / 2);
+    }
+    place(bodyPivot, new three.Mesh(softBox(three, 0.86, 0.06, 0.24, 0.02), accentMat), 0, 0.98, -0.3, 0.16, 0, 0, true);
+  } else if (chassisId === "cyber-blade") {
+    // Futuristic twin-fang front prongs, glowing aero spine, angled blade winglets & plasma intake halo
+    for (const s of [-1, 1] as const) {
+      place(bodyPivot, new three.Mesh(softBox(three, 0.12, 0.12, 0.56, 0.025), accentMat), s * 0.36, 0.22, 0.82, 0.06, s * -0.14, 0, true);
+      place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.03, 0.04, 0.52), boostGlowMat), s * 0.36, 0.29, 0.8, 0.06, s * -0.14);
+      place(bodyPivot, new three.Mesh(softBox(three, 0.04, 0.32, 0.44, 0.012), bodyMat), s * 0.58, 0.48, -0.68, -0.22, 0, s * 0.24, true);
+      place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.03, 0.26, 0.04), boostGlowMat), s * 0.62, 0.5, -0.86, -0.22, 0, s * 0.24);
+    }
+    place(bodyPivot, new three.Mesh(softBox(three, 0.06, 0.24, 0.62, 0.015), accentMat), 0, 0.56, -0.56, -0.12);
+    place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.035, 0.05, 0.58), boostGlowMat), 0, 0.69, -0.58, -0.12);
+  }
 
   // Rear rain/boost LED bar, bucket seat & steering column
   place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.54, 0.075, 0.075), boostGlowMat), 0, 0.24, -0.92);
@@ -271,6 +310,16 @@ export function buildSculptedGoKartMesh(
     mergeVertexColors: true, keepRootDynamic: true, freezeMatrices: false, disposeReplaced: true,
   });
 
+  const starColorScratch = new three.Color();
+  const baseBodyMaterials: THREE.MeshStandardMaterial[] = [];
+  bodyPivot.traverse((o) => {
+    const m = (o as THREE.Mesh).material;
+    if (m && !Array.isArray(m) && (m as THREE.MeshStandardMaterial).isMeshStandardMaterial && m !== boostGlowMat) {
+      baseBodyMaterials.push(m as THREE.MeshStandardMaterial);
+    }
+  });
+  let wasStarActive = false;
+
   const setBoostIntensity = (t: number, stage?: 0 | 1 | 2 | 3) => {
     const c = Math.max(0, Math.min(1, t));
     const hex = stage === 3 ? 0xc084fc : stage === 2 || (stage === undefined && c > 0.72) ? 0xf97316 : 0x38bdf8;
@@ -285,7 +334,29 @@ export function buildSculptedGoKartMesh(
     }
   };
 
-  return { group, bodyPivot, frontWheels, rearWheels, steerWheelPivot, driverHeadPivot, boostGlowMat, flamePair, setBoostIntensity };
+  const setStarOverdrive = (active: boolean, tSec: number) => {
+    if (!active) {
+      if (wasStarActive) {
+        wasStarActive = false;
+        for (let i = 0; i < baseBodyMaterials.length; i += 1) {
+          baseBodyMaterials[i]!.emissive.setHex(0x000000);
+          baseBodyMaterials[i]!.emissiveIntensity = 0;
+        }
+      }
+      return;
+    }
+    wasStarActive = true;
+    starColorScratch.setHSL((tSec * 2.6) % 1, 0.98, 0.56);
+    for (let i = 0; i < baseBodyMaterials.length; i += 1) {
+      baseBodyMaterials[i]!.emissive.copy(starColorScratch);
+      baseBodyMaterials[i]!.emissiveIntensity = 0.95;
+    }
+    boostGlowMat.color.copy(starColorScratch);
+    boostGlowMat.emissive.copy(starColorScratch);
+    boostGlowMat.emissiveIntensity = 2.8;
+  };
+
+  return { group, bodyPivot, frontWheels, rearWheels, steerWheelPivot, driverHeadPivot, boostGlowMat, flamePair, setBoostIntensity, setStarOverdrive };
 }
 
 /** Infield grandstand bleacher + winner's podium + cohesive Pit Lane & Paddock concrete apron (West Meadow). */

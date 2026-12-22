@@ -3,10 +3,12 @@
  * & zero-GC track obstacle/ring/sweeper/pulse-hazard stepping across all 6 GP circuits.
  */
 import {
+  evalCrusherInto,
   evalSweeperWorldPosInto,
   GP_AIR_RING_MIN_AIR_Y,
   GP_SWEEPER_CLEAR_AIR_Y,
   isPulseHazardActive,
+  type GpCrusherEvalOut,
   type GpSweeperPosOut,
 } from "@/lib/world/vehicles/kart-gp-hazards";
 import { sampleGpLoop, type GpLoopSample, type PrecomputedGpLoop } from "@/lib/world/vehicles/kart-gp-layout";
@@ -14,10 +16,12 @@ import type { KartTrackSpec } from "@/lib/world/vehicles/kart-gp-tracks";
 import {
   rollKartItemForPosition,
   spawnKartBanana,
+  spawnKartOilBomb,
   spawnKartShell,
   type KartBananaHazard,
   type KartItemBoxState,
   type KartItemKind,
+  type KartOilBombHazard,
   type KartShellProjectile,
 } from "@/lib/world/vehicles/kart-items";
 
@@ -52,6 +56,7 @@ export interface AiRivalInternal {
   bumpCooldown: number;
   hazardCooldown: number;
   shieldTimer: number;
+  starTimer: number;
   heldItem: KartItemKind | null;
   itemUseTimer: number;
   prevPeakTurn: number;
@@ -59,6 +64,7 @@ export interface AiRivalInternal {
 
 const _rvSample: GpLoopSample = { x: 0, z: 0, yaw: 0, turnRate: 0, segmentIndex: 0 };
 const _swPos: GpSweeperPosOut = { x: 0, z: 0, lateral: 0, velDir: 0 };
+const _crusherEval: GpCrusherEvalOut = { phase: "up", heightY: 4.6, crushing: false, warnIntensity: 0 };
 
 export function createInitialRivals(
   loop: PrecomputedGpLoop,
@@ -84,7 +90,7 @@ export function createInitialRivals(
       yaw: _rvSample.yaw,
       steerAngle: 0, wheelSpin: 0, boostTimer: 0, bodyRoll: 0, airY: 0, airVy: 0,
       spinOutTimer: 0, spinOutDuration: 0.85, spinOutDir: 1, dizzyTimer: 0,
-      bumpCooldown: 0, hazardCooldown: 0, shieldTimer: 0, heldItem: null, itemUseTimer: 0, prevPeakTurn: 0,
+      bumpCooldown: 0, hazardCooldown: 0, shieldTimer: 0, starTimer: 0, heldItem: null, itemUseTimer: 0, prevPeakTurn: 0,
     };
   });
 }
@@ -99,6 +105,7 @@ export function stepRivalKart(
   shells: KartShellProjectile[],
   dt: number,
   raceSec: number,
+  oilBombs?: KartOilBombHazard[],
 ): void {
   const loop = track.loop;
   const len = loop.totalLength;
@@ -107,6 +114,7 @@ export function stepRivalKart(
 
   if (rv.boostTimer > 0) rv.boostTimer = Math.max(0, rv.boostTimer - dt);
   if (rv.shieldTimer > 0) rv.shieldTimer = Math.max(0, rv.shieldTimer - dt);
+  if (rv.starTimer > 0) rv.starTimer = Math.max(0, rv.starTimer - dt);
   if (rv.spinOutTimer > 0) rv.spinOutTimer = Math.max(0, rv.spinOutTimer - dt);
   if (rv.dizzyTimer > 0) rv.dizzyTimer = Math.max(0, rv.dizzyTimer - dt);
   if (rv.bumpCooldown > 0) rv.bumpCooldown = Math.max(0, rv.bumpCooldown - dt);
@@ -191,9 +199,11 @@ export function stepRivalKart(
       const item = rv.heldItem;
       rv.heldItem = null;
       if (item === "nitro") rv.boostTimer = Math.max(rv.boostTimer, 1.45);
-      else if (item === "shield") rv.shieldTimer = 5.5;
+      else if (item === "star") { rv.starTimer = 4.5; rv.boostTimer = Math.max(rv.boostTimer, 4.5); }
+      else if (item === "shield" || item === "magnet") rv.shieldTimer = 5.5;
       else if (item === "banana") spawnKartBanana(bananas, rv.id, rv.x, rv.z, rv.yaw);
-      else if (item === "shell") spawnKartShell(shells, rv.id, rv.arcDist, rv.laneOffset, rv.x, rv.z, rv.yaw);
+      else if (item === "oil-bomb" && oilBombs) spawnKartOilBomb(oilBombs, rv.id, rv.x, rv.z, rv.yaw);
+      else if (item === "shell" || item === "blue-shell") spawnKartShell(shells, rv.id, rv.arcDist, rv.laneOffset, rv.x, rv.z, rv.yaw);
     }
   }
 
@@ -312,6 +322,8 @@ export interface KartTrackObstaclesOut {
   sweeperVelDir?: number;
   hitPulse?: boolean;
   pulseShieldBlocked?: boolean;
+  hitCrusher?: boolean;
+  crusherShieldBlocked?: boolean;
 }
 
 /**
@@ -342,6 +354,8 @@ export function resolveKartTrackObstacles(
     sweeperVelDir: 1,
     hitPulse: false,
     pulseShieldBlocked: false,
+    hitCrusher: false,
+    crusherShieldBlocked: false,
   };
   res.hitOil = false;
   res.conePushX = 0;
@@ -356,6 +370,8 @@ export function resolveKartTrackObstacles(
   res.sweeperVelDir = 1;
   res.hitPulse = false;
   res.pulseShieldBlocked = false;
+  res.hitCrusher = false;
+  res.crusherShieldBlocked = false;
 
   // 1. Aerial Boost Rings (airborne past Jump Ramps)
   if (airY >= GP_AIR_RING_MIN_AIR_Y) {
@@ -407,6 +423,24 @@ export function resolveKartTrackObstacles(
         else res.hitPulse = true;
         break;
       }
+    }
+  }
+
+  // 3b. Overhead Crusher Drop-Blocks (slam down onto center lane; dodge to outer shoulders or boost past!)
+  for (let i = 0; i < track.crushers.length; i += 1) {
+    const cr = track.crushers[i]!;
+    evalCrusherInto(cr, elapsedSec, _crusherEval);
+    if (!_crusherEval.crushing) continue;
+    const dx = x - cr.x;
+    const dz = z - cr.z;
+    const c = Math.cos(cr.yaw);
+    const s = Math.sin(cr.yaw);
+    const lx = dx * c - dz * s;
+    const lz = dx * s + dz * c;
+    if (Math.abs(lx) <= cr.halfWidth + 0.65 && Math.abs(lz) <= 1.85) {
+      if (shielded) res.crusherShieldBlocked = true;
+      else res.hitCrusher = true;
+      break;
     }
   }
 

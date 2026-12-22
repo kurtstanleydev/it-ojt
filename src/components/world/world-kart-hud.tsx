@@ -1,14 +1,15 @@
 "use client";
 
-import { AlertTriangle, Flag, Pause, RotateCcw, Trophy } from "lucide-react";
+import { AlertTriangle, Coins, Flag, Pause, RotateCcw, Trophy } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { ITEM_FRAME_TONE } from "@/components/world/world-kart-item-art";
 import { KartPowerItemArt, WorldKartItemRoulette } from "@/components/world/world-kart-item-roulette";
 import { MinigameMatchMenu } from "@/components/world/world-minigame-pause";
 import { BrakeRotorIcon, DriftSlideIcon, SteerChevronIcon, ThrottleChevronIcon } from "@/components/world/world-moto-pedal-icons";
 import { getWorldUiFxProfile } from "@/lib/world/graphics-profile";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 import { getKartTrackSpec } from "@/lib/world/vehicles/kart-gp-tracks";
-import { KART_ITEM_LABELS, type KartItemKind } from "@/lib/world/vehicles/kart-items";
+import { KART_ITEM_LABELS, MAX_KART_COINS } from "@/lib/world/vehicles/kart-items";
 import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
 import { cn } from "@/lib/utils";
 
@@ -33,14 +34,6 @@ export interface WorldKartHudProps {
 }
 
 const RIVAL_DOT_COLORS = ["#38BDF8", "#F59E0B", "#10B981"] as const;
-
-const ITEM_ACCENT: Record<KartItemKind, string> = {
-  nitro: "border-orange-400/90 bg-zinc-950/92 text-orange-200 shadow-[0_0_0_1px_rgba(251,146,60,0.22)]",
-  banana: "border-yellow-400/90 bg-zinc-950/92 text-yellow-200 shadow-[0_0_0_1px_rgba(250,204,21,0.22)]",
-  shell: "border-rose-400/90 bg-zinc-950/92 text-rose-200 shadow-[0_0_0_1px_rgba(251,113,133,0.22)]",
-  shield: "border-sky-400/90 bg-zinc-950/92 text-sky-200 shadow-[0_0_0_1px_rgba(56,189,248,0.22)]",
-  zap: "border-purple-400/90 bg-zinc-950/92 text-purple-200 shadow-[0_0_0_1px_rgba(192,132,252,0.22)]",
-};
 
 function fmtTime(sec: number): string {
   const s = Math.max(0, sec);
@@ -165,6 +158,11 @@ export function WorldKartHud({
             <span className="text-xs font-bold text-white">{fmtTime(frame.totalRaceSec)}</span>
             {frame.bestLapSec !== null && !isCompactLandscape ? <span className="hidden text-[10px] font-semibold text-emerald-300 md:inline">BEST {fmtTime(frame.bestLapSec)}</span> : null}
           </div>
+          <span aria-hidden="true" className="h-3.5 w-[1px] bg-zinc-700" />
+          <span className="inline-flex items-center gap-1 font-mono text-xs font-black text-amber-300 tabular-nums" title="Golden Coins (+1.5 kph top speed each)">
+            <Coins className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+            {frame.items.coins}/{MAX_KART_COINS}
+          </span>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -223,9 +221,15 @@ export function WorldKartHud({
           {frame.items.bananas.map((b, idx) => (
             <circle key={`b-${idx}`} cx={b.x} cy={b.z} r="6.5" fill="#FACC15" />
           ))}
+          {frame.items.oilBombs.map((o, idx) => (
+            <circle key={`ob-${idx}`} cx={o.x} cy={o.z} r="8" fill="#64748B" />
+          ))}
           {frame.items.shells.map((s, idx) => (
             <circle key={`s-${idx}`} cx={s.x} cy={s.z} r="8" fill="#FB7185" />
           ))}
+          {frame.items.blueShell.active ? (
+            <circle cx={frame.items.blueShell.x} cy={frame.items.blueShell.z} r="10.5" fill="#06B6D4" stroke="#FFFFFF" strokeWidth="3" />
+          ) : null}
           {frame.rivals.map((rv, idx) => (
             <circle key={idx} cx={rv.x} cy={rv.z} r="10.5" fill={RIVAL_DOT_COLORS[idx] ?? "#94A3B8"} stroke="#0F172A" strokeWidth="3.5" />
           ))}
@@ -297,8 +301,8 @@ export function WorldKartHud({
         <div className="flex w-[166px] flex-col gap-1 rounded-2xl border border-zinc-700/85 bg-zinc-950/92 px-3 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_10px_22px_rgba(0,0,0,0.5)]">
           <div className="flex items-baseline justify-between font-mono tabular-nums">
             <span className="text-2xl leading-none font-black text-white">{frame.speedKph}</span>
-            <span className={cn("text-[9.5px] font-black tracking-widest uppercase", frame.items.dizzyTimer > 0 ? "text-pink-300" : frame.items.shieldTimer > 0 ? "text-sky-300" : frame.inGravel ? "text-amber-400" : frame.turboStage === 3 ? "text-purple-300" : frame.boostActive || frame.turboStage === 2 ? "text-amber-300" : frame.turboStage === 1 || frame.drafting ? "text-sky-300" : "text-zinc-400")}>
-              {frame.items.dizzyTimer > 0 ? "DIZZY" : frame.items.shieldTimer > 0 ? "SHIELD" : frame.inGravel ? track.runoffLabel : frame.boostActive ? "TURBO" : frame.turboStage === 3 ? "ULTRA" : frame.isDrifting ? "DRIFT" : frame.drafting ? "DRAFT" : "KPH"}
+            <span className={cn("text-[9.5px] font-black tracking-widest uppercase", frame.items.starTimer > 0 ? "text-amber-300" : frame.items.magnetTimer > 0 ? "text-fuchsia-300" : frame.items.dizzyTimer > 0 ? "text-pink-300" : frame.items.shieldTimer > 0 ? "text-sky-300" : frame.inGravel ? "text-amber-400" : frame.turboStage === 3 ? "text-purple-300" : frame.boostActive || frame.turboStage === 2 ? "text-amber-300" : frame.turboStage === 1 || frame.drafting ? "text-sky-300" : "text-zinc-400")}>
+              {frame.items.starTimer > 0 ? "STAR" : frame.items.magnetTimer > 0 ? "MAGNET" : frame.items.dizzyTimer > 0 ? "DIZZY" : frame.items.shieldTimer > 0 ? "SHIELD" : frame.inGravel ? track.runoffLabel : frame.boostActive ? "TURBO" : frame.turboStage === 3 ? "ULTRA" : frame.isDrifting ? "DRIFT" : frame.drafting ? "DRAFT" : "KPH"}
             </span>
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
@@ -307,7 +311,7 @@ export function WorldKartHud({
         </div>
         {!isCompactLandscape ? (
           <span className="hidden rounded-full border border-zinc-700/75 bg-zinc-950/85 px-2.5 py-0.5 font-mono text-[9.5px] font-semibold text-zinc-300 [@media(hover:hover)_and_(pointer:fine)]:inline-block">
-            WASD Drive · Space Drift · E Item · Esc Pause
+            WASD Drive · Space Drift / Air Trick · E Item · Esc Pause
           </span>
         ) : null}
       </div>
@@ -327,7 +331,7 @@ export function WorldKartHud({
                 aria-label={itemReady && frame.items.heldItem ? `Use ${KART_ITEM_LABELS[frame.items.heldItem]}` : "Rolling item"}
                 className={cn(
                   "flex h-11 items-center gap-1.5 rounded-2xl border-2 px-3.5 font-mono text-[10px] font-black tracking-wider uppercase shadow-lg transition-transform duration-75 active:scale-95",
-                  ITEM_ACCENT[activeItem],
+                  ITEM_FRAME_TONE[activeItem].touch,
                   frame.items.rouletteTimer > 0 && "animate-pulse",
                 )}
               >

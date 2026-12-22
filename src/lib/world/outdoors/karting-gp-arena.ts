@@ -31,9 +31,15 @@ import {
   type KartTrackSpec,
 } from "@/lib/world/vehicles/kart-gp-tracks";
 import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
+import {
+  getKartChassisSpec,
+  KART_CHASSIS_IDS,
+  type KartChassisId,
+} from "@/lib/world/vehicles/kart-roster";
 
 export interface BuiltKartGpArena {
   readonly trackId: KartTrackId;
+  readonly kartId: KartChassisId;
   readonly root: THREE.Group;
   readonly syncFrame: (frame: KartRaceLiveFrame | null) => void;
   readonly applySky: (sky: SkyPalette) => void;
@@ -129,12 +135,13 @@ function buildGpRibbonAndCurbs(three: typeof THREE, track: KartTrackSpec, anisot
   return { trackMesh, curbMesh, tirePts };
 }
 
-/** Builds a full-scale 1.5–1.85 km, 12.4m wide OJT Grand Prix Arena for any of the 6 circuits (<= 88 high draws). */
+/** Builds a full-scale 1.5–1.95 km, 12.4m wide OJT Grand Prix Arena for any of the 8 circuits. */
 export function buildFullScaleKartGpArena(
   three: typeof THREE,
   initialQuality: WorldGraphicsQuality,
   anisotropy: number,
   trackId: KartTrackId = "ojt-international",
+  kartId: KartChassisId = "apex-f1",
 ): BuiltKartGpArena {
   const track = getKartTrackSpec(trackId);
   const root = new three.Group();
@@ -261,12 +268,17 @@ export function buildFullScaleKartGpArena(
   const trackProps = createGpTrackPropsController(three, root, track, anisotropy, initialQuality);
 
   const sharedShadow = createSoftRadialTexture(three, "rgba(10,14,22,0.58)", "rgba(10,14,22,0)");
-  const playerRig = buildSculptedGoKartMesh(three, "#EF4444", "#FFFFFF", "01", true, anisotropy, sharedShadow);
-  const rivalRigs: BuiltGoKartRig[] = [
-    buildSculptedGoKartMesh(three, "#2563EB", "#38BDF8", "07", true, anisotropy, sharedShadow),
-    buildSculptedGoKartMesh(three, "#F59E0B", "#111827", "12", true, anisotropy, sharedShadow),
-    buildSculptedGoKartMesh(three, "#10B981", "#ECFDF5", "23", true, anisotropy, sharedShadow),
-  ];
+  const playerSpec = getKartChassisSpec(kartId);
+  const rivalChassisIds = KART_CHASSIS_IDS.filter((id) => id !== playerSpec.id);
+  const playerRig = buildSculptedGoKartMesh(
+    three, playerSpec.bodyHex, playerSpec.accentHex, playerSpec.numberText, true, anisotropy, sharedShadow, playerSpec.id,
+  );
+  const rivalRigs: BuiltGoKartRig[] = rivalChassisIds.map((rId) => {
+    const rSpec = getKartChassisSpec(rId);
+    return buildSculptedGoKartMesh(
+      three, rSpec.bodyHex, rSpec.accentHex, rSpec.numberText, true, anisotropy, sharedShadow, rSpec.id,
+    );
+  });
   const sparkMat = new three.MeshBasicMaterial({ color: "#38BDF8", transparent: true, opacity: 0.9 });
   const sparkInst = new three.InstancedMesh(new three.BoxGeometry(0.06, 0.06, 0.28), sparkMat, SPARK_COUNT);
   sparkInst.frustumCulled = false; sparkInst.visible = false;
@@ -278,12 +290,12 @@ export function buildFullScaleKartGpArena(
 
   const poseRig = (
     rig: BuiltGoKartRig, x: number, y: number, z: number, yaw: number, steer: number,
-    spin: number, roll: number, pitch: number, boost: number, stage: 0 | 1 | 2 | 3,
-    dizzy: number, nowSec: number, idx: number,
+    spin: number, roll: number, pitch: number, trickRoll: number, boost: number, stage: 0 | 1 | 2 | 3,
+    starActive: boolean, dizzy: number, nowSec: number, idx: number,
   ) => {
     rig.group.position.set(x, 0.03 + y, z);
     rig.group.rotation.y = yaw;
-    rig.bodyPivot.rotation.z = roll;
+    rig.bodyPivot.rotation.z = roll + trickRoll;
     rig.bodyPivot.rotation.x = pitch;
     rig.steerWheelPivot.rotation.z = -steer * 1.45;
     if (rig.driverHeadPivot) {
@@ -305,10 +317,12 @@ export function buildFullScaleKartGpArena(
     for (let i = 0; i < rig.frontWheels.length; i += 1) { rig.frontWheels[i]!.rotation.y = steer; rig.frontWheels[i]!.rotation.x = spin; }
     for (let i = 0; i < rig.rearWheels.length; i += 1) rig.rearWheels[i]!.rotation.x = spin;
     rig.setBoostIntensity(boost, stage);
+    rig.setStarOverdrive(starActive, nowSec);
   };
 
   return {
     trackId: track.id,
+    kartId: playerSpec.id,
     root,
     applySky(sky) {
       const neonNight = track.biome === "neon" || sky.isNight;
@@ -338,13 +352,13 @@ export function buildFullScaleKartGpArena(
       poseRig(
         playerRig, frame.player.x, frame.player.hopY, frame.player.z, frame.player.visualYaw,
         frame.player.steerAngle, frame.player.wheelSpin, frame.player.bodyRoll, frame.player.bodyPitch,
-        boostT, frame.turboStage, frame.player.dizzyIntensity, nowSec, 0,
+        frame.player.trickRoll, boostT, frame.turboStage, frame.player.starActive, frame.player.dizzyIntensity, nowSec, 0,
       );
       for (let i = 0; i < rivalRigs.length; i += 1) {
         const rv = frame.rivals[i];
         const rig = rivalRigs[i]!;
         rig.group.visible = Boolean(rv);
-        if (rv) poseRig(rig, rv.x, rv.hopY, rv.z, rv.visualYaw, rv.steerAngle, rv.wheelSpin, rv.bodyRoll, rv.bodyPitch, rv.boostActive ? 0.9 : 0, 1, rv.dizzyIntensity, nowSec, i + 1);
+        if (rv) poseRig(rig, rv.x, rv.hopY, rv.z, rv.visualYaw, rv.steerAngle, rv.wheelSpin, rv.bodyRoll, rv.bodyPitch, 0, rv.boostActive ? 0.9 : 0, 1, rv.starActive, rv.dizzyIntensity, nowSec, i + 1);
       }
       trackProps.syncFrame(frame);
 

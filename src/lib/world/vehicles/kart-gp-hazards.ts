@@ -54,6 +54,32 @@ export interface GpPulseEvalOut {
   intensity: number;
 }
 
+export interface GpCrusherSpec {
+  readonly x: number;
+  readonly z: number;
+  readonly yaw: number;
+  readonly halfWidth: number;
+  readonly periodSec: number;
+  readonly downDurSec: number;
+  readonly warnDurSec: number;
+  readonly phaseOffsetSec: number;
+}
+
+export type GpCrusherPhase = "up" | "warn" | "down";
+
+export interface GpCrusherEvalOut {
+  phase: GpCrusherPhase;
+  heightY: number;
+  crushing: boolean;
+  warnIntensity: number;
+}
+
+export interface GpCoinSlot {
+  readonly id: number;
+  readonly x: number;
+  readonly z: number;
+}
+
 export const GP_AIR_RING_HEIGHT_M = 2.1;
 export const GP_AIR_RING_RADIUS_M = 2.75;
 export const GP_AIR_RING_MIN_AIR_Y = 0.48;
@@ -151,4 +177,50 @@ export function buildAirRingAfterRamp(
     yaw: rampYaw,
     radius: GP_AIR_RING_RADIUS_M,
   };
+}
+
+export const GP_CRUSHER_UP_Y = 4.6;
+export const GP_CRUSHER_DOWN_Y = 0.08;
+
+/** Analytically evaluates a Thwomp-style Overhead Crusher Barrier's height & hazard phase (zero GC). */
+export function evalCrusherInto(
+  spec: GpCrusherSpec,
+  elapsedSec: number,
+  out: GpCrusherEvalOut,
+): GpCrusherEvalOut {
+  const period = Math.max(1.2, spec.periodSec);
+  const t = ((elapsedSec + spec.phaseOffsetSec) % period + period) % period;
+  const slamTime = 0.18;
+  const liftTime = 0.55;
+  if (t < spec.downDurSec) {
+    out.phase = "down";
+    out.crushing = true;
+    out.warnIntensity = 1;
+    if (t < slamTime) {
+      const u = t / slamTime;
+      out.heightY = GP_CRUSHER_UP_Y + (GP_CRUSHER_DOWN_Y - GP_CRUSHER_UP_Y) * (u * u);
+    } else if (t > spec.downDurSec - liftTime) {
+      const u = (t - (spec.downDurSec - liftTime)) / liftTime;
+      out.heightY = GP_CRUSHER_DOWN_Y + (GP_CRUSHER_UP_Y - GP_CRUSHER_DOWN_Y) * u;
+      if (u > 0.35) out.crushing = false;
+    } else {
+      out.heightY = GP_CRUSHER_DOWN_Y;
+    }
+    return out;
+  }
+  const warnStart = period - spec.warnDurSec;
+  if (t >= warnStart && spec.warnDurSec > 0) {
+    const u = Math.max(0, Math.min(1, (t - warnStart) / spec.warnDurSec));
+    out.phase = "warn";
+    out.crushing = false;
+    out.warnIntensity = 0.45 + 0.55 * Math.abs(Math.sin(u * Math.PI * 5));
+    // Subtle telegraph shudder right before slamming down
+    out.heightY = GP_CRUSHER_UP_Y - Math.sin(u * Math.PI * 6) * 0.16;
+    return out;
+  }
+  out.phase = "up";
+  out.crushing = false;
+  out.warnIntensity = 0;
+  out.heightY = GP_CRUSHER_UP_Y;
+  return out;
 }

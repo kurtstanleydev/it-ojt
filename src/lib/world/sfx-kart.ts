@@ -157,6 +157,35 @@ export function playKartCrashSpinSfx(kind: KartCollisionKind = "kart"): void {
   lfo.stop(now + 0.6);
 }
 
+/** Crisp classic two-tone B5 -> E6 arcade coin pickup chime. */
+export function playKartCoinSfx(): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  tone(ctx, "triangle", 987.77, null, now, 0.065, 0.055);
+  tone(ctx, "triangle", 1318.51, null, now + 0.055, 0.16, 0.062);
+}
+
+/** Upward energetic stunt-trick flourish when flipping off a Jump Ramp. */
+export function playKartTrickSfx(): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  tone(ctx, "triangle", 587.33, 880, now, 0.09, 0.052);
+  tone(ctx, "sine", 1174.66, 1760, now + 0.06, 0.16, 0.055);
+}
+
+/** Radiant rainbow shimmer chord when activating Super Star Overdrive. */
+export function playKartStarSfx(): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const freqs = [523.25, 659.25, 783.99, 1046.5, 1318.51] as const;
+  for (let i = 0; i < freqs.length; i += 1) {
+    tone(ctx, "triangle", freqs[i]!, null, now + i * 0.045, 0.24, 0.055);
+  }
+}
+
 /** Releases the Karting GP Web Audio context when leaving `/world`. */
 export function releaseKartAudio(): void {
   if (kartAudioCtx && kartAudioCtx.state !== "closed") {
@@ -204,6 +233,12 @@ export interface KartStepFeedbackInput {
   lastCollisionKind: KartCollisionKind | null;
   prevLap: number;
   lap: number;
+  prevCoinSeq?: number;
+  coinSeq?: number;
+  prevTrickSeq?: number;
+  trickSeq?: number;
+  prevStar?: boolean;
+  starTimer?: number;
 }
 
 export interface KartStepFeedbackOutcome {
@@ -278,6 +313,19 @@ export function playKartRaceStepCues(
   }
   if (e.lap > e.prevLap) playChime(880);
   if (e.prevStatus !== "finished" && e.status === "finished") playChime(1046);
+  if (e.coinSeq !== undefined && e.prevCoinSeq !== undefined && e.coinSeq > e.prevCoinSeq) {
+    playKartCoinSfx();
+    haptic = haptic ?? "tap";
+  }
+  if (e.trickSeq !== undefined && e.prevTrickSeq !== undefined && e.trickSeq > e.prevTrickSeq) {
+    playKartTrickSfx();
+    haptic = haptic ?? "bump";
+  }
+  if (!e.prevStar && (e.starTimer ?? 0) > 0) {
+    playKartStarSfx();
+    boostBurst = true;
+    haptic = "heavy";
+  }
 
   return { boostBurst, crashShake, haptic };
 }

@@ -7,6 +7,8 @@ import type { KartTrackSpec } from "@/lib/world/vehicles/kart-gp-tracks";
 import type { KartCollisionKind } from "@/lib/world/vehicles/kart-items";
 import type { AiRivalInternal, KartTrackObstaclesOut } from "@/lib/world/vehicles/kart-rivals-hazards";
 
+export { createKartHazardTargetBuffer, type KartHazardTargetBuffer } from "@/lib/world/vehicles/kart-powerups";
+
 export interface KartCollisionActorState {
   status: "countdown" | "racing" | "finished";
   totalRaceSec: number;
@@ -30,6 +32,9 @@ export interface KartCollisionActorState {
   crashSpinDir: -1 | 1;
   dizzyTimer: number;
   shieldTimer: number;
+  starTimer?: number;
+  coins?: number;
+  heavyBumper?: boolean;
   wallHitCooldown: number;
   bumpCooldown: number;
   launchGraceTimer: number;
@@ -85,6 +90,9 @@ export function triggerPlayerSpinOut(
   state.boostTimer = 0;
   state.collisionSeq += 1;
   state.lastCollisionKind = kind;
+  if (typeof state.coins === "number" && state.coins > 0) {
+    state.coins = Math.max(0, state.coins - 3);
+  }
   if (bannerText) {
     state.eventBanner = bannerText;
     state.eventBannerTimer = 1.05;
@@ -113,6 +121,9 @@ export function triggerPlayerCrashSpin(
   state.boostTimer = 0;
   state.collisionSeq += 1;
   state.lastCollisionKind = kind;
+  if (typeof state.coins === "number" && state.coins > 0) {
+    state.coins = Math.max(0, state.coins - 3);
+  }
   if (bannerText) {
     state.eventBanner = bannerText;
     state.eventBannerTimer = 1.05;
@@ -176,7 +187,8 @@ export function resolvePlayerWallCollision(
     state.crashSpinTimer <= 0 &&
     impactSpeed >= 18;
 
-  if (canCrashSpin && state.shieldTimer <= 0) {
+  const isInvincible = state.shieldTimer > 0 || (state.starTimer ?? 0) > 0;
+  if (canCrashSpin && !isInvincible) {
     // Bounce slightly off the wall and nudge heading gently back toward track flow
     placeAtTrackOffset(state, proj, track.wallHalfWidth - 0.85, sign);
     state.yaw += wrapAngleRad(proj.segYaw - state.yaw) * 0.38;
@@ -188,10 +200,10 @@ export function resolvePlayerWallCollision(
 
   // Soft clamp / shield deflection when creeping slowly or inside crash cooldown
   placeAtTrackOffset(state, proj, track.wallHalfWidth, sign);
-  if (canCrashSpin && state.shieldTimer > 0) {
+  if (canCrashSpin && isInvincible) {
     state.wallHitCooldown = 0.8;
-    state.speedKph *= 0.82;
-    state.eventBanner = "SHIELD BOUNCE!";
+    state.speedKph *= 0.86;
+    state.eventBanner = (state.starTimer ?? 0) > 0 ? "STAR DEFLECT!" : "SHIELD BOUNCE!";
     state.eventBannerTimer = 0.85;
     return true;
   }
@@ -268,17 +280,19 @@ export function resolvePlayerRivalBump(
   state.bumpCooldown = 2.25;
   rv.bumpCooldown = 2.25;
 
-  if (state.shieldTimer > 0 && rv.shieldTimer <= 0) {
-    rv.speedKph *= 0.56;
-    triggerRivalSpinOut(rv, 0.85, 2.0, -spinDir as -1 | 1);
-    state.eventBanner = "SHIELD BASH!";
+  const playerInv = state.shieldTimer > 0 || (state.starTimer ?? 0) > 0;
+  const rivalInv = rv.shieldTimer > 0 || rv.starTimer > 0;
+  if ((playerInv || state.heavyBumper) && !rivalInv) {
+    rv.speedKph *= 0.52;
+    triggerRivalSpinOut(rv, 0.88, 2.0, -spinDir as -1 | 1);
+    state.eventBanner = (state.starTimer ?? 0) > 0 ? "STAR SMASH!" : state.heavyBumper && !playerInv ? "HEAVY BASH!" : "SHIELD BASH!";
     state.eventBannerTimer = 0.95;
     state.collisionSeq += 1;
     state.lastCollisionKind = "kart";
     return true;
   }
 
-  if (rv.shieldTimer > 0 && state.shieldTimer <= 0) {
+  if (rivalInv && !playerInv) {
     state.speedKph *= 0.42;
     triggerPlayerCrashSpin(state, 0.65, 1.8, spinDir, "kart", "KART BUMP!");
     return true;
@@ -304,6 +318,7 @@ export interface KartTrackObstacleActor extends KartCollisionActorState {
   sweeperCooldown: number;
   airRingCooldown: number;
   pulseCooldown: number;
+  crusherCooldown?: number;
 }
 
 /** Applies resolved ramp, aerial ring, sweeper, pulse hazard, oil slick & cone hits to the player kart. */
@@ -352,143 +367,24 @@ export function applyPlayerTrackObstacleHits(
     state.speedKph *= 0.48;
     triggerPlayerSpinOut(state, 0.72, 1.75, state.smoothedSteer >= 0 ? 1 : -1, "hazard", track.pulseHazardBanner);
   }
+  if (obs.crusherShieldBlocked && (state.crusherCooldown ?? 0) <= 0) {
+    state.crusherCooldown = 1.2;
+    state.eventBanner = (state.starTimer ?? 0) > 0 ? "STAR SMASH!" : "SHIELD GUARD!";
+    state.eventBannerTimer = 0.85;
+  } else if (obs.hitCrusher && (state.crusherCooldown ?? 0) <= 0 && !isSpinLocked) {
+    state.crusherCooldown = 2.25;
+    state.speedKph *= 0.36;
+    triggerPlayerSpinOut(state, 0.84, 1.95, state.smoothedSteer >= 0 ? 1 : -1, "hazard", "CRUSHED!");
+  }
   if (obs.hitOil && state.oilCooldown <= 0) {
     state.oilCooldown = 2.4;
     state.speedKph *= 0.52;
     triggerPlayerSpinOut(state, 0.78, 1.85, state.smoothedSteer >= 0 ? 1 : -1, "hazard", "OIL SLIP!");
   }
   if (obs.hitCone) {
-    state.x += obs.conePushX;
-    state.z += obs.conePushZ;
-    state.speedKph *= 0.88;
+    const pushScale = state.heavyBumper || (state.starTimer ?? 0) > 0 ? 0.25 : 1.0;
+    state.x += obs.conePushX * pushScale;
+    state.z += obs.conePushZ * pushScale;
+    state.speedKph *= state.heavyBumper || (state.starTimer ?? 0) > 0 ? 0.97 : 0.88;
   }
-}
-
-export interface KartHazardTarget {
-  id: string;
-  x: number;
-  z: number;
-  airY: number;
-  laneOffset: number;
-  arcDist: number;
-  shielded: boolean;
-  onHit: () => void;
-  onBlocked: () => void;
-}
-
-interface ScratchHazardTarget extends KartHazardTarget {
-  state: KartCollisionActorState | null;
-  rival: AiRivalInternal | null;
-  rivalIdx: number;
-}
-
-function makeScratchHazardTarget(): ScratchHazardTarget {
-  const slot: ScratchHazardTarget = {
-    id: "",
-    x: 0,
-    z: 0,
-    airY: 0,
-    laneOffset: 0,
-    arcDist: 0,
-    shielded: false,
-    state: null,
-    rival: null,
-    rivalIdx: -1,
-    onHit() {
-      const st = slot.state;
-      if (!st) return;
-      const rv = slot.rival;
-      if (rv) {
-        rv.speedKph *= 0.5;
-        triggerRivalSpinOut(rv, 1.0, 2.15, slot.rivalIdx % 2 === 0 ? 1 : -1);
-        st.eventBanner = "DIRECT HIT!";
-        st.eventBannerTimer = 0.95;
-      } else {
-        st.speedKph *= 0.45;
-        triggerPlayerSpinOut(st, 0.85, 1.95, st.spinOutDir === 1 ? -1 : 1, "hazard", "HIT!");
-      }
-    },
-    onBlocked() {
-      const st = slot.state;
-      if (!st) return;
-      slot.shielded = false;
-      if (slot.rival) {
-        slot.rival.shieldTimer = 0;
-      } else {
-        st.shieldTimer = 0;
-        st.eventBanner = "SHIELD BLOCK!";
-        st.eventBannerTimer = 0.95;
-      }
-    },
-  };
-  return slot;
-}
-
-export interface KartHazardTargetBuffer {
-  readonly targets: readonly KartHazardTarget[];
-  populate(
-    state: KartCollisionActorState,
-    playerLateral: number,
-    playerArcDist: number,
-    rivals: readonly AiRivalInternal[],
-  ): readonly KartHazardTarget[];
-  clearRefs(): void;
-}
-
-/** Pre-allocated zero-GC hazard target pool shared across 60fps banana & homing shell steps. */
-export function createKartHazardTargetBuffer(initialSlots = 4): KartHazardTargetBuffer {
-  const pool: ScratchHazardTarget[] = [];
-  for (let i = 0; i < initialSlots; i += 1) pool.push(makeScratchHazardTarget());
-  const targets: ScratchHazardTarget[] = [];
-
-  return {
-    targets,
-    populate(state, playerLateral, playerArcDist, rivals) {
-      const count = 1 + rivals.length;
-      while (pool.length < count) pool.push(makeScratchHazardTarget());
-      targets.length = count;
-
-      const p = pool[0]!;
-      p.id = "player";
-      p.x = state.x;
-      p.z = state.z;
-      p.airY = state.airY;
-      p.laneOffset = playerLateral;
-      p.arcDist = playerArcDist;
-      p.shielded = state.shieldTimer > 0;
-      p.state = state;
-      p.rival = null;
-      p.rivalIdx = -1;
-      targets[0] = p;
-
-      for (let i = 0; i < rivals.length; i += 1) {
-        const rv = rivals[i]!;
-        const t = pool[i + 1]!;
-        t.id = rv.id;
-        t.x = rv.x;
-        t.z = rv.z;
-        t.airY = rv.airY;
-        t.laneOffset = rv.laneOffset;
-        t.arcDist = rv.arcDist;
-        t.shielded = rv.shieldTimer > 0;
-        t.state = state;
-        t.rival = rv;
-        t.rivalIdx = i;
-        targets[i + 1] = t;
-      }
-      for (let i = count; i < pool.length; i += 1) {
-        const stale = pool[i]!;
-        stale.state = null;
-        stale.rival = null;
-      }
-      return targets;
-    },
-    clearRefs() {
-      for (let i = 0; i < pool.length; i += 1) {
-        const t = pool[i]!;
-        t.state = null;
-        t.rival = null;
-      }
-    },
-  };
 }

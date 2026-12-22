@@ -737,7 +737,7 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
 
     // Matcha Damo meme cup, Ilocos Empanada, and Malunggay Pandesal props build cleanly
     // (All 6 Karting GP full-scale arena draw budgets & bowtie checks live in kart-fx.test.ts)
-    expect(KART_TRACK_IDS.length).toBe(6);
+    expect(KART_TRACK_IDS.length).toBe(8);
     const matcha = buildShowcaseProp(three, "matcha-frappe");
     const empanada = buildShowcaseProp(three, "ilocos-empanada");
     const pandesalBag = buildShowcaseProp(three, "malunggay-pandesal");
@@ -810,7 +810,7 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
     }
 
     // 1b. Strict geometric non-self-intersection, widened >=12m road & >1.45km length check across ALL 6 GP tracks
-    expect(KART_TRACK_IDS.length).toBe(6);
+    expect(KART_TRACK_IDS.length).toBe(8);
     for (const trackId of KART_TRACK_IDS) {
       const tr = KART_TRACK_CATALOG[trackId];
       expect(tr.loop.totalLength).toBeGreaterThan(1450);

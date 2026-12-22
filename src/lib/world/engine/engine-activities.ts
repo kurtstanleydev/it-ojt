@@ -52,8 +52,11 @@ function cloneKartFrameForReact(src: KartRaceLiveFrame): KartRaceLiveFrame {
       ...src.items,
       itemBoxes: [...src.items.itemBoxes],
       itemBoxRespawn: [...src.items.itemBoxRespawn],
+      coinsActive: [...src.items.coinsActive],
       bananas: src.items.bananas.map((b) => ({ ...b })),
+      oilBombs: src.items.oilBombs.map((o) => ({ ...o })),
       shells: src.items.shells.map((s) => ({ ...s })),
+      blueShell: { ...src.items.blueShell },
     },
     player: { ...src.player },
     rivals: src.rivals.map((r) => ({ ...r })),
@@ -89,8 +92,10 @@ export function startKartRace(ctx: EngineContext, config?: KartRaceConfig): void
   ctx.activeKartConfig = config ? { ...ctx.activeKartConfig, ...config } : { ...ctx.activeKartConfig };
   const track = getKartTrackSpec(ctx.activeKartConfig.trackId);
   ctx.activeKartConfig.trackId = track.id;
+  const kartId = ctx.activeKartConfig.kartId ?? "apex-f1";
+  ctx.activeKartConfig.kartId = kartId;
 
-  if (ctx.activeKartArena && ctx.activeKartArena.trackId !== track.id) {
+  if (ctx.activeKartArena && (ctx.activeKartArena.trackId !== track.id || ctx.activeKartArena.kartId !== kartId)) {
     ctx.scene.remove(ctx.activeKartArena.root);
     ctx.activeKartArena.dispose();
     ctx.activeKartArena = null;
@@ -105,7 +110,7 @@ export function startKartRace(ctx: EngineContext, config?: KartRaceConfig): void
       };
     }
     ctx.outdoorRoot.visible = false;
-    const arena = buildFullScaleKartGpArena(ctx.three, ctx.activeQuality, ctx.maxAniso, track.id);
+    const arena = buildFullScaleKartGpArena(ctx.three, ctx.activeQuality, ctx.maxAniso, track.id, kartId);
     ctx.scene.add(arena.root);
     ctx.activeKartArena = arena;
     applySkyMood(ctx, track.skyMoodOverride ?? ctx.state.skyMood, true);
@@ -210,6 +215,7 @@ export function stepActiveKartRaceSim(ctx: EngineContext, dt: number, nowMs: num
   const prevHeld = st.heldItem, prevNextHeld = st.nextItem;
   const prevItemLockSeq = st.itemLockSeq, prevNextItemLockSeq = st.nextItemLockSeq;
   const prevAir = st.airY, prevSpin = st.spinOutTimer;
+  const prevCoinSeq = st.coinSeq, prevTrickSeq = st.trickSeq, prevStar = st.starTimer > 0;
   stepKartRace(st, KART_INPUT_SCRATCH, dt, nowMs);
 
   // Zero-GC in-place snapshot update every frame; clone only on 65ms React HUD tick!
@@ -234,6 +240,7 @@ export function stepActiveKartRaceSim(ctx: EngineContext, dt: number, nowMs: num
     prevAir, airY: st.airY, prevSpin, spinOutTimer: st.spinOutTimer,
     prevCollisionSeq, collisionSeq: st.collisionSeq, lastCollisionKind: st.lastCollisionKind,
     prevLap, lap: st.lap,
+    prevCoinSeq, coinSeq: st.coinSeq, prevTrickSeq, trickSeq: st.trickSeq, prevStar, starTimer: st.starTimer,
   }, playWorldChime);
   if (cues.haptic) triggerWorldHaptic(cues.haptic, ctx.reducedMotion);
   if (cues.boostBurst) spawnDust3d(ctx, frame.player.x, 0.14, frame.player.z, 4);

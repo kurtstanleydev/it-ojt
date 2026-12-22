@@ -6,6 +6,8 @@ import {
   buildAirRingAfterRamp,
   buildSweeperSpec,
   type GpAirRingSpec,
+  type GpCoinSlot,
+  type GpCrusherSpec,
   type GpPulseHazardSpec,
   type GpSweeperSpec,
 } from "@/lib/world/vehicles/kart-gp-hazards";
@@ -376,6 +378,32 @@ export const GP_PULSE_HAZARDS: readonly GpPulseHazardSpec[] = ([
   const p = placeSpotOnSpline(GP_SPLINE_POINTS, idx, lat);
   return { x: p.x, z: p.z, yaw: p.yaw, radius, periodSec, activeDurSec, warnDurSec, phaseOffsetSec };
 });
+export const GP_CRUSHERS: readonly GpCrusherSpec[] = ([
+  [68, 0, 3.1, 4.8, 1.35, 1.1, 0.4],
+  [132, 0, 3.1, 4.6, 1.35, 1.05, 2.3],
+] as const).map(([idx, lat, halfWidth, periodSec, downDurSec, warnDurSec, phaseOffsetSec]) => {
+  const p = placeSpotOnSpline(GP_SPLINE_POINTS, idx, lat);
+  return { x: p.x, z: p.z, yaw: p.yaw, halfWidth, periodSec, downDurSec, warnDurSec, phaseOffsetSec };
+});
+
+/** Places 18 golden Mario-Kart-style coins in 6 racing-line arcs of 3 along any closed spline. */
+export function buildTrackCoinSlots(pts: readonly GpPoint2D[]): readonly GpCoinSlot[] {
+  const groups: ReadonlyArray<readonly [number, number]> = [
+    [22, -2.4], [52, 2.6], [78, -2.5], [106, 2.4], [134, -2.3], [160, 0.0],
+  ];
+  const slots: GpCoinSlot[] = [];
+  let id = 0;
+  for (const [baseIdx, lat] of groups) {
+    for (let k = 0; k < 3; k += 1) {
+      const p = placeSpotOnSpline(pts, baseIdx + k * 2, lat);
+      slots.push({ id, x: p.x, z: p.z });
+      id += 1;
+    }
+  }
+  return slots;
+}
+
+export const GP_COIN_SLOTS: readonly GpCoinSlot[] = buildTrackCoinSlots(GP_SPLINE_POINTS);
 export const GP_ITEM_BOX_SLOTS: readonly GpItemBoxSlot[] = ([14, 44, 80, 116, 150] as const).flatMap(
   (rowIdx, r) =>
     ([-GP_ITEM_BOX_SPACING_M, 0, GP_ITEM_BOX_SPACING_M] as const).map((lat, c) => {

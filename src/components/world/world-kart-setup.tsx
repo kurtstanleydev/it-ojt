@@ -11,10 +11,16 @@ import {
   type KartTrackId,
 } from "@/lib/world/vehicles/kart-gp-tracks";
 import type {
+  KartChassisId,
   KartRaceConfig,
   KartRaceDifficulty,
   KartRaceMode,
 } from "@/lib/world/vehicles/kart-physics";
+import {
+  getKartChassisSpec,
+  KART_CHASSIS_CATALOG,
+  KART_CHASSIS_IDS,
+} from "@/lib/world/vehicles/kart-roster";
 
 interface WorldKartSetupProps {
   initialConfig: KartRaceConfig;
@@ -23,10 +29,11 @@ interface WorldKartSetupProps {
   onClose: () => void;
 }
 
-const DIFF_LABELS: Record<1 | 2 | 3, string> = {
+const DIFF_LABELS: Record<1 | 2 | 3 | 4, string> = {
   1: "Fast",
   2: "Balanced",
   3: "Technical",
+  4: "Extreme",
 };
 
 const CLASS_SPECS: ReadonlyArray<{
@@ -48,6 +55,9 @@ export function WorldKartSetup({
   const [trackId, setTrackId] = useState<KartTrackId>(
     initialConfig.trackId ?? "ojt-international",
   );
+  const [kartId, setKartId] = useState<KartChassisId>(
+    initialConfig.kartId ?? "apex-f1",
+  );
   const [mode, setMode] = useState<KartRaceMode>(initialConfig.mode ?? "gp");
   const [difficulty, setDifficulty] = useState<KartRaceDifficulty>(
     initialConfig.difficulty ?? "club",
@@ -62,6 +72,7 @@ export function WorldKartSetup({
   }, [onClose]);
 
   const track = getKartTrackSpec(trackId);
+  const kart = getKartChassisSpec(kartId);
   const trackPaths = useMemo(() => {
     const map = {} as Record<KartTrackId, string>;
     for (const id of KART_TRACK_IDS) {
@@ -122,7 +133,7 @@ export function WorldKartSetup({
                 Circuit Telemetry
               </p>
               <span className="font-mono text-[11px] text-zinc-400 tabular-nums">
-                {track.boostPads.length} Boosts · {track.jumpRamps.length} Ramps · {Math.ceil(track.itemBoxSlots.length / 3)} Item Gates
+                {track.boostPads.length} Boosts · {track.jumpRamps.length} Ramps · {track.crushers.length} Crushers · {Math.ceil(track.itemBoxSlots.length / 3)} Gates
               </span>
             </div>
 
@@ -198,8 +209,8 @@ export function WorldKartSetup({
               </div>
             </div>
 
-            {/* 6-Track Visual Thumbnail Grid */}
-            <div role="radiogroup" aria-label="Select racing circuit" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {/* 8-Track Visual Thumbnail Grid */}
+            <div role="radiogroup" aria-label="Select racing circuit" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {KART_TRACK_IDS.map((id) => {
                 const spec = KART_TRACK_CATALOG[id];
                 const active = id === trackId;
@@ -240,8 +251,73 @@ export function WorldKartSetup({
             </div>
           </div>
 
-          {/* Right: Race Format, Class & Grid Specs */}
-          <div className="space-y-5 lg:col-span-5 lg:border-l lg:border-white/10 lg:pl-6">
+          {/* Right: Kart Garage, Race Format & Class */}
+          <div className="space-y-4 lg:col-span-5 lg:border-l lg:border-white/10 lg:pl-6">
+            {/* Kart Garage Selector */}
+            <section className="space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                  Kart Garage
+                </p>
+                <span className="font-mono text-[10.5px] font-bold text-rose-400">
+                  {kart.roleTag}
+                </span>
+              </div>
+              <div role="radiogroup" aria-label="Select kart chassis" className="grid grid-cols-2 gap-2">
+                {KART_CHASSIS_IDS.map((id) => {
+                  const spec = KART_CHASSIS_CATALOG[id];
+                  const active = id === kartId;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setKartId(id)}
+                      className={cn(
+                        "flex items-center gap-2.5 rounded-xl border p-2.5 text-left transition-colors active:scale-[0.98]",
+                        active
+                          ? "border-rose-500/80 bg-rose-500/12 text-white"
+                          : "border-white/10 bg-[#111419] text-zinc-300 hover:border-white/25",
+                      )}
+                    >
+                      <span
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/20 font-mono text-[11px] font-black text-white shadow-inner"
+                        style={{ backgroundColor: spec.bodyHex }}
+                      >
+                        #{spec.numberText}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-bold">{spec.shortName}</p>
+                        <p className="truncate font-mono text-[9.5px] text-zinc-400">{spec.roleTag}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="rounded-xl border border-white/10 bg-[#111419] p-3">
+                <p className="text-[11.5px] text-zinc-300">{kart.tagline}</p>
+                <div className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1.5 font-mono text-[10px]">
+                  {([
+                    ["Speed", kart.stats.speed, "bg-rose-500"],
+                    ["Accel", kart.stats.accel, "bg-amber-400"],
+                    ["Drift", kart.stats.drift, "bg-emerald-400"],
+                    ["Offroad", kart.stats.offroad, "bg-sky-400"],
+                  ] as const).map(([label, val, barCls]) => (
+                    <div key={label} className="space-y-0.5">
+                      <div className="flex justify-between text-zinc-400 tabular-nums">
+                        <span>{label}</span>
+                        <span className="text-zinc-200">{val}</span>
+                      </div>
+                      <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+                        <div className={cn("h-full rounded-full", barCls)} style={{ width: `${val}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+
             <section className="space-y-2">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
                 Race Format
@@ -317,7 +393,7 @@ export function WorldKartSetup({
                 Race Controls
               </div>
               <p className="mt-2 font-mono text-[11px] leading-relaxed text-zinc-300">
-                WASD / Arrows Drive · SPACE Drift Turbo · E / SHIFT Use Item · R Reset to Track
+                WASD Drive · SPACE Drift / Air Trick · E / SHIFT Use Item (9 Power-Ups) · Collect 10 Coins for +15 KPH
               </p>
             </section>
           </div>
@@ -329,16 +405,14 @@ export function WorldKartSetup({
         <div className="min-w-0 font-mono text-xs text-zinc-300">
           <span className="font-semibold text-white">{track.name}</span>
           <span className="mx-2 text-zinc-600">/</span>
+          <span className="text-amber-300">{kart.shortName}</span>
+          <span className="mx-2 text-zinc-600">/</span>
           <span className="text-rose-400">{isGp ? `GP · ${activeClass.label}` : "Time Trial"}</span>
-          <span className="hidden sm:inline">
-            <span className="mx-2 text-zinc-600">/</span>
-            <span className="text-zinc-400">3 Laps · {track.lengthKmLabel}</span>
-          </span>
         </div>
 
         <button
           type="button"
-          onClick={() => onStart({ mode, difficulty, trackId })}
+          onClick={() => onStart({ mode, difficulty, trackId, kartId })}
           className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-rose-600 px-5 font-mono text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-rose-500 active:scale-[0.98]"
         >
           <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />

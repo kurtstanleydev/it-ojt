@@ -5,16 +5,21 @@
 import {
   buildAirRingAfterRamp,
   type GpAirRingSpec,
+  type GpCoinSlot,
+  type GpCrusherSpec,
   type GpPulseHazardSpec,
   type GpSweeperSpec,
 } from "@/lib/world/vehicles/kart-gp-hazards";
 import {
   buildGpSplineFromWaypoints,
   buildPrecomputedGpLoopFromSpline,
+  buildTrackCoinSlots,
   computeRadarViewBox,
   GP_AIR_RINGS,
   GP_BOOST_PADS,
   GP_CHICANE_CONES,
+  GP_COIN_SLOTS,
+  GP_CRUSHERS,
   GP_CURB_OUTER_M,
   GP_GRAVEL_TRAPS,
   GP_ITEM_BOX_SLOTS,
@@ -55,7 +60,7 @@ export interface KartTrackSpec {
   readonly shortName: string;
   readonly tagline: string;
   readonly biome: KartTrackBiome;
-  readonly difficultyStars: 1 | 2 | 3;
+  readonly difficultyStars: 1 | 2 | 3 | 4;
   readonly accentHex: string;
   readonly skyMoodOverride: WorldSkyMood | null;
   readonly curbColorA: readonly [number, number, number];
@@ -80,6 +85,8 @@ export interface KartTrackSpec {
   readonly chicaneCones: readonly GpConeObstacleSpec[];
   readonly sweepers: readonly GpSweeperSpec[];
   readonly pulseHazards: readonly GpPulseHazardSpec[];
+  readonly crushers: readonly GpCrusherSpec[];
+  readonly coinSlots: readonly GpCoinSlot[];
   readonly itemBoxSlots: readonly GpItemBoxSlot[];
   readonly gravelTraps: readonly GpRunoffTrapSpec[];
   readonly skybridgeSpot: GpOrientedSpot;
@@ -170,6 +177,13 @@ function compileTrack(bp: RawTrackBlueprint): KartTrackSpec {
       return { x: p.x, z: p.z, yaw: p.yaw, radius, periodSec, activeDurSec, warnDurSec, phaseOffsetSec };
     },
   );
+  const crushers = bp.crushers.map(
+    ([idx, lat, halfWidth, periodSec, downDurSec, warnDurSec, phaseOffsetSec]) => {
+      const p = placeSpotOnSpline(splinePoints, idx, lat);
+      return { x: p.x, z: p.z, yaw: p.yaw, halfWidth, periodSec, downDurSec, warnDurSec, phaseOffsetSec };
+    },
+  );
+  const coinSlots = buildTrackCoinSlots(splinePoints);
   const itemBoxSlots: GpItemBoxSlot[] = bp.itemRows.flatMap((rowIdx, r) =>
     ([-GP_ITEM_BOX_SPACING_M, 0, GP_ITEM_BOX_SPACING_M] as const).map((lat, c) => {
       const p = placeSpotOnSpline(splinePoints, rowIdx, lat);
@@ -213,6 +227,8 @@ function compileTrack(bp: RawTrackBlueprint): KartTrackSpec {
     chicaneCones,
     sweepers,
     pulseHazards,
+    crushers,
+    coinSlots,
     itemBoxSlots,
     gravelTraps,
     skybridgeSpot,
@@ -257,6 +273,8 @@ const OJT_INTERNATIONAL: KartTrackSpec = {
   chicaneCones: GP_CHICANE_CONES,
   sweepers: GP_SWEEPERS,
   pulseHazards: GP_PULSE_HAZARDS,
+  crushers: GP_CRUSHERS,
+  coinSlots: GP_COIN_SLOTS,
   itemBoxSlots: GP_ITEM_BOX_SLOTS,
   gravelTraps: GP_GRAVEL_TRAPS,
   skybridgeSpot: OJT_DEFAULT_LANDMARKS.skybridgeSpot,
@@ -277,6 +295,8 @@ export const KART_TRACK_IDS: readonly KartTrackId[] = [
   "bgc-neon-midnight",
   "mayon-volcano-caldera",
   "intramuros-cobble-gp",
+  "siargao-sky-bridge",
+  "taal-obsidian-gauntlet",
 ] as const;
 
 export const KART_TRACK_CATALOG: Readonly<Record<KartTrackId, KartTrackSpec>> = {
@@ -286,6 +306,8 @@ export const KART_TRACK_CATALOG: Readonly<Record<KartTrackId, KartTrackSpec>> = 
   "bgc-neon-midnight": COMPILED_BIOMES["bgc-neon-midnight"],
   "mayon-volcano-caldera": COMPILED_BIOMES["mayon-volcano-caldera"],
   "intramuros-cobble-gp": COMPILED_BIOMES["intramuros-cobble-gp"],
+  "siargao-sky-bridge": COMPILED_BIOMES["siargao-sky-bridge"],
+  "taal-obsidian-gauntlet": COMPILED_BIOMES["taal-obsidian-gauntlet"],
 };
 
 export function getKartTrackSpec(trackId?: KartTrackId): KartTrackSpec {

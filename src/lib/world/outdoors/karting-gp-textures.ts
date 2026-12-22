@@ -337,3 +337,32 @@ export function makeNeonTowerTex(three: typeof THREE, anisotropy: number) {
   tex.wrapT = three.RepeatWrapping;
   return tex;
 }
+
+/** High-contrast black & yellow industrial hazard stripes + rivets for Overhead Crusher Drop-Blocks. */
+export function makeGpCrusherHazardTex(three: typeof THREE, anisotropy: number) {
+  return makeCanvasTexture(three, 256, 128, (ctx) => {
+    ctx.fillStyle = "#111827";
+    ctx.fillRect(0, 0, 256, 128);
+    ctx.fillStyle = "#FACC15";
+    for (let x = -128; x < 384; x += 44) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + 22, 0);
+      ctx.lineTo(x + 76, 128);
+      ctx.lineTo(x + 54, 128);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, 248, 120);
+    ctx.fillStyle = "#E2E8F0";
+    for (const rx of [16, 240]) {
+      for (const ry of [16, 112]) {
+        ctx.beginPath();
+        ctx.arc(rx, ry, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }, { anisotropy });
+}
