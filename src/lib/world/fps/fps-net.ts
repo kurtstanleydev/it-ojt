@@ -1,10 +1,17 @@
 import { handleFpsKill } from "@/lib/world/fps/fps-combat";
+import { getActiveFpsMap, isPointInFpsBuyZone } from "@/lib/world/fps/fps-maps";
+import {
+  FPS_STAND_EYE,
+  hasFpsLineOfSight,
+  resolveFpsFloorHeight,
+} from "@/lib/world/fps/fps-physics";
 import { createCombatant, type FpsMatchState } from "@/lib/world/fps/fps-sim";
 import type {
   FpsCombatantState,
   FpsRealtimeFireEvent,
   FpsRealtimeLeaveEvent,
   FpsRealtimeMoveEvent,
+  FpsTeamId,
 } from "@/lib/world/fps/fps-types";
 
 /**
@@ -224,4 +231,49 @@ export function applyFpsRemoteEvent(
       handleFpsKill(st, attacker, self, ev.weapon, Boolean(ev.headshot));
     }
   }
+}
+
+/**
+ * Picks a validated, safe randomized spawn point:
+ * - Honors team Buy Zones on initial match/round spawn so players can buy immediately
+ * - Scores candidates by enemy clearance + zero enemy line-of-sight and randomizes among the safest options
+ * - Resolves exact walkable floor height so players never spawn floating or clipped into geometry
+ */
+export function pickSafeFpsSpawn(
+  team: FpsTeamId,
+  combatants: readonly FpsCombatantState[],
+  fallbackIdx: number,
+  requireBuyZone = false,
+) {
+  const map = getActiveFpsMap();
+  const teamPool = team === "ffa" ? map.spawns : map.spawns.filter((s) => s.team === team);
+  const buyPool = requireBuyZone ? teamPool.filter((s) => isPointInFpsBuyZone(s.x, s.z, team)) : [];
+  const candidates = buyPool.length > 0 ? buyPool : teamPool.length > 0 ? teamPool : map.spawns;
+
+  const scored = candidates.map((sp) => {
+    let minAnySq = Infinity;
+    let minEnemySq = Infinity;
+    let exposedToEnemy = false;
+    for (let j = 0; j < combatants.length; j += 1) {
+      const c = combatants[j]!;
+      if (!c.alive) continue;
+      const dSq = (sp.x - c.x) ** 2 + (sp.z - c.z) ** 2;
+      if (dSq < minAnySq) minAnySq = dSq;
+      const isEnemy = team === "ffa" || c.team !== team;
+      if (isEnemy) {
+        if (dSq < minEnemySq) minEnemySq = dSq;
+        if (dSq < 58 * 58 && hasFpsLineOfSight(c.x, c.y + c.eyeHeight, c.z, sp.x, sp.y + FPS_STAND_EYE, sp.z)) {
+          exposedToEnemy = true;
+        }
+      }
+    }
+    const safeScore = (exposedToEnemy ? 0 : 10000) + Math.min(2500, minEnemySq) + (minAnySq < 9 ? -5000 : 0);
+    return { sp, safeScore };
+  });
+
+  scored.sort((a, b) => b.safeScore - a.safeScore);
+  const topCount = Math.min(scored.length, Math.max(1, Math.min(4, Math.ceil(scored.length * 0.5))));
+  const chosen = scored[Math.floor(Math.random() * topCount)]?.sp ?? candidates[fallbackIdx % candidates.length] ?? map.spawns[0]!;
+  const safeY = resolveFpsFloorHeight(chosen.x, chosen.y, chosen.z);
+  return { ...chosen, y: safeY };
 }

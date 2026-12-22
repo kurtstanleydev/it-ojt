@@ -199,8 +199,14 @@ export function WorldFpsLayer({
       onCloseLobby();
       canvasHandleRef.current?.setFpsControlSettings(fpsControls.settings);
       canvasHandleRef.current?.startFpsMatch(config);
+      if (!isTouchDevice) {
+        const el = canvasHandleRef.current?.getCanvasElement();
+        if (el && typeof el.requestPointerLock === "function") {
+          try { el.requestPointerLock(); } catch { /* ignore */ }
+        }
+      }
     },
-    [canvasHandleRef, fpsControls.settings, onCloseLobby],
+    [canvasHandleRef, fpsControls.settings, isTouchDevice, onCloseLobby],
   );
 
   const handleHostRoom = useCallback(

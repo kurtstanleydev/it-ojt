@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Crosshair, LogOut, Maximize2, SlidersHorizontal } from "lucide-react";
+import { Pause } from "lucide-react";
 import { FpsBuyMenu } from "@/components/world/fps/fps-buy-menu";
 import { FpsControlsSheet } from "@/components/world/fps/fps-controls-sheet";
 import { FpsCrosshairOverlay } from "@/components/world/fps/fps-crosshair-overlay";
@@ -13,6 +13,7 @@ import {
 } from "@/components/world/fps/fps-icons";
 import { FpsPlayerFaceAvatar } from "@/components/world/fps/fps-leaderboard-panel";
 import { FpsMobileControls } from "@/components/world/fps/fps-mobile-controls";
+import { FpsPauseMenu } from "@/components/world/fps/fps-pause-menu";
 import { FpsPostMatchModal } from "@/components/world/fps/fps-post-match-modal";
 import { FpsRadarMinimap } from "@/components/world/fps/fps-radar-minimap";
 import { getFpsAutoBuySequence } from "@/lib/world/fps/fps-economy";
@@ -77,8 +78,17 @@ export function FpsHud({
 }: FpsHudProps) {
   const [showLoadout, setShowLoadout] = useState(false);
   const [showControls, setShowControls] = useState(false);
+  const [showPause, setShowPause] = useState(false);
+  const [hadPointerLock, setHadPointerLock] = useState(false);
   const [showScoreboard, setShowScoreboard] = useState(false);
   const [editingMobileLayout, setEditingMobileLayout] = useState(false);
+
+  if (frame.pointerLocked && !hadPointerLock) {
+    setHadPointerLock(true);
+  }
+  if (frame.pointerLocked && showPause) {
+    setShowPause(false);
+  }
   const [lastPurchased, setLastPurchased] = useState<FpsBuyItemId[]>([]);
   const [isFullscreen, setIsFullscreen] = useState(() => {
     if (typeof window === "undefined") return false;
@@ -180,6 +190,8 @@ export function FpsHud({
       } else if (e.code === controls.keybinds.scoreboard) {
         e.preventDefault();
         setShowScoreboard(true);
+      } else if (e.code === "Escape" && !e.repeat && !showLoadout) {
+        setShowPause((prev) => !prev);
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -288,36 +300,19 @@ export function FpsHud({
         )}
       </button>
 
-      {/* Top-Left Utility Bar (safe-area aware, Fullscreen hidden when already fullscreen) */}
-      <div className="pointer-events-auto absolute left-[max(0.5rem,env(safe-area-inset-left))] top-1.5 z-30 flex items-center gap-1 sm:left-3 sm:top-2.5">
-        {!isFullscreen && (
+      {/* Mobile-Only Compact Pause Trigger (Desktop uses Esc -> Pause Menu so main HUD stays 100% clean!) */}
+      {isTouchDevice && frame.phase !== "finished" && (
+        <div className="pointer-events-auto absolute left-[max(0.5rem,env(safe-area-inset-left))] top-1.5 z-30">
           <button
             type="button"
-            onClick={() => void toggleFullscreenLandscape()}
-            aria-label="Fullscreen landscape"
-            title="Fullscreen & Landscape"
-            className="inline-flex h-7 w-7 items-center justify-center rounded border border-white/12 bg-[#0B0D10]/70 text-amber-300 transition hover:bg-white/10 active:scale-95 sm:h-8 sm:w-8"
+            onClick={() => setShowPause(true)}
+            aria-label="Pause match"
+            className="inline-flex h-7 w-7 items-center justify-center rounded border border-white/12 bg-[#0B0D10]/70 text-zinc-200 transition hover:bg-white/10 active:scale-95"
           >
-            <Maximize2 className="h-3.5 w-3.5" />
+            <Pause className="h-3.5 w-3.5" />
           </button>
-        )}
-        <button
-          type="button"
-          onClick={() => setShowControls(true)}
-          aria-label="FPS controls settings"
-          className="inline-flex h-7 w-7 items-center justify-center rounded border border-white/12 bg-[#0B0D10]/70 text-zinc-200 transition hover:bg-white/10 active:scale-95 sm:h-8 sm:w-8"
-        >
-          <SlidersHorizontal className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
-          onClick={onExit}
-          aria-label="Exit FPS arena"
-          className="inline-flex h-7 w-7 items-center justify-center rounded border border-white/12 bg-[#0B0D10]/70 text-rose-300 transition hover:bg-rose-950/70 active:scale-95 sm:h-8 sm:w-8"
-        >
-          <LogOut className="h-3.5 w-3.5" />
-        </button>
-      </div>
+        </div>
+      )}
 
       {/* Top-Right Killfeed (clean borderless CS2 rows, max 2 on mobile, 4 on desktop) */}
       <div className="absolute right-[max(0.5rem,env(safe-area-inset-right))] top-1.5 z-30 flex flex-col items-end gap-0.5 sm:right-3 sm:top-2.5 sm:gap-1">
@@ -334,11 +329,12 @@ export function FpsHud({
         ))}
       </div>
 
-      {/* Center Kill / Countdown / Respawn Banners */}
+      {/* 5-Second Classic CS Buy Freeze Banner (non-blocking top pill so player can buy freely!) */}
       {frame.phase === "countdown" && (
-        <div className="absolute left-1/2 top-24 z-30 -translate-x-1/2 rounded-xl border border-amber-400/40 bg-zinc-950/90 px-5 py-2 text-center font-mono">
-          <p className="text-[10px] uppercase tracking-widest text-amber-400">Get Ready</p>
-          <p className="text-2xl font-black tabular-nums">{Math.max(1, Math.ceil(frame.countdownSec))}</p>
+        <div className="absolute left-1/2 top-11 z-30 flex -translate-x-1/2 items-center gap-2 rounded-md border border-emerald-400/40 bg-[#0B0D10]/85 px-3.5 py-1 font-mono text-xs sm:top-12">
+          <span className="font-bold uppercase tracking-wider text-emerald-400">Buy Time</span>
+          <span className="font-black tabular-nums text-white">{Math.max(1, Math.ceil(frame.countdownSec))}s</span>
+          {!isTouchDevice && <span className="text-[10.5px] text-zinc-400">· Press B to Buy</span>}
         </div>
       )}
       {frame.killBannerText && (
@@ -367,36 +363,30 @@ export function FpsHud({
         onControlPatch={onControlPatch}
       />
 
-      {/* Desktop Pointer-Lock Prompt */}
-      {!isTouchDevice && !frame.pointerLocked && frame.phase !== "finished" && !buyMenuVisible && !showControls && (
-        <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-black/45">
-          <div className="flex flex-col items-center gap-3 rounded-xl border border-white/15 bg-zinc-950/95 px-6 py-5 text-center shadow-2xl">
-            <Crosshair className="h-7 w-7 text-amber-400" />
-            <div>
-              <p className="text-sm font-bold">Click to Lock Aim &amp; Play</p>
-              <p className="mt-1 font-mono text-[11px] text-zinc-400">
-                WASD Move · Shift Sprint · Ctrl/C Crouch · LMB Fire · RMB Scope · G/F Grenades · B Buy (in Buy Zone) · Tab Board
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onRequestPointerLock}
-                className="h-10 rounded-lg bg-amber-500 px-5 text-xs font-bold text-zinc-950 hover:bg-amber-400"
-              >
-                Resume Aim
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowControls(true)}
-                className="h-10 rounded-lg border border-white/15 px-3.5 text-xs font-medium text-zinc-200 hover:bg-white/10"
-              >
-                Controls
-              </button>
-            </div>
-          </div>
-        </div>
+      {/* Non-blocking desktop click-to-lock capture when pointer lock wasn't auto-granted yet */}
+      {!isTouchDevice && !frame.pointerLocked && !hadPointerLock && !showPause && frame.phase !== "finished" && !buyMenuVisible && !showControls && (
+        <button
+          type="button"
+          onClick={onRequestPointerLock}
+          aria-label="Click to lock aim"
+          className="pointer-events-auto fixed inset-0 z-20 cursor-crosshair bg-transparent"
+        >
+          <span className="fixed bottom-16 left-1/2 -translate-x-1/2 rounded-full border border-white/15 bg-[#0B0D10]/80 px-3.5 py-1 font-mono text-[11px] text-zinc-200">
+            Click anywhere to lock aim · Esc for Menu
+          </span>
+        </button>
       )}
+
+      <FpsPauseMenu
+        open={frame.phase !== "finished" && !buyMenuVisible && !showControls && (showPause || (!isTouchDevice && hadPointerLock && !frame.pointerLocked && frame.phase === "playing"))}
+        isTouchDevice={isTouchDevice}
+        isFullscreen={isFullscreen}
+        onResume={() => { setShowPause(false); if (!isTouchDevice) onRequestPointerLock(); }}
+        onOpenControls={() => { setShowPause(false); setShowControls(true); }}
+        onToggleFullscreen={() => void toggleFullscreenLandscape()}
+        onRestart={() => { setShowPause(false); onRematch(); }}
+        onExit={onExit}
+      />
 
       {/* Mobile Dual-Thumb Controls */}
       {(isTouchDevice || editingMobileLayout) && frame.phase !== "finished" && (

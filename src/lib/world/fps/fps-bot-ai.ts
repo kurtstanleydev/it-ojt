@@ -109,8 +109,9 @@ export function computeFpsBotInputInto(
     out.reloadPressed = true;
   }
 
-  // 1. Acquire nearest visible enemy
+  // 1. Acquire nearest genuinely visible enemy (using exact posture aimY so bots never shoot through crouch cover!)
   let target: FpsCombatantState | null = null;
+  let targetAimY = 1.2;
   let bestDistSq = prof.maxEngageDist * prof.maxEngageDist;
   for (let i = 0; i < combatants.length; i += 1) {
     const c = combatants[i]!;
@@ -120,9 +121,14 @@ export function computeFpsBotInputInto(
     const dz = c.z - bot.z;
     const dSq = dx * dx + dz * dz;
     if (dSq >= bestDistSq) continue;
-    if (hasFpsLineOfSight(bot.x, eyeY, bot.z, c.x, c.y + 1.3, c.z)) {
+    const chestY = c.y + (c.crouching ? 0.86 : 1.2);
+    const headY = c.y + (c.crouching ? 1.02 : 1.46);
+    const canSeeChest = hasFpsLineOfSight(bot.x, eyeY, bot.z, c.x, chestY, c.z);
+    const canSeeHead = !canSeeChest && hasFpsLineOfSight(bot.x, eyeY, bot.z, c.x, headY, c.z);
+    if (canSeeChest || canSeeHead) {
       bestDistSq = dSq;
       target = c;
+      targetAimY = canSeeHead ? headY : (difficulty === "global" && hasFpsLineOfSight(bot.x, eyeY, bot.z, c.x, headY, c.z) ? headY : chestY);
     }
   }
 
@@ -135,8 +141,8 @@ export function computeFpsBotInputInto(
       bot.aiReactionTimer = Math.max(0, bot.aiReactionTimer - dt);
     }
 
-    // Smoothly turn yaw & pitch toward target chest/head (respecting crouch posture!)
-    const aimY = target.y + (target.crouching ? 0.96 : difficulty === "global" ? 1.44 : 1.18);
+    // Smoothly turn yaw & pitch toward verified visible target point (chest or exposed head)
+    const aimY = targetAimY;
     const desiredYaw = Math.atan2(target.x - bot.x, target.z - bot.z);
     const desiredPitch = Math.atan2(aimY - eyeY, Math.max(0.5, dist));
 
@@ -174,7 +180,8 @@ export function computeFpsBotInputInto(
     }
 
     // Switch to sidearm mid-duel if primary mag runs dry instead of standing still reloading
-    if (bot.ammoInMag <= 0 && bot.weapon === bot.loadout.primary && bot.ammoByWeapon.deagle.mag > 0) {
+    const secAmmo = bot.ammoByWeapon[bot.loadout.secondary];
+    if (bot.ammoInMag <= 0 && bot.weapon === bot.loadout.primary && secAmmo && secAmmo.mag > 0) {
       out.reloadPressed = false;
       out.switchSlot = 2;
     }

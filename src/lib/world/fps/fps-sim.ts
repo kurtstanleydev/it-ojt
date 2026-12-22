@@ -1,6 +1,6 @@
 import { computeFpsBotInputInto } from "@/lib/world/fps/fps-bot-ai";
 import { applyMobileAimAssist, collectFpsPickups, fireCombatantWeapon } from "@/lib/world/fps/fps-combat";
-import { applyFpsRemoteEvent, emitFpsMovementAudio, stepRemoteFpsCombatant } from "@/lib/world/fps/fps-net";
+import { applyFpsRemoteEvent, emitFpsMovementAudio, pickSafeFpsSpawn, stepRemoteFpsCombatant } from "@/lib/world/fps/fps-net";
 export { applyFpsRemoteEvent };
 import {
   awardFpsMoney,
@@ -78,30 +78,6 @@ export function createDefaultFpsConfig(mode: FpsMatchConfig["mode"] = "ffa"): Fp
   };
 }
 
-function pickSpawn(team: FpsTeamId, combatants: readonly FpsCombatantState[], fallbackIdx: number) {
-  const spawns = getActiveFpsMap().spawns;
-  const candidates = team === "ffa" ? spawns : spawns.filter((s) => s.team === team);
-  const fallback = candidates[fallbackIdx % candidates.length] ?? spawns[0]!;
-  if (combatants.length === 0) return fallback;
-  let best = fallback;
-  let bestMinDistSq = -1;
-  for (let i = 0; i < candidates.length; i += 1) {
-    const sp = candidates[i]!;
-    let nearestAnySq = Infinity;
-    for (let j = 0; j < combatants.length; j += 1) {
-      const c = combatants[j]!;
-      if (!c.alive) continue;
-      const dSq = (sp.x - c.x) ** 2 + (sp.z - c.z) ** 2;
-      if (dSq < nearestAnySq) nearestAnySq = dSq;
-    }
-    if (nearestAnySq > bestMinDistSq) {
-      bestMinDistSq = nearestAnySq;
-      best = sp;
-    }
-  }
-  return best;
-}
-
 function buildFreshAmmoMap(): Record<FpsWeaponId, { mag: number; reserve: number }> {
   const m = (id: FpsWeaponId) => {
     const s = getFpsWeaponSpec(id);
@@ -117,8 +93,9 @@ export function createCombatant(
   id: string, name: string, isSelf: boolean, isBot: boolean,
   team: FpsTeamId, loadout: FpsLoadout, spawnIdx: number,
   existing: readonly FpsCombatantState[] = [],
+  requireBuyZone = false,
 ): FpsCombatantState {
-  const sp = pickSpawn(team, existing, spawnIdx);
+  const sp = pickSafeFpsSpawn(team, existing, spawnIdx, requireBuyZone);
   const spec = getFpsWeaponSpec(loadout.primary);
   return {
     id, name, isSelf, isBot, team,
@@ -151,7 +128,7 @@ export function createFpsMatchState(
   const normalized: FpsMatchConfig = { ...config, mapId: map.id, targetScore };
   const startMoney = normalized.ruleset === "elimination" ? 1600 : 2400;
   const selfTeam: FpsTeamId = normalized.mode === "ffa" ? "ffa" : "alpha";
-  const selfC = createCombatant(selfId, selfName, true, false, selfTeam, normalized.loadout, 0);
+  const selfC = createCombatant(selfId, selfName, true, false, selfTeam, normalized.loadout, 0, [], true);
   selfC.money = startMoney;
   const combatants: FpsCombatantState[] = [selfC];
 
@@ -162,14 +139,14 @@ export function createFpsMatchState(
     const primary: FpsPrimaryWeaponId =
       FPS_PRIMARY_WEAPON_IDS[i % FPS_PRIMARY_WEAPON_IDS.length] ?? "ak47";
     combatants.push(
-      createCombatant(`bot-${i + 1}`, BOT_NAMES[i % BOT_NAMES.length] ?? `Bot ${i + 1}`, false, true, team, { primary, secondary: "deagle" }, i + 1, combatants),
+      createCombatant(`bot-${i + 1}`, BOT_NAMES[i % BOT_NAMES.length] ?? `Bot ${i + 1}`, false, true, team, { primary, secondary: "deagle" }, i + 1, combatants, true),
     );
   }
 
   return {
     config: normalized,
     phase: "countdown",
-    countdownSec: 2.2,
+    countdownSec: 5.0,
     timeRemainingSec: normalized.timeLimitSec,
     roundNumber: 1,
     roundResetTimer: 0,
@@ -230,7 +207,7 @@ export function buySelfFpsItem(st: FpsMatchState, itemId: FpsBuyItemId): { ok: b
 }
 
 function respawnCombatant(st: FpsMatchState, c: FpsCombatantState, idx: number): void {
-  const sp = pickSpawn(c.team, st.combatants, idx + st.roundNumber);
+  const sp = pickSafeFpsSpawn(c.team, st.combatants, idx + st.roundNumber, st.config.ruleset === "elimination");
   c.x = sp.x; c.y = sp.y; c.z = sp.z;
   c.vx = 0; c.vy = 0; c.vz = 0;
   c.yaw = sp.yaw; c.pitch = 0;
@@ -275,8 +252,21 @@ export function stepFpsMatch(
 
   if (st.phase === "finished") return;
   if (st.phase === "countdown") {
+    // Classic CS 5-second Buy Freeze: look around, buy gear, switch weapons; movement & combat locked!
+    const self = st.combatants[0];
+    if (self && self.alive) {
+      self.yaw += selfInput.lookDeltaX;
+      self.pitch = Math.max(-FPS_MAX_PITCH, Math.min(FPS_MAX_PITCH, self.pitch + selfInput.lookDeltaY));
+      const prevW = self.weapon;
+      if (selfInput.switchSlot === 1) equipFpsWeapon(self, self.loadout.primary);
+      else if (selfInput.switchSlot === 2) equipFpsWeapon(self, self.loadout.secondary);
+      else if (selfInput.switchSlot === 3) equipFpsWeapon(self, "knife");
+      else if (selfInput.quickSwitchPressed) equipFpsWeapon(self, self.prevWeapon);
+      if (self.weapon !== prevW) st.cues.push({ kind: "equip", weapon: self.weapon });
+    }
     for (let i = 0; i < st.combatants.length; i += 1) {
       const c = st.combatants[i]!;
+      c.inBuyZone = c.alive && isPointInFpsBuyZone(c.x, c.z, c.team);
       if (c.equipTimer > 0) c.equipTimer = Math.max(0, c.equipTimer - cDt);
     }
     st.countdownSec -= cDt;
@@ -292,7 +282,7 @@ export function stepFpsMatch(
     if (st.roundResetTimer <= 0) {
       st.roundNumber += 1;
       st.phase = "countdown";
-      st.countdownSec = 1.6;
+      st.countdownSec = 5.0;
       st.grenades.length = 0;
       for (let i = 0; i < st.combatants.length; i += 1) {
         const c = st.combatants[i]!;

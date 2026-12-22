@@ -16,7 +16,7 @@
 | Layout, hitboxes, pathfinding, realtime helpers | `src/lib/world/world.test.ts` |
 | Visual WebGL2 + DOM HUD | `npm run verify:visual -- --presets=badm,kart,island` |
 
-## `src/lib/world` (282 files)
+## `src/lib/world` (283 files)
 
 ### (root)
 - `avatar-accessories.ts` (365L) — buildAvatarAccessory
@@ -136,7 +136,7 @@
 - `exteriors/starsbak-exterior.ts` (295L) — buildStarsbakExterior
 
 ### fps
-- `fps/fps-bot-ai.ts` (258L) — computeFpsBotInputInto
+- `fps/fps-bot-ai.ts` (265L) — computeFpsBotInputInto
 - `fps/fps-canyon-layout.ts` (182L) — FPS_CANYON_HALF_X, FPS_CANYON_HALF_Z, FPS_CANYON_FORT_ROOF_Y
 - `fps/fps-combat.ts` (381L) — handleFpsKill, fireCombatantWeapon, applyMobileAimAssist
 - `fps/fps-deathmap-layout.ts` (238L) — FPS_ARENA_HALF_SIZE, FPS_CATWALK_Y, FPS_DEATHMAP_BOXES
@@ -144,9 +144,10 @@
 - `fps/fps-leaderboard-service.ts` (201L) — fpsMatchResultSchema, parseFpsCareerStats, mergeFpsMatchIntoCareer
 - `fps/fps-leaderboard-types.ts` (99L) — createEmptyModeBucket, createEmptyFpsCareerStats, computeFpsRankTier
 - `fps/fps-maps.ts` (102L) — FPS_MAPS, FPS_MAP_LIST, getActiveFpsMap
-- `fps/fps-net.ts` (227L) — computeFpsSpatialPan, emitFpsMovementAudio, stepRemoteFpsCombatant
-- `fps/fps-physics.ts` ([!488L]) — FPS_PLAYER_RADIUS, FPS_STAND_HEIGHT, FPS_CROUCH_HEIGHT
-- `fps/fps-sim.ts` ([!481L]) — createDefaultFpsConfig, createCombatant, createFpsMatchState
+- `fps/fps-net.ts` (279L) — computeFpsSpatialPan, emitFpsMovementAudio, stepRemoteFpsCombatant
+- `fps/fps-physics.ts` (293L) — FPS_PLAYER_RADIUS, FPS_STAND_HEIGHT, FPS_CROUCH_HEIGHT
+- `fps/fps-raycast.ts` (245L) — raycastFpsWorld, raycastFpsShotInto, hasFpsLineOfSight
+- `fps/fps-sim.ts` ([!471L]) — createDefaultFpsConfig, createCombatant, createFpsMatchState
 - `fps/fps-types.ts` ([!482L]) — FPS_CONTROLS_STORAGE_KEY, DEFAULT_FPS_KEYBINDS, DEFAULT_FPS_CONTROL_SETTINGS
 - `fps/fps-weapons.ts` (429L) — FPS_WEAPONS, FPS_PRIMARY_WEAPON_IDS, getFpsWeaponSpec
 
@@ -334,7 +335,7 @@
 - `vehicles/speed-hump-physics.ts` (126L) — createHumpSuspensionState, stepVehicleHumpSuspension
 - `vehicles/vehicle-hitboxes.ts` (382L) — MOTO_CAPSULE_HALF_LEN, MOTO_CAPSULE_RADIUS, TRICYCLE_SIDECAR_OFFSET_X
 
-## `src/components/world` (116 files)
+## `src/components/world` (117 files)
 
 ### (root)
 - `use-store-experience.ts` (339L) — useStoreExperience
@@ -440,17 +441,18 @@
 - `fps/fps-controls-sheet.tsx` (306L) — FpsControlsSheet
 - `fps/fps-crosshair-overlay.tsx` (110L) — FpsCrosshairOverlay
 - `fps/fps-hud-bottom-bar.tsx` (211L) — FpsHudBottomBar
-- `fps/fps-hud.tsx` ([!498L]) — FpsHud
+- `fps/fps-hud.tsx` ([!488L]) — FpsHud
 - `fps/fps-icons.tsx` (222L) — FpsWeaponIcon, FpsFireIcon, FpsScopeIcon
 - `fps/fps-leaderboard-panel.tsx` (360L) — FpsPlayerFaceAvatar, FpsLeaderboardPanel
 - `fps/fps-lobby-loadout-tab.tsx` (213L) — FpsLobbyLoadoutTab
 - `fps/fps-lobby-modal.tsx` (454L) — FpsLobbyModal
 - `fps/fps-map-blueprint.tsx` (139L) — FpsMapBlueprint
 - `fps/fps-mobile-controls.tsx` (452L) — FpsMobileControls
+- `fps/fps-pause-menu.tsx` (94L) — FpsPauseMenu
 - `fps/fps-post-match-modal.tsx` (132L) — FpsPostMatchModal
 - `fps/fps-radar-minimap.tsx` (110L) — FpsRadarMinimap
 - `fps/use-fps-controls.ts` (80L) — useFpsControlSettings
-- `fps/world-fps-layer.tsx` (308L) — WorldFpsLayer
+- `fps/world-fps-layer.tsx` (314L) — WorldFpsLayer
 
 ### moto-clusters
 - `moto-clusters/cluster-icons.tsx` (166L) — formatLapTime, getShortClockText, TurnArrowIcon

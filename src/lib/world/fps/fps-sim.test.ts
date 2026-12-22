@@ -407,4 +407,37 @@ describe("OJT Deathmap Arena FPS simulation & physics", () => {
     expect(remote.kills).toBe(4);
     expect(remote.deaths).toBe(1);
   });
+
+  it("enforces 5-second Buy Freeze, blocks downward ramp wallbangs, and hides crouching players behind cover", () => {
+    setActiveFpsMap("cs_canyon");
+    const cfg = createDefaultFpsConfig("ffa");
+    cfg.mapId = "cs_canyon";
+    const st = createFpsMatchState(cfg, "me", "Kurt");
+    const self = st.combatants[0]!;
+
+    // 1. Starts in 5-second Buy Freeze inside a valid Buy Zone
+    expect(st.phase).toBe("countdown");
+    expect(st.countdownSec).toBe(5);
+    expect(self.inBuyZone).toBe(true);
+
+    // Can buy gear and look around during Buy Freeze while bots stay frozen
+    expect(buySelfFpsItem(st, "armor").ok).toBe(true);
+    const startYaw = self.yaw;
+    const lookInp = emptyInput();
+    lookInp.lookDeltaX = 0.25;
+    stepFpsMatch(st, lookInp, DEFAULT_FPS_CONTROL_SETTINGS, 0.05);
+    expect(self.yaw).toBeCloseTo(startYaw + 0.25, 4);
+    expect(self.hp).toBe(100);
+
+    // 2. Downward shot entering the air above a solid ramp wedge is blocked by the ramp slope (no wallbang!)
+    setActiveFpsMap("cs_deathmap");
+    const clearThroughRamp = hasFpsLineOfSight(-26, 2.8, -22, -26, 0.5, -10);
+    expect(clearThroughRamp).toBe(false);
+
+    // 3. Crouching player behind 1.15m concrete fort sill on cs_canyon is occluded from bot LOS
+    setActiveFpsMap("cs_canyon");
+    const seesCrouched = hasFpsLineOfSight(0, 1.54, 10, 0, 0.9, 20.5);
+    expect(seesCrouched).toBe(false);
+    setActiveFpsMap("cs_deathmap");
+  });
 });
