@@ -329,8 +329,10 @@ export function stepRivalKart(
     if (rv.itemUseTimer <= 0) {
       const item = rv.heldItem;
       rv.heldItem = null;
-      if (item === "nitro" || item === "triple-nitro") rv.boostTimer = Math.max(rv.boostTimer, item === "triple-nitro" ? 2.5 : 1.5);
-      else if (item === "star" || item === "hyper-jet") { rv.starTimer = 4.6; rv.boostTimer = Math.max(rv.boostTimer, 4.6); }
+      if (item === "nitro" || item === "triple-nitro" || item === "nitro-vortex") rv.boostTimer = Math.max(rv.boostTimer, item === "triple-nitro" || item === "nitro-vortex" ? 2.5 : 1.5);
+      else if (item === "star" || item === "hyper-jet" || item === "mega-mushroom") { rv.starTimer = 4.6; rv.boostTimer = Math.max(rv.boostTimer, 4.6); }
+      else if (item === "frost-nova" && isPro && extras?.onPlayerFreeze && extras.playerX !== undefined && extras.playerZ !== undefined && (rv.x - extras.playerX) ** 2 + (rv.z - extras.playerZ) ** 2 <= 22 * 22) { extras.onPlayerFreeze(); rv.boostTimer = Math.max(rv.boostTimer, 1.1); }
+      else if (item === "boomerang") spawnKartShell(shells, rv.id, rv.arcDist, rv.laneOffset, rv.x, rv.z, rv.yaw);
       else if (item === "warp-portal") { rv.arcDist = (rv.arcDist + 24) % len; rv.boostTimer = Math.max(rv.boostTimer, 1.1); }
       else if (item === "shield" || item === "magnet" || item === "phantom-cloak") { rv.shieldTimer = 5.5; if (item === "phantom-cloak") rv.boostTimer = Math.max(rv.boostTimer, 3.2); }
       else if (item === "coin-jackpot") { rv.coins = Math.min(MAX_KART_COINS, rv.coins + 4); rv.boostTimer = Math.max(rv.boostTimer, 1.2); }

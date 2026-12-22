@@ -211,6 +211,11 @@ export function WorldKartHud({
             <Coins className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
             {frame.items.coins}/{MAX_KART_COINS}
           </span>
+          {frame.comboCount >= 2 ? (
+            <span className="rounded-md border border-emerald-400/60 bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] font-black text-emerald-200 tabular-nums">
+              ×{frame.comboCount} FLOW
+            </span>
+          ) : null}
         </div>
 
         <div className="flex items-center gap-1.5">

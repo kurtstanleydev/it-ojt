@@ -1144,9 +1144,9 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
     expect(crRace.spinOutTimer).toBeGreaterThan(0.6);
     expect(crRace.eventBanner).toBe("CRUSHED!");
 
-    // 5. 10 Balanced Cars, 21 Balanced Items, 3D Elevation & Variable Widths, Signature Superpowers & Ink/i-Frames
-    expect(KART_CHASSIS_IDS).toHaveLength(10);
-    expect(KART_ITEM_ROULETTE_CYCLE).toHaveLength(21);
+    // 5. 14 Balanced Cars, 25 Balanced Items, 3D Elevation & Variable Widths, Signature Superpowers & Ink/i-Frames
+    expect(KART_CHASSIS_IDS).toHaveLength(14);
+    expect(KART_ITEM_ROULETTE_CYCLE).toHaveLength(25);
     const gp6 = createKartRaceState({ mode: "gp", trackId: "taal-obsidian-gauntlet", kartId: "neon-hypercar" });
     expect(gp6.rivals).toHaveLength(5);
     expect(snapshotKartRaceFrame(gp6).totalRacers).toBe(6);

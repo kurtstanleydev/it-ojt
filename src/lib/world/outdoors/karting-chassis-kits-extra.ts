@@ -23,10 +23,15 @@ function place(
   return mesh;
 }
 
+export type ExtraKartChassisId = Extract<
+  KartChassisId,
+  "rally-evo" | "toda-trike" | "muscle-v8" | "hover-glider" | "formula-e" | "monster-rig" | "samurai-bike" | "sari-cart"
+>;
+
 export function buildExtraKartChassisHull(
   three: typeof THREE,
   bodyPivot: THREE.Group,
-  chassisId: Extract<KartChassisId, "rally-evo" | "toda-trike" | "muscle-v8" | "hover-glider">,
+  chassisId: ExtraKartChassisId,
   m: KartChassisMats,
 ): void {
   const { bodyMat, accentMat, alloyMat, darkMat, gunMat, boostGlowMat } = m;
@@ -101,17 +106,73 @@ export function buildExtraKartChassisHull(
     return;
   }
 
-  // `hover-glider`: Sleek twin-pod Aero Hover-Glider w/ swept delta wings, glowing thruster pods & twin tail fins!
-  place(bodyPivot, new three.Mesh(softBox(three, 0.58, 0.22, 1.58, 0.06), bodyMat), 0, 0.25, 0.06, 0, 0, 0, true);
-  place(bodyPivot, new three.Mesh(softBox(three, 0.36, 0.12, 0.48, 0.03), accentMat), 0, 0.38, 0.58, 0.12, 0, 0, true);
-  place(bodyPivot, new three.Mesh(new three.TorusGeometry(0.18, 0.035, 8, 16), boostGlowMat), 0, 0.28, -0.88);
+  if (chassisId === "hover-glider") {
+    // `hover-glider`: Sleek twin-pod Aero Hover-Glider w/ swept delta wings, glowing thruster pods & twin tail fins!
+    place(bodyPivot, new three.Mesh(softBox(three, 0.58, 0.22, 1.58, 0.06), bodyMat), 0, 0.25, 0.06, 0, 0, 0, true);
+    place(bodyPivot, new three.Mesh(softBox(three, 0.36, 0.12, 0.48, 0.03), accentMat), 0, 0.38, 0.58, 0.12, 0, 0, true);
+    place(bodyPivot, new three.Mesh(new three.TorusGeometry(0.18, 0.035, 8, 16), boostGlowMat), 0, 0.28, -0.88);
+    for (const s of [-1, 1] as const) {
+      place(bodyPivot, new three.Mesh(softBox(three, 0.58, 0.06, 0.92, 0.015), bodyMat), s * 0.56, 0.26, -0.12, 0, s * -0.22, s * 0.1, true);
+      place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.56, 0.035, 0.06), boostGlowMat), s * 0.58, 0.29, -0.56, 0, s * -0.22, s * 0.1);
+      place(bodyPivot, new three.Mesh(softBox(three, 0.04, 0.36, 0.42, 0.01), accentMat), s * 0.84, 0.46, -0.34, -0.18, 0, s * -0.18, true);
+      place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.11, 0.13, 0.68, 10), gunMat), s * 0.54, 0.24, -0.46, Math.PI / 2);
+      place(bodyPivot, new three.Mesh(new three.TorusGeometry(0.11, 0.022, 6, 12), boostGlowMat), s * 0.54, 0.24, -0.82);
+    }
+    return;
+  }
+
+  if (chassisId === "formula-e") {
+    // Gen3 Formula-E Volt: razor delta nose, glowing electric cockpit halo, sculpted wheel fairings & split rear wing
+    place(bodyPivot, new three.Mesh(softBox(three, 0.64, 0.22, 1.56, 0.05), bodyMat), 0, 0.24, 0.08, 0, 0, 0, true);
+    place(bodyPivot, new three.Mesh(softBox(three, 1.18, 0.05, 0.24, 0.015), accentMat), 0, 0.15, 0.84, 0, 0, 0, true);
+    place(bodyPivot, new three.Mesh(new three.TorusGeometry(0.24, 0.024, 6, 14, Math.PI), boostGlowMat), 0, 0.56, 0.04, 0.22);
+    place(bodyPivot, new three.Mesh(softBox(three, 0.06, 0.32, 0.72, 0.015), accentMat), 0, 0.54, -0.52, -0.08, 0, 0, true);
+    for (const s of [-1, 1] as const) {
+      place(bodyPivot, new three.Mesh(softBox(three, 0.28, 0.24, 1.38, 0.05), bodyMat), s * 0.5, 0.25, -0.02, 0, 0, 0, true);
+      place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.045, 0.05, 1.2), boostGlowMat), s * 0.64, 0.28, -0.02);
+      place(bodyPivot, new three.Mesh(softBox(three, 0.32, 0.045, 0.22, 0.01), accentMat), s * 0.44, 0.56, -0.82, -0.18, 0, s * 0.24, true);
+    }
+    return;
+  }
+
+  if (chassisId === "monster-rig") {
+    // Pinoy Monster Rig: lifted pickup cab, high roll-bar w/ roof lamps, chrome bullbar & twin upright smokestacks
+    place(bodyPivot, new three.Mesh(softBox(three, 1.16, 0.34, 1.66, 0.05), bodyMat), 0, 0.42, -0.02, 0, 0, 0, true);
+    place(bodyPivot, new three.Mesh(softBox(three, 1.24, 0.16, 0.16, 0.03), alloyMat), 0, 0.34, 0.9);
+    place(bodyPivot, new three.Mesh(softBox(three, 1.04, 0.07, 0.54, 0.02), accentMat), 0, 1.14, -0.18, 0, 0, 0, true);
+    for (const lx of [-0.28, 0, 0.28]) {
+      place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.068, 0.068, 0.08, 8), boostGlowMat), lx, 1.22, 0.06, Math.PI / 2);
+    }
+    for (const s of [-1, 1] as const) {
+      place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.032, 0.032, 0.72, 6), alloyMat), s * 0.48, 0.8, 0.12, 0.28);
+      place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.032, 0.032, 0.72, 6), alloyMat), s * 0.48, 0.8, -0.5, -0.22);
+      place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.05, 0.058, 0.74, 8), alloyMat), s * 0.56, 0.74, -0.78, -0.08);
+      place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.06, 0.1, 1.44), accentMat), s * 0.6, 0.44, -0.02, 0, 0, 0, true);
+    }
+    return;
+  }
+
+  if (chassisId === "samurai-bike") {
+    // Akira Cyber-Trike: sleek forward-leaning interceptor cowl, twin neon wheel shrouds & swept turbine fins
+    place(bodyPivot, new three.Mesh(softBox(three, 0.68, 0.28, 1.62, 0.06), bodyMat), 0, 0.28, 0.04, 0, 0, 0, true);
+    place(bodyPivot, new three.Mesh(softBox(three, 0.58, 0.18, 0.52, 0.04), accentMat), 0, 0.46, 0.46, 0.28, 0, 0, true);
+    place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.46, 0.05, 0.05), boostGlowMat), 0, 0.36, 0.86);
+    for (const s of [-1, 1] as const) {
+      place(bodyPivot, new three.Mesh(softBox(three, 0.22, 0.24, 1.02, 0.04), bodyMat), s * 0.48, 0.26, 0.26, 0, s * -0.08, 0, true);
+      place(bodyPivot, new three.Mesh(softBox(three, 0.1, 0.34, 0.74, 0.02), accentMat), s * 0.42, 0.54, -0.56, -0.14, 0, s * 0.22, true);
+      place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.045, 0.05, 0.68), boostGlowMat), s * 0.46, 0.66, -0.58, -0.14, 0, s * 0.22);
+    }
+    return;
+  }
+
+  // `sari-cart`: Royal Pinoy Kalesa Turbo GT w/ ornate golden side arches, curved fiesta canopy & glowing brass carriage lamps!
+  place(bodyPivot, new three.Mesh(softBox(three, 1.06, 0.3, 1.48, 0.05), bodyMat), 0, 0.3, -0.02, 0, 0, 0, true);
+  place(bodyPivot, new three.Mesh(softBox(three, 1.14, 0.08, 0.96, 0.03), accentMat), 0, 1.14, -0.26, -0.06, 0, 0, true);
+  place(bodyPivot, new three.Mesh(softBox(three, 0.96, 0.16, 0.12, 0.02), accentMat), 0, 0.48, 0.72, 0, 0, 0, true);
   for (const s of [-1, 1] as const) {
-    // Swept forward-to-back delta glider wings + twin wingtip vertical stabilizers
-    place(bodyPivot, new three.Mesh(softBox(three, 0.58, 0.06, 0.92, 0.015), bodyMat), s * 0.56, 0.26, -0.12, 0, s * -0.22, s * 0.1, true);
-    place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.56, 0.035, 0.06), boostGlowMat), s * 0.58, 0.29, -0.56, 0, s * -0.22, s * 0.1);
-    place(bodyPivot, new three.Mesh(softBox(three, 0.04, 0.36, 0.42, 0.01), accentMat), s * 0.84, 0.46, -0.34, -0.18, 0, s * -0.18, true);
-    // Twin side thruster nacelles with glowing intake rings
-    place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.11, 0.13, 0.68, 10), gunMat), s * 0.54, 0.24, -0.46, Math.PI / 2);
-    place(bodyPivot, new three.Mesh(new three.TorusGeometry(0.11, 0.022, 6, 12), boostGlowMat), s * 0.54, 0.24, -0.82);
+    place(bodyPivot, new three.Mesh(new three.TorusGeometry(0.38, 0.038, 6, 12, Math.PI), accentMat), s * 0.54, 0.44, -0.2, 0, Math.PI / 2, 0, true);
+    place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.026, 0.026, 0.7, 6), alloyMat), s * 0.5, 0.8, 0.08);
+    place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.026, 0.026, 0.7, 6), alloyMat), s * 0.5, 0.8, -0.66);
+    place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.065, 0.055, 0.14, 8), boostGlowMat), s * 0.56, 0.64, 0.54);
   }
 }

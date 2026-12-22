@@ -49,7 +49,7 @@ export interface KartRaceLiveFrame {
   lapSec: number; totalRaceSec: number; simTimeSec: number; bestLapSec: number | null;
   position: 1 | 2 | 3 | 4 | 5 | 6; wrongWay: boolean; speedKph: number;
   isDrifting: boolean; driftCharge: number; turboStage: KartTurboStage;
-  boostActive: boolean; boostTimer: number; drafting: boolean;
+  boostActive: boolean; boostTimer: number; drafting: boolean; comboCount: number;
   eventBanner: string | null; offTrack: boolean; inGravel: boolean;
   winnerId: string;
   winnerRivalIndex: number; // -1 for player, 0..4 for winning rival
@@ -123,7 +123,7 @@ export function snapshotKartRaceFrame(state: KartRaceState, out?: KartRaceLiveFr
     trackId: state.trackId, kartId: state.kartId, mode: state.mode, difficulty: state.difficulty, totalRacers: state.mode === "time-trial" ? 1 : 6,
     status: state.status, countdownSec: 3, lap: 1, totalLaps: 3, lapSec: 0, totalRaceSec: 0, simTimeSec: 0, bestLapSec: null,
     position: state.position, wrongWay: false, speedKph: 0, isDrifting: false, driftCharge: 0, turboStage: 0,
-    boostActive: false, boostTimer: 0, drafting: false, eventBanner: null, offTrack: false, inGravel: false,
+    boostActive: false, boostTimer: 0, drafting: false, comboCount: 0, eventBanner: null, offTrack: false, inGravel: false,
     winnerId: "player", winnerRivalIndex: -1,
     standings: Array.from({ length: 1 + state.rivals.length }, () => makeEmptyStanding()),
     items: {
@@ -151,7 +151,7 @@ export function snapshotKartRaceFrame(state: KartRaceState, out?: KartRaceLiveFr
   t.position = state.position; t.wrongWay = state.wrongWay; t.speedKph = Math.round(Math.abs(state.speedKph));
   t.isDrifting = state.isDrifting; t.driftCharge = state.driftCharge; t.turboStage = state.turboStage;
   t.boostActive = state.boostTimer > 0 || state.starTimer > 0 || state.hyperJetTimer > 0;
-  t.boostTimer = state.boostTimer; t.drafting = state.drafting;
+  t.boostTimer = state.boostTimer; t.drafting = state.drafting; t.comboCount = state.comboCount;
   t.eventBanner = state.eventBanner; t.offTrack = state.offTrack; t.inGravel = state.inGravel;
 
   t.items.heldItem = state.heldItem; t.items.rouletteTimer = state.rouletteTimer;

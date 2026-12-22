@@ -172,9 +172,9 @@ describe("Karting GP Winner Montage, Post-Finish Cruise & Competitive AI", () =>
     arena.dispose();
   });
 
-  it("verifies all 10 cars have truthful physics-derived stats, tight balance (308..316), and <= 12 draws each", () => {
+  it("verifies all 14 cars have truthful physics-derived stats, tight balance (308..316), and <= 12 draws each", () => {
     stubWorldCanvasDocument();
-    expect(KART_CHASSIS_IDS).toHaveLength(10);
+    expect(KART_CHASSIS_IDS).toHaveLength(14);
     for (const id of KART_CHASSIS_IDS) {
       const spec = KART_CHASSIS_CATALOG[id];
       const derived = deriveTrueChassisStats(spec);
@@ -225,14 +225,30 @@ describe("Karting GP Winner Montage, Post-Finish Cruise & Competitive AI", () =>
     expect(activatePlayerKartItem(race)).toBe(true);
     expect(race.shieldTimer).toBeGreaterThanOrEqual(4.5);
 
-    // New chassis signature abilities
-    for (const cid of ["rally-evo", "toda-trike", "muscle-v8", "hover-glider"] as const) {
+    // New chassis signature abilities (all 8 added vehicles)
+    for (const cid of ["rally-evo", "toda-trike", "muscle-v8", "hover-glider", "formula-e", "monster-rig", "samurai-bike", "sari-cart"] as const) {
       const r = createKartRaceState({ mode: "gp", trackId: "ojt-international", kartId: cid });
       r.status = "racing";
       r.abilityCharge = 1;
       expect(activatePlayerKartAbility(r), cid).toBe(true);
       expect(r.boostTimer, cid).toBeGreaterThan(1.5);
     }
+
+    // 4 newest tactical items: mega-mushroom, boomerang, frost-nova, nitro-vortex
+    for (const item of ["mega-mushroom", "boomerang", "frost-nova", "nitro-vortex"] as const) {
+      race.heldItem = item;
+      expect(activatePlayerKartItem(race), item).toBe(true);
+    }
+
+    // Perfect Start timing awards 132 kph launch + +18% superpower charge
+    const startRace = createKartRaceState({ mode: "time-trial", trackId: "ojt-international" });
+    startRace.countdownSec = 0.5;
+    for (let i = 0; i < 14; i += 1) {
+      stepKartRace(startRace, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.04, 100 + i * 40);
+    }
+    expect(startRace.status).toBe("racing");
+    expect(startRace.eventBanner).toBe("PERFECT START!");
+    expect(startRace.boostPeakKph).toBeGreaterThanOrEqual(130);
 
     // Slalom Boost Gate rewards off-line precision
     const sg = track.nonLinear.slalomGates[0]!;

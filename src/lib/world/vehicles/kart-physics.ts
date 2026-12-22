@@ -48,6 +48,7 @@ import {
   createKartRaceStateImpl,
   stepAllRivalsAndBumps,
   stepKartBoxesAndPads,
+  tickKartRaceTimers,
 } from "@/lib/world/vehicles/kart-race-init";
 import {
   resolveKartTrackObstacles,
@@ -120,7 +121,8 @@ export interface KartRaceState {
   bananas: KartBananaHazard[]; oilBombs: KartOilBombHazard[];
   springTraps: KartSpringTrapHazard[]; fakeBoxes: KartFakeBoxHazard[];
   fireworks: KartFireworkProjectile[]; shells: KartShellProjectile[]; blueShell: KartBlueShellProjectile;
-  drafting: boolean; eventBanner: string | null; eventBannerTimer: number;
+  drafting: boolean; draftHoldSec: number; launchHoldSec: number; comboCount: number; comboTimer: number;
+  eventBanner: string | null; eventBannerTimer: number;
   prevDriftHeld: boolean; prevUseItem: boolean; prevUseAbility: boolean; arcDist: number; lateral: number;
   lastSegIdx: number; maxCheckpoint: 0 | 1 | 2; lastStepMs: number;
   rivals: AiRivalInternal[];
@@ -180,13 +182,19 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
 
   if (state.status === "countdown") {
     state.countdownSec = Math.max(0, state.countdownSec - dt);
+    if (input.throttle > 0.45) state.launchHoldSec += dt;
+    else state.launchHoldSec = Math.max(0, state.launchHoldSec - dt * 2);
     state.bodyPitch = input.throttle > 0.2 ? -0.026 - Math.sin(nowMs * 0.04) * 0.01 : 0;
     if (state.countdownSec <= 0) {
       state.status = "racing";
       state.launchGraceTimer = 0.95;
       if (input.throttle > 0.45) {
-        state.boostTimer = 1.1; state.boostPeakKph = 114; state.speedKph = 66;
-        triggerBanner(state, "BOOST START!", 1.2);
+        const perfect = state.launchHoldSec >= 0.15 && state.launchHoldSec <= 1.15;
+        state.boostTimer = perfect ? 1.55 : 1.1;
+        state.boostPeakKph = perfect ? 132 : 116;
+        state.speedKph = perfect ? 78 : 66;
+        if (perfect) state.abilityCharge = Math.min(1, state.abilityCharge + 0.18);
+        triggerBanner(state, perfect ? "PERFECT START!" : "BOOST START!", 1.25);
       }
     }
     return;
@@ -202,36 +210,7 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
   if (state.status === "racing") { state.lapSec += dt; state.totalRaceSec += dt; }
 
   // Tick cooldowns, timers & Primary/Reserve Item Roulettes
-  if (state.boostTimer > 0) state.boostTimer = Math.max(0, state.boostTimer - dt);
-  if (state.padCooldown > 0) state.padCooldown = Math.max(0, state.padCooldown - dt);
-  if (state.oilCooldown > 0) state.oilCooldown = Math.max(0, state.oilCooldown - dt);
-  if (state.rampCooldown > 0) state.rampCooldown = Math.max(0, state.rampCooldown - dt);
-  if (state.sweeperCooldown > 0) state.sweeperCooldown = Math.max(0, state.sweeperCooldown - dt);
-  if (state.airRingCooldown > 0) state.airRingCooldown = Math.max(0, state.airRingCooldown - dt);
-  if (state.pulseCooldown > 0) state.pulseCooldown = Math.max(0, state.pulseCooldown - dt);
-  if (state.crusherCooldown > 0) state.crusherCooldown = Math.max(0, state.crusherCooldown - dt);
-  if (state.springPadCooldown > 0) state.springPadCooldown = Math.max(0, state.springPadCooldown - dt);
-  if (state.wallHitCooldown > 0) state.wallHitCooldown = Math.max(0, state.wallHitCooldown - dt);
-  if (state.bumpCooldown > 0) state.bumpCooldown = Math.max(0, state.bumpCooldown - dt);
-  if (state.launchGraceTimer > 0) state.launchGraceTimer = Math.max(0, state.launchGraceTimer - dt);
-  if (state.itemPickupCooldown > 0) state.itemPickupCooldown = Math.max(0, state.itemPickupCooldown - dt);
-  if (state.invulnTimer > 0) state.invulnTimer = Math.max(0, state.invulnTimer - dt);
-  if (state.shieldTimer > 0) state.shieldTimer = Math.max(0, state.shieldTimer - dt);
-  if (state.starTimer > 0) state.starTimer = Math.max(0, state.starTimer - dt);
-  if (state.magnetTimer > 0) state.magnetTimer = Math.max(0, state.magnetTimer - dt);
-  if (state.hyperJetTimer > 0) state.hyperJetTimer = Math.max(0, state.hyperJetTimer - dt);
-  if (state.inkTimer > 0) state.inkTimer = Math.max(0, state.inkTimer - dt);
-  if (state.freezeTimer > 0) state.freezeTimer = Math.max(0, state.freezeTimer - dt);
-  if (state.abilityActiveTimer > 0) state.abilityActiveTimer = Math.max(0, state.abilityActiveTimer - dt);
-  if (state.globalChaosCooldown > 0) state.globalChaosCooldown = Math.max(0, state.globalChaosCooldown - dt);
-  if (state.trickTimer > 0) state.trickTimer = Math.max(0, state.trickTimer - dt);
-  if (state.status === "racing") {
-    // Passive + active ability charge (~16–20s cycle, accelerated by drifting, coins & air tricks)
-    state.abilityCharge = Math.min(1, state.abilityCharge + dt * (state.isDrifting ? 0.085 : 0.042));
-  }
-  if (state.spinOutTimer > 0) state.spinOutTimer = Math.max(0, state.spinOutTimer - dt);
-  if (state.crashSpinTimer > 0) state.crashSpinTimer = Math.max(0, state.crashSpinTimer - dt);
-  if (state.dizzyTimer > 0) state.dizzyTimer = Math.max(0, state.dizzyTimer - dt);
+  tickKartRaceTimers(state, dt);
   if (state.rouletteTimer > 0) {
     state.rouletteTimer = Math.max(0, state.rouletteTimer - dt);
     if (state.rouletteTimer <= 0 && state.pendingItem) {
@@ -245,6 +224,11 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
     if (state.nextRouletteTimer <= 0 && state.nextPendingItem) {
       state.nextItem = state.nextPendingItem; state.nextPendingItem = null; state.nextItemLockSeq += 1;
     }
+  }
+  if (state.status === "racing") {
+    const comboBonus = state.comboCount > 0 ? 1 + state.comboCount * 0.12 : 1;
+    state.abilityCharge = Math.min(1, state.abilityCharge + dt * (state.isDrifting ? 0.085 : 0.042) * comboBonus);
+    if (state.comboTimer > 0) { state.comboTimer = Math.max(0, state.comboTimer - dt); if (state.comboTimer <= 0) state.comboCount = 0; }
   }
   const useHeld = Boolean(input.useItem);
   if (useHeld && !state.prevUseItem) activatePlayerKartItem(state);
@@ -275,12 +259,13 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
       triggerBanner(state, "JUMP TRICK!", 0.85);
     }
     state.airY += state.airVy * dt;
-    state.airVy -= 18.5 * dt;
+    state.airVy -= (brake > 0.35 && state.airY > 0.35 ? 34.0 : 18.5) * dt;
     if (state.airY <= 0) {
       state.airY = 0; state.airVy = 0;
       const didTrick = state.trickActive;
       state.trickActive = false;
       state.trickTimer = 0;
+      if (didTrick) { state.comboCount = Math.min(5, state.comboCount + 1); state.comboTimer = 4.2; }
       state.boostTimer = Math.max(state.boostTimer, (didTrick ? 1.55 : 0.95) * chassis.boostMult);
       state.boostPeakKph = Math.max(state.boostPeakKph, didTrick ? 134 : 120);
       if (didTrick) {
@@ -307,6 +292,7 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
   } else {
     if (!driftHeld && !isSpinLocked && state.prevDriftHeld && state.isDrifting && state.turboStage > 0) {
       const stg = state.turboStage;
+      state.comboCount = Math.min(5, state.comboCount + 1); state.comboTimer = 4.2;
       state.boostTimer = Math.max(state.boostTimer, (stg === 3 ? 2.0 : stg === 2 ? 1.45 : 1.0) * chassis.boostMult);
       state.boostPeakKph = Math.max(state.boostPeakKph, stg === 3 ? 134 : stg === 2 ? 120 : 108);
       state.speedKph = Math.min(state.boostPeakKph, Math.max(state.speedKph + stg * 8 + 8, state.boostPeakKph - 8));
@@ -336,7 +322,7 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
   // Speed, Coins (+1.5 kph), Magnet (+9 kph), Tailwind (+18 kph), Shortcuts & Amplified Car Handling
   const boostActive = state.boostTimer > 0 || state.starTimer > 0 || state.hyperJetTimer > 0;
   if (boostActive && state.inkTimer > 0) state.inkTimer = 0;
-  const coinBonus = state.coins * 1.5;
+  const coinBonus = state.coins * 1.5 + state.comboCount * 1.4;
   const windBonus = state.activeSurfaceZone === "wind" ? 18 : 0;
   const draftBonus = (state.drafting && !state.offTrack ? 11 : 0) + (state.magnetTimer > 0 ? 9 : 0) + windBonus;
   const baseCap = BASE_MAX_KPH + chassis.topSpeedDeltaKph + coinBonus;
@@ -489,5 +475,19 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
   }
   state.incomingThreat = threat;
   state.drafting = draftFound;
+  if (draftFound && state.status === "racing") {
+    state.draftHoldSec += dt;
+    if (state.draftHoldSec >= 1.15) {
+      state.draftHoldSec = 0;
+      state.boostTimer = Math.max(state.boostTimer, 0.9);
+      state.boostPeakKph = Math.max(state.boostPeakKph, 126);
+      state.speedKph = Math.max(state.speedKph, 118);
+      state.abilityCharge = Math.min(1, state.abilityCharge + 0.12);
+      state.comboCount = Math.min(5, state.comboCount + 1); state.comboTimer = 4.2;
+      triggerBanner(state, "SLIPSTREAM SURGE!", 0.95);
+    }
+  } else {
+    state.draftHoldSec = Math.max(0, state.draftHoldSec - dt * 1.5);
+  }
   state.position = Math.min(6, ahead + 1) as 1 | 2 | 3 | 4 | 5 | 6;
 }

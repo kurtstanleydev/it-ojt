@@ -240,10 +240,17 @@ export function addGpAdventureSetpieces(
     plume.position.set(-145, 88, -28);
     staticGroup.add(cone, craterGlow, plume);
   } else if (track.biome === "coastal") {
-    // Scenic tropical islands & bright sailboats out in the bay!
+    // Scenic tropical islands, bright sailboats & striped headland lighthouse out in the bay!
     const sandMat = new three.MeshLambertMaterial({ color: "#E7CFA0" });
     const hullMat = new three.MeshLambertMaterial({ color: "#F8FAFC" });
     const sailMat = new three.MeshLambertMaterial({ color: "#F97316" });
+    const lhBase = new three.Mesh(new three.CylinderGeometry(3.2, 4.8, 28, 10), hullMat);
+    lhBase.position.set(-412, 14, -22);
+    const lhStripe = new three.Mesh(new three.CylinderGeometry(3.75, 4.1, 6, 10), accentMat);
+    lhStripe.position.set(-412, 15, -22);
+    const lhLantern = new three.Mesh(new three.CylinderGeometry(2.6, 2.8, 4.5, 10), glowMat);
+    lhLantern.position.set(-412, 30, -22);
+    staticGroup.add(lhBase, lhStripe, lhLantern);
     for (const [bx, bz, sc] of [[-415, -140, 1.4], [-435, 95, 1.15], [-395, 210, 1.3]] as const) {
       const hull = new three.Mesh(softBox(three, 4.2 * sc, 1.8 * sc, 11.5 * sc, 0.4), hullMat);
       hull.position.set(bx, 0.9 * sc, bz);
@@ -255,12 +262,36 @@ export function addGpAdventureSetpieces(
     isle.position.set(-465, 8, -25);
     staticGroup.add(isle);
   } else if (track.biome === "touge" || track.biome === "meadow") {
-    // Distant scenic mountain ridge silhouettes framing the horizon!
+    // Distant scenic mountain ridge silhouettes framing the horizon (+ meadow race blimp!)
     const ridgeMat = new three.MeshLambertMaterial({ color: track.biome === "touge" ? "#264B3B" : "#3E7A48" });
     for (const [mx, mz, rad, h] of [[-140, -340, 68, 62], [-435, -240, 74, 72], [-450, 120, 64, 58], [-120, 345, 72, 54]] as const) {
       const peak = new three.Mesh(new three.ConeGeometry(rad, h, 7), ridgeMat);
       peak.position.set(mx, h * 0.5, mz);
       staticGroup.add(peak);
     }
+    if (track.biome === "meadow") {
+      const blimp = new three.Mesh(new three.SphereGeometry(11, 12, 8), accentMat);
+      blimp.scale.set(2.3, 0.85, 0.9);
+      blimp.position.set(-130, 56, -42);
+      staticGroup.add(blimp);
+    }
+  } else if (track.biome === "neon") {
+    // Floating BGC Holographic Sky-Ring + twin cyber obelisk monoliths in the infield
+    const skyRing = new three.Mesh(new three.TorusGeometry(34, 1.4, 8, 28), glowMat);
+    skyRing.rotation.x = Math.PI / 2 - 0.14;
+    skyRing.position.set(-125, 48, -10);
+    staticGroup.add(skyRing);
+    for (const [ox, oz] of [[-165, -40], [-85, 22]] as const) {
+      const ob = new three.Mesh(softBox(three, 7, 54, 7, 0.3), steelMat);
+      ob.position.set(ox, 27, oz);
+      staticGroup.add(ob);
+    }
+  } else if (track.biome === "heritage") {
+    // Iconic Intramuros Spanish-colonial stone bell tower crowning the walled city infield
+    const bellBase = new three.Mesh(softBox(three, 14, 34, 14, 0.4), wallMat);
+    bellBase.position.set(-120, 17, 10);
+    const bellDome = new three.Mesh(new three.ConeGeometry(9.5, 11, 8), accentMat);
+    bellDome.position.set(-120, 39.5, 10);
+    staticGroup.add(bellBase, bellDome);
   }
 }

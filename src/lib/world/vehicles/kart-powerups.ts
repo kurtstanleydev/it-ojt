@@ -33,7 +33,7 @@ import {
   type KartSpringTrapHazard,
 } from "@/lib/world/vehicles/kart-items";
 import type { AiRivalInternal } from "@/lib/world/vehicles/kart-rivals-hazards";
-import type { KartChassisSpec } from "@/lib/world/vehicles/kart-roster";
+export { activateKartSignatureAbility } from "@/lib/world/vehicles/kart-abilities";
 
 export interface KartPowerupActorState extends KartCollisionActorState {
   heldItem: KartItemKind | null;
@@ -256,6 +256,37 @@ export function activateKartPowerItem(
     state.boostTimer = Math.max(state.boostTimer, 4.5 * boostMult); state.boostPeakKph = Math.max(state.boostPeakKph, 126);
     state.inkTimer = 0; state.freezeTimer = 0;
     setBanner(state, "PHANTOM CLOAK!", 1.25);
+  } else if (item === "mega-mushroom") {
+    state.starTimer = Math.max(state.starTimer, 5.0 * boostMult); state.shieldTimer = Math.max(state.shieldTimer, 5.0);
+    state.boostTimer = Math.max(state.boostTimer, 5.0 * boostMult); state.boostPeakKph = Math.max(state.boostPeakKph, 132);
+    state.speedKph = Math.max(state.speedKph, 122); state.inkTimer = 0; state.freezeTimer = 0;
+    setBanner(state, "MEGA GROW JUGGERNAUT!", 1.3);
+  } else if (item === "boomerang") {
+    const fx = Math.sin(state.yaw); const fz = Math.cos(state.yaw);
+    for (let i = 0; i < state.rivals.length; i += 1) {
+      const rv = state.rivals[i]!;
+      const rx = rv.x - state.x; const rz = rv.z - state.z;
+      const fwd = rx * fx + rz * fz; const side = Math.abs(rx * fz - rz * fx);
+      if (fwd > 0 && fwd <= 34 && side <= 6.2 && rv.starTimer <= 0) {
+        if (rv.shieldTimer > 0) rv.shieldTimer = 0;
+        else { triggerRivalSpinOut(rv, 0.9, 1.9, i % 2 === 0 ? 1 : -1); rv.speedKph *= 0.56; }
+      }
+    }
+    setBanner(state, "TURBO BOOMERANG!", 1.15);
+  } else if (item === "frost-nova") {
+    for (let i = 0; i < state.rivals.length; i += 1) {
+      const rv = state.rivals[i]!;
+      if (rv.starTimer <= 0 && (rv.x - state.x) ** 2 + (rv.z - state.z) ** 2 <= 22 * 22) {
+        rv.freezeTimer = Math.max(rv.freezeTimer, 4.0); rv.speedKph *= 0.6;
+      }
+    }
+    state.boostTimer = Math.max(state.boostTimer, 1.15 * boostMult); state.boostPeakKph = Math.max(state.boostPeakKph, 126);
+    setBanner(state, "FROST NOVA!", 1.2);
+  } else if (item === "nitro-vortex") {
+    state.magnetTimer = Math.max(state.magnetTimer, 4.0);
+    state.boostTimer = Math.max(state.boostTimer, 2.4 * boostMult); state.boostPeakKph = Math.max(state.boostPeakKph, 138);
+    state.speedKph = Math.max(state.speedKph, 128); state.inkTimer = 0;
+    setBanner(state, "SLIPSTREAM VORTEX!", 1.25);
   } else if (item === "zap") {
     for (let i = 0; i < state.rivals.length; i += 1) {
       const rv = state.rivals[i]!;
@@ -271,98 +302,6 @@ export function activateKartPowerItem(
   }
 
   promoteReserveSlot(state);
-  return true;
-}
-
-/** Triggers the active chassis's Beach Buggy-style Signature Superpower when `abilityCharge >= 1`. */
-export function activateKartSignatureAbility(
-  state: KartPowerupActorState,
-  chassis: KartChassisSpec,
-  loop: PrecomputedGpLoop,
-): boolean {
-  if (state.status !== "racing" || state.abilityCharge < 0.999) return false;
-  state.abilityCharge = 0;
-  state.abilitySeq += 1;
-  state.inkTimer = 0;
-
-  if (chassis.id === "apex-f1") {
-    state.abilityActiveTimer = 2.6;
-    state.boostTimer = Math.max(state.boostTimer, 2.6);
-    state.boostPeakKph = Math.max(state.boostPeakKph, 136);
-    state.speedKph = Math.max(state.speedKph, 126);
-    setBanner(state, "DRS OVERBOOST!", 1.25);
-  } else if (chassis.id === "drift-gt") {
-    state.abilityActiveTimer = 2.2;
-    state.driftCharge = 1;
-    state.turboStage = 3;
-    state.boostTimer = Math.max(state.boostTimer, 2.2);
-    state.boostPeakKph = Math.max(state.boostPeakKph, 134);
-    state.speedKph = Math.max(state.speedKph, 126);
-    setBanner(state, "INSTANT ULTRA-DRIFT!", 1.25);
-  } else if (chassis.id === "jeepney-turbo") {
-    state.abilityActiveTimer = 3.2;
-    state.shieldTimer = Math.max(state.shieldTimer, 3.2);
-    state.boostTimer = Math.max(state.boostTimer, 1.4);
-    state.boostPeakKph = Math.max(state.boostPeakKph, 128);
-    for (let i = 0; i < state.rivals.length; i += 1) {
-      const rv = state.rivals[i]!;
-      if ((rv.x - state.x) ** 2 + (rv.z - state.z) ** 2 <= 12 * 12) {
-        triggerRivalSpinOut(rv, 0.95, 2.0, i % 2 === 0 ? 1 : -1);
-        rv.speedKph *= 0.55;
-      }
-    }
-    setBanner(state, "CHROME RAM WAVE!", 1.25);
-  } else if (chassis.id === "cyber-blade") {
-    state.abilityActiveTimer = 1.6;
-    const nextArc = (state.arcDist + 24) % loop.totalLength;
-    sampleGpLoop(loop, nextArc, _warpSample);
-    state.arcDist = nextArc;
-    state.x = _warpSample.x; state.z = _warpSample.z; state.yaw = _warpSample.yaw;
-    state.elevationY = _warpSample.y ?? 0; state.slope = _warpSample.slope ?? 0;
-    state.lastSegIdx = _warpSample.segmentIndex;
-    state.boostTimer = Math.max(state.boostTimer, 1.35);
-    state.boostPeakKph = Math.max(state.boostPeakKph, 134);
-    state.invulnTimer = Math.max(state.invulnTimer ?? 0, 1.2);
-    setBanner(state, "PHASE BLINK +24M!", 1.25);
-  } else if (chassis.id === "baja-buggy") {
-    state.abilityActiveTimer = 4.0;
-    state.airVy = Math.max(state.airVy, 7.6);
-    state.boostTimer = Math.max(state.boostTimer, 2.0);
-    state.boostPeakKph = Math.max(state.boostPeakKph, 130);
-    setBanner(state, "DUNE HOPPER!", 1.25);
-  } else if (chassis.id === "rally-evo") {
-    state.abilityActiveTimer = 3.2; state.boostTimer = Math.max(state.boostTimer, 2.2);
-    state.boostPeakKph = Math.max(state.boostPeakKph, 132); state.speedKph = Math.max(state.speedKph, 126); state.freezeTimer = 0;
-    setBanner(state, "ANTI-LAG BURST!", 1.25);
-  } else if (chassis.id === "toda-trike") {
-    state.abilityActiveTimer = 2.8; state.shieldTimer = Math.max(state.shieldTimer, 2.8);
-    state.boostTimer = Math.max(state.boostTimer, 2.0); state.boostPeakKph = Math.max(state.boostPeakKph, 130); state.speedKph = Math.max(state.speedKph, 122);
-    for (let i = 0; i < state.rivals.length; i += 1) {
-      const rv = state.rivals[i]!;
-      if ((rv.x - state.x) ** 2 + (rv.z - state.z) ** 2 <= 16 * 16) { state.coins = Math.min(MAX_KART_COINS, state.coins + 2); state.coinSeq += 1; break; }
-    }
-    setBanner(state, "PASADA NITRO!", 1.25);
-  } else if (chassis.id === "muscle-v8") {
-    state.abilityActiveTimer = 2.6; state.boostTimer = Math.max(state.boostTimer, 2.6);
-    state.boostPeakKph = Math.max(state.boostPeakKph, 138); state.speedKph = Math.max(state.speedKph, 130);
-    for (let i = 0; i < state.rivals.length; i += 1) {
-      const rv = state.rivals[i]!;
-      if ((rv.x - state.x) ** 2 + (rv.z - state.z) ** 2 <= 10 * 10) { triggerRivalSpinOut(rv, 0.85, 1.8, i % 2 === 0 ? 1 : -1); rv.speedKph *= 0.62; }
-    }
-    setBanner(state, "SUPERCHARGER ROAR!", 1.25);
-  } else if (chassis.id === "hover-glider") {
-    state.abilityActiveTimer = 3.0; state.airVy = Math.max(state.airVy, 9.2);
-    state.boostTimer = Math.max(state.boostTimer, 2.4); state.boostPeakKph = Math.max(state.boostPeakKph, 136); state.speedKph = Math.max(state.speedKph, 128);
-    setBanner(state, "AERO GLIDE!", 1.25);
-  } else {
-    state.abilityActiveTimer = 3.2;
-    state.boostTimer = Math.max(state.boostTimer, 3.2);
-    state.boostPeakKph = Math.max(state.boostPeakKph, 140);
-    state.speedKph = Math.max(state.speedKph, 130);
-    state.coins = Math.min(MAX_KART_COINS, state.coins + 3);
-    state.coinSeq += 1;
-    setBanner(state, "OVERCLOCK SURGE!", 1.25);
-  }
   return true;
 }
 

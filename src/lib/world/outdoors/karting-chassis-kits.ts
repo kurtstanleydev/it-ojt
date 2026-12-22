@@ -64,16 +64,19 @@ function createF1NoseGeometry(three: typeof THREE): THREE.BufferGeometry {
 export function getChassisWheelTuning(chassisId: KartChassisId): {
   frontR: number; frontW: number; rearR: number; rearW: number; frontX: number; rearX: number;
 } {
+  if (chassisId === "monster-rig") {
+    return { frontR: 0.255, frontW: 0.25, rearR: 0.285, rearW: 0.31, frontX: 0.68, rearX: 0.72 };
+  }
   if (chassisId === "baja-buggy") {
     return { frontR: 0.215, frontW: 0.21, rearR: 0.245, rearW: 0.28, frontX: 0.64, rearX: 0.68 };
   }
-  if (chassisId === "jeepney-turbo" || chassisId === "toda-trike") {
+  if (chassisId === "jeepney-turbo" || chassisId === "toda-trike" || chassisId === "sari-cart") {
     return { frontR: 0.185, frontW: 0.19, rearR: 0.21, rearW: 0.26, frontX: 0.6, rearX: 0.64 };
   }
   if (chassisId === "rally-evo" || chassisId === "muscle-v8") {
     return { frontR: 0.18, frontW: 0.2, rearR: 0.205, rearW: 0.27, frontX: 0.61, rearX: 0.65 };
   }
-  if (chassisId === "neon-hypercar" || chassisId === "drift-gt" || chassisId === "hover-glider") {
+  if (chassisId === "neon-hypercar" || chassisId === "drift-gt" || chassisId === "hover-glider" || chassisId === "formula-e" || chassisId === "samurai-bike") {
     return { frontR: 0.165, frontW: 0.19, rearR: 0.19, rearW: 0.27, frontX: 0.6, rearX: 0.64 };
   }
   return { frontR: 0.16, frontW: 0.17, rearR: 0.185, rearW: 0.25, frontX: 0.58, rearX: 0.62 };
@@ -86,7 +89,11 @@ export function buildKartChassisHull(
   chassisId: KartChassisId,
   m: KartChassisMats,
 ): void {
-  if (chassisId === "rally-evo" || chassisId === "toda-trike" || chassisId === "muscle-v8" || chassisId === "hover-glider") {
+  if (
+    chassisId === "rally-evo" || chassisId === "toda-trike" || chassisId === "muscle-v8" ||
+    chassisId === "hover-glider" || chassisId === "formula-e" || chassisId === "monster-rig" ||
+    chassisId === "samurai-bike" || chassisId === "sari-cart"
+  ) {
     buildExtraKartChassisHull(three, bodyPivot, chassisId, m);
     return;
   }

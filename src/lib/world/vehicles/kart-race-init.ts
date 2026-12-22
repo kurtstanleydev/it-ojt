@@ -136,7 +136,7 @@ export function createKartRaceStateImpl(config: KartRaceConfig = {}): KartRaceSt
     bananas: createBananaPool(), oilBombs: createOilBombPool(),
     springTraps: createSpringTrapPool(), fakeBoxes: createFakeBoxPool(),
     fireworks: createFireworkPool(), shells: createShellPool(), blueShell: createBlueShellState(),
-    drafting: false, eventBanner: null, eventBannerTimer: 0,
+    drafting: false, draftHoldSec: 0, launchHoldSec: 0, comboCount: 0, comboTimer: 0, eventBanner: null, eventBannerTimer: 0,
     prevDriftHeld: false, prevUseItem: false, prevUseAbility: false,
     arcDist: isTimeTrial ? len - 4.0 : len - 19.8, lateral: isTimeTrial ? 0 : 3.2,
     lastSegIdx: p.segIdx, maxCheckpoint: 0, lastStepMs: 0, rivals,
@@ -268,4 +268,34 @@ export function stepAllRivalsAndBumps(
   _rivalsResScratch.ahead = ahead;
   _rivalsResScratch.draftFound = draftFound;
   return _rivalsResScratch;
+}
+
+/** Zero-GC per-frame timer & cooldown decrement for `KartRaceState`. */
+export function tickKartRaceTimers(state: KartRaceState, dt: number): void {
+  if (state.boostTimer > 0) state.boostTimer = Math.max(0, state.boostTimer - dt);
+  if (state.padCooldown > 0) state.padCooldown = Math.max(0, state.padCooldown - dt);
+  if (state.oilCooldown > 0) state.oilCooldown = Math.max(0, state.oilCooldown - dt);
+  if (state.rampCooldown > 0) state.rampCooldown = Math.max(0, state.rampCooldown - dt);
+  if (state.sweeperCooldown > 0) state.sweeperCooldown = Math.max(0, state.sweeperCooldown - dt);
+  if (state.airRingCooldown > 0) state.airRingCooldown = Math.max(0, state.airRingCooldown - dt);
+  if (state.pulseCooldown > 0) state.pulseCooldown = Math.max(0, state.pulseCooldown - dt);
+  if (state.crusherCooldown > 0) state.crusherCooldown = Math.max(0, state.crusherCooldown - dt);
+  if (state.springPadCooldown > 0) state.springPadCooldown = Math.max(0, state.springPadCooldown - dt);
+  if (state.wallHitCooldown > 0) state.wallHitCooldown = Math.max(0, state.wallHitCooldown - dt);
+  if (state.bumpCooldown > 0) state.bumpCooldown = Math.max(0, state.bumpCooldown - dt);
+  if (state.launchGraceTimer > 0) state.launchGraceTimer = Math.max(0, state.launchGraceTimer - dt);
+  if (state.itemPickupCooldown > 0) state.itemPickupCooldown = Math.max(0, state.itemPickupCooldown - dt);
+  if (state.invulnTimer > 0) state.invulnTimer = Math.max(0, state.invulnTimer - dt);
+  if (state.shieldTimer > 0) state.shieldTimer = Math.max(0, state.shieldTimer - dt);
+  if (state.starTimer > 0) state.starTimer = Math.max(0, state.starTimer - dt);
+  if (state.magnetTimer > 0) state.magnetTimer = Math.max(0, state.magnetTimer - dt);
+  if (state.hyperJetTimer > 0) state.hyperJetTimer = Math.max(0, state.hyperJetTimer - dt);
+  if (state.inkTimer > 0) state.inkTimer = Math.max(0, state.inkTimer - dt);
+  if (state.freezeTimer > 0) state.freezeTimer = Math.max(0, state.freezeTimer - dt);
+  if (state.abilityActiveTimer > 0) state.abilityActiveTimer = Math.max(0, state.abilityActiveTimer - dt);
+  if (state.globalChaosCooldown > 0) state.globalChaosCooldown = Math.max(0, state.globalChaosCooldown - dt);
+  if (state.trickTimer > 0) state.trickTimer = Math.max(0, state.trickTimer - dt);
+  if (state.spinOutTimer > 0) state.spinOutTimer = Math.max(0, state.spinOutTimer - dt);
+  if (state.crashSpinTimer > 0) state.crashSpinTimer = Math.max(0, state.crashSpinTimer - dt);
+  if (state.dizzyTimer > 0) state.dizzyTimer = Math.max(0, state.dizzyTimer - dt);
 }

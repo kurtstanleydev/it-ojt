@@ -88,6 +88,22 @@ export const ITEM_FRAME_TONE: Record<KartItemKind, { ring: string; glow: string;
     ring: "border-violet-300/95 bg-zinc-950/92", glow: "shadow-[0_0_24px_rgba(167,139,250,0.55)]",
     pill: "border-violet-400/80 bg-violet-950/92 text-violet-100", touch: "border-violet-400/90 bg-zinc-950/92 text-violet-200",
   },
+  "mega-mushroom": {
+    ring: "border-amber-400/95 bg-zinc-950/92", glow: "shadow-[0_0_26px_rgba(245,158,11,0.6)]",
+    pill: "border-amber-400/80 bg-amber-950/92 text-amber-100", touch: "border-amber-400/90 bg-zinc-950/92 text-amber-200",
+  },
+  boomerang: {
+    ring: "border-sky-400/95 bg-zinc-950/92", glow: "shadow-[0_0_24px_rgba(56,189,248,0.55)]",
+    pill: "border-sky-400/80 bg-sky-950/92 text-sky-100", touch: "border-sky-400/90 bg-zinc-950/92 text-sky-200",
+  },
+  "frost-nova": {
+    ring: "border-cyan-200/95 bg-zinc-950/92", glow: "shadow-[0_0_24px_rgba(165,243,252,0.58)]",
+    pill: "border-cyan-300/80 bg-cyan-950/92 text-cyan-100", touch: "border-cyan-300/90 bg-zinc-950/92 text-cyan-100",
+  },
+  "nitro-vortex": {
+    ring: "border-emerald-300/95 bg-zinc-950/92", glow: "shadow-[0_0_26px_rgba(52,211,153,0.58)]",
+    pill: "border-emerald-400/80 bg-emerald-950/92 text-emerald-100", touch: "border-emerald-400/90 bg-zinc-950/92 text-emerald-100",
+  },
 };
 
 /** Bold crafted arcade SVG art for all 17 Karting GP power items + empty rainbow `?` cube. */
@@ -279,6 +295,37 @@ export function KartPowerItemArt({ kind, className, charges }: { kind: KartItemK
         <path d="M12 34 L12 20 C12 12 16 7 22 7 C28 7 32 12 32 20 L32 34 L27 30 L22 34 L17 30 Z" fill="#A78BFA" fillOpacity="0.88" stroke="#F5F3FF" strokeWidth="1.8" />
         <circle cx="18.5" cy="19" r="2.2" fill="#0F172A" />
         <circle cx="25.5" cy="19" r="2.2" fill="#0F172A" />
+      </svg>
+    );
+  }
+  if (kind === "mega-mushroom") {
+    return (
+      <svg viewBox="0 0 44 44" className={className} aria-hidden="true">
+        <path d="M8 24 C8 12 15 7 22 7 C29 7 36 12 36 24 Z" fill="#F59E0B" stroke="#FEF08A" strokeWidth="1.8" />
+        <circle cx="17" cy="16" r="3" fill="#EF4444" /><circle cx="27" cy="16" r="3" fill="#EF4444" />
+        <rect x="15" y="24" width="14" height="12" rx="4" fill="#FEF3C7" stroke="#F59E0B" strokeWidth="1.6" />
+      </svg>
+    );
+  }
+  if (kind === "boomerang") {
+    return (
+      <svg viewBox="0 0 44 44" className={className} aria-hidden="true">
+        <path d="M10 13 C18 8 30 10 34 22 C35 28 32 34 27 35 C28 28 26 22 18 19 C14 18 11 16 10 13 Z" fill="#38BDF8" stroke="#E0F2FE" strokeWidth="1.8" />
+      </svg>
+    );
+  }
+  if (kind === "frost-nova") {
+    return (
+      <svg viewBox="0 0 44 44" className={className} aria-hidden="true">
+        <path d="M22 6 V38 M6 22 H38 M11 11 L33 33 M33 11 L11 33" stroke="#67E8F9" strokeWidth="2.6" strokeLinecap="round" />
+        <circle cx="22" cy="22" r="5.5" fill="#ECFEFF" stroke="#06B6D4" strokeWidth="1.8" />
+      </svg>
+    );
+  }
+  if (kind === "nitro-vortex") {
+    return (
+      <svg viewBox="0 0 44 44" className={className} aria-hidden="true">
+        <path d="M11 30 C16 18 26 12 35 14 M9 22 C15 12 24 8 33 10 M14 36 C20 26 28 22 36 23" fill="none" stroke="#34D399" strokeWidth="2.8" strokeLinecap="round" />
       </svg>
     );
   }

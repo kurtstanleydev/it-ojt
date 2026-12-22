@@ -124,11 +124,11 @@ export function createGpItemBoxVisuals(
     map: prismTex,
     emissive: "#FFFFFF",
     emissiveMap: prismTex,
-    emissiveIntensity: 0.52,
+    emissiveIntensity: 0.64,
     transparent: true,
-    opacity: 0.92,
-    roughness: 0.12,
-    metalness: 0.28,
+    opacity: 0.94,
+    roughness: 0.08,
+    metalness: 0.34,
     depthWrite: false,
     side: three.FrontSide,
   });
@@ -136,16 +136,16 @@ export function createGpItemBoxVisuals(
   shellInst.frustumCulled = false;
   shellInst.renderOrder = 3;
 
-  // 2. Nested faceted iridescent prism wireframe crystal (hidden on Potato)
+  // 2. Nested faceted iridescent crystal prism core (hidden on Potato)
   const innerFrameMat = new three.MeshBasicMaterial({
-    color: "#7DD3FC",
+    color: "#A5F3FC",
     transparent: true,
-    opacity: 0.34,
+    opacity: 0.42,
     wireframe: true,
     depthWrite: false,
     blending: three.AdditiveBlending,
   });
-  const innerFrameInst = new three.InstancedMesh(new three.OctahedronGeometry(0.66, 0), innerFrameMat, count);
+  const innerFrameInst = new three.InstancedMesh(new three.IcosahedronGeometry(0.68, 0), innerFrameMat, count);
   innerFrameInst.frustumCulled = false;
   innerFrameInst.renderOrder = 1;
   innerFrameInst.visible = !isPotatoQuality(quality);
@@ -154,9 +154,9 @@ export function createGpItemBoxVisuals(
   const qMat = new three.MeshStandardMaterial({
     color: "#FFFFFF",
     emissive: "#FDE047",
-    emissiveIntensity: 0.72,
-    roughness: 0.18,
-    metalness: 0.14,
+    emissiveIntensity: 0.92,
+    roughness: 0.14,
+    metalness: 0.18,
   });
   const questionInst = new three.InstancedMesh(sharedQuestionGeo, qMat, count);
   questionInst.frustumCulled = false;

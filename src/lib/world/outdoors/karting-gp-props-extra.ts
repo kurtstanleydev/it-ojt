@@ -8,6 +8,7 @@
  */
 import type * as THREE from "three";
 import { isPotatoQuality } from "@/lib/world/graphics-profile";
+import { softBox } from "@/lib/world/model-geometry";
 import { makeGpCrusherHazardTex, makeGpOilSlickTex } from "@/lib/world/outdoors/karting-gp-textures";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 import {
@@ -236,8 +237,8 @@ export function createGpExtraPropsController(
   fireworkInst.frustumCulled = false; fireworkInst.visible = false;
 
   const fakeBoxInst = new three.InstancedMesh(
-    new three.BoxGeometry(1.12, 1.12, 1.12),
-    new three.MeshStandardMaterial({ color: "#DC2626", emissive: "#F43F5E", emissiveIntensity: 0.65, transparent: true, opacity: 0.84 }),
+    softBox(three, 1.16, 1.16, 1.16, 0.12),
+    new three.MeshStandardMaterial({ color: "#DC2626", emissive: "#F43F5E", emissiveIntensity: 0.72, transparent: true, opacity: 0.86, roughness: 0.18 }),
     MAX_KART_FAKE_BOXES,
   );
   fakeBoxInst.frustumCulled = false; fakeBoxInst.visible = false;

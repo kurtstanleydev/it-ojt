@@ -14,7 +14,13 @@ export type KartChassisId =
   | "rally-evo"
   | "toda-trike"
   | "muscle-v8"
-  | "hover-glider";
+  | "hover-glider"
+  | "formula-e"
+  | "monster-rig"
+  | "samurai-bike"
+  | "sari-cart";
+
+export type KartChassisCategory = "speed" | "drift" | "offroad" | "heavy";
 
 export interface KartChassisPhysicsStats {
   /** Top speed offset in kph relative to BASE_MAX_KPH (98). */
@@ -88,6 +94,10 @@ export const KART_CHASSIS_IDS: readonly KartChassisId[] = [
   "toda-trike",
   "muscle-v8",
   "hover-glider",
+  "formula-e",
+  "monster-rig",
+  "samurai-bike",
+  "sari-cart",
 ] as const;
 
 export const KART_CHASSIS_CATALOG: Readonly<Record<KartChassisId, KartChassisSpec>> = {
@@ -301,7 +311,98 @@ export const KART_CHASSIS_CATALOG: Readonly<Record<KartChassisId, KartChassisSpe
     jumpMult: 1.24,
     heavyBumper: false,
   }),
+  "formula-e": defineChassis({
+    id: "formula-e",
+    name: "Formula-E Volt",
+    shortName: "Formula-E",
+    roleTag: "ELECTRIC",
+    tagline: "Gen3 enclosed-wheel electric open-wheeler with instant torque & razor steering.",
+    abilityName: "Volt Overdrive",
+    abilityDesc: "2.5s 136 kph electric surge + EMP shield armor.",
+    bodyHex: "#0284C7",
+    accentHex: "#34D399",
+    numberText: "02",
+    topSpeedDeltaKph: 1,
+    accelMult: 1.1,
+    driftMult: 1.07,
+    offroadMult: 0.7,
+    boostMult: 1.12,
+    steerMult: 1.06,
+    driftSlipMult: 1.04,
+    jumpMult: 0.98,
+    heavyBumper: false,
+  }),
+  "monster-rig": defineChassis({
+    id: "monster-rig",
+    name: "Pinoy Monster Rig",
+    shortName: "Monster Rig",
+    roleTag: "CRUSHER",
+    tagline: "Lifted giant-tire juggernaut that flattens gravel, ramps & rival bumpers.",
+    abilityName: "Earthquake Stomp",
+    abilityDesc: "Power hop + radial shockwave tossing nearby rivals aside.",
+    bodyHex: "#DC2626",
+    accentHex: "#FACC15",
+    numberText: "55",
+    topSpeedDeltaKph: 1,
+    accelMult: 0.91,
+    driftMult: 0.92,
+    offroadMult: 1.38,
+    boostMult: 1.02,
+    steerMult: 0.93,
+    driftSlipMult: 0.9,
+    jumpMult: 1.12,
+    heavyBumper: true,
+  }),
+  "samurai-bike": defineChassis({
+    id: "samurai-bike",
+    name: "Akira Cyber-Trike",
+    shortName: "Cyber-Trike",
+    roleTag: "INTERCEPTOR",
+    tagline: "Low-slung futuristic interceptor built for blistering straight-line overtakes.",
+    abilityName: "Hyper Slipstream",
+    abilityDesc: "2.8s 142 kph speed tunnel + instant +2 Golden Coins.",
+    bodyHex: "#E11D48",
+    accentHex: "#38BDF8",
+    numberText: "77",
+    topSpeedDeltaKph: 6,
+    accelMult: 1.06,
+    driftMult: 1.01,
+    offroadMult: 0.68,
+    boostMult: 1.15,
+    steerMult: 1.02,
+    driftSlipMult: 1.08,
+    jumpMult: 0.98,
+    heavyBumper: false,
+  }),
+  "sari-cart": defineChassis({
+    id: "sari-cart",
+    name: "Kalesa Turbo GT",
+    shortName: "Kalesa GT",
+    roleTag: "FIESTA",
+    tagline: "Royal Pinoy golden fiesta carriage tuned for agile handling & firework chaos.",
+    abilityName: "Fiesta Fireworks",
+    abilityDesc: "Launches twin forward fireworks + 2.4s golden fiesta turbo.",
+    bodyHex: "#D97706",
+    accentHex: "#FEF08A",
+    numberText: "24",
+    topSpeedDeltaKph: -2,
+    accelMult: 1.05,
+    driftMult: 1.01,
+    offroadMult: 1.03,
+    boostMult: 1.1,
+    steerMult: 1.01,
+    driftSlipMult: 1.06,
+    jumpMult: 1.0,
+    heavyBumper: false,
+  }),
 };
+
+export function getKartChassisCategory(spec: KartChassisSpec): KartChassisCategory {
+  if (spec.heavyBumper) return "heavy";
+  if (spec.stats.offroad >= 82) return "offroad";
+  if (spec.stats.drift >= 86) return "drift";
+  return "speed";
+}
 
 export function getKartChassisSpec(id?: KartChassisId): KartChassisSpec {
   return KART_CHASSIS_CATALOG[id ?? "apex-f1"] ?? KART_CHASSIS_CATALOG["apex-f1"];

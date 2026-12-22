@@ -265,14 +265,19 @@ export function createGpTrackPropsController(
   const nonLinearProps = createGpNonLinearPropsController(three, root, track, initialQuality);
 
   const bananaGeo = new three.LatheGeometry([
-    new three.Vector2(0.01, 0.0), new three.Vector2(0.46, 0.04), new three.Vector2(0.32, 0.16),
-    new three.Vector2(0.18, 0.36), new three.Vector2(0.11, 0.56), new three.Vector2(0.05, 0.68), new three.Vector2(0.01, 0.72),
-  ], 10);
+    new three.Vector2(0.01, 0.0), new three.Vector2(0.56, 0.02), new three.Vector2(0.48, 0.08),
+    new three.Vector2(0.32, 0.2), new three.Vector2(0.18, 0.42), new three.Vector2(0.12, 0.62),
+    new three.Vector2(0.06, 0.74), new three.Vector2(0.01, 0.78),
+  ], 12);
   const bPos = bananaGeo.attributes.position!;
   const bCol = new Float32Array(bPos.count * 3);
   for (let i = 0; i < bPos.count; i += 1) {
-    const stem = bPos.getY(i) > 0.57;
-    bCol[i * 3] = stem ? 0.38 : 0.99; bCol[i * 3 + 1] = stem ? 0.24 : 0.82; bCol[i * 3 + 2] = stem ? 0.1 : 0.08;
+    const y = bPos.getY(i);
+    const stem = y > 0.62;
+    const tip = y < 0.05;
+    bCol[i * 3] = stem ? 0.32 : tip ? 0.52 : 0.99;
+    bCol[i * 3 + 1] = stem ? 0.2 : tip ? 0.36 : 0.85;
+    bCol[i * 3 + 2] = stem ? 0.08 : tip ? 0.08 : 0.1;
   }
   bananaGeo.setAttribute("color", new three.BufferAttribute(bCol, 3));
   const bananaInst = new three.InstancedMesh(bananaGeo, new three.MeshLambertMaterial({ vertexColors: true }), MAX_KART_BANANAS);
@@ -280,14 +285,19 @@ export function createGpTrackPropsController(
   root.add(bananaInst);
 
   const shellGeo = new three.LatheGeometry([
-    new three.Vector2(0.01, 0.0), new three.Vector2(0.56, 0.02), new three.Vector2(0.62, 0.12),
-    new three.Vector2(0.58, 0.24), new three.Vector2(0.42, 0.42), new three.Vector2(0.18, 0.5), new three.Vector2(0.01, 0.52),
+    new three.Vector2(0.01, 0.0), new three.Vector2(0.6, 0.02), new three.Vector2(0.68, 0.11),
+    new three.Vector2(0.62, 0.19), new three.Vector2(0.58, 0.32), new three.Vector2(0.42, 0.48),
+    new three.Vector2(0.2, 0.56), new three.Vector2(0.01, 0.58),
   ], 14);
   const sPos = shellGeo.attributes.position!;
   const sCol = new Float32Array(sPos.count * 3);
   for (let i = 0; i < sPos.count; i += 1) {
-    const rim = sPos.getY(i) < 0.17;
-    sCol[i * 3] = rim ? 0.97 : 0.92; sCol[i * 3 + 1] = rim ? 0.97 : 0.14; sCol[i * 3 + 2] = rim ? 0.98 : 0.16;
+    const y = sPos.getY(i);
+    const rim = y < 0.18;
+    const ridge = y > 0.3 && y < 0.36;
+    sCol[i * 3] = rim ? 0.97 : ridge ? 0.99 : 0.92;
+    sCol[i * 3 + 1] = rim ? 0.97 : ridge ? 0.86 : 0.14;
+    sCol[i * 3 + 2] = rim ? 0.98 : ridge ? 0.86 : 0.16;
   }
   shellGeo.setAttribute("color", new three.BufferAttribute(sCol, 3));
   const shellInst = new three.InstancedMesh(shellGeo, new three.MeshStandardMaterial({ vertexColors: true, roughness: 0.24, metalness: 0.15 }), MAX_KART_SHELLS);
