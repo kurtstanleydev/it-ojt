@@ -9,6 +9,7 @@ import {
   type GpCoinSlot,
   type GpCrusherSpec,
   type GpPulseHazardSpec,
+  type GpSpringPadSpec,
   type GpSweeperSpec,
 } from "@/lib/world/vehicles/kart-gp-hazards";
 
@@ -17,9 +18,13 @@ export interface GpPoint2D {
   readonly z: number;
 }
 
+export type GpElevationWave = readonly [number, number, number]; // [centerIdx, halfSpanIdx, peakHeightM]
+export type GpNarrowZone = readonly [number, number, number]; // [centerIdx, halfSpanIdx, targetHalfWidthM]
+
 export interface GpOrientedSpot {
   readonly x: number;
   readonly z: number;
+  readonly y?: number;
   readonly yaw: number;
 }
 
@@ -52,7 +57,9 @@ export interface GpRunoffTrapSpec {
 
 export interface PrecomputedGpLoop {
   readonly pointsX: Float32Array;
+  readonly pointsY: Float32Array;
   readonly pointsZ: Float32Array;
+  readonly halfWidths: Float32Array;
   readonly cumLen: Float32Array;
   readonly segLen: Float32Array;
   readonly segYaw: Float32Array;
@@ -62,8 +69,11 @@ export interface PrecomputedGpLoop {
 
 export interface GpLoopSample {
   x: number;
+  y?: number;
   z: number;
   yaw: number;
+  slope?: number;
+  halfWidth?: number;
   turnRate: number;
   segmentIndex: number;
 }
@@ -73,7 +83,10 @@ export interface GpProjectionOut {
   lateral: number;
   segYaw: number;
   cx: number;
+  cy?: number;
   cz: number;
+  slope?: number;
+  halfWidth?: number;
   segIndex?: number;
 }
 
@@ -125,10 +138,16 @@ export function buildGpSplineFromWaypoints(wp: readonly GpPoint2D[]): readonly G
   return out;
 }
 
-export function buildPrecomputedGpLoopFromSpline(pts: readonly GpPoint2D[]): PrecomputedGpLoop {
+export function buildPrecomputedGpLoopFromSpline(
+  pts: readonly GpPoint2D[],
+  elevationWaves: readonly GpElevationWave[] = [],
+  narrowZones: readonly GpNarrowZone[] = [],
+): PrecomputedGpLoop {
   const n = pts.length;
   const pointsX = new Float32Array(n);
+  const pointsY = new Float32Array(n);
   const pointsZ = new Float32Array(n);
+  const halfWidths = new Float32Array(n);
   const segLen = new Float32Array(n);
   const segYaw = new Float32Array(n);
   const segTurnRate = new Float32Array(n);
@@ -136,6 +155,29 @@ export function buildPrecomputedGpLoopFromSpline(pts: readonly GpPoint2D[]): Pre
   for (let i = 0; i < n; i += 1) {
     pointsX[i] = pts[i]!.x;
     pointsZ[i] = pts[i]!.z;
+    // Keep Start/Finish Pit Straight (idx < 16 or idx > n - 16) flat at y=0 and full width
+    let y = 0;
+    let hw = GP_TRACK_HALF_WIDTH_M;
+    if (i >= 16 && i <= n - 16) {
+      for (let w = 0; w < elevationWaves.length; w += 1) {
+        const [cIdx, span, peak] = elevationWaves[w]!;
+        const d = Math.abs(i - cIdx);
+        if (d < span) {
+          const u = 0.5 * (1 + Math.cos((d / span) * Math.PI));
+          y += peak * u * u;
+        }
+      }
+      for (let z = 0; z < narrowZones.length; z += 1) {
+        const [cIdx, span, targetHw] = narrowZones[z]!;
+        const d = Math.abs(i - cIdx);
+        if (d < span) {
+          const u = 0.5 * (1 + Math.cos((d / span) * Math.PI));
+          hw = Math.min(hw, GP_TRACK_HALF_WIDTH_M + (targetHw - GP_TRACK_HALF_WIDTH_M) * u);
+        }
+      }
+    }
+    pointsY[i] = y;
+    halfWidths[i] = hw;
   }
   let acc = 0;
   for (let i = 0; i < n; i += 1) {
@@ -154,7 +196,7 @@ export function buildPrecomputedGpLoopFromSpline(pts: readonly GpPoint2D[]): Pre
     const nxt = (i + 1) % n;
     segTurnRate[i] = wrapAngle(segYaw[nxt]! - segYaw[prev]!) / (segLen[i]! + segLen[prev]!);
   }
-  return { pointsX, pointsZ, cumLen, segLen, segYaw, segTurnRate, totalLength: acc };
+  return { pointsX, pointsY, pointsZ, halfWidths, cumLen, segLen, segYaw, segTurnRate, totalLength: acc };
 }
 
 export function placeSpotOnSpline(
@@ -219,7 +261,10 @@ export function sampleGpLoop(loop: PrecomputedGpLoop, rawDist: number, out: GpLo
   const nxt = (idx + 1) % n;
   const t = Math.max(0, Math.min(1, (d - loop.cumLen[idx]!) / loop.segLen[idx]!));
   out.x = loop.pointsX[idx]! + (loop.pointsX[nxt]! - loop.pointsX[idx]!) * t;
+  out.y = loop.pointsY[idx]! + (loop.pointsY[nxt]! - loop.pointsY[idx]!) * t;
   out.z = loop.pointsZ[idx]! + (loop.pointsZ[nxt]! - loop.pointsZ[idx]!) * t;
+  out.slope = (loop.pointsY[nxt]! - loop.pointsY[idx]!) / loop.segLen[idx]!;
+  out.halfWidth = loop.halfWidths[idx]! + (loop.halfWidths[nxt]! - loop.halfWidths[idx]!) * t;
   const y0 = loop.segYaw[idx]!;
   const y1 = loop.segYaw[nxt]!;
   out.yaw = y0 + wrapAngle(y1 - y0) * t;
@@ -261,7 +306,10 @@ function testSegmentProjection(
     out.dist = rawDist >= loop.totalLength - 1e-4 ? 0 : rawDist;
     out.segYaw = loop.segYaw[i]!;
     out.cx = cx;
+    out.cy = loop.pointsY[i]! + (loop.pointsY[nxt]! - loop.pointsY[i]!) * t;
     out.cz = cz;
+    out.slope = (loop.pointsY[nxt]! - loop.pointsY[i]!) / segLen;
+    out.halfWidth = loop.halfWidths[i]! + (loop.halfWidths[nxt]! - loop.halfWidths[i]!) * t;
     out.lateral = distFromCenter === 0 ? 0 : signedCross >= 0 ? distFromCenter : -distFromCenter;
     out.segIndex = i;
     return dSq;
@@ -341,8 +389,28 @@ export const GP_CONTROL_WAYPOINTS: readonly GpPoint2D[] = [
   { x: 104, z: 132 },   { x: 104, z: 80 },
 ] as const;
 
+export const GP_ELEVATION_WAVES: readonly GpElevationWave[] = [
+  [54, 24, 6.8],
+  [112, 26, 8.2],
+];
+export const GP_NARROW_ZONES: readonly GpNarrowZone[] = [
+  [54, 14, 4.7],
+  [112, 16, 4.5],
+];
 export const GP_SPLINE_POINTS: readonly GpPoint2D[] = buildGpSplineFromWaypoints(GP_CONTROL_WAYPOINTS);
-export const GP_PRECOMPUTED_LOOP: PrecomputedGpLoop = buildPrecomputedGpLoopFromSpline(GP_SPLINE_POINTS);
+export const GP_PRECOMPUTED_LOOP: PrecomputedGpLoop = buildPrecomputedGpLoopFromSpline(
+  GP_SPLINE_POINTS,
+  GP_ELEVATION_WAVES,
+  GP_NARROW_ZONES,
+);
+export const GP_SPRING_PADS: readonly GpSpringPadSpec[] = ([
+  [40, -2.4, 1],
+  [100, 2.4, -1],
+  [138, -2.2, 1],
+] as const).map(([idx, lat, dir]) => {
+  const p = placeSpotOnSpline(GP_SPLINE_POINTS, idx, lat);
+  return { x: p.x, z: p.z, y: GP_PRECOMPUTED_LOOP.pointsY[idx] ?? 0, yaw: p.yaw, radius: 1.45, bounceDir: dir };
+});
 export const GP_BOOST_PADS: readonly GpOrientedSpot[] = ([
   [10, 0.0], [34, -2.1], [54, 2.0], [82, 0.0], [108, 2.2], [128, -2.0], [140, 2.1], [156, 0.0],
 ] as const).map(([idx, lat]) => placeSpotOnSpline(GP_SPLINE_POINTS, idx, lat));

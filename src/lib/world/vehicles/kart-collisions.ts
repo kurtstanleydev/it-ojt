@@ -33,6 +33,7 @@ export interface KartCollisionActorState {
   dizzyTimer: number;
   shieldTimer: number;
   starTimer?: number;
+  invulnTimer?: number;
   coins?: number;
   heavyBumper?: boolean;
   wallHitCooldown: number;
@@ -81,6 +82,7 @@ export function triggerPlayerSpinOut(
   state.spinOutTimer = state.spinOutDuration;
   state.spinOutDir = dir;
   state.dizzyTimer = Math.max(state.dizzyTimer, dizzyDur);
+  state.invulnTimer = Math.max(state.invulnTimer ?? 0, state.spinOutDuration + 1.4);
   state.hopT = Math.max(state.hopT, 0.72);
   state.hopY = Math.sin(state.hopT * Math.PI) * 0.16;
   state.isDrifting = false;
@@ -112,6 +114,7 @@ export function triggerPlayerCrashSpin(
   state.crashSpinTimer = state.crashSpinDuration;
   state.crashSpinDir = dir;
   state.dizzyTimer = Math.max(state.dizzyTimer, dizzyDur);
+  state.invulnTimer = Math.max(state.invulnTimer ?? 0, state.crashSpinDuration + 1.4);
   state.hopT = Math.max(state.hopT, 0.72);
   state.hopY = Math.sin(state.hopT * Math.PI) * 0.16;
   state.isDrifting = false;
@@ -319,6 +322,7 @@ export interface KartTrackObstacleActor extends KartCollisionActorState {
   airRingCooldown: number;
   pulseCooldown: number;
   crusherCooldown?: number;
+  springPadCooldown?: number;
 }
 
 /** Applies resolved ramp, aerial ring, sweeper, pulse hazard, oil slick & cone hits to the player kart. */
@@ -371,12 +375,18 @@ export function applyPlayerTrackObstacleHits(
     state.crusherCooldown = 1.2;
     state.eventBanner = (state.starTimer ?? 0) > 0 ? "STAR SMASH!" : "SHIELD GUARD!";
     state.eventBannerTimer = 0.85;
-  } else if (obs.hitCrusher && (state.crusherCooldown ?? 0) <= 0 && !isSpinLocked) {
+  } else if (obs.hitCrusher && (state.crusherCooldown ?? 0) <= 0 && !isSpinLocked && (state.invulnTimer ?? 0) <= 0) {
     state.crusherCooldown = 2.25;
     state.speedKph *= 0.36;
     triggerPlayerSpinOut(state, 0.84, 1.95, state.smoothedSteer >= 0 ? 1 : -1, "hazard", "CRUSHED!");
   }
-  if (obs.hitOil && state.oilCooldown <= 0) {
+  if (obs.hitSpringPad && (state.springPadCooldown ?? 0) <= 0 && (state.invulnTimer ?? 0) <= 0) {
+    state.springPadCooldown = 1.8;
+    state.airVy = Math.max(state.airVy, 8.2);
+    state.speedKph *= 0.72;
+    triggerPlayerSpinOut(state, 0.56, 1.35, obs.springBounceDir ?? 1, "hazard", "SPRING LAUNCH!");
+  }
+  if (obs.hitOil && state.oilCooldown <= 0 && (state.invulnTimer ?? 0) <= 0) {
     state.oilCooldown = 2.4;
     state.speedKph *= 0.52;
     triggerPlayerSpinOut(state, 0.78, 1.85, state.smoothedSteer >= 0 ? 1 : -1, "hazard", "OIL SLIP!");

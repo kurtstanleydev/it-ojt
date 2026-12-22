@@ -19,6 +19,7 @@ import {
   type GpPulseEvalOut,
   type GpSweeperPosOut,
 } from "@/lib/world/vehicles/kart-gp-hazards";
+import { projectOntoGpLoopInto, type GpProjectionOut } from "@/lib/world/vehicles/kart-gp-layout";
 import type { KartTrackBiome, KartTrackSpec } from "@/lib/world/vehicles/kart-gp-tracks";
 import { MAX_KART_BANANAS, MAX_KART_SHELLS } from "@/lib/world/vehicles/kart-items";
 import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
@@ -30,6 +31,7 @@ export interface GpTrackPropsController {
 
 const _swPos: GpSweeperPosOut = { x: 0, z: 0, lateral: 0, velDir: 0 };
 const _pulseOut: GpPulseEvalOut = { phase: "idle", active: false, intensity: 0 };
+const _propElev: GpProjectionOut = { dist: 0, lateral: 0, segYaw: 0, cx: 0, cy: 0, cz: 0 };
 
 const PULSE_ACTIVE_HEX: Record<KartTrackBiome, number> = {
   volcano: 0xff4500,
@@ -139,7 +141,8 @@ export function createGpTrackPropsController(
     oilCount,
   );
   track.oilSlicks.forEach((oil, i) => {
-    dummy.position.set(oil.x, 0.048, oil.z);
+    projectOntoGpLoopInto(track.loop, oil.x, oil.z, _propElev);
+    dummy.position.set(oil.x, (_propElev.cy ?? 0) + 0.048, oil.z);
     dummy.rotation.set(-Math.PI / 2, 0, i * 0.8);
     dummy.scale.setScalar(oil.radius);
     dummy.updateMatrix();
@@ -157,7 +160,8 @@ export function createGpTrackPropsController(
     coneCount,
   );
   track.chicaneCones.forEach((c, i) => {
-    dummy.position.set(c.x, 0.032, c.z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
+    projectOntoGpLoopInto(track.loop, c.x, c.z, _propElev);
+    dummy.position.set(c.x, (_propElev.cy ?? 0) + 0.032, c.z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
     coneInst.setMatrixAt(i, dummy.matrix);
   });
   coneInst.instanceMatrix.needsUpdate = true;
@@ -200,9 +204,12 @@ export function createGpTrackPropsController(
     new three.MeshLambertMaterial({ color: "#FACC15", polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
     swCount,
   );
+  const swElev = new Float32Array(swCount);
   track.sweepers.forEach((sw, i) => {
+    projectOntoGpLoopInto(track.loop, sw.cx, sw.cz, _propElev);
+    swElev[i] = _propElev.cy ?? 0;
     dummy.rotation.order = "YXZ";
-    dummy.position.set(sw.cx, 0.044, sw.cz);
+    dummy.position.set(sw.cx, swElev[i]! + 0.044, sw.cz);
     dummy.rotation.set(-Math.PI / 2, sw.yaw, 0);
     dummy.scale.set(sw.amplitude * 2 + 1.4, 1, 1);
     dummy.updateMatrix();
@@ -233,9 +240,12 @@ export function createGpTrackPropsController(
   );
   pulseRingInst.frustumCulled = false;
   pulseRingInst.visible = false;
+  const pulseElev = new Float32Array(pulseCount);
   track.pulseHazards.forEach((ph, i) => {
+    projectOntoGpLoopInto(track.loop, ph.x, ph.z, _propElev);
+    pulseElev[i] = _propElev.cy ?? 0;
     dummy.rotation.order = "XYZ";
-    dummy.position.set(ph.x, 0.052, ph.z);
+    dummy.position.set(ph.x, pulseElev[i]! + 0.052, ph.z);
     dummy.rotation.set(-Math.PI / 2, 0, 0);
     dummy.scale.setScalar(ph.radius);
     dummy.updateMatrix();
@@ -248,7 +258,7 @@ export function createGpTrackPropsController(
 
   // 6. Mario-Kart `?` Item Boxes, Dizzy Head Halos, Coins, Crushers, Blue Shell, Bananas, Shells & Shields
   const sharedQuestionGeo = createExtrudedQuestionMarkGeometry(three);
-  const itemBoxFx = createGpItemBoxVisuals(three, root, track.itemBoxSlots, anisotropy, initialQuality, sharedQuestionGeo);
+  const itemBoxFx = createGpItemBoxVisuals(three, root, track.itemBoxSlots, anisotropy, initialQuality, sharedQuestionGeo, track.loop);
   const dizzyFx = createGpDizzyHeadFx(three, root, initialQuality, sharedQuestionGeo);
   const extraProps = createGpExtraPropsController(three, root, track, anisotropy, initialQuality);
 
@@ -282,10 +292,10 @@ export function createGpTrackPropsController(
   shellInst.frustumCulled = false; shellInst.visible = false;
   root.add(shellInst);
 
-  const shieldInst = new three.InstancedMesh(
+      const shieldInst = new three.InstancedMesh(
     new three.SphereGeometry(1.36, 14, 10),
     new three.MeshBasicMaterial({ color: "#38BDF8", transparent: true, opacity: 0.32, depthWrite: false }),
-    4,
+    6,
   );
   shieldInst.frustumCulled = false; shieldInst.visible = false;
   root.add(shieldInst);
@@ -318,7 +328,7 @@ export function createGpTrackPropsController(
       for (let i = 0; i < track.sweepers.length; i += 1) {
         const sw = track.sweepers[i]!;
         evalSweeperWorldPosInto(sw, raceSec, _swPos);
-        const yBase = track.biome === "volcano" ? 0.98 : track.biome === "touge" ? 0.72 : track.biome === "neon" ? 0.35 + Math.sin(tSec * 5 + i) * 0.14 : 0.04;
+        const yBase = swElev[i]! + (track.biome === "volcano" ? 0.98 : track.biome === "touge" ? 0.72 : track.biome === "neon" ? 0.35 + Math.sin(tSec * 5 + i) * 0.14 : 0.04);
         dummy.position.set(_swPos.x, yBase, _swPos.z);
         if (track.biome === "touge") dummy.rotation.set(0, sw.yaw, -_swPos.lateral * 1.4);
         else if (track.biome === "volcano") dummy.rotation.set(_swPos.lateral * 1.1, sw.yaw, -_swPos.lateral * 1.2);
@@ -340,7 +350,7 @@ export function createGpTrackPropsController(
           pulseBaseInst.setColorAt(i, colorScratch.setHex(activePulseHex));
           if (allowPulseRing) {
             anyPulseRing = true;
-            dummy.position.set(ph.x, 0.2 + _pulseOut.intensity * 0.55, ph.z);
+            dummy.position.set(ph.x, pulseElev[i]! + 0.2 + _pulseOut.intensity * 0.55, ph.z);
             dummy.rotation.set(-Math.PI / 2, 0, tSec * 3 + i);
             dummy.scale.setScalar(ph.radius * (0.85 + _pulseOut.intensity * 0.25));
             dummy.updateMatrix();
@@ -351,7 +361,7 @@ export function createGpTrackPropsController(
           pulseBaseInst.setColorAt(i, colorScratch.setHex(0xfacc15));
           if (allowPulseRing) {
             anyPulseRing = true;
-            dummy.position.set(ph.x, 0.1, ph.z);
+            dummy.position.set(ph.x, pulseElev[i]! + 0.1, ph.z);
             dummy.rotation.set(-Math.PI / 2, 0, -tSec * 2 + i);
             dummy.scale.setScalar(ph.radius * (0.72 + _pulseOut.intensity * 0.28));
             dummy.updateMatrix();
@@ -398,11 +408,11 @@ export function createGpTrackPropsController(
       }
 
       let anyShield = false;
-      for (let i = 0; i < 4; i += 1) {
+      for (let i = 0; i < 6; i += 1) {
         const pose = i === 0 ? frame.player : frame.rivals[i - 1];
         if (pose && pose.shielded) {
           anyShield = true;
-          dummy.position.set(pose.x, 0.72 + pose.hopY, pose.z);
+          dummy.position.set(pose.x, pose.elevationY + 0.72 + pose.hopY, pose.z);
           dummy.rotation.set(0, t * 1.5, 0); dummy.scale.setScalar(1 + Math.sin(t * 4.5 + i) * 0.04);
         } else { dummy.position.set(0, -10, 0); dummy.scale.setScalar(0.001); }
         dummy.updateMatrix(); shieldInst.setMatrixAt(i, dummy.matrix);

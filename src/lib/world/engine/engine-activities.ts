@@ -1,3 +1,4 @@
+import { setKartMusicFinalLap, startKartRaceMusic, stopKartRaceMusic } from "@/lib/world/audio/kart-soundtrack";
 import { updatePandesalSpatialAudio } from "@/lib/world/audio/pandesal-audio";
 import {
   isMaleAvatarStyle,
@@ -50,16 +51,14 @@ function cloneKartFrameForReact(src: KartRaceLiveFrame): KartRaceLiveFrame {
     ...src,
     items: {
       ...src.items,
-      itemBoxes: [...src.items.itemBoxes],
-      itemBoxRespawn: [...src.items.itemBoxRespawn],
+      itemBoxes: [...src.items.itemBoxes], itemBoxRespawn: [...src.items.itemBoxRespawn],
       coinsActive: [...src.items.coinsActive],
-      bananas: src.items.bananas.map((b) => ({ ...b })),
-      oilBombs: src.items.oilBombs.map((o) => ({ ...o })),
-      shells: src.items.shells.map((s) => ({ ...s })),
+      bananas: src.items.bananas.map((b) => ({ ...b })), oilBombs: src.items.oilBombs.map((o) => ({ ...o })),
+      springTraps: src.items.springTraps.map((s) => ({ ...s })), fakeBoxes: src.items.fakeBoxes.map((f) => ({ ...f })),
+      fireworks: src.items.fireworks.map((f) => ({ ...f })), shells: src.items.shells.map((s) => ({ ...s })),
       blueShell: { ...src.items.blueShell },
     },
-    player: { ...src.player },
-    rivals: src.rivals.map((r) => ({ ...r })),
+    player: { ...src.player }, rivals: src.rivals.map((r) => ({ ...r })),
   };
 }
 
@@ -129,6 +128,7 @@ export function startKartRace(ctx: EngineContext, config?: KartRaceConfig): void
   updateDynamicSunShadow(ctx, frame.player.x, frame.player.z, performance.now());
   ctx.selfAvatar.isMoving = false;
   setWorldSoundtrackDuck(true);
+  startKartRaceMusic(track.biome);
   playWorldChime(660);
   ctx.state.onKartRaceChange?.(cloneKartFrameForReact(frame));
   broadcastCurrentMove(ctx, true);
@@ -150,6 +150,7 @@ export function restartKartRace(ctx: EngineContext, config?: KartRaceConfig): vo
   ctx.lastShadowBakeMs = 0;
   updateDynamicSunShadow(ctx, frame.player.x, frame.player.z, performance.now());
   playWorldChime(660);
+  startKartRaceMusic(getKartTrackSpec(ctx.activeKartConfig.trackId).biome);
   ctx.state.onKartRaceChange?.(cloneKartFrameForReact(frame));
 }
 
@@ -188,6 +189,7 @@ export function stopKartRace(ctx: EngineContext): void {
     applyRenderQuality(ctx, ctx.activeQuality);
     applySkyMood(ctx, ctx.state.skyMood, true);
   }
+  stopKartRaceMusic();
   setWorldSoundtrackDuck(false);
   ctx.state.onKartRaceChange?.(null);
   broadcastCurrentMove(ctx, true);
@@ -205,6 +207,8 @@ export function stepActiveKartRaceSim(ctx: EngineContext, dt: number, nowMs: num
   KART_INPUT_SCRATCH.steer = Math.max(-1, Math.min(1, keySteer + ctx.kartTouch.steer));
   KART_INPUT_SCRATCH.useItem = k.has("e") || k.has("shift") || k.has("enter") || k.has("f") || ctx.kartTouch.useItem;
   if (ctx.kartTouch.useItem) ctx.kartTouch.useItem = false;
+  KART_INPUT_SCRATCH.useAbility = k.has("q") || Boolean(ctx.kartTouch.useAbility);
+  if (ctx.kartTouch.useAbility) ctx.kartTouch.useAbility = false;
 
   const prevBoost = st.boostTimer > 0, prevDrifting = st.isDrifting, prevLap = st.lap;
   const prevStatus = st.status, prevCountTick = Math.ceil(st.countdownSec);
@@ -216,7 +220,10 @@ export function stepActiveKartRaceSim(ctx: EngineContext, dt: number, nowMs: num
   const prevItemLockSeq = st.itemLockSeq, prevNextItemLockSeq = st.nextItemLockSeq;
   const prevAir = st.airY, prevSpin = st.spinOutTimer;
   const prevCoinSeq = st.coinSeq, prevTrickSeq = st.trickSeq, prevStar = st.starTimer > 0;
+  const prevAbilitySeq = st.abilitySeq, prevThreat = st.incomingThreat;
   stepKartRace(st, KART_INPUT_SCRATCH, dt, nowMs);
+  if (st.lap === 3 && prevLap < 3) setKartMusicFinalLap(true);
+  if (prevStatus !== "finished" && st.status === "finished") stopKartRaceMusic();
 
   // Zero-GC in-place snapshot update every frame; clone only on 65ms React HUD tick!
   const frame: KartRaceLiveFrame = ctx.activeKartFrame
@@ -241,6 +248,7 @@ export function stepActiveKartRaceSim(ctx: EngineContext, dt: number, nowMs: num
     prevCollisionSeq, collisionSeq: st.collisionSeq, lastCollisionKind: st.lastCollisionKind,
     prevLap, lap: st.lap,
     prevCoinSeq, coinSeq: st.coinSeq, prevTrickSeq, trickSeq: st.trickSeq, prevStar, starTimer: st.starTimer,
+    prevAbilitySeq, abilitySeq: st.abilitySeq, prevThreat, incomingThreat: st.incomingThreat,
   }, playWorldChime);
   if (cues.haptic) triggerWorldHaptic(cues.haptic, ctx.reducedMotion);
   if (cues.boostBurst) spawnDust3d(ctx, frame.player.x, 0.14, frame.player.z, 4);
@@ -375,35 +383,26 @@ export function applyActivityCamera(ctx: EngineContext, dt: number): boolean {
     const p = ctx.activeKartFrame.player;
     const isPortrait = camera.aspect < 0.95;
     const baseFov = isPortrait ? 54 : 46;
-    const boostFov = ctx.activeKartFrame.boostActive ? baseFov + 14 : baseFov + (Math.abs(p.speedKph) / 120) * 8;
+    const boostFov = p.hyperJetActive ? baseFov + 20 : ctx.activeKartFrame.boostActive ? baseFov + 14 : baseFov + (Math.abs(p.speedKph) / 120) * 8;
     if (Math.abs(camera.fov - boostFov) > 0.15 || Math.abs(camera.near - 0.25) > 0.02) {
       camera.fov += (boostFov - camera.fov) * Math.min(1, dt * 10);
       camera.near = 0.25;
       camera.updateProjectionMatrix();
     }
-    camera.up.set(0, 1, 0);
+    const bankRoll = ctx.activeKartFrame.isDrifting ? -p.bodyRoll * 0.42 : 0;
+    camera.up.set(Math.sin(bankRoll), Math.cos(bankRoll), 0);
     const camYaw = p.spinning ? p.yaw : p.yaw + (p.visualYaw - p.yaw) * 0.24;
-    const back = (ctx.activeKartFrame.boostActive ? 6.6 : 5.7) * (isPortrait ? 1.15 : 1.0);
+    const back = (p.hyperJetActive ? 7.2 : ctx.activeKartFrame.boostActive ? 6.6 : 5.7) * (isPortrait ? 1.15 : 1.0);
     const airLift = Math.max(0, p.hopY - 0.14);
-    let shakeX = 0;
-    let shakeY = 0;
+    const elevY = p.elevationY;
+    let shakeX = 0; let shakeY = 0;
     if (!ctx.reducedMotion && ctx.vehicleBumpShake > 0.01) {
-      const now = performance.now();
-      const amp = ctx.vehicleBumpShake * 0.34;
-      shakeX = Math.sin(now * 0.085) * amp;
-      shakeY = Math.cos(now * 0.105) * amp * 0.65;
+      const now = performance.now(); const amp = ctx.vehicleBumpShake * 0.34;
+      shakeX = Math.sin(now * 0.085) * amp; shakeY = Math.cos(now * 0.105) * amp * 0.65;
     }
-    desiredTargetScratch.set(
-      p.x - Math.sin(camYaw) * back + shakeX,
-      (isPortrait ? 3.2 : 2.75) + airLift * 0.55 + shakeY,
-      p.z - Math.cos(camYaw) * back,
-    );
+    desiredTargetScratch.set(p.x - Math.sin(camYaw) * back + shakeX, elevY + (isPortrait ? 3.2 : 2.75) + airLift * 0.55 + shakeY, p.z - Math.cos(camYaw) * back);
     camera.position.lerp(desiredTargetScratch, Math.min(1, dt * 9.5));
-    desiredTargetScratch.set(
-      p.x + Math.sin(p.yaw) * 5.2,
-      0.85 + airLift * 0.65,
-      p.z + Math.cos(p.yaw) * 5.2,
-    );
+    desiredTargetScratch.set(p.x + Math.sin(p.yaw) * 5.2, elevY + 0.85 + airLift * 0.65, p.z + Math.cos(p.yaw) * 5.2);
     orbit.lookAt.lerp(desiredTargetScratch, Math.min(1, dt * 11));
     camera.lookAt(orbit.lookAt);
     return true;

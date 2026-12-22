@@ -201,6 +201,26 @@ export function buildSculptedGoKartMesh(
     }
     place(bodyPivot, new three.Mesh(softBox(three, 0.06, 0.24, 0.62, 0.015), accentMat), 0, 0.56, -0.56, -0.12);
     place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.035, 0.05, 0.58), boostGlowMat), 0, 0.69, -0.58, -0.12);
+  } else if (chassisId === "baja-buggy") {
+    // Beach Buggy tubular roll-cage, roof rally lightbar, dual rear coilover shocks & rear spare tire
+    for (const s of [-1, 1] as const) {
+      place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.022, 0.024, 0.72, 6), alloyMat), s * 0.34, 0.66, -0.04, 0.44);
+      place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.022, 0.024, 0.66, 6), alloyMat), s * 0.34, 0.66, -0.46, -0.34);
+      place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.032, 0.032, 0.34, 6), goldMat), s * 0.44, 0.36, -0.54, 0.22);
+      place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.055, 0.055, 0.06, 8), boostGlowMat), s * 0.16, 0.98, -0.16, Math.PI / 2);
+    }
+    place(bodyPivot, new three.Mesh(softBox(three, 0.72, 0.055, 0.28, 0.02), accentMat), 0, 0.94, -0.26);
+    place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.22, 0.22, 0.14, 12), darkMat), 0, 0.44, -0.84, 0.35);
+  } else if (chassisId === "neon-hypercar") {
+    // Low-slung Le Mans front splitter, sculpted rear diffuser tunnel, shark fin & neon tail-blade
+    place(bodyPivot, new three.Mesh(softBox(three, 1.24, 0.045, 0.28, 0.014), darkMat), 0, 0.125, 0.84, 0, 0, 0, true);
+    place(bodyPivot, new three.Mesh(new three.BoxGeometry(1.22, 0.035, 0.05), boostGlowMat), 0, 0.155, 0.96);
+    place(bodyPivot, new three.Mesh(softBox(three, 0.045, 0.28, 0.68, 0.012), bodyMat), 0, 0.56, -0.58, -0.08, 0, 0, true);
+    place(bodyPivot, new three.Mesh(new three.BoxGeometry(1.14, 0.045, 0.05), boostGlowMat), 0, 0.62, -0.86);
+    for (const s of [-1, 1] as const) {
+      place(bodyPivot, new three.Mesh(softBox(three, 0.18, 0.22, 1.06, 0.05), bodyMat), s * 0.56, 0.24, -0.06, 0, 0, 0, true);
+      place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.03, 0.04, 0.88), boostGlowMat), s * 0.65, 0.24, -0.06);
+    }
   }
 
   // Rear rain/boost LED bar, bucket seat & steering column

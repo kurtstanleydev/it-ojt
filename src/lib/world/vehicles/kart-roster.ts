@@ -1,9 +1,16 @@
 /**
- * Playable Karting GP Chassis Roster (4 distinct classes with unique 3D body kits,
- * physics stat multipliers, and visual liveries). Pure data — zero Three.js imports.
+ * Playable Karting GP Chassis Roster (6 distinct classes matching the 6-kart grid,
+ * each with unique 3D body kit, physics stats, and rechargeable Beach Buggy-style Signature Ability).
+ * Pure data — zero Three.js imports.
  */
 
-export type KartChassisId = "apex-f1" | "drift-gt" | "jeepney-turbo" | "cyber-blade";
+export type KartChassisId =
+  | "apex-f1"
+  | "drift-gt"
+  | "jeepney-turbo"
+  | "cyber-blade"
+  | "baja-buggy"
+  | "neon-hypercar";
 
 export interface KartChassisSpec {
   readonly id: KartChassisId;
@@ -11,6 +18,8 @@ export interface KartChassisSpec {
   readonly shortName: string;
   readonly roleTag: string;
   readonly tagline: string;
+  readonly abilityName: string;
+  readonly abilityDesc: string;
   readonly bodyHex: string;
   readonly accentHex: string;
   readonly numberText: string;
@@ -40,6 +49,8 @@ export const KART_CHASSIS_IDS: readonly KartChassisId[] = [
   "drift-gt",
   "jeepney-turbo",
   "cyber-blade",
+  "baja-buggy",
+  "neon-hypercar",
 ] as const;
 
 export const KART_CHASSIS_CATALOG: Readonly<Record<KartChassisId, KartChassisSpec>> = {
@@ -49,6 +60,8 @@ export const KART_CHASSIS_CATALOG: Readonly<Record<KartChassisId, KartChassisSpe
     shortName: "Apex F1",
     roleTag: "BALANCED",
     tagline: "Open-wheel GP racer with razor-sharp balance across every circuit.",
+    abilityName: "DRS Overboost",
+    abilityDesc: "2.6s 136 kph aero surge with tightened cornering grip.",
     bodyHex: "#EF4444",
     accentHex: "#F8FAFC",
     numberText: "01",
@@ -66,6 +79,8 @@ export const KART_CHASSIS_CATALOG: Readonly<Record<KartChassisId, KartChassisSpe
     shortName: "Drift GT",
     roleTag: "CORNERING",
     tagline: "Widebody touge machine with rapid Ultra-Turbo drift charge and agile bite.",
+    abilityName: "Instant Ultra-Drift",
+    abilityDesc: "Fills drift gauge to Stage 3 Ultra-Turbo & fires a 134 kph snap boost.",
     bodyHex: "#10B981",
     accentHex: "#FACC15",
     numberText: "86",
@@ -83,6 +98,8 @@ export const KART_CHASSIS_CATALOG: Readonly<Record<KartChassisId, KartChassisSpe
     shortName: "Jeepney",
     roleTag: "HEAVY TANK",
     tagline: "Chromed Pinoy muscle kart: highest top speed, off-road grip & bash bumper.",
+    abilityName: "Chrome Ram Wave",
+    abilityDesc: "Radial shockwave knocks nearby rivals aside + 3.2s shield armor.",
     bodyHex: "#F59E0B",
     accentHex: "#DC2626",
     numberText: "69",
@@ -100,6 +117,8 @@ export const KART_CHASSIS_CATALOG: Readonly<Record<KartChassisId, KartChassisSpe
     shortName: "Cyber Blade",
     roleTag: "AERO BOOST",
     tagline: "Futuristic twin-fang prototype with extended nitro & aerial trick boosts.",
+    abilityName: "Phase Blink",
+    abilityDesc: "Instant 24m forward warp dash phasing cleanly past obstacles.",
     bodyHex: "#0EA5E9",
     accentHex: "#F472B6",
     numberText: "99",
@@ -110,6 +129,44 @@ export const KART_CHASSIS_CATALOG: Readonly<Record<KartChassisId, KartChassisSpe
     boostMult: 1.22,
     heavyBumper: false,
     stats: { speed: 90, accel: 84, drift: 86, offroad: 62 },
+  },
+  "baja-buggy": {
+    id: "baja-buggy",
+    name: "Baja Dune Buggy",
+    shortName: "Baja Buggy",
+    roleTag: "OFF-ROAD",
+    tagline: "Beach Buggy roll-cage jumper built to dominate shortcuts, gravel & big air.",
+    abilityName: "Dune Hopper",
+    abilityDesc: "High-arc jump launch + 4.0s 100% off-road & shortcut speed immunity.",
+    bodyHex: "#F97316",
+    accentHex: "#38BDF8",
+    numberText: "44",
+    topSpeedDeltaKph: -1,
+    accelMult: 1.12,
+    driftMult: 1.04,
+    offroadMult: 1.48,
+    boostMult: 1.12,
+    heavyBumper: false,
+    stats: { speed: 76, accel: 88, drift: 82, offroad: 100 },
+  },
+  "neon-hypercar": {
+    id: "neon-hypercar",
+    name: "Neon Hypercar",
+    shortName: "Hypercar",
+    roleTag: "TOP SPEED",
+    tagline: "Low-slung Le Mans plasma coupe with blinding straight-line pace.",
+    abilityName: "Overclock Surge",
+    abilityDesc: "3.2s 140 kph plasma burst + instant +3 Golden Coins.",
+    bodyHex: "#8B5CF6",
+    accentHex: "#22D3EE",
+    numberText: "07",
+    topSpeedDeltaKph: 8,
+    accelMult: 1.02,
+    driftMult: 0.96,
+    offroadMult: 0.88,
+    boostMult: 1.18,
+    heavyBumper: false,
+    stats: { speed: 100, accel: 82, drift: 74, offroad: 56 },
   },
 };
 

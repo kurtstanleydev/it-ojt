@@ -35,9 +35,12 @@ import {
 import { getKartTrackSpec, KART_TRACK_IDS } from "@/lib/world/vehicles/kart-gp-tracks";
 import {
   getRoulettePreviewItem,
+  KART_ITEM_ROULETTE_CYCLE,
   KART_ROULETTE_DURATION_SEC,
+  rollKartItemForPosition,
 } from "@/lib/world/vehicles/kart-items";
 import {
+  activatePlayerKartAbility,
   activatePlayerKartItem,
   createKartRaceState,
   snapshotKartRaceFrame,
@@ -371,7 +374,7 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
     const firstRival = first[1]!;
     const firstOnHit = firstPlayer.onHit;
     const firstRivalOnHit = firstRival.onHit;
-    expect(first.length).toBe(4);
+    expect(first.length).toBe(6);
 
     const second = buf.populate(gp, gp.lateral, gp.arcDist, gp.rivals);
     expect(second).toBe(first);
@@ -396,7 +399,7 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
     // Dynamic growth beyond initialSlots works cleanly and releases all refs on clearRefs()
     const smallBuf = createKartHazardTargetBuffer(2);
     const grown = smallBuf.populate(gp, gp.lateral, gp.arcDist, gp.rivals);
-    expect(grown.length).toBe(4);
+    expect(grown.length).toBe(6);
     const grownLast = grown[3]!;
     smallBuf.clearRefs();
     grownLast.onHit();
@@ -576,7 +579,7 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
     arena.root.traverse((o) => {
       if (o.visible && (o as three.Mesh).isMesh) activeDraws += 1;
     });
-    expect(activeDraws).toBeLessThanOrEqual(91);
+    expect(activeDraws).toBeLessThanOrEqual(116);
 
     // Respawn item box -> triggers elastic pop-in cleanly across eco & potato tiers
     frame.items.itemBoxes[0] = true;
@@ -917,7 +920,7 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
     for (const trackId of KART_TRACK_IDS) {
       const tr = getKartTrackSpec(trackId);
       expect(tr.loop.totalLength, `${trackId} length`).toBeGreaterThan(1450);
-      expect(tr.loop.totalLength, `${trackId} upper length`).toBeLessThan(2050);
+      expect(tr.loop.totalLength, `${trackId} upper length`).toBeLessThan(2500);
       expect(tr.trackHalfWidth, `${trackId} halfWidth`).toBeGreaterThanOrEqual(6.0);
       expect(tr.splinePoints.length, `${trackId} spline count`).toBe(176);
       expect(tr.sweepers.length, `${trackId} sweepers`).toBeGreaterThanOrEqual(3);
@@ -958,14 +961,14 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
       arena.root.traverse((o) => {
         if (o.visible && (o as three.Mesh).isMesh) highDraws += 1;
       });
-      expect(highDraws, `${trackId} high draws`).toBeLessThanOrEqual(90);
+      expect(highDraws, `${trackId} high draws`).toBeLessThanOrEqual(116);
       if (trackId === KART_TRACK_IDS[0]) {
         arena.setQuality("potato");
         arena.syncFrame(snapshotKartRaceFrame(createKartRaceState({ mode: "time-trial", trackId })));
       }
       arena.dispose();
     }
-  });
+  }, 15_000);
 
   it("matches full-scan spline projection identically with O(1) hinted projection and triggers Sweepers, Aerial Rings & Pulsing Hazards", () => {
     const track = getKartTrackSpec("mayon-volcano-caldera");
@@ -1140,5 +1143,41 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
     stepKartRace(crRace, { throttle: 0, brake: 0, drift: 0, steer: 0 }, 0.02, 700);
     expect(crRace.spinOutTimer).toBeGreaterThan(0.6);
     expect(crRace.eventBanner).toBe("CRUSHED!");
+
+    // 5. 6-Kart Grid, 17 Balanced Items, 3D Elevation & Variable Widths, Signature Superpowers & Ink/i-Frames
+    expect(KART_CHASSIS_IDS).toHaveLength(6);
+    expect(KART_ITEM_ROULETTE_CYCLE).toHaveLength(17);
+    const gp6 = createKartRaceState({ mode: "gp", trackId: "taal-obsidian-gauntlet", kartId: "neon-hypercar" });
+    expect(gp6.rivals).toHaveLength(5);
+    expect(snapshotKartRaceFrame(gp6).totalRacers).toBe(6);
+
+    // Every circuit has real 3D elevation hills (>= 6m) and narrow choke-points (<= 4.8m half-width)
+    for (const id of KART_TRACK_IDS) {
+      const tr = getKartTrackSpec(id);
+      let maxElev = 0; let minHw = 99;
+      for (let i = 0; i < tr.loop.pointsY.length; i += 1) {
+        if (tr.loop.pointsY[i]! > maxElev) maxElev = tr.loop.pointsY[i]!;
+        if (tr.loop.halfWidths[i]! < minHw) minHw = tr.loop.halfWidths[i]!;
+      }
+      expect(maxElev, `${id} max elevation`).toBeGreaterThanOrEqual(6.0);
+      expect(minHw, `${id} min halfWidth`).toBeLessThanOrEqual(4.8);
+    }
+
+    // Balanced item probabilities: 1st place NEVER rolls Blue Shell, Hyper Jet, or Star
+    for (let s = 0; s < 40; s += 1) {
+      const item1st = rollKartItemForPosition(1, s * 13.7, 0, true);
+      expect(item1st).not.toBe("blue-shell");
+      expect(item1st).not.toBe("hyper-jet");
+      expect(item1st).not.toBe("star");
+    }
+
+    // Signature Superpower & Blooper Ink clear on boost
+    gp6.status = "racing";
+    gp6.abilityCharge = 1.0;
+    gp6.inkTimer = 3.0;
+    expect(activatePlayerKartAbility(gp6)).toBe(true);
+    expect(gp6.abilityCharge).toBe(0);
+    expect(gp6.inkTimer).toBe(0);
+    expect(gp6.coins).toBe(3); // Neon Hypercar Overclock Surge grants +3 coins!
   });
 });

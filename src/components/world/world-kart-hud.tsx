@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Coins, Flag, Pause, RotateCcw, Trophy } from "lucide-react";
+import { AlertTriangle, Coins, Flag, Pause, RotateCcw, Trophy, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { ITEM_FRAME_TONE } from "@/components/world/world-kart-item-art";
 import { KartPowerItemArt, WorldKartItemRoulette } from "@/components/world/world-kart-item-roulette";
@@ -11,6 +11,7 @@ import type { WorldGraphicsQuality } from "@/lib/world/types";
 import { getKartTrackSpec } from "@/lib/world/vehicles/kart-gp-tracks";
 import { KART_ITEM_LABELS, MAX_KART_COINS } from "@/lib/world/vehicles/kart-items";
 import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
+import { getKartChassisSpec } from "@/lib/world/vehicles/kart-roster";
 import { cn } from "@/lib/utils";
 
 export interface KartTouchControlPatch {
@@ -19,6 +20,7 @@ export interface KartTouchControlPatch {
   drift?: number;
   steer?: number;
   useItem?: boolean;
+  useAbility?: boolean;
 }
 
 export interface WorldKartHudProps {
@@ -33,7 +35,7 @@ export interface WorldKartHudProps {
   onKartControl: (patch: KartTouchControlPatch) => void;
 }
 
-const RIVAL_DOT_COLORS = ["#38BDF8", "#F59E0B", "#10B981"] as const;
+const RIVAL_DOT_COLORS = ["#38BDF8", "#F59E0B", "#10B981", "#A855F7", "#F97316"] as const;
 
 function fmtTime(sec: number): string {
   const s = Math.max(0, sec);
@@ -72,6 +74,10 @@ export function WorldKartHud({
 
   const triggerItem = useCallback(() => {
     onKartControl({ useItem: true });
+  }, [onKartControl]);
+
+  const triggerAbility = useCallback(() => {
+    onKartControl({ useAbility: true });
   }, [onKartControl]);
 
   const toggleAutoGas = useCallback(() => {
@@ -138,14 +144,50 @@ export function WorldKartHud({
   const wingCls = isCompactLandscape ? "h-[54px] w-[64px]" : "h-[62px] w-[70px]";
   const placeLabel = isTimeTrial
     ? "Time Trial Complete"
-    : frame.position === 1 ? "1st Place" : frame.position === 2 ? "2nd Place" : frame.position === 3 ? "3rd Place" : "4th Place";
+    : frame.position === 1 ? "1st Place" : frame.position === 2 ? "2nd Place" : frame.position === 3 ? "3rd Place" : `${frame.position}th Place`;
 
   const activeItem = frame.items.roulettePreview ?? frame.items.heldItem;
   const itemReady = Boolean(frame.items.heldItem && frame.items.rouletteTimer <= 0);
+  const abilityReady = frame.items.abilityCharge >= 0.999;
+  const abilityPct = Math.round(frame.items.abilityCharge * 100);
+  const chassis = getKartChassisSpec(frame.kartId);
   const sf = track.startFinishPos;
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-30 select-none">
+    <div className="pointer-events-none absolute inset-0 z-30 select-none overflow-hidden">
+      {/* Radial Boost Speed-Lines Veil (compositor-only, hidden on potato) */}
+      {!paused && uiFx.microMotion && (frame.boostActive || frame.player.hyperJetActive) ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-35"
+          style={{
+            background: "radial-gradient(circle at 50% 50%, transparent 48%, rgba(56,189,248,0.22) 82%, rgba(250,204,21,0.34) 100%)",
+          }}
+        />
+      ) : null}
+
+      {/* Blooper Ink Splatter Overlay (fades smoothly or clears instantly on Boost!) */}
+      {!paused && frame.items.inkTimer > 0 ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-20 transition-opacity duration-200"
+          style={{ opacity: Math.min(0.88, frame.items.inkTimer / 1.4) }}
+        >
+          <div className="absolute top-[18%] left-[22%] h-36 w-40 rounded-full bg-zinc-950/90 blur-[2px]" />
+          <div className="absolute top-[34%] right-[20%] h-44 w-44 rounded-full bg-zinc-950/90 blur-[2px]" />
+          <div className="absolute bottom-[26%] left-[44%] h-32 w-36 rounded-full bg-zinc-950/85 blur-[2px]" />
+        </div>
+      ) : null}
+
+      {/* Incoming Blue Shell / Firework Threat Warning Alert */}
+      {!paused && frame.items.incomingThreat ? (
+        <div className="pointer-events-none absolute top-[72px] left-1/2 z-40 -translate-x-1/2">
+          <div className="inline-flex animate-pulse items-center gap-1.5 rounded-xl border-2 border-cyan-300 bg-rose-950/92 px-3 py-1 font-mono text-[11px] font-black tracking-[0.14em] text-white uppercase shadow-xl">
+            <AlertTriangle className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+            {frame.items.incomingThreat === "blue-shell" ? "SPINY SHELL INCOMING!" : "ROCKET BEHIND!"}
+          </div>
+        </div>
+      ) : null}
       {/* Top Bar: POS / LAP / Timer + Auto-Gas / Pause (with Iconic Center Item Box Roulette!) */}
       <div className="pointer-events-auto absolute top-2.5 right-3 left-3 flex items-center justify-between gap-2">
         <div className={cn("flex items-center gap-2 rounded-xl border border-zinc-700/85 bg-zinc-950/90 px-2.5 py-1.5 text-zinc-100 shadow-lg", uiFx.backdropBlur && "backdrop-blur-xs")}>
@@ -156,7 +198,11 @@ export function WorldKartHud({
           <span aria-hidden="true" className="h-3.5 w-[1px] bg-zinc-700" />
           <div className="flex items-baseline gap-2 font-mono tabular-nums">
             <span className="text-xs font-bold text-white">{fmtTime(frame.totalRaceSec)}</span>
-            {frame.bestLapSec !== null && !isCompactLandscape ? <span className="hidden text-[10px] font-semibold text-emerald-300 md:inline">BEST {fmtTime(frame.bestLapSec)}</span> : null}
+            {frame.items.lastLapDeltaSec !== null && !isCompactLandscape ? (
+              <span className={cn("hidden text-[10px] font-black md:inline", frame.items.lastLapDeltaSec <= 0 ? "text-emerald-300" : "text-rose-300")}>
+                {frame.items.lastLapDeltaSec <= 0 ? "" : "+"}{frame.items.lastLapDeltaSec.toFixed(2)}s
+              </span>
+            ) : frame.bestLapSec !== null && !isCompactLandscape ? <span className="hidden text-[10px] font-semibold text-emerald-300 md:inline">BEST {fmtTime(frame.bestLapSec)}</span> : null}
           </div>
           <span aria-hidden="true" className="h-3.5 w-[1px] bg-zinc-700" />
           <span className="inline-flex items-center gap-1 font-mono text-xs font-black text-amber-300 tabular-nums" title="Golden Coins (+1.5 kph top speed each)">
@@ -296,22 +342,42 @@ export function WorldKartHud({
         </div>
       ) : null}
 
-      {/* Gunmetal Speedometer + 3-Stage Turbo Bar */}
+      {/* Gunmetal Speedometer + 3-Stage Turbo Bar + Signature Ability Gauge */}
       <div className={cn("absolute left-1/2 -translate-x-1/2 flex flex-col items-center gap-1", isCompactLandscape ? "bottom-2.5" : "bottom-[142px] sm:bottom-3")}>
-        <div className="flex w-[166px] flex-col gap-1 rounded-2xl border border-zinc-700/85 bg-zinc-950/92 px-3 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_10px_22px_rgba(0,0,0,0.5)]">
-          <div className="flex items-baseline justify-between font-mono tabular-nums">
-            <span className="text-2xl leading-none font-black text-white">{frame.speedKph}</span>
-            <span className={cn("text-[9.5px] font-black tracking-widest uppercase", frame.items.starTimer > 0 ? "text-amber-300" : frame.items.magnetTimer > 0 ? "text-fuchsia-300" : frame.items.dizzyTimer > 0 ? "text-pink-300" : frame.items.shieldTimer > 0 ? "text-sky-300" : frame.inGravel ? "text-amber-400" : frame.turboStage === 3 ? "text-purple-300" : frame.boostActive || frame.turboStage === 2 ? "text-amber-300" : frame.turboStage === 1 || frame.drafting ? "text-sky-300" : "text-zinc-400")}>
-              {frame.items.starTimer > 0 ? "STAR" : frame.items.magnetTimer > 0 ? "MAGNET" : frame.items.dizzyTimer > 0 ? "DIZZY" : frame.items.shieldTimer > 0 ? "SHIELD" : frame.inGravel ? track.runoffLabel : frame.boostActive ? "TURBO" : frame.turboStage === 3 ? "ULTRA" : frame.isDrifting ? "DRIFT" : frame.drafting ? "DRAFT" : "KPH"}
+        <div className="flex items-end gap-2">
+          <button
+            type="button"
+            disabled={!abilityReady}
+            onClick={triggerAbility}
+            title={`${chassis.abilityName} [Q]`}
+            className={cn(
+              "pointer-events-auto flex h-[54px] flex-col items-center justify-center rounded-2xl border px-2.5 font-mono transition-transform duration-75",
+              abilityReady
+                ? "cursor-pointer border-amber-400 bg-amber-500/22 text-amber-200 shadow-[0_0_18px_rgba(250,204,21,0.45)] active:scale-95"
+                : "border-zinc-700/85 bg-zinc-950/88 text-zinc-400",
+            )}
+          >
+            <Zap className={cn("h-4 w-4", abilityReady ? "text-amber-300" : "text-zinc-500")} aria-hidden="true" />
+            <span className="mt-0.5 text-[9px] font-black tracking-wider uppercase tabular-nums">
+              {abilityReady ? "[Q] GO" : `${abilityPct}%`}
             </span>
-          </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
-            <div className={cn("h-full rounded-full transition-[width] duration-75", turboTone)} style={{ width: `${turboPct}%` }} />
+          </button>
+
+          <div className="flex w-[166px] flex-col gap-1 rounded-2xl border border-zinc-700/85 bg-zinc-950/92 px-3 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_10px_22px_rgba(0,0,0,0.5)]">
+            <div className="flex items-baseline justify-between font-mono tabular-nums">
+              <span className="text-2xl leading-none font-black text-white">{frame.speedKph}</span>
+              <span className={cn("text-[9.5px] font-black tracking-widest uppercase", frame.items.hyperJetTimer > 0 ? "text-emerald-300" : frame.items.starTimer > 0 ? "text-amber-300" : frame.items.magnetTimer > 0 ? "text-fuchsia-300" : frame.items.freezeTimer > 0 ? "text-cyan-300" : frame.items.dizzyTimer > 0 ? "text-pink-300" : frame.items.shieldTimer > 0 ? "text-sky-300" : frame.inGravel ? "text-amber-400" : frame.turboStage === 3 ? "text-purple-300" : frame.boostActive || frame.turboStage === 2 ? "text-amber-300" : frame.turboStage === 1 || frame.drafting ? "text-sky-300" : "text-zinc-400")}>
+                {frame.items.hyperJetTimer > 0 ? "JET" : frame.items.starTimer > 0 ? "STAR" : frame.items.magnetTimer > 0 ? "MAGNET" : frame.items.freezeTimer > 0 ? "FROZEN" : frame.items.dizzyTimer > 0 ? "DIZZY" : frame.items.shieldTimer > 0 ? "SHIELD" : frame.inGravel ? track.runoffLabel : frame.boostActive ? "TURBO" : frame.turboStage === 3 ? "ULTRA" : frame.isDrifting ? "DRIFT" : frame.drafting ? "DRAFT" : "KPH"}
+              </span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+              <div className={cn("h-full rounded-full transition-[width] duration-75", turboTone)} style={{ width: `${turboPct}%` }} />
+            </div>
           </div>
         </div>
         {!isCompactLandscape ? (
           <span className="hidden rounded-full border border-zinc-700/75 bg-zinc-950/85 px-2.5 py-0.5 font-mono text-[9.5px] font-semibold text-zinc-300 [@media(hover:hover)_and_(pointer:fine)]:inline-block">
-            WASD Drive · Space Drift / Air Trick · E Item · Esc Pause
+            WASD Drive · Space Drift/Trick · E Item · Q Superpower · Esc Pause
           </span>
         ) : null}
       </div>

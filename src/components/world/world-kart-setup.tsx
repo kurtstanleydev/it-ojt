@@ -251,19 +251,19 @@ export function WorldKartSetup({
             </div>
           </div>
 
-          {/* Right: Kart Garage, Race Format & Class */}
-          <div className="space-y-4 lg:col-span-5 lg:border-l lg:border-white/10 lg:pl-6">
+          {/* Right: Kart Garage (6 Chassis + Signature Abilities), Race Format & Class */}
+          <div className="space-y-3.5 lg:col-span-5 lg:border-l lg:border-white/10 lg:pl-6">
             {/* Kart Garage Selector */}
             <section className="space-y-2">
               <div className="flex items-center justify-between">
                 <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
-                  Kart Garage
+                  Kart Garage (6)
                 </p>
                 <span className="font-mono text-[10.5px] font-bold text-rose-400">
                   {kart.roleTag}
                 </span>
               </div>
-              <div role="radiogroup" aria-label="Select kart chassis" className="grid grid-cols-2 gap-2">
+              <div role="radiogroup" aria-label="Select kart chassis" className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
                 {KART_CHASSIS_IDS.map((id) => {
                   const spec = KART_CHASSIS_CATALOG[id];
                   const active = id === kartId;
@@ -275,29 +275,34 @@ export function WorldKartSetup({
                       aria-checked={active}
                       onClick={() => setKartId(id)}
                       className={cn(
-                        "flex items-center gap-2.5 rounded-xl border p-2.5 text-left transition-colors active:scale-[0.98]",
+                        "flex items-center gap-2 rounded-xl border p-2 text-left transition-colors active:scale-[0.98]",
                         active
                           ? "border-rose-500/80 bg-rose-500/12 text-white"
                           : "border-white/10 bg-[#111419] text-zinc-300 hover:border-white/25",
                       )}
                     >
                       <span
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/20 font-mono text-[11px] font-black text-white shadow-inner"
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/20 font-mono text-[10px] font-black text-white shadow-inner"
                         style={{ backgroundColor: spec.bodyHex }}
                       >
                         #{spec.numberText}
                       </span>
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-bold">{spec.shortName}</p>
-                        <p className="truncate font-mono text-[9.5px] text-zinc-400">{spec.roleTag}</p>
+                        <p className="truncate text-[11.5px] font-bold leading-tight">{spec.shortName}</p>
+                        <p className="truncate font-mono text-[9px] text-zinc-400">{spec.roleTag}</p>
                       </div>
                     </button>
                   );
                 })}
               </div>
               <div className="rounded-xl border border-white/10 bg-[#111419] p-3">
-                <p className="text-[11.5px] text-zinc-300">{kart.tagline}</p>
-                <div className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1.5 font-mono text-[10px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                    Power [Q]: {kart.abilityName}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[11px] text-zinc-400">{kart.abilityDesc}</p>
+                <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 font-mono text-[10px]">
                   {([
                     ["Speed", kart.stats.speed, "bg-rose-500"],
                     ["Accel", kart.stats.accel, "bg-amber-400"],
@@ -336,7 +341,7 @@ export function WorldKartSetup({
                 >
                   <Trophy className="h-4 w-4 text-rose-400" aria-hidden="true" />
                   <span className="mt-2 text-xs font-bold">Grand Prix</span>
-                  <span className="mt-0.5 font-mono text-[10.5px] text-zinc-400">4 Karts · Items On</span>
+                  <span className="mt-0.5 font-mono text-[10.5px] text-zinc-400">6 Karts · 17 Items</span>
                 </button>
                 <button
                   type="button"
@@ -387,13 +392,13 @@ export function WorldKartSetup({
               </section>
             ) : null}
 
-            <section className="rounded-xl border border-white/10 bg-[#111419] p-3.5">
-              <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+            <section className="rounded-xl border border-white/10 bg-[#111419] p-3">
+              <div className="flex items-center gap-2 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-zinc-400">
                 <Gauge className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
-                Race Controls
+                Controls
               </div>
-              <p className="mt-2 font-mono text-[11px] leading-relaxed text-zinc-300">
-                WASD Drive · SPACE Drift / Air Trick · E / SHIFT Use Item (9 Power-Ups) · Collect 10 Coins for +15 KPH
+              <p className="mt-1.5 font-mono text-[10.5px] leading-relaxed text-zinc-300">
+                WASD Drive · SPACE Drift/Trick · E Item · Q Superpower
               </p>
             </section>
           </div>

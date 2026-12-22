@@ -271,7 +271,7 @@ export function addGpStaticObstacles(
 
   for (const ramp of track.jumpRamps) {
     const g = new three.Group();
-    g.position.set(ramp.x, 0.032, ramp.z);
+    g.position.set(ramp.x, (ramp.y ?? 0) + 0.032, ramp.z);
     g.rotation.y = ramp.yaw;
     const base = new three.Mesh(rampWedgeGeo, rampSideMat);
     base.castShadow = true;

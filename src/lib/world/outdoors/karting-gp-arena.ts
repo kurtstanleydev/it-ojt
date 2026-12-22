@@ -53,8 +53,8 @@ const START_LIGHT_OFFSETS = [-1.6, -0.8, 0, 0.8, 1.6] as const;
 function buildGpRibbonAndCurbs(three: typeof THREE, track: KartTrackSpec, anisotropy: number) {
   const ring = track.splinePoints;
   const count = ring.length;
-  const halfW = track.trackHalfWidth;
-  const curbOut = track.curbOuter;
+  const ys = track.loop.pointsY;
+  const hws = track.loop.halfWidths;
   const rxA = new Float32Array(count); const rzA = new Float32Array(count);
   const turnA = new Float32Array(count); const arcA = new Float32Array(count + 1);
   for (let i = 0; i < count; i += 1) {
@@ -67,11 +67,30 @@ function buildGpRibbonAndCurbs(three: typeof THREE, track: KartTrackSpec, anisot
   }
 
   const pos: number[] = []; const norm: number[] = []; const uvs: number[] = []; const idx: number[] = [];
+  const wallPos: number[] = []; const wallNorm: number[] = []; const wallIdx: number[] = [];
+  let wv = 0;
   for (let i = 0; i <= count; i += 1) {
     const k = i % count; const p = ring[k]!; const v = arcA[i]! * 0.19;
-    pos.push(p.x - rxA[k]! * halfW, 0.03, p.z - rzA[k]! * halfW, p.x + rxA[k]! * halfW, 0.03, p.z + rzA[k]! * halfW);
+    const py = ys[k] ?? 0; const hw = hws[k] ?? track.trackHalfWidth;
+    pos.push(p.x - rxA[k]! * hw, py + 0.03, p.z - rzA[k]! * hw, p.x + rxA[k]! * hw, py + 0.03, p.z + rzA[k]! * hw);
     norm.push(0, 1, 0, 0, 1, 0); uvs.push(0, v, 1, v);
-    if (i < count) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    if (i < count) {
+      idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+      const nxt = (i + 1) % count;
+      const py2 = ys[nxt] ?? 0;
+      if (py > 0.25 || py2 > 0.25) {
+        const hw2 = hws[nxt] ?? track.trackHalfWidth;
+        const p2 = ring[nxt]!;
+        for (const s of [-1, 1] as const) {
+          const x0 = p.x + rxA[k]! * hw * s; const z0 = p.z + rzA[k]! * hw * s;
+          const x1 = p2.x + rxA[nxt]! * hw2 * s; const z1 = p2.z + rzA[nxt]! * hw2 * s;
+          wallPos.push(x0, py + 0.02, z0, x0, 0, z0, x1, py2 + 0.02, z1, x1, 0, z1);
+          for (let q = 0; q < 4; q += 1) wallNorm.push(rxA[k]! * s, 0, rzA[k]! * s);
+          wallIdx.push(...(s > 0 ? [wv, wv + 1, wv + 2, wv + 1, wv + 3, wv + 2] : [wv, wv + 2, wv + 1, wv + 1, wv + 2, wv + 3]));
+          wv += 4;
+        }
+      }
+    }
   }
 
   const cPos: number[] = []; const cNorm: number[] = []; const cCol: number[] = []; const cIdx: number[] = [];
@@ -80,12 +99,15 @@ function buildGpRibbonAndCurbs(three: typeof THREE, track: KartTrackSpec, anisot
     const nxt = (i + 1) % count;
     if (Math.max(turnA[i]!, turnA[nxt]!) < 0.022) continue;
     const [p0, p1] = [ring[i]!, ring[nxt]!];
+    const [y0, y1] = [ys[i] ?? 0, ys[nxt] ?? 0];
+    const [hw0, hw1] = [hws[i] ?? track.trackHalfWidth, hws[nxt] ?? track.trackHalfWidth];
     const [cr, cg, cb] = i % 2 === 0 ? track.curbColorA : track.curbColorB;
     for (const s of [-1, 1] as const) {
-      const a0 = (halfW + 0.02) * s; const b0 = curbOut * s;
+      const a0 = (hw0 + 0.02) * s; const b0 = (hw0 + 0.65) * s;
+      const a1 = (hw1 + 0.02) * s; const b1 = (hw1 + 0.65) * s;
       cPos.push(
-        p0.x + rxA[i]! * a0, 0.038, p0.z + rzA[i]! * a0, p0.x + rxA[i]! * b0, 0.038, p0.z + rzA[i]! * b0,
-        p1.x + rxA[nxt]! * a0, 0.038, p1.z + rzA[nxt]! * a0, p1.x + rxA[nxt]! * b0, 0.038, p1.z + rzA[nxt]! * b0,
+        p0.x + rxA[i]! * a0, y0 + 0.038, p0.z + rzA[i]! * a0, p0.x + rxA[i]! * b0, y0 + 0.038, p0.z + rzA[i]! * b0,
+        p1.x + rxA[nxt]! * a1, y1 + 0.038, p1.z + rzA[nxt]! * a1, p1.x + rxA[nxt]! * b1, y1 + 0.038, p1.z + rzA[nxt]! * b1,
       );
       for (let v = 0; v < 4; v += 1) { cNorm.push(0, 1, 0); cCol.push(cr, cg, cb); }
       cIdx.push(...(s > 0 ? [cv, cv + 1, cv + 2, cv + 1, cv + 3, cv + 2] : [cv, cv + 2, cv + 1, cv + 1, cv + 2, cv + 3]));
@@ -111,6 +133,16 @@ function buildGpRibbonAndCurbs(three: typeof THREE, track: KartTrackSpec, anisot
   }));
   trackMesh.receiveShadow = true;
 
+  let viaductMesh: THREE.Mesh | null = null;
+  if (wallPos.length > 0) {
+    const wGeo = new three.BufferGeometry();
+    wGeo.setAttribute("position", new three.Float32BufferAttribute(wallPos, 3));
+    wGeo.setAttribute("normal", new three.Float32BufferAttribute(wallNorm, 3));
+    wGeo.setIndex(wallIdx);
+    const vColor = track.biome === "neon" ? "#1E293B" : track.biome === "volcano" ? "#292524" : "#64748B";
+    viaductMesh = new three.Mesh(wGeo, new three.MeshLambertMaterial({ color: vColor }));
+  }
+
   const curbGeo = new three.BufferGeometry();
   curbGeo.setAttribute("position", new three.Float32BufferAttribute(cPos, 3));
   curbGeo.setAttribute("normal", new three.Float32BufferAttribute(cNorm, 3));
@@ -121,18 +153,18 @@ function buildGpRibbonAndCurbs(three: typeof THREE, track: KartTrackSpec, anisot
   }));
   curbMesh.receiveShadow = true;
 
-  const tirePts: Array<{ x: number; z: number; isRed: boolean }> = [];
+  const tirePts: Array<{ x: number; y: number; z: number; isRed: boolean }> = [];
   let lastT = -3;
   for (let i = 0; i < count; i += 1) {
     if (i - lastT < 2 || turnA[i]! < 0.032) continue;
     const prev = ring[(i - 1 + count) % count]!; const cur = ring[i]!; const nxt = ring[(i + 1) % count]!;
     const cross = (cur.x - prev.x) * (nxt.z - cur.z) - (cur.z - prev.z) * (nxt.x - cur.x);
     const side = cross >= 0 ? -1 : 1;
-    const off = track.wallHalfWidth + 0.46;
-    tirePts.push({ x: cur.x + rxA[i]! * off * side, z: cur.z + rzA[i]! * off * side, isRed: tirePts.length % 2 === 0 });
+    const off = (hws[i] ?? track.trackHalfWidth) + 2.8;
+    tirePts.push({ x: cur.x + rxA[i]! * off * side, y: ys[i] ?? 0, z: cur.z + rzA[i]! * off * side, isRed: tirePts.length % 2 === 0 });
     lastT = i;
   }
-  return { trackMesh, curbMesh, tirePts };
+  return { trackMesh, viaductMesh, curbMesh, tirePts };
 }
 
 /** Builds a full-scale 1.5–1.95 km, 12.4m wide OJT Grand Prix Arena for any of the 8 circuits. */
@@ -159,8 +191,9 @@ export function buildFullScaleKartGpArena(
   ground.receiveShadow = true;
   staticGroup.add(ground);
 
-  const { trackMesh, curbMesh, tirePts } = buildGpRibbonAndCurbs(three, track, anisotropy);
+  const { trackMesh, viaductMesh, curbMesh, tirePts } = buildGpRibbonAndCurbs(three, track, anisotropy);
   staticGroup.add(trackMesh, curbMesh);
+  if (viaductMesh) staticGroup.add(viaductMesh);
 
   const runoffTex = makeGpRunoffTex(three, track.biome, anisotropy);
   const runoffMat = track.biome === "volcano"
@@ -187,9 +220,9 @@ export function buildFullScaleKartGpArena(
   sfPlane.rotation.x = -Math.PI / 2; sfPlane.position.set(sfX, 0.045, sfZ);
   staticGroup.add(sfPlane);
 
-  // Widened staggered F1 U-shaped starting grid boxes matching `createInitialRivals` (±2.5m lanes)
+  // Widened staggered 6-Kart F1 U-shaped starting grid boxes matching `createInitialRivals` (±2.4m lanes)
   const gridMat = new three.MeshLambertMaterial({ color: "#F8FAFC", polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-  for (const [gxOff, gzOff] of [[-2.5, 3.8], [2.5, 7.4], [-2.5, 11.0], [2.5, 14.6]] as const) {
+  for (const [gxOff, gzOff] of [[-2.4, 3.8], [2.4, 7.0], [-2.4, 10.2], [2.4, 13.4], [-2.4, 16.6], [2.4, 19.8]] as const) {
     const bar = new three.Mesh(new three.PlaneGeometry(2.2, 0.2), gridMat);
     bar.rotation.x = -Math.PI / 2; bar.position.set(sfX + gxOff, 0.045, sfZ + gzOff);
     staticGroup.add(bar);
@@ -209,7 +242,7 @@ export function buildFullScaleKartGpArena(
   for (const pad of track.boostPads) {
     const padMesh = new three.Mesh(new three.PlaneGeometry(3.2, 5.4), boostPadMat);
     padMesh.rotation.order = "YXZ"; padMesh.rotation.y = pad.yaw + Math.PI; padMesh.rotation.x = -Math.PI / 2;
-    padMesh.position.set(pad.x, 0.046, pad.z);
+    padMesh.position.set(pad.x, (pad.y ?? 0) + 0.046, pad.z);
     staticGroup.add(padMesh);
   }
 
@@ -252,7 +285,7 @@ export function buildFullScaleKartGpArena(
   let ti = 0;
   for (const tp of tirePts) {
     for (let layer = 0; layer < 2; layer += 1) {
-      dummy.position.set(tp.x, 0.19 + layer * 0.37, tp.z);
+      dummy.position.set(tp.x, tp.y + 0.19 + layer * 0.37, tp.z);
       dummy.rotation.set(0, layer * 0.6, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
       tireInst.setMatrixAt(ti, dummy.matrix);
       tireInst.setColorAt(ti, (layer === 0 ? tp.isRed : !tp.isRed) ? colA : colB);
@@ -282,7 +315,8 @@ export function buildFullScaleKartGpArena(
   const sparkMat = new three.MeshBasicMaterial({ color: "#38BDF8", transparent: true, opacity: 0.9 });
   const sparkInst = new three.InstancedMesh(new three.BoxGeometry(0.06, 0.06, 0.28), sparkMat, SPARK_COUNT);
   sparkInst.frustumCulled = false; sparkInst.visible = false;
-  root.add(playerRig.group, rivalRigs[0]!.group, rivalRigs[1]!.group, rivalRigs[2]!.group, sparkInst);
+  root.add(playerRig.group, sparkInst);
+  for (const rig of rivalRigs) root.add(rig.group);
 
   let quality = initialQuality;
   sceneryGroup.visible = !isPotatoQuality(quality);
@@ -350,7 +384,7 @@ export function buildFullScaleKartGpArena(
       }
       const boostT = frame.boostActive ? 1 : frame.turboStage > 0 ? 0.54 + frame.driftCharge * 0.42 : frame.driftCharge * 0.38;
       poseRig(
-        playerRig, frame.player.x, frame.player.hopY, frame.player.z, frame.player.visualYaw,
+        playerRig, frame.player.x, frame.player.elevationY + frame.player.hopY, frame.player.z, frame.player.visualYaw,
         frame.player.steerAngle, frame.player.wheelSpin, frame.player.bodyRoll, frame.player.bodyPitch,
         frame.player.trickRoll, boostT, frame.turboStage, frame.player.starActive, frame.player.dizzyIntensity, nowSec, 0,
       );
@@ -358,7 +392,7 @@ export function buildFullScaleKartGpArena(
         const rv = frame.rivals[i];
         const rig = rivalRigs[i]!;
         rig.group.visible = Boolean(rv);
-        if (rv) poseRig(rig, rv.x, rv.hopY, rv.z, rv.visualYaw, rv.steerAngle, rv.wheelSpin, rv.bodyRoll, rv.bodyPitch, 0, rv.boostActive ? 0.9 : 0, 1, rv.starActive, rv.dizzyIntensity, nowSec, i + 1);
+        if (rv) poseRig(rig, rv.x, rv.elevationY + rv.hopY, rv.z, rv.visualYaw, rv.steerAngle, rv.wheelSpin, rv.bodyRoll, rv.bodyPitch, 0, rv.boostActive ? 0.9 : 0, 1, rv.starActive, rv.dizzyIntensity, nowSec, i + 1);
       }
       trackProps.syncFrame(frame);
 
@@ -373,7 +407,7 @@ export function buildFullScaleKartGpArena(
           const phase = (now + i * 0.73) % 1;
           const lx = side + Math.sin(i * 4.1) * phase * 0.35;
           const lz = -0.62 - phase * 1.25;
-          const ly = 0.08 + phase * (0.28 + frame.turboStage * 0.11);
+          const ly = frame.player.elevationY + 0.08 + phase * (0.28 + frame.turboStage * 0.11);
           dummy.position.set(frame.player.x + lx * cosY + lz * sinY, ly, frame.player.z - lx * sinY + lz * cosY);
           dummy.rotation.set(-0.25, frame.player.visualYaw + (i % 2 === 0 ? -0.18 : 0.18), 0);
           dummy.scale.setScalar(Math.max(0.1, (1 - phase) * (0.72 + frame.turboStage * 0.25)));

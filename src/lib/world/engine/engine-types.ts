@@ -130,7 +130,7 @@ export interface World3DHandle {
   startKartRace: (config?: KartRaceConfig) => void;
   restartKartRace: (config?: KartRaceConfig) => void;
   stopKartRace: () => void;
-  setKartControl: (patch: { throttle?: number; brake?: number; drift?: number; steer?: number; useItem?: boolean }) => void;
+  setKartControl: (patch: { throttle?: number; brake?: number; drift?: number; steer?: number; useItem?: boolean; useAbility?: boolean }) => void;
   startFpsMatch: (config?: Partial<FpsMatchConfig>) => void;
   stopFpsMatch: () => void;
   setFpsPrimaryWeapon: (weapon: FpsPrimaryWeaponId) => void;
@@ -402,7 +402,7 @@ export interface EngineContext {
   activeKartRace: KartRaceState | null;
   activeKartFrame: KartRaceLiveFrame | null;
   lastKartHudMs: number;
-  kartTouch: { throttle: number; brake: number; drift: number; steer: number; useItem: boolean };
+  kartTouch: { throttle: number; brake: number; drift: number; steer: number; useItem: boolean; useAbility?: boolean };
   readonly fps: FpsEngineRuntime;
   wasPickleballGlam: boolean;
 

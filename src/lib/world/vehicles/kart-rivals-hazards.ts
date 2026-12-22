@@ -41,6 +41,7 @@ export interface AiRivalInternal {
   finished: boolean;
   finishSec: number;
   x: number;
+  y: number;
   z: number;
   yaw: number;
   steerAngle: number;
@@ -57,6 +58,7 @@ export interface AiRivalInternal {
   hazardCooldown: number;
   shieldTimer: number;
   starTimer: number;
+  freezeTimer: number;
   heldItem: KartItemKind | null;
   itemUseTimer: number;
   prevPeakTurn: number;
@@ -76,9 +78,11 @@ export function createInitialRivals(
   const kphBonus = difficulty === "apex" ? 13 : difficulty === "pro" ? 6.5 : 0;
   const skillScale = difficulty === "apex" ? 0.42 : difficulty === "pro" ? 0.62 : 0.88;
   const specs = [
-    ["rival-cobalt", len - 3.8, -2.5, -2.1, 0.4, 99.0 + kphBonus, skillScale] as const,
-    ["rival-amber", len - 7.4, 2.5, 2.1, 2.1, 96.0 + kphBonus, skillScale + 0.08] as const,
-    ["rival-emerald", len - 11.0, -2.5, 0.3, 4.0, 93.0 + kphBonus, skillScale + 0.14] as const,
+    ["rival-1", len - 3.8, -2.4, -2.0, 0.4, 100.0 + kphBonus, skillScale] as const,
+    ["rival-2", len - 7.0, 2.4, 2.0, 1.6, 98.0 + kphBonus, skillScale + 0.05] as const,
+    ["rival-3", len - 10.2, -2.4, 0.2, 2.8, 96.0 + kphBonus, skillScale + 0.1] as const,
+    ["rival-4", len - 13.4, 2.4, -1.6, 4.0, 94.0 + kphBonus, skillScale + 0.14] as const,
+    ["rival-5", len - 16.6, -2.4, 1.6, 5.2, 92.0 + kphBonus, skillScale + 0.18] as const,
   ];
   return specs.map(([id, arc, lane, baseLane, phase, kph, skill]) => {
     sampleGpLoop(loop, arc, _rvSample);
@@ -86,11 +90,12 @@ export function createInitialRivals(
       id, arcDist: arc, laneOffset: lane, baseLane, lanePhase: phase, baseKph: kph, cornerSkill: skill,
       speedKph: 0, lap: 1, passedMid: false, finished: false, finishSec: 0,
       x: _rvSample.x - Math.cos(_rvSample.yaw) * lane,
+      y: _rvSample.y ?? 0,
       z: _rvSample.z + Math.sin(_rvSample.yaw) * lane,
       yaw: _rvSample.yaw,
       steerAngle: 0, wheelSpin: 0, boostTimer: 0, bodyRoll: 0, airY: 0, airVy: 0,
       spinOutTimer: 0, spinOutDuration: 0.85, spinOutDir: 1, dizzyTimer: 0,
-      bumpCooldown: 0, hazardCooldown: 0, shieldTimer: 0, starTimer: 0, heldItem: null, itemUseTimer: 0, prevPeakTurn: 0,
+      bumpCooldown: 0, hazardCooldown: 0, shieldTimer: 0, starTimer: 0, freezeTimer: 0, heldItem: null, itemUseTimer: 0, prevPeakTurn: 0,
     };
   });
 }
@@ -115,6 +120,7 @@ export function stepRivalKart(
   if (rv.boostTimer > 0) rv.boostTimer = Math.max(0, rv.boostTimer - dt);
   if (rv.shieldTimer > 0) rv.shieldTimer = Math.max(0, rv.shieldTimer - dt);
   if (rv.starTimer > 0) rv.starTimer = Math.max(0, rv.starTimer - dt);
+  if (rv.freezeTimer > 0) rv.freezeTimer = Math.max(0, rv.freezeTimer - dt);
   if (rv.spinOutTimer > 0) rv.spinOutTimer = Math.max(0, rv.spinOutTimer - dt);
   if (rv.dizzyTimer > 0) rv.dizzyTimer = Math.max(0, rv.dizzyTimer - dt);
   if (rv.bumpCooldown > 0) rv.bumpCooldown = Math.max(0, rv.bumpCooldown - dt);
@@ -224,11 +230,12 @@ export function stepRivalKart(
       ? Math.max(-3.5, Math.min(10.0, gap * 0.13))
       : Math.max(-5.0, Math.min(7.0, gap * 0.1));
   const boostBonus = rv.boostTimer > 0 ? (isApex ? 22 : 18) : 0;
+  const freezeScale = rv.freezeTimer > 0 ? 0.68 : 1;
   const targetKph = rv.finished
     ? 36
     : rv.spinOutTimer > 0
       ? 26
-      : Math.max(54, rv.baseKph - cornerSlow + rubber + boostBonus);
+      : Math.max(44, (rv.baseKph - cornerSlow + rubber + boostBonus) * freezeScale);
   const accel = targetKph > rv.speedKph ? (isApex ? 56 : isPro ? 48 : 40) : 64;
   rv.speedKph += Math.max(-accel * dt, Math.min(accel * dt, targetKph - rv.speedKph));
 
@@ -298,9 +305,11 @@ export function stepRivalKart(
   const rawLane = hazardSteer !== 0
     ? hazardSteer
     : rv.baseLane * 0.48 + apexBias + weave + aimBias * 0.55;
-  const desiredLane = Math.max(-4.4, Math.min(4.4, rawLane));
+  const roadHw = (_rvSample.halfWidth ?? track.trackHalfWidth) - 1.1;
+  const desiredLane = Math.max(-roadHw, Math.min(roadHw, rawLane));
   rv.laneOffset += (desiredLane - rv.laneOffset) * Math.min(1, dt * (isApex ? 4.4 : isPro ? 3.6 : 2.4));
   rv.x = _rvSample.x - Math.cos(_rvSample.yaw) * rv.laneOffset;
+  rv.y = _rvSample.y ?? 0;
   rv.z = _rvSample.z + Math.sin(_rvSample.yaw) * rv.laneOffset;
   rv.yaw = _rvSample.yaw;
   rv.steerAngle = Math.max(-0.46, Math.min(0.46, _rvSample.turnRate * 6.4));
@@ -324,6 +333,8 @@ export interface KartTrackObstaclesOut {
   pulseShieldBlocked?: boolean;
   hitCrusher?: boolean;
   crusherShieldBlocked?: boolean;
+  hitSpringPad?: boolean;
+  springBounceDir?: -1 | 1;
 }
 
 /**
@@ -341,37 +352,18 @@ export function resolveKartTrackObstacles(
   elapsedSec = 0,
 ): KartTrackObstaclesOut {
   const res: KartTrackObstaclesOut = out ?? {
-    hitOil: false,
-    conePushX: 0,
-    conePushZ: 0,
-    hitCone: false,
-    hitRamp: false,
-    hitAirRing: false,
-    hitSweeper: false,
-    sweeperShieldSmash: false,
-    sweeperPushX: 0,
-    sweeperPushZ: 0,
-    sweeperVelDir: 1,
-    hitPulse: false,
-    pulseShieldBlocked: false,
-    hitCrusher: false,
-    crusherShieldBlocked: false,
+    hitOil: false, conePushX: 0, conePushZ: 0, hitCone: false, hitRamp: false,
+    hitAirRing: false, hitSweeper: false, sweeperShieldSmash: false,
+    sweeperPushX: 0, sweeperPushZ: 0, sweeperVelDir: 1,
+    hitPulse: false, pulseShieldBlocked: false, hitCrusher: false, crusherShieldBlocked: false,
+    hitSpringPad: false, springBounceDir: 1,
   };
-  res.hitOil = false;
-  res.conePushX = 0;
-  res.conePushZ = 0;
-  res.hitCone = false;
-  res.hitRamp = false;
-  res.hitAirRing = false;
-  res.hitSweeper = false;
-  res.sweeperShieldSmash = false;
-  res.sweeperPushX = 0;
-  res.sweeperPushZ = 0;
-  res.sweeperVelDir = 1;
-  res.hitPulse = false;
-  res.pulseShieldBlocked = false;
-  res.hitCrusher = false;
-  res.crusherShieldBlocked = false;
+  res.hitOil = false; res.conePushX = 0; res.conePushZ = 0; res.hitCone = false; res.hitRamp = false;
+  res.hitAirRing = false; res.hitSweeper = false; res.sweeperShieldSmash = false;
+  res.sweeperPushX = 0; res.sweeperPushZ = 0; res.sweeperVelDir = 1;
+  res.hitPulse = false; res.pulseShieldBlocked = false;
+  res.hitCrusher = false; res.crusherShieldBlocked = false;
+  res.hitSpringPad = false; res.springBounceDir = 1;
 
   // 1. Aerial Boost Rings (airborne past Jump Ramps)
   if (airY >= GP_AIR_RING_MIN_AIR_Y) {
@@ -444,13 +436,23 @@ export function resolveKartTrackObstacles(
     }
   }
 
-  // 4. Grounded Jump Ramps, Oil Slicks & Slalom Chicane Cones
+  // 4. Grounded Jump Ramps, Spring Launch Pads, Oil Slicks & Slalom Chicane Cones
   if (airY <= 0.04) {
     for (let i = 0; i < track.jumpRamps.length; i += 1) {
       const r = track.jumpRamps[i]!;
       if ((x - r.x) ** 2 + (z - r.z) ** 2 <= 2.9 * 2.9) {
         res.hitRamp = true;
         break;
+      }
+    }
+    if (!shielded) {
+      for (let i = 0; i < track.springPads.length; i += 1) {
+        const sp = track.springPads[i]!;
+        if ((x - sp.x) ** 2 + (z - sp.z) ** 2 <= (sp.radius + 0.4) ** 2) {
+          res.hitSpringPad = true;
+          res.springBounceDir = sp.bounceDir;
+          break;
+        }
       }
     }
     if (!shielded && !boosting) {

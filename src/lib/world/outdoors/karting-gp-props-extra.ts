@@ -14,8 +14,14 @@ import {
   evalCrusherInto,
   type GpCrusherEvalOut,
 } from "@/lib/world/vehicles/kart-gp-hazards";
+import { projectOntoGpLoopInto, type GpProjectionOut } from "@/lib/world/vehicles/kart-gp-layout";
 import type { KartTrackSpec } from "@/lib/world/vehicles/kart-gp-tracks";
-import { MAX_KART_OIL_BOMBS } from "@/lib/world/vehicles/kart-items";
+import {
+  MAX_KART_FAKE_BOXES,
+  MAX_KART_FIREWORKS,
+  MAX_KART_OIL_BOMBS,
+  MAX_KART_SPRING_TRAPS,
+} from "@/lib/world/vehicles/kart-items";
 import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
 
 export interface GpExtraPropsHandles {
@@ -24,6 +30,7 @@ export interface GpExtraPropsHandles {
 }
 
 const _crusherOut: GpCrusherEvalOut = { phase: "up", heightY: 4.6, crushing: false, warnIntensity: 0 };
+const _elevProj: GpProjectionOut = { dist: 0, lateral: 0, segYaw: 0, cx: 0, cy: 0, cz: 0 };
 
 function createGoldenCoinGeometry(three: typeof THREE): THREE.BufferGeometry {
   const geo = new three.CylinderGeometry(0.46, 0.46, 0.14, 14);
@@ -127,9 +134,19 @@ export function createGpExtraPropsController(
   );
   crusherPadInst.frustumCulled = false;
   crusherPadInst.visible = track.crushers.length > 0;
+  // Precompute track surface elevation Y at every coin & crusher slot (zero GC during sync!)
+  const coinElev = new Float32Array(coinCount);
+  for (let i = 0; i < track.coinSlots.length; i += 1) {
+    const slot = track.coinSlots[i]!;
+    projectOntoGpLoopInto(track.loop, slot.x, slot.z, _elevProj);
+    coinElev[i] = _elevProj.cy ?? 0;
+  }
+  const crusherElev = new Float32Array(crusherCount);
   track.crushers.forEach((cr, i) => {
+    projectOntoGpLoopInto(track.loop, cr.x, cr.z, _elevProj);
+    crusherElev[i] = _elevProj.cy ?? 0;
     dummy.rotation.order = "YXZ";
-    dummy.position.set(cr.x, 0.048, cr.z);
+    dummy.position.set(cr.x, crusherElev[i]! + 0.048, cr.z);
     dummy.rotation.set(-Math.PI / 2, cr.yaw, 0);
     dummy.scale.set(cr.halfWidth * 2, 1, 1);
     dummy.updateMatrix();
@@ -139,23 +156,56 @@ export function createGpExtraPropsController(
   crusherPadInst.instanceMatrix.needsUpdate = true;
   if (crusherPadInst.instanceColor) crusherPadInst.instanceColor.needsUpdate = true;
 
-  // 3. Dynamic Oil Bomb Puddles (1 draw, hidden when empty)
+  // 2b. Track Spring Launch Pads (1 draw, bright orange/yellow bouncy coils!)
+  const spCount = Math.max(1, track.springPads.length);
+  const springPadInst = new three.InstancedMesh(
+    new three.CylinderGeometry(1.15, 1.35, 0.28, 12),
+    new three.MeshStandardMaterial({ color: "#F97316", emissive: "#FACC15", emissiveIntensity: 0.42, roughness: 0.3 }),
+    spCount,
+  );
+  springPadInst.visible = track.springPads.length > 0;
+  track.springPads.forEach((sp, i) => {
+    dummy.rotation.order = "XYZ";
+    dummy.position.set(sp.x, sp.y + 0.14, sp.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    springPadInst.setMatrixAt(i, dummy.matrix);
+  });
+  springPadInst.instanceMatrix.needsUpdate = true;
+
+  // 3. Dynamic Hazards (Oil Bombs, Firework Rockets, Fake Item Boxes, Spring Traps — 0 draws when empty!)
   const oilBombInst = new three.InstancedMesh(
     new three.CircleGeometry(1, 18),
     new three.MeshStandardMaterial({
       map: makeGpOilSlickTex(three, anisotropy),
-      transparent: true,
-      roughness: 0.12,
-      metalness: 0.38,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -4,
-      polygonOffsetUnits: -4,
+      transparent: true, roughness: 0.12, metalness: 0.38, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
     }),
     MAX_KART_OIL_BOMBS,
   );
-  oilBombInst.frustumCulled = false;
-  oilBombInst.visible = false;
+  oilBombInst.frustumCulled = false; oilBombInst.visible = false;
+
+  const fireworkInst = new three.InstancedMesh(
+    new three.ConeGeometry(0.32, 1.35, 8).rotateX(Math.PI / 2),
+    new three.MeshStandardMaterial({ color: "#EF4444", emissive: "#F97316", emissiveIntensity: 0.85, roughness: 0.25 }),
+    MAX_KART_FIREWORKS,
+  );
+  fireworkInst.frustumCulled = false; fireworkInst.visible = false;
+
+  const fakeBoxInst = new three.InstancedMesh(
+    new three.BoxGeometry(1.12, 1.12, 1.12),
+    new three.MeshStandardMaterial({ color: "#DC2626", emissive: "#F43F5E", emissiveIntensity: 0.65, transparent: true, opacity: 0.84 }),
+    MAX_KART_FAKE_BOXES,
+  );
+  fakeBoxInst.frustumCulled = false; fakeBoxInst.visible = false;
+
+  const springTrapInst = new three.InstancedMesh(
+    new three.CylinderGeometry(0.92, 1.05, 0.26, 10),
+    new three.MeshStandardMaterial({ color: "#EC4899", emissive: "#F472B6", emissiveIntensity: 0.55 }),
+    MAX_KART_SPRING_TRAPS,
+  );
+  springTrapInst.frustumCulled = false; springTrapInst.visible = false;
 
   // 4. Winged Spiny Blue Shell + Coin Magnet Aura Ring (0 draws when inactive!)
   const blueShellMesh = createBlueShellMesh(three);
@@ -175,7 +225,7 @@ export function createGpExtraPropsController(
   magnetRingMesh.visible = false;
   magnetRingMesh.frustumCulled = false;
 
-  root.add(coinInst, crusherInst, crusherPadInst, oilBombInst, blueShellMesh, magnetRingMesh);
+  root.add(coinInst, crusherInst, crusherPadInst, springPadInst, oilBombInst, fireworkInst, fakeBoxInst, springTrapInst, blueShellMesh, magnetRingMesh);
 
   return {
     setQuality(nextQuality) {
@@ -189,7 +239,7 @@ export function createGpExtraPropsController(
         const slot = track.coinSlots[i]!;
         const active = frame.items.coinsActive[i] !== false;
         if (active) {
-          dummy.position.set(slot.x, 0.72 + Math.sin(tSec * 3.4 + i * 0.7) * 0.14, slot.z);
+          dummy.position.set(slot.x, coinElev[i]! + 0.72 + Math.sin(tSec * 3.4 + i * 0.7) * 0.14, slot.z);
           dummy.rotation.set(0, tSec * 3.1 + i * 0.5, 0);
           dummy.scale.setScalar(1);
         } else {
@@ -207,7 +257,7 @@ export function createGpExtraPropsController(
         const cr = track.crushers[i]!;
         evalCrusherInto(cr, raceSec, _crusherOut);
         dummy.rotation.order = "YXZ";
-        dummy.position.set(cr.x, _crusherOut.heightY + 0.78, cr.z);
+        dummy.position.set(cr.x, crusherElev[i]! + _crusherOut.heightY + 0.78, cr.z);
         dummy.rotation.set(0, cr.yaw, 0);
         dummy.scale.set(cr.halfWidth * 2, 1, 1);
         dummy.updateMatrix();
@@ -246,6 +296,50 @@ export function createGpExtraPropsController(
         oilBombInst.instanceMatrix.needsUpdate = true;
       }
 
+      // 3b. Firework Rockets, Fake Boxes & Spring Traps
+      const fws = frame.items.fireworks;
+      fireworkInst.visible = fws.length > 0;
+      if (fireworkInst.visible) {
+        for (let i = 0; i < MAX_KART_FIREWORKS; i += 1) {
+          const fw = fws[i];
+          if (fw) {
+            projectOntoGpLoopInto(track.loop, fw.x, fw.z, _elevProj);
+            dummy.position.set(fw.x, (_elevProj.cy ?? 0) + 0.65, fw.z);
+            dummy.rotation.set(0, fw.yaw, tSec * 8); dummy.scale.setScalar(1);
+          } else { dummy.position.set(0, -10, 0); dummy.scale.setScalar(0.001); }
+          dummy.updateMatrix(); fireworkInst.setMatrixAt(i, dummy.matrix);
+        }
+        fireworkInst.instanceMatrix.needsUpdate = true;
+      }
+      const fbs = frame.items.fakeBoxes;
+      fakeBoxInst.visible = fbs.length > 0;
+      if (fakeBoxInst.visible) {
+        for (let i = 0; i < MAX_KART_FAKE_BOXES; i += 1) {
+          const fb = fbs[i];
+          if (fb) {
+            projectOntoGpLoopInto(track.loop, fb.x, fb.z, _elevProj);
+            dummy.position.set(fb.x, (_elevProj.cy ?? 0) + 0.95 + Math.sin(tSec * 3 + i) * 0.12, fb.z);
+            dummy.rotation.set(0.6, tSec * 2 + i, 0.78); dummy.scale.setScalar(1);
+          } else { dummy.position.set(0, -10, 0); dummy.scale.setScalar(0.001); }
+          dummy.updateMatrix(); fakeBoxInst.setMatrixAt(i, dummy.matrix);
+        }
+        fakeBoxInst.instanceMatrix.needsUpdate = true;
+      }
+      const sps = frame.items.springTraps;
+      springTrapInst.visible = sps.length > 0;
+      if (springTrapInst.visible) {
+        for (let i = 0; i < MAX_KART_SPRING_TRAPS; i += 1) {
+          const sp = sps[i];
+          if (sp) {
+            projectOntoGpLoopInto(track.loop, sp.x, sp.z, _elevProj);
+            dummy.position.set(sp.x, (_elevProj.cy ?? 0) + 0.14, sp.z);
+            dummy.rotation.set(0, tSec * 2, 0); dummy.scale.setScalar(1);
+          } else { dummy.position.set(0, -10, 0); dummy.scale.setScalar(0.001); }
+          dummy.updateMatrix(); springTrapInst.setMatrixAt(i, dummy.matrix);
+        }
+        springTrapInst.instanceMatrix.needsUpdate = true;
+      }
+
       // 4. Spiny Blue Shell
       const bs = frame.items.blueShell;
       blueShellMesh.visible = bs.active;
@@ -260,7 +354,7 @@ export function createGpExtraPropsController(
       const showMag = !isPotatoQuality(quality) && frame.player.magnetActive;
       magnetRingMesh.visible = showMag;
       if (showMag) {
-        magnetRingMesh.position.set(frame.player.x, 0.14 + frame.player.hopY, frame.player.z);
+        magnetRingMesh.position.set(frame.player.x, frame.player.elevationY + 0.14 + frame.player.hopY, frame.player.z);
         magnetRingMesh.rotation.z = tSec * 3.8;
         const pulse = 1.0 + Math.sin(tSec * 8) * 0.16;
         magnetRingMesh.scale.setScalar(pulse);

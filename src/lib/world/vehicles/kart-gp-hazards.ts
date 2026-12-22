@@ -78,6 +78,17 @@ export interface GpCoinSlot {
   readonly id: number;
   readonly x: number;
   readonly z: number;
+  readonly y?: number;
+}
+
+export interface GpSpringPadSpec {
+  readonly x: number;
+  readonly z: number;
+  readonly y: number;
+  readonly yaw: number;
+  readonly radius: number;
+  /** Lateral bounce direction (-1 left, +1 right) when struck without shield/star. */
+  readonly bounceDir: -1 | 1;
 }
 
 export const GP_AIR_RING_HEIGHT_M = 2.1;
@@ -169,11 +180,12 @@ export function buildAirRingAfterRamp(
   rampZ: number,
   rampYaw: number,
   forwardOffsetM = 10.6,
+  baseY = 0,
 ): GpAirRingSpec {
   return {
     x: rampX + Math.sin(rampYaw) * forwardOffsetM,
     z: rampZ + Math.cos(rampYaw) * forwardOffsetM,
-    y: GP_AIR_RING_HEIGHT_M,
+    y: baseY + GP_AIR_RING_HEIGHT_M,
     yaw: rampYaw,
     radius: GP_AIR_RING_RADIUS_M,
   };

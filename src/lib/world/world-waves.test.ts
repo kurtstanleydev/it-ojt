@@ -639,8 +639,8 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
 
     const kart = createKartRaceState({ mode: "gp", difficulty: "pro" });
     expect(kart.status).toBe("countdown");
-    expect(kart.rivals.length).toBe(3);
-    expect(kart.position).toBe(4);
+    expect(kart.rivals.length).toBe(5);
+    expect(kart.position).toBe(6);
     for (let i = 0; i < 190; i += 1) stepKartRace(kart, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, i * 20);
     expect(kart.status).toBe("racing");
     expect(kart.speedKph).toBeGreaterThan(50);

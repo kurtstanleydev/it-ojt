@@ -8,7 +8,8 @@ import { isLowQuality, isPotatoQuality } from "@/lib/world/graphics-profile";
 import { softBox } from "@/lib/world/model-geometry";
 import { makeGpItemBoxTex } from "@/lib/world/outdoors/karting-gp-textures";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
-import type { GpItemBoxSlot } from "@/lib/world/vehicles/kart-gp-layout";
+import type { GpItemBoxSlot, PrecomputedGpLoop } from "@/lib/world/vehicles/kart-gp-layout";
+import { projectOntoGpLoopInto, type GpProjectionOut } from "@/lib/world/vehicles/kart-gp-layout";
 import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
 
 export {
@@ -88,8 +89,17 @@ export function createGpItemBoxVisuals(
   anisotropy: number,
   initialQuality: WorldGraphicsQuality,
   sharedQuestionGeo: THREE.BufferGeometry,
+  loop?: PrecomputedGpLoop,
 ): GpItemBoxFxHandles {
   const count = Math.max(1, slots.length);
+  const slotElev = new Float32Array(count);
+  if (loop) {
+    const pOut: GpProjectionOut = { dist: 0, lateral: 0, segYaw: 0, cx: 0, cy: 0, cz: 0 };
+    for (let i = 0; i < slots.length; i += 1) {
+      projectOntoGpLoopInto(loop, slots[i]!.x, slots[i]!.z, pOut);
+      slotElev[i] = pOut.cy ?? 0;
+    }
+  }
   const dummy = new three.Object3D();
   const colorScratch = new three.Color();
   let quality = initialQuality;
@@ -263,7 +273,7 @@ export function createGpItemBoxVisuals(
             popScale = evalItemBoxRespawnScale(respawnPopAge[i]!);
             spinKick = (1 - respawnPopAge[i]! / RESPAWN_POP_SEC) * Math.PI * 3;
           }
-          const bobY = 1.24 + Math.sin(tSec * 2.8 + i * 0.85) * 0.19;
+          const bobY = slotElev[i]! + 1.24 + Math.sin(tSec * 2.8 + i * 0.85) * 0.19;
 
           dummy.rotation.order = "YXZ";
           dummy.position.set(slot.x, bobY, slot.z);
@@ -292,7 +302,7 @@ export function createGpItemBoxVisuals(
           questionInst.setMatrixAt(i, dummy.matrix);
 
           dummy.rotation.order = "XYZ";
-          dummy.position.set(slot.x, 0.06, slot.z);
+          dummy.position.set(slot.x, slotElev[i]! + 0.06, slot.z);
           dummy.rotation.set(-Math.PI / 2, 0, tSec * 1.1 + i);
           dummy.scale.setScalar(popScale * (0.94 + Math.sin(tSec * 3.2 + i) * 0.1));
           dummy.updateMatrix();

@@ -186,6 +186,24 @@ export function playKartStarSfx(): void {
   }
 }
 
+/** Energetic rising synth chord when triggering a Chassis Signature Superpower (`Q`). */
+export function playKartAbilitySfx(): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  tone(ctx, "sawtooth", 440, 880, now, 0.14, 0.055);
+  tone(ctx, "triangle", 659.25, 1318.51, now + 0.05, 0.22, 0.06);
+}
+
+/** Urgent two-tone Mario Kart incoming threat warning beep (Blue Shell / Firework). */
+export function playKartThreatWarningSfx(): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  tone(ctx, "square", 1120, 880, now, 0.08, 0.036);
+  tone(ctx, "square", 1320, 980, now + 0.095, 0.09, 0.038);
+}
+
 /** Releases the Karting GP Web Audio context when leaving `/world`. */
 export function releaseKartAudio(): void {
   if (kartAudioCtx && kartAudioCtx.state !== "closed") {
@@ -239,6 +257,10 @@ export interface KartStepFeedbackInput {
   trickSeq?: number;
   prevStar?: boolean;
   starTimer?: number;
+  prevAbilitySeq?: number;
+  abilitySeq?: number;
+  prevThreat?: string | null;
+  incomingThreat?: string | null;
 }
 
 export interface KartStepFeedbackOutcome {
@@ -325,6 +347,14 @@ export function playKartRaceStepCues(
     playKartStarSfx();
     boostBurst = true;
     haptic = "heavy";
+  }
+  if (e.abilitySeq !== undefined && e.prevAbilitySeq !== undefined && e.abilitySeq > e.prevAbilitySeq) {
+    playKartAbilitySfx();
+    boostBurst = true;
+    haptic = "heavy";
+  }
+  if (!e.prevThreat && e.incomingThreat) {
+    playKartThreatWarningSfx();
   }
 
   return { boostBurst, crashShake, haptic };

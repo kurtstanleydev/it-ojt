@@ -8,6 +8,7 @@ import {
   type GpCoinSlot,
   type GpCrusherSpec,
   type GpPulseHazardSpec,
+  type GpSpringPadSpec,
   type GpSweeperSpec,
 } from "@/lib/world/vehicles/kart-gp-hazards";
 import {
@@ -30,6 +31,7 @@ import {
   GP_PULSE_HAZARDS,
   GP_RADAR_VIEWBOX,
   GP_SPLINE_POINTS,
+  GP_SPRING_PADS,
   GP_START_FINISH_POS,
   GP_SWEEPERS,
   GP_TRACK_HALF_WIDTH_M,
@@ -86,6 +88,7 @@ export interface KartTrackSpec {
   readonly sweepers: readonly GpSweeperSpec[];
   readonly pulseHazards: readonly GpPulseHazardSpec[];
   readonly crushers: readonly GpCrusherSpec[];
+  readonly springPads: readonly GpSpringPadSpec[];
   readonly coinSlots: readonly GpCoinSlot[];
   readonly itemBoxSlots: readonly GpItemBoxSlot[];
   readonly gravelTraps: readonly GpRunoffTrapSpec[];
@@ -156,10 +159,16 @@ function deriveLandmarks(
 
 function compileTrack(bp: RawTrackBlueprint): KartTrackSpec {
   const splinePoints = buildGpSplineFromWaypoints(bp.waypoints);
-  const loop = buildPrecomputedGpLoopFromSpline(splinePoints);
-  const boostPads = bp.boostPads.map(([idx, lat]) => placeSpotOnSpline(splinePoints, idx, lat));
-  const jumpRamps = bp.jumpRamps.map(([idx, lat]) => placeSpotOnSpline(splinePoints, idx, lat));
-  const airRings = jumpRamps.map((r) => buildAirRingAfterRamp(r.x, r.z, r.yaw));
+  const loop = buildPrecomputedGpLoopFromSpline(splinePoints, bp.elevationWaves, bp.narrowZones);
+  const boostPads = bp.boostPads.map(([idx, lat]) => ({
+    ...placeSpotOnSpline(splinePoints, idx, lat),
+    y: loop.pointsY[idx] ?? 0,
+  }));
+  const jumpRamps = bp.jumpRamps.map(([idx, lat]) => ({
+    ...placeSpotOnSpline(splinePoints, idx, lat),
+    y: loop.pointsY[idx] ?? 0,
+  }));
+  const airRings = jumpRamps.map((r) => buildAirRingAfterRamp(r.x, r.z, r.yaw, 10.6, r.y ?? 0));
   const oilSlicks = bp.oilSlicks.map(([idx, lat, radius]) => {
     const p = placeSpotOnSpline(splinePoints, idx, lat);
     return { x: p.x, z: p.z, radius };
@@ -183,6 +192,10 @@ function compileTrack(bp: RawTrackBlueprint): KartTrackSpec {
       return { x: p.x, z: p.z, yaw: p.yaw, halfWidth, periodSec, downDurSec, warnDurSec, phaseOffsetSec };
     },
   );
+  const springPads: GpSpringPadSpec[] = bp.springPads.map(([idx, lat, dir]) => {
+    const p = placeSpotOnSpline(splinePoints, idx, lat);
+    return { x: p.x, z: p.z, y: loop.pointsY[idx] ?? 0, yaw: p.yaw, radius: 1.45, bounceDir: dir };
+  });
   const coinSlots = buildTrackCoinSlots(splinePoints);
   const itemBoxSlots: GpItemBoxSlot[] = bp.itemRows.flatMap((rowIdx, r) =>
     ([-GP_ITEM_BOX_SPACING_M, 0, GP_ITEM_BOX_SPACING_M] as const).map((lat, c) => {
@@ -228,6 +241,7 @@ function compileTrack(bp: RawTrackBlueprint): KartTrackSpec {
     sweepers,
     pulseHazards,
     crushers,
+    springPads,
     coinSlots,
     itemBoxSlots,
     gravelTraps,
@@ -274,6 +288,7 @@ const OJT_INTERNATIONAL: KartTrackSpec = {
   sweepers: GP_SWEEPERS,
   pulseHazards: GP_PULSE_HAZARDS,
   crushers: GP_CRUSHERS,
+  springPads: GP_SPRING_PADS,
   coinSlots: GP_COIN_SLOTS,
   itemBoxSlots: GP_ITEM_BOX_SLOTS,
   gravelTraps: GP_GRAVEL_TRAPS,

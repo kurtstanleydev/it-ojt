@@ -305,6 +305,7 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
       if (patch.drift !== undefined) ctx.kartTouch.drift = patch.drift;
       if (patch.steer !== undefined) ctx.kartTouch.steer = patch.steer;
       if (patch.useItem !== undefined) ctx.kartTouch.useItem = patch.useItem;
+      if (patch.useAbility !== undefined) ctx.kartTouch.useAbility = patch.useAbility;
     },
     ...createFpsHandleMethods(ctx, () => exitShop(ctx)),
     mountMotorcycle(bikeId: string) { if (ctx.activeInterior) exitShop(ctx); mountMotorcycle(ctx, bikeId); },
