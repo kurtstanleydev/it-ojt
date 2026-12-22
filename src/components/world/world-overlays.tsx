@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowUp, Minus, Plus, RotateCcw } from "lucide-react";
 import dynamic from "next/dynamic";
 import type { RefObject } from "react";
 import type { KartTouchControlPatch } from "@/components/world/world-kart-hud";
@@ -215,7 +214,7 @@ interface WorldViewportControlsProps {
 export function WorldViewportControls({
   nearby, playerPos, avatarMarkers, onlineChatMembers, isInShop, drawerOpen, menuTab,
   initialSettingsTab = "graphics",
-  hideMobileControls, hideMiniMap, hideCameraControls = false, chatInputRef, mobileChatOpen = false,
+  hideMobileControls, hideMiniMap, chatInputRef, mobileChatOpen = false,
   onMobileChatOpenChange, onOpenFullMap, activeGymMinigame, activeBoxing, activeBasketball,
   activeRacquet = null, activeKartFrame = null, kartPaused = false, kartSetupOpen = false, kartConfig,
   members, onlineUserIds, currentUserId, currentUserName, sendWorldEvent, subscribeWorldEvent,
@@ -223,7 +222,7 @@ export function WorldViewportControls({
   focusSecondsLeft, skyMood, cameraMode, soundscape, selfStyle, renderSettings, controlSettings,
   controlSaveStatus, controlsEditorOpen = false, hasUnsavedRenderChanges, renderSaveStatus,
   detectedGraphics, isFullView, isLandscapeMode, isCompactLandscape, activity,
-  onChangeMenuTab, onSelectSkyMood, onSelectCamera, onSelectSoundscape, onZoom, onResetCamera,
+  onChangeMenuTab, onSelectSkyMood, onSelectCamera, onSelectSoundscape,
   onJump, onVirtualMove, onTriggerNearby, onChangeStyle, onChangeRenderSettings,
   onSaveRenderSettings, onRevertRenderSettings, onChangeControlSettings, onResetControlSettings,
   onOpenControlsEditor, onCloseControlsEditor, onToggleFullView, onToggleLandscapeView,
@@ -269,48 +268,6 @@ export function WorldViewportControls({
         />
       ) : null}
 
-      {/* Bottom-Right Quiet Camera Utility Pill (Yields to Motorcycle HUD When Riding) */}
-      {!inMinigame && !isCompactLandscape && !hideMiniMap && !hideCameraControls ? (
-        <div className="absolute right-3 bottom-3 z-20 hidden items-center gap-0.5 rounded-full border border-border/75 bg-surface/86 p-0.5 shadow-[var(--shadow-popover)] backdrop-blur-md transition-colors duration-150 [@media(hover:hover)_and_(pointer:fine)]:flex [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface/96">
-          <button
-            type="button"
-            onClick={() => onZoom(-4.5)}
-            aria-label="Zoom in"
-            title="Zoom in"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground"
-          >
-            <Plus className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onZoom(4.5)}
-            aria-label="Zoom out"
-            title="Zoom out"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground"
-          >
-            <Minus className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={onResetCamera}
-            aria-label="Reset camera"
-            title="Reset camera"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={onJump}
-            aria-label="Hop (Space)"
-            title="Hop (Space)"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-primary transition-colors hover:bg-subtle"
-          >
-            <ArrowUp className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      ) : null}
-
       {!hideMobileControls ? (
         <WorldMobileControls
           onMove={onVirtualMove}
@@ -319,7 +276,7 @@ export function WorldViewportControls({
         />
       ) : null}
 
-      {nearby && !hideMobileControls ? (
+      {nearby && !hideMobileControls && !mobileChatOpen ? (
         <div className="pointer-events-none absolute right-3 bottom-[4.35rem] left-3 z-20 flex justify-center md:bottom-14 [@media(max-height:540px)_and_(orientation:landscape)]:bottom-[3.4rem]">
           <button
             type="button"

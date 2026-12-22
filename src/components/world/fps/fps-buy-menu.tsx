@@ -56,15 +56,15 @@ function isWeaponId(id: FpsBuyItemId): id is Exclude<FpsWeaponId, "knife"> {
   );
 }
 
-function StatBar({ label, pct, color }: { label: string; pct: number; color: string }) {
+function StatBar({ label, pct, accent = false }: { label: string; pct: number; accent?: boolean }) {
   return (
-    <div className="space-y-0.5">
+    <div className="space-y-1">
       <div className="flex justify-between font-mono text-[10px] text-zinc-400">
         <span>{label}</span>
         <span className="tabular-nums text-zinc-200">{Math.round(pct)}</span>
       </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-        <div className={`h-full rounded-full ${color}`} style={{ width: `${Math.max(6, Math.min(100, pct))}%` }} />
+      <div className="h-1 w-full overflow-hidden bg-white/10">
+        <div className={`h-full ${accent ? "bg-amber-400" : "bg-zinc-200"}`} style={{ width: `${Math.max(6, Math.min(100, pct))}%` }} />
       </div>
     </div>
   );
@@ -161,31 +161,26 @@ export function FpsBuyMenu({
 
   return (
     <div
-      className="pointer-events-auto absolute inset-0 z-50 flex items-center justify-center bg-black/65 p-3 sm:p-4"
+      className="pointer-events-auto absolute inset-0 z-50 flex items-center justify-center bg-black/70 p-2.5 sm:p-4"
       onClick={() => {
         setCategory("root");
         onClose();
       }}
     >
       <div
-        className="flex max-h-[92%] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-amber-400/40 bg-[#121612]/95 text-amber-50 shadow-2xl"
+        className="flex max-h-[94%] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-white/12 bg-[#0B0D10]/96 text-zinc-100 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Classic CS VGUI Header */}
-        <div className="flex items-center justify-between border-b border-amber-400/20 bg-black/50 px-4 py-2.5">
-          <div className="flex items-center gap-2.5">
-            <FpsBuyZoneCartIcon className="h-4 w-4 text-emerald-400" />
-            <div>
-              <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-amber-300">
-                Buy Menu {activeCategory ? `// ${activeCategory.label}` : "// Buy Zone Active"}
-              </h3>
-              <p className="font-mono text-[10px] text-zinc-400">
-                Keys 1–8 (e.g. B→4→2 AK-47, B→4→5 AWP, B→5→1 Armor) · 0 / Esc Close
-              </p>
-            </div>
-          </div>
+        {/* Clean Tactical Buy Header */}
+        <div className="flex shrink-0 items-center justify-between border-b border-white/10 bg-[#08090C] px-4 py-2.5 [@media(max-height:520px)]:py-1.5">
           <div className="flex items-center gap-2">
-            <span className="rounded border border-emerald-400/45 bg-emerald-500/15 px-2.5 py-1 font-mono text-sm font-black tabular-nums text-emerald-300">
+            <FpsBuyZoneCartIcon className="h-4 w-4 text-emerald-400" />
+            <h3 className="font-mono text-xs font-bold uppercase tracking-[0.12em] text-white">
+              Buy Menu {activeCategory ? `/ ${activeCategory.label}` : ""}
+            </h3>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <span className="font-mono text-sm font-bold tabular-nums text-emerald-400">
               ${self.money.toLocaleString()}
             </span>
             <button
@@ -195,15 +190,15 @@ export function FpsBuyMenu({
                 onClose();
               }}
               aria-label="Close buy menu"
-              className="inline-flex h-8 w-8 items-center justify-center rounded text-zinc-400 hover:bg-white/10 hover:text-white"
+              className="inline-flex h-7 w-7 items-center justify-center rounded border border-white/10 text-zinc-400 hover:bg-white/10 hover:text-white"
             >
-              <X className="h-4 w-4" />
+              <X className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
 
-        {/* Classic CS 2-Column Layout: Numbered VGUI List Left | Weapon Preview Right */}
-        <div className="grid flex-1 gap-4 overflow-y-auto p-4 sm:grid-cols-[1.15fr_1fr]">
+        {/* Classic CS Numbered List Left | Desktop Weapon Preview Right (hidden on compact mobile so touch stays 1-screen!) */}
+        <div className="grid flex-1 gap-4 overflow-y-auto p-3.5 [@media(max-height:520px)]:p-2.5 sm:grid-cols-[1.2fr_1fr] sm:p-4">
           <div className="space-y-1.5 font-mono text-xs">
             {category === "root" ? (
               <>
@@ -334,31 +329,31 @@ export function FpsBuyMenu({
             )}
           </div>
 
-          {/* Right: Weapon / Gear Preview Panel */}
-          <div className="flex flex-col justify-between rounded-lg border border-amber-400/15 bg-black/50 p-3.5">
+          {/* Right: Desktop Weapon Spec Preview (hidden on small touch viewports to prevent off-screen scroll) */}
+          <div className="hidden flex-col justify-between border-l border-white/10 pl-4 sm:flex">
             <div>
               <div className="flex items-center justify-between font-mono">
-                <span className="text-xs font-bold text-amber-300">{previewEntry.name}</span>
-                <span className="text-xs font-black tabular-nums text-emerald-400">
+                <span className="text-xs font-bold text-white">{previewEntry.name}</span>
+                <span className="text-xs font-bold tabular-nums text-emerald-400">
                   ${previewEntry.price.toLocaleString()}
                 </span>
               </div>
-              <div className="my-4 flex h-20 items-center justify-center rounded border border-white/5 bg-zinc-900/70 p-3">
-                <FpsWeaponIcon weapon={previewEntry.id} className="h-12 w-36 text-amber-100" />
+              <div className="my-3.5 flex h-20 items-center justify-center rounded border border-white/10 bg-white/[0.02] p-3">
+                <FpsWeaponIcon weapon={previewEntry.id} className="h-12 w-36 text-zinc-100" />
               </div>
-              <p className="text-[11px] leading-relaxed text-zinc-300">{previewEntry.desc}</p>
+              <p className="text-[11px] leading-relaxed text-zinc-400">{previewEntry.desc}</p>
 
               {previewSpec && (
                 <div className="mt-3 space-y-2">
-                  <StatBar label="Damage" pct={Math.min(100, previewSpec.damage * (previewSpec.pellets > 1 ? 4.5 : 0.92))} color="bg-amber-400" />
-                  <StatBar label="Fire Rate" pct={Math.min(100, (1 / previewSpec.fireIntervalSec) * 7.2)} color="bg-sky-400" />
-                  <StatBar label="Accuracy" pct={Math.max(18, 100 - previewSpec.baseSpreadRad * 1400)} color="bg-emerald-400" />
-                  <StatBar label="Mobility" pct={previewSpec.moveSpeedMult * 88} color="bg-violet-400" />
+                  <StatBar label="Damage" pct={Math.min(100, previewSpec.damage * (previewSpec.pellets > 1 ? 4.5 : 0.92))} accent />
+                  <StatBar label="Fire Rate" pct={Math.min(100, (1 / previewSpec.fireIntervalSec) * 7.2)} />
+                  <StatBar label="Accuracy" pct={Math.max(18, 100 - previewSpec.baseSpreadRad * 1400)} />
+                  <StatBar label="Mobility" pct={previewSpec.moveSpeedMult * 88} />
                 </div>
               )}
             </div>
 
-            <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-2.5 font-mono text-[10px] text-zinc-400">
+            <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-2.5 font-mono text-[10px] text-zinc-500">
               <span>ARMOR {self.armor}</span>
               <span>HE ×{self.heGrenades}</span>
               <span>FLASH ×{self.flashbangs}</span>

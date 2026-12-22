@@ -273,6 +273,7 @@ export function WorldFpsLayer({
       <FpsControlsSheet
         open={controlsOpen}
         onClose={() => setControlsOpen(false)}
+        isTouchDevice={isTouchDevice}
         settings={fpsControls.settings}
         onUpdate={fpsControls.updateSettings}
         onUpdateKeybind={fpsControls.updateKeybind}

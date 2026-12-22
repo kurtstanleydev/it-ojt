@@ -1,68 +1,18 @@
 "use client";
 
 import {
-  Activity,
-  Armchair,
-  Clock,
-  CloudRain,
-  Coffee,
-  Eye,
-  Flame,
-  Hand,
-  HelpCircle,
-  Map as MapIcon,
-  Maximize2,
-  Menu,
-  MessageCircle,
-  Minimize2,
-  Moon,
-  Music,
-  Music2,
-  PartyPopper,
-  Radio,
-  RotateCw,
-  SlidersHorizontal,
-  Smile,
-  Sparkles,
-  Sun,
-  Sunrise,
-  Sunset,
-  Timer,
-  Video,
-  VolumeX,
-  X,
-  Zap,
+  Activity, Armchair, Clock, CloudRain, Coffee, Eye, Flame, Hand, HelpCircle,
+  Map as MapIcon, Maximize2, Menu, MessageCircle, Minimize2, Moon, Music, Music2,
+  PartyPopper, Radio, RotateCcw, RotateCw, SlidersHorizontal, Smile, Sparkles,
+  Sun, Sunrise, Sunset, Timer, Video, VolumeX, X, Zap,
 } from "lucide-react";
 import { memo, useEffect, useState } from "react";
-import type {
-  WorldCameraMode,
-  WorldEmoteId,
-  WorldSkyMood,
-  WorldSoundscape,
-} from "@/lib/world/types";
+import type { WorldCameraMode, WorldEmoteId, WorldSkyMood, WorldSoundscape } from "@/lib/world/types";
 import { cn } from "@/lib/utils";
 
-const SKY_LABELS: Record<WorldSkyMood, string> = {
-  live: "Live",
-  dawn: "Dawn",
-  day: "Day",
-  uwian: "Sunset",
-  night: "Night",
-};
-
-const CAMERA_LABELS: Record<WorldCameraMode, string> = {
-  orbit: "Orbit",
-  follow: "Follow",
-  close: "Close",
-  "first-person": "1st",
-};
-
-const SOUNDSCAPE_LABELS: Record<WorldSoundscape, string> = {
-  off: "Muted",
-  rain: "Rain",
-  campfire: "Fire",
-  lofi: "Lo-Fi",
-};
+const SKY_LABELS: Record<WorldSkyMood, string> = { live: "Live", dawn: "Dawn", day: "Day", uwian: "Sunset", night: "Night" };
+const CAMERA_LABELS: Record<WorldCameraMode, string> = { orbit: "Orbit", follow: "Follow", close: "Close", "first-person": "1st" };
+const SOUNDSCAPE_LABELS: Record<WorldSoundscape, string> = { off: "Muted", rain: "Rain", campfire: "Fire", lofi: "Lo-Fi" };
 
 export const WORLD_EMOTES: ReadonlyArray<{
   id: WorldEmoteId;
@@ -101,6 +51,7 @@ interface WorldFloatingTopHudProps {
   isCompactLandscape?: boolean;
   onCycleSkyMood: () => void;
   onCycleCamera: () => void;
+  onResetCamera?: () => void;
   onCycleSoundscape: () => void;
   onToggleFocusTimer: () => void;
   onToggleFullView: () => void;
@@ -125,6 +76,7 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
   isCompactLandscape = false,
   onCycleSkyMood,
   onCycleCamera,
+  onResetCamera,
   onCycleSoundscape,
   onToggleFocusTimer,
   onToggleFullView,
@@ -155,14 +107,22 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
             : Clock;
 
   return (
-    <div
-      className={cn(
-        "pointer-events-none absolute right-2.5 left-2.5 z-30 flex items-center justify-between gap-2",
-        isCompactLandscape
-          ? "top-1.5 right-[max(0.5rem,env(safe-area-inset-right))] left-[max(0.5rem,env(safe-area-inset-left))]"
-          : "top-2.5",
-      )}
-    >
+    <>
+      {viewOpen ? (
+        <div
+          aria-hidden="true"
+          onClick={() => setViewOpen(false)}
+          className="pointer-events-auto fixed inset-0 z-20"
+        />
+      ) : null}
+      <div
+        className={cn(
+          "pointer-events-none absolute right-2.5 left-2.5 z-30 flex items-center justify-between gap-2",
+          isCompactLandscape
+            ? "top-1.5 right-[max(0.5rem,env(safe-area-inset-right))] left-[max(0.5rem,env(safe-area-inset-left))]"
+            : "top-2.5",
+        )}
+      >
       {/* Top-Left Unified Quiet Status Capsule */}
       <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-border/75 bg-surface/86 p-0.5 shadow-[var(--shadow-popover)] backdrop-blur-md">
         <button
@@ -296,75 +256,84 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
         </button>
 
         {viewOpen ? (
-          <>
-            <div
-              aria-hidden="true"
-              onClick={() => setViewOpen(false)}
-              className="fixed inset-0 z-30"
-            />
-            <div className="absolute top-9 right-0 z-40 w-48 rounded-xl border border-border bg-surface p-1.5 shadow-[var(--shadow-popover)]">
-              <button
-                type="button"
-                onClick={onCycleSkyMood}
-                className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-xs text-foreground transition-colors hover:bg-subtle"
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <SkyIcon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                  Sky
-                </span>
-                <span className="font-mono text-[10.5px] text-muted-foreground">{SKY_LABELS[skyMood]}</span>
-              </button>
-              <button
-                type="button"
-                onClick={onCycleCamera}
-                className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-xs text-foreground transition-colors hover:bg-subtle"
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  {cameraMode === "first-person" ? (
-                    <Eye className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                  ) : (
-                    <Video className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                  )}
-                  Camera
-                </span>
-                <span className="font-mono text-[10.5px] text-muted-foreground">{CAMERA_LABELS[cameraMode]}</span>
-              </button>
+          <div className="absolute top-9 right-0 z-40 w-48 rounded-xl border border-border bg-surface p-1.5 shadow-[var(--shadow-popover)]">
+            <button
+              type="button"
+              onClick={onCycleSkyMood}
+              className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-xs text-foreground transition-colors hover:bg-subtle"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <SkyIcon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                Sky
+              </span>
+              <span className="font-mono text-[10.5px] text-muted-foreground">{SKY_LABELS[skyMood]}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onCycleCamera}
+              className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-xs text-foreground transition-colors hover:bg-subtle"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                {cameraMode === "first-person" ? (
+                  <Eye className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                ) : (
+                  <Video className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                )}
+                Camera
+              </span>
+              <span className="font-mono text-[10.5px] text-muted-foreground">{CAMERA_LABELS[cameraMode]}</span>
+            </button>
+            {onResetCamera ? (
               <button
                 type="button"
                 onClick={() => {
-                  onToggleFullView();
+                  onResetCamera();
                   setViewOpen(false);
                 }}
                 className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-xs text-foreground transition-colors hover:bg-subtle"
               >
                 <span className="inline-flex items-center gap-1.5">
-                  {isFullView ? (
-                    <Minimize2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                  ) : (
-                    <Maximize2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                  )}
-                  {isFullView ? "Exit Full" : "Full View"}
-                </span>
-                <kbd className="font-mono text-[9.5px] text-muted-foreground">F</kbd>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onToggleLandscapeView();
-                  setViewOpen(false);
-                }}
-                className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-xs text-foreground transition-colors hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hidden"
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <RotateCw className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                  {isLandscapeMode ? "Exit Wide" : "Wide View"}
+                  <RotateCcw className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  Reset View
                 </span>
               </button>
-            </div>
-          </>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => {
+                onToggleFullView();
+                setViewOpen(false);
+              }}
+              className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-xs text-foreground transition-colors hover:bg-subtle"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                {isFullView ? (
+                  <Minimize2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                ) : (
+                  <Maximize2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                )}
+                {isFullView ? "Exit Full" : "Full View"}
+              </span>
+              <kbd className="font-mono text-[9.5px] text-muted-foreground">F</kbd>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onToggleLandscapeView();
+                setViewOpen(false);
+              }}
+              className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-xs text-foreground transition-colors hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hidden"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <RotateCw className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                {isLandscapeMode ? "Exit Wide" : "Wide View"}
+              </span>
+            </button>
+          </div>
         ) : null}
       </div>
     </div>
+    </>
   );
 });
 

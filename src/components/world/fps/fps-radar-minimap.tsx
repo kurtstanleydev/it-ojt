@@ -40,10 +40,10 @@ export function FpsRadarMinimap({ frame, compact = false }: FpsRadarMinimapProps
   return (
     <div
       aria-label="Tactical radar"
-      className={`pointer-events-none absolute z-30 overflow-hidden rounded-full border border-white/15 shadow ${
+      className={`pointer-events-none absolute z-30 overflow-hidden rounded-full border border-white/12 ${
         compact
-          ? "left-2 top-11 h-[54px] w-[54px] bg-zinc-950/45"
-          : "left-2.5 top-14 h-[88px] w-[88px] bg-zinc-950/75"
+          ? "left-[max(0.5rem,env(safe-area-inset-left))] top-10 h-[50px] w-[50px] bg-[#0B0D10]/50"
+          : "left-3 top-14 h-[88px] w-[88px] bg-[#0B0D10]/75"
       }`}
     >
       <svg viewBox="0 0 92 92" className="h-full w-full">

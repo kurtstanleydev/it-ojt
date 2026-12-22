@@ -376,7 +376,6 @@ export const WorldLiveChatbox = memo(function WorldLiveChatbox({
               className="flex items-center gap-1.5 border-t border-border/70 p-1.5"
             >
               <input
-                autoFocus
                 type="text"
                 maxLength={120}
                 value={draft}

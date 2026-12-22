@@ -18,7 +18,11 @@ interface FpsHudBottomBarProps {
   }) => void;
 }
 
-/** Bottom-left vitals (HP/Armor bars) & bottom-right Classic CS cash, 3-slot weapon hotbar, grenades & ammo bar. */
+/**
+ * Clean CS2-inspired bottom HUD:
+ * - Mobile: single ultra-slim safe-area bottom-center status strip.
+ * - Desktop: borderless typographic vitals (bottom-left) & inline weapon/ammo cluster (bottom-right).
+ */
 export function FpsHudBottomBar({
   frame,
   isTouchDevice,
@@ -32,22 +36,22 @@ export function FpsHudBottomBar({
 
   if (isTouchDevice) {
     return (
-      <div className="pointer-events-none absolute bottom-1.5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/15 bg-zinc-950/60 px-3 py-1 font-mono text-[11px]">
-        <span className={`inline-flex items-center gap-1 font-black tabular-nums ${self.hp <= 30 ? "text-rose-400" : "text-emerald-400"}`}>
-          <FpsHealthIcon className="h-3 w-3" />
+      <div className="pointer-events-none absolute bottom-[max(0.25rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded bg-[#0B0D10]/65 px-2.5 py-0.5 font-mono text-[10.5px]">
+        <span className={`inline-flex items-center gap-1 font-bold tabular-nums ${self.hp <= 30 ? "text-rose-400" : "text-white"}`}>
+          <FpsHealthIcon className={`h-2.5 w-2.5 ${self.hp <= 30 ? "text-rose-400" : "text-emerald-400"}`} />
           {self.hp}
         </span>
-        <span className="text-white/20">·</span>
-        <span className="inline-flex items-center gap-0.5 font-bold tabular-nums text-sky-400">
-          <FpsWeaponIcon weapon="armor" className="h-3 w-3" />
+        <span className="text-white/20">|</span>
+        <span className="inline-flex items-center gap-0.5 font-semibold tabular-nums text-zinc-300">
+          <FpsWeaponIcon weapon="armor" className="h-2.5 w-2.5 text-zinc-400" />
           {self.armor}
         </span>
-        <span className="text-white/20">·</span>
-        <span className="font-bold tabular-nums text-emerald-300">${self.money}</span>
+        <span className="text-white/20">|</span>
+        <span className="font-bold tabular-nums text-emerald-400">${self.money}</span>
         {!spec.isMelee && (
           <>
-            <span className="text-white/20">·</span>
-            <span className={`font-black tabular-nums ${isLowAmmo ? "text-amber-400" : "text-white"}`}>
+            <span className="text-white/20">|</span>
+            <span className={`font-bold tabular-nums ${isLowAmmo ? "text-amber-400" : "text-white"}`}>
               {self.reloadTimer > 0 ? `${Math.round(reloadPct * 100)}%` : `${self.ammoInMag}/${self.ammoReserve}`}
             </span>
           </>
@@ -57,62 +61,73 @@ export function FpsHudBottomBar({
   }
 
   return (
-    <div className="absolute bottom-2.5 left-2.5 right-2.5 z-30 flex items-end justify-between">
-      <div className="flex flex-col items-start gap-1">
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex items-end justify-between bg-gradient-to-t from-black/55 via-black/15 to-transparent px-5 pb-3.5 pt-8">
+      {/* Bottom-Left: Cash + Typographic HP & Armor */}
+      <div className="flex flex-col items-start gap-1.5 font-mono">
         {self.spawnShieldTimer > 0 && self.alive && (
-          <span className="inline-flex items-center gap-1 rounded border border-sky-400/50 bg-sky-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-sky-300">
+          <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-300">
             <Shield className="h-3 w-3" />
-            SHIELD {self.spawnShieldTimer.toFixed(1)}s
+            Shield {self.spawnShieldTimer.toFixed(1)}s
           </span>
         )}
-        <div className="flex items-center gap-3 rounded-lg border border-white/15 bg-zinc-950/85 px-3 py-1.5 font-mono text-xs">
-          <div className="flex items-center gap-1.5">
-            <FpsHealthIcon className={`h-3.5 w-3.5 ${self.hp <= 30 ? "text-rose-400" : "text-emerald-400"}`} />
-            <div className="flex flex-col">
-              <span className={`text-sm font-black leading-none tabular-nums ${self.hp <= 30 ? "text-rose-400" : "text-emerald-400"}`}>
+        <div className="flex items-center gap-2 text-xs">
+          <span className="font-bold tabular-nums text-emerald-400">
+            ${self.money.toLocaleString()}
+          </span>
+          {self.moneyDeltaText && (
+            <span className="text-[10px] font-semibold text-emerald-300/90">
+              {self.moneyDeltaText}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-end gap-5">
+          {/* HP */}
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-1.5">
+              <FpsHealthIcon className={`h-3.5 w-3.5 ${self.hp <= 30 ? "text-rose-400" : "text-zinc-300"}`} />
+              <span className={`text-2xl font-black leading-none tracking-tight tabular-nums ${self.hp <= 30 ? "text-rose-400" : "text-white"}`}>
                 {self.hp}
               </span>
-              <div className="mt-0.5 h-1 w-10 overflow-hidden rounded-full bg-white/10">
-                <div
-                  className={`h-full ${self.hp <= 30 ? "bg-rose-400" : "bg-emerald-400"}`}
-                  style={{ width: `${Math.max(0, Math.min(100, self.hp))}%` }}
-                />
-              </div>
+            </div>
+            <div className="h-[3px] w-16 overflow-hidden bg-white/15">
+              <div
+                className={`h-full transition-all duration-150 ${self.hp <= 30 ? "bg-rose-500" : "bg-white"}`}
+                style={{ width: `${Math.max(0, Math.min(100, self.hp))}%` }}
+              />
             </div>
           </div>
-          <div className="h-5 w-px bg-white/15" />
-          <div className="flex items-center gap-1.5">
-            <FpsWeaponIcon weapon="armor" className="h-3.5 w-3.5 text-sky-400" />
-            <div className="flex flex-col">
-              <span className="text-sm font-black leading-none tabular-nums text-sky-400">{self.armor}</span>
-              <div className="mt-0.5 h-1 w-10 overflow-hidden rounded-full bg-white/10">
-                <div className="h-full bg-sky-400" style={{ width: `${Math.max(0, Math.min(100, self.armor))}%` }} />
-              </div>
+
+          <div className="h-7 w-px bg-white/15" />
+
+          {/* Armor */}
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-1.5">
+              <FpsWeaponIcon weapon="armor" className="h-3.5 w-3.5 text-zinc-400" />
+              <span className="text-lg font-bold leading-none tabular-nums text-zinc-200">
+                {self.armor}
+              </span>
+            </div>
+            <div className="h-[3px] w-12 overflow-hidden bg-white/15">
+              <div
+                className="h-full bg-zinc-300 transition-all duration-150"
+                style={{ width: `${Math.max(0, Math.min(100, self.armor))}%` }}
+              />
             </div>
           </div>
         </div>
       </div>
 
-      <div className="flex flex-col items-end gap-1">
-        <div className="hidden items-center gap-1.5 font-mono sm:flex">
-          {self.moneyDeltaText && (
-            <span className="rounded bg-emerald-500/25 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
-              {self.moneyDeltaText}
-            </span>
-          )}
-          <span className="rounded-md border border-emerald-400/35 bg-zinc-950/85 px-2.5 py-0.5 text-xs font-black tabular-nums text-emerald-400">
-            ${self.money.toLocaleString()}
-          </span>
-        </div>
-
+      {/* Bottom-Right: Inline Weapon Slots + Clean Ammo Readout */}
+      <div className="flex flex-col items-end gap-1.5 font-mono">
         {frame.scavengerText && (
-          <span className="rounded border border-emerald-400/50 bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
             {frame.scavengerText}
           </span>
         )}
 
-        {/* Desktop 3-Slot Weapon Hotbar + Grenades with SVG Icons */}
-        <div className="pointer-events-auto hidden items-center gap-1 font-mono text-[10px] sm:flex">
+        {/* Minimal Inline Hotbar */}
+        <div className="pointer-events-auto flex items-center gap-2 text-[10px]">
           {(
             [
               { slot: 1 as const, id: self.loadout.primary },
@@ -126,53 +141,68 @@ export function FpsHudBottomBar({
                 key={item.slot}
                 type="button"
                 onClick={() => onControlPatch({ switchSlot: item.slot })}
-                className={`flex items-center gap-1.5 rounded-md border px-2 py-1 transition ${
+                className={`flex items-center gap-1 border-b-2 px-1 py-0.5 transition ${
                   active
-                    ? "border-amber-400 bg-amber-400/20 font-bold text-amber-200"
-                    : "border-white/10 bg-zinc-950/75 text-zinc-400 hover:bg-zinc-900"
+                    ? "border-amber-400 text-white"
+                    : "border-transparent text-zinc-400 hover:text-zinc-200"
                 }`}
               >
-                <span className="text-[9px] opacity-70">{item.slot}</span>
-                <FpsWeaponIcon weapon={item.id} className="h-3 w-7" />
+                <span className="text-[9px] opacity-60">{item.slot}</span>
+                <FpsWeaponIcon weapon={item.id} className="h-3 w-6" />
               </button>
             );
           })}
+          <span className="h-3 w-px bg-white/15" />
           <button
             type="button"
             disabled={self.heGrenades <= 0}
             onClick={() => onControlPatch({ throwHe: true })}
-            className="inline-flex items-center gap-1 rounded-md border border-orange-400/40 bg-zinc-950/80 px-2 py-1 text-orange-300 hover:bg-orange-500/20 disabled:opacity-35"
+            className="inline-flex items-center gap-0.5 text-zinc-300 transition hover:text-amber-300 disabled:opacity-30"
           >
-            <FpsWeaponIcon weapon="hegrenade" className="h-3.5 w-3.5" />
-            <span>G:{self.heGrenades}</span>
+            <FpsWeaponIcon weapon="hegrenade" className="h-3 w-3" />
+            <span className="tabular-nums">{self.heGrenades}</span>
           </button>
           <button
             type="button"
             disabled={self.flashbangs <= 0}
             onClick={() => onControlPatch({ throwFlash: true })}
-            className="inline-flex items-center gap-1 rounded-md border border-sky-400/40 bg-zinc-950/80 px-2 py-1 text-sky-300 hover:bg-sky-500/20 disabled:opacity-35"
+            className="inline-flex items-center gap-0.5 text-zinc-300 transition hover:text-white disabled:opacity-30"
           >
-            <FpsWeaponIcon weapon="flashbang" className="h-3.5 w-3.5" />
-            <span>F:{self.flashbangs}</span>
+            <FpsWeaponIcon weapon="flashbang" className="h-3 w-3" />
+            <span className="tabular-nums">{self.flashbangs}</span>
           </button>
         </div>
 
-        <div className={`flex items-center gap-2.5 rounded-lg border bg-zinc-950/85 px-3 py-1.5 font-mono text-xs ${isLowAmmo ? "border-amber-400/60" : "border-white/15"}`}>
-          <FpsWeaponIcon weapon={self.weapon} className="h-4 w-9 text-amber-300" />
+        {/* Active Weapon + Bold Ammo Readout */}
+        <div className="flex items-end gap-3">
+          <FpsWeaponIcon weapon={self.weapon} className="mb-1 h-4 w-10 text-zinc-300" />
           {!spec.isMelee ? (
-            <div className="flex flex-col items-end">
-              <span className={`text-sm font-black leading-none tabular-nums ${isLowAmmo ? "text-amber-400" : "text-white"}`}>
-                {self.reloadTimer > 0 ? `RELOAD ${Math.round(reloadPct * 100)}%` : `${self.ammoInMag} / ${self.ammoReserve}`}
-              </span>
-              <div className="mt-0.5 h-1 w-14 overflow-hidden rounded-full bg-white/10">
+            <div className="flex flex-col items-end gap-1">
+              {self.reloadTimer > 0 ? (
+                <span className="text-sm font-bold uppercase tracking-wider text-amber-400 tabular-nums">
+                  Reload {Math.round(reloadPct * 100)}%
+                </span>
+              ) : (
+                <div className="flex items-baseline gap-1 leading-none">
+                  <span className={`text-2xl font-black tracking-tight tabular-nums ${isLowAmmo ? "text-amber-400" : "text-white"}`}>
+                    {self.ammoInMag}
+                  </span>
+                  <span className="text-xs font-medium text-zinc-400 tabular-nums">
+                    / {self.ammoReserve}
+                  </span>
+                </div>
+              )}
+              <div className="h-[3px] w-20 overflow-hidden bg-white/15">
                 <div
-                  className={`h-full ${isLowAmmo ? "bg-amber-400" : "bg-zinc-200"}`}
+                  className={`h-full transition-all duration-100 ${isLowAmmo ? "bg-amber-400" : "bg-white"}`}
                   style={{ width: `${self.reloadTimer > 0 ? reloadPct * 100 : magPct}%` }}
                 />
               </div>
             </div>
           ) : (
-            <span className="font-bold text-amber-300">{spec.shortName}</span>
+            <span className="text-sm font-bold uppercase tracking-wider text-amber-300">
+              {spec.shortName}
+            </span>
           )}
         </div>
       </div>

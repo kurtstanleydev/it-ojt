@@ -10,6 +10,7 @@ import type {
 interface FpsControlsSheetProps {
   open: boolean;
   onClose: () => void;
+  isTouchDevice?: boolean;
   settings: FpsControlSettings;
   onUpdate: (patch: Partial<FpsControlSettings>) => void;
   onUpdateKeybind: (action: keyof FpsKeybinds, code: string) => void;
@@ -52,6 +53,7 @@ function formatKeyCode(code: string): string {
 export function FpsControlsSheet({
   open,
   onClose,
+  isTouchDevice = false,
   settings,
   onUpdate,
   onUpdateKeybind,
@@ -251,34 +253,36 @@ export function FpsControlsSheet({
             </div>
           </section>
 
-          {/* Desktop Keybinds */}
-          <section className="space-y-2 border-t border-white/10 pt-3">
-            <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
-              Desktop Keybinds (Click to Rebind)
-            </p>
-            <div className="grid grid-cols-2 gap-1.5">
-              {KEYBIND_LABELS.map((item) => {
-                const active = rebinding === item.key;
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => setRebinding(active ? null : item.key)}
-                    className={`flex h-9 items-center justify-between rounded-md border px-2.5 text-left ${
-                      active
-                        ? "border-amber-400 bg-amber-400/20 text-amber-200"
-                        : "border-white/10 bg-white/5 text-zinc-200 hover:bg-white/10"
-                    }`}
-                  >
-                    <span className="truncate">{item.label}</span>
-                    <span className="rounded bg-black/50 px-1.5 py-0.5 font-mono text-[10px]">
-                      {active ? "Press key..." : formatKeyCode(settings.keybinds[item.key])}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
+          {/* Desktop Keybinds (hidden on touch devices so mobile settings stay concise) */}
+          {!isTouchDevice && (
+            <section className="space-y-2 border-t border-white/10 pt-3">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
+                Desktop Keybinds (Click to Rebind)
+              </p>
+              <div className="grid grid-cols-2 gap-1.5">
+                {KEYBIND_LABELS.map((item) => {
+                  const active = rebinding === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => setRebinding(active ? null : item.key)}
+                      className={`flex h-9 items-center justify-between rounded-md border px-2.5 text-left ${
+                        active
+                          ? "border-amber-400 bg-amber-400/20 text-amber-200"
+                          : "border-white/10 bg-white/5 text-zinc-200 hover:bg-white/10"
+                      }`}
+                    >
+                      <span className="truncate">{item.label}</span>
+                      <span className="rounded bg-black/50 px-1.5 py-0.5 font-mono text-[10px]">
+                        {active ? "Press key..." : formatKeyCode(settings.keybinds[item.key])}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center justify-end border-t border-white/10 bg-black/40 px-4 py-2">

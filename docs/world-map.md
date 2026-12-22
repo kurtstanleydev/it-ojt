@@ -359,7 +359,7 @@
 - `world-game-launcher.tsx` (238L) — GameLauncherDialog, GameSettingRow, GameSegmentedControl
 - `world-game-themes.tsx` (266L) — GAME_THEME_SPECS, GameThemeHeaderArt
 - `world-gym-minigame-hud.tsx` (442L) — WorldGymMinigameHud
-- `world-hud.tsx` ([!482L]) — WORLD_EMOTES, WorldFloatingTopHud, WorldFloatingBottomHud
+- `world-hud.tsx` (451L) — WORLD_EMOTES, WorldFloatingTopHud, WorldFloatingBottomHud
 - `world-jabili-checkout-views.tsx` (439L) — JabiliReviewView, JabiliPaymentView, JabiliReceiptView
 - `world-jabili-customize-view.tsx` (340L) — JabiliCustomizeView
 - `world-jabili-menu-views.tsx` (278L) — JabiliWelcomeView, JabiliMenuView
@@ -368,7 +368,7 @@
 - `world-kart-hud.tsx` (383L) — WorldKartHud
 - `world-kart-item-roulette.tsx` (452L) — KartPowerItemArt, WorldKartItemRoulette
 - `world-kart-setup.tsx` (216L) — WorldKartSetup
-- `world-live-chatbox.tsx` (404L) — countUnreadChatEntries, WorldLiveChatbox
+- `world-live-chatbox.tsx` (403L) — countUnreadChatEntries, WorldLiveChatbox
 - `world-mailbox-panel.tsx` (190L) — WorldMailboxPanel
 - `world-menu-controls-section.tsx` (264L) — WorldMenuControlsSection
 - `world-menu-graphics-section.tsx` (257L) — SettingSwitch, WorldMenuGraphicsSection
@@ -391,7 +391,7 @@
 - `world-moto-thumb-pads.tsx` ([!496L]) — MobileMotoThumbPads
 - `world-office-canvas.tsx` (361L) — WorldOfficeCanvas
 - `world-onboarding-overlay.tsx` (303L) — WorldOnboardingOverlay
-- `world-overlays.tsx` ([!486L]) — resolveInteractPanel, WorldViewportControls
+- `world-overlays.tsx` (443L) — resolveInteractPanel, WorldViewportControls
 - `world-racquet-desktop-hud.tsx` (344L) — WorldRacquetDesktopHud
 - `world-racquet-hotbar.tsx` (377L) — WorldRacquetHotbar
 - `world-racquet-hud.tsx` (464L) — WorldRacquetHud
@@ -428,21 +428,21 @@
 - `world-workspace.tsx` ([!492L]) — WorldWorkspace
 
 ### fps
-- `fps/fps-buy-menu.tsx` (371L) — FpsBuyMenu
-- `fps/fps-controls-sheet.tsx` (296L) — FpsControlsSheet
+- `fps/fps-buy-menu.tsx` (366L) — FpsBuyMenu
+- `fps/fps-controls-sheet.tsx` (300L) — FpsControlsSheet
 - `fps/fps-crosshair-overlay.tsx` (110L) — FpsCrosshairOverlay
-- `fps/fps-hud-bottom-bar.tsx` (181L) — FpsHudBottomBar
-- `fps/fps-hud.tsx` ([!465L]) — FpsHud
+- `fps/fps-hud-bottom-bar.tsx` (211L) — FpsHudBottomBar
+- `fps/fps-hud.tsx` ([!498L]) — FpsHud
 - `fps/fps-icons.tsx` (222L) — FpsWeaponIcon, FpsFireIcon, FpsScopeIcon
 - `fps/fps-leaderboard-panel.tsx` (360L) — FpsPlayerFaceAvatar, FpsLeaderboardPanel
-- `fps/fps-lobby-loadout-tab.tsx` (216L) — FpsLobbyLoadoutTab
-- `fps/fps-lobby-modal.tsx` ([!486L]) — FpsLobbyModal
+- `fps/fps-lobby-loadout-tab.tsx` (213L) — FpsLobbyLoadoutTab
+- `fps/fps-lobby-modal.tsx` (454L) — FpsLobbyModal
 - `fps/fps-map-blueprint.tsx` (139L) — FpsMapBlueprint
 - `fps/fps-mobile-controls.tsx` (452L) — FpsMobileControls
 - `fps/fps-post-match-modal.tsx` (132L) — FpsPostMatchModal
 - `fps/fps-radar-minimap.tsx` (110L) — FpsRadarMinimap
 - `fps/use-fps-controls.ts` (80L) — useFpsControlSettings
-- `fps/world-fps-layer.tsx` (307L) — WorldFpsLayer
+- `fps/world-fps-layer.tsx` (308L) — WorldFpsLayer
 
 ### moto-clusters
 - `moto-clusters/cluster-icons.tsx` (166L) — formatLapTime, getShortClockText, TurnArrowIcon

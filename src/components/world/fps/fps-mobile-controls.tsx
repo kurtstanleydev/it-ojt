@@ -47,13 +47,13 @@ interface FpsMobileControlsProps {
 }
 
 const BASE_SLOTS: Readonly<Record<FpsMobileSlotId, { xPct: number; yPct: number }>> = {
-  moveStick: { xPct: 12, yPct: 73 },
-  fireBtn: { xPct: 89, yPct: 68 },
-  scopeBtn: { xPct: 78, yPct: 53 },
-  jumpBtn: { xPct: 91, yPct: 44 },
-  crouchBtn: { xPct: 78, yPct: 78 },
-  reloadBtn: { xPct: 68, yPct: 69 },
-  weaponBtn: { xPct: 50, yPct: 84 },
+  moveStick: { xPct: 14, yPct: 73 },
+  fireBtn: { xPct: 87, yPct: 68 },
+  scopeBtn: { xPct: 76, yPct: 53 },
+  jumpBtn: { xPct: 89, yPct: 44 },
+  crouchBtn: { xPct: 76, yPct: 79 },
+  reloadBtn: { xPct: 66, yPct: 70 },
+  weaponBtn: { xPct: 50, yPct: 79 },
 };
 
 function resolveSlot(
@@ -201,13 +201,13 @@ export function FpsMobileControls({
         </div>
       )}
 
-      {/* Compact Sprint Toggle above Movement Stick */}
+      {/* Compact Sprint Toggle offset above-right of Movement Stick (clear of Radar & Buy Cart) */}
       {!editingLayout && (
         <button
           type="button"
           style={{
-            left: `${stickSlot.xPct}%`,
-            top: `${Math.max(22, stickSlot.yPct - 24)}%`,
+            left: `${settings.leftHanded ? Math.max(10, stickSlot.xPct - 10) : Math.min(90, stickSlot.xPct + 10)}%`,
+            top: `${Math.max(24, stickSlot.yPct - 20)}%`,
             ...scaleStyle,
           }}
           onPointerDown={(e) => {
@@ -218,8 +218,8 @@ export function FpsMobileControls({
           aria-label="Toggle sprint"
           className={`pointer-events-auto absolute flex h-8 w-8 items-center justify-center rounded-full border transition active:scale-95 ${
             sprinting
-              ? "border-amber-400 bg-amber-500/65 text-zinc-950"
-              : "border-white/30 bg-black/25 text-white"
+              ? "border-amber-400 bg-amber-500/75 text-zinc-950"
+              : "border-white/25 bg-[#0B0D10]/35 text-white"
           }`}
         >
           <FpsSprintIcon className="h-3.5 w-3.5" />
