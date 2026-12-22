@@ -1,3 +1,4 @@
+import { getAudioBus, releaseAudioBus } from "@/lib/world/audio/audio-mixer";
 import { releaseMotoAudioContext } from "@/lib/world/audio/moto-audio-engine";
 import { stopPandesalAudio } from "@/lib/world/audio/pandesal-audio";
 import {
@@ -81,15 +82,19 @@ function scheduleTone(
   gain.gain.setValueAtTime(amp, startAt);
   gain.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getAudioBus(ctx, "sfx"));
   osc.start(startAt);
   osc.stop(startAt + dur + 0.015);
 }
 
+/** Cozy Animal Crossing wooden marimba / bubble pop chime. */
 export function playWorldChime(pitch = 660): void {
   const ctx = getCtx();
   if (!ctx) return;
-  scheduleTone(ctx, "triangle", pitch, pitch * 1.26, ctx.currentTime, 0.16, 0.055);
+  const now = ctx.currentTime;
+  scheduleTone(ctx, "sine", pitch, pitch * 1.25, now, 0.14, 0.085);
+  scheduleTone(ctx, "triangle", pitch * 2.0, pitch * 2.02, now, 0.055, 0.032);
+  scheduleTone(ctx, "sine", pitch * 1.5, null, now + 0.055, 0.16, 0.055);
 }
 
 /** Brand-tailored shop doorway bell chime (including iconic 7-Eleven 2-tone door chime!). */
@@ -109,16 +114,20 @@ export function playShopDoorChime(
         : shopId === "starsbak"
           ? [659.25, 880.0, 1046.5]
           : [783.99, 987.77, 1174.66];
-  const spacing = shopId === "seven-evelyn" ? 0.11 : 0.065;
+  const spacing = shopId === "seven-evelyn" ? 0.11 : 0.068;
   notes.forEach((freq, idx) => {
-    scheduleTone(ctx, shopId === "seven-evelyn" ? "sine" : "triangle", freq, null, now + idx * spacing, 0.28, 0.06);
+    const t = now + idx * spacing;
+    scheduleTone(ctx, "sine", freq, null, t, 0.34, 0.085);
+    scheduleTone(ctx, "triangle", freq * 2, null, t, 0.12, 0.025);
   });
 }
 
 export function playJumpBoing(): void {
   const ctx = getCtx();
   if (!ctx) return;
-  scheduleTone(ctx, "sine", 280, 580, ctx.currentTime, 0.11, 0.05);
+  const now = ctx.currentTime;
+  scheduleTone(ctx, "sine", 260, 590, now, 0.12, 0.08);
+  scheduleTone(ctx, "triangle", 520, 780, now + 0.02, 0.08, 0.028);
 }
 
 /** Tactile Wii-Sports-style workout feedback SFX (perfect chime, good pop, punch thump, miss buzz). */
@@ -129,87 +138,39 @@ export function playGymCueSfx(
   if (!ctx) return;
   const now = ctx.currentTime;
 
+  const sfxBus = getAudioBus(ctx, "sfx");
   if (kind === "fanfare") {
     [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = "triangle";
-      const t = now + idx * 0.075;
-      osc.frequency.setValueAtTime(freq, t);
-      g.gain.setValueAtTime(0.065, t);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
-      osc.connect(g);
-      g.connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.36);
+      scheduleTone(ctx, "triangle", freq, null, now + idx * 0.075, 0.34, 0.085);
     });
     return;
   }
 
   if (kind === "punch") {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(160, now);
-    osc.frequency.exponentialRampToValueAtTime(52, now + 0.11);
-    g.gain.setValueAtTime(0.11, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
-    osc.connect(g);
-    g.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.14);
+    scheduleTone(ctx, "triangle", 160, 52, now, 0.12, 0.13);
     return;
   }
 
-  const osc = ctx.createOscillator();
-  const g = ctx.createGain();
   if (kind === "perfect") {
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(783.99, now);
-    osc.frequency.exponentialRampToValueAtTime(1174.66, now + 0.12);
-    g.gain.setValueAtTime(0.065, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+    scheduleTone(ctx, "triangle", 783.99, 1174.66, now, 0.2, 0.085);
   } else if (kind === "good") {
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(587.33, now);
-    osc.frequency.exponentialRampToValueAtTime(740, now + 0.08);
-    g.gain.setValueAtTime(0.055, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+    scheduleTone(ctx, "sine", 587.33, 740, now, 0.14, 0.075);
   } else if (kind === "step") {
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(340, now);
-    osc.frequency.exponentialRampToValueAtTime(220, now + 0.045);
-    g.gain.setValueAtTime(0.04, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+    scheduleTone(ctx, "sine", 340, 220, now, 0.055, 0.055);
   } else {
-    osc.type = "sawtooth";
-    osc.frequency.setValueAtTime(190, now);
-    osc.frequency.exponentialRampToValueAtTime(130, now + 0.12);
-    g.gain.setValueAtTime(0.04, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+    scheduleTone(ctx, "sawtooth", 190, 130, now, 0.14, 0.05);
   }
-  osc.connect(g);
-  g.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + 0.22);
+  void sfxBus;
 }
 
 export function playCoinSplashSfx(): void {
   const ctx = getCtx();
   if (!ctx) return;
   const now = ctx.currentTime;
+  const sfxBus = getAudioBus(ctx, "sfx");
   // Sparkling 2-note coin plink + soft water splash
   [987.77, 1318.5].forEach((freq, idx) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(freq, now + idx * 0.07);
-    gain.gain.setValueAtTime(0.06, now + idx * 0.07);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.07 + 0.24);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now + idx * 0.07);
-    osc.stop(now + idx * 0.07 + 0.26);
+    scheduleTone(ctx, "sine", freq, null, now + idx * 0.07, 0.24, 0.08);
   });
 
   const src = ctx.createBufferSource();
@@ -218,11 +179,11 @@ export function playCoinSplashSfx(): void {
   filter.type = "bandpass";
   filter.frequency.setValueAtTime(1100, now + 0.06);
   const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.05, now + 0.06);
+  gain.gain.setValueAtTime(0.07, now + 0.06);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
   src.connect(filter);
   filter.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(sfxBus);
   src.start(now + 0.06);
   src.stop(now + 0.36);
 }
@@ -231,6 +192,7 @@ export function playCoffeeBrewSfx(): void {
   const ctx = getCtx();
   if (!ctx) return;
   const now = ctx.currentTime;
+  const sfxBus = getAudioBus(ctx, "sfx");
   const src = ctx.createBufferSource();
   src.buffer = getNoise(ctx);
   const filter = ctx.createBiquadFilter();
@@ -239,24 +201,14 @@ export function playCoffeeBrewSfx(): void {
   filter.Q.setValueAtTime(1.1, now);
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.linearRampToValueAtTime(0.075, now + 0.12);
+  gain.gain.linearRampToValueAtTime(0.09, now + 0.12);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.58);
   src.connect(filter);
   filter.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(sfxBus);
   src.start(now);
   src.stop(now + 0.62);
-
-  const ding = ctx.createOscillator();
-  const dGain = ctx.createGain();
-  ding.type = "sine";
-  ding.frequency.setValueAtTime(1046.5, now + 0.52);
-  dGain.gain.setValueAtTime(0.05, now + 0.52);
-  dGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.88);
-  ding.connect(dGain);
-  dGain.connect(ctx.destination);
-  ding.start(now + 0.52);
-  ding.stop(now + 0.9);
+  scheduleTone(ctx, "sine", 1046.5, null, now + 0.52, 0.36, 0.07);
 }
 
 export function setWorldSoundscape(mode: WorldSoundscape): void {
@@ -302,7 +254,7 @@ export function playMunchSfx(): void {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + 0.075);
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(getAudioBus(ctx, "sfx"));
     src.start(now + delay);
     src.stop(now + delay + 0.085);
   }
@@ -319,11 +271,11 @@ export function playCameraShutterSfx(): void {
   filter.type = "highpass";
   filter.frequency.setValueAtTime(1800, now);
   const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.08, now);
+  gain.gain.setValueAtTime(0.095, now);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
   src.connect(filter);
   filter.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getAudioBus(ctx, "sfx"));
   src.start(now);
   src.stop(now + 0.075);
 }
@@ -334,6 +286,7 @@ export function playVehicleHornSfx(kind: "moto" | "jeep"): void {
   if (!ctx) return;
   const now = ctx.currentTime;
   if (kind === "moto") {
+    const sfxBus = getAudioBus(ctx, "sfx");
     for (const delay of [0, 0.13]) {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -342,11 +295,11 @@ export function playVehicleHornSfx(kind: "moto" | "jeep"): void {
       const filter = ctx.createBiquadFilter();
       filter.type = "bandpass";
       filter.frequency.setValueAtTime(1040, now + delay);
-      gain.gain.setValueAtTime(0.045, now + delay);
+      gain.gain.setValueAtTime(0.06, now + delay);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + 0.095);
       osc.connect(filter);
       filter.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(sfxBus);
       osc.start(now + delay);
       osc.stop(now + delay + 0.105);
     }
@@ -385,7 +338,7 @@ export function playEnforcerWhistleSfx(): void {
   gain.gain.setValueAtTime(0.042, now + 0.28);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getAudioBus(ctx, "sfx"));
   osc.start(now);
   lfo.start(now);
   osc.stop(now + 0.44);
@@ -491,6 +444,7 @@ export function releaseWorldAudio(): void {
   stopPandesalAudio();
   releaseMotoAudioContext();
   noiseBuf = null;
+  releaseAudioBus(audioCtx);
   if (audioCtx && audioCtx.state !== "closed") {
     void audioCtx.close().catch(() => {});
   }

@@ -1,3 +1,4 @@
+import { getAudioBus } from "@/lib/world/audio/audio-mixer";
 import type { RacquetSport } from "@/lib/world/games/racquet-types";
 
 export type RacquetSfxKind =
@@ -93,7 +94,7 @@ function burst(
   gain.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
   src.connect(filter);
   filter.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getAudioBus(ctx, "sfx"));
   src.start(startAt, 0, Math.min(0.45, dur + 0.02));
   src.stop(startAt + dur + 0.02);
 }
@@ -116,7 +117,7 @@ function tone(
   gain.gain.linearRampToValueAtTime(gainPeak, startAt + 0.004);
   gain.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getAudioBus(ctx, "sfx"));
   osc.start(startAt);
   osc.stop(startAt + dur + 0.02);
 }

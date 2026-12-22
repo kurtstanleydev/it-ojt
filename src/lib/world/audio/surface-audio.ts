@@ -1,3 +1,4 @@
+import { getAudioBus } from "@/lib/world/audio/audio-mixer";
 import {
   BASKETBALL_COURT_POS,
   EXPRESS_LANES,
@@ -96,12 +97,12 @@ interface SurfaceAcousticSpec {
 }
 
 const SURFACE_SPECS: Record<WorldSurfaceKind, SurfaceAcousticSpec> = {
-  grass: { noiseHz: 680, noiseQ: 0.9, noiseAmp: 0.024, noiseDur: 0.055, toneHz: null, toneAmp: 0, toneDur: 0 },
-  asphalt: { noiseHz: 1420, noiseQ: 1.5, noiseAmp: 0.022, noiseDur: 0.036, toneHz: 195, toneAmp: 0.018, toneDur: 0.032 },
-  cobble: { noiseHz: 1680, noiseQ: 1.7, noiseAmp: 0.024, noiseDur: 0.034, toneHz: 245, toneAmp: 0.019, toneDur: 0.03 },
-  wood: { noiseHz: 940, noiseQ: 1.4, noiseAmp: 0.018, noiseDur: 0.04, toneHz: 295, toneAmp: 0.026, toneDur: 0.048 },
-  sand: { noiseHz: 2250, noiseQ: 0.75, noiseAmp: 0.026, noiseDur: 0.072, toneHz: null, toneAmp: 0, toneDur: 0 },
-  tile: { noiseHz: 2150, noiseQ: 2.2, noiseAmp: 0.02, noiseDur: 0.028, toneHz: 360, toneAmp: 0.016, toneDur: 0.026 },
+  grass: { noiseHz: 720, noiseQ: 0.9, noiseAmp: 0.044, noiseDur: 0.058, toneHz: null, toneAmp: 0, toneDur: 0 },
+  asphalt: { noiseHz: 1460, noiseQ: 1.5, noiseAmp: 0.04, noiseDur: 0.036, toneHz: 205, toneAmp: 0.034, toneDur: 0.034 },
+  cobble: { noiseHz: 1720, noiseQ: 1.7, noiseAmp: 0.042, noiseDur: 0.034, toneHz: 255, toneAmp: 0.036, toneDur: 0.032 },
+  wood: { noiseHz: 960, noiseQ: 1.4, noiseAmp: 0.034, noiseDur: 0.042, toneHz: 310, toneAmp: 0.048, toneDur: 0.05 },
+  sand: { noiseHz: 2300, noiseQ: 0.75, noiseAmp: 0.048, noiseDur: 0.075, toneHz: null, toneAmp: 0, toneDur: 0 },
+  tile: { noiseHz: 2180, noiseQ: 2.2, noiseAmp: 0.038, noiseDur: 0.03, toneHz: 375, toneAmp: 0.032, toneDur: 0.028 },
 };
 
 /**
@@ -117,6 +118,7 @@ export function playSurfaceFootstepAudio(
   stepParity: number,
 ): void {
   if (ctx.state !== "running") return;
+  const dest = getAudioBus(ctx, "sfx");
   const spec = SURFACE_SPECS[surface];
   const now = ctx.currentTime;
   const sprintMult = sprinting ? 1.32 : 1.0;
@@ -138,7 +140,7 @@ export function playSurfaceFootstepAudio(
 
   src.connect(filter);
   filter.connect(g);
-  g.connect(ctx.destination);
+  g.connect(dest);
   src.start(now, (stepParity * 0.13) % 1.2);
   src.stop(now + spec.noiseDur + 0.015);
 
@@ -152,7 +154,7 @@ export function playSurfaceFootstepAudio(
     tg.gain.setValueAtTime(spec.toneAmp * sprintMult, now);
     tg.gain.exponentialRampToValueAtTime(0.0001, now + spec.toneDur);
     osc.connect(tg);
-    tg.connect(ctx.destination);
+    tg.connect(dest);
     osc.start(now);
     osc.stop(now + spec.toneDur + 0.012);
   }
@@ -170,7 +172,7 @@ export function playSurfaceFootstepAudio(
     wg.gain.exponentialRampToValueAtTime(0.0001, now + 0.068);
     wSrc.connect(wf);
     wf.connect(wg);
-    wg.connect(ctx.destination);
+    wg.connect(dest);
     wSrc.start(now + 0.004, (stepParity * 0.27) % 1.1);
     wSrc.stop(now + 0.078);
   }

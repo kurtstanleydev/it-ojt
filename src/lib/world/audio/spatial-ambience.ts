@@ -1,3 +1,4 @@
+import { getAudioBus } from "@/lib/world/audio/audio-mixer";
 import { CAMPFIRE_POS, WISHING_POND_POS } from "@/lib/world/layout";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 
@@ -76,23 +77,23 @@ export function computeSpatialAmbienceMix(input: SpatialAmbienceInput): SpatialA
   const fDx = FOUNTAIN_X3 - input.listenerX3d;
   const fDz = FOUNTAIN_Z3 - input.listenerZ3d;
   const fDist = Math.hypot(fDx, fDz);
-  const fountainNorm = clamp(1 - fDist / 16, 0, 1);
-  const fountainGain = fountainNorm * fountainNorm * 0.026;
+  const fountainNorm = clamp(1 - fDist / 22, 0, 1);
+  const fountainGain = fountainNorm * fountainNorm * 0.088;
   const fountainPan = panToSource(fDx, fDz, rightX, rightZ);
 
   const cDx = CAMPFIRE_X3 - input.listenerX3d;
   const cDz = CAMPFIRE_Z3 - input.listenerZ3d;
   const cDist = Math.hypot(cDx, cDz);
-  const campfireNorm = clamp(1 - cDist / 13.5, 0, 1);
-  const campfireGain = campfireNorm * campfireNorm * 0.032;
+  const campfireNorm = clamp(1 - cDist / 18, 0, 1);
+  const campfireGain = campfireNorm * campfireNorm * 0.11;
   const campfirePan = panToSource(cDx, cDz, rightX, rightZ);
 
-  // Tropical coastline surf swells gently as player nears any edge of the 222m x 158m island
+  // Tropical coastline surf swells gently across the island and intensifies near beaches
   const distToCoastX = Math.max(0, 111 - Math.abs(input.listenerX3d));
   const distToCoastZ = Math.max(0, 79 - Math.abs(input.listenerZ3d - 7.5));
   const distToCoast = Math.min(distToCoastX, distToCoastZ);
-  const oceanNorm = clamp(1 - distToCoast / 28, 0, 1);
-  const oceanGain = oceanNorm * oceanNorm * 0.028;
+  const oceanNorm = clamp(1 - distToCoast / 48, 0, 1);
+  const oceanGain = 0.014 + oceanNorm * oceanNorm * 0.095;
   const coastDirX = distToCoastX <= distToCoastZ ? Math.sign(input.listenerX3d) : 0;
   const coastDirZ = distToCoastZ < distToCoastX ? Math.sign(input.listenerZ3d - 7.5) : 0;
   const oceanPan = panToSource(coastDirX * 10, coastDirZ * 10, rightX, rightZ);
@@ -105,9 +106,9 @@ export function computeSpatialAmbienceMix(input: SpatialAmbienceInput): SpatialA
     const tDx = tr.x3d - input.listenerX3d;
     const tDz = tr.z3d - input.listenerZ3d;
     const tDist = Math.hypot(tDx, tDz);
-    if (tDist < 20) {
-      const tNorm = clamp(1 - tDist / 20, 0, 1);
-      trafficGain = tNorm * tNorm * 0.02;
+    if (tDist < 24) {
+      const tNorm = clamp(1 - tDist / 24, 0, 1);
+      trafficGain = tNorm * tNorm * 0.055;
       trafficPan = panToSource(tDx, tDz, rightX, rightZ);
       // Radial closing speed (+ when approaching listener -> pitch rises; - when receding -> pitch drops)
       const invDist = tDist > 0.2 ? 1 / tDist : 0;
@@ -147,6 +148,7 @@ interface SpatialRig {
 let activeRig: SpatialRig | null = null;
 
 function createSpatialRig(ctx: AudioContext, noise: AudioBuffer): SpatialRig {
+  const dest = getAudioBus(ctx, "ambience");
   const noiseSrc = ctx.createBufferSource();
   noiseSrc.buffer = noise;
   noiseSrc.loop = true;
@@ -163,16 +165,16 @@ function createSpatialRig(ctx: AudioContext, noise: AudioBuffer): SpatialRig {
     filter.connect(gain);
     if (pan) {
       gain.connect(pan);
-      pan.connect(ctx.destination);
+      pan.connect(dest);
     } else {
-      gain.connect(ctx.destination);
+      gain.connect(dest);
     }
     return { filter, gain, pan };
   };
 
   const fountain = makeBranch("bandpass", 1350, 0.9);
   const campfire = makeBranch("bandpass", 420, 0.8);
-  const ocean = makeBranch("lowpass", 340, 0.65);
+  const ocean = makeBranch("lowpass", 360, 0.65);
 
   const trafficOsc = ctx.createOscillator();
   trafficOsc.type = "triangle";
@@ -187,9 +189,9 @@ function createSpatialRig(ctx: AudioContext, noise: AudioBuffer): SpatialRig {
   trafficFilter.connect(trafficGain);
   if (trafficPan) {
     trafficGain.connect(trafficPan);
-    trafficPan.connect(ctx.destination);
+    trafficPan.connect(dest);
   } else {
-    trafficGain.connect(ctx.destination);
+    trafficGain.connect(dest);
   }
 
   noiseSrc.start();

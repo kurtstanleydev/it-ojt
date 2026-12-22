@@ -1,3 +1,4 @@
+import { getAudioBus } from "@/lib/world/audio/audio-mixer";
 import {
   getExhaustCanisterIrBuffer,
   type ModelAcousticProfile,
@@ -290,7 +291,7 @@ export function buildLiveMotoSynth(
     windGain.gain.value = 0.0001;
     windNoise.connect(windFilter);
     windFilter.connect(windGain);
-    windGain.connect(ctx.destination);
+    windGain.connect(getAudioBus(ctx, "sfx"));
     windNoise.start();
   }
 
@@ -312,7 +313,7 @@ export function buildLiveMotoSynth(
   driftNoise.connect(driftBp2);
   driftBp1.connect(driftGain);
   driftBp2.connect(driftGain);
-  driftGain.connect(ctx.destination);
+  driftGain.connect(getAudioBus(ctx, "sfx"));
   driftNoise.start();
 
   const safetyLimiter = ctx.createDynamicsCompressor();
@@ -322,7 +323,7 @@ export function buildLiveMotoSynth(
   safetyLimiter.attack.value = 0.003;
   safetyLimiter.release.value = 0.09;
   masterGain.connect(safetyLimiter);
-  safetyLimiter.connect(ctx.destination);
+  safetyLimiter.connect(getAudioBus(ctx, "sfx"));
 
   return {
     ctx,

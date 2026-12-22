@@ -1,3 +1,4 @@
+import { prewarmOppositeAngle } from "@/lib/world/engine/boot-warmup";
 import {
   applyRenderQuality,
   applySkyMood,
@@ -152,16 +153,21 @@ function syncFpsFirstPersonCamera(ctx: EngineContext, dt: number, strafeInput = 
 
   const sprintBoost = self.sprinting ? 4.5 : 0;
   const targetFov = (self.scoped ? spec.scopeFov : ctx.camera.aspect < 0.95 ? 78 : 74) + sprintBoost + ctx.fps.fovPunch;
-  ctx.camera.fov += (targetFov - ctx.camera.fov) * Math.min(1, dt * 18);
-  ctx.camera.near = 0.04;
-  ctx.camera.far = Math.max(ctx.camera.far, 420);
-  ctx.camera.updateProjectionMatrix();
+  const nextFov = ctx.camera.fov + (targetFov - ctx.camera.fov) * Math.min(1, dt * 18);
+  const nextFar = Math.max(ctx.camera.far, 420);
+  if (Math.abs(nextFov - ctx.camera.fov) > 0.02 || ctx.camera.near !== 0.04 || ctx.camera.far !== nextFar) {
+    ctx.camera.fov = nextFov;
+    ctx.camera.near = 0.04;
+    ctx.camera.far = nextFar;
+    ctx.camera.updateProjectionMatrix();
+  }
 
   const eyeY = self.y + self.eyeHeight;
   const speed = Math.min(1, Math.hypot(self.vx, self.vz) / 7.2);
   const bobY = self.grounded ? Math.sin(self.walkPhase * 2) * 0.028 * speed : 0;
-  const shakeX = ctx.fps.cameraShake > 0 ? (Math.random() - 0.5) * ctx.fps.cameraShake : 0;
-  const shakeY = ctx.fps.cameraShake > 0 ? (Math.random() - 0.5) * ctx.fps.cameraShake : 0;
+  const shake = ctx.fps.cameraShake;
+  const shakeX = shake > 0 ? (Math.random() - 0.5) * shake : 0;
+  const shakeY = shake > 0 ? (Math.random() - 0.5) * shake : 0;
 
   ctx.camera.position.set(self.x, eyeY + bobY, self.z);
   const pitch = self.pitch + self.recoilPitch + shakeY;
@@ -246,8 +252,9 @@ export function startFpsMatch(ctx: EngineContext, config?: Partial<FpsMatchConfi
   const frame = snapshotFpsFrame(st);
   ctx.fps.frame = frame;
   ctx.fps.arena.syncFrame(frame, performance.now() * 0.001, ctx.activeQuality);
-  syncFpsFirstPersonCamera(ctx, 0.016);
-  updateDynamicSunShadow(ctx, st.combatants[0]!.x, st.combatants[0]!.z, performance.now());
+  const selfSpawn = st.combatants[0]!;
+  prewarmOppositeAngle(ctx.renderer, ctx.scene, ctx.camera, [ctx.fps.arena.root, ctx.fps.viewmodel?.root], (yaw) => { selfSpawn.yaw = yaw; syncFpsFirstPersonCamera(ctx, 0.016); }, selfSpawn.yaw);
+  updateDynamicSunShadow(ctx, selfSpawn.x, selfSpawn.z, performance.now());
   setWorldSoundtrackDuck(true);
   ctx.state.onFpsFrameChange?.(frame);
 }

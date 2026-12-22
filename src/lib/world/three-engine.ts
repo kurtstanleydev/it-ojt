@@ -3,7 +3,9 @@ import {
   beginWarmupRender,
   BOOT_COMPILE_TIMEOUT_MS,
   createBootWarmupState,
+  prewarmSceneTextures,
   stepBootWarmup,
+  WARMUP_SWEEP_YAW_OFFSETS,
   yieldBootSlice,
 } from "@/lib/world/engine/boot-warmup";
 import {
@@ -270,12 +272,26 @@ function finalizeThreeOfficeEngine(
       stepCamera(ctx, dt, nowMs, isFirstPerson);
     }
 
-    if (!ctx.activeInterior) outdoors.skyDome.position.copy(camera.position);
-    ctx.renderer.render(ctx.scene, ctx.camera);
+    if (isWarming) {
+      // Sweep 4 cardinal yaw directions behind the opaque curtain so all 360° VBOs,
+      // InstancedMeshes, shaders & textures are resident in VRAM (zero 180° swipe stutter!).
+      const sweepOffset = WARMUP_SWEEP_YAW_OFFSETS[warmup.warmupFrames % WARMUP_SWEEP_YAW_OFFSETS.length]!;
+      const savedYaw = ctx.orbit.yaw;
+      const savedPitch = ctx.orbit.pitch;
+      ctx.orbit.yaw = savedYaw + sweepOffset;
+      ctx.orbit.pitch = 0.36;
+      stepCamera(ctx, 0, nowMs, false);
+      if (!ctx.activeInterior) outdoors.skyDome.position.copy(camera.position);
+      ctx.renderer.render(ctx.scene, ctx.camera);
+      ctx.orbit.yaw = savedYaw;
+      ctx.orbit.pitch = savedPitch;
+    } else {
+      if (!ctx.activeInterior) outdoors.skyDome.position.copy(camera.position);
+      ctx.renderer.render(ctx.scene, ctx.camera);
+    }
 
     if (isWarming && stepBootWarmup(warmup, nowMs)) {
-      // GPU shaders, static shadows, VRAM textures & outer LOD are warm -> pre-warm DOM labels behind curtain!
-      ctx.projector.sync(ctx.three, ctx.camera, ctx.viewW, ctx.viewH, ctx.labelAnchorsScratch);
+      // GPU shaders, static shadows, 360° VRAM textures & outer LOD are warm -> restore arrival vantage!
       ctx.arrivalStartMs = nowMs;
       ctx.arrivalEndMs = ctx.reducedMotion ? 0 : nowMs + 1150;
       if (!ctx.reducedMotion) {
@@ -285,6 +301,8 @@ function finalizeThreeOfficeEngine(
         ctx.selfAvatar.emote = "wave";
         ctx.selfAvatar.emoteExpiresAt = Date.now() + 2400;
       }
+      stepCamera(ctx, 0, nowMs, false);
+      ctx.projector.sync(ctx.three, ctx.camera, ctx.viewW, ctx.viewH, ctx.labelAnchorsScratch);
       ctx.prevMs = nowMs;
       ctx.fpsFrameCount = 0;
       ctx.fpsWindowStartMs = nowMs;
@@ -369,6 +387,8 @@ function finalizeThreeOfficeEngine(
   }
   document.addEventListener("visibilitychange", handleVisibilityChange);
 
+  // Eagerly upload & mipmap all scene textures behind the loading curtain (prevents 180° turn stalls)
+  prewarmSceneTextures(renderer, scene);
   // Position camera at initial arrival vantage, then use off-thread WebGL shader compile when supported
   stepCamera(ctx, 0, performance.now(), false);
   const canParallelCompile =

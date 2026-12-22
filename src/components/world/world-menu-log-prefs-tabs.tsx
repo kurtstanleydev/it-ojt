@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { WorldAudioVolumeSliders } from "@/components/world/world-audio-controls";
 import { WorldMenuControlsSection } from "@/components/world/world-menu-controls-section";
 import {
   SettingSwitch,
@@ -53,7 +54,7 @@ const SOUND_OPTIONS: ReadonlyArray<{ id: WorldSoundscape; label: string }> = [
   { id: "off", label: "Off" },
   { id: "rain", label: "Rain" },
   { id: "campfire", label: "Fire" },
-  { id: "lofi", label: "Lo-Fi" },
+  { id: "lofi", label: "Island" },
 ];
 
 interface WorldMenuPrefsTabProps {
@@ -278,6 +279,8 @@ export function WorldMenuPrefsTab({
               })}
             </div>
           </div>
+
+          <WorldAudioVolumeSliders variant="panel" />
 
           {onToggleFullView ? (
             <ToggleRow

@@ -1,3 +1,4 @@
+import { getAudioBus, releaseAudioBus } from "@/lib/world/audio/audio-mixer";
 import type { FpsSoundCue, FpsWeaponId } from "@/lib/world/fps/fps-types";
 
 let fpsAudioCtx: AudioContext | null = null;
@@ -33,14 +34,15 @@ function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
 }
 
 function connectWithPan(ctx: AudioContext, node: AudioNode, pan?: number): void {
+  const dest = getAudioBus(ctx, "sfx");
   if (pan && Math.abs(pan) > 0.02 && typeof ctx.createStereoPanner === "function") {
     const panner = ctx.createStereoPanner();
     panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), ctx.currentTime);
     node.connect(panner);
-    panner.connect(ctx.destination);
+    panner.connect(dest);
     return;
   }
-  node.connect(ctx.destination);
+  node.connect(dest);
 }
 
 function playGunshot(ctx: AudioContext, weapon: FpsWeaponId, vol: number, pan?: number): void {
@@ -129,7 +131,7 @@ function playTone(
   const g = ctx.createGain();
   g.gain.setValueAtTime(gainPeak, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  osc.connect(g); g.connect(ctx.destination);
+  osc.connect(g); g.connect(getAudioBus(ctx, "sfx"));
   osc.start(t); osc.stop(t + dur + 0.01);
 }
 
@@ -199,6 +201,7 @@ export function playFpsSoundCues(cues: readonly FpsSoundCue[]): void {
 
 export function releaseFpsAudio(): void {
   if (fpsAudioCtx) {
+    releaseAudioBus(fpsAudioCtx);
     void fpsAudioCtx.close().catch(() => undefined);
     fpsAudioCtx = null;
     noiseBuffer = null;

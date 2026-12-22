@@ -2,6 +2,8 @@
  * Lightweight procedural Web Audio chimes for interactive 3D desk customization
  * (Animal Crossing-inspired tactile pops, marimba wood knocks, lamp clicks & sparkle arpeggios).
  */
+import { getAudioBus } from "@/lib/world/audio/audio-mixer";
+
 export type DeskCustomizeSfxKind =
   | "wood"
   | "chair"
@@ -47,7 +49,7 @@ function playNote(
   gain.gain.setValueAtTime(amp, startAt);
   gain.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getAudioBus(ctx, "sfx"));
   osc.start(startAt);
   osc.stop(startAt + dur + 0.015);
 }

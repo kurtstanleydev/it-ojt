@@ -2,6 +2,7 @@
  * Procedural Mario-Kart-style Web Audio SFX for Item Box shatter, decelerating roulette ticks,
  * triumphant item lock-in chime, and cartoon wall/kart crash dizzy spinout whistles.
  */
+import { getAudioBus } from "@/lib/world/audio/audio-mixer";
 import type { KartCollisionKind } from "@/lib/world/vehicles/kart-items";
 
 let kartAudioCtx: AudioContext | null = null;
@@ -55,7 +56,7 @@ function tone(
   gain.gain.linearRampToValueAtTime(amp, startAt + 0.006);
   gain.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getAudioBus(ctx, "sfx"));
   osc.start(startAt);
   osc.stop(startAt + dur + 0.015);
 }
@@ -76,7 +77,7 @@ export function playKartBoxShatterSfx(): void {
   g.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
   src.connect(filter);
   filter.connect(g);
-  g.connect(ctx.destination);
+  g.connect(getAudioBus(ctx, "sfx"));
   src.start(now, 0, 0.16);
   src.stop(now + 0.16);
 
@@ -128,7 +129,7 @@ export function playKartCrashSpinSfx(kind: KartCollisionKind = "kart"): void {
   ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
   src.connect(bp);
   bp.connect(ng);
-  ng.connect(ctx.destination);
+  ng.connect(getAudioBus(ctx, "sfx"));
   src.start(now, 0, 0.16);
   src.stop(now + 0.16);
 
@@ -149,7 +150,7 @@ export function playKartCrashSpinSfx(kind: KartCollisionKind = "kart"): void {
   gain.gain.linearRampToValueAtTime(0.048, now + 0.09);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.58);
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getAudioBus(ctx, "sfx"));
   osc.start(now + 0.04);
   lfo.start(now + 0.04);
   osc.stop(now + 0.6);

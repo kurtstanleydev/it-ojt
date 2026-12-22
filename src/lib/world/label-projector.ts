@@ -124,6 +124,7 @@ export class WorldLabelProjector {
     viewH: number,
     anchors: readonly LabelAnchorData[],
   ): void {
+    if (anchors.length === 0 && this.nodes.size === 0) return;
     this.activeIds.clear();
     if (!this.projVec) this.projVec = new three.Vector3();
     const vec = this.projVec;
@@ -159,12 +160,14 @@ export class WorldLabelProjector {
 
       if (
         Number.isNaN(node.lastSx) ||
-        Math.abs(sx - node.lastSx) > 0.25 ||
-        Math.abs(sy - node.lastSy) > 0.25
+        Math.abs(sx - node.lastSx) >= 0.5 ||
+        Math.abs(sy - node.lastSy) >= 0.5
       ) {
-        node.lastSx = sx;
-        node.lastSy = sy;
-        node.root.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%)`;
+        const qx = Math.round(sx * 2) * 0.5;
+        const qy = Math.round(sy * 2) * 0.5;
+        node.lastSx = qx;
+        node.lastSy = qy;
+        node.root.style.transform = `translate3d(${qx}px, ${qy}px, 0) translate(-50%, -100%)`;
       }
 
       const isNpc = Boolean(anchor.isNpc);

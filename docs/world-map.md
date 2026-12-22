@@ -16,7 +16,7 @@
 | Layout, hitboxes, pathfinding, realtime helpers | `src/lib/world/world.test.ts` |
 | Visual WebGL2 + DOM HUD | `npm run verify:visual -- --presets=badm,kart,island` |
 
-## `src/lib/world` (279 files)
+## `src/lib/world` (282 files)
 
 ### (root)
 - `avatar-accessories.ts` (365L) — buildAvatarAccessory
@@ -25,7 +25,7 @@
 - `graphics-profile.ts` ([!496L]) — WORLD_QUALITY_TIERS, isLowQuality, isPotatoQuality
 - `gym-minigames.ts` (28L)
 - `hitboxes.ts` (329L) — aabbFromRect, aabbFromCenter, circleHitbox
-- `label-projector.ts` (231L) — WorldLabelProjector
+- `label-projector.ts` (234L) — WorldLabelProjector
 - `layout.ts` (99L)
 - `member-state-helpers.ts` (109L) — createFallbackWorldMember, applyShiftUpdateToMembers, deriveWorldStats
 - `model-geometry.ts` (39L) — softBox, turnedProfile
@@ -33,17 +33,17 @@
 - `ph-food-showcase-props.ts` (147L) — buildPhFoodShowcaseProp
 - `realtime-channel-bind.ts` (323L) — quantizeMovePayload, attachWorldChannelListeners
 - `realtime-helpers.ts` (458L) — computeShopSpawnOffset, makeWorldActivityId, normalizeAvatarStyle
-- `sfx-basketball.ts` (191L) — releaseBasketballAudio, playBasketballSfx
-- `sfx-desk.ts` (103L) — playDeskCustomizeSfx, releaseDeskAudio
-- `sfx-fps.ts` (206L) — playFpsSoundCues, releaseFpsAudio
-- `sfx-kart.ts` (282L) — playKartBoxShatterSfx, playKartRouletteTickSfx, playKartItemLockSfx
-- `sfx-racquet.ts` (279L) — releaseRacquetAudio, playRacquetSfx
-- `sfx.ts` ([!499L]) — playWorldChime, playShopDoorChime, playJumpBoing
+- `sfx-basketball.ts` (193L) — releaseBasketballAudio, playBasketballSfx
+- `sfx-desk.ts` (105L) — playDeskCustomizeSfx, releaseDeskAudio
+- `sfx-fps.ts` (209L) — playFpsSoundCues, releaseFpsAudio
+- `sfx-kart.ts` (283L) — playKartBoxShatterSfx, playKartRouletteTickSfx, playKartItemLockSfx
+- `sfx-racquet.ts` (280L) — releaseRacquetAudio, playRacquetSfx
+- `sfx.ts` (453L) — playWorldChime, playShopDoorChime, playJumpBoing
 - `sky.ts` (272L) — getManilaDecimalHour, resolveSkyPhaseFromHour, lerpHexColor
 - `store-experience.ts` (78L)
 - `three-avatar.ts` (138L) — createThreeAvatarRig
 - `three-desks.ts` (187L) — buildThreeDesks
-- `three-engine.ts` (459L) — startThreeOfficeEngine, startThreeOfficeEngineAsync
+- `three-engine.ts` ([!479L]) — startThreeOfficeEngine, startThreeOfficeEngineAsync
 - `three-graphics.ts` (288L) — getRimLightParams, createProceduralEnvCache, createWaterBumpTexture
 - `three-interior-textures.ts` (19L)
 - `three-outdoors.ts` (321L) — buildThreeIslandOutdoors, buildThreeIslandOutdoorsAsync
@@ -58,17 +58,20 @@
 - `world-queries.ts` (373L) — getWorldInitialData
 
 ### audio
+- `audio/audio-mixer.ts` (198L) — WORLD_AUDIO_STORAGE_KEY, DEFAULT_WORLD_AUDIO_SETTINGS, volumeToGain
 - `audio/audio-unlock.ts` (36L) — bindWorldSoundscapeWithUnlock
 - `audio/moto-audio-engine.ts` (284L) — updateMotoAudio, stopMotoAudio, releaseMotoAudioContext
-- `audio/moto-audio-graph.ts` (362L) — resolveMotoAudioTier, setMotoWorkletParam, buildLiveMotoSynth
+- `audio/moto-audio-graph.ts` (363L) — resolveMotoAudioTier, setMotoWorkletParam, buildLiveMotoSynth
 - `audio/moto-audio-profiles.ts` (377L) — ACOUSTIC_PROFILES, createExhaustCanisterIrSamples, getExhaustCanisterIrBuffer
 - `audio/moto-audio-sfx.ts` (383L) — ensureMotoAudioCtx, closeMotoAudioCtx, getMotoNoiseBuffer
 - `audio/moto-audio-worklet.ts` (309L) — MOTO_WORKLET_PROCESSOR_NAME, sampleCombustionPulse, evaluateCombustionExcitation
 - `audio/moto-montage-audio.ts` (253L) — startMotoMontageAudio, setMotoMontageAudioMuted, triggerMotoMontageCutWhoosh
-- `audio/pandesal-audio.ts` (308L) — computePandesalAudioMix, updatePandesalSpatialAudio, stopPandesalAudio
-- `audio/spatial-ambience.ts` (268L) — computeSpatialAmbienceMix, applySpatialAmbienceAudio, stopSpatialAmbienceAudio
-- `audio/surface-audio.ts` (177L) — detectWorldSurface, playSurfaceFootstepAudio
-- `audio/world-soundtrack.ts` (462L) — setSoundtrackSkyPhase, setSoundtrackDuck, startWorldSoundtrack
+- `audio/pandesal-audio.ts` (311L) — computePandesalAudioMix, updatePandesalSpatialAudio, stopPandesalAudio
+- `audio/spatial-ambience.ts` (270L) — computeSpatialAmbienceMix, applySpatialAmbienceAudio, stopSpatialAmbienceAudio
+- `audio/surface-audio.ts` (179L) — detectWorldSurface, playSurfaceFootstepAudio
+- `audio/world-soundtrack-themes.ts` (114L) — SOUNDTRACK_THEMES
+- `audio/world-soundtrack-voices.ts` (228L) — connectPanned, playRhodesChord, playAcousticPluck
+- `audio/world-soundtrack.ts` (293L) — setSoundtrackSkyPhase, setSoundtrackDuck, startWorldSoundtrack
 
 ### avatar
 - `avatar/avatar-animation.ts` (451L) — updateAvatarPose
@@ -98,13 +101,13 @@
 - `basketball/kuroko-types.ts` (210L) — t:KurokoStyleId, t:KurokoShotKind
 
 ### engine
-- `engine/boot-warmup.ts` (100L) — BOOT_COMPILE_TIMEOUT_MS, DEFAULT_MIN_WARMUP_FRAMES, DEFAULT_SMOOTH_STREAK
+- `engine/boot-warmup.ts` (184L) — BOOT_COMPILE_TIMEOUT_MS, DEFAULT_MIN_WARMUP_FRAMES, WARMUP_SWEEP_YAW_OFFSETS
 - `engine/dynamic-resolution.ts` (114L) — DRS_SCALE_STEPS, createDrsState, resetDrsState
 - `engine/engine-activities.ts` ([!490L]) — startKartRace, restartKartRace, stopKartRace
 - `engine/engine-basketball.ts` (82L) — stepBasketballCourtAvatar
 - `engine/engine-context.ts` (358L) — createInitialEngineContext
 - `engine/engine-fps-input.ts` (148L) — attachFpsInputs
-- `engine/engine-fps.ts` ([!490L]) — createFpsEngineRuntime, startFpsMatch, stopFpsMatch
+- `engine/engine-fps.ts` ([!497L]) — createFpsEngineRuntime, startFpsMatch, stopFpsMatch
 - `engine/engine-frame-avatars.ts` ([!484L]) — stepAvatarsAndAmbient
 - `engine/engine-frame-camera.ts` (459L) — stepCamera
 - `engine/engine-frame-sim.ts` ([!496L]) — stepSimulation
@@ -331,7 +334,7 @@
 - `vehicles/speed-hump-physics.ts` (126L) — createHumpSuspensionState, stepVehicleHumpSuspension
 - `vehicles/vehicle-hitboxes.ts` (382L) — MOTO_CAPSULE_HALF_LEN, MOTO_CAPSULE_RADIUS, TRICYCLE_SIDECAR_OFFSET_X
 
-## `src/components/world` (113 files)
+## `src/components/world` (114 files)
 
 ### (root)
 - `use-store-experience.ts` (339L) — useStoreExperience
@@ -343,6 +346,7 @@
 - `use-world-session.ts` ([!493L]) — useWorldSessionEffects
 - `use-world-viewport.ts` (262L) — useWorldOnboarding, useWorldViewport
 - `world-active-modal.tsx` (311L) — WorldActiveModal
+- `world-audio-controls.tsx` (134L) — useWorldAudioSettings, WorldAudioVolumeSliders
 - `world-avatar-preview-3d.tsx` (357L) — WorldAvatarPreview3D
 - `world-avatar-style-controls.tsx` (212L) — AvatarSwatchGrid, AvatarOptionChips, AvatarPresetCard
 - `world-basketball-fullcourt-hud.tsx` (264L) — formatCourtClock, FullCourtScorebug, FullCourtControlsOverlay
@@ -361,7 +365,7 @@
 - `world-game-launcher.tsx` (238L) — GameLauncherDialog, GameSettingRow, GameSegmentedControl
 - `world-game-themes.tsx` (266L) — GAME_THEME_SPECS, GameThemeHeaderArt
 - `world-gym-minigame-hud.tsx` (442L) — WorldGymMinigameHud
-- `world-hud.tsx` (451L) — WORLD_EMOTES, WorldFloatingTopHud, WorldFloatingBottomHud
+- `world-hud.tsx` ([!484L]) — WORLD_EMOTES, WorldFloatingTopHud, WorldFloatingBottomHud
 - `world-jabili-checkout-views.tsx` (439L) — JabiliReviewView, JabiliPaymentView, JabiliReceiptView
 - `world-jabili-customize-view.tsx` (340L) — JabiliCustomizeView
 - `world-jabili-menu-views.tsx` (278L) — JabiliWelcomeView, JabiliMenuView
@@ -374,7 +378,7 @@
 - `world-mailbox-panel.tsx` (190L) — WorldMailboxPanel
 - `world-menu-controls-section.tsx` (264L) — WorldMenuControlsSection
 - `world-menu-graphics-section.tsx` (257L) — SettingSwitch, WorldMenuGraphicsSection
-- `world-menu-log-prefs-tabs.tsx` (332L) — WorldMenuPrefsTab
+- `world-menu-log-prefs-tabs.tsx` (335L) — WorldMenuPrefsTab
 - `world-menu-log-tab.tsx` (86L) — WorldMenuLogTab
 - `world-menu-map-tab.tsx` (349L) — WorldMenuMapTab
 - `world-menu-shortcuts-section.tsx` (62L) — WorldMenuShortcutsSection
@@ -431,7 +435,7 @@
 
 ### fps
 - `fps/fps-buy-menu.tsx` (366L) — FpsBuyMenu
-- `fps/fps-controls-sheet.tsx` (300L) — FpsControlsSheet
+- `fps/fps-controls-sheet.tsx` (306L) — FpsControlsSheet
 - `fps/fps-crosshair-overlay.tsx` (110L) — FpsCrosshairOverlay
 - `fps/fps-hud-bottom-bar.tsx` (211L) — FpsHudBottomBar
 - `fps/fps-hud.tsx` ([!498L]) — FpsHud

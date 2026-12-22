@@ -1,3 +1,5 @@
+import { getAudioBus } from "@/lib/world/audio/audio-mixer";
+
 export interface PandesalSpatialAudioOpts {
   readonly listenerX3d: number;
   readonly listenerZ3d: number;
@@ -230,8 +232,9 @@ function createPandesalEngine(): PandesalEngine | null {
     masterGain.gain.value = 0.0001;
     const panner = typeof ctx.createStereoPanner === "function" ? ctx.createStereoPanner() : null;
     busIn.connect(highpass).connect(lowpass).connect(midPeak).connect(masterGain);
-    if (panner) masterGain.connect(panner).connect(ctx.destination);
-    else masterGain.connect(ctx.destination);
+    const dest = getAudioBus(ctx, "ambience");
+    if (panner) masterGain.connect(panner).connect(dest);
+    else masterGain.connect(dest);
     const nodes: AudioNode[] = panner
       ? [busIn, highpass, lowpass, midPeak, masterGain, panner]
       : [busIn, highpass, lowpass, midPeak, masterGain];

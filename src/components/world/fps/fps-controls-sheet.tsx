@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { RotateCcw, SlidersHorizontal, X } from "lucide-react";
+import { WorldAudioVolumeSliders } from "@/components/world/world-audio-controls";
 import type {
   FpsControlSettings,
   FpsKeybinds,
@@ -251,6 +252,11 @@ export function FpsControlsSheet({
                 <span className="w-6 text-right font-mono tabular-nums">{settings.crosshairGap}</span>
               </div>
             </div>
+          </section>
+
+          {/* Audio Volume */}
+          <section className="border-t border-white/10 pt-3">
+            <WorldAudioVolumeSliders variant="dark" />
           </section>
 
           {/* Desktop Keybinds (hidden on touch devices so mobile settings stay concise) */}

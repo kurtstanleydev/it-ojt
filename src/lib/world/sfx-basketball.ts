@@ -1,3 +1,5 @@
+import { getAudioBus } from "@/lib/world/audio/audio-mixer";
+
 export type BasketballSfxKind =
   | "dribble"
   | "charge"
@@ -81,7 +83,7 @@ function playNoiseBurst(
   gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
   src.connect(filter);
   filter.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getAudioBus(ctx, "sfx"));
   src.start(startTime, 0, Math.min(0.95, duration + 0.02));
   src.stop(startTime + duration + 0.02);
 }
@@ -106,7 +108,7 @@ function playTone(
   gain.gain.linearRampToValueAtTime(gainPeak, startTime + 0.01);
   gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getAudioBus(ctx, "sfx"));
   osc.start(startTime);
   osc.stop(startTime + duration + 0.02);
 }

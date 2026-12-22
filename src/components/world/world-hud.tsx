@@ -7,12 +7,14 @@ import {
   Sun, Sunrise, Sunset, Timer, Video, VolumeX, X, Zap,
 } from "lucide-react";
 import { memo, useEffect, useState } from "react";
+import { WorldAudioVolumeSliders, useWorldAudioSettings } from "@/components/world/world-audio-controls";
 import type { WorldCameraMode, WorldEmoteId, WorldSkyMood, WorldSoundscape } from "@/lib/world/types";
 import { cn } from "@/lib/utils";
 
 const SKY_LABELS: Record<WorldSkyMood, string> = { live: "Live", dawn: "Dawn", day: "Day", uwian: "Sunset", night: "Night" };
 const CAMERA_LABELS: Record<WorldCameraMode, string> = { orbit: "Orbit", follow: "Follow", close: "Close", "first-person": "1st" };
-const SOUNDSCAPE_LABELS: Record<WorldSoundscape, string> = { off: "Muted", rain: "Rain", campfire: "Fire", lofi: "Lo-Fi" };
+const SOUNDSCAPE_LABELS: Record<WorldSoundscape, string> = { off: "Off", rain: "Rain", campfire: "Fire", lofi: "Island" };
+const SOUNDSCAPE_MODES: readonly WorldSoundscape[] = ["lofi", "rain", "campfire", "off"];
 
 export const WORLD_EMOTES: ReadonlyArray<{
   id: WorldEmoteId;
@@ -53,6 +55,7 @@ interface WorldFloatingTopHudProps {
   onCycleCamera: () => void;
   onResetCamera?: () => void;
   onCycleSoundscape: () => void;
+  onSelectSoundscape?: (mode: WorldSoundscape) => void;
   onToggleFocusTimer: () => void;
   onToggleFullView: () => void;
   onToggleLandscapeView: () => void;
@@ -78,6 +81,7 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
   onCycleCamera,
   onResetCamera,
   onCycleSoundscape,
+  onSelectSoundscape,
   onToggleFocusTimer,
   onToggleFullView,
   onToggleLandscapeView,
@@ -85,16 +89,20 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
   onOpenTeam,
   onToggleDrawer,
 }: WorldFloatingTopHudProps) {
-  const [viewOpen, setViewOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<"view" | "audio" | null>(null);
+  const viewOpen = openMenu === "view";
+  const audioOpen = openMenu === "audio";
+  const audioVol = useWorldAudioSettings();
+  const isEffectivelyMuted = soundscape === "off" || audioVol.muted || audioVol.master <= 0.001;
 
   useEffect(() => {
-    if (!viewOpen) return;
+    if (!openMenu) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setViewOpen(false);
+      if (e.key === "Escape") setOpenMenu(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [viewOpen]);
+  }, [openMenu]);
   const SkyIcon =
     skyMood === "dawn"
       ? Sunrise
@@ -108,10 +116,10 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
 
   return (
     <>
-      {viewOpen ? (
+      {openMenu ? (
         <div
           aria-hidden="true"
-          onClick={() => setViewOpen(false)}
+          onClick={() => setOpenMenu(null)}
           className="pointer-events-auto fixed inset-0 z-20"
         />
       ) : null}
@@ -181,7 +189,7 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
       <div className="pointer-events-auto relative flex items-center gap-0.5 rounded-full border border-border/75 bg-surface/86 p-0.5 shadow-[var(--shadow-popover)] backdrop-blur-md">
         <button
           type="button"
-          onClick={() => setViewOpen((v) => !v)}
+          onClick={() => setOpenMenu((m) => (m === "view" ? null : "view"))}
           aria-expanded={viewOpen}
           aria-label="Quick view controls"
           title={`View · ${SKY_LABELS[skyMood]} · ${CAMERA_LABELS[cameraMode]}`}
@@ -202,24 +210,25 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
 
         <button
           type="button"
-          onClick={onCycleSoundscape}
+          onClick={() => setOpenMenu((m) => (m === "audio" ? null : "audio"))}
+          aria-expanded={audioOpen}
           title={`Sound: ${SOUNDSCAPE_LABELS[soundscape]}`}
-          aria-label={`Soundscape: ${SOUNDSCAPE_LABELS[soundscape]}`}
+          aria-label={`Sound & volume (${SOUNDSCAPE_LABELS[soundscape]})`}
           className={cn(
             "inline-flex h-7 w-7 items-center justify-center rounded-full transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            soundscape !== "off"
+            audioOpen || !isEffectivelyMuted
               ? "bg-primary/15 text-primary"
               : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
           )}
         >
-          {soundscape === "rain" ? (
+          {isEffectivelyMuted ? (
+            <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : soundscape === "rain" ? (
             <CloudRain className="h-3.5 w-3.5" aria-hidden="true" />
           ) : soundscape === "campfire" ? (
             <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-          ) : soundscape === "lofi" ? (
-            <Music2 className="h-3.5 w-3.5" aria-hidden="true" />
           ) : (
-            <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
+            <Music2 className="h-3.5 w-3.5" aria-hidden="true" />
           )}
         </button>
 
@@ -228,7 +237,7 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
         <button
           type="button"
           onClick={() => {
-            setViewOpen(false);
+            setOpenMenu(null);
             onToggleDrawer();
           }}
           aria-pressed={drawerOpen}
@@ -288,7 +297,7 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
                 type="button"
                 onClick={() => {
                   onResetCamera();
-                  setViewOpen(false);
+                  setOpenMenu(null);
                 }}
                 className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-xs text-foreground transition-colors hover:bg-subtle"
               >
@@ -302,7 +311,7 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
               type="button"
               onClick={() => {
                 onToggleFullView();
-                setViewOpen(false);
+                setOpenMenu(null);
               }}
               className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-xs text-foreground transition-colors hover:bg-subtle"
             >
@@ -320,7 +329,7 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
               type="button"
               onClick={() => {
                 onToggleLandscapeView();
-                setViewOpen(false);
+                setOpenMenu(null);
               }}
               className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-xs text-foreground transition-colors hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hidden"
             >
@@ -329,6 +338,30 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
                 {isLandscapeMode ? "Exit Wide" : "Wide View"}
               </span>
             </button>
+          </div>
+        ) : null}
+
+        {audioOpen ? (
+          <div className="absolute top-9 right-0 z-40 w-60 rounded-xl border border-border bg-surface p-2.5 shadow-[var(--shadow-popover)]">
+            <div className="mb-2 grid grid-cols-4 gap-1 rounded-lg bg-subtle/85 p-0.5">
+              {SOUNDSCAPE_MODES.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={soundscape === m}
+                  onClick={() => (onSelectSoundscape ? onSelectSoundscape(m) : onCycleSoundscape())}
+                  className={cn(
+                    "h-7 rounded-md text-[11px] transition-colors",
+                    soundscape === m
+                      ? "seg-active font-semibold text-foreground"
+                      : "font-medium text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+                  )}
+                >
+                  {SOUNDSCAPE_LABELS[m]}
+                </button>
+              ))}
+            </div>
+            <WorldAudioVolumeSliders variant="compact" />
           </div>
         ) : null}
       </div>

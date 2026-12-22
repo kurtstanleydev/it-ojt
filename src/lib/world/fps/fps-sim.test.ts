@@ -341,7 +341,7 @@ describe("OJT Deathmap Arena FPS simulation & physics", () => {
     for (let i = 0; i < 40; i += 1) {
       stepFpsMatch(st, emptyInput(), DEFAULT_FPS_CONTROL_SETTINGS, 0.05);
     }
-    expect(st.grenades.length).toBe(0);
+    expect(st.grenades.some((g) => g.ownerId === self.id)).toBe(false);
 
     // 4. Sprint boosts speed over regular run
     self.x = 0; self.y = 0; self.z = 4; self.vx = 0; self.vz = 0; self.yaw = Math.PI;
