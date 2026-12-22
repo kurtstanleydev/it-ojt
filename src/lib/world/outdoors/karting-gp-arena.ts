@@ -1,6 +1,7 @@
 import type * as THREE from "three";
 import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { isPotatoQuality } from "@/lib/world/graphics-profile";
+import { addGpAdventureSetpieces } from "@/lib/world/outdoors/karting-gp-adventure";
 import {
   addGpPitComplexAndLandmarks,
   addGpStartGantryStructure,
@@ -148,7 +149,7 @@ function buildGpRibbonAndCurbs(three: typeof THREE, track: KartTrackSpec, anisot
     wGeo.setAttribute("position", new three.Float32BufferAttribute(wallPos, 3));
     wGeo.setAttribute("normal", new three.Float32BufferAttribute(wallNorm, 3));
     wGeo.setIndex(wallIdx);
-    const vColor = track.biome === "neon" ? "#1E293B" : track.biome === "volcano" ? "#292524" : "#64748B";
+    const vColor = track.biome === "neon" ? "#334155" : track.biome === "volcano" ? "#57413D" : "#7C8BA1";
     viaductMesh = new three.Mesh(wGeo, new three.MeshLambertMaterial({ color: vColor }));
   }
 
@@ -256,6 +257,7 @@ export function buildFullScaleKartGpArena(
   }
 
   addGpStaticObstacles(three, staticGroup, track, anisotropy);
+  addGpAdventureSetpieces(three, staticGroup, track);
   const { lightY, lightZ } = addGpStartGantryStructure(three, staticGroup, track, anisotropy);
 
   const floodLensMat = new three.MeshStandardMaterial({ color: "#FFFDF5", emissive: "#FEF3C7", emissiveIntensity: 0.4, roughness: 0.2 });

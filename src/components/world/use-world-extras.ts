@@ -69,6 +69,7 @@ export function useWorldExtras({
     mode: "gp",
     difficulty: "club",
     trackId: "ojt-international",
+    kartId: "apex-f1",
   });
   const [remoteMarkers, setRemoteMarkers] = useState<readonly MinimapAvatarMarker[]>([]);
   const deskSaveTimerRef = useRef<number | null>(null);

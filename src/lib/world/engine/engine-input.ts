@@ -431,7 +431,7 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
       }
     }
     if (ctx.activeKartRace) {
-      if (key === "e" || key === "f" || key === "enter") {
+      if (key === "e" || key === "f" || key === "enter" || key === "q") {
         e.preventDefault();
         ctx.keys.add(key);
         return;

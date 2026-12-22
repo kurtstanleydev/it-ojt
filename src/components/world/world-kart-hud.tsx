@@ -155,13 +155,15 @@ export function WorldKartHud({
 
   return (
     <div className="pointer-events-none absolute inset-0 z-30 select-none overflow-hidden">
-      {/* Radial Boost Speed-Lines Veil (compositor-only, hidden on potato) */}
-      {!paused && uiFx.microMotion && (frame.boostActive || frame.player.hyperJetActive) ? (
+      {/* Radial Boost & Superpower Speed-Lines Veil (compositor-only, hidden on potato) */}
+      {!paused && uiFx.microMotion && (frame.boostActive || frame.player.hyperJetActive || frame.items.abilityActiveTimer > 0) ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-35"
+          className="pointer-events-none absolute inset-0 opacity-40"
           style={{
-            background: "radial-gradient(circle at 50% 50%, transparent 48%, rgba(56,189,248,0.22) 82%, rgba(250,204,21,0.34) 100%)",
+            background: frame.items.abilityActiveTimer > 0
+              ? "radial-gradient(circle at 50% 50%, transparent 42%, rgba(250,204,21,0.32) 78%, rgba(56,189,248,0.42) 100%)"
+              : "radial-gradient(circle at 50% 50%, transparent 48%, rgba(56,189,248,0.22) 82%, rgba(250,204,21,0.34) 100%)",
           }}
         />
       ) : null}
@@ -349,18 +351,24 @@ export function WorldKartHud({
           <button
             type="button"
             disabled={!abilityReady}
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              if (abilityReady) triggerAbility();
+            }}
             onClick={triggerAbility}
             title={`${chassis.abilityName} [Q]`}
             className={cn(
               "pointer-events-auto flex h-[54px] flex-col items-center justify-center rounded-2xl border px-2.5 font-mono transition-transform duration-75",
               abilityReady
-                ? "cursor-pointer border-amber-400 bg-amber-500/22 text-amber-200 shadow-[0_0_18px_rgba(250,204,21,0.45)] active:scale-95"
-                : "border-zinc-700/85 bg-zinc-950/88 text-zinc-400",
+                ? "animate-pulse cursor-pointer border-amber-300 bg-amber-500/28 text-amber-100 shadow-[0_0_22px_rgba(250,204,21,0.6)] active:scale-95"
+                : frame.items.abilityActiveTimer > 0
+                  ? "border-sky-400 bg-sky-500/25 text-sky-200 shadow-[0_0_16px_rgba(56,189,248,0.45)]"
+                  : "border-zinc-700/85 bg-zinc-950/88 text-zinc-400",
             )}
           >
-            <Zap className={cn("h-4 w-4", abilityReady ? "text-amber-300" : "text-zinc-500")} aria-hidden="true" />
+            <Zap className={cn("h-4 w-4", abilityReady ? "text-amber-300" : frame.items.abilityActiveTimer > 0 ? "text-sky-300" : "text-zinc-500")} aria-hidden="true" />
             <span className="mt-0.5 text-[9px] font-black tracking-wider uppercase tabular-nums">
-              {abilityReady ? "[Q] GO" : `${abilityPct}%`}
+              {frame.items.abilityActiveTimer > 0 ? "ACTIVE" : abilityReady ? "[Q] GO" : `${abilityPct}%`}
             </span>
           </button>
 

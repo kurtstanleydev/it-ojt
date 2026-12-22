@@ -22,23 +22,23 @@ export function makeGpGroundTex(three: typeof THREE, biome: KartTrackBiome, anis
         ctx.fillRect(hash2d(i, 1, 113) * 256, hash2d(i, 2, 113) * 256, 3, 2);
       }
     } else if (biome === "neon") {
-      ctx.fillStyle = "#111624"; ctx.fillRect(0, 0, 256, 256);
-      ctx.strokeStyle = "rgba(56,189,248,0.16)";
-      ctx.lineWidth = 2;
+      ctx.fillStyle = "#19223A"; ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = "rgba(56,189,248,0.28)";
+      ctx.lineWidth = 2.5;
       for (let p = 0; p < 256; p += 64) {
         ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, 256); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(256, p); ctx.stroke();
       }
-      ctx.fillStyle = "rgba(244,114,182,0.12)";
-      for (let p = 32; p < 256; p += 64) ctx.fillRect(p - 2, p - 2, 4, 4);
+      ctx.fillStyle = "rgba(244,114,182,0.24)";
+      for (let p = 32; p < 256; p += 64) ctx.fillRect(p - 3, p - 3, 6, 6);
     } else if (biome === "volcano") {
-      ctx.fillStyle = "#251E21"; ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = "#3A2C2F"; ctx.fillRect(0, 0, 256, 256);
       for (let i = 0; i < 620; i += 1) {
-        ctx.fillStyle = i % 3 === 0 ? "rgba(234,88,12,0.16)" : "rgba(12,8,10,0.26)";
+        ctx.fillStyle = i % 3 === 0 ? "rgba(249,115,22,0.26)" : "rgba(24,16,18,0.22)";
         ctx.fillRect(hash2d(i, 1, 115) * 256, hash2d(i, 2, 115) * 256, 4, 4);
       }
-      ctx.strokeStyle = "rgba(249,115,22,0.38)";
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "rgba(251,146,60,0.62)";
+      ctx.lineWidth = 3.2;
       ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(78, 96); ctx.lineTo(142, 184); ctx.lineTo(212, 256); ctx.stroke();
     } else if (biome === "heritage") {
       ctx.fillStyle = "#C6986E"; ctx.fillRect(0, 0, 256, 256);
@@ -73,11 +73,11 @@ export function makeGpGroundTex(three: typeof THREE, biome: KartTrackBiome, anis
 export function makeGpAsphaltTex(three: typeof THREE, biome: KartTrackBiome, anisotropy: number) {
   const tex = makeCanvasTexture(three, 512, 512, (ctx) => {
     const base =
-      biome === "neon" ? "#151A28"
-        : biome === "volcano" ? "#201A1D"
-          : biome === "heritage" ? "#605953"
-            : biome === "touge" ? "#2C333D"
-              : "#252B35";
+      biome === "neon" ? "#1E263B"
+        : biome === "volcano" ? "#30272B"
+          : biome === "heritage" ? "#665E57"
+            : biome === "touge" ? "#323A46"
+              : "#2A313D";
     ctx.fillStyle = base; ctx.fillRect(0, 0, 512, 512);
     if (biome === "heritage") {
       for (let y = 0; y < 512; y += 32) {

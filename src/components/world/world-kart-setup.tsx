@@ -42,7 +42,7 @@ const CLASS_SPECS: ReadonlyArray<{
   sub: string;
   desc: string;
 }> = [
-  { id: "club", label: "Club", sub: "Standard", desc: "Balanced 4-kart grid pace for clean racing lines." },
+  { id: "club", label: "Club", sub: "Standard", desc: "Balanced 6-kart grid pace for clean racing lines." },
   { id: "pro", label: "Pro GP", sub: "Competitive", desc: "Fast rivals hugging apexes and firing track items." },
   { id: "apex", label: "Apex", sub: "Master", desc: "Relentless AI using drift turbos, oil dodges, and items." },
 ];

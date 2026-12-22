@@ -16,7 +16,7 @@
 | Layout, hitboxes, pathfinding, realtime helpers | `src/lib/world/world.test.ts` |
 | Visual WebGL2 + DOM HUD | `npm run verify:visual -- --presets=badm,kart,island` |
 
-## `src/lib/world` (289 files)
+## `src/lib/world` (291 files)
 
 ### (root)
 - `avatar-accessories.ts` (365L) — buildAvatarAccessory
@@ -232,14 +232,16 @@
 - `outdoors/jeepney-builder.ts` (363L) — buildPhilippineJeepneyRig
 - `outdoors/jeepney-parts.ts` (413L) — extrudeSideProfileZ, buildJeepneyFrontAndRoof, buildJeepneyWheels
 - `outdoors/jeepney-textures.ts` (339L) — JEEPNEY_LIVERIES, getJeepneyLiverySpec, createVehicleSharedTextureCache
+- `outdoors/karting-chassis-kits.ts` (205L) — getChassisWheelTuning, buildKartChassisHull
+- `outdoors/karting-gp-adventure.ts` (220L) — addGpAdventureSetpieces
 - `outdoors/karting-gp-arena-structures.ts` (460L) — addGpPitComplexAndLandmarks, addGpStartGantryStructure, addGpStaticObstacles
-- `outdoors/karting-gp-arena.ts` (433L) — buildFullScaleKartGpArena
+- `outdoors/karting-gp-arena.ts` (435L) — buildFullScaleKartGpArena
 - `outdoors/karting-gp-dizzy-fx.ts` (311L) — createFivePointStarGeometry, createDizzySpiralGeometry, createGpDizzyHeadFx
 - `outdoors/karting-gp-fx.ts` (388L) — evalItemBoxRespawnScale, createExtrudedQuestionMarkGeometry, createGpItemBoxVisuals
-- `outdoors/karting-gp-props-extra.ts` (365L) — createGpExtraPropsController
+- `outdoors/karting-gp-props-extra.ts` (412L) — createGpExtraPropsController
 - `outdoors/karting-gp-props.ts` (430L) — createGpTrackPropsController
 - `outdoors/karting-gp-textures.ts` (368L) — makeGpGroundTex, makeGpAsphaltTex, makeGpCheckeredTex
-- `outdoors/karting-models.ts` (437L) — makeBoostPadTexture, buildSculptedGoKartMesh, addKartCircuitGrandstandAndPitProps
+- `outdoors/karting-models.ts` (316L) — makeBoostPadTexture, buildSculptedGoKartMesh, addKartCircuitGrandstandAndPitProps
 - `outdoors/karting-track.ts` (455L) — KARTING_TRACK_POS, KARTING_PIT_POS, KARTING_TRACK_HALF_WIDTH
 - `outdoors/motorcycle-parts.ts` (434L) — createCurvedWindscreenGeometry, buildSculptedMotoWheel, buildFrontSteeringAssembly
 - `outdoors/motorcycle-profiles.ts` (447L) — createSculptedProfileGeometry, buildModelSculptedBody
@@ -348,7 +350,7 @@
 - `use-store-shop-actions.ts` (386L) — useStoreShopActions
 - `use-world-actions.ts` (444L) — useWorldActions
 - `use-world-control-settings.ts` (80L) — useWorldControlSettings
-- `use-world-extras.ts` (268L) — useWorldExtras
+- `use-world-extras.ts` (269L) — useWorldExtras
 - `use-world-realtime.ts` ([!476L]) — useWorldRealtime
 - `use-world-session.ts` ([!493L]) — useWorldSessionEffects
 - `use-world-viewport.ts` (262L) — useWorldOnboarding, useWorldViewport
@@ -380,7 +382,7 @@
 - `world-jabili-menu-views.tsx` (278L) — JabiliWelcomeView, JabiliMenuView
 - `world-jabili-modal.tsx` (337L) — WorldJabiliModal
 - `world-jabili-secondary-stations.tsx` (158L) — JabiliSecondaryStations
-- `world-kart-hud.tsx` (454L) — WorldKartHud
+- `world-kart-hud.tsx` (462L) — WorldKartHud
 - `world-kart-item-art.tsx` (237L) — ITEM_FRAME_TONE, KartPowerItemArt
 - `world-kart-item-roulette.tsx` (344L) — WorldKartItemRoulette
 - `world-kart-setup.tsx` (429L) — WorldKartSetup

@@ -207,7 +207,7 @@ export function createGpExtraPropsController(
   );
   springTrapInst.frustumCulled = false; springTrapInst.visible = false;
 
-  // 4. Winged Spiny Blue Shell + Coin Magnet Aura Ring (0 draws when inactive!)
+  // 4. Winged Spiny Blue Shell + Coin Magnet Aura Ring + Superpower Shockwave Burst (0 draws when inactive!)
   const blueShellMesh = createBlueShellMesh(three);
   const magnetRingMesh = new three.Mesh(
     new three.RingGeometry(1.5, 2.05, 24),
@@ -225,12 +225,31 @@ export function createGpExtraPropsController(
   magnetRingMesh.visible = false;
   magnetRingMesh.frustumCulled = false;
 
-  root.add(coinInst, crusherInst, crusherPadInst, springPadInst, oilBombInst, fireworkInst, fakeBoxInst, springTrapInst, blueShellMesh, magnetRingMesh);
+  const abilityWaveMat = new three.MeshBasicMaterial({
+    color: "#FACC15",
+    transparent: true,
+    opacity: 0.82,
+    side: three.DoubleSide,
+    depthWrite: false,
+    blending: three.AdditiveBlending,
+    toneMapped: false,
+  });
+  const abilityWaveMesh = new three.Mesh(new three.RingGeometry(0.9, 1.85, 28), abilityWaveMat);
+  abilityWaveMesh.rotation.x = -Math.PI / 2;
+  abilityWaveMesh.visible = false;
+  abilityWaveMesh.frustumCulled = false;
+  let lastAbilitySeq = -1;
+  let abilityWaveStartSec = -10;
+
+  root.add(coinInst, crusherInst, crusherPadInst, springPadInst, oilBombInst, fireworkInst, fakeBoxInst, springTrapInst, blueShellMesh, magnetRingMesh, abilityWaveMesh);
 
   return {
     setQuality(nextQuality) {
       quality = nextQuality;
-      if (isPotatoQuality(quality)) magnetRingMesh.visible = false;
+      if (isPotatoQuality(quality)) {
+        magnetRingMesh.visible = false;
+        abilityWaveMesh.visible = false;
+      }
     },
     sync(frame, tSec) {
       // 1. Coins
@@ -359,6 +378,34 @@ export function createGpExtraPropsController(
         magnetRingMesh.rotation.z = tSec * 3.8;
         const pulse = 1.0 + Math.sin(tSec * 8) * 0.16;
         magnetRingMesh.scale.setScalar(pulse);
+      }
+
+      // 6. Signature Superpower [Q] 3D Expanding Shockwave + Active Aura Ring
+      if (frame.status === "countdown") {
+        lastAbilitySeq = frame.items.abilitySeq;
+        abilityWaveStartSec = -10;
+      } else if (lastAbilitySeq === -1) {
+        lastAbilitySeq = frame.items.abilitySeq;
+      } else if (frame.items.abilitySeq > lastAbilitySeq) {
+        lastAbilitySeq = frame.items.abilitySeq;
+        abilityWaveStartSec = tSec;
+      }
+      const waveAge = tSec - abilityWaveStartSec;
+      const showWave = !isPotatoQuality(quality) && ((waveAge >= 0 && waveAge < 0.72) || frame.items.abilityActiveTimer > 0);
+      abilityWaveMesh.visible = showWave;
+      if (showWave) {
+        abilityWaveMesh.position.set(frame.player.x, frame.player.elevationY + 0.24 + frame.player.hopY, frame.player.z);
+        abilityWaveMesh.rotation.z = -tSec * 5.2;
+        if (waveAge >= 0 && waveAge < 0.72) {
+          const u = waveAge / 0.72;
+          abilityWaveMesh.scale.setScalar(1.0 + u * 4.8);
+          abilityWaveMat.opacity = Math.max(0.08, (1 - u) * 0.88);
+          abilityWaveMat.color.setHex(0xfacc15);
+        } else {
+          abilityWaveMesh.scale.setScalar(1.18 + Math.sin(tSec * 12) * 0.14);
+          abilityWaveMat.opacity = 0.48;
+          abilityWaveMat.color.setHex(0x38bdf8);
+        }
       }
     },
   };

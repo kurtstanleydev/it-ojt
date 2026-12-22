@@ -2,6 +2,7 @@ import type * as THREE from "three";
 import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import { softBox } from "@/lib/world/model-geometry";
 import type { DistrictMaterials } from "@/lib/world/outdoors/district-shared";
+import { buildKartChassisHull, getChassisWheelTuning } from "@/lib/world/outdoors/karting-chassis-kits";
 import { createSoftRadialTexture, makeCanvasTexture } from "@/lib/world/three-textures";
 import type { KartChassisId } from "@/lib/world/vehicles/kart-roster";
 
@@ -56,34 +57,9 @@ export function makeBoostPadTexture(three: typeof THREE, anisotropy: number) {
   }, { anisotropy });
 }
 
-/** Tapered angled F1 nose cone extruded cleanly along local `+Z` with beveled top ridge. */
-function createF1NoseGeometry(three: typeof THREE): THREE.BufferGeometry {
-  const s = new three.Shape();
-  s.moveTo(0.14, 0.14);
-  s.lineTo(0.84, 0.14);
-  s.lineTo(0.84, 0.195);
-  s.lineTo(0.46, 0.305);
-  s.lineTo(0.14, 0.365);
-  s.closePath();
-  const geo = new three.ExtrudeGeometry(s, {
-    depth: 0.34,
-    bevelEnabled: true,
-    bevelThickness: 0.045,
-    bevelSize: 0.032,
-    bevelSegments: 1,
-    curveSegments: 2,
-  });
-  geo.translate(0, 0, -0.17);
-  geo.rotateY(-Math.PI / 2);
-  geo.computeVertexNormals();
-  return geo;
-}
-
 /**
- * F1-inspired sculpted racing Go-Kart rig oriented forward along `+Z` (<= 12 draw calls total!):
- * tapered nose cone, split front wing + flaps, sidepods w/ recessed louvers & bargeboards,
- * chrome roll-hoop, swan-neck bi-plane rear wing, diffuser strakes, 5-spoke deep-dish slicks,
- * cross-drilled rear brake disc + red caliper, front steering tie-rods & sculpted F1 driver.
+ * Sculpted 3D racing Go-Kart rig oriented forward along `+Z` (<= 12 draw calls total!)
+ * supporting all 6 distinct chassis silhouettes in `karting-chassis-kits.ts`.
  */
 export function buildSculptedGoKartMesh(
   three: typeof THREE, bodyHex: string, accentHex: string, numberText: string,
@@ -110,118 +86,20 @@ export function buildSculptedGoKartMesh(
     color: "#38BDF8", emissive: "#38BDF8", emissiveIntensity: 0.14, roughness: 0.2, metalness: 0.25,
   });
 
-  // Floorpan, wrap-around safety bumpers, bargeboards, recessed louvers, rear diffuser strakes & red brake caliper
+  // Floorpan, wrap-around safety bumpers, rear diffuser strakes & red brake caliper
   place(bodyPivot, new three.Mesh(softBox(three, 0.8, 0.085, 1.68, 0.022), darkMat), 0, 0.135, -0.02);
   place(bodyPivot, new three.Mesh(softBox(three, 1.12, 0.1, 0.12, 0.035), darkMat), 0, 0.145, 0.87);
   place(bodyPivot, new three.Mesh(softBox(three, 1.18, 0.12, 0.13, 0.04), darkMat), 0, 0.16, -0.86);
   for (const sx of [-0.24, -0.08, 0.08, 0.24]) {
     place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.026, 0.11, 0.2), darkMat), sx, 0.145, -0.84);
   }
-  // Fixed red brake caliper straddling the spinning rear brake disc
   place(bodyPivot, new three.Mesh(softBox(three, 0.065, 0.11, 0.11, 0.015), caliperMat), -0.26, 0.245, -0.54);
 
-  // Main Sculpted Body Hull (`castShadow = true` on primary hull shells -> merges into 1 PBR draw!)
-  const podGeo = softBox(three, 0.26, 0.22, 0.96, 0.062);
-  const stripeGeo = new three.BoxGeometry(0.034, 0.058, 0.84);
-  const louverGeo = new three.BoxGeometry(0.18, 0.13, 0.055);
-  const bargeGeo = new three.BoxGeometry(0.032, 0.16, 0.28);
-  for (const s of [-1, 1] as const) {
-    place(bodyPivot, new three.Mesh(podGeo, bodyMat), s * 0.45, 0.23, -0.04, 0, 0, 0, true);
-    place(bodyPivot, new three.Mesh(stripeGeo, accentMat), s * 0.575, 0.25, -0.04, 0, 0, 0, true);
-    place(bodyPivot, new three.Mesh(louverGeo, darkMat), s * 0.45, 0.23, 0.43);
-    place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.16, 0.022, 0.06), gunMat), s * 0.45, 0.26, 0.44);
-    place(bodyPivot, new three.Mesh(bargeGeo, darkMat), s * 0.34, 0.21, 0.48, 0, s * 0.34, 0);
-  }
-  // Tapered angled F1 nose cone + split front wing + upper flaps + endplates
-  place(bodyPivot, new three.Mesh(createF1NoseGeometry(three), bodyMat), 0, 0.01, 0, 0, 0, 0, true);
-  place(bodyPivot, new three.Mesh(softBox(three, 1.12, 0.042, 0.2, 0.014), accentMat), 0, 0.15, 0.8, 0, 0, 0, true);
-  for (const s of [-1, 1] as const) {
-    place(bodyPivot, new three.Mesh(softBox(three, 0.38, 0.032, 0.12, 0.01), bodyMat), s * 0.33, 0.195, 0.77, 0.22, 0, 0, true);
-    place(bodyPivot, new three.Mesh(softBox(three, 0.034, 0.145, 0.25, 0.01), bodyMat), s * 0.56, 0.205, 0.78, 0, 0, 0, true);
-  }
-  place(bodyPivot, new three.Mesh(new three.PlaneGeometry(0.3, 0.22), new three.MeshLambertMaterial({ map: makeNumberTex(three, numberText, accentHex, anisotropy) })), 0, 0.32, 0.52, -Math.PI * 0.4);
-
-  // Rear engine cowling, swan-neck bi-plane rear spoiler, tubular chrome roll-hoop, dual chrome exhausts & front tie-rods
-  place(bodyPivot, new three.Mesh(softBox(three, 0.68, 0.21, 0.44, 0.05), bodyMat), 0, 0.295, -0.58, 0, 0, 0, true);
-  place(bodyPivot, new three.Mesh(softBox(three, 1.1, 0.048, 0.24, 0.016), accentMat), 0, 0.6, -0.78, -0.14, 0, 0, true);
-  place(bodyPivot, new three.Mesh(softBox(three, 1.06, 0.036, 0.13, 0.012), bodyMat), 0, 0.695, -0.83, -0.22, 0, 0, true);
-  const endplateGeo = softBox(three, 0.036, 0.24, 0.32, 0.01);
-  const swanGeo = new three.BoxGeometry(0.036, 0.3, 0.1);
-  const pipeGeo = new three.CylinderGeometry(0.038, 0.046, 0.3, 8);
-  const tieRodGeo = new three.CylinderGeometry(0.014, 0.014, 0.44, 6);
-  for (const s of [-1, 1] as const) {
-    place(bodyPivot, new three.Mesh(endplateGeo, bodyMat), s * 0.55, 0.625, -0.79, 0, 0, 0, true);
-    place(bodyPivot, new three.Mesh(swanGeo, alloyMat), s * 0.22, 0.48, -0.7, 0.22);
-    place(bodyPivot, new three.Mesh(pipeGeo, alloyMat), s * 0.16, 0.245, -0.86, Math.PI / 2);
-    place(bodyPivot, new three.Mesh(tieRodGeo, alloyMat), s * 0.34, 0.168, 0.52, 0, 0, Math.PI / 2);
-    place(bodyPivot, new three.Mesh(tieRodGeo, alloyMat), s * 0.34, 0.21, 0.55, 0, s * 0.14, Math.PI / 2);
-  }
-  // Engine cylinder cooling fins, rear DRS actuator pod & twin exhaust heat shields (0 extra draws!)
-  place(bodyPivot, new three.Mesh(softBox(three, 0.34, 0.24, 0.32, 0.04), alloyMat), 0.22, 0.29, -0.44);
-  for (let f = 0; f < 3; f += 1) {
-    place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.37, 0.022, 0.28), gunMat), 0.22, 0.24 + f * 0.052, -0.44);
-  }
-  place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.072, 0.088, 0.2, 8), goldMat), 0.22, 0.45, -0.44);
-  place(bodyPivot, new three.Mesh(softBox(three, 0.06, 0.16, 0.14, 0.01), darkMat), 0, 0.64, -0.82);
-  // Tubular chrome F1 roll-hoop + rear diagonal brace behind headrest
-  place(bodyPivot, new three.Mesh(new three.TorusGeometry(0.185, 0.023, 7, 14, Math.PI), alloyMat), 0, 0.54, -0.34);
-  place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.018, 0.02, 0.34, 6), alloyMat), 0, 0.56, -0.47, 0.72);
-
-  // Chassis-Specific Sculpted Aero & Pinoy Custom Body Kits (merges into existing PBR buckets -> 0 extra draws!)
-  if (chassisId === "drift-gt") {
-    // Widebody JDM overfenders, twin hood vents, low ducktail lip & glowing drift underbody bars
-    for (const s of [-1, 1] as const) {
-      place(bodyPivot, new three.Mesh(softBox(three, 0.14, 0.24, 0.48, 0.04), bodyMat), s * 0.58, 0.24, 0.52, 0, 0, 0, true);
-      place(bodyPivot, new three.Mesh(softBox(three, 0.15, 0.26, 0.54, 0.04), bodyMat), s * 0.62, 0.26, -0.52, 0, 0, 0, true);
-      place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.08, 0.03, 0.22), darkMat), s * 0.13, 0.33, 0.44, -0.18);
-      place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.04, 0.035, 0.92), boostGlowMat), s * 0.56, 0.11, -0.02);
-    }
-    place(bodyPivot, new three.Mesh(softBox(three, 1.16, 0.09, 0.18, 0.02), accentMat), 0, 0.42, -0.82, -0.32, 0, 0, true);
-  } else if (chassisId === "jeepney-turbo") {
-    // Chromed Pinoy bullbar grille, twin hood horse ornaments, dual upright chrome smokestacks & front brow visor
-    place(bodyPivot, new three.Mesh(softBox(three, 1.24, 0.22, 0.14, 0.03), alloyMat), 0, 0.24, 0.92, 0, 0, 0, true);
-    for (const gx of [-0.42, -0.21, 0, 0.21, 0.42]) {
-      place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.045, 0.18, 0.16), darkMat), gx, 0.24, 0.93);
-    }
-    for (const s of [-1, 1] as const) {
-      // Twin chrome horse hood ornaments + upright turbo smokestacks
-      place(bodyPivot, new three.Mesh(softBox(three, 0.06, 0.16, 0.14, 0.02), goldMat), s * 0.22, 0.38, 0.66, -0.2);
-      place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.044, 0.052, 0.64, 8), alloyMat), s * 0.42, 0.58, -0.72, -0.12);
-      place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.06, 0.044, 0.08, 8), goldMat), s * 0.42, 0.9, -0.76, -0.12);
-      place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.065, 0.065, 0.06, 10), goldMat), s * 0.44, 0.26, 0.96, Math.PI / 2);
-    }
-    place(bodyPivot, new three.Mesh(softBox(three, 0.86, 0.06, 0.24, 0.02), accentMat), 0, 0.98, -0.3, 0.16, 0, 0, true);
-  } else if (chassisId === "cyber-blade") {
-    // Futuristic twin-fang front prongs, glowing aero spine, angled blade winglets & plasma intake halo
-    for (const s of [-1, 1] as const) {
-      place(bodyPivot, new three.Mesh(softBox(three, 0.12, 0.12, 0.56, 0.025), accentMat), s * 0.36, 0.22, 0.82, 0.06, s * -0.14, 0, true);
-      place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.03, 0.04, 0.52), boostGlowMat), s * 0.36, 0.29, 0.8, 0.06, s * -0.14);
-      place(bodyPivot, new three.Mesh(softBox(three, 0.04, 0.32, 0.44, 0.012), bodyMat), s * 0.58, 0.48, -0.68, -0.22, 0, s * 0.24, true);
-      place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.03, 0.26, 0.04), boostGlowMat), s * 0.62, 0.5, -0.86, -0.22, 0, s * 0.24);
-    }
-    place(bodyPivot, new three.Mesh(softBox(three, 0.06, 0.24, 0.62, 0.015), accentMat), 0, 0.56, -0.56, -0.12);
-    place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.035, 0.05, 0.58), boostGlowMat), 0, 0.69, -0.58, -0.12);
-  } else if (chassisId === "baja-buggy") {
-    // Beach Buggy tubular roll-cage, roof rally lightbar, dual rear coilover shocks & rear spare tire
-    for (const s of [-1, 1] as const) {
-      place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.022, 0.024, 0.72, 6), alloyMat), s * 0.34, 0.66, -0.04, 0.44);
-      place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.022, 0.024, 0.66, 6), alloyMat), s * 0.34, 0.66, -0.46, -0.34);
-      place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.032, 0.032, 0.34, 6), goldMat), s * 0.44, 0.36, -0.54, 0.22);
-      place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.055, 0.055, 0.06, 8), boostGlowMat), s * 0.16, 0.98, -0.16, Math.PI / 2);
-    }
-    place(bodyPivot, new three.Mesh(softBox(three, 0.72, 0.055, 0.28, 0.02), accentMat), 0, 0.94, -0.26);
-    place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.22, 0.22, 0.14, 12), darkMat), 0, 0.44, -0.84, 0.35);
-  } else if (chassisId === "neon-hypercar") {
-    // Low-slung Le Mans front splitter, sculpted rear diffuser tunnel, shark fin & neon tail-blade
-    place(bodyPivot, new three.Mesh(softBox(three, 1.24, 0.045, 0.28, 0.014), darkMat), 0, 0.125, 0.84, 0, 0, 0, true);
-    place(bodyPivot, new three.Mesh(new three.BoxGeometry(1.22, 0.035, 0.05), boostGlowMat), 0, 0.155, 0.96);
-    place(bodyPivot, new three.Mesh(softBox(three, 0.045, 0.28, 0.68, 0.012), bodyMat), 0, 0.56, -0.58, -0.08, 0, 0, true);
-    place(bodyPivot, new three.Mesh(new three.BoxGeometry(1.14, 0.045, 0.05), boostGlowMat), 0, 0.62, -0.86);
-    for (const s of [-1, 1] as const) {
-      place(bodyPivot, new three.Mesh(softBox(three, 0.18, 0.22, 1.06, 0.05), bodyMat), s * 0.56, 0.24, -0.06, 0, 0, 0, true);
-      place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.03, 0.04, 0.88), boostGlowMat), s * 0.65, 0.24, -0.06);
-    }
-  }
+  // Full Chassis-Specific 3D Vehicle Silhouette (6 distinct vehicles, 0 extra draw calls!)
+  buildKartChassisHull(three, bodyPivot, chassisId, {
+    bodyMat, accentMat, alloyMat, goldMat, darkMat, gunMat, boostGlowMat,
+  });
+  place(bodyPivot, new three.Mesh(new three.PlaneGeometry(0.3, 0.22), new three.MeshLambertMaterial({ map: makeNumberTex(three, numberText, accentHex, anisotropy) })), 0, 0.36, 0.56, -Math.PI * 0.42);
 
   // Rear rain/boost LED bar, bucket seat & steering column
   place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.54, 0.075, 0.075), boostGlowMat), 0, 0.24, -0.92);
@@ -301,25 +179,26 @@ export function buildSculptedGoKartMesh(
     }
     place(target, new three.Mesh(new three.CylinderGeometry(r * 0.19, r * 0.22, w + 0.03, 6), nutMat), ox, 0, 0, 0, 0, Math.PI / 2);
   };
+  const wt = getChassisWheelTuning(chassisId);
   const buildFrontWheel = (x: number): THREE.Group => {
     const pivot = new three.Group();
-    pivot.position.set(x, 0.16, 0.54);
-    addF1WheelParts(pivot, 0.16, 0.17, 0);
+    pivot.position.set(x, wt.frontR, 0.54);
+    addF1WheelParts(pivot, wt.frontR, wt.frontW, 0);
     optimizeStaticSubtree(three, pivot, { mergeVertexColors: true, keepRootDynamic: true, freezeMatrices: false, disposeReplaced: true });
     group.add(pivot);
     return pivot;
   };
   const rearAxle = new three.Group();
-  rearAxle.position.set(0, 0.185, -0.54);
-  addF1WheelParts(rearAxle, 0.185, 0.25, -0.62);
-  addF1WheelParts(rearAxle, 0.185, 0.25, 0.62);
+  rearAxle.position.set(0, wt.rearR, -0.54);
+  addF1WheelParts(rearAxle, wt.rearR, wt.rearW, -wt.rearX);
+  addF1WheelParts(rearAxle, wt.rearR, wt.rearW, wt.rearX);
   // Steel rear axle shaft + cross-drilled spinning brake disc
-  place(rearAxle, new three.Mesh(new three.CylinderGeometry(0.024, 0.024, 1.18, 8), rimMat), 0, 0, 0, 0, 0, Math.PI / 2);
+  place(rearAxle, new three.Mesh(new three.CylinderGeometry(0.024, 0.024, wt.rearX * 1.9, 8), rimMat), 0, 0, 0, 0, 0, Math.PI / 2);
   place(rearAxle, new three.Mesh(new three.CylinderGeometry(0.135, 0.135, 0.024, 14), rimMat), -0.26, 0, 0, 0, 0, Math.PI / 2);
   place(rearAxle, new three.Mesh(new three.CylinderGeometry(0.07, 0.07, 0.03, 10), gunMat), -0.26, 0, 0, 0, 0, Math.PI / 2);
   optimizeStaticSubtree(three, rearAxle, { mergeVertexColors: true, keepRootDynamic: true, freezeMatrices: false, disposeReplaced: true });
   group.add(rearAxle);
-  const frontWheels = [buildFrontWheel(-0.58), buildFrontWheel(0.58)];
+  const frontWheels = [buildFrontWheel(-wt.frontX), buildFrontWheel(wt.frontX)];
   const rearWheels = [rearAxle];
 
   const liveRoots = new Set<THREE.Object3D>([steerWheelPivot, flamePair]);
