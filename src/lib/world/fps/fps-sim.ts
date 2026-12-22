@@ -1,5 +1,6 @@
 import { computeFpsBotInputInto } from "@/lib/world/fps/fps-bot-ai";
-import { applyFpsRemoteEvent, applyMobileAimAssist, collectFpsPickups, fireCombatantWeapon, handleFpsKill, stepRemoteFpsCombatant } from "@/lib/world/fps/fps-combat";
+import { applyMobileAimAssist, collectFpsPickups, fireCombatantWeapon } from "@/lib/world/fps/fps-combat";
+import { applyFpsRemoteEvent, emitFpsMovementAudio, stepRemoteFpsCombatant } from "@/lib/world/fps/fps-net";
 export { applyFpsRemoteEvent };
 import {
   awardFpsMoney,
@@ -14,27 +15,10 @@ import {
   stepCombatantPhysics,
 } from "@/lib/world/fps/fps-physics";
 import type {
-  FpsBuyItemId,
-  FpsCombatantState,
-  FpsControlSettings,
-  FpsExplosionVisual,
-  FpsGrenadeState,
-  FpsImpactVisual,
-  FpsInputState,
-  FpsKillFeedEntry,
-  FpsLiveFrame,
-  FpsLoadout,
-  FpsMatchConfig,
-  FpsMatchPhase,
-  FpsPickupState,
-  FpsPrimaryWeaponId,
-  FpsRealtimeFireEvent,
-  FpsRealtimeLeaveEvent,
-  FpsRealtimeMoveEvent,
-  FpsSoundCue,
-  FpsTeamId,
-  FpsTracerVisual,
-  FpsWeaponId,
+  FpsBuyItemId, FpsCombatantState, FpsControlSettings, FpsExplosionVisual,
+  FpsGrenadeState, FpsImpactVisual, FpsInputState, FpsKillFeedEntry, FpsLiveFrame,
+  FpsLoadout, FpsMatchConfig, FpsMatchPhase, FpsPickupState, FpsPrimaryWeaponId,
+  FpsRealtimeFireEvent, FpsSoundCue, FpsTeamId, FpsTracerVisual, FpsWeaponId,
 } from "@/lib/world/fps/fps-types";
 import { FPS_PRIMARY_WEAPON_IDS, getFpsWeaponSpec } from "@/lib/world/fps/fps-weapons";
 
@@ -457,7 +441,11 @@ export function stepFpsMatch(
     if (inp.throwHePressed) throwFpsGrenade(st, c, "he");
     if (inp.throwFlashPressed) throwFpsGrenade(st, c, "flash");
 
+    const wasGrounded = c.grounded;
+    const prevWalkPhase = c.walkPhase;
+    const preLandVy = c.vy;
     stepCombatantPhysics(c, inp.moveX, inp.moveZ, inp.jumpPressed, inp.crouchHeld, spec.moveSpeedMult, cDt, inp.sprintHeld);
+    emitFpsMovementAudio(st, c, wasGrounded, prevWalkPhase, preLandVy);
     const wantsFire = spec.automatic || (c.isSelf && isTouchDevice)
       ? inp.fireHeld || c.fireBufferTimer > 0
       : inp.fireJustPressed || c.fireBufferTimer > 0;

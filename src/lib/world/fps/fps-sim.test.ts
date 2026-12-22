@@ -28,6 +28,7 @@ import {
 import { FPS_CANYON_TOWER_Y } from "@/lib/world/fps/fps-canyon-layout";
 import { getFpsAutoBuySequence } from "@/lib/world/fps/fps-economy";
 import { setActiveFpsMap } from "@/lib/world/fps/fps-maps";
+import { computeFpsSpatialPan } from "@/lib/world/fps/fps-net";
 import {
   computeFpsRankTier,
   computeHeadshotPct,
@@ -352,5 +353,58 @@ describe("OJT Deathmap Arena FPS simulation & physics", () => {
 
     // Reset active map back to default for subsequent tests
     setActiveFpsMap("cs_deathmap");
+  });
+
+  it("computes spatial stereo panning, silent crouch footsteps, and remote reload/K-D sync", () => {
+    // Facing +Z (yaw = 0): right vector is (-1, 0), left vector is (+1, 0)
+    const listener = { x: 0, z: 0, yaw: 0 };
+    expect(computeFpsSpatialPan(listener, -10, 0)).toBeGreaterThan(0.8);
+    expect(computeFpsSpatialPan(listener, 10, 0)).toBeLessThan(-0.8);
+    expect(Math.abs(computeFpsSpatialPan(listener, 0, 10))).toBeLessThan(0.05);
+
+    const cfg = createDefaultFpsConfig("ffa");
+    cfg.isMultiplayer = true;
+    cfg.roomId = "room-test";
+    const st = createFpsMatchState(cfg, "u1", "Kurt");
+    st.phase = "playing";
+    const self = st.combatants[0]!;
+    self.x = 0; self.y = 0; self.z = 0; self.yaw = 0;
+
+    // Running produces footsteps; crouching produces silent stealth movement
+    let runSteps = 0;
+    const runInp = emptyInput();
+    runInp.moveZ = 1;
+    for (let i = 0; i < 30; i += 1) {
+      stepFpsMatch(st, runInp, DEFAULT_FPS_CONTROL_SETTINGS, 0.03);
+      runSteps += st.cues.filter((c) => c.kind === "footstep").length;
+    }
+    expect(runSteps).toBeGreaterThan(0);
+
+    let crouchSteps = 0;
+    const crouchInp = emptyInput();
+    crouchInp.moveZ = 1;
+    crouchInp.crouchHeld = true;
+    for (let i = 0; i < 30; i += 1) {
+      stepFpsMatch(st, crouchInp, DEFAULT_FPS_CONTROL_SETTINGS, 0.03);
+      crouchSteps += st.cues.filter((c) => c.kind === "footstep").length;
+    }
+    expect(crouchSteps).toBe(0);
+
+    // Remote player move syncs reload animation state and K/D scoreboard counts
+    applyFpsRemoteEvent(st, {
+      type: "fps_move",
+      roomId: "room-test",
+      userId: "u2",
+      name: "Teammate",
+      team: "ffa",
+      x: 5, y: 0, z: 5, vx: 2, vz: 0, yaw: 0, pitch: 0,
+      crouching: false, sprinting: true, reloading: true,
+      weapon: "m4a1", alive: true, hp: 90, armor: 80, kills: 4, deaths: 1,
+    });
+    const remote = st.combatants.find((c) => c.id === "u2")!;
+    expect(remote).toBeDefined();
+    expect(remote.reloadTimer).toBeGreaterThan(0);
+    expect(remote.kills).toBe(4);
+    expect(remote.deaths).toBe(1);
   });
 });

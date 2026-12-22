@@ -310,27 +310,14 @@ export type FpsMatchPhase = "countdown" | "playing" | "round_end" | "finished";
 
 export interface FpsSoundCue {
   kind:
-    | "fire"
-    | "reload"
-    | "reload_mag_out"
-    | "reload_mag_in"
-    | "reload_bolt"
-    | "equip"
-    | "empty"
-    | "hit_body"
-    | "hit_head"
-    | "kill"
-    | "pickup"
-    | "hurt"
-    | "grenade_bounce"
-    | "explosion"
-    | "flashbang"
-    | "buy"
-    | "buy_fail"
-    | "round_start"
-    | "victory";
+    | "fire" | "reload" | "reload_mag_out" | "reload_mag_in" | "reload_bolt"
+    | "equip" | "empty" | "hit_body" | "hit_head" | "kill" | "pickup" | "hurt"
+    | "grenade_bounce" | "explosion" | "flashbang" | "buy" | "buy_fail"
+    | "round_start" | "victory" | "footstep" | "land";
   weapon?: FpsWeaponId;
   volume?: number;
+  /** Stereo pan in [-1 (left), 1 (right)] relative to player facing. */
+  pan?: number;
 }
 
 export interface FpsLiveFrame {
@@ -378,10 +365,13 @@ export interface FpsRealtimeMoveEvent {
   pitch: number;
   crouching: boolean;
   sprinting?: boolean;
+  reloading?: boolean;
   weapon: FpsWeaponId;
   alive: boolean;
   hp: number;
   armor: number;
+  kills?: number;
+  deaths?: number;
 }
 
 export interface FpsRealtimeFireEvent {

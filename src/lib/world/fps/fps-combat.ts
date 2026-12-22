@@ -1,17 +1,15 @@
 import { awardFpsMoney, getKillCashReward } from "@/lib/world/fps/fps-economy";
+import { computeFpsSpatialPan } from "@/lib/world/fps/fps-net";
 import {
   FPS_MAX_PITCH,
   raycastFpsShotInto,
   type FpsRayHit,
 } from "@/lib/world/fps/fps-physics";
-import { createCombatant, equipFpsWeapon, type FpsMatchState } from "@/lib/world/fps/fps-sim";
+import { equipFpsWeapon, type FpsMatchState } from "@/lib/world/fps/fps-sim";
 import type {
   FpsCombatantState,
   FpsControlSettings,
   FpsInputState,
-  FpsRealtimeFireEvent,
-  FpsRealtimeLeaveEvent,
-  FpsRealtimeMoveEvent,
   FpsWeaponId,
 } from "@/lib/world/fps/fps-types";
 import { getFpsWeaponSpec } from "@/lib/world/fps/fps-weapons";
@@ -151,16 +149,22 @@ export function fireCombatantWeapon(st: FpsMatchState, c: FpsCombatantState): vo
   } else {
     const self = st.combatants[0]!;
     const dist = Math.hypot(c.x - self.x, c.z - self.z);
-    if (dist < 62) {
-      st.cues.push({ kind: "fire", weapon: c.weapon, volume: Math.max(0.12, 1 - dist / 65) * 0.55 });
+    if (dist < 66) {
+      st.cues.push({
+        kind: "fire",
+        weapon: c.weapon,
+        volume: Math.max(0.12, 1 - dist / 68) * 0.58,
+        pan: computeFpsSpatialPan(self, c.x, c.z),
+      });
     }
   }
 
+  // Counter-strafing precision snap: stopping below 1.15 m/s locks crisp first-shot accuracy (classic CS!)
   const speed = Math.hypot(c.vx, c.vz);
-  const moveFactor = Math.min(1.25, speed / 7.2) + (c.grounded ? 0 : 0.85);
+  const moveFactor = (speed < 1.15 ? 0 : Math.min(1.25, (speed - 0.8) / 6.4)) + (c.grounded ? 0 : 0.85);
   const spread =
     (spec.baseSpreadRad + spec.moveSpreadRad * moveFactor + c.spreadBloom) *
-    (c.scoped ? 0.16 : c.crouching ? 0.65 : c.sprinting ? 1.45 : 1.0);
+    (c.scoped ? 0.14 : c.crouching ? 0.62 : c.sprinting ? 1.48 : 1.0);
 
   const ox = c.x;
   const oy = c.y + c.eyeHeight;
@@ -213,7 +217,12 @@ export function fireCombatantWeapon(st: FpsMatchState, c: FpsCombatantState): vo
     if (hit.targetId) {
       const victim = st.combatants.find((u) => u.id === hit.targetId);
       if (victim && victim.alive && victim.spawnShieldTimer <= 0) {
-        const rawDmg = Math.round(spec.damage * (hit.headshot ? spec.headshotMult : 1));
+        // Realistic distance damage falloff (shotguns/SMGs fall off at long range; snipers/rifles hold lethal)
+        const falloffStart = spec.pellets > 1 ? 10 : spec.hasScope ? 55 : spec.id === "mp5" || spec.id === "p90" ? 18 : 28;
+        const falloffFactor = hit.dist > falloffStart
+          ? Math.max(spec.pellets > 1 ? 0.45 : 0.72, 1 - ((hit.dist - falloffStart) / Math.max(12, spec.rangeM)) * 0.45)
+          : 1;
+        const rawDmg = Math.round(spec.damage * falloffFactor * (hit.headshot ? spec.headshotMult : 1));
         const armorAbsorb =
           victim.armor > 0
             ? Math.min(victim.armor, Math.round(rawDmg * (1 - spec.armorPenetration) * 0.55))
@@ -221,8 +230,13 @@ export function fireCombatantWeapon(st: FpsMatchState, c: FpsCombatantState): vo
         const hpDmg = Math.max(1, rawDmg - armorAbsorb);
         victim.armor = Math.max(0, victim.armor - armorAbsorb);
         victim.hp = Math.max(0, victim.hp - hpDmg);
+        // Classic CS bullet tagging: brief horizontal speed slowdown on hit
+        victim.vx *= 0.62;
+        victim.vz *= 0.62;
         victim.hitFlashTimer = 0.18;
         victim.hurtFlinchTimer = 0.18;
+        victim.hurtAngleRad = Math.atan2(c.x - victim.x, c.z - victim.z) - victim.yaw;
+        victim.hurtIndicatorTimer = 0.65;
         victim.buyZoneLockTimer = 5.0;
         victim.inBuyZone = false;
         lastHitTargetId = victim.id;
@@ -237,8 +251,6 @@ export function fireCombatantWeapon(st: FpsMatchState, c: FpsCombatantState): vo
           st.cues.push({ kind: hit.headshot ? "hit_head" : "hit_body" });
         }
         if (victim.isSelf) {
-          victim.hurtAngleRad = Math.atan2(c.x - victim.x, c.z - victim.z) - victim.yaw;
-          victim.hurtIndicatorTimer = 0.65;
           st.cues.push({ kind: "hurt" });
         }
         if (victim.hp <= 0) {
@@ -365,106 +377,5 @@ export function collectFpsPickups(st: FpsMatchState, c: FpsCombatantState): void
         }
       }
     }
-  }
-}
-
-/** Smooth 60Hz exponential interpolation + capped velocity dead-reckoning for remote human teammates. */
-export function stepRemoteFpsCombatant(st: FpsMatchState, c: FpsCombatantState, dt: number): void {
-  c.netSilenceSec = (c.netSilenceSec ?? 0) + dt;
-  if (c.netTargetX === undefined || c.netTargetY === undefined || c.netTargetZ === undefined) return;
-  // Cap dead-reckoning extrapolation at 0.16s so packet jitter glides smoothly without wall-clipping
-  if (c.netSilenceSec <= 0.16) {
-    c.netTargetX += (c.netTargetVx ?? 0) * dt;
-    c.netTargetZ += (c.netTargetVz ?? 0) * dt;
-  }
-  const posAlpha = 1 - Math.exp(-18 * dt);
-  const rotAlpha = 1 - Math.exp(-22 * dt);
-  const prevX = c.x;
-  const prevZ = c.z;
-  c.x += (c.netTargetX - c.x) * posAlpha;
-  c.y += (c.netTargetY - c.y) * posAlpha;
-  c.z += (c.netTargetZ - c.z) * posAlpha;
-
-  let dYaw = (c.netTargetYaw ?? c.yaw) - c.yaw;
-  while (dYaw > Math.PI) dYaw -= Math.PI * 2;
-  while (dYaw < -Math.PI) dYaw += Math.PI * 2;
-  c.yaw += dYaw * rotAlpha;
-  c.pitch += ((c.netTargetPitch ?? c.pitch) - c.pitch) * rotAlpha;
-
-  // Derive smooth local velocity & stride walkPhase so 3D opponent limbs animate fluidly at 60 FPS
-  c.vx = (c.x - prevX) / Math.max(0.001, dt);
-  c.vz = (c.z - prevZ) / Math.max(0.001, dt);
-  const horizSpeed = Math.hypot(c.vx, c.vz);
-  if (horizSpeed > 0.35 && c.alive) {
-    c.walkPhase += Math.min(12, horizSpeed) * dt * 1.45;
-  }
-  // Auto-prune disconnected peers after 14s of silence
-  if (c.netSilenceSec > 14) {
-    const idx = st.combatants.indexOf(c);
-    if (idx >= 1) st.combatants.splice(idx, 1);
-  }
-}
-
-export function applyFpsRemoteEvent(
-  st: FpsMatchState, ev: FpsRealtimeMoveEvent | FpsRealtimeFireEvent | FpsRealtimeLeaveEvent,
-): void {
-  if (st.config.roomId && ev.roomId !== st.config.roomId) return;
-  if (ev.type === "fps_leave") {
-    const idx = st.combatants.findIndex((c) => c.id === ev.userId && !c.isSelf);
-    if (idx >= 1) st.combatants.splice(idx, 1);
-    return;
-  }
-  if (ev.type === "fps_move") {
-    let remote = st.combatants.find((c) => c.id === ev.userId);
-    const isNew = !remote;
-    if (!remote) {
-      const botIdx = st.combatants.findIndex((c) => c.isBot);
-      const created = createCombatant(ev.userId, ev.name, false, false, ev.team, { primary: "ak47", secondary: "deagle" }, st.combatants.length, st.combatants);
-      if (botIdx >= 1) st.combatants[botIdx] = created;
-      else st.combatants.push(created);
-      remote = created;
-    }
-    const jumpDistSq = (ev.x - remote.x) ** 2 + (ev.z - remote.z) ** 2;
-    if (isNew || jumpDistSq > 56) {
-      // Snap cleanly on initial join or respawn teleport
-      remote.x = ev.x; remote.y = ev.y; remote.z = ev.z;
-      remote.yaw = ev.yaw; remote.pitch = ev.pitch;
-    }
-    remote.netTargetX = ev.x; remote.netTargetY = ev.y; remote.netTargetZ = ev.z;
-    remote.netTargetYaw = ev.yaw; remote.netTargetPitch = ev.pitch;
-    remote.netTargetVx = ev.vx ?? 0; remote.netTargetVz = ev.vz ?? 0;
-    remote.netSilenceSec = 0;
-    remote.crouching = ev.crouching; remote.sprinting = Boolean(ev.sprinting);
-    remote.weapon = ev.weapon;
-    if (remote.alive && !ev.alive) remote.deathAnimTimer = 0.48;
-    remote.alive = ev.alive; remote.hp = ev.hp; remote.armor = ev.armor;
-    return;
-  }
-  st.tracers.push({
-    id: st.nextFxId++, x0: ev.x0, y0: ev.y0, z0: ev.z0, x1: ev.x1, y1: ev.y1, z1: ev.z1,
-    ttl: ev.weapon === "awp" || ev.weapon === "scout" ? 0.16 : 0.08,
-    maxTtl: ev.weapon === "awp" || ev.weapon === "scout" ? 0.16 : 0.08,
-    isSniper: ev.weapon === "awp" || ev.weapon === "scout", isHeadshot: Boolean(ev.headshot),
-  });
-  const attacker = st.combatants.find((c) => c.id === ev.userId);
-  const self = st.combatants[0];
-  if (attacker) {
-    attacker.muzzleFlashTimer = 0.065;
-    attacker.radarPingTimer = 1.9;
-    if (self) {
-      const dist = Math.hypot(attacker.x - self.x, attacker.z - self.z);
-      if (dist < 65) {
-        st.cues.push({ kind: "fire", weapon: ev.weapon, volume: Math.max(0.14, 1 - dist / 68) * 0.65 });
-      }
-    }
-  }
-  if (self && ev.hitUserId === self.id && ev.damage && self.alive && self.spawnShieldTimer <= 0) {
-    self.hp = Math.max(0, self.hp - ev.damage);
-    self.buyZoneLockTimer = 5.0;
-    self.inBuyZone = false;
-    self.hurtIndicatorTimer = 0.65;
-    if (attacker) self.hurtAngleRad = Math.atan2(attacker.x - self.x, attacker.z - self.z) - self.yaw;
-    st.cues.push({ kind: "hurt" });
-    if (self.hp <= 0 && attacker) handleFpsKill(st, attacker, self, ev.weapon, Boolean(ev.headshot));
   }
 }

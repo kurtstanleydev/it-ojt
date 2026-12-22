@@ -160,6 +160,19 @@ export function computeFpsBotInputInto(
       out.crouchHeld = true;
     }
 
+    // Tactical HE grenade lob on Veteran/Global when enemy is mid-range
+    if (
+      difficulty !== "rookie" &&
+      bot.heGrenades > 0 &&
+      dist > 11 &&
+      dist < 28 &&
+      bot.aiReactionTimer <= 0 &&
+      Math.abs(yawDiff) < 0.16 &&
+      Math.random() < dt * (difficulty === "global" ? 0.32 : 0.16)
+    ) {
+      out.throwHePressed = true;
+    }
+
     // Switch to sidearm mid-duel if primary mag runs dry instead of standing still reloading
     if (bot.ammoInMag <= 0 && bot.weapon === bot.loadout.primary && bot.ammoByWeapon.deagle.mag > 0) {
       out.reloadPressed = false;
@@ -181,6 +194,14 @@ export function computeFpsBotInputInto(
   }
 
   bot.aiLastSeenTargetId = null;
+
+  // 1b. Rear-damage awareness: turn quickly toward attacker when hit from behind
+  if (bot.hurtIndicatorTimer > 0.35 && difficulty !== "rookie") {
+    const turnDiff = wrapAngle(bot.hurtAngleRad);
+    out.lookDeltaX = turnDiff * Math.min(1, prof.turnSpeed * 1.15 * dt);
+    out.moveX = bot.aiStrafeDir * 0.7;
+    return;
+  }
 
   // 2. Patrol / flank via waypoint graph (or seek nearby medkit/armor/ammo when low)
   let goalX = 0;
@@ -230,6 +251,7 @@ export function computeFpsBotInputInto(
   out.lookDeltaX = yawDiff * Math.min(1, prof.turnSpeed * 0.75 * dt);
   out.lookDeltaY = -bot.pitch * Math.min(1, 5 * dt);
   out.moveZ = 0.92;
+  out.sprintHeld = Math.abs(yawDiff) < 0.45;
   if (Math.hypot(bot.vx, bot.vz) < 0.7 && bot.grounded) {
     out.jumpPressed = true;
   }

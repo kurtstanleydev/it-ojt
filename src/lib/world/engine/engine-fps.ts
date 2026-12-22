@@ -454,8 +454,9 @@ export function stepActiveFpsMatch(ctx: EngineContext, nowMs: number, dt: number
   playFpsSoundCues(st.cues);
 
   if (st.config.isMultiplayer && st.config.roomId && ctx.state.onFpsRealtimeSend) {
+    const firedThisTick = Boolean(st.pendingLocalFire);
     if (st.pendingLocalFire) ctx.state.onFpsRealtimeSend(st.pendingLocalFire);
-    if (nowMs - ctx.fps.moveBroadcastAt >= 50) {
+    if (firedThisTick || nowMs - ctx.fps.moveBroadcastAt >= 50) {
       ctx.fps.moveBroadcastAt = nowMs;
       const self = st.combatants[0]!;
       ctx.state.onFpsRealtimeSend({
@@ -463,24 +464,26 @@ export function stepActiveFpsMatch(ctx: EngineContext, nowMs: number, dt: number
         x: Math.round(self.x * 100) / 100, y: Math.round(self.y * 100) / 100, z: Math.round(self.z * 100) / 100,
         vx: Math.round(self.vx * 100) / 100, vz: Math.round(self.vz * 100) / 100,
         yaw: Math.round(self.yaw * 1000) / 1000, pitch: Math.round(self.pitch * 1000) / 1000,
-        crouching: self.crouching, sprinting: self.sprinting, weapon: self.weapon,
-        alive: self.alive, hp: self.hp, armor: self.armor,
+        crouching: self.crouching, sprinting: self.sprinting, reloading: self.reloadTimer > 0,
+        weapon: self.weapon, alive: self.alive, hp: self.hp, armor: self.armor,
+        kills: self.kills, deaths: self.deaths,
       });
     }
   }
 
-  const frame = snapshotFpsFrame(st);
-  ctx.fps.frame = frame;
-  ctx.fps.arena.syncFrame(frame, nowMs * 0.001, ctx.activeQuality, dt);
+  // Zero-GC 60Hz 3D sync directly from live match state (avoids 60Hz deep-clone churn!)
+  ctx.fps.arena.syncFrame(st, nowMs * 0.001, ctx.activeQuality, dt);
   syncFpsFirstPersonCamera(ctx, dt, inp.moveX);
-  // Throttle dynamic sun shadow frustum update on mobile for smoother frame pacing
+  const selfPos = st.combatants[0]!;
   if (!ctx.isCompactDevice || nowMs - ctx.fps.lastFrameEmitAt >= 180) {
-    updateDynamicSunShadow(ctx, frame.self.x, frame.self.z);
+    updateDynamicSunShadow(ctx, selfPos.x, selfPos.z);
   }
 
   const hudIntervalMs = ctx.isCompactDevice ? 66 : 33;
   if (nowMs - ctx.fps.lastFrameEmitAt >= hudIntervalMs || st.cues.length > 0 || st.phase !== "playing") {
     ctx.fps.lastFrameEmitAt = nowMs;
+    const frame = snapshotFpsFrame(st);
+    ctx.fps.frame = frame;
     ctx.state.onFpsFrameChange?.(frame);
   }
   return true;

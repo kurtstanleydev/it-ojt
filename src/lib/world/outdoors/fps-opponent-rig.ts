@@ -19,9 +19,13 @@ export interface FpsOpponentAssetCache {
   hpBgGeo: THREE.PlaneGeometry;
   hpFillGeo: THREE.PlaneGeometry;
   shieldGeo: THREE.RingGeometry;
-  rifleGeo: THREE.BoxGeometry;
-  sniperGeo: THREE.BoxGeometry;
-  pistolGeo: THREE.BoxGeometry;
+  rifleBodyGeo: THREE.BoxGeometry;
+  rifleBarrelGeo: THREE.CylinderGeometry;
+  rifleMagGeo: THREE.BoxGeometry;
+  sniperBarrelGeo: THREE.CylinderGeometry;
+  sniperScopeGeo: THREE.CylinderGeometry;
+  pistolSlideGeo: THREE.BoxGeometry;
+  pistolGripGeo: THREE.BoxGeometry;
   knifeGeo: THREE.BoxGeometry;
   flashGeo: THREE.OctahedronGeometry;
   skinMat: THREE.MeshLambertMaterial;
@@ -29,6 +33,7 @@ export interface FpsOpponentAssetCache {
   bootMat: THREE.MeshLambertMaterial;
   helmetMat: THREE.MeshLambertMaterial;
   gunMat: THREE.MeshLambertMaterial;
+  gunAccentMat: THREE.MeshLambertMaterial;
   pouchMat: THREE.MeshLambertMaterial;
   hpBgMat: THREE.MeshBasicMaterial;
   shieldMat: THREE.MeshBasicMaterial;
@@ -41,9 +46,10 @@ export interface ArticulatedOpponentRig {
   leftLeg: THREE.Group;
   rightLeg: THREE.Group;
   upperBody: THREE.Group;
+  headGroup: THREE.Group;
   armsGroup: THREE.Group;
   vestMat: THREE.MeshStandardMaterial;
-  weaponMeshes: Record<"rifle" | "sniper" | "pistol" | "knife", THREE.Mesh>;
+  weaponMeshes: Record<"rifle" | "sniper" | "pistol" | "knife", THREE.Group>;
   muzzleFlash: THREE.Mesh;
   hpFill: THREE.Mesh;
   hpBarGroup: THREE.Group;
@@ -52,6 +58,13 @@ export interface ArticulatedOpponentRig {
 }
 
 export function createFpsOpponentAssetCache(three: typeof THREE): FpsOpponentAssetCache {
+  const rifleBarrelGeo = new three.CylinderGeometry(0.018, 0.02, 0.42, 6);
+  rifleBarrelGeo.rotateX(Math.PI * 0.5);
+  const sniperBarrelGeo = new three.CylinderGeometry(0.018, 0.022, 0.68, 6);
+  sniperBarrelGeo.rotateX(Math.PI * 0.5);
+  const sniperScopeGeo = new three.CylinderGeometry(0.028, 0.026, 0.3, 6);
+  sniperScopeGeo.rotateX(Math.PI * 0.5);
+
   return {
     legGeo: new three.BoxGeometry(0.22, 0.48, 0.24),
     bootGeo: new three.BoxGeometry(0.24, 0.14, 0.3),
@@ -70,20 +83,25 @@ export function createFpsOpponentAssetCache(three: typeof THREE): FpsOpponentAss
     hpBgGeo: new three.PlaneGeometry(0.86, 0.11),
     hpFillGeo: new three.PlaneGeometry(0.82, 0.075),
     shieldGeo: new three.RingGeometry(0.45, 0.56, 18),
-    rifleGeo: new three.BoxGeometry(0.08, 0.11, 0.78),
-    sniperGeo: new three.BoxGeometry(0.085, 0.12, 1.05),
-    pistolGeo: new three.BoxGeometry(0.06, 0.09, 0.32),
-    knifeGeo: new three.BoxGeometry(0.03, 0.05, 0.34),
+    rifleBodyGeo: new three.BoxGeometry(0.075, 0.1, 0.52),
+    rifleBarrelGeo,
+    rifleMagGeo: new three.BoxGeometry(0.045, 0.17, 0.07),
+    sniperBarrelGeo,
+    sniperScopeGeo,
+    pistolSlideGeo: new three.BoxGeometry(0.052, 0.065, 0.28),
+    pistolGripGeo: new three.BoxGeometry(0.044, 0.12, 0.065),
+    knifeGeo: new three.BoxGeometry(0.026, 0.048, 0.34),
     flashGeo: new three.OctahedronGeometry(0.11, 0),
     skinMat: new three.MeshLambertMaterial({ color: "#F6D5B0" }),
     pantsMat: new three.MeshLambertMaterial({ color: "#1E293B" }),
     bootMat: new three.MeshLambertMaterial({ color: "#0F172A" }),
     helmetMat: new three.MeshLambertMaterial({ color: "#334155" }),
     gunMat: new three.MeshLambertMaterial({ color: "#111827" }),
+    gunAccentMat: new three.MeshLambertMaterial({ color: "#52525B" }),
     pouchMat: new three.MeshLambertMaterial({ color: "#475569" }),
     hpBgMat: new three.MeshBasicMaterial({ color: "#0F172A", side: three.DoubleSide }),
     shieldMat: new three.MeshBasicMaterial({ color: "#38BDF8", side: three.DoubleSide, transparent: true, opacity: 0.7 }),
-    flashMat: new three.MeshBasicMaterial({ color: "#FDE047" }),
+    flashMat: new three.MeshBasicMaterial({ color: "#FEF08A" }),
   };
 }
 
@@ -96,7 +114,7 @@ function weaponCategory(w: FpsWeaponId): "rifle" | "sniper" | "pistol" | "knife"
 
 /**
  * Creates a stylized articulated tactical fighter rig (~1.68m tall, matching physics hitbox 1:1)
- * using shared BufferGeometries for near-zero GPU memory and draw overhead.
+ * with multi-part weapon silhouettes, articulated head aim tracking, and reload animations.
  */
 export function createArticulatedOpponentRig(
   three: typeof THREE,
@@ -162,21 +180,20 @@ export function createArticulatedOpponentRig(
   const shR = new three.Mesh(cache.shoulderGeo, vestMat);
   shR.position.set(0.36, 0.44, 0);
 
-  // Head + tactical helmet + NVG mount + glowing visor (matches head sphere at y ~ 1.44)
+  // Articulated head group pivoted at neck (tracks aim pitch!)
+  const headGroup = new three.Group();
+  headGroup.position.set(0, 0.84, 0);
   const head = new three.Mesh(cache.headGeo, cache.skinMat);
-  head.position.y = 0.84;
   head.castShadow = castShadow;
-
   const helmet = new three.Mesh(cache.helmetGeo, cache.helmetMat);
-  helmet.position.y = 0.87;
-
+  helmet.position.y = 0.03;
   const nvg = new three.Mesh(cache.nvgGeo, cache.bootMat);
-  nvg.position.set(0, 1.04, 0.24);
-
+  nvg.position.set(0, 0.2, 0.24);
   const visor = new three.Mesh(cache.visorGeo, vestMat);
-  visor.position.set(0, 0.85, 0.22);
+  visor.position.set(0, 0.01, 0.22);
+  headGroup.add(head, helmet, nvg, visor);
 
-  // Aiming arms + switchable held weapon silhouettes
+  // Aiming arms + multi-part weapon silhouettes
   const armsGroup = new three.Group();
   armsGroup.position.set(0, 0.4, 0.12);
   const armR = new three.Mesh(cache.armGeo, cache.pantsMat);
@@ -185,24 +202,46 @@ export function createArticulatedOpponentRig(
   armL.position.set(-0.22, -0.05, 0.22);
   armL.rotation.y = 0.42;
 
-  const rifle = new three.Mesh(cache.rifleGeo, cache.gunMat);
-  rifle.position.set(0.24, -0.02, 0.38);
-  const sniper = new three.Mesh(cache.sniperGeo, cache.gunMat);
-  sniper.position.set(0.24, -0.01, 0.48);
+  const rifle = new three.Group();
+  rifle.position.set(0.24, -0.02, 0.34);
+  const rBody = new three.Mesh(cache.rifleBodyGeo, cache.gunMat);
+  const rBarrel = new three.Mesh(cache.rifleBarrelGeo, cache.gunAccentMat);
+  rBarrel.position.set(0, 0.015, 0.38);
+  const rMag = new three.Mesh(cache.rifleMagGeo, cache.gunAccentMat);
+  rMag.position.set(0, -0.1, 0.08);
+  rMag.rotation.x = 0.18;
+  rifle.add(rBody, rBarrel, rMag);
+
+  const sniper = new three.Group();
+  sniper.position.set(0.24, -0.01, 0.38);
+  const sBody = new three.Mesh(cache.rifleBodyGeo, cache.helmetMat);
+  const sBarrel = new three.Mesh(cache.sniperBarrelGeo, cache.gunMat);
+  sBarrel.position.set(0, 0.015, 0.52);
+  const sScope = new three.Mesh(cache.sniperScopeGeo, cache.gunMat);
+  sScope.position.set(0, 0.085, 0.06);
+  sniper.add(sBody, sBarrel, sScope);
   sniper.visible = false;
-  const pistol = new three.Mesh(cache.pistolGeo, cache.gunMat);
+
+  const pistol = new three.Group();
   pistol.position.set(0.24, -0.01, 0.34);
+  const pSlide = new three.Mesh(cache.pistolSlideGeo, cache.gunAccentMat);
+  const pGrip = new three.Mesh(cache.pistolGripGeo, cache.gunMat);
+  pGrip.position.set(0, -0.075, -0.06);
+  pGrip.rotation.x = -0.22;
+  pistol.add(pSlide, pGrip);
   pistol.visible = false;
-  const knife = new three.Mesh(cache.knifeGeo, cache.pouchMat);
+
+  const knife = new three.Group();
   knife.position.set(0.28, -0.04, 0.3);
+  knife.add(new three.Mesh(cache.knifeGeo, cache.pouchMat));
   knife.visible = false;
 
   const muzzleFlash = new three.Mesh(cache.flashGeo, cache.flashMat);
-  muzzleFlash.position.set(0.24, 0.0, 0.84);
+  muzzleFlash.position.set(0.24, 0.0, 0.88);
   muzzleFlash.visible = false;
 
   armsGroup.add(armR, armL, rifle, sniper, pistol, knife, muzzleFlash);
-  upperBody.add(torso, vest, pouchL, pouchR, pack, antenna, shL, shR, head, helmet, nvg, visor, armsGroup);
+  upperBody.add(torso, vest, pouchL, pouchR, pack, antenna, shL, shR, headGroup, armsGroup);
 
   // Overhead compact HP bar
   const hpBarGroup = new three.Group();
@@ -221,7 +260,6 @@ export function createArticulatedOpponentRig(
   shieldRing.visible = false;
 
   root.add(hpBarGroup, shieldRing);
-  // Prevent articulated limbs/weapons from frustum-culling pop-out at close range or steep angles
   root.traverse((obj) => {
     if ((obj as THREE.Mesh).isMesh) obj.frustumCulled = false;
   });
@@ -232,6 +270,7 @@ export function createArticulatedOpponentRig(
     leftLeg,
     rightLeg,
     upperBody,
+    headGroup,
     armsGroup,
     vestMat,
     weaponMeshes: { rifle, sniper, pistol, knife },
@@ -256,7 +295,6 @@ export function syncArticulatedOpponentRig(
   rig.root.rotation.y = c.yaw;
 
   if (dying) {
-    // Smooth death collapse onto floor over 0.48s
     const t = Math.min(1, 1 - c.deathAnimTimer / 0.48);
     const ease = 1 - (1 - t) * (1 - t);
     rig.bodyPivot.rotation.set(-ease * 1.48, 0, ease * 0.28);
@@ -270,19 +308,25 @@ export function syncArticulatedOpponentRig(
   rig.bodyPivot.rotation.set(0, 0, 0);
   rig.bodyPivot.position.y = 0;
 
-  // Walk cycle stride swing & crouch posture
+  // Walk cycle stride swing, sprint lean, & crouch posture
   const speed = Math.min(1, Math.hypot(c.vx, c.vz) / 6.5);
-  const stride = Math.sin(c.walkPhase) * 0.62 * speed;
-  rig.leftLeg.rotation.x = stride + (c.crouching ? -0.45 : 0);
-  rig.rightLeg.rotation.x = -stride + (c.crouching ? -0.45 : 0);
+  const stride = Math.sin(c.walkPhase) * 0.65 * speed;
+  rig.leftLeg.rotation.x = stride + (c.crouching ? -0.48 : 0);
+  rig.rightLeg.rotation.x = -stride + (c.crouching ? -0.48 : 0);
 
   const flinch = c.hurtFlinchTimer > 0 ? Math.sin((c.hurtFlinchTimer / 0.18) * Math.PI) : 0;
+  const sprintLean = c.sprinting ? 0.14 : 0;
   rig.upperBody.position.y = (c.crouching ? 0.36 : 0.58) + Math.abs(Math.cos(c.walkPhase)) * 0.03 * speed;
-  rig.upperBody.rotation.x = (c.crouching ? 0.12 : 0) - flinch * 0.32;
+  rig.upperBody.rotation.x = (c.crouching ? 0.14 : sprintLean) - flinch * 0.34;
   rig.upperBody.rotation.z = flinch * 0.14;
 
-  // Aim pitch on arms
-  rig.armsGroup.rotation.x = Math.max(-0.65, Math.min(0.65, -c.pitch));
+  // Head tracks aim pitch smoothly
+  rig.headGroup.rotation.x = Math.max(-0.5, Math.min(0.5, -c.pitch * 0.72));
+
+  // Aim pitch + visible reload tilt so players can visually spot reloading enemies!
+  const isReloading = c.reloadTimer > 0;
+  rig.armsGroup.rotation.x = Math.max(-0.65, Math.min(0.65, -c.pitch)) + (isReloading ? 0.42 : 0);
+  rig.armsGroup.rotation.z = isReloading ? 0.32 : 0;
 
   // Emissive hit flash feedback on vest
   if (c.hitFlashTimer > 0) {
@@ -300,7 +344,7 @@ export function syncArticulatedOpponentRig(
   rig.weaponMeshes.knife.visible = cat === "knife";
   rig.muzzleFlash.visible = c.muzzleFlashTimer > 0 && cat !== "knife";
   if (rig.muzzleFlash.visible) {
-    rig.muzzleFlash.position.z = cat === "sniper" ? 1.02 : cat === "pistol" ? 0.52 : 0.8;
+    rig.muzzleFlash.position.z = cat === "sniper" ? 1.12 : cat === "pistol" ? 0.54 : 0.88;
     rig.muzzleFlash.rotation.z += 0.7;
   }
 

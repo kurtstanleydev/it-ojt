@@ -16,7 +16,7 @@
 | Layout, hitboxes, pathfinding, realtime helpers | `src/lib/world/world.test.ts` |
 | Visual WebGL2 + DOM HUD | `npm run verify:visual -- --presets=badm,kart,island` |
 
-## `src/lib/world` (277 files)
+## `src/lib/world` (279 files)
 
 ### (root)
 - `avatar-accessories.ts` (365L) — buildAvatarAccessory
@@ -35,7 +35,7 @@
 - `realtime-helpers.ts` (458L) — computeShopSpawnOffset, makeWorldActivityId, normalizeAvatarStyle
 - `sfx-basketball.ts` (191L) — releaseBasketballAudio, playBasketballSfx
 - `sfx-desk.ts` (103L) — playDeskCustomizeSfx, releaseDeskAudio
-- `sfx-fps.ts` (173L) — playFpsSoundCues, releaseFpsAudio
+- `sfx-fps.ts` (206L) — playFpsSoundCues, releaseFpsAudio
 - `sfx-kart.ts` (282L) — playKartBoxShatterSfx, playKartRouletteTickSfx, playKartItemLockSfx
 - `sfx-racquet.ts` (279L) — releaseRacquetAudio, playRacquetSfx
 - `sfx.ts` ([!499L]) — playWorldChime, playShopDoorChime, playJumpBoing
@@ -104,7 +104,7 @@
 - `engine/engine-basketball.ts` (82L) — stepBasketballCourtAvatar
 - `engine/engine-context.ts` (358L) — createInitialEngineContext
 - `engine/engine-fps-input.ts` (148L) — attachFpsInputs
-- `engine/engine-fps.ts` ([!487L]) — createFpsEngineRuntime, startFpsMatch, stopFpsMatch
+- `engine/engine-fps.ts` ([!490L]) — createFpsEngineRuntime, startFpsMatch, stopFpsMatch
 - `engine/engine-frame-avatars.ts` ([!484L]) — stepAvatarsAndAmbient
 - `engine/engine-frame-camera.ts` (459L) — stepCamera
 - `engine/engine-frame-sim.ts` ([!496L]) — stepSimulation
@@ -133,17 +133,18 @@
 - `exteriors/starsbak-exterior.ts` (295L) — buildStarsbakExterior
 
 ### fps
-- `fps/fps-bot-ai.ts` (236L) — computeFpsBotInputInto
+- `fps/fps-bot-ai.ts` (258L) — computeFpsBotInputInto
 - `fps/fps-canyon-layout.ts` (182L) — FPS_CANYON_HALF_X, FPS_CANYON_HALF_Z, FPS_CANYON_FORT_ROOF_Y
-- `fps/fps-combat.ts` ([!470L]) — handleFpsKill, fireCombatantWeapon, applyMobileAimAssist
+- `fps/fps-combat.ts` (381L) — handleFpsKill, fireCombatantWeapon, applyMobileAimAssist
 - `fps/fps-deathmap-layout.ts` (238L) — FPS_ARENA_HALF_SIZE, FPS_CATWALK_Y, FPS_DEATHMAP_BOXES
 - `fps/fps-economy.ts` (338L) — FPS_MAX_MONEY, FPS_BUY_CATALOG, getKillCashReward
 - `fps/fps-leaderboard-service.ts` (201L) — fpsMatchResultSchema, parseFpsCareerStats, mergeFpsMatchIntoCareer
 - `fps/fps-leaderboard-types.ts` (99L) — createEmptyModeBucket, createEmptyFpsCareerStats, computeFpsRankTier
 - `fps/fps-maps.ts` (102L) — FPS_MAPS, FPS_MAP_LIST, getActiveFpsMap
+- `fps/fps-net.ts` (227L) — computeFpsSpatialPan, emitFpsMovementAudio, stepRemoteFpsCombatant
 - `fps/fps-physics.ts` ([!488L]) — FPS_PLAYER_RADIUS, FPS_STAND_HEIGHT, FPS_CROUCH_HEIGHT
-- `fps/fps-sim.ts` ([!493L]) — createDefaultFpsConfig, createCombatant, createFpsMatchState
-- `fps/fps-types.ts` ([!492L]) — FPS_CONTROLS_STORAGE_KEY, DEFAULT_FPS_KEYBINDS, DEFAULT_FPS_CONTROL_SETTINGS
+- `fps/fps-sim.ts` ([!481L]) — createDefaultFpsConfig, createCombatant, createFpsMatchState
+- `fps/fps-types.ts` ([!482L]) — FPS_CONTROLS_STORAGE_KEY, DEFAULT_FPS_KEYBINDS, DEFAULT_FPS_CONTROL_SETTINGS
 - `fps/fps-weapons.ts` (429L) — FPS_WEAPONS, FPS_PRIMARY_WEAPON_IDS, getFpsWeaponSpec
 
 ### games
@@ -213,11 +214,12 @@
 - `outdoors/filipino-acnh-flora.ts` (230L) — buildFilipinoAcnhFlora
 - `outdoors/filipino-acnh-village.ts` (120L) — buildFilipinoAcnhVillage
 - `outdoors/foliage-instanced.ts` (460L) — buildInstancedFoliage
+- `outdoors/fps-arena-fx.ts` (306L) — createFpsArenaFxPool
 - `outdoors/fps-arena-props.ts` (212L) — addFpsArenaTacticalProps, addFpsCanyonTacticalProps
 - `outdoors/fps-compound.ts` (212L) — FPS_COMPOUND_POS, FPS_INTERACT_POS, buildFpsCompoundHitboxes
-- `outdoors/fps-deathmap-arena.ts` ([!498L]) — buildFullScaleFpsDeathmapArena
-- `outdoors/fps-opponent-rig.ts` (315L) — createFpsOpponentAssetCache, createArticulatedOpponentRig, syncArticulatedOpponentRig
-- `outdoors/fps-viewmodel.ts` (269L) — createFpsViewmodelRig
+- `outdoors/fps-deathmap-arena.ts` (339L) — buildFullScaleFpsDeathmapArena
+- `outdoors/fps-opponent-rig.ts` (359L) — createFpsOpponentAssetCache, createArticulatedOpponentRig, syncArticulatedOpponentRig
+- `outdoors/fps-viewmodel.ts` (293L) — createFpsViewmodelRig
 - `outdoors/fps-weapon-models-extra.ts` (194L) — buildExtraFpsWeaponModel
 - `outdoors/fps-weapon-models.ts` (372L) — createFpsWeaponMaterials, buildDetailedFpsWeaponModel
 - `outdoors/island-geometry.ts` (112L) — palmLeaf, palmTrunk, lagoonGeometry

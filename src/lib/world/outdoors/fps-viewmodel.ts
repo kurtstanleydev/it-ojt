@@ -50,14 +50,33 @@ export function createFpsViewmodelRig(three: typeof THREE): FpsViewmodelRig {
   }
 
   const flashMat = new three.MeshBasicMaterial({
-    color: "#FDE047",
+    color: "#FEF08A",
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.9,
+    depthWrite: false,
+    side: three.DoubleSide,
+  });
+  const flashCoreMat = new three.MeshBasicMaterial({
+    color: "#FFFFFF",
+    transparent: true,
+    opacity: 0.95,
     depthWrite: false,
   });
-  const muzzleFlash = new three.Mesh(new three.OctahedronGeometry(0.08, 0), flashMat);
+  const muzzleFlash = new three.Group();
+  const bladeGeo = new three.PlaneGeometry(0.18, 0.055);
+  const b1 = new three.Mesh(bladeGeo, flashMat);
+  const b2 = new three.Mesh(bladeGeo, flashMat);
+  b2.rotation.z = Math.PI * 0.5;
+  const b3 = new three.Mesh(bladeGeo, flashMat);
+  b3.rotation.z = Math.PI * 0.25;
+  const b4 = new three.Mesh(bladeGeo, flashMat);
+  b4.rotation.z = -Math.PI * 0.25;
+  const flashCore = new three.Mesh(new three.OctahedronGeometry(0.036, 0), flashCoreMat);
+  muzzleFlash.add(b1, b2, b3, b4, flashCore);
+  muzzleFlash.traverse((obj) => {
+    if ((obj as THREE.Mesh).isMesh) obj.frustumCulled = false;
+  });
   muzzleFlash.visible = false;
-  muzzleFlash.frustumCulled = false;
   pivot.add(muzzleFlash);
 
   const muzzleLight = new three.PointLight("#FDE047", 0, 5.5, 2);
@@ -75,6 +94,8 @@ export function createFpsViewmodelRig(three: typeof THREE): FpsViewmodelRig {
   let cycleT = 0;
   let strafeRoll = 0;
   let sprintBlend = 0;
+  let crouchBlend = 0;
+  let kickRoll = 0;
   let landDip = 0;
   let landVel = 0;
   let prevYaw = 0;
@@ -110,6 +131,7 @@ export function createFpsViewmodelRig(three: typeof THREE): FpsViewmodelRig {
         } else {
           kickZ = Math.min(0.13, 0.055 + spec.recoilPitchRad * 0.95);
           kickPitch = Math.min(0.28, 0.08 + spec.recoilPitchRad * 1.9);
+          kickRoll = (Math.random() - 0.5) * Math.min(0.14, 0.05 + spec.recoilPitchRad * 1.2);
           cycleT = 1;
         }
       }
@@ -142,13 +164,15 @@ export function createFpsViewmodelRig(three: typeof THREE): FpsViewmodelRig {
       // Decay recoil kick, slash, and weapon action cycle
       kickZ += (0 - kickZ) * Math.min(1, dt * 18);
       kickPitch += (0 - kickPitch) * Math.min(1, dt * 16);
+      kickRoll += (0 - kickRoll) * Math.min(1, dt * 18);
       slashT = Math.max(0, slashT - dt * 4.8);
       const cycleSpeed = currentWeapon === "awp" ? 1.05 : currentWeapon === "scout" ? 1.35 : currentWeapon === "shotgun" ? 1.8 : 9.5;
       cycleT = Math.max(0, cycleT - dt * cycleSpeed);
 
-      // Smooth ADS + sprint tilt + strafe banking + figure-8 walk bob
+      // Smooth ADS + sprint tilt + crouch tactical cant + strafe banking + figure-8 walk bob
       adsBlend += ((self.scoped ? 1 : 0) - adsBlend) * Math.min(1, dt * 16);
       sprintBlend += ((self.sprinting ? 1 : 0) - sprintBlend) * Math.min(1, dt * 11);
+      crouchBlend += ((self.crouching ? 1 : 0) - crouchBlend) * Math.min(1, dt * 12);
       strafeRoll += (-strafeInput * 0.065 - strafeRoll) * Math.min(1, dt * 12);
 
       const speed = Math.min(1, Math.hypot(self.vx, self.vz) / 7.2);
@@ -247,17 +271,17 @@ export function createFpsViewmodelRig(three: typeof THREE): FpsViewmodelRig {
       pivot.rotation.set(
         self.recoilPitch * 1.15 + kickPitch - equipEase * 0.52 + relRotX - Math.abs(slashRoll) * 0.32 - sprintBlend * 0.18 + swayY * 1.6,
         -self.recoilYaw * 0.95 + relRotY + slashRoll * 0.48 + sprintBlend * 0.38 - swayX * 2.2,
-        strafeRoll + relRotZ + slashRoll + sprintBlend * 0.14 - swayX * 1.4,
+        strafeRoll + kickRoll + crouchBlend * 0.065 * (1 - adsBlend) + relRotZ + slashRoll + sprintBlend * 0.14 - swayX * 1.4,
       );
 
       muzzleFlash.visible = self.muzzleFlashTimer > 0 && !isKnife;
       if (muzzleFlash.visible) {
         muzzleFlash.position.set(0, model.muzzleY, model.muzzleZ);
-        muzzleFlash.rotation.z += dt * 42;
-        const s = 0.75 + Math.random() * 0.55;
-        muzzleFlash.scale.set(s, s, s * 1.65);
+        muzzleFlash.rotation.z = Math.random() * Math.PI;
+        const s = 0.72 + Math.random() * 0.58;
+        muzzleFlash.scale.set(s, s, s);
         muzzleLight.position.set(0, model.muzzleY + 0.02, model.muzzleZ);
-        muzzleLight.intensity = allowDynamicLight ? 2.2 : 0;
+        muzzleLight.intensity = allowDynamicLight ? 2.4 : 0;
       } else if (muzzleLight.intensity > 0) {
         muzzleLight.intensity = 0;
       }
