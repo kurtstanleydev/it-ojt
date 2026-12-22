@@ -13,6 +13,11 @@ import {
   type GpProjectionOut,
   type PrecomputedGpLoop,
 } from "@/lib/world/vehicles/kart-gp-layout";
+import {
+  stepKartNonLinearFeatures,
+  type GpSurfaceZoneKind,
+  type KartCrateState,
+} from "@/lib/world/vehicles/kart-gp-nonlinear";
 import { getKartTrackSpec, type KartTrackId } from "@/lib/world/vehicles/kart-gp-tracks";
 import {
   stepKartBananaHazards,
@@ -97,8 +102,9 @@ export interface KartRaceState {
   turboStage: KartTurboStage; boostTimer: number; boostPeakKph: number;
   padCooldown: number; oilCooldown: number; rampCooldown: number;
   sweeperCooldown: number; airRingCooldown: number; pulseCooldown: number;
-  crusherCooldown: number; springPadCooldown: number;
+  crusherCooldown: number; springPadCooldown: number; cannonCooldown: number;
   wallHitCooldown: number; bumpCooldown: number; launchGraceTimer: number; itemPickupCooldown: number;
+  activeSurfaceZone: GpSurfaceZoneKind | null; inShortcut: boolean; crateStates: KartCrateState[];
   spinOutTimer: number; spinOutDuration: number; spinOutDir: -1 | 1;
   crashSpinTimer: number; crashSpinDuration: number; crashSpinDir: -1 | 1;
   dizzyTimer: number; invulnTimer: number; shieldTimer: number; starTimer: number;
@@ -311,33 +317,38 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
   }
   state.prevDriftHeld = driftHeld;
 
-  // Item Boxes (5 rows x 3), Boost Pads & Track Obstacles / Sweepers / Air Rings / Pulse Hazards / Crushers / Spring Pads
+  // Item Boxes (5 rows x 3), Boost Pads, Non-Linear Adventure Features & Track Obstacles
   stepKartBoxesAndPads(state, track, dt, nowMs);
+  stepKartNonLinearFeatures(state, track.nonLinear, chassis.jumpMult, dt);
   if (state.status === "racing") {
     stepKartCoins(state, dt);
     const inv = state.shieldTimer > 0 || state.starTimer > 0;
     const obs = resolveKartTrackObstacles(
       track, state.x, state.z, state.airY, inv, state.boostTimer > 0 || state.starTimer > 0, _obstacles, state.totalRaceSec,
     );
+    const prevAirVy = state.airVy;
     applyPlayerTrackObstacleHits(state, track, obs, isSpinLocked);
+    if (obs.hitRamp && state.airVy > prevAirVy) state.airVy *= chassis.jumpMult;
   }
 
-  // Speed, Coins (+1.5 kph), Magnet (+9 kph), Dune Hopper offroad immunity, Hyper Jet & Star dynamics
+  // Speed, Coins (+1.5 kph), Magnet (+9 kph), Tailwind (+18 kph), Shortcuts & Amplified Car Handling
   const boostActive = state.boostTimer > 0 || state.starTimer > 0 || state.hyperJetTimer > 0;
   if (boostActive && state.inkTimer > 0) state.inkTimer = 0;
   const coinBonus = state.coins * 1.5;
-  const draftBonus = (state.drafting && !state.offTrack ? 11 : 0) + (state.magnetTimer > 0 ? 9 : 0);
+  const windBonus = state.activeSurfaceZone === "wind" ? 18 : 0;
+  const draftBonus = (state.drafting && !state.offTrack ? 11 : 0) + (state.magnetTimer > 0 ? 9 : 0) + windBonus;
   const baseCap = BASE_MAX_KPH + chassis.topSpeedDeltaKph + coinBonus;
-  const offroadImmune = state.starTimer > 0 || state.hyperJetTimer > 0 || (state.kartId === "baja-buggy" && state.abilityActiveTimer > 0);
+  const offroadImmune = state.starTimer > 0 || state.hyperJetTimer > 0 || state.inShortcut || (state.kartId === "baja-buggy" && state.abilityActiveTimer > 0);
   const offroadCap = offroadImmune
-    ? baseCap + 18
+    ? baseCap + (state.inShortcut ? 12 : 18)
     : (state.inGravel ? GRAVEL_MAX_KPH : GRASS_MAX_KPH) * chassis.offroadMult;
+  const splashScale = state.activeSurfaceZone === "splash" && !boostActive && state.kartId !== "baja-buggy" ? 0.86 : 1;
   const freezeScale = state.freezeTimer > 0 && !boostActive ? 0.72 : 1;
   const maxKph = isSpinLocked ? 18
     : state.hyperJetTimer > 0 ? 160
-      : boostActive ? Math.max(state.boostPeakKph, state.starTimer > 0 ? 134 : 0) + coinBonus * 0.5
+      : boostActive ? Math.max(state.boostPeakKph, state.starTimer > 0 ? 134 : 0) + coinBonus * 0.5 + windBonus * 0.5
         : state.offTrack ? offroadCap
-          : ((state.isDrifting ? baseCap - 3 : baseCap) + draftBonus) * freezeScale;
+          : ((state.isDrifting ? baseCap - 3 : baseCap) + draftBonus) * freezeScale * splashScale;
 
   const prevSpd = state.speedKph;
   if (boostActive && !isSpinLocked) {
@@ -355,16 +366,17 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
   }
 
   const speedNorm = Math.min(1, Math.abs(state.speedKph) / 34);
+  const iceSlip = state.activeSurfaceZone === "ice-wet" ? 1.32 : 1.0;
   if (state.isDrifting && state.driftDir !== 0) {
     const steerAlign = state.smoothedSteer * state.driftDir;
     const mod = Math.max(0.22, Math.min(1.16, 0.56 + 0.56 * steerAlign));
     const brakeBite = brake > 0.2 ? 1.14 : 1.0;
-    state.yaw += state.driftDir * (1.02 * state.driftBlend) * mod * brakeBite * dt;
-    state.visualSlip += (state.driftDir * (0.24 + 0.07 * Math.max(0, steerAlign)) - state.visualSlip) * Math.min(1, dt * 7.5);
+    state.yaw += state.driftDir * (1.02 * chassis.steerMult * state.driftBlend) * mod * brakeBite * dt;
+    state.visualSlip += (state.driftDir * (0.24 + 0.07 * Math.max(0, steerAlign)) * chassis.driftSlipMult * iceSlip - state.visualSlip) * Math.min(1, dt * 7.5);
   } else {
     const highSpeedUndersteer = Math.max(0.68, 1 - Math.max(0, state.speedKph - 62) * 0.008);
-    state.yaw += state.smoothedSteer * 1.62 * highSpeedUndersteer * (state.inGravel ? 0.74 : 1) * speedNorm * (state.speedKph >= -0.1 ? 1 : -1) * dt;
-    state.visualSlip += (0 - state.visualSlip) * Math.min(1, dt * 8.5);
+    state.yaw += state.smoothedSteer * 1.62 * chassis.steerMult * highSpeedUndersteer * (state.inGravel ? 0.74 : 1) * speedNorm * (state.speedKph >= -0.1 ? 1 : -1) * dt;
+    state.visualSlip += (0 - state.visualSlip) * Math.min(1, dt * (state.activeSurfaceZone === "ice-wet" ? 4.2 : 8.5));
   }
 
   const targetRoll = -(state.isDrifting ? state.driftDir * 0.12 : state.smoothedSteer * 0.1 * speedNorm);
@@ -391,8 +403,8 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
   state.slope = _proj.slope ?? 0;
   state.roadHalfWidth = _proj.halfWidth ?? track.trackHalfWidth;
   const absLat = Math.abs(_proj.lateral);
-  const wallLimit = getEffectiveWallHalfWidth(track, _proj);
-  state.offTrack = absLat > state.roadHalfWidth;
+  const wallLimit = getEffectiveWallHalfWidth(track, _proj, state.x, state.z);
+  state.offTrack = absLat > state.roadHalfWidth && !state.inShortcut;
   state.inGravel = state.offTrack && isInsideRunoffTraps(track.gravelTraps, state.x, state.z);
   resolvePlayerWallCollision(state, track, _proj, throttle, dt);
   if (absLat > wallLimit) {
@@ -420,7 +432,7 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
       state.lapSec = 0; state.maxCheckpoint = 0;
       if (state.lap < state.totalLaps) {
         state.lap += 1;
-        triggerBanner(state, state.lap === 3 ? "FINAL LAP!" : isNewBest ? "BEST LAP!" : `LAP ${state.lap}`, 1.35);
+        triggerBanner(state, state.lap === 3 ? "FINAL LAP · OVERDRIVE!" : "LAP 2 · HYPER CANNON OPEN!", 1.55);
       } else state.status = "finished";
     }
   }
@@ -437,7 +449,7 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
     if (resolvePlayerRivalBump(state, rv, KART_RADIUS * 2)) {
       projectOntoGpLoopInto(loop, state.x, state.z, _proj, state.lastSegIdx);
       state.lastSegIdx = _proj.segIndex ?? -1;
-      if (Math.abs(_proj.lateral) > getEffectiveWallHalfWidth(track, _proj)) {
+      if (Math.abs(_proj.lateral) > getEffectiveWallHalfWidth(track, _proj, state.x, state.z)) {
         clampPlayerInsideTrackWall(state, track, _proj);
         projectOntoGpLoopInto(loop, state.x, state.z, _proj, state.lastSegIdx);
         state.lastSegIdx = _proj.segIndex ?? -1;

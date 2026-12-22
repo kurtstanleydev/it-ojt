@@ -3,6 +3,7 @@
  * so `kart-physics.ts` stays slim and strictly under the 500 LOC boundary.
  */
 import { sampleGpLoop, type GpLoopSample, type PrecomputedGpLoop } from "@/lib/world/vehicles/kart-gp-layout";
+import { createInitialCrateStates } from "@/lib/world/vehicles/kart-gp-nonlinear";
 import { getKartTrackSpec, type KartTrackSpec } from "@/lib/world/vehicles/kart-gp-tracks";
 import {
   createBananaPool,
@@ -56,8 +57,9 @@ export function createKartRaceStateImpl(config: KartRaceConfig = {}): KartRaceSt
     trickActive: false, trickTimer: 0, trickSeq: 0,
     isDrifting: false, driftDir: 0, driftBlend: 0, driftCharge: 0, turboStage: 0,
     boostTimer: 0, boostPeakKph: 98 + chassis.topSpeedDeltaKph, padCooldown: 0, oilCooldown: 0, rampCooldown: 0,
-    sweeperCooldown: 0, airRingCooldown: 0, pulseCooldown: 0, crusherCooldown: 0, springPadCooldown: 0,
+    sweeperCooldown: 0, airRingCooldown: 0, pulseCooldown: 0, crusherCooldown: 0, springPadCooldown: 0, cannonCooldown: 0,
     wallHitCooldown: 0, bumpCooldown: 0, launchGraceTimer: 0, itemPickupCooldown: 0,
+    activeSurfaceZone: null, inShortcut: false, crateStates: createInitialCrateStates(track.nonLinear.crates),
     spinOutTimer: 0, spinOutDuration: 0.8, spinOutDir: 1,
     crashSpinTimer: 0, crashSpinDuration: 0.68, crashSpinDir: 1,
     dizzyTimer: 0, invulnTimer: 0, shieldTimer: 0, starTimer: 0, magnetTimer: 0, hyperJetTimer: 0,

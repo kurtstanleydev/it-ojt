@@ -53,6 +53,7 @@ function cloneKartFrameForReact(src: KartRaceLiveFrame): KartRaceLiveFrame {
       ...src.items,
       itemBoxes: [...src.items.itemBoxes], itemBoxRespawn: [...src.items.itemBoxRespawn],
       coinsActive: [...src.items.coinsActive],
+      cratesActive: [...src.items.cratesActive],
       bananas: src.items.bananas.map((b) => ({ ...b })), oilBombs: src.items.oilBombs.map((o) => ({ ...o })),
       springTraps: src.items.springTraps.map((s) => ({ ...s })), fakeBoxes: src.items.fakeBoxes.map((f) => ({ ...f })),
       fireworks: src.items.fireworks.map((f) => ({ ...f })), shells: src.items.shells.map((s) => ({ ...s })),

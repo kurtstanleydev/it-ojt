@@ -109,6 +109,8 @@ export function snapshotKartRaceFrame(state: KartRaceState, out?: KartRaceLiveFr
       spinOutTimer: 0, dizzyTimer: 0, collisionSeq: 0, lastCollisionKind: null, airY: 0,
       itemBoxes: state.itemBoxes.map(() => true), itemBoxRespawn: state.itemBoxes.map(() => 0),
       coinsActive: state.coinStates.map(() => true),
+      cratesActive: state.crateStates.map(() => true),
+      activeSurfaceZone: null, inShortcut: false,
       bananas: [], oilBombs: [], springTraps: [], fakeBoxes: [], fireworks: [], shells: [],
       blueShell: { active: false, x: 0, y: 2.6, z: 0, yaw: 0, diving: false },
     },
@@ -151,6 +153,9 @@ export function snapshotKartRaceFrame(state: KartRaceState, out?: KartRaceLiveFr
     t.items.itemBoxes[i] = rt <= 0; t.items.itemBoxRespawn[i] = rt;
   }
   for (let i = 0; i < state.coinStates.length; i += 1) t.items.coinsActive[i] = state.coinStates[i]!.respawnTimer <= 0;
+  for (let i = 0; i < state.crateStates.length; i += 1) t.items.cratesActive[i] = state.crateStates[i]!.respawnTimer <= 0;
+  t.items.activeSurfaceZone = state.activeSurfaceZone;
+  t.items.inShortcut = state.inShortcut;
   const pool = getSnapshotHazardPool(t);
   t.items.bananas.length = 0;
   for (let i = 0, n = 0; i < state.bananas.length; i += 1) {

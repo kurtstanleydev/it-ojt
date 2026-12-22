@@ -49,6 +49,10 @@ import {
   type PrecomputedGpLoop,
 } from "@/lib/world/vehicles/kart-gp-layout";
 import {
+  buildTrackNonLinearFeatures,
+  type GpNonLinearFeatures,
+} from "@/lib/world/vehicles/kart-gp-nonlinear";
+import {
   BIOME_TRACK_BLUEPRINTS,
   type KartTrackBiome,
   type KartTrackId,
@@ -93,6 +97,7 @@ export interface KartTrackSpec {
   readonly springPads: readonly GpSpringPadSpec[];
   readonly coinSlots: readonly GpCoinSlot[];
   readonly itemBoxSlots: readonly GpItemBoxSlot[];
+  readonly nonLinear: GpNonLinearFeatures;
   readonly gravelTraps: readonly GpRunoffTrapSpec[];
   readonly skybridgeSpot: GpOrientedSpot;
   readonly chevronSpots: readonly GpOrientedSpot[];
@@ -259,6 +264,7 @@ function compileTrack(bp: RawTrackBlueprint): KartTrackSpec {
     springPads,
     coinSlots,
     itemBoxSlots,
+    nonLinear: buildTrackNonLinearFeatures(splinePoints, loop, bp.biome),
     gravelTraps,
     skybridgeSpot,
     chevronSpots,
@@ -306,6 +312,7 @@ const OJT_INTERNATIONAL: KartTrackSpec = {
   springPads: GP_SPRING_PADS,
   coinSlots: GP_COIN_SLOTS,
   itemBoxSlots: GP_ITEM_BOX_SLOTS,
+  nonLinear: buildTrackNonLinearFeatures(GP_SPLINE_POINTS, GP_PRECOMPUTED_LOOP, "meadow"),
   gravelTraps: GP_GRAVEL_TRAPS,
   skybridgeSpot: OJT_DEFAULT_LANDMARKS.skybridgeSpot,
   chevronSpots: OJT_DEFAULT_LANDMARKS.chevronSpots,

@@ -5,6 +5,7 @@ import {
   createGpDizzyHeadFx,
   createGpItemBoxVisuals,
 } from "@/lib/world/outdoors/karting-gp-fx";
+import { createGpNonLinearPropsController } from "@/lib/world/outdoors/karting-gp-nonlinear-props";
 import { createGpExtraPropsController } from "@/lib/world/outdoors/karting-gp-props-extra";
 import { makeGpOilSlickTex } from "@/lib/world/outdoors/karting-gp-textures";
 export {
@@ -261,6 +262,7 @@ export function createGpTrackPropsController(
   const itemBoxFx = createGpItemBoxVisuals(three, root, track.itemBoxSlots, anisotropy, initialQuality, sharedQuestionGeo, track.loop);
   const dizzyFx = createGpDizzyHeadFx(three, root, initialQuality, sharedQuestionGeo);
   const extraProps = createGpExtraPropsController(three, root, track, anisotropy, initialQuality);
+  const nonLinearProps = createGpNonLinearPropsController(three, root, track, initialQuality);
 
   const bananaGeo = new three.LatheGeometry([
     new three.Vector2(0.01, 0.0), new three.Vector2(0.46, 0.04), new three.Vector2(0.32, 0.16),
@@ -310,6 +312,7 @@ export function createGpTrackPropsController(
       itemBoxFx.setQuality(nextQuality);
       dizzyFx.setQuality(nextQuality);
       extraProps.setQuality(nextQuality);
+      nonLinearProps.setQuality(nextQuality);
     },
     syncFrame(frame) {
       const nowMs = performance.now();
@@ -322,6 +325,7 @@ export function createGpTrackPropsController(
       itemBoxFx.sync(frame, tSec, dt);
       dizzyFx.sync(frame, tSec, dt);
       extraProps.sync(frame, tSec);
+      nonLinearProps.sync(frame, tSec);
 
       // Sync Oscillating Track Sweepers 1:1 with physics (`raceSec`)
       dummy.rotation.order = "YXZ";

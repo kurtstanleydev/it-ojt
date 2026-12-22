@@ -33,6 +33,12 @@ export interface KartChassisSpec {
   readonly offroadMult: number;
   /** Boost duration & trick burst multiplier. */
   readonly boostMult: number;
+  /** Steering agility & turn-in bite multiplier (0.88..1.18). */
+  readonly steerMult: number;
+  /** Drift visual slip & wide-arc cornering factor (0.86..1.24). */
+  readonly driftSlipMult: number;
+  /** Ramp & Mega Cannon jump height multiplier (0.94..1.26). */
+  readonly jumpMult: number;
   /** Heavy chassis flag: wins neutral bumps & resists cone pushback. */
   readonly heavyBumper: boolean;
   /** UI stat bars (1..100). */
@@ -70,6 +76,9 @@ export const KART_CHASSIS_CATALOG: Readonly<Record<KartChassisId, KartChassisSpe
     driftMult: 1.0,
     offroadMult: 1.0,
     boostMult: 1.0,
+    steerMult: 1.0,
+    driftSlipMult: 1.0,
+    jumpMult: 1.0,
     heavyBumper: false,
     stats: { speed: 78, accel: 76, drift: 78, offroad: 68 },
   },
@@ -89,6 +98,9 @@ export const KART_CHASSIS_CATALOG: Readonly<Record<KartChassisId, KartChassisSpe
     driftMult: 1.25,
     offroadMult: 1.06,
     boostMult: 1.05,
+    steerMult: 1.18,
+    driftSlipMult: 1.24,
+    jumpMult: 1.02,
     heavyBumper: false,
     stats: { speed: 72, accel: 92, drift: 98, offroad: 74 },
   },
@@ -108,6 +120,9 @@ export const KART_CHASSIS_CATALOG: Readonly<Record<KartChassisId, KartChassisSpe
     driftMult: 0.9,
     offroadMult: 1.38,
     boostMult: 0.96,
+    steerMult: 0.88,
+    driftSlipMult: 0.86,
+    jumpMult: 0.94,
     heavyBumper: true,
     stats: { speed: 96, accel: 66, drift: 64, offroad: 98 },
   },
@@ -127,6 +142,9 @@ export const KART_CHASSIS_CATALOG: Readonly<Record<KartChassisId, KartChassisSpe
     driftMult: 1.08,
     offroadMult: 0.94,
     boostMult: 1.22,
+    steerMult: 1.1,
+    driftSlipMult: 1.08,
+    jumpMult: 1.12,
     heavyBumper: false,
     stats: { speed: 90, accel: 84, drift: 86, offroad: 62 },
   },
@@ -146,6 +164,9 @@ export const KART_CHASSIS_CATALOG: Readonly<Record<KartChassisId, KartChassisSpe
     driftMult: 1.04,
     offroadMult: 1.48,
     boostMult: 1.12,
+    steerMult: 1.08,
+    driftSlipMult: 1.1,
+    jumpMult: 1.26,
     heavyBumper: false,
     stats: { speed: 76, accel: 88, drift: 82, offroad: 100 },
   },
@@ -165,6 +186,9 @@ export const KART_CHASSIS_CATALOG: Readonly<Record<KartChassisId, KartChassisSpe
     driftMult: 0.96,
     offroadMult: 0.88,
     boostMult: 1.18,
+    steerMult: 0.96,
+    driftSlipMult: 0.92,
+    jumpMult: 1.0,
     heavyBumper: false,
     stats: { speed: 100, accel: 82, drift: 74, offroad: 56 },
   },

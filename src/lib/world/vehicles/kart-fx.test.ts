@@ -579,7 +579,7 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
     arena.root.traverse((o) => {
       if (o.visible && (o as three.Mesh).isMesh) activeDraws += 1;
     });
-    expect(activeDraws).toBeLessThanOrEqual(116);
+    expect(activeDraws).toBeLessThanOrEqual(120);
 
     // Respawn item box -> triggers elastic pop-in cleanly across eco & potato tiers
     frame.items.itemBoxes[0] = true;
@@ -1197,5 +1197,37 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
     expect(gp6.abilityCharge).toBe(0);
     expect(gp6.inkTimer).toBe(0);
     expect(gp6.coins).toBe(3); // Neon Hypercar Overclock Surge grants +3 coins!
+
+    // 6. Non-Linear Features: Split Islands, Shortcuts, Mega Cannons (Lap 2 unlock), Surface Zones & Crates
+    const nlTrack = getKartTrackSpec("ojt-international");
+    expect(nlTrack.nonLinear.splitIslands.length).toBe(2);
+    expect(nlTrack.nonLinear.shortcuts.length).toBeGreaterThanOrEqual(1);
+    expect(nlTrack.nonLinear.megaCannons.length).toBe(2);
+    expect(nlTrack.nonLinear.surfaceZones.length).toBe(2);
+    expect(nlTrack.nonLinear.crates.length).toBe(10);
+
+    // Crate smash in Jeepney Turbo -> +1 coin, +8% superpower charge, zero slowdown
+    const jeepRace = createKartRaceState({ mode: "time-trial", trackId: "ojt-international", kartId: "jeepney-turbo" });
+    jeepRace.status = "racing";
+    const crate0 = nlTrack.nonLinear.crates[0]!;
+    jeepRace.x = crate0.x; jeepRace.z = crate0.z; jeepRace.speedKph = 90;
+    const prevCharge = jeepRace.abilityCharge;
+    stepKartRace(jeepRace, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, 900);
+    expect(jeepRace.coins).toBe(1);
+    expect(jeepRace.abilityCharge).toBeGreaterThan(prevCharge + 0.07);
+    expect(jeepRace.crateStates[0]!.respawnTimer).toBeGreaterThan(10);
+
+    // Mega Cannon Lap 1 launch + Baja Buggy higher jumpMult (1.26x) & Lap 2 Hyper Cannon unlock
+    const bajaRace = createKartRaceState({ mode: "time-trial", trackId: "ojt-international", kartId: "baja-buggy" });
+    bajaRace.status = "racing";
+    const can0 = nlTrack.nonLinear.megaCannons[0]!;
+    const can1 = nlTrack.nonLinear.megaCannons[1]!;
+    bajaRace.x = can1.x; bajaRace.z = can1.z; bajaRace.speedKph = 80;
+    stepKartRace(bajaRace, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, 920);
+    expect(bajaRace.airVy).toBe(0); // Lap 2 cannon locked on Lap 1
+    bajaRace.x = can0.x; bajaRace.z = can0.z;
+    stepKartRace(bajaRace, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.02, 940);
+    expect(bajaRace.airVy).toBeGreaterThan(12.5); // 11.4 * 1.26 Baja Buggy jumpMult!
+    expect(bajaRace.eventBanner).toBe("MEGA CANNON!");
   });
 });

@@ -4,6 +4,7 @@
  * Spiny Blue Leader Shell, Firework Rocket, Hyper Jet, Star, Magnet & Coin primitives.
  */
 import type { GpCoinSlot } from "@/lib/world/vehicles/kart-gp-hazards";
+import type { GpSurfaceZoneKind } from "@/lib/world/vehicles/kart-gp-nonlinear";
 import {
   GP_ITEM_BOX_SLOTS,
   sampleGpLoop,
@@ -112,6 +113,9 @@ export interface KartDynamicItemsSnapshot {
   itemBoxes: boolean[];
   itemBoxRespawn: number[];
   coinsActive: boolean[];
+  cratesActive: boolean[];
+  activeSurfaceZone: GpSurfaceZoneKind | null;
+  inShortcut: boolean;
   bananas: Array<{ x: number; z: number }>;
   oilBombs: Array<{ x: number; z: number; radius: number }>;
   springTraps: Array<{ x: number; z: number }>;

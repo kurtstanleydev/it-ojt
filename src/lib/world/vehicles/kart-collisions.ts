@@ -3,6 +3,7 @@
  * shared by `kart-physics.ts` for wall crashes, car-to-car bumps, and hazard hits.
  */
 import type { GpProjectionOut } from "@/lib/world/vehicles/kart-gp-layout";
+import { isInsideShortcutCorridor } from "@/lib/world/vehicles/kart-gp-nonlinear";
 import type { KartTrackSpec } from "@/lib/world/vehicles/kart-gp-tracks";
 import type { KartCollisionKind } from "@/lib/world/vehicles/kart-items";
 import type { AiRivalInternal, KartTrackObstaclesOut } from "@/lib/world/vehicles/kart-rivals-hazards";
@@ -172,11 +173,14 @@ function placeAtTrackOffset(
  *   so karts can NEVER drive off an elevated deck onto the ground plane below!
  * - On flat ground sections, allows full off-road runoff shoulder up to `track.wallHalfWidth`.
  */
-export function getEffectiveWallHalfWidth(track: KartTrackSpec, proj: GpProjectionOut): number {
+export function getEffectiveWallHalfWidth(track: KartTrackSpec, proj: GpProjectionOut, x?: number, z?: number): number {
   const cy = proj.cy ?? 0;
   if (cy > 0.35) {
     const roadHw = proj.halfWidth ?? track.trackHalfWidth;
     return Math.min(track.wallHalfWidth, roadHw + 0.72);
+  }
+  if (x !== undefined && z !== undefined && isInsideShortcutCorridor(track.nonLinear.shortcuts, x, z)) {
+    return track.wallHalfWidth + 6.5;
   }
   return track.wallHalfWidth;
 }
@@ -193,7 +197,7 @@ export function resolvePlayerWallCollision(
   throttle: number,
   dt: number,
 ): boolean {
-  const wallLimit = getEffectiveWallHalfWidth(track, proj);
+  const wallLimit = getEffectiveWallHalfWidth(track, proj, state.x, state.z);
   const absLat = Math.abs(proj.lateral);
   if (absLat <= wallLimit) return false;
 
@@ -237,7 +241,7 @@ export function clampPlayerInsideTrackWall(
   track: KartTrackSpec,
   proj: GpProjectionOut,
 ): void {
-  const wallLimit = getEffectiveWallHalfWidth(track, proj);
+  const wallLimit = getEffectiveWallHalfWidth(track, proj, state.x, state.z);
   if (Math.abs(proj.lateral) <= wallLimit) return;
   const sign: -1 | 1 = proj.lateral >= 0 ? 1 : -1;
   placeAtTrackOffset(state, proj, wallLimit, sign);

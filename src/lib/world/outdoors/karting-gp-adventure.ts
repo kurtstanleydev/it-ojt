@@ -133,6 +133,35 @@ export function addGpAdventureSetpieces(
     );
   }
 
+  // 1b. Static Dual-Lane Split Island Dividers & Hairpin Shortcut Entrance Arches (merged into staticGroup -> 0 extra draws!)
+  for (const isl of track.nonLinear.splitIslands) {
+    const div = new three.Mesh(softBox(three, isl.halfWidth * 2, 2.35, isl.halfLen * 2, 0.14), wallMat);
+    div.position.set(isl.x, isl.y + 1.18, isl.z);
+    div.rotation.y = isl.yaw;
+    const cap = new three.Mesh(new three.BoxGeometry(isl.halfWidth * 1.7, 0.24, isl.halfLen * 1.85), accentMat);
+    cap.position.set(isl.x, isl.y + 2.42, isl.z);
+    cap.rotation.y = isl.yaw;
+    staticGroup.add(div, cap);
+  }
+  for (const sc of track.nonLinear.shortcuts) {
+    const gate = new three.Mesh(new three.TorusGeometry(2.6, 0.24, 8, 18, Math.PI), glowMat);
+    gate.position.set(sc.entryX, sc.entryY + 0.25, sc.entryZ);
+    gate.rotation.y = sc.entryYaw;
+    staticGroup.add(gate);
+  }
+  const zoneMat = new three.MeshBasicMaterial({
+    color: "#38BDF8", transparent: true, opacity: 0.34, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+  });
+  for (const zn of track.nonLinear.surfaceZones) {
+    const strip = new three.Mesh(new three.PlaneGeometry(zn.halfWidth * 2, zn.halfLen * 2), zoneMat);
+    strip.rotation.order = "YXZ";
+    strip.rotation.y = zn.yaw;
+    strip.rotation.x = -Math.PI / 2;
+    strip.position.set(zn.x, zn.y + 0.047, zn.z);
+    staticGroup.add(strip);
+  }
+
   // 2. Suspension Bridge Cable-Stayed Pylons crowning the highest elevated viaduct crests (y > 3.5m)
   const usedCrests: number[] = [];
   for (let i = 20; i < n - 18; i += 6) {
