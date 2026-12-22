@@ -67,6 +67,7 @@ function AnalogSteerPad({
       aria-valuemax={100}
       aria-valuenow={0}
       onPointerDown={(e) => {
+        e.preventDefault();
         e.stopPropagation();
         pointerIdRef.current = e.pointerId;
         setEngaged(true);
@@ -166,6 +167,7 @@ export function MobileMotoThumbPads({
   ) {
     return {
       onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
+        e.preventDefault();
         e.stopPropagation();
         try {
           e.currentTarget.setPointerCapture(e.pointerId);

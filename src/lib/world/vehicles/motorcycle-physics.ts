@@ -204,15 +204,25 @@ export function stepMotoDrivetrain(
   state.braking = (brake > 0.08 || driftBrake > 0.08) && absBefore > 0.5;
 
   if (!isReverse) {
-    if (effectiveBrake > 0.05 && state.speedKph > 0.2) {
-      accelKph -= effectiveBrake * spec.brakeKphPerSec;
+    // Intuitive auto-reverse: holding Brake (S) while stopped smoothly walks the bike backward!
+    if (brake > 0.25 && throttle < 0.05 && state.speedKph <= 0.35 && !isNeutral) {
+      state.speedKph = Math.max(-10.5, state.speedKph - brake * 22 * dt);
     } else if (state.speedKph < 0) {
-      state.speedKph = Math.min(0, state.speedKph + 30 * dt);
-    }
-
-    if (state.speedKph >= 0) {
+      if (throttle > 0.05) {
+        state.speedKph = Math.min(0, state.speedKph + 48 * dt);
+      } else {
+        state.speedKph = Math.min(0, state.speedKph + 26 * dt);
+      }
+    } else {
+      if (effectiveBrake > 0.05 && state.speedKph > 0.2) {
+        accelKph -= effectiveBrake * spec.brakeKphPerSec;
+      }
       const prevKph = state.speedKph;
-      state.speedKph = Math.max(0, Math.min(spec.maxKph, state.speedKph + accelKph * dt));
+      const gearCap =
+        spec.transmission === "manual-6" && state.gear > 0 && throttle > 0.02
+          ? Math.min(spec.maxKph, spec.gearMaxKph[state.gear] ?? spec.maxKph)
+          : spec.maxKph;
+      state.speedKph = Math.max(0, Math.min(gearCap, state.speedKph + accelKph * dt));
       if (prevKph > 0 && state.speedKph < 0.15 && throttle < 0.05) state.speedKph = 0;
     }
   }
@@ -379,11 +389,12 @@ export function stepMotoDrivetrain(
 
   const absKph = Math.abs(state.speedKph);
   const speedNorm = Math.min(1, absKph / spec.maxKph);
-  const driftTurnBoost = canDrift ? 1.42 : 1.0;
+  const lowSpeedRamp = absKph < 0.5 ? 0 : Math.min(1, 0.45 + (absKph / 9) * 0.55);
+  const driftTurnBoost = canDrift ? 1.38 : 1.0;
   const steerGain =
-    absKph < 1.2
+    absKph < 0.5
       ? 0
-      : (2.85 - speedNorm * 1.15) * driftTurnBoost * (state.speedKph < 0 ? -0.65 : 1);
+      : (2.25 - speedNorm * 0.98) * lowSpeedRamp * driftTurnBoost * (state.speedKph < 0 ? -0.72 : 1);
   const steerRateRad = state.smoothedSteer * steerGain;
 
   const counterSteerBar = canDrift

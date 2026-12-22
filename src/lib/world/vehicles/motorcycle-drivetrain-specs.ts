@@ -43,8 +43,8 @@ export const MOTO_DRIVETRAIN_SPECS: Record<MotorcycleModelId, MotoDrivetrainSpec
     vvaRpm: null,
     shiftLightRpm: null,
     redlineRpm: 9000,
-    accelKphPerSec: 27,
-    brakeKphPerSec: 68,
+    accelKphPerSec: 34,
+    brakeKphPerSec: 76,
     gearMaxKph: [],
     hasIss: true,
     hasTcs: true,
@@ -65,8 +65,8 @@ export const MOTO_DRIVETRAIN_SPECS: Record<MotorcycleModelId, MotoDrivetrainSpec
     vvaRpm: 6000,
     shiftLightRpm: null,
     redlineRpm: 9500,
-    accelKphPerSec: 31,
-    brakeKphPerSec: 72,
+    accelKphPerSec: 40,
+    brakeKphPerSec: 80,
     gearMaxKph: [],
     hasIss: true,
     hasTcs: true,
@@ -87,8 +87,8 @@ export const MOTO_DRIVETRAIN_SPECS: Record<MotorcycleModelId, MotoDrivetrainSpec
     vvaRpm: null,
     shiftLightRpm: null,
     redlineRpm: 9000,
-    accelKphPerSec: 29,
-    brakeKphPerSec: 66,
+    accelKphPerSec: 36,
+    brakeKphPerSec: 74,
     gearMaxKph: [],
     hasIss: true,
     hasTcs: false,
@@ -109,8 +109,8 @@ export const MOTO_DRIVETRAIN_SPECS: Record<MotorcycleModelId, MotoDrivetrainSpec
     vvaRpm: 6000,
     shiftLightRpm: null,
     redlineRpm: 9500,
-    accelKphPerSec: 29,
-    brakeKphPerSec: 70,
+    accelKphPerSec: 36,
+    brakeKphPerSec: 78,
     gearMaxKph: [],
     hasIss: true,
     hasTcs: true,
@@ -131,8 +131,8 @@ export const MOTO_DRIVETRAIN_SPECS: Record<MotorcycleModelId, MotoDrivetrainSpec
     vvaRpm: 7400,
     shiftLightRpm: 10200,
     redlineRpm: 11500,
-    accelKphPerSec: 38,
-    brakeKphPerSec: 84,
+    accelKphPerSec: 48,
+    brakeKphPerSec: 92,
     gearMaxKph: [0, 44, 70, 94, 116, 132, 145],
     hasIss: false,
     hasTcs: true,
@@ -153,8 +153,8 @@ export const MOTO_DRIVETRAIN_SPECS: Record<MotorcycleModelId, MotoDrivetrainSpec
     vvaRpm: null,
     shiftLightRpm: null,
     redlineRpm: 8500,
-    accelKphPerSec: 21,
-    brakeKphPerSec: 58,
+    accelKphPerSec: 26,
+    brakeKphPerSec: 64,
     gearMaxKph: [],
     hasIss: false,
     hasTcs: false,
@@ -236,7 +236,7 @@ export function createInitialMotoDrivetrain(
     rpm: spec.idleRpm,
     gear: 1,
     driveMode: "D",
-    autoShift: spec.transmission !== "manual-6",
+    autoShift: true,
     yShiftLevel: 0,
     rideMode: spec.defaultMode,
     issEnabled: spec.hasIss,
@@ -280,7 +280,7 @@ export function createInitialMotoDrivetrain(
 }
 
 export function kphToWorldPxPerSec(kph: number): number {
-  return kph * 6.8;
+  return kph * 8.4;
 }
 
 function monotonicNowMs(): number {

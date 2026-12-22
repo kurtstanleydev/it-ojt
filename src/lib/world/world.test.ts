@@ -1236,8 +1236,10 @@ describe("world Manila sky phases", () => {
     expect(MOTO_DRIVETRAIN_SPECS.aerox.maxKph).toBe(124);
     expect(MOTO_DRIVETRAIN_SPECS.sportsbike.maxKph).toBe(145);
 
-    // 2. Yamaha R15M 6-Speed Manual Gearbox: hits Gear 1 cap, shifts 1->6, activates VVA, toggles TRACK & AUTO
+    // 2. Yamaha R15M 6-Speed Gearbox: defaults to user-friendly Auto Quick-Shift, supports full Manual 1->6
     const r15 = createInitialMotoDrivetrain("sportsbike");
+    expect(r15.autoShift).toBe(true);
+    expect(toggleMotoShiftAssist(r15)).toBe("6-Speed Manual Mode");
     expect(r15.autoShift).toBe(false);
     expect(r15.gear).toBe(1);
     for (let i = 0; i < 60; i += 1) {
@@ -1595,7 +1597,7 @@ describe("world Manila sky phases", () => {
     }
     expect(pcx.speedKph).toBe(0);
 
-    // 3. Drive (D): Pure Brake stops at 0 without reversing or drifting; Reverse blocked at speed
+    // 3. Drive (D): Pure Brake stops without drifting, then auto-reverses smoothly when held past standstill
     expect(setMotoDriveMode(pcx, "D").changed).toBe(true);
     pcx.speedKph = 50;
     expect(setMotoDriveMode(pcx, "R").changed).toBe(false);
@@ -1605,7 +1607,8 @@ describe("world Manila sky phases", () => {
     for (let i = 0; i < 40; i += 1) {
       stepMotoDrivetrain(pcx, { throttle: 0, brake: 1, driftBrake: 0, steer: 0, dt: 0.05, nowMs: 3100 + i * 50 });
     }
-    expect(pcx.speedKph).toBe(0);
+    expect(pcx.speedKph).toBeLessThan(0);
+    expect(pcx.speedKph).toBeGreaterThanOrEqual(-10.5);
 
     // 4. Separate Drift input initiates drift slide while pure Brake did not
     pcx.speedKph = 52;

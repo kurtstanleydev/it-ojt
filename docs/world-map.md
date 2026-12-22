@@ -330,11 +330,11 @@
 - `vehicles/kart-snapshot.ts` (184L) — snapshotKartRaceFrame
 - `vehicles/moto-montage.ts` (359L) — MOTO_MONTAGE_BPM, MOTO_MONTAGE_BEAT_SEC, MOTO_MONTAGE_SHOTS
 - `vehicles/motorcycle-drivetrain-specs.ts` (419L) — MOTO_DRIVETRAIN_SPECS, createInitialMotoDrivetrain, kphToWorldPxPerSec
-- `vehicles/motorcycle-physics.ts` (444L) — stepMotoDrivetrain
+- `vehicles/motorcycle-physics.ts` (455L) — stepMotoDrivetrain
 - `vehicles/speed-hump-physics.ts` (126L) — createHumpSuspensionState, stepVehicleHumpSuspension
 - `vehicles/vehicle-hitboxes.ts` (382L) — MOTO_CAPSULE_HALF_LEN, MOTO_CAPSULE_RADIUS, TRICYCLE_SIDECAR_OFFSET_X
 
-## `src/components/world` (114 files)
+## `src/components/world` (116 files)
 
 ### (root)
 - `use-store-experience.ts` (339L) — useStoreExperience
@@ -353,9 +353,11 @@
 - `world-basketball-hud.tsx` ([!484L]) — WorldBasketballHud
 - `world-basketball-multiplayer.tsx` (349L) — WorldBasketballMultiplayer
 - `world-basketball-scorebug.tsx` (284L) — BasketballScorebug, BasketballDesktopActionBar
+- `world-basketball-setup.tsx` (313L) — BasketballPreMatchSetup
 - `world-basketball-style-bar.tsx` (438L) — BasketballStyleIcon, BasketballStyleDock, BasketballShotMeter
 - `world-boxing-controls.tsx` (342L) — BoxingActiveHud
 - `world-boxing-hud.tsx` ([!488L]) — WorldBoxingHud
+- `world-boxing-setup.tsx` (320L) — BoxingPreMatchSetup
 - `world-city-map-svg.tsx` (265L) — WorldCityMapSvg
 - `world-controls-editor.tsx` (396L) — WorldControlsEditor
 - `world-corkboard-panel.tsx` (248L) — WorldCorkboardPanel
@@ -373,7 +375,7 @@
 - `world-jabili-secondary-stations.tsx` (158L) — JabiliSecondaryStations
 - `world-kart-hud.tsx` (383L) — WorldKartHud
 - `world-kart-item-roulette.tsx` (452L) — KartPowerItemArt, WorldKartItemRoulette
-- `world-kart-setup.tsx` (216L) — WorldKartSetup
+- `world-kart-setup.tsx` (350L) — WorldKartSetup
 - `world-live-chatbox.tsx` (403L) — countUnreadChatEntries, WorldLiveChatbox
 - `world-mailbox-panel.tsx` (190L) — WorldMailboxPanel
 - `world-menu-controls-section.tsx` (264L) — WorldMenuControlsSection
@@ -385,7 +387,7 @@
 - `world-menu-style-tab.tsx` (454L) — WorldMenuStyleTab
 - `world-menu-team-tab.tsx` (183L) — WorldMenuTeamTab
 - `world-minigame-pause.tsx` (204L) — MinigameMatchMenu
-- `world-minigame-setup.tsx` (296L) — BoxingPreMatchSetup, BasketballPreMatchSetup
+- `world-minigame-setup.tsx` (5L)
 - `world-minigame-tutorial.tsx` ([!484L]) — useMinigamePractice, MinigameTutorialButton, WorldMinigamePracticeBanner
 - `world-minimap-avatars.tsx` (149L) — WorldCityMapAvatarPins
 - `world-minimap.tsx` (112L) — WorldMiniMap
@@ -394,7 +396,7 @@
 - `world-moto-controls.tsx` (286L) — getMotoModeLabel, MotoSwitchgearPopover, DesktopMotoActionRow
 - `world-moto-montage-overlay.tsx` (287L) — WorldMotoMontageOverlay
 - `world-moto-pedal-icons.tsx` (145L) — BrakeRotorIcon, ThrottleChevronIcon, DriftSlideIcon
-- `world-moto-thumb-pads.tsx` ([!496L]) — MobileMotoThumbPads
+- `world-moto-thumb-pads.tsx` ([!498L]) — MobileMotoThumbPads
 - `world-office-canvas.tsx` (361L) — WorldOfficeCanvas
 - `world-onboarding-overlay.tsx` (303L) — WorldOnboardingOverlay
 - `world-overlays.tsx` (443L) — resolveInteractPanel, WorldViewportControls
@@ -402,7 +404,7 @@
 - `world-racquet-hotbar.tsx` (377L) — WorldRacquetHotbar
 - `world-racquet-hud.tsx` (464L) — WorldRacquetHud
 - `world-racquet-mobile-controls.tsx` (215L) — ShuttlecockIcon, SpiritIcon, WorldRacquetMobileControls
-- `world-racquet-setup.tsx` (150L) — WorldRacquetSetup
+- `world-racquet-setup.tsx` (345L) — WorldRacquetSetup
 - `world-roster-drawer.tsx` ([!474L]) — WorldRosterDrawer
 - `world-seven-atm-modal.tsx` (450L) — WorldSevenAtmModal
 - `world-seven-cliqq-data.ts` (243L) — CLIQQ_SERVICES, PROVIDERS_BY_SERVICE, CLIQQ_FEATURED_PICKS
@@ -427,7 +429,7 @@
 - `world-uno-card.tsx` (367L) — UNO_CARD_PALETTE, UnoCardFace, UnoCardBack
 - `world-uno-fx.tsx` (397L) — pickNextUnoBotName, hashUnoCardAngle, formatUnoClock
 - `world-uno-modal.tsx` ([!490L]) — WorldUnoModal
-- `world-uno-setup.tsx` (414L) — UnoPreMatchSetup, UnoBottomHandTray, UnoFinishedOverlay
+- `world-uno-setup.tsx` (459L) — UnoPreMatchSetup, UnoBottomHandTray, UnoFinishedOverlay
 - `world-vehicle-hud.tsx` (436L) — WorldVehicleHud
 - `world-whiteboard-panel.tsx` (278L) — WorldWhiteboardPanel
 - `world-win-celebration.tsx` (394L) — UnoWinHero, TttWinLineOverlay, TttWinBanner

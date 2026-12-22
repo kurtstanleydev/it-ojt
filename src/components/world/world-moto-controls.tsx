@@ -173,7 +173,7 @@ export function MotoSwitchgearPopover({
 
       {showKeybinds ? (
         <div className="border-t border-zinc-800 pt-1.5 font-mono text-[9px] leading-relaxed text-zinc-400">
-          W Gas · S Brake · SPACE Drift · N Neutral · R Reverse · Q/E Shift · Z/C Signal · L Beam · V POV · F Park
+          W Gas · S Brake / Hold Reverse · A/D Steer · SPACE Drift · Q/E Shift · Z/C Signal · L Beam · V POV · F Park
         </div>
       ) : null}
     </div>
