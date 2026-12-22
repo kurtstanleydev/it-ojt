@@ -9,15 +9,15 @@ import type { KartPoseFrame, KartRaceLiveFrame } from "@/lib/world/vehicles/kart
 
 const IMPACT_SPARK_COUNT = 24;
 const IMPACT_SPARK_LIFE_SEC = 0.44;
-const DIZZY_KART_SLOTS = 4;
+const DIZZY_KART_SLOTS = 6;
 const STARS_PER_KART = 3;
 const QMARKS_PER_KART = 2;
 
 /** Crisp 3D extruded 5-point cartoon star for overhead dizzy collision halos. */
 export function createFivePointStarGeometry(three: typeof THREE): THREE.BufferGeometry {
   const shape = new three.Shape();
-  const outerR = 0.155;
-  const innerR = 0.068;
+  const outerR = 0.195;
+  const innerR = 0.084;
   for (let i = 0; i < 10; i += 1) {
     const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
     const r = i % 2 === 0 ? outerR : innerR;
@@ -76,7 +76,7 @@ export function createGpDizzyHeadFx(
   const starMat = new three.MeshStandardMaterial({
     color: "#F59E0B",
     emissive: "#FACC15",
-    emissiveIntensity: 0.58,
+    emissiveIntensity: 0.78,
     roughness: 0.24,
     metalness: 0.18,
   });
@@ -138,7 +138,7 @@ export function createGpDizzyHeadFx(
   let impactX = 0;
   let impactY = 0.6;
   let impactZ = 0;
-  const poseScratch: Array<KartPoseFrame | null> = [null, null, null, null];
+  const poseScratch: Array<KartPoseFrame | null> = [null, null, null, null, null, null];
 
   return {
     setQuality(nextQuality) {
@@ -154,6 +154,8 @@ export function createGpDizzyHeadFx(
       poseScratch[1] = frame.rivals[0] ?? null;
       poseScratch[2] = frame.rivals[1] ?? null;
       poseScratch[3] = frame.rivals[2] ?? null;
+      poseScratch[4] = frame.rivals[3] ?? null;
+      poseScratch[5] = frame.rivals[4] ?? null;
 
       let anyDizzy = false;
       const showDetail = !isPotatoQuality(quality);
@@ -171,10 +173,10 @@ export function createGpDizzyHeadFx(
           anyDizzy = true;
           const sinY = Math.sin(pose.visualYaw);
           const cosY = Math.cos(pose.visualYaw);
-          // Driver helmet top sits at y ~ 1.05m, centered at local (0, 0.81, -0.15)
+          // Driver helmet top sits at y ~ 1.05m above road elevation, centered at local (0, 0.81, -0.15)
           const hx = pose.x - sinY * 0.15;
           const hz = pose.z - cosY * 0.15;
-          const hy = 1.18 + pose.hopY;
+          const hy = pose.elevationY + 1.28 + pose.hopY;
           const faceCamYaw = Math.atan2(camX - hx, camZ - hz);
           const haloTilt = 0.24 * Math.sin(tSec * 4.5 + k * 1.4);
 
@@ -200,7 +202,7 @@ export function createGpDizzyHeadFx(
           // 3 Golden 5-point stars orbiting in a tilted cartoon halo, camera-facing with playful spin wobble
           for (let s = 0; s < STARS_PER_KART; s += 1) {
             const ang = tSec * 5.8 + (s / STARS_PER_KART) * Math.PI * 2 + k * 1.1;
-            const r = 0.46 * (0.85 + 0.15 * dizzy);
+            const r = 0.54 * (0.85 + 0.15 * dizzy);
             const ox = Math.cos(ang) * r;
             const oz = Math.sin(ang) * r;
             const oy = Math.sin(ang * 2 + tSec * 3) * 0.06 + oz * Math.sin(haloTilt);
@@ -268,7 +270,7 @@ export function createGpDizzyHeadFx(
         if (!isPotatoQuality(quality)) {
           impactAge = 0.001;
           impactX = frame.player.x;
-          impactY = 0.58 + frame.player.hopY;
+          impactY = frame.player.elevationY + 0.62 + frame.player.hopY;
           impactZ = frame.player.z;
           impactMat.color.setHex(frame.items.lastCollisionKind === "wall" ? 0xfb923c : 0xfef08a);
         }
@@ -290,7 +292,7 @@ export function createGpDizzyHeadFx(
             const age = u * IMPACT_SPARK_LIFE_SEC;
             dummy.position.set(
               impactX + Math.cos(az) * spd * age,
-              Math.max(0.08, impactY + (2.4 + (i % 3) * 0.9) * age - 5.2 * age * age),
+              Math.max(impactY - 0.52, impactY + (2.4 + (i % 3) * 0.9) * age - 5.2 * age * age),
               impactZ + Math.sin(az) * spd * age,
             );
             dummy.rotation.set(age * 9, az, age * 7);

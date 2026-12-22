@@ -141,15 +141,17 @@ export function addGpPitComplexAndLandmarks(
   const p3 = new three.Mesh(softBox(three, 1.4, 0.52, 1.45, 0.04), concreteMat); p3.position.set(podiumX, 0.26, -2.55);
   staticGroup.add(p1, p2, p3);
 
-  // 3. Parameterized Pedestrian Skybridge spanning `track.wallHalfWidth * 2 + 2.0` cleanly on ALL 6 circuits!
+  // 3. Parameterized Pedestrian Skybridge spanning `track.wallHalfWidth * 2 + 2.0` cleanly on ALL 8 circuits!
+  const sbElev = track.skybridgeSpot.y ?? 0;
   const sbGroup = new three.Group();
-  sbGroup.position.set(track.skybridgeSpot.x, 0, track.skybridgeSpot.z);
+  sbGroup.position.set(track.skybridgeSpot.x, sbElev, track.skybridgeSpot.z);
   sbGroup.rotation.y = track.skybridgeSpot.yaw;
   const towerHalfSpan = wallHalfW + 1.0;
   const bridgeSpan = wallHalfW * 2 + 3.6;
+  const towerH = 6.2 + sbElev;
   for (const sx of [-towerHalfSpan, towerHalfSpan] as const) {
-    const tower = new three.Mesh(softBox(three, 1.65, 6.2, 1.65, 0.06), ironMat);
-    tower.position.set(sx, 3.1, 0);
+    const tower = new three.Mesh(softBox(three, 1.65, towerH, 1.65, 0.06), ironMat);
+    tower.position.set(sx, 3.1 - sbElev * 0.5, 0);
     tower.castShadow = true;
     sbGroup.add(tower);
   }
@@ -167,15 +169,16 @@ export function addGpPitComplexAndLandmarks(
   sbGroup.add(span, brFront, brBack);
   staticGroup.add(sbGroup);
 
-  // 4. Corner Warning Chevron Boards auto-placed outside the 4 sharpest turns
+  // 4. Corner Warning Chevron Boards auto-placed outside the 4 sharpest turns (seated on local elevation)
   const chevTex = makeChevronBoardTex(three, anisotropy);
   const chevMat = new three.MeshLambertMaterial({ map: chevTex });
   for (const c of track.chevronSpots) {
+    const cy = (c.y ?? 0) + 1.5;
     const board = new three.Mesh(new three.BoxGeometry(6.8, 1.45, 0.18), ironMat);
-    board.position.set(c.x, 1.5, c.z);
+    board.position.set(c.x, cy, c.z);
     board.rotation.y = c.yaw;
     const face = new three.Mesh(new three.PlaneGeometry(6.5, 1.24), chevMat);
-    face.position.set(c.x + Math.sin(c.yaw) * 0.1, 1.5, c.z + Math.cos(c.yaw) * 0.1);
+    face.position.set(c.x + Math.sin(c.yaw) * 0.1, cy, c.z + Math.cos(c.yaw) * 0.1);
     face.rotation.y = c.yaw;
     staticGroup.add(board, face);
   }

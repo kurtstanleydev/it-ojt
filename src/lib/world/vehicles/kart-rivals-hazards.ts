@@ -204,12 +204,13 @@ export function stepRivalKart(
     if (rv.itemUseTimer <= 0) {
       const item = rv.heldItem;
       rv.heldItem = null;
-      if (item === "nitro") rv.boostTimer = Math.max(rv.boostTimer, 1.45);
-      else if (item === "star") { rv.starTimer = 4.5; rv.boostTimer = Math.max(rv.boostTimer, 4.5); }
+      if (item === "nitro" || item === "triple-nitro") rv.boostTimer = Math.max(rv.boostTimer, item === "triple-nitro" ? 2.4 : 1.45);
+      else if (item === "star" || item === "hyper-jet") { rv.starTimer = 4.5; rv.boostTimer = Math.max(rv.boostTimer, 4.5); }
+      else if (item === "warp-portal") { rv.arcDist = (rv.arcDist + 22) % len; rv.boostTimer = Math.max(rv.boostTimer, 1.0); }
       else if (item === "shield" || item === "magnet") rv.shieldTimer = 5.5;
-      else if (item === "banana") spawnKartBanana(bananas, rv.id, rv.x, rv.z, rv.yaw);
+      else if (item === "banana" || item === "fake-box" || item === "spring-trap") spawnKartBanana(bananas, rv.id, rv.x, rv.z, rv.yaw);
       else if (item === "oil-bomb" && oilBombs) spawnKartOilBomb(oilBombs, rv.id, rv.x, rv.z, rv.yaw);
-      else if (item === "shell" || item === "blue-shell") spawnKartShell(shells, rv.id, rv.arcDist, rv.laneOffset, rv.x, rv.z, rv.yaw);
+      else if (item === "shell" || item === "blue-shell" || item === "firework") spawnKartShell(shells, rv.id, rv.arcDist, rv.laneOffset, rv.x, rv.z, rv.yaw);
     }
   }
 

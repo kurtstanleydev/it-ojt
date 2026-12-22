@@ -81,12 +81,21 @@ function buildGpRibbonAndCurbs(three: typeof THREE, track: KartTrackSpec, anisot
       if (py > 0.25 || py2 > 0.25) {
         const hw2 = hws[nxt] ?? track.trackHalfWidth;
         const p2 = ring[nxt]!;
+        const railH = 0.88;
         for (const s of [-1, 1] as const) {
-          const x0 = p.x + rxA[k]! * hw * s; const z0 = p.z + rzA[k]! * hw * s;
-          const x1 = p2.x + rxA[nxt]! * hw2 * s; const z1 = p2.z + rzA[nxt]! * hw2 * s;
-          wallPos.push(x0, py + 0.02, z0, x0, 0, z0, x1, py2 + 0.02, z1, x1, 0, z1);
+          const edge0 = hw + 0.72;
+          const edge1 = hw2 + 0.72;
+          const x0 = p.x + rxA[k]! * edge0 * s; const z0 = p.z + rzA[k]! * edge0 * s;
+          const x1 = p2.x + rxA[nxt]! * edge1 * s; const z1 = p2.z + rzA[nxt]! * edge1 * s;
+          // Outer viaduct skirt + raised 0.88m safety parapet guardrail (both faces visible from track!)
+          wallPos.push(x0, py + railH, z0, x0, 0, z0, x1, py2 + railH, z1, x1, 0, z1);
           for (let q = 0; q < 4; q += 1) wallNorm.push(rxA[k]! * s, 0, rzA[k]! * s);
           wallIdx.push(...(s > 0 ? [wv, wv + 1, wv + 2, wv + 1, wv + 3, wv + 2] : [wv, wv + 2, wv + 1, wv + 1, wv + 2, wv + 3]));
+          wv += 4;
+          // Inner facing guardrail wall facing inward toward the asphalt so drivers clearly see bridge boundaries
+          wallPos.push(x0, py + railH, z0, x0, py + 0.02, z0, x1, py2 + railH, z1, x1, py2 + 0.02, z1);
+          for (let q = 0; q < 4; q += 1) wallNorm.push(-rxA[k]! * s, 0, -rzA[k]! * s);
+          wallIdx.push(...(s > 0 ? [wv, wv + 2, wv + 1, wv + 1, wv + 2, wv + 3] : [wv, wv + 1, wv + 2, wv + 1, wv + 3, wv + 2]));
           wv += 4;
         }
       }
@@ -156,12 +165,12 @@ function buildGpRibbonAndCurbs(three: typeof THREE, track: KartTrackSpec, anisot
   const tirePts: Array<{ x: number; y: number; z: number; isRed: boolean }> = [];
   let lastT = -3;
   for (let i = 0; i < count; i += 1) {
-    if (i - lastT < 2 || turnA[i]! < 0.032) continue;
+    if (i - lastT < 2 || turnA[i]! < 0.032 || (ys[i] ?? 0) > 0.35) continue;
     const prev = ring[(i - 1 + count) % count]!; const cur = ring[i]!; const nxt = ring[(i + 1) % count]!;
     const cross = (cur.x - prev.x) * (nxt.z - cur.z) - (cur.z - prev.z) * (nxt.x - cur.x);
     const side = cross >= 0 ? -1 : 1;
     const off = (hws[i] ?? track.trackHalfWidth) + 2.8;
-    tirePts.push({ x: cur.x + rxA[i]! * off * side, y: ys[i] ?? 0, z: cur.z + rzA[i]! * off * side, isRed: tirePts.length % 2 === 0 });
+    tirePts.push({ x: cur.x + rxA[i]! * off * side, y: 0, z: cur.z + rzA[i]! * off * side, isRed: tirePts.length % 2 === 0 });
     lastT = i;
   }
   return { trackMesh, viaductMesh, curbMesh, tirePts };

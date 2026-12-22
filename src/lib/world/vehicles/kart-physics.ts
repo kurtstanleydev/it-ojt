@@ -1,6 +1,7 @@
 import {
   applyPlayerTrackObstacleHits,
   clampPlayerInsideTrackWall,
+  getEffectiveWallHalfWidth,
   resolvePlayerRivalBump,
   resolvePlayerWallCollision,
 } from "@/lib/world/vehicles/kart-collisions";
@@ -227,7 +228,9 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
   if (state.rouletteTimer > 0) {
     state.rouletteTimer = Math.max(0, state.rouletteTimer - dt);
     if (state.rouletteTimer <= 0 && state.pendingItem) {
-      state.heldItem = state.pendingItem; state.pendingItem = null; state.itemLockSeq += 1;
+      state.heldItem = state.pendingItem;
+      state.tripleNitroCharges = state.pendingItem === "triple-nitro" ? 3 : 0;
+      state.pendingItem = null; state.itemLockSeq += 1;
     }
   }
   if (state.nextRouletteTimer > 0) {
@@ -388,10 +391,11 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
   state.slope = _proj.slope ?? 0;
   state.roadHalfWidth = _proj.halfWidth ?? track.trackHalfWidth;
   const absLat = Math.abs(_proj.lateral);
+  const wallLimit = getEffectiveWallHalfWidth(track, _proj);
   state.offTrack = absLat > state.roadHalfWidth;
   state.inGravel = state.offTrack && isInsideRunoffTraps(track.gravelTraps, state.x, state.z);
   resolvePlayerWallCollision(state, track, _proj, throttle, dt);
-  if (absLat > track.wallHalfWidth) {
+  if (absLat > wallLimit) {
     projectOntoGpLoopInto(loop, state.x, state.z, _proj, state.lastSegIdx);
     state.lastSegIdx = _proj.segIndex ?? -1;
     state.elevationY = _proj.cy ?? 0;
@@ -433,7 +437,7 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
     if (resolvePlayerRivalBump(state, rv, KART_RADIUS * 2)) {
       projectOntoGpLoopInto(loop, state.x, state.z, _proj, state.lastSegIdx);
       state.lastSegIdx = _proj.segIndex ?? -1;
-      if (Math.abs(_proj.lateral) > track.wallHalfWidth) {
+      if (Math.abs(_proj.lateral) > getEffectiveWallHalfWidth(track, _proj)) {
         clampPlayerInsideTrackWall(state, track, _proj);
         projectOntoGpLoopInto(loop, state.x, state.z, _proj, state.lastSegIdx);
         state.lastSegIdx = _proj.segIndex ?? -1;

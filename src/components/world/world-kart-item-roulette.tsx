@@ -27,6 +27,7 @@ export interface WorldKartItemRouletteProps {
   nextRouletteTarget?: KartItemKind | null;
   nextRouletteSeq?: number;
   nextItemLockSeq?: number;
+  tripleNitroCharges?: number;
   paused?: boolean;
   isCompactLandscape: boolean;
   uiFx: WorldUiFxProfile;
@@ -125,6 +126,7 @@ export function WorldKartItemRoulette({
   nextRouletteTarget = null,
   nextRouletteSeq = 0,
   nextItemLockSeq = 0,
+  tripleNitroCharges = 0,
   paused = false,
   isCompactLandscape,
   uiFx,
@@ -247,7 +249,7 @@ export function WorldKartItemRoulette({
                 isReady && allowMotion && "kart-item-lock-pop",
               )}
             >
-              <KartPowerItemArt kind={displayItem} className={primaryArtCls} />
+              <KartPowerItemArt kind={displayItem} className={primaryArtCls} charges={displayItem === "triple-nitro" ? tripleNitroCharges : undefined} />
             </div>
           ) : (
             <KartPowerItemArt

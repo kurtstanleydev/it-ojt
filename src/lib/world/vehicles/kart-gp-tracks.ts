@@ -38,11 +38,13 @@ import {
   GP_WALL_HALF_WIDTH_M,
   placeSpotOnSpline,
   placeSweeperOnSpline,
+  projectOntoGpLoopInto,
   type GpConeObstacleSpec,
   type GpItemBoxSlot,
   type GpOilSlickSpec,
   type GpOrientedSpot,
   type GpPoint2D,
+  type GpProjectionOut,
   type GpRunoffTrapSpec,
   type PrecomputedGpLoop,
 } from "@/lib/world/vehicles/kart-gp-layout";
@@ -101,6 +103,7 @@ export interface KartTrackSpec {
 
 function deriveLandmarks(
   pts: readonly GpPoint2D[],
+  loop: PrecomputedGpLoop,
   skybridgeIdx: number,
   runoffIndices: readonly number[],
 ) {
@@ -118,9 +121,10 @@ function deriveLandmarks(
     outSign.push(cross >= 0 ? -1 : 1);
   }
 
-  const skybridgeSpot = placeSpotOnSpline(pts, skybridgeIdx, 0);
+  const sbSpotBase = placeSpotOnSpline(pts, skybridgeIdx, 0);
+  const skybridgeSpot: GpOrientedSpot = { ...sbSpotBase, y: loop.pointsY[((skybridgeIdx % n) + n) % n] ?? 0 };
 
-  // 4 sharpest well-separated corners outside track -> chevron boards
+  // 4 sharpest well-separated corners outside track -> chevron boards seated on local elevation
   const ranked = turn
     .map((t, idx) => ({ t, idx }))
     .filter((e) => e.idx > 16 && e.idx < n - 12)
@@ -132,24 +136,28 @@ function deriveLandmarks(
     pickedChev.push(cand.idx);
   }
   const chevronSpots: GpOrientedSpot[] = pickedChev.map((idx) => {
-    const spot = placeSpotOnSpline(pts, idx, outSign[idx]! * (GP_WALL_HALF_WIDTH_M + 1.1));
-    return { x: spot.x, z: spot.z, yaw: spot.yaw + Math.PI };
+    const elev = loop.pointsY[idx] ?? 0;
+    const hw = elev > 0.35 ? (loop.halfWidths[idx] ?? GP_TRACK_HALF_WIDTH_M) + 1.6 : GP_WALL_HALF_WIDTH_M + 1.1;
+    const spot = placeSpotOnSpline(pts, idx, outSign[idx]! * hw);
+    return { x: spot.x, y: elev, z: spot.z, yaw: spot.yaw + Math.PI };
   });
 
-  // Runoff gravel/sand/lava traps flanking specified braking corner indices
-  const gravelTraps: GpRunoffTrapSpec[] = runoffIndices.map((idx) => {
+  // Runoff gravel/sand/lava traps ONLY on flat ground sections (never floating under elevated viaducts!)
+  const gravelTraps: GpRunoffTrapSpec[] = [];
+  for (const idx of runoffIndices) {
+    if ((loop.pointsY[((idx % n) + n) % n] ?? 0) > 0.35) continue;
     const s = outSign[idx]!;
     const spot = placeSpotOnSpline(pts, idx, s * (GP_CURB_OUTER_M + 5.8));
-    return { x: spot.x, z: spot.z, w: 12.0, d: 28, rotY: spot.yaw };
-  });
+    gravelTraps.push({ x: spot.x, z: spot.z, w: 12.0, d: 28, rotY: spot.yaw });
+  }
 
   // 12 safely spaced stadium floodlights around outer perimeter (never clipping asphalt or walls!)
   const floodlightSpots: GpPoint2D[] = [];
-  const minClearSq = (GP_WALL_HALF_WIDTH_M + 1.8) ** 2;
+  const minClearSq = (GP_WALL_HALF_WIDTH_M + 2.2) ** 2;
   for (let k = 0; k < 12; k += 1) {
     const idx = Math.floor((k / 12) * n);
     const s = outSign[idx]!;
-    const cand = placeSpotOnSpline(pts, idx, s * (GP_WALL_HALF_WIDTH_M + 3.8));
+    const cand = placeSpotOnSpline(pts, idx, s * (GP_WALL_HALF_WIDTH_M + 4.2));
     const tooClose = pts.some((p) => (p.x - cand.x) ** 2 + (p.z - cand.z) ** 2 < minClearSq);
     if (!tooClose) floodlightSpots.push({ x: cand.x, z: cand.z });
   }
@@ -168,7 +176,13 @@ function compileTrack(bp: RawTrackBlueprint): KartTrackSpec {
     ...placeSpotOnSpline(splinePoints, idx, lat),
     y: loop.pointsY[idx] ?? 0,
   }));
-  const airRings = jumpRamps.map((r) => buildAirRingAfterRamp(r.x, r.z, r.yaw, 10.6, r.y ?? 0));
+  const ringProj: GpProjectionOut = { dist: 0, lateral: 0, segYaw: 0, cx: 0, cy: 0, cz: 0 };
+  const airRings = jumpRamps.map((r) => {
+    const rx = r.x + Math.sin(r.yaw) * 10.6;
+    const rz = r.z + Math.cos(r.yaw) * 10.6;
+    projectOntoGpLoopInto(loop, rx, rz, ringProj);
+    return buildAirRingAfterRamp(r.x, r.z, r.yaw, 10.6, ringProj.cy ?? r.y ?? 0);
+  });
   const oilSlicks = bp.oilSlicks.map(([idx, lat, radius]) => {
     const p = placeSpotOnSpline(splinePoints, idx, lat);
     return { x: p.x, z: p.z, radius };
@@ -205,6 +219,7 @@ function compileTrack(bp: RawTrackBlueprint): KartTrackSpec {
   );
   const { skybridgeSpot, chevronSpots, gravelTraps, floodlightSpots } = deriveLandmarks(
     splinePoints,
+    loop,
     bp.skybridgeIdx,
     bp.runoffIndices,
   );
@@ -221,7 +236,7 @@ function compileTrack(bp: RawTrackBlueprint): KartTrackSpec {
     curbColorA: bp.curbColorA,
     curbColorB: bp.curbColorB,
     gantryTitle: bp.gantryTitle,
-    gantrySubtitle: `${km}KM · 12.4M WIDE GP · 3 LAPS`,
+    gantrySubtitle: `${km}KM · 16.8M WIDE GP · 3 LAPS`,
     skybridgeTitle: bp.skybridgeTitle,
     skybridgeSub: bp.skybridgeSub,
     pitGraffiti: bp.pitGraffiti,
@@ -254,7 +269,7 @@ function compileTrack(bp: RawTrackBlueprint): KartTrackSpec {
 }
 
 // 1. Classic OJT International GP (enlarged 1.6+ km wide-road championship meadow circuit!)
-const OJT_DEFAULT_LANDMARKS = deriveLandmarks(GP_SPLINE_POINTS, 136, [25, 70, 114, 158]);
+const OJT_DEFAULT_LANDMARKS = deriveLandmarks(GP_SPLINE_POINTS, GP_PRECOMPUTED_LOOP, 136, [25, 70, 114, 158]);
 const OJT_KM = (GP_PRECOMPUTED_LOOP.totalLength / 1000).toFixed(2);
 const OJT_INTERNATIONAL: KartTrackSpec = {
   id: "ojt-international",
@@ -268,9 +283,9 @@ const OJT_INTERNATIONAL: KartTrackSpec = {
   curbColorA: [0.86, 0.14, 0.14],
   curbColorB: [0.97, 0.98, 0.99],
   gantryTitle: "OJT GRAND PRIX CIRCUIT",
-  gantrySubtitle: `${OJT_KM}KM · 12.4M WIDE GP · 3 LAPS`,
+  gantrySubtitle: `${OJT_KM}KM · 16.8M WIDE GP · 3 LAPS`,
   skybridgeTitle: `OJT GRAND PRIX · ${OJT_KM}KM`,
-  skybridgeSub: "SECTOR 2 · 12.4M TURBO CHUTE",
+  skybridgeSub: "SECTOR 2 · 16.8M TURBO CHUTE",
   pitGraffiti: ["BAWAL UMIHI SA PIT LANE", "TITE RACING #69", "OJT GP · NO BRAKES!"],
   runoffLabel: "GRAVEL",
   pulseHazardBanner: "OIL GEYSER!",

@@ -56,6 +56,9 @@ export interface KartPowerupActorState extends KartCollisionActorState {
   abilitySeq: number;
   globalChaosCooldown: number;
   airVy: number;
+  elevationY: number;
+  slope: number;
+  lastSegIdx: number;
   coins: number;
   coinSeq: number;
   arcDist: number;
@@ -93,6 +96,7 @@ export function findRaceLeaderId(rivals: readonly AiRivalInternal[], loopLen: nu
 function promoteReserveSlot(state: KartPowerupActorState): void {
   if (state.nextItem && state.nextRouletteTimer <= 0) {
     state.heldItem = state.nextItem;
+    state.tripleNitroCharges = state.heldItem === "triple-nitro" ? 3 : 0;
     state.nextItem = null;
     state.itemLockSeq += 1;
   } else if (state.nextRouletteTimer > 0) {
@@ -188,6 +192,8 @@ export function activateKartPowerItem(
     sampleGpLoop(loop, nextArc, _warpSample);
     state.arcDist = nextArc;
     state.x = _warpSample.x; state.z = _warpSample.z; state.yaw = _warpSample.yaw;
+    state.elevationY = _warpSample.y ?? 0; state.slope = _warpSample.slope ?? 0;
+    state.lastSegIdx = _warpSample.segmentIndex;
     state.boostTimer = Math.max(state.boostTimer, 1.1);
     state.boostPeakKph = Math.max(state.boostPeakKph, 132);
     state.speedKph = Math.max(state.speedKph, 118);
@@ -282,6 +288,8 @@ export function activateKartSignatureAbility(
     sampleGpLoop(loop, nextArc, _warpSample);
     state.arcDist = nextArc;
     state.x = _warpSample.x; state.z = _warpSample.z; state.yaw = _warpSample.yaw;
+    state.elevationY = _warpSample.y ?? 0; state.slope = _warpSample.slope ?? 0;
+    state.lastSegIdx = _warpSample.segmentIndex;
     state.boostTimer = Math.max(state.boostTimer, 1.35);
     state.boostPeakKph = Math.max(state.boostPeakKph, 134);
     state.invulnTimer = Math.max(state.invulnTimer ?? 0, 1.2);
@@ -393,14 +401,14 @@ export function createKartHazardTargetBuffer(initialSlots = 6): KartHazardTarget
       while (pool.length < count) pool.push(makeScratchHazardTarget());
       targets.length = count;
       const p = pool[0]!;
-      p.id = "player"; p.x = state.x; p.z = state.z; p.airY = state.airY;
+      p.id = "player"; p.x = state.x; p.z = state.z; p.airY = state.airY; p.elevationY = state.elevationY;
       p.laneOffset = playerLateral; p.arcDist = playerArcDist;
       p.shielded = state.shieldTimer > 0; p.starActive = (state.starTimer ?? 0) > 0;
       p.state = state; p.rival = null; p.rivalIdx = -1;
       targets[0] = p;
       for (let i = 0; i < rivals.length; i += 1) {
         const rv = rivals[i]!; const t = pool[i + 1]!;
-        t.id = rv.id; t.x = rv.x; t.z = rv.z; t.airY = rv.airY;
+        t.id = rv.id; t.x = rv.x; t.z = rv.z; t.airY = rv.airY; t.elevationY = rv.y;
         t.laneOffset = rv.laneOffset; t.arcDist = rv.arcDist;
         t.shielded = rv.shieldTimer > 0; t.starActive = rv.starTimer > 0;
         t.state = state; t.rival = rv; t.rivalIdx = i;

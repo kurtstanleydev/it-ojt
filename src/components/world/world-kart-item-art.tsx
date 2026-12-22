@@ -75,7 +75,7 @@ export const ITEM_FRAME_TONE: Record<KartItemKind, { ring: string; glow: string;
 };
 
 /** Bold crafted arcade SVG art for all 17 Karting GP power items + empty rainbow `?` cube. */
-export function KartPowerItemArt({ kind, className }: { kind: KartItemKind | "empty"; className?: string }) {
+export function KartPowerItemArt({ kind, className, charges }: { kind: KartItemKind | "empty"; className?: string; charges?: number }) {
   const gradId = useId();
   if (kind === "empty") {
     return (
@@ -101,7 +101,7 @@ export function KartPowerItemArt({ kind, className }: { kind: KartItemKind | "em
         <path d="M22 4 C29 12 34 18 33 27 C32 34 27 39 22 40 C17 39 12 34 11 27 C10 18 15 12 22 4 Z" fill="#F97316" stroke="#FFEDD5" strokeWidth="1.8" />
         <path d="M22 13 C26.5 18.5 29 22.5 28 28.5 C27 33 24.5 36 22 36.5 C19.5 36 17 33 16 28.5 C15 22.5 17.5 18.5 22 13 Z" fill="#FACC15" />
         {kind === "triple-nitro" ? (
-          <text x="34" y="14" textAnchor="middle" fontSize="11" fontWeight="900" fill="#FFFFFF" stroke="#0F172A" strokeWidth="0.6">×3</text>
+          <text x="34" y="14" textAnchor="middle" fontSize="11" fontWeight="900" fill="#FFFFFF" stroke="#0F172A" strokeWidth="0.6">×{charges && charges > 0 ? charges : 3}</text>
         ) : null}
       </svg>
     );

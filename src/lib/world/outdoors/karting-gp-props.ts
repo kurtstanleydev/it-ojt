@@ -388,8 +388,11 @@ export function createGpTrackPropsController(
       if (bananaInst.visible) {
         for (let i = 0; i < MAX_KART_BANANAS; i += 1) {
           const b = bans[i];
-          if (b) { dummy.position.set(b.x, 0.04, b.z); dummy.rotation.set(0.06, i * 1.1, 0.05); dummy.scale.setScalar(1); }
-          else { dummy.position.set(0, -10, 0); dummy.scale.setScalar(0.001); }
+          if (b) {
+            projectOntoGpLoopInto(track.loop, b.x, b.z, _propElev);
+            dummy.position.set(b.x, (_propElev.cy ?? 0) + 0.04, b.z);
+            dummy.rotation.set(0.06, i * 1.1, 0.05); dummy.scale.setScalar(1);
+          } else { dummy.position.set(0, -10, 0); dummy.scale.setScalar(0.001); }
           dummy.updateMatrix(); bananaInst.setMatrixAt(i, dummy.matrix);
         }
         bananaInst.instanceMatrix.needsUpdate = true;
@@ -400,8 +403,11 @@ export function createGpTrackPropsController(
       if (shellInst.visible) {
         for (let i = 0; i < MAX_KART_SHELLS; i += 1) {
           const sh = shells[i];
-          if (sh) { dummy.position.set(sh.x, 0.06, sh.z); dummy.rotation.set(0, t * 7 + i, 0); dummy.scale.setScalar(1); }
-          else { dummy.position.set(0, -10, 0); dummy.scale.setScalar(0.001); }
+          if (sh) {
+            projectOntoGpLoopInto(track.loop, sh.x, sh.z, _propElev);
+            dummy.position.set(sh.x, (_propElev.cy ?? 0) + 0.06, sh.z);
+            dummy.rotation.set(0, t * 7 + i, 0); dummy.scale.setScalar(1);
+          } else { dummy.position.set(0, -10, 0); dummy.scale.setScalar(0.001); }
           dummy.updateMatrix(); shellInst.setMatrixAt(i, dummy.matrix);
         }
         shellInst.instanceMatrix.needsUpdate = true;

@@ -90,10 +90,10 @@ export interface GpProjectionOut {
   segIndex?: number;
 }
 
-export const GP_TRACK_HALF_WIDTH_M = 6.2;
-export const GP_CURB_OUTER_M = 6.85;
-export const GP_WALL_HALF_WIDTH_M = 10.6;
-export const GP_ITEM_BOX_SPACING_M = 3.85;
+export const GP_TRACK_HALF_WIDTH_M = 8.4;
+export const GP_CURB_OUTER_M = 9.15;
+export const GP_WALL_HALF_WIDTH_M = 11.4;
+export const GP_ITEM_BOX_SPACING_M = 5.2;
 export const GP_START_FINISH_POS: GpPoint2D = { x: 104, z: 24 };
 
 const SUBDIVS = 8;
@@ -379,12 +379,12 @@ export function isInsideRunoffTraps(
   return false;
 }
 
-// Default OJT International Circuit (1.64 km, 12.4m wide asphalt, straight East Pit Straight x = 104)
+// Default OJT International Circuit (1.64 km, 16.8m wide asphalt, straight East Pit Straight x = 104)
 export const GP_CONTROL_WAYPOINTS: readonly GpPoint2D[] = [
   { x: 104, z: 24 },    { x: 104, z: -44 },   { x: 104, z: -110 },  { x: 80, z: -176 },
-  { x: 16, z: -214 },   { x: -50, z: -172 },  { x: -120, z: -214 }, { x: -198, z: -222 },
+  { x: 16, z: -214 },   { x: -50, z: -182 },  { x: -120, z: -214 }, { x: -198, z: -222 },
   { x: -272, z: -188 }, { x: -310, z: -120 }, { x: -292, z: -42 },  { x: -226, z: 12 },
-  { x: -176, z: 68 },   { x: -236, z: 126 },  { x: -268, z: 186 },  { x: -206, z: 226 },
+  { x: -186, z: 68 },   { x: -236, z: 126 },  { x: -268, z: 186 },  { x: -206, z: 226 },
   { x: -122, z: 222 },  { x: -38, z: 214 },   { x: 42, z: 218 },    { x: 96, z: 184 },
   { x: 104, z: 132 },   { x: 104, z: 80 },
 ] as const;
@@ -394,50 +394,34 @@ export const GP_ELEVATION_WAVES: readonly GpElevationWave[] = [
   [112, 26, 8.2],
 ];
 export const GP_NARROW_ZONES: readonly GpNarrowZone[] = [
-  [54, 14, 4.7],
-  [112, 16, 4.5],
+  [54, 14, 6.8],
+  [112, 16, 6.6],
 ];
 export const GP_SPLINE_POINTS: readonly GpPoint2D[] = buildGpSplineFromWaypoints(GP_CONTROL_WAYPOINTS);
-export const GP_PRECOMPUTED_LOOP: PrecomputedGpLoop = buildPrecomputedGpLoopFromSpline(
-  GP_SPLINE_POINTS,
-  GP_ELEVATION_WAVES,
-  GP_NARROW_ZONES,
-);
-export const GP_SPRING_PADS: readonly GpSpringPadSpec[] = ([
-  [40, -2.4, 1],
-  [100, 2.4, -1],
-  [138, -2.2, 1],
-] as const).map(([idx, lat, dir]) => {
+export const GP_PRECOMPUTED_LOOP: PrecomputedGpLoop = buildPrecomputedGpLoopFromSpline(GP_SPLINE_POINTS, GP_ELEVATION_WAVES, GP_NARROW_ZONES);
+export const GP_SPRING_PADS: readonly GpSpringPadSpec[] = ([[40, -2.8, 1], [100, 2.8, -1], [138, -2.6, 1]] as const).map(([idx, lat, dir]) => {
   const p = placeSpotOnSpline(GP_SPLINE_POINTS, idx, lat);
   return { x: p.x, z: p.z, y: GP_PRECOMPUTED_LOOP.pointsY[idx] ?? 0, yaw: p.yaw, radius: 1.45, bounceDir: dir };
 });
 export const GP_BOOST_PADS: readonly GpOrientedSpot[] = ([
-  [10, 0.0], [34, -2.1], [54, 2.0], [82, 0.0], [108, 2.2], [128, -2.0], [140, 2.1], [156, 0.0],
-] as const).map(([idx, lat]) => placeSpotOnSpline(GP_SPLINE_POINTS, idx, lat));
-export const GP_JUMP_RAMPS: readonly GpOrientedSpot[] = ([
-  [48, 1.8], [92, -1.7], [136, 1.8],
-] as const).map(([idx, lat]) => placeSpotOnSpline(GP_SPLINE_POINTS, idx, lat));
-export const GP_AIR_RINGS: readonly GpAirRingSpec[] = GP_JUMP_RAMPS.map((r) =>
-  buildAirRingAfterRamp(r.x, r.z, r.yaw),
-);
+  [10, 0.0], [34, -2.5], [54, 2.4], [82, 0.0], [108, 2.6], [128, -2.4], [140, 2.5], [156, 0.0],
+] as const).map(([idx, lat]) => ({ ...placeSpotOnSpline(GP_SPLINE_POINTS, idx, lat), y: GP_PRECOMPUTED_LOOP.pointsY[idx] ?? 0 }));
+export const GP_JUMP_RAMPS: readonly GpOrientedSpot[] = ([[48, 2.2], [92, -2.1], [136, 2.2]] as const).map(([idx, lat]) => ({
+  ...placeSpotOnSpline(GP_SPLINE_POINTS, idx, lat), y: GP_PRECOMPUTED_LOOP.pointsY[idx] ?? 0,
+}));
+export const GP_AIR_RINGS: readonly GpAirRingSpec[] = GP_JUMP_RAMPS.map((r) => {
+  const proj: GpProjectionOut = { dist: 0, lateral: 0, segYaw: 0, cx: 0, cy: 0, cz: 0 };
+  projectOntoGpLoopInto(GP_PRECOMPUTED_LOOP, r.x + Math.sin(r.yaw) * 10.6, r.z + Math.cos(r.yaw) * 10.6, proj);
+  return buildAirRingAfterRamp(r.x, r.z, r.yaw, 10.6, proj.cy ?? r.y ?? 0);
+});
 export const GP_OIL_SLICKS: readonly GpOilSlickSpec[] = ([
   [28, 2.4, 2.0], [64, -2.3, 2.05], [86, 2.3, 1.95], [104, -2.4, 2.0], [122, 2.2, 2.05], [148, -2.2, 2.0],
-] as const).map(([idx, lat, radius]) => {
-  const p = placeSpotOnSpline(GP_SPLINE_POINTS, idx, lat);
-  return { x: p.x, z: p.z, radius };
-});
+] as const).map(([idx, lat, radius]) => ({ ...placeSpotOnSpline(GP_SPLINE_POINTS, idx, lat), radius }));
 export const GP_CHICANE_CONES: readonly GpConeObstacleSpec[] = ([
-  [38, -4.4], [39, -4.4], [43, 4.4], [44, 4.4],
-  [96, 4.4], [97, 4.4], [101, -4.4], [102, -4.4],
-  [144, -4.4], [145, -4.4],
-] as const).map(([idx, lat]) => {
-  const p = placeSpotOnSpline(GP_SPLINE_POINTS, idx, lat);
-  return { x: p.x, z: p.z, radius: 0.72 };
-});
+  [38, -6.2], [39, -6.2], [43, 6.2], [44, 6.2], [96, 6.2], [97, 6.2], [101, -6.2], [102, -6.2], [144, -6.2], [145, -6.2],
+] as const).map(([idx, lat]) => ({ ...placeSpotOnSpline(GP_SPLINE_POINTS, idx, lat), radius: 0.72 }));
 export const GP_SWEEPERS: readonly GpSweeperSpec[] = ([
-  [58, 4.4, 1.55, 0.2],
-  [114, 4.5, 1.75, 2.1],
-  [146, 4.4, 1.65, 4.0],
+  [58, 5.6, 1.55, 0.2], [114, 5.6, 1.75, 2.1], [146, 5.8, 1.65, 4.0],
 ] as const).map(([idx, amp, spd, phase]) => placeSweeperOnSpline(GP_SPLINE_POINTS, idx, amp, spd, phase));
 export const GP_PULSE_HAZARDS: readonly GpPulseHazardSpec[] = ([
   [74, 0.0, 2.55, 5.2, 1.65, 1.15, 0.6],

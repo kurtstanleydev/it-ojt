@@ -276,7 +276,7 @@ export function spawnKartBlueShell(
 const _shellSample: GpLoopSample = { x: 0, z: 0, yaw: 0, turnRate: 0, segmentIndex: 0 };
 
 export interface KartHazardStepRacer {
-  id: string; x: number; z: number; airY: number; laneOffset: number; arcDist: number;
+  id: string; x: number; z: number; airY: number; elevationY?: number; laneOffset: number; arcDist: number;
   shielded: boolean; starActive?: boolean;
   onHit: () => void; onBlocked: () => void; onSpringBounce?: () => void;
 }
@@ -352,7 +352,7 @@ export function stepKartBlueShell(shell: KartBlueShellProjectile, loop: Precompu
     shell.diveTimer += dt;
     shell.x += (target.x - shell.x) * Math.min(1, dt * 16);
     shell.z += (target.z - shell.z) * Math.min(1, dt * 16);
-    shell.y = Math.max(0.35, 2.8 - shell.diveTimer * 5.2);
+    shell.y = (target.elevationY ?? 0) + Math.max(0.35, 2.8 - shell.diveTimer * 5.2);
     if (shell.diveTimer >= 0.45) {
       shell.active = false;
       for (let r = 0; r < racers.length; r += 1) {

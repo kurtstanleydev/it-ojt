@@ -251,6 +251,7 @@ export function WorldKartHud({
           nextRouletteTarget={frame.items.nextRouletteTarget}
           nextRouletteSeq={frame.items.nextRouletteSeq}
           nextItemLockSeq={frame.items.nextItemLockSeq}
+          tripleNitroCharges={frame.items.tripleNitroCharges}
           paused={paused}
           isCompactLandscape={isCompactLandscape}
           uiFx={uiFx}

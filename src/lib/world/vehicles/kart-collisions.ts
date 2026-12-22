@@ -167,6 +167,21 @@ function placeAtTrackOffset(
 }
 
 /**
+ * Effective barrier half-width at the current spline projection:
+ * - On elevated viaducts (`cy > 0.35m`), clamps strictly inside the visible bridge guardrail (`halfWidth + 0.72m`)
+ *   so karts can NEVER drive off an elevated deck onto the ground plane below!
+ * - On flat ground sections, allows full off-road runoff shoulder up to `track.wallHalfWidth`.
+ */
+export function getEffectiveWallHalfWidth(track: KartTrackSpec, proj: GpProjectionOut): number {
+  const cy = proj.cy ?? 0;
+  if (cy > 0.35) {
+    const roadHw = proj.halfWidth ?? track.trackHalfWidth;
+    return Math.min(track.wallHalfWidth, roadHw + 0.72);
+  }
+  return track.wallHalfWidth;
+}
+
+/**
  * Resolves outer/inner barrier wall collisions:
  * - Moderate/high-speed impacts (>= 18 kph, including gravel runoffs) bounce inward, align slightly toward track, and trigger spinout + dizzy stars.
  * - Cooldown (1.45s) prevents infinite wall-trap loops while still firmly keeping the kart inside the track.
@@ -178,8 +193,9 @@ export function resolvePlayerWallCollision(
   throttle: number,
   dt: number,
 ): boolean {
+  const wallLimit = getEffectiveWallHalfWidth(track, proj);
   const absLat = Math.abs(proj.lateral);
-  if (absLat <= track.wallHalfWidth) return false;
+  if (absLat <= wallLimit) return false;
 
   const sign: -1 | 1 = proj.lateral >= 0 ? 1 : -1;
   const impactSpeed = Math.abs(state.speedKph);
@@ -193,7 +209,7 @@ export function resolvePlayerWallCollision(
   const isInvincible = state.shieldTimer > 0 || (state.starTimer ?? 0) > 0;
   if (canCrashSpin && !isInvincible) {
     // Bounce slightly off the wall and nudge heading gently back toward track flow
-    placeAtTrackOffset(state, proj, track.wallHalfWidth - 0.85, sign);
+    placeAtTrackOffset(state, proj, wallLimit - 0.85, sign);
     state.yaw += wrapAngleRad(proj.segYaw - state.yaw) * 0.38;
     state.speedKph *= 0.38;
     state.wallHitCooldown = 2.25;
@@ -202,7 +218,7 @@ export function resolvePlayerWallCollision(
   }
 
   // Soft clamp / shield deflection when creeping slowly or inside crash cooldown
-  placeAtTrackOffset(state, proj, track.wallHalfWidth, sign);
+  placeAtTrackOffset(state, proj, wallLimit, sign);
   if (canCrashSpin && isInvincible) {
     state.wallHitCooldown = 0.8;
     state.speedKph *= 0.86;
@@ -221,9 +237,10 @@ export function clampPlayerInsideTrackWall(
   track: KartTrackSpec,
   proj: GpProjectionOut,
 ): void {
-  if (Math.abs(proj.lateral) <= track.wallHalfWidth) return;
+  const wallLimit = getEffectiveWallHalfWidth(track, proj);
+  if (Math.abs(proj.lateral) <= wallLimit) return;
   const sign: -1 | 1 = proj.lateral >= 0 ? 1 : -1;
-  placeAtTrackOffset(state, proj, track.wallHalfWidth, sign);
+  placeAtTrackOffset(state, proj, wallLimit, sign);
 }
 
 /**
@@ -265,7 +282,7 @@ export function resolvePlayerRivalBump(
   // Push rival slightly in the opposite lateral direction so karts separate cleanly
   const lateralDot = -Math.cos(rv.yaw) * (-nx) + Math.sin(rv.yaw) * (-nz);
   const spinDir: -1 | 1 = lateralDot >= 0 ? 1 : -1;
-  rv.laneOffset = Math.max(-4.8, Math.min(4.8, rv.laneOffset + lateralDot * overlap * 0.65));
+  rv.laneOffset = Math.max(-6.6, Math.min(6.6, rv.laneOffset + lateralDot * overlap * 0.65));
 
   const movingFast = Math.max(Math.abs(state.speedKph), Math.abs(rv.speedKph)) >= 22;
   const canTrigger =

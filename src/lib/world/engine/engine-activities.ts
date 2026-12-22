@@ -251,17 +251,17 @@ export function stepActiveKartRaceSim(ctx: EngineContext, dt: number, nowMs: num
     prevAbilitySeq, abilitySeq: st.abilitySeq, prevThreat, incomingThreat: st.incomingThreat,
   }, playWorldChime);
   if (cues.haptic) triggerWorldHaptic(cues.haptic, ctx.reducedMotion);
-  if (cues.boostBurst) spawnDust3d(ctx, frame.player.x, 0.14, frame.player.z, 4);
+  if (cues.boostBurst) spawnDust3d(ctx, frame.player.x, frame.player.elevationY + 0.14, frame.player.z, 4);
   if (cues.crashShake > 0) {
     ctx.vehicleBumpShake = Math.max(ctx.vehicleBumpShake, cues.crashShake);
-    spawnDust3d(ctx, frame.player.x, 0.16, frame.player.z, 5);
+    spawnDust3d(ctx, frame.player.x, frame.player.elevationY + 0.16, frame.player.z, 5);
   }
   if (ctx.vehicleBumpShake > 0) ctx.vehicleBumpShake = Math.max(0, ctx.vehicleBumpShake - dt * 1.5);
   if (frame.isDrifting || frame.boostActive || frame.inGravel) {
     ctx.sprintDustAcc += dt;
     if (ctx.sprintDustAcc > 0.065) {
       ctx.sprintDustAcc = 0;
-      spawnDust3d(ctx, frame.player.x, 0.1, frame.player.z, 1);
+      spawnDust3d(ctx, frame.player.x, frame.player.elevationY + 0.1, frame.player.z, 1);
     }
   }
   const itemChanged =

@@ -210,15 +210,17 @@ export function createGpItemBoxVisuals(
   const burstAge = new Float32Array(MAX_SHATTER_BURSTS);
   burstAge.fill(-1);
   const burstX = new Float32Array(MAX_SHATTER_BURSTS);
+  const burstY = new Float32Array(MAX_SHATTER_BURSTS);
   const burstZ = new Float32Array(MAX_SHATTER_BURSTS);
   let nextBurst = 0;
 
-  const spawnShatter = (x: number, z: number) => {
+  const spawnShatter = (x: number, y: number, z: number) => {
     if (isPotatoQuality(quality)) return;
     const b = nextBurst % MAX_SHATTER_BURSTS;
     nextBurst += 1;
     burstAge[b] = 0.02;
     burstX[b] = x;
+    burstY[b] = y;
     burstZ[b] = z;
   };
 
@@ -259,7 +261,7 @@ export function createGpItemBoxVisuals(
         if (isCountdown) {
           respawnPopAge[i] = RESPAWN_POP_SEC;
         } else if (prevActive[i] === 1 && !active) {
-          spawnShatter(slot.x, slot.z);
+          spawnShatter(slot.x, slotElev[i]!, slot.z);
         } else if (prevActive[i] === 0 && active) {
           respawnPopAge[i] = 0.001;
         }
@@ -338,6 +340,7 @@ export function createGpItemBoxVisuals(
           burstAge[b] = nextAge < SHATTER_LIFE_SEC ? nextAge : -1;
           const u = age / SHATTER_LIFE_SEC;
           const bx = burstX[b]!;
+          const by = burstY[b]!;
           const bz = burstZ[b]!;
           anyShard = true;
           for (let s = 0; s < SHARDS_PER_BURST; s += 1) {
@@ -348,7 +351,7 @@ export function createGpItemBoxVisuals(
               const elev = s % 3 === 0 ? 1.45 : s % 3 === 1 ? 0.45 : -0.25;
               const spd = 4.6 + (s % 4) * 1.1;
               const sx = bx + Math.cos(az) * spd * age;
-              const sy = Math.max(0.08, 1.24 + (2.6 + elev * 1.7) * age - 5.4 * age * age);
+              const sy = Math.max(by + 0.08, by + 1.24 + (2.6 + elev * 1.7) * age - 5.4 * age * age);
               const sz = bz + Math.sin(az) * spd * age;
               dummy.position.set(sx, sy, sz);
               dummy.rotation.set(age * (7 + s), age * (9 + s * 0.6), age * (5 + s * 0.4));
@@ -360,7 +363,7 @@ export function createGpItemBoxVisuals(
           if (age < FLASH_LIFE_SEC) {
             anyFlash = true;
             const fu = age / FLASH_LIFE_SEC;
-            dummy.position.set(bx, 1.22, bz);
+            dummy.position.set(bx, by + 1.22, bz);
             dummy.rotation.set(-Math.PI / 2, 0, age * 4);
             dummy.scale.setScalar(0.7 + fu * 2.5);
             dummy.updateMatrix();

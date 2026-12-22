@@ -283,7 +283,8 @@ export function createGpExtraPropsController(
         for (let i = 0; i < MAX_KART_OIL_BOMBS; i += 1) {
           const ob = bombs[i];
           if (ob) {
-            dummy.position.set(ob.x, 0.052, ob.z);
+            projectOntoGpLoopInto(track.loop, ob.x, ob.z, _elevProj);
+            dummy.position.set(ob.x, (_elevProj.cy ?? 0) + 0.052, ob.z);
             dummy.rotation.set(-Math.PI / 2, 0, i * 0.9);
             dummy.scale.setScalar(ob.radius);
           } else {

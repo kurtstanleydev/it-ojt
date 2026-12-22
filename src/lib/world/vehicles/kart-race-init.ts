@@ -98,7 +98,7 @@ export function stepKartBoxesAndPads(state: KartRaceState, track: KartTrackSpec,
     for (let i = 0; i < state.itemBoxes.length; i += 1) {
       const box = state.itemBoxes[i]!;
       if (box.respawnTimer > 0) continue;
-      if ((state.x - box.x) ** 2 + (state.z - box.z) ** 2 <= 1.45 * 1.45) {
+      if ((state.x - box.x) ** 2 + (state.z - box.z) ** 2 <= 2.15 * 2.15) {
         box.respawnTimer = 5.0;
         state.boxSmashSeq += 1;
         state.itemPickupCooldown = 0.32;

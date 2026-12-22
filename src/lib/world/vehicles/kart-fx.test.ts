@@ -1151,7 +1151,7 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
     expect(gp6.rivals).toHaveLength(5);
     expect(snapshotKartRaceFrame(gp6).totalRacers).toBe(6);
 
-    // Every circuit has real 3D elevation hills (>= 6m) and narrow choke-points (<= 4.8m half-width)
+    // Every circuit has real 3D elevation hills (>= 6m), wider 16.8m straights & technical narrow zones (<= 7.0m half-width)
     for (const id of KART_TRACK_IDS) {
       const tr = getKartTrackSpec(id);
       let maxElev = 0; let minHw = 99;
@@ -1160,8 +1160,26 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
         if (tr.loop.halfWidths[i]! < minHw) minHw = tr.loop.halfWidths[i]!;
       }
       expect(maxElev, `${id} max elevation`).toBeGreaterThanOrEqual(6.0);
-      expect(minHw, `${id} min halfWidth`).toBeLessThanOrEqual(4.8);
+      expect(minHw, `${id} min halfWidth`).toBeLessThanOrEqual(7.0);
     }
+
+    // Elevated viaduct containment: karts on elevated bridges (y > 0.35m) clamp strictly at the guardrail (halfWidth + 0.72m)
+    const elevTrack = getKartTrackSpec("mayon-volcano-caldera");
+    const elevIdx = 96; // +14m caldera summit
+    const elevRace = createKartRaceState({ mode: "time-trial", trackId: "mayon-volcano-caldera" });
+    elevRace.status = "racing";
+    elevRace.speedKph = 60;
+    const ex = elevTrack.loop.pointsX[elevIdx]!;
+    const ez = elevTrack.loop.pointsZ[elevIdx]!;
+    const eyaw = elevTrack.loop.segYaw[elevIdx]!;
+    const eHw = elevTrack.loop.halfWidths[elevIdx]!;
+    elevRace.x = ex - Math.cos(eyaw) * (eHw + 2.5);
+    elevRace.z = ez + Math.sin(eyaw) * (eHw + 2.5);
+    elevRace.yaw = eyaw;
+    elevRace.lastSegIdx = elevIdx;
+    stepKartRace(elevRace, { throttle: 0.5, brake: 0, drift: 0, steer: 0 }, 0.02, 800);
+    expect(Math.abs(elevRace.lateral)).toBeLessThanOrEqual(eHw + 0.75);
+    expect(elevRace.elevationY).toBeGreaterThan(5.0);
 
     // Balanced item probabilities: 1st place NEVER rolls Blue Shell, Hyper Jet, or Star
     for (let s = 0; s < 40; s += 1) {
