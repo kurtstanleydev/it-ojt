@@ -16,7 +16,7 @@
 | Layout, hitboxes, pathfinding, realtime helpers | `src/lib/world/world.test.ts` |
 | Visual WebGL2 + DOM HUD | `npm run verify:visual -- --presets=badm,kart,island` |
 
-## `src/lib/world` (283 files)
+## `src/lib/world` (284 files)
 
 ### (root)
 - `avatar-accessories.ts` (365L) — buildAvatarAccessory
@@ -41,6 +41,7 @@
 - `sfx.ts` (453L) — playWorldChime, playShopDoorChime, playJumpBoing
 - `sky.ts` (272L) — getManilaDecimalHour, resolveSkyPhaseFromHour, lerpHexColor
 - `store-experience.ts` (78L)
+- `test-helpers.ts` (30L) — stubWorldCanvasDocument, findNonFiniteIndex, countVisibleDrawCalls
 - `three-avatar.ts` (138L) — createThreeAvatarRig
 - `three-desks.ts` (187L) — buildThreeDesks
 - `three-engine.ts` ([!479L]) — startThreeOfficeEngine, startThreeOfficeEngineAsync

@@ -1,5 +1,6 @@
 import * as three from "three";
 import { afterEach, describe, expect, it } from "vitest";
+import { findNonFiniteIndex, stubWorldCanvasDocument } from "@/lib/world/test-helpers";
 import { buildFullScaleKartGpArena } from "@/lib/world/outdoors/karting-gp-arena";
 import { buildSculptedGoKartMesh } from "@/lib/world/outdoors/karting-models";
 import {
@@ -53,11 +54,7 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
     (globalThis as unknown as { document: unknown }).document = originalDoc;
   });
 
-  function stubCanvasDoc() {
-    (globalThis as unknown as { document: unknown }).document = {
-      createElement: () => ({ width: 0, height: 0, getContext: () => null }),
-    };
-  }
+  const stubCanvasDoc = stubWorldCanvasDocument;
 
   it("triggers wall crash bounce, 720° eased spinout, dizzy stun & cooldown (plus shield deflection & low-speed safety)", () => {
     const track = getKartTrackSpec("ojt-international");
@@ -545,7 +542,7 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
       expect(size.y).toBeGreaterThan(0.05);
       expect(size.z).toBeGreaterThan(0.05);
       const pos = geo.getAttribute("position");
-      expect(Array.from(pos.array).every(Number.isFinite)).toBe(true);
+      expect(findNonFiniteIndex(pos.array)).toBe(-1);
       geo.dispose();
     }
 
@@ -936,7 +933,8 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
         gRx.push(-dz / len);
         gRz.push(dx / len);
       }
-      for (let i = 0; i < n; i += 1) {
+      let badBowtie: string | null = null;
+      for (let i = 0; i < n && !badBowtie; i += 1) {
         const nxt = (i + 1) % n;
         const cdx = pts[nxt]!.x - pts[i]!.x;
         const cdz = pts[nxt]!.z - pts[i]!.z;
@@ -944,19 +942,24 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
           for (const s of [-1, 1] as const) {
             const edx = (pts[nxt]!.x + gRx[nxt]! * off * s) - (pts[i]!.x + gRx[i]! * off * s);
             const edz = (pts[nxt]!.z + gRz[nxt]! * off * s) - (pts[i]!.z + gRz[i]! * off * s);
-            expect(edx * cdx + edz * cdz, `${trackId} seg=${i} off=${off} s=${s}`).toBeGreaterThan(0);
+            if (edx * cdx + edz * cdz <= 0) badBowtie = `${trackId} seg=${i} off=${off} s=${s}`;
           }
         }
       }
+      expect(badBowtie, `${trackId} bowtie-free`).toBeNull();
 
-      // Arena build across ALL 6 tracks stays strictly <= 88 draws on high
+      // Arena build across ALL 6 tracks stays strictly <= 86 draws on high
       const arena = buildFullScaleKartGpArena(three, "high", 4, trackId);
       arena.syncFrame(snapshotKartRaceFrame(createKartRaceState({ mode: "gp", difficulty: "apex", trackId })));
       let highDraws = 0;
       arena.root.traverse((o) => {
         if (o.visible && (o as three.Mesh).isMesh) highDraws += 1;
       });
-      expect(highDraws, `${trackId} high draws`).toBeLessThanOrEqual(88);
+      expect(highDraws, `${trackId} high draws`).toBeLessThanOrEqual(86);
+      if (trackId === KART_TRACK_IDS[0]) {
+        arena.setQuality("potato");
+        arena.syncFrame(snapshotKartRaceFrame(createKartRaceState({ mode: "time-trial", trackId })));
+      }
       arena.dispose();
     }
   });

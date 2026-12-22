@@ -74,7 +74,7 @@ import {
 } from "@/lib/world/games/racquet-sim";
 import { createRacquetMatchVisuals } from "@/lib/world/outdoors/racquet-vfx";
 import { createDistrictMaterials } from "@/lib/world/outdoors/district-shared";
-import { buildFullScaleKartGpArena } from "@/lib/world/outdoors/karting-gp-arena";
+import { stubWorldCanvasDocument } from "@/lib/world/test-helpers";
 import {
   buildKartingCircuit,
   buildSculptedGoKartMesh,
@@ -104,7 +104,6 @@ import { KART_TRACK_CATALOG, KART_TRACK_IDS } from "@/lib/world/vehicles/kart-gp
 import {
   activatePlayerKartItem,
   createKartRaceState,
-  snapshotKartRaceFrame,
   stepKartRace,
 } from "@/lib/world/vehicles/kart-physics";
 import {
@@ -151,11 +150,7 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
     (globalThis as unknown as { document: unknown }).document = originalDoc;
   });
 
-  function stubCanvasDoc() {
-    (globalThis as unknown as { document: unknown }).document = {
-      createElement: () => ({ width: 0, height: 0, getContext: () => null }),
-    };
-  }
+  const stubCanvasDoc = stubWorldCanvasDocument;
 
   it("injects foliage wind, ground macro anti-tiling, and lagoon water shaders cleanly into Three.js ShaderLib", () => {
     const uniforms = createWorldShaderUniforms(three);
@@ -740,21 +735,9 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
     expect(sports.interactables.length).toBeGreaterThanOrEqual(2);
     expect(karting.interactables.length).toBeGreaterThanOrEqual(1);
 
-    // All 6 full-scale 1.55–1.80km wide-road GP biome arenas build cleanly under tighter draw-call ceiling (<= 86)
-    expect(KART_TRACK_IDS.length).toBe(6);
-    for (const trackId of KART_TRACK_IDS) {
-      const gpArena = buildFullScaleKartGpArena(three, "high", 4, trackId);
-      gpArena.syncFrame(snapshotKartRaceFrame(createKartRaceState({ mode: "gp", difficulty: "apex", trackId })));
-      let gpHighDraws = 0;
-      gpArena.root.traverse((o) => { if (o.visible && (o as three.Mesh).isMesh) gpHighDraws += 1; });
-      expect(gpHighDraws).toBeLessThanOrEqual(86);
-      gpArena.setQuality("potato");
-      gpArena.syncFrame(snapshotKartRaceFrame(createKartRaceState({ mode: "time-trial", trackId })));
-      gpArena.applySky(getSkyPalette("night"));
-      gpArena.dispose();
-    }
-
     // Matcha Damo meme cup, Ilocos Empanada, and Malunggay Pandesal props build cleanly
+    // (All 6 Karting GP full-scale arena draw budgets & bowtie checks live in kart-fx.test.ts)
+    expect(KART_TRACK_IDS.length).toBe(6);
     const matcha = buildShowcaseProp(three, "matcha-frappe");
     const empanada = buildShowcaseProp(three, "ilocos-empanada");
     const pandesalBag = buildShowcaseProp(three, "malunggay-pandesal");

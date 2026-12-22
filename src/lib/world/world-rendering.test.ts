@@ -41,6 +41,7 @@ import { buildSevenEvelynInterior } from "@/lib/world/interiors/seven-evelyn";
 import { buildStarsbakInterior } from "@/lib/world/interiors/starsbak";
 import { buildMobyGymInterior } from "@/lib/world/interiors/moby-gym";
 import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
+import { findNonFiniteIndex, stubWorldCanvasDocument } from "@/lib/world/test-helpers";
 import { buildCampusParkedSedan } from "@/lib/world/outdoors/campus-parked-sedan";
 import { createDistrictMaterials } from "@/lib/world/outdoors/district-shared";
 import {
@@ -163,11 +164,7 @@ it("batches nested furniture while preserving live screen updates and clickable 
 describe("phase 2 diorama sightlines, lighting & court clearance", () => {
   const originalDoc = globalThis.document;
 
-  function stubMinimalCanvasDocument() {
-    (globalThis as unknown as { document: unknown }).document = {
-      createElement: () => ({ width: 0, height: 0, getContext: () => null }),
-    };
-  }
+  const stubMinimalCanvasDocument = stubWorldCanvasDocument;
 
   afterEach(() => {
     (globalThis as unknown as { document: unknown }).document = originalDoc;
@@ -181,7 +178,7 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
     expect(geo.boundingBox!.min.y).toBeCloseTo(0);
     expect(geo.boundingBox!.max.y).toBeCloseTo(0.42);
     const pos = geo.getAttribute("position");
-    expect(Array.from(pos.array).every(Number.isFinite)).toBe(true);
+    expect(findNonFiniteIndex(pos.array)).toBe(-1);
     geo.dispose();
   });
 
@@ -859,9 +856,8 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
         const pos = obj.geometry.getAttribute("position");
         if (!pos) return;
         const arr = pos.array;
-        for (let i = 0; i < arr.length; i += 1) {
-          expect(Number.isFinite(arr[i]), `${name} finite vertex`).toBe(true);
-        }
+        const badIdx = findNonFiniteIndex(arr);
+        expect(badIdx, `${name} finite vertex`).toBe(-1);
       });
       disposeObject3DTree(three, root);
     }
