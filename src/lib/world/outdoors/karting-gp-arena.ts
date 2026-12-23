@@ -9,6 +9,7 @@ import {
 import {
   buildSculptedGoKartMesh,
   makeBoostPadTexture,
+  poseSculptedGoKartRig,
   type BuiltGoKartRig,
 } from "@/lib/world/outdoors/karting-models";
 import {
@@ -186,6 +187,7 @@ export function buildFullScaleKartGpArena(
   anisotropy: number,
   trackId: KartTrackId = "ojt-international",
   kartId: KartChassisId = "apex-f1",
+  driverColors?: { suitHex?: string; helmetHex?: string },
 ): BuiltKartGpArena {
   const track = getKartTrackSpec(trackId);
   const root = new three.Group();
@@ -317,7 +319,7 @@ export function buildFullScaleKartGpArena(
   const playerSpec = getKartChassisSpec(kartId);
   const rivalChassisIds = KART_CHASSIS_IDS.filter((id) => id !== playerSpec.id).slice(0, 5);
   const playerRig = buildSculptedGoKartMesh(
-    three, playerSpec.bodyHex, playerSpec.accentHex, playerSpec.numberText, true, anisotropy, sharedShadow, playerSpec.id,
+    three, playerSpec.bodyHex, playerSpec.accentHex, playerSpec.numberText, true, anisotropy, sharedShadow, playerSpec.id, driverColors,
   );
   const rivalRigs: BuiltGoKartRig[] = rivalChassisIds.map((rId) => {
     const rSpec = getKartChassisSpec(rId);
@@ -353,38 +355,6 @@ export function buildFullScaleKartGpArena(
   sceneryGroup.visible = !isPotatoQuality(quality);
   let lastLightMask = -1;
 
-  const poseRig = (
-    rig: BuiltGoKartRig, x: number, y: number, z: number, yaw: number, steer: number,
-    spin: number, roll: number, pitch: number, trickRoll: number, boost: number, stage: 0 | 1 | 2 | 3,
-    starActive: boolean, dizzy: number, nowSec: number, idx: number,
-  ) => {
-    rig.group.position.set(x, 0.03 + y, z);
-    rig.group.rotation.y = yaw;
-    rig.bodyPivot.rotation.z = roll + trickRoll;
-    rig.bodyPivot.rotation.x = pitch;
-    rig.steerWheelPivot.rotation.z = -steer * 1.45;
-    if (rig.driverHeadPivot) {
-      const normalY = steer * 0.55;
-      const normalZ = -steer * 0.26;
-      if (dizzy > 0.005) {
-        const wobbleY = Math.sin(nowSec * 10.5 + idx) * 0.58;
-        const wobbleZ = Math.sin(nowSec * 14.2 + idx * 1.7) * 0.44;
-        const wobbleX = Math.cos(nowSec * 11.4 + idx) * 0.24;
-        rig.driverHeadPivot.rotation.y = normalY * (1 - dizzy) + wobbleY * dizzy;
-        rig.driverHeadPivot.rotation.z = normalZ * (1 - dizzy) + wobbleZ * dizzy;
-        rig.driverHeadPivot.rotation.x = wobbleX * dizzy;
-      } else {
-        rig.driverHeadPivot.rotation.y = normalY;
-        rig.driverHeadPivot.rotation.z = normalZ;
-        rig.driverHeadPivot.rotation.x = 0;
-      }
-    }
-    for (let i = 0; i < rig.frontWheels.length; i += 1) { rig.frontWheels[i]!.rotation.y = steer; rig.frontWheels[i]!.rotation.x = spin; }
-    for (let i = 0; i < rig.rearWheels.length; i += 1) rig.rearWheels[i]!.rotation.x = spin;
-    rig.setBoostIntensity(boost, stage);
-    rig.setStarOverdrive(starActive, nowSec);
-  };
-
   return {
     trackId: track.id,
     kartId: playerSpec.id,
@@ -419,17 +389,23 @@ export function buildFullScaleKartGpArena(
       const boostT = isVictory && winnerIsPlayer
         ? 0.78 + Math.sin(nowSec * 6) * 0.18
         : frame.boostActive ? 1 : frame.turboStage > 0 ? 0.54 + frame.driftCharge * 0.42 : frame.driftCharge * 0.38;
-      poseRig(
+      poseSculptedGoKartRig(
         playerRig, frame.player.x, frame.player.elevationY + frame.player.hopY, frame.player.z, frame.player.visualYaw,
         frame.player.steerAngle, frame.player.wheelSpin, frame.player.bodyRoll, frame.player.bodyPitch,
-        frame.player.trickRoll, boostT, isVictory && winnerIsPlayer ? 2 : frame.turboStage, frame.player.starActive, frame.player.dizzyIntensity, nowSec, 0,
+        frame.player.trickRoll, boostT, isVictory && winnerIsPlayer ? 2 : frame.turboStage,
+        frame.player.starActive, frame.player.megaActive, frame.player.cloakActive, isVictory && winnerIsPlayer,
+        frame.player.dizzyIntensity, nowSec, 0,
       );
       for (let i = 0; i < rivalRigs.length; i += 1) {
         const rv = frame.rivals[i];
         const rig = rivalRigs[i]!;
         rig.group.visible = Boolean(rv);
         const isWinningRival = isVictory && frame.winnerRivalIndex === i;
-        if (rv) poseRig(rig, rv.x, rv.elevationY + rv.hopY, rv.z, rv.visualYaw, rv.steerAngle, rv.wheelSpin, rv.bodyRoll, rv.bodyPitch, 0, isWinningRival ? 0.85 : rv.boostActive ? 0.9 : 0, isWinningRival ? 2 : 1, rv.starActive, rv.dizzyIntensity, nowSec, i + 1);
+        if (rv) poseSculptedGoKartRig(
+          rig, rv.x, rv.elevationY + rv.hopY, rv.z, rv.visualYaw, rv.steerAngle, rv.wheelSpin, rv.bodyRoll, rv.bodyPitch, 0,
+          isWinningRival ? 0.85 : rv.boostActive ? 0.9 : 0, isWinningRival ? 2 : 1,
+          rv.starActive, rv.megaActive, rv.cloakActive, isWinningRival, rv.dizzyIntensity, nowSec, i + 1,
+        );
       }
       trackProps.syncFrame(frame);
 

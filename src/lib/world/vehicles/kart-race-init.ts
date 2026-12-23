@@ -128,8 +128,9 @@ export function createKartRaceStateImpl(config: KartRaceConfig = {}): KartRaceSt
     activeSurfaceZone: null, inShortcut: false, crateStates: createInitialCrateStates(track.nonLinear.crates),
     spinOutTimer: 0, spinOutDuration: 0.8, spinOutDir: 1,
     crashSpinTimer: 0, crashSpinDuration: 0.68, crashSpinDir: 1,
-    dizzyTimer: 0, invulnTimer: 0, shieldTimer: 0, starTimer: 0, magnetTimer: 0, hyperJetTimer: 0,
-    inkTimer: 0, freezeTimer: 0, abilityCharge: 0.25, abilityActiveTimer: 0, abilitySeq: 0,
+    dizzyTimer: 0, invulnTimer: 0, shieldTimer: 0, starTimer: 0, megaTimer: 0, cloakTimer: 0,
+    magnetTimer: 0, hyperJetTimer: 0, inkTimer: 0, freezeTimer: 0,
+    vfxEventSeq: 0, vfxEventKind: null, crateSmashSeq: 0, crateSmashX: 0, crateSmashY: 0, crateSmashZ: 0, abilityCharge: 0.25, abilityActiveTimer: 0, abilitySeq: 0,
     tripleNitroCharges: 0, globalChaosCooldown: 0, incomingThreat: null,
     coins: 0, coinSeq: 0, collisionSeq: 0, lastCollisionKind: null,
     heldItem: null, rouletteTimer: 0, pendingItem: null, rouletteSeq: 0, boxSmashSeq: 0, itemLockSeq: 0,
@@ -292,6 +293,8 @@ export function tickKartRaceTimers(state: KartRaceState, dt: number): void {
   if (state.invulnTimer > 0) state.invulnTimer = Math.max(0, state.invulnTimer - dt);
   if (state.shieldTimer > 0) state.shieldTimer = Math.max(0, state.shieldTimer - dt);
   if (state.starTimer > 0) state.starTimer = Math.max(0, state.starTimer - dt);
+  if (state.megaTimer > 0) state.megaTimer = Math.max(0, state.megaTimer - dt);
+  if (state.cloakTimer > 0) state.cloakTimer = Math.max(0, state.cloakTimer - dt);
   if (state.magnetTimer > 0) state.magnetTimer = Math.max(0, state.magnetTimer - dt);
   if (state.hyperJetTimer > 0) state.hyperJetTimer = Math.max(0, state.hyperJetTimer - dt);
   if (state.inkTimer > 0) state.inkTimer = Math.max(0, state.inkTimer - dt);

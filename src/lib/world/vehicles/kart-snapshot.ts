@@ -40,7 +40,8 @@ export interface KartPoseFrame {
   yaw: number; visualYaw: number; steerAngle: number; wheelSpin: number;
   hopY: number; bodyRoll: number; bodyPitch: number; trickRoll: number;
   speedKph: number; boostActive: boolean; shielded: boolean; starActive: boolean; magnetActive: boolean;
-  hyperJetActive: boolean; spinning: boolean; dizzyIntensity: number;
+  hyperJetActive: boolean; megaActive: boolean; cloakActive: boolean; frozenActive: boolean;
+  spinning: boolean; dizzyIntensity: number;
 }
 
 export interface KartRaceLiveFrame {
@@ -99,6 +100,7 @@ function makeEmptyPose(): KartPoseFrame {
     x: 0, elevationY: 0, z: 0, wx: 0, wy: 0, yaw: 0, visualYaw: 0, steerAngle: 0, wheelSpin: 0,
     hopY: 0, bodyRoll: 0, bodyPitch: 0, trickRoll: 0, speedKph: 0,
     boostActive: false, shielded: false, starActive: false, magnetActive: false, hyperJetActive: false,
+    megaActive: false, cloakActive: false, frozenActive: false,
     spinning: false, dizzyIntensity: 0,
   };
 }
@@ -107,6 +109,7 @@ function writePose(
   dst: KartPoseFrame, x: number, elevationY: number, z: number, yaw: number, visYaw: number, steer: number,
   spin: number, hopY: number, roll: number, pitch: number, trickRoll: number, kph: number,
   boost: boolean, shielded: boolean, starActive: boolean, magnetActive: boolean, hyperJetActive: boolean,
+  megaActive: boolean, cloakActive: boolean, frozenActive: boolean,
   spinning: boolean, dizzyIntensity: number,
 ): void {
   dst.x = x; dst.elevationY = elevationY; dst.z = z; dst.wx = from3dX(x); dst.wy = from3dZ(z);
@@ -114,6 +117,7 @@ function writePose(
   dst.wheelSpin = spin; dst.hopY = hopY; dst.bodyRoll = roll; dst.bodyPitch = pitch; dst.trickRoll = trickRoll;
   dst.speedKph = kph; dst.boostActive = boost; dst.shielded = shielded;
   dst.starActive = starActive; dst.magnetActive = magnetActive; dst.hyperJetActive = hyperJetActive;
+  dst.megaActive = megaActive; dst.cloakActive = cloakActive; dst.frozenActive = frozenActive;
   dst.spinning = spinning; dst.dizzyIntensity = dizzyIntensity;
 }
 
@@ -132,7 +136,9 @@ export function snapshotKartRaceFrame(state: KartRaceState, out?: KartRaceLiveFr
       nextItem: null, nextRouletteTimer: 0, nextRoulettePreview: null, nextRouletteTarget: null,
       nextRouletteSeq: 0, nextItemLockSeq: 0, tripleNitroCharges: 0,
       shieldTimer: 0, starTimer: 0, magnetTimer: 0, hyperJetTimer: 0, inkTimer: 0, freezeTimer: 0,
-      abilityCharge: 0.25, abilityActiveTimer: 0, abilitySeq: 0, incomingThreat: null, lastLapDeltaSec: null,
+      abilityCharge: 0.25, abilityActiveTimer: 0, abilitySeq: 0, incomingThreat: null,
+      vfxEventSeq: 0, vfxEventKind: null, crateSmashSeq: 0, crateSmashX: 0, crateSmashY: 0, crateSmashZ: 0,
+      lastLapDeltaSec: null,
       coins: 0, coinSeq: 0, trickSeq: 0,
       spinOutTimer: 0, dizzyTimer: 0, collisionSeq: 0, lastCollisionKind: null, airY: 0,
       itemBoxes: state.itemBoxes.map(() => true), itemBoxRespawn: state.itemBoxes.map(() => 0),
@@ -171,7 +177,10 @@ export function snapshotKartRaceFrame(state: KartRaceState, out?: KartRaceLiveFr
   t.items.shieldTimer = state.shieldTimer; t.items.starTimer = state.starTimer; t.items.magnetTimer = state.magnetTimer;
   t.items.hyperJetTimer = state.hyperJetTimer; t.items.inkTimer = state.inkTimer; t.items.freezeTimer = state.freezeTimer;
   t.items.abilityCharge = state.abilityCharge; t.items.abilityActiveTimer = state.abilityActiveTimer; t.items.abilitySeq = state.abilitySeq;
-  t.items.incomingThreat = state.incomingThreat; t.items.lastLapDeltaSec = state.lastLapDeltaSec;
+  t.items.incomingThreat = state.incomingThreat;
+  t.items.vfxEventSeq = state.vfxEventSeq; t.items.vfxEventKind = state.vfxEventKind;
+  t.items.crateSmashSeq = state.crateSmashSeq; t.items.crateSmashX = state.crateSmashX; t.items.crateSmashY = state.crateSmashY; t.items.crateSmashZ = state.crateSmashZ;
+  t.items.lastLapDeltaSec = state.lastLapDeltaSec;
   t.items.coins = state.coins; t.items.coinSeq = state.coinSeq; t.items.trickSeq = state.trickSeq;
   t.items.spinOutTimer = state.spinOutTimer;
   t.items.dizzyTimer = state.dizzyTimer; t.items.collisionSeq = state.collisionSeq;
@@ -240,6 +249,7 @@ export function snapshotKartRaceFrame(state: KartRaceState, out?: KartRaceLiveFr
     state.bodyRoll + spinWobble, state.bodyPitch + slopePitch, trickRoll, state.speedKph,
     state.boostTimer > 0 || state.starTimer > 0 || state.hyperJetTimer > 0, state.shieldTimer > 0,
     state.starTimer > 0, state.magnetTimer > 0, state.hyperJetTimer > 0,
+    state.megaTimer > 0, state.cloakTimer > 0, state.freezeTimer > 0,
     activeSpinTimer > 0, computeDizzyIntensity(state.dizzyTimer),
   );
   while (t.rivals.length < state.rivals.length) t.rivals.push(makeEmptyPose());
@@ -252,6 +262,7 @@ export function snapshotKartRaceFrame(state: KartRaceState, out?: KartRaceLiveFr
       t.rivals[i]!, rv.x, rv.y, rv.z, rv.yaw, rv.yaw + rvSpin, rv.steerAngle, rv.wheelSpin, rv.airY,
       rv.bodyRoll + rvWobble, rv.airY > 0.05 ? -0.15 : rv.boostTimer > 0 ? -0.04 : 0, 0, rv.speedKph,
       rv.boostTimer > 0 || rv.starTimer > 0, rv.shieldTimer > 0, rv.starTimer > 0, false, false,
+      false, false, rv.freezeTimer > 0,
       rv.spinOutTimer > 0, computeDizzyIntensity(rv.dizzyTimer),
     );
   }

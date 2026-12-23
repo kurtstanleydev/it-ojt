@@ -25,27 +25,15 @@ import { cloneKartFrameForReact } from "@/lib/world/vehicles/kart-snapshot";
 import { getKartTrackSpec } from "@/lib/world/vehicles/kart-gp-tracks";
 import { applyKartWinnerMontageCamera, resetActiveKartWinnerMontage, startActiveKartWinnerMontage } from "@/lib/world/vehicles/kart-winner-montage";
 
-const KART_INPUT_SCRATCH: KartRaceInput = {
-  throttle: 0,
-  brake: 0,
-  drift: 0,
-  steer: 0,
-  useItem: false,
-};
+const KART_INPUT_SCRATCH: KartRaceInput = { throttle: 0, brake: 0, drift: 0, steer: 0, useItem: false };
 const KART_STEP_CUES_SCRATCH: KartStepFeedbackInput = {
-  prevStatus: "countdown", status: "countdown", prevCountTick: 3, countdownSec: 3,
-  prevDrifting: false, isDrifting: false, prevBoost: false, boostTimer: 0, boostPeakKph: 98,
-  prevRoulette: 0, rouletteTimer: 0, rouletteDuration: 0.84,
-  prevNextRoulette: 0, nextRouletteTimer: 0,
-  prevBoxSmashSeq: 0, boxSmashSeq: 0,
-  prevPreview: null, roulettePreview: null, prevNextPreview: null, nextRoulettePreview: null,
-  prevHeld: null, heldItem: null, prevNextHeld: null, nextItem: null,
-  prevItemLockSeq: 0, itemLockSeq: 0, prevNextItemLockSeq: 0, nextItemLockSeq: 0,
-  prevAir: 0, airY: 0, prevSpin: 0, spinOutTimer: 0,
-  prevCollisionSeq: 0, collisionSeq: 0, lastCollisionKind: null,
-  prevLap: 1, lap: 1,
-  prevCoinSeq: 0, coinSeq: 0, prevTrickSeq: 0, trickSeq: 0, prevStar: false, starTimer: 0,
-  prevAbilitySeq: 0, abilitySeq: 0, prevThreat: null, incomingThreat: null,
+  prevStatus: "countdown", status: "countdown", prevCountTick: 3, countdownSec: 3, prevDrifting: false, isDrifting: false,
+  prevBoost: false, boostTimer: 0, boostPeakKph: 98, prevRoulette: 0, rouletteTimer: 0, rouletteDuration: 0.84,
+  prevNextRoulette: 0, nextRouletteTimer: 0, prevBoxSmashSeq: 0, boxSmashSeq: 0, prevPreview: null, roulettePreview: null,
+  prevNextPreview: null, nextRoulettePreview: null, prevHeld: null, heldItem: null, prevNextHeld: null, nextItem: null,
+  prevItemLockSeq: 0, itemLockSeq: 0, prevNextItemLockSeq: 0, nextItemLockSeq: 0, prevAir: 0, airY: 0, prevSpin: 0, spinOutTimer: 0,
+  prevCollisionSeq: 0, collisionSeq: 0, lastCollisionKind: null, prevLap: 1, lap: 1, prevCoinSeq: 0, coinSeq: 0,
+  prevTrickSeq: 0, trickSeq: 0, prevStar: false, starTimer: 0, prevAbilitySeq: 0, abilitySeq: 0, prevThreat: null, incomingThreat: null,
 };
 const RACQUET_CAM_SCRATCH = createRacquetCameraPoseOut();
 
@@ -96,7 +84,10 @@ export function startKartRace(ctx: EngineContext, config?: KartRaceConfig): void
       };
     }
     ctx.outdoorRoot.visible = false;
-    const arena = buildFullScaleKartGpArena(ctx.three, ctx.activeQuality, ctx.maxAniso, track.id, kartId);
+    const arena = buildFullScaleKartGpArena(ctx.three, ctx.activeQuality, ctx.maxAniso, track.id, kartId, {
+      suitHex: ctx.state.selfStyle?.shirtColor,
+      helmetHex: ctx.state.selfStyle?.hairColor,
+    });
     ctx.scene.add(arena.root);
     ctx.activeKartArena = arena;
     applySkyMood(ctx, track.skyMoodOverride ?? ctx.state.skyMood, true);

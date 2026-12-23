@@ -291,6 +291,11 @@ export interface NonLinearStepActor {
   activeSurfaceZone: GpSurfaceZoneKind | null;
   inShortcut: boolean;
   crateStates: KartCrateState[];
+  crateSmashSeq?: number;
+  crateSmashX?: number;
+  crateSmashY?: number;
+  crateSmashZ?: number;
+  elevationY?: number;
   eventBanner: string | null;
   eventBannerTimer: number;
 }
@@ -385,6 +390,12 @@ export function stepKartNonLinearFeatures(
         if (state.coins < 10) state.coins += 1;
         state.coinSeq += 1;
         state.abilityCharge = Math.min(1, state.abilityCharge + 0.08);
+        if (state.crateSmashSeq !== undefined) {
+          state.crateSmashSeq += 1;
+          state.crateSmashX = cr.x;
+          state.crateSmashY = state.elevationY ?? 0;
+          state.crateSmashZ = cr.z;
+        }
         if (!smashFree) state.speedKph *= 0.91;
         state.eventBanner = "CRATE SMASH! +1 COIN";
         state.eventBannerTimer = 0.85;

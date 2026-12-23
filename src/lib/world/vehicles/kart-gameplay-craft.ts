@@ -109,6 +109,8 @@ export function tryParryIncomingThreat(state: KartRaceState): boolean {
   state.abilityCharge = Math.min(1, state.abilityCharge + 0.16);
   state.comboCount = Math.min(5, state.comboCount + 1);
   state.comboTimer = 4.2;
+  state.vfxEventSeq += 1;
+  state.vfxEventKind = "parry";
   state.eventBanner = "PERFECT PARRY!";
   state.eventBannerTimer = 1.15;
   return true;

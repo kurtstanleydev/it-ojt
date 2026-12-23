@@ -119,4 +119,32 @@ describe("Karting GP Milestone 1 — Gameplay Craft, Bug Fixes & AI Parity", () 
     expect(banners.size).toBe(8);
     expect(tunnelKeys.size).toBe(8);
   });
+
+  it("emits 3D item VFX state for mega-mushroom, phantom-cloak, boomerang, frost-nova & warp-portal", async () => {
+    const { snapshotKartRaceFrame } = await import("@/lib/world/vehicles/kart-snapshot");
+    const st = createKartRaceState({ mode: "gp", difficulty: "pro", trackId: "bgc-neon-midnight" });
+    st.status = "racing";
+    st.countdownSec = 0;
+
+    st.heldItem = "mega-mushroom";
+    expect(activatePlayerKartItem(st)).toBe(true);
+    let snap = snapshotKartRaceFrame(st);
+    expect(snap.player.megaActive).toBe(true);
+
+    st.heldItem = "phantom-cloak";
+    expect(activatePlayerKartItem(st)).toBe(true);
+    snap = snapshotKartRaceFrame(st);
+    expect(snap.player.cloakActive).toBe(true);
+
+    st.heldItem = "boomerang";
+    expect(activatePlayerKartItem(st)).toBe(true);
+    snap = snapshotKartRaceFrame(st);
+    expect(snap.items.vfxEventKind).toBe("boomerang");
+    expect(snap.items.vfxEventSeq).toBeGreaterThanOrEqual(1);
+
+    st.heldItem = "frost-nova";
+    expect(activatePlayerKartItem(st)).toBe(true);
+    snap = snapshotKartRaceFrame(st);
+    expect(snap.items.vfxEventKind).toBe("frost");
+  });
 });

@@ -42,6 +42,7 @@ export type KartItemKind =
 
 export type KartCollisionKind = "wall" | "kart" | "hazard";
 export type KartIncomingThreat = "blue-shell" | "firework" | "shell" | null;
+export type KartVfxEventKind = "boomerang" | "shockwave" | "frost" | "warp" | "parry" | "zap" | null;
 
 export const KART_ROULETTE_DURATION_SEC = 0.84;
 export const KART_ITEM_ROULETTE_CYCLE: readonly KartItemKind[] = [
@@ -119,6 +120,12 @@ export interface KartDynamicItemsSnapshot {
   abilityActiveTimer: number;
   abilitySeq: number;
   incomingThreat: KartIncomingThreat;
+  vfxEventSeq: number;
+  vfxEventKind: KartVfxEventKind;
+  crateSmashSeq: number;
+  crateSmashX: number;
+  crateSmashY: number;
+  crateSmashZ: number;
   lastLapDeltaSec: number | null;
   coins: number;
   coinSeq: number;

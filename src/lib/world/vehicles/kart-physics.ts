@@ -43,6 +43,7 @@ import {
   type KartOilBombHazard,
   type KartShellProjectile,
   type KartSpringTrapHazard,
+  type KartVfxEventKind,
 } from "@/lib/world/vehicles/kart-items";
 import {
   activateKartPowerItem,
@@ -78,20 +79,8 @@ export type KartRaceStatus = "countdown" | "racing" | "finished";
 export type KartTurboStage = 0 | 1 | 2 | 3;
 export type KartRaceMode = "gp" | "time-trial";
 
-export interface KartRaceConfig {
-  mode?: KartRaceMode;
-  difficulty?: KartRaceDifficulty;
-  trackId?: KartTrackId;
-  kartId?: KartChassisId;
-}
-export interface KartRaceInput {
-  throttle: number;
-  brake: number;
-  drift: number;
-  steer: number;
-  useItem?: boolean;
-  useAbility?: boolean;
-}
+export interface KartRaceConfig { mode?: KartRaceMode; difficulty?: KartRaceDifficulty; trackId?: KartTrackId; kartId?: KartChassisId; }
+export interface KartRaceInput { throttle: number; brake: number; drift: number; steer: number; useItem?: boolean; useAbility?: boolean; }
 
 export interface KartRaceState {
   trackId: KartTrackId; kartId: KartChassisId; mode: KartRaceMode; difficulty: KartRaceDifficulty;
@@ -115,7 +104,10 @@ export interface KartRaceState {
   spinOutTimer: number; spinOutDuration: number; spinOutDir: -1 | 1;
   crashSpinTimer: number; crashSpinDuration: number; crashSpinDir: -1 | 1;
   dizzyTimer: number; invulnTimer: number; shieldTimer: number; starTimer: number;
+  megaTimer: number; cloakTimer: number;
   magnetTimer: number; hyperJetTimer: number; inkTimer: number; freezeTimer: number;
+  vfxEventSeq: number; vfxEventKind: KartVfxEventKind;
+  crateSmashSeq: number; crateSmashX: number; crateSmashY: number; crateSmashZ: number;
   abilityCharge: number; abilityActiveTimer: number; abilitySeq: number;
   tripleNitroCharges: number; globalChaosCooldown: number; incomingThreat: KartIncomingThreat;
   coins: number; coinSeq: number;

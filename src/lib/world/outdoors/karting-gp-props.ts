@@ -5,6 +5,7 @@ import {
   createGpDizzyHeadFx,
   createGpItemBoxVisuals,
 } from "@/lib/world/outdoors/karting-gp-fx";
+import { createGpItemVfxController } from "@/lib/world/outdoors/karting-gp-item-vfx";
 import { createGpNonLinearPropsController } from "@/lib/world/outdoors/karting-gp-nonlinear-props";
 import { createGpExtraPropsController } from "@/lib/world/outdoors/karting-gp-props-extra";
 import { makeGpOilSlickTex } from "@/lib/world/outdoors/karting-gp-textures";
@@ -304,13 +305,14 @@ export function createGpTrackPropsController(
   shellInst.frustumCulled = false; shellInst.visible = false;
   root.add(shellInst);
 
-      const shieldInst = new three.InstancedMesh(
-    new three.SphereGeometry(1.36, 14, 10),
-    new three.MeshBasicMaterial({ color: "#38BDF8", transparent: true, opacity: 0.32, depthWrite: false }),
+  const shieldInst = new three.InstancedMesh(
+    new three.IcosahedronGeometry(1.38, 1),
+    new three.MeshBasicMaterial({ color: "#38BDF8", transparent: true, opacity: 0.34, wireframe: true, depthWrite: false }),
     6,
   );
   shieldInst.frustumCulled = false; shieldInst.visible = false;
   root.add(shieldInst);
+  const itemVfx = createGpItemVfxController(three, root, initialQuality);
 
   let prevMs = 0;
   const activePulseHex = PULSE_ACTIVE_HEX[track.biome];
@@ -325,6 +327,7 @@ export function createGpTrackPropsController(
       dizzyFx.setQuality(nextQuality);
       extraProps.setQuality(nextQuality);
       nonLinearProps.setQuality(nextQuality);
+      itemVfx.setQuality(nextQuality);
     },
     syncFrame(frame) {
       const nowMs = performance.now();
@@ -335,6 +338,7 @@ export function createGpTrackPropsController(
       const t = tSec * 2.6;
 
       itemBoxFx.sync(frame, tSec, dt);
+      itemVfx.sync(frame, tSec);
       dizzyFx.sync(frame, tSec, dt);
       extraProps.sync(frame, tSec);
       nonLinearProps.sync(frame, tSec);

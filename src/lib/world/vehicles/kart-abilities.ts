@@ -63,6 +63,8 @@ export function activateKartSignatureAbility(
     state.boostTimer = Math.max(state.boostTimer, 1.35);
     state.boostPeakKph = Math.max(state.boostPeakKph, 134);
     state.invulnTimer = Math.max(state.invulnTimer ?? 0, 1.2);
+    state.vfxEventSeq = (state.vfxEventSeq ?? 0) + 1;
+    state.vfxEventKind = "warp";
     setBanner(state, "PHASE BLINK +24M!");
   } else if (chassis.id === "baja-buggy") {
     state.abilityActiveTimer = 4.0;

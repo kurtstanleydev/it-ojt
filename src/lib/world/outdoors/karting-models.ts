@@ -17,6 +17,7 @@ export interface BuiltGoKartRig {
   readonly flamePair: THREE.Group;
   readonly setBoostIntensity: (t: number, stage?: 0 | 1 | 2 | 3) => void;
   readonly setStarOverdrive: (active: boolean, tSec: number) => void;
+  readonly setCloakMode: (active: boolean, tSec: number) => void;
 }
 
 function place(
@@ -65,6 +66,7 @@ export function buildSculptedGoKartMesh(
   three: typeof THREE, bodyHex: string, accentHex: string, numberText: string,
   includeDriver: boolean, anisotropy: number, sharedShadowTex?: THREE.CanvasTexture,
   chassisId: KartChassisId = "apex-f1",
+  driverColors?: { suitHex?: string; helmetHex?: string },
 ): BuiltGoKartRig {
   const group = new three.Group();
   const bodyPivot = new three.Group();
@@ -99,12 +101,16 @@ export function buildSculptedGoKartMesh(
     place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.32, 0.022, 0.045), gunMat), s * 0.38, 0.22, 0.54, 0, s * -0.14);
     place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.34, 0.022, 0.045), gunMat), s * 0.38, 0.155, 0.52, 0, s * 0.12);
     place(bodyPivot, new three.Mesh(softBox(three, 0.055, 0.11, 0.12, 0.012), darkMat), s * 0.47, 0.19, 0.54);
-    // Rear suspension link + twin side-mirror aero pods + exhaust header tips
+    // Rear suspension link + twin side-mirror aero pods + exhaust header tips + nose aero canards
     place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.32, 0.026, 0.05), gunMat), s * 0.39, 0.21, -0.54);
     place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.014, 0.014, 0.1, 6), darkMat), s * 0.39, 0.43, 0.24, 0, 0, s * -0.42);
     place(bodyPivot, new three.Mesh(softBox(three, 0.095, 0.048, 0.065, 0.012), bodyMat), s * 0.44, 0.47, 0.24, 0, 0, 0, true);
     place(bodyPivot, new three.Mesh(new three.TorusGeometry(0.044, 0.01, 6, 10), gunMat), s * 0.16, 0.245, -1.01);
+    place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.14, 0.016, 0.16), darkMat), s * 0.46, 0.24, 0.72, 0.22, 0, s * -0.18);
   }
+  // Onboard broadcast T-Cam pod atop seat roll-hoop (0 extra draws!)
+  place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.018, 0.022, 0.14, 6), gunMat), 0, 0.68, -0.36);
+  place(bodyPivot, new three.Mesh(softBox(three, 0.16, 0.036, 0.05, 0.01), darkMat), 0, 0.75, -0.36);
 
   // Full Chassis-Specific 3D Vehicle Silhouette (6 distinct vehicles, 0 extra draw calls!)
   buildKartChassisHull(three, bodyPivot, chassisId, {
@@ -149,36 +155,35 @@ export function buildSculptedGoKartMesh(
   for (const ch of flamePair.children) ch.visible = false;
   bodyPivot.add(flamePair);
 
-  // Articulated F1 Driver: contoured shoulders, harness stripes, gloved hands + aero finned helmet (1 draw!)
+  // Unified Articulated OJT Racer Driver: torso, shoulders, harness, steering arms, gloves & aero helmet (1 draw total!)
   let driverHeadPivot: THREE.Group | null = null;
   if (includeDriver) {
-    const suitMat = new three.MeshLambertMaterial({ color: bodyHex });
-    const harnessMat = new three.MeshLambertMaterial({ color: accentHex });
+    const suitPbr = new three.MeshStandardMaterial({ color: driverColors?.suitHex || bodyHex, roughness: 0.2, metalness: 0.5 });
+    const helmetPbr = new three.MeshStandardMaterial({ color: driverColors?.helmetHex || accentHex, roughness: 0.2, metalness: 0.5 });
     const visorMat = new three.MeshStandardMaterial({ color: "#0F172A", roughness: 0.2, metalness: 0.5 });
-    place(bodyPivot, new three.Mesh(softBox(three, 0.37, 0.36, 0.24, 0.06), suitMat), 0, 0.465, -0.15, -0.16);
-    place(bodyPivot, new three.Mesh(softBox(three, 0.46, 0.12, 0.22, 0.045), suitMat), 0, 0.59, -0.16, -0.14);
+    driverHeadPivot = new three.Group();
+    driverHeadPivot.position.set(0, 0.36, -0.15);
+    // Torso, contoured shoulders, racing harness stripes, bent steering arms & gloves (relative to waist pivot y=0.36)
+    place(driverHeadPivot, new three.Mesh(softBox(three, 0.37, 0.36, 0.24, 0.06), suitPbr), 0, 0.105, 0, -0.16);
+    place(driverHeadPivot, new three.Mesh(softBox(three, 0.46, 0.12, 0.22, 0.045), suitPbr), 0, 0.23, -0.01, -0.14);
     const armGeo = new three.CylinderGeometry(0.042, 0.038, 0.34, 7);
     const gloveGeo = softBox(three, 0.065, 0.055, 0.075, 0.018);
     for (const s of [-1, 1] as const) {
-      place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.048, 0.32, 0.255), harnessMat), s * 0.085, 0.475, -0.145, -0.16);
-      place(bodyPivot, new three.Mesh(armGeo, suitMat), s * 0.19, 0.5, 0.02, Math.PI * 0.42, 0, -s * 0.24);
-      place(bodyPivot, new three.Mesh(gloveGeo, darkMat), s * 0.115, 0.515, 0.165);
+      place(driverHeadPivot, new three.Mesh(new three.BoxGeometry(0.048, 0.32, 0.255), accentMat), s * 0.085, 0.115, 0.005, -0.16);
+      place(driverHeadPivot, new three.Mesh(armGeo, suitPbr), s * 0.19, 0.14, 0.17, Math.PI * 0.42, 0, -s * 0.24);
+      place(driverHeadPivot, new three.Mesh(gloveGeo, visorMat), s * 0.115, 0.155, 0.315);
     }
-    place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.08, 0.06, 0.05), gunMat), 0, 0.44, -0.02);
-
-    driverHeadPivot = new three.Group();
-    driverHeadPivot.position.set(0, 0.69, -0.15);
-    const shell = new three.Mesh(new three.SphereGeometry(0.188, 13, 11), accentMat);
+    place(driverHeadPivot, new three.Mesh(new three.BoxGeometry(0.08, 0.06, 0.05), visorMat), 0, 0.08, 0.13);
+    // Aero finned helmet, racing crest, wraparound F1 visor, brow strip & neck collar (same PBR tier -> stays 1 draw!)
+    const shell = new three.Mesh(new three.SphereGeometry(0.188, 13, 11), helmetPbr);
     shell.scale.set(0.96, 1.0, 1.08);
-    place(driverHeadPivot, shell, 0, 0.12, 0);
-    // Aerodynamic top helmet fin + center racing crest
-    place(driverHeadPivot, new three.Mesh(softBox(three, 0.032, 0.075, 0.23, 0.01), bodyMat), 0, 0.285, -0.05, -0.18);
-    place(driverHeadPivot, new three.Mesh(new three.TorusGeometry(0.182, 0.022, 6, 14, Math.PI), bodyMat), 0, 0.125, 0, 0, Math.PI / 2);
-    // Dark wraparound F1 visor, sleek brow strip & neck collar (same PBR tier -> stays 1 draw!)
-    place(driverHeadPivot, new three.Mesh(softBox(three, 0.31, 0.095, 0.15, 0.028), visorMat), 0, 0.125, 0.125);
-    place(driverHeadPivot, new three.Mesh(new three.BoxGeometry(0.28, 0.022, 0.04), accentMat), 0, 0.175, 0.185);
-    place(driverHeadPivot, new three.Mesh(softBox(three, 0.12, 0.045, 0.07, 0.012), visorMat), 0, 0.035, 0.17);
-    place(driverHeadPivot, new three.Mesh(new three.CylinderGeometry(0.11, 0.13, 0.055, 10), visorMat), 0, -0.01, 0);
+    place(driverHeadPivot, shell, 0, 0.45, 0);
+    place(driverHeadPivot, new three.Mesh(softBox(three, 0.032, 0.075, 0.23, 0.01), suitPbr), 0, 0.615, -0.05, -0.18);
+    place(driverHeadPivot, new three.Mesh(new three.TorusGeometry(0.182, 0.022, 6, 14, Math.PI), suitPbr), 0, 0.455, 0, 0, Math.PI / 2);
+    place(driverHeadPivot, new three.Mesh(softBox(three, 0.31, 0.095, 0.15, 0.028), visorMat), 0, 0.455, 0.125);
+    place(driverHeadPivot, new three.Mesh(new three.BoxGeometry(0.28, 0.022, 0.04), accentMat), 0, 0.505, 0.185);
+    place(driverHeadPivot, new three.Mesh(softBox(three, 0.12, 0.045, 0.07, 0.012), visorMat), 0, 0.365, 0.17);
+    place(driverHeadPivot, new three.Mesh(new three.CylinderGeometry(0.11, 0.13, 0.055, 10), visorMat), 0, 0.32, 0);
     optimizeStaticSubtree(three, driverHeadPivot, { mergeVertexColors: true, keepRootDynamic: true, freezeMatrices: false, disposeReplaced: true });
     bodyPivot.add(driverHeadPivot);
   }
@@ -237,6 +242,7 @@ export function buildSculptedGoKartMesh(
     }
   });
   let wasStarActive = false;
+  let wasCloakActive = false;
 
   const setBoostIntensity = (t: number, stage?: 0 | 1 | 2 | 3) => {
     const c = Math.max(0, Math.min(1, t));
@@ -274,7 +280,77 @@ export function buildSculptedGoKartMesh(
     boostGlowMat.emissiveIntensity = 2.8;
   };
 
-  return { group, bodyPivot, frontWheels, rearWheels, steerWheelPivot, driverHeadPivot, boostGlowMat, flamePair, setBoostIntensity, setStarOverdrive };
+  const setCloakMode = (active: boolean, tSec: number) => {
+    if (!active) {
+      if (wasCloakActive) {
+        wasCloakActive = false;
+        for (let i = 0; i < baseBodyMaterials.length; i += 1) {
+          baseBodyMaterials[i]!.transparent = false;
+          baseBodyMaterials[i]!.opacity = 1;
+          if (!wasStarActive) {
+            baseBodyMaterials[i]!.emissive.setHex(0x000000);
+            baseBodyMaterials[i]!.emissiveIntensity = 0;
+          }
+        }
+      }
+      return;
+    }
+    wasCloakActive = true;
+    const pulse = 0.42 + Math.sin(tSec * 12) * 0.12;
+    for (let i = 0; i < baseBodyMaterials.length; i += 1) {
+      baseBodyMaterials[i]!.transparent = true;
+      baseBodyMaterials[i]!.opacity = pulse;
+      if (!wasStarActive) {
+        baseBodyMaterials[i]!.emissive.setHex(0x38bdf8);
+        baseBodyMaterials[i]!.emissiveIntensity = 0.55;
+      }
+    }
+  };
+
+  return { group, bodyPivot, frontWheels, rearWheels, steerWheelPivot, driverHeadPivot, boostGlowMat, flamePair, setBoostIntensity, setStarOverdrive, setCloakMode };
+}
+
+/** Zero-GC per-frame pose & expressive driver animation for a `BuiltGoKartRig`. */
+export function poseSculptedGoKartRig(
+  rig: BuiltGoKartRig, x: number, y: number, z: number, yaw: number, steer: number,
+  spin: number, roll: number, pitch: number, trickRoll: number, boost: number, stage: 0 | 1 | 2 | 3,
+  starActive: boolean, megaActive: boolean, cloakActive: boolean, celebrate: boolean,
+  dizzy: number, nowSec: number, idx: number,
+): void {
+  rig.group.position.set(x, 0.03 + y, z);
+  rig.group.rotation.y = yaw;
+  const targetScale = megaActive ? 1.42 : 1.0;
+  const curScale = rig.group.scale.x + (targetScale - rig.group.scale.x) * 0.18;
+  rig.group.scale.setScalar(Math.abs(curScale - targetScale) < 0.005 ? targetScale : curScale);
+  rig.bodyPivot.rotation.z = roll + trickRoll;
+  rig.bodyPivot.rotation.x = pitch;
+  rig.steerWheelPivot.rotation.z = -steer * 1.45;
+  if (rig.driverHeadPivot) {
+    const normalY = steer * 0.54;
+    const normalZ = -steer * 0.42 - roll * 0.55;
+    const boostTuck = boost > 0.65 ? 0.14 : 0;
+    if (dizzy > 0.005) {
+      rig.driverHeadPivot.position.y = 0.36;
+      rig.driverHeadPivot.rotation.y = normalY * (1 - dizzy) + Math.sin(nowSec * 10.5 + idx) * 0.58 * dizzy;
+      rig.driverHeadPivot.rotation.z = normalZ * (1 - dizzy) + Math.sin(nowSec * 14.2 + idx * 1.7) * 0.44 * dizzy;
+      rig.driverHeadPivot.rotation.x = Math.cos(nowSec * 11.4 + idx) * 0.24 * dizzy;
+    } else if (celebrate) {
+      rig.driverHeadPivot.position.y = 0.36 + Math.abs(Math.sin(nowSec * 7.5)) * 0.085;
+      rig.driverHeadPivot.rotation.y = Math.sin(nowSec * 3.8) * 0.45;
+      rig.driverHeadPivot.rotation.z = Math.sin(nowSec * 7.5) * 0.16;
+      rig.driverHeadPivot.rotation.x = -0.08;
+    } else {
+      rig.driverHeadPivot.position.y = 0.36;
+      rig.driverHeadPivot.rotation.y = normalY;
+      rig.driverHeadPivot.rotation.z = normalZ;
+      rig.driverHeadPivot.rotation.x = boostTuck;
+    }
+  }
+  for (let i = 0; i < rig.frontWheels.length; i += 1) { rig.frontWheels[i]!.rotation.y = steer; rig.frontWheels[i]!.rotation.x = spin; }
+  for (let i = 0; i < rig.rearWheels.length; i += 1) rig.rearWheels[i]!.rotation.x = spin;
+  rig.setBoostIntensity(boost, stage);
+  rig.setStarOverdrive(starActive, nowSec);
+  rig.setCloakMode(cloakActive, nowSec);
 }
 
 /** Infield grandstand bleacher + winner's podium + cohesive Pit Lane & Paddock concrete apron (West Meadow). */

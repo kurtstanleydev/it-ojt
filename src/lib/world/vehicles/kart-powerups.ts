@@ -29,6 +29,7 @@ import {
   type KartOilBombHazard,
   type KartShellProjectile,
   type KartSpringTrapHazard,
+  type KartVfxEventKind,
 } from "@/lib/world/vehicles/kart-items";
 import type { AiRivalInternal } from "@/lib/world/vehicles/kart-rivals-hazards";
 export { activateKartSignatureAbility } from "@/lib/world/vehicles/kart-abilities";
@@ -45,10 +46,14 @@ export interface KartPowerupActorState extends KartCollisionActorState {
   tripleNitroCharges: number;
   boostPeakKph: number;
   starTimer: number;
+  megaTimer?: number;
+  cloakTimer?: number;
   magnetTimer: number;
   hyperJetTimer: number;
   inkTimer: number;
   freezeTimer: number;
+  vfxEventSeq?: number;
+  vfxEventKind?: KartVfxEventKind;
   abilityCharge: number;
   abilityActiveTimer: number;
   abilitySeq: number;
@@ -191,6 +196,8 @@ export function activateKartPowerItem(
     state.boostPeakKph = Math.max(state.boostPeakKph, 132);
     state.speedKph = Math.max(state.speedKph, 118);
     state.invulnTimer = Math.max(state.invulnTimer ?? 0, 1.2);
+    state.vfxEventSeq = (state.vfxEventSeq ?? 0) + 1;
+    state.vfxEventKind = "warp";
     setBanner(state, "WARP PORTAL +28M!", 1.15);
   } else if (item === "ice-freeze") {
     for (let i = 0; i < state.rivals.length; i += 1) {
@@ -201,6 +208,8 @@ export function activateKartPowerItem(
         rv.speedKph *= 0.62;
       }
     }
+    state.vfxEventSeq = (state.vfxEventSeq ?? 0) + 1;
+    state.vfxEventKind = "frost";
     setBanner(state, "ICE FREEZE BLAST!", 1.15);
   } else if (item === "ink-splat") {
     for (let i = 0; i < state.rivals.length; i += 1) {
@@ -239,6 +248,8 @@ export function activateKartPowerItem(
     }
     if (state.blueShell.active && state.blueShell.targetId === "player" && (state.blueShell.x - state.x) ** 2 + (state.blueShell.z - state.z) ** 2 <= 26 * 26) state.blueShell.active = false;
     state.shieldTimer = Math.max(state.shieldTimer, 1.5);
+    state.vfxEventSeq = (state.vfxEventSeq ?? 0) + 1;
+    state.vfxEventKind = "shockwave";
     setBanner(state, "EMP SHOCKWAVE!", 1.2);
   } else if (item === "turbo-barrage") {
     for (const off of [-2.6, 0, 2.6] as const) spawnKartShell(state.shells, "player", state.arcDist, state.lateral + off, state.x, state.z, state.yaw);
@@ -249,11 +260,13 @@ export function activateKartPowerItem(
     setBanner(state, "GOLD JACKPOT! +4 COINS", 1.2);
   } else if (item === "phantom-cloak") {
     state.shieldTimer = Math.max(state.shieldTimer, 4.5); state.invulnTimer = Math.max(state.invulnTimer ?? 0, 4.5);
+    state.cloakTimer = Math.max(state.cloakTimer ?? 0, 4.5);
     state.boostTimer = Math.max(state.boostTimer, 4.5 * boostMult); state.boostPeakKph = Math.max(state.boostPeakKph, 126);
     state.inkTimer = 0; state.freezeTimer = 0;
     setBanner(state, "PHANTOM CLOAK!", 1.25);
   } else if (item === "mega-mushroom") {
     state.starTimer = Math.max(state.starTimer, 5.0 * boostMult); state.shieldTimer = Math.max(state.shieldTimer, 5.0);
+    state.megaTimer = Math.max(state.megaTimer ?? 0, 5.0 * boostMult);
     state.boostTimer = Math.max(state.boostTimer, 5.0 * boostMult); state.boostPeakKph = Math.max(state.boostPeakKph, 132);
     state.speedKph = Math.max(state.speedKph, 122); state.inkTimer = 0; state.freezeTimer = 0;
     setBanner(state, "MEGA GROW JUGGERNAUT!", 1.3);
@@ -268,6 +281,8 @@ export function activateKartPowerItem(
         else { triggerRivalSpinOut(rv, 0.9, 1.9, i % 2 === 0 ? 1 : -1); rv.speedKph *= 0.56; }
       }
     }
+    state.vfxEventSeq = (state.vfxEventSeq ?? 0) + 1;
+    state.vfxEventKind = "boomerang";
     setBanner(state, "TURBO BOOMERANG!", 1.15);
   } else if (item === "frost-nova") {
     for (let i = 0; i < state.rivals.length; i += 1) {
@@ -277,6 +292,8 @@ export function activateKartPowerItem(
       }
     }
     state.boostTimer = Math.max(state.boostTimer, 1.15 * boostMult); state.boostPeakKph = Math.max(state.boostPeakKph, 126);
+    state.vfxEventSeq = (state.vfxEventSeq ?? 0) + 1;
+    state.vfxEventKind = "frost";
     setBanner(state, "FROST NOVA!", 1.2);
   } else if (item === "nitro-vortex") {
     state.magnetTimer = Math.max(state.magnetTimer, 4.0);
@@ -294,6 +311,8 @@ export function activateKartPowerItem(
       }
     }
     state.globalChaosCooldown = 18;
+    state.vfxEventSeq = (state.vfxEventSeq ?? 0) + 1;
+    state.vfxEventKind = "zap";
     setBanner(state, "STORM ZAP!", 1.25);
   }
 
