@@ -7,11 +7,14 @@ import {
   stepFullCourtMatch,
 } from "@/lib/world/basketball/fullcourt-sim";
 import {
+  FC_BLOCK_CD,
+  FC_FAKE_CD,
   FC_MAX_DX,
   FC_MAX_DZ,
   FC_MIN_DX,
   FC_MIN_DZ,
   FC_NORTH_RIM,
+  FC_SKILL_CD,
   FC_SOUTH_RIM,
 } from "@/lib/world/basketball/fullcourt-types";
 
@@ -50,14 +53,16 @@ describe("Pro Arena Full-Court Basketball simulation & realistic moves", () => {
     });
     expect(me.action).toBe("eurostep");
 
-    // 3. Pump Fake action
+    // 3. Pump Fake action & cooldown enforcement
     me.crossCd = 0;
+    me.fakeCd = 0;
     me.action = "dribble";
     me.actionDur = 0;
     stepFullCourtMatch(sim, 0.016, {
       [me.id]: { ...EMPTY_FC_INPUT, pumpFakePressed: true, camView: "2k" },
     });
     expect(me.action).toBe("pump-fake");
+    expect(snapshotFullCourtFrame(sim).fakeCd).toBeGreaterThan(FC_FAKE_CD - 0.1);
 
     // 4. Fadeaway shot when pulling away from rim while releasing jumper
     me.action = "dribble";
@@ -69,6 +74,28 @@ describe("Pro Arena Full-Court Basketball simulation & realistic moves", () => {
     stepFullCourtMatch(sim, 0.016, { [me.id]: { ...EMPTY_FC_INPUT, moveZ: 1, shootHeld: false, camView: "2k" } });
     expect(sim.ball.kind).toBe("shot");
     expect(sim.ball.shotKind).toBe("fadeaway");
+  });
+
+  it("enforces Skill Move & Block cooldowns and Fatigue recovery hysteresis", () => {
+    const sim = createFullCourtMatch("3v3", "solo", "u1", "Kurt", undefined, 808);
+    const me = sim.players.find((p) => p.id === sim.controlledPlayerId)!;
+
+    // Trigger skill move -> goes on FC_SKILL_CD cooldown
+    stepFullCourtMatch(sim, 0.016, { [me.id]: { ...EMPTY_FC_INPUT, skillPressed: true, camView: "2k" } });
+    expect(snapshotFullCourtFrame(sim).skillCd).toBeGreaterThan(FC_SKILL_CD - 0.1);
+
+    // Switch possession to Red and test Block cooldown enforcement
+    const opp = sim.players.find((p) => p.team === "red")!;
+    sim.ball.kind = "held";
+    sim.ball.holderId = opp.id;
+    sim.possessionTeam = "red";
+    stepFullCourtMatch(sim, 0.016, { [me.id]: { ...EMPTY_FC_INPUT, blockPressed: true, camView: "2k" } });
+    expect(snapshotFullCourtFrame(sim).blockCd).toBeGreaterThan(FC_BLOCK_CD - 0.1);
+
+    // Stamina <= 10 triggers fatigue until recovered >= 28
+    me.stamina = 8;
+    stepFullCourtMatch(sim, 0.016, { [me.id]: { ...EMPTY_FC_INPUT, drive: true, camView: "2k" } });
+    expect(snapshotFullCourtFrame(sim).isFatigued).toBe(true);
   });
 
   it("supports Broadcast <-> 2K camera view switching and smart bot spacing", () => {

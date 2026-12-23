@@ -46,6 +46,8 @@ interface HooperRig {
   sLL: number; sRL: number; sLK: number; sRK: number;
   sLAx: number; sLAz: number; sLE: number;
   sRAx: number; sRAz: number; sRE: number;
+  prevJumpY: number;
+  landSquash: number;
   initialized: boolean;
 }
 
@@ -165,6 +167,8 @@ export function buildBasketballTeamPool(
   const mouthGeo = new three.BoxGeometry(0.055, 0.012, 0.014);
   const upperArmGeo = new three.CapsuleGeometry(0.052, 0.13, 4, 8);
   const foreArmGeo = new three.CapsuleGeometry(0.046, 0.13, 4, 8);
+  const handGeo = new three.SphereGeometry(0.052, 8, 6);
+  const sleeveGeo = new three.CylinderGeometry(0.056, 0.05, 0.16, 10);
   const shoulderGeo = new three.SphereGeometry(0.068, 9, 8);
   const thighGeo = new three.CapsuleGeometry(0.066, 0.13, 4, 8);
   const shinGeo = new three.CapsuleGeometry(0.054, 0.13, 4, 8);
@@ -176,7 +180,7 @@ export function buildBasketballTeamPool(
   const chevronGeo = new three.CircleGeometry(0.125, 3);
   const sharedGeos = [
     torsoGeo, collarGeo, shortsGeo, headGeo, hairGeo, hairTuftGeo, headbandGeo,
-    scleraGeo, pupilGeo, browGeo, mouthGeo, upperArmGeo, foreArmGeo, shoulderGeo,
+    scleraGeo, pupilGeo, browGeo, mouthGeo, upperArmGeo, foreArmGeo, handGeo, sleeveGeo, shoulderGeo,
     thighGeo, shinGeo, shoeGeo, soleGeo, starGeo, ringGeo, shadowGeo, chevronGeo,
   ];
 
@@ -227,14 +231,21 @@ export function buildBasketballTeamPool(
     headGroup.add(mouth);
     body.add(torso, collar, shorts, headGroup);
 
-    // Articulated 2-segment arms (shoulder -> elbow -> forearm)
+    // Articulated 2-segment arms (shoulder -> elbow -> forearm + hand + pro shooter sleeve)
     const buildArm = (side: -1 | 1) => {
       const upper = new three.Group(); upper.position.set(side * 0.26, 0.91, 0);
       const sh = new three.Mesh(shoulderGeo, skinMat);
       const uM = new three.Mesh(upperArmGeo, skinMat); uM.position.y = -0.1;
       const fore = new three.Group(); fore.position.set(0, -0.2, 0);
       const fM = new three.Mesh(foreArmGeo, skinMat); fM.position.y = -0.1;
-      fore.add(fM); upper.add(sh, uM, fore);
+      const hand = new three.Mesh(handGeo, skinMat); hand.position.y = -0.2;
+      fore.add(fM, hand);
+      if (side === 1 && i % 2 === 0) {
+        const sleeve = new three.Mesh(sleeveGeo, trimMat);
+        sleeve.position.y = -0.09;
+        fore.add(sleeve);
+      }
+      upper.add(sh, uM, fore);
       return { upper, fore };
     };
     const lArm = buildArm(-1);
@@ -288,7 +299,7 @@ export function buildBasketballTeamPool(
       cachedLabelKey: "", cachedJerseyKey: "", smoothX: 0, smoothZ: 0, smoothYaw: 0,
       sBy: 0, sBz: 0, sBrx: 0, sBry: 0, sBrz: 0, sHeadX: 0,
       sLL: 0, sRL: 0, sLK: 0, sRK: 0, sLAx: 0, sLAz: 0, sLE: 0, sRAx: 0, sRAz: 0, sRE: 0,
-      initialized: false,
+      prevJumpY: 0, landSquash: 0, initialized: false,
     });
   }
 
@@ -417,7 +428,17 @@ export function buildBasketballTeamPool(
         paintNameTagCanvas(rig.nameCanvas, p.name, p.jersey, p.team, p.isUserControlled);
         rig.nameTex.needsUpdate = true;
       }
-      if (p.isUserControlled) {
+      // Landing squash-and-stretch impulse when touching down from dunks, blocks & jumpers!
+      if (rig.prevJumpY > 0.14 && p.jumpY <= 0.02) rig.landSquash = 1;
+      rig.prevJumpY = p.jumpY;
+      if (rig.landSquash > 0) rig.landSquash = Math.max(0, rig.landSquash - dt * 5.8);
+      const sq = reducedMotion ? 0 : rig.landSquash * 0.12;
+      rig.body.scale.set(1 + sq, 1 - sq * 1.15, 1 + sq);
+
+      if (p.streak >= 2) {
+        rig.ringMat.color.set("#F97316"); rig.ringMat.opacity = 0.95; rig.chevron.visible = p.isUserControlled;
+        rig.ringGroup.scale.setScalar(reducedMotion ? 1.08 : 1.08 + Math.sin(nowSec * 11) * 0.09);
+      } else if (p.isUserControlled) {
         rig.ringMat.color.set("#38BDF8"); rig.ringMat.opacity = 0.92; rig.chevron.visible = true;
         rig.ringGroup.scale.setScalar(reducedMotion ? 1 : 1 + Math.sin(nowSec * 6.5) * 0.06);
       } else if (p.isPassTarget) {

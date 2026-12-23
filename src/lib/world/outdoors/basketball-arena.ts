@@ -160,6 +160,27 @@ export function buildFullScaleBasketballArena(
     }
   }
 
+  let lastShotClockInt = 24;
+  function updateLiveShotClock(sec: number) {
+    const val = Math.max(0, Math.min(24, Math.ceil(sec)));
+    if (val === lastShotClockInt) return;
+    lastShotClockInt = val;
+    const canvas = shotClockTex.image as HTMLCanvasElement | undefined;
+    const ctx = canvas?.getContext("2d");
+    if (!ctx) return;
+    ctx.fillStyle = "#090D16";
+    ctx.fillRect(0, 0, 128, 80);
+    ctx.strokeStyle = val <= 5 ? "#EF4444" : "#334155";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(3, 3, 122, 74);
+    ctx.fillStyle = val <= 5 ? "#FCA5A5" : "#EF4444";
+    ctx.font = "900 48px ui-monospace, SFMono-Regular, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(val).padStart(2, "0"), 64, 44);
+    shotClockTex.needsUpdate = true;
+  }
+
   function syncFullCourtFrame(frame: FullCourtLiveFrame | null) {
     activeFullCourt = frame;
     if (!frame || !frame.active) {
@@ -170,6 +191,7 @@ export function buildFullScaleBasketballArena(
       fx.clearTrail();
       return;
     }
+    updateLiveShotClock(frame.shotClockSec);
     if (frame.northRimSeq > lastNorthRimSeq) {
       lastNorthRimSeq = frame.northRimSeq;
       northFlexT = 0.55;

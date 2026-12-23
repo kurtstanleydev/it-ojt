@@ -46,6 +46,10 @@ export const FC_SHOT_CLOCK_SEC = 24;
 export const FC_QUARTER_SEC = 120;
 export const FC_SWEET_MIN = 0.58;
 export const FC_SWEET_MAX = 0.76;
+export const FC_SKILL_CD = 1.6;
+export const FC_FAKE_CD = 1.4;
+export const FC_STEAL_CD = 1.8;
+export const FC_BLOCK_CD = 1.35;
 
 export interface FullCourtRosterSpec {
   readonly id: string;
@@ -73,6 +77,8 @@ export interface FullCourtPlayerState {
   actionProgress: number;
   dribbleHand: -1 | 1;
   stamina: number;
+  isFatigued: boolean;
+  streak: number;
   skinHex: string;
   hairHex: string;
   points: number;
@@ -138,6 +144,12 @@ export interface FullCourtLiveFrame {
   readonly canDunk: boolean;
   readonly shotPoints: 2 | 3;
   readonly contestLevel: number;
+  readonly skillCd: number;
+  readonly fakeCd: number;
+  readonly stealCd: number;
+  readonly blockCd: number;
+  readonly isFatigued: boolean;
+  readonly streak: number;
   readonly lastGrade: FullCourtShotGrade | null;
   readonly gradeTimer: number;
   readonly players: readonly FullCourtPlayerState[];

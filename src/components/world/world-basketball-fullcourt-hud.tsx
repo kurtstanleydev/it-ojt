@@ -1,8 +1,11 @@
 "use client";
 
-import { Camera, Menu, Pause, Play, X } from "lucide-react";
+import { Camera, Flame, Menu, Pause, Play, X } from "lucide-react";
 import { useRef } from "react";
-import type { FullCourtLiveFrame } from "@/lib/world/basketball/fullcourt-types";
+import {
+  FC_BLOCK_CD, FC_FAKE_CD, FC_SKILL_CD, FC_STEAL_CD,
+  type FullCourtLiveFrame,
+} from "@/lib/world/basketball/fullcourt-types";
 import { getWorldUiFxProfile, type WorldUiFxProfile } from "@/lib/world/graphics-profile";
 import { cn } from "@/lib/utils";
 
@@ -169,17 +172,26 @@ export function FullCourtControlsOverlay({
         </div>
       ) : null}
 
-      {/* Desktop Corner HUD (Clean Player Card + Tactical Action Bar — zero touch circles!) */}
+      {/* Desktop Corner HUD (Clean Player Card + Tactical Action Bar with live Cooldowns!) */}
       <div className="pointer-events-none absolute inset-x-4 bottom-4 z-30 hidden items-end justify-between gap-4 select-none [@media(hover:hover)_and_(pointer:fine)]:flex">
         <div className="pointer-events-auto flex flex-col items-start gap-1.5">
           {ctrl ? (
-            <div className={cn("flex min-w-[196px] flex-col gap-1.5 rounded-xl px-3 py-2", glassSurface)}>
+            <div className={cn("flex min-w-[208px] flex-col gap-1.5 rounded-xl px-3 py-2", glassSurface)}>
               <div className="flex items-center justify-between gap-2 font-mono">
-                <span className="truncate text-[10.5px] font-bold text-white">{ctrl.name} <span className="text-white/55">#{ctrl.jersey}</span></span>
-                <span className="text-[9.5px] font-semibold text-white/65 tabular-nums">{Math.round(ctrl.stamina)}</span>
+                <span className="flex items-center gap-1.5 truncate text-[10.5px] font-bold text-white">
+                  {ctrl.name} <span className="text-white/55">#{ctrl.jersey}</span>
+                  {frame.streak >= 2 ? (
+                    <span className="inline-flex items-center gap-0.5 rounded bg-orange-500/25 px-1 py-0.5 text-[8.5px] font-black text-orange-300">
+                      <Flame className="h-2.5 w-2.5 fill-orange-400" aria-hidden="true" /> HOT
+                    </span>
+                  ) : null}
+                </span>
+                <span className={cn("text-[9.5px] font-semibold tabular-nums", frame.isFatigued ? "text-amber-300" : "text-white/65")}>
+                  {frame.isFatigued ? "TIRED" : Math.round(ctrl.stamina)}
+                </span>
               </div>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/12">
-                <div className={cn("h-full rounded-full transition-[width] duration-75", ctrl.stamina < 25 ? "bg-amber-400" : "bg-sky-300")} style={{ width: `${Math.round(ctrl.stamina)}%` }} />
+                <div className={cn("h-full rounded-full transition-[width] duration-75", frame.isFatigued ? "bg-rose-400" : ctrl.stamina < 28 ? "bg-amber-400" : "bg-sky-300")} style={{ width: `${Math.round(ctrl.stamina)}%` }} />
               </div>
             </div>
           ) : null}
@@ -195,24 +207,34 @@ export function FullCourtControlsOverlay({
               <span>{onOffense ? "Pass" : "Switch"}</span>
               <kbd className="rounded bg-black/35 px-1.5 py-0.5 text-[8.5px] font-bold leading-none text-white/65">Q</kbd>
             </button>
-            {onSkillMove ? (
-              <button
-                type="button" onPointerDown={onSkillMove}
-                className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-300/35 bg-amber-500/14 px-2.5 font-mono text-[10.5px] font-semibold text-amber-100 transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-amber-500/24", FOCUS_RING)}
-              >
-                <span>{onOffense ? "Move" : "Steal"}</span>
-                <kbd className="rounded bg-black/35 px-1.5 py-0.5 text-[8.5px] font-bold leading-none text-amber-200/80">E</kbd>
-              </button>
-            ) : null}
-            {onPumpFake && onOffense ? (
-              <button
-                type="button" onPointerDown={onPumpFake}
-                className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 font-mono text-[10.5px] font-semibold text-white/90 transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97]", HOVER_CHIP, FOCUS_RING)}
-              >
-                <span>Fake</span>
-                <kbd className="rounded bg-black/35 px-1.5 py-0.5 text-[8.5px] font-bold leading-none text-white/65">F</kbd>
-              </button>
-            ) : null}
+            {onSkillMove ? (() => {
+              const cd = onOffense ? frame.skillCd : frame.stealCd;
+              const cdMax = onOffense ? FC_SKILL_CD : FC_STEAL_CD;
+              const onCd = cd > 0.05;
+              return (
+                <button
+                  type="button" onPointerDown={onSkillMove}
+                  className={cn("relative inline-flex h-8 items-center gap-1.5 overflow-hidden rounded-lg border px-2.5 font-mono text-[10.5px] font-semibold transition-[transform,background-color,opacity] duration-150 ease-[var(--ease-out)] active:scale-[0.97]", FOCUS_RING, onCd ? "border-white/10 bg-white/[0.03] text-white/50" : "border-amber-300/35 bg-amber-500/14 text-amber-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-amber-500/24")}
+                >
+                  {onCd ? <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 bg-amber-400/20" style={{ width: `${Math.min(100, (cd / cdMax) * 100)}%` }} /> : null}
+                  <span className="relative">{onCd ? `${cd.toFixed(1)}s` : onOffense ? "Move" : "Steal"}</span>
+                  <kbd className="relative rounded bg-black/35 px-1.5 py-0.5 text-[8.5px] font-bold leading-none text-amber-200/80">E</kbd>
+                </button>
+              );
+            })() : null}
+            {onPumpFake && onOffense ? (() => {
+              const onCd = frame.fakeCd > 0.05;
+              return (
+                <button
+                  type="button" onPointerDown={onPumpFake}
+                  className={cn("relative inline-flex h-8 items-center gap-1.5 overflow-hidden rounded-lg border border-white/10 bg-white/[0.04] px-2.5 font-mono text-[10.5px] font-semibold transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97]", onCd ? "text-white/45" : "text-white/90", HOVER_CHIP, FOCUS_RING)}
+                >
+                  {onCd ? <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 bg-white/15" style={{ width: `${Math.min(100, (frame.fakeCd / FC_FAKE_CD) * 100)}%` }} /> : null}
+                  <span className="relative">{onCd ? `${frame.fakeCd.toFixed(1)}s` : "Fake"}</span>
+                  <kbd className="relative rounded bg-black/35 px-1.5 py-0.5 text-[8.5px] font-bold leading-none text-white/65">F</kbd>
+                </button>
+              );
+            })() : null}
             <button
               type="button"
               onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); onDriveDown(); }}
@@ -227,15 +249,18 @@ export function FullCourtControlsOverlay({
               onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); onShootDown(); }}
               onPointerUp={onShootUp} onPointerCancel={onShootUp}
               className={cn(
-                "inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 font-mono text-[10.5px] font-bold text-white transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97]",
+                "relative inline-flex h-8 items-center gap-1.5 overflow-hidden rounded-lg border px-3 font-mono text-[10.5px] font-bold text-white transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97]",
                 FOCUS_RING,
                 onOffense
                   ? "border-sky-300/60 bg-sky-500/24 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-sky-500/34"
-                  : "border-cyan-300/60 bg-cyan-500/22 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cyan-500/32",
+                  : frame.blockCd > 0.05
+                    ? "border-white/12 bg-white/[0.04] text-white/50"
+                    : "border-cyan-300/60 bg-cyan-500/22 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cyan-500/32",
               )}
             >
-              <span>{onOffense ? (frame.canDunk ? "Dunk" : "Shoot") : "Block"}</span>
-              <kbd className="rounded bg-black/35 px-1.5 py-0.5 text-[8.5px] font-bold leading-none text-white/75">{onOffense ? "HOLD SPC" : "SPC"}</kbd>
+              {!onOffense && frame.blockCd > 0.05 ? <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 bg-cyan-400/20" style={{ width: `${Math.min(100, (frame.blockCd / FC_BLOCK_CD) * 100)}%` }} /> : null}
+              <span className="relative">{onOffense ? (frame.canDunk ? "Dunk" : "Shoot") : frame.blockCd > 0.05 ? `${frame.blockCd.toFixed(1)}s` : "Block"}</span>
+              <kbd className="relative rounded bg-black/35 px-1.5 py-0.5 text-[8.5px] font-bold leading-none text-white/75">{onOffense ? "HOLD SPC" : "SPC"}</kbd>
             </button>
           </div>
         </div>
@@ -295,14 +320,18 @@ export function FullCourtControlsOverlay({
           >
             <span className="font-mono text-[9.5px] font-black tracking-wider [@media(max-height:520px)]:text-[8.5px]">{onOffense ? "PASS" : "SWITCH"}</span>
           </button>
-          {onSkillMove ? (
-            <button
-              type="button" onPointerDown={onSkillMove}
-              className={cn("pointer-events-auto flex h-[62px] w-[62px] flex-col items-center justify-center rounded-full border-2 border-amber-300/80 bg-slate-950/90 text-amber-200 active:scale-95 [touch-action:manipulation] [@media(max-height:520px)]:h-[50px] [@media(max-height:520px)]:w-[50px]", uiFx.cardShadows && "shadow-xl")}
-            >
-              <span className="font-mono text-[9.5px] font-black tracking-wider [@media(max-height:520px)]:text-[8.5px]">{onOffense ? "MOVE" : "STEAL"}</span>
-            </button>
-          ) : null}
+          {onSkillMove ? (() => {
+            const cd = onOffense ? frame.skillCd : frame.stealCd;
+            const onCd = cd > 0.05;
+            return (
+              <button
+                type="button" onPointerDown={onSkillMove}
+                className={cn("pointer-events-auto flex h-[62px] w-[62px] flex-col items-center justify-center rounded-full border-2 bg-slate-950/90 active:scale-95 [touch-action:manipulation] [@media(max-height:520px)]:h-[50px] [@media(max-height:520px)]:w-[50px]", onCd ? "border-white/25 text-white/50" : "border-amber-300/80 text-amber-200", uiFx.cardShadows && "shadow-xl")}
+              >
+                <span className="font-mono text-[9.5px] font-black tracking-wider [@media(max-height:520px)]:text-[8.5px]">{onCd ? `${cd.toFixed(1)}s` : onOffense ? "MOVE" : "STEAL"}</span>
+              </button>
+            );
+          })() : null}
           <button
             type="button" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); onDriveDown(); }} onPointerUp={onDriveUp} onPointerCancel={onDriveUp}
             className={cn("pointer-events-auto flex h-[62px] w-[62px] flex-col items-center justify-center rounded-full border-2 border-white/45 bg-slate-950/90 text-white active:scale-95 [touch-action:manipulation] [@media(max-height:520px)]:h-[50px] [@media(max-height:520px)]:w-[50px]", uiFx.cardShadows && "shadow-xl")}

@@ -1,6 +1,6 @@
 import {
-  FC_CENTER_DZ, FC_CORNER_THREE_DX, FC_MAX_DX, FC_MAX_DZ, FC_MIN_DX, FC_MIN_DZ,
-  FC_NORTH_RIM, FC_PAINT_DIST, FC_SOUTH_RIM, FC_THREE_RADIUS,
+  FC_CENTER_DZ, FC_CORNER_THREE_DX, FC_FAKE_CD, FC_MAX_DX, FC_MAX_DZ, FC_MIN_DX, FC_MIN_DZ,
+  FC_NORTH_RIM, FC_PAINT_DIST, FC_SKILL_CD, FC_SOUTH_RIM, FC_THREE_RADIUS,
   type FullCourtBallState, type FullCourtCallout, type FullCourtHoopId, type FullCourtInput,
   type FullCourtPlayerAction, type FullCourtPlayerState, type FullCourtTeam,
 } from "@/lib/world/basketball/fullcourt-types";
@@ -10,7 +10,9 @@ export interface FcAiPlayerView extends FullCourtPlayerState {
   actionTimer: number;
   actionDur: number;
   stealCd: number;
+  blockCd: number;
   crossCd: number;
+  fakeCd: number;
   fakeBiteTimer: number;
   aiThinkTimer: number;
   aiCutSide: -1 | 1;
@@ -228,11 +230,11 @@ export function computeFullCourtBotInput(
 
       if (isBallMark) {
         const distToMark = Math.hypot(mark.dx - p.dx, mark.dz - p.dz);
-        drive = distToMark < 2.8; // Clamps defensive stance!
-        if (distToMark < 1.9) {
-          if (mark.charging || mark.action === "dunk" || mark.action === "layup" || mark.action === "fadeaway") {
-            blockPressed = nextRng() < 0.16;
-          } else if (p.stealCd <= 0 && mark.action !== "spin" && nextRng() < 0.022) {
+        drive = distToMark < 2.8 && !p.isFatigued;
+        if (distToMark < 1.95) {
+          if (p.blockCd <= 0 && (mark.charging || mark.action === "dunk" || mark.action === "layup" || mark.action === "fadeaway")) {
+            blockPressed = nextRng() < 0.17;
+          } else if (p.stealCd <= 0 && mark.action !== "spin" && mark.action !== "eurostep" && nextRng() < 0.022) {
             stealPressed = true;
           }
         }
@@ -290,8 +292,8 @@ export function executeFullCourtSkillMove(
     }
   }
 
-  p.crossCd = 1.05;
-  p.stamina = Math.max(0, p.stamina - 12);
+  p.crossCd = FC_SKILL_CD;
+  p.stamina = Math.max(0, p.stamina - 14);
   p.dribbleHand = p.dribbleHand === 1 ? -1 : 1;
 
   if (pullDot < -0.35) {
@@ -342,14 +344,16 @@ export function executeFullCourtPumpFake(
   emitCallout: (text: string, tone: FullCourtCallout["tone"]) => void,
 ): BasketballSfxKind {
   setMoveAction(p, "pump-fake", 0.34);
-  p.crossCd = Math.max(p.crossCd, 0.55);
+  p.fakeCd = FC_FAKE_CD;
+  p.crossCd = Math.max(p.crossCd, 0.35);
   const rim = getRimPos(getAttackHoop(p.team));
   p.yaw = Math.atan2(rim.dx - p.dx, rim.dz - p.dz);
   for (const opp of players) {
-    if (opp.team !== p.team && opp.action !== "stunned" && Math.hypot(opp.dx - p.dx, opp.dz - p.dz) < 2.4) {
-      if (nextRng() < 0.72) {
+    if (opp.team !== p.team && opp.action !== "stunned" && opp.blockCd <= 0.2 && Math.hypot(opp.dx - p.dx, opp.dz - p.dz) < 2.55) {
+      if (nextRng() < 0.74) {
         setMoveAction(opp, "block", 0.56);
-        opp.fakeBiteTimer = 0.85;
+        opp.blockCd = 1.15;
+        opp.fakeBiteTimer = 0.9;
         if (p.id === controlledPlayerId) emitCallout("PUMP FAKE · BAITED!", "gold");
       }
     }
